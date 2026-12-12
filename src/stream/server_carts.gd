@@ -168,8 +168,22 @@ func _grab(peer: int, id: int) -> void:
 			host._say(peer, "A locked crate rides on it: only its owner or a player with access may move it.")
 			return
 
-	release(peer, "")   # one cart at a time
+	release(peer, "")   # one cart at a time (first, so the animal on the last one is free)
+	var beast: int = 0
+
+	if v.has("animal"):
+		beast = _beast_for(peer, cart, v)
+
+		if beast == 0 and bool(v.get("animal_needed", false)):
+			host._say(peer, "It needs a horse or donkey you tamed, within %d m of it, to pull it." % int(v.get("animal_m", 30.0)))
+			return
+
 	pulls[id] = {"peer": peer, "t": host._unix(), "cap": 0.0, "sent": -1, "share": 0.0, "why": "", "riders": riders}
+
+	if beast != 0:
+		pulls[id]["beast"] = beast
+		host.taming.animals.animals[beast]["hitched"] = id
+		_lead(id, cart, v)
 	puller_of[peer] = id
 	var here: Vector3 = host._peer_pos[peer]
 	_note_pace(id, cart, v, _grade(cart["pos"], Vector2(here.x - cart["pos"].x, here.z - cart["pos"].z).normalized()))
@@ -183,7 +197,9 @@ func release(peer: int, why: String) -> void:
 		return
 
 	puller_of.erase(peer)
+	var beast: int = int(pulls.get(id, {}).get("beast", 0))
 	pulls.erase(id)
+	_unhitch(beast)
 
 	if why != "":
 		host._say(peer, why)
@@ -227,8 +243,11 @@ func _follow(peer: int, id: int) -> void:
 	# The cart may travel pace x elapsed time, not a fixed bit per report: a client sending reports faster gets no further (at most half a second saved up).
 	rec["budget"] = minf(float(rec.get("budget", 0.0)) + pace * clampf(now - float(rec["t"]), 0.0, 1.0), pace * 0.5)
 	rec["t"] = now
-	var hitch: float = float(v.get("hitch_m", 1.7))
+	var hitch: float = float(v.get("animal_hitch_m", 5.0)) if rec.has("beast") else float(v.get("hitch_m", 1.7))   # the player leads the animal in front
 	var away: Vector2 = Vector2(from.x - here.x, from.z - here.z)
+
+	if rec.has("beast") and away.length() < hitch:
+		return   # an animal pulls, it never pushes back: the player walks on ahead to the reins
 
 	if away.length() > hitch + float(v.get("slack_m", 1.5)):
 		release(peer, str(rec["why"]) if str(rec["why"]) != "" else "You lose hold of the %s." % noun_of(v))
@@ -261,11 +280,89 @@ func _follow(peer: int, id: int) -> void:
 	to.y = _rest_y(to, from.y)
 	_move(id, cart, to, rad_to_deg(atan2(heading.x, heading.y)), rec["riders"])
 
+	if rec.has("beast"):
+		_lead(id, cart, v)
+
 	if not rec["riders"].is_empty() and not rec.has("hauled"):
 		rec["hauled"] = true   # ADD-15: once a grab (the record is new each time); a crate rides on the cart the puller moves
 		host._goal_event(peer, "handcart_hauled")
 
 	_note_pace(id, cart, v, _grade(to, heading))
+
+
+# Hitching (QA #127 idea, Dave 10 Dec 2026: "for right now we just wanna be able to hitch one horse to one waggon or to a Sleigh or a donkey",
+# his own tame animal walking in front): a vehicle with "animal" takes the handle with one hitched when there is one (the Horse log sleigh,
+# animal_needed, only then), and it pulls at the vehicle's pace with animal_hitch_m between player and vehicle. Yokes of two and log dragging
+# are for later. The nearest horse
+# or donkey (vehicle.animal) that `peer` tamed, within animal_m of the cart and not pulling another, or 0.
+func _beast_for(peer: int, cart: Dictionary, v: Dictionary) -> int:
+	if host.taming == null or host.taming.animals == null:
+		return 0
+
+	var best: int = 0
+	var best_d: float = float(v.get("animal_m", 30.0))
+	var me: String = host.key_of(peer)
+
+	for aid in host.taming.animals.animals:
+		var a: Dictionary = host.taming.animals.animals[aid]
+
+		if not (v["animal"] as Array).has(str(a.get("sp", ""))) or not host.taming.is_owner(a, me) or not a.has("tame_bowl") or a.has("hitched"):
+			continue
+
+		var d: float = Vector2(a["pos"].x - cart["pos"].x, a["pos"].z - cart["pos"].z).length()
+
+		if d <= best_d:
+			best = int(aid)
+			best_d = d
+
+	return best
+
+
+# The command list's Hitch (Dave 10 Dec 2026, R-ANIMAL-TAME-BAIT): tame animal `aid` is put to the cart `peer` holds, when that cart takes
+# its kind and has no animal yet. Returns what the player is told.
+func hitch_to_held(peer: int, aid: int) -> String:
+	var id: int = int(puller_of.get(peer, 0))
+	var cart: Dictionary = host._items.get(id, {})
+	var v: Dictionary = vehicle_of(cart)
+	var a: Dictionary = host.taming.animals.animals.get(aid, {}) if host.taming != null and host.taming.animals != null else {}
+
+	if id == 0 or v.is_empty():
+		return "Take the handle of a sleigh or wagon first."
+
+	if a.is_empty() or not (v.get("animal", []) as Array).has(str(a["sp"])):
+		return "It cannot pull that."
+
+	if pulls[id].has("beast") or a.has("hitched"):
+		return "That one is already hitched."
+
+	if Vector2(a["pos"].x - cart["pos"].x, a["pos"].z - cart["pos"].z).length() > float(v.get("animal_m", 30.0)):
+		return "Bring it within %d m of it." % int(v.get("animal_m", 30.0))
+
+	pulls[id]["beast"] = aid
+	a["hitched"] = id
+	a.erase("order_peer")
+	_lead(id, cart, v)
+	return "Hitched."
+
+
+# The animal pulling cart `id` stands animal_ahead_m in front of it, facing the way it goes (ServerAnimals leaves a hitched one to this).
+func _lead(id: int, cart: Dictionary, v: Dictionary) -> void:
+	var beast: int = int(pulls.get(id, {}).get("beast", 0))
+
+	if beast == 0 or not host.taming.animals.animals.has(beast):
+		return
+
+	var yaw: float = deg_to_rad(float(cart["struct"].get("yaw", 0.0)))
+	var fwd: Vector2 = Vector2(sin(yaw), cos(yaw))
+	var at: Vector3 = cart["pos"] + Vector3(fwd.x, 0.0, fwd.y) * float(v.get("animal_ahead_m", 3.4))
+	host.taming.animals.animals[beast]["hitch_at"] = Vector3(at.x, cart["pos"].y, at.z)
+
+
+# Let go: the animal is its own again and walks back to its Food bowl's circle.
+func _unhitch(beast: int) -> void:
+	if beast != 0 and host.taming != null and host.taming.animals != null and host.taming.animals.animals.has(beast):
+		host.taming.animals.animals[beast].erase("hitched")
+		host.taming.animals.animals[beast].erase("hitch_at")
 
 
 # Why the cart cannot go from `from` to `to` heading `heading` ("" when it can): no ground, too steep, deep water, a wall or a tree in the way.
@@ -427,6 +524,9 @@ func pull_effort(peer: int) -> float:
 
 	if id == 0 or not pulls.has(id):
 		return 0.0
+
+	if pulls[id].has("beast"):
+		return 0.0   # the hitched animal pulls; the player only leads it
 
 	return float(vehicle_of(host._items.get(id, {})).get("pull_effort", 0.0)) * float(pulls[id]["share"])
 

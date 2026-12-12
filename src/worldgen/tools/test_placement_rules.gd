@@ -192,8 +192,13 @@ func _init() -> void:
 	var hall: Array = [{"pos": Vector3(50.0, 10.0, 50.0), "state": 25, "yaw": 0.0}, {"pos": Vector3(51.0, 12.7, 49.0), "state": 23, "yaw": 0.0}, {"pos": Vector3(57.0, 12.7, 49.0), "state": 23, "yaw": 0.0}]
 	var hung: Array = Rules.snap(cfg, "floor_section_kit", Vector3(53.2, 12.0, 49.3), 0, hall)
 	check(bool(hung[2]) and hung[0].is_equal_approx(Vector3(53.0, 12.7, 49.0)), "a ceiling snaps beside a ceiling near a foundation, at its height (%s)" % str(hung))
+	var from_top: Array = Rules.snap(cfg, "floor_section_kit", Vector3(51.9, 12.82, 49.0), 0, hall)
+	check(bool(from_top[2]) and from_top[0].is_equal_approx(Vector3(53.0, 12.7, 49.0)), "aimed at a ceiling's top near its edge, the cell beside wins over the foundation under it (QA #130, %s)" % str(from_top))
 	var too_far: Array = Rules.snap(cfg, "floor_section_kit", Vector3(59.2, 12.0, 49.3), 0, hall)
 	check(not bool(too_far[2]), "past 3 ceilings from the foundation it does not (%s)" % str(too_far))
+	# Stairs on a foundation turn square with it and sit on its half-metre grid, inside its edge (QA #129).
+	var stair: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(51.83, 10.3, 51.6), 97, [{"pos": Vector3(50.0, 10.0, 50.0), "state": 25, "yaw": 0.0}])
+	check(bool(stair[2]) and int(stair[1]) == 90 and stair[0].is_equal_approx(Vector3(50.8, 10.3, 51.5)), "stairs on a foundation snap square and flush inside its edge (%s)" % str(stair))
 	items.report_position(1, Vector3(200.0, 10.0, 200.0))
 	var walls_before: int = items.world_item_count()
 
@@ -369,6 +374,10 @@ func _init() -> void:
 		flows[0] = true
 		check(items.wheel_percent(items._items[saw_id]) == 60 and is_equal_approx(float(items._items[saw_id]["struct"].get("wheel_w", 0.0)), kept_w), "once the water answers it gives 60 %% and keeps its watts")
 
+	# A craft worked at the sawmill sets its saw and log moving (the row's "saw", MillMotion, Dave 11 Dec 2026).
+	if saw_id >= 0:
+		check(items._smithy_burn(saw_id, 1.0) and items._busy_ms.has(saw_id), "a craft worked at the sawmill shows it sawing")
+
 	var sent_rows: Array = []
 	items.send_world_items = func(_p, added, _r): sent_rows.append_array(added)
 	items._known[2] = {}
@@ -381,7 +390,7 @@ func _init() -> void:
 			continue
 
 		if int(row[0]) == saw_id:
-			saw_row_wheel = int(row[5]["wheel"])
+			saw_row_wheel = int(row[5]["wheel"]) if bool(row[5].get("saw", false)) else -3   # sawing: the row says so
 		else:
 			other_rows_wheel += 1
 

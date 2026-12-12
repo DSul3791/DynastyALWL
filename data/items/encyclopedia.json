@@ -151,7 +151,7 @@
 		"blueberries": {
 			"name": "Blueberries",
 			"kind": "material",
-			"description": "Small blue berries from low bushes. Ripe in summer.",
+			"description": "Small blue berries from tall leafy bushes. Ripe in summer.",
 			"how_to_get": [
 				"Picked from blueberry in season"
 			],
@@ -5933,9 +5933,62 @@
 			"description": "Rotted plant matter. Feeds a tilled bed.",
 			"how_to_get": [
 				"Craft: 3 Plant fiber",
-				"Craft: 2 Rotten food"
+				"Craft: 2 Rotten food",
+				"Craft: 2 Manure, 1 Plant fiber"
 			],
 			"used_for": [],
+			"obtainable_now": true
+		},
+		"logging_axe": {
+			"name": "Iron - Logging axe",
+			"kind": "tool",
+			"description": "A long-handled felling axe. A big tree it fells comes down as one whole trunk to saw into logs.",
+			"how_to_get": [
+				"Craft at a brick forge: 3 Iron ingot, 2 Stick"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"felled_trunk": {
+			"name": "Felled trunk",
+			"kind": "material",
+			"description": "A whole tree trunk lying where it fell. Hold a saw and press E on it to cut logs off.",
+			"how_to_get": [
+				"Fell a big tree with an Iron - Logging axe"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"logging_bridle": {
+			"name": "Logging bridle",
+			"kind": "gear",
+			"description": "A rope and leather bridle with a drag line. A tame horse or donkey wearing it skids two logs.",
+			"how_to_get": [
+				"Craft at a workbench: 2 Rope, 1 Leather"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"deer_call": {
+			"name": "Deer call",
+			"kind": "tool",
+			"description": "A carved horn call. Blow it and calm deer, elk and moose come to see.",
+			"how_to_get": [
+				"Craft: 1 Antler, 1 Twine"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"manure": {
+			"name": "Manure",
+			"kind": "material",
+			"description": "Dung from penned animals. Rotted with straw or fibre it makes compost.",
+			"how_to_get": [
+				"Found in a fed chicken coop or animal cage"
+			],
+			"used_for": [
+				"Compost from manure"
+			],
 			"obtainable_now": true
 		},
 		"antler": {
@@ -6774,6 +6827,16 @@
 			"name": "Tilled bed",
 			"kind": "structure",
 			"description": "A metre of hoed soil, ready to sow.",
+			"how_to_get": [
+				"Found in the world"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"tilled_block": {
+			"name": "Tilled garden block",
+			"kind": "structure",
+			"description": "Ten metres square of hoed soil in a big garden, a crop to each metre.",
 			"how_to_get": [
 				"Found in the world"
 			],
@@ -10812,6 +10875,24 @@
 			"used_for": [],
 			"obtainable_now": true
 		},
+		"river_net": {
+			"name": "River net",
+			"kind": "placeable",
+			"description": "A long twine net on two stakes, strung across a river. It fills with fish, but hauling them in is hard work.",
+			"how_to_get": [
+				"Craft at a workbench: 30 Twine, 4 Stick, 4 Stone"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"river_net_set": {
+			"name": "River net",
+			"kind": "structure",
+			"description": "A river net strung across running water.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
 		"good_fish_trap": {
 			"name": "Good fish trap",
 			"kind": "placeable",
@@ -12188,7 +12269,8 @@
 			"description": "Seeds from a blueberry. Sow them with the hoe in a tilled bed or a planter and a blueberry grows.",
 			"how_to_get": [
 				"From a wild blueberry picked late in its season",
-				"From a ripe blueberry in a garden"
+				"From a ripe blueberry in a garden",
+				"Washed out of 30 Blueberries in water at a Food preparation table"
 			],
 			"used_for": [
 				"Sown with the hoe (Garden) to grow a blueberry"

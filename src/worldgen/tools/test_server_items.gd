@@ -136,7 +136,7 @@ func _init() -> void:
 	check(world_sent.size() == 1 and world_sent[0][1].size() == 1, "nearby item is announced")
 	var id: int = world_sent[0][1][0][0]
 	items.action(7, Net.ACT_PICKUP, id, 0, 0, Vector3.ZERO)
-	check(items.inventory_of(7).count_of(stone) == ItemsScript.PILE_HANDFUL and items.world_item_count() == 1, "a pile of 40 gives one handful")
+	check(items.inventory_of(7).count_of(stone) == 40 and items.world_item_count() == 0, "a pile of 40 comes up in one E: 100 a go (Dave 11 Dec 2026, R-ITEM-PICKUP-100)")
 	items.action(7, Net.ACT_PICKUP, id, 0, 0, Vector3.ZERO)
 	items.action(7, Net.ACT_PICKUP, id, 0, 0, Vector3.ZERO)
 	check(items.inventory_of(7).count_of(stone) == 40 and items.world_item_count() == 0, "pick up")
@@ -284,8 +284,9 @@ func _init() -> void:
 
 	var before_stones: int = items.inventory_of(7).count_of(stone)
 	items.action(7, Net.ACT_PICKUP, pile_id, 0, 0, Vector3.ZERO)
-	check(items.inventory_of(7).count_of(stone) - before_stones == ItemsScript.PILE_HANDFUL and int(items._items[pile_id]["count"]) == ItemsScript.PILE_CAP - ItemsScript.PILE_HANDFUL, "E on a pile takes one handful")
-	items.inventory_of(7).remove(stone, ItemsScript.PILE_HANDFUL)
+	var got_stones: int = items.inventory_of(7).count_of(stone) - before_stones
+	check(got_stones > 0 and got_stones <= ItemsScript.PILE_HANDFUL and int(items._items[pile_id]["count"]) == ItemsScript.PILE_CAP - got_stones, "E on a pile takes at most one handful (100), as much as the carry limit allows (%d)" % got_stones)
+	items.inventory_of(7).remove(stone, got_stones)
 	items.clear_dropped(Vector3.ZERO, 1.0e7)
 
 	items.tick(ItemsScript.WORLD_ITEM_LIFETIME_S + 1.0)
@@ -3864,7 +3865,7 @@ func _init() -> void:
 
 	var whole_had: int = int(wood._items[whole_pile]["count"]) if whole_pile >= 0 else 0
 	var leaves_before: int = wood.inventory_of(1).count_of(leaves_n)
-	wood._pickup_batch(1, wood.inventory_of(1), whole_pile, 20)   # one hold of E on it (pickup_batch.json leaves 20)
+	wood._pickup_batch(1, wood.inventory_of(1), whole_pile, 20)   # one hold of E on it, a batch smaller than the pile (pickup_batch.json leaves is 100 now)
 	check(whole_pile >= 0 and not wood._items.has(whole_pile) and wood.inventory_of(1).count_of(leaves_n) - leaves_before >= whole_had,
 		"one E takes a whole leaf pile (%d leaves), not a batch of 20" % whole_had)
 	var wet = make(qd8 + "_wet")

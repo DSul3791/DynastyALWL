@@ -182,6 +182,10 @@ class Reach:
             self.give(d.get("item"), "a %s nest" % kind)
             if d.get("extra"):
                 self.give(d["extra"][0], "a %s nest" % kind)
+        coops = read("coops.json", os.path.join(ROOT, "data", "animals"))
+        for key, d in coops.items():
+            if isinstance(d, dict) and d.get("item") and "per_day" in d:
+                self.give(d["item"], "a coop (%s)" % key)
         self.give(self.boulders.get("flint", {}).get("item"), "a flint nodule")
 
     def step(self):
@@ -200,6 +204,8 @@ class Reach:
                     log = "log_" + e["name"]
                     changed |= g(log if self.live(log) else "log", "a felled %s (%s)" % (e["name"], axe))
                     changed |= g("firewood", "a %s stump (%s)" % (e["name"], axe))
+            if self.has("logging_axe"):   # server_items._fall_pieces: a big tree felled with the Logging axe lies as one Felled trunk (QA #106)
+                changed |= g("felled_trunk", "a big tree felled with the Iron - Logging axe")
             trunk = self.drops.get("trunk", {})
             if trunk.get("roots"):
                 changed |= g(trunk["roots"][0], "the root ball of a felled tree")
@@ -314,7 +320,7 @@ class Reach:
         code_laid = {"carcass": "an animal killed" if self.carcass.get("species") else None, "remains": "what a death leaves"}
         if hoe:
             code_laid.update({"tilled_bed": "ground tilled with a %s" % hoe, "path_patch": "a path laid with a %s" % hoe,
-                              "irrigation_trench": "a trench dug with a %s" % hoe})   # server_items.gd dig_trench, no items used
+                              "irrigation_trench": "a trench dug with a %s" % hoe, "tilled_block": "ground tilled with a %s" % hoe})   # server_items.gd dig_trench, no items used
         for kind, how in code_laid.items():
             if how and kind in self.structures and kind not in self.built:
                 self.built[kind] = how

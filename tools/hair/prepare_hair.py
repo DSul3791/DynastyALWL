@@ -187,6 +187,7 @@ def main():
     parser.add_argument("--male", default="assets/character/Humanoid/Dynasty_Base_Male.glb")
     parser.add_argument("--also", nargs="*", default=["assets/character/Humanoid/Playercharacter_Female_01.glb"],
                         help="other body models (body_models.gd); the hair clears their heads too, carried by their hair_fit (body_fit.py)")
+    parser.add_argument("--drop-inside", type=float, default=0.0, help="drop hair triangles wholly this many metres inside the head (0 = off)")
     parser.add_argument("--nape", type=float, default=NAPE_Y,
                         help="Body 1 model space: the nape line at the face and sides (a longer style, such as a bob to the jaw, ends lower)")
     parser.add_argument("--nape-back", type=float, default=None,
@@ -278,6 +279,15 @@ def main():
         r = np.linalg.norm(offsets, axis=1)
         row, col = bin_of(offsets / r[:, None])
         return offsets / r[:, None], r, row, col
+
+    # 2a'. --drop-inside (stage 3, 11 Dec 2026): Meshy filled a tall crest's base inside the skull; pushed out, it made a dark helmet over the
+    # forehead. Hair triangles that sit wholly deeper than this inside Body 1's head are dropped (marked pale, like the mannequin) instead.
+    if args.drop_inside > 0.0:
+        _, r_all, row_all, col_all = direction(boxed)
+        deep = (all_grid[row_all, col_all] - r_all) > args.drop_inside
+        keep = ~deep[hair].all(1)
+        pale[np.flatnonzero(~pale)[~keep]] = True
+        hair = hair[keep]
 
     # 2b. The cap: Meshy's hair has bald gaps (between curls, thin patches) where the mannequin's pale scalp showed through. Under the hair and in
     # those gaps Body 1's own scalp is copied CAP_CLEARANCE_M out and drawn in the hair's colour. "Under the hair" is the directions from the head's

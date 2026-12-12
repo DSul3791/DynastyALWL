@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 # Writes the tester site's Version History page (Dave 4 Dec 2026): one section per build, newest first, with a table of bug fixes
 # ("- Fix:") and a table of ideas put in ("- How:"), each row credited to the site login that reported it first ("*Dev" for our own).
-# Data: deploy/testersite/history/<build>.json, one file per build: {"build", "date", "note"?, "fixes": [{by, what, how}], "ideas": [...]}.
+# Data: deploy/testersite/history/<build>.json, one file per build: {"build", "date", "note"?, "new_features": ["line", ...]?, "fixes": [{by, what, how}],
+# "ideas": [...]}. new_features (Dave 11 Dec 2026): one short line per new thing to try ("Tool deconstruction: right-click a tool to recycle it."), no bug
+# fixes; the inner voice says them on each character's first join on that build (server_items.gd _features_due). Every release fills it.
 # The build not out yet is next.json with "build": "next" (shown first as "Next build"); at release rename it to <build>.json and set the number.
-# Run after adding or editing a build's file:  python tools/make_history_page.py   (--check: exit 1 if history.html is out of date)
+# Run after adding or editing a build's file:  python tools/make_history_page.py   (--check: exit 1 if any of the three outputs is out of date)
 import html
 import json
 import sys
@@ -12,6 +14,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "deploy" / "testersite" / "history"
 PAGE = ROOT / "deploy" / "testersite" / "site" / "history.html"
+# The same list for the game's after-update window (scenes/update/update.gd; Dave 11 Dec 2026): released builds only, newest first.
+JSON_OUT = ROOT / "deploy" / "testersite" / "site" / "history.json"
+# The whole list, "next" too, inside the game (Dave 11 Dec 2026): the inner voice's new features and Esc > Settings > Features list / Bug Fixes.
+GAME_OUT = ROOT / "data" / "update_history.json"
+KEYS = ("build", "date", "note", "new_features", "fixes", "ideas")
 
 HEAD = """<!doctype html>
 <html lang="en">
@@ -55,6 +62,9 @@ def load():
 		d = json.loads(f.read_text(encoding="utf-8"))
 		if f.stem != str(d.get("build")) or (f.stem != "next" and not f.stem.isdigit()):
 			raise SystemExit(f"{f.name}: file name must be the build number ({d.get('build')})")
+		feats = d.get("new_features", [])
+		if not isinstance(feats, list) or not all(isinstance(t, str) and t.strip() and len(t) <= 120 for t in feats):
+			raise SystemExit(f"{f.name}: new_features must be a list of short lines (120 characters at most)")
 		for kind in ("fixes", "ideas"):
 			for row in d.get(kind, []):
 				for key in ("by", "what", "how"):
@@ -84,6 +94,8 @@ def render():
 			f'      <h1>{"Next build" if d["build"] == "next" else "Build " + str(d["build"])} <small class="build-date">{e(d.get("date", ""))}</small></h1>\n')
 		if d.get("note"):
 			parts.append(f'      <p class="note">{e(d["note"])}</p>\n')
+		if d.get("new_features"):
+			parts.append('      <h2>New features to try</h2>\n      <ul>\n' + "".join(f"        <li>{e(t)}</li>\n" for t in d["new_features"]) + "      </ul>\n")
 		parts.append('      <h2>Updates and bug fixes</h2>\n')
 		parts.append(table(d.get("fixes", []), "Updates and bug fixes", "Bug - Fix", "Fix") or '      <p class="note">None in this build.</p>\n')
 		parts.append('      <h2>Wishes and ideas put in</h2>\n')
@@ -93,16 +105,23 @@ def render():
 	return "".join(parts)
 
 
+def render_json(with_next=False):
+	rows = [{k: d[k] for k in KEYS if k in d} for d in load() if with_next or d["build"] != "next"]
+	return json.dumps({"builds": rows}, ensure_ascii=False, indent=1) + "\n"
+
+
 def main():
-	page = render()
+	outs = ((PAGE, render()), (JSON_OUT, render_json()), (GAME_OUT, render_json(True)))
 	if "--check" in sys.argv[1:]:
-		if not PAGE.exists() or PAGE.read_text(encoding="utf-8") != page:
-			print("history.html is out of date: run python tools/make_history_page.py")
+		stale = [f.name for f, text in outs if not f.exists() or f.read_text(encoding="utf-8") != text]
+		if stale:
+			print(", ".join(stale) + " out of date: run python tools/make_history_page.py")
 			return 1
-		print("history.html is up to date")
+		print("history.html, history.json and update_history.json are up to date")
 		return 0
-	PAGE.write_text(page, encoding="utf-8", newline="\n")
-	print(f"wrote {PAGE.relative_to(ROOT)}")
+	for f, text in outs:
+		f.write_text(text, encoding="utf-8", newline="\n")
+		print(f"wrote {f.relative_to(ROOT)}")
 	return 0
 
 

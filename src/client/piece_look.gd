@@ -6,6 +6,7 @@ extends RefCounted
 
 const RockLook := preload("res://src/client/rock_look.gd")
 const BasicLook := preload("res://src/client/basic_look.gd")
+const MillMotion := preload("res://src/client/mill_motion.gd")
 const WOOD := Color(0.5, 0.36, 0.21)
 const WOOD_DARK := Color(0.3, 0.2, 0.11)
 const CEDAR := Color(0.64, 0.39, 0.21)     # the Rustic tier (Dave 5 Dec 2026: "look up what cedar log homes look like"): milled cedar, warm honey to red-brown, no bark
@@ -45,7 +46,7 @@ const PREWARM := [
 	["blocks", [Color(0.52, 0.5, 0.46), 2, 109, 0.3]], ["blocks", [Color(0.62, 0.6, 0.55), 1, 113, 0.2]], ["blocks", [Color(0.6, 0.59, 0.56), 3, 127, 0.1]],
 	["masonry", [Color(0.52, 0.5, 0.46), Color(0.45, 0.38, 0.28), 26, 13, 61, 0.14]], ["masonry", [Color(0.62, 0.3, 0.2), Color(0.72, 0.7, 0.66), 28, 10, 67, 0.12]],
 	["organic", ["logs", Color(0.4, 0.28, 0.16), 73]], ["organic", ["daub", Color(0.74, 0.64, 0.48), 79]],
-	["straw", [Color(0.74, 0.6, 0.3), 83]], ["trod", []], ["tilled", ["albedo"]], ["tilled", ["normal"]],
+	["straw", [Color(0.74, 0.6, 0.3), 83]], ["trod", []], ["tilled", ["albedo"]], ["tilled", ["normal"]], ["tilled", ["block_albedo"]], ["tilled", ["block_normal"]],
 	["board", [Color(0.54, 0.35, 0.2), 1, 151, false]], ["board", [Color(0.34, 0.19, 0.1), 1, 157, false]], ["board", [Color(0.5, 0.36, 0.21), 1, 161, true]],     # the doors' boards (BUGLIST-002)
 	["board", [Color(0.4, 0.29, 0.17), 1, 163, true]], ["board", [Color(0.3, 0.22, 0.14), 1, 167, true]],
 	["board", [CEDAR, 1, 72, false]], ["board", [CEDAR_DARK, 1, 74, false]], ["board", [FINE, 14, 19, false]],     # the Rustic cedar and the Refined boards (5 Dec 2026)
@@ -111,7 +112,7 @@ static func _picture(kind: String, a: Array) -> Image:
 		"trod":
 			return _trod_pixels()
 		"tilled":
-			return _tilled_pixels(str(a[0]) == "normal")
+			return _tilled_block_pixels(str(a[0]) == "block_normal") if str(a[0]).begins_with("block") else _tilled_pixels(str(a[0]) == "normal")
 
 	return null
 
@@ -641,7 +642,7 @@ static func _tilled_height(x: float, y: float, noise: FastNoiseLite, clods: Fast
 	return clampf(0.6 * ridge + 0.25 * (noise.get_noise_2d(x, y) * 0.5 + 0.5) + 0.15 * maxf(clods.get_noise_2d(x, y), 0.0) * 2.0, 0.0, 1.0)
 
 
-static func _tilled_pixels(normal_map: bool) -> Image:
+static func _tilled_pixels(normal_map: bool, edged: bool = true) -> Image:
 	var image: Image = Image.create(TILLED_PX, TILLED_PX, false, Image.FORMAT_RGBA8)
 	var noise: FastNoiseLite = FastNoiseLite.new()
 	noise.seed = 131
@@ -664,7 +665,7 @@ static func _tilled_pixels(normal_map: bool) -> Image:
 				continue
 
 			var edge: float = maxf(absf(float(x) + 0.5 - half), absf(float(y) + 0.5 - half)) / half * (TILLED_SPAN_M * 0.5)   # metres from the middle, square
-			var a: float = 1.0 - smoothstep(0.46, TILLED_SPAN_M * 0.5, edge)
+			var a: float = 1.0 - smoothstep(0.46, TILLED_SPAN_M * 0.5, edge) if edged else 1.0
 			var shade: float = 0.7 + 0.55 * h   # the furrow bottoms darker, the ridge tops and clods lighter
 			image.set_pixel(x, y, Color(soil.r * shade, soil.g * shade, soil.b * shade, a))
 
@@ -688,6 +689,60 @@ static func tilled_soil() -> Node3D:
 	decal.distance_fade_enabled = true
 	decal.distance_fade_begin = 45.0
 	decal.distance_fade_length = 10.0
+	root.add_child(decal)
+	return root
+
+
+# A big garden's 10 m tilled block (FarmRules.BLOCK_SIDE, Dave 10 Dec 2026): the bed's soil laid ten by ten in one decal (a smaller picture a metre,
+# TILLED_BLOCK_PX), its outer edge faded like a bed's. PLACEHOLDER look.
+const TILLED_BLOCK_PX := 48      # pixels a metre in a block
+static var _block_albedo: ImageTexture
+static var _block_normal: ImageTexture
+
+
+static func _tilled_block_pixels(normal_map: bool) -> Image:
+	var tile: Image = _tilled_pixels(normal_map, false)
+	tile.clear_mipmaps()
+	tile.resize(TILLED_BLOCK_PX, TILLED_BLOCK_PX, Image.INTERPOLATE_BILINEAR)
+	var side: int = TILLED_BLOCK_PX * 10
+	var image: Image = Image.create(side, side, false, Image.FORMAT_RGBA8)
+
+	for bx in 10:
+		for by in 10:
+			image.blit_rect(tile, Rect2i(0, 0, TILLED_BLOCK_PX, TILLED_BLOCK_PX), Vector2i(bx * TILLED_BLOCK_PX, by * TILLED_BLOCK_PX))
+
+	if not normal_map:
+		var band: int = floori(TILLED_BLOCK_PX / 8.0)   # the last few centimetres fade out, so blocks side by side read as one garden
+
+		for n in band:
+			var a: float = float(n + 1) / float(band + 1)
+
+			for k in side:
+				for p in [Vector2i(n, k), Vector2i(side - 1 - n, k), Vector2i(k, n), Vector2i(k, side - 1 - n)]:
+					var c: Color = image.get_pixelv(p)
+					c.a = minf(c.a, a)
+					image.set_pixelv(p, c)
+
+	image.generate_mipmaps()
+	return image
+
+
+static func tilled_block() -> Node3D:
+	if _block_albedo == null:
+		_block_albedo = ImageTexture.create_from_image(_draw("tilled", ["block_albedo"]))
+		_block_normal = ImageTexture.create_from_image(_draw("tilled", ["block_normal"]))
+
+	var root: Node3D = Node3D.new()
+	var decal: Decal = Decal.new()
+	decal.size = Vector3(10.05, 1.6, 10.05)
+	decal.texture_albedo = _block_albedo
+	decal.texture_normal = _block_normal
+	decal.cull_mask = _decal_mask
+	decal.upper_fade = 0.3
+	decal.lower_fade = 0.3
+	decal.distance_fade_enabled = true
+	decal.distance_fade_begin = 60.0
+	decal.distance_fade_length = 15.0
 	root.add_child(decal)
 	return root
 
@@ -725,7 +780,10 @@ static func rock_pile() -> Node3D:
 	return root
 
 
-# A sawmill, 3 m by 2 m: an upright saw frame with two blades over a log carriage, and the water wheel (2 m span) beside it at local x -2.5 to -0.5.
+# A sawmill, 5 m by 3.4 m (the model's shed, Dave 11 Dec 2026): an open shed (six posts, a plank floor 0.25 m up, a roof) over a frame saw whose rails
+# run along x, and the water wheel beside the long side at z -2.45 with its axle running into the building (Dave: the wheel's face parallel to the
+# wall), over water running along x. "Wheel" turns, "Sash" saws up and down and "SawLog" slides through while the mill works (MillMotion, the
+# world row's "saw"). The model files draw over this (ModelFiles.dress, kind "mill"); the solids stay.
 static func saw_mill() -> Node3D:
 	_materials()
 	var root: Node3D = Node3D.new()
@@ -734,19 +792,37 @@ static func saw_mill() -> Node3D:
 	iron.metallic = 0.5
 	iron.roughness = 0.5
 
-	for x in [0.2, 2.2]:
-		for z in [-0.8, 0.8]:
-			_box(root, Vector3(0.18, 2.0, 0.18), Vector3(x, 1.0, z), _frame)
+	for x in [-2.4, 0.0, 2.4]:
+		for z in [-1.58, 1.58]:
+			_box(root, Vector3(0.2, 2.0, 0.2), Vector3(x, 1.0, z), _frame)
+			_solid(root, Vector3(0.2, 2.0, 0.2), Vector3(x, 1.0, z))
 
-	_box(root, Vector3(2.2, 0.16, 1.8), Vector3(1.2, 2.05, 0.0), _frame)
-	_box(root, Vector3(2.4, 0.2, 0.5), Vector3(1.2, 0.5, 0.0), _planks)
-	_box(root, Vector3(0.03, 1.4, 0.2), Vector3(0.9, 1.3, 0.0), iron)
-	_box(root, Vector3(0.03, 1.4, 0.2), Vector3(1.5, 1.3, 0.0), iron)
-	_solid(root, Vector3(2.4, 1.0, 1.8), Vector3(1.2, 0.5, 0.0))
+	_box(root, Vector3(5.0, 0.25, 3.36), Vector3(0.0, 0.125, 0.0), _planks)       # the floor
+	_solid(root, Vector3(5.0, 0.25, 3.36), Vector3(0.0, 0.125, 0.0))
+	_box(root, Vector3(5.0, 0.12, 3.36), Vector3(0.0, 2.1, 0.0), _planks)         # the roof
+	_box(root, Vector3(3.5, 0.2, 0.5), Vector3(0.0, 0.5, 0.0), _planks)           # the rails and carriage
+	_box(root, Vector3(0.18, 1.4, 0.18), Vector3(0.0, 1.0, -0.9), _frame)          # the gate posts
+	_box(root, Vector3(0.18, 1.4, 0.18), Vector3(0.0, 1.0, 0.9), _frame)
+	_box(root, Vector3(0.2, 0.16, 2.0), Vector3(0.0, 1.66, 0.0), _frame)
+	var sash: Node3D = Node3D.new()
+	sash.name = "Sash"
+	sash.position = Vector3(0.0, 1.29, 0.0)
+	_box(sash, Vector3(0.2, 0.55, 0.03), Vector3(0.0, 0.0, -0.08), iron)
+	_box(sash, Vector3(0.2, 0.55, 0.03), Vector3(0.0, 0.0, 0.08), iron)
+	root.add_child(sash)
+	_solid(root, Vector3(3.5, 1.0, 2.0), Vector3(0.0, 0.75, 0.0))
+	_log_at(root, 2.4, 0.36, Vector3(0.0, 0.77, 0.0), false)
+	var log_node: Node3D = root.get_child(root.get_child_count() - 1)
+	log_node.name = "SawLog"
+	log_node.visible = false
 	var wheel: Node3D = water_wheel()
-	wheel.position = Vector3(-1.5, 1.0, 0.0)
+	wheel.name = "Wheel"
+	wheel.position = Vector3(0.0, 1.0, -2.45)
 	root.add_child(wheel)
-	_solid(root, Vector3(2.2, 2.16, 0.96), Vector3(-1.5, 1.08, 0.0))   # the wheel blocks where it is drawn (round 5: it had no solid, 2 m of mill walked through)
+	_solid(root, Vector3(2.4, 2.4, 1.6), Vector3(0.0, 1.0, -2.45))   # the wheel blocks where it is drawn (its axle 1.5 m)
+	var motion: Node3D = MillMotion.new()
+	motion.name = "MillMotion"
+	root.add_child(motion)
 	return root
 
 
@@ -3681,8 +3757,8 @@ static func small_log_sled() -> Node3D:
 
 # The Log sleigh (Dave 4 Dec 2026, R-HAUL-SLEIGHS: "much bigger with larger runners/metal skies underneath and with wooden framing around it like a
 # backwards dogsled. It should only hold 4 logs"), 1.4 x 3.6, pulled from +Z: two long iron-shod runners turned up at the front, three bunks across
-# them on four posts, a side rail each side, and a dogsled's tall bow at the front where the puller walks. Its "Load" node holds Load1 to Load4, a 3 m
-# log each, shown one by one as it is loaded (show_load). 16 boxes and 4 six-sided logs, 288 triangles. PLACEHOLDER until its Meshy model is here.
+# them on four posts, a side rail each side, and a dogsled's tall bow at the front where the puller walks. Its "Load" node holds Load1 to Load7, a 3 m
+# log each (4 on the bunks, 3 nested on top; QA #127 10 Dec 2026: 7 logs), shown one by one as it is loaded (show_load). 13 boxes and 7 five-sided logs, 296 triangles. PLACEHOLDER until its Meshy model is here.
 static func log_sleigh() -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
@@ -3692,13 +3768,12 @@ static func log_sleigh() -> Node3D:
 		_box(root, Vector3(0.12, 0.08, 3.1), Vector3(x, 0.04, -0.2), _steel)                # an iron-shod runner, a metal ski
 		_box_rot(root, Vector3(0.12, 0.08, 0.4), Vector3(x, 0.04 + 0.2 * sin(tip), 1.35 + 0.2 * cos(tip)), Vector3(-tip, 0.0, 0.0), _steel)   # its turned-up tip
 
-		for z in [-1.3, 0.8]:
-			_box(root, Vector3(0.07, 0.52, 0.07), Vector3(x, 0.34, z), _frame)            # a post from the runner up to the rail
+		_box(root, Vector3(0.07, 0.52, 0.07), Vector3(x, 0.34, -1.3), _frame)                # a post from the runner up to the rail (the bow upright holds the front)
 
 		_box(root, Vector3(0.06, 0.06, 2.4), Vector3(x, 0.63, -0.25), _frame)               # the side rail
 		_box_rot(root, Vector3(0.07, 0.95, 0.07), Vector3(x, 0.55, 1.2), Vector3(0.25, 0.0, 0.0), _frame)   # the front bow's upright, leaning out
 
-	for z in [-1.3, -0.25, 0.8]:
+	for z in [-1.3, 0.8]:
 		_box(root, Vector3(1.26, 0.08, 0.1), Vector3(0.0, 0.23, z), _frame)                 # a bunk the logs lie on, its top at 0.27 m as on the model
 
 	_box(root, Vector3(1.3, 0.07, 0.07), Vector3(0.0, 1.0, 1.32), _frame)                   # the bow's bar across the top
@@ -3707,14 +3782,14 @@ static func log_sleigh() -> Node3D:
 	root.add_child(logs)
 	var i: int = 0
 
-	for x in [-0.15, 0.15, -0.45, 0.45]:   # the middle two first
+	for at in [Vector2(-0.15, 0.41), Vector2(0.15, 0.41), Vector2(-0.45, 0.41), Vector2(0.45, 0.41), Vector2(0.0, 0.65), Vector2(-0.3, 0.65), Vector2(0.3, 0.65)]:   # the middle two first; 5 to 7 nest on top (QA #127: 7 logs)
 		i += 1
 		var spot: Node3D = Node3D.new()
 		spot.name = "Load%d" % i
-		spot.position = Vector3(x, 0.41, -0.25)   # on the bunks (the Meshy model's bunk tops are at 0.27 m)
+		spot.position = Vector3(at.x, at.y, -0.25)   # on the bunks (the Meshy model's bunk tops are at 0.27 m)
 		spot.visible = false
 		logs.add_child(spot)
-		var mesh: MeshInstance3D = _cyl(spot, 0.14, 3.0, Vector3.ZERO, _log, 6)
+		var mesh: MeshInstance3D = _cyl(spot, 0.14, 3.0, Vector3.ZERO, _log, 5)   # 5-sided: 7 logs and 13 boxes stay under 300 triangles (a GTX 1050)
 		(mesh.mesh as CylinderMesh).rings = 0
 		mesh.rotation = Vector3(PI * 0.5, 0.0, 0.0)
 
@@ -3722,7 +3797,40 @@ static func log_sleigh() -> Node3D:
 	return root
 
 
-# Shows the first `count` of a loaded look's Load1 to Load4 (the Log sleigh's logs) and hides the rest; a dressed model keeps the same nodes.
+# The Horse log sleigh (QA #127 idea, Dave 10 Dec 2026), 1.4 x 4.4, pulled from +Z by a tame horse or donkey: two long iron-shod runners and
+# two bunks, its Load1 to Load12 logs in rows of 5, 4 and 3. 4 boxes and 12 five-sided logs, 288 triangles (the 300 cap, a GTX 1050).
+static func horse_log_sleigh() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+
+	for x in [-0.6, 0.6]:
+		_box(root, Vector3(0.12, 0.1, 4.2), Vector3(x, 0.05, 0.0), _steel)                  # a runner
+
+	for z in [-1.4, 1.4]:
+		_box(root, Vector3(1.4, 0.17, 0.14), Vector3(0.0, 0.185, z), _frame)                # a bunk, its top at 0.27 m
+
+	var logs: Node3D = Node3D.new()
+	logs.name = "Load"
+	root.add_child(logs)
+	var i: int = 0
+
+	for row in [[0.41, [0.0, -0.3, 0.3, -0.6, 0.6]], [0.65, [-0.15, 0.15, -0.45, 0.45]], [0.89, [0.0, -0.3, 0.3]]]:
+		for x in row[1]:
+			i += 1
+			var spot: Node3D = Node3D.new()
+			spot.name = "Load%d" % i
+			spot.position = Vector3(float(x), float(row[0]), 0.0)
+			spot.visible = false
+			logs.add_child(spot)
+			var mesh: MeshInstance3D = _cyl(spot, 0.14, 4.0, Vector3.ZERO, _log, 5)
+			(mesh.mesh as CylinderMesh).rings = 0
+			mesh.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+
+	_solid(root, Vector3(1.4, 1.0, 4.4), Vector3(0.0, 0.5, 0.0))
+	return root
+
+
+# Shows the first `count` of a loaded look's Load1 to Load7 (the Log sleigh's logs) and hides the rest; a dressed model keeps the same nodes.
 static func show_load(node: Node3D, count: int) -> void:
 	var logs: Node = node.get_node_or_null("Load")
 
@@ -4655,6 +4763,25 @@ static func fish_trap(grow: float = 1.0, tone: int = 0) -> Node3D:
 	var holder: Node3D = Node3D.new()
 	holder.add_child(root)
 	return holder
+
+
+# A River net (R-FISH-RIVER-NET, QA #125): 4 m of twine net hung from a float line between two stakes driven into the bed, its foot weighted
+# down. The mesh is one dark panel (the net seen from a few metres), the float line, a row of cork floats and the two stakes. About 350 triangles.
+static func river_net() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var twine: StandardMaterial3D = _tone_mat(Color(0.42, 0.38, 0.3))
+	var cork: StandardMaterial3D = _tone_mat(Color(0.7, 0.55, 0.32))
+
+	for x in [-1.95, 1.95]:
+		_cyl(root, 0.035, 1.3, Vector3(x, 0.65, 0.0), _log, 5)                                     # the stakes
+	_box(root, Vector3(3.8, 0.7, 0.02), Vector3(0.0, 0.55, 0.0), twine)                           # the net
+	_rod(root, Vector3(-1.95, 0.92, 0.0), Vector3(1.95, 0.92, 0.0), 0.012, _frame)               # the float line
+	_rod(root, Vector3(-1.95, 0.2, 0.0), Vector3(1.95, 0.2, 0.0), 0.015, _frame)                 # the weighted foot line
+
+	for k in 7:
+		_cyl(root, 0.04, 0.06, Vector3(-1.5 + 0.5 * float(k), 0.92, 0.0), cork, 6).rotation = Vector3(PI * 0.5, 0.0, 0.0)   # the floats
+	return root
 
 
 # The Bird trap, 0.6 x 0.6 and 0.35 high: a square cage of sticks laid log-cabin fashion and lashed, two sticks across its top, its back edge on the

@@ -121,13 +121,13 @@ func _init() -> void:
 	# (wheat) wears its painted card without asking; one drawn while the flora models were still being built waits and is drawn again once they are.
 	var ready: Array = [false]
 	var asked: Array = []
-	view.crop_model = func(crop: String, share: float, spots: Array):
+	view.crop_model = func(crop: String, share: float, spots: Array, _ripe: bool):
 		asked.append([crop, share, spots.size()])
 		return Node3D.new() if ready[0] and crop == "chamomile" else null
 	view.crop_models_ready = func(): return ready[0]
 	view._note_crop(3, [3, bed_number, 1, Vector3.ZERO, 47, {"yaw": 0.0, "crop": "chamomile", "stage": 0}])
 	var early: Node3D = view._world[3]["crop_node"]
-	check(bool(early.get_meta("placeholder", false)) and view._crop_looks_waiting.has(3) and asked.size() == 1 and asked[0][0] == "chamomile" and asked[0][1] < 0.5 and asked[0][2] == 4, "flora not built yet: a placeholder for now and the bed waits (%s)" % str(asked))
+	check(bool(early.get_meta("placeholder", false)) and view._crop_looks_waiting.has(3) and asked.size() == 1 and asked[0][0] == "chamomile" and asked[0][1] < 0.5 and asked[0][2] == 1, "flora not built yet: a placeholder for now and the bed waits (%s)" % str(asked))
 	ready[0] = true
 	view._crop_looks_msec = 0
 	view._redo_crop_looks()
@@ -138,6 +138,16 @@ func _init() -> void:
 	view._note_crop(3, [3, bed_number, 1, Vector3.ZERO, 47, {"yaw": 0.0, "crop": "wheat", "stage": 1}])
 	check(not bool(view._world[3]["crop_node"].get_meta("placeholder", true)) and view._crop_looks_waiting.is_empty() and asked.size() == asks_before, "wheat has no wild plant: it wears its painted card at once, never asks the flora and nothing waits")
 	ready[0] = true
+	view._note_crop(3, [3, bed_number, 1, Vector3.ZERO, 47, {"yaw": 0.0}])
+	# A garden blueberry (Dave 10 Dec 2026: "they should grow into nice big bushes over time"): one bush per bed, grown past the wild bush's usual height, berries only when ripe.
+	var bush_asks: Array = []
+	view.crop_model = func(crop: String, share: float, spots: Array, ripe: bool):
+		bush_asks.append([crop, share, spots.size(), ripe])
+		return Node3D.new()
+	view._note_crop(3, [3, bed_number, 1, Vector3.ZERO, 47, {"yaw": 0.0, "crop": "blueberry", "stage": 0}])
+	view._note_crop(3, [3, bed_number, 1, Vector3.ZERO, 47, {"yaw": 0.0, "crop": "blueberry", "stage": 3}])
+	check(bush_asks.size() == 2 and bush_asks[0][2] == 1 and not bool(bush_asks[0][3]) and float(bush_asks[0][1]) < 0.6 and bool(bush_asks[1][3]) and float(bush_asks[1][1]) > 1.05,
+			"a garden blueberry is one bush, small and bare while young and bigger than the wild bush when ripe (%s)" % str(bush_asks))
 	view._note_crop(3, [3, bed_number, 1, Vector3.ZERO, 47, {"yaw": 0.0}])
 	view.crop_model = Callable()
 	view.crop_models_ready = Callable()

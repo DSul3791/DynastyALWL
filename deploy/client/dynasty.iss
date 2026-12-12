@@ -25,6 +25,9 @@ SolidCompression=yes
 UninstallDisplayIcon={app}\Dynasty.exe
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
+; The game's auto-update (scenes/update/update.gd) runs this silently while the game quits: close it if it is still running.
+CloseApplications=force
+RestartApplications=no
 
 [Tasks]
 Name: desktopicon; Description: "Make a desktop shortcut"
@@ -43,3 +46,11 @@ Type: filesandordirs; Name: "{app}\crash_reports"
 
 [Run]
 Filename: "{app}\Dynasty.exe"; Description: "Play Dynasty now"; Flags: nowait postinstall skipifsilent
+; The auto-update passes /relaunch=1: the game starts again after the silent install. Other silent installs (release_first_run.ps1) do not.
+Filename: "{app}\Dynasty.exe"; Flags: nowait; Check: Relaunch
+
+[Code]
+function Relaunch: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:relaunch|0}') = '1');
+end;

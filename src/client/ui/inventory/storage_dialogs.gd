@@ -1,5 +1,7 @@
 extends RefCounted
 
+const TAKE_HANDFUL := 100   # "Take 100": a pile handful (R-ITEM-PICKUP-100); the stack numbers are 10,000 now, so a stack was all of it
+
 # The code-lock window and the storage-view window (master s3.13 [D13]; docs/design/STORAGE_WAREHOUSING_DESIGN.md s4 and s5; Mission 001 phase 9).
 # The server decides everything (server_items.gd "Code locks and storage views"): this part shows chest_lock and storage_view and sends
 # ACT_CHEST_LOCK and ACT_VIEW_* back. The code goes to the server as a number 0 to 9999 typed as exactly four digits ("0042").
@@ -254,7 +256,7 @@ func _take(how: String) -> void:
 		if int(row[0]) == number:
 			total = int(row[1])
 
-	var count: int = 1 if how == "one" else (maxi(int(view.table.entry(view.table.id_of(number)).get("stack", 1)), 1) if how == "stack" else total)
+	var count: int = 1 if how == "one" else (TAKE_HANDFUL if how == "stack" else total)
 	view.net.inventory_action.rpc_id(1, Net.ACT_VIEW_TAKE, view_id, number, count, Vector3.ZERO)
 
 
@@ -306,7 +308,7 @@ func _build_view() -> void:
 		if bool(side[1]):
 			_list = list
 
-			for spec in [["Take one", "one"], ["Take a stack", "stack"], ["Take all of it", "all"]]:
+			for spec in [["Take one", "one"], ["Take 100", "stack"], ["Take all of it", "all"]]:
 				var how: String = str(spec[1])
 				var take_button: Button = _button(str(spec[0]))
 				take_button.pressed.connect(func() -> void: _take(how))
@@ -348,6 +350,7 @@ func _panel(title: String) -> Array:
 	panel.add_child(box)
 	var heading: Label = _label(title, 26, ArtKit.HEADING)
 	box.add_child(heading)
+	panel.set_meta(&"ui_own_text", true)   # sizes its own text by the text size (ui_scale.gd)
 	view._layer.add_child(panel)
 	return [panel, heading, box]
 

@@ -230,8 +230,11 @@ func put_from_pack(slot: int, target: int = -1) -> bool:
 
 # Whether the open container takes part in Autoload (StoreRules.autoloads, the server's own rule).
 func autoload_shown() -> bool:
-	if view.chest_id < 0 or is_fire() or not view.has_method("_structure_by_state"):   # the tests' stand-in views have no table of rows
+	if view.chest_id < 0 or not view.has_method("_structure_by_state"):   # the tests' stand-in views have no table of rows
 		return false
+
+	if is_fire():
+		return true   # a fire loads its own wood (Dave 10 Dec 2026: the list shows only what burns)
 
 	return StoreRules.autoloads(view._structure_by_state(int(view._world.get(view.chest_id, {}).get("state", -1))))
 
@@ -240,7 +243,9 @@ func autoload_shown() -> bool:
 # total there and the nearest pile's distance. Closed without a pick, the tick goes back to what the server says.
 func open_autoload() -> void:
 	var def: Dictionary = view._structure_by_state(int(view._world.get(view.chest_id, {}).get("state", -1)))
-	var rows: Array = view.autoload_choices(func(number: int) -> bool: return StoreRules.takes(def, number, view.table))
+	fire_takes("")   # loads cooking.json once
+	var fuel: Dictionary = view._cooking_cfg.get("fuel", {}) if is_fire() else {}
+	var rows: Array = view.autoload_choices(func(number: int) -> bool: return fuel.has(view.table.id_of(number)) if is_fire() else StoreRules.takes(def, number, view.table))
 	var menu: PopupMenu = PopupMenu.new()
 	menu.theme = view._panel.theme if view._panel != null else null
 	menu.add_theme_font_size_override("font_size", view._px(view.BODY_PX - 4))
@@ -383,7 +388,7 @@ func _refresh_look(capacity: int, fire: bool) -> void:
 	if is_instance_valid(_autoload):
 		var shown: bool = autoload_shown()
 		_autoload.visible = shown
-		_autoload_keep.visible = shown
+		_autoload_keep.visible = shown and not fire   # a fire loads once a press
 
 		if shown and not _choosing:   # an open list keeps the tick the player just set
 			_autoload_keep.set_pressed_no_signal(view.chest_autoload != 0)

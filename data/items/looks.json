@@ -2609,6 +2609,16 @@
    "color": "#8a8a8a",
    "size": 1.0
   },
+  "deer_call": {
+   "shape": "chunk",
+   "color": "#c8b48c",
+   "size": 0.4
+  },
+  "manure": {
+   "shape": "chunk",
+   "color": "#5a4632",
+   "size": 0.8
+  },
   "antler": {
    "shape": "chunk",
    "color": "#8a8a8a",
@@ -3040,6 +3050,21 @@
    "size": 1.0
   },
   "apple_pie": {
+   "shape": "chunk",
+   "color": "#8a8a8a",
+   "size": 1.0
+  },
+  "blueberry_pulp": {
+   "shape": "chunk",
+   "color": "#3b2a5a",
+   "size": 0.8
+  },
+  "blueberry_jam": {
+   "shape": "chunk",
+   "color": "#8a8a8a",
+   "size": 1.0
+  },
+  "blueberry_compote": {
    "shape": "chunk",
    "color": "#8a8a8a",
    "size": 1.0
@@ -5063,6 +5088,12 @@
    "size": 0.7,
    "placeholder": true
   },
+  "river_net": {
+   "shape": "kit",
+   "color": "#8a7a5a",
+   "size": 0.9,
+   "placeholder": true
+  },
   "good_fish_trap": {
    "shape": "kit",
    "color": "#7a5a34",
@@ -5406,6 +5437,9 @@
   "iron_horseshoes": {"shape": "tack", "color": "#5e5f62", "size": 1.0, "bits": ["horseshoes", "iron"]},
   "padded_horse_blanket": {"shape": "tack", "color": "#8a3a2a", "size": 1.6, "bits": ["blanket"]},
   "feedbag": {"shape": "tack", "color": "#b8a468", "size": 1.0, "bits": ["feedbag"]},
+  "logging_axe": {"shape": "axe", "color": "#6c6f75", "size": 1.9, "bits": ["metal", "iron"]},
+  "felled_trunk": {"shape": "beams", "color": "#6b4a2e", "size": 3.0},
+  "logging_bridle": {"shape": "tack", "color": "#7a5a36", "size": 1.0},
   "grooming_kit": {"shape": "tack", "color": "#8a6a3d", "size": 1.0, "bits": ["grooming", "iron"]},
   "padded_barding": {"shape": "tack", "color": "#8a7a5a", "size": 1.8, "bits": ["barding"]},
   "iron_mail_barding": {"shape": "tack", "color": "#6c6f75", "size": 1.8, "bits": ["barding", "iron"]},

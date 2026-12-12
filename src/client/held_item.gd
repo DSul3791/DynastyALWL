@@ -280,6 +280,7 @@ func setup(inventory_view, terrain_net, camera: Camera3D, world_root: Node3D, hu
 	_label.add_theme_constant_override("outline_size", 4)
 	_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.8))
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_label.set_meta(&"ui_anchor", Vector2(960.0, 1080.0))   # grows with the hotbar, as one group about the canvas's bottom middle (ui_scale.gd)
 	hud_layer.add_child(_label)
 	# Dave's own arms (dynasty_arms.gd) go with his body.
 	_arms = DynastyArmsScript.new()
@@ -1473,6 +1474,14 @@ func mouse_button(button: int, pressed: bool) -> bool:
 
 			return true
 
+		# An animal call (QA #108): a left click blows it; the server draws the calm animals of its kinds near toward the player.
+		if button == MOUSE_BUTTON_LEFT and str(_inv.table.entry(held_id()).get("tool_class", "")) == "call":
+			if pressed:
+				_arm_play("use", 0.6)
+				_net.inventory_action.rpc_id(1, Net.ACT_ANIMAL_CALL, held_slot, 0, 0, Vector3.ZERO)
+
+			return true
+
 		# Right click with the shovel switches between Dig and Raise mode (Dave 2026-10-22).
 		if button == MOUSE_BUTTON_RIGHT and pressed and str(_inv.table.entry(held_id()).get("tool_class", "")) == "shovel":
 			raise_mode = not raise_mode
@@ -2381,7 +2390,7 @@ func _update_blueprint() -> void:
 	if bool(PlacementRules.structure_of_kit(_placement, kit).get("foundation", false)) and not bool(on_grid[2]):
 		_blueprint_at.y += float(lift_steps) * PlacementRules.LIFT_STEP_M
 	_blueprint.global_position = _blueprint_at
-	_blueprint.rotation.y = deg_to_rad(float(_blueprint_yaw)) if PlacementRules.structure_of_kit(_placement, kit).get("piece", false) else _camera.global_rotation.y + deg_to_rad(float(build_turn))
+	_blueprint.rotation.y = deg_to_rad(float(_blueprint_yaw)) if PlacementRules.structure_of_kit(_placement, kit).get("piece", false) or (on_grid[2] and PlacementRules.structure_of_kit(_placement, kit).get("floor_grid", false)) else _camera.global_rotation.y + deg_to_rad(float(build_turn))
 	var on_base: bool = bool(on_grid[2])
 	_ghost_on_base = on_base
 	blueprint_state = PlacementRules.blocked(_placement, kit, _blueprint_at, _inv.placement_rows(), float(_blueprint_yaw))   # every fire and structure, at the turn it goes down at, as the server checks them
@@ -2953,6 +2962,7 @@ func _hoe_menu_build() -> void:
 	column.add_child(_hoe_menu_help)
 	_hoe_menu_keys = _hoe_menu_text("garamond", ArtKit.DIM)
 	column.add_child(_hoe_menu_keys)
+	_hoe_menu_panel.set_meta(&"ui_own_text", true)   # sizes its own text by the text size (ui_scale.gd)
 	_hud_layer.add_child(_hoe_menu_panel)
 
 
@@ -3484,6 +3494,10 @@ func _grid_request(aim: Vector3) -> Dictionary:
 	if hoe_mode == "soil":
 		w = 2
 		d = 2
+	elif hoe_mode == "till":
+		var tilled: Vector2i = FarmRules.garden_sides(w, d)   # over 10 m a side, whole 10 m blocks (as the server tills it)
+		w = tilled.x
+		d = tilled.y
 	elif hoe_mode == "garden":
 		number = _inv.table.number_of(garden_pick) if garden_pick != "" else 0
 		var picked: Array = FarmRules.plantables(_inv.crop_table(), [garden_pick] if number > 0 and _inv.stock_fill(number) > 0 else [], "_bush", _inv.tree_seed_table())
@@ -3499,12 +3513,20 @@ func _grid_request(aim: Vector3) -> Dictionary:
 	var yaw: int = garden_yaw
 
 	if kind == "seed":
-		var beds: Array = _inv.bed_rows(aim, Vector2(float(w), float(d)).length() * step + 3.0)
+		var beds: Array = _inv.bed_rows(aim, Vector2(float(w), float(d)).length() * step + 3.0 + 7.1)   # + half a 10 m block's diagonal
 		var under: int = _inv.bed_in(beds, aim)
 
 		for row in beds:
 			if int(row[0]) == under and under != 0:
+				var side: int = roundi((float(row[2]) - 0.05) * 2.0)
 				anchor = Vector2(row[1].x, row[1].z)   # line up on the bed aimed at...
+
+				if side >= 4:   # ...or, on a big plot or block, the square metre aimed at
+					anchor = FarmRules.cell_of_plot(side, anchor, float(row[3]), flat_aim)
+
+					if anchor == null:
+						anchor = Vector2(row[1].x, row[1].z)
+
 				yaw = posmod(roundi(float(row[3])), 360)   # ...and turn with it, so a turned garden's beds and the seed grid match (tester report, QA #8)
 
 	if anchor == null and (kind == "seed" or kind == "till") and yaw == 0 and is_equal_approx(step, roundf(step)):
@@ -3523,9 +3545,10 @@ func _grid_request(aim: Vector3) -> Dictionary:
 	var at: Vector3 = Vector3(_garden_centre.x, aim.y, _garden_centre.y)
 
 	if hoe_mode == "garden":
-		return {"kind": Net.ACT_PLANT_GRID, "code": yaw * 10000 + w * 100 + d, "at": at, "number": number, "points": FarmRules.grid_points(w, d, step, _garden_centre, yaw), "step": step, "yaw": yaw}
+		var dots: int = FarmRules.dots_per_side(_inv.crop_table().get(FarmRules.crop_of_seed(_inv.crop_table(), garden_pick), {})) if kind == "seed" else 1
+		return {"dots": dots, "kind": Net.ACT_PLANT_GRID, "code": yaw * 10000 + FarmRules.side_code(w) * 100 + FarmRules.side_code(d), "at": at, "number": number, "points": FarmRules.grid_points(w, d, step, _garden_centre, yaw), "step": step, "yaw": yaw, "w": w, "d": d}
 
-	return {"kind": Net.ACT_TILL_GARDEN, "code": (10000 if hoe_mode == "soil" else 0) + w * 100 + d, "at": at, "number": 0, "points": FarmRules.grid_points(w, d, 1.0, _garden_centre, yaw), "step": 1.0, "yaw": yaw}
+	return {"kind": Net.ACT_TILL_GARDEN, "code": (10000 if hoe_mode == "soil" else 0) + FarmRules.side_code(w) * 100 + FarmRules.side_code(d), "at": at, "number": 0, "points": FarmRules.grid_points(w, d, 1.0, _garden_centre, yaw), "step": 1.0, "yaw": yaw, "w": w, "d": d}
 
 
 func _send_grid(request: Dictionary, check: bool) -> void:
@@ -3615,13 +3638,14 @@ func garden_resize(across: int, along: int) -> bool:
 	var look: Vector3 = -_camera.global_transform.basis.z if _camera != null else Vector3(0.0, 0.0, -1.0)
 
 	if FarmRules.across_is_right(_grid_yaw, Vector2(look.x, look.z)):   # the turn the grid is drawn at (a seed grid on a bed takes the bed's)
-		garden_w = clampi(garden_w + across, 1, FarmRules.GRID_MAX_SIDE)
-		garden_d = clampi(garden_d + along, 1, FarmRules.GRID_MAX_SIDE)
+		garden_w = FarmRules.side_step(garden_w, across)   # 1 to 10 a metre at a time, then 20 to 100 ten at a time (FarmRules.GRID_SIDES)
+		garden_d = FarmRules.side_step(garden_d, along)
 	else:
-		garden_w = clampi(garden_w + along, 1, FarmRules.GRID_MAX_SIDE)
-		garden_d = clampi(garden_d + across, 1, FarmRules.GRID_MAX_SIDE)
+		garden_w = FarmRules.side_step(garden_w, along)
+		garden_d = FarmRules.side_step(garden_d, across)
 
-	_inv._on_notice("Hoe grid: %d by %d" % [garden_w, garden_d])
+	var tilled: Vector2i = FarmRules.garden_sides(garden_w, garden_d)
+	_inv._on_notice("Hoe grid: %d by %d" % [garden_w, garden_d] if hoe_mode != "till" or tilled == Vector2i(garden_w, garden_d) else "Hoe grid: %d by %d (tilled in 10 m blocks: %d by %d)" % [garden_w, garden_d, tilled.x, tilled.y])
 	return true
 
 
@@ -3705,8 +3729,18 @@ func _garden_preview() -> void:
 		_garden_dot.rings = 4
 
 	var dots: bool = hoe_mode == "garden"
+	var shown: Array = _garden_shown(request, points, dots)
+	var per_side: int = int(request.get("dots", 1)) if dots else 1
+	var offsets: Array = FarmRules.dot_offsets(per_side).map(func(o): return (o as Vector2).rotated(-deg_to_rad(float(request.get("yaw", garden_yaw)))))   # a plant a dot at the crop's own spacing in each square metre
 
-	while _garden_marks.size() < points.size():
+	if shown.size() * offsets.size() > GARDEN_MARKS_MAX:
+		offsets = [Vector2.ZERO]   # too many dots for one preview: a mark a square metre, so the whole grid still shows
+		per_side = 1
+
+	var wanted: int = mini(shown.size() * offsets.size(), GARDEN_MARKS_MAX)
+	var beds: Array = _inv.bed_rows(hit["position"], Vector2(float(request.get("w", 1)), float(request.get("d", 1))).length() * float(request.get("step", 1.0)) + 8.0 + 7.1) if not points.is_empty() else []   # read once, not once a mark
+
+	while _garden_marks.size() < wanted:
 		var mark: MeshInstance3D = MeshInstance3D.new()
 		mark.mesh = _garden_box
 		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -3715,16 +3749,17 @@ func _garden_preview() -> void:
 
 	var cells: PackedByteArray = known.get("cells", PackedByteArray())
 
-	for n in _garden_marks.size():
-		var mark: MeshInstance3D = _garden_marks[n]
-		var flat: Vector2 = points[n] if n < points.size() else Vector2.ZERO
-		var y: float = _terrain_y(flat.x, flat.y, hit["position"].y, 3.0) if n < points.size() else NAN
-		mark.visible = n < points.size() and not is_nan(y)
+	for m in _garden_marks.size():
+		var mark: MeshInstance3D = _garden_marks[m]
+		var n: int = int(shown[floori(float(m) / float(offsets.size()))]) if m < wanted else -1
+		var flat: Vector2 = points[n] + (offsets[m % offsets.size()] as Vector2) if n >= 0 else Vector2.ZERO
+		var y: float = _terrain_y(flat.x, flat.y, hit["position"].y, 3.0) if n >= 0 else NAN
+		mark.visible = n >= 0 and not is_nan(y)
 
 		if not mark.visible:
 			continue
 
-		var on_bed: bool = _inv.bed_id_at(Vector3(flat.x, y, flat.y)) != 0
+		var on_bed: bool = _inv.bed_in(beds, Vector3(flat.x, y, flat.y)) != 0
 		mark.global_position = Vector3(flat.x, y + ((0.3 if on_bed else 0.08) if dots else (0.35 if on_bed else 0.05)), flat.y)   # over a bed or plot: above its frame
 		mark.rotation.y = deg_to_rad(float(request.get("yaw", garden_yaw)))   # square with the grid (a seed grid turns with the bed it is on)
 		if dots:
@@ -3732,7 +3767,7 @@ func _garden_preview() -> void:
 		else:
 			mark.mesh = _garden_box
 
-		mark.scale = Vector3.ONE if dots else Vector3(side, 1.0, side)
+		mark.scale = Vector3.ONE * (1.0 if per_side <= 1 else 0.7) if dots else Vector3(side, 1.0, side)
 		var state: int = 1
 
 		if not known.is_empty():
@@ -3743,7 +3778,42 @@ func _garden_preview() -> void:
 		else:
 			mark.material_override = _garden_mark_ok if state == 1 else (_garden_mark_short if state == 2 else _garden_mark_bad)
 
-	garden_preview_cells = points.size()
+	garden_preview_cells = wanted
+
+
+# Which of a grid's points get a mark: every one up to GARDEN_MARKS_ALL; a bigger grid (up to 100 by 100, Dave 10 Dec 2026) shows its outline, and a planting
+# grid also every point in planting reach (the server plants only those), so the preview stays a few hundred marks.
+const GARDEN_MARKS_ALL := 400
+const GARDEN_MARKS_MAX := 1500
+const GARDEN_MARK_REACH_M := 13.0   # a little past the server's PLANT_GRID_REACH_M
+
+
+func _garden_shown(request: Dictionary, points: Array, dots: bool) -> Array:
+	var shown: Array = []
+
+	if points.size() <= GARDEN_MARKS_ALL:
+		shown.resize(points.size())
+
+		for n in points.size():
+			shown[n] = n
+
+		return shown
+
+	var w: int = int(request.get("w", 1))
+	var d: int = int(request.get("d", 1))
+	var me: Vector3 = _camera.global_position if _camera != null else Vector3.ZERO
+
+	for n in points.size():
+		var c: int = n % w
+		var a: int = floori(float(n) / float(w))
+
+		if c == 0 or a == 0 or c == w - 1 or a == d - 1 or (dots and Vector2(points[n].x - me.x, points[n].y - me.z).length() <= GARDEN_MARK_REACH_M):
+			shown.append(n)
+
+			if shown.size() >= GARDEN_MARKS_MAX:
+				break
+
+	return shown
 
 
 # After a Garden Grid (Dave 18 Nov 2026): a 20 s countdown in medium red numbers at the middle of the screen takes the grid's place while the hoe is out in that

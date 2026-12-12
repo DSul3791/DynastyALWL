@@ -31,6 +31,8 @@ func setup(items, layer: CanvasLayer, held) -> void:
 	_row.size = ArtKit.HOTBAR_STRIP.size
 	# The tray is drawn by the row itself, 16 px out all round, so it stays under the slots wherever the row sits in the layer.
 	_row.draw.connect(func() -> void: ArtKit.draw_hotbar_tray(_row, Rect2(ArtKit.HOTBAR_TRAY.position - ArtKit.HOTBAR_STRIP.position, ArtKit.HOTBAR_TRAY.size)))
+	_row.set_meta(&"ui_own_text", true)   # sizes its own text by the text size (ui_scale.gd)
+	_row.set_meta(&"ui_anchor", Vector2(960.0, 1080.0))   # grows with the hotbar, as one group about the canvas's bottom middle (ui_scale.gd)
 	layer.add_child(_row)
 	_build()
 

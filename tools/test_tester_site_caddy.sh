@@ -68,6 +68,7 @@ for case in fresh hand-added; do
   check "$case: not signed in, /api/ = 401" '[ "$(curl -s -o /dev/null -w %{http_code} $B/api/me)" = 401 ]'
   check "$case: not signed in, a page goes to the sign-in page" '[ "$(curl -s -o /dev/null -w %{redirect_url} $B/)" = "$B/login.html" ]'
   check "$case: the sign-in page itself is open" 'curl -s $B/login.html | grep -q "id=\"signin\""'
+  check "$case: the game update file is open (auto-update)" 'curl -s $B/latest.json | grep -q "\"build\": 9999"'
   login() { curl -s -c "$1" -b "$1" -H "X-Dynasty-Form: 1" -H "Content-Type: application/json" -d "{\"user\": \"$2\", \"password\": \"$3\"}" $B/api/login; }
   check "$case: a wrong password is refused" 'login "$J" bob nope | grep -q "do not match"'
   check "$case: alice signs in and must choose her own password" 'login "$A" alice testpass | grep -q "\"must_change\": true"'

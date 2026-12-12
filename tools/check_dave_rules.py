@@ -57,6 +57,8 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUD-SKILL-UP": ["test_skill_notice"],
     "R-HUD-INNER-VOICE-GUIDE": ["test_inner_voice_guide", "test_welcome_card"],
     "R-HUD-INNER-VOICE-HELLO": ["test_inner_voice_guide"],
+    "R-RELEASE-NEW-FEATURES": ["test_inner_voice_guide", "test_self_update"],
+    "R-HUD-INNER-VOICE-HINTS": ["test_inner_voice_guide", "test_fire_burn"],
     "R-SOUND-HEART-POUND": ["test_heartbeat"],
     "R-HUD-NO-PASS-OUT-TEXT": ["test_server_items"],
     "R-FOOD-FIRE-OR-POT": ["test_apples_edible"],
@@ -858,6 +860,22 @@ def inner_voice_guide():
     check("R-HUD-INNER-VOICE-GUIDE", "inner voice" in card and "what to do next" in card, "the welcome card explains the inner voice")
 
 
+def inner_voice_hints():
+    """R-HUD-INNER-VOICE-HINTS: body-state thoughts and the burn line, voiced in every set, said by the server; fire burns a whole hit a second."""
+    import hashlib
+    voice = json.loads((ROOT / "data/items/inner_voice.json").read_text(encoding="utf-8"))
+    kinds = ["hint_thirst", "hint_hunger", "hint_cold", "hint_hot", "hint_wet", "hint_tired", "hint_stomach", "hint_sick", "hint_hurt", "hint_breath", "burn"]
+    check("R-HUD-INNER-VOICE-HINTS", all(voice.get(k) for k in kinds), "every body state has its lines in inner_voice.json")
+    check("R-HUD-INNER-VOICE-HINTS", not any(ch.isdigit() for k in kinds for t in voice.get(k, []) for ch in t), "no body line gives a number")
+    sets = json.loads((ROOT / "data/items/inner_voice_sets.json").read_text(encoding="utf-8"))["families"]
+    set_ids = [f"{fam}_{temp}_{n}" for fam, temps in sets.items() for temp, voices in temps.items() for n in range(len(voices))]
+    unheard = [f"{s}/{k}" for k in kinds for t in voice.get(k, []) for s in set_ids
+               if not (ROOT / "assets/audio/inner_voice" / s / (hashlib.md5(t.encode("utf-8")).hexdigest()[:8] + ".ogg")).exists()]
+    check("R-HUD-INNER-VOICE-HINTS", not unheard, f"every body line is voiced in all {len(set_ids)} sets (missing {unheard[:3]})")
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-HUD-INNER-VOICE-HINTS", "_body_check(peer)" in src and 'think(peer, "burn")' in src and "BURN_HP_S * float(hits)" in src, "the server says them (_body_check, the burn) and a fire burns in whole hits")
+
+
 def inner_voice_hello():
     """R-HUD-INNER-VOICE-HELLO: a new character's first thoughts are the inner voice's hello, voiced in every set; no inner voice sounds like an NPC."""
     import hashlib
@@ -1121,7 +1139,7 @@ def log_piles():
     cfg = data("data/items/drops.json")["log_pile"]
     check("R-RES-LOG-PILES", 0.0 < float(cfg["join_m"]) <= 5.0 and float(cfg["level_m"]) > 0.0, "a log set down near a still log of its kind joins it (drops.json log_pile)")
     pile = (ROOT / "src/shared/log_pile.gd").read_text(encoding="utf-8")
-    check("R-RES-LOG-PILES", "return Vector3(0.0, r + float(layer) * r * NEST, across * 2.0 * r)" in pile and "across = 0.0 if i == 0" in pile, "the first log keeps its own spot; the rest lie beside it along its turn")
+    check("R-RES-LOG-PILES", "return Vector3(0.0, r + float(g.y) * r * NEST, (float(g.x) + float(g.y) * 0.5) * 2.0 * r)" in pile and "const CAP := 60000" in pile, "the first log keeps its own spot; the rest lie beside it along its turn, a run without limit (Dave 10 Dec)")
     items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     check("R-RES-LOG-PILES", "count -= _join_log_pile(number, count, position, by)" in items and "return _loose_log(it) and int(it[\"count\"]) < 2" in items, "dropped logs join; a pile does not roll")
 
@@ -1215,13 +1233,13 @@ def stick_live():
 
 
 def haul_sleighs():
-    """R-HAUL-SLEIGHS: the Small sleigh hauls small goods and no logs; the Log sleigh holds 4 logs only and shows each one."""
+    """R-HAUL-SLEIGHS: the Small sleigh hauls small goods and no logs; the Log sleigh holds 7 logs only (QA #127, 10 Dec) and shows each one."""
     st = data("data/items/structures.json")["structures"]
     small, logs = st["small_log_sled"], st["log_sleigh"]
     log_kg = float(data("data/items/weights.json")["by_id"]["log"])
     check("R-HAUL-SLEIGHS", data("data/items/items.json")["items"]["small_log_sled"]["name"] == "Small sleigh", "the small sled is called the Small sleigh")
     check("R-HAUL-SLEIGHS", "takes" not in small and 0 < float(small.get("each_max_kg", 0)) < log_kg, "the Small sleigh takes anything small (each_max_kg below a log's weight), so no logs")
-    check("R-HAUL-SLEIGHS", logs.get("takes") == ["log"] and int(logs.get("max_units", 0)) == 4, "the Log sleigh holds only logs, 4 of them")
+    check("R-HAUL-SLEIGHS", logs.get("takes") == ["log"] and int(logs.get("max_units", 0)) == 7, "the Log sleigh holds only logs, 7 of them")
     check("R-HAUL-SLEIGHS", float(logs["footprint_z"]) > float(small["footprint_z"]) and float(logs["footprint_x"]) > float(small["footprint_x"]), "the Log sleigh is much bigger")
     items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     look = (ROOT / "src/client/piece_look.gd").read_text(encoding="utf-8")
@@ -1281,6 +1299,124 @@ def dig_level():
     check("R-WATER-DIG-LEVEL", "_hold(held)" in coord, "the edit coordinator puts held cells back at their old surface")
 
 
+def craft_quality():
+    """R-ITEM-CRAFT-QUALITY: a crafted tool, weapon or armour piece rolls a percent bonus that rises with the Crafting skill (below zero for a beginner), applied to
+    damage or armour, durability and sharpness."""
+    c = data("data/items/smithing.json")["craft"]
+    rules = (ROOT / "src/shared/smithing_rules.gd").read_text(encoding="utf-8")
+    server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-ITEM-CRAFT-QUALITY", set(c.get("roll_kinds", [])) == {"tool", "weapon"} and c.get("roll_points") == [[0, -50, -50], [24, -10, 10], [100, 50, 100]] and 'entry.get("protect"' in rules, "tools, weapons and armour roll -50 % at skill 0, -10 to +10 % at 24, +50 to +100 % at 100 (Dave 11 Dec)")
+    check("R-ITEM-CRAFT-QUALITY", server.count("SmithingRules.qual_mult(") >= 3 and "qual_mult(item_inst)))" in rules, "the bonus raises damage, armour and slower dulling")
+
+
+def sawmill_wheel():
+    """R-CRAFT-SAWMILL-WHEEL: the first water wheel runs a sawmill: the Sawmill is a known hammer blueprint that costs a Water wheel, stands with
+    its wheel over running water and saws logs into planks and boards."""
+    bp = data("data/items/blueprints.json")["blueprints"]["saw_mill"]
+    st = data("data/items/structures.json")["structures"]["saw_mill"]
+    recipes = data("data/items/recipes.json")["recipes"]
+    check("R-CRAFT-SAWMILL-WHEEL", bp.get("known") and not bp.get("retired") and any(c[0] == "water_wheel" for c in bp["cost"]) and "needs_running_water" in st, "the Sawmill is built with a Water wheel over running water")
+    check("R-CRAFT-SAWMILL-WHEEL", all(recipes[k].get("station") == "saw_mill" and not recipes[k].get("retired") for k in ("lumber", "hardwood_board")), "it saws logs into planks and hardwood boards")
+    w = st["needs_running_water"]
+    check("R-CRAFT-SAWMILL-WHEEL", w["from"][0] == w["to"][0] and w["from"][1] != w["to"][1] and min(abs(w["from"][1]), abs(w["to"][1])) > st["footprint_z"] / 2, "its wheel stands beside the long side with its axle into the building (the span along z)")
+    mid = (w["from"][1] + w["to"][1]) / 2
+    check("R-CRAFT-SAWMILL-WHEEL", "wheel.position = Vector3(0.0, 1.0, %s)" % mid in (ROOT / "src/client/piece_look.gd").read_text(), "the drawn wheel stands on the middle of its water span")
+    check("R-CRAFT-SAWMILL-WHEEL", "_process" in (ROOT / "src/client/mill_motion.gd").read_text() and "MillMotion" in (ROOT / "src/client/piece_look.gd").read_text(), "the wheel turns and the saw moves")
+
+
+def dragon_talk():
+    """R-CREATURE-DRAGON-TALK: the dragons talk, greet, never flee from players and scold a blow without fighting."""
+    sp = data("data/animals/animals.json")["species"]
+    voices = data("data/npcs/voices.json")["voices"]
+    for k in ("gold_dragon", "silver_dragon"):
+        t = sp[k].get("talker", {})
+        tree = ROOT / "data/npcs/dialogue" / (t.get("id", "-") + ".json")
+        check("R-CREATURE-DRAGON-TALK", t and t["id"] in voices and float(voices[t["id"]].get("pitch", 1.0)) < 0.85 and tree.exists(), "%s talks, with a deep voice of its own" % k)
+        if tree.exists():
+            barks = json.loads(tree.read_text())["barks"]
+            check("R-CREATURE-DRAGON-TALK", barks.get("hello") and barks.get("scold"), "%s says hello and scolds" % k)
+    gold = json.loads((ROOT / "data/npcs/dialogue/aurathrax.json").read_text())
+    check("R-CREATURE-DRAGON-TALK", gold["roots"][0].get("if") == {"napping": True}, "the Gold talks properly when found napping")
+    src = (ROOT / "src/stream/server_animals.gd").read_text()
+    check("R-CREATURE-DRAGON-TALK", 'talkers.struck(' in src and 'never skittish of a player' in src, "a blow is scolded, not fought, and players never scare them")
+
+
+def blueberry_bush():
+    """R-FARM-BLUEBERRY: sown in autumn, first summer half, then 1500 to 6000 berries a bush in one pick."""
+    b = data("data/items/crops.json")["crops"]["blueberry"]
+    check("R-FARM-BLUEBERRY", b.get("sow_seasons", [b.get("sow_season")]) == ["autumn"] and b.get("perennial") and int(b.get("regrow_days", 0)) > 0, "a blueberry is sown in autumn and keeps its bush")
+    check("R-FARM-BLUEBERRY", [r for r in b.get("yields", []) if r[0] == "blueberries"] == [["blueberries", 1500, 6000]], "a grown bush gives 1500 to 6000 berries")
+
+
+def log_skid():
+    """R-ANIMAL-LOG-SKID: a craftable Logging bridle on a tame horse or donkey; it hooks the nearest two logs and drags them; E on them drops."""
+    sk = data("data/animals/taming.json").get("skid", {})
+    items = data("data/items/items.json")["items"]
+    recipes = data("data/items/recipes.json")["recipes"]
+    check("R-ANIMAL-LOG-SKID", set(sk.get("kinds", [])) == {"horse", "donkey"} and int(sk.get("logs", 0)) == 2 and sk.get("item") in items, "a horse or donkey with the bridle hooks two logs")
+    check("R-ANIMAL-LOG-SKID", any(r.get("gives", [None])[0] == sk.get("item") and not r.get("retired") for r in recipes.values()), "the Logging bridle is craftable")
+    server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-ANIMAL-LOG-SKID", items.get("logging_axe", {}).get("tool_class") == "axe" and "felled_trunk" in items and any(r.get("gives", [None])[0] == "logging_axe" for r in recipes.values()), "a craftable Logging axe fells a tree into one Felled trunk")
+    check("R-ANIMAL-LOG-SKID", "SAW_CUT_M := {8: 2.44, 12: 3.66}" in server and '== "logging_axe"' in server, "a saw cuts 8 ft or 12 ft logs off the trunk; only the Logging axe fells whole")
+
+
+def pickup_100():
+    """R-ITEM-PICKUP-100: one E on a ground heap takes up to 100: every items.json pile handful, the default handful and the sticks/leaves batch."""
+    items = data("data/items/items.json")["items"]
+    low = [k for k, v in items.items() if isinstance(v, dict) and isinstance(v.get("pile"), dict) and int(v["pile"].get("handful", 100)) < 100]
+    check("R-ITEM-PICKUP-100", not low, f"every pile handful is 100 ({low})")
+    check("R-ITEM-PICKUP-100", all(int(n) >= 100 for n in data("data/items/pickup_batch.json")["batch"].values()), "sticks and leaves come up 100 a go")
+    gathered = data("data/items/gathered.json")["items"]
+    small = [k for k, v in list(items.items()) + list(gathered.items()) if isinstance(v, dict) and int(v.get("stack", 1)) not in (1, 10000)]
+    check("R-ITEM-PICKUP-100", not small, f"every stackable item stacks to 10,000 ({small[:5]})")
+    check("R-ITEM-PICKUP-100", "const PILE_HANDFUL := 100" in (ROOT / "src/stream/server_items.gd").read_text(), "the default handful is 100")
+
+
+def screenshots():
+    """R-UI-SCREENSHOTS: F12 takes three screenshots 750 ms apart into Pictures, named Dynasty_screenshot_<stamp>_01..03."""
+    src = (ROOT / "src/client/screenshots.gd").read_text()
+    keys = (ROOT / "src/client/key_bindings.gd").read_text()
+    client = (ROOT / "scenes/terrain_client/terrain_client.gd").read_text()
+    check("R-UI-SCREENSHOTS", "const SHOTS := 3" in src and "const GAP_S := 0.75" in src and "SYSTEM_DIR_PICTURES" in src and "Dynasty_screenshot_%s_%02d.png" in src, "three shots 750 ms apart to Pictures, numbered _01 to _03")
+    check("R-UI-SCREENSHOTS", '["screenshot_diag", ' in keys and "KEY_F12, false, true" in keys and "static func diagnostic" in src and "Clipboard]::SetImage" in src and "_image_to_clipboard(path)" in src and "_on_notice(text, 5000)" in client, "Shift+F12: one shot with the diagnostic details, to Pictures and the clipboard, a 5 s message")
+    check("R-UI-SCREENSHOTS", '["screenshot", ' in keys and "KEY_F12, false, false" in keys and 'KeyBindings.matches(event, "screenshot")' in client, "F12 by default, read in _input so any screen open still takes them")
+
+
+def knife_small():
+    """R-BUILD-KNIFE-SMALL: the knife builds only small carried or wall-hung things; every table, bench, chair, chest and station is the hammer's."""
+    rows = data("data/items/blueprints.json")["blueprints"]
+    knife = sorted(k for k, v in rows.items() if isinstance(v, dict) and v.get("tool") == "knife")
+    check("R-BUILD-KNIFE-SMALL", knife == ["tool_rack", "wicker_basket", "wooden_shelf"], f"knife rows are the shelf, tool rack and basket ({knife})")
+
+
+def no_admin_keys():
+    """R-UI-NO-ADMIN-KEYS: the Controls page and the help text show no admin or debug keys."""
+    page = (ROOT / "src/client/key_bindings_page.gd").read_text()
+    client = (ROOT / "scenes/terrain_client/terrain_client.gd").read_text()
+    help_text = client[client.index("const HELP_TEXT"):client.index('"""', client.index("const HELP_TEXT") + 25)]
+    check("R-UI-NO-ADMIN-KEYS", "if row[2] == KeyBindings.ADMIN_GROUP:" in page and "Ctrl+Shift" not in help_text and "admin" not in help_text.lower(), "no admin or debug keys on the Controls page or in the help text")
+
+
+def ui_scale():
+    """R-UI-SCALE: Settings has UI size and Text size; text size reaches every screen; large is the default."""
+    ui = (ROOT / "src/client/ui/ui_scale.gd").read_text()
+    menu = (ROOT / "src/client/game_menu.gd").read_text()
+    disp = (ROOT / "src/client/display_settings.gd").read_text()
+    inv = (ROOT / "src/client/inventory_view.gd").read_text()
+    check("R-UI-SCALE", '"UI size: change"' in menu and '"Text size: change"' in menu and "UI_SIZES := [0.9, 1.0, 1.15, 1.3]" in ui, "Esc > Settings > Display has UI size (90 to 130 %) and Text size")
+    check("R-UI-SCALE", "var text_index: int = 2" in disp and "UiScale.set_text(scale)" in inv and "tree.node_added.connect(_on_added)" in ui, "large text by default; the text size reaches every screen's text")
+
+
+def deconstruct():
+    """R-ITEM-DECONSTRUCT: right-click a tool, weapon or armour piece > Deconstruct gives back its recipe's lasting inputs at full count."""
+    c = data("data/items/smithing.json")["craft"]
+    rules = (ROOT / "src/shared/smithing_rules.gd").read_text(encoding="utf-8")
+    server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    grid = (ROOT / "src/client/ui/inventory/pack_grid.gd").read_text(encoding="utf-8")
+    check("R-ITEM-DECONSTRUCT", "twine" in c.get("keep_back", []) and "stick" not in c.get("keep_back", []) and "static func take_apart" in rules, "full counts back; only binding, glue, dye, rivets and nails are used up")
+    check("R-ITEM-DECONSTRUCT", "Net.ACT_DECONSTRUCT" in server and "func _deconstruct" in server and '"Deconstruct (take it apart for its materials)"' in grid, "the pack's right-click menu offers Deconstruct and the server takes it apart")
+
+
 def fish_gear():
     """R-FISH-GEAR-TIERS: a Primitive, Good and Quality fishing rod and fish trap; each tier catches at least as often, as big and as well at sea, and
     holds at least as many big fish, as the one below; primitive gear loses some big fish and does worse at sea; better traps hold more."""
@@ -1300,6 +1436,25 @@ def fish_gear():
           and all(not recipes[r].get("station") and not recipes[r].get("retired") for r in ("fishing_rod", "good_fishing_rod", "quality_fishing_rod")), "the traps are made at the workbench, the rods by hand")
     slots = [int(structs[k + "_set"]["slots"]) for k in kits]
     check("R-FISH-GEAR-TIERS", slots == sorted(slots) and slots[0] < slots[2] and all(structs[k + "_set"].get("fish_trap") and structs[k + "_set"]["kit"] == k for k in kits), f"better traps hold more ({slots})")
+
+
+def river_net():
+    """R-FISH-RIVER-NET: a River net fishes like a trap but often, and every fish is hauled out by hand, one pull at a time, for energy."""
+    st = data("data/items/structures.json")["structures"].get("river_net_set", {})
+    gear = data("data/items/fishing.json")["gear"]["traps"].get("river_net_set", {})
+    haul = st.get("haul", {})
+    check("R-FISH-RIVER-NET", st.get("fish_trap") and float(st.get("min_water_m", 0)) > 0 and float(gear.get("chance", 0)) > 2.0 and float(gear.get("sea", 1)) == 0.0, "a River net is set in a stream and fishes more often than any trap, never at sea")
+    check("R-FISH-RIVER-NET", float(haul.get("energy", 0)) > 0 and float(haul.get("every_s", 0)) > 0, "every fish is hauled out by hand: energy per pull, one pull at a time")
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-FISH-RIVER-NET", 'not haul.is_empty()' in src and '_haul_next[peer]' in src, "the server takes one fish per pull from a hauled net")
+def camp_wagons():
+    """R-NPC-CAMP-WAGONS: camp NPCs sleep inside their wagons, sit on fixed chairs by their fires, and work only at real things."""
+    src = (ROOT / "src/stream/server_npcs.gd").read_text(encoding="utf-8")
+    view = (ROOT / "src/client/npc_view.gd").read_text(encoding="utf-8")
+    camp = data("data/npcs/camp.json")
+    check("R-NPC-CAMP-WAGONS", "_step_wagon_sleep" in src and 'bool(npc.get("inside", false))' in src and "hob" in camp["wagon"].get("owners", []), "a camp NPC sleeps inside its wagon and is not sent while in")
+    check("R-NPC-CAMP-WAGONS", 'get_node("Chair").visible = false' in view and "NpcCamp.seat_of" in src and "_update_chairs" in (ROOT / "src/client/caravan_wagons.gd").read_text(encoding="utf-8"), "the chairs stay by the fires; none comes out with a sitter")
+    check("R-NPC-CAMP-WAGONS", "wagon_share" in data("data/npcs/npcs.json")["camp_life"] and 'task["kind"] = "task"' in src, "work only at the wagon or the draught animals")
 
 
 def fish_trap_water():
@@ -1481,11 +1636,11 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SKILLS-ATHLETICS": athletics_physical, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-DECONSTRUCT": deconstruct, "R-UI-SCALE": ui_scale, "R-UI-NO-ADMIN-KEYS": no_admin_keys, "R-BUILD-KNIFE-SMALL": knife_small, "R-UI-SCREENSHOTS": screenshots, "R-ITEM-PICKUP-100": pickup_100, "R-CREATURE-DRAGON-TALK": dragon_talk, "R-NPC-CAMP-WAGONS": camp_wagons, "R-FISH-RIVER-NET": river_net, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-FARM-BLUEBERRY": blueberry_bush, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-CHAR-STYLES": player_styles, "R-CHAR-HAIR-STYLES": hair_any_body, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-BUILD-ROOF-65": roofs,
-             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear,
+             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-HUD-INNER-VOICE-HINTS": inner_voice_hints, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear,
              "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps, "R-PLAYER-SWIM-REST": swim_rest, "R-HUD-ANGLE-INSPECT": angle_inspect, "R-PACK-INSTALL-FOLDER": install_folder}
     for key, step in steps.items():
         try:

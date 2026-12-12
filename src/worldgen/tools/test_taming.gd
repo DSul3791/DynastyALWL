@@ -159,12 +159,139 @@ func _init() -> void:
 
 	check(int(bird["state"]) != animals.FLEE and not animals.may_attack(bird, true), "it never flees from or attacks its tamer")
 
+	# Bait taming (Dave 10 Dec 2026, R-ANIMAL-TAME-BAIT): newly tame it shows a green 100 and walks up to its tamer; the inner voice says
+	# "I think it likes you."; then the number is gone and its owner may name it, once, from close by.
+	bird.erase("greet_peer")
+	taming.state(bowl)["tame"]["chicken"]["greet"] = true
+	stand(items, Vector3(0.0, GROUND, -12.0))
+	taming.tick(1.1, items.peer_positions())
+	var tag: Array = taming.tags_for(1, infos[0]["pos"]).filter(func(r): return int(r[0]) == hen)
+	check(not tag.is_empty() and int(tag[0][1]) == 100 and bool(tag[0][6]) and str(tag[0][4]) in ["m", "f"], "a newly tame one is tagged 100 (neon green), its sex drawn, and is the tamer's")
+	var heard: Array = []
+	items.send_thought = func(_p, _id, text, _k): heard.append(text)
+
+	for _k in 400:
+		if not bird.has("greet_peer"):
+			break
+
+		animals._step(bird, 0.25, flat(infos[0]["pos"], bird["pos"]), infos[0]["pos"], flat(infos[0]["pos"], bird["pos"]), infos[0]["pos"])
+
+	check(flat(bird["pos"], infos[0]["pos"]) <= 2.5 and heard.has("I think it likes you."), "it walks right up to its tamer and the inner voice says it likes you (%.1f m)" % flat(bird["pos"], infos[0]["pos"]))
+	taming.tick(1.1, items.peer_positions())
+	tag = taming.tags_for(1, infos[0]["pos"]).filter(func(r): return int(r[0]) == hen)
+	check(not tag.is_empty() and int(tag[0][1]) == -1, "greeted, its number is gone")
+	items.peer_connected_hello(2, "stranger-key-0002")
+	items.report_position(2, bird["pos"])
+	check(taming.name_animal(2, hen, "Thief") == "It is not yours to name.", "a stranger cannot name it")
+	check(taming.name_animal(1, hen, "  Henrietta\n") == "You named it Henrietta." and taming.state(bowl)["tame"]["chicken"]["name"] == "Henrietta", "its tamer names it")
+	check(taming.name_animal(1, hen, "Other") == "It already has a name.", "named once")
+	items.same_clan = func(x: String, y: String) -> bool: return x != "" and y != ""
+	check(taming.is_owner(bird, "stranger-key-0002"), "a clan mate of its tamer owns it too")
+	items.same_clan = Callable()
+	items.peer_left(2)
+
+	# Commands (slice 2): follow me, come, stay, back to its bowl; a posture is kept; food in hand, a tap feeds it once a game day.
+	stand(items, Vector3(0.0, GROUND, -25.0))
+	check(taming.act(1, "order", hen, "follow") == "Henrietta follows you." and bird.has("order_peer"), "Follow me: it answers its owner")
+	stand(items, Vector3(40.0, GROUND, -40.0))
+
+	for _k in 600:
+		animals._step(bird, 0.25, INF, Vector3.INF, INF, Vector3.INF)
+
+	check(flat(bird["pos"], infos[0]["pos"]) <= 3.5, "it follows its owner away from the bowl (%.1f m)" % flat(bird["pos"], infos[0]["pos"]))
+	taming.tick(1.1, items.peer_positions())
+	check(animals.animals.has(hen), "a follower far from its bowl is kept, not taken away")
+	check(taming.act(1, "order", hen, "stay") == "Henrietta stays here." and float(bird["hob_m"]) == 8.0 and flat(bird["hob"], bird["pos"]) < 0.01, "Stay here: it keeps within 8 m of the spot")
+	check(taming.act(1, "posture", hen, "aggressive") == "Henrietta is aggressive." and taming.state(bowl)["tame"]["chicken"]["posture"] == "aggressive", "a posture is kept")
+	check(taming.act(2, "order", hen, "follow") == "It does not answer to you.", "it does not answer to anyone else")
+	var wheat: int = items.table.number_of("wheat")
+	items.inventory_of(1).add(wheat, 2)
+	items.report_held(1, wheat)
+	taming.state(bowl)["trust"]["chicken"] = [1.0, int(clock[0] / DAY) - 1]
+	check(taming.act(1, "feed", hen, "") == "Henrietta eats from your hand." and items.inventory_of(1).count_of(wheat) == 1, "food in hand: it eats one piece")
+	check(taming.act(1, "feed", hen, "") == "Henrietta has eaten today.", "once a game day")
+	stand(items, bird["pos"] + Vector3(20.0, 0.0, 0.0))
+	check(taming.act(1, "feed", hen, "") == "Get closer to feed it.", "feeding needs you beside it")
+	# Thirsty, it drinks at water 6 m off (a fake pond east of it) and is then not thirsty.
+	var pond_x: float = bird["pos"].x + 5.0
+	animals.water_level = func(x, _z): return GROUND + 1.0 if x > pond_x else NAN
+	bird["thirst"] = 1.0e6
+	var drank: bool = false
+
+	for _k in 400:
+		animals._step(bird, 0.25, INF, Vector3.INF, INF, Vector3.INF)
+
+		if float(bird.get("thirst", 1.0e6)) == 0.0:
+			drank = true
+			break
+
+	check(drank and bird["pos"].x > pond_x - 3.0, "a thirsty tame one walks to water within 10 m and drinks its fill")
+	animals.water_level = Callable()
+	check(taming.act(1, "order", hen, "home") == "Henrietta goes back to its bowl." and float(bird["hob_m"]) == 30.0 and flat(bird["hob"], items._items[bowl]["pos"]) < 0.01, "Go back to its bowl")
+	items.report_held(1, 0)
+
+	# Slice 3. Hungry (its bowl empty, not fed by hand today): it will not take orders, and goes to stand by an owner who carries its food.
+	var suet: int = items.table.number_of("suet_cake")
+	var suet_had: int = box.count_of(suet)
+	box.remove(suet, suet_had)
+	taming.state(bowl)["tame"]["chicken"].erase("fed_day")
+	clock[0] += DAY
+	taming.cfg["fend_return"] = 1.0
+	taming.catch_up(bowl)   # a new day with an empty bowl: catch_up marks the day, it has not eaten (and it came back)
+	taming.cfg["fend_return"] = 0.75
+	check(taming.hungry(bird) and taming.act(1, "order", hen, "follow") == "Henrietta is too hungry to listen.", "hungry, it will not listen")
+	stand(items, bird["pos"] + Vector3(12.0, 0.0, 0.0))
+	items.inventory_of(1).add(wheat, 1)
+
+	for _k in 200:
+		animals._step(bird, 0.25, INF, Vector3.INF, INF, Vector3.INF)
+
+	check(flat(bird["pos"], infos[0]["pos"]) <= 2.5, "hungry, it comes to stand by its owner who carries its food (%.1f m)" % flat(bird["pos"], infos[0]["pos"]))
+	# A Feedbag in hand feeds it from the pack.
+	var bag: int = items.table.number_of("feedbag")
+	items.inventory_of(1).add(bag, 1)
+	items.report_held(1, bag)
+	check(bag > 0 and taming.act(1, "feed", hen, "") == "Henrietta eats from your hand." and not taming.hungry(bird), "a Feedbag in hand: it eats from the food in the pack and is no longer hungry")
+	items.report_held(1, 0)
+	box.add(suet, suet_had)
+	# Attack my target: the animal its owner last struck; it runs at it and bites.
+	var foe: int = animals.spawn("deer", bird["pos"].x + 8.0, bird["pos"].z)
+	taming.struck(animals.animals[foe], 1)
+	var foe_hp: float = float(animals.animals[foe]["hp"])
+	check(taming.act(1, "attack", hen, "") == "Henrietta goes for it." and int(bird.get("attack_id", 0)) == foe, "Attack my target: it goes for what its owner struck")
+
+	for _k in 120:
+		if not animals.animals.has(foe):
+			break
+
+		animals._step(bird, 0.25, INF, Vector3.INF, INF, Vector3.INF)
+
+	check(not animals.animals.has(foe) or float(animals.animals[foe]["hp"]) < foe_hp, "it bites its target")
+	animals.animals.erase(foe)
+	bird.erase("attack_id")
+	# Defend me: an animal hurts its owner; defensive, it goes for it; passive, it does not.
+	var biter: int = animals.spawn("deer", bird["pos"].x + 5.0, bird["pos"].z)
+	taming.state(bowl)["tame"]["chicken"]["posture"] = "passive"
+	taming.owner_hurt(1, biter)
+	check(not bird.has("attack_id"), "passive: it leaves its owner's attacker be")
+	taming.state(bowl)["tame"]["chicken"]["posture"] = "defensive"
+	taming.owner_hurt(1, biter)
+	check(int(bird.get("attack_id", 0)) == biter, "defensive: it goes for its owner's attacker")
+	animals.animals.erase(biter)
+	bird.erase("attack_id")
+	taming.state(bowl)["tame"]["chicken"]["posture"] = "passive"
+	check(taming.act(1, "hitch", hen, "") == "Take the handle of a sleigh or wagon first.", "Hitch needs a sleigh or wagon in hand")
+
 	# A deer: one step a game day; a player within 15 m of the bowl keeps it off.
 	stand(items, Vector3(0.0, GROUND, -40.0))
 	box.add(items.table.number_of("carrot"), 10)
 	var deer: int = animals.spawn("deer", -12.0, 5.0)
 	walk_to_eat(items, animals, deer)
 	check(int(taming.state(bowl)["trust"].get("deer", [0, 0])[0]) == 1 and not animals.animals[deer].has("tamed_by"), "a deer fed once has one step of its 6 days")
+	check(taming.gap(bowl, "deer") < 15.0 and taming.gap(bowl, "deer") > 3.0 and taming.gap(bowl, "chicken") == 3.0, "the gap it keeps from a player shrinks as it tames (%.1f m)" % taming.gap(bowl, "deer"))
+	taming.tick(1.1, items.peer_positions())
+	tag = taming.tags_for(1, infos[0]["pos"]).filter(func(r): return int(r[0]) == deer)
+	check(not tag.is_empty() and int(tag[0][1]) == 16, "a deer being won shows its trust over it (%s)" % [tag])
 	taming.tick(1.1, items.peer_positions())
 	check(not animals.animals[deer].has("bowl_lure"), "it eats once a game day")
 	clock[0] += DAY
@@ -190,8 +317,84 @@ func _init() -> void:
 	# The tame chicken: a day with no suet cake costs its one step and it goes wild.
 	box.remove(items.table.number_of("suet_cake"), box.count_of(items.table.number_of("suet_cake")))
 	clock[0] += DAY
+	taming.cfg["fend_return"] = 1.0
 	taming.catch_up(bowl)
-	check(not taming.state(bowl)["tame"].has("chicken") and not bird.has("tamed_by") and not bird.has("hob"), "a tame chicken a game day without its food goes wild")
+	check(taming.state(bowl)["tame"].has("chicken"), "a day with an empty bowl: it fed itself and came back (the 75%)")
+	clock[0] += DAY
+	taming.cfg["fend_return"] = 0.0
+	taming.catch_up(bowl)
+	taming.cfg["fend_return"] = 0.75
+	check(not taming.state(bowl)["tame"].has("chicken") and not bird.has("tamed_by") and not bird.has("hob"), "a day with an empty bowl and it did not come back: wild again (the 25%)")
+
+	# Nothing in the bowl (Dave 10 Dec; coordinator 11 Dec): a grazer eats the grass about, a bear the bushes while they bear, a hunter must go off;
+	# food for it in a wagon near the bowl comes first.
+	check(taming._fend(bowl, "horse", []), "a hungry tame horse grazes nearby and is fed")
+	items.season_now = func(): return "summer"
+	check(taming._fend(bowl, "bear", []), "a hungry tame bear eats from the bushes in summer")
+	items.season_now = func(): return "winter"
+	check(not taming._fend(bowl, "bear", []) and not taming._fend(bowl, "wolf", []), "in winter the bear, and a wolf any time, go off to hunt")
+	items.season_now = Callable()
+	var wagon: int = items._next_id
+	items._next_id += 1
+	items._items[wagon] = {"number": items.table.number_of("small_wagon"), "count": 1, "pos": items._items[bowl]["pos"] + Vector3(10.0, 0.0, 0.0), "left": 1.0e9, "struct": {"kind": "small_wagon", "yaw": 0.0, "uid": items._next_uid}}
+	items._chests[items._next_uid] = items._new_store("small_wagon")
+	var cart_box = items._chests[items._next_uid]
+	items._next_uid += 1
+	var meat: int = items.table.number_of("raw_meat")
+	cart_box.add(meat, 2)
+	check(taming._fend(bowl, "wolf", []) and cart_box.count_of(meat) == 1, "a hungry wolf eats meat from the wagon 10 m from its bowl")
+	items._items.erase(wagon)
+
+	# Log skidding (QA #106): a tame horse with a Logging bridle hooks the nearest two loose logs, pulls them behind it, and lets go on E.
+	var horse_id: int = animals.spawn("horse", 20.0, 20.0)
+	var horse: Dictionary = animals.animals[horse_id]
+	taming.tether(horse, bowl, items._items[bowl]["pos"], KEY)
+	taming.state(bowl)["tame"]["horse"] = {"by": KEY, "fed_day": taming._today()}
+	horse["heading"] = 0.0   # facing +x
+	stand(items, Vector3(22.0, GROUND, 20.0))
+	var log_n: int = items.table.number_of("log")
+	var logs: Array = []
+
+	for k in 3:
+		logs.append(items._next_id)
+		items._items[items._next_id] = {"number": log_n, "count": 1, "pos": Vector3(21.0 + float(k) * 2.5, GROUND, 22.0), "left": 1.0e9}
+		items._next_id += 1
+
+	check(taming.act(1, "skid", horse_id, "attach").begins_with("Put a Logging bridle"), "no bridle, no hooking")
+	items.inventory_of(1).add(items.table.number_of("logging_bridle"), 1)
+	check(taming.act(1, "skid", horse_id, "bridle") == "It wears the logging bridle." and items.inventory_of(1).count_of(items.table.number_of("logging_bridle")) == 0, "the bridle goes on from the pack")
+	check(taming.act(1, "skid", horse_id, "attach") == "It is hooked to 2 logs." and items._items[logs[0]].has("skid") and items._items[logs[1]].has("skid") and not items._items[logs[2]].has("skid"), "it hooks the nearest two logs")
+	horse["pos"] = Vector3(40.0, GROUND, 20.0)
+	taming.drag(horse)
+	var bundle: Vector3 = (items._items[logs[0]]["pos"] + items._items[logs[1]]["pos"]) * 0.5
+	check(absf(bundle.x - 37.0) < 0.1 and absf(bundle.z - 20.0) < 0.1 and (items._items[logs[0]]["pos"] as Vector3).distance_to(items._items[logs[1]]["pos"]) < 1.0, "the two logs follow in a tight bundle behind it (%s)" % str(bundle))
+	check(not items._loose_log(items._items[logs[0]]), "a hooked log is not a loose log")
+	stand(items, Vector3(37.0, GROUND, 21.0))
+	items._pickup(1, items.inventory_of(1), logs[0])
+	check(not items._items[logs[0]].has("skid") and not items._items[logs[1]].has("skid") and not horse.has("skid") and items._items.has(logs[0]), "E on a hooked log lets the bundle go, and nothing is picked up")
+	check(taming.act(1, "skid", horse_id, "unbridle").begins_with("You take the logging bridle off") and items.inventory_of(1).count_of(items.table.number_of("logging_bridle")) == 1, "the bridle comes off back into the pack")
+
+	for lid in logs:
+		items._items.erase(lid)
+
+	animals.animals.erase(horse_id)
+	# Slice 2 (QA #106): a Logging axe's tree falls as one Felled trunk; a saw cuts 8 ft or 12 ft logs off its nearest end.
+	var whole_rows: Array = items._fall_pieces(999999, {"species": "oak", "yaw": 0.0, "pitch": 0.0, "length": 16.0, "radius": 0.4, "whole": true}, Vector3(30.0, GROUND, 30.0))
+	var trunk_rows: Array = whole_rows.filter(func(r): return int(r[0]) == items.table.number_of("felled_trunk"))
+	check(trunk_rows.size() == 1 and is_equal_approx(float(trunk_rows[0][5]), 15.0) and whole_rows.filter(func(r): return items._rolls_item(int(r[0]))).is_empty(), "a whole tree falls as one 15 m trunk, no logs (%d rows)" % whole_rows.size())
+	var trunk: int = items._next_id
+	items._items[trunk] = {"number": items.table.number_of("felled_trunk"), "count": 1, "pos": Vector3(30.0, GROUND, 30.0), "left": 1.0e9, "rot_y": 0.0, "trunk_m": 6.0, "of": log_n}
+	items._next_id += 1
+	stand(items, Vector3(32.0, GROUND, 31.0))
+	items._pickup(1, items.inventory_of(1), trunk, 8)
+	check(items._items.has(trunk) and is_equal_approx(float(items._items[trunk]["trunk_m"]), 6.0), "no saw on the hotbar, no cut")
+	items.inventory_of(1).numbers[9] = items.table.number_of("copper_saw")   # on the hotbar
+	items.inventory_of(1).counts[9] = 1
+	var logs_before: int = items._items.values().filter(func(i): return int(i["number"]) == log_n).size()
+	items._pickup(1, items.inventory_of(1), trunk, 12)
+	check(absf(float(items._items[trunk]["trunk_m"]) - 2.34) < 0.01 and (items._items[trunk]["pos"] as Vector3).x < 30.0 and items._items.values().filter(func(i): return int(i["number"]) == log_n).size() == logs_before + 1, "held E saws a 12 ft log off the near end (%s m left)" % str(items._items[trunk]["trunk_m"]))
+	items._pickup(1, items.inventory_of(1), trunk, 8)
+	check(not items._items.has(trunk) and items._items.values().filter(func(i): return int(i["number"]) == log_n).size() >= logs_before + 1, "the last short piece is the last log")
 
 	# Tamed again, its tamer's blow makes it wild (the first chicken and the deer taken away: the nearest one with food comes first).
 	animals.animals.erase(hen)

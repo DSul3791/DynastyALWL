@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://duguj8rhidnu7"
+uid="uid://bbptkhgv8v0ov"
 path.s3tc="res://.godot/imported/Hair_LongLoose_normal.png-b4cb88c5a3b5b4f968b79932ffe0c6d4.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "073e3b8d6ec6c438aeab62ec05e32368"
+"md5": "9022db59616e81c56eedd3c829f3da03"
 }
 
 [deps]

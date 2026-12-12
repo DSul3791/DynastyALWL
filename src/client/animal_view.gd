@@ -432,6 +432,14 @@ func flinch(id: int) -> void:
 	if not _bodies.has(id) or not is_instance_valid(_bodies[id]["node"]):
 		return
 
+	_read_talkers()
+
+	var b: Dictionary = _bodies[id]
+
+	if _talkers.has(str(b.get("kind", ""))) and int(b.get("state", 0)) != LIE and not AIR_STATES.has(int(b.get("state", 0))) and float(b.get("spd", 0.0)) <= HIT_STILL_MPS:
+		if _t < float(b.get("once_until", -1.0)) or _play_once(b, "scold", SCOLD_MAX_S):
+			return   # a dragon is not hurt: it brings its big head down and scolds (R-CREATURE-DRAGON-TALK; its rig's Scold clip), not restarted by more blows
+
 	var node: Node3D = _bodies[id]["node"]
 
 	if not node.has_meta("rest_scale"):
@@ -467,7 +475,7 @@ static func plan_of(row: Array) -> Variant:
 # One-shot clips (Dave 23 Nov 2026: animals "like really bad animatronics"): a bite as an attack ends, a hit, a death. The model's
 # "bite", "hit" and "die" roles (models.json) are copies that do not loop. While one plays (up to cap_s), _animate_model leaves the clip
 # alone, then blends back to the state's own clip. False when the model has no clip for the role.
-const ONCE_ROLES := ["bite", "hit", "die", "strike", "strike2", "kick"]
+const ONCE_ROLES := ["bite", "hit", "die", "strike", "strike2", "kick", "scold"]
 const HIT_STILL_MPS := 1.0     # a standing hit clip plays only on a body slower than this
 const HIT_MAX_S := 0.9         # a hit clip is cut here: the animal is back in its state's clip within a second
 const BITE_MAX_S := 1.2
@@ -960,6 +968,70 @@ func drawn_positions() -> Array:
 
 	for id in _bodies:
 		out.append([int(id), (_bodies[id]["node"] as Node3D).global_position])
+
+	return out
+
+
+static var _talkers: Dictionary = {}   # kind -> its animals.json "talker" row (the dragons that talk), read once
+
+
+const SCOLD_MAX_S := 5.0   # a dragon's Scold clip: the head down low, held, and back up
+const TALK_MAX_S := 3.4    # its Talk clip: a few nods while it speaks
+
+
+# A dragon speaking a line (dialogue_view): the nearest drawn body of that talker nods along with it (its rig's Talk clip, when it has one).
+func talk_nod(talker_id: String, near: Vector3) -> void:
+	_read_talkers()
+	var best: Dictionary = {}
+	var best_d: float = INF
+
+	for id in _bodies:
+		var t: Dictionary = _talkers.get(str(_bodies[id].get("kind", "")), {})
+		var d: float = (_bodies[id]["node"] as Node3D).global_position.distance_to(near) if not t.is_empty() and str(t.get("id", "")) == talker_id else INF
+
+		if d < best_d:
+			best_d = d
+			best = _bodies[id]
+
+	if not best.is_empty() and _t >= float(best.get("once_until", -1.0)):
+		_play_once(best, "talk", TALK_MAX_S)
+
+
+func is_talker(talker_id: String) -> bool:
+	_read_talkers()
+
+	for kind in _talkers:
+		if str((_talkers[kind] as Dictionary).get("id", "")) == talker_id:
+			return true
+
+	return false
+
+
+static func _read_talkers() -> void:
+	if not _talkers.is_empty():
+		return
+
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ANIMALS_PATH))
+	var rows: Dictionary = parsed.get("species", {}) if parsed is Dictionary else {}
+	_talkers["-"] = {}
+
+	for kind in rows:
+		if (rows[kind] as Dictionary).has("talker"):
+			_talkers[kind] = rows[kind]["talker"]
+
+
+# The talking creatures drawn within their talk reach of `from` (R-CREATURE-DRAGON-TALK): [{"id": talker id, "name", "pos"}], for the
+# talk prompt (dialogue_view). Their talk reach is the server's talk_m less a metre, so a shown prompt is always in reach.
+func talkers_within(from: Vector3) -> Array:
+	_read_talkers()
+	var out: Array = []
+
+	for id in _bodies:
+		var t: Dictionary = _talkers.get(str(_bodies[id].get("kind", "")), {})
+		var at: Vector3 = (_bodies[id]["node"] as Node3D).global_position
+
+		if not t.is_empty() and Vector2(at.x - from.x, at.z - from.z).length() <= float(t.get("talk_m", 12.0)) - 1.0 and absf(at.y - from.y) < 6.0:   # on the ground, not flying over you
+			out.append({"id": str(t["id"]), "name": str(t["name"]), "pos": at})
 
 	return out
 

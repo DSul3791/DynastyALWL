@@ -2,14 +2,14 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d06cyntm0qjlb"
+uid="uid://bj3scax1ywphf"
 path.s3tc="res://.godot/imported/Hair_SingleBraid_texture_0_metallic_roughness.png-60a1beadde1c3657e54d85959d4dbf33.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "3e2a73a2b889d6d26494a1196f98e73f"
+"md5": "13377d1e8df7cff079655c475673073d"
 }
 
 [deps]

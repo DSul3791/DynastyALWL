@@ -24,7 +24,7 @@ func _init() -> void:
 
 	var absent: Array = made["absent"]
 	made.erase("absent")
-	var out: Dictionary = {"about": "Each animal model's clip height shares and skin answers, measured by tools/clip_answers.gd. absent: kind|scene drawn with the code-built body (no file or no mesh here).", "models": made, "absent": absent}
+	var out: Dictionary = {"about": "Each animal model's clip height shares and skin answers, measured by tools/clip_answers.gd. absent: kind|scene not drawn from its own file here (no file or no mesh, or a stand-in look replaced by the row's own bodies).", "models": made, "absent": absent}
 	var f: FileAccess = FileAccess.open(OUT_PATH, FileAccess.WRITE)
 
 	if f == null:
@@ -65,16 +65,21 @@ static func collect(view) -> Dictionary:
 					continue
 
 				var body: Node3D = view._make_model(int(number), look, young, true)
+				var key: String = "%s|%s" % [str(kind), str(scene_of(row, look, young))]
 
 				if body == null:
-					var key: String = "%s|%s" % [str(kind), str(scene_of(row, look, young))]
-
 					if not absent.has(key):
 						absent.append(key)
 
 					continue
 
 				var drawn: Dictionary = body.get_meta("model_row", {})
+
+				# A look drawn from another file (a stand-in replaced by the row's own needs_file bodies once they are in the build: the roving
+				# goblins' Skritch and Rukz) is not drawn from its own file here: absent, unless another pass draws it (erased below).
+				if "%s|%s" % [str(kind), str(drawn.get("scene", ""))] != key and not absent.has(key):
+					absent.append(key)
+
 				(view._recording as Dictionary).get_or_add("%s|%s" % [str(kind), str(drawn.get("scene", ""))], {"shares": {}, "skins": {}})   # a model with no clips is listed too
 				body.free()
 

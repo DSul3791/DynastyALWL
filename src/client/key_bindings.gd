@@ -52,6 +52,8 @@ const ACTIONS := [
 	["clan", "Journal: clan", "Screens", CONTEXT_WORLD, KEY_L, false, false, false],
 	["chat", "Chat window (T for talk)", "Screens", CONTEXT_WORLD, KEY_T, false, false, false],
 	["photo", "Photo camera (toggle)", "Screens", CONTEXT_WORLD, KEY_K, false, false, false],
+	["screenshot", "Three screenshots to your Pictures folder", "Screens", CONTEXT_WORLD, KEY_F12, false, false, false],
+	["screenshot_diag", "One screenshot with diagnostic details, to Pictures and the clipboard", "Screens", CONTEXT_WORLD, KEY_F12, false, true, false],
 	["photo_up", "Photo camera: raise", "Screens", CONTEXT_WORLD, KEY_PAGEUP, false, false, true],
 	["photo_down", "Photo camera: lower", "Screens", CONTEXT_WORLD, KEY_PAGEDOWN, false, false, true],
 	["use_item", "Use / eat / hold the slot", "Inventory screen", CONTEXT_PACK, KEY_E, false, false, true],
@@ -389,7 +391,7 @@ static func refusal(id: String, key: int) -> String:
 	var other: String = _held_admin_clash(id, key)
 
 	if other != "":
-		return "%s is also used for \"%s\", a key that works with any Ctrl or Shift held. Pick another key." % [OS.get_keycode_string(key), label_of_action(other)]
+		return "%s is kept for a developer shortcut. Pick another key." % OS.get_keycode_string(key)
 
 	return ""
 

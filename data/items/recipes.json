@@ -1,12 +1,13 @@
 {
 	"note": "Hand crafts: at most two ingredient kinds, no station, a few seconds (DESIGN_IDEAS 5.3). Numbers are stable ids, never reused. craft_s is the time the client shows; amounts are tunable. 'keeps' lists tools or ingredients that must be in the pack but are not used up (the stone that sharpens a stick). Tiers: wooden, stone, later metal spears. 'known' true means every character knows it from day one. 'identify' lists herb items the crafter must have identified in inspection mode (client check until health and skills exist). station: the recipe is made only near that placed station (structures.json station, reach_m with 1 m grace on the server); station_level (default 1) is the lowest level of the station it needs. 'ready_age' (game hours, Mission 001 phase 6, master s3.14): a sealed batch at the Preserving jar; the whole queued count is made at once at age 0 and is Maturing (not eaten, used, sold or merged with a Ready stack) until its age reaches ready_age; its inputs must be at least half fresh.",
-	"next_number": 812,
+	"next_number": 821,
 	"hand_saw_balance": {
 		"note": "Master s2.3 item 1 (Dave [D1], Mission 001 phase 2a): a softwood or plain log gives 6 Planks and a hardwood log 4 Hardwood boards, at the sawmill and with the hand saw alike; hand sawing is four times slower. recipes.lumber / lumber_by_hand and hardwood_board / hardwood_board_by_hand must match this row (validate_items checks it); change the balance by editing this row and those recipes together.",
 		"sawmill": {"lumber_per_log": 6, "boards_per_log": 4, "craft_s": 6.0},
 		"hand_saw": {"lumber_per_log": 6, "boards_per_log": 4, "craft_s": 24.0}
 	},
 	"recipes": {
+		"blueberry_seeds_washed": {"number": 812, "name": "Wash out Blueberry seeds", "category": "Food and drink", "needs": [["blueberries", 30], ["water", 1]], "gives": ["blueberry_seed", 40], "also": ["blueberry_pulp", 4], "craft_s": 20.0, "known": true, "station": "food_preparation_table", "note": "Dave 10 Dec 2026: blueberry seeds as they really come, berries mashed in water, the seeds sink and the pulp and skins are poured off. One step at the Food preparation table; the pulp and juice come with the seeds as 4 Blueberry pulp for jam or compote (Dave: 'the pulp and liquid should be used to make jams or compote'). 30 berries to 40 seeds and 4 pulp is Claude's pick (a bush gives hundreds of berries)."},
 		"twine": {
 			"number": 1,
 			"name": "Twine",
@@ -5376,6 +5377,8 @@
 		},
 		"cook_apple_sauce": {"number": 283, "name": "Apple sauce", "category": "Food and drink", "needs": [["apple_cooking", 3], ["honeyspindle_nectar", 1]], "gives": ["apple_sauce", 2], "craft_s": 10.0, "station": "campfire_pot", "known": true},
 		"cook_apple_pie": {"number": 284, "name": "Apple pie", "category": "Food and drink", "needs": [["unbaked_apple_pie", 2]], "gives": ["apple_pie", 2], "craft_s": 14.0, "station": "oven", "known": true},
+		"cook_blueberry_jam": {"number": 813, "name": "Blueberry jam", "category": "Food and drink", "needs": [["blueberry_pulp", 4], ["honeyspindle_nectar", 1]], "gives": ["blueberry_jam", 2], "craft_s": 12.0, "station": "campfire_pot", "known": true},
+		"cook_blueberry_compote": {"number": 814, "name": "Blueberry compote", "category": "Food and drink", "needs": [["blueberry_pulp", 3], ["honeyspindle_nectar", 1]], "gives": ["blueberry_compote", 2], "craft_s": 6.0, "station": "campfire_pot", "known": true},
 		"cook_plum_jam": {"number": 285, "name": "Plum jam", "category": "Food and drink", "needs": [["plums", 3], ["honeyspindle_nectar", 1]], "gives": ["plum_jam", 2], "craft_s": 12.0, "station": "campfire_pot", "known": true},
 		"cook_stewed_pears": {
 			"number": 286,
@@ -7515,6 +7518,33 @@
 			"known": true,
 			"note": "Unlocked 23 Nov 2026: the trap code is in (a fish trap fishes the hours it has stood when it is opened, bird traps catch like snares; Dave 1 Dec 2026: baited with E, 5% a game hour), so the row is live and known from the start like the Snare."
 		},
+		"river_net": {
+			"station": "workbench",
+			"number": 820,
+			"name": "River net",
+			"category": "Tools",
+			"needs": [
+				[
+					"twine",
+					30
+				],
+				[
+					"stick",
+					4
+				],
+				[
+					"stone",
+					4
+				]
+			],
+			"gives": [
+				"river_net",
+				1
+			],
+			"craft_s": 30.0,
+			"known": true,
+			"note": "R-FISH-RIVER-NET (QA #125, Dave 11 Dec 2026): a twine net on two stakes strung across a river, weighted with stones (R-CRAFT-TRAPS-WORKBENCH). Materials are Claude's picks open to Dave's change."
+		},
 		"good_fish_trap": {
 			"station": "workbench",
 			"number": 773,
@@ -8491,6 +8521,11 @@
 		"copper_tap": {"number": 748, "name": "Copper - Tap", "category": "Materials", "needs": [["copper_ingot", 1]], "gives": ["copper_tap", 1], "craft_s": 10.0, "known": true, "station": "forge", "note_provisional": "PROVISIONAL (PLUMBING_DESIGN s9 PV-4): at the Primitive smithy."},
 		"copper_drip_head": {"number": 749, "name": "Copper - Drip head", "category": "Materials", "needs": [["copper_ingot", 1]], "gives": ["copper_drip_head", 1], "craft_s": 10.0, "known": true, "station": "forge", "note_provisional": "PROVISIONAL (PLUMBING_DESIGN s9 PV-5): at the Primitive smithy."},
 		"suet_cake": {"number": 754, "name": "Suet cake", "category": "Food and drink", "needs": [["seed_bundle", 3], ["animal_fat", 1]], "gives": ["suet_cake", 2], "craft_s": 4.0, "known": true, "note_provisional": "Dave 2 Dec 2026: suet cake of seed and fat for the birds (coordinator: \"crafted from seed plus animal fat\"). Amounts are Claude's picks, PROVISIONAL (TAME-1)."},
+		"compost_manure": {"number": 816, "name": "Compost from manure", "category": "Materials", "needs": [["manure", 2], ["plant_fibre", 1]], "gives": ["compost", 3], "craft_s": 4.0, "known": true, "note_provisional": "QA #118 (approved idea, 9 Dec 2026): penned animals' manure rotted with fibre. Amounts are Claude's picks."},
+		"deer_call": {"number": 817, "name": "Deer call", "category": "Tools", "needs": [["antler", 1], ["twine", 1]], "gives": ["deer_call", 1], "craft_s": 10.0, "known": true, "keeps": [["knife", 1]], "note_provisional": "QA #108 (approved idea, 9 Dec 2026): a call carved from antler. Cost is Claude's pick."},
+		"logging_axe": {"number": 819, "name": "Iron - Logging axe", "category": "Tools", "needs": [["iron_ingot", 3], ["stick", 2]], "gives": ["logging_axe", 1], "craft_s": 24.0, "known": true, "station": "brick_forge", "station_level": 2, "note_provisional": "QA #106 (Dave 11 Dec 2026): a logging axe fells a tree whole. Cost is Claude's pick, one ingot over the Iron - Axe."},
+		"logging_bridle": {"number": 818, "name": "Logging bridle", "category": "Tools", "needs": [["rope", 2], ["leather", 1]], "gives": ["logging_bridle", 1], "craft_s": 12.0, "known": true, "station": "workbench", "note_provisional": "QA #106 (Dave 11 Dec 2026): a logging bridle on a horse or donkey drags the nearest two logs. Cost is Claude's pick."},
+		"feedbag": {"number": 815, "name": "Feedbag", "category": "Containers and furniture", "needs": [["hide", 1], ["thread", 1]], "gives": ["feedbag", 1], "craft_s": 6.0, "known": true, "keeps": [["sewing_needle", 1]], "note_provisional": "Dave 10 Dec 2026: \"if you have a feed bag in your hand pressing e will feed them\" (R-ANIMAL-TAME-BAIT). Cost is Claude's pick, as the Belt pouch."},
 		"ghillie_suit": {"number": 775, "name": "Ghillie suit", "category": "Clothing", "needs": [["grass_cloak", 1], ["plant_fibre", 20], ["leaves", 10], ["twine", 4]], "gives": ["ghillie_suit", 1], "craft_s": 20.0, "known": true},
 		"soft_boots": {"number": 776, "name": "Leather - Soft boots", "category": "Clothing", "needs": [["leather", 1], ["wool_cloth", 1], ["thread", 1]], "gives": ["soft_boots", 1], "craft_s": 14.0, "known": true, "station": "leatherworking_table", "keeps": [["sewing_needle", 1]]},
 		"black_dye": {"number": 777, "name": "Black dye", "category": "Materials", "needs": [["tannin_bark", 4], ["bog_iron_ore", 2], ["water", 2]], "gives": ["black_dye", 4], "craft_s": 20.0, "known": true, "station": "tanning_rack"},

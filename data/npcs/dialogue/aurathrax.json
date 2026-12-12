@@ -1,0 +1,212 @@
+{
+	"npc": "aurathrax",
+	"voice": "aurathrax",
+	"note": "Aurathrax the Gold dragon (Dave 11 Dec 2026, R-CREATURE-DRAGON-TALK): a reclusive, grumpy, wise old dragon who talks mostly when found napping in a field; awake he is short with you. Barks hello and scold are said unasked (server_talkers.gd). See hob.json for the format.",
+	"barks": {
+		"greeting": [
+			"Hm? Who wakes an old dragon? Well. Since you are here, sit.",
+			"Mmh. A small one. I was dreaming of whales.",
+			"You woke me. You may as well talk, then."
+		],
+		"hello": [
+			"Hrmph. Another small one.",
+			"You are standing in my sun.",
+			"Go on. I am watching you."
+		],
+		"scold": [
+			"Enough! Do you think your little blade frightens me?",
+			"Strike me again and I will sit on you.",
+			"Stop that. I was hit by better, long before your grandmother."
+		],
+		"farewell": [
+			"Go. Let an old dragon sleep.",
+			"Off with you. Mind the cliffs.",
+			"Hrmph. Come back when you are wiser."
+		],
+		"idle": [
+			"The wind is from the sea. Good.",
+			"Too many goblins this year.",
+			"I have seen a thousand winters. This one is coming."
+		],
+		"complaint": [
+			"My old bones ache today.",
+			"Not now. My wing is stiff.",
+			"I slept badly. Be brief.",
+			"The cold gets into my scales.",
+			"A bad tooth. Speak quickly.",
+			"I ate a jellyfish. Never again.",
+			"My head rings like a bell.",
+			"Forgive me, I am not myself."
+		],
+		"cooldown": [
+			"Not again. Later.",
+			"Let me be a while."
+		],
+		"info": [
+			"Build before winter. Winter does not bargain.",
+			"A fire, a roof, a full belly. In that order.",
+			"Patience. Most fools die of hurry."
+		]
+	},
+	"roots": [
+		{
+			"node": "nap",
+			"if": {
+				"napping": true
+			}
+		},
+		{
+			"node": "awake"
+		}
+	],
+	"nodes": {
+		"awake": {
+			"text": [
+				"What do you want? Speak quickly.",
+				"I am busy. Thinking. It takes a while at my age.",
+				"Hrmph. You again."
+			],
+			"choices": [
+				{
+					"text": "Who are you?",
+					"goto": "who_short"
+				},
+				{
+					"text": "Sorry to bother you.",
+					"goto": "bye"
+				}
+			]
+		},
+		"who_short": {
+			"text": "Aurathrax. Now leave me be.",
+			"end": true
+		},
+		"nap": {
+			"text": "$greeting",
+			"choices": [
+				{
+					"text": "Who are you?",
+					"goto": "who"
+				},
+				{
+					"text": "Tell me about this island.",
+					"goto": "island"
+				},
+				{
+					"text": "Any advice?",
+					"goto": "advice"
+				},
+				{
+					"text": "What do you eat?",
+					"goto": "fish"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"who": {
+			"text": "I am Aurathrax. I was old when these mountains were young.",
+			"choices": [
+				{
+					"text": "And the silver dragon?",
+					"goto": "silver"
+				},
+				{
+					"text": "Something else.",
+					"goto": "nap2"
+				}
+			]
+		},
+		"silver": {
+			"text": "Argenthyra. Too fond of chatter and thunderstorms. A good heart, though.",
+			"choices": [
+				{
+					"text": "Something else.",
+					"goto": "nap2"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"island": {
+			"text": "This island is good land. Argenthyra and I keep it so. Do not spoil it.",
+			"choices": [
+				{
+					"text": "Something else.",
+					"goto": "nap2"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"advice": {
+			"text": [
+				"Build before winter. Winter does not bargain.",
+				"A fire, a roof, a full belly. In that order.",
+				"Patience. Most fools die of hurry.",
+				"Never trust a goblin who smiles."
+			],
+			"choices": [
+				{
+					"text": "Something else.",
+					"goto": "nap2"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"fish": {
+			"text": "Tuna. Swordfish. A shark when I am hungry. Never goblins, they taste of feet.",
+			"choices": [
+				{
+					"text": "Something else.",
+					"goto": "nap2"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"nap2": {
+			"text": [
+				"Well? I am listening. Barely.",
+				"Ask, then. My eyes are closing."
+			],
+			"choices": [
+				{
+					"text": "Who are you?",
+					"goto": "who"
+				},
+				{
+					"text": "Tell me about this island.",
+					"goto": "island"
+				},
+				{
+					"text": "Any advice?",
+					"goto": "advice"
+				},
+				{
+					"text": "What do you eat?",
+					"goto": "fish"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
+		"bye": {
+			"text": "$farewell",
+			"end": true
+		}
+	}
+}

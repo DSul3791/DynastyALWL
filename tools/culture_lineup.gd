@@ -35,7 +35,7 @@ func _init() -> void:
 		elif a.begins_with("--yaw="):
 			yaw_deg = float(a.trim_prefix("--yaw="))
 
-	root.size = Vector2i(1800, 800)
+	root.size = Vector2i(3600, 1000)
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR
@@ -49,7 +49,7 @@ func _init() -> void:
 	root.add_child(sun)
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(12, 4)
+	plane.size = Vector2(32, 4)
 	ground.mesh = plane
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.36, 0.45, 0.28)
@@ -59,7 +59,7 @@ func _init() -> void:
 	for k in range(-4, 5):
 		var line := MeshInstance3D.new()
 		var box := BoxMesh.new()
-		box.size = Vector3(12.0, 0.004, 0.01)
+		box.size = Vector3(32.0, 0.004, 0.01)
 		line.mesh = box
 		line.position = Vector3(0.0, 0.002, k * 0.5)
 		root.add_child(line)
@@ -83,7 +83,10 @@ func _init() -> void:
 	var cam := Camera3D.new()
 	cam.fov = 40.0
 	root.add_child(cam)
-	cam.look_at_from_position(Vector3(0.0, 1.1, 7.5), Vector3(0.0, 0.9, 0.0))
+	# Far enough back for the whole row (28 bodies by 11 Dec 2026), each 1 m apart, plus 1 m each side.
+	var half_w: float = atan(tan(deg_to_rad(cam.fov * 0.5)) * float(root.size.x) / float(root.size.y))
+	var back: float = maxf(7.5, (0.5 * float(ids.size()) + 1.0) / tan(half_w))
+	cam.look_at_from_position(Vector3(0.0, 1.1, back), Vector3(0.0, 0.9, 0.0))
 	cam.current = true
 
 

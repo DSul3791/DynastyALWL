@@ -59,6 +59,7 @@ func _ready() -> void:
 	_box = PanelContainer.new()
 	_box.theme = DynastyTheme.make()
 	_panel_style = DynastyTheme.panel_style()
+	_box.set_meta(&"ui_anchor", Vector2(LEFT_PX, BOTTOM_PX))   # the box and its grip grow as one about the box's bottom left (ui_scale.gd)
 	add_child(_box)
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
@@ -103,6 +104,7 @@ func _ready() -> void:
 		for k in 3:
 			var d: float = 6.0 + 5.0 * k
 			_grip.draw_line(Vector2(GRIP_PX - d, 2.0), Vector2(GRIP_PX - 2.0, d), DynastyTheme.GOLD, 2.0))
+	_grip.set_meta(&"ui_anchor", Vector2(LEFT_PX, BOTTOM_PX))
 	add_child(_grip)   # on the layer, over the window's corner (a PanelContainer would stretch it)
 	_place(_read_size())
 	set_channel(0)

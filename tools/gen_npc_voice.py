@@ -57,6 +57,8 @@ def main():
     sets.setdefault("model", "k2")
     sets.setdefault("default", {"voice": "bm_george", "lang": "en-gb", "speed": 0.95, "pitch": 1.0})
     npcs = json.load(open(os.path.join(ROOT, "data/npcs/npcs.json")))["npcs"]
+    species = json.load(open(os.path.join(ROOT, "data/animals/animals.json")))["species"]
+    npcs += [{"id": row["talker"]["id"], "voice": row["talker"].get("voice", row["talker"]["id"])} for row in species.values() if "talker" in row]   # the dragons that talk (R-CREATURE-DRAGON-TALK)
     kokoro = Kokoro(os.path.join(args.model, "kokoro-v1.0.onnx"), os.path.join(args.model, "voices-v1.0.bin"))
     manifest = {}
     made = 0

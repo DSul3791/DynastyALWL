@@ -40,7 +40,7 @@ extends Node
 # A block key is four ints: block x, y, z (in 16-voxel blocks at its LOD)
 # and the LOD.
 
-const PROTOCOL_VERSION := 175  # 175 (6 Dec 2026, R-NPC-CAMP-LIFE): an NPC row's state carries 16 while it is hurt (server_npcs.gd HURT_BIT; npc_view.gd limps it and shows blood), and a camp human in GUARD (5) is standing off a raid. 174 174 (5 Dec 2026, Dave: each player their own password, R-JOIN-PLAYER-PASSWORDS): a server with players (server_settings.gd "players") sends "named": true in its join challenge with the players salt, and the proof carries "name"; the key is SHA256(salt + name + "\n" + password) (src/shared/server_auth.gd). A character key belongs to the first player name it joins under. Client and server must be updated together.
+const PROTOCOL_VERSION := 183  # 183 (11 Dec 2026, R-ITEM-DECONSTRUCT): inventory_action kind ACT_DECONSTRUCT (92), a = the pack slot; an item's qual can be below zero (-50 to 100). Client and server must be updated together. 182 182 (11 Dec 2026, QA #106 slice 2): ACT_PICKUP on a Felled trunk carries count 8 or 12, the length of log a saw cuts off it; loose rows of a Felled trunk carry trunk_m and of. Client and server must be updated together. 181 181 (11 Dec 2026, QA #106 log skidding): animal_act kind ANIMAL_SKID (6), text bridle, attach, drop or unbridle. Client and server must be updated together. 180 (10 Dec 2026, QA #108 animal calls): inventory_action kind ACT_ANIMAL_CALL (91), a = the held call's pack slot. Client and server must be updated together. 179 (10 Dec 2026, Dave: gardens to 100 by 100): hoe grid codes send each side as its place in FarmRules.GRID_SIDES counted from 1 (20 to 100 as 11 to 19); a Till Garden Grid over 10 m a side is tilled in 10 m tilled_block plots. Client and server must be updated together. 178 (10 Dec 2026, R-ANIMAL-TAME-BAIT): animal_act kinds ANIMAL_ATTACK (your tame animal goes for the animal you last struck) and ANIMAL_HITCH (it is put to the sleigh or wagon you hold). Client and server must be updated together. 177 (10 Dec 2026, Dave: tame animal commands, R-ANIMAL-TAME-BAIT): animal_tags rows gain order and posture ([..., mine, order, posture]); animal_act kinds ANIMAL_ORDER (text follow, stay, come, home), ANIMAL_POSTURE (passive, defensive, aggressive) and ANIMAL_FEED (the food in hand). Client and server must be updated together. 176 (10 Dec 2026, Dave: bait taming, R-ANIMAL-TAME-BAIT): animal_tags(rows), server to client, the animals near being won at a Food bowl or tame from one, [[id, share, name, kind name, sex, level, mine], ...] (server_taming.gd tags_for; share 1..99 a coloured number over it, 100 tame and coming to greet, -1 tame), sent when they change; animal_act(kind, id, text), client to server, ANIMAL_NAME names a tame animal of yours. Client and server must be updated together. 175 (6 Dec 2026, R-NPC-CAMP-LIFE): an NPC row's state carries 16 while it is hurt (server_npcs.gd HURT_BIT; npc_view.gd limps it and shows blood), and a camp human in GUARD (5) is standing off a raid. 174 174 (5 Dec 2026, Dave: each player their own password, R-JOIN-PLAYER-PASSWORDS): a server with players (server_settings.gd "players") sends "named": true in its join challenge with the players salt, and the proof carries "name"; the key is SHA256(salt + name + "\n" + password) (src/shared/server_auth.gd). A character key belongs to the first player name it joins under. Client and server must be updated together.
 # 173 (5 Dec 2026, tester idea QA #36: hand-placed map marks): map_pin_act(kind, id, x, z, text) from the Map page (PIN_ADD, PIN_RENAME, PIN_REMOVE; server_map.gd pin_act checks each) and map_pins(rows), this character's marks [[id, x, z, name], ...], sent when they change. Marks are on the map only: no HUD pointer (Dave 5 Dec 2026, R-MAP-NO-GPS). Client and server must be updated together.
 # 172 (2 Dec 2026, Dave: public, clan and 50 m chat, and clans with members and elders; R-SOCIAL-CHAT, R-SOCIAL-CLANS, src/stream/server_clans.gd): chat_say(channel, text) and chat(channel, from, text), channel 0 Public, 1 Clan, 2 Near (data/chat.json near_m), from "" for the clan's own notices; clan_act(kind, who, text) and clan_page(page) for the Journal's Clan page (server_clans.gd ASK..VOTE_NO; characters are named by a tag, never their key). Client and server must be updated together.
 # 171 (26 Nov 2026, the lane servers' "above the MTU" warnings): animals(rows, server_ms, part, parts): a batch over one packet is sent in parts that each fit (src/shared/row_parts.gd), so a lost fragment no longer loses the whole batch; the client takes a body away only once every part of its batch came. Client and server must be updated together.
@@ -176,6 +176,8 @@ signal burrows_received(points: PackedVector3Array)
 signal trap_marks_received(rows: Array)
 signal map_pins_received(rows: Array)
 signal map_pin_acted(peer_id: int, kind: int, id: int, x: float, z: float, text: String)
+signal animal_tags_received(rows: Array)
+signal animal_acted(peer_id: int, kind: int, id: int, text: String)
 signal map_trails_received(block_x: int, block_z: int, routes: PackedByteArray)
 signal nests_received(points: PackedVector3Array, kinds: PackedByteArray)
 signal ice_holes_received(points: PackedVector3Array, untils: PackedFloat32Array)
@@ -216,7 +218,7 @@ signal world_items_received(added: Array, removed: PackedInt32Array)
 # inventory_action kinds
 const ACT_MOVE := 0       # a = from slot, b = to slot
 const ACT_DROP := 1       # a = slot, count = how many, at = where it lands
-const ACT_PICKUP := 2     # a = world item id
+const ACT_PICKUP := 2     # a = world item id (count on a Felled trunk: 8 or 12, the feet of log a saw cuts off it, protocol 182)
 const ACT_ADMIN_GIVE := 3 # a = item number, count (admin tool; tests only)
 const ACT_CRAFT := 4      # a = recipe number (data/items/recipes.json), at.x = the held pack slot + 1 (126): a kept tool must be in hand
 const ACT_PLACE := 6      # a = slot of a placeable item, at = where (a campfire kit becomes a fire)
@@ -250,12 +252,14 @@ const ACT_GATHER_EDGE := 54  # at = the player's spot: take sea water into a con
 const ACT_SET_SPAWN := 55   # a = a placed bed's world id: the bed becomes this character's spawn point (Dave 31 Oct 2026); the old one is unset
 const ACT_TILL := 50       # a = the held pack slot (the hoe in hand from 117), at = the ground point: one hoe stroke tills a metre into a tilled bed (FARMING_SPEC.md step 2), b = the turn in degrees of the hoe grid it belongs to (124; 0: the bed snaps to the metre cell)
 const ACT_PUSH_LOG := 81   # a = the log's world id, b = 1000 when sprinting + how square the walker meets it in hundredths (0 to 100), count = the level heading into it in degrees (atan2 of z over x), at = the touching point: a walker pushes a loose log (125)
-const ACT_TILL_GARDEN := 80   # a = the held pack slot, b = the grid's turn in degrees, c = check * 10000000 + mode * 10000 + width * 100 + length in beds (mode 0 the garden grid, 1 the 2 m soil patch; check: only answer), at = the grid's centre: level and till a garden (124, 129)
-const ACT_PLANT_GRID := 82   # a = the held pack slot (the hoe), b = the item to plant, c = check * 10000000 + yaw * 10000 + width * 100 + length, at = the grid's centre: plant every usable point from the crafting stock (129)
+const ACT_TILL_GARDEN := 80   # a = the held pack slot, b = the grid's turn in degrees, c = check * 10000000 + mode * 10000 + side_code(width) * 100 + side_code(length) (FarmRules: sides 1 to 10 as themselves, 20 to 100 as 11 to 19) (mode 0 the garden grid, 1 the 2 m soil patch; check: only answer), at = the grid's centre: level and till a garden (124, 129)
+const ACT_PLANT_GRID := 82   # a = the held pack slot (the hoe), b = the item to plant, c = check * 10000000 + yaw * 10000 + side_code(width) * 100 + side_code(length), at = the grid's centre: plant every usable point from the crafting stock (129)
 const ACT_DIG_TRENCH := 83   # a = the held pack slot (the hoe), b = the way the player faces in whole degrees, at = the ground point: dig one 2 m irrigation trench piece there, turned that way (135)
 const ACT_ADMIN_SKILL := 85   # admin only, tests and the look rig (--shot-skill): a = the skill's place in skills.json "skills", count = the value it is set to (no protocol change)
 const ACT_STUCK := 87   # at = where the body was stuck inside rock (feet, middle and eyes in solid ground) when the client stood it on a cave's or tunnel's floor near by (rescue.gd): the server, finding that point inside rock under the ground, carries the player to the nearest campfire out of the rock (Dave 23 Nov 2026); no protocol change: an older server ignores it and the client's own rescue stands
 const ACT_STARS := 88   # the player looked at the Southern Cross on a clear night (star_reading.gd): the server counts it for the goal stars_south when it is night, the sky over them is clear and they are out under it (docs/design/STARS.md); no protocol change: an older server ignores it
+const ACT_ANIMAL_CALL := 91   # a = the held pack slot (an animal call, tool_class "call"): blown once; calm animals of its kinds within reach come to see (QA #108, protocol 180)
+const ACT_DECONSTRUCT := 92   # a = a pack slot holding a tool, weapon or armour piece: taken apart, its recipe's lasting materials back (R-ITEM-DECONSTRUCT, protocol 183)
 const ACT_ADMIN_MINE := 90   # admin only, the look rig (--shot-mine): at = a Mine shaft section's back-floor point, count = its yaw in degrees, b = 1 dug out and timbered at once, 0 an open guide (server_mines.admin_lay; no protocol change)
 const ACT_DODGE := 89   # at = the flat way of the step (R-COMBAT-DODGE): the client has started a dodge; the server holds the body at the dodge's effort (exertion.json dodge) and keeps its cool-down; no protocol change: an older server ignores it
 const ACT_SEEN := 86   # b = the server ms this screen showed the animals at, count = the same for a committed charge (the row clock, as ACT_STRIKE's b and count), sent just before ACT_SHOOT or ACT_THROW: the arrow or spear is judged against the animals where this player saw them, at most rewind_max_ms back (protocol 157)
@@ -823,6 +827,27 @@ const PIN_REMOVE := 2   # mark id goes
 func map_pin_act(kind: int, id: int, x: float, z: float, text: String) -> void:
 	if multiplayer.is_server():
 		map_pin_acted.emit(multiplayer.get_remote_sender_id(), kind, id, x, z, text)
+
+
+# Bait taming (protocol 176, server_taming.gd): the tags of animals near this player, [[id, share, name, kind name, sex, level, mine], ...],
+# sent when they change.
+@rpc("authority", "call_remote", "reliable")
+func animal_tags(rows: Array) -> void:
+	animal_tags_received.emit(rows)
+
+
+const ANIMAL_NAME := 0   # animal_act: tame animal `id` of yours gets the name `text`
+const ANIMAL_ORDER := 1  # text: follow, stay, come or home (back to its bowl) (protocol 177)
+const ANIMAL_POSTURE := 2  # text: passive, defensive or aggressive (protocol 177)
+const ANIMAL_FEED := 3   # it eats a piece of the food in your hand (protocol 177); a Feedbag in hand: food from the pack (178)
+const ANIMAL_ATTACK := 4  # it goes for the animal you last struck (protocol 178)
+const ANIMAL_HITCH := 5   # it is put to the sleigh or wagon you hold (protocol 178)
+const ANIMAL_SKID := 6    # log skidding, text bridle, attach, drop or unbridle (QA #106, protocol 181)
+
+@rpc("any_peer", "call_remote", "reliable")
+func animal_act(kind: int, id: int, text: String) -> void:
+	if multiplayer.is_server():
+		animal_acted.emit(multiplayer.get_remote_sender_id(), kind, id, text)
 
 
 # This character's own map marks (protocol 173): [[id, x, z, name], ...], sent when they change.

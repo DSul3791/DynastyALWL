@@ -38,6 +38,7 @@ extends Node
 
 const GroundEditApply := preload("res://src/client/ground_edit_apply.gd")
 const KeyBindings := preload("res://src/client/key_bindings.gd")
+const Screenshots := preload("res://src/client/screenshots.gd")
 const Layout := preload("res://src/worldgen/runtime/terrain_layout.gd")
 const NpcCampScript := preload("res://src/shared/npc_camp.gd")   # facing at the spawn (face_fire_yaw)
 const SlotSoundsScript := preload("res://src/client/slot_sounds.gd")
@@ -88,6 +89,7 @@ const TestSwitchesScript := preload("res://src/client/test_switches.gd")
 const TrailCodec := preload("res://src/shared/trail_codec.gd")
 const MapKnowledgeScript := preload("res://src/client/map_knowledge.gd")
 const AnimalViewScript := preload("res://src/client/animal_view.gd")
+const TameTagsScript := preload("res://src/client/tame_tags.gd")
 const BurrowViewScript := preload("res://src/client/burrow_view.gd")
 const NestViewScript := preload("res://src/client/nest_view.gd")
 const FarSmokeScript := preload("res://src/client/far_smoke.gd")
@@ -327,6 +329,7 @@ var test_water_step: bool = false   # headless check: press + twice 12 s in
 var _water_label: Label             # the water flow rate readout, shown for 3 seconds after + or -
 var _water_label_until_msec: int = 0
 var _inspect_label: Label            # what the player is looking at (inspection mode)
+var tame_tags = null                  # bait taming: trust numbers over animals, the naming window (tame_tags.gd, protocol 176)
 var inspecting: bool = false
 var _inspect_plus: Control = null     # the red + at the middle while inspection is on (inspect_reticle.gd)
 var test_clear: bool = false          # --test-clear: press Clear saved ground 12 s after the welcome
@@ -659,6 +662,9 @@ func _ready() -> void:
 	add_child(ProcessEndMarkScript.new())   # stamps the end of every frame's scripts (diagnostics: HITCH lines' "scripts" and "deferred and engine")
 	add_child(NetPollScript.new(net))   # polls the network itself from process_frame, timed as "net poll" (diagnostics: what a slow poll held)
 	display.load_saved()
+	DisplaySettingsScript.UiScale.install(get_tree())   # UI size and text size on every screen (R-UI-SCALE)
+	DisplaySettingsScript.UiScale.set_ui(DisplaySettingsScript.UiScale.UI_SIZES[display.ui_index])
+	DisplaySettingsScript.UiScale.set_text(display.TEXT_SCALES[display.text_index])
 	SelfTimeoutScript.install(self, OS.get_cmdline_user_args(), func(why: String):   # testing only: --timeout=S / --watch-parent=PID
 		_telemetry.event("EXIT: %s" % why)
 		_finish(0))
@@ -1857,6 +1863,12 @@ func _welcome_body(info: Dictionary) -> void:
 	animal_view.name = "Animals"
 	add_child(animal_view)
 	_animal_view_node = animal_view
+	tame_tags = TameTagsScript.new()
+	tame_tags.name = "TameTags"
+	add_child(tame_tags)
+	tame_tags.drawn = func() -> Array: return _animal_view_node.call("drawn_positions")
+	tame_tags.on_name = func(id: int, text: String) -> void: net.animal_act.rpc_id(1, NetScript.ANIMAL_NAME, id, text)
+	tame_tags.on_act = func(id: int, kind: String, text: String) -> void: net.animal_act.rpc_id(1, {"order": NetScript.ANIMAL_ORDER, "posture": NetScript.ANIMAL_POSTURE, "feed": NetScript.ANIMAL_FEED, "attack": NetScript.ANIMAL_ATTACK, "hitch": NetScript.ANIMAL_HITCH, "skid": NetScript.ANIMAL_SKID}[kind], id, text)
 	npc_view.goblin_called.connect(func(at: Vector3, mood: String, who: Node3D) -> void: sound.creatures.call_at("goblin", at, mood, who))   # a camp goblin squaring up to a weapon (Dave 20 Nov 2026: "make angry sounds")
 	npc_view.goblin_maker = animal_view.make_goblin   # goblin tribe members wear the wild goblin's model (data/creatures/goblin_tribes.json)
 	hob_wagon = HobWagonScript.new()   # Hob's wagon behind the camp tree (Dave 1 Dec 2026, data/npcs/camp.json "wagon")
@@ -1937,6 +1949,7 @@ func _welcome_body(info: Dictionary) -> void:
 	net.map_block_received.connect(map_knowledge.receive)
 	net.map_trails_received.connect(map_knowledge.set_trails)   # the game trails this character was near, drawn on the Map from a Tracking level (protocol 152)
 	net.trap_marks_received.connect(map_knowledge.set_traps)   # the snares this character has set, marked on the Map (protocol 150)
+	net.animal_tags_received.connect(func(rows: Array) -> void: tame_tags.set_tags(rows))   # bait taming (protocol 176)
 	net.map_pins_received.connect(map_knowledge.set_pins)   # this character's own map marks (protocol 173, tester idea QA #36)
 	net.blood_received.connect(animal_view.on_blood)
 	var burrow_view: Node3D = BurrowViewScript.new()      # rabbit burrow mounds (MikeW #236 sends the spots, Kathleen draws them)
@@ -2004,8 +2017,10 @@ func _welcome_body(info: Dictionary) -> void:
 	var tq_dialogue: int = Probe.start()
 	var dialogue_view: Node = DialogueViewScript.new()
 	dialogue_view.name = "Dialogue"
+	_dialogue_audit = dialogue_view   # the screen audit opens its talk and shop windows
 	add_child(dialogue_view)
 	dialogue_view.setup(net, items, npc_view, layer, func(): return body.global_position)
+	dialogue_view.animal_view = _animal_view_node   # the dragons that talk (R-CREATURE-DRAGON-TALK)
 	dialogue_view.season_now = func(): return season_here()   # the season by the trader (the player stands within talking range) prices stored fruit
 	Probe.stop("welcome: dialogue view", tq_dialogue)
 	var tq_voice: int = Probe.start()
@@ -2022,6 +2037,10 @@ func _welcome_body(info: Dictionary) -> void:
 	var tw_hooks: int = Probe.start()
 	dialogue_view.voice_line = func(voice_id: String, text: String):
 		var talker: Dictionary = npc_view.nearest(body.global_position, npc_voice.hear_m)
+
+		if talker.is_empty() and _animal_view_node != null and _animal_view_node.is_talker(voice_id):
+			var beasts: Array = _animal_view_node.talkers_within(body.global_position)   # a dragon speaks from its own body (its voice id is its talker id)
+			talker = beasts[0] if not beasts.is_empty() else {}
 
 		if not talker.is_empty():       # nobody in earshot is talking: no voice (the text still shows)
 			npc_voice.speak(voice_id, text, talker["pos"])
@@ -2180,7 +2199,7 @@ func _welcome_body(info: Dictionary) -> void:
 	items.held_slot_now = func(): return held.held_slot if held.holding else -1
 	items.pick_hand = func(key: int): held.press_slot(key)
 	items.held_key_now = func(): return held.held_key if held.holding else -1
-	items.crop_model = func(crop: String, share: float, spots: Array): return flora.crop_model(crop, share, spots) if flora != null else null   # a garden crop wears its wild plant's model (Dave play test 19 Nov 2026)
+	items.crop_model = func(crop: String, share: float, spots: Array, ripe: bool): return flora.crop_model(crop, share, spots, ripe) if flora != null else null   # a garden crop wears its wild plant's model (Dave play test 19 Nov 2026)
 	items.crop_models_ready = func(): return flora == null or flora.models_ready()
 	hotbar_strip = HotbarStripScript.new()
 	hotbar_strip.setup(items, layer, held)
@@ -4898,6 +4917,7 @@ func _load_brain_icon() -> Texture2D:
 # what the client already holds (no new server work). Every number in the words comes from the game's own data files.
 func _setup_status_strip(layer: CanvasLayer) -> void:
 	status_icons = StatusIconsScript.new()
+	status_icons.set_meta(&"ui_anchor", Vector2(960.0, 1080.0))   # grows with the hotbar, as one group about the canvas's bottom middle (ui_scale.gd)
 	layer.add_child(status_icons)
 	items.status_strip = status_icons
 	status_icons.theme = items._tooltip_theme()   # the hover lines on the art kit's card, as the inventory's tooltips
@@ -4991,6 +5011,7 @@ func _build_menu() -> void:
 # --screenaudit: the HUD, the inventory, the character screen, every Journal page and every Esc menu page, at each text size, checked by
 # screen_audit.gd. Prints "Screen audit: <screen> at <size>: N problems" with a line per problem, then "Screen audit: N problems on M screens".
 const ScreenAudit := preload("res://src/client/screen_audit.gd")
+var _dialogue_audit: Node = null
 
 
 func _run_screen_audit() -> void:
@@ -5018,9 +5039,14 @@ func _run_screen_audit() -> void:
 	test_layer.queue_free()
 	await get_tree().process_frame
 
-	for text_index in range(display.TEXT_SCALES.size()):
+	# Each text size at UI size 100 %, each other UI size at the large text, and the biggest of both (R-UI-SCALE).
+	var sizes: Array = [[0, 1], [1, 1], [2, 1], [3, 1], [2, 0], [2, 2], [2, 3], [3, 3]]
+
+	for pair in sizes:
+		var text_index: int = pair[0]
 		items.set_text_scale(display.TEXT_SCALES[text_index])
-		var scale_name: String = display.TEXT_NAMES[text_index]
+		DisplaySettingsScript.UiScale.set_ui(DisplaySettingsScript.UiScale.UI_SIZES[pair[1]])
+		var scale_name: String = display.TEXT_NAMES[text_index] + ("" if pair[1] == 1 else " ui " + DisplaySettingsScript.UiScale.UI_NAMES[pair[1]].replace(" %", ""))
 		var shows: Array = [["HUD", func() -> void: pass, func() -> void: pass],
 			["welcome card", func() -> void: _welcome().show_card(), func() -> void: _welcome().close()],
 			["hint card, copper goal", func() -> void: _audit_hint_card().show_text(_audit_hint_line()), func() -> void: _audit_hint_card().ok()],
@@ -5051,6 +5077,26 @@ func _run_screen_audit() -> void:
 			items.journal.show_page(items.journal.SKILLS), func() -> void:
 			items.journal.close()
 			_unfill_character_worst()])
+
+		shows.append(["talk window, long line", func() -> void:   # an NPC's longest kind of line with four answers (R-UI-SCALE: every window)
+			_dialogue_audit._on_say("hob", "Hob the Trader", "Well met, traveller. The roads north are thick with goblins this season, and the river has risen past the old ford, so mind your step and keep your fire lit after dark.", "", PackedStringArray(["What do you sell?", "Tell me about the goblins to the north and the ford.", "Can you teach me a trade?", "Farewell."]), false), func() -> void: _dialogue_audit.close()])
+		shows.append(["shop window, longest names", func() -> void:   # Hob's shop with the twelve longest item names
+			var names: Array = []
+
+			for id in items.table._by_id:
+				names.append([str((items.table._by_id[id] as Dictionary).get("name", "")).length(), str(id)])
+
+			names.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+			var ids: PackedStringArray = PackedStringArray()
+			var stock: PackedInt32Array = PackedInt32Array()
+			var supply: PackedInt32Array = PackedInt32Array()
+
+			for longest in names.slice(0, 12):
+				ids.append(longest[1])
+				stock.append(5)
+				supply.append(1000)
+
+			_dialogue_audit._on_shop("hob", "Hob's wares", ids, 1000, 1000, ids, PackedStringArray(), PackedInt32Array(), stock, supply, 500), func() -> void: _dialogue_audit.close()])
 
 		for menu_page in game_menu._pages.keys():
 			shows.append(["menu " + str(menu_page), func() -> void:
@@ -5085,6 +5131,7 @@ func _run_screen_audit() -> void:
 				await get_tree().process_frame
 
 	items.set_text_scale(display.TEXT_SCALES[saved_text])
+	DisplaySettingsScript.UiScale.set_ui(DisplaySettingsScript.UiScale.UI_SIZES[display.ui_index])
 	FreezeWatchScript.printer.line("Screen audit: %d problems on %d screens (canvas %dx%d)" % [total, screens, int(view.size.x), int(view.size.y)])
 	frames_left = 1
 
@@ -5180,17 +5227,13 @@ var _previous_run_note_until_msec: int = 0
 var _ground_line: String = ""
 var _ground_line_msec: int = 0
 # Esc > Controls: every hotkey on one screen (CONTROLS.md has the full rules; keep this in step with it).
-const HELP_TEXT := """Move: W A S D   Run: Shift+W   Jump / fly up: Space   Fly down: Ctrl   Walk or fly (admin): Ctrl+Shift+G
+const HELP_TEXT := """Move: W A S D   Run: Shift+W   Jump / swim up: Space   Dodge: Ctrl + a direction   Dive: Ctrl
 Crouch C   Sit X   Lie down Z (hold Z 3 s to sleep)   Mouse wheel: third-person camera
 K: photo camera (mouse swings round you, wheel zooms, PageUp / PageDown raise and lower it, W A S D walk relative to it, K again to leave)
-Ctrl+Shift+L: admin spyglass (wheel zooms 2x to 40x; the animal at the centre dot shows its name, level and health; Ctrl+Shift+L or Esc to lower it)
 Spyglass in hand: hold the right mouse button to look through it (3x), let go to lower it
 E: gather, drink, fill, talk, open (hold E for the long action)   Left click: use held item   Right click: aim or eat
 J: Journal   G: goals   O: skills   M: map   L: clan   T: talk (chat)   I: crafting and inventory   Hammer in hand: right click for blueprints, R turns the piece   Tab: character screen   1 to 9, 0: hotbar   Split S, Drop D, Use E, Repair R, Transfer T (inventory)
-/: inspection mode
-Admin and debug shortcuts always need Ctrl+Shift together with the key (Esc > Settings > Controls changes the key, never the Ctrl+Shift):
-Ctrl+Shift+F2: quality   F3: debug details   F4: all screen text on or off   F5: sound panel   F7 / F8: water debug   P: GPU probe table (press again to close)   J: jitter test
-Ctrl+Shift+N: nearest NPC   R: rabbit   X: dig hole   ]: starter items   = and -: spring flow (tuning)   Esc > Advanced > Dump ground: crosshair ground report
+/: inspection mode   F12: three screenshots to Pictures   Shift+F12: one screenshot with diagnostic details, for bug reports
 Esc: this menu"""
 
 
@@ -5442,6 +5485,11 @@ func _inspect_target() -> String:
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(origin, origin + direction * 30.0)
 	query.exclude = [body.get_rid()]
 	var hit: Dictionary = body.get_world_3d().direct_space_state.intersect_ray(query)
+	var tame_id: int = tame_tags.aimed_tame(origin, direction, body.global_position, InteractRules.inspect_reach_m() + 1.0) if tame_tags != null else -1
+
+	if tame_id >= 0:
+		return TameTagsScript.inspect_text(tame_tags.tags[tame_id])   # a tame animal: its name, kind, sex, tamed (bait taming)
+
 	# Water has no collision: name it when the look crosses its surface before anything solid (Dave's QA list BUG-015, 3 Nov 2026: shallow
 	# water among reeds named nothing). A reed standing above the water is hit first and keeps its own name.
 	var water_m: float = _water_on_look(origin, direction, 30.0 if hit.is_empty() else origin.distance_to(hit["position"]))
@@ -6072,8 +6120,25 @@ func _notification(what: int) -> void:
 			crash_report.event("game window focus back")
 
 
+# Where the F12 screenshots went (Screenshots.burst), as a notice.
+func _screenshot_said(text: String) -> void:
+	if items != null:
+		items._on_notice(text)
+
+
+# The Shift+F12 message, kept 5 seconds (Dave 11 Dec 2026).
+func _screenshot_said_long(text: String) -> void:
+	if items != null:
+		items._on_notice(text, 5000)
+
+
 # Breadcrumbs for crash reports: every key and mouse button press, before any menu or window can swallow it.
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and KeyBindings.matches(event, "screenshot_diag"):
+		Screenshots.diagnostic(self, _screenshot_said_long)   # Shift+F12: one shot with the diagnostic details (Dave 11 Dec 2026)
+	elif event is InputEventKey and event.pressed and not event.echo and KeyBindings.matches(event, "screenshot"):
+		Screenshots.burst(self, _screenshot_said)   # with any screen open too (QA #131)
+
 	if crash_report == null:
 		return
 
@@ -6103,6 +6168,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			chat.close_box()
 
 		return   # the chat line has the keys (its LineEdit takes the letters before they get here)
+
+	if tame_tags != null and tame_tags.box_open():
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			tame_tags.close_box()
+
+		return   # the naming window has the keys
 
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		if spyglass.active:
@@ -6200,6 +6271,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		pass
 	elif event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if shot_lock else Input.MOUSE_MODE_CAPTURED
+	elif event is InputEventKey and KeyBindings.released(event, "interact") and not _tame_e.is_empty():
+		var tapped: int = int(_tame_e[0])
+		_tame_e = []
+
+		if tame_tags.on_act.is_valid():
+			tame_tags.on_act.call(tapped, "feed", "")   # a tap on your tame animal: it eats the food in your hand (Dave 10 Dec 2026)
 	elif event is InputEventKey and KeyBindings.released(event, "interact") and items != null:
 		items.release_e()
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -6258,7 +6335,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_0 and held != null:
 			held.press_slot(9)
 		elif KeyBindings.matches(event, "interact") and items != null:
-			items.press_e()
+			if not _name_tame():
+				items.press_e()
 		elif KeyBindings.matches(event, "starter_items") and items != null:
 			if items.admin_craft:   # free items only while Admin mode is on (Dave 11 Nov 2026)
 				items.admin_give_test_set()
@@ -6640,7 +6718,42 @@ func _move_held(id: String) -> bool:
 # A screen that takes the keys is up: the inventory, character, Journal, a talk, or the hammer or knife build screen (letters typed in its search
 # box are not walking).
 func _screen_up() -> bool:
-	return (items != null and items.screen_open()) or (held != null and held.blueprints.is_open) or (chat != null and chat.typing)
+	return (items != null and items.screen_open()) or (held != null and held.blueprints.is_open) or (chat != null and chat.typing) or (tame_tags != null and tame_tags.box_open())
+
+
+# E on a tame animal of yours with no name yet opens the naming window (bait taming, Dave 10 Dec 2026). True when it opened.
+# On one of yours already named, E starts a hold: held, its command list opens (_tame_hold_check); a tap feeds it from your hand.
+func _name_tame() -> bool:
+	if tame_tags == null or camera == null:
+		return false
+
+	var id: int = tame_tags.aimed_tame(camera.global_position, -camera.global_transform.basis.z, body.global_position, 3.0)
+
+	if tame_tags.ask_name(id):
+		return true
+
+	if tame_tags.is_mine(id):
+		_tame_e = [id, Time.get_ticks_msec()]
+		return true
+
+	return false
+
+
+var _tame_e: Array = []   # [animal id, msec E went down] while E is held on a tame animal of yours
+
+
+func _tame_hold_check() -> void:
+	if _tame_e.is_empty():
+		return
+
+	if not KeyBindings.held("interact"):
+		_tame_e = []
+		return
+
+	if Time.get_ticks_msec() - int(_tame_e[1]) >= int(InventoryViewScript.HOLD_E_S * 1000.0):
+		var id: int = int(_tame_e[0])
+		_tame_e = []
+		tame_tags.ask_commands(id)
 
 
 func _move_player(delta: float) -> void:
@@ -7295,6 +7408,7 @@ func _process(delta: float) -> void:
 	Probe.frame(delta)
 	_note_after_welcome(delta)
 	_tick_hint_card()
+	_tame_hold_check()
 
 	if _first_draw_hold.busy and _first_draw_hold.step():
 		_telemetry.event("JOIN: first draw released %d s after the welcome" % int(float(Time.get_ticks_msec() - connected_msec) * 0.001))

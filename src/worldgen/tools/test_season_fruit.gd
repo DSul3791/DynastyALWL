@@ -37,6 +37,23 @@ func _init() -> void:
 	var winter: int = _verts(TreeBuilder.build(blue, 1.0, 0, false, mats, "winter"))
 	print("blueberry vertices: summer %d, winter %d" % [summer, winter])
 	_check(summer > winter, "a blueberry bush has berries in summer and fewer vertices in winter")
+	# The owner-made blueberry bush (Dave 10 Dec 2026, R-FLORA-BLUEBERRY-MODEL): the berry clusters in season and unpicked only, sized to the plant, variant 1 turned.
+	preload("res://src/flora/flora_view.gd").load_owner_bushes()
+	_check(TreeBuilder.owner_bushes.has("blueberry"), "the blueberry bush model (assets/tree_meshes/blueberry_bush.glb) is read")
+
+	if TreeBuilder.owner_bushes.has("blueberry"):
+		var ripe: ArrayMesh = TreeBuilder.build(blue, 1.5, 0, false, mats, "summer")
+		var owned_summer: int = _verts(ripe)
+		var owned_picked: int = _verts(TreeBuilder.build(blue, 1.5, 0, false, mats, "summer", true))
+		var owned_winter: int = _verts(TreeBuilder.build(blue, 1.5, 0, false, mats, "winter"))
+		var owned_far: int = _verts(TreeBuilder.build(blue, 1.5, 0, true, mats, "summer"))
+		var turned: ArrayMesh = TreeBuilder.build(blue, 1.5, 1, false, mats, "summer")
+		print("owned blueberry vertices: summer %d, picked %d, winter %d, far %d; height %.2f" % [owned_summer, owned_picked, owned_winter, owned_far, ripe.get_aabb().end.y])
+		_check(owned_summer > owned_picked and owned_picked == owned_winter and owned_winter > 0, "the model's berries show in summer only and not once picked bare")
+		_check(owned_far > 0 and owned_far < owned_summer, "the far model is lighter than the near one")
+		_check(absf(ripe.get_aabb().end.y - 1.5) < 0.05, "the model is scaled to the plant's height")
+		_check(_verts(turned) == owned_summer and not ripe.get_aabb().is_equal_approx(turned.get_aabb()), "variant 1 is the same model turned")
+		TreeBuilder.owner_bushes.clear()   # the rest of this test checks the built-in bushes
 	var lav: Dictionary = (rows["lavender"] as Dictionary).duplicate()
 	lav["seasonal"] = true
 	var bloom: int = _verts(TreeBuilder.build(lav, 0.6, 0, false, mats, "summer"))

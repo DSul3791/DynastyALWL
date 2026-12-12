@@ -13,6 +13,10 @@ extends RefCounted
 const FloraView := preload("res://src/flora/flora_view.gd")
 const HEIGHT_M := [0.08, 0.2, 0.38, 0.55]           # stage -> tuft height
 const MODEL_SHARE := [0.35, 0.6, 0.85, 1.0]         # PROVISIONAL CL-1: stage -> share of the wild plant's usual height (a seedling a third, ripe full size)
+# Garden bushes (Dave 10 Dec 2026: "they should grow into nice big bushes over time"; R-FLORA-BLUEBERRY-MODEL): grown to
+# BUSH_GROWN times the wild bush's usual height (1.3 m, so about 1.4 m) and with no berries until ripe.
+const BUSHES := ["blueberry"]
+const BUSH_GROWN := 1.1
 const GRAINS := ["flax"]                            # placeholder tufts tall and thin, tan when ripe
 const GRAIN_RIPE := Color(0.74, 0.66, 0.44)
 const LEAF := Color(0.27, 0.52, 0.2)
@@ -31,17 +35,36 @@ static var _meshes: Dictionary = {}                 # "grain:stage" or "leaf:sta
 static var _textures: Dictionary = {}               # path -> Texture2D
 
 
-# `side_m`: the bed's footprint (1 for a tilled bed, 2 for a garden plot); a plant every half metre. `plant_model`: (crop id, share of height, spots) -> Node3D,
+# `side_m`: the bed's footprint (1 for a tilled bed, 2 for a garden plot); one plant at its middle. `plant_model`: (crop id, share of height, spots, ripe) -> Node3D,
 # or null for none (FloraView.crop_model); unset (tests, no flora) gives the placeholder. The root's meta "placeholder" says which it got.
-static func build(crop_id: String, stage: int, side_m: float, plant_model: Callable = Callable()) -> Node3D:
+# `per_side`: plants a side in the square (FarmRules.dots_per_side: one plant a dot, the dots at the crop's own spacing, Dave 10 Dec 2026).
+static func build(crop_id: String, stage: int, side_m: float, plant_model: Callable = Callable(), per_side: int = 1) -> Node3D:
 	var root: Node3D = Node3D.new()
 	var s: int = clampi(stage, 0, HEIGHT_M.size() - 1)
-	var per_side: int = maxi(int(round(side_m * 2.0)), 1)
+	per_side = maxi(per_side, 1)
 	var spots: Array = []
 
 	for ix in range(per_side):
 		for iz in range(per_side):
 			spots.append(Vector3((float(ix) + 0.5) / float(per_side) * side_m - side_m * 0.5, 0.0, (float(iz) + 0.5) / float(per_side) * side_m - side_m * 0.5))
+
+	if PICTURE_HEIGHT_M.has(crop_id) and spots.size() > 1:   # several plants: one MultiMesh, not a node each (a big garden has thousands)
+		var many: MultiMesh = MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.mesh = _card_mesh(crop_id, s)
+		many.instance_count = spots.size()
+
+		for n in spots.size():
+			many.set_instance_transform(n, Transform3D(Basis(Vector3.UP, float(n) * 2.4), spots[n]))
+
+		var draw: MultiMeshInstance3D = MultiMeshInstance3D.new()
+		draw.multimesh = many
+		draw.material_override = _card_material(crop_id, s)
+		draw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		draw.visibility_range_end = FloraView.CROP_VIEW_M
+		root.add_child(draw)
+		root.set_meta("placeholder", false)
+		return root
 
 	if PICTURE_HEIGHT_M.has(crop_id):
 		for n in spots.size():
@@ -57,7 +80,10 @@ static func build(crop_id: String, stage: int, side_m: float, plant_model: Calla
 		root.set_meta("placeholder", false)
 		return root
 
-	var model: Variant = plant_model.call(crop_id, float(MODEL_SHARE[s]), spots) if plant_model.is_valid() else null
+	var model: Variant = null
+
+	if plant_model.is_valid():
+		model = plant_model.call(crop_id, float(MODEL_SHARE[s]) * (BUSH_GROWN if crop_id in BUSHES else 1.0), spots, s == HEIGHT_M.size() - 1)
 
 	if model is Node3D:
 		root.add_child(model)

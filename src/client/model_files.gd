@@ -8,7 +8,7 @@ extends RefCounted
 # and the model is added in their place. Doors and gates swing the way the code-built ones do; lids and cage doors turn by set_open.
 
 const PATH := "res://data/look/model_files.json"
-const KEEP := ["Flames", "Coals", "Tongues", "Glow", "Embers", "ResourceSurface", "Load"]   # drawn hook nodes the game finds by name: kept with all under them (Load: the Log sleigh's logs, PieceLook.show_load)
+const KEEP := ["Flames", "Coals", "Tongues", "Glow", "Embers", "ResourceSurface", "Load", "SawLog"]   # drawn hook nodes the game finds by name: kept with all under them (Load: the Log sleigh's logs, PieceLook.show_load; SawLog: the log a sawmill saws, MillMotion)
 const MODEL_NODE := "GlbModel"
 const LID_OPEN_DEG := -75.0     # a hinged chest lid: the hinge on the back top edge, the lid turned back about x (hand-off)
 const LIFT_M := 0.3             # a crate, barrel, jar or basket lid lifted off
@@ -113,6 +113,7 @@ static func dress_as(node: Node3D, row: Dictionary, packed: PackedScene) -> Node
 
 	node.add_child(_instance(packed, row))
 	_dress_load(node, row)
+	_dress_mill(node, row)
 
 	if bool(row.get("open", false)):
 		set_open(node, true)
@@ -120,7 +121,7 @@ static func dress_as(node: Node3D, row: Dictionary, packed: PackedScene) -> Node
 	return node
 
 
-# A loaded look's pieces (the Log sleigh's logs: the code-built Load1 to Load4) drawn from the row's "load_file" when that file is here too.
+# A loaded look's pieces (the Log sleigh's logs: the code-built Load1 to Load7) drawn from the row's "load_file" when that file is here too.
 static func _dress_load(node: Node3D, row: Dictionary) -> void:
 	var logs: Node = node.get_node_or_null("Load")
 	var piece: PackedScene = scene(str(row["load_file"])) if row.has("load_file") else null
@@ -134,6 +135,31 @@ static func _dress_load(node: Node3D, row: Dictionary) -> void:
 			child.free()
 
 		spot.add_child(piece.instantiate())
+
+
+# A sawmill's other two models (kind "mill": the shed is the row's file): the frame saw on the shed floor ("saw_file" at "saw_at") and the water
+# wheel under the code-built look's turning "Wheel" ("wheel_file"; its axle along the file's x turned onto the pivot's z, into the building).
+static func _dress_mill(node: Node3D, row: Dictionary) -> void:
+	var model: Node3D = node.get_node_or_null(MODEL_NODE) as Node3D
+	var saw: PackedScene = scene(str(row["saw_file"])) if row.has("saw_file") else null
+	var wheel: PackedScene = scene(str(row["wheel_file"])) if row.has("wheel_file") else null
+	var pivot: Node3D = node.get_node_or_null("Wheel") as Node3D
+
+	if model != null and saw != null:
+		var frame: Node3D = saw.instantiate() as Node3D
+		var at: Array = row.get("saw_at", [0.0, 0.0, 0.0])
+		frame.position = Vector3(float(at[0]), float(at[1]), float(at[2]))
+		model.add_child(frame)
+
+	if pivot != null and wheel != null:
+		var turning: Node3D = wheel.instantiate() as Node3D
+		turning.rotation.y = PI * 0.5
+		pivot.add_child(turning)
+
+
+# The first node under `model` whose name starts with `prefix` (a model's moving part), or null.
+static func find_part(model: Node, prefix: String) -> Node3D:
+	return _part(model, prefix)
 
 
 # One named part of a code-built look swapped for the piece's model (the campfire: its stone ring "FireBase" goes, the flames, coals, smoke and

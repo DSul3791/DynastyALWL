@@ -12,8 +12,11 @@ const Net := preload("res://src/stream/terrain_net.gd")
 const MenuSwitch := preload("res://src/client/menu_switch.gd")
 const KeyBindingsPage := preload("res://src/client/key_bindings_page.gd")
 const KeyBindings := preload("res://src/client/key_bindings.gd")
+const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 const DynastyTheme := preload("res://src/client/ui/dynasty_theme.gd")
 const TitleArt := preload("res://scenes/title/title_art.gd")
+const UpdatePage := preload("res://scenes/update/update.gd")
+const HISTORY_PATH := "res://data/update_history.json"   # tools/make_history_page.py: every build's new features, fixes and ideas
 
 const SHOW_ADMIN := true
 const BUTTON_W := 300.0
@@ -283,6 +286,9 @@ func _refresh_idle_button() -> void:
 
 func _build_settings() -> void:
 	var settings: VBoxContainer = _page("settings")
+	# Dave 11 Dec 2026 (R-RELEASE-NEW-FEATURES): the top two buttons open the whole history, newest build first, in the after-update window.
+	_button(settings, "Features list", func(): _history("Features list - new features and ideas put in, newest build first. The first column is who asked for it (*Dev is the team).", UpdatePage.FEATURE_PARTS))
+	_button(settings, "Bug Fixes", func(): _history("Bug Fixes - newest build first. The first column is who reported it first (*Dev is the team).", UpdatePage.FIX_PARTS))
 	_button(settings, "Display", func(): show_page("display"))
 	_button(settings, "Sound", func(): show_page("sound"))
 	_button(settings, "Gameplay", func(): show_page("gameplay"))
@@ -295,6 +301,12 @@ func _build_settings() -> void:
 		_admin_buttons.append(_button(settings, "Admin", func(): show_page("admin")))
 
 	_button(settings, "Back", func(): show_page("main"))
+
+
+func _history(title: String, parts: Array) -> void:
+	var builds: Array = UpdatePage.history_builds(FileAccess.get_file_as_string(HISTORY_PATH)) if FileAccess.file_exists(HISTORY_PATH) else []
+	var close: Button = UpdatePage.history_window(root, builds, title, parts)
+	close.pressed.connect(func(): close.get_meta("window").queue_free())
 
 
 func _build_display() -> void:
@@ -331,14 +343,20 @@ func _build_display() -> void:
 		_c.display.cave_dark = not _c.display.cave_dark
 		_c._save_display()
 		note.text = "Cave darkness: %s (saved). Dark is pitch black under rock without a torch or fire, Normal leaves %s." % ["Dark" if _c.display.cave_dark else "Normal", "a faint dusk deep in"])
-	_button(display, "Crafting screen text size: change", func():
+	_button(display, "UI size: change", func():   # every window and the HUD grow together (R-UI-SCALE)
+		_c.display.ui_index = (_c.display.ui_index + 1) % DisplaySettingsScript.UiScale.UI_SIZES.size()
+		DisplaySettingsScript.UiScale.set_ui(DisplaySettingsScript.UiScale.UI_SIZES[_c.display.ui_index])
+		_c._save_display()
+		note.text = "UI size: %s (saved)" % DisplaySettingsScript.UiScale.UI_NAMES[_c.display.ui_index])
+	_button(display, "Text size: change", func():   # the text only, against the UI
 		_c.display.text_index = (_c.display.text_index + 1) % _c.display.TEXT_SCALES.size()
 		_c.items.set_text_scale(_c.display.TEXT_SCALES[_c.display.text_index])
 		_c._save_display()
-		note.text = "Crafting screen text: %s (saved)" % _c.display.TEXT_NAMES[_c.display.text_index])
+		note.text = "Text size: %s (saved)" % _c.display.TEXT_NAMES[_c.display.text_index])
 	_button(display, "Reset display to default", func():
 		_c.display.reset()
 		_c.items.set_text_scale(_c.display.TEXT_SCALES[_c.display.text_index])
+		DisplaySettingsScript.UiScale.set_ui(DisplaySettingsScript.UiScale.UI_SIZES[_c.display.ui_index])
 		_c.quality = 2
 		_c.display.apply(_c.get_window())
 		_c._apply_quality()
@@ -483,7 +501,7 @@ func _build_admin() -> void:
 			file.store_string(report + "\n")
 			file.close()
 
-		print(report)
+		FreezeWatchScript.printer.line(report)
 		note.text = "The server writes water_dump_X_Z.txt in its store; this client's view is in the game log and in user://water_client_X_Z.txt (Project > Open User Data Folder).")
 	_button(admin, "Land types here (a map of lake, river, marsh, swamp, bog)", func():
 		_c.net.inventory_action.rpc_id(1, Net.ACT_LAND_TYPES, 0, 0, 0, _c.body.global_position)

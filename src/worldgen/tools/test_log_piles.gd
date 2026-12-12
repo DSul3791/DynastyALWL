@@ -4,7 +4,8 @@ extends SceneTree
 # "they should line up with wherever the first log is"). server_items._join_log_pile, src/shared/log_pile.gd, drops.json log_pile.
 # A log set down by a log of its kind lying still on level ground joins it: the record counts them and leaves the log physics; the pile lies
 # along the first log, which never moves; a felled tree's logs, another kind, a log on a slope and a log still rolling do not join; past
-# LogPile.CAP the next lies loose; taking gives one at a time and the last is a loose log again.
+# 15 (5 tiers) the run grows on one end, a column of 5 from the ground up, without end (Dave 10 Dec 2026); taking gives one at a time, the last
+# laid first, from anywhere along the run, and the last is a loose log again.
 #   godot --headless --path . --script res://src/worldgen/tools/test_log_piles.gd
 
 const ItemTableScript := preload("res://src/shared/item_table.gd")
@@ -74,11 +75,13 @@ func _initialize() -> void:
 	var r: float = 0.25
 	var slots: Array = []
 
-	for i in range(LogPile.CAP):
+	var many_n: int = 40
+
+	for i in range(many_n):
 		slots.append(LogPile.slot(i, r))
 
 	check((slots[0] as Vector3).is_equal_approx(Vector3(0.0, r, 0.0)), "the first log lies where it lay (slot 0 is its own spot)")
-	check(is_equal_approx((slots[1] as Vector3).z, 2.0 * r) and is_equal_approx((slots[2] as Vector3).z, -2.0 * r), "the next ones lie beside it, either side")
+	check(is_equal_approx((slots[1] as Vector3).z, 2.0 * r) and is_equal_approx((slots[2] as Vector3).z, 4.0 * r), "the next ones lie beside it, all to one side")
 	var on_ground: bool = true
 
 	for i in range(LogPile.ROW):
@@ -87,12 +90,19 @@ func _initialize() -> void:
 	check(on_ground and (slots[LogPile.ROW] as Vector3).y > r * 2.5 and is_equal_approx(absf((slots[LogPile.ROW] as Vector3).z), r), "a full bottom row of %d, then the next row nests in its grooves" % LogPile.ROW)
 	var apart: bool = true
 
-	for i in range(LogPile.CAP):
-		for j in range(i + 1, LogPile.CAP):
+	for i in range(many_n):
+		for j in range(i + 1, many_n):
 			apart = apart and (slots[i] as Vector3).distance_to(slots[j]) >= 2.0 * r - 0.001
 
-	check(apart, "no two of the %d logs overlap" % LogPile.CAP)
-	check(is_equal_approx(LogPile.height(1, r), 2.0 * r) and LogPile.height(LogPile.CAP, r) > LogPile.height(LogPile.ROW, r), "the pile grows taller as rows go on")
+	check(apart, "no two of the %d logs overlap" % many_n)
+	check(is_equal_approx(LogPile.height(1, r), 2.0 * r) and LogPile.height(LogPile.PYRAMID, r) > LogPile.height(LogPile.ROW, r), "the pile grows taller as rows go on")
+	# Dave 10 Dec 2026: past 5 tiers each log goes on the end, a column from the ground up to 5 high, then the next column.
+	var col: Vector3 = slots[LogPile.PYRAMID]
+	check(is_equal_approx(col.y, r) and col.z > (slots[LogPile.ROW - 1] as Vector3).z, "log 16 starts a new column on the ground at the end of the run")
+	check(is_equal_approx((slots[LogPile.PYRAMID + 4] as Vector3).y, (slots[LogPile.PYRAMID - 1] as Vector3).y) and is_equal_approx(LogPile.height(many_n, r), LogPile.height(LogPile.PYRAMID, r)), "the column climbs to the same 5 tiers and the run never grows taller")
+	check(LogPile.span(many_n, r).y > LogPile.span(LogPile.PYRAMID, r).y + 6.0 * r, "it grows longer instead")
+	var far_end: Vector3 = LogPile.nearest(Vector3.ZERO, 0.0, many_n, r, Vector3(0.0, 0.0, 50.0))
+	check(far_end.z > LogPile.span(many_n, r).y - 2.0 * r, "E is measured to the nearest point along the run, out to its far end (%.2f)" % far_end.z)
 
 	# --- 2. A log set down by a log of its kind lying still on level ground joins it ---
 	var flat = make("user://test_log_piles_flat", func(_x, _z): return 10.0)
@@ -107,12 +117,10 @@ func _initialize() -> void:
 	var birch: int = set_down(flat, "log_birch", Vector3(-1.0, 10.0, 0.0))
 	check(birch != first and int(flat._items[first]["count"]) == 2, "a birch log does not join an oak pile")
 
-	for n in range(LogPile.CAP - 2):
+	for n in range(30):
 		set_down(flat, "log_oak", Vector3(0.5, 10.0, -0.5))
 
-	check(int(flat._items[first]["count"]) == LogPile.CAP, "the pile takes %d logs" % LogPile.CAP)
-	var spare: int = set_down(flat, "log_oak", Vector3(0.5, 10.0, 0.5))
-	check(spare != first and int(flat._items[first]["count"]) == LogPile.CAP and int(flat._items[spare]["count"]) == 1, "one more lies loose beside it (the start of the next pile)")
+	check(int(flat._items[first]["count"]) == 32, "the pile keeps taking logs past 15 (%d)" % int(flat._items[first]["count"]))
 
 	var felled: int = flat._next_id
 	flat.drop_in_world(flat.table.number_of("log_oak"), 1, Vector3(-20.0, 10.0, 0.0), 0, 0.0, 0.0)
@@ -127,7 +135,7 @@ func _initialize() -> void:
 
 	var many: int = flat._next_id
 	flat.drop_in_world(flat.table.number_of("log"), 20, Vector3(60.0, 10.0, 0.0))
-	check(flat._items.has(many) and int(flat._items[many]["count"]) == LogPile.CAP and int(flat._items[many + 1]["count"]) == 5 and (flat._items[many + 1]["pos"] as Vector3).distance_to(flat._items[many]["pos"]) > 2.0, "twenty plain Logs at once: a full pile of %d, the other five a pile beside it" % LogPile.CAP)
+	check(flat._items.has(many) and int(flat._items[many]["count"]) == 20 and not flat._items.has(many + 1), "twenty plain Logs at once lie as one pile of 20")
 	var worn: int = flat._next_id
 	flat.drop_in_world(flat.table.number_of("log_oak"), 1, Vector3(0.0, 10.0, 0.4), 40)
 	check(flat._items.has(worn) and int(flat._items[worn]["wear"]) == 40, "a worn log keeps its wear: it does not join a pile")
@@ -135,7 +143,7 @@ func _initialize() -> void:
 	# --- 3. Taking: one log at a time, the last a loose log again ---
 	flat.report_position(1, Vector3(0.0, 10.0, 1.0))
 	flat.action(1, Net.ACT_PICKUP, first, 0, 0, Vector3.ZERO)
-	check(int(flat._items[first]["count"]) == LogPile.CAP - 1 and flat.shoulder_count(1) == 1, "E on the pile takes one log onto the shoulder")
+	check(int(flat._items[first]["count"]) == 31 and flat.shoulder_count(1) == 1, "E on the pile takes one log onto the shoulder")
 	flat._items[first]["count"] = 2
 	flat.lay_down_shoulder(1)
 	check(int(flat._items[first]["count"]) == 3, "laid down from the shoulder beside it, it goes back on the pile")

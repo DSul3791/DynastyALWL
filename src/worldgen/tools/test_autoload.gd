@@ -191,5 +191,19 @@ func _init() -> void:
 	press(1, crate, clay)
 	check(box(crate).count_of(clay) == 15 and not items._items.has(locked_pile), "its owner loads it")
 
+	# A fire (Dave 10 Dec 2026): one press loads wood it burns from the ground; stone it does not burn stays put.
+	reset()
+	items.report_position(1, Vector3(0.0, 10.0, 0.0))
+	var fire: int = items.dev_place("campfire@2,0,0")
+	var sticks: int = pile(items.table.number_of("stick"), 12, 5.0, 0.0)
+	var rocks: int = pile(stone, 6, 4.0, 0.0)
+	var fire_box = items._chest_of(1, fire)   # opening it first puts its laid wood in the store
+	var had: int = fire_box.count_of(items.table.number_of("stick")) if fire_box != null else 0
+	var burn_had: float = float(items._items[fire]["fire"]["burn_left"])
+	press(1, fire, items.table.number_of("stick"))
+	check(fire_box != null and fire_box.count_of(items.table.number_of("stick")) == had + 12 and not items._items.has(sticks) and float(items._items[fire]["fire"]["burn_left"]) > burn_had, "a fire loads the sticks lying near it and burns them")
+	press(1, fire, stone)
+	check(ground_count(rocks) == 6, "a fire does not load what it does not burn")
+
 	print("autoload: %s" % ("all passed" if failures == 0 else "%d FAILED" % failures))
 	quit(1 if failures > 0 else 0)

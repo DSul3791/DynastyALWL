@@ -119,6 +119,30 @@
 			"lang": "en-us",
 			"speed": 1.12,
 			"pitch": 1.06
+		},
+		"aurathrax": {
+			"note": "Aurathrax the Gold dragon (Dave 11 Dec 2026: deep, strong voices): old, slow and gravelly; bm_george alone, slowed and pitched down (no other NPC's voice in it). PROVISIONAL; clips rendered later with tools/gen_npc_voice.py on Dave's PC.",
+			"voice": "bm_george",
+			"lang": "en-gb",
+			"speed": 0.82,
+			"pitch": 0.7
+		},
+		"argenthyra": {
+			"note": "Argenthyra the Silver dragon (Dave 11 Dec 2026: deep, strong voices): warm, cultured, a little quicker. PROVISIONAL; clips rendered later with tools/gen_npc_voice.py on Dave's PC.",
+			"voice": "bm_lewis",
+			"lang": "en-gb",
+			"speed": 0.9,
+			"pitch": 0.76,
+			"blend": [
+				[
+					"bm_lewis",
+					0.6
+				],
+				[
+					"bm_daniel",
+					0.4
+				]
+			]
 		}
 	},
 	"model": "k2",

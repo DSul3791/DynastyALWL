@@ -13,7 +13,7 @@ const StaticProvider := preload("res://src/stream/static_provider.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const Trainers := preload("res://src/shared/trainers.gd")
 
-const COND_KEYS := ["flag", "flag_not", "hour_between", "has_item", "can_train", "not_ready", "trainer", "min_rep", "rank"]
+const COND_KEYS := ["flag", "flag_not", "hour_between", "has_item", "can_train", "not_ready", "trainer", "min_rep", "rank", "napping"]
 const EFFECT_KEYS := ["set_flag", "clear_flag", "give_item", "take_item", "train_skill", "add_rep", "open_shop", "wanted_order", "bandit_camp", "goblin_camp", "night_watch", "thief_reward", "ruin_place", "ghost_met", "ghost_lead"]
 const BARKS := ["greeting", "farewell", "idle", "complaint", "cooldown"]
 
@@ -56,7 +56,13 @@ func validate(table) -> void:
 		check(provider.trees[npc_id]["nodes"]["lessons"]["choices"].size() <= 9, "%s's lessons fit the talk panel's 9 answers (a type of 9 skills hides Never mind)" % npc_id)
 		check(asks.has("ready>lessons") and asks.has("not_ready>not_ready") and str(provider.trees[npc_id]["nodes"].get("not_ready", {}).get("text", "")).begins_with("You are not ready yet."), "%s asks for its lessons and says not ready yet before 24 (%s)" % [npc_id, str(asks.keys())])
 
-	for npc in cfg["npcs"]:
+	var beasts: Array = []   # the dragons that talk (R-CREATURE-DRAGON-TALK): their files are checked like a person's
+
+	for row in (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/animals.json"))["species"] as Dictionary).values():
+		if row.has("talker"):
+			beasts.append({"id": row["talker"]["id"], "voice": row["talker"].get("voice", row["talker"]["id"])})
+
+	for npc in cfg["npcs"] + beasts:
 		var id: String = str(npc["id"])
 		check(provider.has_npc(id), "%s has a dialogue file" % id)
 		var voices: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/voices.json")).get("voices", {})
@@ -337,6 +343,41 @@ func _init() -> void:
 	router.report(false)
 	router.report(false)
 	check(not router.breaker_open(), "failures older than 30 s do not count")
+
+	# The dragons that talk (R-CREATURE-DRAGON-TALK): a body-less NPC moved with its animal, talked to from beside its great body; the Gold
+	# talks properly only when found napping; both greet and scold with their own lines and deep voices.
+	router.ai = null
+	router.mode = "static"   # the router tests above left it on the AI stub: the dragons answer from their files
+	var talkers = load("res://src/stream/server_talkers.gd").new()
+	talkers.npcs = npcs
+	talkers.dialogue = talk
+	var spot: Array = [Vector3(500.0, 10.0, 500.0)]
+	talkers.peer_positions = func(): return {1: spot[0]}
+	talkers.setup(JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/animals.json"))["species"])
+	var gold: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/animals.json"))["species"]["gold_dragon"]["talker"]
+	var voices_all: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/voices.json")).get("voices", {})
+	check(npcs.npcs.has("aurathrax") and npcs.npcs.has("argenthyra") and voices_all.has("aurathrax") and voices_all.has("argenthyra"), "both dragons are talkers with their own voices")
+	check(npcs.rows_near(Vector3(500.0, 10.0, 500.0)).all(func(row): return str(row[0]) != "aurathrax"), "a dragon is never drawn as a person")
+	items.report_position(1, Vector3(510.0, 10.0, 500.0))
+	said.clear()
+	talkers.seen(gold, Vector3(500.0, 10.0, 510.0), false)
+	check(said.size() == 1 and str(said[0]["id"]) == "aurathrax" and bool(said[0]["ends"]) and said[0]["choices"].is_empty(), "walking up, the dragon says hello unasked")
+	talkers.seen(gold, Vector3(500.0, 10.0, 510.0), false)
+	check(said.size() == 1, "once per walk-up")
+	npcs.tick(0.2)
+	talk._last_msec.clear()
+	talk.talk(1, "aurathrax", -1)
+	check(said.size() == 2 and said[1]["choices"].size() == 2, "awake, the Gold is short with you (%s)" % str(said.back()))
+	talkers.seen(gold, Vector3(505.0, 10.0, 510.0), true)
+	talk._last_msec.clear()
+	talk.talk(1, "aurathrax", -1)
+	check(said.size() == 3 and said[2]["choices"].size() == 5, "found napping, he talks")
+	talkers.struck(gold, 1)
+	check(said.size() == 4 and str(said[3]["id"]) == "aurathrax" and bool(said[3]["ends"]), "a blow is scolded")
+
+	for id in ["aurathrax", "argenthyra"]:
+		for kind in ["hello", "scold", "greeting", "farewell"]:
+			check(not talk.static_provider.trees[id]["barks"].get(kind, []).is_empty(), "%s has %s lines" % [id, kind])
 
 	print("dialogue tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

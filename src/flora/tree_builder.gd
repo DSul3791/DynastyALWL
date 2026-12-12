@@ -11,6 +11,12 @@ extends RefCounted
 # vertex color; foliage takes a per-tree tint from the instance custom data.
 
 const VARIANTS := 4
+
+# Owner-made bush models (Dave 10 Dec 2026, R-FLORA-BLUEBERRY-MODEL: "a nice large bush" with "well rounded berries"): flora name -> {"body", "fruit",
+# "body_far", "fruit_far": [[arrays, material], ...], "h": the model's height in metres}. FloraView.load_owner_bushes fills it once on the main thread
+# before any model is built; the workers only read it. build_surfaces draws the model instead of the procedural shrub: the berry clusters only in
+# the species' season and while the bush is not picked bare (the same season and stripped flags the procedural bushes use).
+static var owner_bushes: Dictionary = {}
 const LIMB_DARK := Color(0.30, 0.22, 0.16)         # crown limbs (depth 1 and up) are drawn this much toward warm dark brown, so no pale spikes show through the leaves (guide F, 2026-10-31)
 const BARK_TINT_HARD := Color(0.45, 0.42, 0.35)       # hardwood: gray (owner, 2026-10-17)
 const BARK_TINT_SOFT := Color(0.50, 0.34, 0.22)       # softwood and evergreens: brown
@@ -125,6 +131,9 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 	# A flower or herb out of its season is not there at all (Dave 2026-10-31); only rows flagged "seasonal": true in flora.json are built per season, so the flag is also the switch.
 	if season != "" and bool(entry.get("seasonal", false)) and str(entry.get("model", entry.get("shape", ""))) in ["wildflower", "herb_nettle", "flower"] and not in_season(entry, season):
 		return []
+
+	if owner_bushes.has(str(entry["name"])):
+		return _owner_bush(owner_bushes[str(entry["name"])], entry, h, variant, far, season, stripped)
 
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash([str(entry["name"]), variant])
@@ -2368,6 +2377,7 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 	var in_bloom: bool = cherry and season == "spring"
 	var foliage: Acc = Acc.new() if in_bloom else leaves
 	var leaf_first: int = foliage.v.size()      # where this tree's leaf cards start (for the apple leaf pass below)
+	var twig_first: int = twigs.v.size()        # and its twig cards (winter fruit hangs from these)
 	var young: bool = variant >= 2
 	var crown_w: float = maxf(crown, h * (0.24 if young else (0.38 if cherry else (0.34 if pear else 0.46)))) * rng.randf_range(0.9, 1.1)
 	if orchard and not young:
@@ -2458,6 +2468,17 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 	elif cherry:
 		count *= 2
 
+	# Fruit hangs from the leaf clumps the tree really has (Dave 11 Dec 2026: "the apples arent even on the branches"; on a young or open tree the crown sum reached past its limbs).
+	var clumps: PackedVector3Array = PackedVector3Array()   # the lowest corner of each leaf card (of each twig card on a bare tree): fruit hangs there, under the clump
+	if not blossom:
+		var cards: Acc = twigs if bare else foliage
+		for k in range(twig_first if bare else leaf_first, cards.v.size() - 3, 4):
+			var low: Vector3 = cards.v[k]
+			for j in range(1, 4):
+				if cards.v[k + j].y < low.y:
+					low = cards.v[k + j]
+			clumps.append(low)
+
 	for n in range(count):
 		var a: float = rng.randf() * TAU
 		var v: float = rng.randf_range(-0.7, 0.2) if orchard else rng.randf_range(-0.6, 0.45 if pear else 0.7)   # an orchard tree carries its fruit low and round the crown, where it shows from the ground
@@ -2469,26 +2490,28 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 		if blossom and cherry:
 			depth = rng.randf_range(0.75, 1.0)
 		var at: Vector3 = center + Vector3(cos(a) * ring * crown_w * depth, v * half_h * depth, sin(a) * ring * crown_w * depth)
+		if not clumps.is_empty():
+			at = clumps[rng.randi() % clumps.size()] + Vector3(rng.randf_range(-0.06, 0.06), rng.randf_range(-0.1, 0.0), rng.randf_range(-0.06, 0.06))   # at a card's lowest corner, under the clump
 		if blossom:
 			_cluster(crop, rng, at, rng.randf_range(0.35, 0.5), BLOSSOM_TINT_PEAR if pear or cherry else BLOSSOM_TINT, true)
 		elif cherry:
 			# Cherries hang in small bunches; real ones are 1 to 2 cm, drawn larger so they read.
 			_cluster(fruit, rng, at, 0.28 if orchard else 0.2, CHERRY_TINT, false, rng.randi_range(2, 4), fposmod(float(n) * 0.618034, 1.0))
 		elif pear:
-			# A small pear, drawn about twice life size: a round body under a narrower neck.
+			# A small pear, about life size (Dave 11 Dec 2026: fruit looked oversized): a round body under a narrower neck, 9 cm across in an orchard.
 			var c: Color = PEAR_TINT.lerp(Color(0.6, 0.24, 0.1), rng.randf() * 0.4)
 			c.a = fposmod(float(n) * 0.618034, 1.0)
-			var pk: float = 1.5 if orchard else 1.0
+			var pk: float = 0.6 if orchard else 0.5
 			_bead(fruit, at, Vector3(0.075, 0.08, 0.075) * pk, c)
 			_bead(fruit, at + Vector3(0.0, 0.09, 0.0) * pk, Vector3(0.045, 0.06, 0.045) * pk, c)
 		else:
 			# Real crab apples are 3 to 4 cm; drawn about twice that so they read.
-			# Round apples (moderator 2026-10-31: not flat red diamonds): a squat sphere with a dimple, a stem and a bright highlight on the shoulder, 14 cm across in an orchard.
+			# Round apples (moderator 2026-10-31: not flat red diamonds): a squat sphere with a dimple, a stem and a bright highlight on the shoulder, 9 cm across in an orchard, 7 cm wild.
 			for j in range(rng.randi_range(1, 2) if orchard else rng.randi_range(1, 3)):
 				var off: Vector3 = Vector3(rng.randf_range(-1.0, 1.0), rng.randf_range(-0.6, 0.2), rng.randf_range(-1.0, 1.0)) * (0.13 if orchard else 0.1)
 				var apple: Color = APPLE_TINT * rng.randf_range(0.92, 1.1)
 				apple.a = fposmod(float(n) * 0.618034, 1.0)
-				_round_fruit(fruit, at + off, 0.07 if orchard else 0.055, apple, rng)
+				_round_fruit(fruit, at + off, 0.045 if orchard else 0.035, apple, rng)   # life size: an apple 9 cm, a wild one 7 cm (Dave 11 Dec 2026: they looked oversized)
 
 
 # A round fruit (Dave 1 Nov: "not apple shaped, make them smooth"): an apple profile turned on a lathe, 12 segments and 6 ring bands (144 triangles), widest above the middle, a dimple at the
@@ -2841,6 +2864,29 @@ static func _shrub(bark: Acc, leaves: Acc, rng: RandomNumberGenerator, h: float,
 		p.y = maxf(p.y, h * 0.12)
 		var shade: float = lerpf(0.6, 1.0, clampf(p.y / h, 0.0, 1.0)) * rng.randf_range(0.9, 1.08)
 		_clump(leaves, rng, p, center - Vector3(0.0, h * 0.3, 0.0), maxf(crown * (1.2 if far else 0.9), h * 0.45), shade, 2 if far else 3)
+
+
+# An owner-made bush (owner_bushes) at height `h`: the body (stems and leaves) always, the berry clusters when ripe and not picked. Variant 1 is
+# the model turned a quarter round, so a patch does not repeat one face. Tangents are dropped (the models carry no normal map).
+static func _owner_bush(owned: Dictionary, entry: Dictionary, h: float, variant: int, far: bool, season: String, stripped: bool) -> Array:
+	var parts: Array = [owned["body_far" if far else "body"]]
+
+	if not stripped and in_season(entry, season):
+		parts.append(owned["fruit_far" if far else "fruit"])
+
+	var turn: Basis = Basis(Vector3.UP, float(variant) * PI * 0.5)
+	var place: Transform3D = Transform3D(turn.scaled(Vector3.ONE * (h / maxf(float(owned["h"]), 0.01))), Vector3.ZERO)
+	var out: Array = []
+
+	for surfaces: Array in parts:
+		for surface: Array in surfaces:
+			var arrays: Array = (surface[0] as Array).duplicate()
+			arrays[Mesh.ARRAY_VERTEX] = place * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+			arrays[Mesh.ARRAY_NORMAL] = Transform3D(turn, Vector3.ZERO) * (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+			arrays[Mesh.ARRAY_TANGENT] = null
+			out.append([arrays, surface[1]])
+
+	return out
 
 
 # Cane shrubs (Dave 2026-10-23: plants must look like the real thing). A few arching or upright canes, leaf sprays along them, and fruit or

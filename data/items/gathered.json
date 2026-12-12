@@ -2,13 +2,13 @@
 	"table": "gathered_items",
 	"format_version": 1,
 	"note": "Generated from data/tables/flora.json yields by tools/gen_gathered_items.py. Numbers start at 1000 and are append-only: re-running only adds new yields. Each yield becomes a plain material until food, herb and potion systems give them effects. Numbers 1008 and 1083 are retired (bark and leaves became core items 13 and 14); never reuse them.",
-	"next_number": 1676,
+	"next_number": 1688,
 	"items": {
 		"acorns": {
 			"number": 1000,
 			"name": "Acorns",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Beech",
 				"Sweet chestnut",
@@ -25,7 +25,7 @@
 			"number": 1001,
 			"name": "Aloe gel",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Barrel cactus",
 				"Prickly pear",
@@ -40,7 +40,7 @@
 			"number": 1002,
 			"name": "Amadou",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Morel",
 				"Giant puffball"
@@ -54,7 +54,7 @@
 			"number": 1003,
 			"name": "Angelica roots",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Wild carrot",
 				"Yarrow",
@@ -69,7 +69,7 @@
 			"number": 1004,
 			"name": "Angelica stems",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Wild carrot",
 				"Yarrow",
@@ -84,7 +84,7 @@
 			"number": 1005,
 			"name": "Arnica flowers",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Dandelion",
 				"St John's wort",
@@ -99,7 +99,7 @@
 			"number": 1006,
 			"name": "Banana leaves",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Coconut palm",
 				"Date palm"
@@ -113,7 +113,7 @@
 			"number": 1007,
 			"name": "Bananas",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Coconut palm",
 				"Date palm"
@@ -126,7 +126,7 @@
 			"number": 1009,
 			"name": "Bedding",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Hushfern",
 				"Staunchmoss",
@@ -142,7 +142,7 @@
 			"number": 1010,
 			"name": "Beechnuts",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"English oak",
 				"Sweet chestnut",
@@ -159,7 +159,7 @@
 			"number": 1011,
 			"name": "Belladonna berries",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Blueberry",
 				"Lingonberry",
@@ -182,7 +182,7 @@
 			"number": 1012,
 			"name": "Belladonna leaves",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Blueberry",
 				"Lingonberry",
@@ -200,7 +200,7 @@
 			"number": 1013,
 			"name": "Birch bark",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Alder",
 				"Rowan",
@@ -215,7 +215,7 @@
 			"number": 1014,
 			"name": "Blackberries",
 			"kind": "material",
-			"stack": 100,
+			"stack": 10000,
 			"look_alikes": [
 				"Raspberry",
 				"Wild rose",
@@ -237,7 +237,7 @@
 			"number": 1015,
 			"name": "Blueberries",
 			"kind": "material",
-			"stack": 100,
+			"stack": 10000,
 			"look_alikes": [
 				"Lingonberry",
 				"Crowberry",
@@ -247,7 +247,7 @@
 				"Deadly nightshade"
 			],
 			"familiarity": 95,
-			"description": "Small blue berries from low bushes. Ripe in summer.",
+			"description": "Small blue berries from tall leafy bushes. Ripe in summer.",
 			"value": 4,
 			"sell_lot": 250,
 			"lot_name": "bowl",
@@ -259,7 +259,7 @@
 			"number": 1016,
 			"name": "Brinebells",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Quenchbell",
 				"Dewlantern"
@@ -273,7 +273,7 @@
 			"number": 1017,
 			"name": "Burdock roots",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Foxglove",
 				"Comfrey",
@@ -289,7 +289,7 @@
 			"number": 1018,
 			"name": "Burrs",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Foxglove",
 				"Comfrey",
@@ -306,7 +306,7 @@
 			"number": 1019,
 			"name": "Cactus pads",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Barrel cactus",
 				"Aloe"
@@ -319,7 +319,7 @@
 			"number": 1020,
 			"name": "Chamomile flowers",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Feverfew",
 				"Yarrow"
@@ -333,7 +333,7 @@
 			"number": 1021,
 			"name": "Chanterelles",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Porcini",
 				"Fly agaric",
@@ -348,7 +348,7 @@
 			"retired": true,
 			"name": "Charcoal wood",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Birch",
 				"Rowan",
@@ -366,7 +366,7 @@
 			"number": 1023,
 			"name": "Cherries",
 			"kind": "material",
-			"stack": 100,
+			"stack": 10000,
 			"look_alikes": [
 				"Crab apple",
 				"Wild pear",
@@ -386,7 +386,7 @@
 			"retired": true,
 			"name": "Cherry wood",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Crab apple",
 				"Wild pear",
@@ -400,7 +400,7 @@
 			"number": 1025,
 			"name": "Chestnuts",
 			"kind": "material",
-			"stack": 50,
+			"stack": 10000,
 			"look_alikes": [
 				"English oak",
 				"Beech",
@@ -417,7 +417,7 @@
 			"number": 1026,
 			"name": "Cinderfoot caps",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Rimecap",
 				"Lumencap",
@@ -433,7 +433,7 @@
 			"number": 1027,
 			"name": "Cloudberries",
 			"kind": "material",
-			"stack": 100,
+			"stack": 10000,
 			"look_alikes": [
 				"Wild strawberry",
 				"Wild rose"
@@ -451,7 +451,7 @@
 			"number": 1028,
 			"name": "Coconuts",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Date palm",
 				"Wild banana"
@@ -464,7 +464,7 @@
 			"number": 1029,
 			"name": "Comfrey leaves",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Foxglove",
 				"Burdock",
@@ -481,7 +481,7 @@
 			"number": 1030,
 			"name": "Comfrey roots",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Foxglove",
 				"Burdock",
@@ -497,7 +497,7 @@
 			"number": 1031,
 			"name": "Crab apples",
 			"kind": "material",
-			"stack": 50,
+			"stack": 10000,
 			"look_alikes": [
 				"Wild pear",
 				"Wild cherry",
@@ -511,7 +511,7 @@
 			"number": 1032,
 			"name": "Cranberries",
 			"kind": "material",
-			"stack": 100,
+			"stack": 10000,
 			"look_alikes": [
 				"Blueberry",
 				"Lingonberry",
@@ -533,7 +533,7 @@
 			"number": 1033,
 			"name": "Crowberries",
 			"kind": "material",
-			"stack": 100,
+			"stack": 10000,
 			"look_alikes": [
 				"Dwarf birch",
 				"Heather",
@@ -555,7 +555,7 @@
 			"number": 1034,
 			"name": "Dandelion flowers",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Arnica",
 				"St John's wort",
@@ -570,7 +570,7 @@
 			"number": 1035,
 			"name": "Dandelion leaves",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Arnica",
 				"St John's wort",
@@ -585,7 +585,7 @@
 			"number": 1036,
 			"name": "Dandelion roots",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Arnica",
 				"St John's wort",
@@ -599,7 +599,7 @@
 			"number": 1037,
 			"name": "Dates",
 			"kind": "material",
-			"stack": 50,
+			"stack": 10000,
 			"look_alikes": [
 				"Coconut palm",
 				"Wild banana"
@@ -613,7 +613,7 @@
 			"number": 1038,
 			"name": "Drakethorn berries",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Blackthorn",
 				"Hawthorn"
@@ -631,7 +631,7 @@
 			"number": 1039,
 			"name": "Duskmallow flowers",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Heather",
 				"Mountain avens",
@@ -649,7 +649,7 @@
 			"number": 1040,
 			"name": "Duskmallow roots",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Heather",
 				"Mountain avens",
@@ -666,7 +666,7 @@
 			"number": 1041,
 			"name": "Plant dye",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Heather",
 				"Lavender",
@@ -682,7 +682,7 @@
 			"number": 1042,
 			"name": "Echo moss",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Bracken",
 				"Hushfern",
@@ -697,7 +697,7 @@
 			"number": 1043,
 			"name": "Elderberries",
 			"kind": "material",
-			"stack": 100,
+			"stack": 10000,
 			"look_alikes": [
 				"Hazel",
 				"Hawthorn",
@@ -717,7 +717,7 @@
 			"number": 1044,
 			"name": "Elderflowers",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Hazel",
 				"Hawthorn",
@@ -732,7 +732,7 @@
 			"number": 1045,
 			"name": "Emberroots",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Heartroot",
 				"Marrowroot",
@@ -747,7 +747,7 @@
 			"retired": true,
 			"name": "Everember needles",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Spruce",
 				"Scots pine",
@@ -762,7 +762,7 @@
 			"retired": true,
 			"name": "Everember sap",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Spruce",
 				"Scots pine",
@@ -777,7 +777,7 @@
 			"retired": true,
 			"name": "Everember wood",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Spruce",
 				"Scots pine",
@@ -791,7 +791,7 @@
 			"number": 1049,
 			"name": "Feverfew",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Chamomile",
 				"Yarrow"
@@ -807,7 +807,7 @@
 			"future": true,
 			"name": "Fiber",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Tall grass",
 				"Cotton grass",
@@ -822,7 +822,7 @@
 			"number": 1051,
 			"name": "Fiddleheads",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Hushfern",
 				"Staunchmoss",
@@ -839,7 +839,7 @@
 			"future": true,
 			"name": "Fine wood",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"English oak",
 				"Beech",
@@ -855,7 +855,7 @@
 			"number": 1053,
 			"name": "Fly agaric caps",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Chanterelle",
 				"Porcini",
@@ -873,7 +873,7 @@
 			"number": 1054,
 			"name": "Fodder",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Juniper",
 				"Sea buckthorn"
@@ -888,7 +888,7 @@
 			"retired": true,
 			"name": "Food",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Chanterelle",
 				"Porcini",
@@ -902,7 +902,7 @@
 			"number": 1056,
 			"name": "Foxglove leaves",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Comfrey",
 				"Burdock",
@@ -917,7 +917,7 @@
 			"number": 1057,
 			"name": "Frostglass petals",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Gloaming star",
 				"Sevenyear lily",
@@ -932,7 +932,7 @@
 			"number": 1058,
 			"name": "Gloaming star",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Frostglass orchid",
 				"Sevenyear lily",
@@ -946,7 +946,7 @@
 			"number": 1059,
 			"name": "Gloomthistle down",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Burdock",
 				"Mountain avens"
@@ -960,7 +960,7 @@
 			"number": 1060,
 			"name": "Gloomthistle heads",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Burdock",
 				"Mountain avens"
@@ -976,7 +976,7 @@
 			"future": true,
 			"name": "Greens",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Mugwort",
 				"Comfrey"
@@ -990,7 +990,7 @@
 			"retired": true,
 			"name": "Gum",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Mahogany",
 				"Mangrove"
@@ -1004,7 +1004,7 @@
 			"number": 1063,
 			"name": "Hagwillow bark",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Willow",
 				"Alder"
@@ -1017,7 +1017,7 @@
 			"number": 1064,
 			"name": "Hagwillow withies",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Willow",
 				"Alder"
@@ -1033,7 +1033,7 @@
 			"future": true,
 			"name": "Hard wood",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Crab apple",
 				"Wild pear",
@@ -1052,7 +1052,7 @@
 			"future": true,
 			"name": "Hardwood",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Beech",
 				"Sweet chestnut",
@@ -1068,7 +1068,7 @@
 			"number": 1067,
 			"name": "Haws",
 			"kind": "material",
-			"stack": 50,
+			"stack": 10000,
 			"look_alikes": [
 				"Crab apple",
 				"Wild pear",
@@ -1090,7 +1090,7 @@
 			"number": 1068,
 			"name": "Hawthorn blossom",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Crab apple",
 				"Wild pear",
@@ -1108,7 +1108,7 @@
 			"number": 1069,
 			"name": "Hazelnuts",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Elder",
 				"Hawthorn",
@@ -1124,7 +1124,7 @@
 			"retired": true,
 			"name": "Hearthwood logs",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"English oak",
 				"Beech",
@@ -1140,7 +1140,7 @@
 			"number": 1071,
 			"name": "Heartroots",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Marrowroot",
 				"Emberroot",
@@ -1154,7 +1154,7 @@
 			"number": 1072,
 			"name": "Henbane leaves",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Deadly nightshade",
 				"Mugwort"
@@ -1169,7 +1169,7 @@
 			"value": 1,
 			"name": "Henbane seeds",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Deadly nightshade",
 				"Mugwort"
@@ -1182,7 +1182,7 @@
 			"number": 1074,
 			"name": "Wild herbs",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Heather",
 				"Lavender",
@@ -1199,7 +1199,7 @@
 			"number": 1075,
 			"name": "Honey flowers",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Dwarf birch",
 				"Crowberry",
@@ -1216,7 +1216,7 @@
 			"number": 1076,
 			"name": "Honey",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Hazel",
 				"Elder",
@@ -1230,7 +1230,7 @@
 			"number": 1077,
 			"name": "Honeyspindle pods",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Hazel",
 				"Elder",
@@ -1245,7 +1245,7 @@
 			"number": 1078,
 			"name": "Hushfern fronds",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Bracken",
 				"Staunchmoss",
@@ -1261,7 +1261,7 @@
 			"number": 1079,
 			"name": "Juniper berries",
 			"kind": "material",
-			"stack": 100,
+			"stack": 10000,
 			"look_alikes": [
 				"Gorse",
 				"Sea buckthorn"
@@ -1280,7 +1280,7 @@
 			"number": 1080,
 			"name": "Kindling",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Juniper",
 				"Sea buckthorn"
@@ -1294,7 +1294,7 @@
 			"number": 1081,
 			"name": "Lantern dew",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Watercress",
 				"Sorrel",
@@ -1310,7 +1310,7 @@
 			"number": 1082,
 			"name": "Lavender flowers",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Rosemary",
 				"Wild sage",
@@ -1328,7 +1328,7 @@
 			"number": 1084,
 			"name": "Lingonberries",
 			"kind": "material",
-			"stack": 100,
+			"stack": 10000,
 			"look_alikes": [
 				"Blueberry",
 				"Crowberry",
@@ -1351,7 +1351,7 @@
 			"value": 1,
 			"name": "Linseed",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Tall grass",
 				"Cotton grass",
@@ -1365,7 +1365,7 @@
 			"number": 1086,
 			"name": "Lumencap caps",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Rimecap",
 				"Mirrorcap",
@@ -1381,7 +1381,7 @@
 			"number": 1087,
 			"name": "Marjoram",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Wild garlic",
 				"Sorrel",
@@ -1397,7 +1397,7 @@
 			"number": 1088,
 			"name": "Marrowroots",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Dandelion",
 				"Arnica",
@@ -1414,7 +1414,7 @@
 			"number": 1089,
 			"name": "Meadowsweet flowers",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Wild carrot",
 				"Angelica",
@@ -1430,7 +1430,7 @@
 			"number": 1090,
 			"name": "Mint",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Wild thyme",
 				"Wild marjoram",
@@ -1449,7 +1449,7 @@
 			"retired": true,
 			"name": "Mirrorbark bark",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Birch",
 				"Alder",
@@ -1465,7 +1465,7 @@
 			"retired": true,
 			"name": "Mirrorbark wood",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Birch",
 				"Alder",
@@ -1480,7 +1480,7 @@
 			"number": 1093,
 			"name": "Mirrorcap caps",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Rimecap",
 				"Lumencap",
@@ -1496,7 +1496,7 @@
 			"number": 1094,
 			"name": "Morels",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Tinder fungus",
 				"Giant puffball"
@@ -1510,7 +1510,7 @@
 			"number": 1095,
 			"name": "Mournbloom petals",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Owlpetal",
 				"Nightcrown",
@@ -1525,7 +1525,7 @@
 			"number": 1096,
 			"name": "Mugwort",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Deadly nightshade",
 				"Henbane",
@@ -1541,7 +1541,7 @@
 			"number": 1097,
 			"name": "Nightcrown blooms",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Owlpetal",
 				"Duskmallow",
@@ -1555,7 +1555,7 @@
 			"number": 1098,
 			"name": "Oil",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Juniper",
 				"Gorse"
@@ -1568,7 +1568,7 @@
 			"number": 1099,
 			"name": "Owlpetals",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Nightcrown",
 				"Duskmallow",
@@ -1583,7 +1583,7 @@
 			"retired": true,
 			"name": "Palm fronds",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Date palm",
 				"Wild banana"
@@ -1597,7 +1597,7 @@
 			"retired": true,
 			"name": "Palm wood",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Date palm",
 				"Wild banana"
@@ -1610,7 +1610,7 @@
 			"number": 1102,
 			"name": "Pilgrim's cup pitchers",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Aloe",
 				"Water mint"
@@ -1624,7 +1624,7 @@
 			"number": 1103,
 			"name": "Pilgrim's cup water",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Aloe",
 				"Water mint"
@@ -1636,7 +1636,7 @@
 			"number": 1104,
 			"name": "Pine tar",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Spruce",
 				"Wardpine"
@@ -1649,7 +1649,7 @@
 			"number": 1105,
 			"name": "Plantain leaves",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Tall grass",
 				"Cotton grass",
@@ -1665,7 +1665,7 @@
 			"future": true,
 			"name": "Poles",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Elder",
 				"Hawthorn",
@@ -1679,7 +1679,7 @@
 			"number": 1107,
 			"name": "Porcini",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Chanterelle",
 				"Fly agaric",
@@ -1693,7 +1693,7 @@
 			"number": 1176,
 			"name": "Field mushrooms",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Fly agaric",
 				"Porcini",
@@ -1707,7 +1707,7 @@
 			"number": 1108,
 			"name": "Potash",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Samphire",
 				"Tideglass weed"
@@ -1720,7 +1720,7 @@
 			"number": 1109,
 			"name": "Prickly pears",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Barrel cactus",
 				"Aloe"
@@ -1733,7 +1733,7 @@
 			"number": 1110,
 			"name": "Puffball",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Morel",
 				"Tinder fungus"
@@ -1746,7 +1746,7 @@
 			"number": 1111,
 			"name": "Quenchbell heads",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Brinebell",
 				"Dewlantern"
@@ -1760,7 +1760,7 @@
 			"number": 1112,
 			"name": "Raspberries",
 			"kind": "material",
-			"stack": 100,
+			"stack": 10000,
 			"look_alikes": [
 				"Bramble",
 				"Wild rose",
@@ -1781,7 +1781,7 @@
 			"number": 1113,
 			"name": "Raspberry leaves",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Bramble",
 				"Wild rose",
@@ -1798,7 +1798,7 @@
 			"number": 1114,
 			"name": "Reed stems",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Riverbraid",
 				"Stormreed",
@@ -1815,7 +1815,7 @@
 			"number": 1115,
 			"name": "Tree sap",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Spruce",
 				"Wardpine"
@@ -1828,7 +1828,7 @@
 			"number": 1116,
 			"name": "Rimecap caps",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Lumencap",
 				"Mirrorcap",
@@ -1844,7 +1844,7 @@
 			"number": 1117,
 			"name": "Riverbraid stems",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Common reed",
 				"Stormreed",
@@ -1861,7 +1861,7 @@
 			"number": 1118,
 			"name": "Rose hips",
 			"kind": "material",
-			"stack": 100,
+			"stack": 10000,
 			"look_alikes": [
 				"Bramble",
 				"Raspberry",
@@ -1884,7 +1884,7 @@
 			"number": 1119,
 			"name": "Rose petals",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Bramble",
 				"Raspberry",
@@ -1902,7 +1902,7 @@
 			"number": 1120,
 			"name": "Rosemary",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Lavender",
 				"Wild sage",
@@ -1918,7 +1918,7 @@
 			"number": 1121,
 			"name": "Rowan berries",
 			"kind": "material",
-			"stack": 50,
+			"stack": 10000,
 			"look_alikes": [
 				"Birch",
 				"Alder",
@@ -1938,7 +1938,7 @@
 			"number": 1122,
 			"name": "Sage",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Rosemary",
 				"Lavender",
@@ -1954,7 +1954,7 @@
 			"number": 1123,
 			"name": "Samphire",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Saltbush",
 				"Tideglass weed"
@@ -1968,7 +1968,7 @@
 			"number": 1124,
 			"name": "Sap",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Alder",
 				"Rowan",
@@ -1983,7 +1983,7 @@
 			"number": 1125,
 			"name": "Sea buckthorn berries",
 			"kind": "material",
-			"stack": 100,
+			"stack": 10000,
 			"look_alikes": [
 				"Juniper",
 				"Gorse"
@@ -2002,7 +2002,7 @@
 			"value": 1,
 			"name": "Seeds",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Angelica",
 				"Yarrow",
@@ -2019,7 +2019,7 @@
 			"number": 1127,
 			"name": "Sevenyear blossoms",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Gloaming star",
 				"Frostglass orchid",
@@ -2033,7 +2033,7 @@
 			"number": 1128,
 			"name": "Sevenyear bulbs",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Gloaming star",
 				"Frostglass orchid",
@@ -2047,7 +2047,7 @@
 			"number": 1129,
 			"name": "Sleetberries",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Blueberry",
 				"Lingonberry",
@@ -2069,7 +2069,7 @@
 			"number": 1130,
 			"name": "Sloes",
 			"kind": "material",
-			"stack": 100,
+			"stack": 10000,
 			"look_alikes": [
 				"Bramble",
 				"Raspberry",
@@ -2092,7 +2092,7 @@
 			"future": true,
 			"name": "Softwood",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Spruce",
 				"Wardpine"
@@ -2105,7 +2105,7 @@
 			"number": 1132,
 			"name": "Sorrel leaves",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Wild garlic",
 				"Wild marjoram",
@@ -2122,7 +2122,7 @@
 			"number": 1133,
 			"name": "Cactus spines",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Prickly pear",
 				"Aloe"
@@ -2136,7 +2136,7 @@
 			"number": 1134,
 			"name": "St John's wort",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Dandelion",
 				"Arnica",
@@ -2151,7 +2151,7 @@
 			"number": 1135,
 			"name": "Staunchmoss",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Bracken",
 				"Hushfern",
@@ -2167,7 +2167,7 @@
 			"number": 1136,
 			"name": "Stillwater petals",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Gloaming star",
 				"Frostglass orchid",
@@ -2182,7 +2182,7 @@
 			"value": 1,
 			"name": "Stillwater seeds",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Gloaming star",
 				"Frostglass orchid",
@@ -2196,7 +2196,7 @@
 			"number": 1138,
 			"name": "Stormreed stalks",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Common reed",
 				"Riverbraid",
@@ -2213,7 +2213,7 @@
 			"number": 1139,
 			"name": "Straw",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Common reed",
 				"Riverbraid",
@@ -2231,7 +2231,7 @@
 			"number": 1140,
 			"name": "Strawberries",
 			"kind": "material",
-			"stack": 100,
+			"stack": 10000,
 			"look_alikes": [
 				"Cloudberry",
 				"Wild rose"
@@ -2249,7 +2249,7 @@
 			"number": 1141,
 			"name": "Stuffing",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Tall grass",
 				"Ribwort plantain",
@@ -2264,7 +2264,7 @@
 			"number": 1142,
 			"name": "Sunberries",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Blueberry",
 				"Lingonberry",
@@ -2286,7 +2286,7 @@
 			"number": 1143,
 			"name": "Sunsilver leaves",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Bramble",
 				"Raspberry",
@@ -2302,7 +2302,7 @@
 			"number": 1144,
 			"name": "Tanglewort vines",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Bramble",
 				"Raspberry",
@@ -2319,7 +2319,7 @@
 			"number": 1145,
 			"name": "Tanbark",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Acacia",
 				"Mahogany"
@@ -2332,7 +2332,7 @@
 			"number": 1146,
 			"name": "Thatch",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Dwarf birch",
 				"Crowberry",
@@ -2349,7 +2349,7 @@
 			"number": 1147,
 			"name": "Thorny canes",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Raspberry",
 				"Wild rose",
@@ -2366,7 +2366,7 @@
 			"number": 1148,
 			"name": "Thorny wood",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Bramble",
 				"Raspberry",
@@ -2383,7 +2383,7 @@
 			"number": 1149,
 			"name": "Thyme",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Rosemary",
 				"Lavender",
@@ -2401,7 +2401,7 @@
 			"number": 1150,
 			"name": "Tidecrown pearls",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Common reed",
 				"Riverbraid",
@@ -2418,7 +2418,7 @@
 			"number": 1151,
 			"name": "Tideglass fronds",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Saltbush",
 				"Samphire"
@@ -2433,7 +2433,7 @@
 			"future": true,
 			"name": "Timber",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"English oak",
 				"Beech",
@@ -2449,7 +2449,7 @@
 			"number": 1153,
 			"name": "Tinder",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Tall grass",
 				"Ribwort plantain",
@@ -2464,7 +2464,7 @@
 			"number": 1154,
 			"name": "Tinder fungus",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Chanterelle",
 				"Porcini",
@@ -2478,7 +2478,7 @@
 			"number": 1155,
 			"name": "Truthsage leaves",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Rosemary",
 				"Lavender",
@@ -2493,7 +2493,7 @@
 			"number": 1156,
 			"name": "Valerian roots",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Wild carrot",
 				"Angelica",
@@ -2509,7 +2509,7 @@
 			"retired": true,
 			"name": "Walnut husks",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"English oak",
 				"Beech",
@@ -2525,7 +2525,7 @@
 			"number": 1158,
 			"name": "Walnuts",
 			"kind": "material",
-			"stack": 50,
+			"stack": 10000,
 			"look_alikes": [
 				"English oak",
 				"Beech",
@@ -2543,7 +2543,7 @@
 			"retired": true,
 			"name": "Wardpine resin",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Scots pine",
 				"Spruce"
@@ -2557,7 +2557,7 @@
 			"retired": true,
 			"name": "Wardpine wood",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Scots pine",
 				"Spruce"
@@ -2570,7 +2570,7 @@
 			"number": 1161,
 			"name": "Water",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"unit_ml": 500,
 			"_provisional": "PROVISIONAL (GOALS-REPAIR A-1): one water ingredient is 500 mL of fresh water from filled containers (Inventory.count_fill / remove_fill). Precedent: vitals.json thirst.fill_ml 500 (what one fill action puts in a container) and weights.json water 0.5 kg. Not approved by Dave.",
 			"look_alikes": [
@@ -2584,7 +2584,7 @@
 			"number": 1162,
 			"name": "Watercress",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Sorrel",
 				"Water mint",
@@ -2599,7 +2599,7 @@
 			"number": 1163,
 			"name": "Whisperfern fronds",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Bracken",
 				"Hushfern",
@@ -2614,7 +2614,7 @@
 			"number": 1164,
 			"name": "Wild carrot roots",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Angelica",
 				"Yarrow",
@@ -2631,7 +2631,7 @@
 			"number": 1165,
 			"name": "Wild garlic bulbs",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Sorrel",
 				"Wild marjoram"
@@ -2644,7 +2644,7 @@
 			"number": 1166,
 			"name": "Wild garlic leaves",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Sorrel",
 				"Wild marjoram"
@@ -2658,7 +2658,7 @@
 			"number": 1167,
 			"name": "Wild pears",
 			"kind": "material",
-			"stack": 50,
+			"stack": 10000,
 			"look_alikes": [
 				"Crab apple",
 				"Wild cherry",
@@ -2672,7 +2672,7 @@
 			"number": 1168,
 			"name": "Willow bark",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Alder",
 				"Hag willow"
@@ -2685,7 +2685,7 @@
 			"number": 1169,
 			"name": "Wispbloom heads",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Common reed",
 				"Riverbraid",
@@ -2701,7 +2701,7 @@
 			"number": 1170,
 			"name": "Withies",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Alder",
 				"Hag willow"
@@ -2716,7 +2716,7 @@
 			"retired": true,
 			"name": "Witness bark",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"English oak",
 				"Beech",
@@ -2733,7 +2733,7 @@
 			"retired": true,
 			"name": "Witness leaves",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"English oak",
 				"Beech",
@@ -2750,7 +2750,7 @@
 			"number": 1173,
 			"name": "Wolfsbane roots",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Foxglove",
 				"Comfrey",
@@ -2767,7 +2767,7 @@
 			"future": true,
 			"name": "Wood",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Alder",
 				"Rowan",
@@ -2782,7 +2782,7 @@
 			"number": 1175,
 			"name": "Yarrow",
 			"kind": "material",
-			"stack": 20,
+			"stack": 10000,
 			"look_alikes": [
 				"Wild carrot",
 				"Angelica",

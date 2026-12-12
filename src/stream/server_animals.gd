@@ -83,6 +83,7 @@ var weather_ahead: Callable        # (hours) -> the weather dictionary that many
 var weather_ahead_at: Callable     # (hours, pos) -> the weather over that spot's row that many game hours from now; set, it is used instead
 var row_of: Callable               # (pos) -> the tile row a spot is in (the storm look-ahead is kept per row)
 var died: Callable                 # (species, position, source peer) when an animal is killed
+var talkers = null                 # ServerTalkers (the dragons that talk, R-CREATURE-DRAGON-TALK); null: none
 var last_dead: Dictionary = {}     # the body of the animal `died` is told of, set just before it: {"look": its id, "num": its row number (young: + YOUNG_NUM), "heading"} (dead_body_of)
 var send_hit: Callable             # (peer, animal id, zone, at): a hit, for every player within hit_send_m (hunt_feedback_server.md 3)
 var ticks_run: int = 0
@@ -558,6 +559,34 @@ func _step_young(a: Dictionary, dt: float, near_d: float = INF, near_p: Vector3 
 		a["step_by"] = str(a.get("step_by", "")) + " young"   # which branch moved it (_no_overstep)
 
 
+# A tame horse or donkey pulling a Horse log sleigh (server_carts._lead sets hitch_at, the spot in front of the sleigh): it walks there, up
+# to HITCH_MPS, so it trots over to the sleigh when first hitched and keeps up with it after.
+const HITCH_MPS := 6.0
+
+
+func _hitched_step(a: Dictionary, dt: float) -> void:
+	a["acc"] = 0.0
+	var was: Vector3 = a["pos"]
+	var to: Vector3 = a.get("hitch_at", was)
+	var flat: Vector2 = Vector2(to.x - was.x, to.z - was.z)
+
+	if flat.length() < 0.05:
+		if bool(a.get("moving", false)):
+			a["stopped_ms"] = Time.get_ticks_msec()
+
+		a["moving"] = false
+		return
+
+	var step: float = minf(flat.length(), HITCH_MPS * dt)
+	var go: Vector2 = flat.normalized() * step
+	a["heading"] = flat.angle()
+	a["pos"] = Vector3(was.x + go.x, lerpf(was.y, to.y, step / flat.length()), was.z + go.y)
+	a["moved_ms"] = Time.get_ticks_msec()
+	a["moving"] = true
+	plan(a, to)
+	note_past(a, was, int(dt * 1000.0))
+
+
 # One drop of blood where a wounded animal is (a trail: every_m apart, at most max_drops per animal, max_total on the map,
 # gone after life_s seconds).
 func _drop_blood(a: Dictionary) -> void:
@@ -757,6 +786,12 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 
 	if taming != null:
 		taming.struck(a, source_peer)   # trust at a Food bowl near by is gone; its tamer's blow makes a tame one wild (unties it: on as a wild one)
+
+	if species_def(a["sp"]).has("talker"):
+		if talkers != null:
+			talkers.struck(species_def(a["sp"])["talker"], source_peer)   # a dragon brings its head down and scolds; it never fights (Dave 11 Dec 2026)
+
+		return false
 
 	if a.has("hob"):
 		_hob_hurt(a, source_peer)   # one of Hob's horses (server_hob_horses.gd): the blow hurts nothing, it bolts and comes back later
@@ -1634,6 +1669,10 @@ func tick(delta: float) -> void:
 		a["acc"] += delta
 		sun_z = float(a["pos"].z)   # its periods by the sun of its own row
 
+		if a.has("hitched"):
+			_hitched_step(a, delta)   # pulling a Horse log sleigh: server_carts leads it, nothing else moves it
+			continue
+
 		if (id + _tick_no) % STAGGER != 0:
 			continue
 
@@ -1961,6 +2000,21 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 		seen_p = Vector3.INF
 		near_d = INF
 		near_p = Vector3.INF
+
+	if def.has("talker"):   # intelligent and good (Dave 11 Dec 2026): never skittish of a player
+		if _talker_step(a, def, near_d, near_p):
+			return
+
+		seen_d = INF
+		seen_p = Vector3.INF
+		near_d = INF
+		near_p = Vector3.INF
+
+	if a.has("greet_peer") and taming != null and taming.step_greet(a, dt):
+		return   # newly tame: it walks up to its owner (server_taming.gd, Dave 10 Dec 2026: "this is how they know its tamed")
+
+	if a.has("tame_bowl") and not a.has("greet_peer") and not a.has("hitched") and taming != null and taming.step_tame(a, dt):
+		return   # tame: following or coming to its owner, or off to drink (server_taming.gd commands)
 
 	if def.has("flock"):
 		flocks.step(a, dt, seen_d, seen_p)
@@ -2663,13 +2717,15 @@ func _penned(a: Dictionary, dt: float) -> void:
 		a["timer"] = rng.randf_range(3.0, 9.0)   # luck-exempt: how long before it turns again
 
 
-# Whether the player seen at `p` is the one who tamed `a` by feeding (server_taming.gd).
+# Whether the player seen at `p` is the one who tamed `a` by feeding, or one of their clan (server_taming.gd).
 func _tamer_seen(a: Dictionary, p: Vector3) -> bool:
 	if p == Vector3.INF or big_game == null or not big_game.player_info.is_valid() or companions == null or not companions.peer_key.is_valid():
 		return false
 
 	for info in big_game.player_info.call():
-		if Vector2(info["pos"].x - p.x, info["pos"].z - p.z).length() < 1.0 and str(companions.peer_key.call(int(info["peer"]))) == str(a["tamed_by"]):
+		var key: String = str(companions.peer_key.call(int(info["peer"])))
+
+		if Vector2(info["pos"].x - p.x, info["pos"].z - p.z).length() < 1.0 and (key == str(a["tamed_by"]) or (taming != null and taming.is_owner(a, key))):   # its tamer's clan too (R-ANIMAL-TAME-BAIT)
 			return true
 
 	return false
@@ -3776,6 +3832,26 @@ func rows_near(point: Vector3, radius_m: float = -1.0, cap: int = -1, far_too: b
 		rows.append(f[1])
 
 	return rows
+
+
+# A talking dragon's step (R-CREATURE-DRAGON-TALK): its NPC follows it (server_talkers.seen), and on the ground and awake with a player within
+# greet_m it stands and looks at them. True when that decided this step.
+func _talker_step(a: Dictionary, def: Dictionary, near_d: float, near_p: Vector3) -> bool:
+	var napping: bool = _wire_state_now(a) == LIE
+
+	if talkers != null:
+		talkers.seen(def["talker"], a["pos"], napping, a.has("fly"))
+
+	if napping and near_d <= float(def["talker"].get("greet_m", 25.0)):
+		a["timer"] = maxf(float(a.get("timer", 0.0)), 1.0)   # a player beside it: it naps on where it lies (never flickers up and down while you talk)
+		return true
+
+	if napping or a.has("fly") or not (a["state"] == GRAZE or a["state"] == HOP) or near_d > float(def["talker"].get("greet_m", 25.0)):
+		return false
+
+	a["state"] = GRAZE   # it stops where it is
+	a["heading"] = atan2(near_p.z - a["pos"].z, near_p.x - a["pos"].x)   # it turns to look at you
+	return true
 
 
 # The state an animal is sent with: GRAZE shows as DRINK at its drinking place, HUNCH standing out the rain.

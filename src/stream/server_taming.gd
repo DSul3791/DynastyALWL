@@ -12,6 +12,10 @@ extends RefCounted
 # wolf (follows) becomes its tamer's companion instead (server_companions.gd). Each game day a tame one eats from the bowl; a day with no
 # food for it costs a step and at 0 it goes wild. Trust and tame kinds live on the bowl (struct "taming"), saved with it, so they survive
 # despawns and restarts. A player's blow to that kind within break_m of the bowl sets its trust to 0; its tamer's blow makes a tame one wild.
+# Bait taming (Dave 10 Dec 2026, R-ANIMAL-TAME-BAIT): the gap a player must keep shrinks from gap_m to near_m as trust grows (it runs to a
+# safe distance and watches, nearer each day); an animal being won shows its trust as a coloured number over it (tags_for, protocol 176),
+# gone once tame. When it is tame it walks up to its tamer the next time they come (step_greet) and the inner voice says "I think it likes
+# you."; then E names it (animal_act NAME). It belongs to its tamer, or to the tamer's clan: clan mates count as its owner (is_owner).
 
 const DAY_S := 86400.0
 
@@ -22,7 +26,15 @@ var cfg: Dictionary = {}
 var bowls: Dictionary = {}        # world id -> true: every bowl built (note, from server_items _grid_add)
 var kept: Dictionary = {}         # world id -> {kind: animal id}: the tame ones walking about it
 var lured: Dictionary = {}        # world id -> animal id walking up to it to eat
+var tagged: Dictionary = {}       # animal id -> [share 0..100 (100 tame, waiting to greet; -1 tame, no number), name, kind name, sex, level, owner key, order, posture]
+
+# Commands (slice 2, Dave 10 Dec 2026: hold E on a tame animal you control opens a list; "come, stay, attack, backup"; postures "passive,
+# defensive, aggressive"; "stay and defend where it will graze or just investigate its surroundings a little but it wont wander to far").
+const ORDERS := ["follow", "stay", "come", "home"]
+const POSTURES := ["passive", "defensive", "aggressive"]
 var _wait: float = 0.0
+var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var last_hit: Dictionary = {}     # peer -> [animal id, msec]: the animal that player last struck ("Attack my target")
 
 
 func _init() -> void:
@@ -109,6 +121,7 @@ func catch_up(id: int) -> void:
 
 	var t: Dictionary = state(id)
 	var today: int = _today()
+	var wagons: Array = []   # [the vehicles near], filled on the first day a kind has nothing in the bowl (one pass over the items)
 
 	for sp in (t["trust"] as Dictionary).keys():
 		var rec: Array = t["trust"][sp]
@@ -120,8 +133,13 @@ func catch_up(id: int) -> void:
 		host._dirty = true
 
 		if t["tame"].has(sp):
-			for _d in range(maxi(last + 1, today - int(cfg.get("catch_up_days", 60))), today + 1):
-				rec[0] = minf(float(rec[0]) + 1.0, float(row(sp).get("days", 1))) if _eat(id, sp) else float(rec[0]) - 1.0
+			for d in range(maxi(last + 1, today - int(cfg.get("catch_up_days", 60))), today + 1):
+				if _eat(id, sp):
+					rec[0] = minf(float(rec[0]) + 1.0, float(row(sp).get("days", 1)))
+				elif _fend(id, str(sp), wagons):
+					t["tame"][sp]["fed_day"] = d   # it found its own meal near: fed, so it listens again
+				elif rng.randf() >= float(cfg.get("fend_return", 0.75)):   # luck-exempt: Dave's odds
+					rec[0] = 0.0   # no food: it went off to feed itself and did not come back (Dave: "75% they return 25% chance they go wild again")
 
 				if float(rec[0]) <= 0.0:
 					break
@@ -133,6 +151,60 @@ func catch_up(id: int) -> void:
 
 		if float(rec[0]) <= 0.0:
 			forget(id, str(sp))
+
+
+# A tame kind with nothing for it in its bowl feeds itself without going off (Dave 10 Dec 2026; coordinator 11 Dec: kept simple): from a wagon
+# or other vehicle with its food within keep_m of the bowl or of the animal; a grazer (eats grain or roots, no meat) on the grass and grain about;
+# an omnivore (berries, fruit or nuts) at the bushes while they bear (summer and autumn). False: a hunter, or nothing near, so it goes off to
+# hunt and comes back fend_return of the time.
+func _fend(id: int, sp: String, wagons: Array) -> bool:
+	var it: Dictionary = host._items.get(id, {})
+
+	if it.is_empty():
+		return false
+
+	if wagons.is_empty():
+		wagons.append(_wagons_near(id, it["pos"]))
+
+	for w in wagons[0]:
+		var slot: int = _food_slot(w[1], sp)
+
+		if slot >= 0:
+			w[1].take_from_slot(slot, 1)
+			host._push_box(int(w[0]), w[1])
+			return true
+
+	var eats: Array = row(sp).get("eats", [])
+
+	if (eats.has("grain") or eats.has("roots")) and not eats.has("meat"):
+		return true
+
+	return (eats.has("berries") or eats.has("fruit") or eats.has("nuts")) and str(host._season_of(it["pos"])) in ["summer", "autumn"]
+
+
+# The vehicles with a store within keep_m of bowl `id` or of one of its tame ones: [[item id, store], ...].
+func _wagons_near(id: int, at: Vector3) -> Array:
+	var spots: Array = [at]
+
+	for aid in kept.get(id, {}).values():
+		if animals != null and animals.animals.has(int(aid)):
+			spots.append(animals.animals[int(aid)]["pos"])
+
+	var reach: float = float(cfg.get("keep_m", 30.0))
+	var out: Array = []
+
+	for wid in host._items:
+		var w: Dictionary = host._items[wid]
+
+		if not w.has("struct") or not host._structures.get(str(w["struct"].get("kind", "")), {}).has("vehicle"):
+			continue
+
+		var box = host._chests.get(int(w["struct"].get("uid", -1)))
+
+		if box != null and spots.any(func(p): return (p as Vector3).distance_to(w["pos"]) <= reach):
+			out.append([int(wid), box])
+
+	return out
 
 
 # Kind `sp` at bowl `id` is forgotten: its trust is gone and a tame one goes wild (untied, an ordinary animal again).
@@ -159,6 +231,7 @@ func tick(delta: float, players: Array) -> void:
 		return
 
 	_wait = 1.0
+	var now_tags: Dictionary = {}
 
 	for id in bowls.keys():
 		var it: Dictionary = host._items.get(id, {})
@@ -176,19 +249,22 @@ func tick(delta: float, players: Array) -> void:
 		for p in players:
 			nearest = minf(nearest, Vector2(p.x - it["pos"].x, p.z - it["pos"].z).length())
 
-		if nearest > float(cfg.get("wake_m", 150.0)):
+		if nearest > float(cfg.get("wake_m", 150.0)) and not _hitched_here(id):   # one pulling a Horse log sleigh far off keeps its bowl's animals
 			_let_go(id, false)
 			continue
 
 		catch_up(id)
 		_keep(id, it)
+		_greet_check(id, it)
+		_guard(id)
+		_draw(id, it, nearest)
+		_tag(id, it, now_tags)
 
-		if nearest >= float(cfg.get("gap_m", 15.0)):
-			_draw(id, it)
+	tagged = now_tags
 
 
 # A wild animal of a kind with food in the bowl, not yet fed today and not tame here, within smell_m: it comes to eat (one at a time).
-func _draw(id: int, it: Dictionary) -> void:
+func _draw(id: int, it: Dictionary, nearest: float) -> void:
 	if animals == null or (lured.has(id) and animals.animals.has(int(lured[id])) and int(animals.animals[int(lured[id])].get("bowl_lure", 0)) == id):
 		return
 
@@ -205,7 +281,7 @@ func _draw(id: int, it: Dictionary) -> void:
 		var sp: String = str(a["sp"])
 		var r: Dictionary = row(sp)
 
-		if r.is_empty() or t["tame"].has(sp) or not wild(a) or int(t["trust"].get(sp, [0.0, -1])[1]) == today or animals.species_def(sp).has("flock"):
+		if r.is_empty() or t["tame"].has(sp) or not wild(a) or int(t["trust"].get(sp, [0.0, -1])[1]) == today or animals.species_def(sp).has("flock") or nearest < gap(id, sp):
 			continue   # a flock on the water is one record for many birds: it is not drawn to a bowl (taming.json note)
 
 		if int(a.get("bowl_shy_ms", 0)) > Time.get_ticks_msec():
@@ -246,7 +322,9 @@ func step_lure(a: Dictionary, dt: float, seen_d: float) -> bool:
 	var at: Vector3 = a["bowl_lure_at"]
 	a["bowl_lure_s"] = float(a.get("bowl_lure_s", 0.0)) + dt
 
-	if seen_d < float(cfg.get("gap_m", 15.0)) or _box(host._items.get(id, {})) == null or float(a["bowl_lure_s"]) > float(cfg.get("lure_give_up_s", 120.0)) or _gap_broken(at):
+	var keep_off: float = gap(id, str(a["sp"]))
+
+	if seen_d < keep_off or _box(host._items.get(id, {})) == null or float(a["bowl_lure_s"]) > float(cfg.get("lure_give_up_s", 120.0)) or _gap_broken(at, keep_off):
 		_unlure(a)
 		return false
 
@@ -277,9 +355,9 @@ func step_lure(a: Dictionary, dt: float, seen_d: float) -> bool:
 	return true
 
 
-func _gap_broken(at: Vector3) -> bool:
+func _gap_broken(at: Vector3, keep_off: float) -> bool:
 	for p in host.peer_positions():
-		if Vector2(p.x - at.x, p.z - at.z).length() < float(cfg.get("gap_m", 15.0)):
+		if Vector2(p.x - at.x, p.z - at.z).length() < keep_off:
 			return true
 
 	return false
@@ -326,7 +404,7 @@ func _tame(id: int, a: Dictionary, by: String) -> void:
 		comp._dirty = true
 		t["trust"].erase(sp)   # spent: the next one of its kind starts again
 	else:
-		t["tame"][sp] = {"by": by, "hand": true}
+		t["tame"][sp] = {"by": by, "hand": true, "greet": true, "sex": "m" if randi() % 2 == 0 else "f"}   # luck-exempt: its sex
 		tether(a, id, host._items[id]["pos"], by)
 
 		if not kept.has(id):
@@ -363,6 +441,8 @@ func tether(a: Dictionary, id: int, at: Vector3, by: String) -> void:
 
 
 func untie(a: Dictionary) -> void:
+	unhook(a)   # gone wild or let go: its logs stay where they lie
+
 	if a.has("wild_temper"):
 		if str(a["wild_temper"]) == "":
 			a.erase("temper")
@@ -371,7 +451,7 @@ func untie(a: Dictionary) -> void:
 
 		a["protective"] = bool(a.get("wild_protective", false))
 
-	for k in ["tame_bowl", "tamed_by", "hand_tamed", "hob", "hob_m", "hob_avoid", "hob_graze_s", "hob_step_m", "hob_back_s", "hob_away", "wild_temper", "wild_protective"]:
+	for k in ["tame_bowl", "tamed_by", "hand_tamed", "hob", "hob_m", "hob_avoid", "hob_graze_s", "hob_step_m", "hob_back_s", "hob_away", "wild_temper", "wild_protective", "order", "order_peer", "tame_drink", "drinking", "thirst", "greet_peer", "attack_id", "bite_s", "beg_peer", "beg_look_s"]:
 		a.erase(k)
 
 	a["tame"] = 0.0
@@ -411,6 +491,20 @@ func _keep(id: int, it: Dictionary) -> void:
 	kept[id] = have
 
 
+# True when one of bowl `id`'s tame ones is pulling a sleigh (server_carts "hitched").
+func _hitched_here(id: int) -> bool:
+	if animals == null:
+		return false
+
+	for sp in kept.get(id, {}):
+		var a: Dictionary = animals.animals.get(int(kept[id][sp]), {})
+
+		if a.has("hitched") or str(a.get("order", "home")) != "home":   # pulling a sleigh, or following or staying away from its bowl
+			return true
+
+	return false
+
+
 # Bowl `id`'s tame ones: nobody near, they are taken away (made again on the next visit); the bowl taken down (`wild`), they are untied
 # where they stand, ordinary animals again.
 func _let_go(id: int, wild_now: bool) -> void:
@@ -422,6 +516,7 @@ func _let_go(id: int, wild_now: bool) -> void:
 				if wild_now:
 					untie(animals.animals[aid])
 				else:
+					unhook(animals.animals[aid])   # taken away while nobody is near: its logs stay where they lie
 					animals.animals.erase(aid)
 
 	kept.erase(id)
@@ -433,6 +528,9 @@ func _let_go(id: int, wild_now: bool) -> void:
 func struck(a: Dictionary, peer: int) -> bool:
 	if peer < 0 or host == null:
 		return false
+
+	if not a.has("tame_bowl"):
+		last_hit[peer] = [int(a["id"]), Time.get_ticks_msec()]   # "Attack my target"
 
 	var sp: String = str(a["sp"])
 
@@ -454,3 +552,664 @@ func struck(a: Dictionary, peer: int) -> bool:
 		return true
 
 	return false
+
+
+# How near a player may be while kind `sp` comes to bowl `id` (Dave 10 Dec 2026: "as it tames that distance will get shorter"): gap_m with
+# no trust, down to near_m at the kind's days.
+func gap(id: int, sp: String) -> float:
+	return lerpf(float(cfg.get("gap_m", 15.0)), float(cfg.get("near_m", 3.0)), share(id, sp))
+
+
+# Kind `sp`'s trust at bowl `id`, 0..1 (1 tame).
+func share(id: int, sp: String) -> float:
+	var t: Dictionary = state(id)
+
+	if t["tame"].has(sp):
+		return 1.0
+
+	return clampf(float(t["trust"].get(sp, [0.0, -1])[0]) / maxf(float(row(sp).get("days", 1)), 1.0), 0.0, 1.0)
+
+
+# Whether the character `key` owns tame animal `a`: its tamer, or one of the tamer's clan (Dave: "they will belong to individuals unless
+# they join a clan or are in a clan then the animals belong to the clan").
+func is_owner(a: Dictionary, key: String) -> bool:
+	var by: String = str(a.get("tamed_by", ""))
+	return key != "" and by != "" and (by == key or (host != null and host.same_clan.is_valid() and bool(host.same_clan.call(by, key))))
+
+
+func _peer_owner(a: Dictionary) -> int:
+	for peer in host._peer_key:
+		if is_owner(a, str(host._peer_key[peer])) and host._peer_pos.has(peer):
+			return int(peer)
+
+	return -1
+
+
+# A kind tamed at bowl `id` and not yet greeted: once an owner is within greet_m, its animal walks up to them (step_greet).
+func _greet_check(id: int, it: Dictionary) -> void:
+	if animals == null:
+		return
+
+	var t: Dictionary = state(id)
+
+	for sp in t["tame"]:
+		var aid: int = int(kept.get(id, {}).get(sp, 0))
+
+		if not bool(t["tame"][sp].get("greet", false)) or not animals.animals.has(aid) or animals.animals[aid].has("greet_peer"):
+			continue
+
+		var a: Dictionary = animals.animals[aid]
+
+		for peer in host._peer_key:
+			var p: Vector3 = host._peer_pos.get(peer, Vector3.INF)
+
+			if p != Vector3.INF and is_owner(a, str(host._peer_key[peer])) and Vector2(p.x - it["pos"].x, p.z - it["pos"].z).length() <= float(cfg.get("greet_m", 45.0)):
+				a["greet_peer"] = int(peer)
+				break
+
+
+# ServerAnimals._step for a newly tame animal walking up to its owner: true while it walks. Beside them the inner voice says "I think it
+# likes you." and it is done; the owner gone or far, it waits for the next visit.
+func step_greet(a: Dictionary, dt: float) -> bool:
+	var peer: int = int(a["greet_peer"])
+	var p: Vector3 = host._peer_pos.get(peer, Vector3.INF)
+
+	if p == Vector3.INF or not a.has("tame_bowl") or Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() > float(cfg.get("greet_m", 45.0)) * 1.5:
+		a.erase("greet_peer")
+		return false
+
+	if Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() > 2.0:
+		var to: Vector3 = Vector3(p.x, a["pos"].y, p.z)
+		animals.plan(a, to)
+		var s: Dictionary = animals.walk_step(a["pos"], to, float(animals.species_def(a["sp"]).get("walk_mps", 1.3)), dt, animals.ground_height, animals.blocked, 1.8, a["heading"], animals.crossing)
+
+		if s["moved"]:
+			a["pos"] = s["pos"]
+			a["heading"] = s["heading"]
+			a["state"] = animals.HOP
+			return true
+
+	a.erase("greet_peer")
+	a["state"] = animals.GRAZE
+	a["heading"] = atan2(p.z - a["pos"].z, p.x - a["pos"].x)
+	var rec: Dictionary = state(int(a["tame_bowl"]))["tame"].get(str(a["sp"]), {})
+	rec.erase("greet")
+	host._dirty = true
+	host.think(peer, "tame_likes")
+	return true
+
+
+# The tags of bowl `id`'s animals (tagged): each wild one of a kind being won there, within smell_m, with its kind's trust; its tame ones
+# with their name, sex and level.
+func _tag(id: int, it: Dictionary, out: Dictionary) -> void:
+	if animals == null:
+		return
+
+	var t: Dictionary = state(id)
+	var c: Vector3 = it["pos"]
+
+	for aid in animals.animals:
+		var a: Dictionary = animals.animals[aid]
+		var sp: String = str(a["sp"])
+		var kind_name: String = str(animals.species_def(sp).get("name", sp))
+
+		if int(a.get("tame_bowl", 0)) == id and t["tame"].has(sp):
+			var rec: Dictionary = t["tame"][sp]
+			out[aid] = [100 if bool(rec.get("greet", false)) else -1, str(rec.get("name", "")), kind_name, str(rec.get("sex", "")), int(a.get("level", 0)), str(rec.get("by", "")), str(a.get("order", "home")), str(rec.get("posture", "passive"))]
+		elif t["trust"].has(sp) and not t["tame"].has(sp) and (wild(a) or int(a.get("bowl_lure", 0)) == id) and Vector2(a["pos"].x - c.x, a["pos"].z - c.z).length() <= float(cfg.get("smell_m", 60.0)):
+			var pct: int = clampi(int(share(id, sp) * 100.0), 1, 99)
+
+			if not out.has(aid) or int(out[aid][0]) < pct:
+				out[aid] = [pct, "", kind_name, "", int(a.get("level", 0)), "", "", ""]
+
+
+# The tags sent to `peer` at `at` (protocol 177, animal_tags): [[animal id, share, name, kind name, sex, level, mine, order, posture], ...] within tag_m.
+func tags_for(peer: int, at: Vector3) -> Array:
+	var out: Array = []
+	var key: String = host.key_of(peer) if host != null else ""
+
+	if animals == null:
+		return out
+
+	for aid in tagged:
+		if not animals.animals.has(aid):
+			continue
+
+		var p: Vector3 = animals.animals[aid]["pos"]
+
+		if Vector2(p.x - at.x, p.z - at.z).length() > float(cfg.get("tag_m", 120.0)):
+			continue
+
+		var r: Array = tagged[aid]
+		out.append([int(aid), int(r[0]), str(r[1]), str(r[2]), str(r[3]), int(r[4]), is_owner(animals.animals[aid], key), str(r[6]), str(r[7])])
+
+	return out
+
+
+# animal_act NAME (protocol 176): `peer` names tame animal `aid` (Dave: E on it the first time opens a window with a name box). Only its
+# owner (tamer or clan), within name_reach_m, once. Returns what the player is told.
+func name_animal(peer: int, aid: int, text: String) -> String:
+	if animals == null or not animals.animals.has(aid):
+		return ""
+
+	var a: Dictionary = animals.animals[aid]
+
+	if not a.has("tame_bowl") or not is_owner(a, host.key_of(peer)):
+		return "It is not yours to name."
+
+	var p: Vector3 = host._peer_pos.get(peer, Vector3.INF)
+
+	if p == Vector3.INF or Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() > float(cfg.get("name_reach_m", 5.0)):
+		return "Get closer to name it."
+
+	var rec: Dictionary = state(int(a["tame_bowl"]))["tame"].get(str(a["sp"]), {})
+
+	if str(rec.get("name", "")) != "":
+		return "It already has a name."
+
+	var clean: String = ""
+
+	for ch in text.left(int(cfg.get("name_max", 24)) * 4):
+		clean += ch if ch.unicode_at(0) >= 32 and ch.unicode_at(0) != 127 else " "
+
+	clean = clean.strip_edges().left(int(cfg.get("name_max", 24)))
+
+	if clean == "":
+		return "Give it a name."
+
+	rec["name"] = clean
+	host._dirty = true
+
+	if tagged.has(aid):
+		tagged[aid][1] = clean
+
+	return "You named it %s." % clean
+
+
+# animal_act ORDER / POSTURE / FEED (protocol 177) from `peer` on tame animal `aid`. Returns what the player is told ("" nothing).
+func act(peer: int, kind: String, aid: int, text: String) -> String:
+	if animals == null or not animals.animals.has(aid):
+		return ""
+
+	var a: Dictionary = animals.animals[aid]
+
+	if not a.has("tame_bowl") or not is_owner(a, host.key_of(peer)):
+		return "It does not answer to you."
+
+	var rec: Dictionary = state(int(a["tame_bowl"]))["tame"].get(str(a["sp"]), {})
+	var who: String = str(rec.get("name", "")) if str(rec.get("name", "")) != "" else "It"
+
+	if (kind in ["order", "attack", "hitch"] or (kind == "skid" and text == "attach")) and hungry(a):
+		return "%s is too hungry to listen." % who   # restless and not listening (Dave)
+
+	if kind == "attack":
+		var hit: Array = last_hit.get(peer, [])
+
+		if hit.is_empty() or Time.get_ticks_msec() - int(hit[1]) > int(float(cfg.get("target_s", 30.0)) * 1000.0) or not animals.animals.has(int(hit[0])):
+			return "Strike something first, then send it."
+
+		a["attack_id"] = int(hit[0])
+		return "%s goes for it." % who
+
+	if kind == "hitch":
+		return host._carts.hitch_to_held(peer, int(a["id"])) if host._carts != null else ""
+
+	if kind == "order" and text in ORDERS:
+		_order(a, text, peer)
+		return {"follow": "%s follows you.", "stay": "%s stays here.", "come": "%s comes to you.", "home": "%s goes back to its bowl."}[text] % who
+
+	if kind == "posture" and text in POSTURES:
+		rec["posture"] = text
+		host._dirty = true
+		return "%s is %s." % [who, text]
+
+	if kind == "skid":
+		return _skid_act(peer, a, rec, who, text)
+
+	if kind == "feed":
+		var p: Vector3 = host._peer_pos.get(peer, Vector3.INF)
+
+		if p == Vector3.INF or Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() > float(cfg.get("name_reach_m", 5.0)):
+			return "Get closer to feed it."
+
+		return _hand_feed(peer, a, who)
+
+	return ""
+
+
+# Log skidding (QA #106, Dave 11 Dec 2026, R-ANIMAL-LOG-SKID): a tame horse or donkey wearing a Logging bridle ("you could set up a logging bridal
+# ... to put on your horse or your [donkey]") hooks the nearest two loose logs and pulls them in a tight bundle behind it ("it would immediately grab
+# the nearest two logs pull them into a bundle, and you could drag them out with the horse"); "Drop the logs", or E on a hooked log, lets them go.
+# text: bridle (put it on, from the pack), attach, drop, unbridle (back to the pack). The bridle is kept with the bowl's record, so it stays on.
+func _skid_act(peer: int, a: Dictionary, rec: Dictionary, who: String, text: String) -> String:
+	var sk: Dictionary = cfg.get("skid", {})
+
+	if not (sk.get("kinds", ["horse", "donkey"]) as Array).has(str(a["sp"])):
+		return "Only a horse or a donkey skids logs."
+
+	var p: Vector3 = host._peer_pos.get(peer, Vector3.INF)
+
+	if p == Vector3.INF or Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() > float(cfg.get("name_reach_m", 5.0)):
+		return "Get closer to %s." % ("it" if who == "It" else who)
+
+	var bridle: int = host.table.number_of(str(sk.get("item", "logging_bridle")))
+
+	if text == "bridle":
+		if bool(rec.get("bridle", false)):
+			return "%s already wears a logging bridle." % who
+
+		var inv = host.inventory_of(peer)
+
+		if inv == null or inv.count_of(bridle) <= 0:
+			return "You need a Logging bridle in your pack."
+
+		var before: Array = host._snapshot(inv)
+		inv.remove(bridle, 1)
+		host._send_changes(peer, inv, before)
+		rec["bridle"] = true
+		host._dirty = true
+		return "%s wears the logging bridle." % who
+
+	if not bool(rec.get("bridle", false)):
+		return "Put a Logging bridle on %s first." % ("it" if who == "It" else who)
+
+	if text == "attach":
+		if a.has("skid"):
+			return "%s is already pulling logs." % who
+
+		var found: Array = []
+
+		for id in host._items:
+			var it: Dictionary = host._items[id]
+
+			if host._free_log(it) and Vector2(it["pos"].x - a["pos"].x, it["pos"].z - a["pos"].z).length() <= float(sk.get("reach_m", 6.0)):
+				found.append([Vector2(it["pos"].x - a["pos"].x, it["pos"].z - a["pos"].z).length(), int(id)])
+
+		if found.is_empty():
+			return "There is no loose log near %s." % ("it" if who == "It" else who)
+
+		found.sort_custom(func(x, y): return float(x[0]) < float(y[0]))
+		var hooked: Array = []
+
+		for pair in found.slice(0, int(sk.get("logs", 2))):
+			var lid: int = int(pair[1])
+
+			if host._logs.has(lid):
+				host._logs.remove(lid)   # out of the log physics while it is pulled
+
+			host._log_quiet.erase(lid)
+			host._items[lid]["skid"] = int(a["id"])
+			hooked.append(lid)
+
+		a["skid"] = hooked
+		drag(a)
+		return "%s is hooked to %d log%s." % [who, hooked.size(), "" if hooked.size() == 1 else "s"]
+
+	if text == "drop":
+		return "%s drops the logs." % who if unhook(a) else "%s is pulling nothing." % who
+
+	if text == "unbridle":
+		unhook(a)
+		rec.erase("bridle")
+		host._dirty = true
+		host.give(peer, bridle, 1)
+		return "You take the logging bridle off %s." % ("it" if who == "It" else who)
+
+	return ""
+
+
+# The logs `a` pulls lie side by side, a tight bundle, skid_m behind it and along its way (a log is drawn along its x: rot_y = its yaw - 90 degrees).
+func drag(a: Dictionary) -> void:
+	var ids: Array = (a.get("skid", []) as Array).filter(func(lid): return host._items.has(int(lid)) and int(host._items[int(lid)].get("skid", -1)) == int(a["id"]))
+
+	if ids.is_empty():
+		a.erase("skid")
+		return
+
+	a["skid"] = ids
+	var sk: Dictionary = cfg.get("skid", {})
+	var ahead: Vector3 = Vector3(cos(float(a["heading"])), 0.0, sin(float(a["heading"])))
+	var side: Vector3 = Vector3(-ahead.z, 0.0, ahead.x)
+	var yaw: float = atan2(ahead.x, ahead.z)
+
+	for k in ids.size():
+		var it: Dictionary = host._items[int(ids[k])]
+		var r: float = host._log_r(it)
+		var spot: Vector3 = a["pos"] - ahead * float(sk.get("behind_m", 3.0)) + side * (float(k) - float(ids.size() - 1) * 0.5) * r * 2.05
+		var ground: float = float(host._ground_top(spot.x, spot.z))
+		var at: Vector3 = Vector3(spot.x, (ground if not is_nan(ground) else a["pos"].y), spot.z)
+
+		if (it["pos"] as Vector3).distance_to(at) < 0.05 and absf(float(it.get("rot_y", 0.0)) - (yaw - PI * 0.5)) < 0.02:
+			continue
+
+		it["pos"] = at
+		it["rot_y"] = yaw - PI * 0.5
+		it["pitch"] = 0.0
+		it["spin"] = 0.0
+		host._roll_moved[int(ids[k])] = true
+		host._dirty = true
+
+
+# Lets go of the logs `a` pulls, where they lie (loose logs again; they join a log run as any dropped log). False when it pulled none.
+func unhook(a: Dictionary) -> bool:
+	var ids: Array = a.get("skid", [])
+	a.erase("skid")
+
+	for lid in ids:
+		if host._items.has(int(lid)):
+			host._items[int(lid)].erase("skid")
+			host._wake_log(int(lid))
+
+	return not ids.is_empty()
+
+
+func _order(a: Dictionary, order: String, peer: int) -> void:
+	a["order"] = order
+	a.erase("order_peer")
+	a.erase("tame_drink")   # an order ends a drink under way
+	a.erase("drinking")
+	var bowl: Vector3 = host._items.get(int(a["tame_bowl"]), {}).get("pos", a["pos"])
+
+	if order == "home":
+		a["hob"] = Vector3(bowl.x, 0.0, bowl.z)
+		a["hob_m"] = float(cfg.get("keep_m", 30.0))
+	elif order == "stay":
+		a["hob"] = Vector3(a["pos"].x, 0.0, a["pos"].z)   # grazes and looks about round this spot, never far (Dave)
+		a["hob_m"] = float(cfg.get("stay_m", 8.0))
+	else:
+		a["order_peer"] = peer   # follow, or come and then stay where it reached you
+
+
+# Food in hand that it eats, E on it: it eats one piece, today's meal (Dave: "if you have a feed bag in your hand pressing e will feed
+# them"; the Feedbag item is not in the game yet, so the food itself in hand does it).
+func _hand_feed(peer: int, a: Dictionary, who: String) -> String:
+	var number: int = host.held_number(peer)
+	var sp: String = str(a["sp"])
+
+	if number != 0 and str(host.table.id_of(number)) == "feedbag":
+		number = _pack_food(peer, sp)   # a Feedbag in hand: it is fed from food in the pack (Dave: "if you have a feed bag in your hand pressing e will feed them")
+
+		if number == 0:
+			return "You carry nothing it eats."
+
+	if number == 0 or not is_food(sp, str(host.table.id_of(number))):
+		return "Hold food it eats, or a Feedbag, then press E."
+
+	var t: Dictionary = state(int(a["tame_bowl"]))
+	var rec: Array = t["trust"].get(sp, [float(row(sp).get("days", 1)), -1])
+	var tame_rec: Dictionary = t["tame"].get(sp, {})
+
+	if int(tame_rec.get("fed_day", -1)) == _today():
+		return "%s has eaten today." % who
+
+	var inv = host.inventory_of(peer)
+	var before: Array = host._snapshot(inv)
+	inv.remove(number, 1)
+	host._send_changes(peer, inv, before)
+	t["trust"][sp] = [minf(float(rec[0]) + 1.0, float(row(sp).get("days", 1))), _today()]
+	tame_rec["fed_day"] = _today()   # kept with the bowl, so a respawn the same day is not hungry again
+	host._dirty = true
+	return "%s eats from your hand." % who
+
+
+# ServerAnimals._step for a tame bowl animal: following or coming to its owner, or off to drink. True while this step moved it.
+func step_tame(a: Dictionary, dt: float) -> bool:
+	if a.has("skid"):
+		drag(a)   # its hooked logs follow it, whatever it does this step (the pose is from its last step)
+
+	if a.has("attack_id") and _fight_step(a, dt):
+		return true
+
+	if hungry(a) and _beg_step(a, dt):
+		return true
+
+	if a.has("order_peer"):
+		var p: Vector3 = host._peer_pos.get(int(a["order_peer"]), Vector3.INF)
+		var d: float = Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() if p != Vector3.INF else INF
+
+		if d > float(cfg.get("follow_lost_m", 150.0)):
+			_order(a, "stay", -1)   # its owner gone or far off: it stays where it is
+			return false
+
+		if d > float(cfg.get("follow_m", 3.0)):
+			var def: Dictionary = animals.species_def(a["sp"])
+			var speed: float = float(def.get("walk_mps", 1.3)) if d < 12.0 else maxf(float(def.get("lope_mps", 0.0)), float(def.get("walk_mps", 1.3)) * 2.5)
+			var to: Vector3 = Vector3(p.x, a["pos"].y, p.z)
+			animals.plan(a, to)
+			var s: Dictionary = animals.walk_step(a["pos"], to, speed, dt, animals.ground_height, animals.blocked, float(cfg.get("follow_m", 3.0)), a["heading"], animals.crossing)
+
+			if s["moved"]:
+				a["pos"] = s["pos"]
+				a["heading"] = s["heading"]
+				a["state"] = animals.HOP
+				return true
+
+		if str(a.get("order", "")) == "come":
+			_order(a, "stay", -1)   # it came: it stays by you
+
+		a["state"] = animals.GRAZE
+		return true
+
+	return _drink_step(a, dt)
+
+
+# Fresh water within drink_m of `at`: rings 2.5 m apart in 12 directions, nearest first; [the spot on the ring before it, the water point],
+# or [] for none.
+func _water_near(at: Vector3) -> Array:
+	if not animals.water_level.is_valid():
+		return []
+
+	var reach: float = float(cfg.get("drink_m", 10.0))
+	var r: float = 2.5
+
+	while r <= reach + 0.01:
+		for k in 12:
+			var ang: float = TAU * float(k) / 12.0
+			var x: float = at.x + cos(ang) * r
+			var z: float = at.z + sin(ang) * r
+
+			if animals._fresh_wet(x, z):
+				var back: float = maxf(r - 2.5, 0.0)   # the last dry ring
+				var sx: float = at.x + cos(ang) * back
+				var sz: float = at.z + sin(ang) * back
+				return [Vector3(sx, float(animals.ground_height.call(sx, sz)), sz), Vector3(x, at.y, z)]
+
+		r += 2.5
+
+	return []
+
+
+# A tame animal gets thirsty (thirst_s) and drinks at water within drink_m of where it is (Dave: "at the nearest source unless its further
+# away than say 10m. but if they get close to water and are thirsty they should stray to the water and drink until full").
+func _drink_step(a: Dictionary, dt: float) -> bool:
+	a["thirst"] = float(a.get("thirst", 0.0)) + dt
+
+	if float(a["thirst"]) < float(cfg.get("thirst_s", 1800.0)):
+		return false
+
+	if not a.has("tame_drink"):
+		if float(a.get("drink_look_s", 0.0)) > 0.0:
+			a["drink_look_s"] = float(a["drink_look_s"]) - dt
+			return false
+
+		a["drink_look_s"] = 10.0
+		var found: Array = _water_near(a["pos"])
+
+		if found.is_empty():
+			return false   # no water within drink_m: it stays thirsty and looks again as it goes
+
+		a["tame_drink"] = [found[0], found[1], 0.0]
+
+	var spot: Vector3 = a["tame_drink"][0]
+
+	if Vector2(spot.x - a["pos"].x, spot.z - a["pos"].z).length() > 1.0:
+		var s: Dictionary = animals.walk_step(a["pos"], spot, float(animals.species_def(a["sp"]).get("walk_mps", 1.3)), dt, animals.ground_height, animals.blocked, 0.8, a["heading"], animals.crossing)
+
+		if s["moved"]:
+			animals.plan(a, spot)
+			a["pos"] = s["pos"]
+			a["heading"] = s["heading"]
+			a["state"] = animals.HOP
+			return true
+
+	var water: Vector3 = a["tame_drink"][1]
+	a["state"] = animals.GRAZE
+	a["drinking"] = true   # drawn drinking (_wire_state)
+	a["heading"] = atan2(water.z - a["pos"].z, water.x - a["pos"].x)
+	a["tame_drink"][2] = float(a["tame_drink"][2]) + dt
+
+	if float(a["tame_drink"][2]) >= float(cfg.get("drink_s", 20.0)):
+		a.erase("tame_drink")
+		a.erase("drinking")
+		a["thirst"] = 0.0   # drunk its fill
+
+	return true
+
+
+# The first item number in `peer`'s pack that kind `sp` eats, 0 none.
+func _pack_food(peer: int, sp: String) -> int:
+	var inv = host.inventory_of(peer)
+
+	if inv == null:
+		return 0
+
+	for i in inv.slot_count:
+		if int(inv.numbers[i]) != 0 and int(inv.counts[i]) > 0 and is_food(sp, str(host.table.id_of(int(inv.numbers[i])))):
+			return int(inv.numbers[i])
+
+	return 0
+
+
+# Hungry: no food for it in its bowl and not fed by hand today (Dave 10 Dec 2026: "it should start become restless and not listening").
+func hungry(a: Dictionary) -> bool:
+	if not a.has("tame_bowl") or int(state(int(a["tame_bowl"]))["tame"].get(str(a["sp"]), {}).get("fed_day", -1)) == _today():
+		return false
+
+	var box = _box(host._items.get(int(a["tame_bowl"]), {}))
+	return box != null and _food_slot(box, str(a["sp"])) < 0
+
+
+# Hungry, it goes to an owner near who carries food it eats and stands by them (Dave: "if the owner has food they should come up to the
+# owner and stand there annoyingly"). True while it does.
+func _beg_step(a: Dictionary, dt: float) -> bool:
+	a["beg_look_s"] = float(a.get("beg_look_s", 0.0)) - dt
+
+	if float(a["beg_look_s"]) <= 0.0:
+		a["beg_look_s"] = 5.0
+		a.erase("beg_peer")
+
+		for peer in host._peer_key:
+			var p: Vector3 = host._peer_pos.get(peer, Vector3.INF)
+
+			if p != Vector3.INF and is_owner(a, str(host._peer_key[peer])) and Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() <= float(cfg.get("beg_m", 45.0)) and _pack_food(int(peer), str(a["sp"])) != 0:
+				a["beg_peer"] = int(peer)
+				break
+
+	if not a.has("beg_peer"):
+		return false
+
+	var to: Vector3 = host._peer_pos.get(int(a["beg_peer"]), a["pos"])
+	return _walk_to(a, Vector3(to.x, a["pos"].y, to.z), 2.0, dt, false) or _stand(a)
+
+
+# Its owner's foe (Attack my target, or one that hurt its owner under a defensive or aggressive posture): it runs at it and bites every
+# fight_hit_s. Gone, dead, or far from its owner, and it stops.
+func _fight_step(a: Dictionary, dt: float) -> bool:
+	var tid: int = int(a["attack_id"])
+	var foe: Dictionary = animals.animals.get(tid, {})
+	var owner: int = _peer_owner(a)
+	var op: Vector3 = host._peer_pos.get(owner, a["pos"])
+
+	if foe.is_empty() or float(foe.get("hp", 1.0)) <= 0.0 or Vector2(op.x - a["pos"].x, op.z - a["pos"].z).length() > float(cfg.get("fight_lost_m", 60.0)):
+		a.erase("attack_id")
+		return false
+
+	var reach: float = float(cfg.get("fight_reach_m", 2.0))
+
+	if _walk_to(a, foe["pos"], reach, dt, true):
+		return true
+
+	if Vector2(foe["pos"].x - a["pos"].x, foe["pos"].z - a["pos"].z).length() > reach + 0.5:
+		a.erase("attack_id")   # it cannot get to it (water, a wall): it gives up, no bite from afar
+		return false
+
+	a["state"] = animals.GRAZE
+	a["heading"] = atan2(foe["pos"].z - a["pos"].z, foe["pos"].x - a["pos"].x)
+	a["bite_s"] = float(a.get("bite_s", 0.0)) - dt
+
+	if float(a["bite_s"]) <= 0.0:
+		a["bite_s"] = float(cfg.get("fight_hit_s", 1.2))
+		var def: Dictionary = animals.species_def(str(a["sp"]))
+		animals.damage(tid, float(def.get("defend", {}).get("damage", cfg.get("fight_damage", 10.0))), -1, "bite")
+
+	return true
+
+
+func _walk_to(a: Dictionary, to: Vector3, near_m: float, dt: float, fast: bool) -> bool:
+	if Vector2(to.x - a["pos"].x, to.z - a["pos"].z).length() <= near_m:
+		return false
+
+	var def: Dictionary = animals.species_def(a["sp"])
+	var speed: float = maxf(float(def.get("lope_mps", 0.0)), float(def.get("walk_mps", 1.3)) * 2.5) if fast else float(def.get("walk_mps", 1.3))
+	animals.plan(a, to)
+	var s: Dictionary = animals.walk_step(a["pos"], to, speed, dt, animals.ground_height, animals.blocked, near_m, a["heading"], animals.crossing)
+
+	if not s["moved"]:
+		return false
+
+	a["pos"] = s["pos"]
+	a["heading"] = s["heading"]
+	a["state"] = animals.HOP
+	return true
+
+
+func _stand(a: Dictionary) -> bool:
+	a["state"] = animals.GRAZE
+	return true
+
+
+# An animal hurt `peer` (server_big_game _land): each tame one of theirs near, defensive or aggressive and not hungry, goes for it (Dave:
+# "defend me").
+func owner_hurt(peer: int, foe_id: int) -> void:
+	if animals == null or host == null:
+		return
+
+	var key: String = host.key_of(peer)
+	var p: Vector3 = host._peer_pos.get(peer, Vector3.INF)
+
+	for aid in animals.animals:
+		var a: Dictionary = animals.animals[aid]
+
+		if int(aid) == foe_id or not a.has("tame_bowl") or not is_owner(a, key) or hungry(a) or p == Vector3.INF:
+			continue
+
+		if posture_of(a) != "passive" and Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() <= float(cfg.get("defend_m", 40.0)):
+			a["attack_id"] = foe_id
+
+
+func posture_of(a: Dictionary) -> String:
+	if not a.has("tame_bowl"):
+		return "passive"
+
+	return str(state(int(a["tame_bowl"]))["tame"].get(str(a["sp"]), {}).get("posture", "passive"))
+
+
+# Aggressive and following: an aggressive wild animal within guard_m of its owner is gone for before it strikes (once a second, tick).
+func _guard(id: int) -> void:
+	for sp in kept.get(id, {}):
+		var a: Dictionary = animals.animals.get(int(kept[id][sp]), {})
+
+		if a.is_empty() or a.has("attack_id") or posture_of(a) != "aggressive" or not a.has("order_peer") or hungry(a):
+			continue
+
+		var p: Vector3 = host._peer_pos.get(int(a["order_peer"]), Vector3.INF)
+
+		if p == Vector3.INF:
+			continue
+
+		for oid in animals.animals:
+			var o: Dictionary = animals.animals[oid]
+
+			if str(o.get("temper", "")) == "aggressive" and wild(o) and Vector2(o["pos"].x - p.x, o["pos"].z - p.z).length() <= float(cfg.get("guard_m", 15.0)):
+				a["attack_id"] = int(oid)
+				break

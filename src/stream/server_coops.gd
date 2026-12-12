@@ -446,6 +446,7 @@ func catch_up(id: int) -> bool:
 			rec.erase("hungry_h")
 			changed = true
 			_fed_hour(st, gh)
+			_muck(st, box, gh)
 
 			if not (e[2] as Array).is_empty():
 				_grow_hour(id, st, box, [] if bool(p["coop"]) else e[2])
@@ -507,6 +508,29 @@ func _eat(st: Dictionary, box, kg: float, group: String = "seed") -> bool:
 
 	st["owed_kg"] = owed   # below 0: the last item taken covers part of the next hour
 	return true
+
+
+# One game hour's manure (QA #118): the fed animals leave coops.json manure.per_day Manure each a game day in the store, counted up in
+# st.muck (no dice); a full store takes no more.
+func _muck(st: Dictionary, box, h: Dictionary) -> void:
+	var row: Dictionary = cfg.get("manure", {})
+	var item: int = host.table.number_of(str(row.get("item", "")))
+
+	if item <= 0:
+		return
+
+	var head_count: int = 0
+
+	for k in h:
+		head_count += int(h[k])
+
+	var due: float = float(st.get("muck", 0.0)) + float(head_count) * float(row.get("per_day", 0.0)) / 24.0
+
+	while due >= 1.0:
+		due -= 1.0
+		box.add(item, 1)
+
+	st["muck"] = due
 
 
 # One game hour's laying in a fed coop: each bird of a laying kind (coops.json lay: its egg and eggs a game day) may lay one into the store.

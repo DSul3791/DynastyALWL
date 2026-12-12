@@ -74,6 +74,7 @@ const MapCodec := preload("res://src/shared/map_codec.gd")
 const IdentityScript := preload("res://src/stream/identity_provider.gd")
 const AdminScript := preload("res://src/stream/server_admin.gd")
 const DialogueScript := preload("res://src/stream/server_dialogue.gd")
+const TalkersScript := preload("res://src/stream/server_talkers.gd")
 const TradeScript := preload("res://src/stream/server_trade.gd")
 const StoreScript := preload("res://src/stream/server_block_store.gd")
 const WorldSettingsScript := preload("res://src/worldgen/settings/world_settings.gd")
@@ -154,6 +155,7 @@ var fish_signs                         # ServerFishSigns: fish jumps and shadows
 var tribes                             # ServerTribes: goblin tribes (data/creatures/goblin_tribes.json): standing, keeping off, anger
 var admin                              # ServerAdmin: who may place markers and NPCs
 var dialogue                           # ServerDialogue: talking to NPCs
+var talkers                            # ServerTalkers: the dragons that look at you, greet you, talk and scold
 var ruins                              # ServerRuins: seeded ruins and their night ghosts (docs/design/RUIN_GHOSTS.md)
 var trade                              # ServerTrade: shops (coins)
 var _npc_sent_ms: Dictionary = {}
@@ -171,6 +173,7 @@ var _rain_hours_hour: int = -1
 var _blood_sent: Dictionary = {}       # peer -> hash of the blood trail last sent
 var _burrows_sent: Dictionary = {}     # peer -> hash of the burrow spots last sent
 var _trap_marks_sent: Dictionary = {}  # peer -> hash of the trap marks last sent for its Map
+var _tags_sent: Dictionary = {}  # peer -> hash of the bait-taming tags last sent (protocol 176)
 var _pins_sent: Dictionary = {}  # peer -> server_map.gd pins_sig of the map marks last sent (protocol 173)
 var _nests_sent: Dictionary = {}       # peer -> hash of the nest spots last sent
 var _holes_sent: Dictionary = {}       # peer -> hash of the ice holes last sent (protocol 97)
@@ -943,6 +946,11 @@ func _ready() -> void:
 	map_knowledge.in_cave = _in_cave
 	map_knowledge.landmarks_near = _map_landmarks
 	map_knowledge.setup(store_dir)
+	net.animal_acted.connect(func(peer_id: int, kind: int, id: int, text: String) -> void:
+		var said: String = items.taming.name_animal(peer_id, id, text) if kind == NetScript.ANIMAL_NAME else items.taming.act(peer_id, {NetScript.ANIMAL_ORDER: "order", NetScript.ANIMAL_POSTURE: "posture", NetScript.ANIMAL_FEED: "feed", NetScript.ANIMAL_ATTACK: "attack", NetScript.ANIMAL_HITCH: "hitch", NetScript.ANIMAL_SKID: "skid"}.get(kind, ""), id, text)
+
+		if said != "":
+			items._say(peer_id, said))   # bait taming: naming and commanding a tame animal (protocols 176, 177)
 	net.map_pin_acted.connect(func(peer_id: int, kind: int, id: int, x: float, z: float, text: String) -> void: map_knowledge.pin_act(peer_id, kind, id, x, z, text))   # the player's own map marks (protocol 173)
 	items.map_look = func(peer, at): map_knowledge.look_now(peer, at)
 	items.fish_caught = func(peer, at): map_knowledge.note_catch(peer, at)
@@ -1031,6 +1039,7 @@ func _ready() -> void:
 	items.nests_near = func(point, reach): return animals.nests_near(point, reach)
 	items.animals_near = func(point, radius): return animals.list_near(point, radius)
 	items.animal_snare = func(id): return animals.snare(id)
+	items.animal_lure = func(id, point): return animals.lure_to(id, point)
 	items.animal_hold = func(id, at, c): return animals.hold(id, at, c)
 	items.animal_clear = func(id, at, half): return animals.stumble_out(id, at, half)
 	items.animal_put = func(sp, at): return animals.spawn(sp, at.x, at.z, true)
@@ -1142,6 +1151,12 @@ func _ready() -> void:
 	items.taming.animals = animals   # Food bowls (Dave 2 Dec 2026): taming by feeding
 	items.taming.ground_ready = func(x, z): return generator.tile_cached(x, z)
 	animals.taming = items.taming
+	talkers = TalkersScript.new()   # the dragons that talk (R-CREATURE-DRAGON-TALK)
+	talkers.npcs = npcs
+	talkers.dialogue = dialogue
+	talkers.peer_positions = func(): return items._peer_pos
+	talkers.setup(animals.cfg.get("species", {}))
+	animals.talkers = talkers
 	TreeTrunks.warm()   # the trunk collider table (_cached_trees), read once at start
 	bandits.trees_at = func(camp_at: Vector2, camp_reach: float) -> Variant:   # the trunks round a camp fire, null until every chunk under it is made (no flora is made for it)
 		var made: float = camp_reach + TreeTrunks.widest_m()   # a wide trunk (everember) is listed from its root, up to widest_m beyond the camp
@@ -1955,6 +1970,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_blood_sent.erase(peer_id)
 	_burrows_sent.erase(peer_id)
 	_trap_marks_sent.erase(peer_id)
+	_tags_sent.erase(peer_id)
 	_pins_sent.erase(peer_id)
 	players.forget(peer_id)
 	cues.forget(peer_id)
@@ -1966,6 +1982,8 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_holes_sent.erase(peer_id)
 	_far_fires_sent.erase(peer_id)
 	dialogue.peer_left(peer_id)
+	if talkers != null:
+		talkers.peer_left(peer_id)
 	items.peer_left(peer_id)
 
 	if _link != null:
@@ -3739,6 +3757,13 @@ func _send_npcs(delta: float) -> void:
 		if not _trap_marks_sent.has(peer) or int(_trap_marks_sent[peer]) != marks_sig:
 			_trap_marks_sent[peer] = marks_sig
 			net.trap_marks.rpc_id(peer, items.trap_marks(peer))
+
+		var tags: Array = items.taming.tags_for(peer, at)   # animals near being won at a Food bowl, or tame from one (protocol 176): sent when they change
+		var tags_sig: int = hash(tags)
+
+		if int(_tags_sent.get(peer, 0)) != tags_sig:
+			_tags_sent[peer] = tags_sig
+			net.animal_tags.rpc_id(peer, tags)
 
 		var pins_sig: int = map_knowledge.pins_sig(peer)   # the player's own map marks (protocol 173): sent on joining and when they change
 

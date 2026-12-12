@@ -55,6 +55,7 @@ const CoverScript := preload("res://src/shared/cover.gd")
 const KeyBindings := preload("res://src/client/key_bindings.gd")
 const FarmRules := preload("res://src/shared/farm_rules.gd")   # what E does on a tilled bed or garden plot (WP-R1B)
 const CropLook := preload("res://src/client/crop_look.gd")   # the stage looks of a bed's crop
+const YOUNG_BUSH_SCALE := 0.5   # Dave 11 Dec 2026: a blueberry's first summer, "about half size" (R-FARM-BLUEBERRY)
 const TrackLook := preload("res://src/client/track_look.gd")   # boot prints to a bandit camp's pit
 const KEY_FILE := "user://player_key.txt"
 const STUCK_ARROW_BACK_M := 0.22         # an arrow stuck in a tree: its middle this far (model metres) back from the hit along its flight, the point just in the bark
@@ -90,6 +91,7 @@ const JournalScript := preload("res://src/client/ui/goals/journal_view.gd")     
 const InventoryFrameScript := preload("res://src/client/ui/inventory/inventory_frame.gd")   # the redesign's three panels (step 3a)
 const YouColumnScript := preload("res://src/client/ui/inventory/you_column.gd")             # the worn wells (R-HUD-INVENTORY-WORN)
 const ArtKit := preload("res://src/client/ui/art_kit.gd")
+const UiScale := preload("res://src/client/ui/ui_scale.gd")
 var _recipe_part: RecipeListScript             # the Make column: search, tabs, recipes, the chosen recipe and Craft
 var _pack_part: PackGridScript                 # the pack column: weight, sort, the slot grid and the action row
 var _container_part: ContainerPanelScript      # the container screen: a chest's or a fire's store, in the Craft column under its Chest tab
@@ -813,6 +815,7 @@ var _hold_next_msec: int = 0
 
 
 func _register_builtin_interactables() -> void:
+	register_interactable("saw_trunk", 9, _probe_saw_trunk)
 	register_interactable("pickup", 10, _probe_pickup)
 	register_interactable("fire", 20, _probe_fire)
 	register_interactable("structure", 30, _probe_structure)
@@ -874,6 +877,20 @@ func _probe_pickup() -> Dictionary:
 			gather_event.call()
 
 		net.inventory_action.rpc_id(1, Net.ACT_PICKUP, id, 0, 0, Vector3.ZERO)}
+
+
+# A saw in hand at a Felled trunk (QA #106, R-ANIMAL-LOG-SKID): E saws an 8 ft log off its nearest end, held E a 12 ft one.
+func _probe_saw_trunk() -> Dictionary:
+	var slot: int = int(held_slot_now.call()) if held_slot_now.is_valid() else -1
+	var id: int = _reticle_item()
+
+	if id == 0 or not _world[id].has("trunk_m") or slot < 0 or inventory == null or str(table.entry(table.id_of(inventory.numbers[slot])).get("tool_class", "")) != "saw":
+		return {}
+
+	var spot: Vector3 = item_spot(id, _player_position.call())
+	return {"kind": "saw_trunk", "id": id, "point": spot, "prompt": "Press E to saw off an 8 ft log (hold E for 12 ft)", "quiet": not aimed_at(spot),
+		"tap": func(): net.inventory_action.rpc_id(1, Net.ACT_PICKUP, id, 0, 8, Vector3.ZERO),
+		"hold": func(): net.inventory_action.rpc_id(1, Net.ACT_PICKUP, id, 0, 12, Vector3.ZERO)}
 
 
 # Dave 2026-10-22: the pick text shows only for something you are looking straight at, within interact.json prompt_reach_m. E still
@@ -1020,7 +1037,12 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 		for id in _world:
 			var entry: Dictionary = _world[id]
 
-			if (entry.get("log", false) or entry.get("log_pile", false)) and not _falling.has(id) and Vector2(entry["pos"].x - feet.x, entry["pos"].z - feet.z).length() <= PUSH_NEAR_M + 2.0:
+			if not (entry.get("log", false) or entry.get("log_pile", false)) or _falling.has(id):
+				continue
+
+			var spot: Vector3 = item_spot(id, feet)
+
+			if Vector2(spot.x - feet.x, spot.z - feet.z).length() <= PUSH_NEAR_M + 2.0:
 				_logs_near.append(id)
 
 	var out: Vector3 = Vector3.ZERO
@@ -1038,7 +1060,7 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 		if entry.get("log_pile", false):   # a log pile does not move: its bottom row stops the walker, who can climb onto it
 			var along: Vector3 = (node.basis * Vector3.RIGHT).normalized()
 
-			for i in range(mini(int(entry["count"]), LogPile.ROW)):
+			for i in LogPile.ground_slots(int(entry["count"])):
 				var pile_touch: Dictionary = LyingLogs.walker_touch(feet + out, p_r, p_h, node.position + node.basis * LogPile.slot(i, r), along, LyingLogs.LOG_HALF_M, r)
 
 				if not pile_touch.is_empty():
@@ -1536,7 +1558,7 @@ func _bed_tap(id: int, plan: Dictionary) -> void:
 # A bed's crop and stage from its world row (server_items.crop_row_extra): kept on the record for the E prompt, with its stage look (CropLook: the wild plant's own model
 # where flora.json has one, else a PLACEHOLDER) hung on the bed's node; swapped when the stage changes and dropped when the crop is gone (harvest, frost). A look made while the
 # flora models were still being built is a placeholder for now: the bed waits in _crop_looks_waiting and is drawn again once they are (_redo_crop_looks).
-var crop_model: Callable = Callable()        # (crop id, share of height, spots) -> Node3D or null: FloraView.crop_model, set by the client; unset (tests) gives placeholders
+var crop_model: Callable = Callable()        # (crop id, share of height, spots, ripe: the last stage; a garden bush shows berries only then) -> Node3D or null: FloraView.crop_model, set by the client; unset (tests) gives placeholders
 var crop_models_ready: Callable = Callable()  # () -> true once every wild plant's model is built (FloraView.models_ready)
 var _crop_looks_waiting: Dictionary = {}     # bed world id -> true: drawn with a placeholder while the flora models were not all built
 var _crop_looks_msec: int = 0
@@ -1552,7 +1574,9 @@ func _note_crop(id: int, row: Array, again: bool = false) -> void:
 	if not again:
 		rec["moist"] = int(extra.get("moist", -1))   # the soil's moisture for the E prompt (FarmRules.soil_words); a redrawn look's row may be older
 
-	if not again and str(rec.get("crop", "")) == crop and int(rec.get("stage", -1)) == stage and str(rec.get("cells", [])) == str(cells):
+	var young: bool = int(extra.get("young", 0)) == 1   # a first-summer bush (R-FARM-BLUEBERRY): drawn half size
+
+	if not again and str(rec.get("crop", "")) == crop and int(rec.get("stage", -1)) == stage and str(rec.get("cells", [])) == str(cells) and bool(rec.get("young", false)) == young:
 		return
 
 	if is_instance_valid(rec.get("crop_node")):
@@ -1561,6 +1585,7 @@ func _note_crop(id: int, row: Array, again: bool = false) -> void:
 	rec["crop"] = crop
 	rec["stage"] = stage
 	rec["cells"] = cells
+	rec["young"] = young
 	rec["crop_node"] = null
 	rec["crop_row"] = row
 	_crop_looks_waiting.erase(id)
@@ -1574,15 +1599,20 @@ func _note_crop(id: int, row: Array, again: bool = false) -> void:
 
 		for k in mini(cells.size(), spots.size()):
 			if str(cells[k][0]) != "":
-				var one: Node3D = CropLook.build(str(cells[k][0]), int(cells[k][1]), 1.0, crop_model)
+				var one: Node3D = CropLook.build(str(cells[k][0]), int(cells[k][1]), 1.0, crop_model, FarmRules.dots_per_side(crop_table().get(str(cells[k][0]), {})))
 				one.position = Vector3(spots[k].x, float(bed_def.get("soil_y", 0.0)), spots[k].y)
+
+				if (cells[k] as Array).size() > 2 and int(cells[k][2]) == 1:
+					one.scale = Vector3.ONE * YOUNG_BUSH_SCALE   # a first-summer bush (R-FARM-BLUEBERRY)
 				holder.add_child(one)
 				looks.append(one)
 
 		(rec["node"] as Node3D).add_child(holder)
 		rec["crop_node"] = holder
 	elif crop != "":
-		var look: Node3D = CropLook.build(crop, stage, minf(float(bed_def.get("footprint_x", 1.0)), float(bed_def.get("footprint_z", bed_def.get("footprint_x", 1.0)))), crop_model)
+		var side: float = minf(float(bed_def.get("footprint_x", 1.0)), float(bed_def.get("footprint_z", bed_def.get("footprint_x", 1.0))))
+		var look: Node3D = CropLook.build(crop, stage, side, crop_model, FarmRules.dots_per_side(crop_table().get(crop, {})) if side >= 0.95 else 1)   # a pot holds one
+		look.scale = Vector3.ONE * (YOUNG_BUSH_SCALE if young else 1.0)   # a first-summer bush is half size (R-FARM-BLUEBERRY)
 		look.position.y = float(bed_def.get("soil_y", 0.0))   # a planter's soil is raised (structures.json soil_y); a bed or plot grows from the ground
 		(rec["node"] as Node3D).add_child(look)
 		rec["crop_node"] = look
@@ -2229,9 +2259,11 @@ func _reticle_item() -> int:
 	var points: Array = []
 
 	for id in _world:
-		if _world[id]["state"] == 0 and here.distance_to(_world[id]["pos"]) <= PIECE_REACH_M and in_view(_world[id]["pos"]):
+		var spot: Vector3 = item_spot(id, here) if _world[id]["state"] == 0 else Vector3.ZERO
+
+		if _world[id]["state"] == 0 and here.distance_to(spot) <= PIECE_REACH_M and in_view(spot):
 			ids.append(id)
-			points.append(_world[id]["pos"])
+			points.append(spot)
 
 	var aimed: int = reticle_index(points)
 	return ids[aimed] if aimed >= 0 else int(_nearest(true)[0])
@@ -2267,16 +2299,37 @@ func _nearest(view_only: bool = false) -> Array:
 	var best_d: float = Interact.reach_m()
 
 	for id in _world:
-		if _world[id]["state"] != 0 or (view_only and not in_view(_world[id]["pos"])):
+		if _world[id]["state"] != 0:
 			continue
 
-		var d: float = here.distance_to(_world[id]["pos"])
+		var spot: Vector3 = item_spot(id, here)
+
+		if view_only and not in_view(spot):
+			continue
+
+		var d: float = here.distance_to(spot)
 
 		if d <= best_d:
 			best_d = d
 			best = [id, _world[id]["number"], _world[id]["count"]]
 
 	return best
+
+
+# Where a loose item is reached and aimed at from `here`: a log pile's nearest point along its run (LogPile.nearest; Dave 10 Dec 2026: E
+# "no matter where I press e on the pile"), anything else its own spot.
+func item_spot(id: int, here: Vector3) -> Vector3:
+	var entry: Dictionary = _world[id]
+
+	if entry.has("trunk_m"):   # a Felled trunk: the point of its length nearest `here`
+		var along: Vector3 = Basis(Vector3.UP, float(entry.get("trunk_yaw", 0.0))) * Vector3.RIGHT
+		var half: float = float(entry["trunk_m"]) * 0.5
+		return entry["pos"] + along * clampf((here - (entry["pos"] as Vector3)).dot(along), -half, half)
+
+	if not entry.get("log_pile", false):
+		return entry["pos"]
+
+	return LogPile.nearest(entry["pos"], float(entry.get("pile_yaw", 0.0)), int(entry["count"]), LyingLogs.LOG_R * float(entry.get("girth", 1.0)), here)
 
 
 # The nearest carcass within 3 m of a point (the knife works it), or 0.
@@ -2362,7 +2415,7 @@ func has_tool_class(tool_class: String) -> bool:
 	return false
 
 
-func _on_notice(text: String) -> void:
+func _on_notice(text: String, ms: int = 4000) -> void:   # ms: how long it stays (Shift+F12 asks 5 s)
 	if notice_event.is_valid():
 		notice_event.call(text)
 
@@ -2374,7 +2427,7 @@ func _on_notice(text: String) -> void:
 
 	if _site_list != null:
 		_site_list.visible = false
-	_notice_until_msec = Time.get_ticks_msec() + 4000
+	_notice_until_msec = Time.get_ticks_msec() + ms
 
 
 # Trunks are solid, but only the ones near the player keep a collider (cost cap).
@@ -3422,6 +3475,12 @@ var _open_asked_msec: int = -100000
 var _craft_first: bool = false   # the window being asked for is a station's: it opens on the Craft tab, its store one tab away
 
 
+# A sawmill working a craft (the row's "saw", server_items _smithy_burn): its piece's meta "saw" sets its saw and log moving (MillMotion).
+func _note_saw(id: int, row: Array) -> void:
+	if _world[id].get("node") is Node3D and (_world[id]["node"] as Node3D).has_node("MillMotion"):
+		(_world[id]["node"] as Node3D).set_meta("saw", row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and bool(row[5].get("saw", false)))
+
+
 # A station store's row (master s2.5): its fill (server_items._store_fill) and, for a Kiln, whether it burns; kept when the row is sent again.
 # A smelter's row also says who works its bellows (server_smelter.bellows_peer: 2 this player, 1 another, absent nobody): while they are
 # worked its fire burns brighter, its smoke puffs and the bellows blow with each stroke, for everyone near (Dave 21 Nov 2026).
@@ -3449,6 +3508,11 @@ func _bellows_blew(at: Vector3) -> void:
 func _fill_note(id: int) -> String:
 	if not _world.has(id) or not _world[id].has("fill"):
 		return ""
+
+	var units: int = int(_structure_by_state(int(_world[id]["state"])).get("max_units", 0))
+
+	if units > 0:   # the Log sleigh's fill is the logs on it (QA #127)
+		return " (%d of %d)" % [clampi(int(_world[id]["fill"]), 0, units), units]
 
 	return " (%s)" % ["empty", "a quarter full", "half full", "three quarters full", "full"][clampi(int(_world[id]["fill"]), 0, 4)]
 
@@ -3675,6 +3739,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				_note_catch(id, row[5], state)   # a trap that caught or was emptied, a catch cut with the knife: re-sent with the same state
 
 			var pipe_moved: bool = row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("len") and (absf(float(row[5]["len"]) - float(_world[id].get("len", 0.0))) > 0.001 or (row[3] as Vector3).distance_to(_world[id]["pos"]) > 0.001)   # a run split by a junction: drawn again
+			pipe_moved = pipe_moved or (row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("trunk_m") and absf(float(row[5]["trunk_m"]) - float(_world[id].get("trunk_m", 0.0))) > 0.001)   # a Felled trunk sawn shorter: drawn again
 
 			if _world[id]["state"] == state and not pipe_moved:
 				if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("burn"):
@@ -3692,6 +3757,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				smelter_lit_changed = smelter_lit_changed or (row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("done") and bool(row[5]["done"]) != bool(_world[id].get("mine_done", false)))
 				_note_platter(id, row, state)
 				_note_store(id, row)
+				_note_saw(id, row)
 				_note_crop(id, row)
 				_note_bin(id, row, state)
 				_note_load(id, state)
@@ -3778,6 +3844,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				_world[id]["wheel"] = int(row[5]["wheel"])   # a sawmill's water wheel share in percent (server_items.wheel_percent)
 
 			_note_store(id, row)
+			_note_saw(id, row)
 
 			_note_platter(id, row, state)
 			_note_crop(id, row)
@@ -3827,6 +3894,10 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				var girth: float = float(row[5]["girth"])
 				node.scale = Vector3(node.scale.x, node.scale.y * girth, node.scale.z * girth)
 
+			if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("trunk_m"):   # a Felled trunk (QA #106): its species log, drawn its whole length
+				box.mesh = _mesh_for(int(row[5].get("of", row[1])))
+				node.scale.x *= float(row[5]["trunk_m"]) / (LyingLogs.LOG_HALF_M * 2.0)
+
 			if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("tilt"):   # an arrow stuck in a tree (Dave 10 Nov 2026)
 				node.rotation = Vector3(0.0, float(row[5].get("rot_y", 0.0)), float(row[5]["tilt"]))
 				node.position = row[3] - Basis.from_euler(node.rotation).x * STUCK_ARROW_BACK_M * node.scale.x   # the model lies along x, its point at +x
@@ -3856,6 +3927,11 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		_root.add_child(node)
 		_world[id] = {"node": node, "number": row[1], "count": row[2], "pos": row[3], "state": state, "light": light}
 		_note_first_shown(int(row[1]), state)
+
+		if state == 0 and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("trunk_m"):
+			_world[id]["trunk_m"] = float(row[5]["trunk_m"])   # a Felled trunk: item_spot finds the nearest point of it, a saw cut draws it again
+			_world[id]["trunk_yaw"] = float(row[5].get("rot_y", 0.0))
+			_world[id]["girth"] = float(row[5].get("girth", 1.0))
 
 		if natural:
 			_world[id]["natural"] = true   # dressed by _dress_natural: _snap_loose keeps its own height over the ground
@@ -3952,7 +4028,7 @@ func _snap_loose(id: int, tries: int = SNAP_TRIES) -> void:
 	var node: Node3D = entry["node"]
 
 	if not entry.has("snap_dy"):   # how far over (or, a stone part sunk in the soil, under) its point it was drawn when it came: kept on the drawn ground
-		entry["snap_dy"] = 0.02 if on_fire else (node.position.y - at.y if entry.has("natural") else 0.12)
+		entry["snap_dy"] = 0.02 if on_fire else (node.position.y - at.y if entry.has("natural") else (LyingLogs.LOG_R * float(entry.get("girth", 1.0)) if entry.has("trunk_m") else 0.12))   # a Felled trunk lies on the ground, its axis a radius up
 
 	node.position = Vector3(at.x, ground + float(entry["snap_dy"]), at.z)   # a natural stone or stick lay 12 cm over the ground here, its sink lost (QA #28)
 
@@ -7361,7 +7437,7 @@ static func warm_pickups() -> void:
 			var path: String = PICKUP_DIR + file + ".glb"
 
 			if ResourceLoader.exists(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-				ResourceLoader.load_threaded_request(path, "", true)
+				ResourceLoader.load_threaded_request(path, "", false)   # one loader task per file (the 6 Dec join hang: many sub-threaded loads at once)
 
 
 # A pickup file: the loader thread's, when warm_pickups started it (waiting only if it is still loading), else read here.
@@ -7485,6 +7561,7 @@ var text_scale: float = 0.85           # crafting and inventory text size (Esc >
 # Resizes the crafting and inventory screen's text: the panel is rebuilt at the new size.
 func set_text_scale(scale: float) -> void:
 	text_scale = scale
+	UiScale.set_text(scale)   # every other screen's text follows too (R-UI-SCALE)
 
 	# The window is rebuilt at the new size, an open container's column with it.
 	if _chest_panel != null:
@@ -7968,6 +8045,7 @@ func _on_comfort(tenths: int, target: int, trend: int, tip: String = "") -> void
 
 	if comfort_badge == null:
 		comfort_badge = ComfortBadgeScript.new()
+		comfort_badge.set_meta(&"ui_anchor", Vector2(960.0, 1080.0))   # grows with the hotbar, as one group about the canvas's bottom middle (ui_scale.gd)
 		_layer.add_child(comfort_badge)
 
 		if status_strip != null and is_instance_valid(status_strip):   # one symbol in the status strip's row (Dave: the symbols in a row)
@@ -7991,11 +8069,13 @@ func _setup_goals() -> void:
 	net.goal_done_received.connect(goal_book.on_done)
 	net.goal_progress_received.connect(goal_book.on_progress)
 	goals_hud = GoalsHudScript.new()
+	goals_hud.set_meta(&"ui_own_text", true)   # sizes its own text by the text size (ui_scale.gd)
 	_layer.add_child(goals_hud)
 	goals_hud.setup(self, goal_book)
 	var top: CanvasLayer = CanvasLayer.new()
 	top.name = "GoalPlacardLayer"
 	top.layer = _layer.layer + 5
+	top.set_meta(&"ui_own_text", true)   # sizes its own text by the text size (ui_scale.gd)
 	_layer.add_child(top)
 	goal_placard = GoalPlacardScript.new()
 	top.add_child(goal_placard)
@@ -8109,6 +8189,7 @@ func _build_panel() -> void:
 	_craft_root = _recipe_part.build(_queue_part.root)
 	_craft_root.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_frame.craft_column.add_child(_craft_root)
+	_panel.set_meta(&"ui_own_text", true)   # sizes its own text by the text size (ui_scale.gd)
 	_layer.add_child(_panel)
 
 	# The hotbar strip stays on top of the window's backdrop, in its place, so it can be read and dropped on with the window up (section 9).
@@ -8372,7 +8453,8 @@ func _item_label(number: int) -> String:
 # An item's name with its enhancements ("Tempered Steel - Axe +2"; master s2.9 item 5: the name shows the instance's actual enhancements).
 func inst_label(number: int, item_inst: Dictionary) -> String:
 	var craft: int = int(item_inst.get("craft", 0))
-	return ("Tempered " if int(item_inst.get("temper", 0)) == 1 else "") + _item_label(number) + (" +%d" % craft if craft > 0 else "")
+	var qual: int = int(item_inst.get("qual", 0))   # R-ITEM-CRAFT-QUALITY: shown in percent
+	return ("Tempered " if int(item_inst.get("temper", 0)) == 1 else "") + _item_label(number) + (" +%d" % craft if craft > 0 else "") + (" %+d%%" % qual if qual != 0 else "")
 
 
 # The instance lines of a tooltip: the edge's sharpness, and each filled magical slot; empty slots stay hidden (master s2.9 item 1).

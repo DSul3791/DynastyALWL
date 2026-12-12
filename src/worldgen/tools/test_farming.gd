@@ -14,6 +14,7 @@ const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const PlotWater := preload("res://src/shared/plot_water.gd")
+const FarmRules := preload("res://src/shared/farm_rules.gd")
 const Gather := preload("res://src/shared/gather_rules.gd")
 
 var failures: int = 0
@@ -626,7 +627,7 @@ func _garden_till_checks() -> void:
 	var stones_before: int = inv.count_of(items.table.number_of("stone"))
 	items._last_dig.clear()
 	check(items.till_garden(1, inv, Vector3(40.3, 10.0, 40.7), hoe, 0, 303) and items._garden_jobs.has(1) and int(verdicts[-1][3]) == 2, "a 3 by 3 garden on a gentle slope is taken on in one click (%s)" % str(notes))
-	check(not items._items.has(920030) and inv.count_of(items.table.number_of("stone")) == stones_before + 1, "the small rock on the garden is picked up on the click")
+	check(items._items.has(920030) and inv.count_of(items.table.number_of("stone")) == stones_before, "the small rock on the garden is left lying there, to pick up (Dave 10 Dec 2026)")
 	items._last_dig.clear()
 	check(not items.till_garden(1, inv, Vector3(40.3, 10.0, 40.7), hoe, 0, 303), "one garden at a time")
 	items.report_position(1, Vector3(90.0, 10.0, 40.0))   # walking off does not stop it: the area was checked when it was taken on
@@ -639,6 +640,7 @@ func _garden_till_checks() -> void:
 
 	var beds: Array = items._items.keys().filter(func(k): return items._items[k].has("struct") and str(items._items[k]["struct"]["kind"]) == "tilled_bed" and Vector2(items._items[k]["pos"].x - 40.5, items._items[k]["pos"].z - 40.5).length() < 1.6)
 	check(not items._garden_jobs.has(1) and beds.size() == 9 and notes.has("The garden is ready: 9 beds tilled."), "the garden is levelled and its 9 beds tilled in %d steps, the player gone (%s)" % [steps, str(notes)])
+	items._items.erase(920030)
 	check(made_edits.any(func(op): return int(op[0]) == 0) and made_edits.any(func(op): return int(op[0]) == 1) and inv.count_of(items.table.number_of("soil")) == 0, "the high side is cut and the low side filled, with no soil")
 	# A better hoe tills a garden in fewer steps (tier consistency, 23 Nov 2026: items.json till_speed times each step's edits and beds): the same
 	# 3 by 3 garden on the same slope, 30 m south, with an Iron - Hoe in the same hand slot.
@@ -743,14 +745,18 @@ func _garden_till_checks() -> void:
 
 	# A tree or a large rock on the garden: refused.
 	items.trunks_near = func(_p, _r): return [[Vector3(80.5, 10.0, 40.5), 0.3, 12.0]]
+	var thoughts: Array = []
+	items.send_thought = func(_p, _id, text, _kind): thoughts.append(text)
 	items._last_dig.clear()
 	notes.clear()
 	check(not items.till_garden(1, inv, Vector3(80.5, 10.0, 40.5), hoe, 0, 303) and made_edits.is_empty() and notes.any(func(n): return str(n).begins_with("A tree is in the way")), "a tree on the garden refuses it (%s)" % str(notes))
+	check(thoughts.any(func(t): return str(t).begins_with("A tree is in the way")), "the inner voice says why too (Dave 10 Dec 2026) (%s)" % str(thoughts))
+	items.send_thought = Callable()
 	items.trunks_near = Callable()
 	items._items[920022] = {"number": 0, "count": 40, "pos": Vector3(81.5, 10.0, 41.5), "left": 1.0e9, "scatter": 777002, "boulder": {"radius": 0.6, "yaw": 0.0, "total": 40}}
-	items._last_dig.clear()
-	notes.clear()
-	check(not items.till_garden(1, inv, Vector3(80.5, 10.0, 40.5), hoe, 0, 303) and made_edits.is_empty() and notes.any(func(n): return str(n).begins_with("A large rock is in the way")), "a large rock on the garden refuses it (%s)" % str(notes))
+	items._hoe_check_ms.clear()
+	verdicts.clear()
+	check(not items.till_garden(1, inv, Vector3(80.5, 10.0, 40.5), hoe, 0, 10000303) and made_edits.is_empty() and not verdicts.is_empty() and int(verdicts[-1][3]) == 1, "a large rock does not stop a garden: it is left lying on it (Dave 10 Dec 2026) (%s)" % str(verdicts))
 	items._items.erase(920022)
 
 	# Till Soil 2m: a 2 by 2 patch levelled to its average and tilled, no blend, no countdown.
@@ -804,12 +810,66 @@ func _garden_till_checks() -> void:
 		items._crops.erase(items._bed_key(items._items[k]["pos"]))
 		items._items.erase(k)
 
+	_big_garden_checks(made_edits, verdicts)
 	items.ground_height = func(_x, _z): return 10.0
 	items.dig_ground = Callable()
 	items.fill_ground = Callable()
 	items.edits_near = Callable()
 	items.send_hoe_verdict = Callable()
 	items.report_position(1, Vector3(0.0, 10.0, 0.0))
+
+
+# Dave 10 Dec 2026: the hoe grid grows to 100 by 100; a garden over 10 m a side is tilled in 10 m blocks, each a crop to the square metre.
+func _big_garden_checks(made_edits: Array, _verdicts: Array) -> void:
+	var inv = items.inventory_of(1)
+	var hoe: int = HeldTool.slot_of(items, "hoe")
+	check(FarmRules.side_step(10, 1) == 20 and FarmRules.side_step(20, -1) == 10 and FarmRules.side_step(100, 1) == 100 and FarmRules.side_step(1, -1) == 1 and FarmRules.side_step(7, 1) == 8, "grid sides go 1 to 10 a metre at a time, then 20 to 100 ten at a time")
+	check(FarmRules.side_code(7) == 7 and FarmRules.side_of(FarmRules.side_code(100)) == 100 and FarmRules.side_code(100) < 100 and FarmRules.garden_sides(7, 30) == Vector2i(10, 30) and FarmRules.garden_sides(4, 6) == Vector2i(4, 6), "a side is sent in two digits; a garden over 10 m is whole 10 m blocks")
+	var cell: Variant = FarmRules.cell_of_plot(10, Vector2(5.0, 5.0), 0.0, Vector2(0.2, 9.7))
+	check(cell is Vector2 and (cell as Vector2).is_equal_approx(Vector2(0.5, 9.5)) and FarmRules.cell_of_plot(10, Vector2(5.0, 5.0), 0.0, Vector2(10.6, 5.0)) == null, "a point falls on its square metre of a 10 m block, none off it")
+	items.ground_height = func(_x, _z): return 10.0
+	made_edits.clear()
+	items._garden_ready_ms.clear()
+	items._garden_jobs.clear()
+	items._items[920040] = {"number": items.table.number_of("tilled_bed"), "count": 1, "pos": Vector3(302.5, 10.02, 302.5), "left": 1.0e9, "struct": {"kind": "tilled_bed", "yaw": 0.0}}   # an older bed in one block
+	items.report_position(1, Vector3(291.0, 10.0, 291.0))
+	items._last_dig.clear()
+	var code: int = FarmRules.side_code(20) * 100 + FarmRules.side_code(20)
+	check(items.till_garden(1, inv, Vector3(300.0, 10.0, 300.0), hoe, 0, code) and items._garden_jobs.has(1) and (items._garden_jobs[1]["blocks"] as Array).size() == 4, "a 20 by 20 garden is taken on as 4 blocks")
+	var steps: int = 0
+
+	while items._garden_jobs.has(1) and steps < 400:
+		items._garden_jobs[1]["next_ms"] = 0
+		items._garden_jobs_tick()
+		steps += 1
+
+	var blocks: Array = items._items.keys().filter(func(k): return items._items[k].has("struct") and str(items._items[k]["struct"]["kind"]) == "tilled_block")
+	var beds: Array = items._items.keys().filter(func(k): return items._items[k].has("struct") and str(items._items[k]["struct"]["kind"]) == "tilled_bed" and Vector2(items._items[k]["pos"].x - 300.0, items._items[k]["pos"].z - 300.0).length() < 15.0)
+	check(not items._garden_jobs.has(1) and blocks.size() == 3 and beds.size() == 100, "3 blocks tilled; the block with an older bed in it is tilled as 1 m beds (%d blocks, %d beds, %d steps)" % [blocks.size(), beds.size(), steps])
+	check(blocks.all(func(k): return FarmRules.bed_side(items._structures["tilled_block"]) == 10 and items._bed_cells(items._items[k]).size() == 100), "each block holds 100 square metres, a crop each")
+	var seed_n: int = items.table.number_of("wheat_seeds")
+	var was_season: String = season[0]
+	season[0] = "spring"
+	give("wheat_seeds", pinch_of("wheat_seeds") * 2)
+	items.report_position(1, Vector3(292.0, 10.0, 292.0))
+	items._hoe_check_ms.clear()
+	items._last_dig.clear()
+	check(items.plant_grid(1, inv, hoe, seed_n, 201, Vector3(291.0, 10.0, 290.5)) == 2, "seeds sow into a block's square metres")
+	var sown: int = 0
+
+	for k in blocks:
+		for c in items._bed_cells(items._items[k]):
+			if items._crops.has(items._bed_key(c)):
+				sown += 1
+				items._crops.erase(items._bed_key(c))
+
+	check(sown == 2, "two square metres of the block have wheat (%d)" % sown)
+	season[0] = was_season
+
+	for k in blocks + beds:
+		items._items.erase(k)
+
+	items._garden_ready_ms.clear()
 
 
 func _init() -> void:
@@ -918,6 +978,11 @@ func _init() -> void:
 	# Harvest: without a sickle half the yield.
 	var yield_wheat: int = int(crops["wheat"]["yields"][0][1])
 	check(items.harvest(1, items.inventory_of(1), bed) and count("wheat") == int(ceil(float(yield_wheat) / 2.0)) and count("wheat_seeds") >= 4 and not items._crops.has(key), "no sickle: half the wheat (%d of %d), the seeds come back, the bed is empty" % [count("wheat"), yield_wheat])
+	# QA #118: a composted crop gives a fifth more.
+	var wheat_before: int = count("wheat")
+	kept["compost"] = true
+	items._crops[key] = kept
+	check(items.harvest(1, items.inventory_of(1), bed) and count("wheat") - wheat_before == roundi(ceil(float(yield_wheat) / 2.0) * items.COMPOST_YIELD), "a composted crop gives a fifth more (%d)" % (count("wheat") - wheat_before))
 
 	# Full yield with a sickle, second crop; winter and frost.
 	give("bronze_sickle", 1)   # the Stone - Sickle is retired (master s3.1, Mission 001 phase 2c)

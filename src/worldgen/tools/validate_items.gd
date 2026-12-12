@@ -14,7 +14,7 @@ const DATA := "res://data/items/"
 # Items the code itself hands out (a carcass is made when an animal dies; felling a trunk, the admin give, placing a fire) and so need no drop entry.
 # Names of items and recipes are plain nouns (Dave 2026-10-20): "Basic torch", "Stone axe", never "Carve a ..." or "Make a ...".
 const VERB_FIRST_WORDS := ["make", "carve", "chisel", "bind", "craft", "build", "tie", "knap", "twist", "weave", "split", "place", "roast", "cook", "dig", "cut", "sharpen", "light", "pick", "gather", "get", "use", "create", "forge", "fashion", "shape", "stack", "lay", "set", "form"]
-const CODE_SOURCES := ["stone", "stick", "bark", "leaves", "seed_bundle", "firewood", "driftwood", "sea_water", "wooden_lantern_dark", "iron_lantern_dark"]   # a lantern goes dark under water or when its fuel burns out (buildables plan B4)
+const CODE_SOURCES := ["stone", "stick", "bark", "leaves", "seed_bundle", "firewood", "driftwood", "sea_water", "wooden_lantern_dark", "iron_lantern_dark", "felled_trunk"]   # a lantern goes dark under water or when its fuel burns out (buildables plan B4)
 
 const MAX_INGREDIENTS := 6   # the craft screen lists every ingredient in a scrolling detail area and the server crafts any count (test_server_items); raise further here only
 
@@ -791,6 +791,12 @@ func _init() -> void:
 		want_item.call(laid, "coops.json lay")
 		obtainable[laid] = true
 
+	var muck_id: String = String((coops_parsed as Dictionary).get("manure", {}).get("item", "")) if typeof(coops_parsed) == TYPE_DICTIONARY else ""
+
+	if muck_id != "":   # fed animals in a coop or cage leave manure (QA #118)
+		want_item.call(muck_id, "coops.json manure")
+		obtainable[muck_id] = true
+
 	# Breeding (R-ANIMAL-COOP-BREEDING): a trap's bird is a hen or a male of its kind; chicks hatch in a coop and grow to young birds and adults.
 	var broods: Dictionary = (coops_parsed as Dictionary).get("broods", {}) if typeof(coops_parsed) == TYPE_DICTIONARY else {}
 
@@ -916,6 +922,9 @@ func _init() -> void:
 			fail("recipe '%s': recipes have at most %d ingredient kinds (raise MAX_INGREDIENTS and the craft screen's rows together)" % [rid, MAX_INGREDIENTS])
 
 		want_item.call(String(r.get("gives", [""])[0]), "recipe '%s' gives" % rid)
+
+		if r.has("also"):   # a second product (the Blueberry pulp off washed seeds)
+			want_item.call(String(r["also"][0]), "recipe '%s' also" % rid)
 
 	if int(recipes_file.get("next_number", 0)) <= highest_recipe:
 		fail("recipes.json: next_number is not above the highest recipe number")
@@ -1069,7 +1078,7 @@ func _init() -> void:
 			var r: Dictionary = recipes[rid]
 			var gives: String = String(r.get("gives", [""])[0])
 
-			if obtainable.has(gives):
+			if obtainable.has(gives) and (not r.has("also") or obtainable.has(String(r["also"][0]))):
 				continue
 
 			var ok: bool = true
@@ -1082,6 +1091,9 @@ func _init() -> void:
 			if ok:
 				obtainable[gives] = true
 				changed = true
+
+				if r.has("also"):
+					obtainable[String(r["also"][0])] = true
 
 	for rid in recipes:
 		# A retired recipe is never crafted (recipe_table.gd skips it), so its ingredients may have no source left
