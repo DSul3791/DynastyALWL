@@ -1,0 +1,172 @@
+{
+  "build": 13122,
+  "date": "2026-12-12",
+  "new_features": [
+    "Deconstruct: right-click a tool, weapon or armour to get its materials back.",
+    "River net: set one across a stream, then pull the fish out by hand.",
+    "Blueberries: sow them in autumn, then make jam or compote.",
+    "Tame animals: hold E on one for commands like follow, stay and guard.",
+    "Logging axe: fell a big tree as one trunk, then saw 8 ft or 12 ft logs off it.",
+    "Sawmill: build one with the hammer, set its water wheel over running water, and saw logs into planks.",
+    "Dragons: find the gold and silver dragons and press E to talk with them.",
+    "Screenshots: F12 takes three pictures; Shift+F12 takes one with details for a bug report.",
+    "Hammer: it now builds all tables, workbenches, furniture and stations.",
+    "UI size: Esc > Settings > Display makes every window and the HUD bigger or smaller.",
+    "New looks: every culture has two men, two women and two neutral bodies, and there are 12 new hair styles.",
+    "Gardens: till a garden up to 100 by 100 metres; every fruit and vegetable gives a real harvest."
+  ],
+  "fixes": [
+    {
+      "by": "*Dev",
+      "what": "Small tunnels caved in.",
+      "how": "A tunnel caves in only when it is wider than 1.5 times a bronze shovel tunnel."
+    },
+    {
+      "by": "*Dev",
+      "what": "Autoload on a fire listed wood it does not burn.",
+      "how": "It lists only wood the fire burns."
+    },
+    {
+      "by": "*Dev",
+      "what": "Sharpening was hard to find, and dull tools gave no warning.",
+      "how": "Sharpen is in the pack menu, and a dull tool gives a hint."
+    },
+    {
+      "by": "*Dev",
+      "what": "The Log sleigh held too few logs.",
+      "how": "The Log sleigh holds 7 logs."
+    },
+    {
+      "by": "TINY",
+      "what": "The Water barrel did not say it catches rain.",
+      "how": "It says so."
+    },
+    {
+      "by": "TINY",
+      "what": "The Tailor's table was missing from the build menu.",
+      "how": "The hammer builds all tables, workbenches, furniture and stations."
+    },
+    {
+      "by": "TINY",
+      "what": "Stairs and ceilings did not snap to building parts.",
+      "how": "Stairs and ceilings snap."
+    },
+    {
+      "by": "*Dev",
+      "what": "Grass grew through sleighs and carts.",
+      "how": "No grass grows through them."
+    },
+    {
+      "by": "*Dev",
+      "what": "Daylight came through the log notches of Rustic windows and doorways.",
+      "how": "No daylight comes through."
+    },
+    {
+      "by": "*Dev",
+      "what": "Settings > Controls showed admin keys.",
+      "how": "It shows no admin keys."
+    }
+  ],
+  "ideas": [
+    {
+      "by": "TINY",
+      "what": "Recycle old metal gear.",
+      "how": "Old metal gear melts back at the smelters."
+    },
+    {
+      "by": "*Dev",
+      "what": "Animals that pull.",
+      "how": "Hitch a tame horse or donkey to a sleigh or wagon; a Horse log sleigh holds 12 logs."
+    },
+    {
+      "by": "*Dev",
+      "what": "Blueberries.",
+      "how": "A blueberry bush from seeds washed out of berries, sown in autumn; pulp makes jam or compote."
+    },
+    {
+      "by": "*Dev",
+      "what": "Real gardens.",
+      "how": "Every fruit and vegetable gives a real harvest; gardens up to 100 by 100 m with each crop at its own spacing."
+    },
+    {
+      "by": "*Dev",
+      "what": "Taming with bait.",
+      "how": "Tame by bait and trust, name your animal, and hold E for commands such as follow, stay and guard."
+    },
+    {
+      "by": "TINY",
+      "what": "Wind chill.",
+      "how": "Woods break the wind, and wind takes warmth from a fire."
+    },
+    {
+      "by": "TINY",
+      "what": "Manure.",
+      "how": "Coop and cage animals leave manure for compost; compost gives a bigger crop."
+    },
+    {
+      "by": "TINY",
+      "what": "Animal calls.",
+      "how": "A Deer call draws deer, elk and moose toward you."
+    },
+    {
+      "by": "TINY",
+      "what": "Root cellars.",
+      "how": "A chest dug 2 m under the ground keeps food cool."
+    },
+    {
+      "by": "TINY",
+      "what": "Item quality.",
+      "how": "Crafted tools, weapons and armour get a quality bonus from your Crafting skill."
+    },
+    {
+      "by": "TINY",
+      "what": "Water mills.",
+      "how": "A Sawmill with a water wheel over running water saws logs into planks."
+    },
+    {
+      "by": "TINY",
+      "what": "Logging with animals.",
+      "how": "A Logging bridle lets a tame horse or donkey drag logs; a Logging axe fells a whole trunk, and a saw cuts 8 ft or 12 ft logs."
+    },
+    {
+      "by": "Peeverlogging24",
+      "what": "River traps.",
+      "how": "A river net set across a stream catches fish; you haul each one in by hand."
+    },
+    {
+      "by": "*Dev",
+      "what": "Talking dragons.",
+      "how": "The gold and silver dragons greet you and talk when you press E."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "A screenshot button.",
+      "how": "F12 takes pictures; Shift+F12 takes one with details for a bug report."
+    },
+    {
+      "by": "*Dev",
+      "what": "Updates by themselves.",
+      "how": "The game downloads and installs a new build, restarts, and shows what changed."
+    },
+    {
+      "by": "*Dev",
+      "what": "Bigger or smaller screens.",
+      "how": "UI size and text size for every screen."
+    },
+    {
+      "by": "*Dev",
+      "what": "Get materials back.",
+      "how": "Deconstruct a tool, weapon or armour to get its materials back."
+    },
+    {
+      "by": "*Dev",
+      "what": "New bodies and hair.",
+      "how": "Two men, two women and two neutral bodies in every culture, and 12 better hair styles."
+    },
+    {
+      "by": "*Dev",
+      "what": "Camp life.",
+      "how": "Camp NPCs sleep in their wagons and do real chores."
+    }
+  ]
+}
