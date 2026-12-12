@@ -92,7 +92,11 @@ const ROT_GAME_S := 168.0 * 86400.0      # a stump rots away after a real week (
 const TREE_SAVE_VERSION := 1
 const SAPLING_YOUNG_S := 1.5 * 86400.0   # game seconds until a sapling is a young tree
 const SAPLING_GROWN_S := 6.0 * 86400.0   # ...and until it is a full grown tree (can be felled). Dave 9 Dec 2026: twice as fast (was 3 and 12 game days)
-const SAPLINGS_PER_CHUNK := 64
+const SAPLINGS_PER_CHUNK := 64          # wild regrowth by a stump stops at this many young plants a flora chunk (player planting has no such cap)
+# Player planting has no limit (Dave 12 Dec 2026, R-FARM-PLANT-NO-LIMIT): "there should never be a limit on the amount of plants I can plant".
+# Only the item numbers bound it: a planted plant is species << 16 | (0xFFFF - slot), so a 256 m flora chunk holds this many (one plant every 4 m
+# over the whole square; the 2 m tree and 1 m bush gaps come long before it in any one spot). A slot whose number a placer stand tree already uses is skipped.
+const PLANTED_SLOTS_MAX := 4096
 const RESPAWN_RADIUS_M := 25.0           # a sapling comes only near a standing tree of the same species
 const RESPAWN_PLACE_M := 6.0
 const RESPAWN_CHANCE := 0.5              # per rotted-away stump, rolled once from the seed and the spot
@@ -174,6 +178,7 @@ var send_survey_refused: Callable # (peer, Vector3): a survey marker was refused
 var send_hoe_verdict: Callable   # (peer, kind, code, at, state, why, cells): the server's answer to a hoe grid (Till Garden Grid, Till Soil 2m, Plant): protocol 128
 var standing_near: Callable    # (species name, position, radius) -> [position] of the nearest standing tree of that species, or []
 var flora_changed: Callable    # (chunk Vector2i) -> a chunk's saplings or trees changed: refresh the server cache and the clients near it
+var placer_has_id: Callable    # (chunk Vector2i, id) -> true when the flora placer lists that item number in the chunk (standing or cut); set by the server scene
 var shrub_info: Callable       # (chunk Vector2i, id) -> {name, position, height} of a standing bush or shrub (placer or planted), or {}; set by the server scene
 var tree_info: Callable        # (chunk Vector2i, id) -> {name, position, height, trunk} of a standing tree, or {}
 var cut_tree: Callable         # (chunk Vector2i, id) -> true when the standing tree was removed (and clients told)
@@ -1480,6 +1485,10 @@ func lay_down_shoulder(peer: int, at: Vector3 = Vector3.ZERO, aim: int = 0) -> b
 		return false
 
 	var inv = inventory_of(peer)
+
+	if aim > 0 and not _carts.vehicle_of(_items.get(aim, {})).is_empty():
+		return _load_shoulder(peer, inv, aim)
+
 	var here: Vector3 = _peer_pos[peer]
 	var spot: Vector3 = at if at != Vector3.ZERO and at.distance_to(here) <= DROP_REACH_M else here
 	var number: int = inv.numbers[slot]
@@ -1492,6 +1501,38 @@ func lay_down_shoulder(peer: int, at: Vector3 = Vector3.ZERO, aim: int = 0) -> b
 	_send_changes(peer, inv, before)
 	_dirty = true
 	return true
+
+
+# Q with logs on the shoulder and the reticle on a vehicle (Dave 12 Dec 2026: "if you look at a log sleigh or wagon of anysort that can hold logs
+# and press q it should just put the logs in the wagon or sleigh"): every shoulder log goes into its cargo, as a put from its window would (_box_put:
+# what it takes, its units, its payload; _chest_of: reach and access). What does not fit stays on the shoulder. True when one went in.
+func _load_shoulder(peer: int, inv, id: int) -> bool:
+	var box = _chest_of(peer, id)
+
+	if box == null:
+		return false
+
+	var before: Array = _snapshot(inv)
+	var put: int = 0
+
+	for i in range(CarryRules.shoulder_max(_carry_cfg)):
+		var slot: int = _shoulder_slot(peer)
+
+		if slot < 0:
+			break
+
+		var got: int = _box_put(peer, inv, id, box, slot, inv.counts[slot])
+		put += got
+
+		if got == 0:
+			break
+
+	if put > 0:
+		_send_changes(peer, inv, before)
+		_push_box(id, box)   # anyone with its window open sees the logs come in
+		_dirty = true
+
+	return put > 0
 
 
 # Takes items out of a player's inventory (crafting). False and no change if they lack them.
@@ -15452,7 +15493,7 @@ func _sapling_refusal(item_id: String, spot: Vector3) -> String:
 		return "You cannot plant it in water."
 
 	var home: Vector2i = Vector2i(int(floor(spot.x / FLORA_CHUNK_M)), int(floor(spot.z / FLORA_CHUNK_M)))
-	var used: int = 0
+	var used: int = 0   # only the item-number ceiling (PLANTED_SLOTS_MAX), never a game limit
 
 	for sapling in _saplings:
 		if sapling["chunk"] == [home.x, home.y]:
@@ -15461,7 +15502,12 @@ func _sapling_refusal(item_id: String, spot: Vector3) -> String:
 			if (sapling["pos"] as Vector3).distance_to(spot) < gap:
 				return "Too close to another plant."
 
-	return "Too many young plants here." if used >= SAPLINGS_PER_CHUNK else ""
+	return "There is no room left for more plants in this stretch of ground." if used >= PLANTED_SLOTS_MAX else ""
+
+
+# Whether the placer uses this item number in the chunk, standing or cut (placer_has_id; unset in a test: no).
+func _slot_taken_by_placer(home: Vector2i, id: int) -> bool:
+	return placer_has_id.is_valid() and bool(placer_has_id.call(home, id))
 
 
 # A bush or tree seed (already taken) goes into the ground at `spot`.
@@ -15477,7 +15523,9 @@ func _plant_sapling(peer: int, item_id: String, spot: Vector3) -> void:
 
 	var new_slot: int = 0
 
-	while used.has(new_slot):
+	# Past the old 64, a slot's number can match a dense stand tree of the same species in the chunk's last rows (flora_placer STAND_BASE cells):
+	# such a slot is skipped, so felling one never takes the other.
+	while used.has(new_slot) or (new_slot >= SAPLINGS_PER_CHUNK and _slot_taken_by_placer(home, (int(entry["id"]) << 16) | (0xFFFF - new_slot))):
 		new_slot += 1
 
 	var now_s: float = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
