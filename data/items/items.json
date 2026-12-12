@@ -2242,7 +2242,7 @@
 			"number": 194,
 			"retired": true,
 			"name": "Refined - Ceiling",
-			"description": "A plank ceiling, two metres square: the ceiling of the room below, set on walls. Set pieces edge to edge. Also works as a flat roof.",
+			"description": "A 2 m square plank ceiling set on walls, edge to edge. Also works as a flat roof.",
 			"kind": "placeable",
 			"stack": 1,
 			"unstackable": true,
@@ -2252,7 +2252,7 @@
 		"floor_section": {
 			"number": 195,
 			"name": "Refined - Ceiling",
-			"description": "A plank ceiling, two metres square: the ceiling of the room below, set on walls. Set pieces edge to edge. Also works as a flat roof.",
+			"description": "A 2 m square plank ceiling set on walls, edge to edge. Also works as a flat roof.",
 			"kind": "structure",
 			"stack": 1,
 			"unstackable": true,
@@ -11363,7 +11363,7 @@
 			"fortified_floor": {
 				"number": 1331,
 				"name": "Fortified - Ceiling",
-				"description": "A concrete slab tied with iron bands, cast over planks. A ceiling below and a floor above. Also works as a flat roof.",
+				"description": "An iron-banded concrete slab: a ceiling below, a floor above. Also works as a flat roof.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,

@@ -4078,7 +4078,7 @@
 		"floor_section_kit": {
 			"name": "Refined - Ceiling",
 			"kind": "placeable",
-			"description": "A plank ceiling, two metres square: the ceiling of the room below, set on walls. Set pieces edge to edge. Also works as a flat roof.",
+			"description": "A 2 m square plank ceiling set on walls, edge to edge. Also works as a flat roof.",
 			"how_to_get": [
 				"Build with a hammer (right click): 4 Plank, 1 Twine"
 			],
@@ -4088,7 +4088,7 @@
 		"floor_section": {
 			"name": "Refined - Ceiling",
 			"kind": "structure",
-			"description": "A plank ceiling, two metres square: the ceiling of the room below, set on walls. Set pieces edge to edge. Also works as a flat roof.",
+			"description": "A 2 m square plank ceiling set on walls, edge to edge. Also works as a flat roof.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -13376,7 +13376,7 @@
 		"fortified_floor": {
 			"name": "Fortified - Ceiling",
 			"kind": "structure",
-			"description": "A concrete slab tied with iron bands, cast over planks. A ceiling below and a floor above. Also works as a flat roof.",
+			"description": "An iron-banded concrete slab: a ceiling below, a floor above. Also works as a flat roof.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
