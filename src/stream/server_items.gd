@@ -15824,6 +15824,7 @@ func _fire_wood_class(wood_id: String) -> String:
 func _fire_add(fire: Dictionary, wood_id: String, wet: int = 0) -> void:
 	if wet > 0:
 		fire["damp"] = maxi(int(fire.get("damp", 0)), wet)   # a wet piece: the fire holds wet wood until it has dried (_wood_tick)
+		fire.erase("dry")   # its dry count is stale until the store is counted again (_fire_store_damp, _fire_apply_store)
 
 	var wood: Dictionary = _fire_wood(fire)
 	var cls: String = str((_cooking.get("fuel_class", {}) as Dictionary).get(wood_id, "weak"))
