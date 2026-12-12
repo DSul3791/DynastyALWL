@@ -1030,5 +1030,11 @@ func rake_checks() -> void:
 	check(heaps.size() == 1 and int(heaps[0]["count"]) == 15 * per, "15 strokes near an oak make one heap of %d Leaves (%s)" % [15 * per, str(heaps.map(func(r): return r["count"]))])
 	check(items._rake(1, inv, 0, spot) == 0, "a second stroke inside the gap adds nothing")
 	check(inv.wear[0] > 0, "each stroke wears the rake")
-	check(int((items._batch_cfg.get("batch", {}) as Dictionary).get("leaves", 0)) >= 100, "E takes at least 100 Leaves at a time (pickup_batch.json)")
+	items._rake_at.clear()
+	items._rake(1, inv, 0, Vector3(-1.5, 10.0, 1.5))   # the crosshair moved: the stroke still joins the heap near the player
+	heaps = items._items.values().filter(func(r): return int(r["number"]) == leaves)
+	check(heaps.size() == 1 and int(heaps[0]["count"]) == 16 * per, "a stroke 2 m away joins the heap near the player (%s)" % str(heaps.map(func(r): return r["count"])))
+	var heap_id: int = items._items.keys().filter(func(k): return int(items._items[k]["number"]) == leaves)[0]
+	items._pickup(1, inv, heap_id)
+	check(inv.count_of(leaves) == 100 and int(items._items[heap_id]["count"]) == 16 * per - 100, "E takes 100 Leaves from the heap and leaves the rest (%d in pack)" % inv.count_of(leaves))
 

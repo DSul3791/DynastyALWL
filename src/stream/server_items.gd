@@ -14191,8 +14191,19 @@ func _rake(peer: int, inv, slot: int, at: Vector3) -> int:
 		_say(peer, "No leaves to rake here: rake under hardwood trees (oak, beech, birch, maple...).")
 		return 0
 
+	# Strokes near a heap add to that heap (gate review #2513): the nearest player Leaves heap within spot_m of the player takes them, so a moving crosshair makes no litter.
+	var leaves: int = table.number_of("leaves")
+	var best: float = float(cfg.get("spot_m", 3.0))
+
+	for id in _ids_near(me, best):
+		var heap: Dictionary = _items.get(id, {})
+
+		if int(heap.get("number", 0)) == leaves and not heap.has("scatter") and not heap.has("world") and heap.has("pos") and (heap["pos"] as Vector3).distance_to(me) <= best:
+			best = (heap["pos"] as Vector3).distance_to(me)
+			spot = heap["pos"]
+
 	var count: int = int(cfg.get("per_stroke", 10))
-	drop_in_world(table.number_of("leaves"), count, spot, 0, 0.0, NAN, NAN, key_of(peer))
+	drop_in_world(leaves, count, spot, 0, 0.0, NAN, NAN, key_of(peer))
 	_wear_slot(peer, inv, hand, "")
 	return count
 

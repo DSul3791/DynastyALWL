@@ -3887,7 +3887,7 @@
 		"rake": {
 			"number": 1688,
 			"name": "Wooden - Rake",
-			"description": "A wide wooden comb on a long handle. Drag it under hardwood trees to rake up a pile of leaves.",
+			"description": "A wide wooden comb on a long handle. Click the ground under hardwood trees to rake up a pile of leaves.",
 			"kind": "tool",
 			"tool_class": "rake",
 			"stack": 1,
