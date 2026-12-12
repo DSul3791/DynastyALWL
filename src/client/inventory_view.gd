@@ -4034,7 +4034,7 @@ func _snap_loose(id: int, tries: int = SNAP_TRIES) -> void:
 	var node: Node3D = entry["node"]
 
 	if not entry.has("snap_dy"):   # how far over (or, a stone part sunk in the soil, under) its point it was drawn when it came: kept on the drawn ground
-		entry["snap_dy"] = 0.02 if on_fire else (node.position.y - at.y if entry.has("natural") else (LyingLogs.LOG_R * float(entry.get("girth", 1.0)) if entry.has("trunk_m") else 0.12))   # a Felled trunk lies on the ground, its axis a radius up
+		entry["snap_dy"] = 0.02 if on_fire else (node.position.y - at.y if entry.has("natural") else (LyingLogs.LOG_R * float(entry.get("girth", 1.0)) if entry.has("trunk_m") else float(node.get_meta("rest_dy", 0.12))))   # a Felled trunk lies on the ground, its axis a radius up
 
 	node.position = Vector3(at.x, ground + float(entry["snap_dy"]), at.z)   # a natural stone or stick lay 12 cm over the ground here, its sink lost (QA #28)
 
@@ -7177,7 +7177,8 @@ func _dress_item(node: Node3D, number: int, world_id: int, natural: bool = false
 			var box: AABB = model_mesh.get_aabb()
 			var drop_scale: float = 1.0 if box.get_longest_axis_size() > BIG_MODEL_M else BASIC_DROP_SCALE
 			node.scale = Vector3.ONE * drop_scale
-			node.position.y += -0.16 - box.position.y * drop_scale   # back to the drop point, then up by the drawn half height
+			node.set_meta("rest_dy", -box.position.y * drop_scale)   # its centre this far over the ground (the drawn half height), kept by _snap_loose
+			node.position.y += -0.16 + float(node.get_meta("rest_dy"))   # back to the drop point, then up by that
 		return
 
 	if id == "stick" or id == "plant_fibre" or id == "firewood" or id == "driftwood":
