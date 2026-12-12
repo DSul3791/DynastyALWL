@@ -191,5 +191,25 @@ func _init() -> void:
 	var hit_body: float = float(f.cfg["raiders"].get("hit_slack_m", 0.0))
 	check(hit_body > 0.0, "a blow reaches a darting raider a little past its body")
 
+	# 8. Hits on a running raider (Dave 12 Dec 2026, live server: "chase on across the field beating it repeatedly and nothing"): a blow
+	# reaches it at a place it stood in the kept past, not only where the server judges it now; an ordinary goblin keeps the old rule.
+	var g = make()
+	player(0.0, 0.0)
+	var bid7: int = g.raiders.spawn_band(6.0, 0.0, 1, 1)
+	var runner: Dictionary = members(g, bid7)[0]
+	var now_ms: int = Time.get_ticks_msec()
+	runner["pos"] = Vector3(6.0, GROUND, 0.0)   # out of a mace's reach now
+	runner["past"] = [[now_ms - 300, Vector3(1.6, GROUND, 0.0)], [now_ms, runner["pos"]]]   # in reach a moment ago, where the screen drew it
+	var eye: Vector3 = Vector3(0.0, GROUND + 1.4, 0.0)
+	check(g.target_along(eye, Vector3(1.0, 0.0, 0.0), 2.5) == int(runner["id"]), "a blow lands on a running raider where it just was")
+	check(g.target_along(eye, Vector3(0.0, 0.0, 1.0), 2.5) == 0, "a blow the other way still misses")
+	var plain: int = g.spawn("goblin", 6.0, 3.0)
+
+	if plain != 0:
+		g.animals[plain]["pos"] = Vector3(6.0, GROUND, 3.0)
+		g.animals[plain]["past"] = [[now_ms - 300, Vector3(1.6, GROUND, 0.3)], [now_ms, g.animals[plain]["pos"]]]
+		g.animals.erase(int(runner["id"]))
+		check(g.target_along(eye, Vector3(1.0, 0.0, 0.0), 2.5) == 0, "an ordinary goblin is judged as before")
+
 	print("test_goblin_raiders: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)

@@ -926,18 +926,36 @@ func target_along(origin: Vector3, dir: Vector3, reach: float, seen_ms: int = -1
 			continue
 
 		var at: Vector3 = pos_at(animals[id], judged_ms(animals[id], seen_ms, present_ms))   # where the player saw it (protocol 155)
-		var to: Vector2 = Vector2(at.x - origin.x, at.z - origin.z)
 		var body: float = AnimalContact.body_m(str(animals[id]["sp"]))
-		# A roving goblin darts about (Dave 12 Dec 2026: "only like every 4th hit or so hits them", the thud but no number): hit_slack_m more
-		# body, so a blow this screen drew landing is not lost to the little the server's place differs from the drawn one.
-		var slack: float = float(raiders.cfgr().get("hit_slack_m", 0.0)) if animals[id].has("raider") and raiders != null else 0.0
-		body += slack
-		var d: float = to.length() - body   # to its body, not its middle: an animal held off a player at body_m + player_m (keep_off_players)
-		# stays within reach of the blows (an elephant's middle 2.55 m off, out of a knife's 2.5 m and a punch's 1.8 m: robots 23 Nov 2026)
+		var cone: float = 0.82
+		var spots: Array = [at]
+		# A roving goblin darts and runs (Dave 12 Dec 2026: "only like every 4th hit or so hits them", then on the live server "I couldn't hit any
+		# of them ... chase on across the field beating it repeatedly and nothing", the thud but no number): hit_slack_m more body, a wider cone,
+		# and any place it stood in the kept past (rewind_max_ms and a little) or stands now counts, so a blow this screen drew landing is not
+		# lost to the time or place the server's judging differs from the drawn body. Only ever more hits on raiders; other animals as before.
+		var slack: float = 0.0
 
-		if d <= best_d and (to.length() < 0.6 + slack or to.normalized().dot(flat) > 0.82) and absf(at.y - origin.y) < 3.5 and not blow_blocked(origin, at):
-			best_d = d
-			best = id
+		if animals[id].has("raider") and raiders != null:
+			slack = float(raiders.cfgr().get("hit_slack_m", 0.0))
+			cone = float(raiders.cfgr().get("hit_cone_dot", cone))
+			spots.append(animals[id]["pos"])
+
+			var since_ms: int = Time.get_ticks_msec() - int(cfg.get("rewind_max_ms", 500)) - 250
+
+			for e in animals[id].get("past", []):
+				if int(e[0]) >= since_ms:   # a raider standing still keeps its old entries: only the last moment's places count
+					spots.append(e[1])
+
+		body += slack
+
+		for spot in spots:
+			var to: Vector2 = Vector2(spot.x - origin.x, spot.z - origin.z)
+			var d: float = to.length() - body   # to its body, not its middle: an animal held off a player at body_m + player_m (keep_off_players)
+			# stays within reach of the blows (an elephant's middle 2.55 m off, out of a knife's 2.5 m and a punch's 1.8 m: robots 23 Nov 2026)
+
+			if d <= best_d and (to.length() < 0.6 + slack or to.normalized().dot(flat) > cone) and absf(spot.y - origin.y) < 3.5 and not blow_blocked(origin, spot):
+				best_d = d
+				best = id
 
 	return best
 
