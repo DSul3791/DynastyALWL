@@ -5969,6 +5969,16 @@
 			"used_for": [],
 			"obtainable_now": true
 		},
+		"rake": {
+			"name": "Wooden - Rake",
+			"kind": "tool",
+			"description": "A wide wooden comb on a long handle. Click the ground under hardwood trees to rake up a pile of leaves.",
+			"how_to_get": [
+				"Craft: 4 Stick, 2 Twine"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
 		"deer_call": {
 			"name": "Deer call",
 			"kind": "tool",

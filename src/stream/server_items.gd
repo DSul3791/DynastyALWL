@@ -92,7 +92,11 @@ const ROT_GAME_S := 168.0 * 86400.0      # a stump rots away after a real week (
 const TREE_SAVE_VERSION := 1
 const SAPLING_YOUNG_S := 1.5 * 86400.0   # game seconds until a sapling is a young tree
 const SAPLING_GROWN_S := 6.0 * 86400.0   # ...and until it is a full grown tree (can be felled). Dave 9 Dec 2026: twice as fast (was 3 and 12 game days)
-const SAPLINGS_PER_CHUNK := 64
+const SAPLINGS_PER_CHUNK := 64          # wild regrowth by a stump stops at this many young plants a flora chunk (player planting has no such cap)
+# Player planting has no limit (Dave 12 Dec 2026, R-FARM-PLANT-NO-LIMIT): "there should never be a limit on the amount of plants I can plant".
+# Only the item numbers bound it: a planted plant is species << 16 | (0xFFFF - slot), so a 256 m flora chunk holds this many (one plant every 4 m
+# over the whole square; the 2 m tree and 1 m bush gaps come long before it in any one spot). A slot whose number a placer stand tree already uses is skipped.
+const PLANTED_SLOTS_MAX := 4096
 const RESPAWN_RADIUS_M := 25.0           # a sapling comes only near a standing tree of the same species
 const RESPAWN_PLACE_M := 6.0
 const RESPAWN_CHANCE := 0.5              # per rotted-away stump, rolled once from the seed and the spot
@@ -174,6 +178,7 @@ var send_survey_refused: Callable # (peer, Vector3): a survey marker was refused
 var send_hoe_verdict: Callable   # (peer, kind, code, at, state, why, cells): the server's answer to a hoe grid (Till Garden Grid, Till Soil 2m, Plant): protocol 128
 var standing_near: Callable    # (species name, position, radius) -> [position] of the nearest standing tree of that species, or []
 var flora_changed: Callable    # (chunk Vector2i) -> a chunk's saplings or trees changed: refresh the server cache and the clients near it
+var placer_has_id: Callable    # (chunk Vector2i, id) -> true when the flora placer lists that item number in the chunk (standing or cut); set by the server scene
 var shrub_info: Callable       # (chunk Vector2i, id) -> {name, position, height} of a standing bush or shrub (placer or planted), or {}; set by the server scene
 var tree_info: Callable        # (chunk Vector2i, id) -> {name, position, height, trunk} of a standing tree, or {}
 var cut_tree: Callable         # (chunk Vector2i, id) -> true when the standing tree was removed (and clients told)
@@ -1480,6 +1485,10 @@ func lay_down_shoulder(peer: int, at: Vector3 = Vector3.ZERO, aim: int = 0) -> b
 		return false
 
 	var inv = inventory_of(peer)
+
+	if aim > 0 and not _carts.vehicle_of(_items.get(aim, {})).is_empty():
+		return _load_shoulder(peer, inv, aim)
+
 	var here: Vector3 = _peer_pos[peer]
 	var spot: Vector3 = at if at != Vector3.ZERO and at.distance_to(here) <= DROP_REACH_M else here
 	var number: int = inv.numbers[slot]
@@ -1492,6 +1501,38 @@ func lay_down_shoulder(peer: int, at: Vector3 = Vector3.ZERO, aim: int = 0) -> b
 	_send_changes(peer, inv, before)
 	_dirty = true
 	return true
+
+
+# Q with logs on the shoulder and the reticle on a vehicle (Dave 12 Dec 2026: "if you look at a log sleigh or wagon of anysort that can hold logs
+# and press q it should just put the logs in the wagon or sleigh"): every shoulder log goes into its cargo, as a put from its window would (_box_put:
+# what it takes, its units, its payload; _chest_of: reach and access). What does not fit stays on the shoulder. True when one went in.
+func _load_shoulder(peer: int, inv, id: int) -> bool:
+	var box = _chest_of(peer, id)
+
+	if box == null:
+		return false
+
+	var before: Array = _snapshot(inv)
+	var put: int = 0
+
+	for i in range(CarryRules.shoulder_max(_carry_cfg)):
+		var slot: int = _shoulder_slot(peer)
+
+		if slot < 0:
+			break
+
+		var got: int = _box_put(peer, inv, id, box, slot, inv.counts[slot])
+		put += got
+
+		if got == 0:
+			break
+
+	if put > 0:
+		_send_changes(peer, inv, before)
+		_push_box(id, box)   # anyone with its window open sees the logs come in
+		_dirty = true
+
+	return put > 0
 
 
 # Takes items out of a player's inventory (crafting). False and no change if they lack them.
@@ -1769,6 +1810,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		_net_cast(peer, inv, a, b == 1, at)
 	elif kind == Net.ACT_ANIMAL_CALL:
 		_animal_call(peer, inv, a)
+	elif kind == Net.ACT_RAKE:
+		_rake(peer, inv, a, at)
 	elif kind == Net.ACT_SHOOT:
 		_shoot(peer, inv, a, b, at, count)
 	elif kind == Net.ACT_WEAR:
@@ -6089,6 +6132,7 @@ const LEVEL_SPHERE_M := 2.5       # the cut and fill spheres: on a 1 m grid the 
 const LEVEL_MAX_OPS := 4          # at most this many ground edits a stroke (every edit is a message to every client and a remesh; a path averages 4 per 1.5 s)
 const LEVEL_ON_PIECE_M := 0.2     # feet this far above the ground under them, over a built piece, stand on it (a foundation, a floor)...
 const LEVEL_BELOW_PIECE_M := 0.1  # ...and the ground is levelled this far below the feet, so the soil stays under the top of the piece
+const LEVEL_FLOOR_REACH_M := 2.0  # inside a house (a foundation or floor under the feet, its top no more than this below them, as when ground pokes up through it and the feet stand on that ground) the target is the floor's top less LEVEL_BELOW_PIECE_M
 # Level (BugsList_Current.md entry 1, Dave 18 Nov 2026): the target is the bottom of the feet when the action starts, kept for the whole held action, so ground the
 # action raises never becomes a higher target; the ground the player stands on is never edited; raising ground uses up soil. PROVISIONAL values (LV-1..LV-3).
 const LEVEL_HOLD_MS := 1500       # LV-1: a stroke this soon after the last one, with the feet still within LEVEL_HOLD_MOVE_M, belongs to the same held action
@@ -6375,7 +6419,8 @@ static func _level_soil_units(depth: float, sphere: float) -> int:
 
 # The height Level works toward (BugsList entry 1): the bottom of the feet when the action starts, kept while the button is held (strokes LEVEL_HOLD_MS apart,
 # the feet within LEVEL_HOLD_MOVE_M), so ground raised by the action never lifts the target. Standing on the ground the feet are the ground under them; on a
-# built piece a little below the feet. Feet above the ground with no piece under them (a jump, a log) use the ground under them. NAN where not loaded.
+# built piece a little below the feet; over a foundation or floor a little below its top, even where ground pokes up through it and the feet stand on that
+# ground. Feet above the ground with no piece under them (a jump, a log) use the ground under them. NAN where not loaded.
 func _level_target(peer: int, feet: Vector3, near: Array) -> float:
 	var now: int = Time.get_ticks_msec()
 	var held: Array = _level_hold.get(peer, [])
@@ -6390,8 +6435,11 @@ func _level_target(peer: int, feet: Vector3, near: Array) -> float:
 		return NAN
 
 	var target: float = under
+	var floor_top: float = _floor_top_below(feet, [], false)   # a foundation or floor whose footprint holds the feet, its top at most 5 cm over them
 
-	if feet.y - under > LEVEL_ON_PIECE_M and _piece_under(feet):
+	if not is_nan(floor_top) and feet.y - floor_top <= LEVEL_FLOOR_REACH_M:
+		target = floor_top - LEVEL_BELOW_PIECE_M   # Dave 12 Dec 2026: ground up through a floor, the player standing on it, was levelled to the feet and rose; now it drops under the floor
+	elif feet.y - under > LEVEL_ON_PIECE_M and _piece_under(feet):
 		target = feet.y - LEVEL_BELOW_PIECE_M
 
 	_level_hold[peer] = [target, now, feet]
@@ -8803,6 +8851,35 @@ func _fire_store_damp(fire: Dictionary, box) -> void:
 			damp = maxi(damp, int(box.wear[slot]))
 
 	fire["damp"] = damp
+	fire["dry"] = _fire_dry_pieces(fire, box)
+
+
+# The dry pieces of each fuel class in a fire's store (a log left out under a pot, as _fire_apply_store counts). Dave's play test 12 Dec 2026:
+# 95 dry firewood stayed "a small fire" while one wet log sat in the store, since any wet wood held the whole fire a tier down. Now wet wood
+# holds the fire down only when its tier's class has fewer than min_pieces dry pieces (_fire_best_state).
+func _fire_dry_pieces(fire: Dictionary, box) -> Dictionary:
+	var fuel: Dictionary = _cooking.get("fuel", {})
+	var dry: Dictionary = {"log": 0, "firewood": 0, "weak": 0}
+
+	for slot in range(box.usable):
+		var number: int = box.numbers[slot]
+
+		if number == 0 or int(box.wear[slot]) > 0:
+			continue
+
+		var wood_id: String = table.id_of(number)
+
+		if not fuel.has(wood_id):
+			continue
+
+		var cls: String = _fire_wood_class(wood_id)
+
+		if cls == "log" and bool(fire.get("pot", false)):
+			continue
+
+		dry[cls] = int(dry.get(cls, 0)) + int(box.counts[slot])
+
+	return dry
 
 
 # Every wood slot of an inventory wetted to its class's full wet time; true when anything changed.
@@ -8957,6 +9034,13 @@ func _wood_tick_fire(id: int, it: Dictionary, units: int, fire_x: int, raining: 
 			_fire_store_damp(fire, box)
 			_push_box(id, box)
 			_dirty = true
+
+			if lit:   # a piece dried: enough dry wood of a class may lift the fire to its tier now
+				var state_now: int = _fire_restate(fire)
+
+				if state_now != int(fire["state"]):
+					fire["state"] = state_now
+					_lit_valid = false
 	elif int(fire.get("damp", 0)) > 0:
 		fire["damp"] = maxi(int(fire["damp"]) - units * x, 0)
 		_dirty = true
@@ -14120,6 +14204,56 @@ const CALL_WINDOW_MS := 60000
 var _calls_at: Dictionary = {}   # peer -> [msec of each recent call]
 
 
+# The rake (Dave 12 Dec 2026, R-RES-LEAF-LITTER: "the rake doesn't actually pick them up. it just slowly makes piles of leaves you can pick up... if you use a rake on the
+# ground near the hardwood trees you start to make piles of leaves"). One stroke of the held rake (tool_class "rake") adds drops.json rake per_stroke Leaves at the
+# aimed ground point (or the feet when it is past spot_m), when a deciduous tree stands within tree_m. drop_in_world merges them into the heap already there, so
+# no loose leaf objects are made; E takes the heap 100 at a time (pickup_batch.json). Returns the leaves added.
+var _rake_at: Dictionary = {}   # peer -> msec of its last stroke
+
+
+func _rake(peer: int, inv, slot: int, at: Vector3) -> int:
+	var hand: int = _held_tool(inv, slot, "rake")
+
+	if hand < 0 or not _peer_pos.has(peer):
+		return 0
+
+	var cfg: Dictionary = _drops.get("rake", {})
+	var now: int = Time.get_ticks_msec()
+
+	if _rake_at.has(peer) and now - int(_rake_at[peer]) < int(cfg.get("gap_ms", 800)):
+		return 0
+
+	_rake_at[peer] = now
+	var me: Vector3 = _peer_pos[peer]
+	var spot: Vector3 = at if at.distance_to(me) <= float(cfg.get("spot_m", 3.0)) else me
+	var hardwood: bool = false
+
+	for tree in _standing_trees(spot, float(cfg.get("tree_m", 8.0))):
+		if CoverScript.is_deciduous(str(tree[1])):
+			hardwood = true
+			break
+
+	if not hardwood:
+		_say(peer, "No leaves to rake here: rake under hardwood trees (oak, beech, birch, maple...).")
+		return 0
+
+	# Strokes near a heap add to that heap (gate review #2513): the nearest player Leaves heap within spot_m of the player takes them, so a moving crosshair makes no litter.
+	var leaves: int = table.number_of("leaves")
+	var best: float = float(cfg.get("spot_m", 3.0))
+
+	for id in _ids_near(me, best):
+		var heap: Dictionary = _items.get(id, {})
+
+		if int(heap.get("number", 0)) == leaves and not heap.has("scatter") and not heap.has("world") and heap.has("pos") and (heap["pos"] as Vector3).distance_to(me) <= best:
+			best = (heap["pos"] as Vector3).distance_to(me)
+			spot = heap["pos"]
+
+	var count: int = int(cfg.get("per_stroke", 10))
+	drop_in_world(leaves, count, spot, 0, 0.0, NAN, NAN, key_of(peer))
+	_wear_slot(peer, inv, hand, "")
+	return count
+
+
 func _animal_call(peer: int, inv, slot: int) -> int:
 	var hand: int = _held_tool(inv, slot, "call")
 
@@ -15452,7 +15586,7 @@ func _sapling_refusal(item_id: String, spot: Vector3) -> String:
 		return "You cannot plant it in water."
 
 	var home: Vector2i = Vector2i(int(floor(spot.x / FLORA_CHUNK_M)), int(floor(spot.z / FLORA_CHUNK_M)))
-	var used: int = 0
+	var used: int = 0   # only the item-number ceiling (PLANTED_SLOTS_MAX), never a game limit
 
 	for sapling in _saplings:
 		if sapling["chunk"] == [home.x, home.y]:
@@ -15461,7 +15595,12 @@ func _sapling_refusal(item_id: String, spot: Vector3) -> String:
 			if (sapling["pos"] as Vector3).distance_to(spot) < gap:
 				return "Too close to another plant."
 
-	return "Too many young plants here." if used >= SAPLINGS_PER_CHUNK else ""
+	return "There is no room left for more plants in this stretch of ground." if used >= PLANTED_SLOTS_MAX else ""
+
+
+# Whether the placer uses this item number in the chunk, standing or cut (placer_has_id; unset in a test: no).
+func _slot_taken_by_placer(home: Vector2i, id: int) -> bool:
+	return placer_has_id.is_valid() and bool(placer_has_id.call(home, id))
 
 
 # A bush or tree seed (already taken) goes into the ground at `spot`.
@@ -15477,7 +15616,9 @@ func _plant_sapling(peer: int, item_id: String, spot: Vector3) -> void:
 
 	var new_slot: int = 0
 
-	while used.has(new_slot):
+	# Past the old 64, a slot's number can match a dense stand tree of the same species in the chunk's last rows (flora_placer STAND_BASE cells):
+	# such a slot is skipped, so felling one never takes the other.
+	while used.has(new_slot) or (new_slot >= SAPLINGS_PER_CHUNK and _slot_taken_by_placer(home, (int(entry["id"]) << 16) | (0xFFFF - new_slot))):
 		new_slot += 1
 
 	var now_s: float = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
@@ -15622,6 +15763,7 @@ func _fire_best_state(fire: Dictionary, wet_counts: bool = true) -> int:
 	var wood: Dictionary = _fire_wood(fire)
 	var need: int = int(_cooking.get("min_pieces", 3))
 	var best: int = FIRE_STATE_SURVIVAL
+	var best_cls: String = ""
 
 	for cls in ["log", "firewood"]:
 		var laid: int = int((fire.get("pieces", {}) as Dictionary).get(cls, -1))
@@ -15632,9 +15774,13 @@ func _fire_best_state(fire: Dictionary, wet_counts: bool = true) -> int:
 			else:
 				best = int(_cooking["fire_tiers"][cls]["state"])
 
+			best_cls = cls
 			break
 
-	if wet_counts and _fire_damp(fire):   # wet wood in it (fire design 5): the heat and light of one tier lower until it is dry
+	# Enough dry pieces of the tier's own class burn at full heat whatever wet wood waits beside them in the store.
+	var dry_enough: bool = best_cls != "" and int((fire.get("dry", {}) as Dictionary).get(best_cls, 0)) >= need
+
+	if wet_counts and _fire_damp(fire) and not dry_enough:   # wet wood in it (fire design 5): the heat and light of one tier lower until it is dry
 		return FIRE_STATE_SURVIVAL if best == 1 else (1 if best == FIRE_STATE_BONFIRE else best)
 
 	return best
@@ -15747,6 +15893,7 @@ func _fire_wood_class(wood_id: String) -> String:
 func _fire_add(fire: Dictionary, wood_id: String, wet: int = 0) -> void:
 	if wet > 0:
 		fire["damp"] = maxi(int(fire.get("damp", 0)), wet)   # a wet piece: the fire holds wet wood until it has dried (_wood_tick)
+		fire.erase("dry")   # its dry count is stale until the store is counted again (_fire_store_damp, _fire_apply_store)
 
 	var wood: Dictionary = _fire_wood(fire)
 	var cls: String = str((_cooking.get("fuel_class", {}) as Dictionary).get(wood_id, "weak"))
@@ -16050,6 +16197,10 @@ func _light(peer: int, inv, id: int) -> void:
 
 	var rain_now_v: float = _rain_here(_items[id]["pos"] if _items.has(id) else _peer_pos.get(peer, Vector3.ZERO))
 	var raining: bool = rain_now_v >= RAIN_PUTS_OUT
+
+	# The cover is asked again now: a roof built over a laid fire since it was set down shelters it at once (Dave's play test 12 Dec 2026).
+	if _items.has(id) and cover_at.is_valid():
+		fire["covered"] = float(cover_at.call(_items[id]["pos"])) > 0.5
 
 	var rain_cfg: Dictionary = _cooking.get("rain_light_chance", {})
 
@@ -17281,7 +17432,9 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 	var cond: float = minf(piece_condition(id), _smithies.condition(id))
 
 	var rule: Dictionary = _wear_rule(kind)
-	var strength: String = (", strength %d" % int(rule["hp"])) if rule.has("hp") else ""   # its HP against attacks (R-BUILD-TIER-WEAR), apart from wear
+	# Hit points left and the most it has (R-BUILD-TIER-WEAR, Dave 12 Dec 2026: "show hitpoints and have the percentage calculated and show also"):
+	# the tier sets the most; wear takes them down with the condition. Hit points are for later damage (ships, enemies, hitting things).
+	var strength: String = (", %d of %d hit points" % [int(round(float(rule["hp"]) * cond)), int(rule["hp"])]) if rule.has("hp") else ""
 
 	if cond >= float(_wear_cfg.get("good_condition", 0.98)):
 		_say(peer, "The %s is in good repair (%d percent%s)." % [piece_name, int(round(cond * 100.0)), strength])
@@ -17291,7 +17444,7 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 	var short: PackedStringArray = _spend_near(peer, inv, it, id, needs, hammer)
 
 	if not short.is_empty():
-		_say(peer, "Repairing the %s (%d percent) needs %s." % [piece_name, int(round(cond * 100.0)), ", ".join(short)])
+		_say(peer, "Repairing the %s (%d percent%s) needs %s." % [piece_name, int(round(cond * 100.0)), strength, ", ".join(short)])
 		return
 
 	it["struct"]["born"] = _now_game_s()
@@ -17301,7 +17454,7 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 
 	_smithies.repaired(id)
 	_dirty = true
-	_say(peer, "Repaired the %s (was %d percent)." % [piece_name, int(round(cond * 100.0))])
+	_say(peer, "Repaired the %s (was %d percent%s)." % [piece_name, int(round(cond * 100.0)), strength])
 
 	_goal_event(peer, "station_repaired" if smithy else "building_repaired")   # ADD-11: a hammer mended a worn building piece; the R5 smithy is the goal activity:repair_station
 
@@ -19133,6 +19286,7 @@ func _fire_apply_store(fire: Dictionary, box) -> void:
 	fire["pieces"] = laid
 	fire["burnt"] = burnt
 	fire["damp"] = damp   # the wettest wood in the store (fire design 5)
+	fire["dry"] = _fire_dry_pieces(fire, box)   # and the dry pieces by class: enough dry wood of the tier's class keeps the tier (_fire_best_state)
 	_fire_sum(fire)
 
 

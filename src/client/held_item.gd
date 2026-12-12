@@ -1482,6 +1482,14 @@ func mouse_button(button: int, pressed: bool) -> bool:
 
 			return true
 
+		# The rake (Dave 12 Dec 2026, R-RES-LEAF-LITTER): each left click is one stroke at the ground under the crosshair; the server heaps Leaves there near hardwood trees.
+		if button == MOUSE_BUTTON_LEFT and str(_inv.table.entry(held_id()).get("tool_class", "")) == "rake":
+			if pressed:
+				_arm_play("use", 0.6)
+				_hoe_here(Net.ACT_RAKE, 0, "rake")
+
+			return true
+
 		# Right click with the shovel switches between Dig and Raise mode (Dave 2026-10-22).
 		if button == MOUSE_BUTTON_RIGHT and pressed and str(_inv.table.entry(held_id()).get("tool_class", "")) == "shovel":
 			raise_mode = not raise_mode
@@ -3442,13 +3450,13 @@ func _on_road_marker_reached(at: Vector3) -> void:
 
 
 # A hoe stroke (path or smooth) at the ground under the crosshair; the server checks the hoe, the reach and the pace.
-func _hoe_here(action: int, b: int = 0) -> void:
+func _hoe_here(action: int, b: int = 0, tool_name: String = "hoe") -> void:
 	var from: Vector3 = _camera.global_position
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * REACH_M)
 	var hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(query)
 
 	if hit.is_empty() or hit["collider"].has_meta("species_ids"):
-		_inv._on_notice("Nothing to work there: aim the hoe at the ground within reach")
+		_inv._on_notice("Nothing to work there: aim the %s at the ground within reach" % tool_name)
 		return
 
 	_net.inventory_action.rpc_id(1, action, held_slot, b, 0, hit["position"])
