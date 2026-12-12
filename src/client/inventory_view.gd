@@ -4100,6 +4100,13 @@ func _refresh_pile(id: int) -> void:
 		box.mesh = PileLookScript.mesh_for(item_id, table.entry(item_id), int(entry["count"]), id, unit_kg)
 		box.scale = Vector3.ONE
 		box.rotation = Vector3.ZERO
+
+		if not entry.get("pile", false) and box.has_meta("rest_dy"):   # an item model's single rest height does not fit the pile mesh: the pile's 12 cm
+			box.remove_meta("rest_dy")
+			entry["pile"] = true
+			entry.erase("snap_dy")
+			_snap_loose(id)
+
 		entry["pile"] = true
 	elif entry.get("pile", false):
 		entry["pile"] = false
