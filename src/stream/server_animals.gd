@@ -883,7 +883,7 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 				big_game.warn(m, info["pos"], float(species_def(m["sp"])["young"].get("warn_s", 0.6)), true)
 
 	if a.has("raider") and raiders != null:
-		raiders.on_hit(a)   # a hurt band goblin hisses and flees screaming into the night
+		raiders.on_hit(a)   # a hurt band goblin flees into the night
 		return false
 
 	if a.has("pack"):
@@ -928,10 +928,14 @@ func target_along(origin: Vector3, dir: Vector3, reach: float, seen_ms: int = -1
 		var at: Vector3 = pos_at(animals[id], judged_ms(animals[id], seen_ms, present_ms))   # where the player saw it (protocol 155)
 		var to: Vector2 = Vector2(at.x - origin.x, at.z - origin.z)
 		var body: float = AnimalContact.body_m(str(animals[id]["sp"]))
+		# A roving goblin darts about (Dave 12 Dec 2026: "only like every 4th hit or so hits them", the thud but no number): hit_slack_m more
+		# body, so a blow this screen drew landing is not lost to the little the server's place differs from the drawn one.
+		var slack: float = float(raiders.cfgr().get("hit_slack_m", 0.0)) if animals[id].has("raider") and raiders != null else 0.0
+		body += slack
 		var d: float = to.length() - body   # to its body, not its middle: an animal held off a player at body_m + player_m (keep_off_players)
 		# stays within reach of the blows (an elephant's middle 2.55 m off, out of a knife's 2.5 m and a punch's 1.8 m: robots 23 Nov 2026)
 
-		if d <= best_d and (to.length() < 0.6 or to.normalized().dot(flat) > 0.82) and absf(at.y - origin.y) < 3.5 and not blow_blocked(origin, at):
+		if d <= best_d and (to.length() < 0.6 + slack or to.normalized().dot(flat) > 0.82) and absf(at.y - origin.y) < 3.5 and not blow_blocked(origin, at):
 			best_d = d
 			best = id
 
@@ -1719,7 +1723,7 @@ func tick(delta: float) -> void:
 
 		# A companion stays with its owner (server_companions), and the animal an admin watches through the spyglass keeps living: never
 		# frozen, never sent off for the hour.
-		var kept: bool = a.has("companion_id") or watched.has(id) or a.has("camp") or a.has("hob")   # a bandit camp's people and horses keep the camp's hours, Hob's horses stay by him
+		var kept: bool = a.has("companion_id") or watched.has(id) or a.has("camp") or a.has("hob") or a.has("raider")   # a roving goblin goes home to its den by its band brain, with its loot   # a bandit camp's people and horses keep the camp's hours, Hob's horses stay by him
 		var trapped: bool = a.has("held")   # never sent off for its hours: it is in a trap
 
 		# An animal whose hours are over (a songbird at night, a boar at noon: its activity chance is at most off_hours_chance) leaves once no player is close to it,
@@ -3323,6 +3327,7 @@ func _top_up_lair(sp: String, def: Dictionary, p: Vector3, players: Array) -> vo
 
 			taken = now_s - float(state["empty_since"]) < float(lair.get("respawn_s", 1800.0)) or (lair_guarded.is_valid() and bool(lair_guarded.call(m.x, m.y, float(lair.get("guard_m", 100.0)))))
 
+		taken = taken or (raiders != null and raiders.holds(key))   # a roving goblin band's den (server_raiders.gd)
 		_lair_state[key] = state
 		var path: PackedVector3Array = lair_path.call(m.x, m.y) if lair_path.is_valid() and def.has("den_life") and not taken else PackedVector3Array()
 
