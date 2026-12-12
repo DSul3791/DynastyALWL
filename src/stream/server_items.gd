@@ -1805,6 +1805,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		_net_cast(peer, inv, a, b == 1, at)
 	elif kind == Net.ACT_ANIMAL_CALL:
 		_animal_call(peer, inv, a)
+	elif kind == Net.ACT_RAKE:
+		_rake(peer, inv, a, at)
 	elif kind == Net.ACT_SHOOT:
 		_shoot(peer, inv, a, b, at, count)
 	elif kind == Net.ACT_WEAR:
@@ -14154,6 +14156,45 @@ const CALL_GAP_MS := 4000
 const CALL_TOO_MANY := 3
 const CALL_WINDOW_MS := 60000
 var _calls_at: Dictionary = {}   # peer -> [msec of each recent call]
+
+
+# The rake (Dave 12 Dec 2026, R-RES-LEAF-LITTER: "the rake doesn't actually pick them up. it just slowly makes piles of leaves you can pick up... if you use a rake on the
+# ground near the hardwood trees you start to make piles of leaves"). One stroke of the held rake (tool_class "rake") adds drops.json rake per_stroke Leaves at the
+# aimed ground point (or the feet when it is past spot_m), when a deciduous tree stands within tree_m. drop_in_world merges them into the heap already there, so
+# no loose leaf objects are made; E takes the heap 100 at a time (pickup_batch.json). Returns the leaves added.
+var _rake_at: Dictionary = {}   # peer -> msec of its last stroke
+
+
+func _rake(peer: int, inv, slot: int, at: Vector3) -> int:
+	var hand: int = _held_tool(inv, slot, "rake")
+
+	if hand < 0 or not _peer_pos.has(peer):
+		return 0
+
+	var cfg: Dictionary = _drops.get("rake", {})
+	var now: int = Time.get_ticks_msec()
+
+	if _rake_at.has(peer) and now - int(_rake_at[peer]) < int(cfg.get("gap_ms", 800)):
+		return 0
+
+	_rake_at[peer] = now
+	var me: Vector3 = _peer_pos[peer]
+	var spot: Vector3 = at if at.distance_to(me) <= float(cfg.get("spot_m", 3.0)) else me
+	var hardwood: bool = false
+
+	for tree in _standing_trees(spot, float(cfg.get("tree_m", 8.0))):
+		if CoverScript.is_deciduous(str(tree[1])):
+			hardwood = true
+			break
+
+	if not hardwood:
+		_say(peer, "No leaves to rake here: rake under hardwood trees (oak, beech, birch, maple...).")
+		return 0
+
+	var count: int = int(cfg.get("per_stroke", 10))
+	drop_in_world(table.number_of("leaves"), count, spot, 0, 0.0, NAN, NAN, key_of(peer))
+	_wear_slot(peer, inv, hand, "")
+	return count
 
 
 func _animal_call(peer: int, inv, slot: int) -> int:

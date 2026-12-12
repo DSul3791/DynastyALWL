@@ -288,6 +288,7 @@ func _init() -> void:
 	gap_checks()
 	collect_checks()
 	call_checks()
+	rake_checks()
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -1005,3 +1006,29 @@ func call_checks() -> void:
 
 	check(said.any(func(t): return str(t).begins_with("Too much calling")), "a fourth call within a minute draws nothing: the animals grow wary")
 	near = []
+
+
+# The rake (Dave 12 Dec 2026, R-RES-LEAF-LITTER): strokes near a hardwood tree grow one Leaves heap; none away from hardwood; E takes 100 at a time.
+func rake_checks() -> void:
+	var items = make("user://test_traps_rake", true)
+	var inv = items.inventory_of(1)
+	var leaves: int = items.table.number_of("leaves")
+	inv.add(items.table.number_of("rake"), 1)
+	inv.move(inv.numbers.find(items.table.number_of("rake")), 0)
+	var trees: Array = [[Vector3(4.0, 10.0, 0.0), "pine"]]
+	items.trees_near_cached = func(_pos, _r): return trees
+	var spot := Vector3(1.0, 10.0, 0.0)
+	check(items._rake(1, inv, 0, spot) == 0, "a rake under a pine (softwood) gathers no leaves")
+	trees.append([Vector3(-4.0, 10.0, 0.0), "oak"])
+
+	for n in 15:
+		items._rake_at.clear()   # past the gap between strokes
+		items._rake(1, inv, 0, spot)
+
+	var heaps: Array = items._items.values().filter(func(r): return int(r["number"]) == leaves)
+	var per: int = int(items._drops["rake"]["per_stroke"])
+	check(heaps.size() == 1 and int(heaps[0]["count"]) == 15 * per, "15 strokes near an oak make one heap of %d Leaves (%s)" % [15 * per, str(heaps.map(func(r): return r["count"]))])
+	check(items._rake(1, inv, 0, spot) == 0, "a second stroke inside the gap adds nothing")
+	check(inv.wear[0] > 0, "each stroke wears the rake")
+	check(int((items._batch_cfg.get("batch", {}) as Dictionary).get("leaves", 0)) >= 100, "E takes at least 100 Leaves at a time (pickup_batch.json)")
+
