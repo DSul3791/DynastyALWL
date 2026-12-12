@@ -6499,8 +6499,19 @@ func _set_stance(wanted: int, toggle: bool = false) -> void:
 		stance.apply_shape(_shape)
 		status_icons.tick(0.0, true)
 
-		if items != null:
-			items.request_stance(stance.stance)   # the server: sitting and lying bring exertion down
+		_ask_stance()
+
+
+# Tells the server the stance (sitting and lying bring exertion down). A strain packet it sent before it read this still carries the old stance:
+# for STANCE_ASK_MS the client keeps its own (_on_stance_from_server), or the seat or bed it just moved onto would stand it up again (Dave 12 Dec 2026).
+const STANCE_ASK_MS := 600
+var _stance_asked_msec: int = -100000
+
+
+func _ask_stance() -> void:
+	if items != null:
+		_stance_asked_msec = Time.get_ticks_msec()
+		items.request_stance(stance.stance)
 
 
 # E on a seat (docs/COMFORT_DESIGN.md 10.3; Dave 5 Nov 2026 "we need a sitting on a chair action", his picture: the body stood inside the chair). The player sits ON it in
@@ -6555,7 +6566,11 @@ func _sit_on_seat(seat_pos: Vector3, yaw_deg: float, def: Dictionary) -> void:
 	body.velocity = Vector3.ZERO
 	body.global_position = at
 	body.rotation.y = atan2(-front.x, -front.z)
+	var was_sitting: bool = stance.stance == StanceScript.SIT
 	_set_stance(StanceScript.SIT)
+
+	if was_sitting:
+		_ask_stance()   # already sitting on the ground: ask again, so the server's walk-off rule waits out this move too
 
 	if stance.stance == StanceScript.SIT:
 		_seat = {"at": at, "front": front, "top": seat_pos.y + float(def.get("seat_m", SEAT_TOP_M))}
@@ -6625,7 +6640,11 @@ func _lie_on_bed(bed_pos: Vector3, yaw_deg: float, def: Dictionary) -> void:
 	var at: Vector3 = Vector3(bed_pos.x, bed_pos.y + float(def.get("lie_top_m", BED_TOP_M)) + half, bed_pos.z)
 	var off: Vector3 = bed_pos + body.global_transform.basis.x * BED_STEP_OFF_M + Vector3(0.0, half + 0.05, 0.0)
 	body.global_position = at
+	var was_lying: bool = stance.stance == StanceScript.LIE
 	_set_stance(StanceScript.LIE)
+
+	if was_lying:
+		_ask_stance()   # already lying or crawling: ask again, so the server's walk-off rule waits out this move too
 
 	if stance.stance == StanceScript.LIE:
 		_bed_hold = {"at": at, "off": off, "yaw": body.rotation.y}
@@ -6685,6 +6704,9 @@ func _check_sleep_hold() -> void:
 
 
 func _on_stance_from_server(confirmed: int) -> void:
+	if confirmed != stance.stance and Time.get_ticks_msec() - _stance_asked_msec < STANCE_ASK_MS and items != null and not items.body_out():
+		return   # sent before the server read our own ask (_ask_stance); a refusal comes again with the next strain packet
+
 	if confirmed != stance.stance and stance.set_stance(confirmed):
 		stance.apply_shape(_shape)
 		status_icons.tick(0.0, true)
