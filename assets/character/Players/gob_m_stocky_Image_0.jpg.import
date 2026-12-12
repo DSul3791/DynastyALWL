@@ -2,13 +2,13 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://brfjxghtgfgax"
+uid="uid://dtbt2k52v2wqt"
 path="res://.godot/imported/gob_m_stocky_Image_0.jpg-2e85303e50a055c8c108b8f99d1d3813.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "aea778ccb2aebf564352fa4236092633"
+"md5": "4f4fa5f3996f5f9ae180adfdd1305ceb"
 }
 
 [deps]
@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/gob_m_stocky_Image_0.jpg-2e85303e50a055c8c108
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

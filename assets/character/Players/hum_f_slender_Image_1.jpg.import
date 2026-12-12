@@ -2,13 +2,13 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cwosndxqgloni"
+uid="uid://cvsf68fjyuqho"
 path="res://.godot/imported/hum_f_slender_Image_1.jpg-23efe6153e624fd407eb8538445a917a.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "76d495482ab6339b71ee59b50fbadc54"
+"md5": "cd52fca1017db3d209b9d9a171249469"
 }
 
 [deps]
@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/hum_f_slender_Image_1.jpg-23efe6153e624fd407e
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

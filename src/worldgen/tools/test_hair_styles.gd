@@ -100,11 +100,11 @@ const GREY_POKE_M := 0.004
 # Per body, from Lane A on a37cf057 (11 Dec 2026, the stage 3 hair and bodies, hair fitted from the skull's middle), measured worst plus a little:
 # the worst contacts are low at the back (offline check: directions about 30 degrees under level, behind), where the hair's lower edge meets a thick neck
 # that the Meshy rig skins to the head bone. The half-orc men and the broad half-orc woman and dwarf have the thickest necks. Coordinator 11 Dec 2026: good
-# enough when the pictures look right. Bodies not named keep GREY_POKE_M.
+# enough when the pictures look right. Bodies not named keep GREY_POKE_M. Stage 4 (Lane A 513c8142, 12 Dec 2026): gob_m_wiry 12.3 mm, the stage 4 orc_m_brute 18.3 mm.
 const POKE_OF := {
 	"hum_m_broad": 0.011, "gob_m_stocky": 0.017, "gob_f_slight": 0.008, "elf_m_lithe": 0.013, "elf_f_lithe": 0.015, "dwa_m_stout": 0.017, "dwa_f_stout": 0.006,
-	"orc_m_brute": 0.09, "orc_f_strong": 0.02, "elf_f_athletic": 0.006, "elf_m_tall": 0.018, "elf_n_slender": 0.013, "elf_n_wiry": 0.006, "dwa_m_broad": 0.019,
-	"dwa_n_compact": 0.006, "orc_f_broad": 0.03, "orc_m_lean": 0.077, "orc_n_lean": 0.022, "gob_n_lithe": 0.009,
+	"orc_m_brute": 0.021, "orc_f_strong": 0.02, "elf_f_athletic": 0.006, "elf_m_tall": 0.018, "elf_n_slender": 0.013, "elf_n_wiry": 0.006, "dwa_m_broad": 0.019,
+	"dwa_n_compact": 0.006, "orc_f_broad": 0.03, "orc_m_lean": 0.077, "orc_n_lean": 0.022, "gob_n_lithe": 0.009, "gob_m_wiry": 0.014,
 }
 
 
