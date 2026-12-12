@@ -75,7 +75,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CRAFT-SMALL-BY-HAND": ["test_campfire_both"],
     "R-CRAFT-CAMPFIRE-CHARCOAL": ["test_fire_charcoal"],
     "R-CRAFT-KILN-WOOD": ["test_station_storage"],
-    "R-RES-LEAF-LITTER": ["test_server_items"],
+    "R-RES-LEAF-LITTER": ["test_server_items", "test_traps"],
     "R-RES-ROCK-PILES": ["test_pile_cost"],
     "R-RES-ALL-ROCKS-BREAK": ["test_rock_chunks"],
     "R-RES-BOULDER-ORE": ["test_rock_chunks"],
@@ -694,6 +694,10 @@ def leaf_litter():
     leaves = data("data/items/drops.json")["ground_scatter"]["leaves"]
     check("R-RES-LEAF-LITTER", float(leaves["by_stick"]) >= 0.5 and int(leaves["count"][0]) >= 50, f"most loose sticks have a pile of 50 or more leaves beside them (by_stick {leaves['by_stick']}, count {leaves['count']})")
     check("R-RES-LEAF-LITTER", {8, 9, 12} <= {int(b) for b in leaves["forest_biomes"]} and int(leaves["forest_per_cell"][0]) >= 2, f"every temperate, mixed and boreal forest cell has leaf piles on its floor ({leaves['forest_biomes']}, {leaves['forest_per_cell']})")
+    rake = data("data/items/drops.json")["rake"]
+    items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    batch = data("data/items/pickup_batch.json")["batch"]
+    check("R-RES-LEAF-LITTER", int(rake["per_stroke"]) > 0 and "func _rake(" in items and "CoverScript.is_deciduous(str(tree[1]))" in items and int(batch.get("leaves", 0)) >= 100, "a rake heaps leaves near hardwood trees; E takes at least 100 (Dave 12 Dec)")
 
 
 def rock_piles():
