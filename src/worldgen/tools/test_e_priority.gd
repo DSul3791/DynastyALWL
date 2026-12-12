@@ -1,7 +1,7 @@
 extends SceneTree
 
-# E does what the cursor is on first (Dave 1 Nov 2026): a chopping block in the cursor splits a log and does NOT also pick up the wood around it; the nearby
-# pick-up runs only when the cursor is on nothing with an E action; held E does not sweep while the cursor is on something with its own action.
+# E does what the cursor is on first (Dave 1 Nov 2026): a chopping block in the cursor splits a log and does NOT also pick up the wood around it. E and held E
+# pick up only what the reticle is on, never an item beside it, and nothing when it is on nothing (R-CTRL-PICKUP-RETICLE, 12 Dec 2026).
 #   godot --headless --path . --script res://src/worldgen/tools/test_e_priority.gd
 
 const ItemTableScript := preload("res://src/shared/item_table.gd")
@@ -60,10 +60,10 @@ func _init() -> void:
 	check(str(found.get("kind", "")) == "pickup", "the cursor on the wood: E gathers it")
 	check(view.cursor_kind() == "pickup", "the cursor is on loose wood")
 
-	# Facing nothing with an E action: the nearby pick-up decides (priority order), as before.
+	# Facing nothing: nothing is picked up (R-CTRL-PICKUP-RETICLE, Dave 12 Dec 2026: only what is under the reticle).
 	facing[0] = Vector3(0.0, 0.0, 1.0)   # level, at the sky
 	found = view.current_interaction()
-	check(not bool(found.get("aimed", false)) and str(found.get("kind", "")) == "pickup", "the cursor on nothing: the nearby gather stays")
+	check(str(found.get("kind", "")) != "pickup", "the cursor on nothing: no pick-up offered (%s)" % str(found.get("kind", "")))
 	check(view.cursor_kind() == "", "nothing aimed")
 
 	# Dave's three cases in every path (tap, hold, auto pickup) with a block and loose wood both in reach.
@@ -124,49 +124,36 @@ func _init() -> void:
 	view._auto_pickup_tick(Time.get_ticks_msec() + 2000)
 	check(calls.is_empty(), "case 2 auto pickup: nothing is picked up beside the block (%s)" % str(calls))
 
-	# 3. The cursor is on nothing specific: the nearby gather may run, in tap, hold and auto pickup.
-	view.sweep_reset()   # E let go between the cases (case 1 took the cursor's item: held E would wait reticle_pause_s first)
+	# 3. The cursor is on nothing: tap and hold pick up nothing (R-CTRL-PICKUP-RETICLE); auto pickup (the player's own P toggle) still gathers.
+	view.sweep_reset()
 	facing[0] = Vector3(0.0, 0.0, 1.0)
 	calls.clear()
-	view.current_interaction()["tap"].call()
-	check(calls.size() == 1 and calls[0][0] == Net.ACT_PICKUP, "case 3 tap: the nearby gather runs (%s)" % str(calls))
-	check(not view.hold_e_step(), "case 3 hold: the sweep may run")
+	var none: Dictionary = view.current_interaction()
+	if none.has("tap"):
+		none["tap"].call()
+	check(calls.is_empty(), "case 3 tap: nothing is picked up (%s)" % str(calls))
+	check(not view.hold_e_step() and calls.is_empty(), "case 3 hold: nothing is picked up (%s)" % str(calls))
 	calls.clear()
 	view._auto_pickup_tick(Time.get_ticks_msec() + 3000)
 	check(calls.size() == 1 and calls[0][0] == Net.ACT_PICKUP, "case 3 auto pickup: picks up what is around (%s)" % str(calls))
 
-	# Dave 10 Nov 2026: held E on an item it cannot take (too heavy, refused) goes on to the next nearest that it can, and "too heavy" is said only when
-	# nothing in reach could be taken. After the reticle's own item, held E waits reticle_pause_s (data/items/pickup_batch.json) before the sweep.
+	# Held E on an item the server refused (too heavy): it is not asked for again, and nothing else is taken instead.
 	view.sweep_reset()
 	facing[0] = (Vector3(-0.6, 0.0, 0.5) - eye).normalized()   # the cursor on the 3 sticks (id 2)
 	view._last_pick = 2
 	view._on_reject(2)   # the server: too heavy
-	check(not view.liftable(2) and not view.hold_e_step(), "held E on a refused item does not hold the sweep up")
-	check(int(view.sweep_target(2.0)[0]) == 3, "the sweep goes on to the next nearest item it can take (%s)" % str(view.sweep_target(2.0)))
+	calls.clear()
+	view._hold_next_msec = 0
+	check(not view.liftable(2) and view.hold_e_step() and calls.is_empty(), "held E on a refused item takes nothing, not the item beside it (%s)" % str(calls))
 	view.sweep_reset()
 	check(view.liftable(2), "letting E go forgets the refusal")
 	view._hold_next_msec = 0
 	calls.clear()
-	check(view.hold_e_step() and calls == [[Net.ACT_PICKUP, 2]], "held E takes the cursor's item first (%s)" % str(calls))
-	var took: Dictionary = view._world[2]
+	check(view.hold_e_step() and calls == [[Net.ACT_PICKUP, 2]], "held E takes the cursor's item (%s)" % str(calls))
 	view._world.erase(2)   # it came up
 	facing[0] = Vector3(0.0, 0.0, 1.0)
-	check(view.hold_e_step(), "then a pause before the items around (reticle_pause_s %.1f)" % (float(view.reticle_pause_ms()) / 1000.0))
-	check(view.reticle_pause_ms() == 2000, "the pause is 2 s, from the json")
-	view._reticle_took_msec = Time.get_ticks_msec() - view.reticle_pause_ms() - 1
-	check(not view.hold_e_step(), "after the pause the sweep may run")
-	view._world[2] = took
-	view.sweep_reset()
-	# Nothing in reach can be taken: the line comes, once.
-	view._sweep_refused[2] = true
-	view._sweep_refused[3] = true
-	check(int(view.sweep_target(2.0)[0]) == 0 and view._sweep_heavy != 0, "nothing to take, a too heavy one noted")
-	view._prompt.text = ""
-	view.sweep_nothing()
-	check(view._prompt.text == "Too heavy to carry any more", "then it says too heavy (%s)" % view._prompt.text)
-	view._prompt.text = ""
-	view.sweep_nothing()
-	check(view._prompt.text == "", "once a hold")
+	calls.clear()
+	check(not view.hold_e_step() and calls.is_empty(), "then, the reticle on nothing, held E takes nothing around (%s)" % str(calls))
 	view.sweep_reset()
 
 	# A tool action in progress (a swing) blocks auto pickup whatever the cursor is on.
@@ -256,8 +243,8 @@ func _init() -> void:
 	check(view.hold_e_step() and calls == [[Net.ACT_PICKUP, 31]], "held E takes the one looked at too (%s)" % str(calls))
 	aim_at.call(Vector3(1.0, 0.0, 0.15))
 	check(int(view.current_interaction().get("id", 0)) == 30, "turned to the other, it takes that one")
-	facing[0] = Vector3(0.3, 0.0, 1.0).normalized()   # the reticle on nothing (item 30 in view, far outside the aim cone): the nearest, as before (Dave's case 3)
-	check(int(view.current_interaction().get("id", 0)) == 30 and not bool(view.current_interaction().get("aimed", false)), "the reticle on nothing: the nearest item, unaimed")
+	facing[0] = Vector3(0.3, 0.0, 1.0).normalized()   # the reticle on nothing (item 30 in view, far outside the aim cone)
+	check(str(view.current_interaction().get("kind", "")) != "pickup", "the reticle on nothing: no item, not the nearest (R-CTRL-PICKUP-RETICLE)")
 
 	# 4. Two stations side by side: the one the reticle is on, though the other is nearer.
 	view._world.clear()

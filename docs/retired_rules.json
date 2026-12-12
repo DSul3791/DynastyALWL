@@ -1,6 +1,8 @@
 {
 	"note": "Old rules Dave replaced. Each phrase must not appear in an active file (tools/check_rulings.py): when a ruling in docs/RULINGS.md replaces an older one, add the older rule's telltale phrase here and remove it from every active file in the same PR. Lower case; matched without case.",
 	"retired": [
+		{"phrase": "whether or not you look at it", "replaced_by": "R-CTRL-PICKUP-RETICLE", "since": "2026-12-12"},
+		{"phrase": "the nearest loose item in view within 3 m", "replaced_by": "R-CTRL-PICKUP-RETICLE", "since": "2026-12-12"},
 		{"phrase": "lying still on fairly level ground joins it", "replaced_by": "R-RES-LOG-PILES", "since": "2026-12-12"},
 		{"phrase": "then bursts into noise when it attacks", "replaced_by": "R-ANIMAL-GOBLIN-RAIDERS", "since": "2026-12-12"},
 		{"phrase": "press enter to tear down", "replaced_by": "R-CTRL-TEAR-PIE", "since": "2026-12-09"},

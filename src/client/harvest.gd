@@ -1,7 +1,7 @@
 extends RefCounted
 
 # Picking plants by hand on the client (Dave 2026-10-20): the "Press E to harvest" prompt, tapping E
-# to pick the nearest plant, and holding E to sweep every pickable plant within 2 m. The server
+# to pick the plant under the reticle, and holding E to repeat on what the reticle is on (R-CTRL-PICKUP-RETICLE, 12 Dec 2026). The server
 # decides what a pick gives (data/items/drops.json); GatherRules says the same thing here so the
 # prompt only offers what will work. Plants the server has picked bare are remembered locally for
 # the same game time (REGROW_GAME_S).
@@ -10,9 +10,8 @@ const GatherRules := preload("res://src/shared/gather_rules.gd")
 
 const Net := preload("res://src/stream/terrain_net.gd")
 const Interact := preload("res://src/shared/interact_rules.gd")
-const SWEEP_RADIUS_M := 2.0
-const SWEEP_AFTER_S := 0.35         # E held this long starts the sweep
-const SWEEP_EVERY_S := 0.2          # then one pick per step (5 a second)
+const SWEEP_AFTER_S := 0.35         # E held this long starts repeating
+const SWEEP_EVERY_S := 0.2          # then one step every 0.2 s (hold_e_step keeps the server's pace)
 const REGROW_GAME_S := 3.0 * 86400.0
 const RETRY_GAME_S := 72.0              # about 3 real seconds: a pick the server refused can be tried again
 const CHUNK_M := 256.0
@@ -77,31 +76,7 @@ func update(delta: float, e_down: bool) -> void:
 		if _items.hold_e_step():
 			return   # the cursor is on something: held E does that one thing (or nothing), never a sweep of what lies around
 
-		if _items.hold_use():
-			return
-
-		# One thing a step, the nearest of a loose item and a plant within 2 m, wherever you are looking.
-		var found: Array = _candidates(SWEEP_RADIUS_M, false)
-		var plant: Dictionary = {}
-
-		for c in found:
-			if c["ok"]:
-				plant = c
-				break
-
-		var loose: Array = _items.sweep_target(SWEEP_RADIUS_M)
-
-		if int(loose[0]) != 0 and (plant.is_empty() or float(loose[1]) <= float(plant["d"])):
-			_items.sweep_pick(int(loose[0]))
-		elif not plant.is_empty():
-			_pick(plant)
-		elif int(loose[0]) == 0:
-			var branch: Dictionary = _branch(SWEEP_RADIUS_M, false)
-
-			if not branch.is_empty():
-				_pick_branch(branch)
-			else:
-				_items.sweep_nothing()   # nothing in reach could be taken: "too heavy" when something was passed over as too heavy
+		_items.hold_use()   # nothing under the reticle: nothing around is swept up (R-CTRL-PICKUP-RETICLE)
 
 
 # The nearest dead branch lying on the forest floor in reach (Dave 2026-10-22: loose sticks you can see are pickable); `view_only` keeps to those in view.
@@ -125,11 +100,11 @@ func _pick_branch(branch: Dictionary) -> void:
 	_hint_left = 0.0
 
 
-# E tapped with nothing on the ground in reach: pick the nearest pickable plant, or say why not.
+# E tapped with no loose item under the reticle: the plant or fallen branch the reticle is on, or say why not; never one beside it (R-CTRL-PICKUP-RETICLE).
 func tap() -> void:
 	var found: Array = _reticle_first(_candidates(Interact.reach_m(), true))
 
-	# The reticle on a plant: E acts on that plant alone, as its prompt says (_hint), and says why when it cannot be picked; never a pickable one beside it.
+	# The reticle on a plant: E acts on that plant alone, as its prompt says (_hint), and says why when it cannot be picked.
 	if not found.is_empty() and _items.reticle_index([found[0]["pos"] + AIM_UP]) == 0 and not _is_nothing(found[0]):
 		if found[0]["ok"]:
 			_pick(found[0])
@@ -139,22 +114,10 @@ func tap() -> void:
 
 		return
 
-	for c in found:
-		if c["ok"]:
-			_pick(c)
-			return
-
 	var branch: Dictionary = _branch(Interact.reach_m(), true)
 
-	if found.is_empty() and not branch.is_empty():
+	if not branch.is_empty() and _items.reticle_index([branch["pos"]]) == 0:
 		_pick_branch(branch)
-		return
-
-	for c in found:
-		if not _is_nothing(c):
-			_items.show_notice("%s: %s" % [c["name"], c["reason"]])
-			_items.refuse_cue("no_tool")
-			return
 
 
 func _pick(c: Dictionary) -> void:
