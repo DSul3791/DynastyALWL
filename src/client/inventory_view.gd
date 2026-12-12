@@ -23,6 +23,7 @@ const CarcassLook := preload("res://src/client/carcass_look.gd")
 const RockLook := preload("res://src/client/rock_look.gd")
 const BuildingLook := preload("res://src/client/building_look.gd")
 const BasicLook := preload("res://src/client/basic_look.gd")
+const DynastyBodyScript := preload("res://src/client/character/dynasty_body.gd")
 const NpcCamp := preload("res://src/shared/npc_camp.gd")   # whose camp fire it is (owner_near)
 const PlacementRules := preload("res://src/shared/placement_rules.gd")   # DOOR_TAKEN_M: a doorway frame and its door share one spot
 const PipeRules := preload("res://src/shared/pipe_rules.gd")
@@ -1974,6 +1975,7 @@ func admin_give_test_set() -> void:
 
 func _process(_delta: float) -> void:
 	var t: int = FrameProbe.start()
+	BasicLook.pump_warm(DynastyBodyScript.queue_open)   # the warm-up's model files, one at a time after the first draw
 	_process_body(_delta)
 	FrameProbe.stop("inventory view", t)
 
