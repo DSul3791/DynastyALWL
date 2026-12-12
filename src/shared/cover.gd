@@ -52,7 +52,8 @@ const ROOF_BELOW_M := 0.5   # a structure's roof covers from this far under its 
 
 
 # The roof of a placed structure: the box from its structures.json "half_x", "half_z" and "height" (a lean-to, every tier's roof piece), turned
-# with it, from ROOF_BELOW_M (its "cover_below_m": a sloped roof panel's middle stands a wall's height and more above the floor it covers) under its `base` up to its height. [] for a structure that is no roof. Client and server both add exactly this,
+# with it, from ROOF_BELOW_M (its "cover_below_m": a sloped roof panel's middle stands a wall's height and more above the floor it covers; every
+# roof panel has 12 m, so a fire in the middle of a house, under the second row of panels and two-high walls, is out of the rain, Dave 12 Dec 2026) under its `base` up to its height. [] for a structure that is no roof. Client and server both add exactly this,
 # so the cover a player sees (rain stops, the torch burns) and the cover the server rules on cannot drift (Dave 10 Nov 2026: in a lean-to the
 # client's old hard-coded box was 1.3 x 1.7 m and 1.5 m tall, the server's 2.08 x 2.72 m and 2.4 m, so the eye was "out in the rain").
 static func structure_roof(def: Dictionary, base: Vector3, yaw: float) -> Array:

@@ -111,6 +111,18 @@ func _data_checks(cfg: Dictionary) -> void:
 	for def in [s45, s65]:
 		check(str(def["piece_kind"]) == Rules.ROOF_PANEL_KIND and float(def["footprint_x"]) == 2.0, "%s is a roof panel 2 m wide" % str(def["item"]))
 		check(float(def["cover_below_m"]) >= Rules.roof_panel_rise(def) * 0.5 + Rules.WALL_HEIGHT_M, "%s: its cover box reaches down to the floor under a wall-top panel" % str(def["item"]))
+		# Dave's play test 12 Dec 2026: a campfire in the middle of a log house went out in the rain. The panels over the middle are the second
+		# row up from the wall top (and walls stack two high), so every roof panel's cover box reaches the floor under its second row on such walls.
+		check(float(def["cover_below_m"]) >= Rules.roof_panel_rise(def) * 1.5 + 2.0 * Rules.WALL_HEIGHT_M, "%s: its cover box reaches the floor under the second row of panels on two-high walls" % str(def["item"]))
+
+	for kind in cfg["structures"]:
+		var row: Variant = cfg["structures"][kind]
+
+		if typeof(row) == TYPE_DICTIONARY and str((row as Dictionary).get("piece_kind", "")) == Rules.ROOF_PANEL_KIND:
+			check(float(row.get("cover_below_m", 0.0)) >= Rules.roof_panel_rise(row) * 1.5 + 2.0 * Rules.WALL_HEIGHT_M, "%s: a fire on the floor under it is out of the rain" % str(kind))
+
+		if typeof(row) == TYPE_DICTIONARY and str((row as Dictionary).get("piece_kind", "")) == "floor" and (row as Dictionary).has("cover_below_m"):
+			check(float(row["cover_below_m"]) >= 2.0 * Rules.WALL_HEIGHT_M, "%s: as a ceiling on two-high walls it keeps the floor under it dry" % str(kind))
 
 	check(is_equal_approx(Rules.roof_panel_rise(s45), 2.0) and absf(Rules.roof_panel_rise(s65) - 0.9326) < 0.001, "the rise over the 2 m run is 2 m for a Roof 45 and 0.93 m for a Roof 65, the lower slope (R-BUILD-ROOF-65: 25 degrees up from flat)")
 
