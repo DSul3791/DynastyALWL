@@ -61,6 +61,7 @@ const TrackLook := preload("res://src/client/track_look.gd")   # boot prints to 
 const KEY_FILE := "user://player_key.txt"
 const STUCK_ARROW_BACK_M := 0.22         # an arrow stuck in a tree: its middle this far (model metres) back from the hit along its flight, the point just in the bark
 const BASIC_DROP_SCALE := 1.8           # loose items with a stage-one look (basic_look.gd) are drawn this much bigger so they show in the grass
+const BIG_MODEL_M := 0.45                # a loose item model longer than this is drawn at its real size, not BASIC_DROP_SCALE (saddles, wheels, armour)
 const MAX_FIRE_LIGHTS := 32             # Dave 18 Nov 2026: a fire always lights its ground, at any distance; was 1 to 3 by quality, so a fire went dark once 3 nearer lights (fires, lanterns, lit stations) took the slots. Shadowless omnis, culled by the engine off screen
 
 var _flame_lights: Array = []           # the lit fire lights that are on (nearest MAX_FIRE_LIGHTS), set by _update_fire_lights
@@ -4033,7 +4034,7 @@ func _snap_loose(id: int, tries: int = SNAP_TRIES) -> void:
 	var node: Node3D = entry["node"]
 
 	if not entry.has("snap_dy"):   # how far over (or, a stone part sunk in the soil, under) its point it was drawn when it came: kept on the drawn ground
-		entry["snap_dy"] = 0.02 if on_fire else (node.position.y - at.y if entry.has("natural") else (LyingLogs.LOG_R * float(entry.get("girth", 1.0)) if entry.has("trunk_m") else 0.12))   # a Felled trunk lies on the ground, its axis a radius up
+		entry["snap_dy"] = 0.02 if on_fire else (node.position.y - at.y if entry.has("natural") else (LyingLogs.LOG_R * float(entry.get("girth", 1.0)) if entry.has("trunk_m") else (0.12 if entry.get("pile", false) else float(node.get_meta("rest_dy", 0.12)))))   # a Felled trunk lies on the ground, its axis a radius up
 
 	node.position = Vector3(at.x, ground + float(entry["snap_dy"]), at.z)   # a natural stone or stick lay 12 cm over the ground here, its sink lost (QA #28)
 
@@ -4099,12 +4100,21 @@ func _refresh_pile(id: int) -> void:
 		box.mesh = PileLookScript.mesh_for(item_id, table.entry(item_id), int(entry["count"]), id, unit_kg)
 		box.scale = Vector3.ONE
 		box.rotation = Vector3.ZERO
+
+		if not entry.get("pile", false) and box.has_meta("rest_dy"):   # an item model's single rest height does not fit the pile mesh: the pile's 12 cm
+			box.remove_meta("rest_dy")
+			entry["pile"] = true
+			entry.erase("snap_dy")
+			_snap_loose(id)
+
 		entry["pile"] = true
 	elif entry.get("pile", false):
 		entry["pile"] = false
 		box.mesh = _mesh_for(int(entry["number"]))
 		entry.erase("natural")   # the plain stone mesh sits on its middle: drawn 12 cm up again, not at a natural stone's sink
 		entry.erase("snap_dy")
+		if box.has_meta("rest_dy"):
+			box.remove_meta("rest_dy")   # its scale is not restored here, so the item model's rest height no longer fits: the old 12 cm
 		_snap_loose(id)
 
 
@@ -5589,7 +5599,7 @@ func _roll_tick(delta: float, now: int) -> void:
 			for id in _world:
 				var entry: Dictionary = _world[id]
 
-				if int(entry["state"]) != 0 or entry.get("log", false) or entry.get("pile", false) or int(entry["count"]) > 5 or _rolling.has(id) or _gliding.has(id) or _falling.has(id):   # a log is a body in the server's physics (pushed by walking into it, walker_logs); a falling piece is moved by _swing_down
+				if int(entry["state"]) != 0 or entry.get("log", false) or entry.get("pile", false) or int(entry["count"]) > 5 or _rolling.has(id) or _gliding.has(id) or _falling.has(id) or (entry["node"] as Node3D).has_meta("rest_dy"):   # an item model (rest_dy) is made lying as it should and is not kicked over (Lane A pictures 12 Dec 2026: boots soles up); a log is a body in the server's physics (pushed by walking into it, walker_logs); a falling piece is moved by _swing_down
 					continue
 
 				var apart: Vector2 = Vector2(entry["pos"].x - here.x, entry["pos"].z - here.z)
@@ -5620,7 +5630,7 @@ func _roll_tick(delta: float, now: int) -> void:
 		roll["off"] = off
 		var spot: Vector3 = entry["pos"] + Vector3(off.x, 0.0, off.y)
 		var ground: float = float(_ground_below.call(spot)) if _ground_below.is_valid() else NAN
-		node.position = Vector3(spot.x, (ground if not is_nan(ground) else entry["pos"].y) + 0.12, spot.z)
+		node.position = Vector3(spot.x, (ground if not is_nan(ground) else entry["pos"].y) + float(node.get_meta("rest_dy", 0.12)), spot.z)   # an item model rolls at its own rest height
 
 		if vel.length() > 0.01:
 			node.rotate(Vector3(vel.y, 0.0, -vel.x).normalized(), vel.length() * delta / 0.12)
@@ -7170,6 +7180,14 @@ func _dress_item(node: Node3D, number: int, world_id: int, natural: bool = false
 	if BasicLook.has_look(id) or str(table.entry(id).get("kind", "")) in ["placeable", "structure"]:      # loose built pieces are basic-look bundles too (3 Dec 2026)
 		node.scale = Vector3.ONE * (1.0 if str(BasicLook.entry(id).get("shape", "")) == "board" else BASIC_DROP_SCALE)      # big enough to find in the tall grass (the natural stones and sticks are 3 times); a sawn board is drawn at its real 8 ft
 		node.position.y += 0.04
+		var model_mesh: Mesh = (node as MeshInstance3D).mesh if node is MeshInstance3D and ModelFiles.is_item_model(id) and BasicLook.entry(id).has("model") else null
+
+		if model_mesh != null:   # an item model (centred, real size): a big one (tack, a cart wheel) at real size, and its base on the ground, not its centre (Lane A pictures 12 Dec 2026: flat things floated)
+			var box: AABB = model_mesh.get_aabb()
+			var drop_scale: float = 1.0 if box.get_longest_axis_size() > BIG_MODEL_M else BASIC_DROP_SCALE
+			node.scale = Vector3.ONE * drop_scale
+			node.set_meta("rest_dy", -box.position.y * drop_scale)   # its centre this far over the ground (the drawn half height), kept by _snap_loose
+			node.position.y += -0.16 + float(node.get_meta("rest_dy"))   # back to the drop point, then up by that
 		return
 
 	if id == "stick" or id == "plant_fibre" or id == "firewood" or id == "driftwood":
