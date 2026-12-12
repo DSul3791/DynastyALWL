@@ -16051,6 +16051,10 @@ func _light(peer: int, inv, id: int) -> void:
 	var rain_now_v: float = _rain_here(_items[id]["pos"] if _items.has(id) else _peer_pos.get(peer, Vector3.ZERO))
 	var raining: bool = rain_now_v >= RAIN_PUTS_OUT
 
+	# The cover is asked again now: a roof built over a laid fire since it was set down shelters it at once (Dave's play test 12 Dec 2026).
+	if _items.has(id) and cover_at.is_valid():
+		fire["covered"] = float(cover_at.call(_items[id]["pos"])) > 0.5
+
 	var rain_cfg: Dictionary = _cooking.get("rain_light_chance", {})
 
 	# Dave 5 Nov 2026: an open fire does light in the rain, but the rain puts it out again after a few seconds (RAIN_LIGHT_GRACE_S).

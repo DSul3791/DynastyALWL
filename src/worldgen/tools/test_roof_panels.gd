@@ -118,7 +118,7 @@ func _data_checks(cfg: Dictionary) -> void:
 	for kind in cfg["structures"]:
 		var row: Variant = cfg["structures"][kind]
 
-		if typeof(row) == TYPE_DICTIONARY and str((row as Dictionary).get("piece_kind", "")) == Rules.ROOF_PANEL_KIND:
+		if typeof(row) == TYPE_DICTIONARY and str((row as Dictionary).get("piece_kind", "")) in [Rules.ROOF_PANEL_KIND, Rules.ROOF_HIP_KIND]:
 			check(float(row.get("cover_below_m", 0.0)) >= Rules.roof_panel_rise(row) * 1.5 + 2.0 * Rules.WALL_HEIGHT_M, "%s: a fire on the floor under it is out of the rain" % str(kind))
 
 		if typeof(row) == TYPE_DICTIONARY and str((row as Dictionary).get("piece_kind", "")) == "floor" and (row as Dictionary).has("cover_below_m"):
