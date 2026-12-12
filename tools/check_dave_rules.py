@@ -1634,6 +1634,7 @@ def tier_wear():
     check("R-BUILD-TIER-WEAR", "is in good repair (%d percent" in items and "of %d hit points" in items, "the hammer shows the hit points and the condition percent")
     check("R-BUILD-TIER-WEAR", (1 - tiers["shows_wear_at"]) / (ladder[0]["upkeep_weeks"] * tiers["week_game_days"]) <= 0.02, "walls lose at most 2 points a day (Dave 8 Dec 2026, QA #88)")
     check("R-BUILD-TIER-WEAR", "roof" in tiers.get("skip_piece_kinds", []), "roofs never wear (Dave 8 Dec 2026, QA #88)")
+    check("R-BUILD-TIER-WEAR", "floor" in tiers.get("skip_piece_kinds", []), "a Ceiling or flat roof never wears (Dave 12 Dec 2026)")
     check("R-BUILD-TIER-WEAR", tiers["rubble_share"] == 0.5, "a collapsed piece leaves half its materials as rubble")
     check("R-BUILD-TIER-WEAR", tiers["shelter_x"] > 1, "under a roof things wear slower")
 
