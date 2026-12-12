@@ -33,7 +33,7 @@ func _initialize() -> void:
 		else:
 			check(s.mood_for(kind, 2) == "", "a %s runs in silence" % kind)
 
-	for kind in ["deer", "rabbit", "fox", "horse", "duck", "wolf", "goblin"]:
+	for kind in ["deer", "rabbit", "fox", "horse", "duck", "wolf", "goblin", "gold_dragon", "silver_dragon"]:
 		check(s.mood_for(kind, 3) == "alert", "a %s gives its own alarm call when it looks up" % kind)
 
 	for kind in s.CALL_AS:

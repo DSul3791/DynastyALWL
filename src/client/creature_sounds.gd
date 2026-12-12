@@ -55,6 +55,12 @@ const KINDS := {
 	# no natural calls in the woods (zones empty, as the camp goblins), and mood_for below.
 	"bear": {"calls": {"idle": "bear_growl", "alert": "bear_growl", "threat": "bear_roar"}, "db": -4.0, "dist": [30.0, 130.0], "reach": 320.0, "unit": 15.0,
 		"zones": {}, "hours": [6.0, 20.0], "every": [420.0, 900.0], "cutoff": 5000.0},
+	# The Gold and Silver dragons (Dave 12 Dec 2026: "he should be using his voice"): a deep roar when one first sees you and on a charge;
+	# no natural calls (zones empty). No dragon recording yet: the bear roar played low ("pitch") stands in.
+	"gold_dragon": {"calls": {"idle": "bear_growl", "alert": "bear_roar", "threat": "bear_roar"}, "db": 0.0, "dist": [60.0, 300.0], "reach": 700.0, "unit": 30.0,
+		"zones": {}, "hours": [0.0, 24.0], "every": [600.0, 1200.0], "cutoff": 4000.0, "pitch": 0.65},
+	"silver_dragon": {"calls": {"idle": "bear_growl", "alert": "bear_roar", "threat": "bear_roar"}, "db": 0.0, "dist": [60.0, 300.0], "reach": 700.0, "unit": 30.0,
+		"zones": {}, "hours": [0.0, 24.0], "every": [600.0, 1200.0], "cutoff": 4500.0, "pitch": 0.72},
 	# The tawny owl (Dave 30 Nov 2026, night animals): the male's hooo... hu-huhuhoooo and the female's sharp ke-wick, from dusk to dawn in the woods,
 	# most in autumn when they hold their ground and least in high summer. Only a real owl near the player calls (zones empty): the far hooting
 	# in the night woods is already ambient_life.gd's owl_hoot, so the two never double up.
@@ -80,7 +86,7 @@ const CALL_AS := {"black_bear": "bear", "elk": "moose", "lion": "bear", "tiger":
 # - warnings by kind ("warn": never dropped by a full voice budget, Dave 23 Nov 2026 "growl before attacking"): the bears and the cats
 #   growl low (the stand-in for a huff or a hiss), the boar and warthog snort, not bellow;
 # - the black bear, lynx and puma never roar: their charge and blow are the low growl ("warn") too. The rest keep "threat".
-const ALARM_KINDS := ["deer", "rabbit", "fox", "horse", "duck", "wolf", "goblin", "tawny_owl"]   # the owl: its sharp ke-wick when it first sees you
+const ALARM_KINDS := ["deer", "rabbit", "fox", "horse", "duck", "wolf", "goblin", "tawny_owl", "gold_dragon", "silver_dragon"]   # the owl: its sharp ke-wick when it first sees you; a dragon: its roar
 const LOW_WARN := ["bear", "black_bear", "lion", "tiger", "leopard", "puma", "lynx", "boar", "warthog", "alligator"]
 const NEVER_ROARS := ["black_bear", "lynx", "puma", "alligator"]   # the alligator: the low growl stands in for its hiss (Dave 29 Nov 2026) until a recording
 # A struck animal's cry (mood "hurt", R-COMBAT-HIT-FELT, 3 Dec 2026): the closest sound its own voice set has to pain; a kind not listed
@@ -203,7 +209,7 @@ func call_at(kind: String, at: Vector3, mood: String = "idle", follow: Node3D = 
 	player.stream = list[pick]
 	player.bus = "Nature"
 	player.volume_db = float(info["db"]) + _rng.randf_range(-1.5, 1.0)
-	player.pitch_scale = _rng.randf_range(0.95, 1.05)
+	player.pitch_scale = _rng.randf_range(0.95, 1.05) * float(info.get("pitch", 1.0))   # "pitch": a stand-in voice played lower (the dragons)
 	player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 	player.unit_size = float(info["unit"])
 	player.max_distance = float(info["reach"]) * 1.2
