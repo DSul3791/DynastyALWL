@@ -1473,7 +1473,7 @@ func _give_shoulder(peer: int, number: int, count: int, item_inst: Dictionary = 
 
 
 # D or the lay-down key with a log carried: one log lies on the ground in front of the player (the first in the pack; the key again lays the next).
-func lay_down_shoulder(peer: int, at: Vector3 = Vector3.ZERO) -> bool:
+func lay_down_shoulder(peer: int, at: Vector3 = Vector3.ZERO, aim: int = 0) -> bool:
 	var slot: int = _shoulder_slot(peer)
 
 	if slot < 0 or not _peer_pos.has(peer):
@@ -1484,7 +1484,9 @@ func lay_down_shoulder(peer: int, at: Vector3 = Vector3.ZERO) -> bool:
 	var spot: Vector3 = at if at != Vector3.ZERO and at.distance_to(here) <= DROP_REACH_M else here
 	var number: int = inv.numbers[slot]
 
-	drop_in_world(number, 1, spot, 0, 0.0, NAN, NAN, "", inv.inst_of(slot))
+	if _join_aimed_log(peer, number, 1, aim, inv.inst_of(slot)) == 0:   # the reticle on a log or pile of its kind: it goes onto it
+		drop_in_world(number, 1, spot, 0, 0.0, NAN, NAN, "", inv.inst_of(slot))
+
 	var before: Array = _snapshot(inv)
 	inv.take_from_slot(slot, 1)
 	_send_changes(peer, inv, before)
@@ -1581,16 +1583,10 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 
 	position = _settled_loose(position)
 
-	if is_nan(rot_y) and item_inst.is_empty() and item_wear == 0 and _rolls_item(number):
-		count -= _join_log_pile(number, count, position, by)   # set down by a log of its kind lying still: it joins it as a pile (R-RES-LOG-PILES)
-
-		if count <= 0:
-			return true
-
 	# Same kind within MERGE_M joins the item already lying there (stackables without wear or instance data only), so a heap grows as one ground item.
 	# A pile stopped by a building or solid object moves the rest beside it, on the side away from the pile's centre where it fell, and looks
 	# again there (PLAN.md 5b PL-1, gate review PR #1322), so the next drop joins that pile instead of stacking a second cone on the first.
-	var tries: int = 4 if item_wear == 0 and item_inst.is_empty() and table.stack_of(number) > 1 and not _rolls_item(number) else 0   # logs join only as log piles (_join_log_pile)
+	var tries: int = 4 if item_wear == 0 and item_inst.is_empty() and table.stack_of(number) > 1 and not _rolls_item(number) else 0   # logs join only as log piles (_join_aimed_log)
 
 	if tries > 0 and not _wide_piles_built:
 		_wide_piles_built = true
@@ -1669,10 +1665,8 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 
 	var first: int = mini(count, PILE_CAP)
 
-	if _rolls_item(number) and count > 1:   # several logs at once (a plain Log stack, a give): one pile of at most LogPile.CAP on level ground, else one loose log at a time
-		var r: float = float(_drops.get("rolling", {}).get("radius_m", LyingLogsScript.LOG_R)) * (1.0 if is_nan(girth) else clampf(girth, 0.25, 2.5))
-		var level: bool = item_wear == 0 and item_inst.is_empty() and _pile_ground_level(position, rot_y if not is_nan(rot_y) else fposmod(float(_next_id) * GOLDEN_ANGLE, TAU), r)
-		first = mini(count, LogPileScript.CAP) if level else 1
+	if _rolls_item(number) and count > 1:   # several logs at once (a plain Log stack, a give): one pile (Dave 12 Dec 2026: no slope limit); worn or marked logs lie one by one
+		first = mini(count, LogPileScript.CAP) if item_wear == 0 and item_inst.is_empty() else 1
 
 	_items[_next_id] = {"number": number, "count": first, "pos": position, "left": maxf(PILE_LIFETIME_S if first >= PILE_MIN else WORLD_ITEM_LIFETIME_S, lifetime_s), "wear": item_wear}
 
@@ -1735,9 +1729,9 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		inv.move(a, b)             # move() ignores bad slots
 	elif kind == Net.ACT_DROP:
 		if a == -1:
-			lay_down_shoulder(peer, at)
+			lay_down_shoulder(peer, at, b)   # b: the log or log pile the reticle is on, 0 none (R-RES-LOG-PILES, Dave 12 Dec 2026)
 		else:
-			_drop(peer, inv, a, count, at)
+			_drop(peer, inv, a, count, at, b)
 	elif kind == Net.ACT_PICKUP:
 		_pickup(peer, inv, a, count)
 	elif kind == Net.ACT_HIT:
@@ -4333,7 +4327,7 @@ func world_item_count() -> int:
 	return _items.size()
 
 
-func _drop(peer: int, inv, slot: int, count: int, at: Vector3) -> void:
+func _drop(peer: int, inv, slot: int, count: int, at: Vector3, aim: int = 0) -> void:
 	if slot < 0 or slot >= inv.slot_count or inv.numbers[slot] == 0 or count <= 0:
 		return
 
@@ -4342,8 +4336,10 @@ func _drop(peer: int, inv, slot: int, count: int, at: Vector3) -> void:
 	spot.y = _drop_height(spot, here)
 	var number: int = inv.numbers[slot]
 	var amount: int = mini(count, inv.counts[slot])
+	var joined: int = _join_aimed_log(peer, number, amount, aim, inv.inst_of(slot))   # a log set down with the reticle on a log or pile of its kind joins it
 
-	drop_in_world(number, amount, spot, inv.wear[slot], 0.0, NAN, NAN, key_of(peer), inv.inst_of(slot))
+	if amount > joined:
+		drop_in_world(number, amount - joined, spot, inv.wear[slot], 0.0, NAN, NAN, key_of(peer), inv.inst_of(slot))
 	inv.take_from_slot(slot, amount)
 
 
@@ -5086,20 +5082,17 @@ func _skidded(it: Dictionary) -> bool:
 # --- Log piles (Dave 4 Dec 2026, R-RES-LOG-PILES: "the same way when we drop stones they join in a pile it would be nice if logs did the same
 # thing"; "they should line up with wherever the first log is") ---
 # A log record holding two or more is a pile (LogPile): it lies still, out of the log physics, its logs side by side along the first log's turn,
-# the first where it lay. A log set down (dropped, laid from the shoulder, overflow at the feet; not a felled tree's) within log_pile.join_m of a
-# log of the same kind joins it, when that log lies still on the ground (not on another log or a floor) and the ground under a full pile is
-# level within log_pile.level_m; else it is a loose log and rolls as before. A pile takes LogPile.CAP; more starts the next. Taking gives one
+# the first where it lay. Dave 12 Dec 2026 (replaces the 4 Dec picks LP-1): a log a player drops or lays from the shoulder with the reticle on a
+# log or log pile of the same kind joins it (_join_aimed_log); nothing else counts (no slope, distance or size limit). Aimed at nothing it lies
+# loose and rolls. A stack dropped at once lies as one pile. Taking gives one
 # log at a time (_pickup, _chop_loose_log, _pull_nearby_logs take one off the count); the last one left is a loose log again, where it lay.
-# Rolling logs meet a pile as a box (_log_surround); walkers stop at its bottom row (inventory_view walker_logs). PROVISIONAL (LP-1).
+# Rolling logs meet a pile as a box (_log_surround); walkers stop at its bottom row (inventory_view walker_logs).
 # shortcut: only the same kind joins (a record has one item number); a mixed woodpile would need a list of kinds saved with it, if Dave asks.
 const LogPileScript := preload("res://src/shared/log_pile.gd")
 
 
 func _is_log_pile(it: Dictionary) -> bool:
 	return _loose_log(it) and int(it["count"]) >= 2
-
-
-const PILE_RUN_SEARCH_M := 40.0   # shortcut: a log run longer than this past its first log is joined only near its first 40 m
 
 
 # The point of record `it` nearest `here`: along a log pile's run (LogPile.nearest), else its own spot.
@@ -5110,45 +5103,38 @@ func _pile_nearest(id: int, it: Dictionary, here: Vector3) -> Vector3:
 	return LogPileScript.nearest(it["pos"], float(it.get("rot_y", fposmod(float(id) * GOLDEN_ANGLE, TAU))), int(it["count"]), _log_r(it), here)
 
 
-# How many of `count` logs of `number` set down at `at` joined a log or pile of their kind (0: none; the rest lies loose).
-func _join_log_pile(number: int, count: int, at: Vector3, by: String) -> int:
-	var cfg: Dictionary = _drops.get("log_pile", {})
-	var reach: float = float(cfg.get("join_m", 3.0))
-	var best: int = -1
-	var best_d: float = reach
-
-	for id in _ids_near(at, reach + PILE_RUN_SEARCH_M):   # a long run's record lies at its first log, far from its far end
-		var it: Dictionary = _items.get(id, {})
-
-		if not _loose_log(it) or int(it["number"]) != number or int(it.get("wear", 0)) != 0 or it.has("inst") or int(it["count"]) >= LogPileScript.CAP:
-			continue
-
-		if it.has("world") != _laying_world:
-			continue   # as drop_in_world: a server pile and a player's pile never merge
-
-		var near: Vector3 = _pile_nearest(int(id), it, at)
-		var d: float = Vector2(near.x - at.x, near.z - at.z).length()
-
-		if d <= best_d and absf(it["pos"].y - at.y) <= 1.5 and (int(it["count"]) >= 2 or _log_can_start_pile(int(id), it)):
-			best = int(id)
-			best_d = d
-
-	if best < 0:
+# How many of `count` logs of `number` a player set down went onto record `aim`, the log or log pile the reticle was on (0: none; the rest is
+# laid as usual). Dave 12 Dec 2026: "the only rule should be that they need to be the same log type and they must be placed by a player";
+# "all that counts is where my reticle or center of my screen was looking". No slope, distance (past the aim reach) or size limit.
+func _join_aimed_log(peer: int, number: int, count: int, aim: int, item_inst: Dictionary = {}) -> int:
+	if aim <= 0 or count <= 0 or not item_inst.is_empty() or not _items.has(aim) or not _peer_pos.has(peer):
 		return 0
 
-	var pile: Dictionary = _items[best]
+	var pile: Dictionary = _items[aim]
+	var here: Vector3 = _peer_pos[peer]
+
+	if not _loose_log(pile) or int(pile["number"]) != number or pile.has("inst"):
+		return 0
+
+	var near: Vector3 = _pile_nearest(aim, pile, here)
+
+	if Vector2(near.x - here.x, near.z - here.z).length() > float((_drops.get("log_pile", {}) as Dictionary).get("aim_m", 12.0)):
+		return 0   # past what a reticle reaches (a client naming a far log)
+
 	var added: int = mini(count, LogPileScript.CAP - int(pile["count"]))
 
+	if added <= 0:
+		return 0
+
 	if int(pile["count"]) == 1:   # the first log stops being a body: it lies level along its turn on its ground point, slot 0 of the pile
-		if _logs.has(best):
-			_logs.remove(best)
-
-		_log_quiet.erase(best)
-		_roll_moved.erase(best)   # its last pose is not sent: the pile is drawn from its record
-
 		if not pile.has("rot_y"):
-			pile["rot_y"] = fposmod(float(best) * GOLDEN_ANGLE, TAU)
+			pile["rot_y"] = fposmod(float(aim) * GOLDEN_ANGLE, TAU)
 
+		if _logs.has(aim):
+			_logs.remove(aim)
+
+		_log_quiet.erase(aim)
+		_roll_moved.erase(aim)   # its last pose is not sent: the pile is drawn from its record
 		pile.erase("pitch")
 		pile.erase("spin")
 		var ground: float = _ground_top(pile["pos"].x, pile["pos"].z)   # as dug and filled
@@ -5157,54 +5143,12 @@ func _join_log_pile(number: int, count: int, at: Vector3, by: String) -> int:
 			pile["pos"] = Vector3(pile["pos"].x, ground, pile["pos"].z)
 
 	pile["count"] = int(pile["count"]) + added
+	pile["wear"] = 0   # one wear per record: a pile is not worn
+	pile.erase("world")   # a player's logs on it: it is the players' pile now (the world reset takes it)
 	pile["left"] = maxf(float(pile["left"]), PILE_LIFETIME_S)   # a never-expiring record (over 1e8) stays so
-
-	if by != "":
-		pile["by"] = by
-
+	pile["by"] = key_of(peer)
 	_dirty = true
 	return added
-
-
-# A single log that can be the first of a pile: lying still on the ground (not rolling, not on another log or a floor) where the ground
-# under a full pile is level within log_pile.level_m.
-func _log_can_start_pile(id: int, it: Dictionary) -> bool:
-	if _logs.has(id) and not _logs.asleep(id):
-		return false
-
-	var cfg: Dictionary = _drops.get("log_pile", {})
-	var at: Vector3 = it["pos"]
-	var ground: float = _ground_top(at.x, at.z)
-
-	if is_nan(ground) or absf(at.y - ground) > float(cfg.get("on_ground_m", 0.3)):
-		return false
-
-	return _pile_ground_level(at, float(it.get("rot_y", fposmod(float(id) * GOLDEN_ANGLE, TAU))), _log_r(it))
-
-
-# The ground under a full log pile at `at`, its logs along `rot_y`, rises no more than log_pile.level_m.
-func _pile_ground_level(at: Vector3, rot_y: float, r: float) -> bool:
-	var ground: float = _ground_top(at.x, at.z)   # as dug and filled
-
-	if is_nan(ground):
-		return false
-
-	var edges: Vector2 = LogPileScript.span(LogPileScript.PYRAMID, r)   # the first full block; a run past it lies as the ground goes
-	var turn: Basis = Basis(Vector3.UP, rot_y)
-	var low: float = ground
-	var high: float = ground
-
-	for corner in [Vector3(-1.0, 0.0, edges.x), Vector3(1.0, 0.0, edges.x), Vector3(-1.0, 0.0, edges.y), Vector3(1.0, 0.0, edges.y)]:
-		var spot: Vector3 = at + turn * Vector3(corner.x * LyingLogsScript.LOG_HALF_M, 0.0, corner.z)
-		var h: float = _ground_top(spot.x, spot.z)
-
-		if is_nan(h):
-			return false
-
-		low = minf(low, h)
-		high = maxf(high, h)
-
-	return high - low <= float((_drops.get("log_pile", {}) as Dictionary).get("level_m", 0.5))
 
 
 func _log_half() -> float:
