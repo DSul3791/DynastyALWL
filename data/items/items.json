@@ -2241,7 +2241,7 @@
 		"floor_section_kit": {
 			"number": 194,
 			"retired": true,
-			"name": "Refined - Ceiling",
+			"name": "Refined - Ceiling or flat roof",
 			"description": "A plank ceiling, two metres square: the ceiling of the room below, set on walls. Set pieces edge to edge.",
 			"kind": "placeable",
 			"stack": 1,
@@ -2251,7 +2251,7 @@
 		},
 		"floor_section": {
 			"number": 195,
-			"name": "Refined - Ceiling",
+			"name": "Refined - Ceiling or flat roof",
 			"description": "A plank ceiling, two metres square: the ceiling of the room below, set on walls. Set pieces edge to edge.",
 			"kind": "structure",
 			"stack": 1,
@@ -5238,7 +5238,7 @@
 		"log_floor_kit": {
 			"number": 466,
 			"retired": true,
-			"name": "Rustic - Ceiling",
+			"name": "Rustic - Ceiling or flat roof",
 			"description": "Logs laid side by side on a frame. A rough, strong ceiling.",
 			"kind": "placeable",
 			"stack": 1,
@@ -5248,7 +5248,7 @@
 		},
 		"log_floor": {
 			"number": 467,
-			"name": "Rustic - Ceiling",
+			"name": "Rustic - Ceiling or flat roof",
 			"description": "A ceiling of laid logs.",
 			"kind": "structure",
 			"stack": 1,
@@ -5299,7 +5299,7 @@
 		"stone_floor_kit": {
 			"number": 472,
 			"retired": true,
-			"name": "Sturdy - Ceiling",
+			"name": "Sturdy - Ceiling or flat roof",
 			"description": "Cobbles bedded in sand. A hard dry ceiling.",
 			"kind": "placeable",
 			"stack": 1,
@@ -5309,7 +5309,7 @@
 		},
 		"stone_floor": {
 			"number": 473,
-			"name": "Sturdy - Ceiling",
+			"name": "Sturdy - Ceiling or flat roof",
 			"description": "A cobbled stone ceiling.",
 			"kind": "structure",
 			"stack": 1,
@@ -5360,7 +5360,7 @@
 		"brick_floor_kit": {
 			"number": 478,
 			"retired": true,
-			"name": "Superior - Ceiling",
+			"name": "Superior - Ceiling or flat roof",
 			"description": "Bricks laid on sand. A smooth hard ceiling.",
 			"kind": "placeable",
 			"stack": 1,
@@ -5370,7 +5370,7 @@
 		},
 		"brick_floor": {
 			"number": 479,
-			"name": "Superior - Ceiling",
+			"name": "Superior - Ceiling or flat roof",
 			"description": "A brick ceiling.",
 			"kind": "structure",
 			"stack": 1,
@@ -9754,7 +9754,7 @@
 			"engineered_floor_kit": {
 				"number": 874,
 				"retired": true,
-				"name": "Engineered - Ceiling",
+				"name": "Engineered - Ceiling or flat roof",
 				"description": "A concrete slab cast over planks. A ceiling below and a floor above.",
 				"kind": "placeable",
 				"stack": 1,
@@ -9764,7 +9764,7 @@
 			},
 			"engineered_floor": {
 				"number": 875,
-				"name": "Engineered - Ceiling",
+				"name": "Engineered - Ceiling or flat roof",
 				"description": "A concrete slab cast over planks. A ceiling below and a floor above.",
 				"kind": "structure",
 				"stack": 1,
@@ -11362,13 +11362,13 @@
 			},
 			"fortified_floor": {
 				"number": 1331,
-				"name": "Fortified - Ceiling",
+				"name": "Fortified - Ceiling or flat roof",
 				"description": "A concrete slab tied with iron bands, cast over planks. A ceiling below and a floor above.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 401 (PROVISIONAL (GOALS-REPAIR A-40), for Dave to confirm): the missing Fortified - Ceiling of the enclosing set (buildables_plan.md s1), built with the hammer (blueprint 321)."
+				"note": "Placed piece: row state 401 (PROVISIONAL (GOALS-REPAIR A-40), for Dave to confirm): the missing Fortified - Ceiling or flat roof of the enclosing set (buildables_plan.md s1), built with the hammer (blueprint 321)."
 			},
 			"fortified_stairs": {
 				"number": 1332,
