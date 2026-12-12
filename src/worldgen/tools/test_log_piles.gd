@@ -186,8 +186,11 @@ func _initialize() -> void:
 	# --- QA #123 idea (9 Dec 2026): a hammer-built Log pile takes in the loose logs near it, any kind, up to its slots ---
 	var yard = make("user://test_log_piles_yard", func(_x, _z): return 10.0)
 	var pile_id: int = yard.dev_place("log_pile_12@40,40")
+	yard.report_position(1, Vector3(43.0, 10.0, 40.0))   # a drop lands within 6 m of the player
 	set_down(yard, "log_oak", Vector3(43.0, 10.0, 40.0))
+	yard.report_position(1, Vector3(40.0, 10.0, 45.0))   # a drop lands within 6 m of the player
 	set_down(yard, "log_spruce", Vector3(40.0, 10.0, 45.0))
+	yard.report_position(1, Vector3(70.0, 10.0, 40.0))   # a drop lands within 6 m of the player
 	set_down(yard, "log_oak", Vector3(70.0, 10.0, 40.0))   # 30 m off: stays
 	var pulled: int = yard._pull_logs_in(yard._items[pile_id], float(yard._structures["log_pile_12"]["pulls_logs_m"])) if pile_id > 0 else -1
 	var box = yard._chests.get(int(yard._items[pile_id]["struct"].get("uid", -1))) if pile_id > 0 else null
