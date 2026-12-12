@@ -72,7 +72,7 @@
 			"5": "engineered"
 		},
 		"skip_piece_kinds": ["roof", "floor"],
-		"note_wear_rate": "Dave 8 Dec 2026 (QA #88): roofs never wear (skip_piece_kinds); Dave 12 Dec 2026: nor does a tier Ceiling or flat roof (piece_kind floor: \"make sure ceiling/flat rooves don't degrade the same as all rooves\"), and walls lose at most 2 points a day: crude shows wear after a game week at 86 percent, 14 points in 7 days.",
+		"note_wear_rate": "Dave 8 Dec 2026 (QA #88): roofs never wear (skip_piece_kinds); Dave 12 Dec 2026: nor does a tier Ceiling or flat roof (coordinator's reading; piece_kind floor: \"make sure ceiling/flat rooves don't degrade the same as all rooves\"), and walls lose at most 2 points a day: crude shows wear after a game week at 86 percent, 14 points in 7 days.",
 		"skip_keys": [
 			"vehicle",
 			"hand_laid",
