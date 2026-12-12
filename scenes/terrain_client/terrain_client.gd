@@ -7084,21 +7084,15 @@ func _view_ground() -> Variant:
 	if camera == null or body == null:
 		return null
 
-	var from: Vector3 = camera.global_position
-	var eye: Vector3 = body.global_position + Vector3(0.0, 1.6, 0.0)
-	var query := PhysicsRayQueryParameters3D.create(from, from - camera.global_transform.basis.z * (from.distance_to(eye) + VIEW_GROUND_M))
+	var from: Vector3 = camera.global_position   # the eye node (third person moves only view_cam)
+	var query := PhysicsRayQueryParameters3D.create(from, from - camera.global_transform.basis.z * VIEW_GROUND_M)   # the ray's length is the 4 m limit
 	query.exclude = [body.get_rid()]
 	var hit: Dictionary = camera.get_world_3d().direct_space_state.intersect_ray(query)
 
 	if hit.is_empty() or (hit["collider"] as Object).has_meta("species_ids") or (hit["normal"] as Vector3).y < 0.5:
 		return null
 
-	var at: Vector3 = hit["position"]
-
-	if eye.distance_to(at) > VIEW_GROUND_M:
-		return null   # farther: general pickup from the feet
-
-	return at
+	return hit["position"]   # nothing within 4 m: null above, general pickup from the feet
 
 
 # A pulled cart never breaks away (Dave 12 Dec 2026, R-HAUL-NO-BREAKAWAY): the handle holds the puller within its reach of the cart (the
