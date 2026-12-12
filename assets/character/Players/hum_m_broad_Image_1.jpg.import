@@ -2,13 +2,13 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://drvie2whrh6nj"
+uid="uid://c0jklj2lob3fs"
 path="res://.godot/imported/hum_m_broad_Image_1.jpg-c8ef9c51e590391e6cb2b16dd7f206ec.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "836a782c1b19c43abb69e6c1351471bc"
+"md5": "93dbffceaf91d94e9c87f95321564fb7"
 }
 
 [deps]
@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/hum_m_broad_Image_1.jpg-c8ef9c51e590391e6cb2b
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

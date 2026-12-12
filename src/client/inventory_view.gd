@@ -23,6 +23,7 @@ const CarcassLook := preload("res://src/client/carcass_look.gd")
 const RockLook := preload("res://src/client/rock_look.gd")
 const BuildingLook := preload("res://src/client/building_look.gd")
 const BasicLook := preload("res://src/client/basic_look.gd")
+const DynastyBodyScript := preload("res://src/client/character/dynasty_body.gd")
 const NpcCamp := preload("res://src/shared/npc_camp.gd")   # whose camp fire it is (owner_near)
 const PlacementRules := preload("res://src/shared/placement_rules.gd")   # DOOR_TAKEN_M: a doorway frame and its door share one spot
 const PipeRules := preload("res://src/shared/pipe_rules.gd")
@@ -1974,6 +1975,7 @@ func admin_give_test_set() -> void:
 
 func _process(_delta: float) -> void:
 	var t: int = FrameProbe.start()
+	BasicLook.pump_warm(DynastyBodyScript.queue_open)   # the warm-up's model files, one at a time after the first draw
 	_process_body(_delta)
 	FrameProbe.stop("inventory view", t)
 
@@ -2671,6 +2673,9 @@ func _on_slots(bytes: PackedByteArray) -> void:
 			inventory.wear[slot] = bytes.decode_u16(at + 7)
 			inventory.inst[slot] = insts.get(slot, {}) if inventory.numbers[slot] != 0 else {}
 			_tool_cue(slot, was_number, was_wear, was_broken, was_most)
+
+			if inventory.numbers[slot] != 0 and inventory.numbers[slot] != was_number:
+				BasicLook.warm_item(table.id_of(inventory.numbers[slot]))   # its model is read ahead, one file at a time, before it is taken in hand (by need)
 
 	FrameProbe.stop("inventory: slots and their sounds", t)   # Lane A r4: one slot message took 134 ms with no chest open; named to find which step
 	_after_slots()
@@ -7437,7 +7442,7 @@ static func warm_pickups() -> void:
 			var path: String = PICKUP_DIR + file + ".glb"
 
 			if ResourceLoader.exists(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-				ResourceLoader.load_threaded_request(path, "", false)   # one loader task per file (the 6 Dec join hang: many sub-threaded loads at once)
+				ResourceLoader.load_threaded_request(path, "", true)
 
 
 # A pickup file: the loader thread's, when warm_pickups started it (waiting only if it is still loading), else read here.
