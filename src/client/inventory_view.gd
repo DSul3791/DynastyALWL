@@ -5454,9 +5454,8 @@ func _size_boulder(entry: Dictionary) -> void:
 
 # Cracks over a worked boulder (BugsList entry 3, Dave 18 Nov 2026: a rock must visibly use up as it is mined). Drawn as an overlay on whatever rock
 # material the boulder has (granite, copper, tin): dark Voronoi cell edges in the rock's own space, none on a whole rock, a few fine ones once it is worked,
-# more and wider ones as it nears its end. Dave 7 Dec 2026 ("when hitting bolders I dont see cracks"; "I think they might be the same color as the
-# rock"): the lines were about a centimetre wide on a 2 m rock (width 0.015 of a cell, and the cell-edge measure is twice the distance to the edge),
-# too thin to see past arm's length; now several centimetres from the first blow and near opaque black. PLACEHOLDER look: not visually checked.
+# more and wider ones as it nears its end. Dave 12 Dec 2026: the lines keep their original width and colour ("they looked better with the original
+# size of cracks"); the unseen cracks of 7 Dec were client-only rocks, fixed by QA #77 (server rows), not a too-thin line.
 const CRACK_SHADER := """shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, unshaded, shadows_disabled;
 instance uniform float crack = 0.0;
@@ -5480,10 +5479,10 @@ void fragment() {
 		float d = dot(r, r);
 		if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
 	} } }
-	float width = 0.12 + 0.16 * crack;
+	float width = 0.015 + 0.06 * crack;
 	float edge = sqrt(d2) - sqrt(d1);
-	ALBEDO = vec3(0.015, 0.012, 0.01);
-	ALPHA = (1.0 - smoothstep(width * 0.45, width, edge)) * clamp(0.75 + crack * 0.5, 0.0, 0.95);
+	ALBEDO = vec3(0.03, 0.025, 0.02);
+	ALPHA = (1.0 - smoothstep(width * 0.3, width, edge)) * clamp(crack * 4.0, 0.0, 0.9);
 }
 """
 
