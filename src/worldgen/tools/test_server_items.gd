@@ -1287,10 +1287,10 @@ func _init() -> void:
 	var poke_id: int = m._next_id   # a new id: _ids_near sees records made since the sync grid was built
 	m._next_id += 1
 	m._items[poke_id] = {"number": m.table.number_of("wood_foundation"), "count": 1, "pos": Vector3(30.0, 9.5, 0.0), "left": 1.0e9, "struct": {"kind": "wood_foundation", "yaw": 0.0}}
-	var floor_top: float = 9.5 + PlacementRules.anchor_top(m._structures["wood_foundation"])
+	var poke_floor: float = 9.5 + PlacementRules.anchor_top(m._structures["wood_foundation"])
 	m._level_hold.clear()
-	var poke_target: float = m._level_target(1, Vector3(30.0, floor_top + 0.2, 0.0), [])
-	check(is_equal_approx(poke_target, floor_top - ItemsScript.LEVEL_BELOW_PIECE_M), "feet on ground 0.2 m up through a floor: the hoe levels to just under the floor (%.2f, floor %.2f)" % [poke_target, floor_top])
+	var poke_target: float = m._level_target(1, Vector3(30.0, poke_floor + 0.2, 0.0), [])
+	check(is_equal_approx(poke_target, poke_floor - ItemsScript.LEVEL_BELOW_PIECE_M), "feet on ground 0.2 m up through a floor: the hoe levels to just under the floor (%.2f, floor %.2f)" % [poke_target, poke_floor])
 	m._level_hold.clear()
 	m._items.erase(poke_id)
 	# A foundation on raised ground (BugsList entry 2): placement reads the saved fills, so a site built up 1.6 m above the generated ground takes a foundation on top.
