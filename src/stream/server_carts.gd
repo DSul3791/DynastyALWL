@@ -370,6 +370,7 @@ func hitch_to_held(peer: int, aid: int) -> String:
 		return "Bring it within %d m of it." % int(v.get("animal_m", 30.0))
 
 	pulls[id]["beast"] = aid
+	pulls[id]["power"] = BEAST_POWER   # the animal pulls now (R-HAUL-NO-BREAKAWAY climb_factor)
 	a["hitched"] = id
 	a.erase("order_peer")
 	_lead(id, cart, v)

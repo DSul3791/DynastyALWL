@@ -5,8 +5,8 @@ extends SceneTree
 # loaded Warehouse crate at warehouse A: a stranger cannot lift it, a player who entered the code can; only one player holds the handle; a cart with
 # a locked crate on it does not move for a stranger. The owner lifts it on (desk A stops listing it), wheels it toward warehouse B, the world is
 # saved and the server restarted mid-trip (cart, crate, lock and contents come back), the trip goes on and the crate is set down at B (desk B lists
-# it, desk A does not), contents identical and the food aged on the way at the cart's rate. Steep ground, deep water and a puller running ahead make
-# the handle slip and the cart park; a disconnect parks it; a crate too heavy for the payload stays down; taking down a loaded cart sets the crate
+# it, desk A does not), contents identical and the food aged on the way at the cart's rate. A steep ramp slows the cart and the handle holds; deep water,
+# walls, trees and a puller running ahead hold it back and the handle holds (R-HAUL-NO-BREAKAWAY); a disconnect parks it; a crate too heavy for the payload stays down; taking down a loaded cart sets the crate
 # down whole and gives back its cargo and every part, or does nothing when the load cannot be carried. The cost of a pulled cart per report is printed.
 #   godot --headless --path . --script res://src/worldgen/tools/test_handcart.gd
 

@@ -7074,7 +7074,6 @@ func _climb_ladder(delta: float, strain_cap: float) -> bool:
 	return true
 
 
-# Dave 23 Nov 2026, crouched "like I was against an invisible wall but if I stood up I could walk": on the voxel terrain under Jolt a
 # A pulled cart never breaks away (Dave 12 Dec 2026, R-HAUL-NO-BREAKAWAY): the handle holds the puller within its reach of the cart (the
 # vehicle's hitch, the animal's when it hitches one, plus most of its slack, inside the server's own margin). A puller far past it was moved by a
 # jump (unstuck, a respawn): the server lets go there (server_carts TELEPORT_M), so nothing is pulled back.
@@ -7100,6 +7099,7 @@ func _cart_tether() -> void:
 	body.global_position.z = cart.z + held.y
 
 
+# Dave 23 Nov 2026, crouched "like I was against an invisible wall but if I stood up I could walk": on the voxel terrain under Jolt a
 # move_and_slide of only a few millimetres on the floor (a slow crouch, a loaded or tired walker) often goes nowhere at all, though nothing
 # but the floor is touched, and the same at a wall or trunk it is sliding along. The part of the asked move (against a wall only the part along
 # it) that a frame did not make, measured against what the floor's slope lets it make, is carried into the next frame's when it is over 30%

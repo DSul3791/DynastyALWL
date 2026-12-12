@@ -10,7 +10,7 @@ extends SceneTree
 #      counts them for the client's look; the wagon takes anything;
 #   4. crates: a sled has no bed for one, the wagon carries two, and each says its own name;
 #   5. surface (W-16): the sled works on any ground, slower on bare rock, gravel and a laid path, faster on snow, ice and (in rain) wet grass; it keeps pace on snow where the
-#      Handcart cannot, and loses the handle on rock when walked at a pace it holds on snow;
+#      Handcart cannot, and falls behind on rock (the handle holds) when walked at a pace it holds on snow;
 #   6. a full vehicle says so by name; a Handcart holding 150 kg (an old save) takes nothing more, still gives, pulls and comes apart; a sled is built with logs from the shoulder.
 #   godot --headless --path . --script res://src/worldgen/tools/test_wood_phase5.gd
 
