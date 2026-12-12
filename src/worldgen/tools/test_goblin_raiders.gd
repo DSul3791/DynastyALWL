@@ -3,7 +3,7 @@ extends SceneTree
 # Roving goblin bands (Dave 6 Dec 2026, R-ANIMAL-GOBLIN-RAIDERS; src/stream/server_raiders.gd): a band creeps up silently, raids a player
 # out of the light (blows never lethal), never steps into a fire's light and jeers at its edge, skulks without closing in when too few,
 # a hurt goblin flees, two killed and the rest run, and at dawn they leave. The client draws them from the goblin_raider row.
-# Home dens (Dave 12 Dec 2026, R-ANIMAL-RAIDER-DENS): a band walks out from its den, goes home with its loot to the den's pile, and a
+# Home dens (Dave 12 Dec 2026, R-ANIMAL-GOBLIN-RAIDERS): a band walks out from its den, goes home with its loot to the den's pile, and a
 # beaten band's den stays quiet. Size just under the clan goblins, no voice, a blow reaches a raider a little past its body.
 #   godot --headless --path . --script res://src/worldgen/tools/test_goblin_raiders.gd
 

@@ -171,7 +171,7 @@ func den_for(p: Vector3) -> String:
 		var at: Vector3 = p + Vector3(cos(ang), 0.0, sin(ang)) * d
 		at.y = _ground(at.x, at.z)
 
-		if host.no_spawn_at(at.x, at.z) or (host.blocked.is_valid() and bool(host.blocked.call(at.x, at.z))):
+		if is_nan(at.y) or host.no_spawn_at(at.x, at.z) or (host.blocked.is_valid() and bool(host.blocked.call(at.x, at.z))):
 			continue
 
 		if top == Vector3.INF or at.y > top.y:
@@ -200,16 +200,17 @@ func _den_free(key: String) -> bool:
 	return _clock >= float(den["quiet_until"]) and not bands.has(int(den["band"]))
 
 
-# A cave mouth a raider den holds (ServerAnimals' lair key "x,z"): no wild goblin group is made there.
+# A cave mouth a raider den holds (ServerAnimals' lair key "x,z"): no wild goblin group is made there while a band is out of it or it is
+# quiet after a beaten band. A free den gives the mouth back, so a wild group can come back to it.
 func holds(key: String) -> bool:
-	return dens.has(key)
+	return dens.has(key) and not _den_free(key)
 
 
 func _wild_goblins_at(m: Vector2, claim_m: float) -> bool:
 	for id in host.animals:
 		var o: Dictionary = host.animals[id]
 
-		if str(o["sp"]) == "goblin" and not o.has("raider") and Vector2(o["pos"].x - m.x, o["pos"].z - m.y).length() <= claim_m:
+		if str(o["sp"]) == "goblin" and not o.has("raider") and (str(o.get("lair", "")) == "%d,%d" % [int(m.x), int(m.y)] or Vector2(o["pos"].x - m.x, o["pos"].z - m.y).length() <= claim_m):   # its group, even out ranging
 			return true
 
 	return false
@@ -276,7 +277,7 @@ func spawn_band(x: float, z: float, target: int, count: int = 0, den_key: String
 
 # --- hits ---
 
-# A hurt band goblin hisses and flees screaming into the night (the client hears its flight, creature_sounds goblin_raider "flee");
+# A hurt band goblin flees into the night (silently: Dave 12 Dec 2026, footsteps only);
 # it is out of the band for good. What it carried it dropped already (ServerAnimals.damage).
 func on_hit(a: Dictionary) -> void:
 	a["fleeing"] = true
