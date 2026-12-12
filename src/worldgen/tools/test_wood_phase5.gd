@@ -10,7 +10,7 @@ extends SceneTree
 #      counts them for the client's look; the wagon takes anything;
 #   4. crates: a sled has no bed for one, the wagon carries two, and each says its own name;
 #   5. surface (W-16): the sled works on any ground, slower on bare rock, gravel and a laid path, faster on snow, ice and (in rain) wet grass; it keeps pace on snow where the
-#      Handcart cannot, and loses the handle on rock when walked at a pace it holds on snow;
+#      Handcart cannot, and falls behind on rock (the handle holds) when walked at a pace it holds on snow;
 #   6. a full vehicle says so by name; a Handcart holding 150 kg (an old save) takes nothing more, still gives, pulls and comes apart; a sled is built with logs from the shoulder.
 #   godot --headless --path . --script res://src/worldgen/tools/test_wood_phase5.gd
 
@@ -451,7 +451,7 @@ func surface_checks() -> void:
 	check(pace_on(sled, "loam", 0.1) == flat and pace_on(sled, "bare_rock", 0.5) == pace_on(sled, "bare_rock") and pace_on(sled, "snow", 0.5) == pace_on(sled, "snow"), "a drizzle does not count, and rain does not help rock or snow")
 	check(pace_on(hand, "loam", 0.5) == pace_on(hand, "loam"), "rain changes nothing for the Handcart")
 
-	# A pulled sled follows: on snow at 3.6 m/s it keeps hold; on rock at 3 m/s it slips and says so by name; on rock at 2 m/s it keeps hold.
+	# A pulled sled follows: on snow at 3.6 m/s it keeps up; on rock at 2 m/s it keeps up; on rock at 3 m/s it falls behind, the handle holds.
 	var here: Vector3 = items._items[sled]["pos"]
 	pace_on(sled, "snow")
 	walk(here + Vector3(0.0, 0.0, -16.7), 0.72)
@@ -465,7 +465,8 @@ func surface_checks() -> void:
 	here = items._items[sled]["pos"]
 	pace_on(sled, "bare_rock")
 	walk(here + Vector3(0.0, 0.0, -16.7), 0.6)
-	check(int(items._carts.puller_of.get(1, 0)) == 0 and str(said.get(1, "")) == "You lose hold of the sleigh.", "but at 3 m/s on bare rock the handle slips (%s)" % str(said.get(1, "")))
+	check(int(items._carts.puller_of.get(1, 0)) == sled and (items._items[sled]["pos"] as Vector3).distance_to(items._peer_pos[1]) > 3.2, "but at 3 m/s on bare rock it falls behind and the handle holds (R-HAUL-NO-BREAKAWAY; %.1f m back)" % (items._items[sled]["pos"] as Vector3).distance_to(items._peer_pos[1]))
+	items._carts.release(1, "")
 
 	# A laid path (a path_patch within path_speed.json range_m of the sled) slows the sled, not the Handcart.
 	var sled2: int = place("small_log_sled", 300.0, 30.0)
