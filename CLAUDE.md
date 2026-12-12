@@ -14,3 +14,12 @@ Fetch current `origin/dev` and read this file there before starting a scoped tas
 **Testing on Dave's PC**: R-TEAM-LANE-C-DRIVE (`TEST_GATES.md` "Environment constraints").
 
 Use `docs/DOC_MAP.md` for topic designs and the current mission's state for scope. Report actual SHAs and observed results; short updates to Dave, durable evidence in task state. Historical records, handoffs and redirects are not rulebooks. `AGENTS.md` is intentionally omitted.
+
+## Handling Dave's corrections
+
+- Apply Dave's correction to the current work within the authorized scope, then consider whether it provides useful guidance for future sessions. Prefer the smallest durable change that would help prevent recurrence.
+- Check the latest relevant guidance before writing. If it already states the correction correctly, apply it rather than adding another instruction. Otherwise, update the appropriate existing document through its established procedure; replace duplicates and contradictions affected by the correction without unrelated rewrites.
+- Preserve Dave's intended scope and the rule, suggestion or unclear classification defined in `docs/RULINGS.md`. Keep temporary exceptions specific to their situation; do not turn a narrow correction into a project-wide restriction.
+- Keep Dave's decisions distinct from your own technical conclusions. Record technical lessons only with supporting evidence in the appropriate existing topic notes; keep unresolved hypotheses and temporary details in task state. Never present your diagnosis as Dave's ruling.
+- Use the existing ruling procedure and `docs/ai-team/WORKFLOW.md` "Lessons loop", including R-TEAM-LESSONS and the constitution's approval boundaries. This section does not expand authority to change rulings, rulebooks or test gates. Use applicable authorization already given without asking for it again.
+- Keep `CLAUDE.md` an entry point, with essential project-wide instructions and document routing; detailed decisions and procedures belong in their designated documents. Briefly mention material guidance changes and their location in the normal progress report.
