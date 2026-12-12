@@ -80,6 +80,19 @@ func _init() -> void:
 	gains.clear()
 	feed.action(9, Net.ACT_MOVE, feed.inventory_of(9).numbers.find(feed.table.number_of("stick")), 20, 0, Vector3.ZERO)
 	check(gains.is_empty(), "moving a stack reports no gain (%s)" % str(gains))
+	# A give() inside an action reports itself; the action's closing report must not send it again (Dave 12 Dec 2026, live 13174: a rabbit
+	# said "4 meat" and 2 were in the pack). The same steps as _action: snapshot, the give inside, then the closing _send_changes.
+	gains.clear()
+	var feed_inv = feed.inventory_of(9)
+	var feed_before: Array = feed._snapshot(feed_inv)
+	feed._action_gains = {}
+	feed._action_on = true
+	feed.give(9, feed.table.number_of("raw_meat"), 2)
+	feed._action_on = false
+	feed._send_changes(9, feed_inv, feed_before)
+	check(gains == [[9, "raw_meat", 2, "harvest"]], "a give inside an action is reported once (%s)" % str(gains))
+	gains.clear()
+	feed._action_gains = {}
 
 	# Money and reputation: coins pay into the purse as copper, richest coin first in the feed; reputation ranks and discounts.
 	var purse_seen: Array = []

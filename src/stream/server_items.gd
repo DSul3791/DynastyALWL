@@ -166,6 +166,8 @@ const SRC_REWARD := "quest"
 const SRC_RETURN := "returned"   # handed back, not gathered: a refund, a site taken down, a rock pile unpiled, shovelfuls the ground refused (no goal got: count)
 var _gain_source: String = SRC_PICKUP   # who is adding right now; callers set it around give()
 var _gain_quiet: bool = false        # wearing and taking off gear moves items without gaining any
+var _action_gains: Dictionary = {}   # Vector2i(peer, number) -> count the gain feed already sent during this _action (a give() inside it sends its own)
+var _action_on: bool = false         # inside _action, before its closing _send_changes
 var send_world_items: Callable # (peer, added Array, removed PackedInt32Array)
 var ground_height: Callable    # (x, z) -> ground height in metres, or NAN; set by the server scene
 var cave_scatter: Callable     # (cell Vector2i, cell_m) -> PackedFloat32Array, 5 floats per cave floor spot in that cell: x, y, z, kind (0 stone, 1 boulder), radius; set by the server scene
@@ -1765,6 +1767,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		return   # an absent player (no position report for ABSENT_MS) acts on nothing: a game that stops reporting is no untouchable body that still crafts and eats (gate review); a frozen game's next report puts it back within 0.2 s
 
 	var before: Array = _snapshot(inv)
+	_action_gains = {}
+	_action_on = true
 
 	if kind == Net.ACT_MOVE:
 		inv.move(a, b)             # move() ignores bad slots
@@ -2047,7 +2051,9 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 			_say(peer, "Resetting the world is for admins.")
 
 	_end_bag_edit(peer)
-	_send_changes(peer, inv, before)
+	_action_on = false
+	_send_changes(peer, inv, before)   # reports only what the gives inside the action did not report already (Dave 12 Dec 2026: "4 meat", 2 in the pack)
+	_action_gains = {}
 	_dirty = true
 
 
@@ -10413,8 +10419,16 @@ func _report_gains(peer: int, inv, before: Array) -> void:
 			gained[was_n] = int(gained[was_n]) - int(before[1][i])
 
 	for number in gained:
-		if int(gained[number]) > 0:
-			send_received.call(peer, table.id_of(int(number)), int(gained[number]), _gain_source)
+		var n: int = int(gained[number])
+		var key: Vector2i = Vector2i(peer, int(number))
+
+		if _action_on:
+			_action_gains[key] = int(_action_gains.get(key, 0)) + maxi(n, 0)
+		else:
+			n -= int(_action_gains.get(key, 0))   # _action's closing report: a give() inside the action sent these already
+
+		if n > 0:
+			send_received.call(peer, table.id_of(int(number)), n, _gain_source)
 
 
 func _snapshot(inv) -> Array:
