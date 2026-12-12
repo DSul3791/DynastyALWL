@@ -6125,6 +6125,7 @@ const LEVEL_SPHERE_M := 2.5       # the cut and fill spheres: on a 1 m grid the 
 const LEVEL_MAX_OPS := 4          # at most this many ground edits a stroke (every edit is a message to every client and a remesh; a path averages 4 per 1.5 s)
 const LEVEL_ON_PIECE_M := 0.2     # feet this far above the ground under them, over a built piece, stand on it (a foundation, a floor)...
 const LEVEL_BELOW_PIECE_M := 0.1  # ...and the ground is levelled this far below the feet, so the soil stays under the top of the piece
+const LEVEL_FLOOR_REACH_M := 2.0  # inside a house (a foundation or floor under the feet, its top no more than this below them, as when ground pokes up through it and the feet stand on that ground) the target is the floor's top less LEVEL_BELOW_PIECE_M
 # Level (BugsList_Current.md entry 1, Dave 18 Nov 2026): the target is the bottom of the feet when the action starts, kept for the whole held action, so ground the
 # action raises never becomes a higher target; the ground the player stands on is never edited; raising ground uses up soil. PROVISIONAL values (LV-1..LV-3).
 const LEVEL_HOLD_MS := 1500       # LV-1: a stroke this soon after the last one, with the feet still within LEVEL_HOLD_MOVE_M, belongs to the same held action
@@ -6411,7 +6412,8 @@ static func _level_soil_units(depth: float, sphere: float) -> int:
 
 # The height Level works toward (BugsList entry 1): the bottom of the feet when the action starts, kept while the button is held (strokes LEVEL_HOLD_MS apart,
 # the feet within LEVEL_HOLD_MOVE_M), so ground raised by the action never lifts the target. Standing on the ground the feet are the ground under them; on a
-# built piece a little below the feet. Feet above the ground with no piece under them (a jump, a log) use the ground under them. NAN where not loaded.
+# built piece a little below the feet; over a foundation or floor a little below its top, even where ground pokes up through it and the feet stand on that
+# ground. Feet above the ground with no piece under them (a jump, a log) use the ground under them. NAN where not loaded.
 func _level_target(peer: int, feet: Vector3, near: Array) -> float:
 	var now: int = Time.get_ticks_msec()
 	var held: Array = _level_hold.get(peer, [])
@@ -6426,8 +6428,11 @@ func _level_target(peer: int, feet: Vector3, near: Array) -> float:
 		return NAN
 
 	var target: float = under
+	var floor_top: float = _floor_top_below(feet, [], false)   # a foundation or floor whose footprint holds the feet, its top at most 5 cm over them
 
-	if feet.y - under > LEVEL_ON_PIECE_M and _piece_under(feet):
+	if not is_nan(floor_top) and feet.y - floor_top <= LEVEL_FLOOR_REACH_M:
+		target = floor_top - LEVEL_BELOW_PIECE_M   # Dave 12 Dec 2026: ground up through a floor, the player standing on it, was levelled to the feet and rose; now it drops under the floor
+	elif feet.y - under > LEVEL_ON_PIECE_M and _piece_under(feet):
 		target = feet.y - LEVEL_BELOW_PIECE_M
 
 	_level_hold[peer] = [target, now, feet]
