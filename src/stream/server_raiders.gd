@@ -167,7 +167,7 @@ func den_for(p: Vector3) -> String:
 
 	for _try in 12:
 		var ang: float = host.rng.randf() * TAU   # luck-exempt: where a den is
-		var d: float = host.rng.randf_range(float(span[0]), float(span[1]))   # luck-exempt
+		var d: float = host.rng.randf_range(float(span[0]), float(span[1]))   # luck-exempt: how far out a den is
 		var at: Vector3 = p + Vector3(cos(ang), 0.0, sin(ang)) * d
 		at.y = _ground(at.x, at.z)
 
@@ -390,7 +390,7 @@ func _think(band: Dictionary, dt: float, infos: Array) -> void:
 	if float(band["hop_t"]) <= 0.0:
 		band["hop_t"] = host.rng.randf_range(1.5, 3.0)   # luck-exempt: when the ring drifts (slow, so every screen draws them where the server has them)
 		var turn: float = float(r.get("drift_rad", 0.35))
-		band["angle"] = float(band["angle"]) + host.rng.randf_range(-turn, turn)   # luck-exempt
+		band["angle"] = float(band["angle"]) + host.rng.randf_range(-turn, turn)   # luck-exempt: which way the ring drifts
 
 	_steal(band, active, p, dt, infos)
 
