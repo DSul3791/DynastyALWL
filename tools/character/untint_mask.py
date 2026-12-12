@@ -8,7 +8,8 @@ The skin is the texture's median colour (most of a body is skin); a pixel more t
 
 It also writes <out_mask>'s "_cloth" twin (QA #55, the loincloth colour): the mask opened by OPEN px, which drops the small eyes and keeps the cloth patches.
 
-Usage: python3 -I tools/character/untint_mask.py <body.glb> <out_mask_untinted.png>
+Usage: python3 -I tools/character/untint_mask.py <body.glb> <out_mask_untinted.png> [dist]
+dist (default DIST): use 0.03 for a body whose undergarments are painted almost in the skin's grey (dwa_m_broad, dwa_n_compact, dwa_n_stocky).
 Prints the body_models.gd "painted_skin" line.
 """
 import io
@@ -40,7 +41,8 @@ def main():
     img = np.asarray(base_colour(sys.argv[1])).astype(np.float32) / 255.0
     used = img.max(2) > 0.05
     skin = np.median(img[used], 0)
-    mask = ((np.linalg.norm(img - skin, axis=2) > DIST) & used).astype(np.uint8) * 255
+    dist = float(sys.argv[3]) if len(sys.argv) > 3 else DIST
+    mask = ((np.linalg.norm(img - skin, axis=2) > dist) & used).astype(np.uint8) * 255
     untinted = Image.fromarray(mask).filter(ImageFilter.MedianFilter(5))
     untinted.save(sys.argv[2])
     opened = untinted.filter(ImageFilter.MinFilter(OPEN)).filter(ImageFilter.MaxFilter(OPEN + 2))
