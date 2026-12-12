@@ -1584,6 +1584,7 @@ def tier_wear():
     check("R-BUILD-TIER-WEAR", 0.6 <= tiers["shows_wear_at"] <= 0.9, f"after that week it shows wear ({tiers['shows_wear_at']})")
     check("R-BUILD-TIER-WEAR", (1 - tiers["shows_wear_at"]) / (ladder[0]["upkeep_weeks"] * tiers["week_game_days"]) <= 0.02, "walls lose at most 2 points a day (Dave 8 Dec 2026, QA #88)")
     check("R-BUILD-TIER-WEAR", "roof" in tiers.get("skip_piece_kinds", []), "roofs never wear (Dave 8 Dec 2026, QA #88)")
+    check("R-BUILD-TIER-WEAR", "floor" in tiers.get("skip_piece_kinds", []), "a Ceiling or flat roof never wears (Dave 12 Dec 2026)")
     check("R-BUILD-TIER-WEAR", tiers["rubble_share"] == 0.5, "a collapsed piece leaves half its materials as rubble")
     check("R-BUILD-TIER-WEAR", tiers["shelter_x"] > 1, "under a roof things wear slower")
     life_days = ladder[-1]["upkeep_weeks"] * tiers["week_game_days"] / (1 - tiers["shows_wear_at"])

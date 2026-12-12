@@ -48,6 +48,7 @@ func _init() -> void:
 	check(tiers.get("stone_forge", "") == "crude" and tiers.has("chest") and not tiers.has("tilled_bed") and not tiers.has("handcart"), "stations and furniture wear too (a Primitive smithy as crude); plots and carts keep their own rules")
 	check(not Wear.rule_for(cfg, "wooden_pipe", tiers).has("tier"), "a wooden pipe wears by its material, off the ladder")
 	check(not tiers.has("thatch_roof") and Wear.rule_for(cfg, "thatch_roof", tiers).is_empty(), "a roof never wears (QA #88)")
+	check(not tiers.has("log_floor") and not tiers.has("fortified_floor") and Wear.rule_for(cfg, "log_floor", tiers).is_empty(), "a Ceiling or flat roof never wears (Dave 12 Dec 2026)")
 
 	# R-BUILD-TIER-WEAR: every tier up lasts longer and is stronger; the bottom lasts a month of real time (Dave 9 Dec 2026), the top lasts game years.
 	var tier_names: Array = (cfg["tiers"]["ladder"] as Dictionary).keys()
