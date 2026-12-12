@@ -61,6 +61,7 @@ const TrackLook := preload("res://src/client/track_look.gd")   # boot prints to 
 const KEY_FILE := "user://player_key.txt"
 const STUCK_ARROW_BACK_M := 0.22         # an arrow stuck in a tree: its middle this far (model metres) back from the hit along its flight, the point just in the bark
 const BASIC_DROP_SCALE := 1.8           # loose items with a stage-one look (basic_look.gd) are drawn this much bigger so they show in the grass
+const BIG_MODEL_M := 0.45                # a loose item model longer than this is drawn at its real size, not BASIC_DROP_SCALE (saddles, wheels, armour)
 const MAX_FIRE_LIGHTS := 32             # Dave 18 Nov 2026: a fire always lights its ground, at any distance; was 1 to 3 by quality, so a fire went dark once 3 nearer lights (fires, lanterns, lit stations) took the slots. Shadowless omnis, culled by the engine off screen
 
 var _flame_lights: Array = []           # the lit fire lights that are on (nearest MAX_FIRE_LIGHTS), set by _update_fire_lights
@@ -824,6 +825,7 @@ func _register_builtin_interactables() -> void:
 
 # Dave 2026-10-21: the prompt is only "Press E to gather", and only for what lies in the general direction you look.
 var view_direction: Callable = Callable()   # () -> where the camera looks; unset (tests) counts everything as in view
+var view_origin: Callable = Callable()      # () -> where the camera is; unset (tests): the eyes, 1.6 m over the feet
 const VIEW_COS := 0.35                       # about 70 degrees either side of the view direction
 const VIEW_ALWAYS_M := 0.8                   # and anything this close, whatever way you face
 var _sweep_asked: Dictionary = {}            # world id -> msec a held-E pick was asked for
@@ -2768,7 +2770,74 @@ func lay_down_shoulder() -> void:
 		return
 
 	var here: Vector3 = _player_position.call()
-	net.inventory_action.rpc_id(1, Net.ACT_DROP, -1, 0, 1, here)
+	net.inventory_action.rpc_id(1, Net.ACT_DROP, -1, _aimed_log(table.number_of(shoulder_id)), 1, here)
+
+
+const LOG_AIM_M := 10.0   # how far the reticle picks a log or log pile to lay a log onto (the server refuses past drops.json log_pile.aim_m)
+const LOG_AIM_PAD_M := 0.2   # the reticle may miss a log's outline by this much
+
+
+# The loose log or log pile of `number` the reticle (the centre of the screen) is on, nearest first along the view, out to LOG_AIM_M; 0 for
+# none. A log set down with the reticle on it joins it (Dave 12 Dec 2026, R-RES-LOG-PILES: "all that counts is where my reticle or center of
+# my screen was looking"). Each is a box round its logs in its own frame (logs along x, a pile's run to +z: LogPile).
+func _aimed_log(number: int) -> int:
+	if number <= 0 or not view_direction.is_valid() or not _is_log(number):
+		return 0
+
+	var dir: Vector3 = view_direction.call()
+
+	if dir.length() < 0.01:
+		return 0
+
+	var eye: Vector3 = view_origin.call() if view_origin.is_valid() else _player_position.call() + Vector3(0.0, 1.6, 0.0)
+	var best: int = 0
+	var best_t: float = LOG_AIM_M
+
+	for id in _world:
+		var entry: Dictionary = _world[id]
+
+		if int(entry["state"]) != 0 or int(entry["number"]) != number or not (entry.get("log", false) or entry.get("log_pile", false)):
+			continue
+
+		var at: Vector3 = entry["pos"]
+
+		if Vector2(at.x - eye.x, at.z - eye.z).length() > LOG_AIM_M + 40.0:   # a long run's record lies at its first log
+			continue
+
+		var r: float = LyingLogs.LOG_R * float(entry.get("girth", 1.0))
+		var count: int = int(entry["count"]) if entry.get("log_pile", false) else 1
+		var edges: Vector2 = LogPile.span(count, r)
+		var yaw: float = float(entry["pile_yaw"]) if entry.get("log_pile", false) else float((entry.get("pose", Vector3.ZERO) as Vector3).x)
+		var lo: Vector3 = Vector3(-LyingLogs.LOG_HALF_M, 0.0, edges.x) - Vector3.ONE * LOG_AIM_PAD_M
+		var hi: Vector3 = Vector3(LyingLogs.LOG_HALF_M, LogPile.height(count, r), edges.y) + Vector3.ONE * LOG_AIM_PAD_M
+		var back: Basis = Basis(Vector3.UP, yaw).inverse()
+		var t: float = _ray_box(back * (eye - at), back * dir.normalized(), lo, hi)
+
+		if t >= 0.0 and t < best_t:
+			best_t = t
+			best = int(id)
+
+	return best
+
+
+# Where a ray from `o` along unit `d` first meets the box lo..hi (0 when it starts inside), -1 when it misses.
+static func _ray_box(o: Vector3, d: Vector3, lo: Vector3, hi: Vector3) -> float:
+	var t_in: float = 0.0
+	var t_out: float = 1.0e9
+
+	for k in range(3):
+		if absf(d[k]) < 1.0e-6:
+			if o[k] < lo[k] or o[k] > hi[k]:
+				return -1.0
+
+			continue
+
+		var a: float = (lo[k] - o[k]) / d[k]
+		var b: float = (hi[k] - o[k]) / d[k]
+		t_in = maxf(t_in, minf(a, b))
+		t_out = minf(t_out, maxf(a, b))
+
+	return t_in if t_in <= t_out else -1.0
 
 
 # Walking speed multiplier for the load: 1 when comfortable, easing down past it.
@@ -4033,7 +4102,7 @@ func _snap_loose(id: int, tries: int = SNAP_TRIES) -> void:
 	var node: Node3D = entry["node"]
 
 	if not entry.has("snap_dy"):   # how far over (or, a stone part sunk in the soil, under) its point it was drawn when it came: kept on the drawn ground
-		entry["snap_dy"] = 0.02 if on_fire else (node.position.y - at.y if entry.has("natural") else (LyingLogs.LOG_R * float(entry.get("girth", 1.0)) if entry.has("trunk_m") else 0.12))   # a Felled trunk lies on the ground, its axis a radius up
+		entry["snap_dy"] = 0.02 if on_fire else (node.position.y - at.y if entry.has("natural") else (LyingLogs.LOG_R * float(entry.get("girth", 1.0)) if entry.has("trunk_m") else (0.12 if entry.get("pile", false) else float(node.get_meta("rest_dy", 0.12)))))   # a Felled trunk lies on the ground, its axis a radius up
 
 	node.position = Vector3(at.x, ground + float(entry["snap_dy"]), at.z)   # a natural stone or stick lay 12 cm over the ground here, its sink lost (QA #28)
 
@@ -4099,12 +4168,21 @@ func _refresh_pile(id: int) -> void:
 		box.mesh = PileLookScript.mesh_for(item_id, table.entry(item_id), int(entry["count"]), id, unit_kg)
 		box.scale = Vector3.ONE
 		box.rotation = Vector3.ZERO
+
+		if not entry.get("pile", false) and box.has_meta("rest_dy"):   # an item model's single rest height does not fit the pile mesh: the pile's 12 cm
+			box.remove_meta("rest_dy")
+			entry["pile"] = true
+			entry.erase("snap_dy")
+			_snap_loose(id)
+
 		entry["pile"] = true
 	elif entry.get("pile", false):
 		entry["pile"] = false
 		box.mesh = _mesh_for(int(entry["number"]))
 		entry.erase("natural")   # the plain stone mesh sits on its middle: drawn 12 cm up again, not at a natural stone's sink
 		entry.erase("snap_dy")
+		if box.has_meta("rest_dy"):
+			box.remove_meta("rest_dy")   # its scale is not restored here, so the item model's rest height no longer fits: the old 12 cm
 		_snap_loose(id)
 
 
@@ -5454,9 +5532,8 @@ func _size_boulder(entry: Dictionary) -> void:
 
 # Cracks over a worked boulder (BugsList entry 3, Dave 18 Nov 2026: a rock must visibly use up as it is mined). Drawn as an overlay on whatever rock
 # material the boulder has (granite, copper, tin): dark Voronoi cell edges in the rock's own space, none on a whole rock, a few fine ones once it is worked,
-# more and wider ones as it nears its end. Dave 7 Dec 2026 ("when hitting bolders I dont see cracks"; "I think they might be the same color as the
-# rock"): the lines were about a centimetre wide on a 2 m rock (width 0.015 of a cell, and the cell-edge measure is twice the distance to the edge),
-# too thin to see past arm's length; now several centimetres from the first blow and near opaque black. PLACEHOLDER look: not visually checked.
+# more and wider ones as it nears its end. Dave 12 Dec 2026: the lines keep their original width and colour ("they looked better with the original
+# size of cracks"); the unseen cracks of 7 Dec were client-only rocks, fixed by QA #77 (server rows), not a too-thin line.
 const CRACK_SHADER := """shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, unshaded, shadows_disabled;
 instance uniform float crack = 0.0;
@@ -5480,10 +5557,10 @@ void fragment() {
 		float d = dot(r, r);
 		if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
 	} } }
-	float width = 0.12 + 0.16 * crack;
+	float width = 0.015 + 0.06 * crack;
 	float edge = sqrt(d2) - sqrt(d1);
-	ALBEDO = vec3(0.015, 0.012, 0.01);
-	ALPHA = (1.0 - smoothstep(width * 0.45, width, edge)) * clamp(0.75 + crack * 0.5, 0.0, 0.95);
+	ALBEDO = vec3(0.03, 0.025, 0.02);
+	ALPHA = (1.0 - smoothstep(width * 0.3, width, edge)) * clamp(crack * 4.0, 0.0, 0.9);
 }
 """
 
@@ -5590,7 +5667,7 @@ func _roll_tick(delta: float, now: int) -> void:
 			for id in _world:
 				var entry: Dictionary = _world[id]
 
-				if int(entry["state"]) != 0 or entry.get("log", false) or entry.get("pile", false) or int(entry["count"]) > 5 or _rolling.has(id) or _gliding.has(id) or _falling.has(id):   # a log is a body in the server's physics (pushed by walking into it, walker_logs); a falling piece is moved by _swing_down
+				if int(entry["state"]) != 0 or entry.get("log", false) or entry.get("pile", false) or int(entry["count"]) > 5 or _rolling.has(id) or _gliding.has(id) or _falling.has(id) or (entry["node"] as Node3D).has_meta("rest_dy"):   # an item model (rest_dy) is made lying as it should and is not kicked over (Lane A pictures 12 Dec 2026: boots soles up); a log is a body in the server's physics (pushed by walking into it, walker_logs); a falling piece is moved by _swing_down
 					continue
 
 				var apart: Vector2 = Vector2(entry["pos"].x - here.x, entry["pos"].z - here.z)
@@ -5621,7 +5698,7 @@ func _roll_tick(delta: float, now: int) -> void:
 		roll["off"] = off
 		var spot: Vector3 = entry["pos"] + Vector3(off.x, 0.0, off.y)
 		var ground: float = float(_ground_below.call(spot)) if _ground_below.is_valid() else NAN
-		node.position = Vector3(spot.x, (ground if not is_nan(ground) else entry["pos"].y) + 0.12, spot.z)
+		node.position = Vector3(spot.x, (ground if not is_nan(ground) else entry["pos"].y) + float(node.get_meta("rest_dy", 0.12)), spot.z)   # an item model rolls at its own rest height
 
 		if vel.length() > 0.01:
 			node.rotate(Vector3(vel.y, 0.0, -vel.x).normalized(), vel.length() * delta / 0.12)
@@ -7171,6 +7248,14 @@ func _dress_item(node: Node3D, number: int, world_id: int, natural: bool = false
 	if BasicLook.has_look(id) or str(table.entry(id).get("kind", "")) in ["placeable", "structure"]:      # loose built pieces are basic-look bundles too (3 Dec 2026)
 		node.scale = Vector3.ONE * (1.0 if str(BasicLook.entry(id).get("shape", "")) == "board" else BASIC_DROP_SCALE)      # big enough to find in the tall grass (the natural stones and sticks are 3 times); a sawn board is drawn at its real 8 ft
 		node.position.y += 0.04
+		var model_mesh: Mesh = (node as MeshInstance3D).mesh if node is MeshInstance3D and ModelFiles.is_item_model(id) and BasicLook.entry(id).has("model") else null
+
+		if model_mesh != null:   # an item model (centred, real size): a big one (tack, a cart wheel) at real size, and its base on the ground, not its centre (Lane A pictures 12 Dec 2026: flat things floated)
+			var box: AABB = model_mesh.get_aabb()
+			var drop_scale: float = 1.0 if box.get_longest_axis_size() > BIG_MODEL_M else BASIC_DROP_SCALE
+			node.scale = Vector3.ONE * drop_scale
+			node.set_meta("rest_dy", -box.position.y * drop_scale)   # its centre this far over the ground (the drawn half height), kept by _snap_loose
+			node.position.y += -0.16 + float(node.get_meta("rest_dy"))   # back to the drop point, then up by that
 		return
 
 	if id == "stick" or id == "plant_fibre" or id == "firewood" or id == "driftwood":
@@ -8590,7 +8675,7 @@ func _drop_selected(whole: bool) -> void:
 	var ground: float = _ground_below.call(here)
 	var at: Vector3 = Vector3(here.x, ground if not is_nan(ground) else here.y - 1.0, here.z)
 	auto_pickup.note_drop(inventory.numbers[_selected], at, Time.get_ticks_msec())   # auto pickup leaves it alone for 15 s
-	net.inventory_action.rpc_id(1, Net.ACT_DROP, _selected, 0, inventory.counts[_selected] if whole else 1, at)
+	net.inventory_action.rpc_id(1, Net.ACT_DROP, _selected, _aimed_log(inventory.numbers[_selected]), inventory.counts[_selected] if whole else 1, at)
 	_selected = -1
 
 

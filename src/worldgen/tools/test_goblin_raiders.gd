@@ -3,6 +3,8 @@ extends SceneTree
 # Roving goblin bands (Dave 6 Dec 2026, R-ANIMAL-GOBLIN-RAIDERS; src/stream/server_raiders.gd): a band creeps up silently, raids a player
 # out of the light (blows never lethal), never steps into a fire's light and jeers at its edge, skulks without closing in when too few,
 # a hurt goblin flees, two killed and the rest run, and at dawn they leave. The client draws them from the goblin_raider row.
+# Home dens (Dave 12 Dec 2026, R-ANIMAL-GOBLIN-RAIDERS): a band walks out from its den, goes home with its loot to the den's pile, and a
+# beaten band's den stays quiet. Size just under the clan goblins, no voice, a blow reaches a raider a little past its body.
 #   godot --headless --path . --script res://src/worldgen/tools/test_goblin_raiders.gd
 
 const AnimalsScript := preload("res://src/stream/server_animals.gd")
@@ -75,7 +77,8 @@ func _init() -> void:
 	check(ms.all(func(m): return m["sp"] == "goblin" and int(m["num"]) == RaidersScript.LOOK_NUM and bool(m.get("raider", false))), "each one a goblin record sent as the roving look")
 	check(AnimalView.KIND_OF_SPECIES.get(RaidersScript.LOOK_NUM, "") == "goblin_raider", "the client draws look 80 as goblin_raider")
 	var models: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/animals/models.json")) as Dictionary)["species"]
-	check(absf(float(models["goblin_raider"]["height_m"]) - 0.8 * float(models["goblin"]["height_m"])) < 0.01, "roving goblins are drawn 80 percent of the den goblins' height (QA #81)")
+	var tall: float = float(models["goblin_raider"]["height_m"])
+	check(tall < float(models["goblin"]["height_m"]) and tall >= 0.85 * float(models["goblin"]["height_m"]) and float(models["goblin_raider"]["height_variation_m"]) <= 0.15, "roving goblins are just under the clan goblins' height, not tiny (Dave 12 Dec 2026)")
 	run(a, 3.0)
 	check(members(a, bid).all(func(m): return int(m["state"]) == RaidersScript.SNEAK), "creeping, silent (state 13)")
 	run(a, 60.0)
@@ -83,7 +86,7 @@ func _init() -> void:
 	check(blows.size() > 0, "blows land (%d)" % blows.size())
 	check(blows.all(func(blow): return not bool(blow[2])), "never a lethal blow (R-CORE-NO-DEATH)")
 	var sounds = CreatureSounds.new()
-	check(sounds.mood_for("goblin_raider", RaidersScript.WARN) == "threat" and sounds.mood_for("goblin_raider", 2) == "flee", "they chatter in the raid and their flight is heard")
+	check(not CreatureSounds.KINDS.has("goblin_raider") and not CreatureSounds.PAIN.has("goblin_raider") and sounds.mood_for("goblin_raider", 2) == "", "no voice: no chatter, cry or scream (Dave 12 Dec 2026)")
 	sounds.free()
 
 	# 2. A hurt one flees; two killed and the rest run; out of sight they are gone.
@@ -164,6 +167,49 @@ func _init() -> void:
 	if not thief.is_empty():
 		e.damage(int(thief["id"]), 100.0, 1)
 		check(dropped == [[99, 1]], "killed, it drops what it stole (%s)" % str(dropped))
+
+	# 7. Home dens: a band walks out from its den to the player, goes home with its loot to the den's pile; a routed band's den stays quiet.
+	var f = make()
+	player(0.0, 0.0)
+	var piled: Array = []
+	f.goblins.hoard_drop = func(number, count, pos, _life):
+		piled.append([number, count, pos])
+		return true
+	var key: String = f.raiders.den_for(players[0]["pos"])
+	check(key != "" and flat(f.raiders.dens[key]["pos"], Vector3.ZERO) >= 180.0, "a den is found out of the way (%s)" % key)
+	var den_at: Vector3 = f.raiders.dens[key]["pos"]
+	var bid6: int = f.raiders.spawn_band(den_at.x, den_at.z, 1, 4, key)
+	check(str(f.raiders.bands[bid6]["phase"]) == "out", "it starts out from its den")
+	run(f, 120.0)
+	check(f.raiders.bands.has(bid6) and members(f, bid6).all(func(m): return flat(m["pos"], Vector3.ZERO) < flat(den_at, Vector3.ZERO) - 100.0), "they walk out toward the player")
+	var carrier: Dictionary = members(f, bid6)[0]
+	carrier["loot"] = [55, 1]
+	f.raiders._rout(f.raiders.bands[bid6])
+	check(f.raiders.den_for(players[0]["pos"]) != key, "a routed band's den is quiet")
+	run(f, 120.0)
+	check(piled.size() == 1 and flat(piled[0][2], den_at) < 1.0, "what they took lies at the den (%s)" % str(piled))
+	var hit_body: float = float(f.cfg["raiders"].get("hit_slack_m", 0.0))
+	check(hit_body > 0.0, "a blow reaches a darting raider a little past its body")
+
+	# 8. Hits on a running raider (Dave 12 Dec 2026, live server: "chase on across the field beating it repeatedly and nothing"): a blow
+	# reaches it at a place it stood in the kept past, not only where the server judges it now; an ordinary goblin keeps the old rule.
+	var g = make()
+	player(0.0, 0.0)
+	var bid7: int = g.raiders.spawn_band(6.0, 0.0, 1, 1)
+	var runner: Dictionary = members(g, bid7)[0]
+	var now_ms: int = Time.get_ticks_msec()
+	runner["pos"] = Vector3(6.0, GROUND, 0.0)   # out of a mace's reach now
+	runner["past"] = [[now_ms - 300, Vector3(1.6, GROUND, 0.0)], [now_ms, runner["pos"]]]   # in reach a moment ago, where the screen drew it
+	var eye: Vector3 = Vector3(0.0, GROUND + 1.4, 0.0)
+	check(g.target_along(eye, Vector3(1.0, 0.0, 0.0), 2.5) == int(runner["id"]), "a blow lands on a running raider where it just was")
+	check(g.target_along(eye, Vector3(0.0, 0.0, 1.0), 2.5) == 0, "a blow the other way still misses")
+	var plain: int = g.spawn("goblin", 6.0, 3.0)
+
+	if plain != 0:
+		g.animals[plain]["pos"] = Vector3(6.0, GROUND, 3.0)
+		g.animals[plain]["past"] = [[now_ms - 300, Vector3(1.6, GROUND, 0.3)], [now_ms, g.animals[plain]["pos"]]]
+		g.animals.erase(int(runner["id"]))
+		check(g.target_along(eye, Vector3(1.0, 0.0, 0.0), 2.5) == 0, "an ordinary goblin is judged as before")
 
 	print("test_goblin_raiders: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)

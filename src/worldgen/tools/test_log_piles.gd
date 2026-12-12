@@ -1,9 +1,10 @@
 extends SceneTree
 
 # Log piles (Dave 4 Dec 2026, R-RES-LOG-PILES: "the same way when we drop stones they join in a pile it would be nice if logs did the same thing";
-# "they should line up with wherever the first log is"). server_items._join_log_pile, src/shared/log_pile.gd, drops.json log_pile.
-# A log set down by a log of its kind lying still on level ground joins it: the record counts them and leaves the log physics; the pile lies
-# along the first log, which never moves; a felled tree's logs, another kind, a log on a slope and a log still rolling do not join; past
+# "they should line up with wherever the first log is"). server_items._join_aimed_log, src/shared/log_pile.gd, drops.json log_pile.
+# Dave 12 Dec 2026: a log a player sets down with the reticle on a log or pile of its kind joins it, nothing else counts: the record counts them
+# and leaves the log physics; the pile lies along the first log, which never moves; on a slope and a log still rolling join too; aimed at
+# nothing, another kind, a felled tree's logs and a far target do not join; past
 # 15 (5 tiers) the run grows on one end, a column of 5 from the ground up, without end (Dave 10 Dec 2026); taking gives one at a time, the last
 # laid first, from anywhere along the run, and the last is a loose log again.
 #   godot --headless --path . --script res://src/worldgen/tools/test_log_piles.gd
@@ -12,6 +13,7 @@ const ItemTableScript := preload("res://src/shared/item_table.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const LogPile := preload("res://src/shared/log_pile.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
+const View := preload("res://src/client/inventory_view.gd")
 
 var failures: int = 0
 
@@ -43,14 +45,17 @@ func make(dir: String, ground: Callable):
 	return items
 
 
-# A log laid down by a player (no turn given: drop_in_world's rot_y NAN), as lay_down_shoulder and a drop do. Returns the record it is in.
-func set_down(w, item: String, at: Vector3) -> int:
+# A log a player drops from the pack at `at`, the reticle on record `aim` (0: on nothing), as the client's drop key does. Returns the record it is in.
+func set_down(w, item: String, at: Vector3, aim: int = 0) -> int:
 	var before: Dictionary = {}
 
 	for id in w._items:
 		before[id] = int(w._items[id]["count"])
 
-	w.drop_in_world(w.table.number_of(item), 1, at)
+	var inv = w.inventory_of(1)
+	var n: int = w.table.number_of(item)
+	inv.add(n, 1)
+	w.action(1, Net.ACT_DROP, inv.numbers.find(n), aim, 1, at)
 
 	for id in w._items:
 		if not before.has(id) or int(w._items[id]["count"]) != int(before[id]):
@@ -104,21 +109,30 @@ func _initialize() -> void:
 	var far_end: Vector3 = LogPile.nearest(Vector3.ZERO, 0.0, many_n, r, Vector3(0.0, 0.0, 50.0))
 	check(far_end.z > LogPile.span(many_n, r).y - 2.0 * r, "E is measured to the nearest point along the run, out to its far end (%.2f)" % far_end.z)
 
+	# The client's reticle test (inventory_view._aimed_log): a line from the camera meets a log's box, or misses it.
+	check(is_equal_approx(View._ray_box(Vector3(0.0, 0.5, -5.0), Vector3(0.0, 0.0, 1.0), Vector3(-1.5, 0.0, -0.45), Vector3(1.5, 0.7, 0.45)), 4.55), "the reticle line meets a log 4.55 m ahead")
+	check(View._ray_box(Vector3(3.0, 0.5, -5.0), Vector3(0.0, 0.0, 1.0), Vector3(-1.5, 0.0, -0.45), Vector3(1.5, 0.7, 0.45)) < 0.0, "a line past the log's end misses it")
+
 	# --- 2. A log set down by a log of its kind lying still on level ground joins it ---
 	var flat = make("user://test_log_piles_flat", func(_x, _z): return 10.0)
 	var turn: float = 0.7
 	var first: int = first_log(flat, "log_oak", Vector3(0.0, 10.0, 0.0), turn)
-	var into: int = set_down(flat, "log_oak", Vector3(1.0, 10.0, 1.0))
-	check(into == first and int(flat._items[first]["count"]) == 2, "a second oak log set down 1.4 m away joins the first (count %d)" % int(flat._items.get(first, {}).get("count", 0)))
+	var into: int = set_down(flat, "log_oak", Vector3(1.0, 10.0, 1.0), first)
+	check(into == first and int(flat._items[first]["count"]) == 2, "a second oak log set down with the reticle on the first joins it (count %d)" % int(flat._items.get(first, {}).get("count", 0)))
 	check(not flat._logs.has(first) and not flat._free_log(flat._items[first]) and flat._is_log_pile(flat._items[first]), "the pile is out of the log physics and does not roll")
 	check(is_equal_approx(float(flat._items[first]["rot_y"]), turn) and (flat._items[first]["pos"] as Vector3).is_equal_approx(Vector3(0.0, 10.0, 0.0)), "it lies along the first log, where the first log lay")
 	check(not flat._wake_log(first), "a push or a strike does not wake a pile")
 
-	var birch: int = set_down(flat, "log_birch", Vector3(-1.0, 10.0, 0.0))
-	check(birch != first and int(flat._items[first]["count"]) == 2, "a birch log does not join an oak pile")
+	var beside: int = set_down(flat, "log_oak", Vector3(0.5, 10.0, 0.5))
+	check(beside != first and int(flat._items[first]["count"]) == 2, "aimed at nothing, an oak log set down beside the pile lies loose")
+	var birch: int = set_down(flat, "log_birch", Vector3(-1.0, 10.0, 0.0), first)
+	check(birch != first and int(flat._items[first]["count"]) == 2, "a birch log aimed at an oak pile does not join it")
+	var far_log: int = first_log(flat, "log_oak", Vector3(40.0, 10.0, 0.0), 0.0)
+	var far_drop: int = set_down(flat, "log_oak", Vector3(0.0, 10.0, 3.0), far_log)
+	check(far_drop != far_log and int(flat._items[far_log]["count"]) == 1, "a log 40 m off, past the reticle's reach, takes nothing")
 
 	for n in range(30):
-		set_down(flat, "log_oak", Vector3(0.5, 10.0, -0.5))
+		set_down(flat, "log_oak", Vector3(0.5, 10.0, -0.5), first)
 
 	check(int(flat._items[first]["count"]) == 32, "the pile keeps taking logs past 15 (%d)" % int(flat._items[first]["count"]))
 
@@ -145,25 +159,25 @@ func _initialize() -> void:
 	flat.action(1, Net.ACT_PICKUP, first, 0, 0, Vector3.ZERO)
 	check(int(flat._items[first]["count"]) == 31 and flat.shoulder_count(1) == 1, "E on the pile takes one log onto the shoulder")
 	flat._items[first]["count"] = 2
-	flat.lay_down_shoulder(1)
-	check(int(flat._items[first]["count"]) == 3, "laid down from the shoulder beside it, it goes back on the pile")
+	flat.lay_down_shoulder(1, Vector3.ZERO, first)
+	check(int(flat._items[first]["count"]) == 3, "laid down from the shoulder with the reticle on the pile, it goes back on the pile")
 	flat._items[first]["count"] = 1
 	check(flat._free_log(flat._items[first]), "the last log left is a loose log again")
 
-	# --- 4. A log on a slope, or still rolling, starts no pile ---
+	# --- 4. Dave 12 Dec 2026: no slope limit, and a log still moving joins too (it stops and becomes the pile's first log) ---
 	var hill = make("user://test_log_piles_hill", func(x, _z): return 10.0 + x * 0.4)
 	var low: int = first_log(hill, "log_oak", Vector3(0.0, 10.0, 0.0), 0.0)
-	var other: int = set_down(hill, "log_oak", Vector3(0.0, 10.0, 1.0))
-	check(other != low and int(hill._items[low]["count"]) == 1, "on a slope the ground under a pile is not level: the log lies loose and rolls")
+	var other: int = set_down(hill, "log_oak", Vector3(0.0, 10.0, 1.0), low)
+	check(other == low and int(hill._items[low]["count"]) == 2, "on a slope, aimed at the log, it joins it")
 	var slope_stack: int = hill._next_id
 	hill.drop_in_world(hill.table.number_of("log"), 3, Vector3(10.0, 14.0, 0.0))
-	check(hill._items.has(slope_stack) and int(hill._items[slope_stack]["count"]) == 1, "three plain Logs dropped on a slope lie loose, one by one")
+	check(hill._items.has(slope_stack) and int(hill._items[slope_stack]["count"]) == 3, "three plain Logs dropped at once on a slope lie as one pile")
 
 	var moving = make("user://test_log_piles_moving", func(_x, _z): return 10.0)
 	var rolling: int = moving._next_id
 	moving.drop_in_world(moving.table.number_of("log_oak"), 1, Vector3(0.0, 10.0, 0.0), 0, 0.0, 0.0)
-	var second: int = set_down(moving, "log_oak", Vector3(0.0, 10.0, 1.0))
-	check(moving._logs.has(rolling) and second != rolling and int(moving._items[rolling]["count"]) == 1, "a log still moving (not yet settled) starts no pile")
+	var second: int = set_down(moving, "log_oak", Vector3(0.0, 10.0, 1.0), rolling)
+	check(second == rolling and not moving._logs.has(rolling) and int(moving._items[rolling]["count"]) == 2, "a log still moving joins too: the pile leaves the log physics")
 
 	for w in [flat, hill, moving]:
 		w._logs.clear()
@@ -172,8 +186,11 @@ func _initialize() -> void:
 	# --- QA #123 idea (9 Dec 2026): a hammer-built Log pile takes in the loose logs near it, any kind, up to its slots ---
 	var yard = make("user://test_log_piles_yard", func(_x, _z): return 10.0)
 	var pile_id: int = yard.dev_place("log_pile_12@40,40")
+	yard.report_position(1, Vector3(43.0, 10.0, 40.0))   # a drop lands within 6 m of the player
 	set_down(yard, "log_oak", Vector3(43.0, 10.0, 40.0))
+	yard.report_position(1, Vector3(40.0, 10.0, 45.0))   # a drop lands within 6 m of the player
 	set_down(yard, "log_spruce", Vector3(40.0, 10.0, 45.0))
+	yard.report_position(1, Vector3(70.0, 10.0, 40.0))   # a drop lands within 6 m of the player
 	set_down(yard, "log_oak", Vector3(70.0, 10.0, 40.0))   # 30 m off: stays
 	var pulled: int = yard._pull_logs_in(yard._items[pile_id], float(yard._structures["log_pile_12"]["pulls_logs_m"])) if pile_id > 0 else -1
 	var box = yard._chests.get(int(yard._items[pile_id]["struct"].get("uid", -1))) if pile_id > 0 else null

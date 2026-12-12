@@ -1,6 +1,32 @@
 {
  "builds": [
   {
+   "build": 13174,
+   "date": "2026-12-12",
+   "new_features": [
+    "Goblin raiders: each band lives in its own den in the hills and does not raid every night.",
+    "Log piles: drop or lay a log while you look at a log or pile of the same kind, and it joins that pile."
+   ],
+   "fixes": [
+    {
+     "by": "*Dev",
+     "what": "Blows on a running goblin raider made a hit sound but did no damage.",
+     "how": "A blow lands where the screen showed the raider."
+    },
+    {
+     "by": "*Dev",
+     "what": "Goblin raiders came every night from nowhere.",
+     "how": "They come from their own dens, and only on some nights."
+    },
+    {
+     "by": "*Dev",
+     "what": "Rock crack lines were too thin.",
+     "how": "They are back to their first width."
+    }
+   ],
+   "ideas": []
+  },
+  {
    "build": 13148,
    "date": "2026-12-12",
    "new_features": [

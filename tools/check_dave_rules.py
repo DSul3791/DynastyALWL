@@ -18,6 +18,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-SOUND-SOFT-STEPS": ["test_slot_sounds"],
     "R-BUILD-FIREPLACE-FIRE": ["test_lit_fixture"],
     "R-ANIMAL-BEAR": ["test_bear_threat"],
+    "R-ANIMAL-GOBLIN-RAIDERS": ["test_goblin_raiders"],
     "R-ANIMAL-BEAR-SPEED": ["test_bear_threat", "test_flee_lope"],
     "R-ANIMAL-FIRE": ["test_big_game", "test_wolf_pups"],
     "R-ANIMAL-HOB-HORSES": ["test_hob_wagon"],
@@ -488,6 +489,7 @@ def all_rocks_break():
     check("R-RES-ALL-ROCKS-BREAK", 'chunk.set_meta("chunk", n)' in view and 'body.set_meta("rock_id", id)' in view and "RockSkirt.layout(" in view, "every chunk of a skirt is solid and names its rock and chunk, laid out by the shared RockSkirt")
     check("R-RES-ALL-ROCKS-BREAK", "func _hit_boulder(peer: int, inv, id: int, held_slot: int, chunk: int = -1)" in srv and "_chunk_worked(it, chunk" in srv, "the server breaks a struck chunk (server_items._hit_boulder)")
     check("R-RES-ALL-ROCKS-BREAK", '"skirts": _skirt_left.duplicate(true)' in srv and 'parsed.get("skirts", {})' in srv, "what is left of worked chunks is saved and loaded")
+    check("R-RES-ROCKS-SHRINK", "float width = 0.015 + 0.06 * crack;" in view, "the crack lines keep their original width (Dave 12 Dec 2026: \"make the lines back to the original size\")")
     check("R-RES-ALL-ROCKS-BREAK", "_lay_foot_boulders(key, spot, radius" in srv and '"scatter": ckey, "boulder": row' in srv, "the foot band's boulder field is server rocks of their own (QA #77): they crack, shrink and stay put for every player")
     check("R-RES-ALL-ROCKS-BREAK", "func layout(variant: int)" in skirt and 'row["sv"] = RockSkirt.variant_for_key(key)' in srv, "a skirt's layout comes from its rock's key, the same after a restart")
     check("R-RES-ALL-ROCKS-BREAK", "worked out for now" in srv, "a worked-out bare rock patch says why it gave nothing (server_items._mine)")
@@ -1135,13 +1137,15 @@ def pit_kits():
 
 
 def log_piles():
-    """R-RES-LOG-PILES: logs set down near a log of their kind join it in a pile, lined up with wherever the first log is; taken one at a time."""
+    """R-RES-LOG-PILES: a log a player sets down with the reticle on a log or pile of its kind joins it (Dave 12 Dec); a run without limit."""
     cfg = data("data/items/drops.json")["log_pile"]
-    check("R-RES-LOG-PILES", 0.0 < float(cfg["join_m"]) <= 5.0 and float(cfg["level_m"]) > 0.0, "a log set down near a still log of its kind joins it (drops.json log_pile)")
+    check("R-RES-LOG-PILES", set(cfg) == {"aim_m"} and float(cfg["aim_m"]) >= 10.0, "no slope, still or reach rule: only the aim reach (drops.json log_pile, Dave 12 Dec)")
     pile = (ROOT / "src/shared/log_pile.gd").read_text(encoding="utf-8")
     check("R-RES-LOG-PILES", "return Vector3(0.0, r + float(g.y) * r * NEST, (float(g.x) + float(g.y) * 0.5) * 2.0 * r)" in pile and "const CAP := 60000" in pile, "the first log keeps its own spot; the rest lie beside it along its turn, a run without limit (Dave 10 Dec)")
     items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
-    check("R-RES-LOG-PILES", "count -= _join_log_pile(number, count, position, by)" in items and "return _loose_log(it) and int(it[\"count\"]) < 2" in items, "dropped logs join; a pile does not roll")
+    check("R-RES-LOG-PILES", "var joined: int = _join_aimed_log(peer, number, amount, aim, inv.inst_of(slot))" in items and "if _join_aimed_log(peer, number, 1, aim, inv.inst_of(slot)) == 0:" in items and "return _loose_log(it) and int(it[\"count\"]) < 2" in items, "a drop and a shoulder lay join the aimed log; a pile does not roll")
+    view = (ROOT / "src/client/inventory_view.gd").read_text(encoding="utf-8")
+    check("R-RES-LOG-PILES", view.count("_aimed_log(") >= 3, "the client sends the log or pile the reticle is on with a drop and a shoulder lay")
 
 
 def mine_shafts():

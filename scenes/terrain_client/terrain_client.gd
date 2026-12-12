@@ -2090,6 +2090,7 @@ func _welcome_body(info: Dictionary) -> void:
 	items.thought_event = func(line_id, kind): sound.inner.speak(line_id, kind)
 	items.heart_bpm = func(): return sound.breath.bpm_now
 	items.view_direction = func(): return -camera.global_transform.basis.z
+	items.view_origin = func(): return camera.global_position   # where the reticle's line starts (a log set down onto the log it is on)
 	items.crown_landed = func(centre: Vector3, radius: float):
 		if grass != null:
 			grass.flatten(centre, radius)
