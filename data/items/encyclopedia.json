@@ -2075,7 +2075,7 @@
 				"Used in Palisade",
 				"Used in Palisade gate",
 				"Used in Post",
-				"Used in Rustic - Ceiling",
+				"Used in Rustic - Ceiling or flat roof",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -2158,7 +2158,7 @@
 				"Used in Palisade",
 				"Used in Palisade gate",
 				"Used in Post",
-				"Used in Refined - Ceiling",
+				"Used in Refined - Ceiling or flat roof",
 				"Used in Refined - Fence",
 				"Used in Refined - Foundation",
 				"Used in Refined - Gate",
@@ -2170,7 +2170,7 @@
 				"Used in Refined - Roof 65 inside-corner",
 				"Used in Refined - Stairs",
 				"Used in Refined - Window",
-				"Used in Rustic - Ceiling",
+				"Used in Rustic - Ceiling or flat roof",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -2526,7 +2526,7 @@
 				"Used in Compost bin",
 				"Used in Crate",
 				"Used in Cupboard",
-				"Used in Engineered - Ceiling",
+				"Used in Engineered - Ceiling or flat roof",
 				"Used in Engineered - Roof 45",
 				"Used in Engineered - Roof 65",
 				"Used in Fortified - Roof 45",
@@ -2541,7 +2541,7 @@
 				"Used in Mixer",
 				"Used in Planter box",
 				"Used in Raised cistern",
-				"Used in Refined - Ceiling",
+				"Used in Refined - Ceiling or flat roof",
 				"Used in Refined - Doorway",
 				"Used in Refined - Double doorway",
 				"Used in Refined - Fence",
@@ -2558,14 +2558,14 @@
 				"Used in Refined - Window",
 				"Used in Shelf",
 				"Used in Sluice",
-				"Used in Sturdy - Ceiling",
+				"Used in Sturdy - Ceiling or flat roof",
 				"Used in Sturdy - Gate",
 				"Used in Sturdy - Roof 45",
 				"Used in Sturdy - Roof 65",
 				"Used in Sturdy - Roof corner",
 				"Used in Sturdy - Roof 45 inside-corner",
 				"Used in Sturdy - Roof 65 inside-corner",
-				"Used in Superior - Ceiling",
+				"Used in Superior - Ceiling or flat roof",
 				"Used in Superior - Gate",
 				"Used in Superior - Roof 45",
 				"Used in Superior - Roof 65",
@@ -2589,7 +2589,7 @@
 				"Used in Engineered - Arched door",
 				"Used in Engineered - Double arched door",
 				"Used in Engineered - Gate",
-				"Used in Fortified - Ceiling",
+				"Used in Fortified - Ceiling or flat roof",
 				"Used in Rustic - Wall",
 				"Used in Rustic - Doorway",
 				"Used in Rustic - Double doorway",
@@ -3518,7 +3518,7 @@
 				"Used in Palisade",
 				"Used in Palisade gate",
 				"Used in Post",
-				"Used in Rustic - Ceiling",
+				"Used in Rustic - Ceiling or flat roof",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -3573,7 +3573,7 @@
 				"Used in Palisade",
 				"Used in Palisade gate",
 				"Used in Post",
-				"Used in Rustic - Ceiling",
+				"Used in Rustic - Ceiling or flat roof",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -3628,7 +3628,7 @@
 				"Used in Palisade",
 				"Used in Palisade gate",
 				"Used in Post",
-				"Used in Rustic - Ceiling",
+				"Used in Rustic - Ceiling or flat roof",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -3683,7 +3683,7 @@
 				"Used in Palisade",
 				"Used in Palisade gate",
 				"Used in Post",
-				"Used in Rustic - Ceiling",
+				"Used in Rustic - Ceiling or flat roof",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -3738,7 +3738,7 @@
 				"Used in Palisade",
 				"Used in Palisade gate",
 				"Used in Post",
-				"Used in Rustic - Ceiling",
+				"Used in Rustic - Ceiling or flat roof",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -3793,7 +3793,7 @@
 				"Used in Palisade",
 				"Used in Palisade gate",
 				"Used in Post",
-				"Used in Rustic - Ceiling",
+				"Used in Rustic - Ceiling or flat roof",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -3848,7 +3848,7 @@
 				"Used in Palisade",
 				"Used in Palisade gate",
 				"Used in Post",
-				"Used in Rustic - Ceiling",
+				"Used in Rustic - Ceiling or flat roof",
 				"Used in Rustic - Fence",
 				"Used in Rustic - Foundation",
 				"Used in Rustic - Gate",
@@ -4076,7 +4076,7 @@
 			"obtainable_now": true
 		},
 		"floor_section_kit": {
-			"name": "Refined - Ceiling",
+			"name": "Refined - Ceiling or flat roof",
 			"kind": "placeable",
 			"description": "A plank ceiling, two metres square: the ceiling of the room below, set on walls. Set pieces edge to edge.",
 			"how_to_get": [
@@ -4086,7 +4086,7 @@
 			"obtainable_now": true
 		},
 		"floor_section": {
-			"name": "Refined - Ceiling",
+			"name": "Refined - Ceiling or flat roof",
 			"kind": "structure",
 			"description": "A plank ceiling, two metres square: the ceiling of the room below, set on walls. Set pieces edge to edge.",
 			"how_to_get": [],
@@ -4284,7 +4284,7 @@
 				"Used in Root cellar",
 				"Used in Cistern",
 				"Used in Mixer",
-				"Used in Sturdy - Ceiling",
+				"Used in Sturdy - Ceiling or flat roof",
 				"Used in Sturdy - Doorway",
 				"Used in Sturdy - Pillar",
 				"Used in Sturdy - Stairs",
@@ -4292,7 +4292,7 @@
 				"Used in Sturdy - Gable 45",
 				"Used in Sturdy - Gable 65",
 				"Used in Sturdy - Window",
-				"Used in Superior - Ceiling",
+				"Used in Superior - Ceiling or flat roof",
 				"Used in Superior - Doorway",
 				"Used in Superior - Fence",
 				"Used in Superior - Foundation",
@@ -4528,8 +4528,8 @@
 				"Planned: joins logs and beams without iron (timber frame).",
 				"Used in Rustic - Chair",
 				"Used in Carpenter's bench",
-				"Used in Sturdy - Ceiling",
-				"Used in Superior - Ceiling",
+				"Used in Sturdy - Ceiling or flat roof",
+				"Used in Superior - Ceiling or flat roof",
 				"Used in Engineered - Roof 45",
 				"Used in Engineered - Roof 65",
 				"Used in Fortified - Roof 45",
@@ -7463,7 +7463,7 @@
 			"obtainable_now": true
 		},
 		"log_floor_kit": {
-			"name": "Rustic - Ceiling",
+			"name": "Rustic - Ceiling or flat roof",
 			"kind": "placeable",
 			"description": "Planks laid side by side on a frame. A rough, strong ceiling.",
 			"how_to_get": [
@@ -7475,7 +7475,7 @@
 			"obtainable_now": true
 		},
 		"log_floor": {
-			"name": "Rustic - Ceiling",
+			"name": "Rustic - Ceiling or flat roof",
 			"kind": "structure",
 			"description": "A ceiling of laid logs.",
 			"how_to_get": [
@@ -7535,7 +7535,7 @@
 			"obtainable_now": true
 		},
 		"stone_floor_kit": {
-			"name": "Sturdy - Ceiling",
+			"name": "Sturdy - Ceiling or flat roof",
 			"kind": "placeable",
 			"description": "Cobbles bedded in sand. A hard dry ceiling.",
 			"how_to_get": [
@@ -7545,7 +7545,7 @@
 			"obtainable_now": true
 		},
 		"stone_floor": {
-			"name": "Sturdy - Ceiling",
+			"name": "Sturdy - Ceiling or flat roof",
 			"kind": "structure",
 			"description": "A cobbled stone ceiling.",
 			"how_to_get": [
@@ -7603,7 +7603,7 @@
 			"obtainable_now": true
 		},
 		"brick_floor_kit": {
-			"name": "Superior - Ceiling",
+			"name": "Superior - Ceiling or flat roof",
 			"kind": "placeable",
 			"description": "Bricks laid on sand. A smooth hard ceiling.",
 			"how_to_get": [
@@ -7613,7 +7613,7 @@
 			"obtainable_now": true
 		},
 		"brick_floor": {
-			"name": "Superior - Ceiling",
+			"name": "Superior - Ceiling or flat roof",
 			"kind": "structure",
 			"description": "A brick ceiling.",
 			"how_to_get": [
@@ -11331,7 +11331,7 @@
 			"obtainable_now": true
 		},
 		"engineered_floor_kit": {
-			"name": "Engineered - Ceiling",
+			"name": "Engineered - Ceiling or flat roof",
 			"kind": "placeable",
 			"description": "A concrete slab cast over planks. A ceiling below and a floor above.",
 			"how_to_get": [
@@ -11341,7 +11341,7 @@
 			"obtainable_now": true
 		},
 		"engineered_floor": {
-			"name": "Engineered - Ceiling",
+			"name": "Engineered - Ceiling or flat roof",
 			"kind": "structure",
 			"description": "A concrete slab cast over planks. A ceiling below and a floor above.",
 			"how_to_get": [],
@@ -13374,7 +13374,7 @@
 			"obtainable_now": true
 		},
 		"fortified_floor": {
-			"name": "Fortified - Ceiling",
+			"name": "Fortified - Ceiling or flat roof",
 			"kind": "structure",
 			"description": "A concrete slab tied with iron bands, cast over planks. A ceiling below and a floor above.",
 			"how_to_get": [],
@@ -13613,7 +13613,7 @@
 				"Craft at a mixer: 1 Lime powder, 2 Sand, 6 Stone, 1 Water"
 			],
 			"used_for": [
-				"Used in Engineered - Ceiling",
+				"Used in Engineered - Ceiling or flat roof",
 				"Used in Engineered - Doorway",
 				"Used in Engineered - Foundation",
 				"Used in Engineered - Pillar",
@@ -13639,7 +13639,7 @@
 				"Used in Engineered - Fence",
 				"Used in Engineered - Gate",
 				"Used in Fortified - Window",
-				"Used in Fortified - Ceiling",
+				"Used in Fortified - Ceiling or flat roof",
 				"Used in Fortified - Stairs",
 				"Used in Fortified - Fence"
 			],
@@ -13670,7 +13670,7 @@
 				"Used in Fortified - Roof 45 inside-corner",
 				"Used in Fortified - Roof 65 inside-corner",
 				"Used in Fortified - Window",
-				"Used in Fortified - Ceiling",
+				"Used in Fortified - Ceiling or flat roof",
 				"Used in Fortified - Stairs",
 				"Used in Fortified - Fence"
 			],

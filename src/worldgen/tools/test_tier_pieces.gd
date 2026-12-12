@@ -17,7 +17,7 @@ const HeldTool := preload("res://src/worldgen/tools/held_tool.gd")
 # id -> [name, item number, blueprint number, state, counterpart (kind, placement), cost, hammer tier]
 const PIECES := {
 	"fortified_window": ["Fortified - Window", 1330, 320, 400, "engineered_window", [["concrete", 10], ["iron_band", 4]], 3],
-	"fortified_floor": ["Fortified - Ceiling", 1331, 321, 401, "engineered_floor", [["concrete", 14], ["lumber", 2], ["iron_band", 4]], 3],
+	"fortified_floor": ["Fortified - Ceiling or flat roof", 1331, 321, 401, "engineered_floor", [["concrete", 14], ["lumber", 2], ["iron_band", 4]], 3],
 	"fortified_stairs": ["Fortified - Stairs", 1332, 322, 402, "engineered_stairs", [["concrete", 17], ["iron_band", 4]], 3],
 	"fortified_fence": ["Fortified - Fence", 1333, 323, 403, "engineered_fence", [["concrete", 9], ["iron_band", 2]], 3],
 	"engineered_fence": ["Engineered - Fence", 1334, 324, 404, "brick_fence", [["concrete", 7]], 1],
