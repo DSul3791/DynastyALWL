@@ -8859,7 +8859,11 @@ func run_gather_test(client) -> void:
 		await get_tree().create_timer(3.0).timeout
 		await get_tree().create_timer(0.6).timeout
 		FreezeWatchScript.printer.line("Gather test: prompt \"%s\"" % plant_hint)
+		var plant_at: Vector3 = shrubs[candidate][1] + Vector3(0.0, 0.6, 0.0)   # harvest.gd AIM_UP: E takes only the plant the reticle is on (R-CTRL-PICKUP-RETICLE)
+		var eye_now: Vector3 = _player_position.call() + Vector3(0.0, 1.6, 0.0)
+		view_direction = func(): return (plant_at - eye_now).normalized()
 		client.harvest.tap()
+		view_direction = Callable()
 		await get_tree().create_timer(2.0).timeout
 
 		if _pack_items() > items_before:
