@@ -853,7 +853,8 @@ func _probe_pickup() -> Dictionary:
 	if id == 0:
 		return {}
 
-	return {"kind": "pickup", "id": id, "point": _world[id]["pos"], "prompt": "Press E to gather", "quiet": not aimed_at(_world[id]["pos"]), "tap": func():
+	var spot: Vector3 = item_spot(id, _player_position.call())   # the spot _reticle_item judged (a long trunk or log run: its nearest part)
+	return {"kind": "pickup", "id": id, "point": spot, "prompt": "Press E to gather", "quiet": not aimed_at(spot), "tap": func():
 		clear_prompt()
 
 		if not liftable(id):   # too heavy: said when E comes up (sweep_reset)
@@ -1362,6 +1363,8 @@ func _probe_structure_for(id: int) -> Dictionary:
 	if state == CARCASS_STATE:   # a carcass: a trap's catch put down again is taken whole; anything else is cut with a knife where it lies
 		if bool(_world[id].get("whole", false)):
 			return {"prompt": "Press E to pick up the %s" % CarcassLook.dead_name(str(_world[id].get("sp", ""))).to_lower(), "tap": func():
+				if reticle_index([aim_point(id, _player_position.call())]) != 0:
+					return   # only under the reticle (R-CTRL-PICKUP-RETICLE), never the nearest one beside it
 				clear_prompt()
 				net.inventory_action.rpc_id(1, Net.ACT_PICKUP, id, 0, 0, Vector3.ZERO)}
 
@@ -2034,11 +2037,6 @@ func _auto_pickup_tick(now: int) -> void:
 
 	if id != 0:
 		net.inventory_action.rpc_id(1, Net.ACT_PICKUP, id, 0, 0, Vector3.ZERO)
-
-
-# Holding E beside a chopping block used to keep splitting logs. Now a hold picks the block up (Dave 2 Nov 2026), so there is nothing to repeat here.
-func hold_use() -> bool:
-	return false
 
 
 # The id of the placed structure (lean-to, chest) within 3 m that the cursor is on, else the nearest one; 0 when none.
@@ -8833,7 +8831,7 @@ func run_gather_test(client) -> void:
 	await get_tree().create_timer(1.5).timeout
 	FreezeWatchScript.printer.line("Gather test: sweep, sticks %d -> %d (a picked-bare shrub is skipped); prompt \"%s\"" % [after_tap, inventory.count_of(sticks), plant_hint])
 
-	# Held E (Dave 2026-10-21): one item a step from anything within 2 m, in view or not; the prompt only for what you look toward.
+	# Held E repeats on what the reticle is on (R-CTRL-PICKUP-RETICLE, 12 Dec 2026): the test aims at one stone a step; the prompt only for what you look toward.
 	client.body.global_position = here + Vector3(0.0, 1.0, 0.0)
 	client.body.velocity = Vector3.ZERO
 	await get_tree().create_timer(1.0).timeout
@@ -8846,14 +8844,21 @@ func run_gather_test(client) -> void:
 		net.inventory_action.rpc_id(1, Net.ACT_DROP, inventory.numbers.find(stone_n), 0, 1, spot + offset)
 		await get_tree().create_timer(0.4).timeout
 
-	view_direction = func(): return Vector3(1.0, 0.0, 0.0)
+	var eye_at: Vector3 = spot + Vector3(0.0, 1.6, 0.0)
+	view_direction = func(): return (spot + Vector3(1.4, 0.0, 0.0) - eye_at).normalized()   # east, down at the east stone
 	var east_in: bool = in_view(spot + Vector3(1.4, 0.0, 0.0))
 	var west_in: bool = in_view(spot + Vector3(-1.4, 0.0, 0.0))
 	FreezeWatchScript.printer.line("Hold test: looking east, stone to the east in view %s, stone to the west in view %s, prompt \"%s\"" % [str(east_in), str(west_in), str(_probe_pickup().get("prompt", ""))])
-	view_direction = Callable()
 	var held_before: int = inventory.count_of(stone_n)
 	var deltas: Array = []
-	for step in range(24):   # plants within 2 m that are nearer go first, so allow for them
+	var aim: Array = [Vector3(1.0, 0.0, 0.0)]
+	view_direction = func(): return aim[0]
+	for step in range(24):
+		aim[0] = Vector3(0.0, 1.0, 0.0)   # at the sky when no stone is left
+		for id in _world:   # the reticle on the nearest stone still lying within 2 m
+			if int(_world[id]["state"]) == 0 and int(_world[id]["number"]) == stone_n and spot.distance_to(_world[id]["pos"]) < 2.0:
+				aim[0] = (item_spot(id, spot) - eye_at).normalized()
+				break
 		client.harvest.update(0.4, true)   # one held-E step (the real per-frame update lets go between the test's calls)
 		await get_tree().create_timer(0.3).timeout
 		var now_count: int = inventory.count_of(stone_n)

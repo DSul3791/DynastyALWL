@@ -129,9 +129,7 @@ func _init() -> void:
 	facing[0] = Vector3(0.0, 0.0, 1.0)
 	calls.clear()
 	var none: Dictionary = view.current_interaction()
-	if none.has("tap"):
-		none["tap"].call()
-	check(calls.is_empty(), "case 3 tap: nothing is picked up (%s)" % str(calls))
+	check(not (str(none.get("kind", "")) in ["pickup", "plant"]), "case 3: no item or plant offered (%s)" % str(none.get("kind", "")))
 	check(not view.hold_e_step() and calls.is_empty(), "case 3 hold: nothing is picked up (%s)" % str(calls))
 	calls.clear()
 	view._auto_pickup_tick(Time.get_ticks_msec() + 3000)

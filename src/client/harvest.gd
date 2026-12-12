@@ -73,10 +73,7 @@ func update(delta: float, e_down: bool) -> void:
 	if _sweep_left <= 0.0:
 		_sweep_left = SWEEP_EVERY_S
 
-		if _items.hold_e_step():
-			return   # the cursor is on something: held E does that one thing (or nothing), never a sweep of what lies around
-
-		_items.hold_use()   # nothing under the reticle: nothing around is swept up (R-CTRL-PICKUP-RETICLE)
+		_items.hold_e_step()   # held E repeats on what the reticle is on; on nothing, nothing around is swept up (R-CTRL-PICKUP-RETICLE)
 
 
 # The nearest dead branch lying on the forest floor in reach (Dave 2026-10-22: loose sticks you can see are pickable); `view_only` keeps to those in view.
