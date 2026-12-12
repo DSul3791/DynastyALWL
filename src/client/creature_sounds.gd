@@ -55,7 +55,7 @@ const KINDS := {
 	# no natural calls in the woods (zones empty, as the camp goblins), and mood_for below.
 	"bear": {"calls": {"idle": "bear_growl", "alert": "bear_growl", "threat": "bear_roar"}, "db": -4.0, "dist": [30.0, 130.0], "reach": 320.0, "unit": 15.0,
 		"zones": {}, "hours": [6.0, 20.0], "every": [420.0, 900.0], "cutoff": 5000.0},
-	# The Gold and Silver dragons (Dave 12 Dec 2026: "he should be using his voice"): a deep roar when one first sees you and on a charge;
+	# The Gold and Silver dragons (Dave 12 Dec 2026: "he should be using his voice"): a deep roar when one first sees a player walking up (server_animals._talker_step hail);
 	# no natural calls (zones empty). No dragon recording yet: the bear roar played low ("pitch") stands in.
 	"gold_dragon": {"calls": {"idle": "bear_growl", "alert": "bear_roar", "threat": "bear_roar"}, "db": 0.0, "dist": [60.0, 300.0], "reach": 700.0, "unit": 30.0,
 		"zones": {}, "hours": [0.0, 24.0], "every": [600.0, 1200.0], "cutoff": 4000.0, "pitch": 0.65},

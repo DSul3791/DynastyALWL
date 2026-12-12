@@ -84,5 +84,26 @@ func _initialize() -> void:
 	check(heard.any(func(h): return int(h[1]) == 2), "its flight is still told to the listeners (they choose silence)")
 	view.queue_free()
 
+	# A talking dragon (Dave 12 Dec 2026, "he should be using his voice"): a player walking up gets one look up (ALERT, the roar), then it stands.
+	var animals = load("res://src/stream/server_animals.gd").new()
+	animals.ground_height = func(_x, _z): return 0.0
+	animals.blocked = func(_x, _z): return false
+	animals.setup()
+	animals.traits = false
+	var dragon: Dictionary = animals.animals[animals.spawn("silver_dragon", 0.0, 0.0)]
+	dragon["state"] = 0
+	var you := Vector3(10.0, 0.0, 0.0)
+	animals._step(dragon, 0.1, 10.0, you, 10.0, you)
+	check(int(dragon["state"]) == 3, "a silver dragon looks up at a player walking up (state %d)" % int(dragon["state"]))
+
+	for i in 25:
+		animals._step(dragon, 0.1, 10.0, you, 10.0, you)
+
+	check(int(dragon["state"]) == 0, "then it stands and looks at them, no second hail while they stay (state %d)" % int(dragon["state"]))
+	animals._step(dragon, 0.1, 100.0, Vector3(100.0, 0.0, 0.0), 100.0, Vector3(100.0, 0.0, 0.0))
+	dragon["state"] = 0
+	animals._step(dragon, 0.1, 10.0, you, 10.0, you)
+	check(int(dragon["state"]) == 3, "a new walk-up is hailed again (state %d)" % int(dragon["state"]))
+
 	print("test_animal_voices: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)

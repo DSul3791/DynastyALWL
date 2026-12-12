@@ -2024,7 +2024,7 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 		near_p = Vector3.INF
 
 	if def.has("talker"):   # intelligent and good (Dave 11 Dec 2026): never skittish of a player
-		if _talker_step(a, def, near_d, near_p):
+		if _talker_step(a, def, near_d, near_p, dt):
 			return
 
 		seen_d = INF
@@ -3857,10 +3857,26 @@ func rows_near(point: Vector3, radius_m: float = -1.0, cap: int = -1, far_too: b
 	return rows
 
 
+const HAIL_S := 2.0   # how long a talking dragon holds its first look (ALERT) at a player walking up: the client roars once
+
+
 # A talking dragon's step (R-CREATURE-DRAGON-TALK): its NPC follows it (server_talkers.seen), and on the ground and awake with a player within
 # greet_m it stands and looks at them. True when that decided this step.
-func _talker_step(a: Dictionary, def: Dictionary, near_d: float, near_p: Vector3) -> bool:
+func _talker_step(a: Dictionary, def: Dictionary, near_d: float, near_p: Vector3, dt: float = 0.0) -> bool:
 	var napping: bool = _wire_state_now(a) == LIE
+	var greet_m: float = float(def["talker"].get("greet_m", 25.0))
+
+	if near_d > greet_m * 1.5:
+		a.erase("hailed")   # the player walked well away: the next walk-up is hailed again
+
+	if a["state"] == ALERT and a.has("hail_s"):   # its hail (below): it holds its head up for a moment, then stands as before
+		a["hail_s"] = float(a["hail_s"]) - dt
+
+		if float(a["hail_s"]) <= 0.0:
+			a.erase("hail_s")
+			a["state"] = GRAZE
+
+		return true
 
 	if talkers != null:
 		talkers.seen(def["talker"], a["pos"], napping, a.has("fly"))
@@ -3874,6 +3890,12 @@ func _talker_step(a: Dictionary, def: Dictionary, near_d: float, near_p: Vector3
 
 	a["state"] = GRAZE   # it stops where it is
 	a["heading"] = atan2(near_p.z - a["pos"].z, near_p.x - a["pos"].x)   # it turns to look at you
+
+	if not a.has("hailed"):   # Dave 12 Dec 2026, "he should be using his voice": the first look at a player walking up is an ALERT, so the client roars (creature_sounds ALARM_KINDS)
+		a["hailed"] = true
+		a["state"] = ALERT
+		a["hail_s"] = HAIL_S
+
 	return true
 
 
