@@ -10,7 +10,7 @@ How it works (Sal, items):
 - Hold E takes a site down and gives back everything deposited.
 - Saved: column 15 of a structure row holds the site as JSON.
 - Client: the sync sends each player their own list `[item id, still needed, on hand]` in the row's extra dict under `site`. The model is drawn blue with collisions off; the list is a bbcode label under the prompt (shown while inspect is on, like every prompt).
-- Order (Dave 12 Dec 2026, R-BUILD-BLUEPRINT-ORDER): a site snaps to sites as to built pieces. A hammer hit on a site that rests on a site not yet built says "Build the blueprint under it first." and takes nothing (`_site_waits_on_base`), so building goes from the foundation up.
+- Order (Dave 12 Dec 2026, R-BUILD-BLUEPRINT-ORDER): a site snaps to sites as to built pieces. A hammer hit on a site that rests on a site not yet built says "Build the blueprint under it first." and takes nothing (`_site_waits_on_base`), so building goes from the foundation up. Known gap (good enough for now): a site whose base site was taken down no longer rests on anything, so it no longer waits.
 - Sites count nothing as built (no goal event, no cover, no support) until finished.
 
 Open for Dave: nothing yet; the list shows only what is still needed.
