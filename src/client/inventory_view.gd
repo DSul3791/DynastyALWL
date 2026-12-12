@@ -7437,7 +7437,7 @@ static func warm_pickups() -> void:
 			var path: String = PICKUP_DIR + file + ".glb"
 
 			if ResourceLoader.exists(path) and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-				ResourceLoader.load_threaded_request(path, "", false)   # one loader task per file (the 6 Dec join hang: many sub-threaded loads at once)
+				ResourceLoader.load_threaded_request(path, "", true)
 
 
 # A pickup file: the loader thread's, when warm_pickups started it (waiting only if it is still loading), else read here.
