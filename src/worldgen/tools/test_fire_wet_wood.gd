@@ -167,6 +167,23 @@ func _init() -> void:
 	check(not f._fire_extra(f._items[952]).has("smoke"), "and stops smoking")
 	f._items.erase(952)
 
+	# 5b. Dave's play test 12 Dec 2026: 95 dry firewood stayed a small fire while one wet log sat beside them in the store. Enough dry pieces of the
+	# tier's own class keep the tier; with too few dry pieces the wet wood still holds it down.
+	var store = InventoryScript.new()
+	store.table = table
+	store.add(table.number_of("firewood"), 5, 0)
+	store.add(beech, 1, 1680)
+	var mixed: Dictionary = {"state": 1, "burn_left": 0.0, "covered": true, "recheck": 0.0}
+
+	for _n in 5:
+		f._fire_add(mixed, "firewood")
+
+	f._fire_store_damp(mixed, store)
+	check(int(mixed.get("damp", 0)) == 1680 and int((mixed.get("dry", {}) as Dictionary).get("firewood", 0)) == 5, "the store holds one wet log and 5 dry firewood (damp %d, dry %s)" % [int(mixed.get("damp", 0)), str(mixed.get("dry", {}))])
+	check(f._fire_best_state(mixed) == 1, "5 dry firewood burn as a medium fire beside a wet log (state %d)" % f._fire_best_state(mixed))
+	mixed["dry"] = {"log": 0, "firewood": 2, "weak": 0}
+	check(f._fire_best_state(mixed) == ItemsScript.FIRE_STATE_SURVIVAL, "with only 2 dry firewood the wet wood holds it a tier low (state %d)" % f._fire_best_state(mixed))
+
 	# 6. A pack in the rain keeps its wood dry.
 	f.action(1, Net.ACT_ADMIN_GIVE, stick, 0, 5, Vector3.ZERO)
 	rain = 0.9
