@@ -129,8 +129,8 @@ func _run() -> void:
 	var made: Array = HeldItem._unstrung(st.commit())
 	check(made.size() == 2 and absf(float(made[1]) - 0.6) < 0.001, "the tips are the model's half length")
 	var left: ArrayMesh = made[0] if made.size() == 2 else null
-	var tris: int = (left.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if left != null else -1
-	check(tris == 8, "the cord goes and the 8 stave triangles stay (%d)" % tris)
+	var tris: float = (left.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3.0 if left != null else -1.0
+	check(is_equal_approx(tris, 8.0), "the cord goes and the 8 stave triangles stay (%.0f)" % tris)
 	check(left != null and absf(left.get_aabb().position.z) < 0.003, "the string line is moved to z = 0 (stave from %.3f)" % (left.get_aabb().position.z if left != null else 0.0))
 	var long_bow: Node3D = Node3D.new()
 	long_bow.set_meta("tip_m", 1.1)
