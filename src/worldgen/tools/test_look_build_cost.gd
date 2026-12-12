@@ -29,9 +29,9 @@ func _init() -> void:
 	var model_files: Dictionary = {}
 
 	for id in BasicLook._table.keys() + BasicLook.ART_OVERRIDES.keys():
-		var path: String = str(BasicLook.entry(str(id)).get("model", ""))
+		var path: String = str(BasicLook.base_entry(str(id)).get("model", ""))
 
-		if path != "" and ResourceLoader.exists(path) and not ModelFiles.is_item_model(str(id)):   # the dropped and carried things' models load when first drawn
+		if path != "" and ResourceLoader.exists(path) and not ModelFiles.is_item_model(str(id)):   # looks.json's own model looks; tool, weapon and dropped things' models load by need (Dave 12 Dec 2026)
 			model_files[path] = true
 
 	check(BasicLook._models_here.size() == model_files.size(), "every model look's file is read ahead (%d of %d)" % [BasicLook._models_here.size(), model_files.size()])
@@ -40,7 +40,7 @@ func _init() -> void:
 	var worst_again: float = 0.0
 
 	for id in ids:
-		if BasicLook._built.has(id) or ModelFiles.is_item_model(str(id)):   # an item model's first draw reads its file: timed in play (the prewarm and slow lines), not here
+		if BasicLook._built.has(id) or ModelFiles.is_item_model(str(id)) or not ModelFiles.held_look(str(id)).is_empty():   # a model's first draw reads its file (by need): timed in play (the prewarm and slow lines), not here
 			continue
 
 		var t0: int = Time.get_ticks_usec()
