@@ -4034,7 +4034,7 @@ func _snap_loose(id: int, tries: int = SNAP_TRIES) -> void:
 	var node: Node3D = entry["node"]
 
 	if not entry.has("snap_dy"):   # how far over (or, a stone part sunk in the soil, under) its point it was drawn when it came: kept on the drawn ground
-		entry["snap_dy"] = 0.02 if on_fire else (node.position.y - at.y if entry.has("natural") else (LyingLogs.LOG_R * float(entry.get("girth", 1.0)) if entry.has("trunk_m") else float(node.get_meta("rest_dy", 0.12))))   # a Felled trunk lies on the ground, its axis a radius up
+		entry["snap_dy"] = 0.02 if on_fire else (node.position.y - at.y if entry.has("natural") else (LyingLogs.LOG_R * float(entry.get("girth", 1.0)) if entry.has("trunk_m") else (0.12 if entry.get("pile", false) else float(node.get_meta("rest_dy", 0.12)))))   # a Felled trunk lies on the ground, its axis a radius up
 
 	node.position = Vector3(at.x, ground + float(entry["snap_dy"]), at.z)   # a natural stone or stick lay 12 cm over the ground here, its sink lost (QA #28)
 
@@ -4106,6 +4106,7 @@ func _refresh_pile(id: int) -> void:
 		box.mesh = _mesh_for(int(entry["number"]))
 		entry.erase("natural")   # the plain stone mesh sits on its middle: drawn 12 cm up again, not at a natural stone's sink
 		entry.erase("snap_dy")
+		box.remove_meta("rest_dy")   # its scale is not restored here, so the item model's rest height no longer fits: the old 12 cm
 		_snap_loose(id)
 
 
@@ -5621,7 +5622,7 @@ func _roll_tick(delta: float, now: int) -> void:
 		roll["off"] = off
 		var spot: Vector3 = entry["pos"] + Vector3(off.x, 0.0, off.y)
 		var ground: float = float(_ground_below.call(spot)) if _ground_below.is_valid() else NAN
-		node.position = Vector3(spot.x, (ground if not is_nan(ground) else entry["pos"].y) + 0.12, spot.z)
+		node.position = Vector3(spot.x, (ground if not is_nan(ground) else entry["pos"].y) + float(node.get_meta("rest_dy", 0.12)), spot.z)   # an item model rolls at its own rest height
 
 		if vel.length() > 0.01:
 			node.rotate(Vector3(vel.y, 0.0, -vel.x).normalized(), vel.length() * delta / 0.12)
