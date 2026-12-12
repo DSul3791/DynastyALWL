@@ -1445,7 +1445,9 @@ func _spare_untinted(material: BaseMaterial3D) -> void:
 # Head slider (dynasty_proportions.gd scales that bone). The skeleton is in centimetres under a 0.01 scale, hence the 100. The hair colour tints the painted texture the
 # way the skin colour tints the body: the creator's default hair colour leaves it as painted.
 const DEFAULT_HAIR := Color(0.25, 0.16, 0.09)      # body_generator.gd make_genome's default hair, close to the painted hair of the three styles
-const HAIR_TINT_MAX := 3.0                         # the painted hair is dark: a light colour may brighten it this much per channel
+const HAIR_ROUGHNESS := 0.9                        # hair scatters light: matte, a soft sheen at most
+const HAIR_SPECULAR := 0.2
+const HAIR_TINT_MAX := 3.0                        # the painted hair is dark: a light colour may brighten it this much per channel
 
 
 static func hair_tint(colour: Color) -> Color:
@@ -1489,6 +1491,11 @@ func _set_hair(g: Dictionary) -> void:
 				if _hair_material == null and (mesh as MeshInstance3D).get_active_material(0) is BaseMaterial3D:
 					_hair_material = (mesh as MeshInstance3D).get_active_material(0).duplicate() as BaseMaterial3D      # each body its own copy, for its own colour
 					(mesh as MeshInstance3D).set_surface_override_material(0, _hair_material)
+					# Matte, not plastic (Dave 12 Dec 2026: "why does all the hair look like plastic and shiny"): the Meshy roughness maps are about 0.5.
+					_hair_material.roughness_texture = null
+					_hair_material.roughness = HAIR_ROUGHNESS
+					_hair_material.metallic = 0.0
+					_hair_material.metallic_specular = HAIR_SPECULAR
 
 	if _hair_material != null and g.has("hair"):
 		_hair_material.albedo_color = hair_tint(g["hair"])
