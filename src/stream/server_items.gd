@@ -92,7 +92,11 @@ const ROT_GAME_S := 168.0 * 86400.0      # a stump rots away after a real week (
 const TREE_SAVE_VERSION := 1
 const SAPLING_YOUNG_S := 1.5 * 86400.0   # game seconds until a sapling is a young tree
 const SAPLING_GROWN_S := 6.0 * 86400.0   # ...and until it is a full grown tree (can be felled). Dave 9 Dec 2026: twice as fast (was 3 and 12 game days)
-const SAPLINGS_PER_CHUNK := 64
+const SAPLINGS_PER_CHUNK := 64          # wild regrowth by a stump stops at this many young plants a flora chunk (player planting has no such cap)
+# Player planting has no limit (Dave 12 Dec 2026, R-FARM-PLANT-NO-LIMIT): "there should never be a limit on the amount of plants I can plant".
+# Only the item numbers bound it: a planted plant is species << 16 | (0xFFFF - slot), so a 256 m flora chunk holds this many (one plant every 4 m
+# over the whole square; the 2 m tree and 1 m bush gaps come long before it in any one spot).
+const PLANTED_SLOTS_MAX := 4096
 const RESPAWN_RADIUS_M := 25.0           # a sapling comes only near a standing tree of the same species
 const RESPAWN_PLACE_M := 6.0
 const RESPAWN_CHANCE := 0.5              # per rotted-away stump, rolled once from the seed and the spot
@@ -15488,7 +15492,7 @@ func _sapling_refusal(item_id: String, spot: Vector3) -> String:
 		return "You cannot plant it in water."
 
 	var home: Vector2i = Vector2i(int(floor(spot.x / FLORA_CHUNK_M)), int(floor(spot.z / FLORA_CHUNK_M)))
-	var used: int = 0
+	var used: int = 0   # only the item-number ceiling (PLANTED_SLOTS_MAX), never a game limit
 
 	for sapling in _saplings:
 		if sapling["chunk"] == [home.x, home.y]:
@@ -15497,7 +15501,7 @@ func _sapling_refusal(item_id: String, spot: Vector3) -> String:
 			if (sapling["pos"] as Vector3).distance_to(spot) < gap:
 				return "Too close to another plant."
 
-	return "Too many young plants here." if used >= SAPLINGS_PER_CHUNK else ""
+	return "There is no room left for more plants in this stretch of ground." if used >= PLANTED_SLOTS_MAX else ""
 
 
 # A bush or tree seed (already taken) goes into the ground at `spot`.

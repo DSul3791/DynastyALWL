@@ -1177,6 +1177,11 @@ func _init() -> void:
 	check(patches_of.call() == before_tree + 1 and m._saplings.has(grown_tree), "a planted tree grown full stops a patch on its trunk too")
 	var on_path: String = m._sapling_refusal("oak_seed", Vector3(5.9, 10.0, -1.0))
 	check(on_path == "Nothing grows on a trodden path." or on_path.begins_with("The ground is frozen"), "a seed is not planted on a path patch (%s)" % on_path)
+	# No limit on planting (Dave's play test 12 Dec 2026, R-FARM-PLANT-NO-LIMIT): 200 young plants in the chunk do not stop the next one.
+	for n in range(200):
+		m._saplings.append({"slot": 100 + n, "chunk": [0, 0], "species": 1, "pos": Vector3(100.0 + float(n % 20) * 3.0, 10.0, 100.0 + floorf(float(n) / 20.0) * 3.0), "planted_at": 0.0})
+	var crowded: String = m._sapling_refusal("oak_seed", Vector3(200.0, 10.0, 200.0))
+	check(crowded == "" or crowded.begins_with("The ground is frozen"), "200 young plants in a chunk do not stop one more being planted (%s)" % crowded)
 	check(m._spawn_zones.kind_near(5.9, -1.0, ItemsScript.PLANT_PATH_GAP_M, m._items, "path_patch") and not m._spawn_zones.kind_near(5.5, 3.0, ItemsScript.PLANT_PATH_GAP_M, m._items, "path_patch"), "the path lookup finds a patch 0.64 m off and none 3 m off")
 	m._saplings = saplings_were
 	m.send_notice = was_notice
