@@ -1153,8 +1153,8 @@ func _init() -> void:
 		if def.has("vehicle"):
 			var v: Variant = def["vehicle"]
 
-			if typeof(v) != TYPE_DICTIONARY or int(def.get("slots", 0)) <= 0 or float(def.get("max_kg", 0.0)) <= 0.0 or float(v.get("speed_mps", 0.0)) <= 0.0 or float(v.get("hitch_m", 0.0)) <= 0.0 or float(v.get("slope_max", 0.0)) <= 0.0 or typeof(v.get("crate_spots", null)) != TYPE_ARRAY:
-				fail("structures.json %s: a vehicle needs slots, max_kg (its payload), speed_mps, hitch_m, slope_max and crate_spots" % kind)
+			if typeof(v) != TYPE_DICTIONARY or int(def.get("slots", 0)) <= 0 or float(def.get("max_kg", 0.0)) <= 0.0 or float(v.get("speed_mps", 0.0)) <= 0.0 or float(v.get("hitch_m", 0.0)) <= 0.0 or float(v.get("climb_grade", 0.0)) <= 0.0 or typeof(v.get("crate_spots", null)) != TYPE_ARRAY:
+				fail("structures.json %s: a vehicle needs slots, max_kg (its payload), speed_mps, hitch_m, climb_grade and crate_spots" % kind)
 
 		if def.has("cargo") and (typeof(def["cargo"]) != TYPE_BOOL or int(def.get("slots", 0)) <= 0 or def.has("vehicle")):
 			fail("structures.json %s: cargo must be true or false, on a container with slots that is not itself a vehicle" % kind)

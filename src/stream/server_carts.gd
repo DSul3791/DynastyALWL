@@ -6,9 +6,11 @@ extends RefCounted
 # and a structures.json "vehicle" row. One player at a time holds its handle (the puller; s3.11 RECOMMEND: the player is the puller of the shared vehicle
 # controller). Each position report of the puller moves the cart toward the point hitch_m from them on the line back to the cart, so it swings in behind
 # like a towed trailer (wide turns) and is pushed when walked into; never faster than its pace (speed_mps, slowed by load, grade and rough ground, times
-# pace_slack for network jitter), never onto a grade steeper than slope_max, into water deeper than water_max_m, through a wall or a heavy station
-# (structure_blocks) or a tree trunk. When it cannot follow and the puller is more than slack_m past the handle, the handle slips: the cart parks where it
-# is. Letting go, disconnecting and dying park it the same way. Nothing runs for a cart nobody pulls: the only per-report cost is one dictionary look-up.
+# pace_slack for network jitter), never into water deeper than water_max_m, through a wall or a heavy station (structure_blocks) or a tree trunk.
+# No slope is too steep (Dave 12 Dec 2026, R-HAUL-NO-BREAKAWAY): uphill the load slows the cart, down to a stop where it is too heavy for the
+# puller (climb_factor: the puller's strength, fitness and Athleticism). The handle never slips: when the cart cannot follow it waits, and the
+# client holds its puller within the handle's reach (terrain_client _cart_tether). Only E (OP_RELEASE), disconnecting, dying or a jump of more
+# than TELEPORT_M (unstuck, a respawn: never a walk) let go; the cart parks where it is. Nothing runs for a cart nobody pulls: the only per-report cost is one dictionary look-up.
 # A loaded crate (structures.json "cargo": the Crate and the Warehouse crate) stays the same world record with its uid, owner, lock and contents. On a
 # cart it carries struct "on" (the cart's uid) and "spot" (its place on the bed, vehicle crate_spots) and rides with the cart; it ages at the cart's
 # place_mult and belongs to no storage view while it rides (the cart neither), and set down it joins the view that covers its new spot (views are
@@ -24,6 +26,11 @@ const OP_GRAB := 0      # ACT_CART b: take the handle of cart a
 const OP_RELEASE := 1   # let go of the handle (a ignored)
 const OP_LOAD := 2      # a = a crate's world id: lift it onto the nearest free cart within that cart's load_reach_m of it
 const OP_UNLOAD := 3    # a = the world id of a crate on a cart: set it down beside the cart
+const TELEPORT_M := 30.0   # a puller this far from the cart moved by a jump (unstuck, a respawn), not a walk: the handle is let go
+# The puller's pull power (climb_factor): 0.5 for the weakest, 1.5 for the strongest; strength, fitness and Athleticism weigh in these shares
+# (each 0 to 100). A hitched horse or donkey pulls at BEAST_POWER. Picks of the thread, open to Dave's change.
+const POWER_SHARES := {"strength": 0.4, "fitness": 0.3, "athletics": 0.3}
+const BEAST_POWER := 1.5
 
 var host = null                  # the items module (server_items.gd)
 var pulls: Dictionary = {}       # cart world id -> {"peer", "t": unix seconds of the last look, "cap": m/s, "sent": tenths of m/s last sent, "share": load share, "why": why it could not follow, "riders": [crate world ids]}
@@ -186,7 +193,23 @@ func _grab(peer: int, id: int) -> void:
 		_lead(id, cart, v)
 	puller_of[peer] = id
 	var here: Vector3 = host._peer_pos[peer]
-	_note_pace(id, cart, v, _grade(cart["pos"], Vector2(here.x - cart["pos"].x, here.z - cart["pos"].z).normalized()))
+	pulls[id]["power"] = BEAST_POWER if beast != 0 else pull_power(peer)
+	_note_pace(id, cart, v, _rise(cart["pos"], Vector2(here.x - cart["pos"].x, here.z - cart["pos"].z).normalized()))
+
+
+# The puller's pull power, 0.5 to 1.5: their strength, fitness and Athleticism (an average new character about 0.85).
+func pull_power(peer: int) -> float:
+	var attrs: Dictionary = host.attributes_of(peer)
+	var athletics: float = float(host.working_level(peer, "athletics"))
+	var score: float = float(POWER_SHARES["strength"]) * float(attrs.get("strength", 50.0)) + float(POWER_SHARES["fitness"]) * float(attrs.get("fitness", 50.0)) + float(POWER_SHARES["athletics"]) * athletics
+	return 0.5 + clampf(score / 100.0, 0.0, 1.0)
+
+
+# The share of the cart's pace left on a rise (rise over run toward the puller; downhill and flat 1): falls in a straight line to 0 at the
+# grade the puller can still haul this load up: the vehicle's climb_grade x their power, more with a lighter load (share of payload).
+static func climb_factor(rise: float, v: Dictionary, power: float, share: float) -> float:
+	var stop_grade: float = float(v.get("climb_grade", 0.9)) * power / (0.4 + 0.6 * clampf(share, 0.0, 1.0))
+	return 1.0 - clampf(rise / maxf(stop_grade, 0.01), 0.0, 1.0)
 
 
 # Lets go of the handle: the cart parks where it stands. `why` is said to the puller ("" says nothing).
@@ -249,8 +272,8 @@ func _follow(peer: int, id: int) -> void:
 	if rec.has("beast") and away.length() < hitch:
 		return   # an animal pulls, it never pushes back: the player walks on ahead to the reins
 
-	if away.length() > hitch + float(v.get("slack_m", 1.5)):
-		release(peer, str(rec["why"]) if str(rec["why"]) != "" else "You lose hold of the %s." % noun_of(v))
+	if away.length() > TELEPORT_M:
+		release(peer, "")   # unstuck or a respawn moved the puller: never a walk (the client holds a walker within the handle's reach)
 		return
 
 	for rider in rec["riders"]:   # a crate locked after the grab stops a player who may not open it (s3.13: only the owner or a player with access moves it)
@@ -261,10 +284,15 @@ func _follow(peer: int, id: int) -> void:
 	var goal: Vector2 = Vector2(here.x, here.z) + (away.normalized() if away.length() > 0.01 else Vector2(0.0, -1.0)) * hitch
 	var step: Vector2 = goal - Vector2(from.x, from.z)
 
+	var wanted: float = step.length()
+
 	if step.length() > float(rec["budget"]):
-		step = step.normalized() * float(rec["budget"])   # the cart goes no faster than its pace: a puller who runs on loses the handle
+		step = step.normalized() * float(rec["budget"])   # the cart goes no faster than its pace: it waits, the handle holds
 
 	if step.length() < 0.02:
+		if wanted >= 0.02:   # held back by its pace (stopped on a rise too steep for the load): the pace is read again for the way the puller now stands
+			_note_pace(id, cart, v, _rise(from, Vector2(here.x - from.x, here.z - from.z).normalized()))
+
 		return
 
 	var to: Vector3 = Vector3(from.x + step.x, from.y, from.z + step.y)
@@ -272,6 +300,9 @@ func _follow(peer: int, id: int) -> void:
 	var why: String = _blocked(from, to, heading, v)
 
 	if why != "":
+		if why != str(rec["why"]):
+			host._say(peer, why)   # once: the cart waits, the handle holds
+
 		rec["why"] = why
 		return
 
@@ -287,7 +318,7 @@ func _follow(peer: int, id: int) -> void:
 		rec["hauled"] = true   # ADD-15: once a grab (the record is new each time); a crate rides on the cart the puller moves
 		host._goal_event(peer, "handcart_hauled")
 
-	_note_pace(id, cart, v, _grade(to, heading))
+	_note_pace(id, cart, v, _rise(to, heading))
 
 
 # Hitching (QA #127 idea, Dave 10 Dec 2026: "for right now we just wanna be able to hitch one horse to one waggon or to a Sleigh or a donkey",
@@ -365,17 +396,10 @@ func _unhitch(beast: int) -> void:
 		host.taming.animals.animals[beast].erase("hitch_at")
 
 
-# Why the cart cannot go from `from` to `to` heading `heading` ("" when it can): no ground, too steep, deep water, a wall or a tree in the way.
+# Why the cart cannot go from `from` to `to` heading `heading` ("" when it can): no ground, deep water, a wall or a tree in the way. Never the slope.
 func _blocked(from: Vector3, to: Vector3, heading: Vector2, v: Dictionary) -> String:
 	if not host.ground_height.is_valid() or is_nan(float(host.ground_height.call(to.x, to.z))):
 		return "The %s cannot go there." % noun_of(v)
-
-	var grade: float = _grade(to, heading)
-
-	# Over slope_max a step must be less steep than where the cart stands: a cart left on a steep spot may come off it, but never creeps up a
-	# ramp that steepens a little at a time.
-	if grade > float(v.get("slope_max", 0.36)) and grade >= _grade(from, heading):
-		return "Too steep for the %s." % noun_of(v)
 
 	if host.water_depth_at.is_valid() and float(host.water_depth_at.call(Vector3(to.x, float(host.ground_height.call(to.x, to.z)), to.z))) > float(v.get("water_max_m", 0.5)):
 		return "The water is too deep for the %s." % noun_of(v)
@@ -430,9 +454,14 @@ func _cave_floor(x: float, y: float, z: float) -> float:
 	return float(host.cave_floor.call(Vector3(x, y + CAVE_PROBE_UP_M, z)))
 
 
-# The ground's rise over run along the heading, across one metre of the cart's length (0 where the ground is unknown). In a cave, the cave
-# floor (the generated surface is the hill over it).
+# The ground's grade (rise over run, either way) along the heading.
 func _grade(at: Vector3, heading: Vector2) -> float:
+	return absf(_rise(at, heading))
+
+
+# The ground's rise over run along the heading, across one metre of the cart's length (up positive, 0 where the ground is unknown). In a cave,
+# the cave floor (the generated surface is the hill over it).
+func _rise(at: Vector3, heading: Vector2) -> float:
 	if not host.ground_height.is_valid():
 		return 0.0
 
@@ -445,7 +474,7 @@ func _grade(at: Vector3, heading: Vector2) -> float:
 		front = front if is_nan(cave_front) else cave_front
 		back = back if is_nan(cave_back) else cave_back
 
-	return 0.0 if is_nan(front) or is_nan(back) else absf(front - back)
+	return 0.0 if is_nan(front) or is_nan(back) else front - back
 
 
 # Moves the cart and the crates on it; the players who see them hear of it at once (items_moved), the rest at the next world sync.
@@ -488,9 +517,9 @@ func spot_pos(cart: Dictionary, spot: int) -> Vector3:
 	return cart["pos"] + Basis(Vector3.UP, deg_to_rad(float(cart["struct"]["yaw"]))) * Vector3(float(local[0]), float(local[1]), float(local[2]))
 
 
-# The cart's pace now (m/s): speed_mps slowed by its load (load_slow at full payload), the grade (slope_slow at slope_max) and rough ground (vehicle
+# The cart's pace now (m/s): speed_mps slowed by its load (load_slow at full payload), a rise (climb_factor, to 0) and rough ground (vehicle
 # rough: the wheels drag on rock, sand, mud and snow; a sled's runners drag on rock and gravel and glide on snow and, in the rain, wet grass: vehicle wet). Sent to the puller, whose client walks no faster, when it changes by a tenth.
-func _note_pace(id: int, cart: Dictionary, v: Dictionary, grade: float) -> void:
+func _note_pace(id: int, cart: Dictionary, v: Dictionary, rise: float) -> void:
 	var rec: Dictionary = pulls[id]
 	var payload: float = maxf(payload_kg(cart), 1.0)
 	rec["share"] = clampf(load_kg(id, rec["riders"]) / payload, 0.0, 1.0)
@@ -509,9 +538,14 @@ func _note_pace(id: int, cart: Dictionary, v: Dictionary, grade: float) -> void:
 	if v.has("path") and host._on_path(int(rec["peer"]), cart["pos"]):
 		rough *= float(v["path"])
 
-	var cap: float = float(v.get("speed_mps", 3.2)) * (1.0 - float(v.get("load_slow", 0.4)) * float(rec["share"])) * (1.0 - float(v.get("slope_slow", 0.5)) * clampf(grade / maxf(float(v.get("slope_max", 0.36)), 0.01), 0.0, 1.0)) * rough
-	rec["cap"] = maxf(cap, 0.3)
-	var tenths: int = int(round(float(rec["cap"]) * 10.0))
+	var climb: float = climb_factor(rise, v, float(rec.get("power", 1.0)), float(rec["share"]))
+	rec["cap"] = float(v.get("speed_mps", 3.2)) * (1.0 - float(v.get("load_slow", 0.4)) * float(rec["share"])) * climb * rough
+
+	if climb <= 0.0 and not bool(rec.get("stuck", false)):
+		host._say(int(rec["peer"]), "The %s is too heavy for you to pull up here." % noun_of(v))
+
+	rec["stuck"] = climb <= 0.0
+	var tenths: int = int(round(maxf(float(rec["cap"]), 0.3) * 10.0))   # the walker is never stopped dead: the handle's reach holds them (terrain_client)
 
 	if tenths != int(rec["sent"]) and host.send_cart_pull.is_valid():
 		rec["sent"] = tenths

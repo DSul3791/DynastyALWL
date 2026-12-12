@@ -17,9 +17,9 @@ const Carts := preload("res://src/stream/server_carts.gd")
 const HeldTool := preload("res://src/worldgen/tools/held_tool.gd")
 const CraftHand := preload("res://src/worldgen/tools/craft_hand.gd")   # the hand slot a craft holds its tool in (protocol 126)
 const DIR := "user://test_handcart"
-const RAMP_X := 40.0      # east of this the ground climbs 0.8 m per metre (too steep for a cart)
+const RAMP_X := 40.0      # east of this the ground climbs 0.8 m per metre (steep: the cart climbs slowly, R-HAUL-NO-BREAKAWAY)
 const WATER_Z := 120.0    # from here to z 160 the water is 1 m deep
-const CREEP_Z := 190.0    # north of this the ground steepens a little at a time: 0.01 x^2 (grade 0.02 x, slope_max 0.36 at x 18)
+const CREEP_Z := 190.0    # north of this the ground steepens a little at a time: 0.01 x^2 (grade 0.02 x)
 
 var failures: int = 0
 var items
@@ -358,23 +358,36 @@ func _init() -> void:
 	join(2, down + Vector3(1.0, 0.0, 0.0))
 	check(items._may_access(2, items._items[crate]) and not items._may_access(3, items._items[crate]), "the lock moved with the crate: the player who entered the code still may open it, a stranger still may not")
 
-	# --- 8. Terrain and pace: steep ground, deep water, a puller running ahead ---
+	# --- 8. Terrain and pace: steep ground, deep water, a puller running ahead (R-HAUL-NO-BREAKAWAY: no slope cap, the handle never slips) ---
 	var c_pos: Vector3 = items._items[cart]["pos"]
 	items.report_position(1, c_pos + Vector3(1.5, 0.0, 0.0))
 	cart_act(1, Carts.OP_GRAB, cart)
 	var pace_loaded_free: int = int(pulls[1][1])
 	walk(1, Vector3(RAMP_X + 8.0, 10.0, c_pos.z), 0.6)
-	check(pulling(1) == 0 and (items._items[cart]["pos"] as Vector3).x < RAMP_X + 0.6 and str(said.get(1, "")) == "Too steep for the handcart.", "the cart stops at the foot of a steep slope and the handle slips (cart at x %.1f)" % (items._items[cart]["pos"] as Vector3).x)
+	check(pulling(1) == cart and (items._items[cart]["pos"] as Vector3).x > RAMP_X + 1.0, "the cart climbs a steep slope and the handle holds (cart at x %.1f)" % (items._items[cart]["pos"] as Vector3).x)
+	check(int(pulls[1][1]) < pace_loaded_free, "the slope slows it (%.1f against %.1f m/s)" % [float(pulls[1][1]) / 10.0, float(pace_loaded_free) / 10.0])
+	walk(1, Vector3(RAMP_X - 3.0, 10.0, c_pos.z), 0.4)   # back down to the flat
+	cart_act(1, Carts.OP_RELEASE, 0)
 	c_pos = items._items[cart]["pos"]
 	items.report_position(1, c_pos + Vector3(-1.5, 0.0, 0.0))
 	cart_act(1, Carts.OP_GRAB, cart)
 	walk(1, Vector3(c_pos.x - 1.5, 10.0, WATER_Z + 8.0), 0.6)
-	check(pulling(1) == 0 and (items._items[cart]["pos"] as Vector3).z <= WATER_Z + 0.6 and str(said.get(1, "")) == "The water is too deep for the handcart.", "deep water refuses the cart (cart at z %.1f)" % (items._items[cart]["pos"] as Vector3).z)
+	check(pulling(1) == cart and (items._items[cart]["pos"] as Vector3).z <= WATER_Z + 0.6 and str(said.get(1, "")) == "The water is too deep for the handcart.", "deep water refuses the cart, the handle holds (cart at z %.1f)" % (items._items[cart]["pos"] as Vector3).z)
+	cart_act(1, Carts.OP_RELEASE, 0)
 	c_pos = items._items[cart]["pos"]
 	items.report_position(1, c_pos + Vector3(0.0, 0.0, -1.7))
 	cart_act(1, Carts.OP_GRAB, cart)
 	walk(1, c_pos + Vector3(0.0, 0.0, -12.0), 2.0)   # 10 m/s: faster than the cart's pace
-	check(pulling(1) == 0 and str(said.get(1, "")) == "You lose hold of the handcart.", "a puller running ahead of the cart's pace loses the handle")
+	check(pulling(1) == cart and (items._items[cart]["pos"] as Vector3).distance_to(c_pos) < 9.0, "a puller running ahead of the cart's pace keeps the handle, the cart comes at its pace")
+	walk(1, items._items[cart]["pos"] + Vector3(0.0, 0.0, -1.7), 2.0)
+	cart_act(1, Carts.OP_RELEASE, 0)
+	check(pulling(1) == 0, "E lets go")
+	items.report_position(1, items._items[cart]["pos"] + Vector3(0.0, 0.0, -40.0))
+	cart_act(1, Carts.OP_GRAB, cart)
+	check(pulling(1) == 0, "out of reach, no grab")
+	var stop_v: Dictionary = {"climb_grade": 0.9}
+	check(Carts.climb_factor(0.6, stop_v, 0.5, 1.0) == 0.0 and Carts.climb_factor(0.6, stop_v, 1.5, 1.0) > 0.3, "a full load stops the weakest puller on a 0.6 rise, the strongest climbs it")
+	check(Carts.climb_factor(0.6, stop_v, 0.5, 0.0) > 0.0 and Carts.climb_factor(-0.8, stop_v, 0.5, 1.0) == 1.0, "an empty cart still climbs it, downhill never slows")
 	box(cart).add(stone, 120)   # 60 of the 120 kg payload (TREE_WOOD_TOOLS_DESIGN.md W-15), in 0.5 kg stones
 	items.report_position(1, items._items[cart]["pos"] + Vector3(0.0, 0.0, -1.7))
 	cart_act(1, Carts.OP_GRAB, cart)
@@ -409,27 +422,30 @@ func _init() -> void:
 	join(1, fell + Vector3(0.0, 0.0, -1.7))
 	parked = fell
 
-	# --- 9d. Walls and trees: the cart does not pass, the handle slips ---
+	# --- 9d. Walls and trees: the cart does not pass, the handle holds ---
 	var wall: int = items.dev_place("log_wall@%f,%f,90" % [parked.x, parked.z - 6.0])   # a wall across the way south
 	check(wall != 0 and items.structure_blocks(parked.x, parked.z - 6.0, 0.0), "a log wall stands across the way")
 	cart_act(1, Carts.OP_GRAB, cart)
 	walk(1, parked + Vector3(0.0, 0.0, -12.0), 0.4)
-	check(pulling(1) == 0 and (items._items[cart]["pos"] as Vector3).z > parked.z - 6.0 and str(said.get(1, "")) == "The handcart will not fit through there.", "a wall stops the cart (cart at z %.1f, wall at %.1f)" % [(items._items[cart]["pos"] as Vector3).z, parked.z - 6.0])
+	check(pulling(1) == cart and (items._items[cart]["pos"] as Vector3).z > parked.z - 6.0 and str(said.get(1, "")) == "The handcart will not fit through there.", "a wall stops the cart (cart at z %.1f, wall at %.1f)" % [(items._items[cart]["pos"] as Vector3).z, parked.z - 6.0])
+	cart_act(1, Carts.OP_RELEASE, 0)
 	items._items.erase(wall)
 	items._items[cart]["pos"] = Vector3(TRUNK.x + 5.0, 10.0, TRUNK.z)   # (moved by hand beside the tree)
 	items.report_position(1, Vector3(TRUNK.x + 3.3, 10.0, TRUNK.z))
 	cart_act(1, Carts.OP_GRAB, cart)
 	walk(1, Vector3(TRUNK.x - 6.0, 10.0, TRUNK.z), 0.4)
-	check(pulling(1) == 0 and (items._items[cart]["pos"] as Vector3).x > TRUNK.x + 0.8 and str(said.get(1, "")) == "The handcart will not fit through there.", "a tree trunk stops it (cart at x %.1f, trunk at %.1f)" % [(items._items[cart]["pos"] as Vector3).x, TRUNK.x])
+	check(pulling(1) == cart and (items._items[cart]["pos"] as Vector3).x > TRUNK.x + 0.8 and str(said.get(1, "")) == "The handcart will not fit through there.", "a tree trunk stops it (cart at x %.1f, trunk at %.1f)" % [(items._items[cart]["pos"] as Vector3).x, TRUNK.x])
+	cart_act(1, Carts.OP_RELEASE, 0)
 
-	# --- 9e. A slope that steepens a little at a time: the cart does not creep up past slope_max ---
+	# --- 9e. A slope that steepens a little at a time: no cap, the cart goes on up past the old 0.36 limit (x 18) ---
 	items._items[cart]["pos"] = Vector3(0.0, 10.0, 230.0)
 	items._items[cart]["struct"]["yaw"] = 90.0
 	items.report_position(1, Vector3(1.7, 10.0, 230.0))
 	cart_act(1, Carts.OP_GRAB, cart)
 	walk(1, Vector3(30.0, 10.0, 230.0), 0.1)   # slowly: 0.5 m/s, every step a little steeper than the last
 	var cx: float = (items._items[cart]["pos"] as Vector3).x
-	check(pulling(1) == 0 and cx <= 18.0 + 0.6 and str(said.get(1, "")) == "Too steep for the handcart.", "walked slowly up a steepening slope, it stops where the grade reaches slope_max (cart at x %.2f, grade %.2f)" % [cx, items._carts._grade(items._items[cart]["pos"], Vector2(1.0, 0.0))])
+	check(pulling(1) == cart and cx > 24.0, "walked slowly up a steepening slope, it climbs on and the handle holds (cart at x %.2f, grade %.2f)" % [cx, items._carts._grade(items._items[cart]["pos"], Vector2(1.0, 0.0))])
+	cart_act(1, Carts.OP_RELEASE, 0)
 	items._items[cart]["pos"] = parked
 	items._items[cart]["struct"]["yaw"] = 0.0
 
