@@ -111,5 +111,36 @@ func _run() -> void:
 	HeldItem._place_nocked_arrow(bow, string_at, false)
 	check(not arrow.visible, "no arrow in the pack: none on the string")
 
+	# A bow model's own string is taken out in the hand (held_item.gd _unstrung): a stave bowed toward +z with a straight cord at z = -0.08 from tip to
+	# tip. The cord goes, the stave stays, the string line moves to z = 0 and the tips are the model's half length.
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	for k in 8:
+		var x0: float = -0.6 + 0.15 * float(k)
+		var x1: float = x0 + 0.15
+		var z0: float = 0.1 * (1.0 - pow(x0 / 0.6, 2.0)) - 0.08
+		var z1: float = 0.1 * (1.0 - pow(x1 / 0.6, 2.0)) - 0.08
+		for v in [Vector3(x0, -0.01, z0), Vector3(x1, -0.01, z1), Vector3(x1, 0.01, z1)]:
+			st.add_vertex(v)
+	for v in [Vector3(-0.6, 0.0, -0.081), Vector3(0.6, 0.0, -0.081), Vector3(0.6, 0.001, -0.079)]:
+		st.add_vertex(v)
+	st.index()
+	var made: Array = HeldItem._unstrung(st.commit())
+	check(made.size() == 2 and absf(float(made[1]) - 0.6) < 0.001, "the tips are the model's half length")
+	var left: ArrayMesh = made[0] if made.size() == 2 else null
+	var tris: int = (left.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 if left != null else -1
+	check(tris == 8, "the cord goes and the 8 stave triangles stay (%d)" % tris)
+	check(left != null and absf(left.get_aabb().position.z) < 0.003, "the string line is moved to z = 0 (stave from %.3f)" % (left.get_aabb().position.z if left != null else 0.0))
+	var long_bow: Node3D = Node3D.new()
+	long_bow.set_meta("tip_m", 1.1)
+	for cord_name in ["StringTop", "StringBottom"]:
+		var cord: MeshInstance3D = MeshInstance3D.new()
+		cord.name = cord_name
+		long_bow.add_child(cord)
+	get_root().add_child(long_bow)
+	HeldItem._set_bow_string(long_bow, Vector3.ZERO)
+	check(((long_bow.get_node("StringTop") as MeshInstance3D).transform * Vector3(0.0, -0.5, 0.0)).distance_to(Vector3(1.1, 0.0, 0.0)) < 0.002, "the cords meet the tips of a longer bow (meta tip_m)")
+
 	print("test_bow_hold: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)

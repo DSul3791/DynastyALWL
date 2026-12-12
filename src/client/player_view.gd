@@ -983,9 +983,8 @@ static func held_model(number: int, item_table) -> Node3D:
 	if shape == "bow" and node.get_child_count() == 1 and node.get_child(0) is MeshInstance3D:
 		# The hand's bow, as the player's own (held_item.gd _make_look_tool_model): no string in its mesh, two cords to the nock point and the
 		# nocked arrow, so another player's drawn bow shows its string back and an arrow (review of the S8 fix, 23 Nov 2026: they were never made).
-		var def: Dictionary = HeldItem.BasicLook.entry(id)
 		var bow: MeshInstance3D = node.get_child(0) as MeshInstance3D
-		bow.mesh = HeldItem.BasicLook.mesh("bow", Color.html(str(def.get("color", "#a8804a"))), float(def.get("size", 1.0)), (def.get("bits", []) as Array) + ["held"])
+		HeldItem.set_bow_mesh(bow, bow, id)
 		HeldItem.add_bow_parts(bow)
 
 	return node
