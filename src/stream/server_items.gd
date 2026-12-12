@@ -8839,6 +8839,35 @@ func _fire_store_damp(fire: Dictionary, box) -> void:
 			damp = maxi(damp, int(box.wear[slot]))
 
 	fire["damp"] = damp
+	fire["dry"] = _fire_dry_pieces(fire, box)
+
+
+# The dry pieces of each fuel class in a fire's store (a log left out under a pot, as _fire_apply_store counts). Dave's play test 12 Dec 2026:
+# 95 dry firewood stayed "a small fire" while one wet log sat in the store, since any wet wood held the whole fire a tier down. Now wet wood
+# holds the fire down only when its tier's class has fewer than min_pieces dry pieces (_fire_best_state).
+func _fire_dry_pieces(fire: Dictionary, box) -> Dictionary:
+	var fuel: Dictionary = _cooking.get("fuel", {})
+	var dry: Dictionary = {"log": 0, "firewood": 0, "weak": 0}
+
+	for slot in range(box.usable):
+		var number: int = box.numbers[slot]
+
+		if number == 0 or int(box.wear[slot]) > 0:
+			continue
+
+		var wood_id: String = table.id_of(number)
+
+		if not fuel.has(wood_id):
+			continue
+
+		var cls: String = _fire_wood_class(wood_id)
+
+		if cls == "log" and bool(fire.get("pot", false)):
+			continue
+
+		dry[cls] = int(dry.get(cls, 0)) + int(box.counts[slot])
+
+	return dry
 
 
 # Every wood slot of an inventory wetted to its class's full wet time; true when anything changed.
@@ -8993,6 +9022,13 @@ func _wood_tick_fire(id: int, it: Dictionary, units: int, fire_x: int, raining: 
 			_fire_store_damp(fire, box)
 			_push_box(id, box)
 			_dirty = true
+
+			if lit:   # a piece dried: enough dry wood of a class may lift the fire to its tier now
+				var state_now: int = _fire_restate(fire)
+
+				if state_now != int(fire["state"]):
+					fire["state"] = state_now
+					_lit_valid = false
 	elif int(fire.get("damp", 0)) > 0:
 		fire["damp"] = maxi(int(fire["damp"]) - units * x, 0)
 		_dirty = true
@@ -15658,6 +15694,7 @@ func _fire_best_state(fire: Dictionary, wet_counts: bool = true) -> int:
 	var wood: Dictionary = _fire_wood(fire)
 	var need: int = int(_cooking.get("min_pieces", 3))
 	var best: int = FIRE_STATE_SURVIVAL
+	var best_cls: String = ""
 
 	for cls in ["log", "firewood"]:
 		var laid: int = int((fire.get("pieces", {}) as Dictionary).get(cls, -1))
@@ -15668,9 +15705,13 @@ func _fire_best_state(fire: Dictionary, wet_counts: bool = true) -> int:
 			else:
 				best = int(_cooking["fire_tiers"][cls]["state"])
 
+			best_cls = cls
 			break
 
-	if wet_counts and _fire_damp(fire):   # wet wood in it (fire design 5): the heat and light of one tier lower until it is dry
+	# Enough dry pieces of the tier's own class burn at full heat whatever wet wood waits beside them in the store.
+	var dry_enough: bool = best_cls != "" and int((fire.get("dry", {}) as Dictionary).get(best_cls, 0)) >= need
+
+	if wet_counts and _fire_damp(fire) and not dry_enough:   # wet wood in it (fire design 5): the heat and light of one tier lower until it is dry
 		return FIRE_STATE_SURVIVAL if best == 1 else (1 if best == FIRE_STATE_BONFIRE else best)
 
 	return best
@@ -15783,6 +15824,7 @@ func _fire_wood_class(wood_id: String) -> String:
 func _fire_add(fire: Dictionary, wood_id: String, wet: int = 0) -> void:
 	if wet > 0:
 		fire["damp"] = maxi(int(fire.get("damp", 0)), wet)   # a wet piece: the fire holds wet wood until it has dried (_wood_tick)
+		fire.erase("dry")   # its dry count is stale until the store is counted again (_fire_store_damp, _fire_apply_store)
 
 	var wood: Dictionary = _fire_wood(fire)
 	var cls: String = str((_cooking.get("fuel_class", {}) as Dictionary).get(wood_id, "weak"))
@@ -19169,6 +19211,7 @@ func _fire_apply_store(fire: Dictionary, box) -> void:
 	fire["pieces"] = laid
 	fire["burnt"] = burnt
 	fire["damp"] = damp   # the wettest wood in the store (fire design 5)
+	fire["dry"] = _fire_dry_pieces(fire, box)   # and the dry pieces by class: enough dry wood of the tier's class keeps the tier (_fire_best_state)
 	_fire_sum(fire)
 
 
