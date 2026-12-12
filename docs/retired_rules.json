@@ -1,6 +1,8 @@
 {
 	"note": "Old rules Dave replaced. Each phrase must not appear in an active file (tools/check_rulings.py): when a ruling in docs/RULINGS.md replaces an older one, add the older rule's telltale phrase here and remove it from every active file in the same PR. Lower case; matched without case.",
 	"retired": [
+		{"phrase": "whether or not you look at it", "replaced_by": "R-CTRL-PICKUP-RETICLE", "since": "2026-12-12"},
+		{"phrase": "the nearest loose item in view within 3 m", "replaced_by": "R-CTRL-PICKUP-RETICLE", "since": "2026-12-12"},
 		{"phrase": "makes conifers grow lower on slopes (down to 40% height)", "replaced_by": "R-FLORA-SOFTWOOD-HILLS", "since": "2026-12-12"},
 		{"phrase": "walk on and the handle slips", "replaced_by": "R-HAUL-NO-BREAKAWAY", "since": "2026-12-12"},
 		{"phrase": "it will not go up a steep slope", "replaced_by": "R-HAUL-NO-BREAKAWAY", "since": "2026-12-12"},
