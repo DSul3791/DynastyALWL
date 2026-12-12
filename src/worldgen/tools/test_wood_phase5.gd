@@ -352,9 +352,10 @@ func cargo_checks() -> void:
 	empty(logs)
 
 	# Dave 12 Dec 2026: Q with logs on the shoulder and the reticle on a log sleigh puts the logs into it (ACT_DROP a -1, b the sleigh).
+	var loose_before: int = of_kind_loose("log_oak")
 	items.inventory_of(1).add(n("log_oak"), 2)
 	act(Net.ACT_DROP, -1, logs, 1)
-	check(in_box(logs, "log_oak") == 2 and items.shoulder_count(1) == 0 and of_kind_loose("log_oak") == 2, "Q aimed at the Log sleigh puts both shoulder logs into it, none on the ground")
+	check(in_box(logs, "log_oak") == 2 and items.shoulder_count(1) == 0 and of_kind_loose("log_oak") == loose_before, "Q aimed at the Log sleigh puts both shoulder logs into it, none on the ground")
 	box(logs).add(n("log_oak"), 4)
 	items.inventory_of(1).add(n("log_birch"), 2)
 	act(Net.ACT_DROP, -1, logs, 1)

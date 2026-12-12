@@ -1249,7 +1249,7 @@ def haul_sleighs():
     look = (ROOT / "src/client/piece_look.gd").read_text(encoding="utf-8")
     check("R-HAUL-SLEIGHS", 'or int(bin_def.get("max_units", 0)) > 0' in items and "static func show_load(" in look, "the Log sleigh sends its fill and draws one log for each it holds")
     view = (ROOT / "src/client/inventory_view.gd").read_text(encoding="utf-8")
-    check("R-HAUL-SLEIGHS", "return _load_shoulder(peer, inv, aim)" in items and "aim = _aimed_vehicle()" in view, "Q with shoulder logs aimed at a sleigh or wagon loads them (Dave 12 Dec)")
+    check("R-HAUL-SLEIGHS", "return _load_shoulder(peer, inv, aim)" in items and "var aim: int = _aimed_vehicle()" in view, "Q with shoulder logs aimed at a sleigh or wagon loads them (Dave 12 Dec)")
 
 
 def garden_level():

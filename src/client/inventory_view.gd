@@ -2770,17 +2770,19 @@ func lay_down_shoulder() -> void:
 		return
 
 	var here: Vector3 = _player_position.call()
-	var aim: int = _aimed_log(table.number_of(shoulder_id))
+	var aim: int = _aimed_vehicle()   # Dave 12 Dec 2026: the reticle on a log sleigh or wagon (within 4 m, before a log farther behind it): the logs go into it
 
 	if aim == 0:
-		aim = _aimed_vehicle()   # Dave 12 Dec 2026: the reticle on a log sleigh or wagon: the logs go into it
+		aim = _aimed_log(table.number_of(shoulder_id))
 
 	net.inventory_action.rpc_id(1, Net.ACT_DROP, -1, aim, 1, here)
 
 
+const VEHICLE_LOAD_M := 4.0   # as the server's CHEST_REACH_M
+
+
 # The sleigh, sled, wagon or handcart (structures.json "vehicle") within VEHICLE_LOAD_M that the reticle is on, 0 for none. Q with logs on the
 # shoulder then puts them into its cargo (server_items.lay_down_shoulder; the server checks what it takes and its payload).
-const VEHICLE_LOAD_M := 4.0   # as the server's CHEST_REACH_M
 func _aimed_vehicle() -> int:
 	var here: Vector3 = _player_position.call()
 	var ids: Array = []
