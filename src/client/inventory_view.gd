@@ -4106,7 +4106,8 @@ func _refresh_pile(id: int) -> void:
 		box.mesh = _mesh_for(int(entry["number"]))
 		entry.erase("natural")   # the plain stone mesh sits on its middle: drawn 12 cm up again, not at a natural stone's sink
 		entry.erase("snap_dy")
-		box.remove_meta("rest_dy")   # its scale is not restored here, so the item model's rest height no longer fits: the old 12 cm
+		if box.has_meta("rest_dy"):
+			box.remove_meta("rest_dy")   # its scale is not restored here, so the item model's rest height no longer fits: the old 12 cm
 		_snap_loose(id)
 
 
