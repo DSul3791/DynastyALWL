@@ -639,7 +639,7 @@ static func _warm_file(path: String) -> void:
 	if DisplayServer.get_name() == "headless":
 		_models_here[path] = load(path)
 	elif ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		ResourceLoader.load_threaded_request(path, "", false)   # one loader task per file (the 6 Dec join hang: many sub-threaded loads at once)
+		ResourceLoader.load_threaded_request(path, "", true)
 
 
 # Whether an item's model is still being read on the loader thread (the loose warm-up waits for it rather than read it again on the main thread).
