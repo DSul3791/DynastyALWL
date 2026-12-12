@@ -191,6 +191,7 @@
 		{
 			"id": 3,
 			"name": "scots_pine",
+			"sun_aspect": 0.5,
 			"ledge": true,
 			"display": "Scots pine",
 			"kind": "tree",
@@ -242,6 +243,7 @@
 		{
 			"id": 4,
 			"name": "spruce",
+			"sun_aspect": -0.4,
 			"ledge": true,
 			"montane": true,
 			"display": "Spruce",
@@ -7260,6 +7262,7 @@
 		{
 			"id": 125,
 			"name": "balsam_fir",
+			"sun_aspect": -0.4,
 			"ledge": true,
 			"montane": true,
 			"display": "Balsam fir",

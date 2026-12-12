@@ -37,10 +37,18 @@ extends RefCounted
 # make that share of a species young, with heights from the young range.
 #
 # Slopes (owner, 2026-10-20, ART_DIRECTION.md section 8): hardwoods thin out gradually as the
-# ground steepens toward hills and mountains; conifers there grow lower; species with "montane"
+# ground steepens toward hills and mountains; softwoods take their place (below); species with "montane"
 # (the firs) add dense low patches on steep and ridge ground (stand cells that no circle uses);
 # species with "ledge" may stand, stunted, on a flat ledge (fine surface slope under 0.3) of ground
 # steeper than their limit. Cell numbers and species ids are unchanged, so removals stay valid.
+#
+# Softwood on the hills (Dave 12 Dec 2026, R-FLORA-SOFTWOOD-HILLS): softwoods fill the room the hardwoods leave. Each biome's softwood
+# share goes from SOFT_FLAT on fertile flat land (a biome whose table is already SOFT_KEEP softwood keeps its own share) to SOFT_HILL on
+# slopes past FOOT_TO, ridges, poor soil and the ground below a mountain, at about the table's total tree count (_soft_flat, _soft_hill).
+# Softwoods stand poor soil twice as well (stony soil fully), keep full height to SOFT_TALL_TO slope, lean to the sunny or shaded side
+# by flora.json "sun_aspect" (+ pine on the side facing the equator, - spruce and fir on the far side) and thin and shrink toward the
+# top of their altitude range (TREE_LINE_BAND, a harsh tree line). Spots only the new rules keep are placed after every old tree
+# (_softwood_extra), so the trees that stood before keep their room and their numbers: no new flora layout, felled trees stay felled.
 #
 # Item ID: species ID << 16 | grid cell index, unique within its chunk and
 # stable: "item N in chunk C" is what a removal records.
@@ -57,6 +65,8 @@ const SHRUB_DENSITY := 3.0   # shrubs three times the table figures: ground cove
 const SeedUtil := preload("res://src/worldgen/settings/worldgen_seed.gd")
 const NearWater := preload("res://src/shared/near_water_growth.gd")
 const TreeTrunks := preload("res://src/flora/tree_trunks.gd")   # the drawn trunk of each tree (plants kept out of it)
+const WorldSettingsScript := preload("res://src/worldgen/settings/world_settings.gd")
+const WORLD_PATH := "res://worlds/base_world/world.json"
 const SPRING_BASE := 40960           # spring cover item numbers (_spring_cover): SPRING_BASE + spring x SPRING_MAX_PLANTS + plant, below STAND_BASE
 const SPRING_MAX_PLANTS := 16
 const SPRING_MAX_COUNT := 512        # springs per tile with room for their numbers: (STAND_BASE - SPRING_BASE) / SPRING_MAX_PLANTS
@@ -87,6 +97,10 @@ var _trodden: Array = []                # [Vector2 centre, core radius, soft edg
 var _riparian: Dictionary = {}          # data/water/riparian.json read for the placer (_riparian_rules): the bank shrubs by distance from the water
 var _cover: Dictionary = {}             # the spring cover rules (tile_rules runtime_flora.spring_cover, see _spring_cover); "species" holds the species Dictionaries in order
 var _spring_seed: int = 0
+var _soft_flat: PackedFloat32Array = PackedFloat32Array()   # biome id -> softwood chance multiplier on fertile flat land (see the header)
+var _soft_hill: PackedFloat32Array = PackedFloat32Array()   # biome id -> on full hill ground (also the largest it gets)
+var _equator_z: float = NAN             # world z of the equator line and half the world's z length (world.json), for the sunny side
+var _half_z: float = 0.0
 
 
 # `tables` is a TableSet, `tile_rules` the parsed tile_rules.json.
@@ -222,6 +236,8 @@ func setup(terrain_generator, tables, tile_rules: Dictionary) -> void:
 			"montane": bool(entry.get("montane", false)),
 			# Grows only in another species' patches (patch "mix"; first-year wild carrot), never on its own.
 			"mixed_in": entry.has("mixed_in"),
+			# Softwoods: + more on the slopes facing the equator (sunny, dry: pine), - more on the far side (shaded, cool: spruce, fir).
+			"sun_aspect": float(entry.get("sun_aspect", 0.0)),
 		}
 
 		# Shore species (reeds, riverbraid, alder...): in the listed biomes (all when none are listed) they only stand within within_m of inland water.
@@ -324,6 +340,43 @@ func setup(terrain_generator, tables, tile_rules: Dictionary) -> void:
 
 	_cover = _cover_rules(rules.get("spring_cover", {}))
 	_riparian = _riparian_rules()
+	_softwood_shares()
+	var world_errors: Array = []
+	var world = WorldSettingsScript.load_from_file(WORLD_PATH, world_errors) if FileAccess.file_exists(WORLD_PATH) else null
+
+	if world != null:
+		_equator_z = world.get_equator_z_m()
+		_half_z = world.get_half_world_z_m()
+
+
+# Per biome, the softwood chance multipliers that give its softwood share SOFT_FLAT on flat land and SOFT_HILL on hill ground at the
+# table's total tree count: share x (hardwood + softwood per hectare) / softwood per hectare. Groves (everember) do not count.
+func _softwood_shares() -> void:
+	_soft_flat.resize(256)
+	_soft_hill.resize(256)
+	_soft_flat.fill(0.0)
+	_soft_hill.fill(0.0)
+
+	for b in range(256):
+		var hard: float = 0.0
+		var soft: float = 0.0
+
+		for item in _by_biome[b]:
+			if item["kind"] != KIND_TREE or item.has("grove"):
+				continue
+
+			if item["shape"] == "conifer":
+				soft += item["per_biome"][b]
+			elif item["shape"] == "broadleaf":
+				hard += item["per_biome"][b]
+
+		if soft <= 0.0:
+			continue
+
+		var total: float = hard + soft
+		var flat: float = soft / total if soft / total >= SOFT_KEEP else SOFT_FLAT
+		_soft_flat[b] = flat * total / soft
+		_soft_hill[b] = maxf(SOFT_HILL, flat) * total / soft
 
 
 func species_of(id: int) -> Dictionary:
@@ -490,6 +543,7 @@ func chunk_items(chunk: Vector2i, trees_only: bool = false) -> Dictionary:
 	# Every spot that passes the ground checks, before spacing and shade:
 	# [tier, species, cell, x, y, z, height, yaw, stand spacing].
 	var found: Array = []
+	var extra_found: Array = []   # softwood spots only the 12 Dec 2026 rules keep (same layout), placed after every older tree
 
 	for species_id in order:
 		var item: Dictionary = candidates[species_id]
@@ -562,14 +616,21 @@ func chunk_items(chunk: Vector2i, trees_only: bool = false) -> Dictionary:
 						continue
 					chance = peak + 1.0
 
-				# Trees and shrubs thin out on clay, peat, sand and other poor ground.
+				# Trees and shrubs thin out on clay, peat, sand and other poor ground; softwoods stand it twice as well (stony soil fully).
+				var soft_mix: bool = item["kind"] == KIND_TREE and item["shape"] == "conifer" and groves.is_empty()
+				var chance_old: float = chance   # a softwood's chance under the rules before 12 Dec 2026 (see the header)
+
 				if woody:
-					chance *= _soil_growth[data.soil[k]]
+					chance_old *= _soil_growth[data.soil[k]]
+					chance *= minf(1.0, 2.0 * _soil_growth[data.soil[k]]) if soft_mix else _soil_growth[data.soil[k]]
 
 				if patch_sign != 0.0:
-					chance *= clampf(1.0 + patch_sign * patch_at(x, z), 0.0, 2.0)
+					var patch_factor: float = clampf(1.0 + patch_sign * patch_at(x, z), 0.0, 2.0)
+					chance *= patch_factor
+					chance_old *= patch_factor
 
-				if roll >= chance:
+				# A softwood's multiplier is known only once the slope is (below); the roll first meets the largest it can be.
+				if roll >= (maxf(chance * _soft_hill[data.biome[k]] * (1.0 + absf(float(item["sun_aspect"]))), chance_old) if soft_mix else chance):
 					continue
 
 				var w: float = _wetness(data, wet, x, z, wet_cache) if not wet.is_empty() and item["kind"] != KIND_TREE else 0.0
@@ -585,6 +646,8 @@ func chunk_items(chunk: Vector2i, trees_only: bool = false) -> Dictionary:
 				# and fields and crowd the evergreens out (80/20 either way).
 				var slope: float = _slope_at(data, x, z)
 				var steep: float = smoothstep(STEEP_FROM, STEEP_TO, slope)
+				var extra: bool = false        # kept only by the softwood rules of 12 Dec 2026: placed after every older tree
+				var tree_line: float = 0.0     # 0 below a softwood's tree line band, 1 at the top of its altitude range
 
 				if item["kind"] == KIND_TREE and item["shape"] in ["conifer", "broadleaf"] and groves.is_empty():
 					# Firs hold the ridges and the ground below a mountain, hardwoods the lowlands, with a
@@ -608,7 +671,21 @@ func chunk_items(chunk: Vector2i, trees_only: bool = false) -> Dictionary:
 						mult *= lerpf(HARD_POOR_SOIL, 1.0, fertile)                     # hardwoods grow best where it is fertile
 						mult = minf(mult, lerpf(1.0, 0.05, smoothstep(FOOT_FROM, STEEP_TO, slope)))   # and give way from the first foothill slope
 
-					if rng_pick(x, z, species_id) >= mult:
+					if soft_mix:
+						# Softwood on the hills (Dave 12 Dec 2026): flat-land share to hill share, the sunny or shaded side, the tree line.
+						var hill: float = maxf(maxf(mountain, foothill), (1.0 - fertile) * 0.6)
+						hill = lerpf(hill, minf(hill, PLATEAU_HILL), plateau)
+						var soft_mult: float = lerpf(_soft_flat[data.biome[k]], _soft_hill[data.biome[k]], hill)
+						soft_mult *= maxf(0.2, 1.0 + float(item["sun_aspect"]) * _sunny(data, x, z, slope))
+						tree_line = smoothstep(item["altitude_max"] - TREE_LINE_BAND * (item["altitude_max"] - item["altitude_min"]), item["altitude_max"], y)
+						soft_mult *= lerpf(1.0, TREE_LINE_THIN, tree_line)
+						var old_kept: bool = roll < chance_old and rng_pick(x, z, species_id) < mult
+
+						if not old_kept and roll >= chance * soft_mult:
+							continue
+
+						extra = not old_kept
+					elif rng_pick(x, z, species_id) >= mult:
 						continue
 
 				# Trees get an extra stable height spread (young and stunted to veteran) on top of the table's range.
@@ -620,15 +697,26 @@ func chunk_items(chunk: Vector2i, trees_only: bool = false) -> Dictionary:
 					var spread: float = lerpf(0.62, 1.12, rng_pick(x + 7.0, z + 3.0, species_id)) if item["kind"] == KIND_TREE and not item.has("young_share") else 1.0
 					height = lerpf(item["height_min"], item["height_max"], size) * spread
 
+				var tier_height: float = -1.0   # a hill softwood shrunk by slope or tree line is still a grown tree, not a young one
+
 				if slope > item["max_slope"]:
 					# A ledge on ground too steep for the species: stunted.
 					height = lerpf(item["height_min"] * 0.2, item["height_min"] * 0.6, size) if item["kind"] == KIND_TREE else height * 0.7
+				elif soft_mix:
+					tier_height = height
+					height *= lerpf(1.0, SOFT_STEEP_HEIGHT, smoothstep(SOFT_TALL_TO, SOFT_SHORT_AT, slope))   # full height to about 25 degrees
+					height *= lerpf(1.0, TREE_LINE_HEIGHT, tree_line)                                         # low and bent at the tree line
 				elif item["kind"] == KIND_TREE and item["shape"] == "conifer":
 					height *= lerpf(1.0, 0.4, steep)       # evergreens grow lower toward the slopes
 
 				height *= 1.0 + WET_TALLER * w             # by water a plant or shrub grows taller
 
-				found.append([_tier(item, height), species_id, cz * count + cx, x, y, z, height, yaw, 0.0])
+				var entry: Array = [_tier(item, tier_height if tier_height > 0.0 else height), species_id, cz * count + cx, x, y, z, height, yaw, 0.0]
+
+				if extra:
+					extra_found.append(entry)
+				else:
+					found.append(entry)
 
 		# Dense stands (birch, alder, young firs, hazel clumps): extra plants packed close
 		# inside stand circles, each cell drawn from its own stable numbers.
@@ -686,7 +774,18 @@ func chunk_items(chunk: Vector2i, trees_only: bool = false) -> Dictionary:
 
 	# Landmark trees first, then grown trees, young trees, shrubs and plants;
 	# within a tier by species and cell, so the result never changes.
-	found.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and (a[1] < b[1] or (a[1] == b[1] and a[2] < b[2]))))
+	var by_order: Callable = func(a, b): return a[0] < b[0] or (a[0] == b[0] and (a[1] < b[1] or (a[1] == b[1] and a[2] < b[2])))
+	found.sort_custom(by_order)
+
+	# The new hill softwoods after every older tree and before the shrubs and plants (_softwood_extra in the header).
+	if not extra_found.is_empty():
+		extra_found.sort_custom(by_order)
+		var at: int = 0
+
+		while at < found.size() and int(found[at][0]) <= TIER_YOUNG:
+			at += 1
+
+		found = found.slice(0, at) + extra_found + found.slice(at)
 	var occupied: Dictionary = {}       # occupancy cell -> Array of [x, z, spacing radius, stand spacing, species]
 	var canopies: Dictionary = {}       # occupancy cell -> Array of [x, z, canopy radius, dense]
 
@@ -803,7 +902,19 @@ const FOOT_FROM := 0.12     # tree belts: ground slope where the softwood belt b
 const FOOT_TO := 0.30       # and where the belt is thickest (below the steep cutoff of each species)
 const HARD_POOR_SOIL := 0.4 # the hardwoods' chance multiplier on the poorest soil
 const PLATEAU_RING_M := 40.0
-const MIX_MINOR := 0.12     # the evergreens' chance multiplier in the lowlands (tables give about 86% hardwoods there)
+const SOFT_FLAT := 0.15     # softwood share of the trees on fertile flat land (Dave 12 Dec 2026: softwood mingles with the hardwoods)
+const SOFT_HILL := 0.9      # and on full hill ground: slopes past FOOT_TO, ridges, poor soil, below a mountain
+const SOFT_KEEP := 0.8      # a biome whose table is this much softwood or more (boreal) keeps its own share on the flat
+const PLATEAU_HILL := 0.3   # a rich plateau counts as hill ground at most this much (mostly hardwoods there)
+const SOFT_TALL_TO := 0.47  # softwoods keep full height to this slope (25 degrees)
+const SOFT_SHORT_AT := 0.84 # and are SOFT_STEEP_HEIGHT of it from this slope (40 degrees)
+const SOFT_STEEP_HEIGHT := 0.5
+const TREE_LINE_BAND := 0.25    # the top quarter of a softwood's altitude range is its tree line band
+const TREE_LINE_THIN := 0.3     # its chance at the top of the band
+const TREE_LINE_HEIGHT := 0.35  # and its height there (low, bent trees)
+const SUNNY_FROM := 0.08        # slopes gentler than this have no sunny or shaded side; full from SUNNY_TO
+const SUNNY_TO := 0.25
+const MIX_MINOR := 0.12     # the old rules' evergreen multiplier in the lowlands: still decides which older trees keep their place (_softwood_extra)
 const MIX_HARD_AT_MOUNTAIN := 0.05   # the hardwoods' chance multiplier below a mountain (about 88% firs there)
 const MOUNTAIN_RISE_FROM := 25.0    # high ground within MOUNTAIN_RING_M standing this far above the spot starts to count as "below a mountain"
 const MOUNTAIN_RISE_TO := 120.0     # and this far above counts fully
@@ -1882,6 +1993,24 @@ func _plateau(data, x: float, z: float) -> float:
 	_plateau_cache[cell] = value
 	_plateau_mutex.unlock()
 	return value
+
+
+# -1..1: how far the ground here faces the equator (sunny, +1) or away from it (shaded, -1), nothing on gentle ground. North is -Z.
+func _sunny(data, x: float, z: float, slope: float) -> float:
+	if is_nan(_equator_z) or slope < SUNNY_FROM:
+		return 0.0
+
+	var gx: float = data.height_at(x + 2.0, z) - data.height_at(x - 2.0, z)
+	var gz: float = data.height_at(x, z + 2.0) - data.height_at(x, z - 2.0)
+	var length: float = Vector2(gx, gz).length()
+
+	if length <= 0.0:
+		return 0.0
+
+	var offset: float = fposmod(z - _equator_z + _half_z, 2.0 * _half_z) - _half_z   # the equator lies at -offset (the world wraps)
+	var toward: float = -signf(offset)                                                 # +1: the equator is to the +Z side
+	# The ground faces the equator when it falls toward it.
+	return clampf(-gz * toward / length, -1.0, 1.0) * smoothstep(SUNNY_FROM, SUNNY_TO, slope)
 
 
 # A stable 0..1 number per spot and species, so the woods look the same every visit.
