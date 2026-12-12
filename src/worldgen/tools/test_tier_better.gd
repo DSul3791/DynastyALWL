@@ -104,8 +104,8 @@ func _ladder(cls: String, key: String = "tool_class") -> Array:
 	for id in table.ids():
 		var e: Dictionary = table.entry(id)
 
-		if str(e.get(key, "")) == cls and not bool(e.get("retired", false)):
-			out.append(e)
+		if str(e.get(key, "")) == cls and not bool(e.get("retired", false)) and not out.any(func(o): return int(o.get("tier", 1)) == int(e.get("tier", 1)) and str(o.get("material", "")) == str(e.get("material", ""))):
+			out.append(e)   # one step per tier and material: a variant of the same step (the Logging axe is an Iron axe) is no new step
 
 	out.sort_custom(func(x, y): return [int(x.get("tier", 1)), int(MATERIAL.get(str(x.get("material", "")), 0))] < [int(y.get("tier", 1)), int(MATERIAL.get(str(y.get("material", "")), 0))])
 	return out
