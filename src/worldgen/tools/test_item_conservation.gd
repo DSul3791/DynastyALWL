@@ -35,6 +35,7 @@ var fire_mode: bool = false   # a run that lights, feeds, puts out and cooks at 
 var yard_mode: bool = false   # a run with a Loom and a Handcart (stations and carts)
 var clock: Array = [1.0e6]
 var said: Dictionary = {}     # peer -> the last notice, for the log
+var cart_refused: Dictionary = {}   # notice -> how often a cart take-down was refused
 var step_at: int = 0          # the run's step: the cart, the crate and the loom come down only in its last third
 var seen: Dictionary = {}     # what the yard runs did, over all seeds: each must have happened, or the run tested nothing
 
@@ -300,7 +301,12 @@ func yard_step(peer: int, rng: RandomNumberGenerator) -> String:
 				items.action(peer, Net.ACT_CHEST_TAKE, slot, id, store.counts[slot], Vector3.ZERO)
 
 		items.action(peer, Net.ACT_CHEST_CLOSE, 0, 0, 0, Vector3.ZERO)
+		said.erase(peer)
 		items.action(peer, Net.ACT_PICKUP, id, 0, 0, Vector3.ZERO)
+
+		if id == cart and items._items.has(id):
+			cart_refused[str(said.get(peer, "no notice"))] = int(cart_refused.get(str(said.get(peer, "no notice")), 0)) + 1   # why a cart stayed, for the summary
+
 		return "p%d empties and takes down %d%s" % [peer, id, " (stands: %s)" % said.get(peer, "") if items._items.has(id) else ""]
 
 	if what == 0:
@@ -707,7 +713,7 @@ func _init() -> void:
 	print("  yard runs did: ", seen)
 
 	for k in ["weave queued", "cloth woven", "cart pulled", "cart pulled loaded", "cart pulled with the crate on", "crate on the cart", "restart with the crate on", "cart taken down", "loom taken down"]:
-		check(int(seen.get(k, 0)) > 0, "the yard runs did this at least once: %s (%d steps)" % [k, int(seen.get(k, 0))])
+		check(int(seen.get(k, 0)) > 0, "the yard runs did this at least once: %s (%d steps)%s" % [k, int(seen.get(k, 0)), " refused: %s" % str(cart_refused) if k == "cart taken down" else ""])
 
 	print("item conservation: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

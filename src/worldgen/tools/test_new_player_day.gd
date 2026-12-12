@@ -128,9 +128,12 @@ func _init() -> void:
 	# Hunt: a rabbit three metres off, a spear jab, a carcass, the knife.
 	var rabbit: int = zoo.spawn("rabbit", 3.0, 0.0)
 	check(rabbit != 0, "a rabbit is about")
-	items._last_strike.erase(1)
-	items.action(1, Net.ACT_STRIKE, slot_of("wooden_spear"), 0, 0, Vector3(1.0, 0.0, 0.0))
-	check(not zoo.animals.has(rabbit), "one spear jab kills the rabbit")
+	for jab in 4:   # a new player's own spear rolls about -50 % quality at Crafting 0 (R-ITEM-CRAFT-QUALITY): a few jabs
+		if zoo.animals.has(rabbit):
+			items._last_strike.erase(1)
+			items.action(1, Net.ACT_STRIKE, slot_of("wooden_spear"), 0, 0, Vector3(1.0, 0.0, 0.0))
+
+	check(not zoo.animals.has(rabbit), "a few spear jabs kill the rabbit")
 	var carcass: int = 0
 
 	for id in items._items:
