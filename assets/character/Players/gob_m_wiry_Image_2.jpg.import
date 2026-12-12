@@ -2,13 +2,13 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cdvppumtk7evp"
+uid="uid://x0fuesrseai1"
 path="res://.godot/imported/gob_m_wiry_Image_2.jpg-27eeaed051ffbcbd6b712b1897c91afc.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "ef98c77b02b7072cd598fb661187795e"
+"md5": "0f5bbb7a7c72284c1eb6d0caaac0bed5"
 }
 
 [deps]
@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/gob_m_wiry_Image_2.jpg-27eeaed051ffbcbd6b712b
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -2,13 +2,13 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://i5opobuy1dnn"
+uid="uid://bl0gv2kro1odi"
 path="res://.godot/imported/gob_f_slight_Image_1.jpg-8f71d5622099adc5744a80dd0e0356bb.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "e9fe6679dfa7237156b131f30a13601e"
+"md5": "5ff7af6b4dcb01fad132598c8cbb811f"
 }
 
 [deps]
@@ -18,7 +18,7 @@ dest_files=["res://.godot/imported/gob_f_slight_Image_1.jpg-8f71d5622099adc5744a
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
