@@ -824,6 +824,7 @@ func _register_builtin_interactables() -> void:
 
 # Dave 2026-10-21: the prompt is only "Press E to gather", and only for what lies in the general direction you look.
 var view_direction: Callable = Callable()   # () -> where the camera looks; unset (tests) counts everything as in view
+var view_origin: Callable = Callable()      # () -> where the camera is; unset (tests): the eyes, 1.6 m over the feet
 const VIEW_COS := 0.35                       # about 70 degrees either side of the view direction
 const VIEW_ALWAYS_M := 0.8                   # and anything this close, whatever way you face
 var _sweep_asked: Dictionary = {}            # world id -> msec a held-E pick was asked for
@@ -2768,7 +2769,74 @@ func lay_down_shoulder() -> void:
 		return
 
 	var here: Vector3 = _player_position.call()
-	net.inventory_action.rpc_id(1, Net.ACT_DROP, -1, 0, 1, here)
+	net.inventory_action.rpc_id(1, Net.ACT_DROP, -1, _aimed_log(table.number_of(shoulder_id)), 1, here)
+
+
+const LOG_AIM_M := 10.0   # how far the reticle picks a log or log pile to lay a log onto (the server refuses past drops.json log_pile.aim_m)
+const LOG_AIM_PAD_M := 0.2   # the reticle may miss a log's outline by this much
+
+
+# The loose log or log pile of `number` the reticle (the centre of the screen) is on, nearest first along the view, out to LOG_AIM_M; 0 for
+# none. A log set down with the reticle on it joins it (Dave 12 Dec 2026, R-RES-LOG-PILES: "all that counts is where my reticle or center of
+# my screen was looking"). Each is a box round its logs in its own frame (logs along x, a pile's run to +z: LogPile).
+func _aimed_log(number: int) -> int:
+	if number <= 0 or not view_direction.is_valid() or not _is_log(number):
+		return 0
+
+	var dir: Vector3 = view_direction.call()
+
+	if dir.length() < 0.01:
+		return 0
+
+	var eye: Vector3 = view_origin.call() if view_origin.is_valid() else _player_position.call() + Vector3(0.0, 1.6, 0.0)
+	var best: int = 0
+	var best_t: float = LOG_AIM_M
+
+	for id in _world:
+		var entry: Dictionary = _world[id]
+
+		if int(entry["state"]) != 0 or int(entry["number"]) != number or not (entry.get("log", false) or entry.get("log_pile", false)):
+			continue
+
+		var at: Vector3 = entry["pos"]
+
+		if Vector2(at.x - eye.x, at.z - eye.z).length() > LOG_AIM_M + 40.0:   # a long run's record lies at its first log
+			continue
+
+		var r: float = LyingLogs.LOG_R * float(entry.get("girth", 1.0))
+		var count: int = int(entry["count"]) if entry.get("log_pile", false) else 1
+		var edges: Vector2 = LogPile.span(count, r)
+		var yaw: float = float(entry["pile_yaw"]) if entry.get("log_pile", false) else float((entry.get("pose", Vector3.ZERO) as Vector3).x)
+		var lo: Vector3 = Vector3(-LyingLogs.LOG_HALF_M, 0.0, edges.x) - Vector3.ONE * LOG_AIM_PAD_M
+		var hi: Vector3 = Vector3(LyingLogs.LOG_HALF_M, LogPile.height(count, r), edges.y) + Vector3.ONE * LOG_AIM_PAD_M
+		var back: Basis = Basis(Vector3.UP, yaw).inverse()
+		var t: float = _ray_box(back * (eye - at), back * dir.normalized(), lo, hi)
+
+		if t >= 0.0 and t < best_t:
+			best_t = t
+			best = int(id)
+
+	return best
+
+
+# Where a ray from `o` along unit `d` first meets the box lo..hi (0 when it starts inside), -1 when it misses.
+static func _ray_box(o: Vector3, d: Vector3, lo: Vector3, hi: Vector3) -> float:
+	var t_in: float = 0.0
+	var t_out: float = 1.0e9
+
+	for k in range(3):
+		if absf(d[k]) < 1.0e-6:
+			if o[k] < lo[k] or o[k] > hi[k]:
+				return -1.0
+
+			continue
+
+		var a: float = (lo[k] - o[k]) / d[k]
+		var b: float = (hi[k] - o[k]) / d[k]
+		t_in = maxf(t_in, minf(a, b))
+		t_out = minf(t_out, maxf(a, b))
+
+	return t_in if t_in <= t_out else -1.0
 
 
 # Walking speed multiplier for the load: 1 when comfortable, easing down past it.
@@ -8589,7 +8657,7 @@ func _drop_selected(whole: bool) -> void:
 	var ground: float = _ground_below.call(here)
 	var at: Vector3 = Vector3(here.x, ground if not is_nan(ground) else here.y - 1.0, here.z)
 	auto_pickup.note_drop(inventory.numbers[_selected], at, Time.get_ticks_msec())   # auto pickup leaves it alone for 15 s
-	net.inventory_action.rpc_id(1, Net.ACT_DROP, _selected, 0, inventory.counts[_selected] if whole else 1, at)
+	net.inventory_action.rpc_id(1, Net.ACT_DROP, _selected, _aimed_log(inventory.numbers[_selected]), inventory.counts[_selected] if whole else 1, at)
 	_selected = -1
 
 
