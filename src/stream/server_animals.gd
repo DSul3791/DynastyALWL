@@ -940,8 +940,11 @@ func target_along(origin: Vector3, dir: Vector3, reach: float, seen_ms: int = -1
 			cone = float(raiders.cfgr().get("hit_cone_dot", cone))
 			spots.append(animals[id]["pos"])
 
+			var since_ms: int = Time.get_ticks_msec() - int(cfg.get("rewind_max_ms", 500)) - 250
+
 			for e in animals[id].get("past", []):
-				spots.append(e[1])
+				if int(e[0]) >= since_ms:   # a raider standing still keeps its old entries: only the last moment's places count
+					spots.append(e[1])
 
 		body += slack
 
