@@ -2051,6 +2051,7 @@ func _welcome_body(info: Dictionary) -> void:
 	items.lie_on_bed = _lie_on_bed
 	items.on_bed = func(): return not _bed_hold.is_empty()
 	items.sit_on_seat = _sit_on_seat
+	items.on_seat = func(): return not _seat.is_empty()
 	items.notice_event = func(text: String):
 		var cue: String = SlotSoundsScript.net_cue(text)
 
@@ -6517,6 +6518,10 @@ var _seat: Dictionary = {}          # while on a seat: {"at": the body position 
 
 
 func _sit_on_seat(seat_pos: Vector3, yaw_deg: float, def: Dictionary) -> void:
+	if def.is_empty():
+		_set_stance(StanceScript.STAND)   # E again while seated: get up in front of the seat (Dave 12 Dec 2026: "stay there until I press E again")
+		return
+
 	if swimming or flying:
 		return
 

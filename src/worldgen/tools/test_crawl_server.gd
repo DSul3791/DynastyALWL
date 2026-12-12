@@ -7,6 +7,7 @@ extends SceneTree
 
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
+const Net := preload("res://src/stream/terrain_net.gd")
 
 var failures: int = 0
 
@@ -81,6 +82,16 @@ func _init() -> void:
 	# Walking off (2 m/s, both by the arrival times and by the client) still stands a lying player up.
 	at = report(items, at, Vector3(0.0, 0.0, 0.4), 200, Vector3(0.0, 0.0, 2.0))
 	check(items.stance_of(1) == 0 and not items.crawling_of(1), "walking off at 2 m/s stands a lying player up")
+
+	# E on a chair or a bed moves the body onto it in one frame: that jump right after choosing the stance is no walk-off (Dave 12 Dec 2026,
+	# live 13174: "I bounce in and then out of the bed. it does the same with a chair"). After STANCE_SETTLE_MS walking off stands them up again.
+	for wanted in [2, 3]:
+		items.action(1, Net.ACT_STANCE, wanted, 0, 0, Vector3.ZERO)
+		at = report(items, at, Vector3(0.0, 0.0, 1.0), 50, Vector3(0.0, 0.0, 20.0))
+		check(items.stance_of(1) == wanted, "the move onto a seat or bed keeps stance %d" % wanted)
+		items._stance_set_msec[1] = Time.get_ticks_msec() - ItemsScript.STANCE_SETTLE_MS - 1
+		at = report(items, at, Vector3(0.0, 0.0, 0.4), 200, Vector3(0.0, 0.0, 2.0))
+		check(items.stance_of(1) == 0, "after the settle time, walking off stands stance %d up" % wanted)
 
 	print("test_crawl_server: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
