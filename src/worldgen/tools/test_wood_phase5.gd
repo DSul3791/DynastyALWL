@@ -349,6 +349,18 @@ func cargo_checks() -> void:
 	items._autoload_into(logs, box(logs), n("log_oak"))
 	check(in_box(logs, "log_oak") == 7 and of_kind_loose("log_oak") >= 2, "Autoload stops at 7 logs and leaves the rest on the ground (%d on, %d left)" % [in_box(logs, "log_oak"), of_kind_loose("log_oak")])
 	clear_pack()
+	empty(logs)
+
+	# Dave 12 Dec 2026: Q with logs on the shoulder and the reticle on a log sleigh puts the logs into it (ACT_DROP a -1, b the sleigh).
+	items.inventory_of(1).add(n("log_oak"), 2)
+	act(Net.ACT_DROP, -1, logs, 1)
+	check(in_box(logs, "log_oak") == 2 and items.shoulder_count(1) == 0 and of_kind_loose("log_oak") == 2, "Q aimed at the Log sleigh puts both shoulder logs into it, none on the ground")
+	box(logs).add(n("log_oak"), 4)
+	items.inventory_of(1).add(n("log_birch"), 2)
+	act(Net.ACT_DROP, -1, logs, 1)
+	check(in_box(logs, "log_birch") == 1 and items.shoulder_count(1) == 1 and str(said.get(1, "")) == "The log sleigh is full: it holds 7.", "with room for one, one goes in and the other stays on the shoulder (%s)" % str(said.get(1, "")))
+	clear_pack()
+	empty(logs)
 
 	var wagon: int = place("small_wagon", 50.0, 30.0)
 	items.report_position(1, Vector3(48.5, 10.0, 30.0))
