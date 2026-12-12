@@ -293,6 +293,12 @@ func yard_step(peer: int, rng: RandomNumberGenerator) -> String:
 		if id == 0:
 			return "p%d nothing to take down" % peer
 
+		if id == cart:   # only its builder takes it down (_may_take_down), with no one on the handle: the run's dice no longer decide whether it ever happens
+			peer = 1
+
+			for holder in items._carts.puller_of.keys():
+				items._carts.release(int(holder), "")
+
 		items.action(peer, Net.ACT_CHEST_OPEN, id, 0, 0, Vector3.ZERO)
 		var store = items._chest_of(peer, id)
 
