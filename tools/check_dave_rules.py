@@ -123,6 +123,8 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-BUILD-BLUEPRINT-AIM": ["test_hammer_aim_site", "test_e_priority", "test_build_stock"],
     "R-INV-E-EATS-ANYWHERE": ["test_pack_click_eat"],
     "R-ITEM-COPPER-TOOLS": ["test_copper_tools", "test_tier_better", "test_tool_ladder"],
+    "R-BUILD-ROOF-COVER-DOWN": ["test_roof_panels", "test_shelter_walk"],
+    "R-FARM-PLANT-NO-LIMIT": ["test_server_items"],
 }
 
 results = []   # (key, ok, what)
@@ -460,6 +462,22 @@ def iron_look():
     check("R-ITEM-IRON-LOOK", '["iron", "iron"]' in src and '["mail", "iron"]' in src and '["steel", "metal"]' in src, "worn iron and mail use the iron look, steel the metal look")
     check("R-ITEM-IRON-LOOK", looks["iron"][2] >= 0.6 and looks["iron"][4] <= 0.4, f"the iron look is matt (roughness {looks['iron'][2]}, metallic {looks['iron'][4]})")
     check("R-ITEM-IRON-LOOK", looks["metal"][4] >= 0.6, f"steel's look is shiny metal (metallic {looks['metal'][4]})")
+
+
+def roof_cover_down():
+    """R-BUILD-ROOF-COVER-DOWN: a roof keeps the rain off everything straight under it, however far down."""
+    src = (ROOT / "src/shared/cover.gd").read_text(encoding="utf-8")
+    floor = float(re.search(r"^const ROOF_FLOOR_Y := (-?[0-9.e]+)", src, re.M).group(1))
+    structures = (ROOT / "data/items/structures.json").read_text(encoding="utf-8")
+    check("R-BUILD-ROOF-COVER-DOWN", floor <= -100000.0 and "ROOF_FLOOR_Y, base.y" in src and '"cover_below_m"' not in structures, f"roof cover reaches all the way down (floor {floor})")
+
+
+def plant_no_limit():
+    """R-FARM-PLANT-NO-LIMIT: no limit on how many plants a player plants; only the item-number ceiling, far above any play."""
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    ceiling = int(re.search(r"^const PLANTED_SLOTS_MAX := (\d+)", src, re.M).group(1))
+    body = src[src.find("func _sapling_refusal"):src.find("func _plant_sapling")]
+    check("R-FARM-PLANT-NO-LIMIT", ceiling >= 4096 and "SAPLINGS_PER_CHUNK" not in body and "Too many young plants" not in src, f"player planting has no cap (item-number ceiling {ceiling} a chunk)")
 
 
 def rocks_at_rest():
@@ -1583,20 +1601,22 @@ def place_free():
 
 
 def tier_wear():
-    """R-BUILD-TIER-WEAR: each tier up lasts longer and is stronger; the bottom tier lasts a real month; rubble of half the materials."""
+    """R-BUILD-TIER-WEAR: every tier lasts the same and each tier up is stronger; a piece lasts about 3 real months in the open and a real year under a roof; rubble of half the materials."""
     tiers = data("data/items/building_wear.json")["tiers"]
     ladder = list(tiers["ladder"].values())
     check("R-BUILD-TIER-WEAR", list(tiers["ladder"]) == ["crude", "rustic", "refined", "sturdy", "superior", "engineered", "fortified"], "the ladder is the seven building tiers in order")
-    check("R-BUILD-TIER-WEAR", all(b["upkeep_weeks"] > a["upkeep_weeks"] and b["hp"] > a["hp"] for a, b in zip(ladder, ladder[1:])), "every tier up lasts longer and has more HP")
+    check("R-BUILD-TIER-WEAR", all(b["upkeep_weeks"] == a["upkeep_weeks"] and b["hp"] > a["hp"] for a, b in zip(ladder, ladder[1:])), "every tier lasts about the same; each tier up has more hit points (Dave 12 Dec 2026)")
     crude_days = ladder[0]["upkeep_weeks"] * tiers["week_game_days"] / (1 - tiers["shows_wear_at"])
-    check("R-BUILD-TIER-WEAR", abs(crude_days - 720) <= 2, f"every building part lasts at least a month of real time, 720 game days at the bottom tier (Dave 9 Dec 2026; {crude_days:.0f})")
-    check("R-BUILD-TIER-WEAR", 0.6 <= tiers["shows_wear_at"] <= 0.9, f"after that week it shows wear ({tiers['shows_wear_at']})")
+    check("R-BUILD-TIER-WEAR", 80 * 24 <= crude_days <= 100 * 24, f"no roof over it, a bottom-tier piece collapses after about 3 real months (Dave 12 Dec 2026; {crude_days / 24:.0f} real days)")
+    check("R-BUILD-TIER-WEAR", 330 * 24 <= crude_days * tiers["shelter_x"] <= 400 * 24, f"under a roof it collapses after about a real year ({crude_days * tiers['shelter_x'] / 24:.0f} real days)")
+    first_wear_days = ladder[0]["upkeep_weeks"] * tiers["week_game_days"] * tiers["shelter_x"] / 24
+    check("R-BUILD-TIER-WEAR", 25 <= first_wear_days <= 35, f"under a roof the first wear shows after about a real month ({first_wear_days:.0f} real days)")
+    items = (ROOT / "src/stream/server_items.gd").read_text()
+    check("R-BUILD-TIER-WEAR", "is in good repair (%d percent" in items and "of %d hit points" in items, "the hammer shows the hit points and the condition percent")
     check("R-BUILD-TIER-WEAR", (1 - tiers["shows_wear_at"]) / (ladder[0]["upkeep_weeks"] * tiers["week_game_days"]) <= 0.02, "walls lose at most 2 points a day (Dave 8 Dec 2026, QA #88)")
     check("R-BUILD-TIER-WEAR", "roof" in tiers.get("skip_piece_kinds", []), "roofs never wear (Dave 8 Dec 2026, QA #88)")
     check("R-BUILD-TIER-WEAR", tiers["rubble_share"] == 0.5, "a collapsed piece leaves half its materials as rubble")
     check("R-BUILD-TIER-WEAR", tiers["shelter_x"] > 1, "under a roof things wear slower")
-    life_days = ladder[-1]["upkeep_weeks"] * tiers["week_game_days"] / (1 - tiers["shows_wear_at"])
-    check("R-BUILD-TIER-WEAR", life_days >= 2 * 365, f"the top tier takes game years to fall apart out in the weather ({life_days:.0f} game days)")
 
 
 def player_styles():
@@ -1648,7 +1668,7 @@ def main():
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
              "R-FLORA-WITNESS-GLOW": witness_glow, "R-PLAYER-CRAWL": stealth, "R-HUNT-DEAD-NAME": dead_names, "R-HUNT-SIGN-SOUND": sign_sound, "R-CORE-PASS-OUT": pass_out,
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
-             "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
+             "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-BUILD-ROOF-COVER-DOWN": roof_cover_down, "R-FARM-PLANT-NO-LIMIT": plant_no_limit, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SKILLS-ATHLETICS": athletics_physical, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-DECONSTRUCT": deconstruct, "R-UI-SCALE": ui_scale, "R-UI-NO-ADMIN-KEYS": no_admin_keys, "R-BUILD-KNIFE-SMALL": knife_small, "R-UI-SCREENSHOTS": screenshots, "R-ITEM-PICKUP-100": pickup_100, "R-CREATURE-DRAGON-TALK": dragon_talk, "R-NPC-CAMP-WAGONS": camp_wagons, "R-FISH-RIVER-NET": river_net, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-FARM-BLUEBERRY": blueberry_bush, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
