@@ -638,14 +638,40 @@ static func _warm_file(path: String) -> void:
 
 	if DisplayServer.get_name() == "headless":
 		_models_here[path] = load(path)
-	elif ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		ResourceLoader.load_threaded_request(path, "", true)
+	elif ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and not _warm_queue.has(path) and path != _warm_loading:
+		_warm_queue.append(path)   # read one at a time once the world is drawn (pump_warm)
 
 
-# Whether an item's model is still being read on the loader thread (the loose warm-up waits for it rather than read it again on the main thread).
+# The warm-up's files wait here and are read one at a time on a loader thread, only after the world's first draw (DynastyBody.queue_open), as
+# the NPC bodies are (dynasty_body.gd). Release 13131 (Lane A, 12 Dec 2026): all of them asked at once as the client started, about 1,000 files
+# with their textures, held every windowed cold join's main thread at frame 5 (16 s with the log flushed, for good without), the main thread
+# reading loader work while it waited.
+static var _warm_queue: Array[String] = []
+static var _warm_loading: String = ""
+
+
+# Every frame (inventory_view.gd): the next queued model file starts once the last one is read; `open` once the world is first drawn.
+static func pump_warm(open: bool) -> void:
+	if not open or DisplayServer.get_name() == "headless":
+		return
+
+	if _warm_loading != "" and ResourceLoader.load_threaded_get_status(_warm_loading) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		return
+
+	_warm_loading = ""
+
+	while not _warm_queue.is_empty():
+		var path: String = _warm_queue.pop_front()
+
+		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE and ResourceLoader.load_threaded_request(path, "", false) == OK:
+			_warm_loading = path
+			return
+
+
+# Whether an item's model is still waiting for its read (queued or on the loader thread): the loose warm-up waits for it rather than read it on the main thread.
 static func model_waiting(item_id: String) -> bool:
 	var path: String = str(entry(item_id).get("model", ""))
-	return path != "" and DisplayServer.get_name() != "headless" and ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS
+	return path != "" and DisplayServer.get_name() != "headless" and (ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS or _warm_queue.has(path) or path == _warm_loading)
 
 
 # A look from one of Dave's own meshes (looks.json "model": a .glb holding one mesh, used as it is): turned by "model_turn" (where the file's x, y and z axes
