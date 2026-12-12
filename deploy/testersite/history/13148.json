@@ -1,5 +1,5 @@
 {
-  "build": 13131,
+  "build": 13148,
   "date": "2026-12-12",
   "new_features": [
     "Deconstruct: right-click a tool, weapon or armour to get its materials back.",
@@ -12,7 +12,7 @@
     "Screenshots: F12 takes three pictures; Shift+F12 takes one with details for a bug report.",
     "Hammer: it now builds all tables, workbenches, furniture and stations.",
     "UI size: Esc > Settings > Display makes every window and the HUD bigger or smaller.",
-    "New looks: every culture has two men, two women and two neutral bodies, and there are 12 new hair styles.",
+    "New looks: more realistic bodies for every culture (two men, two women and two neutral each) and 12 new hair styles.",
     "Gardens: till a garden up to 100 by 100 metres; every fruit and vegetable gives a real harvest."
   ],
   "fixes": [
