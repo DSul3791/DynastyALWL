@@ -623,13 +623,21 @@ static var _models_here: Dictionary = {}   # model path -> its PackedScene, read
 static func warm_models(also: Array = []) -> void:
 	entry("")   # loads looks.json
 
-	for id in _table.keys() + ART_OVERRIDES.keys():
-		if not ModelFiles.is_item_model(str(id)):
-			_warm_file(str(entry(str(id)).get("model", "")))
+	for id in _table.keys() + ART_OVERRIDES.keys():   # looks.json's own model looks (the handsaws); a tool or weapon model loads when it is in the pack (warm_item) or first drawn (Dave 12 Dec 2026: by need)
+		if not ModelFiles.is_item_model(str(id)) and base_entry(str(id)).has("model"):
+			_warm_file(str(base_entry(str(id))["model"]))
 
 	for id in also:
 		if ModelFiles.is_item_model(str(id)):
 			_warm_file(str(entry(str(id)).get("model", "")))
+
+
+# One item's model, queued for reading (inventory_view: an item that comes into the pack or hotbar).
+static func warm_item(item_id: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return   # tests: drawn when first used, as before
+
+	_warm_file(str(entry(item_id).get("model", "")))
 
 
 static func _warm_file(path: String) -> void:

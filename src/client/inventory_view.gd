@@ -2674,6 +2674,9 @@ func _on_slots(bytes: PackedByteArray) -> void:
 			inventory.inst[slot] = insts.get(slot, {}) if inventory.numbers[slot] != 0 else {}
 			_tool_cue(slot, was_number, was_wear, was_broken, was_most)
 
+			if inventory.numbers[slot] != 0 and inventory.numbers[slot] != was_number:
+				BasicLook.warm_item(table.id_of(inventory.numbers[slot]))   # its model is read ahead, one file at a time, before it is taken in hand (by need)
+
 	FrameProbe.stop("inventory: slots and their sounds", t)   # Lane A r4: one slot message took 134 ms with no chest open; named to find which step
 	_after_slots()
 
