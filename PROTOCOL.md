@@ -90,7 +90,7 @@ Kept current by whoever changes the wire: add the row, bump PROTOCOL_VERSION to 
 | Kind | Name | Meaning | Since |
 |---|---|---|---|
 | 0 | ACT_MOVE | a = from slot, b = to slot | 10 |
-| 1 | ACT_DROP | a = slot (-1: lay a log from the shoulder), b = the log or log pile the reticle is on (0 none; a log joins it, R-RES-LOG-PILES), count = how many, at = where it lands | 10 |
+| 1 | ACT_DROP | a = slot (-1: lay a log from the shoulder), b = the log or log pile the reticle is on (0 none; a log joins it, R-RES-LOG-PILES), or with a = -1 a vehicle (the shoulder logs go into its cargo, R-HAUL-SLEIGHS), count = how many, at = where it lands | 10 |
 | 2 | ACT_PICKUP | a = world item id | 10 |
 | 3 | ACT_ADMIN_GIVE | a = item number, count (admin tool; tests only) | 10 |
 | 4 | ACT_CRAFT | a = recipe number (data/items/recipes.json); at.x = the held pack slot + 1 (126; since 24 Nov 2026 a kept tool counts anywhere in the pack, so the slot no longer matters) | 10 |
