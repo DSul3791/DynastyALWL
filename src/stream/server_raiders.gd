@@ -13,6 +13,13 @@ extends RefCounted
 # NEGATIVE band id, so never a wolf pack's) and "raider". Like a pack wolf, the per-animal tick leaves it alone and this brain moves it.
 # It is sent as look number LOOK_NUM, which the client draws from the goblin_raider row (models.json: shorter, greener, dirtier).
 # Pure server code: reads the players, fires, blows and notices through the wolves' wiring, and stealing through the den goblins'.
+#
+# Home dens (Dave 12 Dec 2026, "they show up and run around making noise ... do they have a camp in the day where do they go"; he said yes
+# to the coordinator's proposal): each band lives in a den, a goblin cave mouth (lair_mouths) den_m from the player, or else the highest
+# hillside spot found there. By day they are inside it. At night they walk out from it to their player, and go back with what they took;
+# the loot lies at the den, so a player can track them and take it back. A band killed or routed leaves its den quiet for quiet_s. A
+# player is raided only some nights (raid_chance a check, raid_gap_s between). Dens are kept in memory only (shortcut: a server restart
+# forgets them; loot piles are world items and stay).
 
 const GRAZE := 0
 const HOP := 1
@@ -20,13 +27,14 @@ const FLEE := 2
 const ALERT := 3
 const STALK := 6
 const ATTACK := 7
-const WARN := 10   # the warn pose: voiced, so a jumping, jabbing goblin chatters (creature_sounds goblin_raider)
+const WARN := 10   # the warn pose: jabbing (silent since Dave 12 Dec 2026: "they should just sound like quiet foot steps")
 const SNEAK := 13
 const LOOK_NUM := 80   # animal_view.gd KIND_OF_SPECIES 80: goblin_raider (54-79 are the fantasy creatures' numbers, PR #2337)
 
 var host                          # ServerAnimals
 var on_raid: Callable             # (band centre Vector3, target peer) when a band breaks cover and raids: how NPCs react (the skill trainers' thread wires it; may be unset)
-var bands: Dictionary = {}        # band id (negative) -> {id, ids, target peer, phase, timer, kills, lunge_t, steal_t, hop_t, angle}
+var bands: Dictionary = {}        # band id (negative) -> {id, ids, target peer, phase, timer, kills, lunge_t, steal_t, hop_t, angle, den key}
+var dens: Dictionary = {}         # den key ("x,z" of a cave mouth, as ServerAnimals' lair keys, or "hill:x,z") -> {pos, quiet_until (_clock), band}
 var _next: int = -1
 var _check_acc: float = 0.0
 var _clock: float = 0.0
@@ -92,19 +100,128 @@ func _maybe_band(infos: Array) -> void:
 		if host.rng.randf() >= float(r.get("raid_chance", 0.15)):   # luck-exempt: whether a band comes tonight, not a player outcome
 			continue
 
-		var span: Array = r.get("spawn_m", [110.0, 160.0])
-		var d: float = host.rng.randf_range(float(span[0]), float(span[1]))   # luck-exempt: where a band comes from
+		var key: String = den_for(info["pos"])
 
-		for _try in 8:
-			var ang: float = host.rng.randf() * TAU   # luck-exempt
-			var at: Vector3 = info["pos"] + Vector3(cos(ang), 0.0, sin(ang)) * d
+		if key == "":
+			continue
 
-			if host.no_spawn_at(at.x, at.z) or lit(at, infos) or host.in_any_view(at, "goblin", feet):
+		var at: Vector3 = dens[key]["pos"]
+
+		if lit(at, infos) or host.in_any_view(at, "goblin", feet):
+			continue   # someone is at the den or watching it: not tonight from there
+
+		if spawn_band(at.x, at.z, peer, 0, key) != 0:
+			_last_raid[peer] = _clock
+			return
+
+
+# The den a band comes out of for a player at `p`: a free den already known den_m from them, else the nearest free goblin cave mouth there
+# (no wild goblin group within den_claim_m), else a new one on the highest of a few hillside spots. "" when every one there is quiet.
+func den_for(p: Vector3) -> String:
+	var r: Dictionary = cfgr()
+	var span: Array = r.get("den_m", [180.0, 280.0])
+	var best: String = ""
+	var best_d: float = INF
+	var quiet_near: bool = false
+
+	for key in dens:
+		var d: float = _flat(dens[key]["pos"], p)
+
+		if d < float(span[0]) or d > float(span[1]):
+			continue
+
+		if not _den_free(key):
+			quiet_near = true
+			continue
+
+		if d < best_d:
+			best_d = d
+			best = key
+
+	if best != "":
+		return best
+
+	if host.lair_mouths.is_valid():
+		for mouth in host.lair_mouths.call(p.x, p.z):
+			var m: Vector2 = mouth
+			var key: String = "%d,%d" % [int(m.x), int(m.y)]
+			var d: float = Vector2(m.x - p.x, m.y - p.z).length()
+
+			if d < float(span[0]) or d > float(span[1]) or dens.has(key) or host.no_spawn_at(m.x, m.y) or _wild_goblins_at(m, float(r.get("den_claim_m", 40.0))):
 				continue
 
-			if spawn_band(at.x, at.z, peer) != 0:
-				_last_raid[peer] = _clock
-				return
+			if d < best_d:
+				best_d = d
+				best = key
+
+		if best != "":
+			var mp: PackedStringArray = best.split(",")
+			_add_den(best, Vector3(float(mp[0]), _ground(float(mp[0]), float(mp[1])), float(mp[1])))
+			return best
+
+	if quiet_near:
+		return ""   # its den is quiet after a band was beaten: no new den takes its place at once
+
+	# No cave there: the highest of a few hillside spots, out of the way.
+	var top: Vector3 = Vector3.INF
+
+	for _try in 12:
+		var ang: float = host.rng.randf() * TAU   # luck-exempt: where a den is
+		var d: float = host.rng.randf_range(float(span[0]), float(span[1]))   # luck-exempt: how far out a den is
+		var at: Vector3 = p + Vector3(cos(ang), 0.0, sin(ang)) * d
+		at.y = _ground(at.x, at.z)
+
+		if is_nan(at.y) or host.no_spawn_at(at.x, at.z) or (host.blocked.is_valid() and bool(host.blocked.call(at.x, at.z))):
+			continue
+
+		if top == Vector3.INF or at.y > top.y:
+			top = at
+
+	if top == Vector3.INF:
+		return ""
+
+	var hill: String = "hill:%d,%d" % [int(top.x), int(top.z)]
+	_add_den(hill, top)
+	return hill
+
+
+func _add_den(key: String, at: Vector3) -> void:
+	if dens.size() >= 64:   # a long-running server: forget the oldest den that is neither quiet nor in use
+		for old in dens.keys():
+			if _den_free(old):
+				dens.erase(old)
+				break
+
+	dens[key] = {"pos": at, "quiet_until": -1.0, "band": 0}
+
+
+func _den_free(key: String) -> bool:
+	var den: Dictionary = dens[key]
+	return _clock >= float(den["quiet_until"]) and not bands.has(int(den["band"]))
+
+
+# A cave mouth a raider den holds (ServerAnimals' lair key "x,z"): no wild goblin group is made there while a band is out of it or it is
+# quiet after a beaten band. A free den gives the mouth back, so a wild group can come back to it.
+func holds(key: String) -> bool:
+	return dens.has(key) and not _den_free(key)
+
+
+func _wild_goblins_at(m: Vector2, claim_m: float) -> bool:
+	for id in host.animals:
+		var o: Dictionary = host.animals[id]
+
+		if str(o["sp"]) == "goblin" and not o.has("raider") and (str(o.get("lair", "")) == "%d,%d" % [int(m.x), int(m.y)] or Vector2(o["pos"].x - m.x, o["pos"].z - m.y).length() <= claim_m):   # its group, even out ranging
+			return true
+
+	return false
+
+
+func _ground(x: float, z: float) -> float:
+	return float(host.ground_height.call(x, z)) if host.ground_height.is_valid() else 0.0
+
+
+func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
 func _band_near(p: Vector3, m: float) -> bool:
@@ -116,15 +233,21 @@ func _band_near(p: Vector3, m: float) -> bool:
 	return false
 
 
-# Admin and tests too: a band at (x, z) creeping on player `target`. Returns the band id (negative) or 0.
-func spawn_band(x: float, z: float, target: int, count: int = 0) -> int:
+# Admin and tests too: a band at (x, z) coming for player `target`, out of den `den_key` (none: (x, z) becomes its den). Returns the band id (negative) or 0.
+func spawn_band(x: float, z: float, target: int, count: int = 0, den_key: String = "") -> int:
 	var r: Dictionary = cfgr()
+
+	if den_key == "" or not dens.has(den_key):
+		den_key = "at:%d,%d" % [int(x), int(z)]
+		_add_den(den_key, Vector3(x, _ground(x, z), z))
+
 	var span: Array = r.get("band_size", [3, 7])
 	var n: int = count if count > 0 else host.rng.randi_range(int(span[0]), int(span[1]))   # luck-exempt: how many in a band
 	var bid: int = _next
 	_next -= 1
-	var band: Dictionary = {"id": bid, "ids": [], "target": target, "phase": "creep", "timer": float(r.get("creep_s", 240.0)), "kills": 0,
-		"lunge_t": 0.0, "steal_t": 0.0, "hop_t": 0.0, "angle": host.rng.randf() * TAU}   # luck-exempt: which side they circle from
+	var band: Dictionary = {"id": bid, "ids": [], "target": target, "phase": "out", "timer": float(r.get("out_s", 600.0)), "kills": 0,
+		"lunge_t": 0.0, "steal_t": 0.0, "hop_t": 0.0, "angle": host.rng.randf() * TAU, "den": den_key}   # luck-exempt: which side they circle from
+	var den_at: Vector3 = dens[den_key]["pos"]
 
 	for k in n:
 		var ang: float = TAU * float(k) / float(n)
@@ -138,20 +261,23 @@ func spawn_band(x: float, z: float, target: int, count: int = 0) -> int:
 		a["raider"] = true
 		a["num"] = LOOK_NUM
 		a["hp"] = float(r.get("health", 18.0))
-		a["state"] = SNEAK   # its "den" (spawn) is only where the band came in: what it carries off ends up there (stash, _maybe_gone)
+		a["state"] = SNEAK
+		a["den"] = den_at    # what it carries off ends up there (ServerGoblins.stash, _maybe_gone)
+		a["home"] = den_at
 		band["ids"].append(id)
 
 	if band["ids"].is_empty():
 		return 0
 
 	bands[bid] = band
+	dens[den_key]["band"] = bid
 	print("raiders: a band of %d roving goblins at %.0f,%.0f for player %d" % [band["ids"].size(), x, z, target])
 	return bid
 
 
 # --- hits ---
 
-# A hurt band goblin hisses and flees screaming into the night (the client hears its flight, creature_sounds goblin_raider "flee");
+# A hurt band goblin flees into the night (silently: Dave 12 Dec 2026, footsteps only);
 # it is out of the band for good. What it carried it dropped already (ServerAnimals.damage).
 func on_hit(a: Dictionary) -> void:
 	a["fleeing"] = true
@@ -174,10 +300,19 @@ func on_death(_id: int, a: Dictionary) -> void:
 
 func _rout(band: Dictionary) -> void:
 	band["phase"] = "rout"
+	_quiet(band)
 
 	for m in _members(band):
 		m["fleeing"] = true
 		m["state"] = FLEE
+
+
+# A beaten band's den stays quiet for quiet_s (Dave 12 Dec 2026: kill a band, and that den stays quiet for some nights).
+func _quiet(band: Dictionary) -> void:
+	var key: String = str(band.get("den", ""))
+
+	if dens.has(key):
+		dens[key]["quiet_until"] = _clock + float(cfgr().get("quiet_s", 10800.0))
 
 
 # --- the band brain ---
@@ -215,6 +350,9 @@ func _think(band: Dictionary, dt: float, infos: Array) -> void:
 	band["ids"] = members.map(func(m): return int(m["id"]))
 
 	if members.is_empty():
+		if band["phase"] != "leave" or int(band["kills"]) > 0:
+			_quiet(band)   # all killed or run off hurt (a band that only went home is not beaten)
+
 		bands.erase(band["id"])
 		return
 
@@ -226,6 +364,10 @@ func _think(band: Dictionary, dt: float, infos: Array) -> void:
 
 	if band["phase"] != "rout" and (info.is_empty() or not night() or float(band["timer"]) <= 0.0):
 		band["phase"] = "leave"
+
+	# On the way out from the den: a quiet walk until creep_m from the player, then the creep.
+	if band["phase"] == "out" and not info.is_empty() and _flat(_centre(members), info["pos"]) <= float(r.get("creep_m", 70.0)):
+		_set_phase(band, "creep", float(r.get("creep_s", 240.0)))
 
 	var p: Vector3 = info["pos"] if not info.is_empty() else members[0]["pos"]
 	var active: Array = members.filter(func(m): return not bool(m.get("fleeing", false)))
@@ -247,8 +389,9 @@ func _think(band: Dictionary, dt: float, infos: Array) -> void:
 	band["hop_t"] = float(band["hop_t"]) - dt
 
 	if float(band["hop_t"]) <= 0.0:
-		band["hop_t"] = host.rng.randf_range(0.6, 1.4)   # luck-exempt: when they jump about
-		band["angle"] = float(band["angle"]) + host.rng.randf_range(-0.9, 0.9)   # luck-exempt
+		band["hop_t"] = host.rng.randf_range(1.5, 3.0)   # luck-exempt: when the ring drifts (slow, so every screen draws them where the server has them)
+		var turn: float = float(r.get("drift_rad", 0.35))
+		band["angle"] = float(band["angle"]) + host.rng.randf_range(-turn, turn)   # luck-exempt: which way the ring drifts
 
 	_steal(band, active, p, dt, infos)
 
@@ -257,6 +400,8 @@ func _think(band: Dictionary, dt: float, infos: Array) -> void:
 
 		if bool(m.get("fleeing", false)) or band["phase"] in ["leave", "rout"]:
 			m.erase("steal_at")
+			m.erase("lunge")
+			m.erase("linger")
 			_flee(m, p, dt, infos, feet)
 			host.wolves.pace(m, now_ms)
 			continue
@@ -266,6 +411,9 @@ func _think(band: Dictionary, dt: float, infos: Array) -> void:
 			continue
 
 		match str(band["phase"]):
+			"out":
+				m["state"] = SNEAK   # a quiet walk in a little herd
+				_walk(m, _ring(band, k, members.size(), p, float(r.get("creep_m", 70.0)) * 0.5), float(r.get("travel_mps", 2.5)), dt, infos)
 			"creep":
 				m["state"] = SNEAK   # silent: the creep pose has no call
 				_walk(m, _ring(band, k, members.size(), p, float(r.get("hold_m", 8.0))), float(r.get("sneak_mps", 1.4)), dt, infos)
@@ -275,7 +423,7 @@ func _think(band: Dictionary, dt: float, infos: Array) -> void:
 				m["state"] = STALK
 				_walk(m, _ring(band, k, members.size(), p, float(r.get("skulk_m", 18.0))), float(r.get("run_mps", 4.5)), dt, infos)
 			"jeer":
-				m["state"] = WARN if (k + int(_clock * 2.0)) % 3 == 0 else STALK   # hopping, jabbing, chattering at the light's edge
+				m["state"] = WARN if (k + int(_clock * 2.0)) % 3 == 0 else STALK   # jabbing at the light's edge
 				_walk(m, _ring(band, k, members.size(), p, _light_edge(p)), float(r.get("run_mps", 4.5)), dt, infos)
 
 		host.wolves.pace(m, now_ms)
@@ -307,6 +455,19 @@ func _raid_step(band: Dictionary, m: Dictionary, k: int, n: int, info: Dictionar
 		m["lunge"] = true
 		band["lunge_t"] = float(r.get("lunge_every_s", 1.6))
 
+	# After its blow it stands in close a moment, face to face (Dave 12 Dec 2026: only every 4th swing hit them; a goblin in reach only for
+	# the instant of its blow was drawn there on the player's screen after the server had it springing back), then goes back to its place.
+	if float(m.get("linger", 0.0)) > 0.0:
+		m["linger"] = float(m["linger"]) - dt
+		m["state"] = STALK
+		m["moving"] = false
+		m["heading"] = atan2(p.z - m["pos"].z, p.x - m["pos"].x)
+
+		if float(m["linger"]) <= 0.0:
+			m.erase("linger")
+			m.erase("lunge")
+		return
+
 	if bool(m.get("lunge", false)):
 		m["state"] = ATTACK
 		_walk(m, p, float(r.get("run_mps", 4.5)) * 1.2, dt, infos)
@@ -316,7 +477,7 @@ func _raid_step(band: Dictionary, m: Dictionary, k: int, n: int, info: Dictionar
 		if gap > float(r.get("strike_m", 14.0)):
 			m.erase("lunge")   # the player ran off: back to its place, another takes a turn
 		elif gap <= float(r.get("reach_m", 1.6)) and not host.blow_blocked(m["pos"], p):
-			m.erase("lunge")
+			m["linger"] = float(r.get("linger_s", 1.2))
 
 			if host.wolves.hurt_player.is_valid():
 				var said: String = str(host.wolves.hurt_player.call(int(band["target"]), float(r.get("damage", 5.0)), false, "goblins", m["pos"]))
@@ -325,7 +486,7 @@ func _raid_step(band: Dictionary, m: Dictionary, k: int, n: int, info: Dictionar
 					band["phase"] = "leave"   # they have had their fun: off into the night with what they took
 		return
 
-	m["state"] = WARN if (k + int(_clock * 2.0)) % 2 == 0 else STALK   # jumping about, chattering: the noise of a raid
+	m["state"] = WARN if (k + int(_clock * 2.0)) % 2 == 0 else STALK   # circling and jabbing, in silence
 	_walk(m, _ring(band, k, n, p, float(r.get("ring_m", 4.0))), float(r.get("run_mps", 4.5)), dt, infos)
 
 
@@ -373,24 +534,36 @@ func _step_steal(m: Dictionary, dt: float, infos: Array) -> bool:
 	return true
 
 
-# Run away from `from`, out of the light, screaming (state FLEE: the client's goblin_raider flight call).
+# Off home to the den: first away from `from` (the player) until clear_m off, then straight for the den. A hurt one or a routed band
+# runs (state FLEE); a band that only leaves walks off quietly.
 func _flee(m: Dictionary, from: Vector3, dt: float, infos: Array, feet: Array) -> void:
+	var r: Dictionary = cfgr()
+	var den: Vector3 = m.get("den", m["pos"])
 	var away: Vector2 = Vector2(m["pos"].x - from.x, m["pos"].z - from.z)
-	away = away.normalized() if away.length() > 0.1 else Vector2.RIGHT
-	m["state"] = FLEE if bool(m.get("fleeing", false)) else HOP   # a band that only leaves walks off quietly
-	var speed: float = float(cfgr().get("flee_mps", 6.0)) if bool(m.get("fleeing", false)) else float(cfgr().get("run_mps", 4.5))
-	_walk(m, m["pos"] + Vector3(away.x, 0.0, away.y) * 20.0, speed, dt, infos)
+	var goal: Vector3 = den
+
+	if away.length() < float(r.get("clear_m", 25.0)):
+		away = away.normalized() if away.length() > 0.1 else Vector2.RIGHT
+		goal = m["pos"] + Vector3(away.x, 0.0, away.y) * 20.0
+
+	m["state"] = FLEE if bool(m.get("fleeing", false)) else HOP
+	var speed: float = float(r.get("flee_mps", 6.0)) if bool(m.get("fleeing", false)) else float(r.get("run_mps", 4.5))
+	_walk(m, goal, speed, dt, infos)
 	_maybe_gone(m, feet)
 
 
-# Out of every player's sight and gone_m from the nearest, a band goblin is gone (what it carried goes on a pile where the band came in).
+# Home: at its den, or out of every player's sight and gone_m from the nearest (it goes on to the den unseen). What it carried goes on
+# the den's pile (ServerGoblins.stash, at its "den"), where a player who tracks the band can take it back.
 func _maybe_gone(m: Dictionary, feet: Array) -> void:
-	for q in feet:
-		if Vector2(q.x - m["pos"].x, q.z - m["pos"].z).length() < float(cfgr().get("gone_m", 45.0)):
-			return
+	var home: bool = _flat(m["pos"], m.get("den", Vector3.INF)) <= float(cfgr().get("home_m", 3.0))
 
-	if host.in_any_view(m["pos"], "goblin", feet):
-		return
+	if not home:
+		for q in feet:
+			if Vector2(q.x - m["pos"].x, q.z - m["pos"].z).length() < float(cfgr().get("gone_m", 120.0)):
+				return
+
+		if host.in_any_view(m["pos"], "goblin", feet):
+			return
 
 	if m.has("loot") and host.goblins != null:
 		host.goblins.stash(m)

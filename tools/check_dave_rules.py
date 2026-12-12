@@ -18,6 +18,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-SOUND-SOFT-STEPS": ["test_slot_sounds"],
     "R-BUILD-FIREPLACE-FIRE": ["test_lit_fixture"],
     "R-ANIMAL-BEAR": ["test_bear_threat"],
+    "R-ANIMAL-GOBLIN-RAIDERS": ["test_goblin_raiders"],
     "R-ANIMAL-BEAR-SPEED": ["test_bear_threat", "test_flee_lope"],
     "R-ANIMAL-FIRE": ["test_big_game", "test_wolf_pups"],
     "R-ANIMAL-HOB-HORSES": ["test_hob_wagon"],
