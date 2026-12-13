@@ -148,7 +148,22 @@
 		"rapier_strike_move": {
 			"skill": "strike",
 			"effect": "damage",
-			"note": "TODO item 5 (13 Dec 2026): a landed rapier blow also trains the Strike move (server_items.gd TECHNIQUE_OF). Strike is open from 1 (R-SKILLS-OPEN). Parry and Sweep have no action yet."
+			"note": "TODO item 5 (13 Dec 2026): a landed rapier blow also trains the Strike move (server_items.gd TECHNIQUE_OF). Strike is open from 1 (R-SKILLS-OPEN)."
+		},
+		"rapier_sweep_move": {
+			"skill": "sweep",
+			"effect": "damage",
+			"note": "TODO item 5 (13 Dec 2026): right click with a rapier sweeps the front arc (server_items.gd _sweep, SWEEP_OF); each sweep that lands trains Sweep."
+		},
+		"rapier_master_move": {
+			"skill": "rapier_master",
+			"effect": "damage",
+			"note": "TODO item 5 (13 Dec 2026): each landed rapier strike, sweep and parry also trains Rapier master moves (server_items.gd)."
+		},
+		"rapier_parry_move": {
+			"skill": "parry",
+			"effect": "damage",
+			"note": "TODO item 5 (13 Dec 2026): B held with a rapier and no shield parries a blow from the front (server_items.gd _parry_share); each parried blow trains Parry and Parry turns aside more."
 		},
 		"strike_knife": {
 			"skill": "knives",
@@ -495,6 +510,9 @@
 		},
 		"parry": {
 			"name": "Parry",
+			"about": "Turning a blow aside with the rapier.",
+			"raise": "Hold B with a rapier in hand (no shield) as a blow comes from the front.",
+			"helps": "A raised rapier turns aside more of each blow. Counts toward the Rapier master moves.",
 			"parents": {
 				"rapier": 1.0
 			},
@@ -503,14 +521,7 @@
 				"perception": 0.4
 			},
 			"max_factor": 1.5,
-			"order": 1,
-			"needs": [
-				{
-					"skill": "rapier",
-					"value": 15
-				}
-			],
-			"placeholder": true
+			"order": 1
 		},
 		"strike": {
 			"name": "Strike",
@@ -529,6 +540,9 @@
 		},
 		"sweep": {
 			"name": "Sweep",
+			"about": "The rapier's wide cut across the front.",
+			"raise": "Right click with a rapier to sweep the animals in front.",
+			"helps": "Sweeps hit harder. Counts toward the Rapier master moves.",
 			"parents": {
 				"rapier": 1.0
 			},
@@ -537,17 +551,13 @@
 				"perception": 0.4
 			},
 			"max_factor": 1.5,
-			"order": 3,
-			"needs": [
-				{
-					"skill": "rapier",
-					"value": 15
-				}
-			],
-			"placeholder": true
+			"order": 3
 		},
 		"rapier_master": {
 			"name": "Rapier master moves",
+			"about": "The rapier's master moves: parry, strike and sweep together.",
+			"raise": "Parry, strike and sweep with a rapier.",
+			"helps": "Grows with your Parry, Strike and Sweep.",
 			"parents": {
 				"rapier": 1.0
 			},
@@ -556,22 +566,7 @@
 				"perception": 0.5
 			},
 			"max_factor": 1.5,
-			"order": 4,
-			"needs": [
-				{
-					"skill": "parry",
-					"value": 65
-				},
-				{
-					"skill": "strike",
-					"value": 65
-				},
-				{
-					"skill": "sweep",
-					"value": 65
-				}
-			],
-			"placeholder": true
+			"order": 4
 		},
 		"hunting": {
 			"name": "Hunting",

@@ -127,6 +127,36 @@ func _init() -> void:
 	items.action(1, Net.ACT_STRIKE, -1, 0, 0, Vector3(0.0, 0.0, 1.0))
 	check(punched.size() == 1, "punches keep bare_hand's pace (recover_ms)")
 
+	# Sweep and parry (TODO item 5, 13 Dec 2026): right click with a sword sweeps the front arc, each animal once; B with a sword and no shield
+	# parries a blow from the front. With a rapier they train Sweep, Parry and Rapier master moves.
+	var rapier: int = items.table.number_of("steel_rapier")
+	items.action(1, Net.ACT_ADMIN_GIVE, rapier, 0, 1, Vector3.ZERO)
+	var rapier_slot: int = items.inventory_of(1).numbers.find(rapier)
+	var swept: Array = []
+	items.sweep_hit = func(_peer, _origin, ways, reach, amount) -> Array:
+		swept.append([(ways as Array).size(), reach, amount])
+		return [Vector3(10.0, 1.0, 12.0), Vector3(11.0, 1.0, 12.0)]
+	sent.clear()
+	items._last_strike.clear()
+	items._last_practice.clear()
+	items.action(1, Net.ACT_SWEEP, rapier_slot, 0, 0, Vector3(0.0, 0.0, 1.0))
+	check(swept.size() == 1 and int(swept[0][0]) == ItemsScript.SWEEP_RAYS and sent.size() == 2, "a rapier sweep goes out in its rays and numbers each animal struck (%s, %s)" % [str(swept), str(sent)])
+	check(records.has("sweep") and records.has("rapier_master"), "a rapier sweep trains Sweep and Rapier master moves (%s)" % str(records.keys()))
+	items.action(1, Net.ACT_SWEEP, rapier_slot, 0, 0, Vector3(0.0, 0.0, 1.0))
+	check(swept.size() == 1, "a second sweep inside the recover does nothing")
+	items._last_strike.clear()
+	items.action(1, Net.ACT_SWEEP, slot, 0, 0, Vector3(0.0, 0.0, 1.0))
+	check(swept.size() == 1, "a spear does not sweep")
+	items.yaw_of = func(_p): return PI   # facing +Z
+	items.report_held(1, rapier, 0, ItemsScript.HAND_SHIELD_UP)
+	items._last_practice.clear()
+	var front: float = items._parry_share(1, Vector3(10.0, 0.0, 12.0))
+	check(front >= ItemsScript.PARRY_SHARE - 0.001 and front <= ItemsScript.PARRY_MAX and records.has("parry"), "B with a rapier parries a blow from the front and trains Parry (%.2f, %s)" % [front, str(records.keys())])
+	check(items._parry_share(1, Vector3(10.0, 0.0, 8.0)) == 0.0, "a blow from behind is not parried")
+	items.report_held(1, rapier, 0, 0)
+	check(items._parry_share(1, Vector3(10.0, 0.0, 12.0)) == 0.0, "no parry without B held")
+	items.report_held(1, 0, 0, 0)
+
 	# Archery and Cooking (R-SKILLS, Dave 5 Dec 2026): both open at 1 and trained by their own actions; Cooking quickens a dish at a heat station.
 	items._last_practice.clear()
 	check(items.practice(1, "shoot") > 0.0 and records.has("archery") and items.practice(1, "cook") > 0.0 and records.has("cooking"), "an arrow's hit trains Archery and a cook trains Cooking, from 1")

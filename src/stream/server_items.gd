@@ -356,6 +356,7 @@ var shot_seen: Dictionary = {}      # peer -> [seen ms, present ms] from ACT_SEE
 var animal_alarm: Callable           # (point, radius): a loud noise (a shot) startles animals near it (set by the server)
 var strike_seen: Dictionary = {}    # peer -> [server ms its screen showed the animals at, the same for a committed charge] of its last blow (protocol 155; hit_animal reads it)
 var hit_animal: Callable            # (peer, origin, direction, reach, damage) -> {"at": the point struck} or {} (tests may answer a bool): set by the server, hits the animal in front
+var sweep_hit: Callable             # (peer, origin, directions Array, reach, damage) -> Array of the points struck, each animal at most once (set by the server; TODO item 5 sweep)
 var bind_animal: Callable           # (peer, origin, direction, reach) -> bool: a strike with Rope or Twine in hand ties the bandit in front who gave up (BANDIT_CAMPS.md stage 5); true uses one
 const BIND_ITEMS := ["rope", "twine"]
 var _last_strike: Dictionary = {}
@@ -1954,6 +1955,9 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 	elif kind == Net.ACT_STRIKE:
 		strike_seen[peer] = [b, count]   # protocol 155: when its screen showed the animals (0 from a client that sends none: judged now)
 		_strike(peer, inv, a, at)
+	elif kind == Net.ACT_SWEEP:
+		strike_seen[peer] = [b, count]
+		_sweep(peer, inv, a, at)
 	elif kind == Net.ACT_CRAFT:
 		if (not admin_ok.is_valid() or admin_ok.call(peer)) and _hand_tool_ok(peer, inv, recipes.recipe(a), int(at.x) - 1):   # the instant craft (test keys; admin only, split A5: no station, no time) keeps the tool rule too
 			recipes.craft(a, inv)
@@ -4460,6 +4464,7 @@ func _strike(peer: int, inv, slot: int, direction: Vector3) -> void:
 
 		if TECHNIQUE_OF.has(skill_action):
 			practice(peer, str(TECHNIQUE_OF[skill_action]))   # the weapon's own move (Rapier -> Strike), toward the master moves
+			practice(peer, "rapier_master_move")
 	else:
 		_note_work(peer, str(entry.get("tool_class", "")))   # a jab at nothing tires as much as one that lands (BUG-001)
 
@@ -4498,9 +4503,103 @@ func skill_effect_mult(peer: int, action_name: String) -> float:
 	return skill_factor(peer, action_name) / maxf(SkillWeb.factor(_skills_cfg, skill, 1.0, attributes_of(peer)), 0.01)
 
 
-# A landed blow's weapon action -> the skills.json move it also trains (TODO item 5, 13 Dec 2026). Only Strike has an action: no parry or sweep
-# exists yet, and Rapier master moves wait for them.
+# A landed blow's weapon action -> the skills.json move it also trains (TODO item 5, 13 Dec 2026): a rapier's blow trains Strike, its sweep
+# Sweep (SWEEP_OF) and its parry Parry (_parry_share); the three train Rapier master moves through their parent.
 const TECHNIQUE_OF := {"strike_rapier": "rapier_strike_move"}
+const SWEEP_OF := {"strike_rapier": "rapier_sweep_move"}
+
+# The sweep (TODO item 5, coordinator for Dave 13 Dec 2026: right click with a sword): one wide swing across the front arc, SWEEP_ARC_DEG wide in
+# SWEEP_RAYS rays, at every animal in reach, each struck once for SWEEP_SHARE of a blow; one every SWEEP_RECOVER_MS (and not inside a blow's
+# recover). Numbers are the thread's picks.
+const SWEEP_ARC_DEG := 120.0
+const SWEEP_RAYS := 5
+const SWEEP_SHARE := 0.7
+const SWEEP_RECOVER_MS := 1500
+
+
+func _sweep(peer: int, inv, slot: int, direction: Vector3) -> void:
+	if slot < 0 or slot >= inv.slot_count or inv.numbers[slot] == 0 or _hands_full(inv) or not _peer_pos.has(peer) or direction.length() < 0.1 or _is_broken(inv, slot):
+		return
+
+	var entry: Dictionary = table.entry(table.id_of(inv.numbers[slot]))
+
+	if str(entry.get("weapon_class", "")) != "sword" or not (sweep_hit.is_valid() or hit_animal.is_valid()):
+		return
+
+	var now: int = Time.get_ticks_msec()
+
+	if now - int(_last_strike.get(peer, -100000)) < maxf(float(entry.get("recover_ms", STRIKE_COOLDOWN_MS)), float(SWEEP_RECOVER_MS)):
+		return
+
+	_last_strike[peer] = now
+	var eye: Vector3 = strike_origin(peer, now) + Vector3(0.0, 1.4, 0.0)
+	var skill_action: String = _blow_action(table.id_of(inv.numbers[slot]), entry)
+	var move: String = str(SWEEP_OF.get(skill_action, ""))
+	var damage: float = float(weapon_blow(entry, inv.inst[slot])["damage"]) * SWEEP_SHARE * skill_effect_mult(peer, skill_action) * (skill_effect_mult(peer, move) if move != "" else 1.0)
+	var reach: float = float(MeleeRules.blow(entry, _melee_cfg, SmithingRules.sharpness(entry, inv.inst[slot]))["reach_m"])
+	var ways: Array = []
+
+	for i in SWEEP_RAYS:
+		var turn: float = deg_to_rad(SWEEP_ARC_DEG) * (float(i) / float(SWEEP_RAYS - 1) - 0.5)
+		ways.append(direction.normalized().rotated(Vector3.UP, turn))
+
+	var points: Array = []
+
+	if sweep_hit.is_valid():
+		points = sweep_hit.call(peer, eye, ways, reach, damage)
+	else:
+		var answer: Variant = hit_animal.call(peer, eye, direction, reach, damage)   # a test hook without the sweep: the animal straight ahead
+		var hit: bool = not (answer as Dictionary).is_empty() if answer is Dictionary else bool(answer)
+
+		if hit:
+			points.append((answer as Dictionary).get("at", eye + direction.normalized()) if answer is Dictionary else eye + direction.normalized())
+
+	if points.is_empty():
+		_note_work(peer, str(entry.get("tool_class", "")))
+		return
+
+	for at in points:
+		hit_number(peer, (at as Vector3) + Vector3(0.0, 0.3, 0.0), damage)
+
+	_wear_slot(peer, inv, slot, "strike")
+	practice(peer, skill_action)
+
+	if move != "":
+		practice(peer, move)   # a rapier's sweep trains Sweep
+		practice(peer, "rapier_master_move")
+
+
+# Parry (TODO item 5, coordinator for Dave 13 Dec 2026: B held with a sword in the right hand and no shield): the client's raised flag
+# (HAND_SHIELD_UP) with a sword in hand and no shield raised turns aside PARRY_SHARE of a blow from the front arc (protection.json
+# shield_arc_deg), more with a rapier as Parry grows (to PARRY_MAX); a rapier's parry trains Parry. Numbers are the thread's picks.
+const PARRY_SHARE := 0.4
+const PARRY_MAX := 0.8
+
+
+func _parry_share(peer: int, from: Vector3) -> float:
+	if (hand_flags(peer) & HAND_SHIELD_UP) == 0 or _raised_shield_slot(peer) >= 0 or not from.is_finite() or not yaw_of.is_valid():
+		return 0.0
+
+	var number: int = held_number(peer)
+	var entry: Dictionary = table.entry(table.id_of(number)) if number > 0 else {}
+	var pos: Variant = position_of(peer)
+
+	if str(entry.get("weapon_class", "")) != "sword" or pos == null:
+		return 0.0
+
+	var to: Vector2 = Vector2(from.x - (pos as Vector3).x, from.z - (pos as Vector3).z)
+	var yaw: float = float(yaw_of.call(peer))
+	var facing: Vector2 = Vector2(-sin(yaw), -cos(yaw))
+
+	if to.length() >= 0.05 and absf(facing.angle_to(to)) > deg_to_rad(float(_protection_cfg.get("shield_arc_deg", 120.0)) * 0.5):
+		return 0.0
+
+	if _blow_action(table.id_of(number), entry) == "strike_rapier":
+		practice(peer, "rapier_parry_move")
+		practice(peer, "rapier_master_move")
+		return minf(PARRY_SHARE * skill_effect_mult(peer, "rapier_parry_move"), PARRY_MAX)
+
+	return PARRY_SHARE
 
 
 # The skills.json action a blow with this item trains (the design's web: Fighting -> Brawling (Hand to hand), Swordplay, Spear, ...; Knives;
@@ -21160,6 +21259,8 @@ func hurt_player(peer: int, amount: float, lethal: bool, cause: String, floor_hp
 	if guard > 0.0:
 		_wear_shield(peer, guard * amount)
 		amount *= 1.0 - guard
+
+	amount *= 1.0 - _parry_share(peer, from)   # or a sword raised to parry (B with no shield) turns aside its share
 
 	var stopped: float = protection_of(peer, mode if mode != "" else attack_mode(cause), pen)
 	_wear_armour(peer, amount)

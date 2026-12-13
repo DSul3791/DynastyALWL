@@ -285,7 +285,7 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 	check(by["gathering"].slice(1, 4) == ["Gathering", "10", "Basic"] and by["athletics"].slice(1, 4) == ["Athleticism", "30", "Advanced"] and by["woodcutting"].slice(1, 4) == ["Woodcutting", "60", "Expert"] and by["mining"].slice(1, 4) == ["Mining", "80", "Master"], "each row shows Name, Skill level and Class")
 	check(by["trades"].slice(1, 4) == ["Trades", "24", "Basic"] and str(by["trades"][4]).contains("Needs training to go further (ask Hob"), "a skill at the top of Basic says it needs training, and who teaches it")
 	check(by["broadswords"].slice(1, 4) == ["Broadswords", "1", "Basic"] and by["spear"][2] == "1" and by["fighting"][2] != "locked", "no skill but magic is locked: an unpractised weapon skill shows 1, Basic (R-SKILLS-OPEN)")
-	check(not by.has("parry"), "a planned skill waiting on a locked need is left out")
+	check(by.has("parry") and by["parry"][2] == "1", "the rapier moves are open from 1 and listed (TODO item 5, R-SKILLS-OPEN)")
 	var heads: Array = layer.find_children("SkillHeadings", "HBoxContainer", true, false)[0].get_children().map(func(b): return str(b.text))
 	check(heads == ["Name ▲", "Skill level", "Class"], "the headings, the sorted one marked (%s)" % str(heads))
 	var levels: Callable = func(lines: Array) -> Array: return lines.map(func(l): return 0 if l[2] == "locked" else int(l[2]))
