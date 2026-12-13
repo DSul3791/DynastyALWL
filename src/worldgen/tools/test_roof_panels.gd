@@ -868,5 +868,11 @@ func _run() -> void:
 	_gable_checks(cfg)
 	_look_checks(cfg)
 	_turn_checks(cfg)
+	# Dave 13 Dec 2026: no shelter in his house after a restart. The server put the saved roofs in the cover index before it loaded the save.
+	var server_src: String = FileAccess.get_file_as_string("res://scenes/terrain_server/terrain_server.gd")
+	var setup_at: int = server_src.find("items.setup(")
+	var register_at: int = server_src.find("items.register_roofs()")
+	check(setup_at > 0 and register_at > setup_at and server_src.find("items.register_roofs()", register_at + 1) < 0, "the server registers the saved roofs once, after items.setup loads them")
+
 	print("test_roof_panels: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
