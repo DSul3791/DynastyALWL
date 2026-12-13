@@ -15,10 +15,48 @@ const ROPE := Color(0.62, 0.5, 0.32)
 static var _sail_mat: StandardMaterial3D
 static var _patch_mat: StandardMaterial3D
 static var _rope_mat: StandardMaterial3D
+const MODEL := "res://assets/models/structures/log_raft.glb"   # the Blender model when present (parts named below), else the built look
+
+
+# The model file: Y up, origin at the waterline middle, bow +Z. Parts: Hull, Mast, Yard, SailFull (origin on the yard line, hanging down -Y),
+# SailFurled, Rudder, Tiller. Sail step 0 shows SailFurled; steps 1 to 3 show SailFull scaled down from the yard by the step. null: no file.
+static func _from_model(state: Array) -> Node3D:
+	if not ResourceLoader.exists(MODEL):
+		return null
+
+	var scene: Variant = load(MODEL)
+
+	if not (scene is PackedScene):
+		return null
+
+	var root: Node3D = Node3D.new()
+	root.name = "LogRaft"
+	var bob: Node3D = RaftBob.new()
+	bob.name = "Hull"
+	root.add_child(bob)
+	var model: Node3D = (scene as PackedScene).instantiate() as Node3D
+	bob.add_child(model)
+	var step: int = int(state[0]) if state.size() > 0 else 0
+	var full: Node3D = model.find_child("SailFull", true, false) as Node3D
+	var furled: Node3D = model.find_child("SailFurled", true, false) as Node3D
+
+	if full != null:
+		full.visible = step > 0
+		full.scale.y = clampf(float(step) / 3.0, 0.05, 1.0)
+
+	if furled != null:
+		furled.visible = step <= 0
+
+	return root
 
 
 # c: the structure's "raft" row; state: the row's extra "raft" [sail step, anchor 1/0] from the server.
 static func build(c: Dictionary, state: Array) -> Node3D:
+	var model: Node3D = _from_model(state)
+
+	if model != null:
+		return model
+
 	_make_materials()
 	var root: Node3D = Node3D.new()
 	root.name = "LogRaft"
