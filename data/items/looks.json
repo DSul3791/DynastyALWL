@@ -2610,9 +2610,45 @@
    "size": 1.0
   },
   "rake": {
-   "shape": "hoe",
+   "shape": "rake",
    "color": "#9a7a48",
    "size": 1.0
+  },
+  "copper_rake": {
+   "shape": "rake",
+   "color": "#b87333",
+   "size": 1.0,
+   "bits": [
+    "metal",
+    "copper"
+   ]
+  },
+  "bronze_rake": {
+   "shape": "rake",
+   "color": "#b5803a",
+   "size": 1.0,
+   "bits": [
+    "metal",
+    "bronze"
+   ]
+  },
+  "iron_rake": {
+   "shape": "rake",
+   "color": "#6c6f75",
+   "size": 1.0,
+   "bits": [
+    "metal",
+    "iron"
+   ]
+  },
+  "steel_rake": {
+   "shape": "rake",
+   "color": "#9aa3ad",
+   "size": 1.0,
+   "bits": [
+    "metal",
+    "steel"
+   ]
   },
   "deer_call": {
    "shape": "chunk",

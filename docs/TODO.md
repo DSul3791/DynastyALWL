@@ -40,7 +40,6 @@ Gap items, highest playability gain first:
 
 W5. **Riding.** A tame horse or donkey can be led and hitched. It cannot be ridden. Riding is only in the working-life vision ([WORKING_LIFE_VISION.md](design/WORKING_LIFE_VISION.md)), which is not approved for building. **Dave only**.
 W6. **Hot ground.** Heat only makes warm clothes tiring (overheat adds effort). Hot ground (desert, cactus) has no other effect on the body. No approved design asks for more. **Dave only**.
-W10. **Stingy wild flour.** Wild grain flour and Suet cake take 3 Seed bundles each. progression_check (section 9) finds Seed bundles only 1 at a time; the code hands them out (encyclopedia_reach). Proposal: find that source and make it give 3, so one find makes one craft (R-CORE-NO-GATEKEEPING). **Decision**.
 
 ## Other work, in priority order
 

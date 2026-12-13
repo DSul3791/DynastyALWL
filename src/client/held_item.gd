@@ -85,7 +85,7 @@ const THIRD_HANG_CARRIES := ["axe", "hammer", "pick", "adze", "mace", "shovel"]
 # horizontal, 31 degrees off the hand's line and 34 out of the palm's plane (shot_held --measure, laptop 28 Nov), so it crossed the hand at one point and showed
 # beside it; the hammer, 8 degrees off, reads as held. It now hangs on the hammer's line, the hand down the haft on its leather wrap so the blade's far end is
 # THIRD_STAFF_REACH_M from the hand (clear of the ground), the blade turned forward, away from the shins.
-const THIRD_STAFF_CARRIES := ["hoe"]
+const THIRD_STAFF_CARRIES := ["hoe", "rake"]
 const THIRD_STAFF_REACH_M := 0.7
 const THIRD_EDGE_CARRIES := ["knife", "chisel", "sword", "sickle"]
 const THIRD_SHAPE_CARRY := {"axe": "axe", "hammer": "hammer", "pick": "pick", "mace": "mace", "club": "mace", "bone": "mace", "sword": "sword", "knife": "knife", "sickle": "sickle"}
@@ -99,13 +99,14 @@ const BowAim := preload("res://src/shared/bow_aim.gd")
 const MeleeRules := preload("res://src/shared/melee_rules.gd")   # anything in hand is a weapon (data/items/melee.json, Dave 19 Nov 2026)
 const BowReticle := preload("res://src/client/bow_reticle.gd")
 const SAW_CATEGORY := "Carpenter's"   # the craft tab a left click with a saw opens (Dave 17 Nov 2026: "the carpenters category")
-const HELD_FIXED_SCALE := {"rod": 1.0, "hoe": 1.0, "saw": 1.0, "bow": 1.0, "arrow": 1.0}   # held at ground size, not scaled to the 1 m cap or by 1.4x: the rod's cane and reel were lost, the hoe blade was tiny and the saw nearly 1 m long
+const HELD_FIXED_SCALE := {"rod": 1.0, "hoe": 1.0, "rake": 1.0, "saw": 1.0, "bow": 1.0, "arrow": 1.0}   # held at ground size, not scaled to the 1 m cap or by 1.4x: the rod's cane and reel were lost, the hoe blade was tiny and the saw nearly 1 m long
 const HELD_LOOK_MAX_M := 1.0      # no held tool longer than this (a big look size or a long hoe is scaled down to it)
 const HELD_GRIP_FROM_END_M := 0.12
 const HELD_LOOK_TURN := {
 	"axe": Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)),
 	"pick": Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)),   # haft forward (+y), head vertical with the pointed pick DOWN and the chisel up (Dave 2026-10-25: flip it 180 degrees about the haft), both ends bending toward the grip in the haft-and-head plane, so from the front the head is one straight bar
 	"hoe": Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)),
+	"rake": Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)),   # like the hoe: the teeth toward the ground
 	"knife": Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)),
 	"saw": Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)),
 	"scraper": Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)),   # like the knife: the blade end forward, the edge down
@@ -1506,10 +1507,13 @@ func mouse_button(button: int, pressed: bool) -> bool:
 			return true
 
 		# The rake (Dave 12 Dec 2026, R-RES-LEAF-LITTER): each left click is one stroke at the ground under the crosshair; the server heaps Leaves there near hardwood trees.
+		# Holding the button keeps raking (Dave 13 Dec 2026), one stroke at the server's pace (_rake_repeat).
 		if button == MOUSE_BUTTON_LEFT and str(_inv.table.entry(held_id()).get("tool_class", "")) == "rake":
 			if pressed:
 				_arm_play("use", 0.6)
 				_hoe_here(Net.ACT_RAKE, 0, "rake")
+				_rake_t = 0.0
+				_rake_down = true
 
 			return true
 
@@ -1836,6 +1840,7 @@ func _process_body(delta: float) -> void:
 	_pipe_mode()
 	_hoe_repeat(delta)
 	_shovel_repeat(delta)
+	_rake_repeat(delta)
 
 	if _sound != null:
 		var flame_kind: String = "" if _slot_out(held_slot) else str(_inv.table.entry(held_id()).get("tool_class", ""))   # a torch that went out is silent
@@ -2916,6 +2921,38 @@ func _shovel_repeat(delta: float) -> void:
 		_shovel_t = 0.0
 		_arm_play("use", 0.6)
 		_shovel_stroke()
+
+
+# Holding the left button with a rake keeps raking (Dave 13 Dec 2026: "keep raking if you hold down the mouse button"), like the shovel: one stroke each
+# drops.json rake gap_ms (the server's own gap between strokes) plus DIG_REPEAT_SLACK_S, so a hold is never faster than clicking.
+var _rake_t: float = 0.0
+var _rake_down: bool = false   # the button went down on a rake stroke and has not come up since
+var _rake_gap_s: float = -1.0
+
+
+static func rake_repeat_s(gap_ms: int) -> float:
+	return float(maxi(gap_ms, 1)) / 1000.0 + DIG_REPEAT_SLACK_S
+
+
+func _rake_repeat(delta: float) -> void:
+	if not _rake_down:
+		return
+
+	if _inv == null or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or held_number() == 0 or _tool_class() != "rake" or _body_out():
+		_rake_down = false   # let go, put away or passed out: the next stroke needs a new click
+		return
+
+	if _rake_gap_s < 0.0:
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/drops.json"))
+		var cfg: Dictionary = (parsed.get("rake", {}) as Dictionary) if typeof(parsed) == TYPE_DICTIONARY else {}
+		_rake_gap_s = rake_repeat_s(int(cfg.get("gap_ms", 800)))
+
+	_rake_t += delta
+
+	if _rake_t >= _rake_gap_s:
+		_rake_t = 0.0
+		_arm_play("use", 0.6)
+		_hoe_here(Net.ACT_RAKE, 0, "rake")
 
 
 # Holding the left button with the hoe in Level repeats the stroke every HOE_REPEAT_S (the server paces it at 0.5 s too, and keeps the height it started

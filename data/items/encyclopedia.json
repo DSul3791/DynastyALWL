@@ -11018,8 +11018,7 @@
 				"Craft at a preserving jar: 3 Vegetable, 1 Salt, 1 Water"
 			],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "planned"
+			"obtainable_now": true
 		},
 		"copper_pot": {
 			"name": "Copper - Pot",
@@ -11033,13 +11032,12 @@
 		"fish_soup": {
 			"name": "Fish soup",
 			"kind": "food",
-			"description": "Fish, wild garlic and salt simmered in a copper pot. Hot and filling.",
+			"description": "Fish, wild garlic and salt simmered in a campfire pot. Hot and filling.",
 			"how_to_get": [
 				"Craft at a campfire pot: 2 Fish, 1 Wild garlic leaves, 1 Salt, 1 Water"
 			],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "planned"
+			"obtainable_now": true
 		},
 		"meatballs": {
 			"name": "Meatballs",
