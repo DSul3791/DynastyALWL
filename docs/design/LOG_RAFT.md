@@ -1,6 +1,6 @@
 # Log raft: design
 
-Status: **DRAFT for Dave's review. Dave's answers of 13 Dec 2026 are in. Do not build until Dave approves.**
+Status: **APPROVED by Dave, 13 Dec 2026 ("I approve the document. start building it."). Assumptions stay open to his change after play.**
 Category: [Seafaring](categories/SEAFARING.md). Written 13 Dec 2026 in ASD-STE100 Simplified Technical English (Dave, 11 Dec 2026).
 
 Marks used in this document:
