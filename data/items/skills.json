@@ -145,6 +145,11 @@
 			"skill": "rapier",
 			"effect": "damage"
 		},
+		"rapier_strike_move": {
+			"skill": "strike",
+			"effect": "damage",
+			"note": "TODO item 5 (13 Dec 2026): a landed rapier blow also trains the Strike move (server_items.gd TECHNIQUE_OF). Before Rapier 15 its practice goes to Rapier (SkillWeb.trainable), under the same cooldown. Parry and Sweep have no action yet."
+		},
 		"strike_knife": {
 			"skill": "knives",
 			"effect": "damage"

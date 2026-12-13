@@ -4457,6 +4457,9 @@ func _strike(peer: int, inv, slot: int, direction: Vector3) -> void:
 		hit_number(peer, at + Vector3(0.0, 0.3, 0.0), damage)
 		_wear_slot(peer, inv, slot, "strike")
 		practice(peer, skill_action)
+
+		if TECHNIQUE_OF.has(skill_action):
+			practice(peer, str(TECHNIQUE_OF[skill_action]))   # the weapon's own move (Rapier -> Strike), toward the master moves
 	else:
 		_note_work(peer, str(entry.get("tool_class", "")))   # a jab at nothing tires as much as one that lands (BUG-001)
 
@@ -4493,6 +4496,11 @@ func skill_effect_mult(peer: int, action_name: String) -> float:
 		return 1.0
 
 	return skill_factor(peer, action_name) / maxf(SkillWeb.factor(_skills_cfg, skill, 1.0, attributes_of(peer)), 0.01)
+
+
+# A landed blow's weapon action -> the skills.json move it also trains (TODO item 5, 13 Dec 2026). Only Strike has an action: no parry or sweep
+# exists yet, and Rapier master moves wait for them.
+const TECHNIQUE_OF := {"strike_rapier": "rapier_strike_move"}
 
 
 # The skills.json action a blow with this item trains (the design's web: Fighting -> Brawling (Hand to hand), Swordplay, Spear, ...; Knives;
