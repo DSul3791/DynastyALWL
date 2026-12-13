@@ -394,8 +394,15 @@ func break_up(id: int, why: String) -> void:
 	host._wear_ids.erase(id)
 	host._wear_told.erase(id)
 	host._wear_retry.erase(id)
-	host._remove_struct(id, it, def)
 	var shore: Vector3 = host._dry_shore(it["pos"])   # no dry shore within its search: the rubble sinks where the raft was
+	var box = host._chests.get(int(it["struct"].get("uid", 0)))
+
+	if box != null:   # a boat's own store (the Outrigged Canoe): everything in it washes up too, whole (wear wipes nothing a player keeps)
+		for slot in box.slot_count:
+			if box.numbers[slot] != 0 and box.counts[slot] > 0:
+				host.drop_in_world(box.numbers[slot], box.counts[slot], shore, box.wear[slot], host.CLEARED_LIFETIME_S, NAN, NAN, "", box.inst_of(slot))
+
+	host._remove_struct(id, it, def)
 	var blueprint: Dictionary = host._blueprints.get(int(host._blueprint_of_kit.get(str(def.get("kit", "")), 0)), {})
 
 	for need in blueprint.get("cost", []):
