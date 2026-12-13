@@ -362,7 +362,7 @@ The same as the raft (**[RAFT 6]**). The canoe is a second kind of the same raft
 | Float, captain, sail steps, anchor, drift | `src/stream/server_rafts.gd` (log raft, PR #2553) |
 | Wind speed and direction | `src/shared/weather.gd` |
 | Waves | `weather.gd wave_size`, `src/client/raft_bob.gd` |
-| Inventory on a placed thing | `structures.json` `slots` and `max_kg` (wagon) |
+| Inventory on a placed thing | `structures.json` `slots`, and `store_kg` in the `raft` block (the wagon's payload rule) |
 | Things on the deck move with it | `src/stream/server_carts.gd` (`on` and `spot`), raft build step 2 |
 | Blueprint placed, then filled with the hammer | `data/items/blueprints.json`, the raft blueprint row |
 | Hit points, wear, repair, rubble | `data/items/building_wear.json`, R-BUILD-TIER-WEAR |
