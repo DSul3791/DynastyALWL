@@ -131,6 +131,7 @@ var head_mount: Marker3D
 var hair: BoneAttachment3D                    # the worn hair style (hair_models.gd) on the head bone, or null with no hair
 var _hair_id: String = HairModels.NONE
 var _hair_material: BaseMaterial3D
+var _hair_painted: Texture2D                     # the style's own painted texture, kept while a grey copy is drawn
 var _log: MeshInstance3D
 var _log_two: MeshInstance3D   # the second log, beside it
 var _model: Node3D
@@ -1442,19 +1443,56 @@ func _spare_untinted(material: BaseMaterial3D) -> void:
 
 # Hair (Dave 20 Nov 2026: hair styles in the character creator, any style on any body). The style's glb is in body_1 model space (tools/hair/prepare_hair.py fitted it
 # to body_1's head); this body's hair_fit (body_models.gd) carries it onto its own head. It hangs on the head bone, so it turns and nods with the head and grows with the
-# Head slider (dynasty_proportions.gd scales that bone). The skeleton is in centimetres under a 0.01 scale, hence the 100. The hair colour tints the painted texture the
-# way the skin colour tints the body: the creator's default hair colour leaves it as painted.
-const DEFAULT_HAIR := Color(0.25, 0.16, 0.09)      # body_generator.gd make_genome's default hair, close to the painted hair of the three styles
+# Head slider (dynasty_proportions.gd scales that bone). The skeleton is in centimetres under a 0.01 scale, hence the 100. The creator's default hair colour leaves the
+# painted texture as it is. Any other colour tints a grey copy of it (TODO item 7: the painted hues, multiplied up, drew grey hair blue-black and white hair green).
+const DEFAULT_HAIR := Color(0.25, 0.16, 0.09)      # body_generator.gd make_genome's default hair: it leaves the painted texture as it is
 const HAIR_ROUGHNESS := 0.9                        # hair scatters light: matte, a soft sheen at most
 const HAIR_SPECULAR := 0.2
-const HAIR_TINT_MAX := 64.0                       # the painted hair is dark: a light colour may brighten it this much per channel, in linear light; the creator's palest hair (0.85, 0.82, 0.75) needs 61 on blue (3.0 left grey and white hair brown)
+const HAIR_TINT_MAX := 128.0                      # in linear light: the painted hair averages about 0.10 grey, and the creator's palest hair (0.85, 0.82, 0.75) needs about 67 on red
 
 
-# The ratio is taken in linear light, where the shader multiplies, and handed back sRGB-encoded, as albedo_color is read (source_color).
-static func hair_tint(colour: Color) -> Color:
+# The albedo_color that draws a grey texture of mean `mean_grey` (sRGB) at `colour` on average. The ratio is taken in linear light, where the
+# shader multiplies, and handed back sRGB-encoded, as albedo_color is read (source_color).
+static func hair_tint(colour: Color, mean_grey: float) -> Color:
 	var c: Color = colour.srgb_to_linear()
-	var d: Color = DEFAULT_HAIR.srgb_to_linear()
-	return Color(clampf(c.r / d.r, 0.01, HAIR_TINT_MAX), clampf(c.g / d.g, 0.01, HAIR_TINT_MAX), clampf(c.b / d.b, 0.01, HAIR_TINT_MAX)).linear_to_srgb()
+	var m: float = maxf(Color(mean_grey, mean_grey, mean_grey).srgb_to_linear().r, 0.0001)
+	return Color(clampf(c.r / m, 0.01, HAIR_TINT_MAX), clampf(c.g / m, 0.01, HAIR_TINT_MAX), clampf(c.b / m, 0.01, HAIR_TINT_MAX)).linear_to_srgb()
+
+
+# The grey copy of a painted hair texture (luminance and alpha) and its mean grey over the drawn strands: [ImageTexture, mean], made once per
+# texture and shared by every body. [null, 0.0] when the texture cannot be read; the hair then stays as painted.
+static var _grey_hair: Dictionary = {}
+
+
+static func grey_hair(painted: Texture2D) -> Array:
+	if _grey_hair.has(painted):
+		return _grey_hair[painted]
+
+	var out: Array = [null, 0.0]
+	var img: Image = painted.get_image() if painted != null else null
+
+	if img != null and not img.is_empty():
+		if img.is_compressed():
+			img.decompress()
+
+		img.clear_mipmaps()
+		img.convert(Image.FORMAT_LA8)
+		var step: int = maxi(1, img.get_width() >> 7)   # about 128 x 128 samples: the mean, at a few ms once per texture
+		var sum: float = 0.0
+		var weight: float = 0.0
+
+		for y in range(0, img.get_height(), step):
+			for x in range(0, img.get_width(), step):
+				var px: Color = img.get_pixel(x, y)
+				sum += px.r * px.a
+				weight += px.a
+
+		if weight > 0.0:
+			img.generate_mipmaps()
+			out = [ImageTexture.create_from_image(img), sum / weight]
+
+	_grey_hair[painted] = out
+	return out
 
 
 # The hair style this body wears for the genome: none for an unknown style, and none on a body with its own sculpted hair (body_models.gd own_hair).
@@ -1469,6 +1507,7 @@ func _set_hair(g: Dictionary) -> void:
 	if id != _hair_id:
 		_hair_id = id
 		_hair_material = null
+		_hair_painted = null
 		_hair_fitted = ""      # a new hair node: fit it again
 
 		if hair != null:
@@ -1499,9 +1538,13 @@ func _set_hair(g: Dictionary) -> void:
 					_hair_material.roughness = HAIR_ROUGHNESS
 					_hair_material.metallic = 0.0
 					_hair_material.metallic_specular = HAIR_SPECULAR
+					_hair_painted = _hair_material.albedo_texture
 
 	if _hair_material != null and g.has("hair"):
-		_hair_material.albedo_color = hair_tint(g["hair"])
+		var colour: Color = g["hair"]
+		var grey: Array = grey_hair(_hair_painted) if not colour.is_equal_approx(DEFAULT_HAIR) else [null, 0.0]
+		_hair_material.albedo_texture = grey[0] if grey[0] != null else _hair_painted
+		_hair_material.albedo_color = hair_tint(colour, float(grey[1])) if grey[0] != null else Color(1, 1, 1)
 
 	_fit_hair()
 
