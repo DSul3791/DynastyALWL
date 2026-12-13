@@ -145,3 +145,17 @@ func _server() -> void:
 
 	var moved: Vector3 = (items._items[id]["pos"] as Vector3) - start
 	check(moved.x > 1.0 and absf(moved.z) < 0.5, "it sails across the wind, where the raft could not (%s)" % str(moved))
+
+	# Broken up (a hard grounding or wear), its store washes up whole on the shore.
+	var stone: int = items.table.number_of("stone")
+	items._chests[uid].add(stone, 7)
+	check(items._rafts.hit(id, 9999.0, "test") and not items._items.has(id) and not items._chests.has(uid), "a canoe that breaks apart is gone, store and all")
+	var ashore: int = 0
+
+	for wid in items._items:
+		var w: Dictionary = items._items[wid]
+
+		if not w.has("struct") and int(w.get("number", 0)) == stone and float((w["pos"] as Vector3).x) >= SHORE_X:
+			ashore += int(w["count"])
+
+	check(ashore == 7, "its store washed up whole on the shore (%d of 7 stones)" % ashore)
