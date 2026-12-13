@@ -113,6 +113,11 @@ func room_kg(id: int) -> float:
 	var cart_id: int = cart_for(id)
 
 	if cart_id == 0:
+		var boat: Dictionary = host._items.get(id, {})
+
+		if host._rafts != null and host._rafts.is_raft(boat) and payload_kg(boat) > 0.0:   # a boat with its own store (the Outrigged Canoe, 600 kg)
+			return maxf(payload_kg(boat) - load_kg(id, []), 0.0)
+
 		return INF
 
 	return maxf(payload_kg(host._items[cart_id]) - load_kg(cart_id), 0.0)

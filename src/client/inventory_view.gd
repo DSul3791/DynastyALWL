@@ -30,6 +30,7 @@ const PipeRules := preload("res://src/shared/pipe_rules.gd")
 const MineShaftLook := preload("res://src/client/mine_shaft_look.gd")   # mine shafts (Dave 4 Dec 2026): the green guide, then timbers
 const BridgeLook := preload("res://src/client/bridge_look.gd")   # bridges (Dave 5 Dec 2026): deck and ramps at the server's lengths
 const RaftLook := preload("res://src/client/raft_look.gd")
+const CanoeLook := preload("res://src/client/canoe_look.gd")
 const MineShaft := preload("res://src/shared/mine_shaft.gd")   # a laid pipe run is reached and aimed at along its whole length
 
 # The client side of items: the inventory panel (I), things lying on the ground (E picks up
@@ -1253,8 +1254,8 @@ func _probe_structure_for(id: int) -> Dictionary:
 
 	var cart_def: Dictionary = _structure_by_state(state)
 
-	if cart_def.has("raft"):   # the Log raft (LOG_RAFT.md 5.3): E at the tiller makes you the captain
-		return {"prompt": "Press E to take the tiller (hold E to take it down)", "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_RAFT, id, RAFT_TAKE, 0, Vector3.ZERO), "hold": take_down}
+	if cart_def.has("raft"):   # a boat (LOG_RAFT.md 5.3, OutriggedCanoe.md 5.3): E at the tiller makes you the captain; F opens a boat's own store
+		return {"prompt": "Press E to take the %s (%shold E to take it down)" % [str((cart_def["raft"] as Dictionary).get("helm", "tiller")), "F to open its store, " if int(cart_def.get("slots", 0)) > 0 else ""], "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_RAFT, id, RAFT_TAKE, 0, Vector3.ZERO), "hold": take_down}
 
 	if cart_def.has("vehicle"):   # the Handcart, Small log sled and Small wagon (catalog Phase 10, W-14): E takes the handle, F opens its cargo, hold E takes it apart
 		return {"prompt": "Press E to take the handle (F to open it, hold E to take it down)", "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_CART, id, CART_GRAB, 0, Vector3.ZERO), "hold": take_down}
@@ -7002,6 +7003,8 @@ func _model_for_look(look: String, state: int, extra: Dictionary) -> Node3D:
 	match look:
 		"log_raft":
 			return RaftLook.build(_structure_by_state(state).get("raft", {}), extra.get("raft", [0, 1]))   # the sail by its step (LOG_RAFT.md)
+		"outrigged_canoe":
+			return CanoeLook.build(_structure_by_state(state).get("raft", {}), extra.get("raft", [0, 1]))   # the sail by its step (OutriggedCanoe.md)
 		"log_bridge":
 			return _bridge_model(state, extra)
 		"pinned_log_bridge":

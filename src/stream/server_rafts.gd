@@ -82,7 +82,20 @@ static func wind_speed(c: Dictionary, wind_mps: float, yaw_deg: float, wind_dir:
 	if absf(off) > float(c.get("max_off_wind_deg", 45.0)) + 0.001:
 		return 0.0
 
-	return minf(maxf(wind_mps, 0.0) * float(c.get("hull_factor", 0.35)) * cos(deg_to_rad(off)), float(c.get("top_mps", 3.2)))
+	var heading: float = polar_at(c["polar"], absf(off)) if c.has("polar") else cos(deg_to_rad(off))
+	return minf(maxf(wind_mps, 0.0) * float(c.get("hull_factor", 0.35)) * heading, float(c.get("top_mps", 3.2)))
+
+
+# A boat's heading table (OutriggedCanoe.md 5.1): [[degrees off downwind, factor], ...] in rising order, straight lines between rows.
+static func polar_at(rows: Array, off_deg: float) -> float:
+	for k in range(1, rows.size()):
+		var a: Array = rows[k - 1]
+		var b: Array = rows[k]
+
+		if off_deg <= float(b[0]):
+			return lerpf(float(a[1]), float(b[1]), clampf((off_deg - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.001), 0.0, 1.0))
+
+	return float((rows.back() as Array)[1]) if not rows.is_empty() else 0.0
 
 
 # The speed it eases toward now: sailing (a sail step, anchor up), drifting (furled, anchor up) or still (anchor down).
@@ -156,7 +169,7 @@ func _take(peer: int, id: int) -> void:
 	var c: Dictionary = cfg_of(host._structures.get(str(it["struct"]["kind"]), {}))
 
 	if (host._peer_pos[peer] as Vector3).distance_to(tiller_pos(it)) > float(c.get("tiller_reach_m", 3.0)):
-		host._say(peer, "Go to the tiller at the back of the raft.")
+		host._say(peer, "Go to the %s at the back of the %s." % [str(c.get("helm", "tiller")), str(c.get("noun", "raft"))])
 		return
 
 	if captain_of.has(id):
@@ -297,7 +310,7 @@ func step(id: int, dt: float) -> void:
 		rec["speed"] = 0.0
 
 		if not bool(rec["aground"]) and captain_of.has(id):
-			host._say(int(captain_of[id]), "The raft has run aground.")
+			host._say(int(captain_of[id]), "The %s has run aground." % str(c.get("noun", "raft")))
 
 		rec["aground"] = true
 		to = from
@@ -325,7 +338,7 @@ func _deep_enough(c: Dictionary, at: Vector3, way: Vector2) -> bool:
 	if host.water_tile_ready.is_valid() and not bool(host.water_tile_ready.call(at + Vector3(way.x, 0.0, way.y) * 3.0)):
 		return false   # the water ahead is not in memory: it waits there as if aground rather than read a tile on the tick
 
-	var half: float = float((c.get("deck_m", [4.0, 5.6]) as Array)[1]) * 0.5
+	var half: float = float(c.get("bow_m", float((c.get("deck_m", [4.0, 5.6]) as Array)[1]) * 0.5))   # the bow's distance from the middle (the canoe's horn reaches past its deck)
 
 	for p in [at, at + Vector3(way.x, 0.0, way.y) * half]:
 		var depth: float = float(host.water_depth_at.call(p))
@@ -356,7 +369,10 @@ func place(peer: int, at: Vector3, yaw_deg: int, kind: String, blueprint: Dictio
 			var depth: float = float(host.water_depth_at.call(at + basis * corner))
 
 			if is_nan(depth) or depth < float(c.get("min_water_m", 0.5)):
-				return _refuse(peer, "A raft needs water at least %s m deep under all of it." % str(float(c.get("min_water_m", 0.5))))
+				return _refuse(peer, "A %s needs water at least %s m deep under all of it." % [str(c.get("noun", "raft")), str(float(c.get("min_water_m", 0.5)))])
+
+	if float(c.get("near_land_m", 0.0)) > 0.0 and not _land_near(at, float(c["near_land_m"])):
+		return _refuse(peer, "Build the %s near the beach: within %d m of the shore." % [str(c.get("noun", "raft")), int(c["near_land_m"])])   # OutriggedCanoe.md 5.7
 
 	if NpcCamp.within_keep(at):
 		return _refuse(peer, _sentence(PlacementRules.reason_text(NpcCamp.keep_reason(at))))
@@ -385,13 +401,33 @@ func place(peer: int, at: Vector3, yaw_deg: int, kind: String, blueprint: Dictio
 	host._grid_add(id, entry)
 
 	if entry["struct"].has("site"):
-		host._say(peer, "Raft blueprint down. Hit it with a hammer to add the materials.")
+		host._say(peer, "%s blueprint down. Hit it with a hammer to add the materials." % str(c.get("noun", "raft")).capitalize())
 	else:
 		host._after_built(peer, entry, def)
 
 	host._dirty = true
 	host.save_soon([id])
 	return ""
+
+
+# Dry land (no water, or water too shallow to float in) within `reach_m` of `at`: 8 directions, every 5 m out.
+func _land_near(at: Vector3, reach_m: float) -> bool:
+	if not host.water_depth_at.is_valid():
+		return true
+
+	var r: float = 5.0
+
+	while r <= reach_m + 0.01:
+		for k in 8:
+			var a: float = TAU * float(k) / 8.0
+			var depth: float = float(host.water_depth_at.call(at + Vector3(cos(a), 0.0, sin(a)) * r))
+
+			if is_nan(depth) or depth <= 0.05:
+				return true
+
+		r += 5.0
+
+	return false
 
 
 func _refuse(peer: int, words: String) -> String:
