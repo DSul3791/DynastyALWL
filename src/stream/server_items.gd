@@ -26666,6 +26666,7 @@ func _crop_table() -> Dictionary:
 
 # A bed's crop and moisture key: its position in BED_SNAP_M steps ("b" and two whole numbers). Beds stand at least BED_GAP_M apart, so no two share one.
 # Saves from before turned beds (14 Nov 2026) keyed a bed by its metre cell ("x,z"); _rekey_old_beds moves those over at load.
+const COLD_FRAME_REACH_M := 0.75   # a Cold frame (1 m box) covers the square metre whose middle is this close to its own
 const BED_SNAP_M := 0.05   # a turned bed's position is kept to this, so its key never sits on a rounding edge
 const BED_GAP_M := PlacementRules.BED_GAP_M   # a tilled bed's centre stays this far from another's (the placement rule, shared with the ghost)
 
@@ -29351,6 +29352,17 @@ func _young_bush(def: Dictionary, crop: Dictionary) -> bool:
 	return def.has("regrow_days") and not crop.has("picked_at")
 
 
+# A Cold frame (structure wooden_cold_frame) stands over the square metre at `at` (a bed key's position: y is 0, so only the ground plan counts).
+func _cold_frame_over(at: Vector3) -> bool:
+	for id in _ids_near(at, COLD_FRAME_REACH_M + 1.0):
+		var it: Dictionary = _items.get(id, {})
+
+		if it.has("struct") and str(it["struct"].get("kind", "")) == "wooden_cold_frame" and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= COLD_FRAME_REACH_M:
+			return true
+
+	return false
+
+
 # Looks at the clock once per game day: a bed holding wet_min_pct of moisture (plot_water.gd: rain fills it, a pour adds to it, the weather dries it)
 # makes it a wet day, and a dry day grows the crop only dry_growth of a day; winter pauses growth (turnip excepted) and kills a seedling.
 func _crops_tick() -> void:
@@ -29375,7 +29387,7 @@ func _crops_tick() -> void:
 				_dirty = true
 
 			if winter:
-				if crop_stage(crop) == 0 and not bool(def.get("overwinters", false)) and not def.has("regrow_days"):   # a young planted bush (regrow_days) sits out the winter too   # overwinters (data): winter wheat, rye and autumn onions sit out the frost as seedlings and grow on in spring
+				if crop_stage(crop) == 0 and not bool(def.get("overwinters", false)) and not def.has("regrow_days") and not _cold_frame_over(_bed_key_pos(key)):   # a Cold frame over the square metre keeps the frost off (TODO W2, coordinator 13 Dec 2026)   # a young planted bush (regrow_days) sits out the winter too   # overwinters (data): winter wheat, rye and autumn onions sit out the frost as seedlings and grow on in spring
 					_crops.erase(key)   # frost kills a seedling
 					_dirty = true
 					break
