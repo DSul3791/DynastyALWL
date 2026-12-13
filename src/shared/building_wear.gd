@@ -31,6 +31,7 @@ static func tier_kinds(cfg: Dictionary, blueprints: Array, structures: Dictionar
 
 		var word: String = str(row.get("name", "")).get_slice(" ", 0).to_lower()
 		var tier: String = word if ladder.has(word) else str(t.get("name_tiers", {}).get(word, t.get("hammer_tiers", {}).get(str(int(row.get("hammer", 1))), "")))
+		tier = str(t.get("kind_tiers", {}).get(kind, tier))   # a kind set by name (the Log raft is refined, 400 hit points: LOG_RAFT.md A-24)
 
 		if ladder.has(tier):
 			out[kind] = tier

@@ -7,7 +7,11 @@ extends RefCounted
 # With the anchor up and the sail furled it drifts straight downwind at drift_share of the wind. It stops where the water is shallower than
 # min_water_m (aground). The raft's own state (struct "raft": sail step, anchor) is saved with it; its speed is not (a restart finds it still).
 # The server moves it every step_s and sends the new spot to the players who know it (items_moved, as a pulled cart).
-# shortcut: players and placed things on the deck do not ride with it yet (design step 2); damage from rocks and attackers is step 3.
+# Damage (design step 3, LOG_RAFT.md 5.10): the raft is a refined ladder piece (400 hit points, building_wear.json kind_tiers), so it wears and the
+# hammer repairs it like a building. Running aground faster than hit_from_mps costs hit_per_mps for each m/s over it (struct "raft" "dmg", saved;
+# server_items.piece_condition takes it off the condition). At 0, by a hit or by wear, it breaks apart (break_up): the captain lets go and swims,
+# and rubble_share of its materials wash up on the nearest dry shore (loose things do not float in this game). hit() is the hook for later attackers.
+# shortcut: players and placed things on the deck do not ride with it yet (design step 2), so a break-up has no deck things to bundle.
 
 const Weather := preload("res://src/shared/weather.gd")
 const PlacementRules := preload("res://src/shared/placement_rules.gd")
@@ -64,6 +68,9 @@ func restore_state(st: Dictionary, text: String) -> void:
 
 	if typeof(kept) == TYPE_DICTIONARY:
 		st["raft"] = {"sail": 0, "anchor": bool(kept.get("anchor", true))}   # nobody holds the tiller after a restart: the sail is furled (A-15)
+
+		if float(kept.get("dmg", 0.0)) > 0.0:
+			st["raft"]["dmg"] = float(kept["dmg"])   # hit points lost to hits stay lost until a hammer repairs it
 
 
 # The part of the world sync signature (server_items._sync_record) that changes with the sail step or the anchor.
@@ -257,6 +264,10 @@ func tick(delta: float) -> void:
 
 		step(int(id), dt)
 
+		if not host._items.has(id):
+			live.erase(id)   # it broke apart in that step
+			continue
+
 		if not captain_of.has(id) and bool(state_of(host._items[id])["anchor"]):
 			live.erase(id)   # anchored and nobody at the tiller: nothing to do until someone takes it
 
@@ -294,7 +305,12 @@ func step(id: int, dt: float) -> void:
 	var to: Vector3 = from + Vector3(way.x, 0.0, way.y) * float(rec["speed"]) * dt
 
 	if float(rec["speed"]) * dt > 0.001 and not _deep_enough(c, to, way):
+		var was: float = float(rec["speed"])
 		rec["speed"] = 0.0
+
+		if not bool(rec["aground"]) and was > float(c.get("hit_from_mps", 1.0)) and _ahead_ready(to, way):   # a real bottom, not water still loading
+			if hit(id, (was - float(c.get("hit_from_mps", 1.0))) * float(c.get("hit_per_mps", 25.0)), "The raft ran aground hard and broke apart."):
+				return
 
 		if not bool(rec["aground"]) and captain_of.has(id):
 			host._say(int(captain_of[id]), "The raft has run aground.")
@@ -315,6 +331,76 @@ func step(id: int, dt: float) -> void:
 
 	host._carts._move(id, it, to, yaw, [])
 	host._refile(id)
+
+
+func _ahead_ready(at: Vector3, way: Vector2) -> bool:
+	return not host.water_tile_ready.is_valid() or bool(host.water_tile_ready.call(at + Vector3(way.x, 0.0, way.y) * 3.0))
+
+
+# Raft `id` takes `hp` hit points of damage (running aground; later attackers call this too). True when it broke apart; `why` is said to its
+# captain then. A hit that leaves it afloat tells the captain what is left.
+func hit(id: int, hp: float, why: String) -> bool:
+	var it: Dictionary = host._items.get(id, {})
+
+	if not is_raft(it) or hp <= 0.0:
+		return false
+
+	var st: Dictionary = state_of(it)
+	st["dmg"] = float(st.get("dmg", 0.0)) + hp
+	host._dirty = true
+	host.save_soon([id])
+	var cond: float = host.piece_condition(id)
+
+	if cond <= 0.0:
+		break_up(id, why)
+		return true
+
+	var most: int = int(host._wear_rule(str(it["struct"]["kind"])).get("hp", 0))
+
+	if captain_of.has(id) and most > 0:
+		host._say(int(captain_of[id]), "The raft hit bottom hard: %d of %d hit points left. Mend it with a hammer." % [int(round(float(most) * cond)), most])
+
+	return false
+
+
+# The raft breaks apart (0 hit points, by a hit or by wear): its captain lets go, the raft is gone, and rubble_share of its blueprint materials
+# wash up on the nearest dry shore. Nobody is hurt (R-CORE-NO-DEATH): whoever stood on it is in the water and swims.
+func break_up(id: int, why: String) -> void:
+	var it: Dictionary = host._items.get(id, {})
+
+	if it.is_empty():
+		return
+
+	var kind: String = str(it["struct"]["kind"])
+	var def: Dictionary = host._structures.get(kind, {})
+
+	if captain_of.has(id):
+		release(int(captain_of[id]), why)
+
+	live.erase(id)
+	host._wear_ids.erase(id)
+	host._wear_told.erase(id)
+	host._wear_retry.erase(id)
+	host._remove_struct(id, it, def)
+	var shore: Vector3 = host._dry_shore(it["pos"])
+	var blueprint: Dictionary = host._blueprints.get(int(host._blueprint_of_kit.get(str(def.get("kit", "")), 0)), {})
+
+	for need in blueprint.get("cost", []):
+		var left: int = int(floor(float(need[1]) * float(host._wear_cfg.get("tiers", {}).get("rubble_share", 0.5))))
+
+		for pair in host._kinds_back(str(need[0]), left, it["struct"].get("kinds", {})):
+			host.drop_in_world(int(pair[0]), int(pair[1]), shore, 0, host.CLEARED_LIFETIME_S)
+
+	var owner: int = 0
+
+	for peer in host._peer_key:
+		if str(host._peer_key[peer]) == str(it["struct"].get("owner", "")):
+			owner = int(peer)
+
+	if owner != 0:
+		host._say(owner, "Your log raft broke apart. Half its materials washed up on the nearest shore.")
+
+	host.save_soon([id])
 
 
 # Water at least min_water_m deep under the raft's middle and its bow (half its length ahead along the way it goes).

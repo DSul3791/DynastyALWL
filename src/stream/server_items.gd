@@ -17367,7 +17367,12 @@ func piece_condition(id: int) -> float:
 	if rule.has("tier"):
 		cared = maxf(cared, _now_game_s() if _wear_from_s < 0.0 else _wear_from_s)
 
-	return BuildingWear.condition(rule, cared, _now_game_s())
+	var cond: float = BuildingWear.condition(rule, cared, _now_game_s())
+
+	if it["struct"].has("raft") and rule.has("hp"):   # a raft's hits take hit points off too (server_rafts.gd hit, LOG_RAFT.md 5.10)
+		cond = maxf(cond - float(it["struct"]["raft"].get("dmg", 0.0)) / maxf(float(rule["hp"]), 1.0), 0.0)
+
+	return cond
 
 
 # Every sweep_s real seconds (R-BUILD-TIER-WEAR): the game time since the last sweep is given back to each ladder piece that did not wear in it,
@@ -17477,6 +17482,10 @@ func _wear_fall(id: int, it: Dictionary, owner: int) -> bool:
 
 	if (bool(def.get("foundation", false)) and _stands_on(it, def)) or _holds_station(it, def) or (bool(def.get("piece", false)) and _holds_up(it, id)):
 		return false
+
+	if _rafts.is_raft(it):
+		_rafts.break_up(id, "The raft fell apart from wear.")   # worn out on the water: it breaks up, its rubble washes ashore (not onto the sea bed)
+		return true
 
 	var piece_name: String = table.in_sentence(table.name_of(int(it["number"])))
 	var blueprint: Dictionary = _blueprints.get(int(_blueprint_of_kit.get(str(def.get("kit", "")), 0)), {})
@@ -17617,6 +17626,10 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 		return
 
 	it["struct"]["born"] = _now_game_s()
+
+	if it["struct"].has("raft"):
+		it["struct"]["raft"].erase("dmg")   # the hammer mends the hits too
+		save_soon([id])
 
 	if bool(def.get("wear_slows", false)) and _water.pieces.has(id):
 		_water_relink_at.append_array(WaterNetwork.ends(_water.pieces[id]))   # a mended wooden pipe carries its full flow again

@@ -64,6 +64,8 @@
 			"advanced": "superior",
 			"iron": "engineered"
 		},
+		"kind_tiers": {"log_raft": "refined"},
+		"kind_tiers_note": "A kind whose tier is set by kind, over its name and hammer: the Log raft is refined, 400 hit points (LOG_RAFT.md A-24; its name word log would make it rustic, 200).",
 		"hammer_tiers": {
 			"1": "rustic",
 			"2": "refined",

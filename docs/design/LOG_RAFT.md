@@ -253,6 +253,7 @@ The raft speed comes from the wind only. The calculation has 3 steps, in Dave's 
 - **Wear**: the raft wears like an unroofed building piece. **[A-27]**
 - **Repair**: the hammer in Repair mode repairs the raft, as for building pieces.
 - **At 0 hit points**: the raft breaks apart. The players fall into the water and swim (R-CORE-NO-DEATH: nobody dies from this). Half the raft materials float as rubble (`rubble_share 0.5`). Things on the deck keep their contents in a floating bundle at the spot. **[A-28]**
+- Built (step 3): loose things do not float in this game, so the rubble washes up on the nearest dry shore (`server_rafts.gd` `break_up`). A raft worn to 0 breaks apart the same way. The deck bundle waits for step 2 (riders and deck things).
 
 ### 5.11 How to make it [DAVE]
 - Dave, 13 Dec 2026: "recipe looks fine. creates a raft object that you have to place on the water. when you place it the anchor is down so it doesnt float off."
