@@ -14413,7 +14413,7 @@ func _rake(peer: int, inv, slot: int, at: Vector3) -> int:
 			best = (heap["pos"] as Vector3).distance_to(me)
 			spot = heap["pos"]
 
-	var count: int = int(cfg.get("per_stroke", 10))
+	var count: int = roundi(float(cfg.get("per_stroke", 10)) * maxf(float(table.entry(table.id_of(inv.numbers[hand])).get("rake_speed", 1.0)), 1.0))   # a metal rake gathers more each stroke (Dave 13 Dec 2026: a rake for each tool tier)
 	drop_in_world(leaves, count, spot, 0, 0.0, NAN, NAN, key_of(peer))
 	_wear_slot(peer, inv, hand, "")
 	return count
@@ -15421,7 +15421,7 @@ func _trunk_extras(id: int, tree: Dictionary, logs: int, cfg: Dictionary, at: Ve
 
 		if rng.randf() < float(cfg.get("seed_chance", 0.15)):   # luck-exempt: world drop, no player
 			var sn: int = table.number_of("seed_bundle") if own.is_empty() else table.number_of(str(own[0][0]))
-			totals[sn] = int(totals.get(sn, 0)) + (1 if own.is_empty() else rng.randi_range(int(own[0][1]), int(own[0][2])))   # luck-exempt: world drop, no player
+			totals[sn] = int(totals.get(sn, 0)) + (int(cfg.get("seed_bundle_count", 1)) if own.is_empty() else rng.randi_range(int(own[0][1]), int(own[0][2])))   # luck-exempt: world drop, no player
 
 	var extra_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # the rows after the first (willow withies, Scots pine tar) roll on their own stream, so the rolls above stay what they were
 	extra_rng.seed = rng.seed ^ EXTRA_ROWS_SEED

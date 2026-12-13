@@ -209,7 +209,7 @@ func _init() -> void:
 		"hammer": ["copper_hammer", "bronze_hammer", "iron_hammer", "steel_hammer"], "knife": ["copper_knife", "bronze_knife", "iron_knife", "steel_knife"],
 		"chisel": ["copper_chisel", "bronze_chisel", "iron_chisel", "steel_chisel"], "hoe": ["copper_hoe", "bronze_hoe", "iron_hoe", "steel_hoe"],
 		"shovel": ["copper_shovel", "bronze_shovel", "iron_shovel", "steel_shovel"], "sickle": ["copper_sickle", "bronze_sickle", "iron_sickle", "steel_sickle"],
-		"scythe": ["copper_scythe", "bronze_scythe", "scythe", "steel_scythe"]}
+		"scythe": ["copper_scythe", "bronze_scythe", "scythe", "steel_scythe"], "rake": ["copper_rake", "bronze_rake", "iron_rake", "steel_rake"]}
 	var tiers: Array[String] = ["copper", "bronze", "iron", "steel"]
 
 	for family in families:
