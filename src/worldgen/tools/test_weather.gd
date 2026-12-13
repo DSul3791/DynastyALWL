@@ -172,10 +172,10 @@ func _init() -> void:
 	var r: float = 0.0
 
 	while r < 10.5:
-		var a: float = float(Climate.of_row(r)["sea_level_mean_c"])
-		var b: float = float(Climate.of_row(r + Climate.ROW_STEP)["sea_level_mean_c"])
-		jump = maxf(jump, absf(b - a))
-		colder = colder and b <= a + 0.001
+		var here_c: float = float(Climate.of_row(r)["sea_level_mean_c"])
+		var next_c: float = float(Climate.of_row(r + Climate.ROW_STEP)["sea_level_mean_c"])
+		jump = maxf(jump, absf(next_c - here_c))
+		colder = colder and next_c <= here_c + 0.001
 		r += Climate.ROW_STEP
 
 	check(jump < 0.6 and colder, "the year mean falls smoothly from the equator to the pole (worst step %.2f C per %.0f m)" % [jump, 15360.0 * Climate.ROW_STEP])
