@@ -21,7 +21,7 @@ const HAND_FWD_CM := 22.0       # the wrist at the log this far in front of the 
 const HAND_OUT_CM := 3.0        # and this far out from the log's outer side (the hand's thickness)
 const SECOND_OUT := 2.1         # a second log beside the first: radii outward, and 0.4 radii lower
 const BONES := ["Spine2", "RightArm", "RightForeArm", "RightHand", "Hips", "Head", "LeftArm"]
-const HAND_OVER := Vector2(0.7, 0.7)   # the hand's own line (wrist to fingers): inward and up, over the log's top (right and up parts)
+const HAND_OVER := Vector2(0.9, 0.4)   # the hand's own line (wrist to fingers): inward and a little up, over the log's top (right and up parts; Lane A round 3: 0.7/0.7 still read as raised)
 
 var body: Node3D
 var weight: float = 0.0

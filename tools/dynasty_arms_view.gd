@@ -2,9 +2,10 @@ extends Node3D
 
 # The Dynasty first-person arms (src/client/character/dynasty_arms.gd) for tools/shot_node.gd (Kathleen): the arms hanging from the middle of the shoulders at the origin, playing a clip, a stick in the right hand.
 #   godot --path . --script res://tools/shot_node.gd -- --script=res://tools/dynasty_arms_view.gd --clip=swing_fp --at=0.5 --hold --out=C:/temp/arms.png --height=1.2 --pitch=-15
-# --clip= idle swing_fp jab throw use; --at= seconds into it; --hold puts a 0.7 m stick in the closed right hand, as the game holds a tool. A dummy box fixes the camera's centre (the skinned bounds are not meaningful).
+# --clip= idle swing_fp jab throw use; --at= seconds into it; --hold puts a 0.7 m stick in the closed right hand and pitches the arms forward, as the game holds a tool. A dummy box fixes the camera's centre (the skinned bounds are not meaningful).
 
 const Arms := preload("res://src/client/character/dynasty_arms.gd")
+const HeldItem := preload("res://src/client/held_item.gd")
 
 
 func _init() -> void:
@@ -34,6 +35,7 @@ func _init() -> void:
 	add_child(marker)
 
 	if hold:
+		arms.rotation.x = deg_to_rad(HeldItem.REST_PITCH_DEG)   # the arms pitched forward as the game holds them (held_item.gd arms_transform): the fingers 40 degrees below level
 		var stick: MeshInstance3D = MeshInstance3D.new()
 		var cyl: CylinderMesh = CylinderMesh.new()
 		cyl.top_radius = 0.016
