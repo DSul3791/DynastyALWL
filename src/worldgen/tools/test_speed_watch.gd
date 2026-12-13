@@ -52,5 +52,20 @@ func _init() -> void:
 	watch.forget(1)
 	check(run(watch, 1, 20.0, 4.0, false, 0.0, 12000).size() == 1, "after leaving and coming back, the player is watched afresh")
 
+	# TODO 12: the raised-shield flag counts only at a walking pace (server_items.gd _raised_shield_slot asks walking()).
+	var pace = SpeedWatch.new()
+	check(pace.walking(5) and pace.recent_mps(5) == 0.0, "no reports yet: walking")
+	run(pace, 5, 3.2, 2.0)
+	check(pace.walking(5) and absf(pace.recent_mps(5) - 3.2) < 0.2, "a walk is a walk (%.2f m/s)" % pace.recent_mps(5))
+	run(pace, 6, 9.0, 2.0)
+	check(not pace.walking(6) and absf(pace.recent_mps(6) - 9.0) < 0.3, "a run is not (%.2f m/s)" % pace.recent_mps(6))
+	run(pace, 6, 0.0, 1.0, false, 0.0, 4000)
+	check(pace.walking(6), "a second after stopping, the shield counts again")
+	run(pace, 7, 30.0, 2.0, true)
+	check(pace.walking(7), "admin flying is not watched")
+	var src: String = FileAccess.get_file_as_string("res://src/stream/server_items.gd")
+	var at2: int = src.find("func _raised_shield_slot(")
+	check(at2 > 0 and src.substr(at2, 300).contains("_speed_watch.walking(peer)"), "the server's raised shield asks for a walking pace")
+
 	print("%d failures" % failures)
 	quit(1 if failures > 0 else 0)

@@ -21257,8 +21257,8 @@ const HAND_SHIELD_UP := 4       # held_item.gd HAND_SHIELD_UP: the client says B
 # The pack slot of the shield this player holds raised, -1 for none: the client's shield-up flag (hand_flags, protocol 159) with a shield
 # (items.json "block") in the left hand (left_hand_number: only while the pack still holds it) that is not broken.
 func _raised_shield_slot(peer: int) -> int:
-	if (hand_flags(peer) & HAND_SHIELD_UP) == 0:
-		return -1
+	if (hand_flags(peer) & HAND_SHIELD_UP) == 0 or not _speed_watch.walking(peer):
+		return -1   # TODO 12: a raised shield walks, so the flag counts only at a walking pace (speed_watch.gd recent_mps)
 
 	var number: int = left_hand_number(peer)
 	var inv = inventory_of(peer)

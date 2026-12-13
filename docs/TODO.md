@@ -30,7 +30,7 @@ Labels:
 9. **Roof panel out of reach.** Closed 13 Dec 2026. Reach is measured from the eyes (5 Dec), and the Roof 65 is now 25 degrees, so its middle is 2.9 m up. Take-down, repair and E now reach a roof panel at its nearest part. So the upper row of a wide Roof 45 (middle 5.4 m up) is reached from the floor under its low edge.
 10. **Tied bandit after a disconnect.** A tied bandit waits for a captor whose connection dropped. After a server restart, he waits for that character with no time limit. **Dave only**: should he go free after some real time away?
 11. **Animals never enter caves.** They walk on the hill above a cave. A den animal waits at the cave mouth. **Dave only**: should animals walk inside caves?
-12. **Server does not check gait speed.** Walk, run, crouch and the raised-shield walk rule are client-side only. `src/stream/speed_watch.gd` logs a player faster than 13.5 m/s. It does not stop the player. Do this when player-versus-player play starts: compare reported positions with the gait's top speed, and ignore the shield flag (`hand_flags & 4`) above walking pace.
+12. **Server does not check gait speed.** Part done 13 Dec 2026: the server reads the raised-shield flag (`hand_flags & 4`) only at a walking pace (`speed_watch.gd` `walking()`, 4.8 m/s over the last 0.6 s). `speed_watch.gd` still only logs a player faster than 13.5 m/s. To pull back or refuse a fast mover is **Dave only**, when player-versus-player play starts.
 13. **Fruit by month: held.** Real fruit months would shorten each fruit's picking time. Dave, 23 Nov: "we are not gate keeping by limiting resources". **Dave only**.
 14. **Large approved systems** (Design_Ideas_Approved.md). Each one needs a plan thread before code:
     - Aging and lifespan.
