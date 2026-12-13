@@ -145,6 +145,11 @@
 			"skill": "rapier",
 			"effect": "damage"
 		},
+		"rapier_strike_move": {
+			"skill": "strike",
+			"effect": "damage",
+			"note": "TODO item 5 (13 Dec 2026): a landed rapier blow also trains the Strike move (server_items.gd TECHNIQUE_OF). Strike is open from 1 (R-SKILLS-OPEN). Parry and Sweep have no action yet."
+		},
 		"strike_knife": {
 			"skill": "knives",
 			"effect": "damage"
@@ -509,6 +514,9 @@
 		},
 		"strike": {
 			"name": "Strike",
+			"about": "The rapier's straight thrust.",
+			"raise": "Land blows with a rapier.",
+			"helps": "Counts toward the Rapier master moves.",
 			"parents": {
 				"rapier": 1.0
 			},
@@ -517,14 +525,7 @@
 				"perception": 0.4
 			},
 			"max_factor": 1.5,
-			"order": 2,
-			"needs": [
-				{
-					"skill": "rapier",
-					"value": 15
-				}
-			],
-			"placeholder": true
+			"order": 2
 		},
 		"sweep": {
 			"name": "Sweep",
