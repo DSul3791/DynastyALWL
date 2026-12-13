@@ -7122,7 +7122,7 @@ func ghost_model(state: int, more: Dictionary = {}) -> Node3D:   # more: a bridg
 # burnt-out fire keeps the code-built ring of ash.
 func _make_fire(lit: bool, loaded: bool = false, tier: int = 2) -> Node3D:
 	var fire: Node3D = BuildingLook.fire(lit, loaded, tier)
-	return ModelFiles.dress_part(fire, "campfire", "FireBase", float(BuildingLook.FIRE_RING_SCALE[clampi(tier, 1, 3)])) if lit or loaded else fire
+	return ModelFiles.dress_part(fire, "campfire", "FireBase", BuildingLook.stone_ring(tier)) if lit or loaded else fire
 
 
 # Lit fire states (cooking.json fire_tiers): 1 campfire, 40 survival fire, 41 bonfire.
