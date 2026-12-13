@@ -273,7 +273,7 @@ The calculation has the same 3 steps as the raft (**[RAFT 5.1]**): wind speed, h
 ### 5.3 Inventory (like a wagon) [DAVE]
 - The canoe has its own inventory: 20 slots (the Small wagon count, `small_wagon` in `structures.json`), 600 kg at most. **[C-11]**
 - Reason for 600 kg: an 11 m dugout floats about 3 t. The hull, the crew and the deck things take most of it. 600 kg is a safe cargo share. A small 3.9 m outrigger carries a sailor and a day's catch. **[REAL]** **[C-11]**
-- The player looks at the crate on the deck and presses E. The canoe inventory opens. **[C-11]**
+- The player stands near the crate on the deck and presses F. The canoe inventory opens, as F opens a wagon's cargo. E stays the steering paddle. **[C-11]**
 - The weight in the inventory does not change the speed. **[C-12]**
 - The inventory stays with the canoe. It is saved with the canoe.
 - If the canoe breaks up, the inventory contents float in a bundle at the spot. **[RAFT 5.10]**
@@ -351,7 +351,7 @@ The count uses the raft convention: one Log for each log-sized part, one Rope fo
 The same as the raft (**[RAFT 6]**). The canoe is a second kind of the same raft system:
 - A new `structures.json` row, `outrigged_canoe`, with the same `raft` block keys and the canoe numbers.
 - One new key in the `raft` block: `polar`, the heading table of section 5.1 (pairs of angle and factor). A row without `polar` uses the raft rule (cos up to `max_off_wind_deg`). This is the only code change to the speed rule.
-- Row keys for the inventory: `slots` 20, `max_kg` 600, as on the wagon.
+- Row keys for the inventory: `slots` 20, and `store_kg` 600 in the `raft` block (a wagon's `max_kg` is for vehicles only; plain storage has no weight limit).
 - One new place rule key: `near_land_m` 20.
 - No new protocol messages. `src/stream/server_rafts.gd` serves both kinds.
 
@@ -362,7 +362,7 @@ The same as the raft (**[RAFT 6]**). The canoe is a second kind of the same raft
 | Float, captain, sail steps, anchor, drift | `src/stream/server_rafts.gd` (log raft, PR #2553) |
 | Wind speed and direction | `src/shared/weather.gd` |
 | Waves | `weather.gd wave_size`, `src/client/raft_bob.gd` |
-| Inventory on a placed thing | `structures.json` `slots` and `max_kg` (wagon) |
+| Inventory on a placed thing | `structures.json` `slots`, and `store_kg` in the `raft` block (the wagon's payload rule) |
 | Things on the deck move with it | `src/stream/server_carts.gd` (`on` and `spot`), raft build step 2 |
 | Blueprint placed, then filled with the hammer | `data/items/blueprints.json`, the raft blueprint row |
 | Hit points, wear, repair, rubble | `data/items/building_wear.json`, R-BUILD-TIER-WEAR |
@@ -391,7 +391,7 @@ The same as the raft (**[RAFT 8]**): R-CORE-NO-DEATH, R-CORE-NO-GATEKEEPING, R-C
 | `SailFull` | `Spars` | the open sail, about 12 x 8 vertices | (0, 0, 0) of `Spars` |
 | `SailFurled` | `Spars` | the 2 spars closed, sail rolled between them | (0, 0, 0) of `Spars` |
 | `Paddle` | root | steering paddle | (0.5, 1.6, -3.3): the lashing on the upper cross bar; turns about +Y |
-| `Crate` | root | the crate (E opens the canoe inventory) | (0, 0.48, -0.3): crate bottom centre |
+| `Crate` | root | the crate (F opens the canoe inventory) | (0, 0.48, -0.3): crate bottom centre |
 
 - `SailFull` and `SailFurled` are children of `Spars`, so they turn with the spars. The game shows one of them, and scales `SailFull` for the 1/3 and 2/3 steps.
 - Key places (canoe frame): deck top y = 0.48, deck from z = -2.8 to +2.8 and from x = -1.1 to +1.5. Hull tips z = +5.5 (bow) and -5.5 (stern). Forward boom z = +2.0, aft boom z = -0.6. Mast top y = 5.88. Captain stands at (0.3, 0.48, -2.5). Paddle grip top at (0.5, 2.0, -3.1). Upper cross bar of the stern frame at y = 1.6, z = -3.3.
@@ -434,7 +434,7 @@ The same as the raft (**[RAFT 8]**): R-CORE-NO-DEATH, R-CORE-NO-GATEKEEPING, R-C
 | C-8 | 6 s to change speed. Turn rate 3°/s at rest to 18°/s at top speed. |
 | C-9 | The canoe tacks like a normal boat. No shunting. The outrigger stays on the port side. |
 | C-10 | Furled look: the 2 spars close together with the sail rolled between them. Each sail step opens the lower spar one third more. |
-| C-11 | Inventory: 20 slots (Small wagon count), 600 kg. E on the built-in crate opens it. The crate, mat and coil are part of the model. |
+| C-11 | Inventory: 20 slots (Small wagon count), 600 kg. F beside the built-in crate opens it (as on a wagon; E is the steering paddle). The crate, mat and coil are part of the model. |
 | C-12 | Load weight does not change the speed. |
 | C-13 | The canoe camera stands a little farther back than the raft camera. |
 | C-14 | Players can stand on the booms and the float. No placing there. |
