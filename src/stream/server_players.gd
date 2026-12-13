@@ -35,7 +35,7 @@ const MEAL_ACTS := [Net.ACT_EAT, Net.ACT_DRINK]
 # A strike (a fight blow, any item or bare hands), a hammer blow on a building piece or blueprint site, a rod's cast and pull, and a split on
 # the chopping block (ACT_USE_STRUCT with the held slot in count) are blows the others see too (23 Nov 2026: they stood still before).
 const SWING_ACTS := [Net.ACT_HIT, Net.ACT_MINE, Net.ACT_PROCESS, Net.ACT_DIG, Net.ACT_FILL, Net.ACT_TILL, Net.ACT_HIT_SHRUB,
-		Net.ACT_DIG_TRENCH, Net.ACT_HOE_PATH, Net.ACT_HOE_SMOOTH, Net.ACT_ICEHOLE, Net.ACT_STRIKE, Net.ACT_REPAIR_STRUCT, Net.ACT_FISH]
+		Net.ACT_DIG_TRENCH, Net.ACT_HOE_PATH, Net.ACT_HOE_SMOOTH, Net.ACT_ICEHOLE, Net.ACT_STRIKE, Net.ACT_SWEEP, Net.ACT_REPAIR_STRUCT, Net.ACT_FISH]
 
 var items                          # ServerItems: peer_ids, position_of, stance_of, fainted_of, fishing_float, held_number, worn_of, is_swimming, carries_log, sleeping_of, left_hand_number, hand_flags, torch_burning
 var send_rows: Callable            # (peer, ids PackedInt32Array, positions PackedVector3Array, yaws PackedFloat32Array, states PackedByteArray, held PackedInt32Array, times PackedInt32Array, left PackedInt32Array, more PackedByteArray, cast PackedInt32Array)

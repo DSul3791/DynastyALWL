@@ -937,6 +937,11 @@ func aim_cross_shown() -> bool:
 	return _draw_t >= 0.0 or (holding and _is_spear() and _model != null and _model.visible)
 
 
+# A sword in the right hand (items.json weapon_class "sword"): B parries with it and right click sweeps (TODO item 5).
+func _is_sword() -> bool:
+	return held_number() != 0 and str(_inv.table.entry(held_id()).get("weapon_class", "")) == "sword"
+
+
 func _is_spear() -> bool:
 	return str(_inv.table.entry(held_id()).get("weapon_class", "")) in ["spear", "fish_spear"]
 
@@ -1162,6 +1167,17 @@ func _melee_strike() -> void:
 	_net.inventory_action.rpc_id(1, Net.ACT_STRIKE, held_slot if held_number() != 0 else -1, int(seen[0]), int(seen[1]), -_camera.global_transform.basis.z)   # -1: a bare-handed punch
 
 
+# A sword's sweep (TODO item 5): the wide swing drawn at once; the server finds the animals it reaches and answers each hit with hit_number.
+func _sweep() -> void:
+	var seen: Array = seen_ms.call() if seen_ms.is_valid() else [0, 0]
+
+	if report_now.is_valid():
+		report_now.call()
+
+	_arm_play("swing_fp", SWING_S)
+	_net.inventory_action.rpc_id(1, Net.ACT_SWEEP, held_slot, int(seen[0]), int(seen[1]), -_camera.global_transform.basis.z)
+
+
 # The predicted landing of the blow being sent (see PREDICT_MARGIN_M): none for a rope or twine (it binds a bandit, server_items BIND_ITEMS) or
 # inside the item's recover_ms of the last blow the server took, hit or miss.
 func _predict_blow() -> void:
@@ -1385,6 +1401,13 @@ func mouse_button(button: int, pressed: bool) -> bool:
 	# Right click with a torch in the left hand and nothing in the right that uses right click: stick the torch in the ground or on a wall (Dave, 4 Nov 2026).
 	if button == MOUSE_BUTTON_RIGHT and pressed and not blueprints.is_open and _right_hand_free() and _torch_hand_slot() >= 0:
 		_place_torch_here()
+		return true
+
+	# Right click with a sword: a wide sweep at every animal in the front arc within reach (TODO item 5; server_items _sweep checks the pace).
+	if button == MOUSE_BUTTON_RIGHT and _is_sword() and not blueprints.is_open:
+		if pressed:
+			_sweep()
+
 		return true
 
 	# A left click at an animal in reach strikes it with whatever is in hand (Dave 19 Nov 2026). The axe and pick strike at the impact of their
@@ -4317,7 +4340,7 @@ func _third_skin_color() -> Color:
 # The left-hand item: a torch (with its light) or a shield, mounted on the left hand; B (KeyBindings "block") raises a shield.
 func _show_off_model(delta: float) -> void:
 	var number: int = _left_number() if _inv != null else 0
-	blocking = number != 0 and _off_class() == "shield" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and KeyBindings.held("block")
+	blocking = ((number != 0 and _off_class() == "shield") or (_off_class() != "shield" and _is_sword())) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and KeyBindings.held("block")   # with no shield, a sword in hand parries (server_items _parry_share)
 	var shown: int = -number if number != 0 and _slot_out(_left_slot()) else number   # a torch that went out is drawn again, without its flame
 
 	if shown != _off_shown:

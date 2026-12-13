@@ -1082,6 +1082,25 @@ func _ready() -> void:
 		animals.report_hit(target, zone, point)   # before the damage: a killing blow still reaches the players near (the flesh sound and the flinch)
 		animals.damage(target, amount, peer, "spear")
 		return {"at": point}
+	# A sword's sweep (server_items._sweep, TODO item 5): each ray as a blow's target_along, each animal struck once; goblin tribe members are not swept.
+	items.sweep_hit = func(peer, origin, ways, reach, amount) -> Array:
+		var seen: Array = items.strike_seen.get(peer, [-1, -1])
+		var struck: Dictionary = {}
+		var points: Array = []
+
+		for way in ways:
+			var target: int = animals.target_along(origin, way, reach, int(seen[0]), int(seen[1]))
+
+			if target == 0 or struck.has(target) or not animals.animals.has(target):
+				continue
+
+			struck[target] = true
+			var point: Vector3 = animals.jab_point(target, origin, way, reach, 0.5, int(seen[0]), int(seen[1])) + animals.moved_since(target, int(seen[0]), int(seen[1]))
+			animals.report_hit(target, animals.hit_zone(target, point), point)
+			animals.damage(target, amount, peer, "spear")
+			points.append(point)
+
+		return points
 	dialogue = DialogueScript.new()
 	dialogue.items = items
 	dialogue.npcs = npcs
