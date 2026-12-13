@@ -68,8 +68,13 @@ func _init() -> void:
 	found = view._probe_structure_for(3)
 	check(str(found.get("prompt", "")) == "Press E to pick up the dead rabbit", "a whole rabbit on the ground is picked up with E (%s)" % str(found.get("prompt", "")))
 	net.inventory_action.calls.clear()
+	found["tap"].call()   # the reticle is off it (on the snare spot): nothing (R-CTRL-PICKUP-RETICLE)
+	check(net.inventory_action.calls.is_empty(), "E with the reticle off the rabbit picks up nothing (%s)" % str(net.inventory_action.calls))
+	var was_facing: Vector3 = facing[0]
+	facing[0] = (view.aim_point(3, Vector3.ZERO) - Vector3(0.0, 1.6, 0.0)).normalized()
 	found["tap"].call()
-	check(net.inventory_action.calls == [[Net.ACT_PICKUP, 3]], "E sends the pick-up (%s)" % str(net.inventory_action.calls))
+	check(net.inventory_action.calls == [[Net.ACT_PICKUP, 3]], "E with the reticle on it sends the pick-up (%s)" % str(net.inventory_action.calls))
+	facing[0] = was_facing
 	view._world[3]["whole"] = false
 	check(str(view._probe_structure_for(3).get("prompt", "")) == "Cut the dead rabbit with a knife", "a hunted or cut carcass is for the knife (%s)" % str(view._probe_structure_for(3).get("prompt", "")))
 	# Its look name names the animal (Dave 25 Nov 2026, R-HUNT-DEAD-NAME: "it just say Carcass it should say Dead WhateverAnimalItwas").
