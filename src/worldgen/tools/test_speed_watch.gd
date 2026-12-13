@@ -59,7 +59,8 @@ func _init() -> void:
 	check(pace.walking(5) and absf(pace.recent_mps(5) - 3.2) < 0.2, "a walk is a walk (%.2f m/s)" % pace.recent_mps(5))
 	run(pace, 6, 9.0, 2.0)
 	check(not pace.walking(6) and absf(pace.recent_mps(6) - 9.0) < 0.3, "a run is not (%.2f m/s)" % pace.recent_mps(6))
-	run(pace, 6, 0.0, 1.0, false, 0.0, 4000)
+	for k in range(6):
+		pace.note(6, Vector3(118.0, 5.0, -40.0), 3200 + k * 200)   # stopped where the run ended (x 100 + 9 x 2)
 	check(pace.walking(6), "a second after stopping, the shield counts again")
 	run(pace, 7, 30.0, 2.0, true)
 	check(pace.walking(7), "admin flying is not watched")

@@ -15,7 +15,7 @@ var _said_ms: Dictionary = {}    # peer -> when its last line was written
 var _recent: Dictionary = {}     # peer -> [[flat position, ms], ...]: the reports of the last RECENT_S, oldest first
 
 const RECENT_S := 0.6            # recent_mps looks back this far (3 position reports at 0.2 s)
-const WALK_TOP_MPS := 4.8        # 1.5 x the client's WALK_SPEED (3.2 m/s): faster than this is not a walk (a raised shield walks: protection.json note_shield)
+const WALK_TOP_MPS := 5.6        # faster than this is not a walk (a raised shield walks: protection.json note_shield): over the 3.7 m/s path walk and a walking dodge (about 5.2 over 0.6 s), under the 7.2 m/s side run
 
 
 # A position report: "" or the log line for a player who outran TOP_MPS over a whole window. `exempt`: admin mode (flying is allowed there).
