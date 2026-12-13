@@ -7,7 +7,10 @@ extends RefCounted
 # With the anchor up and the sail furled it drifts straight downwind at drift_share of the wind. It stops where the water is shallower than
 # min_water_m (aground). The raft's own state (struct "raft": sail step, anchor) is saved with it; its speed is not (a restart finds it still).
 # The server moves it every step_s and sends the new spot to the players who know it (items_moved, as a pulled cart).
-# shortcut: players and placed things on the deck do not ride with it yet (design step 2); damage from rocks and attackers is step 3.
+# Step 2: the deck is a floor (structures.json piece_kind "floor", top_m): stations, furniture and campfires stand on it as on a foundation. What
+# stands on the deck (placed things and fires) moves and turns with the raft; players ride on their own clients (terrain_client _ride_deck).
+# Any player on the deck may press X (LOG_RAFT.md A-33). shortcut: loose items dropped on the deck do not ride (they stay at sea); walls on the
+# deck are not refiled in the animals' wall grid as it moves; damage from rocks and attackers is step 3.
 
 const Weather := preload("res://src/shared/weather.gd")
 const PlacementRules := preload("res://src/shared/placement_rules.gd")
@@ -27,6 +30,7 @@ var raft_of: Dictionary = {}    # peer -> raft world id
 var live: Dictionary = {}       # raft world id -> {"speed": m/s, "steer": -1..1, "aground": bool}: rafts that may move (anchor up or a captain)
 var _scanned: bool = false      # the saved rafts with their anchor up were found once
 var _step_in: float = 0.0
+var _rode: Dictionary = {}      # raft world id -> the ids that rode on it last step (_riders_now)
 
 
 static func cfg_of(def: Dictionary) -> Dictionary:
@@ -113,6 +117,9 @@ func action(peer: int, op: int, a: int) -> void:
 
 	var id: int = int(raft_of.get(peer, 0))
 
+	if id == 0 and op == OP_ANCHOR and is_raft(host._items.get(a, {})) and on_deck(peer, host._items[a]):
+		id = a   # any player on the deck drops or lifts the anchor (A-33)
+
 	if id == 0 or not host._items.has(id):
 		return   # only the captain sails, steers and anchors (the client sends these only while it holds the tiller)
 
@@ -170,6 +177,94 @@ func _take(peer: int, id: int) -> void:
 
 	if host.send_raft_captain.is_valid():
 		host.send_raft_captain.call(peer, id)
+
+
+# Whether the player stands on the raft's deck (its footprint, from just under the deck top to 3 m over it).
+func on_deck(peer: int, it: Dictionary) -> bool:
+	if not host._peer_pos.has(peer):
+		return false
+
+	return _on_deck_at(it, host._peer_pos[peer], 1.0)
+
+
+func _on_deck_at(it: Dictionary, p: Vector3, below_m: float) -> bool:
+	var def: Dictionary = host._structures.get(str(it["struct"]["kind"]), {})
+	var local: Vector3 = Basis(Vector3.UP, deg_to_rad(float(it["struct"]["yaw"]))).inverse() * (p - (it["pos"] as Vector3))
+	var top: float = float(def.get("top_m", 0.36))
+	return absf(local.x) <= float(def.get("footprint_x", 4.2)) * 0.5 and absf(local.z) <= float(def.get("footprint_z", 5.8)) * 0.5 and local.y >= top - below_m and local.y <= top + 3.0
+
+
+# What rides on raft `id` now: placed things (sites too) and fires standing on its deck. Never another raft, a tree or a rock.
+func riders_of(id: int, it: Dictionary) -> Array:
+	var out: Array = []
+
+	for other in host._ids_near(it["pos"], 4.0):
+		if int(other) == id or not host._items.has(other):
+			continue
+
+		var o: Dictionary = host._items[other]
+
+		if not (o.has("fire") or o.has("struct")) or o.has("tree") or o.has("boulder") or o.has("scatter"):
+			continue
+
+		if o.has("struct") and is_raft_kind(str(o["struct"].get("kind", ""))):
+			continue
+
+		if _on_deck_at(it, o["pos"], 0.1):
+			out.append(int(other))
+
+	return out
+
+
+# The riders this step: those found near now and those that rode last step (the sync grid _ids_near reads is filed at the full sync, so a rider
+# that moved with the raft since may sit in an old cell), each still on the deck.
+func _riders_now(id: int, it: Dictionary) -> Array:
+	var out: Array = riders_of(id, it)
+
+	for rider in _rode.get(id, []):
+		if not out.has(rider) and host._items.has(rider) and _on_deck_at(it, host._items[rider]["pos"], 0.1):
+			out.append(rider)
+
+	_rode[id] = out
+	return out
+
+
+# Moves the raft to `to` turned `yaw_deg`, and what rides on it with it (kept where it stood on the deck, turned as much), and tells the
+# players who know the raft (items_moved, as a pulled cart and its crates: server_carts._move).
+func _move(id: int, it: Dictionary, to: Vector3, yaw_deg: float, riders: Array) -> void:
+	var old: Transform3D = Transform3D(Basis(Vector3.UP, deg_to_rad(float(it["struct"]["yaw"]))), it["pos"])
+	it["pos"] = to
+	it["struct"]["yaw"] = fposmod(yaw_deg, 360.0)
+	var now: Transform3D = Transform3D(Basis(Vector3.UP, deg_to_rad(float(it["struct"]["yaw"]))), to)
+	var turn: Transform3D = now * old.affine_inverse()
+	var turned: float = rad_to_deg(angle_difference(old.basis.get_euler().y, now.basis.get_euler().y))
+	var ids: PackedInt32Array = PackedInt32Array([id])
+	var at: PackedVector3Array = PackedVector3Array([to])
+	var yaws: PackedFloat32Array = PackedFloat32Array([it["struct"]["yaw"]])
+
+	for rider in riders:
+		var o: Dictionary = host._items[rider]
+		o["pos"] = turn * (o["pos"] as Vector3)
+		var o_yaw: float = 0.0
+
+		if o.has("struct"):
+			o["struct"]["yaw"] = fposmod(float(o["struct"].get("yaw", 0.0)) + turned, 360.0)
+			o_yaw = float(o["struct"]["yaw"])
+
+		ids.append(rider)
+		at.append(o["pos"])
+		yaws.append(o_yaw)
+		host._refile(rider)
+
+	host._dirty = true
+	host._refile(id)
+
+	if not host.send_items_moved.is_valid():
+		return
+
+	for peer in host._known:
+		if (host._known[peer] as Dictionary).has(id):
+			host.send_items_moved.call(peer, ids, at, yaws)
 
 
 # Lets go of the tiller: the sail furls (LOG_RAFT.md A-15); with the anchor up it drifts. `why` is said to the captain ("" says nothing).
@@ -253,6 +348,7 @@ func tick(delta: float) -> void:
 				release(int(captain_of[id]), "")   # taken down with a captain at the tiller: the captain is let go, and told
 
 			live.erase(id)
+			_rode.erase(id)
 			continue
 
 		step(int(id), dt)
@@ -313,8 +409,7 @@ func step(id: int, dt: float) -> void:
 	if to.distance_to(from) < 0.001 and absf(angle_difference(deg_to_rad(yaw), deg_to_rad(float(it["struct"]["yaw"])))) < 0.0001:
 		return
 
-	host._carts._move(id, it, to, yaw, [])
-	host._refile(id)
+	_move(id, it, to, yaw, _riders_now(id, it))
 
 
 # Water at least min_water_m deep under the raft's middle and its bow (half its length ahead along the way it goes).

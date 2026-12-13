@@ -18,6 +18,14 @@ static var _rope_mat: StandardMaterial3D
 const MODEL := "res://assets/models/structures/log_raft.glb"   # the Blender model when present (parts named below), else the built look
 
 
+# What players stand on and bump into: the deck and the mast's foot. On the root, not the rocking hull, so a player on the deck stands still.
+static func _solids(root: Node3D, c: Dictionary) -> void:
+	var deck_y: float = float(c.get("deck_y_m", 0.36))
+	var deck: Array = c.get("deck_m", [4.0, 5.6])
+	PieceLook._solid(root, Vector3(float(deck[0]), 0.12, float(deck[1])), Vector3(0.0, deck_y - 0.06, 0.0))
+	PieceLook._solid(root, Vector3(0.28, 2.0, 0.28), Vector3(0.0, deck_y + 1.0, float(deck[1]) * 0.5 - 0.4 * float(deck[1])))
+
+
 # The model file: Y up, origin at the waterline middle, bow +Z. Parts: Hull, Mast, Yard, SailFull (origin on the yard line, hanging down -Y),
 # SailFurled, Rudder, Tiller. Sail step 0 shows SailFurled; steps 1 to 3 show SailFull scaled down from the yard by the step. null: no file.
 static func _from_model(state: Array) -> Node3D:
@@ -55,11 +63,13 @@ static func build(c: Dictionary, state: Array) -> Node3D:
 	var model: Node3D = _from_model(state)
 
 	if model != null:
+		_solids(model, c)
 		return model
 
 	_make_materials()
 	var root: Node3D = Node3D.new()
 	root.name = "LogRaft"
+	_solids(root, c)
 	var hull: Node3D = RaftBob.new()
 	hull.name = "Hull"
 	root.add_child(hull)
@@ -81,7 +91,6 @@ static func build(c: Dictionary, state: Array) -> Node3D:
 		var z: float = -length * 0.5 + 0.125 + 0.25 * float(k)
 		PieceLook._box(hull, Vector3(width, 0.06, 0.22), Vector3(0.0, deck_y - 0.03, z), PieceLook._planks)
 
-	PieceLook._solid(hull, Vector3(width, 0.12, length), Vector3(0.0, deck_y - 0.06, 0.0))   # the deck you stand on
 
 	for side in [-1.0, 1.0]:   # side rails and posts with rope lashings (image 3.2, 3.3)
 		var rail: MeshInstance3D = PieceLook._cyl(hull, 0.14, length, Vector3(side * (width * 0.5 - 0.1), deck_y + 0.08, 0.0), PieceLook._log, 8)
@@ -95,7 +104,6 @@ static func build(c: Dictionary, state: Array) -> Node3D:
 
 	var mast_z: float = length * 0.5 - 0.4 * length
 	PieceLook._cyl(hull, 0.14, 5.15, Vector3(0.0, deck_y + 2.575, mast_z), PieceLook._log, 10, 0.09)   # mast (image 3.5)
-	PieceLook._solid(hull, Vector3(0.28, 2.0, 0.28), Vector3(0.0, deck_y + 1.0, mast_z))
 
 	for h in [0.3, 1.0, 2.7, 4.8]:
 		PieceLook._cyl(hull, 0.16, 0.14, Vector3(0.0, deck_y + h, mast_z), _rope_mat, 10)   # rope bands

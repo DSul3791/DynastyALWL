@@ -2880,6 +2880,7 @@ const CART_LOAD := 2
 const CART_UNLOAD := 3
 const GLIDE_RATE := 10.0  # per second: a moved cart covers most of the way to its new place within a fifth of a second (the server's move rate)
 var pulling_id: int = 0          # cart_pull: the cart this player holds the handle of, 0 none
+var raft_ids: Dictionary = {}    # world id -> true: the Log rafts this client has been sent (gone ones are dropped where they are read)
 var captain_raft_id: int = 0     # raft_captain: the Log raft whose tiller this player holds, 0 none (terrain_client sails it)
 var pull_pace_mps: float = 0.0   # and its pace: the walk is capped there (terrain_client)
 var _gliding: Dictionary = {}    # world id -> true while its node is still on the way to its place
@@ -3933,6 +3934,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 
 			if row.size() > 5 and (row[5] as Dictionary).has("raft"):
 				_world[id]["raft"] = str(row[5]["raft"])   # a Log raft's sail step and anchor, as drawn (a change draws it again)
+				raft_ids[id] = true   # terrain_client carries a player standing on its deck
 
 			if row.size() > 5:
 				_note_catch(id, row[5], state)
@@ -4502,7 +4504,7 @@ func foundation_rows() -> Array:
 		# log, stone or brick piece, or anything on a thatch or wooden foundation, did not snap where the server put it).
 		var def: Dictionary = _structure_by_state(state)
 
-		if bool(def.get("foundation", false)) or bool(def.get("piece", false)):
+		if bool(def.get("foundation", false)) or bool(def.get("piece", false)) or (def.has("raft") and _world[id].get("site") == null):   # a raft's deck is a floor (server_items._foundation_rows)
 			rows.append({"pos": _world[id]["pos"], "state": state, "yaw": _world[id]["yaw"]})
 
 	return rows
