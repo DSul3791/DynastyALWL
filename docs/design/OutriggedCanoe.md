@@ -17,6 +17,8 @@ Marks used in this document:
 
 > "build a document for the OutriggedCanoe.md and do the same thing. analyze the image thouroughly and write a detailed description."
 
+> "if the wind is coming straight on this sail can sail 45 deg off that wind . just like any normal triangle sail"
+
 The reference image is Dave's own image. A copy is in the repository at `docs/design/images/outrigged_canoe_reference.jpg`.
 
 ![Outrigged Canoe reference](images/outrigged_canoe_reference.jpg)
@@ -25,7 +27,7 @@ The reference image is Dave's own image. A copy is in the repository at `docs/de
 
 - The name is "Outrigged Canoe". **[DAVE]**
 - It is one long dugout hull with upturned ends, one outrigger float on 2 curved booms, a lashed plank deck, one mast and one crab-claw sail on 2 spars. A steering paddle at the stern steers it. **[DAVE]** (image)
-- The sail drives it from straight downwind up to 45° off the wind (135° off downwind). **[DAVE]** Reading: **[C-1]**.
+- The sail drives it from straight downwind up to 45° off the wind (135° off downwind), like any normal triangle sail. **[DAVE]**
 - It is much faster than the raft: top speed 6.4 m/s, 2 times the raft. **[DAVE]** Number: **[C-5]**.
 - The player builds it with the hammer on water near the beach. The player places the blueprint, then fills its materials. **[DAVE]**
 - It has its own inventory, like a wagon. **[DAVE]**
@@ -207,7 +209,7 @@ The calculation has the same 3 steps as the raft (**[RAFT 5.1]**): wind speed, h
 
 1. **Wind speed**: `wind_mps` from `src/shared/weather.gd`, the mean wind. **[RAFT 5.1]**
 2. **Hull drag**: `hull_factor = 0.80`. The long, sleek hull has much less drag than the logs (raft 0.35). **[DAVE]** "much faster". Number: **[C-5]**.
-3. **Heading loss**: `heading_factor` from a table by `angle` off straight downwind. **[DAVE]** "can sail up to 45 degrees upwind". Reading: **[C-1]**.
+3. **Heading loss**: `heading_factor` from a table by `angle` off straight downwind. **[DAVE]** "if the wind is coming straight on this sail can sail 45 deg off that wind".
 
 | Angle off downwind | Point of sail | `heading_factor` |
 |---|---|---|
@@ -356,7 +358,7 @@ The same as the raft (**[RAFT 8]**): R-CORE-NO-DEATH, R-CORE-NO-GATEKEEPING, R-C
 
 | Id | Assumption |
 |---|---|
-| C-1 | "up to 45 degrees upwind" = the sail drives the canoe to within 45° of the wind, so up to 135° off downwind. |
+| C-1 | Decided by Dave, 13 Dec 2026: to within 45° of the wind (135° off downwind). |
 | C-2 | Bow at the left of the image, stern at the right (tack and steering paddle). Outrigger on the port side. |
 | C-3 | All sizes come from the image, corrected for the perspective by eye. |
 | C-4 | The mast tilts forward about 3°. Rigging layout and rope size read from the image. |
@@ -381,7 +383,7 @@ The same as the raft (**[RAFT 8]**): R-CORE-NO-DEATH, R-CORE-NO-GATEKEEPING, R-C
 
 ## 12. Open questions for Dave
 
-1. **Upwind (C-1)**: does "up to 45 degrees upwind" mean "to within 45° of the wind"? The other reading is "45° past across the wind". Both give the same limit: 135° off downwind.
+1. Upwind: answered 13 Dec 2026. It sails to within 45° of the wind.
 2. **Speed (C-5)**: is 2 times the raft (top 6.4 m/s, about 4.8 m/s in a normal wind across) the right "much faster"?
 3. **Size (C-6)**: is the smallest size that fits a bed, a campfire and a chair right? Or must it also take 2 beds with a campfire?
 4. **Inventory (C-11)**: is the Small wagon size (20 slots, 300 kg) right? Is E on the crate the right way to open it?
