@@ -14381,7 +14381,7 @@ func _rake(peer: int, inv, slot: int, at: Vector3) -> int:
 			best = (heap["pos"] as Vector3).distance_to(me)
 			spot = heap["pos"]
 
-	var count: int = int(cfg.get("per_stroke", 10))
+	var count: int = roundi(float(cfg.get("per_stroke", 10)) * maxf(float(table.entry(table.id_of(inv.numbers[hand])).get("rake_speed", 1.0)), 1.0))   # a metal rake gathers more each stroke (Dave 13 Dec 2026: a rake for each tool tier)
 	drop_in_world(leaves, count, spot, 0, 0.0, NAN, NAN, key_of(peer))
 	_wear_slot(peer, inv, hand, "")
 	return count

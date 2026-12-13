@@ -1038,3 +1038,13 @@ func rake_checks() -> void:
 	items._pickup(1, inv, heap_id)
 	check(inv.count_of(leaves) == 100 and int(items._items[heap_id]["count"]) == 16 * per - 100, "E takes 100 Leaves from the heap and leaves the rest (%d in pack)" % inv.count_of(leaves))
 
+
+	# A rake for each metal tool tier (Dave 13 Dec 2026): a Steel - Rake stroke gathers per_stroke times its rake_speed; the hold repeats at the server's gap.
+	var steel: int = items.table.number_of("steel_rake")
+	inv.add(steel, 1)
+	inv.move(inv.numbers.find(steel), 0)
+	items._rake_at.clear()
+	var more: int = items._rake(1, inv, 0, spot)
+	check(more == roundi(per * float(items.table.entry("steel_rake")["rake_speed"])) and more > per, "a Steel - Rake gathers more each stroke (%d, wooden %d)" % [more, per])
+	var HeldItemScript = load("res://src/client/held_item.gd")
+	check(HeldItemScript.rake_repeat_s(int(items._drops["rake"]["gap_ms"])) * 1000.0 > float(items._drops["rake"]["gap_ms"]), "holding the button rakes a little slower than the server's gap, so no stroke is refused")

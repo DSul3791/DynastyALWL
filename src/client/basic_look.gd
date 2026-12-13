@@ -3530,6 +3530,52 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			var frame: Transform3D = Transform3D(Basis(Vector3.UP, -0.2) * Basis(Vector3(0.0, 0.0, 1.0), Vector3(1.0, 0.0, 0.0), Vector3(0.0, 1.0, 0.0)), Vector3(0.522, 0.0, 0.05))
 			_plate(parts, 0.0, 0.13, 0.18, 0, 8, blade, true, metal_blade, rough, 0.3, frame, 1, 2.6 if stone_blade else 1.0)   # the blade plate, hanging toward +z, wide across y (a chunky stone head is thicker)
 			_plate(parts, 0.0, 0.13, 0.18, 8, 12, Color(0.55, 0.55, 0.52) if bits.has("steel") else blade * 1.9, false, metal_blade, rough, 0.3, frame, 1)   # its bright, worn cutting edge
+		"rake":
+			# A garden rake (Dave 13 Dec 2026: "it needs a new model or procedurally made model because its just a hoe right now"): the hoe's 1.25 m ash haft, then a head
+			# 0.42 m wide across y at its end with teeth pointing toward +z, held by two braces from the haft. Wood (no bits): a wooden head with fat round pegs; a metal tier
+			# (bits "metal"): a socket, a thin forged bar with 12 slim tapered tines and rod braces in the tier's metal (TIER_METAL). Mesh axes as the hoe: haft along x, grip at -x.
+			var metal_head: bool = bits.has("metal")
+			var ash: Color = Color(0.42, 0.3, 0.17)
+			var head: Color = tier_metal(bits, color) if metal_head else ash.darkened(0.12)
+			var rough: float = 0.6
+			_cyl_taper(parts, 0.0195, 0.0185, 0.42, Vector3(0.24, 0.0, 0.0), _tone(ash, 1, 0.1), 10)
+			_cyl_taper(parts, 0.0185, 0.0195, 0.42, Vector3(-0.18, 0.0, 0.0), _tone(ash, 2, 0.1), 10)
+			_cyl_taper(parts, 0.0195, 0.021, 0.42, Vector3(-0.6, 0.0, 0.0), _tone(ash, 3, 0.1), 10)
+			_wrap(parts, -0.28, -0.12, 0.0202)
+			_sph(parts, 0.021, Vector3(0.8, 1.0, 1.0), Vector3(-0.815, 0.0, 0.0), _tone(ash, 4, 0.06))
+			var bar_x: float = 0.53
+			var spread: float = 0.42
+			var teeth: int = 12 if metal_head else 9
+			if metal_head:
+				_cyl_taper(parts, 0.021, 0.016, 0.09, Vector3(0.475, 0.0, 0.0), head * 0.8)                      # the socket over the haft end
+				_metal(parts, rough, 0.6)
+				_box(parts, Vector3(0.018, spread, 0.016), Vector3(bar_x, 0.0, 0.0), head)                        # the forged bar
+				_metal(parts, rough, 0.6)
+			else:
+				_cyl_taper(parts, 0.0185, 0.017, 0.07, Vector3(0.48, 0.0, 0.0), _tone(ash, 6, 0.1), 10)           # the haft runs on into the beam
+				_box(parts, Vector3(0.04, spread, 0.032), Vector3(bar_x, 0.0, 0.0), head)                         # the wooden head beam
+			for brace in range(2):                                                                                # two braces from the haft to the head, a "bow" either side
+				var side: float = -1.0 if brace == 0 else 1.0
+				var from: Vector2 = Vector2(0.39, 0.0)
+				var to: Vector2 = Vector2(bar_x, side * spread * 0.32)
+				var mid: Vector2 = (from + to) * 0.5
+				var thick: float = 0.01 if metal_head else 0.016
+				_box_rot(parts, Vector3(from.distance_to(to), thick, thick), Vector3(mid.x, mid.y, 0.0), Vector3(0.0, 0.0, (to - from).angle()), head if metal_head else _tone(ash, 5 + brace, 0.08))
+				if metal_head:
+					_metal(parts, rough, 0.6)
+			for k in range(teeth):                                                                                # the teeth, along y, pointing toward +z
+				var y: float = lerpf(-spread * 0.46, spread * 0.46, float(k) / float(teeth - 1))
+				if metal_head:
+					var tine: CylinderMesh = CylinderMesh.new()
+					tine.top_radius = 0.0025
+					tine.bottom_radius = 0.0055
+					tine.height = 0.075
+					tine.radial_segments = 5
+					tine.rings = 1
+					parts.append([tine, Transform3D(Basis.from_euler(Vector3(PI * 0.5, 0.0, 0.0)), Vector3(bar_x, y, 0.045)), head.darkened(0.05)])
+					_metal(parts, rough, 0.6)
+				else:
+					_cyl(parts, 0.007, 0.07, Vector3(bar_x, y, 0.05), Vector3(PI * 0.5, 0.0, 0.0), _tone(ash.darkened(0.05), k, 0.08))
 		"knife":
 			# A stone knife (Dave 2026-10-25: tools to the pickaxe standard; review: matt stone, wrapped handle, leaf blade): a short ash handle wrapped in three dark hide bands,
 			# a bound joint where the blade is set straight into it, and a leaf-shaped knapped stone blade, thick straight back along -z, curved cutting edge toward +z, slightly
