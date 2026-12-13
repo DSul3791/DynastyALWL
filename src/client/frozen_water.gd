@@ -44,8 +44,8 @@ static func thaw_of(cover: float, peak: float) -> float:
 
 
 # The water temperature a spring gives at `altitude_m` (C).
-static func spring_c(zone_group: String, altitude_m: float) -> float:
-	var climate: Dictionary = Climate.of_zone(zone_group)
+static func spring_c(zone_group: String, altitude_m: float, row: float = NAN, equator_row: int = 0) -> float:
+	var climate: Dictionary = Climate.of_row(Climate.row_or_zone(row, zone_group), equator_row)   # the spring's latitude (as the air beside it)
 	return float(climate["sea_level_mean_c"]) - float(climate["lapse_c_per_km"]) * maxf(altitude_m, 0.0) / 1000.0 + SPRING_ABOVE_MEAN_C
 
 
@@ -61,7 +61,7 @@ static func spring_open_m(air_c: float, water_c: float, wind: float = 0.0) -> fl
 
 
 # Up to MAX_SPRINGS Vector4(x, z, open radius m, 0), nearest first, from cave_streams.gd pools ([centre, radius, depth] each).
-static func springs_near(pools: Array, at: Vector3, air_c: float, zone_group: String, wind: float = 0.0) -> PackedVector4Array:
+static func springs_near(pools: Array, at: Vector3, air_c: float, zone_group: String, wind: float = 0.0, row: float = NAN, equator_row: int = 0) -> PackedVector4Array:
 	var near: Array = []
 
 	for pool in pools:
@@ -76,7 +76,7 @@ static func springs_near(pools: Array, at: Vector3, air_c: float, zone_group: St
 
 	for entry in near.slice(0, MAX_SPRINGS):
 		var centre: Vector3 = entry[1]
-		out.append(Vector4(centre.x, centre.z, spring_open_m(air_c, spring_c(zone_group, centre.y), wind), 0.0))
+		out.append(Vector4(centre.x, centre.z, spring_open_m(air_c, spring_c(zone_group, centre.y, row, equator_row), wind), 0.0))
 
 	return out
 
