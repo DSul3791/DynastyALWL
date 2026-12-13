@@ -4095,7 +4095,7 @@
 		"wool": {
 			"number": 364,
 			"name": "Wool",
-			"description": "Fleece from a wild sheep. Warm, and spun into thread.",
+			"description": "Fleece from a sheep, shorn or skinned. Warm, and spun into thread.",
 			"kind": "material",
 			"stack": 10000,
 			"look_alikes": [],
@@ -9473,8 +9473,8 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"future": true,
-				"note": "Future placeholder (item_system.md): no blueprint or structure row until its system lands. Plan: With yarn and thread; the hand cloth recipes go when it lands."
+				"note": "Placed station (TODO W3, 13 Dec 2026): row state 548, blueprint 425. Spins wool or flax into thread; thread by hand from plant fiber stays.",
+				"slots": 8
 			},
 			"loom": {"number": 846, "name": "Loom", "description": "A wooden frame loom for weaving thread into cloth.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed station: row state 245 (Mission 001 phase 2b).", "slots": 8},
 			"leather_belt": {

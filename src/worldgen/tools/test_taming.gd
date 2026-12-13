@@ -212,6 +212,25 @@ func _init() -> void:
 	check(taming.act(1, "feed", hen, "") == "Henrietta has eaten today.", "once a game day")
 	stand(items, bird["pos"] + Vector3(20.0, 0.0, 0.0))
 	check(taming.act(1, "feed", hen, "") == "Get closer to feed it.", "feeding needs you beside it")
+	# TODO W4 (13 Dec 2026): a tame sheep is shorn with a knife once a season. The tame chicken stands in for a sheep (the rows are per kind).
+	stand(items, bird["pos"] + Vector3(1.0, 0.0, 0.0))
+	check(taming.act(1, "feed", hen, "shear") == "Only a sheep gives wool.", "only a sheep is shorn")
+	bird["sp"] = "sheep"
+	taming.state(bowl)["tame"]["sheep"] = {"name": "Henrietta"}
+	var wool: int = items.table.number_of("wool")
+	items.report_held(1, wheat)
+	check(taming.act(1, "feed", hen, "shear") == "Hold a knife to shear it.", "shearing needs a knife in hand")
+	var knife: int = items.table.number_of("stone_knife")
+	items.inventory_of(1).add(knife, 1)
+	items.report_held(1, knife)
+	check(taming.act(1, "feed", hen, "shear") == "You shear Henrietta: 8 wool." and items.inventory_of(1).count_of(wool) == 8, "a knife in hand: 8 wool")
+	check(taming.act(1, "feed", hen, "").begins_with("Henrietta was shorn this season") and items.inventory_of(1).count_of(wool) == 8, "E with a knife: once a season")
+	clock[0] += 92.0 * DAY
+	check(taming.act(1, "feed", hen, "") == "You shear Henrietta: 8 wool." and items.inventory_of(1).count_of(wool) == 16, "the next season it is shorn again")
+	clock[0] -= 92.0 * DAY   # back to the day the steps below expect
+	bird["sp"] = "chicken"
+	taming.state(bowl)["tame"].erase("sheep")
+	items.report_held(1, wheat)
 	# Thirsty, it drinks at water 6 m off (a fake pond east of it) and is then not thirsty.
 	var pond_x: float = bird["pos"].x + 5.0
 	animals.water_level = func(x, _z): return GROUND + 1.0 if x > pond_x else NAN

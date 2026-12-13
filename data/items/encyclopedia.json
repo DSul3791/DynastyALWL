@@ -5832,7 +5832,8 @@
 			"description": "Tall stalks with strong fibers inside.",
 			"how_to_get": [],
 			"used_for": [
-				"Used in Linen"
+				"Used in Linen",
+				"Used in Thread (flax)"
 			],
 			"obtainable_now": true
 		},
@@ -6221,12 +6222,13 @@
 		"wool": {
 			"name": "Wool",
 			"kind": "material",
-			"description": "Fleece from a wild sheep. Warm, and spun into thread.",
+			"description": "Fleece from a sheep, shorn or skinned. Warm, and spun into thread.",
 			"how_to_get": [
 				"Dropped by wild sheep when worked with a knife"
 			],
 			"used_for": [
-				"Used in Wool cloth"
+				"Used in Wool cloth",
+				"Used in Thread (wool)"
 			],
 			"obtainable_now": true
 		},
@@ -11131,8 +11133,7 @@
 			"description": "A treadle wheel that spins wool and flax into thread.",
 			"how_to_get": [],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "planned"
+			"obtainable_now": true
 		},
 		"loom": {
 			"name": "Loom",
