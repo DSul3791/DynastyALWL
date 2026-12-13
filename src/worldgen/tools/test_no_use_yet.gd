@@ -92,6 +92,18 @@ func _init() -> void:
 	# The last three (Parry, Sweep, Rapier master moves) got their moves on 13 Dec 2026 (TODO item 5): none is planned now, and the marker stays
 	# for the next one.
 	check(screen.contains("planned: nothing practises it yet"), "the skills screen source marks planned skills (%s now; a source check: no UI here)" % (", ".join(planned) if not planned.is_empty() else "none"))
+	# The rule itself, on a copy (skill_table.gd rows, as the character screen): a planned skill waiting on an unmet need is left out, and one
+	# with no need is listed and marked planned.
+	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/skills.json"))
+	cfg["skills"]["parry"]["placeholder"] = true
+	cfg["skills"]["parry"]["needs"] = [{"skill": "rapier", "value": 15}]
+	cfg["skills"]["sweep"]["placeholder"] = true
+	var listed: Dictionary = {}
+
+	for r in load("res://src/client/ui/goals/skill_table.gd").rows(cfg, []):
+		listed[str(r["id"])] = r
+
+	check(not listed.has("parry") and listed.has("sweep") and bool(listed["sweep"]["planned"]) and listed.has("strike") and not bool(listed["strike"]["planned"]), "a planned skill waiting on a need is left out; one open is listed as planned (%s)" % str(listed.get("sweep", {})))
 
 	# 4. Every shield says what its raised block stops (test_shield_block.gd plays it).
 	var shields: Array = []
