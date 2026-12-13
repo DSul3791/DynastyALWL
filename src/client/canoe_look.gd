@@ -54,9 +54,9 @@ static func build(c: Dictionary, state: Array) -> Node3D:
 	var body: MeshInstance3D = PieceLook._cyl(hull, 0.6, 10.0, Vector3(0.0, deck_y - 0.55, 0.0), _hull_mat, 12)
 	body.rotation.x = PI * 0.5
 
-	for end in [1.0, -1.0]:   # the upturned horns (image 3.1): stern higher than bow
-		var horn: MeshInstance3D = PieceLook._cyl(hull, 0.25, 1.4 if end > 0.0 else 2.0, Vector3(0.0, deck_y + (0.3 if end > 0.0 else 0.6), end * 5.0), _hull_mat, 8, 0.04)
-		horn.rotation.x = -end * 0.6
+	for tip in [1.0, -1.0]:   # the upturned horns (image 3.1): stern higher than bow
+		var horn: MeshInstance3D = PieceLook._cyl(hull, 0.25, 1.4 if tip > 0.0 else 2.0, Vector3(0.0, deck_y + (0.3 if tip > 0.0 else 0.6), tip * 5.0), _hull_mat, 8, 0.04)
+		horn.rotation.x = -float(tip) * 0.6
 
 	PieceLook._box(hull, Vector3(DECK_X.y - DECK_X.x, 0.08, length), Vector3((DECK_X.x + DECK_X.y) * 0.5, deck_y - 0.04, 0.0), PieceLook._planks)
 	var ama: MeshInstance3D = PieceLook._cyl(hull, 0.19, 5.4, FLOAT_AT, _hull_mat, 10, 0.12)

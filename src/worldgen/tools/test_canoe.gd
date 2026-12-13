@@ -123,7 +123,9 @@ func _server() -> void:
 
 	check(HeldTool.hit_site(items, ids[0]) and items._rafts.is_raft(items._items[ids[0]]) and bool(items._items[ids[0]]["struct"]["raft"]["anchor"]), "filled, it is a canoe with its anchor down")
 	var id: int = ids[0]
-	check(is_equal_approx(items._carts.room_kg(id), 600.0), "its own store takes 600 kg, like a wagon (%s)" % items._carts.room_kg(id))
+	var uid: int = int(items._items[id]["struct"].get("uid", 0))
+	check(uid != 0 and items._chests.has(uid), "it has its own store, like a wagon (uid %d)" % uid)
+	check(is_equal_approx(items._carts.room_kg(id), 600.0), "its store takes 600 kg (%s)" % items._carts.room_kg(id))
 
 	# Sail it across the wind: the bow at +X (yaw 90), the wind toward +Z.
 	items._items[id]["struct"]["yaw"] = 90.0

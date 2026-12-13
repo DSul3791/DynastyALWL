@@ -139,6 +139,11 @@ func noun_of(v: Dictionary) -> String:
 
 
 func noun_for(id: int) -> String:
+	var boat: Dictionary = host._items.get(id, {})
+
+	if host._rafts != null and host._rafts.is_raft(boat):
+		return str(host._rafts.cfg_of(host._structures.get(str(boat["struct"]["kind"]), {})).get("noun", "boat"))   # a boat's own store when full
+
 	return noun_of(vehicle_of(host._items.get(cart_for(id), {})))
 
 

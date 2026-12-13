@@ -392,6 +392,11 @@ func place(peer: int, at: Vector3, yaw_deg: int, kind: String, blueprint: Dictio
 		"struct": {"kind": kind, "yaw": float(posmod(yaw_deg, 360)), "owner": str(host._peer_key.get(peer, "")), "born": host._now_game_s(),
 			"raft": {"sail": 0, "anchor": true}}}   # Dave 13 Dec 2026: "when you place it the anchor is down so it doesnt float off"
 
+	if int(def.get("slots", 0)) > 0:   # a boat with its own store (the Outrigged Canoe), made as server_items._place makes any store
+		entry["struct"]["uid"] = host._next_uid
+		host._chests[host._next_uid] = host._new_store(kind)
+		host._next_uid += 1
+
 	if not blueprint.is_empty() and not host.free_build:
 		entry["struct"]["site"] = {"bp": int(blueprint["number"]), "have": {}}
 
@@ -411,6 +416,7 @@ func place(peer: int, at: Vector3, yaw_deg: int, kind: String, blueprint: Dictio
 
 
 # Dry land (no water, or water too shallow to float in) within `reach_m` of `at`: 8 directions, every 5 m out.
+# shortcut: 32 sample points can miss a very narrow spit, and the placing ghost does not know this rule (the server refuses with why).
 func _land_near(at: Vector3, reach_m: float) -> bool:
 	if not host.water_depth_at.is_valid():
 		return true
