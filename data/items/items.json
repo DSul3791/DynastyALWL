@@ -7792,7 +7792,7 @@
 			"wooden_trellis": {
 				"number": 705,
 				"name": "Trellis",
-				"description": "A lattice of sticks to set beside a plot for climbing plants. Nothing grows up it yet.",
+				"description": "A lattice of sticks beside a plot. Peas within 1.5 m climb it and give half again as much.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,

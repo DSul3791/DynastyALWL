@@ -291,6 +291,21 @@ func seeds_part() -> void:
 	check(items.harvest(1, items.inventory_of(1), bed) and count("parsnip") == int(crops()["parsnip"]["yields"][0][1]), "harvested by hand it gives %d parsnips" % count("parsnip"))
 	check(count("parsnip_seeds") - before >= 3 * pinch("parsnip"), "and %d seeds back, three sowings or more" % (count("parsnip_seeds") - before))
 
+	# Peas climb a Trellis (coordinator 13 Dec 2026): a bed with a Trellis within 1.5 m gives half again; a bed without gives the plain yield.
+	give("peas_seeds", 100)
+	var plain_pos: Vector3 = Vector3(63.5, 10.0, 60.5)
+	var climb_pos: Vector3 = Vector3(69.5, 10.0, 60.5)
+	var plain_bed: int = till_at(plain_pos)
+	var climb_bed: int = till_at(climb_pos)
+	check(plain_bed != 0 and climb_bed != 0 and sow_at(plain_pos, "peas_seeds") == 1 and sow_at(climb_pos, "peas_seeds") == 1, "two beds of peas are sown in spring")
+	items.place_piece(1, "wooden_trellis_kit", climb_pos + Vector3(0.0, 0.0, 1.0))
+	days(int(crops()["peas"]["grow_days"]) + 1)
+	var peas_yield: int = int(crops()["peas"]["yields"][0][1])
+	var peas_before: int = count("peas")
+	check(items.harvest(1, items.inventory_of(1), plain_bed) and count("peas") - peas_before == peas_yield, "peas with no Trellis give %d (%d)" % [peas_yield, count("peas") - peas_before])
+	peas_before = count("peas")
+	check(items.harvest(1, items.inventory_of(1), climb_bed) and count("peas") - peas_before == roundi(peas_yield * 1.5), "peas beside a Trellis give half again (%d)" % (count("peas") - peas_before))
+
 
 # 3. Seasons: sowing and winter.
 func seasons_part() -> void:
