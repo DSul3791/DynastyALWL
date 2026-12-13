@@ -987,6 +987,7 @@ func _ready() -> void:
 			HitNumbersScript.spawn(self, at, amount))   # the flesh thud comes with animal_hit below: a tree or boulder blow sends a number too and is not flesh
 	net.start_at_received.connect(_on_start_at)
 	net.admin_status_received.connect(_on_admin_status)
+	net.wet_here_received.connect(func(share: float) -> void: _wet_share = share)   # local rain (R-WORLD-CLIMATE-LATITUDE C3)
 	net.step_to_received.connect(_on_step_to)
 	net.water_received.connect(_on_water_received)
 	net.cave_streams_received.connect(_on_cave_streams)
@@ -2909,6 +2910,9 @@ var _drink_cells: Dictionary = {}    # Vector2i world sample (cell_m grid) -> 1 
 var _drink_cell_m: float = 8.0
 var _row_here: int = WeatherScript.STARTER_ROW   # starter-calendar: until the first weather step; the tile row the player stands in (set each second in _update_weather): its own seasons, sun and ice
 var _eq_row: int = 0                 # the world's equator tile row
+var _row_f_here: float = WeatherScript.STARTER_ROW   # starter-calendar: until the first weather step; the player's fractional row (Climate.row_f_of_z): the air at their exact latitude
+var _wet_share: float = 1.0          # the rain share of the ground under the player (protocol 185 wet_here; 1 until the server says)
+var _ice_row: float = WeatherScript.STARTER_ROW      # starter-calendar: until the first weather step; the player's ice row (Climate.ice_row_of_z): pond, puddle and sea ice, as the server
 var _ice_across: bool = false        # the row is across the equator from the starter island (its year half a year on): ice answers kept for the other side are dropped
 var _view_season: String = ""       # the season the flora view draws: the player's, held near the equator's row edge (_update_weather)
 const VIEW_SEASON_EDGE_M := 64.0     # how far past that edge the player walks before the view takes the new side's season
@@ -3565,6 +3569,8 @@ func _update_weather() -> void:
 	var row: int = ClimateScript.row_of_z(_anchor.z, tile_m)
 	var group: String = WeatherScript.zone_group(world.get("zones", []), int(world.get("equator_row", 0)), row)
 	_row_here = row
+	_row_f_here = ClimateScript.row_f_of_z(_anchor.z, tile_m)   # the server reads the same (terrain_server._weather_here)
+	_ice_row = ClimateScript.ice_row_of_z(_anchor.z, tile_m)
 	_eq_row = int(world.get("equator_row", 0))
 	var across: bool = ClimateScript.local_year_phase(0.0, row, _eq_row) > 0.25
 
@@ -3576,7 +3582,8 @@ func _update_weather() -> void:
 
 	DayCycleScript.sky_row_latitude = ClimateScript.latitude_of_row(row, int(world.get("equator_row", 0)))   # this row's sky
 	under_cover = CoverScript.at(_anchor, flora.cover) if flora != null else 0.0
-	weather = WeatherScript.state(int(world.get("master_seed", 0)), game_clock.seconds, group, _anchor.y, 0.0, row, int(world.get("equator_row", 0)))
+	weather = WeatherScript.state(int(world.get("master_seed", 0)), game_clock.seconds, group, _anchor.y, 0.0, _row_f_here, int(world.get("equator_row", 0)),
+		WeatherScript.weather_spot(_anchor.x, _anchor.z, tile_m), _wet_share)   # the local rain front over this spot, as the server's _weather_here
 	# The drink rule's season and rain as the server reads them (_drink_source_ok): the season at the player's row (season_at), and the rain
 	# over this spot (the server's weather_at, terrain_server._weather_here: this row and height, the same state as this sky).
 	_drink_season = WeatherScript.season_at(game_clock.seconds, _anchor.z, tile_m, int(world.get("equator_row", 0)))
@@ -3613,7 +3620,7 @@ func _update_weather() -> void:
 
 	if ocean_ice != null:
 		# The sea never freezes outside the arctic zone (Ice.sea_cover); there, salt water freezes at -1.8 C.
-		ocean_ice.update(_anchor, IceScript.sea_cover(game_clock.seconds, group, int(world.get("master_seed", 0)), _row_here, _eq_row))
+		ocean_ice.update(_anchor, IceScript.sea_cover(game_clock.seconds, group, int(world.get("master_seed", 0)), _ice_row, _eq_row))
 
 	if sound != null and sound.weather != null:
 		sound.weather.ice_cover = ice_now
@@ -3625,7 +3632,7 @@ func _update_weather() -> void:
 	tw = Probe.start()
 
 	if weather_look != null and weather_look.puddles != null:
-		weather_look.puddles.set_ice_from(game_clock.seconds, group, _anchor.y, _row_here, _eq_row)      # puddles freeze by the same rule, shallow (every 10 s)
+		weather_look.puddles.set_ice_from(game_clock.seconds, group, _anchor.y, _ice_row, _eq_row)      # puddles freeze by the same rule, shallow (every 10 s)
 
 	if sound_tests.weather_at < 0 and sound != null and sound.weather != null:
 		sound.weather.apply_state(weather)
@@ -3686,7 +3693,7 @@ var _ice_memo: Dictionary = {}   # [depth, zone group, seed, height band, game t
 var _ice_task: int = -1
 var _ice_task_out: Dictionary = {}   # written by the worker, read only after it finished
 var _ice_last: Dictionary = {}       # {"cover", "peak"} at the anchor
-var _ice_last_key: Array = []        # [zone group, height band] that answer was asked for
+var _ice_last_key: Array = []        # [zone group, height band, ice row] that answer was asked for
 var _ice_task_key: Array = []        # the same for the task still running
 
 
@@ -3699,18 +3706,18 @@ func _ice_season_now(group: String, seed_value: int) -> Dictionary:
 		WorkerThreadPool.wait_for_task_completion(_ice_task)
 		_ice_task = -1
 
-		if str(_ice_task_key[0]) == group and absi(int(_ice_task_key[1]) - band) <= 1:   # asked for another zone or height: dropped
+		if str(_ice_task_key[0]) == group and absi(int(_ice_task_key[1]) - band) <= 1 and absf(float(_ice_task_key[2]) - _ice_row) <= ClimateScript.ICE_ROW_STEP:   # asked for another zone, height or latitude: dropped
 			_ice_last = _ice_task_out
 			_ice_last_key = _ice_task_key
 
 	# The first answer, and the first after a new zone or a move of two height bands or more (a teleport, a respawn): worked out here once,
 	# so the step and the look never use another place's ice. A climb into the next band (under 0.1 C of air) waits for the worker.
-	if _ice_last.is_empty() or str(_ice_last_key[0]) != group or absi(int(_ice_last_key[1]) - band) >= 2:
-		_ice_last = IceScript.season(game_s, group, height, ICE_POND_DEPTH_M, seed_value, _row_here, _eq_row)
-		_ice_last_key = [group, band]
+	if _ice_last.is_empty() or str(_ice_last_key[0]) != group or absi(int(_ice_last_key[1]) - band) >= 2 or absf(float(_ice_last_key[2]) - _ice_row) > ClimateScript.ICE_ROW_STEP:
+		_ice_last = IceScript.season(game_s, group, height, ICE_POND_DEPTH_M, seed_value, _ice_row, _eq_row)
+		_ice_last_key = [group, band, _ice_row]
 	elif _ice_task < 0:
-		_ice_task_key = [group, band]
-		var row: int = _row_here
+		_ice_task_key = [group, band, _ice_row]
+		var row: float = _ice_row
 		var eq: int = _eq_row
 		_ice_task = WorkerThreadPool.add_task(func() -> void: _ice_task_out = IceScript.season(game_s, group, height, ICE_POND_DEPTH_M, seed_value, row, eq), true, "pond ice")
 
@@ -3724,7 +3731,7 @@ func _finish_ice_task() -> void:
 
 
 func _ice_memo_key(group: String, depth_m: float) -> Array:
-	return [depth_m, group, int(world.get("master_seed", 0)), int(floorf(maxf(_anchor.y, 0.0) / ICE_MEMO_BAND_M)), int(floorf(game_clock.seconds / ICE_MEMO_GAME_S))]
+	return [depth_m, group, int(world.get("master_seed", 0)), int(floorf(maxf(_anchor.y, 0.0) / ICE_MEMO_BAND_M)), int(floorf(game_clock.seconds / ICE_MEMO_GAME_S)), _ice_row]
 
 
 func _ice_memo_put(group: String, depth_m: float, season: Dictionary) -> void:
@@ -3738,7 +3745,7 @@ func _ice_season(group: String, depth_m: float) -> Dictionary:
 	var key: Array = _ice_memo_key(group, depth_m)
 
 	if not _ice_memo.has(key):
-		_ice_memo_put(group, depth_m, IceScript.season(game_clock.seconds, group, maxf(_anchor.y, 0.0), depth_m, int(world.get("master_seed", 0)), _row_here, _eq_row))
+		_ice_memo_put(group, depth_m, IceScript.season(game_clock.seconds, group, maxf(_anchor.y, 0.0), depth_m, int(world.get("master_seed", 0)), _ice_row, _eq_row))
 
 	return _ice_memo[key]
 
@@ -3757,7 +3764,7 @@ func _update_ice_feel_weather(ice_now: float, group: String, now: int, thaw_seas
 			_ice_thaw = _frozen_force.z
 		else:
 			var season: Dictionary = thaw_season if not thaw_season.is_empty() else IceScript.season(game_clock.seconds, group, maxf(_anchor.y, 0.0), ICE_POND_DEPTH_M,
-				int(world.get("master_seed", 0)), _row_here, _eq_row)
+				int(world.get("master_seed", 0)), _ice_row, _eq_row)
 			_ice_thaw = FrozenWater.thaw_of(float(season["cover"]), float(season["peak"]))
 
 		var moat: int = IceFeelScript.moat_cells(_ice_thaw)
@@ -4045,8 +4052,8 @@ func _update_frozen_water(group: String, now: int) -> void:
 		for tile in _cave_streams._pools:
 			pools.append_array(_cave_streams._pools[tile])
 
-	var air: float = WeatherScript.air_c(game_clock.seconds, group, maxf(_anchor.y, 0.0), seed_value, _row_here, _eq_row)
-	var springs: PackedVector4Array = FrozenWater.springs_near(pools, _anchor, air, group, float(weather.get("wind", 0.0)))
+	var air: float = WeatherScript.air_c(game_clock.seconds, group, maxf(_anchor.y, 0.0), seed_value, _row_f_here, _eq_row)
+	var springs: PackedVector4Array = FrozenWater.springs_near(pools, _anchor, air, group, float(weather.get("wind", 0.0)), _row_f_here, _eq_row)
 	var holes: PackedVector4Array = FrozenWater.holes_near(ice_holes + _frozen_hole + _ice_patches, _anchor, game_clock.seconds)
 	LiquidSurface.set_ice_all(get_tree(), true, look, springs, holes)
 
@@ -5744,6 +5751,9 @@ var debug_clip: String = ""                              # shot runner only (--s
 var debug_pace: float = -1.0                              # shot runner only: pretend to move at this speed (m/s) so the walk animation plays
 var shot_stance: int = -1                                # shot runner only (--shot-stance): draw the third-person body in this stance (0 stand, 1 crouch, 2 sit, 3 lie) even while the runner flies
 var _view_m: float = 3.0
+var _raft_steer: int = 0                  # the steer last sent at a raft's tiller (-1, 0, 1)
+var _raft_steer_id: int = 0               # the raft that steer was sent for
+const RAFT_VIEW_M := 10.0                # the raft camera: third person this far back while at the tiller (LOG_RAFT.md A-13)
 var _view_now: float = 0.0             # the distance drawn now (eases out and in, and shortens when blocked)
 var _avatar                                               # the ragdoll body (src/client/ragdoll_body.gd), feet on the ground under the capsule
 
@@ -5859,6 +5869,10 @@ func _update_view(delta: float) -> void:
 		_dress_avatar()
 
 	var want: float = _view_m if third_person and not spyglass.active else 0.0
+
+	if items != null and items.captain_raft_id != 0 and not spyglass.active:
+		want = RAFT_VIEW_M   # the raft camera (Dave 13 Dec 2026: the captain gets "the camera view from the raft")
+
 	var eye: Vector3 = camera.global_position
 	var aim: Vector3 = camera.global_transform.basis * Vector3(0.0, VIEW_HEIGHT, 1.0)
 
@@ -6215,6 +6229,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and KeyBindings.matches(event, "inventory") and items != null:
 		items.toggle()
 		return
+
+	# At a Log raft's tiller (LOG_RAFT.md 5.2 to 5.4): W raises the sail a step, S lowers it, X stops, furls and drops the anchor or lifts it.
+	if event is InputEventKey and event.pressed and not event.echo and items != null and items.captain_raft_id != 0 and not _screen_up():
+		var raft_op: int = InventoryViewScript.RAFT_SAIL_UP if KeyBindings.matches(event, "move_forward") else (InventoryViewScript.RAFT_SAIL_DOWN if KeyBindings.matches(event, "move_back") else (InventoryViewScript.RAFT_ANCHOR if KeyBindings.matches(event, "sit") else -1))
+
+		if raft_op >= 0:
+			net.inventory_action.rpc_id(1, NetScript.ACT_RAFT, 0, raft_op, 0, Vector3.ZERO)
+			get_viewport().set_input_as_handled()
+			return
 
 	if chat != null and event is InputEventKey and event.pressed and not event.echo and KeyBindings.matches(event, "chat") and not _screen_up():
 		chat.open_box()   # T for talk (Dave 2 Dec 2026)
@@ -6801,6 +6824,13 @@ func _move_player(delta: float) -> void:
 		body.velocity = Vector3.ZERO
 		return
 
+	if items != null and items.captain_raft_id == 0:
+		_raft_steer_id = 0   # let go: the next turn at the tiller, even of the same raft, starts straight
+
+	if items != null and items.captain_raft_id != 0:
+		_stand_at_tiller()
+		return
+
 	var input: Vector3 = Vector3(
 		float(KeyBindings.held("move_right")) - float(KeyBindings.held("move_left")),
 		0.0,
@@ -7137,6 +7167,31 @@ func _view_ground() -> Variant:
 # vehicle's hitch, the animal's when it hitches one, plus most of its slack, inside the server's own margin). A puller far past it was moved by a
 # jump (unstuck, a respawn): the server lets go there (server_carts TELEPORT_M), so nothing is pulled back.
 const CART_TETHER_FAR_M := 12.0
+
+# The captain of a Log raft (LOG_RAFT.md 5.3): stands at the tiller as the raft moves under them, the walk keys sail and steer instead
+# (W and S in _unhandled_input; A and D held here steer, sent when they change). The server moves the raft; the body rides on its drawn deck.
+func _stand_at_tiller() -> void:
+	var row: Dictionary = items._world.get(items.captain_raft_id, {})
+	body.velocity = Vector3.ZERO
+
+	if row.is_empty():
+		return
+
+	var c: Dictionary = items._structure_by_state(int(row.get("state", -1))).get("raft", {})
+	var t: Array = c.get("tiller", [0.5, 0.36, -0.65])
+	var node: Variant = row.get("node")
+	var frame: Transform3D = (node as Node3D).global_transform if node is Node3D and is_instance_valid(node) else Transform3D(Basis(Vector3.UP, deg_to_rad(float(row.get("yaw", 0.0)))), row["pos"])
+	body.global_position = frame * Vector3(float(t[0]), float(t[1]), float(t[2])) + Vector3(0.0, 0.9, 0.0)   # the body's middle over the deck
+	var steer: int = 0 if _screen_up() else int(KeyBindings.held("move_left")) - int(KeyBindings.held("move_right"))   # the bow turns toward the key (+yaw turns it left)
+
+	if items.captain_raft_id != _raft_steer_id:
+		_raft_steer_id = items.captain_raft_id
+		_raft_steer = 0   # a new turn at the tiller starts straight (the server's steer is 0): a key already held is sent below
+
+	if steer != _raft_steer:
+		_raft_steer = steer
+		net.inventory_action.rpc_id(1, NetScript.ACT_RAFT, steer, InventoryViewScript.RAFT_STEER, 0, Vector3.ZERO)
+
 
 func _cart_tether() -> void:
 	var row: Dictionary = items._world.get(items.pulling_id, {})

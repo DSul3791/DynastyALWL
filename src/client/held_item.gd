@@ -2632,6 +2632,28 @@ func _update_blueprint() -> void:
 	if blueprint_state == "" and water_depth_at.is_valid() and PlacementRules.water_short(_placement, kit, _blueprint_at, water_depth_at):
 		blueprint_state = "shallow"   # a fish trap off the water or in too little of it, as the server refuses
 
+	var raft_def: Dictionary = PlacementRules.structure_of_kit(_placement, kit)
+
+	if raft_def.has("raft") and water_depth_at.is_valid():   # a Log raft floats (LOG_RAFT.md 5.11): the sea bed under it is not its ground
+		if blueprint_state in ["steep", "float", "wet"]:
+			blueprint_state = ""
+
+		var raft_basis: Basis = Basis(Vector3.UP, deg_to_rad(float(_blueprint_yaw)))
+		var half: Vector2 = Vector2(float(raft_def.get("footprint_x", 4.2)), float(raft_def.get("footprint_z", 5.8))) * 0.5
+
+		for corner in [Vector3.ZERO, Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y), Vector3(half.x, 0, -half.y), Vector3(-half.x, 0, -half.y)]:
+			var p: Vector3 = _blueprint_at + raft_basis * corner
+			var depth: float = float(water_depth_at.call(p.x, p.z))
+
+			if blueprint_state == "" and (is_nan(depth) or depth < float(raft_def.get("min_water_m", 0.5))):
+				blueprint_state = "shallow"   # under all of it, as the server checks (server_rafts.place)
+
+		var bed: float = _terrain_y(_blueprint_at.x, _blueprint_at.z, _blueprint_at.y, 14.0)
+		var over: float = float(water_depth_at.call(_blueprint_at.x, _blueprint_at.z))
+
+		if not is_nan(bed) and not is_nan(over):
+			_blueprint.global_position.y = bed + over   # drawn on the water's surface, where it floats
+
 	if blueprint_state == "":
 		var covered: bool = footprint != Vector2.ZERO or (_cover_at.is_valid() and _cover_at.call(_blueprint_at))
 		blueprint_state = "covered" if covered else "open"

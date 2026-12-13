@@ -7,6 +7,17 @@ Jamie, 8 Nov 2026. This change does three things:
 
 It is stacked on #616 (`docs/design/still_water_ice.md`).
 
+## Update 13 Dec 2026: climate by latitude (R-WORLD-CLIMATE-LATITUDE)
+
+This replaces `Climate.DEFAULTS` and the per-zone numbers below. Every field is now a smooth curve over |latitude| in `climate.gd` (`of_latitude`, `of_row`):
+- The year mean is world.json `temperature_by_abs_latitude`.
+- The swing is 0 °C at the equator, ±5 °C at row 4 and ±14 °C at the pole.
+- The day range is 14 °C at the equator, 8 °C at row 4 and 5 °C at the pole.
+- Spells are ±4 °C at row 4 and ±3 °C elsewhere.
+- `snow_bias_c` is −5.16 °C over the temperate band and fades to 0 at the desert and arctic edges.
+
+Row 4 keeps its numbers exactly. The server and the clients read the air at the spot's fractional row (`Climate.row_f_of_z`, 1/16 row). Ice reads quarter rows (`Climate.ice_row_of_z`). A caller with no row reads its zone group's middle row (`Climate.ZONE_ROW`). The sections below are kept as the history of the 8 Nov design.
+
 ## The rule
 
 Air temperature at a place and hour (`src/shared/climate.gd`):
