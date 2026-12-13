@@ -1345,8 +1345,7 @@
 			"description": "Sweet watery sap tapped from a tree. Boils down to syrup.",
 			"how_to_get": [],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "planned"
+			"obtainable_now": true
 		},
 		"sea_buckthorn_berries": {
 			"name": "Sea buckthorn berries",
@@ -11117,8 +11116,7 @@
 			"description": "A wooden spout driven into a maple or birch to catch sap.",
 			"how_to_get": [],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "planned"
+			"obtainable_now": true
 		},
 		"cheese_press": {
 			"name": "Cheese press",

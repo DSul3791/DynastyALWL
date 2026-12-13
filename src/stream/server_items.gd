@@ -8284,6 +8284,10 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		_say(peer, "A tree is in the way: fell it first.")
 		return
 
+	if _structure_of_kit(kit_id).has("on_tree") and not _tree_beside(spot, _structure_of_kit(kit_id)):
+		_say(peer, "Set it against a standing %s." % " or ".join(_structure_of_kit(kit_id)["on_tree"]))   # a sap tap: on a birch or maple trunk
+		return
+
 	if kit_id != "campfire_kit":
 		var placed_def: Dictionary = _structure_of_kit(kit_id)
 
@@ -10917,7 +10921,7 @@ func _load_world_items() -> void:
 			if _bridges.is_bridge_kind(str(entry["struct"]["kind"])) and row.size() > 24 and typeof(row[24]) == TYPE_STRING:
 				_bridges.restore_state(entry["struct"], str(row[24]))   # a bridge's two ramp lengths (server_bridges.saved_state)
 
-			var hours_kept: bool = bool(_structures.get(str(entry["struct"]["kind"]), {}).get("fish_trap", false)) or _structures.get(str(entry["struct"]["kind"]), {}).has("coop") or _structures.get(str(entry["struct"]["kind"]), {}).has("cage")
+			var hours_kept: bool = bool(_structures.get(str(entry["struct"]["kind"]), {}).get("fish_trap", false)) or bool(_structures.get(str(entry["struct"]["kind"]), {}).get("sap_tap", false)) or _structures.get(str(entry["struct"]["kind"]), {}).has("coop") or _structures.get(str(entry["struct"]["kind"]), {}).has("cage")
 
 			if hours_kept and row.size() > 24 and typeof(row[24]) == TYPE_STRING:
 				var trap_state: Variant = JSON.parse_string(str(row[24]))
@@ -17209,8 +17213,8 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 	if _traps.is_kind(str(def["kind"])):
 		_traps.on_placed(peer, _next_id - 1)
 
-	if bool(_structures.get(str(def["kind"]), {}).get("fish_trap", false)):
-		entry["struct"]["rolled_s"] = _now_game_s()   # its first hour starts now (_fish_trap_catch_up)
+	if bool(_structures.get(str(def["kind"]), {}).get("fish_trap", false)) or bool(_structures.get(str(def["kind"]), {}).get("sap_tap", false)):
+		entry["struct"]["rolled_s"] = _now_game_s()   # its first hour starts now (_fish_trap_catch_up, _sap_tap_catch_up)
 
 	if attaching:
 		_refresh_pots()   # the fire under it takes the firewood cap now
@@ -19686,6 +19690,9 @@ func _chest_of(peer: int, id: int):
 
 		if bool(def.get("fish_trap", false)):
 			_fish_trap_catch_up(id, it, chest)   # its hours are fished when someone comes to look
+
+		if bool(def.get("sap_tap", false)):
+			_sap_tap_catch_up(id, it, chest)   # its hours of sap when someone comes to look
 
 		if def.has("coop") or def.has("cage"):
 			coops.catch_up(id)   # a chicken coop: its hens' hours, fed and laid, when someone comes to look
@@ -26152,6 +26159,58 @@ func _fish_bait_slot(inv, cfg: Dictionary) -> int:
 				return slot
 
 	return -1
+
+
+# Sap taps (structures.json "sap_tap": true; coordinator 13 Dec 2026, sap had no source): set against a standing tree of on_tree within on_tree_m
+# (_tree_beside), a tap adds its season's sap_per_hour Sap a game hour into its slots, counted up in struct.sap (no dice), up to sap_max. Like a
+# fish trap, its hours since struct.rolled_s are worked out when someone opens it (no regular server work), at most SAP_CATCH_UP_H of them,
+# by the season at that moment. A tap whose tree was felled since drips no more.
+const SAP_CATCH_UP_H := 240
+
+
+func _sap_tap_catch_up(id: int, it: Dictionary, box) -> void:
+	var st: Dictionary = it["struct"]
+	var def: Dictionary = _structures.get(str(st.get("kind", "")), {})
+	var now_s: float = _now_game_s()
+
+	if not st.has("rolled_s"):
+		st["rolled_s"] = now_s
+		_dirty = true
+		return
+
+	var whole_h: int = floori((now_s - float(st["rolled_s"])) / 3600.0)
+
+	if whole_h <= 0:
+		return
+
+	st["rolled_s"] = float(st["rolled_s"]) + float(whole_h) * 3600.0
+	_dirty = true
+	var sap: int = table.number_of("sap")
+
+	if sap <= 0 or not _tree_beside(it["pos"], def):
+		return
+
+	var have: int = box.count_of(sap)
+	var due: float = float(st.get("sap", 0.0)) + float(mini(whole_h, SAP_CATCH_UP_H)) * float((def.get("sap_per_hour", {}) as Dictionary).get(_season_of(it["pos"]), 0.0))
+	var room: int = maxi(int(def.get("sap_max", 8)) - have, 0)
+	var add: int = mini(floori(due), room)
+	st["sap"] = due - float(floori(due)) if add == floori(due) else 0.0   # a full bucket spills the rest
+
+	if add > 0:
+		box.add(sap, add)
+		_push_box(id, box)
+
+
+# A standing tree of the piece's on_tree species (birch, maple) within its on_tree_m of `at` (trees_near and tree_info, the server's hooks).
+func _tree_beside(at: Vector3, def: Dictionary) -> bool:
+	if not trees_near.is_valid() or not tree_info.is_valid():
+		return false
+
+	for found in trees_near.call(at, float(def.get("on_tree_m", 1.5))):
+		if str((tree_info.call(found[0], int(found[1])) as Dictionary).get("name", "")) in def.get("on_tree", []):
+			return true
+
+	return false
 
 
 # Fish traps (structures.json "fish_trap": true, fishing.json "trap"; Part C plan 2): each game hour a trap rolls the fishing cell's stock at
