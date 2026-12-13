@@ -162,9 +162,38 @@ func _process(_delta: float) -> bool:
 	if frames >= 3 and held.size() == 2 and str(held[1]) == "spear":
 		PlayerViewScript.aim_spear(held[0] as Node3D, body)
 
+	if frames == 11 and shoulder_log:
+		body.skeleton.skeleton_updated.connect(_print_log, CONNECT_ONE_SHOT)
+
 	if frames == 12:
 		root.get_texture().get_image().save_png(out)
 		print("saved ", out)
 		return true
 
 	return false
+
+
+# --log: the numbers behind the picture (Lane A 13 Dec: the pictures alone could not show whether dynasty_log_arm.gd ran). Read inside skeleton_updated, where
+# the modifiers' pose is the drawn one. Body axes from the log arm (right, up, front), in centimetres from the right shoulder joint.
+func _print_log() -> void:
+	var s: Skeleton3D = body.skeleton
+	var log_arm: Node = s.get_node_or_null("LogArm")
+
+	if log_arm == null:
+		print("LOG_SHOT: no LogArm modifier")
+		return
+
+	var axes: Array = log_arm.get("_axes")
+	var at: Callable = func(bone: String) -> Vector3: return s.get_bone_global_pose(s.find_bone("mixamorig_" + bone)).origin
+	var shoulder: Vector3 = at.call("RightArm")
+	var rel: Callable = func(p: Vector3) -> String:
+		var d: Vector3 = p - shoulder
+		return "right %.1f up %.1f front %.1f" % [d.dot(axes[0]), d.dot(axes[1]), d.dot(axes[2])] if axes.size() == 3 else str(d)
+	var log_node: Node3D = body.get("_log") as Node3D
+	var log_at: Vector3 = s.global_transform.affine_inverse() * log_node.global_position
+	var log_axis: Vector3 = (s.global_transform.affine_inverse().basis * log_node.global_transform.basis.y).normalized()
+	var head: Vector3 = at.call("Head")
+	var off: Vector3 = head - log_at
+	print("LOG_SHOT clip %s: weight %.2f modifier index %d of %d, last %s" % [clip, float(log_arm.get("weight")), log_arm.get_index(), s.get_child_count(), log_arm.get_index() == s.get_child_count() - 1])
+	print("LOG_SHOT log middle %s, axis %s, head %s, head to log axis %.1f cm (radius %.1f)" % [rel.call(log_at), log_axis, rel.call(head), (off - log_axis * off.dot(log_axis)).length(), ((log_node as MeshInstance3D).mesh as CylinderMesh).bottom_radius * 100.0])
+	print("LOG_SHOT elbow %s, wrist %s, target %s, wrist gap %.1f cm" % [rel.call(at.call("RightForeArm")), rel.call(at.call("RightHand")), rel.call(log_arm.get("target")), (at.call("RightHand") as Vector3).distance_to(log_arm.get("target"))])

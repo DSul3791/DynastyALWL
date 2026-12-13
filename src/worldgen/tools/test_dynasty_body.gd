@@ -316,7 +316,7 @@ func _init() -> void:
 
 	var gap: float = (held_at[0][0] as Vector3).distance_to(held_at[0][1]) if not held_at.is_empty() else INF
 	_check(float(log_arm.weight) >= 1.0 and gap < 6.0, "a log on the shoulder: the right hand rests on it (%.1f cm from the spot)" % gap)
-	# The log's axis passes the head's side, not through it (Lane A 13 Dec: it ran through the head): the head's middle at least the log's radius plus 5 cm from the axis.
+	# The log's axis passes the head's side, not through it (Lane A 13 Dec: it ran through the head): the head's middle at least the log's radius plus half a head (9 cm) from the axis (Lane A round 2).
 	var head_gap: float = INF
 
 	if not held_at.is_empty():
@@ -325,7 +325,7 @@ func _init() -> void:
 		var off: Vector3 = head - (held_at[0][3] as Vector3)
 		head_gap = (off - axis * off.dot(axis)).length()
 
-	_check(head_gap > 0.19, "the shoulder log passes beside the head, not through it (%.2f m from its axis to the head's middle)" % head_gap)
+	_check(head_gap > 0.23, "the shoulder log passes beside the head, not through it (%.2f m from its axis to the head's middle: radius 0.14 + 9 cm half a head)" % head_gap)
 	body.set_shoulder_log(0.0, 0.14)
 
 	for i in range(300):

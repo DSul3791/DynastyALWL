@@ -2,21 +2,26 @@ extends SkeletonModifier3D
 
 # The shoulder log and the right arm that holds it (QA #143, DungeonMaster 13 Dec 2026: "nothing holding it onto your shoulder, no arm to hold it there").
 # While the body shows a shoulder log (dynasty_body.gd set_shoulder_log), each frame, over whatever clip plays (idle, walk, run, jump):
-#   - the log lies on top of the right shoulder joint, along the body's front (front end a little down), placed in the body's own axes from the rest
-#     skeleton (head over hips, right shoulder from left), not in Spine2's turned frame (Lane A 13 Dec: the log ran through the head);
-#   - the right upper arm and forearm turn (two-bone reach) so the wrist rests on top of the log in front of the shoulder, the elbow down and forward.
+#   - the log lies on the right shoulder, along the body's front (front end a little down), placed in the body's own axes from the rest skeleton (head
+#     over hips, right shoulder from left), not in Spine2's turned frame (Lane A 13 Dec: the log ran through the head); it sits low and out on the
+#     shoulder, so its inner side clears the head (Lane A round 2: a log over the shoulder joint hid the whole head);
+#   - the right upper arm and forearm turn (two-bone reach) so the wrist is at the log's outer side in front of the shoulder, the elbow down and
+#     forward, and the hand turns in over the log's top (Lane A round 2: the wrist sent to the log's top lifted the arm straight up, the hand open above).
 # Eases in and out over EASE_S. Drawing only. Made by dynasty_body.gd under the skeleton, kept last of the modifiers (set_proportions).
 
 const TailDrag := preload("res://src/client/tail_drag.gd")   # global_of: a bone's skeleton-space pose from the local poses written so far
 const P := "mixamorig_"
 const EASE_S := 0.2
-# Skeleton units are centimetres. The log's middle: over the shoulder joint by its radius and LOG_UP_CM, LOG_OUT_CM outward (away from the head).
-const LOG_UP_CM := 5.0
-const LOG_OUT_CM := 4.0
+# Skeleton units are centimetres. The log's middle: LOG_UP_RADII of its radius plus LOG_UP_CM over the shoulder joint, LOG_OUT_CM outward (away from the head).
+const LOG_UP_RADII := 0.8
+const LOG_UP_CM := 2.0
+const LOG_OUT_CM := 7.0
 const LOG_TILT := 0.14          # radians, the front end down
-const HAND_FWD_CM := 20.0       # the wrist on the log this far in front of the shoulder
+const HAND_FWD_CM := 22.0       # the wrist at the log this far in front of the shoulder
+const HAND_OUT_CM := 3.0        # and this far out from the log's outer side (the hand's thickness)
 const SECOND_OUT := 2.1         # a second log beside the first: radii outward, and 0.4 radii lower
 const BONES := ["Spine2", "RightArm", "RightForeArm", "RightHand", "Hips", "Head", "LeftArm"]
+const HAND_OVER := Vector2(0.7, 0.7)   # the hand's own line (wrist to fingers): inward and up, over the log's top (right and up parts)
 
 var body: Node3D
 var weight: float = 0.0
@@ -56,7 +61,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	var cyl: CylinderMesh = log_node.mesh as CylinderMesh
 	var r: float = (cyl.bottom_radius if cyl != null else 0.14) * 100.0
 	var shoulder: Vector3 = TailDrag.global_of(s, int(_ids["RightArm"])).origin
-	var middle: Vector3 = shoulder + up * (r + LOG_UP_CM) + right * LOG_OUT_CM
+	var middle: Vector3 = shoulder + up * (r * LOG_UP_RADII + LOG_UP_CM) + right * LOG_OUT_CM
 	var along: Vector3 = (front * cos(LOG_TILT) - up * sin(LOG_TILT)).normalized()
 	var turn: Basis = Basis(right * 100.0, along * 100.0, right.cross(along) * 100.0)   # the mesh in metres, the skeleton in centimetres
 	var to_spine: Transform3D = TailDrag.global_of(s, int(_ids["Spine2"])).affine_inverse()   # the logs hang on Spine2's attachment (dynasty_body.gd)
@@ -66,8 +71,11 @@ func _process_modification_with_delta(delta: float) -> void:
 	if second != null and second.visible:
 		second.transform = to_spine * Transform3D(turn, middle + right * r * SECOND_OUT - up * r * 0.4)
 
-	target = middle + front * HAND_FWD_CM + up * r * 0.9 + right * r * 0.4
-	reach(s, int(_ids["RightArm"]), int(_ids["RightForeArm"]), int(_ids["RightHand"]), target, -up + front * 0.5 + right * 0.4, weight)
+	target = middle + front * HAND_FWD_CM + right * (r + HAND_OUT_CM)
+	reach(s, int(_ids["RightArm"]), int(_ids["RightForeArm"]), int(_ids["RightHand"]), target, -up + front * 0.5 + right * 0.3, weight)
+	var hand: int = int(_ids["RightHand"])
+	var hand_g: Transform3D = TailDrag.global_of(s, hand)
+	_aim(s, hand, hand_g, hand_g.basis.y, -right * HAND_OVER.x + up * HAND_OVER.y, weight)   # Mixamo: a bone's +Y runs to its child (wrist to fingers)
 
 
 func _rest(s: Skeleton3D, bone_name: String) -> Vector3:

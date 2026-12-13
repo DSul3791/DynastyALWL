@@ -33,6 +33,9 @@ const GRIP_AT := {"l": Vector3(0.032, -0.10, -0.015), "r": Vector3(-0.014, -0.13
 const FIST_CURL_R := [-1.0, -0.10, 0.032, 2.8]
 const FIST_AT_R := Vector3(-0.032, -0.10, -0.015)
 const SHAPE_NAMES := ["grip", "fist"]
+# A handle in that fist runs across the palm along the bar (hand Z, the hand mount's Y), not along the fingers (Lane A 13 Dec: a stick along the
+# fingers came out of the fingertips). The tool's head leans HANDLE_UP_DEG from the fingers toward the thumb, as a hammer sits in a fist.
+const HANDLE_UP_DEG := 70.0
 
 static var _sources: Dictionary = {}         # "r" and "l": the arm's ArrayMesh from the file, read once
 static var _skinned: Dictionary = {}         # "r" and "l": the one skinned mesh per arm, built once
@@ -239,6 +242,12 @@ func fist_in_mount() -> Vector3:
 		return Vector3.ZERO
 
 	return hand_mount_r.transform.affine_inverse() * FIST_AT_R
+
+
+# The turn that takes a tool's +Y (handle to head) into the right hand mount's frame for a handle in the fist (see HANDLE_UP_DEG): +Y toward the thumb (the
+# mount's +Y), tipped toward the fingers (the mount's -Z).
+static func handle_turn() -> Basis:
+	return Basis(Vector3.RIGHT, deg_to_rad(HANDLE_UP_DEG - 90.0))
 
 
 # Where `side`'s closed fingers hold the bar (GRIP_AT), in world space, the arms as posed now. The old tube arms (no parts file) have their fist on the hand mount.

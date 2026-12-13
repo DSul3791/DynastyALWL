@@ -4259,11 +4259,17 @@ func _mount_model() -> void:
 	else:
 		turn = Basis(Vector3.RIGHT, deg_to_rad(-90.0))   # +Y (handle to head) becomes -Z (along the fingers)
 
+		var fist: bool = _arms.has_method("fist_in_mount") and _arms.fist_in_mount() != Vector3.ZERO
+
+		if fist:
+			tilt = Basis.IDENTITY
+			turn = DynastyArmsScript.handle_turn()     # Dave's hands: the handle across the palm in the closed fist (QA #139, Lane A 13 Dec)
+
 		if str(_inv.table.entry(held_id()).get("tool_class", "")) == "hoe":
 			turn = turn * Basis(Vector3.UP, deg_to_rad(HELD_HOE_ROLL_DEG))   # roll the hoe about its haft so the blade face shows in the frame (Tyler: first person read as a stick)
-		grip = Vector3(0.0, 0.0, -float(_model.get_meta("grip_y", GRIP_ALONG_Y[kind])))
+		grip = turn * Vector3(0.0, float(_model.get_meta("grip_y", GRIP_ALONG_Y[kind])), 0.0)   # the model's middle grip_y up the handle from the hand
 
-		if _model.has_meta("held_pitch_deg"):
+		if _model.has_meta("held_pitch_deg") and not fist:   # in the fist an arrow already points up into the view
 			turn = Basis(Vector3.RIGHT, deg_to_rad(float(_model.get_meta("held_pitch_deg")))) * turn   # point the tip up into the view
 			grip.y += 0.05
 
