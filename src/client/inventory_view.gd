@@ -7779,7 +7779,7 @@ func _build_bars_row() -> VBoxContainer:
 		glyph.draw.connect(func() -> void: ArtKit.draw_glyph(glyph, glyph_name, Rect2(Vector2.ZERO, glyph.size), ArtKit.ENGRAVED, ArtKit.FIELD))
 		cell.add_child(glyph)
 		var label: Label = Label.new()
-		label.text = stat
+		label.text = "Body temp" if stat == "Temperature" else stat   # the reading is the body (28 to 37 C), not the air (Dave 13 Dec 2026: 36 C by a night fire read as desert heat)
 		label.add_theme_font_override("font", ArtKit.font("garamond"))
 		_style(label, BODY_PX - 12)
 		label.add_theme_color_override("font_color", ArtKit.CREAM)

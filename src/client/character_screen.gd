@@ -183,7 +183,7 @@ func _build() -> void:
 	for spec in [["Health", ArtKit.STAT_FILL["Health"]], ["Exertion", ArtKit.STAT_FILL["Exertion"]], ["Energy", ArtKit.STAT_FILL["Energy"]], ["Temperature", ArtKit.STAT_FILL["Temperature"]], ["Food", ArtKit.STAT_FILL["Food"]], ["Water", ArtKit.STAT_FILL["Water"]]]:
 		var row: HBoxContainer = HBoxContainer.new()
 		row.add_theme_constant_override("separation", _px(14))
-		var name_label: Label = _label(spec[0], BODY_PX)
+		var name_label: Label = _label("Body temp" if spec[0] == "Temperature" else spec[0], BODY_PX)   # the body, not the air (the air shows beside it)
 		name_label.custom_minimum_size = Vector2(_px(150), 0.0)
 		row.add_child(name_label)
 		var bar: ProgressBar = ProgressBar.new()
