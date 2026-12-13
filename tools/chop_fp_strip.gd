@@ -4,6 +4,8 @@ extends SceneTree
 # swing_fp clip the first-person arms play) at the phases of the swing: the right arm (shoulder, elbow, wrist) and the path the hand has taken, seen from the front (top row: x across, y up) and from the
 # right side (bottom row: z forward to the left, y up). The impact frame is red. Headless; writes art/character_proto/chop/first_person_strip.png.
 #   godot --headless --path . --script res://tools/chop_fp_strip.gd
+# Another arms clip (13 Dec 2026, R-COMBAT-SWORD: swing_fp_back, guard): add -- --clip=NAME; it writes first_person_strip_NAME.png, the phases
+# taken as shares of that clip's length.
 
 const RagdollScript := preload("res://src/client/ragdoll_body.gd")
 const TILE := Vector2i(180, 200)
@@ -14,13 +16,20 @@ func _initialize() -> void:
 	var body: Node3D = RagdollScript.new()
 	root.add_child(body)
 	var sk: Skeleton3D = body.skeleton
-	var anim: Animation = body.animation_player.get_animation("swing_fp")
+	var clip: String = "swing_fp"
+
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--clip="):
+			clip = argument.trim_prefix("--clip=")
+
+	var anim: Animation = body.animation_player.get_animation(clip)
+	var scale: float = anim.length / 0.95   # the phases below are seconds of the 0.95 s swing
 	var names: Array = ["arm_r", "forearm_r", "hand_r"]
 	var trail: Array = []
 	var times: Array = []
 
 	for i in range(0, 96):
-		times.append(float(i) * 0.01)
+		times.append(float(i) * 0.01 * scale)
 
 	var sheet: Image = Image.create(TILE.x * PHASES.size(), TILE.y * 2, false, Image.FORMAT_RGB8)
 	sheet.fill(Color(0.13, 0.14, 0.16))
@@ -30,7 +39,7 @@ func _initialize() -> void:
 		points.append(_joints(sk, anim, names, float(t)))
 
 	for c in range(PHASES.size()):
-		var t: float = float(PHASES[c])
+		var t: float = float(PHASES[c]) * scale
 		var joints: Array = _joints(sk, anim, names, t)
 
 		for view in range(2):
@@ -43,13 +52,13 @@ func _initialize() -> void:
 
 				_dot(sheet, origin, _map(points[k][2], view), Color(0.45, 0.6, 0.8), 1)
 
-			var impact: bool = absf(t - 0.5) < 0.001
+			var impact: bool = absf(t - 0.5 * scale) < 0.001
 			var col: Color = Color(1.0, 0.25, 0.2) if impact else Color(0.9, 0.9, 0.7)
 			_line(sheet, origin, _map(joints[0], view), _map(joints[1], view), col)
 			_line(sheet, origin, _map(joints[1], view), _map(joints[2], view), col)
 			_dot(sheet, origin, _map(joints[2], view), col, 3)
 
-	sheet.save_png(ProjectSettings.globalize_path("res://art/character_proto/chop/first_person_strip.png"))
+	sheet.save_png(ProjectSettings.globalize_path("res://art/character_proto/chop/first_person_strip%s.png" % ("" if clip == "swing_fp" else "_" + clip)))
 	print("saved")
 	quit(0)
 
