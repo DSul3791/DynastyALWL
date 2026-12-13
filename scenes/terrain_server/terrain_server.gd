@@ -620,6 +620,7 @@ func _ready() -> void:
 	items.water_source = func(pos, reach) -> Array:
 		var group = settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m))))
 		return DrinkRulesScript.tile_rows(generator.get_tile(generator.tile_of(pos.x, pos.z)), pos, reach, func(height: float) -> float: return WeatherScript.year_mean_c(group, height))
+	items.water_tile_ready = func(pos: Vector3) -> bool: return generator.tile_cached(pos.x, pos.z)   # a raft never stalls the tick on a tile read
 	items.water_level_at = func(pos: Vector3) -> float: return float(_water_at(pos)[0])   # the water's surface (NAN: none), the Log raft's waterline
 	items.water_depth_at = func(pos: Vector3) -> float:
 		var water: Array = _water_at(pos)

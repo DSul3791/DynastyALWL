@@ -5738,6 +5738,7 @@ var debug_pace: float = -1.0                              # shot runner only: pr
 var shot_stance: int = -1                                # shot runner only (--shot-stance): draw the third-person body in this stance (0 stand, 1 crouch, 2 sit, 3 lie) even while the runner flies
 var _view_m: float = 3.0
 var _raft_steer: int = 0                  # the steer last sent at a raft's tiller (-1, 0, 1)
+var _raft_steer_id: int = 0               # the raft that steer was sent for
 const RAFT_VIEW_M := 10.0                # the raft camera: third person this far back while at the tiller (LOG_RAFT.md A-13)
 var _view_now: float = 0.0             # the distance drawn now (eases out and in, and shortens when blocked)
 var _avatar                                               # the ragdoll body (src/client/ragdoll_body.gd), feet on the ground under the capsule
@@ -7160,11 +7161,15 @@ func _stand_at_tiller() -> void:
 		return
 
 	var c: Dictionary = items._structure_by_state(int(row.get("state", -1))).get("raft", {})
-	var t: Array = c.get("tiller", [0.0, 0.36, -2.3])
+	var t: Array = c.get("tiller", [0.5, 0.36, -0.65])
 	var node: Variant = row.get("node")
 	var frame: Transform3D = (node as Node3D).global_transform if node is Node3D and is_instance_valid(node) else Transform3D(Basis(Vector3.UP, deg_to_rad(float(row.get("yaw", 0.0)))), row["pos"])
 	body.global_position = frame * Vector3(float(t[0]), float(t[1]), float(t[2])) + Vector3(0.0, 0.9, 0.0)   # the body's middle over the deck
 	var steer: int = 0 if _screen_up() else int(KeyBindings.held("move_left")) - int(KeyBindings.held("move_right"))   # the bow turns toward the key (+yaw turns it left)
+
+	if items.captain_raft_id != _raft_steer_id:
+		_raft_steer_id = items.captain_raft_id
+		_raft_steer = 0   # a new turn at the tiller starts straight (the server's steer is 0): a key already held is sent below
 
 	if steer != _raft_steer:
 		_raft_steer = steer

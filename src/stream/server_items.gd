@@ -557,6 +557,7 @@ const RaftsScript := preload("res://src/stream/server_rafts.gd")
 var _carts = null                   # server_carts.gd (the Handcart and crates riding on it, catalog Phase 10), made in setup
 var _rafts = null                   # server_rafts.gd (the Log raft, LOG_RAFT.md), made in setup
 var send_raft_captain: Callable     # (peer, raft world id or 0): the raft whose tiller this player holds (protocol 184)
+var water_tile_ready: Callable      # (position) -> the water tile there is in memory (unset: always); a raft does not move into one that is not (server_rafts.gd)
 var water_level_at: Callable        # (position) -> the water surface height there, NAN for none (optional; the raft floats on it)
 var send_cart_pull: Callable        # (peer, cart world id or 0, pace in tenths of m/s): the cart this player holds the handle of (protocol 111)
 var send_items_moved: Callable      # (peer, ids PackedInt32Array, positions PackedVector3Array, yaws PackedFloat32Array): placed things that moved (a pulled cart and its crates; protocol 111)
@@ -2690,6 +2691,8 @@ func _save_copy(id: int) -> Dictionary:
 		out["struct"]["state_json"] = _mines.saved_state(out["struct"])   # a mine shaft: its tilt, share left to dig and done (server_mines.gd)
 	elif out.has("struct") and _bridges.is_bridge(out):
 		out["struct"]["state_json"] = _bridges.saved_state(out["struct"])   # a bridge: its two ramp lengths (server_bridges.gd)
+	elif out.has("struct") and _rafts.is_raft(out):
+		out["struct"]["state_json"] = _rafts.saved_state(out)   # a raft: its sail step and anchor (server_rafts.gd)
 	elif out.has("struct") and out["struct"].has("rolled_s"):
 		var hours: Dictionary = {"rolled_s": float(out["struct"]["rolled_s"])}   # a fish trap or a chicken coop: up to when its hours are worked out
 
@@ -10458,6 +10461,9 @@ func _sync_record(id: int, it: Dictionary) -> Array:
 		signature += 211 * int(round(float(it["struct"].get("len", 0.0)) * 20.0)) + 409 * int(floor(_barrel_water_l(id) / 5.0))   # a pipe run split shorter, a barrel's water by 5 L
 		signature += (89 if _whole_catch(it) else 0) + 97 * _trap_catch(it) + (101 + 3 * (absi(hash(str(it["struct"]["live"]))) % 997) if it["struct"].has("live") else 0)   # a catch cut with the knife, or a trap that caught or was emptied (a live chicken too, or a pit's small game changing kind), is sent again
 
+	if _rafts.is_raft(it):
+		signature += _rafts.sync_part(it)   # a raft's sail step or anchor changed while it stands still is sent again (the sail furls on X)
+
 	if it.has("struct") and _mines.is_mine(str(it["struct"]["kind"])):
 		signature += _mines.sync_part(it)   # a mine shaft's share left by a percent, or done, is sent again (the strip's number, the timbers)
 
@@ -10943,6 +10949,9 @@ func _load_world_items() -> void:
 
 			if _bridges.is_bridge_kind(str(entry["struct"]["kind"])) and row.size() > 24 and typeof(row[24]) == TYPE_STRING:
 				_bridges.restore_state(entry["struct"], str(row[24]))   # a bridge's two ramp lengths (server_bridges.saved_state)
+
+			if _rafts.is_raft_kind(str(entry["struct"]["kind"])) and row.size() > 24 and typeof(row[24]) == TYPE_STRING:
+				_rafts.restore_state(entry["struct"], str(row[24]))   # a raft's sail step and anchor (server_rafts.saved_state)
 
 			var hours_kept: bool = bool(_structures.get(str(entry["struct"]["kind"]), {}).get("fish_trap", false)) or bool(_structures.get(str(entry["struct"]["kind"]), {}).get("sap_tap", false)) or _structures.get(str(entry["struct"]["kind"]), {}).has("coop") or _structures.get(str(entry["struct"]["kind"]), {}).has("cage")
 

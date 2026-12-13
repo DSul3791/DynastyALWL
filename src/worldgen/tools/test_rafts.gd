@@ -11,6 +11,7 @@ const ItemTableScript := preload("res://src/shared/item_table.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const RaftsScript := preload("res://src/stream/server_rafts.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
+const HeldTool := preload("res://src/worldgen/tools/held_tool.gd")
 const DIR := "user://test_rafts"
 const OP_TAKE := 0
 const OP_LEAVE := 1
@@ -23,6 +24,7 @@ var passes: int = 0
 var failures: int = 0
 var said: Array = []
 var captain_sent: Array = []
+var rows_sent: Array = []
 var weather: Dictionary = {"wind": 0.0, "wind_dir": PI * 0.5}   # wind_dir PI/2: the wind blows toward +Z
 
 
@@ -94,7 +96,7 @@ func _server() -> void:
 	var items = ItemsScript.new()
 	items.send_full = func(_p, _b): pass
 	items.send_slots = func(_p, _b): pass
-	items.send_world_items = func(_p, _a, _r): pass
+	items.send_world_items = func(_p, added, _r): rows_sent.append_array(added)
 	items.send_notice = func(_p, text): said.append(str(text))
 	items.send_raft_captain = func(_p, id): captain_sent.append(int(id))
 	items.ground_height = func(_x, _z): return -3.0
@@ -143,6 +145,11 @@ func _server() -> void:
 	var ids: Array = _rafts(items)
 	check(ids.size() == 1 and items._items[ids[0]]["struct"].has("site") and not items._rafts.is_raft(items._items[ids[0]]), "on open water the blueprint goes down as a site, not yet a raft (%s)" % str(said))
 	var site_ids: Array = ids.duplicate()
+
+	for need in bp["cost"]:
+		inv.add(items.table.number_of(str(need[0])), int(need[1]))
+
+	check(ids.size() == 1 and HeldTool.hit_site(items, ids[0]) and items._rafts.is_raft(items._items[ids[0]]) and bool(items._items[ids[0]]["struct"]["raft"]["anchor"]), "hit with the hammer and its materials in, the site becomes a raft with its anchor down")
 
 	# Placed whole (free build; the site's filling is the hammer's own test): it floats on the surface, its anchor down, its sail furled.
 	items.free_build = true
@@ -209,6 +216,16 @@ func _server() -> void:
 	# X: speed 0 at once, sail furled, anchor down.
 	items.action(1, Net.ACT_RAFT, 0, OP_ANCHOR, 0, Vector3.ZERO)
 	check(bool(it["struct"]["raft"]["anchor"]) and int(it["struct"]["raft"]["sail"]) == 0 and float(items._rafts.live[id]["speed"]) == 0.0, "X stops it at once, furls the sail and drops the anchor (Dave 13 Dec 2026)")
+	rows_sent.clear()
+	items._sync_world_items([id], [it["pos"]])
+	items._sync_world_items([id], [it["pos"]])
+	var furled_sent: bool = false
+
+	for row in rows_sent:
+		if int(row[0]) == id and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and str(row[5].get("raft", [])) == str([0, 1]):
+			furled_sent = true
+
+	check(furled_sent, "the players near are sent the furled sail and the anchor down, though it stands still (%d rows)" % rows_sent.size())
 	start = it["pos"]
 	_run(items, 5.0)
 	check((it["pos"] as Vector3).is_equal_approx(start), "at anchor it holds its place")
@@ -235,8 +252,21 @@ func _server() -> void:
 	_run(items, 40.0)
 	check(float((it["pos"] as Vector3).x) < 100.0 and float((it["pos"] as Vector3).x) > 95.0 and str(said).contains("aground"), "at the sand bar it runs aground and stops (%s, %s)" % [it["pos"], said])
 
-	# Saved and loaded: the sail and the anchor come back.
-	items.action(1, Net.ACT_RAFT, 0, OP_ANCHOR, 0, Vector3.ZERO)
+	# Taken down with a captain at the tiller: the captain is let go and told.
+	var spare: Array = site_ids.duplicate()
+
+	if not spare.is_empty():
+		var other: int = spare[0]
+		items.report_position(1, items._rafts.tiller_pos(items._items[other]) + Vector3(0.0, 0.9, 0.0))
+		items.action(1, Net.ACT_RAFT, other, OP_TAKE, 0, Vector3.ZERO)
+		check(int(items._rafts.raft_of.get(1, 0)) == other, "the captain of the second raft")
+		items._items.erase(other)
+		items._rafts.tick(0.2)
+		check(not items._rafts.raft_of.has(1) and captain_sent[-1] == 0, "the raft gone, its captain is let go and the client told")
+		items.report_position(1, items._rafts.tiller_pos(it) + Vector3(0.0, 0.9, 0.0))
+
+	# Saved and loaded: the anchor state comes back (up here: a new raft's default is down, so this proves it was kept).
+	check(not bool(it["struct"]["raft"]["anchor"]), "the first raft still has its anchor up before the restart")
 	items.save()
 	var again = ItemsScript.new()
 	again.send_full = func(_p, _b): pass
@@ -244,4 +274,4 @@ func _server() -> void:
 	again.send_world_items = func(_p, _a, _r): pass
 	again.setup(ItemTableScript.load_default(), DIR)
 	var back: Dictionary = again._items.get(id, {})
-	check(not back.is_empty() and bool(back["struct"].get("raft", {}).get("anchor", false)), "a restart keeps the raft and its anchor (%s)" % str(back.get("struct", {}).get("raft")))
+	check(not back.is_empty() and back["struct"].has("raft") and not bool(back["struct"]["raft"].get("anchor", true)), "a restart keeps the raft with its anchor up: it drifts on (%s)" % str(back.get("struct", {}).get("raft")))

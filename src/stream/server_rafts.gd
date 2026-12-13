@@ -54,6 +54,24 @@ func extra_of(it: Dictionary, extra: Dictionary) -> void:
 	extra["raft"] = [int(st["sail"]), 1 if bool(st["anchor"]) else 0]
 
 
+# What a restart keeps (server_items._save_copy writes it as row 24): the sail step and the anchor.
+func saved_state(it: Dictionary) -> String:
+	return JSON.stringify(state_of(it))
+
+
+func restore_state(st: Dictionary, text: String) -> void:
+	var kept: Variant = JSON.parse_string(text)
+
+	if typeof(kept) == TYPE_DICTIONARY:
+		st["raft"] = {"sail": int(kept.get("sail", 0)), "anchor": bool(kept.get("anchor", true))}
+
+
+# The part of the world sync signature (server_items._sync_record) that changes with the sail step or the anchor.
+func sync_part(it: Dictionary) -> int:
+	var st: Dictionary = state_of(it)
+	return 61 * (1 + int(st["sail"])) + (17 if bool(st["anchor"]) else 0)
+
+
 # The speed the wind gives (m/s) before the sail share: the design's three steps (LOG_RAFT.md 5.1). heading and wind_dir are angles on (x, z):
 # the raft's bow points (sin yaw, cos yaw), the wind blows toward (cos wind_dir, sin wind_dir).
 static func wind_speed(c: Dictionary, wind_mps: float, yaw_deg: float, wind_dir: float) -> float:
@@ -80,7 +98,7 @@ static func target_speed(c: Dictionary, st: Dictionary, wind_mps: float, yaw_deg
 
 # The world point of the tiller (the captain's place) on a raft.
 func tiller_pos(it: Dictionary) -> Vector3:
-	var t: Array = cfg_of(host._structures.get(str(it["struct"]["kind"]), {})).get("tiller", [0.0, 0.36, -2.3])
+	var t: Array = cfg_of(host._structures.get(str(it["struct"]["kind"]), {})).get("tiller", [0.5, 0.36, -0.65])
 	return it["pos"] + Basis(Vector3.UP, deg_to_rad(float(it["struct"]["yaw"]))) * Vector3(float(t[0]), float(t[1]), float(t[2]))
 
 
@@ -231,8 +249,10 @@ func tick(delta: float) -> void:
 
 	for id in live.keys():
 		if not host._items.has(id) or not is_raft(host._items[id]):
+			if captain_of.has(id):
+				release(int(captain_of[id]), "")   # taken down with a captain at the tiller: the captain is let go, and told
+
 			live.erase(id)
-			captain_of.erase(id)
 			continue
 
 		step(int(id), dt)
@@ -297,6 +317,9 @@ func step(id: int, dt: float) -> void:
 func _deep_enough(c: Dictionary, at: Vector3, way: Vector2) -> bool:
 	if not host.water_depth_at.is_valid():
 		return true
+
+	if host.water_tile_ready.is_valid() and not bool(host.water_tile_ready.call(at + Vector3(way.x, 0.0, way.y) * 3.0)):
+		return false   # the water ahead is not in memory: it waits there as if aground rather than read a tile on the tick
 
 	var half: float = float((c.get("deck_m", [4.0, 5.6]) as Array)[1]) * 0.5
 
