@@ -135,6 +135,18 @@ func _init() -> void:
 	view._auto_pickup_tick(Time.get_ticks_msec() + 3000)
 	check(calls.size() == 1 and calls[0][0] == Net.ACT_PICKUP, "case 3 auto pickup: picks up what is around (%s)" % str(calls))
 
+	# Held E's gather (R-CTRL-GATHER-FROM-VIEW, Dave 12 Dec 2026): out from where the view meets the ground, else from the feet, to 2 m.
+	var ground_at: Array = [null]
+	view.view_ground = func(): return ground_at[0]
+	view.sweep_reset()
+	check(view.gather_target() == 2, "looking at no ground: the item nearest the feet (%d)" % view.gather_target())
+	ground_at[0] = Vector3(0.4, 0.0, -1.2)
+	check(view.gather_target() == 3, "looking at the ground beside the other stick: that one first (%d)" % view.gather_target())
+	ground_at[0] = Vector3(0.0, 0.0, 2.5)
+	check(view.gather_target() == 0, "a view point with nothing within 2 m: nothing (%d)" % view.gather_target())
+	view.view_ground = Callable()
+	view.sweep_reset()
+
 	# Held E on an item the server refused (too heavy): it is not asked for again, and nothing else is taken instead.
 	view.sweep_reset()
 	facing[0] = (Vector3(-0.6, 0.0, 0.5) - eye).normalized()   # the cursor on the 3 sticks (id 2)

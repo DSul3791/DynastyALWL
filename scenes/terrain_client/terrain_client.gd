@@ -2091,6 +2091,7 @@ func _welcome_body(info: Dictionary) -> void:
 	items.heart_bpm = func(): return sound.breath.bpm_now
 	items.view_direction = func(): return -camera.global_transform.basis.z
 	items.view_origin = func(): return camera.global_position   # where the reticle's line starts (a log set down onto the log it is on)
+	items.view_ground = _view_ground   # where a held-E gather and auto pickup start (R-CTRL-GATHER-FROM-VIEW)
 	items.crown_landed = func(centre: Vector3, radius: float):
 		if grass != null:
 			grass.flatten(centre, radius)
@@ -7076,6 +7077,26 @@ func _climb_ladder(delta: float, strain_cap: float) -> bool:
 	_follow_sea()
 	_update_underwater()
 	return true
+
+
+# Where the centre of the view meets the ground (a walkable face: terrain or a floor, not a plant or a wall) no more than VIEW_GROUND_M from the
+# eyes, or null when the player is not looking at the ground that close (R-CTRL-GATHER-FROM-VIEW, Dave 12 Dec 2026: "the range from my eyes to the
+# ground should be no more than 4m otherwise its general pickup").
+const VIEW_GROUND_M := 4.0
+
+func _view_ground() -> Variant:
+	if camera == null or body == null:
+		return null
+
+	var from: Vector3 = camera.global_position   # the eye node (third person moves only view_cam)
+	var query := PhysicsRayQueryParameters3D.create(from, from - camera.global_transform.basis.z * VIEW_GROUND_M)   # the ray's length is the 4 m limit
+	query.exclude = [body.get_rid()]
+	var hit: Dictionary = camera.get_world_3d().direct_space_state.intersect_ray(query)
+
+	if hit.is_empty() or (hit["collider"] as Object).has_meta("species_ids") or (hit["normal"] as Vector3).y < 0.5:
+		return null
+
+	return hit["position"]   # nothing within 4 m: null above, general pickup from the feet
 
 
 # A pulled cart never breaks away (Dave 12 Dec 2026, R-HAUL-NO-BREAKAWAY): the handle holds the puller within its reach of the cart (the

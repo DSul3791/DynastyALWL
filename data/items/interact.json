@@ -4,6 +4,8 @@
 	"aim_cos": 0.9,
 	"reach_m": 2.5,
 	"inspect_reach_m": 2.0,
+	"gather_radius_m": 2.0,
+	"gather_note": "R-CTRL-GATHER-FROM-VIEW (Dave 12 Dec 2026): held E with the reticle on no item, and auto pickup, take the loose item nearest the point where the centre of the view meets the ground (else the feet), out to gather_radius_m from that point. The view point counts only within 4 m of the eyes (terrain_client VIEW_GROUND_M), else the feet. Items stay within 3 m of the player (the server reach).",
 	"site_hit_m": 4.0,
 	"site_hit_note": "R-BUILD-BLUEPRINT-AIM (Dave 5 Dec 2026): the hammer and the blueprint list reach a blueprint the crosshair is on out to this many metres from the eyes to its drawn face, from right up against it. One number, to be tuned in play ('we can adjust the hammer to blueprint range over time'). The server allows 1 m more for lag, measured to the piece's middle plus half its footprint."
 }
