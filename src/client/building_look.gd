@@ -761,12 +761,12 @@ const FIRE_LIGHT := {1: [10.0, 2.0, 1.5], 2: [20.0, 4.0, 1.5], 3: [40.0, 36.0, 1
 const FIRE_LIGHT_COLOR := {1: Color(1.0, 0.64, 0.34), 2: Color(1.0, 0.62, 0.3), 3: Color(1.0, 0.54, 0.2)}
 const LIGHT_FALLOFF := 2.0
 const FIRE_HALO_SCALE := {1: 1.0, 2: 1.2, 3: 1.5}   # the fog halo round a fire, as a share of a torch's (firelight_weather_design.md)
-# The ash patch scales with the fire: small for a few sticks, wide for logs (the stones: stone_ring).
+# The coal bed scales with the fire: small for a few sticks, wide for logs (the stones: stone_ring).
 const FIRE_RING_SCALE := {1: 0.6, 2: 1.0, 3: 1.3}
 
 
 # The stones never move in: a small fire burns inside the full ring (QA #141: a lit small fire drew a smaller ring than the unlit campfire).
-# Only the coals and ash shrink with it; a bonfire's ring still grows.
+# Only the coals shrink with it; a bonfire's ring still grows.
 static func stone_ring(tier: int) -> float:
 	return maxf(1.0, float(FIRE_RING_SCALE[clampi(tier, 1, 3)]))
 
