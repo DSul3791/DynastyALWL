@@ -1924,6 +1924,13 @@ func _welcome_body(info: Dictionary) -> void:
 			_on_knock(detail, at)   # to this player alone: a blow landed on us from `at`
 			return
 
+		if cue == SoundStageScript.CUE_PARRY:
+			if sound != null and body != null:
+				# shortcut: no steel-on-claw sound asset; the spear's hard knock on stone stands in, between us and the attacker. Revisit with a parry sound.
+				sound.spear.hit("stone", body.global_position.lerp(at, 0.3) + Vector3(0.0, 1.2, 0.0), 1.0)
+
+			return
+
 		if sound != null:
 			sound.other_action(cue, detail, at, harvest._flora_by_id.get(detail, {}) if cue == sound.CUE_PICK and harvest != null else {},
 					items.recipes.recipe(detail) if cue == sound.CUE_CRAFT and items != null and items.recipes != null else {},

@@ -33,6 +33,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-BUILD-TENT": ["test_model_files"],
     "R-BUILD-BRIDGES": ["test_bridges"],
     "R-SEA-LOG-RAFT": ["test_rafts"],
+    "R-SEA-OUTRIGGED-CANOE": ["test_canoe"],
     "R-BUILD-ROOF-65": ["test_roof_panels"],
     "R-BUILD-ROOF-INSIDE-CORNER": ["test_roof_panels"],
     "R-BUILD-WALL-COSTS": ["test_blueprints"],
@@ -50,6 +51,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CORE-NO-DEATH": ["test_death"],
     "R-COMBAT-HIT-FELT": ["test_blow_knock"],
     "R-COMBAT-DODGE": ["test_dodge"],
+    "R-COMBAT-SWORD": ["test_hit_numbers"],
     "R-CORE-FIRST-TIME": ["test_inventory_open_cost"],
     "R-ITEM-BACKPACKS": ["test_carrying", "test_backpack_carry"],
     "R-ITEM-PICKUP-WEIGHT": ["test_weights_loop"],
@@ -304,6 +306,16 @@ def dodge():
     check("R-COMBAT-DODGE", '["down", "Dodge' in keys and "KEY_CTRL" in keys.split('["down",')[1].split("]")[0], "the dodge is on Ctrl, the key settings' down row")
     goals = data("data/items/starter_goals.json")["goals"]
     check("R-COMBAT-DODGE", any(g.get("check", {}).get("event") == "dodge" for g in goals), "a goal teaches the dodge")
+
+
+def sword():
+    """R-COMBAT-SWORD: left click swings a sword's chain (right to left, left to right, stab); right click blocks; a block just in time may parry."""
+    held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
+    check("R-COMBAT-SWORD", 'const COMBO_CLIPS := ["swing_fp", "swing_fp_back", "jab"]' in held, "the chain is right to left, left to right, then the stab")
+    check("R-COMBAT-SWORD", "Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)" in held.split("var sword_guard: bool =")[1].split("\n")[0], "right click held with a sword blocks")
+    server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    window = int(server.split("const PARRY_WINDOW_MS := ")[1].split()[0])
+    check("R-COMBAT-SWORD", 100 <= window <= 600, f"a small parry window ({window} ms)")
 
 
 def godot_guards():
@@ -1087,6 +1099,21 @@ def log_raft():
     check("R-SEA-LOG-RAFT", "drift_share" in src and float(r["drift_share"]) > 0.0, "\"if the anchor is up it will drift\"")
 
 
+def outrigged_canoe():
+    """R-SEA-OUTRIGGED-CANOE: the canoe sails to within 45 degrees of the wind, much faster than the raft, is a hammer blueprint set on the water
+    near the beach, and has its own store like a wagon and a deck to build on."""
+    rows = data("data/items/structures.json")["structures"]
+    c = rows["outrigged_canoe"]
+    r = c["raft"]
+    raft = rows["log_raft"]["raft"]
+    check("R-SEA-OUTRIGGED-CANOE", float(r["max_off_wind_deg"]) == 135.0 and float(r["polar"][-1][0]) == 135.0, "\"this sail can sail 45 deg off that wind\" (135 degrees off downwind)")
+    check("R-SEA-OUTRIGGED-CANOE", float(r["hull_factor"]) > float(raft["hull_factor"]) and float(r["top_mps"]) > float(raft["top_mps"]), "\"much faster than the raft because of its long sleek hull\"")
+    check("R-SEA-OUTRIGGED-CANOE", float(r["near_land_m"]) > 0.0 and data("data/items/blueprints.json")["blueprints"]["outrigged_canoe"]["structure"] == "outrigged_canoe", "\"build this right on the water near the beach using a hammer to place the blueprint\"")
+    check("R-SEA-OUTRIGGED-CANOE", int(c["slots"]) > 0 and float(r["store_kg"]) > 0.0, "\"it will actually have an inventory like a wagon\"")
+    src = (ROOT / "src/stream/server_rafts.gd").read_text(encoding="utf-8")
+    check("R-SEA-OUTRIGGED-CANOE", "polar_at(c[\"polar\"]" in src and "_land_near(at," in src, "the server uses the canoe's heading table and the near-the-beach rule")
+
+
 def coop_tiers():
     """R-ANIMAL-COOP-TIERS: 30 slots and 5 more birds each of the seven tiers, the floor by the bird count; starving after 3 game days, one a day;
     pheasants and grouse lay; any plant food or worms feed a coop. R-ANIMAL-COOP-FORGIVING: a low-food warning."""
@@ -1742,9 +1769,9 @@ def main():
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-DECONSTRUCT": deconstruct, "R-UI-SCALE": ui_scale, "R-UI-NO-ADMIN-KEYS": no_admin_keys, "R-BUILD-KNIFE-SMALL": knife_small, "R-UI-SCREENSHOTS": screenshots, "R-ITEM-PICKUP-100": pickup_100, "R-CREATURE-DRAGON-TALK": dragon_talk, "R-NPC-CAMP-WAGONS": camp_wagons, "R-FISH-RIVER-NET": river_net, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-FARM-BLUEBERRY": blueberry_bush, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
-             "R-ASSET-NO-REMAKE": no_remake, "R-CHAR-STYLES": player_styles, "R-CHAR-HAIR-STYLES": hair_any_body, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-CTRL-PICKUP-RETICLE": pickup_reticle, "R-CTRL-GATHER-FROM-VIEW": gather_from_view, "R-HAUL-NO-BREAKAWAY": haul_no_breakaway, "R-BUILD-ROOF-65": roofs,
+             "R-ASSET-NO-REMAKE": no_remake, "R-CHAR-STYLES": player_styles, "R-CHAR-HAIR-STYLES": hair_any_body, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-COMBAT-SWORD": sword, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-CTRL-PICKUP-RETICLE": pickup_reticle, "R-CTRL-GATHER-FROM-VIEW": gather_from_view, "R-HAUL-NO-BREAKAWAY": haul_no_breakaway, "R-BUILD-ROOF-65": roofs,
              "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-HUD-INNER-VOICE-HINTS": inner_voice_hints, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear,
-             "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps, "R-PLAYER-SWIM-REST": swim_rest, "R-HUD-ANGLE-INSPECT": angle_inspect, "R-PACK-INSTALL-FOLDER": install_folder, "R-SEA-LOG-RAFT": log_raft}
+             "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps, "R-PLAYER-SWIM-REST": swim_rest, "R-HUD-ANGLE-INSPECT": angle_inspect, "R-PACK-INSTALL-FOLDER": install_folder, "R-SEA-LOG-RAFT": log_raft, "R-SEA-OUTRIGGED-CANOE": outrigged_canoe}
     for key, step in steps.items():
         try:
             step()
