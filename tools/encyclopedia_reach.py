@@ -356,6 +356,9 @@ class Reach:
                 changed |= g(gives, how)
                 changed |= g(also, how + " (also)")
         changed |= self._animal_sources()
+        for kind in list(self.built):   # server_items._sap_tap_catch_up: a Sap tap on a birch or maple fills with Sap
+            if self.structures.get(kind, {}).get("sap_tap"):
+                changed |= g("sap", "a sap tap on a %s" % " or ".join(self.structures[kind].get("on_tree", [])))
         return changed
 
     def _animal_sources(self):
