@@ -29357,7 +29357,7 @@ func _cold_frame_over(at: Vector3) -> bool:
 	for id in _ids_near(at, COLD_FRAME_REACH_M + 1.0):
 		var it: Dictionary = _items.get(id, {})
 
-		if it.has("struct") and str(it["struct"].get("kind", "")) == "wooden_cold_frame" and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= COLD_FRAME_REACH_M:
+		if it.has("struct") and str(it["struct"].get("kind", "")) == "wooden_cold_frame" and not it["struct"].has("site") and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= COLD_FRAME_REACH_M:
 			return true
 
 	return false
