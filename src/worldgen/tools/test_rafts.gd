@@ -312,7 +312,7 @@ func _damage() -> void:
 	items.send_slots = func(_p, _b): pass
 	items.send_world_items = func(_p, _a, _r): pass
 	items.send_notice = func(_p, text): said.append(str(text))
-	items.send_raft_captain = func(_p, id): captain_sent.append(int(id))
+	items.send_raft_captain = func(_p, raft_id): captain_sent.append(int(raft_id))
 	items.ground_height = func(x, _z): return -3.0 if x < 110.0 else 1.0
 	items.ground_now = func(x, _z): return -3.0 if x < 110.0 else 1.0
 	items.ground_material = func(_x, _z): return "sand"
