@@ -1100,9 +1100,11 @@ func _init() -> void:
 
 	# A dig the ground refuses (nothing changed) gives nothing.
 	var refuse: Array = [false]
+	var refuse_next: Array = [0]   # refuse only the next n digs
 	m.dig_ground = func(centre, radius):
 		digs.append([centre, radius])
-		return not refuse[0]
+		refuse_next[0] -= 1
+		return not refuse[0] and refuse_next[0] < 0
 	mat[0] = "loam"
 	var soil_before: int = m.inventory_of(1).count_of(soil_n)
 	refuse[0] = true
@@ -1220,6 +1222,13 @@ func _init() -> void:
 	m.action(1, Net.ACT_HOE_SMOOTH, HeldTool.slot_of(m, "hoe"), 0, 0, Vector3(6.0, 10.0, 0.0))
 	check(m.inventory_of(1).count_of(soil_n1) == soil_before_refused, "a refused Level cut gives no Soil")
 	refuse[0] = false
+	# QA #80: one spot the ground refuses (a full block near shovel work) does not stop the stroke: the rest of the circle is still cut.
+	digs.clear()
+	m._level_hold.clear()
+	m._last_dig.clear()
+	refuse_next[0] = 1
+	m.action(1, Net.ACT_HOE_SMOOTH, HeldTool.slot_of(m, "hoe"), 0, 0, Vector3(6.0, 10.0, 0.0))
+	check(digs.size() >= 2 and refuse_next[0] < 0, "a refused spot is passed over and the stroke cuts the next one (%d digs tried)" % digs.size())
 	digs.clear()
 	m._level_hold.clear()
 	hoe_wear = m.inventory_of(1).wear[hoe_slot]
