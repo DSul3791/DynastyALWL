@@ -213,12 +213,12 @@ func _server() -> void:
 	it["struct"]["yaw"] = 0.0
 	_run(items, 30.0)
 
-	# X: speed 0 at once, sail furled, anchor down.
+	# X: speed 0 at once, sail furled, anchor down; the players near are sent it (the captain beside the tiller, as the client keeps them).
+	items.report_position(1, items._rafts.tiller_pos(it) + Vector3(0.0, 0.9, 0.0))
+	items._sync_world_items()   # the full sync: the raft is known to the player with its sail set
+	rows_sent.clear()
 	items.action(1, Net.ACT_RAFT, 0, OP_ANCHOR, 0, Vector3.ZERO)
 	check(bool(it["struct"]["raft"]["anchor"]) and int(it["struct"]["raft"]["sail"]) == 0 and float(items._rafts.live[id]["speed"]) == 0.0, "X stops it at once, furls the sail and drops the anchor (Dave 13 Dec 2026)")
-	rows_sent.clear()
-	items._sync_world_items([id], [it["pos"]])
-	items._sync_world_items([id], [it["pos"]])
 	var furled_sent: bool = false
 
 	for row in rows_sent:
@@ -268,10 +268,17 @@ func _server() -> void:
 	# Saved and loaded: the anchor state comes back (up here: a new raft's default is down, so this proves it was kept).
 	check(not bool(it["struct"]["raft"]["anchor"]), "the first raft still has its anchor up before the restart")
 	items.save()
+	items._finish_writer()   # the background write lands before the restart reads it
 	var again = ItemsScript.new()
 	again.send_full = func(_p, _b): pass
 	again.send_slots = func(_p, _b): pass
 	again.send_world_items = func(_p, _a, _r): pass
 	again.setup(ItemTableScript.load_default(), DIR)
-	var back: Dictionary = again._items.get(id, {})
+	var back: Dictionary = {}
+
+	for other_id in again._items:   # ids are given again at load: found by kind
+		var row: Dictionary = again._items[other_id]
+
+		if row.has("struct") and str(row["struct"].get("kind", "")) == "log_raft" and not row["struct"].has("site"):
+			back = row
 	check(not back.is_empty() and back["struct"].has("raft") and not bool(back["struct"]["raft"].get("anchor", true)), "a restart keeps the raft with its anchor up: it drifts on (%s)" % str(back.get("struct", {}).get("raft")))
