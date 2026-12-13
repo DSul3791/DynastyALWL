@@ -340,6 +340,7 @@
 			]
 		},
 		"peas": {
+			"climbs": true,
 			"dot_m": 0.3,
 			"name": "Peas",
 			"seed": "peas_seeds",

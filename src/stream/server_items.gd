@@ -29359,6 +29359,8 @@ func water_bed(peer: int, inv, bed_id: int, held: int = -1) -> bool:
 
 # Compost on the bed: +20 percent growth for this crop. When the "fertiliser" ingredient group exists (Jamie, Part C: compost or bonemeal),
 # any of its members does; the pack's has/remove follow the group.
+const TRELLIS_YIELD := 1.5   # a climbing crop (crops.json "climbs": peas) with a Trellis within TRELLIS_REACH_M gives half again. Claude's pick.
+const TRELLIS_REACH_M := 1.5
 const COMPOST_YIELD := 1.2   # QA #118 (approved idea): a composted crop gives a fifth more. Claude's pick.
 
 
@@ -29461,10 +29463,15 @@ func _young_bush(def: Dictionary, crop: Dictionary) -> bool:
 
 # A Cold frame (structure wooden_cold_frame) stands over the square metre at `at` (a bed key's position: y is 0, so only the ground plan counts).
 func _cold_frame_over(at: Vector3) -> bool:
-	for id in _ids_near(at, COLD_FRAME_REACH_M + 1.0):
+	return _built_within(at, "wooden_cold_frame", COLD_FRAME_REACH_M)
+
+
+# A finished structure of `kind` (not a blueprint site) stands within `reach` of `at` on the ground plan.
+func _built_within(at: Vector3, kind: String, reach: float) -> bool:
+	for id in _ids_near(at, reach + 1.0):
 		var it: Dictionary = _items.get(id, {})
 
-		if it.has("struct") and str(it["struct"].get("kind", "")) == "wooden_cold_frame" and not it["struct"].has("site") and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= COLD_FRAME_REACH_M:
+		if it.has("struct") and str(it["struct"].get("kind", "")) == kind and not it["struct"].has("site") and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= reach:
 			return true
 
 	return false
@@ -29574,6 +29581,7 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 
 		var n: int = whole if full else maxi(int(ceil(float(whole) / 2.0)), 1)
 		n = roundi(float(n) * (COMPOST_YIELD if bool(crop.get("compost", false)) else 1.0))   # QA #118: a fed bed (compost) gives a bigger crop
+		n = roundi(float(n) * (TRELLIS_YIELD if bool(def.get("climbs", false)) and _built_within(_bed_key_pos(key), "wooden_trellis", TRELLIS_REACH_M) else 1.0))   # a climbing crop beside a Trellis (coordinator 13 Dec 2026)
 		give(peer, table.number_of(str(row[0])), n)
 
 	var back: Array = def.get("seeds_back", [])
