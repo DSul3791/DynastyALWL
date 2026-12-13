@@ -258,7 +258,7 @@ The raft speed comes from the wind only. The calculation has 3 steps, in Dave's 
 - Dave, 13 Dec 2026: "recipe looks fine. creates a raft object that you have to place on the water. when you place it the anchor is down so it doesnt float off."
 - **Coordinator decision, 13 Dec 2026:** the raft is a hammer blueprint (category Boats), not a crafted item. Reason: its materials weigh about 273 kg, and a player carries about 52 kg. Real weights stay (R-CORE-REAL-WEIGHTS). There is no pack item.
 - The player picks Log raft in the hammer menu and places the blueprint on the water. The player hits the blueprint with the hammer to add the materials, as with other pieces. When it is full, it becomes the raft. **[A-30]**
-- Materials (Dave approved): Log ×10, Rough plank ×24, Rope ×12, Fiber cloth ×6, Stick ×10.
+- Materials (Dave approved): Log ×10, Rough plank ×24, Rope ×12, Fiber cloth ×6, Stick ×10. Build step 1: Rough plank is a retired item, so the blueprint uses Plank (`lumber`) ×24, the live plank item. **[A-30]**
 - The placing ghost is green only on water at least 0.5 m deep under the middle and all 4 corners. The raft floats at the water surface. **[A-29]**
 - A placed raft starts with its anchor down. **[DAVE]**
 

@@ -121,7 +121,7 @@ func _server() -> void:
 	for need in bp.get("cost", []):
 		cost.append("%s %d" % [str(need[0]), int(need[1])])
 
-	check(" ".join(cost) == "log 10 rough_plank 24 rope 12 fibre_cloth 6 stick 10", "its materials are the ones Dave approved (%s)" % " ".join(cost))
+	check(" ".join(cost) == "log 10 lumber 24 rope 12 fibre_cloth 6 stick 10", "its materials are the ones Dave approved (%s)" % " ".join(cost))
 
 	if bp.is_empty():
 		return
