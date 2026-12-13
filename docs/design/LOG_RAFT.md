@@ -43,7 +43,7 @@ The image shows the raft from the port bow quarter, at a low angle. The stern an
 - A thinner log rail (about 0.28 m diameter) lies on top of the outer hull log on each side. It runs the full length.
 - A second, thinner cross log runs across the bow end, at the same height.
 - Short square posts stand up from the rail. Each post is about 0.20 x 0.20 m and 0.36 m high above the deck. The tops are cut flat.
-- Posts stand at each corner and about every 1.25 m along each side. One tall post at the port bow corner holds a sail sheet.
+- Posts stand at each corner and about every 1.4 m along each side. One tall post at the port bow corner holds a sail sheet.
 - Small wooden pegs (treenails) go through the rails into the hull logs.
 
 ### 3.3 Lashings
@@ -94,7 +94,7 @@ The image shows the raft from the port bow quarter, at a low angle. The stern an
 - A horizontal cross beam joins the posts at about 0.95 m. Wooden pegs and heavy rope lashings hold it.
 - The rudder hangs between the posts, at the centre of the stern. It is a flat blade of 5 vertical planks, held by 2 horizontal battens.
 - The rudder blade is about 0.8 m wide and 2.05 m tall. Its lower aft edge slants. About 1.25 m of the blade is under the water.
-- The rudder stock (the top of the rudder) has a rope lashing that lets it turn.
+- The rudder stock (the top of the rudder) rises to about 1.0 m above the deck. A rope lashing on it lets it turn.
 - The tiller is a round pole about 0.14 m diameter and about 2.4 m long. It goes forward from the rudder head over the deck, at about 0.95 m above the deck.
 - Heavy rope lashings (6 to 10 turns) hold the tiller to the rudder head.
 - A short brace plank goes out from the stern to the rudder post, at deck height.
@@ -149,7 +149,7 @@ Deck plan (bow at the top):
  bow  +-------------------+
       | campfire   chest  |
       | bed  [MAST]  bed  |
-      | bed          bed  |
+      |                   |
       |===== tiller ======|
  stern+-----[rudder]------+
 ```
@@ -157,6 +157,7 @@ Deck plan (bow at the top):
 - A second storage box (crate 0.8 x 0.8) fits in the gap beside the campfire.
 - A smelter (1.2 x 1.2) fits only if a bed or the campfire is not there. A smithy does not fit at this size. **[A-3]**
 - Players can place things freely. This plan is a suggestion only.
+- A bed on the deck follows the same shelter rule as on land (`shelter_needed`).
 
 ## 5. How it works
 
