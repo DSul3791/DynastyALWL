@@ -471,6 +471,17 @@ static func roof_panel_rise(def: Dictionary) -> float:
 	return float(def.get("run_m", ROOF_PANEL_WIDTH_M)) * tan(deg_to_rad(float(def.get("slope_deg", 45.0))))
 
 
+# The point of a roof panel `def` (middle `mid`, turned `yaw_deg`) nearest `from`: take-down, repair and E reach a panel at its nearest part, not its
+# middle, so the upper panels of a wide roof are reached from the floor under them (TODO 9; a 45 panel's second row has its middle 5.4 m up).
+static func roof_panel_closest(def: Dictionary, mid: Vector3, yaw_deg: float, from: Vector3) -> Vector3:
+	var rising: Vector2 = Vector2(-sin(deg_to_rad(yaw_deg)), -cos(deg_to_rad(yaw_deg)))   # as roof_panel_spot: the turn's -Z is the way up the slope
+	var half_run: float = float(def.get("run_m", ROOF_PANEL_WIDTH_M)) * 0.5
+	var up: Vector3 = Vector3(rising.x * half_run, roof_panel_rise(def) * 0.5, rising.y * half_run)   # the middle to the high edge
+	var side: Vector3 = Vector3(-rising.y, 0.0, rising.x) * float(def.get("half_x", 1.0))
+	var d: Vector3 = from - mid
+	return mid + up * clampf(d.dot(up) / up.length_squared(), -1.0, 1.0) + side * clampf(d.dot(side) / side.length_squared(), -1.0, 1.0)
+
+
 # The horizontal edges a roof panel may rest on, as {"p": the edge's middle, "n": the ground direction across it (a unit Vector2; a panel may leave either
 # way)}: a wall's top (each 2 m cell of it, whatever its tier or opening), a ceiling's four edges (piece_kind "floor", on its top) and both ends of a standing
 # roof panel, of the pieces within ROOF_ROW_REACH_M of `near` across the ground. rows: {"pos", "state", "yaw" degrees}. A foundation's edge is not one: a wall
