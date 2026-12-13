@@ -179,7 +179,7 @@ var _nests_sent: Dictionary = {}       # peer -> hash of the nest spots last sen
 var _holes_sent: Dictionary = {}       # peer -> hash of the ice holes last sent (protocol 97)
 var _far_fires_sent: Dictionary = {}   # peer -> hash of the far lit campfires last sent (protocol 114)
 var _wet_cache: Dictionary = {}   # Weather.WEATHER_SPOT_M cell -> Weather.wet_scale_of its baked moisture (the ground never changes it)
-var _wet_sent: Dictionary = {}    # peer -> the wet_scale last sent to it (protocol 184)
+var _wet_sent: Dictionary = {}    # peer -> the wet_scale last sent to it (protocol 185)
 var _wet_next_msec: int = 0
 var _river_rows: Dictionary = {}   # tile row -> [swell, dry]: each live row's rivers follow their own row's weather, lagged (not saved: they settle in WEATHER_LAG_S)
 var _weather_bucket: int = -1
@@ -2301,7 +2301,7 @@ func _wet_scale_at(spot: Vector2) -> float:
 	return share
 
 
-# Every 5 s: each player's client gets the rain share of the ground it stands on when it changes (protocol 184), so its sky rains as the
+# Every 5 s: each player's client gets the rain share of the ground it stands on when it changes (protocol 185), so its sky rains as the
 # server's weather_here does there.
 # shortcut: up to 5 s after a join or a crossing into a cell with another share (plus the tile read time, 2 to 4 s, at a tile edge), the client's rain can differ from the server's.
 func _send_wet_scales() -> void:

@@ -127,3 +127,6 @@ Items 1627 to 1640 and blueprints 397 to 410, in this order: `thatch_gable`, `th
 
 ## Bridges (Dave 5 Dec 2026, R-BUILD-BRIDGES)
 Coordinator gave items 1661 to 1670, blueprints 411 to 420 and structure states 532 to 541 for the bridges thread (Crude 5 m, then Rustic, Refined and Sturdy at 5, 10 and 20 m). All taken: item 1661 `crude_log_bridge`, blueprint 411, state 532; items 1662 to 1670, blueprints 412 to 420 and states 533 to 541, in that order, `rustic_log_bridge_5/_10/_20`, `refined_board_bridge_5/_10/_20`, `sturdy_stone_bridge_5/_10/_20` (items.json and gathered.json next_number 1671, blueprints 421). No recipes, actions or protocol.
+
+## Local rain (Dave 13 Dec 2026, R-WORLD-CLIMATE-LATITUDE C3)
+Protocol 185 `wet_here` (#2560). 184 is the log raft's (#2553). No items, recipes, blueprints, structure states or actions. Next free protocol: 186.
