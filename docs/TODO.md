@@ -30,15 +30,13 @@ Labels:
 9. **Roof 65 panel out of reach.** The middle of a Roof 65 panel is 4.5 m above the floor. Server reach is 3.5 m from the feet. A player inside the room cannot take it down. **Decision**: measure reach from the eye, or add a ladder.
 10. **Tied bandit after a disconnect.** A tied bandit waits for a captor whose connection dropped. After a server restart, he waits for that character with no time limit. **Dave only**: should he go free after some real time away?
 11. **Animals never enter caves.** They walk on the hill above a cave. A den animal waits at the cave mouth. **Dave only**: should animals walk inside caves?
-12. **Weather readers on the starter row.** River rise after rain uses the starter row's rain. Companions and goblins read no rain, snow or wind.
-13. **Server does not check gait speed.** Walk, run, crouch and the raised-shield walk rule are client-side only. `src/stream/speed_watch.gd` logs a player faster than 13.5 m/s. It does not stop the player. Do this when player-versus-player play starts: compare reported positions with the gait's top speed, and ignore the shield flag (`hand_flags & 4`) above walking pace.
-14. **Fruit by month: held.** Real fruit months would shorten each fruit's picking time. Dave, 23 Nov: "we are not gate keeping by limiting resources". **Dave only**.
-15. **Settlement size table (D-TODO-5).** Write the adopted table into the settlement design: hamlet 10 to 100, village 100 to 400, town 400 to 1,500, city 1,500 to 5,000, grand city 5,000 to 15,000. Radii: 300, 450, 675, 1,000 and 1,500 m.
-16. **Large approved systems** (Design_Ideas_Approved.md). Each one needs a plan thread before code:
+12. **Server does not check gait speed.** Walk, run, crouch and the raised-shield walk rule are client-side only. `src/stream/speed_watch.gd` logs a player faster than 13.5 m/s. It does not stop the player. Do this when player-versus-player play starts: compare reported positions with the gait's top speed, and ignore the shield flag (`hand_flags & 4`) above walking pace.
+13. **Fruit by month: held.** Real fruit months would shorten each fruit's picking time. Dave, 23 Nov: "we are not gate keeping by limiting resources". **Dave only**.
+14. **Large approved systems** (Design_Ideas_Approved.md). Each one needs a plan thread before code:
     - Aging and lifespan.
     - Children and family growth (childhood, teaching, adoption).
     - Succession order, final-child fallback and the successor's estate debts.
     - Death and rescue: compare the approved record with `src/client/rescue.gd` and `death_screen.gd`, and list the gaps.
-17. **Housekeeping.** Do not delete anything without permission.
+15. **Housekeeping.** Do not delete anything without permission.
     - The repository has about 1,550 branches. A thread with delete permission can remove the merged branches.
     - Old Lane A clones `testlane_a4` and `testlane_a6` are on Dave's PC (`E:\Software\godotDev`). **Dave only**: delete them, or let Lane A delete them.
