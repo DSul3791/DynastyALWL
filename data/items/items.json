@@ -9381,8 +9381,7 @@
 				"kind": "food",
 				"stack": 10000,
 				"value": 8,
-				"look_alikes": [],
-				"future": true
+				"look_alikes": []
 			},
 			"copper_pot": {
 				"number": 835,
@@ -9407,8 +9406,7 @@
 				"kind": "food",
 				"stack": 10000,
 				"value": 16,
-				"look_alikes": [],
-				"future": true
+				"look_alikes": []
 			},
 			"meatballs": {"number": 837, "name": "Meatballs", "description": "Minced meat rolled with flour and salt and cooked in a pot or a pan.", "kind": "food", "stack": 10000, "value": 18, "look_alikes": []},
 			"bronze_scale_shirt": {"number": 838, "name": "Bronze - Scale shirt", "description": "Bronze scales laced over leather. Bronze body armour, lighter than mail.", "kind": "clothing", "slot": "body", "wear_layer": "mail", "fabric": "metal", "warmth": 0.1, "stack": 1, "unstackable": true, "look_alikes": ["Iron - Mail shirt"], "value": 120, "protect": {"slashing": 0.4, "piercing": 0.25, "blunt": 0.18, "projectile": 0.3}, "cover": 0.75, "durability": 800, "repair": [["bronze_ingot", 1]], "repair_station": "forge"},

@@ -7850,7 +7850,7 @@
 			"known": true,
 			"note": "The Net trap (Dave 30 Nov 2026): knotted at a workbench like the Snare (Dave 3 Dec 2026) and laid by a tree (data/animals/traps.json kinds.net_trap_set)."
 		},
-		"pickled_vegetables": {"number": 393, "name": "Pickled vegetables", "category": "Food and drink", "needs": [["vegetable", 3], ["sea_salt", 1], ["water", 1]], "gives": ["pickled_vegetables", 2], "craft_s": 12.0, "known": false, "station": "preserving_jar", "locked": true, "ready_age": 72.0},
+		"pickled_vegetables": {"number": 393, "name": "Pickled vegetables", "category": "Food and drink", "needs": [["vegetable", 3], ["sea_salt", 1], ["water", 1]], "gives": ["pickled_vegetables", 2], "craft_s": 12.0, "known": true, "station": "preserving_jar", "ready_age": 72.0},
 		"copper_pot": {
 			"number": 394,
 			"name": "Copper - Pot",
@@ -7898,9 +7898,8 @@
 				2
 			],
 			"craft_s": 12.0,
-			"known": false,
-			"station": "campfire_pot",
-			"locked": true
+			"known": true,
+			"station": "campfire_pot"
 		},
 		"meatballs": {"number": 396, "name": "Meatballs", "category": "Food and drink", "needs": [["uncooked_meatballs", 3]], "gives": ["meatballs", 3], "craft_s": 12.0, "known": true, "station": "campfire_pot"},
 		"bronze_scale_shirt": {"number": 397, "name": "Bronze - Scale shirt", "category": "Armour", "needs": [["bronze_ingot", 4], ["leather", 1]], "gives": ["bronze_scale_shirt", 1], "craft_s": 16.0, "known": true, "station": "forge"},

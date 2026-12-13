@@ -173,7 +173,7 @@ static func band_height(y: float) -> float:
 
 # Whole game hours since it last rained (rain over 0.05) over a spot of `row` at `altitude_m`, looking back hour by hour up to max_h
 # game hours (0 while it rains); INF when it did not. The drink rule's "hours since rain" where the player drinks (DrinkRules.runs).
-static func rain_hours_ago(seed_value: int, game_s: float, group: String, altitude_m: float, row: int, equator_row: int, max_h: float) -> float:
+static func rain_hours_ago(seed_value: int, game_s: float, group: String, altitude_m: float, row: float, equator_row: int, max_h: float) -> float:
 	for h in range(0, ceili(maxf(max_h, 0.0)) + 1):
 		if float(state(seed_value, game_s - float(h) * 3600.0, group, altitude_m, 0.0, row, equator_row)["rain"]) > 0.05:
 			return float(h)
@@ -196,7 +196,7 @@ static func season_of(game_s: float) -> String:
 const STARTER_ROW := 4
 
 
-static func year_phase_at(game_s: float, row: int = STARTER_ROW, equator_row: int = 0) -> float:
+static func year_phase_at(game_s: float, row: float = STARTER_ROW, equator_row: int = 0) -> float:
 	var phase: float = year_phase(game_s)
 	return Climate.local_year_phase(phase, row, equator_row)
 
@@ -269,28 +269,32 @@ static func river_dry(weather_state: Dictionary) -> float:
 
 # The day's mean air temperature (C): the island's climate (climate.gd) for the season and this spell (from the world seed), cooler with
 # altitude; no day and night swing.
-static func temp_at(game_s: float, group: String, altitude_m: float = 0.0, seed_value: int = 0, row: int = STARTER_ROW, equator_row: int = 0) -> float:
-	var climate: Dictionary = Climate.of_zone(group)
+static func temp_at(game_s: float, group: String, altitude_m: float = 0.0, seed_value: int = 0, row: float = NAN, equator_row: int = 0) -> float:
+	row = Climate.row_or_zone(row, group)
+	var climate: Dictionary = Climate.of_row(row, equator_row)
 	return Climate.mean_c(climate, year_phase_at(game_s, row, equator_row), altitude_m) + Climate.spell_c(climate, seed_value, game_s)
 
 
 # The air temperature (C) at this hour: temp_at plus the day and night swing (Climate.air_c: coldest 05:00, warmest 15:00). The one
 # live temperature (docs/design/one_temperature.md): Weather.state's temp_c is this, less the rain's cooling. Pass the world seed:
 # the spells come from it, so the server and every client agree.
-static func air_c(game_s: float, group: String, altitude_m: float = 0.0, seed_value: int = 0, row: int = STARTER_ROW, equator_row: int = 0) -> float:
-	var climate: Dictionary = Climate.of_zone(group)
+static func air_c(game_s: float, group: String, altitude_m: float = 0.0, seed_value: int = 0, row: float = NAN, equator_row: int = 0) -> float:
+	row = Climate.row_or_zone(row, group)
+	var climate: Dictionary = Climate.of_row(row, equator_row)
 	return Climate.air_c(climate, year_phase_at(game_s, row, equator_row), hour_of(game_s), altitude_m) + Climate.spell_c(climate, seed_value, game_s)
 
 
 # The air the snow and ice layer reads (C): air_c plus the island's snow_bias_c (climate.gd; OVERNIGHT_DECISIONS_8NOV.md row 21). Ice on
 # still water and whether rain falls as snow use it; everything else reads air_c.
-static func snow_air_c(game_s: float, group: String, altitude_m: float = 0.0, seed_value: int = 0, row: int = STARTER_ROW, equator_row: int = 0) -> float:
-	return air_c(game_s, group, altitude_m, seed_value, row, equator_row) + Climate.snow_bias_c(Climate.of_zone(group))
+static func snow_air_c(game_s: float, group: String, altitude_m: float = 0.0, seed_value: int = 0, row: float = NAN, equator_row: int = 0) -> float:
+	row = Climate.row_or_zone(row, group)
+	return air_c(game_s, group, altitude_m, seed_value, row, equator_row) + Climate.snow_bias_c(Climate.of_row(row, equator_row))
 
 
 # temp_at for the snow and ice layer: the day's mean plus snow_bias_c.
-static func snow_temp_at(game_s: float, group: String, altitude_m: float = 0.0, seed_value: int = 0, row: int = STARTER_ROW, equator_row: int = 0) -> float:
-	return temp_at(game_s, group, altitude_m, seed_value, row, equator_row) + Climate.snow_bias_c(Climate.of_zone(group))
+static func snow_temp_at(game_s: float, group: String, altitude_m: float = 0.0, seed_value: int = 0, row: float = NAN, equator_row: int = 0) -> float:
+	row = Climate.row_or_zone(row, group)
+	return temp_at(game_s, group, altitude_m, seed_value, row, equator_row) + Climate.snow_bias_c(Climate.of_row(row, equator_row))
 
 
 static func day_shape(hour: float) -> float:
@@ -298,21 +302,23 @@ static func day_shape(hour: float) -> float:
 
 
 # The day and night part of the air (C) at this hour: daily_range_c / 2 x day_shape, what air_c adds to temp_at (cave mouths halve it, #709).
-static func day_part_c(game_s: float, group: String) -> float:
-	return 0.5 * float(Climate.of_zone(group).get("daily_range_c", 0.0)) * Climate.day_shape(hour_of(game_s))
+static func day_part_c(game_s: float, group: String, row: float = NAN, equator_row: int = 0) -> float:
+	return 0.5 * float(Climate.of_row(Climate.row_or_zone(row, group), equator_row).get("daily_range_c", 0.0)) * Climate.day_shape(hour_of(game_s))
 
 
 # The year's mean air (C) for a zone group at `altitude_m` (Climate.year_mean_c): what still cave air sits at (Jamie #664).
-static func year_mean_c(group: String, altitude_m: float = 0.0) -> float:
-	return Climate.year_mean_c(Climate.of_zone(group), altitude_m)
+static func year_mean_c(group: String, altitude_m: float = 0.0, row: float = NAN, equator_row: int = 0) -> float:
+	return Climate.year_mean_c(Climate.of_row(Climate.row_or_zone(row, group), equator_row), altitude_m)
 
 
 # {"rain", "snow", "storm", "cloud", "sun", "wind" (all 0..1), "wind_dir" (radians), "temp_c", "season"}.
 # wind_dir is the way the wind blows TOWARD, as an angle in the ground plane: direction = (cos, sin) on (x, z). It turns slowly
 # (a new heading about every 20 game hours) and swings further in a storm; same on server and client, nothing saved.
 # `row`, `equator_row`: the tile row, for its own seasons (half a year off across the equator) and the fog's sunrise at its
-# latitude. The default is the starter row.
-static func state(seed_value: int, game_s: float, group: String, altitude_m: float = 0.0, spirit: float = 0.0, row: int = STARTER_ROW, equator_row: int = 0) -> Dictionary:
+# latitude. With no row (NAN) the zone group's middle row (Climate.ZONE_ROW). A fractional row (Climate.row_f_of_z) reads the air at that exact latitude.
+static func state(seed_value: int, game_s: float, group: String, altitude_m: float = 0.0, spirit: float = 0.0, row: float = NAN, equator_row: int = 0) -> Dictionary:
+	row = Climate.row_or_zone(row, group)
+	var snow_bias: float = Climate.snow_bias_c(Climate.of_row(row, equator_row))   # the snow layer's offset at this latitude
 	var zone: Dictionary = ZONES.get(group, ZONES["temperate"])
 	var phase: float = year_phase_at(game_s, row, equator_row)
 	var latitude_deg: float = Climate.latitude_of_row(row, equator_row)
@@ -341,17 +347,17 @@ static func state(seed_value: int, game_s: float, group: String, altitude_m: flo
 	var storm: float = clampf((precip - 0.7) / 0.3, 0.0, 1.0) * (0.5 + 0.5 * -minf(spirit, 0.0)) if precip > 0.7 else 0.0
 	# The low ground's air (as the fog's below), so one storm covers the whole zone row, hills included.
 	var low_temp: float = air_c(game_s, group, 0.0, seed_value, row, equator_row)
-	var thunderstorm: float = _thunderstorm(seed_value, game_s, group, precip, low_temp + Climate.snow_bias_c(Climate.of_zone(group)), spirit)
+	var thunderstorm: float = _thunderstorm(seed_value, game_s, group, precip, low_temp + snow_bias, spirit)
 
 	if thunderstorm > 0.0:
 		precip = lerpf(precip, 1.0, minf(thunderstorm / STORM_PEAK, 1.0))   # the downpour: as wet as rain gets at the storm's peak
 		storm = maxf(storm, thunderstorm)
 
-	var snowing: bool = temp + Climate.snow_bias_c(Climate.of_zone(group)) < 0.5   # rain or snow: the snow layer's air (snow_bias_c, row 21)
+	var snowing: bool = temp + snow_bias < 0.5   # rain or snow: the snow layer's air (snow_bias_c, row 21)
 	var cloud: float = clampf(maxf(precip, front * wet * 1.2), 0.0, 1.0)
 	var wind: float = clampf(0.15 + 0.45 * _noise(seed_value, 3, game_s / (6.0 * 3600.0)) + 0.4 * storm, 0.0, 1.0)
 	# The fog's air is the low ground's (sea level), not the caller's altitude: one fog for the zone row, the same on server and client.
-	var low_snowing: bool = low_temp + Climate.snow_bias_c(Climate.of_zone(group)) < 0.5
+	var low_snowing: bool = low_temp + snow_bias < 0.5
 	var low_air: float = low_temp - RAIN_COOL_C * (0.0 if low_snowing else precip)
 	var mist: float = _mist(seed_value, game_s, group, phase, hour, wind, front, precip, spirit, latitude_deg, need, low_air)
 	var sea_fog: float = _sea_fog(seed_value, game_s, group, phase, wind, front, precip)
@@ -370,7 +376,7 @@ static func state(seed_value: int, game_s: float, group: String, altitude_m: flo
 		"season": GameClockScript.SEASON_NAMES[int(phase * 4.0) % 4],
 		"mist": mist,
 		"mist_depth_m": mist_depth_m(seed_value, game_s, mist),
-		"water_steam": water_steam(low_air, group, wind, precip),
+		"water_steam": water_steam(low_air, group, wind, precip, row, equator_row),
 		"sea_fog": sea_fog,
 		"sea_fog_land": sea_fog_land,
 		"sea_fog_top_m": sea_fog_top_m(seed_value, game_s, sea_fog),
@@ -476,8 +482,8 @@ static func _mist(seed_value: int, game_s: float, group: String, phase: float, h
 
 # Steam fog over rivers and lakes, 0..1: air much colder than the water (the water keeps near the year's mean warmth), in calm air,
 # at any hour; heavy rain or snow ends it. The client draws it as low wisps over the water (fog_ground.gd).
-static func water_steam(temp_c: float, group: String, wind: float, precip: float) -> float:
-	var warmer: float = maxf(year_mean_c(group), 0.0) - temp_c      # water never colder than freezing (a frozen river raises no steam: ice)
+static func water_steam(temp_c: float, group: String, wind: float, precip: float, row: float = NAN, equator_row: int = 0) -> float:
+	var warmer: float = maxf(year_mean_c(group, 0.0, row, equator_row), 0.0) - temp_c      # water never colder than freezing (a frozen river raises no steam: ice)
 	var calm: float = 1.0 - smoothstep(STEAM_WIND * 0.6, STEAM_WIND, wind)
 	return clampf(smoothstep(float(STEAM_WARMER_C[0]), float(STEAM_WARMER_C[1]), warmer) * calm * (1.0 - smoothstep(0.2, 0.5, precip)), 0.0, 1.0)
 

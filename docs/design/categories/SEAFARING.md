@@ -14,8 +14,13 @@ Category design document (Dave, 5 Dec 2026: "start a document for Seafaring"; R-
 - 13 Dec 2026: "We start small and build big. its all about being practical. so I was never a fan of the classic lashed together logs type raft but if you were desperate that should be the first boat." Full brief and his reference image: [Log raft](../LOG_RAFT.md).
 - 13 Dec 2026, answers on the raft: "a square sail cannot go against the wind it can go across the wind upto 45deg from downwind. pressing x drops some sort of an invisible anchor which holds the raft in place." "make the raft exactly the same dimensions as the raft in the image. feel free to scale it until a couple of beds and a storage box and a campfire can fit." "recipe looks fine. creates a raft object that you have to place on the water. when you place it the anchor is down so it doesnt float off."
 
+- 13 Dec 2026: "this will be our next boat called the Outrigged Canoe. It can sail up to 45 degrees upwind being much faster than the raft because of its long sleek hull. you can build this right on the water near the beach using a hammer to place the blueprint. then fill its materials." "it will actually have an inventory like a wagon and a deck you can build stuff on like a chair, a fire, a bed etc." Design: [Outrigged Canoe](../OutriggedCanoe.md), approved by him 13 Dec 2026.
+- 13 Dec 2026, 2:53 PM Halifax: "canoes like these are traditionally made on the beach but bigger boats and ships would need some sort of a shipyard workstation that relates to the ships sizes so we could have a small, medium and large shipyard."
+
 ## Decisions
 - 13 Dec 2026: the first boat is the log raft (answers open question 1). Design: [LOG_RAFT.md](../LOG_RAFT.md), approved by him 13 Dec 2026 ("I approve the document. start building it.").
+- 13 Dec 2026: the second boat is the Outrigged Canoe. Design: [OutriggedCanoe.md](../OutriggedCanoe.md), approved by him 13 Dec 2026.
+- 13 Dec 2026: rafts and canoes are built on the beach or on the water near the beach. Bigger boats and ships need a shipyard workstation sized to the ship: Small, Medium and Large shipyards. Not designed yet.
 - Pirates and sea battles are ideas he is tracking, not go-aheads to build.
 
 ## Standing rulings
@@ -42,6 +47,9 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 
 ## First boat
 The log raft: [LOG_RAFT.md](../LOG_RAFT.md) (approved 13 Dec 2026, being built).
+
+## Second boat
+The Outrigged Canoe: [OutriggedCanoe.md](../OutriggedCanoe.md) (approved by him 13 Dec 2026, being built).
 
 ## To pull in
 Material for this category that still lives elsewhere (Dave 5 Dec 2026: "anything spread out in other documents should eventually be pulled into the proper documents"). Move it here in later docs PRs and leave a pointer in the old place.

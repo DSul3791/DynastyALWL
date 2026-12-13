@@ -298,8 +298,11 @@ func _helpers() -> void:
 	check(Weather.season_at(winter_s, STARTER_Z, TILE_M, EQUATOR_ROW) == "winter" and Weather.season_at(winter_s, ACROSS_Z, TILE_M, EQUATOR_ROW) == "summer",
 		"midwinter on the starter's row is midsummer across the equator")
 	check(Weather.season_of_row(winter_s, across, EQUATOR_ROW) == "summer", "season_of_row agrees with season_at")
-	var cold: float = Ice.cover(winter_s, "arctic", 300.0, 0.3, 0, row, EQUATOR_ROW)
-	var warm: float = Ice.cover(winter_s, "arctic", 300.0, 0.3, 0, across, EQUATOR_ROW)
+	# An arctic row on the starter's side and its mirror across the equator (the row, not the group, sets the climate since R-WORLD-CLIMATE-LATITUDE).
+	var arctic_here: float = float(EQUATOR_ROW) + 9.0 * signf(float(row - EQUATOR_ROW))
+	var arctic_across: float = float(EQUATOR_ROW) - 9.0 * signf(float(row - EQUATOR_ROW))
+	var cold: float = Ice.cover(winter_s, "arctic", 300.0, 0.3, 0, arctic_here, EQUATOR_ROW)
+	var warm: float = Ice.cover(winter_s, "arctic", 300.0, 0.3, 0, arctic_across, EQUATOR_ROW)
 	check(cold > warm, "midwinter ice on the starter's row is more than the summer's across the equator (%.3f, %.3f)" % [cold, warm])
 	check(Weather.temp_at(winter_s, "temperate", 0.0, 0, across, EQUATOR_ROW) > Weather.temp_at(winter_s, "temperate", 0.0, 0, row, EQUATOR_ROW),
 		"the day's air is warmer across the equator in the starter's winter")
