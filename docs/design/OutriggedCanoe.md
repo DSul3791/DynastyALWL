@@ -1,6 +1,6 @@
 # Outrigged Canoe: design
 
-Status: **DRAFT for Dave's approval. Do not build before he approves.** All questions are settled (section 12).
+Status: **APPROVED by Dave, 13 Dec 2026 (decision card: "Approve, start building"). Assumptions stay open to his change after play.**
 Category: [Seafaring](categories/SEAFARING.md). Written 13 Dec 2026 in ASD-STE100 Simplified Technical English (Dave, 11 Dec 2026).
 The second boat. It uses the systems of the [Log raft](LOG_RAFT.md). This document gives only what is different or new.
 
@@ -456,7 +456,7 @@ All questions are settled. Dave asked this thread to decide them from real canoe
 4. Inventory: 20 slots, 600 kg (section 5.3).
 5. Recipe: counted from the image (section 5.7).
 
-Next step: Dave approves the document. Then the build starts.
+Dave approved the document on 13 Dec 2026. The build starts.
 
 ## 13. After approval
 
