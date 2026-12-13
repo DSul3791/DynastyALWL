@@ -30,7 +30,7 @@ Each system has a short status from a gap check on dev `71bf5fc0` (13 Dec 2026).
 | Food and cooking | Hunger and thirst, food effects, spoilage, cold store, 154 food rows at 12 stations. | None found. |
 | Trees | Fell with aim, whole-trunk logging axe, log runs and racks, saws, sawmill, planting and regrowth. | None found. |
 | Hunting and trapping | Bow, spears, tracking signs, carcasses, stick trap live catch, pit and big-game traps. | None found. |
-| Farming | Till grid to 100 x 100, seeds, water, compost x1.2, big yields, perennial bushes, coops, rabbit breeding. Winter frost kills seedlings. | W1, W2. |
+| Farming | Till grid to 100 x 100, seeds, water, compost x1.2, big yields, perennial bushes, coops, rabbit breeding. Winter frost kills seedlings. | None left (Compost bin and Cold frame work since 13 Dec 2026). |
 | Travel | Walk, run, swim, sleighs, carts, one tame horse or donkey hitched and led, bridges, roads. | No riding: W5. |
 | Fishing | Rod, trap and net tiers, river nets hauled by hand. | Boats and lobster pots wait on Dave (Seafaring page). |
 | Clothing | Fibre, hide, leather, fur, wool and linen sets; warmth by layers. | Wool comes only from a killed sheep: W4. |
@@ -38,13 +38,11 @@ Each system has a short status from a gap check on dev `71bf5fc0` (13 Dec 2026).
 
 Gap items, highest playability gain first:
 
-W1. **Compost bin works.** The Compost bin has a look and a description ("rots plant waste down into compost"). Its blueprint is locked, and no code uses it. Compost rows exist. Proposal: unlock it, and make it the place where waste rots into compost. **Decision**.
-W2. **Cold frame works.** The Cold frame has a look and a description ("keeps frost off seedlings"). Its blueprint is locked, and no code uses it. Winter frost kills seedlings (`server_items.gd` crop tick). Proposal: unlock it. A seedling under a cold frame lives through the frost. **Decision**.
-W3. **Spinning wheel.** The item says "spins wool and flax into thread". It is marked future and has no blueprint or row. Thread is made by hand from plant fibre only. The loom takes raw flax and wool. Proposal A: give it a blueprint and rows that spin wool and flax into thread. Proposal B: retire it (R-ITEM-PURPOSE). **Decision**.
-W4. **Wool from tame sheep.** Wool comes only from a killed Sheep, Bighorn sheep (8 to 12 each) or Giant sheep (40 to 60). The Sheep can be tamed, but no tame animal gives wool. Proposal: shear a tame Sheep once a season for wool. No new item. **Decision**.
+W3. **Spinning wheel.** The item says "spins wool and flax into thread". It is marked future and has no blueprint or row. Thread is made by hand from plant fibre only. The loom takes raw flax and wool. Proposal A: give it a blueprint and rows that spin wool and flax into thread. Proposal B: retire it (R-ITEM-PURPOSE). Coordinator chose A (13 Dec 2026). Thread: "Fix open bugs and tester reports".
+W4. **Wool from tame sheep.** Wool comes only from a killed Sheep, Bighorn sheep (8 to 12 each) or Giant sheep (40 to 60). The Sheep can be tamed, but no tame animal gives wool. Proposal: shear a tame Sheep once a season for wool. No new item. Coordinator said yes (13 Dec 2026). Thread: "Fix open bugs and tester reports".
 W5. **Riding.** A tame horse or donkey can be led and hitched. It cannot be ridden. Riding is only in the working-life vision ([WORKING_LIFE_VISION.md](design/WORKING_LIFE_VISION.md)), which is not approved for building. **Dave only**.
 W6. **Hot ground.** Heat only makes warm clothes tiring (overheat adds effort). Hot ground (desert, cactus) has no other effect on the body. No approved design asks for more. **Dave only**.
-W7. **Gap check tool reads false gaps.** `tools/progression_check.py` lists 35 items as unreached that a player can get. Examples: live trap catches, coop and hutch young, coop eggs, and `also` outputs such as Blueberry pulp. Teach the tool these sources. Then the next gap check shows only real gaps. No decision needed.
+W7. **Gap check tool reads false gaps.** `tools/progression_check.py` lists 35 items as unreached that a player can get. Examples: live trap catches, coop and hutch young, coop eggs, and `also` outputs such as Blueberry pulp. Teach the tool these sources. Then the next gap check shows only real gaps. No decision needed. Thread: the parry and sweep thread.
 
 ## Other work, in priority order
 

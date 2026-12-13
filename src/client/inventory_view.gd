@@ -3861,8 +3861,11 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			var t_c: int = Time.get_ticks_usec()
 			node = _model_for_state(state, ((row[5] as Dictionary).merged({"at": row[3]}) if state == CARCASS_STATE else row[5]) if row.size() > 5 else {})   # a carcass: where it lies (animal_view dead_body)
 			prof["model"] = int(prof.get("model", 0)) + Time.get_ticks_usec() - t_c
-			node.position = row[3] - Vector3(0.0, SINK_M * float(row[5].get("age", 0.0)), 0.0) if (state == 11 or state == 12) and row.size() > 5 else row[3]
+			node.position = row[3] - Vector3(0.0, SINK_M * float(row[5].get("age", 0.0)), 0.0) if (state == 11 or state == 12) and row.size() > 5 and not bool(row[5].get("rock", false)) else row[3]
 			node.rotation.y = yaw
+
+			if (state == 11 or state == 12) and row.size() > 5 and bool(row[5].get("rock", false)):
+				_fade_on_rock(node, float(row[5].get("age", 0.0)))   # remains on bare rock cannot sink: they shrink and fade (LIFE_STAGES_PLAN.md piece 3)
 
 			if row.size() > 5 and (row[5] as Dictionary).has("pitch"):
 				node.rotation.z = deg_to_rad(float(row[5]["pitch"]))   # a pipe run tilts along its own axis (PipeRules.axis_of: Y then Z, Godot's YXZ order)
@@ -6806,6 +6809,18 @@ func _make_carcass(extra: Dictionary) -> Node3D:
 
 # Remains (protocol 34, placeholder look until Art draws it): a low dark body and its pack, greying to bone over the seven days.
 # `age` is 0 fresh to 1 gone; the server sends it when the row is first seen or changes state.
+# Remains on bare rock by age (0 fresh, 1 at gone_s): down to ROCK_SHRINK of their size and ROCK_FADE see-through.
+const ROCK_SHRINK := 0.5
+const ROCK_FADE := 0.8
+
+
+func _fade_on_rock(node: Node3D, age: float) -> void:
+	node.scale = Vector3.ONE * lerpf(1.0, ROCK_SHRINK, clampf(age, 0.0, 1.0))
+
+	for child in node.find_children("*", "GeometryInstance3D", true, false):
+		(child as GeometryInstance3D).transparency = ROCK_FADE * clampf(age, 0.0, 1.0)
+
+
 func _make_remains(age: float) -> Node3D:
 	return BuildingLook.remains(age)
 
