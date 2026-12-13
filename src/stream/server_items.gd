@@ -27493,6 +27493,9 @@ func _reach_point(it: Dictionary, from: Vector3) -> Vector3:
 		var e: Array = pipe_ends(it)
 		return PipeRules.closest_on(e[0], e[1], from)
 
+	if it.has("struct") and str(_structures.get(str(it["struct"]["kind"]), {}).get("piece_kind", "")) == "roof_panel":
+		return PlacementRules.roof_panel_closest(_structures[str(it["struct"]["kind"])], it["pos"], float(it["struct"]["yaw"]), from + Vector3(0.0, Interact.EYE_UP_M, 0.0))
+
 	return it["pos"]
 
 

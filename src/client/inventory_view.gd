@@ -2162,7 +2162,8 @@ func reach_pos(id: int, here: Vector3) -> Vector3:
 	var row: Dictionary = _world[id]
 
 	if not row.has("len"):
-		return row["pos"]
+		var def: Dictionary = _structure_by_state(int(row["state"]))
+		return PlacementRules.roof_panel_closest(def, row["pos"], float(row.get("yaw", 0.0)), here + Vector3(0.0, Interact.EYE_UP_M, 0.0)) if str(def.get("piece_kind", "")) == "roof_panel" else row["pos"]
 
 	var e: Array = PipeRules.ends(row["pos"], float(row.get("yaw", 0.0)), float(row.get("pitch", 0.0)), float(row["len"]))
 	return PipeRules.closest_on(e[0], e[1], here)

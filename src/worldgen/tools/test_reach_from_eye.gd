@@ -17,6 +17,12 @@ func check(ok: bool, what: String) -> void:
 	failures += 0 if ok else 1
 
 
+func src_of(path: String, fn: String) -> String:
+	var src: String = FileAccess.get_file_as_string(path)
+	var at: int = src.find(fn)
+	return "" if at < 0 else src.substr(at, src.find("\nfunc ", at + 10) - at)
+
+
 func _init() -> void:
 	var feet: Vector3 = Vector3(5.0, 10.0, -3.0)
 	var roof: Vector3 = feet + Vector3(1.0, 3.2, 0.0)   # a roof panel 3.2 m up, a metre to the side
@@ -43,7 +49,22 @@ func _init() -> void:
 	view._player_position = func(): return feet
 	view._world[1] = {"node": null, "number": 0, "count": 1, "pos": roof, "state": 24, "yaw": 0.0, "light": null}
 	check(view._nearest_struct(true) == 1, "the client offers the roof panel overhead")
+	# TODO 9: the second row of a wide Roof 45 has its middle 5.4 m over the floor. It is reached at its nearest part, from the floor under its low edge.
+	var PlacementRules = load("res://src/shared/placement_rules.gd")
+	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/structures.json"))["structures"]
+	var high: Vector3 = Vector3(20.0, 15.4, 0.0)   # yaw 0: the slope rises toward -Z, so the low edge is 1 m toward +Z, 4.4 m up
+	var under: Vector3 = Vector3(20.0, 10.0, 1.5)
+	var near_pt: Vector3 = PlacementRules.roof_panel_closest(cfg["roof_section"], high, 0.0, under + Vector3(0.0, Interact.EYE_UP_M, 0.0))
+	check(Interact.body_distance(under, high) > Interact.server_reach_m(), "the upper panel's middle is past the server's reach (%.2f m)" % Interact.body_distance(under, high))
+	check(absf(near_pt.y - 14.4) < 0.01 and absf(near_pt.z - 1.0) < 0.01, "its nearest part is the low edge (%s)" % str(near_pt))
+	check(Interact.body_distance(under, near_pt) <= ViewScript.PIECE_REACH_M, "so it is in reach from the floor (%.2f m)" % Interact.body_distance(under, near_pt))
+	view._player_position = func(): return under
+	view._world.clear()
+	view._world[2] = {"node": null, "number": 0, "count": 1, "pos": high, "state": 24, "yaw": 0.0, "light": null}
+	check(view._nearest_struct(true) == 2, "the client offers the upper panel")
 	view.free()
+	var mid_src: String = src_of("res://src/stream/server_items.gd", "func _reach_point(")
+	check(mid_src.find("PlacementRules.roof_panel_closest(") > 0, "the server's reach point is the panel's nearest part too")
 
 	# The server's take-down and repair measure the same way.
 	var src: String = FileAccess.get_file_as_string("res://src/stream/server_items.gd")
