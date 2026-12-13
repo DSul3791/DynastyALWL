@@ -153,7 +153,7 @@
 		"rapier_sweep_move": {
 			"skill": "sweep",
 			"effect": "damage",
-			"note": "TODO item 5 (13 Dec 2026): right click with a rapier sweeps the front arc (server_items.gd _sweep, SWEEP_OF); each sweep that lands trains Sweep."
+			"note": "R-COMBAT-SWORD (13 Dec 2026): the side-to-side swings of a rapier's left-click chain sweep the front arc (server_items.gd _sweep, SWEEP_OF); each sweep that lands trains Sweep."
 		},
 		"rapier_master_move": {
 			"skill": "rapier_master",
@@ -163,7 +163,7 @@
 		"rapier_parry_move": {
 			"skill": "parry",
 			"effect": "damage",
-			"note": "TODO item 5 (13 Dec 2026): B held with a rapier and no shield parries a blow from the front (server_items.gd _parry_share); each parried blow trains Parry and Parry turns aside more."
+			"note": "R-COMBAT-SWORD (13 Dec 2026): right click held with a rapier and no shield blocks a blow from the front; raised just in time it may parry the blow whole (server_items.gd _parry_share). Each block or parry trains Parry, and Parry blocks more and parries more often."
 		},
 		"strike_knife": {
 			"skill": "knives",
@@ -511,8 +511,8 @@
 		"parry": {
 			"name": "Parry",
 			"about": "Turning a blow aside with the rapier.",
-			"raise": "Hold B with a rapier in hand (no shield) as a blow comes from the front.",
-			"helps": "A raised rapier turns aside more of each blow. Counts toward the Rapier master moves.",
+			"raise": "Hold right click with a rapier (no shield) as a blow comes from the front. Raise it just as the blow lands to parry.",
+			"helps": "A raised rapier blocks more of each blow and parries more often. Counts toward the Rapier master moves.",
 			"parents": {
 				"rapier": 1.0
 			},
@@ -541,7 +541,7 @@
 		"sweep": {
 			"name": "Sweep",
 			"about": "The rapier's wide cut across the front.",
-			"raise": "Right click with a rapier to sweep the animals in front.",
+			"raise": "Hold left click with a rapier: the side-to-side swings sweep the animals in front.",
 			"helps": "Sweeps hit harder. Counts toward the Rapier master moves.",
 			"parents": {
 				"rapier": 1.0

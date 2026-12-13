@@ -146,7 +146,7 @@ var off_slot: int:                        # that key's pack slot, -1 when it is 
 	get:
 		return int(_inv.key_slot(off_key)) if _inv != null and off_key >= 0 else -1
 var off_holding: bool = false             # false after its key is pressed again: left hand empty
-var blocking: bool = false                # B held with a shield in the left hand (the combat rules read this)
+var blocking: bool = false                # B held with a shield in the left hand, or right click held with a sword (the combat rules read this)
 var _off_model: Node3D
 var _off_shown: int = 0
 
@@ -938,7 +938,7 @@ func aim_cross_shown() -> bool:
 	return _draw_t >= 0.0 or (holding and _is_spear() and _model != null and _model.visible)
 
 
-# A sword in the right hand (items.json weapon_class "sword"): B parries with it and right click sweeps (TODO item 5).
+# A sword in the right hand (items.json weapon_class "sword"): left click swings its chain and right click blocks (R-COMBAT-SWORD).
 func _is_sword() -> bool:
 	return held_number() != 0 and str(_inv.table.entry(held_id()).get("weapon_class", "")) == "sword"
 
@@ -1168,14 +1168,73 @@ func _melee_strike() -> void:
 	_net.inventory_action.rpc_id(1, Net.ACT_STRIKE, held_slot if held_number() != 0 else -1, int(seen[0]), int(seen[1]), -_camera.global_transform.basis.z)   # -1: a bare-handed punch
 
 
-# A sword's sweep (TODO item 5): the wide swing drawn at once; the server finds the animals it reaches and answers each hit with hit_number.
-func _sweep() -> void:
+# The sword's chain (Dave 13 Dec 2026, R-COMBAT-SWORD): left click swings; held, it keeps swinging in the pattern right to left, left to right,
+# then a stab, and again. Each swing lasts the sword's recover_ms (+ COMBO_SLACK_MS, so the server, which paces on arrival, takes it) and is
+# sent at its impact: the two side swings as a sweep (ACT_SWEEP: every animal in the front arc), the stab as a blow (ACT_STRIKE: the one in
+# front, full damage). The chain starts over after COMBO_RESET_S without a swing. No swing while blocking, passing out or with the mouse free.
+const COMBO_CLIPS := ["swing_fp", "swing_fp_back", "jab"]
+const COMBO_IMPACT := 0.5          # the share of each swing at which it lands (swing_fp's impact is 0.5 of 0.95 s)
+const COMBO_SLACK_MS := 80
+const COMBO_RESET_S := 0.8
+var combo_step: int = 0            # the next swing of the chain: 0 right to left, 1 left to right, 2 the stab
+var _combo_t: float = -1.0         # seconds into the swing under way, -1 for none
+var _combo_len: float = 0.6
+var _combo_sent: bool = false
+var _combo_rest: float = 0.0       # seconds since the last swing ended
+
+
+func _combo_start() -> void:
+	if _combo_t >= 0.0 or blocking or _body_out() or carrying_log or _inv.is_broken(held_slot):
+		return
+
+	if _combo_rest > COMBO_RESET_S:
+		combo_step = 0
+
+	_combo_len = float(int(_inv.table.entry(held_id()).get("recover_ms", STRIKE_RECOVER_MS)) + COMBO_SLACK_MS) / 1000.0
+	_combo_t = 0.0
+	_combo_sent = false
+	_arm_play(str(COMBO_CLIPS[combo_step]), _combo_len)
+
+
+func _combo_tick(delta: float) -> void:
+	if _inv == null:
+		return
+
+	if _combo_t < 0.0:
+		_combo_rest += delta
+
+		if _is_sword() and not blueprints.is_open and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			_combo_start()   # the button still held: the next swing of the chain
+
+		return
+
+	if not _is_sword() or _body_out():
+		_combo_t = -1.0   # put away or passing out: the swing never lands (Dave 25 Nov 2026, QA #19)
+		return
+
+	_combo_t += delta
+
+	if not _combo_sent and _combo_t >= _combo_len * COMBO_IMPACT:
+		_combo_sent = true
+		_combo_land()
+
+	if _combo_t >= _combo_len:
+		_combo_t = -1.0
+		_combo_rest = 0.0
+		combo_step = (combo_step + 1) % COMBO_CLIPS.size()
+
+
+func _combo_land() -> void:
+	if combo_step == 2:
+		_melee_strike()   # the stab: one blow at the animal in front, shown at once when this screen sees it land
+		return
+
 	var seen: Array = seen_ms.call() if seen_ms.is_valid() else [0, 0]
 
 	if report_now.is_valid():
 		report_now.call()
 
-	_arm_play("swing_fp", SWING_S)
+	_paced_ms = Time.get_ticks_msec()   # the server's blow clock: the stab's prediction keeps its pace
 	_net.inventory_action.rpc_id(1, Net.ACT_SWEEP, held_slot, int(seen[0]), int(seen[1]), -_camera.global_transform.basis.z)
 
 
@@ -1404,10 +1463,10 @@ func mouse_button(button: int, pressed: bool) -> bool:
 		_place_torch_here()
 		return true
 
-	# Right click with a sword: a wide sweep at every animal in the front arc within reach (TODO item 5; server_items _sweep checks the pace).
-	if button == MOUSE_BUTTON_RIGHT and _is_sword() and not blueprints.is_open:
-		if pressed:
-			_sweep()
+	# A sword (R-COMBAT-SWORD): left click swings the chain (_combo_tick keeps it going while held); right click held blocks (_show_off_model).
+	if _is_sword() and not blueprints.is_open and button in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		if button == MOUSE_BUTTON_LEFT and pressed:
+			_combo_start()
 
 		return true
 
@@ -1873,8 +1932,11 @@ func _process_body(delta: float) -> void:
 	_pose_bow(bow_state(), bow_draw(), delta)
 	_aim_spear()
 
-	if _arms != null and _arms.visible and _arms.current() != "idle" and not _arms.is_one_shot_playing() and not _bow_posing():
-		_arms.play("idle")
+	_combo_tick(delta)
+	var rest_clip: String = "guard" if blocking and _is_sword() and _off_class() != "shield" else "idle"   # the blade held across the front while blocking
+
+	if _arms != null and _arms.visible and _arms.current() != rest_clip and not _arms.is_one_shot_playing() and not _bow_posing():
+		_arms.play(rest_clip)
 
 	# Hit stop: the animation freezes for a moment at the impact (Tyler Report 26), then goes on.
 	if _stop_t > 0.0:
@@ -4377,7 +4439,14 @@ func _third_skin_color() -> Color:
 # The left-hand item: a torch (with its light) or a shield, mounted on the left hand; B (KeyBindings "block") raises a shield.
 func _show_off_model(delta: float) -> void:
 	var number: int = _left_number() if _inv != null else 0
-	blocking = ((number != 0 and _off_class() == "shield") or (_off_class() != "shield" and _is_sword())) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and KeyBindings.held("block")   # with no shield, a sword in hand parries (server_items _parry_share)
+	# B raises a shield; with a sword in hand right click holds the block too: the shield when one is in the left hand, else the blade (R-COMBAT-SWORD,
+	# server_items _parry_share). A block's start goes to the server at once: a block raised just as a blow lands may parry.
+	var sword_guard: bool = _is_sword() and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not blueprints.is_open
+	var was_blocking: bool = blocking
+	blocking = ((number != 0 and _off_class() == "shield" and (KeyBindings.held("block") or sword_guard)) or (_off_class() != "shield" and sword_guard)) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+
+	if blocking and not was_blocking:
+		_held_wait = 0.0
 	var shown: int = -number if number != 0 and _slot_out(_left_slot()) else number   # a torch that went out is drawn again, without its flame
 
 	if shown != _off_shown:

@@ -527,6 +527,7 @@ func _ready() -> void:
 	cues.send_cue = func(peer, about, cue, detail, at): net.action_cue.rpc_id(peer, about, cue, detail, at)
 	items.craft_working = cues.craft_working
 	items.hurt_heard = cues.hurt   # an attack on a player: the gasp for the others near
+	items.parried = func(peer, from): net.action_cue.rpc_id(peer, peer, CuesScript.CUE_PARRY, 0, from)   # to the parrying player only
 	net.look_reported.connect(players.set_look)
 	clans = ClansScript.new()
 	clans.key_of = items.key_of
