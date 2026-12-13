@@ -4,7 +4,7 @@ extends SceneTree
 # will file it as a bug"): make the small, obvious ones work, mark the rest where the player sees it.
 #   1. Amadou ("takes a spark and holds an ember") is tinder: it lights warm ash like tinder fungus, and is used up.
 #   2. The raw greens whose text says "eaten raw" or "eaten fresh" can be eaten (40 kcal, as fiddleheads).
-#   3. The rapier moves (skills.json "placeholder") say "planned" in the skills screen; nothing practises them yet.
+#   3. A skill with nothing to practise it (skills.json "placeholder") says "planned" in the skills screen (none since 13 Dec 2026, TODO item 5).
 #   4. Every shield blocks (items.json block) and its text says how much.
 #   5. Comfrey roots, "not for eating", cannot be eaten; a mortar and pestle grinds one into a poultice.
 #   6. Tree roots burn in a fire like firewood. (Materials with no use: tools/progression_check.py --unmarked, run by merge_check.)
@@ -89,7 +89,9 @@ func _init() -> void:
 		if bool(skills[id].get("placeholder", false)):
 			planned.append(id)
 
-	check(planned.size() >= 3 and screen.contains("planned: nothing practises it yet"), "the skills screen source marks %s as planned (a source check: no UI here)" % ", ".join(planned))
+	# The last three (Parry, Sweep, Rapier master moves) got their moves on 13 Dec 2026 (TODO item 5): none is planned now, and the marker stays
+	# for the next one.
+	check(screen.contains("planned: nothing practises it yet"), "the skills screen source marks planned skills (%s now; a source check: no UI here)" % (", ".join(planned) if not planned.is_empty() else "none"))
 
 	# 4. Every shield says what its raised block stops (test_shield_block.gd plays it).
 	var shields: Array = []
