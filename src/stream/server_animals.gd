@@ -156,7 +156,8 @@ const FOG_GROUNDS_MAX := 16        # windows kept (players together share one)
 const CLEAR_SIGHT_M := 800.0      # in clear air with no fog the haze takes under FogShape's 53 % this near (about 900 m): sight needs no sums
 var _water_spots: Dictionary = {}  # animals at water: Vector2i 50 m cell of the asker and reach -> [[stand spot, water point] or [], msec found]
 var _storm_ahead: bool = false     # a storm (storm 0.5 or more) 12 to 24 game hours ahead: the falling pressure prey feel (lesson 4)
-var _storm_rows: Dictionary = {}   # row -> its _storm_ahead (weather_ahead_at), looked at once a row every weather.ahead_every_s real seconds
+var _storm_rows: Dictionary = {}   # STORM_CELL_M cell -> its _storm_ahead (weather_ahead_at), looked at once a cell every weather.ahead_every_s real seconds
+const STORM_CELL_M := 8000.0       # a quarter of a rain front cell (Weather.FRONT_CELL_M)
 var _ahead_acc: float = INF        # real seconds since weather_ahead was last sampled
 var _dogs: Array = []              # this tick's companion dogs as a presence for wild animals: [animal id, position, barking] (dog_companion_design.md 11)
 var _herds: Dictionary = {}       # herd id -> Array of animal ids (3 to 6 deer)
@@ -4611,12 +4612,12 @@ func _weather_for(pos: Vector3) -> void:
 	if not weather_ahead_at.is_valid() or not row_of.is_valid() or not _wx_on():
 		return
 
-	var row: int = int(row_of.call(pos))
+	var cell := Vector2i(floori(pos.x / STORM_CELL_M), floori(pos.z / STORM_CELL_M))   # local rain fronts (R-WORLD-CLIMATE-LATITUDE): a storm ahead per 8 km cell, not per row
 
-	if not _storm_rows.has(row):
-		_storm_rows[row] = _storm_in(func(hours): return weather_ahead_at.call(hours, pos))
+	if not _storm_rows.has(cell):
+		_storm_rows[cell] = _storm_in(func(hours): return weather_ahead_at.call(hours, pos))
 
-	_storm_ahead = bool(_storm_rows[row])
+	_storm_ahead = bool(_storm_rows[cell])
 
 
 # True when a storm (weather.storm_from) is due on one of weather.ahead_hours (12 to 24 game hours) by `ahead` ((hours) -> weather).
