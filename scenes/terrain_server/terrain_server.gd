@@ -2303,7 +2303,7 @@ func _wet_scale_at(spot: Vector2) -> float:
 
 # Every 5 s: each player's client gets the rain share of the ground it stands on when it changes (protocol 184), so its sky rains as the
 # server's weather_here does there.
-# shortcut: up to 5 s after a join, a crossing into a cell with another share, or a tile read, the client's rain can differ from the server's.
+# shortcut: up to 5 s after a join or a crossing into a cell with another share (plus the tile read time, 2 to 4 s, at a tile edge), the client's rain can differ from the server's.
 func _send_wet_scales() -> void:
 	var now: int = Time.get_ticks_msec()
 
@@ -2346,7 +2346,10 @@ func _rain_hours_at(pos: Vector3, max_h: float) -> float:
 		return float(_rain_hours_cache[key])
 
 	var ago: float = WeatherScript.rain_hours_ago(settings.master_seed, float(hour) * 3600.0, settings.get_zone_group_for_row(row), height, row_f, settings.equator_tile_row, float(look), spot, _wet_scale_at(spot))
-	_rain_hours_cache[key] = ago
+
+	if generator.tile_cached(spot.x, spot.y):   # a stand-in share (tile not read yet) is not kept for the hour
+		_rain_hours_cache[key] = ago
+
 	return ago
 
 
@@ -3423,6 +3426,7 @@ func _reset_terrain_edits() -> void:
 	animals.ground_changed(Vector3.ZERO, INF)   # every animal back onto the generated ground
 	flora.clear_memory()
 	generator.forget_tiles()
+	_wet_cache.clear()   # the rain share comes from the baked tiles
 	WaterGridScript.forget_ground()
 
 	if water_live != null:
@@ -4164,6 +4168,7 @@ func _process(delta: float) -> void:
 		# A bake finished: the ground is made again from the new tiles, and clients reload.
 		if store.check_tiles(now):
 			generator.forget_tiles()
+			_wet_cache.clear()
 			flora.pack = null   # prebuilt plants stand on the old tiles: placed afresh until a pack for the new tiles is installed
 			flora.clear_memory()
 			WaterGridScript.forget_ground()
