@@ -1447,11 +1447,14 @@ func _spare_untinted(material: BaseMaterial3D) -> void:
 const DEFAULT_HAIR := Color(0.25, 0.16, 0.09)      # body_generator.gd make_genome's default hair, close to the painted hair of the three styles
 const HAIR_ROUGHNESS := 0.9                        # hair scatters light: matte, a soft sheen at most
 const HAIR_SPECULAR := 0.2
-const HAIR_TINT_MAX := 9.0                        # the painted hair is dark: a light colour may brighten it this much per channel; 9 reaches the creator's palest hair (0.85, 0.82, 0.75), whose blue is 8.3 x the painted blue (3.0 left grey and white hair brown)
+const HAIR_TINT_MAX := 64.0                       # the painted hair is dark: a light colour may brighten it this much per channel, in linear light; the creator's palest hair (0.85, 0.82, 0.75) needs 61 on blue (3.0 left grey and white hair brown)
 
 
+# The ratio is taken in linear light, where the shader multiplies, and handed back sRGB-encoded, as albedo_color is read (source_color).
 static func hair_tint(colour: Color) -> Color:
-	return Color(clampf(colour.r / DEFAULT_HAIR.r, 0.05, HAIR_TINT_MAX), clampf(colour.g / DEFAULT_HAIR.g, 0.05, HAIR_TINT_MAX), clampf(colour.b / DEFAULT_HAIR.b, 0.05, HAIR_TINT_MAX))
+	var c: Color = colour.srgb_to_linear()
+	var d: Color = DEFAULT_HAIR.srgb_to_linear()
+	return Color(clampf(c.r / d.r, 0.01, HAIR_TINT_MAX), clampf(c.g / d.g, 0.01, HAIR_TINT_MAX), clampf(c.b / d.b, 0.01, HAIR_TINT_MAX)).linear_to_srgb()
 
 
 # The hair style this body wears for the genome: none for an unknown style, and none on a body with its own sculpted hair (body_models.gd own_hair).

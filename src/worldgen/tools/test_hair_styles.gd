@@ -313,10 +313,11 @@ func _init() -> void:
 		g["hair"] = Color(0.7, 0.55, 0.25)
 		body.set_proportions(g)
 		_check(mat != null and mat.albedo_color.r > 1.5, "%s: a fair hair colour brightens it" % model)
-		# Every creator hair colour is reached: the tint times the painted colour gives the chosen colour (grey and white showed brown under a 3x cap, TODO item 7).
+		# Every creator hair colour is reached: the tint times the painted colour, multiplied in linear light as the shader does, gives the chosen colour (grey and white showed brown under a 3x cap, TODO item 7).
 		for c in Logic.HAIRS:
 			var t: Color = Body.hair_tint(c)
-			_check(absf(t.r * Body.DEFAULT_HAIR.r - c.r) < 0.01 and absf(t.g * Body.DEFAULT_HAIR.g - c.g) < 0.01 and absf(t.b * Body.DEFAULT_HAIR.b - c.b) < 0.01, "hair colour %s is reached (tint %s)" % [c, t])
+			var shown: Color = (t.srgb_to_linear() * Body.DEFAULT_HAIR.srgb_to_linear()).linear_to_srgb()
+			_check(absf(shown.r - c.r) < 0.01 and absf(shown.g - c.g) < 0.01 and absf(shown.b - c.b) < 0.01, "hair colour %s is reached (tint %s shows %s)" % [c, t, shown])
 		g["hair_model"] = ""
 		body.set_proportions(g)
 		await process_frame
