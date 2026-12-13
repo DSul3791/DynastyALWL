@@ -19725,7 +19725,9 @@ func _chest_of(peer: int, id: int):
 	if not it.has("struct") or not it["struct"].has("uid"):
 		return null
 
-	if _peer_pos[peer].distance_to(it["pos"]) > CHEST_REACH_M:
+	var reach_at: Vector3 = Interact.trap_reach_point(it["pos"], _peer_pos[peer]) if bool(_structures.get(str(it["struct"]["kind"]), {}).get("fish_trap", false)) else it["pos"]
+
+	if _peer_pos[peer].distance_to(reach_at) > CHEST_REACH_M:
 		return null
 
 	if _smithies.broken(id):

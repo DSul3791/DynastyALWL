@@ -69,7 +69,6 @@ B3. **Idea, QA #140: shelter and bed before traps.** The tester asks that the go
 B4. **Tier materials above Rustic.** R-BUILD-TIER-MATERIALS (rule): each tier uses the same kind of materials across the tier. Rustic is done (#2419). Dave's list for the tiers above (stone shingles, clay) is still open (CONSTRUCTION.md, 8 Dec). Check Refined and the tiers above against the rule. **Decision**.
 
 ### Fishing
-F1. **Fishing from a boat.** The log raft and the Outrigged Canoe are now in dev. Dave's idea (5 Dec 2026): "fishing boats to go check fishing traps". No design or test says that a rod, a net or a fish trap works from a moving deck. Check it first, then fix what fails.
 F2. **No goal for the river net.** The River net (R-FISH-RIVER-NET, 11 Dec 2026) has no goal. Add one after the fish trap goals.
 F3. **Lobster or crab pots at sea.** No such catch exists. It needs new items. **Dave only** (FISHING.md open question 2).
 
