@@ -195,6 +195,22 @@ func _init() -> void:
 		g3["hp"] = 0.0
 		check(a.bleed(g3, 0.1) and dropped.size() == 1, "a goblin that bleeds out drops what it carried")
 
+		# Gear taken off remains (LIFE_STAGES_PLAN.md piece 3) keeps its wear and quality on the den pile and when dropped.
+		var gear_piles: Array = []
+		var gear_drops: Array = []
+		a.goblins.hoard_gear = func(number, count, pos, _life, gear_wear, gear_inst):
+			gear_piles.append([number, count, pos, gear_wear, gear_inst])
+			return true
+		a.drop_gear = func(number, count, pos, gear_wear, gear_inst): gear_drops.append([number, count, pos, gear_wear, gear_inst])
+		var g4: Dictionary = gs[0]
+		g4["loot"] = [5, 1, {"wear": 7, "inst": {"qual": 40}}]
+		a.goblins.stash(g4)
+		check(gear_piles.size() == 1 and int(gear_piles[0][3]) == 7 and int(gear_piles[0][4].get("qual", 0)) == 40 and not g4.has("loot"), "gear off remains goes on the den pile with its wear and quality (%s)" % str(gear_piles))
+		g4["loot"] = [5, 1, {"wear": 3, "inst": {}}]
+		a._drop_carried(g4)
+		check(gear_drops.size() == 1 and int(gear_drops[0][3]) == 3, "a thief carrying gear drops it with its wear")
+		g4.erase("loot")
+
 	# 6. Respawn: a burning fire within guard_m of the mouth keeps a killed band away; one farther off does not.
 	for id in a.animals.keys():
 		a.animals.erase(id)

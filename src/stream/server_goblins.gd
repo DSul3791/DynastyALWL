@@ -26,6 +26,7 @@ var host                       # ServerAnimals
 var stealable: Callable        # (centre Vector3, radius) -> Array of [world id, position]: loose small things on the ground (server_items.stealable_near)
 var take_one: Callable         # (world id) -> [item number, 1], or [] when it is gone (server_items.take_one)
 var hoard_drop: Callable       # (item number, count, position, lifetime s) -> bool: lays a piece on a den pile (server_items.drop_in_world)
+var hoard_gear: Callable       # (item number, count, position, lifetime s, wear, inst) -> bool: gear taken off remains on the pile, wear and quality kept
 var peer_key: Callable         # (peer) -> the player's character key (server_items.key_of); friendship is per character
 var item_number: Callable      # (item id) -> item number (the item table), for return gifts
 var gift_drop: Callable        # (item number, count, position, by) -> bool: lays a return gift, marked as the band's (server_items.drop_in_world)
@@ -411,7 +412,9 @@ func stash(a: Dictionary) -> void:
 	var path: PackedVector3Array = a.get("cave_path", PackedVector3Array())
 	var pile: Vector3 = path[path.size() - 1] if path.size() >= 2 else a.get("den", a["pos"])
 
-	if hoard_drop.is_valid():
+	if (a["loot"] as Array).size() > 2 and hoard_gear.is_valid():
+		hoard_gear.call(int(a["loot"][0]), int(a["loot"][1]), pile, float(_cfg(def).get("hoard_life_s", 604800.0)), int(a["loot"][2].get("wear", 0)), a["loot"][2].get("inst", {}))   # gear off remains
+	elif hoard_drop.is_valid():
 		hoard_drop.call(int(a["loot"][0]), int(a["loot"][1]), pile, float(_cfg(def).get("hoard_life_s", 604800.0)))
 
 	a.erase("loot")

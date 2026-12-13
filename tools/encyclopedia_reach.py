@@ -182,10 +182,8 @@ class Reach:
             self.give(d.get("item"), "a %s nest" % kind)
             if d.get("extra"):
                 self.give(d["extra"][0], "a %s nest" % kind)
-        coops = read("coops.json", os.path.join(ROOT, "data", "animals"))
-        for key, d in coops.items():
-            if isinstance(d, dict) and d.get("item") and "per_day" in d:
-                self.give(d["item"], "a coop (%s)" % key)
+        self.coops = read("coops.json", os.path.join(ROOT, "data", "animals"))
+        self.traps = read("traps.json", os.path.join(ROOT, "data", "animals"))
         self.give(self.boulders.get("flint", {}).get("item"), "a flint nodule")
 
     def step(self):
@@ -347,13 +345,50 @@ class Reach:
             changed |= g("charcoal", "left in a campfire as its wood burns")
         for rid, r in self.recipes.items():
             gives = r.get("gives", [""])[0]
-            if self.has(gives) or r.get("locked") or r.get("retired"):
+            also = (r.get("also") or [""])[0]   # a second output (Blueberry pulp with the washed seeds)
+            if (self.has(gives) and (not also or self.has(also))) or r.get("locked") or r.get("retired"):
                 continue
             st = r.get("station", "")
             if st and self.station_level(st) < int(r.get("station_level", 1)):
                 continue
             if all(self.fills(row[0]) for lst in ["needs", "keeps"] for row in r.get(lst, [])):
-                changed |= g(gives, "recipe %s" % rid + (" at %s L%d" % (st, int(r.get("station_level", 1))) if st else ""))
+                how = "recipe %s" % rid + (" at %s L%d" % (st, int(r.get("station_level", 1))) if st else "")
+                changed |= g(gives, how)
+                changed |= g(also, how + " (also)")
+        changed |= self._animal_sources()
+        return changed
+
+    def _animal_sources(self):
+        """Traps, live catches, coops and cages (server_items snares and the stick trap, server_coops.gd): what a set trap catches, what a
+        live catch is killed into (items.json kill_to), and what a hen or doe kept in a built coop or cage lays, hatches and grows into."""
+        changed = False
+        g = self.give
+        if "snare_trap" in self.built or self.traps.get("kind") in self.built:
+            caught = self.traps.get("species_weight", {})   # the snare's own catches (rabbit, fox); fowl come from the stick trap
+            for sp, iid in self.traps.get("whole_items", {}).items():
+                if not caught or sp in caught:
+                    changed |= g(iid, "a %s taken whole from a snare" % sp)
+        for kind, d in self.traps.get("kinds", {}).items():
+            if kind in self.built:
+                for sp, iid in d.get("live_items", {}).items():
+                    changed |= g(iid, "a live %s from a %s" % (sp, kind))
+        for iid, it in self.all.items():
+            if it.get("kill_to") and self.has(iid):
+                changed |= g(it["kill_to"], "a %s killed (Use)" % iid)
+        coop = any(k in self.built for k in self.coops.get("tiers", []))
+        for sp, b in self.coops.get("broods", {}).items():
+            if coop and self.has(b.get("hen")):
+                for k in ["egg", "chick", "young_hen", "young_male"]:
+                    changed |= g(b.get(k), "a %s hen's brood in a coop" % sp)
+            if self.has(b.get("young_male")):
+                changed |= g(b.get("male"), "a young %s grown in a coop" % sp)
+        cage = "rabbit_cage" in self.built   # the cage that takes rabbits (the bird cages keep birds)
+        manure = self.coops.get("manure", {})
+        if (coop or any(k in self.built for k in self.structures if k.endswith("_cage"))) and any(self.has(i) for lst in self.coops.get("live", {}).values() for i in lst):
+            changed |= g(manure.get("item"), "left by a fed animal in a coop or cage")
+        for adult, d in self.coops.get("litters", {}).items():
+            if cage and self.has(adult):
+                changed |= g(d.get("young"), "a litter of a %s kept in a cage" % adult)
         return changed
 
     def run(self):

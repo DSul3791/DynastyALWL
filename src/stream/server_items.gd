@@ -3715,10 +3715,10 @@ func tree_row_count() -> int:
 var _laying_world: bool = false
 
 
-func drop_world_made(number: int, count: int, position: Vector3, lifetime_s: float = 0.0, by: String = "") -> bool:
+func drop_world_made(number: int, count: int, position: Vector3, lifetime_s: float = 0.0, by: String = "", item_wear: int = 0, item_inst: Dictionary = {}) -> bool:
 	var first_new: int = _next_id
 	_laying_world = true
-	var laid: bool = drop_in_world(number, count, position, 0, lifetime_s, NAN, NAN, by)
+	var laid: bool = drop_in_world(number, count, position, item_wear, lifetime_s, NAN, NAN, by, item_inst)
 	_laying_world = false
 
 	for id in range(first_new, _next_id):
@@ -4687,6 +4687,9 @@ func make_carcass(species: String, pos: Vector3, hunter: int = -1, body: Diction
 # for carcasses only.
 func _struct_extra(it: Dictionary) -> Dictionary:
 	var extra: Dictionary = {"yaw": float(it["struct"]["yaw"]), "age": _remains_age(it), "sp": str(it["struct"].get("species", "")), "lit": bool(it["struct"].get("lit", false))}
+
+	if bool(it["struct"].get("rock", false)):
+		extra["rock"] = true   # remains on bare rock shrink and fade instead of sinking (LIFE_STAGES_PLAN.md piece 3)
 
 	if it["struct"].has("look"):
 		extra["look"] = int(it["struct"]["look"])   # a carcass: the animal's own look and row number (make_carcass body)
@@ -21119,6 +21122,15 @@ func stealable_near(centre: Vector3, r: float) -> Array:
 
 		var it: Dictionary = _items[id]
 
+		if it.has("struct") and str(it["struct"].get("kind", "")) == "remains" and Vector2(it["pos"].x - centre.x, it["pos"].z - centre.z).length() <= r:
+			var gear_slot: int = _remains_gear_slot(it)
+
+			if gear_slot >= 0:
+				var gear_number: int = _chests[int(it["struct"]["uid"])].numbers[gear_slot]
+				out.append([id, it["pos"], "", str(table.entry(table.id_of(gear_number)).get("kind", "")), table.id_of(gear_number)])   # by "": a dead player's gear is no gift to the band
+
+			continue
+
 		if it.has("struct") or it.has("fire") or it.has("tree") or it.has("boulder") or it.has("scatter") or it.has("showroom") or it.has("inst") or int(it["count"]) <= 0:
 			continue   # an item with instance data is never stolen: a goblin's loot keeps only the item number, so it would lose it
 
@@ -21135,8 +21147,44 @@ func stealable_near(centre: Vector3, r: float) -> Array:
 	return out
 
 
+# Remains and creatures (LIFE_STAGES_PLAN.md piece 3, Design_Ideas_Approved.md "Death and rescue"): from day 2 (death.json owner_only_s) a goblin
+# or raider takes the gear off a set of remains, one piece at a time, into its hoard. Gear = items.json kind in REMAINS_GEAR_KINDS. Food,
+# materials and the purse stay on the body.
+const REMAINS_GEAR_KINDS := ["tool", "weapon", "clothing", "gear"]
+
+
+# The first slot on a set of remains that holds gear a creature may take now, -1 for none (day 1, or no gear left).
+func _remains_gear_slot(it: Dictionary) -> int:
+	if _unix() - float(it["struct"].get("born", 0.0)) < float(_death_cfg.get("owner_only_s", 86400)) or not _chests.has(int(it["struct"].get("uid", -1))):
+		return -1
+
+	var chest = _chests[int(it["struct"]["uid"])]
+
+	for i in chest.slot_count:
+		if chest.numbers[i] != 0 and REMAINS_GEAR_KINDS.has(str(table.entry(table.id_of(chest.numbers[i])).get("kind", ""))) and (chest.inst_of(i).get("bag", []) as Array).is_empty():
+			return i
+
+	return -1
+
+
 # A goblin takes one piece of a loose stack: [item number, 1], or [] when it is no longer there. The rest of the stack stays.
+# From remains: one gear piece, [item number, 1, {"wear", "inst"}], so the hoard keeps its wear and quality.
 func take_one(id: int) -> Array:
+	if _items.has(id) and _items[id].has("struct") and str(_items[id]["struct"].get("kind", "")) == "remains":
+		var slot: int = _remains_gear_slot(_items[id])
+
+		if slot < 0:
+			return []
+
+		var gone: Dictionary = _chests[int(_items[id]["struct"]["uid"])].take_from_slot(slot, 1)
+		_dirty = true
+
+		for peer in _peer_key:
+			if str(_peer_key[peer]) == str(_items[id]["struct"].get("owner", "")):
+				_sync_remains(int(peer), false)   # the owner's death mark goes once the body holds nothing
+
+		return [int(gone["number"]), 1, {"wear": int(gone.get("wear", 0)), "inst": gone.get("inst", {})}]
+
 	if not _items.has(id) or int(_items[id]["count"]) <= 0:
 		return []
 
@@ -24340,7 +24388,7 @@ func kill(peer: int, cause: String) -> bool:
 	chest.from_json_array(inv.to_json_array())
 	_chests[uid] = chest
 	var remains_id: int = _next_id
-	_items[_next_id] = {"number": table.number_of("remains"), "count": 1, "pos": spot, "left": 1.0e9, "struct": {"kind": "remains", "yaw": float(randi() % 360), "uid": uid, "owner": key, "born": _unix(), "cave": cave, "coins": coins_of(peer)}}   # luck-exempt: a body's facing
+	_items[_next_id] = {"number": table.number_of("remains"), "count": 1, "pos": spot, "left": 1.0e9, "struct": {"kind": "remains", "yaw": float(randi() % 360), "uid": uid, "owner": key, "born": _unix(), "cave": cave, "rock": not cave and rock_at.is_valid() and bool(rock_at.call(spot.x, spot.z)), "coins": coins_of(peer)}}   # luck-exempt: a body's facing
 	_next_id += 1
 	inv.from_json_array(InventoryScript.new(table).to_json_array())
 	send_full.call(peer, inv.to_bytes())
@@ -26666,6 +26714,7 @@ func _crop_table() -> Dictionary:
 
 # A bed's crop and moisture key: its position in BED_SNAP_M steps ("b" and two whole numbers). Beds stand at least BED_GAP_M apart, so no two share one.
 # Saves from before turned beds (14 Nov 2026) keyed a bed by its metre cell ("x,z"); _rekey_old_beds moves those over at load.
+const COLD_FRAME_REACH_M := 0.75   # a Cold frame (1 m box) covers the square metre whose middle is this close to its own
 const BED_SNAP_M := 0.05   # a turned bed's position is kept to this, so its key never sits on a rounding edge
 const BED_GAP_M := PlacementRules.BED_GAP_M   # a tilled bed's centre stays this far from another's (the placement rule, shared with the ghost)
 
@@ -29351,6 +29400,17 @@ func _young_bush(def: Dictionary, crop: Dictionary) -> bool:
 	return def.has("regrow_days") and not crop.has("picked_at")
 
 
+# A Cold frame (structure wooden_cold_frame) stands over the square metre at `at` (a bed key's position: y is 0, so only the ground plan counts).
+func _cold_frame_over(at: Vector3) -> bool:
+	for id in _ids_near(at, COLD_FRAME_REACH_M + 1.0):
+		var it: Dictionary = _items.get(id, {})
+
+		if it.has("struct") and str(it["struct"].get("kind", "")) == "wooden_cold_frame" and not it["struct"].has("site") and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= COLD_FRAME_REACH_M:
+			return true
+
+	return false
+
+
 # Looks at the clock once per game day: a bed holding wet_min_pct of moisture (plot_water.gd: rain fills it, a pour adds to it, the weather dries it)
 # makes it a wet day, and a dry day grows the crop only dry_growth of a day; winter pauses growth (turnip excepted) and kills a seedling.
 func _crops_tick() -> void:
@@ -29375,7 +29435,7 @@ func _crops_tick() -> void:
 				_dirty = true
 
 			if winter:
-				if crop_stage(crop) == 0 and not bool(def.get("overwinters", false)) and not def.has("regrow_days"):   # a young planted bush (regrow_days) sits out the winter too   # overwinters (data): winter wheat, rye and autumn onions sit out the frost as seedlings and grow on in spring
+				if crop_stage(crop) == 0 and not bool(def.get("overwinters", false)) and not def.has("regrow_days") and not _cold_frame_over(_bed_key_pos(key)):   # a Cold frame over the square metre keeps the frost off (TODO W2, coordinator 13 Dec 2026)   # a young planted bush (regrow_days) sits out the winter too   # overwinters (data): winter wheat, rye and autumn onions sit out the frost as seedlings and grow on in spring
 					_crops.erase(key)   # frost kills a seedling
 					_dirty = true
 					break

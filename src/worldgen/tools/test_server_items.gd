@@ -7,6 +7,7 @@ const HeldTool := preload("res://src/worldgen/tools/held_tool.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const FloraLayoutScript := preload("res://src/worldgen/runtime/flora_layout.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
+const InventoryScript := preload("res://src/shared/inventory.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const PlacementRules := preload("res://src/shared/placement_rules.gd")
 
@@ -4136,6 +4137,24 @@ func _init() -> void:
 	check(near_items.loose_food_pos(food_a) == Vector3(1000.0, 5.0, 1000.0) and near_items.loose_food_pos(999999) == null, "a fox reads its food by id")
 	near_items.take_loose(food_a)
 	check(near_items.loose_food_pos(food_a) == null and near_items.loose_food_near(Vector3(1000.0, 5.0, 1000.0), 5.0).is_empty(), "food taken is gone, though the grid still files its id")
+
+	# Remains and creatures (LIFE_STAGES_PLAN.md piece 3): day 1 nothing; from day 2 a goblin finds the gear on remains and takes it one piece at a
+	# time, wear and quality kept; food stays on the body; remains on bare rock tell the client so (it shrinks and fades them).
+	var body_pack = InventoryScript.new(near_items.table)
+	body_pack.add(near_items.table.number_of("roast_forage"), 2)
+	body_pack.add(near_items.table.number_of("stone_axe"), 1, 7, {"qual": 40})
+	near_items._chests[9001] = body_pack
+	var body_id: int = near_items._next_id
+	near_items._items[body_id] = {"number": near_items.table.number_of("remains"), "count": 1, "pos": Vector3(1400.0, 5.0, 1000.0), "left": 1.0e9, "struct": {"kind": "remains", "yaw": 0.0, "uid": 9001, "owner": "k1", "born": near_items._unix(), "cave": false, "rock": true, "coins": 0}}
+	near_items._next_id += 1
+	check(near_items.stealable_near(Vector3(1401.0, 5.0, 1000.0), 5.0).is_empty() and near_items.take_one(body_id).is_empty(), "day 1: no creature takes gear off remains")
+	near_items._items[body_id]["struct"]["born"] = near_items._unix() - 90000.0
+	var body_found: Array = near_items.stealable_near(Vector3(1401.0, 5.0, 1000.0), 5.0)
+	check(body_found.size() == 1 and int(body_found[0][0]) == body_id and str(body_found[0][4]) == "stone_axe" and str(body_found[0][2]) == "", "day 2: a goblin finds the axe on the remains, not the food (%s)" % str(body_found))
+	var body_taken: Array = near_items.take_one(body_id)
+	check(body_taken.size() == 3 and int(body_taken[0]) == near_items.table.number_of("stone_axe") and int(body_taken[2]["wear"]) == 7 and int(body_taken[2]["inst"].get("qual", 0)) == 40, "the axe goes with its wear and quality (%s)" % str(body_taken))
+	check(near_items.stealable_near(Vector3(1401.0, 5.0, 1000.0), 5.0).is_empty() and body_pack.count_of(near_items.table.number_of("roast_forage")) == 2, "the food stays on the body and nothing else is offered")
+	check(bool(near_items._struct_extra(near_items._items[body_id]).get("rock", false)), "remains on rock tell the client so")
 
 	print("server item tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
