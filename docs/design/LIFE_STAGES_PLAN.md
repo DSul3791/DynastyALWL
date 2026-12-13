@@ -1,6 +1,6 @@
 # Life stages plan: aging, children, succession, death and rescue
 
-**Status: PLAN for Dave's review (13 Dec 2026, TODO item 13).** Nothing here is built by this document. It splits the approved designs into thread-sized pieces. The approved rules are in [Design_Ideas_Approved.md](../Design_Ideas_Approved.md): "Aging and lifespan", "Children and family growth", "Succession order and final-child fallback", "Successor's first responsibility — estate debts", "Death and rescue". This plan does not change those rules.
+**Status: PLAN for Dave's review (13 Dec 2026, TODO item 13).** Nothing here is built by this document. It splits the approved designs into thread-sized pieces. The approved rules are in [Design_Ideas_Approved.md](../../Design_Ideas_Approved.md): "Aging and lifespan", "Children and family growth", "Succession order and final-child fallback", "Successor's first responsibility — estate debts", "Death and rescue". This plan does not change those rules.
 
 ## 1. What is built now (dev, 13 Dec 2026)
 
@@ -18,23 +18,24 @@
 - **D2. Wizard and temple.** Retrieval needs a wizard tower or town mage. Adoption needs a temple. Neither exists. Options: (a) a new camp NPC near Hob and Edda, or (b) wait for towns.
 - **D3. Spouse candidates.** Where does a single player find a partner? Options: (a) another player, (b) camp NPCs, (c) temple introductions. The approved text does not say.
 - **D4. Retirement.** The approved text says retirement is voluntary, at no fixed age. When can a player retire, and what happens to the old character?
+- **D5. Elder effects.** Should an elder lose strength or fitness before death by age? The approved text says nothing.
 
 ## 3. Pieces, in order
 
 Each piece is one thread. A piece starts only after the pieces it depends on have merged.
 
 1. **Age record.** Each character gets a birth game-day and a lifespan drawn at birth: bell curve around 62, spread 8, kept between 45 and 85. New characters start at 20. Show age and life stage (young adult, adult, elder) on the character screen. Save the fields, and give old saves an age of 20 at the update. No effects yet. Depends on: nothing. Size: small.
-2. **Elder effects and death by age.** An elder slowly loses fitness and strength. At the drawn lifespan the character dies. Until D1 is answered, the character only gets the death notice and the novice-grace respawn. Depends on: 1, D1 for the final step. Size: small.
-3. **Remains: creatures and rock.** From day 2, goblins and bandits may take gear from remains into their hoard (the goblins' existing `stealable` path). On rock, remains shrink and fade instead of sinking. Depends on: nothing. Size: small.
-4. **Downed state and rescue by friends.** At 1 health from a blow, the player is downed, not just stopped. A friend can revive, carry or drag them. The downed timer runs while the player is offline. A good NPC nearby can rescue them. Depends on: D1 (death-downed-state card). Size: medium.
-5. **Wizard retrieval.** A wizard NPC fetches every unretrieved set of the player's remains for a fee. A party leader's fee also covers the party's NPC members. The map mark is then cleared. Depends on: D2. Size: medium.
+2. **Death by age.** At the drawn lifespan the character dies. Any elder effect before that (for example lost strength) is not in the approved text: Dave decides (D5). Until D1 is answered, the character only gets the death notice and the novice-grace respawn. Depends on: 1, D1 for the final step. Size: small.
+3. **Remains: creatures and rock.** From day 2, intelligent creatures (goblins, bandits, trolls, dragons; the game has goblins and bandits now) may take gear from remains into their hoard (the goblins' existing `stealable` path). On rock, remains shrink and fade instead of sinking. Depends on: nothing. Size: small.
+4. **Downed state and rescue by friends.** A player who would die is downed instead (the trigger is part of D1). A friend can revive, carry or drag them. The downed timer runs while the player is offline. A good NPC nearby can rescue them. Depends on: D1 (death-downed-state card). Size: medium.
+5. **Wizard retrieval.** A wizard NPC fetches every unretrieved set of the player's remains for a fee. For a party leader, the wizard also retrieves the gear of the party's NPC members. The map mark is then cleared. Depends on: D2. Size: medium.
 6. **Spouses and wooing.** A player and a partner become spouses. Same-gender couples, and couples who cannot have children, are fully supported. The spouse stays in the world while the player is away. Depends on: D3. Size: large.
 7. **Pregnancy and children.** A joint decision starts a pregnancy of about 9 game months. Fertility follows the approved rules: 18 at the earliest, a falling chance from 35, menopause between 45 and 55. A child ages on the one clock and costs food and care. Depends on: 1, 6. Size: large.
 8. **Child markers and teaching.** At 10 to 12 the player sets markers (farming, mining, a trade, adventure, schooling, heir). With no markers the child stays idle. Depends on: 7. Size: medium.
 9. **Succession.** On death or retirement, offer the dynasty in the approved order, with the final-child fallback. The heir becomes the player's character and inherits what remains. The heir's first task is the estate debts; record it only, as the approved text defers the mechanics. Turn `real_death` on. Depends on: 7, D1, D4. Size: medium.
 10. **Heir retrieval quest.** The heir's first goal is to find the fallen parent's remains, marked on the map to within about 20 m, or to hire the wizard. Depends on: 5, 9. Size: small.
-11. **Adoption.** A temple offers displaced NPC children, pre-generated orphans (a random number each week) and, by chance, a spouse with children. Depends on: 6, D2. Size: medium.
+11. **Adoption.** A temple offers displaced NPC children, pre-generated orphans (a random number each week) and, by chance, a spouse with children. The approved text leaves adopted children out of the succession order. Depends on: 6, D2. Size: medium.
 
 ## 4. Suggested start
 
-Pieces 1 and 3 need no decision and change no rule. They can start now. Piece 2 can follow piece 1. Everything else waits for D1 to D4.
+Pieces 1 and 3 need no decision and change no rule. They can start now. Piece 2 can follow piece 1. Everything else waits for D1 to D5.
