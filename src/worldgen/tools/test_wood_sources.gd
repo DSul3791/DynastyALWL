@@ -122,6 +122,25 @@ func _init() -> void:
 
 	check(resin_only == resin_now, "the resin roll is unchanged by the added tar row (%d = %d)" % [resin_only, resin_now])
 
+	# TODO W10 (coordinator 13 Dec 2026): a log of a tree with no seed row of its own gives Seed bundles 3 at a time, one Wild grain flour's worth.
+	var bundle: int = items.table.number_of("seed_bundle")
+	var bundles: int = 0
+	var threes: bool = true
+
+	for n in range(40):
+		var alder: Dictionary = {"state": 4, "species": "alder", "yaw": 0.0, "length": 9.0, "radius": 0.3}
+		items._items[700300 + n] = {"pos": Vector3.ZERO, "tree": alder}
+		var got: int = 0
+
+		for row in items._trunk_extras(700300 + n, alder, 3, cfg, Vector3.ZERO, false):
+			got += int(row[1]) if int(row[0]) == bundle else 0
+
+		bundles += got
+		threes = threes and got % 3 == 0
+		items._items.erase(700300 + n)
+
+	check(not (cfg["by_species"] as Dictionary).has("alder") and bundles > 0 and threes, "40 alders of 3 logs give Seed bundles 3 at a time (%d)" % bundles)
+
 	# GA-02, the fall: the same rows lie in the heaps of real felled pines.
 	for n in range(14):
 		fell("scots_pine", 12.0, Vector3(3.0 + float(n) * 40.0, 10.0, 3.0))
