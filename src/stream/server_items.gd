@@ -786,6 +786,10 @@ func peer_connected_hello(peer: int, key: String) -> Array:
 		_characters[key].merge(_new_attributes())
 		_dirty = true
 
+	if not _characters[key].has("born_day"):   # a new character, or an old save at this update: age 20 now (life-stages piece 1)
+		_characters[key].merge(_new_age())
+		_dirty = true
+
 	FoodEffects.resume(_food_of(peer), _now_game_s())   # and run on from where they stopped
 
 	if str(_characters[key].get("shoulder", "")) != "":   # before 1 Nov 2026 the large log was kept apart from the pack: it moves into the pack (kept aside only for a pack at MAX_SLOTS)
@@ -3646,14 +3650,14 @@ func _sync_skills(peer: int, force: bool) -> void:
 
 		index += 1
 
-	var sent_key: Array = [int(attrs["strength"]), int(attrs["memory"]), rows]
+	var sent_key: Array = [int(attrs["strength"]), int(attrs["memory"]), age_of(peer), rows]
 
 	if not force and _skills_sent.get(peer, []) == sent_key:
 		return
 
 	_skills_sent[peer] = sent_key
 	_skills_send_in[peer] = now + int(float(_skills_cfg.get("system", {}).get("send_every_s", 5.0)) * 1000.0)
-	send_skills.call(peer, PackedInt32Array([int(attrs["strength"]), int(attrs["memory"])]), rows)
+	send_skills.call(peer, PackedInt32Array([int(attrs["strength"]), int(attrs["memory"]), age_of(peer)]), rows)   # [strength, memory, age in years]
 
 
 func _reject(peer: int, reason: int) -> void:
@@ -20072,6 +20076,7 @@ func _become_new_player(peer: int) -> void:
 	_characters[key].erase("comfort_wet")
 	_characters[key]["tried"] = {}
 	_characters[key]["grace_s"] = _eat_cfg_value("first_hour_s", 3600.0)
+	_characters[key].merge(_new_age(), true)   # a brand new player is 20 again
 	_vitals[key] = _new_vitals()
 	_soak.erase(peer)
 	_craft_queues.erase(key)
@@ -34363,6 +34368,22 @@ func _luck_strength() -> float:
 
 # A new player character's attributes, rolled once from attributes.json (the bell-shaped bands; a player's fitness in the middle range), or all
 # average when roll_new_characters is off.
+# Birth game-day and lifespan (Design_Ideas_Approved.md "Aging and lifespan"): start at 20; lifespan a bell curve around 62, spread 8, kept 45..85.
+func _new_age() -> Dictionary:
+	var today: int = int(floorf(_now_game_s() / GameClockScript.SECONDS_PER_DAY))
+	return {"born_day": today - 20 * GameClockScript.DAYS_PER_YEAR, "lifespan": snappedf(clampf(_fate_rng.randfn(62.0, 8.0), 45.0, 85.0), 0.01)}   # luck-exempt: genetics, not chance
+
+
+# Whole years of age by the server clock; 20 for a peer with no record.
+func age_of(peer: int) -> int:
+	var row: Dictionary = _characters.get(_peer_key.get(peer, ""), {})
+
+	if not row.has("born_day"):
+		return 20
+
+	return int(floorf((_now_game_s() / GameClockScript.SECONDS_PER_DAY - float(row["born_day"])) / float(GameClockScript.DAYS_PER_YEAR)))
+
+
 func _new_attributes() -> Dictionary:
 	var out: Dictionary = {}
 
@@ -34677,6 +34698,10 @@ func _load_characters() -> void:
 
 		if parsed["players"][key].has("season_seen"):
 			_characters[str(key)]["season_seen"] = int(parsed["players"][key]["season_seen"])
+
+		if typeof(parsed["players"][key].get("born_day", null)) in [TYPE_FLOAT, TYPE_INT] and typeof(parsed["players"][key].get("lifespan", null)) in [TYPE_FLOAT, TYPE_INT]:   # the age record (life-stages piece 1); a save without it gets age 20 at the join
+			_characters[str(key)]["born_day"] = int(parsed["players"][key]["born_day"])
+			_characters[str(key)]["lifespan"] = clampf(float(parsed["players"][key]["lifespan"]), 45.0, 85.0)
 
 		for a in ATTRIBUTE_KEYS:   # every attribute 0 to 100 (an old-scale value moves to the new scale; a missing one is average, fitness its default)
 			var saved: Variant = parsed["players"][key].get(a, null)
