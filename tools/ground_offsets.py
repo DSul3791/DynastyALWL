@@ -165,7 +165,8 @@ def main() -> int:
         print(f"{kind:14s} look {look}  ground_m {g:+.3f}  {clips if clips else ''}")
     print(f"{done} looks")
     if "--write" in sys.argv:
-        out = patch(text, edits)
+        last = {(path, key): val for path, key, val in edits}   # two looks on one variant: the later one wins, once
+        out = patch(text, [(path, key, val) for (path, key), val in last.items()])
         assert json.loads(out) == data, "the in-place edit does not match the new values"
         MODELS.write_text(out, encoding="utf-8")
         print("written", MODELS)
