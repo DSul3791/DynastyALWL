@@ -1,6 +1,6 @@
 # Life stages plan: aging, children, succession, death and rescue
 
-**Status: PLAN for Dave's review (13 Dec 2026, TODO item 13).** Nothing here is built by this document. It splits the approved designs into thread-sized pieces. The approved rules are in [Design_Ideas_Approved.md](../../Design_Ideas_Approved.md): "Aging and lifespan", "Children and family growth", "Succession order and final-child fallback", "Successor's first responsibility — estate debts", "Death and rescue". This plan does not change those rules.
+**Status: PARKED by Dave 13 Dec 2026 ("The whole family stuff can be left to the very end"; R-CORE-ROADMAP). PLAN for his review (TODO item 13).** Piece 1 is draft PR #2535. Nothing here is built by this document. It splits the approved designs into thread-sized pieces. The approved rules are in [Design_Ideas_Approved.md](../../Design_Ideas_Approved.md): "Aging and lifespan", "Children and family growth", "Succession order and final-child fallback", "Successor's first responsibility — estate debts", "Death and rescue". This plan does not change those rules.
 
 ## 1. What is built now (dev, 13 Dec 2026)
 
