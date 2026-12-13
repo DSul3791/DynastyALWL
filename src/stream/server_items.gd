@@ -17397,6 +17397,10 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 		_say(peer, "Too far to build that. Walk up to the blueprint." if it["struct"].has("site") else "Too far to repair that.")   # a blue blueprint is filled by this same hit (lane A robot run 25 Nov 2026: "repair" read wrong)
 		return
 
+	if it["struct"].has("site") and _site_waits_on_base(it):
+		_say(peer, "Build the blueprint under it first.")   # R-BUILD-BLUEPRINT-ORDER: from the foundation up; nothing goes in, the hammer does not wear
+		return
+
 	var hammer: int = _swing_tool(peer, inv, held_slot, "hammer")
 
 	if hammer < 0:
@@ -18311,6 +18315,56 @@ func _rests_on(it: Dictionary) -> Array:
 		break
 
 	return out
+
+
+# Whether blueprint site `it` rests on another blueprint site that is not built yet (Dave 12 Dec 2026, R-BUILD-BLUEPRINT-ORDER: "blue prints should
+# be able to snap to other blueprints as if they were already built but they cannot be built until its base blueprint has been built"). A site
+# snaps to sites as to built pieces (_foundation_rows keeps both); here it is snapped again where it stands, once with every piece at or under it
+# and once with the built ones only. It waits when it rests on a base with the sites (on_base, same spot) and not with the built pieces alone.
+# A foundation waits only on a foundation it is stacked on (foundation_stack): one beside another, or on the ground, stands on the ground.
+# Anything not snapped to a base (a wall joined end to end, a fence, a free foundation) never waits.
+func _site_waits_on_base(it: Dictionary) -> bool:
+	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+	var kit: String = str(def.get("kit", ""))
+
+	if kit == "":
+		return false
+
+	var at: Vector2 = Vector2(it["pos"].x, it["pos"].z)
+	var all_rows: Array = []
+	var built_rows: Array = []
+
+	for id in _items:
+		var other: Dictionary = _items[id]
+
+		if other == it or not other.has("struct") or float(other["pos"].y) > float(it["pos"].y) + 0.05 or Vector2(other["pos"].x, other["pos"].z).distance_to(at) > HOLDS_UP_SNAP_M:
+			continue   # nothing above it holds it up
+
+		var odef: Dictionary = _structures.get(str(other["struct"]["kind"]), {})
+
+		if not (bool(odef.get("foundation", false)) or bool(odef.get("piece", false))):
+			continue
+
+		var row: Dictionary = {"pos": other["pos"], "state": int(odef["state"]), "yaw": float(other["struct"].get("yaw", 0.0))}
+		all_rows.append(row)
+
+		if not other["struct"].has("site"):
+			built_rows.append(row)
+
+	if all_rows.size() == built_rows.size():
+		return false   # no site near under it
+
+	var yaw: int = int(round(float(it["struct"].get("yaw", 0.0))))
+	var roof: bool = str(def.get("piece_kind", "")) in [PlacementRules.ROOF_PANEL_KIND, PlacementRules.ROOF_HIP_KIND, PlacementRules.ROOF_GABLE_KIND]
+	var rests := func(rows: Array, mode: int) -> bool:
+		var got: Array = PlacementRules.foundation_stack(PlacementRules.structure_of_kit(_structures_cfg, kit), it["pos"], rows) if bool(def.get("foundation", false)) else PlacementRules.snap(_structures_cfg, kit, it["pos"], yaw, rows, mode)
+		return not got.is_empty() and bool(got[2]) and (got[0] as Vector3).distance_to(it["pos"]) <= 0.05
+
+	for mode in ([0, 1] if roof else [0]):   # a roof piece: either slope
+		if rests.call(all_rows, mode):
+			return not rests.call(built_rows, mode)
+
+	return false
 
 
 # The builder of the doorway frame a door hangs in ("" for a frame saved before owners, "-" when no frame is within DOOR_TAKEN_M).
