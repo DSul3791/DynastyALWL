@@ -79,6 +79,11 @@ func _rafts(items) -> Array:
 	return out
 
 
+# Where `p` is on raft `it`'s deck: in the raft's own frame.
+static func _local(it: Dictionary, p: Vector3) -> Vector3:
+	return Basis(Vector3.UP, deg_to_rad(float(it["struct"]["yaw"]))).inverse() * (p - (it["pos"] as Vector3))
+
+
 func _run(items, seconds: float) -> void:
 	var t: float = 0.0
 
@@ -171,6 +176,21 @@ func _server() -> void:
 	_run(items, 5.0)
 	check((it["pos"] as Vector3).is_equal_approx(start), "anchored and nobody at the tiller, it stays put in the wind")
 
+	# Step 2: the deck is a floor. A straw bed and a campfire go on it, at the deck's top (LOG_RAFT.md 5.7).
+	var deck_top: float = float((it["pos"] as Vector3).y) + 0.36
+	items.report_position(1, Vector3(0.0, deck_top + 0.9, 3.5))
+	said.clear()
+	var bed_id: int = items._next_id
+	items.place_piece(1, "straw_bed_kit", Vector3(0.8, deck_top, 6.0), 0)
+	check(items._items.has(bed_id) and absf(float(items._items[bed_id]["pos"].y) - deck_top) < 0.02, "a straw bed stands on the raft's deck, over the sea (%s)" % str(said))
+	said.clear()
+	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("campfire_kit"), 0, 1, Vector3.ZERO)
+	var fire_id: int = items._next_id
+	items.place_item(1, items.table.number_of("campfire_kit"), Vector3(-1.3, deck_top, 1.8), 0, 0)
+	check(items._items.has(fire_id) and absf(float(items._items[fire_id]["pos"].y) - deck_top) < 0.02, "a campfire lies on the raft's deck (%s)" % str(said))
+	var bed_local: Vector3 = _local(it, items._items[bed_id]["pos"]) if items._items.has(bed_id) else Vector3.ZERO
+	var fire_local: Vector3 = _local(it, items._items[fire_id]["pos"]) if items._items.has(fire_id) else Vector3.ZERO
+
 	# The tiller: too far, then from beside it.
 	items.report_position(1, Vector3(0.0, 0.5, 10.0))
 	said.clear()
@@ -198,6 +218,8 @@ func _server() -> void:
 	var speed: float = float(items._rafts.live[id]["speed"])
 	check(moved.z > 20.0 and absf(moved.x) < 0.01, "it sails downwind, the way the bow points (%s)" % str(moved))
 	check(absf(speed - 2.1) < 0.1, "after 30 s it goes at what the wind gives, 2.1 m/s in 6 m/s (%s)" % speed)
+	check(items._items.has(bed_id) and _local(it, items._items[bed_id]["pos"]).distance_to(bed_local) < 0.01, "the bed rides on the deck where it was put")
+	check(items._items.has(fire_id) and _local(it, items._items[fire_id]["pos"]).distance_to(fire_local) < 0.01, "the campfire rides on the deck where it was put")
 
 	# Steering: the bow turns, and a heading past 45 degrees off downwind slows it to a stop.
 	items.action(1, Net.ACT_RAFT, 1, OP_STEER, 0, Vector3.ZERO)
@@ -210,7 +232,11 @@ func _server() -> void:
 	items.action(1, Net.ACT_RAFT, 0, OP_STEER, 0, Vector3.ZERO)
 	_run(items, 40.0)
 	check(float(it["struct"]["yaw"]) > 50.0 and float(items._rafts.live[id]["speed"]) < 0.1, "turned past 45 degrees off downwind, it slows to a stop (%s degrees, %s m/s)" % [it["struct"]["yaw"], items._rafts.live[id]["speed"]])
+	check(items._items.has(bed_id) and _local(it, items._items[bed_id]["pos"]).distance_to(bed_local) < 0.01 and absf(angle_difference(deg_to_rad(float(items._items[bed_id]["struct"]["yaw"])), deg_to_rad(float(it["struct"]["yaw"])))) < 0.01, "turned, the bed turns with the raft and keeps its place on the deck")
 	it["struct"]["yaw"] = 0.0
+	items._items[bed_id]["struct"]["yaw"] = 0.0
+	items._items[bed_id]["pos"] = (it["pos"] as Vector3) + bed_local
+	items._items[fire_id]["pos"] = (it["pos"] as Vector3) + fire_local
 	_run(items, 30.0)
 
 	# X: speed 0 at once, sail furled, anchor down; the players near are sent it (the captain beside the tiller, as the client keeps them).
@@ -229,6 +255,18 @@ func _server() -> void:
 	start = it["pos"]
 	_run(items, 5.0)
 	check((it["pos"] as Vector3).is_equal_approx(start), "at anchor it holds its place")
+
+	# Any player on the deck can press X, not only the captain (A-33); one off the deck cannot.
+	items.peer_connected_hello(2, "raft-key-000002")
+	items.report_position(2, (it["pos"] as Vector3) + Vector3(0.0, 1.3, 30.0))
+	items.action(2, Net.ACT_RAFT, id, OP_ANCHOR, 0, Vector3.ZERO)
+	check(bool(it["struct"]["raft"]["anchor"]), "a player in the water beside it cannot lift the anchor")
+	items.report_position(2, (it["pos"] as Vector3) + Vector3(-1.0, 1.3, 0.5))
+	items.action(2, Net.ACT_RAFT, id, OP_ANCHOR, 0, Vector3.ZERO)
+	check(not bool(it["struct"]["raft"]["anchor"]), "a second player on the deck lifts the anchor with X")
+	items.action(2, Net.ACT_RAFT, id, OP_ANCHOR, 0, Vector3.ZERO)
+	check(bool(it["struct"]["raft"]["anchor"]) and float(items._rafts.live[id]["speed"]) == 0.0, "and drops it again")
+	items.peer_left(2)
 
 	# Anchor up, tiller let go: it drifts downwind.
 	items.action(1, Net.ACT_RAFT, 0, OP_ANCHOR, 0, Vector3.ZERO)

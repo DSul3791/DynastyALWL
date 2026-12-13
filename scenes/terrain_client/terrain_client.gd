@@ -5753,6 +5753,8 @@ var shot_stance: int = -1                                # shot runner only (--s
 var _view_m: float = 3.0
 var _raft_steer: int = 0                  # the steer last sent at a raft's tiller (-1, 0, 1)
 var _raft_steer_id: int = 0               # the raft that steer was sent for
+var _deck_id: int = 0                     # the raft whose deck the body stood on last frame (_ride_deck), 0 none
+var _deck_was: Transform3D = Transform3D.IDENTITY   # that raft's drawn transform last frame
 const RAFT_VIEW_M := 10.0                # the raft camera: third person this far back while at the tiller (LOG_RAFT.md A-13)
 var _view_now: float = 0.0             # the distance drawn now (eases out and in, and shortens when blocked)
 var _avatar                                               # the ragdoll body (src/client/ragdoll_body.gd), feet on the ground under the capsule
@@ -6238,6 +6240,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			net.inventory_action.rpc_id(1, NetScript.ACT_RAFT, 0, raft_op, 0, Vector3.ZERO)
 			get_viewport().set_input_as_handled()
 			return
+
+	# On a raft's deck, not at the tiller: X drops or lifts the anchor (LOG_RAFT.md A-33).
+	if event is InputEventKey and event.pressed and not event.echo and items != null and items.captain_raft_id == 0 and _deck_id != 0 and not _screen_up() and KeyBindings.matches(event, "sit"):
+		net.inventory_action.rpc_id(1, NetScript.ACT_RAFT, _deck_id, InventoryViewScript.RAFT_ANCHOR, 0, Vector3.ZERO)
+		get_viewport().set_input_as_handled()
+		return
 
 	if chat != null and event is InputEventKey and event.pressed and not event.echo and KeyBindings.matches(event, "chat") and not _screen_up():
 		chat.open_box()   # T for talk (Dave 2 Dec 2026)
@@ -6826,8 +6834,10 @@ func _move_player(delta: float) -> void:
 
 	if items != null and items.captain_raft_id == 0:
 		_raft_steer_id = 0   # let go: the next turn at the tiller, even of the same raft, starts straight
+		_ride_deck()
 
 	if items != null and items.captain_raft_id != 0:
+		_deck_id = 0   # the tiller moves the body itself: letting go starts the deck ride afresh, never with the whole voyage since
 		_stand_at_tiller()
 		return
 
@@ -7170,6 +7180,45 @@ const CART_TETHER_FAR_M := 12.0
 
 # The captain of a Log raft (LOG_RAFT.md 5.3): stands at the tiller as the raft moves under them, the walk keys sail and steer instead
 # (W and S in _unhandled_input; A and D held here steer, sent when they change). The server moves the raft; the body rides on its drawn deck.
+# A player standing on a raft's deck moves and turns with it (LOG_RAFT.md 5.6, the Ark way): each frame the body is carried by how far the drawn
+# raft moved since the last frame. On the deck: inside its footprint, from just under the deck top to 3 m over it.
+func _ride_deck() -> void:
+	var on: int = _deck_raft()
+
+	if on != 0 and on == _deck_id:
+		var now: Transform3D = (items._world[on]["node"] as Node3D).global_transform
+		var carried: Transform3D = now * _deck_was.affine_inverse()
+		body.global_position = carried * body.global_position
+		body.rotation.y += carried.basis.get_euler().y   # the body turns with the raft, so the view does not drift off the deck
+
+	_deck_id = on
+
+	if on != 0:
+		_deck_was = (items._world[on]["node"] as Node3D).global_transform
+
+
+# The raft whose deck the body stands on, 0 none.
+func _deck_raft() -> int:
+	for id in items.raft_ids.keys():
+		var row: Dictionary = items._world.get(id, {})
+		var node: Variant = row.get("node")
+
+		if row.is_empty() or not (node is Node3D) or not is_instance_valid(node):
+			if row.is_empty():
+				items.raft_ids.erase(id)
+
+			continue
+
+		var c: Dictionary = items._structure_by_state(int(row.get("state", -1)))
+		var local: Vector3 = (node as Node3D).global_transform.affine_inverse() * body.global_position
+		var top: float = float(c.get("top_m", 0.36))
+
+		if absf(local.x) <= float(c.get("footprint_x", 4.2)) * 0.5 and absf(local.z) <= float(c.get("footprint_z", 5.8)) * 0.5 and local.y >= top - 1.0 and local.y <= top + 3.0:
+			return int(id)
+
+	return 0
+
+
 func _stand_at_tiller() -> void:
 	var row: Dictionary = items._world.get(items.captain_raft_id, {})
 	body.velocity = Vector3.ZERO

@@ -8076,7 +8076,7 @@ func _foundation_rows() -> Array:
 	for id in _items:
 		var it: Dictionary = _items[id]
 
-		if it.has("struct") and (bool(_structures.get(str(it["struct"]["kind"]), {}).get("foundation", false)) or bool(_structures.get(str(it["struct"]["kind"]), {}).get("piece", false))):
+		if it.has("struct") and (bool(_structures.get(str(it["struct"]["kind"]), {}).get("foundation", false)) or bool(_structures.get(str(it["struct"]["kind"]), {}).get("piece", false)) or _rafts.is_raft(it)):   # a finished raft's deck is a floor (LOG_RAFT.md 5.7)
 			rows.append({"pos": it["pos"], "state": int(_structures[str(it["struct"]["kind"])]["state"]), "yaw": float(it["struct"]["yaw"])})
 
 	return rows
@@ -8295,8 +8295,8 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		_say(peer, "The ground there is not ready yet. Try again in a moment.")   # the terrain under the ghost has not streamed in
 		return
 
-	if PlacementRules.wet_ground(_structures_cfg, kit_id, ground):
-		_say(peer, "The ground is too wet here.")   # the ghost's own rule (held_item "wet")
+	if not on_base and PlacementRules.wet_ground(_structures_cfg, kit_id, ground):
+		_say(peer, "The ground is too wet here.")   # the ghost's own rule (held_item "wet"); on a foundation, floor or raft deck the ground under it does not matter
 		return
 
 	if PlacementRules.off_ground(_structures_cfg, kit_id, at.y, ground, on_base, on_grid.size() > 3) == "float":   # a piece on a foundation is exempt: the ground under it was the foundation's check (BUG-009)

@@ -1371,8 +1371,8 @@ static func support_top(cfg: Dictionary, spot: Vector3, rows: Array, floors: boo
 	for row in rows:
 		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
 
-		if not (bool(base.get("foundation", false)) or (floors and str(base.get("piece_kind", "")) == "floor")) or not holds(base, row, spot):
-			continue
+		if not (bool(base.get("foundation", false)) or base.has("raft") or (floors and str(base.get("piece_kind", "")) == "floor")) or not holds(base, row, spot):
+			continue   # a raft's deck holds a campfire too (LOG_RAFT.md 5.7)
 
 		var y: float = float(row["pos"].y) + anchor_top(base)
 
