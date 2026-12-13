@@ -382,7 +382,7 @@ func break_up(id: int, why: String) -> void:
 	host._wear_told.erase(id)
 	host._wear_retry.erase(id)
 	host._remove_struct(id, it, def)
-	var shore: Vector3 = host._dry_shore(it["pos"])
+	var shore: Vector3 = host._dry_shore(it["pos"])   # no dry shore within its search: the rubble sinks where the raft was
 	var blueprint: Dictionary = host._blueprints.get(int(host._blueprint_of_kit.get(str(def.get("kit", "")), 0)), {})
 
 	for need in blueprint.get("cost", []):
@@ -398,7 +398,7 @@ func break_up(id: int, why: String) -> void:
 			owner = int(peer)
 
 	if owner != 0:
-		host._say(owner, "Your log raft broke apart. Half its materials washed up on the nearest shore.")
+		host._say(owner, "Your log raft broke apart. Half its materials washed up on the nearest shore." if shore != it["pos"] else "Your log raft broke apart. Half its materials sank where it was.")
 
 	host.save_soon([id])
 
