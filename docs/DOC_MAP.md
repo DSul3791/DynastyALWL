@@ -8,6 +8,7 @@ Start here to find a design topic, then read its source and the relevant working
 |---|---|---|
 | Game vision and future ideas | [DESIGN_IDEAS](../DESIGN_IDEAS.md) | Remaining mixed-status collection; extracted topics retain routes there. Tags alone do not verify approval. |
 | Compact game orientation | [Big picture](../BIG_PICTURE.md) | Vision/principles overview and clearly dated-status historical scope; current operation routes through CLAUDE and the live missions. |
+| Life stages build plan | [LIFE_STAGES_PLAN](design/LIFE_STAGES_PLAN.md) | Plan only: what is built for aging, children, succession, death and rescue, the decisions for Dave, and 11 thread-sized pieces. |
 | Aging and lifespan | [Approved specification](../Design_Ideas_Approved.md#aging-and-lifespan); [proposals](../Design_Ideas_Unapproved.md#aging-and-lifespan) | Values and qualifications recorded once; runtime remains unverified. |
 | Children and family growth | [Approved specification](../Design_Ideas_Approved.md#children-and-family-growth); [proposals](../Design_Ideas_Unapproved.md#children-and-family-growth) | Childhood/teaching and adoption decisions; siblings, adoption eligibility and other open questions remain separate. |
 | Death and rescue | [Approved specification](../Design_Ideas_Approved.md#death-and-rescue); [proposals](../Design_Ideas_Unapproved.md#death-and-rescue) | Downed/rescue, remains, gear protection and wizard retrieval; unresolved expiry and historical implementation evidence stay explicit. |

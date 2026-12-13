@@ -25,18 +25,13 @@ Labels:
 4. **Plants with no use (R-ITEM-PURPOSE).** About 30 gathered plants still say "Nothing uses it yet." (for example dye, fodder, burrs, spines, oil). Proposals are on the category design pages and in `/mnt/project-files/triage/PLANT_PURPOSE_REVIEW.md`. Ale and mead are not built. **Dave only**: approve a purpose for each group.
 5. **Unpractised masteries.** A landed rapier blow trains Strike (`TECHNIQUE_OF`, server_items.gd); Strike is open from 1 (R-SKILLS-OPEN). No action trains Parry or Sweep yet, so `rapier_master` cannot be reached. Parry and Sweep need weapon moves first.
 6. **Nails by tier.** Closed 13 Dec 2026: the data already matches R-CRAFT-NAILS. One chest for each nail tier: Small chest (copper), Rustic - Chest (bronze), Large wooden chest (iron), Ornate - Chest (steel). Walls, floors and roofs use copper or bronze nails by R-BUILD-WALL-COSTS and R-BUILD-TIER-MATERIALS (Dave's later rulings). The unverified "iron for construction" note in R-CRAFT-NAILS does not change them.
-7. **Light hair colours do not show.** The hair texture is dark. `dynasty_body.gd` tints it by at most `HAIR_TINT_MAX` (3.0), so blond and grey stay dark. Fix: tint a lighter, grey copy of the texture.
-8. **Facial hair.** No models exist. **Dave only**: approve the models.
-9. **Roof panel out of reach.** Closed 13 Dec 2026. Reach is measured from the eyes (5 Dec), and the Roof 65 is now 25 degrees, so its middle is 2.9 m up. Take-down, repair and E now reach a roof panel at its nearest part. So the upper row of a wide Roof 45 (middle 5.4 m up) is reached from the floor under its low edge.
-10. **Tied bandit after a disconnect.** A tied bandit waits for a captor whose connection dropped. After a server restart, he waits for that character with no time limit. **Dave only**: should he go free after some real time away?
-11. **Animals never enter caves.** They walk on the hill above a cave. A den animal waits at the cave mouth. **Dave only**: should animals walk inside caves?
-12. **Server does not check gait speed.** Part done 13 Dec 2026: the server reads the raised-shield flag (`hand_flags & 4`) only at a walking pace (`speed_watch.gd` `walking()`, 5.6 m/s over the last 0.6 s). `speed_watch.gd` still only logs a player faster than 13.5 m/s. To pull back or refuse a fast mover is **Dave only**, when player-versus-player play starts.
-13. **Fruit by month: held.** Real fruit months would shorten each fruit's picking time. Dave, 23 Nov: "we are not gate keeping by limiting resources". **Dave only**.
-14. **Large approved systems** (Design_Ideas_Approved.md). Each one needs a plan thread before code:
-    - Aging and lifespan.
-    - Children and family growth (childhood, teaching, adoption).
-    - Succession order, final-child fallback and the successor's estate debts.
-    - Death and rescue: compare the approved record with `src/client/rescue.gd` and `death_screen.gd`, and list the gaps.
-15. **Housekeeping.** Do not delete anything without permission.
+7. **Facial hair.** No models exist. **Dave only**: approve the models.
+8. **Roof panel out of reach.** Closed 13 Dec 2026. Reach is measured from the eyes (5 Dec), and the Roof 65 is now 25 degrees, so its middle is 2.9 m up. Take-down, repair and E now reach a roof panel at its nearest part. So the upper row of a wide Roof 45 (middle 5.4 m up) is reached from the floor under its low edge.
+9. **Tied bandit after a disconnect.** A tied bandit waits for a captor whose connection dropped. After a server restart, he waits for that character with no time limit. **Dave only**: should he go free after some real time away?
+10. **Animals never enter caves.** They walk on the hill above a cave. A den animal waits at the cave mouth. **Dave only**: should animals walk inside caves?
+11. **Server does not check gait speed.** Part done 13 Dec 2026: the server reads the raised-shield flag (`hand_flags & 4`) only at a walking pace (`speed_watch.gd` `walking()`, 5.6 m/s over the last 0.6 s). `speed_watch.gd` still only logs a player faster than 13.5 m/s. To pull back or refuse a fast mover is **Dave only**, when player-versus-player play starts.
+12. **Fruit by month: held.** Real fruit months would shorten each fruit's picking time. Dave, 23 Nov: "we are not gate keeping by limiting resources". **Dave only**.
+13. **Large approved systems** (aging, children, succession, death and rescue). The plan with 11 thread-sized pieces and 5 decisions for Dave is [docs/design/LIFE_STAGES_PLAN.md](design/LIFE_STAGES_PLAN.md). Pieces 1 (age record) and 3 (remains: creatures and rock) need no decision.
+14. **Housekeeping.** Do not delete anything without permission.
     - The repository has about 1,550 branches. A thread with delete permission can remove the merged branches.
     - Old Lane A clones `testlane_a4` and `testlane_a6` are on Dave's PC (`E:\Software\godotDev`). **Dave only**: delete them, or let Lane A delete them.
