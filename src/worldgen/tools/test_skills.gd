@@ -56,10 +56,12 @@ func _init() -> void:
 	bad["skills"]["mining"]["about"] = " "
 	check(Web.validate(bad).any(func(p: String) -> bool: return p == "foraging has no helps text for the Skills page") and Web.validate(bad).any(func(p: String) -> bool: return p == "mining has no about text for the Skills page"), "a skill without its Skills page text is reported")
 	bad = cfg.duplicate(true)
+	bad["skills"]["parry"]["placeholder"] = true
 	bad["skills"]["parry"].erase("about")
 	check(Web.validate(bad).is_empty(), "a hidden placeholder skill needs no page text yet")
 	bad = cfg.duplicate(true)
 	bad["skills"]["parry"]["needs"] = [{"skill": "rapier_master", "value": 65}]
+	bad["skills"]["rapier_master"]["needs"] = [{"skill": "parry", "value": 65}]
 	check(not Web.validate(bad).is_empty(), "an unlock chain that loops is reported")
 	bad = cfg.duplicate(true)
 	bad["skills"]["athletics"]["needs"] = [{"skill": "jumping", "value": 15}]
@@ -207,16 +209,21 @@ func _init() -> void:
 	check(not Web.unlocked(lk, "rapier", chain) and Web.practice(lk, "rapier", {}, chain, 1.0, day0) == 0.0, "a locked skill cannot be practised")
 	check(Web.unlocked(cfg, "rapier", chain) and Web.practice(cfg, "rapier", {}, {}, 1.0, day0) > 0.0, "shipped rapier is open and gains from its first use")
 	chain = {"athletics": {"p": Web.units_for(cfg, "athletics", 16.0)}, "fighting": {"p": Web.units_for(cfg, "fighting", 16.0)}, "swordplay": {"p": Web.units_for(cfg, "swordplay", 16.0)}}
-	check(Web.unlocked(lk, "rapier", chain) and not Web.unlocked(cfg, "rapier_master", chain), "rapier opens, the master tier does not")
+	# Shipped, the rapier moves and the master tier are open from 1 (R-SKILLS-OPEN, TODO item 5); a test copy still checks a tier that needs
+	# all three siblings at 65.
+	for s in ["parry", "strike", "sweep", "rapier_master"]:
+		check(Web.unlocked(cfg, s, {}), "shipped %s is open from 1" % s)
+
+	lk["skills"]["rapier_master"]["needs"] = [{"skill": "parry", "value": 65}, {"skill": "strike", "value": 65}, {"skill": "sweep", "value": 65}]
+	check(Web.unlocked(lk, "rapier", chain) and not Web.unlocked(lk, "rapier_master", chain), "rapier opens, the master tier does not")
 	chain["rapier"] = {"p": Web.units_for(cfg, "rapier", 16.0)}
 
 	for s in ["parry", "strike", "sweep"]:
 		chain[s] = {"p": Web.units_for(cfg, s, 66.0)}
-		check(Web.unlocked(cfg, s, chain), "%s opens with rapier at 16" % s)
 		if s != "sweep":
-			check(not Web.unlocked(cfg, "rapier_master", chain), "the master tier needs all three siblings at 65 (%s so far)" % s)
+			check(not Web.unlocked(lk, "rapier_master", chain), "the master tier needs all three siblings at 65 (%s so far)" % s)
 
-	check(Web.unlocked(cfg, "rapier_master", chain), "with parry, strike and sweep all at 65 the master tier opens")
+	check(Web.unlocked(lk, "rapier_master", chain), "with parry, strike and sweep all at 65 the master tier opens")
 	var before_up: float = float(chain["swordplay"]["p"])
 	Web.practice(cfg, "rapier", {}, chain, 1.0, day0 + 86400.0 * 1000.0)
 	check(float(chain["swordplay"]["p"]) > before_up and float(chain["fighting"]["p"]) > Web.units_for(cfg, "fighting", 16.0), "rapier practice feeds swordplay, then fighting")

@@ -65,6 +65,9 @@ func _init() -> void:
 	check(TreeTrunks.is_snag(snag) and not TreeTrunks.is_snag(rows["fallen_log"]) and not TreeTrunks.is_snag(rows["old_stump"]), "the standing dead tree is a snag; fallen logs and old stumps are not")
 	check(absf(snag_r - float(table["dead_tree"][0])) < 0.02 and snag_r > 0.15, "a standing dead tree blocks at its drawn trunk (%.2f m)" % snag_r)
 	check(FileAccess.get_file_as_string("res://src/flora/flora_view.gd").contains("TreeTrunks.snag_fallback("), "flora_view gives the dead tree its trunk collider")
+	# The column cactus blocks (Dave 12 Dec 2026, live 13174: a pale column he walked through); prickly pear and aloe stay walk-through.
+	var view_src: String = FileAccess.get_file_as_string("res://src/flora/flora_view.gd")
+	check(str((rows["cactus"] as Dictionary).get("model", "")) == "succulent" and view_src.contains("str(entry[\"name\"]) == \"cactus\"") and view_src.contains("info.get(\"column\""), "flora_view gives the column cactus a collider")
 
 	var ever: Dictionary = rows["everember"]
 	var ever_ref: float = 0.5 * (float(ever["height_m"][0]) + float(ever["height_m"][1]))

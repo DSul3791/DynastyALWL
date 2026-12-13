@@ -38,6 +38,12 @@ static func site_hit_m() -> float:
 
 
 # How far inspection mode names things, flat from the player (R-HUD-INSPECT-PLUS: Dave 2 Dec 2026, "within 2m maybe as a starting point").
+# R-CTRL-GATHER-FROM-VIEW: how far round the view's ground point (or the feet) held E and auto pickup gather.
+static func gather_radius_m() -> float:
+	_load()
+	return float(_cfg.get("gather_radius_m", 2.0))
+
+
 static func inspect_reach_m() -> float:
 	_load()
 	return float(_cfg.get("inspect_reach_m", 2.0))

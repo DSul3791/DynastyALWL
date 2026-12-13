@@ -1406,6 +1406,7 @@ func _setup_entry(entry: Dictionary, deadline_usec: int = 1 << 62) -> bool:
 		"season_row": {"kind": str(entry["kind"]), "shape": shape, "season": entry.get("season", []), "height_m": entry["height_m"]},
 		"log": str(entry.get("model", "")) == "fallen_log" and not (str(entry["name"]) in ["old_stump", "dead_tree"]),   # the dead tree stands (tree_builder _snag)
 		"snag": TreeTrunks.is_snag(entry),   # a standing dead tree: blocks like a tree (its own trunk collider)
+		"column": str(entry.get("model", "")) == "succulent" and str(entry["name"]) == "cactus",   # the column cactus is not undergrowth: it blocks (Dave 12 Dec 2026)
 		"crown_m": float(entry["crown_m"]),
 		"glows": entry.has("glow") or entry.has("leaf_glow"),
 		"tint": _plant_tint(entry, c),
@@ -3404,6 +3405,8 @@ func _plan(items: Dictionary, level: int, masks: Dictionary = {}) -> Dictionary:
 				radius = TreeTrunks.standing_collider(str(info["name"]), ids[n], float(items["heights"][n]), radius)   # as wide as the model is drawn (tree_trunks.json)
 			elif bool(info.get("snag", false)):
 				radius = TreeTrunks.standing_collider(str(info["name"]), ids[n], float(items["heights"][n]), TreeTrunks.snag_fallback(float(info["height"]), float(items["heights"][n])))
+			elif bool(info.get("column", false)):
+				radius = float(info["trunk"]) * size_scale * 0.9   # a little inside the drawn column (tree_builder _succulent)
 
 			if radius > 0.0:
 				shapes.append([species_id, radius, p + Vector3(0.0, 1.2, 0.0)])

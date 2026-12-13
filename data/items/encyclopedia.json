@@ -1345,8 +1345,7 @@
 			"description": "Sweet watery sap tapped from a tree. Boils down to syrup.",
 			"how_to_get": [],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "planned"
+			"obtainable_now": true
 		},
 		"sea_buckthorn_berries": {
 			"name": "Sea buckthorn berries",
@@ -5833,7 +5832,8 @@
 			"description": "Tall stalks with strong fibers inside.",
 			"how_to_get": [],
 			"used_for": [
-				"Used in Linen"
+				"Used in Linen",
+				"Used in Thread (flax)"
 			],
 			"obtainable_now": true
 		},
@@ -6222,12 +6222,13 @@
 		"wool": {
 			"name": "Wool",
 			"kind": "material",
-			"description": "Fleece from a wild sheep. Warm, and spun into thread.",
+			"description": "Fleece from a sheep, shorn or skinned. Warm, and spun into thread.",
 			"how_to_get": [
 				"Dropped by wild sheep when worked with a knife"
 			],
 			"used_for": [
-				"Used in Wool cloth"
+				"Used in Wool cloth",
+				"Used in Thread (wool)"
 			],
 			"obtainable_now": true
 		},
@@ -9583,8 +9584,7 @@
 				"Build with a hammer (right click): 4 Plank, 1 Twine"
 			],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "planned"
+			"obtainable_now": true
 		},
 		"wooden_compost_bin": {
 			"name": "Compost bin",
@@ -9592,8 +9592,7 @@
 			"description": "A slatted bin that rots plant waste down into compost.",
 			"how_to_get": [],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "planned"
+			"obtainable_now": true
 		},
 		"thatch_scarecrow_kit": {
 			"name": "Scarecrow",
@@ -9621,8 +9620,7 @@
 				"Build with a hammer (right click): 3 Plank, 1 Twine, 4 Horn pane"
 			],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "planned"
+			"obtainable_now": true
 		},
 		"wooden_cold_frame": {
 			"name": "Cold frame",
@@ -9630,8 +9628,7 @@
 			"description": "A horn-paned box over a plot that keeps frost off seedlings.",
 			"how_to_get": [],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "planned"
+			"obtainable_now": true
 		},
 		"primitive_well": {
 			"name": "Primitive - Well",
@@ -11119,8 +11116,7 @@
 			"description": "A wooden spout driven into a maple or birch to catch sap.",
 			"how_to_get": [],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "planned"
+			"obtainable_now": true
 		},
 		"cheese_press": {
 			"name": "Cheese press",
@@ -11137,8 +11133,7 @@
 			"description": "A treadle wheel that spins wool and flax into thread.",
 			"how_to_get": [],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "planned"
+			"obtainable_now": true
 		},
 		"loom": {
 			"name": "Loom",

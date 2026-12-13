@@ -271,6 +271,7 @@ var hint_card = null                         # terrain_client's hint card (hint_
 var stance_event: Callable = Callable()      # (stance) when the server confirms or changes it
 var lie_on_bed: Callable = Callable()        # (bed position, yaw degrees, structures.json row) after E on a bed: the client lays the player along it
 var on_bed: Callable = Callable()            # () -> true while the player lies on a bed (E then gets them up)
+var on_seat: Callable = Callable()           # () -> true while the player sits on a seat (E then gets them up)
 var sit_on_seat: Callable = Callable()       # (seat position, yaw degrees, structures.json row) after E on a seat: the client sits the player on it
 const SINK_M := 0.35                        # most the remains sink into the ground by day 7 (death.json sink_m)
 const DEATH_FADE_S := 4.0                   # black, then waking, after a death (death.json respawn_delay_s)
@@ -810,6 +811,47 @@ func hold_e_step() -> bool:
 	return true
 
 
+# Where a gather starts (Dave 12 Dec 2026, R-CTRL-GATHER-FROM-VIEW: "the pickup should just always start from where the center of my view intersects
+# the ground if I am looking at the ground. If I'm not it can pickup starting from my feet and expanding outwards. Out to 2m"): that ground point, else the feet.
+func gather_from() -> Vector3:
+	var ground: Variant = view_ground.call() if view_ground.is_valid() else null
+
+	if ground is Vector3:
+		return ground
+
+	return _player_position.call()
+
+
+# Held E with the reticle on no item (harvest.gd): the loose item nearest gather_from() within gather_radius_m of it and PIECE_REACH_M of the player,
+# one at a time, not one asked for in the last batch_every_s nor too heavy or refused this hold. 0 for none.
+func gather_target() -> int:
+	var from: Vector3 = gather_from()
+	var here: Vector3 = _player_position.call()
+	var now: int = Time.get_ticks_msec()
+	var best: Array = [0, Interact.gather_radius_m()]
+
+	for id in _world:
+		if int(_world[id]["state"]) != 0 or now - int(_gather_asked.get(id, -100000)) < batch_every_ms() or not liftable(id):
+			continue
+
+		var d: float = from.distance_to(_world[id]["pos"])
+
+		if d <= float(best[1]) and here.distance_to(item_spot(id, here)) <= PIECE_REACH_M:
+			best = [id, d]
+
+	return int(best[0])
+
+
+func gather_pick(id: int) -> void:
+	_gather_asked[id] = Time.get_ticks_msec()
+	_last_pick = id
+	_hold_took = true
+	net.inventory_action.rpc_id(1, Net.ACT_PICKUP, id, 0, 0, Vector3.ZERO)
+
+
+var _gather_asked: Dictionary = {}   # world id -> msec held E asked for it (gather_target)
+
+
 var _hold_next_msec: int = 0
 
 
@@ -823,6 +865,7 @@ func _register_builtin_interactables() -> void:
 # Dave 2026-10-21: the prompt is only "Press E to gather", and only for what lies in the general direction you look.
 var view_direction: Callable = Callable()   # () -> where the camera looks; unset (tests) counts everything as in view
 var view_origin: Callable = Callable()      # () -> where the camera is; unset (tests): the eyes, 1.6 m over the feet
+var view_ground: Callable = Callable()      # () -> where the centre of the view meets the ground within reach, or null (terrain_client); unset (tests): null
 const VIEW_COS := 0.35                       # about 70 degrees either side of the view direction
 const VIEW_ALWAYS_M := 0.8                   # and anything this close, whatever way you face
 const PICKUP_BATCH_PATH := "res://data/items/pickup_batch.json"
@@ -920,6 +963,7 @@ func sweep_reset() -> void:
 	_pending_heavy = 0
 	_hold_took = false
 	_sweep_refused.clear()
+	_gather_asked.clear()
 	_sweep_said = false
 
 
@@ -1290,6 +1334,9 @@ func _probe_structure_for(id: int) -> Dictionary:
 		return bed
 
 	if str(station_def.get("use", "")) == "sit":   # a seat (docs/COMFORT_DESIGN.md 10.3; Dave 5 Nov 2026 "we need a sitting on a chair action"): E sits on it, hold E takes it down
+		if on_seat.is_valid() and bool(on_seat.call()):   # sitting already: E gets up (Dave 12 Dec 2026: "sit in the chair and stay there until I press E again")
+			return {"prompt": "Press E to get up", "tap": func(): sit_on_seat.call(Vector3.ZERO, 0.0, {})}
+
 		var seat: Dictionary = {"prompt": "Press E to sit (hold E to take it down)", "hold": take_down}
 		seat["tap"] = func():
 			if sit_on_seat.is_valid() and _world.has(id):
@@ -2033,7 +2080,7 @@ func _auto_pickup_tick(now: int) -> void:
 	if cursor_kind() != "":
 		return   # the cursor is on something specific: auto pickup stays out of it (case 3 only)
 
-	var id: int = auto_pickup.next_pick(_world, _player_position.call(), Interact.reach_m(), now, hash(inventory.counts), in_view)
+	var id: int = auto_pickup.next_pick(_world, _player_position.call(), PIECE_REACH_M, now, hash(inventory.counts), in_view, gather_from(), Interact.gather_radius_m())
 
 	if id != 0:
 		net.inventory_action.rpc_id(1, Net.ACT_PICKUP, id, 0, 0, Vector3.ZERO)
@@ -2115,7 +2162,8 @@ func reach_pos(id: int, here: Vector3) -> Vector3:
 	var row: Dictionary = _world[id]
 
 	if not row.has("len"):
-		return row["pos"]
+		var def: Dictionary = _structure_by_state(int(row["state"]))
+		return PlacementRules.roof_panel_closest(def, row["pos"], float(row.get("yaw", 0.0)), here + Vector3(0.0, Interact.EYE_UP_M, 0.0)) if str(def.get("piece_kind", "")) == "roof_panel" else row["pos"]
 
 	var e: Array = PipeRules.ends(row["pos"], float(row.get("yaw", 0.0)), float(row.get("pitch", 0.0)), float(row["len"]))
 	return PipeRules.closest_on(e[0], e[1], here)
@@ -3813,8 +3861,11 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			var t_c: int = Time.get_ticks_usec()
 			node = _model_for_state(state, ((row[5] as Dictionary).merged({"at": row[3]}) if state == CARCASS_STATE else row[5]) if row.size() > 5 else {})   # a carcass: where it lies (animal_view dead_body)
 			prof["model"] = int(prof.get("model", 0)) + Time.get_ticks_usec() - t_c
-			node.position = row[3] - Vector3(0.0, SINK_M * float(row[5].get("age", 0.0)), 0.0) if (state == 11 or state == 12) and row.size() > 5 else row[3]
+			node.position = row[3] - Vector3(0.0, SINK_M * float(row[5].get("age", 0.0)), 0.0) if (state == 11 or state == 12) and row.size() > 5 and not bool(row[5].get("rock", false)) else row[3]
 			node.rotation.y = yaw
+
+			if (state == 11 or state == 12) and row.size() > 5 and bool(row[5].get("rock", false)):
+				_fade_on_rock(node, float(row[5].get("age", 0.0)))   # remains on bare rock cannot sink: they shrink and fade (LIFE_STAGES_PLAN.md piece 3)
 
 			if row.size() > 5 and (row[5] as Dictionary).has("pitch"):
 				node.rotation.z = deg_to_rad(float(row[5]["pitch"]))   # a pipe run tilts along its own axis (PipeRules.axis_of: Y then Z, Godot's YXZ order)
@@ -6758,6 +6809,18 @@ func _make_carcass(extra: Dictionary) -> Node3D:
 
 # Remains (protocol 34, placeholder look until Art draws it): a low dark body and its pack, greying to bone over the seven days.
 # `age` is 0 fresh to 1 gone; the server sends it when the row is first seen or changes state.
+# Remains on bare rock by age (0 fresh, 1 at gone_s): down to ROCK_SHRINK of their size and ROCK_FADE see-through.
+const ROCK_SHRINK := 0.5
+const ROCK_FADE := 0.8
+
+
+func _fade_on_rock(node: Node3D, age: float) -> void:
+	node.scale = Vector3.ONE * lerpf(1.0, ROCK_SHRINK, clampf(age, 0.0, 1.0))
+
+	for child in node.find_children("*", "GeometryInstance3D", true, false):
+		(child as GeometryInstance3D).transparency = ROCK_FADE * clampf(age, 0.0, 1.0)
+
+
 func _make_remains(age: float) -> Node3D:
 	return BuildingLook.remains(age)
 

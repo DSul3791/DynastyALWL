@@ -3970,12 +3970,19 @@ static func _succulent(kind: String, bark: Acc, rng: RandomNumberGenerator, h: f
 				if not far and rng.randf() < 0.35:
 					_bead(bark, at + Vector3(h * 0.08, h * 0.2, 0.0), Vector3(h * 0.04, h * 0.05, h * 0.04), Color(0.75, 0.15, 0.3))
 		_:
-			_column(bark, rng, h, trunk, Color(0.7, 0.9, 0.6), 6 if far else 8, 3)
+			# Dave 12 Dec 2026 (live 13174): a pale plain column read as "what is this". The arms were inside the trunk (elbow 0.35 x crown out,
+			# trunk 0.3 m): now they reach past the bark, the top is rounded and the green is a real cactus green.
+			var body: Color = Color(0.36, 0.52, 0.28)
+			var top_r: float = trunk * 0.8
+			_column(bark, rng, h, trunk, body, 6 if far else 8, 3)
+			_bead(bark, Vector3(0.0, h, 0.0), Vector3(top_r, top_r * 0.6, top_r), body)
 
 			if not far and h > 1.5:
 				for side in [-1.0, 1.0]:
 					var y: float = h * rng.randf_range(0.35, 0.55)
-					var elbow: Vector3 = Vector3(side * crown * 0.35, y, 0.0)
-					var top: Vector3 = elbow + Vector3(0.0, h * rng.randf_range(0.25, 0.4), 0.0)
-					_branch(bark, Vector3(0.0, y, 0.0), elbow, maxf(trunk * 0.4, 0.04), maxf(trunk * 0.35, 0.035), Color(0.65, 0.85, 0.55), 5)
-					_branch(bark, elbow, top, maxf(trunk * 0.35, 0.035), maxf(trunk * 0.3, 0.03), Color(0.65, 0.85, 0.55), 5)
+					var arm_r: float = maxf(trunk * 0.55, 0.05)
+					var elbow: Vector3 = Vector3(side * (trunk + crown * 0.5), y, 0.0)
+					var top: Vector3 = elbow + Vector3(0.0, h * rng.randf_range(0.2, 0.32), 0.0)
+					_branch(bark, Vector3(0.0, y, 0.0), elbow, arm_r, arm_r, body, 6)
+					_branch(bark, elbow - Vector3(0.0, arm_r, 0.0), top, arm_r, arm_r * 0.9, body, 6)
+					_bead(bark, top, Vector3(arm_r * 0.9, arm_r * 0.6, arm_r * 0.9), body)

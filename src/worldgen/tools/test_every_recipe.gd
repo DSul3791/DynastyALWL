@@ -279,7 +279,16 @@ func build_one(number: int, bp: Dictionary) -> void:
 		lay_fire(at)
 	elif kind == "mine_shaft":   # a mine shaft goes into the ground (server_mines.place refuses one wholly in the air over this flat yard)
 		at.y -= 1.0
+	var trees_were: Array = [items.trees_near, items.tree_info]
+
+	if items._structures.get(kind, {}).has("on_tree"):   # a sap tap goes against a standing birch or maple; this yard has no trees, so one stands beside it here
+		var tree_name: String = str(items._structures[kind]["on_tree"][0])
+		items.trees_near = func(_at, _r): return [[Vector2i.ZERO, 1]]
+		items.tree_info = func(_c, _id): return {"name": tree_name}
+
 	items.action(peer, Net.ACT_PLACE_BLUEPRINT, number, 0, 0, at)
+	items.trees_near = trees_were[0]
+	items.tree_info = trees_were[1]
 
 	if items._structures.get(kind, {}).has("bridge"):
 		at += Vector3(0.0, 0.0, -0.5 * float(items._structures[kind]["bridge"].get("deck_m", 5.0)))   # a bridge is aimed at its near end; it stands at its deck's middle, facing north

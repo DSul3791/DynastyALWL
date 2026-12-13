@@ -7,6 +7,7 @@ const HeldTool := preload("res://src/worldgen/tools/held_tool.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const FloraLayoutScript := preload("res://src/worldgen/runtime/flora_layout.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
+const InventoryScript := preload("res://src/shared/inventory.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const PlacementRules := preload("res://src/shared/placement_rules.gd")
 
@@ -80,6 +81,19 @@ func _init() -> void:
 	gains.clear()
 	feed.action(9, Net.ACT_MOVE, feed.inventory_of(9).numbers.find(feed.table.number_of("stick")), 20, 0, Vector3.ZERO)
 	check(gains.is_empty(), "moving a stack reports no gain (%s)" % str(gains))
+	# A give() inside an action reports itself; the action's closing report must not send it again (Dave 12 Dec 2026, live 13174: a rabbit
+	# said "4 meat" and 2 were in the pack). The same steps as _action: snapshot, the give inside, then the closing _send_changes.
+	gains.clear()
+	var feed_inv = feed.inventory_of(9)
+	var feed_before: Array = feed._snapshot(feed_inv)
+	feed._action_gains = {}
+	feed._action_on = true
+	feed.give(9, feed.table.number_of("raw_meat"), 2)
+	feed._action_on = false
+	feed._send_changes(9, feed_inv, feed_before)
+	check(gains == [[9, "raw_meat", 2, "harvest"]], "a give inside an action is reported once (%s)" % str(gains))
+	gains.clear()
+	feed._action_gains = {}
 
 	# Money and reputation: coins pay into the purse as copper, richest coin first in the feed; reputation ranks and discounts.
 	var purse_seen: Array = []
@@ -4123,6 +4137,24 @@ func _init() -> void:
 	check(near_items.loose_food_pos(food_a) == Vector3(1000.0, 5.0, 1000.0) and near_items.loose_food_pos(999999) == null, "a fox reads its food by id")
 	near_items.take_loose(food_a)
 	check(near_items.loose_food_pos(food_a) == null and near_items.loose_food_near(Vector3(1000.0, 5.0, 1000.0), 5.0).is_empty(), "food taken is gone, though the grid still files its id")
+
+	# Remains and creatures (LIFE_STAGES_PLAN.md piece 3): day 1 nothing; from day 2 a goblin finds the gear on remains and takes it one piece at a
+	# time, wear and quality kept; food stays on the body; remains on bare rock tell the client so (it shrinks and fades them).
+	var body_pack = InventoryScript.new(near_items.table)
+	body_pack.add(near_items.table.number_of("roast_forage"), 2)
+	body_pack.add(near_items.table.number_of("stone_axe"), 1, 7, {"qual": 40})
+	near_items._chests[9001] = body_pack
+	var body_id: int = near_items._next_id
+	near_items._items[body_id] = {"number": near_items.table.number_of("remains"), "count": 1, "pos": Vector3(1400.0, 5.0, 1000.0), "left": 1.0e9, "struct": {"kind": "remains", "yaw": 0.0, "uid": 9001, "owner": "k1", "born": near_items._unix(), "cave": false, "rock": true, "coins": 0}}
+	near_items._next_id += 1
+	check(near_items.stealable_near(Vector3(1401.0, 5.0, 1000.0), 5.0).is_empty() and near_items.take_one(body_id).is_empty(), "day 1: no creature takes gear off remains")
+	near_items._items[body_id]["struct"]["born"] = near_items._unix() - 90000.0
+	var body_found: Array = near_items.stealable_near(Vector3(1401.0, 5.0, 1000.0), 5.0)
+	check(body_found.size() == 1 and int(body_found[0][0]) == body_id and str(body_found[0][4]) == "stone_axe" and str(body_found[0][2]) == "", "day 2: a goblin finds the axe on the remains, not the food (%s)" % str(body_found))
+	var body_taken: Array = near_items.take_one(body_id)
+	check(body_taken.size() == 3 and int(body_taken[0]) == near_items.table.number_of("stone_axe") and int(body_taken[2]["wear"]) == 7 and int(body_taken[2]["inst"].get("qual", 0)) == 40, "the axe goes with its wear and quality (%s)" % str(body_taken))
+	check(near_items.stealable_near(Vector3(1401.0, 5.0, 1000.0), 5.0).is_empty() and body_pack.count_of(near_items.table.number_of("roast_forage")) == 2, "the food stays on the body and nothing else is offered")
+	check(bool(near_items._struct_extra(near_items._items[body_id]).get("rock", false)), "remains on rock tell the client so")
 
 	print("server item tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

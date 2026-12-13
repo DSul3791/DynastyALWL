@@ -98,6 +98,7 @@ var water_level: Callable          # (x, z) -> water surface height, NAN on dry 
 var fresh_water_m: Callable        # (x, z) -> distance (m) to perennial fresh water from the baked tile (Stage E), NAN when the tile has none
 var thieves = null                 # opportunists (fox; server_thieves.gd): smell loose food, creep up, take it and run
 var drop_loot: Callable            # (item number, count, position) when a thief is killed carrying food
+var drop_gear: Callable            # (item number, count, position, wear, inst): the same for gear a goblin took off remains (wear and quality kept)
 var thief_stopped: Callable        # (peer, species, position) when a player hurts a goblin creeping to steal or carrying loot
 var big_game = null                # defending big game (moose; server_big_game.gd): warn, dodgeable charge, recover
 var biome_at: Callable             # (x, z) -> biome name of the ground there ("" unknown); species rows may list "biomes" weights (0 or missing = never)
@@ -839,8 +840,8 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 		if a.has("pup_of") and wolves != null:
 			wolves.pup_hurt(a, source_peer)   # a pup killed: its pack comes at once
 
-		if a.has("loot") and drop_loot.is_valid():
-			drop_loot.call(int(a["loot"][0]), int(a["loot"][1]), a["pos"])
+		if a.has("loot"):
+			_drop_carried(a)
 
 		if a.has("raider") and raiders != null:
 			raiders.on_death(id, a)   # a couple killed and the band loses heart
@@ -853,8 +854,8 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 
 		return true
 
-	if a.has("loot") and drop_loot.is_valid():
-		drop_loot.call(int(a["loot"][0]), int(a["loot"][1]), a["pos"])   # a hurt thief drops what it stole and runs
+	if a.has("loot"):
+		_drop_carried(a)   # a hurt thief drops what it stole and runs
 		a.erase("loot")
 
 	if a.has("pup_of") and wolves != null:
@@ -2024,7 +2025,7 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 		near_p = Vector3.INF
 
 	if def.has("talker"):   # intelligent and good (Dave 11 Dec 2026): never skittish of a player
-		if _talker_step(a, def, near_d, near_p):
+		if _talker_step(a, def, near_d, near_p, dt):
 			return
 
 		seen_d = INF
@@ -2625,8 +2626,8 @@ func bleed(a: Dictionary, dt: float) -> bool:
 
 	animals.erase(a["id"])
 
-	if a.has("loot") and drop_loot.is_valid():
-		drop_loot.call(int(a["loot"][0]), int(a["loot"][1]), a["pos"])   # what it carried falls where it died
+	if a.has("loot"):
+		_drop_carried(a)   # what it carried falls where it died
 
 	if a.has("pack") and wolves != null:
 		wolves.on_death(int(a["id"]), a["pack"])
@@ -3857,10 +3858,26 @@ func rows_near(point: Vector3, radius_m: float = -1.0, cap: int = -1, far_too: b
 	return rows
 
 
+const HAIL_S := 2.0   # how long a talking dragon holds its first look (ALERT) at a player walking up: the client roars once
+
+
 # A talking dragon's step (R-CREATURE-DRAGON-TALK): its NPC follows it (server_talkers.seen), and on the ground and awake with a player within
 # greet_m it stands and looks at them. True when that decided this step.
-func _talker_step(a: Dictionary, def: Dictionary, near_d: float, near_p: Vector3) -> bool:
+func _talker_step(a: Dictionary, def: Dictionary, near_d: float, near_p: Vector3, dt: float = 0.0) -> bool:
 	var napping: bool = _wire_state_now(a) == LIE
+	var greet_m: float = float(def["talker"].get("greet_m", 25.0))
+
+	if near_d > greet_m * 1.5:
+		a.erase("hailed")   # the player walked well away: the next walk-up is hailed again
+
+	if a["state"] == ALERT and a.has("hail_s"):   # its hail (below): it holds its head up for a moment, then stands as before
+		a["hail_s"] = float(a["hail_s"]) - dt
+
+		if float(a["hail_s"]) <= 0.0:
+			a.erase("hail_s")
+			a["state"] = GRAZE
+
+		return true
 
 	if talkers != null:
 		talkers.seen(def["talker"], a["pos"], napping, a.has("fly"))
@@ -3874,6 +3891,12 @@ func _talker_step(a: Dictionary, def: Dictionary, near_d: float, near_p: Vector3
 
 	a["state"] = GRAZE   # it stops where it is
 	a["heading"] = atan2(near_p.z - a["pos"].z, near_p.x - a["pos"].x)   # it turns to look at you
+
+	if not a.has("hailed"):   # Dave 12 Dec 2026, "he should be using his voice": the first look at a player walking up is an ALERT, so the client roars (creature_sounds ALARM_KINDS)
+		a["hailed"] = true
+		a["state"] = ALERT
+		a["hail_s"] = HAIL_S
+
 	return true
 
 
@@ -5840,3 +5863,12 @@ func _thunder_tick(players: Array) -> void:
 
 	_claps = kept
 
+
+# What a thief carried falls where it is: gear taken off remains keeps its wear and quality ([number, count, {"wear", "inst"}]).
+func _drop_carried(a: Dictionary) -> void:
+	var loot: Array = a["loot"]
+
+	if loot.size() > 2 and drop_gear.is_valid():
+		drop_gear.call(int(loot[0]), int(loot[1]), a["pos"], int(loot[2].get("wear", 0)), loot[2].get("inst", {}))
+	elif drop_loot.is_valid():
+		drop_loot.call(int(loot[0]), int(loot[1]), a["pos"])

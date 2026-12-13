@@ -4095,7 +4095,7 @@
 		"wool": {
 			"number": 364,
 			"name": "Wool",
-			"description": "Fleece from a wild sheep. Warm, and spun into thread.",
+			"description": "Fleece from a sheep, shorn or skinned. Warm, and spun into thread.",
 			"kind": "material",
 			"stack": 10000,
 			"look_alikes": [],
@@ -9451,8 +9451,8 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"future": true,
-				"note": "Future placeholder (item_system.md): no blueprint or structure row until its system lands. Plan: 2 Plank; on maple or birch; sap and resin."
+				"slots": 1,
+				"note": "Placed piece: row state 549. Sap tapping (coordinator 13 Dec 2026, sap had no source): built with the hammer from a stick and a Bucket within on_tree_m of a standing birch or maple; it fills its slot with Sap by the game hour (structures.json sap_per_hour, most in spring), worked out when someone opens it (server_items.gd _sap_tap_catch_up). Was a future placeholder (item_system.md)."
 			},
 			"cheese_press": {
 				"number": 844,
@@ -9473,8 +9473,8 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"future": true,
-				"note": "Future placeholder (item_system.md): no blueprint or structure row until its system lands. Plan: With yarn and thread; the hand cloth recipes go when it lands."
+				"note": "Placed station (TODO W3, 13 Dec 2026): row state 548, blueprint 425. Spins wool or flax into thread; thread by hand from plant fiber stays.",
+				"slots": 8
 			},
 			"loom": {"number": 846, "name": "Loom", "description": "A wooden frame loom for weaving thread into cloth.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed station: row state 245 (Mission 001 phase 2b).", "slots": 8},
 			"leather_belt": {

@@ -68,7 +68,8 @@ func due(now_msec: int) -> bool:
 
 
 # The id of the loose item to ask for now, or 0. `world` is the client's world rows (id -> {state, pos, number}); only state 0 (loose items) count.
-func next_pick(world: Dictionary, here: Vector3, reach_m: float, now_msec: int, pack_hash: int, in_view: Callable = Callable()) -> int:
+# R-CTRL-GATHER-FROM-VIEW: with `origin` (the view's ground point or the feet), the nearest to it within `radius` of it, and still within reach_m of the player.
+func next_pick(world: Dictionary, here: Vector3, reach_m: float, now_msec: int, pack_hash: int, in_view: Callable = Callable(), origin: Variant = null, radius: float = 0.0) -> int:
 	if not enabled or now_msec < _next_msec:
 		return 0
 
@@ -80,7 +81,14 @@ func next_pick(world: Dictionary, here: Vector3, reach_m: float, now_msec: int, 
 			_asked.erase(id)
 
 	var best: int = 0
-	var best_d: float = reach_m + 1.0
+	var from: Vector3 = here
+	var limit: float = reach_m
+
+	if origin is Vector3:
+		from = origin
+		limit = radius
+
+	var best_d: float = limit + 1.0
 
 	for id in world:
 		var row: Dictionary = world[id]
@@ -88,9 +96,9 @@ func next_pick(world: Dictionary, here: Vector3, reach_m: float, now_msec: int, 
 		if int(row["state"]) != 0 or _asked.has(id):
 			continue
 
-		var d: float = here.distance_to(row["pos"])
+		var d: float = from.distance_to(row["pos"])
 
-		if d > reach_m or d >= best_d:
+		if d > limit or d >= best_d or here.distance_to(row["pos"]) > reach_m:
 			continue
 
 		if in_view.is_valid() and not bool(in_view.call(row["pos"])):

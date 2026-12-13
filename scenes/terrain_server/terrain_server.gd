@@ -472,7 +472,6 @@ func _ready() -> void:
 	items.year_mean_at = func(pos): return WeatherScript.year_mean_c(settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m)))), pos.y)   # a cold store: the ground below 2 m holds the year mean (item_system.md D1)
 	items.roof_add = func(roof): return flora.add_roof(roof)
 	items.roof_remove = func(key): flora.remove_roof(key)
-	items.register_roofs()
 
 	for dev_arg in OS.get_cmdline_user_args():   # testing only (rigs and screenshots): --dev-place=name@x,z,yaw[,lit or coals or ash][,firewood or log], repeatable; normal play never passes it
 		if dev_arg.begins_with("--dev-place="):
@@ -751,6 +750,7 @@ func _ready() -> void:
 		return
 
 	items.cut_felled_flora(flora)   # a stump saved before its tree's removal was (a crash between them): the tree stays cut
+	items.register_roofs()   # the saved roofs, ceilings and lean-tos into the cover index: after setup, which loads them (Dave 13 Dec 2026: no shelter, fire or bed in his house after a restart)
 
 	admin = AdminScript.new()
 	admin.load_keys([store_dir + "/admin.json"] if _dedicated else ["res://data/admin.json", store_dir + "/admin.json"])
@@ -977,6 +977,7 @@ func _ready() -> void:
 	animals.goblins.stealable = func(centre, r): return items.stealable_near(centre, r)   # goblins steal one small unlit thing at a time and pile it in their den
 	animals.goblins.take_one = func(id): return items.take_one(id)
 	animals.goblins.hoard_drop = func(number, count, pos, life_s): return items.drop_world_made(number, count, pos, life_s)
+	animals.goblins.hoard_gear = func(number, count, pos, life_s, gear_wear, gear_inst): return items.drop_world_made(number, count, pos, life_s, "", gear_wear, gear_inst)   # gear a goblin took off remains (day 2 on)
 	animals.goblins.gift_drop = func(number, count, pos, by): return items.drop_world_made(number, count, pos, 0.0, by)
 	animals.goblins.item_number = func(id): return items.table.number_of(id)
 	animals.goblins.peer_key = func(peer): return items.key_of(peer)
@@ -996,6 +997,7 @@ func _ready() -> void:
 	animals.wolves.load_dens()   # wolf_dens.json: killed packs' dens resting, and their orphans (wolf_packs_and_pups_design.md)
 	animals.thieves.fires = func(): return animals.wolves.fires.call() if animals.wolves.fires.is_valid() else []
 	animals.drop_loot = func(number, count, pos): items.drop_world_made(number, count, pos)
+	animals.drop_gear = func(number, count, pos, gear_wear, gear_inst): items.drop_world_made(number, count, pos, 0.0, "", gear_wear, gear_inst)
 	animals.raiders.on_raid = npcs.on_raid   # a roving goblin band breaking cover: the camp folk react (server_npcs.on_raid, NPC defence #2336)
 	@warning_ignore("confusable_local_declaration")
 	animals.big_game.hurt_player = func(peer, amount, lethal, cause, from): return items.hurt_player(peer, amount, lethal, cause, 10.0, "", 0.0, from)
@@ -1082,6 +1084,25 @@ func _ready() -> void:
 		animals.report_hit(target, zone, point)   # before the damage: a killing blow still reaches the players near (the flesh sound and the flinch)
 		animals.damage(target, amount, peer, "spear")
 		return {"at": point}
+	# A sword's sweep (server_items._sweep, TODO item 5): each ray as a blow's target_along, each animal struck once; goblin tribe members are not swept.
+	items.sweep_hit = func(peer, origin, ways, reach, amount) -> Array:
+		var seen: Array = items.strike_seen.get(peer, [-1, -1])
+		var struck: Dictionary = {}
+		var points: Array = []
+
+		for way in ways:
+			var target: int = animals.target_along(origin, way, reach, int(seen[0]), int(seen[1]))
+
+			if target == 0 or struck.has(target) or not animals.animals.has(target):
+				continue
+
+			struck[target] = true
+			var point: Vector3 = animals.jab_point(target, origin, way, reach, 0.5, int(seen[0]), int(seen[1])) + animals.moved_since(target, int(seen[0]), int(seen[1]))
+			animals.report_hit(target, animals.hit_zone(target, point), point)
+			animals.damage(target, amount, peer, "spear")
+			points.append(point)
+
+		return points
 	dialogue = DialogueScript.new()
 	dialogue.items = items
 	dialogue.npcs = npcs

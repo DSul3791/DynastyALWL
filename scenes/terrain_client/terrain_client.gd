@@ -2051,6 +2051,7 @@ func _welcome_body(info: Dictionary) -> void:
 	items.lie_on_bed = _lie_on_bed
 	items.on_bed = func(): return not _bed_hold.is_empty()
 	items.sit_on_seat = _sit_on_seat
+	items.on_seat = func(): return not _seat.is_empty()
 	items.notice_event = func(text: String):
 		var cue: String = SlotSoundsScript.net_cue(text)
 
@@ -2091,6 +2092,7 @@ func _welcome_body(info: Dictionary) -> void:
 	items.heart_bpm = func(): return sound.breath.bpm_now
 	items.view_direction = func(): return -camera.global_transform.basis.z
 	items.view_origin = func(): return camera.global_position   # where the reticle's line starts (a log set down onto the log it is on)
+	items.view_ground = _view_ground   # where a held-E gather and auto pickup start (R-CTRL-GATHER-FROM-VIEW)
 	items.crown_landed = func(centre: Vector3, radius: float):
 		if grass != null:
 			grass.flatten(centre, radius)
@@ -6497,8 +6499,19 @@ func _set_stance(wanted: int, toggle: bool = false) -> void:
 		stance.apply_shape(_shape)
 		status_icons.tick(0.0, true)
 
-		if items != null:
-			items.request_stance(stance.stance)   # the server: sitting and lying bring exertion down
+		_ask_stance()
+
+
+# Tells the server the stance (sitting and lying bring exertion down). A strain packet it sent before it read this still carries the old stance:
+# for STANCE_ASK_MS the client keeps its own (_on_stance_from_server), or the seat or bed it just moved onto would stand it up again (Dave 12 Dec 2026).
+const STANCE_ASK_MS := 600
+var _stance_asked_msec: int = -100000
+
+
+func _ask_stance() -> void:
+	if items != null:
+		_stance_asked_msec = Time.get_ticks_msec()
+		items.request_stance(stance.stance)
 
 
 # E on a seat (docs/COMFORT_DESIGN.md 10.3; Dave 5 Nov 2026 "we need a sitting on a chair action", his picture: the body stood inside the chair). The player sits ON it in
@@ -6516,6 +6529,10 @@ var _seat: Dictionary = {}          # while on a seat: {"at": the body position 
 
 
 func _sit_on_seat(seat_pos: Vector3, yaw_deg: float, def: Dictionary) -> void:
+	if def.is_empty():
+		_set_stance(StanceScript.STAND)   # E again while seated: get up in front of the seat (Dave 12 Dec 2026: "stay there until I press E again")
+		return
+
 	if swimming or flying:
 		return
 
@@ -6549,7 +6566,11 @@ func _sit_on_seat(seat_pos: Vector3, yaw_deg: float, def: Dictionary) -> void:
 	body.velocity = Vector3.ZERO
 	body.global_position = at
 	body.rotation.y = atan2(-front.x, -front.z)
+	var was_sitting: bool = stance.stance == StanceScript.SIT
 	_set_stance(StanceScript.SIT)
+
+	if was_sitting:
+		_ask_stance()   # already sitting on the ground: ask again, so the server's walk-off rule waits out this move too
 
 	if stance.stance == StanceScript.SIT:
 		_seat = {"at": at, "front": front, "top": seat_pos.y + float(def.get("seat_m", SEAT_TOP_M))}
@@ -6619,7 +6640,11 @@ func _lie_on_bed(bed_pos: Vector3, yaw_deg: float, def: Dictionary) -> void:
 	var at: Vector3 = Vector3(bed_pos.x, bed_pos.y + float(def.get("lie_top_m", BED_TOP_M)) + half, bed_pos.z)
 	var off: Vector3 = bed_pos + body.global_transform.basis.x * BED_STEP_OFF_M + Vector3(0.0, half + 0.05, 0.0)
 	body.global_position = at
+	var was_lying: bool = stance.stance == StanceScript.LIE
 	_set_stance(StanceScript.LIE)
+
+	if was_lying:
+		_ask_stance()   # already lying or crawling: ask again, so the server's walk-off rule waits out this move too
 
 	if stance.stance == StanceScript.LIE:
 		_bed_hold = {"at": at, "off": off, "yaw": body.rotation.y}
@@ -6679,6 +6704,9 @@ func _check_sleep_hold() -> void:
 
 
 func _on_stance_from_server(confirmed: int) -> void:
+	if confirmed != stance.stance and Time.get_ticks_msec() - _stance_asked_msec < STANCE_ASK_MS and items != null and not items.body_out():
+		return   # sent before the server read our own ask (_ask_stance); a refusal comes again with the next strain packet
+
 	if confirmed != stance.stance and stance.set_stance(confirmed):
 		stance.apply_shape(_shape)
 		status_icons.tick(0.0, true)
@@ -7076,6 +7104,26 @@ func _climb_ladder(delta: float, strain_cap: float) -> bool:
 	_follow_sea()
 	_update_underwater()
 	return true
+
+
+# Where the centre of the view meets the ground (a walkable face: terrain or a floor, not a plant or a wall) no more than VIEW_GROUND_M from the
+# eyes, or null when the player is not looking at the ground that close (R-CTRL-GATHER-FROM-VIEW, Dave 12 Dec 2026: "the range from my eyes to the
+# ground should be no more than 4m otherwise its general pickup").
+const VIEW_GROUND_M := 4.0
+
+func _view_ground() -> Variant:
+	if camera == null or body == null:
+		return null
+
+	var from: Vector3 = camera.global_position   # the eye node (third person moves only view_cam)
+	var query := PhysicsRayQueryParameters3D.create(from, from - camera.global_transform.basis.z * VIEW_GROUND_M)   # the ray's length is the 4 m limit
+	query.exclude = [body.get_rid()]
+	var hit: Dictionary = camera.get_world_3d().direct_space_state.intersect_ray(query)
+
+	if hit.is_empty() or (hit["collider"] as Object).has_meta("species_ids") or (hit["normal"] as Vector3).y < 0.5:
+		return null
+
+	return hit["position"]   # nothing within 4 m: null above, general pickup from the feet
 
 
 # A pulled cart never breaks away (Dave 12 Dec 2026, R-HAUL-NO-BREAKAWAY): the handle holds the puller within its reach of the cart (the

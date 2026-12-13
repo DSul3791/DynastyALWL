@@ -116,10 +116,31 @@ def unreached(r):
     for iid, it in sorted(r.all.items()):
         if it.get("retired") or it.get("future") or r.has(iid):
             continue
-        if r.piece_removed(iid):
-            continue
+        if r.piece_removed(iid) or piece_only_by(r, iid, "retired"):
+            continue   # a piece only retired blueprints built (the old Log piles, Log shelf, Log trough): ones already built stay, no new ones
+        if piece_only_by(r, iid, "locked"):
+            continue   # a piece only locked blueprints build: planned, listed in section 2b
         out.append((iid, it.get("name", ""), "; ".join(r.blocked(iid))))
     return out
+
+
+def piece_only_by(r, iid, flag):
+    """True when iid is a placed piece (or its kit) with no recipe, and every blueprint that builds it carries `flag` ("retired", or "locked"
+    but not retired)."""
+    if any(rec.get("gives", [""])[0] == iid for rec in r.recipes.values()):
+        return False
+    kinds = [k for k, d in r.structures.items() if iid in (d.get("item"), d.get("kit"))]
+    rows = [b for b in r.blueprints_all.values() if b.get("structure") in kinds]
+    if not rows:
+        return False
+    if flag == "retired":
+        return all(b.get("retired") for b in rows)
+    return all(b.get("locked") and not b.get("retired") for b in rows)
+
+
+def planned(r):
+    return [(iid, it.get("name", "")) for iid, it in sorted(r.all.items())
+            if not it.get("retired") and not it.get("future") and not r.has(iid) and not r.piece_removed(iid) and piece_only_by(r, iid, "locked")]
 
 
 def dead_rows(r):
@@ -295,7 +316,7 @@ def eaten(r):
 
 
 def unused(r):
-    used = consumers(r) | set(CODE_USES) | eaten(r)
+    used = consumers(r) | set(CODE_USES) | eaten(r) | kept_alive(r)
     notes = er.read("item_uses.json").get("uses", {})
     out = []
     for iid, it in sorted(r.all.items()):
@@ -309,6 +330,14 @@ def unused(r):
         if kind is None and iid in r.gathered and r.gathered[iid].get("kind") not in ("material",):
             continue
         out.append((iid, it.get("name", ""), notes.get(iid, "")))
+    return out
+
+
+def kept_alive(r):
+    """Live animals and their young: set down into a coop or cage, or killed by Use (coops.json live and broods, items.json live_of)."""
+    out = {iid for lst in r.coops.get("live", {}).values() for iid in lst}
+    out |= {iid for b in r.coops.get("broods", {}).values() for iid in b.values()}
+    out |= {iid for iid, it in r.all.items() if it.get("live_of") or it.get("kill_to")}
     return out
 
 
@@ -462,6 +491,9 @@ def main(argv):
     p("\n## 2 Unreached live items")
     for iid, name, why in sec["unreached"]:
         p("- `%s` %s: %s" % (iid, name, why))
+    p("\n## 2b Planned pieces (only locked blueprints build them; not gaps)")
+    for iid, name in planned(r):
+        p("- `%s` %s" % (iid, name))
     p("\n## 3 Dead active rows")
     for kind, rid, name, why in sec["dead"]:
         p("- %s %s %s: lacks %s" % (kind, rid, name, why))
