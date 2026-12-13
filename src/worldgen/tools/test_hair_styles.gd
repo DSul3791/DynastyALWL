@@ -315,12 +315,12 @@ func _init() -> void:
 		g["hair"] = Color(0.7, 0.55, 0.25)
 		body.set_proportions(g)
 		var grey: Array = Body.grey_hair(painted)
-		_check(mat != null and mat.albedo_texture is ImageTexture and mat.albedo_texture == grey[0] and float(grey[1]) > 0.02 and float(grey[1]) < 0.6 and mat.albedo_color.r > 1.5,
+		_check(mat != null and mat.albedo_texture is ImageTexture and mat.albedo_texture == grey[0] and float(grey[1]) > 0.002 and float(grey[1]) < 0.3 and mat.albedo_color.r > 1.5,
 				"%s: a fair hair colour tints the grey copy (mean grey %.3f, tint %s)" % [model, float(grey[1]), str(mat.albedo_color if mat != null else Color())])
 		# Every creator hair colour is reached: the tint times the grey copy's mean, multiplied in linear light as the shader does, gives the chosen colour.
 		for c in Logic.HAIRS:
 			var t: Color = Body.hair_tint(c, float(grey[1]))
-			var mean_lin: float = Color(float(grey[1]), float(grey[1]), float(grey[1])).srgb_to_linear().r
+			var mean_lin: float = float(grey[1])   # linear light
 			var shown: Color = Color(t.srgb_to_linear().r * mean_lin, t.srgb_to_linear().g * mean_lin, t.srgb_to_linear().b * mean_lin).linear_to_srgb()
 			_check(absf(shown.r - c.r) < 0.01 and absf(shown.g - c.g) < 0.01 and absf(shown.b - c.b) < 0.01, "%s: hair colour %s is reached (tint %s shows %s)" % [model, c, t, shown])
 		g["hair"] = Body.DEFAULT_HAIR

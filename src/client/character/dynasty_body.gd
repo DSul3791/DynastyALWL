@@ -1448,18 +1448,18 @@ func _spare_untinted(material: BaseMaterial3D) -> void:
 const DEFAULT_HAIR := Color(0.25, 0.16, 0.09)      # body_generator.gd make_genome's default hair: it leaves the painted texture as it is
 const HAIR_ROUGHNESS := 0.9                        # hair scatters light: matte, a soft sheen at most
 const HAIR_SPECULAR := 0.2
-const HAIR_TINT_MAX := 128.0                      # in linear light: the painted hair averages about 0.10 grey, and the creator's palest hair (0.85, 0.82, 0.75) needs about 67 on red
+const HAIR_TINT_MAX := 128.0                      # in linear light: the painted hair averages about 0.012 linear grey, and the creator's palest hair (0.85, 0.82, 0.75) needs about 60 on red
 
 
-# The albedo_color that draws a grey texture of mean `mean_grey` (sRGB) at `colour` on average. The ratio is taken in linear light, where the
+# The albedo_color that draws a grey texture of mean `mean_grey` (linear light) at `colour` on average. The ratio is taken in linear light, where the
 # shader multiplies, and handed back sRGB-encoded, as albedo_color is read (source_color).
 static func hair_tint(colour: Color, mean_grey: float) -> Color:
 	var c: Color = colour.srgb_to_linear()
-	var m: float = maxf(Color(mean_grey, mean_grey, mean_grey).srgb_to_linear().r, 0.0001)
+	var m: float = maxf(mean_grey, 0.0001)
 	return Color(clampf(c.r / m, 0.01, HAIR_TINT_MAX), clampf(c.g / m, 0.01, HAIR_TINT_MAX), clampf(c.b / m, 0.01, HAIR_TINT_MAX)).linear_to_srgb()
 
 
-# The grey copy of a painted hair texture (luminance and alpha) and its mean grey over the drawn strands: [ImageTexture, mean], made once per
+# The grey copy of a painted hair texture (luminance and alpha) and its mean grey over the drawn strands, in linear light as the shader averages: [ImageTexture, mean], made once per
 # texture and shared by every body. [null, 0.0] when the texture cannot be read; the hair then stays as painted.
 static var _grey_hair: Dictionary = {}
 
@@ -1476,7 +1476,8 @@ static func grey_hair(painted: Texture2D) -> Array:
 			img.decompress()
 
 		img.clear_mipmaps()
-		img.convert(Image.FORMAT_LA8)
+		img.convert(Image.FORMAT_LA8)   # the grey: luminance, alpha kept
+		img.convert(Image.FORMAT_RGBA8)   # drawn as RGBA8, which the sampler reads as sRGB like the painted texture
 		var step: int = maxi(1, img.get_width() >> 7)   # about 128 x 128 samples: the mean, at a few ms once per texture
 		var sum: float = 0.0
 		var weight: float = 0.0
@@ -1484,7 +1485,7 @@ static func grey_hair(painted: Texture2D) -> Array:
 		for y in range(0, img.get_height(), step):
 			for x in range(0, img.get_width(), step):
 				var px: Color = img.get_pixel(x, y)
-				sum += px.r * px.a
+				sum += Color(px.r, px.r, px.r).srgb_to_linear().r * px.a
 				weight += px.a
 
 		if weight > 0.0:
