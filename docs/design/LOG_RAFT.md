@@ -182,7 +182,13 @@ The raft speed comes from the wind only. The calculation has 3 steps, in Dave's 
 - The captain turns the tiller with A and D. **[A-9]**
 - The captain can always turn the raft, also past 45° off downwind. Past 45° the raft only slows down. **[A-9]**
 - The turn rate depends on speed, because a rudder needs water flow. At top speed it turns at 12°/s. At zero speed it turns at 2°/s (the captain sculls with the rudder). **[A-9]**
-- W sets the sail. S furls the sail. A furled sail gives zero speed. **[A-10]**
+- Sail setting **[DAVE]** (13 Dec 2026: "you press w to increase the speed to this vessels maximum and this unfurals that sail. the sail is wrapped up tight when the speed is set to zero."):
+  - The sail setting has 4 steps: 0, 1/3, 2/3 and full. **[A-10]**
+  - Each press of W raises the setting one step, up to full (the vessel maximum). The sail unfurls more at each step. **[DAVE]**
+  - Each press of S lowers the setting one step. **[A-10]**
+  - At 0 the sail is wrapped up tight on the yard. The raft gets no drive from the wind. **[DAVE]**
+  - Speed = setting × the wind speed result of section 5.1. **[A-10]**
+  - The model shows each step: the sail drops from the yard by one third at each step. **[A-10]**
 - The yard turns by itself to face the wind (look only). **[A-11]**
 
 ### 5.3 Mount as captain [DAVE]
@@ -291,7 +297,7 @@ The raft speed comes from the wind only. The calculation has 3 steps, in Dave's 
   1. `hull`: hull logs, rails, posts, lashings, deck, mast, chocks, stern posts, cross beam, rope coil.
   2. `rudder_tiller`: rudder blade, rudder stock and tiller. Pivot at the rudder stock axis.
   3. `yard`: yard and parrel. Pivot at the mast centre line.
-  4. `sail`: sail only, with about 10 x 8 vertices across its face so a shader can make it fill and flap. Plus a furled sail mesh (a rolled bundle along the yard).
+  4. `sail`: sail only, with about 10 x 8 vertices across its face so a shader can make it fill and flap. Plus a furled sail mesh (a rolled bundle along the yard). The game shows the 1/3 and 2/3 steps by scaling the sail down from the yard and showing a partly rolled bundle. **[A-10]**
 - Rigging ropes: simple thin tubes or a game-drawn line, not baked into the hull, so they follow the yard. **[A-31]**
 - **Triangle budget** (the GTX 1050 Low tier must work):
   - hull: 18,000 triangles at most.
@@ -325,7 +331,7 @@ The raft speed comes from the wind only. The calculation has 3 steps, in Dave's 
 | A-7 | Speed cap 3.2 m/s (walk speed) in very strong wind. |
 | A-8 | About 10 s to change speed. |
 | A-9 | A and D turn the tiller. Turn rate 2°/s at rest to 12°/s at top speed. Turning past 45° is allowed. |
-| A-10 | W sets the sail, S furls it. |
+| A-10 | Sail setting in 4 steps (0, 1/3, 2/3, full). W raises and S lowers one step. Speed = setting × wind result. The sail drops one third for each step. |
 | A-11 | The yard turns to the wind by itself, look only. |
 | A-12 | The captain cannot use tools while at the tiller. |
 | A-13 | Raft camera: third person, behind and above, mouse orbits. |
