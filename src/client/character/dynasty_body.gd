@@ -130,6 +130,7 @@ var hand_mount_l: Marker3D
 var head_mount: Marker3D
 var hair: BoneAttachment3D                    # the worn hair style (hair_models.gd) on the head bone, or null with no hair
 var _hair_id: String = HairModels.NONE
+var _hair_hidden: bool = false               # headwear is worn (worn_look.gd hide_hair): the hair is not drawn
 var _hair_material: BaseMaterial3D
 var _hair_painted: Texture2D                     # the style's own painted texture, kept while a grey copy is drawn
 var _log: MeshInstance3D
@@ -1296,6 +1297,14 @@ func _process(_delta: float) -> void:
 		set_process(false)
 
 
+# worn_look.gd attach: headwear is worn, so the hair style is not drawn under it (QA #134, 13 Dec 2026: "hair clipping through hat").
+func hide_hair(on: bool) -> void:
+	_hair_hidden = on
+
+	if hair != null:
+		hair.visible = not on
+
+
 var _covered: Array = []      # the cover groups (dynasty_shapes.gd COVERS) whose skin sits in under worn clothes
 
 
@@ -1527,6 +1536,7 @@ func _set_hair(g: Dictionary) -> void:
 			var style: Node3D = packed.instantiate()
 			style.transform = rest.affine_inverse() * Transform3D(Basis.from_scale(Vector3.ONE * 100.0), Vector3.ZERO) * BodyModels.hair_fit(model)
 			hair.add_child(style)
+			hair.visible = not _hair_hidden
 
 			for mesh in style.find_children("*", "MeshInstance3D", true, false):
 				(mesh as MeshInstance3D).layers |= 1 << 19      # no ground decals, as the body
