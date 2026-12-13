@@ -85,6 +85,13 @@ func _init() -> void:
 	check(absf(taken(Vector3(-3.0, 10.0, 0.0)) - HIT * (1.0 - block)) < 0.01, "turned, it guards the new front")
 	facing = 0.0
 
+	# TODO 12: a raised shield walks, so at a running pace the server reads no shield (speed_watch.gd walking()).
+	for k in range(6):
+		items._speed_watch.note(1, Vector3(1.8 * k, 10.0, 0.0), 100000 + k * 200)   # 9 m/s
+	check(absf(taken(front) - HIT) < 0.01, "running with the shield flag up stops nothing")
+	items._speed_watch.forget(1)
+	check(absf(taken(front) - HIT * (1.0 - block)) < 0.01, "at a walk again it guards")
+
 	# 2. Not guarded.
 	check(absf(taken(Vector3(-sin(deg_to_rad(70.0)) * 3.0, 10.0, -cos(deg_to_rad(70.0)) * 3.0)) - HIT) < 0.01, "70 degrees off the front is not")
 	check(absf(taken(Vector3(3.0, 10.0, 0.0)) - HIT) < 0.01, "nor the side")
