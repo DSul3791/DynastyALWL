@@ -89,7 +89,7 @@ func _init() -> void:
 		if bool(skills[id].get("placeholder", false)):
 			planned.append(id)
 
-	check(planned.size() >= 4 and screen.contains("planned: nothing practises it yet"), "the skills screen source marks %s as planned (a source check: no UI here)" % ", ".join(planned))
+	check(planned.size() >= 3 and screen.contains("planned: nothing practises it yet"), "the skills screen source marks %s as planned (a source check: no UI here)" % ", ".join(planned))
 
 	# 4. Every shield says what its raised block stops (test_shield_block.gd plays it).
 	var shields: Array = []

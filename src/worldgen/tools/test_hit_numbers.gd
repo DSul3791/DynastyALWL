@@ -117,10 +117,9 @@ func _init() -> void:
 	check(float(records.get("spear", {}).get("p", 0.0)) > 0.0, "a spear blow that lands trains Spear")
 	check(ItemsScript._blow_action("steel_rapier", items.table.entry("steel_rapier")) == "strike_rapier" and ItemsScript._blow_action("iron_sword", items.table.entry("iron_sword")) == "strike_sword"
 		and ItemsScript._blow_action("stone_axe", items.table.entry("stone_axe")) == "strike_fighting" and ItemsScript._blow_action("stone_knife", items.table.entry("stone_knife")) == "strike_knife", "each weapon trains its skill")
-	# A landed rapier blow also trains the Strike move (TODO item 5): from Rapier 15 into Strike itself.
-	items.admin_set_skill(1, (items._skills_cfg["skills"] as Dictionary).keys().find("rapier"), 15)
+	# A landed rapier blow also trains the Strike move (TODO item 5), open from 1 like every non-magic skill (R-SKILLS-OPEN).
 	items._last_practice.clear()
-	check(str(ItemsScript.TECHNIQUE_OF.get("strike_rapier", "")) == "rapier_strike_move" and items.practice(1, "rapier_strike_move") > 0.0 and records.has("strike"), "a rapier blow trains the Strike move once Rapier is 15 (%s)" % str(records.keys()))
+	check(str(ItemsScript.TECHNIQUE_OF.get("strike_rapier", "")) == "rapier_strike_move" and items.practice(1, "rapier_strike_move") > 0.0 and records.has("strike"), "a rapier blow trains the Strike move (%s)" % str(records.keys()))
 	records.erase("hand_to_hand")
 	records.erase("spear")
 	records.erase("fighting")
