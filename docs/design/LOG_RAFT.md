@@ -1,6 +1,6 @@
 # Log raft: design
 
-Status: **DRAFT for Dave's review. Do not build until Dave approves.**
+Status: **DRAFT for Dave's review. Dave's answers of 13 Dec 2026 are in. Do not build until Dave approves.**
 Category: [Seafaring](categories/SEAFARING.md). Written 13 Dec 2026 in ASD-STE100 Simplified Technical English (Dave, 11 Dec 2026).
 
 Marks used in this document:
@@ -204,8 +204,10 @@ The raft speed comes from the wind only. The calculation has 3 steps, in Dave's 
 - A short notice shows: "Anchor down." or "Anchor up." **[A-33]**
 
 ### 5.5 Without a captain
-- With no captain, the sail furls and the raft stops, as the Ark raft stops. **[A-15]**
-- The raft stays where it stops. It does not drift. **[A-15]**
+- Dave, 13 Dec 2026: "if the anchor is up it will drift." **[DAVE]**
+- With no captain and the anchor up, the sail furls. The raft drifts straight downwind. **[A-15]**
+- Drift speed = `wind_mps × 0.05` (wind 6 m/s gives 0.3 m/s). Waves and rocks act on a drifting raft as on a sailed raft. **[A-15]**
+- With the anchor down, the raft does not drift.
 
 ### 5.6 Players and things on the deck (Ark behaviour) [DAVE]
 - Players walk on the deck while the raft moves. They move with the raft. They do not slide.
@@ -328,7 +330,7 @@ The raft speed comes from the wind only. The calculation has 3 steps, in Dave's 
 | A-12 | The captain cannot use tools while at the tiller. |
 | A-13 | Raft camera: third person, behind and above, mouse orbits. |
 | A-14 | One captain at a time. Disconnect or 1 health releases the tiller. |
-| A-15 | No captain: the sail furls, the raft stops and does not drift (Ark raft behaviour). |
+| A-15 | No captain, anchor up: the sail furls and the raft drifts straight downwind at wind × 0.05 (Dave: it drifts; the speed is this thread's pick). |
 | A-16 | A swimmer climbs on with E or a jump at the raft side. |
 | A-17 | Dropped items stay on the deck and move with it. |
 | A-18 | Wall pieces snap to the deck edge every 2 m. |
@@ -350,9 +352,7 @@ The raft speed comes from the wind only. The calculation has 3 steps, in Dave's 
 
 ## 12. Open questions for Dave
 
-Answered 13 Dec 2026: upwind (no; the sail works to 45° off downwind), anchor (X), size (image proportions, smallest scale that fits), recipe (approved; a crafted item placed on the water, anchor down).
-
-1. **Drift.** With no captain and the anchor up, the raft stops (Ark). Do you prefer a slow drift with the wind?
+All questions answered 13 Dec 2026: upwind (no; the sail works to 45° off downwind), anchor (X), size (image proportions, smallest scale that fits), recipe (approved; a crafted item placed on the water, anchor down), drift (anchor up: it drifts).
 
 ## 13. After approval
 
