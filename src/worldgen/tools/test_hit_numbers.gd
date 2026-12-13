@@ -169,6 +169,9 @@ func _init() -> void:
 	items._block_since[1] = Time.get_ticks_msec() - ItemsScript.PARRY_WINDOW_MS - 50
 	front = items._parry_share(1, Vector3(10.0, 0.0, 12.0))
 	check(front < 1.0 and front >= ItemsScript.PARRY_SHARE - 0.001, "a block held since before the window blocks, never parries (%.2f)" % front)
+	items.report_held(1, rapier, 0, 0)
+	items.report_held(1, rapier, 0, ItemsScript.HAND_SHIELD_UP)   # raised again inside PARRY_REARM_MS of the last window: no new window
+	check(items._parry_share(1, Vector3(10.0, 0.0, 12.0)) < 1.0, "tapping the block cannot reopen the parry window inside PARRY_REARM_MS")
 	check(items._parry_share(1, Vector3(10.0, 0.0, 8.0)) == 0.0, "a blow from behind is not parried")
 	items.report_held(1, rapier, 0, 0)
 	check(items._parry_share(1, Vector3(10.0, 0.0, 12.0)) == 0.0, "no block or parry without the block raised")

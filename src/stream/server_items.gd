@@ -1125,8 +1125,8 @@ func report_held(peer: int, number: int, left: int = 0, flags: int = 0) -> void:
 	_held[peer] = maxi(number, 0)
 	_held_left[peer] = maxi(left, 0)
 
-	if (flags & HAND_SHIELD_UP) != 0 and (hand_flags(peer) & HAND_SHIELD_UP) == 0:
-		_block_since[peer] = Time.get_ticks_msec()   # a block just raised: a blow landing inside PARRY_WINDOW_MS may be parried (_parry_share)
+	if (flags & HAND_SHIELD_UP) != 0 and (hand_flags(peer) & HAND_SHIELD_UP) == 0 and Time.get_ticks_msec() - int(_block_since.get(peer, -100000)) >= PARRY_REARM_MS:
+		_block_since[peer] = Time.get_ticks_msec()   # a block just raised: a blow landing inside PARRY_WINDOW_MS may be parried (_parry_share); tapping cannot re-arm it faster
 
 	_hand_flags[peer] = flags & 15
 
@@ -4584,6 +4584,7 @@ const PARRY_SHARE := 0.4
 const PARRY_MAX := 0.8
 const PARRY_WINDOW_MS := 350   # includes the client's report of the raised block (one network trip and up to held_item.gd HAND_REPORT_S)
 const PARRY_CHANCE := 0.5
+const PARRY_REARM_MS := 1000   # a new parry window opens at most this often: tapping the block cannot keep one open
 const PARRY_CHANCE_MAX := 0.9
 var _block_since: Dictionary = {}   # peer -> server ms its block was last raised (report_held)
 
