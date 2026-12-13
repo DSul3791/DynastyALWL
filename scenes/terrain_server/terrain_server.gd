@@ -472,7 +472,6 @@ func _ready() -> void:
 	items.year_mean_at = func(pos): return WeatherScript.year_mean_c(settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m)))), pos.y)   # a cold store: the ground below 2 m holds the year mean (item_system.md D1)
 	items.roof_add = func(roof): return flora.add_roof(roof)
 	items.roof_remove = func(key): flora.remove_roof(key)
-	items.register_roofs()
 
 	for dev_arg in OS.get_cmdline_user_args():   # testing only (rigs and screenshots): --dev-place=name@x,z,yaw[,lit or coals or ash][,firewood or log], repeatable; normal play never passes it
 		if dev_arg.begins_with("--dev-place="):
@@ -751,6 +750,7 @@ func _ready() -> void:
 		return
 
 	items.cut_felled_flora(flora)   # a stump saved before its tree's removal was (a crash between them): the tree stays cut
+	items.register_roofs()   # the saved roofs, ceilings and lean-tos into the cover index: after setup, which loads them (Dave 13 Dec 2026: no shelter, fire or bed in his house after a restart)
 
 	admin = AdminScript.new()
 	admin.load_keys([store_dir + "/admin.json"] if _dedicated else ["res://data/admin.json", store_dir + "/admin.json"])
