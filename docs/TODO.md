@@ -30,7 +30,7 @@ Each system has a short status from a gap check on dev `71bf5fc0` (13 Dec 2026).
 | Food and cooking | Hunger and thirst, food effects, spoilage, cold store, 154 food rows at 12 stations. | None found. |
 | Trees | Fell with aim, whole-trunk logging axe, log runs and racks, saws, sawmill, planting and regrowth. | None found. |
 | Hunting and trapping | Bow, spears, tracking signs, carcasses, stick trap live catch, pit and big-game traps. | None found. |
-| Farming | Till grid to 100 x 100, seeds, water, compost x1.2, big yields, perennial bushes, coops, rabbit breeding. Winter frost kills seedlings. | Compost bin, Cold frame and Trellis (peas) work since 13 Dec 2026. Scarecrow: W8. |
+| Farming | Till grid to 100 x 100, seeds, water, compost x1.2, big yields, perennial bushes, coops, rabbit breeding. Winter frost kills seedlings. | Compost bin, Cold frame and Trellis (peas) work since 13 Dec 2026. The Scarecrow stays decoration (coordinator, 13 Dec 2026). |
 | Travel | Walk, run, swim, sleighs, carts, one tame horse or donkey hitched and led, bridges, roads. | No riding: W5. |
 | Fishing | Rod, trap and net tiers, river nets hauled by hand. | Boats and lobster pots wait on Dave (Seafaring page). |
 | Clothing | Fibre, hide, leather, fur, wool and linen sets; warmth by layers. | None left (a tame Sheep is shorn since 13 Dec 2026). |
@@ -40,8 +40,6 @@ Gap items, highest playability gain first:
 
 W5. **Riding.** A tame horse or donkey can be led and hitched. It cannot be ridden. Riding is only in the working-life vision ([WORKING_LIFE_VISION.md](design/WORKING_LIFE_VISION.md)), which is not approved for building. **Dave only**.
 W6. **Hot ground.** Heat only makes warm clothes tiring (overheat adds effort). Hot ground (desert, cactus) has no other effect on the body. No approved design asks for more. **Dave only**.
-W8. **Scarecrow does nothing.** It is buildable, but no animal eats crops, so it has no job. Proposal: none that adds a pest; a pest would make farming harder (R-CORE-NO-GATEKEEPING). Options: leave it as decoration, or retire it (R-ITEM-PURPOSE). **Decision**.
-W9. **Warehouse desk does nothing.** It is buildable ("keeps the account of the crates in a warehouse"), but no code uses it. Options: a desk that lists the chests within 10 m and what they hold, or retire it (R-ITEM-PURPOSE). **Decision**.
 W10. **Stingy wild flour.** Wild grain flour and Suet cake take 3 Seed bundles each. progression_check (section 9) finds Seed bundles only 1 at a time; the code hands them out (encyclopedia_reach). Proposal: find that source and make it give 3, so one find makes one craft (R-CORE-NO-GATEKEEPING). **Decision**.
 
 ## Other work, in priority order

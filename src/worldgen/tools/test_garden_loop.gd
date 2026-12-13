@@ -302,8 +302,10 @@ func seeds_part() -> void:
 	days(int(crops()["peas"]["grow_days"]) + 1)
 	var peas_yield: int = int(crops()["peas"]["yields"][0][1])
 	var peas_before: int = count("peas")
+	items.report_position(1, plain_pos + Vector3(0.5, 0.0, 0.0))   # harvest() reaches DIG_REACH_M
 	check(items.harvest(1, items.inventory_of(1), plain_bed) and count("peas") - peas_before == peas_yield, "peas with no Trellis give %d (%d)" % [peas_yield, count("peas") - peas_before])
 	peas_before = count("peas")
+	items.report_position(1, climb_pos + Vector3(0.5, 0.0, 0.0))
 	check(items.harvest(1, items.inventory_of(1), climb_bed) and count("peas") - peas_before == roundi(peas_yield * 1.5), "peas beside a Trellis give half again (%d)" % (count("peas") - peas_before))
 
 
