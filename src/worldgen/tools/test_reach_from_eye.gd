@@ -58,6 +58,8 @@ func _init() -> void:
 	check(Interact.body_distance(under, high) > Interact.server_reach_m(), "the upper panel's middle is past the server's reach (%.2f m)" % Interact.body_distance(under, high))
 	check(absf(near_pt.y - 14.4) < 0.01 and absf(near_pt.z - 1.0) < 0.01, "its nearest part is the low edge (%s)" % str(near_pt))
 	check(Interact.body_distance(under, near_pt) <= ViewScript.PIECE_REACH_M, "so it is in reach from the floor (%.2f m)" % Interact.body_distance(under, near_pt))
+	var turned: Vector3 = PlacementRules.roof_panel_closest(cfg["roof_section"], high, 90.0, Vector3(21.5, 11.6, 3.0))   # yaw 90: rising toward -X; a player off to the side
+	check(turned.distance_to(Vector3(21.0, 14.4, 1.0)) < 0.01, "turned 90: the nearest part is the low corner on the player's side (%s)" % str(turned))
 	view._player_position = func(): return under
 	view._world.clear()
 	view._world[2] = {"node": null, "number": 0, "count": 1, "pos": high, "state": 24, "yaw": 0.0, "light": null}
