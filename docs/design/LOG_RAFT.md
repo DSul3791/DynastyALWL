@@ -210,7 +210,7 @@ The raft speed comes from the wind only. The calculation has 3 steps, in Dave's 
 - With the anchor down, the raft holds its place and its heading. It still rides up and down and rocks with the waves.
 - X again lifts the anchor. The sail setting stays at 0. The captain presses W to set the sail again. **[A-33]**
 - A newly placed raft has its anchor down, so it does not float off. **[DAVE]**
-- Any player on the deck can press X, not only the captain. **[A-33]** Build step 1: only the captain can press X. Other players get X with riders (step 2).
+- Any player on the deck can press X, not only the captain. **[A-33]** (Built in step 2.)
 - With the anchor down, the sail drives nothing. Steering also does nothing. **[A-33]**
 - A short notice shows: "Anchor down." or "Anchor up." **[A-33]**
 
@@ -236,6 +236,15 @@ The raft speed comes from the wind only. The calculation has 3 steps, in Dave's 
 - R-BUILD-PLACE-FREE applies: no count limit. The raft is a permanent thing for the 10 m clan rule. **[A-20]**
 - A campfire on the deck burns normally. It does not set the deck on fire. **[A-21]**
 
+Build step 2 notes (13 Dec 2026, thread's picks):
+- The deck is a floor (structures.json `piece_kind` "floor", `top_m` 0.36). Stations, furniture and campfires snap to the deck top, as on a foundation. The ground under the deck does not count (no "too wet" refusal on a deck).
+- Placed things and fires on the deck move and turn with the raft. Players on the deck are carried by their own client each frame.
+- The raft cannot be taken down while something stands on its deck ("Take down what stands on it first.").
+- Shortcut: loose items dropped on the deck do not ride yet.
+- Wear: `building_wear.json` skips `piece_kind` "floor", so the raft leaves the plain wear ladder. Step 3 (#2562) reads its own HP (kind_tiers, 400) before that skip, so it still takes damage.
+- Side effect, accepted: the deck edges are anchors like a ceiling's (railings, pillars and roof pieces can snap to them).
+- New riders are looked for once a second while it moves; what rode last step rides on in between.
+
 ### 5.8 Waves
 - The raft floats on the water surface. It rocks with the waves from `weather.gd wave_size`: a slow roll and pitch, at most 4° in a full storm. **[A-22]**
 - Players on deck do not fall off from waves. **[A-22]**
@@ -253,7 +262,7 @@ The raft speed comes from the wind only. The calculation has 3 steps, in Dave's 
 - **Wear**: the raft wears like an unroofed building piece. **[A-27]**
 - **Repair**: the hammer in Repair mode repairs the raft, as for building pieces.
 - **At 0 hit points**: the raft breaks apart. The players fall into the water and swim (R-CORE-NO-DEATH: nobody dies from this). Half the raft materials float as rubble (`rubble_share 0.5`). Things on the deck keep their contents in a floating bundle at the spot. **[A-28]**
-- Built (step 3): loose things do not float in this game, so the rubble washes up on the nearest dry shore (`server_rafts.gd` `break_up`). A raft worn to 0 breaks apart the same way. The deck bundle waits for step 2 (riders and deck things).
+- Built (step 3): loose things do not float in this game, so the rubble washes up on the nearest dry shore (`server_rafts.gd` `break_up`). A raft worn to 0 breaks apart the same way. What stood on the deck is wrecked with it, and what it held (a chest, a fire's pot and wood) washes up whole beside the rubble.
 
 ### 5.11 How to make it [DAVE]
 - Dave, 13 Dec 2026: "recipe looks fine. creates a raft object that you have to place on the water. when you place it the anchor is down so it doesnt float off."
