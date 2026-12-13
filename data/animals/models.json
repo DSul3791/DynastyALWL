@@ -3091,7 +3091,7 @@
 			"bounds": "mesh"
 		},
 		"gold_dragon": {
-			"ground_m": 0.0,
+			"ground_m": -0.962,
 			"scene": "res://assets/creatures/gold_dragon/gold_dragon.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3100,10 +3100,11 @@
 			"stride_m": 3.0,
 			"length_m": 30.0,
 			"clips": {"0": "Idle_Alive", "3": "Alert", "10": "Roar", "12": "Idle_Alive", "15": "Fly", "17": "Fly", "19": "Lie_Down", "walk": "Walk_Alive", "run": "Run_Alive", "die": "Dead", "talk": "Talk", "scold": "Scold"},
-			"note": "Gold dragon: the standing model is Meshy's quadruped rig (bones renamed; Idle_Alive, Alert, Roar, Lie_Down, Walk_Alive, Run_Alive, Fly, Dead, Talk, Scold); in the air it flaps on the rig's Fly clip (no air_scene, Dave 11 Dec 2026). Clip names checked against READY.md 6 Dec 2026."
+			"note": "Gold dragon: the standing model is Meshy's quadruped rig (bones renamed; Idle_Alive, Alert, Roar, Lie_Down, Walk_Alive, Run_Alive, Fly, Dead, Talk, Scold); in the air it flaps on the rig's Fly clip (no air_scene, Dave 11 Dec 2026). Clip names checked against READY.md 6 Dec 2026.",
+			"ground_clips": {"Alert": 0.478, "Lie_Down": 0.438}
 		},
 		"silver_dragon": {
-			"ground_m": 0.0,
+			"ground_m": -0.802,
 			"scene": "res://assets/creatures/silver_dragon/silver_dragon.glb",
 			"scale": 1.0,
 			"yaw_deg": 180,
@@ -3112,7 +3113,8 @@
 			"stride_m": 3.0,
 			"length_m": 25.0,
 			"clips": {"0": "Idle_Alive", "3": "Alert", "10": "Roar", "12": "Idle_Alive", "15": "Fly", "17": "Fly", "19": "Lie_Down", "walk": "Walk_Alive", "run": "Run_Alive", "die": "Dead", "talk": "Talk", "scold": "Scold"},
-			"note": "Silver dragon: the standing model is Meshy's quadruped rig (bones renamed; Idle_Alive, Alert, Roar, Lie_Down, Walk_Alive, Run_Alive, Fly, Dead, Talk, Scold); in the air it flaps on the rig's Fly clip (no air_scene, Dave 11 Dec 2026). Clip names checked against READY.md 6 Dec 2026."
+			"note": "Silver dragon: the standing model is Meshy's quadruped rig (bones renamed; Idle_Alive, Alert, Roar, Lie_Down, Walk_Alive, Run_Alive, Fly, Dead, Talk, Scold); in the air it flaps on the rig's Fly clip (no air_scene, Dave 11 Dec 2026). Clip names checked against READY.md 6 Dec 2026.",
+			"ground_clips": {"Alert": 0.398, "Lie_Down": 0.365}
 		},
 		"megaparrot": {
 			"ground_m": 0.0,
