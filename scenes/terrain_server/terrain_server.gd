@@ -468,8 +468,8 @@ func _ready() -> void:
 	items.rain_now = func(): return float(weather.get("rain", 0.0))
 	items.cover_at = _cover_at
 	items.cave_air = func(pos): return _cave_air(pos)   # depth in from the mouth and the day swing, for the cave air blend (docs/design/cave_climate_design.md)
-	items.cave_mean_c = func(pos): return WeatherScript.year_mean_c(settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m)))), pos.y) if _in_cave(pos) else NAN   # cave air: the island's year mean at that height (#664)
-	items.year_mean_at = func(pos): return WeatherScript.year_mean_c(settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m)))), pos.y)   # a cold store: the ground below 2 m holds the year mean (item_system.md D1)
+	items.cave_mean_c = func(pos): return WeatherScript.year_mean_c(settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m)))), pos.y, ClimateScript.row_f_of_z(pos.z, float(settings.tile_size_m)), settings.equator_tile_row) if _in_cave(pos) else NAN   # cave air: the island's year mean at that height (#664)
+	items.year_mean_at = func(pos): return WeatherScript.year_mean_c(settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m)))), pos.y, ClimateScript.row_f_of_z(pos.z, float(settings.tile_size_m)), settings.equator_tile_row)   # a cold store: the ground below 2 m holds the year mean (item_system.md D1)
 	items.roof_add = func(roof): return flora.add_roof(roof)
 	items.roof_remove = func(key): flora.remove_roof(key)
 
@@ -619,7 +619,8 @@ func _ready() -> void:
 	# The drink's source rows for vitals.json thirst.sources, from the baked tile (DrinkRules.tile_rows), with the year mean of this climate zone.
 	items.water_source = func(pos, reach) -> Array:
 		var group = settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m))))
-		return DrinkRulesScript.tile_rows(generator.get_tile(generator.tile_of(pos.x, pos.z)), pos, reach, func(height: float) -> float: return WeatherScript.year_mean_c(group, height))
+		var row_f: float = ClimateScript.row_f_of_z(pos.z, float(settings.tile_size_m))
+		return DrinkRulesScript.tile_rows(generator.get_tile(generator.tile_of(pos.x, pos.z)), pos, reach, func(height: float) -> float: return WeatherScript.year_mean_c(group, height, row_f, settings.equator_tile_row))
 	items.water_depth_at = func(pos: Vector3) -> float:
 		var water: Array = _water_at(pos)
 		return 0.0 if is_nan(water[0]) else maxf(float(water[0]) - float(water[1]), 0.0)
@@ -861,7 +862,7 @@ func _ready() -> void:
 	animals.canopy = func(point): return flora.covered(point)
 	animals.air_at = func(pos):   # Weather.air_c at the animal (#620): its own row's zone and season (across the equator too) and its height
 		var row: int = floori(pos.z / float(settings.tile_size_m))
-		return WeatherScript.air_c(game_clock.seconds, settings.get_zone_group_for_row(row), maxf(pos.y, 0.0), int(settings.master_seed), row, settings.equator_tile_row)
+		return WeatherScript.air_c(game_clock.seconds, settings.get_zone_group_for_row(row), maxf(pos.y, 0.0), int(settings.master_seed), ClimateScript.row_f_of_z(pos.z, float(settings.tile_size_m)), settings.equator_tile_row)
 	animals.ice_cover_at = items.ice_cover_at   # the same ice as the players' (animals_on_ice_server.md)
 	animals.ice_moat_at = items.ice_moat_at     # and the same open moat in a thaw
 	animals.game_seconds = func(): return game_clock.seconds
@@ -2224,7 +2225,7 @@ func _queue_water(peer_id: int, chunk: Vector2i) -> void:
 # claps that player hears, even under a different storm from the starter row's.
 func _weather_at(pos: Vector3) -> Dictionary:
 	var row: int = floori(pos.z / float(settings.tile_size_m))
-	return WeatherScript.state(settings.master_seed, game_clock.seconds, settings.get_zone_group_for_row(row), pos.y, 0.0, row, settings.equator_tile_row)
+	return WeatherScript.state(settings.master_seed, game_clock.seconds, settings.get_zone_group_for_row(row), pos.y, 0.0, ClimateScript.row_f_of_z(pos.z, float(settings.tile_size_m)), settings.equator_tile_row)
 
 
 # The weather over a spot as the player's client there works it out (terrain_client._update_weather: the zone of its row, its height), so
@@ -2239,11 +2240,12 @@ func _weather_here(pos: Vector3) -> Dictionary:
 		_weather_here_msec = now
 
 	var row: int = floori(pos.z / float(settings.tile_size_m))
+	var row_f: float = ClimateScript.row_f_of_z(pos.z, float(settings.tile_size_m))   # the air at this latitude (Climate.ROW_STEP steps), as the client reads it
 	var height: float = WeatherScript.band_height(pos.y)
-	var key := Vector2i(row, int(round(height)))
+	var key := Vector2i(roundi(row_f / ClimateScript.ROW_STEP), int(round(height)))
 
 	if not _weather_here_cache.has(key):
-		_weather_here_cache[key] = WeatherScript.state(settings.master_seed, game_clock.seconds, settings.get_zone_group_for_row(row), height, 0.0, row, settings.equator_tile_row)
+		_weather_here_cache[key] = WeatherScript.state(settings.master_seed, game_clock.seconds, settings.get_zone_group_for_row(row), height, 0.0, row_f, settings.equator_tile_row)
 
 	return _weather_here_cache[key]
 
@@ -2512,9 +2514,10 @@ func _cave_air(point: Vector3) -> Dictionary:
 		return {}
 
 	var group: String = settings.get_zone_group_for_row(int(floor(point.z / float(settings.tile_size_m))))
+	var row_f: float = ClimateScript.row_f_of_z(point.z, float(settings.tile_size_m))
 	var tile_data = generator.get_tile(generator.tile_of(point.x, point.z))
 	var mouth: Array = tile_data.nearest_cave_mouth(Vector3(generator.wrap_x(point.x), point.y, generator.wrap_x(point.z)))
-	return {"deep_c": WeatherScript.year_mean_c(group, point.y), "depth_m": float(mouth[0]), "kind": int(mouth[1]), "day_part_c": WeatherScript.day_part_c(game_clock.seconds, group)}
+	return {"deep_c": WeatherScript.year_mean_c(group, point.y, row_f, settings.equator_tile_row), "depth_m": float(mouth[0]), "kind": int(mouth[1]), "day_part_c": WeatherScript.day_part_c(game_clock.seconds, group, row_f, settings.equator_tile_row)}
 
 
 # Whether the cover index knows the crowns round a point: its flora chunk and the eight round it are made. Missing ones are started

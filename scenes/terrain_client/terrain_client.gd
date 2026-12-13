@@ -2902,6 +2902,7 @@ var _drink_cells: Dictionary = {}    # Vector2i world sample (cell_m grid) -> 1 
 var _drink_cell_m: float = 8.0
 var _row_here: int = WeatherScript.STARTER_ROW   # starter-calendar: until the first weather step; the tile row the player stands in (set each second in _update_weather): its own seasons, sun and ice
 var _eq_row: int = 0                 # the world's equator tile row
+var _row_f_here: float = WeatherScript.STARTER_ROW   # the player's fractional row (Climate.row_f_of_z): the air at their exact latitude
 var _ice_across: bool = false        # the row is across the equator from the starter island (its year half a year on): ice answers kept for the other side are dropped
 var _view_season: String = ""       # the season the flora view draws: the player's, held near the equator's row edge (_update_weather)
 const VIEW_SEASON_EDGE_M := 64.0     # how far past that edge the player walks before the view takes the new side's season
@@ -3558,6 +3559,7 @@ func _update_weather() -> void:
 	var row: int = ClimateScript.row_of_z(_anchor.z, tile_m)
 	var group: String = WeatherScript.zone_group(world.get("zones", []), int(world.get("equator_row", 0)), row)
 	_row_here = row
+	_row_f_here = ClimateScript.row_f_of_z(_anchor.z, tile_m)   # the server reads the same (terrain_server._weather_here)
 	_eq_row = int(world.get("equator_row", 0))
 	var across: bool = ClimateScript.local_year_phase(0.0, row, _eq_row) > 0.25
 
@@ -3569,7 +3571,7 @@ func _update_weather() -> void:
 
 	DayCycleScript.sky_row_latitude = ClimateScript.latitude_of_row(row, int(world.get("equator_row", 0)))   # this row's sky
 	under_cover = CoverScript.at(_anchor, flora.cover) if flora != null else 0.0
-	weather = WeatherScript.state(int(world.get("master_seed", 0)), game_clock.seconds, group, _anchor.y, 0.0, row, int(world.get("equator_row", 0)))
+	weather = WeatherScript.state(int(world.get("master_seed", 0)), game_clock.seconds, group, _anchor.y, 0.0, _row_f_here, int(world.get("equator_row", 0)))
 	# The drink rule's season and rain as the server reads them (_drink_source_ok): the season at the player's row (season_at), and the rain
 	# over this spot (the server's weather_at, terrain_server._weather_here: this row and height, the same state as this sky).
 	_drink_season = WeatherScript.season_at(game_clock.seconds, _anchor.z, tile_m, int(world.get("equator_row", 0)))
@@ -4038,7 +4040,7 @@ func _update_frozen_water(group: String, now: int) -> void:
 		for tile in _cave_streams._pools:
 			pools.append_array(_cave_streams._pools[tile])
 
-	var air: float = WeatherScript.air_c(game_clock.seconds, group, maxf(_anchor.y, 0.0), seed_value, _row_here, _eq_row)
+	var air: float = WeatherScript.air_c(game_clock.seconds, group, maxf(_anchor.y, 0.0), seed_value, _row_f_here, _eq_row)
 	var springs: PackedVector4Array = FrozenWater.springs_near(pools, _anchor, air, group, float(weather.get("wind", 0.0)))
 	var holes: PackedVector4Array = FrozenWater.holes_near(ice_holes + _frozen_hole + _ice_patches, _anchor, game_clock.seconds)
 	LiquidSurface.set_ice_all(get_tree(), true, look, springs, holes)

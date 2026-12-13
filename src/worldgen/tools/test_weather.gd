@@ -163,6 +163,27 @@ func _init() -> void:
 	check(Climate.spell_c(starter, 777, 5.0e6) == Climate.spell_c(starter, 777, 5.0e6) and Climate.spell_c(starter, 778, 5.0e6) != Climate.spell_c(starter, 777, 5.0e6), "spells follow the seed")
 	check(frost_nights >= 10 and frost_nights <= 120, "for snow and ice the starter coast gets some frosts (%d nights a year)" % frost_nights)
 	check(plain_frosts < 10, "in the plain air a frost at sea level is rare (%d nights a year)" % plain_frosts)
+	# Climate by latitude (Dave 13 Dec 2026, C1): smooth in latitude, no jump at a row or zone edge; colder toward the poles; the seasonal
+	# swing grows toward the poles; the start row keeps its numbers (C2).
+	var r4: Dictionary = Climate.of_row(4.0)
+	check(absf(float(r4["seasonal_swing_c"]) - 5.0) < 0.01 and absf(float(r4["daily_range_c"]) - 8.0) < 0.01 and absf(float(r4["spell_amplitude_c"]) - 4.0) < 0.01, "the start row keeps swing 5, day range 8, spells 4")
+	var jump: float = 0.0
+	var colder: bool = true
+	var r: float = 0.0
+
+	while r < 10.5:
+		var a: float = float(Climate.of_row(r)["sea_level_mean_c"])
+		var b: float = float(Climate.of_row(r + Climate.ROW_STEP)["sea_level_mean_c"])
+		jump = maxf(jump, absf(b - a))
+		colder = colder and b <= a + 0.001
+		r += Climate.ROW_STEP
+
+	check(jump < 0.6 and colder, "the year mean falls smoothly from the equator to the pole (worst step %.2f C per %.0f m)" % [jump, 15360.0 * Climate.ROW_STEP])
+	check(float(Climate.of_row(7.0)["sea_level_mean_c"]) < float(Climate.of_row(6.0)["sea_level_mean_c"]) and float(Climate.of_row(7.0)["sea_level_mean_c"]) < 8.0, "row 7 (arctic side) is colder than row 6 (%.1f C)" % float(Climate.of_row(7.0)["sea_level_mean_c"]))
+	check(is_equal_approx(float(Climate.of_row(-4.0)["sea_level_mean_c"]), float(r4["sea_level_mean_c"])), "both hemispheres match")
+	check(float(Climate.of_row(0.0)["seasonal_swing_c"]) < 5.0 and float(Climate.of_row(9.0)["seasonal_swing_c"]) > 10.0, "the seasonal swing grows toward the poles")
+	check(absf(Weather.air_c(midwinter, "temperate", 0.0, 777, 4.0) - Weather.air_c(midwinter, "temperate", 0.0, 777)) < 0.001, "a zone with no row reads its middle row (temperate = row 4)")
+	check(absf(Climate.row_f_of_z(4.5 * 15360.0, 15360.0) - 4.0) < 0.001, "row_f_of_z: a row's centre is its whole number")
 	check(Weather.season_of(0.0) == "spring" and Weather.season_of(0.375 * 365.0 * 86400.0) == "summer" and Weather.season_of(0.875 * 365.0 * 86400.0) == "winter", "season names")
 
 	# Town spirit.
