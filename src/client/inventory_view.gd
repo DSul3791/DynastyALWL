@@ -2246,7 +2246,7 @@ func _aimed_or_nearest(ids: Array, here: Vector3) -> int:
 # The spot of a fire or placed piece the reticle is judged against, the same one its probe offers the E contest: a fire a little above its pit, any other
 # piece the middle of it (its reach_pos, raised to where the cursor rests).
 func aim_point(id: int, here: Vector3) -> Vector3:
-	return reach_pos(id, here) + Vector3(0.0, 0.3 if int(_world[id]["state"]) in StructureLook.CAMPFIRE_STATES else 0.4, 0.0)
+	return (_world[id]["pos"] if bool(_structure_by_state(int(_world[id]["state"])).get("fish_trap", false)) else reach_pos(id, here)) + Vector3(0.0, 0.3 if int(_world[id]["state"]) in StructureLook.CAMPFIRE_STATES else 0.4, 0.0)
 
 
 # The loose item E acts on: of the items in view, the one nearest the reticle (in the aim cone) out to PIECE_REACH_M, as far as fires and placed pieces are

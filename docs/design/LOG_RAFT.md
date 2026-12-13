@@ -247,7 +247,7 @@ Build step 2 notes (13 Dec 2026, thread's picks):
 
 Fishing from a boat (TODO F1, 13 Dec 2026, thread's picks; the same for the Outrigged Canoe):
 - Rod: a line cast from the deck goes with the boat, its float too. An angler on a sailing deck trolls and can land a fish.
-- Shore net: it lies where it landed. It works from an anchored boat over water 0.3 to 1.2 m deep. A boat that moves 2 m pulls it loose, and the player is told.
+- Shore net: it lies where it landed. It works from an anchored boat over water 0.3 to 3 m deep (fishing.json net depth_m). A boat that moves 2 m pulls it loose, and the player is told.
 - Fish trap: it never stands on the deck. From the deck it goes down into the water beside the boat and stays there when the boat sails off. From a deck over it, it is opened by its rope: reach is measured level with the player when the trap lies up to 12 m below (`InteractRules.trap_reach_point`, server and client).
 - Shortcut: the angler's own bite splash sound is heard in front of them, not at the trailing float, once the boat has gone 8 m.
 

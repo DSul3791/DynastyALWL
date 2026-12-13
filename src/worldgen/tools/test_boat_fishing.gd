@@ -9,6 +9,7 @@ extends SceneTree
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
+const Interact := preload("res://src/shared/interact_rules.gd")
 const DIR := "user://test_boat_fishing"
 const OP_TAKE := 0
 const OP_SAIL_UP := 2
@@ -226,7 +227,7 @@ func _trap(items, id: int) -> void:
 	_drop_anchor(items, id)
 	items.report_position(1, _at(it, stand))
 
-	# Aimed at the deck: refused (a fish trap never stands on a floor: PlacementRules.FLOOR_SKIP min_water_m).
+	# Aimed at the deck: refused. FLOOR_SKIP min_water_m keeps it off the deck, so it would float 3 m over the bed.
 	said.clear()
 	var before: int = items._next_id
 	items.action(1, Net.ACT_PLACE, inv.numbers.find(kit), 0, 0, _at(it, Vector3(1.0, 0.36, 0.0)))
@@ -247,6 +248,7 @@ func _trap(items, id: int) -> void:
 	check(absf(float(items._items[trap]["pos"].y) + 3.0) < 0.05, "it sits on the bed (%s)" % str(items._items[trap]["pos"]))
 	check(items._chest_of(1, trap) != null, "from the deck over it the trap is opened by its rope, 4 m above it")
 	check(not items._rafts.riders_of(id, it).has(trap), "it does not ride with the raft")
+	check(Interact.body_distance(items._peer_pos[1], items._reach_point(items._items[trap], items._peer_pos[1])) <= Interact.server_reach_m(), "and it is in take-down reach from the deck, as the E prompt offers")
 
 	# The raft sails off and comes back over it.
 	var trap_at: Vector3 = items._items[trap]["pos"]
