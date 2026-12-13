@@ -130,3 +130,6 @@ Coordinator gave items 1661 to 1670, blueprints 411 to 420 and structure states 
 
 ## Log raft (Dave 13 Dec 2026, R-SEA-LOG-RAFT)
 Item 1693 `log_raft` (above the rake thread's 1689 to 1692; items.json and gathered.json next_number 1694), blueprint 427 (next_number 428), structure state 550, action ACT_RAFT 95, protocol 184, rpc `raft_captain`. No recipe: the raft is a hammer blueprint (coordinator decision, `design/LOG_RAFT.md` 5.11).
+
+## Local rain (Dave 13 Dec 2026, R-WORLD-CLIMATE-LATITUDE C3)
+Protocol 185 `wet_here` (#2560). 184 is the log raft's (#2553). No items, recipes, blueprints, structure states or actions. Next free protocol: 186.

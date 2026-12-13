@@ -987,6 +987,7 @@ func _ready() -> void:
 			HitNumbersScript.spawn(self, at, amount))   # the flesh thud comes with animal_hit below: a tree or boulder blow sends a number too and is not flesh
 	net.start_at_received.connect(_on_start_at)
 	net.admin_status_received.connect(_on_admin_status)
+	net.wet_here_received.connect(func(share: float) -> void: _wet_share = share)   # local rain (R-WORLD-CLIMATE-LATITUDE C3)
 	net.step_to_received.connect(_on_step_to)
 	net.water_received.connect(_on_water_received)
 	net.cave_streams_received.connect(_on_cave_streams)
@@ -1921,6 +1922,13 @@ func _welcome_body(info: Dictionary) -> void:
 	net.action_cue_received.connect(func(_peer: int, cue: int, detail: int, at: Vector3) -> void:
 		if cue == SoundStageScript.CUE_KNOCK:
 			_on_knock(detail, at)   # to this player alone: a blow landed on us from `at`
+			return
+
+		if cue == SoundStageScript.CUE_PARRY:
+			if sound != null and body != null:
+				# shortcut: no steel-on-claw sound asset; the spear's hard knock on stone stands in, between us and the attacker. Revisit with a parry sound.
+				sound.spear.hit("stone", body.global_position.lerp(at, 0.3) + Vector3(0.0, 1.2, 0.0), 1.0)
+
 			return
 
 		if sound != null:
@@ -2903,6 +2911,7 @@ var _drink_cell_m: float = 8.0
 var _row_here: int = WeatherScript.STARTER_ROW   # starter-calendar: until the first weather step; the tile row the player stands in (set each second in _update_weather): its own seasons, sun and ice
 var _eq_row: int = 0                 # the world's equator tile row
 var _row_f_here: float = WeatherScript.STARTER_ROW   # starter-calendar: until the first weather step; the player's fractional row (Climate.row_f_of_z): the air at their exact latitude
+var _wet_share: float = 1.0          # the rain share of the ground under the player (protocol 185 wet_here; 1 until the server says)
 var _ice_row: float = WeatherScript.STARTER_ROW      # starter-calendar: until the first weather step; the player's ice row (Climate.ice_row_of_z): pond, puddle and sea ice, as the server
 var _ice_across: bool = false        # the row is across the equator from the starter island (its year half a year on): ice answers kept for the other side are dropped
 var _view_season: String = ""       # the season the flora view draws: the player's, held near the equator's row edge (_update_weather)
@@ -3573,7 +3582,8 @@ func _update_weather() -> void:
 
 	DayCycleScript.sky_row_latitude = ClimateScript.latitude_of_row(row, int(world.get("equator_row", 0)))   # this row's sky
 	under_cover = CoverScript.at(_anchor, flora.cover) if flora != null else 0.0
-	weather = WeatherScript.state(int(world.get("master_seed", 0)), game_clock.seconds, group, _anchor.y, 0.0, _row_f_here, int(world.get("equator_row", 0)))
+	weather = WeatherScript.state(int(world.get("master_seed", 0)), game_clock.seconds, group, _anchor.y, 0.0, _row_f_here, int(world.get("equator_row", 0)),
+		WeatherScript.weather_spot(_anchor.x, _anchor.z, tile_m), _wet_share)   # the local rain front over this spot, as the server's _weather_here
 	# The drink rule's season and rain as the server reads them (_drink_source_ok): the season at the player's row (season_at), and the rain
 	# over this spot (the server's weather_at, terrain_server._weather_here: this row and height, the same state as this sky).
 	_drink_season = WeatherScript.season_at(game_clock.seconds, _anchor.z, tile_m, int(world.get("equator_row", 0)))

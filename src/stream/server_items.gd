@@ -229,6 +229,8 @@ var nests_near: Callable         # (position, reach in metres) -> Array of {id: 
 var water_near: Callable         # (position, reach in metres) -> true when water lies within reach of the position; set by the server scene (unset: no water anywhere)
 var drink_water_near: Callable   # (a player's position, reach) -> as water_near, and the water no more than DrinkRules.REACH_DROP_M below the feet (unset: water_near)
 var hurt_heard: Callable          # (peer, health lost): an attack landed on a player (hurt_player), for the others' ears (server_action_cues.gd)
+var parried: Callable             # (peer, from): a blow turned aside whole by a sword's parry (hurt_player), for the parrying player's ears
+var parry_roll: Callable = func() -> float: return randf()   # the parry's chance roll, 0 to 1 (tests answer a fixed value)
 var water_source: Callable       # (position, reach in metres) -> Array of DrinkRules rows within reach (springs, brooks, lakes, salt); vitals.json thirst.sources (docs/design/drinking_water_design.md)
 var send_chest: Callable        # (peer, world id, bytes) a chest's contents to the player who opened it
 var send_chest_info: Callable   # (peer, world id, keep_out, may_set): the open container's "keep out" tick and whether this player may change it (protocol 98)
@@ -980,6 +982,7 @@ func peer_left(peer: int) -> void:
 	_held.erase(peer)
 	_held_left.erase(peer)
 	_hand_flags.erase(peer)
+	_block_since.erase(peer)
 	_cold_out.erase(peer)
 	_out_water.erase(peer)
 	_water_hint_at.erase(peer)
@@ -1129,6 +1132,10 @@ var send_flight: Callable          # (thrower peer, item number, from, velocity,
 func report_held(peer: int, number: int, left: int = 0, flags: int = 0) -> void:
 	_held[peer] = maxi(number, 0)
 	_held_left[peer] = maxi(left, 0)
+
+	if (flags & HAND_SHIELD_UP) != 0 and (hand_flags(peer) & HAND_SHIELD_UP) == 0 and Time.get_ticks_msec() - int(_block_since.get(peer, -100000)) >= PARRY_REARM_MS:
+		_block_since[peer] = Time.get_ticks_msec()   # a block just raised: a blow landing inside PARRY_WINDOW_MS may be parried (_parry_share); tapping cannot re-arm it faster
+
 	_hand_flags[peer] = flags & 15
 
 
@@ -4527,13 +4534,12 @@ func skill_effect_mult(peer: int, action_name: String) -> float:
 const TECHNIQUE_OF := {"strike_rapier": "rapier_strike_move"}
 const SWEEP_OF := {"strike_rapier": "rapier_sweep_move"}
 
-# The sweep (TODO item 5, coordinator for Dave 13 Dec 2026: right click with a sword): one wide swing across the front arc, SWEEP_ARC_DEG wide in
-# SWEEP_RAYS rays, at every animal in reach, each struck once for SWEEP_SHARE of a blow; one every SWEEP_RECOVER_MS (and not inside a blow's
-# recover). Numbers are the thread's picks.
+# The sweep (R-COMBAT-SWORD, Dave 13 Dec 2026): the side-to-side swings of a sword's chain (held_item.gd _combo_land; the stab is ACT_STRIKE).
+# Each cuts across the front arc, SWEEP_ARC_DEG wide in SWEEP_RAYS rays, at every animal in reach, each struck once for SWEEP_SHARE of a blow;
+# paced by the sword's recover_ms on the same clock as its blows. Numbers are the thread's picks.
 const SWEEP_ARC_DEG := 120.0
 const SWEEP_RAYS := 5
 const SWEEP_SHARE := 0.7
-const SWEEP_RECOVER_MS := 1500
 
 
 func _sweep(peer: int, inv, slot: int, direction: Vector3) -> void:
@@ -4547,7 +4553,7 @@ func _sweep(peer: int, inv, slot: int, direction: Vector3) -> void:
 
 	var now: int = Time.get_ticks_msec()
 
-	if now - int(_last_strike.get(peer, -100000)) < maxf(float(entry.get("recover_ms", STRIKE_COOLDOWN_MS)), float(SWEEP_RECOVER_MS)):
+	if now - int(_last_strike.get(peer, -100000)) < int(entry.get("recover_ms", STRIKE_COOLDOWN_MS)):
 		return
 
 	_last_strike[peer] = now
@@ -4588,13 +4594,21 @@ func _sweep(peer: int, inv, slot: int, direction: Vector3) -> void:
 		practice(peer, "rapier_master_move")
 
 
-# Parry (TODO item 5, coordinator for Dave 13 Dec 2026: B held with a sword in the right hand and no shield): the client's raised flag
-# (HAND_SHIELD_UP) with a sword in hand and no shield raised turns aside PARRY_SHARE of a blow from the front arc (protection.json
-# shield_arc_deg), more with a rapier as Parry grows (to PARRY_MAX); a rapier's parry trains Parry. Numbers are the thread's picks.
+# Block and parry (R-COMBAT-SWORD, Dave 13 Dec 2026: right click holds a block stance; "if you block in a small window as the enemy is
+# attacking it might parry"). The client's raised flag (HAND_SHIELD_UP) with a sword in hand and no shield raised blocks PARRY_SHARE of a blow
+# from the front arc (protection.json shield_arc_deg), more with a rapier as Parry grows (to PARRY_MAX). A block raised at most PARRY_WINDOW_MS
+# before the blow lands parries it whole with chance PARRY_CHANCE (a rapier's Parry raises it, to PARRY_CHANCE_MAX). A rapier's block or parry
+# trains Parry. Numbers are the thread's picks.
 const PARRY_SHARE := 0.4
 const PARRY_MAX := 0.8
+const PARRY_WINDOW_MS := 350   # includes the client's report of the raised block (one network trip and up to held_item.gd HAND_REPORT_S)
+const PARRY_CHANCE := 0.5
+const PARRY_REARM_MS := 1000   # a new parry window opens at most this often: tapping the block cannot keep one open
+const PARRY_CHANCE_MAX := 0.9
+var _block_since: Dictionary = {}   # peer -> server ms its block was last raised (report_held)
 
 
+# 1.0 for a blow parried whole, else the share blocked (0 with no sword block).
 func _parry_share(peer: int, from: Vector3) -> float:
 	if (hand_flags(peer) & HAND_SHIELD_UP) == 0 or _raised_shield_slot(peer) >= 0 or not from.is_finite() or not yaw_of.is_valid():
 		return 0.0
@@ -4613,12 +4627,17 @@ func _parry_share(peer: int, from: Vector3) -> float:
 	if to.length() >= 0.05 and absf(facing.angle_to(to)) > deg_to_rad(float(_protection_cfg.get("shield_arc_deg", 120.0)) * 0.5):
 		return 0.0
 
+	var mult: float = 1.0
+
 	if _blow_action(table.id_of(number), entry) == "strike_rapier":
 		practice(peer, "rapier_parry_move")
 		practice(peer, "rapier_master_move")
-		return minf(PARRY_SHARE * skill_effect_mult(peer, "rapier_parry_move"), PARRY_MAX)
+		mult = skill_effect_mult(peer, "rapier_parry_move")
 
-	return PARRY_SHARE
+	if Time.get_ticks_msec() - int(_block_since.get(peer, -100000)) <= PARRY_WINDOW_MS and float(parry_roll.call()) < minf(PARRY_CHANCE * mult, PARRY_CHANCE_MAX):
+		return 1.0
+
+	return minf(PARRY_SHARE * mult, PARRY_MAX)
 
 
 # The skills.json action a blow with this item trains (the design's web: Fighting -> Brawling (Hand to hand), Swordplay, Spear, ...; Knives;
@@ -21360,7 +21379,15 @@ func hurt_player(peer: int, amount: float, lethal: bool, cause: String, floor_hp
 		_wear_shield(peer, guard * amount)
 		amount *= 1.0 - guard
 
-	amount *= 1.0 - _parry_share(peer, from)   # or a sword raised to parry (B with no shield) turns aside its share
+	var parry: float = _parry_share(peer, from)   # or a sword's block (right click, no shield) takes its share; one raised just in time may parry
+
+	if parry >= 1.0:
+		if parried.is_valid():
+			parried.call(peer, from)
+
+		return "hurt"   # parried: the blow turned aside whole, no harm and no knock
+
+	amount *= 1.0 - parry
 
 	var stopped: float = protection_of(peer, mode if mode != "" else attack_mode(cause), pen)
 	_wear_armour(peer, amount)

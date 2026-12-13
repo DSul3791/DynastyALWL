@@ -40,6 +40,9 @@ const CUE_PICKUP := 7
 # detail = KNOCK_SCALE * the push in cm + the knockdown in ms. Added without a new protocol number, as 4 to 7: an older client plays
 # nothing for it (sound_stage.gd other_action).
 const CUE_KNOCK := 8
+# To the parrying player alone (server_items.gd parried, R-COMBAT-SWORD, 13 Dec 2026): a blow turned aside whole; at = where it came from.
+# Added without a new protocol number, as CUE_KNOCK.
+const CUE_PARRY := 9
 const KNOCK_SCALE := 10000
 
 

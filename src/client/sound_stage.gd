@@ -84,6 +84,7 @@ const CUE_DRINK := 6                    # a mouthful of water at the mouth
 const CUE_PICKUP := 7                   # detail = the item number (terrain_client passes its id): picked up off the ground where it lay
 const CUE_KNOCK := 8                    # to the struck player alone (server_action_cues.gd): detail = KNOCK_SCALE * push cm + knockdown ms, at = the attacker
 const KNOCK_SCALE := 10000
+const CUE_PARRY := 9                    # to the parrying player alone (server_action_cues.gd): at = the attacker
 const KNIFE_CUT_STRENGTH := 0.35       # a knife cut on a carcass: the flesh hit clip, soft (held_item.gd plays the own; other_action material 5)
 const OTHER_WORK_UNIT_M := 1.5         # craft work is as loud at 1.5 m as the own is at the own ears (item_sounds WORK_DB, flat)
 const OTHER_WORK_REACH_M := 25.0
