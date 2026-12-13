@@ -1,6 +1,6 @@
 # Outrigged Canoe: design
 
-Status: **DRAFT for Dave's review. Do not build before he approves.**
+Status: **DRAFT for Dave's approval. Do not build before he approves.** All questions are settled (section 12).
 Category: [Seafaring](categories/SEAFARING.md). Written 13 Dec 2026 in ASD-STE100 Simplified Technical English (Dave, 11 Dec 2026).
 The second boat. It uses the systems of the [Log raft](LOG_RAFT.md). This document gives only what is different or new.
 
@@ -8,6 +8,7 @@ Marks used in this document:
 - **[DAVE]**: Dave's words or his direct requirement (13 Dec 2026).
 - **[RAFT]**: the same as the log raft design. The section number in `LOG_RAFT.md` follows.
 - **[C-n]**: an assumption by this thread. Each one is open to Dave's change. The list is in section 11.
+- **[REAL]**: a fact from real Pacific outrigger canoes. The source is in section 3.12.
 
 ## 1. Dave's brief (13 Dec 2026)
 
@@ -19,6 +20,10 @@ Marks used in this document:
 
 > "if the wind is coming straight on this sail can sail 45 deg off that wind . just like any normal triangle sail"
 
+> "look up the real Polynesian outriger canoes and get the details yourself"
+
+> "by lookin at the image I gave you count the materials in the build. guestimate where you must."
+
 The reference image is Dave's own image. A copy is in the repository at `docs/design/images/outrigged_canoe_reference.jpg`.
 
 ![Outrigged Canoe reference](images/outrigged_canoe_reference.jpg)
@@ -28,9 +33,9 @@ The reference image is Dave's own image. A copy is in the repository at `docs/de
 - The name is "Outrigged Canoe". **[DAVE]**
 - It is one long dugout hull with upturned ends, one outrigger float on 2 curved booms, a lashed plank deck, one mast and one crab-claw sail on 2 spars. A steering paddle at the stern steers it. **[DAVE]** (image)
 - The sail drives it from straight downwind up to 45° off the wind (135° off downwind), like any normal triangle sail. **[DAVE]**
-- It is much faster than the raft: top speed 6.4 m/s, 2 times the raft. **[DAVE]** Number: **[C-5]**.
+- It is much faster than the raft: top speed 6.2 m/s (12 knots), about 2 times the raft. **[DAVE]** Number: **[REAL]** **[C-5]**.
 - The player builds it with the hammer on water near the beach. The player places the blueprint, then fills its materials. **[DAVE]**
-- It has its own inventory, like a wagon. **[DAVE]**
+- It has its own inventory, like a wagon: 20 slots, 600 kg. **[DAVE]** Numbers: **[C-11]**.
 - Players build on the deck: a chair, a fire, a bed and other things that fit. **[DAVE]**
 - Controls are the same as the raft: E on the steering paddle (captain), W and S (sail steps), A and D (steer), X (stop, furl, anchor). **[RAFT 5.2-5.5]**
 - Rocks and attackers damage it. **[RAFT 5.10]**
@@ -144,14 +149,39 @@ All rigging is golden-tan rope, about 2 cm diameter. **[C-4]**
 ### 3.11 Background (not part of the model)
 - Green tropical island with high cliffs, 3 waterfalls, a white sand beach and grey rocks. Clear turquoise water. Blue sky with white clouds.
 
+### 3.12 Real Pacific outrigger canoes (research, 13 Dec 2026)
+Dave asked for the real details. **[DAVE]** This thread used these facts:
+
+| Fact | Value | Source |
+|---|---|---|
+| Dugout outrigger hull, Philippine armadahan | 10 to 12 m long, 1.0 to 1.3 m wide | [Wikipedia: Outrigger boat](https://en.wikipedia.org/wiki/Wa'a) |
+| Side of the float | usually on the left (port) side, the same as the image | [Wikipedia: Outrigger boat](https://en.wikipedia.org/wiki/Wa'a) |
+| Boom joints | rope wrapped and tied in an interlocking way (the X wraps in the image) | [Wikipedia: Outrigger boat](https://en.wikipedia.org/wiki/Wa'a) |
+| Sail material | woven pandanus leaf mat, resists salt | [Wikipedia: Crab claw sail](https://en.wikipedia.org/wiki/Crab_claw_sail) |
+| Sail spars | one spar along each of the 2 long edges | [Wikipedia: Crab claw sail](https://en.wikipedia.org/wiki/Crab_claw_sail) |
+| Points of sail | fastest on a beam reach; slower close-hauled and downwind | [Hokule'a: speed](https://archive.hokulea.com/rapanui/speed.html) |
+| Speed rule | about 1/3 of the wind speed on a beam reach (double canoe); about 5 knots in a 10 to 20 knot wind | [Hokule'a: speed](https://archive.hokulea.com/rapanui/speed.html) |
+| Top speed | 10 to 12 knots (5.1 to 6.2 m/s), beam reach, strong wind | [Hokule'a: speed](https://archive.hokulea.com/rapanui/speed.html) |
+| Fast single outriggers | a Marianas single outrigger with a 12 m hull was reported at 20 knots (1740s) | [ANU Press: Exploration was upwind](https://press-files.anu.edu.au/downloads/press/p69411/html/ch07s10.html) |
+| Close to the wind (real) | single outriggers average 75° to 80° off the wind | [ANU Press: Exploration was upwind](https://press-files.anu.edu.au/downloads/press/p69411/html/ch07s10.html) |
+| Small outrigger load | a 3.9 m canoe of 45 kg carries a 64 kg sailor, gear and a day's catch | [MIT: Lepalepa](https://web.mit.edu/people/robot/lepalepa) |
+
+What this thread took from the research:
+- Hull 11.0 x 1.2 m is inside the real armadahan range. The size stays.
+- Float on the port side, X-wrapped boom lashings, a woven mat sail and 2 spars all match real canoes. The look stays.
+- The heading table (section 5.1) has the real shape: beam reach fastest.
+- Top speed 6.2 m/s = 12 knots, the real top speed in strong wind.
+- Real single outriggers sail about 75° off the wind. Dave decided 45°. Dave's rule wins. **[DAVE]**
+- Real hulls carry about 1/3 of the wind speed. The game uses more (0.70), because Dave wants it "much faster" than the raft (0.35). Dave's rule wins. **[DAVE]**
+
 ## 4. Size and deck room
 
 Rule: keep the image proportions. **[C-3]** Dave gave no size rule for the canoe. This thread uses the raft rule (**[RAFT 4]**): the smallest scale that fits the things he named (a chair, a fire, a bed). **[C-6]**
 
 | Part | Size | Source |
 |---|---|---|
-| Hull, overall length (horn tip to horn tip) | 11.0 m | image proportions, scaled |
-| Hull beam at the middle | 1.2 m | image |
+| Hull, overall length (horn tip to horn tip) | 11.0 m | image proportions, scaled; real range 10 to 12 m **[REAL]** |
+| Hull beam at the middle | 1.2 m | image; real range 1.0 to 1.3 m **[REAL]** |
 | Hull depth (bottom to gunwale) | 0.85 m | image |
 | Draft (hull under water) | 0.45 m | image |
 | Gunwale above water | 0.40 m | image |
@@ -208,7 +238,7 @@ Deck plan (bow at the left, outrigger at the bottom):
 The calculation has the same 3 steps as the raft (**[RAFT 5.1]**): wind speed, hull drag, heading loss. Only the numbers and the heading curve change.
 
 1. **Wind speed**: `wind_mps` from `src/shared/weather.gd`, the mean wind. **[RAFT 5.1]**
-2. **Hull drag**: `hull_factor = 0.80`. The long, sleek hull has much less drag than the logs (raft 0.35). **[DAVE]** "much faster". Number: **[C-5]**.
+2. **Hull drag**: `hull_factor = 0.70`. The long, sleek hull has much less drag than the logs (raft 0.35). **[DAVE]** "much faster". Number: **[C-5]**, see section 3.12.
 3. **Heading loss**: `heading_factor` from a table by `angle` off straight downwind. **[DAVE]** "if the wind is coming straight on this sail can sail 45 deg off that wind".
 
 | Angle off downwind | Point of sail | `heading_factor` |
@@ -221,13 +251,13 @@ The calculation has the same 3 steps as the raft (**[RAFT 5.1]**): wind speed, h
 | more than 135° | into the wind | 0 |
 
 - The factor changes in a straight line between the table rows. **[C-7]**
-- Reason for the shape: a crab-claw sail is fastest with the wind across. Downwind it is slower. Close to the wind it is slower again. **[C-7]**
+- Reason for the shape: a real canoe is fastest with the wind across. Downwind it is slower. Close to the wind it is slower again. **[REAL]**
 
 `speed_mps = sail_share × min(wind_mps × hull_factor × heading_factor, top_mps)`
 
-- `top_mps = 6.4` (2 times the raft cap). **[C-5]**
-- Examples, wind across (90°): light wind 3 m/s gives 2.4 m/s. Normal wind 6 m/s gives 4.8 m/s. Strong wind 8 m/s or more gives 6.4 m/s (cap).
-- Compare at normal wind 6 m/s: the raft straight downwind makes 2.1 m/s. The canoe makes 3.6 m/s downwind and 4.8 m/s across the wind.
+- `top_mps = 6.2` (12 knots, the real top speed in strong wind). **[REAL]** **[C-5]**
+- Examples, wind across (90°): light wind 3 m/s gives 2.1 m/s. Normal wind 6 m/s gives 4.2 m/s. Strong wind 9 m/s or more gives 6.2 m/s (cap).
+- Compare at normal wind 6 m/s: the raft straight downwind makes 2.1 m/s. The canoe makes 3.2 m/s downwind and 4.2 m/s across the wind (2 times the raft).
 - There is no sprint key and no paddling. **[RAFT 5.1]**
 - The speed changes smoothly. The canoe takes about 6 s to reach a new speed (raft 10 s). It is lighter. **[C-8]**
 - In the no-go zone (more than 135° off downwind) the canoe slows to a stop. It does not go backward.
@@ -241,7 +271,8 @@ The calculation has the same 3 steps as the raft (**[RAFT 5.1]**): wind speed, h
 - The spars turn about the mast by themselves to face the wind (look only). **[RAFT 5.2]**
 
 ### 5.3 Inventory (like a wagon) [DAVE]
-- The canoe has its own inventory: 20 slots, 300 kg at most. These are the Small wagon numbers (`small_wagon` in `structures.json`). **[C-11]**
+- The canoe has its own inventory: 20 slots (the Small wagon count, `small_wagon` in `structures.json`), 600 kg at most. **[C-11]**
+- Reason for 600 kg: an 11 m dugout floats about 3 t. The hull, the crew and the deck things take most of it. 600 kg is a safe cargo share. A small 3.9 m outrigger carries a sailor and a day's catch. **[REAL]** **[C-11]**
 - The player looks at the crate on the deck and presses E. The canoe inventory opens. **[C-11]**
 - The weight in the inventory does not change the speed. **[C-12]**
 - The inventory stays with the canoe. It is saved with the canoe.
@@ -264,7 +295,7 @@ The calculation has the same 3 steps as the raft (**[RAFT 5.1]**): wind speed, h
 - Waves: the canoe rolls less than its narrow hull suggests, because the float holds it. It pitches more than the raft, because it is long. At most 4° roll and 5° pitch in a full storm. **[C-15]**
 - Minimum water depth: 0.7 m (draft 0.45 m plus about 0.25 m). In shallower water it stops (aground). **[C-16]**
 - Hit points: 400, the same as the raft. **[C-17]**
-- Rock damage: 25 hit points for each 1 m/s above 1 m/s, the same rule as the raft. At top speed (6.4 m/s) one hit costs 135 hit points. A fast canoe on rocks breaks quickly. **[RAFT 5.10]**
+- Rock damage: 25 hit points for each 1 m/s above 1 m/s, the same rule as the raft. At top speed (6.2 m/s) one hit costs 130 hit points. A fast canoe on rocks breaks quickly. **[RAFT 5.10]**
 - Attackers, wear, repair and break-up: the same as the raft. **[RAFT 5.10]**
 
 ### 5.7 How to build it [DAVE]
@@ -277,19 +308,42 @@ The calculation has the same 3 steps as the raft (**[RAFT 5.1]**): wind speed, h
 - When it is full, it becomes the canoe. It starts with its anchor down. **[RAFT 5.11]**
 - The blueprint floats at the water surface while it is filled. It does not drift. **[C-18]**
 
-Recipe proposal (blueprint cost) **[C-19]**:
+Recipe: the materials counted in the reference image. **[DAVE]** ("count the materials in the build. guestimate where you must.") Each line is a count of the parts in the image. Lines marked **[E]** are estimates: the image does not show the full count, or a large part has no single game item.
 
-| Material | Count | Used for |
-|---|---|---|
-| Log (`log`) | 8 | hull (dugout), float, booms, mast, spars |
-| Plank (`lumber`) | 14 | deck, stern frame, steering paddle |
-| Rope (`rope`) | 18 | lashings, rigging |
-| Fibre cloth (`fibre_cloth`) | 8 | sail |
-| Twine (`twine`) | 10 | sail seams and ties |
-| Stick (`stick`) | 8 | deck rails, chocks, pegs |
+The count uses the raft convention: one Log for each log-sized part, one Rope for each lashing or line, about 2.2 m² of sail for each Fiber cloth. Game units: Log 18 kg, Plank 2.44 x 0.2 m (3 kg), Rope 0.4 kg, Fiber cloth 0.3 kg, Twine 0.015 kg, Stick 0.2 kg (`data/items/weights.json`).
 
-- Hammer tier 1. No station. **[C-19]**
-- The raft costs Log 10, Plank 24, Rope 12, Fibre cloth 6, Stick 10. The canoe costs fewer logs and planks and more rope and sail. **[C-19]**
+| Part in the image | Log | Plank | Rope | Fiber cloth | Twine | Stick |
+|---|---|---|---|---|---|---|
+| Dugout hull (one large trunk, 11 m) **[E]** | 4 | | | | | |
+| Float | 1 | | | | | |
+| Booms (2) | 2 | | | | | |
+| Mast | 1 | | | | | |
+| Upper spar and lower spar | 2 | | | | | |
+| Deck, 14.6 m² of planks **[E]** | | 30 | | | | |
+| Steering paddle (blade; shaft is a stick) | | 1 | | | | 1 |
+| Crate (5 planks, lashed, no nails) **[E]** | | 5 | | | 4 | |
+| Deck rail poles (2) and the long starboard pole | | | | | | 3 |
+| Stern frame: 2 posts, 2 cross bars | | | | | | 4 |
+| Mast chocks (7) | | | | | | 7 |
+| Peg at the aft boom | | | | | | 1 |
+| Deck rail lashings (7 near side, 5 far side) **[E]** | | | 12 | | | |
+| Boom lashings: 2 at the hull, 2 X wraps at the float (2 each) | | | 6 | | | |
+| Mast bands (5) and chock binding (1) | | | 6 | | | |
+| Spar lashings: 2 at the mast, 1 at the tack, 1 at the spar tip | | | 4 | | | |
+| Stern frame joints (4) and paddle lashing (1) | | | 5 | | | |
+| Stern horn collar | | | 1 | | | |
+| Rigging: forestay, backstay, 2 shrouds, halyard, sheet, vang | | | 7 | | | |
+| Rope coil on the deck | | | 1 | | | |
+| Sail, about 16 m² of woven mat | | | | 7 | | |
+| Sail patches (2) | | | | 1 | | |
+| Rolled mat on the deck | | | | 1 | | |
+| Sail ties to the spars (about 40 ties) **[E]** | | | | | 10 | |
+| Sail seams (about 6 seams) **[E]** | | | | | 6 | |
+| **Total** | **10** | **36** | **42** | **9** | **20** | **16** |
+
+- Total weight: about 311 kg. The player does not carry it. The blueprint takes it from the pack in hammer hits. **[RAFT 5.11]**
+- Hammer tier 1. No station. No metal: the image shows no metal. **[C-19]**
+- The raft costs Log 10, Plank 24, Rope 12, Fiber cloth 6, Stick 10. The canoe costs more planks and much more rope. **[C-19]**
 - The canoe does not need the raft first. **[C-20]**
 
 ## 6. Network and server
@@ -297,7 +351,7 @@ Recipe proposal (blueprint cost) **[C-19]**:
 The same as the raft (**[RAFT 6]**). The canoe is a second kind of the same raft system:
 - A new `structures.json` row, `outrigged_canoe`, with the same `raft` block keys and the canoe numbers.
 - One new key in the `raft` block: `polar`, the heading table of section 5.1 (pairs of angle and factor). A row without `polar` uses the raft rule (cos up to `max_off_wind_deg`). This is the only code change to the speed rule.
-- Row keys for the inventory: `slots` 20, `max_kg` 300, as on the wagon.
+- Row keys for the inventory: `slots` 20, `max_kg` 600, as on the wagon.
 - One new place rule key: `near_land_m` 20.
 - No new protocol messages. `src/stream/server_rafts.gd` serves both kinds.
 
@@ -322,12 +376,25 @@ The same as the raft (**[RAFT 8]**): R-CORE-NO-DEATH, R-CORE-NO-GATEKEEPING, R-C
 - **Goal**: match the reference image (section 3) as closely as possible. **[DAVE]**
 - **Route**: a Blender Python script builds the model from simple shapes. Meshy credits are 0, so no Meshy job. **[C-21]**
 - **Style**: "photorealistic fantasy exaggerated" (the Meshy style ruling, used for the look).
-- **Parts**: separate meshes in one `.glb`, so the game can move them:
-  1. `hull`: dugout hull with both horns, stern rope collar, deck, deck rails, booms, float, mast, chocks, mast bands, stern frame, crate, rolled mat, rope coil.
-  2. `paddle`: steering paddle. Pivot at the lashing on the upper cross bar.
-  3. `spars`: upper and lower spars with their lashings. Pivot at the mast centre line.
-  4. `sail`: the open sail, with about 12 x 8 vertices across its face, so a shader can make it fill and flap.
-  5. `sail_furled`: the 2 spars closed with the sail rolled between them.
+- **Axes** (one convention, Godot and glTF): right-handed, **+Y up**, **+Z = bow (forward)**, so **+X = port** and **-X = starboard**. The float is at **x = +3.0**. 1 unit = 1 m. This matches the raft server: heading 0 points the bow along +Z (`server_rafts.gd`). In Blender before glTF export: +Z up, bow toward **-Y**, port toward **+X**.
+- **Origin**: on the hull centre line (x = 0), at the waterline (y = 0), at the middle of the deck length (z = 0).
+- **Nodes** in one `.glb`. Names are exact. A pivot is the node origin. A position is in the canoe frame above.
+
+| Node | Parent | Contents | Pivot (x, y, z) m |
+|---|---|---|---|
+| `OutriggedCanoe` | (root) | nothing; holds the others | (0, 0, 0) |
+| `Hull` | root | dugout hull, both horns, stern horn collar, deck, deck rails, mast chocks, stern frame, rolled mat, rope coil | (0, 0, 0) |
+| `Float` | root | float log | (3.0, 0, 0.7) |
+| `Booms` | root | 2 booms, their lashings, the aft-boom peg | (0, 0, 0) |
+| `Mast` | root | mast, its rope bands, top collar, standing rigging | (0, 0.48, 0.56) |
+| `Spars` | root | upper and lower spars, their lashings | (0, 0.48, 0.56): turns about +Y on the mast axis |
+| `SailFull` | `Spars` | the open sail, about 12 x 8 vertices | (0, 0, 0) of `Spars` |
+| `SailFurled` | `Spars` | the 2 spars closed, sail rolled between them | (0, 0, 0) of `Spars` |
+| `Paddle` | root | steering paddle | (0.5, 1.6, -3.3): the lashing on the upper cross bar; turns about +Y |
+| `Crate` | root | the crate (E opens the canoe inventory) | (0, 0.48, -0.3): crate bottom centre |
+
+- `SailFull` and `SailFurled` are children of `Spars`, so they turn with the spars. The game shows one of them, and scales `SailFull` for the 1/3 and 2/3 steps.
+- Key places (canoe frame): deck top y = 0.48, deck from z = -2.8 to +2.8 and from x = -1.1 to +1.5. Hull tips z = +5.5 (bow) and -5.5 (stern). Forward boom z = +2.0, aft boom z = -0.6. Mast top y = 5.88. Captain stands at (0.3, 0.48, -2.5). Paddle grip top at (0.5, 2.0, -3.1). Upper cross bar of the stern frame at y = 1.6, z = -3.3.
 - **How to make the shapes in the script**:
   - Hull: a lofted shape along a curved spine. Cross sections: a U shape in the middle, getting narrower and higher to the 2 horn tips. 24 sections along the length, 16 points each.
   - Float: a tapered cylinder, 12 sides, with 2 cone ends.
@@ -342,7 +409,6 @@ The same as the raft (**[RAFT 8]**): R-CORE-NO-DEATH, R-CORE-NO-GATEKEEPING, R-C
 - **Textures**: 1024 x 1024 maps, plain baseline JPEG, no ICC (`assets/tools_export/glbjpeg.py fix` then `check`). One set for wood and rope. One set for the sail mat. **[C-22]**
 - The wood texture: red-brown with adze-mark normal map. Generate it in Blender from noise and a small cut-mark stamp, as for the building tiers (bake high to low, `lowbake.py`).
 - The sail texture: diagonal weave, the stitched seams and the 2 patches painted in. Double-sided material.
-- **Scale**: 1 unit = 1 m. Origin at the deck centre, at the waterline. +Z forward (the bow), +X right (starboard), as the raft local frame.
 - **Collision**: the game builds simple boxes for the deck, the hull and the float, and a cylinder for the mast. The model needs no collision mesh.
 - **Water**: the model has the full hull and float, not cut at the waterline.
 
@@ -362,13 +428,13 @@ The same as the raft (**[RAFT 8]**): R-CORE-NO-DEATH, R-CORE-NO-GATEKEEPING, R-C
 | C-2 | Bow at the left of the image, stern at the right (tack and steering paddle). Outrigger on the port side. |
 | C-3 | All sizes come from the image, corrected for the perspective by eye. |
 | C-4 | The mast tilts forward about 3°. Rigging layout and rope size read from the image. |
-| C-5 | Hull factor 0.80. Top speed 6.4 m/s (2 times the raft). |
+| C-5 | Hull factor 0.70 (2 times the raft in a normal wind). Top speed 6.2 m/s (12 knots, the real top speed). |
 | C-6 | Size rule: the raft rule (smallest scale that fits a bed, a campfire and a chair). A smelter or a smithy does not fit. |
-| C-7 | Heading table: 0° 0.75, 45° 0.90, 90° 1.00, 120° 0.85, 135° 0.60, more 0. Straight lines between rows. |
+| C-7 | Heading table: 0° 0.75, 45° 0.90, 90° 1.00, 120° 0.85, 135° 0.60, more 0. Straight lines between rows. The shape is real; the numbers are this thread's. |
 | C-8 | 6 s to change speed. Turn rate 3°/s at rest to 18°/s at top speed. |
 | C-9 | The canoe tacks like a normal boat. No shunting. The outrigger stays on the port side. |
 | C-10 | Furled look: the 2 spars close together with the sail rolled between them. Each sail step opens the lower spar one third more. |
-| C-11 | Inventory: 20 slots, 300 kg (the Small wagon numbers). E on the built-in crate opens it. The crate, mat and coil are part of the model. |
+| C-11 | Inventory: 20 slots (Small wagon count), 600 kg. E on the built-in crate opens it. The crate, mat and coil are part of the model. |
 | C-12 | Load weight does not change the speed. |
 | C-13 | The canoe camera stands a little farther back than the raft camera. |
 | C-14 | Players can stand on the booms and the float. No placing there. |
@@ -376,18 +442,21 @@ The same as the raft (**[RAFT 8]**): R-CORE-NO-DEATH, R-CORE-NO-GATEKEEPING, R-C
 | C-16 | Minimum water depth 0.7 m. |
 | C-17 | Hit points 400, as the raft. |
 | C-18 | "Near the beach" = dry land within 20 m of the canoe middle. Water at least 0.7 m deep under the middle and 4 corners. The blueprint floats and does not drift while it is filled. |
-| C-19 | Recipe: Log 8, Plank 14, Rope 18, Fibre cloth 8, Twine 10, Stick 8. Hammer tier 1, no station. |
+| C-19 | Recipe from the image count: Log 10, Plank 36, Rope 42, Fiber cloth 9, Twine 20, Stick 16. Lines marked [E] are estimates. Hammer tier 1, no station. |
 | C-20 | The canoe does not need the raft to be built first. |
 | C-21 | The model is made with a Blender script (no Meshy credits). |
 | C-22 | 1024 textures, 2 texture sets. |
 
 ## 12. Open questions for Dave
 
-1. Upwind: answered 13 Dec 2026. It sails to within 45° of the wind.
-2. **Speed (C-5)**: is 2 times the raft (top 6.4 m/s, about 4.8 m/s in a normal wind across) the right "much faster"?
-3. **Size (C-6)**: is the smallest size that fits a bed, a campfire and a chair right? Or must it also take 2 beds with a campfire?
-4. **Inventory (C-11)**: is the Small wagon size (20 slots, 300 kg) right? Is E on the crate the right way to open it?
-5. **Recipe (C-19)**: are the materials right?
+All questions are settled. Dave asked this thread to decide them from real canoes and from the image (13 Dec 2026).
+1. Upwind: Dave decided. Within 45° of the wind.
+2. Speed: top 6.2 m/s (12 knots, real). About 2 times the raft in a normal wind (section 5.1).
+3. Size: 11.0 x 1.2 m hull, inside the real 10 to 12 m range. A bed, a campfire and a chair fit (section 4).
+4. Inventory: 20 slots, 600 kg (section 5.3).
+5. Recipe: counted from the image (section 5.7).
+
+Next step: Dave approves the document. Then the build starts.
 
 ## 13. After approval
 
