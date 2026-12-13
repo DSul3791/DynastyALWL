@@ -12,6 +12,7 @@ Category design document (Dave, 5 Dec 2026: "start a document for Seafaring"; R-
 - 5 Dec 2026, 2:10 PM: "sea battles between fishing boats or ships built for battle"
 - 5 Dec 2026, 2:10 PM: "start a document for Seafaring"
 - 13 Dec 2026: "We start small and build big. its all about being practical. so I was never a fan of the classic lashed together logs type raft but if you were desperate that should be the first boat." Full brief and his reference image: [Log raft](../LOG_RAFT.md).
+- 13 Dec 2026, answers on the raft: "a square sail cannot go against the wind it can go across the wind upto 45deg from downwind. pressing x drops some sort of an invisible anchor which holds the raft in place." "make the raft exactly the same dimensions as the raft in the image. feel free to scale it until a couple of beds and a storage box and a campfire can fit." "recipe looks fine. creates a raft object that you have to place on the water. when you place it the anchor is down so it doesnt float off."
 
 ## Decisions
 - 13 Dec 2026: the first boat is the log raft (answers open question 1). Design draft for his review: [LOG_RAFT.md](../LOG_RAFT.md). Not built until he approves it.
