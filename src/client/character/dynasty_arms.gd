@@ -208,15 +208,27 @@ func _finish() -> void:
 
 
 # The fingers closed round the bow (both hands; held_item.gd _pose_bow) or open (anything else). Only the drawn hands change; a no-op when nothing changes.
-func set_grip(on: bool) -> void:
+func set_grip(on: bool, right_on: bool = on) -> void:
 	if skeleton == null:
 		return
 
 	for side in ["r", "l"]:
 		var instance: MeshInstance3D = skeleton.get_node_or_null("Dynasty_" + side) as MeshInstance3D
+		var closed: float = 1.0 if (right_on if side == "r" else on) else 0.0
 
-		if instance != null and instance.mesh != null and instance.mesh.get_blend_shape_count() > 0 and instance.get_blend_shape_value(0) != (1.0 if on else 0.0):
-			instance.set_blend_shape_value(0, 1.0 if on else 0.0)
+		if instance != null and instance.mesh != null and instance.mesh.get_blend_shape_count() > 0 and instance.get_blend_shape_value(0) != closed:
+			instance.set_blend_shape_value(0, closed)
+
+
+# Where `side`'s closed fingers hold the bar (GRIP_AT), in its hand mount's own frame (QA #139: a tool sat at the mount, near the wrist, under the open
+# fingers). Zero for the old tube arms, whose fist is on the mount.
+func grip_in_mount(side: String) -> Vector3:
+	var mount: Marker3D = hand_mount_l if side == "l" else hand_mount_r
+
+	if skeleton == null or skeleton.get_node_or_null("Dynasty_" + side) == null or mount == null:
+		return Vector3.ZERO
+
+	return mount.transform.affine_inverse() * Vector3(GRIP_AT[side])
 
 
 # Where `side`'s closed fingers hold the bar (GRIP_AT), in world space, the arms as posed now. The old tube arms (no parts file) have their fist on the hand mount.

@@ -2136,7 +2136,8 @@ func _pose_bow(state: String, draw: float, _delta: float) -> void:
 		_off_model.visible = not bow    # both hands are on the bow: a torch or shield in the left hand is put away while it is held
 
 	if _arms != null and _arms.has_method("set_grip"):
-		_arms.set_grip(bow and _first_person)   # Dave's hands close round the grip and hook the string (dynasty_arms.gd "grip"); open for anything else
+		var handle: bool = _fist_grip and _model != null and _model.visible and _model.get_parent() == _arms.hand_mount_r
+		_arms.set_grip(bow and _first_person, (bow or handle) and _first_person)   # Dave's hands close round the bow's grip and hook the string, and the right hand round a tool's handle (dynasty_arms.gd "grip", QA #139)
 
 	if not bow:
 		return
@@ -4215,8 +4216,12 @@ func _show_model() -> void:
 
 # Put the model in the hand: its business end leads along the fingers (-Z of the mount) and the grip sits in the palm.
 # Falls back to the old spot in front of the camera when there are no arms.
+var _fist_grip: bool = false   # first person: the held model's handle is in the right hand's closed fingers (dynasty_arms.gd grip, QA #139)
+
+
 func _mount_model() -> void:
 	_mounted = _arms != null
+	_fist_grip = false
 	var third_fist: Node3D = _model.get_node_or_null(THIRD_FIST_NAME) as Node3D
 
 	if third_fist != null:
@@ -4239,6 +4244,7 @@ func _mount_model() -> void:
 		return
 
 	_arms.hand_mount_r.add_child(_model)
+	_fist_grip = kind != "spear" and kind != "kit"   # a handle: the fingers close round it (QA #139); a kit sits in the open palm
 
 	if kind == "spear":
 		_aim_spear()   # placed every frame from the view, not along the fingers
@@ -4262,7 +4268,8 @@ func _mount_model() -> void:
 			grip.y += 0.05
 
 	_model.basis = (tilt * turn).scaled(Vector3.ONE / ARMS_SCALE)      # the hand mount is scaled with the arms
-	_model.position = tilt * grip / ARMS_SCALE
+	var in_fist: Vector3 = _arms.grip_in_mount("r") if _fist_grip and _arms.has_method("grip_in_mount") else Vector3.ZERO   # the handle in the closed fingers, not at the wrist (QA #139); in the rig's own units
+	_model.position = in_fist + tilt * grip / ARMS_SCALE
 
 
 # Head-down along the outside of the leg (pitch about the mount's X, then roll about its forward +Y): the model's +Y (handle to head) points down, THIRD_HANG_FWD_DEG forward (more for a head reach metres

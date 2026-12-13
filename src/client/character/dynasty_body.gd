@@ -22,6 +22,7 @@ const Shapes := preload("res://src/client/character/dynasty_shapes.gd")
 const Breath := preload("res://src/client/character/dynasty_breath.gd")
 const LegTurn := preload("res://src/client/character/dynasty_leg_turn.gd")
 const Grip := preload("res://src/client/character/dynasty_grip.gd")
+const LogArm := preload("res://src/client/character/dynasty_log_arm.gd")
 const HairModels := preload("res://src/client/character/hair_models.gd")
 const HairFit := preload("res://src/client/character/hair_fit.gd")
 const LoinclothShader := preload("res://src/client/character/loincloth_tint.gdshader")
@@ -346,6 +347,10 @@ func _init(model_id: String = BodyModels.DEFAULT) -> void:
 	hold.body = self
 	skeleton.add_child(hold)
 	grip = hold
+	var log_arm := LogArm.new()   # the right hand on the shoulder log (dynasty_log_arm.gd, QA #143)
+	log_arm.name = "LogArm"
+	log_arm.body = self
+	skeleton.add_child(log_arm)
 
 
 # A mount on a bone, in the bone's rest frame turned so that its -Z points out along the bone (the fingers) and its +Y points to the front of the body, the same grip the old
@@ -1621,7 +1626,7 @@ func set_clothed(_on: bool) -> void:
 	pass
 
 
-# A large log across the right shoulder: shown or hidden, `length` and `radius` in metres (the arm does not rise to steady it yet). `second`: the colour of a second
+# A large log across the right shoulder: shown or hidden, `length` and `radius` in metres (the right hand holds it: dynasty_log_arm.gd). `second`: the colour of a second
 # log carried beside it (TREE_WOOD_TOOLS_DESIGN.md s1.2, two logs at most), null for one.
 func set_shoulder_log(length: float, radius: float, color: Color = Color(0.32, 0.23, 0.15), second: Variant = null) -> void:
 	if length <= 0.0:
