@@ -382,7 +382,7 @@ var send_sick: Callable             # (peer, game hours of sickness left, rounde
 var _sick_sent: Dictionary = {}
 var _last_dose: Dictionary = {}     # peer -> msec of the last medicine taken
 var _symptom_in: Dictionary = {}    # peer -> real seconds to the next symptom
-var send_skills: Callable           # (peer, attributes PackedInt32Array [strength, memory], rows Array [[skill index, working level 0..100, rusty 0/1], ...])
+var send_skills: Callable           # (peer, attributes PackedInt32Array [strength, memory, age in years], rows Array [[skill index, working level 0..100, rusty 0/1], ...])
 var _skills_sent: Dictionary = {}   # peer -> the rows last sent
 var _skills_send_in: Dictionary = {}   # peer -> msec before which no skills message goes out
 var _last_practice: Dictionary = {}   # peer -> {skill: msec of its last counted success}
@@ -34366,8 +34366,6 @@ func _luck_strength() -> float:
 	return float(_luck_cfg.get("strength", 0.04))
 
 
-# A new player character's attributes, rolled once from attributes.json (the bell-shaped bands; a player's fitness in the middle range), or all
-# average when roll_new_characters is off.
 # Birth game-day and lifespan (Design_Ideas_Approved.md "Aging and lifespan"): start at 20; lifespan a bell curve around 62, spread 8, kept 45..85.
 func _new_age() -> Dictionary:
 	var today: int = int(floorf(_now_game_s() / GameClockScript.SECONDS_PER_DAY))
@@ -34384,6 +34382,8 @@ func age_of(peer: int) -> int:
 	return int(floorf((_now_game_s() / GameClockScript.SECONDS_PER_DAY - float(row["born_day"])) / float(GameClockScript.DAYS_PER_YEAR)))
 
 
+# A new player character's attributes, rolled once from attributes.json (the bell-shaped bands; a player's fitness in the middle range), or all
+# average when roll_new_characters is off.
 func _new_attributes() -> Dictionary:
 	var out: Dictionary = {}
 
