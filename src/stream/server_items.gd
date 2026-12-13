@@ -3715,10 +3715,10 @@ func tree_row_count() -> int:
 var _laying_world: bool = false
 
 
-func drop_world_made(number: int, count: int, position: Vector3, lifetime_s: float = 0.0, by: String = "") -> bool:
+func drop_world_made(number: int, count: int, position: Vector3, lifetime_s: float = 0.0, by: String = "", item_wear: int = 0, item_inst: Dictionary = {}) -> bool:
 	var first_new: int = _next_id
 	_laying_world = true
-	var laid: bool = drop_in_world(number, count, position, 0, lifetime_s, NAN, NAN, by)
+	var laid: bool = drop_in_world(number, count, position, item_wear, lifetime_s, NAN, NAN, by, item_inst)
 	_laying_world = false
 
 	for id in range(first_new, _next_id):
@@ -4687,6 +4687,9 @@ func make_carcass(species: String, pos: Vector3, hunter: int = -1, body: Diction
 # for carcasses only.
 func _struct_extra(it: Dictionary) -> Dictionary:
 	var extra: Dictionary = {"yaw": float(it["struct"]["yaw"]), "age": _remains_age(it), "sp": str(it["struct"].get("species", "")), "lit": bool(it["struct"].get("lit", false))}
+
+	if bool(it["struct"].get("rock", false)):
+		extra["rock"] = true   # remains on bare rock shrink and fade instead of sinking (LIFE_STAGES_PLAN.md piece 3)
 
 	if it["struct"].has("look"):
 		extra["look"] = int(it["struct"]["look"])   # a carcass: the animal's own look and row number (make_carcass body)
@@ -21119,6 +21122,15 @@ func stealable_near(centre: Vector3, r: float) -> Array:
 
 		var it: Dictionary = _items[id]
 
+		if it.has("struct") and str(it["struct"].get("kind", "")) == "remains" and Vector2(it["pos"].x - centre.x, it["pos"].z - centre.z).length() <= r:
+			var gear_slot: int = _remains_gear_slot(it)
+
+			if gear_slot >= 0:
+				var gear_number: int = _chests[int(it["struct"]["uid"])].numbers[gear_slot]
+				out.append([id, it["pos"], "", str(table.entry(table.id_of(gear_number)).get("kind", "")), table.id_of(gear_number)])   # by "": a dead player's gear is no gift to the band
+
+			continue
+
 		if it.has("struct") or it.has("fire") or it.has("tree") or it.has("boulder") or it.has("scatter") or it.has("showroom") or it.has("inst") or int(it["count"]) <= 0:
 			continue   # an item with instance data is never stolen: a goblin's loot keeps only the item number, so it would lose it
 
@@ -21135,8 +21147,44 @@ func stealable_near(centre: Vector3, r: float) -> Array:
 	return out
 
 
+# Remains and creatures (LIFE_STAGES_PLAN.md piece 3, Design_Ideas_Approved.md "Death and rescue"): from day 2 (death.json owner_only_s) a goblin
+# or raider takes the gear off a set of remains, one piece at a time, into its hoard. Gear = items.json kind in REMAINS_GEAR_KINDS. Food,
+# materials and the purse stay on the body.
+const REMAINS_GEAR_KINDS := ["tool", "weapon", "clothing", "gear"]
+
+
+# The first slot on a set of remains that holds gear a creature may take now, -1 for none (day 1, or no gear left).
+func _remains_gear_slot(it: Dictionary) -> int:
+	if _unix() - float(it["struct"].get("born", 0.0)) < float(_death_cfg.get("owner_only_s", 86400)) or not _chests.has(int(it["struct"].get("uid", -1))):
+		return -1
+
+	var chest = _chests[int(it["struct"]["uid"])]
+
+	for i in chest.slot_count:
+		if chest.numbers[i] != 0 and REMAINS_GEAR_KINDS.has(str(table.entry(table.id_of(chest.numbers[i])).get("kind", ""))) and (chest.inst_of(i).get("bag", []) as Array).is_empty():
+			return i
+
+	return -1
+
+
 # A goblin takes one piece of a loose stack: [item number, 1], or [] when it is no longer there. The rest of the stack stays.
+# From remains: one gear piece, [item number, 1, {"wear", "inst"}], so the hoard keeps its wear and quality.
 func take_one(id: int) -> Array:
+	if _items.has(id) and _items[id].has("struct") and str(_items[id]["struct"].get("kind", "")) == "remains":
+		var slot: int = _remains_gear_slot(_items[id])
+
+		if slot < 0:
+			return []
+
+		var gone: Dictionary = _chests[int(_items[id]["struct"]["uid"])].take_from_slot(slot, 1)
+		_dirty = true
+
+		for peer in _peer_key:
+			if str(_peer_key[peer]) == str(_items[id]["struct"].get("owner", "")):
+				_sync_remains(int(peer), false)   # the owner's death mark goes once the body holds nothing
+
+		return [int(gone["number"]), 1, {"wear": int(gone.get("wear", 0)), "inst": gone.get("inst", {})}]
+
 	if not _items.has(id) or int(_items[id]["count"]) <= 0:
 		return []
 
@@ -24340,7 +24388,7 @@ func kill(peer: int, cause: String) -> bool:
 	chest.from_json_array(inv.to_json_array())
 	_chests[uid] = chest
 	var remains_id: int = _next_id
-	_items[_next_id] = {"number": table.number_of("remains"), "count": 1, "pos": spot, "left": 1.0e9, "struct": {"kind": "remains", "yaw": float(randi() % 360), "uid": uid, "owner": key, "born": _unix(), "cave": cave, "coins": coins_of(peer)}}   # luck-exempt: a body's facing
+	_items[_next_id] = {"number": table.number_of("remains"), "count": 1, "pos": spot, "left": 1.0e9, "struct": {"kind": "remains", "yaw": float(randi() % 360), "uid": uid, "owner": key, "born": _unix(), "cave": cave, "rock": not cave and rock_at.is_valid() and bool(rock_at.call(spot.x, spot.z)), "coins": coins_of(peer)}}   # luck-exempt: a body's facing
 	_next_id += 1
 	inv.from_json_array(InventoryScript.new(table).to_json_array())
 	send_full.call(peer, inv.to_bytes())
