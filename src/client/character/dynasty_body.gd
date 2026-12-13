@@ -140,6 +140,7 @@ var proportions: SkeletonModifier3D           # dynasty_proportions.gd, made by 
 var breath: SkeletonModifier3D               # dynasty_breath.gd, made with the body
 var leg_turn: SkeletonModifier3D             # dynasty_leg_turn.gd, made with the body
 var grip: SkeletonModifier3D                 # dynasty_grip.gd, made with the body: a hand closed on what it holds
+var log_arm: SkeletonModifier3D              # dynasty_log_arm.gd, made with the body: the right hand on the shoulder log, last of all
 var _mount_base: Dictionary = {}              # Marker3D -> its transform with the creator's hand scale taken back (dynasty_grip.gd scales it on from here)
 var _mount_rest: Dictionary = {}              # Marker3D -> its transform before set_proportions scaled the body
 
@@ -347,10 +348,11 @@ func _init(model_id: String = BodyModels.DEFAULT) -> void:
 	hold.body = self
 	skeleton.add_child(hold)
 	grip = hold
-	var log_arm := LogArm.new()   # the right hand on the shoulder log (dynasty_log_arm.gd, QA #143)
-	log_arm.name = "LogArm"
-	log_arm.body = self
-	skeleton.add_child(log_arm)
+	var holder := LogArm.new()   # the right hand on the shoulder log (dynasty_log_arm.gd, QA #143)
+	holder.name = "LogArm"
+	holder.body = self
+	skeleton.add_child(holder)
+	log_arm = holder
 
 
 # A mount on a bone, in the bone's rest frame turned so that its -Z points out along the bone (the fingers) and its +Y points to the front of the body, the same grip the old
@@ -1246,6 +1248,8 @@ func set_proportions(g: Dictionary) -> void:
 		if grip != null:
 			skeleton.move_child(grip, -1)        # the hands after the Proportions hand scale, which grip writes again whole
 
+		if log_arm != null:
+			skeleton.move_child(log_arm, -1)     # the arm reaches for the log on the final spine and arm lengths
 	proportions.set_genome(g)
 	_set_widths(g)
 	dress(DEFAULT_SKIN, Color.WHITE, Color.WHITE)       # the skin colour of the genome; the other colours are unused on this body

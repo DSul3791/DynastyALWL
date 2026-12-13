@@ -294,6 +294,7 @@ func _init() -> void:
 
 	# The right hand holds the shoulder log (dynasty_log_arm.gd, QA #143): read as drawn, the hand rests at HAND_AT on the log; the log put down, the arm lets go.
 	var log_arm = s.get_node("LogArm")
+	_check(log_arm.get_index() == s.get_child_count() - 1 or s.get_children().slice(log_arm.get_index() + 1).all(func(n: Node) -> bool: return not n is SkeletonModifier3D), "the log arm is the last modifier (after Proportions, breath, legs and grip)")
 	body.set_shoulder_log(3.0, 0.14)
 
 	for i in range(300):

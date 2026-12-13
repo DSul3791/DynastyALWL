@@ -208,7 +208,7 @@ func _finish() -> void:
 
 
 # The fingers closed round the bow (both hands; held_item.gd _pose_bow) or open (anything else). Only the drawn hands change; a no-op when nothing changes.
-func set_grip(on: bool, right_on: bool = on) -> void:
+func set_grip(on: bool, right_on: bool) -> void:
 	if skeleton == null:
 		return
 
