@@ -196,7 +196,7 @@ func _init() -> void:
 	# at the start row stays about the old one-front share.
 	var here_xz := Vector2(50000.0, 71000.0)
 	var near_xz := here_xz + Vector2(1000.0, 0.0)
-	var far_xz := here_xz + Vector2(0.0, 0.0) + Vector2(110000.0, 0.0)
+	var far_xz := here_xz + Vector2(110000.0, 0.0)
 	var same_near: int = 0
 	var same_far: int = 0
 	var rain_old: int = 0
@@ -211,14 +211,26 @@ func _init() -> void:
 		rain_new += 1 if wet_here else 0
 		rain_old += 1 if float(Weather.state(777, t_h, "temperate", 0.0, 0.0, 4.0)["rain"]) > 0.05 else 0
 
-	var samples: int = hours / 3
+	var samples: int = int(float(hours) / 3.0)
 	check(float(same_near) / float(samples) > 0.95, "a spot 1 km away shares the rain (%d of %d hours alike)" % [same_near, samples])
 	check(same_far < same_near and float(same_far) / float(samples) < 0.9, "a spot 110 km away has its own weather (%d of %d hours alike)" % [same_far, samples])
 	check(rain_new > rain_old / 2 and rain_new < rain_old * 2, "local fronts keep about the old share of rainy hours (%d against %d)" % [rain_new, rain_old])
 	check(is_equal_approx(Weather._front_at(777, 9.0e5, here_xz), Weather._front_at(777, 9.0e5, here_xz + Vector2(Weather.FRONT_CELL_M * Weather.FRONT_CELLS, 0.0))), "the fronts wrap with the world")
-	var drift_s: float = 600.0
-	check(absf(Weather._front_at(777, 9.0e5 + drift_s, here_xz + Vector2(Weather.FRONT_DRIFT_MPS * drift_s, 0.0)) - Weather._front_at(777, 9.0e5, here_xz)) < absf(Weather._front_at(777, 9.0e5 + drift_s, here_xz + Vector2(0.0, 0.0)) - Weather._front_at(777, 9.0e5, here_xz)) + 0.02, "a front drifts east with the westerlies")
-	check(Weather.wet_scale_of(0.5) == 1.0 and Weather.wet_scale_of(0.0) == 0.6 and Weather.wet_scale_of(1.0) == 1.4, "the ground's rain share runs 0.6 (dry) to 1.4 (wet), 1 at the middle")
+	# Drift: over 3 game hours, the front found 12 km east (with the drift) is nearer the start than the one found 12 km west, summed over spots.
+	var drift_s: float = 3.0 * 3600.0
+	var with_drift: float = 0.0
+	var against: float = 0.0
+
+	for n in 40:
+		var p0 := Vector2(float(n) * 7919.0, float(n) * 3571.0)
+		var f0: float = Weather._front_at(777, 9.0e5, p0)
+		with_drift += absf(Weather._front_at(777, 9.0e5 + drift_s, p0 + Vector2(Weather.FRONT_DRIFT_MPS * drift_s, 0.0)) - f0)
+		against += absf(Weather._front_at(777, 9.0e5 + drift_s, p0 - Vector2(Weather.FRONT_DRIFT_MPS * drift_s, 0.0)) - f0)
+
+	check(with_drift < against, "a front drifts east with the westerlies (%.2f against %.2f)" % [with_drift, against])
+	var spot: Vector2 = Weather.weather_spot(50210.0, 71366.0, 15360.0)
+	check(Weather.weather_spot(50980.0, 71366.0, 15360.0) == spot and Weather.weather_spot(spot.x, spot.y, 15360.0) == spot, "one weather spot per 1 km cell and row step, the same from any point in it")
+	check(is_equal_approx(Weather.wet_scale_of(0.5), 1.0) and is_equal_approx(Weather.wet_scale_of(0.0), 0.6) and is_equal_approx(Weather.wet_scale_of(1.0), 1.4), "the ground's rain share runs 0.6 (dry) to 1.4 (wet), 1 at the middle")
 	check(Weather.season_of(0.0) == "spring" and Weather.season_of(0.375 * 365.0 * 86400.0) == "summer" and Weather.season_of(0.875 * 365.0 * 86400.0) == "winter", "season names")
 
 	# Town spirit.

@@ -2259,17 +2259,26 @@ func _weather_here(pos: Vector3) -> Dictionary:
 # The rain share of the ground at a weather spot (Weather.wet_scale_of): the baked moisture averaged over 5 x 5 samples 400 m apart round
 # the spot's WEATHER_SPOT_M cell, inside its tile (R-WORLD-CLIMATE-LATITUDE C3: wet coasts, dry rain shadows). 1 where the tile has no
 # moisture (a placeholder). Kept per cell: the baked ground never changes.
+# A tile not in memory yet answers 1 (not kept) and is read by a worker, so no caller (crop beds, animals, a joining player) waits on a tile
+# file on the main loop; the share follows once it is in, and _send_wet_scales passes the change on.
 func _wet_scale_at(spot: Vector2) -> float:
-	var cell := Vector2i(floori(spot.x / WeatherScript.WEATHER_SPOT_M), floori(spot.y / WeatherScript.WEATHER_SPOT_M))
+	var cell := Vector2i(floori(spot.x / WeatherScript.WEATHER_SPOT_M), roundi(spot.y / (ClimateScript.ROW_STEP * float(settings.tile_size_m))))   # one per weather spot
 
 	if _wet_cache.has(cell):
 		return float(_wet_cache[cell])
+
+	if not generator.tile_cached(spot.x, spot.y):
+		generator.prefetch_tile(spot.x, spot.y)
+		return 1.0
 
 	var share: float = 1.0
 	var coord: Vector2i = generator.tile_of(spot.x, spot.y)
 	var data = generator.get_tile(coord)
 
-	if data != null and not data.placeholder and not data.moisture.is_empty():
+	if data == null or data.placeholder:
+		return 1.0   # a stand-in tile: not kept, so the real one is read when it comes
+
+	if not data.moisture.is_empty():
 		var total: float = 0.0
 		var count: int = 0
 
@@ -2294,7 +2303,7 @@ func _wet_scale_at(spot: Vector2) -> float:
 
 # Every 5 s: each player's client gets the rain share of the ground it stands on when it changes (protocol 184), so its sky rains as the
 # server's weather_here does there.
-# shortcut: up to 5 s after a player crosses into a cell with another share, the client's rain can differ from the server's.
+# shortcut: up to 5 s after a join, a crossing into a cell with another share, or a tile read, the client's rain can differ from the server's.
 func _send_wet_scales() -> void:
 	var now: int = Time.get_ticks_msec()
 

@@ -18,13 +18,7 @@ const FRONT_HOURS := 12.0                  # game hours between weather fronts (
 const NIGHT_FROM := 21.0
 const NIGHT_TO := 5.0
 
-# Per zone group: how wet (history: the live weather reads WET_BY_ABS_LAT since R-WORLD-CLIMATE-LATITUDE). The temperatures come from climate.gd.
-const ZONES := {
-	"desert": {"wet": 0.04},
-	"transition": {"wet": 0.17},
-	"temperate": {"wet": 0.27},
-	"arctic": {"wet": 0.22},
-}
+# (The old per-zone wetness, desert 0.04, transition 0.17, temperate 0.27, arctic 0.22, is now WET_BY_ABS_LAT below.)
 
 # Local rain (R-WORLD-CLIMATE-LATITUDE C3, Dave 13 Dec 2026): how wet a place is follows its latitude (WET_BY_ABS_LAT, the old zone numbers
 # at each zone's middle row, row 4 exact), scaled by the baked moisture there (wet_scale: wet coasts, dry rain shadows), and the rain
