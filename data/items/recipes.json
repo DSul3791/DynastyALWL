@@ -4735,6 +4735,8 @@
 				]
 			]
 		},
+		"wool_thread": {"number": 822, "name": "Thread (wool)", "category": "Materials", "needs": [["wool", 1]], "gives": ["thread", 3], "craft_s": 6.0, "known": true, "station": "spinning_wheel"},
+		"flax_thread": {"number": 823, "name": "Thread (flax)", "category": "Materials", "needs": [["flax", 1]], "gives": ["thread", 2], "craft_s": 6.0, "known": true, "station": "spinning_wheel"},
 		"linen": {
 			"number": 245,
 			"name": "Linen",
