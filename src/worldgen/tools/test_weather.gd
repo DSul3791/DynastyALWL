@@ -192,6 +192,33 @@ func _init() -> void:
 
 	check(equator_step < 0.3, "no step in the air across the equator, where the year flips by half (worst %.2f C)" % equator_step)
 	check(absf(Climate.ice_row_of_z(4.6 * 15360.0, 15360.0) - 4.0) < 0.001, "ice_row_of_z snaps to quarter rows")
+	# Local rain (R-WORLD-CLIMATE-LATITUDE C3): fronts in space and time, drifting east, wrapping with the world; the share of rainy hours
+	# at the start row stays about the old one-front share.
+	var here_xz := Vector2(50000.0, 71000.0)
+	var near_xz := here_xz + Vector2(1000.0, 0.0)
+	var far_xz := here_xz + Vector2(0.0, 0.0) + Vector2(110000.0, 0.0)
+	var same_near: int = 0
+	var same_far: int = 0
+	var rain_old: int = 0
+	var rain_new: int = 0
+	var hours: int = 24 * 365
+
+	for h in range(0, hours, 3):
+		var t_h: float = float(h) * 3600.0
+		var wet_here: bool = float(Weather.state(777, t_h, "temperate", 0.0, 0.0, 4.0, 0, here_xz)["rain"]) > 0.05
+		same_near += 1 if wet_here == (float(Weather.state(777, t_h, "temperate", 0.0, 0.0, 4.0, 0, near_xz)["rain"]) > 0.05) else 0
+		same_far += 1 if wet_here == (float(Weather.state(777, t_h, "temperate", 0.0, 0.0, 4.0, 0, far_xz)["rain"]) > 0.05) else 0
+		rain_new += 1 if wet_here else 0
+		rain_old += 1 if float(Weather.state(777, t_h, "temperate", 0.0, 0.0, 4.0)["rain"]) > 0.05 else 0
+
+	var samples: int = hours / 3
+	check(float(same_near) / float(samples) > 0.95, "a spot 1 km away shares the rain (%d of %d hours alike)" % [same_near, samples])
+	check(same_far < same_near and float(same_far) / float(samples) < 0.9, "a spot 110 km away has its own weather (%d of %d hours alike)" % [same_far, samples])
+	check(rain_new > rain_old / 2 and rain_new < rain_old * 2, "local fronts keep about the old share of rainy hours (%d against %d)" % [rain_new, rain_old])
+	check(is_equal_approx(Weather._front_at(777, 9.0e5, here_xz), Weather._front_at(777, 9.0e5, here_xz + Vector2(Weather.FRONT_CELL_M * Weather.FRONT_CELLS, 0.0))), "the fronts wrap with the world")
+	var drift_s: float = 600.0
+	check(absf(Weather._front_at(777, 9.0e5 + drift_s, here_xz + Vector2(Weather.FRONT_DRIFT_MPS * drift_s, 0.0)) - Weather._front_at(777, 9.0e5, here_xz)) < absf(Weather._front_at(777, 9.0e5 + drift_s, here_xz + Vector2(0.0, 0.0)) - Weather._front_at(777, 9.0e5, here_xz)) + 0.02, "a front drifts east with the westerlies")
+	check(Weather.wet_scale_of(0.5) == 1.0 and Weather.wet_scale_of(0.0) == 0.6 and Weather.wet_scale_of(1.0) == 1.4, "the ground's rain share runs 0.6 (dry) to 1.4 (wet), 1 at the middle")
 	check(Weather.season_of(0.0) == "spring" and Weather.season_of(0.375 * 365.0 * 86400.0) == "summer" and Weather.season_of(0.875 * 365.0 * 86400.0) == "winter", "season names")
 
 	# Town spirit.
