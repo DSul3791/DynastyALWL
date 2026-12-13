@@ -331,7 +331,8 @@ var _water_label_until_msec: int = 0
 var _inspect_label: Label            # what the player is looking at (inspection mode)
 var tame_tags = null                  # bait taming: trust numbers over animals, the naming window (tame_tags.gd, protocol 176)
 var inspecting: bool = false
-var _inspect_plus: Control = null     # the red + at the middle while inspection is on (inspect_reticle.gd)
+var _inspect_plus: Control = null     # the white + at the middle while inspection or the / key's reticle is on (inspect_reticle.gd)
+var reticle_on: bool = false          # the / key: the + outside inspection mode (R-HUD-RETICLE-KEY), saved
 var test_clear: bool = false          # --test-clear: press Clear saved ground 12 s after the welcome
 var _test_clear_done: bool = false
 var test_start: Vector3 = Vector3.INF   # --start=x,y,z: put the player there (tests)
@@ -1823,6 +1824,7 @@ func _welcome_body(info: Dictionary) -> void:
 	layer.add_child(_inspect_label)
 	_inspect_plus = InspectReticleScript.new()
 	layer.add_child(_inspect_plus)
+	reticle_on = InspectReticleScript.saved_on()
 	_water_label = Label.new()
 	_water_label.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_water_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -6345,6 +6347,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_toggle_photo()
 		elif KeyBindings.matches(event, "auto_pickup") and items != null:
 			items.toggle_auto_pickup()
+		elif KeyBindings.matches(event, "reticle"):
+			reticle_on = not reticle_on
+			InspectReticleScript.save_on(reticle_on)
+			sound.ui.play("ui_on" if reticle_on else "ui_off")
 		elif KeyBindings.matches(event, "inspect"):
 			inspecting = not inspecting
 			status_icons.tick(0.0, true)
@@ -8883,7 +8889,7 @@ func _process(delta: float) -> void:
 		_update_inspect()
 
 	if _inspect_plus != null:
-		_inspect_plus.show_if(InspectReticleScript.shown(inspecting, held != null and held.aim_cross_shown(), not photo.active and not spyglass.active and (shot_lock or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)))
+		_inspect_plus.show_if(InspectReticleScript.shown(inspecting or reticle_on, held != null and held.aim_cross_shown(), not photo.active and not spyglass.active and (shot_lock or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)))
 
 	if waiting_for_ground and not flying:
 		mode = (mode + " (building the ground around you, the first visit takes longer)").strip_edges()

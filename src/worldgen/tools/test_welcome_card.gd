@@ -36,7 +36,7 @@ func _initialize() -> void:
 	var text: String = "\n".join(Card.lines())
 	check(text.begins_with("Welcome to Dynasty."), "it welcomes the player")
 	check(text.contains("Press E to use what you look at") and text.contains("Press F to open a chest"), "E and F by their default keys")
-	check(text.contains("Press / (the key with ? on it) to turn inspection mode on or off"), "inspection mode by its key, the plain / (Dave's ? key): %s" % text)
+	check(text.contains("Press ? (Shift+/) to turn inspection mode on or off"), "inspection mode by its key, ? (Shift+/, R-HUD-RETICLE-KEY): %s" % text)
 	check(text.contains("Leave it off for a cleaner screen") and text.contains("Esc > Settings > Controls"), "a cleaner screen with it off, and where the other keys are")
 	check(text.contains("your inner voice") and text.contains("what to do next") and text.contains("volume and switches are in Esc > Settings"), "it explains the inner voice (R-HUD-INNER-VOICE-GUIDE)")
 

@@ -3453,7 +3453,7 @@ func eat_slot(slot: int) -> bool:
 	var entry: Dictionary = table.entry(table.id_of(number))
 
 	if knowledge != null and not entry.get("look_alikes", []).is_empty() and not knowledge.is_known("i%d" % number):
-		_on_notice("You are not sure what %s really is. Hover it in inspection mode (/) before you use it." % table.sentence_name(number))
+		_on_notice("You are not sure what %s really is. Hover it in inspection mode (key %s) before you use it." % [table.sentence_name(number), KeyBindings.shown_key("inspect")])
 		return false
 
 	_eat_item = table.id_of(number)
@@ -8560,7 +8560,7 @@ func _start_craft(number: int, count: int = 1, variant: int = 0) -> void:
 
 	for item in recipes.recipe(number).get("identify", []):
 		if knowledge != null and not knowledge.is_known("i%d" % item):
-			_on_notice("You are not sure what %s really is. Hover it in inspection mode (/) before you use it." % table.sentence_name(item))
+			_on_notice("You are not sure what %s really is. Hover it in inspection mode (key %s) before you use it." % [table.sentence_name(item), KeyBindings.shown_key("inspect")])
 			return
 
 	net.inventory_action.rpc_id(1, Net.ACT_CRAFT_QUEUE, number, variant, count, Vector3(float(_hand_slot() + 1), 0.0, 0.0))   # at.x: the hand slot + 1 (126; no longer needed: a kept tool counts from the pack)
