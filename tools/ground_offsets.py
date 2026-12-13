@@ -9,6 +9,7 @@ This writes, per look (the row, or its variants[n]):
 - "ground_clips": {clip: metres} for a standing clip (alert, not the walk) whose own lowest point differs from role 0's by more than
   CLIP_M, so that clip is put on the ground too (the crow's Look2).
 A "<kind>_young" look (the calf) is written into that kind's "young_model".
+--write changes only the values it sets, in place: the rest of models.json keeps its own layout (one-line rows stay one line).
 Rows sized by height (height_m, the goblins) are left alone: each one's size is rolled, and they stand within 3 cm.
   python3 tools/ground_offsets.py /mnt/project-files/ground_check.txt [--write]
 """
@@ -44,30 +45,117 @@ def offsets(roles: dict) -> tuple:
     return round(-base, 3), clips
 
 
+def spans(text: str) -> dict:
+    """Every object in the JSON text by its path: {path: (open brace index, [(key, key start, value start, value end), ...])}."""
+    out: dict = {}
+    dec = json.JSONDecoder()
+
+    def skip(i: int) -> int:
+        while text[i] in " \t\r\n":
+            i += 1
+        return i
+
+    def value(i: int, path: tuple) -> int:
+        i = skip(i)
+        if text[i] == "{":
+            members = []
+            out[path] = (i, members)
+            i = skip(i + 1)
+            if text[i] == "}":
+                return i + 1
+            while True:
+                key, j = dec.raw_decode(text, i)
+                j = skip(j)   # the ':'
+                start = skip(j + 1)
+                end = value(start, path + (key,))
+                members.append((key, i, start, end))
+                i = skip(end)
+                if text[i] == "}":
+                    return i + 1
+                i = skip(i + 1)   # the ','
+        if text[i] == "[":
+            i = skip(i + 1)
+            n = 0
+            if text[i] == "]":
+                return i + 1
+            while True:
+                end = value(i, path + (n,))
+                n += 1
+                i = skip(end)
+                if text[i] == "]":
+                    return i + 1
+                i = skip(i + 1)
+        return dec.raw_decode(text, i)[1]
+
+    value(0, ())
+    return out
+
+
+def patch(text: str, edits: list) -> str:
+    """Apply [(object path, key, value or None to drop it)] to the JSON text, touching only those members."""
+    where = spans(text)
+    cuts = []   # (start, end, new text)
+    for path, key, val in edits:
+        brace, members = where[path]
+        found = [m for m in members if m[0] == key]
+        if found and val is not None:
+            cuts.append((found[0][2], found[0][3], json.dumps(val, ensure_ascii=False)))
+        elif found:
+            k = members.index(found[0])
+            if k > 0:
+                cuts.append((members[k - 1][3], found[0][3], ""))
+            elif len(members) > 1:
+                cuts.append((found[0][1], members[1][1], ""))
+            else:
+                cuts.append((found[0][1], found[0][3], ""))
+        elif val is not None:
+            pair = json.dumps(key) + ": " + json.dumps(val, ensure_ascii=False)
+            if members:
+                last = members[-1]
+                gap = members[-2][3] if len(members) > 1 else brace + 1
+                lead = text[gap:last[1]].lstrip(",") or " "   # the same line break and indent as the member before
+                cuts.append((last[3], last[3], "," + lead + pair))
+            else:
+                cuts.append((brace + 1, brace + 1, pair))
+    for start, end, new in sorted(cuts, reverse=True):
+        text = text[:start] + new + text[end:]
+    return text
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         print(__doc__)
         return 2
     looks = read(Path(sys.argv[1]))
-    data = json.loads(MODELS.read_text(encoding="utf-8"))
+    text = MODELS.read_text(encoding="utf-8")
+    data = json.loads(text)
     species = data["species"]
+    edits = []
     done = 0
     for (kind, look), roles in sorted(looks.items()):
         young = kind.endswith("_young")
         row = species.get(kind[: -len("_young")] if young else kind)
         if not isinstance(row, dict) or "height_m" in row or not ("0" in roles or "rest" in roles):
             continue
+        base = ("species", kind[: -len("_young")] if young else kind)
         if young:
             if not isinstance(row.get("young_model"), dict):
                 continue
-            target = row["young_model"]
+            target, path = row["young_model"], base + ("young_model",)
         else:
-            wild = [v for v in row.get("variants", []) if v.get("wild", True)]
-            target = wild[look % len(wild)] if wild else row
+            wild = [n for n, v in enumerate(row.get("variants", [])) if v.get("wild", True)]
             if not wild and look > 0:
                 continue
+            n = wild[look % len(wild)] if wild else -1
+            target, path = (row["variants"][n], base + ("variants", n)) if wild else (row, base)
         g, clips = offsets(roles)
         g = round(float(target.get("ground_m", 0.0)) + g, 3)   # the check draws each model with its ground_m already on: what it finds is left over
+        if target.get("ground_m") != g:
+            edits.append((path, "ground_m", g))
+        if clips and target.get("ground_clips") != clips:
+            edits.append((path, "ground_clips", clips))
+        elif not clips and "ground_clips" in target:
+            edits.append((path, "ground_clips", None))
         target["ground_m"] = g
         if clips:
             target["ground_clips"] = clips
@@ -77,7 +165,9 @@ def main() -> int:
         print(f"{kind:14s} look {look}  ground_m {g:+.3f}  {clips if clips else ''}")
     print(f"{done} looks")
     if "--write" in sys.argv:
-        MODELS.write_text(json.dumps(data, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
+        out = patch(text, edits)
+        assert json.loads(out) == data, "the in-place edit does not match the new values"
+        MODELS.write_text(out, encoding="utf-8")
         print("written", MODELS)
     return 0
 
