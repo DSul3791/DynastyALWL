@@ -810,6 +810,47 @@ func hold_e_step() -> bool:
 	return true
 
 
+# Where a gather starts (Dave 12 Dec 2026, R-CTRL-GATHER-FROM-VIEW: "the pickup should just always start from where the center of my view intersects
+# the ground if I am looking at the ground. If I'm not it can pickup starting from my feet and expanding outwards. Out to 2m"): that ground point, else the feet.
+func gather_from() -> Vector3:
+	var ground: Variant = view_ground.call() if view_ground.is_valid() else null
+
+	if ground is Vector3:
+		return ground
+
+	return _player_position.call()
+
+
+# Held E with the reticle on no item (harvest.gd): the loose item nearest gather_from() within gather_radius_m of it and PIECE_REACH_M of the player,
+# one at a time, not one asked for in the last batch_every_s nor too heavy or refused this hold. 0 for none.
+func gather_target() -> int:
+	var from: Vector3 = gather_from()
+	var here: Vector3 = _player_position.call()
+	var now: int = Time.get_ticks_msec()
+	var best: Array = [0, Interact.gather_radius_m()]
+
+	for id in _world:
+		if int(_world[id]["state"]) != 0 or now - int(_gather_asked.get(id, -100000)) < batch_every_ms() or not liftable(id):
+			continue
+
+		var d: float = from.distance_to(_world[id]["pos"])
+
+		if d <= float(best[1]) and here.distance_to(item_spot(id, here)) <= PIECE_REACH_M:
+			best = [id, d]
+
+	return int(best[0])
+
+
+func gather_pick(id: int) -> void:
+	_gather_asked[id] = Time.get_ticks_msec()
+	_last_pick = id
+	_hold_took = true
+	net.inventory_action.rpc_id(1, Net.ACT_PICKUP, id, 0, 0, Vector3.ZERO)
+
+
+var _gather_asked: Dictionary = {}   # world id -> msec held E asked for it (gather_target)
+
+
 var _hold_next_msec: int = 0
 
 
@@ -823,6 +864,7 @@ func _register_builtin_interactables() -> void:
 # Dave 2026-10-21: the prompt is only "Press E to gather", and only for what lies in the general direction you look.
 var view_direction: Callable = Callable()   # () -> where the camera looks; unset (tests) counts everything as in view
 var view_origin: Callable = Callable()      # () -> where the camera is; unset (tests): the eyes, 1.6 m over the feet
+var view_ground: Callable = Callable()      # () -> where the centre of the view meets the ground within reach, or null (terrain_client); unset (tests): null
 const VIEW_COS := 0.35                       # about 70 degrees either side of the view direction
 const VIEW_ALWAYS_M := 0.8                   # and anything this close, whatever way you face
 const PICKUP_BATCH_PATH := "res://data/items/pickup_batch.json"
@@ -920,6 +962,7 @@ func sweep_reset() -> void:
 	_pending_heavy = 0
 	_hold_took = false
 	_sweep_refused.clear()
+	_gather_asked.clear()
 	_sweep_said = false
 
 
@@ -2033,7 +2076,7 @@ func _auto_pickup_tick(now: int) -> void:
 	if cursor_kind() != "":
 		return   # the cursor is on something specific: auto pickup stays out of it (case 3 only)
 
-	var id: int = auto_pickup.next_pick(_world, _player_position.call(), Interact.reach_m(), now, hash(inventory.counts), in_view)
+	var id: int = auto_pickup.next_pick(_world, _player_position.call(), PIECE_REACH_M, now, hash(inventory.counts), in_view, gather_from(), Interact.gather_radius_m())
 
 	if id != 0:
 		net.inventory_action.rpc_id(1, Net.ACT_PICKUP, id, 0, 0, Vector3.ZERO)

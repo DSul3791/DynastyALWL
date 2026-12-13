@@ -49,6 +49,10 @@ func _init() -> void:
 	var at: Vector3 = Vector3(10.0, 0.0, 10.0)
 	check(ap.next_pick(world, at, 2.0, now + 5800, 2) == 0, "what the player just dropped is left alone")
 	check(ap.next_pick(world, at, 2.0, now + 5500 + 15001 + 300, 2) == 6, "and taken after 15 s")
+	# R-CTRL-GATHER-FROM-VIEW: out from the view's ground point to 2 m, never past the player's reach.
+	var far: Dictionary = {7: {"state": 0, "pos": Vector3(0.5, 0.0, 0.0), "number": 7}, 8: {"state": 0, "pos": Vector3(2.0, 0.0, 0.0), "number": 7}, 9: {"state": 0, "pos": Vector3(4.5, 0.0, 0.0), "number": 7}}
+	check(ap.next_pick(far, Vector3.ZERO, 3.0, now + 30000, 3, Callable(), Vector3(2.2, 0.0, 0.0), 2.0) == 8, "the one nearest the view's ground point, not the feet")
+	check(ap.next_pick(far, Vector3.ZERO, 3.0, now + 31000, 3, Callable(), Vector3(4.5, 0.0, 0.0), 2.0) == 0, "an item past the player's reach is left, though it is at the view point")
 	DirAccess.remove_absolute(path)
 	print("auto pickup tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

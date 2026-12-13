@@ -73,7 +73,13 @@ func update(delta: float, e_down: bool) -> void:
 	if _sweep_left <= 0.0:
 		_sweep_left = SWEEP_EVERY_S
 
-		_items.hold_e_step()   # held E repeats on what the reticle is on; on nothing, nothing around is swept up (R-CTRL-PICKUP-RETICLE)
+		if _items.hold_e_step():
+			return   # held E repeats on what the reticle is on (R-CTRL-PICKUP-RETICLE)
+
+		var id: int = _items.gather_target()   # else out from where the view meets the ground, or the feet, to 2 m (R-CTRL-GATHER-FROM-VIEW)
+
+		if id != 0:
+			_items.gather_pick(id)
 
 
 # The nearest dead branch lying on the forest floor in reach (Dave 2026-10-22: loose sticks you can see are pickable); `view_only` keeps to those in view.
