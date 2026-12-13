@@ -2,7 +2,7 @@ extends Node3D
 
 # The Dynasty first-person arms (src/client/character/dynasty_arms.gd) for tools/shot_node.gd (Kathleen): the arms hanging from the middle of the shoulders at the origin, playing a clip, a stick in the right hand.
 #   godot --path . --script res://tools/shot_node.gd -- --script=res://tools/dynasty_arms_view.gd --clip=swing_fp --at=0.5 --hold --out=C:/temp/arms.png --height=1.2 --pitch=-15
-# --clip= idle swing_fp jab throw use; --at= seconds into it; --hold puts a 0.7 m stick in the right hand mount. A dummy box fixes the camera's centre (the skinned bounds are not meaningful).
+# --clip= idle swing_fp jab throw use; --at= seconds into it; --hold puts a 0.7 m stick in the closed right hand, as the game holds a tool. A dummy box fixes the camera's centre (the skinned bounds are not meaningful).
 
 const Arms := preload("res://src/client/character/dynasty_arms.gd")
 
@@ -41,5 +41,6 @@ func _init() -> void:
 		cyl.height = 0.7
 		stick.mesh = cyl
 		stick.rotation.x = PI * 0.5
-		stick.position = Vector3(0.0, 0.0, -0.35)
+		stick.position = arms.grip_in_mount("r") + Vector3(0.0, 0.0, -0.25)   # the handle in the closed fingers, as held_item.gd places a tool (QA #139)
 		arms.hand_mount_r.add_child(stick)
+		arms.set_grip(false, true)

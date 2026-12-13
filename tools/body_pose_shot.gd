@@ -9,6 +9,7 @@ extends SceneTree
 # --fist=ball draws the old ball fist round a held grip instead of his own hand closed on it (dynasty_grip.gd, BugsList 177: before and after pictures).
 # --turn=deg turns him on the spot after the pose (+ to his left): under 40 degrees the feet stay planted, more and they step round (the still, 7 frames
 # later, catches the step at whatever point it has reached).
+# --log puts a 3 m log on his right shoulder, his right hand holding it (QA #143); use --clip=carry_idle or carry_walk.
 # --ghost draws him as a ruin's ghost (npc_view.gd ghost_look: pale, see-through, its own faint light) against a night sky (RUIN_GHOSTS.md).
 # --dist=m and --look-y=m move the camera back and aim it higher (defaults 1.8 and 0.4; --dist=3.4 --look-y=0.9 frames a whole standing body).
 # --model=<id> draws that body model (body_models.gd: body_1 Body A, body_2 Body B, body_3 Body C) with no sliders.
@@ -36,6 +37,7 @@ var worn: Array = []
 var ghost: bool = false
 var move: Vector2 = Vector2.ZERO
 var hold: String = ""
+var shoulder_log: bool = false   # --log: a 3 m log on the right shoulder, the right hand on it (dynasty_log_arm.gd, QA #143)
 var held: Array = []        # [model, kind] from hold_in
 var turn_deg: float = 0.0
 var npc: String = ""
@@ -60,6 +62,8 @@ func _init() -> void:
 			move = Vector2(xz[0], xz[1]) if xz.size() == 2 else Vector2.ZERO
 		elif a.begins_with("--hold="):
 			hold = a.trim_prefix("--hold=")
+		elif a == "--log":
+			shoulder_log = true
 		elif a.begins_with("--turn="):
 			turn_deg = float(a.trim_prefix("--turn="))
 		elif a.begins_with("--dist="):
@@ -113,6 +117,13 @@ func _init() -> void:
 		ShapesScript.wait()      # the body's shapes (dynasty_shapes.gd, the skin's tuck-in under clothes) made before he dresses, so the still never shows them half done
 		print("worn pieces: ", WornLookScript.attach(body, worn))
 		WornShellScript.wait()   # and the fitted layers over the shaped mesh, which the body hangs in its next frame
+
+	if shoulder_log:
+		body.set_shoulder_log(3.0, 0.14)
+		var log_arm: Node = body.skeleton.get_node_or_null("LogArm")
+
+		if log_arm != null:
+			log_arm.set("weight", 1.0)   # held at once: the still is taken a few frames in, before the ease would finish
 
 	if hold != "":
 		var table = ItemTableScript.load_default()
