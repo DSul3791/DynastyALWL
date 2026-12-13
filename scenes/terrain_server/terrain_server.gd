@@ -624,6 +624,8 @@ func _ready() -> void:
 		var group = settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m))))
 		var row_f: float = ClimateScript.row_f_of_z(pos.z, float(settings.tile_size_m))
 		return DrinkRulesScript.tile_rows(generator.get_tile(generator.tile_of(pos.x, pos.z)), pos, reach, func(height: float) -> float: return WeatherScript.year_mean_c(group, height, row_f, settings.equator_tile_row))
+	items.water_tile_ready = func(pos: Vector3) -> bool: return generator.tile_cached(pos.x, pos.z)   # a raft never stalls the tick on a tile read
+	items.water_level_at = func(pos: Vector3) -> float: return float(_water_at(pos)[0])   # the water's surface (NAN: none), the Log raft's waterline
 	items.water_depth_at = func(pos: Vector3) -> float:
 		var water: Array = _water_at(pos)
 		return 0.0 if is_nan(water[0]) else maxf(float(water[0]) - float(water[1]), 0.0)
@@ -704,6 +706,7 @@ func _ready() -> void:
 	items.send_storage_view = func(peer, id, numbers, counts, containers): net.storage_view.rpc_id(peer, id, numbers, counts, containers)
 	items.send_craft_stock = func(peer, numbers, counts): net.craft_stock.rpc_id(peer, numbers, counts)
 	items.send_cart_pull = func(peer, id, pace_dms): net.cart_pull.rpc_id(peer, id, pace_dms)
+	items.send_raft_captain = func(peer, id): net.raft_captain.rpc_id(peer, id)
 	items.send_items_moved = func(peer, ids, positions, yaws): net.items_moved.rpc_id(peer, ids, positions, yaws)
 	items.send_logs_moved = func(peer, ids, positions, poses): net.logs_moved.rpc_id(peer, ids, positions, poses)
 	items.send_step_to = func(peer, spot, yaw): net.step_to.rpc_id(peer, spot, yaw)

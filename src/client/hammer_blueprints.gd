@@ -25,7 +25,7 @@ const KeyBindings := preload("res://src/client/key_bindings.gd")
 const TIER_ORDER := ["Primitive", "Crude", "Thatch", "Straw", "Wicker", "Hide", "Rustic", "Log", "Improved", "Fine", "Ornate", "Refined", "Wooden", "Feather", "Sturdy", "Stone", "Advanced", "Superior", "Brick", "Engineered", "Fortified", "Bronze", "Iron", "Steel"]
 const LADDER_WORDS := ["Primitive", "Improved", "Advanced"]   # station names that carry the tier as a plain first word: "Primitive smelter"
 # The groups down the side, in this order (blueprints.json "category"); a group not named here follows them, by name.
-const CATEGORY_ORDER := ["Walls and doors", "Foundations", "Roofs and ceilings", "Stairs, ladders and supports", "Bridges", "Fences and gates", "Workshops and stations", "Furniture", "Storage and shelter", "Lights and decoration", "Water", "Garden"]
+const CATEGORY_ORDER := ["Walls and doors", "Foundations", "Roofs and ceilings", "Stairs, ladders and supports", "Bridges", "Boats", "Fences and gates", "Workshops and stations", "Furniture", "Storage and shelter", "Lights and decoration", "Water", "Garden"]
 const PLANS_TAB := "Saved plans"
 
 const DEFAULT_MODE := "repair"           # Dave 10 Nov 2026: a hammer first taken in hand (and after a game start) is on Repair, the first line of its list
