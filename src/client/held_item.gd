@@ -2137,6 +2137,12 @@ func _pose_bow(state: String, draw: float, _delta: float) -> void:
 
 	if _arms != null and _arms.has_method("set_grip"):
 		var handle: bool = _fist_grip and _model != null and _model.visible and _model.get_parent() == _arms.hand_mount_r
+
+		# Mounted before the arms' own hands were made (a tool in hand at the welcome, while the prebuild still runs): placed again across the fist once
+		# they exist (review of PR #2566), not left along the fingers until the next item change.
+		if handle and not _fist_placed and _arms.has_method("fist_in_mount") and _arms.fist_in_mount() != Vector3.ZERO:
+			_arms.hand_mount_r.remove_child(_model)
+			_mount_model()
 		_arms.set_grip(bow and _first_person, (bow or handle) and _first_person, handle and not bow)   # Dave's hands close round the bow's grip and hook the string, and the right hand round a tool's handle (dynasty_arms.gd "grip", QA #139)
 
 	if not bow:
@@ -4217,11 +4223,13 @@ func _show_model() -> void:
 # Put the model in the hand: its business end leads along the fingers (-Z of the mount) and the grip sits in the palm.
 # Falls back to the old spot in front of the camera when there are no arms.
 var _fist_grip: bool = false   # first person: the held model's handle is in the right hand's closed fingers (dynasty_arms.gd grip, QA #139)
+var _fist_placed: bool = false  # and it was placed across the fist (the arms' own hands were ready at the mount)
 
 
 func _mount_model() -> void:
 	_mounted = _arms != null
 	_fist_grip = false
+	_fist_placed = false
 	var third_fist: Node3D = _model.get_node_or_null(THIRD_FIST_NAME) as Node3D
 
 	if third_fist != null:
@@ -4262,6 +4270,7 @@ func _mount_model() -> void:
 		var fist: bool = _arms.has_method("fist_in_mount") and _arms.fist_in_mount() != Vector3.ZERO
 
 		if fist:
+			_fist_placed = true
 			tilt = Basis.IDENTITY
 			turn = DynastyArmsScript.handle_turn()     # Dave's hands: the handle across the palm in the closed fist (QA #139, Lane A 13 Dec)
 
