@@ -1447,7 +1447,7 @@ func _spare_untinted(material: BaseMaterial3D) -> void:
 const DEFAULT_HAIR := Color(0.25, 0.16, 0.09)      # body_generator.gd make_genome's default hair, close to the painted hair of the three styles
 const HAIR_ROUGHNESS := 0.9                        # hair scatters light: matte, a soft sheen at most
 const HAIR_SPECULAR := 0.2
-const HAIR_TINT_MAX := 3.0                        # the painted hair is dark: a light colour may brighten it this much per channel
+const HAIR_TINT_MAX := 9.0                        # the painted hair is dark: a light colour may brighten it this much per channel; 9 reaches the creator's palest hair (0.85, 0.82, 0.75), whose blue is 8.3 x the painted blue (3.0 left grey and white hair brown)
 
 
 static func hair_tint(colour: Color) -> Color:
