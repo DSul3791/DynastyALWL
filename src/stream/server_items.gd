@@ -9289,7 +9289,7 @@ func _fire_expire(it: Dictionary) -> bool:
 # A fire that goes (cold too long, or laid and never lit) leaves what its store still held beside it: food left cooking and spare wood are never
 # deleted with it. The store itself goes with the fire. A player's fire leaves its Campfire kit's parts too, as an empty fire picked up does
 # (_kit_parts: 16 stones, 2 sticks; coordinator 23 Nov 2026: the kit vanished with it); a camp's pit was never a kit.
-func _fire_spill_store(it: Dictionary) -> void:
+func _fire_spill_store(it: Dictionary, life_s: float = 0.0) -> void:
 	if not it["fire"].has("camp") and int(it.get("number", 0)) == table.number_of("campfire_kit"):
 		for pair in _kit_parts(int(it["number"]), _fire_start_sticks()):
 			drop_in_world(int(pair[0]), int(pair[1]), it["pos"] + Vector3(-0.6, 0.0, 0.0))
@@ -9302,7 +9302,7 @@ func _fire_spill_store(it: Dictionary) -> void:
 
 	for slot in box.slot_count:
 		if box.numbers[slot] != 0 and box.counts[slot] > 0:
-			drop_in_world(box.numbers[slot], box.counts[slot], it["pos"] + Vector3(0.6, 0.0, 0.0), box.wear[slot], 0.0, NAN, NAN, "", box.inst_of(slot))
+			drop_in_world(box.numbers[slot], box.counts[slot], it["pos"] + Vector3(0.6, 0.0, 0.0), box.wear[slot], life_s, NAN, NAN, "", box.inst_of(slot))
 
 	_chests.erase(uid)
 

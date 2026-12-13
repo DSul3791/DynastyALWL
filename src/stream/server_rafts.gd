@@ -15,7 +15,7 @@ extends RefCounted
 # hammer repairs it like a building. Running aground faster than hit_from_mps costs hit_per_mps for each m/s over it (struct "raft" "dmg", saved;
 # server_items.piece_condition takes it off the condition). At 0, by a hit or by wear, it breaks apart (break_up): the captain lets go and swims,
 # and rubble_share of its materials wash up on the nearest dry shore (loose things do not float in this game). hit() is the hook for later attackers.
-# What stood on the deck is wrecked with it, but what it held (a chest, a fire's pot) washes up whole beside the rubble (A-28).
+# What stood on the deck is wrecked with it, but what it held (a chest, a fire's pot, a site's materials) washes up whole beside the rubble (A-28).
 
 const Weather := preload("res://src/shared/weather.gd")
 const PlacementRules := preload("res://src/shared/placement_rules.gd")
@@ -525,10 +525,18 @@ func break_up(id: int, why: String) -> void:
 
 		if o.has("fire"):
 			o["pos"] = shore
-			host._fire_spill_store(o)   # its pot and wood (and a Campfire kit's parts) beside the rubble
+			host._fire_spill_store(o, host.CLEARED_LIFETIME_S)   # its pot and wood (and a Campfire kit's parts) beside the rubble
 			host._items.erase(rider)
 		else:
 			_spill(int(o["struct"].get("uid", 0)), shore)
+
+			if o["struct"].has("site"):   # a building site: what was put into it
+				var site: Dictionary = o["struct"]["site"]
+
+				for key in site.get("have", {}):
+					for pair in host._kinds_back(str(key), int(site["have"][key]), site.get("kinds", {})):
+						host.drop_in_world(int(pair[0]), int(pair[1]), shore, 0, host.CLEARED_LIFETIME_S)
+
 			host._remove_struct(rider, o, host._structures.get(str(o["struct"]["kind"]), {}))
 
 	host._remove_struct(id, it, def)
