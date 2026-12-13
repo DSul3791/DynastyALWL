@@ -45,7 +45,6 @@ const CARRY_LOG_X := 0.18
 const CARRY_LOG_Y := 0.2
 const ARMS_SPREAD := 1.3               # the first-person shoulders' distance from the middle, times the body's 0.21 m
 const SWING_FP_S := 0.95                # the first-person chop: its keys below are in seconds of this (motion_extra.gd CHOP_LENGTH; 0.55 s until 31 Oct 2026)
-const GUARD_AT_S := 0.47               # the sword guard pose: _swing_fp at this second (the blade crossing the front, just before the impact)
 const LEFT_REST_ARM := Vector3(0.0, 0.0, -0.07)
 const LEFT_REST_FOREARM := Vector3(0.12, 0.0, 0.0)
 # The bow, first person (Dave 10 Nov 2026: the bow was held wrong; "the string should always be inline with the bow wooden part ... place the arrow over the left side
@@ -403,9 +402,9 @@ func _build_animations() -> void:
 	library.add_animation("swing_fp", _once(SWING_FP_S, 22, _swing_fp))
 	library.add_animation("swing_fp_down", _once(SWING_FP_S, 22, _swing_fp_down))
 	# A sword's chained swings (Dave 13 Dec 2026, R-COMBAT-SWORD): swing_fp cuts right to left, swing_fp_back is the same stroke run backward (left to
-	# right), and guard holds the blade across the front while right click blocks (the swing's pose just before its impact).
+	# right), and guard holds the blade raised across the chest while right click blocks (_guard).
 	library.add_animation("swing_fp_back", _once(SWING_FP_S, 22, func(p: float) -> Dictionary: return _swing_fp(1.0 - p)))
-	library.add_animation("guard", _loop(2.0, 4, func(_p: float) -> Dictionary: return _swing_fp(GUARD_AT_S / SWING_FP_S)))
+	library.add_animation("guard", _loop(2.0, 4, _guard))
 	library.add_animation("carry_idle", _loop(3.0, 12, func(p): return _carry(_idle(p), p, 0.5)))
 	library.add_animation("carry_walk", _loop(1.2, 16, func(p): return _carry(_gait(p, 0.38, 0.95, 0.3, 0.12, 0.2, 0.05, 0.05, 0.02, 0.03), p, 1.0)))
 	library.add_animation("jab", _once(0.5, 10, _jab))
@@ -698,6 +697,15 @@ func set_shoulder_log(length: float, radius: float, color: Color = Color(0.32, 0
 	_log_two.rotation = _log.rotation
 	_log_two.position = _log.position + Vector3(radius * 2.1, -radius * 0.4, 0.0)   # side by side, out over the arm
 	_log_two.visible = true
+
+
+# The sword's block stance (R-COMBAT-SWORD): the upper arm forward and up (between the jab's 1.45 and rest), the elbow bent so the hand comes
+# up in front of the chest, turned a little inward, the wrist turned so the blade lies across the front. Held still.
+func _guard(_p: float) -> Dictionary:
+	return {
+		"arm_r": Vector3(1.0, -0.35, 0.1), "forearm_r": Vector3(1.3, 0.0, 0.0), "hand_r": Vector3(0.3, -0.9, 0.0),
+		"arm_l": LEFT_REST_ARM, "forearm_l": LEFT_REST_FOREARM,
+	}
 
 
 # A thrust straight ahead from the shoulder (a spear).
