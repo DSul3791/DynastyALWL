@@ -364,8 +364,10 @@ class Reach:
         changed = False
         g = self.give
         if "snare_trap" in self.built or self.traps.get("kind") in self.built:
+            caught = self.traps.get("species_weight", {})   # the snare's own catches (rabbit, fox); fowl come from the stick trap
             for sp, iid in self.traps.get("whole_items", {}).items():
-                changed |= g(iid, "a %s taken whole from a snare" % sp)
+                if not caught or sp in caught:
+                    changed |= g(iid, "a %s taken whole from a snare" % sp)
         for kind, d in self.traps.get("kinds", {}).items():
             if kind in self.built:
                 for sp, iid in d.get("live_items", {}).items():
@@ -380,9 +382,9 @@ class Reach:
                     changed |= g(b.get(k), "a %s hen's brood in a coop" % sp)
             if self.has(b.get("young_male")):
                 changed |= g(b.get("male"), "a young %s grown in a coop" % sp)
-        cage = any(k in self.built for k in self.structures if k.endswith("_cage"))
+        cage = "rabbit_cage" in self.built   # the cage that takes rabbits (the bird cages keep birds)
         manure = self.coops.get("manure", {})
-        if (coop or cage) and any(self.has(i) for lst in self.coops.get("live", {}).values() for i in lst):
+        if (coop or any(k in self.built for k in self.structures if k.endswith("_cage"))) and any(self.has(i) for lst in self.coops.get("live", {}).values() for i in lst):
             changed |= g(manure.get("item"), "left by a fed animal in a coop or cage")
         for adult, d in self.coops.get("litters", {}).items():
             if cage and self.has(adult):
