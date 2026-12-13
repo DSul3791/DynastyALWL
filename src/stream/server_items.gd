@@ -166,6 +166,8 @@ const SRC_REWARD := "quest"
 const SRC_RETURN := "returned"   # handed back, not gathered: a refund, a site taken down, a rock pile unpiled, shovelfuls the ground refused (no goal got: count)
 var _gain_source: String = SRC_PICKUP   # who is adding right now; callers set it around give()
 var _gain_quiet: bool = false        # wearing and taking off gear moves items without gaining any
+var _action_gains: Dictionary = {}   # Vector2i(peer, number) -> count the gain feed already sent during this _action (a give() inside it sends its own)
+var _action_on: bool = false         # inside _action, before its closing _send_changes
 var send_world_items: Callable # (peer, added Array, removed PackedInt32Array)
 var ground_height: Callable    # (x, z) -> ground height in metres, or NAN; set by the server scene
 var cave_scatter: Callable     # (cell Vector2i, cell_m) -> PackedFloat32Array, 5 floats per cave floor spot in that cell: x, y, z, kind (0 stone, 1 boulder), radius; set by the server scene
@@ -334,6 +336,10 @@ var _last_queue_act: Dictionary = {}   # peer -> msec of its last accepted queue
 const CRAFT_QUEUE_ENTRIES := 10
 const CRAFT_QUEUE_MAX_COUNT := 20
 var _stance: Dictionary = {}        # peer -> 0 stand, 1 crouch, 2 sit, 3 lie
+var _stance_set_msec: Dictionary = {}   # peer -> when the player last chose a stance (_set_stance): the walk-off rule waits STANCE_SETTLE_MS after it
+# E on a chair or a bed moves the body onto it in one frame (terrain_client _sit_on_seat, _lie_on_bed). The next position report reads that jump as a
+# sprint and the walk-off rule stood the player up at once (Dave 12 Dec 2026, live 13174: "I bounce in and then out of the bed. it does the same with a chair").
+const STANCE_SETTLE_MS := 1500
 var _moving: Dictionary = {}        # peer -> smoothed 0..1, 1 while walking about
 var _crawling: Dictionary = {}      # peer -> true while lying and moving (the stealthy crawl, Dave QA #10, 25 Nov 2026): work, not rest (crawling_of)
 var _worn_spill: Dictionary = {}   # player key -> bag rows from a worn bag that lost its slots, put in the pack at load (_clean_worn)
@@ -1088,6 +1094,7 @@ func peer_left(peer: int) -> void:
 	_strain.erase(peer)
 	_strain_sent.erase(peer)
 	_stance.erase(peer)
+	_stance_set_msec.erase(peer)
 	_guide.erase(peer)      # a rejoin hears the next goal again
 	_body.erase(peer)
 	_voice_at.erase(peer)
@@ -1765,6 +1772,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		return   # an absent player (no position report for ABSENT_MS) acts on nothing: a game that stops reporting is no untouchable body that still crafts and eats (gate review); a frozen game's next report puts it back within 0.2 s
 
 	var before: Array = _snapshot(inv)
+	_action_gains = {}
+	_action_on = true
 
 	if kind == Net.ACT_MOVE:
 		inv.move(a, b)             # move() ignores bad slots
@@ -2047,7 +2056,9 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 			_say(peer, "Resetting the world is for admins.")
 
 	_end_bag_edit(peer)
-	_send_changes(peer, inv, before)
+	_action_on = false
+	_send_changes(peer, inv, before)   # reports only what the gives inside the action did not report already (Dave 12 Dec 2026: "4 meat", 2 in the pack)
+	_action_gains = {}
 	_dirty = true
 
 
@@ -10413,8 +10424,16 @@ func _report_gains(peer: int, inv, before: Array) -> void:
 			gained[was_n] = int(gained[was_n]) - int(before[1][i])
 
 	for number in gained:
-		if int(gained[number]) > 0:
-			send_received.call(peer, table.id_of(int(number)), int(gained[number]), _gain_source)
+		var n: int = int(gained[number])
+		var key: Vector2i = Vector2i(peer, int(number))
+
+		if _action_on:
+			_action_gains[key] = int(_action_gains.get(key, 0)) + maxi(n, 0)
+		else:
+			n -= int(_action_gains.get(key, 0))   # _action's closing report: a give() inside the action sent these already
+
+		if n > 0:
+			send_received.call(peer, table.id_of(int(number)), n, _gain_source)
 
 
 func _snapshot(inv) -> Array:
@@ -20204,6 +20223,7 @@ func _set_stance(peer: int, wanted: int) -> void:
 
 	if int(_strain.get(peer, {}).get("state", 0)) < 2 and not strain_going(peer):
 		_stance[peer] = wanted
+		_stance_set_msec[peer] = Time.get_ticks_msec()
 
 		if wanted != 3:
 			_end_sleep(peer)
@@ -22182,7 +22202,7 @@ func _note_motion(peer: int, position: Vector3) -> void:
 		_moving[peer] = lerpf(float(_moving.get(peer, 0.0)), 1.0 if speed > 0.4 else 0.0, clampf(dt * 1.0, 0.0, 1.0))
 
 		# Walking off stands a sitting or lying player up.
-		if int(_stance.get(peer, 0)) >= 2 and (lying_pace if int(_stance.get(peer, 0)) == 3 else speed) > float(_exertion_cfg.get("stand_up_speed_mps", 1.5)) and int(_strain.get(peer, {}).get("state", 0)) < 2 and not _forced_sleep(peer) and not knock.down(peer):   # a knockdown's push (5 m/s) does not stand them up
+		if int(_stance.get(peer, 0)) >= 2 and (lying_pace if int(_stance.get(peer, 0)) == 3 else speed) > float(_exertion_cfg.get("stand_up_speed_mps", 1.5)) and int(_strain.get(peer, {}).get("state", 0)) < 2 and not _forced_sleep(peer) and not knock.down(peer) and now - int(_stance_set_msec.get(peer, -100000)) > STANCE_SETTLE_MS:   # the move onto a seat or bed is no walk-off; a knockdown's push (5 m/s) does not stand them up
 			_stance[peer] = 0
 			_asleep.erase(peer)
 			_crawling.erase(peer)
