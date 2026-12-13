@@ -770,7 +770,10 @@ func act(peer: int, kind: String, aid: int, text: String) -> String:
 		var p: Vector3 = host._peer_pos.get(peer, Vector3.INF)
 
 		if p == Vector3.INF or Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() > float(cfg.get("name_reach_m", 5.0)):
-			return "Get closer to feed it."
+			return "Get closer to feed it." if text != "shear" else "Get closer to shear it."
+
+		if text == "shear" or (shears(str(a["sp"])) > 0 and _knife_in_hand(peer)):
+			return _shear(peer, a, who)   # "Shear it for wool" in the list, or E with a knife in hand
 
 		return _hand_feed(peer, a, who)
 
@@ -918,6 +921,42 @@ func _order(a: Dictionary, order: String, peer: int) -> void:
 		a["hob_m"] = float(cfg.get("stay_m", 8.0))
 	else:
 		a["order_peer"] = peer   # follow, or come and then stay where it reached you
+
+
+# Wool from a tame sheep (TODO W4, 13 Dec 2026): a knife in hand shears it once a season (a quarter of the game year) for taming.json
+# "shear_wool" of its kind. A sheep killed for its carcass still gives wool. No new item: the knife does the shearing.
+# shortcut: the shorn season is kept per kind with the bowl's record, as fed_day is, so two sheep of one bowl share it.
+func shears(sp: String) -> int:
+	return int(cfg.get("shear_wool", {}).get(sp, 0))
+
+
+func _knife_in_hand(peer: int) -> bool:
+	var number: int = host.held_number(peer)
+	return number != 0 and str(host.table.entry(host.table.id_of(number)).get("tool_class", "")) == "knife"
+
+
+func _shear(peer: int, a: Dictionary, who: String) -> String:
+	var sp: String = str(a["sp"])
+	var wool: int = shears(sp)
+
+	if wool <= 0:
+		return "Only a sheep gives wool."
+
+	if not _knife_in_hand(peer):
+		return "Hold a knife to shear it."
+
+	var t: Dictionary = state(int(a["tame_bowl"]))
+	var rec: Dictionary = t["tame"].get(sp, {})
+	var season: int = int(floorf(host._now_game_s() / (DAY_S * 365.0 / 4.0)))
+
+	if int(rec.get("shorn", -1)) == season:
+		return "%s was shorn this season. The wool grows back by the next." % who
+
+	rec["shorn"] = season
+	t["tame"][sp] = rec
+	host._dirty = true
+	host.give(peer, host.table.number_of("wool"), wool)
+	return "You shear %s: %d wool." % [who if who != "It" else "it", wool]
 
 
 # Food in hand that it eats, E on it: it eats one piece, today's meal (Dave: "if you have a feed bag in your hand pressing e will feed

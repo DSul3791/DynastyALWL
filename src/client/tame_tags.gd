@@ -15,6 +15,7 @@ const COMMANDS := [
 	["Hitching", [["Hitch to the sleigh or wagon I hold", "hitch", ""]]],
 	["Logging", [["Put on the logging bridle", "skid", "bridle"], ["Hook the nearest two logs", "skid", "attach"], ["Drop the logs", "skid", "drop"], ["Take off the logging bridle", "skid", "unbridle"]]],
 	["Food", [["Feed it the food in my hand", "feed", ""]]],
+	["Wool", [["Shear it (a sheep, with a knife in hand)", "feed", "shear"]]],   # TODO W4: server_taming.gd _shear, sent as a feed with "shear"
 ]
 
 const LIFT_M := 1.6               # the number this far over the animal's feet
