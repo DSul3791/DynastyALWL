@@ -9452,7 +9452,7 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"slots": 1,
-				"note": "Placed piece: row state 548. Sap tapping (coordinator 13 Dec 2026, sap had no source): built with the hammer from a stick and a Bucket within on_tree_m of a standing birch or maple; it fills its slot with Sap by the game hour (structures.json sap_per_hour, most in spring), worked out when someone opens it (server_items.gd _sap_tap_catch_up). Was a future placeholder (item_system.md)."
+				"note": "Placed piece: row state 549. Sap tapping (coordinator 13 Dec 2026, sap had no source): built with the hammer from a stick and a Bucket within on_tree_m of a standing birch or maple; it fills its slot with Sap by the game hour (structures.json sap_per_hour, most in spring), worked out when someone opens it (server_items.gd _sap_tap_catch_up). Was a future placeholder (item_system.md)."
 			},
 			"cheese_press": {
 				"number": 844,
