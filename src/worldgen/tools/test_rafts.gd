@@ -98,7 +98,7 @@ func _server() -> void:
 	items.send_slots = func(_p, _b): pass
 	items.send_world_items = func(_p, added, _r): rows_sent.append_array(added)
 	items.send_notice = func(_p, text): said.append(str(text))
-	items.send_raft_captain = func(_p, id): captain_sent.append(int(id))
+	items.send_raft_captain = func(_p, raft_id): captain_sent.append(int(raft_id))
 	items.ground_height = func(_x, _z): return -3.0
 	items.ground_now = func(_x, _z): return -3.0
 	items.ground_material = func(_x, _z): return "sand"
