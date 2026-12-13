@@ -32,7 +32,8 @@ var _scanned: bool = false      # the saved rafts with their anchor up were foun
 var _step_in: float = 0.0
 var _rode: Dictionary = {}      # raft world id -> the ids that rode on it last step (_riders_now)
 var _look_in: Dictionary = {}   # raft world id -> steps until the cells near are read again for new riders
-const RIDER_LOOK_STEPS := 5     # every second at step_s 0.2: something set on a sailing deck rides within a second
+const RIDER_LOOK_STEPS := 5     # every second at step_s 0.2 (what is set on a sailing deck is caught at once by _new_from)
+var _new_from: int = 0          # the first world id made since the last step: new ids are checked every step
 
 
 static func cfg_of(def: Dictionary) -> Dictionary:
@@ -198,9 +199,13 @@ func _on_deck_at(it: Dictionary, p: Vector3, below_m: float) -> bool:
 
 # What rides on raft `id` now: placed things (sites too) and fires standing on its deck. Never another raft, a tree or a rock.
 func riders_of(id: int, it: Dictionary) -> Array:
+	return _riders_in(id, it, host._ids_near(it["pos"], 4.0))
+
+
+func _riders_in(id: int, it: Dictionary, ids) -> Array:
 	var out: Array = []
 
-	for other in host._ids_near(it["pos"], 4.0):
+	for other in ids:
 		if int(other) == id or not host._items.has(other):
 			continue
 
@@ -224,6 +229,9 @@ func _riders_now(id: int, it: Dictionary) -> Array:
 	var look: bool = int(_look_in.get(id, 0)) <= 0 or not _rode.has(id)
 	_look_in[id] = RIDER_LOOK_STEPS if look else int(_look_in.get(id, 0)) - 1
 	var out: Array = riders_of(id, it) if look else []   # the cells near are read every RIDER_LOOK_STEPS steps; between, the last riders ride on
+
+	if not look:
+		out = _riders_in(id, it, range(_new_from, host._next_id))   # but something set on the deck since the last step rides at once
 
 	for rider in _rode.get(id, []):
 		if not out.has(rider) and host._items.has(rider) and _on_deck_at(it, host._items[rider]["pos"], 0.1):
@@ -362,6 +370,8 @@ func tick(delta: float) -> void:
 			live.erase(id)   # anchored and nobody at the tiller: nothing to do until someone takes it
 			_rode.erase(id)
 			_look_in.erase(id)
+
+	_new_from = host._next_id
 
 
 # One step of `dt` seconds for raft `id`: ease the speed toward what the wind gives, steer, and move unless the water ahead is too shallow.
