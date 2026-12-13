@@ -4,29 +4,37 @@ extends RefCounted
 # and the one air temperature everything reads (docs/design/one_temperature.md, coordinator 8 Nov 2026):
 #   air at a place = sea_level_mean_c + seasonal_swing_c x cos(TAU (year phase - warmest_year_phase)) + the spell (spell_amplitude_c, spell_days)
 #                    + daily_range_c / 2 x day_shape(hour) - lapse_c_per_km x height / 1000
-# Weather (temp_c, so snow, breath, the HUD and the server's warmth), ice and snow all use it. Until the record exists the values come
-# from DEFAULTS below; at R6 the record's objects replace them with the same field names. Static helpers only; thread safe.
+# Weather (temp_c, so snow, breath, the HUD and the server's warmth), ice and snow all use it. The fields come from latitude (below).
+# Static helpers only; thread safe.
+#
+# snow_bias_c (OVERNIGHT_DECISIONS_8NOV.md row 21, one_sky_design.md section 7) is read by the snow and ice layer alone: whether rain falls
+# as snow, and the ice on still water, use the air plus snow_bias_c (starter -5.16 C, so for them the start island is the old 9 C island at
+# sea level, and its ice and snow figures hold); everything else (the HUD, breath, warmth, fire, cold water, cave air, springs, temp_c)
+# reads the plain air.
 
-# The starter island: Sonny's A4 shape (a swing of about +-5 C). Its sea-level year mean is not fixed here: it follows world.json's
-# latitude curve at the island's grid row (ISLAND_ROW; coordinator 8 Nov 2026, #717 row 21: row 4, about 34 S, 14.2 C, not Fort
-# William's 9 C), and the value below is only the fallback when world.json cannot be read. snow_bias_c (OVERNIGHT_DECISIONS_8NOV.md row 21,
-# one_sky_design.md section 7) is read by the snow and ice layer alone: whether rain falls as snow, and the ice on still water, use the
-# air plus snow_bias_c (starter -5.16 C, so for them the island is the old 9 C at sea level: the ice and snow figures tuned on 9 C, 2.8 cm
-# at the spawn pond and 5.6 cm by #8002, all hold, and the epic peaks stay snowy; row 21 judged about -6, this is its "close to the
-# old 9 C" exactly; coordinator 8 Nov: snow_bias_c = 9.0 minus the row mean); everything else (the HUD, breath, warmth, fire, cold water,
-# cave air, springs, temp_c) reads the plain air. daily_range_c 8
-# is the coordinator's starter value (judged, near the UK's land figures). rain_mm_yr is the island's background rain, carried for the
-# record's shape; the live weather does not read it yet (its wetness stays per zone). The other zones keep the weather's old zone
-# numbers in the same fields until their islands have records.
-const DEFAULTS := {
-	"starter": {"sea_level_mean_c": 14.16, "seasonal_swing_c": 5.0, "warmest_year_phase": 0.375, "daily_range_c": 8.0, "lapse_c_per_km": 6.5, "rain_mm_yr": 2000.0, "spell_amplitude_c": 4.0, "spell_days": [3.0, 6.0], "spell_stream": 31, "snow_bias_c": -5.16},
-	"desert": {"sea_level_mean_c": 28.0, "seasonal_swing_c": 8.0, "warmest_year_phase": 0.375, "daily_range_c": 14.0, "lapse_c_per_km": 6.5, "rain_mm_yr": 150.0, "spell_amplitude_c": 3.0, "spell_days": [3.0, 6.0], "spell_stream": 32},
-	"transition": {"sea_level_mean_c": 19.0, "seasonal_swing_c": 11.0, "warmest_year_phase": 0.375, "daily_range_c": 10.0, "lapse_c_per_km": 6.5, "rain_mm_yr": 700.0, "spell_amplitude_c": 3.0, "spell_days": [3.0, 6.0], "spell_stream": 33},
-	"arctic": {"sea_level_mean_c": -9.0, "seasonal_swing_c": 14.0, "warmest_year_phase": 0.375, "daily_range_c": 5.0, "lapse_c_per_km": 6.5, "rain_mm_yr": 400.0, "spell_amplitude_c": 3.0, "spell_days": [3.0, 6.0], "spell_stream": 34},
-}
+# Climate by latitude (R-WORLD-CLIMATE-LATITUDE, Dave 13 Dec 2026, choice C1: "temperatures, rainfall and weather strongly affected by the latitude"; plan doc
+# https://claude.ai/artifact/H68zWNYmGHDT745zHqZwvT): every field is a smooth curve over |latitude| (0 at the equator, 1 at the pole),
+# so the air changes smoothly as you travel north or south, with no jump at a row or zone edge. The year mean is world.json's
+# temperature_by_abs_latitude (the curve the tiles are baked with). The other curves have a control point exactly at the starter row's
+# centre (STARTER_ABS_LAT, row 4, 34.3 S), so the start area keeps its numbers (choice C2): mean 14.16, swing +-5, day range 8, spells
+# +-4, snow_bias_c -5.16. Seasonal swing grows toward the poles, the day's range is widest in the dry equator rows (design: WORLD_FORMAT_SPEC
+# "Seasonal swing by latitude"). snow_bias_c (choice C4, keep the start area's winter snow) is the snow and ice layer's offset over the
+# temperate band, fading to 0 at the desert and arctic edges. Curve numbers other than the starter's are judged first values, tuned in play.
+const STARTER_ABS_LAT := 4.0 / 10.5             # the starter row's centre in |latitude| (Climate.latitude_of_row(4) / 90)
+const STARTER_SNOW_BIAS_C := -5.16
+const SWING_BY_ABS_LAT := [[0.0, 0.0], [0.14, 2.0], [STARTER_ABS_LAT, 5.0], [0.71, 12.0], [1.0, 14.0]]   # 0 at the equator: the half-year flip there is no step
+const DAY_RANGE_BY_ABS_LAT := [[0.0, 14.0], [0.14, 12.0], [STARTER_ABS_LAT, 8.0], [0.71, 6.0], [1.0, 5.0]]
+const SPELL_BY_ABS_LAT := [[0.0, 3.0], [STARTER_ABS_LAT, 4.0], [1.0, 3.0]]
+const SNOW_BIAS_BY_ABS_LAT := [[0.14, 0.0], [0.24, STARTER_SNOW_BIAS_C], [0.62, STARTER_SNOW_BIAS_C], [0.71, 0.0]]
+# world.json temperature_by_abs_latitude, used only when world.json cannot be read.
+const MEAN_BY_ABS_LAT := [[0.0, 30.0], [0.14, 26.0], [0.24, 20.0], [0.43, 13.0], [0.62, 6.0], [0.71, 0.0], [1.0, -18.0]]
+const LAPSE_C_PER_KM := 6.5
+const WARMEST_YEAR_PHASE := 0.375
+const SPELL_DAYS := [3.0, 6.0]
+const SPELL_STREAM := 31                         # one spell noise for the world (the starter's old stream, so its spells are unchanged)
 
-# The weather's zone groups and the island each stands for until islands are looked up by position (the starter is the temperate island).
-const ISLAND_OF_ZONE := {"temperate": "starter", "desert": "desert", "transition": "transition", "arctic": "arctic"}
+# A caller that names only a zone group (no row) gets that group's middle row, on the starter's side of the equator (same seasons).
+const ZONE_ROW := {"desert": 0.0, "transition": 2.0, "temperate": 4.0, "starter": 4.0, "arctic": 9.0}
 
 # Cold and warm spells (coordinator and Sonny, 8 Nov 2026): a departure of the day's mean from the season, the same on server and client
 # from the world seed and the island. Sonny's fields: spell_amplitude_c (the +- size; starter 4 C, judged so the coast gets air frosts on
@@ -50,15 +58,14 @@ const DEG_PER_ROW := 90.0 / (float(TILES_Z) * 0.5)
 const STARTER_ROW := 4                    # the starter island's tile row (world.json starter_tiles: [3, 4]; the cave tile 3,4)
 
 
-# Islands whose sea-level year mean comes from world.json's latitude curve (temperature_by_abs_latitude) at the centre of their grid
-# row, the same curve the tiles are baked with (world_settings.gd temperature_for_row_c). The starter's is its tile row (STARTER_ROW,
-# about 34.3 S). The lapse stays the climate's own lapse_c_per_km. The other zones have no island row yet.
-const ISLAND_ROW := {"starter": STARTER_ROW}
 const WORLD_PATH := "res://worlds/base_world/world.json"
 const WorldSettingsScript := preload("res://src/worldgen/settings/world_settings.gd")
+# Fractional rows are snapped to this step (960 m on a 15,360 m tile, under 0.3 C of air) so the server can cache by it and agrees with
+# every client.
+const ROW_STEP := 1.0 / 16.0
 
-# DEFAULTS with the row means filled in from world.json, built once when the script loads (read-only afterwards, so thread safe).
-static var _islands: Dictionary = _from_world()
+# world.json's mean curve and lapse, read once when the script loads (read-only afterwards, so thread safe).
+static var _world: Dictionary = _from_world()
 
 # The tile row a world z (metres) lies in: row 0 runs from z 0 to one tile south (+Z), as terrain_client's weather zone counts it.
 static func row_of_z(z_m: float, tile_size_m: float) -> int:
@@ -66,8 +73,8 @@ static func row_of_z(z_m: float, tile_size_m: float) -> int:
 
 
 # One tile row in, its signed latitude in degrees out (south negative), held to the poles: latitude_for_z x 90 at the row's centre.
-static func latitude_of_row(row: int, equator_row: int = 0) -> float:
-	return clampf(-float(row - equator_row) * DEG_PER_ROW, -90.0, 90.0)
+static func latitude_of_row(row: float, equator_row: int = 0) -> float:
+	return clampf(-(row - float(equator_row)) * DEG_PER_ROW, -90.0, 90.0)
 
 
 # The game calendar is the starter island's (day 0 its spring equinox, midsummer at phase 0.25), so the sun's declination takes the
@@ -78,29 +85,69 @@ static func calendar_sign() -> float:
 
 # A row's own year phase (0 its spring equinox, 0.25 its midsummer) from the calendar's: half a year on across the equator from the
 # starter's hemisphere, the same on its side and on the equator row itself. For season reads by place (Steve's season_at).
-static func local_year_phase(year_phase: float, row: int, equator_row: int = 0) -> float:
+static func local_year_phase(year_phase: float, row: float, equator_row: int = 0) -> float:
 	var lat: float = latitude_of_row(row, equator_row)
 	var across: bool = lat != 0.0 and signf(lat) != calendar_sign()
 	return fposmod(year_phase + (0.5 if across else 0.0), 1.0)
 
 
 static func of_zone(group: String) -> Dictionary:
-	return _islands.get(ISLAND_OF_ZONE.get(group, "starter"), _islands["starter"])
+	return of_row(float(ZONE_ROW.get(group, STARTER_ROW)))
 
 
-# DEFAULTS, with each ISLAND_ROW island's sea_level_mean_c from world.json's curve at its row (the DEFAULTS value when it cannot be read).
+# The climate of a (fractional) tile row: of_latitude at its latitude.
+static func of_row(row: float, equator_row: int = 0) -> Dictionary:
+	return of_latitude(latitude_of_row(row, equator_row))
+
+
+# The climate at a latitude in degrees (either hemisphere): the fields mean_c, air_c, spell_c and the rest read, each from its curve.
+static func of_latitude(latitude_deg: float) -> Dictionary:
+	var a: float = clampf(absf(latitude_deg) / 90.0, 0.0, 1.0)
+	return {
+		"sea_level_mean_c": WorldSettingsScript.sample_curve(_world["mean"], a),
+		"seasonal_swing_c": WorldSettingsScript.sample_curve(SWING_BY_ABS_LAT, a),
+		"warmest_year_phase": WARMEST_YEAR_PHASE,
+		"daily_range_c": WorldSettingsScript.sample_curve(DAY_RANGE_BY_ABS_LAT, a),
+		"lapse_c_per_km": float(_world["lapse"]),
+		"spell_amplitude_c": WorldSettingsScript.sample_curve(SPELL_BY_ABS_LAT, a),
+		"spell_days": SPELL_DAYS,
+		"spell_stream": SPELL_STREAM,
+		"snow_bias_c": WorldSettingsScript.sample_curve(SNOW_BIAS_BY_ABS_LAT, a),
+	}
+
+
+# The row to read for a caller that may name no row (NAN): its zone group's middle row (ZONE_ROW), else the row given.
+static func row_or_zone(row: float, group: String) -> float:
+	return float(ZONE_ROW.get(group, STARTER_ROW)) if is_nan(row) else row
+
+
+# The fractional tile row of a world z (metres), centred like latitude_of_row (row r's centre is r), snapped to ROW_STEP: the row the
+# server and the clients read a spot's air at.
+static func row_f_of_z(z_m: float, tile_size_m: float) -> float:
+	return snappedf(z_m / tile_size_m - 0.5, ROW_STEP)
+
+
+# The ice row of a world z: row_f_of_z snapped to ICE_ROW_STEP (3.84 km). Pond, puddle and sea ice and the thaw moat read it on server and
+# client: the ice follows the latitude, while its caches stay few (an hourly walk over the winter per answer).
+const ICE_ROW_STEP := 0.25
+
+
+static func ice_row_of_z(z_m: float, tile_size_m: float) -> float:
+	return snappedf(z_m / tile_size_m - 0.5, ICE_ROW_STEP)
+
+
+# world.json's mean curve and lapse ({"mean", "lapse"}); the constants above when it cannot be read.
 static func _from_world() -> Dictionary:
-	var islands: Dictionary = DEFAULTS.duplicate(true)
+	var out: Dictionary = {"mean": MEAN_BY_ABS_LAT, "lapse": LAPSE_C_PER_KM}
 	var errors: Array = []
-	var settings = WorldSettingsScript.load_from_file(WORLD_PATH, errors) if FileAccess.file_exists(WORLD_PATH) else null
+	var settings: WorldSettingsScript = WorldSettingsScript.load_from_file(WORLD_PATH, errors) if FileAccess.file_exists(WORLD_PATH) else null
 
-	if settings == null:
-		return islands
+	if settings == null or settings.temperature_points.is_empty():
+		return out
 
-	for island in ISLAND_ROW:
-		islands[island]["sea_level_mean_c"] = settings.temperature_for_row_c(int(ISLAND_ROW[island]), 0.0)
-
-	return islands
+	out["mean"] = settings.temperature_points
+	out["lapse"] = settings.lapse_rate_c_per_km
+	return out
 
 
 # The spell (C) on this island at game time `game_s`: -spell_amplitude_c .. +spell_amplitude_c, smooth, the same for every caller with the same seed.
