@@ -351,7 +351,7 @@ The count uses the raft convention: one Log for each log-sized part, one Rope fo
 The same as the raft (**[RAFT 6]**). The canoe is a second kind of the same raft system:
 - A new `structures.json` row, `outrigged_canoe`, with the same `raft` block keys and the canoe numbers.
 - One new key in the `raft` block: `polar`, the heading table of section 5.1 (pairs of angle and factor). A row without `polar` uses the raft rule (cos up to `max_off_wind_deg`). This is the only code change to the speed rule.
-- Row keys for the inventory: `slots` 20, `max_kg` 600, as on the wagon.
+- Row keys for the inventory: `slots` 20, and `store_kg` 600 in the `raft` block (a wagon's `max_kg` is for vehicles only; plain storage has no weight limit).
 - One new place rule key: `near_land_m` 20.
 - No new protocol messages. `src/stream/server_rafts.gd` serves both kinds.
 

@@ -115,8 +115,11 @@ func room_kg(id: int) -> float:
 	if cart_id == 0:
 		var boat: Dictionary = host._items.get(id, {})
 
-		if host._rafts != null and host._rafts.is_raft(boat) and payload_kg(boat) > 0.0:   # a boat with its own store (the Outrigged Canoe, 600 kg)
-			return maxf(payload_kg(boat) - load_kg(id, []), 0.0)
+		if host._rafts != null and host._rafts.is_raft(boat):   # a boat with its own store: its raft block's store_kg (the Outrigged Canoe, 600 kg), none: no limit
+			var cap: float = float(host._rafts.cfg_of(host._structures.get(str(boat["struct"]["kind"]), {})).get("store_kg", 0.0))
+
+			if cap > 0.0:
+				return maxf(cap - load_kg(id, []), 0.0)
 
 		return INF
 

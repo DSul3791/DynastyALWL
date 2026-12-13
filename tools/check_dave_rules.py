@@ -1098,7 +1098,7 @@ def outrigged_canoe():
     check("R-SEA-OUTRIGGED-CANOE", float(r["max_off_wind_deg"]) == 135.0 and float(r["polar"][-1][0]) == 135.0, "\"this sail can sail 45 deg off that wind\" (135 degrees off downwind)")
     check("R-SEA-OUTRIGGED-CANOE", float(r["hull_factor"]) > float(raft["hull_factor"]) and float(r["top_mps"]) > float(raft["top_mps"]), "\"much faster than the raft because of its long sleek hull\"")
     check("R-SEA-OUTRIGGED-CANOE", float(r["near_land_m"]) > 0.0 and data("data/items/blueprints.json")["blueprints"]["outrigged_canoe"]["structure"] == "outrigged_canoe", "\"build this right on the water near the beach using a hammer to place the blueprint\"")
-    check("R-SEA-OUTRIGGED-CANOE", int(c["slots"]) > 0 and float(c["max_kg"]) > 0.0, "\"it will actually have an inventory like a wagon\"")
+    check("R-SEA-OUTRIGGED-CANOE", int(c["slots"]) > 0 and float(r["store_kg"]) > 0.0, "\"it will actually have an inventory like a wagon\"")
     src = (ROOT / "src/stream/server_rafts.gd").read_text(encoding="utf-8")
     check("R-SEA-OUTRIGGED-CANOE", "polar_at(c[\"polar\"]" in src and "_land_near(at," in src, "the server uses the canoe's heading table and the near-the-beach rule")
 
