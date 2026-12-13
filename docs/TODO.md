@@ -81,7 +81,7 @@ G2. **Idea, QA #136: which plants give food.** The tester cannot tell trees and 
 L1. **Goals stop at the first log.** The logging goals are "Fell a tree" and "Saw hardwood boards". No goal teaches the shoulder carry, a log pile, a log sleigh, the sawmill or planting a tree seed. Add goals for the main steps.
 
 ### Hunting
-H1. **Idea, QA #138: an aim mark outside Inspect.** Only the bow and Inspect mode show an aim mark. The tester cannot tell what they point at when they throw, hit or gather.
+H1. **QA #138: an aim mark outside Inspect.** Only the bow and Inspect mode show an aim mark. The tester cannot tell what they point at when they throw, hit or gather. Dave approved it (13 Dec 2026). Thread "Add reticle on / and move Inspect to ?".
 H2. **Idea, QA #137: teach Inspect mode.** The tester asks that the early goals say how to turn on Inspect mode and what it does.
 
 ### Exploring
