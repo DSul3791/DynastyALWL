@@ -506,7 +506,7 @@ func _ready() -> void:
 	@warning_ignore("confusable_local_declaration")
 	items.send_limp = func(peer, percent): net.limp.rpc_id(peer, percent)
 	items.send_soak = func(peer, percent, windy): net.soak.rpc_id(peer, percent, windy)
-	items.ice_cover_at = func(pos): return IceScript.cover(game_clock.seconds, settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m)))), maxf(pos.y, 0.0), 3.0, int(settings.master_seed), _row_of(pos), settings.equator_tile_row)   # the row's own winter
+	items.ice_cover_at = func(pos): return IceScript.cover(game_clock.seconds, settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m)))), maxf(pos.y, 0.0), 3.0, int(settings.master_seed), ClimateScript.ice_row_of_z(pos.z, float(settings.tile_size_m)), settings.equator_tile_row)   # the ice row's own winter (Climate.ice_row_of_z, as the client)
 	@warning_ignore("confusable_local_declaration")
 	items.send_worn = func(peer, numbers, insts):
 		net.worn.rpc_id(peer, numbers, insts)
@@ -615,7 +615,7 @@ func _ready() -> void:
 		return Vector3(0.0, NAN, 0.0) if best.y == INF and skipped else best   # NAN: not known yet (a tile the reach touches is not loaded)
 	items.water_near = func(pos, reach): return DrinkRulesScript.water_near(generator.get_tile(generator.tile_of(pos.x, pos.z)), pos, reach, false)
 	items.drink_water_near = func(pos, reach): return DrinkRulesScript.water_near(generator.get_tile(generator.tile_of(pos.x, pos.z)), pos, reach, true)   # and not down a bank (DrinkRules.REACH_DROP_M)
-	items.ice_moat_at = func(pos): return IceMoatScript.in_moat(pos, ice_moat.moat_cells(pos, game_clock.seconds, settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m)))), int(settings.master_seed), _row_of(pos), settings.equator_tile_row), items.water_near)   # a thaw's open shore: a drink or fill without a hole, as the player sees it (#729)
+	items.ice_moat_at = func(pos): return IceMoatScript.in_moat(pos, ice_moat.moat_cells(pos, game_clock.seconds, settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m)))), int(settings.master_seed), ClimateScript.ice_row_of_z(pos.z, float(settings.tile_size_m)), settings.equator_tile_row), items.water_near)   # a thaw's open shore: a drink or fill without a hole, as the player sees it (#729)
 	# The drink's source rows for vitals.json thirst.sources, from the baked tile (DrinkRules.tile_rows), with the year mean of this climate zone.
 	items.water_source = func(pos, reach) -> Array:
 		var group = settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m))))
@@ -857,7 +857,7 @@ func _ready() -> void:
 	animals.fog_world = {"tiles_dir": world_dir + "/tiles", "tile_size_m": float(settings.tile_size_m)}   # the cold-air floor for animals' sight in fog (fog_ground.gd)
 	animals.weather_ahead_at = func(hours, pos):   # a storm coming to the animal's own row (animals_in_weather_design.md 3; not the starter row's)
 		var row: int = floori(pos.z / float(settings.tile_size_m))
-		return WeatherScript.state(settings.master_seed, game_clock.seconds + float(hours) * 3600.0, settings.get_zone_group_for_row(row), 0.0, 0.0, row, settings.equator_tile_row)
+		return WeatherScript.state(settings.master_seed, game_clock.seconds + float(hours) * 3600.0, settings.get_zone_group_for_row(row), 0.0, 0.0, ClimateScript.row_f_of_z(pos.z, float(settings.tile_size_m)), settings.equator_tile_row)
 	animals.row_of = func(pos): return floori(pos.z / float(settings.tile_size_m))
 	animals.canopy = func(point): return flora.covered(point)
 	animals.air_at = func(pos):   # Weather.air_c at the animal (#620): its own row's zone and season (across the equator too) and its height
@@ -2261,14 +2261,15 @@ func _rain_hours_at(pos: Vector3, max_h: float) -> float:
 		_rain_hours_hour = hour
 
 	var row: int = floori(pos.z / float(settings.tile_size_m))
+	var row_f: float = ClimateScript.row_f_of_z(pos.z, float(settings.tile_size_m))   # rain or snow at this latitude, as _weather_here
 	var height: float = WeatherScript.band_height(pos.y)
 	var look: int = ceili(maxf(max_h, 0.0))
-	var key := Vector3i(row, int(round(height)), look)
+	var key := Vector3i(roundi(row_f / ClimateScript.ROW_STEP), int(round(height)), look)
 
 	if _rain_hours_cache.has(key):
 		return float(_rain_hours_cache[key])
 
-	var ago: float = WeatherScript.rain_hours_ago(settings.master_seed, float(hour) * 3600.0, settings.get_zone_group_for_row(row), height, row, settings.equator_tile_row, float(look))
+	var ago: float = WeatherScript.rain_hours_ago(settings.master_seed, float(hour) * 3600.0, settings.get_zone_group_for_row(row), height, row_f, settings.equator_tile_row, float(look))
 	_rain_hours_cache[key] = ago
 	return ago
 

@@ -75,10 +75,14 @@ static func _run(game_s: float, zone_group: String, altitude_m: float, depth_m: 
 	var water: float = maxf(Weather.snow_temp_at(start, zone_group, altitude_m, seed_value, row, equator_row), freeze_c)
 	var thickness: float = 0.0
 	var peak: float = 0.0
+	# Weather.snow_air_c, with the climate of this latitude worked out once for the whole walk (the same sums in the same order).
+	row = Weather.Climate.row_or_zone(row, zone_group)
+	var climate: Dictionary = Weather.Climate.of_row(row, equator_row)
+	var bias: float = Weather.Climate.snow_bias_c(climate)
 
 	for n in range(steps + 1):
 		var t: float = start + float(n) * HOUR_S
-		var air: float = Weather.snow_air_c(t, zone_group, altitude_m, seed_value, row, equator_row)   # the snow and ice layer's air: plus snow_bias_c (climate.gd)
+		var air: float = (Weather.Climate.air_c(climate, Weather.year_phase_at(t, row, equator_row), Weather.hour_of(t), altitude_m) + Weather.Climate.spell_c(climate, seed_value, t)) + bias   # the snow and ice layer's air: plus snow_bias_c (climate.gd)
 
 		if thickness <= 0.0:
 			water = maxf(water + (air - water) / lag_h, freeze_c)

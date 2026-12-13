@@ -12,7 +12,7 @@ extends RefCounted
 # sea level, and its ice and snow figures hold); everything else (the HUD, breath, warmth, fire, cold water, cave air, springs, temp_c)
 # reads the plain air.
 
-# Climate by latitude (Dave 13 Dec 2026, choice C1: "temperatures, rainfall and weather strongly affected by the latitude"; plan doc
+# Climate by latitude (R-WORLD-CLIMATE-LATITUDE, Dave 13 Dec 2026, choice C1: "temperatures, rainfall and weather strongly affected by the latitude"; plan doc
 # https://claude.ai/artifact/H68zWNYmGHDT745zHqZwvT): every field is a smooth curve over |latitude| (0 at the equator, 1 at the pole),
 # so the air changes smoothly as you travel north or south, with no jump at a row or zone edge. The year mean is world.json's
 # temperature_by_abs_latitude (the curve the tiles are baked with). The other curves have a control point exactly at the starter row's
@@ -22,7 +22,7 @@ extends RefCounted
 # temperate band, fading to 0 at the desert and arctic edges. Curve numbers other than the starter's are judged first values, tuned in play.
 const STARTER_ABS_LAT := 4.0 / 10.5             # the starter row's centre in |latitude| (Climate.latitude_of_row(4) / 90)
 const STARTER_SNOW_BIAS_C := -5.16
-const SWING_BY_ABS_LAT := [[0.0, 3.0], [STARTER_ABS_LAT, 5.0], [0.71, 12.0], [1.0, 14.0]]
+const SWING_BY_ABS_LAT := [[0.0, 0.0], [0.14, 2.0], [STARTER_ABS_LAT, 5.0], [0.71, 12.0], [1.0, 14.0]]   # 0 at the equator: the half-year flip there is no step
 const DAY_RANGE_BY_ABS_LAT := [[0.0, 14.0], [0.14, 12.0], [STARTER_ABS_LAT, 8.0], [0.71, 6.0], [1.0, 5.0]]
 const SPELL_BY_ABS_LAT := [[0.0, 3.0], [STARTER_ABS_LAT, 4.0], [1.0, 3.0]]
 const SNOW_BIAS_BY_ABS_LAT := [[0.14, 0.0], [0.24, STARTER_SNOW_BIAS_C], [0.62, STARTER_SNOW_BIAS_C], [0.71, 0.0]]
@@ -127,11 +127,20 @@ static func row_f_of_z(z_m: float, tile_size_m: float) -> float:
 	return snappedf(z_m / tile_size_m - 0.5, ROW_STEP)
 
 
+# The ice row of a world z: row_f_of_z snapped to ICE_ROW_STEP (3.84 km). Pond, puddle and sea ice and the thaw moat read it on server and
+# client: the ice follows the latitude, while its caches stay few (an hourly walk over the winter per answer).
+const ICE_ROW_STEP := 0.25
+
+
+static func ice_row_of_z(z_m: float, tile_size_m: float) -> float:
+	return snappedf(z_m / tile_size_m - 0.5, ICE_ROW_STEP)
+
+
 # world.json's mean curve and lapse ({"mean", "lapse"}); the constants above when it cannot be read.
 static func _from_world() -> Dictionary:
 	var out: Dictionary = {"mean": MEAN_BY_ABS_LAT, "lapse": LAPSE_C_PER_KM}
 	var errors: Array = []
-	var settings = WorldSettingsScript.load_from_file(WORLD_PATH, errors) if FileAccess.file_exists(WORLD_PATH) else null
+	var settings: WorldSettingsScript = WorldSettingsScript.load_from_file(WORLD_PATH, errors) if FileAccess.file_exists(WORLD_PATH) else null
 
 	if settings == null or settings.temperature_points.is_empty():
 		return out

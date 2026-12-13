@@ -184,6 +184,14 @@ func _init() -> void:
 	check(float(Climate.of_row(0.0)["seasonal_swing_c"]) < 5.0 and float(Climate.of_row(9.0)["seasonal_swing_c"]) > 10.0, "the seasonal swing grows toward the poles")
 	check(absf(Weather.air_c(midwinter, "temperate", 0.0, 777, 4.0) - Weather.air_c(midwinter, "temperate", 0.0, 777)) < 0.001, "a zone with no row reads its middle row (temperate = row 4)")
 	check(absf(Climate.row_f_of_z(4.5 * 15360.0, 15360.0) - 4.0) < 0.001, "row_f_of_z: a row's centre is its whole number")
+	var equator_step: float = 0.0
+
+	for d in range(0, 365, 5):
+		var t_eq: float = float(d) * 86400.0 + 15.0 * 3600.0
+		equator_step = maxf(equator_step, absf(Weather.air_c(t_eq, "desert", 0.0, 777, -Climate.ROW_STEP) - Weather.air_c(t_eq, "desert", 0.0, 777, Climate.ROW_STEP)))
+
+	check(equator_step < 0.3, "no step in the air across the equator, where the year flips by half (worst %.2f C)" % equator_step)
+	check(absf(Climate.ice_row_of_z(4.6 * 15360.0, 15360.0) - 4.0) < 0.001, "ice_row_of_z snaps to quarter rows")
 	check(Weather.season_of(0.0) == "spring" and Weather.season_of(0.375 * 365.0 * 86400.0) == "summer" and Weather.season_of(0.875 * 365.0 * 86400.0) == "winter", "season names")
 
 	# Town spirit.

@@ -2903,6 +2903,7 @@ var _drink_cell_m: float = 8.0
 var _row_here: int = WeatherScript.STARTER_ROW   # starter-calendar: until the first weather step; the tile row the player stands in (set each second in _update_weather): its own seasons, sun and ice
 var _eq_row: int = 0                 # the world's equator tile row
 var _row_f_here: float = WeatherScript.STARTER_ROW   # the player's fractional row (Climate.row_f_of_z): the air at their exact latitude
+var _ice_row: float = WeatherScript.STARTER_ROW      # the player's ice row (Climate.ice_row_of_z): pond, puddle and sea ice, as the server
 var _ice_across: bool = false        # the row is across the equator from the starter island (its year half a year on): ice answers kept for the other side are dropped
 var _view_season: String = ""       # the season the flora view draws: the player's, held near the equator's row edge (_update_weather)
 const VIEW_SEASON_EDGE_M := 64.0     # how far past that edge the player walks before the view takes the new side's season
@@ -3560,6 +3561,7 @@ func _update_weather() -> void:
 	var group: String = WeatherScript.zone_group(world.get("zones", []), int(world.get("equator_row", 0)), row)
 	_row_here = row
 	_row_f_here = ClimateScript.row_f_of_z(_anchor.z, tile_m)   # the server reads the same (terrain_server._weather_here)
+	_ice_row = ClimateScript.ice_row_of_z(_anchor.z, tile_m)
 	_eq_row = int(world.get("equator_row", 0))
 	var across: bool = ClimateScript.local_year_phase(0.0, row, _eq_row) > 0.25
 
@@ -3608,7 +3610,7 @@ func _update_weather() -> void:
 
 	if ocean_ice != null:
 		# The sea never freezes outside the arctic zone (Ice.sea_cover); there, salt water freezes at -1.8 C.
-		ocean_ice.update(_anchor, IceScript.sea_cover(game_clock.seconds, group, int(world.get("master_seed", 0)), _row_here, _eq_row))
+		ocean_ice.update(_anchor, IceScript.sea_cover(game_clock.seconds, group, int(world.get("master_seed", 0)), _ice_row, _eq_row))
 
 	if sound != null and sound.weather != null:
 		sound.weather.ice_cover = ice_now
@@ -3620,7 +3622,7 @@ func _update_weather() -> void:
 	tw = Probe.start()
 
 	if weather_look != null and weather_look.puddles != null:
-		weather_look.puddles.set_ice_from(game_clock.seconds, group, _anchor.y, _row_here, _eq_row)      # puddles freeze by the same rule, shallow (every 10 s)
+		weather_look.puddles.set_ice_from(game_clock.seconds, group, _anchor.y, _ice_row, _eq_row)      # puddles freeze by the same rule, shallow (every 10 s)
 
 	if sound_tests.weather_at < 0 and sound != null and sound.weather != null:
 		sound.weather.apply_state(weather)
@@ -3681,7 +3683,7 @@ var _ice_memo: Dictionary = {}   # [depth, zone group, seed, height band, game t
 var _ice_task: int = -1
 var _ice_task_out: Dictionary = {}   # written by the worker, read only after it finished
 var _ice_last: Dictionary = {}       # {"cover", "peak"} at the anchor
-var _ice_last_key: Array = []        # [zone group, height band] that answer was asked for
+var _ice_last_key: Array = []        # [zone group, height band, ice row] that answer was asked for
 var _ice_task_key: Array = []        # the same for the task still running
 
 
@@ -3694,18 +3696,18 @@ func _ice_season_now(group: String, seed_value: int) -> Dictionary:
 		WorkerThreadPool.wait_for_task_completion(_ice_task)
 		_ice_task = -1
 
-		if str(_ice_task_key[0]) == group and absi(int(_ice_task_key[1]) - band) <= 1:   # asked for another zone or height: dropped
+		if str(_ice_task_key[0]) == group and absi(int(_ice_task_key[1]) - band) <= 1 and absf(float(_ice_task_key[2]) - _ice_row) <= ClimateScript.ICE_ROW_STEP:   # asked for another zone, height or latitude: dropped
 			_ice_last = _ice_task_out
 			_ice_last_key = _ice_task_key
 
 	# The first answer, and the first after a new zone or a move of two height bands or more (a teleport, a respawn): worked out here once,
 	# so the step and the look never use another place's ice. A climb into the next band (under 0.1 C of air) waits for the worker.
-	if _ice_last.is_empty() or str(_ice_last_key[0]) != group or absi(int(_ice_last_key[1]) - band) >= 2:
-		_ice_last = IceScript.season(game_s, group, height, ICE_POND_DEPTH_M, seed_value, _row_here, _eq_row)
-		_ice_last_key = [group, band]
+	if _ice_last.is_empty() or str(_ice_last_key[0]) != group or absi(int(_ice_last_key[1]) - band) >= 2 or absf(float(_ice_last_key[2]) - _ice_row) > ClimateScript.ICE_ROW_STEP:
+		_ice_last = IceScript.season(game_s, group, height, ICE_POND_DEPTH_M, seed_value, _ice_row, _eq_row)
+		_ice_last_key = [group, band, _ice_row]
 	elif _ice_task < 0:
-		_ice_task_key = [group, band]
-		var row: int = _row_here
+		_ice_task_key = [group, band, _ice_row]
+		var row: float = _ice_row
 		var eq: int = _eq_row
 		_ice_task = WorkerThreadPool.add_task(func() -> void: _ice_task_out = IceScript.season(game_s, group, height, ICE_POND_DEPTH_M, seed_value, row, eq), true, "pond ice")
 
@@ -3719,7 +3721,7 @@ func _finish_ice_task() -> void:
 
 
 func _ice_memo_key(group: String, depth_m: float) -> Array:
-	return [depth_m, group, int(world.get("master_seed", 0)), int(floorf(maxf(_anchor.y, 0.0) / ICE_MEMO_BAND_M)), int(floorf(game_clock.seconds / ICE_MEMO_GAME_S))]
+	return [depth_m, group, int(world.get("master_seed", 0)), int(floorf(maxf(_anchor.y, 0.0) / ICE_MEMO_BAND_M)), int(floorf(game_clock.seconds / ICE_MEMO_GAME_S)), _ice_row]
 
 
 func _ice_memo_put(group: String, depth_m: float, season: Dictionary) -> void:
@@ -3733,7 +3735,7 @@ func _ice_season(group: String, depth_m: float) -> Dictionary:
 	var key: Array = _ice_memo_key(group, depth_m)
 
 	if not _ice_memo.has(key):
-		_ice_memo_put(group, depth_m, IceScript.season(game_clock.seconds, group, maxf(_anchor.y, 0.0), depth_m, int(world.get("master_seed", 0)), _row_here, _eq_row))
+		_ice_memo_put(group, depth_m, IceScript.season(game_clock.seconds, group, maxf(_anchor.y, 0.0), depth_m, int(world.get("master_seed", 0)), _ice_row, _eq_row))
 
 	return _ice_memo[key]
 
@@ -3752,7 +3754,7 @@ func _update_ice_feel_weather(ice_now: float, group: String, now: int, thaw_seas
 			_ice_thaw = _frozen_force.z
 		else:
 			var season: Dictionary = thaw_season if not thaw_season.is_empty() else IceScript.season(game_clock.seconds, group, maxf(_anchor.y, 0.0), ICE_POND_DEPTH_M,
-				int(world.get("master_seed", 0)), _row_here, _eq_row)
+				int(world.get("master_seed", 0)), _ice_row, _eq_row)
 			_ice_thaw = FrozenWater.thaw_of(float(season["cover"]), float(season["peak"]))
 
 		var moat: int = IceFeelScript.moat_cells(_ice_thaw)
@@ -4041,7 +4043,7 @@ func _update_frozen_water(group: String, now: int) -> void:
 			pools.append_array(_cave_streams._pools[tile])
 
 	var air: float = WeatherScript.air_c(game_clock.seconds, group, maxf(_anchor.y, 0.0), seed_value, _row_f_here, _eq_row)
-	var springs: PackedVector4Array = FrozenWater.springs_near(pools, _anchor, air, group, float(weather.get("wind", 0.0)))
+	var springs: PackedVector4Array = FrozenWater.springs_near(pools, _anchor, air, group, float(weather.get("wind", 0.0)), _row_f_here, _eq_row)
 	var holes: PackedVector4Array = FrozenWater.holes_near(ice_holes + _frozen_hole + _ice_patches, _anchor, game_clock.seconds)
 	LiquidSurface.set_ice_all(get_tree(), true, look, springs, holes)
 

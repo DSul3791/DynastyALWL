@@ -376,7 +376,7 @@ static func state(seed_value: int, game_s: float, group: String, altitude_m: flo
 		"season": GameClockScript.SEASON_NAMES[int(phase * 4.0) % 4],
 		"mist": mist,
 		"mist_depth_m": mist_depth_m(seed_value, game_s, mist),
-		"water_steam": water_steam(low_air, group, wind, precip),
+		"water_steam": water_steam(low_air, group, wind, precip, row, equator_row),
 		"sea_fog": sea_fog,
 		"sea_fog_land": sea_fog_land,
 		"sea_fog_top_m": sea_fog_top_m(seed_value, game_s, sea_fog),
@@ -482,8 +482,8 @@ static func _mist(seed_value: int, game_s: float, group: String, phase: float, h
 
 # Steam fog over rivers and lakes, 0..1: air much colder than the water (the water keeps near the year's mean warmth), in calm air,
 # at any hour; heavy rain or snow ends it. The client draws it as low wisps over the water (fog_ground.gd).
-static func water_steam(temp_c: float, group: String, wind: float, precip: float) -> float:
-	var warmer: float = maxf(year_mean_c(group), 0.0) - temp_c      # water never colder than freezing (a frozen river raises no steam: ice)
+static func water_steam(temp_c: float, group: String, wind: float, precip: float, row: float = NAN, equator_row: int = 0) -> float:
+	var warmer: float = maxf(year_mean_c(group, 0.0, row, equator_row), 0.0) - temp_c      # water never colder than freezing (a frozen river raises no steam: ice)
 	var calm: float = 1.0 - smoothstep(STEAM_WIND * 0.6, STEAM_WIND, wind)
 	return clampf(smoothstep(float(STEAM_WARMER_C[0]), float(STEAM_WARMER_C[1]), warmer) * calm * (1.0 - smoothstep(0.2, 0.5, precip)), 0.0, 1.0)
 
