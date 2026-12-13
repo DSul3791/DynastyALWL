@@ -1482,6 +1482,14 @@ func mouse_button(button: int, pressed: bool) -> bool:
 
 			return true
 
+		# The rake (Dave 12 Dec 2026, R-RES-LEAF-LITTER): each left click is one stroke at the ground under the crosshair; the server heaps Leaves there near hardwood trees.
+		if button == MOUSE_BUTTON_LEFT and str(_inv.table.entry(held_id()).get("tool_class", "")) == "rake":
+			if pressed:
+				_arm_play("use", 0.6)
+				_hoe_here(Net.ACT_RAKE, 0, "rake")
+
+			return true
+
 		# Right click with the shovel switches between Dig and Raise mode (Dave 2026-10-22).
 		if button == MOUSE_BUTTON_RIGHT and pressed and str(_inv.table.entry(held_id()).get("tool_class", "")) == "shovel":
 			raise_mode = not raise_mode
@@ -2152,9 +2160,10 @@ func _bow_posing() -> bool:
 	return _model != null and _model.has_meta("bow")
 
 
-# The two halves of the bow's string, from each nock (the tips, mesh x = +-BOW_HALF_M) to the nock point `at` (the bow's own space).
+# The two halves of the bow's string, from each nock (the tips, mesh x = +-"tip_m", set by set_bow_mesh, else BOW_HALF_M) to the nock point `at` (the bow's own space).
 static func _set_bow_string(bow: Node3D, at: Vector3) -> void:
 	bow.set_meta("nock", at)
+	var tip_m: float = float(bow.get_meta("tip_m", BasicLook.BOW_HALF_M))
 
 	for cord_name in ["StringTop", "StringBottom"]:
 		var cord: MeshInstance3D = bow.get_node_or_null(cord_name) as MeshInstance3D
@@ -2162,13 +2171,87 @@ static func _set_bow_string(bow: Node3D, at: Vector3) -> void:
 		if cord == null:
 			continue
 
-		var tip: Vector3 = Vector3(BasicLook.BOW_HALF_M if cord_name == "StringTop" else -BasicLook.BOW_HALF_M, 0.0, 0.0)
+		var tip: Vector3 = Vector3(tip_m if cord_name == "StringTop" else -tip_m, 0.0, 0.0)
 		var along: Vector3 = at - tip
 		var length: float = maxf(along.length(), 0.001)
 		var y_axis: Vector3 = along / length
 		var x_axis: Vector3 = Vector3.FORWARD.cross(y_axis)
 		x_axis = x_axis.normalized() if x_axis.length() > 0.001 else Vector3.RIGHT
 		cord.transform = Transform3D(Basis(x_axis, y_axis * length, x_axis.cross(y_axis)), tip + along * 0.5)   # the unit cord stretched to the length
+
+
+static var _bow_meshes: Dictionary = {}   # item id -> [the hand's bow mesh, its tips' distance from the grip in m]
+
+
+# The hand's bow, which draws its own string (add_bow_parts): the item's model (model_files.json "held") with the string it was made with taken
+# out, moved so its string line lies on z = 0 as the built bow's does; else the built bow without its string. The tips' distance goes in the
+# "tip_m" meta of `cords_on` (the node that gets add_bow_parts), so the cords meet the tips of a long or short bow.
+static func set_bow_mesh(mesh: MeshInstance3D, cords_on: Node3D, item_id: String) -> void:
+	if not _bow_meshes.has(item_id):
+		var def: Dictionary = BasicLook.entry(item_id)
+		var size: float = float(def.get("size", 1.0))
+		var made: Array = _unstrung(BasicLook.mesh_for(item_id)) if def.has("model") and ResourceLoader.exists(str(def["model"])) else []
+
+		if made.is_empty():
+			made = [BasicLook.mesh("bow", Color.html(str(def.get("color", "#a8804a"))), size, (def.get("bits", []) as Array) + ["held"]), BasicLook.BOW_HALF_M * size]
+
+		_bow_meshes[item_id] = made
+
+	mesh.mesh = _bow_meshes[item_id][0]
+	cords_on.set_meta("tip_m", _bow_meshes[item_id][1])
+
+
+# A bow model (limbs along x, centred, back toward +z: basic_look.gd _model_mesh) without its string: a triangle wholly on the string side (z < 0)
+# that is long (a cord from tip to tip) or lies in the middle 60% (where the stave is well clear of the string) goes. The rest is moved so the
+# string line is z = 0. [mesh, tip m], or [] when no string is found.
+static func _unstrung(source: Mesh) -> Array:
+	if source == null:
+		return []
+
+	var half: float = source.get_aabb().size.x * 0.5
+	var kept: Array = []
+	var string_z: float = 0.0
+	var cut: int = 0
+
+	for surface in source.get_surface_count():
+		var arrays: Array = source.surface_get_arrays(surface)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] is PackedInt32Array else PackedInt32Array(range(verts.size()))
+		var keep: PackedInt32Array = PackedInt32Array()
+
+		for t in range(0, index.size() - 2, 3):
+			var a: Vector3 = verts[index[t]]
+			var b: Vector3 = verts[index[t + 1]]
+			var c: Vector3 = verts[index[t + 2]]
+			var lo: float = minf(a.x, minf(b.x, c.x))
+			var hi: float = maxf(a.x, maxf(b.x, c.x))
+
+			if a.z < 0.0 and b.z < 0.0 and c.z < 0.0 and (hi - lo > 0.4 * half or maxf(-lo, hi) < 0.6 * half):
+				string_z += (a.z + b.z + c.z) / 3.0
+				cut += 1
+				continue
+
+			keep.append_array([index[t], index[t + 1], index[t + 2]])
+
+		kept.append(keep)
+
+	if cut == 0:
+		return []
+
+	var shift: Vector3 = Vector3(0.0, 0.0, -string_z / float(cut))
+	var out: ArrayMesh = ArrayMesh.new()
+
+	for surface in source.get_surface_count():
+		if (kept[surface] as PackedInt32Array).is_empty():
+			continue
+
+		var arrays: Array = source.surface_get_arrays(surface)
+		arrays[Mesh.ARRAY_VERTEX] = Transform3D(Basis.IDENTITY, shift) * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+		arrays[Mesh.ARRAY_INDEX] = kept[surface]
+		out.add_surface_from_arrays(source.surface_get_primitive_type(surface), arrays)
+		out.surface_set_material(out.get_surface_count() - 1, source.surface_get_material(surface))
+
+	return [out, half]
 
 
 # Makes a world model a ghost: solid bodies, lights, particles and sounds go, every mesh takes the one see-through material.
@@ -3442,13 +3525,13 @@ func _on_road_marker_reached(at: Vector3) -> void:
 
 
 # A hoe stroke (path or smooth) at the ground under the crosshair; the server checks the hoe, the reach and the pace.
-func _hoe_here(action: int, b: int = 0) -> void:
+func _hoe_here(action: int, b: int = 0, tool_name: String = "hoe") -> void:
 	var from: Vector3 = _camera.global_position
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * REACH_M)
 	var hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(query)
 
 	if hit.is_empty() or hit["collider"].has_meta("species_ids"):
-		_inv._on_notice("Nothing to work there: aim the hoe at the ground within reach")
+		_inv._on_notice("Nothing to work there: aim the %s at the ground within reach" % tool_name)
 		return
 
 	_net.inventory_action.rpc_id(1, action, held_slot, b, 0, hit["position"])
@@ -4597,7 +4680,7 @@ func _make_look_tool_model() -> Node3D:
 	if shape == "bow":
 		node.set_meta("grip_y", 0.03)   # a bow is held at its middle
 		# The hand's bow has no string in its mesh: two thin cords from the tips to the nock point, which follows the drawing hand (_pose_bow).
-		mesh.mesh = BasicLook.mesh("bow", Color.html(str(def.get("color", "#a8804a"))), float(def.get("size", 1.0)), (def.get("bits", []) as Array) + ["held"])
+		set_bow_mesh(mesh, node, held_id())
 		mesh.basis = Basis.IDENTITY
 		node.set_meta("bow", true)
 		node.set_meta("nock", Vector3.ZERO)   # the nock point in the bow's own space (mesh axes: limbs along x, back of the bow toward +z)

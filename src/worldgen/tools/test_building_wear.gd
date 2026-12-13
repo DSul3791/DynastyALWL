@@ -48,8 +48,9 @@ func _init() -> void:
 	check(tiers.get("stone_forge", "") == "crude" and tiers.has("chest") and not tiers.has("tilled_bed") and not tiers.has("handcart"), "stations and furniture wear too (a Primitive smithy as crude); plots and carts keep their own rules")
 	check(not Wear.rule_for(cfg, "wooden_pipe", tiers).has("tier"), "a wooden pipe wears by its material, off the ladder")
 	check(not tiers.has("thatch_roof") and Wear.rule_for(cfg, "thatch_roof", tiers).is_empty(), "a roof never wears (QA #88)")
+	check(not tiers.has("log_floor") and not tiers.has("fortified_floor") and Wear.rule_for(cfg, "log_floor", tiers).is_empty(), "a Ceiling or flat roof never wears (Dave 12 Dec 2026)")
 
-	# R-BUILD-TIER-WEAR: every tier up lasts longer and is stronger; the bottom lasts a month of real time (Dave 9 Dec 2026), the top lasts game years.
+	# R-BUILD-TIER-WEAR: every tier lasts the same, about 3 real months in the open, and each tier up is stronger (Dave 12 Dec 2026).
 	var tier_names: Array = (cfg["tiers"]["ladder"] as Dictionary).keys()
 	check(tier_names == ["crude", "rustic", "refined", "sturdy", "superior", "engineered", "fortified"], "the ladder holds the seven tiers in order")
 	var last_t: float = 0.0
@@ -58,7 +59,7 @@ func _init() -> void:
 	for tier in tier_names:
 		var kind: String = tiers.find_key(tier)
 		var step: Dictionary = Wear.rule_for(cfg, kind, tiers)
-		check(float(step["T_s"]) > last_t and int(step["hp"]) > last_hp, "%s (%s) outlasts and outstrengths the tier below" % [tier, kind])
+		check((last_t == 0.0 or is_equal_approx(float(step["T_s"]), last_t)) and int(step["hp"]) > last_hp, "%s (%s) lasts as long as the tier below and has more hit points" % [tier, kind])
 		last_t = float(step["T_s"])
 		last_hp = int(step["hp"])
 
@@ -68,10 +69,9 @@ func _init() -> void:
 	var crude_upkeep_s: float = week_s * float(cfg["tiers"]["ladder"]["crude"]["upkeep_weeks"])
 	check(is_equal_approx(Wear.condition(crude, 0.0, crude_upkeep_s), float(cfg["tiers"]["shows_wear_at"])) and Wear.stage(crude, Wear.condition(crude, 0.0, crude_upkeep_s)) == 1, "a crude piece shows wear after its upkeep weeks")
 	check(Wear.stage(crude, Wear.condition(crude, 0.0, crude_upkeep_s * 0.5)) == 0, "half that: sound")
-	check(absf(float(crude["T_s"]) / Wear.GAME_DAY_S - 720.0) < 2.0, "a crude piece lasts a month of real time, 720 game days (Dave 9 Dec 2026; %.0f)" % (float(crude["T_s"]) / Wear.GAME_DAY_S))
+	check(absf(float(crude["T_s"]) / Wear.GAME_DAY_S - 2187.5) < 2.0, "a crude piece lasts about 3 real months in the open, 2187.5 game days (Dave 12 Dec 2026; %.0f)" % (float(crude["T_s"]) / Wear.GAME_DAY_S))
 	check(Wear.stage(crude, Wear.condition(crude, 0.0, float(crude["T_s"]) * 0.8)) == 2, "near its end: failing")
 	check(Wear.stage(crude, Wear.condition(crude, 0.0, float(crude["T_s"]))) == 3, "at the end of its life: collapsed")
-	check(float(Wear.rule_for(cfg, "fortified_wall", tiers)["T_s"]) >= 2.0 * 365.0 * Wear.GAME_DAY_S, "a fortified piece takes game years to collapse even out in the weather")
 
 	var pipe: Dictionary = Wear.rule_for(cfg, "wooden_pipe", tiers)
 	check(is_equal_approx(Wear.condition(pipe, 0.0, float(pipe["T_s"]) * 0.5), 1.0 - (1.0 - float(pipe["floor"])) * 0.25), "a material wears by the square of the time")

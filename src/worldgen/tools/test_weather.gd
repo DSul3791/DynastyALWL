@@ -200,6 +200,8 @@ func _init() -> void:
 
 	check(not desert_storm, "no thunderstorms in the desert")
 	check(Weather.wave_size({"storm": 0.0, "wind": 0.2}) == 0.0 and Weather.wave_size({"storm": 1.0, "wind": 0.9}) == 1.0 and Weather.wave_size({"storm": 0.0, "wind": 1.0}) <= 0.5, "waves: calm 0, storm 1, wind alone at most half")
+	# Storm surge (R-WORLD-STORMS): none in calm weather, the full SURGE_M at the storm's peak, never over the land mask's height.
+	check(Weather.surge_m(0.0) == 0.0 and is_equal_approx(Weather.surge_m(Weather.STORM_PEAK), Weather.SURGE_M) and is_equal_approx(Weather.surge_m(1.0), Weather.SURGE_M) and Weather.SURGE_M <= preload("res://src/shared/fog_ground.gd").LAND_ABOVE_M, "storm surge: calm 0, peak SURGE_M, under LAND_ABOVE_M")
 	# Rivers: dry weather is the start flow, steady rain x1.6, a big storm the whole x2.
 	check(is_equal_approx(Weather.river_push({"rain": 0.0, "storm": 0.0}), 0.0) and is_equal_approx(Weather.river_push({"rain": 1.0, "storm": 0.0}), 0.6) and is_equal_approx(Weather.river_push({"rain": 1.0, "storm": 1.0}), 1.0), "river push: dry 0, heavy rain 0.6, storm 1")
 	# Land fog (Dave's fog instruction, 14 Nov 2026; docs/design/FOG_PLAN.md): mist 0..1 with a depth only when present; a dry afternoon

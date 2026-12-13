@@ -1587,7 +1587,7 @@ func _chop_shrubs(most: int) -> void:
 	_line("BUSHES chopped %d of %d near: +%d leaves, pack %s%s" % [done, bushes.size(), _count("leaves") - had, _pack(), _said(said)])
 
 
-# Held E for `s` seconds: the sweep picks up what lies within 2 m, as a player clears up after a felling.
+# Held E for `s` seconds while walking a circle: it takes only what the reticle passes over (R-CTRL-PICKUP-RETICLE, 12 Dec 2026; the old 2 m sweep is gone).
 # Not while E would talk (Edda or Hob nearest the reticle, as _press_e_at); a talk that opened anyway is shut.
 func _sweep_up(s: float) -> void:
 	if str(c.items.current_interaction().get("kind", "")) == "npc":

@@ -41,6 +41,7 @@ uniform vec2 sea_origin = vec2(0.0);   // M5 (ocean_waves.gd): the swell is draw
 uniform vec2 sea_phase[4];           // per wave: its phase and its crest phase at sea_origin, mod 2 pi, worked out in 64-bit floats on the CPU
 uniform float sea_clock = 0.0;       // 1: the client folds the time into sea_phase too (ocean_waves.gd), so TIME (which rolls over) is not used for the swell
 uniform float sea_waves = 1.0;       // storm waves: the swell's heights and slopes times this (1 + Weather.WAVE_STORM_X x Weather.wave_size, weather_look.gd)
+uniform float sea_surge = 0.0;       // storm surge, m: the whole sea plane rises this much (Weather.surge_m, weather_look.gd); the rules keep the beach at 0 m
 uniform float sea_lift_from_m = 80.0;    // the swell's heights lift the sea plane out to here, then fade to flat by sea_lift_to_m (the far mesh is coarse)
 uniform float sea_lift_to_m = 240.0;
 uniform float sea = 0.0;             // 1 on the sea plane (terrain_client.gd): swell, depth colours from the beach out, surf foam at the shore, a darker line at the horizon
@@ -118,7 +119,7 @@ void vertex() {
 	if (sea > 0.5) {
 		// The swell lifts the sea plane near the camera (ocean_mesh.gd is dense there); far out it fades to flat.
 		float lift = 1.0 - smoothstep(sea_lift_from_m, sea_lift_to_m, length(world_pos.xz - INV_VIEW_MATRIX[3].xz));
-		float h = sea_height(world_pos.xz, sea_clock > 0.5 ? 0.0 : TIME) * lift;
+		float h = sea_height(world_pos.xz, sea_clock > 0.5 ? 0.0 : TIME) * lift + sea_surge;
 		VERTEX.y += h;
 		world_pos.y += h;
 	}

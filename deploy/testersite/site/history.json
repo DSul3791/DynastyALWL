@@ -1,6 +1,57 @@
 {
  "builds": [
   {
+   "build": 13236,
+   "date": "2026-12-13",
+   "new_features": [
+    "Rake: a new wooden tool. Rake the ground under leafy trees to make piles of leaves you can pick up.",
+    "Log sleighs and wagons: press Q while you look at a log sleigh or wagon to put the logs on your shoulder into it.",
+    "Flat roofs: each tier's Ceiling is now named Ceiling or flat roof. It covers a room like a roof and does not wear.",
+    "Softwood forests: pines and other softwood trees now grow thick on slopes, ridges and hill tops.",
+    "Building wear: buildings now wear much more slowly, and a roof makes them last far longer.",
+    "Storm surge: in a full storm the sea rises and the waves grow.",
+    "Bows: each bow now has its own look in your hand and on the ground."
+   ],
+   "fixes": [
+    {
+     "by": "*Dev",
+     "what": "Character bodies had grey and dark patches, hair looked like shiny plastic, and some long hair had flat sheets.",
+     "how": "Body colours are smooth, hair is matte, and the flat sheets are gone."
+    },
+    {
+     "by": "*Dev",
+     "what": "Carts and sleighs broke away from you on a steep rise.",
+     "how": "They never break away. Only E drops the handle."
+    },
+    {
+     "by": "*Dev",
+     "what": "Rain put out a fire inside a house.",
+     "how": "A fire under a roof stays lit in the rain, and you can dry yourself by it."
+    },
+    {
+     "by": "*Dev",
+     "what": "The hoe pushed the ground up through a house floor.",
+     "how": "The hoe levels the ground just under the floor."
+    },
+    {
+     "by": "*Dev",
+     "what": "Planting said too many young plants here, far from any garden.",
+     "how": "There is no limit on how many plants you plant."
+    },
+    {
+     "by": "*Dev",
+     "what": "A fire with plenty of dry wood stayed small when some wood was wet.",
+     "how": "Enough dry wood lets the fire grow."
+    },
+    {
+     "by": "*Dev",
+     "what": "E picked up an item near the one you looked at.",
+     "how": "E picks up only the item under your crosshair."
+    }
+   ],
+   "ideas": []
+  },
+  {
    "build": 13174,
    "date": "2026-12-12",
    "new_features": [

@@ -479,6 +479,7 @@ func _ready() -> void:
 			items.dev_place_later(dev_arg.trim_prefix("--dev-place="))   # placed as soon as the ground under it is loaded
 	items.tree_info = _tree_info
 	items.shrub_info = _shrub_info
+	items.placer_has_id = func(chunk: Vector2i, id: int) -> bool: return (flora.items_of(flora.placer.normalize(chunk))["ids"] as PackedInt32Array).has(id)
 	items.standing_near = _standing_near
 	items.flora_changed = _flora_changed
 	flora.dynamic = func(home): return items.dynamic_items(home)

@@ -5699,7 +5699,11 @@ func _sea_clock() -> float:
 
 # The sea surface at p: the swell's height, the same the shader lifts the plane by near the camera.
 func _sea_height_at(p: Vector3) -> float:
-	return OceanWaves.height(Vector2(p.x, p.z), _sea_clock())
+	if weather_look == null:
+		return OceanWaves.height(Vector2(p.x, p.z), _sea_clock())
+
+	# The drawn sea: the swell times the storm waves, plus the storm surge (R-WORLD-STORMS).
+	return OceanWaves.height(Vector2(p.x, p.z), _sea_clock()) * weather_look.sea_waves_sent + weather_look.sea_surge_m
 
 
 # Third-person view (Dave, 2026-10-21): scroll out from first person to look at yourself from up and back
@@ -6994,6 +6998,9 @@ func _move_player(delta: float) -> void:
 			var stopped: Vector3 = _animal_view_node.call("walker_stop", slide_from - Vector3(0.0, 0.9, 0.0), body.global_position - Vector3(0.0, 0.9, 0.0))
 			body.global_position += stopped
 
+		if items != null and items.pulling_id != 0 and not waiting_for_ground:
+			_cart_tether()
+
 		if not was_on_floor and body.is_on_floor() and not swimming and not waiting_for_ground:
 			var landed: float = feel.land(fall_speed)
 
@@ -7069,6 +7076,31 @@ func _climb_ladder(delta: float, strain_cap: float) -> bool:
 	_follow_sea()
 	_update_underwater()
 	return true
+
+
+# A pulled cart never breaks away (Dave 12 Dec 2026, R-HAUL-NO-BREAKAWAY): the handle holds the puller within its reach of the cart (the
+# vehicle's hitch, the animal's when it hitches one, plus most of its slack, inside the server's own margin). A puller far past it was moved by a
+# jump (unstuck, a respawn): the server lets go there (server_carts TELEPORT_M), so nothing is pulled back.
+const CART_TETHER_FAR_M := 12.0
+
+func _cart_tether() -> void:
+	var row: Dictionary = items._world.get(items.pulling_id, {})
+
+	if row.is_empty():
+		return
+
+	var v: Dictionary = items._structure_by_state(int(row.get("state", -1))).get("vehicle", {})
+	var reach: float = float(v.get("animal_hitch_m", 0.0) if v.has("animal") else v.get("hitch_m", 1.7))
+	reach = maxf(reach, float(v.get("hitch_m", 1.7))) + float(v.get("slack_m", 1.5)) * 0.6
+	var cart: Vector3 = row["pos"]
+	var off: Vector2 = Vector2(body.global_position.x - cart.x, body.global_position.z - cart.z)
+
+	if off.length() <= reach or off.length() > CART_TETHER_FAR_M:
+		return
+
+	var leash: Vector2 = off.normalized() * reach
+	body.global_position.x = cart.x + leash.x
+	body.global_position.z = cart.z + leash.y
 
 
 # Dave 23 Nov 2026, crouched "like I was against an invisible wall but if I stood up I could walk": on the voxel terrain under Jolt a

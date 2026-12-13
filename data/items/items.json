@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1688,
+	"next_number": 1689,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -2242,7 +2242,7 @@
 			"number": 194,
 			"retired": true,
 			"name": "Refined - Ceiling",
-			"description": "A plank ceiling, two metres square: the ceiling of the room below, set on walls. Set pieces edge to edge.",
+			"description": "A 2 m square plank ceiling set on walls, edge to edge. Also works as a flat roof.",
 			"kind": "placeable",
 			"stack": 1,
 			"unstackable": true,
@@ -2252,7 +2252,7 @@
 		"floor_section": {
 			"number": 195,
 			"name": "Refined - Ceiling",
-			"description": "A plank ceiling, two metres square: the ceiling of the room below, set on walls. Set pieces edge to edge.",
+			"description": "A 2 m square plank ceiling set on walls, edge to edge. Also works as a flat roof.",
 			"kind": "structure",
 			"stack": 1,
 			"unstackable": true,
@@ -3884,6 +3884,19 @@
 			"look_alikes": [],
 			"value": 30
 		},
+		"rake": {
+			"number": 1688,
+			"name": "Wooden - Rake",
+			"description": "A wide wooden comb on a long handle. Click the ground under hardwood trees to rake up a pile of leaves.",
+			"kind": "tool",
+			"tool_class": "rake",
+			"stack": 1,
+			"unstackable": true,
+			"durability": 2000,
+			"repair": [["twine", 1]],
+			"look_alikes": [],
+			"value": 15
+		},
 		"deer_call": {
 			"number": 1682,
 			"name": "Deer call",
@@ -5239,7 +5252,7 @@
 			"number": 466,
 			"retired": true,
 			"name": "Rustic - Ceiling",
-			"description": "Logs laid side by side on a frame. A rough, strong ceiling.",
+			"description": "Logs laid side by side on a frame. A rough, strong ceiling. Also works as a flat roof.",
 			"kind": "placeable",
 			"stack": 1,
 			"unstackable": true,
@@ -5249,7 +5262,7 @@
 		"log_floor": {
 			"number": 467,
 			"name": "Rustic - Ceiling",
-			"description": "A ceiling of laid logs.",
+			"description": "A ceiling of laid logs. Also works as a flat roof.",
 			"kind": "structure",
 			"stack": 1,
 			"unstackable": true,
@@ -5300,7 +5313,7 @@
 			"number": 472,
 			"retired": true,
 			"name": "Sturdy - Ceiling",
-			"description": "Cobbles bedded in sand. A hard dry ceiling.",
+			"description": "Cobbles bedded in sand. A hard dry ceiling. Also works as a flat roof.",
 			"kind": "placeable",
 			"stack": 1,
 			"unstackable": true,
@@ -5310,7 +5323,7 @@
 		"stone_floor": {
 			"number": 473,
 			"name": "Sturdy - Ceiling",
-			"description": "A cobbled stone ceiling.",
+			"description": "A cobbled stone ceiling. Also works as a flat roof.",
 			"kind": "structure",
 			"stack": 1,
 			"unstackable": true,
@@ -5361,7 +5374,7 @@
 			"number": 478,
 			"retired": true,
 			"name": "Superior - Ceiling",
-			"description": "Bricks laid on sand. A smooth hard ceiling.",
+			"description": "Bricks laid on sand. A smooth hard ceiling. Also works as a flat roof.",
 			"kind": "placeable",
 			"stack": 1,
 			"unstackable": true,
@@ -5371,7 +5384,7 @@
 		"brick_floor": {
 			"number": 479,
 			"name": "Superior - Ceiling",
-			"description": "A brick ceiling.",
+			"description": "A brick ceiling. Also works as a flat roof.",
 			"kind": "structure",
 			"stack": 1,
 			"unstackable": true,
@@ -9755,7 +9768,7 @@
 				"number": 874,
 				"retired": true,
 				"name": "Engineered - Ceiling",
-				"description": "A concrete slab cast over planks. A ceiling below and a floor above.",
+				"description": "A concrete slab cast over planks. A ceiling below and a floor above. Also works as a flat roof.",
 				"kind": "placeable",
 				"stack": 1,
 				"unstackable": true,
@@ -9765,7 +9778,7 @@
 			"engineered_floor": {
 				"number": 875,
 				"name": "Engineered - Ceiling",
-				"description": "A concrete slab cast over planks. A ceiling below and a floor above.",
+				"description": "A concrete slab cast over planks. A ceiling below and a floor above. Also works as a flat roof.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -11363,7 +11376,7 @@
 			"fortified_floor": {
 				"number": 1331,
 				"name": "Fortified - Ceiling",
-				"description": "A concrete slab tied with iron bands, cast over planks. A ceiling below and a floor above.",
+				"description": "An iron-banded concrete slab: a ceiling below, a floor above. Also works as a flat roof.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
