@@ -6810,6 +6810,9 @@ func _move_player(delta: float) -> void:
 		body.velocity = Vector3.ZERO
 		return
 
+	if items != null and items.captain_raft_id == 0:
+		_raft_steer_id = 0   # let go: the next turn at the tiller, even of the same raft, starts straight
+
 	if items != null and items.captain_raft_id != 0:
 		_stand_at_tiller()
 		return

@@ -63,7 +63,7 @@ func restore_state(st: Dictionary, text: String) -> void:
 	var kept: Variant = JSON.parse_string(text)
 
 	if typeof(kept) == TYPE_DICTIONARY:
-		st["raft"] = {"sail": int(kept.get("sail", 0)), "anchor": bool(kept.get("anchor", true))}
+		st["raft"] = {"sail": 0, "anchor": bool(kept.get("anchor", true))}   # nobody holds the tiller after a restart: the sail is furled (A-15)
 
 
 # The part of the world sync signature (server_items._sync_record) that changes with the sail step or the anchor.
@@ -267,6 +267,10 @@ func step(id: int, dt: float) -> void:
 	var c: Dictionary = cfg_of(host._structures.get(str(it["struct"]["kind"]), {}))
 	var st: Dictionary = state_of(it)
 	var rec: Dictionary = _live(id)
+
+	if host.water_tile_ready.is_valid() and not bool(host.water_tile_ready.call(it["pos"])):
+		return   # its water is not in memory (no player near after a restart): it waits rather than read a tile on the tick
+
 	var w: Dictionary = host._weather_here(it["pos"])
 	var wind_mps: float = Weather.wind_mps(float(w.get("wind", 0.0)))
 	var wind_dir: float = float(w.get("wind_dir", 0.0))
