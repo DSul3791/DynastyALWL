@@ -6827,6 +6827,7 @@ func _move_player(delta: float) -> void:
 		_ride_deck()
 
 	if items != null and items.captain_raft_id != 0:
+		_deck_id = 0   # the tiller moves the body itself: letting go starts the deck ride afresh, never with the whole voyage since
 		_stand_at_tiller()
 		return
 

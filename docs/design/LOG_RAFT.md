@@ -241,6 +241,9 @@ Build step 2 notes (13 Dec 2026, thread's picks):
 - Placed things and fires on the deck move and turn with the raft. Players on the deck are carried by their own client each frame.
 - The raft cannot be taken down while something stands on its deck ("Take down what stands on it first.").
 - Shortcut: loose items dropped on the deck do not ride yet.
+- Wear: `building_wear.json` skips `piece_kind` "floor", so the raft leaves the plain wear ladder. Step 3 (#2562) reads its own HP (kind_tiers, 400) before that skip, so it still takes damage.
+- Side effect, accepted: the deck edges are anchors like a ceiling's (railings, pillars and roof pieces can snap to them).
+- New riders are looked for once a second while it moves; what rode last step rides on in between.
 
 ### 5.8 Waves
 - The raft floats on the water surface. It rocks with the waves from `weather.gd wave_size`: a slow roll and pitch, at most 4° in a full storm. **[A-22]**

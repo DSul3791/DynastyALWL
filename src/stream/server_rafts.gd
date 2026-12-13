@@ -31,6 +31,8 @@ var live: Dictionary = {}       # raft world id -> {"speed": m/s, "steer": -1..1
 var _scanned: bool = false      # the saved rafts with their anchor up were found once
 var _step_in: float = 0.0
 var _rode: Dictionary = {}      # raft world id -> the ids that rode on it last step (_riders_now)
+var _look_in: Dictionary = {}   # raft world id -> steps until the cells near are read again for new riders
+const RIDER_LOOK_STEPS := 5     # every second at step_s 0.2: something set on a sailing deck rides within a second
 
 
 static func cfg_of(def: Dictionary) -> Dictionary:
@@ -207,8 +209,8 @@ func riders_of(id: int, it: Dictionary) -> Array:
 		if not (o.has("fire") or o.has("struct")) or o.has("tree") or o.has("boulder") or o.has("scatter"):
 			continue
 
-		if o.has("struct") and is_raft_kind(str(o["struct"].get("kind", ""))):
-			continue
+		if o.has("struct") and (is_raft_kind(str(o["struct"].get("kind", ""))) or host._structures.get(str(o["struct"].get("kind", "")), {}).has("bridge")):
+			continue   # never another raft, nor a bridge the raft passes under
 
 		if _on_deck_at(it, o["pos"], 0.1):
 			out.append(int(other))
@@ -219,7 +221,9 @@ func riders_of(id: int, it: Dictionary) -> Array:
 # The riders this step: those found near now and those that rode last step (the sync grid _ids_near reads is filed at the full sync, so a rider
 # that moved with the raft since may sit in an old cell), each still on the deck.
 func _riders_now(id: int, it: Dictionary) -> Array:
-	var out: Array = riders_of(id, it)
+	var look: bool = int(_look_in.get(id, 0)) <= 0 or not _rode.has(id)
+	_look_in[id] = RIDER_LOOK_STEPS if look else int(_look_in.get(id, 0)) - 1
+	var out: Array = riders_of(id, it) if look else []   # the cells near are read every RIDER_LOOK_STEPS steps; between, the last riders ride on
 
 	for rider in _rode.get(id, []):
 		if not out.has(rider) and host._items.has(rider) and _on_deck_at(it, host._items[rider]["pos"], 0.1):
@@ -349,12 +353,15 @@ func tick(delta: float) -> void:
 
 			live.erase(id)
 			_rode.erase(id)
+			_look_in.erase(id)
 			continue
 
 		step(int(id), dt)
 
 		if not captain_of.has(id) and bool(state_of(host._items[id])["anchor"]):
 			live.erase(id)   # anchored and nobody at the tiller: nothing to do until someone takes it
+			_rode.erase(id)
+			_look_in.erase(id)
 
 
 # One step of `dt` seconds for raft `id`: ease the speed toward what the wind gives, steer, and move unless the water ahead is too shallow.
