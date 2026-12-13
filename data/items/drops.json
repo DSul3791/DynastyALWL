@@ -478,7 +478,7 @@
 		"felled_seeds_note": "Dave 14 Nov 2026: \"Trees should drop some seeds when cut down. a random number of seeds between 1 and 5 seeds per tree.\" A felled tree drops count of its by_species seed over its crown circle when it breaks up (credited to the feller, like its logs), or into the hand cutter's pack with the first axe blow on the branches. Every tree has its own seed item, named the tree plus \"seed\" (Dave 14 Nov 2026: all trees follow the same rules); its fruit or nut is food, not a seed. The hoe's Garden list plants any of them in open ground as a sapling that grows like wild regrowth. The fantasy trees drop theirs too. The night plum is a plum that sweetens at night: it drops Plum seeds (1 Dec 2026, no new item). PROVISIONAL.",
 		"seed_chance": 0.28,
 		"seed_bundle_count": 3,
-		"seed_bundle_count_note": "TODO W10 (coordinator 13 Dec 2026, Dave: world first; R-CORE-NO-GATEKEEPING): a log of a tree with no seed row of its own gives 3 Seed bundles, not 1, so one find makes one Wild grain flour or Suet cake (each takes 3).",
+		"seed_bundle_count_note": "PROVISIONAL (Claude's pick, open to Dave). TODO W10 (coordinator 13 Dec 2026, Dave: world first; R-CORE-NO-GATEKEEPING): a log of a tree with no seed row of its own gives 3 Seed bundles, not 1, so one find makes one Wild grain flour or Suet cake (each takes 3).",
 		"log_length_m": 3.0,
 		"max_logs": 20,
 		"small_blows": 2,
