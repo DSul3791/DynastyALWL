@@ -201,9 +201,13 @@ The raft speed comes from the wind only. The calculation has 3 steps, in Dave's 
 
 ### 5.4 Anchor [DAVE]
 - Dave, 13 Dec 2026: "pressing x drops some sort of an invisible anchor which holds the raft in place. it should still ride up and down with the waves. pressing x pulls up the anchor again."
-- X drops the anchor. The anchor has no model (invisible).
+- Dave, 13 Dec 2026: "pressing x instantly puts speed to zero, starts the animation of furling the sail and drops the anchor."
+- X with the anchor up does 3 things at once **[DAVE]**:
+  1. The sail setting goes to 0. The raft speed goes to 0 at once.
+  2. The sail-furl animation starts. The sail rolls up tight on the yard.
+  3. The anchor drops. The anchor has no model (invisible).
 - With the anchor down, the raft holds its place and its heading. It still rides up and down and rocks with the waves.
-- X again lifts the anchor. The raft moves again.
+- X again lifts the anchor. The sail setting stays at 0. The captain presses W to set the sail again. **[A-33]**
 - A newly placed raft has its anchor down, so it does not float off. **[DAVE]**
 - Any player on the deck can press X, not only the captain. **[A-33]**
 - With the anchor down, the sail drives nothing. Steering also does nothing. **[A-33]**
@@ -354,7 +358,7 @@ The raft speed comes from the wind only. The calculation has 3 steps, in Dave's 
 | A-30 | Made at the workbench. Any log kind counts. Item weight = sum of its materials. (Dave approved the materials.) |
 | A-31 | Rigging ropes are separate thin meshes or game-drawn lines. |
 | A-32 | 1024 textures, two texture sets. |
-| A-33 | Any player on the deck can use X. With the anchor down, sail and steering do nothing. A short notice shows the anchor state. |
+| A-33 | After the anchor lifts, the sail setting stays 0 until W. Any player on the deck can use X. With the anchor down, sail and steering do nothing. A short notice shows the anchor state. |
 
 ## 12. Open questions for Dave
 
