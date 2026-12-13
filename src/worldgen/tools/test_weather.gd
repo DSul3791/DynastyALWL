@@ -214,7 +214,7 @@ func _init() -> void:
 	var samples: int = int(float(hours) / 3.0)
 	check(float(same_near) / float(samples) > 0.95, "a spot 1 km away shares the rain (%d of %d hours alike)" % [same_near, samples])
 	check(same_far < same_near and float(same_far) / float(samples) < 0.9, "a spot 110 km away has its own weather (%d of %d hours alike)" % [same_far, samples])
-	check(rain_new > rain_old / 2 and rain_new < rain_old * 2, "local fronts keep about the old share of rainy hours (%d against %d)" % [rain_new, rain_old])
+	check(rain_new * 2 > rain_old and rain_new < rain_old * 2, "local fronts keep about the old share of rainy hours (%d against %d)" % [rain_new, rain_old])
 	check(is_equal_approx(Weather._front_at(777, 9.0e5, here_xz), Weather._front_at(777, 9.0e5, here_xz + Vector2(Weather.FRONT_CELL_M * Weather.FRONT_CELLS, 0.0))), "the fronts wrap with the world")
 	# Drift: over 3 game hours, the front found 12 km east (with the drift) is nearer the start than the one found 12 km west, summed over spots.
 	var drift_s: float = 3.0 * 3600.0
