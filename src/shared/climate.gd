@@ -12,7 +12,7 @@ extends RefCounted
 # sea level, and its ice and snow figures hold); everything else (the HUD, breath, warmth, fire, cold water, cave air, springs, temp_c)
 # reads the plain air.
 
-# Climate by latitude (R-WORLD-CLIMATE-LATITUDE, Dave 13 Dec 2026, choice C1: "temperatures, rainfall and weather strongly affected by the latitude"; plan doc
+# Climate by latitude (R-WORLD-CLIMATE-LATITUDE, Dave 13 Dec 2026, choice C1: "its going to be a system wide thing with the temps, rainfall and weather strongly effected by the latitude from the equaitor"; plan doc
 # https://claude.ai/artifact/H68zWNYmGHDT745zHqZwvT): every field is a smooth curve over |latitude| (0 at the equator, 1 at the pole),
 # so the air changes smoothly as you travel north or south, with no jump at a row or zone edge. The year mean is world.json's
 # temperature_by_abs_latitude (the curve the tiles are baked with). The other curves have a control point exactly at the starter row's
