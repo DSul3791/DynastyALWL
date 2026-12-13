@@ -4,7 +4,7 @@ extends SceneTree
 # (The size bounds allow a jaw-length bob, Medium bob, 21 Nov 2026: up to 26 cm across and 28 cm front to back with the idle pose's tilt (Medium shag), ending up to 12 cm below the head joint.)
 # Checks: every style of hair_models.gd is imported as one mesh, one-sided, casting ordinary shadows, with its textures VRAM Compressed (docs/design/CHARACTER_MESHES.md);
 # body_1 and body_2 wear every style on the head bone, sitting on the head (crown, sides and back) in the idle pose; the Head slider grows the hair with the head; changing
-# the style swaps the one hair node and "" takes it off; the hair colour tints it (the default colour leaves it as painted); the creator offers every style and no hair
+# the style swaps the one hair node and "" takes it off; the hair colour tints a grey copy of it (the default colour leaves it as painted); the creator offers every style and no hair
 # in one lineup; share codes keep the style (version 5) and older codes load with no hair.
 # Run: godot --headless --path . --script res://src/worldgen/tools/test_hair_styles.gd
 const Body := preload("res://src/client/character/dynasty_body.gd")
@@ -305,14 +305,27 @@ func _init() -> void:
 		if not plain.is_empty() and not big.is_empty():
 			_check((big["box"] as AABB).size.x > (plain["box"] as AABB).size.x * 1.04, "%s: Head +1 makes the hair bigger with the head (%.3f m from %.3f m)" % [model, (big["box"] as AABB).size.x, (plain["box"] as AABB).size.x])
 
-		# Colour: the default leaves it as painted, another colour tints it, and the body's hair material is its own copy.
+		# Colour: the default leaves it as painted; another colour tints a grey copy (TODO item 7); the body's hair material is its own copy.
 		g["head"] = 0.0
+		g["hair"] = Body.DEFAULT_HAIR
 		body.set_proportions(g)
 		var mat: BaseMaterial3D = _hair_mesh(body).get_surface_override_material(0) as BaseMaterial3D
-		_check(mat != null and mat.albedo_color.is_equal_approx(Color(1, 1, 1)), "%s: the default hair colour leaves the hair as painted" % model)
+		var painted: Texture2D = mat.albedo_texture if mat != null else null
+		_check(mat != null and mat.albedo_color.is_equal_approx(Color(1, 1, 1)) and painted != null and not (painted is ImageTexture), "%s: the default hair colour leaves the hair as painted" % model)
 		g["hair"] = Color(0.7, 0.55, 0.25)
 		body.set_proportions(g)
-		_check(mat != null and mat.albedo_color.r > 1.5, "%s: a fair hair colour brightens it" % model)
+		var grey: Array = Body.grey_hair(painted)
+		_check(mat != null and mat.albedo_texture is ImageTexture and mat.albedo_texture == grey[0] and float(grey[1]) > 0.002 and float(grey[1]) < 0.3 and mat.albedo_color.r > 1.5,
+				"%s: a fair hair colour tints the grey copy (mean grey %.3f, tint %s)" % [model, float(grey[1]), str(mat.albedo_color if mat != null else Color())])
+		# Every creator hair colour is reached: the tint times the grey copy's mean, multiplied in linear light as the shader does, gives the chosen colour.
+		for c in Logic.HAIRS:
+			var t: Color = Body.hair_tint(c, float(grey[1]))
+			var mean_lin: float = float(grey[1])   # linear light
+			var shown: Color = Color(t.srgb_to_linear().r * mean_lin, t.srgb_to_linear().g * mean_lin, t.srgb_to_linear().b * mean_lin).linear_to_srgb()
+			_check(absf(shown.r - c.r) < 0.01 and absf(shown.g - c.g) < 0.01 and absf(shown.b - c.b) < 0.01, "%s: hair colour %s is reached (tint %s shows %s)" % [model, c, t, shown])
+		g["hair"] = Body.DEFAULT_HAIR
+		body.set_proportions(g)
+		_check(mat != null and mat.albedo_texture == painted and mat.albedo_color.is_equal_approx(Color(1, 1, 1)), "%s: back to the default colour draws the painted hair again" % model)
 		g["hair_model"] = ""
 		body.set_proportions(g)
 		await process_frame
