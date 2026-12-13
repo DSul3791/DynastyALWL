@@ -31,11 +31,7 @@ Labels:
 10. **Animals never enter caves.** They walk on the hill above a cave. A den animal waits at the cave mouth. **Dave only**: should animals walk inside caves?
 11. **Server does not check gait speed.** Walk, run, crouch and the raised-shield walk rule are client-side only. `src/stream/speed_watch.gd` logs a player faster than 13.5 m/s. It does not stop the player. Do this when player-versus-player play starts: compare reported positions with the gait's top speed, and ignore the shield flag (`hand_flags & 4`) above walking pace.
 12. **Fruit by month: held.** Real fruit months would shorten each fruit's picking time. Dave, 23 Nov: "we are not gate keeping by limiting resources". **Dave only**.
-13. **Large approved systems** (Design_Ideas_Approved.md). Each one needs a plan thread before code:
-    - Aging and lifespan.
-    - Children and family growth (childhood, teaching, adoption).
-    - Succession order, final-child fallback and the successor's estate debts.
-    - Death and rescue: compare the approved record with `src/client/rescue.gd` and `death_screen.gd`, and list the gaps.
+13. **Large approved systems** (aging, children, succession, death and rescue). The plan with 11 thread-sized pieces and 5 decisions for Dave is [docs/design/LIFE_STAGES_PLAN.md](design/LIFE_STAGES_PLAN.md). Pieces 1 (age record) and 3 (remains: creatures and rock) need no decision.
 14. **Housekeeping.** Do not delete anything without permission.
     - The repository has about 1,550 branches. A thread with delete permission can remove the merged branches.
     - Old Lane A clones `testlane_a4` and `testlane_a6` are on Dave's PC (`E:\Software\godotDev`). **Dave only**: delete them, or let Lane A delete them.
