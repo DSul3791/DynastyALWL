@@ -1,21 +1,28 @@
 extends SkeletonModifier3D
 
-# The right arm holds the log on the shoulder (QA #143, DungeonMaster 13 Dec 2026: "nothing holding it onto your shoulder, no arm to hold it there").
-# While the body shows a shoulder log (dynasty_body.gd set_shoulder_log) the upper arm and forearm are turned, over whatever clip plays (idle, walk,
-# run, jump), so the right hand rests on the log in front of the shoulder, the elbow down and forward. Two-bone reach in the skeleton's own space;
-# the hand keeps the clip's turn. Eases in and out over EASE_S. Drawing only. Made by dynasty_body.gd under the skeleton, after the other modifiers.
+# The shoulder log and the right arm that holds it (QA #143, DungeonMaster 13 Dec 2026: "nothing holding it onto your shoulder, no arm to hold it there").
+# While the body shows a shoulder log (dynasty_body.gd set_shoulder_log), each frame, over whatever clip plays (idle, walk, run, jump):
+#   - the log lies on top of the right shoulder joint, along the body's front (front end a little down), placed in the body's own axes from the rest
+#     skeleton (head over hips, right shoulder from left), not in Spine2's turned frame (Lane A 13 Dec: the log ran through the head);
+#   - the right upper arm and forearm turn (two-bone reach) so the wrist rests on top of the log in front of the shoulder, the elbow down and forward.
+# Eases in and out over EASE_S. Drawing only. Made by dynasty_body.gd under the skeleton, kept last of the modifiers (set_proportions).
 
 const TailDrag := preload("res://src/client/tail_drag.gd")   # global_of: a bone's skeleton-space pose from the local poses written so far
 const P := "mixamorig_"
 const EASE_S := 0.2
-# Where the hand rests, in the shoulder log's own frame (dynasty_body.gd _log.position: Spine2's frame, centimetres, right is -X, front +Z):
-# on top of the log a little in front of the shoulder. And the way the elbow points (down, a little out and forward).
-const HAND_AT := Vector3(-17.0, 34.0, 22.0)
-const ELBOW_TOWARD := Vector3(-0.3, -1.0, 0.4)
+# Skeleton units are centimetres. The log's middle: over the shoulder joint by its radius and LOG_UP_CM, LOG_OUT_CM outward (away from the head).
+const LOG_UP_CM := 5.0
+const LOG_OUT_CM := 4.0
+const LOG_TILT := 0.14          # radians, the front end down
+const HAND_FWD_CM := 20.0       # the wrist on the log this far in front of the shoulder
+const SECOND_OUT := 2.1         # a second log beside the first: radii outward, and 0.4 radii lower
+const BONES := ["Spine2", "RightArm", "RightForeArm", "RightHand", "Hips", "Head", "LeftArm"]
 
 var body: Node3D
 var weight: float = 0.0
-var _ids: Array = []     # Spine2, RightArm, RightForeArm, RightHand; found on the first update
+var target: Vector3 = Vector3.INF   # where the wrist was sent this frame (skeleton space; for the test)
+var _ids: Dictionary = {}           # bone name -> index, found on the first update
+var _axes: Array = []               # the body's right, up and front in skeleton space (from the rest pose)
 
 
 func _process_modification_with_delta(delta: float) -> void:
@@ -24,30 +31,57 @@ func _process_modification_with_delta(delta: float) -> void:
 	if s == null or body == null or not is_instance_valid(body):
 		return
 
-	var log_node: Node3D = body.get("_log") as Node3D
+	var log_node: MeshInstance3D = body.get("_log") as MeshInstance3D
 	weight = move_toward(weight, 1.0 if log_node != null and log_node.visible else 0.0, delta / EASE_S)
 
-	if weight <= 0.0:
+	if weight <= 0.0 or log_node == null:
 		return
 
 	if _ids.is_empty():
-		for bone_name in ["Spine2", "RightArm", "RightForeArm", "RightHand"]:
-			_ids.append(s.find_bone(P + str(bone_name)))
+		for bone_name in BONES:
+			_ids[bone_name] = s.find_bone(P + str(bone_name))
 
-	if _ids.has(-1):
+		if not _ids.values().has(-1):
+			var up: Vector3 = (_rest(s, "Head") - _rest(s, "Hips")).normalized()
+			var right: Vector3 = (_rest(s, "RightArm") - _rest(s, "LeftArm")).normalized()
+			var front: Vector3 = up.cross(right).normalized()
+			_axes = [front.cross(up).normalized(), up, front]
+
+	if _ids.values().has(-1) or _axes.is_empty():
 		return
 
-	reach(s, int(_ids[1]), int(_ids[2]), int(_ids[3]), TailDrag.global_of(s, int(_ids[0])) * HAND_AT, ELBOW_TOWARD, weight)
+	var right: Vector3 = _axes[0]
+	var up: Vector3 = _axes[1]
+	var front: Vector3 = _axes[2]
+	var cyl: CylinderMesh = log_node.mesh as CylinderMesh
+	var r: float = (cyl.bottom_radius if cyl != null else 0.14) * 100.0
+	var shoulder: Vector3 = TailDrag.global_of(s, int(_ids["RightArm"])).origin
+	var middle: Vector3 = shoulder + up * (r + LOG_UP_CM) + right * LOG_OUT_CM
+	var along: Vector3 = (front * cos(LOG_TILT) - up * sin(LOG_TILT)).normalized()
+	var turn: Basis = Basis(right * 100.0, along * 100.0, right.cross(along) * 100.0)   # the mesh in metres, the skeleton in centimetres
+	var to_spine: Transform3D = TailDrag.global_of(s, int(_ids["Spine2"])).affine_inverse()   # the logs hang on Spine2's attachment (dynasty_body.gd)
+	log_node.transform = to_spine * Transform3D(turn, middle)
+	var second: MeshInstance3D = body.get("_log_two") as MeshInstance3D
+
+	if second != null and second.visible:
+		second.transform = to_spine * Transform3D(turn, middle + right * r * SECOND_OUT - up * r * 0.4)
+
+	target = middle + front * HAND_FWD_CM + up * r * 0.9 + right * r * 0.4
+	reach(s, int(_ids["RightArm"]), int(_ids["RightForeArm"]), int(_ids["RightHand"]), target, -up + front * 0.5 + right * 0.4, weight)
 
 
-# Turn `upper` and `lower` so the end of `lower` (the start of `tip`) goes to `target` (skeleton space), the elbow bent toward `pole`; `w` blends from the clip's pose.
-static func reach(s: Skeleton3D, upper: int, lower: int, tip: int, target: Vector3, pole: Vector3, w: float) -> void:
+func _rest(s: Skeleton3D, bone_name: String) -> Vector3:
+	return TailDrag.global_of(s, int(_ids[bone_name]), true).origin
+
+
+# Turn `upper` and `lower` so the end of `lower` (the start of `tip`) goes to `to_where` (skeleton space), the elbow bent toward `pole`; `w` blends from the clip's pose.
+static func reach(s: Skeleton3D, upper: int, lower: int, tip: int, to_where: Vector3, pole: Vector3, w: float) -> void:
 	var shoulder_g: Transform3D = TailDrag.global_of(s, upper)
 	var elbow_g: Transform3D = TailDrag.global_of(s, lower)
 	var hand_at: Vector3 = TailDrag.global_of(s, tip).origin
 	var a: float = shoulder_g.origin.distance_to(elbow_g.origin)
 	var b: float = elbow_g.origin.distance_to(hand_at)
-	var to: Vector3 = target - shoulder_g.origin
+	var to: Vector3 = to_where - shoulder_g.origin
 
 	if a < 0.001 or b < 0.001 or to.length() < 0.001:
 		return

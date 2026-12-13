@@ -306,7 +306,7 @@ func _init() -> void:
 	var held_at: Array = []
 	s.skeleton_updated.connect(func() -> void:
 		var tail = preload("res://src/client/tail_drag.gd")
-		held_at.append([tail.global_of(s, s.find_bone("mixamorig_RightHand")).origin, tail.global_of(s, s.find_bone("mixamorig_Spine2")) * log_arm.HAND_AT]), CONNECT_ONE_SHOT)
+		held_at.append([tail.global_of(s, s.find_bone("mixamorig_RightHand")).origin, log_arm.target, tail.global_of(s, s.find_bone("mixamorig_Head")).origin, (body._log as Node3D).global_position]), CONNECT_ONE_SHOT)
 
 	for i in range(30):
 		await process_frame
@@ -316,6 +316,16 @@ func _init() -> void:
 
 	var gap: float = (held_at[0][0] as Vector3).distance_to(held_at[0][1]) if not held_at.is_empty() else INF
 	_check(float(log_arm.weight) >= 1.0 and gap < 6.0, "a log on the shoulder: the right hand rests on it (%.1f cm from the spot)" % gap)
+	# The log's axis passes the head's side, not through it (Lane A 13 Dec: it ran through the head): the head's middle at least the log's radius plus 5 cm from the axis.
+	var head_gap: float = INF
+
+	if not held_at.is_empty():
+		var head: Vector3 = s.global_transform * (held_at[0][2] as Vector3)
+		var axis: Vector3 = (body._log as Node3D).global_basis.y.normalized()
+		var off: Vector3 = head - (held_at[0][3] as Vector3)
+		head_gap = (off - axis * off.dot(axis)).length()
+
+	_check(head_gap > 0.19, "the shoulder log passes beside the head, not through it (%.2f m from its axis to the head's middle)" % head_gap)
 	body.set_shoulder_log(0.0, 0.14)
 
 	for i in range(300):

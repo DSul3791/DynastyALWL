@@ -41,6 +41,6 @@ func _init() -> void:
 		cyl.height = 0.7
 		stick.mesh = cyl
 		stick.rotation.x = PI * 0.5
-		stick.position = arms.grip_in_mount("r") + Vector3(0.0, 0.0, -0.25)   # the handle in the closed fingers, as held_item.gd places a tool (QA #139)
+		stick.position = arms.fist_in_mount() + Vector3(0.0, 0.0, -0.3)   # the handle's end 5 cm behind the fist, as held_item.gd places a tool (QA #139)
 		arms.hand_mount_r.add_child(stick)
-		arms.set_grip(false, true)
+		arms.set_grip(false, true, true)

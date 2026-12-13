@@ -2137,7 +2137,7 @@ func _pose_bow(state: String, draw: float, _delta: float) -> void:
 
 	if _arms != null and _arms.has_method("set_grip"):
 		var handle: bool = _fist_grip and _model != null and _model.visible and _model.get_parent() == _arms.hand_mount_r
-		_arms.set_grip(bow and _first_person, (bow or handle) and _first_person)   # Dave's hands close round the bow's grip and hook the string, and the right hand round a tool's handle (dynasty_arms.gd "grip", QA #139)
+		_arms.set_grip(bow and _first_person, (bow or handle) and _first_person, handle and not bow)   # Dave's hands close round the bow's grip and hook the string, and the right hand round a tool's handle (dynasty_arms.gd "grip", QA #139)
 
 	if not bow:
 		return
@@ -4268,7 +4268,7 @@ func _mount_model() -> void:
 			grip.y += 0.05
 
 	_model.basis = (tilt * turn).scaled(Vector3.ONE / ARMS_SCALE)      # the hand mount is scaled with the arms
-	var in_fist: Vector3 = _arms.grip_in_mount("r") if _fist_grip and _arms.has_method("grip_in_mount") else Vector3.ZERO   # the handle in the closed fingers, not at the wrist (QA #139); in the rig's own units
+	var in_fist: Vector3 = _arms.fist_in_mount() if _fist_grip and _arms.has_method("fist_in_mount") else Vector3.ZERO   # the handle in the closed fingers, not at the wrist (QA #139); in the rig's own units
 	_model.position = in_fist + tilt * grip / ARMS_SCALE
 
 

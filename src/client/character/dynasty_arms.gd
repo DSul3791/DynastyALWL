@@ -28,6 +28,11 @@ const SKIN_TEXTURE := "res://assets/character/Humanoid/Dynasty_Arm_Skin.png"   #
 # finger is above the nock.
 const GRIP_CURL := {"l": [1.0, -0.10, 0.032, 2.8], "r": [-1.0, -0.135, 0.014, 2.2]}
 const GRIP_AT := {"l": Vector3(0.032, -0.10, -0.015), "r": Vector3(-0.014, -0.135, -0.02)}
+# The right hand's fist round a tool's handle (QA #139: the tool hung under open, loosely hooked fingers): a second blend shape, "fist", the left
+# hand's bow grip mirrored (fingers closed round a 3 cm bar), and the handle's place in it.
+const FIST_CURL_R := [-1.0, -0.10, 0.032, 2.8]
+const FIST_AT_R := Vector3(-0.032, -0.10, -0.015)
+const SHAPE_NAMES := ["grip", "fist"]
 
 static var _sources: Dictionary = {}         # "r" and "l": the arm's ArrayMesh from the file, read once
 static var _skinned: Dictionary = {}         # "r" and "l": the one skinned mesh per arm, built once
@@ -208,27 +213,32 @@ func _finish() -> void:
 
 
 # The fingers closed round the bow (both hands; held_item.gd _pose_bow) or open (anything else). Only the drawn hands change; a no-op when nothing changes.
-func set_grip(on: bool, right_on: bool) -> void:
+# The hands' shapes: `on` closes the left hand round the bow; `right_on` hooks the right hand's fingers on the string, or, with `right_fist`, closes it into
+# a fist round a tool's handle (the "fist" shape instead of "grip").
+func set_grip(on: bool, right_on: bool, right_fist: bool = false) -> void:
 	if skeleton == null:
 		return
 
 	for side in ["r", "l"]:
 		var instance: MeshInstance3D = skeleton.get_node_or_null("Dynasty_" + side) as MeshInstance3D
-		var closed: float = 1.0 if (right_on if side == "r" else on) else 0.0
 
-		if instance != null and instance.mesh != null and instance.mesh.get_blend_shape_count() > 0 and instance.get_blend_shape_value(0) != closed:
-			instance.set_blend_shape_value(0, closed)
+		if instance == null or instance.mesh == null:
+			continue
+
+		var weights: Array = [1.0 if on else 0.0, 0.0] if side == "l" else [1.0 if right_on and not right_fist else 0.0, 1.0 if right_on and right_fist else 0.0]
+
+		for k in mini(instance.mesh.get_blend_shape_count(), 2):
+			if instance.get_blend_shape_value(k) != float(weights[k]):
+				instance.set_blend_shape_value(k, float(weights[k]))
 
 
-# Where `side`'s closed fingers hold the bar (GRIP_AT), in its hand mount's own frame (QA #139: a tool sat at the mount, near the wrist, under the open
-# fingers). Zero for the old tube arms, whose fist is on the mount.
-func grip_in_mount(side: String) -> Vector3:
-	var mount: Marker3D = hand_mount_l if side == "l" else hand_mount_r
-
-	if skeleton == null or skeleton.get_node_or_null("Dynasty_" + side) == null or mount == null:
+# Where the right fist holds a tool's handle (FIST_AT_R), in the right hand mount's own frame (QA #139: a tool sat at the mount, near the wrist, under
+# the open fingers). Zero for the old tube arms, whose fist is on the mount.
+func fist_in_mount() -> Vector3:
+	if skeleton == null or skeleton.get_node_or_null("Dynasty_r") == null or hand_mount_r == null:
 		return Vector3.ZERO
 
-	return mount.transform.affine_inverse() * Vector3(GRIP_AT[side])
+	return hand_mount_r.transform.affine_inverse() * FIST_AT_R
 
 
 # Where `side`'s closed fingers hold the bar (GRIP_AT), in world space, the arms as posed now. The old tube arms (no parts file) have their fist on the hand mount.
@@ -320,8 +330,10 @@ static func _mesh_from(data: Array) -> ArrayMesh:
 
 	if data.size() > Mesh.ARRAY_MAX:
 		mesh.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED    # the shape holds the bent hand's own positions: weight 1 draws it, 0 the open hand
-		mesh.add_blend_shape("grip")
-		shapes.append(data[Mesh.ARRAY_MAX])
+
+	for k in range(data.size() - Mesh.ARRAY_MAX):
+		mesh.add_blend_shape(str(SHAPE_NAMES[k]))
+		shapes.append(data[Mesh.ARRAY_MAX + k])
 
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, shapes)
 	mesh.surface_set_material(0, _arm_material())
@@ -442,6 +454,9 @@ static func _skin_data(input: Array) -> Array:
 
 	if input.size() > 5:
 		done.append(_grip_shape(done, GRIP_CURL[input[4]], input[5]))     # one extra entry: _mesh_from takes it off as the "grip" blend shape
+
+		if str(input[4]) == "r":
+			done.append(_grip_shape(done, FIST_CURL_R, input[5]))         # and the right hand's "fist" (QA #139)
 
 	return done
 
