@@ -32,8 +32,8 @@ var _scanned: bool = false      # the saved rafts with their anchor up were foun
 var _step_in: float = 0.0
 var _rode: Dictionary = {}      # raft world id -> the ids that rode on it last step (_riders_now)
 var _look_in: Dictionary = {}   # raft world id -> steps until the cells near are read again for new riders
-const RIDER_LOOK_STEPS := 5     # every second at step_s 0.2 (what is set on a sailing deck is caught at once by _new_from)
-var _new_from: int = 0          # the first world id made since the last step: new ids are checked every step
+const RIDER_LOOK_STEPS := 5     # every second at step_s 0.2 (what is set on a sailing deck is caught at once: _checked)
+var _checked: Dictionary = {}   # raft world id -> the first world id made since it last looked for riders: new ids are checked every move
 
 
 static func cfg_of(def: Dictionary) -> Dictionary:
@@ -231,13 +231,14 @@ func _riders_now(id: int, it: Dictionary) -> Array:
 	var out: Array = riders_of(id, it) if look else []   # the cells near are read every RIDER_LOOK_STEPS steps; between, the last riders ride on
 
 	if not look:
-		out = _riders_in(id, it, range(_new_from, host._next_id))   # but something set on the deck since the last step rides at once
+		out = _riders_in(id, it, range(int(_checked.get(id, host._next_id)), host._next_id))   # but something set on the deck since this raft last looked rides at once
 
 	for rider in _rode.get(id, []):
 		if not out.has(rider) and host._items.has(rider) and _on_deck_at(it, host._items[rider]["pos"], 0.1):
 			out.append(rider)
 
 	_rode[id] = out
+	_checked[id] = host._next_id
 	return out
 
 
@@ -362,6 +363,7 @@ func tick(delta: float) -> void:
 			live.erase(id)
 			_rode.erase(id)
 			_look_in.erase(id)
+			_checked.erase(id)
 			continue
 
 		step(int(id), dt)
@@ -370,8 +372,7 @@ func tick(delta: float) -> void:
 			live.erase(id)   # anchored and nobody at the tiller: nothing to do until someone takes it
 			_rode.erase(id)
 			_look_in.erase(id)
-
-	_new_from = host._next_id
+			_checked.erase(id)
 
 
 # One step of `dt` seconds for raft `id`: ease the speed toward what the wind gives, steer, and move unless the water ahead is too shallow.
