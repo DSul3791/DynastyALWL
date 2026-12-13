@@ -1,0 +1,376 @@
+extends RefCounted
+
+# The Log raft (Dave 13 Dec 2026, docs/design/LOG_RAFT.md): the first boat. A structures.json row with a "raft" block. It is set on water with the
+# hammer (a blueprint site, filled like any piece) and, finished, floats with its anchor down. One player at a time holds the tiller (the captain):
+# W raises the sail one step, S lowers it, A and D steer, X stops it, furls the sail and drops the anchor (X again lifts it). The wind alone drives
+# it: speed = sail share x min(wind m/s x hull_factor x cos(angle off downwind), top_mps), nothing past max_off_wind_deg off downwind, no sprint.
+# With the anchor up and the sail furled it drifts straight downwind at drift_share of the wind. It stops where the water is shallower than
+# min_water_m (aground). The raft's own state (struct "raft": sail step, anchor) is saved with it; its speed is not (a restart finds it still).
+# The server moves it every step_s and sends the new spot to the players who know it (items_moved, as a pulled cart).
+# shortcut: players and placed things on the deck do not ride with it yet (design step 2); damage from rocks and attackers is step 3.
+
+const Weather := preload("res://src/shared/weather.gd")
+const PlacementRules := preload("res://src/shared/placement_rules.gd")
+const NpcCamp := preload("res://src/shared/npc_camp.gd")
+
+const OP_TAKE := 0        # ACT_RAFT b: take the tiller of raft a
+const OP_LEAVE := 1       # let go of the tiller
+const OP_SAIL_UP := 2     # raise the sail one step (W)
+const OP_SAIL_DOWN := 3   # lower the sail one step (S)
+const OP_STEER := 4       # a = -1 left, 0 straight, 1 right (A and D held)
+const OP_ANCHOR := 5      # X: drop (stop, furl) or lift the anchor
+const TELEPORT_M := 30.0  # a captain this far from the tiller moved by a jump (unstuck, a respawn): the tiller is let go
+
+var host = null                 # the items module (server_items.gd)
+var captain_of: Dictionary = {} # raft world id -> peer
+var raft_of: Dictionary = {}    # peer -> raft world id
+var live: Dictionary = {}       # raft world id -> {"speed": m/s, "steer": -1..1, "aground": bool}: rafts that may move (anchor up or a captain)
+var _scanned: bool = false      # the saved rafts with their anchor up were found once
+var _step_in: float = 0.0
+
+
+static func cfg_of(def: Dictionary) -> Dictionary:
+	return def.get("raft", {})
+
+
+func is_raft_kind(kind: String) -> bool:
+	return not cfg_of(host._structures.get(kind, {})).is_empty()
+
+
+func is_raft(it: Dictionary) -> bool:
+	return it.has("struct") and not it["struct"].has("site") and is_raft_kind(str(it["struct"].get("kind", "")))
+
+
+# The raft's saved state: {"sail": 0..sail_steps, "anchor": bool}. A new or old raft without one is anchored with its sail furled.
+static func state_of(it: Dictionary) -> Dictionary:
+	if not it["struct"].has("raft"):
+		it["struct"]["raft"] = {"sail": 0, "anchor": true}
+
+	return it["struct"]["raft"]
+
+
+func extra_of(it: Dictionary, extra: Dictionary) -> void:
+	var st: Dictionary = state_of(it)
+	extra["raft"] = [int(st["sail"]), 1 if bool(st["anchor"]) else 0]
+
+
+# The speed the wind gives (m/s) before the sail share: the design's three steps (LOG_RAFT.md 5.1). heading and wind_dir are angles on (x, z):
+# the raft's bow points (sin yaw, cos yaw), the wind blows toward (cos wind_dir, sin wind_dir).
+static func wind_speed(c: Dictionary, wind_mps: float, yaw_deg: float, wind_dir: float) -> float:
+	var bow: Vector2 = Vector2(sin(deg_to_rad(yaw_deg)), cos(deg_to_rad(yaw_deg)))
+	var downwind: Vector2 = Vector2(cos(wind_dir), sin(wind_dir))
+	var off: float = rad_to_deg(bow.angle_to(downwind))
+
+	if absf(off) > float(c.get("max_off_wind_deg", 45.0)) + 0.001:
+		return 0.0
+
+	return minf(maxf(wind_mps, 0.0) * float(c.get("hull_factor", 0.35)) * cos(deg_to_rad(off)), float(c.get("top_mps", 3.2)))
+
+
+# The speed it eases toward now: sailing (a sail step, anchor up), drifting (furled, anchor up) or still (anchor down).
+static func target_speed(c: Dictionary, st: Dictionary, wind_mps: float, yaw_deg: float, wind_dir: float) -> float:
+	if bool(st["anchor"]):
+		return 0.0
+
+	if int(st["sail"]) <= 0:
+		return maxf(wind_mps, 0.0) * float(c.get("drift_share", 0.05))
+
+	return float(st["sail"]) / float(c.get("sail_steps", 3)) * wind_speed(c, wind_mps, yaw_deg, wind_dir)
+
+
+# The world point of the tiller (the captain's place) on a raft.
+func tiller_pos(it: Dictionary) -> Vector3:
+	var t: Array = cfg_of(host._structures.get(str(it["struct"]["kind"]), {})).get("tiller", [0.0, 0.36, -2.3])
+	return it["pos"] + Basis(Vector3.UP, deg_to_rad(float(it["struct"]["yaw"]))) * Vector3(float(t[0]), float(t[1]), float(t[2]))
+
+
+func action(peer: int, op: int, a: int) -> void:
+	if op == OP_TAKE:
+		_take(peer, a)
+		return
+
+	if op == OP_LEAVE:
+		release(peer, "")
+		return
+
+	var id: int = int(raft_of.get(peer, 0))
+
+	if id == 0 or not host._items.has(id):
+		return   # only the captain sails, steers and anchors (the client sends these only while it holds the tiller)
+
+	var it: Dictionary = host._items[id]
+	var st: Dictionary = state_of(it)
+	var c: Dictionary = cfg_of(host._structures.get(str(it["struct"]["kind"]), {}))
+
+	if op == OP_SAIL_UP:
+		if bool(st["anchor"]):
+			host._say(peer, "The anchor is down. Press X to lift it.")
+			return
+
+		st["sail"] = mini(int(st["sail"]) + 1, int(c.get("sail_steps", 3)))
+	elif op == OP_SAIL_DOWN:
+		st["sail"] = maxi(int(st["sail"]) - 1, 0)
+	elif op == OP_STEER:
+		_live(id)["steer"] = clampi(a, -1, 1)
+		return
+	elif op == OP_ANCHOR:
+		if bool(st["anchor"]):
+			st["anchor"] = false
+			host._say(peer, "Anchor up.")
+		else:
+			st["anchor"] = true   # Dave 13 Dec 2026: "pressing x instantly puts speed to zero, starts the animation of furling the sail and drops the anchor"
+			st["sail"] = 0
+			_live(id)["speed"] = 0.0
+			host._say(peer, "Anchor down.")
+	else:
+		return
+
+	_live(id)
+	_changed(id)
+
+
+func _take(peer: int, id: int) -> void:
+	var it: Dictionary = host._items.get(id, {})
+
+	if not is_raft(it) or not host._peer_pos.has(peer):
+		return
+
+	var c: Dictionary = cfg_of(host._structures.get(str(it["struct"]["kind"]), {}))
+
+	if (host._peer_pos[peer] as Vector3).distance_to(tiller_pos(it)) > float(c.get("tiller_reach_m", 3.0)):
+		host._say(peer, "Go to the tiller at the back of the raft.")
+		return
+
+	if captain_of.has(id):
+		host._say(peer, "Someone has the tiller." if int(captain_of[id]) != peer else "You already have the tiller.")
+		return
+
+	release(peer, "")
+	captain_of[id] = peer
+	raft_of[peer] = id
+	_live(id)
+
+	if host.send_raft_captain.is_valid():
+		host.send_raft_captain.call(peer, id)
+
+
+# Lets go of the tiller: the sail furls (LOG_RAFT.md A-15); with the anchor up it drifts. `why` is said to the captain ("" says nothing).
+func release(peer: int, why: String) -> void:
+	var id: int = int(raft_of.get(peer, 0))
+
+	if id == 0:
+		return
+
+	raft_of.erase(peer)
+	captain_of.erase(id)
+
+	if host._items.has(id):
+		var st: Dictionary = state_of(host._items[id])
+
+		if int(st["sail"]) > 0:
+			st["sail"] = 0
+			_changed(id)
+
+		if live.has(id):
+			live[id]["steer"] = 0
+
+	if why != "":
+		host._say(peer, why)
+
+	if host.send_raft_captain.is_valid():
+		host.send_raft_captain.call(peer, 0)
+
+
+func peer_left(peer: int) -> void:
+	release(peer, "")
+
+
+# The captain reported where they are: one far from the tiller was moved by a jump (unstuck, a respawn), not by sailing.
+func follow(peer: int) -> void:
+	var id: int = int(raft_of.get(peer, 0))
+
+	if id == 0:
+		return
+
+	if not host._items.has(id) or (host._peer_pos[peer] as Vector3).distance_to(tiller_pos(host._items[id])) > TELEPORT_M:
+		release(peer, "")
+
+
+func _live(id: int) -> Dictionary:
+	if not live.has(id):
+		live[id] = {"speed": 0.0, "steer": 0, "aground": false}
+
+	return live[id]
+
+
+# The sail or anchor changed: saved, and the players near see it (the row's extra "raft").
+func _changed(id: int) -> void:
+	host._dirty = true
+	host.save_soon([id])
+	host._sync_world_items([id], [host._items[id]["pos"]])
+
+
+func tick(delta: float) -> void:
+	if not _scanned:
+		_scanned = true
+
+		for id in host._items:   # once: saved rafts left drifting (anchor up) keep drifting
+			if is_raft(host._items[id]) and not bool(state_of(host._items[id])["anchor"]):
+				_live(int(id))
+
+	if live.is_empty():
+		return
+
+	_step_in += delta
+
+	if _step_in < 0.2:
+		return
+
+	var dt: float = minf(_step_in, 1.0)
+	_step_in = 0.0
+
+	for id in live.keys():
+		if not host._items.has(id) or not is_raft(host._items[id]):
+			live.erase(id)
+			captain_of.erase(id)
+			continue
+
+		step(int(id), dt)
+
+		if not captain_of.has(id) and bool(state_of(host._items[id])["anchor"]):
+			live.erase(id)   # anchored and nobody at the tiller: nothing to do until someone takes it
+
+
+# One step of `dt` seconds for raft `id`: ease the speed toward what the wind gives, steer, and move unless the water ahead is too shallow.
+func step(id: int, dt: float) -> void:
+	var it: Dictionary = host._items[id]
+	var c: Dictionary = cfg_of(host._structures.get(str(it["struct"]["kind"]), {}))
+	var st: Dictionary = state_of(it)
+	var rec: Dictionary = _live(id)
+	var w: Dictionary = host._weather_here(it["pos"])
+	var wind_mps: float = Weather.wind_mps(float(w.get("wind", 0.0)))
+	var wind_dir: float = float(w.get("wind_dir", 0.0))
+	var yaw: float = float(it["struct"]["yaw"])
+	var target: float = target_speed(c, st, wind_mps, yaw, wind_dir)
+	rec["speed"] = lerpf(float(rec["speed"]), target, 1.0 - exp(-3.0 * dt / maxf(float(c.get("ease_s", 10.0)), 0.1)))   # about ease_s to 95%
+
+	if bool(st["anchor"]):
+		rec["speed"] = 0.0
+		return
+
+	var turns: Array = c.get("turn_dps", [2.0, 12.0])
+	var share: float = clampf(float(rec["speed"]) / maxf(float(c.get("top_mps", 3.2)), 0.01), 0.0, 1.0)
+	yaw = fposmod(yaw + float(rec["steer"]) * lerpf(float(turns[0]), float(turns[1]), share) * dt, 360.0)   # a rudder steers better with way on
+	var way: Vector2 = Vector2(sin(deg_to_rad(yaw)), cos(deg_to_rad(yaw)))
+
+	if int(st["sail"]) <= 0:
+		way = Vector2(cos(wind_dir), sin(wind_dir))   # drifting: straight downwind, whatever the bow points at
+
+	var from: Vector3 = it["pos"]
+	var to: Vector3 = from + Vector3(way.x, 0.0, way.y) * float(rec["speed"]) * dt
+
+	if float(rec["speed"]) * dt > 0.001 and not _deep_enough(c, to, way):
+		rec["speed"] = 0.0
+
+		if not bool(rec["aground"]) and captain_of.has(id):
+			host._say(int(captain_of[id]), "The raft has run aground.")
+
+		rec["aground"] = true
+		to = from
+	else:
+		rec["aground"] = false
+
+	if host.water_level_at.is_valid():
+		var level: float = float(host.water_level_at.call(to))
+
+		if not is_nan(level):
+			to.y = level   # the raft's origin is its waterline
+
+	if to.distance_to(from) < 0.001 and absf(angle_difference(deg_to_rad(yaw), deg_to_rad(float(it["struct"]["yaw"])))) < 0.0001:
+		return
+
+	host._carts._move(id, it, to, yaw, [])
+	host._refile(id)
+
+
+# Water at least min_water_m deep under the raft's middle and its bow (half its length ahead along the way it goes).
+func _deep_enough(c: Dictionary, at: Vector3, way: Vector2) -> bool:
+	if not host.water_depth_at.is_valid():
+		return true
+
+	var half: float = float((c.get("deck_m", [4.0, 5.6]) as Array)[1]) * 0.5
+
+	for p in [at, at + Vector3(way.x, 0.0, way.y) * half]:
+		var depth: float = float(host.water_depth_at.call(p))
+
+		if is_nan(depth) or depth < float(c.get("min_water_m", 0.5)):
+			return false
+
+	return true
+
+
+# Placing the blueprint with the hammer (server_items._place hands it over): on water at least min_water_m deep under its middle and its
+# four corners, its origin at the water's surface. Returns the refusal said to the player, "" when placed.
+func place(peer: int, at: Vector3, yaw_deg: int, kind: String, blueprint: Dictionary) -> String:
+	var def: Dictionary = host._structures.get(kind, {})
+	var c: Dictionary = cfg_of(def)
+
+	if not host._peer_pos.has(peer) or not at.is_finite():
+		return _refuse(peer, "The game does not know where you are yet. Try again in a moment.")
+
+	if (host._peer_pos[peer] as Vector3).distance_to(Vector3(at.x, (host._peer_pos[peer] as Vector3).y, at.z)) > host.PLACE_REACH_M + 3.0:
+		return _refuse(peer, "Too far to place that.")   # a raft is wide: its middle may be a little past the usual reach
+
+	var basis: Basis = Basis(Vector3.UP, deg_to_rad(float(yaw_deg)))
+	var half: Vector2 = Vector2(float(def.get("footprint_x", 4.2)), float(def.get("footprint_z", 5.8))) * 0.5
+
+	if host.water_depth_at.is_valid():
+		for corner in [Vector3.ZERO, Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y), Vector3(half.x, 0, -half.y), Vector3(-half.x, 0, -half.y)]:
+			var depth: float = float(host.water_depth_at.call(at + basis * corner))
+
+			if is_nan(depth) or depth < float(c.get("min_water_m", 0.5)):
+				return _refuse(peer, "A raft needs water at least %s m deep under all of it." % str(float(c.get("min_water_m", 0.5))))
+
+	if NpcCamp.within_keep(at):
+		return _refuse(peer, _sentence(PlacementRules.reason_text(NpcCamp.keep_reason(at))))
+
+	var near: String = host._others_near(peer, kind, at)   # R-BUILD-CLAN-OWN
+
+	if near != "":
+		return _refuse(peer, near)
+
+	if host.water_level_at.is_valid():
+		var level: float = float(host.water_level_at.call(at))
+
+		if not is_nan(level):
+			at.y = level
+
+	var entry: Dictionary = {"number": host.table.number_of(str(def.get("item", kind))), "count": 1, "pos": at, "left": 1.0e9,
+		"struct": {"kind": kind, "yaw": float(posmod(yaw_deg, 360)), "owner": str(host._peer_key.get(peer, "")), "born": host._now_game_s(),
+			"raft": {"sail": 0, "anchor": true}}}   # Dave 13 Dec 2026: "when you place it the anchor is down so it doesnt float off"
+
+	if not blueprint.is_empty() and not host.free_build:
+		entry["struct"]["site"] = {"bp": int(blueprint["number"]), "have": {}}
+
+	var id: int = host._next_id
+	host._items[id] = entry
+	host._next_id += 1
+	host._grid_add(id, entry)
+
+	if entry["struct"].has("site"):
+		host._say(peer, "Raft blueprint down. Hit it with a hammer to add the materials.")
+	else:
+		host._after_built(peer, entry, def)
+
+	host._dirty = true
+	host.save_soon([id])
+	return ""
+
+
+func _refuse(peer: int, words: String) -> String:
+	host._say(peer, words)
+	return words
+
+
+static func _sentence(why: String) -> String:
+	return why.left(1).to_upper() + why.substr(1) + "."

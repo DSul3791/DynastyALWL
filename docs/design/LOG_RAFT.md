@@ -177,7 +177,7 @@ The raft speed comes from the wind only. The calculation has 3 steps, in Dave's 
 - Examples, straight downwind: light wind 3 m/s gives 1.05 m/s. Normal wind 6 m/s gives 2.1 m/s. Strong wind 10 m/s gives 3.2 m/s (cap).
 - The speed changes smoothly. The raft takes about 10 s to reach a new speed. **[A-8]**
 - With the heading more than 45° off downwind, the raft slows to a stop. It does not go backward. There is no pole or paddle for upwind travel. **[DAVE]**
-- Numbers go in a data file (`data/water/raft.json`), not in code.
+- Numbers go in data, not in code: the `raft` block of the `log_raft` row in `data/items/structures.json` (build step 1).
 
 ### 5.2 Steering
 - The captain turns the tiller with A and D. **[A-9]**
@@ -210,13 +210,14 @@ The raft speed comes from the wind only. The calculation has 3 steps, in Dave's 
 - With the anchor down, the raft holds its place and its heading. It still rides up and down and rocks with the waves.
 - X again lifts the anchor. The sail setting stays at 0. The captain presses W to set the sail again. **[A-33]**
 - A newly placed raft has its anchor down, so it does not float off. **[DAVE]**
-- Any player on the deck can press X, not only the captain. **[A-33]**
+- Any player on the deck can press X, not only the captain. **[A-33]** Build step 1: only the captain can press X. Other players get X with riders (step 2).
 - With the anchor down, the sail drives nothing. Steering also does nothing. **[A-33]**
 - A short notice shows: "Anchor down." or "Anchor up." **[A-33]**
 
 ### 5.5 Without a captain
 - Dave, 13 Dec 2026: "if the anchor is up it will drift." **[DAVE]**
 - With no captain and the anchor up, the sail furls. The raft drifts straight downwind. **[A-15]**
+- A captain with the sail at 0 and the anchor up also drifts downwind. **[A-15]**
 - Drift speed = `wind_mps × 0.05` (wind 6 m/s gives 0.3 m/s). Waves and rocks act on a drifting raft as on a sailed raft. **[A-15]**
 - With the anchor down, the raft does not drift.
 
@@ -255,13 +256,11 @@ The raft speed comes from the wind only. The calculation has 3 steps, in Dave's 
 
 ### 5.11 How to make it [DAVE]
 - Dave, 13 Dec 2026: "recipe looks fine. creates a raft object that you have to place on the water. when you place it the anchor is down so it doesnt float off."
-- Crafting makes a Log raft item. The player places the item on the water, as other set-down things are placed.
-- The recipe is made at the workbench. **[A-30]**
+- **Coordinator decision, 13 Dec 2026:** the raft is a hammer blueprint (category Boats), not a crafted item. Reason: its materials weigh about 273 kg, and a player carries about 52 kg. Real weights stay (R-CORE-REAL-WEIGHTS). There is no pack item.
+- The player picks Log raft in the hammer menu and places the blueprint on the water. The player hits the blueprint with the hammer to add the materials, as with other pieces. When it is full, it becomes the raft. **[A-30]**
 - Materials (Dave approved): Log ×10, Rough plank ×24, Rope ×12, Fiber cloth ×6, Stick ×10.
-- Any log kind counts as Log. **[A-30]**
-- The placing ghost is green only on water at least 0.5 m deep. **[A-29]**
+- The placing ghost is green only on water at least 0.5 m deep under the middle and all 4 corners. The raft floats at the water surface. **[A-29]**
 - A placed raft starts with its anchor down. **[DAVE]**
-- The Log raft item is heavy. Its weight is the sum of its materials. **[A-30]**
 
 ## 6. Network and server
 
@@ -355,8 +354,8 @@ The raft speed comes from the wind only. The calculation has 3 steps, in Dave's 
 | A-26 | Attackers use the same hit hook as buildings (none exist yet). |
 | A-27 | The raft wears like an unroofed building piece. |
 | A-28 | At 0 hit points: half the materials float as rubble; deck things keep their contents in a floating bundle. |
-| A-29 | The placing ghost is green only on water at least 0.5 m deep. |
-| A-30 | Made at the workbench. Any log kind counts. Item weight = sum of its materials. (Dave approved the materials.) |
+| A-29 | The placing ghost is green only on water at least 0.5 m deep under the middle and all 4 corners. |
+| A-30 | Coordinator decision 13 Dec 2026: a hammer blueprint placed on the water and filled with the materials. No pack item. (Dave approved the materials.) |
 | A-31 | Rigging ropes are separate thin meshes or game-drawn lines. |
 | A-32 | 1024 textures, two texture sets. |
 | A-33 | After the anchor lifts, the sail setting stays 0 until W. Any player on the deck can use X. With the anchor down, sail and steering do nothing. A short notice shows the anchor state. |

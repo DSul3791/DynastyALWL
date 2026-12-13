@@ -5737,6 +5737,8 @@ var debug_clip: String = ""                              # shot runner only (--s
 var debug_pace: float = -1.0                              # shot runner only: pretend to move at this speed (m/s) so the walk animation plays
 var shot_stance: int = -1                                # shot runner only (--shot-stance): draw the third-person body in this stance (0 stand, 1 crouch, 2 sit, 3 lie) even while the runner flies
 var _view_m: float = 3.0
+var _raft_steer: int = 0                  # the steer last sent at a raft's tiller (-1, 0, 1)
+const RAFT_VIEW_M := 10.0                # the raft camera: third person this far back while at the tiller (LOG_RAFT.md A-13)
 var _view_now: float = 0.0             # the distance drawn now (eases out and in, and shortens when blocked)
 var _avatar                                               # the ragdoll body (src/client/ragdoll_body.gd), feet on the ground under the capsule
 
@@ -5852,6 +5854,10 @@ func _update_view(delta: float) -> void:
 		_dress_avatar()
 
 	var want: float = _view_m if third_person and not spyglass.active else 0.0
+
+	if items != null and items.captain_raft_id != 0 and not spyglass.active:
+		want = RAFT_VIEW_M   # the raft camera (Dave 13 Dec 2026: the captain gets "the camera view from the raft")
+
 	var eye: Vector3 = camera.global_position
 	var aim: Vector3 = camera.global_transform.basis * Vector3(0.0, VIEW_HEIGHT, 1.0)
 
@@ -6208,6 +6214,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and KeyBindings.matches(event, "inventory") and items != null:
 		items.toggle()
 		return
+
+	# At a Log raft's tiller (LOG_RAFT.md 5.2 to 5.4): W raises the sail a step, S lowers it, X stops, furls and drops the anchor or lifts it.
+	if event is InputEventKey and event.pressed and not event.echo and items != null and items.captain_raft_id != 0 and not _screen_up():
+		var raft_op: int = InventoryViewScript.RAFT_SAIL_UP if KeyBindings.matches(event, "move_forward") else (InventoryViewScript.RAFT_SAIL_DOWN if KeyBindings.matches(event, "move_back") else (InventoryViewScript.RAFT_ANCHOR if KeyBindings.matches(event, "sit") else -1))
+
+		if raft_op >= 0:
+			net.inventory_action.rpc_id(1, NetScript.ACT_RAFT, 0, raft_op, 0, Vector3.ZERO)
+			get_viewport().set_input_as_handled()
+			return
 
 	if chat != null and event is InputEventKey and event.pressed and not event.echo and KeyBindings.matches(event, "chat") and not _screen_up():
 		chat.open_box()   # T for talk (Dave 2 Dec 2026)
@@ -6794,6 +6809,10 @@ func _move_player(delta: float) -> void:
 		body.velocity = Vector3.ZERO
 		return
 
+	if items != null and items.captain_raft_id != 0:
+		_stand_at_tiller()
+		return
+
 	var input: Vector3 = Vector3(
 		float(KeyBindings.held("move_right")) - float(KeyBindings.held("move_left")),
 		0.0,
@@ -7130,6 +7149,27 @@ func _view_ground() -> Variant:
 # vehicle's hitch, the animal's when it hitches one, plus most of its slack, inside the server's own margin). A puller far past it was moved by a
 # jump (unstuck, a respawn): the server lets go there (server_carts TELEPORT_M), so nothing is pulled back.
 const CART_TETHER_FAR_M := 12.0
+
+# The captain of a Log raft (LOG_RAFT.md 5.3): stands at the tiller as the raft moves under them, the walk keys sail and steer instead
+# (W and S in _unhandled_input; A and D held here steer, sent when they change). The server moves the raft; the body rides on its drawn deck.
+func _stand_at_tiller() -> void:
+	var row: Dictionary = items._world.get(items.captain_raft_id, {})
+	body.velocity = Vector3.ZERO
+
+	if row.is_empty():
+		return
+
+	var c: Dictionary = items._structure_by_state(int(row.get("state", -1))).get("raft", {})
+	var t: Array = c.get("tiller", [0.0, 0.36, -2.3])
+	var node: Variant = row.get("node")
+	var frame: Transform3D = (node as Node3D).global_transform if node is Node3D and is_instance_valid(node) else Transform3D(Basis(Vector3.UP, deg_to_rad(float(row.get("yaw", 0.0)))), row["pos"])
+	body.global_position = frame * Vector3(float(t[0]), float(t[1]), float(t[2])) + Vector3(0.0, 0.9, 0.0)   # the body's middle over the deck
+	var steer: int = 0 if _screen_up() else int(KeyBindings.held("move_left")) - int(KeyBindings.held("move_right"))   # the bow turns toward the key (+yaw turns it left)
+
+	if steer != _raft_steer:
+		_raft_steer = steer
+		net.inventory_action.rpc_id(1, NetScript.ACT_RAFT, steer, InventoryViewScript.RAFT_STEER, 0, Vector3.ZERO)
+
 
 func _cart_tether() -> void:
 	var row: Dictionary = items._world.get(items.pulling_id, {})

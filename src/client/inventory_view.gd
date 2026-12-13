@@ -29,6 +29,7 @@ const PlacementRules := preload("res://src/shared/placement_rules.gd")   # DOOR_
 const PipeRules := preload("res://src/shared/pipe_rules.gd")
 const MineShaftLook := preload("res://src/client/mine_shaft_look.gd")   # mine shafts (Dave 4 Dec 2026): the green guide, then timbers
 const BridgeLook := preload("res://src/client/bridge_look.gd")   # bridges (Dave 5 Dec 2026): deck and ramps at the server's lengths
+const RaftLook := preload("res://src/client/raft_look.gd")
 const MineShaft := preload("res://src/shared/mine_shaft.gd")   # a laid pipe run is reached and aimed at along its whole length
 
 # The client side of items: the inventory panel (I), things lying on the ground (E picks up
@@ -377,6 +378,7 @@ func setup(terrain_net, hud_layer: CanvasLayer, world_root: Node3D, player_posit
 	net.food_ask_received.connect(_food_ui.on_ask)
 	net.craft_stock_received.connect(_on_craft_stock)
 	net.cart_pull_received.connect(func(id: int, pace_dms: int): pulling_id = id; pull_pace_mps = float(pace_dms) / 10.0)
+	net.raft_captain_received.connect(func(id: int): captain_raft_id = id)
 	net.items_moved_received.connect(_on_items_moved)
 	net.logs_moved_received.connect(_on_logs_moved)
 	net.favourites_received.connect(_on_favourites)
@@ -687,6 +689,9 @@ func register_interactable(interactable_name: String, priority: int, probe: Call
 # in the cursor does not also gather the wood lying around it). Only when the cursor is on nothing with an E action does the priority order decide, which
 # is where the nearby pick-up and gather live. "aimed" is set on a result that won because of the cursor.
 func current_interaction() -> Dictionary:
+	if captain_raft_id != 0:   # at the tiller: E only lets go (LOG_RAFT.md 5.3)
+		return {"kind": "structure", "prompt": "Press E to let go of the tiller (W and S: sail, A and D: steer, X: anchor)", "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_RAFT, 0, RAFT_LEAVE, 0, Vector3.ZERO)}
+
 	if pulling_id != 0:   # both hands on the handle: E only lets go (catalog Phase 10)
 		return {"kind": "structure", "prompt": "Press E to let go of the %s" % str(_structure_by_state(int(_world.get(pulling_id, {}).get("state", -1))).get("vehicle", {}).get("noun", "cart")), "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_CART, 0, CART_RELEASE, 0, Vector3.ZERO)}
 
@@ -1247,6 +1252,9 @@ func _probe_structure_for(id: int) -> Dictionary:
 		return {"prompt": "Press E to search the remains", "tap": func(): _ask_open(id)}
 
 	var cart_def: Dictionary = _structure_by_state(state)
+
+	if cart_def.has("raft"):   # the Log raft (LOG_RAFT.md 5.3): E at the tiller makes you the captain
+		return {"prompt": "Press E to take the tiller (hold E to take it down)", "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_RAFT, id, RAFT_TAKE, 0, Vector3.ZERO), "hold": take_down}
 
 	if cart_def.has("vehicle"):   # the Handcart, Small log sled and Small wagon (catalog Phase 10, W-14): E takes the handle, F opens its cargo, hold E takes it apart
 		return {"prompt": "Press E to take the handle (F to open it, hold E to take it down)", "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_CART, id, CART_GRAB, 0, Vector3.ZERO), "hold": take_down}
@@ -2860,12 +2868,19 @@ func speed_factor() -> float:
 
 
 # --- The Handcart (catalog Phase 10, M001-T17; server_carts.gd): the server moves carts, the client draws them gliding to each new place ---
+const RAFT_TAKE := 0       # ACT_RAFT b values (server_rafts.gd OP_*)
+const RAFT_LEAVE := 1
+const RAFT_SAIL_UP := 2
+const RAFT_SAIL_DOWN := 3
+const RAFT_STEER := 4
+const RAFT_ANCHOR := 5
 const CART_GRAB := 0      # ACT_CART b values (server_carts.gd OP_*)
 const CART_RELEASE := 1
 const CART_LOAD := 2
 const CART_UNLOAD := 3
 const GLIDE_RATE := 10.0  # per second: a moved cart covers most of the way to its new place within a fifth of a second (the server's move rate)
 var pulling_id: int = 0          # cart_pull: the cart this player holds the handle of, 0 none
+var captain_raft_id: int = 0     # raft_captain: the Log raft whose tiller this player holds, 0 none (terrain_client sails it)
 var pull_pace_mps: float = 0.0   # and its pace: the walk is capped there (terrain_client)
 var _gliding: Dictionary = {}    # world id -> true while its node is still on the way to its place
 
@@ -3835,6 +3850,8 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				smelter_lit_changed = smelter_lit_changed or (row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and int(row[5].get("forge", -1)) != int(_world[id].get("forge", -1)))
 				# A mine shaft finished (its guide becomes timbers) is drawn again.
 				smelter_lit_changed = smelter_lit_changed or (row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("done") and bool(row[5]["done"]) != bool(_world[id].get("mine_done", false)))
+				# A Log raft's sail raised, lowered or furled is drawn again (raft_look.gd draws the sail by its step).
+				smelter_lit_changed = smelter_lit_changed or (row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("raft") and str(row[5]["raft"]) != str(_world[id].get("raft", "")))
 				_note_platter(id, row, state)
 				_note_store(id, row)
 				_note_saw(id, row)
@@ -3913,6 +3930,9 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				_world[id]["pitch"] = float(row[5].get("pitch", 0.0))   # a mine shaft (server_mines.extra_of): its tilt, share left to dig, done
 				_world[id]["mine_left"] = int(row[5]["left"])
 				_world[id]["mine_done"] = bool(row[5].get("done", false))
+
+			if row.size() > 5 and (row[5] as Dictionary).has("raft"):
+				_world[id]["raft"] = str(row[5]["raft"])   # a Log raft's sail step and anchor, as drawn (a change draws it again)
 
 			if row.size() > 5:
 				_note_catch(id, row[5], state)
@@ -6980,6 +7000,8 @@ func _model_for_look(look: String, state: int, extra: Dictionary) -> Node3D:
 		return piece
 
 	match look:
+		"log_raft":
+			return RaftLook.build(_structure_by_state(state).get("raft", {}), extra.get("raft", [0, 1]))   # the sail by its step (LOG_RAFT.md)
 		"log_bridge":
 			return _bridge_model(state, extra)
 		"pinned_log_bridge":

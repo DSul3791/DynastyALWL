@@ -1,0 +1,247 @@
+extends SceneTree
+
+# The Log raft (Dave 13 Dec 2026, docs/design/LOG_RAFT.md; src/stream/server_rafts.gd). The wind sum: speed = sail share x min(wind m/s x 0.35
+# x cos(angle off downwind), 3.2 m/s), nothing past 45 degrees off downwind; furled with the anchor up it drifts at 5% of the wind. On the
+# server: set with the hammer on water at least 0.5 m deep under all of it, on the surface, anchor down; E at the tiller makes the captain;
+# W with the anchor down is refused; X lifts the anchor, W sails it downwind at the wind's pace; X stops it at once, furls and drops the anchor;
+# let go with the anchor up it drifts downwind; it stops aground where the water is too shallow.
+#   godot --headless --path . --script res://src/worldgen/tools/test_rafts.gd      Prints "Test done: N pass, N fail".
+
+const ItemTableScript := preload("res://src/shared/item_table.gd")
+const ItemsScript := preload("res://src/stream/server_items.gd")
+const RaftsScript := preload("res://src/stream/server_rafts.gd")
+const Net := preload("res://src/stream/terrain_net.gd")
+const DIR := "user://test_rafts"
+const OP_TAKE := 0
+const OP_LEAVE := 1
+const OP_SAIL_UP := 2
+const OP_SAIL_DOWN := 3
+const OP_STEER := 4
+const OP_ANCHOR := 5
+
+var passes: int = 0
+var failures: int = 0
+var said: Array = []
+var captain_sent: Array = []
+var weather: Dictionary = {"wind": 0.0, "wind_dir": PI * 0.5}   # wind_dir PI/2: the wind blows toward +Z
+
+
+func check(ok: bool, what: String) -> void:
+	if ok:
+		passes += 1
+	else:
+		failures += 1
+		print("FAIL ", what)
+
+
+func _init() -> void:
+	_shared()
+	_server()
+	print("Test done: %d pass, %d fail" % [passes, failures])
+	quit(1 if failures > 0 else 0)
+
+
+func _cfg() -> Dictionary:
+	var rows: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/structures.json"))["structures"]
+	return RaftsScript.cfg_of(rows.get("log_raft", {}))
+
+
+# The wind level (0..1) that gives `mps` (Weather.wind_mps: 20 x wind^1.3).
+static func _wind_for(mps: float) -> float:
+	return pow(mps / 20.0, 1.0 / 1.3)
+
+
+func _shared() -> void:
+	var c: Dictionary = _cfg()
+	check(is_equal_approx(float(c.get("hull_factor", 0.0)), 0.35) and is_equal_approx(float(c.get("top_mps", 0.0)), 3.2) and is_equal_approx(float(c.get("max_off_wind_deg", 0.0)), 45.0), "the raft row: hull factor 0.35, top speed 3.2 m/s (walking), 45 degrees off downwind (%s)" % str(c))
+	var down: float = PI * 0.5   # toward +Z, where a raft at yaw 0 points its bow
+	check(is_equal_approx(RaftsScript.wind_speed(c, 6.0, 0.0, down), 2.1), "6 m/s straight downwind: 6 x 0.35 = 2.1 m/s (%s)" % RaftsScript.wind_speed(c, 6.0, 0.0, down))
+	check(is_equal_approx(RaftsScript.wind_speed(c, 20.0, 0.0, down), 3.2), "a gale is capped at walking speed, 3.2 m/s, no sprint")
+	check(absf(RaftsScript.wind_speed(c, 6.0, 30.0, down) - 2.1 * cos(deg_to_rad(30.0))) < 0.001, "30 degrees off downwind: cos 30 of it")
+	check(absf(RaftsScript.wind_speed(c, 6.0, -44.0, down) - 2.1 * cos(deg_to_rad(44.0))) < 0.001, "44 degrees off the other way still sails")
+	check(RaftsScript.wind_speed(c, 6.0, 50.0, down) == 0.0 and RaftsScript.wind_speed(c, 6.0, 180.0, down) == 0.0, "past 45 degrees off downwind, and upwind, the sail does not drive (Dave 13 Dec 2026)")
+	check(RaftsScript.target_speed(c, {"sail": 3, "anchor": true}, 6.0, 0.0, down) == 0.0, "anchored: no speed")
+	check(is_equal_approx(RaftsScript.target_speed(c, {"sail": 0, "anchor": false}, 6.0, 0.0, down), 0.3), "furled, anchor up: drifts at 5% of the wind, 0.3 m/s in 6 m/s")
+	check(is_equal_approx(RaftsScript.target_speed(c, {"sail": 1, "anchor": false}, 6.0, 0.0, down), 0.7), "one sail step of three: a third of 2.1 m/s")
+
+
+func _rafts(items) -> Array:
+	var out: Array = []
+
+	for id in items._items:
+		var it: Dictionary = items._items[id]
+
+		if it.has("struct") and str(it["struct"].get("kind", "")) == "log_raft":
+			out.append(int(id))
+
+	return out
+
+
+func _run(items, seconds: float) -> void:
+	var t: float = 0.0
+
+	while t < seconds:
+		items._rafts.tick(0.2)
+		t += 0.2
+
+
+func _server() -> void:
+	DirAccess.make_dir_recursive_absolute(DIR)
+
+	for file in DirAccess.get_files_at(DIR):
+		DirAccess.remove_absolute(DIR + "/" + file)
+
+	var items = ItemsScript.new()
+	items.send_full = func(_p, _b): pass
+	items.send_slots = func(_p, _b): pass
+	items.send_world_items = func(_p, _a, _r): pass
+	items.send_notice = func(_p, text): said.append(str(text))
+	items.send_raft_captain = func(_p, id): captain_sent.append(int(id))
+	items.ground_height = func(_x, _z): return -3.0
+	items.ground_now = func(_x, _z): return -3.0
+	items.ground_material = func(_x, _z): return "sand"
+	items.game_seconds = func(): return 12.0 * 3600.0
+	items.rain_now = func(): return 0.0
+	items.edits_near = func(_point, _radius): return []
+	items.water_depth_at = func(pos: Vector3) -> float: return 3.0 if pos.x < 100.0 else 0.2   # open water, a sand bar from x 100 on
+	items.water_level_at = func(_pos: Vector3) -> float: return 0.0
+	items.weather_now = func() -> Dictionary: return weather
+	items.setup(ItemTableScript.load_default(), DIR)
+	items.peer_connected_hello(1, "raft-key-000001")
+	items.report_position(1, Vector3(0.0, 0.5, 0.0))
+	var bp: Dictionary = {}
+
+	for number in items._blueprints:
+		if str(items._blueprints[number].get("structure", "")) == "log_raft":
+			bp = items._blueprints[number]
+
+	check(not bp.is_empty() and str(bp["category"]) == "Boats" and int(bp.get("hammer", 0)) == 1, "the Log raft is a hammer blueprint under Boats (coordinator decision 13 Dec 2026)")
+	var cost: Array = []
+
+	for need in bp.get("cost", []):
+		cost.append("%s %d" % [str(need[0]), int(need[1])])
+
+	check(" ".join(cost) == "log 10 rough_plank 24 rope 12 fibre_cloth 6 stick 10", "its materials are the ones Dave approved (%s)" % " ".join(cost))
+
+	if bp.is_empty():
+		return
+
+	var inv = items.inventory_of(1)
+	inv.add(items.table.number_of("wooden_hammer"), 1)
+	inv.move(inv.numbers.find(items.table.number_of("wooden_hammer")), 0)
+
+	# Over the sand bar: refused, with why.
+	items.report_position(1, Vector3(99.0, 0.5, 0.0))
+	said.clear()
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), 0, 0, Vector3(99.0, 0.0, 4.0))
+	check(_rafts(items).is_empty() and said.size() > 0 and str(said[-1]).contains("0.5 m deep"), "over shallow water it is refused with why (%s)" % str(said))
+
+	# On open water: a blueprint site first, filled with the hammer like any piece.
+	items.report_position(1, Vector3(-40.0, 0.5, 0.0))
+	said.clear()
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), 0, 0, Vector3(-40.0, 0.0, 4.0))
+	var ids: Array = _rafts(items)
+	check(ids.size() == 1 and items._items[ids[0]]["struct"].has("site") and not items._rafts.is_raft(items._items[ids[0]]), "on open water the blueprint goes down as a site, not yet a raft (%s)" % str(said))
+	var site_ids: Array = ids.duplicate()
+
+	# Placed whole (free build; the site's filling is the hammer's own test): it floats on the surface, its anchor down, its sail furled.
+	items.free_build = true
+	items.report_position(1, Vector3(0.0, 0.5, 0.0))
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), 0, 0, Vector3(0.0, 0.0, 4.0))
+	ids = _rafts(items).filter(func(x): return not site_ids.has(x))
+	check(ids.size() == 1, "placed on open water (%s)" % str(said))
+
+	if ids.is_empty():
+		return
+
+	var id: int = ids[0]
+	var it: Dictionary = items._items[id]
+	check(is_equal_approx(float((it["pos"] as Vector3).y), 0.0), "it floats at the water's surface, not on the bed (%s)" % str(it["pos"]))
+	check(bool(it["struct"]["raft"]["anchor"]) and int(it["struct"]["raft"]["sail"]) == 0, "placed with its anchor down and its sail furled (Dave 13 Dec 2026)")
+	check(str(items._struct_extra(it).get("raft", [])) == str([0, 1]), "its row sends the sail step and the anchor (%s)" % str(items._struct_extra(it)))
+	weather["wind"] = _wind_for(6.0)
+	var start: Vector3 = it["pos"]
+	_run(items, 5.0)
+	check((it["pos"] as Vector3).is_equal_approx(start), "anchored and nobody at the tiller, it stays put in the wind")
+
+	# The tiller: too far, then from beside it.
+	items.report_position(1, Vector3(0.0, 0.5, 10.0))
+	said.clear()
+	items.action(1, Net.ACT_RAFT, id, OP_TAKE, 0, Vector3.ZERO)
+	check(not items._rafts.raft_of.has(1) and str(said).contains("tiller"), "from 8 m off the tiller: go to the tiller (%s)" % str(said))
+	var tiller: Vector3 = items._rafts.tiller_pos(it)
+	items.report_position(1, tiller + Vector3(0.0, 0.9, 0.0))
+	items.action(1, Net.ACT_RAFT, id, OP_TAKE, 0, Vector3.ZERO)
+	check(int(items._rafts.raft_of.get(1, 0)) == id and captain_sent.has(id), "E at the tiller: the captain, and the client is told")
+
+	# W with the anchor down: refused; X lifts it; three W: full sail.
+	said.clear()
+	items.action(1, Net.ACT_RAFT, 0, OP_SAIL_UP, 0, Vector3.ZERO)
+	check(int(it["struct"]["raft"]["sail"]) == 0 and str(said).contains("anchor"), "W with the anchor down: told to lift it (%s)" % str(said))
+	items.action(1, Net.ACT_RAFT, 0, OP_ANCHOR, 0, Vector3.ZERO)
+	check(not bool(it["struct"]["raft"]["anchor"]), "X lifts the anchor")
+
+	for k in 4:
+		items.action(1, Net.ACT_RAFT, 0, OP_SAIL_UP, 0, Vector3.ZERO)
+
+	check(int(it["struct"]["raft"]["sail"]) == 3, "W raises the sail a step at a time, up to full (%d)" % int(it["struct"]["raft"]["sail"]))
+	start = it["pos"]
+	_run(items, 30.0)
+	var moved: Vector3 = (it["pos"] as Vector3) - start
+	var speed: float = float(items._rafts.live[id]["speed"])
+	check(moved.z > 20.0 and absf(moved.x) < 0.01, "it sails downwind, the way the bow points (%s)" % str(moved))
+	check(absf(speed - 2.1) < 0.1, "after 30 s it goes at what the wind gives, 2.1 m/s in 6 m/s (%s)" % speed)
+
+	# Steering: the bow turns, and a heading past 45 degrees off downwind slows it to a stop.
+	items.action(1, Net.ACT_RAFT, 1, OP_STEER, 0, Vector3.ZERO)
+	_run(items, 6.0)
+	items.action(1, Net.ACT_RAFT, 0, OP_STEER, 0, Vector3.ZERO)
+	var yaw: float = float(it["struct"]["yaw"])
+	check(yaw > 30.0 and yaw < 80.0, "steering turns the bow (%s degrees)" % yaw)
+	items.action(1, Net.ACT_RAFT, 1, OP_STEER, 0, Vector3.ZERO)
+	_run(items, 20.0)
+	items.action(1, Net.ACT_RAFT, 0, OP_STEER, 0, Vector3.ZERO)
+	_run(items, 40.0)
+	check(float(it["struct"]["yaw"]) > 50.0 and float(items._rafts.live[id]["speed"]) < 0.1, "turned past 45 degrees off downwind, it slows to a stop (%s degrees, %s m/s)" % [it["struct"]["yaw"], items._rafts.live[id]["speed"]])
+	it["struct"]["yaw"] = 0.0
+	_run(items, 30.0)
+
+	# X: speed 0 at once, sail furled, anchor down.
+	items.action(1, Net.ACT_RAFT, 0, OP_ANCHOR, 0, Vector3.ZERO)
+	check(bool(it["struct"]["raft"]["anchor"]) and int(it["struct"]["raft"]["sail"]) == 0 and float(items._rafts.live[id]["speed"]) == 0.0, "X stops it at once, furls the sail and drops the anchor (Dave 13 Dec 2026)")
+	start = it["pos"]
+	_run(items, 5.0)
+	check((it["pos"] as Vector3).is_equal_approx(start), "at anchor it holds its place")
+
+	# Anchor up, tiller let go: it drifts downwind.
+	items.action(1, Net.ACT_RAFT, 0, OP_ANCHOR, 0, Vector3.ZERO)
+	items.action(1, Net.ACT_RAFT, 0, OP_LEAVE, 0, Vector3.ZERO)
+	check(not items._rafts.raft_of.has(1) and captain_sent[-1] == 0, "E again lets go of the tiller")
+	start = it["pos"]
+	_run(items, 30.0)
+	check(((it["pos"] as Vector3) - start).z > 2.0 and int(it["struct"]["raft"]["sail"]) == 0, "with the anchor up and nobody at the tiller it drifts downwind (Dave 13 Dec 2026: \"if the anchor is up it will drift\") (%s)" % str((it["pos"] as Vector3) - start))
+
+	# Aground: sailing east toward the sand bar it stops short of it.
+	items.report_position(1, items._rafts.tiller_pos(it) + Vector3(0.0, 0.9, 0.0))
+	items.action(1, Net.ACT_RAFT, id, OP_TAKE, 0, Vector3.ZERO)
+	weather["wind_dir"] = 0.0   # toward +X
+	it["struct"]["yaw"] = 90.0   # the bow east
+	it["pos"] = Vector3(90.0, 0.0, (it["pos"] as Vector3).z)
+
+	for k in 3:
+		items.action(1, Net.ACT_RAFT, 0, OP_SAIL_UP, 0, Vector3.ZERO)
+
+	said.clear()
+	_run(items, 40.0)
+	check(float((it["pos"] as Vector3).x) < 100.0 and float((it["pos"] as Vector3).x) > 95.0 and str(said).contains("aground"), "at the sand bar it runs aground and stops (%s, %s)" % [it["pos"], said])
+
+	# Saved and loaded: the sail and the anchor come back.
+	items.action(1, Net.ACT_RAFT, 0, OP_ANCHOR, 0, Vector3.ZERO)
+	items.save()
+	var again = ItemsScript.new()
+	again.send_full = func(_p, _b): pass
+	again.send_slots = func(_p, _b): pass
+	again.send_world_items = func(_p, _a, _r): pass
+	again.setup(ItemTableScript.load_default(), DIR)
+	var back: Dictionary = again._items.get(id, {})
+	check(not back.is_empty() and bool(back["struct"].get("raft", {}).get("anchor", false)), "a restart keeps the raft and its anchor (%s)" % str(back.get("struct", {}).get("raft")))

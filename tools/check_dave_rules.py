@@ -32,6 +32,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-ANIMAL-RABBIT-BREEDING": ["test_rabbit_breeding"],
     "R-BUILD-TENT": ["test_model_files"],
     "R-BUILD-BRIDGES": ["test_bridges"],
+    "R-SEA-LOG-RAFT": ["test_rafts"],
     "R-BUILD-ROOF-65": ["test_roof_panels"],
     "R-BUILD-ROOF-INSIDE-CORNER": ["test_roof_panels"],
     "R-BUILD-WALL-COSTS": ["test_blueprints"],
@@ -1067,6 +1068,20 @@ def bridges():
     check("R-BUILD-BRIDGES", "BridgeRules.shape(c, at," in src and "_surface(at," in src, "the server works the ramps out from its own ground, never the client's")
 
 
+def log_raft():
+    """R-SEA-LOG-RAFT: the Log raft's speed is the wind's alone (no sprint): wind x hull drag x heading, capped about walking speed, nothing past
+    45 degrees off downwind; X stops it at once, furls the sail and drops the anchor; placed with its anchor down; anchor up, it drifts."""
+    rows = data("data/items/structures.json")["structures"]
+    r = rows["log_raft"]["raft"]
+    check("R-SEA-LOG-RAFT", float(r["max_off_wind_deg"]) == 45.0, "\"it can go across the wind upto 45deg from downwind\"")
+    check("R-SEA-LOG-RAFT", 0.0 < float(r["hull_factor"]) < 1.0 and 2.5 <= float(r["top_mps"]) <= 4.0, "\"about the same as walking speed\": the hull cuts the wind's speed and the cap is about a walk")
+    src = (ROOT / "src/stream/server_rafts.gd").read_text(encoding="utf-8")
+    check("R-SEA-LOG-RAFT", "if absf(off) > float(c.get(\"max_off_wind_deg\", 45.0))" in src and "sprint" not in src.replace("no sprint", ""), "no speed but the wind's: no sprint, and nothing past 45 degrees off downwind")
+    check("R-SEA-LOG-RAFT", "st[\"sail\"] = 0\n\t\t\t_live(id)[\"speed\"] = 0.0" in src, "\"pressing x instantly puts speed to zero, starts the animation of furling the sail and drops the anchor\"")
+    check("R-SEA-LOG-RAFT", "\"raft\": {\"sail\": 0, \"anchor\": true}" in src, "\"when you place it the anchor is down so it doesnt float off\"")
+    check("R-SEA-LOG-RAFT", "drift_share" in src and float(r["drift_share"]) > 0.0, "\"if the anchor is up it will drift\"")
+
+
 def coop_tiers():
     """R-ANIMAL-COOP-TIERS: 30 slots and 5 more birds each of the seven tiers, the floor by the bird count; starving after 3 game days, one a day;
     pheasants and grouse lay; any plant food or worms feed a coop. R-ANIMAL-COOP-FORGIVING: a low-food warning."""
@@ -1724,7 +1739,7 @@ def main():
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-CHAR-STYLES": player_styles, "R-CHAR-HAIR-STYLES": hair_any_body, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-CTRL-PICKUP-RETICLE": pickup_reticle, "R-CTRL-GATHER-FROM-VIEW": gather_from_view, "R-HAUL-NO-BREAKAWAY": haul_no_breakaway, "R-BUILD-ROOF-65": roofs,
              "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-HUD-INNER-VOICE-HINTS": inner_voice_hints, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear,
-             "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps, "R-PLAYER-SWIM-REST": swim_rest, "R-HUD-ANGLE-INSPECT": angle_inspect, "R-PACK-INSTALL-FOLDER": install_folder}
+             "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps, "R-PLAYER-SWIM-REST": swim_rest, "R-HUD-ANGLE-INSPECT": angle_inspect, "R-PACK-INSTALL-FOLDER": install_folder, "R-SEA-LOG-RAFT": log_raft}
     for key, step in steps.items():
         try:
             step()

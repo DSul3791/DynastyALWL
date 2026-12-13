@@ -553,7 +553,11 @@ var coops = null                    # server_coops.gd (chicken coops), made in s
 var taming = null                   # server_taming.gd (Food bowls: taming by feeding), made in setup; terrain_server gives it the animals and ticks it
 var _smithies = null                # server_smithy.gd (the Smithies' use wear), made in setup
 const CartsScript := preload("res://src/stream/server_carts.gd")
+const RaftsScript := preload("res://src/stream/server_rafts.gd")
 var _carts = null                   # server_carts.gd (the Handcart and crates riding on it, catalog Phase 10), made in setup
+var _rafts = null                   # server_rafts.gd (the Log raft, LOG_RAFT.md), made in setup
+var send_raft_captain: Callable     # (peer, raft world id or 0): the raft whose tiller this player holds (protocol 184)
+var water_level_at: Callable        # (position) -> the water surface height there, NAN for none (optional; the raft floats on it)
 var send_cart_pull: Callable        # (peer, cart world id or 0, pace in tenths of m/s): the cart this player holds the handle of (protocol 111)
 var send_items_moved: Callable      # (peer, ids PackedInt32Array, positions PackedVector3Array, yaws PackedFloat32Array): placed things that moved (a pulled cart and its crates; protocol 111)
 var send_logs_moved: Callable       # (peer, ids PackedInt32Array, positions PackedVector3Array, poses PackedVector3Array of [rot_y, pitch, spin] radians): loose logs that moved (protocol 125)
@@ -639,6 +643,8 @@ func setup(item_table, store_dir: String) -> void:
 	taming.host = self
 	_carts = CartsScript.new()
 	_carts.host = self
+	_rafts = RaftsScript.new()
+	_rafts.host = self
 	recipes = RecipeTableScript.load_default(item_table)
 	_dir = store_dir
 	var structures: Variant = JSON.parse_string(FileAccess.get_file_as_string(STRUCTURES_PATH))
@@ -979,6 +985,7 @@ func peer_left(peer: int) -> void:
 	_wet_wind.erase(peer)
 	_wet_wind_told.erase(peer)
 	_carts.peer_left(peer)   # a cart being pulled parks where it is
+	_rafts.peer_left(peer)   # a raft's tiller is let go: its sail furls
 	var key_left: String = str(_peer_key.get(peer, ""))
 
 	var still_in: bool = not _peer_key.keys().filter(func(p): return p != peer and str(_peer_key[p]) == key_left).is_empty()   # the same character back on a new connection (a rejoin before the old one timed out)
@@ -1250,6 +1257,7 @@ func report_position(peer: int, position: Vector3, velocity: Vector3 = Vector3.Z
 			print(too_fast)
 		_tell_taken_near(peer, position)   # the branches, tide-line nodes and nests taken round here (protocol 160)
 		_carts.follow(peer)   # the cart this player pulls comes after them (nothing for anyone else)
+		_rafts.follow(peer)   # a captain moved far from the tiller (a jump) lets go
 		_note_road_trip(peer, position)
 		var now: int = Time.get_ticks_msec()
 		_note_zone(peer, position)
@@ -1880,6 +1888,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		_view_put(peer, inv, a, b, count)
 	elif kind == Net.ACT_CART:
 		_carts.action(peer, b, a)
+	elif kind == Net.ACT_RAFT:
+		_rafts.action(peer, b, a)   # the Log raft's tiller, sail and anchor (LOG_RAFT.md, protocol 184)
 	elif kind == Net.ACT_CRAFT_STOCK:
 		_send_stock(peer, a >= 1, false, a == 1)   # a = 1: the hammer list's poll while walking (held_item.gd), a = 2: the open crafting window's (inventory_view.gd), both answered cheaply and only when the stock changed
 	elif kind == Net.ACT_FAVOURITE:
@@ -2128,6 +2138,7 @@ func tick(delta: float) -> void:
 	_throttle_mark = -1   # set by this tick's first scatter cell when a CPU quota holds the server (the slow lines)
 	_fly(delta)
 	_roll_tick(delta)
+	_rafts.tick(delta)   # rafts that sail or drift (LOG_RAFT.md)
 	_showroom_retry(delta)
 	_road_tick(delta)
 	_slow_mark("fly-showroom-roads", t0)
@@ -3742,6 +3753,11 @@ func reset_world() -> int:
 		_carts.release(int(peer), "")   # the client is told it holds no handle
 
 	_carts.pulls.clear()
+
+	for peer in _rafts.raft_of.keys():
+		_rafts.release(int(peer), "")
+
+	_rafts.live.clear()
 	var gone: int = 0
 
 	for id in _items.keys():
@@ -4711,6 +4727,9 @@ func _struct_extra(it: Dictionary) -> Dictionary:
 
 	if _bridges.is_bridge(it):
 		_bridges.extra_of(it, extra)   # a bridge: its two ramp lengths and its supports' heights
+
+	if _rafts.is_raft(it):
+		_rafts.extra_of(it, extra)   # a raft: its sail step and anchor (LOG_RAFT.md)
 
 	return extra
 
@@ -8154,6 +8173,10 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 
 	if _mines.is_mine(str(_structure_of_kit(kit_id).get("kind", ""))):
 		_mines.place(peer, at, yaw_deg, lift_steps, blueprint)   # a mine shaft: its own snap and checks; lift_steps carries its tilt (server_mines.PITCH_OFFSET)
+		return
+
+	if _rafts.is_raft_kind(str(_structure_of_kit(kit_id).get("kind", ""))):
+		_rafts.place(peer, at, yaw_deg, str(_structure_of_kit(kit_id)["kind"]), blueprint)   # a raft: set on the water's surface (server_rafts.gd)
 		return
 
 	if _bridges.is_bridge_kind(str(_structure_of_kit(kit_id).get("kind", ""))):
@@ -24378,6 +24401,7 @@ func kill(peer: int, cause: String) -> bool:
 	_characters[key].erase("food")     # and every food effect (s3.16)
 	_sync_food(peer, true)
 	_carts.release(peer, "")   # a cart in hand stays where they fell
+	_rafts.release(peer, "")   # and a raft's tiller is let go
 	var pos: Vector3 = _peer_pos[peer]
 	var ground: float = float(ground_height.call(pos.x, pos.z)) if ground_height.is_valid() else NAN
 	var cave: bool = not is_nan(ground) and pos.y < ground - 1.5   # underground: keep the spot, the surface above is not theirs
