@@ -718,6 +718,11 @@ def leaf_litter():
     rake = data("data/items/drops.json")["rake"]
     items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     batch = data("data/items/pickup_batch.json")["batch"]
+    looks = data("data/items/looks.json")["items"]
+    recipes = data("data/items/recipes.json")["recipes"]
+    held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
+    metal = [f"{t}_rake" for t in ("copper", "bronze", "iron", "steel")]
+    check("R-RES-LEAF-LITTER", all(looks.get(r, {}).get("shape") == "rake" for r in ["rake"] + metal) and all(r in recipes for r in metal) and "func _rake_repeat(" in held, "every rake has its own look, a rake for each metal tier, and holding the button keeps raking (Dave 13 Dec)")
     check("R-RES-LEAF-LITTER", int(rake["per_stroke"]) > 0 and "func _rake(" in items and "CoverScript.is_deciduous(str(tree[1]))" in items and int(batch.get("leaves", 0)) >= 100, "a rake heaps leaves near hardwood trees; E takes at least 100 (Dave 12 Dec)")
 
 
