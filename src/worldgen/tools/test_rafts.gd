@@ -5,6 +5,8 @@ extends SceneTree
 # server: set with the hammer on water at least 0.5 m deep under all of it, on the surface, anchor down; E at the tiller makes the captain;
 # W with the anchor down is refused; X lifts the anchor, W sails it downwind at the wind's pace; X stops it at once, furls and drops the anchor;
 # let go with the anchor up it drifts downwind; it stops aground where the water is too shallow.
+# Damage (design step 3, LOG_RAFT.md 5.10): 400 hit points (refined); running aground faster than 1 m/s costs 25 hit points a m/s over it, slower
+# costs nothing; the hammer mends hits and wear; at 0, by a hit or by wear, it breaks apart, the captain lets go, half its materials wash ashore.
 #   godot --headless --path . --script res://src/worldgen/tools/test_rafts.gd      Prints "Test done: N pass, N fail".
 
 const ItemTableScript := preload("res://src/shared/item_table.gd")
@@ -39,6 +41,7 @@ func check(ok: bool, what: String) -> void:
 func _init() -> void:
 	_shared()
 	_server()
+	_damage()
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -320,3 +323,140 @@ func _server() -> void:
 		if row.has("struct") and str(row["struct"].get("kind", "")) == "log_raft" and not row["struct"].has("site"):
 			back = row
 	check(not back.is_empty() and back["struct"].has("raft") and not bool(back["struct"]["raft"].get("anchor", true)), "a restart keeps the raft with its anchor up: it drifts on (%s)" % str(back.get("struct", {}).get("raft")))
+
+
+func _loose(items, key: String, min_x: float) -> int:
+	var n: int = 0
+	var number: int = items.table.number_of(key)
+
+	for id in items._items:
+		var it: Dictionary = items._items[id]
+
+		if not it.has("struct") and int(it.get("number", 0)) == number and float((it["pos"] as Vector3).x) >= min_x:
+			n += int(it["count"])
+
+	return n
+
+
+func _damage() -> void:
+	var dir: String = DIR + "_damage"
+	DirAccess.make_dir_recursive_absolute(dir)
+
+	for file in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + "/" + file)
+
+	var items = ItemsScript.new()
+	items.send_full = func(_p, _b): pass
+	items.send_slots = func(_p, _b): pass
+	items.send_world_items = func(_p, _a, _r): pass
+	items.send_notice = func(_p, text): said.append(str(text))
+	items.send_raft_captain = func(_p, raft_id): captain_sent.append(int(raft_id))
+	items.ground_height = func(x, _z): return -3.0 if x < 110.0 else 1.0
+	items.ground_now = func(x, _z): return -3.0 if x < 110.0 else 1.0
+	items.ground_material = func(_x, _z): return "sand"
+	items.game_seconds = func(): return 12.0 * 3600.0
+	items.rain_now = func(): return 0.0
+	items.edits_near = func(_point, _radius): return []
+	items.water_depth_at = func(pos: Vector3) -> float: return 3.0 if pos.x < 100.0 else (0.2 if pos.x < 110.0 else 0.0)   # open water, a sand bar, then dry shore from x 110
+	items.water_level_at = func(_pos: Vector3) -> float: return 0.0
+	items.weather_now = func() -> Dictionary: return weather
+	items.setup(ItemTableScript.load_default(), dir)
+	items.peer_connected_hello(1, "raft-key-000002")
+	items.free_build = true
+	var rule: Dictionary = items._wear_rule("log_raft")
+	check(int(rule.get("hp", 0)) == 400 and str(rule.get("tier", "")) == "refined", "the raft is a refined piece with 400 hit points (LOG_RAFT.md A-24) (%s)" % str(rule))
+	var bp: int = 0
+
+	for number in items._blueprints:
+		if str(items._blueprints[number].get("structure", "")) == "log_raft":
+			bp = int(number)
+
+	items.report_position(1, Vector3(80.0, 0.5, 0.0))
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, bp, 0, 0, Vector3(80.0, 0.0, 4.0))
+	var ids: Array = _rafts(items)
+	check(ids.size() == 1, "a raft placed for the damage checks")
+
+	if ids.is_empty():
+		return
+
+	var id: int = ids[0]
+	var it: Dictionary = items._items[id]
+	it["struct"]["yaw"] = 90.0   # the bow east, toward the sand bar
+	weather["wind_dir"] = 0.0
+	weather["wind"] = _wind_for(6.0)   # 2.1 m/s at full sail
+	items.report_position(1, items._rafts.tiller_pos(it) + Vector3(0.0, 0.9, 0.0))
+	items.action(1, Net.ACT_RAFT, id, OP_TAKE, 0, Vector3.ZERO)
+	items.action(1, Net.ACT_RAFT, 0, OP_ANCHOR, 0, Vector3.ZERO)
+
+	for k in 3:
+		items.action(1, Net.ACT_RAFT, 0, OP_SAIL_UP, 0, Vector3.ZERO)
+
+	said.clear()
+	_run(items, 30.0)
+	var lost: float = float(it["struct"]["raft"].get("dmg", 0.0))
+	check(lost > 20.0 and lost < 30.0 and str(said).contains("hit points left"), "aground at about 2.1 m/s: about 27 hit points lost (25 a m/s over 1), and the captain is told (%s, %s)" % [lost, said])
+	check(absf(items.piece_condition(id) - (1.0 - lost / 400.0)) < 0.001, "the condition falls by the hit points lost (%s)" % items.piece_condition(id))
+	_run(items, 10.0)
+	check(is_equal_approx(float(it["struct"]["raft"].get("dmg", 0.0)), lost), "lying aground costs nothing more")
+
+	# Slow: under 1 m/s into the bar again costs nothing.
+	it["pos"] = Vector3(96.0, 0.0, 4.0)
+	items._rafts.live[id]["aground"] = false
+	items._rafts.live[id]["speed"] = 0.0
+	weather["wind"] = _wind_for(2.0)   # 0.7 m/s at full sail
+	_run(items, 30.0)
+	check(is_equal_approx(float(it["struct"]["raft"].get("dmg", 0.0)), lost) and bool(items._rafts.live[id]["aground"]), "aground at 0.7 m/s: no damage")
+
+	# The restart keeps the hits.
+	var st: Dictionary = {}
+	items._rafts.restore_state(st, items._rafts.saved_state(it))
+	check(is_equal_approx(float(st.get("raft", {}).get("dmg", 0.0)), lost), "a restart keeps the hit points lost (%s)" % str(st))
+
+	# The hammer mends it.
+	var inv = items.inventory_of(1)
+	inv.add(items.table.number_of("wooden_hammer"), 1)
+	inv.move(inv.numbers.find(items.table.number_of("wooden_hammer")), 0)
+
+	for need in items._blueprints[bp]["cost"]:
+		inv.add(items.table.number_of(str(need[0])), int(need[1]))
+
+	items.report_position(1, it["pos"] + Vector3(1.5, 0.5, 0.0))
+	said.clear()
+	items.action(1, Net.ACT_REPAIR_STRUCT, id, HeldTool.slot_of(items, "hammer") + 1, 0, Vector3.ZERO)
+	check(not it["struct"]["raft"].has("dmg") and is_equal_approx(items.piece_condition(id), 1.0), "the hammer in Repair mode mends the hits (%s)" % str(said))
+
+	# A hit to 0: it breaks apart, the captain lets go, half its materials wash up on the shore.
+	var top: Vector3 = (it["pos"] as Vector3) + Vector3(0.0, 0.36, 0.0)
+	items.report_position(1, top + Vector3(0.0, 0.9, 0.0))
+	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("campfire_kit"), 0, 1, Vector3.ZERO)
+	var fire_id: int = items._next_id
+	items.place_item(1, items.table.number_of("campfire_kit"), top + Vector3(-1.3, 0.0, 0.0), 0, 0)
+	var flint: int = items.table.number_of("flint")
+
+	if items._items.has(fire_id) and items._items[fire_id].has("fire"):
+		items._chests[int(items._items[fire_id]["fire"]["uid"])].add(flint, 3)
+
+	check(items._items.has(fire_id) and _loose(items, "flint", 105.0) == 0, "a campfire with 3 flints in its store on the deck")
+	items.report_position(1, items._rafts.tiller_pos(it) + Vector3(0.0, 0.9, 0.0))
+	items.action(1, Net.ACT_RAFT, id, OP_TAKE, 0, Vector3.ZERO)
+	said.clear()
+	check(items._rafts.hit(id, 400.0, "The raft broke apart."), "a 400 hit point blow breaks it")
+	check(not items._items.has(id) and not items._rafts.raft_of.has(1) and captain_sent[-1] == 0 and str(said).contains("broke apart"), "the raft is gone and its captain let go, and told (%s)" % str(said))
+	check(_loose(items, "log", 105.0) == 5 and _loose(items, "lumber", 105.0) == 12 and _loose(items, "rope", 105.0) == 6, "half its logs, planks and rope washed up on the dry shore (%d, %d, %d)" % [_loose(items, "log", 105.0), _loose(items, "lumber", 105.0), _loose(items, "rope", 105.0)])
+	check(not items._items.has(fire_id) and _loose(items, "flint", 105.0) == 3, "the deck fire is wrecked, but its store washed up whole (%d of 3 flints)" % _loose(items, "flint", 105.0))
+	_run(items, 1.0)
+	check(not items._rafts.live.has(id), "nothing of it left to move")
+
+	# Worn to nothing: the wear sweep breaks it up the same way, not onto the sea bed.
+	items.report_position(1, Vector3(60.0, 0.5, 0.0))
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, bp, 0, 0, Vector3(60.0, 0.0, 4.0))
+	ids = _rafts(items)
+	check(ids.size() == 1, "a second raft placed")
+
+	if ids.is_empty():
+		return
+
+	var worn: int = ids[0]
+	items._items[worn]["struct"]["raft"]["dmg"] = 400.0
+	var logs: int = _loose(items, "log", 105.0)
+	check(items._wear_fall(worn, items._items[worn], 1) and not items._items.has(worn) and _loose(items, "log", 105.0) == logs + 5, "worn to 0, it breaks apart and its rubble washes ashore")

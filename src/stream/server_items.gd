@@ -9289,7 +9289,7 @@ func _fire_expire(it: Dictionary) -> bool:
 # A fire that goes (cold too long, or laid and never lit) leaves what its store still held beside it: food left cooking and spare wood are never
 # deleted with it. The store itself goes with the fire. A player's fire leaves its Campfire kit's parts too, as an empty fire picked up does
 # (_kit_parts: 16 stones, 2 sticks; coordinator 23 Nov 2026: the kit vanished with it); a camp's pit was never a kit.
-func _fire_spill_store(it: Dictionary) -> void:
+func _fire_spill_store(it: Dictionary, life_s: float = 0.0) -> void:
 	if not it["fire"].has("camp") and int(it.get("number", 0)) == table.number_of("campfire_kit"):
 		for pair in _kit_parts(int(it["number"]), _fire_start_sticks()):
 			drop_in_world(int(pair[0]), int(pair[1]), it["pos"] + Vector3(-0.6, 0.0, 0.0))
@@ -9302,7 +9302,7 @@ func _fire_spill_store(it: Dictionary) -> void:
 
 	for slot in box.slot_count:
 		if box.numbers[slot] != 0 and box.counts[slot] > 0:
-			drop_in_world(box.numbers[slot], box.counts[slot], it["pos"] + Vector3(0.6, 0.0, 0.0), box.wear[slot], 0.0, NAN, NAN, "", box.inst_of(slot))
+			drop_in_world(box.numbers[slot], box.counts[slot], it["pos"] + Vector3(0.6, 0.0, 0.0), box.wear[slot], life_s, NAN, NAN, "", box.inst_of(slot))
 
 	_chests.erase(uid)
 
@@ -17386,7 +17386,12 @@ func piece_condition(id: int) -> float:
 	if rule.has("tier"):
 		cared = maxf(cared, _now_game_s() if _wear_from_s < 0.0 else _wear_from_s)
 
-	return BuildingWear.condition(rule, cared, _now_game_s())
+	var cond: float = BuildingWear.condition(rule, cared, _now_game_s())
+
+	if it["struct"].has("raft") and rule.has("hp"):   # a raft's hits take hit points off too (server_rafts.gd hit, LOG_RAFT.md 5.10)
+		cond = maxf(cond - float(it["struct"]["raft"].get("dmg", 0.0)) / maxf(float(rule["hp"]), 1.0), 0.0)
+
+	return cond
 
 
 # Every sweep_s real seconds (R-BUILD-TIER-WEAR): the game time since the last sweep is given back to each ladder piece that did not wear in it,
@@ -17496,6 +17501,10 @@ func _wear_fall(id: int, it: Dictionary, owner: int) -> bool:
 
 	if (bool(def.get("foundation", false)) and _stands_on(it, def)) or _holds_station(it, def) or (bool(def.get("piece", false)) and _holds_up(it, id)):
 		return false
+
+	if _rafts.is_raft(it):
+		_rafts.break_up(id, "The raft fell apart from wear.")   # worn out on the water: it breaks up, its rubble washes ashore (not onto the sea bed)
+		return true
 
 	var piece_name: String = table.in_sentence(table.name_of(int(it["number"])))
 	var blueprint: Dictionary = _blueprints.get(int(_blueprint_of_kit.get(str(def.get("kit", "")), 0)), {})
@@ -17636,6 +17645,10 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 		return
 
 	it["struct"]["born"] = _now_game_s()
+
+	if it["struct"].has("raft"):
+		it["struct"]["raft"].erase("dmg")   # the hammer mends the hits too
+		save_soon([id])
 
 	if bool(def.get("wear_slows", false)) and _water.pieces.has(id):
 		_water_relink_at.append_array(WaterNetwork.ends(_water.pieces[id]))   # a mended wooden pipe carries its full flow again

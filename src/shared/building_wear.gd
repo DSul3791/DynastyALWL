@@ -26,6 +26,10 @@ static func tier_kinds(cfg: Dictionary, blueprints: Array, structures: Dictionar
 		if bool(row.get("retired", false)) or def.is_empty() or (t.get("skip_keys", []) as Array).any(func(k): return def.has(k)):
 			continue
 
+		if t.get("kind_tiers", {}).has(kind) and ladder.has(str(t["kind_tiers"][kind])):
+			out[kind] = str(t["kind_tiers"][kind])   # a kind set by name, whatever its name or piece kind (the Log raft: refined, 400 hit points, LOG_RAFT.md A-24; its deck is a floor)
+			continue
+
 		if (t.get("skip_piece_kinds", []) as Array).any(func(k): return str(def.get("piece_kind", "")).begins_with(str(k))):
 			continue   # a roof never wears (QA #88, Dave 8 Dec 2026): it is what keeps the weather off the rest; nor a Ceiling or flat roof (piece_kind floor, Dave 12 Dec 2026)
 
