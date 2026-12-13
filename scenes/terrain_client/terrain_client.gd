@@ -773,6 +773,8 @@ func _ready() -> void:
 		elif argument == "--inspect":
 			inspecting = true
 			test_inspect = true
+		elif argument == "--reticle":
+			reticle_on = true   # a picture run: the / key's + on from the start (not saved)
 		elif argument == "--walk":
 			test_walk = true
 		elif argument == "--crouchwalk":
@@ -1824,7 +1826,7 @@ func _welcome_body(info: Dictionary) -> void:
 	layer.add_child(_inspect_label)
 	_inspect_plus = InspectReticleScript.new()
 	layer.add_child(_inspect_plus)
-	reticle_on = InspectReticleScript.saved_on()
+	reticle_on = reticle_on or InspectReticleScript.saved_on()
 	_water_label = Label.new()
 	_water_label.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_water_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
