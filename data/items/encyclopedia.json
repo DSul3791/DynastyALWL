@@ -9583,8 +9583,7 @@
 				"Build with a hammer (right click): 4 Plank, 1 Twine"
 			],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "planned"
+			"obtainable_now": true
 		},
 		"wooden_compost_bin": {
 			"name": "Compost bin",
@@ -9592,8 +9591,7 @@
 			"description": "A slatted bin that rots plant waste down into compost.",
 			"how_to_get": [],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "planned"
+			"obtainable_now": true
 		},
 		"thatch_scarecrow_kit": {
 			"name": "Scarecrow",
@@ -9621,8 +9619,7 @@
 				"Build with a hammer (right click): 3 Plank, 1 Twine, 4 Horn pane"
 			],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "planned"
+			"obtainable_now": true
 		},
 		"wooden_cold_frame": {
 			"name": "Cold frame",
@@ -9630,8 +9627,7 @@
 			"description": "A horn-paned box over a plot that keeps frost off seedlings.",
 			"how_to_get": [],
 			"used_for": [],
-			"obtainable_now": false,
-			"status": "planned"
+			"obtainable_now": true
 		},
 		"primitive_well": {
 			"name": "Primitive - Well",

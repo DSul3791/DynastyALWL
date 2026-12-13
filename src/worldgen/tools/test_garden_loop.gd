@@ -303,7 +303,7 @@ func seasons_part() -> void:
 	var x: float = 80.5   # in the rain
 	var beds: Dictionary = {}
 
-	for name in ["frozen", "barley_summer", "wheat_seedling", "barley_seedling", "barley_half", "turnip", "radish_late"]:
+	for name in ["frozen", "barley_summer", "wheat_seedling", "barley_seedling", "barley_half", "turnip", "radish_late", "barley_framed"]:
 		x += 3.0
 		beds[name] = Vector3(x, 10.0, 80.5)
 		check(till_at(beds[name]) != 0, "a bed for %s is tilled" % name)
@@ -326,10 +326,14 @@ func seasons_part() -> void:
 	season[0] = "autumn"
 	check(sow_at(beds["wheat_seedling"], "wheat_seeds") == 1 and sow_at(beds["turnip"], "turnip_seeds") == 1 and sow_at(beds["radish_late"], "radish_seeds") == 1, "wheat, turnip and radish go in in autumn")
 	items._crops[items._bed_key(beds["barley_seedling"])] = {"crop": "barley", "sown": items._game_day(), "age": 0.0, "wet": 0, "day": items._game_day(), "compost": false}   # a spring crop's seedling caught by the frost (sown late in spring in play)
+	items._crops[items._bed_key(beds["barley_framed"])] = {"crop": "barley", "sown": items._game_day(), "age": 0.0, "wet": 0, "day": items._game_day(), "compost": false}   # the same seedling under a Cold frame (TODO W2)
+	items.place_piece(1, "wooden_cold_frame_kit", beds["barley_framed"])
+	check(items._cold_frame_over(items._bed_key_pos(items._bed_key(beds["barley_framed"]))) and not items._cold_frame_over(items._bed_key_pos(items._bed_key(beds["barley_seedling"]))), "a Cold frame stands over the tilled bed, and only that one")
 	season[0] = "winter"
 	days(10)
 	check(not crop_at(beds["wheat_seedling"]).is_empty() and float(crop_at(beds["wheat_seedling"])["age"]) == 0.0, "winter wheat sits out the frost as a seedling")
 	check(crop_at(beds["barley_seedling"]).is_empty(), "a barley seedling, which does not overwinter, is killed by the frost")
+	check(not crop_at(beds["barley_framed"]).is_empty(), "a barley seedling under a Cold frame lives through the frost")
 	check(crop_at(beds["radish_late"]).is_empty(), "so is a radish sown too late in autumn")
 	check(not crop_at(beds["barley_half"]).is_empty() and float(crop_at(beds["barley_half"])["age"]) == half, "a half-grown barley waits out the winter, neither growing nor dying (age %.1f)" % float(crop_at(beds["barley_half"]).get("age", -1.0)))
 	check(not crop_at(beds["turnip"]).is_empty() and items.crop_stage(crop_at(beds["turnip"])) == 3, "turnip grows through the winter and is ripe")
