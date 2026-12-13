@@ -18,13 +18,61 @@ const FRONT_HOURS := 12.0                  # game hours between weather fronts (
 const NIGHT_FROM := 21.0
 const NIGHT_TO := 5.0
 
-# Per zone group: how wet. The temperatures come from the island climate (climate.gd).
-const ZONES := {
-	"desert": {"wet": 0.04},
-	"transition": {"wet": 0.17},
-	"temperate": {"wet": 0.27},
-	"arctic": {"wet": 0.22},
-}
+# (The old per-zone wetness, desert 0.04, transition 0.17, temperate 0.27, arctic 0.22, is now WET_BY_ABS_LAT below.)
+
+# Local rain (R-WORLD-CLIMATE-LATITUDE C3, Dave 13 Dec 2026): how wet a place is follows its latitude (WET_BY_ABS_LAT, the old zone numbers
+# at each zone's middle row, row 4 exact), scaled by the baked moisture there (wet_scale: wet coasts, dry rain shadows), and the rain
+# fronts are a noise in space as well as time: weather cells about FRONT_CELL_M across that drift east with the westerlies at
+# FRONT_DRIFT_MPS, so nearby players share a shower and a far island has its own weather. One drift for the whole world (no shear, so the
+# cells keep their size); the cells wrap with the world (FRONT_CELLS across 21 tiles of 15,360 m). FRONT_CONTRAST keeps the share of
+# rainy hours as the old one-noise front had (3D noise blends 8 values, so it sits closer to the middle). Numbers are judged first values.
+const WET_BY_ABS_LAT := [[0.0, 0.04], [0.19, 0.17], [Climate.STARTER_ABS_LAT, 0.27], [0.71, 0.24], [1.0, 0.22]]
+const FRONT_CELL_M := 32256.0               # 322,560 m world / FRONT_CELLS
+const FRONT_CELLS := 10
+const FRONT_DRIFT_MPS := 4000.0 / 3600.0    # metres east per game second: 4 km a game hour
+const FRONT_CONTRAST := 1.5
+const WEATHER_SPOT_M := 1000.0              # the server caches a spot's weather by this east-west cell (and the 960 m row step)
+const WET_SCALE_RANGE := [0.6, 1.4]          # wet_scale_of: driest and wettest ground's rain share against the latitude's
+
+
+# The spot a place's weather is worked out at (server and client the same): the middle of its WEATHER_SPOT_M east-west cell, and its
+# Climate.row_f_of_z row's z.
+static func weather_spot(x_m: float, z_m: float, tile_size_m: float) -> Vector2:
+	return Vector2((floorf(x_m / WEATHER_SPOT_M) + 0.5) * WEATHER_SPOT_M, (Climate.row_f_of_z(z_m, tile_size_m) + 0.5) * tile_size_m)
+
+
+# The rain share of baked ground moisture (tile moisture 0..1, averaged over a couple of km): 1 at the middle, wetter or drier either side,
+# snapped to 0.05 so the server sends it to the client only when it moves.
+static func wet_scale_of(moisture: float) -> float:
+	return snappedf(clampf(0.4 + 1.2 * moisture, float(WET_SCALE_RANGE[0]), float(WET_SCALE_RANGE[1])), 0.05)
+
+
+# The front noise at a spot (0..1): smooth in space and time, drifting east, wrapping with the world.
+static func _front_at(seed_value: int, game_s: float, spot: Vector2) -> float:
+	var u: float = (spot.x - FRONT_DRIFT_MPS * game_s) / FRONT_CELL_M
+	var v: float = spot.y / FRONT_CELL_M
+	var w: float = game_s / (FRONT_HOURS * 3600.0)
+	var i: int = floori(u)
+	var j: int = floori(v)
+	var k: int = floori(w)
+	var fu: float = _fade(u - float(i))
+	var fv: float = _fade(v - float(j))
+	var fw: float = _fade(w - float(k))
+	var at: PackedFloat64Array = PackedFloat64Array()
+
+	for dk in 2:
+		for dj in 2:
+			for di in 2:
+				var cell: int = posmod(i + di, FRONT_CELLS) + FRONT_CELLS * posmod(j + dj, FRONT_CELLS)
+				at.append(_hash(seed_value, 1, (k + dk) * 101 + cell))
+
+	var near: float = lerpf(lerpf(lerpf(at[0], at[1], fu), lerpf(at[2], at[3], fu), fv), lerpf(lerpf(at[4], at[5], fu), lerpf(at[6], at[7], fu), fv), fw)
+	return clampf(0.5 + (near - 0.5) * FRONT_CONTRAST, 0.0, 1.0)
+
+
+static func _fade(f: float) -> float:
+	return f * f * (3.0 - 2.0 * f)
+
 
 # Rain takes the edge off the air: up to this many degrees colder at full rain (Dave 3 Nov 2026: rain should cool things).
 const RAIN_COOL_C := 4.0
@@ -173,9 +221,9 @@ static func band_height(y: float) -> float:
 
 # Whole game hours since it last rained (rain over 0.05) over a spot of `row` at `altitude_m`, looking back hour by hour up to max_h
 # game hours (0 while it rains); INF when it did not. The drink rule's "hours since rain" where the player drinks (DrinkRules.runs).
-static func rain_hours_ago(seed_value: int, game_s: float, group: String, altitude_m: float, row: float, equator_row: int, max_h: float) -> float:
+static func rain_hours_ago(seed_value: int, game_s: float, group: String, altitude_m: float, row: float, equator_row: int, max_h: float, spot: Vector2 = Vector2(NAN, NAN), wet_scale: float = 1.0) -> float:
 	for h in range(0, ceili(maxf(max_h, 0.0)) + 1):
-		if float(state(seed_value, game_s - float(h) * 3600.0, group, altitude_m, 0.0, row, equator_row)["rain"]) > 0.05:
+		if float(state(seed_value, game_s - float(h) * 3600.0, group, altitude_m, 0.0, row, equator_row, spot, wet_scale)["rain"]) > 0.05:
 			return float(h)
 
 	return INF
@@ -288,7 +336,13 @@ static func air_c(game_s: float, group: String, altitude_m: float = 0.0, seed_va
 # still water and whether rain falls as snow use it; everything else reads air_c.
 static func snow_air_c(game_s: float, group: String, altitude_m: float = 0.0, seed_value: int = 0, row: float = NAN, equator_row: int = 0) -> float:
 	row = Climate.row_or_zone(row, group)
-	return air_c(game_s, group, altitude_m, seed_value, row, equator_row) + Climate.snow_bias_c(Climate.of_row(row, equator_row))
+	var climate: Dictionary = Climate.of_row(row, equator_row)
+	return snow_air_from(climate, Climate.snow_bias_c(climate), game_s, altitude_m, seed_value, row, equator_row)
+
+
+# snow_air_c with the latitude's climate and snow bias already worked out (Ice walks a whole winter hour by hour with one climate).
+static func snow_air_from(climate: Dictionary, bias: float, game_s: float, altitude_m: float, seed_value: int, row: float, equator_row: int) -> float:
+	return (Climate.air_c(climate, year_phase_at(game_s, row, equator_row), hour_of(game_s), altitude_m) + Climate.spell_c(climate, seed_value, game_s)) + bias
 
 
 # temp_at for the snow and ice layer: the day's mean plus snow_bias_c.
@@ -316,16 +370,16 @@ static func year_mean_c(group: String, altitude_m: float = 0.0, row: float = NAN
 # (a new heading about every 20 game hours) and swings further in a storm; same on server and client, nothing saved.
 # `row`, `equator_row`: the tile row, for its own seasons (half a year off across the equator) and the fog's sunrise at its
 # latitude. With no row (NAN) the zone group's middle row (Climate.ZONE_ROW). A fractional row (Climate.row_f_of_z) reads the air at that exact latitude.
-static func state(seed_value: int, game_s: float, group: String, altitude_m: float = 0.0, spirit: float = 0.0, row: float = NAN, equator_row: int = 0) -> Dictionary:
+static func state(seed_value: int, game_s: float, group: String, altitude_m: float = 0.0, spirit: float = 0.0, row: float = NAN, equator_row: int = 0, spot: Vector2 = Vector2(NAN, NAN), wet_scale: float = 1.0) -> Dictionary:
 	row = Climate.row_or_zone(row, group)
 	var snow_bias: float = Climate.snow_bias_c(Climate.of_row(row, equator_row))   # the snow layer's offset at this latitude
-	var zone: Dictionary = ZONES.get(group, ZONES["temperate"])
 	var phase: float = year_phase_at(game_s, row, equator_row)
 	var latitude_deg: float = Climate.latitude_of_row(row, equator_row)
 	var temp: float = air_c(game_s, group, altitude_m, seed_value, row, equator_row)
-	# Wetter in autumn and winter, a little drier in high summer.
-	var wet: float = float(zone["wet"]) * (1.0 + 0.2 * cos(TAU * (phase - 0.75)))
-	var front: float = _noise(seed_value, 1, game_s / (FRONT_HOURS * 3600.0))
+	# Wetter in autumn and winter, a little drier in high summer; the latitude's wetness times the ground's (wet_scale).
+	var wet: float = Climate.WorldSettingsScript.sample_curve(WET_BY_ABS_LAT, absf(latitude_deg) / 90.0) * wet_scale * (1.0 + 0.2 * cos(TAU * (phase - 0.75)))
+	# The front: local at a spot (weather_spot), else the old one front for callers with no place.
+	var front: float = _noise(seed_value, 1, game_s / (FRONT_HOURS * 3600.0)) if is_nan(spot.x) else _front_at(seed_value, game_s, spot)
 	var need: float = 1.0 - clampf(wet, 0.0, 0.95)
 	var precip: float = smoothstep(need, need + 0.3, front)
 	var hour: float = hour_of(game_s)
