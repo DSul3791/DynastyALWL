@@ -1,0 +1,198 @@
+{
+  "build": 12830,
+  "date": "2026-12-09",
+  "fixes": [
+    {
+      "by": "*Dev",
+      "what": "Hillside boulders could not be broken like other rocks.",
+      "how": "Hillside boulders crack and shrink like every other rock."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "E on a bed did not lie down.",
+      "how": "E on a bed lies down and sleeps."
+    },
+    {
+      "by": "slayervegeta",
+      "what": "A short recipe like the Wooden hoe did not say which kept tool was missing.",
+      "how": "It names the missing tool first."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "Goal pop-ups showed an old hotbar hint, and Next named a goal already done.",
+      "how": "No stale hint; Next names a goal still to do."
+    },
+    {
+      "by": "*Dev",
+      "what": "A cave did not keep the rain off.",
+      "how": "A cave dug with the shovel is shelter, like a tree."
+    },
+    {
+      "by": "slayervegeta",
+      "what": "Sleighs stuck on hills.",
+      "how": "Sleighs climb any hill a player can walk up."
+    },
+    {
+      "by": "*Dev",
+      "what": "Stations did not keep what they made or show their materials.",
+      "how": "Every crafting station keeps what it makes and shows its materials."
+    },
+    {
+      "by": "*Dev",
+      "what": "Metal axes needed a leather strap.",
+      "how": "Metal axes take no strap."
+    },
+    {
+      "by": "slayervegeta",
+      "what": "Rats made footstep sounds.",
+      "how": "Nothing smaller than a rabbit spawns, fish aside."
+    },
+    {
+      "by": "*Dev",
+      "what": "Hide boots squeaked.",
+      "how": "No squeak; better footwear is quieter."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "The held torch outshone the campfire.",
+      "how": "Campfires give more light than a torch."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "The straw hat counted as armour.",
+      "how": "Hats are clothing."
+    },
+    {
+      "by": "*Dev",
+      "what": "Work tables disappeared from wear.",
+      "how": "Crafting stations never fall from wear; you are warned below half."
+    },
+    {
+      "by": "*Dev",
+      "what": "Campfires wore out.",
+      "how": "Campfires never wear out."
+    },
+    {
+      "by": "*Dev",
+      "what": "Roofs wore out before the walls.",
+      "how": "Roofs never wear, and walls lose at most 2 points a day."
+    },
+    {
+      "by": "*Dev",
+      "what": "A tree with a rock beside it could not be hit.",
+      "how": "A blow at the tree hits the tree."
+    },
+    {
+      "by": "*Dev",
+      "what": "E sometimes took a piece behind you, like a fireplace wall.",
+      "how": "E takes only what you look at, and a wall gives way to what you can use."
+    },
+    {
+      "by": "*Dev",
+      "what": "The hammer would not make a blueprint's missing twine.",
+      "how": "It makes the twine, then puts it in."
+    },
+    {
+      "by": "*Dev",
+      "what": "A campfire craft named the Clay hearth.",
+      "how": "It names the campfire."
+    },
+    {
+      "by": "*Dev",
+      "what": "Levelling sand with the hoe gave soil.",
+      "how": "It gives the ground's own material, sand on sand."
+    },
+    {
+      "by": "*Dev",
+      "what": "Dropped rock piles stopped growing.",
+      "how": "The pile keeps growing."
+    },
+    {
+      "by": "*Dev",
+      "what": "Fibre was spelled the British way.",
+      "how": "Fiber."
+    },
+    {
+      "by": "*Dev",
+      "what": "Roving goblins were far too small.",
+      "how": "They are 80% of goblin height."
+    },
+    {
+      "by": "*Dev",
+      "what": "Stone shingles looked like blobs.",
+      "how": "The icon shows stone slabs."
+    },
+    {
+      "by": "*Dev",
+      "what": "Station crafts stopped when you walked away.",
+      "how": "They go on while you are away."
+    },
+    {
+      "by": "*Dev",
+      "what": "Twine was used in better building tiers.",
+      "how": "Rustic and Refined use copper nails, and every tier uses its proper materials."
+    },
+    {
+      "by": "TINY",
+      "what": "After logging back in you were in the wrong spot.",
+      "how": "You rejoin where you were, under a roof too, and the ground loads first."
+    },
+    {
+      "by": "*Dev",
+      "what": "Stations and fires had to stand 2.5 m apart.",
+      "how": "They can stand 1 m apart."
+    }
+  ],
+  "ideas": [
+    {
+      "by": "*Dev",
+      "what": "Rework the mine shaft.",
+      "how": "20 m sections, 6 m wide, braces 5 m apart, with a tilt gauge."
+    },
+    {
+      "by": "slayervegeta",
+      "what": "Don't stand in fire.",
+      "how": "Standing in a fire burns."
+    },
+    {
+      "by": "slayervegeta",
+      "what": "Fiber pants.",
+      "how": "Fiber Pants to craft and wear."
+    },
+    {
+      "by": "slayervegeta",
+      "what": "Fiber tunic.",
+      "how": "Fiber Tunic to craft and wear."
+    },
+    {
+      "by": "TINY",
+      "what": "Choose the install folder.",
+      "how": "The installer lets you pick the folder."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "Loincloth colour.",
+      "how": "Pick the loincloth colour in the character creator."
+    },
+    {
+      "by": "DungeonMaster",
+      "what": "A better run.",
+      "how": "Speed and moves change with direction: walking and running back and to the sides."
+    },
+    {
+      "by": "*Dev",
+      "what": "More peoples to play.",
+      "how": "Elf, dwarf and half-orc bodies in the character creator."
+    },
+    {
+      "by": "*Dev",
+      "what": "Character cards that fit.",
+      "how": "The creator's cards wrap and scroll."
+    },
+    {
+      "by": "TINY",
+      "what": "Safety after respawn.",
+      "how": "20 seconds of no harm after any respawn."
+    }
+  ]
+}
