@@ -1810,6 +1810,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		_net_cast(peer, inv, a, b == 1, at)
 	elif kind == Net.ACT_ANIMAL_CALL:
 		_animal_call(peer, inv, a)
+	elif kind == Net.ACT_RAKE:
+		_rake(peer, inv, a, at)
 	elif kind == Net.ACT_SHOOT:
 		_shoot(peer, inv, a, b, at, count)
 	elif kind == Net.ACT_WEAR:
@@ -14202,6 +14204,56 @@ const CALL_WINDOW_MS := 60000
 var _calls_at: Dictionary = {}   # peer -> [msec of each recent call]
 
 
+# The rake (Dave 12 Dec 2026, R-RES-LEAF-LITTER: "the rake doesn't actually pick them up. it just slowly makes piles of leaves you can pick up... if you use a rake on the
+# ground near the hardwood trees you start to make piles of leaves"). One stroke of the held rake (tool_class "rake") adds drops.json rake per_stroke Leaves at the
+# aimed ground point (or the feet when it is past spot_m), when a deciduous tree stands within tree_m. drop_in_world merges them into the heap already there, so
+# no loose leaf objects are made; E takes the heap 100 at a time (pickup_batch.json). Returns the leaves added.
+var _rake_at: Dictionary = {}   # peer -> msec of its last stroke
+
+
+func _rake(peer: int, inv, slot: int, at: Vector3) -> int:
+	var hand: int = _held_tool(inv, slot, "rake")
+
+	if hand < 0 or not _peer_pos.has(peer):
+		return 0
+
+	var cfg: Dictionary = _drops.get("rake", {})
+	var now: int = Time.get_ticks_msec()
+
+	if _rake_at.has(peer) and now - int(_rake_at[peer]) < int(cfg.get("gap_ms", 800)):
+		return 0
+
+	_rake_at[peer] = now
+	var me: Vector3 = _peer_pos[peer]
+	var spot: Vector3 = at if at.distance_to(me) <= float(cfg.get("spot_m", 3.0)) else me
+	var hardwood: bool = false
+
+	for tree in _standing_trees(spot, float(cfg.get("tree_m", 8.0))):
+		if CoverScript.is_deciduous(str(tree[1])):
+			hardwood = true
+			break
+
+	if not hardwood:
+		_say(peer, "No leaves to rake here: rake under hardwood trees (oak, beech, birch, maple...).")
+		return 0
+
+	# Strokes near a heap add to that heap (gate review #2513): the nearest player Leaves heap within spot_m of the player takes them, so a moving crosshair makes no litter.
+	var leaves: int = table.number_of("leaves")
+	var best: float = float(cfg.get("spot_m", 3.0))
+
+	for id in _ids_near(me, best):
+		var heap: Dictionary = _items.get(id, {})
+
+		if int(heap.get("number", 0)) == leaves and not heap.has("scatter") and not heap.has("world") and heap.has("pos") and (heap["pos"] as Vector3).distance_to(me) <= best:
+			best = (heap["pos"] as Vector3).distance_to(me)
+			spot = heap["pos"]
+
+	var count: int = int(cfg.get("per_stroke", 10))
+	drop_in_world(leaves, count, spot, 0, 0.0, NAN, NAN, key_of(peer))
+	_wear_slot(peer, inv, hand, "")
+	return count
+
+
 func _animal_call(peer: int, inv, slot: int) -> int:
 	var hand: int = _held_tool(inv, slot, "call")
 
@@ -17345,6 +17397,10 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 		_say(peer, "Too far to build that. Walk up to the blueprint." if it["struct"].has("site") else "Too far to repair that.")   # a blue blueprint is filled by this same hit (lane A robot run 25 Nov 2026: "repair" read wrong)
 		return
 
+	if it["struct"].has("site") and _site_waits_on_base(it):
+		_say(peer, "Build the blueprint under it first.")   # R-BUILD-BLUEPRINT-ORDER: from the foundation up; nothing goes in, the hammer does not wear
+		return
+
 	var hammer: int = _swing_tool(peer, inv, held_slot, "hammer")
 
 	if hammer < 0:
@@ -18259,6 +18315,56 @@ func _rests_on(it: Dictionary) -> Array:
 		break
 
 	return out
+
+
+# Whether blueprint site `it` rests on another blueprint site that is not built yet (Dave 12 Dec 2026, R-BUILD-BLUEPRINT-ORDER: "blue prints should
+# be able to snap to other blueprints as if they were already built but they cannot be built until its base blueprint has been built"). A site
+# snaps to sites as to built pieces (_foundation_rows keeps both); here it is snapped again where it stands, once with every piece at or under it
+# and once with the built ones only. It waits when it rests on a base with the sites (on_base, same spot) and not with the built pieces alone.
+# A foundation waits only on a foundation it is stacked on (foundation_stack): one beside another, or on the ground, stands on the ground.
+# Anything not snapped to a base (a wall joined end to end, a fence, a free foundation) never waits.
+func _site_waits_on_base(it: Dictionary) -> bool:
+	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+	var kit: String = str(def.get("kit", ""))
+
+	if kit == "":
+		return false
+
+	var at: Vector2 = Vector2(it["pos"].x, it["pos"].z)
+	var all_rows: Array = []
+	var built_rows: Array = []
+
+	for id in _items:
+		var other: Dictionary = _items[id]
+
+		if other == it or not other.has("struct") or float(other["pos"].y) > float(it["pos"].y) + 0.05 or Vector2(other["pos"].x, other["pos"].z).distance_to(at) > HOLDS_UP_SNAP_M:
+			continue   # nothing above it holds it up
+
+		var odef: Dictionary = _structures.get(str(other["struct"]["kind"]), {})
+
+		if not (bool(odef.get("foundation", false)) or bool(odef.get("piece", false))):
+			continue
+
+		var row: Dictionary = {"pos": other["pos"], "state": int(odef["state"]), "yaw": float(other["struct"].get("yaw", 0.0))}
+		all_rows.append(row)
+
+		if not other["struct"].has("site"):
+			built_rows.append(row)
+
+	if all_rows.size() == built_rows.size():
+		return false   # no site near under it
+
+	var yaw: int = int(round(float(it["struct"].get("yaw", 0.0))))
+	var roof: bool = str(def.get("piece_kind", "")) in [PlacementRules.ROOF_PANEL_KIND, PlacementRules.ROOF_HIP_KIND, PlacementRules.ROOF_GABLE_KIND]
+	var rests := func(rows: Array, mode: int) -> bool:
+		var got: Array = PlacementRules.foundation_stack(PlacementRules.structure_of_kit(_structures_cfg, kit), it["pos"], rows) if bool(def.get("foundation", false)) else PlacementRules.snap(_structures_cfg, kit, it["pos"], yaw, rows, mode)
+		return not got.is_empty() and bool(got[2]) and (got[0] as Vector3).distance_to(it["pos"]) <= 0.05
+
+	for mode in ([0, 1] if roof else [0]):   # a roof piece: either slope
+		if rests.call(all_rows, mode):
+			return not rests.call(built_rows, mode)
+
+	return false
 
 
 # The builder of the doorway frame a door hangs in ("" for a frame saved before owners, "-" when no frame is within DOOR_TAKEN_M).

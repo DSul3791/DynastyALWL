@@ -461,6 +461,7 @@
 		"quern": 4.0,
 		"compost": 0.5,
 		"manure": 1.0,
+		"rake": 0.9,
 		"deer_call": 0.1,
 		"logging_bridle": 1.5,
 		"logging_axe": 2.0,

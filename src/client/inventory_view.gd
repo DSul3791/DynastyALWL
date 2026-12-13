@@ -6848,6 +6848,7 @@ func _model_for_state(state: int, extra: Dictionary = {}) -> Node3D:
 		return null
 
 	model = ModelFiles.dress(state, model)   # an approved model drawn in place of the code-built meshes when its file is here (data/look/model_files.json)
+	_add_embers(model, state, extra)
 
 	if sized != 1.0:   # a look shared by pieces of different sizes (chests by slot count, Dave 18 Nov 2026), drawn and its ghost at their own size
 		model.scale = Vector3.ONE * sized   # uniform, so any collision box in it scales true
@@ -6861,6 +6862,31 @@ func _model_for_state(state: int, extra: Dictionary = {}) -> Node3D:
 		BuildingLook.show_forge_fire(model, false)
 
 	return model
+
+
+# A fire station drawn from its model (drawn cold, hand-off: "the game adds its own flames and glow"): the shared glowing coals at the model's own fire
+# spot (model_files.json "embers": x, y, z, width, depth in m), as the code-built looks paint theirs. A kiln's ("embers_lit") glow only while it is lit
+# (Dave 22 Nov 2026: kilns need "just glowing coals"). Named Flames, so a blueprint or site waiting for materials shows them out (show_forge_fire).
+const EMBER_BED_M := 0.4   # BuildingLook._coals across at scale 1
+
+
+func _add_embers(model: Node3D, state: int, extra: Dictionary) -> void:
+	var row: Dictionary = ModelFiles.placed_row(state)
+
+	if not row.has("embers") or model.get_node_or_null(ModelFiles.MODEL_NODE) == null or model.get_node_or_null("Flames") != null:
+		return
+
+	var spot: Array = row["embers"]
+	var flames: Node3D = Node3D.new()
+	flames.name = "Flames"
+	flames.position = Vector3(float(spot[0]), float(spot[1]), float(spot[2]))
+	flames.visible = bool(extra.get("lit", false)) or not bool(row.get("embers_lit", false))
+	var coals: MeshInstance3D = BuildingLook._instance(BuildingLook._coals())
+	coals.name = "Coals"
+	coals.scale = Vector3(float(spot[3]) / EMBER_BED_M, 1.0, float(spot[4]) / EMBER_BED_M)
+	coals.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flames.add_child(coals)
+	model.add_child(flames)
 
 
 # Looks drawn with no solid of their own that a player must walk round, not through (physical world audit round 5, 23 Nov 2026: a Workbench and a
