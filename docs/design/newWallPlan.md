@@ -1,6 +1,6 @@
 # New wall sizes, gables and Roof 65 (plan for Dave's review)
 
-Status: APPROVED by Dave, 14 Dec 2026 ("yes to everything else"). Build in the PR order of section 8.
+Status: APPROVED by Dave, 14 Dec 2026 ("yes to everything else"), except question 4 (pillar names, section 14), which is open. Build in the PR order of section 8.
 Date: 14 Dec 2026. Thread "Add sloped gable wall pieces".
 
 ## 1. Dave's decisions (13-14 Dec 2026)
@@ -107,7 +107,7 @@ Example: Dave's house, 4 walls wide, Roof 65, 2 rows a side. Each end wall needs
 4. New: a pillar placed on the ground looks straight up for a hang point (item 3) within 6 m above the cursor. If it finds one, it snaps up under it. If not, it stands on the ground as now.
 5. The last pillar of a stack down can go into the ground. Up to half its length may be under the ground (as fence posts, `POST_FOOT_M`). If more than half would be under the ground, the hammer refuses it and the player uses a shorter pillar.
 6. A hanging pillar holds only itself. It does not hold up the ceiling or wall above it (no new support rule).
-7. Take-down: a pillar with another pillar hanging under it can be taken down (item 6: no support rule). The one under it then stays where it is. This differs from gables and walls (item 11), which the server refuses to take down while they hold a hung piece.
+7. Take-down: a pillar with another pillar hanging under it can be taken down (item 6: no support rule). The one under it then stays where it is. This differs from gables and walls (item 11), which the server refuses to take down while they hold a hung piece (section 4 item 11).
 
 ## 5. Models
 
@@ -193,7 +193,7 @@ Each PR follows the dev gate (TEST_GATES.md): review, Lane B tests, Lane A pictu
 New items, blueprints and structure states (reserved in NUMBER_RESERVATIONS.md when coding starts):
 - PR 1: 14 of each (Wall 2x2 and Wall 2x1, 7 tiers).
 - PR 2: 21 of each (Window 2x2, Pillar 2 m and Pillar 1 m, 7 tiers).
-Each new blueprint copies `hammer`, `known` and `category` from its tier's wall (or window) blueprint. It has no `recipe` (the old kits are retired).
+Each new blueprint copies `hammer`, `known` and `category` from its tier's wall (or window) blueprint. Pillar 2 m and Pillar 1 m copy the same fields, and the other fields of section 4 item 6, from the tier's current pillar. Each has no `recipe` (the old kits are retired).
 Existing walls, doorways, windows, pillars and stairs keep their numbers and ids.
 
 ## 10. Rules for mixed heights
