@@ -259,8 +259,8 @@ func _init() -> void:
 	var hold_room: Array = room(1600.0, "wall_section_kit", "foundation_section_kit")
 	var hold_ceilings: Array = []
 
-	for c in [[-1, -1], [1, -1], [-1, 1], [1, 1]]:
-		hold_ceilings.append(place("floor_section_kit", Vector3(1600.0 + c[0], top, 500.0 + c[1] * 1.9)))
+	for cell in [[-1, -1], [1, -1], [-1, 1], [1, 1]]:
+		hold_ceilings.append(place("floor_section_kit", Vector3(1600.0 + cell[0], top, 500.0 + cell[1] * 1.9)))
 
 	var hung: int = place("wooden_pillar_2m", Vector3(1600.1, 10.3, 500.1))
 	check(hold_room.size() == 2 and hold_ceilings.all(func(id): return id > 0) and hung > 0 and (items._items[hung]["pos"] as Vector3).is_equal_approx(Vector3(1600.0, top - 2.0, 500.0)), "a Pillar 2 m aimed at the floor under four ceiling cells hangs from their shared corner (%s)" % str(items._items[hung]["pos"] if hung > 0 else said))

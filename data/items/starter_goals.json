@@ -515,7 +515,7 @@
 		{
 			"id": "house_walls",
 			"title": "Build four walls",
-			"hint": "Hold the hammer, right click and pick Crude - Wall 2x4: 34 thatch, 5 twine and 10 sticks. Aim at the edge of your foundation and it snaps in place. Four walls finish the goal. Eight close a whole Crude - Foundation. Make one side a Crude - Doorway, and add a Crude - Window for light if you like.",
+			"hint": "Hold the hammer, right click and pick Crude - Wall 2x4: 34 thatch, 5 twine and 10 sticks. Aim at the edge of your foundation and it snaps in place. Four walls finish the goal. Eight close a whole Crude - Foundation. Make one side a Crude - Doorway, and add a Crude - Window 2x4 for light if you like.",
 			"after": [
 				"house_foundation"
 			],
