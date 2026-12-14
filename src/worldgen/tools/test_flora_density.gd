@@ -97,6 +97,7 @@ func _init() -> void:
 
 	_check(rows_ok, "seasons.json has a grass tint and blade share for every season")
 	_check(rows_ok and float(grass_rows["winter"]["blades"]) < float(grass_rows["summer"]["blades"]) and float(grass_rows["winter"]["tint_rgb"][2]) < float(grass_rows["summer"]["tint_rgb"][2]), "winter grass is thinner and browner than summer grass")
+	_check(rows_ok and float(grass_rows["winter"].get("ground_straw", 0.0)) > float(grass_rows["summer"].get("ground_straw", 0.0)) and float(grass_rows["winter"]["tint_rgb"][1]) < 0.6 * float(grass_rows["summer"]["tint_rgb"][1]), "winter grass and grassy ground turn straw brown (ground_straw, green cut; Dave 14 Dec 2026)")
 
 	# In-season rule (Dave 2026-10-31): a herb, flower or mushroom out of season is not drawn and cannot be targeted; woody plants and berry bushes stay drawn but offer nothing.
 	var GatherRulesScript = load("res://src/shared/gather_rules.gd")
