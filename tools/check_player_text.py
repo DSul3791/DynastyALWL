@@ -89,8 +89,10 @@ def name_problems(text):
         # The longest run of words from the start that is a live name ("Crude - Roof 45 or 65" is Crude - Roof 45).
         if not any(" ".join(words[:n]) in live | retired for n in range(len(words), 2, -1)):   # a retired one is reported below
             problems.append("names %r, which is no item, blueprint or structure" % m.group(1))
+    # A live tier name ("Crude - Doorway") is not the retired plain name inside it ("Doorway").
+    bare = TIER_NAME.sub(lambda m: "" if any(" ".join(m.group(1).split(" ")[:n]) in live for n in range(len(m.group(1).split(" ")), 2, -1)) else m.group(0), text)
     for n in retired:
-        if re.search(r"(?<![\w-])" + re.escape(n) + r"(?![\w])", text):
+        if re.search(r"(?<![\w-])" + re.escape(n) + r"(?![\w])", bare):
             problems.append("names %r, which is retired (gone from the game)" % n)
     # "pick Lean-to", "pick Twine": the name the list shows, as it shows it.
     for m in PICK.finditer(text):

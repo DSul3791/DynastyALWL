@@ -338,6 +338,20 @@
 			"stage": "start"
 		},
 		{
+			"id": "river_net",
+			"title": "Make a River net",
+			"hint": "At your Workbench, make a River net from 30 twine, 4 sticks and 4 stones. Set it across a stream with its middle in water 0.5 m deep or more. It fills with fish far more often than a trap, but you haul each fish out by hand, one pull at a time.",
+			"after": [
+				"fish_trap"
+			],
+			"check": {
+				"made_item": "river_net",
+				"count": 1,
+				"or_have": true
+			},
+			"stage": "start"
+		},
+		{
 			"id": "fishing_spear",
 			"title": "Make a Fishing spear",
 			"hint": "With a knife in your pack, open the inventory (I) and craft a Fishing spear from 1 stick (the knife is kept). It spears fish in shallow water.",
@@ -411,6 +425,79 @@
 					"straw_bed",
 					"feather_bed",
 					"canopy_bed"
+				],
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "house_foundation",
+			"title": "Lay a foundation",
+			"hint": "A lean-to is a start. A house keeps you warm and dry. Hold the hammer, right click and pick Crude - Foundation: 20 thatch and 4 twine. Cut thatch from thatch grass or heather. Walls snap to the edges of a foundation.",
+			"after": [
+				"shelter"
+			],
+			"check": {
+				"event": "placed",
+				"what_any": [
+					"thatch_floor"
+				],
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "house_walls",
+			"title": "Build four walls",
+			"hint": "Hold the hammer, right click and pick Crude - Wall: 20 thatch, 3 twine and 6 sticks. Aim at the edge of your foundation and it snaps in place. Make one side a Crude - Doorway, and add a Crude - Window for light if you like.",
+			"after": [
+				"house_foundation"
+			],
+			"check": {
+				"event": "placed",
+				"what_any": [
+					"thatch_wall",
+					"thatch_doorway",
+					"thatch_window",
+					"thatch_double_doorway",
+					"thatch_arched_doorway",
+					"thatch_double_arched_doorway"
+				],
+				"count": 4
+			},
+			"stage": "start"
+		},
+		{
+			"id": "house_roof",
+			"title": "Put a roof on your house",
+			"hint": "Hold the hammer, right click and pick Crude - Roof 45: 30 thatch, 6 twine and 12 sticks. Aim at the top of a wall and it snaps in place. Cover the house with two panels. A roof keeps the rain off everything under it.",
+			"after": [
+				"house_walls"
+			],
+			"check": {
+				"event": "placed",
+				"what_any": [
+					"thatch_roof",
+					"thatch_roof_65"
+				],
+				"count": 2
+			},
+			"stage": "start"
+		},
+		{
+			"id": "house_door",
+			"title": "Hang a door",
+			"hint": "Hold the hammer, right click and pick Crude - Door: 50 sticks and 100 twine. Aim at your doorway and the door hangs in it. Press E on it to open and close it.",
+			"after": [
+				"house_walls"
+			],
+			"check": {
+				"event": "placed",
+				"what_any": [
+					"crude_door",
+					"crude_double_door",
+					"crude_arched_door",
+					"crude_double_arched_door"
 				],
 				"count": 1
 			},
