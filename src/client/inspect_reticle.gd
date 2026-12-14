@@ -1,5 +1,7 @@
 extends Control
 
+const SettingsRead := preload("res://src/client/settings_read.gd")
+
 # The inspection plus (Dave 26 Nov 2026: "regarding the aim reticle for everyday things make it a red + in the middle of the screen when you
 # have inspect mode on"; 2 Dec 2026: "I think we should have a reticle of white when in inspect mode"): a small white + at the middle of the screen, drawn only while inspection mode (the ? key, Shift+/) is on. It marks the point E
 # and F choose by (inventory_view.gd reticle_index: the view direction through the middle of the screen). The bow and spear keep their own cross
@@ -33,7 +35,7 @@ static func shown(inspecting: bool, weapon_cross_up: bool, view_in_play: bool) -
 # The saved / key choice: true when the player turned the + on outside inspection mode. Default false.
 static func saved_on(path: String = SETTINGS_PATH) -> bool:
 	var file: ConfigFile = ConfigFile.new()
-	return file.load(path) == OK and bool(file.get_value("input", "reticle", false))
+	return file.load(path) == OK and SettingsRead.flag(file, "input", "reticle", false)
 
 
 static func save_on(on: bool, path: String = SETTINGS_PATH) -> void:
