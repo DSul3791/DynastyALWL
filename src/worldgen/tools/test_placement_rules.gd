@@ -674,6 +674,11 @@ func _pillar_hang_checks(cfg: Dictionary) -> void:
 		var from_below: Array = Rules.snap(cfg, "wooden_pillar_2m", Vector3(200.1, under_y, 200.1), 0, roof)
 		check(bool(from_below[2]) and (from_below[0] as Vector3).is_equal_approx(Vector3(200.0, 12.3, 200.0)), "a cursor at %.2f m, the ceiling's underside, hangs the pillar under it (%s)" % [under_y, str(from_below)])
 
+	# Review of 0fde6c1f: a hung pillar re-snapped where it hangs (a take-down or lift check snaps it at its own foot) keeps its hang, even over a foundation
+	# point whose top is as far under its foot as its holder is over it.
+	var over_slab: Array = [{"pos": Vector3(700.0, 10.0, 700.0), "state": int(cfg["structures"]["foundation_section"]["state"]), "yaw": 0.0}, {"pos": Vector3(701.0, 14.3, 701.0), "state": ceiling, "yaw": 0.0}]
+	var again: Array = Rules.snap(cfg, "wooden_pillar_2m", Vector3(700.0, 12.3, 700.0), 0, over_slab)
+	check(bool(again[2]) and (again[0] as Vector3).is_equal_approx(Vector3(700.0, 12.3, 700.0)), "a hung pillar snapped at its own foot over a foundation point stays where it hangs (%s)" % str(again))
 	var down_rows: Array = [{"pos": Vector3(600.0, 14.3, 600.0), "state": pillar_2m, "yaw": 0.0}]
 	var down: Array = Rules.snap(cfg, "wooden_pillar_2m", Vector3(600.1, 10.1, 600.1), 0, down_rows)
 	check(bool(down[2]) and (down[0] as Vector3).is_equal_approx(Vector3(600.0, 12.3, 600.0)), "a pillar hangs down under another pillar's foot, a stack down to the ground (%s)" % str(down))
