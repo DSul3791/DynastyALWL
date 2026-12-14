@@ -920,6 +920,9 @@ static func glyph_shapes(glyph_name: String) -> Array:
 			return [["ring", 0.12, 0.12, 0.88, 0.88, 0.08], ["ell", 0.3, 0.26, 0.42, 0.38]]
 		"shovel":     # digging out a mine shaft's guide: a blade on a long handle
 			return [["line", 0.78, 0.1, 0.42, 0.58, 0.08], ["line", 0.7, 0.06, 0.88, 0.2, 0.07], ["poly", 0.42, 0.5, 0.5, 0.6, 0.3, 0.92, 0.1, 0.82, 0.16, 0.62]]
+		"sharpen":    # sharpening on a whetstone or the grindstone (Dave 14 Dec 2026): a blade drawn across a stone, two sparks
+			return [["rect", 0.08, 0.64, 0.92, 0.86], ["poly", 0.14, 0.6, 0.7, 0.3, 0.78, 0.4, 0.22, 0.64], ["line", 0.74, 0.35, 0.94, 0.22, 0.09],
+				["line", 0.06, 0.48, 0.14, 0.36, 0.04], ["line", 0.18, 0.44, 0.22, 0.3, 0.04]]
 		"cart":       # pulling a handcart
 			return [["rect", 0.06, 0.28, 0.7, 0.6], ["line", 0.7, 0.34, 0.94, 0.18, 0.07], ["ring", 0.22, 0.56, 0.5, 0.84, 0.08]]
 		"snow_walk":  # snow underfoot: a boot over drifts

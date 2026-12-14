@@ -380,6 +380,7 @@ func setup(terrain_net, hud_layer: CanvasLayer, world_root: Node3D, player_posit
 	net.craft_stock_received.connect(_on_craft_stock)
 	net.cart_pull_received.connect(func(id: int, pace_dms: int): pulling_id = id; pull_pace_mps = float(pace_dms) / 10.0)
 	net.raft_captain_received.connect(func(id: int): captain_raft_id = id)
+	net.sharpening_received.connect(func(how: int, slot: int): sharpen_how = how; sharpen_slot = slot)
 	net.items_moved_received.connect(_on_items_moved)
 	net.logs_moved_received.connect(_on_logs_moved)
 	net.favourites_received.connect(_on_favourites)
@@ -2172,6 +2173,10 @@ func reach_pos(id: int, here: Vector3) -> Vector3:
 
 	if not row.has("len"):
 		var def: Dictionary = _structure_by_state(int(row["state"]))
+
+		if bool(def.get("fish_trap", false)):
+			return Interact.trap_reach_point(row["pos"], here)   # worked by its rope from a boat over it (TODO F1)
+
 		return PlacementRules.roof_panel_closest(def, row["pos"], float(row.get("yaw", 0.0)), here + Vector3(0.0, Interact.EYE_UP_M, 0.0)) if str(def.get("piece_kind", "")) == "roof_panel" else row["pos"]
 
 	var e: Array = PipeRules.ends(row["pos"], float(row.get("yaw", 0.0)), float(row.get("pitch", 0.0)), float(row["len"]))
@@ -2242,7 +2247,7 @@ func _aimed_or_nearest(ids: Array, here: Vector3) -> int:
 # The spot of a fire or placed piece the reticle is judged against, the same one its probe offers the E contest: a fire a little above its pit, any other
 # piece the middle of it (its reach_pos, raised to where the cursor rests).
 func aim_point(id: int, here: Vector3) -> Vector3:
-	return reach_pos(id, here) + Vector3(0.0, 0.3 if int(_world[id]["state"]) in StructureLook.CAMPFIRE_STATES else 0.4, 0.0)
+	return (_world[id]["pos"] if bool(_structure_by_state(int(_world[id]["state"])).get("fish_trap", false)) else reach_pos(id, here)) + Vector3(0.0, 0.3 if int(_world[id]["state"]) in StructureLook.CAMPFIRE_STATES else 0.4, 0.0)
 
 
 # The loose item E acts on: of the items in view, the one nearest the reticle (in the aim cone) out to PIECE_REACH_M, as far as fires and placed pieces are
@@ -2885,6 +2890,17 @@ var raft_ids: Dictionary = {}    # world id -> true: the Log rafts this client h
 var captain_raft_id: int = 0     # raft_captain: the Log raft whose tiller this player holds, 0 none (terrain_client sails it)
 var pull_pace_mps: float = 0.0   # and its pace: the walk is capped there (terrain_client)
 var _gliding: Dictionary = {}    # world id -> true while its node is still on the way to its place
+var sharpen_how: int = 0         # sharpening (protocol 186): the player's own sharpening job, 0 none, 1 whetstone, 2 grindstone (status strip, sound)
+var sharpen_slot: int = -1       # and the pack slot being sharpened
+
+
+# The sharpness in whole percent of the tool being sharpened, -1 when no job runs (the status strip shows it climb, Dave 14 Dec 2026).
+func sharpen_percent() -> int:
+	if sharpen_how == 0 or sharpen_slot < 0 or sharpen_slot >= inventory.slot_count or inventory.numbers[sharpen_slot] == 0:
+		return -1
+
+	var entry: Dictionary = table.entry(table.id_of(inventory.numbers[sharpen_slot]))
+	return int(floor(SmithingRules.sharpness(entry, inventory.inst_of(sharpen_slot)) * 100.0))
 
 
 # True when a cart with a bed for crates stands within 3 m of the point (a crate there can be lifted onto it; a sled has no bed).
@@ -6892,6 +6908,10 @@ func _model_for_state(state: int, extra: Dictionary = {}) -> Node3D:
 
 	model = ModelFiles.dress(state, model)   # an approved model drawn in place of the code-built meshes when its file is here (data/look/model_files.json)
 	_add_embers(model, state, extra)
+	_dress_load_logs(model)
+
+	if extra.has("fill"):   # a sleigh drawn with its load (the look rig's --piece-extra fill:N; in the world _note_load shows it)
+		PieceLook.show_load(model, int(extra["fill"]))
 
 	if sized != 1.0:   # a look shared by pieces of different sizes (chests by slot count, Dave 18 Nov 2026), drawn and its ghost at their own size
 		model.scale = Vector3.ONE * sized   # uniform, so any collision box in it scales true
@@ -6905,6 +6925,33 @@ func _model_for_state(state: int, extra: Dictionary = {}) -> Node3D:
 		BuildingLook.show_forge_fire(model, false)
 
 	return model
+
+
+# A sleigh's load spots (PieceLook._load_spot, meta log_r) each get the loose log's own round mesh, the plain Log's (R-HAUL-SLEIGHS; Dave 14 Dec
+# 2026: "each row gets 4 round logs. no mater what type they are"), thinned to the spot's radius, each neighbour end for end and turned about its
+# length as a hand-laid log pile (_dress_log_pile).
+func _dress_load_logs(model: Node3D) -> void:
+	var logs: Node = model.get_node_or_null("Load")
+
+	if logs == null or table == null:   # a view without its item table (a look test) leaves the spots empty
+		return
+
+	var mesh: Mesh = _mesh_for(table.number_of("log"))
+
+	for i in logs.get_child_count():
+		var spot: Node3D = logs.get_child(i) as Node3D
+
+		if spot == null or not spot.has_meta("log_r"):
+			continue
+
+		var thin: float = float(spot.get_meta("log_r")) / LyingLogs.LOG_R
+		var piece: MeshInstance3D = MeshInstance3D.new()
+		piece.name = "SleighLog"
+		piece.mesh = mesh
+		var flip: int = floori((spot.position.x + 1.0) / 0.3) + floori(spot.position.y / 0.3)   # neighbours across and above lie the other way round, so their butts do not meet
+		piece.rotation = Vector3(float((i * 3) % 7) * 0.9, PI if flip % 2 == 1 else 0.0, 0.0)
+		piece.scale = Vector3(1.0, thin, thin)
+		spot.add_child(piece)
 
 
 # A fire station drawn from its model (drawn cold, hand-off: "the game adds its own flames and glow"): the shared glowing coals at the model's own fire

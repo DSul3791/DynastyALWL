@@ -267,6 +267,7 @@ func _riders_now(id: int, it: Dictionary) -> Array:
 # players who know the raft (items_moved, as a pulled cart and its crates: server_carts._move).
 func _move(id: int, it: Dictionary, to: Vector3, yaw_deg: float, riders: Array) -> void:
 	var old: Transform3D = Transform3D(Basis(Vector3.UP, deg_to_rad(float(it["struct"]["yaw"]))), it["pos"])
+	var lines: Array = _lines_on(it)   # rod lines cast from the deck, found before it moves
 	it["pos"] = to
 	it["struct"]["yaw"] = fposmod(yaw_deg, 360.0)
 	var now: Transform3D = Transform3D(Basis(Vector3.UP, deg_to_rad(float(it["struct"]["yaw"]))), to)
@@ -290,6 +291,13 @@ func _move(id: int, it: Dictionary, to: Vector3, yaw_deg: float, riders: Array) 
 		yaws.append(o_yaw)
 		host._refile(rider)
 
+	for peer in lines:   # the line and its float go with the boat: an angler on a sailing deck trolls (TODO F1)
+		var line: Dictionary = host._fishing[peer]
+		line["spot"] = turn * (line["spot"] as Vector3)
+
+		if line.has("float"):
+			line["float"] = turn * (line["float"] as Vector3)
+
 	host._dirty = true
 	host._refile(id)
 
@@ -299,6 +307,20 @@ func _move(id: int, it: Dictionary, to: Vector3, yaw_deg: float, riders: Array) 
 	for peer in host._known:
 		if (host._known[peer] as Dictionary).has(id):
 			host.send_items_moved.call(peer, ids, at, yaws)
+
+
+# The players whose rod line is in the water (waiting or biting) and was cast from this boat's deck. A thrown net is not here: it lies where
+# it landed, so a boat that moves 2 m pulls the player off it (server_items._fish_tick net move_cancel_m).
+func _lines_on(it: Dictionary) -> Array:
+	var out: Array = []
+
+	for peer in host._fishing:
+		var line: Dictionary = host._fishing[peer]
+
+		if str(line.get("phase", "")) in ["wait", "bite"] and _on_deck_at(it, line["spot"], 1.0):
+			out.append(peer)
+
+	return out
 
 
 # Lets go of the tiller: the sail furls (LOG_RAFT.md A-15); with the anchor up it drifts. `why` is said to the captain ("" says nothing).

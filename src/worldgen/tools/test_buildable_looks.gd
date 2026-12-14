@@ -453,7 +453,7 @@ const C34_SIZES := {
 	"chicken_coop": Vector3(2.78, 1.75, 3.47), "fodder_trough": Vector3(1.6, 0.6, 0.5), "tub": Vector3(1.4, 0.6, 0.8), "sap_tap": Vector3(0.3, 1.2, 0.6),
 	"cheese_press": Vector3(0.8, 1.4, 0.6), "spinning_wheel": Vector3(1.0, 1.1, 0.5), "loom": Vector3(1.6, 1.85, 0.8),
 	"carpenters_bench": Vector3(2.0, 1.1, 1.0),   # chicken_coop: 1.6 x 2.0 floor times 1.732 and 1.5 tall times 1.167, its Refined tier's size for 15 birds (R-ANIMAL-COOP-TIERS); 2.0 deep so its door ramp, 0.97 m out in front (not solid, coordinator 2 Dec 2026), fits the symmetric check
-	"handcart": Vector3(1.2, 0.85, 2.0), "small_log_sled": Vector3(0.8, 0.6, 2.0), "log_sleigh": Vector3(1.4, 1.2, 3.6), "small_wagon": Vector3(1.4, 0.9, 2.6),   # the hand-pulled carts (W-24), no longer the trough; the two sleighs (R-HAUL-SLEIGHS)
+	"handcart": Vector3(1.2, 0.85, 2.0), "small_log_sled": Vector3(0.8, 0.6, 2.0), "log_sleigh": Vector3(1.4, 1.2, 3.6), "horse_log_sleigh": Vector3(1.4, 1.25, 4.4), "small_wagon": Vector3(1.4, 0.9, 2.6),   # the hand-pulled carts (W-24), no longer the trough; the two sleighs (R-HAUL-SLEIGHS)
 	"bellows": Vector3(0.8, 0.5, 0.5), "grindstone": Vector3(0.9, 0.9, 0.6), "cooking_crane": Vector3(0.6, 1.25, 0.4),   # stations with their own looks (3 Dec 2026)
 	"tailors_table": Vector3(1.4, 0.95, 0.7), "food_preparation_table": Vector3(1.4, 0.9, 0.7), "leatherworking_table": Vector3(2.0, 0.8, 1.0),
 	"smelter": Vector3(1.2, 0.9, 1.2), "improved_smelter": Vector3(1.4, 1.7, 1.4), "small_chest": Vector3(0.8, 0.45, 0.52), "fine_chest": Vector3(0.96, 0.75, 0.63),
@@ -503,3 +503,17 @@ func _c34_run() -> void:
 
 		var tris: int = _triangles(node)
 		check(tris <= 300, "%s: under the 300 triangle cap (%d)" % [look, tris])
+
+	# Dave 14 Dec 2026 (R-HAUL-SLEIGHS): the Horse log sleigh holds 3 rows of 4 logs between upright stakes; each spot is empty for the game's round log.
+	var horse: Node3D = LookTable.build("horse_log_sleigh")
+	var rows: Dictionary = {}
+	var spots: Array = horse.get_node("Load").get_children()
+
+	for spot in spots:
+		var y: String = "%.2f" % (spot as Node3D).position.y
+		rows[y] = int(rows.get(y, 0)) + 1
+		check(spot.has_meta("log_r") and spot.get_child_count() == 0, "%s: an empty spot with its log radius (the game draws the round log)" % spot.name)
+		check(absf((spot as Node3D).position.x) + float(spot.get_meta("log_r", 9.0)) <= 0.63, "%s: inside the stakes (%s)" % [spot.name, (spot as Node3D).position])
+
+	check(spots.size() == 12 and rows.size() == 3 and rows.values().all(func(n: int) -> bool: return n == 4), "the Horse log sleigh: 12 logs, 3 rows of 4 (%s)" % str(rows))
+	horse.free()
