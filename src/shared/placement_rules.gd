@@ -649,7 +649,11 @@ static func roof_gable_pick(cfg: Dictionary, def: Dictionary, spot: Vector3, row
 
 		if kind == "wall":
 			if not wall_hangs(cfg, row, gables, rows):
-				cells = _wall_cells(base, row["pos"], Vector2(cos(turn), -sin(turn)), Vector2(sin(turn), cos(turn)))
+				# A cell whose wall would hang under a gable at that cell is no wall cell either: the gable being re-snapped is not in `rows` (take-down's
+				# _holds_up), so without this a wall hung under it would hold it up and it would hold the wall: a loop of support (newWallPlan.md 4 item 11).
+				for cell in _wall_cells(base, row["pos"], Vector2(cos(turn), -sin(turn)), Vector2(sin(turn), cos(turn))):
+					if not wall_hangs(cfg, row, [{"pos": cell["p"]}], rows):
+						cells.append(cell)
 		elif absf(float(base.get("slope_deg", 45.0)) - float(def.get("slope_deg", 45.0))) <= 0.5:
 			var up: Vector2 = Vector2(-sin(turn), -cos(turn))   # the panel's rising way, its -Z
 			var side: Vector2 = Vector2(-up.y, up.x) * float(base.get("half_x", 1.0))

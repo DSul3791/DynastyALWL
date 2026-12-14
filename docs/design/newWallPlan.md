@@ -254,4 +254,4 @@ Dave said yes to picks 1, 2, 3 and 5 ("yes to everything else"). D12 sets the pi
 4. Bed room count (section 10 item 4): walls count by the bed's storey, from 0.2 m below the bed (a floor's thickness) up to 2.0 m, grouped by spot, and a spot counts when its walls add up to 2.0 m or more. Plan text said 0.05 m below; 0.2 m is the floor thickness.
 5. Saved plans: a version 1 file is moved once from 25 degrees (`BuildingPlans.move_roof_65`) and written back as version 2.
 6. Hit points: `BuildingWear.rule_for` takes the structure row; a "wall" piece under 4.0 m high gets the tier's hit points times height_m / 4.0, rounded up.
-7. Not done in PR 1: icons for the 14 new pieces, new models (other worker, `model_files.json`), weights for the new items.
+7. Not done in PR 1: icons for the 14 new pieces and weights for the new items. The 14 model files are cut (`tools/cut_wall_models.py`) and have `model_files.json` rows; the files go into the repo through Lane A (the cloud cannot push git-lfs). Until then the built look draws (a row whose file is missing changes nothing).

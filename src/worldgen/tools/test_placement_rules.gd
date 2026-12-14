@@ -692,6 +692,12 @@ func _hung_wall_checks(cfg: Dictionary) -> void:
 	check(plain.size() == 1, "the same wall with no gable on it gives its top (%d)" % plain.size())
 	var edge: Array = Rules.roof_gable_pick(cfg, Rules.structure_of_kit(cfg, "wooden_gable"), Vector3(301.1, 14.8, 298.1), with_wall, 0)
 	check(edge.is_empty(), "no gable stands on the top of a hung wall: with no other wall or roof panel near there is no pick (%s)" % str(edge))
+	# Take-down re-snaps a gable with the rows that leave it out (server _holds_up): the wall hung under it must still not hold it up, or the two hold
+	# each other and the panel over them comes down with both left in the air (review of #2590).
+	var alone: Array = Rules.roof_gable_pick(cfg, Rules.structure_of_kit(cfg, "wooden_gable"), Vector3(301.1, 14.8, 298.1), [slab, hung_row], 0)
+	check(alone.is_empty(), "with the gable left out of the rows, the wall that hung under it offers no cell at its top (%s)" % str(alone))
+	var under_ground: Array = Rules.roof_gable_pick(cfg, Rules.structure_of_kit(cfg, "wooden_gable"), Vector3(301.1, 10.4 + 2.0, 298.1), [slab, {"pos": Vector3(301.0, 10.3, 298.0), "state": int(cfg["structures"]["wooden_wall_2x2"]["state"]), "yaw": 0.0}], 0)
+	check(under_ground.size() == 3, "a wall standing on the foundation still offers its top to a gable (%s)" % str(under_ground))
 
 
 # Dave 19 Nov 2026 play test: "the first foundation should be able to be placed anywhere facing any direction according to which way I am facing". A
