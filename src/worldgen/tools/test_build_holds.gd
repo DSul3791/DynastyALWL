@@ -217,6 +217,21 @@ func _init() -> void:
 	var lone_upper: int = place("wall_section_kit", Vector3(1521.0, top + 0.05, 502.2), 0)
 	check(lone_upper < 0 or absf(float(items._items[lone_upper]["pos"].y) - top) > 0.01, "with the lower wall gone nothing stands on air there (%s)" % str(items._items[lone_upper]["pos"] if lone_upper > 0 else said))
 
+	# A gable hangs under a roof panel's side and a wall under the gable (newWallPlan.md 4 items 10 and 11, Dave 13 Dec 2026, D11): the panel alone holds the
+	# gable up, the gable alone holds the wall, so they come down from the bottom: wall, gable, panel. The north wall at x 2001 is left out of the room.
+	var g: Array = room(2000.0, "wall_section_kit", "foundation_section_kit")
+	check(take_down(int((g[1] as Dictionary)[Vector2i(1, -2)])), "a room's north wall at x 2001 comes down (nothing on it)")
+	var row1: int = place("roof_section_kit", Vector3(1998.1, 12.7, 499.1), 270)
+	var row2: int = place("roof_section_kit", Vector3(2000.1, 14.7, 499.1), 270)
+	check(row1 > 0 and row2 > 0 and absf(float(items._items[row2]["pos"].y) - 15.7) < 0.01, "two roof panel rows rise from the west wall (%s)" % str(items._items[row2]["pos"] if row2 > 0 else said))
+	var hung_gable: int = place("wooden_gable", Vector3(2001.0, 14.9, 498.1), 0)
+	check(hung_gable > 0 and (items._items[hung_gable]["pos"] as Vector3).distance_to(Vector3(2001.0, 14.7, 498.0)) < 0.01 and str(items._items[hung_gable]["struct"]["kind"]) == "wooden_gable", "a gable stands under the second row's side with no wall under it, the one shape (%s)" % str(items._items[hung_gable]["pos"] if hung_gable > 0 else said))
+	var hung_wall: int = place("wooden_wall_2x2", Vector3(2001.1, 12.8, 498.1), 0)
+	check(hung_wall > 0 and (items._items[hung_wall]["pos"] as Vector3).distance_to(Vector3(2001.0, 12.7, 498.0)) < 0.01, "a Wall 2x2 hangs under the gable, its top on the gable's foot (%s)" % str(items._items[hung_wall]["pos"] if hung_wall > 0 else said))
+	check(not take_down(row2) and said.has("Take down what stands on it first."), "the panel that alone holds the gable stays, saying why (%s)" % str(said))
+	check(not take_down(hung_gable) and said.has("Take down what stands on it first."), "the gable that alone holds the wall stays, saying why (%s)" % str(said))
+	check(take_down(hung_wall) and take_down(hung_gable) and take_down(row2), "the hung wall comes down, then the gable, then the panel")
+
 	# A character saved where a rock pile's wider solid now stands (round 5 widened it from 1.2 to 2.5 m) resumes beside it, not in the stones.
 	var pile: int = items._next_id
 	items.report_position(1, Vector3(5000.0, 10.0, 498.5))

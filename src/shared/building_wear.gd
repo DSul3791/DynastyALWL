@@ -4,6 +4,7 @@ extends RefCounted
 
 const PATH := "res://data/items/building_wear.json"
 const GAME_DAY_S := 3600.0
+const FULL_WALL_M := 4.0   # the height of a Wall 2x4: a wall row with a height_m below it gets that share of the tier's hit points
 
 
 static func load_config(path: String = PATH) -> Dictionary:
@@ -50,12 +51,17 @@ static func tier_kinds(cfg: Dictionary, blueprints: Array, structures: Dictionar
 
 # {"T_s", "floor", "power"} for a structure kind, or {} when it does not wear. A ladder piece (`tiers`, from tier_kinds) wears in a straight line
 # to 0 over T_s and also gives "tier", "hp", "shows_wear_at" and "failing_at"; a material wears by the square of the time to its floor.
-static func rule_for(cfg: Dictionary, kind: String, tiers: Dictionary = {}) -> Dictionary:
+static func rule_for(cfg: Dictionary, kind: String, tiers: Dictionary = {}, def: Dictionary = {}) -> Dictionary:
 	if tiers.has(kind):
 		var t: Dictionary = cfg["tiers"]
 		var step: Dictionary = t["ladder"][tiers[kind]]
 		var upkeep_s: float = float(step["upkeep_weeks"]) * float(t["week_game_days"]) * GAME_DAY_S
-		return {"T_s": upkeep_s / maxf(1.0 - float(t["shows_wear_at"]), 0.01), "floor": 0.0, "power": 1.0, "tier": str(tiers[kind]), "hp": int(step["hp"]),
+		var hp: int = int(step["hp"])
+
+		if str(def.get("piece_kind", "")) == "wall" and float(def.get("height_m", FULL_WALL_M)) < FULL_WALL_M:
+			hp = ceili(float(hp) * float(def["height_m"]) / FULL_WALL_M)   # a Wall 2x2 or 2x1 has its area's share of the tier's hit points (newWallPlan.md section 6)
+
+		return {"T_s": upkeep_s / maxf(1.0 - float(t["shows_wear_at"]), 0.01), "floor": 0.0, "power": 1.0, "tier": str(tiers[kind]), "hp": hp,
 				"shows_wear_at": float(t["shows_wear_at"]), "failing_at": float(t["failing_at"])}
 
 	var material: String = str(cfg.get("kinds", {}).get(kind, ""))

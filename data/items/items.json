@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1698,
+	"next_number": 1712,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -10835,7 +10835,7 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 291 (BUG-011, BUGLIST-001): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Crude - Roof 45 (thatch_roof, 264), built with the hammer (blueprint 251)."
+				"note": "Placed piece: row state 291 (BUG-011, BUGLIST-001): the low-pitched twin (26.6 degrees up from flat, R-BUILD-ROOF-65) of Crude - Roof 45 (thatch_roof, 264), built with the hammer (blueprint 251)."
 			},
 			"thatch_double_doorway": {
 				"number": 1256,
@@ -11325,7 +11325,7 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 380 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Rustic - Roof 45 (log_roof), built with the hammer (blueprint 310)."
+				"note": "Placed piece: row state 380 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (26.6 degrees up from flat, R-BUILD-ROOF-65) of Rustic - Roof 45 (log_roof), built with the hammer (blueprint 310)."
 			},
 			"roof_section_65": {
 				"number": 1321,
@@ -11335,7 +11335,7 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 381 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Refined - Roof 45 (roof_section), built with the hammer (blueprint 311)."
+				"note": "Placed piece: row state 381 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (26.6 degrees up from flat, R-BUILD-ROOF-65) of Refined - Roof 45 (roof_section), built with the hammer (blueprint 311)."
 			},
 			"stone_roof_65": {
 				"number": 1322,
@@ -11345,7 +11345,7 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 382 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Sturdy - Roof 45 (stone_roof), built with the hammer (blueprint 312)."
+				"note": "Placed piece: row state 382 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (26.6 degrees up from flat, R-BUILD-ROOF-65) of Sturdy - Roof 45 (stone_roof), built with the hammer (blueprint 312)."
 			},
 			"brick_roof_65": {
 				"number": 1323,
@@ -11355,7 +11355,7 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 383 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Superior - Roof 45 (brick_roof), built with the hammer (blueprint 313)."
+				"note": "Placed piece: row state 383 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (26.6 degrees up from flat, R-BUILD-ROOF-65) of Superior - Roof 45 (brick_roof), built with the hammer (blueprint 313)."
 			},
 			"engineered_roof_65": {
 				"number": 1324,
@@ -11365,7 +11365,7 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 384 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Engineered - Roof 45 (engineered_roof), built with the hammer (blueprint 314)."
+				"note": "Placed piece: row state 384 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (26.6 degrees up from flat, R-BUILD-ROOF-65) of Engineered - Roof 45 (engineered_roof), built with the hammer (blueprint 314)."
 			},
 			"engineered_fence": {
 				"number": 1334,
@@ -11445,7 +11445,7 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 392 (GOALS-REPAIR, Dave 14 Nov 2026: every tier has a Roof 45 and a Roof 65; cost PROVISIONAL (GOALS-REPAIR A-39)): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Fortified - Roof 45 (fortified_roof), built with the hammer (blueprint 316)."
+				"note": "Placed piece: row state 392 (GOALS-REPAIR, Dave 14 Nov 2026: every tier has a Roof 45 and a Roof 65; cost PROVISIONAL (GOALS-REPAIR A-39)): the low-pitched twin (26.6 degrees up from flat, R-BUILD-ROOF-65) of Fortified - Roof 45 (fortified_roof), built with the hammer (blueprint 316)."
 			},
 			"fortified_roof_corner": {
 				"number": 1327,
@@ -11477,7 +11477,7 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"material": "thatch",
-				"note": "Placed piece: row state 489 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 384); cost as the tier's Roof corner (PROVISIONAL)."
+				"note": "Placed piece: row state 489 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 26.6 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 384); cost as the tier's Roof corner (PROVISIONAL)."
 			},
 			"log_roof_valley": {
 				"number": 1615,
@@ -11499,7 +11499,7 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"material": "log",
-				"note": "Placed piece: row state 491 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 386); cost as the tier's Roof corner (PROVISIONAL)."
+				"note": "Placed piece: row state 491 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 26.6 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 386); cost as the tier's Roof corner (PROVISIONAL)."
 			},
 			"wooden_roof_valley": {
 				"number": 1617,
@@ -11521,7 +11521,7 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"material": "wood",
-				"note": "Placed piece: row state 493 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 388); cost as the tier's Roof corner (PROVISIONAL)."
+				"note": "Placed piece: row state 493 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 26.6 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 388); cost as the tier's Roof corner (PROVISIONAL)."
 			},
 			"stone_roof_valley": {
 				"number": 1619,
@@ -11543,7 +11543,7 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"material": "stone",
-				"note": "Placed piece: row state 495 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 390); cost as the tier's Roof corner (PROVISIONAL)."
+				"note": "Placed piece: row state 495 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 26.6 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 390); cost as the tier's Roof corner (PROVISIONAL)."
 			},
 			"brick_roof_valley": {
 				"number": 1621,
@@ -11565,7 +11565,7 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"material": "brick",
-				"note": "Placed piece: row state 497 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 392); cost as the tier's Roof corner (PROVISIONAL)."
+				"note": "Placed piece: row state 497 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 26.6 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 392); cost as the tier's Roof corner (PROVISIONAL)."
 			},
 			"engineered_roof_valley": {
 				"number": 1623,
@@ -11585,7 +11585,7 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 499 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 394); cost as the tier's Roof corner (PROVISIONAL)."
+				"note": "Placed piece: row state 499 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 26.6 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 394); cost as the tier's Roof corner (PROVISIONAL)."
 			},
 			"fortified_roof_valley": {
 				"number": 1625,
@@ -11605,7 +11605,7 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 501 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 396); cost as the tier's Roof corner (PROVISIONAL)."
+				"note": "Placed piece: row state 501 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 26.6 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 396); cost as the tier's Roof corner (PROVISIONAL)."
 			},
 			"thatch_gable": {
 				"number": 1627,
@@ -11746,6 +11746,146 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"note": "Placed piece: row states 528 (under the first roof row) and 529 (under the second, fortified_gable_65_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 410); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"thatch_wall_2x2": {
+				"number": 1698,
+				"name": "Crude - Wall 2x2",
+				"description": "A thatch wall, two metres wide and two metres tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 555 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 430); height 2 m."
+			},
+			"thatch_wall_2x1": {
+				"number": 1699,
+				"name": "Crude - Wall 2x1",
+				"description": "A thatch wall, two metres wide and one metre tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 556 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 431); height 1 m."
+			},
+			"log_wall_2x2": {
+				"number": 1700,
+				"name": "Rustic - Wall 2x2",
+				"description": "A log wall, two metres wide and two metres tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 557 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 432); height 2 m."
+			},
+			"log_wall_2x1": {
+				"number": 1701,
+				"name": "Rustic - Wall 2x1",
+				"description": "A log wall, two metres wide and one metre tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 558 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 433); height 1 m."
+			},
+			"wooden_wall_2x2": {
+				"number": 1702,
+				"name": "Refined - Wall 2x2",
+				"description": "A plank wall, two metres wide and two metres tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 559 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 434); height 2 m."
+			},
+			"wooden_wall_2x1": {
+				"number": 1703,
+				"name": "Refined - Wall 2x1",
+				"description": "A plank wall, two metres wide and one metre tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 560 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 435); height 1 m."
+			},
+			"stone_wall_2x2": {
+				"number": 1704,
+				"name": "Sturdy - Wall 2x2",
+				"description": "A stone wall, two metres wide and two metres tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 561 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 436); height 2 m."
+			},
+			"stone_wall_2x1": {
+				"number": 1705,
+				"name": "Sturdy - Wall 2x1",
+				"description": "A stone wall, two metres wide and one metre tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 562 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 437); height 1 m."
+			},
+			"brick_wall_2x2": {
+				"number": 1706,
+				"name": "Superior - Wall 2x2",
+				"description": "A brick wall, two metres wide and two metres tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 563 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 438); height 2 m."
+			},
+			"brick_wall_2x1": {
+				"number": 1707,
+				"name": "Superior - Wall 2x1",
+				"description": "A brick wall, two metres wide and one metre tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 564 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 439); height 1 m."
+			},
+			"engineered_wall_2x2": {
+				"number": 1708,
+				"name": "Engineered - Wall 2x2",
+				"description": "A concrete wall, two metres wide and two metres tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 565 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 440); height 2 m."
+			},
+			"engineered_wall_2x1": {
+				"number": 1709,
+				"name": "Engineered - Wall 2x1",
+				"description": "A concrete wall, two metres wide and one metre tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 566 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 441); height 1 m."
+			},
+			"fortified_wall_2x2": {
+				"number": 1710,
+				"name": "Fortified - Wall 2x2",
+				"description": "An iron-banded concrete wall, two metres wide and two metres tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 567 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 442); height 2 m."
+			},
+			"fortified_wall_2x1": {
+				"number": 1711,
+				"name": "Fortified - Wall 2x1",
+				"description": "An iron-banded concrete wall, two metres wide and one metre tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 568 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 443); height 1 m."
 			},
 		"birch_seeds": {
 			"number": 1360,

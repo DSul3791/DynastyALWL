@@ -22,7 +22,7 @@ Buildings are made piece by piece. Choose a piece from the hammer's build screen
 
 ## Roofs
 - [now] Roofs come at two slopes, 45 and 65, with corners, for every tier.
-- [next] The 65 pieces are the lower slope (25 up from flat), every tier gets inside corners where two roofs meet in an L, and gable ends.
+- [next] The 65 pieces are the lower slope (26.6 up from flat), every tier gets inside corners where two roofs meet in an L, and gable ends.
 
 ## Bridges
 - [next] Bridges are hammer blueprints, each a whole bridge: a 2 m wide deck, a gentle ramp down to the ground at each end, and supports. A crude log bridge, and rustic, refined and sturdy bridges at 5, 10 and 20 m.

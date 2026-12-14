@@ -41,6 +41,9 @@ const DOOR_FRAMES := {"thatch_double_doorway": 400, "thatch_arched_doorway": 700
 	"brick_double_doorway": 500, "brick_arched_doorway": 700, "brick_double_arched_doorway": 700,
 	"engineered_arched_doorway": 500, "engineered_double_arched_doorway": 550,
 	"fortified_arched_doorway": 800, "fortified_double_arched_doorway": 850}
+# Wall 2x2 and Wall 2x1 (Dave 13 Dec 2026, newWallPlan.md): the built look is the tier wall's look cut to 2 m or 1 m, so the log ones get log_wall's cap
+# (1500; Lane B measured 396). The model files draw fewer (196 and 122 triangles, tools/cut_wall_models.py).
+const WALL_FILLERS := {"log_wall_2x2": 1500, "log_wall_2x1": 1500}
 const DOOR_SINGLE := 800
 const DOOR_DOUBLE := 1600
 
@@ -72,7 +75,7 @@ func _cap(look: String) -> int:
 	if ("_door" in look) and not ("doorway" in look):      # a door (shut or open): one leaf, or two for a double
 		return DOOR_DOUBLE if "double" in look else DOOR_SINGLE
 
-	return int(BIG.get(look, B1A.get(look, B1B_B6.get(look, FORTIFIED.get(look, DOOR_FRAMES.get(look, NEAR_TRIANGLES))))))
+	return int(BIG.get(look, B1A.get(look, B1B_B6.get(look, FORTIFIED.get(look, DOOR_FRAMES.get(look, WALL_FILLERS.get(look, NEAR_TRIANGLES)))))))
 
 
 func _init() -> void:

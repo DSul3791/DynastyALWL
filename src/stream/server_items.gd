@@ -2544,7 +2544,7 @@ func _item_job() -> Dictionary:
 	_note_save_part("world item copy", t0)
 	_save_gen += 1
 	return {"dir": _dir, "items": copy, "areas": areas, "all": _area_ids.keys(), "kinds": _kind_info_now(), "tilt_y": tilt_y, "saplings": _sapling_rows(), "gen": _save_gen, "sums": _area_sums, "exact": exact, "failed_out": _save_failed, "kiln_lit_by": _kiln_lit_by.duplicate(),
-		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys().map(func(k): return str(k)), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "boulders": _boulder_left.duplicate(true), "skirts": _skirt_left.duplicate(true), "skirt_drops": _skirt_drops.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "fills": _shovel_fills.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "roof_65_low": true, "wear_from_s": _wear_from_s,
+		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys().map(func(k): return str(k)), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "boulders": _boulder_left.duplicate(true), "skirts": _skirt_left.duplicate(true), "skirt_drops": _skirt_drops.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "fills": _shovel_fills.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "roof_65_low": true, "roof_65_1m": true, "wear_from_s": _wear_from_s,
 			"digs": _digs_now()}}
 
 
@@ -8345,7 +8345,7 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		var hip: Array = PlacementRules.roof_hip_pick(_structures_cfg, _structure_of_kit(kit_id), at, clampi(lift_steps, 0, 1), _foundation_rows(), yaw_deg) if on_base else []
 
 		if hip.is_empty() and str(_structure_of_kit(kit_id).get("piece_kind", "")) == PlacementRules.ROOF_GABLE_KIND:
-			_say(peer, "A gable end stands on a wall top.")
+			_say(peer, "A gable end stands on a wall top or under a roof panel's side.")
 			return
 
 		if hip.is_empty():
@@ -10865,6 +10865,7 @@ func _load_world_items() -> void:
 	_old_seed_files["ground"] = not bool(parsed.get("seed_pinch", false))   # the header and the area files it names are read as one save (_read_area)
 	_wear_from_s = float(parsed.get("wear_from_s", -1.0))   # saved before the tier ladder (R-BUILD-TIER-WEAR): its clock starts at the first sweep
 	var old_roofs: bool = not bool(parsed.get("roof_65_low", false))   # saved before Roof 65 became the lower slope (R-BUILD-ROOF-65): reshaped once below
+	var old_rise: bool = not old_roofs and not bool(parsed.get("roof_65_1m", false))   # saved at 25 degrees, before Roof 65 rose exactly 1.0 m a row (newWallPlan.md section 7 item 4)
 
 	if parsed.has("areas"):   # version 4: the rows are in the area files the header names (an older file holds them itself)
 		_save_gen = int(parsed.get("gen", 0))
@@ -11231,14 +11232,18 @@ func _load_world_items() -> void:
 	_clear_retired_pieces()
 
 	if old_roofs:
-		_reshape_old_roofs()
+		_reshape_old_roofs(65.0)
+	elif old_rise:
+		_reshape_old_roofs(25.0)
 
 	_refresh_pots()   # a pot hangs over whatever fire shares its spot: nothing about it is saved
 
 
 # Dave 5 Dec 2026 (R-BUILD-ROOF-65): Roof 65 is now the lower slope. A world saved before keeps its Roof 65 panels and corners, each moved up or down in
 # place so it keeps the end it rests on, and the pieces resting on them move with them (PlacementRules.reshaped_roof_shifts): nothing is taken away.
-func _reshape_old_roofs() -> void:
+# `was_deg` is the slope the world was saved at: 65 (the rows' own slope_was_deg) or 25 (Dave 13 Dec 2026, "then make it 26.6deg": every Roof 65 row, inside
+# corners too, is taken to have been 25).
+func _reshape_old_roofs(was_deg: float = 65.0) -> void:
 	var ids: Array = []
 	var rows: Array = []
 
@@ -11249,7 +11254,7 @@ func _reshape_old_roofs() -> void:
 			ids.append(id)
 			rows.append({"pos": it["pos"], "state": int(_structures[str(it["struct"]["kind"])]["state"]), "yaw": float(it["struct"].get("yaw", 0.0))})
 
-	var shifts: Array = PlacementRules.reshaped_roof_shifts(_structures_cfg, rows)
+	var shifts: Array = PlacementRules.reshaped_roof_shifts(_structures_cfg if was_deg > 60.0 else PlacementRules.roof_65_was(_structures_cfg, was_deg), rows)
 	var moved: int = 0
 
 	for i in ids.size():
@@ -11268,7 +11273,7 @@ func _reshape_old_roofs() -> void:
 
 	if moved > 0:
 		_dirty = true
-		print("server items: %d roof pieces reshaped to the lower Roof 65 (R-BUILD-ROOF-65)" % moved)
+		print("server items: %d roof pieces reshaped to the lower Roof 65 (R-BUILD-ROOF-65, saved at %d degrees)" % [moved, int(was_deg)])
 
 
 const CLEARED_LIFETIME_S := 1.0e9   # over _expire_items' never-expires mark: what a cleared piece leaves never despawns (PROVISIONAL, PLUMBING_DESIGN s10 PV-11)
@@ -17514,7 +17519,7 @@ func _wear_rule(kind: String) -> Dictionary:
 	if _wear_tier_of.is_empty() and not _blueprints.is_empty():
 		_wear_tier_of = BuildingWear.tier_kinds(_wear_cfg, _blueprints.values(), _structures)
 
-	return BuildingWear.rule_for(_wear_cfg, kind, _wear_tier_of)
+	return BuildingWear.rule_for(_wear_cfg, kind, _wear_tier_of, _structures.get(kind, {}))
 
 
 # The condition (0 to 1) of a placed piece now; 1.0 for a kind that does not wear. A piece placed before wear existed starts its clock now,
@@ -18472,6 +18477,7 @@ func _holds_up(base: Dictionary, base_id: int) -> bool:
 	var rows: Array = []
 	var near: Array = []
 	var flat: Vector2 = Vector2(base["pos"].x, base["pos"].z)
+	var hangs_from: bool = str(_structures.get(str(base["struct"]["kind"]), {}).get("piece_kind", "")) in [PlacementRules.ROOF_PANEL_KIND, PlacementRules.ROOF_GABLE_KIND]
 
 	for id in _items:
 		var other: Dictionary = _items[id]
@@ -18493,8 +18499,11 @@ func _holds_up(base: Dictionary, base_id: int) -> bool:
 		rows.append(row)
 
 		# Fences stand on a foundation's anchors or the ground: they rest on nothing a take-down of `base` can pull out. An upper storey's wall stands on a
-		# ceiling or a lower wall's top (PlacementRules.storey_tops_at), so it is asked like a ceiling.
-		if int(id) != base_id and apart <= HOLDS_UP_NEAR_M and float(other["pos"].y) > float(base["pos"].y) + 0.05 and str(odef.get("kit", "")) != "" and not bool(odef.get("foundation", false)) and str(odef.get("piece_kind", "")) != PlacementRules.FENCE_KIND:
+		# ceiling or a lower wall's top (PlacementRules.storey_tops_at), so it is asked like a ceiling. A gable hangs under a roof panel's side and a wall
+		# under a gable (newWallPlan.md 4 item 11), so a panel or a gable also asks the gables and walls lower than it.
+		var hung: bool = hangs_from and str(odef.get("piece_kind", "")) in ["wall", PlacementRules.ROOF_GABLE_KIND]
+
+		if int(id) != base_id and apart <= HOLDS_UP_NEAR_M and (float(other["pos"].y) > float(base["pos"].y) + 0.05 or hung) and str(odef.get("kit", "")) != "" and not bool(odef.get("foundation", false)) and str(odef.get("piece_kind", "")) != PlacementRules.FENCE_KIND:
 			near.append(row)
 
 	for row in near:
@@ -18642,6 +18651,7 @@ func _rests_on(it: Dictionary) -> Array:
 	var kit: String = str(def.get("kit", ""))
 	var yaw: int = int(round(float(it["struct"].get("yaw", 0.0))))
 	var out: Array = []
+	var hung: bool = str(def.get("piece_kind", "")) in ["wall", PlacementRules.ROOF_GABLE_KIND]   # a gable hangs under a panel and a wall under a gable: the row above holds it up
 
 	for mode in [0, 1]:
 		var with_all: Array = PlacementRules.snap(_structures_cfg, kit, it["pos"], yaw, rows, mode)
@@ -18650,7 +18660,7 @@ func _rests_on(it: Dictionary) -> Array:
 			continue
 
 		for row in rows:
-			if float(row["pos"].y) > float(it["pos"].y) + 0.05:
+			if float(row["pos"].y) > float(it["pos"].y) + 0.05 and not hung:
 				continue   # nothing above it holds it up
 
 			var without: Array = PlacementRules.snap(_structures_cfg, kit, it["pos"], yaw, rows.filter(func(r): return r != row), mode)
@@ -18682,12 +18692,13 @@ func _site_waits_on_base(it: Dictionary) -> bool:
 	var at: Vector2 = Vector2(it["pos"].x, it["pos"].z)
 	var all_rows: Array = []
 	var built_rows: Array = []
+	var hung: bool = str(def.get("piece_kind", "")) in ["wall", PlacementRules.ROOF_GABLE_KIND]   # a gable site may wait for the panel site above it (R-BUILD-BLUEPRINT-ORDER)
 
 	for id in _items:
 		var other: Dictionary = _items[id]
 
-		if other == it or not other.has("struct") or float(other["pos"].y) > float(it["pos"].y) + 0.05 or Vector2(other["pos"].x, other["pos"].z).distance_to(at) > HOLDS_UP_SNAP_M:
-			continue   # nothing above it holds it up
+		if other == it or not other.has("struct") or (float(other["pos"].y) > float(it["pos"].y) + 0.05 and not hung) or Vector2(other["pos"].x, other["pos"].z).distance_to(at) > HOLDS_UP_SNAP_M:
+			continue   # nothing above it holds it up (but a gable's panel and a wall's gable do)
 
 		var odef: Dictionary = _structures.get(str(other["struct"]["kind"]), {})
 
@@ -21105,6 +21116,10 @@ func on_good_bed(peer: int) -> bool:
 	return _bed_of(peer) != 0 and cover_at.is_valid() and float(cover_at.call(_peer_pos[peer])) > 0.5
 
 
+const BED_STOREY_M := 2.0        # a room's walls count from the bed's floor up to this height, and a spot counts once its walls add up to it (_bed_room_closed)
+const BED_FLOOR_BELOW_M := 0.2    # a wall's foot may be this far under the bed's own height: the floor's thickness (a floor laid on a foundation puts the bed above the wall's foot)
+
+
 # True when that good bed stands in a closed room: a roof (cover 2.0, a built one) and walls_needed wall pieces near it. Animals do not sense the sleeper.
 func _bed_room_closed(peer: int) -> bool:
 	if not on_good_bed(peer) or float(cover_at.call(_peer_pos[peer])) < 1.5:
@@ -21112,13 +21127,32 @@ func _bed_room_closed(peer: int) -> bool:
 
 	var here: Vector3 = _peer_pos[peer]
 	var radius: float = float(_bed_cfg.get("walls_radius_m", 3.0))
-	var walls: int = 0
+	var bed_id: int = _bed_of(peer)
+	var bed_y: float = float(_items[bed_id]["pos"].y) if _items.has(bed_id) else here.y
+	var heights: Dictionary = {}   # the spot across the ground (stacked pieces share it) -> the height of the walls standing there
 
+	# Only the bed's own storey counts (newWallPlan.md section 10 item 4): a wall whose foot is from the bed's floor (its thickness, BED_FLOOR_BELOW_M, below
+	# the bed) up to under 2 m above it. A spot counts once when its walls add up to 2 m or more, so a Wall 2x1 alone does not close a room, a Wall 2x2 or
+	# two stacked Wall 2x1 do.
 	for id in _items:
 		var it: Dictionary = _items[id]
+		var def: Dictionary = _structures.get(str(it.get("struct", {}).get("kind", "")), {})
 
-		if it.has("struct") and str(_structures.get(str(it["struct"].get("kind", "")), {}).get("piece_kind", "")) == "wall" and Vector2(it["pos"].x - here.x, it["pos"].z - here.z).length() <= radius:
-			walls += 1
+		if str(def.get("piece_kind", "")) != "wall" or Vector2(it["pos"].x - here.x, it["pos"].z - here.z).length() > radius:
+			continue
+
+		var foot: float = float(it["pos"].y) - bed_y
+
+		if foot < -BED_FLOOR_BELOW_M or foot >= BED_STOREY_M:
+			continue
+
+		var spot: Vector2i = Vector2i(roundi(float(it["pos"].x) * 10.0), roundi(float(it["pos"].z) * 10.0))
+		heights[spot] = float(heights.get(spot, 0.0)) + float(def.get("height_m", PlacementRules.WALL_HEIGHT_M))
+
+	var walls: int = 0
+
+	for spot in heights:
+		walls += 1 if float(heights[spot]) >= BED_STOREY_M - 0.001 else 0
 
 	return walls >= int(_bed_cfg.get("walls_needed", 3))
 

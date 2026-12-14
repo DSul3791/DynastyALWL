@@ -8,6 +8,7 @@ const Plans := preload("res://src/client/building_plans.gd")
 const ListScript := preload("res://src/client/hammer_blueprints.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const InventoryScript := preload("res://src/shared/inventory.gd")
+const PlacementRules := preload("res://src/shared/placement_rules.gd")
 
 var failures: int = 0
 
@@ -79,6 +80,31 @@ func _init() -> void:
 	check(again.delete_plan(0) == "Plan 1" and again.plans.plans.is_empty(), "Delete on a plan's row removes it")
 	again.clear()
 	check(again.mode == "repair", "putting the hammer away clears saving: the hammer is back on Repair")
+
+	# newWallPlan.md section 7 item 10: a plan saved before Roof 65 rose exactly 1.0 m a row (a version 1 file, at 25 degrees) is moved once when it is read, so
+	# each Roof 65 panel keeps the end it rests on and a second row still sits on the first row's high end; the file is then kept at version 2.
+	var blueprints: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json")) as Dictionary)["blueprints"]
+	var wall_bp: int = int(blueprints["wall_section"]["number"])
+	var roof_bp: int = int(blueprints["thatch_roof_65"]["number"])
+	var old_half: float = 2.0 * tan(deg_to_rad(25.0)) * 0.5
+	var new_half: float = PlacementRules.roof_panel_rise(PlacementRules.load_config()["structures"]["thatch_roof_65"]) * 0.5
+	var old_plan: Dictionary = {"name": "Plan 1", "pieces": [
+		{"bp": wall_bp, "dx": 0.0, "dy": 0.0, "dz": 0.0, "yaw": 0.0},
+		{"bp": roof_bp, "dx": 0.0, "dy": 2.4 + old_half, "dz": -1.0, "yaw": 0.0},          # row 1, rising from the wall top
+		{"bp": roof_bp, "dx": 0.0, "dy": 2.4 + 3.0 * old_half, "dz": -3.0, "yaw": 0.0}]}   # row 2, on row 1's high end
+	var old_path: String = "user://test_building_plans_v1.json"
+	var old_file: FileAccess = FileAccess.open(old_path, FileAccess.WRITE)
+	old_file.store_string(JSON.stringify({"version": 1, "plans": [old_plan]}))
+	old_file.close()
+	var upgraded = Plans.new()
+	upgraded.load_file(old_path)
+	var pieces: Array = upgraded.plans[0]["pieces"] if upgraded.plans.size() == 1 else []
+	check(pieces.size() == 3 and absf(float(pieces[1]["dy"]) - (2.4 + new_half)) < 0.02 and absf(float(pieces[2]["dy"]) - (2.4 + 3.0 * new_half)) < 0.02 and float(pieces[0]["dy"]) == 0.0, "a version 1 plan's Roof 65 rows come up to 1.0 m a row, the wall where it was (%s)" % str(pieces))
+	var reread = Plans.new()
+	reread.load_file(old_path)
+	check(reread.plans.size() == 1 and absf(float(reread.plans[0]["pieces"][2]["dy"]) - float(pieces[2]["dy"])) < 0.001, "the file is kept at the new version, so a second read moves nothing")
+	check(Plans.move_roof_65(reread.plans[0], {wall_bp: int(PlacementRules.load_config()["structures"]["wall_section"]["state"]), roof_bp: int(PlacementRules.load_config()["structures"]["thatch_roof_65"]["state"])}, PlacementRules.load_config(), 26.565) == 0, "a plan already at 26.565 degrees moves by nothing")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(old_path))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("test_building_plans: %d fail" % failures)
 	quit(1 if failures > 0 else 0)

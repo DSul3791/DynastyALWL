@@ -124,7 +124,7 @@ func _data_checks(cfg: Dictionary) -> void:
 		if not box.is_empty():
 			check(float(box[6]) <= -1000.0, "%s: its cover reaches all the way down (floor %.0f)" % [str(kind), float(box[6])])
 
-	check(is_equal_approx(Rules.roof_panel_rise(s45), 2.0) and absf(Rules.roof_panel_rise(s65) - 0.9326) < 0.001, "the rise over the 2 m run is 2 m for a Roof 45 and 0.93 m for a Roof 65, the lower slope (R-BUILD-ROOF-65: 25 degrees up from flat)")
+	check(is_equal_approx(Rules.roof_panel_rise(s45), 2.0) and absf(Rules.roof_panel_rise(s65) - 1.0) < 0.001, "the rise over the 2 m run is 2 m for a Roof 45 and 1.0 m for a Roof 65, the lower slope (R-BUILD-ROOF-65: 26.565 degrees up from flat, Dave 13 Dec 2026)")
 
 
 func _snap_checks(cfg: Dictionary) -> void:
@@ -186,7 +186,7 @@ func _snap_checks(cfg: Dictionary) -> void:
 	var falls_65: Array = Rules.snap(cfg, "thatch_roof_65", cursor, 0, wall, 1)
 	var falls_45: Array = Rules.snap(cfg, "thatch_roof_kit", cursor, 0, wall, 1)
 	check(not Rules.roof_panel_buried(cfg, "thatch_roof_65", falls_65[0], int(falls_65[1]), flat) and not Rules.roof_panel_buried(cfg, "thatch_roof_kit", falls_45[0], int(falls_45[1]), flat), "falling from a 2.4 m wall, both slopes clear flat ground")
-	check(Rules.roof_panel_buried(cfg, "thatch_roof_kit", falls_45[0], int(falls_45[1]), raised) and not Rules.roof_panel_buried(cfg, "thatch_roof_65", falls_65[0], int(falls_65[1]), raised), "with the ground 1 m under the wall top a falling Roof 45 (2 m drop) runs into it and a Roof 65 (0.93 m) clears it")
+	check(Rules.roof_panel_buried(cfg, "thatch_roof_kit", falls_45[0], int(falls_45[1]), raised) and not Rules.roof_panel_buried(cfg, "thatch_roof_65", falls_65[0], int(falls_65[1]), raised), "with the ground 1 m under the wall top a falling Roof 45 (2 m drop) runs into it and a Roof 65 (1.0 m) clears it")
 	var rises_65: Array = Rules.snap(cfg, "thatch_roof_65", cursor, 0, wall, 0)
 	check(not Rules.roof_panel_buried(cfg, "thatch_roof_65", rises_65[0], int(rises_65[1]), flat), "rising from the wall top nothing is buried")
 	check(Rules.reason_text("nopanel") != "" and Rules.reason_text("buried") != "", "both red states say why in words")
@@ -326,7 +326,7 @@ func _tier_checks(cfg: Dictionary) -> void:
 		check(int(s45["state"]) == int(TIERS[id][3]) and int(states[int(s45["state"])]) == 1 and int(states[int(s65["state"])]) == 1, "%s: the 45 keeps state %d and the 65 has a state of its own" % [tier, int(TIERS[id][3])])
 		check(str(s65["material"]) == str(s45["material"]) and str(s65["sound"]) == str(s45["sound"]), "%s: both slopes are the same material and sound" % tier)
 
-		for pair in [[s45, 45.0, "thatch_roof"], [s65, 25.0, "thatch_roof_65"]]:
+		for pair in [[s45, 45.0, "thatch_roof"], [s65, 26.565, "thatch_roof_65"]]:
 			var def: Dictionary = pair[0]
 			check(str(def["piece_kind"]) == Rules.ROOF_PANEL_KIND and float(def["footprint_x"]) == 2.0 and float(def["height"]) == 0.0, "%s is a roof panel 2 m wide" % str(def["item"]))
 			check(float(def["slope_deg"]) == float(pair[1]), "%s: the Crude panel's slope" % str(def["item"]))
@@ -405,7 +405,7 @@ func _hip_checks(cfg: Dictionary) -> void:
 		var twin: Dictionary = cfg["structures"].get(twin_id, {})
 		var kit: String = str(base["kit"])
 		check(str(base["piece_kind"]) == Rules.ROOF_HIP_KIND and float(base["slope_deg"]) == 45.0 and str(base["slope_twin"]) == twin_id and int(base["state"]) == int(CORNERS[id][1]), "%s: a roof corner at 45 degrees, its 65 shape %s, state kept" % [id, twin_id])
-		check(str(twin.get("piece_kind", "")) == Rules.ROOF_HIP_KIND and float(twin.get("slope_deg", 0.0)) == 25.0 and str(twin.get("kit", "")) == kit and str(twin.get("item", "")) == str(base["item"]) and int(twin.get("state", 0)) == int(CORNERS[id][2]), "%s: the 65 shape is the same kit and item, state %d" % [twin_id, int(CORNERS[id][2])])
+		check(str(twin.get("piece_kind", "")) == Rules.ROOF_HIP_KIND and float(twin.get("slope_deg", 0.0)) == 26.565 and str(twin.get("kit", "")) == kit and str(twin.get("item", "")) == str(base["item"]) and int(twin.get("state", 0)) == int(CORNERS[id][2]), "%s: the 65 shape is the same kit and item, state %d" % [twin_id, int(CORNERS[id][2])])
 		check(str(blueprints[id]["name"]) == str(CORNERS[id][0]) and str(Rules.structure_of_kit(cfg, kit)["kind"]) == id and not blueprints.has(twin_id), "%s: one blueprint (%s), no second one for the 65" % [id, str(CORNERS[id][0])])
 		var def: Dictionary = Rules.structure_of_kit(cfg, kit)
 		var r45: float = Rules.roof_panel_rise(base) * 0.5
@@ -525,7 +525,7 @@ func _valley_checks(cfg: Dictionary) -> void:
 			var id: String = pre + "_roof_valley" + ("" if slope == 45 else "_65")
 			var name: String = "%s - Roof %d inside-corner" % [tier, slope]
 			var def: Dictionary = Rules.structure_of_kit(cfg, id) if cfg["structures"].has(id) else {}   # its kit is its id; structure_of_kit adds "kind", as the server reads it
-			check(str(def.get("piece_kind", "")) == Rules.ROOF_HIP_KIND and bool(def.get("valley", false)) and float(def.get("slope_deg", 0.0)) == (45.0 if slope == 45 else 25.0) and not def.has("slope_twin") and int(states.get(int(def.get("state", -1)), 0)) == 1, "%s: an inside corner at its own slope, a state of its own" % id)
+			check(str(def.get("piece_kind", "")) == Rules.ROOF_HIP_KIND and bool(def.get("valley", false)) and float(def.get("slope_deg", 0.0)) == (45.0 if slope == 45 else 26.565) and not def.has("slope_twin") and int(states.get(int(def.get("state", -1)), 0)) == 1, "%s: an inside corner at its own slope, a state of its own" % id)
 			check(blueprints.has(id) and str(blueprints[id]["name"]) == name and str(blueprints[id]["structure"]) == id and str(blueprints[id]["cost"]) == str(blueprints[corner]["cost"]) and str(blueprints[id]["category"]) == str(blueprints[corner]["category"]), "%s: blueprint %s on the Roof corner's materials" % [id, name])
 			check(items.has(id) and str(items[id]["name"]) == name and enc.has(id) and str(enc[id]["name"]) == name and str(def.get("material", "")) == str(cfg["structures"][corner]["material"]), "%s: item and encyclopedia named, the corner's material" % id)
 			check(LookTable.has_look(str(def.get("look", ""))), "%s is in the look table" % id)
@@ -650,6 +650,43 @@ func _reshape_checks(cfg: Dictionary) -> void:
 	again.peer_connected_hello(1, "roofpanelkey5")
 	check(_rows(again, "thatch_roof_65").size() == 1 and _near(_rows(again, "thatch_roof_65")[0], Vector3(700.0, 12.4 + n, 699.0)), "saved and loaded again it stays put (the save marks the world reshaped)")
 
+	# Dave 14 Dec 2026 (R-BUILD-ROOF-65, "then make it 26.6deg"): a world saved at 25 degrees (the header has roof_65_low but not roof_65_1m) is moved once more,
+	# each Roof 65 piece keeping the end it rests on, so every row rises exactly 1.0 m.
+	check(is_equal_approx(n, 0.5), "Roof 65 now rises 1.0 m a row (half %.4f)" % n)
+	var rise25: float = 2.0 * tan(deg_to_rad(25.0)) * 0.5
+	var saved: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string(dir + "/world_items.json")) as Dictionary)
+	check(bool(saved.get("roof_65_1m", false)) and bool(saved.get("roof_65_low", false)), "a save writes both roof marks")
+
+	for id in again._items:
+		if again._items[id].has("struct") and str(again._items[id]["struct"]["kind"]) == "thatch_roof_65":
+			again._items[id]["pos"] = Vector3(700.0, 12.4 + rise25, 699.0)   # as the 25 degree world had it: the low end on the wall top
+
+	again._area_recovered[ItemsScript.area_key_of(700.0, 699.0)] = true   # its area file is written again, as the reshape does
+	again._dirty = true
+	again.save()
+	var header: FileAccess = FileAccess.open(dir + "/world_items.json", FileAccess.READ)
+	var old_world: Dictionary = JSON.parse_string(header.get_as_text()) as Dictionary
+	header.close()
+	old_world.erase("roof_65_1m")
+	var rewrite: FileAccess = FileAccess.open(dir + "/world_items.json", FileAccess.WRITE)
+	rewrite.store_string(JSON.stringify(old_world))
+	rewrite.close()
+	var third = _server(dir)
+	third.peer_connected_hello(1, "roofpanelkey5")
+	check(_rows(third, "thatch_roof_65").size() == 1 and _near(_rows(third, "thatch_roof_65")[0], Vector3(700.0, 12.4 + n, 699.0)), "a world saved at 25 degrees comes up to the 26.565 slope on its wall top (%s)" % str(_rows(third, "thatch_roof_65")))
+	third._dirty = true
+	third.save()
+	var fourth = _server(dir)
+	fourth.peer_connected_hello(1, "roofpanelkey5")
+	check(_near(_rows(fourth, "thatch_roof_65")[0], Vector3(700.0, 12.4 + n, 699.0)), "and is not moved again once saved")
+	var plan_rows: Array = [rows[0], {"pos": Vector3(300.0, top + rise25, 299.0), "state": s65, "yaw": 0.0}]
+	var shifts25: Array = Rules.reshaped_roof_shifts(Rules.roof_65_was(cfg, 25.0), plan_rows)
+	check(absf(float(shifts25[1]) - (n - rise25)) < 0.001 and absf(float(shifts25[0])) < 0.001, "roof_65_was: a panel on a wall top moves by the change of rise (%s)" % str(shifts25))
+	# The live rows still read a world saved before the 5 Dec ruling as 65 degrees; only a header with roof_65_low but not roof_65_1m reads them as 25.
+	var live_def: Dictionary = Rules.structure_of_state(cfg, s65)
+	var was_def: Dictionary = Rules.structure_of_state(Rules.roof_65_was(cfg, 25.0), s65)
+	check(is_equal_approx(float(live_def.get("slope_was_deg", 0.0)), 65.0) and is_equal_approx(float(was_def.get("slope_was_deg", 0.0)), 25.0), "the live Roof 65 rows read a 65 degree save; roof_65_was makes it 25")
+
 
 # 5 Dec 2026 (gable ends, 5 Dec 2026): every tier has a Gable 45 and a Gable 65, upright on a wall top under a roof's open end. Data, the shared pick (the wall
 # cell, its row and rising way from the panel over it, the player's left with none), a real server placing, refusing a second and reloading, and the look.
@@ -670,7 +707,7 @@ func _gable_checks(cfg: Dictionary) -> void:
 				continue
 
 			var def: Dictionary = Rules.structure_of_kit(cfg, id)
-			check(str(def["piece_kind"]) == Rules.ROOF_GABLE_KIND and str(def["slope_twin"]) == id + "_2" and float(def["slope_deg"]) == (45.0 if slope == 45 else 25.0) and str(blueprints[id]["name"]) == "%s - Gable %d" % [tiers[pre], slope] and str(items[id]["name"]) == str(blueprints[id]["name"]), "%s: %s - Gable %d at its slope" % [id, tiers[pre], slope])
+			check(str(def["piece_kind"]) == Rules.ROOF_GABLE_KIND and not def.has("slope_twin") and float(def["slope_deg"]) == (45.0 if slope == 45 else 26.565) and float(def["height_m"]) == (2.0 if slope == 45 else 1.0) and is_equal_approx(float(def["footprint_z"]), 0.3 if pre == "fortified" else 0.25) and str(blueprints[id]["name"]) == "%s - Gable %d" % [tiers[pre], slope] and str(items[id]["name"]) == str(blueprints[id]["name"]), "%s: %s - Gable %d at its slope" % [id, tiers[pre], slope])
 			check(LookTable.has_look(str(def["look"])) and LookTable.has_look(str(cfg["structures"][id + "_2"]["look"])), "%s: both shapes are in the look table" % id)
 
 	var def45: Dictionary = Rules.structure_of_kit(cfg, "wooden_gable")
@@ -684,7 +721,17 @@ func _gable_checks(cfg: Dictionary) -> void:
 	check(one.size() == 3 and str(one[2]) == "wooden_gable" and int(one[1]) == 180, "under the first roof row it is the triangle rising with the roof (%s)" % str(one))
 	var under2: Array = wall + [{"pos": Vector3(300.0, 12.7 + r * 1.5, 299.0), "state": panel_state, "yaw": 90.0}]   # the second row up, rising toward -X, on the other side
 	var two: Array = Rules.roof_hip_pick(cfg, def45, Vector3(300.3, 12.5, 300.2), 0, under2, 0)
-	check(two.size() == 3 and str(two[2]) == "wooden_gable_2" and int(two[1]) == 0, "under the second row it is the second-row shape (%s)" % str(two))
+	check(two.size() == 3 and str(two[2]) == "wooden_gable" and _near(two[0], top) and int(two[1]) == 0, "aimed at the wall top under the second row it is still the one triangle, rising with that roof (%s)" % str(two))
+	var high_two: Array = Rules.roof_hip_pick(cfg, def45, Vector3(300.3, 14.6, 300.2), 0, under2, 0)
+	check(high_two.size() == 3 and str(high_two[2]) == "wooden_gable" and _near(high_two[0], Vector3(300.0, 12.7 + r, 300.0)) and int(high_two[1]) == 0, "aimed high it goes under the side of that panel, a row up, never as a second-row shape (D11, %s)" % str(high_two))
+	var bare: Array = Rules.roof_hip_pick(cfg, def45, Vector3(300.3, 14.6, 300.2), 0, [{"pos": Vector3(300.0, 12.7 + r * 1.5, 299.0), "state": panel_state, "yaw": 90.0}], 0)
+	check(bare.size() == 3 and _near(bare[0], Vector3(300.0, 12.7 + r, 300.0)) and int(bare[1]) == 0, "with no wall at all it goes under a roof panel's side (%s)" % str(bare))
+	var rows_of_two: Array = [{"pos": Vector3(300.0, 12.7 + r * 1.5, 299.0), "state": panel_state, "yaw": 90.0}]
+	var far_side: Array = Rules.roof_hip_pick(cfg, def45, Vector3(300.3, 14.6, 297.9), 0, rows_of_two, 0)
+	check(far_side.size() == 3 and _near(far_side[0], Vector3(300.0, 12.7 + r, 298.0)), "and to the panel's other side when aimed there (%s)" % str(far_side))
+	var def65: Dictionary = Rules.structure_of_kit(cfg, "wooden_gable_65")
+	check(is_equal_approx(Rules.roof_panel_rise(def65), 1.0) and is_equal_approx(Rules.roof_panel_rise(Rules.structure_of_kit(cfg, "roof_section_65")), 1.0) and is_equal_approx(float(def65["height_m"]), 1.0), "Roof 65 and Gable 65 rise 1 m over their 2 m run (26.565 degrees, Dave 14 Dec 2026)")
+	check(Rules.roof_hip_pick(cfg, def45, Vector3(300.3, 14.6, 300.2), 0, [{"pos": Vector3(300.0, 12.7 + r * 1.5, 299.0), "state": int(cfg["structures"]["roof_section_65"]["state"]), "yaw": 90.0}], 0).is_empty(), "a Gable 45 does not go under the side of a Roof 65")
 	check(str(Rules.roof_hip_pick(cfg, Rules.structure_of_kit(cfg, "wooden_gable_65"), Vector3(300.3, 12.5, 300.2), 0, under2, 0)[2]) == "wooden_gable_65", "a Gable 65 does not take its shape from a Roof 45 over it")
 	check(Rules.roof_hip_pick(cfg, def45, Vector3(305.0, 12.5, 305.0), 0, wall, 0).is_empty(), "with no wall top near there is no gable")
 	var taken: Array = wall + [{"pos": top, "state": int(cfg["structures"]["wooden_gable_2"]["state"]), "yaw": 0.0}]
