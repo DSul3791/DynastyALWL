@@ -1643,6 +1643,7 @@ def trap_rope():
     rules = (ROOT / "src/shared/interact_rules.gd").read_text(encoding="utf-8")
     view = (ROOT / "src/client/inventory_view.gd").read_text(encoding="utf-8")
     check("R-FISH-TRAP-ROPE", "Interact.place_reach_point(" in src and "func place_reach_point(" in rules, "placing it is measured from straight over it, so deep water is no bar")
+    check("R-FISH-TRAP-ROPE", 'return INF if bool(def.get("on_rope", false))' in rules and "Interact.rope_of(" in src and "Interact.rope_of(" in view, "its rope has no fixed length: it pays out as deep as the water is")
     check("R-FISH-TRAP-ROPE", 'entry["struct"]["rope_m"]' in src and '"muck", "rope_m"]' in src and "PieceLook.trap_float(" in view, "it keeps its rope (saved) and its float is drawn on the surface")
     check("R-FISH-TRAP-ROPE", "haul up the trap by its rope" in view and "Interact.place_reach_m(" in src, "E at the float hauls it up from where it was placed")
 

@@ -621,6 +621,7 @@ func _save_plan_here() -> void:
 # A saved plan placed: the anchor goes where the ghost is and the other pieces follow, one every PLAN_STEP_MSEC so nothing stalls a frame and
 # the server has each piece in place before the next arrives. The server checks every piece (reach, ground, materials) as if placed by hand.
 const PLAN_STEP_MSEC := 150
+const ROPE_BED_PROBE_M := 300.0   # how far down the ghost of a trap on a rope looks for the bed: its rope pays out to any depth (R-FISH-TRAP-ROPE)
 const PLACE_REACH_M := 6.0   # the server's PLACE_REACH_M (server_items.gd): a spot farther from the player's feet is refused
 var _plan_queue: Array = []
 var _plan_next_msec: int = 0
@@ -2528,7 +2529,7 @@ func _update_blueprint() -> void:
 
 	if hit.is_empty() and bool(PlacementRules.structure_of_kit(_placement, kit).get("on_rope", false)):   # a trap on a rope (R-FISH-TRAP-ROPE): the bed under the aim, up to its rope's length down
 		var over: Vector3 = from - _camera.global_transform.basis.z * 5.0
-		var bed: float = _terrain_y(over.x, over.z, over.y, Interact.TRAP_ROPE_M)
+		var bed: float = _terrain_y(over.x, over.z, over.y, ROPE_BED_PROBE_M)
 
 		if not is_nan(bed):
 			hit = {"position": Vector3(over.x, bed, over.z), "normal": Vector3.UP}

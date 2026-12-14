@@ -3,7 +3,8 @@ extends SceneTree
 # A fish trap on a rope (R-FISH-TRAP-ROPE, Dave 14 Dec 2026: "it has to go to deep where we cant swim so it should be lowered with a rope and
 # have a float"; "make sure it keeps its rope and its float so we can pull it back up to check it"). The Quality fish trap (structures.json
 # on_rope) is lowered from the surface to a bed 9 m down; it keeps its rope (struct rope_m, sent as the row's "rope" for the float) across a
-# save; it is opened from the surface over it. A Good trap (no rope) is still refused that far down, and no rope reaches past TRAP_ROPE_M.
+# save; it is opened from the surface over it. A Good trap (no rope) is still refused that far down. Dave 14 Dec 2026: "The rope length for the
+# fish trap should be Unlimited": a bed 40 m down takes it too, with 40 m of rope.
 #   godot --headless --path . --script res://src/worldgen/tools/test_fish_trap_rope.gd      Prints "Test done: N pass, N fail".
 
 const ItemTableScript := preload("res://src/shared/item_table.gd")
@@ -32,9 +33,9 @@ func _init() -> void:
 	quit(1 if failures > 0 else 0)
 
 
-# Sea 9 m deep, a 14 m hole from x 100 (deeper than any rope).
+# Sea 9 m deep, 40 m deep from x 100.
 static func _depth(x: float) -> float:
-	return 14.0 if x >= 100.0 else 9.0
+	return 40.0 if x >= 100.0 else 9.0
 
 
 func _rules() -> void:
@@ -42,7 +43,8 @@ func _rules() -> void:
 	var body: Vector3 = Vector3(0.0, 0.4, 4.0)
 	check(Interact.place_reach_point(rope, Vector3(2.0, -9.0, 4.0), body).is_equal_approx(Vector3(2.0, 0.4, 4.0)), "a trap on a rope is measured from straight over it")
 	check(Interact.place_reach_point({}, Vector3(2.0, -9.0, 4.0), body).is_equal_approx(Vector3(2.0, -9.0, 4.0)), "any other piece is measured at its spot")
-	check(Interact.place_reach_point(rope, Vector3(2.0, -13.0, 4.0), body).is_equal_approx(Vector3(2.0, -13.0, 4.0)), "past the rope's length it is measured at its spot")
+	check(Interact.place_reach_point(rope, Vector3(2.0, -40.0, 4.0), body).is_equal_approx(Vector3(2.0, 0.4, 4.0)), "its rope has no fixed length: 40 m down it is measured from straight over it")
+	check(Interact.trap_reach_point(Vector3(2.0, -40.0, 4.0), body).is_equal_approx(Vector3(2.0, -40.0, 4.0)), "a fish trap with no rope of its own is still worked only within TRAP_ROPE_M")
 	check(Interact.place_reach_m(rope, 6.0) <= 3.0 and Interact.place_reach_m({}, 6.0) == 6.0, "a trap on a rope goes out only as far as E reaches its float")
 
 
@@ -106,12 +108,17 @@ func _server() -> void:
 	items.action(1, Net.ACT_PLACE, inv.numbers.find(quality), 0, 0, Vector3(4.0, -9.0, 4.0))
 	check(_made(items, before, "quality_fish_trap_set") == 0 and said.has("Too far to place that."), "a trap on a rope goes no farther out than E reaches its float (%s)" % str(said))
 
-	# Past the rope's length: refused.
+	# 40 m down: the rope pays out as deep as the water is.
 	said.clear()
 	items.report_position(1, Vector3(103.0, 0.4, 4.0))
 	before = items._next_id
-	items.action(1, Net.ACT_PLACE, inv.numbers.find(quality), 0, 0, Vector3(105.0, -14.0, 4.0))
-	check(_made(items, before, "quality_fish_trap_set") == 0 and said.has("Too far to place that."), "no rope reaches a bed 14 m down (%s)" % str(said))
+	items.action(1, Net.ACT_PLACE, inv.numbers.find(quality), 0, 0, Vector3(105.0, -40.0, 4.0))
+	var deep: int = _made(items, before, "quality_fish_trap_set")
+	check(deep != 0, "a Quality fish trap goes down to a bed 40 m below (%s)" % str(said))
+
+	if deep != 0:
+		check(absf(float(items._items[deep]["struct"].get("rope_m", 0.0)) - 40.0) < 0.05, "with 40 m of rope up to its float")
+		check(items._chest_of(1, deep) != null, "and E at its float 40 m over it hauls it up")
 
 
 func _made(items, first: int, kind: String) -> int:
