@@ -2,6 +2,7 @@ extends SceneTree
 # Headless check of bare broadleaves in winter (docs/design/trees_weather_design.md part B, never-see 2): the temperate deciduous broadleaves are built per season (so winter draws their bare build) and the evergreens are not.
 
 const FloraView := preload("res://src/flora/flora_view.gd")
+const TreeBuilder := preload("res://src/flora/tree_builder.gd")
 
 const EVERGREEN := ["tropical_hardwood", "mangrove", "acacia", "olive", "orange", "lemon", "mango", "fig", "pomegranate", "spruce", "scots_pine", "balsam_fir", "everember", "wardpine"]
 
@@ -49,8 +50,9 @@ func _init() -> void:
 	for tree_name in FloraView.DECIDUOUS:
 		_check(on.has(tree_name), "switch on: %s is built per season (bare in winter)" % tree_name)
 
+	# The evergreen fruit trees are built per season for their fruit (Dave 14 Dec 2026, R-FLORA-FRUIT-IN-SEASON) but their winter build keeps its leaves (TreeBuilder.EVERGREEN_FRUIT).
 	for tree_name in EVERGREEN:
-		_check(not on.has(tree_name), "switch on: %s keeps its leaves" % tree_name)
+		_check(not on.has(tree_name) or TreeBuilder.EVERGREEN_FRUIT.has(tree_name), "switch on: %s keeps its leaves" % tree_name)
 
 	_check(on.has("raspberry") and on.has("wild_apple"), "switch on: the fruit bearers stay seasonal")
 

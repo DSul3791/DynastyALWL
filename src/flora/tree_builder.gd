@@ -166,11 +166,11 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 		"wardpine":
 			_wardpine(bark, leaves, rng, h, crown, trunk, variant, far)
 		"wild_apple":
-			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, false, false, fruit, orchard, berries, in_season(entry, season))
+			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, false, false, fruit, orchard, berries, in_season(entry, season), EVERGREEN_FRUIT.has(str(entry["name"])))
 		"wild_pear":
-			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, true, false, fruit, orchard, berries, in_season(entry, season))
+			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, true, false, fruit, orchard, berries, in_season(entry, season), EVERGREEN_FRUIT.has(str(entry["name"])))
 		"wild_cherry":
-			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, false, true, fruit, orchard, berries, in_season(entry, season))
+			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, false, true, fruit, orchard, berries, in_season(entry, season), EVERGREEN_FRUIT.has(str(entry["name"])))
 		"rowan":
 			_rowan(smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, berries)
 		"willow":
@@ -2367,12 +2367,17 @@ static func _bead(acc: Acc, p: Vector3, size: Vector3, c: Color) -> void:
 # Wild cherry (owner's photos, 2026-10-18) shares this model: a taller clear
 # trunk of smooth gray banded bark, a rounded crown, white blossom in spring
 # and red cherries in summer and autumn.
-static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerator, h: float, crown: float, trunk: float, variant: int, far: bool, season: String, pear: bool = false, cherry: bool = false, fruit: Acc = null, orchard: bool = false, berries: Acc = null, ripe: bool = true) -> void:
+# The fruit trees on the cherry model that keep their leaves in winter (FloraView.DECIDUOUS note): built per season ("seasonal" in flora.json) so their
+# fruit follows the pick season, but never bare.
+const EVERGREEN_FRUIT: Array[String] = ["fig", "olive", "pomegranate", "mango", "orange", "lemon"]
+
+
+static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerator, h: float, crown: float, trunk: float, variant: int, far: bool, season: String, pear: bool = false, cherry: bool = false, fruit: Acc = null, orchard: bool = false, berries: Acc = null, ripe: bool = true, evergreen: bool = false) -> void:
 	var crop: Acc = berries if berries != null else smooth      # blossom on the berry shader (#234): on the smooth bark it wore the bark grain
 	if fruit == null:
 		fruit = smooth
 
-	var bare: bool = season == "winter"
+	var bare: bool = season == "winter" and not evergreen
 	# A wild cherry in spring is all blossom: its leaf cards become light purple flowers (not a cherry-model tree ripe in spring: the mango shows its fruit).
 	var in_bloom: bool = cherry and season == "spring" and not ripe
 	var foliage: Acc = Acc.new() if in_bloom else leaves
@@ -2459,7 +2464,7 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 
 	var count: int = rng.randi_range(16, 22) if young else rng.randi_range(50, 65)
 	if bare:
-		count = rng.randi_range(4, 6) if young else rng.randi_range(8, 12)   # a winter crop (medlar, olive, orange, lemon) hangs from the bare twigs
+		count = rng.randi_range(4, 6) if young else rng.randi_range(8, 12)   # a winter crop on a leafless tree (medlar) hangs from the bare twigs
 	elif blossom:
 		count = rng.randi_range(30, 40) if young else rng.randi_range(80, 100)
 		if cherry:

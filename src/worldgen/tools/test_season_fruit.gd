@@ -28,11 +28,17 @@ func _verts(mesh: ArrayMesh) -> int:
 
 # Vertices of the fruit surface (the one drawn with the "fruit" material) in a build_surfaces result: [arrays, material] pairs.
 func _fruit_verts(surfaces: Array) -> int:
-	for s in surfaces:
-		if s[1] == _fruit_mat:
-			return (s[0][Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	return _surface_verts(surfaces, _fruit_mat)
 
-	return 0
+
+func _surface_verts(surfaces: Array, material: Material) -> int:
+	var n: int = 0
+
+	for s in surfaces:
+		if s[1] == material:
+			n += (s[0][Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+
+	return n
 
 
 var _fruit_mat: StandardMaterial3D = StandardMaterial3D.new()
@@ -94,5 +100,12 @@ func _init() -> void:
 		var off_n: int = _fruit_verts(TreeBuilder.build_surfaces(tree_row, 6.0, 0, false, mats, pair[2]))
 		print("%s fruit vertices: %s %d, %s %d" % [pair[0], pair[1], ripe_n, pair[2], off_n])
 		_check(ripe_n > 0 and off_n == 0, "%s shows fruit in %s and none in %s" % [pair[0], pair[1], pair[2]])
+	# The evergreen fruit trees are built per season (flora.json "seasonal") so their fruit follows the pick season, and keep their leaves in winter.
+	for name in TreeBuilder.EVERGREEN_FRUIT:
+		_check(bool(rows[name].get("seasonal", false)), "%s is built per season (flora.json seasonal)" % name)
+	var leaves_summer: int = _surface_verts(TreeBuilder.build_surfaces(rows["orange"], 6.0, 0, false, mats, "summer"), mats["broad"])
+	var leaves_winter: int = _surface_verts(TreeBuilder.build_surfaces(rows["orange"], 6.0, 0, false, mats, "winter"), mats["broad"])
+	print("orange leaf vertices: summer %d, winter %d" % [leaves_summer, leaves_winter])
+	_check(leaves_summer > 0 and leaves_winter == leaves_summer, "an orange tree keeps its leaves in winter")
 	print("season fruit test: %d failures" % _failures)
 	quit(_failures)

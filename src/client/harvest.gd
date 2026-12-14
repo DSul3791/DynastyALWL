@@ -212,14 +212,14 @@ func _hint() -> String:
 	return ""
 
 
-# What the look-at line says for a berry bush (Dave 2026-10-23): the product it gives ("Blackberries"); "" when it has been picked bare, and the
-# caller shows the plant's own name. Whether it can be picked now is Inspect's second line (harvest_state_at).
 # Whether the look-at line names a plant for what it gives ("Raspberries"): bushes and herbs yes; a tree is named for itself, never for its
 # harvest (Dave 10 Nov 2026: an oak read "Tannin-rich bark"; an apple tree is not "Apple").
 static func named_for_product(flora_row: Dictionary) -> bool:
 	return str(flora_row.get("kind", "")) != "tree"
 
 
+# What the look-at line says for a berry bush (Dave 2026-10-23): the product it gives ("Blackberries"); "" when it has been picked bare, and the
+# caller shows the plant's own name. Whether it can be picked now is Inspect's second line (harvest_state_at).
 func product_name_at(point: Vector3) -> String:
 	var found: Array = _client.flora.instance_near(point, 1.3)
 
@@ -256,10 +256,11 @@ static func harvest_state(in_season_now: bool, left: int) -> String:
 	return RIPE_LINE if left != 0 else PICKED_LINE
 
 
-func harvest_state_at(point: Vector3) -> String:
+# `species`: the species Inspect named (the trunk's own when a trunk was hit); a different plant found near the point says nothing.
+func harvest_state_at(point: Vector3, species: int = -1) -> String:
 	var found: Array = _client.flora.instance_near(point, 1.3)
 
-	if found.is_empty():
+	if found.is_empty() or (species >= 0 and int(found[1]) >> 16 != species):
 		return ""
 
 	var chunk: Vector2i = found[0]
