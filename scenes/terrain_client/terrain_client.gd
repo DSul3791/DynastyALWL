@@ -6358,6 +6358,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			status_icons.tick(0.0, true)
 			sound.ui.play("ui_on" if inspecting else "ui_off")
 
+			if inspecting and net != null and multiplayer.has_multiplayer_peer():
+				net.inventory_action.rpc_id(1, NetScript.ACT_INSPECT, 0, 0, 0, Vector3.ZERO)   # the server counts it for the first goal (inspect)
+
 			if not inspecting:
 				_inspect_label.text = ""
 		elif KeyBindings.matches(event, "spring_up"):

@@ -95,6 +95,7 @@
 		"Ow, ow, ow! Fire!"
 	],
 	"guide": {
+		"inspect": "I want to look closer at things. Inspect mode would tell me what they are.",
 		"drink": "My mouth is dry. I should find fresh water, a river or a lake, and drink.",
 		"fibre": "I need plant fibre. Nettles and tall grass will give me some.",
 		"clothing": "Clothes first, before the cold sets in. Eight fibre makes a skirt, and with twine I can make sandals and a cloak.",

@@ -1927,6 +1927,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		_stuck_rescue(peer, at)
 	elif kind == Net.ACT_STARS:
 		stars_read(peer)
+	elif kind == Net.ACT_INSPECT:
+		_goal_event(peer, "inspect_on")   # the first goal: Inspect mode turned on (the ? key)
 	elif kind == Net.ACT_DODGE:
 		dodge(peer, at)
 	elif kind == Net.ACT_DIG_TRENCH:

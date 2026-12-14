@@ -2,6 +2,17 @@
 	"_about": "Sal, 2026-10-31; read by the server (server_items.gd _goals_data) and shown in the Journal. Starter goals for the first island, taken from TUTORIAL_FIRST_30_MIN.md (the guide's text is the source of truth for hint wording). Format for a coder: `goals` is an ordered list; each goal has `id`, `title`, `hint` (plain text shown in the goal list), `after` (goal ids that must be done first; empty = available at start), `check` (one of: {event, count, what?} fired by the server when the thing happens, {have_item, count} true while the pack holds that many, {made_item, count} counted when a craft finishes, {got_item, count} counted when the player gathers it first-hand (not trades, rewards, refunds or admin gives), {have_item_any, count}), and `stage` (the progression stage; the goal pays that stage's copper from data/items/goal_rewards.json, coins only). A goal completes once and is saved per character (characters.json `goals_done`). Events to emit in server_items.gd: drink, tree_felled, fire_lit, ate_food, placed(what), carcass_worked.",
 	"goals": [
 		{
+			"id": "inspect",
+			"title": "Look closer in Inspect mode",
+			"hint": "Press ? (Shift + /) to turn Inspect mode on. A brain icon shows at the top of the screen, and a small + marks its middle. Look at a plant, a rock or the ground near you: Inspect mode tells you what it is and what E and F will do there. What you see depends on what your character knows. Press ? again to turn it off for a cleaner screen.",
+			"after": [],
+			"check": {
+				"event": "inspect_on",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
 			"id": "drink",
 			"title": "Drink fresh water",
 			"hint": "Drink fresh water from a river, stream, lake or spring: stand at its edge and press E. Sea water is too salty to drink.",
@@ -234,6 +245,40 @@
 			"stage": "start"
 		},
 		{
+			"id": "shelter",
+			"title": "Build a lean-to",
+			"hint": "Hold your hammer, right click and pick Lean-to: 20 sticks, 60 leaves and 6 twine. Build it with the open side towards you. A felled broadleaf tree (oak, birch, beech) drops about a hundred leaves in heaps round where its crown lands: pick them up with E. Pines, spruces and firs drop none, and a bush chopped with the axe gives 10 to 20.",
+			"after": [
+				"fire",
+				"hammer"
+			],
+			"check": {
+				"event": "placed",
+				"what": "lean_to",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "bed",
+			"title": "Make a bed",
+			"hint": "Make a bed and place it in your lean-to: a Thatch - Bed from your pack (10 thatch from thatch grass or heather, 4 sticks, 2 twine), or a Straw - Bed from the hammer's build list (hold the hammer, right click and type straw in the search box: 12 straw, 6 sticks, 2 twine). Any bed counts.",
+			"after": [
+				"shelter"
+			],
+			"check": {
+				"event": "placed",
+				"what_any": [
+					"rough_bed",
+					"straw_bed",
+					"feather_bed",
+					"canopy_bed"
+				],
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
 			"id": "snare",
 			"title": "Snare small game",
 			"hint": "At your Workbench, make a Snare (3 twine and 2 sticks) and set it on a rabbit run: a thin line of matted grass leading out from a warren. Rabbits come out along their runs from dusk to dawn, so set it in the evening and look in the morning. Press E on the snare to collect the catch and set it again, then lay the catch on the ground and work it with a knife.",
@@ -378,40 +423,6 @@
 			],
 			"check": {
 				"event": "fish_caught",
-				"count": 1
-			},
-			"stage": "start"
-		},
-		{
-			"id": "shelter",
-			"title": "Build a lean-to",
-			"hint": "Hold your hammer, right click and pick Lean-to: 20 sticks, 60 leaves and 6 twine. Build it with the open side towards you. A felled broadleaf tree (oak, birch, beech) drops about a hundred leaves in heaps round where its crown lands: pick them up with E. Pines, spruces and firs drop none, and a bush chopped with the axe gives 10 to 20.",
-			"after": [
-				"fire",
-				"hammer"
-			],
-			"check": {
-				"event": "placed",
-				"what": "lean_to",
-				"count": 1
-			},
-			"stage": "start"
-		},
-		{
-			"id": "bed",
-			"title": "Make a bed",
-			"hint": "Make a bed and place it in your lean-to: a Thatch - Bed from your pack (10 thatch from thatch grass or heather, 4 sticks, 2 twine), or a Straw - Bed from the hammer's build list (hold the hammer, right click and type straw in the search box: 12 straw, 6 sticks, 2 twine). Any bed counts.",
-			"after": [
-				"shelter"
-			],
-			"check": {
-				"event": "placed",
-				"what_any": [
-					"rough_bed",
-					"straw_bed",
-					"feather_bed",
-					"canopy_bed"
-				],
 				"count": 1
 			},
 			"stage": "start"
