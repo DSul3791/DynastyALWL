@@ -9,6 +9,7 @@ extends SceneTree
 
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
+const LogPileScript := preload("res://src/shared/log_pile.gd")
 const LyingLogs := preload("res://src/shared/lying_logs.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const PlacementRules := preload("res://src/shared/placement_rules.gd")
@@ -341,6 +342,30 @@ func _run() -> void:
 	check(asleep(pile, cross) and asleep(pile, under), "and both settle")
 	pile._logs.clear()
 	pile._finish_writer()
+
+	# --- 8b. A rolling log stops at a log pile, not inside it (Dave 14 Dec 2026: "I just pushed a log to roll up against my log pile but instead of
+	# stopping it rolled right through the logs into the inside of the pile"): the far end of a long dropped pile (its first log 5 m off, past the
+	# look reach) and a hammer-built Log pile (structures.json blocks_walk) ---
+	case_name = "into pile"
+	var yard = make("user://test_log_physics_into_pile", func(_x, _z): return 10.0)
+	yard._sync_grid = {}
+	var run: int = drop(yard, "log_oak", Vector3(0.0, 10.0, 0.0), 0.0)
+	yard._logs.remove(run)
+	yard._items[run]["count"] = 40
+	yard._items[run]["rot_y"] = 0.0   # the run grows to +z
+	yard._items[run].erase("pitch")
+	yard._items[run].erase("spin")
+	var run_end: float = LogPileScript.span(40, r_oak).y
+	var at_run: int = drop(yard, "log_oak", Vector3(0.0, 10.0, run_end + 1.0), 0.0)   # along x, broadside to the run's end
+	yard._logs.set_velocity(at_run, Vector3(0.0, 0.0, -3.0))
+	var rack: int = yard.dev_place("log_pile_12@40,40")   # 3.75 x 1.5 m, its long side along x
+	var at_rack: int = drop(yard, "log_oak", Vector3(40.0, 10.0, 42.0), 0.0)
+	yard._logs.set_velocity(at_rack, Vector3(0.0, 0.0, -3.0))
+	await step(yard, 180)
+	check(at_run != 0 and centre(yard, at_run).z > run_end + r_oak - 0.05, "a log rolled at the far end of a 40-log pile stops against it (its middle %.2f m from the end, %.2f the least)" % [centre(yard, at_run).z - run_end, r_oak])
+	check(rack > 0 and at_rack != 0 and centre(yard, at_rack).z > 40.0 + 0.75 + r_oak - 0.05, "a log rolled at a hammer-built Log pile stops against it (its middle %.2f m from the side)" % (centre(yard, at_rack).z - 40.75))
+	yard._logs.clear()
+	yard._finish_writer()
 
 	# --- 9. A log is never stood on end by a push: sprinting into its end, then slantwise ---
 	case_name = "end-on push"
