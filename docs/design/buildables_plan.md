@@ -30,7 +30,7 @@ All true construction pieces use the established building hammer and placement v
 |---|---|---|
 | **Crude** | 3 Twine, 20 Thatch, 6 Stick | 6 Twine, 40 Thatch, 12 Stick |
 | **Rustic** | 48 Copper nails or better, 12 Planks | 96 Copper nails or better, 24 Planks |
-| **Refined** | 48 Bronze nails or better, 2 Planks, 10 Hardwood boards | 96 Bronze nails or better, 4 Planks, 20 Hardwood boards |
+| **Refined** | 48 Copper nails or better, 2 Planks, 10 Hardwood boards | 96 Copper nails or better, 4 Planks, 20 Hardwood boards |
 | **Sturdy** | 12 Cut Stone Blocks, 4 Mortar | 24 Cut Stone Blocks, 8 Mortar |
 | **Superior** | 16 Brick, 4 Mortar | 32 Brick, 8 Mortar |
 | **Engineered** | 11 Concrete | 22 Concrete |

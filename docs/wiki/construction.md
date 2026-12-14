@@ -17,7 +17,7 @@ Buildings are made piece by piece. Choose a piece from the hammer's build screen
 
 ## Tiers
 - [now] Buildings come in seven tiers: crude, rustic, refined, sturdy, superior, engineered and fortified. Nails come in tiers too: copper, bronze, iron and steel.
-- [next] The rustic tier looks like a cedar log home; the refined tier has smooth boards. A refined wall takes 48 bronze nails, 2 planks and 10 hardwood boards; a rustic wall takes 48 copper nails and 12 planks.
+- [next] The rustic tier looks like a cedar log home; the refined tier has smooth boards. A refined wall takes 48 copper nails or better, 2 planks and 10 hardwood boards; a rustic wall takes 48 copper nails and 12 planks.
 - [next] Every tier up has more health against attacks and lasts longer against the weather. Everything wears with time, but the top tiers last a very long time.
 
 ## Roofs

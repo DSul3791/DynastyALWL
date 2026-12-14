@@ -4061,7 +4061,7 @@
 			"kind": "placeable",
 			"description": "A plank wall, two metres wide. Set pieces edge to edge to build a house.",
 			"how_to_get": [
-				"Build with a hammer (right click): 48 Bronze nails or better, 2 Plank, 10 Hardwood board"
+				"Build with a hammer (right click): 48 Copper nails or better, 2 Plank, 10 Hardwood board"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4141,7 +4141,7 @@
 			"kind": "placeable",
 			"description": "A plank wall with an empty opening, one metre wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (right click): 48 Bronze nails or better, 2 Plank, 10 Hardwood board"
+				"Build with a hammer (right click): 48 Copper nails or better, 2 Plank, 10 Hardwood board"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9101,7 +9101,7 @@
 			"kind": "placeable",
 			"description": "A plank wall with an empty opening, two metres wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (right click): 96 Bronze nails or better, 4 Plank, 20 Hardwood board"
+				"Build with a hammer (right click): 96 Copper nails or better, 4 Plank, 20 Hardwood board"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -11085,7 +11085,7 @@
 			"kind": "structure",
 			"description": "A plank hen house under thatch. Room for 6 chickens. They lay eggs while it holds seeds.",
 			"how_to_get": [
-				"Build with a hammer (right click): 12 Plank, 6 Thatch, 2 Twine"
+				"Build with a hammer (right click): 12 Plank, 2 Hardwood board, 16 Copper nails or better"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13796,7 +13796,7 @@
 			"kind": "structure",
 			"description": "A plank wall with an empty arched opening, one metre wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (right click): 48 Bronze nails or better, 2 Plank, 10 Hardwood board"
+				"Build with a hammer (right click): 48 Copper nails or better, 2 Plank, 10 Hardwood board"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -13806,7 +13806,7 @@
 			"kind": "structure",
 			"description": "A plank wall with an empty arched opening, two metres wide and two high. Build the door separately.",
 			"how_to_get": [
-				"Build with a hammer (right click): 96 Bronze nails or better, 4 Plank, 20 Hardwood board"
+				"Build with a hammer (right click): 96 Copper nails or better, 4 Plank, 20 Hardwood board"
 			],
 			"used_for": [],
 			"obtainable_now": true
