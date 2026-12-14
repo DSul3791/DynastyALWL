@@ -1611,7 +1611,7 @@ func _pile_blocked(centre: Vector3, radius: float, self_id: int) -> bool:
 			var kind: String = str(it["struct"].get("kind", ""))
 			var def: Dictionary = _structures.get(kind, {})
 
-			if def.is_empty() or kind == "path_patch" or bool(it["struct"].get("road", false)) or PlacementRules.is_plot(def) or is_pipe_kind(kind):
+			if def.is_empty() or kind == "path_patch" or FALLOW_KINDS.has(kind) or bool(it["struct"].get("road", false)) or PlacementRules.is_plot(def) or is_pipe_kind(kind):
 				continue   # a pipe run goes through anything (PLUMBING_DESIGN s9), so a pile lies over it
 
 			# Only what stands in the pile's own height range stops it (gate review, PR #1322): a foundation or floor it lies on, or a roof or
@@ -2989,7 +2989,7 @@ static func _world_item_row(it: Dictionary, id, kinds: Dictionary, tilt_y: Dicti
 		return
 
 	if it.has("struct"):
-		items.append([int(it["number"]), 1, it["pos"].x, it["pos"].y, it["pos"].z, 1.0e9, int((kinds.get(str(it["struct"]["kind"]), [5, ""]) as Array)[0]), float(it["struct"]["yaw"]), int(it.get("wear", 0)), str(it["struct"]["kind"]), int(it["struct"].get("uid", 0)), str(it["struct"].get("owner", "")), float(it["struct"].get("born", it["struct"].get("seq", 0.0))), bool(it["struct"].get("cave", false)), int(it["struct"].get("coins", 0)), JSON.stringify(it["struct"]["site"]) if it["struct"].has("site") else "", 1 if bool(it["struct"].get("keep_out", false)) else 0, JSON.stringify(it["struct"]["lock"]) if it["struct"].has("lock") else "", int(it["struct"].get("on", 0)), int(it["struct"].get("spot", 0)), 1 if bool(it["struct"].get("road", false)) else 0, JSON.stringify({"pitch": snappedf(float(it["struct"]["pitch"]), 0.001), "len": snappedf(float(it["struct"]["len"]), 0.001), "paid": int(it["struct"].get("paid", 1))}) if it["struct"].has("len") else "", int(it["struct"].get("autoload", 0)), JSON.stringify(it["struct"]["kinds"]) if it["struct"].has("kinds") else ""])
+		items.append([int(it["number"]), 1, it["pos"].x, it["pos"].y, it["pos"].z, float(it["left"]) if FALLOW_KINDS.has(str(it["struct"]["kind"])) else 1.0e9, int((kinds.get(str(it["struct"]["kind"]), [5, ""]) as Array)[0]), float(it["struct"]["yaw"]), int(it.get("wear", 0)), str(it["struct"]["kind"]), int(it["struct"].get("uid", 0)), str(it["struct"].get("owner", "")), float(it["struct"].get("born", it["struct"].get("seq", 0.0))), bool(it["struct"].get("cave", false)), int(it["struct"].get("coins", 0)), JSON.stringify(it["struct"]["site"]) if it["struct"].has("site") else "", 1 if bool(it["struct"].get("keep_out", false)) else 0, JSON.stringify(it["struct"]["lock"]) if it["struct"].has("lock") else "", int(it["struct"].get("on", 0)), int(it["struct"].get("spot", 0)), 1 if bool(it["struct"].get("road", false)) else 0, JSON.stringify({"pitch": snappedf(float(it["struct"]["pitch"]), 0.001), "len": snappedf(float(it["struct"]["len"]), 0.001), "paid": int(it["struct"].get("paid", 1))}) if it["struct"].has("len") else "", int(it["struct"].get("autoload", 0)), JSON.stringify(it["struct"]["kinds"]) if it["struct"].has("kinds") else ""])
 
 		if it["struct"].has("state_json"):
 			(items[items.size() - 1] as Array).append(str(it["struct"]["state_json"]))   # row 24: a set trap's state (server_traps.saved_state), a fish trap's fished hours or a carcass's (_save_copy)
@@ -6590,6 +6590,8 @@ func _hoe_smooth(peer: int, inv, at: Vector3, held_slot: int) -> void:
 # soil. A Level stroke takes up every tilled bed, and every 10 m tilled block, with a square metre within SMOOTH_REACH_M of the point, with the crops
 # on them; only beds the player may take down (their own or their clan's), so nobody levels another player's garden. -> how many went.
 var _untill_crops: Array = [false]   # the last _level_untill took up a bed with a crop on it
+const FALLOW_KINDS := ["fallow_soil", "fallow_block"]   # a levelled bed and a levelled 10 m block: normal soil kept bare until it goes back to the land
+const FALLOW_S := 30.0 * 3600.0   # Dave: "say a month in game" = 30 game days of one real hour (BuildingWear.GAME_DAY_S); its lifetime is saved
 
 
 func _level_untill(peer: int, at: Vector3) -> int:
@@ -6609,10 +6611,34 @@ func _level_untill(peer: int, at: Vector3) -> int:
 		if _bed_cells(it).any(func(cell): return _crops.has(_bed_key(cell))):
 			_untill_crops[0] = true
 
-		_remove_struct(int(id), it, _structures.get(str(it["struct"]["kind"]), {}))
+		var kind: String = str(it["struct"]["kind"])
+		_remove_struct(int(id), it, _structures.get(kind, {}))
 		gone += 1
+		var fallow: String = FALLOW_KINDS[1] if kind == "tilled_block" else FALLOW_KINDS[0]
+
+		if _structures.has(fallow):   # normal soil, bare of grass, for a game month; then the record goes and the grass is back (R-FARM-TILLED-STAYS)
+			_items[_next_id] = {"number": table.number_of(fallow), "count": 1, "pos": it["pos"], "left": FALLOW_S, "struct": {"kind": fallow, "yaw": float(it["struct"].get("yaw", 0.0))}}
+			_zone_add(_next_id)
+			_next_id += 1
 
 	return gone
+
+
+# Ground tilled again within the month is no longer fallow: the fallow records that overlap the new bed or block (`half` its half side) go, so the
+# pale fallow decal never lies over the new tilled soil. A 10 m fallow block goes whole. The square test reaches x1.42 so a turned garden's
+# corners count too (a slight over-clear is fine).
+func _clear_fallow(at: Vector3, half: float) -> void:
+	for id in _ids_near(at, half + float(FarmRules.BLOCK_SIDE)):
+		var it: Dictionary = _items.get(id, {})
+
+		if not it.has("struct") or not FALLOW_KINDS.has(str(it["struct"].get("kind", ""))):
+			continue
+
+		var reach: float = (half + float(_structures.get(str(it["struct"]["kind"]), {}).get("footprint_x", 1.0)) * 0.5) * 1.42
+
+		if absf(it["pos"].x - at.x) < reach and absf(it["pos"].z - at.z) < reach:
+			_items.erase(id)
+			_dirty = true
 
 
 # What a Level cut gives: the ground's own main dig material there when it is a fill material (sand on sand, gravel, clay), else Soil (QA #89,
@@ -28601,6 +28627,7 @@ func _till_cell(peer: int, inv, hoe: int, at: Vector3, yaw_deg: int, quiet: bool
 	if hoe >= 0:   # a garden job goes on with the hoe put away (it wears only while held)
 		_wear_slot(peer, inv, hoe, "dig")
 
+	_clear_fallow(cell, 0.5)
 	_items[_next_id] = {"number": table.number_of("tilled_bed"), "count": 1, "pos": cell, "left": 1.0e9, "struct": {"kind": "tilled_bed", "yaw": float(yaw_deg), "owner": str(_peer_key.get(peer, ""))}}   # owner: the one who tilled it (_may_take_down)
 	_zone_add(_next_id)
 	_next_id += 1
@@ -28639,6 +28666,7 @@ func _till_block(peer: int, inv, hoe: int, flat: Vector2, height: float, yaw_deg
 	if hoe >= 0:
 		_wear_slot(peer, inv, hoe, "dig")
 
+	_clear_fallow(pos, float(FarmRules.BLOCK_SIDE) * 0.5)
 	_items[_next_id] = {"number": table.number_of("tilled_block"), "count": 1, "pos": pos, "left": 1.0e9, "struct": {"kind": "tilled_block", "yaw": float(yaw_deg), "owner": str(_peer_key.get(peer, ""))}}
 	_zone_add(_next_id)
 	_next_id += 1

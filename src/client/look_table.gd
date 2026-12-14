@@ -19,6 +19,8 @@ const LOOKS := {
 	"trodden_path": {"builder": "trodden_path", "args": []},
 	"tilled_soil": {"builder": "tilled_soil", "args": []},
 	"tilled_block": {"builder": "tilled_block", "args": []},
+	"fallow_soil": {"builder": "fallow_soil", "args": [1.0]},
+	"fallow_block": {"builder": "fallow_soil", "args": [10.0]},
 	"irrigation_trench": {"builder": "irrigation_trench", "args": []},
 	"rock_pile": {"builder": "rock_pile", "args": []},
 	"window_wall": {"builder": "window_wall", "args": []},

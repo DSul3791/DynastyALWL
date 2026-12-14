@@ -46,7 +46,7 @@ const PREWARM := [
 	["blocks", [Color(0.52, 0.5, 0.46), 2, 109, 0.3]], ["blocks", [Color(0.62, 0.6, 0.55), 1, 113, 0.2]], ["blocks", [Color(0.6, 0.59, 0.56), 3, 127, 0.1]],
 	["masonry", [Color(0.52, 0.5, 0.46), Color(0.45, 0.38, 0.28), 26, 13, 61, 0.14]], ["masonry", [Color(0.62, 0.3, 0.2), Color(0.72, 0.7, 0.66), 28, 10, 67, 0.12]],
 	["organic", ["logs", Color(0.4, 0.28, 0.16), 73]], ["organic", ["daub", Color(0.74, 0.64, 0.48), 79]],
-	["straw", [Color(0.74, 0.6, 0.3), 83]], ["trod", []], ["tilled", ["albedo"]], ["tilled", ["normal"]], ["tilled", ["block_albedo"]], ["tilled", ["block_normal"]],
+	["straw", [Color(0.74, 0.6, 0.3), 83]], ["trod", []], ["tilled", ["albedo"]], ["tilled", ["normal"]], ["tilled", ["block_albedo"]], ["tilled", ["block_normal"]], ["fallow", []],
 	["board", [Color(0.54, 0.35, 0.2), 1, 151, false]], ["board", [Color(0.34, 0.19, 0.1), 1, 157, false]], ["board", [Color(0.5, 0.36, 0.21), 1, 161, true]],     # the doors' boards (BUGLIST-002)
 	["board", [Color(0.4, 0.29, 0.17), 1, 163, true]], ["board", [Color(0.3, 0.22, 0.14), 1, 167, true]],
 	["board", [CEDAR, 1, 72, false]], ["board", [CEDAR_DARK, 1, 74, false]], ["board", [FINE, 14, 19, false]],     # the Rustic cedar and the Refined boards (5 Dec 2026)
@@ -111,6 +111,8 @@ static func _picture(kind: String, a: Array) -> Image:
 			return _straw_image(a[0], a[1])
 		"trod":
 			return _trod_pixels()
+		"fallow":
+			return _fallow_pixels()
 		"tilled":
 			return _tilled_block_pixels(str(a[0]) == "block_normal") if str(a[0]).begins_with("block") else _tilled_pixels(str(a[0]) == "normal")
 
@@ -740,6 +742,45 @@ static func tilled_block() -> Node3D:
 	decal.distance_fade_enabled = true
 	decal.distance_fade_begin = 60.0
 	decal.distance_fade_length = 15.0
+	root.add_child(decal)
+	return root
+
+
+# Fallow soil (R-FARM-TILLED-STAYS, Dave 14 Dec 2026): a tilled bed or block a Level stroke turned back into normal soil, until the land takes it back
+# after a game month. Plain, paler, dry soil with no furrows, edge to edge like the tilled soil; `side_m` 1 (a bed) or 10 (a block). PLACEHOLDER look.
+static var _fallow_albedo: ImageTexture
+
+
+static func _fallow_pixels() -> Image:
+	var image: Image = Image.create(TILLED_PX, TILLED_PX, false, Image.FORMAT_RGBA8)
+	var noise: FastNoiseLite = FastNoiseLite.new()
+	noise.seed = 139
+	noise.frequency = 0.08
+	var soil: Color = Color(0.38, 0.29, 0.2)   # dry, levelled earth: paler than tilled soil
+
+	for y in TILLED_PX:
+		for x in TILLED_PX:
+			var shade: float = 0.85 + 0.25 * _wrapped(noise, float(x), float(y))
+			image.set_pixel(x, y, Color(soil.r * shade, soil.g * shade, soil.b * shade, 1.0))
+
+	image.generate_mipmaps()
+	return image
+
+
+static func fallow_soil(side_m: float) -> Node3D:
+	if _fallow_albedo == null:
+		_fallow_albedo = ImageTexture.create_from_image(_draw("fallow", []))
+
+	var root: Node3D = Node3D.new()
+	var decal: Decal = Decal.new()
+	decal.size = Vector3(side_m, 1.6, side_m)
+	decal.texture_albedo = _fallow_albedo
+	decal.cull_mask = _decal_mask
+	decal.upper_fade = 0.3
+	decal.lower_fade = 0.3
+	decal.distance_fade_enabled = true
+	decal.distance_fade_begin = 45.0 if side_m <= 1.0 else 60.0
+	decal.distance_fade_length = 10.0 if side_m <= 1.0 else 15.0
 	root.add_child(decal)
 	return root
 

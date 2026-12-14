@@ -6854,6 +6854,26 @@
 			"used_for": [],
 			"obtainable_now": true
 		},
+		"fallow_soil": {
+			"name": "Fallow soil",
+			"kind": "structure",
+			"description": "A metre of levelled garden soil, bare of grass until the land takes it back.",
+			"how_to_get": [
+				"Level a tilled bed with the hoe"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"fallow_block": {
+			"name": "Fallow garden block",
+			"kind": "structure",
+			"description": "Ten metres square of levelled garden soil, bare of grass until the land takes it back.",
+			"how_to_get": [
+				"Level a tilled garden block with the hoe"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
 		"irrigation_trench": {
 			"name": "Irrigation trench",
 			"kind": "structure",
