@@ -15809,8 +15809,10 @@ func _plant_sapling(peer: int, item_id: String, spot: Vector3) -> void:
 	_saplings.append({"slot": new_slot, "chunk": [home.x, home.y], "species": int(entry["id"]), "pos": spot, "planted_at": now_s if tree_species != "" else now_s - SAPLING_GROWN_S})   # a dug bush goes in full size; a seed starts as a sapling and grows like wild regrowth
 	_dirty = true
 
-	if tree_species == "":   # a tree seed is not a replanted bush (no goal counts tree planting yet)
+	if tree_species == "":   # a tree seed is not a replanted bush
 		_goal_event(peer, "bush_replanted")   # ADD-07: a dug-up bush (only digging gives a <species>_bush) planted again
+	else:
+		_goal_event(peer, "tree_planted")   # the goal "Plant a tree seed"
 
 	if flora_changed.is_valid():
 		flora_changed.call(home)
