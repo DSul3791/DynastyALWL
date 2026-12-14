@@ -837,13 +837,17 @@ func gather_target() -> int:
 	var now: int = Time.get_ticks_msec()
 	var best: Array = [0, Interact.gather_radius_m()]
 
+	var every_ms: int = batch_every_ms()
+
+	# Cheap tests first: liftable() sums the whole pack's weight, so it runs only for an item already in range (Dave 14 Dec 2026: walking with E
+	# held stuttered, 90-110 ms a step, when liftable ran for every loose item in the world).
 	for id in _world:
-		if int(_world[id]["state"]) != 0 or now - int(_gather_asked.get(id, -100000)) < batch_every_ms() or not liftable(id):
+		if int(_world[id]["state"]) != 0 or now - int(_gather_asked.get(id, -100000)) < every_ms:
 			continue
 
 		var d: float = from.distance_to(_world[id]["pos"])
 
-		if d <= float(best[1]) and here.distance_to(item_spot(id, here)) <= PIECE_REACH_M:
+		if d <= float(best[1]) and here.distance_to(item_spot(id, here)) <= PIECE_REACH_M and liftable(id):
 			best = [id, d]
 
 	return int(best[0])
