@@ -1034,6 +1034,288 @@ static func roof_65_was(cfg: Dictionary, was: float) -> Dictionary:
 	return out
 
 
+# The 4 m wall update (newWallPlan.md section 7, Dave 13 Dec 2026, D1 and D2). A saved world or plan made before it has its walls, doorways, windows, pillars and
+# stairs 2.4 m high (the stairs' box 1.6 m, 2.4 m long). `walls_were` is a copy of `cfg` with those rows as they were: each row that has "height_m_was" gets it
+# back as "height_m", and "footprint_z_was" (the stairs) as "footprint_z", so snap finds what every piece rests on with the old heights, before any piece grows.
+# The row keeps its "height_m_was": it is what marks a growing piece.
+const HOLDS_UP_SNAP_M := 12.0   # the rows one piece's snap reads round it (a foundation's anchors, a panel's edges, ROOF_ROW_REACH_M; a ceiling hung 3 cells off a foundation reads it: R-BUILD-CEILING-REACH)
+const HOLDS_UP_NEAR_M := 4.5    # a piece resting on a base stands this close to it across the ground (a 65 panel's middle is a run off its wall top)
+const WALLS_OLD_M := 2.4        # a growing piece's old top above its spot
+const WALLS_LIFT_M := 1.6       # what a piece resting on top of a growing piece rises: the 4.0 m storey over the 2.4 m one
+const WALLS_STAIR_SHIFT_M := 0.8   # an old stair, now 1.6 m longer at each end, moves this far toward its top so its foot stays (section 7 item 6)
+const LIFT_UNDER_M := 3.0       # a player, a drop or a fire is lifted by a building piece whose old top lies at most this far under it
+const LIFT_CELL_M := 4.0        # the cells of the rows' index (a piece is at most 4 m across)
+
+
+static func walls_were(cfg: Dictionary) -> Dictionary:
+	var out: Dictionary = cfg.duplicate(true)
+	out.erase("_kind_of_state")   # the cached rows are the new ones
+
+	for kind in out.get("structures", {}):
+		var def: Dictionary = out["structures"][kind]
+
+		if def.has("height_m_was"):
+			def["height_m"] = def["height_m_was"]
+
+		if def.has("footprint_z_was"):
+			def["footprint_z"] = def["footprint_z_was"]
+
+	return out
+
+
+# How far each row of `rows` ({"pos", "state", "yaw" degrees}: every built piece and blueprint site of a world or plan, built or not) rises in the 4 m wall update,
+# worked out with `cfg` as walls_were gives it (newWallPlan.md section 7 items 2, 3 and 7). A piece's lift is the lift of what it rests on, plus WALLS_LIFT_M
+# when that base is a growing piece and the piece's spot is at or above the base's old top (a door in its doorway, or a lantern on a wall face, is below it).
+# What a piece rests on is found as the server does (server_items.gd _rests_on): the rows round it are snapped again where it stands, and each one without
+# which it no longer snaps there is a base. A site counts as a base. A piece on a foundation's top, or that snaps to nothing, takes the lift of the highest
+# building piece under it (lift_under). A piece is done after all its bases; a loop of support (an old save) then takes the highest result of the bases that
+# are done, so the pass always ends. Returns {"lifts": [one float a row], "notes": [[row, why], ...], "grid" and "defs": what lift_under reads}: why is "gable" (a
+# gable lifted higher than a roof panel within 2 m of it), "gap" (a piece on bases that lift differently: it stays on the one that gave its lift) or "loop".
+# shortcut: each piece with a base candidate near it is snapped about twice for each such candidate; a live world of some thousand pieces takes minutes
+# at the one load. A piece on a foundation's top skips it (most walls).
+static func wall_lifts(cfg: Dictionary, rows: Array) -> Dictionary:
+	var n: int = rows.size()
+	var lifts: Array = []
+	lifts.resize(n)
+	lifts.fill(0.0)
+	var defs: Array = []
+	var grid: Dictionary = {}
+
+	for i in n:
+		var def: Dictionary = structure_of_state(cfg, int(rows[i]["state"]))
+		defs.append(def)
+
+		if def.is_empty():
+			continue
+
+		var cell: Vector2i = _lift_cell(rows[i]["pos"])
+
+		if not grid.has(cell):
+			grid[cell] = []
+
+		(grid[cell] as Array).append(i)
+
+	var bases: Array = []
+	var notes: Array = []
+
+	for i in n:
+		bases.append(_lift_bases(cfg, rows, defs, grid, i))
+
+	var done: Array = []
+	done.resize(n)
+	done.fill(false)
+
+	for i in n:
+		done[i] = (bases[i] as Array).is_empty()
+
+	var progress: bool = true
+
+	while progress:
+		progress = false
+
+		for i in n:
+			if done[i] or not (bases[i] as Array).all(func(b): return done[int(b)]):
+				continue
+
+			_lift_settle(rows, defs, lifts, bases, i, notes)
+			done[i] = true
+			progress = true
+
+	for i in n:
+		if not done[i]:   # a loop of support: the highest result of the bases that are done, else 0
+			_lift_settle(rows, defs, lifts, bases, i, notes, done)
+			done[i] = true
+			notes.append([i, "loop"])
+
+	for i in n:   # a gable higher than a panel beside it: a wall stacked under it to fill a gable end grew (item 7)
+		if str(defs[i].get("piece_kind", "")) != ROOF_GABLE_KIND:
+			continue
+
+		for j in _lift_near(grid, rows[i]["pos"], 2.0):
+			var other: Dictionary = defs[int(j)]
+
+			if str(other.get("piece_kind", "")) == ROOF_PANEL_KIND and Vector2(rows[int(j)]["pos"].x - rows[i]["pos"].x, rows[int(j)]["pos"].z - rows[i]["pos"].z).length() <= 2.0 and float(lifts[i]) > float(lifts[int(j)]) + 0.05:
+				notes.append([i, "gable"])
+				break
+
+	return {"lifts": lifts, "notes": notes, "grid": grid, "defs": defs}
+
+
+static func _lift_cell(pos: Vector3) -> Vector2i:
+	return Vector2i(floori(pos.x / LIFT_CELL_M), floori(pos.z / LIFT_CELL_M))
+
+
+# The row indexes of the index `grid` whose cell lies within `reach` of `pos` across the ground (the rows are then filtered by the caller).
+static func _lift_near(grid: Dictionary, pos: Vector3, reach: float) -> Array:
+	var out: Array = []
+	var span: int = ceili(reach / LIFT_CELL_M)
+	var c: Vector2i = _lift_cell(pos)
+
+	for dx in range(-span, span + 1):
+		for dz in range(-span, span + 1):
+			out.append_array(grid.get(c + Vector2i(dx, dz), []))
+
+	return out
+
+
+# The most `base` row gives a piece standing at `spot`: its own lift, and WALLS_LIFT_M more when it is a growing piece and `spot` is at or above its old top.
+static func _lift_from(rows: Array, defs: Array, lifts: Array, base: int, spot: Vector3) -> float:
+	var extra: float = WALLS_LIFT_M if defs[base].has("height_m_was") and spot.y >= float(rows[base]["pos"].y) + WALLS_OLD_M - 0.05 else 0.0
+	return float(lifts[base]) + extra
+
+
+static func _lift_settle(rows: Array, defs: Array, lifts: Array, bases: Array, i: int, notes: Array, done: Array = []) -> void:
+	var best: float = -1.0
+	var worst: float = INF
+	var counted: int = 0
+
+	for b in bases[i]:
+		if not done.is_empty() and not bool(done[int(b)]):
+			continue
+
+		var got: float = _lift_from(rows, defs, lifts, int(b), rows[i]["pos"])
+		best = maxf(best, got)
+		worst = minf(worst, got)
+		counted += 1
+
+	lifts[i] = maxf(best, 0.0)
+
+	if counted > 1 and best - worst > 0.05:
+		notes.append([i, "gap"])   # it stays on the base that gave its lift and leaves a gap at the lower one
+
+
+# The rows piece `i` rests on, or the highest building piece under it when it snaps to nothing, or none (lift 0).
+static func _lift_bases(cfg: Dictionary, rows: Array, defs: Array, grid: Dictionary, i: int) -> Array:
+	var def: Dictionary = defs[i]
+	var pos: Vector3 = rows[i]["pos"]
+
+	if def.is_empty() or bool(def.get("foundation", false)):
+		return []
+
+	var near: Array = []
+	var candidates: Array = []
+
+	for j in _lift_near(grid, pos, HOLDS_UP_SNAP_M):
+		if int(j) == i:
+			continue
+
+		var flat: float = Vector2(rows[int(j)]["pos"].x - pos.x, rows[int(j)]["pos"].z - pos.z).length()
+
+		if flat > HOLDS_UP_SNAP_M:
+			continue
+
+		var other: Dictionary = defs[int(j)]
+
+		if not (bool(other.get("foundation", false)) or bool(other.get("piece", false))):
+			continue   # the rows a snap reads (server_items.gd _rests_on)
+
+		var on_slab: bool = bool(other.get("foundation", false)) and absf(float(rows[int(j)]["pos"].y) + anchor_top(other) - pos.y) <= 0.06 and holds(other, rows[int(j)], pos)
+
+		if on_slab:
+			return []   # it stands on a foundation's top: nothing above the ground floor moves it
+
+		near.append({"pos": rows[int(j)]["pos"], "state": int(rows[int(j)]["state"]), "yaw": float(rows[int(j)].get("yaw", 0.0)), "i": int(j)})
+
+		if flat <= HOLDS_UP_NEAR_M and not bool(other.get("foundation", false)):
+			candidates.append(near.size() - 1)
+
+	var kit: String = str(def.get("kit", ""))
+	var out: Array = []
+
+	if kit != "" and not candidates.is_empty():
+		var yaw: int = int(round(float(rows[i].get("yaw", 0.0))))
+		var hung: bool = str(def.get("piece_kind", "")) in ["wall", ROOF_GABLE_KIND, PILLAR_KIND]   # a gable, wall or pillar hangs under what is above it
+
+		for mode in [0, 1]:
+			var with_all: Array = snap(cfg, kit, pos, yaw, near, mode)
+
+			if not bool(with_all[2]) or (with_all[0] as Vector3).distance_to(pos) > 0.05:
+				continue
+
+			for k in candidates:
+				var row: Dictionary = near[int(k)]
+
+				if float(row["pos"].y) > pos.y + 0.05 and not hung:
+					continue   # nothing above it holds it up
+
+				var without: Array = snap(cfg, kit, pos, yaw, near.filter(func(r): return r != row), mode)
+				var only: Array = snap(cfg, kit, pos, yaw, [row], mode)
+				var roof_row: bool = _is_roof(defs[int(row["i"])])
+
+				if not bool(without[2]) or (without[0] as Vector3).distance_to(pos) > 0.05 or (not roof_row and bool(only[2]) and (only[0] as Vector3).distance_to(pos) <= 0.05):
+					out.append(int(row["i"]))
+
+			break
+
+	if out.is_empty():
+		var under: int = _lift_under_row(rows, defs, grid, pos, i)
+
+		if under >= 0:
+			out.append(under)
+
+	return out
+
+
+# The highest building piece (not a roof or a gable) under `pos`: its old box holds the spot across the ground and its old top is at most LIFT_UNDER_M under the spot
+# and not over it by more than 0.05 m. -1 for none. `skip` is a row left out (the piece itself).
+static func _lift_under_row(rows: Array, defs: Array, grid: Dictionary, pos: Vector3, skip: int = -1) -> int:
+	var best: int = -1
+	var best_top: float = -INF
+
+	for j in _lift_near(grid, pos, LIFT_CELL_M):
+		var other: Dictionary = defs[int(j)]
+
+		if int(j) == skip or other.is_empty() or not (bool(other.get("foundation", false)) or bool(other.get("piece", false))) or _is_roof(other) or str(other.get("piece_kind", "")) == ROOF_GABLE_KIND:
+			continue
+
+		var box: Array = _box(other, rows[int(j)]["pos"], float(rows[int(j)].get("yaw", 0.0)))
+		var apart: Vector2 = Vector2(pos.x, pos.z) - (box[0] as Vector2)
+		var half: Vector2 = box[1]
+
+		if absf(apart.dot(_side(box, 0))) > half.x or absf(apart.dot(_side(box, 1))) > half.y:
+			continue
+
+		var top: float = float(box[4])
+
+		if top > pos.y + 0.05 or top < pos.y - LIFT_UNDER_M or top <= best_top:
+			continue
+
+		best = int(j)
+		best_top = top
+
+	return best
+
+
+# How far a thing that is not a row (a player, a dropped item, a fire, a rest point) at `spot` rises: the lift of the highest building piece under it (item 8).
+# `built` is wall_lifts' result for the same `rows`.
+static func lift_under(rows: Array, built: Dictionary, spot: Vector3) -> float:
+	var under: int = _lift_under_row(rows, built["defs"], built["grid"], spot)
+	return 0.0 if under < 0 else _lift_from(rows, built["defs"], built["lifts"], under, spot)
+
+
+# Whether stairs row `i` of `rows` (after the update: `cfg` is the live config and the rows are the moved ones) meets another standing piece: a wall, a doorway, a
+# pillar, another stair, a fence, a foundation or a ceiling cell it was not standing on (newWallPlan.md section 7 item 7). Touching only does not meet.
+static func stair_meets(cfg: Dictionary, rows: Array, i: int) -> bool:
+	var mine: Array = _box(structure_of_state(cfg, int(rows[i]["state"])), rows[i]["pos"], float(rows[i].get("yaw", 0.0)))
+
+	for j in rows.size():
+		if j == i:
+			continue
+
+		var other: Dictionary = structure_of_state(cfg, int(rows[j]["state"]))
+
+		if other.is_empty() or not (bool(other.get("foundation", false)) or bool(other.get("piece", false))) or _is_roof(other) or str(other.get("piece_kind", "")) == ROOF_GABLE_KIND:
+			continue
+
+		if Vector2(rows[j]["pos"].x - rows[i]["pos"].x, rows[j]["pos"].z - rows[i]["pos"].z).length() > 6.0:
+			continue
+
+		if _boxes_meet(mine, _box(other, rows[j]["pos"], float(rows[j].get("yaw", 0.0)))):
+			return true
+
+	return false
+
+
 # Roof 65 was 65 degrees up from flat until Dave's 5 Dec 2026 ruling (R-BUILD-ROOF-65: it is the lower slope, 65 from upright), and 25 degrees until
 # his 13 Dec 2026 ruling ("then make it 26.6deg", newWallPlan.md D5): ROOF_65_DEG, the angle whose rise is exactly 1.0 m over the 2 m run. A saved
 # world keeps each piece's middle, so its Roof 65 panels and corners (rows with "slope_was_deg") would hang where the steep shape had them. This gives the
