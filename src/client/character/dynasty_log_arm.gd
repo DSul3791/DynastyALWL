@@ -47,10 +47,10 @@ func _process_modification_with_delta(delta: float) -> void:
 			_ids[bone_name] = s.find_bone(P + str(bone_name))
 
 		if not _ids.values().has(-1):
-			var up: Vector3 = (_rest(s, "Head") - _rest(s, "Hips")).normalized()
-			var right: Vector3 = (_rest(s, "RightArm") - _rest(s, "LeftArm")).normalized()
-			var front: Vector3 = up.cross(right).normalized()
-			_axes = [front.cross(up).normalized(), up, front]
+			var rest_up: Vector3 = (_rest(s, "Head") - _rest(s, "Hips")).normalized()
+			var rest_right: Vector3 = (_rest(s, "RightArm") - _rest(s, "LeftArm")).normalized()
+			var rest_front: Vector3 = rest_up.cross(rest_right).normalized()
+			_axes = [rest_front.cross(rest_up).normalized(), rest_up, rest_front]
 
 	if _ids.values().has(-1) or _axes.is_empty():
 		return
