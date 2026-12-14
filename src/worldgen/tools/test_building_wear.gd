@@ -72,6 +72,16 @@ func _init() -> void:
 		var small: Dictionary = Wear.rule_for(cfg, str(pair[0]) + "_wall_2x1", tiers, structures[str(pair[0]) + "_wall_2x1"])
 		check(str(big.get("tier", "")) == str(pair[1]) and int(big["hp"]) == ceili(float(whole) * 0.5) and int(small["hp"]) == ceili(float(whole) * 0.25), "%s: Wall 2x2 has half its wall's %d hit points, Wall 2x1 a quarter (%d, %d)" % [pair[0], whole, int(big["hp"]), int(small["hp"])])
 
+	# newWallPlan.md PR 2: a Wall 2x4 (height 4.0 m) keeps its tier's hit points whole, a Window 2x2 has half of them, a pillar of any length keeps them whole.
+	for pair in [["thatch", "crude", "thatch_wall"], ["wooden", "refined", "wall_section"], ["fortified", "fortified", "fortified_wall"]]:
+		var whole_hp: int = int(Wear.rule_for(cfg, str(pair[2]), tiers, structures[str(pair[2])])["hp"])
+		var window: Dictionary = Wear.rule_for(cfg, str(pair[0]) + "_window_2x2", tiers, structures[str(pair[0]) + "_window_2x2"])
+		check(float(structures[str(pair[2])]["height_m"]) == 4.0 and str(window.get("tier", "")) == str(pair[1]) and int(window["hp"]) == ceili(float(whole_hp) * 0.5), "%s: the 4.0 m wall keeps its %d hit points and the Window 2x2 has half (%d)" % [pair[0], whole_hp, int(window.get("hp", 0))])
+
+		for length in ["2m", "1m"]:
+			var post: Dictionary = Wear.rule_for(cfg, str(pair[0]) + "_pillar_" + length, tiers, structures[str(pair[0]) + "_pillar_" + length])
+			check(str(post.get("tier", "")) == str(pair[1]) and int(post["hp"]) == int(Wear.rule_for(cfg, str(pair[0]) + "_pillar", tiers, structures[str(pair[0]) + "_pillar"])["hp"]), "%s: a Pillar %s keeps the tier's hit points like the Pillar 4 m" % [pair[0], length])
+
 	var crude: Dictionary = Wear.rule_for(cfg, "thatch_wall", tiers)
 	var week_s: float = float(cfg["tiers"]["week_game_days"]) * Wear.GAME_DAY_S
 	check(int(cfg["tiers"]["week_game_days"]) == 7, "the time base is a game week (Dave 5 Dec 2026)")

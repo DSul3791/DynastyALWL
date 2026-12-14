@@ -28,7 +28,7 @@ func check(ok: bool, what: String) -> void:
 func place(kit: String, at: Vector3, yaw: int = 0) -> int:
 	said.clear()
 	var next: int = items._next_id
-	items.report_position(1, Vector3(at.x, 10.0, at.z + 0.5))
+	items.report_position(1, Vector3(at.x, maxf(10.0, at.y - 3.0), at.z + 0.5))
 	items.place_piece(1, kit, at, yaw, 0)
 	return next if items._items.has(next) else -1
 
@@ -114,7 +114,7 @@ func _init() -> void:
 	items.setup(ItemTableScript.load_default(), dir)
 	items.peer_connected_hello(1, "buildholds001")
 	items.free_build = true
-	var top: float = 10.3 + Rules.WALL_HEIGHT_M
+	var top: float = 10.3 + Rules.anchor_top(items._structures["wall_section"])
 
 	# Ceilings: aimed at a wall top (by the wall, as the aim ray lands) they sit on it; aimed at the floor they lie on the foundation.
 	var a: Array = room(1000.0, "wall_section_kit", "foundation_section_kit")
@@ -160,7 +160,7 @@ func _init() -> void:
 	# A roof panel rising from a wall top: the wall stays while the panel is on it.
 	place("wall_section_kit", Vector3(1080.0, 10.0, 500.0), 0)
 	var lone: int = items._next_id - 1
-	var panel: int = place("thatch_roof_kit", Vector3(1080.0, 12.0, 500.1), 0)
+	var panel: int = place("thatch_roof_kit", Vector3(1080.0, 13.6, 500.1), 0)
 	check(panel > 0 and not take_down(lone) and said.has("Take down what stands on it first."), "a wall under a roof panel stays (%s)" % str(said))
 	check(take_down(panel) and take_down(lone), "the panel comes off, then the wall")
 
@@ -221,13 +221,13 @@ func _init() -> void:
 	# gable up, the gable alone holds the wall, so they come down from the bottom: wall, gable, panel. The north wall at x 2001 is left out of the room.
 	var g: Array = room(2000.0, "wall_section_kit", "foundation_section_kit")
 	check(take_down(int((g[1] as Dictionary)[Vector2i(1, -2)])), "a room's north wall at x 2001 comes down (nothing on it)")
-	var row1: int = place("roof_section_kit", Vector3(1998.1, 12.7, 499.1), 270)
-	var row2: int = place("roof_section_kit", Vector3(2000.1, 14.7, 499.1), 270)
-	check(row1 > 0 and row2 > 0 and absf(float(items._items[row2]["pos"].y) - 15.7) < 0.01, "two roof panel rows rise from the west wall (%s)" % str(items._items[row2]["pos"] if row2 > 0 else said))
-	var hung_gable: int = place("wooden_gable", Vector3(2001.0, 14.9, 498.1), 0)
-	check(hung_gable > 0 and (items._items[hung_gable]["pos"] as Vector3).distance_to(Vector3(2001.0, 14.7, 498.0)) < 0.01 and str(items._items[hung_gable]["struct"]["kind"]) == "wooden_gable", "a gable stands under the second row's side with no wall under it, the one shape (%s)" % str(items._items[hung_gable]["pos"] if hung_gable > 0 else said))
-	var hung_wall: int = place("wooden_wall_2x2", Vector3(2001.1, 12.8, 498.1), 0)
-	check(hung_wall > 0 and (items._items[hung_wall]["pos"] as Vector3).distance_to(Vector3(2001.0, 12.7, 498.0)) < 0.01, "a Wall 2x2 hangs under the gable, its top on the gable's foot (%s)" % str(items._items[hung_wall]["pos"] if hung_wall > 0 else said))
+	var row1: int = place("roof_section_kit", Vector3(1998.1, 14.3, 499.1), 270)
+	var row2: int = place("roof_section_kit", Vector3(2000.1, 16.3, 499.1), 270)
+	check(row1 > 0 and row2 > 0 and absf(float(items._items[row2]["pos"].y) - 17.3) < 0.01, "two roof panel rows rise from the west wall (%s)" % str(items._items[row2]["pos"] if row2 > 0 else said))
+	var hung_gable: int = place("wooden_gable", Vector3(2001.0, 16.5, 498.1), 0)
+	check(hung_gable > 0 and (items._items[hung_gable]["pos"] as Vector3).distance_to(Vector3(2001.0, 16.3, 498.0)) < 0.01 and str(items._items[hung_gable]["struct"]["kind"]) == "wooden_gable", "a gable stands under the second row's side with no wall under it, the one shape (%s)" % str(items._items[hung_gable]["pos"] if hung_gable > 0 else said))
+	var hung_wall: int = place("wooden_wall_2x2", Vector3(2001.1, 14.4, 498.1), 0)
+	check(hung_wall > 0 and (items._items[hung_wall]["pos"] as Vector3).distance_to(Vector3(2001.0, 14.3, 498.0)) < 0.01, "a Wall 2x2 hangs under the gable, its top on the gable's foot (%s)" % str(items._items[hung_wall]["pos"] if hung_wall > 0 else said))
 	check(not take_down(row2) and said.has("Take down what stands on it first."), "the panel that alone holds the gable stays, saying why (%s)" % str(said))
 	check(not take_down(hung_gable) and said.has("Take down what stands on it first."), "the gable that alone holds the wall stays, saying why (%s)" % str(said))
 	check(take_down(hung_wall) and take_down(hung_gable) and take_down(row2), "the hung wall comes down, then the gable, then the panel")
@@ -253,6 +253,20 @@ func _init() -> void:
 	var pile_def: Dictionary = cfg["structures"]["rock_pile"]
 	var out_of_it: bool = back.size() == 3 and not Rules.holds(pile_def, {"pos": items._items[pile]["pos"], "yaw": float(items._items[pile]["struct"]["yaw"])}, Vector3(float(back[0]), float(back[1]), float(back[2])))
 	check(out_of_it and Vector2(float(back[0]) - 5000.9, float(back[2]) - 500.4).length() < 2.5, "saved inside the pile's footprint, the character resumes just outside it (%s)" % str(back))
+
+	# A pillar hangs under a ceiling (newWallPlan.md D12): its top is held by the ceiling cells that have its point, so a ceiling cell that is the only holder
+	# stays while the pillar hangs from it, and one of several can come down (_holds_up, pillars_hang).
+	var hold_room: Array = room(1600.0, "wall_section_kit", "foundation_section_kit")
+	var hold_ceilings: Array = []
+
+	for c in [[-1, -1], [1, -1], [-1, 1], [1, 1]]:
+		hold_ceilings.append(place("floor_section_kit", Vector3(1600.0 + c[0], top, 500.0 + c[1] * 1.9)))
+
+	var hung: int = place("wooden_pillar_2m", Vector3(1600.1, 10.3, 500.1))
+	check(hold_room.size() == 2 and hold_ceilings.all(func(id): return id > 0) and hung > 0 and (items._items[hung]["pos"] as Vector3).is_equal_approx(Vector3(1600.0, top - 2.0, 500.0)), "a Pillar 2 m aimed at the floor under four ceiling cells hangs from their shared corner (%s)" % str(items._items[hung]["pos"] if hung > 0 else said))
+	check([0, 1, 2].all(func(k): return take_down(int(hold_ceilings[k]))), "three of the four cells that hold it come down")
+	check(not take_down(int(hold_ceilings[3])) and said.has("Take down what stands on it first."), "the last cell that holds it stays while it hangs (%s)" % str(said))
+	check(take_down(hung) and take_down(int(hold_ceilings[3])), "the pillar comes down, then the cell")
 
 	# No daylight through a closed room of any tier.
 	var view = load("res://src/client/inventory_view.gd").new()

@@ -2612,6 +2612,9 @@ func _update_blueprint() -> void:
 			var ground_probe: Callable = func(x: float, z: float) -> float: return _terrain_y(x, z, panel_at.y, 14.0)   # the terrain alone, as the server reads it (a 65 panel's low end can hang 10 m up)
 			blueprint_state = "buried" if PlacementRules.roof_panel_buried(_placement, kit, _blueprint_at, _blueprint_yaw, ground_probe) else ""
 
+	if on_base and blueprint_state == "" and str(PlacementRules.structure_of_kit(_placement, kit).get("piece_kind", "")) == PlacementRules.PILLAR_KIND:
+		blueprint_state = "pillar_buried" if PlacementRules.pillar_buried(_placement, kit, _blueprint_at, _terrain_y(_blueprint_at.x, _blueprint_at.z, _blueprint_at.y, 14.0)) else ""   # a hung pillar goes into the ground by half its length at most
+
 	if blueprint_state == "" and not on_base:
 		var ground_at: Vector3 = _blueprint_at
 		var probe: Callable = func(x: float, z: float) -> float: return _terrain_y(x, z, ground_at.y, 6.0)

@@ -13,6 +13,7 @@ const ItemTableScript := preload("res://src/shared/item_table.gd")
 const CoverScript := preload("res://src/shared/cover.gd")
 const DIR := "user://test_shelter_walk"
 const GROUND := 10.0
+const WALL_M := 4.0   # a wall is one storey high (newWallPlan.md D1)
 
 var failures: int = 0
 var index
@@ -40,7 +41,7 @@ func covered(items, at: Vector3) -> bool:
 
 # Places a piece as a player standing beside it (on the ground below it) would.
 func put(items, kit: String, at: Vector3, yaw: int, lift: int = 0) -> void:
-	items.report_position(1, Vector3(at.x + 1.0, GROUND, at.z + 1.0))
+	items.report_position(1, Vector3(at.x + 1.0, maxf(GROUND, at.y - 3.0), at.z + 1.0))   # a 4 m wall puts a top storey out of reach from the ground
 	items.place_piece(1, kit, at, yaw, lift)
 
 
@@ -85,8 +86,8 @@ func _init() -> void:
 
 	# A 45 gable on the two long walls (z -2 and +2), two panels a side rising to the ridge in the middle.
 	for x in [-1.0, 1.0]:
-		put(items, "roof_section_kit", Vector3(100.0 + x, floor_y + 2.4, 100.0 - 1.9), 180, 0)
-		put(items, "roof_section_kit", Vector3(100.0 + x, floor_y + 2.4, 100.0 + 1.9), 0, 0)
+		put(items, "roof_section_kit", Vector3(100.0 + x, floor_y + WALL_M, 100.0 - 1.9), 180, 0)
+		put(items, "roof_section_kit", Vector3(100.0 + x, floor_y + WALL_M, 100.0 + 1.9), 0, 0)
 
 	check(count(items, "roof_section") == 4, "four panels make the gable (%d; %s)" % [count(items, "roof_section"), str(said.slice(-2))])
 	var dry: Array = []
@@ -99,7 +100,7 @@ func _init() -> void:
 					dry.append("%.1f,%.1f,%.1f" % [px, py - floor_y, pz])
 
 	check(dry.is_empty(), "under the gable the whole floor is covered, by the open gable ends too, at the feet and the eye (open at %s)" % str(dry))
-	check(not covered(items, Vector3(100.0, feet, 103.5)) and not covered(items, Vector3(100.0, floor_y + 4.5, 100.0)), "outside the walls, and on top of the roof, it is open")
+	check(not covered(items, Vector3(100.0, feet, 103.5)) and not covered(items, Vector3(100.0, floor_y + WALL_M + 2.1, 100.0)), "outside the walls, and on top of the roof, it is open")
 
 	# Out in the wind and under the roof, the same cold night.
 	items.report_position(1, Vector3(100.0, feet, 110.0))
@@ -112,7 +113,7 @@ func _init() -> void:
 	house(items, 120.0, 100.0)
 
 	for c in [[-1, -1], [1, -1], [-1, 1], [1, 1]]:
-		put(items, "floor_section_kit", Vector3(120.0 + float(c[0]), floor_y + 2.4, 100.0 + float(c[1])), 0)
+		put(items, "floor_section_kit", Vector3(120.0 + float(c[0]), floor_y + WALL_M, 100.0 + float(c[1])), 0)
 
 	check(count(items, "floor_section") == 4, "a ceiling of four cells lies on the walls (%d; %s)" % [count(items, "floor_section"), str(said.slice(-2))])
 	var ceiling_y: float = -1.0
@@ -141,7 +142,7 @@ func _init() -> void:
 		if str(items._items[id].get("struct", {}).get("kind", "")) == "wall_section" and float(items._items[id]["pos"].y) > floor_y + 2.0 and absf(float(items._items[id]["pos"].x) - 120.0) < 3.0:
 			upper.append(id)
 
-	var upper_top: float = float(items._items[upper[0]]["pos"].y) + 2.4 if not upper.is_empty() else ceiling_y + 2.5
+	var upper_top: float = float(items._items[upper[0]]["pos"].y) + WALL_M if not upper.is_empty() else ceiling_y + WALL_M + 0.1
 
 	for x in [-1.0, 1.0]:
 		put(items, "roof_section_kit", Vector3(120.0 + x, upper_top, 100.0 - 1.9), 180, 0)
@@ -203,7 +204,7 @@ func _two_builders(items) -> void:
 	var walls: Array = pieces_at(items, "wall_section", base)
 	check(walls.size() == 2 and walls.all(func(w): return str(items._items[w]["struct"]["owner"]) == "shelterwalk02"), "player 2 builds two walls on player 1's foundation; they are player 2's (%s)" % str(said.slice(-1)))
 	items.report_position(2, base + Vector3(1.0, 0.3, -1.0))
-	items.place_piece(2, "roof_section_kit", Vector3(base.x - 1.0, floor_y + 2.4, base.z - 1.9), 180, 0)
+	items.place_piece(2, "roof_section_kit", Vector3(base.x - 1.0, floor_y + WALL_M, base.z - 1.9), 180, 0)
 	var panels: Array = pieces_at(items, "roof_section", base)
 	check(panels.size() == 1, "and a roof panel on one of them")
 
@@ -317,7 +318,7 @@ func _two_builders(items) -> void:
 	put(items, "wall_section_kit", Vector3(home.x + 1.0, floor_y, home.z - 2.0), 0)
 	var own_wall: Array = pieces_at(items, "wall_section", home).filter(func(w): return str(items._items[w]["struct"]["owner"]) == "shelterwalk01")
 	items.report_position(2, home + Vector3(1.0, 0.3, -3.0))
-	items.place_piece(2, "roof_section_kit", Vector3(home.x + 1.0, floor_y + 2.4, home.z - 2.1), 0, 0)   # rising from the wall top, outward
+	items.place_piece(2, "roof_section_kit", Vector3(home.x + 1.0, floor_y + WALL_M, home.z - 2.1), 0, 0)   # rising from the wall top, outward
 	var eave: Array = pieces_at(items, "roof_section", home + Vector3(0.0, 0.0, -2.0)).filter(func(r): return float(items._items[r]["pos"].z) < home.z - 2.0)
 	var eave2: Array = []
 
@@ -338,7 +339,7 @@ func _two_builders(items) -> void:
 	var south := Vector3(200.0, GROUND, 140.0)
 	put(items, "wood_foundation_kit", south, 0)
 	put(items, "wall_section_kit", Vector3(south.x + 1.0, floor_y, south.z - 2.0), 0)
-	put(items, "roof_section_kit", Vector3(south.x + 1.0, floor_y + 2.4, south.z - 1.9), 180, 0)   # rising north from the wall
+	put(items, "roof_section_kit", Vector3(south.x + 1.0, floor_y + WALL_M, south.z - 1.9), 180, 0)   # rising north from the wall
 	var p1: Array = pieces_at(items, "roof_section", south).filter(func(r): return str(items._items[r]["struct"]["owner"]) == "shelterwalk01")
 	var north := south + Vector3(0.0, 0.0, 4.0)
 	items.report_position(3, north + Vector3(1.0, 0.0, 3.0))
@@ -346,7 +347,7 @@ func _two_builders(items) -> void:
 	items.report_position(3, north + Vector3(1.0, 0.3, -1.0))
 	items.place_piece(3, "wall_section_kit", Vector3(north.x + 1.0, floor_y, north.z - 2.0), 0)   # on the shared edge
 	items.report_position(3, south + Vector3(1.0, 0.3, 1.0))
-	items.place_piece(3, "roof_section_kit", Vector3(south.x + 1.0, floor_y + 2.4, south.z + 1.9), 0, 0)   # rising south from it
+	items.place_piece(3, "roof_section_kit", Vector3(south.x + 1.0, floor_y + WALL_M, south.z + 1.9), 0, 0)   # rising south from it
 	var p3: Array = pieces_at(items, "roof_section", south).filter(func(r): return str(items._items[r]["struct"]["owner"]) == "shelterwalk03")
 	check(p1.size() == 1 and p3.size() == 1 and absf(float(items._items[p1[0]]["pos"].z) - (south.z - 1.0)) < 0.05 and absf(float(items._items[p3[0]]["pos"].z) - (south.z + 1.0)) < 0.05, "two owners' panels meet at a ridge (%s, %s)" % [str(p1.map(func(r): return items._items[r]["pos"])), str(p3.map(func(r): return items._items[r]["pos"]))])
 

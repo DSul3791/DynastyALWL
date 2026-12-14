@@ -2996,6 +2996,14 @@ static func _world_item_row(it: Dictionary, id, kinds: Dictionary, tilt_y: Dicti
 		if it["struct"].has("state_json"):
 			(items[items.size() - 1] as Array).append(str(it["struct"]["state_json"]))   # row 24: a set trap's state (server_traps.saved_state), a fish trap's fished hours or a carcass's (_save_copy)
 
+		if it["struct"].has("paid_cost"):
+			var saved_row: Array = items[items.size() - 1]
+
+			if saved_row.size() < 25:
+				saved_row.append("")   # column 24 is the state's: none here
+
+			saved_row.append(JSON.stringify(it["struct"]["paid_cost"]))   # column 25: what the piece was paid in (paid_cost; newWallPlan.md section 6)
+
 		return
 
 	var at: Vector3 = it["pos"]
@@ -8309,7 +8317,9 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		# materials of its blueprint, and the player is told to build it with the hammer. Never a silent refusal.
 		var bp_number: int = int(_blueprint_of_kit.get(kit_id, 0))
 
-		if bp_number > 0 and _refund_blueprint(peer, inv, _blueprints[bp_number]):
+		var dead_row: Dictionary = _blueprints.get(bp_number, {})   # a piece whose cost changed (newWallPlan.md section 6) gives back its old cost: that is what the kit stood for
+
+		if bp_number > 0 and not dead_row.is_empty() and _refund_blueprint(peer, inv, dead_row.merged({"cost": dead_row.get("cost_was", dead_row.get("cost", []))}, true)):
 			inv.take_from_slot(slot, 1)
 			_say(peer, "That old kit is gone. Its materials are back in your pack: build it with a hammer or a knife (right click for blueprints).")
 			_dirty = true
@@ -8401,6 +8411,10 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 
 	if panel and ground_height.is_valid() and PlacementRules.roof_panel_buried(_structures_cfg, kit_id, spot, yaw_deg, surface):
 		_say(peer, "That end of the roof panel would sink into the ground.")
+		return
+
+	if on_base and ground_height.is_valid() and PlacementRules.pillar_buried(_structures_cfg, kit_id, at, ground):
+		_say(peer, "You cannot place that there: %s." % PlacementRules.reason_text("pillar_buried"))   # a hung pillar's last piece may go half its length into the ground
 		return
 
 	if not on_base and not _structure_of_kit(kit_id).has("needs_running_water") and water_depth_at.is_valid() and PlacementRules.over_water(_structures_cfg, kit_id, spot, deg_to_rad(float(yaw_deg)), func(x, z): return float(water_depth_at.call(Vector3(x, spot.y, z)))):
@@ -11047,6 +11061,12 @@ func _load_world_items() -> void:
 
 				if typeof(saved_kinds) == TYPE_DICTIONARY:
 					entry["struct"]["kinds"] = saved_kinds   # a built piece's materials as they went in (_finish_site); a 9257 row has 23 values
+
+			if row.size() > 25 and str(row[25]) != "":
+				var saved_paid: Variant = JSON.parse_string(str(row[25]))
+
+				if typeof(saved_paid) == TYPE_ARRAY:
+					entry["struct"]["paid_cost"] = (saved_paid as Array).map(func(c): return [str(c[0]), int(c[1])])   # what the piece was paid in (_finish_site); an older row has none
 
 			if row.size() > 12 and _traps != null and _traps.is_kind(str(row[9])):
 				entry["struct"]["owner"] = str(row[11])
@@ -18318,6 +18338,9 @@ func _finish_site(peer: int, id: int) -> void:
 	if not (it["struct"]["site"] as Dictionary).get("kinds", {}).is_empty():
 		it["struct"]["kinds"] = it["struct"]["site"]["kinds"]   # a take-down gives back what was put in (_refund_blueprint)
 
+	if not _structures.get(str(it["struct"]["kind"]), {}).has("bridge"):
+		it["struct"]["paid_cost"] = _paid_cost_of(it)   # and what it cost when it was paid, so a later change of the blueprint's cost is no refund exploit
+
 	it["struct"].erase("site")
 	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
 
@@ -18336,6 +18359,31 @@ func _finish_site(peer: int, id: int) -> void:
 	_water_add(id)
 	_dirty = true
 	save_soon([id])   # a finished building is never lost to a crash
+
+
+# What a finished site was paid in (newWallPlan.md section 6): each need of its blueprint with what went in (the site's `have`, never less than the need: a site
+# started at a higher cost keeps the surplus), the form of the blueprint's "cost". A bridge is costed by its length (_bridges.cost_of) and keeps none.
+func _paid_cost_of(it: Dictionary) -> Array:
+	var site: Dictionary = it["struct"]["site"]
+	var have: Dictionary = site.get("have", {})
+	var out: Array = []
+
+	for need in _bridges.cost_of(_blueprints.get(int(site.get("bp", 0)), {}), it):
+		out.append([str(need[0]), maxi(int(have.get(str(need[0]), 0)), int(need[1]))])
+
+	return out
+
+
+# What taking down built piece `it` of blueprint `row` gives back: a bridge its length's cost; a piece that kept what was paid (`paid_cost`) that; a piece built
+# before the blueprint's cost changed the old cost (`cost_was`), else the cost.
+func _refund_cost(row: Dictionary, it: Dictionary) -> Array:
+	if _structures.get(str(it["struct"]["kind"]), {}).has("bridge"):
+		return _bridges.cost_of(row, it)
+
+	if it["struct"].has("paid_cost"):
+		return it["struct"]["paid_cost"]
+
+	return row.get("cost_was", row["cost"])
 
 
 # Taking a site down gives back everything deposited (100 percent, like any blueprint).
@@ -18477,7 +18525,9 @@ func _holds_up(base: Dictionary, base_id: int) -> bool:
 	var rows: Array = []
 	var near: Array = []
 	var flat: Vector2 = Vector2(base["pos"].x, base["pos"].z)
-	var hangs_from: bool = str(_structures.get(str(base["struct"]["kind"]), {}).get("piece_kind", "")) in [PlacementRules.ROOF_PANEL_KIND, PlacementRules.ROOF_GABLE_KIND]
+	var base_kind: String = str(_structures.get(str(base["struct"]["kind"]), {}).get("piece_kind", ""))
+	var hangs_from: bool = base_kind in [PlacementRules.ROOF_PANEL_KIND, PlacementRules.ROOF_GABLE_KIND]
+	var pillars_hang: bool = base_kind in ["floor", "wall", PlacementRules.PILLAR_KIND]   # a pillar hangs under a ceiling, a wall or a pillar (D12)
 
 	for id in _items:
 		var other: Dictionary = _items[id]
@@ -18500,8 +18550,9 @@ func _holds_up(base: Dictionary, base_id: int) -> bool:
 
 		# Fences stand on a foundation's anchors or the ground: they rest on nothing a take-down of `base` can pull out. An upper storey's wall stands on a
 		# ceiling or a lower wall's top (PlacementRules.storey_tops_at), so it is asked like a ceiling. A gable hangs under a roof panel's side and a wall
-		# under a gable (newWallPlan.md 4 item 11), so a panel or a gable also asks the gables and walls lower than it.
-		var hung: bool = hangs_from and str(odef.get("piece_kind", "")) in ["wall", PlacementRules.ROOF_GABLE_KIND]
+		# under a gable (newWallPlan.md 4 item 11), so a panel or a gable also asks the gables and walls lower than it; a ceiling, a wall or a pillar also asks
+		# the pillars lower than it (they hang under it, D12), so the sole holder of a hung pillar cannot be taken down.
+		var hung: bool = (hangs_from and str(odef.get("piece_kind", "")) in ["wall", PlacementRules.ROOF_GABLE_KIND]) or (pillars_hang and str(odef.get("piece_kind", "")) == PlacementRules.PILLAR_KIND)
 
 		if int(id) != base_id and apart <= HOLDS_UP_NEAR_M and (float(other["pos"].y) > float(base["pos"].y) + 0.05 or hung) and str(odef.get("kit", "")) != "" and not bool(odef.get("foundation", false)) and str(odef.get("piece_kind", "")) != PlacementRules.FENCE_KIND:
 			near.append(row)
@@ -18692,7 +18743,7 @@ func _site_waits_on_base(it: Dictionary) -> bool:
 	var at: Vector2 = Vector2(it["pos"].x, it["pos"].z)
 	var all_rows: Array = []
 	var built_rows: Array = []
-	var hung: bool = str(def.get("piece_kind", "")) in ["wall", PlacementRules.ROOF_GABLE_KIND]   # a gable site may wait for the panel site above it (R-BUILD-BLUEPRINT-ORDER)
+	var hung: bool = str(def.get("piece_kind", "")) in ["wall", PlacementRules.ROOF_GABLE_KIND, PlacementRules.PILLAR_KIND]   # a gable site may wait for the panel site above it, a pillar site for the ceiling site it hangs under (R-BUILD-BLUEPRINT-ORDER)
 
 	for id in _items:
 		var other: Dictionary = _items[id]
@@ -18831,7 +18882,7 @@ func _take_down(peer: int, inv, id: int) -> void:
 	elif _blueprint_of_kit.has(str(def["kit"])):   # a blueprint piece gives its materials back, all of them
 		var bp_row: Dictionary = _blueprints[int(_blueprint_of_kit[str(def["kit"])])]
 
-		if not _refund_blueprint(peer, into, bp_row.merged({"cost": _bridges.cost_of(bp_row, it)}, true), true, it["struct"].get("kinds", {})):   # a bridge gives back what its length cost
+		if not _refund_blueprint(peer, into, bp_row.merged({"cost": _refund_cost(bp_row, it)}, true), true, it["struct"].get("kinds", {})):   # a bridge gives back what its length cost, any other piece what was paid
 			return
 	elif into.add(table.number_of(str(def["kit"])), 1, int(it.get("wear", 0))) > 0:
 		_say(peer, "Make room in your pack first.")

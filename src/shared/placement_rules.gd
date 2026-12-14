@@ -199,6 +199,11 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 					if best.is_empty() or d < float(best[2]) - ANCHOR_TIE_M or (d <= float(best[2]) + ANCHOR_TIE_M and absf(here.y - spot.y) < absf((best[0] as Vector3).y - spot.y)):
 						best = [here, anchor_turn, d]
 
+		if piece_kind == PILLAR_KIND:   # a pillar also hangs under a ceiling, a wall or a pillar, and a ground aim looks up for one (newWallPlan.md, D12)
+			for hang in pillar_hangs(cfg, def, spot, rows):
+				if best.is_empty() or float(hang[2]) < float(best[2]) - ANCHOR_TIE_M or (float(hang[2]) <= float(best[2]) + ANCHOR_TIE_M and absf((hang[0] as Vector3).y - spot.y) < absf((best[0] as Vector3).y - spot.y)):
+					best = hang
+
 		if piece_kind == "floor":   # a ceiling beside a standing ceiling, near a foundation (R-BUILD-CEILING-REACH): when nearer than any foundation cell
 			var hung: Array = ceiling_beside(cfg, spot, rows)
 
@@ -450,6 +455,9 @@ static func world_of(row: Dictionary, local: Vector2) -> Vector2:
 # (piece_kind "floor", 2 x 2 m), from the footprint, as offsets [x, z] from the base's middle (art/BUILDING_TIERS_LOOKS.md: 5 snap points;
 # the buildables plan, batch B1c, Morgan 10 Nov 2026). [] for anything else. Every foundation and ceiling kind gets them, whatever its tier.
 static func pillar_anchors(base: Dictionary) -> Array:
+	if str(base.get("piece_kind", "")) == PILLAR_KIND:
+		return [[0.0, 0.0]]   # another pillar's top (a pillar stacks up on a pillar)
+
 	if base.is_empty() or not (bool(base.get("foundation", false)) or str(base.get("piece_kind", "")) == "floor"):
 		return []
 
@@ -494,11 +502,106 @@ static func span_anchors(anchors: Array, width: float) -> Array:
 
 # How far above its spot a piece stands on `base`: its top_m, else 0.3 for a foundation and CEILING_TOP_M for a ceiling.
 static func anchor_top(base: Dictionary) -> float:
+	if str(base.get("piece_kind", "")) == PILLAR_KIND:
+		return float(base.get("height_m", WALL_HEIGHT_M))   # a pillar stands on the top of another pillar (D12: stacked up)
+
 	return float(base.get("top_m", 0.3 if bool(base.get("foundation", false)) else CEILING_TOP_M))
 
 
 static func _pillar_at(cfg: Dictionary, at: Vector3, rows: Array) -> bool:
 	return _kind_at(cfg, at, rows, PILLAR_KIND)
+
+
+# Where a pillar of row `def` may hang (Dave 13 Dec 2026, D12: "pillars ... should be able to attach under things like ceilings and walls so you can build
+# them down to the ground. if you place one on the ground and there is a snap point above it it should find the snap point and snap under it"): its top
+# on a pillar point at the underside of a ceiling cell, at the bottom of a wall (its two ends; the underside must be free: nothing under it) or at the
+# bottom of another pillar (stacked down). Only points within ANCHOR_REACH_M of `spot` across the ground, from PILLAR_BELOW_M under the cursor's height
+# to PILLAR_LOOK_UP_M over it (a ground aim finds the first floor above, never the one over it). A point that holds a pillar is left out.
+# Returns [[foot, turn, ground distance], ...]; the nearest across the ground wins and, within ANCHOR_TIE_M, the foot nearest the cursor's height (snap).
+const PILLAR_LOOK_UP_M := 6.0   # how far over the cursor a ground pillar looks for a point to hang under
+const PILLAR_BELOW_M := 0.3     # and how far under it (a pillar aimed at a ceiling's underside)
+
+
+static func pillar_hangs(cfg: Dictionary, def: Dictionary, spot: Vector3, rows: Array) -> Array:
+	var out: Array = []
+	var tall: float = float(def.get("height_m", WALL_HEIGHT_M))
+
+	for row in rows:
+		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+		var kind: String = str(base.get("piece_kind", ""))
+		var points: Array = []
+
+		if kind == "floor" and not bool(base.get("foundation", false)):
+			points = pillar_anchors(base)
+		elif kind == "wall":
+			points = [[-float(base.get("footprint_x", 2.0)) * 0.5, 0.0], [float(base.get("footprint_x", 2.0)) * 0.5, 0.0]]
+		elif kind == PILLAR_KIND:
+			points = [[0.0, 0.0]]
+
+		var hold_y: float = float(row["pos"].y)
+
+		if points.is_empty() or hold_y < spot.y - PILLAR_BELOW_M or hold_y > spot.y + PILLAR_LOOK_UP_M or Vector2(row["pos"].x - spot.x, row["pos"].z - spot.z).length() > HANG_NEAR_M:
+			continue
+
+		var local: Vector2 = local_of(row, spot)
+
+		for point in points:
+			var d: float = local.distance_to(Vector2(float(point[0]), float(point[1])))
+
+			if d >= ANCHOR_REACH_M:
+				continue
+
+			var flat: Vector2 = world_of(row, Vector2(float(point[0]), float(point[1])))
+			var top: Vector3 = Vector3(flat.x, hold_y, flat.y)
+			var foot: Vector3 = Vector3(flat.x, hold_y - tall, flat.y)
+			var probe: Vector2 = flat.move_toward(Vector2(row["pos"].x, row["pos"].z), 0.1) if kind == "wall" else flat   # a wall's end lies on the edge of the wall under it: look just inside it
+
+			if _pillar_hangs_at(cfg, top, rows) or _pillar_at(cfg, foot, rows) or _filled_at(cfg, Vector3(probe.x, hold_y - 0.1, probe.y), rows):
+				continue
+
+			out.append([foot, posmod(int(round(float(row.get("yaw", 0.0)))), 360), d])
+
+	return out
+
+
+# Whether a pillar already hangs its top at `top` (a pillar row whose top is there across the ground and in height).
+static func _pillar_hangs_at(cfg: Dictionary, top: Vector3, rows: Array) -> bool:
+	for row in rows:
+		var other: Dictionary = structure_of_state(cfg, int(row["state"]))
+
+		if str(other.get("piece_kind", "")) == PILLAR_KIND and Vector2(row["pos"].x - top.x, row["pos"].z - top.z).length() < ANCHOR_TAKEN_M and absf(float(row["pos"].y) + float(other.get("height_m", WALL_HEIGHT_M)) - top.y) < 0.05:
+			return true
+
+	return false
+
+
+# Whether a standing building piece (a foundation or a piece that is not a roof) fills the point `p`: inside its box across the ground and between its foot and top.
+static func _filled_at(cfg: Dictionary, p: Vector3, rows: Array) -> bool:
+	for row in rows:
+		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+
+		if not (bool(base.get("foundation", false)) or bool(base.get("piece", false))) or _is_roof(base) or str(base.get("piece_kind", "")) == ROOF_GABLE_KIND:
+			continue
+
+		var box: Array = _box(base, row["pos"], float(row.get("yaw", 0.0)))
+
+		if p.y <= float(box[3]) + 0.001 or p.y >= float(box[4]) - 0.001:
+			continue
+
+		var apart: Vector2 = Vector2(p.x, p.z) - (box[0] as Vector2)
+		var half: Vector2 = box[1]
+
+		if absf(apart.dot(_side(box, 0))) < half.x - 0.01 and absf(apart.dot(_side(box, 1))) < half.y - 0.01:
+			return true
+
+	return false
+
+
+# True when more than half of pillar `kit_id` standing with its foot at `spot` would be under the ground whose height there is `ground` (newWallPlan.md,
+# Pillars item 5: the last pillar of a stack down may go into the ground as far as half its length, as a fence post: the player uses a shorter pillar).
+static func pillar_buried(cfg: Dictionary, kit_id: String, spot: Vector3, ground: float) -> bool:
+	var def: Dictionary = structure_of_kit(cfg, kit_id)
+	return str(def.get("piece_kind", "")) == PILLAR_KIND and not is_nan(ground) and ground - spot.y > float(def.get("height_m", WALL_HEIGHT_M)) * 0.5 + OVERLAP_SLACK_M
 
 
 # Whether a piece of `piece_kind` (row `def`, standing at `at`) already stands on that point (point_of within ANCHOR_TAKEN_M): one pillar to a point,
@@ -1512,7 +1615,8 @@ static func support_top(cfg: Dictionary, spot: Vector3, rows: Array, floors: boo
 
 # Stairs on a foundation or a ceiling (structures.json "floor_grid", QA #129: stairs did not snap): turned square with the floor under them (the
 # player's turn to the nearest quarter of the floor's), their middle on the floor's FLOOR_GRID_M grid and kept inside its edge, so a flight lines
-# up with the walls and sits flush against a side. [spot, yaw, true], or [] when no floor at height `top` holds the spot.
+# up with the walls and sits flush against a side. A flight longer than the floor (the 4 m stair on a 2 m ceiling cell) puts its middle on the edge of
+# the cell nearer the cursor along its length, never sideways. [spot, yaw, true], or [] when no floor at height `top` holds the spot.
 const FLOOR_GRID_M := 0.5
 
 static func floor_grid_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: int, rows: Array, top: float) -> Array:
@@ -1531,7 +1635,20 @@ static func floor_grid_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw
 
 		var room: Vector2 = Vector2(maxf(float(base.get("footprint_x", 4.0)) * 0.5 - half.x, 0.0), maxf(float(base.get("footprint_z", 4.0)) * 0.5 - half.y, 0.0))
 		var local: Vector2 = local_of(row, spot)
+		var cursor: Vector2 = local
 		local = Vector2(clampf(round(local.x / FLOOR_GRID_M) * FLOOR_GRID_M, -room.x, room.x), clampf(round(local.y / FLOOR_GRID_M) * FLOOR_GRID_M, -room.y, room.y))
+		var run_x: bool = quarter % 2 == 1   # the flight's length runs along the floor's own x
+		var run_half: float = half.x if run_x else half.y
+		var cell_half: float = float(base.get("footprint_x" if run_x else "footprint_z", 4.0)) * 0.5
+
+		if run_half > cell_half + 0.001:   # longer than the cell (a 4 m stair on a 2 m ceiling cell, newWallPlan.md 10 item 5): its middle on the cell edge nearer the cursor, so it covers two whole cells
+			var edge: float = cell_half if (cursor.x if run_x else cursor.y) >= 0.0 else -cell_half
+
+			if run_x:
+				local.x = edge
+			else:
+				local.y = edge
+
 		var flat: Vector2 = world_of(row, local)
 		return [Vector3(flat.x, top, flat.y), posmod(int(round(base_yaw)) + quarter * 90, 360), true]
 
@@ -1899,6 +2016,8 @@ static func reason_text(state: String, opening: String = "") -> String:   # open
 			return "a roof corner goes where two wall tops (or ceiling edges, or panel ends) meet at a corner: aim at that corner"
 		"buried":
 			return "that end would sink into the ground"
+		"pillar_buried":
+			return "more than half of that pillar would sink into the ground: use a shorter one"
 		"wheel_dry":
 			return "the wheel needs running water under all of it"
 		"wheel_river":

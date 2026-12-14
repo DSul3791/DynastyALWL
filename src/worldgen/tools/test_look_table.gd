@@ -23,7 +23,7 @@ const B1A := {"log_foundation": 600, "thatch_window": 400, "log_doorway": 800, "
 const FENCES := ["thatch_fence", "thatch_gate", "thatch_gate_open", "wood_fence", "wood_gate", "wood_gate_open", "log_fence", "log_gate", "log_gate_open",
 	"stone_fence", "stone_gate", "stone_gate_open", "brick_fence", "brick_gate", "brick_gate_open", "iron_fence", "iron_gate", "iron_gate_open",
 	"engineered_fence", "engineered_gate", "engineered_gate_open", "fortified_fence"]   # GOALS-REPAIR A-40: the brick fence and gate builders
-const B1B_B6 := {"log_stairs": 350,
+const B1B_B6 := {"log_stairs": 520,
 	"log_palisade": 900, "log_palisade_gate": 900, "log_palisade_gate_open": 900,
 	"wooden_barrel": 500, "stone_well": 550, "primitive_well": 700, "advanced_well": 700, "iron_deep_well_pump": 500, "stone_torch_pillar": 450, "wooden_lamp_post": 450, "iron_lamp_post": 450,
 	"stone_lamp_post": 450}
@@ -44,6 +44,11 @@ const DOOR_FRAMES := {"thatch_double_doorway": 400, "thatch_arched_doorway": 700
 # Wall 2x2 and Wall 2x1 (Dave 13 Dec 2026, newWallPlan.md): the built look is the tier wall's look cut to 2 m or 1 m, so the log ones get log_wall's cap
 # (1500; Lane B measured 396). The model files draw fewer (196 and 122 triangles, tools/cut_wall_models.py).
 const WALL_FILLERS := {"log_wall_2x2": 1500, "log_wall_2x1": 1500}
+# Walls, doorways and windows, Pillar 4 m and Stairs at 4.0 m (newWallPlan.md PR 2, 14 Dec 2026): a wall look with "tall" adds the one box of the band from
+# 2.4 to 4.0 m (12 triangles) to its old cap; a stair has 16 steps of 0.25 m (a tread and a riser each, 24 triangles a step) where it had 10, so 420; the log
+# stairs' steps are a log and a split face each, with two log stringers, so 520.
+const TALL_BAND_TRIANGLES := 12
+const STAIRS_4M := {"stairs": 420, "stone_stairs": 420, "brick_stairs": 420, "engineered_stairs": 420, "fortified_stairs": 420}
 const DOOR_SINGLE := 800
 const DOOR_DOUBLE := 1600
 
@@ -75,7 +80,8 @@ func _cap(look: String) -> int:
 	if ("_door" in look) and not ("doorway" in look):      # a door (shut or open): one leaf, or two for a double
 		return DOOR_DOUBLE if "double" in look else DOOR_SINGLE
 
-	return int(BIG.get(look, B1A.get(look, B1B_B6.get(look, FORTIFIED.get(look, DOOR_FRAMES.get(look, WALL_FILLERS.get(look, NEAR_TRIANGLES)))))))
+	var base: int = int(BIG.get(look, B1A.get(look, B1B_B6.get(look, FORTIFIED.get(look, DOOR_FRAMES.get(look, WALL_FILLERS.get(look, STAIRS_4M.get(look, NEAR_TRIANGLES))))))))
+	return base + (TALL_BAND_TRIANGLES if (LookTable.LOOKS[look] as Dictionary).has("tall") else 0)
 
 
 func _init() -> void:

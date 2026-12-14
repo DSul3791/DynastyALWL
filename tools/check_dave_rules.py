@@ -35,7 +35,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-SEA-LOG-RAFT": ["test_rafts"],
     "R-SEA-OUTRIGGED-CANOE": ["test_canoe"],
     "R-BUILD-ROOF-65": ["test_roof_panels"],
-    "R-BUILD-WALL-SIZES": ["test_roof_panels", "test_placement_rules", "test_build_holds", "test_blueprints"],
+    "R-BUILD-WALL-SIZES": ["test_roof_panels", "test_placement_rules", "test_build_holds", "test_blueprints", "test_paid_cost", "test_building_wear"],
     "R-BUILD-ROOF-INSIDE-CORNER": ["test_roof_panels"],
     "R-BUILD-WALL-COSTS": ["test_blueprints"],
     "R-BUILD-TIER-WEAR": ["test_building_wear"],
@@ -673,13 +673,33 @@ def wall_sizes():
             row, base, plan = st.get(f"{pre}_wall_{label}", {}), st[wall], bp.get(f"{pre}_wall_{label}", {})
             if not row or float(row.get("height_m", 0)) != height or any(row.get(k) != base.get(k) for k in ("footprint_x", "footprint_z", "piece", "piece_kind", "variant_group", "blocks_walk", "material")):
                 bad.append(f"{pre}_wall_{label} row")
-            want = [[n, max(1, -(-int(c) * share[0] // share[1]))] for n, c in bp[wall]["cost"]]
+            want = [[n, max(1, -(-int(c) * share[0] // share[1]))] for n, c in bp[wall].get("cost_was", bp[wall]["cost"])]   # a share of the OLD wall (the 4 m wall costs 5/3 of it)
             if plan.get("cost") != want or plan.get("hammer") != bp[wall].get("hammer", 1) or plan.get("known") != bp[wall].get("known", True):
                 bad.append(f"{pre}_wall_{label} blueprint (want {want})")
     check("R-BUILD-WALL-SIZES", not bad, f"every tier has a Wall 2x2 (2.0 m) and a Wall 2x1 (1.0 m) like its wall, at 5/6 and 5/12 of its cost (wrong: {bad})")
     gables = {k: v for k, v in st.items() if isinstance(v, dict) and v.get("piece_kind") == "roof_gable"}
     wrong = [k for k, v in gables.items() if "slope_twin" in v or float(v.get("height_m", 0)) != (1.0 if "_65" in k else 2.0) * (2 if k.endswith("_2") else 1)]
     check("R-BUILD-WALL-SIZES", len(gables) == 28 and not wrong, f"one gable for each slope, no second shape offered, 2.0 m (Gable 45) and 1.0 m (Gable 65) tall (wrong: {wrong})")
+    # PR 2 (newWallPlan.md section 8 item 2): every wall, doorway, window, pillar and stairs is one storey (4.0 m) and costs 5/3 of what it did (rounded up), the old
+    # cost kept as cost_was; each tier has a Window 2x2 and a Pillar 2 m and 1 m at 5/6 and 5/12 of the old Window and Pillar.
+    grown = [k for k, v in st.items() if isinstance(v, dict) and "height_m_was" in v]
+    plans = {b["structure"]: (k, b) for k, b in bp.items() if isinstance(b, dict) and "structure" in b}
+    slow = [k for k in grown if float(st[k].get("height_m", 0)) != 4.0 or k not in plans or plans[k][1].get("cost") != [[n, -(-int(c) * 5 // 3)] for n, c in plans[k][1].get("cost_was", [])]]
+    check("R-BUILD-WALL-SIZES", len(grown) == 55 and not slow, f"the 55 walls, doorways, windows, pillars and stairs are 4.0 m tall and cost 5/3 of their old cost (wrong: {slow})")
+    stairs = [k for k in grown if "stairs" in k]
+    check("R-BUILD-WALL-SIZES", len(stairs) == 6 and all(float(st[k].get("footprint_z", 0)) == 4.0 for k in stairs), "the six stairs are 4.0 m long and 4.0 m up")
+    small = []
+    tiers = {"thatch": "Crude", "log": "Rustic", "wooden": "Refined", "stone": "Sturdy", "brick": "Superior", "engineered": "Engineered", "fortified": "Fortified"}
+    windows = {"thatch": "thatch_window", "log": "log_window", "wooden": "window_section", "stone": "stone_window", "brick": "brick_window", "engineered": "engineered_window", "fortified": "fortified_window"}
+    for pre, tier in tiers.items():
+        whole = bp.get(windows[pre], {})
+        for key, name, height, share in ((f"{pre}_window_2x2", "Window 2x2", 2.0, (5, 6)), (f"{pre}_pillar_2m", "Pillar 2 m", 2.0, (5, 6)), (f"{pre}_pillar_1m", "Pillar 1 m", 1.0, (5, 12))):
+            parent = bp.get(windows[pre] if "window" in key else f"{pre}_pillar", {})
+            want = [[n, -(-int(c) * share[0] // share[1])] for n, c in parent.get("cost_was", [])]
+            row = bp.get(key, {})
+            if not row or row.get("name") != f"{tier} - {name}" or row.get("cost") != want or float(st.get(key, {}).get("height_m", 0)) != height or row.get("hammer") != parent.get("hammer", 1):
+                small.append(key)
+    check("R-BUILD-WALL-SIZES", not small, f"every tier has a Window 2x2, a Pillar 2 m and a Pillar 1 m at 5/6, 5/6 and 5/12 of the old Window and Pillar (wrong: {small})")
 
 
 def drink_fresh():
@@ -1080,11 +1100,11 @@ def wall_costs():
     bps = data("data/items/blueprints.json")["blueprints"]
     want = {"bronze_nails": 48, "lumber": 2, "hardwood_board": 10}
     for kind, mult in (("wall_section", 1), ("doorway_section", 1), ("wood_arched_doorway", 1), ("double_doorway", 2), ("wood_double_arched_doorway", 2)):
-        got = {str(c[0]): int(c[1]) for c in bps.get(kind, {}).get("cost", [])}
+        got = {str(c[0]): int(c[1]) for c in bps.get(kind, {}).get("cost_was", bps.get(kind, {}).get("cost", []))}   # the 4 m wall (newWallPlan.md) costs 5/3 of this: cost_was keeps it
         check("R-BUILD-WALL-COSTS", got == {k: v * mult for k, v in want.items()}, f"{kind} costs {mult}x the Refined wall (48 Bronze nails or better, 2 Planks, 10 Hardwood boards): {got}")
     rustic = {"copper_nails": 42, "lumber": 12}
     for kind, mult in (("log_wall", 1), ("log_doorway", 1), ("log_arched_doorway", 1), ("log_double_doorway", 2), ("log_double_arched_doorway", 2)):
-        got = {str(c[0]): int(c[1]) for c in bps.get(kind, {}).get("cost", [])}
+        got = {str(c[0]): int(c[1]) for c in bps.get(kind, {}).get("cost_was", bps.get(kind, {}).get("cost", []))}
         check("R-BUILD-WALL-COSTS", got == {k: v * mult for k, v in rustic.items()}, f"{kind} costs {mult}x the Rustic wall (42 Copper nails or better, 12 Planks): {got}")
 
 

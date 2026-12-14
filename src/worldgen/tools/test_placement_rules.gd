@@ -199,7 +199,7 @@ func _init() -> void:
 	check(not bool(too_far[2]), "past 3 ceilings from the foundation it does not (%s)" % str(too_far))
 	# Stairs on a foundation turn square with it and sit on its half-metre grid, inside its edge (QA #129).
 	var stair: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(51.83, 10.3, 51.6), 97, [{"pos": Vector3(50.0, 10.0, 50.0), "state": 25, "yaw": 0.0}])
-	check(bool(stair[2]) and int(stair[1]) == 90 and stair[0].is_equal_approx(Vector3(50.8, 10.3, 51.5)), "stairs on a foundation snap square and flush inside its edge (%s)" % str(stair))
+	check(bool(stair[2]) and int(stair[1]) == 90 and stair[0].is_equal_approx(Vector3(50.0, 10.3, 51.5)), "stairs on a foundation snap square and flush inside its edge (%s)" % str(stair))
 	items.report_position(1, Vector3(200.0, 10.0, 200.0))
 	var walls_before: int = items.world_item_count()
 
@@ -533,6 +533,8 @@ func _init() -> void:
 	items.action(2, Net.ACT_LITTER, 0, 0, 0, Vector3(490.0, 10.0, 450.0))
 	check(items.inventory_of(2).count_of(items.table.number_of("stick")) == sticks_had + 1, "a branch far away gives nothing")
 	_pillar_checks(cfg)
+	_pillar_hang_checks(cfg)
+	_stair_cell_checks(cfg)
 	_fence_checks(cfg)
 	_railing_checks(cfg)
 	_wall_top_checks(cfg)
@@ -639,6 +641,54 @@ func _pillar_checks(cfg: Dictionary) -> void:
 	check(bool(wall[2]) and wall[0].is_equal_approx(Vector3(99.0, 10.0 + top, 98.0)) or bool(wall[2]) and wall[0].is_equal_approx(Vector3(101.0, 10.0 + top, 98.0)), "a wall still snaps to the foundation's edge anchor, never to a ceiling (%s)" % str(wall))
 
 
+# Pillars hang (newWallPlan.md D12, Dave 13 Dec 2026: "if you place one on the ground and there is a snap point above it it should find the snap point and snap
+# under it"): a Pillar 2 m or 1 m aimed on the ground under a ceiling cell snaps up under its corner, one aimed under a wall's end hangs from it unless
+# something already fills the underside, a pillar stacks up on another pillar's top and down under its foot, and a pillar with more than half its length
+# in the ground is refused (the same pillar_buried the server asks).
+func _pillar_hang_checks(cfg: Dictionary) -> void:
+	var ceiling: int = int(cfg["structures"]["floor_section"]["state"])
+	var wall: int = int(cfg["structures"]["wall_section"]["state"])
+	var pillar_2m: int = int(cfg["structures"]["wooden_pillar_2m"]["state"])
+	var roof: Array = [{"pos": Vector3(200.0, 14.3, 200.0), "state": ceiling, "yaw": 0.0}]
+	var under: Array = Rules.snap(cfg, "wooden_pillar_2m", Vector3(200.8, 10.1, 200.9), 0, roof)
+	check(bool(under[2]) and (under[0] as Vector3).is_equal_approx(Vector3(201.0, 12.3, 201.0)), "a Pillar 2 m aimed on the ground under a ceiling snaps up under its corner (%s)" % str(under))
+	var short: Array = Rules.snap(cfg, "wooden_pillar_1m", Vector3(200.8, 10.1, 200.9), 0, roof)
+	check(bool(short[2]) and (short[0] as Vector3).is_equal_approx(Vector3(201.0, 13.3, 201.0)), "a Pillar 1 m aimed the same way hangs 1 m under it (%s)" % str(short))
+	var far: Array = Rules.snap(cfg, "wooden_pillar_2m", Vector3(204.5, 10.1, 204.5), 0, roof)
+	check(not bool(far[2]), "a ground aim across the ground from the ceiling's corner finds no point (%s)" % str(far))
+	var hung_wall: Array = [{"pos": Vector3(300.0, 12.3, 300.0), "state": wall, "yaw": 0.0}]
+	var by_wall: Array = Rules.snap(cfg, "wooden_pillar_1m", Vector3(301.1, 11.0, 300.1), 0, hung_wall)
+	check(bool(by_wall[2]) and (by_wall[0] as Vector3).is_equal_approx(Vector3(301.0, 11.3, 300.0)), "a Pillar 1 m hangs from the end of a wall's underside (%s)" % str(by_wall))
+	var lower: Array = [{"pos": Vector3(400.0, 10.3, 400.0), "state": wall, "yaw": 0.0}, {"pos": Vector3(400.0, 14.3, 400.0), "state": wall, "yaw": 0.0}]
+	var def_1m: Dictionary = Rules.structure_of_kit(cfg, "wooden_pillar_1m")
+	check(Rules.pillar_hangs(cfg, def_1m, Vector3(401.1, 13.5, 400.1), lower).is_empty(), "no pillar hangs under a wall that stands on another wall: the underside is filled")
+	var stack: Array = [{"pos": Vector3(500.0, 10.3, 500.0), "state": pillar_2m, "yaw": 0.0}]
+	var up: Array = Rules.snap(cfg, "wooden_pillar_1m", Vector3(500.1, 12.4, 500.1), 0, stack)
+	check(bool(up[2]) and (up[0] as Vector3).is_equal_approx(Vector3(500.0, 12.3, 500.0)), "a pillar stacks up on another pillar's top (%s)" % str(up))
+	var down_rows: Array = [{"pos": Vector3(600.0, 14.3, 600.0), "state": pillar_2m, "yaw": 0.0}]
+	var down: Array = Rules.snap(cfg, "wooden_pillar_2m", Vector3(600.1, 10.1, 600.1), 0, down_rows)
+	check(bool(down[2]) and (down[0] as Vector3).is_equal_approx(Vector3(600.0, 12.3, 600.0)), "a pillar hangs down under another pillar's foot, a stack down to the ground (%s)" % str(down))
+	check(Rules.blocked(cfg, "wooden_pillar_2m", down[0], down_rows) == "", "and its ghost is free there")
+	check(not Rules.pillar_buried(cfg, "wooden_pillar_2m", Vector3(0.0, 9.1, 0.0), 10.0) and Rules.pillar_buried(cfg, "wooden_pillar_2m", Vector3(0.0, 8.5, 0.0), 10.0), "a Pillar 2 m may stand 0.9 m in the ground, not 1.5 m")
+	check(not Rules.pillar_buried(cfg, "wooden_pillar_1m", Vector3(0.0, 9.6, 0.0), 10.0) and Rules.pillar_buried(cfg, "wooden_pillar_1m", Vector3(0.0, 9.3, 0.0), 10.0), "a Pillar 1 m may stand 0.4 m in the ground, not 0.7 m (half its length)")
+	check(not Rules.pillar_buried(cfg, "wall_section_kit", Vector3(0.0, 5.0, 0.0), 10.0) and Rules.reason_text("pillar_buried") != "", "only a pillar can be buried, and the ghost says why in words")
+
+
+# Stairs 4 m long (newWallPlan.md section 10 item 5): on a 4 x 4 m foundation the flight lies along the cell, on a 2 m ceiling cell its middle goes on the
+# cell edge nearer the cursor along its run, so it covers two whole cells and its foot is on the next one; across the run it keeps the half-metre grid.
+func _stair_cell_checks(cfg: Dictionary) -> void:
+	var slab: Array = [{"pos": Vector3(50.0, 10.0, 50.0), "state": int(cfg["structures"]["foundation_section"]["state"]), "yaw": 0.0}]
+	var on_slab: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(51.2, 10.3, 51.6), 0, slab)
+	check(bool(on_slab[2]) and int(on_slab[1]) == 0 and (on_slab[0] as Vector3).is_equal_approx(Vector3(51.0, 10.3, 50.0)), "a 4 m flight on a 4 m foundation lies along it, on its middle line (%s)" % str(on_slab))
+	var cell: Array = [{"pos": Vector3(200.0, 14.3, 200.0), "state": int(cfg["structures"]["floor_section"]["state"]), "yaw": 0.0}]
+	var south: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(200.2, 14.42, 200.7), 0, cell)
+	check(bool(south[2]) and int(south[1]) == 0 and (south[0] as Vector3).is_equal_approx(Vector3(200.0, 14.42, 201.0)), "on a 2 m ceiling cell the 4 m flight's middle goes on the cell edge the cursor is nearer (%s)" % str(south))
+	var north: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(200.2, 14.42, 199.3), 0, cell)
+	check(bool(north[2]) and (north[0] as Vector3).is_equal_approx(Vector3(200.0, 14.42, 199.0)), "and on the other edge when the cursor is nearer that one (%s)" % str(north))
+	var along_x: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(200.7, 14.42, 200.2), 90, cell)
+	check(bool(along_x[2]) and int(along_x[1]) == 90 and (along_x[0] as Vector3).is_equal_approx(Vector3(201.0, 14.42, 200.0)), "turned a quarter, the run is along x and the edge is on x (%s)" % str(along_x))
+
+
 # A wall top (Dave 10 Nov 2026: the Fortified battlement sits on top of a wall): it goes on the top of the nearest wall of any tier, turned as the
 # wall; one to a wall; with no wall near it is an ordinary piece on the grid. A test row stands in until Jamie's fortified_wall_top row is on main.
 func _wall_top_checks(cfg: Dictionary) -> void:
@@ -652,12 +702,12 @@ func _wall_top_checks(cfg: Dictionary) -> void:
 
 	for kind in walls:
 		var row: Array = [{"pos": Vector3(300.0, 10.3, 300.0), "state": int(cfg["structures"][kind]["state"]), "yaw": 90.0}]
-		var crown: Array = Rules.snap(with, "test_wall_top_kit", Vector3(300.5, 12.6, 300.1), 0, row)
 		var high: float = float(cfg["structures"][kind].get("height_m", Rules.WALL_HEIGHT_M))
+		var crown: Array = Rules.snap(with, "test_wall_top_kit", Vector3(300.5, 10.2 + high, 300.1), 0, row)
 		check(bool(crown[2]) and crown[0].is_equal_approx(Vector3(300.0, 10.3 + high, 300.0)) and int(crown[1]) == 90, "a wall top sits on a %s's top, turned as the wall (%s)" % [kind, str(crown)])
 
 	var wall_row: Dictionary = {"pos": Vector3(300.0, 10.3, 300.0), "state": int(cfg["structures"]["stone_wall"]["state"]), "yaw": 0.0}
-	var on_wall: Array = Rules.snap(with, "test_wall_top_kit", Vector3(300.2, 12.7, 300.0), 0, [wall_row])
+	var on_wall: Array = Rules.snap(with, "test_wall_top_kit", Vector3(300.2, 14.3, 300.0), 0, [wall_row])
 	check(Rules.blocked(with, "test_wall_top_kit", on_wall[0], [wall_row]) == "", "a bare wall takes a wall top")
 	check(Rules.blocked(with, "test_wall_top_kit", on_wall[0], [wall_row, {"pos": on_wall[0], "state": 9902, "yaw": 0.0}]) == "close", "one wall top to a wall")
 	var away: Array = Rules.snap(with, "test_wall_top_kit", Vector3(310.3, 10.0, 310.2), 0, [wall_row])
@@ -731,7 +781,7 @@ func _first_foundation_checks(cfg: Dictionary, items) -> void:
 	# A roof panel on that building's wall top rises across the wall, at the wall's turn (not the camera's quarter turns).
 	var walls: Array = base + [{"pos": wall[0], "state": 22, "yaw": float(wall[1])}]
 	var across: Vector2 = Vector2(sin(turn), cos(turn))   # the wall's across, as roof_connections reads it
-	var top: Vector3 = Vector3(wall[0].x, wall[0].y + Rules.WALL_HEIGHT_M, wall[0].z)
+	var top: Vector3 = Vector3(wall[0].x, wall[0].y + Rules.anchor_top(cfg["structures"]["wall_section"]), wall[0].z)
 	var aim: Vector3 = top + Vector3(across.x, 0.5, across.y) * 1.0
 	var panel: Array = Rules.snap(cfg, "thatch_roof_kit", aim, 200, walls)
 	check(bool(panel[2]) and int(panel[1]) == 210, "facing within 45 degrees of the wall's across, a panel rests on it at the wall's turn (%s)" % str(panel))
@@ -742,7 +792,7 @@ func _first_foundation_checks(cfg: Dictionary, items) -> void:
 	var pivot: Vector3 = Vector3(300.0, 10.3, 300.0)
 	var square_rows: Array = [{"pos": pivot, "state": wall_state, "yaw": 0.0}, {"pos": pivot + Vector3(-1.0, 0.0, 1.0), "state": wall_state, "yaw": 90.0}]
 	var turned_rows: Array = square_rows.map(func(r): return {"pos": pivot + ((r["pos"] as Vector3) - pivot).rotated(Vector3.UP, turn), "state": wall_state, "yaw": float(r["yaw"]) + yaw})
-	var cursor: Vector3 = Vector3(300.2, 13.0, 300.8)
+	var cursor: Vector3 = Vector3(300.2, 14.6, 300.8)
 	var square_hip: Array = Rules.roof_hip_pick(cfg, hip_def, cursor, 0, square_rows)
 	var turned_hip: Array = Rules.roof_hip_pick(cfg, hip_def, pivot + (cursor - pivot).rotated(Vector3.UP, turn), 0, turned_rows)
 	var want_mid: Vector3 = Vector3.ZERO if square_hip.is_empty() else pivot + ((square_hip[0] as Vector3) - pivot).rotated(Vector3.UP, turn)
