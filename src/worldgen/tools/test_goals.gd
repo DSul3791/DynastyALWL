@@ -111,8 +111,7 @@ func _init() -> void:
 	# Inspect mode (Dave 14 Dec 2026, R-GOALS-ORDER): the first goal; the client sends ACT_INSPECT when the player turns it on (the ? key).
 	check(items._goals_data()[0]["id"] == "inspect", "Inspect mode is the very first goal (%s)" % str(items._goals_data()[0]["id"]))
 	items.action(1, Net.ACT_INSPECT, 0, 0, 0, Vector3.ZERO)
-	check(done("inspect"), "turning Inspect mode on completes the first goal")
-	done_sent.clear()
+	check(done("inspect") and done_sent == [["inspect", 5]], "turning Inspect mode on completes the first goal and announces it once (%s)" % str(done_sent))
 	said.clear()
 	var coins_before_drink: int = items.coins_of(1)
 	items.vitals_of(1)["wet"] = 1000.0
@@ -121,13 +120,13 @@ func _init() -> void:
 	check(done("drink") and items.coins_of(1) - coins_before_drink == 5, "drinking at the water completes the drink goal and pays 5 copper (%d)" % (items.coins_of(1) - coins_before_drink))
 	check(said.any(func(t): return t.begins_with("Goal done: ")), "the player is told: %s" % str(said.filter(func(t): return t.begins_with("Goal done")).slice(0, 1)))
 	check(said.any(func(t): return t.begins_with("Goal done: Drink") and t.contains("You earn 5 copper.")), "the goal's coins are named in its line, so they are not taken for a find (TEST-009): %s" % str(said.filter(func(t): return t.begins_with("Goal done")).slice(0, 1)))
-	check(done_sent.size() == 1 and done_sent[0] == ["drink", 5], "goal_done goes to the client once, with the copper paid (%s)" % str(done_sent))
+	check(done_sent.size() == 2 and done_sent[1] == ["drink", 5], "goal_done goes to the client once, with the copper paid (%s)" % str(done_sent))
 	check(items._save_in <= 0.0, "a completion saves on the next tick (GA-55)")
 	var coins_drunk: int = items.coins_of(1)
 	items.action(1, Net.ACT_DRINK, 0, 0, 0, Vector3.ZERO)
 	items._goal_event(1, "drink")
 	items._goals_check(1)
-	check(items.coins_of(1) == coins_drunk and done_sent.size() == 1, "drinking again and a repeated check pay nothing and send nothing (%d copper, %d sent)" % [items.coins_of(1), done_sent.size()])
+	check(items.coins_of(1) == coins_drunk and done_sent.size() == 2, "drinking again and a repeated check pay nothing and send nothing (%d copper, %d sent)" % [items.coins_of(1), done_sent.size()])
 	# A sale and a filled order (server_trade.gd) are goal events too: their goals pay their own copper on top of the trade, once (the trade tests opt out of goals).
 	items._goal_event(1, "sold")
 	items._goal_event(1, "wanted_order")
@@ -431,6 +430,7 @@ func _init() -> void:
 	hinter.report_position(1, Vector3(151.0, 10.0, 0.0))
 	check(hinter._hint_trigger_true(1, hinter._goal_state_of(1), "walked_far"), "151 m from the start brings the map hint's trigger")
 	hinter.report_position(1, Vector3(6.0, 10.0, 0.0))
+	hinter.action(1, Net.ACT_INSPECT, 0, 0, 0, Vector3.ZERO)   # the Inspect goal done, so the fibre goal is on the Goals box (a goal's hint waits for that)
 	hinter.action(1, Net.ACT_ADMIN_GIVE, hinter.table.number_of("stick"), 0, 9, Vector3.ZERO)
 
 	for n in range(4):
