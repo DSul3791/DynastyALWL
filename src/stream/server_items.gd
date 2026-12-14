@@ -5291,7 +5291,7 @@ func _skidded(it: Dictionary) -> bool:
 # log or log pile of the same kind joins it (_join_aimed_log); nothing else counts (no slope, distance or size limit). Aimed at nothing it lies
 # loose and rolls. A stack dropped at once lies as one pile. Taking gives one
 # log at a time (_pickup, _chop_loose_log, _pull_nearby_logs take one off the count); the last one left is a loose log again, where it lay.
-# Rolling logs meet a pile as a box (_log_surround); walkers stop at its bottom row (inventory_view walker_logs).
+# Rolling logs meet a pile as a box (_log_surround, measured to its nearest log); walkers stop at its bottom row (inventory_view walker_logs).
 # shortcut: only the same kind joins (a record has one item number); a mixed woodpile would need a list of kinds saved with it, if Dave asks.
 const LogPileScript := preload("res://src/shared/log_pile.gd")
 
@@ -5511,8 +5511,18 @@ func _log_surround() -> void:
 		for sid in _log_near_ids(at, reach):
 			var other: Dictionary = _items.get(sid, {})
 
-			if other.is_empty() or Vector2(other["pos"].x - at.x, other["pos"].z - at.z).length() > reach:
+			if other.is_empty():
 				continue
+
+			if Vector2(other["pos"].x - at.x, other["pos"].z - at.z).length() > reach:
+				# A long log pile is measured to its nearest log, not its first (Dave 14 Dec 2026: a pushed log rolled into the far end of his pile).
+				if int(other["count"]) < 2 or not _is_log_pile(other):
+					continue
+
+				var pile_near: Vector3 = _pile_nearest(sid, other, at)
+
+				if Vector2(pile_near.x - at.x, pile_near.z - at.z).length() > reach:
+					continue
 
 			if _is_log_pile(other):
 				# A log pile (R-RES-LOG-PILES): a box round its logs; its key carries the count, so a pile that grew or shrank gets a new box.
