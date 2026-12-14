@@ -15,6 +15,7 @@ const ItemTableScript := preload("res://src/shared/item_table.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const PlotWater := preload("res://src/shared/plot_water.gd")
 const FarmRules := preload("res://src/shared/farm_rules.gd")
+const StructureLook := preload("res://src/shared/structure_look.gd")
 const Gather := preload("res://src/shared/gather_rules.gd")
 
 var failures: int = 0
@@ -889,6 +890,8 @@ func _big_garden_checks(made_edits: Array, _verdicts: Array) -> void:
 	var beds: Array = items._items.keys().filter(func(k): return items._items[k].has("struct") and str(items._items[k]["struct"]["kind"]) == "tilled_bed" and Vector2(items._items[k]["pos"].x - 300.0, items._items[k]["pos"].z - 300.0).length() < 15.0)
 	check(not items._garden_jobs.has(1) and blocks.size() == 3 and beds.size() == 100, "3 blocks tilled; the block with an older bed in it is tilled as 1 m beds (%d blocks, %d beds, %d steps)" % [blocks.size(), beds.size(), steps])
 	check(blocks.all(func(k): return FarmRules.bed_side(items._structures["tilled_block"]) == 10 and items._bed_cells(items._items[k]).size() == 100), "each block holds 100 square metres, a crop each")
+	# Dave 14 Dec 2026 (play-test, a big garden's corner): a 10 m block clears the grass over its whole square, corners too, not a round patch at its middle.
+	check(StructureLook.tile_of(int(items._structures["tilled_block"]["state"])) == Vector2(10.0, 10.0), "a tilled block clears the grass over its whole 10 m square")
 	var seed_n: int = items.table.number_of("wheat_seeds")
 	var was_season: String = season[0]
 	season[0] = "spring"
