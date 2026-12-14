@@ -801,6 +801,16 @@ func _garden_till_checks() -> void:
 	items.action(1, Net.ACT_HOE_SMOOTH, hoe, 0, 0, Vector3(170.5, 10.0, 40.5))
 	check(mine == 1 and (beds_near.call(170.5) as Array).is_empty() and items._items.has(theirs), "the levelling hoe turns my tilled bed back to normal soil and leaves another player's (%d of mine before)" % mine)
 	items._items.erase(theirs)
+	var fallow: Array = items._items.keys().filter(func(b): return items._items[b].has("struct") and str(items._items[b]["struct"]["kind"]) == "fallow_soil" and absf(items._items[b]["pos"].x - 170.5) < 0.6)
+	check(fallow.size() == 1 and is_equal_approx(float(items._items[fallow[0]]["left"]), items.FALLOW_S), "the levelled bed is fallow soil for a game month (%d)" % fallow.size())
+
+	if fallow.size() == 1:
+		var rows: Array = []
+		items._world_item_row(items._items[fallow[0]], fallow[0], {}, {}, rows, [], {})
+		check(rows.size() == 1 and is_equal_approx(float(rows[0][5]), items.FALLOW_S), "its month is saved with it, so a restart does not keep it for ever")
+		items._items[fallow[0]]["left"] = 1.0   # the month nearly run
+		items._expire_items(2.0)
+		check(not items._items.has(fallow[0]), "after the month the fallow soil goes and the land takes it back")
 
 	for k in beds_near.call(170.5):
 		items._items.erase(k)

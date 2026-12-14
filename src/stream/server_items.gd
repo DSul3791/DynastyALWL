@@ -2989,7 +2989,7 @@ static func _world_item_row(it: Dictionary, id, kinds: Dictionary, tilt_y: Dicti
 		return
 
 	if it.has("struct"):
-		items.append([int(it["number"]), 1, it["pos"].x, it["pos"].y, it["pos"].z, 1.0e9, int((kinds.get(str(it["struct"]["kind"]), [5, ""]) as Array)[0]), float(it["struct"]["yaw"]), int(it.get("wear", 0)), str(it["struct"]["kind"]), int(it["struct"].get("uid", 0)), str(it["struct"].get("owner", "")), float(it["struct"].get("born", it["struct"].get("seq", 0.0))), bool(it["struct"].get("cave", false)), int(it["struct"].get("coins", 0)), JSON.stringify(it["struct"]["site"]) if it["struct"].has("site") else "", 1 if bool(it["struct"].get("keep_out", false)) else 0, JSON.stringify(it["struct"]["lock"]) if it["struct"].has("lock") else "", int(it["struct"].get("on", 0)), int(it["struct"].get("spot", 0)), 1 if bool(it["struct"].get("road", false)) else 0, JSON.stringify({"pitch": snappedf(float(it["struct"]["pitch"]), 0.001), "len": snappedf(float(it["struct"]["len"]), 0.001), "paid": int(it["struct"].get("paid", 1))}) if it["struct"].has("len") else "", int(it["struct"].get("autoload", 0)), JSON.stringify(it["struct"]["kinds"]) if it["struct"].has("kinds") else ""])
+		items.append([int(it["number"]), 1, it["pos"].x, it["pos"].y, it["pos"].z, float(it["left"]) if FALLOW_KINDS.has(str(it["struct"]["kind"])) else 1.0e9, int((kinds.get(str(it["struct"]["kind"]), [5, ""]) as Array)[0]), float(it["struct"]["yaw"]), int(it.get("wear", 0)), str(it["struct"]["kind"]), int(it["struct"].get("uid", 0)), str(it["struct"].get("owner", "")), float(it["struct"].get("born", it["struct"].get("seq", 0.0))), bool(it["struct"].get("cave", false)), int(it["struct"].get("coins", 0)), JSON.stringify(it["struct"]["site"]) if it["struct"].has("site") else "", 1 if bool(it["struct"].get("keep_out", false)) else 0, JSON.stringify(it["struct"]["lock"]) if it["struct"].has("lock") else "", int(it["struct"].get("on", 0)), int(it["struct"].get("spot", 0)), 1 if bool(it["struct"].get("road", false)) else 0, JSON.stringify({"pitch": snappedf(float(it["struct"]["pitch"]), 0.001), "len": snappedf(float(it["struct"]["len"]), 0.001), "paid": int(it["struct"].get("paid", 1))}) if it["struct"].has("len") else "", int(it["struct"].get("autoload", 0)), JSON.stringify(it["struct"]["kinds"]) if it["struct"].has("kinds") else ""])
 
 		if it["struct"].has("state_json"):
 			(items[items.size() - 1] as Array).append(str(it["struct"]["state_json"]))   # row 24: a set trap's state (server_traps.saved_state), a fish trap's fished hours or a carcass's (_save_copy)
@@ -6590,6 +6590,8 @@ func _hoe_smooth(peer: int, inv, at: Vector3, held_slot: int) -> void:
 # soil. A Level stroke takes up every tilled bed, and every 10 m tilled block, with a square metre within SMOOTH_REACH_M of the point, with the crops
 # on them; only beds the player may take down (their own or their clan's), so nobody levels another player's garden. -> how many went.
 var _untill_crops: Array = [false]   # the last _level_untill took up a bed with a crop on it
+const FALLOW_KINDS := ["fallow_soil", "fallow_block"]   # a levelled bed and a levelled 10 m block: normal soil kept bare until it goes back to the land
+const FALLOW_S := 30.0 * 3600.0   # Dave: "say a month in game" = 30 game days of one real hour (BuildingWear.GAME_DAY_S); its lifetime is saved
 
 
 func _level_untill(peer: int, at: Vector3) -> int:
@@ -6609,8 +6611,15 @@ func _level_untill(peer: int, at: Vector3) -> int:
 		if _bed_cells(it).any(func(cell): return _crops.has(_bed_key(cell))):
 			_untill_crops[0] = true
 
-		_remove_struct(int(id), it, _structures.get(str(it["struct"]["kind"]), {}))
+		var kind: String = str(it["struct"]["kind"])
+		_remove_struct(int(id), it, _structures.get(kind, {}))
 		gone += 1
+		var fallow: String = FALLOW_KINDS[1] if kind == "tilled_block" else FALLOW_KINDS[0]
+
+		if _structures.has(fallow):   # normal soil, bare of grass, for a game month; then the record goes and the grass is back (R-FARM-TILLED-STAYS)
+			_items[_next_id] = {"number": table.number_of(fallow), "count": 1, "pos": it["pos"], "left": FALLOW_S, "struct": {"kind": fallow, "yaw": float(it["struct"].get("yaw", 0.0))}}
+			_zone_add(_next_id)
+			_next_id += 1
 
 	return gone
 

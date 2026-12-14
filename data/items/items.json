@@ -2768,6 +2768,28 @@
 			"material": "earth",
 			"note": "Hoe Till Garden Grid over 10 m a side: one per 10 by 10 m, row state 546; no kit, cannot be picked up."
 		},
+		"fallow_soil": {
+			"number": 1696,
+			"name": "Fallow soil",
+			"description": "A metre of levelled garden soil, bare of grass until the land takes it back.",
+			"kind": "structure",
+			"stack": 1,
+			"unstackable": true,
+			"look_alikes": [],
+			"material": "earth",
+			"note": "A tilled bed after a Level stroke (R-FARM-TILLED-STAYS): row state 553; goes after 30 game days; no kit, cannot be picked up."
+		},
+		"fallow_block": {
+			"number": 1697,
+			"name": "Fallow garden block",
+			"description": "Ten metres square of levelled garden soil, bare of grass until the land takes it back.",
+			"kind": "structure",
+			"stack": 1,
+			"unstackable": true,
+			"look_alikes": [],
+			"material": "earth",
+			"note": "A tilled garden block after a Level stroke (R-FARM-TILLED-STAYS): row state 554; goes after 30 game days; no kit, cannot be picked up."
+		},
 		"irrigation_trench": {
 			"number": 1507,
 			"name": "Irrigation trench",
