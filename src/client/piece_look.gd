@@ -3786,7 +3786,7 @@ static func log_sleigh() -> Node3D:
 
 	for at in [Vector2(-0.15, 0.42), Vector2(0.15, 0.42), Vector2(-0.45, 0.42), Vector2(0.45, 0.42), Vector2(0.0, 0.68), Vector2(-0.3, 0.68), Vector2(0.3, 0.68)]:   # the middle two first; 5 to 7 nest on top (QA #127: 7 logs)
 		i += 1
-		_load_spot(logs, "Load%d" % i, Vector3(at.x, at.y, -0.25), LOAD_LOG_R)   # on the bunks (the Meshy model's bunk tops are at 0.27 m)
+		_load_spot(logs, "Load%d" % i, Vector3(at.x, at.y, -0.5), LOAD_LOG_R)   # on the bunks (the Meshy model's bunk tops are at 0.27 m); 0.5 m back, so the log ends stop behind the front bow (Lane A 14 Dec 2026)
 
 	_solid(root, Vector3(1.36, 0.7, 3.4), Vector3(0.0, 0.35, -0.1))
 	return root
@@ -3803,7 +3803,7 @@ static func horse_log_sleigh() -> Node3D:
 	for x in [-0.6, 0.6]:
 		_box(root, Vector3(0.12, 0.1, 4.2), Vector3(x, 0.05, 0.0), _steel)                  # a runner
 
-	for z in [-1.2, 0.0, 1.2]:
+	for z in [-1.4, 0.0, 1.4]:   # the end stakes 0.1 m inside the 3 m logs' ends, so no log end passes through a stake
 		_box(root, Vector3(1.4, 0.17, 0.14), Vector3(0.0, 0.185, z), _frame)                # a bunk, its top at 0.27 m
 
 		for x in [-0.665, 0.665]:
