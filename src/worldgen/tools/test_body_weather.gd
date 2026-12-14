@@ -40,6 +40,7 @@ func make(dir: String):
 	items.peer_connected_hello(1, KEY)
 	items._characters[items._peer_key[1]]["grace_s"] = 0.0   # the first-hour protection has its own test
 	items.report_position(1, Vector3(10.0, 0.0, 10.0))
+	items._warmth_cfg["bare_comfort_c"] = items._warmth_cfg["comfort_c"]   # wet and wind checks for the base rules; the bare-skin rule is checked in test_warmth
 	return items
 
 
