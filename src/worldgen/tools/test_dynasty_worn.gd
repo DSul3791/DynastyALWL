@@ -554,7 +554,9 @@ func _init() -> void:
 	# made on a worker (below); here each one is waited for (WornShell.wait) and put on (refresh) before it is measured.
 	WornShell.wait()
 	WornShell.refresh(body)
-	_check(_shells(s).keys() == ["tunic"], "the tunic hangs one fitted layer on Dave's body (%s)" % str(_shells(s).keys()))
+	var outfit_layers: Array = _shells(s).keys()
+	outfit_layers.sort()
+	_check(outfit_layers == ["trousers", "tunic"], "the tunic and the trousers hang one fitted layer each on Dave's body (%s)" % str(outfit_layers))
 	var tunic_shell: MeshInstance3D = _shells(s).get("tunic", null)
 	_check(tunic_shell != null and tunic_shell.skin == body.body_mesh.skin and tunic_shell.get_node_or_null(tunic_shell.skeleton) == s, "the layer is skinned to Dave's skeleton with his body's skin")
 
@@ -617,6 +619,32 @@ func _init() -> void:
 			var leg_bare: Array = _bare(body.body_mesh, legs, s, WornShell.REGIONS["leggings"], float(WornShell.OUT_M["leggings"]))
 			_check(int(leg_bare[2]) > 500 and int(leg_bare[0]) * 50 <= int(leg_bare[2]) and int(leg_bare[1]) * 100 <= int(leg_bare[2]),
 				"greaves at %s t%.1f: leg skin covered %d, with no cloth %d (at most 2%%), cloth too near the skin %d (at most 1%%)" % [str(pose[0]), float(pose[1]), int(leg_bare[2]), int(leg_bare[0]), int(leg_bare[1])])
+
+	# Trousers (QA #133, 13 Dec 2026: "fiber pants clipping through butt"): they hang a fitted layer over the hips and legs, standing, walking and sitting.
+	WornLook.attach(body, ["fibre_pants"], false)
+	WornShell.wait()
+	WornShell.refresh(body)
+	var seat: MeshInstance3D = _shells(s).get("trousers", null)
+	_check(seat != null, "the fibre pants hang their fitted layer")
+
+	if seat != null:
+		for pose in [["idle", 0.0], ["walk", 0.3], ["sit", 0.5]]:
+			body.play(str(pose[0]), 1.0, 0.0)
+			body.animation_player.seek(float(pose[1]), true)
+			await process_frame
+			var seat_bare: Array = _bare(body.body_mesh, seat, s, WornShell.REGIONS["trousers"], float(WornShell.OUT_M["trousers"]))
+			_check(int(seat_bare[2]) > 800 and int(seat_bare[0]) * 50 <= int(seat_bare[2]) and int(seat_bare[1]) * 100 <= int(seat_bare[2]),
+				"fibre pants at %s t%.1f: hip and leg skin covered %d, with no cloth %d (at most 2%%), cloth too near the skin %d (at most 1%%)" % [str(pose[0]), float(pose[1]), int(seat_bare[2]), int(seat_bare[0]), int(seat_bare[1])])
+
+	# A brimmed hat (QA #135: the straw hat had no brim): its brim is twice as wide as the skull cap's rim.
+	var brim: float = 0.0
+
+	for part in WornLook.parts_of("brimhat", 0.015):
+		if str(part["shape"]) == "disc":
+			brim = maxf(brim, float((part["size"] as Vector3).x))
+
+	_check(brim > 0.4, "the straw hat's brim is %.2f m across (more than 0.4)" % brim)
+	_check(str(WornLook.table()["straw_hat"]["builder"]) == "brimhat", "the straw hat wears the brimmed hat")
 
 	# Made on a worker (Lane A 26 Nov 2026: on the main thread it held the frame 36 to 49 ms the first time a garment was worn): over a body mesh it has not seen, the layer
 	# hangs at once without a mesh while its worker runs, and the body fills it in a later frame (dynasty_body.gd _process).
