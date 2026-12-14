@@ -286,6 +286,13 @@ func _init() -> void:
 	var s0: int = m.surveys
 	m.note_position(1, Vector3(-3000.0, -20.0, -3000.0))
 	check(m.surveys == s0 and not m.blocks_of("map-key-0001").has(Vector2i(-6, -6)), "no survey inside a cave")
+	m.note_position(1, Vector3(-2990.0, -20.0, -3000.0))
+	check(goaled.count([1, "cave_entered"]) == 1, "going into a cave raises cave_entered once, not at each step inside (%d)" % goaled.count([1, "cave_entered"]))
+	cave = false
+	m.note_position(1, Vector3(-2980.0, 10.0, -3000.0))
+	cave = true
+	m.note_position(1, Vector3(-2970.0, -20.0, -3000.0))
+	check(goaled.count([1, "cave_entered"]) == 2, "out and in again raises it again (%d)" % goaled.count([1, "cave_entered"]))
 	cave = false
 
 	# Ground not loaded yet (or its trees not made yet): skipped, surveyed on a later step once it is.
@@ -840,7 +847,9 @@ func pin_checks() -> void:
 	check(m.pins_sig(83) == -1 and not m.pin_act(83, Net.PIN_ADD, -1, 1.0, 2.0, "x"), "nobody in the game gets no marks and can place none")
 	var sig0: int = m.pins_sig(81)
 	check(m.pins_of(81).is_empty(), "a new character has no marks")
+	var marked0: int = goaled.count([81, "map_marked"])
 	check(m.pin_act(81, Net.PIN_ADD, -1, 120.5, -40.0, "  Home\ncamp  "), "a mark is placed")
+	check(goaled.count([81, "map_marked"]) == marked0 + 1, "a placed mark raises map_marked")
 	var rows: Array = m.pins_of(81)
 	check(rows.size() == 1 and str(rows[0][3]) == "Homecamp" and is_equal_approx(float(rows[0][1]), 120.5) and m.pins_sig(81) != sig0, "its name is one clean line and the change shows in the signature (%s)" % str(rows))
 	var id: int = int(rows[0][0])

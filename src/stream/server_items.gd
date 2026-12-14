@@ -15819,8 +15819,10 @@ func _plant_sapling(peer: int, item_id: String, spot: Vector3) -> void:
 	_saplings.append({"slot": new_slot, "chunk": [home.x, home.y], "species": int(entry["id"]), "pos": spot, "planted_at": now_s if tree_species != "" else now_s - SAPLING_GROWN_S})   # a dug bush goes in full size; a seed starts as a sapling and grows like wild regrowth
 	_dirty = true
 
-	if tree_species == "":   # a tree seed is not a replanted bush (no goal counts tree planting yet)
+	if tree_species == "":   # a tree seed is not a replanted bush
 		_goal_event(peer, "bush_replanted")   # ADD-07: a dug-up bush (only digging gives a <species>_bush) planted again
+	else:
+		_goal_event(peer, "tree_planted")   # the goal "Plant a tree seed"
 
 	if flora_changed.is_valid():
 		flora_changed.call(home)
@@ -19716,7 +19718,7 @@ func _push_box(id: int, box, skip_peer: int = 0) -> void:
 		return
 
 	for peer in _chest_viewer:
-		if peer != skip_peer and int(_chest_viewer[peer]) == id and _peer_pos.has(peer) and _peer_pos[peer].distance_to(_items[id]["pos"]) <= CHEST_REACH_M and _may_access(peer, _items[id]):
+		if peer != skip_peer and int(_chest_viewer[peer]) == id and _peer_pos.has(peer) and _peer_pos[peer].distance_to(_reach_point(_items[id], _peer_pos[peer])) <= CHEST_REACH_M and _may_access(peer, _items[id]):
 			send_chest.call(peer, id, box.to_bytes())
 
 
@@ -19735,7 +19737,7 @@ func _chest_of(peer: int, id: int):
 	if not it.has("struct") or not it["struct"].has("uid"):
 		return null
 
-	if _peer_pos[peer].distance_to(it["pos"]) > CHEST_REACH_M:
+	if _peer_pos[peer].distance_to(_reach_point(it, _peer_pos[peer])) > CHEST_REACH_M:
 		return null
 
 	if _smithies.broken(id):
@@ -27795,6 +27797,9 @@ func _reach_point(it: Dictionary, from: Vector3) -> Vector3:
 
 	if it.has("struct") and str(_structures.get(str(it["struct"]["kind"]), {}).get("piece_kind", "")) == "roof_panel":
 		return PlacementRules.roof_panel_closest(_structures[str(it["struct"]["kind"])], it["pos"], float(it["struct"]["yaw"]), from + Vector3(0.0, Interact.EYE_UP_M, 0.0))
+
+	if it.has("struct") and bool(_structures.get(str(it["struct"]["kind"]), {}).get("fish_trap", false)):
+		return Interact.trap_reach_point(it["pos"], from)   # worked by its rope from a boat over it (TODO F1)
 
 	return it["pos"]
 

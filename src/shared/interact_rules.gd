@@ -60,3 +60,13 @@ const EYE_UP_M := 1.6
 
 static func body_distance(feet: Vector3, point: Vector3) -> float:
 	return point.distance_to(Vector3(feet.x, clampf(point.y, feet.y, feet.y + EYE_UP_M), feet.z))
+
+
+# A fish trap under the water is worked by its rope from the surface over it (TODO F1: from a boat's deck): the point measured is level with
+# the body, straight over the trap, when the trap lies below the body by at most TRAP_ROPE_M. The server (_chest_of) and the client E prompt
+# (inventory_view.reach_pos) both measure from it.
+const TRAP_ROPE_M := 12.0
+
+
+static func trap_reach_point(trap: Vector3, body: Vector3) -> Vector3:
+	return Vector3(trap.x, body.y, trap.z) if trap.y < body.y and body.y - trap.y <= TRAP_ROPE_M else trap
