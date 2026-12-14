@@ -76,3 +76,11 @@ static func trap_reach_point(trap: Vector3, body: Vector3) -> Vector3:
 # at the surface. Placing it is measured like working it: from straight over it (trap_reach_point), so deep water is no bar.
 static func place_reach_point(def: Dictionary, spot: Vector3, body: Vector3) -> Vector3:
 	return trap_reach_point(spot, body) if bool(def.get("on_rope", false)) else spot
+
+
+# How far out a piece may be placed: a trap on a rope only as far as E reaches its float again (inventory_view PIECE_REACH_M, 3 m), so a trap
+# lowered from the bank is hauled up from the same spot (Dave 14 Dec 2026: "so we can pull it back up to check it").
+const ROPE_HAUL_M := 3.0
+
+static func place_reach_m(def: Dictionary, normal_m: float) -> float:
+	return minf(normal_m, ROPE_HAUL_M) if bool(def.get("on_rope", false)) else normal_m

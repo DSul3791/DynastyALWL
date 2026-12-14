@@ -1589,6 +1589,8 @@ def river_net():
     check("R-FISH-RIVER-NET", float(haul.get("energy", 0)) > 0 and float(haul.get("every_s", 0)) > 0, "every fish is hauled out by hand: energy per pull, one pull at a time")
     src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     check("R-FISH-RIVER-NET", 'not haul.is_empty()' in src and '_haul_next[peer]' in src, "the server takes one fish per pull from a hauled net")
+
+
 def trap_rope():
     """R-FISH-TRAP-ROPE: the Quality fish trap is lowered on its rope to the bed, keeps its rope and a float, and is hauled up at the float."""
     st = data("data/items/structures.json")["structures"].get("quality_fish_trap_set", {})
@@ -1597,8 +1599,8 @@ def trap_rope():
     rules = (ROOT / "src/shared/interact_rules.gd").read_text(encoding="utf-8")
     view = (ROOT / "src/client/inventory_view.gd").read_text(encoding="utf-8")
     check("R-FISH-TRAP-ROPE", "Interact.place_reach_point(" in src and "func place_reach_point(" in rules, "placing it is measured from straight over it, so deep water is no bar")
-    check("R-FISH-TRAP-ROPE", 'entry["struct"]["rope_m"]' in src and '"rope_m"]' in src and "PieceLook.trap_float(" in view, "it keeps its rope (saved) and its float is drawn on the surface")
-    check("R-FISH-TRAP-ROPE", "haul up the trap by its rope" in view, "E at the float hauls it up")
+    check("R-FISH-TRAP-ROPE", 'entry["struct"]["rope_m"]' in src and '"muck", "rope_m"]' in src and "PieceLook.trap_float(" in view, "it keeps its rope (saved) and its float is drawn on the surface")
+    check("R-FISH-TRAP-ROPE", "haul up the trap by its rope" in view and "Interact.place_reach_m(" in src, "E at the float hauls it up from where it was placed")
 
 
 def camp_wagons():

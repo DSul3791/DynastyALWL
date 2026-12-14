@@ -8316,7 +8316,7 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 
 		return
 
-	if _peer_pos[peer].distance_to(Interact.place_reach_point(_structure_of_kit(kit_id), at, _peer_pos[peer])) > PLACE_REACH_M:   # a trap on a rope: from straight over it (R-FISH-TRAP-ROPE)
+	if _peer_pos[peer].distance_to(Interact.place_reach_point(_structure_of_kit(kit_id), at, _peer_pos[peer])) > Interact.place_reach_m(_structure_of_kit(kit_id), PLACE_REACH_M):   # a trap on a rope: from straight over it (R-FISH-TRAP-ROPE)
 		_say(peer, "Too far to place that.")   # every refusal below says why, so the ghost doing nothing is never a mystery (Dave 31 Oct 2026)
 		return
 

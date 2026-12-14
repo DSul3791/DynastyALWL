@@ -43,6 +43,7 @@ func _rules() -> void:
 	check(Interact.place_reach_point(rope, Vector3(2.0, -9.0, 4.0), body).is_equal_approx(Vector3(2.0, 0.4, 4.0)), "a trap on a rope is measured from straight over it")
 	check(Interact.place_reach_point({}, Vector3(2.0, -9.0, 4.0), body).is_equal_approx(Vector3(2.0, -9.0, 4.0)), "any other piece is measured at its spot")
 	check(Interact.place_reach_point(rope, Vector3(2.0, -13.0, 4.0), body).is_equal_approx(Vector3(2.0, -13.0, 4.0)), "past the rope's length it is measured at its spot")
+	check(Interact.place_reach_m(rope, 6.0) <= 3.0 and Interact.place_reach_m({}, 6.0) == 6.0, "a trap on a rope goes out only as far as E reaches its float")
 
 
 func _server() -> void:
@@ -99,12 +100,18 @@ func _server() -> void:
 	check(items._chest_of(1, trap) != null, "from the surface over it, E at the float hauls it up to check")
 	check(str(items._save_copy(trap)["struct"].get("state_json", "")).contains("rope_m"), "a save keeps its rope")
 
+	# 4 m out from the bank: too far to haul up again from there, so refused.
+	said.clear()
+	before = items._next_id
+	items.action(1, Net.ACT_PLACE, inv.numbers.find(quality), 0, 0, Vector3(4.0, -9.0, 4.0))
+	check(_made(items, before, "quality_fish_trap_set") == 0 and said.has("Too far to place that."), "a trap on a rope goes no farther out than E reaches its float (%s)" % str(said))
+
 	# Past the rope's length: refused.
 	said.clear()
 	items.report_position(1, Vector3(103.0, 0.4, 4.0))
 	before = items._next_id
 	items.action(1, Net.ACT_PLACE, inv.numbers.find(quality), 0, 0, Vector3(105.0, -14.0, 4.0))
-	check(_made(items, before, "quality_fish_trap_set") == 0, "no rope reaches a bed 14 m down (%s)" % str(said))
+	check(_made(items, before, "quality_fish_trap_set") == 0 and said.has("Too far to place that."), "no rope reaches a bed 14 m down (%s)" % str(said))
 
 
 func _made(items, first: int, kind: String) -> int:

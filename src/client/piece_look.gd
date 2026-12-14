@@ -4826,6 +4826,13 @@ static func trap_float(rope_m: float) -> Node3D:
 	return root
 
 
+# The Quality fish trap with `rope_m` of rope up to its float, for the look rig (look_table quality_fish_trap_rope): a picture of the float.
+static func fish_trap_on_rope(rope_m: float) -> Node3D:
+	var root: Node3D = fish_trap(1.5, 2)
+	root.add_child(trap_float(rope_m))
+	return root
+
+
 # A River net (R-FISH-RIVER-NET, QA #125): 4 m of twine net hung from a float line between two stakes driven into the bed, its foot weighted
 # down. The mesh is one dark panel (the net seen from a few metres), the float line, a row of cork floats and the two stakes. About 350 triangles.
 static func river_net() -> Node3D:
