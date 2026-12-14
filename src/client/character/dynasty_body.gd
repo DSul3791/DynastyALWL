@@ -22,6 +22,7 @@ const Shapes := preload("res://src/client/character/dynasty_shapes.gd")
 const Breath := preload("res://src/client/character/dynasty_breath.gd")
 const LegTurn := preload("res://src/client/character/dynasty_leg_turn.gd")
 const Grip := preload("res://src/client/character/dynasty_grip.gd")
+const LogArm := preload("res://src/client/character/dynasty_log_arm.gd")
 const HairModels := preload("res://src/client/character/hair_models.gd")
 const HairFit := preload("res://src/client/character/hair_fit.gd")
 const LoinclothShader := preload("res://src/client/character/loincloth_tint.gdshader")
@@ -130,6 +131,7 @@ var hand_mount_l: Marker3D
 var head_mount: Marker3D
 var hair: BoneAttachment3D                    # the worn hair style (hair_models.gd) on the head bone, or null with no hair
 var _hair_id: String = HairModels.NONE
+var _hair_hidden: bool = false               # headwear is worn (worn_look.gd hide_hair): the hair is not drawn
 var _hair_material: BaseMaterial3D
 var _hair_painted: Texture2D                     # the style's own painted texture, kept while a grey copy is drawn
 var _log: MeshInstance3D
@@ -139,6 +141,7 @@ var proportions: SkeletonModifier3D           # dynasty_proportions.gd, made by 
 var breath: SkeletonModifier3D               # dynasty_breath.gd, made with the body
 var leg_turn: SkeletonModifier3D             # dynasty_leg_turn.gd, made with the body
 var grip: SkeletonModifier3D                 # dynasty_grip.gd, made with the body: a hand closed on what it holds
+var log_arm: SkeletonModifier3D              # dynasty_log_arm.gd, made with the body: the right hand on the shoulder log, last of all
 var _mount_base: Dictionary = {}              # Marker3D -> its transform with the creator's hand scale taken back (dynasty_grip.gd scales it on from here)
 var _mount_rest: Dictionary = {}              # Marker3D -> its transform before set_proportions scaled the body
 
@@ -346,6 +349,11 @@ func _init(model_id: String = BodyModels.DEFAULT) -> void:
 	hold.body = self
 	skeleton.add_child(hold)
 	grip = hold
+	var holder := LogArm.new()   # the right hand on the shoulder log (dynasty_log_arm.gd, QA #143)
+	holder.name = "LogArm"
+	holder.body = self
+	skeleton.add_child(holder)
+	log_arm = holder
 
 
 # A mount on a bone, in the bone's rest frame turned so that its -Z points out along the bone (the fingers) and its +Y points to the front of the body, the same grip the old
@@ -1241,6 +1249,8 @@ func set_proportions(g: Dictionary) -> void:
 		if grip != null:
 			skeleton.move_child(grip, -1)        # the hands after the Proportions hand scale, which grip writes again whole
 
+		if log_arm != null:
+			skeleton.move_child(log_arm, -1)     # the arm reaches for the log on the final spine and arm lengths
 	proportions.set_genome(g)
 	_set_widths(g)
 	dress(DEFAULT_SKIN, Color.WHITE, Color.WHITE)       # the skin colour of the genome; the other colours are unused on this body
@@ -1294,6 +1304,14 @@ func _process(_delta: float) -> void:
 
 	if not _widths_later and not _shells_later and not _clips_later:
 		set_process(false)
+
+
+# worn_look.gd attach: headwear is worn, so the hair style is not drawn under it (QA #134, 13 Dec 2026: "hair clipping through hat").
+func hide_hair(on: bool) -> void:
+	_hair_hidden = on
+
+	if hair != null:
+		hair.visible = not on
 
 
 var _covered: Array = []      # the cover groups (dynasty_shapes.gd COVERS) whose skin sits in under worn clothes
@@ -1527,6 +1545,7 @@ func _set_hair(g: Dictionary) -> void:
 			var style: Node3D = packed.instantiate()
 			style.transform = rest.affine_inverse() * Transform3D(Basis.from_scale(Vector3.ONE * 100.0), Vector3.ZERO) * BodyModels.hair_fit(model)
 			hair.add_child(style)
+			hair.visible = not _hair_hidden
 
 			for mesh in style.find_children("*", "MeshInstance3D", true, false):
 				(mesh as MeshInstance3D).layers |= 1 << 19      # no ground decals, as the body
@@ -1621,7 +1640,7 @@ func set_clothed(_on: bool) -> void:
 	pass
 
 
-# A large log across the right shoulder: shown or hidden, `length` and `radius` in metres (the arm does not rise to steady it yet). `second`: the colour of a second
+# A large log across the right shoulder: shown or hidden, `length` and `radius` in metres (the right hand holds it: dynasty_log_arm.gd). `second`: the colour of a second
 # log carried beside it (TREE_WOOD_TOOLS_DESIGN.md s1.2, two logs at most), null for one.
 func set_shoulder_log(length: float, radius: float, color: Color = Color(0.32, 0.23, 0.15), second: Variant = null) -> void:
 	if length <= 0.0:

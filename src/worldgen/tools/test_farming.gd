@@ -778,6 +778,21 @@ func _garden_till_checks() -> void:
 	for k in soil_beds:
 		items._items.erase(k)
 
+	# QA #142: a garden no bigger than the soil patch starts no countdown either.
+	items.ground_height = func(_x, _z): return 10.0
+	items.report_position(1, Vector3(170.0, 10.0, 40.0))
+	items._last_dig.clear()
+	check(items.till_garden(1, inv, Vector3(170.5, 10.0, 40.5), hoe, 0, 101) and not items._garden_ready_ms.has(1), "a 1 by 1 garden starts no countdown")
+	steps = 0
+
+	while items._garden_jobs.has(1) and steps < 300:
+		items._garden_jobs[1]["next_ms"] = 0
+		items._garden_jobs_tick()
+		steps += 1
+
+	for k in items._items.keys().filter(func(b): return items._items[b].has("struct") and str(items._items[b]["struct"]["kind"]) == "tilled_bed" and absf(items._items[b]["pos"].x - 170.5) < 1.0):
+		items._items.erase(k)
+
 	# Plant: one click fills the grid's usable points, from the pack and then from what lies nearby; a crop needs a tilled bed.
 	items.ground_height = func(_x, _z): return 10.0
 	made_edits.clear()
