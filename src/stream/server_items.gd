@@ -6593,6 +6593,7 @@ func _hoe_smooth(peer: int, inv, at: Vector3, held_slot: int) -> void:
 # soil. A Level stroke takes up every tilled bed, and every 10 m tilled block, with a square metre within SMOOTH_REACH_M of the point, with the crops
 # on them; only beds the player may take down (their own or their clan's), so nobody levels another player's garden. -> how many went.
 var _untill_crops: Array = [false]   # the last _level_untill took up a bed with a crop on it
+const BED_EDGE_M := 0.3   # _over_piece: how far past a bed's edge a lying player still counts as on it
 const FALLOW_KINDS := ["fallow_soil", "fallow_block"]   # a levelled bed and a levelled 10 m block: normal soil kept bare until it goes back to the land
 const FALLOW_S := 30.0 * 3600.0   # Dave: "say a month in game" = 30 game days of one real hour (BuildingWear.GAME_DAY_S); its lifetime is saved
 
@@ -21027,7 +21028,32 @@ func _bed_near(peer: int) -> bool:
 	for id in _items:
 		var it: Dictionary = _items[id]
 
-		if it.has("struct") and _is_bed_kind(str(it["struct"].get("kind", ""))) and Vector2(it["pos"].x - here.x, it["pos"].z - here.z).length() <= reach and absf(it["pos"].y - here.y) < 3.0:
+		if it.has("struct") and _is_bed_kind(str(it["struct"].get("kind", ""))) and (Vector2(it["pos"].x - here.x, it["pos"].z - here.z).length() <= reach or _over_piece(it, here)) and absf(it["pos"].y - here.y) < 3.0:
+			return true
+
+	return false
+
+
+# A player anywhere over the bed's footprint (turned by its yaw, BED_EDGE_M beyond its edges) is on it, not only within reach_m of its middle:
+# a player who crawls onto the end of a 2.3 m bed lies on the bed (Dave 14 Dec 2026: "I am in the crawl position on top of a bed. this should count").
+func _over_piece(it: Dictionary, here: Vector3, edge: float = BED_EDGE_M) -> bool:
+	var def: Dictionary = _structures.get(str(it["struct"].get("kind", "")), {})
+	var local: Vector3 = Basis(Vector3.UP, deg_to_rad(float(it["struct"].get("yaw", 0.0)))).inverse() * Vector3(here.x - it["pos"].x, 0.0, here.z - it["pos"].z)
+	return absf(local.x) <= float(def.get("footprint_x", 1.0)) * 0.5 + edge and absf(local.z) <= float(def.get("footprint_z", 1.0)) * 0.5 + edge
+
+
+# Sitting on a seat (comfort.json class "seat": a chair, stool, bench or log seat; a throne once there is one): R-COMFORT-REST, Dave 14 Dec
+# 2026: "it should also be Lying on a bed or resting in a chair. it should work on a chair, a bench, a throne or in a bed".
+func _on_seat(peer: int) -> bool:
+	if int(_stance.get(peer, 0)) != 2 or not _peer_pos.has(peer):
+		return false
+
+	var here: Vector3 = _peer_pos[peer]
+
+	for id in _ids_near(here, 3.0):
+		var it: Dictionary = _items.get(id, {})
+
+		if it.has("struct") and absf(it["pos"].y - here.y) < 2.0 and str(_comfort_kind(str(_structures.get(str(it["struct"].get("kind", "")), {}).get("comfort", it["struct"].get("kind", "")))).get("class", "")) == "seat" and _over_piece(it, here, 0.05):   # the client sets a sitter inside the seat; on the ground beside it is not on it
 			return true
 
 	return false
@@ -21060,7 +21086,7 @@ func _bed_of(peer: int) -> int:
 
 		var d: float = Vector2(it["pos"].x - here.x, it["pos"].z - here.z).length()
 
-		if d <= reach and d < best_d and absf(it["pos"].y - here.y) < 3.0:
+		if (d <= reach or _over_piece(it, here)) and d < best_d and absf(it["pos"].y - here.y) < 3.0:
 			best = int(id)
 			best_d = d
 
@@ -30378,7 +30404,7 @@ func comfort_points(peer: int) -> Array:
 	out.append(["Food above 25%", int(pts.get("food_over_25", 1)), food > 0.25])
 	out.append(["Food above 50%", int(pts.get("food_over_50", 1)), food > 0.5])
 	out.append(["Water above 50%", int(pts.get("water_over_50", 1)), water > 0.5])
-	out.append(["Lying on a bed", int(pts.get("on_bed", 1)), on_good_bed(peer)])
+	out.append(["Lying on a bed or resting in a chair", int(pts.get("on_bed", 1)), on_good_bed(peer) or _on_seat(peer)])
 	out.append(["Dressed (body, legs and feet)", int(pts.get("dressed", 1)), dressed])
 	out.append(["Dressed in better than fiber", int(pts.get("dressed_fine", 1)), dressed and fine])
 	var most: int = int(pts.get("furniture_max", 2))
