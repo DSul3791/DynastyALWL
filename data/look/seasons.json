@@ -74,6 +74,7 @@
 			"spring": {
 				"tint": "fresh light green",
 				"blades": 1.0,
+				"ground_straw": 0.0,
 				"tint_rgb": [
 					1.06,
 					1.12,
@@ -83,6 +84,7 @@
 			"summer": {
 				"tint": "full green, tall layer tips straw",
 				"blades": 1.0,
+				"ground_straw": 0.0,
 				"tint_rgb": [
 					1.0,
 					1.0,
@@ -92,6 +94,7 @@
 			"autumn": {
 				"tint": "yellow-green to straw",
 				"blades": 0.9,
+				"ground_straw": 0.35,
 				"tint_rgb": [
 					1.1,
 					0.98,
@@ -101,6 +104,7 @@
 			"winter": {
 				"tint": "brown, desaturated",
 				"blades": 0.6,
+				"ground_straw": 0.85,
 				"snow_dust_blades": 0.4,
 				"tint_rgb": [
 					1.02,
@@ -119,7 +123,7 @@
 			"autumn": "straw, seed heads full and drooping",
 			"winter": "standing straw, brown, half height where snowed"
 		},
-		"grass_note": "tint_rgb multiplies the blade colour (grass_view.gd season_tint) and the grassy ground (ground_material.gd ground_season_tint). Winter takes most of the green out, so the meadow reads brown (Dave 14 Dec 2026: bare trees but green grass); blades is the share of blades drawn (hashed per cell, so the same blades stay). Read by GrassView.set_season."
+		"grass_note": "tint_rgb multiplies the blade colour (grass_view.gd season_tint) and the grassy ground (ground_material.gd ground_season_tint). Winter takes most of the green out, so the meadow reads brown (Dave 14 Dec 2026: bare trees but green grass); ground_straw (0..1) mixes the grassy ground toward dead straw and brown, and the ground cover layer takes tint_rgb too (Lane A 14 Dec: the meadow was still olive at 20 m); blades is the share of blades drawn (hashed per cell, so the same blades stay). Read by GrassView.set_season."
 	},
 	"rules": {
 		"snow_cover": "0 at autumn end, rising through winter by biome class above; applies to ground, grass tufts, bush tops, log tops; not under dense canopy (half cover).",

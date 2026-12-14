@@ -107,8 +107,8 @@ ground_snow={
 "value": 0.0
 }
 ground_season_tint={
-"type": "vec3",
-"value": Vector3(1, 1, 1)
+"type": "vec4",
+"value": Vector4(1, 1, 1, 0)
 }
 ground_splash_rain={
 "type": "float",
