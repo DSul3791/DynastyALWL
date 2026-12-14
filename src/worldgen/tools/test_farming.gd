@@ -808,6 +808,9 @@ func _garden_till_checks() -> void:
 		var rows: Array = []
 		items._world_item_row(items._items[fallow[0]], fallow[0], {}, {}, rows, [], {})
 		check(rows.size() == 1 and is_equal_approx(float(rows[0][5]), items.FALLOW_S), "its month is saved with it, so a restart does not keep it for ever")
+		items._clear_fallow(Vector3(170.5, 10.0, 40.5), 0.5)
+		check(not items._items.has(fallow[0]), "tilling the fallow metre again takes the fallow record away")
+		items._items[fallow[0]] = {"number": items.table.number_of("fallow_soil"), "count": 1, "pos": Vector3(170.5, 10.0, 40.5), "left": 1.0, "struct": {"kind": "fallow_soil", "yaw": 0.0}}
 		items._items[fallow[0]]["left"] = 1.0   # the month nearly run
 		items._expire_items(2.0)
 		check(not items._items.has(fallow[0]), "after the month the fallow soil goes and the land takes it back")

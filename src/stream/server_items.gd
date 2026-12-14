@@ -1611,7 +1611,7 @@ func _pile_blocked(centre: Vector3, radius: float, self_id: int) -> bool:
 			var kind: String = str(it["struct"].get("kind", ""))
 			var def: Dictionary = _structures.get(kind, {})
 
-			if def.is_empty() or kind == "path_patch" or bool(it["struct"].get("road", false)) or PlacementRules.is_plot(def) or is_pipe_kind(kind):
+			if def.is_empty() or kind == "path_patch" or FALLOW_KINDS.has(kind) or bool(it["struct"].get("road", false)) or PlacementRules.is_plot(def) or is_pipe_kind(kind):
 				continue   # a pipe run goes through anything (PLUMBING_DESIGN s9), so a pile lies over it
 
 			# Only what stands in the pile's own height range stops it (gate review, PR #1322): a foundation or floor it lies on, or a roof or
@@ -6622,6 +6622,22 @@ func _level_untill(peer: int, at: Vector3) -> int:
 			_next_id += 1
 
 	return gone
+
+
+# Ground tilled again within the month is no longer fallow: the fallow records that overlap the new bed or block (`half` its half side; squares,
+# unturned) go, so the pale fallow decal never lies over the new tilled soil. A 10 m fallow block goes whole.
+func _clear_fallow(at: Vector3, half: float) -> void:
+	for id in _ids_near(at, half + float(FarmRules.BLOCK_SIDE)):
+		var it: Dictionary = _items.get(id, {})
+
+		if not it.has("struct") or not FALLOW_KINDS.has(str(it["struct"].get("kind", ""))):
+			continue
+
+		var reach: float = half + float(_structures.get(str(it["struct"]["kind"]), {}).get("footprint_x", 1.0)) * 0.5 - 0.05
+
+		if absf(it["pos"].x - at.x) < reach and absf(it["pos"].z - at.z) < reach:
+			_items.erase(id)
+			_dirty = true
 
 
 # What a Level cut gives: the ground's own main dig material there when it is a fill material (sand on sand, gravel, clay), else Soil (QA #89,
@@ -28610,6 +28626,7 @@ func _till_cell(peer: int, inv, hoe: int, at: Vector3, yaw_deg: int, quiet: bool
 	if hoe >= 0:   # a garden job goes on with the hoe put away (it wears only while held)
 		_wear_slot(peer, inv, hoe, "dig")
 
+	_clear_fallow(cell, 0.5)
 	_items[_next_id] = {"number": table.number_of("tilled_bed"), "count": 1, "pos": cell, "left": 1.0e9, "struct": {"kind": "tilled_bed", "yaw": float(yaw_deg), "owner": str(_peer_key.get(peer, ""))}}   # owner: the one who tilled it (_may_take_down)
 	_zone_add(_next_id)
 	_next_id += 1
@@ -28648,6 +28665,7 @@ func _till_block(peer: int, inv, hoe: int, flat: Vector2, height: float, yaw_deg
 	if hoe >= 0:
 		_wear_slot(peer, inv, hoe, "dig")
 
+	_clear_fallow(pos, float(FarmRules.BLOCK_SIDE) * 0.5)
 	_items[_next_id] = {"number": table.number_of("tilled_block"), "count": 1, "pos": pos, "left": 1.0e9, "struct": {"kind": "tilled_block", "yaw": float(yaw_deg), "owner": str(_peer_key.get(peer, ""))}}
 	_zone_add(_next_id)
 	_next_id += 1
