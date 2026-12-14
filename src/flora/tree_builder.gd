@@ -166,11 +166,11 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 		"wardpine":
 			_wardpine(bark, leaves, rng, h, crown, trunk, variant, far)
 		"wild_apple":
-			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, false, false, fruit, orchard, berries)
+			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, false, false, fruit, orchard, berries, in_season(entry, season))
 		"wild_pear":
-			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, true, false, fruit, orchard, berries)
+			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, true, false, fruit, orchard, berries, in_season(entry, season))
 		"wild_cherry":
-			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, false, true, fruit, orchard, berries)
+			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, false, true, fruit, orchard, berries, in_season(entry, season))
 		"rowan":
 			_rowan(smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, berries)
 		"willow":
@@ -2367,14 +2367,14 @@ static func _bead(acc: Acc, p: Vector3, size: Vector3, c: Color) -> void:
 # Wild cherry (owner's photos, 2026-10-18) shares this model: a taller clear
 # trunk of smooth gray banded bark, a rounded crown, white blossom in spring
 # and red cherries in summer and autumn.
-static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerator, h: float, crown: float, trunk: float, variant: int, far: bool, season: String, pear: bool = false, cherry: bool = false, fruit: Acc = null, orchard: bool = false, berries: Acc = null) -> void:
+static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerator, h: float, crown: float, trunk: float, variant: int, far: bool, season: String, pear: bool = false, cherry: bool = false, fruit: Acc = null, orchard: bool = false, berries: Acc = null, ripe: bool = true) -> void:
 	var crop: Acc = berries if berries != null else smooth      # blossom on the berry shader (#234): on the smooth bark it wore the bark grain
 	if fruit == null:
 		fruit = smooth
 
 	var bare: bool = season == "winter"
-	# A wild cherry in spring is all blossom: its leaf cards become light purple flowers.
-	var in_bloom: bool = cherry and season == "spring"
+	# A wild cherry in spring is all blossom: its leaf cards become light purple flowers (not a cherry-model tree ripe in spring: the mango shows its fruit).
+	var in_bloom: bool = cherry and season == "spring" and not ripe
 	var foliage: Acc = Acc.new() if in_bloom else leaves
 	var leaf_first: int = foliage.v.size()      # where this tree's leaf cards start (for the apple leaf pass below)
 	var twig_first: int = twigs.v.size()        # and its twig cards (winter fruit hangs from these)
@@ -2450,16 +2450,16 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 			_cluster(crop, rng, mid, reach, CHERRY_BLOSSOM_TINT, false, 2 if far else 5)
 		return
 
-	if far or (season == "summer" and not cherry):
+	# Fruit shows only while it can be picked (Dave 14 Dec 2026: "trees that are out of season shouldnt have fruit on them"): `ripe` is the
+	# species' flora.json "season" list (TreeBuilder.in_season, the list GatherRules.in_season gives the server). Blossom in spring when not ripe then;
+	# otherwise nothing. Fruit not picked by the end of its season is gone, as the next season's build has none.
+	var blossom: bool = season == "spring" and not ripe
+	if far or not (ripe or blossom):
 		return
 
-	# Blossom in spring, apples in autumn (the game's season), a few left in winter.
-	var blossom: bool = season == "spring"
 	var count: int = rng.randi_range(16, 22) if young else rng.randi_range(50, 65)
 	if bare:
-		if cherry:
-			return
-		count = rng.randi_range(4, 6) if young else rng.randi_range(8, 12)
+		count = rng.randi_range(4, 6) if young else rng.randi_range(8, 12)   # a winter crop (medlar, olive, orange, lemon) hangs from the bare twigs
 	elif blossom:
 		count = rng.randi_range(30, 40) if young else rng.randi_range(80, 100)
 		if cherry:

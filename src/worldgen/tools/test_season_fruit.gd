@@ -7,6 +7,7 @@ extends SceneTree
 const TreeBuilder := preload("res://src/flora/tree_builder.gd")
 const GameClock := preload("res://src/shared/game_clock.gd")
 const GatherRules := preload("res://src/shared/gather_rules.gd")
+const HarvestScript := preload("res://src/client/harvest.gd")
 
 var _failures: int = 0
 
@@ -25,13 +26,25 @@ func _verts(mesh: ArrayMesh) -> int:
 	return n
 
 
+# Vertices of the fruit surface (the one drawn with the "fruit" material) in a build_surfaces result: [arrays, material] pairs.
+func _fruit_verts(surfaces: Array) -> int:
+	for s in surfaces:
+		if s[1] == _fruit_mat:
+			return (s[0][Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+
+	return 0
+
+
+var _fruit_mat: StandardMaterial3D = StandardMaterial3D.new()
+
+
 func _init() -> void:
 	var rows: Dictionary = {}
 
 	for row in JSON.parse_string(FileAccess.get_file_as_string("res://data/tables/flora.json")).get("entries", []):
 		rows[str(row["name"])] = row
 
-	var mats: Dictionary = {"bark": StandardMaterial3D.new(), "broad": StandardMaterial3D.new()}
+	var mats: Dictionary = {"bark": StandardMaterial3D.new(), "broad": StandardMaterial3D.new(), "fruit": _fruit_mat}
 	var blue: Dictionary = (rows["blueberry"] as Dictionary).duplicate()   # blueberry fruits in summer only
 	var summer: int = _verts(TreeBuilder.build(blue, 1.0, 0, false, mats, "summer"))
 	var winter: int = _verts(TreeBuilder.build(blue, 1.0, 0, false, mats, "winter"))
@@ -69,8 +82,17 @@ func _init() -> void:
 	_check(start == "summer", "a new world starts in summer")
 	for name in ["raspberry", "bramble", "blueberry", "wild_strawberry", "wild_cherry", "apple_early", "plum"]:
 		_check(GatherRules.in_season(rows[name], start), "%s can be picked on the first day" % name)
-	# BUG-018: no raspberries in spring is right; the look-at line says "Raspberries - Out of Season" (harvest.gd product_name_at).
+	# BUG-018: no raspberries in spring is right; Inspect says why (Dave 14 Dec 2026: "inspect is suppose to tell you if you can harvest a plant or not").
 	_check(not GatherRules.in_season(rows["raspberry"], "spring") and GatherRules.in_season(rows["raspberry"], "summer"), "raspberries are out of season in spring and in season in summer")
-	_check(str(preload("res://src/client/harvest.gd").OUT_OF_SEASON_FORMAT) % "Raspberries" == "Raspberries - Out of Season", "the out of season look-at line reads Raspberries - Out of Season")
+	_check(HarvestScript.harvest_state(false, 10) == "Out of season", "Inspect's second line reads Out of season out of season")
+	_check(HarvestScript.harvest_state(true, -1) == "Ripe: can pick" and HarvestScript.harvest_state(true, 5) == "Ripe: can pick", "Inspect's second line reads Ripe: can pick in season")
+	_check(HarvestScript.harvest_state(true, 0) == "Picked: nothing left this season", "Inspect's second line reads Picked: nothing left this season when picked bare")
+	# Fruit trees show fruit only while it can be picked (Dave 14 Dec 2026: "trees that are out of season shouldnt have fruit on them"; cherries seen in autumn).
+	for pair in [["wild_cherry", "summer", "autumn"], ["wild_cherry", "summer", "winter"], ["apple_early", "summer", "autumn"], ["apple_autumn", "autumn", "summer"], ["apple_autumn", "autumn", "winter"], ["pear_autumn", "autumn", "summer"], ["orange", "winter", "summer"]]:
+		var tree_row: Dictionary = rows[pair[0]]
+		var ripe_n: int = _fruit_verts(TreeBuilder.build_surfaces(tree_row, 6.0, 0, false, mats, pair[1]))
+		var off_n: int = _fruit_verts(TreeBuilder.build_surfaces(tree_row, 6.0, 0, false, mats, pair[2]))
+		print("%s fruit vertices: %s %d, %s %d" % [pair[0], pair[1], ripe_n, pair[2], off_n])
+		_check(ripe_n > 0 and off_n == 0, "%s shows fruit in %s and none in %s" % [pair[0], pair[1], pair[2]])
 	print("season fruit test: %d failures" % _failures)
 	quit(_failures)

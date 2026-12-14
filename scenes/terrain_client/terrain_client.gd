@@ -5546,11 +5546,9 @@ func _inspect_target() -> String:
 
 	if species >= 0:
 		var product: String = harvest.product_name_at(point) if harvest != null else ""
-
-		if product != "":
-			return product
-
-		return knowledge.reveal("f%d" % species, flora.label_of(species), flora.familiarity_of(species), "horticulture", flora.lookalikes(species))
+		var named: String = product if product != "" else knowledge.reveal("f%d" % species, flora.label_of(species), flora.familiarity_of(species), "horticulture", flora.lookalikes(species))
+		var state: String = harvest.harvest_state_at(point) if harvest != null else ""   # can it be picked now (Dave 14 Dec 2026)
+		return named if state == "" else "%s\n%s" % [named, state]
 
 	var lying: String = items.world_item_name_near(point, 1.2)
 

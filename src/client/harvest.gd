@@ -212,11 +212,8 @@ func _hint() -> String:
 	return ""
 
 
-const OUT_OF_SEASON_FORMAT := "%s - Out of Season"
-
-
-# What the look-at line says for a berry bush or fruit tree (Dave 2026-10-23): the product while it can be picked ("Blackberries"), "Raspberries - Out of
-# Season" when its season is not now; "" when it has been picked bare, and the caller shows the plant's own name.
+# What the look-at line says for a berry bush (Dave 2026-10-23): the product it gives ("Blackberries"); "" when it has been picked bare, and the
+# caller shows the plant's own name. Whether it can be picked now is Inspect's second line (harvest_state_at).
 # Whether the look-at line names a plant for what it gives ("Raspberries"): bushes and herbs yes; a tree is named for itself, never for its
 # harvest (Dave 10 Nov 2026: an oak read "Tannin-rich bark"; an apple tree is not "Apple").
 static func named_for_product(flora_row: Dictionary) -> bool:
@@ -235,20 +232,63 @@ func product_name_at(point: Vector3) -> String:
 	if not named_for_product(row):
 		return ""
 
-	var season: String = _client.season_here() if _client.has_method("season_here") else _client.game_clock.season()   # where the player stands (as the server reads it); starter-calendar: a test's stand-in client
+	var season: String = _season()
 	var berry: Dictionary = GatherRules.harvest_row(_drops, str(row.get("name", "")))
 
 	if berry.is_empty() or _client.flora.is_stripped(found[0], id):
 		return ""
 
 	var now_row: Dictionary = GatherRules.harvest_row(_drops, str(row.get("name", "")), season)   # a by-season bush (wild rose) names this season's product
-	var product: String = _items.table.name_of(_items.table.number_of(str((berry if now_row.is_empty() else now_row)["item"])))
+	return _items.table.name_of(_items.table.number_of(str((berry if now_row.is_empty() else now_row)["item"])))
 
-	# Out of its season the bush says so (Dave's QA list, BUG-018: no raspberries in spring is right, but the look-at line must say why).
-	if not GatherRules.in_season(row, season) or now_row.is_empty():
-		return OUT_OF_SEASON_FORMAT % product
 
-	return product
+# Inspect's second line for a plant that gives a harvest (Dave 14 Dec 2026: "inspect is suppose to tell you if you can harvest a plant or not"):
+# a berry bush, ground berry or fruit tree. "" for a plant with nothing to pick (an oak, a fern).
+const RIPE_LINE := "Ripe: can pick"
+const OUT_OF_SEASON_LINE := "Out of season"
+const PICKED_LINE := "Picked: nothing left this season"
+
+
+static func harvest_state(in_season_now: bool, left: int) -> String:
+	if not in_season_now:
+		return OUT_OF_SEASON_LINE
+
+	return RIPE_LINE if left != 0 else PICKED_LINE
+
+
+func harvest_state_at(point: Vector3) -> String:
+	var found: Array = _client.flora.instance_near(point, 1.3)
+
+	if found.is_empty():
+		return ""
+
+	var chunk: Vector2i = found[0]
+	var id: int = int(found[1])
+	var row: Dictionary = _flora_by_id.get(id >> 16, {})
+	var name: String = str(row.get("name", ""))
+	var tree_cfg: Dictionary = (_drops.get("fruit_tree", {}) as Dictionary).get(name, {})
+	var berry: Dictionary = GatherRules.harvest_row(_drops, name)
+
+	if row.is_empty() or (berry.is_empty() and tree_cfg.is_empty()):
+		return ""
+
+	var season: String = _season()
+	var ripe: bool = GatherRules.in_season(row, season) and (berry.is_empty() or not GatherRules.harvest_row(_drops, name, season).is_empty())
+	var left: int = -1   # -1: some left (a bush not picked bare)
+
+	if not tree_cfg.is_empty():
+		var held: Dictionary = _client.flora._chunks[chunk]["items"]
+		var n: int = (held["ids"] as PackedInt32Array).find(id)
+		var height: float = float(held["heights"][n]) if n >= 0 else 0.0
+		left = maxi(GatherRules.fruit_max(tree_cfg, row, id, height) - int((_client.flora.fruit_taken.get(chunk, {}) as Dictionary).get(id, 0)), 0)
+	elif _client.flora.is_stripped(chunk, id):
+		left = 0
+
+	return harvest_state(ripe, left)
+
+
+func _season() -> String:
+	return _client.season_here() if _client.has_method("season_here") else _client.game_clock.season()   # where the player stands (as the server reads it); starter-calendar: a test's stand-in client
 
 
 # Berry bushes say what they are: ripe "Press E to pick", bare "Nothing left to pick this season", out of season "Not in season".
