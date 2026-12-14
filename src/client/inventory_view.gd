@@ -4247,8 +4247,7 @@ func _dress_log_pile(entry: Dictionary) -> void:
 		piece.name = "PileLog%d" % i
 		piece.mesh = mesh
 		piece.position = LogPile.slot(i, r) + Vector3(float((i * 7) % 5 - 2) * 0.04, 0.0, 0.0)   # the ends a little uneven, as a hand-laid pile
-		var flip: int = floori((spot.position.x + 1.0) / 0.3) + floori(spot.position.y / 0.3)   # neighbours across and above lie the other way round, so their butts do not meet
-		piece.rotation = Vector3(float((i * 3) % 7) * 0.9, PI if flip % 2 == 1 else 0.0, 0.0)   # turned about its own length, every other one end for end
+		piece.rotation = Vector3(float((i * 3) % 7) * 0.9, PI if i % 2 == 1 else 0.0, 0.0)   # turned about its own length, every other one end for end
 		piece.scale = Vector3(1.0, girth, girth)
 		box.add_child(piece)
 
