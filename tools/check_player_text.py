@@ -223,6 +223,8 @@ SELF_TEST = [
     (lambda: name_problems("Make a Stone - Spoon."), "a made-up name"),
     (lambda: name_problems("Build a Wooden - Chest."), "a retired name"),
     (lambda: name_problems("Hold your hammer, right click and pick Lean-too: 20 sticks."), "a wrong pick name"),
+    (lambda: name_problems("Make one side a Doorway."), "a retired plain name"),
+    (lambda: not name_problems("Hold the hammer and pick Crude - Doorway: 20 thatch."), "a live tier name read as the retired name inside it"),
     (lambda: keep_problems("apple_early", "It keeps 3 game days."), "a wrong keeping time"),
     (lambda: keep_problems("apple_early", "It keeps a couple of days."), "a keeping time in words"),
 ]

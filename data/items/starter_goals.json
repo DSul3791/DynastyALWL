@@ -449,7 +449,7 @@
 		{
 			"id": "house_walls",
 			"title": "Build four walls",
-			"hint": "Hold the hammer, right click and pick Crude - Wall: 20 thatch, 3 twine and 6 sticks. Aim at the edge of your foundation and it snaps in place. Make one side a Crude - Doorway, and add a Crude - Window for light if you like.",
+			"hint": "Hold the hammer, right click and pick Crude - Wall: 20 thatch, 3 twine and 6 sticks. Aim at the edge of your foundation and it snaps in place. Four walls finish the goal. Eight close a whole Crude - Foundation. Make one side a Crude - Doorway, and add a Crude - Window for light if you like.",
 			"after": [
 				"house_foundation"
 			],
@@ -470,7 +470,7 @@
 		{
 			"id": "house_roof",
 			"title": "Put a roof on your house",
-			"hint": "Hold the hammer, right click and pick Crude - Roof 45: 30 thatch, 6 twine and 12 sticks. Aim at the top of a wall and it snaps in place. Cover the house with two panels. A roof keeps the rain off everything under it.",
+			"hint": "Hold the hammer, right click and pick Crude - Roof 45: 30 thatch, 6 twine and 12 sticks. Aim at the top of a wall and it snaps in place. The goal needs two panels. A roof over a whole Crude - Foundation takes four. A roof keeps the rain off everything under it.",
 			"after": [
 				"house_walls"
 			],

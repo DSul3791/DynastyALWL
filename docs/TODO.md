@@ -64,13 +64,11 @@ The check found the systems for all six activities in dev. The gaps are mostly i
 
 ### Building
 B1. **QA #80: the hoe does not level lumps near shovel work.** Near a dug tunnel mouth the hoe refuses some lumps of ground with nothing on them. Ground faults come first (R-CORE-GROUND-WATER-FIRST). Bug.
-B2. **No goal teaches a house.** The building goals stop at the lean-to, the bed, the workbench and the small chest. Add goals for a foundation, walls, a roof and a door. Thread "Make basics lists for six activities".
 B3. **Idea, QA #140: shelter and bed before traps.** The tester asks that the goals guide a new player to a bed and shelter before trapping. Today the trap goals come first in the list.
 B4. **Tier materials above Rustic.** R-BUILD-TIER-MATERIALS (rule): each tier uses the same kind of materials across the tier. Rustic is done (#2419). Dave's list for the tiers above (stone shingles, clay) is still open (CONSTRUCTION.md, 8 Dec). Check Refined and the tiers above against the rule. **Decision**.
 
 ### Fishing
 F1. **Fishing from a boat.** The log raft and the Outrigged Canoe are now in dev. Dave's idea (5 Dec 2026): "fishing boats to go check fishing traps". No design or test says that a rod, a net or a fish trap works from a moving deck. Check it first, then fix what fails.
-F2. **No goal for the river net.** The River net (R-FISH-RIVER-NET, 11 Dec 2026) has no goal. Add one after the fish trap goals. Thread "Make basics lists for six activities".
 F3. **Lobster or crab pots at sea.** No such catch exists. It needs new items. **Dave only** (FISHING.md open question 2).
 
 ### Farming
