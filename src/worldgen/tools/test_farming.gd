@@ -778,11 +778,11 @@ func _garden_till_checks() -> void:
 	for k in soil_beds:
 		items._items.erase(k)
 
-	# QA #142: a garden no bigger than the soil patch starts no countdown either.
+	# Dave 14 Dec 2026 (QA #142): every garden starts the countdown, a 1 by 1 too.
 	items.ground_height = func(_x, _z): return 10.0
 	items.report_position(1, Vector3(170.0, 10.0, 40.0))
 	items._last_dig.clear()
-	check(items.till_garden(1, inv, Vector3(170.5, 10.0, 40.5), hoe, 0, 101) and not items._garden_ready_ms.has(1), "a 1 by 1 garden starts no countdown")
+	check(items.till_garden(1, inv, Vector3(170.5, 10.0, 40.5), hoe, 0, 101) and items._garden_ready_ms.has(1), "a 1 by 1 garden starts the countdown too")
 	steps = 0
 
 	while items._garden_jobs.has(1) and steps < 300:
@@ -790,8 +790,22 @@ func _garden_till_checks() -> void:
 		items._garden_jobs_tick()
 		steps += 1
 
-	for k in items._items.keys().filter(func(b): return items._items[b].has("struct") and str(items._items[b]["struct"]["kind"]) == "tilled_bed" and absf(items._items[b]["pos"].x - 170.5) < 1.0):
+	# Dave 14 Dec 2026 (R-FARM-TILLED-STAYS): a levelling hoe turns tilled soil back into normal soil; another player's bed is left.
+	var beds_near = func(x: float) -> Array: return items._items.keys().filter(func(b): return items._items[b].has("struct") and str(items._items[b]["struct"]["kind"]) == "tilled_bed" and absf(items._items[b]["pos"].x - x) < 0.6 and absf(items._items[b]["pos"].z - 40.5) < 0.6)
+	var theirs: int = items._next_id
+	items._next_id += 1
+	items._items[theirs] = {"number": items.table.number_of("tilled_bed"), "count": 1, "pos": Vector3(172.5, 10.0, 40.5), "left": 1.0e9, "struct": {"kind": "tilled_bed", "yaw": 0.0, "owner": "someone-else"}}
+	var mine: int = (beds_near.call(170.5) as Array).size()
+	items._level_hold.clear()
+	items._last_dig.clear()
+	items.action(1, Net.ACT_HOE_SMOOTH, hoe, 0, 0, Vector3(170.5, 10.0, 40.5))
+	check(mine == 1 and (beds_near.call(170.5) as Array).is_empty() and items._items.has(theirs), "the levelling hoe turns my tilled bed back to normal soil and leaves another player's (%d of mine before)" % mine)
+	items._items.erase(theirs)
+
+	for k in beds_near.call(170.5):
 		items._items.erase(k)
+
+	items._garden_ready_ms.clear()
 
 	# Plant: one click fills the grid's usable points, from the pack and then from what lies nearby; a crop needs a tilled bed.
 	items.ground_height = func(_x, _z): return 10.0

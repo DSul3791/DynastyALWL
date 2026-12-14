@@ -628,9 +628,11 @@ static func trodden_path() -> Node3D:
 
 # A tilled bed (Dave 14 Nov 2026: "when you till the soil, it gets a bumpy texture and looks dark and rich, just like a real garden"): dark, moist soil
 # PROJECTED onto the ground with a Decal like the trodden path, so it follows the ground, with furrows across it and crumbly clods drawn into its colour
-# and a normal map, so the light picks out the bumps. 1 m square with soft edges, so beds side by side read as one patch of garden. No collision. Our own art.
+# and a normal map, so the light picks out the bumps. No collision. Our own art.
+# Dave 14 Dec 2026 (QA #142 thread): "no reason for the soil to get strange black squares ... apply a tilled soil like rough texture to the whole area of the
+# garden": each bed is exactly its 1 m with no faded edge and the furrows run on across beds, so a garden reads as one tilled surface; brown, not near-black.
 const TILLED_PX := 128
-const TILLED_SPAN_M := 1.1     # a little over the 1 m bed, fading out at its edges
+const TILLED_SPAN_M := 1.0     # exactly the 1 m bed: beds side by side join with no seam or overlap
 const TILLED_FURROWS := 4      # ridges across a bed
 static var _tilled_albedo: ImageTexture
 static var _tilled_normal: ImageTexture
@@ -639,10 +641,20 @@ static var _tilled_normal: ImageTexture
 # The soil's height at a pixel, 0 to 1: furrow ridges plus clods (the same for the colour and the normal map).
 static func _tilled_height(x: float, y: float, noise: FastNoiseLite, clods: FastNoiseLite) -> float:
 	var ridge: float = 0.5 + 0.5 * sin(y / float(TILLED_PX) * TAU * float(TILLED_FURROWS))
-	return clampf(0.6 * ridge + 0.25 * (noise.get_noise_2d(x, y) * 0.5 + 0.5) + 0.15 * maxf(clods.get_noise_2d(x, y), 0.0) * 2.0, 0.0, 1.0)
+	return clampf(0.6 * ridge + 0.25 * (_wrapped(noise, x, y) * 0.5 + 0.5) + 0.15 * maxf(_wrapped(clods, x, y), 0.0) * 2.0, 0.0, 1.0)
 
 
-static func _tilled_pixels(normal_map: bool, edged: bool = true) -> Image:
+# Noise that repeats every TILLED_PX both ways (four reads cross-faded), so beds and the metres of a block join with no seam.
+static func _wrapped(noise: FastNoiseLite, x: float, y: float) -> float:
+	var p: float = float(TILLED_PX)
+	var u: float = fposmod(x, p) / p
+	var v: float = fposmod(y, p) / p
+	var x0: float = fposmod(x, p)
+	var y0: float = fposmod(y, p)
+	return lerpf(lerpf(noise.get_noise_2d(x0, y0), noise.get_noise_2d(x0 - p, y0), u), lerpf(noise.get_noise_2d(x0, y0 - p), noise.get_noise_2d(x0 - p, y0 - p), u), v)
+
+
+static func _tilled_pixels(normal_map: bool) -> Image:
 	var image: Image = Image.create(TILLED_PX, TILLED_PX, false, Image.FORMAT_RGBA8)
 	var noise: FastNoiseLite = FastNoiseLite.new()
 	noise.seed = 131
@@ -650,8 +662,7 @@ static func _tilled_pixels(normal_map: bool, edged: bool = true) -> Image:
 	var clods: FastNoiseLite = FastNoiseLite.new()
 	clods.seed = 137
 	clods.frequency = 0.3
-	var soil: Color = Color(0.17, 0.11, 0.07)   # dark, rich, damp loam
-	var half: float = float(TILLED_PX) * 0.5
+	var soil: Color = Color(0.27, 0.19, 0.12)   # rich, damp loam (was 0.17, 0.11, 0.07: read as black squares on the grass)
 
 	for y in TILLED_PX:
 		for x in TILLED_PX:
@@ -664,10 +675,8 @@ static func _tilled_pixels(normal_map: bool, edged: bool = true) -> Image:
 				image.set_pixel(x, y, Color(n.x * 0.5 + 0.5, n.y * 0.5 + 0.5, n.z * 0.5 + 0.5, 1.0))
 				continue
 
-			var edge: float = maxf(absf(float(x) + 0.5 - half), absf(float(y) + 0.5 - half)) / half * (TILLED_SPAN_M * 0.5)   # metres from the middle, square
-			var a: float = 1.0 - smoothstep(0.46, TILLED_SPAN_M * 0.5, edge) if edged else 1.0
 			var shade: float = 0.7 + 0.55 * h   # the furrow bottoms darker, the ridge tops and clods lighter
-			image.set_pixel(x, y, Color(soil.r * shade, soil.g * shade, soil.b * shade, a))
+			image.set_pixel(x, y, Color(soil.r * shade, soil.g * shade, soil.b * shade, 1.0))
 
 	image.generate_mipmaps()
 	return image
@@ -694,14 +703,14 @@ static func tilled_soil() -> Node3D:
 
 
 # A big garden's 10 m tilled block (FarmRules.BLOCK_SIDE, Dave 10 Dec 2026): the bed's soil laid ten by ten in one decal (a smaller picture a metre,
-# TILLED_BLOCK_PX), its outer edge faded like a bed's. PLACEHOLDER look.
+# TILLED_BLOCK_PX), edge to edge like a bed, so blocks side by side read as one garden. PLACEHOLDER look.
 const TILLED_BLOCK_PX := 48      # pixels a metre in a block
 static var _block_albedo: ImageTexture
 static var _block_normal: ImageTexture
 
 
 static func _tilled_block_pixels(normal_map: bool) -> Image:
-	var tile: Image = _tilled_pixels(normal_map, false)
+	var tile: Image = _tilled_pixels(normal_map)
 	tile.clear_mipmaps()
 	tile.resize(TILLED_BLOCK_PX, TILLED_BLOCK_PX, Image.INTERPOLATE_BILINEAR)
 	var side: int = TILLED_BLOCK_PX * 10
@@ -710,18 +719,6 @@ static func _tilled_block_pixels(normal_map: bool) -> Image:
 	for bx in 10:
 		for by in 10:
 			image.blit_rect(tile, Rect2i(0, 0, TILLED_BLOCK_PX, TILLED_BLOCK_PX), Vector2i(bx * TILLED_BLOCK_PX, by * TILLED_BLOCK_PX))
-
-	if not normal_map:
-		var band: int = floori(TILLED_BLOCK_PX / 8.0)   # the last few centimetres fade out, so blocks side by side read as one garden
-
-		for n in band:
-			var a: float = float(n + 1) / float(band + 1)
-
-			for k in side:
-				for p in [Vector2i(n, k), Vector2i(side - 1 - n, k), Vector2i(k, n), Vector2i(k, side - 1 - n)]:
-					var c: Color = image.get_pixelv(p)
-					c.a = minf(c.a, a)
-					image.set_pixelv(p, c)
 
 	image.generate_mipmaps()
 	return image
@@ -734,7 +731,7 @@ static func tilled_block() -> Node3D:
 
 	var root: Node3D = Node3D.new()
 	var decal: Decal = Decal.new()
-	decal.size = Vector3(10.05, 1.6, 10.05)
+	decal.size = Vector3(10.0, 1.6, 10.0)
 	decal.texture_albedo = _block_albedo
 	decal.texture_normal = _block_normal
 	decal.cull_mask = _decal_mask
