@@ -14816,7 +14816,7 @@ func _repair_hint(entry: Dictionary) -> String:
 
 
 # --- Sharpening (master s2.2 rules 6-8, s4 item 2; data/items/smithing.json). A timed job per player, not saved: it stops on quit. ---
-var _sharpening: Dictionary = {}   # peer -> {slot, number, how ("whetstone" or "grindstone"), pos (where it started), done (work seconds), need (seconds for this tool), sharp (sharpness used at its start), applied (sharpness given back so far), lost (maximum durability taken so far), since (seconds since the last step)}
+var _sharpening: Dictionary = {}   # peer -> {slot, number, how ("whetstone" or "grindstone"), pos (where it started), done (work seconds), need (seconds for this tool), sharp (sharpness used at its start), applied (sharpness given back so far), lost (maximum durability taken so far), since (seconds since the last step), credited (the practice, goal and whetstone use paid)}
 const SHARPEN_STEP_S := 2.0   # Dave 14 Dec 2026 ("the sharpness should be climbing so we can see it"): the work so far is given back at most every 2 s (an open pack window rebuilds on each step)
 
 

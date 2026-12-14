@@ -41,7 +41,9 @@ var _scan_left: float = 0.0
 var _streams: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
 var _sharpen_how: int = 0
-var _sharpen_player: AudioStreamPlayer = null   # flat, at the player: the job is the player's own work
+var _sharpen_player: AudioStreamPlayer3D = null   # at the player's body (a world sound, test_world_sound_3d): the job is the player's own work
+var _sharpen_fading: Array = []                    # older sharpening loops fading out
+var _hands: Vector3 = Vector3.ZERO                 # the player's hands, from the last update: a new loop starts there
 
 
 func setup(stage) -> void:
@@ -77,7 +79,7 @@ func set_sharpening(how: int) -> void:
 	_sharpen_how = how
 
 	if _sharpen_player != null:   # the old loop fades out in update
-		_sharpen_player.set_meta("off", true)
+		_sharpen_fading.append(_sharpen_player)
 		_sharpen_player = null
 
 	if how == 0:
@@ -88,28 +90,36 @@ func set_sharpening(how: int) -> void:
 	if list.is_empty():
 		return
 
-	_sharpen_player = AudioStreamPlayer.new()
+	_sharpen_player = AudioStreamPlayer3D.new()
 	_sharpen_player.stream = list[0]
 	_sharpen_player.bus = "Foley"
 	_sharpen_player.volume_db = -40.0
+	_sharpen_player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	_sharpen_player.unit_size = UNIT_SIZE
+	_sharpen_player.max_distance = REACH_M
 	add_child(_sharpen_player)
+	_sharpen_player.add_to_group("world_sounds")
+	_sharpen_player.global_position = _hands
 	_sharpen_player.play(_rng.randf() * 6.0)
 	last = "%s (%s)" % [SHARPEN_SOUNDS[how], SoundStage.tag(list[0])]
 
 
-func _fade_sharpen(delta: float) -> void:
-	for child in get_children():
-		var player: AudioStreamPlayer = child as AudioStreamPlayer
+# The sharpening loop follows the player's body (hands height) and fades in; older loops fade out and go.
+func _fade_sharpen(delta: float, body: CharacterBody3D) -> void:
+	_hands = body.global_position + Vector3(0.0, 1.0, 0.0)
 
-		if player == null or player.is_queued_for_deletion():
-			continue
+	if _sharpen_player != null:
+		_sharpen_player.global_position = _hands
+		_sharpen_player.volume_db = move_toward(_sharpen_player.volume_db, SHARPEN_DB, FADE_DB_PER_SEC * delta * 2.0)
+		loops_playing += 1
 
-		var off: bool = player.has_meta("off")
-		player.volume_db = move_toward(player.volume_db, -80.0 if off else SHARPEN_DB, FADE_DB_PER_SEC * delta * (1.0 if off else 2.0))
+	for player in _sharpen_fading.duplicate():
+		player.volume_db = move_toward(player.volume_db, -80.0, FADE_DB_PER_SEC * delta)
 
-		if off and player.volume_db <= -78.0:
+		if player.volume_db <= -78.0:
 			player.stop()
 			player.queue_free()
+			_sharpen_fading.erase(player)
 		else:
 			loops_playing += 1
 
@@ -136,7 +146,7 @@ func update(delta: float, body: CharacterBody3D) -> void:
 		else:
 			loops_playing += 1
 
-	_fade_sharpen(delta)
+	_fade_sharpen(delta, body)
 
 
 func _scan(here: Vector3) -> void:
