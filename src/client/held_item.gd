@@ -2525,6 +2525,14 @@ func _update_blueprint() -> void:
 	var from: Vector3 = _camera.global_position
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * 5.0)
 	var hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(query)
+
+	if hit.is_empty() and bool(PlacementRules.structure_of_kit(_placement, kit).get("on_rope", false)):   # a trap on a rope (R-FISH-TRAP-ROPE): the bed under the aim, up to its rope's length down
+		var over: Vector3 = from - _camera.global_transform.basis.z * 5.0
+		var bed: float = _terrain_y(over.x, over.z, over.y, Interact.TRAP_ROPE_M)
+
+		if not is_nan(bed):
+			hit = {"position": Vector3(over.x, bed, over.z), "normal": Vector3.UP}
+
 	_blueprint.visible = not hit.is_empty()
 	_blueprint_ok = not hit.is_empty()
 
@@ -2667,8 +2675,8 @@ func _update_blueprint() -> void:
 
 	# The server refuses a spot more than PLACE_REACH_M (6 m) from the player's feet; the ghost's ray starts at the camera, which in third person
 	# is behind the body, so a green ghost could still be refused with "Too far to place that".
-	if (blueprint_state == "open" or blueprint_state == "covered") and _inv._player_position.is_valid() and (_inv._player_position.call() as Vector3).distance_to(_blueprint_at) > PLACE_REACH_M:
-		blueprint_state = "far"
+	if (blueprint_state == "open" or blueprint_state == "covered") and _inv._player_position.is_valid() and (_inv._player_position.call() as Vector3).distance_to(Interact.place_reach_point(PlacementRules.structure_of_kit(_placement, kit), _blueprint_at, _inv._player_position.call())) > PLACE_REACH_M:
+		blueprint_state = "far"   # a trap on a rope is measured from straight over it, as the server does (R-FISH-TRAP-ROPE)
 
 	var blocked: bool = blueprint_state != "open" and blueprint_state != "covered"   # every reason is red, so a new one can never leave a green ghost that will not place
 	_blueprint_ok = _blueprint_ok and not blocked and (not _blueprinting() or blueprints.plan_picked < 0 or blueprints.can_afford(_build_tier()))   # a single piece without the materials is set down as a blue blueprint site (Dave 5 Nov 2026); a saved plan still needs them all

@@ -4811,6 +4811,21 @@ static func fish_trap(grow: float = 1.0, tone: int = 0) -> Node3D:
 	return holder
 
 
+# The rope and float of a trap on a rope (R-FISH-TRAP-ROPE, Dave 14 Dec 2026: "lowered with a rope and have a float"), as a creel is worked: a
+# rope from the trap's top straight up `rope_m` to a round cork float on the surface, a short marker stick standing out of it so it is seen
+# from the shore. Drawn in the trap's own frame (inventory_view adds it to the placed trap); about 60 triangles. Named TrapFloat.
+static func trap_float(rope_m: float) -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	root.name = "TrapFloat"
+	var cork: StandardMaterial3D = _tone_mat(Color(0.72, 0.56, 0.32))
+	var top: float = maxf(rope_m, 0.5)
+	_rod(root, Vector3(0.0, 0.35, 0.0), Vector3(0.0, top - 0.04, 0.0), 0.012, _frame)   # the rope
+	_cyl(root, 0.14, 0.12, Vector3(0.0, top, 0.0), cork, 8)                                 # the float, half under the surface
+	_cyl(root, 0.015, 0.45, Vector3(0.0, top + 0.26, 0.0), _log, 4)                         # the marker stick
+	return root
+
+
 # A River net (R-FISH-RIVER-NET, QA #125): 4 m of twine net hung from a float line between two stakes driven into the bed, its foot weighted
 # down. The mesh is one dark panel (the net seen from a few metres), the float line, a row of cork floats and the two stakes. About 350 triangles.
 static func river_net() -> Node3D:

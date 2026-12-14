@@ -2708,7 +2708,7 @@ func _save_copy(id: int) -> Dictionary:
 	elif out.has("struct") and out["struct"].has("rolled_s"):
 		var hours: Dictionary = {"rolled_s": float(out["struct"]["rolled_s"])}   # a fish trap or a chicken coop: up to when its hours are worked out
 
-		for k in ["hungry_h", "owed_kg", "pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h", "litter_h", "feed_by", "muck"]:   # a coop's or cage's hours with no food, the food owed, its animals' taming, its chicks' and young birds' growing, its fertile eggs and its crowded hours; an Animal cage's other food's hungry hours (feed_by)
+		for k in ["hungry_h", "owed_kg", "pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h", "litter_h", "feed_by", "muck", "rope_m"]:   # a trap's rope (R-FISH-TRAP-ROPE); a coop's or cage's hours with no food, the food owed, its animals' taming, its chicks' and young birds' growing, its fertile eggs and its crowded hours; an Animal cage's other food's hungry hours (feed_by)
 			if out["struct"].has(k):
 				hours[k] = out["struct"][k]
 
@@ -4757,6 +4757,9 @@ func _struct_extra(it: Dictionary) -> Dictionary:
 
 	if _rafts.is_raft(it):
 		_rafts.extra_of(it, extra)   # a raft: its sail step and anchor (LOG_RAFT.md)
+
+	if it["struct"].has("rope_m"):
+		extra["rope"] = float(it["struct"]["rope_m"])   # a trap on a rope: how far up its float rides (R-FISH-TRAP-ROPE)
 
 	return extra
 
@@ -8313,7 +8316,7 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 
 		return
 
-	if _peer_pos[peer].distance_to(at) > PLACE_REACH_M:
+	if _peer_pos[peer].distance_to(Interact.place_reach_point(_structure_of_kit(kit_id), at, _peer_pos[peer])) > PLACE_REACH_M:   # a trap on a rope: from straight over it (R-FISH-TRAP-ROPE)
 		_say(peer, "Too far to place that.")   # every refusal below says why, so the ghost doing nothing is never a mystery (Dave 31 Oct 2026)
 		return
 
@@ -11076,7 +11079,7 @@ func _load_world_items() -> void:
 				if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has("owed_kg"):
 					entry["struct"]["owed_kg"] = float(trap_state["owed_kg"])
 
-				for k in ["pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h", "litter_h", "feed_by", "muck"]:   # a cage's or coop's taming, its brood, fertile eggs and crowded hours; an Animal cage's other food's hungry hours (server_coops.gd)
+				for k in ["pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h", "litter_h", "feed_by", "muck", "rope_m"]:   # a trap's rope (R-FISH-TRAP-ROPE); a cage's or coop's taming, its brood, fertile eggs and crowded hours; an Animal cage's other food's hungry hours (server_coops.gd)
 					if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has(k):
 						entry["struct"][k] = trap_state[k]
 
@@ -17412,6 +17415,9 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 
 	if bool(_structures.get(str(def["kind"]), {}).get("fish_trap", false)) or bool(_structures.get(str(def["kind"]), {}).get("sap_tap", false)):
 		entry["struct"]["rolled_s"] = _now_game_s()   # its first hour starts now (_fish_trap_catch_up, _sap_tap_catch_up)
+
+	if bool(_structures.get(str(def["kind"]), {}).get("on_rope", false)) and water_depth_at.is_valid():
+		entry["struct"]["rope_m"] = snappedf(maxf(float(water_depth_at.call(spot)), 0.0), 0.1)   # its rope up to the float on the surface (R-FISH-TRAP-ROPE)
 
 	if attaching:
 		_refresh_pots()   # the fire under it takes the firewood cap now
