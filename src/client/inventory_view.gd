@@ -2884,6 +2884,8 @@ const GLIDE_RATE := 10.0  # per second: a moved cart covers most of the way to i
 var pulling_id: int = 0          # cart_pull: the cart this player holds the handle of, 0 none
 var raft_ids: Dictionary = {}    # world id -> true: the Log rafts this client has been sent (gone ones are dropped where they are read)
 var captain_raft_id: int = 0     # raft_captain: the Log raft whose tiller this player holds, 0 none (terrain_client sails it)
+var pull_pace_mps: float = 0.0   # and its pace: the walk is capped there (terrain_client)
+var _gliding: Dictionary = {}    # world id -> true while its node is still on the way to its place
 var sharpen_how: int = 0         # sharpening (protocol 186): the player's own sharpening job, 0 none, 1 whetstone, 2 grindstone (status strip, sound)
 var sharpen_slot: int = -1       # and the pack slot being sharpened
 
@@ -2895,8 +2897,6 @@ func sharpen_percent() -> int:
 
 	var entry: Dictionary = table.entry(table.id_of(inventory.numbers[sharpen_slot]))
 	return int(floor(SmithingRules.sharpness(entry, inventory.inst_of(sharpen_slot)) * 100.0))
-var pull_pace_mps: float = 0.0   # and its pace: the walk is capped there (terrain_client)
-var _gliding: Dictionary = {}    # world id -> true while its node is still on the way to its place
 
 
 # True when a cart with a bed for crates stands within 3 m of the point (a crate there can be lifted onto it; a sled has no bed).

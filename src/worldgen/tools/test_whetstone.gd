@@ -164,6 +164,22 @@ func _init() -> void:
 	check(not items._sharpening.has(1) and inv.sharpness_used(slot) < at and said[-1].contains("water"), "an empty waterskin stops it (%s)" % said[-1])
 	inv.wear[inv.numbers.find(n("waterskin"))] = 500
 
+	# Moving the tool to another slot mid-job: the sharpness given back so far stays, and the whetstone still wears (no free sharpening).
+	dull(slot, 1.0)
+	var wear_before: int = inv.wear[whet]
+	items.action(1, Net.ACT_REPAIR, slot, 0, 0, Vector3.ZERO)
+	run(full_s * 0.5)
+	var to: int = inv.numbers.find(0)
+	inv.move(slot, to)
+	run(1.0)
+	check(inv.numbers[to] == n(tool) and inv.sharpness_used(to) < at and inv.wear[whet] == wear_before + 1 and told[-1] == [1, to],
+		"a tool moved mid-job keeps what came back (%d of %d used), the whetstone wears once, and the job takes it up in its new slot (%s)" % [inv.sharpness_used(to), at, str(told[-1])])
+	items.report_position(1, HERE + Vector3(3.0, 0.0, 0.0))
+	run(1.0)
+	items.report_position(1, HERE)
+	check(not items._sharpening.has(1) and told[-1] == [0, -1], "walking away ends it and the client is told")
+	inv.move(to, slot)
+
 	# Sitting on a seat is faster.
 	var seat_kind: String = ""
 

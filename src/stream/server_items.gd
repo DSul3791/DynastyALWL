@@ -14766,6 +14766,7 @@ func _deconstruct(peer: int, inv, slot: int) -> void:
 		return
 
 	if _sharpening.has(peer) and int(_sharpening[peer]["slot"]) == slot:
+		_credit_sharpen(peer, inv, _sharpening[peer])   # the steps so far did real work
 		_end_sharpen(peer)   # the edge being sharpened is gone
 
 	var parts: Array = SmithingRules.take_apart(recipe, func(num: int) -> String: return table.id_of(num))
@@ -14926,6 +14927,7 @@ func _sharpen_tick(spent: float) -> void:
 		var slot: int = int(job["slot"])
 
 		if inv.numbers[slot] != int(job["number"]) or _is_broken(inv, slot):   # the tool left the slot or broke: on to the next one
+			_credit_sharpen(peer, inv, job)   # the steps so far did real work: no free sharpness by moving the tool
 			_next_sharpen(peer, inv, job)
 			continue
 
@@ -14989,18 +14991,24 @@ func _sharpen_step(peer: int, inv, job: Dictionary) -> void:
 	_send_changes(peer, inv, before)
 
 
-# The job ends (done, or stopped part-way): the last step, then, when some edge came back, the practice, the goal and one whetstone use per tool.
+# The job ends (done, or stopped part-way): the last step, then the credit.
 func _apply_sharpen(peer: int, inv, job: Dictionary) -> void:
 	_sharpen_step(peer, inv, job)
+	_credit_sharpen(peer, inv, job)
 
-	if int(job["applied"]) <= 0:
+
+# When some edge came back: the practice, the goal and one whetstone use per tool. Once per job, however it ended.
+func _credit_sharpen(peer: int, inv, job: Dictionary) -> void:
+	if int(job["applied"]) <= 0 or bool(job.get("credited", false)):
 		return
 
+	job["credited"] = true
 	practice(peer, "tool_care")
 	_goal_event(peer, "tool_sharpened")   # ADD-09: some edge really came back (applied > 0); a job stopped part-way counts, it restored in proportion
+	var stone: int = _whetstone_slot(inv)
 
-	if str(job["how"]) == "whetstone":
-		_wear_slot(peer, inv, _whetstone_slot(inv), "sharpen")
+	if str(job["how"]) == "whetstone" and stone >= 0:
+		_wear_slot(peer, inv, stone, "sharpen")
 
 
 func _next_sharpen(peer: int, inv, job: Dictionary) -> void:
