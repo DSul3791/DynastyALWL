@@ -1250,6 +1250,9 @@ static func _lift_bases(cfg: Dictionary, rows: Array, defs: Array, grid: Diction
 	if out.is_empty():
 		var under: int = _lift_under_row(rows, defs, grid, pos, i)
 
+		if under < 0 and not bool(defs[i].get("piece", false)) and not bool(defs[i].get("foundation", false)):
+			under = _lift_wall_face(rows, defs, grid, pos)   # a wall torch or lantern row hung on a wall face takes its wall's lift (gate review of #2592)
+
 		if under >= 0:
 			out.append(under)
 

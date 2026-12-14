@@ -313,6 +313,9 @@ func _function_checks() -> void:
 	# Gate review of #2592: a thing hung on the outer face of a wall, with no piece under it, takes that wall's lift (section 7 item 2).
 	check(absf(Rules.lift_under([slab, wall, stacked, gable, side, panel], built, Vector3(-1.2, 14.0, -2.5)) - LIFT) < 0.01, "a lantern on the outer face of the stacked wall rises 1.6 m with it")
 	check(absf(Rules.lift_under([slab, wall, stacked, gable, side, panel], built, Vector3(-1.2, 11.5, -2.5))) < 0.01, "a lantern on the outer face of the ground wall stays")
+	var sconce: Dictionary = _row(old, "torch_sconce", Vector3(-1.2, 14.0, -2.5))
+	var lit: Dictionary = Rules.wall_lifts(old, [slab, wall, stacked, sconce])
+	check(absf(float(lit["lifts"][3]) - LIFT) < 0.01, "a torch sconce row on the outer face of the stacked wall rises 1.6 m with it (%s)" % str(lit["lifts"]))
 	var on_old: Dictionary = _row(old, "wooden_gable_65_2", Vector3(1.2, 12.7, -2.2))
 	var twin: Dictionary = Rules.wall_lifts(old, [slab, side, on_old])
 	check(absf(float(twin["lifts"][2]) - LIFT) < 0.01, "an old second-row gable on a ground wall top rises 1.6 m with the wall (%s)" % str(twin["lifts"]))
