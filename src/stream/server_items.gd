@@ -6624,8 +6624,9 @@ func _level_untill(peer: int, at: Vector3) -> int:
 	return gone
 
 
-# Ground tilled again within the month is no longer fallow: the fallow records that overlap the new bed or block (`half` its half side; squares,
-# unturned) go, so the pale fallow decal never lies over the new tilled soil. A 10 m fallow block goes whole.
+# Ground tilled again within the month is no longer fallow: the fallow records that overlap the new bed or block (`half` its half side) go, so the
+# pale fallow decal never lies over the new tilled soil. A 10 m fallow block goes whole. The square test reaches x1.42 so a turned garden's
+# corners count too (a slight over-clear is fine).
 func _clear_fallow(at: Vector3, half: float) -> void:
 	for id in _ids_near(at, half + float(FarmRules.BLOCK_SIDE)):
 		var it: Dictionary = _items.get(id, {})
@@ -6633,7 +6634,7 @@ func _clear_fallow(at: Vector3, half: float) -> void:
 		if not it.has("struct") or not FALLOW_KINDS.has(str(it["struct"].get("kind", ""))):
 			continue
 
-		var reach: float = half + float(_structures.get(str(it["struct"]["kind"]), {}).get("footprint_x", 1.0)) * 0.5 - 0.05
+		var reach: float = (half + float(_structures.get(str(it["struct"]["kind"]), {}).get("footprint_x", 1.0)) * 0.5) * 1.42
 
 		if absf(it["pos"].x - at.x) < reach and absf(it["pos"].z - at.z) < reach:
 			_items.erase(id)
