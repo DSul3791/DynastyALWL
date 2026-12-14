@@ -202,6 +202,7 @@ func bush_checks() -> void:
 	items.give(1, n("oak_seed"), 1)
 	items.action(1, Net.ACT_PLANT_BUSH, slot_of("oak_seed"), 0, 0, Vector3(0.0, 10.0, 3.0))
 	check(items._saplings.size() == 3 and ev("bush_replanted") == 1, "an oak seed planted as a sapling is not a replanted bush: still 1 (%d planted)" % items._saplings.size())
+	check(ev("tree_planted") == 1, "the oak seed counts tree_planted once (%d)" % ev("tree_planted"))
 
 
 # --- ADD-08 snare_set: server_traps.on_placed (the Bird trap is another kind) ---

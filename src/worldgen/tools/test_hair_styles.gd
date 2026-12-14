@@ -5,7 +5,7 @@ extends SceneTree
 # Checks: every style of hair_models.gd is imported as one mesh, one-sided, casting ordinary shadows, with its textures VRAM Compressed (docs/design/CHARACTER_MESHES.md);
 # body_1 and body_2 wear every style on the head bone, sitting on the head (crown, sides and back) in the idle pose; the Head slider grows the hair with the head; changing
 # the style swaps the one hair node and "" takes it off; the hair colour tints a grey copy of it (the default colour leaves it as painted); the creator offers every style and no hair
-# in one lineup; share codes keep the style (version 5) and older codes load with no hair.
+# in one lineup; share codes keep the style (version 5) and older codes load with no hair; headwear hides the hair (QA #134).
 # Run: godot --headless --path . --script res://src/worldgen/tools/test_hair_styles.gd
 const Body := preload("res://src/client/character/dynasty_body.gd")
 const HairModels := preload("res://src/client/character/hair_models.gd")
@@ -13,6 +13,7 @@ const Generator := preload("res://src/client/character/body_generator.gd")
 const Logic := preload("res://src/client/character/creator_logic.gd")
 const BodyModels := preload("res://src/client/character/body_models.gd")
 const HairFit := preload("res://src/client/character/hair_fit.gd")
+const WornLook := preload("res://src/client/worn_look.gd")
 
 const CROWN_FROM_Y := 1.60        # Body 1 model space: the skull's upper part (crown 1.70)
 # The middle of Body 1's skull above the ears in its model space (tools/hair/body_fit.py skull_box of Dynasty_Base_Male.glb), where every hair
@@ -326,6 +327,15 @@ func _init() -> void:
 		g["hair"] = Body.DEFAULT_HAIR
 		body.set_proportions(g)
 		_check(mat != null and mat.albedo_texture == painted and mat.albedo_color.is_equal_approx(Color(1, 1, 1)), "%s: back to the default colour draws the painted hair again" % model)
+		# Headwear hides the hair (QA #134: hair through the hat); a new style under the hat stays hidden; taking the hat off shows it again.
+		WornLook.attach(body, ["straw_hat"], false)
+		_check(body.hair != null and not body.hair.visible, "%s: the hair is not drawn under a hat" % model)
+		g["hair_model"] = "short_curly"      # was crew_cut
+		body.set_proportions(g)
+		_check(body.hair != null and not body.hair.visible, "%s: a new style under the hat stays hidden" % model)
+		WornLook.attach(body, ["fibre_pants"], false)
+		_check(body.hair != null and body.hair.visible, "%s: the hair shows again without the hat" % model)
+		WornLook.attach(body, [], false)
 		g["hair_model"] = ""
 		body.set_proportions(g)
 		await process_frame

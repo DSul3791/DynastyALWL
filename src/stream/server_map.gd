@@ -33,6 +33,7 @@ var _records: Dictionary = {} # character key -> {"blocks": {Vector2i: {"cells":
 var _peer_key: Dictionary = {}   # peer -> the key its record is under (kept so a record can be unloaded when its last peer leaves)
 var _last_at: Dictionary = {}    # peer -> Vector3 of its last survey (or of where it was first seen or landed)
 var _last_ms: Dictionary = {}    # peer -> msec when _last_at was set
+var _caved: Dictionary = {}      # peer -> true while the character is inside a cave (the cave goal counts each going in once)
 var _sent: Dictionary = {}       # peer -> {Vector2i: [version sent, msec sent]}
 var _trail_ver: int = 0             # counts every change to any record's trails (a block's version, for what each peer was sent)
 var _trails_sent: Dictionary = {}  # peer -> {Vector2i trail block: the version of its routes sent}
@@ -114,8 +115,13 @@ func note_position(peer: int, pos: Vector3) -> void:
 		return
 
 	if in_cave.is_valid() and bool(in_cave.call(pos)):
+		if goal_event.is_valid() and not _caved.has(peer):
+			_caved[peer] = true
+			goal_event.call(peer, "cave_entered")   # the goal "Walk into a cave or an old mine": once each time the character goes in
+
 		return   # no view of the land from inside a cave; the next step outside surveys
 
+	_caved.erase(peer)
 	_last_at[peer] = pos
 	_last_ms[peer] = now
 	survey(peer, pos)
@@ -637,6 +643,9 @@ func pin_act(peer: int, kind: int, id: int, x: float, z: float, text: String) ->
 
 			pins.append([int(rec["pin_next"]), x, z, name if name != "" else "Mark"])
 			rec["pin_next"] = int(rec["pin_next"]) + 1
+
+			if goal_event.is_valid():
+				goal_event.call(peer, "map_marked")   # the goal "Put a mark on your map"
 		Net.PIN_RENAME:
 			if at < 0 or name == "":
 				return false
@@ -707,6 +716,7 @@ func forget_peer(peer: int) -> void:
 	var key: String = str(_peer_key.get(peer, ""))
 	_peer_key.erase(peer)
 	_last_at.erase(peer)
+	_caved.erase(peer)
 	_last_ms.erase(peer)
 	_sent.erase(peer)
 	_trails_sent.erase(peer)
