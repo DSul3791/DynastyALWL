@@ -661,7 +661,7 @@ func _reshape_checks(cfg: Dictionary) -> void:
 		if again._items[id].has("struct") and str(again._items[id]["struct"]["kind"]) == "thatch_roof_65":
 			again._items[id]["pos"] = Vector3(700.0, 12.4 + rise25, 699.0)   # as the 25 degree world had it: the low end on the wall top
 
-	again._area_recovered[again.area_key_of(700.0, 699.0)] = true   # its area file is written again, as the reshape does
+	again._area_recovered[ItemsScript.area_key_of(700.0, 699.0)] = true   # its area file is written again, as the reshape does
 	again._dirty = true
 	again.save()
 	var header: FileAccess = FileAccess.open(dir + "/world_items.json", FileAccess.READ)

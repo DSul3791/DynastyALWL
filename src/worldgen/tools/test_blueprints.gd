@@ -181,7 +181,7 @@ func _wall_size_checks(live: Dictionary) -> void:
 			check(str(row["name"]) == "%s - Wall 2x%d" % [t[2], size[0]] and int(row["number"]) == 430 + n and int(items_data[id]["number"]) == 1698 + n and int(def["state"]) == 555 + n, "%s: named %s - Wall 2x%d, numbers %d, %d and %d" % [id, t[2], size[0], 430 + n, 1698 + n, 555 + n])
 			check(str(def["piece_kind"]) == "wall" and float(def["height_m"]) == float(size[1]) and float(def["footprint_x"]) == 2.0 and str(def["kit"]) == id and LookTable.has_look(str(def["look"])), "%s: a 2 m wide wall %.0f m tall with a look" % [id, float(size[1])])
 			check(int(row["hammer"]) == int(whole["hammer"]), "%s: the hammer its tier's wall needs" % id)
-			var want: Array = whole["cost"].map(func(c): return [str(c[0]), float((int(c[1]) * int(size[2]) + int(size[3]) - 1) / int(size[3]))])
+			var want: Array = whole["cost"].map(func(c): return [str(c[0]), ceilf(float(int(c[1]) * int(size[2])) / float(size[3]))])
 			check(JSON.stringify(row["cost"]) == JSON.stringify(want), "%s: costs the tier wall in proportion to its area, rounded up (%s, wanted %s)" % [id, JSON.stringify(row["cost"]), JSON.stringify(want)])
 			n += 1
 
