@@ -19,7 +19,7 @@ Date: 14 Dec 2026. Thread "Add sloped gable wall pieces".
 | D9 | Every other building piece is reviewed and adjusted to the new wall sizes. | "all other building pieces must be reviewed and adjusted for the new wall sizes." |
 | D10 | Foundations must be wide enough for the new walls. | "we also need to make sure foundations are wide enough for our new walls." |
 
-The names "Roof 65" and "Gable 65" do not change (R-BUILD-ROOF-65 uses these names). The slope changes from 25 deg to 26.6 deg from flat, which is 63.4 deg from upright, not 65. The name is a label, not a measurement.
+The names "Roof 65" and "Gable 65" do not change (R-BUILD-ROOF-65 uses these names). The slope changes from 25 deg to 26.6 deg from flat, which is 63.4 deg from upright, not 65. The name is a label, not a measurement. In `structures.json` write `slope_deg` 26.565 (the angle whose rise is exactly 1.0 m over 2 m; `placement_rules.gd` `roof_panel_rise`). The value 26.6 gives 1.001 m, and the error adds up row by row.
 
 ## 2. Sizes now and after
 
@@ -73,7 +73,7 @@ No NPC camp, goblin den or start shelter uses wall pieces (checked in data and s
 ## 4. How the pieces fit together
 
 1. A wall of any size stands on a foundation edge, a ceiling edge or the top of another wall. This is how walls stack now.
-2. A gable stands on the top of any wall (2x4, 2x2 or 2x1). It is one triangle and rises toward the roof above it.
+2. A gable stands on the top of any wall (2x4, 2x2 or 2x1), doorway or window (all `piece_kind` "wall", as now). It is one triangle and rises toward the roof above it.
 3. Under the first roof row the gable goes straight on the wall top.
 4. Under a higher roof row the player first stacks walls up to that row, then puts the gable on top:
    - Roof 45: one Wall 2x2 for each row below. Example: under row 2, one Wall 2x2, then the Gable 45.
@@ -81,7 +81,7 @@ No NPC camp, goblin den or start shelter uses wall pieces (checked in data and s
 5. The fit is exact: Gable 45 = 2.0 m = Wall 2x2. Gable 65 = 1.0 m = Wall 2x1.
 6. Wall 2x2, Wall 2x1 and Window 2x2 copy `footprint_x` (2.0) and `footprint_z` (0.25 m; Fortified 0.3 m) from the tier's wall row.
 7. The wheel turns through walls, doorways and windows of the held tier, as now. The new Wall 2x2, Wall 2x1 and Window 2x2 get `"variant_group": "wall"` to join that group.
-8. The gable pick (`placement_rules.gd` `roof_gable_pick`) always gives the one triangle shape. It no longer picks the second-row twin (`slope_twin`, the `_2` states).
+8. The gable pick (`placement_rules.gd` `roof_gable_pick`) always gives the one triangle shape. It no longer picks the second-row twin (`slope_twin`, the `_2` states). Remove `slope_twin` from the gable rows only. Roof corners use `slope_twin` for their 65 shape (`roof_hip_pick`) and keep it. Keep the `_2` structure rows (section 7 item 5).
 9. Each wall, doorway, window, pillar, stair and gable row in `structures.json` gets its own `height_m`. Do not rely on `WALL_HEIGHT_M`: it is the default height for every piece row without `height_m` (`placement_rules.gd` `_box`, wall tops, roof rests).
 
 Example: Dave's house, 4 walls wide, Roof 65, 2 rows a side. Each end wall needs 4 Gable 65 and 2 Wall 2x1.
@@ -93,7 +93,7 @@ All Meshy wall, doorway and window models are 2.4 m tall. Stretching them makes 
 1. Wall 2x2 model: the lower 2.0 m of the tier's wall model, cut along a log or course line and closed on top.
 2. Wall 2x1 model: the lower 1.0 m, cut the same way.
 3. Top piece: the lower 1.6 m of the tier's wall model, cut the same way. A double doorway uses two top pieces side by side (4 m).
-4. Wall 2x4, Doorway 2x4 and Window 2x4: the current 2.4 m model with the top piece on it. All 2x4 pieces then have the same joint at 2.4 m, so a row of walls, doorways and windows lines up.
+4. Wall 2x4, Doorway 2x4 and Window 2x4: the current 2.4 m model with the top piece on it. The tool joins them into one GLB file, so each `model_files.json` row keeps one file. All 2x4 pieces then have the same joint at 2.4 m, so a row of walls, doorways and windows lines up.
 5. Window 2x2: the lower 2.0 m of the window model. The opening stays at its current height (top 1.7 m or 1.8 m), so the cut is above the opening. If it looks wrong, a new Meshy model (about 30 credits each, 7 tiers).
 6. Gable 45: the current first-row gable model (already 2.0 m). Gable 65: the current model, made 7% taller (0.93 m to 1.0 m).
 7. Roof 65 panels, corners, inside corners: the current models, made 7% taller.
@@ -101,7 +101,7 @@ All Meshy wall, doorway and window models are 2.4 m tall. Stretching them makes 
 9. Log pieces have `backing` boxes in `data/look/model_files.json`, sized for 2.4 m. Each new or cut log model gets its own `backing` rows at its own height.
 10. Lane A takes pictures of every tier before merge.
 
-Without the model files (Lane B, tests) the game draws its own built looks, as now. These looks in `piece_look.gd` use a fixed 2.4 m in many places. PR 1 and PR 2 change them to each piece's new height.
+The built looks in `piece_look.gd` use a fixed 2.4 m in many places. PR 1 and PR 2 change them to each piece's new height. This is needed also with model files: a model replaces only the drawn meshes and keeps the built look's solids (`_solid`, `model_files.gd`). Without new solids a 4.0 m wall blocks only up to 2.4 m. Without the model files (Lane B, tests) the game draws the built looks, as now.
 Not every tier has a model file for every piece (for example the Refined arched doorways and Refined stairs). Those pieces use the built look.
 
 ## 6. Costs
@@ -115,8 +115,8 @@ By wall area. Today's wall cost is the base.
 | Wall 2x1 | today's wall x 0.42, rounded up |
 | Doorway 2x4, Window 2x4 | today's piece x 1.67, rounded up |
 | Window 2x2 | today's window x 0.83, rounded up |
-| Gable 45 | half a Wall 2x2, rounded up (a triangle of the same box). This is less than today's Gable 45. |
-| Gable 65 | half a Wall 2x1, rounded up |
+| Gable 45 | today's wall x 0.42, rounded up (half the area of a Wall 2x2). This is less than today's Gable 45. |
+| Gable 65 | today's wall x 0.21, rounded up (half the area of a Wall 2x1) |
 | Pillar | today's x 1.67, rounded up |
 | Stairs | today's x 1.67, rounded up |
 
@@ -126,31 +126,31 @@ Each changed blueprint keeps its old cost in a new field `cost_was`. Old kits: w
 
 Refund on take-down. Now the server gives back the blueprint's CURRENT cost (`server_items.gd` `_refund_blueprint`, `row["cost"]`), not what the player paid. After the update an old wall (paid 1x) would give back 1.67x. That is a free-material exploit. Fix in PR 2: each piece keeps the cost that was paid (`struct["paid_cost"]`) when it is placed; take-down gives back that. Do not use `struct["paid"]`: it exists already as a count for pipes and `cost_each` pieces (`server_items.gd`). `paid_cost` has the same form as the blueprint's `cost`, so the `spent` and `kinds` rules in `_refund_blueprint` still apply. The area save row (`_world_item_row`) has fixed columns, so PR 2 adds `paid_cost` to the save and the load. The load step (section 7) writes `cost_was` into `paid_cost` of every old wall, doorway, window, pillar and stair. A piece with no `paid_cost` record gives back `cost_was` if the blueprint has it, else `cost`. Rubble from a collapse (`rubble_share`) and repair use the new cost; rubble is half, so it is not an exploit.
 
-Building wear and HP (R-BUILD-TIER-WEAR). HP now is per tier, the same for every piece (`data/items/building_wear.json` ladder). Plan: a piece's HP is the tier HP x its area share of a 2x4 wall (2x4 = 1, 2x2 = 0.5, 2x1 = 0.25; Window 2x2 = 0.5; Gable 45 = 0.25, Gable 65 = 0.125). All other pieces, double doorways too, keep the tier HP. Old walls keep their wear percent through the update. Costs and HP by area are the thread's picks (question 5).
+Building wear and HP (R-BUILD-TIER-WEAR). HP now is per tier, the same for every piece (`data/items/building_wear.json` ladder). Plan: a piece's HP is the tier HP x its area share of a 2x4 wall (2x4 = 1, 2x2 = 0.5, 2x1 = 0.25; Window 2x2 = 0.5; Gable 45 = 0.25, Gable 65 = 0.125). Round up to a whole number. All other pieces, double doorways too, keep the tier HP. Old walls keep their wear percent through the update. Costs and HP by area are the thread's picks (question 5).
 
 ## 7. Saved worlds (live world and test worlds)
 
-At the first load after the update, the world is changed once. A flag in the world header (`world_items.json` "world", as the existing `roof_65_low`) stops a second run. Nothing is removed. Each moved piece marks its area file for the next save, as `_reshape_old_roofs` does.
+At the first load after the update, the world is changed once. A flag in the world header (`world_items.json` "world", as the existing `roof_65_low`) stops a second run. Every save writes the flag as true, as `roof_65_low`. Nothing is removed. Each moved piece marks its area file for the next save, as `_reshape_old_roofs` does.
 
 1. Every wall, doorway, window and pillar keeps its place and grows to 4.0 m.
 2. Pieces above an old wall top move up. The rule: a piece's lift = the lift of the piece it rests on, plus 1.6 m if it rests on the top of an old wall, doorway, window or pillar. Work from the ground up. A piece on a foundation or the ground has lift 0.
    - A ceiling on a ground-storey wall top: 1.6 m. Things on that ceiling (stations, furniture, chests and what is in them, upper walls, pillars): 1.6 m. A roof on a second-storey wall top: 3.2 m.
    - A roof panel that rests on another roof panel takes that panel's lift.
    - Things hung on a wall face (lanterns, torches, shelves, racks) take the lift of the wall they hang on, with no extra 1.6 m.
-3. The lift comes from what the piece rests on, not from its plain height, so a high roof row moves with its wall top. Find what each piece rests on (`server_items.gd` `_rests_on`) with the OLD heights, before any piece grows. After the growth the snap points are different.
-   - Blueprint sites (unbuilt pieces, `struct["site"]`) move by the same rule. An old wall site keeps the materials already put in and is finished at the new cost.
+3. The lift comes from what the piece rests on, not from its plain height, so a high roof row moves with its wall top. Find what each piece rests on (`server_items.gd` `_rests_on`) with the OLD heights, before any piece grows. After the growth the snap points are different. `_rests_on` reads the loaded `structures.json`, which already has the 4.0 m `height_m`. So the load step uses a copy of the structures config without the new `height_m` on walls, doorways, windows and pillars (2.4 m).
+   - Blueprint sites (unbuilt pieces, `struct["site"]`) move by the same rule. `_rests_on` skips sites as bases; the load step must include them, because a site can rest on a site (R-BUILD-BLUEPRINT-ORDER). An old wall site keeps the materials already put in and is finished at the new cost.
 4. Roof 65 pieces: PR 1 moves them to the new 1.0 m row height with its own world flag. It reuses `reshaped_roof_shifts`, but the old slope comes from the world: a world without `roof_65_low` was saved at 65 deg, a world with it at 25 deg. PR 1 runs before the PR 3 load step.
 5. Old second-row gable shapes stay where they are and stay drawn. The hammer no longer offers them.
 6. Old stairs stay where they are at their old size, so they no longer reach the next floor. The player replaces them. (Other choice: the load step swaps each old stair for the new one at the same base.)
 7. Walls stacked to fill a gable end (Dave's present way) grow too, so they push through the roof. The player replaces them with gables and 2x2 or 2x1 walls.
 8. Offline players: a saved player position takes the lift of the highest ceiling, floor or roof piece under it within 3 m below the spot. Without this they log in inside a floor. The safe-resume rule (a spot that is built over sends the player to a rest point) is the backup.
 9. Dropped items, carts, pets, and animals in coops or cages take the lift of the piece under them, as in item 8.
-10. Saved building plans (the hammer's "Save building plan", kept on each player's own computer in `user://building_plans.json`): the file already has `"version": 1` (`building_plans.gd` `save_file`); `load_file` keeps no other key per plan. PR 3 writes version 2. A file below version 2 is converted once when the game reads it: each piece (`dy`) moves by the rule in item 2, using the plan's own pieces (`bp` numbers give the walls). Then the file is saved as version 2. Old stair pieces in a plan stay old stairs (see question 1).
+10. Saved building plans (the hammer's "Save building plan", kept on each player's own computer in `user://building_plans.json`): the file already has `"version": 1` (`building_plans.gd` `save_file`); `load_file` keeps no other key per plan. PR 3 writes version 2. A file below version 2 is converted once when the game reads it: each piece (`dy`) moves by the rule in item 2, using the plan's own pieces (`bp` numbers give the walls). Then the file is saved as version 2. Old stair pieces in a plan stay old stairs (see question 1). Roof 65 pieces in a plan keep their `dy` after PR 1 (up to 0.07 m per row too low); the server snaps each replayed piece again. A PR 1 test replays a saved Roof 65 plan with 2 rows.
 
 ## 8. Pull requests, in order
 
-1. PR 1, gables and small walls: one triangle per slope; Roof 65 and Gable 65 at 26.6 deg; Wall 2x2 and Wall 2x1 for 7 tiers; models for these; Roof 65 saved pieces moved (section 7 item 4). Fortified gables 0.3 m thick. The current walls keep the name "Wall" and 2.4 m until PR 2.
-2. PR 2, the 4 m storey: walls, doorways, windows 2x4; Window 2x2 for 7 tiers; pillars and stairs; ladder look; costs and `paid` refunds; models.
+1. PR 1, gables and small walls: one triangle per slope; Roof 65 and Gable 65 at 26.6 deg; Wall 2x2 and Wall 2x1 for 7 tiers, with their costs and HP (section 6); models for these; Roof 65 saved pieces moved (section 7 item 4). Fortified gables 0.3 m thick. The current walls keep the name "Wall" and 2.4 m until PR 2.
+2. PR 2, the 4 m storey: walls, doorways, windows 2x4; Window 2x2 for 7 tiers; pillars and stairs; ladder look; all other costs and HP, `cost_was` and `paid_cost` refunds; models.
 3. PR 3, saved worlds: the one-time load step in section 7, with a test that loads a saved two-storey house.
 
 PR 2 and PR 3 go to dev together, so no dev build has 4 m walls without the load step.
@@ -190,7 +190,7 @@ Existing walls, doorways, windows, pillars and stairs keep their numbers and ids
 
 ## 13. Risks and points to check
 
-1. Draw cost: a Wall 2x4 drawn as two models (2.4 m and the 1.6 m top piece) has more triangles than one wall now. The GTX 1050 tester must still run Low. Lane A measures a 20-wall house before merge.
+1. Draw cost: a Wall 2x4 model (the 2.4 m model joined with the 1.6 m top piece) has more triangles than one wall now. The GTX 1050 tester must still run Low. Lane A measures a 20-wall house before merge.
 2. A 4.0 m room is tall. Torches, lanterns and fires light a bigger space, so rooms may look darker. Check in Lane A pictures.
 3. The live world changes at the first load after the release. The release and the world are Dave's decision, as always.
 4. Pattern line-up: the cut follows a course line. The cut tool picks the nearest course line and scales the piece by at most 5% to reach exactly 1.0 m, 1.6 m or 2.0 m. Log walls have 0.3 m courses, so 1.0 m and 1.6 m are more than 5% from a course line. For those, the tool cuts between courses and closes the top with a cap log; Lane A checks the look.
