@@ -1495,6 +1495,8 @@ func _give_shoulder(peer: int, number: int, count: int, item_inst: Dictionary = 
 
 	if took == 0:
 		_say(peer, "Too heavy to carry any more")
+	else:
+		_goal_event(peer, "log_shouldered")
 
 	if count > took and drop_rest:
 		drop_in_world(number, count - took, here, 0, 0.0, NAN, NAN, "", item_inst)
@@ -5356,6 +5358,7 @@ func _join_aimed_log(peer: int, number: int, count: int, aim: int, item_inst: Di
 	pile["left"] = maxf(float(pile["left"]), PILE_LIFETIME_S)   # a never-expiring record (over 1e8) stays so
 	pile["by"] = key_of(peer)
 	_dirty = true
+	_goal_event(peer, "log_piled")
 	return added
 
 

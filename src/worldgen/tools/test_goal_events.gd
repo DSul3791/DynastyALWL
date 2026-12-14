@@ -187,6 +187,27 @@ func farm_checks() -> void:
 	check(ev("crop_harvested") == 1, "harvesting the empty bed again counts nothing: still 1")
 
 
+# --- L1 log_shouldered, log_piled (logging goals) ---
+func do_shoulder(_i: int) -> void:
+	items.give(1, n("log_oak"), 1)
+
+
+func log_checks() -> void:
+	items.report_position(1, HERE)
+	admin_then_real("log_shouldered", do_shoulder, "a log lifted onto the shoulder")
+	check(items.shoulder_count(1) == 2, "both logs are on the shoulder (%d)" % items.shoulder_count(1))
+	var first: int = items._next_id
+	items.drop_in_world(n("log_oak"), 1, Vector3(0.0, 10.0, 2.0), 0, 0.0, 0.0)
+
+	if items._logs.has(first):
+		items._logs.remove(first)
+
+	items.lay_down_shoulder(1, Vector3.ZERO, 0)
+	check(ev("log_piled") == 0, "a log put down aimed at nothing lies loose: no pile counted")
+	items.lay_down_shoulder(1, Vector3.ZERO, first)
+	check(int(items._items[first]["count"]) == 2 and ev("log_piled") == 1, "a log put down with the reticle on a log of its wood starts a pile and fires log_piled once (%d)" % ev("log_piled"))
+
+
 # --- ADD-07 bush_replanted ---
 func do_bush(i: int) -> void:
 	items.give(1, n("hazel_bush"), 1)
@@ -710,6 +731,7 @@ func _init() -> void:
 	cook_checks()
 	farm_checks()
 	bush_checks()
+	log_checks()
 	snare_checks()
 	sharpen_checks()
 	repair_tool_checks()

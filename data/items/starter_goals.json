@@ -442,6 +442,32 @@
 			"stage": "start"
 		},
 		{
+			"id": "log_carry",
+			"title": "Carry a log on your shoulder",
+			"hint": "A felled tree breaks into full logs. Press E on a log to lift it onto your shoulder: you can carry two. Press Q to put one down where you look.",
+			"after": [
+				"fell"
+			],
+			"check": {
+				"event": "log_shouldered",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "log_pile",
+			"title": "Start a log pile",
+			"hint": "With a log on your shoulder, look at a log of the same wood on the ground and press Q. Your log joins it and starts a pile. Logs of that wood go on the pile with no limit, and the pile never rots. Press E on the pile to take the last log off.",
+			"after": [
+				"log_carry"
+			],
+			"check": {
+				"event": "log_piled",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
 			"id": "log_sleigh",
 			"title": "Build a Log sleigh",
 			"hint": "Hold the hammer, right click and pick Log sleigh: 4 logs, 12 sticks and 8 twine. It hauls up to seven logs. Put logs on it, take hold of it and pull it to your camp.",
