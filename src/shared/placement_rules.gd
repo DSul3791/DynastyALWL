@@ -201,7 +201,7 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 
 		if piece_kind == PILLAR_KIND:   # a pillar also hangs under a ceiling, a wall or a pillar, and a ground aim looks up for one (newWallPlan.md, D12)
 			for hang in pillar_hangs(cfg, def, spot, rows):
-				if best.is_empty() or float(hang[2]) < float(best[2]) - ANCHOR_TIE_M or (float(hang[2]) <= float(best[2]) + ANCHOR_TIE_M and absf((hang[0] as Vector3).y - spot.y) < absf((best[0] as Vector3).y - spot.y)):
+				if best.is_empty() or float(hang[2]) < float(best[2]) - ANCHOR_TIE_M or (float(hang[2]) <= float(best[2]) + ANCHOR_TIE_M and absf(float(hang[3]) - spot.y) < absf(float(best[3] if best.size() > 3 else (best[0] as Vector3).y) - spot.y)):   # a hang is aimed at its point's height (the underside), a stand at its foot
 					best = hang
 
 		if piece_kind == "floor":   # a ceiling beside a standing ceiling, near a foundation (R-BUILD-CEILING-REACH): when nearer than any foundation cell
@@ -517,7 +517,7 @@ static func _pillar_at(cfg: Dictionary, at: Vector3, rows: Array) -> bool:
 # on a pillar point at the underside of a ceiling cell, at the bottom of a wall (its two ends; the underside must be free: nothing under it) or at the
 # bottom of another pillar (stacked down). Only points within ANCHOR_REACH_M of `spot` across the ground, from PILLAR_BELOW_M under the cursor's height
 # to PILLAR_LOOK_UP_M over it (a ground aim finds the first floor above, never the one over it). A point that holds a pillar is left out.
-# Returns [[foot, turn, ground distance], ...]; the nearest across the ground wins and, within ANCHOR_TIE_M, the foot nearest the cursor's height (snap).
+# Returns [[foot, turn, ground distance, the point's height], ...]; the nearest across the ground wins and, within ANCHOR_TIE_M, the point nearest the cursor's height (snap).
 const PILLAR_LOOK_UP_M := 6.0   # how far over the cursor a ground pillar looks for a point to hang under
 const PILLAR_BELOW_M := 0.08    # and how far under it (a pillar aimed at a ceiling's underside): less than a ceiling's 0.12 m, so a cursor on a ceiling's top never hangs one under it
 const PILLAR_STACK_FROM := 0.5  # a pillar stacks on a standing pillar's top only when the cursor is at least this share of its length up it (aimed at its foot, the point at the foot is the one)
@@ -560,7 +560,7 @@ static func pillar_hangs(cfg: Dictionary, def: Dictionary, spot: Vector3, rows: 
 			if _pillar_hangs_at(cfg, top, rows) or _pillar_at(cfg, foot, rows) or _filled_at(cfg, Vector3(probe.x, hold_y - 0.1, probe.y), rows):
 				continue
 
-			out.append([foot, posmod(int(round(float(row.get("yaw", 0.0)))), 360), d])
+			out.append([foot, posmod(int(round(float(row.get("yaw", 0.0)))), 360), d, hold_y])
 
 	return out
 

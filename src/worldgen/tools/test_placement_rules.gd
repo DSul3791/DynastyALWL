@@ -665,6 +665,15 @@ func _pillar_hang_checks(cfg: Dictionary) -> void:
 	var stack: Array = [{"pos": Vector3(500.0, 10.3, 500.0), "state": pillar_2m, "yaw": 0.0}]
 	var up: Array = Rules.snap(cfg, "wooden_pillar_1m", Vector3(500.1, 12.4, 500.1), 0, stack)
 	check(bool(up[2]) and (up[0] as Vector3).is_equal_approx(Vector3(500.0, 12.3, 500.0)), "a pillar stacks up on another pillar's top (%s)" % str(up))
+	var low_aim: Array = Rules.snap(cfg, "wooden_pillar_1m", Vector3(500.1, 10.9, 500.1), 0, stack)
+	check(not bool(low_aim[2]), "a cursor in the lower half of a standing pillar does not stack one on its top (%s)" % str(low_aim))
+	var top_aim: Array = Rules.snap(cfg, "wooden_pillar_2m", Vector3(200.1, 14.3 + Rules.CEILING_TOP_M, 200.1), 0, roof)
+	check(bool(top_aim[2]) and (top_aim[0] as Vector3).is_equal_approx(Vector3(200.0, 14.3 + Rules.CEILING_TOP_M, 200.0)) and Rules.pillar_hangs(cfg, Rules.structure_of_kit(cfg, "wooden_pillar_2m"), Vector3(200.1, 14.3 + Rules.CEILING_TOP_M, 200.1), roof).is_empty(), "a cursor on a ceiling's top stands the pillar on it and hangs none under it (%s)" % str(top_aim))
+
+	for under_y in [14.3, 14.25]:   # the underside itself, and a cursor a little under it as it is seen from below
+		var from_below: Array = Rules.snap(cfg, "wooden_pillar_2m", Vector3(200.1, under_y, 200.1), 0, roof)
+		check(bool(from_below[2]) and (from_below[0] as Vector3).is_equal_approx(Vector3(200.0, 12.3, 200.0)), "a cursor at %.2f m, the ceiling's underside, hangs the pillar under it (%s)" % [under_y, str(from_below)])
+
 	var down_rows: Array = [{"pos": Vector3(600.0, 14.3, 600.0), "state": pillar_2m, "yaw": 0.0}]
 	var down: Array = Rules.snap(cfg, "wooden_pillar_2m", Vector3(600.1, 10.1, 600.1), 0, down_rows)
 	check(bool(down[2]) and (down[0] as Vector3).is_equal_approx(Vector3(600.0, 12.3, 600.0)), "a pillar hangs down under another pillar's foot, a stack down to the ground (%s)" % str(down))

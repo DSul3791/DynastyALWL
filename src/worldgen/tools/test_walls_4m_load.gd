@@ -172,8 +172,8 @@ func _build_house(items, x: float, z: float) -> Dictionary:
 	for a in anchors:
 		ids["upper"].append(_put(items, "wall_section_kit", Vector3(x + float(a[0]) + 0.2 * signf(float(a[0])), floor_top + 0.05, z + float(a[1]) + 0.2 * signf(float(a[1]))), int(a[2])))
 
-	var corner: Array = anchors[0]
-	ids["roof"] = _put(items, "roof_section_kit", Vector3(x + float(corner[0]) + 0.2 * signf(float(corner[0])), floor_top + 2.4 - 0.4, z + float(corner[1]) + 0.2 * signf(float(corner[1])) + 0.1), 0)
+	var corner: Array = anchors[0]   # aimed at the upper wall's top: a cursor lower down rests the panel on the ceiling's edge beside it (the tied edge nearest the panel's middle's height wins)
+	ids["roof"] = _put(items, "roof_section_kit", Vector3(x + float(corner[0]) + 0.2 * signf(float(corner[0])), floor_top + float(items._structures["wall_section"]["height_m"]), z + float(corner[1]) + 0.2 * signf(float(corner[1])) + 0.1), 0)
 	return ids
 
 
@@ -209,7 +209,7 @@ func _house_checks() -> void:
 			drop = int(id)
 
 	old._characters[OFFLINE]["last"] = {"pos": [400.5, floor_y, 400.5], "t": 1, "left": "deliberate"}
-	old._characters[OFFLINE]["rests"] = [[400.5, 10.3, 400.5]]   # a rest point on the ground floor: it stays
+	old._characters[OFFLINE]["rests"] = [[400.5, 10.3, 400.5, "shelter"]]   # a rest point on the ground floor: it stays (the file keeps [x, y, z, kind])
 	old._dirty = true
 	old.save()
 	var before: Dictionary = {}
@@ -236,7 +236,8 @@ func _house_checks() -> void:
 
 	check(before.size() > 20 and wrong.is_empty(), "ground walls and the foundation stay, ceilings, upper walls and the drop rise 1.6 m, the roof 3.2 m (%s)" % "; ".join(wrong.slice(0, 4)))
 	var last: Array = loaded._characters[OFFLINE]["last"]["pos"]
-	check(absf(float(last[1]) - floor_y - LIFT) < 0.011 and absf(float(loaded._characters[OFFLINE]["rests"][0][1]) - 10.3) < 0.011, "a character who logged out on the upper floor stands on it again (y %.2f), a rest point on the ground floor stays" % float(last[1]))
+	var rests: Array = loaded._characters[OFFLINE].get("rests", [])
+	check(absf(float(last[1]) - floor_y - LIFT) < 0.011 and rests.size() == 1 and absf(float(rests[0][1]) - 10.3) < 0.011, "a character who logged out on the upper floor stands on it again (y %.2f), a rest point on the ground floor stays (%s)" % [float(last[1]), str(rests)])
 	loaded._dirty = true
 	loaded.save()
 	var header: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "/world_items.json")) as Dictionary
@@ -287,6 +288,7 @@ func _site_checks() -> void:
 	var blueprints: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json")) as Dictionary)["blueprints"]
 	var old = _old_server(DIR)
 	old.peer_connected_hello(1, KEY)
+	old.action(1, Net.ACT_ADMIN_GIVE, old.table.number_of("stone_hammer"), 0, 1, Vector3.ZERO)   # a blueprint is set down from a hammer on the hand bar
 	var top: float = _wall_top(old)
 	var sites: Array = []
 
@@ -363,11 +365,11 @@ func _function_checks() -> void:
 	var old: Dictionary = Rules.walls_were(live)
 	check(is_equal_approx(float(old["structures"]["wall_section"]["height_m"]), 2.4) and is_equal_approx(float(old["structures"]["stairs_wood"]["footprint_z"]), 2.4) and is_equal_approx(float(live["structures"]["wall_section"]["height_m"]), 4.0), "walls_were gives the old 2.4 m rows and leaves the live config alone")
 	var slab: Dictionary = _row(old, "foundation_section", Vector3(0.0, 10.0, 0.0))
-	var wall: Dictionary = _row(old, "wall_section", Vector3(-1.2, 10.3, -2.2))
-	var stacked: Dictionary = _row(old, "wall_section", Vector3(-1.2, 12.7, -2.2))
-	var gable: Dictionary = _row(old, "wooden_gable", Vector3(-1.2, 15.1, -2.2))
-	var side: Dictionary = _row(old, "wall_section", Vector3(1.2, 10.3, -2.2))
-	var panel: Dictionary = _row(old, "roof_section", Vector3(1.2, 13.2, -3.2))
+	var wall: Dictionary = _row(old, "wall_section", Vector3(-1.0, 10.3, -2.0))   # on the slab's edge, at a wall anchor
+	var stacked: Dictionary = _row(old, "wall_section", Vector3(-1.0, 12.7, -2.0))
+	var gable: Dictionary = _row(old, "wooden_gable", Vector3(-1.0, 15.1, -2.0))
+	var side: Dictionary = _row(old, "wall_section", Vector3(1.0, 10.3, -2.0))
+	var panel: Dictionary = _row(old, "roof_section", Vector3(-1.0, 13.7, -3.0))   # rises from the ground wall's top (its middle half a rise, 1.0 m, over it and a run out)
 	var built: Dictionary = Rules.wall_lifts(old, [slab, wall, stacked, gable, side, panel])
 	var lifts: Array = built["lifts"]
 	check(absf(float(lifts[0])) < 0.01 and absf(float(lifts[1])) < 0.01 and absf(float(lifts[4])) < 0.01, "a foundation and the walls on it do not rise (%s)" % str(lifts))
@@ -375,12 +377,12 @@ func _function_checks() -> void:
 	check(absf(float(lifts[5]) - LIFT) < 0.01, "a roof panel on a ground wall top rises 1.6 m with it (%s)" % str(lifts))
 	check((built["notes"] as Array).any(func(n): return int(n[0]) == 3 and str(n[1]) == "gable"), "a gable on the stacked walls that rose past the panel beside it is listed (%s)" % str(built["notes"]))
 	# Gate review of #2592: a thing hung on the outer face of a wall, with no piece under it, takes that wall's lift (section 7 item 2).
-	check(absf(Rules.lift_under([slab, wall, stacked, gable, side, panel], built, Vector3(-1.2, 14.0, -2.5)) - LIFT) < 0.01, "a lantern on the outer face of the stacked wall rises 1.6 m with it")
-	check(absf(Rules.lift_under([slab, wall, stacked, gable, side, panel], built, Vector3(-1.2, 11.5, -2.5))) < 0.01, "a lantern on the outer face of the ground wall stays")
-	var sconce: Dictionary = _row(old, "torch_sconce", Vector3(-1.2, 14.0, -2.5))
+	check(absf(Rules.lift_under([slab, wall, stacked, gable, side, panel], built, Vector3(-1.0, 14.0, -2.3)) - LIFT) < 0.01, "a lantern on the outer face of the stacked wall rises 1.6 m with it")
+	check(absf(Rules.lift_under([slab, wall, stacked, gable, side, panel], built, Vector3(-1.0, 11.5, -2.3))) < 0.01, "a lantern on the outer face of the ground wall stays")
+	var sconce: Dictionary = _row(old, "torch_sconce", Vector3(-1.0, 14.0, -2.3))
 	var lit: Dictionary = Rules.wall_lifts(old, [slab, wall, stacked, sconce])
 	check(absf(float(lit["lifts"][3]) - LIFT) < 0.01, "a torch sconce row on the outer face of the stacked wall rises 1.6 m with it (%s)" % str(lit["lifts"]))
-	var on_old: Dictionary = _row(old, "wooden_gable_65_2", Vector3(1.2, 12.7, -2.2))
+	var on_old: Dictionary = _row(old, "wooden_gable_65_2", Vector3(1.0, 12.7, -2.0))
 	var twin: Dictionary = Rules.wall_lifts(old, [slab, side, on_old])
 	check(absf(float(twin["lifts"][2]) - LIFT) < 0.01, "an old second-row gable on a ground wall top rises 1.6 m with the wall (%s)" % str(twin["lifts"]))
 

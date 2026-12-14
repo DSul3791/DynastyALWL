@@ -39,7 +39,7 @@ func take_down(id: int) -> bool:
 	if not items._items.has(id):
 		return false
 
-	items.report_position(1, Vector3(items._items[id]["pos"].x, 10.0, items._items[id]["pos"].z))
+	items.report_position(1, Vector3(items._items[id]["pos"].x, maxf(10.0, items._items[id]["pos"].y - 1.5), items._items[id]["pos"].z))   # within reach of the piece (a 4 m wall puts the panels 7 m up)
 	items._take_down(1, items.inventory_of(1), id)
 	return not items._items.has(id)
 
