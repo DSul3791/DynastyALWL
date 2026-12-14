@@ -682,7 +682,10 @@ func _reshape_checks(cfg: Dictionary) -> void:
 	var plan_rows: Array = [rows[0], {"pos": Vector3(300.0, top + rise25, 299.0), "state": s65, "yaw": 0.0}]
 	var shifts25: Array = Rules.reshaped_roof_shifts(Rules.roof_65_was(cfg, 25.0), plan_rows)
 	check(absf(float(shifts25[1]) - (n - rise25)) < 0.001 and absf(float(shifts25[0])) < 0.001, "roof_65_was: a panel on a wall top moves by the change of rise (%s)" % str(shifts25))
-	check(absf(float(Rules.reshaped_roof_shifts(cfg, plan_rows)[1])) < 0.001, "and the live config alone leaves a 26.565 panel where it is")
+	# The live rows still read a world saved before the 5 Dec ruling as 65 degrees; only a header with roof_65_low but not roof_65_1m reads them as 25.
+	var live_def: Dictionary = Rules.structure_of_state(cfg, s65)
+	var was_def: Dictionary = Rules.structure_of_state(Rules.roof_65_was(cfg, 25.0), s65)
+	check(is_equal_approx(float(live_def.get("slope_was_deg", 0.0)), 65.0) and is_equal_approx(float(was_def.get("slope_was_deg", 0.0)), 25.0), "the live Roof 65 rows read a 65 degree save; roof_65_was makes it 25")
 
 
 # 5 Dec 2026 (gable ends, 5 Dec 2026): every tier has a Gable 45 and a Gable 65, upright on a wall top under a roof's open end. Data, the shared pick (the wall

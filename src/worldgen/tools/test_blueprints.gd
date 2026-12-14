@@ -9,6 +9,7 @@ const ItemTableScript := preload("res://src/shared/item_table.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const CraftHand := preload("res://src/worldgen/tools/craft_hand.gd")   # the hand slot a craft holds its tool in (protocol 126)
 const HeldTool := preload("res://src/worldgen/tools/held_tool.gd")
+const LookTable := preload("res://src/client/look_table.gd")
 
 var failures: int = 0
 var items
