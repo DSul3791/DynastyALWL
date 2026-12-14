@@ -126,6 +126,25 @@ func _init() -> void:
 	var dry_still: float = items.warmth_target(1)
 	check(wet_wind < dry_wind and wet_still < dry_still, "wet is colder than dry (%.0f / %.0f windy, %.0f / %.0f still)" % [wet_wind, dry_wind, wet_still, dry_still])
 	check(dry_wind - wet_wind > dry_still - wet_still, "and the wind makes the wet bite harder (%.0f against %.0f)" % [dry_wind - wet_wind, dry_still - wet_still])
+	# The same with the bare-skin rule on (warmth.json bare_comfort_c, Dave 14 Dec 2026), undressed. At 5 C wet in wind already sits at the
+	# 0 floor, so it is checked as colder than wet in still air; at 20 C neither case reaches the floor and the wind adds to the wet's bite.
+	items._warmth_cfg["bare_comfort_c"] = float(JSON.parse_string(FileAccess.get_file_as_string("res://data/items/warmth.json"))["bare_comfort_c"])
+	var bare: Array = []
+
+	for temp_c in [5.0, 20.0]:
+		var row: Array = []
+
+		for wind in [0.6, 0.0]:
+			weather = {"temp_c": temp_c, "wind": wind, "rain": 0.0, "snow": 0.0}
+
+			for soak in [0.0, 1.0]:
+				items._soak[1] = soak
+				row.append(items.warmth_target(1))   # dry wind, wet wind, dry still, wet still
+		bare.append(row)
+	items._soak[1] = 0.0
+	items._warmth_cfg["bare_comfort_c"] = items._warmth_cfg["comfort_c"]
+	check(bare[0][1] <= bare[0][3] and bare[1][1] < bare[1][3], "bare skin: wet in wind is colder than wet in still air (5 C: %.0f / %.0f, 20 C: %.0f / %.0f)" % [bare[0][1], bare[0][3], bare[1][1], bare[1][3]])
+	check(bare[1][0] - bare[1][1] > bare[1][2] - bare[1][3], "bare skin at 20 C: the wind makes the wet bite harder (%.0f against %.0f)" % [bare[1][0] - bare[1][1], bare[1][2] - bare[1][3]])
 	# QA #109 (wind chill): a dense wood breaks the wind; a strong wind blows a fire's heat into a smaller ring.
 	weather = {"temp_c": 5.0, "wind": 0.6, "rain": 0.0, "snow": 0.0}
 	var wood: Array = []
