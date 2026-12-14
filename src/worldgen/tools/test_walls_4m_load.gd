@@ -97,6 +97,59 @@ func _put(items, kit: String, at: Vector3, yaw: int = 0) -> int:
 	return next if items._items.has(next) else -1
 
 
+# The top of a wall standing on a foundation at 10.0 (its foot 10.3), with the heights this server has (anchor_top is a slab's or a ceiling's, not a wall's).
+func _wall_top(items) -> float:
+	return 10.3 + float(items._structures["wall_section"]["height_m"])
+
+
+# A load gives every item a new id (the rows are numbered from the saved next_id on), so the ids of the server that saved are not the ids of the one that loads.
+# The item of `from` with id n is the item of `to` with the same kind and spot across the ground; two at one spot (a wall over a wall) are told apart by their
+# order up (a lift keeps it). Returns {id in from: id in to}. A stair moves along its run, so a test of it looks the kind up instead.
+func _pairs(from, to) -> Dictionary:
+	var out: Dictionary = {}
+	var there: Dictionary = _by_spot(to)
+	var here: Dictionary = _by_spot(from)
+
+	for key in here:
+		var mine: Array = here[key]
+		var theirs: Array = there.get(key, [])
+
+		for n in mini(mine.size(), theirs.size()):
+			out[int(mine[n])] = int(theirs[n])
+
+	return out
+
+
+func _by_spot(items) -> Dictionary:
+	var keys: Dictionary = {}
+
+	for id in items._items:
+		var it: Dictionary = items._items[id]
+		var what: String = ("%s/%d" % [str(it["struct"]["kind"]), int(round(float(it["struct"].get("yaw", 0.0))))]) if it.has("struct") else "n%d" % int(it["number"])
+		var key: String = "%s@%.1f,%.1f" % [what, float(it["pos"].x), float(it["pos"].z)]
+
+		if not keys.has(key):
+			keys[key] = []
+
+		(keys[key] as Array).append(int(id))
+
+	for key in keys:
+		(keys[key] as Array).sort_custom(func(a, b): return float(items._items[a]["pos"].y) < float(items._items[b]["pos"].y))
+
+	return keys
+
+
+# The id of the one item of structure `kind` in `items`, -1 when none or more than one.
+func _only(items, kind: String) -> int:
+	var found: Array = []
+
+	for id in items._items:
+		if items._items[id].has("struct") and str(items._items[id]["struct"]["kind"]) == kind:
+			found.append(int(id))
+
+	return int(found[0]) if found.size() == 1 else -1
+
+
 func _y(items, id: int) -> float:
 	return float(items._items[id]["pos"].y) if items._items.has(id) else -1.0e9
 
@@ -104,7 +157,7 @@ func _y(items, id: int) -> float:
 # A foundation at (x, z), its eight walls, four ceilings on the wall tops, eight upper walls on the ceilings and a roof panel on an upper wall.
 # Returns {"base", "walls", "ceilings", "upper", "roof"}; the ids are -1 where a piece was refused.
 func _build_house(items, x: float, z: float) -> Dictionary:
-	var top: float = 10.3 + Rules.anchor_top(items._structures["wall_section"])
+	var top: float = _wall_top(items)
 	var ids: Dictionary = {"base": _put(items, "foundation_section_kit", Vector3(x, 10.0, z)), "walls": [], "ceilings": [], "upper": [], "roof": -1}
 	var anchors: Array = items._structures["foundation_section"]["anchors"]["wall"]
 
@@ -145,7 +198,7 @@ func _house_checks() -> void:
 	old.peer_connected_hello(2, OFFLINE)
 	var ids: Dictionary = _build_house(old, 400.0, 400.0)
 	check(_all_placed(ids), "an old two-storey house stands: foundation, 8 walls, 4 ceilings, 8 upper walls and a roof panel (%s)" % str(said.slice(-2)))
-	var floor_y: float = 10.3 + Rules.anchor_top(old._structures["wall_section"]) + Rules.CEILING_TOP_M
+	var floor_y: float = _wall_top(old) + Rules.CEILING_TOP_M
 	var stick: int = old.table.number_of("stick")
 	var before_drops: Dictionary = old._items.duplicate()
 	old.drop_in_world(stick, 3, Vector3(401.2, floor_y, 400.8))
@@ -167,6 +220,7 @@ func _house_checks() -> void:
 	_strip_mark(DIR)
 	said.clear()
 	var loaded = _server(DIR)
+	var kept: Dictionary = _pairs(old, loaded)
 	var wrong: Array = []
 
 	for id in before:
@@ -177,8 +231,8 @@ func _house_checks() -> void:
 		elif id == int(ids["roof"]):
 			want = 2.0 * LIFT
 
-		if not loaded._items.has(id) or absf(_y(loaded, id) - float(before[id]) - want) > 0.011:
-			wrong.append("%d %.2f -> %.2f (want +%.1f)" % [id, float(before[id]), _y(loaded, id), want])
+		if not kept.has(id) or absf(_y(loaded, int(kept[id])) - float(before[id]) - want) > 0.011:
+			wrong.append("%d %.2f -> %.2f (want +%.1f)" % [id, float(before[id]), _y(loaded, int(kept.get(id, -1))), want])
 
 	check(before.size() > 20 and wrong.is_empty(), "ground walls and the foundation stay, ceilings, upper walls and the drop rise 1.6 m, the roof 3.2 m (%s)" % "; ".join(wrong.slice(0, 4)))
 	var last: Array = loaded._characters[OFFLINE]["last"]["pos"]
@@ -188,10 +242,11 @@ func _house_checks() -> void:
 	var header: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "/world_items.json")) as Dictionary
 	check(bool(header.get("walls_4m", false)), "a save writes the walls_4m mark in the header")
 	var again = _server(DIR)
+	var same: Dictionary = _pairs(loaded, again)
 	var moved_again: Array = []
 
 	for id in loaded._items:
-		if not again._items.has(id) or absf(_y(again, id) - _y(loaded, id)) > 0.011:
+		if not same.has(id) or absf(_y(again, int(same[id])) - _y(loaded, id)) > 0.011:
 			moved_again.append(id)
 
 	check(moved_again.is_empty() and absf(float(again._characters[OFFLINE]["last"]["pos"][1]) - float(last[1])) < 0.011, "saved and loaded again, nothing is lifted a second time (%s)" % str(moved_again.slice(0, 3)))
@@ -203,21 +258,27 @@ func _stair_checks() -> void:
 	_wipe(DIR)
 	var old = _old_server(DIR)
 	old.peer_connected_hello(1, KEY)
-	var stair: int = _put(old, "stairs_wood_kit", Vector3(450.0, 10.0, 450.0), 0)
-	check(stair > 0, "an old stair stands on the ground (%s)" % str(said.slice(-2)))
-	var at: Vector3 = old._items[stair]["pos"]
-	var yaw: float = float(old._items[stair]["struct"]["yaw"])
+	var made: int = _put(old, "stairs_wood_kit", Vector3(450.0, 10.0, 450.0), 0)
+	check(made > 0, "an old stair stands on the ground (%s)" % str(said.slice(-2)))
+
+	if made < 0:
+		return
+
+	var at: Vector3 = old._items[made]["pos"]
+	var yaw: float = float(old._items[made]["struct"]["yaw"])
 	old._dirty = true
 	old.save()
 	_strip_mark(DIR)
 	var loaded = _server(DIR)
 	var flat: Vector2 = Rules.world_of({"pos": at, "yaw": yaw}, Vector2(0.0, -Rules.WALLS_STAIR_SHIFT_M))
-	var now: Vector3 = loaded._items[stair]["pos"] if loaded._items.has(stair) else Vector3.INF
+	var stair: int = _only(loaded, "stairs_wood")   # new ids after a load, and the stair moves along its run: found by kind
+	var now: Vector3 = loaded._items[stair]["pos"] if stair > 0 else Vector3.INF
 	check(absf(now.x - flat.x) < 0.011 and absf(now.z - flat.y) < 0.011 and absf(now.y - at.y) < 0.011 and absf(Vector2(now.x - at.x, now.z - at.z).length() - Rules.WALLS_STAIR_SHIFT_M) < 0.011, "an old stair moves 0.8 m toward its top and keeps its height (%s -> %s)" % [str(at), str(now)])
 	loaded._dirty = true
 	loaded.save()
 	var again = _server(DIR)
-	check(again._items.has(stair) and again._items[stair]["pos"].is_equal_approx(now), "the stair is not moved again at the next load")
+	var stair_again: int = _only(again, "stairs_wood")
+	check(stair_again > 0 and again._items[stair_again]["pos"].is_equal_approx(now), "the stair is not moved again at the next load")
 
 
 # A wall site on a foundation site stays, a ceiling site on the wall site rises 1.6 m (a site on a site), and the wall site keeps what was put into it.
@@ -226,7 +287,7 @@ func _site_checks() -> void:
 	var blueprints: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json")) as Dictionary)["blueprints"]
 	var old = _old_server(DIR)
 	old.peer_connected_hello(1, KEY)
-	var top: float = 10.3 + Rules.anchor_top(old._structures["wall_section"])
+	var top: float = _wall_top(old)
 	var sites: Array = []
 
 	for step in [["foundation_section", Vector3(600.0, 10.0, 400.0)], ["wall_section", Vector3(598.8, 10.3, 397.8)], ["floor_section", Vector3(599.0, top, 398.1)]]:
@@ -249,8 +310,10 @@ func _site_checks() -> void:
 	old.save()
 	_strip_mark(DIR)
 	var loaded = _server(DIR)
-	check(absf(_y(loaded, sites[0]) - 10.0) < 0.011 and absf(_y(loaded, sites[1]) - wall_was) < 0.011 and absf(_y(loaded, sites[2]) - ceiling_was - LIFT) < 0.011, "the wall site stays, the ceiling site on it rises 1.6 m (wall %.2f, ceiling %.2f)" % [_y(loaded, sites[1]), _y(loaded, sites[2])])
-	check(int(loaded._items[sites[1]]["struct"]["site"]["have"].get(str(need[0]), 0)) == 1, "the wall site keeps what was put into it")
+	var kept: Dictionary = _pairs(old, loaded)
+	var now: Array = sites.map(func(id): return int(kept.get(id, -1)))
+	check(absf(_y(loaded, now[0]) - 10.0) < 0.011 and absf(_y(loaded, now[1]) - wall_was) < 0.011 and absf(_y(loaded, now[2]) - ceiling_was - LIFT) < 0.011, "the wall site stays, the ceiling site on it rises 1.6 m (wall %.2f, ceiling %.2f)" % [_y(loaded, now[1]), _y(loaded, now[2])])
+	check(now[1] > 0 and int(loaded._items[now[1]]["struct"]["site"]["have"].get(str(need[0]), 0)) == 1, "the wall site keeps what was put into it")
 
 
 # A save stopped after the area files and characters.json but before the header is read from the files of the save before (the header says: not lifted yet): the step
@@ -261,7 +324,7 @@ func _stopped_save_checks() -> void:
 	old.peer_connected_hello(1, KEY)
 	old.peer_connected_hello(2, OFFLINE)
 	var ids: Dictionary = _build_house(old, 500.0, 400.0)
-	var floor_y: float = 10.3 + Rules.anchor_top(old._structures["wall_section"]) + Rules.CEILING_TOP_M
+	var floor_y: float = _wall_top(old) + Rules.CEILING_TOP_M
 	old._characters[OFFLINE]["last"] = {"pos": [500.5, floor_y, 400.5], "t": 1, "left": "deliberate"}
 	old._dirty = true
 	old.save()
@@ -279,10 +342,11 @@ func _stopped_save_checks() -> void:
 	check(_all_placed(ids) and FileAccess.file_exists(head + ".prev"), "the save keeps the header it replaced (%s)" % str(said.slice(-2)))
 	DirAccess.copy_absolute(head + ".prev", head)
 	var second = _server(COPY)
+	var kept: Dictionary = _pairs(first, second)
 	var differ: Array = []
 
 	for id in first_y:
-		if not second._items.has(id) or absf(_y(second, id) - float(first_y[id])) > 0.011:
+		if not kept.has(id) or absf(_y(second, int(kept[id])) - float(first_y[id])) > 0.011:
 			differ.append(id)
 
 	var last: Array = second._characters[OFFLINE]["last"]["pos"]
@@ -319,6 +383,13 @@ func _function_checks() -> void:
 	var on_old: Dictionary = _row(old, "wooden_gable_65_2", Vector3(1.2, 12.7, -2.2))
 	var twin: Dictionary = Rules.wall_lifts(old, [slab, side, on_old])
 	check(absf(float(twin["lifts"][2]) - LIFT) < 0.01, "an old second-row gable on a ground wall top rises 1.6 m with the wall (%s)" % str(twin["lifts"]))
+
+	# A ceiling cell on the tops of two walls (snap finds it with either one gone, so no one wall is named): it rises with them.
+	var wall_a: Dictionary = _row(old, "wall_section", Vector3(-1.0, 10.3, -2.0), 0.0)
+	var wall_b: Dictionary = _row(old, "wall_section", Vector3(-2.0, 10.3, -1.0), 90.0)
+	var cell: Dictionary = _row(old, "floor_section", Vector3(-1.0, 12.7, -1.0))
+	var roofed: Dictionary = Rules.wall_lifts(old, [slab, wall_a, wall_b, cell])
+	check(absf(float(roofed["lifts"][3]) - LIFT) < 0.01 and absf(float(roofed["lifts"][1])) < 0.01, "a ceiling cell on two ground walls rises 1.6 m (%s)" % str(roofed["lifts"]))
 
 	# A loop of support: two ceiling cells beside each other with nothing under either end the pass with a lift for each.
 	var cell_a: Dictionary = _row(old, "floor_section", Vector3(30.0, 12.7, 0.0))

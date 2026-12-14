@@ -49,6 +49,8 @@ const WALL_FILLERS := {"log_wall_2x2": 1500, "log_wall_2x1": 1500}
 # stairs' steps are a log and a split face each, with two log stringers, so 520.
 const TALL_BAND_TRIANGLES := 12
 const STAIRS_4M := {"stairs": 420, "stone_stairs": 420, "brick_stairs": 420, "engineered_stairs": 420, "fortified_stairs": 420}
+# Window 2x2 (newWallPlan.md PR 2): the tier window's look squeezed to 2 m, the same triangles, so the cap of the tier window (B1A; Lane B measured 360, 528 and 348).
+const WINDOWS_2X2 := {"thatch_window_2x2": 400, "log_window_2x2": 800, "stone_window_2x2": 450, "brick_window_2x2": 450}
 const DOOR_SINGLE := 800
 const DOOR_DOUBLE := 1600
 
@@ -80,7 +82,7 @@ func _cap(look: String) -> int:
 	if ("_door" in look) and not ("doorway" in look):      # a door (shut or open): one leaf, or two for a double
 		return DOOR_DOUBLE if "double" in look else DOOR_SINGLE
 
-	var base: int = int(BIG.get(look, B1A.get(look, B1B_B6.get(look, FORTIFIED.get(look, DOOR_FRAMES.get(look, WALL_FILLERS.get(look, STAIRS_4M.get(look, NEAR_TRIANGLES))))))))
+	var base: int = int(BIG.get(look, B1A.get(look, B1B_B6.get(look, FORTIFIED.get(look, DOOR_FRAMES.get(look, WALL_FILLERS.get(look, STAIRS_4M.get(look, WINDOWS_2X2.get(look, NEAR_TRIANGLES)))))))))
 	return base + (TALL_BAND_TRIANGLES if (LookTable.LOOKS[look] as Dictionary).has("tall") else 0)
 
 

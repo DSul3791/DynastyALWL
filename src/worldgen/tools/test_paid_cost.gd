@@ -133,6 +133,7 @@ func _init() -> void:
 
 	# A blueprint set down and not yet built has no paid cost.
 	var half: int = items._next_id
+	items.report_position(1, Vector3(420.0, 10.0, 402.0))   # the last wall was 10 m back: stand by this spot
 	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(row["number"]), 0, 0, Vector3(420.0, 10.0, 400.0))
 	check(items._items.has(half) and items._items[half]["struct"].has("site") and not items._items[half]["struct"].has("paid_cost"), "a blueprint not yet built has no paid cost")
 

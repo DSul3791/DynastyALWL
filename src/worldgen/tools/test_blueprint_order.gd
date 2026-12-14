@@ -109,7 +109,7 @@ func _init() -> void:
 	var wall_at: Vector3 = items._items[wall]["pos"]
 	var inward: Vector3 = (Vector3(x, wall_at.y, z) - wall_at).normalized()
 	var ceiling: int = place("floor_section", wall_at + Vector3(0.0, 4.0, 0.0) + inward * 1.0)
-	var roof_at: Vector3 = items._items[ceiling]["pos"] if ceiling > 0 else Vector3.ZERO
+	var roof_at: Vector3 = (items._items[ceiling]["pos"] as Vector3) if ceiling > 0 else Vector3.ZERO
 	check(ceiling > 0 and absf(roof_at.y - (wall_at.y + 4.0)) < 0.01, "a ceiling blueprint snaps onto the built wall's top, 4 m up (%s)" % str(roof_at if ceiling > 0 else said))
 	var post: int = place("wooden_pillar_2m", Vector3(roof_at.x + 0.1, 10.3, roof_at.z + 0.1))
 	check(post > 0 and (items._items[post]["pos"] as Vector3).is_equal_approx(Vector3(roof_at.x, roof_at.y - 2.0, roof_at.z)), "a Pillar 2 m blueprint aimed at the floor hangs under the ceiling blueprint's middle (%s)" % str(items._items[post]["pos"] if post > 0 else said))

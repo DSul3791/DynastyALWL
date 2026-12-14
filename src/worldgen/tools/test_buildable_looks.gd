@@ -152,7 +152,7 @@ func _b1a_run() -> void:
 	# height a person passes, over the whole clear width; no mesh stands in the gap either.
 	var crude: Node3D = _build("thatch_doorway")
 	var crude_box: AABB = _b1a_mesh_box(crude)
-	check(crude_box.position.x >= -1.04 and crude_box.end.x <= 1.04 and crude_box.position.y >= -0.01 and crude_box.end.y <= 2.56 and crude_box.end.y >= 2.3 and crude_box.position.z >= -0.2 and crude_box.end.z <= 0.2,
+	check(crude_box.position.x >= -1.04 and crude_box.end.x <= 1.04 and crude_box.position.y >= -0.01 and crude_box.end.y <= 4.16 and crude_box.end.y >= 3.9 and crude_box.position.z >= -0.2 and crude_box.end.z <= 0.2,
 		"thatch_doorway: in the 2 m by 4 m wall piece, as thick as a wall (%s)" % crude_box)
 	check(_solid_at(crude, Vector3(0.75, 1.0, 0.0)) and _solid_at(crude, Vector3(-0.75, 1.0, 0.0)) and _solid_at(crude, Vector3(0.0, 2.25, 0.0)), "thatch_doorway: the wall either side of and over the gap is solid")
 	var blocked_at: Array = []
@@ -252,7 +252,8 @@ func _b1bc_run() -> void:
 		var window_look: String = kind + "_window_2x2"
 		var window_node: Node3D = _build(window_look)
 		var window_box: AABB = _mesh_box(window_node)
-		check(window_box.end.y <= 2.02 and window_box.end.y > 1.95 and window_box.position.x >= -1.05 and window_box.end.x <= 1.05, "%s: in the 2 m by 2 m wall piece (%s)" % [window_look, window_box])
+		var window_top: float = 2.16 if kind == "thatch" else 2.02   # the thatch look's ragged top stands 0.13 m over (the 2.4 m window's 0.16 squeezed to 2 m)
+		check(window_box.end.y <= window_top and window_box.end.y > 1.95 and window_box.position.x >= -1.05 and window_box.end.x <= 1.05, "%s: in the 2 m by 2 m wall piece (%s)" % [window_look, window_box])
 
 	# A wall's look rises to 4 m and is solid up there (the band from 2.4 to 4.0 m).
 	for look in ["thatch_wall", "wooden_wall", "stone_wall", "log_wall"]:

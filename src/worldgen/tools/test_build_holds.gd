@@ -114,7 +114,7 @@ func _init() -> void:
 	items.setup(ItemTableScript.load_default(), dir)
 	items.peer_connected_hello(1, "buildholds001")
 	items.free_build = true
-	var top: float = 10.3 + Rules.anchor_top(items._structures["wall_section"])
+	var top: float = 10.3 + float(items._structures["wall_section"]["height_m"])   # the wall top (anchor_top is a slab's or a ceiling's)
 
 	# Ceilings: aimed at a wall top (by the wall, as the aim ray lands) they sit on it; aimed at the floor they lie on the foundation.
 	var a: Array = room(1000.0, "wall_section_kit", "foundation_section_kit")
@@ -262,8 +262,8 @@ func _init() -> void:
 	for cell in [[-1, -1], [1, -1], [-1, 1], [1, 1]]:
 		hold_ceilings.append(place("floor_section_kit", Vector3(1600.0 + cell[0], top, 500.0 + cell[1] * 1.9)))
 
-	var hung: int = place("wooden_pillar_2m", Vector3(1600.1, 10.3, 500.1))
-	check(hold_room.size() == 2 and hold_ceilings.all(func(id): return id > 0) and hung > 0 and (items._items[hung]["pos"] as Vector3).is_equal_approx(Vector3(1600.0, top - 2.0, 500.0)), "a Pillar 2 m aimed at the floor under four ceiling cells hangs from their shared corner (%s)" % str(items._items[hung]["pos"] if hung > 0 else said))
+	var hung: int = place("wooden_pillar_2m", Vector3(1600.1, top, 500.1))   # aimed at the ceilings' underside (the foundation's own middle point is nearer the floor)
+	check(hold_room.size() == 2 and hold_ceilings.all(func(id): return id > 0) and hung > 0 and (items._items[hung]["pos"] as Vector3).is_equal_approx(Vector3(1600.0, top - 2.0, 500.0)), "a Pillar 2 m aimed at the underside of four ceiling cells hangs from their shared corner (%s)" % str(items._items[hung]["pos"] if hung > 0 else said))
 	check([0, 1, 2].all(func(k): return take_down(int(hold_ceilings[k]))), "three of the four cells that hold it come down")
 	check(not take_down(int(hold_ceilings[3])) and said.has("Take down what stands on it first."), "the last cell that holds it stays while it hangs (%s)" % str(said))
 	# Gate review of #2592: a second pillar hung under the first must not let the cell come down (the two would hold each other up in the air).

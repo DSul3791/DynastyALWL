@@ -781,7 +781,7 @@ func _first_foundation_checks(cfg: Dictionary, items) -> void:
 	# A roof panel on that building's wall top rises across the wall, at the wall's turn (not the camera's quarter turns).
 	var walls: Array = base + [{"pos": wall[0], "state": 22, "yaw": float(wall[1])}]
 	var across: Vector2 = Vector2(sin(turn), cos(turn))   # the wall's across, as roof_connections reads it
-	var top: Vector3 = Vector3(wall[0].x, wall[0].y + Rules.anchor_top(cfg["structures"]["wall_section"]), wall[0].z)
+	var top: Vector3 = Vector3(wall[0].x, wall[0].y + float(cfg["structures"]["wall_section"]["height_m"]), wall[0].z)
 	var aim: Vector3 = top + Vector3(across.x, 0.5, across.y) * 1.0
 	var panel: Array = Rules.snap(cfg, "thatch_roof_kit", aim, 200, walls)
 	check(bool(panel[2]) and int(panel[1]) == 210, "facing within 45 degrees of the wall's across, a panel rests on it at the wall's turn (%s)" % str(panel))

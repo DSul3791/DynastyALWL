@@ -879,7 +879,7 @@ func _turn_checks(cfg: Dictionary) -> void:
 	var rows: Array = [{"pos": Vector3(400.0, 10.0, 400.0), "state": int(found_def["state"]), "yaw": 0.0}, {"pos": Vector3(399.0, foot, 398.0), "state": int(cfg["structures"]["wall_section"]["state"]), "yaw": 0.0}]
 	var anchored: Array = Rules.snap(cfg, "wall_section_kit", Vector3(399.1, foot, 398.1), 0, rows, 0)
 	check(bool(anchored[2]) and int(Rules.snap(cfg, "wall_section_kit", Vector3(399.1, foot, 398.1), 90, rows, 0)[1]) == int(anchored[1]), "a wall on a foundation anchor keeps the anchor's turn (R does not turn it there)")
-	var top: Vector3 = Vector3(399.0, foot + Rules.anchor_top(cfg["structures"]["wall_section"]), 398.0)
+	var top: Vector3 = Vector3(399.0, foot + float(cfg["structures"]["wall_section"]["height_m"]), 398.0)
 	var cursor: Vector3 = Vector3(399.1, top.y - 0.4, 398.1)
 	var def: Dictionary = Rules.structure_of_kit(cfg, "thatch_roof_kit")
 

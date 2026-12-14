@@ -324,7 +324,7 @@ func _two_builders(items) -> void:
 
 	if eave.size() == 1:
 		var high: Vector3 = items._items[eave[0]]["pos"] + Vector3(0.0, 1.0, -1.0)   # its high end, 3 m out from the foundation's middle
-		items.report_position(2, Vector3(high.x, GROUND, high.z - 1.0))
+		items.report_position(2, Vector3(high.x, maxf(GROUND, high.y - 3.0), high.z - 1.0))   # its high end is 6.3 m up on a 4 m wall: stand higher, as put() does
 		items.place_piece(2, "roof_section_kit", high + Vector3(0.0, 0.0, -0.1), 0, 0)
 		eave2 = pieces_at(items, "roof_section", home + Vector3(0.0, 0.0, -5.0)).filter(func(r): return float(items._items[r]["pos"].z) < float(items._items[eave[0]]["pos"].z) - 1.0)
 

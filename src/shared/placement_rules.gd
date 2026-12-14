@@ -156,7 +156,7 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 				if piece_kind == "wall":
 					anchors = span_anchors(anchors, float(def.get("footprint_x", WALL_CELL_M)))
 
-			if anchors.is_empty():
+			if anchors.is_empty() or (piece_kind == PILLAR_KIND and str(base.get("piece_kind", "")) == PILLAR_KIND and spot.y < float(row["pos"].y) + anchor_top(base) * PILLAR_STACK_FROM):
 				continue
 
 			var local: Vector2 = local_of(row, spot)
@@ -519,7 +519,8 @@ static func _pillar_at(cfg: Dictionary, at: Vector3, rows: Array) -> bool:
 # to PILLAR_LOOK_UP_M over it (a ground aim finds the first floor above, never the one over it). A point that holds a pillar is left out.
 # Returns [[foot, turn, ground distance], ...]; the nearest across the ground wins and, within ANCHOR_TIE_M, the foot nearest the cursor's height (snap).
 const PILLAR_LOOK_UP_M := 6.0   # how far over the cursor a ground pillar looks for a point to hang under
-const PILLAR_BELOW_M := 0.3     # and how far under it (a pillar aimed at a ceiling's underside)
+const PILLAR_BELOW_M := 0.08    # and how far under it (a pillar aimed at a ceiling's underside): less than a ceiling's 0.12 m, so a cursor on a ceiling's top never hangs one under it
+const PILLAR_STACK_FROM := 0.5  # a pillar stacks on a standing pillar's top only when the cursor is at least this share of its length up it (aimed at its foot, the point at the foot is the one)
 
 
 static func pillar_hangs(cfg: Dictionary, def: Dictionary, spot: Vector3, rows: Array) -> Array:
@@ -1247,6 +1248,9 @@ static func _lift_bases(cfg: Dictionary, rows: Array, defs: Array, grid: Diction
 
 			break
 
+	if out.is_empty() and str(def.get("piece_kind", "")) in ["floor", "wall", PILLAR_KIND]:
+		out = _lift_seats(rows, defs, grid, pos, i)   # a ceiling on two or more walls snaps without any one of them, so snap named none
+
 	if out.is_empty():
 		var under: int = _lift_under_row(rows, defs, grid, pos, i)
 
@@ -1255,6 +1259,35 @@ static func _lift_bases(cfg: Dictionary, rows: Array, defs: Array, grid: Diction
 
 		if under >= 0:
 			out.append(under)
+
+	return out
+
+
+# The building pieces (not a foundation, a roof or a gable) whose old top is at the foot of piece `i` (at `pos`) and whose footprint across the ground touches its
+# own: what a ceiling cell rests on when two or more walls hold it, or a wall on a ceiling's rim or on a wall below. Only for a piece that snap found no single
+# base for (_lift_bases): a ceiling at the tops of two walls still snaps with either one gone, so no wall is "needed".
+static func _lift_seats(rows: Array, defs: Array, grid: Dictionary, pos: Vector3, i: int) -> Array:
+	var out: Array = []
+	var mine: Array = _box(defs[i], pos, float(rows[i].get("yaw", 0.0)))
+	mine[3] = 0.0   # across the ground only: the heights were asked above
+	mine[4] = 1.0
+
+	for j in _lift_near(grid, pos, LIFT_CELL_M):
+		var other: Dictionary = defs[int(j)]
+
+		if int(j) == i or other.is_empty() or not bool(other.get("piece", false)) or bool(other.get("foundation", false)) or _is_roof(other) or str(other.get("piece_kind", "")) == ROOF_GABLE_KIND:
+			continue
+
+		var box: Array = _box(other, rows[int(j)]["pos"], float(rows[int(j)].get("yaw", 0.0)))
+
+		if absf(float(box[4]) - pos.y) > 0.06:
+			continue
+
+		box[3] = 0.0
+		box[4] = 1.0
+
+		if _boxes_meet(mine, box):
+			out.append(int(j))
 
 	return out
 

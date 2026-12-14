@@ -6748,7 +6748,7 @@
 			"thatch_pillar": {
 				"number": 609,
 				"name": "Crude - Pillar 4 m",
-				"description": "A thatch pillar 4 m tall. Stands on a corner or the middle of a foundation or ceiling, or on another pillar; hangs under a ceiling, a wall or a pillar, so you can build it down to the ground.",
+				"description": "A thatch pillar 4 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -6770,7 +6770,7 @@
 			"wooden_pillar": {
 				"number": 611,
 				"name": "Refined - Pillar 4 m",
-				"description": "A plank pillar 4 m tall. Stands on a corner or the middle of a foundation or ceiling, or on another pillar; hangs under a ceiling, a wall or a pillar, so you can build it down to the ground.",
+				"description": "A plank pillar 4 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -6792,7 +6792,7 @@
 			"log_pillar": {
 				"number": 613,
 				"name": "Rustic - Pillar 4 m",
-				"description": "A log pillar 4 m tall. Stands on a corner or the middle of a foundation or ceiling, or on another pillar; hangs under a ceiling, a wall or a pillar, so you can build it down to the ground.",
+				"description": "A log pillar 4 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -6814,7 +6814,7 @@
 			"stone_pillar": {
 				"number": 615,
 				"name": "Sturdy - Pillar 4 m",
-				"description": "A stone pillar 4 m tall. Stands on a corner or the middle of a foundation or ceiling, or on another pillar; hangs under a ceiling, a wall or a pillar, so you can build it down to the ground.",
+				"description": "A stone pillar 4 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -6836,7 +6836,7 @@
 			"brick_pillar": {
 				"number": 617,
 				"name": "Superior - Pillar 4 m",
-				"description": "A brick pillar 4 m tall. Stands on a corner or the middle of a foundation or ceiling, or on another pillar; hangs under a ceiling, a wall or a pillar, so you can build it down to the ground.",
+				"description": "A brick pillar 4 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -9760,7 +9760,7 @@
 			"engineered_pillar": {
 				"number": 871,
 				"name": "Engineered - Pillar 4 m",
-				"description": "A concrete pillar 4 m tall. Stands on a corner or the middle of a foundation or ceiling, or on another pillar; hangs under a ceiling, a wall or a pillar, so you can build it down to the ground.",
+				"description": "A concrete pillar 4 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -9949,7 +9949,7 @@
 			"fortified_pillar": {
 				"number": 889,
 				"name": "Fortified - Pillar 4 m",
-				"description": "A banded concrete pillar 4 m tall. Stands on a corner or the middle of a foundation or ceiling, or on another pillar; hangs under a ceiling, a wall or a pillar, so you can build it down to the ground.",
+				"description": "A banded concrete pillar 4 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -11890,7 +11890,7 @@
 			"thatch_window_2x2": {
 				"number": 1712,
 				"name": "Crude - Window 2x2",
-				"description": "A thatch wall with a window, two metres wide and two metres tall. Stack it on a Wall 2x2 to make a high window.",
+				"description": "A thatch wall with a window, 2 m wide and 2 m tall. Stack it on a Wall 2x2 to make a high window.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -11900,7 +11900,7 @@
 			"thatch_pillar_2m": {
 				"number": 1713,
 				"name": "Crude - Pillar 2 m",
-				"description": "A thatch pillar 2 m tall. Stands on a corner or the middle of a foundation or ceiling, or on another pillar; hangs under a ceiling, a wall or a pillar, so you can build it down to the ground.",
+				"description": "A thatch pillar 2 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -11910,7 +11910,7 @@
 			"thatch_pillar_1m": {
 				"number": 1714,
 				"name": "Crude - Pillar 1 m",
-				"description": "A thatch pillar 1 m tall. Stands on a corner or the middle of a foundation or ceiling, or on another pillar; hangs under a ceiling, a wall or a pillar, so you can build it down to the ground.",
+				"description": "A thatch pillar 1 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -11920,7 +11920,7 @@
 			"log_window_2x2": {
 				"number": 1715,
 				"name": "Rustic - Window 2x2",
-				"description": "A log wall with a window, two metres wide and two metres tall. Stack it on a Wall 2x2 to make a high window.",
+				"description": "A log wall with a window, 2 m wide and 2 m tall. Stack it on a Wall 2x2 to make a high window.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -11930,7 +11930,7 @@
 			"log_pillar_2m": {
 				"number": 1716,
 				"name": "Rustic - Pillar 2 m",
-				"description": "A log pillar 2 m tall. Stands on a corner or the middle of a foundation or ceiling, or on another pillar; hangs under a ceiling, a wall or a pillar, so you can build it down to the ground.",
+				"description": "A log pillar 2 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -11940,7 +11940,7 @@
 			"log_pillar_1m": {
 				"number": 1717,
 				"name": "Rustic - Pillar 1 m",
-				"description": "A log pillar 1 m tall. Stands on a corner or the middle of a foundation or ceiling, or on another pillar; hangs under a ceiling, a wall or a pillar, so you can build it down to the ground.",
+				"description": "A log pillar 1 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -11950,7 +11950,7 @@
 			"wooden_window_2x2": {
 				"number": 1718,
 				"name": "Refined - Window 2x2",
-				"description": "A plank wall with a window, two metres wide and two metres tall. Stack it on a Wall 2x2 to make a high window.",
+				"description": "A plank wall with a window, 2 m wide and 2 m tall. Stack it on a Wall 2x2 to make a high window.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -11960,7 +11960,7 @@
 			"wooden_pillar_2m": {
 				"number": 1719,
 				"name": "Refined - Pillar 2 m",
-				"description": "A plank pillar 2 m tall. Stands on a corner or the middle of a foundation or ceiling, or on another pillar; hangs under a ceiling, a wall or a pillar, so you can build it down to the ground.",
+				"description": "A plank pillar 2 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -11970,7 +11970,7 @@
 			"wooden_pillar_1m": {
 				"number": 1720,
 				"name": "Refined - Pillar 1 m",
-				"description": "A plank pillar 1 m tall. Stands on a corner or the middle of a foundation or ceiling, or on another pillar; hangs under a ceiling, a wall or a pillar, so you can build it down to the ground.",
+				"description": "A plank pillar 1 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -11980,7 +11980,7 @@
 			"stone_window_2x2": {
 				"number": 1721,
 				"name": "Sturdy - Window 2x2",
-				"description": "A stone wall with a window, two metres wide and two metres tall. Stack it on a Wall 2x2 to make a high window.",
+				"description": "A stone wall with a window, 2 m wide and 2 m tall. Stack it on a Wall 2x2 to make a high window.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -11990,7 +11990,7 @@
 			"stone_pillar_2m": {
 				"number": 1722,
 				"name": "Sturdy - Pillar 2 m",
-				"description": "A stone pillar 2 m tall. Stands on a corner or the middle of a foundation or ceiling, or on another pillar; hangs under a ceiling, a wall or a pillar, so you can build it down to the ground.",
+				"description": "A stone pillar 2 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12000,7 +12000,7 @@
 			"stone_pillar_1m": {
 				"number": 1723,
 				"name": "Sturdy - Pillar 1 m",
-				"description": "A stone pillar 1 m tall. Stands on a corner or the middle of a foundation or ceiling, or on another pillar; hangs under a ceiling, a wall or a pillar, so you can build it down to the ground.",
+				"description": "A stone pillar 1 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12010,7 +12010,7 @@
 			"brick_window_2x2": {
 				"number": 1724,
 				"name": "Superior - Window 2x2",
-				"description": "A brick wall with a window, two metres wide and two metres tall. Stack it on a Wall 2x2 to make a high window.",
+				"description": "A brick wall with a window, 2 m wide and 2 m tall. Stack it on a Wall 2x2 to make a high window.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12020,7 +12020,7 @@
 			"brick_pillar_2m": {
 				"number": 1725,
 				"name": "Superior - Pillar 2 m",
-				"description": "A brick pillar 2 m tall. Stands on a corner or the middle of a foundation or ceiling, or on another pillar; hangs under a ceiling, a wall or a pillar, so you can build it down to the ground.",
+				"description": "A brick pillar 2 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12030,7 +12030,7 @@
 			"brick_pillar_1m": {
 				"number": 1726,
 				"name": "Superior - Pillar 1 m",
-				"description": "A brick pillar 1 m tall. Stands on a corner or the middle of a foundation or ceiling, or on another pillar; hangs under a ceiling, a wall or a pillar, so you can build it down to the ground.",
+				"description": "A brick pillar 1 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12040,7 +12040,7 @@
 			"engineered_window_2x2": {
 				"number": 1727,
 				"name": "Engineered - Window 2x2",
-				"description": "A concrete wall with a window, two metres wide and two metres tall. Stack it on a Wall 2x2 to make a high window.",
+				"description": "A concrete wall with a window, 2 m wide and 2 m tall. Stack it on a Wall 2x2 to make a high window.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12050,7 +12050,7 @@
 			"engineered_pillar_2m": {
 				"number": 1728,
 				"name": "Engineered - Pillar 2 m",
-				"description": "A concrete pillar 2 m tall. Stands on a corner or the middle of a foundation or ceiling, or on another pillar; hangs under a ceiling, a wall or a pillar, so you can build it down to the ground.",
+				"description": "A concrete pillar 2 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12060,7 +12060,7 @@
 			"engineered_pillar_1m": {
 				"number": 1729,
 				"name": "Engineered - Pillar 1 m",
-				"description": "A concrete pillar 1 m tall. Stands on a corner or the middle of a foundation or ceiling, or on another pillar; hangs under a ceiling, a wall or a pillar, so you can build it down to the ground.",
+				"description": "A concrete pillar 1 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12070,7 +12070,7 @@
 			"fortified_window_2x2": {
 				"number": 1730,
 				"name": "Fortified - Window 2x2",
-				"description": "A banded concrete wall with a window, two metres wide and two metres tall. Stack it on a Wall 2x2 to make a high window.",
+				"description": "A banded concrete wall with a window, 2 m wide and 2 m tall. Stack it on a Wall 2x2 to make a high window.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12080,7 +12080,7 @@
 			"fortified_pillar_2m": {
 				"number": 1731,
 				"name": "Fortified - Pillar 2 m",
-				"description": "A banded concrete pillar 2 m tall. Stands on a corner or the middle of a foundation or ceiling, or on another pillar; hangs under a ceiling, a wall or a pillar, so you can build it down to the ground.",
+				"description": "A banded concrete pillar 2 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12090,7 +12090,7 @@
 			"fortified_pillar_1m": {
 				"number": 1732,
 				"name": "Fortified - Pillar 1 m",
-				"description": "A banded concrete pillar 1 m tall. Stands on a corner or the middle of a foundation or ceiling, or on another pillar; hangs under a ceiling, a wall or a pillar, so you can build it down to the ground.",
+				"description": "A banded concrete pillar 1 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
