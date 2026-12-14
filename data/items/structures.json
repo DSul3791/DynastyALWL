@@ -403,7 +403,7 @@
 			"walkover": true
 		},
 		"tilled_bed": {"kit": "", "item": "tilled_bed", "state": 47, "footprint_x": 1.0, "footprint_z": 1.0, "cap_per_chunk": 200, "look": "tilled_soil", "sound": "thump", "clears_grass": true, "walkover": true},
-		"tilled_block": {"kit": "", "item": "tilled_block", "state": 546, "footprint_x": 10.0, "footprint_z": 10.0, "cap_per_chunk": 200, "plot": true, "look": "tilled_block", "sound": "thump", "clears_grass": true, "walkover": true},
+		"tilled_block": {"kit": "", "item": "tilled_block", "state": 546, "footprint_x": 10.0, "footprint_z": 10.0, "cap_per_chunk": 200, "plot": true, "look": "tilled_block", "sound": "thump", "clears_grass": true, "clear_tile": true, "walkover": true},
 		"fallow_soil": {"kit": "", "item": "fallow_soil", "state": 553, "footprint_x": 1.0, "footprint_z": 1.0, "cap_per_chunk": 200, "look": "fallow_soil", "sound": "thump", "clears_grass": true, "walkover": true},
 		"fallow_block": {"kit": "", "item": "fallow_block", "state": 554, "footprint_x": 10.0, "footprint_z": 10.0, "cap_per_chunk": 200, "look": "fallow_block", "sound": "thump", "clears_grass": true, "clear_tile": true, "walkover": true},
 		"irrigation_trench": {"kit": "", "item": "irrigation_trench", "state": 457, "footprint_x": 2.0, "footprint_z": 0.5, "cap_per_chunk": 60, "look": "irrigation_trench", "sound": "thump", "clears_grass": true, "walkover": true, "irrigates_m": 30.0, "irrigate_rise_m": 0.5, "water": {"role": "consumer", "inlet": [0.0, 0.0, 0.0], "catch_m": 1.2, "drop_m": 1.5, "note": "garden moisture stage 2 (GM-6..GM-8, Dave 19 Nov 2026): water from a channel or pipe end or a spout over it goes to the beds and plots within irrigates_m that are no more than irrigate_rise_m above it (server_items._trench_resolve)"}},
