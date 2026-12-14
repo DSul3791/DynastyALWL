@@ -1315,6 +1315,9 @@ func _probe_structure_for(id: int) -> Dictionary:
 	if _is_chest(state) and bool(_structure_by_state(state).get("fills_containers", false)):   # a Water barrel (Dave 22 Nov 2026): E drinks or fills what you hold, F opens its 3 slots where water containers fill
 		return {"prompt": "Press E to drink, or to fill what you hold, F to fill water containers (%d L in it; hold E to take it down)" % int(_world[id].get("water_l", 0)), "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_DRINK, held_container_slot(), 0, 0, Vector3.ZERO), "hold": take_down}
 
+	if _is_chest(state) and _world[id].has("rope"):   # a trap on a rope (R-FISH-TRAP-ROPE): E at its float hauls it up to check, empty and bait it
+		return {"prompt": "Press E to haul up the trap by its rope (hold E to take it up)", "tap": func(): _ask_open(id), "hold": take_down}
+
 	if _is_chest(state):
 		return {"prompt": "Press E to open (hold E to take it down)", "tap": func(): _ask_open(id), "hold": take_down}
 
@@ -2251,6 +2254,9 @@ func _aimed_or_nearest(ids: Array, here: Vector3) -> int:
 # The spot of a fire or placed piece the reticle is judged against, the same one its probe offers the E contest: a fire a little above its pit, any other
 # piece the middle of it (its reach_pos, raised to where the cursor rests).
 func aim_point(id: int, here: Vector3) -> Vector3:
+	if _world[id].has("rope"):
+		return _world[id]["pos"] + Vector3(0.0, maxf(float(_world[id]["rope"]), 0.5), 0.0)   # a trap on a rope: its float on the surface (R-FISH-TRAP-ROPE)
+
 	return (_world[id]["pos"] if bool(_structure_by_state(int(_world[id]["state"])).get("fish_trap", false)) else reach_pos(id, here)) + Vector3(0.0, 0.3 if int(_world[id]["state"]) in StructureLook.CAMPFIRE_STATES else 0.4, 0.0)
 
 
@@ -3959,6 +3965,10 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 
 			if row.size() > 5:
 				_note_catch(id, row[5], state)
+
+			if row.size() > 5 and (row[5] as Dictionary).has("rope"):
+				_world[id]["rope"] = float(row[5]["rope"])   # a trap on a rope (R-FISH-TRAP-ROPE): its rope and float drawn up to the surface
+				node.add_child(PieceLook.trap_float(float(row[5]["rope"])))
 
 			if row.size() > 5 and (row[5] as Dictionary).has("water_l"):
 				_world[id]["water_l"] = int(row[5]["water_l"])   # a barrel's water: E drinks from it instead of opening it

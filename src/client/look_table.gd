@@ -217,6 +217,7 @@ const LOOKS := {
 	"good_fish_trap_set": {"builder": "fish_trap", "args": [1.25, 1]},
 	"river_net_set": {"builder": "river_net", "args": []},
 	"quality_fish_trap_set": {"builder": "fish_trap", "args": [1.5, 2]},
+	"quality_fish_trap_rope": {"builder": "fish_trap_on_rope", "args": [2.5]},   # its rope and float 2.5 m up, for the look rig only (R-FISH-TRAP-ROPE)
 	"bird_trap_set": {"builder": "bird_trap", "args": []},
 	"pit_trap_set": {"builder": "pit_trap", "args": []},
 	"pit_large_set": {"builder": "pit_trap", "args": [3.0]},
