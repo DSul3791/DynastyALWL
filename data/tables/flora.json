@@ -7920,6 +7920,7 @@
 		{
 			"id": 146,
 			"name": "fig",
+			"seasonal": true,
 			"display": "Fig",
 			"kind": "tree",
 			"shape": "broadleaf",
@@ -7948,6 +7949,7 @@
 		{
 			"id": 147,
 			"name": "olive",
+			"seasonal": true,
 			"display": "Olive",
 			"kind": "tree",
 			"shape": "broadleaf",
@@ -7976,6 +7978,7 @@
 		{
 			"id": 148,
 			"name": "pomegranate",
+			"seasonal": true,
 			"display": "Pomegranate",
 			"kind": "tree",
 			"shape": "broadleaf",
@@ -8004,6 +8007,7 @@
 		{
 			"id": 149,
 			"name": "mango",
+			"seasonal": true,
 			"display": "Mango",
 			"kind": "tree",
 			"shape": "broadleaf",
@@ -8033,6 +8037,7 @@
 		{
 			"id": 150,
 			"name": "orange",
+			"seasonal": true,
 			"display": "Orange",
 			"kind": "tree",
 			"shape": "broadleaf",
@@ -8062,6 +8067,7 @@
 		{
 			"id": 151,
 			"name": "lemon",
+			"seasonal": true,
 			"display": "Lemon",
 			"kind": "tree",
 			"shape": "broadleaf",

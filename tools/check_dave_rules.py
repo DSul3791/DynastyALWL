@@ -70,6 +70,8 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUD-INSPECT-PLUS": ["test_inspect_reticle"],
     "R-HUD-ANGLE-INSPECT": ["test_inspect_reticle"],
     "R-HUD-RETICLE-KEY": ["test_inspect_reticle", "test_welcome_card"],
+    "R-HUD-INSPECT-HARVEST": ["test_season_fruit"],
+    "R-FLORA-FRUIT-IN-SEASON": ["test_season_fruit"],
     "R-PLAYER-SWIM-REST": ["test_swim", "test_skills"],
     "R-HUD-JOURNAL-BOOK": ["test_goal_ui"],
     "R-HUD-HINT-BOX": ["test_hint_card"],
