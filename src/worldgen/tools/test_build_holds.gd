@@ -266,6 +266,11 @@ func _init() -> void:
 	check(hold_room.size() == 2 and hold_ceilings.all(func(id): return id > 0) and hung > 0 and (items._items[hung]["pos"] as Vector3).is_equal_approx(Vector3(1600.0, top - 2.0, 500.0)), "a Pillar 2 m aimed at the floor under four ceiling cells hangs from their shared corner (%s)" % str(items._items[hung]["pos"] if hung > 0 else said))
 	check([0, 1, 2].all(func(k): return take_down(int(hold_ceilings[k]))), "three of the four cells that hold it come down")
 	check(not take_down(int(hold_ceilings[3])) and said.has("Take down what stands on it first."), "the last cell that holds it stays while it hangs (%s)" % str(said))
+	# Gate review of #2592: a second pillar hung under the first must not let the cell come down (the two would hold each other up in the air).
+	var under: int = place("wooden_pillar_1m", Vector3(1600.1, top - 2.9, 500.1))
+	check(under > 0 and (items._items[under]["pos"] as Vector3).is_equal_approx(Vector3(1600.0, top - 3.0, 500.0)), "a Pillar 1 m hangs under the hung pillar (%s)" % str(items._items[under]["pos"] if under > 0 else said))
+	check(not take_down(int(hold_ceilings[3])), "the last cell still stays while the column of two hangs from it")
+	check(not take_down(hung) and take_down(under), "the column comes down from the bottom: the upper pillar stays while one hangs under it")
 	check(take_down(hung) and take_down(int(hold_ceilings[3])), "the pillar comes down, then the cell")
 
 	# No daylight through a closed room of any tier.

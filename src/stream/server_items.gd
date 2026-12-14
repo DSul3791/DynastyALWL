@@ -2470,6 +2470,7 @@ var _walk_end: int = 0
 var _walk_next := PackedInt64Array()  # the ids found live this pass: the next pass's list
 var _sweep_began_ms: int = 0
 var _load_changed: Dictionary = {}  # at load: world ids a load step changed in a way the area files must get (server_carts.gd after_load)
+var _lifted_from: Dictionary = {}   # item id -> its position before the 4 m wall lift at load (newWallPlan.md 7), for lights.json
 var _load_row_of: Dictionary = {}  # at load: world id -> its row's index in the loaded rows, and the area file each row came from
 var _load_row_area: Array = []
 var _save_failed: Array = []       # area keys the writer could not write (filled by the writer, read on the tick when it is done)
@@ -11375,6 +11376,9 @@ func _lift_old_walls() -> void:
 func _lifted_to(id: int, to: Vector3) -> void:
 	var at: Vector3 = _items[id]["pos"]
 	_items[id]["pos"] = to
+
+	if not _lifted_from.has(id):
+		_lifted_from[id] = at   # lights.json names a lit light by where it was saved (_apply_lit_rows reads this)
 	_area_recovered[area_key_of(at.x, at.z)] = true
 	_area_recovered[area_key_of(to.x, to.z)] = true
 
@@ -18714,6 +18718,9 @@ func _holds_up(base: Dictionary, base_id: int) -> bool:
 		var others: Array = rows.filter(func(r): return int(r["id"]) != int(row["id"]) and Vector2(r["pos"].x, r["pos"].z).distance_to(at) <= PlacementRules.HOLDS_UP_SNAP_M)
 		var without: Array = others.filter(func(r): return int(r["id"]) != base_id)
 
+		if str(_structures[str(_items[int(row["id"])]["struct"]["kind"])].get("piece_kind", "")) == PlacementRules.PILLAR_KIND:
+			without = _without_hung_column(row, without)
+
 		var roof: bool = str(_structures[str(_items[int(row["id"])]["struct"]["kind"])].get("piece_kind", "")) in [PlacementRules.ROOF_PANEL_KIND, PlacementRules.ROOF_HIP_KIND]
 
 		for mode in ([0, 1] if roof else [0]):   # the second mode is a roof's other slope: walls and ceilings snap the same either way
@@ -18730,6 +18737,34 @@ func _holds_up(base: Dictionary, base_id: int) -> bool:
 			break
 
 	return false
+
+
+# Gate review of #2592: a column of hung pillars must not hold itself up. Pillar A hung under `base` and pillar B hung under A: without `base`, A would
+# stack on B and B would hang under A, so `base` came down and left both in the air, and neither could then be taken down. The pillars under pillar
+# `row` (same spot across the ground, lower) are dropped from `rows` unless the lowest of them still stands without the column above it (on a
+# foundation, a ceiling or the ground): a column that stands on something holds `row` up; a hung one does not.
+func _without_hung_column(row: Dictionary, rows: Array) -> Array:
+	var at: Vector2 = Vector2(row["pos"].x, row["pos"].z)
+	var column: Array = rows.filter(func(r): return float(r["pos"].y) < float(row["pos"].y) - 0.05 and Vector2(r["pos"].x, r["pos"].z).distance_to(at) < 0.1 and str(PlacementRules.structure_of_state(_structures_cfg, int(r["state"])).get("piece_kind", "")) == PlacementRules.PILLAR_KIND)
+
+	if column.is_empty():
+		return rows
+
+	var lowest: Dictionary = column[0]
+
+	for r in column:
+		if float(r["pos"].y) < float(lowest["pos"].y):
+			lowest = r
+
+	var ids: Array = column.map(func(r): return int(r["id"]))
+	var rest: Array = rows.filter(func(r): return not ids.has(int(r["id"])))
+	var kit: String = str(_structures[str(_items[int(lowest["id"])]["struct"]["kind"])]["kit"])
+	var alone: Array = PlacementRules.snap(_structures_cfg, kit, lowest["pos"], int(round(float(lowest["yaw"]))), rest, 0)
+
+	if bool(alone[2]) and (alone[0] as Vector3).distance_to(lowest["pos"]) <= 0.05:
+		return rows   # the column stands on something: it holds `row` up
+
+	return rest
 
 
 # Whether a station, furniture or a fire stands on the top of floor `base` (a foundation or a ceiling cell, structures row `def`), as PlacementRules.support_top
@@ -30207,7 +30242,7 @@ func _apply_lit_rows(rows: Array) -> void:
 
 			var lit_def: Dictionary = _structures.get(str(it["struct"].get("kind", "")), {}) if it.has("struct") else {}
 
-			if it.has("struct") and it["pos"].distance_to(spot) <= 0.3 and str(lit_def.get("use", "")) == "light":
+			if it.has("struct") and (_lifted_from.get(id, it["pos"]) as Vector3).distance_to(spot) <= 0.3 and str(lit_def.get("use", "")) == "light":   # a light the wall lift moved: where it was saved
 				it["struct"]["lit"] = true
 				it["struct"]["fuel_left"] = float(row[3])
 
@@ -30215,6 +30250,8 @@ func _apply_lit_rows(rows: Array) -> void:
 					it["struct"]["char"] = clampf(float(row[4]), 0.0, 1.0)   # under one lump: whole lumps were dropped as made
 
 				break
+
+	_lifted_from = {}   # read once, at load
 
 
 func _lights_tick(spent: float) -> void:

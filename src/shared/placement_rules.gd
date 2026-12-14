@@ -1290,7 +1290,36 @@ static func _lift_under_row(rows: Array, defs: Array, grid: Dictionary, pos: Vec
 # `built` is wall_lifts' result for the same `rows`.
 static func lift_under(rows: Array, built: Dictionary, spot: Vector3) -> float:
 	var under: int = _lift_under_row(rows, built["defs"], built["grid"], spot)
+
+	if under < 0:
+		under = _lift_wall_face(rows, built["defs"], built["grid"], spot)   # gate review of #2592: a thing hung on a wall face takes its wall's lift (item 2)
+
 	return 0.0 if under < 0 else _lift_from(rows, built["defs"], built["lifts"], under, spot)
+
+
+# The wall (or doorway, window, pillar) whose old box, grown LIFT_FACE_M across its thickness, holds `pos` across the ground and in height: what a lantern
+# or a shelf hung on its face rests on. -1 when none.
+const LIFT_FACE_M := 0.4
+
+static func _lift_wall_face(rows: Array, defs: Array, grid: Dictionary, pos: Vector3) -> int:
+	var best: int = -1
+	var best_foot: float = -INF
+
+	for j in _lift_near(grid, pos, LIFT_CELL_M):
+		var other: Dictionary = defs[int(j)]
+
+		if other.is_empty() or not str(other.get("piece_kind", "")) in ["wall", PILLAR_KIND]:
+			continue
+
+		var box: Array = _box(other, rows[int(j)]["pos"], float(rows[int(j)].get("yaw", 0.0)))
+		var apart: Vector2 = Vector2(pos.x, pos.z) - (box[0] as Vector2)
+		var half: Vector2 = box[1]
+
+		if absf(apart.dot(_side(box, 0))) <= half.x + 0.05 and absf(apart.dot(_side(box, 1))) <= half.y + LIFT_FACE_M and pos.y >= float(box[3]) - 0.05 and pos.y <= float(box[4]) + 0.05 and float(box[3]) > best_foot:
+			best = int(j)   # the upper wall where two meet at a storey line
+			best_foot = float(box[3])
+
+	return best
 
 
 # Whether stairs row `i` of `rows` (after the update: `cfg` is the live config and the rows are the moved ones) meets another standing piece: a wall, a doorway, a
