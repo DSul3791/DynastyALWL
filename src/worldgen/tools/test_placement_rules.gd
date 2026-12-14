@@ -536,6 +536,7 @@ func _init() -> void:
 	_fence_checks(cfg)
 	_railing_checks(cfg)
 	_wall_top_checks(cfg)
+	_hung_wall_checks(cfg)
 	print("placement rules: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -661,6 +662,36 @@ func _wall_top_checks(cfg: Dictionary) -> void:
 	check(Rules.blocked(with, "test_wall_top_kit", on_wall[0], [wall_row, {"pos": on_wall[0], "state": 9902, "yaw": 0.0}]) == "close", "one wall top to a wall")
 	var away: Array = Rules.snap(with, "test_wall_top_kit", Vector3(310.3, 10.0, 310.2), 0, [wall_row])
 	check(not bool(away[2]), "with no wall near it is placed like any piece (%s)" % str(away))
+
+
+# newWallPlan.md section 4 items 10 and 11 (Dave 13 Dec 2026, D11: "you can attach a gable to a roof without a wall under the gable, so then you can put the
+# wall under the gable to fill the gap"): a wall on a foundation point goes under a gable standing above it, its top on the gable's foot, and a wall that hangs
+# gives no top. A ground wall is never hung.
+func _hung_wall_checks(cfg: Dictionary) -> void:
+	var slab: Dictionary = {"pos": Vector3(300.0, 10.0, 300.0), "state": int(cfg["structures"]["foundation_section"]["state"]), "yaw": 0.0}
+	var gable: Dictionary = {"pos": Vector3(301.0, 14.7, 298.0), "state": int(cfg["structures"]["wooden_gable"]["state"]), "yaw": 180.0}   # over the north cell at x 301 (anchor [1, -2]), no wall under it
+	var rows: Array = [slab, gable]
+	var big: Array = Rules.snap(cfg, "wooden_wall_2x2", Vector3(301.1, 12.8, 298.1), 0, rows)
+	check(bool(big[2]) and (big[0] as Vector3).distance_to(Vector3(301.0, 12.7, 298.0)) < 0.01 and int(big[1]) == 0, "a Wall 2x2 aimed under a gable hangs from it: its top on the gable's foot (%s)" % str(big))
+	var low: Array = Rules.snap(cfg, "wooden_wall_2x2", Vector3(301.1, 10.4, 298.1), 0, rows)
+	check((low[0] as Vector3).distance_to(Vector3(301.0, 10.3, 298.0)) < 0.01, "aimed low it stands on the foundation as before (%s)" % str(low))
+	var small: Array = Rules.snap(cfg, "wooden_wall_2x1", Vector3(301.1, 13.8, 298.1), 0, rows)
+	check((small[0] as Vector3).distance_to(Vector3(301.0, 13.7, 298.0)) < 0.01, "a Wall 2x1 hangs 1 m under the same gable (%s)" % str(small))
+	check(Rules.blocked(cfg, "wooden_wall_2x2", big[0], rows, 0.0) == "" and Rules.blocked(cfg, "wooden_wall_2x1", small[0], rows, 0.0) == "", "a hung wall is not refused")
+	var hung_row: Dictionary = {"pos": big[0], "state": int(cfg["structures"]["wooden_wall_2x2"]["state"]), "yaw": 0.0}
+	var with_wall: Array = rows + [hung_row]
+	check(Rules.wall_hangs(cfg, hung_row, Rules.gables_within(cfg, with_wall, hung_row["pos"], 5.0), with_wall), "a wall with a gable foot on its top, over a foundation, its own foot on no top, hangs")
+	check(not Rules.wall_hangs(cfg, hung_row, [], with_wall), "with no gable over it it does not")
+	var ground_row: Dictionary = {"pos": Vector3(400.0, 10.0, 400.0), "state": int(cfg["structures"]["wooden_wall_2x2"]["state"]), "yaw": 0.0}
+	var ground_gable: Dictionary = {"pos": Vector3(400.0, 12.0, 400.0), "state": int(cfg["structures"]["wooden_gable"]["state"]), "yaw": 0.0}
+	check(not Rules.wall_hangs(cfg, ground_row, [ground_gable], [ground_row, ground_gable]), "a wall on the ground with a gable on it is no hung wall: nothing is under it")
+	var high: Vector3 = Vector3(301.0, 14.7, 298.0)
+	var tops: Array = Rules.roof_connections(cfg, with_wall, high).filter(func(e): return absf(e["p"].y - 14.7) < 0.05 and Vector2(e["p"].x - 301.0, e["p"].z - 298.0).length() < 0.1)
+	check(tops.is_empty(), "a hung wall gives no top: no roof edge on it (%d)" % tops.size())
+	var plain: Array = Rules.roof_connections(cfg, [slab, hung_row], high).filter(func(e): return absf(e["p"].y - 14.7) < 0.05 and Vector2(e["p"].x - 301.0, e["p"].z - 298.0).length() < 0.1)
+	check(plain.size() == 1, "the same wall with no gable on it gives its top (%d)" % plain.size())
+	var edge: Array = Rules.roof_gable_pick(cfg, Rules.structure_of_kit(cfg, "wooden_gable"), Vector3(301.1, 14.8, 298.1), with_wall, 0)
+	check(edge.is_empty(), "no gable stands on the top of a hung wall: with no other wall or roof panel near there is no pick (%s)" % str(edge))
 
 
 # Dave 19 Nov 2026 play test: "the first foundation should be able to be placed anywhere facing any direction according to which way I am facing". A

@@ -140,3 +140,6 @@ Protocol 185 `wet_here` (#2560). 184 is the log raft's (#2553). No items, recipe
 
 ## Sharpening progress (Dave 14 Dec 2026 play-test)
 Protocol 186 `sharpening` (#2574), server to client. No items, recipes, blueprints, structure states or actions. Next free protocol: 187.
+
+## New wall sizes, PR 1 (Dave 13 to 14 Dec 2026, R-BUILD-WALL-SIZES, `design/newWallPlan.md` section 9)
+Wall 2x2 and Wall 2x1 for the seven tiers, in this order (Crude 2x2, Crude 2x1, Rustic 2x2, Rustic 2x1, Refined, Sturdy, Superior, Engineered, Fortified): items 1698-1711 (`thatch_wall_2x2` ... `fortified_wall_2x1`; items.json and gathered.json next_number 1712), blueprints 430-443 (next_number 444), structure states 555-568. No recipe, no kit: the hammer builds them. PR 2 takes the next numbers for Window 2x2, Pillar 2 m and Pillar 1 m (21 of each): items from 1712, blueprints from 444, states from 569.

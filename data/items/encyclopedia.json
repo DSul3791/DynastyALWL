@@ -13372,6 +13372,118 @@
 			"used_for": [],
 			"obtainable_now": true
 		},
+		"thatch_wall_2x2": {
+			"name": "Crude - Wall 2x2",
+			"kind": "structure",
+			"description": "A thatch wall, two metres wide and two metres tall. Stack it under a gable to fill the gap.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"thatch_wall_2x1": {
+			"name": "Crude - Wall 2x1",
+			"kind": "structure",
+			"description": "A thatch wall, two metres wide and one metre tall. Stack it under a gable to fill the gap.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"log_wall_2x2": {
+			"name": "Rustic - Wall 2x2",
+			"kind": "structure",
+			"description": "A log wall, two metres wide and two metres tall. Stack it under a gable to fill the gap.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"log_wall_2x1": {
+			"name": "Rustic - Wall 2x1",
+			"kind": "structure",
+			"description": "A log wall, two metres wide and one metre tall. Stack it under a gable to fill the gap.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"wooden_wall_2x2": {
+			"name": "Refined - Wall 2x2",
+			"kind": "structure",
+			"description": "A plank wall, two metres wide and two metres tall. Stack it under a gable to fill the gap.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"wooden_wall_2x1": {
+			"name": "Refined - Wall 2x1",
+			"kind": "structure",
+			"description": "A plank wall, two metres wide and one metre tall. Stack it under a gable to fill the gap.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"stone_wall_2x2": {
+			"name": "Sturdy - Wall 2x2",
+			"kind": "structure",
+			"description": "A stone wall, two metres wide and two metres tall. Stack it under a gable to fill the gap.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"stone_wall_2x1": {
+			"name": "Sturdy - Wall 2x1",
+			"kind": "structure",
+			"description": "A stone wall, two metres wide and one metre tall. Stack it under a gable to fill the gap.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"brick_wall_2x2": {
+			"name": "Superior - Wall 2x2",
+			"kind": "structure",
+			"description": "A brick wall, two metres wide and two metres tall. Stack it under a gable to fill the gap.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"brick_wall_2x1": {
+			"name": "Superior - Wall 2x1",
+			"kind": "structure",
+			"description": "A brick wall, two metres wide and one metre tall. Stack it under a gable to fill the gap.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"engineered_wall_2x2": {
+			"name": "Engineered - Wall 2x2",
+			"kind": "structure",
+			"description": "A concrete wall, two metres wide and two metres tall. Stack it under a gable to fill the gap.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"engineered_wall_2x1": {
+			"name": "Engineered - Wall 2x1",
+			"kind": "structure",
+			"description": "A concrete wall, two metres wide and one metre tall. Stack it under a gable to fill the gap.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"fortified_wall_2x2": {
+			"name": "Fortified - Wall 2x2",
+			"kind": "structure",
+			"description": "An iron-banded concrete wall, two metres wide and two metres tall. Stack it under a gable to fill the gap.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"fortified_wall_2x1": {
+			"name": "Fortified - Wall 2x1",
+			"kind": "structure",
+			"description": "An iron-banded concrete wall, two metres wide and one metre tall. Stack it under a gable to fill the gap.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
 		"engineered_fence": {
 			"name": "Engineered - Fence",
 			"kind": "structure",

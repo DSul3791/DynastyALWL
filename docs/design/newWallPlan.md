@@ -245,3 +245,13 @@ Dave said yes to picks 1, 2, 3 and 5 ("yes to everything else"). D12 sets the pi
 3. Names in the hammer list: "Rustic - Wall 2x4", "Rustic - Wall 2x2", "Rustic - Wall 2x1", "Rustic - Window 2x4", "Rustic - Window 2x2". All doorway names stay as now ("Rustic - Doorway", "Rustic - Double doorway" and so on). Pick: yes, these names.
 4. Pillar names: "Rustic - Pillar 4 m", "Rustic - Pillar 2 m", "Rustic - Pillar 1 m". Pick: yes.
 5. Costs and HP by wall area (section 6): Wall 2x4 x 5/3, Wall 2x2 x 5/6, Wall 2x1 x 5/12 of today's wall. Pick: yes.
+
+## 15. PR 1 as built (14 Dec 2026): where the code differs from the plan text
+
+1. A wall is "hung" only when a gable foot is on its top, it stands over a foundation, and its own foot is on no foundation, ceiling or wall top. A wall on the ground with a gable on it is never hung, so free ground walls keep working. A hung wall gives no top (no roof edge, no wall-top crown) and carries one level only.
+2. Gables never get the `_2` twin from a pick, and the saved-plan capture no longer has a twin for gables. The `_2` rows stay for old worlds (same kit, item and blueprint).
+3. `_rests_on` is used only for roof pieces (`_base_owners_of`), so the hung rule is in `_holds_up` and `_site_waits_on_base` and in `_rests_on` for the roof rows only.
+4. Bed room count (section 10 item 4): walls count by the bed's storey, from 0.2 m below the bed (a floor's thickness) up to 2.0 m, grouped by spot, and a spot counts when its walls add up to 2.0 m or more. Plan text said 0.05 m below; 0.2 m is the floor thickness.
+5. Saved plans: a version 1 file is moved once from 25 degrees (`BuildingPlans.move_roof_65`) and written back as version 2.
+6. Hit points: `BuildingWear.rule_for` takes the structure row; a "wall" piece under 4.0 m high gets the tier's hit points times height_m / 4.0, rounded up.
+7. Not done in PR 1: icons for the 14 new pieces, new models (other worker, `model_files.json`), weights for the new items.

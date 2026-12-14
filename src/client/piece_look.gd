@@ -2870,9 +2870,10 @@ static func _face_line(root: Node3D, tri: Array, at: Vector3, dir: Vector3, lift
 	_rod(root, ends[0], ends[1], thick, material)
 
 
-# A gable end (the gable ends, 5 Dec 2026; placement_rules.gd roof_gable_pick): upright on a wall top, in the wall's plane, 2 m wide (x -1 to +1) and as thick
-# as a wall (z -0.125 to +0.125), its spot the wall cell's top middle. It rises toward -X under the roof row `row` at `slope_deg`: its top runs from
-# (row - 1) rises at x = +1 to `row` rises at x = -1 (a triangle under the first row). `kind` is the tier: "thatch" (daub), "log", "wood", "stone",
+# A gable end (the gable ends, 5 Dec 2026; placement_rules.gd roof_gable_pick): upright on a wall top or under a roof panel's side, in that plane, 2 m wide
+# (x -1 to +1) and as thick as the tier's wall (z -0.125 to +0.125, Fortified 0.15), its spot the middle of its foot. It rises toward -X under the roof row
+# `row` at `slope_deg`: its top runs from (row - 1) rises at x = +1 to `row` rises at x = -1 (a triangle for row 1, the one shape since Dave 13 Dec 2026, D3;
+# row 2 is the old second-row shape, still drawn where one stands). `kind` is the tier: "thatch" (daub), "log", "wood", "stone",
 # "brick", "engineered" or "fortified" (concrete, an iron band along the top). One convex collider, the slab itself.
 static func gable(kind: String = "wood", slope_deg: float = 45.0, row: int = 1) -> Node3D:
 	_tier_materials()
@@ -2880,6 +2881,7 @@ static func gable(kind: String = "wood", slope_deg: float = 45.0, row: int = 1) 
 	var r: float = 2.0 * tan(deg_to_rad(slope_deg))
 	var low: float = r * float(row - 1)
 	var high: float = r * float(row)
+	var half: float = 0.15 if kind == "fortified" else 0.125
 	var face: Array = [Vector3(1.0, 0.0, 0.0), Vector3(-1.0, 0.0, 0.0), Vector3(-1.0, high, 0.0)]
 	if low > 0.001:
 		face.append(Vector3(1.0, low, 0.0))
@@ -2889,8 +2891,8 @@ static func gable(kind: String = "wood", slope_deg: float = 45.0, row: int = 1) 
 	var front: Array = []
 	var back: Array = []
 	for p in face:
-		front.append((p as Vector3) + Vector3(0.0, 0.0, 0.125))
-		back.append((p as Vector3) - Vector3(0.0, 0.0, 0.125))
+		front.append((p as Vector3) + Vector3(0.0, 0.0, half))
+		back.append((p as Vector3) - Vector3(0.0, 0.0, half))
 
 	for k in range(1, face.size() - 1):
 		_tri_out(st, front[0], front[k], front[k + 1], Vector3.BACK)
@@ -2918,6 +2920,52 @@ static func gable(kind: String = "wood", slope_deg: float = 45.0, row: int = 1) 
 	if kind == "fortified":
 		_rod(root, Vector3(1.0, low + 0.03, 0.0), Vector3(-1.0, high + 0.03, 0.0), 0.04, _iron_mat())   # an iron band along the top
 
+	return root
+
+
+# A Wall 2x2 or Wall 2x1 (newWallPlan.md, Dave 13 Dec 2026, D1): the tier's wall look (`tier`: "thatch", "log", "wood", "stone", "brick", "engineered" or
+# "fortified") drawn `height` m tall, 2 m wide, its spot the foot. The meshes of the 2.4 m wall are squeezed to the height under one node (a look only, never a
+# physics body) and its solid is one box of its own height and thickness. Without model files (the model files draw the real cut of the tier's wall) it is
+# the wall look shorter.
+# shortcut: the courses of a squeezed log or brick wall are thinner than the tier's wall; the model files give the right courses, revisit if Dave complains.
+static func short_wall(tier: String, height: float) -> Node3D:
+	var full: Node3D
+	match tier:
+		"thatch":
+			full = thatch_wall()
+		"log":
+			full = log_wall()
+		"stone", "brick":
+			full = masonry_wall(tier)
+		"engineered":
+			full = concrete_wall(false)
+		"fortified":
+			full = concrete_wall(true)
+		_:
+			full = wall("wood")
+
+	var root: Node3D = Node3D.new()
+	var visual: Node3D = Node3D.new()
+	visual.scale = Vector3(1.0, height / 2.4, 1.0)
+	root.add_child(visual)
+	var thick: float = 0.25
+
+	for child in full.get_children():
+		full.remove_child(child)
+
+		if child is StaticBody3D:
+			for shape in child.find_children("*", "CollisionShape3D", true, false):
+				var box: BoxShape3D = (shape as CollisionShape3D).shape as BoxShape3D
+
+				if box != null:
+					thick = maxf(thick, box.size.z)
+
+			child.free()
+		else:
+			visual.add_child(child)
+
+	full.free()
+	_solid(root, Vector3(2.0, height, thick), Vector3(0.0, height * 0.5, 0.0))
 	return root
 
 

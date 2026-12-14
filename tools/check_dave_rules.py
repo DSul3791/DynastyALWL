@@ -35,6 +35,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-SEA-LOG-RAFT": ["test_rafts"],
     "R-SEA-OUTRIGGED-CANOE": ["test_canoe"],
     "R-BUILD-ROOF-65": ["test_roof_panels"],
+    "R-BUILD-WALL-SIZES": ["test_roof_panels", "test_placement_rules", "test_build_holds", "test_blueprints"],
     "R-BUILD-ROOF-INSIDE-CORNER": ["test_roof_panels"],
     "R-BUILD-WALL-COSTS": ["test_blueprints"],
     "R-BUILD-TIER-WEAR": ["test_building_wear"],
@@ -644,7 +645,7 @@ def dig_stones():
 
 
 def roofs():
-    """R-BUILD-ROOF-65 and R-BUILD-ROOF-INSIDE-CORNER: every Roof 65 piece is the lower slope (25 degrees up from flat), and every tier with a Roof corner
+    """R-BUILD-ROOF-65 and R-BUILD-ROOF-INSIDE-CORNER: every Roof 65 piece is the lower slope (26.6 degrees up from flat), and every tier with a Roof corner
     has a Roof 45 and a Roof 65 inside corner."""
     st = data("data/items/structures.json")["structures"]
     bp = data("data/items/blueprints.json")["blueprints"]
@@ -652,10 +653,33 @@ def roofs():
     sixty_five = [k for k in roof if k.endswith("_65")]
     steep = [k for k in sixty_five if float(roof[k]["slope_deg"]) >= float(roof[k[:-3]]["slope_deg"])]
     check("R-BUILD-ROOF-65", len(sixty_five) >= 21 and not steep, f"every Roof 65 piece is lower than its Roof 45 ({len(sixty_five)} pieces; steeper: {steep})")
-    check("R-BUILD-ROOF-65", all(abs(float(roof[k]["slope_deg"]) - 25.0) < 0.01 for k in sixty_five), "every Roof 65 piece rises 25 degrees from flat (65 from upright)")
+    check("R-BUILD-ROOF-65", all(abs(float(roof[k]["slope_deg"]) - 26.565) < 0.001 for k in sixty_five), "every Roof 65 piece rises 26.565 degrees from flat, exactly 1.0 m over its 2 m run (Dave 13 Dec 2026: 26.6 deg)")
+    gables = {k: v for k, v in st.items() if isinstance(v, dict) and v.get("piece_kind") == "roof_gable"}
+    check("R-BUILD-ROOF-65", all(abs(float(v["slope_deg"]) - (26.565 if "_65" in k else 45.0)) < 0.001 for k, v in gables.items()), "every Gable 65 (its old second-row shape too) is at 26.565 degrees")
     tiers = [k[: -len("_roof_corner")] for k in bp if k.endswith("_roof_corner")]
     missing = [f"{t}_roof_valley{s}" for t in tiers for s in ("", "_65") if not st.get(f"{t}_roof_valley{s}", {}).get("valley") or f"{t}_roof_valley{s}" not in bp]
     check("R-BUILD-ROOF-INSIDE-CORNER", len(tiers) == 7 and not missing, f"every tier with a Roof corner has both inside corners (missing: {missing})")
+
+
+def wall_sizes():
+    """R-BUILD-WALL-SIZES (PR 1: the small walls and the gables): every tier has a Wall 2x2 and a Wall 2x1 that copy the tier's wall, cost its area's share, and
+    one gable for each slope (no second shape offered), 2.0 m for a Gable 45 and 1.0 m for a Gable 65."""
+    st = data("data/items/structures.json")["structures"]
+    bp = data("data/items/blueprints.json")["blueprints"]
+    walls = {"thatch": "thatch_wall", "log": "log_wall", "wooden": "wall_section", "stone": "stone_wall", "brick": "brick_wall", "engineered": "engineered_wall", "fortified": "fortified_wall"}
+    bad = []
+    for pre, wall in walls.items():
+        for label, height, share in (("2x2", 2.0, (5, 6)), ("2x1", 1.0, (5, 12))):
+            row, base, plan = st.get(f"{pre}_wall_{label}", {}), st[wall], bp.get(f"{pre}_wall_{label}", {})
+            if not row or float(row.get("height_m", 0)) != height or any(row.get(k) != base.get(k) for k in ("footprint_x", "footprint_z", "piece", "piece_kind", "variant_group", "blocks_walk", "material")):
+                bad.append(f"{pre}_wall_{label} row")
+            want = [[n, max(1, -(-int(c) * share[0] // share[1]))] for n, c in bp[wall]["cost"]]
+            if plan.get("cost") != want or plan.get("hammer") != bp[wall].get("hammer", 1) or plan.get("known") != bp[wall].get("known", True):
+                bad.append(f"{pre}_wall_{label} blueprint (want {want})")
+    check("R-BUILD-WALL-SIZES", not bad, f"every tier has a Wall 2x2 (2.0 m) and a Wall 2x1 (1.0 m) like its wall, at 5/6 and 5/12 of its cost (wrong: {bad})")
+    gables = {k: v for k, v in st.items() if isinstance(v, dict) and v.get("piece_kind") == "roof_gable"}
+    wrong = [k for k, v in gables.items() if "slope_twin" in v or float(v.get("height_m", 0)) != (1.0 if "_65" in k else 2.0) * (2 if k.endswith("_2") else 1)]
+    check("R-BUILD-WALL-SIZES", len(gables) == 28 and not wrong, f"one gable for each slope, no second shape offered, 2.0 m (Gable 45) and 1.0 m (Gable 65) tall (wrong: {wrong})")
 
 
 def drink_fresh():
@@ -1781,7 +1805,7 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-FLORA-SOFTWOOD-HILLS": softwood_hills, "R-BUILD-ROOF-COVER-DOWN": roof_cover_down, "R-BUILD-BLUEPRINT-ORDER": blueprint_order, "R-FARM-PLANT-NO-LIMIT": plant_no_limit, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SKILLS-ATHLETICS": athletics_physical, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-DECONSTRUCT": deconstruct, "R-UI-SCALE": ui_scale, "R-UI-NO-ADMIN-KEYS": no_admin_keys, "R-BUILD-KNIFE-SMALL": knife_small, "R-UI-SCREENSHOTS": screenshots, "R-ITEM-PICKUP-100": pickup_100, "R-CREATURE-DRAGON-TALK": dragon_talk, "R-COMFORT-REST": comfort_rest, "R-NPC-CAMP-WAGONS": camp_wagons, "R-FISH-RIVER-NET": river_net, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-FARM-BLUEBERRY": blueberry_bush, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-WALL-SIZES": wall_sizes, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-DECONSTRUCT": deconstruct, "R-UI-SCALE": ui_scale, "R-UI-NO-ADMIN-KEYS": no_admin_keys, "R-BUILD-KNIFE-SMALL": knife_small, "R-UI-SCREENSHOTS": screenshots, "R-ITEM-PICKUP-100": pickup_100, "R-CREATURE-DRAGON-TALK": dragon_talk, "R-COMFORT-REST": comfort_rest, "R-NPC-CAMP-WAGONS": camp_wagons, "R-FISH-RIVER-NET": river_net, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-FARM-BLUEBERRY": blueberry_bush, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-CHAR-STYLES": player_styles, "R-CHAR-HAIR-STYLES": hair_any_body, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-COMBAT-SWORD": sword, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-CTRL-PICKUP-RETICLE": pickup_reticle, "R-CTRL-GATHER-FROM-VIEW": gather_from_view, "R-HAUL-NO-BREAKAWAY": haul_no_breakaway, "R-BUILD-ROOF-65": roofs,

@@ -63,6 +63,15 @@ func _init() -> void:
 		last_t = float(step["T_s"])
 		last_hp = int(step["hp"])
 
+	# newWallPlan.md section 6: a Wall 2x2 has half its tier's wall hit points and a Wall 2x1 a quarter, rounded up (a wall piece's 4 m of height is the whole).
+	var structures: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/structures.json"))["structures"]
+
+	for pair in [["thatch", "crude", "thatch_wall"], ["wooden", "refined", "wall_section"], ["fortified", "fortified", "fortified_wall"]]:
+		var whole: int = int(Wear.rule_for(cfg, str(pair[2]), tiers, structures[str(pair[2])])["hp"])
+		var big: Dictionary = Wear.rule_for(cfg, str(pair[0]) + "_wall_2x2", tiers, structures[str(pair[0]) + "_wall_2x2"])
+		var small: Dictionary = Wear.rule_for(cfg, str(pair[0]) + "_wall_2x1", tiers, structures[str(pair[0]) + "_wall_2x1"])
+		check(str(big.get("tier", "")) == str(pair[1]) and int(big["hp"]) == ceili(float(whole) * 0.5) and int(small["hp"]) == ceili(float(whole) * 0.25), "%s: Wall 2x2 has half its wall's %d hit points, Wall 2x1 a quarter (%d, %d)" % [pair[0], whole, int(big["hp"]), int(small["hp"])])
+
 	var crude: Dictionary = Wear.rule_for(cfg, "thatch_wall", tiers)
 	var week_s: float = float(cfg["tiers"]["week_game_days"]) * Wear.GAME_DAY_S
 	check(int(cfg["tiers"]["week_game_days"]) == 7, "the time base is a game week (Dave 5 Dec 2026)")

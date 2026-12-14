@@ -140,6 +140,7 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 	if piece_kind != "":
 		var best: Array = []   # [spot, yaw, ground distance]
 		var held: Array = []   # the same for a pillar point that already holds a pillar: used only when no free point is near (blocked says "close")
+		var gables: Array = gables_within(cfg, rows, spot, HANG_NEAR_M) if piece_kind == "wall" or piece_kind == "floor" else []   # a wall may hang under one, and never rests on a wall that does (wall_hangs)
 
 		for row in rows:
 			var base: Dictionary = structure_of_state(cfg, int(row["state"]))
@@ -184,9 +185,10 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 				var heights: Array = [at.y]
 
 				if piece_kind == "floor" and bool(base.get("foundation", false)):
-					heights.append_array(wall_tops_by(cfg, at, rows))
+					heights.append_array(wall_tops_by(cfg, at, rows, gables))
 				elif piece_kind == "wall" and bool(base.get("foundation", false)):
-					heights.append_array(storey_tops_at(cfg, at, rows))   # a wall over a wall: on the lower wall's top or the ceiling on it
+					heights.append_array(storey_tops_at(cfg, at, rows, gables))   # a wall over a wall: on the lower wall's top or the ceiling on it
+					heights.append_array(gable_hangs_at(cfg, at, gables, float(def.get("height_m", WALL_HEIGHT_M))))   # or hung under a gable: its top on the gable's foot (newWallPlan.md 4 item 10)
 
 				for h in heights:
 					var here: Vector3 = Vector3(at.x, float(h), at.z)
@@ -279,7 +281,7 @@ const CEILING_WALL_REACH_M := 1.1   # a wall on a cell's edge stands 1 m from it
 const DOUBLE_WALL_HALF_M := 2.0     # half the widest wall's run (a 4 m double doorway)
 
 
-static func wall_tops_by(cfg: Dictionary, cell: Vector3, rows: Array) -> Array:
+static func wall_tops_by(cfg: Dictionary, cell: Vector3, rows: Array, gables: Array = []) -> Array:
 	var out: Array = []
 
 	for row in rows:
@@ -290,7 +292,7 @@ static func wall_tops_by(cfg: Dictionary, cell: Vector3, rows: Array) -> Array:
 
 		var def: Dictionary = structure_of_state(cfg, int(row["state"]))
 
-		if str(def.get("piece_kind", "")) != "wall":
+		if str(def.get("piece_kind", "")) != "wall" or wall_hangs(cfg, row, gables, rows):
 			continue
 
 		var turn: float = deg_to_rad(float(row.get("yaw", 0.0)))
@@ -314,7 +316,7 @@ static func wall_tops_by(cfg: Dictionary, cell: Vector3, rows: Array) -> Array:
 const CEILING_EDGE_REACH_M := 0.3   # an edge point on a ceiling's rim, the 2 m cells snapped to the foundation's own points
 
 
-static func storey_tops_at(cfg: Dictionary, at: Vector3, rows: Array) -> Array:
+static func storey_tops_at(cfg: Dictionary, at: Vector3, rows: Array, gables: Array = []) -> Array:
 	var out: Array = []
 
 	for row in rows:
@@ -333,8 +335,8 @@ static func storey_tops_at(cfg: Dictionary, at: Vector3, rows: Array) -> Array:
 		var top: float
 
 		if kind == "wall":
-			if absf(local.x) > hx + CEILING_EDGE_REACH_M or absf(local.y) > CEILING_EDGE_REACH_M:
-				continue   # the point on this wall's own run (a wall round the corner does not hold one up: take-down asks this too)
+			if absf(local.x) > hx + CEILING_EDGE_REACH_M or absf(local.y) > CEILING_EDGE_REACH_M or wall_hangs(cfg, row, gables, rows):
+				continue   # the point on this wall's own run (a wall round the corner does not hold one up: take-down asks this too); a hung wall gives no top
 
 			top = snappedf(float(row["pos"].y) + float(def.get("height_m", WALL_HEIGHT_M)), 0.001)
 		else:
@@ -347,6 +349,91 @@ static func storey_tops_at(cfg: Dictionary, at: Vector3, rows: Array) -> Array:
 			out.append(top)
 
 	return out
+
+
+# A wall hangs under a gable (Dave 13 Dec 2026, D11 in docs/design/newWallPlan.md: "you can attach a gable to a roof without a wall under the gable, so then
+# you can put the wall under the gable to fill the gap"). Where a wall may stand on the wall point `at` of a foundation under the gables of `gables` (rows,
+# from gables_within): its top on the gable's foot, so its own foot is that foot less `own`, its height. Only heights at or above `at`. A gable stands on
+# the same line, its own run holding the point.
+static func gable_hangs_at(cfg: Dictionary, at: Vector3, gables: Array, own: float) -> Array:
+	var out: Array = []
+
+	for g in gables:
+		var local: Vector2 = local_of(g, at)
+
+		if absf(local.x) > float(structure_of_state(cfg, int(g["state"])).get("footprint_x", 2.0)) * 0.5 + CEILING_EDGE_REACH_M or absf(local.y) > CEILING_EDGE_REACH_M:
+			continue   # the point is not on this gable's run
+
+		var foot: float = snappedf(float(g["pos"].y) - own, 0.001)
+
+		if foot >= at.y - 0.001 and not out.has(foot):
+			out.append(foot)
+
+	return out
+
+
+# The gable rows of `rows` within `reach` of `near` across the ground: a few, so the hung walls are tested against these only (the ghost asks every frame).
+const HANG_NEAR_M := 5.0   # a wall point's gables, and the walls those gables hang from, lie this near the cursor
+
+
+static func gables_within(cfg: Dictionary, rows: Array, near: Vector3, reach: float) -> Array:
+	var out: Array = []
+
+	for row in rows:
+		if Vector2(row["pos"].x - near.x, row["pos"].z - near.z).length() <= reach and str(structure_of_state(cfg, int(row["state"])).get("piece_kind", "")) == ROOF_GABLE_KIND:
+			out.append(row)
+
+	return out
+
+
+# Whether wall `row` hangs under a gable (newWallPlan.md 4 item 11): a gable's foot is on its top, it is over a foundation, and its foot is on no foundation
+# top, ceiling top or wall top. A hung wall gives no top: no roof panel, ceiling, gable or wall rests on it, so every support chain ends on a foundation
+# (without it a panel could rest on a wall that hangs from a gable that hangs from the same panel). One level only: the wall tops asked here are
+# all walls' (storey_tops_at without `gables`). A wall on the ground has no foundation under it and is never hung. `gables` from gables_within.
+static func wall_hangs(cfg: Dictionary, row: Dictionary, gables: Array, rows: Array) -> bool:
+	if gables.is_empty():
+		return false
+
+	var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+
+	if str(base.get("piece_kind", "")) != "wall":
+		return false
+
+	var foot: float = float(row["pos"].y)
+	var top: float = foot + float(base.get("height_m", WALL_HEIGHT_M))
+	var under: bool = false
+
+	for g in gables:
+		var apart: Vector2 = local_of(row, g["pos"])
+		under = under or (absf(float(g["pos"].y) - top) < 0.05 and absf(apart.x) <= float(base.get("footprint_x", 2.0)) * 0.5 + CEILING_EDGE_REACH_M and absf(apart.y) <= CEILING_EDGE_REACH_M)
+
+	if not under:
+		return false
+
+	var over: bool = false
+
+	for other in rows:
+		var slab: Dictionary = structure_of_state(cfg, int(other["state"]))
+
+		if not bool(slab.get("foundation", false)):
+			continue
+
+		var local: Vector2 = local_of(other, row["pos"])
+
+		if absf(local.x) > float(slab.get("footprint_x", 4.0)) * 0.5 + CEILING_EDGE_REACH_M or absf(local.y) > float(slab.get("footprint_z", 4.0)) * 0.5 + CEILING_EDGE_REACH_M:
+			continue
+
+		var slab_top: float = float(other["pos"].y) + anchor_top(slab)
+
+		if absf(slab_top - foot) < 0.05:
+			return false
+
+		over = over or slab_top < foot
+
+	if not over:
+		return false
+
+	return not storey_tops_at(cfg, Vector3(row["pos"].x, -1.0e6, row["pos"].z), rows).any(func(t): return absf(float(t) - foot) < 0.05)
 
 
 # `spot` across the ground in the frame of `row` ({pos, yaw degrees}): metres along the piece's own x and z from its middle. world_of goes back.
@@ -488,6 +575,7 @@ static func roof_panel_closest(def: Dictionary, mid: Vector3, yaw_deg: float, fr
 # stands there and the roof meets that wall's top.
 static func roof_connections(cfg: Dictionary, rows: Array, near: Vector3) -> Array:
 	var out: Array = []
+	var gables: Array = gables_within(cfg, rows, near, ROOF_ROW_REACH_M)   # a wall hung under one gives no edge (wall_hangs)
 
 	for row in rows:
 		if Vector2(row["pos"].x - near.x, row["pos"].z - near.z).length() > ROOF_ROW_REACH_M:
@@ -501,7 +589,8 @@ static func roof_connections(cfg: Dictionary, rows: Array, near: Vector3) -> Arr
 		var across: Vector2 = Vector2(sin(turn), cos(turn))
 
 		if kind == "wall":
-			out.append_array(_wall_cells(base, pos, along, across))
+			if not wall_hangs(cfg, row, gables, rows):
+				out.append_array(_wall_cells(base, pos, along, across))
 		elif kind == "floor":
 			for edge in edge_anchors(base):
 				var flat: Vector2 = world_of(row, Vector2(float(edge[0]), float(edge[1])))
@@ -535,25 +624,40 @@ static func _wall_cells(base: Dictionary, pos: Vector3, along: Vector2, across: 
 	return out
 
 
-# A gable end (the gable ends, 5 Dec 2026) stands upright on one 2 m cell of a wall top, in the wall's own plane, and fills up to the side of the roof
-# panel over that cell: in its own space it is the wall's width (x -1 to +1) and its spot the cell's top middle; it rises toward -X, its top running from
-# (k - 1) rises at x = +1 to k rises at x = -1, where k is the roof row over it (1: the row leaving the wall top, a triangle; 2: the next row up, the
-# "slope_twin" shape). The panel over it (its own slope, its run along the wall, its side over the wall's line, either side) sets the row and the way it
-# rises; with none there it is the first row rising toward the player's left (-X of `yaw_deg`), so a re-pick at its own turn gives the same answer.
-# Returns [spot, yaw in degrees, the structure kind] or [] with no wall cell within ANCHOR_REACH_M of `spot` across the ground.
+# A gable end (the gable ends, 5 Dec 2026) is one triangle, 2 m wide, upright in the plane of a roof panel's side: in its own space it is the wall's width
+# (x -1 to +1), its spot the middle of its foot, and its top runs from the foot at x = +1 up one rise of its slope to x = -1 (Dave 13 Dec 2026, D3-D5, D11:
+# one gable for each slope, and "you can attach a gable to a roof without a wall under the gable"). It rises toward -X. It goes in one of two places:
+# on one 2 m cell of a wall top (its rising way is the panel over that cell, the first or second row, with its side over the wall's line, either side; with
+# none there the player's left, -X of `yaw_deg`, so a re-pick at its own turn gives the same answer), or under the side of a roof panel of its own slope,
+# with no wall under it (its spot is the panel's middle moved half_x across to that side, at the panel's low edge; it rises the panel's way). Under the first
+# row the two are the same point. The cell or side nearest the cursor across the ground wins; within ANCHOR_TIE_M the one nearest its height.
+# Returns [spot, yaw in degrees, the structure kind] or [] with no wall cell and no panel side within ANCHOR_REACH_M of `spot` across the ground.
 static func roof_gable_pick(cfg: Dictionary, def: Dictionary, spot: Vector3, rows: Array, yaw_deg: int) -> Array:
 	var best: Dictionary = {}
 	var best_d: float = ANCHOR_REACH_M
+	var gables: Array = gables_within(cfg, rows, spot, ROOF_ROW_REACH_M)   # a wall hung under one is no wall cell (wall_hangs)
 
 	for row in rows:
 		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+		var kind: String = str(base.get("piece_kind", ""))
 
-		if str(base.get("piece_kind", "")) != "wall" or Vector2(row["pos"].x - spot.x, row["pos"].z - spot.z).length() > ROOF_ROW_REACH_M:
+		if (kind != "wall" and kind != ROOF_PANEL_KIND) or Vector2(row["pos"].x - spot.x, row["pos"].z - spot.z).length() > ROOF_ROW_REACH_M:
 			continue
 
 		var turn: float = deg_to_rad(float(row.get("yaw", 0.0)))
+		var cells: Array = []
 
-		for cell in _wall_cells(base, row["pos"], Vector2(cos(turn), -sin(turn)), Vector2(sin(turn), cos(turn))):
+		if kind == "wall":
+			if not wall_hangs(cfg, row, gables, rows):
+				cells = _wall_cells(base, row["pos"], Vector2(cos(turn), -sin(turn)), Vector2(sin(turn), cos(turn)))
+		elif absf(float(base.get("slope_deg", 45.0)) - float(def.get("slope_deg", 45.0))) <= 0.5:
+			var up: Vector2 = Vector2(-sin(turn), -cos(turn))   # the panel's rising way, its -Z
+			var side: Vector2 = Vector2(-up.y, up.x) * float(base.get("half_x", 1.0))
+
+			for s in [1.0, -1.0]:
+				cells.append({"p": Vector3(row["pos"].x + side.x * s, row["pos"].y - roof_panel_rise(base) * 0.5, row["pos"].z + side.y * s), "up": up})
+
+		for cell in cells:
 			var at: Vector3 = cell["p"]
 			var d: float = Vector2(at.x - spot.x, at.z - spot.z).length()
 
@@ -565,39 +669,40 @@ static func roof_gable_pick(cfg: Dictionary, def: Dictionary, spot: Vector3, row
 		return []
 
 	var top: Vector3 = best["p"]
-	var along: Vector2 = best["along"]
-	var t: float = deg_to_rad(float(yaw_deg))
-	var rising: Vector2 = Vector2(-cos(t), sin(t))   # the given turn's -X
-	rising = along * (1.0 if rising.dot(along) >= 0.0 else -1.0)
-	var row_k: int = 1
-	var rise: float = roof_panel_rise(def)
+	var rising: Vector2
 
-	for row in rows:
-		var panel: Dictionary = structure_of_state(cfg, int(row["state"]))
+	if best.has("up"):
+		rising = best["up"]
+	else:   # a wall cell: the first or second panel row over it rises its way, else the player's left along the wall
+		var along: Vector2 = best["along"]
+		var t: float = deg_to_rad(float(yaw_deg))
+		rising = Vector2(-cos(t), sin(t))   # the given turn's -X
+		rising = along * (1.0 if rising.dot(along) >= 0.0 else -1.0)
+		var rise: float = roof_panel_rise(def)
 
-		if str(panel.get("piece_kind", "")) != ROOF_PANEL_KIND or absf(float(panel.get("slope_deg", 45.0)) - float(def.get("slope_deg", 45.0))) > 0.5:
-			continue
+		for row in rows:
+			var panel: Dictionary = structure_of_state(cfg, int(row["state"]))
 
-		var pt: float = deg_to_rad(float(row.get("yaw", 0.0)))
-		var up: Vector2 = Vector2(-sin(pt), -cos(pt))
-		var mid: Vector2 = Vector2(row["pos"].x, row["pos"].z)
-		var n: Vector2 = best["n"]
+			if str(panel.get("piece_kind", "")) != ROOF_PANEL_KIND or absf(float(panel.get("slope_deg", 45.0)) - float(def.get("slope_deg", 45.0))) > 0.5:
+				continue
 
-		if absf(up.dot(along)) < 0.99 or minf(mid.distance_to(Vector2(top.x, top.z) + n * ROOF_PANEL_WIDTH_M * 0.5), mid.distance_to(Vector2(top.x, top.z) - n * ROOF_PANEL_WIDTH_M * 0.5)) > 0.05:
-			continue
+			var pt: float = deg_to_rad(float(row.get("yaw", 0.0)))
+			var up: Vector2 = Vector2(-sin(pt), -cos(pt))
+			var mid: Vector2 = Vector2(row["pos"].x, row["pos"].z)
+			var n: Vector2 = best["n"]
 
-		var k: int = int(round((row["pos"].y - rise * 0.5 - top.y) / rise)) + 1
+			if absf(up.dot(along)) < 0.99 or minf(mid.distance_to(Vector2(top.x, top.z) + n * ROOF_PANEL_WIDTH_M * 0.5), mid.distance_to(Vector2(top.x, top.z) - n * ROOF_PANEL_WIDTH_M * 0.5)) > 0.05:
+				continue
 
-		if k < 1 or k > 2:
-			continue
+			var k: int = int(round((row["pos"].y - rise * 0.5 - top.y) / rise)) + 1
 
-		rising = up
-		row_k = k
-		break
+			if k < 1 or k > 2:
+				continue
 
-	var kind: String = str(def.get("kind", ""))
-	var shape: String = str(def.get("slope_twin", kind)) if row_k == 2 else kind
-	return [top, posmod(int(round(rad_to_deg(atan2(rising.y, -rising.x)))), 360), shape]
+			rising = up
+			break
+
+	return [top, posmod(int(round(rad_to_deg(atan2(rising.y, -rising.x)))), 360), str(def.get("kind", ""))]
 
 
 # A roof panel rests by one end on a horizontal edge (roof_connections) and runs across it, so either end can be the anchored one. Its spot is its middle and
@@ -804,7 +909,26 @@ static func roof_panel_buried(cfg: Dictionary, kit_id: String, spot: Vector3, ya
 	return false
 
 
-# Roof 65 was 65 degrees up from flat until Dave's 5 Dec 2026 ruling (R-BUILD-ROOF-65: it is the lower slope, 65 from upright, 25 up from flat). A saved
+# A copy of `cfg` in which every Roof 65 panel, corner and inside corner row has "slope_was_deg" `was`: reshaped_roof_shifts then moves a piece saved at
+# `was` degrees (25 for a world or plan saved before ROOF_65_DEG, newWallPlan.md section 7 items 4 and 10).
+const ROOF_65_DEG := 26.565
+
+
+static func roof_65_was(cfg: Dictionary, was: float) -> Dictionary:
+	var out: Dictionary = cfg.duplicate(true)
+	out.erase("_kind_of_state")   # the cached rows are the old ones
+
+	for kind in out.get("structures", {}):
+		var def: Dictionary = out["structures"][kind]
+
+		if _is_roof(def) and absf(float(def.get("slope_deg", 45.0)) - ROOF_65_DEG) < 0.01:
+			def["slope_was_deg"] = was
+
+	return out
+
+
+# Roof 65 was 65 degrees up from flat until Dave's 5 Dec 2026 ruling (R-BUILD-ROOF-65: it is the lower slope, 65 from upright), and 25 degrees until
+# his 13 Dec 2026 ruling ("then make it 26.6deg", newWallPlan.md D5): ROOF_65_DEG, the angle whose rise is exactly 1.0 m over the 2 m run. A saved
 # world keeps each piece's middle, so its Roof 65 panels and corners (rows with "slope_was_deg") would hang where the steep shape had them. This gives the
 # height each row of `rows` ({"pos", "state", "yaw" degrees}) moves by so every roof piece keeps the end it rests on: a panel or corner on a wall top or
 # ceiling edge first, then those resting on a settled panel's end or an inside corner's high edge, in turn, so a whole roof comes down together. A panel
