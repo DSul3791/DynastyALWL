@@ -221,14 +221,14 @@ def cut(path, height, line, mode):
         above = tris[part == min(drop, key=lambda p: mid[p])]
         top = P[:, 1].max()
         donor = {}
-        for f in above:
+        for f in above:   # key by end, depth and face side: the two top faces share the ridge vertices (z = 0)
             if nrm[f, 1].mean() > 0.85:
                 for v in f:
-                    donor[(np.sign(pos[v, 0]), round(pos[v, 2], 3))] = uv[v]
+                    donor[(np.sign(pos[v, 0]), round(pos[v, 2], 3), np.sign(nrm[f, 2].mean()))] = uv[v]
         for f in T:
             if N[f, 1].mean() > 0.85 and P[f, 1].max() >= top - 1e-4:
                 for v in f:
-                    U[v] = donor[(np.sign(P[v, 0]), round(P[v, 2], 3))]
+                    U[v] = donor[(np.sign(P[v, 0]), round(P[v, 2], 3), np.sign(N[f, 2].mean()))]
         h, region, covered = line, Polygon(), []
     else:
         P, N, U, T, segs = clip_below(pos, nrm, uv, tris, line)
