@@ -18,6 +18,7 @@ Date: 14 Dec 2026. Thread "Add sloped gable wall pieces".
 | D8 | Windows exist as 2x2 and 2x4. | "window frames can go in 2x2 and 2x4 format" |
 | D9 | Every other building piece is reviewed and adjusted to the new wall sizes. | "all other building pieces must be reviewed and adjusted for the new wall sizes." |
 | D10 | Foundations must be wide enough for the new walls. | "we also need to make sure foundations are wide enough for our new walls." |
+| D11 | A gable attaches under a roof panel with no wall under it. The player then puts walls under the gable to fill the gap. | "its important to note you can attach a gable to a roof without a wall under the gable, so then you can put the wall under the gable to fill the gap." |
 
 The names "Roof 65" and "Gable 65" do not change (R-BUILD-ROOF-65 uses these names). The slope changes from 25 deg to 26.6 deg from flat, which is 63.4 deg from upright, not 65. The name is a label, not a measurement. In `structures.json` write `slope_deg` 26.565 (the angle whose rise is exactly 1.0 m over 2 m; `placement_rules.gd` `roof_panel_rise`). The value 26.6 gives 1.001 m, and the error adds up row by row.
 
@@ -72,20 +73,30 @@ No NPC camp, goblin den or start shelter uses wall pieces (checked in data and s
 
 ## 4. How the pieces fit together
 
-1. A wall of any size stands on a foundation edge, a ceiling edge or the top of another wall. This is how walls stack now.
-2. A gable stands on the top of any wall (2x4, 2x2 or 2x1), doorway or window (all `piece_kind` "wall", as now). It is one triangle and rises toward the roof above it.
-3. Under the first roof row the gable goes straight on the wall top.
-4. Under a higher roof row the player first stacks walls up to that row, then puts the gable on top:
-   - Roof 45: one Wall 2x2 for each row below. Example: under row 2, one Wall 2x2, then the Gable 45.
-   - Roof 65: one Wall 2x1 for each row below. Example: under row 3, two Wall 2x1 (or one Wall 2x2), then the Gable 65.
-5. The fit is exact: Gable 45 = 2.0 m = Wall 2x2. Gable 65 = 1.0 m = Wall 2x1.
-6. Wall 2x2, Wall 2x1 and Window 2x2 copy every field of the tier's wall (or window) row in `structures.json`, for example `footprint_x` 2.0, `footprint_z` 0.25 m (Fortified 0.3 m), `piece`, `piece_kind`, `blocks_walk`, `material`, `max_rise_m`. They get their own `kit`, `item`, `state`, `look`, `height_m` and `note`.
+1. A wall of any size stands on a foundation's wall point at the foundation top, a ceiling top or the top of another wall (as now: `snap` with `storey_tops_at`). New (D11): it can also hang under a gable, with its top on the gable's foot (item 10).
+2. A gable is one triangle. It goes in one of two places (D11):
+   - on the top of any wall (2x4, 2x2 or 2x1), doorway or window (all `piece_kind` "wall", as now);
+   - under the side of a roof panel of its own slope, with no wall under it. Its sloped top meets the panel's side; its foot is level with the panel's low edge.
+3. Under the first roof row the two places are the same point: the gable is on the wall top and under the panel.
+4. Under a higher roof row the player fills the gap under the gable with walls, before or after the gable is put up (D6, D11):
+   - Roof 45: one Wall 2x2 for each row below. Example: under row 2, one Wall 2x2.
+   - Roof 65: one Wall 2x1 for each row below. Example: under row 3, two Wall 2x1 (or one Wall 2x2).
+5. The fit is exact: Gable 45 = 2.0 m = Wall 2x2. Gable 65 = 1.0 m = Wall 2x1. So a filler wall put on the wall top below also meets the gable's foot.
+6. Wall 2x2, Wall 2x1 and Window 2x2 copy every field of the tier's wall (or window) row in `structures.json`, for example `footprint_x` 2.0, `footprint_z` 0.25 m (Fortified 0.3 m), `piece`, `piece_kind`, `blocks_walk`, `material`, `max_rise_m`. They get their own `kit`, `item`, `state`, `look`, `height_m` and `note`. `kit` and `item` are the new piece's own id, as on the gable rows (`log_gable`): no `_kit` item and no recipe.
 7. The wheel turns through walls, doorways and windows of the held tier, as now. The new pieces join it through the `"variant_group": "wall"` copied in item 6.
 8. The gable pick (`placement_rules.gd` `roof_gable_pick`) always gives the one triangle shape. It no longer picks the second-row twin (`slope_twin`, the `_2` states). Remove `slope_twin` from the gable rows only. Roof corners use `slope_twin` for their 65 shape (`roof_hip_pick`) and keep it. Keep the `_2` structure rows (section 7 item 5). The `_65_2` rows also get `slope_deg` 26.565, so old second-row gables still meet the moved Roof 65.
-   If the only panel over the wall cell is one row up (`k` = 2: the player did not stack a wall first), the pick still gives the triangle on that wall top and takes only its rising way from the panel. The ghost shows the gap; the game does not refuse.
+   The pick looks at two kinds of candidate point (D11):
+   - each 2 m wall cell top (as now). Its rising way comes from a panel over the cell at `k` = 1 or 2 (as now), else the player's left.
+   - new: each side of each roof panel of the gable's slope (the existing `slope_deg` test). The point is the panel's middle moved `half_x` (1 m) across to that side, at the panel's middle height minus half its rise (`roof_panel_rise`). The rising way is the panel's (its -Z).
+   The candidate nearest the cursor across the ground wins. Of points within `ANCHOR_TIE_M` across the ground, the one nearest the cursor's height wins (as now). So a wall top under a row 2 panel and the panel's side are both offered; the player aims high for the panel. Under a row 1 panel both candidates are the same point. It returns [] only when no wall cell and no panel side is within `ANCHOR_REACH_M`.
+   The server's refusal text (`server_items.gd`, "A gable end stands on a wall top.") becomes "A gable end stands on a wall top or under a roof panel's side."
 9. Each wall, doorway, window, pillar, stair and gable row in `structures.json` gets its own `height_m`. Keep `WALL_HEIGHT_M` at 2.4 m: it is the default height for every other piece row without `height_m` (`placement_rules.gd` `_box`, wall tops, roof rests).
+10. A wall hangs under a gable (D11). In `snap`, where a wall on a foundation's wall point gets its heights from `storey_tops_at`, add one height for each gable on that point's line: the gable's foot minus the wall's own `height_m`. Use a small new function beside `storey_tops_at` (gable rows only, the same "on this run" test as its wall branch). Offer only heights at or above the foundation point. The cursor's height picks, as now. A wall that would overlap the wall under it (a Wall 2x2 in a 1 m gap) is refused by the existing `keeps_off` "overlap" rule.
+11. Support for hung pieces (D11). A gable under a panel rests on the panel above it. A wall under a gable rests on the gable above it. Three server checks skip pieces above, so each must keep them for these two cases:
+   - `_holds_up`: it asks only pieces higher than `base`. Also ask gables and walls lower than `base` when `base` is a roof panel or a gable. Take-down of a panel or a gable that alone holds a hung piece is then refused, as for any held piece.
+   - `_rests_on` ("nothing above it holds it up") and `_site_waits_on_base` (rows above it are left out): keep rows above a gable or a wall. A gable site under a panel site waits for the panel (R-BUILD-BLUEPRINT-ORDER).
 
-Example: Dave's house, 4 walls wide, Roof 65, 2 rows a side. Each end wall needs 4 Gable 65 and 2 Wall 2x1.
+Example: Dave's house, 4 walls wide, Roof 65, 2 rows a side. Each end wall needs 4 Gable 65 and 2 Wall 2x1. The player can put the 2 upper gables under the row 2 panels first, then the 2 Wall 2x1 under them.
 
 ## 5. Models
 
@@ -134,16 +145,16 @@ Building wear and HP (R-BUILD-TIER-WEAR). HP now is per tier, the same for every
 At the first load after the update, the world is changed once. A flag in the world header (`world_items.json` "world", as the existing `roof_65_low`), `walls_4m`, stops a second run. Every save writes the flag as true, as `roof_65_low`. Nothing is removed. Each moved piece marks its area file for the next save, as `_reshape_old_roofs` does.
 
 1. Every wall, doorway, window and pillar that was 2.4 m keeps its place and grows to 4.0 m. These are the "growing pieces". A Wall 2x2 or Wall 2x1 placed after PR 1 does not grow.
-2. Pieces above the top of a growing piece move up. The rule: a piece's lift = the lift of the piece it rests on, plus 1.6 m if that base is a growing piece and the piece's spot is at or above the base's old top (base spot height + 2.4 m - 0.05 m). A roof panel's spot is its middle, so it is above the top too. If a piece rests on more than one base, use the highest result. Work from the ground up. A piece on a foundation or the ground has lift 0.
+2. Pieces above the top of a growing piece move up. The rule: a piece's lift = the lift of the piece it rests on, plus 1.6 m if that base is a growing piece and the piece's spot is at or above the base's old top (base spot height + 2.4 m - 0.05 m). A roof panel's spot is its middle, so it is above the top too. If a piece rests on more than one base, use the highest result. Work from the ground up, but a piece is done only after all its bases: a hung gable or wall (section 4 item 11) has its base above it and takes that base's lift, with no extra 1.6 m. A piece on a foundation or the ground has lift 0.
    - A door in a doorway frame takes the doorway's lift, with no extra 1.6 m (the opening does not move).
    - A ceiling on a ground-storey wall top: 1.6 m. Things on that ceiling (stations, furniture, chests and what is in them, upper walls, pillars): 1.6 m. A roof on a second-storey wall top: 3.2 m.
    - A roof panel that rests on another roof panel takes that panel's lift.
    - Things hung on a wall face (lanterns, torches, shelves, racks) take the lift of the wall they hang on, with no extra 1.6 m.
-3. The lift comes from what the piece rests on, not from its plain height, so a high roof row moves with its wall top. Find what each piece rests on with the OLD heights, before any piece grows. After the growth the snap points are different. Write the rule once as a shared static function in `placement_rules.gd` (config and rows in, lifts out), as `reshaped_roof_shifts` does. It finds the bases with `PlacementRules.snap`, as `server_items.gd` `_rests_on` does, and looks only at rows within `HOLDS_UP_SNAP_M` (12 m). That constant is in `server_items.gd`; move it to `placement_rules.gd` so the client can use it. The load step (item 2) and the plan converter (item 10) both call it. The loaded `structures.json` already has the 4.0 m `height_m`, so the caller passes a copy of the config with `height_m` removed from the growing pieces' rows only (back to 2.4 m). Wall 2x2 and Wall 2x1 rows keep theirs.
+3. The lift comes from what the piece rests on, not from its plain height, so a high roof row moves with its wall top. Find what each piece rests on with the OLD heights, before any piece grows. After the growth the snap points are different. Write the rule once as a shared static function in `placement_rules.gd` (config and rows in, lifts out), as `reshaped_roof_shifts` does. It finds the bases with `PlacementRules.snap`, as `server_items.gd` `_rests_on` does (with the section 4 item 11 change: a gable or wall keeps the rows above it), and looks only at rows within `HOLDS_UP_SNAP_M` (12 m). That constant is in `server_items.gd`; move it to `placement_rules.gd` so the client can use it. The load step (item 2) and the plan converter (item 10) both call it. The loaded `structures.json` already has the 4.0 m `height_m`, so the caller passes a copy of the config with `height_m` removed from the growing pieces' rows only (back to 2.4 m). Wall 2x2 and Wall 2x1 rows keep theirs.
    - Where the function finds no base (a thing that does not snap), a hung item takes the lift of its wall (item 2); any other piece takes the lift of the highest building piece under it, as in item 8.
    - Blueprint sites (unbuilt pieces, `struct["site"]`) move by the same rule and count as bases, because a site can rest on a site (R-BUILD-BLUEPRINT-ORDER). `_rests_on` skips sites; the shared function must not. An old wall site keeps the materials already put in and is finished at the new cost.
-4. Roof 65 pieces: PR 1 moves them to the new 1.0 m row height, once, with its own world flag `roof_65_1m`. A world without `roof_65_low` (saved at 65 deg) needs only the existing `_reshape_old_roofs`: it already moves from `slope_was_deg` 65 to the new `slope_deg`. A world with `roof_65_low` but without `roof_65_1m` (saved at 25 deg) runs `reshaped_roof_shifts` with a copy of the config whose Roof 65 rows have `slope_was_deg` 25. This step runs before the PR 3 load step.
-5. Old second-row gable shapes stay where they are and stay drawn. The hammer no longer offers them.
+4. Roof 65 pieces: PR 1 moves them to the new 1.0 m row height, once, with its own world flag `roof_65_1m`. Every save writes `roof_65_1m` as true. A world without `roof_65_low` (saved at 65 deg) needs only the existing `_reshape_old_roofs`: it already moves from `slope_was_deg` 65 to the new `slope_deg`. A world with `roof_65_low` but without `roof_65_1m` (saved at 25 deg) runs `reshaped_roof_shifts` with a copy of the config whose Roof 65 rows have `slope_was_deg` 25. This step runs before the PR 3 load step.
+5. Old second-row gable shapes stay drawn and keep their place in PR 1. The hammer no longer offers them. In PR 3 they move by item 2, as every other piece.
 6. Old stairs keep their kind and id (section 9), so each one grows to the 4.0 m stair. Its spot is its middle, so without a move it grows 0.8 m at each end. The load step moves each old stair 0.8 m toward its top, so its foot stays where it was (see question 1). Where the new stair meets a wall or another piece, it stays and the owner is told.
 7. Walls stacked to fill a gable end (Dave's present way) grow too, so they push through the roof. The player replaces them with gables and 2x2 or 2x1 walls.
 8. Offline players: a saved player position takes the lift of the highest building piece under it within 3 m below the spot. Without this they log in inside a floor. The safe-resume rule (a spot that is built over sends the player to a rest point) is the backup.
@@ -152,7 +163,7 @@ At the first load after the update, the world is changed once. A flag in the wor
 
 ## 8. Pull requests, in order
 
-1. PR 1, gables and small walls: one triangle per slope; Roof 65 and Gable 65 at 26.6 deg; Wall 2x2 and Wall 2x1 for 7 tiers, with their costs and HP (section 6); models for these; Roof 65 saved pieces moved (section 7 item 4); the bed-room count (section 10 item 4). Fortified gables 0.3 m thick. The current walls keep the name "Wall" and 2.4 m until PR 2.
+1. PR 1, gables and small walls: one triangle per slope; a gable under a panel's side and a wall under a gable, with their support checks (section 4 items 8, 10, 11); Roof 65 and Gable 65 at 26.6 deg; Wall 2x2 and Wall 2x1 for 7 tiers, with their costs and HP (section 6); models for these; Roof 65 saved pieces moved (section 7 item 4); the bed-room count (section 10 item 4). Fortified gables 0.3 m thick. The current walls keep the name "Wall" and 2.4 m until PR 2.
 2. PR 2, the 4 m storey: walls, doorways, windows 2x4; Window 2x2 for 7 tiers; pillars and stairs; ladder look; all other costs and HP (gable costs too), `cost_was` and `paid_cost` refunds; models. Gable costs change in PR 2, not PR 1, so no old gable is refunded at a new cost before `paid_cost` exists.
 3. PR 3, saved worlds: the one-time load step in section 7, with a test that loads a saved two-storey house.
 
@@ -162,8 +173,8 @@ Each PR follows the dev gate (TEST_GATES.md): review, Lane B tests, Lane A pictu
 ## 9. Numbers
 
 New items, blueprints and structure states (reserved in NUMBER_RESERVATIONS.md when coding starts):
-- PR 1: 14 (Wall 2x2 and Wall 2x1, 7 tiers).
-- PR 2: 7 (Window 2x2, 7 tiers).
+- PR 1: 14 of each (Wall 2x2 and Wall 2x1, 7 tiers).
+- PR 2: 7 of each (Window 2x2, 7 tiers).
 Each new blueprint copies `hammer`, `known` and `category` from its tier's wall (or window) blueprint. It has no `recipe` (the old kits are retired).
 Existing walls, doorways, windows, pillars and stairs keep their numbers and ids.
 
@@ -184,12 +195,12 @@ Existing walls, doorways, windows, pillars and stairs keep their numbers and ids
 
 ## 12. Documents and data to update (in the PR that makes each change)
 
-1. `docs/RULINGS.md`: new line for the wall sizes and gables (D1-D10); note on R-BUILD-ROOF-65 (26.6 deg from flat). Then `check_rulings.py` and `check_dave_rules.py`.
+1. `docs/RULINGS.md`: new line for the wall sizes and gables (D1-D11); note on R-BUILD-ROOF-65 (26.6 deg from flat). Then `check_rulings.py` and `check_dave_rules.py`.
 2. Construction design text, controls text and the in-game wiki pages for walls, gables and roofs.
 3. Icons for 21 new pieces (`tools/paint_look_icons.py`, `tools/paint_structure_icons.py`).
 4. `cost_was` on each changed blueprint (section 6).
 5. `docs/mirror/tech/NUMBER_RESERVATIONS.md`.
-6. Tests: `test_blueprints`, `test_hammer_list`, `test_tier_pieces`, `test_wood_phase4`, `test_roof_panels`, `test_placement_rules`, `test_shelter_walk`, `test_doors`, `test_placement_on_floors`, `test_build_holds`, `test_building_plans`, `test_stairs_climb`, `test_buildable_looks`, `test_thatch_pieces`, `test_building_wear` (HP by area), `test_blueprint_order` (sites in the load step). Also every other test that uses 2.4 m for a wall (`grep -lF 2.4 src/worldgen/tools/test_*.gd`).
+6. Tests: `test_blueprints`, `test_hammer_list`, `test_tier_pieces`, `test_wood_phase4`, `test_roof_panels`, `test_placement_rules`, `test_shelter_walk`, `test_doors`, `test_placement_on_floors`, `test_build_holds`, `test_building_plans`, `test_stairs_climb`, `test_buildable_looks`, `test_thatch_pieces`, `test_building_wear` (HP by area), `test_blueprint_order` (sites in the load step; a gable site under a panel site waits). PR 1 tests for D11 (`test_roof_panels`, `test_placement_rules`, `test_build_holds`): a Gable 45 under a row 2 Roof 45 panel with no wall under it, its foot 2.0 m above the wall top; a Wall 2x2 then snaps under it, its top on the gable's foot; a Wall 2x1 under a Gable 65 the same way; a Wall 2x2 in a 1 m gap is refused; a panel that alone holds a hung gable, and a gable that alone holds a hung wall, cannot be taken down. Also every other test that uses 2.4 m for a wall (`grep -lF 2.4 src/worldgen/tools/test_*.gd`).
 
 ## 13. Risks and points to check
 
