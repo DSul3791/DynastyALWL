@@ -6292,6 +6292,7 @@ const LEVEL_MAX_M := 0.5          # at most this much cut or filled at a spot by
 const LEVEL_MIN_M := 0.05         # a spot this close to the target height counts as level
 const LEVEL_SPHERE_M := 2.5       # the cut and fill spheres: on a 1 m grid the ground between spots is within about 0.1 m of level
 const LEVEL_MAX_OPS := 4          # at most this many ground edits a stroke (every edit is a message to every client and a remesh; a path averages 4 per 1.5 s)
+const LEVEL_MAX_REFUSED := 30    # at most this many refused edits a stroke before it stops: every spot of a Level circle (29) gets its try (a refused call is cheap and sends nothing)
 const LEVEL_ON_PIECE_M := 0.2     # feet this far above the ground under them, over a built piece, stand on it (a foundation, a floor)...
 const LEVEL_BELOW_PIECE_M := 0.1  # ...and the ground is levelled this far below the feet, so the soil stays under the top of the piece
 const LEVEL_FLOOR_REACH_M := 2.0  # inside a house (a foundation or floor under the feet, its top no more than this below them, as when ground pokes up through it and the feet stand on that ground) the target is the floor's top less LEVEL_BELOW_PIECE_M
@@ -6661,7 +6662,7 @@ func _edited_height(x: float, z: float, edits: Array, base: float = NAN) -> floa
 # Not volume balanced (the Valheim feel Dave asked for). `pay` (Level, BugsList entry 1), when given, is asked before every fill (depth, sphere) -> bool: a fill
 # it refuses is not made and that spot is left for this stroke (_level_unpaid); `gain` (Level, entry 1) is told the (depth, sphere) of every cut made.
 # Returns the edits made, -1 when a spot is not loaded.
-var _level_refused: bool = false   # the last _level_ground stopped on a refused edit (a full block), not because the ground was level
+var _level_refused: bool = false   # the last _level_ground met a refused edit (a full block), not only level ground
 var _level_unpaid: bool = false    # the last _level_ground left low ground unfilled for want of soil
 var _level_skipped: bool = false   # the last _level_ground left a spot under a chest, fire or station as it was
 
@@ -6669,6 +6670,7 @@ var _level_skipped: bool = false   # the last _level_ground left a spot under a 
 # `targets` and `radii` (a garden: till_garden), when given, are each spot's own height and sphere size.
 func _level_ground(at: Vector3, spots: Array, target: float, edits: Array, targets: Array = [], radii: Array = [], pay: Callable = Callable(), max_ops: int = LEVEL_MAX_OPS, can_pay: Callable = Callable(), gain: Callable = Callable()) -> int:
 	var worked: int = 0
+	var refused: int = 0
 	var skip: Dictionary = {}   # spots whose fill was not paid for, this stroke
 	var grid: Dictionary = _edit_buckets(edits) if spots.size() > 64 else {}   # a garden's hundreds of spots read only the edits near each
 	_level_refused = false
@@ -6724,7 +6726,13 @@ func _level_ground(at: Vector3, spots: Array, target: float, edits: Array, targe
 
 		if typeof(done) == TYPE_BOOL and not bool(done):
 			_level_refused = true
-			break   # the ground took no more (a full block, a refusal): the next stroke tries again
+			skip[best_n] = true   # QA #80: that spot took no more (a full block near shovel work, a hole already there); the stroke levels the rest, not stops
+			refused += 1
+
+			if refused >= LEVEL_MAX_REFUSED:
+				break   # the ground round here takes nothing: the next stroke tries again
+
+			continue
 
 		if best_off < 0.0 and pay.is_valid():
 			pay.call(depth, sphere)   # the soil is taken once the ground has taken the fill
