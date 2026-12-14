@@ -8,6 +8,9 @@ Writes assets/audio/workshop/:
   plank_drop_N   a sawn plank dropping on a stack: a flat clap and a short rattle, 0.5 s (2 variants)
   bellows_blow_N one push of a smelter's leather bellows: a creak of the boards, a breathy rush of air through the nozzle and the fire
                  roaring up with it, 1.1 s (2 variants; PROVISIONAL BW-4, Dave 21 Nov 2026 asked for a bellows sound and the pack had none)
+  sharpen_whet   a metal edge drawn across a wet whetstone: a gritty, ringing scrape about every 0.8 s, 8 s, seamless loop
+  sharpen_grind  an edge held to a turning grindstone: a steady bright hiss that swells with each turn of the wheel over a low rumble, 8 s, seamless loop
+                 (both for the player's own sharpening job, Dave 14 Dec 2026: "there should be ... a sound of it sharpening")
 Recordings go in assets/audio/recorded/workshop/ under the same names; the game prefers them.
 """
 import os
@@ -120,6 +123,55 @@ def bellows_blow(rng):
     return finish(out, 0.7)
 
 
+def _wrap_add(dst, src, at_s):
+    """Adds src at at_s seconds, wrapping past the end, so a loop stays seamless."""
+    i = int(at_s * SR) % len(dst)
+    first = min(len(src), len(dst) - i)
+    dst[i:i + first] += src[:first]
+    dst[:len(src) - first] += src[first:]
+
+
+def _metal(rng, n, centres, width=0.06):
+    """Noise through a few narrow bands: the ring of a blade."""
+    x = shaped_noise(rng, n, lambda f: sum(band(f, c, width) for c in centres) * highpass(f, 800, 2))
+    return x / (np.std(x) + 1e-9)
+
+
+def sharpen_whet(rng, seconds=8, stroke_s=0.8):
+    n = int(seconds * SR)
+    out = np.zeros(n)
+    ring = [rng.uniform(2600, 3000), rng.uniform(4100, 4500), rng.uniform(6200, 6800)]
+
+    for k in range(int(seconds / stroke_s)):
+        length = rng.uniform(0.45, 0.6)
+        m = int(length * SR)
+        t = np.arange(m) / m
+        shape = np.sin(np.pi * t) ** 1.2 * (0.8 + 0.2 * np.sin(2 * np.pi * 3 * t))   # the stroke rises and falls; the hand is not quite even
+        grit = shaped_noise(rng, m, lambda f: band(f, rng.uniform(4200, 5200), 1.1) * highpass(f, 1500, 2))
+        grit /= np.std(grit) + 1e-9
+        tone = _metal(rng, m, ring)
+        wet = shaped_noise(rng, m, lambda f: band(f, 900, 0.8))   # the wet slurry under the edge
+        wet /= np.std(wet) + 1e-9
+        stroke = (grit * 0.6 + tone * 0.35 + wet * 0.15) * shape * rng.uniform(0.85, 1.0)
+        _wrap_add(out, stroke, k * stroke_s + rng.uniform(0.0, 0.05))
+
+    return normalize(out * drift(rng, n, 0.04), 0.12)
+
+
+def sharpen_grind(rng, seconds=8, turns_per_s=1.5):
+    n = int(seconds * SR)
+    t = np.arange(n) / SR
+    cycle = turns_per_s * seconds                                             # whole turns per loop, so the loop is seamless
+    turn = 0.75 + 0.25 * np.sin(2 * np.pi * cycle * t / seconds)              # the wheel is not quite round: the hiss swells each turn
+    hiss = shaped_noise(rng, n, lambda f: band(f, 5000, 1.2) * highpass(f, 1800, 2))
+    hiss /= np.std(hiss) + 1e-9
+    tone = _metal(rng, n, [rng.uniform(3300, 3600), rng.uniform(5600, 6000)], 0.08)
+    rumble = shaped_noise(rng, n, lambda f: lowpass(f, 180, 2) * highpass(f, 35, 2))   # the wheel and its frame
+    rumble /= np.std(rumble) + 1e-9
+    x = (hiss * 0.7 + tone * 0.25) * turn + rumble * 0.35
+    return normalize(x * drift(rng, n, 0.05), 0.12)
+
+
 SOUNDS = {"chop_split": (chop_split, 3), "chop_thock": (chop_thock, 3), "plank_drop": (plank_drop, 2)}
 
 
@@ -139,6 +191,10 @@ def main():
         write_ogg("bellows_blow_%d" % v, bellows_blow(bellows_rng))
         count += 1
 
+    sharpen_rng = np.random.default_rng(20261214)   # its own seed, so adding them left every older sound byte for byte as it was
+    write_ogg("sharpen_whet", sharpen_whet(sharpen_rng))
+    write_ogg("sharpen_grind", sharpen_grind(sharpen_rng))
+    count += 2
     print("Wrote %d workshop sounds to %s" % (count + 1, OUT))
 
 

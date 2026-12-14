@@ -380,6 +380,7 @@ func setup(terrain_net, hud_layer: CanvasLayer, world_root: Node3D, player_posit
 	net.craft_stock_received.connect(_on_craft_stock)
 	net.cart_pull_received.connect(func(id: int, pace_dms: int): pulling_id = id; pull_pace_mps = float(pace_dms) / 10.0)
 	net.raft_captain_received.connect(func(id: int): captain_raft_id = id)
+	net.sharpening_received.connect(func(how: int, slot: int): sharpen_how = how; sharpen_slot = slot)
 	net.items_moved_received.connect(_on_items_moved)
 	net.logs_moved_received.connect(_on_logs_moved)
 	net.favourites_received.connect(_on_favourites)
@@ -2889,6 +2890,17 @@ var raft_ids: Dictionary = {}    # world id -> true: the Log rafts this client h
 var captain_raft_id: int = 0     # raft_captain: the Log raft whose tiller this player holds, 0 none (terrain_client sails it)
 var pull_pace_mps: float = 0.0   # and its pace: the walk is capped there (terrain_client)
 var _gliding: Dictionary = {}    # world id -> true while its node is still on the way to its place
+var sharpen_how: int = 0         # sharpening (protocol 186): the player's own sharpening job, 0 none, 1 whetstone, 2 grindstone (status strip, sound)
+var sharpen_slot: int = -1       # and the pack slot being sharpened
+
+
+# The sharpness in whole percent of the tool being sharpened, -1 when no job runs (the status strip shows it climb, Dave 14 Dec 2026).
+func sharpen_percent() -> int:
+	if sharpen_how == 0 or sharpen_slot < 0 or sharpen_slot >= inventory.slot_count or inventory.numbers[sharpen_slot] == 0:
+		return -1
+
+	var entry: Dictionary = table.entry(table.id_of(inventory.numbers[sharpen_slot]))
+	return int(floor(SmithingRules.sharpness(entry, inventory.inst_of(sharpen_slot)) * 100.0))
 
 
 # True when a cart with a bed for crates stands within 3 m of the point (a crate there can be lifted onto it; a sled has no bed).

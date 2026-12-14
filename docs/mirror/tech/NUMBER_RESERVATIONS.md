@@ -137,3 +137,6 @@ Item 1695 `outrigged_canoe` (raft step 3 has 1694; items.json and gathered.json 
 
 ## Local rain (Dave 13 Dec 2026, R-WORLD-CLIMATE-LATITUDE C3)
 Protocol 185 `wet_here` (#2560). 184 is the log raft's (#2553). No items, recipes, blueprints, structure states or actions. Next free protocol: 186.
+
+## Sharpening progress (Dave 14 Dec 2026 play-test)
+Protocol 186 `sharpening` (#2574), server to client. No items, recipes, blueprints, structure states or actions. Next free protocol: 187.
