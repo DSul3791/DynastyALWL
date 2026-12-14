@@ -78,14 +78,14 @@ G1. **No goal teaches farming.** No goal or hint tells a player to till a bed, s
 G2. **Idea, QA #136: which plants give food.** The tester cannot tell trees and bushes that give food from those that do not. The tester suggests fruit only on plants you can pick.
 
 ### Logging
-L1. **Goals stop at the first log.** The logging goals are "Fell a tree" and "Saw hardwood boards". No goal teaches the shoulder carry, a log pile, a log sleigh, the sawmill or planting a tree seed. Add goals for the main steps. Thread "Make basics lists for six activities" (one goals PR for G1, L1 and E1).
+L1. **Goals stop at the first log.** The logging goals are "Fell a tree" and "Saw hardwood boards". No goal teaches the shoulder carry, a log pile, a log sleigh, the sawmill or planting a tree seed. Add goals for the main steps. Thread "Make basics lists for six activities": goals for the Log sleigh, tree planting and planks. Still open: shoulder carry, log pile and sawmill goals.
 
 ### Hunting
 H1. **QA #138: an aim mark outside Inspect.** Only the bow and Inspect mode show an aim mark. The tester cannot tell what they point at when they throw, hit or gather. Dave approved it (13 Dec 2026). Thread "Add reticle on / and move Inspect to ?".
 H2. **Idea, QA #137: teach Inspect mode.** The tester asks that the early goals say how to turn on Inspect mode and what it does.
 
 ### Exploring
-E1. **No goal teaches exploring.** One hint says "Press M for your map". No goal asks a player to survey new ground, put a mark on the map, find a cave or an abandoned mine, or build the log raft. Add a short exploring goal chain. Thread "Make basics lists for six activities" (one goals PR for G1, L1 and E1).
+E1. **No goal teaches exploring.** One hint says "Press M for your map". No goal asks a player to survey new ground, put a mark on the map, find a cave or an abandoned mine, or build the log raft. Add a short exploring goal chain. Thread "Make basics lists for six activities": goals for the map, map marks, caves and mines, the Loom and the log raft.
 E2. **Animals never enter caves.** They walk on the hill above a cave. A den animal waits at the cave mouth. **Dave only**: should animals walk inside caves? (Moved from Other work item 10.)
 E3. **Map sharing.** Map marks cannot be shared with other players or a clan. Map Scrolls are not designed (PLAYER_CARTOGRAPHY_MAP_DESIGN.md). **Dave only**.
 E4. **Riding.** A tame horse or donkey can be led and hitched. It cannot be ridden. Riding is only in the working-life vision ([WORKING_LIFE_VISION.md](design/WORKING_LIFE_VISION.md)), which is not approved for building. **Dave only**. (Old W5.)
