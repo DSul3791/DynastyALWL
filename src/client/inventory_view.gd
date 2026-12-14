@@ -6892,6 +6892,10 @@ func _model_for_state(state: int, extra: Dictionary = {}) -> Node3D:
 
 	model = ModelFiles.dress(state, model)   # an approved model drawn in place of the code-built meshes when its file is here (data/look/model_files.json)
 	_add_embers(model, state, extra)
+	_dress_load_logs(model)
+
+	if extra.has("fill"):   # a sleigh drawn with its load (the look rig's --piece-extra fill:N; in the world _note_load shows it)
+		PieceLook.show_load(model, int(extra["fill"]))
 
 	if sized != 1.0:   # a look shared by pieces of different sizes (chests by slot count, Dave 18 Nov 2026), drawn and its ghost at their own size
 		model.scale = Vector3.ONE * sized   # uniform, so any collision box in it scales true
@@ -6905,6 +6909,32 @@ func _model_for_state(state: int, extra: Dictionary = {}) -> Node3D:
 		BuildingLook.show_forge_fire(model, false)
 
 	return model
+
+
+# A sleigh's load spots (PieceLook._load_spot, meta log_r) each get the loose log's own round mesh, the plain Log's (R-HAUL-SLEIGHS; Dave 14 Dec
+# 2026: "each row gets 4 round logs. no mater what type they are"), thinned to the spot's radius, every other one end for end and turned about its
+# length as a hand-laid log pile (_dress_log_pile).
+func _dress_load_logs(model: Node3D) -> void:
+	var logs: Node = model.get_node_or_null("Load")
+
+	if logs == null:
+		return
+
+	var mesh: Mesh = _mesh_for(table.number_of("log"))
+
+	for i in logs.get_child_count():
+		var spot: Node3D = logs.get_child(i) as Node3D
+
+		if spot == null or not spot.has_meta("log_r"):
+			continue
+
+		var thin: float = float(spot.get_meta("log_r")) / LyingLogs.LOG_R
+		var piece: MeshInstance3D = MeshInstance3D.new()
+		piece.name = "SleighLog"
+		piece.mesh = mesh
+		piece.rotation = Vector3(float((i * 3) % 7) * 0.9, PI if i % 2 == 1 else 0.0, 0.0)
+		piece.scale = Vector3(1.0, thin, thin)
+		spot.add_child(piece)
 
 
 # A fire station drawn from its model (drawn cold, hand-off: "the game adds its own flames and glow"): the shared glowing coals at the model's own fire
