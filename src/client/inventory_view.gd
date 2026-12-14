@@ -4247,7 +4247,8 @@ func _dress_log_pile(entry: Dictionary) -> void:
 		piece.name = "PileLog%d" % i
 		piece.mesh = mesh
 		piece.position = LogPile.slot(i, r) + Vector3(float((i * 7) % 5 - 2) * 0.04, 0.0, 0.0)   # the ends a little uneven, as a hand-laid pile
-		piece.rotation = Vector3(float((i * 3) % 7) * 0.9, PI if i % 2 == 1 else 0.0, 0.0)   # turned about its own length, every other one end for end
+		var flip: int = floori((spot.position.x + 1.0) / 0.3) + floori(spot.position.y / 0.3)   # neighbours across and above lie the other way round, so their butts do not meet
+		piece.rotation = Vector3(float((i * 3) % 7) * 0.9, PI if flip % 2 == 1 else 0.0, 0.0)   # turned about its own length, every other one end for end
 		piece.scale = Vector3(1.0, girth, girth)
 		box.add_child(piece)
 
@@ -6912,12 +6913,12 @@ func _model_for_state(state: int, extra: Dictionary = {}) -> Node3D:
 
 
 # A sleigh's load spots (PieceLook._load_spot, meta log_r) each get the loose log's own round mesh, the plain Log's (R-HAUL-SLEIGHS; Dave 14 Dec
-# 2026: "each row gets 4 round logs. no mater what type they are"), thinned to the spot's radius, every other one end for end and turned about its
+# 2026: "each row gets 4 round logs. no mater what type they are"), thinned to the spot's radius, each neighbour end for end and turned about its
 # length as a hand-laid log pile (_dress_log_pile).
 func _dress_load_logs(model: Node3D) -> void:
 	var logs: Node = model.get_node_or_null("Load")
 
-	if logs == null:
+	if logs == null or table == null:   # a view without its item table (a look test) leaves the spots empty
 		return
 
 	var mesh: Mesh = _mesh_for(table.number_of("log"))
@@ -6932,7 +6933,8 @@ func _dress_load_logs(model: Node3D) -> void:
 		var piece: MeshInstance3D = MeshInstance3D.new()
 		piece.name = "SleighLog"
 		piece.mesh = mesh
-		piece.rotation = Vector3(float((i * 3) % 7) * 0.9, PI if i % 2 == 1 else 0.0, 0.0)
+		var flip: int = floori((spot.position.x + 1.0) / 0.3) + floori(spot.position.y / 0.3)   # neighbours across and above lie the other way round, so their butts do not meet
+		piece.rotation = Vector3(float((i * 3) % 7) * 0.9, PI if flip % 2 == 1 else 0.0, 0.0)
 		piece.scale = Vector3(1.0, thin, thin)
 		spot.add_child(piece)
 
