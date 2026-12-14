@@ -103,9 +103,9 @@
 				"blades": 0.6,
 				"snow_dust_blades": 0.4,
 				"tint_rgb": [
-					0.92,
-					0.78,
-					0.6
+					1.02,
+					0.66,
+					0.74
 				]
 			}
 		},
@@ -119,7 +119,7 @@
 			"autumn": "straw, seed heads full and drooping",
 			"winter": "standing straw, brown, half height where snowed"
 		},
-		"grass_note": "tint_rgb multiplies the blade colour (grass_view.gd season_tint); blades is the share of blades drawn (hashed per cell, so the same blades stay). Read by GrassView.set_season."
+		"grass_note": "tint_rgb multiplies the blade colour (grass_view.gd season_tint) and the grassy ground (ground_material.gd ground_season_tint). Winter takes most of the green out, so the meadow reads brown (Dave 14 Dec 2026: bare trees but green grass); blades is the share of blades drawn (hashed per cell, so the same blades stay). Read by GrassView.set_season."
 	},
 	"rules": {
 		"snow_cover": "0 at autumn end, rising through winter by biome class above; applies to ground, grass tufts, bush tops, log tops; not under dense canopy (half cover).",

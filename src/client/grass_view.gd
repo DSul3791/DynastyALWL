@@ -265,6 +265,7 @@ void fragment() {
 var radius_m: float = 30.0
 var _season_table: Dictionary = {}
 var _season: String = ""                  # the season the blades were last tinted for (set_season)
+var season_tint: Vector3 = Vector3.ONE     # that season's tint_rgb; the client sends it to the ground (ground_season_tint) so grassy ground matches the blades
 var _near_end: float = 14.0               # band limits in metres (set_radius): near, middle, far, very far
 var _mid_end: float = 26.0
 var _far_end: float = 40.0                # the very far band starts here and runs to radius_m
@@ -843,10 +844,11 @@ func set_season(season_name: String) -> void:
 
 	_season = season_name
 	var rgb: Array = table["tint_rgb"]
+	season_tint = Vector3(float(rgb[0]), float(rgb[1]), float(rgb[2]))
 
 	for n in range(_materials.size()):
 		if not _is_solid(n) and str(LAYERS[n]["texture"]).begins_with("grass"):
-			_materials[n].set_shader_parameter("season_tint", Vector3(float(rgb[0]), float(rgb[1]), float(rgb[2])))
+			_materials[n].set_shader_parameter("season_tint", season_tint)
 			_materials[n].set_shader_parameter("season_blades", float(table["blades"]))
 
 

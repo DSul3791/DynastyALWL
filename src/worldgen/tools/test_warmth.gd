@@ -31,6 +31,7 @@ func make(dir: String):
 	items.setup(ItemTableScript.load_default(), dir)
 	items._hints_loaded = true   # the hints talk through the same notice line this test watches
 	items._hints = []
+	items._warmth_cfg["bare_comfort_c"] = items._warmth_cfg["comfort_c"]   # these checks are for the base rules; the bare-skin rule has its own block
 	return items
 
 
@@ -56,6 +57,20 @@ func _init() -> void:
 	check(float(items.vitals_of(1)["warmth"]) == 100.0 and sent.back() == 100, "a new character is warm and the client is told")
 	run(items, 120)
 	check(float(items.vitals_of(1)["warmth"]) > 99.0, "a mild day leaves warmth alone")
+
+	# Bare skin (Dave 14 Dec 2026: almost naked in winter, body still 36 C): a starter winter day (9 C, still air) cools an undressed body
+	# well below a dressed one, without reaching the cold message level.
+	var bare_c: float = float(JSON.parse_string(FileAccess.get_file_as_string("res://data/items/warmth.json"))["bare_comfort_c"])
+	items._warmth_cfg["bare_comfort_c"] = bare_c
+	weather = {"temp_c": 9.0, "wind": 0.0, "rain": 0.0, "snow": 0.0}
+	var bare_target: float = items.warmth_target(1)
+	items.insulation_of = func(_p): return 0.85
+	var dressed_target: float = items.warmth_target(1)
+	items.insulation_of = Callable()
+	check(bare_target < 60.0 and bare_target > 40.0, "undressed on a 9 C winter day the body heads for the cold side (%.0f)" % bare_target)
+	check(dressed_target > 90.0, "fully dressed it stays warm (%.0f)" % dressed_target)
+	items._warmth_cfg["bare_comfort_c"] = items._warmth_cfg["comfort_c"]
+	weather = {"temp_c": 20.0, "wind": 0.0, "rain": 0.0, "snow": 0.0}
 
 	weather = {"temp_c": -3.0, "wind": 0.6, "rain": 0.0, "snow": 0.0}
 	check(items.warmth_target(1) < 30.0, "a cold windy day aims low (%.0f)" % items.warmth_target(1))
