@@ -254,7 +254,7 @@ func _init() -> void:
 	items._comfort_tick()
 	check(told.size() == 1 and told[0][0] == 70 and told[0][1] == 7 and told[0][2] == 0, "the client is told 70 tenths, target 7, steady, once (%s)" % str(told).left(80))
 	var tip: String = str(told[0][3])
-	check(tip.contains("Comfort 7 of 10") and tip.contains("Bonus 70%") and tip.contains("health counts x1.5") and tip.contains("You have:") and tip.contains("Missing:") and tip.contains("Lying on a bed"), "the tooltip gives the bonus, what counts and what is missing")
+	check(tip.contains("Comfort 7 of 10") and tip.contains("Bonus 70%") and tip.contains("health counts x1.5") and tip.contains("You have:") and tip.contains("Missing:") and tip.contains("Lying on a bed or resting in a chair"), "the tooltip gives the bonus, what counts and what is missing")
 	items._comfort_goal[1] = 9.0
 	items._comfort_tick()
 	check(told.size() == 2 and told[1][1] == 9 and told[1][2] == 1 and str(told[1][3]) == "", "a higher target is told as rising, without resending the same tooltip")

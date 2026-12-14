@@ -92,6 +92,29 @@ func _init() -> void:
 	items.report_position(1, Vector3(9.0, 10.0, 5.0))
 	items._bed_cache.clear()
 	check(items._bed_of(1) == 0, "a bed 4 m away does not count")
+
+	# Crawled onto the end of the 2.3 m bed (Dave 14 Dec 2026: "I am in the crawl position on top of a bed. this should count"): 1.25 m from its middle, past
+	# reach_m, but over the bed, so it counts; 1.6 m to its side does not.
+	items._motion.erase(1)
+	items.report_position(1, Vector3(5.0, 10.0, 6.75))
+	items._bed_cache.clear()
+	check(items._bed_of(1) == 9001, "lying on the end of the bed counts")
+	var line: Array = items.comfort_points(1).filter(func(r): return str(r[0]) == "Lying on a bed or resting in a chair")
+	check(line.size() == 1 and bool(line[0][2]), "the comfort line has it: Lying on a bed or resting in a chair")
+	items._motion.erase(1)
+	items.report_position(1, Vector3(6.6, 10.0, 5.5))
+	items._bed_cache.clear()
+	check(items._bed_of(1) == 0, "lying 1.6 m to the bed's side does not count")
+
+	# Sitting on a chair counts the same comfort point (R-COMFORT-REST, Dave 14 Dec 2026: "a chair, a bench, a throne or in a bed"); sitting on the ground does not.
+	add_struct(items, 9010, "chair", Vector3(6.6, 10.0, 5.5))
+	items._stance[1] = 2
+	check(items._on_seat(1), "sitting on a chair counts")
+	line = items.comfort_points(1).filter(func(r): return str(r[0]) == "Lying on a bed or resting in a chair")
+	check(line.size() == 1 and bool(line[0][2]), "and the comfort line has it")
+	items._items.erase(9010)
+	check(not items._on_seat(1), "sitting on the ground is not resting in a chair")
+	items._stance[1] = 3
 	items._motion.erase(1)
 	items.report_position(1, Vector3(5.0, 10.0, 5.0))
 	items._bed_cache.clear()
