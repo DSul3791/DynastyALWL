@@ -444,7 +444,7 @@
 		{
 			"id": "log_carry",
 			"title": "Carry a log on your shoulder",
-			"hint": "A felled tree breaks into full logs. Press E on a log to lift it onto your shoulder: you can carry two. Press Q to put one down where you look.",
+			"hint": "A big felled tree breaks into full logs. Press E on a log to lift it onto your shoulder: you can carry two. Press Q to put one down where you look.",
 			"after": [
 				"fell"
 			],
