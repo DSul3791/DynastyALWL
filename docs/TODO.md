@@ -28,7 +28,7 @@ Each system has a short status from a gap check on dev `71bf5fc0` (13 Dec 2026).
 |---|---|---|
 | Weather and its effects on the body | Cold, wet, wind chill (forest cuts wind), storms, storm surge, drying by fire. Cold takes health to 1, then you pass out. Warm clothes in hot air add effort. | Hot ground (desert, cactus) has no other effect: Other work 15. |
 | Food and cooking | Hunger and thirst, food effects, spoilage, cold store, 154 food rows at 12 stations. | None found. |
-| Trees | Fell with aim, whole-trunk logging axe, log runs and racks, saws, sawmill, planting and regrowth. | Logging list L1. |
+| Trees | Fell with aim, whole-trunk logging axe, log runs and racks, saws, sawmill, planting and regrowth. | Logging goals in dev. |
 | Hunting and trapping | Bow, spears, tracking signs, carcasses, stick trap live catch, pit and big-game traps. | Hunting list H1. |
 | Farming | Till grid to 100 x 100, seeds, water, compost x1.2, big yields, perennial bushes, coops, rabbit breeding. Winter frost kills seedlings. | Compost bin, Cold frame and Trellis (peas) work since 13 Dec 2026. The Scarecrow stays decoration (coordinator, 13 Dec 2026). Farming list G1. |
 | Travel | Walk, run, swim, sleighs, carts, one tame horse or donkey hitched and led, bridges, roads, log raft, Outrigged Canoe. | No riding: Exploring E4. |
@@ -63,7 +63,6 @@ Assumptions (the "basic fun version" of each activity, coordinator's reading, op
 The check found the systems for all six activities in dev. The gaps are mostly in teaching (goals) and in a few tester reports.
 
 ### Building
-B1. **QA #80: the hoe does not level lumps near shovel work.** Near a dug tunnel mouth the hoe refuses some lumps of ground with nothing on them. Ground faults come first (R-CORE-GROUND-WATER-FIRST). Bug.
 B4. **Tier materials above Refined.** R-BUILD-TIER-MATERIALS (rule). Refined uses Copper nails or better since 14 Dec 2026 (coordinator reading, open to Dave's change). Dave's list for the tiers above Refined (stone shingles, clay) is still open (CONSTRUCTION.md, 8 Dec). **Decision**.
 
 ### Fishing
@@ -73,7 +72,7 @@ F3. **Lobster or crab pots at sea.** No such catch exists. It needs new items. *
 None open. Farming goals are in dev (#2572). QA #136 (which plants give food) is in dev (#2576).
 
 ### Logging
-L1. **Logging goals, the rest.** Goals for the Log sleigh, tree planting and planks are in dev (#2572). No goal yet teaches the shoulder carry, a log pile or the sawmill.
+None open. Logging goals are in dev (#2572 and this change: shoulder carry, log pile, Stone - Workbench, Sawmill).
 
 ### Hunting
 H1. **QA #138: an aim mark outside Inspect.** Only the bow and Inspect mode show an aim mark. The tester cannot tell what they point at when they throw, hit or gather. Dave approved it (13 Dec 2026). Thread "Add reticle on / and move Inspect to ?".

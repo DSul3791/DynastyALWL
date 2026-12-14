@@ -381,6 +381,36 @@
 			"stage": "iron"
 		},
 		{
+			"id": "stone_workbench",
+			"title": "Build a Stone - Workbench",
+			"hint": "Hold the hammer, right click and pick Stone - Workbench: 20 cobblestones, 4 clay mortar and 6 planks. It is the best workbench and makes the Water wheel.",
+			"after": [
+				"workbench",
+				"saw_planks"
+			],
+			"check": {
+				"event": "placed",
+				"what": "stone_workbench",
+				"count": 1
+			},
+			"stage": "iron"
+		},
+		{
+			"id": "sawmill",
+			"title": "Build a sawmill",
+			"hint": "Felled Scots pines drop pine tar: cook 5 at a campfire into Tar. At the Stone - Workbench make a Water wheel from 20 planks, 80 Iron nails and 4 tar. Then hold the hammer, right click and pick Sawmill: 40 planks, 100 Iron nails, the Water wheel and 4 Iron ingots. Set it on a raised foundation beside running water, with its wheel over the stream. It saws logs into planks and hardwood boards.",
+			"after": [
+				"stone_workbench",
+				"iron_ingot"
+			],
+			"check": {
+				"event": "placed",
+				"what": "saw_mill",
+				"count": 1
+			},
+			"stage": "iron"
+		},
+		{
 			"id": "iron_tools",
 			"title": "Make every iron tool",
 			"hint": "At the Improved smithy make the whole iron set: a pickaxe (3 ingots), an axe (2 and a leather strap), a hammer (2), a knife (1), an Iron - Saw (2), a shovel (2), a hoe (2), a sickle (1), an Iron - Scythe (2) and a chisel (1). That is eighteen iron ingots in all.",
