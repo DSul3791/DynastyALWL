@@ -4464,6 +4464,7 @@ func _update_flora() -> void:
 
 	flora.set_season(_view_season if _view_season != "" else season_here())   # the season where the player stands (shortcut: the whole view, a few km, draws that one season; it differs only over the equator's row edge)
 	grass.set_season(flora.season)   # the season the flora view shows (the game season, or the --flora-season preview)
+	GroundMaterialScript.put(terrain.material as ShaderMaterial, "season_tint", grass.ground_season)   # grassy ground browns with the blades (sent only on a change)
 
 	for chunk in flora.update(p):
 		_flora_asked.erase(chunk)

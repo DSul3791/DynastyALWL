@@ -32,6 +32,7 @@ global uniform vec4 ground_cloud_shade;   // moving cloud shadows (weather_look.
 global uniform vec3 ground_sun_toward;          // unit vector from the ground toward the sun
 global uniform float ground_snow;               // 0 bare, 1 snow lies on level ground (weather_look.gd)
 global uniform float ground_grass_far;         // where the drawn grass cards end (grass_view.gd radius); the ground carries the meadow beyond it
+global uniform vec4 ground_season_tint;       // data/look/seasons.json ground.grass: rgb tint_rgb, a ground_straw (grass_view.gd set_season): brown meadow in winter
 global uniform sampler2D ground_canopy : filter_linear, hint_default_black;   // where trees shelter the ground (canopy_map.gd)
 global uniform vec3 ground_canopy_box;                // its corner x, z and width in metres
 global uniform float ground_puddle_any;         // the highest of them, already faded in caves; 0 skips the puddle work
@@ -293,7 +294,9 @@ void fragment() {
 	color *= 1.0 + detail * closeness;
 	// Grassy ground takes the colour of the grass drawn on it (grass_view.gd), so the meadow reads
 	// as one green carpet near and far, and no dark soil shows between the blades.
-	vec3 meadow = mix(vec3(0.15, 0.25, 0.07), vec3(0.22, 0.27, 0.08), large) * (0.85 + 0.3 * medium);
+	vec3 meadow = mix(vec3(0.15, 0.25, 0.07), vec3(0.22, 0.27, 0.08), large) * (0.85 + 0.3 * medium) * ground_season_tint.rgb;
+	// Season (seasons.json ground_straw): the meadow turns to dead straw and brown, lighter and darker in patches (Dave 14 Dec 2026).
+	meadow = mix(meadow, mix(vec3(0.20, 0.14, 0.07), vec3(0.30, 0.23, 0.11), large) * (0.85 + 0.3 * medium), ground_season_tint.a);
 	color = mix(color, meadow, 0.8 * lw[0] * cover);
 	// Far field of the meadow (step 2): past the drawn grass the grassy ground carries grass-like streaks
 	// and clump mottling, so the meadow fades into grass-coloured ground instead of stopping. Only where
@@ -903,11 +906,11 @@ static func apply_quality(material: ShaderMaterial, quality: int) -> void:
 # for wet, snow, the cloud shadows and the sun's direction, frozen per chunk at the value it was made with). A global is one value every chunk
 # reads. Lists (bogs, falls, puddles and wetness per layer) go in the shared ground_lists texture (set_list). A value is sent only when it
 # changes: a texture sent again re-queues every chunk's material.
-const GLOBALS := ["detail", "triplanar", "wet", "cloud_shade", "sun_toward", "snow", "grass_far", "canopy", "canopy_box", "puddle_any", "puddle_ice",
+const GLOBALS := ["detail", "triplanar", "wet", "cloud_shade", "sun_toward", "snow", "grass_far", "season_tint", "canopy", "canopy_box", "puddle_any", "puddle_ice",
 	"puddle_air", "puddle_origin", "trail_map", "trail_draw", "run_map", "run_origin", "run_size", "worn_earth", "worn_soil", "summit_snow", "wet_look",
 	"wet_streak", "wet_wind", "splash_rain", "caustics"]
 const BLACK_TEXTURES := ["canopy", "trail_map", "run_map"]
-const DEFAULTS := {"wet": 0.0, "cloud_shade": Vector4(0.0, 0.0, 0.0, 0.5), "sun_toward": Vector3(0.0, 1.0, 0.0), "snow": 0.0, "grass_far": 40.0,
+const DEFAULTS := {"wet": 0.0, "cloud_shade": Vector4(0.0, 0.0, 0.0, 0.5), "sun_toward": Vector3(0.0, 1.0, 0.0), "snow": 0.0, "grass_far": 40.0, "season_tint": Vector4(1.0, 1.0, 1.0, 0.0),
 	"canopy_box": Vector3(0.0, 0.0, 128.0), "puddle_any": 0.0, "puddle_ice": 0.0, "puddle_air": Vector4(0.0, 0.0, 1.0, 0.0), "puddle_origin": Vector2.ZERO,
 	"trail_draw": 0.25, "run_origin": Vector2.ZERO, "run_size": 128.0, "worn_earth": Vector4(0.0, 30.0, 0.85, 0.7), "worn_soil": Vector4(0.16, 0.12, 0.085, 0.1),
 	"summit_snow": Vector2(0.0, 0.82), "wet_look": false, "wet_streak": 0.0, "wet_wind": Vector2(1.0, 0.0), "splash_rain": 0.0, "caustics": Vector3.ZERO}   # as project.godot [shader_globals]

@@ -3605,7 +3605,7 @@ static func _grass_tuft(look: Dictionary, bark: Acc, leaves: Acc, rng: RandomNum
 	var cards: int = int(look["cards"])
 	var head: String = str(look["head"])
 	var low: float = 0.45 if head == "spike" else 1.0       # plantain leaves lie low, only the spikes stand tall
-	var card_tint: Color = {"autumn": Color(0.95, 0.8, 0.5), "winter": Color(0.72, 0.62, 0.48), "spring": Color(0.85, 1.0, 0.8)}.get(season, Color.WHITE)   # the painted blade cards dry to straw in autumn, fade in winter
+	var card_tint: Color = {"autumn": Color(0.95, 0.8, 0.5), "winter": Color(1.0, 0.45, 0.9), "spring": Color(0.85, 1.0, 0.8)}.get(season, Color.WHITE)   # the painted blade cards dry to straw in autumn, brown in winter (green cut hard: Lane A 14 Dec, the old fade read green)
 
 	if cards > 0:
 		var yaw: float = rng.randf() * PI

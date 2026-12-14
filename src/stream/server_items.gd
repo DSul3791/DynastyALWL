@@ -2708,7 +2708,7 @@ func _save_copy(id: int) -> Dictionary:
 	elif out.has("struct") and out["struct"].has("rolled_s"):
 		var hours: Dictionary = {"rolled_s": float(out["struct"]["rolled_s"])}   # a fish trap or a chicken coop: up to when its hours are worked out
 
-		for k in ["hungry_h", "owed_kg", "pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h", "litter_h", "feed_by", "muck"]:   # a coop's or cage's hours with no food, the food owed, its animals' taming, its chicks' and young birds' growing, its fertile eggs and its crowded hours; an Animal cage's other food's hungry hours (feed_by)
+		for k in ["hungry_h", "owed_kg", "pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h", "litter_h", "feed_by", "muck", "rope_m"]:   # a trap's rope (R-FISH-TRAP-ROPE); a coop's or cage's hours with no food, the food owed, its animals' taming, its chicks' and young birds' growing, its fertile eggs and its crowded hours; an Animal cage's other food's hungry hours (feed_by)
 			if out["struct"].has(k):
 				hours[k] = out["struct"][k]
 
@@ -4757,6 +4757,9 @@ func _struct_extra(it: Dictionary) -> Dictionary:
 
 	if _rafts.is_raft(it):
 		_rafts.extra_of(it, extra)   # a raft: its sail step and anchor (LOG_RAFT.md)
+
+	if it["struct"].has("rope_m"):
+		extra["rope"] = float(it["struct"]["rope_m"])   # a trap on a rope: how far up its float rides (R-FISH-TRAP-ROPE)
 
 	return extra
 
@@ -8313,7 +8316,7 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 
 		return
 
-	if _peer_pos[peer].distance_to(at) > PLACE_REACH_M:
+	if _peer_pos[peer].distance_to(Interact.place_reach_point(_structure_of_kit(kit_id), at, _peer_pos[peer])) > Interact.place_reach_m(_structure_of_kit(kit_id), PLACE_REACH_M):   # a trap on a rope: from straight over it (R-FISH-TRAP-ROPE)
 		_say(peer, "Too far to place that.")   # every refusal below says why, so the ghost doing nothing is never a mystery (Dave 31 Oct 2026)
 		return
 
@@ -11077,7 +11080,7 @@ func _load_world_items() -> void:
 				if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has("owed_kg"):
 					entry["struct"]["owed_kg"] = float(trap_state["owed_kg"])
 
-				for k in ["pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h", "litter_h", "feed_by", "muck"]:   # a cage's or coop's taming, its brood, fertile eggs and crowded hours; an Animal cage's other food's hungry hours (server_coops.gd)
+				for k in ["pen_tame", "pen_trust", "pen_seen", "brood", "fertile", "crowd_h", "litter_h", "feed_by", "muck", "rope_m"]:   # a trap's rope (R-FISH-TRAP-ROPE); a cage's or coop's taming, its brood, fertile eggs and crowded hours; an Animal cage's other food's hungry hours (server_coops.gd)
 					if typeof(trap_state) == TYPE_DICTIONARY and trap_state.has(k):
 						entry["struct"][k] = trap_state[k]
 
@@ -17417,6 +17420,9 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 
 	if bool(_structures.get(str(def["kind"]), {}).get("fish_trap", false)) or bool(_structures.get(str(def["kind"]), {}).get("sap_tap", false)):
 		entry["struct"]["rolled_s"] = _now_game_s()   # its first hour starts now (_fish_trap_catch_up, _sap_tap_catch_up)
+
+	if bool(_structures.get(str(def["kind"]), {}).get("on_rope", false)) and water_depth_at.is_valid():
+		entry["struct"]["rope_m"] = snappedf(maxf(float(water_depth_at.call(spot)), 0.0), 0.1)   # its rope up to the float on the surface (R-FISH-TRAP-ROPE)
 
 	if attaching:
 		_refresh_pots()   # the fire under it takes the firewood cap now
@@ -23910,33 +23916,36 @@ func warmth_target(peer: int) -> float:
 
 	feels += heat
 
-	var stress: float = maxf(float(cfg.get("comfort_c", 15.0)) - feels, 0.0)
-
-	if on_good_bed(peer):
-		stress *= 1.0 - float(_bed_cfg.get("warmth_bonus", 0.0))
-	elif (_asleep.has(peer) or int(_stance.get(peer, 0)) == 3) and _has_bedroll(peer):
-		stress *= 1.0 - float(_sleep_cfg.get("bedroll", {}).get("warmth_bonus", 0.0))   # rolled up in it: half a bed's warmth
-	stress *= float(rested_tier(peer).get("cold_stress_mult", 1.0))   # Rested: the cold bites a little less
 	var precip: float = maxf(float(weather.get("rain", 0.0)), float(weather.get("snow", 0.0)))
-
 	# Wet from rain or snow (Dave 5 Nov, rain card: "Rain x1.5"; only shelter dries you, slowly under a tree or roof, fast by a fire): the chill follows
 	# how soaked the player is (_update_soak), not only the rain falling this moment. A peer the tick has not seen yet uses the rain falling now.
 	var soak: float = float(_soak[peer]) if _soak.has(peer) else (minf(precip * 2.0, 1.0) if precip > 0.05 and not covered else 0.0)
-
 	var body: Dictionary = _body_cfg()
-
-	if soak > 0.0:
-		# Wet plus wind is what kills (docs/design/body_in_weather_design.md 3): the wind pumps through wet cloth.
-		stress *= 1.0 + (float(cfg.get("rain_mult", 1.5)) - 1.0) * soak + float(body.get("wet_wind_gain", 0.0)) * soak * wind
-
-	_wet_wind[peer] = not body.is_empty() and soak >= float(body.get("wet_wind_say_soak", 0.5)) and wind >= float(body.get("wet_wind_say_wind", 0.3)) and not roofed and not bool(_swimming.get(peer, false))   # under a roof the line would send them where they are
-
 	var insulation: float = clampf(float(insulation_of.call(peer)) if insulation_of.is_valid() else insulation_worn(peer, wind, soak), 0.0, float(cfg.get("max_insulation", 0.85)))
 
 	if not body.is_empty() and insulation_of.is_valid():
 		# Soaked in a gale, clothes of no known fabric keep a tenth of their insulation (Pugh, Four Inns 1964: "nearly nothing"); worn pieces
 		# lose it by their fabric in insulation_worn (soaked wool keeps most).
 		insulation *= 1.0 - float(body.get("wet_strip", 0.9)) * soak * minf(wind / maxf(float(body.get("wet_strip_wind", 0.6)), 0.01), 1.0)
+
+	# Bare skin feels cold sooner (Dave 14 Dec 2026, almost naked in winter at 36 C): the comfort point rises from comfort_c (fully dressed,
+	# max_insulation) to bare_comfort_c (nothing worn).
+	var comfort: float = float(cfg.get("comfort_c", 15.0))
+	var bare_share: float = 1.0 - clampf(insulation / maxf(float(cfg.get("max_insulation", 0.85)), 0.01), 0.0, 1.0)
+	comfort += maxf(float(cfg.get("bare_comfort_c", comfort)) - comfort, 0.0) * bare_share
+	var stress: float = maxf(comfort - feels, 0.0)
+
+	if on_good_bed(peer):
+		stress *= 1.0 - float(_bed_cfg.get("warmth_bonus", 0.0))
+	elif (_asleep.has(peer) or int(_stance.get(peer, 0)) == 3) and _has_bedroll(peer):
+		stress *= 1.0 - float(_sleep_cfg.get("bedroll", {}).get("warmth_bonus", 0.0))   # rolled up in it: half a bed's warmth
+	stress *= float(rested_tier(peer).get("cold_stress_mult", 1.0))   # Rested: the cold bites a little less
+
+	if soak > 0.0:
+		# Wet plus wind is what kills (docs/design/body_in_weather_design.md 3): the wind pumps through wet cloth.
+		stress *= 1.0 + (float(cfg.get("rain_mult", 1.5)) - 1.0) * soak + float(body.get("wet_wind_gain", 0.0)) * soak * wind
+
+	_wet_wind[peer] = not body.is_empty() and soak >= float(body.get("wet_wind_say_soak", 0.5)) and wind >= float(body.get("wet_wind_say_wind", 0.3)) and not roofed and not bool(_swimming.get(peer, false))   # under a roof the line would send them where they are
 
 	if bool(_swimming.get(peer, false)):
 		# In the water the cold follows the WATER's temperature, not the air's (Tyler): a lagged, damped copy of the air at sea level.
