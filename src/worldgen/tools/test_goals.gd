@@ -114,10 +114,11 @@ func _init() -> void:
 	check(done("inspect"), "turning Inspect mode on completes the first goal")
 	done_sent.clear()
 	said.clear()
+	var coins_before_drink: int = items.coins_of(1)
 	items.vitals_of(1)["wet"] = 1000.0
 	near_water[0] = true
 	items.action(1, Net.ACT_DRINK, 0, 0, 0, Vector3.ZERO)
-	check(done("drink") and items.coins_of(1) >= 5, "drinking at the water completes the drink goal and pays 5 copper (%d)" % items.coins_of(1))
+	check(done("drink") and items.coins_of(1) - coins_before_drink == 5, "drinking at the water completes the drink goal and pays 5 copper (%d)" % (items.coins_of(1) - coins_before_drink))
 	check(said.any(func(t): return t.begins_with("Goal done: ")), "the player is told: %s" % str(said.filter(func(t): return t.begins_with("Goal done")).slice(0, 1)))
 	check(said.any(func(t): return t.begins_with("Goal done: Drink") and t.contains("You earn 5 copper.")), "the goal's coins are named in its line, so they are not taken for a find (TEST-009): %s" % str(said.filter(func(t): return t.begins_with("Goal done")).slice(0, 1)))
 	check(done_sent.size() == 1 and done_sent[0] == ["drink", 5], "goal_done goes to the client once, with the copper paid (%s)" % str(done_sent))
