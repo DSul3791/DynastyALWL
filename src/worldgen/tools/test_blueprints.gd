@@ -208,6 +208,8 @@ func _init() -> void:
 	_door_data_checks(live)
 	# QA #121 (Dave 9 Dec 2026, R-BUILD-TIER-MATERIALS): each tier keeps to its own materials; the Rustic (log cabin) pieces take planks and nails, no hardwood boards.
 	check(live.keys().filter(func(k): return str(k).begins_with("log_") and str(live[k].get("name", "")).begins_with("Rustic - ") and JSON.stringify(live[k]["cost"]).contains("hardwood_board")).is_empty(), "no Rustic piece needs hardwood boards")
+	# B4 (coordinator 14 Dec 2026, reading Dave's QA #84 list of 8 Dec, R-BUILD-TIER-MATERIALS): every Refined piece takes Copper nails or better, never another nail key, thatch or twine.
+	check(live.values().filter(func(r): return str(r.get("name", "")).begins_with("Refined - ") and ["\"bronze_nails\"", "\"nails\"", "\"steel_nails\"", "\"thatch\"", "\"twine\""].any(func(k): return JSON.stringify([r["cost"], r.get("per_m", []), r.get("support_per_m", [])]).contains(k))).is_empty(), "every Refined piece (and a Refined bridge by the metre) takes Copper nails or better, and no thatch or twine")
 	check(JSON.stringify(live["log_floor"]["cost"]) == JSON.stringify([["lumber", 12.0], ["copper_nails", 42.0]]), "the Rustic ceiling takes two logs' worth of boards, 12 Planks, and about 42 Copper nails (Dave 9 Dec 2026)")
 	check(live.values().all(func(r): return str(r.get("station", "")) != "workbench"), "no hammer blueprint needs a workbench")
 

@@ -33,6 +33,7 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
   - A world kept from before this starts every piece's clock at the update. HP is shown when the hammer checks a piece; nothing attacks buildings yet.
 - 8 Dec 2026 (QA #84): Rustic and Refined pieces no longer take twine; each twine became 8 Copper nails. Their other materials are unchanged for now (Rustic still logs and bark shingles); the rest of his tier list (planks and boards for Rustic, stone shingles and clay for the tier above) is open.
 - 8 Dec 2026 (QA #84, his full list): Rustic pieces are planks, Hardwood boards and Copper nails (logs split half planks, half boards; bark shingle roofs become boards); Refined pieces planks, boards, Copper nails and Wooden shingles on the roofs; Sturdy roofs add Copper nails and Clay to their Stone shingles; Superior roofs are Hardwood boards, Carved stone shingles, Wooden pins and Steel nails (the "better" planks and shingles). Walls, doorways and gables keep R-BUILD-WALL-COSTS; doors, Engineered and Fortified unchanged ("not sure for fortified").
+- 14 Dec 2026 (coordinator's reading, open to Dave's change): every Refined piece takes Copper nails or better, as his 8 Dec list says. The walls, doorways and gables (48 bronze since 5 Dec) and the bridges (iron nails) follow it. The Refined chicken coop takes 2 Hardwood boards instead of thatch.
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.

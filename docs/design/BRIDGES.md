@@ -16,7 +16,7 @@ The plan's six tiers were renamed by the 10 Nov 2026 ladder. The thread's mappin
 |---|---|---|---|---|---|---|---|
 | Crude | 1 Basic (log and rope) | 1 log + 3 sticks + 4 twine | none | 5 m | 5 m only | 300 kg | washes out when the deck is wet or flow over 2 m/s |
 | Rustic | 4 Log | 2 logs + 4 wooden pins | log crib every 6 m: 6 logs per m of height | 6 m | 5, 10, 20 | 1,500 kg | holds to 0.5 m over the deck and 3 m/s |
-| Refined | 3 Fine wood (2 Plank folds in) | 2 lumber + 6 nails | lumber trestle every 5 m: 4 lumber + 12 nails per m of height | 5 m | 5, 10, 20 | 800 kg | washes out (deck wet or flow over 2.5 m/s) |
+| Refined | 3 Fine wood (2 Plank folds in) | 2 lumber + 6 Copper nails or better | lumber trestle every 5 m: 4 lumber + 12 Copper nails or better per m of height | 5 m | 5, 10, 20 | 800 kg | washes out (deck wet or flow over 2.5 m/s) |
 | Sturdy | 6 Mason | 3 cut stone blocks + 1 mortar | mason pier every 10 m: 6 cut blocks + 4 mortar per m of height | 10 m | 5, 10, 20 | 6,000 kg | holds to 1.5 m over the deck and 5 m/s |
 
 The plan's Cobblestone row and Superior, Engineered and Fortified bridges wait until Dave asks for them.
