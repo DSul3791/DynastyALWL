@@ -18,7 +18,7 @@ Date: 14 Dec 2026. Thread "Add sloped gable wall pieces".
 | D8 | Windows exist as 2x2 and 2x4. | "window frames can go in 2x2 and 2x4 format" |
 | D9 | Every other building piece is reviewed and adjusted to the new wall sizes. | "all other building pieces must be reviewed and adjusted for the new wall sizes." |
 
-Names stay "Roof 65" and "Gable 65" (R-BUILD-ROOF-65 keeps the name; the slope changes from 25 deg to 26.6 deg from flat).
+Names stay "Roof 65" and "Gable 65" by Dave's rule (R-BUILD-ROOF-65 keeps the names). The slope changes from 25 deg to 26.6 deg from flat, which is 63.4 deg from upright, not 65. The name is a label, not a measurement.
 
 ## 2. Sizes now and after
 
@@ -112,7 +112,11 @@ By wall area. Today's wall cost is the base.
 | Pillar | today's x 1.67 |
 | Stairs | today's x 1.67 |
 
-Walls built from a kit recipe (for example Rustic wall from the log wall kit) keep the recipe; the kit amount changes by the same factor.
+Walls built from a kit recipe (for example Rustic wall from the log wall kit) keep the recipe; the kit amount changes by the same factor. Hob's buy and sell prices for kits change by the same factor.
+
+Refund on take-down. Now the server gives back the blueprint's CURRENT cost (`server_items.gd` `_refund_blueprint`, `row["cost"]`), not what the player paid. After the update an old wall (paid 1x) would give back 1.67x. That is a free-material exploit. Fix in PR 2: each piece keeps the cost that was paid (`struct["paid"]`) when it is placed; take-down gives back that. The load step (section 7) writes the old 1x cost into every old wall, doorway, window, pillar and stair. A piece with no `paid` record gives back the old cost.
+
+Building wear and HP (R-BUILD-TIER-WEAR). HP now is per tier, the same for every piece (`data/items/building_wear.json` ladder). Plan: a piece's HP is the tier HP x its area share of a 2x4 wall (2x4 = 1, 2x2 = 0.5, 2x1 = 0.25; gables 0.25 and 0.125). Old walls keep their wear percent through the update.
 
 ## 7. Saved worlds (live world and test worlds)
 
@@ -126,7 +130,9 @@ At the first load after the update, the world is changed once (a flag in the sav
 6. Old stairs stay where they are at their old size, so they no longer reach the next floor. The player replaces them. (Other choice: the load step swaps each old stair for the new one at the same base.)
 7. Walls stacked to fill a gable end (Dave's present way) grow too, so they push through the roof. The player replaces them with gables and 2x2 or 2x1 walls.
 
-Players and pieces inside a house at load stay on their floor; the floor moves with them.
+8. Offline players: a saved player position on an upper floor moves up by the same rule (1.6 m for each old wall under the spot). Otherwise they log in inside a floor. The safe-resume rule (a spot that is built over sends the player to a rest point) is the backup.
+9. Dropped items, carts, pets, and animals in coops or cages on upper floors move by the same rule.
+10. Saved building plans (the hammer's "Save building plan", kept on each player's own computer in `user://building_plans.json`): each plan gets a version number. A plan without it is converted once when the game reads it: each piece moves up 1.6 m for each old wall under it in the plan. Old stair pieces in a plan stay old stairs (see question 1).
 
 ## 8. Pull requests, in order
 
@@ -144,7 +150,30 @@ New items, blueprints and structure states (reserved in NUMBER_RESERVATIONS.md w
 - PR 2: 7 (Window 2x2, 7 tiers).
 Existing walls, doorways, windows, pillars and stairs keep their numbers and ids.
 
-## 10. Risks and points to check
+## 10. Rules for mixed heights
+
+1. Ceiling: a ceiling snaps to the top of any wall (2x4, 2x2 or 2x1), as now. A short storey is allowed. Over walls of different heights the player picks the height with the cursor (as now between storeys). The lower walls then have a gap above them; the player fills it with 2x2 or 2x1 walls.
+2. Roof: a roof panel rests on any wall top, as now.
+3. Gable with no roof (for example the end of a lean-to): allowed on the top of any wall. It rises toward the player's left; R turns it half round. It does not need a roof.
+4. Closed room for a good bed (`_bed_room_closed`, counts wall pieces near the bed): only 2x4 walls, doorways and windows count, so low 2x1 walls do not make a closed room.
+5. Stairs: a 4.0 m stair is 4 m long, two 2 m cells. PR 2 checks that the ceiling leaves a 1 x 4 m opening for it and that the stair snaps to the foundation and ceiling grid.
+
+## 11. Checked: no change needed
+
+1. Build height: no height limit in metres or storeys was found (`data/limits.json`, `placement_rules.gd`, `server_items.gd`). Nothing to scale.
+2. Animals and NPCs: they read walls as 2D blocks on the ground (`blocks_walk`, footprint). No code reads wall height for sight or sound. No change.
+3. Warmth and shelter: cover is "roof straight above" (`src/shared/cover.gd`). No code uses room volume, so a 4 m room is as warm as a 2.4 m room.
+
+## 12. Documents and data to update (in the PR that makes each change)
+
+1. `docs/RULINGS.md`: new line for the wall sizes and gables (D1-D9); note on R-BUILD-ROOF-65 (26.6 deg from flat). Then `check_rulings.py` and `check_dave_rules.py`.
+2. Construction design text, controls text and the in-game wiki pages for walls, gables and roofs.
+3. Icons for 21 new pieces (`tools/paint_look_icons.py`, `tools/paint_structure_icons.py`).
+4. Hob prices and kit amounts (section 6).
+5. `docs/mirror/tech/NUMBER_RESERVATIONS.md`.
+6. Test counts: `test_blueprints`, `test_hammer_list`, `test_wood_phase4`, `test_roof_panels`, `test_shelter_walk`, `test_doors`, `test_placement_on_floors`, `test_build_holds`.
+
+## 13. Risks and points to check
 
 1. Draw cost: a Wall 2x4 drawn as two 2x2 models doubles the triangles of each wall. The GTX 1050 tester must still run Low. Lane A measures a 20-wall house before merge.
 2. A 4.0 m room is tall. Torches, lanterns and fires light a bigger space, so rooms may look darker. Check in Lane A pictures.
@@ -156,9 +185,9 @@ Existing walls, doorways, windows, pillars and stairs keep their numbers and ids
 8. Ladders: the ladder look is a fixed length now. It must reach a 4.0 m floor, or a ladder piece stacks.
 9. Builders who stacked walls to close a gable end (as in Dave's pictures) must rebuild that end after the update.
 
-## 11. Questions for Dave
+## 14. Questions for Dave (with our pick)
 
-1. Section 7.6: old stairs. Leave them for the player to replace (plan), or swap them automatically?
-2. Section 2: Window 2x2 opening from 0.6 m to 1.6 m. Is that right?
-3. Names in the hammer list: "Rustic - Wall 2x4", "Rustic - Wall 2x2", "Rustic - Wall 2x1", "Rustic - Window 2x4", "Rustic - Window 2x2", "Rustic - Doorway". Is that right?
-4. Pillars: only 4.0 m, or also 2.0 m pillars?
+1. Old stairs in saved worlds: leave them for the player to replace, or swap them automatically at load? Pick: swap automatically. Players then never find a stair that does not reach.
+2. Window 2x2: opening from 0.6 m to 1.6 m above its base. Is that right? Pick: yes. On a foundation it is a low window; stacked on a 2x2 wall it is a high window (2.6 m to 3.6 m).
+3. Names in the hammer list: "Rustic - Wall 2x4", "Rustic - Wall 2x2", "Rustic - Wall 2x1", "Rustic - Window 2x4", "Rustic - Window 2x2", "Rustic - Doorway". Pick: yes, these names.
+4. Pillars: only 4.0 m, or also 2.0 m? Pick: only 4.0 m for now. A short pillar can come later if a build needs it.
