@@ -6508,6 +6508,7 @@ func _hoe_smooth(peer: int, inv, at: Vector3, held_slot: int) -> void:
 	if hoe < 0:
 		return
 
+	var untilled: int = _level_untill(peer, at)
 	var feet: Vector3 = _peer_pos[peer]
 	var near: Array = edits_near.call(at, DIG_REACH_M + 1.5) if edits_near.is_valid() else []   # one scan of the edit log: the feet are within DIG_REACH_M of the point
 	var target: float = _level_target(peer, feet, near)
@@ -6543,6 +6544,12 @@ func _hoe_smooth(peer: int, inv, at: Vector3, held_slot: int) -> void:
 	if worked < 0:
 		return   # the ground there is not loaded
 
+	if worked == 0 and untilled > 0:
+		_say(peer, "The tilled soil here is normal soil again.")
+		_wear_slot(peer, inv, hoe, "dig")
+		_dirty = true
+		return
+
 	if worked == 0:
 		if _level_unpaid:
 			_say(peer, "Not enough soil to raise the low ground: dig some, or carry it or leave it nearby.")
@@ -6561,6 +6568,28 @@ func _hoe_smooth(peer: int, inv, at: Vector3, held_slot: int) -> void:
 	_wear_slot(peer, inv, hoe, "dig")
 	_remove_paths_near(at, SMOOTH_REACH_M + 1.0)
 	_dirty = true
+
+
+# Dave 14 Dec 2026 (R-FARM-TILLED-STAYS): tilled soil stays tilled and fertile until a levelling hoe is used on it, which turns it back into normal
+# soil. A Level stroke takes up every tilled bed, and every 10 m tilled block, with a square metre within SMOOTH_REACH_M of the point, with the crops
+# on them; only beds the player may take down (their own or their clan's), so nobody levels another player's garden. -> how many went.
+func _level_untill(peer: int, at: Vector3) -> int:
+	var gone: int = 0
+	var reach: float = SMOOTH_REACH_M + float(FarmRules.BLOCK_SIDE) * 0.75   # a block's middle can be 7.1 m from its corner square
+
+	for id in _ids_near(at, reach):
+		var it: Dictionary = _items.get(id, {})
+
+		if not it.has("struct") or not str(it["struct"].get("kind", "")) in ["tilled_bed", "tilled_block"] or not _may_take_down(peer, it):
+			continue
+
+		if not _bed_cells(it).any(func(cell): return Vector2(cell.x - at.x, cell.z - at.z).length() <= SMOOTH_REACH_M):
+			continue
+
+		_remove_struct(int(id), it, _structures.get(str(it["struct"]["kind"]), {}))
+		gone += 1
+
+	return gone
 
 
 # What a Level cut gives: the ground's own main dig material there when it is a fill material (sand on sand, gravel, clay), else Soil (QA #89,
@@ -28657,7 +28686,7 @@ func _beds_by_trench(spot: Vector3, plots: Array, kind: String = TRENCH_KIND) ->
 # edge blends back to the land no steeper than GARDEN_BLEND_GRADE and within GARDEN_BLEND_M; trees, large rocks, buildings (and ground within
 # GARDEN_BUILD_CLEAR_M of one) refuse the whole thing, red, before anything changes. Small loose rocks in it are picked up. No soil is used. The work then runs
 # as one job on the slow tick (GARDEN_EDITS_A_STEP ground edits, then GARDEN_TILLS_A_STEP beds, every HOE_COOLDOWN_MS, times the hoe's till_speed) and finishes whatever the player
-# holds. A garden opens the next Garden Grid GARDEN_COOLDOWN_MS later (the client's red countdown); the soil patch, and a garden no bigger than it, has no wait. PROVISIONAL values TG-1..TG-6.
+# holds. A garden opens the next Garden Grid GARDEN_COOLDOWN_MS later (the client's red countdown); the soil patch has no wait. PROVISIONAL values TG-1..TG-6.
 const GARDEN_BLEND_M := 20.0           # Dave: the blend reaches the existing ground within 20 m of the garden's edge
 const GARDEN_BLEND_GRADE := 0.5        # TG-1: at most this rise a metre (27 degrees; Dave allows up to 45): with 1.2 m spheres a steeper blend has each cut or fill undo its neighbour's
 const GARDEN_BUILD_CLEAR_M := 2.0      # Dave: no ground changed under a building or within 2 m of any building piece
@@ -28707,7 +28736,7 @@ func till_garden(peer: int, inv, at: Vector3, held_slot: int, yaw_deg: int, size
 		_hoe_verdict(peer, Net.ACT_TILL_GARDEN, size % 10000000, at, 1 if why == "" else 0, "" if why == "-" else why)
 		return false
 
-	if int(plan["mode"]) == TILL_GARDEN and int(plan["w"]) * int(plan["d"]) > SOIL_PATCH_BEDS * SOIL_PATCH_BEDS:   # QA #142: a garden no bigger than the soil patch has no wait either
+	if int(plan["mode"]) == TILL_GARDEN:   # Dave 14 Dec 2026 (QA #142): every garden, however small, starts the timer, so players do not overload the server
 		_garden_ready_ms[peer] = now + GARDEN_COOLDOWN_MS
 
 	plan["give_up_ms"] = Time.get_ticks_msec() + GARDEN_GIVE_UP_MS

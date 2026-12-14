@@ -3806,7 +3806,7 @@ func _verdict_for(request: Dictionary) -> Dictionary:
 func _on_hoe_verdict(kind: int, code: int, at: Vector3, state: int, why: String, cells: PackedByteArray) -> void:
 	_verdict = {"kind": kind, "code": code, "at": at, "state": state, "why": why, "cells": cells}
 
-	if state == 2 and kind == Net.ACT_TILL_GARDEN and floori(float(code) / 10000.0) == 0 and FarmRules.side_of(floori(float(code % 10000) / 100.0)) * FarmRules.side_of(code % 100) > 4:   # QA #142: no wait after a garden no bigger than the 2 m soil patch (server SOIL_PATCH_BEDS)
+	if state == 2 and kind == Net.ACT_TILL_GARDEN and floori(float(code) / 10000.0) == 0:
 		_garden_ready_msec = Time.get_ticks_msec() + GARDEN_COUNTDOWN_MS   # the garden is taken on: the grid gives way to the countdown
 
 
