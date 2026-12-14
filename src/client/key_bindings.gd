@@ -36,7 +36,9 @@ const ACTIONS := [
 	["turn_piece", "Building: turn the piece you are placing", "Actions", CONTEXT_WORLD, KEY_R, false, false, false],
 	["delete_plan", "Hammer build screen: remove the saved plan under the mouse", "Actions", CONTEXT_WORLD, KEY_DELETE, false, false, false],
 	["auto_pickup", "Auto pickup on / off", "Actions", CONTEXT_WORLD, KEY_P, false, false, false],
-	["inspect", "Inspection mode on / off", "Actions", CONTEXT_WORLD, KEY_SLASH, false, false, false],
+	# Dave 13 Dec 2026 (QA #138, R-HUD-RETICLE-KEY): "/ for reticle and ? for inspect since a question mark is for question".
+	["inspect", "Inspection mode on / off (the ? key)", "Actions", CONTEXT_WORLD, KEY_SLASH, false, true, false],
+	["reticle", "Aim + at the middle of the screen on / off", "Actions", CONTEXT_WORLD, KEY_SLASH, false, false, false],
 	["block", "Shield in the left hand: hold to raise it (with a sword, right click also raises it)", "Actions", CONTEXT_WORLD, KEY_B, false, false, true],
 	# The hoe's garden grid (Dave 14 Nov 2026: "you can size it using the arrow keys plus the alt button"): the group always needs Alt (GARDEN_GROUP, _garden_alt).
 	["garden_wider", "Hoe grid: wider", GARDEN_GROUP, CONTEXT_WORLD, KEY_RIGHT, false, false, false],
@@ -275,6 +277,25 @@ static func key_label(bind: Dictionary, id: String = "") -> String:
 
 static func label(id: String) -> String:
 	return key_label(binding(id), id)
+
+
+# A key as the player sees it on the keyboard: "/" rather than Slash for a printable key, the binding's label (E, Ctrl+Shift+G) otherwise.
+# The slash key carries ? with Shift: plain / is "/ (the key with ? on it)", Shift+/ is "? (Shift+/)".
+static func shown_key(id: String) -> String:
+	var bind: Dictionary = binding(id)
+	var key: int = int(bind.get("key", KEY_NONE))
+
+	if key > 32 and key < 127 and not (key >= KEY_A and key <= KEY_Z) and not (key >= KEY_0 and key <= KEY_9):
+		var ctrl: bool = bool(bind.get("ctrl", false))
+		var shift: bool = bool(bind.get("shift", false))
+		var shown: String = ("Ctrl+" if ctrl else "") + ("Shift+" if shift else "") + String.chr(key)
+
+		if key == KEY_SLASH and not ctrl:
+			return "? (Shift+/)" if shift else "/ (the key with ? on it)"
+
+		return shown
+
+	return label(id)
 
 
 static func _garden_alt(id: String) -> bool:

@@ -1,6 +1,6 @@
 extends RefCounted
 
-# What this character knows when inspecting things (the / key). A placeholder
+# What this character knows when inspecting things (the ? key, Shift+/). A placeholder
 # until the skills and attributes system exists: the stats below stand in for
 # the character sheet, and the notebook is saved as a small file per character.
 #

@@ -88,7 +88,7 @@ func _init() -> void:
 	items.admin_mode_on = func(_p): return false
 	check(lists_sent.size() == 1 and (lists_sent[0] as Array).size() == items._goals_data().size(), "the join sends the whole goal list once (%d lists)" % lists_sent.size())
 	var rows: Array = items.goals_rows(1)
-	check(rows.size() >= 10 and rows[0][0] == "drink" and rows[0][3] == 5 and rows[0][7] == false and rows.all(func(r): return r.size() == 10 and r[7] == false), "goals_rows lists every goal in the authored order, drink first paying 5 copper (start stage), none done (%d goals)" % rows.size())
+	check(rows.size() >= 10 and rows[0][0] == "inspect" and rows[1][0] == "drink" and rows[1][3] == 5 and rows[0][7] == false and rows.all(func(r): return r.size() == 10 and r[7] == false), "goals_rows lists every goal in the authored order, Inspect mode first, then drink paying 5 copper (start stage), none done (%d goals)" % rows.size())
 	var stages: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/goal_rewards.json")) as Dictionary).get("stages", {})
 	var goal_list: Array = items._goals_data()
 	var pays_stage: bool = rows.size() == goal_list.size()
@@ -108,20 +108,25 @@ func _init() -> void:
 	check(amounts.get("fibre") == [12, 0] and amounts.get("twine") == [2, 0] and amounts.get("path") == [15, 0] and amounts.get("axe") == [1, 0], "a row carries its amount and count so far: fiber 0 of 12, twine 0 of 2, path 0 of 15, the axe 0 of 1 (%s)" % str([amounts.get("fibre"), amounts.get("twine"), amounts.get("axe")]))
 	check(amounts.get("night_walk") == [100, 0], "the night walk counts whole metres, 100 (%s)" % str(amounts.get("night_walk")))
 
-	# Drink: needs the water and a drop in thirst room.
+	# Inspect mode (Dave 14 Dec 2026, R-GOALS-ORDER): the first goal; the client sends ACT_INSPECT when the player turns it on (the ? key).
+	check(items._goals_data()[0]["id"] == "inspect", "Inspect mode is the very first goal (%s)" % str(items._goals_data()[0]["id"]))
+	items.action(1, Net.ACT_INSPECT, 0, 0, 0, Vector3.ZERO)
+	check(done("inspect") and done_sent == [["inspect", 5]], "turning Inspect mode on completes the first goal and announces it once (%s)" % str(done_sent))
+	said.clear()
+	var coins_before_drink: int = items.coins_of(1)
 	items.vitals_of(1)["wet"] = 1000.0
 	near_water[0] = true
 	items.action(1, Net.ACT_DRINK, 0, 0, 0, Vector3.ZERO)
-	check(done("drink") and items.coins_of(1) >= 5, "drinking at the water completes the first goal and pays 5 copper (%d)" % items.coins_of(1))
+	check(done("drink") and items.coins_of(1) - coins_before_drink == 5, "drinking at the water completes the drink goal and pays 5 copper (%d)" % (items.coins_of(1) - coins_before_drink))
 	check(said.any(func(t): return t.begins_with("Goal done: ")), "the player is told: %s" % str(said.filter(func(t): return t.begins_with("Goal done")).slice(0, 1)))
 	check(said.any(func(t): return t.begins_with("Goal done: Drink") and t.contains("You earn 5 copper.")), "the goal's coins are named in its line, so they are not taken for a find (TEST-009): %s" % str(said.filter(func(t): return t.begins_with("Goal done")).slice(0, 1)))
-	check(done_sent.size() == 1 and done_sent[0] == ["drink", 5], "goal_done goes to the client once, with the copper paid (%s)" % str(done_sent))
+	check(done_sent.size() == 2 and done_sent[1] == ["drink", 5], "goal_done goes to the client once, with the copper paid (%s)" % str(done_sent))
 	check(items._save_in <= 0.0, "a completion saves on the next tick (GA-55)")
 	var coins_drunk: int = items.coins_of(1)
 	items.action(1, Net.ACT_DRINK, 0, 0, 0, Vector3.ZERO)
 	items._goal_event(1, "drink")
 	items._goals_check(1)
-	check(items.coins_of(1) == coins_drunk and done_sent.size() == 1, "drinking again and a repeated check pay nothing and send nothing (%d copper, %d sent)" % [items.coins_of(1), done_sent.size()])
+	check(items.coins_of(1) == coins_drunk and done_sent.size() == 2, "drinking again and a repeated check pay nothing and send nothing (%d copper, %d sent)" % [items.coins_of(1), done_sent.size()])
 	# A sale and a filled order (server_trade.gd) are goal events too: their goals pay their own copper on top of the trade, once (the trade tests opt out of goals).
 	items._goal_event(1, "sold")
 	items._goal_event(1, "wanted_order")
@@ -425,6 +430,7 @@ func _init() -> void:
 	hinter.report_position(1, Vector3(151.0, 10.0, 0.0))
 	check(hinter._hint_trigger_true(1, hinter._goal_state_of(1), "walked_far"), "151 m from the start brings the map hint's trigger")
 	hinter.report_position(1, Vector3(6.0, 10.0, 0.0))
+	hinter.action(1, Net.ACT_INSPECT, 0, 0, 0, Vector3.ZERO)   # the Inspect goal done, so the fibre goal is on the Goals box (a goal's hint waits for that)
 	hinter.action(1, Net.ACT_ADMIN_GIVE, hinter.table.number_of("stick"), 0, 9, Vector3.ZERO)
 
 	for n in range(4):
@@ -434,7 +440,7 @@ func _init() -> void:
 	var seen: Dictionary = hinter._goal_state_of(1)["hints_seen"]
 	check(seen.has("move") and seen.has("bars") and seen.has("fibre"), "the said hints are saved with the character (%s)" % str(seen.keys()))
 	# A goal's hint waits until its goal is on the Goals box (Dave 1 Dec 2026: the lean-to's "Click to build it" with only drink and fire listed).
-	var turn_state: Dictionary = {"goals_done": {"fibre": true, "clothing": true, "twine": true, "torch_night": true, "axe": true, "hammer": true, "knife": true, "stone_tools": true, "hoe": true, "fell": true, "rock_hammer": true, "rock_pick": true}, "hints_seen": {}}
+	var turn_state: Dictionary = {"goals_done": {"inspect": true, "fibre": true, "clothing": true, "twine": true, "torch_night": true, "axe": true, "hammer": true, "knife": true, "stone_tools": true, "hoe": true, "fell": true, "rock_hammer": true, "rock_pick": true}, "hints_seen": {}}
 	check(hinter._goal_on_box(turn_state, "drink") and hinter._goal_on_box(turn_state, "fire"), "drink and fire are on the box")
 	check(not hinter._goal_on_box(turn_state, "shelter") and not hinter._goal_on_box(turn_state, "workbench"), "the lean-to is not: its hints wait")
 	check(not hinter._hint_trigger_true(1, turn_state, "leanto_made"), "the lean-to placing hint also waits for the lean-to hint before it")
@@ -603,20 +609,20 @@ func _init() -> void:
 	lists_sent.clear()
 	w.peer_connected_hello(1, "water0000001")
 	w.report_position(1, Vector3(1000.0, 10.0, 0.0))
-	var drink_how: String = str((lists_sent.back() as Array)[0][2]) if not lists_sent.is_empty() else ""
+	var drink_how: String = str((lists_sent.back() as Array)[1][2]) if not lists_sent.is_empty() else ""
 	check(lists_sent.size() == 2 and drink_how.ends_with("The nearest fresh water is about 400 m north."), "the first position sends the drink hint with the way to water (%s)" % drink_how)
 	w.report_position(1, Vector3(1010.0, 10.0, 0.0))
 	check(lists_sent.size() == 2, "a few steps send nothing new")
 	w.report_position(1, Vector3(1000.0 - 300.0, 10.0, -400.0 + 300.0))
-	drink_how = str((lists_sent.back() as Array)[0][2])
+	drink_how = str((lists_sent.back() as Array)[1][2])
 	check(lists_sent.size() == 3 and drink_how.ends_with("about 420 m north-east."), "after a walk the hint is worked out again (%s)" % drink_how)
 	lake[0] = Vector3(9000.0, 10.0, 9000.0)
 	w.report_position(1, Vector3(0.0, 10.0, 0.0))
-	check(str((lists_sent.back() as Array)[0][2]).contains("No fresh water within"), "no water in reach says so")
+	check(str((lists_sent.back() as Array)[1][2]).contains("No fresh water within"), "no water in reach says so")
 	w._goal_state_of(1)["goals_done"]["drink"] = true
 	var lists_before: int = lists_sent.size()
 	w.report_position(1, Vector3(600.0, 10.0, 600.0))
-	check(lists_sent.size() == lists_before and str(w.goals_rows(1)[0][2]) == str(w._goals_data()[0]["hint"]), "once drunk the hint is the plain one and is not sent again")
+	check(lists_sent.size() == lists_before and str(w.goals_rows(1)[1][2]) == str(w._goals_data()[1]["hint"]), "once drunk the hint is the plain one and is not sent again")
 
 	# The search itself on a small made-up tile (8 m samples): a one-sample-wide river 100 m away is found; marsh, sea and a seasonal pond
 	# nearer are not drinking water for the hint; nothing in reach is INF; a tile with no water map is INF.

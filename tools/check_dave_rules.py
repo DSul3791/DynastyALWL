@@ -69,6 +69,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-FOOD-FIRE-OR-POT": ["test_apples_edible"],
     "R-HUD-INSPECT-PLUS": ["test_inspect_reticle"],
     "R-HUD-ANGLE-INSPECT": ["test_inspect_reticle"],
+    "R-HUD-RETICLE-KEY": ["test_inspect_reticle", "test_welcome_card"],
     "R-HUD-INSPECT-HARVEST": ["test_season_fruit"],
     "R-FLORA-FRUIT-IN-SEASON": ["test_season_fruit"],
     "R-PLAYER-SWIM-REST": ["test_swim", "test_skills"],
@@ -666,14 +667,19 @@ def drink_fresh():
 
 
 def goals_order():
-    """R-GOALS-ORDER: the goals teach Dave's path in order: fibre clothes first (R-GOALS-CLOTHING-FIRST), a torch very early, the wooden tools before the stone ones, tools and their use on rock, food and traps, the lean-to, the camp's kiln,
-    smelter, smithy and kiln charcoal, then copper, boards and a chest, the copper set, then tin and bronze."""
-    order = [g["id"] for f in ("starter_goals.json", "camp_goals.json") for g in data("data/items/" + f)["goals"]]
-    path = ["clothing", "torch_night", "hoe", "stone_tools", "fell", "rock_hammer", "rock_pick", "workbench", "snare", "stick_trap", "hunt", "fish_trap", "shelter", "kiln", "smelter",
+    """R-GOALS-ORDER: the goals teach Dave's path in order: Inspect mode the very first goal (14 Dec 2026), fibre clothes first made (R-GOALS-CLOTHING-FIRST), a torch very early,
+    the wooden tools before the stone ones, tools and their use on rock, food, the lean-to and bed before the traps (14 Dec 2026), the camp's kiln, smelter, smithy and kiln
+    charcoal, then copper, boards and a chest, the copper set, then tin and bronze."""
+    goals = [g for f in ("starter_goals.json", "camp_goals.json") for g in data("data/items/" + f)["goals"]]
+    order = [g["id"] for g in goals]
+    path = ["clothing", "torch_night", "hoe", "stone_tools", "fell", "rock_hammer", "rock_pick", "workbench", "shelter", "bed", "snare", "stick_trap", "hunt", "fish_trap", "kiln", "smelter",
             "smithy", "kiln_charcoal", "copper_ore", "copper_tool", "hardwood_boards", "small_chest", "copper_tools", "tin_ore", "bronze_ingot", "bronze_tools"]
     at = [order.index(i) if i in order else -1 for i in path]
-    ok = -1 not in at and at[:12] == sorted(at[:12]) and max(at[:12]) < at[12] < at[13] and at[13:] == sorted(at[13:]) and at[1] < 5
-    check("R-GOALS-ORDER", ok, f"the goal list follows the clothes, tools, food, lean-to, kiln, copper, tin path ({dict(zip(path, at))})")
+    ok = -1 not in at and at[:14] == sorted(at[:14]) and max(at[:14]) < at[14] and at[14:] == sorted(at[14:]) and at[1] < 6
+    check("R-GOALS-ORDER", ok, f"the goal list follows the clothes, tools, food, lean-to and bed, traps, kiln, copper, tin path ({dict(zip(path, at))})")
+    first = goals[0] if goals else {}
+    check("R-GOALS-ORDER", first.get("id") == "inspect" and first.get("check", {}).get("event") == "inspect_on" and "?" in first.get("hint", ""),
+          f"the very first goal is the Inspect mode goal, done by turning it on with ? (first goal {first.get('id')})")
     tools = data("data/items/boulders.json")["tools"]
     tiers = ["stone", "copper", "bronze", "iron", "steel"]
     check("R-GOALS-ORDER", all(tools["pick"][t] > tools["hammer"][t] > tools["axe"][t] > 0 for t in tiers),
