@@ -6508,13 +6508,17 @@ func _hoe_smooth(peer: int, inv, at: Vector3, held_slot: int) -> void:
 	if hoe < 0:
 		return
 
-	var untilled: int = _level_untill(peer, at)
 	var feet: Vector3 = _peer_pos[peer]
 	var near: Array = edits_near.call(at, DIG_REACH_M + 1.5) if edits_near.is_valid() else []   # one scan of the edit log: the feet are within DIG_REACH_M of the point
 	var target: float = _level_target(peer, feet, near)
 
 	if is_nan(target):
 		return
+
+	var untilled: int = 0 if _garden_jobs.has(peer) else _level_untill(peer, at)   # not while this player's own garden is being made
+
+	if untilled > 0:
+		_say(peer, "The tilled soil here is normal soil again%s." % ("; what grew on it is gone" if bool(_untill_crops[0]) else ""))
 
 	var edits: Array = near.filter(func(op): return Vector2(op[1].x - at.x, op[1].z - at.z).length() < SMOOTH_REACH_M + float(op[2]))   # the edits over the circle, for the spot loops
 	var spots: Array = []
@@ -6545,7 +6549,6 @@ func _hoe_smooth(peer: int, inv, at: Vector3, held_slot: int) -> void:
 		return   # the ground there is not loaded
 
 	if worked == 0 and untilled > 0:
-		_say(peer, "The tilled soil here is normal soil again.")
 		_wear_slot(peer, inv, hoe, "dig")
 		_dirty = true
 		return
@@ -6573,8 +6576,12 @@ func _hoe_smooth(peer: int, inv, at: Vector3, held_slot: int) -> void:
 # Dave 14 Dec 2026 (R-FARM-TILLED-STAYS): tilled soil stays tilled and fertile until a levelling hoe is used on it, which turns it back into normal
 # soil. A Level stroke takes up every tilled bed, and every 10 m tilled block, with a square metre within SMOOTH_REACH_M of the point, with the crops
 # on them; only beds the player may take down (their own or their clan's), so nobody levels another player's garden. -> how many went.
+var _untill_crops: Array = [false]   # the last _level_untill took up a bed with a crop on it
+
+
 func _level_untill(peer: int, at: Vector3) -> int:
 	var gone: int = 0
+	_untill_crops[0] = false
 	var reach: float = SMOOTH_REACH_M + float(FarmRules.BLOCK_SIDE) * 0.75   # a block's middle can be 7.1 m from its corner square
 
 	for id in _ids_near(at, reach):
@@ -6585,6 +6592,9 @@ func _level_untill(peer: int, at: Vector3) -> int:
 
 		if not _bed_cells(it).any(func(cell): return Vector2(cell.x - at.x, cell.z - at.z).length() <= SMOOTH_REACH_M):
 			continue
+
+		if _bed_cells(it).any(func(cell): return _crops.has(_bed_key(cell))):
+			_untill_crops[0] = true
 
 		_remove_struct(int(id), it, _structures.get(str(it["struct"]["kind"]), {}))
 		gone += 1

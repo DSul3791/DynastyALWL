@@ -641,7 +641,17 @@ static var _tilled_normal: ImageTexture
 # The soil's height at a pixel, 0 to 1: furrow ridges plus clods (the same for the colour and the normal map).
 static func _tilled_height(x: float, y: float, noise: FastNoiseLite, clods: FastNoiseLite) -> float:
 	var ridge: float = 0.5 + 0.5 * sin(y / float(TILLED_PX) * TAU * float(TILLED_FURROWS))
-	return clampf(0.6 * ridge + 0.25 * (noise.get_noise_2d(x, y) * 0.5 + 0.5) + 0.15 * maxf(clods.get_noise_2d(x, y), 0.0) * 2.0, 0.0, 1.0)
+	return clampf(0.6 * ridge + 0.25 * (_wrapped(noise, x, y) * 0.5 + 0.5) + 0.15 * maxf(_wrapped(clods, x, y), 0.0) * 2.0, 0.0, 1.0)
+
+
+# Noise that repeats every TILLED_PX both ways (four reads cross-faded), so beds and the metres of a block join with no seam.
+static func _wrapped(noise: FastNoiseLite, x: float, y: float) -> float:
+	var p: float = float(TILLED_PX)
+	var u: float = fposmod(x, p) / p
+	var v: float = fposmod(y, p) / p
+	var x0: float = fposmod(x, p)
+	var y0: float = fposmod(y, p)
+	return lerpf(lerpf(noise.get_noise_2d(x0, y0), noise.get_noise_2d(x0 - p, y0), u), lerpf(noise.get_noise_2d(x0, y0 - p), noise.get_noise_2d(x0 - p, y0 - p), u), v)
 
 
 static func _tilled_pixels(normal_map: bool) -> Image:
