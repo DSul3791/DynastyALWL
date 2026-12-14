@@ -28238,7 +28238,7 @@ func _reach_point(it: Dictionary, from: Vector3) -> Vector3:
 		return PlacementRules.roof_panel_closest(_structures[str(it["struct"]["kind"])], it["pos"], float(it["struct"]["yaw"]), from + Vector3(0.0, Interact.EYE_UP_M, 0.0))
 
 	if it.has("struct") and bool(_structures.get(str(it["struct"]["kind"]), {}).get("fish_trap", false)):
-		return Interact.trap_reach_point(it["pos"], from)   # worked by its rope from a boat over it (TODO F1)
+		return Interact.trap_reach_point(it["pos"], from, Interact.rope_of(_structures[str(it["struct"]["kind"])]))   # worked by its rope from a boat over it (TODO F1); a trap on a rope at any depth
 
 	return it["pos"]
 

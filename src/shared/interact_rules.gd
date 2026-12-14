@@ -68,14 +68,20 @@ static func body_distance(feet: Vector3, point: Vector3) -> float:
 const TRAP_ROPE_M := 12.0
 
 
-static func trap_reach_point(trap: Vector3, body: Vector3) -> Vector3:
-	return Vector3(trap.x, body.y, trap.z) if trap.y < body.y and body.y - trap.y <= TRAP_ROPE_M else trap
+static func trap_reach_point(trap: Vector3, body: Vector3, rope_m: float = TRAP_ROPE_M) -> Vector3:
+	return Vector3(trap.x, body.y, trap.z) if trap.y < body.y and body.y - trap.y <= rope_m else trap
+
+
+# How much rope a placed fish trap of `def` has: a trap on a rope (structures.json "on_rope") pays out as much as the water is deep (Dave 14 Dec
+# 2026: "The rope length for the fish trap should be Unlimited"); any other fish trap TRAP_ROPE_M.
+static func rope_of(def: Dictionary) -> float:
+	return INF if bool(def.get("on_rope", false)) else TRAP_ROPE_M
 
 
 # A trap on a rope (structures.json "on_rope", the Quality fish trap, R-FISH-TRAP-ROPE): lowered to the bed from the shore, a boat or swimming
-# at the surface. Placing it is measured like working it: from straight over it (trap_reach_point), so deep water is no bar.
+# at the surface. Placing it is measured like working it: from straight over it (trap_reach_point), at any depth (rope_of).
 static func place_reach_point(def: Dictionary, spot: Vector3, body: Vector3) -> Vector3:
-	return trap_reach_point(spot, body) if bool(def.get("on_rope", false)) else spot
+	return trap_reach_point(spot, body, rope_of(def)) if bool(def.get("on_rope", false)) else spot
 
 
 # How far out a piece may be placed: a trap on a rope only as far as E reaches its float again (inventory_view PIECE_REACH_M, 3 m), so a trap

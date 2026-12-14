@@ -2182,7 +2182,7 @@ func reach_pos(id: int, here: Vector3) -> Vector3:
 		var def: Dictionary = _structure_by_state(int(row["state"]))
 
 		if bool(def.get("fish_trap", false)):
-			return Interact.trap_reach_point(row["pos"], here)   # worked by its rope from a boat over it (TODO F1)
+			return Interact.trap_reach_point(row["pos"], here, Interact.rope_of(def))   # worked by its rope from a boat over it (TODO F1); a trap on a rope at any depth
 
 		return PlacementRules.roof_panel_closest(def, row["pos"], float(row.get("yaw", 0.0)), here + Vector3(0.0, Interact.EYE_UP_M, 0.0)) if str(def.get("piece_kind", "")) == "roof_panel" else row["pos"]
 
