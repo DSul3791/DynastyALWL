@@ -1,6 +1,6 @@
 # New wall sizes, gables and Roof 65 (plan for Dave's review)
 
-Status: PLAN ONLY. No code is changed until Dave approves this document.
+Status: APPROVED by Dave, 14 Dec 2026 ("yes to everything else"). Build in the PR order of section 8.
 Date: 14 Dec 2026. Thread "Add sloped gable wall pieces".
 
 ## 1. Dave's decisions (13-14 Dec 2026)
@@ -19,6 +19,7 @@ Date: 14 Dec 2026. Thread "Add sloped gable wall pieces".
 | D9 | Every other building piece is reviewed and adjusted to the new wall sizes. | "all other building pieces must be reviewed and adjusted for the new wall sizes." |
 | D10 | Foundations must be wide enough for the new walls. | "we also need to make sure foundations are wide enough for our new walls." |
 | D11 | A gable attaches under a roof panel with no wall under it. The player then puts walls under the gable to fill the gap. | "its important to note you can attach a gable to a roof without a wall under the gable, so then you can put the wall under the gable to fill the gap." |
+| D12 | Pillars come in 1 m, 2 m and 4 m. A pillar attaches under ceilings and walls, so the player builds pillars down to the ground. A pillar placed on the ground finds the snap point above it and snaps up under it. | "pillars need a 1,2,4m version and should be able to attach under things like ceilings and walls so you can build them down to the ground. if you place one on the ground and there is a snap point above it it should find the snap point and snap under it." |
 
 The names "Roof 65" and "Gable 65" do not change (R-BUILD-ROOF-65 uses these names). The slope changes from 25 deg to 26.6 deg from flat, which is 63.4 deg from upright, not 65. The name is a label, not a measurement. In `structures.json` write `slope_deg` 26.565 (the angle whose rise is exactly 1.0 m over 2 m; `placement_rules.gd` `roof_panel_rise`). The value 26.6 gives 1.001 m, and the error adds up row by row.
 
@@ -39,7 +40,7 @@ All walls, single doorways and windows are 2 m wide. Double doorways (plain and 
 | Gable 65 | 2 shapes: triangle 0.93 m, second-row shape 1.87 m | One triangle, 2 m wide, 1.0 m tall. |
 | Roof 45 panel, corner, inside corner | rise 2.0 m per 2 m row | No change. |
 | Roof 65 panel, corner, inside corner | 25 deg, rise 0.93 m per row | 26.6 deg, rise 1.0 m per row. |
-| Pillar | 2.4 m tall | 4.0 m tall (reaches a ceiling at the wall top). |
+| Pillar | 2.4 m tall | Pillar 4 m: 4.0 m tall (the old pillar). New: Pillar 2 m and Pillar 1 m (D12). |
 | Stairs | rise 2.4 m in 10 steps, 2.4 m long | Rise 4.0 m in 16 steps of 0.25 m, 4.0 m long (45 deg). |
 | Storey (floor to floor) | 2.4 m | 4.0 m. Clear height under a ceiling (0.12 m thick): 3.88 m. |
 
@@ -58,7 +59,7 @@ All walls, single doorways and windows are 2 m wide. Double doorways (plain and 
 | Gables | One shape per slope, 26.6 deg for 65. Fortified gables get `footprint_z` 0.3 (now 0.25), the same as the Fortified wall under them. | D3-D5; the gable face lines up with the wall face. |
 | Roof 65 panels, corners, inside corners | 26.6 deg | D5 |
 | Roof 45 pieces | None | Rise 2.0 m already matches the 2x2 wall. |
-| Pillars (7) | Height 4.0 m | They reach a ceiling at the wall top (a ceiling snaps to wall tops only, not to pillars). |
+| Pillars (7) | Height 4.0 m; new 2 m and 1 m pillars (14) | D12. A ceiling still snaps to wall tops only, not to pillar tops. |
 | Stairs (6) | Rise 4.0 m, length 4.0 m (`footprint_z` 2.4 to 4.0) | One storey is 4.0 m. |
 | Ladder | Look grows from 2.4 m to 4.0 m. It has no climb code now (`piece_look.gd` `ladder()`). | One storey is 4.0 m. |
 | Battlement (Fortified wall top) | None. It sits on any wall top. | Follows the wall. |
@@ -98,6 +99,16 @@ No NPC camp, goblin den or start shelter uses wall pieces (checked in data and s
 
 Example: Dave's house, 4 walls wide, Roof 65, 2 rows a side. Each end wall needs 4 Gable 65 and 2 Wall 2x1. The player can put the 2 upper gables under the row 2 panels first, then the 2 Wall 2x1 under them.
 
+### Pillars (D12, PR 2)
+
+1. Pillar points are the same as now: the corner and edge points of foundations, floors and ceilings (`pillar_anchors`), on the 2 m grid.
+2. A pillar stands on a pillar point at the top of a foundation, floor or ceiling, as now. New: it also stands on the top of another pillar (stack up).
+3. New: a pillar hangs under things. Its top goes on a pillar point at the underside of a ceiling, at the bottom of a wall end, or at the bottom of another pillar (stack down).
+4. New: a pillar placed on the ground looks straight up for a hang point (item 3) within 6 m above the cursor. If it finds one, it snaps up under it. If not, it stands on the ground as now.
+5. The last pillar of a stack down can go into the ground. Up to half its length may be under the ground (as fence posts, `POST_FOOT_M`). If more than half would be under the ground, the hammer refuses it and the player uses a shorter pillar.
+6. A hanging pillar holds only itself. It does not hold up the ceiling or wall above it (no new support rule).
+7. Take-down: a pillar with another pillar hanging under it can be taken down; the one under it then stays where it is (as a gable with walls under it, item 10).
+
 ## 5. Models
 
 All Meshy wall, doorway and window models are 2.4 m tall. Stretching them makes the logs and bricks look wrong. Plan:
@@ -116,6 +127,8 @@ All Meshy wall, doorway and window models are 2.4 m tall. Stretching them makes 
 The built looks in `piece_look.gd` use a fixed 2.4 m in many places. PR 1 and PR 2 change them to each piece's new height. This is needed also with model files: a model replaces only the drawn meshes and keeps the built look's solids (`_solid`, `model_files.gd`). Without new solids a 4.0 m wall blocks only up to 2.4 m. Without the model files (Lane B, tests) the game draws the built looks, as now.
 Not every tier has a model file for every piece (for example the Refined arched doorways and Refined stairs). Those pieces use the built look.
 
+Pillars: Pillar 4 m uses the current pillar model with a cut piece on top (as item 4). Pillar 2 m and Pillar 1 m are cuts of the current model.
+
 ## 6. Costs
 
 By wall area. "Today's" cost is the cost before this plan (the value that goes into `cost_was`). Always compute from that value, never from a cost an earlier PR already changed. "Today's wall" means the cost of the same tier's current wall before this plan. Use the exact fractions in whole-number maths, not decimals: 42 x 5/3 is 70; 42 x 1.67 rounded up is 71.
@@ -129,7 +142,9 @@ By wall area. "Today's" cost is the cost before this plan (the value that goes i
 | Window 2x2 | today's window x 5/6, rounded up |
 | Gable 45 | today's wall x 5/12, rounded up (half the area of a Wall 2x2). This is about the same as today's Gable 45 (Rustic: the new cost is 18 nails and 5 lumber; today's cost is 20 nails and 5 lumber). |
 | Gable 65 | today's wall x 5/24, rounded up (half the area of a Wall 2x1) |
-| Pillar | today's x 5/3, rounded up |
+| Pillar 4 m | today's pillar x 5/3, rounded up |
+| Pillar 2 m | today's pillar x 5/6, rounded up |
+| Pillar 1 m | today's pillar x 5/12, rounded up |
 | Stairs | today's x 5/3, rounded up |
 
 Every amount is at least 1. Four Wall 2x1 cost more than one Wall 2x4 after rounding up. This is accepted.
@@ -167,7 +182,7 @@ At the first load after the update, the world is changed once. A flag in the wor
 ## 8. Pull requests, in order
 
 1. PR 1, gables and small walls: one triangle per slope; a gable under a panel's side and a wall under a gable, with their support checks (section 4 items 8, 10, 11); Roof 65 and Gable 65 at 26.6 deg; Wall 2x2 and Wall 2x1 for 7 tiers, with their costs and HP (section 6); models for these; Roof 65 saved pieces and saved building plans moved (section 7 items 4 and 10); the bed-room count (section 10 item 4). Fortified gables 0.3 m thick. The current walls keep the name "Wall" and 2.4 m until PR 2.
-2. PR 2, the 4 m storey: walls, doorways, windows 2x4; Window 2x2 for 7 tiers; pillars and stairs (including the two-cell stair placement, section 10 item 5); ladder look; all other costs and HP (gable costs too), `cost_was` and `paid_cost` refunds; models. Gable costs change in PR 2, not PR 1, so no old gable is refunded at a new cost before `paid_cost` exists.
+2. PR 2, the 4 m storey: walls, doorways, windows 2x4; Window 2x2 for 7 tiers; pillars 4 m, 2 m and 1 m with the hang and stack rules (section 4, Pillars); stairs (including the two-cell stair placement, section 10 item 5); ladder look; all other costs and HP (gable costs too), `cost_was` and `paid_cost` refunds; models. Gable costs change in PR 2, not PR 1, so no old gable is refunded at a new cost before `paid_cost` exists.
 3. PR 3, saved worlds: the one-time load step in section 7, with a test that loads a saved two-storey house.
 
 PR 2 and PR 3 go to dev together, so no dev build has 4 m walls without the load step.
@@ -177,7 +192,7 @@ Each PR follows the dev gate (TEST_GATES.md): review, Lane B tests, Lane A pictu
 
 New items, blueprints and structure states (reserved in NUMBER_RESERVATIONS.md when coding starts):
 - PR 1: 14 of each (Wall 2x2 and Wall 2x1, 7 tiers).
-- PR 2: 7 of each (Window 2x2, 7 tiers).
+- PR 2: 21 of each (Window 2x2, Pillar 2 m and Pillar 1 m, 7 tiers).
 Each new blueprint copies `hammer`, `known` and `category` from its tier's wall (or window) blueprint. It has no `recipe` (the old kits are retired).
 Existing walls, doorways, windows, pillars and stairs keep their numbers and ids.
 
@@ -213,10 +228,12 @@ Existing walls, doorways, windows, pillars and stairs keep their numbers and ids
 4. Pattern line-up: the cut follows a course line. The cut tool picks the nearest course line and scales the piece by at most 5% to reach exactly 1.0 m, 1.6 m or 2.0 m. Log walls have 0.3 m courses, so 1.0 m and 1.6 m are more than 5% from a course line. For those, the tool cuts between courses and closes the top with a cap log; Lane A checks the look.
 5. Roof corners and inside corners at 26.6 deg: their models are made 7% taller, the same as the panels, so the edges still meet.
 
-## 14. Questions for Dave (with our pick)
+## 14. Questions for Dave: answered 14 Dec 2026
+
+Dave said yes to picks 1, 2, 3 and 5 ("yes to everything else"). Question 4 (pillars) is answered by D12.
 
 1. Old stairs in saved worlds become 4.0 m stairs (same kind). At load, keep each stair's foot where it was (it then reaches 1.6 m farther toward its top), or keep its middle (it grows 0.8 m at each end)? Pick: keep the foot. The player may need to remove one more ceiling cell at the top.
 2. Window 2x2: the opening at the same height as now (0.9 m to 1.7 m or 1.8 m above its base). Is that right? Pick: yes. It is a simple cut of the current model, and no new Meshy model is needed. Stacked on a Wall 2x2 it is a high window (2.9 m to 3.7 m, or 3.8 m on log and thatch).
 3. Names in the hammer list: "Rustic - Wall 2x4", "Rustic - Wall 2x2", "Rustic - Wall 2x1", "Rustic - Window 2x4", "Rustic - Window 2x2". All doorway names stay as now ("Rustic - Doorway", "Rustic - Double doorway" and so on). Pick: yes, these names.
-4. Pillars: only 4.0 m, or also 2.0 m? Pick: only 4.0 m for now. A short pillar can come later if a build needs it.
+4. Pillar names: "Rustic - Pillar 4 m", "Rustic - Pillar 2 m", "Rustic - Pillar 1 m". Pick: yes.
 5. Costs and HP by wall area (section 6): Wall 2x4 x 5/3, Wall 2x2 x 5/6, Wall 2x1 x 5/12 of today's wall. Pick: yes.
