@@ -116,7 +116,7 @@ All Meshy wall, doorway and window models are 2.4 m tall. Stretching them makes 
 1. Wall 2x2 model: the lower 2.0 m of the tier's wall model, cut along a log or course line and closed on top.
 2. Wall 2x1 model: the lower 1.0 m, cut the same way.
 3. Top piece: the lower 1.6 m of the tier's wall model, cut the same way. A double doorway uses two top pieces side by side (4 m).
-4. Wall 2x4, Doorway 2x4 and Window 2x4: the current 2.4 m model with the top piece on it. If the 2.4 m model has a top edge (a coping slab, a cap log), the tool cuts it off first, so no cap shows at the joint, and scales the rest to exactly 2.4 m. The tool joins them into one GLB file, so each `model_files.json` row keeps one file. All 2x4 pieces then have the same joint at 2.4 m, so a row of walls, doorways and windows lines up.
+4. Wall 2x4, doorways (all four kinds, 4.0 m tall) and Window 2x4: the current 2.4 m model with the top piece on it. If the 2.4 m model has a top edge (a coping slab, a cap log), the tool cuts it off first, so no cap shows at the joint, and scales the rest to exactly 2.4 m. The tool joins them into one GLB file, so each `model_files.json` row keeps one file. All 2x4 pieces then have the same joint at 2.4 m, so a row of walls, doorways and windows lines up.
 5. Window 2x2: the lower 2.0 m of the window model. The opening stays at its current height (top 1.7 m or 1.8 m), so the cut is above the opening. If it looks wrong, a new Meshy model (about 30 credits each, 7 tiers).
 6. Gable 45: the current first-row gable model (already 2.0 m). Gable 65 and the old second-row `_65_2` gable: the current models, 1.0723 times taller (0.933 m to 1.0 m; 1.87 m to 2.0 m).
 7. Roof 65 panels, corners, inside corners: the current models, 1.0723 times taller.
@@ -138,7 +138,7 @@ By wall area. "Today's" cost is the cost before this plan (the value that goes i
 | Wall 2x4 | today's wall x 5/3, rounded up |
 | Wall 2x2 | today's wall x 5/6, rounded up |
 | Wall 2x1 | today's wall x 5/12, rounded up |
-| Doorway 2x4, Window 2x4 | today's piece x 5/3, rounded up |
+| Doorway (all four kinds; "2x4" is only a size label, the names stay as now, question 3), Window 2x4 | today's piece x 5/3, rounded up |
 | Window 2x2 | today's window x 5/6, rounded up |
 | Gable 45 | today's wall x 5/12, rounded up (half the area of a Wall 2x2). This is about the same as today's Gable 45 (Rustic: the new cost is 18 nails and 5 lumber; today's cost is 20 nails and 5 lumber). |
 | Gable 65 | today's wall x 5/24, rounded up (half the area of a Wall 2x1) |
@@ -159,7 +159,7 @@ Building wear and HP (R-BUILD-TIER-WEAR). HP now is per tier, the same for every
 
 At the first load after the update, the world is changed once. A flag in the world header (`world_items.json` "world", as the existing `roof_65_low`), `walls_4m`, stops a second run. Every save writes the flag as true, as `roof_65_low`. Nothing is removed. Each moved piece marks its area file for the next save, as `_reshape_old_roofs` does.
 
-1. Every wall, doorway, window and pillar that was 2.4 m keeps its place and grows to 4.0 m. These are the "growing pieces". A Wall 2x2, Wall 2x1, Window 2x2, Pillar 2 m or Pillar 1 m does not grow (these rows have their own `height_m`).
+1. Every wall, doorway, window, pillar and stair that was 2.4 m keeps its place and grows to 4.0 m (a stair also moves, item 6). These are the "growing pieces". A Wall 2x2, Wall 2x1, Window 2x2, Pillar 2 m or Pillar 1 m does not grow (these rows have their own `height_m`).
 2. Pieces above the top of a growing piece move up. The rule: a piece's lift = the lift of the piece it rests on, plus 1.6 m if that base is a growing piece and the piece's spot is at or above the base's old top (base spot height + 2.4 m - 0.05 m). A roof panel's spot is its middle, so it is above the top too. If a piece rests on more than one base, use the highest result. Work from the ground up, but a piece is done only after all its bases: a hung gable, wall or pillar (section 4 item 11 and Pillars) has its base above it and takes that base's lift, with no extra 1.6 m. A piece on a foundation or the ground has lift 0.
    - A door in a doorway frame takes the doorway's lift, with no extra 1.6 m (the opening does not move).
    - A ceiling on a ground-storey wall top: 1.6 m. Things on that ceiling (stations, furniture, chests and what is in them, upper walls, pillars): 1.6 m. A roof on a second-storey wall top: 3.2 m.
