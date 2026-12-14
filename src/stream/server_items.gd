@@ -559,6 +559,7 @@ const RaftsScript := preload("res://src/stream/server_rafts.gd")
 var _carts = null                   # server_carts.gd (the Handcart and crates riding on it, catalog Phase 10), made in setup
 var _rafts = null                   # server_rafts.gd (the Log raft, LOG_RAFT.md), made in setup
 var send_raft_captain: Callable     # (peer, raft world id or 0): the raft whose tiller this player holds (protocol 184)
+var send_sharpening: Callable       # (peer, how 0 none / 1 whetstone / 2 grindstone, pack slot or -1): the player's own sharpening job (protocol 186)
 var water_tile_ready: Callable      # (position) -> the water tile there is in memory (unset: always); a raft does not move into one that is not (server_rafts.gd)
 var water_level_at: Callable        # (position) -> the water surface height there, NAN for none (optional; the raft floats on it)
 var send_cart_pull: Callable        # (peer, cart world id or 0, pace in tenths of m/s): the cart this player holds the handle of (protocol 111)
@@ -14765,7 +14766,7 @@ func _deconstruct(peer: int, inv, slot: int) -> void:
 		return
 
 	if _sharpening.has(peer) and int(_sharpening[peer]["slot"]) == slot:
-		_sharpening.erase(peer)   # the edge being sharpened is gone
+		_end_sharpen(peer)   # the edge being sharpened is gone
 
 	var parts: Array = SmithingRules.take_apart(recipe, func(num: int) -> String: return table.id_of(num))
 	var before: Array = _snapshot(inv)
@@ -14814,7 +14815,8 @@ func _repair_hint(entry: Dictionary) -> String:
 
 
 # --- Sharpening (master s2.2 rules 6-8, s4 item 2; data/items/smithing.json). A timed job per player, not saved: it stops on quit. ---
-var _sharpening: Dictionary = {}   # peer -> {slot, number, how ("whetstone" or "grindstone"), pos (where it started), done (work seconds), need (seconds for this tool), sharp (sharpness used at its start)}
+var _sharpening: Dictionary = {}   # peer -> {slot, number, how ("whetstone" or "grindstone"), pos (where it started), done (work seconds), need (seconds for this tool), sharp (sharpness used at its start), applied (sharpness given back so far), lost (maximum durability taken so far), since (seconds since the last step)}
+const SHARPEN_STEP_S := 2.0   # Dave 14 Dec 2026 ("the sharpness should be climbing so we can see it"): the work so far is given back at most every 2 s (an open pack window rebuilds on each step)
 
 
 # Sharpens the dull edge tool in `slot`, at a grindstone beside you or else on a whetstone from the pack with water at hand; the other dull edge
@@ -14840,7 +14842,29 @@ func _grindstone_station() -> String:
 
 func _begin_sharpen(peer: int, inv, slot: int, how: String, pos: Vector3) -> void:
 	var entry: Dictionary = table.entry(table.id_of(inv.numbers[slot]))
-	_sharpening[peer] = {"slot": slot, "number": inv.numbers[slot], "how": how, "pos": pos, "done": 0.0, "need": SmithingRules.sharpen_s(entry, inv.inst[slot], how), "sharp": inv.sharpness_used(slot)}
+	_sharpening[peer] = {"slot": slot, "number": inv.numbers[slot], "how": how, "pos": pos, "done": 0.0, "need": SmithingRules.sharpen_s(entry, inv.inst[slot], how), "sharp": inv.sharpness_used(slot),
+		"applied": 0, "lost": 0, "since": 0.0}
+	_tell_sharpening(peer)
+
+
+# Ends the player's sharpening job (it is already given back) and tells the client: the status strip symbol and the sound stop.
+func _end_sharpen(peer: int) -> void:
+	_sharpening.erase(peer)
+	_tell_sharpening(peer)
+
+
+# Dave 14 Dec 2026 play-test ("there is no indication its working. there should be an icon on the left panel and a sound of it sharpening"):
+# the client shows the job on the status strip and plays the sharpening loop while it runs (protocol 186).
+func _tell_sharpening(peer: int) -> void:
+	if not send_sharpening.is_valid():
+		return
+
+	var job: Dictionary = _sharpening.get(peer, {})
+
+	if job.is_empty():
+		send_sharpening.call(peer, 0, -1)
+	else:
+		send_sharpening.call(peer, 2 if str(job["how"]) == "grindstone" else 1, int(job["slot"]))
 
 
 # Why sharpening cannot go on now ("" when it can): the grindstone is out of reach, or no sound whetstone, or no water at hand for it.
@@ -14915,42 +14939,65 @@ func _sharpen_tick(spent: float) -> void:
 
 		if why != "":
 			_apply_sharpen(peer, inv, job)
-			_sharpening.erase(peer)
+			_end_sharpen(peer)
 			_say(peer, "You stop sharpening. %s" % why)
 			continue
 
 		var speed: float = float(whet.get("seat_speed", 1.5)) if how == "whetstone" and int(_stance.get(peer, 0)) == 2 and _seat_near(here) else 1.0
 		job["done"] = float(job["done"]) + spent * speed
+		job["since"] = float(job["since"]) + spent
 
 		if float(job["done"]) >= float(job["need"]):
 			_apply_sharpen(peer, inv, job)
 			_next_sharpen(peer, inv, job)
+		elif float(job["since"]) >= SHARPEN_STEP_S:
+			job["since"] = 0.0
+			_sharpen_step(peer, inv, job)
 
 
-# The job's work so far restores that share of the sharpness it started with, and lowers the tool's maximum durability in proportion
-# (SmithingRules.sharpen_loss); the whetstone wears one use per tool.
-func _apply_sharpen(peer: int, inv, job: Dictionary) -> void:
+# Gives back the sharpness the job's work so far restores (that share of the sharpness it started with), less what earlier steps gave, and
+# lowers the tool's maximum durability by the matching part of SmithingRules.sharpen_loss for the whole. The steps add up to one sharpening
+# of the same work: the client sees the slot's Sharpness climb while the cost stays the same (Dave 14 Dec 2026).
+func _sharpen_step(peer: int, inv, job: Dictionary) -> void:
 	var slot: int = int(job["slot"])
-	var share: float = clampf(float(job["done"]) / float(job["need"]), 0.0, 1.0) if float(job["need"]) > 0.0 else 1.0
-	var restored: int = mini(int(round(float(job["sharp"]) * share)), inv.sharpness_used(slot))
 
-	if restored <= 0 or inv.numbers[slot] != int(job["number"]):
+	if inv.numbers[slot] != int(job["number"]):
+		return
+
+	var share: float = clampf(float(job["done"]) / float(job["need"]), 0.0, 1.0) if float(job["need"]) > 0.0 else 1.0
+	var target: int = int(round(float(job["sharp"]) * share))
+	var more: int = mini(target - int(job["applied"]), inv.sharpness_used(slot))
+
+	if more <= 0:
 		return
 
 	var entry: Dictionary = table.entry(table.id_of(inv.numbers[slot]))
-	var before: Array = _snapshot(inv)
 	var item_inst: Dictionary = inv.inst[slot].duplicate()
-	item_inst["max_d"] = maxi(SmithingRules.max_of(entry, item_inst) - SmithingRules.sharpen_loss(entry, item_inst, restored), 1)
-	item_inst["sharp"] = inv.sharpness_used(slot) - restored
+	var total: int = int(job["applied"]) + more
+	var loss: int = SmithingRules.sharpen_loss(entry, item_inst, total) - int(job["lost"])
+	var before: Array = _snapshot(inv)
+	item_inst["max_d"] = maxi(SmithingRules.max_of(entry, item_inst) - loss, 1)
+	item_inst["sharp"] = inv.sharpness_used(slot) - more
 	inv.inst[slot] = InventoryScript.clean_inst(item_inst)
-	practice(peer, "tool_care")
+	job["applied"] = total
+	job["lost"] = int(job["lost"]) + loss
 	_dirty = true
-	_goal_event(peer, "tool_sharpened")   # ADD-09: some edge really came back (restored > 0); a job stopped part-way counts, it restored in proportion
 
 	if _is_broken(inv, slot):   # the lower maximum reached its wear: it breaks as a use would break it
 		_tool_broke(peer, inv, slot, entry)
 
 	_send_changes(peer, inv, before)
+
+
+# The job ends (done, or stopped part-way): the last step, then, when some edge came back, the practice, the goal and one whetstone use per tool.
+func _apply_sharpen(peer: int, inv, job: Dictionary) -> void:
+	_sharpen_step(peer, inv, job)
+
+	if int(job["applied"]) <= 0:
+		return
+
+	practice(peer, "tool_care")
+	_goal_event(peer, "tool_sharpened")   # ADD-09: some edge really came back (applied > 0); a job stopped part-way counts, it restored in proportion
 
 	if str(job["how"]) == "whetstone":
 		_wear_slot(peer, inv, _whetstone_slot(inv), "sharpen")
@@ -14963,7 +15010,7 @@ func _next_sharpen(peer: int, inv, job: Dictionary) -> void:
 			_say(peer, "You sharpen the %s next." % table.sentence_name(inv.numbers[s]))
 			return
 
-	_sharpening.erase(peer)
+	_end_sharpen(peer)
 	_say(peer, "Your tools are sharp.")
 
 

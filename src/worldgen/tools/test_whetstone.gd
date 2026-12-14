@@ -19,6 +19,7 @@ var failures: int = 0
 var said: Array = []
 var items
 var inv
+var told: Array = []   # sharpening(how, slot) sent to the client (protocol 186)
 
 
 func check(ok: bool, what: String) -> void:
@@ -66,6 +67,7 @@ func _init() -> void:
 	items.send_vitals = func(_p, _h, _he, _w, _t, _l, _f): pass
 	items.send_reject = func(_p, _r): pass
 	items.send_notice = func(_p, text): said.append(str(text))
+	items.send_sharpening = func(_p, how, s): told.append([how, s])
 	items.ground_height = func(_x, _z): return 10.0
 	items.setup(ItemTableScript.load_default(), dir)
 	items.skill_level = func(_p, _s): return 1.0
@@ -114,13 +116,20 @@ func _init() -> void:
 	# A fully dull tool takes full_s, then its sharpness is back and its maximum is lower in proportion.
 	items.action(1, Net.ACT_REPAIR, slot, 0, 0, Vector3.ZERO)
 	check(items._sharpening.has(1), "with water in the pack R starts sharpening")
-	run(full_s - 5.0)
-	check(inv.sharpness_used(slot) == at, "not done before %.0f s" % full_s)
+	check(not told.is_empty() and told[-1] == [1, slot], "the client is told: sharpening on a whetstone, this slot (%s)" % str(told))
+	run(full_s * 0.5)
+	var half_used: int = inv.sharpness_used(slot)
+	check(half_used < at and absf(float(half_used) - float(at) * 0.5) <= 2.0 and inv.max_durability(slot) < most,
+		"Dave 14 Dec 2026: half way the sharpness has climbed half way (%d of %d used), and part of the cost is paid" % [half_used, at])
+	run(full_s * 0.5 - 5.0)
+	check(items._sharpening.has(1) and inv.sharpness_used(slot) > 0 and inv.sharpness_used(slot) < half_used, "still climbing, not done before %.0f s (%d used)" % [full_s, inv.sharpness_used(slot)])
+	check(inv.wear[whet] == 0, "the whetstone wears only when the tool is done")
 	run(6.0)
 	var loss: int = int(ceil(most * float(c["sharpen_cost"]) - 0.0001))
 	check(inv.sharpness_used(slot) == 0 and inv.max_durability(slot) == most - loss, "after %.0f s it is sharp and its maximum is %d (was %d)" % [full_s, inv.max_durability(slot), most])
 	check(inv.wear[whet] == 1 and not inv.inst[slot].has("temper") and not inv.inst[slot].has("craft"), "the whetstone wears one use; sharpening never adds Tempered or craftsmanship")
 	check(not items._sharpening.has(1) and said[-1] == "Your tools are sharp.", "the job ends when every edge is sharp")
+	check(told[-1] == [0, -1], "and the client is told it stopped (%s)" % str(told[-1]))
 
 	# Half dull takes half the time and costs half as much; the next dull edge tool follows by itself.
 	var knife: int = n("bronze_knife")
@@ -186,6 +195,7 @@ func _init() -> void:
 	max_was = inv.max_durability(slot)
 	items.action(1, Net.ACT_REPAIR, slot, 0, 0, Vector3.ZERO)
 	check(items._sharpening.has(1) and str(items._sharpening[1]["how"]) == "grindstone", "at a grindstone R sharpens with no whetstone or water")
+	check(told[-1] == [2, slot], "the client is told: sharpening at the grindstone (%s)" % str(told[-1]))
 	run(float(c["grindstone"]["full_s"]) + 1.0)
 	check(inv.sharpness_used(slot) == 0 and inv.max_durability(slot) == max_was - loss, "the grindstone sharpens a fully dull tool in %.0f s at the same cost" % float(c["grindstone"]["full_s"]))
 	dull(slot, 1.0)
@@ -226,8 +236,8 @@ func _init() -> void:
 
 
 # A sharpening job cut off by a logout or a server stop (the coordinator, 23 Nov 2026): the tool and the whetstone never left the pack, so both
-# are there after it, the tool as dull as before the job (the job is not saved: its work is only put on the edge when it ends or stops while
-# the player is on) and the stone unworn by it. Nothing is eaten; the player sharpens again.
+# are there after it, the tool no duller than before the job (the job is not saved; since 14 Dec 2026 its work goes on the edge every 2 s or
+# so, so a little may have come back) and the stone unworn by it. Nothing is eaten; the player sharpens again.
 func _cut_off(dir: String) -> void:
 	var tool: int = n("bronze_axe")
 	var stone: int = n("whetstone")
@@ -254,7 +264,7 @@ func _cut_off(dir: String) -> void:
 	back.peer_connected_hello(5, "whet-key-00000001")
 	var pack = back.inventory_of(5)
 	var s2: int = pack.numbers.find(tool)
-	check(s2 >= 0 and pack.sharpness_used(s2) == sharp_before and pack.count_of(stone) >= 1 and pack.wear[pack.numbers.find(stone)] == stone_wear and not back._sharpening.has(5),
-		"after a stop mid-job: the axe (as dull as before) and the whetstone (unworn) are in the pack, and no job runs")
+	check(s2 >= 0 and pack.sharpness_used(s2) <= sharp_before and pack.count_of(stone) >= 1 and pack.wear[pack.numbers.find(stone)] == stone_wear and not back._sharpening.has(5),
+		"after a stop mid-job: the axe (no duller than before) and the whetstone (unworn) are in the pack, and no job runs")
 	items.peer_left(1)
 	check(not items._sharpening.has(1), "a logout mid-job ends it the same way")

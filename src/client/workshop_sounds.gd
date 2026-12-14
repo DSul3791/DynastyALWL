@@ -10,6 +10,8 @@ extends Node
 #                                        the saw mills near the player, called whenever the list changes (about
 #                                        once a second); a running mill plays its blade-and-frame loop, a mill
 #                                        that stops fades out. A mill that leaves the list just fades (out of range).
+#   sound.workshop.set_sharpening(how)   the player's own sharpening job (protocol 186): 0 none, 1 whetstone, 2 grindstone; a
+#                                        stone-on-metal loop plays at the player while it runs and fades out when it stops
 #
 # Only the nearest preset["town_loops"] running mills play (Low 3, Mid 5, High 8), none beyond REACH_M.
 # Sounds: generated in assets/audio/workshop/ (make_workshop.py); recordings in assets/audio/recorded/workshop/ win.
@@ -21,6 +23,8 @@ const RECORDED_DIR := "res://assets/audio/recorded/workshop/"
 const REACH_M := 70.0
 const UNIT_SIZE := 6.0
 const SAW_DB := -14.0
+const SHARPEN_DB := -12.0   # the player's own sharpening loop (Dave 14 Dec 2026: "there should be ... a sound of it sharpening")
+const SHARPEN_SOUNDS := ["", "sharpen_whet", "sharpen_grind"]
 const CHOP_DB := {"chop_split": -6.0, "chop_thock": -8.0, "plank_drop": -10.0, "bellows_blow": -9.0}   # bellows_blow PROVISIONAL (BW-4)
 const FADE_DB_PER_SEC := 24.0
 const SCAN_SEC := 0.5
@@ -36,6 +40,8 @@ var _loops: Dictionary = {}             # id -> {"player": AudioStreamPlayer3D, 
 var _scan_left: float = 0.0
 var _streams: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
+var _sharpen_how: int = 0
+var _sharpen_player: AudioStreamPlayer = null   # flat, at the player: the job is the player's own work
 
 
 func setup(stage) -> void:
@@ -62,6 +68,52 @@ func set_saws(saws: Array) -> void:
 	_saws = saws
 
 
+func set_sharpening(how: int) -> void:
+	how = clampi(how, 0, SHARPEN_SOUNDS.size() - 1)
+
+	if how == _sharpen_how:
+		return
+
+	_sharpen_how = how
+
+	if _sharpen_player != null:   # the old loop fades out in update
+		_sharpen_player.set_meta("off", true)
+		_sharpen_player = null
+
+	if how == 0:
+		return
+
+	var list: Array = _variants(SHARPEN_SOUNDS[how])
+
+	if list.is_empty():
+		return
+
+	_sharpen_player = AudioStreamPlayer.new()
+	_sharpen_player.stream = list[0]
+	_sharpen_player.bus = "Foley"
+	_sharpen_player.volume_db = -40.0
+	add_child(_sharpen_player)
+	_sharpen_player.play(_rng.randf() * 6.0)
+	last = "%s (%s)" % [SHARPEN_SOUNDS[how], SoundStage.tag(list[0])]
+
+
+func _fade_sharpen(delta: float) -> void:
+	for child in get_children():
+		var player: AudioStreamPlayer = child as AudioStreamPlayer
+
+		if player == null or player.is_queued_for_deletion():
+			continue
+
+		var off: bool = player.has_meta("off")
+		player.volume_db = move_toward(player.volume_db, -80.0 if off else SHARPEN_DB, FADE_DB_PER_SEC * delta * (1.0 if off else 2.0))
+
+		if off and player.volume_db <= -78.0:
+			player.stop()
+			player.queue_free()
+		else:
+			loops_playing += 1
+
+
 func update(delta: float, body: CharacterBody3D) -> void:
 	_scan_left -= delta
 
@@ -83,6 +135,8 @@ func update(delta: float, body: CharacterBody3D) -> void:
 			_loops.erase(id)
 		else:
 			loops_playing += 1
+
+	_fade_sharpen(delta)
 
 
 func _scan(here: Vector3) -> void:
@@ -166,7 +220,7 @@ func _variants(sound_name: String) -> Array:
 		list = SoundStage._find(GENERATED_DIR, sound_name)
 
 	for stream in list:
-		if sound_name == "saw_mill" and stream is AudioStreamOggVorbis:
+		if (sound_name == "saw_mill" or sound_name.begins_with("sharpen_")) and stream is AudioStreamOggVorbis:
 			stream.loop = true
 
 	_streams[sound_name] = list

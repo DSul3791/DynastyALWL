@@ -941,6 +941,9 @@ func _ready() -> void:
 			test_creatures = true
 
 	net.welcome_received.connect(_on_welcome)
+	net.sharpening_received.connect(func(how: int, _slot: int) -> void:   # the sharpening loop while the player's own job runs (Dave 14 Dec 2026)
+		if sound != null:
+			sound.workshop.set_sharpening(how))
 	net.game_time_received.connect(func(game_seconds: float) -> void: game_clock.sync(game_seconds))   # a night skip moved the server's clock to dawn (protocol 170)
 	net.join_refused_received.connect(func(text: String) -> void:
 		_on_join_refused(text, join_refused_title(text)))
@@ -4960,6 +4963,14 @@ func _setup_status_strip(layer: CanvasLayer) -> void:
 
 			return {"value": "%dm" % int(rows[slot][3]), "vars": {"text": items._food_ui.lines()[slot]}})
 
+	status_icons.add("sharpen", func() -> Dictionary:   # the player's own sharpening job, its sharpness climbing (Dave 14 Dec 2026)
+		var n: int = items.sharpen_percent()
+
+		if n < 0:
+			return {}
+
+		var tool: String = items.table.sentence_name(items.inventory.numbers[items.sharpen_slot])
+		return {"value": "%d%%" % n, "vars": {"n": n, "tool": tool, "where": "at the grindstone" if items.sharpen_how == 2 else "on your whetstone"}})
 	status_icons.add("cart", func() -> Dictionary: return {} if items.pulling_id == 0 else {"vars": {"n": snappedf(items.pull_pace_mps, 0.1)}})
 	status_icons.add("mine", func() -> Dictionary:   # standing in a mine shaft's green guide: the share still to dig (Dave 4 Dec 2026)
 		var left: int = items.mine_left_at(items._player_position.call()) if items._player_position.is_valid() else -1
