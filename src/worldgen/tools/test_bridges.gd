@@ -140,7 +140,7 @@ func _tiers() -> void:
 	var metres: float = BridgeRules.metres(rustic, float(r["ra"]), float(r["rb"]))
 	check(b == [["log", int(ceil(2.0 * metres - 0.001)) + 18], ["wooden_pin", int(ceil(4.0 * metres - 0.001))]], "Rustic 20 m: 2 logs and 4 pins a metre over %.2f m, and 6 logs a metre of 3 m of cribs (%s)" % [metres, str(b)])
 	var refined: Dictionary = _bp_row("refined_board_bridge_10")
-	check(_ints(refined.get("per_m", [])) == [["lumber", 2], ["nails", 6]] and _ints(refined.get("support_per_m", [])) == [["lumber", 4], ["nails", 12]], "Refined: 2 lumber and 6 nails a metre, trestles 4 lumber and 12 nails a metre of height (the plan's Fine wood row)")
+	check(_ints(refined.get("per_m", [])) == [["lumber", 2], ["copper_nails", 6]] and _ints(refined.get("support_per_m", [])) == [["lumber", 4], ["copper_nails", 12]], "Refined: 2 lumber and 6 Copper nails a metre, trestles 4 lumber and 12 Copper nails a metre of height (the plan's Fine wood row)")
 	var stone: Dictionary = _bp_row("sturdy_stone_bridge_5")
 	check(_ints(stone.get("per_m", [])) == [["cut_stone_block", 3], ["mortar", 1]] and _ints(stone.get("support_per_m", [])) == [["cut_stone_block", 6], ["mortar", 4]] and _ints(stone.get("cost", [])) == [["cut_stone_block", 15], ["mortar", 5]], "Sturdy: 3 cut stone blocks and 1 mortar a metre, piers 6 blocks and 4 mortar a metre of height; the list shows the 5 m deck (the plan's Mason row)")
 
@@ -263,7 +263,7 @@ func _server() -> void:
 		var nails: int = -1
 
 		for n in items._site_needs(bit["struct"]["site"], bit):
-			if str(n[0]) == "nails":
+			if str(n[0]) == "copper_nails":
 				nails = int(n[2])
 
 		check(nails == int(ceil(6.0 * items._bridges.metres(bit) - 0.001)) + 12, "its site asks 6 nails a metre of deck and ramp and 12 for the 1 m trestle (%d)" % nails)

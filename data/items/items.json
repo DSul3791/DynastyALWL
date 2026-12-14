@@ -9422,7 +9422,7 @@
 				"note": "Jewellery: worn once a neck slot exists (item_system.md jewellery).",
 				"future": true
 			},
-			"chicken_coop": {"number": 840, "name": "Refined - Chicken coop", "description": "A plank hen house under thatch. Room for 15 birds. They lay while it holds food.", "kind": "structure", "stack": 1, "slots": 30, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 469. Dave 2 Dec 2026: \"if we catch wild chickens in our stick trap, you get them as an item probably called live chicken ... if you build a chicken coop ... you can put them in your chicken coop and as long as you keep seeds of any type in your chicken coop to feed them, they will stay within 10 m of your chicken coop ... overtime each chicken will produce eggs and we can a chicken coop for each building tier\". Live chickens and seeds go in its store; eggs are laid into it (server_coops.gd)."},
+			"chicken_coop": {"number": 840, "name": "Refined - Chicken coop", "description": "A plank hen house with a board roof. Room for 15 birds. They lay while it holds food.", "kind": "structure", "stack": 1, "slots": 30, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 469. Dave 2 Dec 2026: \"if we catch wild chickens in our stick trap, you get them as an item probably called live chicken ... if you build a chicken coop ... you can put them in your chicken coop and as long as you keep seeds of any type in your chicken coop to feed them, they will stay within 10 m of your chicken coop ... overtime each chicken will produce eggs and we can a chicken coop for each building tier\". Live chickens and seeds go in its store; eggs are laid into it (server_coops.gd)."},
 			"fodder_trough": {
 				"number": 841,
 				"name": "Fodder trough",

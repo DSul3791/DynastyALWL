@@ -11083,7 +11083,7 @@
 		"chicken_coop": {
 			"name": "Refined - Chicken coop",
 			"kind": "structure",
-			"description": "A plank hen house under thatch. Room for 6 chickens. They lay eggs while it holds seeds.",
+			"description": "A plank hen house with a board roof. Room for 15 birds. They lay eggs while it holds seeds.",
 			"how_to_get": [
 				"Build with a hammer (right click): 12 Plank, 2 Hardwood board, 16 Copper nails or better"
 			],
