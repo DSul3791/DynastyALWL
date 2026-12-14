@@ -21036,10 +21036,10 @@ func _bed_near(peer: int) -> bool:
 
 # A player anywhere over the bed's footprint (turned by its yaw, BED_EDGE_M beyond its edges) is on it, not only within reach_m of its middle:
 # a player who crawls onto the end of a 2.3 m bed lies on the bed (Dave 14 Dec 2026: "I am in the crawl position on top of a bed. this should count").
-func _over_piece(it: Dictionary, here: Vector3) -> bool:
+func _over_piece(it: Dictionary, here: Vector3, edge: float = BED_EDGE_M) -> bool:
 	var def: Dictionary = _structures.get(str(it["struct"].get("kind", "")), {})
 	var local: Vector3 = Basis(Vector3.UP, deg_to_rad(float(it["struct"].get("yaw", 0.0)))).inverse() * Vector3(here.x - it["pos"].x, 0.0, here.z - it["pos"].z)
-	return absf(local.x) <= float(def.get("footprint_x", 1.0)) * 0.5 + BED_EDGE_M and absf(local.z) <= float(def.get("footprint_z", 1.0)) * 0.5 + BED_EDGE_M
+	return absf(local.x) <= float(def.get("footprint_x", 1.0)) * 0.5 + edge and absf(local.z) <= float(def.get("footprint_z", 1.0)) * 0.5 + edge
 
 
 # Sitting on a seat (comfort.json class "seat": a chair, stool, bench or log seat; a throne once there is one): R-COMFORT-REST, Dave 14 Dec
@@ -21053,7 +21053,7 @@ func _on_seat(peer: int) -> bool:
 	for id in _ids_near(here, 3.0):
 		var it: Dictionary = _items.get(id, {})
 
-		if it.has("struct") and absf(it["pos"].y - here.y) < 2.0 and str(_comfort_kind(str(_structures.get(str(it["struct"].get("kind", "")), {}).get("comfort", it["struct"].get("kind", "")))).get("class", "")) == "seat" and _over_piece(it, here):
+		if it.has("struct") and absf(it["pos"].y - here.y) < 2.0 and str(_comfort_kind(str(_structures.get(str(it["struct"].get("kind", "")), {}).get("comfort", it["struct"].get("kind", "")))).get("class", "")) == "seat" and _over_piece(it, here, 0.05):   # the client sets a sitter inside the seat; on the ground beside it is not on it
 			return true
 
 	return false

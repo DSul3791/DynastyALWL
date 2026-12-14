@@ -106,12 +106,22 @@ func _init() -> void:
 	items._bed_cache.clear()
 	check(items._bed_of(1) == 0, "lying 1.6 m to the bed's side does not count")
 
+	# A bed turned 30 degrees: the point 1.25 m along its length counts; 1.25 m across it does not.
+	add_struct(items, 9011, "rough_bed", Vector3(20.0, 10.0, 20.0))
+	items._items[9011]["struct"]["yaw"] = 30.0
+	var turn: Basis = Basis(Vector3.UP, deg_to_rad(30.0))
+	check(items._over_piece(items._items[9011], Vector3(20.0, 10.0, 20.0) + turn * Vector3(0.0, 0.0, 1.25)), "a turned bed counts along its own length")
+	check(not items._over_piece(items._items[9011], Vector3(20.0, 10.0, 20.0) + turn * Vector3(1.25, 0.0, 0.0)), "and not as far across it")
+	items._items.erase(9011)
+
 	# Sitting on a chair counts the same comfort point (R-COMFORT-REST, Dave 14 Dec 2026: "a chair, a bench, a throne or in a bed"); sitting on the ground does not.
 	add_struct(items, 9010, "chair", Vector3(6.6, 10.0, 5.5))
 	items._stance[1] = 2
 	check(items._on_seat(1), "sitting on a chair counts")
 	line = items.comfort_points(1).filter(func(r): return str(r[0]) == "Lying on a bed or resting in a chair")
 	check(line.size() == 1 and bool(line[0][2]), "and the comfort line has it")
+	items._items[9010]["pos"] = Vector3(6.6, 10.0, 6.0)
+	check(not items._on_seat(1), "sitting on the ground 0.5 m in front of the chair is not resting in it")
 	items._items.erase(9010)
 	check(not items._on_seat(1), "sitting on the ground is not resting in a chair")
 	items._stance[1] = 3
