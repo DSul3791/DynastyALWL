@@ -10,6 +10,7 @@ extends SceneTree
 
 const BasicLook := preload("res://src/client/basic_look.gd")
 const HeldItem := preload("res://src/client/held_item.gd")
+const DynastyArms := preload("res://src/client/character/dynasty_arms.gd")
 const ModelFiles := preload("res://src/client/model_files.gd")
 
 var failures: int = 0
@@ -49,7 +50,7 @@ func _init() -> void:
 		var turn: Basis = HeldItem.HELD_LOOK_TURN["pick"]
 		_check_frame(id + " held", vertices, turn)
 		_check_frame(id + " third person", vertices, HeldItem.third_hang_turn(0.4) * turn)   # a carried pick hangs head-down (BugsList 181)
-		_check_frame(id + " first person", vertices, Basis(Vector3.RIGHT, deg_to_rad(HeldItem.TOOL_TILT_SLIGHT_DEG)) * Basis(Vector3.RIGHT, deg_to_rad(-90.0)) * turn)
+		_check_frame(id + " first person", vertices, DynastyArms.handle_turn() * turn)   # the handle across the fist (held_item.gd _mount_model, QA #139)
 		_check_frame(id + " ground", vertices, Basis.IDENTITY)
 
 	print("pick axes: %d failures" % failures)

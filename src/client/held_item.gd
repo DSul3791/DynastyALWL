@@ -2136,7 +2136,14 @@ func _pose_bow(state: String, draw: float, _delta: float) -> void:
 		_off_model.visible = not bow    # both hands are on the bow: a torch or shield in the left hand is put away while it is held
 
 	if _arms != null and _arms.has_method("set_grip"):
-		_arms.set_grip(bow and _first_person)   # Dave's hands close round the grip and hook the string (dynasty_arms.gd "grip"); open for anything else
+		var handle: bool = _fist_grip and _model != null and _model.visible and _model.get_parent() == _arms.hand_mount_r
+
+		# Mounted before the arms' own hands were made (a tool in hand at the welcome, while the prebuild still runs): placed again across the fist once
+		# they exist (review of PR #2566), not left along the fingers until the next item change.
+		if handle and not _fist_placed and _arms.has_method("fist_in_mount") and _arms.fist_in_mount() != Vector3.ZERO:
+			_arms.hand_mount_r.remove_child(_model)
+			_mount_model()
+		_arms.set_grip(bow and _first_person, (bow or handle) and _first_person, handle and not bow)   # Dave's hands close round the bow's grip and hook the string, and the right hand round a tool's handle (dynasty_arms.gd "grip", QA #139)
 
 	if not bow:
 		return
@@ -4215,8 +4222,14 @@ func _show_model() -> void:
 
 # Put the model in the hand: its business end leads along the fingers (-Z of the mount) and the grip sits in the palm.
 # Falls back to the old spot in front of the camera when there are no arms.
+var _fist_grip: bool = false   # first person: the held model's handle is in the right hand's closed fingers (dynasty_arms.gd grip, QA #139)
+var _fist_placed: bool = false  # and it was placed across the fist (the arms' own hands were ready at the mount)
+
+
 func _mount_model() -> void:
 	_mounted = _arms != null
+	_fist_grip = false
+	_fist_placed = false
 	var third_fist: Node3D = _model.get_node_or_null(THIRD_FIST_NAME) as Node3D
 
 	if third_fist != null:
@@ -4239,6 +4252,7 @@ func _mount_model() -> void:
 		return
 
 	_arms.hand_mount_r.add_child(_model)
+	_fist_grip = kind != "spear" and kind != "kit"   # a handle: the fingers close round it (QA #139); a kit sits in the open palm
 
 	if kind == "spear":
 		_aim_spear()   # placed every frame from the view, not along the fingers
@@ -4253,16 +4267,24 @@ func _mount_model() -> void:
 	else:
 		turn = Basis(Vector3.RIGHT, deg_to_rad(-90.0))   # +Y (handle to head) becomes -Z (along the fingers)
 
+		var fist: bool = _arms.has_method("fist_in_mount") and _arms.fist_in_mount() != Vector3.ZERO
+
+		if fist:
+			_fist_placed = true
+			tilt = Basis.IDENTITY
+			turn = DynastyArmsScript.handle_turn()     # Dave's hands: the handle across the palm in the closed fist (QA #139, Lane A 13 Dec)
+
 		if str(_inv.table.entry(held_id()).get("tool_class", "")) == "hoe":
 			turn = turn * Basis(Vector3.UP, deg_to_rad(HELD_HOE_ROLL_DEG))   # roll the hoe about its haft so the blade face shows in the frame (Tyler: first person read as a stick)
-		grip = Vector3(0.0, 0.0, -float(_model.get_meta("grip_y", GRIP_ALONG_Y[kind])))
+		grip = turn * Vector3(0.0, float(_model.get_meta("grip_y", GRIP_ALONG_Y[kind])), 0.0)   # the model's middle grip_y up the handle from the hand
 
-		if _model.has_meta("held_pitch_deg"):
+		if _model.has_meta("held_pitch_deg") and not fist:   # in the fist an arrow already points up into the view
 			turn = Basis(Vector3.RIGHT, deg_to_rad(float(_model.get_meta("held_pitch_deg")))) * turn   # point the tip up into the view
 			grip.y += 0.05
 
 	_model.basis = (tilt * turn).scaled(Vector3.ONE / ARMS_SCALE)      # the hand mount is scaled with the arms
-	_model.position = tilt * grip / ARMS_SCALE
+	var in_fist: Vector3 = _arms.fist_in_mount() if _fist_grip and _arms.has_method("fist_in_mount") else Vector3.ZERO   # the handle in the closed fingers, not at the wrist (QA #139); in the rig's own units
+	_model.position = in_fist + tilt * grip / ARMS_SCALE
 
 
 # Head-down along the outside of the leg (pitch about the mount's X, then roll about its forward +Y): the model's +Y (handle to head) points down, THIRD_HANG_FWD_DEG forward (more for a head reach metres
