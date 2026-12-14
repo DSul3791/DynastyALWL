@@ -4067,9 +4067,9 @@
 			"obtainable_now": true
 		},
 		"wall_section": {
-			"name": "Refined - Wall",
+			"name": "Refined - Wall 2x4",
 			"kind": "structure",
-			"description": "A plank wall, two metres wide. Set pieces edge to edge to build a house.",
+			"description": "A plank wall, two metres wide and four metres tall. Set pieces edge to edge to build a house.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -4165,9 +4165,9 @@
 			"obtainable_now": true
 		},
 		"window_section": {
-			"name": "Refined - Window",
+			"name": "Refined - Window 2x4",
 			"kind": "structure",
-			"description": "A plank wall with an opening at chest height to see through.",
+			"description": "A plank wall with an opening at chest height to see through, four metres tall.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -4726,7 +4726,7 @@
 			"obtainable_now": true
 		},
 		"thatch_wall": {
-			"name": "Crude - Wall",
+			"name": "Crude - Wall 2x4",
 			"kind": "structure",
 			"description": "A thatch wall.",
 			"how_to_get": [],
@@ -7484,9 +7484,9 @@
 			"obtainable_now": true
 		},
 		"log_wall": {
-			"name": "Rustic - Wall",
+			"name": "Rustic - Wall 2x4",
 			"kind": "structure",
-			"description": "A log wall, two metres wide.",
+			"description": "A log wall, two metres wide and four metres tall.",
 			"how_to_get": [
 				"Found in the world"
 			],
@@ -7556,9 +7556,9 @@
 			"obtainable_now": true
 		},
 		"stone_wall": {
-			"name": "Sturdy - Wall",
+			"name": "Sturdy - Wall 2x4",
 			"kind": "structure",
-			"description": "A stone wall, two metres wide.",
+			"description": "A stone wall, two metres wide and four metres tall.",
 			"how_to_get": [
 				"Found in the world"
 			],
@@ -7624,9 +7624,9 @@
 			"obtainable_now": true
 		},
 		"brick_wall": {
-			"name": "Superior - Wall",
+			"name": "Superior - Wall 2x4",
 			"kind": "structure",
-			"description": "A brick wall, two metres wide.",
+			"description": "A brick wall, two metres wide and four metres tall.",
 			"how_to_get": [
 				"Found in the world"
 			],
@@ -8305,9 +8305,9 @@
 			"obtainable_now": true
 		},
 		"thatch_window": {
-			"name": "Crude - Window",
+			"name": "Crude - Window 2x4",
 			"kind": "structure",
-			"description": "A thatch wall with an opening at chest height to see through.",
+			"description": "A thatch wall with an opening at chest height to see through, four metres tall.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -8323,9 +8323,9 @@
 			"obtainable_now": true
 		},
 		"log_window": {
-			"name": "Rustic - Window",
+			"name": "Rustic - Window 2x4",
 			"kind": "structure",
-			"description": "A log wall with an opening at chest height to see through.",
+			"description": "A log wall with an opening at chest height to see through, four metres tall.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -8341,9 +8341,9 @@
 			"obtainable_now": true
 		},
 		"stone_window": {
-			"name": "Sturdy - Window",
+			"name": "Sturdy - Window 2x4",
 			"kind": "structure",
-			"description": "A stone wall with a sill and an opening at chest height to see through.",
+			"description": "A stone wall with a sill and an opening at chest height to see through, four metres tall.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -8359,9 +8359,9 @@
 			"obtainable_now": true
 		},
 		"brick_window": {
-			"name": "Superior - Window",
+			"name": "Superior - Window 2x4",
 			"kind": "structure",
-			"description": "A brick wall with an arched opening at chest height to see through.",
+			"description": "A brick wall with an arched opening at chest height to see through, four metres tall.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -8649,9 +8649,9 @@
 			"obtainable_now": true
 		},
 		"thatch_pillar": {
-			"name": "Crude - Pillar",
+			"name": "Crude - Pillar 4 m",
 			"kind": "structure",
-			"description": "A thatch pillar 2.6 m tall. Stands on the middle or a corner of a foundation or ceiling.",
+			"description": "A thatch pillar 4 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -8667,9 +8667,9 @@
 			"obtainable_now": true
 		},
 		"wooden_pillar": {
-			"name": "Refined - Pillar",
+			"name": "Refined - Pillar 4 m",
 			"kind": "structure",
-			"description": "A wooden pillar 2.6 m tall. Stands on the middle or a corner of a foundation or ceiling.",
+			"description": "A plank pillar 4 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -8685,9 +8685,9 @@
 			"obtainable_now": true
 		},
 		"log_pillar": {
-			"name": "Rustic - Pillar",
+			"name": "Rustic - Pillar 4 m",
 			"kind": "structure",
-			"description": "A log pillar 2.6 m tall. Stands on the middle or a corner of a foundation or ceiling.",
+			"description": "A log pillar 4 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -8703,9 +8703,9 @@
 			"obtainable_now": true
 		},
 		"stone_pillar": {
-			"name": "Sturdy - Pillar",
+			"name": "Sturdy - Pillar 4 m",
 			"kind": "structure",
-			"description": "A stone pillar 2.6 m tall. Stands on the middle or a corner of a foundation or ceiling.",
+			"description": "A stone pillar 4 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -8721,9 +8721,9 @@
 			"obtainable_now": true
 		},
 		"brick_pillar": {
-			"name": "Superior - Pillar",
+			"name": "Superior - Pillar 4 m",
 			"kind": "structure",
-			"description": "A brick pillar 2.6 m tall. Stands on the middle or a corner of a foundation or ceiling.",
+			"description": "A brick pillar 4 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -11274,9 +11274,9 @@
 			"obtainable_now": true
 		},
 		"engineered_wall": {
-			"name": "Engineered - Wall",
+			"name": "Engineered - Wall 2x4",
 			"kind": "structure",
-			"description": "A poured concrete wall, two metres wide.",
+			"description": "A poured concrete wall, two metres wide and four metres tall.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -11310,9 +11310,9 @@
 			"obtainable_now": true
 		},
 		"engineered_window": {
-			"name": "Engineered - Window",
+			"name": "Engineered - Window 2x4",
 			"kind": "structure",
-			"description": "A concrete wall with a window opening, two metres wide.",
+			"description": "A concrete wall with a window opening, two metres wide, four metres tall.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -11328,9 +11328,9 @@
 			"obtainable_now": true
 		},
 		"engineered_pillar": {
-			"name": "Engineered - Pillar",
+			"name": "Engineered - Pillar 4 m",
 			"kind": "structure",
-			"description": "A square concrete pillar to hold up a ceiling or a roof.",
+			"description": "A concrete pillar 4 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -13484,6 +13484,174 @@
 			"used_for": [],
 			"obtainable_now": true
 		},
+		"thatch_window_2x2": {
+			"name": "Crude - Window 2x2",
+			"kind": "structure",
+			"description": "A thatch wall with a window, 2 m wide and 2 m tall. Stack it on a Wall 2x2 to make a high window.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"thatch_pillar_2m": {
+			"name": "Crude - Pillar 2 m",
+			"kind": "structure",
+			"description": "A thatch pillar 2 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"thatch_pillar_1m": {
+			"name": "Crude - Pillar 1 m",
+			"kind": "structure",
+			"description": "A thatch pillar 1 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"log_window_2x2": {
+			"name": "Rustic - Window 2x2",
+			"kind": "structure",
+			"description": "A log wall with a window, 2 m wide and 2 m tall. Stack it on a Wall 2x2 to make a high window.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"log_pillar_2m": {
+			"name": "Rustic - Pillar 2 m",
+			"kind": "structure",
+			"description": "A log pillar 2 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"log_pillar_1m": {
+			"name": "Rustic - Pillar 1 m",
+			"kind": "structure",
+			"description": "A log pillar 1 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"wooden_window_2x2": {
+			"name": "Refined - Window 2x2",
+			"kind": "structure",
+			"description": "A plank wall with a window, 2 m wide and 2 m tall. Stack it on a Wall 2x2 to make a high window.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"wooden_pillar_2m": {
+			"name": "Refined - Pillar 2 m",
+			"kind": "structure",
+			"description": "A plank pillar 2 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"wooden_pillar_1m": {
+			"name": "Refined - Pillar 1 m",
+			"kind": "structure",
+			"description": "A plank pillar 1 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"stone_window_2x2": {
+			"name": "Sturdy - Window 2x2",
+			"kind": "structure",
+			"description": "A stone wall with a window, 2 m wide and 2 m tall. Stack it on a Wall 2x2 to make a high window.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"stone_pillar_2m": {
+			"name": "Sturdy - Pillar 2 m",
+			"kind": "structure",
+			"description": "A stone pillar 2 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"stone_pillar_1m": {
+			"name": "Sturdy - Pillar 1 m",
+			"kind": "structure",
+			"description": "A stone pillar 1 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"brick_window_2x2": {
+			"name": "Superior - Window 2x2",
+			"kind": "structure",
+			"description": "A brick wall with a window, 2 m wide and 2 m tall. Stack it on a Wall 2x2 to make a high window.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"brick_pillar_2m": {
+			"name": "Superior - Pillar 2 m",
+			"kind": "structure",
+			"description": "A brick pillar 2 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"brick_pillar_1m": {
+			"name": "Superior - Pillar 1 m",
+			"kind": "structure",
+			"description": "A brick pillar 1 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"engineered_window_2x2": {
+			"name": "Engineered - Window 2x2",
+			"kind": "structure",
+			"description": "A concrete wall with a window, 2 m wide and 2 m tall. Stack it on a Wall 2x2 to make a high window.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"engineered_pillar_2m": {
+			"name": "Engineered - Pillar 2 m",
+			"kind": "structure",
+			"description": "A concrete pillar 2 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"engineered_pillar_1m": {
+			"name": "Engineered - Pillar 1 m",
+			"kind": "structure",
+			"description": "A concrete pillar 1 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"fortified_window_2x2": {
+			"name": "Fortified - Window 2x2",
+			"kind": "structure",
+			"description": "A banded concrete wall with a window, 2 m wide and 2 m tall. Stack it on a Wall 2x2 to make a high window.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"fortified_pillar_2m": {
+			"name": "Fortified - Pillar 2 m",
+			"kind": "structure",
+			"description": "A banded concrete pillar 2 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"fortified_pillar_1m": {
+			"name": "Fortified - Pillar 1 m",
+			"kind": "structure",
+			"description": "A banded concrete pillar 1 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
 		"engineered_fence": {
 			"name": "Engineered - Fence",
 			"kind": "structure",
@@ -13501,9 +13669,9 @@
 			"obtainable_now": true
 		},
 		"fortified_window": {
-			"name": "Fortified - Window",
+			"name": "Fortified - Window 2x4",
 			"kind": "structure",
-			"description": "A banded concrete wall with a window opening, two metres wide.",
+			"description": "A banded concrete wall with a window opening, two metres wide, four metres tall.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -13579,9 +13747,9 @@
 			"obtainable_now": true
 		},
 		"fortified_wall": {
-			"name": "Fortified - Wall",
+			"name": "Fortified - Wall 2x4",
 			"kind": "structure",
-			"description": "A concrete wall banded with iron, two metres wide. Built to stand a siege.",
+			"description": "A concrete wall banded with iron, two metres wide and four metres tall. Built to stand a siege.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -13633,9 +13801,9 @@
 			"obtainable_now": true
 		},
 		"fortified_pillar": {
-			"name": "Fortified - Pillar",
+			"name": "Fortified - Pillar 4 m",
 			"kind": "structure",
-			"description": "A concrete pillar bound with iron bands.",
+			"description": "A banded concrete pillar 4 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true

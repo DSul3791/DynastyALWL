@@ -522,15 +522,17 @@ static func timber_set() -> Node3D:
 	return root
 
 
-# A ladder: two rails and rungs every 30 cm, 2.4 m tall, leaning-free (set flat against a wall). Walkable collision is Steve's climb job.
+# A ladder: two rails and rungs every 30 cm, 4.0 m tall (one storey, newWallPlan.md section 3), leaning-free (set flat against a wall). Walkable collision is Steve's climb job.
+const LADDER_HEIGHT_M := 4.0
+
 static func ladder() -> Node3D:
 	_materials()
 	var root: Node3D = Node3D.new()
 
 	for x in [-0.25, 0.25]:
-		_box(root, Vector3(0.07, 2.4, 0.07), Vector3(x, 1.2, 0.0), _frame)
+		_box(root, Vector3(0.07, LADDER_HEIGHT_M, 0.07), Vector3(x, LADDER_HEIGHT_M * 0.5, 0.0), _frame)
 
-	for i in 8:
+	for i in 13:
 		_box(root, Vector3(0.5, 0.05, 0.05), Vector3(0.0, 0.2 + 0.3 * float(i), 0.0), _planks)
 
 	return root
@@ -1596,26 +1598,32 @@ static func _tier_materials() -> void:
 	_concrete = _blocks_material(Color(0.6, 0.59, 0.56), 3, 127, 0.1)
 
 
-# A straight flight of stairs 1 m wide and 2.4 m long (z) rising 2.4 m: ten treads of 0.24 m, two side stringers and a handrail on one side. Mesh runs from z = +1.2 (the foot,
-# on the ground) to z = -1.2 (the top). Collision is the stepped blocks themselves. Walking up it needs the climb code (structures.json note).
+# A straight flight of stairs 1 m wide and 4.0 m long (z) rising 4.0 m (one storey, newWallPlan.md 10 item 5): sixteen treads of 0.25 m, two side stringers.
+# Mesh runs from z = +2.0 (the foot, on the ground) to z = -2.0 (the top). Collision is the stepped blocks themselves (a step of 0.25 m is under the 0.5 m
+# step-up). Walking up it needs the climb code (structures.json note).
+const STAIR_STEPS := 16
+const STAIR_STEP_M := 0.25
+
 static func stairs() -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
+	var half: float = STAIR_STEP_M * float(STAIR_STEPS) * 0.5
 
-	for i in 10:
-		var top: float = 0.24 * float(i + 1)
-		_box(root, Vector3(0.9, 0.06, 0.26), Vector3(0.0, top - 0.03, 1.2 - 0.24 * float(i) - 0.12), _planks)      # the tread
-		_box(root, Vector3(0.9, 0.2, 0.03), Vector3(0.0, top - 0.16, 1.2 - 0.24 * float(i) - 0.005), _frame)      # the riser
-		_solid(root, Vector3(0.9, 0.24, 0.24), Vector3(0.0, top - 0.12, 1.2 - 0.24 * float(i) - 0.12))
+	for i in STAIR_STEPS:
+		var top: float = STAIR_STEP_M * float(i + 1)
+		var z: float = half - STAIR_STEP_M * float(i)
+		_box(root, Vector3(0.9, 0.06, 0.27), Vector3(0.0, top - 0.03, z - 0.125), _planks)      # the tread
+		_box(root, Vector3(0.9, 0.2, 0.03), Vector3(0.0, top - 0.16, z - 0.005), _frame)      # the riser
+		_solid(root, Vector3(0.9, STAIR_STEP_M, STAIR_STEP_M), Vector3(0.0, top - 0.125, z - 0.125))
 
 	for x in [-0.47, 0.47]:
 		var stringer: MeshInstance3D = MeshInstance3D.new()
 		var plank: BoxMesh = BoxMesh.new()
-		plank.size = Vector3(0.06, 0.2, 3.4)
+		plank.size = Vector3(0.06, 0.2, STOREY_M * 1.4142)
 		stringer.mesh = plank
 		stringer.material_override = _frame
-		stringer.position = Vector3(x, 1.2, 0.0)
-		stringer.rotation = Vector3(atan2(2.4, 2.4), 0.0, 0.0)
+		stringer.position = Vector3(x, STOREY_M * 0.5, 0.0)
+		stringer.rotation = Vector3(atan2(STOREY_M, STOREY_M), 0.0, 0.0)
 		root.add_child(stringer)
 
 	return root
@@ -2617,33 +2625,33 @@ static func _iron_mat() -> StandardMaterial3D:
 	return _iron
 
 
-# Stairs of a tier, the wooden stairs' size and steps (1 m wide, ten 0.24 m steps from z = +1.2 at the foot to z = -1.2 at the top, 2.4 m up), each step solid.
+# Stairs of a tier, the wooden stairs' size and steps (1 m wide, sixteen 0.25 m steps from z = +2.0 at the foot to z = -2.0 at the top, 4.0 m up), each step solid.
 # "log": split-log treads, flat face up, on two round log stringers. "stone" and "brick": solid stepped masonry down to the ground, a stone tread on each step.
 static func tier_stairs(kind: String = "stone") -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
 
-	for i in 10:
-		var top: float = 0.24 * float(i + 1)
-		var z: float = 1.2 - 0.24 * float(i) - 0.12
+	for i in STAIR_STEPS:
+		var top: float = STAIR_STEP_M * float(i + 1)
+		var z: float = STAIR_STEP_M * float(STAIR_STEPS) * 0.5 - STAIR_STEP_M * float(i) - 0.125
 
 		if kind == "log":
-			_box(root, Vector3(0.94, 0.12, 0.26), Vector3(0.0, top - 0.06, z), _cedar)
-			_box(root, Vector3(0.9, 0.02, 0.22), Vector3(0.0, top - 0.005, z), _planks)                 # the split face
-			_solid(root, Vector3(0.9, 0.24, 0.24), Vector3(0.0, top - 0.12, z))
+			_box(root, Vector3(0.94, 0.12, 0.27), Vector3(0.0, top - 0.06, z), _cedar)
+			_box(root, Vector3(0.9, 0.02, 0.23), Vector3(0.0, top - 0.005, z), _planks)                 # the split face
+			_solid(root, Vector3(0.9, STAIR_STEP_M, STAIR_STEP_M), Vector3(0.0, top - 0.125, z))
 		else:
 			var body: StandardMaterial3D = {"stone": _stone, "concrete": _concrete}.get(kind, _brick)
-			_box(root, Vector3(1.0, top - 0.04, 0.24), Vector3(0.0, (top - 0.04) * 0.5, z), body)
-			_box(root, Vector3(1.04, 0.04, 0.27), Vector3(0.0, top - 0.02, z - 0.015), _concrete if kind == "concrete" else _flag)   # the tread, its nose proud of the riser
-			_solid(root, Vector3(1.0, top, 0.24), Vector3(0.0, top * 0.5, z))
+			_box(root, Vector3(1.0, top - 0.04, STAIR_STEP_M), Vector3(0.0, (top - 0.04) * 0.5, z), body)
+			_box(root, Vector3(1.04, 0.04, 0.28), Vector3(0.0, top - 0.02, z - 0.015), _concrete if kind == "concrete" else _flag)   # the tread, its nose proud of the riser
+			_solid(root, Vector3(1.0, top, STAIR_STEP_M), Vector3(0.0, top * 0.5, z))
 
 	if kind == "log":
 		for x in [-0.38, 0.38]:   # under the treads, inside the stairs' metre
 			var stringer: MeshInstance3D = MeshInstance3D.new()
-			stringer.mesh = _log_mesh(3.1, 0.2, false)
+			stringer.mesh = _log_mesh(STOREY_M * 1.4142 - 0.3, 0.2, false)
 			stringer.material_override = _log
-			stringer.position = Vector3(x, 1.15, 0.0)
-			stringer.rotation = Vector3(PI * 0.5 + atan2(2.4, 2.4), 0.0, 0.0)
+			stringer.position = Vector3(x, STOREY_M * 0.5 - 0.05, 0.0)
+			stringer.rotation = Vector3(PI * 0.5 + atan2(STOREY_M, STOREY_M), 0.0, 0.0)
 			root.add_child(stringer)
 
 	return root
@@ -2966,6 +2974,68 @@ static func short_wall(tier: String, height: float) -> Node3D:
 
 	full.free()
 	_solid(root, Vector3(2.0, height, thick), Vector3(0.0, height * 0.5, 0.0))
+	return root
+
+
+# A wall, doorway or window of a tier drawn one storey tall (newWallPlan.md, D2, D7, D8: every wall, doorway and window is 4.0 m tall now): `root` is the
+# piece as its 2.4 m look builds it (the opening, the doors and the hang-ups stay as they were) and over it a band of the tier's wall, `width` m wide, up to
+# STOREY_M, solid. A look only; the model files draw the joined 4.0 m model (tools/cut_wall_models.py).
+# shortcut: the band is one plain box of the tier's wall colour, without the course lines; the model files give them, revisit if Dave complains.
+const STOREY_M := 4.0       # one storey: the height of a wall, doorway, window, pillar and stair (was 2.4)
+const OLD_WALL_M := 2.4     # the height the wall looks above are built to
+
+static func tall(root: Node3D, tier: String, width: float) -> Node3D:
+	var rise: float = STOREY_M - OLD_WALL_M
+	var thick: float = 0.3 if tier in ["fortified", "log"] else 0.25
+	_box(root, Vector3(width, rise, thick - 0.06), Vector3(0.0, OLD_WALL_M + rise * 0.5, 0.0), _band_material(tier))
+	_solid(root, Vector3(width, rise, thick), Vector3(0.0, OLD_WALL_M + rise * 0.5, 0.0))
+	return root
+
+
+static func _band_material(tier: String) -> StandardMaterial3D:
+	_tier_materials()
+
+	match tier:
+		"thatch":
+			return _thatch
+		"log":
+			return _cedar
+		"stone":
+			return _stone
+		"brick":
+			return _bricks
+		"engineered", "fortified":
+			return _concrete
+
+	return _planks
+
+
+# `model` (any look built to `from_h` m tall) drawn `to_h` m tall: its meshes squeezed or stretched under one node, its box solids resized the same way
+# (a Window 2x2 or a Pillar 4 m, 2 m or 1 m from the old 2.4 m window or the 2.6 m pillar). A look only; the model files draw the real cut.
+# shortcut: a stretched window's opening moves with the squeeze (the plan keeps it at 0.9 m); the model files keep it, revisit if Dave complains.
+static func stretched(model: Node3D, from_h: float, to_h: float) -> Node3D:
+	var s: float = to_h / from_h
+	var root: Node3D = Node3D.new()
+	var visual: Node3D = Node3D.new()
+	visual.scale = Vector3(1.0, s, 1.0)
+	root.add_child(visual)
+
+	for child in model.get_children():
+		model.remove_child(child)
+
+		if child is StaticBody3D:
+			for shape in child.find_children("*", "CollisionShape3D", true, false):
+				var box: BoxShape3D = (shape as CollisionShape3D).shape as BoxShape3D
+
+				if box != null:
+					var at: Vector3 = (shape as CollisionShape3D).position
+					_solid(root, Vector3(box.size.x, box.size.y * s, box.size.z), Vector3(at.x, at.y * s, at.z), (shape as CollisionShape3D).rotation)
+
+			child.free()
+		else:
+			visual.add_child(child)
+
+	model.free()
 	return root
 
 

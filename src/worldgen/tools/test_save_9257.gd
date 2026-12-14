@@ -12,6 +12,7 @@ extends SceneTree
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const SkillWeb := preload("res://src/shared/skill_web.gd")
+const Rules := preload("res://src/shared/placement_rules.gd")
 const FIXTURE := "res://src/worldgen/tools/save_fixtures/build_9257"
 const DIR := "user://test_save_9257"
 const NEW_SKILLS := ["hand_to_hand", "spear", "stealth", "archery", "cooking", "swimming"]   # skills.json skills added since 9257
@@ -121,7 +122,12 @@ func snapshot(items) -> Dictionary:
 
 	for id in items._items:
 		var it: Dictionary = items._items[id]
-		var where: String = "%d,%d" % [roundi(it["pos"].x * 10.0), roundi(it["pos"].z * 10.0)]
+		var flat := Vector2(it["pos"].x, it["pos"].z)
+
+		if it.has("struct") and items._structures.get(str(it["struct"]["kind"]), {}).has("footprint_z_was"):
+			flat = Rules.world_of({"pos": it["pos"], "yaw": float(it["struct"].get("yaw", 0.0))}, Vector2(0.0, Rules.WALLS_STAIR_SHIFT_M))   # the load moved this old stair 0.8 m toward its top (newWallPlan.md section 7 item 6): read it where the 9257 store had it (test_walls_4m_load checks the move)
+
+		var where: String = "%d,%d" % [roundi(flat.x * 10.0), roundi(flat.y * 10.0)]
 
 		if it.has("tree"):
 			snap["trees"] += 1

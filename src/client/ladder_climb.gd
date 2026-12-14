@@ -1,10 +1,10 @@
 extends RefCounted
-# Climbing a placed ladder (structure `ladder`, 2.4 m tall, set flat against a wall; Sal's building items, Steve's climb).
+# Climbing a placed ladder (structure `ladder`, 4.0 m tall: one storey, newWallPlan.md, set flat against a wall; Sal's building items, Steve's climb).
 # Walk up to it facing it and hold W: you grab on, W climbs, S goes down (off the bottom you step away), Space lets go
 # backwards. Off the top you step forward onto the edge. Gravity is off while you hold on. The ladder has no collider, so
 # this is pure maths on the ladder rows the inventory view keeps ({"pos", "yaw"} in degrees); `step` returns what to do.
 
-const HEIGHT_M := 2.4
+const HEIGHT_M := 4.0
 const REACH_M := 0.7              # how far in front of the ladder a hand reaches
 const HALF_WIDTH_M := 0.45
 const HOLD_M := 0.4               # the body hangs this far in front of the rails

@@ -113,6 +113,11 @@ func _scaled(cost: Array, mult: int) -> Array:
 	return cost.map(func(c): return [str(c[0]), int(c[1]) * mult])
 
 
+# `cost` times n / d, each amount rounded up (newWallPlan.md section 6: whole-number maths, 42 x 5/3 is 70).
+func _up(cost: Array, n: int, d: int) -> Array:
+	return cost.map(func(c): return [str(c[0]), maxi(ceili(float(int(c[1]) * n) / float(d)), 1)])
+
+
 func _door_data_checks(live: Dictionary) -> void:
 	var structures: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/structures.json"))["structures"]
 	var door_cost: Dictionary = {"crude": [["stick", 50], ["twine", 100]], "rustic": [["lumber", 5]], "refined": [["hardwood_board", 6], ["iron_ingot", 1]],
@@ -141,7 +146,7 @@ func _door_data_checks(live: Dictionary) -> void:
 		for opening in frames:
 			var fk: String = str(frames[opening])
 			var mult: int = 2 if opening.begins_with("double") else 1
-			check(live.has(fk) and _cost_key(live[fk]["cost"]) == _cost_key(_scaled(live[wall[tier]]["cost"], mult)), "%s: frame costs its tier's wall x%d" % [fk, mult])
+			check(live.has(fk) and _cost_key(live[fk]["cost"]) == _cost_key(_up(_scaled(live[wall[tier]]["cost_was"], mult), 5, 3)), "%s: frame costs its tier's old wall x%d, then 5/3 for the 4 m storey (newWallPlan.md section 6)" % [fk, mult])
 			var frow: Dictionary = structures.get(fk, {})
 			check(str(frow.get("opening", "")) == opening and not frow.has("use") and not frow.has("toggle") and not frow.has("blocks_walk") and not frow.has("use_pace_ms") and str(frow.get("piece_kind", "")) == "wall", "%s: an empty %s frame (no door, no use)" % [fk, opening])
 			check(live.has(fk) and int(live[fk]["hammer"]) == hammer and str(live[fk]["station"]) == "", "%s: hammer as its tier's doorway, no station" % fk)
@@ -181,11 +186,68 @@ func _wall_size_checks(live: Dictionary) -> void:
 			check(str(row["name"]) == "%s - Wall 2x%d" % [t[2], size[0]] and int(row["number"]) == 430 + n and int(items_data[id]["number"]) == 1698 + n and int(def["state"]) == 555 + n, "%s: named %s - Wall 2x%d, numbers %d, %d and %d" % [id, t[2], size[0], 430 + n, 1698 + n, 555 + n])
 			check(str(def["piece_kind"]) == "wall" and float(def["height_m"]) == float(size[1]) and float(def["footprint_x"]) == 2.0 and str(def["kit"]) == id and LookTable.has_look(str(def["look"])), "%s: a 2 m wide wall %.0f m tall with a look" % [id, float(size[1])])
 			check(int(row["hammer"]) == int(whole["hammer"]), "%s: the hammer its tier's wall needs" % id)
-			var want: Array = whole["cost"].map(func(c): return [str(c[0]), ceilf(float(int(c[1]) * int(size[2])) / float(size[3]))])
-			check(JSON.stringify(row["cost"]) == JSON.stringify(want), "%s: costs the tier wall in proportion to its area, rounded up (%s, wanted %s)" % [id, JSON.stringify(row["cost"]), JSON.stringify(want)])
+			var want: Array = _up(whole["cost_was"], int(size[2]), int(size[3]))   # from the wall's cost before the 4 m storey (cost_was), never from its new one
+			check(_cost_key(row["cost"]) == _cost_key(want), "%s: costs the tier's old wall in proportion to its area, rounded up (%s, wanted %s)" % [id, JSON.stringify(row["cost"]), JSON.stringify(want)])
 			n += 1
 
 	check(n == 14, "seven tiers, two sizes (%d)" % n)
+
+
+# newWallPlan.md PR 2 (Dave 13 Dec 2026, D2, D7, D8, D12): every wall, doorway, window, pillar and stair is one storey (4.0 m; the stair 4.0 m long too), at 5/3 of
+# its old cost (`cost_was` keeps the old one, and `height_m_was` and `footprint_z_was` the old sizes for the saved-world step); the Wall, Window and Pillar are
+# named for their size; Window 2x2, Pillar 2 m and Pillar 1 m are new for the seven tiers (numbers in order: items 1712 to 1732, blueprints 444 to 464, states 569 to 589).
+func _wall_4m_checks(live: Dictionary) -> void:
+	var structures: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/structures.json"))["structures"]
+	var items_data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/items.json"))["items"]
+	var tiers: Array = [["thatch", "Crude", "thatch_wall", "thatch_window", "thatch_pillar", ""], ["log", "Rustic", "log_wall", "log_window", "log_pillar", "log_stairs"], ["wooden", "Refined", "wall_section", "window_section", "wooden_pillar", "stairs_wood"],
+		["stone", "Sturdy", "stone_wall", "stone_window", "stone_pillar", "stone_stairs"], ["brick", "Superior", "brick_wall", "brick_window", "brick_pillar", "brick_stairs"], ["engineered", "Engineered", "engineered_wall", "engineered_window", "engineered_pillar", "engineered_stairs"],
+		["fortified", "Fortified", "fortified_wall", "fortified_window", "fortified_pillar", "fortified_stairs"]]
+	var grown: int = 0
+	var n: int = 0
+
+	for t in tiers:
+		var kinds: Array = [str(t[2]), str(t[3]), str(t[4])]
+
+		for k in structures:
+			if str(structures[k].get("piece_kind", "")) == "wall" and str(structures[k].get("opening", "")) != "" and str(structures[k].get("attach_to", "")) == "" and (str(k).begins_with(str(t[0]) + "_") or (t[0] == "wooden" and (str(k) in ["doorway_section", "double_doorway"] or str(k).begins_with("wood_")))):
+				kinds.append(str(k))   # the four doorway frames of the tier
+
+		if str(t[5]) != "":
+			kinds.append(str(t[5]))
+
+		for k in kinds:
+			var def: Dictionary = structures[k]
+			var row: Dictionary = live[k]
+			grown += 1
+			check(float(def.get("height_m", 0.0)) == 4.0 and def.has("height_m_was"), "%s: 4.0 m tall, the old height kept as height_m_was" % k)
+			check(row.has("cost_was") and _cost_key(row["cost"]) == _cost_key(_up(row["cost_was"], 5, 3)), "%s: costs 5/3 of its old cost, rounded up (%s from %s)" % [k, JSON.stringify(row["cost"]), JSON.stringify(row.get("cost_was", []))])
+
+			if k.contains("stairs") or k == "stairs_wood":
+				check(float(def["footprint_z"]) == 4.0 and float(def["footprint_z_was"]) == 2.4, "%s: a 4.0 m stair, 2.4 m before" % k)
+
+		check(str(live[str(t[2])]["name"]) == "%s - Wall 2x4" % t[1] and str(live[str(t[3])]["name"]) == "%s - Window 2x4" % t[1] and str(live[str(t[4])]["name"]) == "%s - Pillar 4 m" % t[1], "%s: Wall 2x4, Window 2x4 and Pillar 4 m in the hammer's list (Q3, Q4 of the plan)" % t[1])
+		check(str(items_data[str(t[2])]["name"]) == str(live[str(t[2])]["name"]) and str(items_data[str(t[4])]["name"]) == str(live[str(t[4])]["name"]), "%s: the items carry the hammer's names" % t[1])
+
+		for piece in [["window_2x2", "Window 2x2", 2.0, 5, 6, 3], ["pillar_2m", "Pillar 2 m", 2.0, 5, 6, 4], ["pillar_1m", "Pillar 1 m", 1.0, 5, 12, 4]]:
+			var id: String = "%s_%s" % [t[0], piece[0]]
+			var src: Dictionary = live[str(t[int(piece[5])])]
+			var order: int = ["window_2x2", "pillar_2m", "pillar_1m"].find(piece[0]) + 3 * n
+			check(live.has(id) and structures.has(id) and items_data.has(id), "%s: a blueprint, a structure and an item" % id)
+
+			if not (live.has(id) and structures.has(id) and items_data.has(id)):
+				continue
+
+			check(str(live[id]["name"]) == "%s - %s" % [t[1], piece[1]] and int(live[id]["number"]) == 444 + order and int(items_data[id]["number"]) == 1712 + order and int(structures[id]["state"]) == 569 + order, "%s: named %s - %s, numbers %d, %d and %d" % [id, t[1], piece[1], 444 + order, 1712 + order, 569 + order])
+			check(float(structures[id]["height_m"]) == float(piece[2]) and LookTable.has_look(str(structures[id]["look"])) and str(structures[id]["kit"]) == id and not live[id].has("recipe"), "%s: %.0f m tall, a look, no kit" % [id, float(piece[2])])
+			check(_cost_key(live[id]["cost"]) == _cost_key(_up(src["cost_was"], int(piece[3]), int(piece[4]))) and int(live[id]["hammer"]) == int(src["hammer"]) and str(live[id]["category"]) == str(src["category"]), "%s: costs %d/%d of the tier's old piece, its hammer and its page" % [id, int(piece[3]), int(piece[4])])
+
+		# the gables take their share of the tier's old wall (newWallPlan.md section 6)
+		var gable: String = "%s_gable" % t[0]
+		check(_cost_key(live[gable]["cost"]) == _cost_key(_up(live[str(t[2])]["cost_was"], 5, 12)) and _cost_key(live[gable + "_65"]["cost"]) == _cost_key(_up(live[str(t[2])]["cost_was"], 5, 24)) and live[gable].has("cost_was"), "%s: Gable 45 costs 5/12 and Gable 65 5/24 of the tier's old wall, rounded up" % t[1])
+		n += 1
+
+	check(grown == 7 * 3 + 28 + 6, "seven walls, windows and pillars, 28 doorway frames and six stairs grew to 4 m (%d)" % grown)
+	check(items_data.size() > 0 and int(JSON.parse_string(FileAccess.get_file_as_string("res://data/items/items.json"))["next_number"]) == 1733 and int(JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json"))["next_number"]) == 465, "next numbers: item 1733, blueprint 465")
 
 
 func _init() -> void:
@@ -228,15 +290,16 @@ func _init() -> void:
 		check(bool(recipe.get("retired", false)), "%s: kit recipe %d is retired, not removed" % [id, int(recipe["number"])])
 		if id != "feather_bed" and id != "canopy_bed" and not id in ["blacksmithy", "saw_mill", "plank_chest", "bench", "chair", "table", "stone_forge"]:   # the two beds used to take the bed below them as a kit; now they list its raw materials. The Smithy and Sawmill (phase 2b, master s2.7, s4 item 6) and the graded furniture rows (phase 3, master s3.5, test_furniture_grades) are re-costed by Mission 001; the Primitive smithy (stone_forge) by GOALS-REPAIR R2 (no Hide, master s2.7 item 2)
 			var tier_recosted: bool = ["Rustic - ", "Refined - ", "Sturdy - ", "Superior - "].any(func(p): return str(row["name"]).begins_with(p))   # QA #84 (Dave 8 Dec 2026): tier pieces have their own materials now
-			check(tier_recosted or JSON.stringify(row["cost"]) == JSON.stringify(recipe["needs"]), "%s: cost equals the retired kit recipe" % id)
+			check(tier_recosted or JSON.stringify(row.get("cost_was", row["cost"])) == JSON.stringify(recipe["needs"]), "%s: cost (cost_was where a wall update raised it) equals the retired kit recipe" % id)
 		# A retired kit recipe can never be learned (the recipe table skips it), so a blueprint marked unknown could never be built (fireplace, Dino S-place 2 Nov).
 		check(bool(row.get("known", true)) or bool(row.get("locked", false)), "%s: known (or locked), since its kit recipe is retired and cannot be learned" % id)
 
-	check(live.size() == 356 and live.has("log_raft") and live.has("outrigged_canoe") and live.has("sap_tap") and live.has("spinning_wheel") and live.has("horse_log_sleigh") and live.has("crude_log_bridge") and live.has("rustic_log_bridge_5") and live.has("refined_board_bridge_10") and live.has("sturdy_stone_bridge_20") and live.has("thatch_gable") and live.has("fortified_gable_65") and live.has("log_sleigh") and live.has("thatch_roof_valley") and live.has("fortified_roof_valley_65") and live.has("tent") and live.has("mine_shaft") and live.has("rabbit_cage") and live.has("iron_bird_cage") and live.has("food_bowl") and live.has("crude_chicken_coop") and live.has("fortified_chicken_coop") and live.has("campfire") and not bool(live["chest"]["known"]) and bool(live["chest"]["locked"]) and not live.has("crude_chest") and live.has("wicker_basket") and not live.has("wooden_hand_pump") and not live.has("iron_hand_pump") and not live.has("iron_deep_well_pump") and live.has("grill") and live.has("cooking_pot") and live.has("griddle") and live.has("quern") and live.has("small_log_sled") and live.has("small_wagon") and live.has("sawbuck") and live.has("small_garden_plot") and live.has("large_garden_plot") and not live.has("thatch_garden_plot") and not live.has("stone_garden_plot") and not live.has("brick_garden_plot") and not live.has("wooden_pipe") and not live.has("wooden_pipe_elbow") and not live.has("wooden_pipe_tee") and not live.has("iron_pipe") and not live.has("iron_tap") and live.has("fortified_roof_corner") and live.has("primitive_well") and live.has("advanced_well") and live.has("fortified_window") and live.has("fortified_floor") and live.has("fortified_stairs") and live.has("fortified_fence") and live.has("engineered_fence") and live.has("engineered_gate") and live.has("medium_resource_bin") and live.has("large_resource_bin") and live.has("fortified_roof") and live.has("fortified_roof_65") and live.has("log_roof_65") and live.has("roof_section_65") and live.has("stone_roof_65") and live.has("brick_roof_65") and live.has("engineered_roof_65") and live.has("advanced_smithy") and live.has("improved_smelter") and live.has("thatch_roof_65") and live.has("handcart") and live.has("food_preparation_table") and live.has("fireplace_cooking_crane") and live.has("warehouse_desk") and live.has("large_wooden_chest") and live.has("grindstone") and live.has("leatherworking_table") and live.has("tailors_table") and live.has("loom") and live.has("mixer") and live.has("engineered_wall") and live.has("fortified_wall_top") and live.has("log_bench") and live.has("log_table") and live.has("log_double_bench") and live.has("log_backed_bench") and live.has("carving_station") and not live.has("log_shelf") and live.has("wooden_crate") and live.has("iron_chest") and live.has("preserving_jar") and live.has("root_cellar") and not live.has("iron_anvil") and not live.has("clay_bloomery") and live.has("smelter") and live.has("large_forge") and live.has("master_forge") and live.has("bellows") and live.has("quenching_trough") and live.has("storage_jar") and live.has("kiln") and live.has("oil_press") and live.has("raised_cistern") and live.has("stone_well") and live.has("wooden_torch_post") and live.has("iron_brazier") and live.has("double_doorway") and live.has("wooden_railing") and live.has("stone_workbench") and live.has("wooden_barrel") and live.has("stone_pillar") and live.has("brick_roof_corner") and live.has("log_foundation") and live.has("brick_window") and live.has("thatch_fence") and live.has("iron_gate") and not live.has("rough_bed") and live.has("log_wall") and live.has("stone_wall") and live.has("brick_roof") and live.has("fireplace") and live.has("log_workbench") and live.has("stone_forge") and live.has("blacksmithy") and live.has("saw_mill") and not live.has("woodworking_table") and live.has("clay_hearth") and live.has("oven") and live.has("vice"), "every placed piece is a blueprint except the pack-made rough bed and the pipes, taps and drip heads laid from the hand; the Campfire is both, made in the pack or built with the hammer (%d: 356 with the 14 Wall 2x2 and Wall 2x1 pieces, newWallPlan PR 1, 14 Dec 2026; 342 with the Outrigged Canoe, Dave 13 Dec 2026; 341 with the Log raft, Dave 13 Dec 2026; 340 with the Sap tap, coordinator 13 Dec 2026; 339 with the Spinning wheel, TODO W3 13 Dec 2026; 338 with the Horse log sleigh, Dave 10 Dec 2026; 337 with the three hammer Log piles retired again, Dave 10 Dec 2026; 340 with the three Log piles, QA #123 9 Dec 2026; 297 with the Mine shaft, Dave 4 Dec 2026; 296 with the Rabbit cage and three Bird cages, Dave 4 Dec 2026; 292 with the Food bowl, Dave 2 Dec 2026; 291 with the seven Chicken coops, Dave 2 Dec 2026; 284 with the Campfire, Dave 26 Nov 2026 \"campfire both\"; 283 with the Storage barrel, Dave 22 Nov 2026; 282 without the Crude - Chest, with the Wicker - Chest hidden and locked, Dave 21 Nov 2026; 283 with the Small chest, Dave 21 Nov 2026; 282 after Dave retired the three pumps 20 Nov 2026, PLUMBING_DESIGN s10; 285 after the 19 Nov 2026 pipe rework retired the three wooden pipe blueprints, PLUMBING_DESIGN s9; 291 with the Small log sled and Small wagon, TREE_WOOD_TOOLS_DESIGN.md W-14; 283 with the Log bench, Log table, Double bench, Backed bench and Wood carving station of the 15 Nov 2026 knife list, TREE_WOOD_TOOLS_DESIGN.md W-6..W-9; 278 with the Sawbuck of TREE_WOOD_TOOLS_DESIGN.md W-4; 277 with the three gardening plot sizes for the four tier plots, Dave 14 Nov 2026)" % live.size())
+	check(live.size() == 377 and live.has("log_raft") and live.has("outrigged_canoe") and live.has("sap_tap") and live.has("spinning_wheel") and live.has("horse_log_sleigh") and live.has("crude_log_bridge") and live.has("rustic_log_bridge_5") and live.has("refined_board_bridge_10") and live.has("sturdy_stone_bridge_20") and live.has("thatch_gable") and live.has("fortified_gable_65") and live.has("log_sleigh") and live.has("thatch_roof_valley") and live.has("fortified_roof_valley_65") and live.has("tent") and live.has("mine_shaft") and live.has("rabbit_cage") and live.has("iron_bird_cage") and live.has("food_bowl") and live.has("crude_chicken_coop") and live.has("fortified_chicken_coop") and live.has("campfire") and not bool(live["chest"]["known"]) and bool(live["chest"]["locked"]) and not live.has("crude_chest") and live.has("wicker_basket") and not live.has("wooden_hand_pump") and not live.has("iron_hand_pump") and not live.has("iron_deep_well_pump") and live.has("grill") and live.has("cooking_pot") and live.has("griddle") and live.has("quern") and live.has("small_log_sled") and live.has("small_wagon") and live.has("sawbuck") and live.has("small_garden_plot") and live.has("large_garden_plot") and not live.has("thatch_garden_plot") and not live.has("stone_garden_plot") and not live.has("brick_garden_plot") and not live.has("wooden_pipe") and not live.has("wooden_pipe_elbow") and not live.has("wooden_pipe_tee") and not live.has("iron_pipe") and not live.has("iron_tap") and live.has("fortified_roof_corner") and live.has("primitive_well") and live.has("advanced_well") and live.has("fortified_window") and live.has("fortified_floor") and live.has("fortified_stairs") and live.has("fortified_fence") and live.has("engineered_fence") and live.has("engineered_gate") and live.has("medium_resource_bin") and live.has("large_resource_bin") and live.has("fortified_roof") and live.has("fortified_roof_65") and live.has("log_roof_65") and live.has("roof_section_65") and live.has("stone_roof_65") and live.has("brick_roof_65") and live.has("engineered_roof_65") and live.has("advanced_smithy") and live.has("improved_smelter") and live.has("thatch_roof_65") and live.has("handcart") and live.has("food_preparation_table") and live.has("fireplace_cooking_crane") and live.has("warehouse_desk") and live.has("large_wooden_chest") and live.has("grindstone") and live.has("leatherworking_table") and live.has("tailors_table") and live.has("loom") and live.has("mixer") and live.has("engineered_wall") and live.has("fortified_wall_top") and live.has("log_bench") and live.has("log_table") and live.has("log_double_bench") and live.has("log_backed_bench") and live.has("carving_station") and not live.has("log_shelf") and live.has("wooden_crate") and live.has("iron_chest") and live.has("preserving_jar") and live.has("root_cellar") and not live.has("iron_anvil") and not live.has("clay_bloomery") and live.has("smelter") and live.has("large_forge") and live.has("master_forge") and live.has("bellows") and live.has("quenching_trough") and live.has("storage_jar") and live.has("kiln") and live.has("oil_press") and live.has("raised_cistern") and live.has("stone_well") and live.has("wooden_torch_post") and live.has("iron_brazier") and live.has("double_doorway") and live.has("wooden_railing") and live.has("stone_workbench") and live.has("wooden_barrel") and live.has("stone_pillar") and live.has("brick_roof_corner") and live.has("log_foundation") and live.has("brick_window") and live.has("thatch_fence") and live.has("iron_gate") and not live.has("rough_bed") and live.has("log_wall") and live.has("stone_wall") and live.has("brick_roof") and live.has("fireplace") and live.has("log_workbench") and live.has("stone_forge") and live.has("blacksmithy") and live.has("saw_mill") and not live.has("woodworking_table") and live.has("clay_hearth") and live.has("oven") and live.has("vice"), "every placed piece is a blueprint except the pack-made rough bed and the pipes, taps and drip heads laid from the hand; the Campfire is both, made in the pack or built with the hammer (%d: 356 with the 14 Wall 2x2 and Wall 2x1 pieces, newWallPlan PR 1, 14 Dec 2026; 342 with the Outrigged Canoe, Dave 13 Dec 2026; 341 with the Log raft, Dave 13 Dec 2026; 340 with the Sap tap, coordinator 13 Dec 2026; 339 with the Spinning wheel, TODO W3 13 Dec 2026; 338 with the Horse log sleigh, Dave 10 Dec 2026; 337 with the three hammer Log piles retired again, Dave 10 Dec 2026; 340 with the three Log piles, QA #123 9 Dec 2026; 297 with the Mine shaft, Dave 4 Dec 2026; 296 with the Rabbit cage and three Bird cages, Dave 4 Dec 2026; 292 with the Food bowl, Dave 2 Dec 2026; 291 with the seven Chicken coops, Dave 2 Dec 2026; 284 with the Campfire, Dave 26 Nov 2026 \"campfire both\"; 283 with the Storage barrel, Dave 22 Nov 2026; 282 without the Crude - Chest, with the Wicker - Chest hidden and locked, Dave 21 Nov 2026; 283 with the Small chest, Dave 21 Nov 2026; 282 after Dave retired the three pumps 20 Nov 2026, PLUMBING_DESIGN s10; 285 after the 19 Nov 2026 pipe rework retired the three wooden pipe blueprints, PLUMBING_DESIGN s9; 291 with the Small log sled and Small wagon, TREE_WOOD_TOOLS_DESIGN.md W-14; 283 with the Log bench, Log table, Double bench, Backed bench and Wood carving station of the 15 Nov 2026 knife list, TREE_WOOD_TOOLS_DESIGN.md W-6..W-9; 278 with the Sawbuck of TREE_WOOD_TOOLS_DESIGN.md W-4; 277 with the three gardening plot sizes for the four tier plots, Dave 14 Nov 2026)" % live.size())
 
 	# Dave 10 Nov 2026 (docs/design/buildables_plan.md): no hammer blueprint needs a workbench near.
 	_door_data_checks(live)
 	_wall_size_checks(live)
+	_wall_4m_checks(live)
 	# QA #121 (Dave 9 Dec 2026, R-BUILD-TIER-MATERIALS): each tier keeps to its own materials; the Rustic (log cabin) pieces take planks and nails, no hardwood boards.
 	check(live.keys().filter(func(k): return str(k).begins_with("log_") and str(live[k].get("name", "")).begins_with("Rustic - ") and JSON.stringify(live[k]["cost"]).contains("hardwood_board")).is_empty(), "no Rustic piece needs hardwood boards")
 	# B4 (coordinator 14 Dec 2026, reading Dave's QA #84 list of 8 Dec, R-BUILD-TIER-MATERIALS): every Refined piece takes Copper nails or better, never another nail key, thatch or twine.
