@@ -417,6 +417,35 @@
 			"stage": "start"
 		},
 		{
+			"id": "log_sleigh",
+			"title": "Build a Log sleigh",
+			"hint": "Hold the hammer, right click and pick Log sleigh: 4 logs, 12 sticks and 8 twine. It hauls up to seven logs. Put logs on it, take hold of it and pull it to your camp.",
+			"after": [
+				"fell",
+				"hammer"
+			],
+			"check": {
+				"event": "placed",
+				"what": "log_sleigh",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "plant_tree",
+			"title": "Plant a tree seed",
+			"hint": "A felled tree drops its own seeds, for example English oak seed. Hold the hoe, right click, choose Plant, then choose the tree seed. Left click on open ground under open sky to plant it. Nothing can be planted in winter. The seed grows into a new tree.",
+			"after": [
+				"fell",
+				"hoe"
+			],
+			"check": {
+				"event": "tree_planted",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
 			"id": "dig_clay",
 			"title": "Dig clay",
 			"hint": "Craft a Wooden - Shovel (2 sticks; keep a stone in your pack), then dig where the ground is clay or under wet lowland soil. Clay makes pots, the smoker and the smelters.",
@@ -581,6 +610,35 @@
 				"count": 1
 			},
 			"stage": "copper_bronze"
+		},
+		{
+			"id": "saw_planks",
+			"title": "Saw planks",
+			"hint": "Hold a saw, such as the Copper - Saw. In the inventory (I), craft Planks by hand from a softwood log, such as pine, spruce or fir: one log makes 6 planks. A Sawbuck nearby saws faster.",
+			"after": [
+				"hardwood_boards",
+				"fell"
+			],
+			"check": {
+				"made_item": "lumber",
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "loom",
+			"title": "Build a Loom",
+			"hint": "Hold the hammer, right click and pick Loom: 2 logs, 10 sticks, 6 twine and 4 clay. Weave fiber cloth on it from plant fiber: 8 fiber make 1 cloth. Cloth makes the sail of a log raft.",
+			"after": [
+				"hammer",
+				"dig_clay"
+			],
+			"check": {
+				"event": "placed",
+				"what": "loom",
+				"count": 1
+			},
+			"stage": "start"
 		},
 		{
 			"id": "small_chest",
@@ -797,6 +855,101 @@
 				"count": 15
 			},
 			"stage": "start"
+		},
+		{
+			"id": "till_bed",
+			"title": "Till a garden bed",
+			"hint": "Hold the hoe, right click and choose Till Garden Grid - 20m Edge Blend. Green markers show the beds. Alt + arrow keys make the grid bigger or smaller. Left click to level the ground under the markers, blend the edges and till the beds. Red markers mean something is in the way or the land is too steep.",
+			"after": [
+				"hoe"
+			],
+			"check": {
+				"event": "bed_tilled",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "sow_seed",
+			"title": "Sow a seed",
+			"hint": "Grain gives seeds when you pick it in summer and autumn. Other wild plants sometimes give seeds. Hold the hoe, right click, choose Plant, then choose the seed. Left click to sow it in your bed. A crop grows only in its own season.",
+			"after": [
+				"till_bed"
+			],
+			"check": {
+				"event": "seed_sown",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "harvest_crop",
+			"title": "Harvest a crop",
+			"hint": "Rain waters your bed. Aim at the bed to see its soil and its crop. If the soil is dry, hold a filled bucket or waterskin and press E on the bed. When the crop is ripe, press E on it to harvest it.",
+			"after": [
+				"sow_seed"
+			],
+			"check": {
+				"event": "crop_harvested",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "map_survey",
+			"title": "Map new ground",
+			"hint": "Press M to open your map. It fills in as you walk over ground you have not seen. Walk away from camp until a new area shows on the map.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"event": "map_surveyed",
+				"count": 10
+			},
+			"stage": "start"
+		},
+		{
+			"id": "map_mark",
+			"title": "Put a mark on your map",
+			"hint": "Press M to open your map. Double-click a place to put a mark there, then type its name. Right click a mark to remove it.",
+			"after": [
+				"map_survey"
+			],
+			"check": {
+				"event": "map_marked",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "cave_entered",
+			"title": "Walk into a cave or an old mine",
+			"hint": "Caves open in hillsides and cliffs. Old mines are dug into hills where ore lies. Take a torch and walk about 10 m in, until there is rock over your head. Animals sometimes make their dens in caves.",
+			"after": [
+				"map_survey",
+				"torch_night"
+			],
+			"check": {
+				"event": "cave_entered",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "log_raft",
+			"title": "Build a log raft",
+			"hint": "Hold the hammer, right click and pick Log raft: 10 logs, 24 planks, 12 rope, 6 fiber cloth and 10 sticks. Set it on water at least 0.5 m deep. Press E on the tiller to steer it.",
+			"after": [
+				"saw_planks",
+				"loom",
+				"map_survey"
+			],
+			"check": {
+				"event": "placed",
+				"what": "log_raft",
+				"count": 1
+			},
+			"stage": "copper_bronze"
 		},
 		{
 			"id": "chicken_coop",
