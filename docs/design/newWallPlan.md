@@ -81,7 +81,8 @@ No NPC camp, goblin den or start shelter uses wall pieces (checked in data and s
 5. The fit is exact: Gable 45 = 2.0 m = Wall 2x2. Gable 65 = 1.0 m = Wall 2x1.
 6. Wall 2x2, Wall 2x1 and Window 2x2 copy `footprint_x` (2.0) and `footprint_z` (0.25 m; Fortified 0.3 m) from the tier's wall row.
 7. The wheel turns through walls, doorways and windows of the held tier, as now. The new Wall 2x2, Wall 2x1 and Window 2x2 get `"variant_group": "wall"` to join that group.
-8. The gable pick (`placement_rules.gd` `roof_gable_pick`) always gives the one triangle shape. It no longer picks the second-row twin (`slope_twin`, the `_2` states). Remove `slope_twin` from the gable rows only. Roof corners use `slope_twin` for their 65 shape (`roof_hip_pick`) and keep it. Keep the `_2` structure rows (section 7 item 5).
+8. The gable pick (`placement_rules.gd` `roof_gable_pick`) always gives the one triangle shape. It no longer picks the second-row twin (`slope_twin`, the `_2` states). Remove `slope_twin` from the gable rows only. Roof corners use `slope_twin` for their 65 shape (`roof_hip_pick`) and keep it. Keep the `_2` structure rows (section 7 item 5). The `_65_2` rows also get `slope_deg` 26.565, so old second-row gables still meet the moved Roof 65.
+   If the only panel over the wall cell is one row up (`k` = 2: the player did not stack a wall first), the pick still gives the triangle on that wall top and takes only its rising way from the panel. The ghost shows the gap; the game does not refuse.
 9. Each wall, doorway, window, pillar, stair and gable row in `structures.json` gets its own `height_m`. Do not rely on `WALL_HEIGHT_M`: it is the default height for every piece row without `height_m` (`placement_rules.gd` `_box`, wall tops, roof rests).
 
 Example: Dave's house, 4 walls wide, Roof 65, 2 rows a side. Each end wall needs 4 Gable 65 and 2 Wall 2x1.
@@ -106,7 +107,7 @@ Not every tier has a model file for every piece (for example the Refined arched 
 
 ## 6. Costs
 
-By wall area. Today's wall cost is the base.
+By wall area. "Today's" cost is the cost before this plan (the value that goes into `cost_was`). Always compute from that value, never from a cost an earlier PR already changed.
 
 | Piece | Cost |
 |---|---|
@@ -115,16 +116,16 @@ By wall area. Today's wall cost is the base.
 | Wall 2x1 | today's wall x 0.42, rounded up |
 | Doorway 2x4, Window 2x4 | today's piece x 1.67, rounded up |
 | Window 2x2 | today's window x 0.83, rounded up |
-| Gable 45 | today's wall x 0.42, rounded up (half the area of a Wall 2x2). This is less than today's Gable 45. |
+| Gable 45 | today's wall x 0.42, rounded up (half the area of a Wall 2x2). This is about the same as today's Gable 45 (Rustic: 18 nails and 6 lumber, now 20 and 5). |
 | Gable 65 | today's wall x 0.21, rounded up (half the area of a Wall 2x1) |
 | Pillar | today's x 1.67, rounded up |
 | Stairs | today's x 1.67, rounded up |
 
 Every amount is at least 1. Four Wall 2x1 cost more than one Wall 2x4 after rounding up. This is accepted.
 
-Each changed blueprint keeps its old cost in a new field `cost_was`. Old kits: wall kits are retired (`recipes.json` `"retired": true`). An old kit in a pack turns back into its blueprint's cost when used (`server_items.gd` `is_dead_kit`, then `_refund_blueprint`). After the update this gives `cost_was`, not the new cost. Hob does not sell building pieces or kits (`data/npcs/shops.json`), so no shop price changes.
+Each changed blueprint keeps its old cost in a new field `cost_was`. Old kits: wall kits are retired (`recipes.json` `"retired": true`), and `_strip_dead_kits` empties them from packs and chests at load. A dead kit that is still used turns back into its blueprint's cost (`server_items.gd` `is_dead_kit`, then `_refund_blueprint`). After the update this must give `cost_was`, not the new cost. Hob does not sell building pieces or kits (`data/npcs/shops.json`), so no shop price changes.
 
-Refund on take-down. Now the server gives back the blueprint's CURRENT cost (`server_items.gd` `_refund_blueprint`, `row["cost"]`), not what the player paid. After the update an old wall (paid 1x) would give back 1.67x. That is a free-material exploit. Fix in PR 2: each piece keeps the cost that was paid (`struct["paid_cost"]`) when it is placed; take-down gives back that. Do not use `struct["paid"]`: it exists already as a count for pipes and `cost_each` pieces (`server_items.gd`). `paid_cost` has the same form as the blueprint's `cost`, so the `spent` and `kinds` rules in `_refund_blueprint` still apply. The area save row (`_world_item_row`) has fixed columns, so PR 2 adds `paid_cost` to the save and the load. The load step (section 7) writes `cost_was` into `paid_cost` of every old wall, doorway, window, pillar and stair. A piece with no `paid_cost` record gives back `cost_was` if the blueprint has it, else `cost`. Rubble from a collapse (`rubble_share`) and repair use the new cost; rubble is half, so it is not an exploit.
+Refund on take-down. Now the server gives back the blueprint's CURRENT cost (`server_items.gd` `_refund_blueprint`, `row["cost"]`), not what the player paid. After the update an old wall (paid 1x) would give back 1.67x. That is a free-material exploit. Fix in PR 2: each piece keeps the cost that was paid (`struct["paid_cost"]`) when it is placed; take-down gives back that (it replaces the cost that `_bridges.cost_of` gives in the take-down call, except for bridges). Do not use `struct["paid"]`: it exists already as a count for pipes and `cost_each` pieces (`server_items.gd`). `paid_cost` has the same form as the blueprint's `cost`, so the `spent` and `kinds` rules in `_refund_blueprint` still apply. The area save row (`_world_item_row`) has fixed columns, so PR 2 adds `paid_cost` to the save and the load. The load step (section 7) writes `cost_was` into `paid_cost` of every old wall, doorway, window, pillar, stair and gable. A piece with no `paid_cost` record gives back `cost_was` if the blueprint has it, else `cost`. Rubble from a collapse (`rubble_share`) and repair use the new cost; rubble is half, so it is not an exploit.
 
 Building wear and HP (R-BUILD-TIER-WEAR). HP now is per tier, the same for every piece (`data/items/building_wear.json` ladder). Plan: a piece's HP is the tier HP x its area share of a 2x4 wall (2x4 = 1, 2x2 = 0.5, 2x1 = 0.25; Window 2x2 = 0.5; Gable 45 = 0.25, Gable 65 = 0.125). Round up to a whole number. All other pieces, double doorways too, keep the tier HP. Old walls keep their wear percent through the update. Costs and HP by area are the thread's picks (question 5).
 
@@ -133,24 +134,26 @@ Building wear and HP (R-BUILD-TIER-WEAR). HP now is per tier, the same for every
 At the first load after the update, the world is changed once. A flag in the world header (`world_items.json` "world", as the existing `roof_65_low`) stops a second run. Every save writes the flag as true, as `roof_65_low`. Nothing is removed. Each moved piece marks its area file for the next save, as `_reshape_old_roofs` does.
 
 1. Every wall, doorway, window and pillar keeps its place and grows to 4.0 m.
-2. Pieces above an old wall top move up. The rule: a piece's lift = the lift of the piece it rests on, plus 1.6 m if it rests on the top of an old wall, doorway, window or pillar. Work from the ground up. A piece on a foundation or the ground has lift 0.
+2. Pieces above an old wall top move up. The rule: a piece's lift = the lift of the piece it rests on, plus 1.6 m if it rests on the top of an old wall, doorway, window or pillar ("on the top" = its spot height is that base's spot height + 2.4 m). Work from the ground up. A piece on a foundation or the ground has lift 0.
+   - A door in a doorway frame takes the doorway's lift, with no extra 1.6 m (the opening does not move).
    - A ceiling on a ground-storey wall top: 1.6 m. Things on that ceiling (stations, furniture, chests and what is in them, upper walls, pillars): 1.6 m. A roof on a second-storey wall top: 3.2 m.
    - A roof panel that rests on another roof panel takes that panel's lift.
    - Things hung on a wall face (lanterns, torches, shelves, racks) take the lift of the wall they hang on, with no extra 1.6 m.
-3. The lift comes from what the piece rests on, not from its plain height, so a high roof row moves with its wall top. Find what each piece rests on (`server_items.gd` `_rests_on`) with the OLD heights, before any piece grows. After the growth the snap points are different. `_rests_on` reads the loaded `structures.json`, which already has the 4.0 m `height_m`. So the load step uses a copy of the structures config without the new `height_m` on walls, doorways, windows and pillars (2.4 m).
+3. The lift comes from what the piece rests on, not from its plain height, so a high roof row moves with its wall top. Find what each piece rests on (`server_items.gd` `_rests_on`) with the OLD heights, before any piece grows. After the growth the snap points are different. `_rests_on` reads the loaded `structures.json`, which already has the 4.0 m `height_m`. So the load step uses a copy of the structures config without the new `height_m` on walls, doorways, windows and pillars (2.4 m). `_rests_on` reads the member `_structures_cfg`; give it the config as an argument.
+   - Where `_rests_on` finds no base (a hung item, or a thing that does not snap), the piece takes the lift of the highest ceiling, floor or wall top under it, as in item 8. A hung item takes its wall's lift.
    - Blueprint sites (unbuilt pieces, `struct["site"]`) move by the same rule. `_rests_on` skips sites as bases; the load step must include them, because a site can rest on a site (R-BUILD-BLUEPRINT-ORDER). An old wall site keeps the materials already put in and is finished at the new cost.
 4. Roof 65 pieces: PR 1 moves them to the new 1.0 m row height with its own world flag. It reuses `reshaped_roof_shifts`, but the old slope comes from the world: a world without `roof_65_low` was saved at 65 deg, a world with it at 25 deg. PR 1 runs before the PR 3 load step.
 5. Old second-row gable shapes stay where they are and stay drawn. The hammer no longer offers them.
-6. Old stairs stay where they are at their old size, so they no longer reach the next floor. The player replaces them. (Other choice: the load step swaps each old stair for the new one at the same base.)
+6. Old stairs keep their kind and id (section 9), so each one grows to the 4.0 m stair. Its spot is its middle, so without a move it grows 0.8 m at each end. The load step moves each old stair 0.8 m toward its top, so its foot stays where it was (see question 1). Where the new stair meets a wall or another piece, it stays and the owner is told.
 7. Walls stacked to fill a gable end (Dave's present way) grow too, so they push through the roof. The player replaces them with gables and 2x2 or 2x1 walls.
 8. Offline players: a saved player position takes the lift of the highest ceiling, floor or roof piece under it within 3 m below the spot. Without this they log in inside a floor. The safe-resume rule (a spot that is built over sends the player to a rest point) is the backup.
 9. Dropped items, carts, pets, and animals in coops or cages take the lift of the piece under them, as in item 8.
-10. Saved building plans (the hammer's "Save building plan", kept on each player's own computer in `user://building_plans.json`): the file already has `"version": 1` (`building_plans.gd` `save_file`); `load_file` keeps no other key per plan. PR 3 writes version 2. A file below version 2 is converted once when the game reads it: each piece (`dy`) moves by the rule in item 2, using the plan's own pieces (`bp` numbers give the walls). Then the file is saved as version 2. Old stair pieces in a plan stay old stairs (see question 1). Roof 65 pieces in a plan keep their `dy` after PR 1 (up to 0.07 m per row too low); the server snaps each replayed piece again. A PR 1 test replays a saved Roof 65 plan with 2 rows.
+10. Saved building plans (the hammer's "Save building plan", kept on each player's own computer in `user://building_plans.json`): the file already has `"version": 1` (`building_plans.gd` `save_file`); `load_file` keeps no other key per plan. PR 3 writes version 2. A file below version 2 is converted once when the game reads it: each piece (`dy`) moves by the rule in item 2, using the plan's own pieces (`bp` numbers give the walls). Then the file is saved as version 2. A stair piece in a plan also moves 0.8 m toward its top, as in item 6. Roof 65 pieces in a plan keep their `dy` after PR 1 (up to 0.07 m per row too low); the server snaps each replayed piece again. A PR 1 test replays a saved Roof 65 plan with 2 rows.
 
 ## 8. Pull requests, in order
 
 1. PR 1, gables and small walls: one triangle per slope; Roof 65 and Gable 65 at 26.6 deg; Wall 2x2 and Wall 2x1 for 7 tiers, with their costs and HP (section 6); models for these; Roof 65 saved pieces moved (section 7 item 4). Fortified gables 0.3 m thick. The current walls keep the name "Wall" and 2.4 m until PR 2.
-2. PR 2, the 4 m storey: walls, doorways, windows 2x4; Window 2x2 for 7 tiers; pillars and stairs; ladder look; all other costs and HP, `cost_was` and `paid_cost` refunds; models.
+2. PR 2, the 4 m storey: walls, doorways, windows 2x4; Window 2x2 for 7 tiers; pillars and stairs; ladder look; all other costs and HP (gables too), `cost_was` and `paid_cost` refunds; models. Gable costs change in PR 2, not PR 1, so no old gable is refunded at a new cost before `paid_cost` exists.
 3. PR 3, saved worlds: the one-time load step in section 7, with a test that loads a saved two-storey house.
 
 PR 2 and PR 3 go to dev together, so no dev build has 4 m walls without the load step.
@@ -170,7 +173,7 @@ Existing walls, doorways, windows, pillars and stairs keep their numbers and ids
 2. Roof: a roof panel rests on any wall top, as now.
 3. Gable with no roof (for example the end of a lean-to): allowed on the top of any wall. It rises toward the player's left; R turns it half round. It does not need a roof.
 4. Closed room for a good bed (`_bed_room_closed`, counts `piece_kind` "wall" pieces near the bed): count each 2 m wall cell once, so stacked pieces do not count twice. A cell counts when its pieces are 2.0 m tall or more in total. So one Wall 2x1 does not close a room; a Wall 2x2, or two stacked Wall 2x1, do.
-5. Stairs: a 4.0 m stair is 4 m long, two 2 m ceiling cells. The player leaves out two ceiling cells (a 2 x 4 m opening) for it. PR 2 checks that the stair snaps to the foundation and ceiling grid. Each step rises 0.25 m, below the 0.5 m step-up (`data/movement.json`).
+5. Stairs: a 4.0 m stair is 4 m long, two 2 m ceiling cells. The player leaves out two ceiling cells (a 2 x 4 m opening) for it. On a 4 x 4 m foundation the stair fits end to end. On a 2 x 2 m ceiling cell, `floor_grid_spot` now puts the stair's middle on the cell's middle (no room to move), so a 4 m stair covers half of each next cell. PR 2 changes this: a stair longer than the cell puts its ends on cell edges, so it covers two whole cells. Each step rises 0.25 m, below the 0.5 m step-up (`data/movement.json`).
 
 ## 11. Checked: no change needed
 
@@ -186,7 +189,7 @@ Existing walls, doorways, windows, pillars and stairs keep their numbers and ids
 3. Icons for 21 new pieces (`tools/paint_look_icons.py`, `tools/paint_structure_icons.py`).
 4. `cost_was` on each changed blueprint (section 6).
 5. `docs/mirror/tech/NUMBER_RESERVATIONS.md`.
-6. Tests: `test_blueprints`, `test_hammer_list`, `test_tier_pieces`, `test_wood_phase4`, `test_roof_panels`, `test_placement_rules`, `test_shelter_walk`, `test_doors`, `test_placement_on_floors`, `test_build_holds`, `test_building_plans`, `test_stairs_climb`, `test_buildable_looks`, `test_thatch_pieces`. Also every other test that uses 2.4 m for a wall (`grep -l 2.4 src/worldgen/tools/test_*.gd`).
+6. Tests: `test_blueprints`, `test_hammer_list`, `test_tier_pieces`, `test_wood_phase4`, `test_roof_panels`, `test_placement_rules`, `test_shelter_walk`, `test_doors`, `test_placement_on_floors`, `test_build_holds`, `test_building_plans`, `test_stairs_climb`, `test_buildable_looks`, `test_thatch_pieces`, `test_building_wear` (HP by area), `test_blueprint_order` (sites in the load step). Also every other test that uses 2.4 m for a wall (`grep -l 2.4 src/worldgen/tools/test_*.gd`).
 
 ## 13. Risks and points to check
 
@@ -198,7 +201,7 @@ Existing walls, doorways, windows, pillars and stairs keep their numbers and ids
 
 ## 14. Questions for Dave (with our pick)
 
-1. Old stairs in saved worlds: leave them for the player to replace, or swap them automatically at load? Pick: swap automatically. Players then never find a stair that does not reach. Where the 4.0 m stair does not fit (a wall or piece in its way), the old stair stays and the owner is told.
+1. Old stairs in saved worlds become 4.0 m stairs (same kind). At load, keep each stair's foot where it was (it then reaches 1.6 m farther toward its top), or keep its middle (it grows 0.8 m at each end)? Pick: keep the foot. The player may need to remove one more ceiling cell at the top. Where the new stair meets a wall or another piece, it stays and the owner is told.
 2. Window 2x2: the opening at the same height as now (0.9 m to 1.7 m or 1.8 m above its base). Is that right? Pick: yes. It is a simple cut of the current model, and no new Meshy model is needed. Stacked on a Wall 2x2 it is a high window (2.9 m to 3.8 m).
 3. Names in the hammer list: "Rustic - Wall 2x4", "Rustic - Wall 2x2", "Rustic - Wall 2x1", "Rustic - Window 2x4", "Rustic - Window 2x2". All doorway names stay as now ("Rustic - Doorway", "Rustic - Double doorway" and so on). Pick: yes, these names.
 4. Pillars: only 4.0 m, or also 2.0 m? Pick: only 4.0 m for now. A short pillar can come later if a build needs it.
