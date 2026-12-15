@@ -304,7 +304,7 @@ func _may_take(at: Vector3, def: Dictionary) -> bool:
 	for id in host.animals:
 		var other: Dictionary = host.animals[id]
 
-		if other.has("cave_path") and (other["den"] as Vector3).distance_to(at) <= den_m:
+		if other.has("lair") and other.has("cave_path") and (other["den"] as Vector3).distance_to(at) <= den_m:   # a goblin den's pile; a bear's or fox's cave (R-ANIMAL-CAVES) has none
 			return false
 
 	return true
@@ -674,6 +674,15 @@ func _step_cave(a: Dictionary, def: Dictionary, dt: float) -> void:
 	var near: Dictionary = _cave_player(a, def)
 	var state: int = int(a["state"])
 	host.big_game.cool_down(a, dt)
+
+	# A bear or fox in its cave (R-ANIMAL-CAVES): fire keeps it off a player, as outside (R-ANIMAL-FIRE: no den exception). A player in a
+	# fire's or torch's light is left alone; a warning or lunge at them stops.
+	if not def.has("den_life") and not near.is_empty() and host._fire_guard(near["pos"]) != Vector3.INF:
+		near = {}
+
+		if state == host.WARN or state == host.big_game.CHARGE:
+			_calm(a, def)
+			return
 
 	# The warning, the lunge and the rest after it: big game's states, moved along the path.
 	if state == host.WARN:

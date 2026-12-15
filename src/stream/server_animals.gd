@@ -2084,7 +2084,7 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 
 			return
 
-		if _home_to_den(a, def):
+		if _home_to_den(a, def, dt):
 			return
 
 	if a.has("held"):
@@ -3297,7 +3297,7 @@ func _go_in_den(a: Dictionary, asleep: bool) -> void:
 	var group: Array = [a]
 
 	for kid in a.get("young", []):
-		if animals.has(kid) and Vector2(animals[kid]["pos"].x - a["pos"].x, animals[kid]["pos"].z - a["pos"].z).length() <= 10.0:
+		if animals.has(kid) and not bool(animals[kid].get("in_cave", false)) and Vector2(animals[kid]["pos"].x - a["pos"].x, animals[kid]["pos"].z - a["pos"].z).length() <= 10.0:
 			group.append(animals[kid])
 
 	for b in group:
@@ -3311,14 +3311,25 @@ func _go_in_den(a: Dictionary, asleep: bool) -> void:
 			goblins.enter_den(b)
 
 
-# When it beds down, a calm den animal walks home to its doorstep (the ordinary HOP) and goes in there. True when it went in.
-func _home_to_den(a: Dictionary, def: Dictionary) -> bool:
-	if not dens_now(a, def) or a.has("held") or not int(a["state"]) in [GRAZE, HOP] or (def.has("defend") and big_game.handles(a)):
+# When it beds down, a calm den animal walks home to its doorstep (the ordinary HOP) and goes in there. True when it went in. A wounded one
+# lying up (bedded) stays where it lies; one that cannot get there in DEN_TRY_S (a river, a cliff, a wall) beds down where it is, as before.
+const DEN_TRY_S := 180.0
+
+
+func _home_to_den(a: Dictionary, def: Dictionary, dt: float) -> bool:
+	if not dens_now(a, def):
+		a.erase("den_try")
 		return false
+
+	if a.has("held") or a.has("bedded") or not int(a["state"]) in [GRAZE, HOP] or (def.has("defend") and big_game.handles(a)) or float(a.get("den_try", 0.0)) > DEN_TRY_S:
+		return false
+
+	a["den_try"] = float(a.get("den_try", 0.0)) + dt
 
 	var door: Vector3 = a["den_path"][0]
 
 	if Vector2(door.x - a["pos"].x, door.z - a["pos"].z).length() <= 1.5:
+		a.erase("den_try")
 		_go_in_den(a, false)
 		return true
 

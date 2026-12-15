@@ -164,6 +164,36 @@ func _init() -> void:
 
 		check(bool(bear.get("in_cave", false)) and Vector2(bear["pos"].x, bear["pos"].z).distance_to(Vector2(300.0, 0.0)) <= 1.5, "at midday it walks home to the doorstep and goes in (%s)" % str(bear["pos"]))
 
+		# Fire keeps it off a player in the cave too (R-ANIMAL-FIRE): a torch bearer beside it is left alone; without the light it warns.
+		var hurts: Array = [0]
+		a.big_game.player_info = func(): return [{"peer": 1, "pos": (bear["pos"] as Vector3) + Vector3(1.0, 0.0, 0.0)}]
+		a.big_game.hurt_player = func(_peer, _amount, _lethal, _cause, _from):
+			hurts[0] += 1
+			return "hurt"
+		a._fire_cache = [[Vector3(310.0, 10.0, 0.0), 50.0]]
+		var warned: bool = false
+
+		for _n in 40:
+			a._step(bear, 0.25, INF, Vector3.INF, INF, Vector3.INF)
+			warned = warned or int(bear["state"]) == a.WARN or int(bear["state"]) == a.big_game.CHARGE
+
+		check(not warned and hurts[0] == 0, "a player in a torch's light in its cave is left alone")
+		a._fire_cache = []
+
+		for _n in 40:
+			a._step(bear, 0.25, INF, Vector3.INF, INF, Vector3.INF)
+			warned = warned or int(bear["state"]) == a.WARN or int(bear["state"]) == a.big_game.CHARGE
+
+		check(warned, "without the light, a player beside it in its den is warned")
+		a.big_game.player_info = func(): return []
+
+	# A fox that has been in its cave (no den key) does not upset the goblins' check for a den pile near a thing they would take.
+	var fx: int = a.spawn("fox", 400.0, 0.0)
+
+	if fx != 0:
+		a.animals[fx]["cave_path"] = den_walk
+		check(a.goblins._may_take(Vector3(400.0, 10.0, 0.0), a.species_def("goblin")), "a fox's cave is not a goblin den pile")
+
 	# A wolf pack's 2 km cell takes a wolf cave inside it as its den.
 	a.cave_den_mouths = func(_x, _z, sp): return PackedVector2Array([Vector2(2500.0, 300.0)]) if sp == "wolf" else PackedVector2Array()
 	check(a.cave_den_in(Rect2(2000.0, 0.0, 2000.0, 2000.0), "wolf").is_equal_approx(Vector2(2500.0, 300.0)), "the wolf cave in the cell is found")
