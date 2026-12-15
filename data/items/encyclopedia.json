@@ -4618,7 +4618,7 @@
 			"kind": "placeable",
 			"description": "A saw frame on its own stone foundation, driven by a water wheel in running water.",
 			"how_to_get": [
-				"Build with a hammer (right click): 40 Plank, 100 Iron nails or better, 1 Saw blade, 1 Water wheel"
+				"Build with a hammer (right click): 40 Plank, 100 Iron nails or better, 1 Water wheel, 4 Iron ingot, 24 Stone, 3 Clay"
 			],
 			"used_for": [],
 			"obtainable_now": true

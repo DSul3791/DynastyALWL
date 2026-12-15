@@ -398,7 +398,7 @@
 		{
 			"id": "sawmill",
 			"title": "Build a sawmill",
-			"hint": "Felled Scots pines drop pine tar: cook 5 at a campfire into Tar. At the Stone - Workbench make a Water wheel from 20 planks, 80 Iron nails and 4 tar. Then hold the hammer, right click and pick Sawmill: 40 planks, 100 Iron nails, the Water wheel and 4 Iron ingots. Set it beside running water, with its wheel over the stream: it brings its own foundation. It saws logs into planks and hardwood boards.",
+			"hint": "Felled Scots pines drop pine tar: cook 5 at a campfire into Tar. At the Stone - Workbench make a Water wheel from 20 planks, 80 Iron nails and 4 tar. Then hold the hammer, right click and pick Sawmill: 40 planks, 100 Iron nails, the Water wheel, 4 Iron ingots, 24 stone and 3 clay. Set it beside running water, with its wheel over the stream: it brings its own foundation. It saws logs into planks and hardwood boards.",
 			"after": [
 				"stone_workbench",
 				"iron_ingot"
