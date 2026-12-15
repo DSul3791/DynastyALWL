@@ -1298,11 +1298,7 @@
 				"thatch",
 				"straw"
 			],
-			"season": [
-				"spring",
-				"summer",
-				"autumn"
-			],
+			"season": ["all"],
 			"rarity": "common",
 			"familiarity": 99,
 			"uses": [
@@ -7437,7 +7433,7 @@
 			"altitude_m": [0.3, 40],
 			"water": [],
 			"yields": [],
-			"season": ["spring", "summer", "autumn"],
+			"season": ["all"],
 			"rarity": "common",
 			"familiarity": 60,
 			"uses": ["fibre", "binding"],
