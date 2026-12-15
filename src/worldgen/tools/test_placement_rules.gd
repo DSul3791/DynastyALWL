@@ -533,9 +533,13 @@ func _init() -> void:
 	check(items._support_ids.size() >= 2 and items.support_strength_at(Vector3(700.0, 10.0, 707.5)) == 1.0 and items.support_strength_at(Vector3(704.9, 10.0, 702.0)) == 1.0, "filed by square (finding 10): a full scan, as at load, finds the props again, across a square's edge too")
 	items.report_position(2, Vector3(450.0, 10.0, 450.0))
 	# A dead branch on the forest floor gives one stick, only within reach.
+	for kit_left in ["saw_mill_kit", "foundation_section_kit", "timber_prop_kit"]:   # the 120 kg sawmill kits left from above fill the carry limit: the stick would fall to the ground
+		var kit_n: int = items.table.number_of(kit_left)
+		items.inventory_of(2).remove(kit_n, items.inventory_of(2).count_of(kit_n))
+
 	var sticks_had: int = items.inventory_of(2).count_of(items.table.number_of("stick"))
 	items.action(2, Net.ACT_LITTER, 0, 0, 0, Vector3(451.0, 10.0, 450.0))
-	check(items.inventory_of(2).count_of(items.table.number_of("stick")) == sticks_had + 1, "picking a branch from the forest floor gives a stick")
+	check(items.inventory_of(2).count_of(items.table.number_of("stick")) == sticks_had + 1, "picking a branch from the forest floor gives a stick (carrying %.1f kg)" % items.carried_kg_of(2))
 	OS.delay_msec(100)
 	items.action(2, Net.ACT_LITTER, 0, 0, 0, Vector3(490.0, 10.0, 450.0))
 	check(items.inventory_of(2).count_of(items.table.number_of("stick")) == sticks_had + 1, "a branch far away gives nothing")
