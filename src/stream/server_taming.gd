@@ -312,7 +312,7 @@ func wild(a: Dictionary) -> bool:
 		if a.has(k):
 			return false
 
-	return not bool(a.get("perched", false))
+	return not bool(a.get("perched", false)) and not bool(a.get("in_cave", false))   # one asleep in its cave den (R-ANIMAL-CAVES) comes once it is out
 
 
 # ServerAnimals._step, for an animal walking up to a bowl: true while this step moved it (or it ate). A player within gap_m of it or of the

@@ -78,7 +78,7 @@ None open. Logging goals are in dev (#2572 and this change: shoulder carry, log 
 H1. **QA #138: an aim mark outside Inspect.** Only the bow and Inspect mode show an aim mark. The tester cannot tell what they point at when they throw, hit or gather. Dave approved it (13 Dec 2026). Thread "Add reticle on / and move Inspect to ?".
 
 ### Exploring
-E2. **Animals never enter caves.** They walk on the hill above a cave. A den animal waits at the cave mouth. **Dave only**: should animals walk inside caves? (Moved from Other work item 10.)
+E2. **Animals go inside caves** (Dave 15 Dec 2026, R-ANIMAL-CAVES). Bears and foxes walk in and out of their cave dens. In dev with this change; not yet played. Wolf packs still den at the mouth.
 E3. **Map sharing.** Map marks cannot be shared with other players or a clan. Map Scrolls are not designed (PLAYER_CARTOGRAPHY_MAP_DESIGN.md). **Dave only**.
 E4. **Riding.** A tame horse or donkey can be led and hitched. It cannot be ridden. Riding is only in the working-life vision ([WORKING_LIFE_VISION.md](design/WORKING_LIFE_VISION.md)), which is not approved for building. **Dave only**. (Old W5.)
 
