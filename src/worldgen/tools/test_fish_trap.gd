@@ -305,5 +305,26 @@ func _init() -> void:
 	check(_fish_in(box) == 0, "rested, the last fish comes in")
 	items._structures["test_fish_trap"].erase("haul")
 
+	# R-FISH-TRAP-SHELLFISH (Dave 15 Dec 2026): a trap with a shellfish share catches a lobster or a crab only in sea water, with no weight of its own.
+	var trap_pos: Vector3 = items._items[trap_id]["pos"]
+	var shell_gear: Dictionary = {"chance": 1.0, "shellfish": 1.0}
+	items._fish_stock[trap_key] = [12, clock[0]]
+	_empty(box)
+	check(items._fish_trap_roll(trap_pos, box, cfg["trap"], NAN, shell_gear, 1.0, false) and _fish_in(box) == 1, "inland the trap catches a fish, never shellfish")
+	_empty(box)
+	var shell_ok: bool = items._fish_trap_roll(trap_pos, box, cfg["trap"], NAN, shell_gear, 1.0, true)
+	var shell_id: String = ""
+
+	for box_slot in box.slot_count:
+		if box.numbers[box_slot] != 0:
+			shell_id = items.table.id_of(box.numbers[box_slot])
+			shell_ok = shell_ok and not box.inst_of(box_slot).has("g")
+
+	check(shell_ok and shell_id in ["lobster", "crab"], "at sea it catches a lobster or a crab, without a fish's own weight (%s)" % shell_id)
+	_empty(box)
+	check(items._fish_trap_roll(trap_pos, box, cfg["trap"], NAN, {"chance": 1.0}, 1.0, true) and _fish_in(box) == 1, "at sea a trap with no shellfish share catches a fish")
+	var trap_rows: Dictionary = cfg["gear"]["traps"]
+	check(float(trap_rows["quality_fish_trap_set"].get("shellfish", 0.0)) > 0.0 and not trap_rows["fish_trap_set"].has("shellfish") and not trap_rows["good_fish_trap_set"].has("shellfish"), "only the Quality trap catches shellfish")
+
 	print("fish trap tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

@@ -6203,6 +6203,42 @@
 			"used_for": [],
 			"obtainable_now": true
 		},
+		"lobster": {
+			"name": "Lobster",
+			"kind": "food",
+			"description": "A lobster caught in a fish trap on the sea bed. Cook it before you eat it.",
+			"how_to_get": [
+				"Caught in a Quality fish trap set in the sea"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"crab": {
+			"name": "Crab",
+			"kind": "food",
+			"description": "A crab caught in a fish trap on the sea bed. Cook it before you eat it.",
+			"how_to_get": [
+				"Caught in a Quality fish trap set in the sea"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"roast_lobster": {
+			"name": "Cooked lobster",
+			"kind": "food",
+			"description": "A lobster cooked red over a fire. Rich, sweet white meat.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"roast_crab": {
+			"name": "Cooked crab",
+			"kind": "food",
+			"description": "A crab cooked red over a fire. Crack the shell for the meat.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
 		"boiled_egg": {
 			"name": "Boiled egg",
 			"kind": "food",

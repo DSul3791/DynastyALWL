@@ -172,6 +172,8 @@ class Reach:
         for water, rows in self.fishing.get("species", {}).items():
             for r in rows:
                 self.give(r[0], "fished in a %s" % water)
+        for r in self.fishing.get("trap", {}).get("shellfish", []):
+            self.give(r[0], "a fish trap at sea")
         for kind, rows in self.schools.get("species_by_kind", {}).items():
             for r in rows:
                 self.give(r[0], "a %s fish school" % kind)
