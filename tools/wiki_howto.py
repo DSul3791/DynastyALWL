@@ -23,6 +23,7 @@ OWN_GET = {
 	"water": "Fill a water container at fresh water.",
 }
 SKIP = {"vegetable", "path_patch", "net_trap_set"}   # a recipe group name, trodden ground and a set trap: not items you get
+NO_TIP = {"tin_ore"}   # the goal hint tells where a rare thing lies: keep the mystery (Dave 7 Dec 2026)
 GROUND = {"soil", "sand", "gravel"}
 TEAM_TEXT = re.compile(r"planned|retired|old saves|backlog|code|blueprint uses", re.I)   # item_uses lines meant for the team
 
@@ -136,6 +137,8 @@ def entries(load, items):
 		twins = [k for k, v in items.items() if v["name"] == it["name"] and not v.get("retired")]   # a kit and its placed piece share a name
 		world = [h if h.endswith(".") else h + "." for h in e.get("how_to_get", [])
 			if not re.match(r"(Craft|Build with|No longer|Not yet)", h)]
+		if key in NO_TIP:   # no "where" for a rare thing: cut the place clause
+			world = [re.sub(r", which lies [^.]*", "", h) for h in world]
 		get = list(dict.fromkeys(sum((made.get(k, []) for k in twins), []) + world))
 		if key in OWN_GET:
 			get.append(OWN_GET[key])
@@ -157,6 +160,6 @@ def entries(load, items):
 		note = re.sub(r"\s*\([^)]*\)", "", uses_note.get(key, ""))   # a bracket holds team notes (dates, file names)
 		if note and not TEAM_TEXT.search(note):
 			use.append(note)
-		rows.append({"key": key, "name": it["name"], "desc": it.get("description", ""), "get": get, "use": use, "tip": tips.get(key, "")})
+		rows.append({"key": key, "name": it["name"], "desc": it.get("description", ""), "get": get, "use": use, "tip": "" if key in NO_TIP else tips.get(key, "")})
 	rows.sort(key=lambda r: r["name"].lower())
 	return rows
