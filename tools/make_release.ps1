@@ -6,7 +6,7 @@
 #   powershell -ExecutionPolicy Bypass -File tools\make_release.ps1            build only
 #   powershell -ExecutionPolicy Bypass -File tools\make_release.ps1 -Publish   also a PUBLIC GitHub Release build-<N> with the installer (gh);
 #       only on Dave's explicit yes (public repo, the installer holds the bought animal models; Dave 22 Nov 2026)
-# Output in ..\dynasty_export\build-<N>\: DynastySetup-<N>.exe (for players; site\ holds it zipped with the testers' pages),
+# Output in ..\dynasty_export\build-<N>\: DynastySetup-<N>.exe and Dynasty_models.pck (for players; site\ holds them with the testers' pages),
 # dynasty-server-build-<N>.tar plus compose.yaml and SERVER.md
 # (for the gaming server: docker load -i ..., then docker compose -f compose.yaml up -d). The first run compiles the engine (deploy/engine,
 # roughly 45 to 90 minutes of full CPU); later runs reuse it.
@@ -100,7 +100,8 @@ try {
 		try {
 			[IO.File]::WriteAllText((Join-Path $here "client_config.json"), "{`"official`": `"$Official`"}`n")
 			$presets = [IO.File]::ReadAllText((Join-Path $here "export_presets.cfg"))
-			$presets = ([regex]'(?m)^custom_template/release=""').Replace($presets, "custom_template/release=`"$outFwd/engine/windows_release_x86_64.exe`"", 1)
+			# Every preset: the game and the models pack (only the Windows presets are exported here; the file is put back after).
+			$presets = ([regex]'(?m)^custom_template/release=""').Replace($presets, "custom_template/release=`"$outFwd/engine/windows_release_x86_64.exe`"")
 			[IO.File]::WriteAllText((Join-Path $here "export_presets.cfg"), $presets)
 			# The editor is a window program: Start-Process -Wait is what waits for it and gives its exit code. Start-Process joins the
 			# arguments as they are, so the quotes are written in. A first import can fail and pass the second time (tools/gate_pc.sh).
@@ -115,6 +116,9 @@ try {
 				if (Test-Path "$out\export.log") { Get-Content "$out\export.log" -Tail 40 }
 				throw "make_release: the Windows export failed (exit $($p.ExitCode)); log $out\export.log"
 			}
+			Write-Host "== Windows editor export: models pack"
+			$p = Start-Process -FilePath $WindowsEditor -WorkingDirectory $here -ArgumentList "--path `"$project`" --export-pack `"Windows Models`" `"$outFwd/client/Dynasty_models.pck`" --log-file `"$log`"" -Wait -PassThru -NoNewWindow
+			if ($p.ExitCode -ne 0) { throw "make_release: the models pack export failed (exit $($p.ExitCode)); log $out\export.log" }
 		}
 		finally {
 			git checkout -- export_presets.cfg
@@ -130,6 +134,9 @@ try {
 		}
 	}
 
+	# The models pack goes beside the installer, not in it (Dave 15 Dec 2026: no 2 GB installer limit; the game downloads it).
+	if (-not (Test-Path "$out\client\Dynasty_models.pck")) { throw "make_release: the export has no Dynasty_models.pck" }
+	Move-Item "$out\client\Dynasty_models.pck" "$out\Dynasty_models.pck" -Force
 	Copy-Item deploy\client\dynasty.iss $out -Force
 	[IO.File]::WriteAllText("$out\build.iss", "#define Build `"$build`"`n")
 	# shortcut: Inno Setup 6 under Wine from a community image (amake/innosetup, floating innosetup6 tag); revisit if it breaks or moves.

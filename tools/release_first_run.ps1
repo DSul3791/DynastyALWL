@@ -180,6 +180,10 @@ try {
 	foreach ($f in "Dynasty.pck", "libwatercore.windows.template_release.x86_64.dll") {
 		if (-not (Test-Path -LiteralPath (Join-Path $install $f))) { Fail "the install has no $f" }
 	}
+	# The models pack: a player's game downloads it on its first start; these --test starts never check, so it is put in place here.
+	$models = Join-Path $Out "Dynasty_models.pck"
+	if (-not (Test-Path -LiteralPath $models)) { Fail "no $models beside the installer" }
+	Copy-Item -LiteralPath $models -Destination $install
 	Write-Host "   installed: $((Get-ChildItem -LiteralPath $install -File).Name -join ', ')"
 	if ($Trace) {
 		Set-Content -LiteralPath (Join-Path $install "override.cfg") -Value "[application]`r`n`r`nrun/flush_stdout_on_print=true" -Encoding ASCII
