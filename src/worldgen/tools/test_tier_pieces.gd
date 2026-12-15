@@ -16,12 +16,12 @@ const HeldTool := preload("res://src/worldgen/tools/held_tool.gd")
 
 # id -> [name, item number, blueprint number, state, counterpart (kind, placement), cost, hammer tier]
 const PIECES := {
-	"fortified_window": ["Fortified - Window 2x4", 1330, 320, 400, "engineered_window", [["concrete", 17], ["iron_band", 7]], 3],   # 5/3 of the old [10, 4] for the 4 m storey (newWallPlan.md section 6)
-	"fortified_floor": ["Fortified - Ceiling", 1331, 321, 401, "engineered_floor", [["concrete", 14], ["lumber", 2], ["iron_band", 4]], 3],
-	"fortified_stairs": ["Fortified - Stairs", 1332, 322, 402, "engineered_stairs", [["concrete", 29], ["iron_band", 7]], 3],   # 5/3 of the old [17, 4]
-	"fortified_fence": ["Fortified - Fence", 1333, 323, 403, "engineered_fence", [["concrete", 9], ["iron_band", 2]], 3],
-	"engineered_fence": ["Engineered - Fence", 1334, 324, 404, "brick_fence", [["concrete", 7]], 1],
-	"engineered_gate": ["Engineered - Gate", 1335, 325, 405, "brick_gate", [["concrete", 4], ["lumber", 3], ["hinges", 2]], 1],
+	"fortified_window": ["Fortified - Window 2x4", 1330, 320, 400, "engineered_window", [["concrete", 17], ["iron_ingot", 7], ["lumber", 4]], 3],   # 5/3 of the old [10, 4] for the 4 m storey (newWallPlan.md section 6)
+	"fortified_floor": ["Fortified - Ceiling", 1331, 321, 401, "engineered_floor", [["concrete", 14], ["lumber", 2], ["iron_ingot", 4]], 3],
+	"fortified_stairs": ["Fortified - Stairs", 1332, 322, 402, "engineered_stairs", [["concrete", 29], ["iron_ingot", 7], ["lumber", 5]], 3],   # 5/3 of the old [17, 4]
+	"fortified_fence": ["Fortified - Fence", 1333, 323, 403, "engineered_fence", [["concrete", 9], ["iron_ingot", 2], ["lumber", 1]], 3],
+	"engineered_fence": ["Engineered - Fence", 1334, 324, 404, "brick_fence", [["concrete", 7], ["lumber", 1], ["hardwood_board", 6], ["nails", 19], ["iron_ingot", 1]], 1],
+	"engineered_gate": ["Engineered - Gate", 1335, 325, 405, "brick_gate", [["concrete", 4], ["lumber", 4], ["hinges", 2], ["hardwood_board", 4], ["nails", 11], ["iron_ingot", 1]], 1],
 }
 
 var failures: int = 0
