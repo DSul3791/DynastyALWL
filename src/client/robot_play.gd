@@ -3705,8 +3705,8 @@ func _moves_built() -> void:
 		var stance: int = StanceScript.CROUCH if crouched else StanceScript.STAND
 		await _mv_leg("doorway in" + how, stance, Vector3(d.x, f.y, f.z + 5.0), Vector3(d.x, f.y, f.z - 0.5))
 		await _mv_leg("along the wall" + how, stance, f + Vector3(-1.0, 0.0, -1.0), g + Vector3(-1.0, 0.0, -1.5))
-		var st: Vector3 = client.items._world.get(stairs, {}).get("pos", g)   # its foot faces south (yaw 0): up from z +1.2 to its top at z -1.2
-		await _mv_leg("up the stairs" + how, stance, st + Vector3(0.0, 0.0, 4.0), st + Vector3(0.0, 0.0, -0.9))
+		var st: Vector3 = client.items._world.get(stairs, {}).get("pos", g)   # its foot faces south (yaw 0): up from z +2.0 to its top at z -2.0 (a 4.0 m stair, newWallPlan.md)
+		await _mv_leg("up the stairs" + how, stance, st + Vector3(0.0, 0.0, 4.0), st + Vector3(0.0, 0.0, -1.9))
 		await _mv_leg("down the stairs" + how, stance, client.body.global_position, st + Vector3(0.0, 0.0, 4.0), false)
 		await _mv_leg("off the edge" + how, stance, f, f + Vector3(-5.0, 0.0, 0.0))
 		await _mv_leg("back on from the side" + how, stance, f + Vector3(-5.0, 0.0, 1.0), f + Vector3(2.5, 0.0, 1.0))   # short of the stairs

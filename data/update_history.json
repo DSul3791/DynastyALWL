@@ -1,6 +1,99 @@
 {
  "builds": [
   {
+   "build": 13556,
+   "date": "2026-12-15",
+   "new_features": [
+    "Log raft: build one, set it on water, sail with the wind, drop anchor. Build on its deck and ride.",
+    "Outrigged canoe: a second boat, built and sailed like the raft.",
+    "Fishing from boats: cast a rod or set a fish trap on a rope from the deck.",
+    "Swords: left click strikes in a chain; right click blocks and parries.",
+    "Walls: new 2x2 and 2x1 walls, 4 m storeys, Window 2x2, pillars and 4 m stairs.",
+    "Rake: hold the button to keep raking. Each metal tier has its own rake.",
+    "Weather by latitude: it is colder to the north, and rain fronts move across the land.",
+    "Winter: the grass turns brown and bare skin feels the cold.",
+    "Trellis: peas beside a trellis give half again.",
+    "Fish soup and Pickled vegetables can now be made.",
+    "Horse log sleigh: stakes on both sides, 3 rows of 4 round logs.",
+    "New goals teach the basics of farming, logging, exploring and your first house.",
+    "Caves: animals go into caves; bears and foxes rest in their dens."
+   ],
+   "fixes": [
+    {
+     "by": "DungeonMaster",
+     "what": "Tools floated near the wrist instead of in the hand.",
+     "how": "Tools sit in the closed hand."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "A log on the shoulder had no hand holding it.",
+     "how": "The right hand holds the shoulder log."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "Fibre trousers clipped through the body.",
+     "how": "Trousers fit the body."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "Hair showed through hats.",
+     "how": "Hair stays under a hat."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "The straw hat had no brim.",
+     "how": "The straw hat has its brim."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "A burning campfire looked smaller than an unlit one.",
+     "how": "The ring keeps its size when lit."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "Small gardens showed no countdown while hoeing.",
+     "how": "Every garden shows the countdown."
+    },
+    {
+     "by": "*Dev",
+     "what": "The hoe would not level near ground dug with a shovel.",
+     "how": "Level works there now."
+    },
+    {
+     "by": "*Dev",
+     "what": "Rolling logs rolled through log piles.",
+     "how": "They stop at a pile."
+    },
+    {
+     "by": "*Dev",
+     "what": "Holding E while walking stuttered.",
+     "how": "Gathering while walking is smooth."
+    },
+    {
+     "by": "*Dev",
+     "what": "Sharpening showed no progress.",
+     "how": "You see and hear it, and the sharpness rises as you work."
+    },
+    {
+     "by": "*Dev",
+     "what": "Fruit showed on trees out of season.",
+     "how": "Fruit shows only in its season. Inspect says if a plant can be picked."
+    },
+    {
+     "by": "*Dev",
+     "what": "Crawling on a bed or sitting on a chair gave no rest.",
+     "how": "Both give rest now."
+    }
+   ],
+   "ideas": [
+    {
+     "by": "DungeonMaster",
+     "what": "A reticle you can turn on and off.",
+     "how": "/ shows or hides the reticle; Inspect moved to ?."
+    }
+   ]
+  },
+  {
    "build": 13323,
    "date": "2026-12-13",
    "new_features": [

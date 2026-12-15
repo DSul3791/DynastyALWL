@@ -27,12 +27,16 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUNT-STICK-LIVE": ["test_stick_trap_live"],
     "R-ANIMAL-TAME-FEEDING": ["test_taming"],
     "R-ANIMAL-CAGES": ["test_cages"],
+    "R-ANIMAL-CAVES": ["test_cave_animal_dens"],
     "R-ANIMAL-COOP-TIERS": ["test_chicken_coop", "test_cages"],
     "R-ANIMAL-COOP-BREEDING": ["test_coop_breeding"],
     "R-ANIMAL-RABBIT-BREEDING": ["test_rabbit_breeding"],
     "R-BUILD-TENT": ["test_model_files"],
     "R-BUILD-BRIDGES": ["test_bridges"],
+    "R-SEA-LOG-RAFT": ["test_rafts"],
+    "R-SEA-OUTRIGGED-CANOE": ["test_canoe"],
     "R-BUILD-ROOF-65": ["test_roof_panels"],
+    "R-BUILD-WALL-SIZES": ["test_roof_panels", "test_placement_rules", "test_build_holds", "test_blueprints", "test_paid_cost", "test_building_wear", "test_walls_4m_load", "test_building_plans"],
     "R-BUILD-ROOF-INSIDE-CORNER": ["test_roof_panels"],
     "R-BUILD-WALL-COSTS": ["test_blueprints"],
     "R-BUILD-TIER-WEAR": ["test_building_wear"],
@@ -49,6 +53,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-CORE-NO-DEATH": ["test_death"],
     "R-COMBAT-HIT-FELT": ["test_blow_knock"],
     "R-COMBAT-DODGE": ["test_dodge"],
+    "R-COMBAT-SWORD": ["test_hit_numbers"],
     "R-CORE-FIRST-TIME": ["test_inventory_open_cost"],
     "R-ITEM-BACKPACKS": ["test_carrying", "test_backpack_carry"],
     "R-ITEM-PICKUP-WEIGHT": ["test_weights_loop"],
@@ -66,6 +71,9 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-FOOD-FIRE-OR-POT": ["test_apples_edible"],
     "R-HUD-INSPECT-PLUS": ["test_inspect_reticle"],
     "R-HUD-ANGLE-INSPECT": ["test_inspect_reticle"],
+    "R-HUD-RETICLE-KEY": ["test_inspect_reticle", "test_welcome_card"],
+    "R-HUD-INSPECT-HARVEST": ["test_season_fruit"],
+    "R-FLORA-FRUIT-IN-SEASON": ["test_season_fruit"],
     "R-PLAYER-SWIM-REST": ["test_swim", "test_skills"],
     "R-HUD-JOURNAL-BOOK": ["test_goal_ui"],
     "R-HUD-HINT-BOX": ["test_hint_card"],
@@ -303,6 +311,16 @@ def dodge():
     check("R-COMBAT-DODGE", '["down", "Dodge' in keys and "KEY_CTRL" in keys.split('["down",')[1].split("]")[0], "the dodge is on Ctrl, the key settings' down row")
     goals = data("data/items/starter_goals.json")["goals"]
     check("R-COMBAT-DODGE", any(g.get("check", {}).get("event") == "dodge" for g in goals), "a goal teaches the dodge")
+
+
+def sword():
+    """R-COMBAT-SWORD: left click swings a sword's chain (right to left, left to right, stab); right click blocks; a block just in time may parry."""
+    held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
+    check("R-COMBAT-SWORD", 'const COMBO_CLIPS := ["swing_fp", "swing_fp_back", "jab"]' in held, "the chain is right to left, left to right, then the stab")
+    check("R-COMBAT-SWORD", "Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)" in held.split("var sword_guard: bool =")[1].split("\n")[0], "right click held with a sword blocks")
+    server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    window = int(server.split("const PARRY_WINDOW_MS := ")[1].split()[0])
+    check("R-COMBAT-SWORD", 100 <= window <= 600, f"a small parry window ({window} ms)")
 
 
 def godot_guards():
@@ -628,7 +646,7 @@ def dig_stones():
 
 
 def roofs():
-    """R-BUILD-ROOF-65 and R-BUILD-ROOF-INSIDE-CORNER: every Roof 65 piece is the lower slope (25 degrees up from flat), and every tier with a Roof corner
+    """R-BUILD-ROOF-65 and R-BUILD-ROOF-INSIDE-CORNER: every Roof 65 piece is the lower slope (26.6 degrees up from flat), and every tier with a Roof corner
     has a Roof 45 and a Roof 65 inside corner."""
     st = data("data/items/structures.json")["structures"]
     bp = data("data/items/blueprints.json")["blueprints"]
@@ -636,10 +654,53 @@ def roofs():
     sixty_five = [k for k in roof if k.endswith("_65")]
     steep = [k for k in sixty_five if float(roof[k]["slope_deg"]) >= float(roof[k[:-3]]["slope_deg"])]
     check("R-BUILD-ROOF-65", len(sixty_five) >= 21 and not steep, f"every Roof 65 piece is lower than its Roof 45 ({len(sixty_five)} pieces; steeper: {steep})")
-    check("R-BUILD-ROOF-65", all(abs(float(roof[k]["slope_deg"]) - 25.0) < 0.01 for k in sixty_five), "every Roof 65 piece rises 25 degrees from flat (65 from upright)")
+    check("R-BUILD-ROOF-65", all(abs(float(roof[k]["slope_deg"]) - 26.565) < 0.001 for k in sixty_five), "every Roof 65 piece rises 26.565 degrees from flat, exactly 1.0 m over its 2 m run (Dave 13 Dec 2026: 26.6 deg)")
+    gables = {k: v for k, v in st.items() if isinstance(v, dict) and v.get("piece_kind") == "roof_gable"}
+    check("R-BUILD-ROOF-65", all(abs(float(v["slope_deg"]) - (26.565 if "_65" in k else 45.0)) < 0.001 for k, v in gables.items()), "every Gable 65 (its old second-row shape too) is at 26.565 degrees")
     tiers = [k[: -len("_roof_corner")] for k in bp if k.endswith("_roof_corner")]
     missing = [f"{t}_roof_valley{s}" for t in tiers for s in ("", "_65") if not st.get(f"{t}_roof_valley{s}", {}).get("valley") or f"{t}_roof_valley{s}" not in bp]
     check("R-BUILD-ROOF-INSIDE-CORNER", len(tiers) == 7 and not missing, f"every tier with a Roof corner has both inside corners (missing: {missing})")
+
+
+def wall_sizes():
+    """R-BUILD-WALL-SIZES (PR 1: the small walls and the gables): every tier has a Wall 2x2 and a Wall 2x1 that copy the tier's wall, cost its area's share, and
+    one gable for each slope (no second shape offered), 2.0 m for a Gable 45 and 1.0 m for a Gable 65."""
+    st = data("data/items/structures.json")["structures"]
+    bp = data("data/items/blueprints.json")["blueprints"]
+    walls = {"thatch": "thatch_wall", "log": "log_wall", "wooden": "wall_section", "stone": "stone_wall", "brick": "brick_wall", "engineered": "engineered_wall", "fortified": "fortified_wall"}
+    bad = []
+    for pre, wall in walls.items():
+        for label, height, share in (("2x2", 2.0, (5, 6)), ("2x1", 1.0, (5, 12))):
+            row, base, plan = st.get(f"{pre}_wall_{label}", {}), st[wall], bp.get(f"{pre}_wall_{label}", {})
+            if not row or float(row.get("height_m", 0)) != height or any(row.get(k) != base.get(k) for k in ("footprint_x", "footprint_z", "piece", "piece_kind", "variant_group", "blocks_walk", "material")):
+                bad.append(f"{pre}_wall_{label} row")
+            want = [[n, max(1, -(-int(c) * share[0] // share[1]))] for n, c in bp[wall].get("cost_was", bp[wall]["cost"])]   # a share of the OLD wall (the 4 m wall costs 5/3 of it)
+            if plan.get("cost") != want or plan.get("hammer") != bp[wall].get("hammer", 1) or plan.get("known") != bp[wall].get("known", True):
+                bad.append(f"{pre}_wall_{label} blueprint (want {want})")
+    check("R-BUILD-WALL-SIZES", not bad, f"every tier has a Wall 2x2 (2.0 m) and a Wall 2x1 (1.0 m) like its wall, at 5/6 and 5/12 of its cost (wrong: {bad})")
+    gables = {k: v for k, v in st.items() if isinstance(v, dict) and v.get("piece_kind") == "roof_gable"}
+    wrong = [k for k, v in gables.items() if "slope_twin" in v or float(v.get("height_m", 0)) != (1.0 if "_65" in k else 2.0) * (2 if k.endswith("_2") else 1)]
+    check("R-BUILD-WALL-SIZES", len(gables) == 28 and not wrong, f"one gable for each slope, no second shape offered, 2.0 m (Gable 45) and 1.0 m (Gable 65) tall (wrong: {wrong})")
+    # PR 2 (newWallPlan.md section 8 item 2): every wall, doorway, window, pillar and stairs is one storey (4.0 m) and costs 5/3 of what it did (rounded up), the old
+    # cost kept as cost_was; each tier has a Window 2x2 and a Pillar 2 m and 1 m at 5/6 and 5/12 of the old Window and Pillar.
+    grown = [k for k, v in st.items() if isinstance(v, dict) and "height_m_was" in v]
+    plans = {b["structure"]: (k, b) for k, b in bp.items() if isinstance(b, dict) and "structure" in b}
+    slow = [k for k in grown if float(st[k].get("height_m", 0)) != 4.0 or k not in plans or plans[k][1].get("cost") != [[n, -(-int(c) * 5 // 3)] for n, c in plans[k][1].get("cost_was", [])]]
+    check("R-BUILD-WALL-SIZES", len(grown) == 55 and not slow, f"the 55 walls, doorways, windows, pillars and stairs are 4.0 m tall and cost 5/3 of their old cost (wrong: {slow})")
+    stairs = [k for k in grown if "stairs" in k]
+    check("R-BUILD-WALL-SIZES", len(stairs) == 6 and all(float(st[k].get("footprint_z", 0)) == 4.0 for k in stairs), "the six stairs are 4.0 m long and 4.0 m up")
+    small = []
+    tiers = {"thatch": "Crude", "log": "Rustic", "wooden": "Refined", "stone": "Sturdy", "brick": "Superior", "engineered": "Engineered", "fortified": "Fortified"}
+    windows = {"thatch": "thatch_window", "log": "log_window", "wooden": "window_section", "stone": "stone_window", "brick": "brick_window", "engineered": "engineered_window", "fortified": "fortified_window"}
+    for pre, tier in tiers.items():
+        whole = bp.get(windows[pre], {})
+        for key, name, height, share in ((f"{pre}_window_2x2", "Window 2x2", 2.0, (5, 6)), (f"{pre}_pillar_2m", "Pillar 2 m", 2.0, (5, 6)), (f"{pre}_pillar_1m", "Pillar 1 m", 1.0, (5, 12))):
+            parent = bp.get(windows[pre] if "window" in key else f"{pre}_pillar", {})
+            want = [[n, -(-int(c) * share[0] // share[1])] for n, c in parent.get("cost_was", [])]
+            row = bp.get(key, {})
+            if not row or row.get("name") != f"{tier} - {name}" or row.get("cost") != want or float(st.get(key, {}).get("height_m", 0)) != height or row.get("hammer") != parent.get("hammer", 1):
+                small.append(key)
+    check("R-BUILD-WALL-SIZES", not small, f"every tier has a Window 2x2, a Pillar 2 m and a Pillar 1 m at 5/6, 5/6 and 5/12 of the old Window and Pillar (wrong: {small})")
 
 
 def drink_fresh():
@@ -651,14 +712,19 @@ def drink_fresh():
 
 
 def goals_order():
-    """R-GOALS-ORDER: the goals teach Dave's path in order: fibre clothes first (R-GOALS-CLOTHING-FIRST), a torch very early, the wooden tools before the stone ones, tools and their use on rock, food and traps, the lean-to, the camp's kiln,
-    smelter, smithy and kiln charcoal, then copper, boards and a chest, the copper set, then tin and bronze."""
-    order = [g["id"] for f in ("starter_goals.json", "camp_goals.json") for g in data("data/items/" + f)["goals"]]
-    path = ["clothing", "torch_night", "hoe", "stone_tools", "fell", "rock_hammer", "rock_pick", "workbench", "snare", "stick_trap", "hunt", "fish_trap", "shelter", "kiln", "smelter",
+    """R-GOALS-ORDER: the goals teach Dave's path in order: Inspect mode the very first goal (14 Dec 2026), fibre clothes first made (R-GOALS-CLOTHING-FIRST), a torch very early,
+    the wooden tools before the stone ones, tools and their use on rock, food, the lean-to and bed before the traps (14 Dec 2026), the camp's kiln, smelter, smithy and kiln
+    charcoal, then copper, boards and a chest, the copper set, then tin and bronze."""
+    goals = [g for f in ("starter_goals.json", "camp_goals.json") for g in data("data/items/" + f)["goals"]]
+    order = [g["id"] for g in goals]
+    path = ["clothing", "torch_night", "hoe", "stone_tools", "fell", "rock_hammer", "rock_pick", "workbench", "shelter", "bed", "snare", "stick_trap", "hunt", "fish_trap", "kiln", "smelter",
             "smithy", "kiln_charcoal", "copper_ore", "copper_tool", "hardwood_boards", "small_chest", "copper_tools", "tin_ore", "bronze_ingot", "bronze_tools"]
     at = [order.index(i) if i in order else -1 for i in path]
-    ok = -1 not in at and at[:12] == sorted(at[:12]) and max(at[:12]) < at[12] < at[13] and at[13:] == sorted(at[13:]) and at[1] < 5
-    check("R-GOALS-ORDER", ok, f"the goal list follows the clothes, tools, food, lean-to, kiln, copper, tin path ({dict(zip(path, at))})")
+    ok = -1 not in at and at[:14] == sorted(at[:14]) and max(at[:14]) < at[14] and at[14:] == sorted(at[14:]) and at[1] < 6
+    check("R-GOALS-ORDER", ok, f"the goal list follows the clothes, tools, food, lean-to and bed, traps, kiln, copper, tin path ({dict(zip(path, at))})")
+    first = goals[0] if goals else {}
+    check("R-GOALS-ORDER", first.get("id") == "inspect" and first.get("check", {}).get("event") == "inspect_on" and "?" in first.get("hint", ""),
+          f"the very first goal is the Inspect mode goal, done by turning it on with ? (first goal {first.get('id')})")
     tools = data("data/items/boulders.json")["tools"]
     tiers = ["stone", "copper", "bronze", "iron", "steel"]
     check("R-GOALS-ORDER", all(tools["pick"][t] > tools["hammer"][t] > tools["axe"][t] > 0 for t in tiers),
@@ -718,6 +784,11 @@ def leaf_litter():
     rake = data("data/items/drops.json")["rake"]
     items = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     batch = data("data/items/pickup_batch.json")["batch"]
+    looks = data("data/items/looks.json")["items"]
+    recipes = data("data/items/recipes.json")["recipes"]
+    held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
+    metal = [f"{t}_rake" for t in ("copper", "bronze", "iron", "steel")]
+    check("R-RES-LEAF-LITTER", all(looks.get(r, {}).get("shape") == "rake" for r in ["rake"] + metal) and all(r in recipes for r in metal) and "func _rake_repeat(" in held, "every rake has its own look, a rake for each metal tier, and holding the button keeps raking (Dave 13 Dec)")
     check("R-RES-LEAF-LITTER", int(rake["per_stroke"]) > 0 and "func _rake(" in items and "CoverScript.is_deciduous(str(tree[1]))" in items and int(batch.get("leaves", 0)) >= 100, "a rake heaps leaves near hardwood trees; E takes at least 100 (Dave 12 Dec)")
 
 
@@ -1030,11 +1101,11 @@ def wall_costs():
     bps = data("data/items/blueprints.json")["blueprints"]
     want = {"bronze_nails": 48, "lumber": 2, "hardwood_board": 10}
     for kind, mult in (("wall_section", 1), ("doorway_section", 1), ("wood_arched_doorway", 1), ("double_doorway", 2), ("wood_double_arched_doorway", 2)):
-        got = {str(c[0]): int(c[1]) for c in bps.get(kind, {}).get("cost", [])}
+        got = {str(c[0]): int(c[1]) for c in bps.get(kind, {}).get("cost_was", bps.get(kind, {}).get("cost", []))}   # the 4 m wall (newWallPlan.md) costs 5/3 of this: cost_was keeps it
         check("R-BUILD-WALL-COSTS", got == {k: v * mult for k, v in want.items()}, f"{kind} costs {mult}x the Refined wall (48 Bronze nails or better, 2 Planks, 10 Hardwood boards): {got}")
     rustic = {"copper_nails": 42, "lumber": 12}
     for kind, mult in (("log_wall", 1), ("log_doorway", 1), ("log_arched_doorway", 1), ("log_double_doorway", 2), ("log_double_arched_doorway", 2)):
-        got = {str(c[0]): int(c[1]) for c in bps.get(kind, {}).get("cost", [])}
+        got = {str(c[0]): int(c[1]) for c in bps.get(kind, {}).get("cost_was", bps.get(kind, {}).get("cost", []))}
         check("R-BUILD-WALL-COSTS", got == {k: v * mult for k, v in rustic.items()}, f"{kind} costs {mult}x the Rustic wall (42 Copper nails or better, 12 Planks): {got}")
 
 
@@ -1065,6 +1136,35 @@ def bridges():
     check("R-BUILD-BRIDGES", "under - g > float(c.get(\"max_drop_m\", 5.0))" in shared, "a support reaches at most 5 m below the deck (\"make the poles 5 m long from the bottom of the bridge floor\")")
     src = (ROOT / "src/stream/server_bridges.gd").read_text(encoding="utf-8")
     check("R-BUILD-BRIDGES", "BridgeRules.shape(c, at," in src and "_surface(at," in src, "the server works the ramps out from its own ground, never the client's")
+
+
+def log_raft():
+    """R-SEA-LOG-RAFT: the Log raft's speed is the wind's alone (no sprint): wind x hull drag x heading, capped about walking speed, nothing past
+    45 degrees off downwind; X stops it at once, furls the sail and drops the anchor; placed with its anchor down; anchor up, it drifts."""
+    rows = data("data/items/structures.json")["structures"]
+    r = rows["log_raft"]["raft"]
+    check("R-SEA-LOG-RAFT", float(r["max_off_wind_deg"]) == 45.0, "\"it can go across the wind upto 45deg from downwind\"")
+    check("R-SEA-LOG-RAFT", 0.0 < float(r["hull_factor"]) < 1.0 and 2.5 <= float(r["top_mps"]) <= 4.0, "\"about the same as walking speed\": the hull cuts the wind's speed and the cap is about a walk")
+    src = (ROOT / "src/stream/server_rafts.gd").read_text(encoding="utf-8")
+    check("R-SEA-LOG-RAFT", "if absf(off) > float(c.get(\"max_off_wind_deg\", 45.0))" in src and "sprint" not in src.replace("no sprint", ""), "no speed but the wind's: no sprint, and nothing past 45 degrees off downwind")
+    check("R-SEA-LOG-RAFT", "st[\"sail\"] = 0\n\t\t\t_live(id)[\"speed\"] = 0.0" in src, "\"pressing x instantly puts speed to zero, starts the animation of furling the sail and drops the anchor\"")
+    check("R-SEA-LOG-RAFT", "\"raft\": {\"sail\": 0, \"anchor\": true}" in src, "\"when you place it the anchor is down so it doesnt float off\"")
+    check("R-SEA-LOG-RAFT", "drift_share" in src and float(r["drift_share"]) > 0.0, "\"if the anchor is up it will drift\"")
+
+
+def outrigged_canoe():
+    """R-SEA-OUTRIGGED-CANOE: the canoe sails to within 45 degrees of the wind, much faster than the raft, is a hammer blueprint set on the water
+    near the beach, and has its own store like a wagon and a deck to build on."""
+    rows = data("data/items/structures.json")["structures"]
+    c = rows["outrigged_canoe"]
+    r = c["raft"]
+    raft = rows["log_raft"]["raft"]
+    check("R-SEA-OUTRIGGED-CANOE", float(r["max_off_wind_deg"]) == 135.0 and float(r["polar"][-1][0]) == 135.0, "\"this sail can sail 45 deg off that wind\" (135 degrees off downwind)")
+    check("R-SEA-OUTRIGGED-CANOE", float(r["hull_factor"]) > float(raft["hull_factor"]) and float(r["top_mps"]) > float(raft["top_mps"]), "\"much faster than the raft because of its long sleek hull\"")
+    check("R-SEA-OUTRIGGED-CANOE", float(r["near_land_m"]) > 0.0 and data("data/items/blueprints.json")["blueprints"]["outrigged_canoe"]["structure"] == "outrigged_canoe", "\"build this right on the water near the beach using a hammer to place the blueprint\"")
+    check("R-SEA-OUTRIGGED-CANOE", int(c["slots"]) > 0 and float(r["store_kg"]) > 0.0, "\"it will actually have an inventory like a wagon\"")
+    src = (ROOT / "src/stream/server_rafts.gd").read_text(encoding="utf-8")
+    check("R-SEA-OUTRIGGED-CANOE", "polar_at(c[\"polar\"]" in src and "_land_near(at," in src, "the server uses the canoe's heading table and the near-the-beach rule")
 
 
 def coop_tiers():
@@ -1404,6 +1504,13 @@ def sawmill_wheel():
     check("R-CRAFT-SAWMILL-WHEEL", "_process" in (ROOT / "src/client/mill_motion.gd").read_text() and "MillMotion" in (ROOT / "src/client/piece_look.gd").read_text(), "the wheel turns and the saw moves")
 
 
+def comfort_rest():
+    """R-COMFORT-REST: lying over a bed or sitting on a seat gives the comfort point."""
+    src = (ROOT / "src/stream/server_items.gd").read_text()
+    check("R-COMFORT-REST", '"Lying on a bed or resting in a chair", int(pts.get("on_bed", 1)), on_good_bed(peer) or _on_seat(peer)' in src, "the comfort line counts a bed or a seat")
+    check("R-COMFORT-REST", "func _over_piece(" in src and "or _over_piece(it, here)) and d < best_d" in src, "a player anywhere over the bed is on it")
+
+
 def dragon_talk():
     """R-CREATURE-DRAGON-TALK: the dragons talk, greet, never flee from players and scold a blow without fighting."""
     sp = data("data/animals/animals.json")["species"]
@@ -1527,6 +1634,21 @@ def river_net():
     check("R-FISH-RIVER-NET", float(haul.get("energy", 0)) > 0 and float(haul.get("every_s", 0)) > 0, "every fish is hauled out by hand: energy per pull, one pull at a time")
     src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     check("R-FISH-RIVER-NET", 'not haul.is_empty()' in src and '_haul_next[peer]' in src, "the server takes one fish per pull from a hauled net")
+
+
+def trap_rope():
+    """R-FISH-TRAP-ROPE: the Quality fish trap is lowered on its rope to the bed, keeps its rope and a float, and is hauled up at the float."""
+    st = data("data/items/structures.json")["structures"].get("quality_fish_trap_set", {})
+    check("R-FISH-TRAP-ROPE", st.get("fish_trap") and st.get("on_rope"), "the Quality fish trap goes on a rope (structures.json on_rope)")
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    rules = (ROOT / "src/shared/interact_rules.gd").read_text(encoding="utf-8")
+    view = (ROOT / "src/client/inventory_view.gd").read_text(encoding="utf-8")
+    check("R-FISH-TRAP-ROPE", "Interact.place_reach_point(" in src and "func place_reach_point(" in rules, "placing it is measured from straight over it, so deep water is no bar")
+    check("R-FISH-TRAP-ROPE", 'return INF if bool(def.get("on_rope", false))' in rules and "Interact.rope_of(" in src and "Interact.rope_of(" in view, "its rope has no fixed length: it pays out as deep as the water is")
+    check("R-FISH-TRAP-ROPE", 'entry["struct"]["rope_m"]' in src and '"muck", "rope_m"]' in src and "PieceLook.trap_float(" in view, "it keeps its rope (saved) and its float is drawn on the surface")
+    check("R-FISH-TRAP-ROPE", "haul up the trap by its rope" in view and "Interact.place_reach_m(" in src, "E at the float hauls it up from where it was placed")
+
+
 def camp_wagons():
     """R-NPC-CAMP-WAGONS: camp NPCs sleep inside their wagons, sit on fixed chairs by their fires, and work only at real things."""
     src = (ROOT / "src/stream/server_npcs.gd").read_text(encoding="utf-8")
@@ -1719,12 +1841,12 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-FLORA-SOFTWOOD-HILLS": softwood_hills, "R-BUILD-ROOF-COVER-DOWN": roof_cover_down, "R-BUILD-BLUEPRINT-ORDER": blueprint_order, "R-FARM-PLANT-NO-LIMIT": plant_no_limit, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SKILLS-ATHLETICS": athletics_physical, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-DECONSTRUCT": deconstruct, "R-UI-SCALE": ui_scale, "R-UI-NO-ADMIN-KEYS": no_admin_keys, "R-BUILD-KNIFE-SMALL": knife_small, "R-UI-SCREENSHOTS": screenshots, "R-ITEM-PICKUP-100": pickup_100, "R-CREATURE-DRAGON-TALK": dragon_talk, "R-NPC-CAMP-WAGONS": camp_wagons, "R-FISH-RIVER-NET": river_net, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-FARM-BLUEBERRY": blueberry_bush, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-DECONSTRUCT": deconstruct, "R-UI-SCALE": ui_scale, "R-UI-NO-ADMIN-KEYS": no_admin_keys, "R-BUILD-KNIFE-SMALL": knife_small, "R-UI-SCREENSHOTS": screenshots, "R-ITEM-PICKUP-100": pickup_100, "R-CREATURE-DRAGON-TALK": dragon_talk, "R-COMFORT-REST": comfort_rest, "R-NPC-CAMP-WAGONS": camp_wagons, "R-FISH-RIVER-NET": river_net, "R-FISH-TRAP-ROPE": trap_rope, "R-BUILD-WALL-SIZES": wall_sizes, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-FARM-BLUEBERRY": blueberry_bush, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
-             "R-ASSET-NO-REMAKE": no_remake, "R-CHAR-STYLES": player_styles, "R-CHAR-HAIR-STYLES": hair_any_body, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-CTRL-PICKUP-RETICLE": pickup_reticle, "R-CTRL-GATHER-FROM-VIEW": gather_from_view, "R-HAUL-NO-BREAKAWAY": haul_no_breakaway, "R-BUILD-ROOF-65": roofs,
+             "R-ASSET-NO-REMAKE": no_remake, "R-CHAR-STYLES": player_styles, "R-CHAR-HAIR-STYLES": hair_any_body, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-COMBAT-SWORD": sword, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-CTRL-PICKUP-RETICLE": pickup_reticle, "R-CTRL-GATHER-FROM-VIEW": gather_from_view, "R-HAUL-NO-BREAKAWAY": haul_no_breakaway, "R-BUILD-ROOF-65": roofs,
              "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-HUD-INNER-VOICE-HINTS": inner_voice_hints, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear,
-             "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps, "R-PLAYER-SWIM-REST": swim_rest, "R-HUD-ANGLE-INSPECT": angle_inspect, "R-PACK-INSTALL-FOLDER": install_folder}
+             "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps, "R-PLAYER-SWIM-REST": swim_rest, "R-HUD-ANGLE-INSPECT": angle_inspect, "R-PACK-INSTALL-FOLDER": install_folder, "R-SEA-LOG-RAFT": log_raft, "R-SEA-OUTRIGGED-CANOE": outrigged_canoe}
     for key, step in steps.items():
         try:
             step()

@@ -64,6 +64,8 @@
 			"advanced": "superior",
 			"iron": "engineered"
 		},
+		"kind_tiers": {"log_raft": "refined", "outrigged_canoe": "refined"},
+		"kind_tiers_note": "A kind whose tier is set by kind, over its name, hammer and piece kind (a floor never wears; the raft deck is one): the Log raft is refined, 400 hit points (LOG_RAFT.md A-24; its name word log would make it rustic, 200); the Outrigged Canoe too (OutriggedCanoe.md C-17; its hammer 1 would make it rustic).",
 		"hammer_tiers": {
 			"1": "rustic",
 			"2": "refined",

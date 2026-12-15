@@ -26,40 +26,73 @@ Each system has a short status from a gap check on dev `71bf5fc0` (13 Dec 2026).
 
 | System | Status on dev | Gap item |
 |---|---|---|
-| Weather and its effects on the body | Cold, wet, wind chill (forest cuts wind), storms, storm surge, drying by fire. Cold takes health to 1, then you pass out. Warm clothes in hot air add effort. | Hot ground (desert, cactus) has no other effect: W6. |
+| Weather and its effects on the body | Cold, wet, wind chill (forest cuts wind), storms, storm surge, drying by fire. Cold takes health to 1, then you pass out. Warm clothes in hot air add effort. | Hot ground (desert, cactus) has no other effect: Other work 15. |
 | Food and cooking | Hunger and thirst, food effects, spoilage, cold store, 154 food rows at 12 stations. | None found. |
-| Trees | Fell with aim, whole-trunk logging axe, log runs and racks, saws, sawmill, planting and regrowth. | None found. |
-| Hunting and trapping | Bow, spears, tracking signs, carcasses, stick trap live catch, pit and big-game traps. | None found. |
-| Farming | Till grid to 100 x 100, seeds, water, compost x1.2, big yields, perennial bushes, coops, rabbit breeding. Winter frost kills seedlings. | None left (Compost bin and Cold frame work since 13 Dec 2026). |
-| Travel | Walk, run, swim, sleighs, carts, one tame horse or donkey hitched and led, bridges, roads. | No riding: W5. |
-| Fishing | Rod, trap and net tiers, river nets hauled by hand. | Boats and lobster pots wait on Dave (Seafaring page). |
-| Clothing | Fibre, hide, leather, fur, wool and linen sets; warmth by layers. | Wool comes only from a killed sheep: W4. |
-| Fibres and textiles | Plant fibre and flax are gathered or grown; thread by hand; loom makes fibre, linen and wool cloth; tanning rack makes leather. | Spinning wheel is a dead item: W3. |
+| Trees | Fell with aim, whole-trunk logging axe, log runs and racks, saws, sawmill, planting and regrowth. | Logging goals in dev. |
+| Hunting and trapping | Bow, spears, tracking signs, carcasses, stick trap live catch, pit and big-game traps. | Hunting list H1. |
+| Farming | Till grid to 100 x 100, seeds, water, compost x1.2, big yields, perennial bushes, coops, rabbit breeding. Winter frost kills seedlings. | Compost bin, Cold frame and Trellis (peas) work since 13 Dec 2026. The Scarecrow stays decoration (coordinator, 13 Dec 2026). Farming list G1. |
+| Travel | Walk, run, swim, sleighs, carts, one tame horse or donkey hitched and led, bridges, roads, log raft, Outrigged Canoe. | No riding: Exploring E4. |
+| Fishing | Rod, trap and net tiers, river nets hauled by hand. | Fishing list F1-F3. |
+| Clothing | Fibre, hide, leather, fur, wool and linen sets; warmth by layers. | None left (a tame Sheep is shorn since 13 Dec 2026). |
+| Fibres and textiles | Plant fibre and flax are gathered or grown; thread by hand; loom makes fibre, linen and wool cloth; tanning rack makes leather. | None left (Spinning wheel spins wool and flax since 13 Dec 2026). |
 
-Gap items, highest playability gain first:
+Riding (old W5) is now Exploring item E4. Hot ground (old W6) is Other work item 15.
 
-W3. **Spinning wheel.** The item says "spins wool and flax into thread". It is marked future and has no blueprint or row. Thread is made by hand from plant fibre only. The loom takes raw flax and wool. Proposal A: give it a blueprint and rows that spin wool and flax into thread. Proposal B: retire it (R-ITEM-PURPOSE). Coordinator chose A (13 Dec 2026). Thread: "Fix open bugs and tester reports".
-W4. **Wool from tame sheep.** Wool comes only from a killed Sheep, Bighorn sheep (8 to 12 each) or Giant sheep (40 to 60). The Sheep can be tamed, but no tame animal gives wool. Proposal: shear a tame Sheep once a season for wool. No new item. Coordinator said yes (13 Dec 2026). Thread: "Fix open bugs and tester reports".
-W5. **Riding.** A tame horse or donkey can be led and hitched. It cannot be ridden. Riding is only in the working-life vision ([WORKING_LIFE_VISION.md](design/WORKING_LIFE_VISION.md)), which is not approved for building. **Dave only**.
-W6. **Hot ground.** Heat only makes warm clothes tiring (overheat adds effort). Hot ground (desert, cactus) has no other effect on the body. No approved design asks for more. **Dave only**.
-W7. **Gap check tool reads false gaps.** `tools/progression_check.py` lists 35 items as unreached that a player can get. Examples: live trap catches, coop and hutch young, coop eggs, and `also` outputs such as Blueberry pulp. Teach the tool these sources. Then the next gap check shows only real gaps. No decision needed. Thread: the parry and sweep thread.
+## Six activities: the basics lists
+
+Dave, 13 Dec 2026: "people want to build, fish, farm, logging, hunting and exploring so we need to make a list of things for each of those items and thouroughly make sure we provide all the basics so people can do the basic fun version of each. then we can work on each list say 1 at a time doing the first thing on each list then the second and so on".
+
+How to work these lists:
+1. Do round 1: item 1 of each list. Then do round 2: item 2 of each list. Continue in this sequence.
+2. Skip a list that has no item for the round.
+3. The coordinator assigns each item. Write the thread name after the item.
+4. **Idea** items are tester ideas. Dave sees them first (R-TEAM-IDEAS-WAIT). Do not build them before he says yes.
+
+Source of the lists: a gap check on dev `87f8e649` (13 Dec 2026). The check read the category design pages, RULINGS.md, the goal data (`data/items/starter_goals.json`, `camp_goals.json`), the item data, the code and the open QA issues. Nobody played it.
+Not listed: work in dev already, and QA bugs with a fix in dev or in an open PR (#2565, #2566 and #2567 fix QA #133-#135, #139 and #141-#143).
+Goals are listed as gaps because of Dave's goals theory (5 Dec 2026): "the entire goal system is just there to show players what they can do, why they should and how to do it."
+
+Assumptions (the "basic fun version" of each activity, coordinator's reading, open to Dave's change):
+- **Building**: build a lean-to, then a small house with foundation, walls, roof and door; put a bed and a chest in it; level the ground; take pieces down and repair them.
+- **Fishing**: make a trap, spear and rod; find fish; catch them; cook and eat them; better gear catches more and bigger fish.
+- **Farming**: till a bed, sow seeds, water, harvest, keep seeds and sow again through the seasons.
+- **Logging**: fell a tree, carry or haul the logs, store them, saw them into planks and boards, plant new trees.
+- **Hunting**: find signs and trails, trap or kill an animal, butcher it, use the meat and hide.
+- **Exploring**: travel, find places worth finding (caves, mines, ruins, camps, fallen stars), mark them on the map, cross water, come home.
+
+The check found the systems for all six activities in dev. The gaps are mostly in teaching (goals) and in a few tester reports.
+
+### Building
+B4. **Tier materials above Refined.** R-BUILD-TIER-MATERIALS (rule). Refined uses Copper nails or better since 14 Dec 2026 (coordinator reading, open to Dave's change). Dave's list for the tiers above Refined (stone shingles, clay) is still open (CONSTRUCTION.md, 8 Dec). **Decision**.
+
+### Fishing
+F3. **Lobster or crab pots at sea.** No such catch exists. It needs new items. **Dave only** (FISHING.md open question 2).
+
+### Farming
+None open. Farming goals are in dev (#2572). QA #136 (which plants give food) is in dev (#2576).
+
+### Logging
+None open. Logging goals are in dev (#2572 and this change: shoulder carry, log pile, Stone - Workbench, Sawmill).
+
+### Hunting
+H1. **QA #138: an aim mark outside Inspect.** Only the bow and Inspect mode show an aim mark. The tester cannot tell what they point at when they throw, hit or gather. Dave approved it (13 Dec 2026). Thread "Add reticle on / and move Inspect to ?".
+
+### Exploring
+E2. **Animals go inside caves** (Dave 15 Dec 2026, R-ANIMAL-CAVES). Bears and foxes walk in and out of their cave dens. In dev with this change; not yet played. Wolf packs still den at the mouth.
+E3. **Map sharing.** Map marks cannot be shared with other players or a clan. Map Scrolls are not designed (PLAYER_CARTOGRAPHY_MAP_DESIGN.md). **Dave only**.
+E4. **Riding.** A tame horse or donkey can be led and hitched. It cannot be ridden. Riding is only in the working-life vision ([WORKING_LIFE_VISION.md](design/WORKING_LIFE_VISION.md)), which is not approved for building. **Dave only**. (Old W5.)
 
 ## Other work, in priority order
 
 
 1. **Lakes stand over their lip.** `world_audit.gd --lakes` (23 Nov 2026) found 15 of 143 lakes 0.30 to 0.64 m above the dry ground at their rim. The water sheet folds down past the rim. Worst: 67496,81608 (0.64 m); the big lake at 57800,73392 (0.60 m); 68128,79216 (0.44 m). Others: 68072,79312; 68648,80552; 55736,73088; 49032,51640; 64248,78584; 63304,82784; 65272,84168; 63232,81768; 67480,82072; 68048,79232; 67800,82504; 65408,81632. Fix (a): lower each lake to its lip. This changes water in the live world's tiles: **Dave only**. Fix (b): draw the outlet as a waterfall. This is look work: parked.
 2. **Delete the kit records (later refactor, low value).** The coordinator decided on 13 Dec 2026 not to do this now. Every retired kit is still the key that links a structure to its blueprint, refund and snap rules. A player sees no change. Dave, 20 Nov 2026: "Delete all kit records, after main". Dev still has 191 `*_kit` records. Each structure must point at its own placed item. The blueprint link and the take-down refund must use the structure. Item numbers stay retired. Some kits are live items (furniture kits such as `chair_kit`, traps, torches): decide each one first (**Decision**).
-3. **Audio credits.** `assets/audio/CREDITS.csv` has 7 rows marked TODO: Dave's footsteps, frog, tree-frog, fish-splash and crow recordings. **Dave only**: give the source of each recording, or the team replaces it.
 4. **Plants with no use (R-ITEM-PURPOSE).** About 30 gathered plants still say "Nothing uses it yet." (for example dye, fodder, burrs, spines, oil). Proposals are on the category design pages and in `/mnt/project-files/triage/PLANT_PURPOSE_REVIEW.md`. Ale and mead are not built. **Dave only**: approve a purpose for each group.
-5. **Unpractised masteries.** DONE in the parry and sweep PR (13 Dec 2026, not yet played): B held with a sword and no shield parries a blow from the front (`server_items.gd` `_parry_share`); right click with a sword sweeps the front arc (`_sweep`, ACT_SWEEP 94). With a rapier they train Parry, Sweep and Rapier master moves. Parry, Sweep and Rapier master moves are open from 1 (R-SKILLS-OPEN).
-6. **Nails by tier.** Closed 13 Dec 2026: the data already matches R-CRAFT-NAILS. One chest for each nail tier: Small chest (copper), Rustic - Chest (bronze), Large wooden chest (iron), Ornate - Chest (steel). Walls, floors and roofs use copper or bronze nails by R-BUILD-WALL-COSTS and R-BUILD-TIER-MATERIALS (Dave's later rulings). The unverified "iron for construction" note in R-CRAFT-NAILS does not change them.
 7. **Facial hair.** No models exist. **Dave only**: approve the models.
-8. **Roof panel out of reach.** Closed 13 Dec 2026. Reach is measured from the eyes (5 Dec), and the Roof 65 is now 25 degrees, so its middle is 2.9 m up. Take-down, repair and E now reach a roof panel at its nearest part. So the upper row of a wide Roof 45 (middle 5.4 m up) is reached from the floor under its low edge.
 9. **Tied bandit after a disconnect.** A tied bandit waits for a captor whose connection dropped. After a server restart, he waits for that character with no time limit. **Dave only**: should he go free after some real time away?
-10. **Animals never enter caves.** They walk on the hill above a cave. A den animal waits at the cave mouth. **Dave only**: should animals walk inside caves?
 11. **Server does not check gait speed.** Part done 13 Dec 2026: the server reads the raised-shield flag (`hand_flags & 4`) only at a walking pace (`speed_watch.gd` `walking()`, 5.6 m/s over the last 0.6 s). `speed_watch.gd` still only logs a player faster than 13.5 m/s. To pull back or refuse a fast mover is **Dave only**, when player-versus-player play starts.
 12. **Fruit by month: held.** Real fruit months would shorten each fruit's picking time. Dave, 23 Nov: "we are not gate keeping by limiting resources". **Dave only**.
 13. **Large approved systems** (aging, children, succession, death and rescue). **Parked by Dave 13 Dec 2026**: "The whole family stuff can be left to the very end right now we're working on the world". Piece 1 (age record) is draft PR #2535. Coordinator instruction: do not merge it until Dave restarts this work. Death and rescue are parked with the plan (coordinator's reading: one plan). The plan with 11 thread-sized pieces and 5 decisions for Dave is [docs/design/LIFE_STAGES_PLAN.md](design/LIFE_STAGES_PLAN.md).
 14. **Housekeeping.** Do not delete anything without permission.
-    - The repository has about 1,550 branches. A thread with delete permission can remove the merged branches.
     - Old Lane A clones `testlane_a4` and `testlane_a6` are on Dave's PC (`E:\Software\godotDev`). **Dave only**: delete them, or let Lane A delete them.
+15. **Hot ground.** Heat only makes warm clothes tiring (overheat adds effort). Hot ground (desert, cactus) has no other effect on the body. No approved design asks for more. **Dave only**. (Old W6.)

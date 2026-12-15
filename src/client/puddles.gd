@@ -341,7 +341,7 @@ func update_wet(delta: float, rain: float, wind: float, sun: float, wind_dir: Ve
 		GroundMaterial.put(material, "wet_wind", Vector2(drawn[7], drawn[8]))
 
 
-func set_ice_from(game_s: float, zone_group: String, altitude_m: float, row: int = Ice.Weather.STARTER_ROW, equator_row: int = 0) -> void:
+func set_ice_from(game_s: float, zone_group: String, altitude_m: float, row: float = NAN, equator_row: int = 0) -> void:
 	var now: int = Time.get_ticks_msec()
 
 	if now < _ice_next_msec or _held >= 0.0:

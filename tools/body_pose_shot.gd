@@ -9,6 +9,7 @@ extends SceneTree
 # --fist=ball draws the old ball fist round a held grip instead of his own hand closed on it (dynasty_grip.gd, BugsList 177: before and after pictures).
 # --turn=deg turns him on the spot after the pose (+ to his left): under 40 degrees the feet stay planted, more and they step round (the still, 7 frames
 # later, catches the step at whatever point it has reached).
+# --log puts a 3 m log on his right shoulder, his right hand holding it (QA #143); use --clip=carry_idle or carry_walk.
 # --ghost draws him as a ruin's ghost (npc_view.gd ghost_look: pale, see-through, its own faint light) against a night sky (RUIN_GHOSTS.md).
 # --dist=m and --look-y=m move the camera back and aim it higher (defaults 1.8 and 0.4; --dist=3.4 --look-y=0.9 frames a whole standing body).
 # --model=<id> draws that body model (body_models.gd: body_1 Body A, body_2 Body B, body_3 Body C) with no sliders.
@@ -36,6 +37,7 @@ var worn: Array = []
 var ghost: bool = false
 var move: Vector2 = Vector2.ZERO
 var hold: String = ""
+var shoulder_log: bool = false   # --log: a 3 m log on the right shoulder, the right hand on it (dynasty_log_arm.gd, QA #143)
 var held: Array = []        # [model, kind] from hold_in
 var turn_deg: float = 0.0
 var npc: String = ""
@@ -60,6 +62,8 @@ func _init() -> void:
 			move = Vector2(xz[0], xz[1]) if xz.size() == 2 else Vector2.ZERO
 		elif a.begins_with("--hold="):
 			hold = a.trim_prefix("--hold=")
+		elif a == "--log":
+			shoulder_log = true
 		elif a.begins_with("--turn="):
 			turn_deg = float(a.trim_prefix("--turn="))
 		elif a.begins_with("--dist="):
@@ -114,6 +118,13 @@ func _init() -> void:
 		print("worn pieces: ", WornLookScript.attach(body, worn))
 		WornShellScript.wait()   # and the fitted layers over the shaped mesh, which the body hangs in its next frame
 
+	if shoulder_log:
+		body.set_shoulder_log(3.0, 0.14)
+		var log_arm: Node = body.skeleton.get_node_or_null("LogArm")
+
+		if log_arm != null:
+			log_arm.set("weight", 1.0)   # held at once: the still is taken a few frames in, before the ease would finish
+
 	if hold != "":
 		var table = ItemTableScript.load_default()
 		held = PlayerViewScript.hold_in(body, table.number_of(hold), table)
@@ -151,9 +162,39 @@ func _process(_delta: float) -> bool:
 	if frames >= 3 and held.size() == 2 and str(held[1]) == "spear":
 		PlayerViewScript.aim_spear(held[0] as Node3D, body)
 
+	if frames == 11 and shoulder_log:
+		body.skeleton.skeleton_updated.connect(_print_log, CONNECT_ONE_SHOT)
+
 	if frames == 12:
 		root.get_texture().get_image().save_png(out)
 		print("saved ", out)
 		return true
 
 	return false
+
+
+# --log: the numbers behind the picture (Lane A 13 Dec: the pictures alone could not show whether dynasty_log_arm.gd ran). Read inside skeleton_updated, where
+# the modifiers' pose is the drawn one. Body axes from the log arm (right, up, front), in centimetres from the right shoulder joint.
+func _print_log() -> void:
+	var s: Skeleton3D = body.skeleton
+	var log_arm: Node = s.get_node_or_null("LogArm")
+
+	if log_arm == null:
+		print("LOG_SHOT: no LogArm modifier")
+		return
+
+	var axes: Array = log_arm.get("_axes")
+	var at: Callable = func(bone: String) -> Vector3: return s.get_bone_global_pose(s.find_bone("mixamorig_" + bone)).origin
+	var shoulder: Vector3 = at.call("RightArm")
+	var rel: Callable = func(p: Vector3) -> String:
+		var d: Vector3 = p - shoulder
+		return "right %.1f up %.1f front %.1f" % [d.dot(axes[0]), d.dot(axes[1]), d.dot(axes[2])] if axes.size() == 3 else str(d)
+	var log_node: Node3D = body.get("_log") as Node3D
+	var log_at: Vector3 = s.global_transform.affine_inverse() * log_node.global_position
+	var log_axis: Vector3 = (s.global_transform.affine_inverse().basis * log_node.global_transform.basis.y).normalized()
+	var head: Vector3 = at.call("Head")
+	var off: Vector3 = head - log_at
+	var after: Array = s.get_children().slice(log_arm.get_index() + 1).filter(func(n: Node) -> bool: return n is SkeletonModifier3D)
+	print("LOG_SHOT clip %s: weight %.2f, last modifier %s (children after it: %s)" % [clip, float(log_arm.get("weight")), after.is_empty(), s.get_children().slice(log_arm.get_index() + 1).map(func(n: Node) -> String: return "%s:%s" % [n.name, n.get_class()])])
+	print("LOG_SHOT log middle %s, axis %s, head %s, head to log axis %.1f cm (radius %.1f)" % [rel.call(log_at), log_axis, rel.call(head), (off - log_axis * off.dot(log_axis)).length(), ((log_node as MeshInstance3D).mesh as CylinderMesh).bottom_radius * 100.0])
+	print("LOG_SHOT elbow %s, wrist %s, target %s, wrist gap %.1f cm, fingers toward %s" % [rel.call(at.call("RightForeArm")), rel.call(at.call("RightHand")), rel.call(log_arm.get("target")), (at.call("RightHand") as Vector3).distance_to(log_arm.get("target")), rel.call(shoulder + s.get_bone_global_pose(s.find_bone("mixamorig_RightHand")).basis.y.normalized() * 10.0)])

@@ -17,12 +17,19 @@ Buildings are made piece by piece. Choose a piece from the hammer's build screen
 
 ## Tiers
 - [now] Buildings come in seven tiers: crude, rustic, refined, sturdy, superior, engineered and fortified. Nails come in tiers too: copper, bronze, iron and steel.
-- [next] The rustic tier looks like a cedar log home; the refined tier has smooth boards. A refined wall takes 48 bronze nails, 2 planks and 10 hardwood boards; a rustic wall takes 48 copper nails and 12 planks.
+- [next] The rustic tier looks like a cedar log home; the refined tier has smooth boards. A refined wall takes 80 copper nails or better, 4 planks and 17 hardwood boards; a rustic wall takes 70 copper nails or better and 20 planks.
 - [next] Every tier up has more health against attacks and lasts longer against the weather. Everything wears with time, but the top tiers last a very long time.
+
+## Walls and pillars
+- [next] A wall is one storey: 2 m wide and 4 m tall ("Wall 2x4"). Doorways, windows, pillars and stairs are one storey too, and cost two thirds more than they did when they were shorter.
+- [next] Every tier also has a half wall, "Wall 2x2" (2 m tall) and a quarter wall, "Wall 2x1" (1 m tall), to fill gaps under a gable. Windows come in "Window 2x4" and "Window 2x2".
+- [next] Pillars come in three lengths: 4 m, 2 m and 1 m. A pillar stands on the ground, on a floor or on another pillar, and it also hangs under a ceiling, the end of a wall or another pillar. Aim it at the ground under one of them and it snaps up to it, so you can build a post down to the ground. A pillar may sink into the ground as far as half its length.
+- [next] The stairs are 4 m long and reach one storey up. On a 2 m ceiling cell the flight takes two cells.
+- [next] A piece you took down gives back what you paid for it, even when the price has changed since.
 
 ## Roofs
 - [now] Roofs come at two slopes, 45 and 65, with corners, for every tier.
-- [next] The 65 pieces are the lower slope (25 up from flat), every tier gets inside corners where two roofs meet in an L, and gable ends.
+- [next] The 65 pieces are the lower slope (26.6 up from flat), every tier gets inside corners where two roofs meet in an L, and gable ends.
 
 ## Bridges
 - [next] Bridges are hammer blueprints, each a whole bridge: a 2 m wide deck, a gentle ramp down to the ground at each end, and supports. A crude log bridge, and rustic, refined and sturdy bridges at 5, 10 and 20 m.

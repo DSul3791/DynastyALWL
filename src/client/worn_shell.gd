@@ -1,6 +1,6 @@
 extends RefCounted
 
-# A fitted cloth layer under a sleeved body garment (and leggings), on a body that is one skinned mesh (Dave's body, dynasty_body.gd sets rig meta "worn_shell").
+# A fitted cloth layer under a sleeved body garment (and leggings and trousers), on a body that is one skinned mesh (Dave's body, dynasty_body.gd sets rig meta "worn_shell").
 # QA #15 (25-26 Nov 2026, a tester: "log chopping animation limbs not attached"; Lane A stills of the chop: skin showed between the rigid worn pieces at the shoulder blades, the
 # armpit, the neck base and wherever the arm was raised). Rigid pieces cannot follow skin that stretches: measured offline against the body skinned at the chop, even shoulder
 # balls 37 cm across left 150 to 300 skin points bare at t 0.1. So the garment also gets a copy of the body's own skin over the region it covers, pushed out along the skin's
@@ -25,6 +25,8 @@ const REGIONS := {
 	# Leggings, chausses and greaves (laptop pictures 28 Nov 2026, steel_packs_2054: round holes of skin through the back of the thigh and the calf, standing and walking, where
 	# Dave's muscles stand out past the six-sided tubes): the thighs' and shins' skin, so the layer fills the holes and bends with the knee.
 	"leggings": ["RightUpLeg", "LeftUpLeg", "RightLeg", "LeftLeg"],
+	# Sewn trousers (QA #133, 13 Dec 2026: "fiber pants clipping through butt"): the seat is one coarse five-sided piece, so the buttocks came through it. The layer covers the hips' and legs' skin too.
+	"trousers": ["Hips", "RightUpLeg", "LeftUpLeg", "RightLeg", "LeftLeg"],
 }
 # The garment's own pieces on this body (worn_look.gd attach, fit_parts): Dave's back stands further out than the pieces were written for (the chest tube's back corner
 # was 2 cm inside his shoulder blades), so the layer showed his back's muscles through it as cloth-coloured lumps (Lane A qa15e, 26 Nov 2026). On his body a sleeved
@@ -40,7 +42,7 @@ const CHEST_BACK_M := 0.01
 const CHEST_NARROWER := 0.9
 # How far out from the skin, in metres: inside the garment's pieces (a layer-2 garment's pieces stand 3 cm out), and a shirt under a gambeson under mail in that order.
 # The gambeson's layer stands 3 cm out, as thick as its padding, and the mail shirt's goes over it.
-const OUT_M := {"tunic": 0.01, "padded": 0.03, "mailshirt": 0.036, "leggings": 0.012}
+const OUT_M := {"tunic": 0.01, "padded": 0.03, "mailshirt": 0.036, "leggings": 0.012, "trousers": 0.008}      # trousers under leggings or greaves (the legs take several layers: test_armour)
 # Garments whose fitted layer is their chest on a near body: the rigid chest tube is left off (Dave, 28 Nov 2026, the gambeson's own shape: the tube read as a squared
 # block from the side, BugsList 158), so the padded jacket follows the body in every pose. Far bodies hang no layer and keep the tube.
 const LAYER_IS_CHEST := ["padded"]

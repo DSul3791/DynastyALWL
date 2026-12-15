@@ -140,6 +140,7 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 	if piece_kind != "":
 		var best: Array = []   # [spot, yaw, ground distance]
 		var held: Array = []   # the same for a pillar point that already holds a pillar: used only when no free point is near (blocked says "close")
+		var gables: Array = gables_within(cfg, rows, spot, HANG_NEAR_M) if piece_kind == "wall" or piece_kind == "floor" else []   # a wall may hang under one, and never rests on a wall that does (wall_hangs)
 
 		for row in rows:
 			var base: Dictionary = structure_of_state(cfg, int(row["state"]))
@@ -155,7 +156,7 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 				if piece_kind == "wall":
 					anchors = span_anchors(anchors, float(def.get("footprint_x", WALL_CELL_M)))
 
-			if anchors.is_empty():
+			if anchors.is_empty() or (piece_kind == PILLAR_KIND and str(base.get("piece_kind", "")) == PILLAR_KIND and spot.y < float(row["pos"].y) + anchor_top(base) * PILLAR_STACK_FROM):
 				continue
 
 			var local: Vector2 = local_of(row, spot)
@@ -184,9 +185,10 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 				var heights: Array = [at.y]
 
 				if piece_kind == "floor" and bool(base.get("foundation", false)):
-					heights.append_array(wall_tops_by(cfg, at, rows))
+					heights.append_array(wall_tops_by(cfg, at, rows, gables))
 				elif piece_kind == "wall" and bool(base.get("foundation", false)):
-					heights.append_array(storey_tops_at(cfg, at, rows))   # a wall over a wall: on the lower wall's top or the ceiling on it
+					heights.append_array(storey_tops_at(cfg, at, rows, gables))   # a wall over a wall: on the lower wall's top or the ceiling on it
+					heights.append_array(gable_hangs_at(cfg, at, gables, float(def.get("height_m", WALL_HEIGHT_M))))   # or hung under a gable: its top on the gable's foot (newWallPlan.md 4 item 10)
 
 				for h in heights:
 					var here: Vector3 = Vector3(at.x, float(h), at.z)
@@ -196,6 +198,11 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 
 					if best.is_empty() or d < float(best[2]) - ANCHOR_TIE_M or (d <= float(best[2]) + ANCHOR_TIE_M and absf(here.y - spot.y) < absf((best[0] as Vector3).y - spot.y)):
 						best = [here, anchor_turn, d]
+
+		if piece_kind == PILLAR_KIND:   # a pillar also hangs under a ceiling, a wall or a pillar, and a ground aim looks up for one (newWallPlan.md, D12)
+			for hang in pillar_hangs(cfg, def, spot, rows):
+				if best.is_empty() or float(hang[2]) < float(best[2]) - ANCHOR_TIE_M or (float(hang[2]) <= float(best[2]) + ANCHOR_TIE_M and float(hang[3]) < (float(best[3]) if best.size() > 3 else absf((best[0] as Vector3).y - spot.y))):   # a hang's height gap is to its point (the underside, an aim) or its foot (a re-snap where it stands), whichever is nearer; a stand's is to its foot
+					best = hang
 
 		if piece_kind == "floor":   # a ceiling beside a standing ceiling, near a foundation (R-BUILD-CEILING-REACH): when nearer than any foundation cell
 			var hung: Array = ceiling_beside(cfg, spot, rows)
@@ -279,7 +286,7 @@ const CEILING_WALL_REACH_M := 1.1   # a wall on a cell's edge stands 1 m from it
 const DOUBLE_WALL_HALF_M := 2.0     # half the widest wall's run (a 4 m double doorway)
 
 
-static func wall_tops_by(cfg: Dictionary, cell: Vector3, rows: Array) -> Array:
+static func wall_tops_by(cfg: Dictionary, cell: Vector3, rows: Array, gables: Array = []) -> Array:
 	var out: Array = []
 
 	for row in rows:
@@ -290,7 +297,7 @@ static func wall_tops_by(cfg: Dictionary, cell: Vector3, rows: Array) -> Array:
 
 		var def: Dictionary = structure_of_state(cfg, int(row["state"]))
 
-		if str(def.get("piece_kind", "")) != "wall":
+		if str(def.get("piece_kind", "")) != "wall" or wall_hangs(cfg, row, gables, rows):
 			continue
 
 		var turn: float = deg_to_rad(float(row.get("yaw", 0.0)))
@@ -314,7 +321,7 @@ static func wall_tops_by(cfg: Dictionary, cell: Vector3, rows: Array) -> Array:
 const CEILING_EDGE_REACH_M := 0.3   # an edge point on a ceiling's rim, the 2 m cells snapped to the foundation's own points
 
 
-static func storey_tops_at(cfg: Dictionary, at: Vector3, rows: Array) -> Array:
+static func storey_tops_at(cfg: Dictionary, at: Vector3, rows: Array, gables: Array = []) -> Array:
 	var out: Array = []
 
 	for row in rows:
@@ -333,8 +340,8 @@ static func storey_tops_at(cfg: Dictionary, at: Vector3, rows: Array) -> Array:
 		var top: float
 
 		if kind == "wall":
-			if absf(local.x) > hx + CEILING_EDGE_REACH_M or absf(local.y) > CEILING_EDGE_REACH_M:
-				continue   # the point on this wall's own run (a wall round the corner does not hold one up: take-down asks this too)
+			if absf(local.x) > hx + CEILING_EDGE_REACH_M or absf(local.y) > CEILING_EDGE_REACH_M or wall_hangs(cfg, row, gables, rows):
+				continue   # the point on this wall's own run (a wall round the corner does not hold one up: take-down asks this too); a hung wall gives no top
 
 			top = snappedf(float(row["pos"].y) + float(def.get("height_m", WALL_HEIGHT_M)), 0.001)
 		else:
@@ -347,6 +354,91 @@ static func storey_tops_at(cfg: Dictionary, at: Vector3, rows: Array) -> Array:
 			out.append(top)
 
 	return out
+
+
+# A wall hangs under a gable (Dave 13 Dec 2026, D11 in docs/design/newWallPlan.md: "you can attach a gable to a roof without a wall under the gable, so then
+# you can put the wall under the gable to fill the gap"). Where a wall may stand on the wall point `at` of a foundation under the gables of `gables` (rows,
+# from gables_within): its top on the gable's foot, so its own foot is that foot less `own`, its height. Only heights at or above `at`. A gable stands on
+# the same line, its own run holding the point.
+static func gable_hangs_at(cfg: Dictionary, at: Vector3, gables: Array, own: float) -> Array:
+	var out: Array = []
+
+	for g in gables:
+		var local: Vector2 = local_of(g, at)
+
+		if absf(local.x) > float(structure_of_state(cfg, int(g["state"])).get("footprint_x", 2.0)) * 0.5 + CEILING_EDGE_REACH_M or absf(local.y) > CEILING_EDGE_REACH_M:
+			continue   # the point is not on this gable's run
+
+		var foot: float = snappedf(float(g["pos"].y) - own, 0.001)
+
+		if foot >= at.y - 0.001 and not out.has(foot):
+			out.append(foot)
+
+	return out
+
+
+# The gable rows of `rows` within `reach` of `near` across the ground: a few, so the hung walls are tested against these only (the ghost asks every frame).
+const HANG_NEAR_M := 5.0   # a wall point's gables, and the walls those gables hang from, lie this near the cursor
+
+
+static func gables_within(cfg: Dictionary, rows: Array, near: Vector3, reach: float) -> Array:
+	var out: Array = []
+
+	for row in rows:
+		if Vector2(row["pos"].x - near.x, row["pos"].z - near.z).length() <= reach and str(structure_of_state(cfg, int(row["state"])).get("piece_kind", "")) == ROOF_GABLE_KIND:
+			out.append(row)
+
+	return out
+
+
+# Whether wall `row` hangs under a gable (newWallPlan.md 4 item 11): a gable's foot is on its top, it is over a foundation, and its foot is on no foundation
+# top, ceiling top or wall top. A hung wall gives no top: no roof panel, ceiling, gable or wall rests on it, so every support chain ends on a foundation
+# (without it a panel could rest on a wall that hangs from a gable that hangs from the same panel). One level only: the wall tops asked here are
+# all walls' (storey_tops_at without `gables`). A wall on the ground has no foundation under it and is never hung. `gables` from gables_within.
+static func wall_hangs(cfg: Dictionary, row: Dictionary, gables: Array, rows: Array) -> bool:
+	if gables.is_empty():
+		return false
+
+	var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+
+	if str(base.get("piece_kind", "")) != "wall":
+		return false
+
+	var foot: float = float(row["pos"].y)
+	var top: float = foot + float(base.get("height_m", WALL_HEIGHT_M))
+	var under: bool = false
+
+	for g in gables:
+		var apart: Vector2 = local_of(row, g["pos"])
+		under = under or (absf(float(g["pos"].y) - top) < 0.05 and absf(apart.x) <= float(base.get("footprint_x", 2.0)) * 0.5 + CEILING_EDGE_REACH_M and absf(apart.y) <= CEILING_EDGE_REACH_M)
+
+	if not under:
+		return false
+
+	var over: bool = false
+
+	for other in rows:
+		var slab: Dictionary = structure_of_state(cfg, int(other["state"]))
+
+		if not bool(slab.get("foundation", false)):
+			continue
+
+		var local: Vector2 = local_of(other, row["pos"])
+
+		if absf(local.x) > float(slab.get("footprint_x", 4.0)) * 0.5 + CEILING_EDGE_REACH_M or absf(local.y) > float(slab.get("footprint_z", 4.0)) * 0.5 + CEILING_EDGE_REACH_M:
+			continue
+
+		var slab_top: float = float(other["pos"].y) + anchor_top(slab)
+
+		if absf(slab_top - foot) < 0.05:
+			return false
+
+		over = over or slab_top < foot
+
+	if not over:
+		return false
+
+	return not storey_tops_at(cfg, Vector3(row["pos"].x, -1.0e6, row["pos"].z), rows).any(func(t): return absf(float(t) - foot) < 0.05)
 
 
 # `spot` across the ground in the frame of `row` ({pos, yaw degrees}): metres along the piece's own x and z from its middle. world_of goes back.
@@ -363,6 +455,9 @@ static func world_of(row: Dictionary, local: Vector2) -> Vector2:
 # (piece_kind "floor", 2 x 2 m), from the footprint, as offsets [x, z] from the base's middle (art/BUILDING_TIERS_LOOKS.md: 5 snap points;
 # the buildables plan, batch B1c, Morgan 10 Nov 2026). [] for anything else. Every foundation and ceiling kind gets them, whatever its tier.
 static func pillar_anchors(base: Dictionary) -> Array:
+	if str(base.get("piece_kind", "")) == PILLAR_KIND:
+		return [[0.0, 0.0]]   # another pillar's top (a pillar stacks up on a pillar)
+
 	if base.is_empty() or not (bool(base.get("foundation", false)) or str(base.get("piece_kind", "")) == "floor"):
 		return []
 
@@ -407,11 +502,107 @@ static func span_anchors(anchors: Array, width: float) -> Array:
 
 # How far above its spot a piece stands on `base`: its top_m, else 0.3 for a foundation and CEILING_TOP_M for a ceiling.
 static func anchor_top(base: Dictionary) -> float:
+	if str(base.get("piece_kind", "")) == PILLAR_KIND:
+		return float(base.get("height_m", WALL_HEIGHT_M))   # a pillar stands on the top of another pillar (D12: stacked up)
+
 	return float(base.get("top_m", 0.3 if bool(base.get("foundation", false)) else CEILING_TOP_M))
 
 
 static func _pillar_at(cfg: Dictionary, at: Vector3, rows: Array) -> bool:
 	return _kind_at(cfg, at, rows, PILLAR_KIND)
+
+
+# Where a pillar of row `def` may hang (Dave 13 Dec 2026, D12: "pillars ... should be able to attach under things like ceilings and walls so you can build
+# them down to the ground. if you place one on the ground and there is a snap point above it it should find the snap point and snap under it"): its top
+# on a pillar point at the underside of a ceiling cell, at the bottom of a wall (its two ends; the underside must be free: nothing under it) or at the
+# bottom of another pillar (stacked down). Only points within ANCHOR_REACH_M of `spot` across the ground, from PILLAR_BELOW_M under the cursor's height
+# to PILLAR_LOOK_UP_M over it (a ground aim finds the first floor above, never the one over it). A point that holds a pillar is left out.
+# Returns [[foot, turn, ground distance, height gap], ...]: the gap is from the cursor to the point (an aim at the underside) or to the foot (a re-snap where it hangs), whichever is less; the nearest across the ground wins and, within ANCHOR_TIE_M, the smallest gap (snap).
+const PILLAR_LOOK_UP_M := 6.0   # how far over the cursor a ground pillar looks for a point to hang under
+const PILLAR_BELOW_M := 0.08    # and how far under it (a pillar aimed at a ceiling's underside): less than a ceiling's 0.12 m, so a cursor on a ceiling's top never hangs one under it
+const PILLAR_STACK_FROM := 0.5  # a pillar stacks on a standing pillar's top only when the cursor is at least this share of its length up it (aimed at its foot, the point at the foot is the one)
+
+
+static func pillar_hangs(cfg: Dictionary, def: Dictionary, spot: Vector3, rows: Array) -> Array:
+	var out: Array = []
+	var tall: float = float(def.get("height_m", WALL_HEIGHT_M))
+
+	for row in rows:
+		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+		var kind: String = str(base.get("piece_kind", ""))
+		var points: Array = []
+
+		if kind == "floor" and not bool(base.get("foundation", false)):
+			points = pillar_anchors(base)
+		elif kind == "wall":
+			points = [[-float(base.get("footprint_x", 2.0)) * 0.5, 0.0], [float(base.get("footprint_x", 2.0)) * 0.5, 0.0]]
+		elif kind == PILLAR_KIND:
+			points = [[0.0, 0.0]]
+
+		var hold_y: float = float(row["pos"].y)
+
+		if points.is_empty() or hold_y < spot.y - PILLAR_BELOW_M or hold_y > spot.y + PILLAR_LOOK_UP_M or Vector2(row["pos"].x - spot.x, row["pos"].z - spot.z).length() > HANG_NEAR_M:
+			continue
+
+		var local: Vector2 = local_of(row, spot)
+
+		for point in points:
+			var d: float = local.distance_to(Vector2(float(point[0]), float(point[1])))
+
+			if d >= ANCHOR_REACH_M:
+				continue
+
+			var flat: Vector2 = world_of(row, Vector2(float(point[0]), float(point[1])))
+			var top: Vector3 = Vector3(flat.x, hold_y, flat.y)
+			var foot: Vector3 = Vector3(flat.x, hold_y - tall, flat.y)
+			var probe: Vector2 = flat.move_toward(Vector2(row["pos"].x, row["pos"].z), 0.1) if kind == "wall" else flat   # a wall's end lies on the edge of the wall under it: look just inside it
+
+			if _pillar_hangs_at(cfg, top, rows) or _pillar_at(cfg, foot, rows) or _filled_at(cfg, Vector3(probe.x, hold_y - 0.1, probe.y), rows):
+				continue
+
+			out.append([foot, posmod(int(round(float(row.get("yaw", 0.0)))), 360), d, minf(absf(hold_y - spot.y), absf(foot.y - spot.y))])
+
+	return out
+
+
+# Whether a pillar already hangs its top at `top` (a pillar row whose top is there across the ground and in height).
+static func _pillar_hangs_at(cfg: Dictionary, top: Vector3, rows: Array) -> bool:
+	for row in rows:
+		var other: Dictionary = structure_of_state(cfg, int(row["state"]))
+
+		if str(other.get("piece_kind", "")) == PILLAR_KIND and Vector2(row["pos"].x - top.x, row["pos"].z - top.z).length() < ANCHOR_TAKEN_M and absf(float(row["pos"].y) + float(other.get("height_m", WALL_HEIGHT_M)) - top.y) < 0.05:
+			return true
+
+	return false
+
+
+# Whether a standing building piece (a foundation or a piece that is not a roof) fills the point `p`: inside its box across the ground and between its foot and top.
+static func _filled_at(cfg: Dictionary, p: Vector3, rows: Array) -> bool:
+	for row in rows:
+		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+
+		if not (bool(base.get("foundation", false)) or bool(base.get("piece", false))) or _is_roof(base) or str(base.get("piece_kind", "")) == ROOF_GABLE_KIND:
+			continue
+
+		var box: Array = _box(base, row["pos"], float(row.get("yaw", 0.0)))
+
+		if p.y <= float(box[3]) + 0.001 or p.y >= float(box[4]) - 0.001:
+			continue
+
+		var apart: Vector2 = Vector2(p.x, p.z) - (box[0] as Vector2)
+		var half: Vector2 = box[1]
+
+		if absf(apart.dot(_side(box, 0))) < half.x - 0.01 and absf(apart.dot(_side(box, 1))) < half.y - 0.01:
+			return true
+
+	return false
+
+
+# True when more than half of pillar `kit_id` standing with its foot at `spot` would be under the ground whose height there is `ground` (newWallPlan.md,
+# Pillars item 5: the last pillar of a stack down may go into the ground as far as half its length, as a fence post: the player uses a shorter pillar).
+static func pillar_buried(cfg: Dictionary, kit_id: String, spot: Vector3, ground: float) -> bool:
+	var def: Dictionary = structure_of_kit(cfg, kit_id)
+	return str(def.get("piece_kind", "")) == PILLAR_KIND and not is_nan(ground) and ground - spot.y > float(def.get("height_m", WALL_HEIGHT_M)) * 0.5 + OVERLAP_SLACK_M
 
 
 # Whether a piece of `piece_kind` (row `def`, standing at `at`) already stands on that point (point_of within ANCHOR_TAKEN_M): one pillar to a point,
@@ -488,6 +679,7 @@ static func roof_panel_closest(def: Dictionary, mid: Vector3, yaw_deg: float, fr
 # stands there and the roof meets that wall's top.
 static func roof_connections(cfg: Dictionary, rows: Array, near: Vector3) -> Array:
 	var out: Array = []
+	var gables: Array = gables_within(cfg, rows, near, ROOF_ROW_REACH_M)   # a wall hung under one gives no edge (wall_hangs)
 
 	for row in rows:
 		if Vector2(row["pos"].x - near.x, row["pos"].z - near.z).length() > ROOF_ROW_REACH_M:
@@ -501,7 +693,8 @@ static func roof_connections(cfg: Dictionary, rows: Array, near: Vector3) -> Arr
 		var across: Vector2 = Vector2(sin(turn), cos(turn))
 
 		if kind == "wall":
-			out.append_array(_wall_cells(base, pos, along, across))
+			if not wall_hangs(cfg, row, gables, rows):
+				out.append_array(_wall_cells(base, pos, along, across))
 		elif kind == "floor":
 			for edge in edge_anchors(base):
 				var flat: Vector2 = world_of(row, Vector2(float(edge[0]), float(edge[1])))
@@ -535,25 +728,44 @@ static func _wall_cells(base: Dictionary, pos: Vector3, along: Vector2, across: 
 	return out
 
 
-# A gable end (the gable ends, 5 Dec 2026) stands upright on one 2 m cell of a wall top, in the wall's own plane, and fills up to the side of the roof
-# panel over that cell: in its own space it is the wall's width (x -1 to +1) and its spot the cell's top middle; it rises toward -X, its top running from
-# (k - 1) rises at x = +1 to k rises at x = -1, where k is the roof row over it (1: the row leaving the wall top, a triangle; 2: the next row up, the
-# "slope_twin" shape). The panel over it (its own slope, its run along the wall, its side over the wall's line, either side) sets the row and the way it
-# rises; with none there it is the first row rising toward the player's left (-X of `yaw_deg`), so a re-pick at its own turn gives the same answer.
-# Returns [spot, yaw in degrees, the structure kind] or [] with no wall cell within ANCHOR_REACH_M of `spot` across the ground.
+# A gable end (the gable ends, 5 Dec 2026) is one triangle, 2 m wide, upright in the plane of a roof panel's side: in its own space it is the wall's width
+# (x -1 to +1), its spot the middle of its foot, and its top runs from the foot at x = +1 up one rise of its slope to x = -1 (Dave 13 Dec 2026, D3-D5, D11:
+# one gable for each slope, and "you can attach a gable to a roof without a wall under the gable"). It rises toward -X. It goes in one of two places:
+# on one 2 m cell of a wall top (its rising way is the panel over that cell, the first or second row, with its side over the wall's line, either side; with
+# none there the player's left, -X of `yaw_deg`, so a re-pick at its own turn gives the same answer), or under the side of a roof panel of its own slope,
+# with no wall under it (its spot is the panel's middle moved half_x across to that side, at the panel's low edge; it rises the panel's way). Under the first
+# row the two are the same point. The cell or side nearest the cursor across the ground wins; within ANCHOR_TIE_M the one nearest its height.
+# Returns [spot, yaw in degrees, the structure kind] or [] with no wall cell and no panel side within ANCHOR_REACH_M of `spot` across the ground.
 static func roof_gable_pick(cfg: Dictionary, def: Dictionary, spot: Vector3, rows: Array, yaw_deg: int) -> Array:
 	var best: Dictionary = {}
 	var best_d: float = ANCHOR_REACH_M
+	var gables: Array = gables_within(cfg, rows, spot, ROOF_ROW_REACH_M)   # a wall hung under one is no wall cell (wall_hangs)
 
 	for row in rows:
 		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+		var kind: String = str(base.get("piece_kind", ""))
 
-		if str(base.get("piece_kind", "")) != "wall" or Vector2(row["pos"].x - spot.x, row["pos"].z - spot.z).length() > ROOF_ROW_REACH_M:
+		if (kind != "wall" and kind != ROOF_PANEL_KIND) or Vector2(row["pos"].x - spot.x, row["pos"].z - spot.z).length() > ROOF_ROW_REACH_M:
 			continue
 
 		var turn: float = deg_to_rad(float(row.get("yaw", 0.0)))
+		var cells: Array = []
 
-		for cell in _wall_cells(base, row["pos"], Vector2(cos(turn), -sin(turn)), Vector2(sin(turn), cos(turn))):
+		if kind == "wall":
+			if not wall_hangs(cfg, row, gables, rows):
+				# A cell whose wall would hang under a gable at that cell is no wall cell either: the gable being re-snapped is not in `rows` (take-down's
+				# _holds_up), so without this a wall hung under it would hold it up and it would hold the wall: a loop of support (newWallPlan.md 4 item 11).
+				for cell in _wall_cells(base, row["pos"], Vector2(cos(turn), -sin(turn)), Vector2(sin(turn), cos(turn))):
+					if not wall_hangs(cfg, row, [{"pos": cell["p"]}], rows):
+						cells.append(cell)
+		elif absf(float(base.get("slope_deg", 45.0)) - float(def.get("slope_deg", 45.0))) <= 0.5:
+			var up: Vector2 = Vector2(-sin(turn), -cos(turn))   # the panel's rising way, its -Z
+			var side: Vector2 = Vector2(-up.y, up.x) * float(base.get("half_x", 1.0))
+
+			for s in [1.0, -1.0]:
+				cells.append({"p": Vector3(row["pos"].x + side.x * s, row["pos"].y - roof_panel_rise(base) * 0.5, row["pos"].z + side.y * s), "up": up})
+
+		for cell in cells:
 			var at: Vector3 = cell["p"]
 			var d: float = Vector2(at.x - spot.x, at.z - spot.z).length()
 
@@ -565,39 +777,40 @@ static func roof_gable_pick(cfg: Dictionary, def: Dictionary, spot: Vector3, row
 		return []
 
 	var top: Vector3 = best["p"]
-	var along: Vector2 = best["along"]
-	var t: float = deg_to_rad(float(yaw_deg))
-	var rising: Vector2 = Vector2(-cos(t), sin(t))   # the given turn's -X
-	rising = along * (1.0 if rising.dot(along) >= 0.0 else -1.0)
-	var row_k: int = 1
-	var rise: float = roof_panel_rise(def)
+	var rising: Vector2
 
-	for row in rows:
-		var panel: Dictionary = structure_of_state(cfg, int(row["state"]))
+	if best.has("up"):
+		rising = best["up"]
+	else:   # a wall cell: the first or second panel row over it rises its way, else the player's left along the wall
+		var along: Vector2 = best["along"]
+		var t: float = deg_to_rad(float(yaw_deg))
+		rising = Vector2(-cos(t), sin(t))   # the given turn's -X
+		rising = along * (1.0 if rising.dot(along) >= 0.0 else -1.0)
+		var rise: float = roof_panel_rise(def)
 
-		if str(panel.get("piece_kind", "")) != ROOF_PANEL_KIND or absf(float(panel.get("slope_deg", 45.0)) - float(def.get("slope_deg", 45.0))) > 0.5:
-			continue
+		for row in rows:
+			var panel: Dictionary = structure_of_state(cfg, int(row["state"]))
 
-		var pt: float = deg_to_rad(float(row.get("yaw", 0.0)))
-		var up: Vector2 = Vector2(-sin(pt), -cos(pt))
-		var mid: Vector2 = Vector2(row["pos"].x, row["pos"].z)
-		var n: Vector2 = best["n"]
+			if str(panel.get("piece_kind", "")) != ROOF_PANEL_KIND or absf(float(panel.get("slope_deg", 45.0)) - float(def.get("slope_deg", 45.0))) > 0.5:
+				continue
 
-		if absf(up.dot(along)) < 0.99 or minf(mid.distance_to(Vector2(top.x, top.z) + n * ROOF_PANEL_WIDTH_M * 0.5), mid.distance_to(Vector2(top.x, top.z) - n * ROOF_PANEL_WIDTH_M * 0.5)) > 0.05:
-			continue
+			var pt: float = deg_to_rad(float(row.get("yaw", 0.0)))
+			var up: Vector2 = Vector2(-sin(pt), -cos(pt))
+			var mid: Vector2 = Vector2(row["pos"].x, row["pos"].z)
+			var n: Vector2 = best["n"]
 
-		var k: int = int(round((row["pos"].y - rise * 0.5 - top.y) / rise)) + 1
+			if absf(up.dot(along)) < 0.99 or minf(mid.distance_to(Vector2(top.x, top.z) + n * ROOF_PANEL_WIDTH_M * 0.5), mid.distance_to(Vector2(top.x, top.z) - n * ROOF_PANEL_WIDTH_M * 0.5)) > 0.05:
+				continue
 
-		if k < 1 or k > 2:
-			continue
+			var k: int = int(round((row["pos"].y - rise * 0.5 - top.y) / rise)) + 1
 
-		rising = up
-		row_k = k
-		break
+			if k < 1 or k > 2:
+				continue
 
-	var kind: String = str(def.get("kind", ""))
-	var shape: String = str(def.get("slope_twin", kind)) if row_k == 2 else kind
-	return [top, posmod(int(round(rad_to_deg(atan2(rising.y, -rising.x)))), 360), shape]
+			rising = up
+			break
+
+	return [top, posmod(int(round(rad_to_deg(atan2(rising.y, -rising.x)))), 360), str(def.get("kind", ""))]
 
 
 # A roof panel rests by one end on a horizontal edge (roof_connections) and runs across it, so either end can be the anchored one. Its spot is its middle and
@@ -804,7 +1017,372 @@ static func roof_panel_buried(cfg: Dictionary, kit_id: String, spot: Vector3, ya
 	return false
 
 
-# Roof 65 was 65 degrees up from flat until Dave's 5 Dec 2026 ruling (R-BUILD-ROOF-65: it is the lower slope, 65 from upright, 25 up from flat). A saved
+# A copy of `cfg` in which every Roof 65 panel, corner and inside corner row has "slope_was_deg" `was`: reshaped_roof_shifts then moves a piece saved at
+# `was` degrees (25 for a world or plan saved before ROOF_65_DEG, newWallPlan.md section 7 items 4 and 10).
+const ROOF_65_DEG := 26.565
+
+
+static func roof_65_was(cfg: Dictionary, was: float) -> Dictionary:
+	var out: Dictionary = cfg.duplicate(true)
+	out.erase("_kind_of_state")   # the cached rows are the old ones
+
+	for kind in out.get("structures", {}):
+		var def: Dictionary = out["structures"][kind]
+
+		if _is_roof(def) and absf(float(def.get("slope_deg", 45.0)) - ROOF_65_DEG) < 0.01:
+			def["slope_was_deg"] = was
+
+	return out
+
+
+# The 4 m wall update (newWallPlan.md section 7, Dave 13 Dec 2026, D1 and D2). A saved world or plan made before it has its walls, doorways, windows, pillars and
+# stairs 2.4 m high (the stairs' box 1.6 m, 2.4 m long). `walls_were` is a copy of `cfg` with those rows as they were: each row that has "height_m_was" gets it
+# back as "height_m", and "footprint_z_was" (the stairs) as "footprint_z", so snap finds what every piece rests on with the old heights, before any piece grows.
+# The row keeps its "height_m_was": it is what marks a growing piece.
+const HOLDS_UP_SNAP_M := 12.0   # the rows one piece's snap reads round it (a foundation's anchors, a panel's edges, ROOF_ROW_REACH_M; a ceiling hung 3 cells off a foundation reads it: R-BUILD-CEILING-REACH)
+const HOLDS_UP_NEAR_M := 4.5    # a piece resting on a base stands this close to it across the ground (a 65 panel's middle is a run off its wall top)
+const WALLS_OLD_M := 2.4        # a growing piece's old top above its spot
+const WALLS_LIFT_M := 1.6       # what a piece resting on top of a growing piece rises: the 4.0 m storey over the 2.4 m one
+const WALLS_STAIR_SHIFT_M := 0.8   # an old stair, now 1.6 m longer at each end, moves this far toward its top so its foot stays (section 7 item 6)
+const LIFT_UNDER_M := 3.0       # a player, a drop or a fire is lifted by a building piece whose old top lies at most this far under it
+const LIFT_CELL_M := 4.0        # the cells of the rows' index (a piece is at most 4 m across)
+
+
+static func walls_were(cfg: Dictionary) -> Dictionary:
+	var out: Dictionary = cfg.duplicate(true)
+	out.erase("_kind_of_state")   # the cached rows are the new ones
+
+	for kind in out.get("structures", {}):
+		var def: Dictionary = out["structures"][kind]
+
+		if def.has("height_m_was"):
+			def["height_m"] = def["height_m_was"]
+
+		if def.has("footprint_z_was"):
+			def["footprint_z"] = def["footprint_z_was"]
+
+	return out
+
+
+# How far each row of `rows` ({"pos", "state", "yaw" degrees}: every built piece and blueprint site of a world or plan, built or not) rises in the 4 m wall update,
+# worked out with `cfg` as walls_were gives it (newWallPlan.md section 7 items 2, 3 and 7). A piece's lift is the lift of what it rests on, plus WALLS_LIFT_M
+# when that base is a growing piece and the piece's spot is at or above the base's old top (a door in its doorway, or a lantern on a wall face, is below it).
+# What a piece rests on is found as the server does (server_items.gd _rests_on): the rows round it are snapped again where it stands, and each one without
+# which it no longer snaps there is a base. A site counts as a base. A piece on a foundation's top, or that snaps to nothing, takes the lift of the highest
+# building piece under it (lift_under). A piece is done after all its bases; a loop of support (an old save) then takes the highest result of the bases that
+# are done, so the pass always ends. Returns {"lifts": [one float a row], "notes": [[row, why], ...], "grid" and "defs": what lift_under reads}: why is "gable" (a
+# gable lifted higher than a roof panel within 2 m of it), "gap" (a piece on bases that lift differently: it stays on the one that gave its lift) or "loop".
+# shortcut: each piece with a base candidate near it is snapped about twice for each such candidate; a live world of some thousand pieces takes minutes
+# at the one load. A piece on a foundation's top skips it (most walls).
+static func wall_lifts(cfg: Dictionary, rows: Array) -> Dictionary:
+	var n: int = rows.size()
+	var lifts: Array = []
+	lifts.resize(n)
+	lifts.fill(0.0)
+	var defs: Array = []
+	var grid: Dictionary = {}
+
+	for i in n:
+		var def: Dictionary = structure_of_state(cfg, int(rows[i]["state"]))
+		defs.append(def)
+
+		if def.is_empty():
+			continue
+
+		var cell: Vector2i = _lift_cell(rows[i]["pos"])
+
+		if not grid.has(cell):
+			grid[cell] = []
+
+		(grid[cell] as Array).append(i)
+
+	var bases: Array = []
+	var notes: Array = []
+
+	for i in n:
+		bases.append(_lift_bases(cfg, rows, defs, grid, i))
+
+	var done: Array = []
+	done.resize(n)
+	done.fill(false)
+
+	for i in n:
+		done[i] = (bases[i] as Array).is_empty()
+
+	var progress: bool = true
+
+	while progress:
+		progress = false
+
+		for i in n:
+			if done[i] or not (bases[i] as Array).all(func(b): return done[int(b)]):
+				continue
+
+			_lift_settle(rows, defs, lifts, bases, i, notes)
+			done[i] = true
+			progress = true
+
+	for i in n:
+		if not done[i]:   # a loop of support: the highest result of the bases that are done, else 0
+			_lift_settle(rows, defs, lifts, bases, i, notes, done)
+			done[i] = true
+			notes.append([i, "loop"])
+
+	for i in n:   # a gable higher than a panel beside it: a wall stacked under it to fill a gable end grew (item 7)
+		if str(defs[i].get("piece_kind", "")) != ROOF_GABLE_KIND:
+			continue
+
+		for j in _lift_near(grid, rows[i]["pos"], 2.0):
+			var other: Dictionary = defs[int(j)]
+
+			if str(other.get("piece_kind", "")) == ROOF_PANEL_KIND and Vector2(rows[int(j)]["pos"].x - rows[i]["pos"].x, rows[int(j)]["pos"].z - rows[i]["pos"].z).length() <= 2.0 and float(lifts[i]) > float(lifts[int(j)]) + 0.05:
+				notes.append([i, "gable"])
+				break
+
+	return {"lifts": lifts, "notes": notes, "grid": grid, "defs": defs}
+
+
+static func _lift_cell(pos: Vector3) -> Vector2i:
+	return Vector2i(floori(pos.x / LIFT_CELL_M), floori(pos.z / LIFT_CELL_M))
+
+
+# The row indexes of the index `grid` whose cell lies within `reach` of `pos` across the ground (the rows are then filtered by the caller).
+static func _lift_near(grid: Dictionary, pos: Vector3, reach: float) -> Array:
+	var out: Array = []
+	var span: int = ceili(reach / LIFT_CELL_M)
+	var c: Vector2i = _lift_cell(pos)
+
+	for dx in range(-span, span + 1):
+		for dz in range(-span, span + 1):
+			out.append_array(grid.get(c + Vector2i(dx, dz), []))
+
+	return out
+
+
+# The most `base` row gives a piece standing at `spot`: its own lift, and WALLS_LIFT_M more when it is a growing piece and `spot` is at or above its old top.
+static func _lift_from(rows: Array, defs: Array, lifts: Array, base: int, spot: Vector3) -> float:
+	var extra: float = WALLS_LIFT_M if defs[base].has("height_m_was") and spot.y >= float(rows[base]["pos"].y) + WALLS_OLD_M - 0.05 else 0.0
+	return float(lifts[base]) + extra
+
+
+static func _lift_settle(rows: Array, defs: Array, lifts: Array, bases: Array, i: int, notes: Array, done: Array = []) -> void:
+	var best: float = -1.0
+	var worst: float = INF
+	var counted: int = 0
+
+	for b in bases[i]:
+		if not done.is_empty() and not bool(done[int(b)]):
+			continue
+
+		var got: float = _lift_from(rows, defs, lifts, int(b), rows[i]["pos"])
+		best = maxf(best, got)
+		worst = minf(worst, got)
+		counted += 1
+
+	lifts[i] = maxf(best, 0.0)
+
+	if counted > 1 and best - worst > 0.05:
+		notes.append([i, "gap"])   # it stays on the base that gave its lift and leaves a gap at the lower one
+
+
+# The rows piece `i` rests on, or the highest building piece under it when it snaps to nothing, or none (lift 0).
+static func _lift_bases(cfg: Dictionary, rows: Array, defs: Array, grid: Dictionary, i: int) -> Array:
+	var def: Dictionary = defs[i]
+	var pos: Vector3 = rows[i]["pos"]
+
+	if def.is_empty() or bool(def.get("foundation", false)):
+		return []
+
+	var near: Array = []
+	var candidates: Array = []
+
+	for j in _lift_near(grid, pos, HOLDS_UP_SNAP_M):
+		if int(j) == i:
+			continue
+
+		var flat: float = Vector2(rows[int(j)]["pos"].x - pos.x, rows[int(j)]["pos"].z - pos.z).length()
+
+		if flat > HOLDS_UP_SNAP_M:
+			continue
+
+		var other: Dictionary = defs[int(j)]
+
+		if not (bool(other.get("foundation", false)) or bool(other.get("piece", false))):
+			continue   # the rows a snap reads (server_items.gd _rests_on)
+
+		var on_slab: bool = bool(other.get("foundation", false)) and absf(float(rows[int(j)]["pos"].y) + anchor_top(other) - pos.y) <= 0.06 and holds(other, rows[int(j)], pos)
+
+		if on_slab:
+			return []   # it stands on a foundation's top: nothing above the ground floor moves it
+
+		near.append({"pos": rows[int(j)]["pos"], "state": int(rows[int(j)]["state"]), "yaw": float(rows[int(j)].get("yaw", 0.0)), "i": int(j)})
+
+		if flat <= HOLDS_UP_NEAR_M and not bool(other.get("foundation", false)):
+			candidates.append(near.size() - 1)
+
+	var kit: String = str(def.get("kit", ""))
+	var out: Array = []
+
+	if kit != "" and not candidates.is_empty():
+		var yaw: int = int(round(float(rows[i].get("yaw", 0.0))))
+		var hung: bool = str(def.get("piece_kind", "")) in ["wall", ROOF_GABLE_KIND, PILLAR_KIND]   # a gable, wall or pillar hangs under what is above it
+
+		for mode in [0, 1]:
+			var with_all: Array = snap(cfg, kit, pos, yaw, near, mode)
+
+			if not bool(with_all[2]) or (with_all[0] as Vector3).distance_to(pos) > 0.05:
+				continue
+
+			for k in candidates:
+				var row: Dictionary = near[int(k)]
+
+				if float(row["pos"].y) > pos.y + 0.05 and not hung:
+					continue   # nothing above it holds it up
+
+				var without: Array = snap(cfg, kit, pos, yaw, near.filter(func(r): return r != row), mode)
+				var only: Array = snap(cfg, kit, pos, yaw, [row], mode)
+				var roof_row: bool = _is_roof(defs[int(row["i"])])
+
+				if not bool(without[2]) or (without[0] as Vector3).distance_to(pos) > 0.05 or (not roof_row and bool(only[2]) and (only[0] as Vector3).distance_to(pos) <= 0.05):
+					out.append(int(row["i"]))
+
+			break
+
+	if out.is_empty() and str(def.get("piece_kind", "")) in ["floor", "wall", PILLAR_KIND]:
+		out = _lift_seats(rows, defs, grid, pos, i)   # a ceiling on two or more walls snaps without any one of them, so snap named none
+
+	if out.is_empty():
+		var under: int = _lift_under_row(rows, defs, grid, pos, i)
+
+		if under < 0 and not bool(defs[i].get("piece", false)) and not bool(defs[i].get("foundation", false)):
+			under = _lift_wall_face(rows, defs, grid, pos)   # a wall torch or lantern row hung on a wall face takes its wall's lift (gate review of #2592)
+
+		if under >= 0:
+			out.append(under)
+
+	return out
+
+
+# The building pieces (not a foundation, a roof or a gable) whose old top is at the foot of piece `i` (at `pos`) and whose footprint across the ground touches its
+# own: what a ceiling cell rests on when two or more walls hold it, or a wall on a ceiling's rim or on a wall below. Only for a piece that snap found no single
+# base for (_lift_bases): a ceiling at the tops of two walls still snaps with either one gone, so no wall is "needed".
+static func _lift_seats(rows: Array, defs: Array, grid: Dictionary, pos: Vector3, i: int) -> Array:
+	var out: Array = []
+	var mine: Array = _box(defs[i], pos, float(rows[i].get("yaw", 0.0)))
+	mine[3] = 0.0   # across the ground only: the heights were asked above
+	mine[4] = 1.0
+
+	for j in _lift_near(grid, pos, LIFT_CELL_M):
+		var other: Dictionary = defs[int(j)]
+
+		if int(j) == i or other.is_empty() or not bool(other.get("piece", false)) or bool(other.get("foundation", false)) or _is_roof(other) or str(other.get("piece_kind", "")) == ROOF_GABLE_KIND:
+			continue
+
+		var box: Array = _box(other, rows[int(j)]["pos"], float(rows[int(j)].get("yaw", 0.0)))
+
+		if absf(float(box[4]) - pos.y) > 0.06:
+			continue
+
+		box[3] = 0.0
+		box[4] = 1.0
+
+		if _boxes_meet(mine, box):
+			out.append(int(j))
+
+	return out
+
+
+# The highest building piece (not a roof or a gable) under `pos`: its old box holds the spot across the ground and its old top is at most LIFT_UNDER_M under the spot
+# and not over it by more than 0.05 m. -1 for none. `skip` is a row left out (the piece itself).
+static func _lift_under_row(rows: Array, defs: Array, grid: Dictionary, pos: Vector3, skip: int = -1) -> int:
+	var best: int = -1
+	var best_top: float = -INF
+
+	for j in _lift_near(grid, pos, LIFT_CELL_M):
+		var other: Dictionary = defs[int(j)]
+
+		if int(j) == skip or other.is_empty() or not (bool(other.get("foundation", false)) or bool(other.get("piece", false))) or _is_roof(other) or str(other.get("piece_kind", "")) == ROOF_GABLE_KIND:
+			continue
+
+		var box: Array = _box(other, rows[int(j)]["pos"], float(rows[int(j)].get("yaw", 0.0)))
+		var apart: Vector2 = Vector2(pos.x, pos.z) - (box[0] as Vector2)
+		var half: Vector2 = box[1]
+
+		if absf(apart.dot(_side(box, 0))) > half.x or absf(apart.dot(_side(box, 1))) > half.y:
+			continue
+
+		var top: float = float(box[4])
+
+		if top > pos.y + 0.05 or top < pos.y - LIFT_UNDER_M or top <= best_top:
+			continue
+
+		best = int(j)
+		best_top = top
+
+	return best
+
+
+# How far a thing that is not a row (a player, a dropped item, a fire, a rest point) at `spot` rises: the lift of the highest building piece under it (item 8).
+# `built` is wall_lifts' result for the same `rows`.
+static func lift_under(rows: Array, built: Dictionary, spot: Vector3) -> float:
+	var under: int = _lift_under_row(rows, built["defs"], built["grid"], spot)
+
+	if under < 0:
+		under = _lift_wall_face(rows, built["defs"], built["grid"], spot)   # gate review of #2592: a thing hung on a wall face takes its wall's lift (item 2)
+
+	return 0.0 if under < 0 else _lift_from(rows, built["defs"], built["lifts"], under, spot)
+
+
+# The wall (or doorway, window, pillar) whose old box, grown LIFT_FACE_M across its thickness, holds `pos` across the ground and in height: what a lantern
+# or a shelf hung on its face rests on. -1 when none.
+const LIFT_FACE_M := 0.4
+
+static func _lift_wall_face(rows: Array, defs: Array, grid: Dictionary, pos: Vector3) -> int:
+	var best: int = -1
+	var best_foot: float = -INF
+
+	for j in _lift_near(grid, pos, LIFT_CELL_M):
+		var other: Dictionary = defs[int(j)]
+
+		if other.is_empty() or not str(other.get("piece_kind", "")) in ["wall", PILLAR_KIND]:
+			continue
+
+		var box: Array = _box(other, rows[int(j)]["pos"], float(rows[int(j)].get("yaw", 0.0)))
+		var apart: Vector2 = Vector2(pos.x, pos.z) - (box[0] as Vector2)
+		var half: Vector2 = box[1]
+
+		if absf(apart.dot(_side(box, 0))) <= half.x + 0.05 and absf(apart.dot(_side(box, 1))) <= half.y + LIFT_FACE_M and pos.y >= float(box[3]) - 0.05 and pos.y <= float(box[4]) + 0.05 and float(box[3]) > best_foot:
+			best = int(j)   # the upper wall where two meet at a storey line
+			best_foot = float(box[3])
+
+	return best
+
+
+# Whether stairs row `i` of `rows` (after the update: `cfg` is the live config and the rows are the moved ones) meets another standing piece: a wall, a doorway, a
+# pillar, another stair, a fence, a foundation or a ceiling cell it was not standing on (newWallPlan.md section 7 item 7). Touching only does not meet.
+static func stair_meets(cfg: Dictionary, rows: Array, i: int) -> bool:
+	var mine: Array = _box(structure_of_state(cfg, int(rows[i]["state"])), rows[i]["pos"], float(rows[i].get("yaw", 0.0)))
+
+	for j in rows.size():
+		if j == i:
+			continue
+
+		var other: Dictionary = structure_of_state(cfg, int(rows[j]["state"]))
+
+		if other.is_empty() or not (bool(other.get("foundation", false)) or bool(other.get("piece", false))) or _is_roof(other) or str(other.get("piece_kind", "")) == ROOF_GABLE_KIND:
+			continue
+
+		if Vector2(rows[j]["pos"].x - rows[i]["pos"].x, rows[j]["pos"].z - rows[i]["pos"].z).length() > 6.0:
+			continue
+
+		if _boxes_meet(mine, _box(other, rows[j]["pos"], float(rows[j].get("yaw", 0.0)))):
+			return true
+
+	return false
+
+
+# Roof 65 was 65 degrees up from flat until Dave's 5 Dec 2026 ruling (R-BUILD-ROOF-65: it is the lower slope, 65 from upright), and 25 degrees until
+# his 13 Dec 2026 ruling ("then make it 26.6deg", newWallPlan.md D5): ROOF_65_DEG, the angle whose rise is exactly 1.0 m over the 2 m run. A saved
 # world keeps each piece's middle, so its Roof 65 panels and corners (rows with "slope_was_deg") would hang where the steep shape had them. This gives the
 # height each row of `rows` ({"pos", "state", "yaw" degrees}) moves by so every roof piece keeps the end it rests on: a panel or corner on a wall top or
 # ceiling edge first, then those resting on a settled panel's end or an inside corner's high edge, in turn, so a whole roof comes down together. A panel
@@ -1371,8 +1949,8 @@ static func support_top(cfg: Dictionary, spot: Vector3, rows: Array, floors: boo
 	for row in rows:
 		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
 
-		if not (bool(base.get("foundation", false)) or (floors and str(base.get("piece_kind", "")) == "floor")) or not holds(base, row, spot):
-			continue
+		if not (bool(base.get("foundation", false)) or base.has("raft") or (floors and str(base.get("piece_kind", "")) == "floor")) or not holds(base, row, spot):
+			continue   # a raft's deck holds a campfire too (LOG_RAFT.md 5.7)
 
 		var y: float = float(row["pos"].y) + anchor_top(base)
 
@@ -1384,7 +1962,8 @@ static func support_top(cfg: Dictionary, spot: Vector3, rows: Array, floors: boo
 
 # Stairs on a foundation or a ceiling (structures.json "floor_grid", QA #129: stairs did not snap): turned square with the floor under them (the
 # player's turn to the nearest quarter of the floor's), their middle on the floor's FLOOR_GRID_M grid and kept inside its edge, so a flight lines
-# up with the walls and sits flush against a side. [spot, yaw, true], or [] when no floor at height `top` holds the spot.
+# up with the walls and sits flush against a side. A flight longer than the floor (the 4 m stair on a 2 m ceiling cell) puts its middle on the edge of
+# the cell nearer the cursor along its length, never sideways. [spot, yaw, true], or [] when no floor at height `top` holds the spot.
 const FLOOR_GRID_M := 0.5
 
 static func floor_grid_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: int, rows: Array, top: float) -> Array:
@@ -1403,7 +1982,20 @@ static func floor_grid_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw
 
 		var room: Vector2 = Vector2(maxf(float(base.get("footprint_x", 4.0)) * 0.5 - half.x, 0.0), maxf(float(base.get("footprint_z", 4.0)) * 0.5 - half.y, 0.0))
 		var local: Vector2 = local_of(row, spot)
+		var cursor: Vector2 = local
 		local = Vector2(clampf(round(local.x / FLOOR_GRID_M) * FLOOR_GRID_M, -room.x, room.x), clampf(round(local.y / FLOOR_GRID_M) * FLOOR_GRID_M, -room.y, room.y))
+		var run_x: bool = quarter % 2 == 1   # the flight's length runs along the floor's own x
+		var run_half: float = half.x if run_x else half.y
+		var cell_half: float = float(base.get("footprint_x" if run_x else "footprint_z", 4.0)) * 0.5
+
+		if run_half > cell_half + 0.001:   # longer than the cell (a 4 m stair on a 2 m ceiling cell, newWallPlan.md 10 item 5): its middle on the cell edge nearer the cursor, so it covers two whole cells
+			var edge: float = cell_half if (cursor.x if run_x else cursor.y) >= 0.0 else -cell_half
+
+			if run_x:
+				local.x = edge
+			else:
+				local.y = edge
+
 		var flat: Vector2 = world_of(row, local)
 		return [Vector3(flat.x, top, flat.y), posmod(int(round(base_yaw)) + quarter * 90, 360), true]
 
@@ -1771,6 +2363,8 @@ static func reason_text(state: String, opening: String = "") -> String:   # open
 			return "a roof corner goes where two wall tops (or ceiling edges, or panel ends) meet at a corner: aim at that corner"
 		"buried":
 			return "that end would sink into the ground"
+		"pillar_buried":
+			return "more than half of that pillar would sink into the ground: use a shorter one"
 		"wheel_dry":
 			return "the wheel needs running water under all of it"
 		"wheel_river":

@@ -410,6 +410,8 @@ def yields(r):
         add(row[0], (row[1] + row[2]) / 2.0, "axe on a bush")
     for row in d.get("trunk", {}).get("branch", []):
         add(row[0], (row[1] + row[2]) / 2.0 * d.get("trunk", {}).get("branch_blows", 1), "felled tree branches")
+    if d.get("trunk", {}).get("seed_bundle_count"):
+        add("seed_bundle", float(d["trunk"]["seed_bundle_count"]), "felled tree log")   # server_items._trunk_extras
     for mat, rs in r.digging.get("yield", {}).items():
         for row in rs:
             add(row[0], (row[1] + row[2]) / 2.0, "dig %s" % mat)

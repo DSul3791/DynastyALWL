@@ -178,7 +178,13 @@ func _init() -> void:
 	check(cut == 1 and ids.size() == 1 and not items._items[ids[0]]["struct"].has("kinds"), "a 9257 row (23 values) loads, with no kinds")
 	clear_pack()
 	items.action(1, Net.ACT_PICKUP, ids[0], 0, 0, Vector3.ZERO)
-	check(site_ids(bp).is_empty() and have(cheapest) == need_n, "and takes down as before: %d %s" % [have(cheapest), items.table.id_of(cheapest)])
+	var was_n: int = need_n   # a row saved before the blueprint's cost changed (newWallPlan.md section 6) gives back what the blueprint cost then (cost_was)
+
+	for need in bp.get("cost_was", bp["cost"]):
+		if str(need[0]) == group_id:
+			was_n = int(need[1])
+
+	check(site_ids(bp).is_empty() and have(cheapest) == was_n, "and takes down as before: %d %s (the old cost, %d)" % [have(cheapest), items.table.id_of(cheapest), was_n])
 	items._finish_writer()
 
 	print("blueprint kinds: %d failures" % failures)

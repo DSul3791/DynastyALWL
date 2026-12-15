@@ -15,7 +15,7 @@ const Net := preload("res://src/stream/terrain_net.gd")
 const BASE_KIT := "thatch_floor_kit"   # Crude - Foundation, 4 x 4 m, top 0.3 m
 const WALL_KIT := "thatch_wall_kit"    # Crude - Wall
 const CEILING_KIND := "log_floor"      # a 2 x 2 m ceiling cell
-const STOREY_M := 2.4                  # a wall's height: the ceiling over the ground floor lies on the wall tops
+const STOREY_M := 4.0                  # a wall's height: the ceiling over the ground floor lies on the wall tops
 
 var failures: int = 0
 var items

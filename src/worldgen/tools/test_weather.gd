@@ -163,6 +163,74 @@ func _init() -> void:
 	check(Climate.spell_c(starter, 777, 5.0e6) == Climate.spell_c(starter, 777, 5.0e6) and Climate.spell_c(starter, 778, 5.0e6) != Climate.spell_c(starter, 777, 5.0e6), "spells follow the seed")
 	check(frost_nights >= 10 and frost_nights <= 120, "for snow and ice the starter coast gets some frosts (%d nights a year)" % frost_nights)
 	check(plain_frosts < 10, "in the plain air a frost at sea level is rare (%d nights a year)" % plain_frosts)
+	# Climate by latitude (Dave 13 Dec 2026, C1): smooth in latitude, no jump at a row or zone edge; colder toward the poles; the seasonal
+	# swing grows toward the poles; the start row keeps its numbers (C2).
+	var r4: Dictionary = Climate.of_row(4.0)
+	check(absf(float(r4["seasonal_swing_c"]) - 5.0) < 0.01 and absf(float(r4["daily_range_c"]) - 8.0) < 0.01 and absf(float(r4["spell_amplitude_c"]) - 4.0) < 0.01, "the start row keeps swing 5, day range 8, spells 4")
+	var jump: float = 0.0
+	var colder: bool = true
+	var r: float = 0.0
+
+	while r < 10.5:
+		var here_c: float = float(Climate.of_row(r)["sea_level_mean_c"])
+		var next_c: float = float(Climate.of_row(r + Climate.ROW_STEP)["sea_level_mean_c"])
+		jump = maxf(jump, absf(next_c - here_c))
+		colder = colder and next_c <= here_c + 0.001
+		r += Climate.ROW_STEP
+
+	check(jump < 0.6 and colder, "the year mean falls smoothly from the equator to the pole (worst step %.2f C per %.0f m)" % [jump, 15360.0 * Climate.ROW_STEP])
+	check(float(Climate.of_row(7.0)["sea_level_mean_c"]) < float(Climate.of_row(6.0)["sea_level_mean_c"]) and float(Climate.of_row(7.0)["sea_level_mean_c"]) < 8.0, "row 7 (arctic side) is colder than row 6 (%.1f C)" % float(Climate.of_row(7.0)["sea_level_mean_c"]))
+	check(is_equal_approx(float(Climate.of_row(-4.0)["sea_level_mean_c"]), float(r4["sea_level_mean_c"])), "both hemispheres match")
+	check(float(Climate.of_row(0.0)["seasonal_swing_c"]) < 5.0 and float(Climate.of_row(9.0)["seasonal_swing_c"]) > 10.0, "the seasonal swing grows toward the poles")
+	check(absf(Weather.air_c(midwinter, "temperate", 0.0, 777, 4.0) - Weather.air_c(midwinter, "temperate", 0.0, 777)) < 0.001, "a zone with no row reads its middle row (temperate = row 4)")
+	check(absf(Climate.row_f_of_z(4.5 * 15360.0, 15360.0) - 4.0) < 0.001, "row_f_of_z: a row's centre is its whole number")
+	var equator_step: float = 0.0
+
+	for d in range(0, 365, 5):
+		var t_eq: float = float(d) * 86400.0 + 15.0 * 3600.0
+		equator_step = maxf(equator_step, absf(Weather.air_c(t_eq, "desert", 0.0, 777, -Climate.ROW_STEP) - Weather.air_c(t_eq, "desert", 0.0, 777, Climate.ROW_STEP)))
+
+	check(equator_step < 0.3, "no step in the air across the equator, where the year flips by half (worst %.2f C)" % equator_step)
+	check(absf(Climate.ice_row_of_z(4.6 * 15360.0, 15360.0) - 4.0) < 0.001, "ice_row_of_z snaps to quarter rows")
+	# Local rain (R-WORLD-CLIMATE-LATITUDE C3): fronts in space and time, drifting east, wrapping with the world; the share of rainy hours
+	# at the start row stays about the old one-front share.
+	var here_xz := Vector2(50000.0, 71000.0)
+	var near_xz := here_xz + Vector2(1000.0, 0.0)
+	var far_xz := here_xz + Vector2(110000.0, 0.0)
+	var same_near: int = 0
+	var same_far: int = 0
+	var rain_old: int = 0
+	var rain_new: int = 0
+	var hours: int = 24 * 365
+
+	for h in range(0, hours, 3):
+		var t_h: float = float(h) * 3600.0
+		var wet_here: bool = float(Weather.state(777, t_h, "temperate", 0.0, 0.0, 4.0, 0, here_xz)["rain"]) > 0.05
+		same_near += 1 if wet_here == (float(Weather.state(777, t_h, "temperate", 0.0, 0.0, 4.0, 0, near_xz)["rain"]) > 0.05) else 0
+		same_far += 1 if wet_here == (float(Weather.state(777, t_h, "temperate", 0.0, 0.0, 4.0, 0, far_xz)["rain"]) > 0.05) else 0
+		rain_new += 1 if wet_here else 0
+		rain_old += 1 if float(Weather.state(777, t_h, "temperate", 0.0, 0.0, 4.0)["rain"]) > 0.05 else 0
+
+	var samples: int = int(float(hours) / 3.0)
+	check(float(same_near) / float(samples) > 0.95, "a spot 1 km away shares the rain (%d of %d hours alike)" % [same_near, samples])
+	check(same_far < same_near and float(same_far) / float(samples) < 0.9, "a spot 110 km away has its own weather (%d of %d hours alike)" % [same_far, samples])
+	check(rain_new * 2 > rain_old and rain_new < rain_old * 2, "local fronts keep about the old share of rainy hours (%d against %d)" % [rain_new, rain_old])
+	check(is_equal_approx(Weather._front_at(777, 9.0e5, here_xz), Weather._front_at(777, 9.0e5, here_xz + Vector2(Weather.FRONT_CELL_M * Weather.FRONT_CELLS, 0.0))), "the fronts wrap with the world")
+	# Drift: over 3 game hours, the front found 12 km east (with the drift) is nearer the start than the one found 12 km west, summed over spots.
+	var drift_s: float = 3.0 * 3600.0
+	var with_drift: float = 0.0
+	var against: float = 0.0
+
+	for n in 40:
+		var p0 := Vector2(float(n) * 7919.0, float(n) * 3571.0)
+		var f0: float = Weather._front_at(777, 9.0e5, p0)
+		with_drift += absf(Weather._front_at(777, 9.0e5 + drift_s, p0 + Vector2(Weather.FRONT_DRIFT_MPS * drift_s, 0.0)) - f0)
+		against += absf(Weather._front_at(777, 9.0e5 + drift_s, p0 - Vector2(Weather.FRONT_DRIFT_MPS * drift_s, 0.0)) - f0)
+
+	check(with_drift < against, "a front drifts east with the westerlies (%.2f against %.2f)" % [with_drift, against])
+	var spot: Vector2 = Weather.weather_spot(50210.0, 71366.0, 15360.0)
+	check(Weather.weather_spot(50980.0, 71366.0, 15360.0) == spot and Weather.weather_spot(spot.x, spot.y, 15360.0) == spot, "one weather spot per 1 km cell and row step, the same from any point in it")
+	check(is_equal_approx(Weather.wet_scale_of(0.5), 1.0) and is_equal_approx(Weather.wet_scale_of(0.0), 0.6) and is_equal_approx(Weather.wet_scale_of(1.0), 1.4), "the ground's rain share runs 0.6 (dry) to 1.4 (wet), 1 at the middle")
 	check(Weather.season_of(0.0) == "spring" and Weather.season_of(0.375 * 365.0 * 86400.0) == "summer" and Weather.season_of(0.875 * 365.0 * 86400.0) == "winter", "season names")
 
 	# Town spirit.

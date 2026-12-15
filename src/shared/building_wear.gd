@@ -4,6 +4,7 @@ extends RefCounted
 
 const PATH := "res://data/items/building_wear.json"
 const GAME_DAY_S := 3600.0
+const FULL_WALL_M := 4.0   # the height of a Wall 2x4: a wall row with a height_m below it gets that share of the tier's hit points
 
 
 static func load_config(path: String = PATH) -> Dictionary:
@@ -26,6 +27,10 @@ static func tier_kinds(cfg: Dictionary, blueprints: Array, structures: Dictionar
 		if bool(row.get("retired", false)) or def.is_empty() or (t.get("skip_keys", []) as Array).any(func(k): return def.has(k)):
 			continue
 
+		if t.get("kind_tiers", {}).has(kind) and ladder.has(str(t["kind_tiers"][kind])):
+			out[kind] = str(t["kind_tiers"][kind])   # a kind set by name, whatever its name or piece kind (the Log raft: refined, 400 hit points, LOG_RAFT.md A-24; its deck is a floor)
+			continue
+
 		if (t.get("skip_piece_kinds", []) as Array).any(func(k): return str(def.get("piece_kind", "")).begins_with(str(k))):
 			continue   # a roof never wears (QA #88, Dave 8 Dec 2026): it is what keeps the weather off the rest; nor a Ceiling or flat roof (piece_kind floor, Dave 12 Dec 2026)
 
@@ -46,12 +51,17 @@ static func tier_kinds(cfg: Dictionary, blueprints: Array, structures: Dictionar
 
 # {"T_s", "floor", "power"} for a structure kind, or {} when it does not wear. A ladder piece (`tiers`, from tier_kinds) wears in a straight line
 # to 0 over T_s and also gives "tier", "hp", "shows_wear_at" and "failing_at"; a material wears by the square of the time to its floor.
-static func rule_for(cfg: Dictionary, kind: String, tiers: Dictionary = {}) -> Dictionary:
+static func rule_for(cfg: Dictionary, kind: String, tiers: Dictionary = {}, def: Dictionary = {}) -> Dictionary:
 	if tiers.has(kind):
 		var t: Dictionary = cfg["tiers"]
 		var step: Dictionary = t["ladder"][tiers[kind]]
 		var upkeep_s: float = float(step["upkeep_weeks"]) * float(t["week_game_days"]) * GAME_DAY_S
-		return {"T_s": upkeep_s / maxf(1.0 - float(t["shows_wear_at"]), 0.01), "floor": 0.0, "power": 1.0, "tier": str(tiers[kind]), "hp": int(step["hp"]),
+		var hp: int = int(step["hp"])
+
+		if str(def.get("piece_kind", "")) == "wall" and float(def.get("height_m", FULL_WALL_M)) < FULL_WALL_M:
+			hp = ceili(float(hp) * float(def["height_m"]) / FULL_WALL_M)   # a Wall 2x2 or 2x1 has its area's share of the tier's hit points (newWallPlan.md section 6)
+
+		return {"T_s": upkeep_s / maxf(1.0 - float(t["shows_wear_at"]), 0.01), "floor": 0.0, "power": 1.0, "tier": str(tiers[kind]), "hp": hp,
 				"shows_wear_at": float(t["shows_wear_at"]), "failing_at": float(t["failing_at"])}
 
 	var material: String = str(cfg.get("kinds", {}).get(kind, ""))

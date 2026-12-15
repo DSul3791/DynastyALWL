@@ -105,5 +105,19 @@ func _init() -> void:
 	check(hit(base), "the foundation under the wall builds (%s)" % str(said))
 	check(hit(wall) and not said.has(WAIT_SAY), "with its foundation built, the wall builds (%s)" % str(said))
 
+	# A pillar blueprint hangs under a ceiling blueprint (newWallPlan.md D12) and is not built until the ceiling over it is.
+	var wall_at: Vector3 = items._items[wall]["pos"]
+	var inward: Vector3 = (Vector3(x, wall_at.y, z) - wall_at).normalized()
+	var ceiling: int = place("floor_section", wall_at + Vector3(0.0, 4.0, 0.0) + inward * 1.0)
+	var roof_at: Vector3 = (items._items[ceiling]["pos"] as Vector3) if ceiling > 0 else Vector3.ZERO
+	check(ceiling > 0 and absf(roof_at.y - (wall_at.y + 4.0)) < 0.01, "a ceiling blueprint snaps onto the built wall's top, 4 m up (%s)" % str(roof_at) if ceiling > 0 else str(said))
+	var post: int = place("wooden_pillar_2m", Vector3(roof_at.x + 0.1, 10.3, roof_at.z + 0.1))
+	check(post > 0 and (items._items[post]["pos"] as Vector3).is_equal_approx(Vector3(roof_at.x, roof_at.y - 2.0, roof_at.z)), "a Pillar 2 m blueprint aimed at the floor hangs under the ceiling blueprint's middle (%s)" % str(items._items[post]["pos"] if post > 0 else said))
+	give_cost("wooden_pillar_2m")
+	check(post > 0 and not hit(post) and said.has(WAIT_SAY), "the pillar waits while the ceiling over it is a blueprint (%s)" % str(said))
+	give_cost("floor_section")
+	check(ceiling > 0 and hit(ceiling), "the ceiling builds on its wall")
+	check(post > 0 and hit(post), "and then the pillar under it builds (%s)" % str(said))
+
 	print("PASSED" if failures == 0 else "FAILED %d" % failures)
 	quit(0 if failures == 0 else 1)

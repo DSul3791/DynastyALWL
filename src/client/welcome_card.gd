@@ -65,17 +65,9 @@ static func voice_lines() -> Array:
 	return ["New: your inner voice.", VOICE_LINE, "Press Enter to close."]
 
 
-# A key as the player sees it on the keyboard: "/" rather than Slash for a printable key, the binding's label (E, Ctrl+Shift+G) otherwise.
+# A key as the player sees it on the keyboard (KeyBindings.shown_key).
 static func key_text(id: String) -> String:
-	var bind: Dictionary = KeyBindings.binding(id)
-	var key: int = int(bind.get("key", KEY_NONE))
-
-	if key > 32 and key < 127 and not (key >= KEY_A and key <= KEY_Z) and not (key >= KEY_0 and key <= KEY_9):
-		var mods: String = ("Ctrl+" if bool(bind.get("ctrl", false)) else "") + ("Shift+" if bool(bind.get("shift", false)) else "")
-		var shown: String = mods + String.chr(key)
-		return shown + " (the key with ? on it)" if key == KEY_SLASH and mods == "" else shown
-
-	return KeyBindings.label(id)
+	return KeyBindings.shown_key(id)
 
 
 func seen(character_id: String) -> bool:

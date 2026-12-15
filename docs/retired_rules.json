@@ -1,6 +1,8 @@
 {
 	"note": "Old rules Dave replaced. Each phrase must not appear in an active file (tools/check_rulings.py): when a ruling in docs/RULINGS.md replaces an older one, add the older rule's telltale phrase here and remove it from every active file in the same PR. Lower case; matched without case.",
 	"retired": [
+		{"phrase": "25 degrees up from flat", "replaced_by": "R-BUILD-ROOF-65", "since": "2026-12-14"},
+		{"phrase": "25 up from flat", "replaced_by": "R-BUILD-ROOF-65", "since": "2026-12-14"},
 		{"phrase": "whether or not you look at it", "replaced_by": "R-CTRL-PICKUP-RETICLE", "since": "2026-12-12"},
 		{"phrase": "the nearest loose item in view within 3 m", "replaced_by": "R-CTRL-PICKUP-RETICLE", "since": "2026-12-12"},
 		{"phrase": "makes conifers grow lower on slopes (down to 40% height)", "replaced_by": "R-FLORA-SOFTWOOD-HILLS", "since": "2026-12-12"},
@@ -82,6 +84,8 @@
 		{"phrase": "a tool a recipe keeps must be in hand", "replaced_by": "R-CRAFT-KEPT-TOOL", "since": "2026-11-24"},
 		{"phrase": "we should have to equip the saw", "replaced_by": "R-CRAFT-KEPT-TOOL", "since": "2026-11-24"},
 		{"phrase": "your character is kept on the server", "replaced_by": "R-RELEASE-CLEAN", "since": "2026-11-25"},
-		{"phrase": "character and world are kept on the server", "replaced_by": "R-RELEASE-CLEAN", "since": "2026-11-25"}
+		{"phrase": "character and world are kept on the server", "replaced_by": "R-RELEASE-CLEAN", "since": "2026-11-25"},
+		{"phrase": "b held with a sword", "replaced_by": "R-COMBAT-SWORD", "since": "2026-12-13"},
+		{"phrase": "right click with a sword sweeps", "replaced_by": "R-COMBAT-SWORD", "since": "2026-12-13"}
 	]
 }

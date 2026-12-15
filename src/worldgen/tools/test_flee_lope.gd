@@ -29,6 +29,10 @@ func make():
 	a.setup()
 	a.traits = false
 	a.rng.seed = 5
+	# Only the chased animal, run to the same steps every time: no wildlife top-ups join the chase, and no wall-clock AI budget skips its
+	# steps (under --jobs 2 a 1 ms budget made the boar wait now and then, so the player gained on it and the test failed at random).
+	a.cfg["spawn_every_s"] = 1.0e9
+	a.cfg["tick_budget_ms"] = 1.0e6
 	a.big_game.player_info = func(): return players
 	a.big_game.hurt_player = func(_peer, _amount, _lethal, _cause, _from): return "hurt"
 	return a

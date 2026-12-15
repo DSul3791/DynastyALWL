@@ -113,6 +113,14 @@ func room_kg(id: int) -> float:
 	var cart_id: int = cart_for(id)
 
 	if cart_id == 0:
+		var boat: Dictionary = host._items.get(id, {})
+
+		if host._rafts != null and host._rafts.is_raft(boat):   # a boat with its own store: its raft block's store_kg (the Outrigged Canoe, 600 kg), none: no limit
+			var cap: float = float(host._rafts.cfg_of(host._structures.get(str(boat["struct"]["kind"]), {})).get("store_kg", 0.0))
+
+			if cap > 0.0:
+				return maxf(cap - load_kg(id, []), 0.0)
+
 		return INF
 
 	return maxf(payload_kg(host._items[cart_id]) - load_kg(cart_id), 0.0)
@@ -134,6 +142,11 @@ func noun_of(v: Dictionary) -> String:
 
 
 func noun_for(id: int) -> String:
+	var boat: Dictionary = host._items.get(id, {})
+
+	if host._rafts != null and host._rafts.is_raft(boat):
+		return str(host._rafts.cfg_of(host._structures.get(str(boat["struct"]["kind"]), {})).get("noun", "boat"))   # a boat's own store when full
+
 	return noun_of(vehicle_of(host._items.get(cart_for(id), {})))
 
 

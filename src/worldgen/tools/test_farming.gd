@@ -15,6 +15,7 @@ const ItemTableScript := preload("res://src/shared/item_table.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const PlotWater := preload("res://src/shared/plot_water.gd")
 const FarmRules := preload("res://src/shared/farm_rules.gd")
+const StructureLook := preload("res://src/shared/structure_look.gd")
 const Gather := preload("res://src/shared/gather_rules.gd")
 
 var failures: int = 0
@@ -778,6 +779,48 @@ func _garden_till_checks() -> void:
 	for k in soil_beds:
 		items._items.erase(k)
 
+	# Dave 14 Dec 2026 (QA #142): every garden starts the countdown, a 1 by 1 too.
+	items.ground_height = func(_x, _z): return 10.0
+	items.report_position(1, Vector3(170.0, 10.0, 40.0))
+	items._last_dig.clear()
+	check(items.till_garden(1, inv, Vector3(170.5, 10.0, 40.5), hoe, 0, 101) and items._garden_ready_ms.has(1), "a 1 by 1 garden starts the countdown too")
+	steps = 0
+
+	while items._garden_jobs.has(1) and steps < 300:
+		items._garden_jobs[1]["next_ms"] = 0
+		items._garden_jobs_tick()
+		steps += 1
+
+	# Dave 14 Dec 2026 (R-FARM-TILLED-STAYS): a levelling hoe turns tilled soil back into normal soil; another player's bed is left.
+	var beds_near = func(x: float) -> Array: return items._items.keys().filter(func(b): return items._items[b].has("struct") and str(items._items[b]["struct"]["kind"]) == "tilled_bed" and absf(items._items[b]["pos"].x - x) < 0.6 and absf(items._items[b]["pos"].z - 40.5) < 0.6)
+	var theirs: int = items._next_id
+	items._next_id += 1
+	items._items[theirs] = {"number": items.table.number_of("tilled_bed"), "count": 1, "pos": Vector3(172.5, 10.0, 40.5), "left": 1.0e9, "struct": {"kind": "tilled_bed", "yaw": 0.0, "owner": "someone-else"}}
+	var mine: int = (beds_near.call(170.5) as Array).size()
+	items._level_hold.clear()
+	items._last_dig.clear()
+	items.action(1, Net.ACT_HOE_SMOOTH, hoe, 0, 0, Vector3(170.5, 10.0, 40.5))
+	check(mine == 1 and (beds_near.call(170.5) as Array).is_empty() and items._items.has(theirs), "the levelling hoe turns my tilled bed back to normal soil and leaves another player's (%d of mine before)" % mine)
+	items._items.erase(theirs)
+	var fallow: Array = items._items.keys().filter(func(b): return items._items[b].has("struct") and str(items._items[b]["struct"]["kind"]) == "fallow_soil" and absf(items._items[b]["pos"].x - 170.5) < 0.6)
+	check(fallow.size() == 1 and is_equal_approx(float(items._items[fallow[0]]["left"]), items.FALLOW_S), "the levelled bed is fallow soil for a game month (%d)" % fallow.size())
+
+	if fallow.size() == 1:
+		var rows: Array = []
+		items._world_item_row(items._items[fallow[0]], fallow[0], {}, {}, rows, [], {})
+		check(rows.size() == 1 and is_equal_approx(float(rows[0][5]), items.FALLOW_S), "its month is saved with it, so a restart does not keep it for ever")
+		items._clear_fallow(Vector3(170.5, 10.0, 40.5), 0.5)
+		check(not items._items.has(fallow[0]), "tilling the fallow metre again takes the fallow record away")
+		items._items[fallow[0]] = {"number": items.table.number_of("fallow_soil"), "count": 1, "pos": Vector3(170.5, 10.0, 40.5), "left": 1.0, "struct": {"kind": "fallow_soil", "yaw": 0.0}}
+		items._items[fallow[0]]["left"] = 1.0   # the month nearly run
+		items._expire_items(2.0)
+		check(not items._items.has(fallow[0]), "after the month the fallow soil goes and the land takes it back")
+
+	for k in beds_near.call(170.5):
+		items._items.erase(k)
+
+	items._garden_ready_ms.clear()
+
 	# Plant: one click fills the grid's usable points, from the pack and then from what lies nearby; a crop needs a tilled bed.
 	items.ground_height = func(_x, _z): return 10.0
 	made_edits.clear()
@@ -847,6 +890,8 @@ func _big_garden_checks(made_edits: Array, _verdicts: Array) -> void:
 	var beds: Array = items._items.keys().filter(func(k): return items._items[k].has("struct") and str(items._items[k]["struct"]["kind"]) == "tilled_bed" and Vector2(items._items[k]["pos"].x - 300.0, items._items[k]["pos"].z - 300.0).length() < 15.0)
 	check(not items._garden_jobs.has(1) and blocks.size() == 3 and beds.size() == 100, "3 blocks tilled; the block with an older bed in it is tilled as 1 m beds (%d blocks, %d beds, %d steps)" % [blocks.size(), beds.size(), steps])
 	check(blocks.all(func(k): return FarmRules.bed_side(items._structures["tilled_block"]) == 10 and items._bed_cells(items._items[k]).size() == 100), "each block holds 100 square metres, a crop each")
+	# Dave 14 Dec 2026 (play-test, a big garden's corner): a 10 m block clears the grass over its whole square, corners too, not a round patch at its middle.
+	check(StructureLook.tile_of(int(items._structures["tilled_block"]["state"])) == Vector2(10.0, 10.0), "a tilled block clears the grass over its whole 10 m square")
 	var seed_n: int = items.table.number_of("wheat_seeds")
 	var was_season: String = season[0]
 	season[0] = "spring"

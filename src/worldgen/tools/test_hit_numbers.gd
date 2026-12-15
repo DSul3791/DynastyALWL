@@ -127,8 +127,9 @@ func _init() -> void:
 	items.action(1, Net.ACT_STRIKE, -1, 0, 0, Vector3(0.0, 0.0, 1.0))
 	check(punched.size() == 1, "punches keep bare_hand's pace (recover_ms)")
 
-	# Sweep and parry (TODO item 5, 13 Dec 2026): right click with a sword sweeps the front arc, each animal once; B with a sword and no shield
-	# parries a blow from the front. With a rapier they train Sweep, Parry and Rapier master moves.
+	# Sweep, block and parry (R-COMBAT-SWORD, 13 Dec 2026): the side swings of a sword's chain sweep the front arc, each animal once, paced by the
+	# sword's recover_ms; right click with a sword and no shield blocks a blow from the front, and a block raised just in time may parry it whole.
+	# With a rapier they train Sweep, Parry and Rapier master moves.
 	var rapier: int = items.table.number_of("steel_rapier")
 	items.action(1, Net.ACT_ADMIN_GIVE, rapier, 0, 1, Vector3.ZERO)
 	var rapier_slot: int = items.inventory_of(1).numbers.find(rapier)
@@ -144,17 +145,36 @@ func _init() -> void:
 	check(records.has("sweep") and records.has("rapier_master"), "a rapier sweep trains Sweep and Rapier master moves (%s)" % str(records.keys()))
 	items.action(1, Net.ACT_SWEEP, rapier_slot, 0, 0, Vector3(0.0, 0.0, 1.0))
 	check(swept.size() == 1, "a second sweep inside the recover does nothing")
+	items._last_strike[1] = Time.get_ticks_msec() - int(items.table.entry("steel_rapier").get("recover_ms", 600)) - 1
+	items.action(1, Net.ACT_SWEEP, rapier_slot, 0, 0, Vector3(0.0, 0.0, 1.0))
+	check(swept.size() == 2, "the next swing of the chain sweeps once the rapier's recover_ms has passed")
+	swept.resize(1)
 	items._last_strike.clear()
 	items.action(1, Net.ACT_SWEEP, slot, 0, 0, Vector3(0.0, 0.0, 1.0))
 	check(swept.size() == 1, "a spear does not sweep")
 	items.yaw_of = func(_p): return PI   # facing +Z
 	items.report_held(1, rapier, 0, ItemsScript.HAND_SHIELD_UP)
 	items._last_practice.clear()
+	items.parry_roll = func() -> float: return 0.0   # the chance always met
+	check(items._parry_share(1, Vector3(10.0, 0.0, 12.0)) == 1.0 and records.has("parry"), "a block just raised parries a blow from the front whole and trains Parry (%s)" % str(records.keys()))
+	var heard: Array = []
+	items.parried = func(peer, from): heard.append([peer, from])
+	var health: float = float(items.vitals_of(1).get("health", 0.0))
+	items.hurt_player(1, 10.0, false, "wolves", 25.0, "", 0.0, Vector3(10.0, 0.0, 12.0))
+	check(float(items.vitals_of(1).get("health", 0.0)) == health and heard.size() == 1, "a parried blow does no harm and the player hears the parry (%.1f -> %.1f, %s)" % [health, float(items.vitals_of(1).get("health", 0.0)), str(heard)])
+	items.parry_roll = func() -> float: return 0.99   # the chance missed: a plain block
 	var front: float = items._parry_share(1, Vector3(10.0, 0.0, 12.0))
-	check(front >= ItemsScript.PARRY_SHARE - 0.001 and front <= ItemsScript.PARRY_MAX and records.has("parry"), "B with a rapier parries a blow from the front and trains Parry (%.2f, %s)" % [front, str(records.keys())])
+	check(front >= ItemsScript.PARRY_SHARE - 0.001 and front <= ItemsScript.PARRY_MAX, "a block whose parry roll fails still blocks its share (%.2f)" % front)
+	items.parry_roll = func() -> float: return 0.0
+	items._block_since[1] = Time.get_ticks_msec() - ItemsScript.PARRY_WINDOW_MS - 50
+	front = items._parry_share(1, Vector3(10.0, 0.0, 12.0))
+	check(front < 1.0 and front >= ItemsScript.PARRY_SHARE - 0.001, "a block held since before the window blocks, never parries (%.2f)" % front)
+	items.report_held(1, rapier, 0, 0)
+	items.report_held(1, rapier, 0, ItemsScript.HAND_SHIELD_UP)   # raised again inside PARRY_REARM_MS of the last window: no new window
+	check(items._parry_share(1, Vector3(10.0, 0.0, 12.0)) < 1.0, "tapping the block cannot reopen the parry window inside PARRY_REARM_MS")
 	check(items._parry_share(1, Vector3(10.0, 0.0, 8.0)) == 0.0, "a blow from behind is not parried")
 	items.report_held(1, rapier, 0, 0)
-	check(items._parry_share(1, Vector3(10.0, 0.0, 12.0)) == 0.0, "no parry without B held")
+	check(items._parry_share(1, Vector3(10.0, 0.0, 12.0)) == 0.0, "no block or parry without the block raised")
 	items.report_held(1, 0, 0, 0)
 
 	# Archery and Cooking (R-SKILLS, Dave 5 Dec 2026): both open at 1 and trained by their own actions; Cooking quickens a dish at a heat station.

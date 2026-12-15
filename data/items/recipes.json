@@ -1,6 +1,6 @@
 {
 	"note": "Hand crafts: at most two ingredient kinds, no station, a few seconds (DESIGN_IDEAS 5.3). Numbers are stable ids, never reused. craft_s is the time the client shows; amounts are tunable. 'keeps' lists tools or ingredients that must be in the pack but are not used up (the stone that sharpens a stick). Tiers: wooden, stone, later metal spears. 'known' true means every character knows it from day one. 'identify' lists herb items the crafter must have identified in inspection mode (client check until health and skills exist). station: the recipe is made only near that placed station (structures.json station, reach_m with 1 m grace on the server); station_level (default 1) is the lowest level of the station it needs. 'ready_age' (game hours, Mission 001 phase 6, master s3.14): a sealed batch at the Preserving jar; the whole queued count is made at once at age 0 and is Maturing (not eaten, used, sold or merged with a Ready stack) until its age reaches ready_age; its inputs must be at least half fresh.",
-	"next_number": 827,
+	"next_number": 831,
 	"hand_saw_balance": {
 		"note": "Master s2.3 item 1 (Dave [D1], Mission 001 phase 2a): a softwood or plain log gives 6 Planks and a hardwood log 4 Hardwood boards, at the sawmill and with the hand saw alike; hand sawing is four times slower. recipes.lumber / lumber_by_hand and hardwood_board / hardwood_board_by_hand must match this row (validate_items checks it); change the balance by editing this row and those recipes together.",
 		"sawmill": {"lumber_per_log": 6, "boards_per_log": 4, "craft_s": 6.0},
@@ -7850,7 +7850,7 @@
 			"known": true,
 			"note": "The Net trap (Dave 30 Nov 2026): knotted at a workbench like the Snare (Dave 3 Dec 2026) and laid by a tree (data/animals/traps.json kinds.net_trap_set)."
 		},
-		"pickled_vegetables": {"number": 393, "name": "Pickled vegetables", "category": "Food and drink", "needs": [["vegetable", 3], ["sea_salt", 1], ["water", 1]], "gives": ["pickled_vegetables", 2], "craft_s": 12.0, "known": false, "station": "preserving_jar", "locked": true, "ready_age": 72.0},
+		"pickled_vegetables": {"number": 393, "name": "Pickled vegetables", "category": "Food and drink", "needs": [["vegetable", 3], ["sea_salt", 1], ["water", 1]], "gives": ["pickled_vegetables", 2], "craft_s": 12.0, "known": true, "station": "preserving_jar", "ready_age": 72.0},
 		"copper_pot": {
 			"number": 394,
 			"name": "Copper - Pot",
@@ -7898,9 +7898,8 @@
 				2
 			],
 			"craft_s": 12.0,
-			"known": false,
-			"station": "campfire_pot",
-			"locked": true
+			"known": true,
+			"station": "campfire_pot"
 		},
 		"meatballs": {"number": 396, "name": "Meatballs", "category": "Food and drink", "needs": [["uncooked_meatballs", 3]], "gives": ["meatballs", 3], "craft_s": 12.0, "known": true, "station": "campfire_pot"},
 		"bronze_scale_shirt": {"number": 397, "name": "Bronze - Scale shirt", "category": "Armour", "needs": [["bronze_ingot", 4], ["leather", 1]], "gives": ["bronze_scale_shirt", 1], "craft_s": 16.0, "known": true, "station": "forge"},
@@ -8528,6 +8527,10 @@
 		"bin_compost_manure": {"number": 824, "name": "Compost bin - Manure", "category": "Materials", "needs": [["manure", 2], ["plant_fibre", 1]], "gives": ["compost", 6], "craft_s": 30.0, "known": true, "station": "compost_bin", "note_provisional": "TODO W1 (coordinator 13 Dec 2026, Dave: world first): the Compost bin is where waste rots into compost, twice the hand rows for rotten food and manure; plant waste has no hand row. Amounts and time are Claude's picks."},
 		"compost_manure": {"number": 816, "name": "Compost from manure", "category": "Materials", "needs": [["manure", 2], ["plant_fibre", 1]], "gives": ["compost", 3], "craft_s": 4.0, "known": true, "note_provisional": "QA #118 (approved idea, 9 Dec 2026): penned animals' manure rotted with fibre. Amounts are Claude's picks."},
 		"rake": {"number": 821, "name": "Wooden - Rake", "category": "Tools", "needs": [["stick", 4], ["twine", 2]], "keeps": [["stone", 1]], "gives": ["rake", 1], "craft_s": 8.0, "known": true, "note_provisional": "Dave 12 Dec 2026 (R-RES-LEAF-LITTER): a rake makes leaf piles under hardwood trees. Cost is Claude's pick, as the Wooden - Hoe with more teeth."},
+		"copper_rake": {"number": 827, "name": "Copper - Rake", "category": "Tools", "needs": [["copper_ingot", 2], ["stick", 2]], "gives": ["copper_rake", 1], "craft_s": 12.0, "known": true, "station": "forge", "note_provisional": "provisional (Dave 13 Dec 2026: \"I expected to be able to make a rake from each tool tier in the smithy\"): cost, durability and rake_speed follow the same tier of the hoe; Claude's pick, adjust after play."},
+		"bronze_rake": {"number": 828, "name": "Bronze - Rake", "category": "Tools", "needs": [["bronze_ingot", 2], ["stick", 2]], "gives": ["bronze_rake", 1], "craft_s": 12.0, "known": true, "station": "forge", "note_provisional": "provisional (Dave 13 Dec 2026: \"I expected to be able to make a rake from each tool tier in the smithy\"): cost, durability and rake_speed follow the same tier of the hoe; Claude's pick, adjust after play."},
+		"iron_rake": {"number": 829, "name": "Iron - Rake", "category": "Tools", "needs": [["iron_ingot", 2], ["stick", 2]], "gives": ["iron_rake", 1], "craft_s": 12.0, "known": true, "station": "brick_forge", "station_level": 2, "note_provisional": "provisional (Dave 13 Dec 2026: \"I expected to be able to make a rake from each tool tier in the smithy\"): cost, durability and rake_speed follow the same tier of the hoe; Claude's pick, adjust after play."},
+		"steel_rake": {"number": 830, "name": "Steel - Rake", "category": "Tools", "needs": [["steel_ingot", 2], ["stick", 2]], "gives": ["steel_rake", 1], "craft_s": 14.0, "known": true, "station": "brick_forge", "station_level": 3, "note_provisional": "provisional (Dave 13 Dec 2026: \"I expected to be able to make a rake from each tool tier in the smithy\"): cost, durability and rake_speed follow the same tier of the hoe; Claude's pick, adjust after play."},
 		"deer_call": {"number": 817, "name": "Deer call", "category": "Tools", "needs": [["antler", 1], ["twine", 1]], "gives": ["deer_call", 1], "craft_s": 10.0, "known": true, "keeps": [["knife", 1]], "note_provisional": "QA #108 (approved idea, 9 Dec 2026): a call carved from antler. Cost is Claude's pick."},
 		"logging_axe": {"number": 819, "name": "Iron - Logging axe", "category": "Tools", "needs": [["iron_ingot", 3], ["stick", 2]], "gives": ["logging_axe", 1], "craft_s": 24.0, "known": true, "station": "brick_forge", "station_level": 2, "note_provisional": "QA #106 (Dave 11 Dec 2026): a logging axe fells a tree whole. Cost is Claude's pick, one ingot over the Iron - Axe."},
 		"logging_bridle": {"number": 818, "name": "Logging bridle", "category": "Tools", "needs": [["rope", 2], ["leather", 1]], "gives": ["logging_bridle", 1], "craft_s": 12.0, "known": true, "station": "workbench", "note_provisional": "QA #106 (Dave 11 Dec 2026): a logging bridle on a horse or donkey drags the nearest two logs. Cost is Claude's pick."},

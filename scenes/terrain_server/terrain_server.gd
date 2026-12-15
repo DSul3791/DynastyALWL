@@ -178,6 +178,9 @@ var _pins_sent: Dictionary = {}  # peer -> server_map.gd pins_sig of the map mar
 var _nests_sent: Dictionary = {}       # peer -> hash of the nest spots last sent
 var _holes_sent: Dictionary = {}       # peer -> hash of the ice holes last sent (protocol 97)
 var _far_fires_sent: Dictionary = {}   # peer -> hash of the far lit campfires last sent (protocol 114)
+var _wet_cache: Dictionary = {}   # Weather.WEATHER_SPOT_M cell -> Weather.wet_scale_of its baked moisture (the ground never changes it)
+var _wet_sent: Dictionary = {}    # peer -> the wet_scale last sent to it (protocol 185)
+var _wet_next_msec: int = 0
 var _river_rows: Dictionary = {}   # tile row -> [swell, dry]: each live row's rivers follow their own row's weather, lagged (not saved: they settle in WEATHER_LAG_S)
 var _weather_bucket: int = -1
 var _water_seen: Dictionary = {}        # tile -> msec a player was last in it (the live water set keeps a tile WATER_KEEP_MS after)
@@ -468,8 +471,8 @@ func _ready() -> void:
 	items.rain_now = func(): return float(weather.get("rain", 0.0))
 	items.cover_at = _cover_at
 	items.cave_air = func(pos): return _cave_air(pos)   # depth in from the mouth and the day swing, for the cave air blend (docs/design/cave_climate_design.md)
-	items.cave_mean_c = func(pos): return WeatherScript.year_mean_c(settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m)))), pos.y) if _in_cave(pos) else NAN   # cave air: the island's year mean at that height (#664)
-	items.year_mean_at = func(pos): return WeatherScript.year_mean_c(settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m)))), pos.y)   # a cold store: the ground below 2 m holds the year mean (item_system.md D1)
+	items.cave_mean_c = func(pos): return WeatherScript.year_mean_c(settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m)))), pos.y, ClimateScript.row_f_of_z(pos.z, float(settings.tile_size_m)), settings.equator_tile_row) if _in_cave(pos) else NAN   # cave air: the island's year mean at that height (#664)
+	items.year_mean_at = func(pos): return WeatherScript.year_mean_c(settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m)))), pos.y, ClimateScript.row_f_of_z(pos.z, float(settings.tile_size_m)), settings.equator_tile_row)   # a cold store: the ground below 2 m holds the year mean (item_system.md D1)
 	items.roof_add = func(roof): return flora.add_roof(roof)
 	items.roof_remove = func(key): flora.remove_roof(key)
 
@@ -506,7 +509,7 @@ func _ready() -> void:
 	@warning_ignore("confusable_local_declaration")
 	items.send_limp = func(peer, percent): net.limp.rpc_id(peer, percent)
 	items.send_soak = func(peer, percent, windy): net.soak.rpc_id(peer, percent, windy)
-	items.ice_cover_at = func(pos): return IceScript.cover(game_clock.seconds, settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m)))), maxf(pos.y, 0.0), 3.0, int(settings.master_seed), _row_of(pos), settings.equator_tile_row)   # the row's own winter
+	items.ice_cover_at = func(pos): return IceScript.cover(game_clock.seconds, settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m)))), maxf(pos.y, 0.0), 3.0, int(settings.master_seed), ClimateScript.ice_row_of_z(pos.z, float(settings.tile_size_m)), settings.equator_tile_row)   # the ice row's own winter (Climate.ice_row_of_z, as the client)
 	@warning_ignore("confusable_local_declaration")
 	items.send_worn = func(peer, numbers, insts):
 		net.worn.rpc_id(peer, numbers, insts)
@@ -527,6 +530,7 @@ func _ready() -> void:
 	cues.send_cue = func(peer, about, cue, detail, at): net.action_cue.rpc_id(peer, about, cue, detail, at)
 	items.craft_working = cues.craft_working
 	items.hurt_heard = cues.hurt   # an attack on a player: the gasp for the others near
+	items.parried = func(peer, from): net.action_cue.rpc_id(peer, peer, CuesScript.CUE_PARRY, 0, from)   # to the parrying player only
 	net.look_reported.connect(players.set_look)
 	clans = ClansScript.new()
 	clans.key_of = items.key_of
@@ -615,11 +619,14 @@ func _ready() -> void:
 		return Vector3(0.0, NAN, 0.0) if best.y == INF and skipped else best   # NAN: not known yet (a tile the reach touches is not loaded)
 	items.water_near = func(pos, reach): return DrinkRulesScript.water_near(generator.get_tile(generator.tile_of(pos.x, pos.z)), pos, reach, false)
 	items.drink_water_near = func(pos, reach): return DrinkRulesScript.water_near(generator.get_tile(generator.tile_of(pos.x, pos.z)), pos, reach, true)   # and not down a bank (DrinkRules.REACH_DROP_M)
-	items.ice_moat_at = func(pos): return IceMoatScript.in_moat(pos, ice_moat.moat_cells(pos, game_clock.seconds, settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m)))), int(settings.master_seed), _row_of(pos), settings.equator_tile_row), items.water_near)   # a thaw's open shore: a drink or fill without a hole, as the player sees it (#729)
+	items.ice_moat_at = func(pos): return IceMoatScript.in_moat(pos, ice_moat.moat_cells(pos, game_clock.seconds, settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m)))), int(settings.master_seed), ClimateScript.ice_row_of_z(pos.z, float(settings.tile_size_m)), settings.equator_tile_row), items.water_near)   # a thaw's open shore: a drink or fill without a hole, as the player sees it (#729)
 	# The drink's source rows for vitals.json thirst.sources, from the baked tile (DrinkRules.tile_rows), with the year mean of this climate zone.
 	items.water_source = func(pos, reach) -> Array:
 		var group = settings.get_zone_group_for_row(int(floor(pos.z / float(settings.tile_size_m))))
-		return DrinkRulesScript.tile_rows(generator.get_tile(generator.tile_of(pos.x, pos.z)), pos, reach, func(height: float) -> float: return WeatherScript.year_mean_c(group, height))
+		var row_f: float = ClimateScript.row_f_of_z(pos.z, float(settings.tile_size_m))
+		return DrinkRulesScript.tile_rows(generator.get_tile(generator.tile_of(pos.x, pos.z)), pos, reach, func(height: float) -> float: return WeatherScript.year_mean_c(group, height, row_f, settings.equator_tile_row))
+	items.water_tile_ready = func(pos: Vector3) -> bool: return generator.tile_cached(pos.x, pos.z)   # a raft never stalls the tick on a tile read
+	items.water_level_at = func(pos: Vector3) -> float: return float(_water_at(pos)[0])   # the water's surface (NAN: none), the Log raft's waterline
 	items.water_depth_at = func(pos: Vector3) -> float:
 		var water: Array = _water_at(pos)
 		return 0.0 if is_nan(water[0]) else maxf(float(water[0]) - float(water[1]), 0.0)
@@ -700,6 +707,8 @@ func _ready() -> void:
 	items.send_storage_view = func(peer, id, numbers, counts, containers): net.storage_view.rpc_id(peer, id, numbers, counts, containers)
 	items.send_craft_stock = func(peer, numbers, counts): net.craft_stock.rpc_id(peer, numbers, counts)
 	items.send_cart_pull = func(peer, id, pace_dms): net.cart_pull.rpc_id(peer, id, pace_dms)
+	items.send_raft_captain = func(peer, id): net.raft_captain.rpc_id(peer, id)
+	items.send_sharpening = func(peer, how, slot): net.sharpening.rpc_id(peer, how, slot)
 	items.send_items_moved = func(peer, ids, positions, yaws): net.items_moved.rpc_id(peer, ids, positions, yaws)
 	items.send_logs_moved = func(peer, ids, positions, poses): net.logs_moved.rpc_id(peer, ids, positions, poses)
 	items.send_step_to = func(peer, spot, yaw): net.step_to.rpc_id(peer, spot, yaw)
@@ -856,12 +865,13 @@ func _ready() -> void:
 	animals.fog_world = {"tiles_dir": world_dir + "/tiles", "tile_size_m": float(settings.tile_size_m)}   # the cold-air floor for animals' sight in fog (fog_ground.gd)
 	animals.weather_ahead_at = func(hours, pos):   # a storm coming to the animal's own row (animals_in_weather_design.md 3; not the starter row's)
 		var row: int = floori(pos.z / float(settings.tile_size_m))
-		return WeatherScript.state(settings.master_seed, game_clock.seconds + float(hours) * 3600.0, settings.get_zone_group_for_row(row), 0.0, 0.0, row, settings.equator_tile_row)
+		var spot: Vector2 = WeatherScript.weather_spot(pos.x, pos.z, float(settings.tile_size_m))
+		return WeatherScript.state(settings.master_seed, game_clock.seconds + float(hours) * 3600.0, settings.get_zone_group_for_row(row), 0.0, 0.0, ClimateScript.row_f_of_z(pos.z, float(settings.tile_size_m)), settings.equator_tile_row, spot, _wet_scale_at(spot))
 	animals.row_of = func(pos): return floori(pos.z / float(settings.tile_size_m))
 	animals.canopy = func(point): return flora.covered(point)
 	animals.air_at = func(pos):   # Weather.air_c at the animal (#620): its own row's zone and season (across the equator too) and its height
 		var row: int = floori(pos.z / float(settings.tile_size_m))
-		return WeatherScript.air_c(game_clock.seconds, settings.get_zone_group_for_row(row), maxf(pos.y, 0.0), int(settings.master_seed), row, settings.equator_tile_row)
+		return WeatherScript.air_c(game_clock.seconds, settings.get_zone_group_for_row(row), maxf(pos.y, 0.0), int(settings.master_seed), ClimateScript.row_f_of_z(pos.z, float(settings.tile_size_m)), settings.equator_tile_row)
 	animals.ice_cover_at = items.ice_cover_at   # the same ice as the players' (animals_on_ice_server.md)
 	animals.ice_moat_at = items.ice_moat_at     # and the same open moat in a thaw
 	animals.game_seconds = func(): return game_clock.seconds
@@ -907,6 +917,20 @@ func _ready() -> void:
 
 		var den_tile = generator.get_tile(generator.tile_of(x, z))
 		return PackedVector2Array() if den_tile.placeholder else den_tile.animal_den_mouths.get(sp, PackedVector2Array())
+	animals.cave_den_path = func(x, z, sp):   # the walk from a den's doorstep (x, z) into its cave to the den (tile animal_den_paths); empty when none (Dave 15 Dec 2026: animals go inside caves)
+		var den_path_tile = generator.get_tile(generator.tile_of(x, z))
+
+		if den_path_tile.placeholder:
+			return PackedVector3Array()
+
+		var doors: PackedVector2Array = den_path_tile.animal_den_mouths.get(sp, PackedVector2Array())
+		var walks: Array = den_path_tile.animal_den_paths.get(sp, [])
+
+		for k in mini(doors.size(), walks.size()):
+			if doors[k].distance_to(Vector2(x, z)) <= 1.0:
+				return walks[k]
+
+		return PackedVector3Array()
 	animals.lair_path = func(x, z):   # the cave floor path from a goblin den's mouth (x, z) to the den (tile goblin_den_paths); empty when none is known
 		var path_tile = generator.get_tile(generator.tile_of(x, z))
 
@@ -2224,7 +2248,8 @@ func _queue_water(peer_id: int, chunk: Vector2i) -> void:
 # claps that player hears, even under a different storm from the starter row's.
 func _weather_at(pos: Vector3) -> Dictionary:
 	var row: int = floori(pos.z / float(settings.tile_size_m))
-	return WeatherScript.state(settings.master_seed, game_clock.seconds, settings.get_zone_group_for_row(row), pos.y, 0.0, row, settings.equator_tile_row)
+	var spot: Vector2 = WeatherScript.weather_spot(pos.x, pos.z, float(settings.tile_size_m))
+	return WeatherScript.state(settings.master_seed, game_clock.seconds, settings.get_zone_group_for_row(row), pos.y, 0.0, ClimateScript.row_f_of_z(pos.z, float(settings.tile_size_m)), settings.equator_tile_row, spot, _wet_scale_at(spot))
 
 
 # The weather over a spot as the player's client there works it out (terrain_client._update_weather: the zone of its row, its height), so
@@ -2239,13 +2264,84 @@ func _weather_here(pos: Vector3) -> Dictionary:
 		_weather_here_msec = now
 
 	var row: int = floori(pos.z / float(settings.tile_size_m))
+	var row_f: float = ClimateScript.row_f_of_z(pos.z, float(settings.tile_size_m))   # the air at this latitude (Climate.ROW_STEP steps), as the client reads it
 	var height: float = WeatherScript.band_height(pos.y)
-	var key := Vector2i(row, int(round(height)))
+	var spot: Vector2 = WeatherScript.weather_spot(pos.x, pos.z, float(settings.tile_size_m))   # its local rain front (R-WORLD-CLIMATE-LATITUDE C3)
+	var key := Vector3i(roundi(row_f / ClimateScript.ROW_STEP), int(round(height)), floori(pos.x / WeatherScript.WEATHER_SPOT_M))
 
 	if not _weather_here_cache.has(key):
-		_weather_here_cache[key] = WeatherScript.state(settings.master_seed, game_clock.seconds, settings.get_zone_group_for_row(row), height, 0.0, row, settings.equator_tile_row)
+		_weather_here_cache[key] = WeatherScript.state(settings.master_seed, game_clock.seconds, settings.get_zone_group_for_row(row), height, 0.0, row_f, settings.equator_tile_row, spot, _wet_scale_at(spot))
 
 	return _weather_here_cache[key]
+
+
+# The rain share of the ground at a weather spot (Weather.wet_scale_of): the baked moisture averaged over 5 x 5 samples 400 m apart round
+# the spot's WEATHER_SPOT_M cell, inside its tile (R-WORLD-CLIMATE-LATITUDE C3: wet coasts, dry rain shadows). 1 where the tile has no
+# moisture (a placeholder). Kept per cell: the baked ground never changes.
+# A tile not in memory yet answers 1 (not kept) and is read by a worker, so no caller (crop beds, animals, a joining player) waits on a tile
+# file on the main loop; the share follows once it is in, and _send_wet_scales passes the change on.
+func _wet_scale_at(spot: Vector2) -> float:
+	var cell := Vector2i(floori(spot.x / WeatherScript.WEATHER_SPOT_M), roundi(spot.y / (ClimateScript.ROW_STEP * float(settings.tile_size_m))))   # one per weather spot
+
+	if _wet_cache.has(cell):
+		return float(_wet_cache[cell])
+
+	if not generator.tile_cached(spot.x, spot.y):
+		generator.prefetch_tile(spot.x, spot.y)
+		return 1.0
+
+	var share: float = 1.0
+	var coord: Vector2i = generator.tile_of(spot.x, spot.y)
+	var data = generator.get_tile(coord)
+
+	if data == null or data.placeholder:
+		return 1.0   # a stand-in tile: not kept, so the real one is read when it comes
+
+	if not data.moisture.is_empty():
+		var total: float = 0.0
+		var count: int = 0
+
+		for j in range(-2, 3):
+			for i in range(-2, 3):
+				var x: float = spot.x + float(i) * 400.0
+				var z: float = spot.y + float(j) * 400.0
+
+				if generator.tile_of(x, z) == coord:
+					total += float(data.moisture[data.nearest(generator.wrap_x(x), generator.wrap_x(z))])
+					count += 1
+
+		if count > 0:
+			share = WeatherScript.wet_scale_of(total / float(count) / 255.0)
+
+	if _wet_cache.size() > 4096:
+		_wet_cache.clear()
+
+	_wet_cache[cell] = share
+	return share
+
+
+# Every 5 s: each player's client gets the rain share of the ground it stands on when it changes (protocol 185), so its sky rains as the
+# server's weather_here does there.
+# shortcut: up to 5 s after a join or a crossing into a cell with another share (plus the tile read time, 2 to 4 s, at a tile edge), the client's rain can differ from the server's.
+func _send_wet_scales() -> void:
+	var now: int = Time.get_ticks_msec()
+
+	if now < _wet_next_msec:
+		return
+
+	_wet_next_msec = now + 5000
+
+	for peer in _wet_sent.keys():
+		if not items._peer_pos.has(peer):
+			_wet_sent.erase(peer)
+
+	for peer in items._peer_pos:
+		var at: Vector3 = items._peer_pos[peer]
+		var share: float = _wet_scale_at(WeatherScript.weather_spot(at.x, at.z, float(settings.tile_size_m)))
+
+		if not _wet_sent.has(peer) or float(_wet_sent[peer]) != share:
+			_wet_sent[peer] = share
+			net.wet_here.rpc_id(peer, share)
 
 
 # Game hours since it last rained over a spot (Weather.rain_hours_ago at its row and 10 m band, as _weather_here), up to max_h; INF when it
@@ -2259,15 +2355,20 @@ func _rain_hours_at(pos: Vector3, max_h: float) -> float:
 		_rain_hours_hour = hour
 
 	var row: int = floori(pos.z / float(settings.tile_size_m))
+	var row_f: float = ClimateScript.row_f_of_z(pos.z, float(settings.tile_size_m))   # rain or snow at this latitude, as _weather_here
 	var height: float = WeatherScript.band_height(pos.y)
 	var look: int = ceili(maxf(max_h, 0.0))
-	var key := Vector3i(row, int(round(height)), look)
+	var spot: Vector2 = WeatherScript.weather_spot(pos.x, pos.z, float(settings.tile_size_m))
+	var key := Vector4i(roundi(row_f / ClimateScript.ROW_STEP), int(round(height)), look, floori(pos.x / WeatherScript.WEATHER_SPOT_M))
 
 	if _rain_hours_cache.has(key):
 		return float(_rain_hours_cache[key])
 
-	var ago: float = WeatherScript.rain_hours_ago(settings.master_seed, float(hour) * 3600.0, settings.get_zone_group_for_row(row), height, row, settings.equator_tile_row, float(look))
-	_rain_hours_cache[key] = ago
+	var ago: float = WeatherScript.rain_hours_ago(settings.master_seed, float(hour) * 3600.0, settings.get_zone_group_for_row(row), height, row_f, settings.equator_tile_row, float(look), spot, _wet_scale_at(spot))
+
+	if generator.tile_cached(spot.x, spot.y):   # a stand-in share (tile not read yet) is not kept for the hour
+		_rain_hours_cache[key] = ago
+
 	return ago
 
 
@@ -2291,7 +2392,8 @@ func _update_weather() -> void:
 		_weather_bucket = bucket
 		print("server: starter row weather %s, rain %.2f snow %.2f storm %.2f, %.0f C; live water row %d rivers x%.2f of the start flow" % [weather["season"], weather["rain"], weather["snow"], weather["storm"], weather["temp_c"], water_live.centre.y, water_live.runoff])
 
-	water_live.set_runoff(_river_runoff(game_s, water_live.centre.y))
+	water_live.set_runoff(_river_runoff(game_s, water_live.centre.y, (float(water_live.centre.x) + 0.5) * float(settings.tile_size_m)))
+	_send_wet_scales()
 
 
 # The runoff for the running water tile (row `running`: the hub's centre, the first baked tile of set_live): its own row's rain and heat at
@@ -2301,7 +2403,9 @@ func _update_weather() -> void:
 # 23 Nov 2026: nearly every catchment sits inside its own tile or the next). set_runoff is one number: any other live tile in another row
 # runs on the running tile's runoff. A row is forgotten once no live tile is in it (WATER_KEEP_MS after the last player left), so walking
 # back into a flooded row after that starts its rivers again from the baked flow and they swell over WEATHER_LAG_S.
-func _river_runoff(game_s: float, running: int) -> float:
+# x_m (the running tile's middle, east-west): the rain front the rows' rivers follow (NAN: the one front, as before local rain).
+# shortcut: every followed row reads the front at the running tile's x and its own row's middle z.
+func _river_runoff(game_s: float, running: int, x_m: float = NAN) -> float:
 	var rows: Array = [running]
 
 	for tile in _water_live_last.slice(0, 4):   # set_live's four at most
@@ -2315,7 +2419,8 @@ func _river_runoff(game_s: float, running: int) -> float:
 	var k: float = 1.0 - exp(-1.0 / WEATHER_LAG_S)
 
 	for row in rows:
-		var here: Dictionary = WeatherScript.state(settings.master_seed, game_s, settings.get_zone_group_for_row(row), 0.0, 0.0, row, settings.equator_tile_row)
+		var spot: Vector2 = Vector2(NAN, NAN) if is_nan(x_m) else WeatherScript.weather_spot(x_m, (float(row) + 0.5) * float(settings.tile_size_m), float(settings.tile_size_m))
+		var here: Dictionary = WeatherScript.state(settings.master_seed, game_s, settings.get_zone_group_for_row(row), 0.0, 0.0, row, settings.equator_tile_row, spot, 1.0 if is_nan(x_m) else _wet_scale_at(spot))
 		var push: float = WeatherScript.river_push(here)
 		var dry: float = WeatherScript.river_dry(here)
 		var was: Array = _river_rows.get(row, [0.0, 0.0])   # a row newly live starts from its baked flow, as its new water window does, and swells from there
@@ -2512,9 +2617,10 @@ func _cave_air(point: Vector3) -> Dictionary:
 		return {}
 
 	var group: String = settings.get_zone_group_for_row(int(floor(point.z / float(settings.tile_size_m))))
+	var row_f: float = ClimateScript.row_f_of_z(point.z, float(settings.tile_size_m))
 	var tile_data = generator.get_tile(generator.tile_of(point.x, point.z))
 	var mouth: Array = tile_data.nearest_cave_mouth(Vector3(generator.wrap_x(point.x), point.y, generator.wrap_x(point.z)))
-	return {"deep_c": WeatherScript.year_mean_c(group, point.y), "depth_m": float(mouth[0]), "kind": int(mouth[1]), "day_part_c": WeatherScript.day_part_c(game_clock.seconds, group)}
+	return {"deep_c": WeatherScript.year_mean_c(group, point.y, row_f, settings.equator_tile_row), "depth_m": float(mouth[0]), "kind": int(mouth[1]), "day_part_c": WeatherScript.day_part_c(game_clock.seconds, group, row_f, settings.equator_tile_row)}
 
 
 # Whether the cover index knows the crowns round a point: its flora chunk and the eight round it are made. Missing ones are started
@@ -3339,6 +3445,7 @@ func _reset_terrain_edits() -> void:
 	animals.ground_changed(Vector3.ZERO, INF)   # every animal back onto the generated ground
 	flora.clear_memory()
 	generator.forget_tiles()
+	_wet_cache.clear()   # the rain share comes from the baked tiles
 	WaterGridScript.forget_ground()
 
 	if water_live != null:
@@ -4080,6 +4187,7 @@ func _process(delta: float) -> void:
 		# A bake finished: the ground is made again from the new tiles, and clients reload.
 		if store.check_tiles(now):
 			generator.forget_tiles()
+			_wet_cache.clear()
 			flora.pack = null   # prebuilt plants stand on the old tiles: placed afresh until a pack for the new tiles is installed
 			flora.clear_memory()
 			WaterGridScript.forget_ground()

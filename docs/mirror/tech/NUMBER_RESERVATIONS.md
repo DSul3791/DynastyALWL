@@ -127,3 +127,22 @@ Items 1627 to 1640 and blueprints 397 to 410, in this order: `thatch_gable`, `th
 
 ## Bridges (Dave 5 Dec 2026, R-BUILD-BRIDGES)
 Coordinator gave items 1661 to 1670, blueprints 411 to 420 and structure states 532 to 541 for the bridges thread (Crude 5 m, then Rustic, Refined and Sturdy at 5, 10 and 20 m). All taken: item 1661 `crude_log_bridge`, blueprint 411, state 532; items 1662 to 1670, blueprints 412 to 420 and states 533 to 541, in that order, `rustic_log_bridge_5/_10/_20`, `refined_board_bridge_5/_10/_20`, `sturdy_stone_bridge_5/_10/_20` (items.json and gathered.json next_number 1671, blueprints 421). No recipes, actions or protocol.
+
+## Log raft (Dave 13 Dec 2026, R-SEA-LOG-RAFT)
+Item 1693 `log_raft` (above the rake thread's 1689 to 1692; items.json and gathered.json next_number 1694), blueprint 427 (next_number 428), structure state 550, action ACT_RAFT 95, protocol 184, rpc `raft_captain`. No recipe: the raft is a hammer blueprint (coordinator decision, `design/LOG_RAFT.md` 5.11).
+Reserved 13 Dec 2026 by the raft thread for the coordinator: raft step 2 takes no new numbers. Raft step 3 (damage, repair, break-up): item 1694, blueprint 428, state 551. Canoe: item 1695, blueprint 429, state 552. items.json and gathered.json next_number becomes 1696, blueprints 430, as each is taken.
+
+## Outrigged Canoe (Dave 13 Dec 2026, R-SEA-OUTRIGGED-CANOE)
+Item 1695 `outrigged_canoe` (raft step 3 has 1694; items.json and gathered.json next_number 1696), blueprint 429 (raft step 3 has 428; next_number 430), structure state 552 (raft step 3 has 551). No new action or protocol: the raft system (ACT_RAFT 95) serves it. Design `design/OutriggedCanoe.md`.
+
+## Local rain (Dave 13 Dec 2026, R-WORLD-CLIMATE-LATITUDE C3)
+Protocol 185 `wet_here` (#2560). 184 is the log raft's (#2553). No items, recipes, blueprints, structure states or actions. Next free protocol: 186.
+
+## Sharpening progress (Dave 14 Dec 2026 play-test)
+Protocol 186 `sharpening` (#2574), server to client. No items, recipes, blueprints, structure states or actions. Next free protocol: 187.
+
+## New wall sizes, PR 1 (Dave 13 to 14 Dec 2026, R-BUILD-WALL-SIZES, `design/newWallPlan.md` section 9)
+Wall 2x2 and Wall 2x1 for the seven tiers, in this order (Crude 2x2, Crude 2x1, Rustic 2x2, Rustic 2x1, Refined, Sturdy, Superior, Engineered, Fortified): items 1698-1711 (`thatch_wall_2x2` ... `fortified_wall_2x1`; items.json and gathered.json next_number 1712), blueprints 430-443 (next_number 444), structure states 555-568. No recipe, no kit: the hammer builds them. PR 2 takes the next numbers for Window 2x2, Pillar 2 m and Pillar 1 m (21 of each): items from 1712, blueprints from 444, states from 569.
+
+## New wall sizes, PR 2 (Dave 13 to 14 Dec 2026, R-BUILD-WALL-SIZES, `design/newWallPlan.md` section 8 item 2)
+Window 2x2, Pillar 2 m and Pillar 1 m for the seven tiers, in this order for each tier (Crude, Rustic, Refined, Sturdy, Superior, Engineered, Fortified): items 1712-1732 (`thatch_window_2x2`, `thatch_pillar_2m`, `thatch_pillar_1m`, `log_window_2x2` ... `fortified_pillar_1m`; items.json and gathered.json next_number 1733), blueprints 444-464 (next_number 465), structure states 569-589. No recipe, no kit: the hammer builds them. Next free: item 1733, blueprint 465, structure state 590. PR 3 (the saved-world load step) takes no number; the save header gets the flags `walls_4m` and `walls_4m_notes`, and a structure row gets a 26th column `paid_cost`.

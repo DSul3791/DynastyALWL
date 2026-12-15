@@ -60,3 +60,33 @@ const EYE_UP_M := 1.6
 
 static func body_distance(feet: Vector3, point: Vector3) -> float:
 	return point.distance_to(Vector3(feet.x, clampf(point.y, feet.y, feet.y + EYE_UP_M), feet.z))
+
+
+# A fish trap under the water is worked by its rope from the surface over it (TODO F1: from a boat's deck): the point measured is level with
+# the body, straight over the trap, when the trap lies below the body by at most TRAP_ROPE_M. The server (_chest_of) and the client E prompt
+# (inventory_view.reach_pos) both measure from it.
+const TRAP_ROPE_M := 12.0
+
+
+static func trap_reach_point(trap: Vector3, body: Vector3, rope_m: float = TRAP_ROPE_M) -> Vector3:
+	return Vector3(trap.x, body.y, trap.z) if trap.y < body.y and body.y - trap.y <= rope_m else trap
+
+
+# How much rope a placed fish trap of `def` has: a trap on a rope (structures.json "on_rope") pays out as much as the water is deep (Dave 14 Dec
+# 2026: "The rope length for the fish trap should be Unlimited"); any other fish trap TRAP_ROPE_M.
+static func rope_of(def: Dictionary) -> float:
+	return INF if bool(def.get("on_rope", false)) else TRAP_ROPE_M
+
+
+# A trap on a rope (structures.json "on_rope", the Quality fish trap, R-FISH-TRAP-ROPE): lowered to the bed from the shore, a boat or swimming
+# at the surface. Placing it is measured like working it: from straight over it (trap_reach_point), at any depth (rope_of).
+static func place_reach_point(def: Dictionary, spot: Vector3, body: Vector3) -> Vector3:
+	return trap_reach_point(spot, body, rope_of(def)) if bool(def.get("on_rope", false)) else spot
+
+
+# How far out a piece may be placed: a trap on a rope only as far as E reaches its float again (inventory_view PIECE_REACH_M, 3 m), so a trap
+# lowered from the bank is hauled up from the same spot (Dave 14 Dec 2026: "so we can pull it back up to check it").
+const ROPE_HAUL_M := 3.0
+
+static func place_reach_m(def: Dictionary, normal_m: float) -> float:
+	return minf(normal_m, ROPE_HAUL_M) if bool(def.get("on_rope", false)) else normal_m

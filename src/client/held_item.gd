@@ -85,7 +85,7 @@ const THIRD_HANG_CARRIES := ["axe", "hammer", "pick", "adze", "mace", "shovel"]
 # horizontal, 31 degrees off the hand's line and 34 out of the palm's plane (shot_held --measure, laptop 28 Nov), so it crossed the hand at one point and showed
 # beside it; the hammer, 8 degrees off, reads as held. It now hangs on the hammer's line, the hand down the haft on its leather wrap so the blade's far end is
 # THIRD_STAFF_REACH_M from the hand (clear of the ground), the blade turned forward, away from the shins.
-const THIRD_STAFF_CARRIES := ["hoe"]
+const THIRD_STAFF_CARRIES := ["hoe", "rake"]
 const THIRD_STAFF_REACH_M := 0.7
 const THIRD_EDGE_CARRIES := ["knife", "chisel", "sword", "sickle"]
 const THIRD_SHAPE_CARRY := {"axe": "axe", "hammer": "hammer", "pick": "pick", "mace": "mace", "club": "mace", "bone": "mace", "sword": "sword", "knife": "knife", "sickle": "sickle"}
@@ -99,13 +99,14 @@ const BowAim := preload("res://src/shared/bow_aim.gd")
 const MeleeRules := preload("res://src/shared/melee_rules.gd")   # anything in hand is a weapon (data/items/melee.json, Dave 19 Nov 2026)
 const BowReticle := preload("res://src/client/bow_reticle.gd")
 const SAW_CATEGORY := "Carpenter's"   # the craft tab a left click with a saw opens (Dave 17 Nov 2026: "the carpenters category")
-const HELD_FIXED_SCALE := {"rod": 1.0, "hoe": 1.0, "saw": 1.0, "bow": 1.0, "arrow": 1.0}   # held at ground size, not scaled to the 1 m cap or by 1.4x: the rod's cane and reel were lost, the hoe blade was tiny and the saw nearly 1 m long
+const HELD_FIXED_SCALE := {"rod": 1.0, "hoe": 1.0, "rake": 1.0, "saw": 1.0, "bow": 1.0, "arrow": 1.0}   # held at ground size, not scaled to the 1 m cap or by 1.4x: the rod's cane and reel were lost, the hoe blade was tiny and the saw nearly 1 m long
 const HELD_LOOK_MAX_M := 1.0      # no held tool longer than this (a big look size or a long hoe is scaled down to it)
 const HELD_GRIP_FROM_END_M := 0.12
 const HELD_LOOK_TURN := {
 	"axe": Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)),
 	"pick": Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)),   # haft forward (+y), head vertical with the pointed pick DOWN and the chisel up (Dave 2026-10-25: flip it 180 degrees about the haft), both ends bending toward the grip in the haft-and-head plane, so from the front the head is one straight bar
 	"hoe": Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)),
+	"rake": Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)),   # like the hoe: the teeth toward the ground
 	"knife": Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)),
 	"saw": Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)),
 	"scraper": Basis(Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)),   # like the knife: the blade end forward, the edge down
@@ -145,7 +146,7 @@ var off_slot: int:                        # that key's pack slot, -1 when it is 
 	get:
 		return int(_inv.key_slot(off_key)) if _inv != null and off_key >= 0 else -1
 var off_holding: bool = false             # false after its key is pressed again: left hand empty
-var blocking: bool = false                # B held with a shield in the left hand (the combat rules read this)
+var blocking: bool = false                # B held with a shield in the left hand, or right click held with a sword (the combat rules read this)
 var _off_model: Node3D
 var _off_shown: int = 0
 
@@ -620,6 +621,7 @@ func _save_plan_here() -> void:
 # A saved plan placed: the anchor goes where the ghost is and the other pieces follow, one every PLAN_STEP_MSEC so nothing stalls a frame and
 # the server has each piece in place before the next arrives. The server checks every piece (reach, ground, materials) as if placed by hand.
 const PLAN_STEP_MSEC := 150
+const ROPE_BED_PROBE_M := 300.0   # how far down the ghost of a trap on a rope looks for the bed: its rope pays out to any depth (R-FISH-TRAP-ROPE)
 const PLACE_REACH_M := 6.0   # the server's PLACE_REACH_M (server_items.gd): a spot farther from the player's feet is refused
 var _plan_queue: Array = []
 var _plan_next_msec: int = 0
@@ -937,7 +939,7 @@ func aim_cross_shown() -> bool:
 	return _draw_t >= 0.0 or (holding and _is_spear() and _model != null and _model.visible)
 
 
-# A sword in the right hand (items.json weapon_class "sword"): B parries with it and right click sweeps (TODO item 5).
+# A sword in the right hand (items.json weapon_class "sword"): left click swings its chain and right click blocks (R-COMBAT-SWORD).
 func _is_sword() -> bool:
 	return held_number() != 0 and str(_inv.table.entry(held_id()).get("weapon_class", "")) == "sword"
 
@@ -1167,14 +1169,73 @@ func _melee_strike() -> void:
 	_net.inventory_action.rpc_id(1, Net.ACT_STRIKE, held_slot if held_number() != 0 else -1, int(seen[0]), int(seen[1]), -_camera.global_transform.basis.z)   # -1: a bare-handed punch
 
 
-# A sword's sweep (TODO item 5): the wide swing drawn at once; the server finds the animals it reaches and answers each hit with hit_number.
-func _sweep() -> void:
+# The sword's chain (Dave 13 Dec 2026, R-COMBAT-SWORD): left click swings; held, it keeps swinging in the pattern right to left, left to right,
+# then a stab, and again. Each swing lasts the sword's recover_ms (+ COMBO_SLACK_MS, so the server, which paces on arrival, takes it) and is
+# sent at its impact: the two side swings as a sweep (ACT_SWEEP: every animal in the front arc), the stab as a blow (ACT_STRIKE: the one in
+# front, full damage). The chain starts over after COMBO_RESET_S without a swing. No swing while blocking, passing out or with the mouse free.
+const COMBO_CLIPS := ["swing_fp", "swing_fp_back", "jab"]
+const COMBO_IMPACT := 0.5          # the share of each swing at which it lands (swing_fp's impact is 0.5 of 0.95 s)
+const COMBO_SLACK_MS := 80
+const COMBO_RESET_S := 0.8
+var combo_step: int = 0            # the next swing of the chain: 0 right to left, 1 left to right, 2 the stab
+var _combo_t: float = -1.0         # seconds into the swing under way, -1 for none
+var _combo_len: float = 0.6
+var _combo_sent: bool = false
+var _combo_rest: float = 0.0       # seconds since the last swing ended
+
+
+func _combo_start() -> void:
+	if _combo_t >= 0.0 or blocking or _body_out() or carrying_log or _inv.is_broken(held_slot):
+		return
+
+	if _combo_rest > COMBO_RESET_S:
+		combo_step = 0
+
+	_combo_len = float(int(_inv.table.entry(held_id()).get("recover_ms", STRIKE_RECOVER_MS)) + COMBO_SLACK_MS) / 1000.0
+	_combo_t = 0.0
+	_combo_sent = false
+	_arm_play(str(COMBO_CLIPS[combo_step]), _combo_len)
+
+
+func _combo_tick(delta: float) -> void:
+	if _inv == null:
+		return
+
+	if _combo_t < 0.0:
+		_combo_rest += delta
+
+		if _is_sword() and not blueprints.is_open and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			_combo_start()   # the button still held: the next swing of the chain
+
+		return
+
+	if not _is_sword() or _body_out():
+		_combo_t = -1.0   # put away or passing out: the swing never lands (Dave 25 Nov 2026, QA #19)
+		return
+
+	_combo_t += delta
+
+	if not _combo_sent and _combo_t >= _combo_len * COMBO_IMPACT:
+		_combo_sent = true
+		_combo_land()
+
+	if _combo_t >= _combo_len:
+		_combo_t = -1.0
+		_combo_rest = 0.0
+		combo_step = (combo_step + 1) % COMBO_CLIPS.size()
+
+
+func _combo_land() -> void:
+	if combo_step == 2:
+		_melee_strike()   # the stab: one blow at the animal in front, shown at once when this screen sees it land
+		return
+
 	var seen: Array = seen_ms.call() if seen_ms.is_valid() else [0, 0]
 
 	if report_now.is_valid():
 		report_now.call()
 
-	_arm_play("swing_fp", SWING_S)
+	_paced_ms = Time.get_ticks_msec()   # the server's blow clock: the stab's prediction keeps its pace
 	_net.inventory_action.rpc_id(1, Net.ACT_SWEEP, held_slot, int(seen[0]), int(seen[1]), -_camera.global_transform.basis.z)
 
 
@@ -1403,10 +1464,10 @@ func mouse_button(button: int, pressed: bool) -> bool:
 		_place_torch_here()
 		return true
 
-	# Right click with a sword: a wide sweep at every animal in the front arc within reach (TODO item 5; server_items _sweep checks the pace).
-	if button == MOUSE_BUTTON_RIGHT and _is_sword() and not blueprints.is_open:
-		if pressed:
-			_sweep()
+	# A sword (R-COMBAT-SWORD): left click swings the chain (_combo_tick keeps it going while held); right click held blocks (_show_off_model).
+	if _is_sword() and not blueprints.is_open and button in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		if button == MOUSE_BUTTON_LEFT and pressed:
+			_combo_start()
 
 		return true
 
@@ -1506,10 +1567,13 @@ func mouse_button(button: int, pressed: bool) -> bool:
 			return true
 
 		# The rake (Dave 12 Dec 2026, R-RES-LEAF-LITTER): each left click is one stroke at the ground under the crosshair; the server heaps Leaves there near hardwood trees.
+		# Holding the button keeps raking (Dave 13 Dec 2026), one stroke at the server's pace (_rake_repeat).
 		if button == MOUSE_BUTTON_LEFT and str(_inv.table.entry(held_id()).get("tool_class", "")) == "rake":
 			if pressed:
 				_arm_play("use", 0.6)
 				_hoe_here(Net.ACT_RAKE, 0, "rake")
+				_rake_t = 0.0
+				_rake_down = true
 
 			return true
 
@@ -1836,6 +1900,7 @@ func _process_body(delta: float) -> void:
 	_pipe_mode()
 	_hoe_repeat(delta)
 	_shovel_repeat(delta)
+	_rake_repeat(delta)
 
 	if _sound != null:
 		var flame_kind: String = "" if _slot_out(held_slot) else str(_inv.table.entry(held_id()).get("tool_class", ""))   # a torch that went out is silent
@@ -1868,8 +1933,11 @@ func _process_body(delta: float) -> void:
 	_pose_bow(bow_state(), bow_draw(), delta)
 	_aim_spear()
 
-	if _arms != null and _arms.visible and _arms.current() != "idle" and not _arms.is_one_shot_playing() and not _bow_posing():
-		_arms.play("idle")
+	_combo_tick(delta)
+	var rest_clip: String = "guard" if blocking and _is_sword() and _off_class() != "shield" else "idle"   # the blade held across the front while blocking
+
+	if _arms != null and _arms.visible and _arms.current() != rest_clip and not _arms.is_one_shot_playing() and not _bow_posing():
+		_arms.play(rest_clip)
 
 	# Hit stop: the animation freezes for a moment at the impact (Tyler Report 26), then goes on.
 	if _stop_t > 0.0:
@@ -2069,7 +2137,14 @@ func _pose_bow(state: String, draw: float, _delta: float) -> void:
 		_off_model.visible = not bow    # both hands are on the bow: a torch or shield in the left hand is put away while it is held
 
 	if _arms != null and _arms.has_method("set_grip"):
-		_arms.set_grip(bow and _first_person)   # Dave's hands close round the grip and hook the string (dynasty_arms.gd "grip"); open for anything else
+		var handle: bool = _fist_grip and _model != null and _model.visible and _model.get_parent() == _arms.hand_mount_r
+
+		# Mounted before the arms' own hands were made (a tool in hand at the welcome, while the prebuild still runs): placed again across the fist once
+		# they exist (review of PR #2566), not left along the fingers until the next item change.
+		if handle and not _fist_placed and _arms.has_method("fist_in_mount") and _arms.fist_in_mount() != Vector3.ZERO:
+			_arms.hand_mount_r.remove_child(_model)
+			_mount_model()
+		_arms.set_grip(bow and _first_person, (bow or handle) and _first_person, handle and not bow)   # Dave's hands close round the bow's grip and hook the string, and the right hand round a tool's handle (dynasty_arms.gd "grip", QA #139)
 
 	if not bow:
 		return
@@ -2451,6 +2526,14 @@ func _update_blueprint() -> void:
 	var from: Vector3 = _camera.global_position
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * 5.0)
 	var hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(query)
+
+	if hit.is_empty() and bool(PlacementRules.structure_of_kit(_placement, kit).get("on_rope", false)):   # a trap on a rope (R-FISH-TRAP-ROPE): the bed under the aim, up to its rope's length down
+		var over: Vector3 = from - _camera.global_transform.basis.z * 5.0
+		var bed: float = _terrain_y(over.x, over.z, over.y, ROPE_BED_PROBE_M)
+
+		if not is_nan(bed):
+			hit = {"position": Vector3(over.x, bed, over.z), "normal": Vector3.UP}
+
 	_blueprint.visible = not hit.is_empty()
 	_blueprint_ok = not hit.is_empty()
 
@@ -2530,6 +2613,9 @@ func _update_blueprint() -> void:
 			var ground_probe: Callable = func(x: float, z: float) -> float: return _terrain_y(x, z, panel_at.y, 14.0)   # the terrain alone, as the server reads it (a 65 panel's low end can hang 10 m up)
 			blueprint_state = "buried" if PlacementRules.roof_panel_buried(_placement, kit, _blueprint_at, _blueprint_yaw, ground_probe) else ""
 
+	if on_base and blueprint_state == "" and str(PlacementRules.structure_of_kit(_placement, kit).get("piece_kind", "")) == PlacementRules.PILLAR_KIND:
+		blueprint_state = "pillar_buried" if PlacementRules.pillar_buried(_placement, kit, _blueprint_at, _terrain_y(_blueprint_at.x, _blueprint_at.z, _blueprint_at.y, 14.0)) else ""   # a hung pillar goes into the ground by half its length at most
+
 	if blueprint_state == "" and not on_base:
 		var ground_at: Vector3 = _blueprint_at
 		var probe: Callable = func(x: float, z: float) -> float: return _terrain_y(x, z, ground_at.y, 6.0)
@@ -2548,7 +2634,7 @@ func _update_blueprint() -> void:
 		if not is_nan(terrain):
 			blueprint_state = PlacementRules.off_ground(_placement, kit, _blueprint_at.y - lifted, terrain, on_base and attach != "table", on_grid.size() > 3)   # a platter's base is a table: the server snaps with foundation rows only, so no exemption
 
-			if blueprint_state == "" and PlacementRules.wet_ground(_placement, kit, terrain):
+			if blueprint_state == "" and not on_base and PlacementRules.wet_ground(_placement, kit, terrain):
 				blueprint_state = "wet"   # ground this low is shore mud: the server refuses it (server_items _place)
 
 	if blueprint_state == "" and _over_tree(kit):
@@ -2565,14 +2651,36 @@ func _update_blueprint() -> void:
 	if blueprint_state == "" and water_depth_at.is_valid() and PlacementRules.water_short(_placement, kit, _blueprint_at, water_depth_at):
 		blueprint_state = "shallow"   # a fish trap off the water or in too little of it, as the server refuses
 
+	var raft_def: Dictionary = PlacementRules.structure_of_kit(_placement, kit)
+
+	if raft_def.has("raft") and water_depth_at.is_valid():   # a Log raft floats (LOG_RAFT.md 5.11): the sea bed under it is not its ground
+		if blueprint_state in ["steep", "float", "wet"]:
+			blueprint_state = ""
+
+		var raft_basis: Basis = Basis(Vector3.UP, deg_to_rad(float(_blueprint_yaw)))
+		var half: Vector2 = Vector2(float(raft_def.get("footprint_x", 4.2)), float(raft_def.get("footprint_z", 5.8))) * 0.5
+
+		for corner in [Vector3.ZERO, Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y), Vector3(half.x, 0, -half.y), Vector3(-half.x, 0, -half.y)]:
+			var p: Vector3 = _blueprint_at + raft_basis * corner
+			var depth: float = float(water_depth_at.call(p.x, p.z))
+
+			if blueprint_state == "" and (is_nan(depth) or depth < float(raft_def.get("min_water_m", 0.5))):
+				blueprint_state = "shallow"   # under all of it, as the server checks (server_rafts.place)
+
+		var bed: float = _terrain_y(_blueprint_at.x, _blueprint_at.z, _blueprint_at.y, 14.0)
+		var over: float = float(water_depth_at.call(_blueprint_at.x, _blueprint_at.z))
+
+		if not is_nan(bed) and not is_nan(over):
+			_blueprint.global_position.y = bed + over   # drawn on the water's surface, where it floats
+
 	if blueprint_state == "":
 		var covered: bool = footprint != Vector2.ZERO or (_cover_at.is_valid() and _cover_at.call(_blueprint_at))
 		blueprint_state = "covered" if covered else "open"
 
 	# The server refuses a spot more than PLACE_REACH_M (6 m) from the player's feet; the ghost's ray starts at the camera, which in third person
 	# is behind the body, so a green ghost could still be refused with "Too far to place that".
-	if (blueprint_state == "open" or blueprint_state == "covered") and _inv._player_position.is_valid() and (_inv._player_position.call() as Vector3).distance_to(_blueprint_at) > PLACE_REACH_M:
-		blueprint_state = "far"
+	if (blueprint_state == "open" or blueprint_state == "covered") and _inv._player_position.is_valid() and (_inv._player_position.call() as Vector3).distance_to(Interact.place_reach_point(PlacementRules.structure_of_kit(_placement, kit), _blueprint_at, _inv._player_position.call())) > Interact.place_reach_m(PlacementRules.structure_of_kit(_placement, kit), PLACE_REACH_M):
+		blueprint_state = "far"   # a trap on a rope is measured from straight over it, as the server does (R-FISH-TRAP-ROPE)
 
 	var blocked: bool = blueprint_state != "open" and blueprint_state != "covered"   # every reason is red, so a new one can never leave a green ghost that will not place
 	_blueprint_ok = _blueprint_ok and not blocked and (not _blueprinting() or blueprints.plan_picked < 0 or blueprints.can_afford(_build_tier()))   # a single piece without the materials is set down as a blue blueprint site (Dave 5 Nov 2026); a saved plan still needs them all
@@ -2894,6 +3002,38 @@ func _shovel_repeat(delta: float) -> void:
 		_shovel_t = 0.0
 		_arm_play("use", 0.6)
 		_shovel_stroke()
+
+
+# Holding the left button with a rake keeps raking (Dave 13 Dec 2026: "keep raking if you hold down the mouse button"), like the shovel: one stroke each
+# drops.json rake gap_ms (the server's own gap between strokes) plus DIG_REPEAT_SLACK_S, so a hold is never faster than clicking.
+var _rake_t: float = 0.0
+var _rake_down: bool = false   # the button went down on a rake stroke and has not come up since
+var _rake_gap_s: float = -1.0
+
+
+static func rake_repeat_s(gap_ms: int) -> float:
+	return float(maxi(gap_ms, 1)) / 1000.0 + DIG_REPEAT_SLACK_S
+
+
+func _rake_repeat(delta: float) -> void:
+	if not _rake_down:
+		return
+
+	if _inv == null or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or held_number() == 0 or _tool_class() != "rake" or _body_out():
+		_rake_down = false   # let go, put away or passed out: the next stroke needs a new click
+		return
+
+	if _rake_gap_s < 0.0:
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/drops.json"))
+		var cfg: Dictionary = (parsed.get("rake", {}) as Dictionary) if typeof(parsed) == TYPE_DICTIONARY else {}
+		_rake_gap_s = rake_repeat_s(int(cfg.get("gap_ms", 800)))
+
+	_rake_t += delta
+
+	if _rake_t >= _rake_gap_s:
+		_rake_t = 0.0
+		_arm_play("use", 0.6)
+		_hoe_here(Net.ACT_RAKE, 0, "rake")
 
 
 # Holding the left button with the hoe in Level repeats the stroke every HOE_REPEAT_S (the server paces it at 0.5 s too, and keeps the height it started
@@ -4094,8 +4234,14 @@ func _show_model() -> void:
 
 # Put the model in the hand: its business end leads along the fingers (-Z of the mount) and the grip sits in the palm.
 # Falls back to the old spot in front of the camera when there are no arms.
+var _fist_grip: bool = false   # first person: the held model's handle is in the right hand's closed fingers (dynasty_arms.gd grip, QA #139)
+var _fist_placed: bool = false  # and it was placed across the fist (the arms' own hands were ready at the mount)
+
+
 func _mount_model() -> void:
 	_mounted = _arms != null
+	_fist_grip = false
+	_fist_placed = false
 	var third_fist: Node3D = _model.get_node_or_null(THIRD_FIST_NAME) as Node3D
 
 	if third_fist != null:
@@ -4118,6 +4264,7 @@ func _mount_model() -> void:
 		return
 
 	_arms.hand_mount_r.add_child(_model)
+	_fist_grip = kind != "spear" and kind != "kit"   # a handle: the fingers close round it (QA #139); a kit sits in the open palm
 
 	if kind == "spear":
 		_aim_spear()   # placed every frame from the view, not along the fingers
@@ -4132,16 +4279,24 @@ func _mount_model() -> void:
 	else:
 		turn = Basis(Vector3.RIGHT, deg_to_rad(-90.0))   # +Y (handle to head) becomes -Z (along the fingers)
 
+		var fist: bool = _arms.has_method("fist_in_mount") and _arms.fist_in_mount() != Vector3.ZERO
+
+		if fist:
+			_fist_placed = true
+			tilt = Basis.IDENTITY
+			turn = DynastyArmsScript.handle_turn()     # Dave's hands: the handle across the palm in the closed fist (QA #139, Lane A 13 Dec)
+
 		if str(_inv.table.entry(held_id()).get("tool_class", "")) == "hoe":
 			turn = turn * Basis(Vector3.UP, deg_to_rad(HELD_HOE_ROLL_DEG))   # roll the hoe about its haft so the blade face shows in the frame (Tyler: first person read as a stick)
-		grip = Vector3(0.0, 0.0, -float(_model.get_meta("grip_y", GRIP_ALONG_Y[kind])))
+		grip = turn * Vector3(0.0, float(_model.get_meta("grip_y", GRIP_ALONG_Y[kind])), 0.0)   # the model's middle grip_y up the handle from the hand
 
-		if _model.has_meta("held_pitch_deg"):
+		if _model.has_meta("held_pitch_deg") and not fist:   # in the fist an arrow already points up into the view
 			turn = Basis(Vector3.RIGHT, deg_to_rad(float(_model.get_meta("held_pitch_deg")))) * turn   # point the tip up into the view
 			grip.y += 0.05
 
 	_model.basis = (tilt * turn).scaled(Vector3.ONE / ARMS_SCALE)      # the hand mount is scaled with the arms
-	_model.position = tilt * grip / ARMS_SCALE
+	var in_fist: Vector3 = _arms.fist_in_mount() if _fist_grip and _arms.has_method("fist_in_mount") else Vector3.ZERO   # the handle in the closed fingers, not at the wrist (QA #139); in the rig's own units
+	_model.position = in_fist + tilt * grip / ARMS_SCALE
 
 
 # Head-down along the outside of the leg (pitch about the mount's X, then roll about its forward +Y): the model's +Y (handle to head) points down, THIRD_HANG_FWD_DEG forward (more for a head reach metres
@@ -4340,7 +4495,14 @@ func _third_skin_color() -> Color:
 # The left-hand item: a torch (with its light) or a shield, mounted on the left hand; B (KeyBindings "block") raises a shield.
 func _show_off_model(delta: float) -> void:
 	var number: int = _left_number() if _inv != null else 0
-	blocking = ((number != 0 and _off_class() == "shield") or (_off_class() != "shield" and _is_sword())) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and KeyBindings.held("block")   # with no shield, a sword in hand parries (server_items _parry_share)
+	# B raises a shield; with a sword in hand right click holds the block too: the shield when one is in the left hand, else the blade (R-COMBAT-SWORD,
+	# server_items _parry_share). A block's start goes to the server at once: a block raised just as a blow lands may parry.
+	var sword_guard: bool = _is_sword() and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not blueprints.is_open
+	var was_blocking: bool = blocking
+	blocking = ((number != 0 and _off_class() == "shield" and (KeyBindings.held("block") or sword_guard)) or (_off_class() != "shield" and sword_guard)) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+
+	if blocking and not was_blocking:
+		_held_wait = 0.0
 	var shown: int = -number if number != 0 and _slot_out(_left_slot()) else number   # a torch that went out is drawn again, without its flame
 
 	if shown != _off_shown:

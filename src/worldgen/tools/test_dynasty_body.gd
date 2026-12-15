@@ -292,6 +292,50 @@ func _init() -> void:
 	body.leg_turn.angle = 0.0
 	body.play("idle", 1.0, 0.0)
 
+	# The right hand holds the shoulder log (dynasty_log_arm.gd, QA #143): read as drawn, the hand rests at HAND_AT on the log; the log put down, the arm lets go.
+	var log_arm = s.get_node("LogArm")
+	_check(log_arm.get_index() == s.get_child_count() - 1 or s.get_children().slice(log_arm.get_index() + 1).all(func(n: Node) -> bool: return not n is SkeletonModifier3D), "the log arm is the last modifier (after Proportions, breath, legs and grip)")
+	body.set_shoulder_log(3.0, 0.14)
+
+	for i in range(300):
+		await process_frame
+
+		if float(log_arm.weight) >= 1.0:
+			break
+
+	var held_at: Array = []
+	s.skeleton_updated.connect(func() -> void:
+		var tail = preload("res://src/client/tail_drag.gd")
+		held_at.append([tail.global_of(s, s.find_bone("mixamorig_RightHand")).origin, log_arm.target, tail.global_of(s, s.find_bone("mixamorig_Head")).origin, (body._log as Node3D).global_position]), CONNECT_ONE_SHOT)
+
+	for i in range(30):
+		await process_frame
+
+		if not held_at.is_empty():
+			break
+
+	var gap: float = (held_at[0][0] as Vector3).distance_to(held_at[0][1]) if not held_at.is_empty() else INF
+	_check(float(log_arm.weight) >= 1.0 and gap < 6.0, "a log on the shoulder: the right hand rests on it (%.1f cm from the spot)" % gap)
+	# The log's axis passes the head's side, not through it (Lane A 13 Dec: it ran through the head): the head's middle at least the log's radius plus half a head (9 cm) from the axis (Lane A round 2).
+	var head_gap: float = INF
+
+	if not held_at.is_empty():
+		var head: Vector3 = s.global_transform * (held_at[0][2] as Vector3)
+		var axis: Vector3 = (body._log as Node3D).global_basis.y.normalized()
+		var off: Vector3 = head - (held_at[0][3] as Vector3)
+		head_gap = (off - axis * off.dot(axis)).length()
+
+	_check(head_gap > 0.23, "the shoulder log passes beside the head, not through it (%.2f m from its axis to the head's middle: radius 0.14 + 9 cm half a head)" % head_gap)
+	body.set_shoulder_log(0.0, 0.14)
+
+	for i in range(300):
+		await process_frame
+
+		if float(log_arm.weight) <= 0.0:
+			break
+
+	_check(float(log_arm.weight) <= 0.0, "the log put down: the arm goes back to the clip")
+
 	# Turning on the spot (dynasty_leg_turn.gd _plant): standing still the feet stay planted while the body turns a little, then step round, each foot lifted.
 	for i in range(3000):
 		await process_frame

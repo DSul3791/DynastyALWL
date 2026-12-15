@@ -81,6 +81,13 @@ func _init() -> void:
 
 	check(int(tris["laid_1"]) < int(tris["laid_2"]) and int(tris["laid_2"]) < int(tris["laid_3"]), "the laid fire has more sticks the higher the tier (%d, %d, %d)" % [tris["laid_1"], tris["laid_2"], tris["laid_3"]])
 	check(int(tris["laid_2"]) > int(tris["burnt_2"]), "a laid fire is more built-up than a burnt-out one")
+	var small: Node3D = BuildingLook.fire(true, false, 1)
+	var cold: Node3D = BuildingLook.fire(false, false, 2)
+	var small_ring: float = (small.get_node("FireBase") as Node3D).scale.x
+	var cold_ring: float = (cold.get_node("FireBase") as Node3D).scale.x
+	check(small_ring >= cold_ring, "QA #141: a small lit fire keeps the full stone ring (%.2f vs cold %.2f)" % [small_ring, cold_ring])
+	small.free()
+	cold.free()
 
 	# The server never gives a fire the state of a tree record.
 	var server_src: String = FileAccess.get_file_as_string("res://src/stream/server_items.gd")

@@ -8,11 +8,15 @@ extends RefCounted
 #   plan = {"name": String, "pieces": [{"bp": blueprint number, "dx": float, "dy": float, "dz": float, "yaw": float degrees}, ...]}
 #   piece 0 is the anchor (dx = dy = dz = 0): the ghost shows it, and the rest follow it.
 
+const PlacementRules := preload("res://src/shared/placement_rules.gd")
+
 const PATH := "user://building_plans.json"
 const LINK_M := 6.0          # pieces closer than this to a member belong to the same structure (a wall is about 4 m wide)
 const MAX_PIECES := 160
 const SEED_REACH_M := 4.5    # the piece nearest the aim must be this close
 const MAX_PLANS := 40
+const FILE_VERSION := 3      # 2: Roof 65 rises 1.0 m a row (26.565 degrees); a version 1 plan is taken to be saved at 25 degrees (newWallPlan.md section 7 item 10). 3: the walls are 4 m, a plan of 2.4 m walls is lifted
+const BLUEPRINTS_PATH := "res://data/items/blueprints.json"
 
 var plans: Array = []
 
@@ -32,6 +36,25 @@ func load_file(path: String = PATH) -> void:
 		if typeof(plan) == TYPE_DICTIONARY and typeof(plan.get("pieces", null)) == TYPE_ARRAY and not (plan["pieces"] as Array).is_empty():
 			plans.append({"name": str(plan.get("name", "Plan")), "pieces": plan["pieces"]})
 
+	var version: int = int(parsed.get("version", 1))
+
+	if version < FILE_VERSION:
+		var cfg: Dictionary = PlacementRules.load_config()
+		var state_of_bp: Dictionary = {}
+
+		for row in (JSON.parse_string(FileAccess.get_file_as_string(BLUEPRINTS_PATH)) as Dictionary).get("blueprints", {}).values():
+			state_of_bp[int(row["number"])] = int(cfg.get("structures", {}).get(str(row.get("structure", "")), {}).get("state", -1))
+
+		var old_walls: Dictionary = PlacementRules.walls_were(cfg)   # a plan of an older version has its walls 2.4 m high
+
+		for plan in plans:
+			if version < 2:
+				move_roof_65(plan, state_of_bp, old_walls, 25.0)
+
+			lift_walls(plan, state_of_bp, cfg)
+
+		save_file(path)   # the file is kept at the new version, so a plan is moved once
+
 
 func save_file(path: String = PATH) -> bool:
 	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
@@ -39,8 +62,67 @@ func save_file(path: String = PATH) -> bool:
 	if file == null:
 		return false
 
-	file.store_string(JSON.stringify({"version": 1, "plans": plans}))
+	file.store_string(JSON.stringify({"version": FILE_VERSION, "plans": plans}))
 	return true
+
+
+# Roof 65 changed from `was_deg` degrees to 26.565 (rise exactly 1.0 m a row): moves the Roof 65 pieces of `plan` as the server moves them in a saved world
+# (PlacementRules.reshaped_roof_shifts with the old slope), so each keeps the end it rests on and the pieces on it move with it. Without it a falling panel
+# above row 1 is more than 0.05 m from its exact middle and comes back rising (roof_panel_spot). `state_of_bp`: blueprint number -> structure state.
+# The plan's pieces are the rows (its own frame, turned as the anchor); the anchor stays at dy 0. Returns how many pieces moved.
+static func move_roof_65(plan: Dictionary, state_of_bp: Dictionary, cfg: Dictionary, was_deg: float) -> int:
+	var rows: Array = []
+
+	for piece in plan["pieces"]:
+		rows.append({"pos": Vector3(float(piece["dx"]), float(piece["dy"]), float(piece["dz"])), "state": int(state_of_bp.get(int(piece["bp"]), -1)), "yaw": float(piece["yaw"])})
+
+	var shifts: Array = PlacementRules.reshaped_roof_shifts(PlacementRules.roof_65_was(cfg, was_deg), rows)
+	var moved: int = 0
+
+	for i in rows.size():
+		var by: float = float(shifts[i]) - float(shifts[0])
+
+		if absf(by) >= 0.001:
+			plan["pieces"][i]["dy"] = snappedf(float(plan["pieces"][i]["dy"]) + by, 0.01)
+			moved += 1
+
+	return moved
+
+
+# The 4 m wall update (newWallPlan.md section 7 items 3 and 10, version 3): moves the pieces of `plan` as the server moves them in a saved world. `cfg` is the live
+# config; the lifts are worked out with the old heights (PlacementRules.walls_were, wall_lifts), so each piece keeps what it rests on. An old stair also moves 0.8 m toward
+# its top. The anchor stays at 0, 0, 0: every piece moves by its own change less the anchor's. Returns how many pieces moved.
+static func lift_walls(plan: Dictionary, state_of_bp: Dictionary, cfg: Dictionary) -> int:
+	var rows: Array = []
+
+	for piece in plan["pieces"]:
+		rows.append({"pos": Vector3(float(piece["dx"]), float(piece["dy"]), float(piece["dz"])), "state": int(state_of_bp.get(int(piece["bp"]), -1)), "yaw": float(piece["yaw"])})
+
+	var old_walls: Dictionary = PlacementRules.walls_were(cfg)
+	var lifts: Array = PlacementRules.wall_lifts(old_walls, rows)["lifts"]
+	var after: Array = []
+
+	for i in rows.size():
+		var to: Vector3 = (rows[i]["pos"] as Vector3) + Vector3(0.0, float(lifts[i]), 0.0)
+
+		if PlacementRules.structure_of_state(cfg, int(rows[i]["state"])).has("footprint_z_was"):   # an old stair
+			var flat: Vector2 = PlacementRules.world_of(rows[i], Vector2(0.0, -PlacementRules.WALLS_STAIR_SHIFT_M))
+			to = Vector3(flat.x, to.y, flat.y)
+
+		after.append(to)
+
+	var moved: int = 0
+
+	for i in rows.size():
+		var by: Vector3 = (after[i] as Vector3) - (after[0] as Vector3) - (rows[i]["pos"] as Vector3)
+
+		if by.length() >= 0.001:
+			plan["pieces"][i]["dx"] = snappedf(float(plan["pieces"][i]["dx"]) + by.x, 0.01)
+			plan["pieces"][i]["dy"] = snappedf(float(plan["pieces"][i]["dy"]) + by.y, 0.01)
+			plan["pieces"][i]["dz"] = snappedf(float(plan["pieces"][i]["dz"]) + by.z, 0.01)
+			moved += 1
+
+	return moved
 
 
 # Adds a captured plan under the next free "Plan N" name. Returns its index, or -1 when the list is full.

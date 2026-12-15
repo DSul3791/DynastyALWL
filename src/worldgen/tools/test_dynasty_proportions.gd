@@ -45,6 +45,8 @@ func _pose(sliders: Dictionary) -> Dictionary:
 	root.add_child(body)
 	_watch(body)
 	body.set_proportions(g)
+	var mods: Array = body.skeleton.get_children().filter(func(n: Node) -> bool: return n is SkeletonModifier3D)
+	_check(not mods.is_empty() and (mods[mods.size() - 1] as Node).name == "LogArm", "after the reshape the log arm is still the last modifier (QA #143: it reaches on the final arm lengths)")
 	body.play("idle", 1.0, 0.0)
 	body.animation_player.seek(0.5, true)
 	body.animation_player.speed_scale = 0.0

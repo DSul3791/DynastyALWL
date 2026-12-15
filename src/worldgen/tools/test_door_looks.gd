@@ -127,7 +127,7 @@ func _frame_checks(opening: String, look: String) -> void:
 	var node: Node3D = _build(look)
 	var gap: float = _gap(opening)
 	var box: AABB = _mesh_box(node)
-	check(box.position.x >= -gap - 0.05 and box.end.x <= gap + 0.05 and box.position.y >= -0.01 and box.end.y <= 2.46 and box.end.y >= 2.3 and box.position.z >= -0.2 and box.end.z <= 0.2,
+	check(box.position.x >= -gap - 0.05 and box.end.x <= gap + 0.05 and box.position.y >= -0.01 and box.end.y <= 4.16 and box.end.y >= 3.9 and box.position.z >= -0.2 and box.end.z <= 0.2,
 		"%s: in its %d m wall piece, as thick as a wall (%s)" % [look, int(gap * 2.0), box])
 	check(_solid_at(node, Vector3(gap * 0.75, 1.0, 0.0)) and _solid_at(node, Vector3(-gap * 0.75, 1.0, 0.0)) and _solid_at(node, Vector3(0.0, 2.2, 0.0)),
 		"%s: solid at both sides and over the opening" % look)

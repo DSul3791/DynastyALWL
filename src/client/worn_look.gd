@@ -14,8 +14,10 @@ const LAYER_M := 0.015
 # Builders whose pieces stand off the body (headwear, a cloak, a pack, a belt, sandal straps): the skin under them is not tucked in (attach, BugsList 187).
 # Builders worn on the torso, under a pack's straps (attach `under`).
 const TORSO_BUILDERS := ["tunic", "padded", "mailshirt", "jerkin", "cuirass"]
-const NO_COVER := ["cloak", "hood", "cap", "furhat", "sandals", "pack", "bedroll", "quiver", "helm", "belt"]
-const BUILDERS := ["ghillie", "cloak", "hood", "cap", "furhat", "boots", "leggings", "mittens", "skirt", "sandals", "pack", "bedroll", "quiver", "tunic", "trousers", "gloves", "helm", "jerkin", "mailshirt", "cuirass", "padded", "belt"]
+const NO_COVER := ["cloak", "hood", "cap", "furhat", "brimhat", "sandals", "pack", "bedroll", "quiver", "helm", "belt"]
+const BUILDERS := ["ghillie", "cloak", "hood", "cap", "furhat", "brimhat", "boots", "leggings", "mittens", "skirt", "sandals", "pack", "bedroll", "quiver", "tunic", "trousers", "gloves", "helm", "jerkin", "mailshirt", "cuirass", "padded", "belt"]
+# Headwear hides the worn hair style (QA #134, 13 Dec 2026: "hair clipping through hat"): no hat fits over every style, so the hair is not drawn under one (dynasty_body.gd hide_hair).
+const HEADWEAR := ["hood", "cap", "furhat", "brimhat", "helm"]
 const HUMANOID_NAMES := {
 	"hips": "Hips", "chest": "Chest", "head": "Head",
 	"hand_r": "RightHand", "hand_l": "LeftHand", "forearm_r": "RightLowerArm", "forearm_l": "LeftLowerArm", "arm_r": "RightUpperArm", "arm_l": "LeftUpperArm",
@@ -165,6 +167,14 @@ static func attach(rig: Node, item_ids: Array, far: bool = false) -> int:
 			if WornShell.hang(rig, skeleton, str(row["builder"]), _material(Color.html(str(row["color"])), stuff_of(str(item_id)), true)) != null:
 				count += 1
 
+	if rig.has_method("hide_hair"):
+		var hat: bool = false
+
+		for item_id in item_ids:
+			hat = hat or str(table().get(str(item_id), {}).get("builder", "")) in HEADWEAR
+
+		rig.call("hide_hair", hat)
+
 	if rig.has_method("cover"):
 		rig.call("cover", covered)      # Dave's body tucks its skin in under the pieces (dynasty_body.gd cover); the old bodies have no such shapes
 
@@ -199,6 +209,14 @@ static func _mesh(shape: String) -> Mesh:
 			round_cyl.cap_top = false
 			round_cyl.cap_bottom = false
 			mesh = round_cyl
+		elif shape == "disc":
+			var disc: CylinderMesh = CylinderMesh.new()      # a closed flat cylinder: a hat's brim
+			disc.top_radius = 0.5
+			disc.bottom_radius = 0.5
+			disc.height = 1.0
+			disc.radial_segments = 20
+			disc.rings = 1
+			mesh = disc
 		elif shape == "tor":
 			var ring: TorusMesh = TorusMesh.new()      # in the XZ plane, outer radius 0.5, tube 0.07
 			ring.inner_radius = 0.36
@@ -481,6 +499,12 @@ static func parts_of(builder: String, o: float, fringe: bool = false, under: flo
 			# A fur hat: a taller dome and a thick rolled fur brim on the brow, above the eyes, a shade lighter where the fur turns over.
 			out.append(_p("head", "hemi", Vector3(0.0, 0.18, 0.015), Vector3(0.205 + o, 0.24 + o, 0.235 + o)))
 			out.append(_p("head", "tor", Vector3(0.0, 0.19, 0.015), Vector3(0.24 + o, 0.22, 0.27 + o), Vector3.ZERO, false, -0.12))
+		"brimhat":
+			# A brimmed hat (QA #135, 13 Dec 2026: "straw hat has no brim, despite icon showing brim"; it used the skull cap): a crown a little taller than the cap's,
+			# a darker band round its foot and a flat brim 45 cm across on the brow, above the eyes. Straw hat and leather broad-brim hat.
+			out.append(_p("head", "hemi", Vector3(0.0, 0.17, 0.015), Vector3(0.215 + o, 0.24 + o, 0.24 + o)))
+			out.append(_p("head", "cyls", Vector3(0.0, 0.19, 0.015), Vector3(0.22 + o, 0.035, 0.245 + o), Vector3.ZERO, false, 0.2))
+			out.append(_p("head", "disc", Vector3(0.0, 0.172, 0.015), Vector3(0.44 + o * 2.0, 0.01, 0.46 + o * 2.0), Vector3.ZERO, false, 0.05))
 		"boots":
 			for side in ["r", "l"]:
 				out.append(_p("shin_" + side, "cyl", Vector3(0.0, -0.18, 0.0), Vector3(0.14 + o * 2.0, 0.26, 0.14 + o * 2.0)))

@@ -7,6 +7,7 @@ extends SceneTree
 
 const InspectReticle := preload("res://src/client/inspect_reticle.gd")
 const Horizon := preload("res://src/client/horizon_indicator.gd")
+const Bindings := preload("res://src/client/key_bindings.gd")
 
 var failures: int = 0
 
@@ -31,7 +32,30 @@ func _init() -> void:
 	check(InspectReticle.ARM_PX <= 10.0 and InspectReticle.WIDTH_PX <= 3.0, "the + is small (arms %d px, %d px wide)" % [int(InspectReticle.ARM_PX), int(InspectReticle.WIDTH_PX)])
 	plus.free()
 	var client: String = FileAccess.get_file_as_string("res://scenes/terrain_client/terrain_client.gd")
-	check(client.contains("InspectReticleScript.shown(inspecting, held != null and held.aim_cross_shown()"), "the client shows the + by inspection mode and hides it under the weapon cross")
+	# The / key's reticle (Dave 13 Dec 2026, R-HUD-RETICLE-KEY): / turns the + on outside inspection, ? (Shift+/) is inspection; default off, saved.
+	var cfg: String = "user://test_reticle_settings.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(cfg))
+	check(not InspectReticle.saved_on(cfg), "the reticle starts off (no saved choice)")
+	InspectReticle.save_on(true, cfg)
+	check(InspectReticle.saved_on(cfg), "the reticle choice is kept")
+	InspectReticle.save_on(false, cfg)
+	check(not InspectReticle.saved_on(cfg), "the reticle turns off and stays off")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(cfg))
+	var keys: String = "user://test_reticle_keys.json"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(keys))
+	Bindings.use_path(keys)   # the defaults, never the player's own file
+	var plain := InputEventKey.new()
+	plain.keycode = KEY_SLASH
+	plain.pressed = true
+	var question := InputEventKey.new()
+	question.keycode = KEY_SLASH
+	question.shift_pressed = true
+	question.pressed = true
+	check(Bindings.matches(plain, "reticle") and not Bindings.matches(plain, "inspect"), "/ is the reticle, not inspection")
+	check(Bindings.matches(question, "inspect") and not Bindings.matches(question, "reticle"), "? (Shift+/) is inspection, not the reticle")
+	check(Bindings.conflict("reticle", KEY_SLASH, false, false) == "" and Bindings.conflict("inspect", KEY_SLASH, false, true) == "", "/ and Shift+/ clash with no other action")
+	check(client.contains('KeyBindings.matches(event, "reticle")') and client.contains("InspectReticleScript.save_on(reticle_on)"), "the client flips and saves the reticle on /")
+	check(client.contains("InspectReticleScript.shown(inspecting or reticle_on, held != null and held.aim_cross_shown()"), "the client shows the + by inspection mode or the / key and hides it under the weapon cross")
 	check(client.contains("layer.add_child(_inspect_plus)"), "the client puts the + on its HUD layer")
 	var held: String = FileAccess.get_file_as_string("res://src/client/held_item.gd")
 	check(held.contains("func aim_cross_shown() -> bool:"), "the held item says when its cross is up")

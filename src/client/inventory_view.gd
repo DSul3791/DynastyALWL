@@ -29,6 +29,8 @@ const PlacementRules := preload("res://src/shared/placement_rules.gd")   # DOOR_
 const PipeRules := preload("res://src/shared/pipe_rules.gd")
 const MineShaftLook := preload("res://src/client/mine_shaft_look.gd")   # mine shafts (Dave 4 Dec 2026): the green guide, then timbers
 const BridgeLook := preload("res://src/client/bridge_look.gd")   # bridges (Dave 5 Dec 2026): deck and ramps at the server's lengths
+const RaftLook := preload("res://src/client/raft_look.gd")
+const CanoeLook := preload("res://src/client/canoe_look.gd")
 const MineShaft := preload("res://src/shared/mine_shaft.gd")   # a laid pipe run is reached and aimed at along its whole length
 
 # The client side of items: the inventory panel (I), things lying on the ground (E picks up
@@ -377,6 +379,8 @@ func setup(terrain_net, hud_layer: CanvasLayer, world_root: Node3D, player_posit
 	net.food_ask_received.connect(_food_ui.on_ask)
 	net.craft_stock_received.connect(_on_craft_stock)
 	net.cart_pull_received.connect(func(id: int, pace_dms: int): pulling_id = id; pull_pace_mps = float(pace_dms) / 10.0)
+	net.raft_captain_received.connect(func(id: int): captain_raft_id = id)
+	net.sharpening_received.connect(func(how: int, slot: int): sharpen_how = how; sharpen_slot = slot)
 	net.items_moved_received.connect(_on_items_moved)
 	net.logs_moved_received.connect(_on_logs_moved)
 	net.favourites_received.connect(_on_favourites)
@@ -687,6 +691,9 @@ func register_interactable(interactable_name: String, priority: int, probe: Call
 # in the cursor does not also gather the wood lying around it). Only when the cursor is on nothing with an E action does the priority order decide, which
 # is where the nearby pick-up and gather live. "aimed" is set on a result that won because of the cursor.
 func current_interaction() -> Dictionary:
+	if captain_raft_id != 0:   # at the tiller: E only lets go (LOG_RAFT.md 5.3)
+		return {"kind": "structure", "prompt": "Press E to let go of the tiller (W and S: sail, A and D: steer, X: anchor)", "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_RAFT, 0, RAFT_LEAVE, 0, Vector3.ZERO)}
+
 	if pulling_id != 0:   # both hands on the handle: E only lets go (catalog Phase 10)
 		return {"kind": "structure", "prompt": "Press E to let go of the %s" % str(_structure_by_state(int(_world.get(pulling_id, {}).get("state", -1))).get("vehicle", {}).get("noun", "cart")), "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_CART, 0, CART_RELEASE, 0, Vector3.ZERO)}
 
@@ -830,13 +837,17 @@ func gather_target() -> int:
 	var now: int = Time.get_ticks_msec()
 	var best: Array = [0, Interact.gather_radius_m()]
 
+	var every_ms: int = batch_every_ms()
+
+	# Cheap tests first: liftable() sums the whole pack's weight, so it runs only for an item already in range (Dave 14 Dec 2026: walking with E
+	# held stuttered, 90-110 ms a step, when liftable ran for every loose item in the world).
 	for id in _world:
-		if int(_world[id]["state"]) != 0 or now - int(_gather_asked.get(id, -100000)) < batch_every_ms() or not liftable(id):
+		if int(_world[id]["state"]) != 0 or now - int(_gather_asked.get(id, -100000)) < every_ms:
 			continue
 
 		var d: float = from.distance_to(_world[id]["pos"])
 
-		if d <= float(best[1]) and here.distance_to(item_spot(id, here)) <= PIECE_REACH_M:
+		if d <= float(best[1]) and here.distance_to(item_spot(id, here)) <= PIECE_REACH_M and liftable(id):
 			best = [id, d]
 
 	return int(best[0])
@@ -1248,6 +1259,9 @@ func _probe_structure_for(id: int) -> Dictionary:
 
 	var cart_def: Dictionary = _structure_by_state(state)
 
+	if cart_def.has("raft"):   # a boat (LOG_RAFT.md 5.3, OutriggedCanoe.md 5.3): E at the tiller makes you the captain; F opens a boat's own store
+		return {"prompt": "Press E to take the %s (%shold E to take it down)" % [str((cart_def["raft"] as Dictionary).get("helm", "tiller")), "F to open its store, " if int(cart_def.get("slots", 0)) > 0 else ""], "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_RAFT, id, RAFT_TAKE, 0, Vector3.ZERO), "hold": take_down}
+
 	if cart_def.has("vehicle"):   # the Handcart, Small log sled and Small wagon (catalog Phase 10, W-14): E takes the handle, F opens its cargo, hold E takes it apart
 		return {"prompt": "Press E to take the handle (F to open it, hold E to take it down)", "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_CART, id, CART_GRAB, 0, Vector3.ZERO), "hold": take_down}
 
@@ -1300,6 +1314,9 @@ func _probe_structure_for(id: int) -> Dictionary:
 
 	if _is_chest(state) and bool(_structure_by_state(state).get("fills_containers", false)):   # a Water barrel (Dave 22 Nov 2026): E drinks or fills what you hold, F opens its 3 slots where water containers fill
 		return {"prompt": "Press E to drink, or to fill what you hold, F to fill water containers (%d L in it; hold E to take it down)" % int(_world[id].get("water_l", 0)), "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_DRINK, held_container_slot(), 0, 0, Vector3.ZERO), "hold": take_down}
+
+	if _is_chest(state) and _world[id].has("rope"):   # a trap on a rope (R-FISH-TRAP-ROPE): E at its float hauls it up to check, empty and bait it
+		return {"prompt": "Press E to haul up the trap by its rope (hold E to take it up)", "tap": func(): _ask_open(id), "hold": take_down}
 
 	if _is_chest(state):
 		return {"prompt": "Press E to open (hold E to take it down)", "tap": func(): _ask_open(id), "hold": take_down}
@@ -2163,6 +2180,10 @@ func reach_pos(id: int, here: Vector3) -> Vector3:
 
 	if not row.has("len"):
 		var def: Dictionary = _structure_by_state(int(row["state"]))
+
+		if bool(def.get("fish_trap", false)):
+			return Interact.trap_reach_point(row["pos"], here, Interact.rope_of(def))   # worked by its rope from a boat over it (TODO F1); a trap on a rope at any depth
+
 		return PlacementRules.roof_panel_closest(def, row["pos"], float(row.get("yaw", 0.0)), here + Vector3(0.0, Interact.EYE_UP_M, 0.0)) if str(def.get("piece_kind", "")) == "roof_panel" else row["pos"]
 
 	var e: Array = PipeRules.ends(row["pos"], float(row.get("yaw", 0.0)), float(row.get("pitch", 0.0)), float(row["len"]))
@@ -2233,7 +2254,10 @@ func _aimed_or_nearest(ids: Array, here: Vector3) -> int:
 # The spot of a fire or placed piece the reticle is judged against, the same one its probe offers the E contest: a fire a little above its pit, any other
 # piece the middle of it (its reach_pos, raised to where the cursor rests).
 func aim_point(id: int, here: Vector3) -> Vector3:
-	return reach_pos(id, here) + Vector3(0.0, 0.3 if int(_world[id]["state"]) in StructureLook.CAMPFIRE_STATES else 0.4, 0.0)
+	if _world[id].has("rope"):
+		return _world[id]["pos"] + Vector3(0.0, maxf(float(_world[id]["rope"]), 0.5), 0.0)   # a trap on a rope: its float on the surface (R-FISH-TRAP-ROPE)
+
+	return (_world[id]["pos"] if bool(_structure_by_state(int(_world[id]["state"])).get("fish_trap", false)) else reach_pos(id, here)) + Vector3(0.0, 0.3 if int(_world[id]["state"]) in StructureLook.CAMPFIRE_STATES else 0.4, 0.0)
 
 
 # The loose item E acts on: of the items in view, the one nearest the reticle (in the aim cone) out to PIECE_REACH_M, as far as fires and placed pieces are
@@ -2860,14 +2884,33 @@ func speed_factor() -> float:
 
 
 # --- The Handcart (catalog Phase 10, M001-T17; server_carts.gd): the server moves carts, the client draws them gliding to each new place ---
+const RAFT_TAKE := 0       # ACT_RAFT b values (server_rafts.gd OP_*)
+const RAFT_LEAVE := 1
+const RAFT_SAIL_UP := 2
+const RAFT_SAIL_DOWN := 3
+const RAFT_STEER := 4
+const RAFT_ANCHOR := 5
 const CART_GRAB := 0      # ACT_CART b values (server_carts.gd OP_*)
 const CART_RELEASE := 1
 const CART_LOAD := 2
 const CART_UNLOAD := 3
 const GLIDE_RATE := 10.0  # per second: a moved cart covers most of the way to its new place within a fifth of a second (the server's move rate)
 var pulling_id: int = 0          # cart_pull: the cart this player holds the handle of, 0 none
+var raft_ids: Dictionary = {}    # world id -> true: the Log rafts this client has been sent (gone ones are dropped where they are read)
+var captain_raft_id: int = 0     # raft_captain: the Log raft whose tiller this player holds, 0 none (terrain_client sails it)
 var pull_pace_mps: float = 0.0   # and its pace: the walk is capped there (terrain_client)
 var _gliding: Dictionary = {}    # world id -> true while its node is still on the way to its place
+var sharpen_how: int = 0         # sharpening (protocol 186): the player's own sharpening job, 0 none, 1 whetstone, 2 grindstone (status strip, sound)
+var sharpen_slot: int = -1       # and the pack slot being sharpened
+
+
+# The sharpness in whole percent of the tool being sharpened, -1 when no job runs (the status strip shows it climb, Dave 14 Dec 2026).
+func sharpen_percent() -> int:
+	if sharpen_how == 0 or sharpen_slot < 0 or sharpen_slot >= inventory.slot_count or inventory.numbers[sharpen_slot] == 0:
+		return -1
+
+	var entry: Dictionary = table.entry(table.id_of(inventory.numbers[sharpen_slot]))
+	return int(floor(SmithingRules.sharpness(entry, inventory.inst_of(sharpen_slot)) * 100.0))
 
 
 # True when a cart with a bed for crates stands within 3 m of the point (a crate there can be lifted onto it; a sled has no bed).
@@ -3436,7 +3479,7 @@ func eat_slot(slot: int) -> bool:
 	var entry: Dictionary = table.entry(table.id_of(number))
 
 	if knowledge != null and not entry.get("look_alikes", []).is_empty() and not knowledge.is_known("i%d" % number):
-		_on_notice("You are not sure what %s really is. Hover it in inspection mode (/) before you use it." % table.sentence_name(number))
+		_on_notice("You are not sure what %s really is. Press %s for inspection mode and hover it before you use it." % [table.sentence_name(number), KeyBindings.shown_key("inspect")])
 		return false
 
 	_eat_item = table.id_of(number)
@@ -3835,6 +3878,8 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				smelter_lit_changed = smelter_lit_changed or (row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and int(row[5].get("forge", -1)) != int(_world[id].get("forge", -1)))
 				# A mine shaft finished (its guide becomes timbers) is drawn again.
 				smelter_lit_changed = smelter_lit_changed or (row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("done") and bool(row[5]["done"]) != bool(_world[id].get("mine_done", false)))
+				# A Log raft's sail raised, lowered or furled is drawn again (raft_look.gd draws the sail by its step).
+				smelter_lit_changed = smelter_lit_changed or (row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("raft") and str(row[5]["raft"]) != str(_world[id].get("raft", "")))
 				_note_platter(id, row, state)
 				_note_store(id, row)
 				_note_saw(id, row)
@@ -3914,8 +3959,16 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				_world[id]["mine_left"] = int(row[5]["left"])
 				_world[id]["mine_done"] = bool(row[5].get("done", false))
 
+			if row.size() > 5 and (row[5] as Dictionary).has("raft"):
+				_world[id]["raft"] = str(row[5]["raft"])   # a Log raft's sail step and anchor, as drawn (a change draws it again)
+				raft_ids[id] = true   # terrain_client carries a player standing on its deck
+
 			if row.size() > 5:
 				_note_catch(id, row[5], state)
+
+			if row.size() > 5 and (row[5] as Dictionary).has("rope"):
+				_world[id]["rope"] = float(row[5]["rope"])   # a trap on a rope (R-FISH-TRAP-ROPE): its rope and float drawn up to the surface
+				node.add_child(PieceLook.trap_float(float(row[5]["rope"])))
 
 			if row.size() > 5 and (row[5] as Dictionary).has("water_l"):
 				_world[id]["water_l"] = int(row[5]["water_l"])   # a barrel's water: E drinks from it instead of opening it
@@ -4482,7 +4535,7 @@ func foundation_rows() -> Array:
 		# log, stone or brick piece, or anything on a thatch or wooden foundation, did not snap where the server put it).
 		var def: Dictionary = _structure_by_state(state)
 
-		if bool(def.get("foundation", false)) or bool(def.get("piece", false)):
+		if bool(def.get("foundation", false)) or bool(def.get("piece", false)) or (def.has("raft") and _world[id].get("site") == null):   # a raft's deck is a floor (server_items._foundation_rows)
 			rows.append({"pos": _world[id]["pos"], "state": state, "yaw": _world[id]["yaw"]})
 
 	return rows
@@ -6869,6 +6922,10 @@ func _model_for_state(state: int, extra: Dictionary = {}) -> Node3D:
 
 	model = ModelFiles.dress(state, model)   # an approved model drawn in place of the code-built meshes when its file is here (data/look/model_files.json)
 	_add_embers(model, state, extra)
+	_dress_load_logs(model)
+
+	if extra.has("fill"):   # a sleigh drawn with its load (the look rig's --piece-extra fill:N; in the world _note_load shows it)
+		PieceLook.show_load(model, int(extra["fill"]))
 
 	if sized != 1.0:   # a look shared by pieces of different sizes (chests by slot count, Dave 18 Nov 2026), drawn and its ghost at their own size
 		model.scale = Vector3.ONE * sized   # uniform, so any collision box in it scales true
@@ -6882,6 +6939,33 @@ func _model_for_state(state: int, extra: Dictionary = {}) -> Node3D:
 		BuildingLook.show_forge_fire(model, false)
 
 	return model
+
+
+# A sleigh's load spots (PieceLook._load_spot, meta log_r) each get the loose log's own round mesh, the plain Log's (R-HAUL-SLEIGHS; Dave 14 Dec
+# 2026: "each row gets 4 round logs. no mater what type they are"), thinned to the spot's radius, each neighbour end for end and turned about its
+# length as a hand-laid log pile (_dress_log_pile).
+func _dress_load_logs(model: Node3D) -> void:
+	var logs: Node = model.get_node_or_null("Load")
+
+	if logs == null or table == null:   # a view without its item table (a look test) leaves the spots empty
+		return
+
+	var mesh: Mesh = _mesh_for(table.number_of("log"))
+
+	for i in logs.get_child_count():
+		var spot: Node3D = logs.get_child(i) as Node3D
+
+		if spot == null or not spot.has_meta("log_r"):
+			continue
+
+		var thin: float = float(spot.get_meta("log_r")) / LyingLogs.LOG_R
+		var piece: MeshInstance3D = MeshInstance3D.new()
+		piece.name = "SleighLog"
+		piece.mesh = mesh
+		var flip: int = floori((spot.position.x + 1.0) / 0.3) + floori(spot.position.y / 0.3)   # neighbours across and above lie the other way round, so their butts do not meet
+		piece.rotation = Vector3(float((i * 3) % 7) * 0.9, PI if flip % 2 == 1 else 0.0, 0.0)
+		piece.scale = Vector3(1.0, thin, thin)
+		spot.add_child(piece)
 
 
 # A fire station drawn from its model (drawn cold, hand-off: "the game adds its own flames and glow"): the shared glowing coals at the model's own fire
@@ -6980,6 +7064,10 @@ func _model_for_look(look: String, state: int, extra: Dictionary) -> Node3D:
 		return piece
 
 	match look:
+		"log_raft":
+			return RaftLook.build(_structure_by_state(state).get("raft", {}), extra.get("raft", [0, 1]))   # the sail by its step (LOG_RAFT.md)
+		"outrigged_canoe":
+			return CanoeLook.build(_structure_by_state(state).get("raft", {}), extra.get("raft", [0, 1]))   # the sail by its step (OutriggedCanoe.md)
 		"log_bridge":
 			return _bridge_model(state, extra)
 		"pinned_log_bridge":
@@ -7095,7 +7183,7 @@ func ghost_model(state: int, more: Dictionary = {}) -> Node3D:   # more: a bridg
 # burnt-out fire keeps the code-built ring of ash.
 func _make_fire(lit: bool, loaded: bool = false, tier: int = 2) -> Node3D:
 	var fire: Node3D = BuildingLook.fire(lit, loaded, tier)
-	return ModelFiles.dress_part(fire, "campfire", "FireBase", float(BuildingLook.FIRE_RING_SCALE[clampi(tier, 1, 3)])) if lit or loaded else fire
+	return ModelFiles.dress_part(fire, "campfire", "FireBase", BuildingLook.stone_ring(tier)) if lit or loaded else fire
 
 
 # Lit fire states (cooking.json fire_tiers): 1 campfire, 40 survival fire, 41 bonfire.
@@ -7779,7 +7867,7 @@ func _build_bars_row() -> VBoxContainer:
 		glyph.draw.connect(func() -> void: ArtKit.draw_glyph(glyph, glyph_name, Rect2(Vector2.ZERO, glyph.size), ArtKit.ENGRAVED, ArtKit.FIELD))
 		cell.add_child(glyph)
 		var label: Label = Label.new()
-		label.text = stat
+		label.text = "Body temp" if stat == "Temperature" else stat   # the reading is the body (28 to 37 C), not the air (Dave 13 Dec 2026: 36 C by a night fire read as desert heat)
 		label.add_theme_font_override("font", ArtKit.font("garamond"))
 		_style(label, BODY_PX - 12)
 		label.add_theme_color_override("font_color", ArtKit.CREAM)
@@ -8533,7 +8621,7 @@ func _start_craft(number: int, count: int = 1, variant: int = 0) -> void:
 
 	for item in recipes.recipe(number).get("identify", []):
 		if knowledge != null and not knowledge.is_known("i%d" % item):
-			_on_notice("You are not sure what %s really is. Hover it in inspection mode (/) before you use it." % table.sentence_name(item))
+			_on_notice("You are not sure what %s really is. Press %s for inspection mode and hover it before you use it." % [table.sentence_name(item), KeyBindings.shown_key("inspect")])
 			return
 
 	net.inventory_action.rpc_id(1, Net.ACT_CRAFT_QUEUE, number, variant, count, Vector3(float(_hand_slot() + 1), 0.0, 0.0))   # at.x: the hand slot + 1 (126; no longer needed: a kept tool counts from the pack)

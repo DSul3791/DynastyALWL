@@ -127,6 +127,7 @@ var taming = null                    # taming by feeding at a Food bowl (server_
 var companions = null                # companions (server_companions.gd): the stray a player befriends with food, then their dog (Dave 8 Nov 2026, decisions 5 and 6)
 const CAVE_DEN_SPECIES := ["bear", "fox"]   # made at their cave dens by the top-up (TileTerrainData.ANIMAL_DEN_BY_SIZE); wolf packs take theirs in server_wolves
 var cave_den_mouths: Callable         # (x, z, sp) -> PackedVector2Array: the mouths (world x, z) of the caves that species dens in, in the tile there (TileTerrainData.animal_den_mouths; bears, wolves, foxes, Dave 19 Nov 2026)
+var cave_den_path: Callable           # (doorstep x, z, sp) -> PackedVector3Array: the walk from a cave den's doorstep into the cave to the den (TileTerrainData.animal_den_paths), empty when none
 var lair_mouths: Callable             # (x, z) -> PackedVector2Array: the cave mouths (world x, z) of the tile there; species with a "lair" row spawn their groups at them (goblins, Dave 7 Nov 2026)
 var season_now: Callable           # () -> "spring", "summer", "autumn" or "winter" (GameClock.season()); species rows may list "seasons" {name: {threat_x, spook_x}}
 var traits: bool = true            # temperaments and young (Dave 6 Nov 2026); seeded tests that predate them turn this off, so every animal is born "defensive" with no young
@@ -156,7 +157,8 @@ const FOG_GROUNDS_MAX := 16        # windows kept (players together share one)
 const CLEAR_SIGHT_M := 800.0      # in clear air with no fog the haze takes under FogShape's 53 % this near (about 900 m): sight needs no sums
 var _water_spots: Dictionary = {}  # animals at water: Vector2i 50 m cell of the asker and reach -> [[stand spot, water point] or [], msec found]
 var _storm_ahead: bool = false     # a storm (storm 0.5 or more) 12 to 24 game hours ahead: the falling pressure prey feel (lesson 4)
-var _storm_rows: Dictionary = {}   # row -> its _storm_ahead (weather_ahead_at), looked at once a row every weather.ahead_every_s real seconds
+var _storm_rows: Dictionary = {}   # STORM_CELL_M cell -> its _storm_ahead (weather_ahead_at), looked at once a cell every weather.ahead_every_s real seconds
+const STORM_CELL_M := 8000.0       # a quarter of a rain front cell (Weather.FRONT_CELL_M)
 var _ahead_acc: float = INF        # real seconds since weather_ahead was last sampled
 var _dogs: Array = []              # this tick's companion dogs as a presence for wild animals: [animal id, position, barking] (dog_companion_design.md 11)
 var _herds: Dictionary = {}       # herd id -> Array of animal ids (3 to 6 deer)
@@ -226,7 +228,7 @@ func wall_between(from: Vector3, to: Vector3) -> bool:
 const CAVE_ROOF_GAP_M := 1.0   # one end this much higher than the other across a cave's roof line: the roof is between them (in_cave asks 2 m of rock over the feet)
 
 
-# A blow between an animal and a player (either way): never through a wall, nor through a cave's roof. Animals walk the hill over a cave, so one
+# A blow between an animal and a player (either way): never through a wall, nor through a cave's roof. Animals off a cave path walk the hill over a cave, so one
 # end inside a cave with rock over it and the other not is rock between them (physical world audit round 6, 23 Nov 2026: a wolf on the hill could
 # bite a player in a shallow passage under it); at a mouth, level with each other, the two still meet. Asked last in each hit test: the walls first, the caves only for an animal already in reach.
 func blow_blocked(from: Vector3, to: Vector3) -> bool:
@@ -2074,6 +2076,17 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 		if goblins.step(a, dt, seen_d, seen_p):
 			return
 
+	# A den animal in its cave (Dave 15 Dec 2026): it moves only along the cave floor (server_goblins _step_cave); in its resting hours it goes home and in.
+	if goblins != null and not def.has("den_life") and (bool(a.get("in_cave", false)) or (a.has("den_path") and not a.has("tamed_by"))):
+		if bool(a.get("in_cave", false)):
+			if not bleed(a, dt):
+				goblins._step_cave(a, def, dt)
+
+			return
+
+		if _home_to_den(a, def, dt):
+			return
+
 	if a.has("held"):
 		if def.has("defend"):
 			big_game.cool_down(a, dt)
@@ -2969,7 +2982,7 @@ func _top_up(players: Array, only: int) -> void:
 			var den_mouth: Vector2 = cave_den_spot(sp, def, p, players) if CAVE_DEN_SPECIES.has(sp) else Vector2(INF, INF)
 
 			if den_mouth.x != INF:
-				spawn(sp, den_mouth.x, den_mouth.y)   # a species with a "den" row (the bear) takes its spawn spot, the mouth, as its den
+				_give_den_path(spawn(sp, den_mouth.x, den_mouth.y), def)   # a species with a "den" row (the bear) takes its spawn spot, the mouth, as its den
 				continue
 
 			# A species with a daily clock is made at its places (a warren, a deer range) once the ground round the player is worked out.
@@ -3248,6 +3261,83 @@ func _near_any(x: float, z: float, players: Array, m: float) -> bool:
 	return false
 
 
+# Animals go inside caves (Dave 15 Dec 2026, "Yes animals can go in caves"; docs/design/CAVE_DENS_AND_MINES.md): a bear or fox made at its
+# cave den keeps the walk from the doorstep to the den (den_path). When it beds down (dens_now) it walks home to the doorstep and in along the
+# cave floor, its young with it, and lies at the den; when it is up it walks out (server_goblins _step_cave, the goblins' own rules).
+# Made while it beds down, it is made asleep in the den. A den not joined to its mouth gives no path: the animal stays outside, as before.
+func _give_den_path(id: int, def: Dictionary) -> void:
+	if id == 0 or not animals.has(id) or goblins == null or not cave_den_path.is_valid():
+		return
+
+	var a: Dictionary = animals[id]
+	var walk: PackedVector3Array = cave_den_path.call(a["pos"].x, a["pos"].z, str(a["sp"]))
+
+	if walk.size() < 2:
+		return
+
+	walk = walk.duplicate()
+	walk[0] = a["pos"]   # the doorstep, on the ground where it was made
+	a["den_path"] = walk
+
+	if dens_now(a, def):
+		_go_in_den(a, true)
+
+
+# Whether an animal with a cave den is in it now: a goblin band by its resting hours (den life); a den animal while it beds down (lies_down: a
+# bear at midday and at night, a fox most of the day), its young by their mother.
+func dens_now(a: Dictionary, def: Dictionary) -> bool:
+	if def.has("den_life"):
+		return resting(def)
+
+	return lies_down(animals[a["mother"]] if a.has("mother") and animals.has(a["mother"]) else a, def)
+
+
+# Into the den: the animal and its young within 10 m, each from where it stands to the doorstep and on along the cave floor.
+func _go_in_den(a: Dictionary, asleep: bool) -> void:
+	var group: Array = [a]
+
+	for kid in a.get("young", []):
+		if animals.has(kid) and not bool(animals[kid].get("in_cave", false)) and Vector2(animals[kid]["pos"].x - a["pos"].x, animals[kid]["pos"].z - a["pos"].z).length() <= 10.0:
+			group.append(animals[kid])
+
+	for b in group:
+		var walk: PackedVector3Array = PackedVector3Array([b["pos"]])
+		walk.append_array(a["den_path"])
+		b["cave_path"] = walk
+
+		if asleep:
+			goblins.place_in_den(b)
+		else:
+			goblins.enter_den(b)
+
+
+# When it beds down, a calm den animal walks home to its doorstep (the ordinary HOP) and goes in there. True when it went in. A wounded one
+# lying up (bedded) stays where it lies; one that cannot get there in DEN_TRY_S (a river, a cliff, a wall) beds down where it is, as before.
+const DEN_TRY_S := 180.0
+
+
+func _home_to_den(a: Dictionary, def: Dictionary, dt: float) -> bool:
+	if not dens_now(a, def):
+		a.erase("den_try")
+		return false
+
+	if a.has("held") or a.has("bedded") or not int(a["state"]) in [GRAZE, HOP] or (def.has("defend") and big_game.handles(a)) or float(a.get("den_try", 0.0)) > DEN_TRY_S:
+		return false
+
+	a["den_try"] = float(a.get("den_try", 0.0)) + dt
+
+	var door: Vector3 = a["den_path"][0]
+
+	if Vector2(door.x - a["pos"].x, door.z - a["pos"].z).length() <= 1.5:
+		a.erase("den_try")
+		_go_in_den(a, false)
+		return true
+
+	a["state"] = HOP
+	a["target"] = door
+	return false
+
+
 # The mouth of a cave the species dens in where a new one may be made now (Vector2(INF, INF) for none): within spawn_max_m of the player and no
 # nearer than never_within_m to any player, its den empty (no animal of the species within cave_den_claim_m of the mouth), and the mouth not
 # blocked, walled off or in a no-spawn zone. The first such mouth in the tile's order wins, so the choice does not hang on the roll.
@@ -3276,7 +3366,7 @@ func cave_den_spot(sp: String, def: Dictionary, p: Vector3, players: Array) -> V
 			if other["sp"] != sp:
 				continue
 
-			var home: Vector3 = other.get("den", other["pos"])   # a bear ranging out from its den still holds it
+			var home: Vector3 = other["den_path"][0] if other.has("den_path") else other.get("den", other["pos"])   # a bear ranging out from its den, or a fox deep in its cave, still holds it
 			taken = taken or Vector2(other["pos"].x - m.x, other["pos"].z - m.y).length() <= claim or Vector2(home.x - m.x, home.z - m.y).length() <= claim
 
 		if taken or no_spawn_at(m.x, m.y) or (blocked.is_valid() and bool(blocked.call(m.x, m.y))) or crosses_wall(m.x, m.y, m.x, m.y):
@@ -4611,12 +4701,12 @@ func _weather_for(pos: Vector3) -> void:
 	if not weather_ahead_at.is_valid() or not row_of.is_valid() or not _wx_on():
 		return
 
-	var row: int = int(row_of.call(pos))
+	var cell := Vector2i(floori(pos.x / STORM_CELL_M), floori(pos.z / STORM_CELL_M))   # local rain fronts (R-WORLD-CLIMATE-LATITUDE): a storm ahead per 8 km cell, not per row
 
-	if not _storm_rows.has(row):
-		_storm_rows[row] = _storm_in(func(hours): return weather_ahead_at.call(hours, pos))
+	if not _storm_rows.has(cell):
+		_storm_rows[cell] = _storm_in(func(hours): return weather_ahead_at.call(hours, pos))
 
-	_storm_ahead = bool(_storm_rows[row])
+	_storm_ahead = bool(_storm_rows[cell])
 
 
 # True when a storm (weather.storm_from) is due on one of weather.ahead_hours (12 to 24 game hours) by `ahead` ((hours) -> weather).

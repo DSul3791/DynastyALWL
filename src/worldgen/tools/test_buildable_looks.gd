@@ -134,7 +134,7 @@ func _b1a_run() -> void:
 	for look in B1A_DOORWAYS:
 		var node: Node3D = _build(look)
 		var box: AABB = _b1a_mesh_box(node)
-		check(box.position.x >= -1.04 and box.end.x <= 1.04 and box.position.y >= -0.01 and box.end.y <= 2.56 and box.end.y >= 2.3, "%s: in the 2 m by 2.4 m wall piece (%s)" % [look, box])
+		check(box.position.x >= -1.04 and box.end.x <= 1.04 and box.position.y >= -0.01 and box.end.y <= 4.16 and box.end.y >= 3.9, "%s: in the 2 m by 4 m wall piece (%s)" % [look, box])
 		check(_solid_at(node, Vector3(0.75, 1.0, 0.0)) and _solid_at(node, Vector3(-0.75, 1.0, 0.0)) and _solid_at(node, Vector3(0.0, 2.25, 0.0)), "%s: the wall either side of and over the gap is solid" % look)
 		check(box.position.z >= -0.2 and box.end.z <= 0.2, "%s: as thick as a wall (%.2f to %.2f)" % [look, box.position.z, box.end.z])
 		var blocked: Array = []
@@ -152,8 +152,8 @@ func _b1a_run() -> void:
 	# height a person passes, over the whole clear width; no mesh stands in the gap either.
 	var crude: Node3D = _build("thatch_doorway")
 	var crude_box: AABB = _b1a_mesh_box(crude)
-	check(crude_box.position.x >= -1.04 and crude_box.end.x <= 1.04 and crude_box.position.y >= -0.01 and crude_box.end.y <= 2.56 and crude_box.end.y >= 2.3 and crude_box.position.z >= -0.2 and crude_box.end.z <= 0.2,
-		"thatch_doorway: in the 2 m by 2.4 m wall piece, as thick as a wall (%s)" % crude_box)
+	check(crude_box.position.x >= -1.04 and crude_box.end.x <= 1.04 and crude_box.position.y >= -0.01 and crude_box.end.y <= 4.16 and crude_box.end.y >= 3.9 and crude_box.position.z >= -0.2 and crude_box.end.z <= 0.2,
+		"thatch_doorway: in the 2 m by 4 m wall piece, as thick as a wall (%s)" % crude_box)
 	check(_solid_at(crude, Vector3(0.75, 1.0, 0.0)) and _solid_at(crude, Vector3(-0.75, 1.0, 0.0)) and _solid_at(crude, Vector3(0.0, 2.25, 0.0)), "thatch_doorway: the wall either side of and over the gap is solid")
 	var blocked_at: Array = []
 
@@ -177,7 +177,7 @@ func _b1a_run() -> void:
 	for look in B1A_WINDOWS:
 		var node: Node3D = _build(look)
 		var box: AABB = _b1a_mesh_box(node)
-		check(box.position.x >= -1.04 and box.end.x <= 1.04 and box.position.y >= -0.01 and box.end.y <= 2.56 and box.end.y >= 2.3 and box.position.z >= -0.2 and box.end.z <= 0.2, "%s: in the 2 m by 2.4 m wall piece (%s)" % [look, box])
+		check(box.position.x >= -1.04 and box.end.x <= 1.04 and box.position.y >= -0.01 and box.end.y <= 4.16 and box.end.y >= 3.9 and box.position.z >= -0.2 and box.end.z <= 0.2, "%s: in the 2 m by 4 m wall piece (%s)" % [look, box])
 		check(not _solid_at(node, Vector3(0.0, 1.3, 0.0)) and _solid_at(node, Vector3(0.0, 0.5, 0.0)) and _solid_at(node, Vector3(0.0, 2.1, 0.0)) and _solid_at(node, Vector3(0.75, 1.3, 0.0)), "%s: open at 1.3 m, solid under, over and beside the gap" % look)
 
 	for item in ["bronze_hammer", "iron_hammer", "steel_hammer"]:
@@ -212,8 +212,8 @@ func _b1bc_run() -> void:
 	for look in ["log_stairs", "stone_stairs", "brick_stairs"]:
 		var node: Node3D = _build(look)
 		var box: AABB = _mesh_box(node)
-		check(_b1bc_inside(box, Vector3(-0.55, -0.15, -1.3), Vector3(0.55, 2.45, 1.3)) and box.end.y > 2.35, "%s: 1 m wide, 2.4 m long and 2.4 m up like the wooden stairs (%s)" % [look, box])
-		check(_solid_at(node, Vector3(0.0, 0.2, 1.08)) and _solid_at(node, Vector3(0.0, 2.35, -1.08)) and not _solid_at(node, Vector3(0.0, 0.5, 1.08)), "%s: a step at the foot, one at the top, open over the first step" % look)
+		check(_b1bc_inside(box, Vector3(-0.55, -0.15, -2.15), Vector3(0.55, 4.15, 2.15)) and box.end.y > 3.95, "%s: 1 m wide, 4 m long and 4 m up like the wooden stairs (%s)" % [look, box])
+		check(_solid_at(node, Vector3(0.0, 0.2, 1.9)) and _solid_at(node, Vector3(0.0, 3.9, -1.9)) and not _solid_at(node, Vector3(0.0, 0.5, 1.9)), "%s: a step at the foot, one at the top, open over the first step" % look)
 
 	for look in ["wooden_railing", "iron_railing"]:
 		var node: Node3D = _build(look)
@@ -226,7 +226,7 @@ func _b1bc_run() -> void:
 		var gap: float = 1.0
 		var node: Node3D = _build(look)
 		var box: AABB = _mesh_box(node)
-		check(_b1bc_inside(box, Vector3(-half - 0.03, -0.01, -0.2), Vector3(half + 0.03, 2.45, 0.2)) and box.end.y >= 2.3, "%s: in its %d m wall piece (%s)" % [look, int(half * 2.0), box])
+		check(_b1bc_inside(box, Vector3(-half - 0.03, -0.01, -0.2), Vector3(half + 0.03, 4.15, 0.2)) and box.end.y >= 3.9, "%s: in its %d m wall piece (%s)" % [look, int(half * 2.0), box])
 		check(_solid_at(node, Vector3(gap + 0.2, 1.0, 0.0)) and _solid_at(node, Vector3(-gap - 0.2, 1.0, 0.0)) and _solid_at(node, Vector3(0.0, 2.25, 0.0)), "%s: solid beside and over the gap" % look)
 		check(not _solid_at(node, Vector3(0.0, 1.0, 0.0)) and not _solid_at(node, Vector3(gap - 0.1, 0.3, 0.0)), "%s: an empty frame, the gap is walkable (BUGLIST-002)" % look)
 		check(not LookTable.has_look(look + "_open"), "%s: no open twin look" % look)
@@ -236,8 +236,29 @@ func _b1bc_run() -> void:
 		var node: Node3D = _build(look)
 		var box: AABB = _mesh_box(node)
 		var half: float = 0.26 if kind in ["stone", "brick"] else 0.21
-		check(_b1bc_inside(box, Vector3(-half, -0.01, -half), Vector3(half, 2.62, half)) and box.end.y > 2.55, "%s: in its footprint, 2.6 m high (%s)" % [look, box])
-		check(_solid_at(node, Vector3(0.0, 0.1, 0.0)) and _solid_at(node, Vector3(0.0, 2.5, 0.0)), "%s: solid top to bottom" % look)
+		check(_b1bc_inside(box, Vector3(-half, -0.01, -half), Vector3(half, 4.02, half)) and box.end.y > 3.95, "%s: in its footprint, 4 m high, a storey (%s)" % [look, box])
+		check(_solid_at(node, Vector3(0.0, 0.1, 0.0)) and _solid_at(node, Vector3(0.0, 3.9, 0.0)), "%s: solid top to bottom" % look)
+
+	# Pillar 2 m, Pillar 1 m and Window 2x2 (newWallPlan.md PR 2): the Pillar 4 m's look cut to length, and the window's wall cut to 2 m high; each is solid to its top.
+	for kind in ["thatch", "wooden", "log", "stone", "brick", "engineered", "fortified"]:
+		for pair in [["_pillar_2m", 2.0], ["_pillar_1m", 1.0]]:
+			var short_look: String = kind + str(pair[0])
+			var short_node: Node3D = _build(short_look)
+			var short_box: AABB = _mesh_box(short_node)
+			var length: float = float(pair[1])
+			check(short_box.end.y <= length + 0.02 and short_box.end.y > length - 0.05 and short_box.position.y >= -0.01, "%s: %.0f m high (%s)" % [short_look, length, short_box])
+			check(_solid_at(short_node, Vector3(0.0, 0.1, 0.0)) and _solid_at(short_node, Vector3(0.0, length - 0.1, 0.0)) and not _solid_at(short_node, Vector3(0.0, length + 0.2, 0.0)), "%s: solid top to bottom, nothing above it" % short_look)
+
+		var window_look: String = kind + "_window_2x2"
+		var window_node: Node3D = _build(window_look)
+		var window_box: AABB = _mesh_box(window_node)
+		var window_top: float = 2.16 if kind == "thatch" else 2.02   # the thatch look's ragged top stands 0.13 m over (the 2.4 m window's 0.16 squeezed to 2 m)
+		check(window_box.end.y <= window_top and window_box.end.y > 1.95 and window_box.position.x >= -1.05 and window_box.end.x <= 1.05, "%s: in the 2 m by 2 m wall piece (%s)" % [window_look, window_box])
+
+	# A wall's look rises to 4 m and is solid up there (the band from 2.4 to 4.0 m).
+	for look in ["thatch_wall", "wooden_wall", "stone_wall", "log_wall"]:
+		if LookTable.has_look(look):
+			check(_solid_at(_build(look), Vector3(0.0, 3.5, 0.0)), "%s: solid at 3.5 m, in the band over the old wall" % look)
 
 	# The roof corners are hips over the 2 m corner square since GOALS-REPAIR A-37, no posts: checked with their 65 shapes in test_roof_panels.
 
@@ -448,12 +469,12 @@ const C34_SIZES := {
 	"good_fish_trap_set": Vector3(1.0, 0.6, 0.65), "quality_fish_trap_set": Vector3(1.2, 0.7, 0.8),   # the fish trap drawn 1.25 and 1.5 times as big (R-FISH-GEAR-TIERS)
 	"iron_anvil": Vector3(0.6, 0.85, 0.4), "preserving_jar": Vector3(0.5, 0.6, 0.5), "root_cellar": Vector3(2.0, 0.7, 2.0),
 	"log_shelf": Vector3(1.2, 1.25, 0.3), "iron_chest": Vector3(1.0, 0.65, 0.6), "wooden_crate": Vector3(0.8, 0.85, 0.8),
-	"engineered_pillar": Vector3(0.5, 2.6, 0.5), "fortified_pillar": Vector3(0.6, 2.6, 0.6), "fortified_gate": Vector3(2.0, 2.75, 0.3),
+	"engineered_pillar": Vector3(0.5, 4.0, 0.5), "fortified_pillar": Vector3(0.6, 4.0, 0.6), "fortified_gate": Vector3(2.0, 2.75, 0.3),
 	"fortified_wall_top": Vector3(2.0, 0.85, 0.4), "mixer": Vector3(1.2, 1.1, 0.8),
 	"chicken_coop": Vector3(2.78, 1.75, 3.47), "fodder_trough": Vector3(1.6, 0.6, 0.5), "tub": Vector3(1.4, 0.6, 0.8), "sap_tap": Vector3(0.3, 1.2, 0.6),
 	"cheese_press": Vector3(0.8, 1.4, 0.6), "spinning_wheel": Vector3(1.0, 1.1, 0.5), "loom": Vector3(1.6, 1.85, 0.8),
 	"carpenters_bench": Vector3(2.0, 1.1, 1.0),   # chicken_coop: 1.6 x 2.0 floor times 1.732 and 1.5 tall times 1.167, its Refined tier's size for 15 birds (R-ANIMAL-COOP-TIERS); 2.0 deep so its door ramp, 0.97 m out in front (not solid, coordinator 2 Dec 2026), fits the symmetric check
-	"handcart": Vector3(1.2, 0.85, 2.0), "small_log_sled": Vector3(0.8, 0.6, 2.0), "log_sleigh": Vector3(1.4, 1.2, 3.6), "small_wagon": Vector3(1.4, 0.9, 2.6),   # the hand-pulled carts (W-24), no longer the trough; the two sleighs (R-HAUL-SLEIGHS)
+	"handcart": Vector3(1.2, 0.85, 2.0), "small_log_sled": Vector3(0.8, 0.6, 2.0), "log_sleigh": Vector3(1.4, 1.2, 3.6), "horse_log_sleigh": Vector3(1.4, 1.25, 4.4), "small_wagon": Vector3(1.4, 0.9, 2.6),   # the hand-pulled carts (W-24), no longer the trough; the two sleighs (R-HAUL-SLEIGHS)
 	"bellows": Vector3(0.8, 0.5, 0.5), "grindstone": Vector3(0.9, 0.9, 0.6), "cooking_crane": Vector3(0.6, 1.25, 0.4),   # stations with their own looks (3 Dec 2026)
 	"tailors_table": Vector3(1.4, 0.95, 0.7), "food_preparation_table": Vector3(1.4, 0.9, 0.7), "leatherworking_table": Vector3(2.0, 0.8, 1.0),
 	"smelter": Vector3(1.2, 0.9, 1.2), "improved_smelter": Vector3(1.4, 1.7, 1.4), "small_chest": Vector3(0.8, 0.45, 0.52), "fine_chest": Vector3(0.96, 0.75, 0.63),
@@ -503,3 +524,17 @@ func _c34_run() -> void:
 
 		var tris: int = _triangles(node)
 		check(tris <= 300, "%s: under the 300 triangle cap (%d)" % [look, tris])
+
+	# Dave 14 Dec 2026 (R-HAUL-SLEIGHS): the Horse log sleigh holds 3 rows of 4 logs between upright stakes; each spot is empty for the game's round log.
+	var horse: Node3D = LookTable.build("horse_log_sleigh")
+	var rows: Dictionary = {}
+	var spots: Array = horse.get_node("Load").get_children()
+
+	for spot in spots:
+		var y: String = "%.2f" % (spot as Node3D).position.y
+		rows[y] = int(rows.get(y, 0)) + 1
+		check(spot.has_meta("log_r") and spot.get_child_count() == 0, "%s: an empty spot with its log radius (the game draws the round log)" % spot.name)
+		check(absf((spot as Node3D).position.x) + float(spot.get_meta("log_r", 9.0)) <= 0.63, "%s: inside the stakes (%s)" % [spot.name, (spot as Node3D).position])
+
+	check(spots.size() == 12 and rows.size() == 3 and rows.values().all(func(n: int) -> bool: return n == 4), "the Horse log sleigh: 12 logs, 3 rows of 4 (%s)" % str(rows))
+	horse.free()

@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1689,
+	"next_number": 1733,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -2229,8 +2229,8 @@
 		},
 		"wall_section": {
 			"number": 193,
-			"name": "Refined - Wall",
-			"description": "A plank wall, two metres wide. Set pieces edge to edge to build a house.",
+			"name": "Refined - Wall 2x4",
+			"description": "A plank wall, two metres wide and four metres tall. Set pieces edge to edge to build a house.",
 			"kind": "structure",
 			"stack": 1,
 			"unstackable": true,
@@ -2339,8 +2339,8 @@
 		},
 		"window_section": {
 			"number": 203,
-			"name": "Refined - Window",
-			"description": "A plank wall with an opening at chest height to see through.",
+			"name": "Refined - Window 2x4",
+			"description": "A plank wall with an opening at chest height to see through, four metres tall.",
 			"kind": "structure",
 			"stack": 1,
 			"unstackable": true,
@@ -2768,6 +2768,28 @@
 			"material": "earth",
 			"note": "Hoe Till Garden Grid over 10 m a side: one per 10 by 10 m, row state 546; no kit, cannot be picked up."
 		},
+		"fallow_soil": {
+			"number": 1696,
+			"name": "Fallow soil",
+			"description": "A metre of levelled garden soil, bare of grass until the land takes it back.",
+			"kind": "structure",
+			"stack": 1,
+			"unstackable": true,
+			"look_alikes": [],
+			"material": "earth",
+			"note": "A tilled bed after a Level stroke (R-FARM-TILLED-STAYS): row state 553; goes after 30 game days; no kit, cannot be picked up."
+		},
+		"fallow_block": {
+			"number": 1697,
+			"name": "Fallow garden block",
+			"description": "Ten metres square of levelled garden soil, bare of grass until the land takes it back.",
+			"kind": "structure",
+			"stack": 1,
+			"unstackable": true,
+			"look_alikes": [],
+			"material": "earth",
+			"note": "A tilled garden block after a Level stroke (R-FARM-TILLED-STAYS): row state 554; goes after 30 game days; no kit, cannot be picked up."
+		},
 		"irrigation_trench": {
 			"number": 1507,
 			"name": "Irrigation trench",
@@ -3039,7 +3061,7 @@
 		},
 		"thatch_wall": {
 			"number": 253,
-			"name": "Crude - Wall",
+			"name": "Crude - Wall 2x4",
 			"description": "A thatch wall.",
 			"kind": "structure",
 			"stack": 1,
@@ -3887,7 +3909,7 @@
 		"rake": {
 			"number": 1688,
 			"name": "Wooden - Rake",
-			"description": "A wide wooden comb on a long handle. Click the ground under hardwood trees to rake up a pile of leaves.",
+			"description": "A wooden rake. Click or hold on the ground under hardwood trees to heap up leaves.",
 			"kind": "tool",
 			"tool_class": "rake",
 			"stack": 1,
@@ -3897,6 +3919,10 @@
 			"look_alikes": [],
 			"value": 15
 		},
+		"copper_rake": {"number": 1689, "name": "Copper - Rake", "description": "A copper rake. Click or hold on the ground under hardwood trees to heap up leaves faster.", "kind": "tool", "tool_class": "rake", "rake_speed": 1.25, "material": "copper", "tier": 2, "stack": 1, "unstackable": true, "durability": 8000, "repair": [["copper_ingot", 1], ["stick", 1]], "repair_station": "forge", "value": 45, "look_alikes": [], "note_provisional": "provisional (Dave 13 Dec 2026: \"I expected to be able to make a rake from each tool tier in the smithy\"): cost, durability and rake_speed follow the same tier of the hoe; Claude's pick, adjust after play."},
+		"bronze_rake": {"number": 1690, "name": "Bronze - Rake", "description": "A bronze rake. Click or hold on the ground under hardwood trees to heap up leaves faster.", "kind": "tool", "tool_class": "rake", "rake_speed": 1.5, "material": "bronze", "tier": 3, "stack": 1, "unstackable": true, "durability": 12000, "repair": [["bronze_ingot", 1], ["stick", 1]], "repair_station": "forge", "value": 60, "look_alikes": [], "note_provisional": "provisional (Dave 13 Dec 2026: \"I expected to be able to make a rake from each tool tier in the smithy\"): cost, durability and rake_speed follow the same tier of the hoe; Claude's pick, adjust after play."},
+		"iron_rake": {"number": 1691, "name": "Iron - Rake", "description": "A iron rake. Click or hold on the ground under hardwood trees to heap up leaves faster.", "kind": "tool", "tool_class": "rake", "rake_speed": 2.0, "material": "iron", "tier": 4, "stack": 1, "unstackable": true, "durability": 20250, "repair": [["iron_ingot", 1], ["stick", 1]], "repair_station": "brick_forge", "value": 90, "look_alikes": [], "note_provisional": "provisional (Dave 13 Dec 2026: \"I expected to be able to make a rake from each tool tier in the smithy\"): cost, durability and rake_speed follow the same tier of the hoe; Claude's pick, adjust after play."},
+		"steel_rake": {"number": 1692, "name": "Steel - Rake", "description": "A steel rake. Click or hold on the ground under hardwood trees to heap up leaves faster.", "kind": "tool", "tool_class": "rake", "rake_speed": 2.5, "material": "steel", "tier": 5, "stack": 1, "unstackable": true, "durability": 40500, "repair": [["steel_ingot", 1], ["stick", 1]], "repair_station": "brick_forge", "value": 140, "look_alikes": [], "note_provisional": "provisional (Dave 13 Dec 2026: \"I expected to be able to make a rake from each tool tier in the smithy\"): cost, durability and rake_speed follow the same tier of the hoe; Claude's pick, adjust after play."},
 		"deer_call": {
 			"number": 1682,
 			"name": "Deer call",
@@ -5241,8 +5267,8 @@
 		},
 		"log_wall": {
 			"number": 465,
-			"name": "Rustic - Wall",
-			"description": "A log wall, two metres wide.",
+			"name": "Rustic - Wall 2x4",
+			"description": "A log wall, two metres wide and four metres tall.",
 			"kind": "structure",
 			"stack": 1,
 			"unstackable": true,
@@ -5302,8 +5328,8 @@
 		},
 		"stone_wall": {
 			"number": 471,
-			"name": "Sturdy - Wall",
-			"description": "A stone wall, two metres wide.",
+			"name": "Sturdy - Wall 2x4",
+			"description": "A stone wall, two metres wide and four metres tall.",
 			"kind": "structure",
 			"stack": 1,
 			"unstackable": true,
@@ -5363,8 +5389,8 @@
 		},
 		"brick_wall": {
 			"number": 477,
-			"name": "Superior - Wall",
-			"description": "A brick wall, two metres wide.",
+			"name": "Superior - Wall 2x4",
+			"description": "A brick wall, two metres wide and four metres tall.",
 			"kind": "structure",
 			"stack": 1,
 			"unstackable": true,
@@ -6275,8 +6301,8 @@
 			},
 			"thatch_window": {
 				"number": 573,
-				"name": "Crude - Window",
-				"description": "A thatch wall with an opening at chest height to see through.",
+				"name": "Crude - Window 2x4",
+				"description": "A thatch wall with an opening at chest height to see through, four metres tall.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -6297,8 +6323,8 @@
 			},
 			"log_window": {
 				"number": 575,
-				"name": "Rustic - Window",
-				"description": "A log wall with an opening at chest height to see through.",
+				"name": "Rustic - Window 2x4",
+				"description": "A log wall with an opening at chest height to see through, four metres tall.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -6319,8 +6345,8 @@
 			},
 			"stone_window": {
 				"number": 577,
-				"name": "Sturdy - Window",
-				"description": "A stone wall with a sill and an opening at chest height to see through.",
+				"name": "Sturdy - Window 2x4",
+				"description": "A stone wall with a sill and an opening at chest height to see through, four metres tall.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -6341,8 +6367,8 @@
 			},
 			"brick_window": {
 				"number": 579,
-				"name": "Superior - Window",
-				"description": "A brick wall with an arched opening at chest height to see through.",
+				"name": "Superior - Window 2x4",
+				"description": "A brick wall with an arched opening at chest height to see through, four metres tall.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -6721,8 +6747,8 @@
 			},
 			"thatch_pillar": {
 				"number": 609,
-				"name": "Crude - Pillar",
-				"description": "A thatch pillar 2.6 m tall. Stands on the middle or a corner of a foundation or ceiling.",
+				"name": "Crude - Pillar 4 m",
+				"description": "A thatch pillar 4 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -6743,8 +6769,8 @@
 			},
 			"wooden_pillar": {
 				"number": 611,
-				"name": "Refined - Pillar",
-				"description": "A wooden pillar 2.6 m tall. Stands on the middle or a corner of a foundation or ceiling.",
+				"name": "Refined - Pillar 4 m",
+				"description": "A plank pillar 4 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -6765,8 +6791,8 @@
 			},
 			"log_pillar": {
 				"number": 613,
-				"name": "Rustic - Pillar",
-				"description": "A log pillar 2.6 m tall. Stands on the middle or a corner of a foundation or ceiling.",
+				"name": "Rustic - Pillar 4 m",
+				"description": "A log pillar 4 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -6787,8 +6813,8 @@
 			},
 			"stone_pillar": {
 				"number": 615,
-				"name": "Sturdy - Pillar",
-				"description": "A stone pillar 2.6 m tall. Stands on the middle or a corner of a foundation or ceiling.",
+				"name": "Sturdy - Pillar 4 m",
+				"description": "A stone pillar 4 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -6809,8 +6835,8 @@
 			},
 			"brick_pillar": {
 				"number": 617,
-				"name": "Superior - Pillar",
-				"description": "A brick pillar 2.6 m tall. Stands on the middle or a corner of a foundation or ceiling.",
+				"name": "Superior - Pillar 4 m",
+				"description": "A brick pillar 4 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -7792,7 +7818,7 @@
 			"wooden_trellis": {
 				"number": 705,
 				"name": "Trellis",
-				"description": "A lattice of sticks to set beside a plot for climbing plants. Nothing grows up it yet.",
+				"description": "A lattice of sticks beside a plot. Peas within 1.5 m climb it and give half again as much.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -9377,8 +9403,7 @@
 				"kind": "food",
 				"stack": 10000,
 				"value": 8,
-				"look_alikes": [],
-				"future": true
+				"look_alikes": []
 			},
 			"copper_pot": {
 				"number": 835,
@@ -9403,8 +9428,7 @@
 				"kind": "food",
 				"stack": 10000,
 				"value": 16,
-				"look_alikes": [],
-				"future": true
+				"look_alikes": []
 			},
 			"meatballs": {"number": 837, "name": "Meatballs", "description": "Minced meat rolled with flour and salt and cooked in a pot or a pan.", "kind": "food", "stack": 10000, "value": 18, "look_alikes": []},
 			"bronze_scale_shirt": {"number": 838, "name": "Bronze - Scale shirt", "description": "Bronze scales laced over leather. Bronze body armour, lighter than mail.", "kind": "clothing", "slot": "body", "wear_layer": "mail", "fabric": "metal", "warmth": 0.1, "stack": 1, "unstackable": true, "look_alikes": ["Iron - Mail shirt"], "value": 120, "protect": {"slashing": 0.4, "piercing": 0.25, "blunt": 0.18, "projectile": 0.3}, "cover": 0.75, "durability": 800, "repair": [["bronze_ingot", 1]], "repair_station": "forge"},
@@ -9420,7 +9444,7 @@
 				"note": "Jewellery: worn once a neck slot exists (item_system.md jewellery).",
 				"future": true
 			},
-			"chicken_coop": {"number": 840, "name": "Refined - Chicken coop", "description": "A plank hen house under thatch. Room for 15 birds. They lay while it holds food.", "kind": "structure", "stack": 1, "slots": 30, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 469. Dave 2 Dec 2026: \"if we catch wild chickens in our stick trap, you get them as an item probably called live chicken ... if you build a chicken coop ... you can put them in your chicken coop and as long as you keep seeds of any type in your chicken coop to feed them, they will stay within 10 m of your chicken coop ... overtime each chicken will produce eggs and we can a chicken coop for each building tier\". Live chickens and seeds go in its store; eggs are laid into it (server_coops.gd)."},
+			"chicken_coop": {"number": 840, "name": "Refined - Chicken coop", "description": "A plank hen house with a board roof. Room for 15 birds. They lay while it holds food.", "kind": "structure", "stack": 1, "slots": 30, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 469. Dave 2 Dec 2026: \"if we catch wild chickens in our stick trap, you get them as an item probably called live chicken ... if you build a chicken coop ... you can put them in your chicken coop and as long as you keep seeds of any type in your chicken coop to feed them, they will stay within 10 m of your chicken coop ... overtime each chicken will produce eggs and we can a chicken coop for each building tier\". Live chickens and seeds go in its store; eggs are laid into it (server_coops.gd)."},
 			"fodder_trough": {
 				"number": 841,
 				"name": "Fodder trough",
@@ -9672,8 +9696,8 @@
 			},
 			"engineered_wall": {
 				"number": 865,
-				"name": "Engineered - Wall",
-				"description": "A poured concrete wall, two metres wide.",
+				"name": "Engineered - Wall 2x4",
+				"description": "A poured concrete wall, two metres wide and four metres tall.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -9714,8 +9738,8 @@
 			},
 			"engineered_window": {
 				"number": 869,
-				"name": "Engineered - Window",
-				"description": "A concrete wall with a window opening, two metres wide.",
+				"name": "Engineered - Window 2x4",
+				"description": "A concrete wall with a window opening, two metres wide, four metres tall.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -9735,8 +9759,8 @@
 			},
 			"engineered_pillar": {
 				"number": 871,
-				"name": "Engineered - Pillar",
-				"description": "A square concrete pillar to hold up a ceiling or a roof.",
+				"name": "Engineered - Pillar 4 m",
+				"description": "A concrete pillar 4 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -9861,8 +9885,8 @@
 			},
 			"fortified_wall": {
 				"number": 883,
-				"name": "Fortified - Wall",
-				"description": "A concrete wall banded with iron, two metres wide. Built to stand a siege.",
+				"name": "Fortified - Wall 2x4",
+				"description": "A concrete wall banded with iron, two metres wide and four metres tall. Built to stand a siege.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -9924,8 +9948,8 @@
 			},
 			"fortified_pillar": {
 				"number": 889,
-				"name": "Fortified - Pillar",
-				"description": "A concrete pillar bound with iron bands.",
+				"name": "Fortified - Pillar 4 m",
+				"description": "A banded concrete pillar 4 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -10811,7 +10835,7 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 291 (BUG-011, BUGLIST-001): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Crude - Roof 45 (thatch_roof, 264), built with the hammer (blueprint 251)."
+				"note": "Placed piece: row state 291 (BUG-011, BUGLIST-001): the low-pitched twin (26.6 degrees up from flat, R-BUILD-ROOF-65) of Crude - Roof 45 (thatch_roof, 264), built with the hammer (blueprint 251)."
 			},
 			"thatch_double_doorway": {
 				"number": 1256,
@@ -11301,7 +11325,7 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 380 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Rustic - Roof 45 (log_roof), built with the hammer (blueprint 310)."
+				"note": "Placed piece: row state 380 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (26.6 degrees up from flat, R-BUILD-ROOF-65) of Rustic - Roof 45 (log_roof), built with the hammer (blueprint 310)."
 			},
 			"roof_section_65": {
 				"number": 1321,
@@ -11311,7 +11335,7 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 381 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Refined - Roof 45 (roof_section), built with the hammer (blueprint 311)."
+				"note": "Placed piece: row state 381 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (26.6 degrees up from flat, R-BUILD-ROOF-65) of Refined - Roof 45 (roof_section), built with the hammer (blueprint 311)."
 			},
 			"stone_roof_65": {
 				"number": 1322,
@@ -11321,7 +11345,7 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 382 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Sturdy - Roof 45 (stone_roof), built with the hammer (blueprint 312)."
+				"note": "Placed piece: row state 382 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (26.6 degrees up from flat, R-BUILD-ROOF-65) of Sturdy - Roof 45 (stone_roof), built with the hammer (blueprint 312)."
 			},
 			"brick_roof_65": {
 				"number": 1323,
@@ -11331,7 +11355,7 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 383 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Superior - Roof 45 (brick_roof), built with the hammer (blueprint 313)."
+				"note": "Placed piece: row state 383 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (26.6 degrees up from flat, R-BUILD-ROOF-65) of Superior - Roof 45 (brick_roof), built with the hammer (blueprint 313)."
 			},
 			"engineered_roof_65": {
 				"number": 1324,
@@ -11341,7 +11365,7 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 384 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Engineered - Roof 45 (engineered_roof), built with the hammer (blueprint 314)."
+				"note": "Placed piece: row state 384 (GOALS-REPAIR A-35/A-36; names confirmed by Dave 14 Nov 2026, the 65's equal cost PROVISIONAL): the low-pitched twin (26.6 degrees up from flat, R-BUILD-ROOF-65) of Engineered - Roof 45 (engineered_roof), built with the hammer (blueprint 314)."
 			},
 			"engineered_fence": {
 				"number": 1334,
@@ -11365,8 +11389,8 @@
 			},
 			"fortified_window": {
 				"number": 1330,
-				"name": "Fortified - Window",
-				"description": "A banded concrete wall with a window opening, two metres wide.",
+				"name": "Fortified - Window 2x4",
+				"description": "A banded concrete wall with a window opening, two metres wide, four metres tall.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -11421,7 +11445,7 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 392 (GOALS-REPAIR, Dave 14 Nov 2026: every tier has a Roof 45 and a Roof 65; cost PROVISIONAL (GOALS-REPAIR A-39)): the low-pitched twin (25 degrees up from flat, R-BUILD-ROOF-65) of Fortified - Roof 45 (fortified_roof), built with the hammer (blueprint 316)."
+				"note": "Placed piece: row state 392 (GOALS-REPAIR, Dave 14 Nov 2026: every tier has a Roof 45 and a Roof 65; cost PROVISIONAL (GOALS-REPAIR A-39)): the low-pitched twin (26.6 degrees up from flat, R-BUILD-ROOF-65) of Fortified - Roof 45 (fortified_roof), built with the hammer (blueprint 316)."
 			},
 			"fortified_roof_corner": {
 				"number": 1327,
@@ -11453,7 +11477,7 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"material": "thatch",
-				"note": "Placed piece: row state 489 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 384); cost as the tier's Roof corner (PROVISIONAL)."
+				"note": "Placed piece: row state 489 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 26.6 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 384); cost as the tier's Roof corner (PROVISIONAL)."
 			},
 			"log_roof_valley": {
 				"number": 1615,
@@ -11475,7 +11499,7 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"material": "log",
-				"note": "Placed piece: row state 491 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 386); cost as the tier's Roof corner (PROVISIONAL)."
+				"note": "Placed piece: row state 491 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 26.6 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 386); cost as the tier's Roof corner (PROVISIONAL)."
 			},
 			"wooden_roof_valley": {
 				"number": 1617,
@@ -11497,7 +11521,7 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"material": "wood",
-				"note": "Placed piece: row state 493 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 388); cost as the tier's Roof corner (PROVISIONAL)."
+				"note": "Placed piece: row state 493 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 26.6 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 388); cost as the tier's Roof corner (PROVISIONAL)."
 			},
 			"stone_roof_valley": {
 				"number": 1619,
@@ -11519,7 +11543,7 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"material": "stone",
-				"note": "Placed piece: row state 495 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 390); cost as the tier's Roof corner (PROVISIONAL)."
+				"note": "Placed piece: row state 495 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 26.6 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 390); cost as the tier's Roof corner (PROVISIONAL)."
 			},
 			"brick_roof_valley": {
 				"number": 1621,
@@ -11541,7 +11565,7 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"material": "brick",
-				"note": "Placed piece: row state 497 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 392); cost as the tier's Roof corner (PROVISIONAL)."
+				"note": "Placed piece: row state 497 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 26.6 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 392); cost as the tier's Roof corner (PROVISIONAL)."
 			},
 			"engineered_roof_valley": {
 				"number": 1623,
@@ -11561,7 +11585,7 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 499 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 394); cost as the tier's Roof corner (PROVISIONAL)."
+				"note": "Placed piece: row state 499 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 26.6 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 394); cost as the tier's Roof corner (PROVISIONAL)."
 			},
 			"fortified_roof_valley": {
 				"number": 1625,
@@ -11581,7 +11605,7 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row state 501 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 25 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 396); cost as the tier's Roof corner (PROVISIONAL)."
+				"note": "Placed piece: row state 501 (Dave 5 Dec 2026: inside corner roofs; Roof 65 = 26.6 degrees up from flat, R-BUILD-ROOF-65), built with the hammer (blueprint 396); cost as the tier's Roof corner (PROVISIONAL)."
 			},
 			"thatch_gable": {
 				"number": 1627,
@@ -11722,6 +11746,356 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"note": "Placed piece: row states 528 (under the first roof row) and 529 (under the second, fortified_gable_65_2) (gable ends, 5 Dec 2026); built with the hammer (blueprint 410); cost a wall's in proportion to the first-row triangle's area (PROVISIONAL)."
+			},
+			"thatch_wall_2x2": {
+				"number": 1698,
+				"name": "Crude - Wall 2x2",
+				"description": "A thatch wall, two metres wide and two metres tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 555 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 430); height 2 m."
+			},
+			"thatch_wall_2x1": {
+				"number": 1699,
+				"name": "Crude - Wall 2x1",
+				"description": "A thatch wall, two metres wide and one metre tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 556 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 431); height 1 m."
+			},
+			"log_wall_2x2": {
+				"number": 1700,
+				"name": "Rustic - Wall 2x2",
+				"description": "A log wall, two metres wide and two metres tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 557 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 432); height 2 m."
+			},
+			"log_wall_2x1": {
+				"number": 1701,
+				"name": "Rustic - Wall 2x1",
+				"description": "A log wall, two metres wide and one metre tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 558 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 433); height 1 m."
+			},
+			"wooden_wall_2x2": {
+				"number": 1702,
+				"name": "Refined - Wall 2x2",
+				"description": "A plank wall, two metres wide and two metres tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 559 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 434); height 2 m."
+			},
+			"wooden_wall_2x1": {
+				"number": 1703,
+				"name": "Refined - Wall 2x1",
+				"description": "A plank wall, two metres wide and one metre tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 560 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 435); height 1 m."
+			},
+			"stone_wall_2x2": {
+				"number": 1704,
+				"name": "Sturdy - Wall 2x2",
+				"description": "A stone wall, two metres wide and two metres tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 561 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 436); height 2 m."
+			},
+			"stone_wall_2x1": {
+				"number": 1705,
+				"name": "Sturdy - Wall 2x1",
+				"description": "A stone wall, two metres wide and one metre tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 562 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 437); height 1 m."
+			},
+			"brick_wall_2x2": {
+				"number": 1706,
+				"name": "Superior - Wall 2x2",
+				"description": "A brick wall, two metres wide and two metres tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 563 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 438); height 2 m."
+			},
+			"brick_wall_2x1": {
+				"number": 1707,
+				"name": "Superior - Wall 2x1",
+				"description": "A brick wall, two metres wide and one metre tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 564 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 439); height 1 m."
+			},
+			"engineered_wall_2x2": {
+				"number": 1708,
+				"name": "Engineered - Wall 2x2",
+				"description": "A concrete wall, two metres wide and two metres tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 565 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 440); height 2 m."
+			},
+			"engineered_wall_2x1": {
+				"number": 1709,
+				"name": "Engineered - Wall 2x1",
+				"description": "A concrete wall, two metres wide and one metre tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 566 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 441); height 1 m."
+			},
+			"fortified_wall_2x2": {
+				"number": 1710,
+				"name": "Fortified - Wall 2x2",
+				"description": "An iron-banded concrete wall, two metres wide and two metres tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 567 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 442); height 2 m."
+			},
+			"fortified_wall_2x1": {
+				"number": 1711,
+				"name": "Fortified - Wall 2x1",
+				"description": "An iron-banded concrete wall, two metres wide and one metre tall. Stack it under a gable to fill the gap.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 568 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 443); height 1 m."
+			},
+			"thatch_window_2x2": {
+				"number": 1712,
+				"name": "Crude - Window 2x2",
+				"description": "A thatch wall with a window, 2 m wide and 2 m tall. Stack it on a Wall 2x2 to make a high window.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 569 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 444); height 2 m."
+			},
+			"thatch_pillar_2m": {
+				"number": 1713,
+				"name": "Crude - Pillar 2 m",
+				"description": "A thatch pillar 2 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 570 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 445); height 2 m."
+			},
+			"thatch_pillar_1m": {
+				"number": 1714,
+				"name": "Crude - Pillar 1 m",
+				"description": "A thatch pillar 1 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 571 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 446); height 1 m."
+			},
+			"log_window_2x2": {
+				"number": 1715,
+				"name": "Rustic - Window 2x2",
+				"description": "A log wall with a window, 2 m wide and 2 m tall. Stack it on a Wall 2x2 to make a high window.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 572 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 447); height 2 m."
+			},
+			"log_pillar_2m": {
+				"number": 1716,
+				"name": "Rustic - Pillar 2 m",
+				"description": "A log pillar 2 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 573 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 448); height 2 m."
+			},
+			"log_pillar_1m": {
+				"number": 1717,
+				"name": "Rustic - Pillar 1 m",
+				"description": "A log pillar 1 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 574 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 449); height 1 m."
+			},
+			"wooden_window_2x2": {
+				"number": 1718,
+				"name": "Refined - Window 2x2",
+				"description": "A plank wall with a window, 2 m wide and 2 m tall. Stack it on a Wall 2x2 to make a high window.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 575 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 450); height 2 m."
+			},
+			"wooden_pillar_2m": {
+				"number": 1719,
+				"name": "Refined - Pillar 2 m",
+				"description": "A plank pillar 2 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 576 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 451); height 2 m."
+			},
+			"wooden_pillar_1m": {
+				"number": 1720,
+				"name": "Refined - Pillar 1 m",
+				"description": "A plank pillar 1 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 577 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 452); height 1 m."
+			},
+			"stone_window_2x2": {
+				"number": 1721,
+				"name": "Sturdy - Window 2x2",
+				"description": "A stone wall with a window, 2 m wide and 2 m tall. Stack it on a Wall 2x2 to make a high window.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 578 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 453); height 2 m."
+			},
+			"stone_pillar_2m": {
+				"number": 1722,
+				"name": "Sturdy - Pillar 2 m",
+				"description": "A stone pillar 2 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 579 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 454); height 2 m."
+			},
+			"stone_pillar_1m": {
+				"number": 1723,
+				"name": "Sturdy - Pillar 1 m",
+				"description": "A stone pillar 1 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 580 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 455); height 1 m."
+			},
+			"brick_window_2x2": {
+				"number": 1724,
+				"name": "Superior - Window 2x2",
+				"description": "A brick wall with a window, 2 m wide and 2 m tall. Stack it on a Wall 2x2 to make a high window.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 581 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 456); height 2 m."
+			},
+			"brick_pillar_2m": {
+				"number": 1725,
+				"name": "Superior - Pillar 2 m",
+				"description": "A brick pillar 2 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 582 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 457); height 2 m."
+			},
+			"brick_pillar_1m": {
+				"number": 1726,
+				"name": "Superior - Pillar 1 m",
+				"description": "A brick pillar 1 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 583 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 458); height 1 m."
+			},
+			"engineered_window_2x2": {
+				"number": 1727,
+				"name": "Engineered - Window 2x2",
+				"description": "A concrete wall with a window, 2 m wide and 2 m tall. Stack it on a Wall 2x2 to make a high window.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 584 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 459); height 2 m."
+			},
+			"engineered_pillar_2m": {
+				"number": 1728,
+				"name": "Engineered - Pillar 2 m",
+				"description": "A concrete pillar 2 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 585 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 460); height 2 m."
+			},
+			"engineered_pillar_1m": {
+				"number": 1729,
+				"name": "Engineered - Pillar 1 m",
+				"description": "A concrete pillar 1 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 586 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 461); height 1 m."
+			},
+			"fortified_window_2x2": {
+				"number": 1730,
+				"name": "Fortified - Window 2x2",
+				"description": "A banded concrete wall with a window, 2 m wide and 2 m tall. Stack it on a Wall 2x2 to make a high window.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 587 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 462); height 2 m."
+			},
+			"fortified_pillar_2m": {
+				"number": 1731,
+				"name": "Fortified - Pillar 2 m",
+				"description": "A banded concrete pillar 2 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 588 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 463); height 2 m."
+			},
+			"fortified_pillar_1m": {
+				"number": 1732,
+				"name": "Fortified - Pillar 1 m",
+				"description": "A banded concrete pillar 1 m tall. Stands on a floor or pillar, or hangs under a ceiling, wall or pillar.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 589 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 464); height 1 m."
 			},
 		"birch_seeds": {
 			"number": 1360,
@@ -13472,6 +13846,8 @@
 		"refined_board_bridge_20": {"number": 1667, "name": "Refined - Bridge 20 m", "description": "Boards nailed between hand rails on lumber trestles, with a ramp down to the ground at each end.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 538. Dave 5 Dec 2026 (R-BUILD-BRIDGES). The building tiers plan s7 Fine wood row (Dave 22 Oct 2026; the Plank row folds in): 2 lumber and 6 nails per metre of deck and of ramp (per_m), a lumber trestle every 5 m at 4 lumber and 12 nails per metre of its height (support_per_m); a 20 m deck built in place with the hammer (docs/design/BRIDGES.md)."},
 		"sturdy_stone_bridge_5": {"number": 1668, "name": "Sturdy - Bridge 5 m", "description": "Cut stone in mortar between low parapets, on stone piers, with a ramp down to the ground at each end.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 539. Dave 5 Dec 2026 (R-BUILD-BRIDGES). The building tiers plan s7 Mason row (Dave 22 Oct 2026): 3 cut stone blocks and 1 mortar per metre of deck and of ramp (per_m), a mason pier every 10 m at 6 cut stone blocks and 4 mortar per metre of its height (support_per_m); a 5 m deck built in place with the hammer (docs/design/BRIDGES.md)."},
 		"sturdy_stone_bridge_10": {"number": 1669, "name": "Sturdy - Bridge 10 m", "description": "Cut stone in mortar between low parapets, on stone piers, with a ramp down to the ground at each end.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 540. Dave 5 Dec 2026 (R-BUILD-BRIDGES). The building tiers plan s7 Mason row (Dave 22 Oct 2026): 3 cut stone blocks and 1 mortar per metre of deck and of ramp (per_m), a mason pier every 10 m at 6 cut stone blocks and 4 mortar per metre of its height (support_per_m); a 10 m deck built in place with the hammer (docs/design/BRIDGES.md)."},
-		"sturdy_stone_bridge_20": {"number": 1670, "name": "Sturdy - Bridge 20 m", "description": "Cut stone in mortar between low parapets, on stone piers, with a ramp down to the ground at each end.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 541. Dave 5 Dec 2026 (R-BUILD-BRIDGES). The building tiers plan s7 Mason row (Dave 22 Oct 2026): 3 cut stone blocks and 1 mortar per metre of deck and of ramp (per_m), a mason pier every 10 m at 6 cut stone blocks and 4 mortar per metre of its height (support_per_m); a 20 m deck built in place with the hammer (docs/design/BRIDGES.md)."}
+		"sturdy_stone_bridge_20": {"number": 1670, "name": "Sturdy - Bridge 20 m", "description": "Cut stone in mortar between low parapets, on stone piers, with a ramp down to the ground at each end.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 541. Dave 5 Dec 2026 (R-BUILD-BRIDGES). The building tiers plan s7 Mason row (Dave 22 Oct 2026): 3 cut stone blocks and 1 mortar per metre of deck and of ramp (per_m), a mason pier every 10 m at 6 cut stone blocks and 4 mortar per metre of its height (support_per_m); a 20 m deck built in place with the hammer (docs/design/BRIDGES.md)."},
+		"log_raft": {"number": 1693, "name": "Log raft", "description": "Lashed logs with a plank deck and a square sail. Slow, but the wind takes it where you steer.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 550, blueprint 427. Dave 13 Dec 2026 (docs/design/LOG_RAFT.md): the first boat; built with the hammer on water at least 0.5 m deep (coordinator decision 13 Dec 2026, real weights kept)."},
+		"outrigged_canoe": {"number": 1695, "name": "Outrigged Canoe", "description": "A dugout canoe with an outrigger float and a crab-claw sail. Fast, and it sails close to the wind.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 552, blueprint 429. Dave 13 Dec 2026 (docs/design/OutriggedCanoe.md): the second boat; built with the hammer on water at least 0.7 m deep, within 20 m of the shore."}
 	}
 }

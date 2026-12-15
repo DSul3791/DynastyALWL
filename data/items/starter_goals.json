@@ -2,6 +2,17 @@
 	"_about": "Sal, 2026-10-31; read by the server (server_items.gd _goals_data) and shown in the Journal. Starter goals for the first island, taken from TUTORIAL_FIRST_30_MIN.md (the guide's text is the source of truth for hint wording). Format for a coder: `goals` is an ordered list; each goal has `id`, `title`, `hint` (plain text shown in the goal list), `after` (goal ids that must be done first; empty = available at start), `check` (one of: {event, count, what?} fired by the server when the thing happens, {have_item, count} true while the pack holds that many, {made_item, count} counted when a craft finishes, {got_item, count} counted when the player gathers it first-hand (not trades, rewards, refunds or admin gives), {have_item_any, count}), and `stage` (the progression stage; the goal pays that stage's copper from data/items/goal_rewards.json, coins only). A goal completes once and is saved per character (characters.json `goals_done`). Events to emit in server_items.gd: drink, tree_felled, fire_lit, ate_food, placed(what), carcass_worked.",
 	"goals": [
 		{
+			"id": "inspect",
+			"title": "Look closer in Inspect mode",
+			"hint": "Press ? (Shift + /) to turn Inspect mode on. A brain icon shows at the top of the screen, and a small + marks its middle. Look at a plant, a rock or the ground near you: Inspect mode tells you what it is and what E and F will do there. What you see depends on what your character knows. Press ? again to turn it off for a cleaner screen.",
+			"after": [],
+			"check": {
+				"event": "inspect_on",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
 			"id": "drink",
 			"title": "Drink fresh water",
 			"hint": "Drink fresh water from a river, stream, lake or spring: stand at its edge and press E. Sea water is too salty to drink.",
@@ -234,6 +245,40 @@
 			"stage": "start"
 		},
 		{
+			"id": "shelter",
+			"title": "Build a lean-to",
+			"hint": "Hold your hammer, right click and pick Lean-to: 20 sticks, 60 leaves and 6 twine. Build it with the open side towards you. A felled broadleaf tree (oak, birch, beech) drops about a hundred leaves in heaps round where its crown lands: pick them up with E. Pines, spruces and firs drop none, and a bush chopped with the axe gives 10 to 20.",
+			"after": [
+				"fire",
+				"hammer"
+			],
+			"check": {
+				"event": "placed",
+				"what": "lean_to",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "bed",
+			"title": "Make a bed",
+			"hint": "Make a bed and place it in your lean-to: a Thatch - Bed from your pack (10 thatch from thatch grass or heather, 4 sticks, 2 twine), or a Straw - Bed from the hammer's build list (hold the hammer, right click and type straw in the search box: 12 straw, 6 sticks, 2 twine). Any bed counts.",
+			"after": [
+				"shelter"
+			],
+			"check": {
+				"event": "placed",
+				"what_any": [
+					"rough_bed",
+					"straw_bed",
+					"feather_bed",
+					"canopy_bed"
+				],
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
 			"id": "snare",
 			"title": "Snare small game",
 			"hint": "At your Workbench, make a Snare (3 twine and 2 sticks) and set it on a rabbit run: a thin line of matted grass leading out from a warren. Rabbits come out along their runs from dusk to dawn, so set it in the evening and look in the morning. Press E on the snare to collect the catch and set it again, then lay the catch on the ground and work it with a knife.",
@@ -338,6 +383,20 @@
 			"stage": "start"
 		},
 		{
+			"id": "river_net",
+			"title": "Make a River net",
+			"hint": "At your Workbench, make a River net from 30 twine, 4 sticks and 4 stones. Set it across a stream with its middle in water 0.5 m deep or more. It fills with fish far more often than a trap, but you haul each fish out by hand, one pull at a time.",
+			"after": [
+				"fish_trap"
+			],
+			"check": {
+				"made_item": "river_net",
+				"count": 1,
+				"or_have": true
+			},
+			"stage": "start"
+		},
+		{
 			"id": "fishing_spear",
 			"title": "Make a Fishing spear",
 			"hint": "With a knife in your pack, open the inventory (I) and craft a Fishing spear from 1 stick (the knife is kept). It spears fish in shallow water.",
@@ -383,34 +442,128 @@
 			"stage": "start"
 		},
 		{
-			"id": "shelter",
-			"title": "Build a lean-to",
-			"hint": "Hold your hammer, right click and pick Lean-to: 20 sticks, 60 leaves and 6 twine. Build it with the open side towards you. A felled broadleaf tree (oak, birch, beech) drops about a hundred leaves in heaps round where its crown lands: pick them up with E. Pines, spruces and firs drop none, and a bush chopped with the axe gives 10 to 20.",
+			"id": "log_carry",
+			"title": "Carry a log on your shoulder",
+			"hint": "A big felled tree breaks into full logs. Press E on a log to lift it onto your shoulder: you can carry two. Press Q to put one down where you look.",
 			"after": [
-				"fire",
-				"hammer"
+				"fell"
 			],
 			"check": {
-				"event": "placed",
-				"what": "lean_to",
+				"event": "log_shouldered",
 				"count": 1
 			},
 			"stage": "start"
 		},
 		{
-			"id": "bed",
-			"title": "Make a bed",
-			"hint": "Make a bed and place it in your lean-to: a Thatch - Bed from your pack (10 thatch from thatch grass or heather, 4 sticks, 2 twine), or a Straw - Bed from the hammer's build list (hold the hammer, right click and type straw in the search box: 12 straw, 6 sticks, 2 twine). Any bed counts.",
+			"id": "log_pile",
+			"title": "Start a log pile",
+			"hint": "With a log on your shoulder, look at a log of the same wood on the ground and press Q. Your log joins it and starts a pile. Logs of that wood go on the pile with no limit, and the pile never rots. Press E on the pile to take the last log off.",
+			"after": [
+				"log_carry"
+			],
+			"check": {
+				"event": "log_piled",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "log_sleigh",
+			"title": "Build a Log sleigh",
+			"hint": "Hold the hammer, right click and pick Log sleigh: 4 logs, 12 sticks and 8 twine. It hauls up to seven logs. Put logs on it, take hold of it and pull it to your camp.",
+			"after": [
+				"fell",
+				"hammer"
+			],
+			"check": {
+				"event": "placed",
+				"what": "log_sleigh",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "plant_tree",
+			"title": "Plant a tree seed",
+			"hint": "A felled tree drops its own seeds, for example English oak seed. Hold the hoe, right click, choose Plant, then choose the tree seed. Left click on open ground under open sky to plant it. Nothing can be planted in winter. The seed grows into a new tree.",
+			"after": [
+				"fell",
+				"hoe"
+			],
+			"check": {
+				"event": "tree_planted",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "house_foundation",
+			"title": "Lay a foundation",
+			"hint": "A lean-to is a start. A house keeps you warm and dry. Hold the hammer, right click and pick Crude - Foundation: 20 thatch and 4 twine. Cut thatch from thatch grass or heather. Walls snap to the edges of a foundation.",
 			"after": [
 				"shelter"
 			],
 			"check": {
 				"event": "placed",
 				"what_any": [
-					"rough_bed",
-					"straw_bed",
-					"feather_bed",
-					"canopy_bed"
+					"thatch_floor"
+				],
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "house_walls",
+			"title": "Build four walls",
+			"hint": "Hold the hammer, right click and pick Crude - Wall 2x4: 34 thatch, 5 twine and 10 sticks. Aim at the edge of your foundation and it snaps in place. Four walls finish the goal. Eight close a whole Crude - Foundation. Make one side a Crude - Doorway, and add a Crude - Window 2x4 for light if you like.",
+			"after": [
+				"house_foundation"
+			],
+			"check": {
+				"event": "placed",
+				"what_any": [
+					"thatch_wall",
+					"thatch_doorway",
+					"thatch_window",
+					"thatch_double_doorway",
+					"thatch_arched_doorway",
+					"thatch_double_arched_doorway"
+				],
+				"count": 4
+			},
+			"stage": "start"
+		},
+		{
+			"id": "house_roof",
+			"title": "Put a roof on your house",
+			"hint": "Hold the hammer, right click and pick Crude - Roof 45: 30 thatch, 6 twine and 12 sticks. Aim at the top of a wall and it snaps in place. The goal needs two panels. A roof over a whole Crude - Foundation takes four. A roof keeps the rain off everything under it.",
+			"after": [
+				"house_walls"
+			],
+			"check": {
+				"event": "placed",
+				"what_any": [
+					"thatch_roof",
+					"thatch_roof_65"
+				],
+				"count": 2
+			},
+			"stage": "start"
+		},
+		{
+			"id": "house_door",
+			"title": "Hang a door",
+			"hint": "Hold the hammer, right click and pick Crude - Door: 50 sticks and 100 twine. Aim at your doorway and the door hangs in it. Press E on it to open and close it.",
+			"after": [
+				"house_walls"
+			],
+			"check": {
+				"event": "placed",
+				"what_any": [
+					"crude_door",
+					"crude_double_door",
+					"crude_arched_door",
+					"crude_double_arched_door"
 				],
 				"count": 1
 			},
@@ -581,6 +734,35 @@
 				"count": 1
 			},
 			"stage": "copper_bronze"
+		},
+		{
+			"id": "saw_planks",
+			"title": "Saw planks",
+			"hint": "Hold a saw, such as the Copper - Saw. In the inventory (I), craft Planks by hand from a softwood log, such as pine, spruce or fir: one log makes 6 planks. A Sawbuck nearby saws faster.",
+			"after": [
+				"hardwood_boards",
+				"fell"
+			],
+			"check": {
+				"made_item": "lumber",
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "loom",
+			"title": "Build a Loom",
+			"hint": "Hold the hammer, right click and pick Loom: 2 logs, 10 sticks, 6 twine and 4 clay. Weave fiber cloth on it from plant fiber: 8 fiber make 1 cloth. Cloth makes the sail of a log raft.",
+			"after": [
+				"hammer",
+				"dig_clay"
+			],
+			"check": {
+				"event": "placed",
+				"what": "loom",
+				"count": 1
+			},
+			"stage": "start"
 		},
 		{
 			"id": "small_chest",
@@ -797,6 +979,101 @@
 				"count": 15
 			},
 			"stage": "start"
+		},
+		{
+			"id": "till_bed",
+			"title": "Till a garden bed",
+			"hint": "Hold the hoe, right click and choose Till Garden Grid - 20m Edge Blend. Green markers show the beds. Alt + arrow keys make the grid bigger or smaller. Left click to level the ground under the markers, blend the edges and till the beds. Red markers mean something is in the way or the land is too steep.",
+			"after": [
+				"hoe"
+			],
+			"check": {
+				"event": "bed_tilled",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "sow_seed",
+			"title": "Sow a seed",
+			"hint": "Grain gives seeds when you pick it in summer and autumn. Other wild plants sometimes give seeds. Hold the hoe, right click, choose Plant, then choose the seed. Left click to sow it in your bed. A crop grows only in its own season.",
+			"after": [
+				"till_bed"
+			],
+			"check": {
+				"event": "seed_sown",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "harvest_crop",
+			"title": "Harvest a crop",
+			"hint": "Rain waters your bed. Aim at the bed to see its soil and its crop. If the soil is dry, hold a filled bucket or waterskin and press E on the bed. When the crop is ripe, press E on it to harvest it.",
+			"after": [
+				"sow_seed"
+			],
+			"check": {
+				"event": "crop_harvested",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "map_survey",
+			"title": "Map new ground",
+			"hint": "Press M to open your map. It fills in as you walk over ground you have not seen. Walk away from camp until a new area shows on the map.",
+			"after": [
+				"fire"
+			],
+			"check": {
+				"event": "map_surveyed",
+				"count": 10
+			},
+			"stage": "start"
+		},
+		{
+			"id": "map_mark",
+			"title": "Put a mark on your map",
+			"hint": "Press M to open your map. Double-click a place to put a mark there, then type its name. Right click a mark to remove it.",
+			"after": [
+				"map_survey"
+			],
+			"check": {
+				"event": "map_marked",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "cave_entered",
+			"title": "Walk into a cave or an old mine",
+			"hint": "Caves open in hillsides and cliffs. Old mines are dug into hills where ore lies. Take a torch and walk about 10 m in, until there is rock over your head. Animals sometimes make their dens in caves.",
+			"after": [
+				"map_survey",
+				"torch_night"
+			],
+			"check": {
+				"event": "cave_entered",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "log_raft",
+			"title": "Build a log raft",
+			"hint": "Hold the hammer, right click and pick Log raft: 10 logs, 24 planks, 12 rope, 6 fiber cloth and 10 sticks. Set it on water at least 0.5 m deep. Press E on the tiller to steer it.",
+			"after": [
+				"saw_planks",
+				"loom",
+				"map_survey"
+			],
+			"check": {
+				"event": "placed",
+				"what": "log_raft",
+				"count": 1
+			},
+			"stage": "copper_bronze"
 		},
 		{
 			"id": "chicken_coop",

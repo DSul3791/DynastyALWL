@@ -6,7 +6,7 @@ extends SceneTree
 
 const LookTable := preload("res://src/client/look_table.gd")
 const NEAR_TRIANGLES := 300
-const BIG := {"rock_pile": 900, "rough_bed": 1300, "log_wall": 1500, "saw_mill": 1500, "water_wheel": 800, "woodworking_table": 600, "foundation": 600, "clay_hearth": 600, "oven": 450, "thatch_floor": 300, "thatch_doorway": 400, "log_seat": 400, "wool_rug": 950, "hide_rug": 520, "straw_bed": 400, "feather_bed": 500, "canopy_bed": 1150, "chandelier": 600, "flower_pot": 720, "mortar_pestle": 400, "snare_trap": 5000, "river_net_set": 400}   # the comfort furniture (Kathleen, 2026-10-31); the Mortar and pestle station draws the loose item's bowl and pestle (MP-5, 372 triangles); the Simple snare is Dave's mesh cut to 5,000 (tools/items/prepare_item_model.py); the River net, 4 m long, about 350 (R-FISH-RIVER-NET)
+const BIG := {"rock_pile": 900, "rough_bed": 1300, "log_wall": 1500, "saw_mill": 1500, "water_wheel": 800, "woodworking_table": 600, "foundation": 600, "clay_hearth": 600, "oven": 450, "thatch_floor": 300, "thatch_doorway": 400, "log_seat": 400, "wool_rug": 950, "hide_rug": 520, "straw_bed": 400, "feather_bed": 500, "canopy_bed": 1150, "chandelier": 600, "flower_pot": 720, "mortar_pestle": 400, "snare_trap": 5000, "river_net_set": 400, "quality_fish_trap_rope": 400}   # the comfort furniture (Kathleen, 2026-10-31); the Mortar and pestle station draws the loose item's bowl and pestle (MP-5, 372 triangles); the Simple snare is Dave's mesh cut to 5,000 (tools/items/prepare_item_model.py); the River net, 4 m long, about 350 (R-FISH-RIVER-NET); the Quality fish trap with its rope and float, about 340 (R-FISH-TRAP-ROPE)
 # Buildables B1a (Kathleen, 10 Nov 2026): each new piece gets the cap of the piece it matches. The log foundation the stone foundation's (600); the thatch
 # window the thatch doorway's (400); the log doorway and window are log courses split either side of a gap, so nearly
 # twice a log wall's logs (log_wall itself 1500), 800; the stone and brick doorways and windows are masonry_wall with jamb blocks or a brick arch,
@@ -23,7 +23,7 @@ const B1A := {"log_foundation": 600, "thatch_window": 400, "log_doorway": 800, "
 const FENCES := ["thatch_fence", "thatch_gate", "thatch_gate_open", "wood_fence", "wood_gate", "wood_gate_open", "log_fence", "log_gate", "log_gate_open",
 	"stone_fence", "stone_gate", "stone_gate_open", "brick_fence", "brick_gate", "brick_gate_open", "iron_fence", "iron_gate", "iron_gate_open",
 	"engineered_fence", "engineered_gate", "engineered_gate_open", "fortified_fence"]   # GOALS-REPAIR A-40: the brick fence and gate builders
-const B1B_B6 := {"log_stairs": 350,
+const B1B_B6 := {"log_stairs": 520,
 	"log_palisade": 900, "log_palisade_gate": 900, "log_palisade_gate_open": 900,
 	"wooden_barrel": 500, "stone_well": 550, "primitive_well": 700, "advanced_well": 700, "iron_deep_well_pump": 500, "stone_torch_pillar": 450, "wooden_lamp_post": 450, "iron_lamp_post": 450,
 	"stone_lamp_post": 450}
@@ -41,6 +41,16 @@ const DOOR_FRAMES := {"thatch_double_doorway": 400, "thatch_arched_doorway": 700
 	"brick_double_doorway": 500, "brick_arched_doorway": 700, "brick_double_arched_doorway": 700,
 	"engineered_arched_doorway": 500, "engineered_double_arched_doorway": 550,
 	"fortified_arched_doorway": 800, "fortified_double_arched_doorway": 850}
+# Wall 2x2 and Wall 2x1 (Dave 13 Dec 2026, newWallPlan.md): the built look is the tier wall's look cut to 2 m or 1 m, so the log ones get log_wall's cap
+# (1500; Lane B measured 396). The model files draw fewer (196 and 122 triangles, tools/cut_wall_models.py).
+const WALL_FILLERS := {"log_wall_2x2": 1500, "log_wall_2x1": 1500}
+# Walls, doorways and windows, Pillar 4 m and Stairs at 4.0 m (newWallPlan.md PR 2, 14 Dec 2026): a wall look with "tall" adds the one box of the band from
+# 2.4 to 4.0 m (12 triangles) to its old cap; a stair has 16 steps of 0.25 m (a tread and a riser each, 24 triangles a step) where it had 10, so 420; the log
+# stairs' steps are a log and a split face each, with two log stringers, so 520.
+const TALL_BAND_TRIANGLES := 12
+const STAIRS_4M := {"stairs": 420, "stone_stairs": 420, "brick_stairs": 420, "engineered_stairs": 420, "fortified_stairs": 420}
+# Window 2x2 (newWallPlan.md PR 2): the tier window's look squeezed to 2 m, the same triangles, so the cap of the tier window (B1A; Lane B measured 360, 528 and 348).
+const WINDOWS_2X2 := {"thatch_window_2x2": 400, "log_window_2x2": 800, "stone_window_2x2": 450, "brick_window_2x2": 450}
 const DOOR_SINGLE := 800
 const DOOR_DOUBLE := 1600
 
@@ -72,7 +82,8 @@ func _cap(look: String) -> int:
 	if ("_door" in look) and not ("doorway" in look):      # a door (shut or open): one leaf, or two for a double
 		return DOOR_DOUBLE if "double" in look else DOOR_SINGLE
 
-	return int(BIG.get(look, B1A.get(look, B1B_B6.get(look, FORTIFIED.get(look, DOOR_FRAMES.get(look, NEAR_TRIANGLES))))))
+	var base: int = int(BIG.get(look, B1A.get(look, B1B_B6.get(look, FORTIFIED.get(look, DOOR_FRAMES.get(look, WALL_FILLERS.get(look, STAIRS_4M.get(look, WINDOWS_2X2.get(look, NEAR_TRIANGLES)))))))))
+	return base + (TALL_BAND_TRIANGLES if (LookTable.LOOKS[look] as Dictionary).has("tall") else 0)
 
 
 func _init() -> void:
