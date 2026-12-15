@@ -296,16 +296,32 @@ def write_glb(src_j, src_bin, P, N, U, T, out_path, name):
     return len(T)
 
 
-def render_check(path, out):
-    """Front, back, 3/4 from above and top: an orthographic textured picture (numpy z-buffer), to look at the cut."""
+def _prims(path):
+    """Every primitive of a one-mesh GLB as (positions, normals, uvs, triangles, base colour texture array)."""
     import io
+    from PIL import Image
+    j, binb = read_glb(path)
+    out = []
+    for p in j["meshes"][0]["primitives"]:
+        get = lambda k: accessor(j, binb, p["attributes"][k]).astype(np.float64)
+        mat = j["materials"][p.get("material", 0)]
+        src = j["textures"][mat["pbrMetallicRoughness"]["baseColorTexture"]["index"]]["source"]
+        bv = j["bufferViews"][j["images"][src]["bufferView"]]
+        tex = np.asarray(Image.open(io.BytesIO(binb[bv.get("byteOffset", 0):][:bv["byteLength"]])).convert("RGB"), np.float32) / 255
+        out.append((get("POSITION"), get("NORMAL"), get("TEXCOORD_0"), accessor(j, binb, p["indices"]).astype(np.int64).reshape(-1, 3), tex))
+    return out
+
+
+def render_check(path, out):
+    """Front, back, 3/4 from above and top: an orthographic textured picture (numpy z-buffer), to look at the cut. Every primitive is drawn with its own texture."""
     from PIL import Image, ImageDraw
-    j, binb, pos, nrm, uv, tris = load(path)
-    mat = j["materials"][j["meshes"][0]["primitives"][0].get("material", 0)]
-    src = j["textures"][mat["pbrMetallicRoughness"]["baseColorTexture"]["index"]]["source"]
-    bv = j["bufferViews"][j["images"][src]["bufferView"]]
-    tex = np.asarray(Image.open(io.BytesIO(binb[bv.get("byteOffset", 0):][:bv["byteLength"]])).convert("RGB"), np.float32) / 255
-    th, tw = tex.shape[:2]
+    prims = _prims(path)
+    pos = np.vstack([q[0] for q in prims])
+    nrm = np.vstack([q[1] for q in prims])
+    uv = np.vstack([q[2] for q in prims])
+    base = np.cumsum([0] + [len(q[0]) for q in prims])
+    tris = np.vstack([q[3] + base[i] for i, q in enumerate(prims)])
+    tid = np.concatenate([np.full(len(q[3]), i) for i, q in enumerate(prims)])
     L = np.array([0.4, 0.6, 0.7]) / np.linalg.norm([0.4, 0.6, 0.7])
 
     def rot(yaw, pitch):
@@ -318,7 +334,9 @@ def render_check(path, out):
         lo, hi = S[:, :2].min(0) - 0.08, S[:, :2].max(0) + 0.08
         W, H = int((hi[0] - lo[0]) * ppm), int((hi[1] - lo[1]) * ppm)
         col, zb = np.full((H, W, 3), 0.85, np.float32), np.full((H, W), -1e9)
-        for f in tris:
+        for fi, f in enumerate(tris):
+            tex = prims[tid[fi]][4]
+            th, tw = tex.shape[:2]
             sx, sy = (S[f, 0] - lo[0]) * ppm, (hi[1] - S[f, 1]) * ppm
             x0, x1 = max(0, int(sx.min())), min(W - 1, int(np.ceil(sx.max())))
             y0, y1 = max(0, int(sy.min())), min(H - 1, int(np.ceil(sy.max())))
