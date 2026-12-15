@@ -304,7 +304,7 @@ func _may_take(at: Vector3, def: Dictionary) -> bool:
 	for id in host.animals:
 		var other: Dictionary = host.animals[id]
 
-		if other.has("cave_path") and (other["den"] as Vector3).distance_to(at) <= den_m:
+		if other.has("lair") and other.has("cave_path") and (other["den"] as Vector3).distance_to(at) <= den_m:   # a goblin den's pile; a bear's or fox's cave (R-ANIMAL-CAVES) has none
 			return false
 
 	return true
@@ -675,6 +675,15 @@ func _step_cave(a: Dictionary, def: Dictionary, dt: float) -> void:
 	var state: int = int(a["state"])
 	host.big_game.cool_down(a, dt)
 
+	# A bear or fox in its cave (R-ANIMAL-CAVES): fire keeps it off a player, as outside (R-ANIMAL-FIRE: no den exception). A player in a
+	# fire's or torch's light is left alone; a warning or lunge at them stops.
+	if not def.has("den_life") and not near.is_empty() and host._fire_guard(near["pos"]) != Vector3.INF:
+		near = {}
+
+		if state == host.WARN or state == host.big_game.CHARGE:
+			_calm(a, def)
+			return
+
 	# The warning, the lunge and the rest after it: big game's states, moved along the path.
 	if state == host.WARN:
 		a["timer"] = float(a["timer"]) - dt
@@ -747,11 +756,12 @@ func _step_cave(a: Dictionary, def: Dictionary, dt: float) -> void:
 		return
 
 	# Threatened: inside its threat range (the den's, at the den end), it warns, then lunges.
+	# A den animal's young never fights: it goes deeper (Dave 26 Nov 2026: "if its a baby it should run"). A den animal without a "den" row (the fox) uses its own threat range there.
 	if not near.is_empty():
 		var at_den: bool = float(a["cave_at"]) >= length - float(def.get("den", {}).get("den_m", 12.0))
-		var threat_m: float = float(def.get("den", {}).get("threat_m", 8.0)) if at_den else float(defend.get("threat_m", 3.0))
+		var threat_m: float = float(def.get("den", {}).get("threat_m", defend.get("threat_m", 8.0))) if at_den else float(defend.get("threat_m", 3.0))
 
-		if float(near["d"]) <= threat_m and host.big_game.warn(a, near["pos"], float(defend.get("threat_warn_s", 0.5))):
+		if not a.has("mother") and not defend.is_empty() and float(near["d"]) <= threat_m and host.big_game.warn(a, near["pos"], float(defend.get("threat_warn_s", 0.5))):
 			return
 
 		# Too close: it goes deeper, toward the den (cornered there, the den threat range above takes over).
@@ -761,7 +771,7 @@ func _step_cave(a: Dictionary, def: Dictionary, dt: float) -> void:
 			return
 
 		# Near enough to worry about: it stays where it is and watches, rather than walk out toward the player at night.
-		if float(near["d"]) <= host._spook_m(a, def) * 1.5 and not host.resting(def):
+		if float(near["d"]) <= host._spook_m(a, def) * 1.5 and not host.dens_now(a, def):
 			a["state"] = host.ALERT
 			a["heading"] = atan2(near["pos"].z - a["pos"].z, near["pos"].x - a["pos"].x)
 			return
@@ -776,8 +786,8 @@ func _step_cave(a: Dictionary, def: Dictionary, dt: float) -> void:
 
 		return
 
-	if host.resting(def):
-		# By day: to its sleeping spot in the den, then it lies there.
+	if host.dens_now(a, def):
+		# By day (a den animal: while it beds down): to its sleeping spot in the den, then it lies there.
 		if _walk(a, float(a.get("cave_rest", length)), float(def.get("walk_mps", 1.2)), dt):
 			a["state"] = host.GRAZE
 		else:

@@ -27,6 +27,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUNT-STICK-LIVE": ["test_stick_trap_live"],
     "R-ANIMAL-TAME-FEEDING": ["test_taming"],
     "R-ANIMAL-CAGES": ["test_cages"],
+    "R-ANIMAL-CAVES": ["test_cave_animal_dens"],
     "R-ANIMAL-COOP-TIERS": ["test_chicken_coop", "test_cages"],
     "R-ANIMAL-COOP-BREEDING": ["test_coop_breeding"],
     "R-ANIMAL-RABBIT-BREEDING": ["test_rabbit_breeding"],

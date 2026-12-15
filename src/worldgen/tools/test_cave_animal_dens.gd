@@ -1,7 +1,8 @@
 extends SceneTree
 
 # Animal dens in caves (Dave 19 Nov 2026: natural caves become dens; bears, wolves and foxes may den in them, provisional CD-1..CD-3 in
-# docs/design/CAVE_DENS_AND_MINES.md): which caves hold which animal, the den signs the client draws, and where the server makes the animal.
+# docs/design/CAVE_DENS_AND_MINES.md): which caves hold which animal, the den signs the client draws, where the server makes the animal, and
+# how a den animal walks in and out of its cave (Dave 15 Dec 2026).
 # Plain data, no world.
 #   godot --headless --path . --script res://src/worldgen/tools/test_cave_animal_dens.gd
 
@@ -73,6 +74,9 @@ func _init() -> void:
 	for n in range(0, data.cave_bones.size(), 5):
 		kinds[int(data.cave_bones[n + 3])] = Vector3(data.cave_bones[n], data.cave_bones[n + 1], data.cave_bones[n + 2])
 
+	var walks: Array = data.animal_den_paths.get("wolf", [])
+	var walk: PackedVector3Array = walks[0] if walks.size() == 1 else PackedVector3Array()
+	check(walk.size() == 4 and Vector2(walk[0].x, walk[0].z).is_equal_approx(mouths[0]) and walk[1].is_equal_approx(Vector3(0.0, 10.0, 0.0)) and walk[3].is_equal_approx(Vector3(8.0, 11.0, 10.0)), "the den's walk runs from the doorstep in along the cave floor to the den (%s)" % str(walk))
 	check(kinds.has(4) and kinds.has(5) and kinds.has(0), "droppings, bedding and old bones at a wolf den (%s)" % str(kinds.keys()))
 
 	if kinds.has(4):
@@ -117,6 +121,78 @@ func _init() -> void:
 	var id: int = a.spawn("bear", 200.0, 0.0)
 	check(id != 0 and a.animals[id].get("den", Vector3.INF) == Vector3(200.0, 10.0, 0.0), "a bear made at the mouth has its den there")
 	check(a.cave_den_spot("bear", a.species_def("bear"), Vector3(0.0, 10.0, 0.0), [Vector3(0.0, 10.0, 0.0)]).x == INF, "a den with its bear in it is taken")
+
+	# Animals go inside caves (Dave 15 Dec 2026): a bear made at its den while it beds down (midday) is made asleep in the den; when it is up
+	# it walks out along the cave floor to the doorstep; when it beds down again it walks home and in. It walks: never a jump.
+	var hour: Array = [12.0]
+	var den_walk: PackedVector3Array = PackedVector3Array([Vector3(300.0, 10.0, 0.0), Vector3(306.0, 9.5, 0.0), Vector3(314.0, 9.0, 0.0), Vector3(314.0, 9.0, 10.0)])
+	a.hour_now = func(): return hour[0]
+	a.cave_den_path = func(_x, _z, sp): return den_walk if sp == "bear" else PackedVector3Array()
+	var bid: int = a.spawn("bear", 300.0, 0.0)
+	a._give_den_path(bid, a.species_def("bear"))
+	var bear: Dictionary = a.animals.get(bid, {})
+	check(bool(bear.get("in_cave", false)) and (bear["pos"] as Vector3).distance_to(Vector3(314.0, 9.0, 10.0)) <= 3.1, "a bear made at midday lies in its den (%s)" % str(bear.get("pos")))
+	hour[0] = 9.0
+	var last: Vector3 = bear.get("pos", Vector3.ZERO)
+	var jump: float = 0.0
+
+	for _n in 200:
+		if bear.is_empty():
+			break
+
+		a._step(bear, 0.25, INF, Vector3.INF, INF, Vector3.INF)
+		jump = maxf(jump, (bear["pos"] as Vector3).distance_to(last))
+		last = bear["pos"]
+
+		if not bool(bear.get("in_cave", false)):
+			break
+
+	check(not bool(bear.get("in_cave", true)) and Vector2(last.x, last.z).distance_to(Vector2(300.0, 0.0)) < 0.5, "in the morning it walks out to the doorstep (%s)" % str(last))
+	check(jump <= 1.3 * 0.25 + 0.01, "it walks, no jump (%.2f m in a step)" % jump)
+
+	if not bear.is_empty():
+		hour[0] = 12.0
+		bear["pos"] = Vector3(320.0, 10.0, -20.0)
+		bear["state"] = a.GRAZE
+		bear["timer"] = 0.0
+
+		for _n in 400:
+			a._step(bear, 0.25, INF, Vector3.INF, INF, Vector3.INF)
+
+			if bool(bear.get("in_cave", false)):
+				break
+
+		check(bool(bear.get("in_cave", false)) and Vector2(bear["pos"].x, bear["pos"].z).distance_to(Vector2(300.0, 0.0)) <= 1.5, "at midday it walks home to the doorstep and goes in (%s)" % str(bear["pos"]))
+
+		# Fire keeps it off a player in the cave too (R-ANIMAL-FIRE): a torch bearer beside it is left alone; without the light it warns.
+		var hurts: Array = [0]
+		a.big_game.player_info = func(): return [{"peer": 1, "pos": (bear["pos"] as Vector3) + Vector3(1.0, 0.0, 0.0)}]
+		a.big_game.hurt_player = func(_peer, _amount, _lethal, _cause, _from):
+			hurts[0] += 1
+			return "hurt"
+		a._fire_cache = [[Vector3(310.0, 10.0, 0.0), 50.0]]
+		var warned: bool = false
+
+		for _n in 40:
+			a._step(bear, 0.25, INF, Vector3.INF, INF, Vector3.INF)
+			warned = warned or int(bear["state"]) == a.WARN or int(bear["state"]) == a.big_game.CHARGE
+
+		check(not warned and hurts[0] == 0, "a player in a torch's light in its cave is left alone")
+		a._fire_cache = []
+
+		for _n in 40:
+			a._step(bear, 0.25, INF, Vector3.INF, INF, Vector3.INF)
+			warned = warned or int(bear["state"]) == a.WARN or int(bear["state"]) == a.big_game.CHARGE
+
+		check(warned, "without the light, a player beside it in its den is warned")
+		a.big_game.player_info = func(): return []
+
+	# A fox that has been in its cave (no den key) does not upset the goblins' check for a den pile near a thing they would take.
+	var fx: int = a.spawn("fox", 400.0, 0.0)
+
+	if fx != 0:
+		a.animals[fx]["cave_path"] = den_walk
+		check(a.goblins._may_take(Vector3(400.0, 10.0, 0.0), a.species_def("goblin")), "a fox's cave is not a goblin den pile")
 
 	# A wolf pack's 2 km cell takes a wolf cave inside it as its den.
 	a.cave_den_mouths = func(_x, _z, sp): return PackedVector2Array([Vector2(2500.0, 300.0)]) if sp == "wolf" else PackedVector2Array()

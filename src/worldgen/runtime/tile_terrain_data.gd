@@ -108,6 +108,7 @@ var goblin_den_mouths: PackedVector2Array = PackedVector2Array()   # world x, z 
 var mines: Array = []                  # the tile's abandoned mines (MineSites.plan), in the baked caves' form; carved, scattered and dressed with them
 var camp_caves: Array = []             # the goblin camps' own caves on this tile (CampCaves.plan, goblin_tribes.json camp "dig"), in the same form
 var animal_den_mouths: Dictionary = {}   # species ("bear", "wolf", "fox") -> PackedVector2Array of the world x, z of each cave mouth it dens in (animal_den_species); server_animals cave_den_mouths
+var animal_den_paths: Dictionary = {}    # species -> Array parallel to animal_den_mouths: PackedVector3Array from the doorstep (ground outside; y is the mouth floor, the server sets the ground) along the cave floor to the den node; empty when the den is not joined (Dave 15 Dec 2026: animals go inside caves)
 var cave_dens: PackedVector3Array = PackedVector3Array()   # every cave den: its node's floor point (world m), for den sounds (Sound thread #211)
 # Cave dressing (Dave 4 Nov 2026; bake: tile_sites._dress_cave; drawn by Kathreen's client view). Flat lists:
 var cave_bones: PackedFloat32Array = PackedFloat32Array()        # 5 floats each: x, y, z, kind (0 animal, 1 human, 2 goblin litter, 3 goblin fire, 4 den droppings, 5 den bedding, 6 mine timber set, 7 mine post, 8 fallen set), yaw
@@ -1228,8 +1229,20 @@ func _add_animal_den(cave: Dictionary, mouth_node: int) -> void:
 			break
 
 	var listed: PackedVector2Array = animal_den_mouths.get(sp, PackedVector2Array())
-	listed.append(den_doorstep(Vector2(float(mouth[0]), float(mouth[2])), Vector2(float(inner[0]), float(inner[2]))))
+	var door: Vector2 = den_doorstep(Vector2(float(mouth[0]), float(mouth[2])), Vector2(float(inner[0]), float(inner[2])))
+	listed.append(door)
 	animal_den_mouths[sp] = listed   # a packed array is copied on read, so it goes back in
+	var den: int = animal_den_node(cave)
+	var floor_path: PackedVector3Array = cave_floor_path(cave, mouth_node, den) if den >= 0 else PackedVector3Array()
+	var walk: PackedVector3Array = PackedVector3Array()
+
+	if floor_path.size() >= 2:
+		walk.append(Vector3(door.x, floor_path[0].y, door.y))
+		walk.append_array(floor_path)
+
+	var paths: Array = animal_den_paths.get(sp, [])
+	paths.append(walk)
+	animal_den_paths[sp] = paths
 
 	var a: Vector3 = Vector3(float(mouth[0]), float(mouth[1]) - 0.5 * float(mouth[4]), float(mouth[2]))
 	var b: Vector3 = Vector3(float(inner[0]), float(inner[1]) - 0.5 * float(inner[4]), float(inner[2]))
@@ -1243,8 +1256,6 @@ func _add_animal_den(cave: Dictionary, mouth_node: int) -> void:
 	if sp != "fox":
 		var bones_at: Vector3 = a.lerp(b, 0.8) - side
 		cave_bones.append_array(PackedFloat32Array([bones_at.x, bones_at.y, bones_at.z, 0.0, yaw + 2.1]))
-
-	var den: int = animal_den_node(cave)
 
 	if den >= 0:
 		var dn: Array = nodes[den]
@@ -1314,6 +1325,7 @@ func _load_caves(list: Array) -> void:
 	goblin_den_mouths = PackedVector2Array()
 	goblin_den_paths = []
 	animal_den_mouths = {}
+	animal_den_paths = {}
 	cave_bones = PackedFloat32Array()
 	cave_formations = PackedFloat32Array()
 	cave_scatter = PackedFloat32Array()

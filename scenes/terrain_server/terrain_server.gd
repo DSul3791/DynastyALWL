@@ -917,6 +917,20 @@ func _ready() -> void:
 
 		var den_tile = generator.get_tile(generator.tile_of(x, z))
 		return PackedVector2Array() if den_tile.placeholder else den_tile.animal_den_mouths.get(sp, PackedVector2Array())
+	animals.cave_den_path = func(x, z, sp):   # the walk from a den's doorstep (x, z) into its cave to the den (tile animal_den_paths); empty when none (Dave 15 Dec 2026: animals go inside caves)
+		var den_path_tile = generator.get_tile(generator.tile_of(x, z))
+
+		if den_path_tile.placeholder:
+			return PackedVector3Array()
+
+		var doors: PackedVector2Array = den_path_tile.animal_den_mouths.get(sp, PackedVector2Array())
+		var walks: Array = den_path_tile.animal_den_paths.get(sp, [])
+
+		for k in mini(doors.size(), walks.size()):
+			if doors[k].distance_to(Vector2(x, z)) <= 1.0:
+				return walks[k]
+
+		return PackedVector3Array()
 	animals.lair_path = func(x, z):   # the cave floor path from a goblin den's mouth (x, z) to the den (tile goblin_den_paths); empty when none is known
 		var path_tile = generator.get_tile(generator.tile_of(x, z))
 
