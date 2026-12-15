@@ -230,7 +230,7 @@ func _init() -> void:
 	var log_wall: Node3D = Node3D.new()
 	ModelFiles.dress_as(log_wall, ModelFiles.data()["placed"]["log_wall"], fake)
 	var plate: MeshInstance3D = log_wall.get_node_or_null(ModelFiles.MODEL_NODE + "/Backing") as MeshInstance3D
-	check(plate != null and plate.mesh != null and absf(plate.mesh.get_aabb().size.x - 2.0) < 0.001 and absf(plate.mesh.get_aabb().size.y * (log_wall.get_node(ModelFiles.MODEL_NODE) as Node3D).scale.y - 4.0) < 0.001 and plate.mesh.get_aabb().size.z < 0.05, "the log wall has its 2 m by 4 m plate down its middle (the 2.4 m file scaled to 4 m)")
+	check(plate != null and plate.mesh != null and absf(plate.mesh.get_aabb().size.x - 2.0) < 0.001 and absf(plate.mesh.get_aabb().size.y * (log_wall.get_node(ModelFiles.MODEL_NODE) as Node3D).scale.y - 4.0) < 0.05 and plate.mesh.get_aabb().size.z < 0.05, "the log wall has its 2 m by 4 m plate down its middle (the 2.4 m plate scaled with the 2.42 m file to its 4.0 m top: 3.97 m)")
 	log_wall.free()
 
 	# A campfire: only its stone ring goes, the flames and light stay, the model at the fire's size; a lit fixture moves by the row's shift.
