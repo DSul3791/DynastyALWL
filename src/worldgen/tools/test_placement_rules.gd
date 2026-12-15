@@ -329,7 +329,7 @@ func _init() -> void:
 
 		return n
 	items.action(2, Net.ACT_ADMIN_GIVE, saw_kit, 0, 4, Vector3.ZERO)
-	items.action(2, Net.ACT_ADMIN_GIVE, items.table.number_of("foundation_section_kit"), 0, 2, Vector3.ZERO)
+	items.action(2, Net.ACT_ADMIN_GIVE, items.table.number_of("foundation_section_kit"), 0, 1, Vector3.ZERO)   # one: a spare kit filled the last pack slot and the stick below fell to the ground (Lane B b0f81e72)
 	items.place_item(2, items.table.number_of("foundation_section_kit"), Vector3(900.0, 10.6, 902.0), 6)   # a plain foundation, for the wheel-share check below
 	items.report_position(2, Vector3(900.0, 10.0, 910.0))
 	flows[0] = false
