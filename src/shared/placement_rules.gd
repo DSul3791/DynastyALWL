@@ -2255,7 +2255,7 @@ static func blocked(cfg: Dictionary, kit_id: String, spot: Vector3, rows: Array,
 
 # True when the kit's spot is over standing water: `depth` is Callable(x, z) -> water depth in metres (0 or NAN where dry). The middle
 # and the corners of the footprint (turned by `yaw` in radians; a ring of 0.8 m for a campfire) are checked. A fire, a station or
-# furniture is refused in water; a building piece or foundation is not (R-BUILD-IN-WATER: posts, piers and a sawmill's raised foundation).
+# furniture is refused in water; a building piece or foundation is not (R-BUILD-IN-WATER: posts, piers and a sawmill's own foundation).
 static func over_water(cfg: Dictionary, kit_id: String, spot: Vector3, yaw: float, depth: Callable) -> bool:
 	var def: Dictionary = structure_of_kit(cfg, kit_id)
 	var offsets: Array = [Vector2.ZERO]
@@ -2312,9 +2312,21 @@ static func wet_ground(cfg: Dictionary, kit_id: String, ground: float) -> bool:
 	return ground < WET_GROUND_M and not def.has("min_water_m") and not building_piece(def)   # a foundation or post at the shore stands in the water (R-BUILD-IN-WATER)
 
 
-# True for a building piece or foundation (structures.json "piece" or "foundation"): it may stand in water (R-BUILD-IN-WATER).
+# True for a building piece or foundation (structures.json "piece" or "foundation"), or a station on its own foundation (needs_base_lift_m, the
+# sawmill): it may stand in water (R-BUILD-IN-WATER).
 static func building_piece(def: Dictionary) -> bool:
-	return bool(def.get("piece", false)) or bool(def.get("foundation", false))
+	return bool(def.get("piece", false)) or bool(def.get("foundation", false)) or def.has("needs_base_lift_m")
+
+
+# The floor height of a station that brings its own foundation (structures.json needs_base_lift_m, the sawmill: R-BUILD-SAWMILL-BASE): that far over
+# the highest ground under its middle and corners, so the base reaches the ground everywhere. NAN where no ground is known. Server and ghost.
+static func own_base_y(cfg: Dictionary, kit_id: String, spot: Vector3, yaw: float, height: Callable) -> float:
+	var high: float = -INF
+
+	for h in ground_samples(cfg, kit_id, spot, yaw, height):
+		high = maxf(high, h)
+
+	return NAN if is_inf(high) else high + float(structure_of_kit(cfg, kit_id).get("needs_base_lift_m", 0.0))
 
 
 static func reason_text(state: String, opening: String = "") -> String:   # opening: given for a door's refusal ("nodoorway", "mismatch", "taken"): the doorway's shape, doorway_fit's "opening"

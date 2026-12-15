@@ -2627,6 +2627,12 @@ func _update_blueprint() -> void:
 			if not is_nan(middle):
 				_blueprint.global_position.y = PlacementRules.seated_ground(_placement, kit, _blueprint_at, deg_to_rad(float(_blueprint_yaw)), probe, middle)
 
+		if blueprint_state == "" and PlacementRules.structure_of_kit(_placement, kit).has("needs_base_lift_m"):   # shown on its own foundation, as the server sets it
+			var base_y: float = PlacementRules.own_base_y(_placement, kit, _blueprint_at, deg_to_rad(float(_blueprint_yaw)), probe)
+
+			if not is_nan(base_y):
+				_blueprint.global_position.y = base_y
+
 	if blueprint_state == "":
 		var lifted: float = float(lift_steps) * PlacementRules.LIFT_STEP_M if (not on_base and bool(PlacementRules.structure_of_kit(_placement, kit).get("foundation", false))) else 0.0
 		var terrain: float = _terrain_y(_blueprint_at.x, _blueprint_at.z, _blueprint_at.y, 14.0)   # 14 m reaches down past a stack of four foundations

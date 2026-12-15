@@ -8513,34 +8513,20 @@ func _place_fire_site(peer: int, spot: Vector3, row: Dictionary) -> void:
 	_dirty = true
 
 
-# Placement rules of a station that stands on a tall foundation over running water (the sawmill, Dave 2026-10-22): it needs a foundation under it
-# lifted at least needs_base_lift_m off the ground, and the water at its wheel (structures.json needs_running_water, offsets from the middle,
-# turned with the piece) running along the wheel's span. Returns the spot on the foundation top, or a NAN y after telling the player why.
+# Placement rules of a station that brings its own foundation over running water (the sawmill, R-BUILD-SAWMILL-BASE, Dave 15 Dec 2026: "one
+# blueprint placement"): its floor stands needs_base_lift_m over the highest ground under it (PlacementRules.own_base_y), and the water at its wheel
+# (structures.json needs_running_water, offsets from the middle, turned with the piece) runs along the wheel's span. Returns the spot at its floor,
+# or a NAN y after telling the player why.
 func _station_site(peer: int, def: Dictionary, spot: Vector3, yaw_deg: int) -> Vector3:
-	var lift_need: float = float(def.get("needs_base_lift_m", 0.0))
+	if def.has("needs_base_lift_m"):
+		var kit_id: String = str(def.get("kit", ""))
+		var base_y: float = PlacementRules.own_base_y(_structures_cfg, kit_id, spot, deg_to_rad(float(yaw_deg)), func(x, z): return float(ground_height.call(x, z))) if ground_height.is_valid() else spot.y + float(def["needs_base_lift_m"])
 
-	if lift_need > 0.0:
-		var found: bool = false
-
-		for row in _foundation_rows():
-			var base: Dictionary = PlacementRules.structure_of_state(_structures_cfg, int(row["state"]))
-
-			if base.is_empty() or not bool(base.get("foundation", false)):
-				continue
-
-			if not PlacementRules.holds(base, row, spot):   # its footprint at its turn (a foundation may face any way)
-				continue
-
-			var under: float = float(ground_height.call(row["pos"].x, row["pos"].z)) if ground_height.is_valid() else row["pos"].y
-
-			if row["pos"].y - under >= lift_need - 0.02:
-				spot = Vector3(spot.x, row["pos"].y + float(base.get("top_m", 0.3)), spot.z)
-				found = true
-				break
-
-		if not found:
-			_say(peer, "It needs a tall foundation (lifted %.1f m or more)." % lift_need)
+		if is_nan(base_y):
+			_say(peer, "The ground there is not ready yet. Try again in a moment.")
 			return Vector3(spot.x, NAN, spot.z)
+
+		spot = Vector3(spot.x, base_y, spot.z)
 
 	if def.has("needs_running_water") and water_wheel.is_valid():
 		var wheel: Dictionary = _wheel_at(def, spot, yaw_deg)

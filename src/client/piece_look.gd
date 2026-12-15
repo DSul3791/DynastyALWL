@@ -823,7 +823,10 @@ static func rock_pile() -> Node3D:
 # A sawmill, 5 m by 3.4 m (the model's shed, Dave 11 Dec 2026): an open shed (six posts, a plank floor 0.25 m up, a roof) over a frame saw whose rails
 # run along x, and the water wheel beside the long side at z -2.45 with its axle running into the building (Dave: the wheel's face parallel to the
 # wall), over water running along x. "Wheel" turns, "Sash" saws up and down and "SawLog" slides through while the mill works (MillMotion, the
-# world row's "saw"). The model files draw over this (ModelFiles.dress, kind "mill"); the solids stay.
+# world row's "saw"). Its own stone foundation ("Base") runs 3 m down from the floor (Dave 15 Dec 2026). The model files draw over this (ModelFiles.dress,
+# kind "mill"); the solids and the Base stay.
+const SAW_MILL_BASE_M := 3.0   # its foundation's depth: needs_base_lift_m 0.5 + structures.json saw_mill max_rise_m 2.0, with 0.5 m to spare
+
 static func saw_mill() -> Node3D:
 	_materials()
 	var root: Node3D = Node3D.new()
@@ -831,6 +834,12 @@ static func saw_mill() -> Node3D:
 	iron.albedo_color = Color(0.46, 0.46, 0.48)
 	iron.metallic = 0.5
 	iron.roughness = 0.5
+
+	var base: Node3D = Node3D.new()   # its own stone foundation under the floor, 3 m deep: it reaches the ground on a bank (R-BUILD-SAWMILL-BASE)
+	base.name = "Base"
+	_box(base, Vector3(5.0, SAW_MILL_BASE_M, 3.36), Vector3(0.0, -SAW_MILL_BASE_M * 0.5, 0.0), _stone)
+	root.add_child(base)
+	_solid(root, Vector3(5.0, SAW_MILL_BASE_M, 3.36), Vector3(0.0, -SAW_MILL_BASE_M * 0.5, 0.0))
 
 	for x in [-2.4, 0.0, 2.4]:
 		for z in [-1.58, 1.58]:

@@ -312,7 +312,8 @@ func _init() -> void:
 		check(station_found, "a %s is placed" % str(station_kit[1]))
 
 	items.report_position(2, before_stations)
-	# The sawmill needs a foundation lifted 0.5 m or more under it and running water at its wheel.
+	# The sawmill brings its own foundation (R-BUILD-SAWMILL-BASE, Dave 15 Dec 2026): one blueprint on bare ground, its floor needs_base_lift_m over
+	# the highest ground under it, and running water at its wheel.
 	items.ground_height = func(_x, _z): return 10.0
 	var flows: Array = [true]
 	var watts: Array = [600.0]
@@ -328,14 +329,9 @@ func _init() -> void:
 
 		return n
 	items.action(2, Net.ACT_ADMIN_GIVE, saw_kit, 0, 4, Vector3.ZERO)
-	items.place_item(2, saw_kit, Vector3(900.0, 10.0, 902.0), 0)
-	check(int(saw_count.call()) == 0, "a sawmill is refused on bare ground (needs a tall foundation)")
 	items.action(2, Net.ACT_ADMIN_GIVE, items.table.number_of("foundation_section_kit"), 0, 2, Vector3.ZERO)
-	items.place_item(2, items.table.number_of("foundation_section_kit"), Vector3(900.0, 12.0, 902.0), 2)
-	items.place_item(2, saw_kit, Vector3(900.0, 10.0, 902.0), 0)
-	check(int(saw_count.call()) == 0, "a foundation lifted only 0.2 m is too low")
+	items.place_item(2, items.table.number_of("foundation_section_kit"), Vector3(900.0, 10.6, 902.0), 6)   # a plain foundation, for the wheel-share check below
 	items.report_position(2, Vector3(900.0, 10.0, 910.0))
-	items.place_item(2, items.table.number_of("foundation_section_kit"), Vector3(900.0, 10.6, 910.0), 6)
 	flows[0] = false
 	items.place_item(2, saw_kit, Vector3(900.0, 10.0, 910.0), 0)
 	check(int(saw_count.call()) == 0, "a sawmill without running water at its wheel is refused")
@@ -345,7 +341,17 @@ func _init() -> void:
 	check(int(saw_count.call()) == 0, "a wheel giving under 150 W stalls the saw: refused")
 	watts[0] = 600.0
 	items.place_item(2, saw_kit, Vector3(900.0, 10.0, 910.0), 0)
-	check(int(saw_count.call()) == 1, "a sawmill on a foundation lifted 0.6 m with a 600 W wheel is placed")
+	check(int(saw_count.call()) == 1, "a sawmill on bare ground with a 600 W wheel is placed as one blueprint")
+	var saw_y: float = NAN
+
+	for it in items._items.values():
+		if it.has("struct") and it["struct"]["kind"] == "saw_mill":
+			saw_y = float((it["pos"] as Vector3).y)
+
+	check(is_equal_approx(saw_y, 10.5), "its own foundation lifts its floor 0.5 m over the ground (%s)" % str(saw_y))
+	var hill := func(x: float, _z: float) -> float: return 10.0 + (x - 900.0) * 0.2
+	check(is_equal_approx(Rules.own_base_y(cfg, "saw_mill_kit", Vector3(900.0, 10.0, 910.0), 0.0, hill), 11.0), "on a slope it stands over the highest corner")
+	check(Rules.building_piece(Rules.structure_of_kit(cfg, "saw_mill_kit")), "its base may stand in water like a foundation")
 	# The wheel's power sets the saw's speed: 600 W of the full 1000 W makes a sawmill recipe take 1/0.6 as long; other stations are untouched.
 	items.report_position(2, Vector3(900.0, 10.0, 910.0))
 	check(absf(items._wheel_slow(2, {"station": "saw_mill", "station_level": 1}) - 1.0 / 0.6) < 0.01, "at 600 W a sawmill recipe takes 1/0.6 as long")
