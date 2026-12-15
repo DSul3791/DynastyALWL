@@ -2408,7 +2408,7 @@ func _say_why_not() -> void:
 	var why: String = str({
 		"close": "Something is in the way.",
 		"steep": "The ground is too steep there.",
-		"water": "You cannot build in water.",
+		"water": "That cannot stand in water.",
 		"nofire": "Lay a small fire first: the pot hangs over it.",
 		"notable": "Set it on a table.",
 		"far": "Too far to place that. Step closer.",

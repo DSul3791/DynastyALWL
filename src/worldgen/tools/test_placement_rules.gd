@@ -231,9 +231,10 @@ func _init() -> void:
 	check(Rules.blocked(cfg, "thatch_fence_kit", Vector3(401.0, 10.0, 411.0), fence, 90.0) == "", "a fence turning the corner at a section's end stands")
 	check(Rules.blocked(cfg, "thatch_doorway_kit", Vector3(400.0, 10.0, 400.0), [{"pos": Vector3(400.0, 10.0, 400.0), "state": 37, "yaw": 0.0}], 0.0) == "overlap", "a doorway over a wall is refused")
 	check(Rules.blocked(cfg, "thatch_wall_kit", Vector3(401.0, 10.0, 401.0), doorway, 90.0) == "", "a wall meets the doorway's end at a corner")
-	# Nothing is built in water (Dave 2026-10-22: floor sections lay on the pond): any corner wet blocks it, on the server too.
+	# A building piece may stand in water (R-BUILD-IN-WATER, Dave 15 Dec 2026); a fire, station or furniture may not, on the server too.
 	var pond: Callable = func(x: float, _z: float) -> float: return 1.0 if x > 300.0 else 0.0
-	check(Rules.over_water(cfg, "floor_section_kit", Vector3(301.0, 10.0, 0.0), 0.0, pond) and not Rules.over_water(cfg, "floor_section_kit", Vector3(298.0, 10.0, 0.0), 0.0, pond), "a floor with no wet corner is fine, one wet corner blocks it")
+	check(not Rules.over_water(cfg, "floor_section_kit", Vector3(301.0, 10.0, 0.0), 0.0, pond) and not Rules.over_water(cfg, "foundation_section_kit", Vector3(305.0, 10.0, 0.0), 0.0, pond), "a floor or foundation in a pond stands")
+	check(Rules.over_water(cfg, "chest_kit", Vector3(305.0, 10.0, 0.0), 0.0, pond) and not Rules.wet_ground(cfg, "foundation_section_kit", 0.5), "a chest in a pond is refused; a foundation on shore mud stands")
 	var puddle := func(_x, _z): return 0.06
 	check(Rules.over_water(cfg, "campfire_kit", Vector3(0.0, 10.0, 0.0), 0.0, puddle) and not Rules.over_water(cfg, "floor_section_kit", Vector3(0.0, 10.0, 0.0), 0.0, puddle), "a fire is blocked by 6 cm of water, a floor is not")
 	check(Rules.over_water(cfg, "campfire_kit", Vector3(300.5, 10.0, 0.0), 0.0, pond) and Rules.reason_text("water") != "", "a campfire ring in water is blocked, with a reason in words")
@@ -242,7 +243,7 @@ func _init() -> void:
 	var wet_before: int = items.world_item_count()
 	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("floor_section_kit"), 0, 1, Vector3.ZERO)
 	items.place_item(1, items.table.number_of("floor_section_kit"), Vector3(302.0, 10.0, 202.0), 0)
-	check(items.world_item_count() == wet_before, "the server refuses a floor section over water")
+	check(items.world_item_count() == wet_before + 1, "the server places a floor section in water (R-BUILD-IN-WATER)")
 	# Server: a foundation stands, then a wall near its edge sits on top of it at the anchor.
 	items.peer_connected_hello(2, "foundkey0002")
 	items.water_depth_at = func(_pos: Vector3) -> float: return 0.0
