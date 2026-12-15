@@ -197,3 +197,13 @@ dialog.contest form, dialog.mine form { text-align: right; margin-top: 18px; }
 dialog.mine ul { margin: 0; padding-left: 0; list-style: none; }
 dialog.mine li { margin: 0; padding: 8px 0; border-bottom: 1px solid var(--line); }
 dialog.mine li small { display: block; color: var(--muted); }
+
+/* Top bar (Dave 15 Dec 2026) on the account, password, form and history pages: crest + "Dynasty" left, login name right. */
+.topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+          min-height: 46px; padding: 6px 16px; background: rgba(251, 248, 241, 0.96); border-bottom: 1px solid var(--line);
+          box-shadow: 0 2px 8px rgba(29, 35, 41, 0.08); }
+.topbar .brand { display: flex; align-items: center; gap: 9px; text-decoration: none; color: var(--red);
+                 font: 700 1.05rem/1 "Cinzel", Georgia, serif; letter-spacing: 0.12em; }
+.topbar .brand img { display: block; width: 22px; height: 24px; }
+.topbar .who, .topbar .who:empty { position: static; display: block; background: none; border: 0; padding: 0; }
+.topbar + main { margin-top: 0; }

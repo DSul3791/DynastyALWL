@@ -46,7 +46,7 @@ fetch() {  # fetch <path inside deploy/testersite> <where to put it>
 fetch service/reports.py reports.py
 fetch service/compose.yaml compose.yaml
 mkdir -p pages
-for f in index.html bug.html idea.html history.html history.json login.html password.html account.html css/dynasty.css js/tester.js js/contest.js js/account.js art/main.jpg art/main_tall.jpg; do fetch "site/$f" "pages/$f"; done
+for f in index.html bug.html idea.html history.html history.json login.html password.html account.html css/dynasty.css js/tester.js js/contest.js js/account.js art/main.jpg art/main_tall.jpg art/crest.png; do fetch "site/$f" "pages/$f"; done
 # The Game Wiki (tools/make_wiki.py): its page list names every file in site/wiki/.
 rm -rf pages/wiki
 fetch site/wiki/files.txt pages/wiki/files.txt
