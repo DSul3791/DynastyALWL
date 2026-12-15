@@ -2254,10 +2254,14 @@ static func blocked(cfg: Dictionary, kit_id: String, spot: Vector3, rows: Array,
 
 
 # True when the kit's spot is over standing water: `depth` is Callable(x, z) -> water depth in metres (0 or NAN where dry). The middle
-# and the corners of the footprint (turned by `yaw` in radians; a ring of 0.8 m for a campfire) are checked. Nothing is built in water.
+# and the corners of the footprint (turned by `yaw` in radians; a ring of 0.8 m for a campfire) are checked. A fire, a station or
+# furniture is refused in water; a building piece or foundation is not (R-BUILD-IN-WATER: posts, piers and a sawmill's raised foundation).
 static func over_water(cfg: Dictionary, kit_id: String, spot: Vector3, yaw: float, depth: Callable) -> bool:
 	var def: Dictionary = structure_of_kit(cfg, kit_id)
 	var offsets: Array = [Vector2.ZERO]
+
+	if building_piece(def):
+		return false   # Dave 15 Dec 2026: "thats not a real rule. get rid of that."
 
 	if def.has("min_water_m"):
 		return false   # it is set down in the water on purpose (a fish trap): water_short says when there is too little
@@ -2304,7 +2308,13 @@ const WET_GROUND_M := 1.0   # ground lower than this (shore mud, at the sea) tak
 # True when `ground` is too low and wet for `kit_id` (WET_GROUND_M). A piece set in water on purpose (min_water_m: a fish trap) is never
 # refused for it: it only needs its water (water_short) (Dave 2 Dec 2026: "all it needs is to be in water. it can be deep or shallow water").
 static func wet_ground(cfg: Dictionary, kit_id: String, ground: float) -> bool:
-	return ground < WET_GROUND_M and not structure_of_kit(cfg, kit_id).has("min_water_m")
+	var def: Dictionary = structure_of_kit(cfg, kit_id)
+	return ground < WET_GROUND_M and not def.has("min_water_m") and not building_piece(def)   # a foundation or post at the shore stands in the water (R-BUILD-IN-WATER)
+
+
+# True for a building piece or foundation (structures.json "piece" or "foundation"): it may stand in water (R-BUILD-IN-WATER).
+static func building_piece(def: Dictionary) -> bool:
+	return bool(def.get("piece", false)) or bool(def.get("foundation", false))
 
 
 static func reason_text(state: String, opening: String = "") -> String:   # opening: given for a door's refusal ("nodoorway", "mismatch", "taken"): the doorway's shape, doorway_fit's "opening"
@@ -2332,7 +2342,7 @@ static func reason_text(state: String, opening: String = "") -> String:   # open
 		"float":
 			return "it is too far above or below the ground"
 		"water":
-			return "you cannot build in water"
+			return "that cannot stand in water"
 		"wet":
 			return "the ground is too wet here"
 		"shallow":
