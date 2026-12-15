@@ -233,7 +233,7 @@
 		},
 		"blacksmithy": {"category": "Workshops and stations", "number": 10, "name": "Improved smithy", "structure": "blacksmithy", "cost": [["stone", 32], ["clay", 10], ["log", 4], ["bronze_ingot", 6], ["bronze_nails", 20], ["bronze_hinges", 2]], "station": "", "hammer": 1, "known": true, "recipe": "blacksmithy_kit", "note_provisional": "PROVISIONAL (GOALS-REPAIR A-15): the Improved smithy is built with bronze fittings and a bronze anvil (6 Bronze ingots), no iron (master s2.7 item 5, s3.3), so iron is not needed before the station that first works it."},
 		"advanced_smithy": {"category": "Workshops and stations", "number": 301, "name": "Advanced smithy", "structure": "advanced_smithy", "cost": [["stone", 48], ["clay", 12], ["log", 6], ["iron_anvil_part", 1], ["nails", 30], ["hinges", 4]], "station": "", "hammer": 1, "known": true, "note_provisional": "PROVISIONAL (GOALS-REPAIR A-20): built with the Iron anvil forged at the Improved smithy (master s2.7 item 6, plan P3), with iron nails and hinges from the same smithy; no steel. Build costs of the seven stations are open (master s3.3)."},
-		"saw_mill": {"category": "Workshops and stations", "number": 11, "name": "Sawmill", "structure": "saw_mill", "cost": [["lumber", 40], ["nails", 100], ["water_wheel", 1], ["iron_ingot", 4]], "station": "", "hammer": 1, "known": true, "recipe": "saw_mill_kit"},
+		"saw_mill": {"category": "Workshops and stations", "number": 11, "name": "Sawmill", "structure": "saw_mill", "cost": [["lumber", 40], ["nails", 100], ["water_wheel", 1], ["iron_ingot", 4], ["stone", 24], ["clay", 3]], "station": "", "hammer": 1, "known": true, "recipe": "saw_mill_kit"},
 		"woodworking_table": {
 			"retired": true,
 			"category": "Workshops and stations",

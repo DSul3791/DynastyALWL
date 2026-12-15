@@ -2920,7 +2920,7 @@
 			"number": 240,
 			"retired": true,
 			"name": "Sawmill",
-			"description": "A saw frame on a tall foundation, driven by a water wheel in running water.",
+			"description": "A saw frame on its own stone foundation, driven by a water wheel in running water.",
 			"kind": "placeable",
 			"stack": 1,
 			"unstackable": true,

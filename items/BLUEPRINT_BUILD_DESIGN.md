@@ -13,7 +13,7 @@
 ## Wood chain (Dave 22:48, replaces "Fine wood = boards plus nails")
 - Sawmill: 1 log becomes 4 lumber. Woodworking table (first tier): 1 lumber becomes 1 fine board, nothing else, no nails.
 - Nails (1 iron ingot = 100 nails) go into things BUILT from wood: walls, doors, windows, shutters, roofs, tables, work benches. Most first-tier work benches are lumber + nails.
-- First-tier sawmill: lumber + nails + iron (saw blades); needs a TALL foundation with a water wheel on it; PLACEMENT RULE: it can only be placed with the wheel standing in running water (server checks the water flow at the wheel position, same water query as drowning/swimming; refused with "the wheel needs running water").
+- First-tier sawmill: lumber + nails + iron (saw blades); brings its own stone foundation (one blueprint, Dave 15 Dec 2026, R-BUILD-SAWMILL-BASE) with a water wheel on it; PLACEMENT RULE: it can only be placed with the wheel standing in running water (server checks the water flow at the wheel position, same water query as drowning/swimming; refused with "the wheel needs running water").
 - Nothing here is built yet; recipes for the existing wood pieces change only after Dave fixes the numbers.
 
 ## Dave's answers 22:27-22:55 (folded in 23:10)
