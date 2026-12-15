@@ -25,6 +25,7 @@ img/fishing.png
 img/food.png
 img/furniture-and-stations.png
 img/hunting-and-trapping.png
+img/items-a-z.png
 img/materials.png
 img/medicines.png
 img/resources-and-mining.png
@@ -32,6 +33,7 @@ img/riding-and-hauling.png
 img/storage.png
 img/tools.png
 index.html
+items-a-z.html
 map.html
 materials.html
 medicines.html

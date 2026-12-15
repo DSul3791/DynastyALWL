@@ -3,7 +3,7 @@
 # every topic in our game design"; "it should also have our bug fix history and implemented ideas history").
 # Source: docs/wiki/<topic>.md, one short note per topic in player words, and the game data for the tables (items, food, animals).
 # Every line of a note carries a tag: [now] in the live build, [next] in dev for the next build, [coming] decided but not built.
-# Table spec: "items kind=a,b match=x,y ids=p,q skip=z drop=exact_id piece=yes|no cols=kcal,durability" (kind AND match, or any of ids), or "species".
+# Table spec "howto": the A-Z item list (tools/wiki_howto.py). Table spec: "items kind=a,b match=x,y ids=p,q skip=z drop=exact_id piece=yes|no cols=kcal,durability" (kind AND match, or any of ids), or "species".
 # Undecided ideas stay out (Dave 6 Dec: show only what is decided). Table rows get their tag from the data (docs/wiki/live_items.json).
 # Output: deploy/testersite/site/wiki/ (index.html, <topic>.html, search.json, files.txt, img/<topic>.png icon sheets); wiki.css and
 # wiki.js there are written by hand. install.sh copies every file named in files.txt.
@@ -13,6 +13,7 @@
 # No link may leave the site (Dave 23 Nov 2026), and team words, file names and addresses are refused (see FORBIDDEN).
 import html
 import json
+import wiki_howto
 import re
 import sys
 from pathlib import Path
@@ -23,7 +24,7 @@ OUT = ROOT / "deploy" / "testersite" / "site" / "wiki"
 ICONS = ROOT / "assets" / "ui" / "item_icons"
 DATA = ROOT / "data"
 HISTORY = ROOT / "deploy" / "testersite" / "history"   # build numbers for --release
-CSS_V = "2026-12-06a"
+CSS_V = "2026-12-15a"
 CELL = 40          # icon size on the sheet, px
 SHEET_COLS = 16
 
@@ -254,6 +255,42 @@ def item_rows(data, spec, where):
 	return ["What it is"] + [heads[c] for c in cols], rows
 
 
+def howto_rows(data):
+	rows = wiki_howto.entries(lambda name: load_json(DATA / "items" / name), data.items)
+	for r in rows:
+		r["tag"] = "now" if r["key"] in data.live_items or r["key"] not in data.items else "next"   # plant yields are not in live_items
+		r["icon"] = icon_for(r["key"])
+	return rows
+
+
+def render_howto(title, rows, sheet_pos, key):
+	letters = sorted({r["name"][0].upper() for r in rows})
+	out = [f'      <h2 id="{slug(title)}">{e(title)}</h2>\n',
+		'      <nav class="toc az" aria-label="Letters">' + " ".join(f'<a href="#az-{c}">{c}</a>' for c in letters) + "</nav>\n"]
+	last = ""
+	for r in rows:
+		c = r["name"][0].upper()
+		if c != last:
+			if last:
+				out.append("      </dl>\n")
+			out.append(f'      <h3 id="az-{c}">{c}</h3>\n      <dl class="howto">\n')
+			last = c
+		pos = sheet_pos.get(r["key"]) if r.get("icon") else None
+		pic = (f'<span class="ic" style="background-image:url(/wiki/img/{key}.png);background-position:-{pos[0]}px -{pos[1]}px"></span>'
+			if pos else '<span class="ic none"></span>')
+		out.append(f'        <dt id="i-{e(r["key"])}">{pic}{e(r["name"])} {tag_html(r["tag"])}</dt>\n        <dd>')
+		if r["desc"]:
+			out.append(f'<p>{e(r["desc"])}</p>')
+		out.append("<p><b>How to get it:</b></p><ul>" + "".join(f"<li>{e(g)}</li>" for g in r["get"]) + "</ul>")
+		if r["use"]:
+			out.append("<p><b>What it is for:</b> " + e(" ".join(r["use"])) + "</p>")
+		if r["tip"]:
+			out.append(f'<p><b>Tip:</b> {e(r["tip"])}</p>')
+		out.append("</dd>\n")
+	out.append("      </dl>\n")
+	return "".join(out)
+
+
 # ---------- pages ----------
 
 def head(title):
@@ -344,6 +381,8 @@ def build(notes, groups, data):
 				heads, rows = item_rows(data, spec, n["key"] + ".md")
 			elif kind == "species":
 				heads, rows = species_rows(data)
+			elif kind == "howto":
+				heads, rows = None, howto_rows(data)
 			else:
 				raise SystemExit(f'{n["key"]}.md: unknown table "{spec}"')
 			tables.append((title, heads, rows))
@@ -377,6 +416,11 @@ def build(notes, groups, data):
 					search.append({"t": n["title"], "s": section, "u": url + (f"#{slug(section)}" if section != n["title"] else ""), "x": plain, "g": tag})
 				p.append("      </ul>\n")
 		for title, heads, rows in tables:
+			if heads is None:
+				p.append(render_howto(title, rows, pos, n["key"]))
+				for r in rows:
+					search.append({"t": n["title"], "u": f'{url}#i-{r["key"]}', "x": r["name"] + " - " + " ".join(r["get"]), "g": r["tag"]})
+				continue
 			p.append(render_table(title, heads, rows, pos, n["key"]))
 			for r in rows:
 				search.append({"t": n["title"], "s": title, "u": f'{url}#i-{r["key"]}', "x": r["name"] + (" - " + r["desc"] if r.get("desc") else ""), "g": r["tag"]})
