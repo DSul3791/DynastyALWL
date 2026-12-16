@@ -4202,7 +4202,7 @@ func _other_tool_hint() -> String:
 
 # The snap key and its state for the caption (R-BUILD-SNAP-TOGGLE).
 func _snap_hint() -> String:
-	return "%s: snap %s" % [KeyBindings.label("snap_toggle"), "OFF, free placement" if snap_off else "on"]
+	return "%s: snap %s" % [KeyBindings.label("snap_toggle"), "OFF, free placement" if _snap_free() else "on"]
 
 
 # The line over the hotbar. Dave 10 Nov 2026: it does not name what is in hand ("it doesnt need to say wooden bow in hand. or anything"), so it
@@ -4239,7 +4239,7 @@ func _caption() -> String:
 	if _is_placeable() and wheel_note != "":
 		return wheel_note
 
-	if _is_placeable() and snap_off:
+	if _is_placeable() and _snap_free():
 		return _snap_hint()
 
 	var tool_class: String = str(_inv.table.entry(held_id()).get("tool_class", "")) if _is_other_tool() else ""
