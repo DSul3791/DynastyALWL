@@ -1807,6 +1807,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		_pickup(peer, inv, a, count)
 	elif kind == Net.ACT_HIT:
 		_hit(peer, inv, a, Vector2i(b, count), int(at.x) - 1)   # a tree blow's at.x is the held pack slot + 1 (protocol 115)
+	elif kind == Net.ACT_CHEST_MOVE:
+		_chest_action(peer, inv, kind, a, b, count, count)   # count: the store slot it was dragged onto (QA #171)
 	elif kind == Net.ACT_CHEST_OPEN or kind == Net.ACT_CHEST_PUT or kind == Net.ACT_CHEST_TAKE:
 		if kind == Net.ACT_CHEST_OPEN and a >= 0 and _tribe_piece_refuses(peer, a):
 			return   # a goblin camp's chest: not opened, but it says what is in it
@@ -20093,6 +20095,29 @@ func _tend_fire(id: int, _it: Dictionary, fire: Dictionary, delta: float) -> voi
 			return
 
 
+# QA #171: a stack dragged to another slot of the same open container moves there (merges with the same item, else swaps), as in the pack.
+# World containers only (not a worn bag, a fire or a site); a smithy's fuel slot and a station's output slots keep their own rules, and a
+# smelter's hopper, input and rack are never mixed, so it takes no moves (its parts take only their own goods, server_smelter.gd).
+func _box_move(peer: int, id: int, box, from_slot: int, to_slot: int) -> void:
+	var it: Dictionary = _items.get(id, {})
+
+	if id <= 0 or not _is_storage(it) or from_slot < 0 or to_slot < 0 or from_slot >= box.slot_count or to_slot >= box.slot_count:
+		return
+
+	var kind: String = str(it["struct"]["kind"])
+	var def: Dictionary = _structures.get(kind, {})
+	var first: int = int(def.get("slots", 0)) if not _one_store(kind) and _out_slots(kind) > 0 else 0
+	var shown: int = box.usable if first == 0 and not _one_store(kind) and box.usable > 0 else box.slot_count   # a chest's hidden end slots stay empty
+
+	if str(def.get("use", "")) == "smelt" or from_slot >= shown or to_slot >= shown or (_fuel_slot_kind(def) and (from_slot == FUEL_SLOT or to_slot == FUEL_SLOT)) or (first > 0 and (from_slot < first) != (to_slot < first)):
+		_reject(peer, 3)
+		return
+
+	box.move(from_slot, to_slot)
+	_push_box(id, box)
+	_dirty = true
+
+
 # Sends fresh contents to whoever has this container open and still stands beside it.
 func _push_box(id: int, box, skip_peer: int = 0) -> void:
 	if not send_chest.is_valid():
@@ -20209,6 +20234,8 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 	if fire_refuses:
 		_say(peer, "A fire takes wood and food.")
 		_reject(peer, 3)
+	elif kind == Net.ACT_CHEST_MOVE:
+		_box_move(peer, id, chest, a, target)
 	elif kind == Net.ACT_CHEST_PUT:
 		_box_put(peer, inv, id, chest, a, count, target)
 	elif kind == Net.ACT_CHEST_TAKE:
@@ -26994,6 +27021,34 @@ func _sea_near(pos: Vector3, reach: float) -> bool:
 # The node of a cell on a game day: {} when none, else the row of shore_nodes.json "nodes" (deterministic from the cell and the day).
 func shore_node_at(pos: Vector3, day: int, hour: float, season: String) -> Dictionary:
 	return ShoreRules.node_at(_shore_data(), pos, day, hour, season)
+
+
+# QA #163: E at the sea with a water container (shore_nodes.json containers) in the pack takes one Sea water, for salt at a campfire pot or
+# cooking pot. No client sent ACT_GATHER_EDGE, so sea water could not be had. True when the player was answered (filled, or too heavy).
+func _take_sea_water(peer: int, inv) -> bool:
+	if inv == null:
+		return false
+
+	var cfg: Dictionary = _shore_data()
+	var water: int = table.number_of(str(cfg.get("sea_water_item", "sea_water")))
+
+	if water <= 0:
+		return false
+
+	for id in cfg.get("containers", []):
+		var container: int = table.number_of(str(id))
+
+		if container > 0 and inv.count_of(container) > 0:
+			if _fit(peer, inv, water, 1) <= 0:
+				_say(peer, "Too heavy to carry any more")
+				return true
+
+			give(peer, water, 1)
+			_dirty = true
+			_say(peer, "You fill your %s with sea water. Boil it at a campfire pot or cooking pot for salt." % table.sentence_name(container))
+			return true
+
+	return false
 
 
 func gather_edge(peer: int, inv) -> bool:
@@ -35513,6 +35568,10 @@ func _drink_water(peer: int, slot: int = -1, inv = null) -> void:
 	# the sea in reach, the player is told so, whatever the record holds there.
 	if _sea_at_feet(_peer_pos[peer]) or (not shown and _sea_near(_peer_pos[peer], float(thirst.get("reach_m", 3.0)))):
 		if not _fresh_record_near(peer, thirst):
+			if _take_sea_water(peer, inv):
+				_last_drink[peer] = now
+				return
+
 			_say(peer, str(thirst.get("sources", {}).get("say_salt", SALT_SAY)))
 			return
 
@@ -35520,6 +35579,10 @@ func _drink_water(peer: int, slot: int = -1, inv = null) -> void:
 	# brook. The rule below then says whether it runs (_drink_source_ok: "The bed is dry", frozen, salt).
 	if not shown and not _record_water_near(peer, thirst):
 		if _salt_only(peer, thirst):
+			if _take_sea_water(peer, inv):
+				_last_drink[peer] = now
+				return
+
 			_say(peer, str(thirst["sources"].get("say_salt", SALT_SAY)))   # the sea (design section 2)
 		else:
 			_reject_said(peer, 0, "No water within reach.")

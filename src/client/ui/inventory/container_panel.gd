@@ -339,10 +339,19 @@ func _fit_wells() -> void:
 		slot.mouse_exited.connect(func() -> void:
 			view._chest_hover = [] if view._chest_hover == [true, i] else view._chest_hover
 			view._pack_part.show_info())
-		# Dragging a pack stack onto the container puts it in; dragging out of the container is not wired (a click or shift-click takes it).
-		slot.can_drop = func(data: Variant) -> bool: return typeof(data) == TYPE_DICTIONARY and data.has("slot")
+		# Dragging a pack stack onto the container puts it in; dragging a container stack onto another of its slots moves it there (QA #171),
+		# and onto the pack takes it out.
+		slot.drag_data = func() -> Variant:
+			if view.chest_id <= 0 or i >= view.chest_inv.slot_count or view.chest_inv.numbers[i] == 0:
+				return null
+
+			return {"store": i}
+		slot.can_drop = func(data: Variant) -> bool: return typeof(data) == TYPE_DICTIONARY and (data.has("slot") or data.has("store"))
 		slot.on_drop = func(data: Variant) -> void:
-			if not put_from_pack(int(data["slot"]), i):
+			if data.has("store"):
+				if int(data["store"]) != i:
+					view.net.inventory_action.rpc_id(1, Net.ACT_CHEST_MOVE, int(data["store"]), view.chest_id, i, Vector3.ZERO)
+			elif not put_from_pack(int(data["slot"]), i):
 				slot.flash_refused()
 		_grid.add_child(slot)
 		view._chest_buttons.append(slot)

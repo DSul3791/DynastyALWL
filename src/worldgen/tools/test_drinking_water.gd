@@ -254,6 +254,16 @@ func _server() -> void:
 	said.clear()
 	items.water_near = func(_pos, _reach): return true
 	check(not _drinks(items, v) and said.has(str(sources.get("say_salt", ""))), "standing in the sea it is never a drink (%s)" % str(said))
+	# QA #163: with a water container in the pack, E at the sea takes one Sea water (for salt) instead of the salt line.
+	var pack = items.inventory_of(1)
+
+	if pack != null:
+		var sea_n: int = items.table.number_of("sea_water")
+		var before_sea: int = pack.count_of(sea_n)
+		pack.add(items.table.number_of("clay_pot"), 1)
+		check(not _drinks(items, v) and pack.count_of(sea_n) == before_sea + 1, "E at the sea with a clay pot in the pack takes one Sea water (QA #163)")
+		pack.remove(items.table.number_of("clay_pot"), 1)
+		pack.remove(sea_n, pack.count_of(sea_n) - before_sea)
 	rows_here = [{"kind": "river"}]
 	check(_drinks(items, v), "a river the fish map calls sea (its bed under 0 m) that the record holds as fresh is a drink")
 	rows_here = [{"kind": "lake"}]

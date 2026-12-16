@@ -1917,10 +1917,35 @@ func open_container() -> bool:
 
 	if str(best_def.get("station", "")) != "":
 		_open_station(best)
+
+		if str(best_def.get("station", "")) == "grindstone":
+			_sharpen_dullest()   # QA #152: the grindstone makes nothing; E on it sharpens, as R on a dull tool beside it does
+
 		return true
 
 	_ask_open(best)
 	return true
+
+
+# E on a grindstone (QA #152): the pack's edge tool with the most sharpness used goes on the stone (ACT_REPAIR sharpens an edge tool; the server
+# takes the other dull edge tools one after another). None used: the player is told so, so E never seems to do nothing.
+func _sharpen_dullest() -> void:
+	var best_slot: int = -1
+	var most: int = 0
+
+	for slot in range(inventory.slot_count):
+		if inventory.numbers[slot] == 0 or inventory.sharpness_used(slot) <= most or is_broken(slot):   # a broken tool needs mending, not an edge
+			continue
+
+		if SmithingRules.dull_at(table.entry(table.id_of(inventory.numbers[slot])), inventory.inst_of(slot)) > 0:
+			best_slot = slot
+			most = inventory.sharpness_used(slot)
+
+	if best_slot < 0:
+		_on_notice("Your edge tools are all sharp. Put a dull tool in your pack and press E on the grindstone, or R on the tool.")
+		return
+
+	net.inventory_action.rpc_id(1, Net.ACT_REPAIR, best_slot, 0, 0, Vector3.ZERO)
 
 
 # A workbench or forge has no slots of its own: using it opens the crafting screen, which lists only what that station makes (station_makes).

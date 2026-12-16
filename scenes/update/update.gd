@@ -109,9 +109,10 @@ static func history_builds(text: String) -> Array:
 	return out
 
 
-# The installer's arguments: silent, into this game's folder, then start the game again.
+# The installer's arguments: silent with its progress window shown (QA #154: with /VERYSILENT nothing showed between the game closing and
+# starting again, and players thought it had stopped), into this game's folder, then start the game again.
 static func installer_args(game_dir: String) -> PackedStringArray:
-	return PackedStringArray(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=" + game_dir.replace("/", "\\"), "/relaunch=1"])
+	return PackedStringArray(["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=" + game_dir.replace("/", "\\"), "/relaunch=1"])
 
 
 # Only a stamped Windows release build with an official server checks; an editor run, a test run or another OS never does.
@@ -207,7 +208,7 @@ func _run() -> void:
 		_fail("unpacking failed (tar exit %d)" % code)
 		return
 
-	_label.text = "An update is available. Please wait...\nInstalling build %d. The game starts again by itself." % int(latest["build"])
+	_label.text = "An update is available. Please wait...\nInstalling build %d. The game closes, the installer shows its progress, and then the game starts again by itself. This can take a minute." % int(latest["build"])
 	await get_tree().create_timer(1.0).timeout
 	var note: FileAccess = FileAccess.open(FROM_NOTE, FileAccess.WRITE)
 
