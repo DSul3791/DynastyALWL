@@ -26989,6 +26989,34 @@ func shore_node_at(pos: Vector3, day: int, hour: float, season: String) -> Dicti
 	return ShoreRules.node_at(_shore_data(), pos, day, hour, season)
 
 
+# QA #163: E at the sea with a water container (shore_nodes.json containers) in the pack takes one Sea water, for salt at a campfire pot or
+# cooking pot. No client sent ACT_GATHER_EDGE, so sea water could not be had. True when the player was answered (filled, or too heavy).
+func _take_sea_water(peer: int, inv) -> bool:
+	if inv == null:
+		return false
+
+	var cfg: Dictionary = _shore_data()
+	var water: int = table.number_of(str(cfg.get("sea_water_item", "sea_water")))
+
+	if water <= 0:
+		return false
+
+	for id in cfg.get("containers", []):
+		var container: int = table.number_of(str(id))
+
+		if container > 0 and inv.count_of(container) > 0:
+			if _fit(peer, inv, water, 1) <= 0:
+				_say(peer, "Too heavy to carry any more")
+				return true
+
+			give(peer, water, 1)
+			_dirty = true
+			_say(peer, "You fill your %s with sea water. Boil it at a campfire pot or cooking pot for salt." % table.sentence_name(container))
+			return true
+
+	return false
+
+
 func gather_edge(peer: int, inv) -> bool:
 	if not _peer_pos.has(peer) or inv == null:
 		return false
@@ -35506,6 +35534,10 @@ func _drink_water(peer: int, slot: int = -1, inv = null) -> void:
 	# the sea in reach, the player is told so, whatever the record holds there.
 	if _sea_at_feet(_peer_pos[peer]) or (not shown and _sea_near(_peer_pos[peer], float(thirst.get("reach_m", 3.0)))):
 		if not _fresh_record_near(peer, thirst):
+			if _take_sea_water(peer, inv):
+				_last_drink[peer] = now
+				return
+
 			_say(peer, str(thirst.get("sources", {}).get("say_salt", SALT_SAY)))
 			return
 
@@ -35513,6 +35545,10 @@ func _drink_water(peer: int, slot: int = -1, inv = null) -> void:
 	# brook. The rule below then says whether it runs (_drink_source_ok: "The bed is dry", frozen, salt).
 	if not shown and not _record_water_near(peer, thirst):
 		if _salt_only(peer, thirst):
+			if _take_sea_water(peer, inv):
+				_last_drink[peer] = now
+				return
+
 			_say(peer, str(thirst["sources"].get("say_salt", SALT_SAY)))   # the sea (design section 2)
 		else:
 			_reject_said(peer, 0, "No water within reach.")
