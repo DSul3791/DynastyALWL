@@ -85,7 +85,8 @@ const THUNDER_DB := -4.0
 const WET_RISE_SEC := 25.0              # rain from 0.25: dry to soaked in this long
 const WET_DRY_SEC := 240.0
 const SNOW_RISE_SEC := 60.0
-const SNOW_MELT_SEC := 120.0            # above MELT_C
+const SNOW_MELT_SEC := 120.0            # at SNOW_MELT_FAST_C and above
+const SNOW_MELT_FAST_C := 8.0           # snow air (snow_c) from which lying snow melts in SNOW_MELT_SEC; between MELT_C and this it melts slower
 const HUSH_EASE_SEC := 4.0              # the snow hush follows the snow over this long
 const SNOW_STAY_SEC := 900.0            # below it, snow stays a long while
 const MELT_C := 1.0
@@ -115,6 +116,7 @@ var snow_hush: float = 0.0             # 0..1 the quiet of snow: lying snow 0.8,
 var ground_snow: float = 0.0            # 0 bare .. 1 snow lies: footsteps crunch
 var drips_played: int = 0
 var temp_c: float = 10.0
+var snow_c: float = 10.0                # the snow layer's air (Weather.state snow_c): lying snow melts by it, as it falls by it (Dave 16 Dec 2026)
 var ice_cover: float = 0.0              # 0 open water .. 1 still water frozen over (ice_sounds.gd)
 var roofed: float = 0.0                 # 0 no roof overhead, 1 under a roof (lean-to and the like; smoothed): its rain is the roof patter, not leaves
 var snow_fresh: float = 0.0             # --sound-outdoors: 1 snow just fell .. 0 settled (outdoor_air.gd); the hush follows it, not the snow lying
@@ -217,6 +219,7 @@ func apply_state(state: Dictionary) -> void:
 
 	_wind_target = float(state.get("wind", 0.35))
 	temp_c = float(state.get("temp_c", temp_c))
+	snow_c = float(state.get("snow_c", temp_c))
 	var snow: float = float(state.get("snow", 0.0))
 	var storm: float = float(state.get("storm", 0.0))
 	var rain_level: float = float(state.get("rain", 0.0))
@@ -345,7 +348,7 @@ func _ground(delta: float) -> void:
 	if kind == "snow" or kind == "blizzard":
 		ground_snow = move_toward(ground_snow, 1.0, delta / SNOW_RISE_SEC)
 	else:
-		ground_snow = move_toward(ground_snow, 0.0, delta / (SNOW_MELT_SEC if temp_c > MELT_C else SNOW_STAY_SEC))
+		ground_snow = move_toward(ground_snow, 0.0, delta / snow_melt_sec(snow_c))
 
 	# ice_cover is set by the client from Ice.cover (src/shared/ice.gd), the same number the walkable ice uses.
 	var falling: float = 0.2 if kind == "snow" or kind == "blizzard" else 0.0
@@ -356,6 +359,12 @@ func _ground(delta: float) -> void:
 		return
 
 	snow_hush = move_toward(snow_hush, minf(0.8 * ground_snow + falling, 1.0), delta / HUSH_EASE_SEC)
+
+
+# Seconds for lying snow to go at this snow air (C): SNOW_STAY_SEC up to MELT_C, then faster to SNOW_MELT_SEC at SNOW_MELT_FAST_C.
+# Before 16 Dec 2026 it read the plain air, which on the start coast is about 5 C over the snow air, so new snow was gone in 2 minutes.
+static func snow_melt_sec(air_c: float) -> float:
+	return lerpf(SNOW_STAY_SEC, SNOW_MELT_SEC, smoothstep(MELT_C, SNOW_MELT_FAST_C, air_c))
 
 
 # Snow lies underfoot for the steps (sound_stage.step_ground): the ground's snow memory has reached `cover_from`, and, for the listener's

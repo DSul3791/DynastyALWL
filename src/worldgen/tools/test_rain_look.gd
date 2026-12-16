@@ -39,7 +39,20 @@ func _init() -> void:
 	var near_share: float = pow(WeatherLook.SNOW_BOX_M / WeatherLook.BOX_M, 2.0)
 	_check(float(WeatherLook.SNOW_AMOUNT[2]) / (4.0 * WeatherLook.SNOW_BOX_M * WeatherLook.SNOW_BOX_M) >= 3.0 * 2000.0 / (4.0 * WeatherLook.BOX_M * WeatherLook.BOX_M) and near_share < 0.5,
 		"the snow falls at least three times as thick about the eye as before (2000 flakes over 48 m)")
-	_check(WeatherLook.SNOW_FLAKE_M >= 0.1, "a flake is drawn at least 10 cm across (a few pixels at 10 m)")
+	_check(WeatherLook.SNOW_FLAKE_M >= 0.06 and WeatherLook.SNOW_FLAKE_M <= 0.08, "a flake is a small speck, 6 to 8 cm across (Dave 16 Dec 2026)")
+	# Snow falls, drifts with the wind and thickens in a strong wind (Dave 16 Dec 2026: the flakes hovered).
+	var look: WeatherLook = WeatherLook.new()
+	var flakes: GPUParticles3D = look.make_particles("snow")
+	var flake_process: ParticleProcessMaterial = flakes.process_material as ParticleProcessMaterial
+	_check(not flake_process.turbulence_enabled and flake_process.damping_max == 0.0 and flake_process.initial_velocity_min >= 0.9, "no turbulence or damping steals the snow's fall")
+	flakes.free()
+	look.free()
+	_check(WeatherLook.snow_fall(0.1) >= 1.0 and WeatherLook.snow_fall(0.1) <= 1.6 and WeatherLook.snow_fall(1.0) > WeatherLook.snow_fall(0.1), "snow falls gently, about 1.3 m/s in calm air, faster in a gale")
+	var calm_slant: float = rad_to_deg(atan2(WeatherLook.snow_drift(WeatherLook.snow_fall(0.1), 0.1, 0.0, 0.5).length(), WeatherLook.snow_fall(0.1)))
+	var gale_slant: float = rad_to_deg(atan2(WeatherLook.snow_drift(WeatherLook.snow_fall(0.9), 0.9, 0.0, 0.5).length(), WeatherLook.snow_fall(0.9)))
+	_check(calm_slant < 25.0 and gale_slant > 50.0 and gale_slant <= WeatherLook.SNOW_MAX_SLANT_DEG + 0.01, "calm snow falls near straight down (%.0f deg), a strong wind drives it at an angle (%.0f deg)" % [calm_slant, gale_slant])
+	_check(WeatherLook.snow_drift(1.3, 0.3, PI * 0.5, 0.0).y > 0.5, "the snow drifts the way the wind blows")
+	_check(is_equal_approx(WeatherLook.snow_share(1.0, 1.0), 2.0 * WeatherLook.snow_share(1.0, 0.1)), "a strong wind doubles the flakes")
 
 	var lo: float = 1.0
 	var hi: float = 0.0

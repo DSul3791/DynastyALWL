@@ -121,7 +121,12 @@ const WIND_REVERSAL_FULL := 0.9
 const STORM_STREAM := 13
 const STORM_PICK := [0.55, 0.7]            # the storm noise from which a front breaks as a thunderstorm, fully by the second
 const STORM_RAIN := [0.15, 0.45]           # the front's own rain over which the storm builds
-const STORM_WARM_C := [0.5, 4.5]           # sea-level air (C) with the snow layer's bias (as `snowing`) from which a storm builds: rain only, never a snowfall
+const STORM_WARM_C := [4.5, 8.5]           # sea-level air (C) with the snow layer's bias (as `snowing`) from which a storm builds: rain only, never a snowfall (starts at SNOW_FALL_C)
+# Snowfall (Dave 16 Dec 2026 play test: "I am also surprised there is no snow for the winter"): rain falls as snow while the snow layer's
+# air (air plus snow_bias_c) is under SNOW_FALL_C. Was 0.5: on the start coast only about 1 winter front in 10 fell as snow. At 4.5
+# about half the winter fronts snow, and about 1 in 8 in autumn and spring (hourly walk of seeds 777, 12345, 4242 in a Python copy).
+# The plain air is then under about 9.7 C (snow_bias_c -5.16): the start island is warm by Dave's C2 pick, snow is the game's choice. Ice keeps 0 C.
+const SNOW_FALL_C := 4.5
 const STORM_PEAK := 0.85                   # the storm level at neutral spirit
 # Sea waves (Dave 6 Dec 2026: "During storms there should be bigger waves"): 0 for the everyday swell, 1 for storm waves; the wind
 # alone gives up to WAVE_WIND_SHARE. The sea plane's swell grows to 1 + WAVE_STORM_X times (water_material.gd sea_waves).
@@ -365,7 +370,7 @@ static func year_mean_c(group: String, altitude_m: float = 0.0, row: float = NAN
 	return Climate.year_mean_c(Climate.of_row(Climate.row_or_zone(row, group), equator_row), altitude_m)
 
 
-# {"rain", "snow", "storm", "cloud", "sun", "wind" (all 0..1), "wind_dir" (radians), "temp_c", "season"}.
+# {"rain", "snow", "storm", "cloud", "sun", "wind" (all 0..1), "wind_dir" (radians), "temp_c", "snow_c", "season"}.
 # wind_dir is the way the wind blows TOWARD, as an angle in the ground plane: direction = (cos, sin) on (x, z). It turns slowly
 # (a new heading about every 20 game hours) and swings further in a storm; same on server and client, nothing saved.
 # `row`, `equator_row`: the tile row, for its own seasons (half a year off across the equator) and the fog's sunrise at its
@@ -407,11 +412,11 @@ static func state(seed_value: int, game_s: float, group: String, altitude_m: flo
 		precip = lerpf(precip, 1.0, minf(thunderstorm / STORM_PEAK, 1.0))   # the downpour: as wet as rain gets at the storm's peak
 		storm = maxf(storm, thunderstorm)
 
-	var snowing: bool = temp + snow_bias < 0.5   # rain or snow: the snow layer's air (snow_bias_c, row 21)
+	var snowing: bool = temp + snow_bias < SNOW_FALL_C   # rain or snow: the snow layer's air (snow_bias_c, row 21)
 	var cloud: float = clampf(maxf(precip, front * wet * 1.2), 0.0, 1.0)
 	var wind: float = clampf(0.15 + 0.45 * _noise(seed_value, 3, game_s / (6.0 * 3600.0)) + 0.4 * storm, 0.0, 1.0)
 	# The fog's air is the low ground's (sea level), not the caller's altitude: one fog for the zone row, the same on server and client.
-	var low_snowing: bool = low_temp + snow_bias < 0.5
+	var low_snowing: bool = low_temp + snow_bias < SNOW_FALL_C
 	var low_air: float = low_temp - RAIN_COOL_C * (0.0 if low_snowing else precip)
 	var mist: float = _mist(seed_value, game_s, group, phase, hour, wind, front, precip, spirit, latitude_deg, need, low_air)
 	var sea_fog: float = _sea_fog(seed_value, game_s, group, phase, wind, front, precip)
@@ -427,6 +432,7 @@ static func state(seed_value: int, game_s: float, group: String, altitude_m: flo
 		"wind_dir": _wind_heading(seed_value, game_s, group) + 0.8 * storm * (_noise(seed_value, 5, game_s / (2.0 * 3600.0)) - 0.5),
 		"wind_squall": front_squall(seed_value, game_s, group),
 		"temp_c": temp - RAIN_COOL_C * (0.0 if snowing else precip),
+		"snow_c": temp + snow_bias,   # the snow layer's air: lying snow melts by it (weather_sounds.gd), not by temp_c
 		"season": GameClockScript.SEASON_NAMES[int(phase * 4.0) % 4],
 		"mist": mist,
 		"mist_depth_m": mist_depth_m(seed_value, game_s, mist),
