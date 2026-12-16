@@ -1,6 +1,7 @@
 {
 	"note": "Old rules Dave replaced. Each phrase must not appear in an active file (tools/check_rulings.py): when a ruling in docs/RULINGS.md replaces an older one, add the older rule's telltale phrase here and remove it from every active file in the same PR. Lower case; matched without case.",
 	"retired": [
+		{"phrase": "there is no lobster in the game", "replaced_by": "R-FISH-TRAP-SHELLFISH", "since": "2026-12-15"},
 		{"phrase": "on water at least 0.5 m deep", "replaced_by": "R-SEA-LOG-RAFT", "since": "2026-12-15"},
 		{"phrase": "25 degrees up from flat", "replaced_by": "R-BUILD-ROOF-65", "since": "2026-12-14"},
 		{"phrase": "25 up from flat", "replaced_by": "R-BUILD-ROOF-65", "since": "2026-12-14"},

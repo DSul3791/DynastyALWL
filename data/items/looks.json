@@ -5721,6 +5721,26 @@
    "shape": "hide",
    "color": "#9a8060",
    "size": 0.7
+  },
+  "lobster": {
+   "shape": "chunk",
+   "color": "#8a8a8a",
+   "size": 1.0
+  },
+  "crab": {
+   "shape": "chunk",
+   "color": "#8a8a8a",
+   "size": 1.0
+  },
+  "roast_lobster": {
+   "shape": "chunk",
+   "color": "#8a8a8a",
+   "size": 1.0
+  },
+  "roast_crab": {
+   "shape": "chunk",
+   "color": "#8a8a8a",
+   "size": 1.0
   }
  }
 }

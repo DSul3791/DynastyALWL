@@ -700,6 +700,10 @@ func _init() -> void:
 			want_item.call(String(row[0]), "fishing.json %s" % water)
 			obtainable[String(row[0])] = true
 
+	for row in fishing.get("trap", {}).get("shellfish", []):   # a lobster or crab from a fish trap at sea (R-FISH-TRAP-SHELLFISH)
+		want_item.call(String(row[0]), "fishing.json trap.shellfish")
+		obtainable[String(row[0])] = true
+
 	# Fish schools (fish_schools.json species_by_kind): river, lake, pond and sea fish that exist as items are caught from a school (Sal, 2026-10-31).
 	var schools: Dictionary = _read("fish_schools.json")
 

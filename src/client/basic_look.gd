@@ -185,6 +185,10 @@ const ART_OVERRIDES := {
 	"shellfish": {"shape": "shellfish", "color": "#2e3a4a", "size": 1.0},
 	"roast_shellfish": {"shape": "shellfish", "color": "#2e3a4a", "size": 1.0, "bits": ["steamed"]},
 	"crab_meat": {"shape": "crab", "color": "#e88a6a", "size": 1.0},
+	"lobster": {"shape": "crustacean", "color": "#26384a", "size": 1.0, "bits": ["lobster"]},     # live: blue-black, cooked: red (refs: European lobster)
+	"roast_lobster": {"shape": "crustacean", "color": "#c8381e", "size": 1.0, "bits": ["lobster"]},
+	"crab": {"shape": "crustacean", "color": "#7a4a2a", "size": 1.0},     # refs: brown (edible) crab
+	"roast_crab": {"shape": "crustacean", "color": "#c85a28", "size": 1.0},
 	"seal_meat": {"shape": "slab", "color": "#6a1e1e", "size": 1.0},
 	"roast_seal": {"shape": "slab", "color": "#7a4a24", "size": 1.0, "bits": ["roast"]},
 	"seaweed": {"shape": "weed", "color": "#3a4a1e", "size": 1.0},
@@ -1646,6 +1650,29 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 
 			_sph(parts, 0.03, Vector3(1.5, 0.3, 1.0), Vector3(0.07, -0.05, 0.05), Color(0.8, 0.28, 0.12), true)
 			_cyl(parts, 0.008, 0.06, Vector3(-0.07, -0.04, 0.04), Vector3(0.0, 0.0, PI * 0.5 - 0.3), Color(0.8, 0.28, 0.12))
+		"crustacean":
+			# A whole crab (refs: brown crab) or, bits "lobster", a lobster (refs: European lobster): a shell, two big claws forward, four legs a side;
+			# the lobster's shell is long with a segmented tail and a fan at the end. Colour: live dark, cooked red.
+			var lob: bool = bits.has("lobster")
+
+			if lob:
+				_sph(parts, 0.035, Vector3(2.0, 0.8, 1.0), Vector3(0.03, -0.03, 0.0), color, true)
+
+				for k in 4:
+					_sph(parts, 0.026 - 0.003 * float(k), Vector3(1.0, 0.7, 1.0), Vector3(-0.05 - 0.035 * float(k), -0.035, 0.0), color.darkened(0.08 * float(k % 2)), true)
+
+				_box_rot(parts, Vector3(0.03, 0.006, 0.05), Vector3(-0.19, -0.04, 0.0), Vector3.ZERO, color.darkened(0.1))
+			else:
+				_sph(parts, 0.07, Vector3(1.0, 0.45, 1.35), Vector3(0.0, -0.03, 0.0), color, true)
+
+			var front: float = 0.1 if lob else 0.07
+
+			for side in [-1.0, 1.0]:
+				_cyl(parts, 0.008, 0.06, Vector3(front, -0.04, side * 0.04), Vector3(0.0, side * 0.5, PI * 0.5), color.darkened(0.1))
+				_sph(parts, 0.022 if lob else 0.018, Vector3(1.8, 0.7, 1.0), Vector3(front + 0.05, -0.04, side * 0.06), color, true)
+
+				for k in 4:
+					_cyl(parts, 0.004, 0.07, Vector3(-0.02 * float(k), -0.05, side * (0.07 if not lob else 0.035)), Vector3(side * 1.2, 0.0, 0.0), color.darkened(0.2))
 		"slab":
 			# A slab of meat (seal meat raw: dark red with a white fat edge; bits "roast": a browned steak with dark grill bars): a thick rounded steak.
 			_box(parts, Vector3(0.2, 0.04, 0.13), Vector3(0.0, -0.035, 0.0), color)
