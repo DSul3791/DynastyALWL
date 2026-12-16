@@ -301,7 +301,7 @@ The calculation has the same 3 steps as the raft (**[RAFT 5.1]**): wind speed, h
 ### 5.7 How to build it [DAVE]
 - The player picks "Outrigged Canoe" in the hammer menu, category Boats. **[DAVE]**
 - The player places the blueprint on the water **near the beach**. Place rule: the ghost is green only when **all** of these are true: **[C-18]**
-  1. The water under the middle and the 4 corners of the hull is at least 0.7 m deep.
+  1. There is water under the middle and the 4 corners of the hull, at any depth (as the Log raft: Dave 15 Dec 2026, "it should just need to be in water"). To sail it needs 0.7 m under its bow.
   2. Dry land is within 20 m of the canoe middle.
   3. The canoe does not touch land, rock or another placed thing.
 - The player hits the blueprint with the hammer to add the materials, as with other pieces. More than one player can fill it. **[DAVE]**
@@ -441,7 +441,7 @@ The same as the raft (**[RAFT 8]**): R-CORE-NO-DEATH, R-CORE-NO-GATEKEEPING, R-C
 | C-15 | Wave motion at most 4° roll and 5° pitch. It never capsizes. |
 | C-16 | Minimum water depth 0.7 m. |
 | C-17 | Hit points 400, as the raft. |
-| C-18 | "Near the beach" = dry land within 20 m of the canoe middle. Water at least 0.7 m deep under the middle and 4 corners. The blueprint floats and does not drift while it is filled. |
+| C-18 | "Near the beach" = dry land within 20 m of the canoe middle. Water of any depth under the middle and 4 corners (15 Dec 2026, as the Log raft). The blueprint floats and does not drift while it is filled. |
 | C-19 | Recipe from the image count: Log 10, Plank 36, Rope 42, Fiber cloth 9, Twine 20, Stick 16. Lines marked [E] are estimates. Hammer tier 1, no station. |
 | C-20 | The canoe does not need the raft to be built first. |
 | C-21 | The model is made with a Blender script (no Meshy credits). |
