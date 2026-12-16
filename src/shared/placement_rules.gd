@@ -75,8 +75,11 @@ static func structure_of_kit(cfg: Dictionary, kit_id: String) -> Dictionary:
 # (pillar_anchors). Where two bases offer the same point (a ceiling laid on a foundation), the one whose top is nearest the cursor's height
 # wins. Anything else keeps its spot and turn. `mode` is a roof panel's rise or fall from where it rests (0 rises, 1 falls: roof_panel_spot), or a
 # roof corner's shape where no panel beside it decides (0: 45, 1: 65: roof_hip_pick).
+# `free` is free placement (Dave 16 Dec 2026, R-BUILD-SNAP-TOGGLE: "we need to be able to toggle snapping. allowing a free placement mode"): a piece
+# keeps the aimed spot and the player's exact turn. It still stands on the foundation or floor under the aim (support_top), else on the ground. Doors,
+# pots, platters, roof panels, roof corners, gables and wall tops always snap: they cannot stand free. The checks after snap (blocked, ground) are the same.
 # Returns [spot, yaw in degrees, on_foundation].
-static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, rows: Array = [], mode: int = 0) -> Array:
+static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, rows: Array = [], mode: int = 0, free: bool = false) -> Array:
 	var def: Dictionary = structure_of_kit(cfg, kit_id)
 
 	if str(def.get("attach_to", "")) == "fire":
@@ -93,13 +96,26 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 	if def.is_empty() or not bool(def.get("piece", false)):   # a fire on a foundation (Dave 10 Nov 2026); a station or furniture on a foundation or an upper floor (Dave 17 Nov 2026)
 		var top: float = support_top(cfg, spot, rows, not def.is_empty()) if def.is_empty() or stands_on_floor(def) else NAN
 
-		if not is_nan(top) and bool(def.get("floor_grid", false)):
+		if bool(def.get("floor_grid", false)) and not free:   # stairs: the top end first (R-BUILD-STAIR-TOP), then the floor under the foot
+			var climbed: Array = stair_top_spot(cfg, def, Vector3(spot.x, spot.y if is_nan(top) else top, spot.z), yaw_deg, rows, not is_nan(top))
+
+			if not climbed.is_empty():
+				return climbed
+
+		if not is_nan(top) and bool(def.get("floor_grid", false)) and not free:
 			var gridded: Array = floor_grid_spot(cfg, def, spot, yaw_deg, rows, top)
 
 			if not gridded.is_empty():
 				return gridded
 
 		return [spot, yaw_deg, false] if is_nan(top) else [Vector3(spot.x, top, spot.z), yaw_deg, true]
+
+	if free and bool(def.get("foundation", false)):
+		return [spot, posmod(yaw_deg, 360), false]   # placed like the first foundation
+
+	if free and not (str(def.get("piece_kind", "")) in FREE_NEVER):
+		var under: float = support_top(cfg, spot, rows, true)
+		return [spot, posmod(yaw_deg, 360), false] if is_nan(under) else [Vector3(spot.x, under, spot.z), posmod(yaw_deg, 360), true]
 
 	if bool(def.get("foundation", false)):   # a foundation beside another of its kind takes its height and its edge (Dave 4 Nov 2026)
 		var stacked: Array = foundation_stack(def, spot, rows)
@@ -1965,6 +1981,8 @@ static func support_top(cfg: Dictionary, spot: Vector3, rows: Array, floors: boo
 # up with the walls and sits flush against a side. A flight longer than the floor (the 4 m stair on a 2 m ceiling cell) puts its middle on the edge of
 # the cell nearer the cursor along its length, never sideways. [spot, yaw, true], or [] when no floor at height `top` holds the spot.
 const FLOOR_GRID_M := 0.5
+const FREE_NEVER := [WALL_TOP_KIND, ROOF_PANEL_KIND, ROOF_HIP_KIND, ROOF_GABLE_KIND]   # piece_kinds that always snap in free placement (snap)
+const FREE_PLACE_FLAG := 65536   # added to an ACT_PLACE / ACT_PLACE_BLUEPRINT b (lift steps) when the client places with snap off (R-BUILD-SNAP-TOGGLE)
 
 static func floor_grid_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: int, rows: Array, top: float) -> Array:
 	for row in rows:
@@ -2000,6 +2018,75 @@ static func floor_grid_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw
 		return [Vector3(flat.x, top, flat.y), posmod(int(round(base_yaw)) + quarter * 90, 360), true]
 
 	return []
+
+
+# Stairs whose top end meets a landing one storey up (Dave 16 Dec 2026, R-BUILD-STAIR-TOP: "the top of the stair need to snap to the floor or wall or
+# item above"). A landing is the edge of a foundation or a ceiling, or the face of a wall, whose top is the flight's rise (height_m) above its foot. The
+# flight turns square with the landing (the player's turn to the nearest quarter; a wall takes only a flight that climbs across it), its top end on that
+# edge, and slides along the edge on the FLOOR_GRID_M grid, kept inside it. Of landings this near each other at one turn (a ceiling edge over its wall),
+# the outermost wins, so the flight stays clear of the wall. `spot` is the foot's height: a floor's top when `on_floor`, else the ground. The foot keeps
+# its height. [spot, yaw, on_floor], or [] when no landing is near: a flight on the ground is not on a base, so the server seats it and checks the ground.
+const STAIR_TOP_REACH_M := 2.0   # the flight's top end this near a landing's edge
+const STAIR_TOP_RISE_M := 0.6    # a landing's top this near the flight's top, above or below
+const STAIR_OUTER_M := 0.4       # landings at one turn this near each other: the outermost wins
+
+static func stair_top_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: int, rows: Array, on_floor: bool) -> Array:
+	var run: float = float(def.get("footprint_z", 4.0))
+	var width: float = float(def.get("footprint_x", 1.0))
+	var rise: float = float(def.get("height_m", 4.0))
+	var found: Array = []   # [spot, yaw, distance, top end across the ground, climb direction across the ground]
+
+	for row in rows:
+		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+		var is_floor: bool = bool(base.get("foundation", false)) or str(base.get("piece_kind", "")) == "floor"
+
+		if not is_floor and str(base.get("piece_kind", "")) != "wall":
+			continue
+
+		var gap: float = float(row["pos"].y) + (anchor_top(base) if is_floor else float(base.get("height_m", WALL_HEIGHT_M))) - (spot.y + rise)
+
+		if absf(gap) > STAIR_TOP_RISE_M or Vector2(spot.x - row["pos"].x, spot.z - row["pos"].z).length() > run + STAIR_TOP_REACH_M + maxf(float(base.get("footprint_x", 4.0)), float(base.get("footprint_z", 4.0))):
+			continue
+
+		var base_yaw: float = float(row.get("yaw", 0.0))
+		var quarter: int = posmod(int(round((float(yaw_deg) - base_yaw) / 90.0)), 4)
+
+		if not is_floor and quarter % 2 == 1:
+			continue   # a flight climbs across a wall, never along it
+
+		var up: Vector2 = Vector2(0.0, -1.0).rotated(-float(quarter) * PI * 0.5)   # the climb in the base's own frame (local_of): the flight's top end is its local -z
+		var side: Vector2 = Vector2(-up.y, up.x)
+		var half: Vector2 = Vector2(float(base.get("footprint_x", 4.0)), float(base.get("footprint_z", 4.0))) * 0.5
+		var deep: float = absf(up.x) * half.x + absf(up.y) * half.y        # from the base's middle to the edge the flight meets
+		var long: float = absf(side.x) * half.x + absf(side.y) * half.y    # half the edge's length
+		var top_end: Vector2 = local_of(row, spot) + up * run * 0.5
+		var along: float = clampf(round(top_end.dot(side) / FLOOR_GRID_M) * FLOOR_GRID_M, -maxf(long - width * 0.5, 0.0), maxf(long - width * 0.5, 0.0))
+		var meet: Vector2 = -up * deep + side * along
+		var d: float = top_end.distance_to(meet)
+
+		if d >= STAIR_TOP_REACH_M:
+			continue
+
+		var middle: Vector2 = world_of(row, meet - up * run * 0.5)
+		var meet_world: Vector2 = world_of(row, meet)
+		found.append([Vector3(middle.x, spot.y, middle.y), posmod(int(round(base_yaw)) + quarter * 90, 360), d, meet_world, meet_world - middle])
+
+	if found.is_empty():
+		return []
+
+	var best: Array = found[0]
+
+	for f in found:
+		if float(f[2]) < float(best[2]):
+			best = f
+
+	var pick: Array = best
+
+	for f in found:   # the outermost of the landings at the best one's turn and edge
+		if int(f[1]) == int(best[1]) and (f[3] as Vector2).distance_to(best[3]) < STAIR_OUTER_M and ((f[3] as Vector2) - (pick[3] as Vector2)).dot(best[4]) < -0.001:
+			pick = f
+
+	return [pick[0], pick[1], on_floor]
 
 
 # Whether a structures row stands on a building floor it is aimed at (snap): any station or furniture that is not a building piece, but not FLOOR_SKIP's.
@@ -2254,10 +2341,14 @@ static func blocked(cfg: Dictionary, kit_id: String, spot: Vector3, rows: Array,
 
 
 # True when the kit's spot is over standing water: `depth` is Callable(x, z) -> water depth in metres (0 or NAN where dry). The middle
-# and the corners of the footprint (turned by `yaw` in radians; a ring of 0.8 m for a campfire) are checked. Nothing is built in water.
+# and the corners of the footprint (turned by `yaw` in radians; a ring of 0.8 m for a campfire) are checked. A fire, a station or
+# furniture is refused in water; a building piece or foundation is not (R-BUILD-IN-WATER: posts, piers and a sawmill's own foundation).
 static func over_water(cfg: Dictionary, kit_id: String, spot: Vector3, yaw: float, depth: Callable) -> bool:
 	var def: Dictionary = structure_of_kit(cfg, kit_id)
 	var offsets: Array = [Vector2.ZERO]
+
+	if building_piece(def):
+		return false   # Dave 15 Dec 2026: "thats not a real rule. get rid of that."
 
 	if def.has("min_water_m"):
 		return false   # it is set down in the water on purpose (a fish trap): water_short says when there is too little
@@ -2285,6 +2376,22 @@ static func over_water(cfg: Dictionary, kit_id: String, spot: Vector3, yaw: floa
 	return false
 
 
+# A boat (structures.json "raft": the Log raft, the Outrigged Canoe) goes down on water: some water under its middle and its four corners, at any
+# depth (Dave 15 Dec 2026: "it should just need to be in water"). `depth` is (x, z) -> metres of water. Server (server_rafts.place) and ghost.
+static func boat_on_water(def: Dictionary, spot: Vector3, yaw: float, depth: Callable) -> bool:
+	var basis: Basis = Basis(Vector3.UP, yaw)
+	var half: Vector2 = Vector2(float(def.get("footprint_x", 4.2)), float(def.get("footprint_z", 5.8))) * 0.5
+
+	for corner in [Vector3.ZERO, Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y), Vector3(half.x, 0, -half.y), Vector3(-half.x, 0, -half.y)]:
+		var p: Vector3 = spot + basis * corner
+		var wet: float = float(depth.call(p.x, p.z))
+
+		if is_nan(wet) or wet <= 0.0:
+			return false
+
+	return true
+
+
 # True when a piece that stands in water (structures.json "min_water_m", the fish trap: item_system "only in water at least 0.3 m deep")
 # has less than that under its middle. `depth` is Callable(x, z) -> metres (NAN where unknown, which counts as dry).
 static func water_short(cfg: Dictionary, kit_id: String, spot: Vector3, depth: Callable) -> bool:
@@ -2304,7 +2411,25 @@ const WET_GROUND_M := 1.0   # ground lower than this (shore mud, at the sea) tak
 # True when `ground` is too low and wet for `kit_id` (WET_GROUND_M). A piece set in water on purpose (min_water_m: a fish trap) is never
 # refused for it: it only needs its water (water_short) (Dave 2 Dec 2026: "all it needs is to be in water. it can be deep or shallow water").
 static func wet_ground(cfg: Dictionary, kit_id: String, ground: float) -> bool:
-	return ground < WET_GROUND_M and not structure_of_kit(cfg, kit_id).has("min_water_m")
+	var def: Dictionary = structure_of_kit(cfg, kit_id)
+	return ground < WET_GROUND_M and not def.has("min_water_m") and not building_piece(def)   # a foundation or post at the shore stands in the water (R-BUILD-IN-WATER)
+
+
+# True for a building piece or foundation (structures.json "piece" or "foundation"), or a station on its own foundation (needs_base_lift_m, the
+# sawmill): it may stand in water (R-BUILD-IN-WATER).
+static func building_piece(def: Dictionary) -> bool:
+	return bool(def.get("piece", false)) or bool(def.get("foundation", false)) or def.has("needs_base_lift_m")
+
+
+# The floor height of a station that brings its own foundation (structures.json needs_base_lift_m, the sawmill: R-BUILD-SAWMILL-BASE): that far over
+# the highest ground under its middle and corners, so the base reaches the ground everywhere. NAN where no ground is known. Server and ghost.
+static func own_base_y(cfg: Dictionary, kit_id: String, spot: Vector3, yaw: float, height: Callable) -> float:
+	var high: float = -INF
+
+	for h in ground_samples(cfg, kit_id, spot, yaw, height):
+		high = maxf(high, h)
+
+	return NAN if is_inf(high) else high + float(structure_of_kit(cfg, kit_id).get("needs_base_lift_m", 0.0))
 
 
 static func reason_text(state: String, opening: String = "") -> String:   # opening: given for a door's refusal ("nodoorway", "mismatch", "taken"): the doorway's shape, doorway_fit's "opening"
@@ -2332,11 +2457,13 @@ static func reason_text(state: String, opening: String = "") -> String:   # open
 		"float":
 			return "it is too far above or below the ground"
 		"water":
-			return "you cannot build in water"
+			return "that cannot stand in water"
 		"wet":
 			return "the ground is too wet here"
 		"shallow":
 			return "it needs deeper water"
+		"onwater":
+			return "it must float on water"
 		"nofire":
 			return "the pot goes on a small fire: lay one first"
 		"notable":

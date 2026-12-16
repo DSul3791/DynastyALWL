@@ -40,6 +40,14 @@
     }).catch(function () { say("The site did not answer. Try again in a minute."); });
   });
 
+  // Top bar (Dave 15 Dec 2026): the login name on the right opens the account page.
+  var who = $(".topbar .who");
+  if (who) getJSON("/api/me").then(function (j) {
+    var a = document.createElement("a");
+    a.className = "me"; a.href = "/account.html"; a.title = "Your account"; a.textContent = j.user || "";
+    who.appendChild(a);
+  }).catch(function () {});
+
   if (!$("#acct-user")) return;
   getJSON("/api/me").then(function (j) {
     $("#acct-user").textContent = j.user;

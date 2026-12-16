@@ -238,7 +238,8 @@ func _init() -> void:
 			keeping.append(str(row.get("id", "")))
 
 	check(keeping.is_empty(), "3a. no food recipe keeps cookware: %s" % str(keeping))
-	check(["clay_griddle", "campfire_roasting_spit", "iron_grill_grate", "iron_frying_pan", "iron_cauldron", "copper_pot"].all(func(id): return bool(items.table.entry(id).get("retired", false))), "3b. the six cookware items are retired")
+	check(["clay_griddle", "campfire_roasting_spit", "iron_grill_grate", "iron_frying_pan", "iron_cauldron"].all(func(id): return bool(items.table.entry(id).get("retired", false))), "3b. the five cookware items are retired")
+	check(items.table.entry("copper_pot").get("capacity_ml", 0) == 0 and str(items.table.entry("copper_pot").get("kind", "")) == "material", "3b. the Copper - Pot is only the Campfire pot's part (R-FOOD-CAMPFIRE-POT-COPPER), not cookware or a water pot")
 	items._items.erase(fire_id)
 	var griddle: int = build("griddle", HERE + Vector3(-3.0, 0.0, 0.0))
 	give_needs("prep_flatbread")

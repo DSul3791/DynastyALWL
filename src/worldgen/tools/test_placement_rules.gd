@@ -231,9 +231,10 @@ func _init() -> void:
 	check(Rules.blocked(cfg, "thatch_fence_kit", Vector3(401.0, 10.0, 411.0), fence, 90.0) == "", "a fence turning the corner at a section's end stands")
 	check(Rules.blocked(cfg, "thatch_doorway_kit", Vector3(400.0, 10.0, 400.0), [{"pos": Vector3(400.0, 10.0, 400.0), "state": 37, "yaw": 0.0}], 0.0) == "overlap", "a doorway over a wall is refused")
 	check(Rules.blocked(cfg, "thatch_wall_kit", Vector3(401.0, 10.0, 401.0), doorway, 90.0) == "", "a wall meets the doorway's end at a corner")
-	# Nothing is built in water (Dave 2026-10-22: floor sections lay on the pond): any corner wet blocks it, on the server too.
+	# A building piece may stand in water (R-BUILD-IN-WATER, Dave 15 Dec 2026); a fire, station or furniture may not, on the server too.
 	var pond: Callable = func(x: float, _z: float) -> float: return 1.0 if x > 300.0 else 0.0
-	check(Rules.over_water(cfg, "floor_section_kit", Vector3(301.0, 10.0, 0.0), 0.0, pond) and not Rules.over_water(cfg, "floor_section_kit", Vector3(298.0, 10.0, 0.0), 0.0, pond), "a floor with no wet corner is fine, one wet corner blocks it")
+	check(not Rules.over_water(cfg, "floor_section_kit", Vector3(301.0, 10.0, 0.0), 0.0, pond) and not Rules.over_water(cfg, "foundation_section_kit", Vector3(305.0, 10.0, 0.0), 0.0, pond), "a floor or foundation in a pond stands")
+	check(Rules.over_water(cfg, "chest_kit", Vector3(305.0, 10.0, 0.0), 0.0, pond) and not Rules.wet_ground(cfg, "foundation_section_kit", 0.5), "a chest in a pond is refused; a foundation on shore mud stands")
 	var puddle := func(_x, _z): return 0.06
 	check(Rules.over_water(cfg, "campfire_kit", Vector3(0.0, 10.0, 0.0), 0.0, puddle) and not Rules.over_water(cfg, "floor_section_kit", Vector3(0.0, 10.0, 0.0), 0.0, puddle), "a fire is blocked by 6 cm of water, a floor is not")
 	check(Rules.over_water(cfg, "campfire_kit", Vector3(300.5, 10.0, 0.0), 0.0, pond) and Rules.reason_text("water") != "", "a campfire ring in water is blocked, with a reason in words")
@@ -242,7 +243,7 @@ func _init() -> void:
 	var wet_before: int = items.world_item_count()
 	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("floor_section_kit"), 0, 1, Vector3.ZERO)
 	items.place_item(1, items.table.number_of("floor_section_kit"), Vector3(302.0, 10.0, 202.0), 0)
-	check(items.world_item_count() == wet_before, "the server refuses a floor section over water")
+	check(items.world_item_count() == wet_before + 1, "the server places a floor section in water (R-BUILD-IN-WATER)")
 	# Server: a foundation stands, then a wall near its edge sits on top of it at the anchor.
 	items.peer_connected_hello(2, "foundkey0002")
 	items.water_depth_at = func(_pos: Vector3) -> float: return 0.0
@@ -311,7 +312,8 @@ func _init() -> void:
 		check(station_found, "a %s is placed" % str(station_kit[1]))
 
 	items.report_position(2, before_stations)
-	# The sawmill needs a foundation lifted 0.5 m or more under it and running water at its wheel.
+	# The sawmill brings its own foundation (R-BUILD-SAWMILL-BASE, Dave 15 Dec 2026): one blueprint on bare ground, its floor needs_base_lift_m over
+	# the highest ground under it, and running water at its wheel.
 	items.ground_height = func(_x, _z): return 10.0
 	var flows: Array = [true]
 	var watts: Array = [600.0]
@@ -327,14 +329,9 @@ func _init() -> void:
 
 		return n
 	items.action(2, Net.ACT_ADMIN_GIVE, saw_kit, 0, 4, Vector3.ZERO)
-	items.place_item(2, saw_kit, Vector3(900.0, 10.0, 902.0), 0)
-	check(int(saw_count.call()) == 0, "a sawmill is refused on bare ground (needs a tall foundation)")
-	items.action(2, Net.ACT_ADMIN_GIVE, items.table.number_of("foundation_section_kit"), 0, 2, Vector3.ZERO)
-	items.place_item(2, items.table.number_of("foundation_section_kit"), Vector3(900.0, 12.0, 902.0), 2)
-	items.place_item(2, saw_kit, Vector3(900.0, 10.0, 902.0), 0)
-	check(int(saw_count.call()) == 0, "a foundation lifted only 0.2 m is too low")
+	items.action(2, Net.ACT_ADMIN_GIVE, items.table.number_of("foundation_section_kit"), 0, 1, Vector3.ZERO)   # one: a spare kit filled the last pack slot and the stick below fell to the ground (Lane B b0f81e72)
+	items.place_item(2, items.table.number_of("foundation_section_kit"), Vector3(900.0, 10.6, 902.0), 6)   # a plain foundation, for the wheel-share check below
 	items.report_position(2, Vector3(900.0, 10.0, 910.0))
-	items.place_item(2, items.table.number_of("foundation_section_kit"), Vector3(900.0, 10.6, 910.0), 6)
 	flows[0] = false
 	items.place_item(2, saw_kit, Vector3(900.0, 10.0, 910.0), 0)
 	check(int(saw_count.call()) == 0, "a sawmill without running water at its wheel is refused")
@@ -344,7 +341,17 @@ func _init() -> void:
 	check(int(saw_count.call()) == 0, "a wheel giving under 150 W stalls the saw: refused")
 	watts[0] = 600.0
 	items.place_item(2, saw_kit, Vector3(900.0, 10.0, 910.0), 0)
-	check(int(saw_count.call()) == 1, "a sawmill on a foundation lifted 0.6 m with a 600 W wheel is placed")
+	check(int(saw_count.call()) == 1, "a sawmill on bare ground with a 600 W wheel is placed as one blueprint")
+	var saw_y: float = NAN
+
+	for it in items._items.values():
+		if it.has("struct") and it["struct"]["kind"] == "saw_mill":
+			saw_y = float((it["pos"] as Vector3).y)
+
+	check(is_equal_approx(saw_y, 10.5), "its own foundation lifts its floor 0.5 m over the ground (%s)" % str(saw_y))
+	var hill := func(x: float, _z: float) -> float: return 10.0 + (x - 900.0) * 0.2
+	check(is_equal_approx(Rules.own_base_y(cfg, "saw_mill_kit", Vector3(900.0, 10.0, 910.0), 0.0, hill), 11.0), "on a slope it stands over the highest corner")
+	check(Rules.building_piece(Rules.structure_of_kit(cfg, "saw_mill_kit")), "its base may stand in water like a foundation")
 	# The wheel's power sets the saw's speed: 600 W of the full 1000 W makes a sawmill recipe take 1/0.6 as long; other stations are untouched.
 	items.report_position(2, Vector3(900.0, 10.0, 910.0))
 	check(absf(items._wheel_slow(2, {"station": "saw_mill", "station_level": 1}) - 1.0 / 0.6) < 0.01, "at 600 W a sawmill recipe takes 1/0.6 as long")
@@ -526,15 +533,21 @@ func _init() -> void:
 	check(items._support_ids.size() >= 2 and items.support_strength_at(Vector3(700.0, 10.0, 707.5)) == 1.0 and items.support_strength_at(Vector3(704.9, 10.0, 702.0)) == 1.0, "filed by square (finding 10): a full scan, as at load, finds the props again, across a square's edge too")
 	items.report_position(2, Vector3(450.0, 10.0, 450.0))
 	# A dead branch on the forest floor gives one stick, only within reach.
+	for kit_left in ["saw_mill_kit", "foundation_section_kit", "timber_prop_kit"]:   # the 120 kg sawmill kits left from above fill the carry limit: the stick would fall to the ground
+		var kit_n: int = items.table.number_of(kit_left)
+		items.inventory_of(2).remove(kit_n, items.inventory_of(2).count_of(kit_n))
+
 	var sticks_had: int = items.inventory_of(2).count_of(items.table.number_of("stick"))
 	items.action(2, Net.ACT_LITTER, 0, 0, 0, Vector3(451.0, 10.0, 450.0))
-	check(items.inventory_of(2).count_of(items.table.number_of("stick")) == sticks_had + 1, "picking a branch from the forest floor gives a stick")
+	check(items.inventory_of(2).count_of(items.table.number_of("stick")) == sticks_had + 1, "picking a branch from the forest floor gives a stick (carrying %.1f kg)" % items.carried_kg_of(2))
 	OS.delay_msec(100)
 	items.action(2, Net.ACT_LITTER, 0, 0, 0, Vector3(490.0, 10.0, 450.0))
 	check(items.inventory_of(2).count_of(items.table.number_of("stick")) == sticks_had + 1, "a branch far away gives nothing")
 	_pillar_checks(cfg)
 	_pillar_hang_checks(cfg)
 	_stair_cell_checks(cfg)
+	_stair_top_checks(cfg)
+	_snap_off_checks(cfg)
 	_fence_checks(cfg)
 	_railing_checks(cfg)
 	_wall_top_checks(cfg)
@@ -701,6 +714,52 @@ func _stair_cell_checks(cfg: Dictionary) -> void:
 	check(bool(north[2]) and (north[0] as Vector3).is_equal_approx(Vector3(200.0, 14.42, 199.0)), "and on the other edge when the cursor is nearer that one (%s)" % str(north))
 	var along_x: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(200.7, 14.42, 200.2), 90, cell)
 	check(bool(along_x[2]) and int(along_x[1]) == 90 and (along_x[0] as Vector3).is_equal_approx(Vector3(201.0, 14.42, 200.0)), "turned a quarter, the run is along x and the edge is on x (%s)" % str(along_x))
+
+
+# The top of a flight snaps to the landing one storey up (Dave 16 Dec 2026, R-BUILD-STAIR-TOP): the edge of a ceiling, or the face of the wall under it.
+func _stair_top_checks(cfg: Dictionary) -> void:
+	var slab: int = int(cfg["structures"]["foundation_section"]["state"])
+	var ceiling: int = int(cfg["structures"]["floor_section"]["state"])
+	var wall: int = int(cfg["structures"]["wall_section"]["state"])
+	var room: Array = [{"pos": Vector3(300.0, 10.0, 300.0), "state": slab, "yaw": 0.0}, {"pos": Vector3(300.0, 14.3, 297.0), "state": ceiling, "yaw": 0.0}]
+	var up: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(300.2, 10.3, 300.6), 0, room)
+	check(bool(up[2]) and int(up[1]) == 0 and (up[0] as Vector3).is_equal_approx(Vector3(300.0, 10.3, 300.0)), "a flight on a foundation puts its top end on the ceiling edge above (%s)" % str(up))
+	var again: Array = Rules.snap(cfg, "stairs_wood_kit", up[0], int(up[1]), room)
+	check((again[0] as Vector3).is_equal_approx(up[0]) and int(again[1]) == int(up[1]), "snapped again where it stands, it stays (the server snaps the ghost's spot again) (%s)" % str(again))
+	var loose: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(300.2, 10.3, 300.6), 0, room, 0, true)
+	check(bool(loose[2]) and (loose[0] as Vector3).is_equal_approx(Vector3(300.2, 10.3, 300.6)), "snap off: the flight stays where it is aimed, on the foundation (%s)" % str(loose))
+
+	var deck: Array = [{"pos": Vector3(400.0, 14.3, 397.0), "state": ceiling, "yaw": 0.0}]
+	var ground: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(400.3, 10.0, 400.4), 4, deck)
+	check(not bool(ground[2]) and int(ground[1]) == 0 and (ground[0] as Vector3).is_equal_approx(Vector3(400.5, 10.0, 400.0)), "from the ground the top end meets the ceiling edge; the foot is on the ground, so the server checks the ground (%s)" % str(ground))
+	var ground_again: Array = Rules.snap(cfg, "stairs_wood_kit", ground[0], int(ground[1]), deck)
+	check((ground_again[0] as Vector3).is_equal_approx(ground[0]) and int(ground_again[1]) == 0, "and it stays when snapped again (%s)" % str(ground_again))
+	check(Rules.snap(cfg, "stairs_wood_kit", Vector3(400.3, 11.5, 400.4), 0, deck)[0].is_equal_approx(Vector3(400.3, 11.5, 400.4)), "more than 0.6 m off the landing's height, the flight does not snap to it")
+	var side: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(403.3, 10.0, 397.2), 90, deck)
+	check(int(side[1]) == 90 and (side[0] as Vector3).is_equal_approx(Vector3(403.0, 10.0, 397.0)), "turned a quarter, it climbs to the ceiling's side edge (%s)" % str(side))
+
+	var walled: Array = [{"pos": Vector3(500.0, 14.3, 497.0), "state": ceiling, "yaw": 0.0}, {"pos": Vector3(500.0, 10.3, 498.0), "state": wall, "yaw": 0.0}]
+	var outside: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(500.1, 10.3, 500.5), 0, walled)
+	check((outside[0] as Vector3).is_equal_approx(Vector3(500.0, 10.3, 500.125)), "a ceiling edge over a wall: the top end meets the wall's face (%s)" % str(outside))
+	check(Rules.blocked(cfg, "stairs_wood_kit", outside[0], walled, float(outside[1])) == "", "and the flight is free there, clear of the wall and the ceiling")
+	var bare_wall: Array = [{"pos": Vector3(600.0, 10.3, 598.0), "state": wall, "yaw": 0.0}]
+	check(Rules.snap(cfg, "stairs_wood_kit", Vector3(601.5, 10.3, 598.2), 90, bare_wall)[0].is_equal_approx(Vector3(601.5, 10.3, 598.2)), "a flight turned along a wall does not snap to it")
+
+
+# Snap off (Dave 16 Dec 2026, R-BUILD-SNAP-TOGGLE): a piece keeps the aimed spot and the exact turn, on the foundation under it; a roof panel still snaps.
+func _snap_off_checks(cfg: Dictionary) -> void:
+	var slab: Array = [{"pos": Vector3(50.0, 10.0, 50.0), "state": 25, "yaw": 0.0}]
+	var wall: Array = Rules.snap(cfg, "wall_section_kit", Vector3(50.7, 10.3, 49.4), 37, slab, 0, true)
+	check(bool(wall[2]) and int(wall[1]) == 37 and (wall[0] as Vector3).is_equal_approx(Vector3(50.7, 10.3, 49.4)), "snap off: a wall stands where it is aimed, at the player's turn, on the foundation (%s)" % str(wall))
+	var bare: Array = Rules.snap(cfg, "wall_section_kit", Vector3(80.3, 9.0, 80.6), 37, slab, 0, true)
+	check(not bool(bare[2]) and int(bare[1]) == 37 and (bare[0] as Vector3).is_equal_approx(Vector3(80.3, 9.0, 80.6)), "snap off on the ground: no grid, no quarter turns (%s)" % str(bare))
+	var slab_free: Array = Rules.snap(cfg, "foundation_section_kit", Vector3(53.1, 10.0, 50.2), 10, slab, 0, true)
+	check(not bool(slab_free[2]) and (slab_free[0] as Vector3).is_equal_approx(Vector3(53.1, 10.0, 50.2)), "snap off: a foundation beside another stays where it is aimed (%s)" % str(slab_free))
+	var panel_rows: Array = [{"pos": Vector3(60.0, 10.3, 60.0), "state": 22, "yaw": 0.0}]
+	var on: Array = Rules.snap(cfg, "roof_section_kit", Vector3(60.2, 14.3, 60.4), 0, panel_rows)
+	var off: Array = Rules.snap(cfg, "roof_section_kit", Vector3(60.2, 14.3, 60.4), 0, panel_rows, 0, true)
+	check(str(on) == str(off), "a roof panel snaps the same with snap off (%s)" % str(off))
+	check(Rules.FREE_PLACE_FLAG > Rules.LIFT_MAX_STEPS, "the snap-off flag on a place click never reads as lift steps")
 
 
 # A wall top (Dave 10 Nov 2026: the Fortified battlement sits on top of a wall): it goes on the top of the nearest wall of any tier, turned as the

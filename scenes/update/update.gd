@@ -8,6 +8,10 @@ extends Control
 # the title page as before; the join screen still names an old build.
 # After the restart into the newer build: a window with the site's whole update history (/history.json, tools/make_history_page.py),
 # the name of who reported each item first in column 1 (Dave 11 Dec 2026: "so they get invested looking for their contributions"). Once.
+# Models pack (Dave 15 Dec 2026: models out of the installer, "have our game download it"; players never unzip anything): the 3D models
+# are in Dynasty_models.pck beside Dynasty.exe, not in the installer (Inno Setup's single-file limit is 2 GB). When latest.json names this
+# build's pack and its SHA-256 differs from the note beside the game, this page downloads it, checks it and puts it in place; the launcher
+# mounts it before any other page (mount_models). Without it the game still runs with the built looks (model_files.gd).
 # shortcut: the site is the official server's host over https (client_config.json "official"); revisit if the site moves off that host.
 
 const BuildStamp := preload("res://src/shared/build_stamp.gd")
@@ -16,11 +20,14 @@ const CHECK_TIMEOUT_S := 8.0
 const DOWNLOAD_TIMEOUT_S := 3600.0   # a stalled download ends in the failure line, not in a page that waits for ever
 const DIR := "user://update"
 const FROM_NOTE := "user://update_from.json"   # {"from": build}: written just before the installer starts; read once after the restart
+const MODELS := "Dynasty_models.pck"           # beside Dynasty.exe (tools/make_release.ps1 makes it, make_testplayers_site.ps1 puts it on the site)
+const MODELS_NOTE := "Dynasty_models.sha256"   # the SHA-256 of the pack in place, so an update with the same models downloads nothing
 
 var _label: Label
 var _http: HTTPRequest
 var _site: String = ""
-var _build: int = 0   # the build being downloaded, for the progress line
+var _what: String = ""   # what is being downloaded, for the progress line
+var _head: String = "An update is available. Please wait..."   # the progress line's first line
 
 
 # The site's base URL from the official server "host:port" ("" when there is none).
@@ -50,6 +57,42 @@ static func newer(text: String, mine: int) -> Dictionary:
 	return {"build": int(build), "zip": zip, "sha256": sha}
 
 
+# latest.json text -> {"pck", "sha256"} for the models pack of my own build; {} when it names none, or names another build.
+static func models_pack(text: String, mine: int) -> Dictionary:
+	var parsed: Variant = JSON.parse_string(text)
+
+	if mine <= 0 or not parsed is Dictionary:
+		return {}
+
+	var row: Dictionary = parsed
+	var build: Variant = row.get("build")
+	var pck: String = str(row.get("models", ""))
+	var sha: String = str(row.get("models_sha256", "")).to_lower()
+
+	if not (build is float or build is int) or int(build) != mine or not pck.begins_with("/") or not pck.ends_with(".pck") or ".." in pck:
+		return {}
+
+	if sha.length() != 64 or not sha.is_valid_hex_number():
+		return {}
+
+	return {"pck": pck, "sha256": sha}
+
+
+# Mounts the models pack beside the game, once a run. False when there is none: an editor run, the server, a pack not downloaded yet.
+static func mount_models() -> bool:
+	if Engine.has_meta("models_mounted"):
+		return true
+
+	var path: String = OS.get_executable_path().get_base_dir().path_join(MODELS)
+
+	if OS.has_feature("editor") or not FileAccess.file_exists(path) or not ProjectSettings.load_resource_pack(path, false):
+		return false
+
+	Engine.set_meta("models_mounted", true)   # replace_files false: the game's own pack wins on any file both hold
+	print("Models pack mounted: ", path)
+	return true
+
+
 # history.json text -> its builds, newest first, each {"build", "date", "note", "new_features", "fixes", "ideas"}; [] when it is not that.
 static func history_builds(text: String) -> Array:
 	var parsed: Variant = JSON.parse_string(text)
@@ -66,9 +109,10 @@ static func history_builds(text: String) -> Array:
 	return out
 
 
-# The installer's arguments: silent, into this game's folder, then start the game again.
+# The installer's arguments: silent with its progress window shown (QA #154: with /VERYSILENT nothing showed between the game closing and
+# starting again, and players thought it had stopped), into this game's folder, then start the game again.
 static func installer_args(game_dir: String) -> PackedStringArray:
-	return PackedStringArray(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=" + game_dir.replace("/", "\\"), "/relaunch=1"])
+	return PackedStringArray(["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=" + game_dir.replace("/", "\\"), "/relaunch=1"])
 
 
 # Only a stamped Windows release build with an official server checks; an editor run, a test run or another OS never does.
@@ -111,10 +155,17 @@ func _run() -> void:
 		return
 
 	var mine: int = BuildStamp.stamped_build()
-	var latest: Dictionary = newer((got[3] as PackedByteArray).get_string_from_utf8(), mine)
+	var text: String = (got[3] as PackedByteArray).get_string_from_utf8()
+	var latest: Dictionary = newer(text, mine)
 
 	if latest.is_empty():
-		_carry_on("no newer build than %d" % mine)
+		var why: String = await _models(models_pack(text, mine))
+
+		if why != "":
+			_fail(why)
+		else:
+			_carry_on("no newer build than %d" % mine)
+
 		return
 
 	_label.text = "An update is available. Please wait..."
@@ -127,9 +178,9 @@ func _run() -> void:
 		_fail("the download did not start")
 		return
 
-	_build = int(latest["build"])
+	_what = "Downloading build %d" % int(latest["build"])
 	got = await _http.request_completed
-	_build = 0
+	_what = ""
 
 	if int(got[0]) != HTTPRequest.RESULT_SUCCESS or int(got[1]) != 200:
 		_fail("download result %d, code %d" % [int(got[0]), int(got[1])])
@@ -157,7 +208,7 @@ func _run() -> void:
 		_fail("unpacking failed (tar exit %d)" % code)
 		return
 
-	_label.text = "An update is available. Please wait...\nInstalling build %d. The game starts again by itself." % int(latest["build"])
+	_label.text = "An update is available. Please wait...\nInstalling build %d. The game closes, the installer shows its progress, and then the game starts again by itself. This can take a minute." % int(latest["build"])
 	await get_tree().create_timer(1.0).timeout
 	var note: FileAccess = FileAccess.open(FROM_NOTE, FileAccess.WRITE)
 
@@ -173,6 +224,56 @@ func _run() -> void:
 
 	print("Update: installer started (process %d) for build %d; quitting" % [pid, int(latest["build"])])
 	get_tree().quit()   # the installer also closes this game if it is still running (dynasty.iss CloseApplications)
+
+
+# Downloads this build's models pack when the one beside the game is missing or different. Returns "" or what went wrong.
+func _models(pack: Dictionary) -> String:
+	var dir: String = OS.get_executable_path().get_base_dir()
+	var path: String = dir.path_join(MODELS)
+	var note: String = dir.path_join(MODELS_NOTE)
+
+	if pack.is_empty() or (FileAccess.file_exists(path) and FileAccess.get_file_as_string(note).strip_edges() == pack["sha256"]):
+		return ""
+
+	var part: String = path + ".part"
+	_head = "Downloading the game models. Please wait..."
+	_label.text = _head
+	_http.timeout = DOWNLOAD_TIMEOUT_S
+	_http.download_file = part
+	_http.download_chunk_size = 1 << 20
+
+	if _http.request(_site + str(pack["pck"])) != OK:
+		return "the models download did not start"
+
+	_what = "Downloading"
+	var got: Array = await _http.request_completed
+	_what = ""
+	var why: String = ""
+
+	if int(got[0]) != HTTPRequest.RESULT_SUCCESS or int(got[1]) != 200:
+		why = "models download result %d, code %d" % [int(got[0]), int(got[1])]
+	else:
+		_label.text = _head + "\nChecking the download"
+
+		var digest: String = await _sha256(part)
+
+		if digest != pack["sha256"]:
+			why = "the models download is damaged"
+		else:
+			DirAccess.remove_absolute(note)   # no note until the new pack is in place: a stop half way downloads again next time
+			DirAccess.remove_absolute(path)
+
+			if DirAccess.rename_absolute(part, path) != OK:
+				why = "the models could not be put in the game folder"
+			else:
+				var file: FileAccess = FileAccess.open(note, FileAccess.WRITE)
+
+				if file != null:
+					file.store_string(str(pack["sha256"]))
+					file.close()
+
+	DirAccess.remove_absolute(part)
+	return why
 
 
 # The first start after an update: the history window, closed by its button. Nothing shows when the site cannot be read.
@@ -307,8 +408,8 @@ static func _text(words: String, font_size: int, colour: Color) -> Label:
 
 
 func _process(_delta: float) -> void:
-	if _build > 0 and _http.get_body_size() > 0:
-		_label.text = "An update is available. Please wait...\nDownloading build %d: %d%%" % [_build, int(100.0 * _http.get_downloaded_bytes() / _http.get_body_size())]
+	if _what != "" and _http.get_body_size() > 0:
+		_label.text = "%s\n%s: %d%%" % [_head, _what, int(100.0 * _http.get_downloaded_bytes() / _http.get_body_size())]
 
 
 # The file's SHA-256 in lower-case hex, read 4 MB at a time with a frame between reads.
@@ -353,7 +454,7 @@ func _carry_on(why: String) -> void:
 
 func _fail(why: String) -> void:
 	push_warning("Update: " + why)
-	_label.text = "The update did not work (%s).\nYou can download it from the testers' site." % why
+	_label.text = "The update did not work (%s).\nThe game tries again at the next start." % why
 	await get_tree().create_timer(6.0).timeout
 	_carry_on("update failed")
 

@@ -1,6 +1,103 @@
 {
  "builds": [
   {
+   "build": 13643,
+   "date": "2026-12-16",
+   "new_features": [
+    "Models download apart from the game. The installer is smaller; the game gets the models pack by itself.",
+    "Snow: it falls gently with the wind and lies as a blanket on roofs, buildings and placed things.",
+    "Winter snows on the start coast too.",
+    "Fish trap: a Quality trap set at sea catches lobster and crab.",
+    "Taming: fed animals stay near the food bowl until they are tame.",
+    "Coops: grouse and pheasants walk about the coop like hens.",
+    "Stick trap: it shows when it is baited and set.",
+    "Campfire pot: make it with a Copper - Pot at any smithy.",
+    "Stairs: the top snaps to the landing above. V turns free placement on and off.",
+    "Building pieces and foundations can stand in water. Foundations take steeper ground.",
+    "Materials are set for the tiers above Refined.",
+    "Salt: press E at the sea with a container to take sea water, then boil it.",
+    "Wiki: Items A-Z tells how to get and use every item."
+   ],
+   "fixes": [
+    {
+     "by": "*Dev",
+     "what": "Tall grass could not be picked in winter.",
+     "how": "Pick tall grass in winter with E or a sickle."
+    },
+    {
+     "by": "*Dev",
+     "what": "Rain put out a fire under a roof.",
+     "how": "A fire under a roof stays dry."
+    },
+    {
+     "by": "*Dev",
+     "what": "Snow did not fall in winter, and snow hung in the air.",
+     "how": "Snow falls with the wind and lies on the ground and roofs."
+    },
+    {
+     "by": "*Dev",
+     "what": "The water barrel needed a chisel.",
+     "how": "Make it with the hammer from hardwood boards and iron ingots."
+    },
+    {
+     "by": "*Dev",
+     "what": "Stair tops did not snap to the floor above.",
+     "how": "Stair tops snap to the landing. V turns free placement on and off."
+    },
+    {
+     "by": "*Dev",
+     "what": "Campfire pot flames came up through the pot.",
+     "how": "The flames stay under the pot."
+    },
+    {
+     "by": "*Dev",
+     "what": "The sawmill would not place on most ground.",
+     "how": "The sawmill places with its own foundation."
+    },
+    {
+     "by": "*Dev",
+     "what": "The raft ghost showed under the water, and shallow water would not take the raft.",
+     "how": "The ghost shows on the water and the raft sets down at any depth."
+    },
+    {
+     "by": "*Dev",
+     "what": "The superior chicken coop doorway was filled with brick.",
+     "how": "The doorway is open."
+    },
+    {
+     "by": "*Dev",
+     "what": "Grouse were too big and small birds had loud steps.",
+     "how": "Grouse are hen sized and small birds walk silently."
+    },
+    {
+     "by": "*Dev",
+     "what": "An old game told players that a new version is a new world.",
+     "how": "It tells them to close and start the game again so it updates itself."
+    },
+    {
+     "by": "TINY",
+     "what": "The grindstone did not sharpen anything.",
+     "how": "Press E at the grindstone to sharpen your most worn edge tool."
+    },
+    {
+     "by": "TINY",
+     "what": "Sea water could not be boiled for salt.",
+     "how": "Press E at the sea with a bucket, jug, pot or waterskin to get sea water."
+    },
+    {
+     "by": "TINY",
+     "what": "Items could not be moved between slots in a chest or station.",
+     "how": "Drag items between slots in chests and stations."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "The updater showed nothing while it installed.",
+     "how": "The updater shows the installer progress (from the update after this one)."
+    }
+   ],
+   "ideas": []
+  },
+  {
    "build": 13556,
    "date": "2026-12-15",
    "new_features": [

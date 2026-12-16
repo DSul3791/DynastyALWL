@@ -2807,7 +2807,7 @@
 				"Craft at a campfire: 6 Clay"
 			],
 			"used_for": [
-				"Used in Campfire pot"
+				"Used in Primitive - Well"
 			],
 			"obtainable_now": true
 		},
@@ -4616,9 +4616,9 @@
 		"saw_mill_kit": {
 			"name": "Sawmill",
 			"kind": "placeable",
-			"description": "A saw frame on a tall foundation, driven by a water wheel in running water.",
+			"description": "A saw frame on its own stone foundation, driven by a water wheel in running water.",
 			"how_to_get": [
-				"Build with a hammer (right click): 40 Plank, 100 Iron nails or better, 1 Saw blade, 1 Water wheel"
+				"Build with a hammer (right click): 40 Plank, 100 Iron nails or better, 1 Water wheel, 4 Iron ingot, 24 Stone, 3 Clay"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -4738,7 +4738,7 @@
 			"kind": "placeable",
 			"description": "A pot on sticks and a chain. Hang it on a small fire to cook stews. The fire stays at firewood.",
 			"how_to_get": [
-				"Build with a hammer (right click): 3 Stick, 3 Twine, 1 Clay - Pot"
+				"Build with a hammer (right click): 3 Stick, 1 Copper - Pot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -6199,6 +6199,42 @@
 			"name": "Steamed shellfish",
 			"kind": "food",
 			"description": "Shellfish steamed open on hot coals. Salty and sweet.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"lobster": {
+			"name": "Lobster",
+			"kind": "food",
+			"description": "A lobster caught in a fish trap on the sea bed. Cook it before you eat it.",
+			"how_to_get": [
+				"Caught in a Quality fish trap set in the sea"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"crab": {
+			"name": "Crab",
+			"kind": "food",
+			"description": "A crab caught in a fish trap on the sea bed. Cook it before you eat it.",
+			"how_to_get": [
+				"Caught in a Quality fish trap set in the sea"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"roast_lobster": {
+			"name": "Cooked lobster",
+			"kind": "food",
+			"description": "A lobster cooked red over a fire. Rich, sweet white meat.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"roast_crab": {
+			"name": "Cooked crab",
+			"kind": "food",
+			"description": "A crab cooked red over a fire. Crack the shell for the meat.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -9012,7 +9048,9 @@
 			"name": "Water barrel",
 			"kind": "structure",
 			"description": "A hooped barrel that holds 60 L of water to drink; its 3 slots fill water containers from it.",
-			"how_to_get": [],
+			"how_to_get": [
+				"Build with a hammer (right click): 6 Hardwood board, 2 Iron ingot"
+			],
 			"used_for": [],
 			"obtainable_now": true
 		},
@@ -11042,12 +11080,15 @@
 		},
 		"copper_pot": {
 			"name": "Copper - Pot",
-			"kind": "container",
-			"description": "No longer made (Dave 17 Nov 2026: cooking uses stations, not pots and pans).",
-			"how_to_get": [],
-			"used_for": [],
-			"obtainable_now": false,
-			"status": "retired"
+			"kind": "material",
+			"description": "A hammered copper pot. Hang it over a fire with the hammer as a Campfire pot.",
+			"how_to_get": [
+				"Craft at the Primitive smithy: 3 Copper ingot"
+			],
+			"used_for": [
+				"Used in Campfire pot"
+			],
+			"obtainable_now": true
 		},
 		"fish_soup": {
 			"name": "Fish soup",

@@ -18,7 +18,7 @@ WORKDIR /game
 # The official server players see first (src/client/server_list.gd official(); make_release.ps1 -Official sets it).
 ARG OFFICIAL=""
 RUN printf '{"official": "%s"}\n' "$OFFICIAL" > client_config.json \
-    && sed -i '0,/^custom_template\/release=""/s||custom_template/release="/templates/windows_release_x86_64.exe"|' export_presets.cfg \
+    && sed -i 's|^custom_template/release=""|custom_template/release="/templates/windows_release_x86_64.exe"|' export_presets.cfg \
     && grep -q '^custom_template/release="/templates/windows_release_x86_64.exe"' export_presets.cfg
 # A first import can fail on a resource it has not seen yet and pass on the second run (tools/gate_pc.sh does the same).
 RUN godot --headless --path /game --import > /tmp/import.log 2>&1 || godot --headless --path /game --import > /tmp/import.log 2>&1 \
@@ -27,7 +27,10 @@ RUN godot --headless --path /game --import > /tmp/import.log 2>&1 || godot --hea
 RUN mkdir /out; godot --headless --path /game --export-release "Windows Client" /out/Dynasty.exe > /tmp/export.log 2>&1; code=$?; \
     if [ $code -ne 0 ] || [ ! -s /out/Dynasty.exe ] || [ ! -s /out/Dynasty.pck ] || [ ! -s /out/libwatercore.windows.template_release.x86_64.dll ]; then \
         cat /tmp/export.log >&2; ls -l /out >&2; echo "export failed (exit $code; Dynasty.exe, Dynasty.pck and the water dll must all be there)" >&2; exit 1; \
-    fi; tail -5 /tmp/export.log; ls -l /out
+    fi; tail -5 /tmp/export.log
+# The models pack (Dave 15 Dec 2026): the 3D models go beside the installer, not in it; the game downloads them (scenes/update/update.gd).
+RUN godot --headless --path /game --export-pack "Windows Models" /out/Dynasty_models.pck > /tmp/export_models.log 2>&1; code=$?; \
+    if [ $code -ne 0 ] || [ ! -s /out/Dynasty_models.pck ]; then cat /tmp/export_models.log >&2; echo "models pack export failed (exit $code)" >&2; exit 1; fi; ls -l /out
 
 FROM scratch
 COPY --from=export /out/ /

@@ -166,9 +166,11 @@ var _shoulder_log: MeshInstance3D          # the log across the shoulder (set_sh
 var _shoulder_log_two: MeshInstance3D      # the second log beside it
 var _arm_up: float = 0.0                  # 0 arms hang at the body's side, 1 raised to the camera pose (swing, jab, use, aim)
 var water_depth_at: Callable = Callable()   # (x, z) -> metres of standing water there; set by the client scene, unset in tests
+var water_surface_at: Callable = Callable() # (x, z) -> the water's surface height there (the open sea at 0 m too), NAN for none; set by the client scene
 var variant_slot: int = -1               # the pack slot of the wall variant the wheel chose (doorway, window), -1 for the held one
 var lift_steps: int = 0                  # a held foundation stands this many 0.1 m steps above the ground (mouse wheel, Dave 2026-10-22)
 var _blueprint_yaw: int = 0               # the turn (degrees) the ghost will be placed at
+var snap_off: bool = false               # free placement (V, Dave 16 Dec 2026, R-BUILD-SNAP-TOGGLE): the ghost keeps the aimed spot and the exact turn; stays until V again
 var build_turn: int = 0                   # R's turn (degrees) on top of the way the player faces, for the piece picked or held (Dave 5 Dec 2026); back to 0 for another piece
 var _turn_asked_yaw: int = -1             # the ghost's turn when R was last pressed: the next ghost says when R could not turn it (-1: nothing asked)
 var _first_person: bool = true
@@ -218,7 +220,7 @@ var _bridge_drawn: Array = []   # the ramp lengths and support heights the bridg
 var _blueprint_ok: bool = false
 var _ghost_on_base: bool = false           # the ghost is snapped to a base: a piece on a foundation, or a foundation beside another (the wheel does not lift it)
 var _placement: Dictionary = {}              # structures.json: footprints, gaps, caps (shared with the server's rules)
-var blueprint_state: String = ""            # what the ghost shows now: "open", "covered", "far", or a red reason of PlacementRules.reason_text / blocked(): "close", "overlap", "bed", "camp", "steep", "float", "water", "shallow", "nofire", "notable", "taken", "nodoorway", "mismatch", "wheel_*" (tests read it)
+var blueprint_state: String = ""            # what the ghost shows now: "open", "covered", "far", or a red reason of PlacementRules.reason_text / blocked(): "close", "overlap", "bed", "camp", "steep", "float", "water", "shallow", "onwater", "nofire", "notable", "taken", "nodoorway", "mismatch", "wheel_*" (tests read it)
 var _door_shape: String = ""                # the opening of the doorway a door's ghost is aimed at ("" for any other piece or no doorway): the words of "mismatch" and "taken"
 var _blueprint_shape: Vector2 = Vector2(-1.0, -1.0)
 var _blueprint_next_msec: int = 0
@@ -685,6 +687,32 @@ func turn_piece() -> bool:
 	_turn_asked_yaw = _blueprint_yaw
 	_blueprint_next_msec = 0   # the ghost turns now, not at its next tenth of a second
 	return true
+
+
+# V with a piece picked or held turns snapping off or on (free placement, Dave 16 Dec 2026, R-BUILD-SNAP-TOGGLE). The server snaps the same way:
+# the click carries PlacementRules.FREE_PLACE_FLAG. Returns true when it was used here.
+func toggle_snap() -> bool:
+	if not _blueprinting() and not (holding and _is_placeable()):
+		return false
+
+	if _blueprinting() and blueprints.plan_picked >= 0:
+		_inv._on_notice("A saved building plan always snaps")
+		return true
+
+	snap_off = not snap_off
+	_inv._on_notice("Snap off: free placement" if snap_off else "Snap on")
+	_blueprint_next_msec = 0
+	return true
+
+
+# The lift steps a place click sends: the free placement flag added when snap is off (not for a mine shaft, whose b is its tilt).
+func _place_b(steps: int) -> int:
+	return steps + (PlacementRules.FREE_PLACE_FLAG if _snap_free() else 0)
+
+
+# Snap off for the piece in hand or picked: never for a saved plan (its pieces are sent snapped, _plan_step).
+func _snap_free() -> bool:
+	return snap_off and not (_blueprinting() and blueprints.plan_picked >= 0)
 
 
 # The degrees one press of R turns the piece `kit` places.
@@ -1498,7 +1526,7 @@ func mouse_button(button: int, pressed: bool) -> bool:
 			if blueprints.plan_picked >= 0:
 				_start_plan_place()
 			else:
-				_net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, blueprints.picked, _mine_code if _mine_ghost_on else lift_steps, _blueprint_yaw, _blueprint_at)
+				_net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, blueprints.picked, _mine_code if _mine_ghost_on else _place_b(lift_steps), _blueprint_yaw, _blueprint_at)
 		elif button == MOUSE_BUTTON_LEFT and pressed:
 			_say_why_not()
 
@@ -1506,7 +1534,7 @@ func mouse_button(button: int, pressed: bool) -> bool:
 
 	if _is_placeable():
 		if button == MOUSE_BUTTON_LEFT and pressed and _blueprint_ok:
-			_net.inventory_action.rpc_id(1, Net.ACT_PLACE, _place_slot(), lift_steps, _blueprint_yaw, _blueprint_at)
+			_net.inventory_action.rpc_id(1, Net.ACT_PLACE, _place_slot(), _place_b(lift_steps), _blueprint_yaw, _blueprint_at)
 		elif button == MOUSE_BUTTON_LEFT and pressed:
 			_say_why_not()
 
@@ -2408,7 +2436,7 @@ func _say_why_not() -> void:
 	var why: String = str({
 		"close": "Something is in the way.",
 		"steep": "The ground is too steep there.",
-		"water": "You cannot build in water.",
+		"water": "That cannot stand in water.",
 		"nofire": "Lay a small fire first: the pot hangs over it.",
 		"notable": "Set it on a table.",
 		"far": "Too far to place that. Step closer.",
@@ -2534,6 +2562,12 @@ func _update_blueprint() -> void:
 		if not is_nan(bed):
 			hit = {"position": Vector3(over.x, bed, over.z), "normal": Vector3.UP}
 
+	if PlacementRules.structure_of_kit(_placement, kit).has("raft") and water_surface_at.is_valid():   # a boat's ghost lies on the water, not on the bed (Dave 15 Dec 2026)
+		var on_water: Vector3 = _boat_aim(from, -_camera.global_transform.basis.z)
+
+		if on_water.is_finite() and (hit.is_empty() or float((hit["position"] as Vector3).y) < on_water.y):
+			hit = {"position": on_water, "normal": Vector3.UP}
+
 	_blueprint.visible = not hit.is_empty()
 	_blueprint_ok = not hit.is_empty()
 
@@ -2567,7 +2601,7 @@ func _update_blueprint() -> void:
 		var floor_hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(drop)
 		aim_at = aim_at if floor_hit.is_empty() else (floor_hit["position"] as Vector3)
 
-	var on_grid: Array = PlacementRules.snap(_placement, kit, aim_at, posmod(facing + build_turn, 360), snap_rows, clampi(lift_steps, 0, 1))
+	var on_grid: Array = PlacementRules.snap(_placement, kit, aim_at, posmod(facing + build_turn, 360), snap_rows, clampi(lift_steps, 0, 1), _snap_free())
 	_blueprint_at = on_grid[0]
 	_blueprint_yaw = int(on_grid[1])
 
@@ -2579,7 +2613,7 @@ func _update_blueprint() -> void:
 	if bool(PlacementRules.structure_of_kit(_placement, kit).get("foundation", false)) and not bool(on_grid[2]):
 		_blueprint_at.y += float(lift_steps) * PlacementRules.LIFT_STEP_M
 	_blueprint.global_position = _blueprint_at
-	_blueprint.rotation.y = deg_to_rad(float(_blueprint_yaw)) if PlacementRules.structure_of_kit(_placement, kit).get("piece", false) or (on_grid[2] and PlacementRules.structure_of_kit(_placement, kit).get("floor_grid", false)) else _camera.global_rotation.y + deg_to_rad(float(build_turn))
+	_blueprint.rotation.y = deg_to_rad(float(_blueprint_yaw)) if PlacementRules.structure_of_kit(_placement, kit).get("piece", false) or PlacementRules.structure_of_kit(_placement, kit).get("floor_grid", false) else _camera.global_rotation.y + deg_to_rad(float(build_turn))
 	var on_base: bool = bool(on_grid[2])
 	_ghost_on_base = on_base
 	blueprint_state = PlacementRules.blocked(_placement, kit, _blueprint_at, _inv.placement_rows(), float(_blueprint_yaw))   # every fire and structure, at the turn it goes down at, as the server checks them
@@ -2627,6 +2661,12 @@ func _update_blueprint() -> void:
 			if not is_nan(middle):
 				_blueprint.global_position.y = PlacementRules.seated_ground(_placement, kit, _blueprint_at, deg_to_rad(float(_blueprint_yaw)), probe, middle)
 
+		if blueprint_state == "" and PlacementRules.structure_of_kit(_placement, kit).has("needs_base_lift_m"):   # shown on its own foundation, as the server sets it
+			var base_y: float = PlacementRules.own_base_y(_placement, kit, _blueprint_at, deg_to_rad(float(_blueprint_yaw)), probe)
+
+			if not is_nan(base_y):
+				_blueprint.global_position.y = base_y
+
 	if blueprint_state == "":
 		var lifted: float = float(lift_steps) * PlacementRules.LIFT_STEP_M if (not on_base and bool(PlacementRules.structure_of_kit(_placement, kit).get("foundation", false))) else 0.0
 		var terrain: float = _terrain_y(_blueprint_at.x, _blueprint_at.z, _blueprint_at.y, 14.0)   # 14 m reaches down past a stack of four foundations
@@ -2653,25 +2693,20 @@ func _update_blueprint() -> void:
 
 	var raft_def: Dictionary = PlacementRules.structure_of_kit(_placement, kit)
 
-	if raft_def.has("raft") and water_depth_at.is_valid():   # a Log raft floats (LOG_RAFT.md 5.11): the sea bed under it is not its ground
-		if blueprint_state in ["steep", "float", "wet"]:
-			blueprint_state = ""
+	if raft_def.has("raft") and water_depth_at.is_valid():   # a boat floats (LOG_RAFT.md 5.11): the sea bed under it is not its ground
+		if blueprint_state in ["steep", "float", "wet", "water", "shallow"]:
+			blueprint_state = ""   # any depth will do (Dave 15 Dec 2026: "it should just need to be in water")
 
-		var raft_basis: Basis = Basis(Vector3.UP, deg_to_rad(float(_blueprint_yaw)))
-		var half: Vector2 = Vector2(float(raft_def.get("footprint_x", 4.2)), float(raft_def.get("footprint_z", 5.8))) * 0.5
+		if blueprint_state == "" and not PlacementRules.boat_on_water(raft_def, _blueprint_at, deg_to_rad(float(_blueprint_yaw)), water_depth_at):
+			blueprint_state = "onwater"   # water under all of it, as the server checks (server_rafts.place)
 
-		for corner in [Vector3.ZERO, Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y), Vector3(half.x, 0, -half.y), Vector3(-half.x, 0, -half.y)]:
-			var p: Vector3 = _blueprint_at + raft_basis * corner
-			var depth: float = float(water_depth_at.call(p.x, p.z))
+		if blueprint_state == "":
+			blueprint_state = _water_piece_state(kit)   # the "float" state skipped it above: near another player's building it is red (R-BUILD-CLAN-OWN)
 
-			if blueprint_state == "" and (is_nan(depth) or depth < float(raft_def.get("min_water_m", 0.5))):
-				blueprint_state = "shallow"   # under all of it, as the server checks (server_rafts.place)
+		var surface: float = float(water_surface_at.call(_blueprint_at.x, _blueprint_at.z)) if water_surface_at.is_valid() else NAN
 
-		var bed: float = _terrain_y(_blueprint_at.x, _blueprint_at.z, _blueprint_at.y, 14.0)
-		var over: float = float(water_depth_at.call(_blueprint_at.x, _blueprint_at.z))
-
-		if not is_nan(bed) and not is_nan(over):
-			_blueprint.global_position.y = bed + over   # drawn on the water's surface, where it floats
+		if not is_nan(surface):
+			_blueprint.global_position.y = surface   # drawn on the water's surface, where it floats
 
 	if blueprint_state == "":
 		var covered: bool = footprint != Vector2.ZERO or (_cover_at.is_valid() and _cover_at.call(_blueprint_at))
@@ -2685,6 +2720,27 @@ func _update_blueprint() -> void:
 	var blocked: bool = blueprint_state != "open" and blueprint_state != "covered"   # every reason is red, so a new one can never leave a green ghost that will not place
 	_blueprint_ok = _blueprint_ok and not blocked and (not _blueprinting() or blueprints.plan_picked < 0 or blueprints.can_afford(_build_tier()))   # a single piece without the materials is set down as a blue blueprint site (Dave 5 Nov 2026); a saved plan still needs them all
 	_ghost_material.albedo_color = Color(0.9, 0.2, 0.2, 0.5) if blocked else Color(0.3, 0.9, 0.3, 0.5)
+
+
+# Where a boat's ghost lies (Dave 15 Dec 2026: "it should be trying to place it on the waters surface"): where the aim meets the water's surface,
+# at most BOAT_AIM_M ahead of the player's feet on the flat; from under the water or looking level, BOAT_AIM_M ahead of the feet. INF when there
+# is no water there.
+const BOAT_AIM_M := 4.5   # inside the ghost's 6 m "far" check from the feet; the server allows PLACE_REACH_M + 3 m on the flat (server_rafts.place)
+
+
+func _boat_aim(from: Vector3, look: Vector3) -> Vector3:
+	var feet: Vector3 = _inv._player_position.call() if _inv != null and _inv._player_position.is_valid() else from
+	var flat: Vector3 = Vector3(look.x, 0.0, look.z).normalized() if Vector2(look.x, look.z).length() > 0.01 else Vector3.ZERO
+	var p: Vector3 = feet + flat * BOAT_AIM_M
+	var here: float = float(water_surface_at.call(from.x, from.z))
+
+	if not is_nan(here) and from.y > here and look.y < -0.01:
+		p = from + look * ((from.y - here) / -look.y)   # where the aim meets the water
+		var off: Vector2 = Vector2(p.x - feet.x, p.z - feet.z).limit_length(BOAT_AIM_M)
+		p = Vector3(feet.x + off.x, p.y, feet.z + off.y)
+
+	var y: float = float(water_surface_at.call(p.x, p.z))
+	return Vector3(p.x, y, p.z) if not is_nan(y) else Vector3.INF
 
 
 # A mine shaft's ghost (Dave 4 Dec 2026: "placed based on where you are facing and elevation counts so you can set the angle"; the next snaps to
@@ -4144,6 +4200,11 @@ func _other_tool_hint() -> String:
 	return "%s: nothing to use it on yet" % _inv.table.name_of(held_number())
 
 
+# The snap key and its state for the caption (R-BUILD-SNAP-TOGGLE).
+func _snap_hint() -> String:
+	return "%s: snap %s" % [KeyBindings.label("snap_toggle"), "OFF, free placement" if _snap_free() else "on"]
+
+
 # The line over the hotbar. Dave 10 Nov 2026: it does not name what is in hand ("it doesnt need to say wooden bow in hand. or anything"), so it
 # shows only a state the player has to know: the picked blueprint and why it is red, the hammer's mode, why a placement is red, and the
 # shovel's or hoe's mode. Empty otherwise.
@@ -4164,7 +4225,7 @@ func _caption() -> String:
 		if short and blueprints.plan_picked >= 0:
 			return text + "   (red: not enough materials; right click: the list)"
 
-		return text + "   (left click: set down a blue blueprint, then hit it with a hammer to add the materials; right click: the list)"   # placing never takes materials (Dave 18 Nov 2026)
+		return text + "   (left click: set down a blue blueprint, then hit it with a hammer to add the materials; right click: the list; %s)" % _snap_hint()   # placing never takes materials (Dave 18 Nov 2026)
 
 	if _hammer_tier() > 0 and blueprints.mode == "repair":
 		return "Repair: left click a worn piece to mend it, or a blueprint to fill it from all around you; right click: the menu"
@@ -4177,6 +4238,9 @@ func _caption() -> String:
 
 	if _is_placeable() and wheel_note != "":
 		return wheel_note
+
+	if _is_placeable() and _snap_free():
+		return _snap_hint()
 
 	var tool_class: String = str(_inv.table.entry(held_id()).get("tool_class", "")) if _is_other_tool() else ""
 

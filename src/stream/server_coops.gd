@@ -13,7 +13,7 @@ extends RefCounted
 # Dave 4 Dec 2026, R-ANIMAL-COOP-TIERS). Each game hour they ate is a trust hour for each kind with untamed ones in the pen;
 # at the kind's taming.json days of fed hours they are tame (pen_tame), and a new wild one added restarts the count for the untamed ones only. A pen with
 # no food stops laying and taming; after starve_h hungry hours one animal starves every die_every_h, its carcass left in the store. While a player is within wake_m,
-# a coop's hens and every tame animal walk about it within keep_m (ServerAnimals' tether, the same as Hob's horses), and a cage's untamed
+# a coop's grown birds and every tame animal walk about it within keep_m (ServerAnimals' tether, the same as Hob's horses), and a cage's untamed
 # ones are shown in it, held in place (penned); far off they are taken away and made again on the next visit.
 # Breeding (Dave 4 Dec 2026, R-ANIMAL-COOP-BREEDING): sex is the item (a hen or a male; coops.json broods). With a male and a hen of a kind among a
 # coop's birds some of that kind's eggs are fertile and hatch in the store as chicks; a chick grows to a young bird and a young bird to an adult in
@@ -342,8 +342,8 @@ func _fed_hour(st: Dictionary, h: Dictionary) -> void:
 	for k in h:
 		var tame: int = int(st["pen_tame"].get(k, 0))
 
-		if int(h[k]) <= tame or (coop and _species_of(str(k)) == str(cfg.get("species", "chicken"))):
-			continue   # a coop's chickens are kept tame already
+		if int(h[k]) <= tame or coop:
+			continue   # a coop's birds are kept tame already
 
 		st["pen_trust"][k] = int(st["pen_trust"].get(k, 0)) + 1
 
@@ -894,15 +894,16 @@ func tick(delta: float, players: Array) -> void:
 		_keep_birds(id, it)
 
 
-# Who is shown at pen `id`: [[live item key, penned], ...]. A coop's hens and every tame animal walk about it; a cage's untamed ones sit in
-# it. At most birds_max in all (each counts against the animals' server cap); a coop's untamed wild birds stay in the house, unseen.
+# Who is shown at pen `id`: [[live item key, penned], ...]. Every grown bird in a coop (hens, cocks, pheasants, grouse) and every tame
+# animal walk about it; a cage's untamed ones sit in it. At most birds_max in all (each counts against the animals' server cap).
+# Dave 16 Dec 2026: a grouse put in a coop with a hen must walk about it too (it stayed unseen until tame).
 func _wanted(it: Dictionary, h: Dictionary) -> Array:
 	var st: Dictionary = it["struct"]
 	var p: Dictionary = pen(str(st["kind"]))
 	var out: Array = []
 
 	for k in h:
-		var tame: int = int(h[k]) if bool(p["coop"]) and _species_of(str(k)) == str(cfg.get("species", "chicken")) else mini(int(st.get("pen_tame", {}).get(k, 0)), int(h[k]))
+		var tame: int = int(h[k]) if bool(p["coop"]) else mini(int(st.get("pen_tame", {}).get(k, 0)), int(h[k]))
 
 		for _n in tame:
 			out.append([str(k), false])

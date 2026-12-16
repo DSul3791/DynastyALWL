@@ -1400,6 +1400,11 @@ func _show_flora(now: int) -> void:
 		client.body.global_position.y = subject.y - flora_lift_m + cam_above_m - client.camera.position.y
 
 
+# The client's world root (the terrain's parent), where the items view puts every placed thing; the client itself if there is none yet.
+func _world_root() -> Node:
+	return client.terrain.get_parent() if client.terrain != null and client.terrain.get_parent() != null else client
+
+
 # A labelled row of building pieces (look rig --pieces): one of each named structure (data/items/structures.json key) 4 m ahead of the player, built by the
 # game's own ghost_model (the builder a placed piece and the placement ghost use), spaced by their size, each with a name tag. One "shot runner: piece"
 # line per piece is the pass/fail source: a piece that draws nothing says FAIL. Unknown names were already refused by tools/look_rig.sh.
@@ -1419,7 +1424,7 @@ func _show_pieces(now: int) -> void:
 				continue
 
 			var look_model: Node3D = LookTable.build(look_name)
-			client.add_child(look_model)
+			_world_root().add_child(look_model)
 			look_model.set_meta("piece_name", str(piece_name))
 			look_model.rotation.y = deg_to_rad(pieces_yaw_deg)
 			models.append([str(piece_name), {"state": -1, "look": look_name}, look_model])
@@ -1463,7 +1468,7 @@ func _show_pieces(now: int) -> void:
 		if int(piece_extra.get("site", 0)) >= 1:
 			client.items._make_site_look(model)   # a blueprint site waiting for materials, drawn as the game draws one (inventory_view world rows)
 
-		client.add_child(model)
+		_world_root().add_child(model)   # under the world root as the items view puts placed things, so the game's looks reach it (snow cover)
 		model.set_meta("piece_name", str(piece_name))
 		model.rotation.y = deg_to_rad(pieces_yaw_deg)
 		models.append([str(piece_name), def, model])

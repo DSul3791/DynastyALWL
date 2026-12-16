@@ -1738,7 +1738,7 @@ func tick(delta: float) -> void:
 			seen_d = near_d
 			seen_p = near_p
 
-		if near_d > despawn_m and not a.has("held") and not a.has("hob") and not (bandit_camps != null and a.has("camp") and bandit_camps.is_held(a)):   # a captive waits for his parked captor; a trapped animal stays in its trap
+		if near_d > despawn_m and not a.has("held") and not a.has("hob") and not a.has("bowl_home") and not (bandit_camps != null and a.has("camp") and bandit_camps.is_held(a)):   # a captive waits for his parked captor; a trapped animal stays in its trap
 			gone.append(id)
 			continue
 
@@ -1749,7 +1749,7 @@ func tick(delta: float) -> void:
 
 		# An animal whose hours are over (a songbird at night, a boar at noon: its activity chance is at most off_hours_chance) leaves once no player is close to it,
 		# and only where no player can see it go (coordinator 3 Dec 2026: a horse or bear 50 m off in open ground no longer winks out at dusk; it beds down until out of view).
-		if not kept and not trapped and near_d > float(cfg.get("off_hours_despawn_m", 80.0)) and hour_now.is_valid() and activity_chance(def_s) <= float(cfg.get("off_hours_chance", 0.05)) and _out_of_view_now(a, players):
+		if not kept and not trapped and not a.has("bowl_home") and near_d > float(cfg.get("off_hours_despawn_m", 80.0)) and hour_now.is_valid() and activity_chance(def_s) <= float(cfg.get("off_hours_chance", 0.05)) and _out_of_view_now(a, players):
 			gone.append(id)
 			continue
 
@@ -2067,6 +2067,9 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 
 	if a.has("bowl_lure") and taming != null and taming.step_lure(a, dt, seen_d):
 		return   # walking up to a Food bowl to eat (server_taming.gd); a player near and it gives up, its wild step below takes over
+
+	if a.has("bowl_home") and not a.has("bowl_lure") and taming != null and taming.step_home(a, dt, seen_d):
+		return   # fed at a Food bowl, not yet tame: calm and far off, it walks back to it (server_taming.gd, Dave 16 Dec 2026)
 
 	# Den life (goblins): in the cave it moves only along the cave path, warnings included; at night on the surface it may watch a fire or forage.
 	if def.has("den_life") and goblins != null:

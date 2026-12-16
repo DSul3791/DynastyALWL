@@ -1,6 +1,9 @@
 {
 	"note": "Old rules Dave replaced. Each phrase must not appear in an active file (tools/check_rulings.py): when a ruling in docs/RULINGS.md replaces an older one, add the older rule's telltale phrase here and remove it from every active file in the same PR. Lower case; matched without case.",
 	"retired": [
+		{"phrase": "a bronze chisel (as the barrel)", "replaced_by": "R-BUILD-BARREL-HAMMER", "since": "2026-12-16"},
+		{"phrase": "there is no lobster in the game", "replaced_by": "R-FISH-TRAP-SHELLFISH", "since": "2026-12-15"},
+		{"phrase": "on water at least 0.5 m deep", "replaced_by": "R-SEA-LOG-RAFT", "since": "2026-12-15"},
 		{"phrase": "25 degrees up from flat", "replaced_by": "R-BUILD-ROOF-65", "since": "2026-12-14"},
 		{"phrase": "25 up from flat", "replaced_by": "R-BUILD-ROOF-65", "since": "2026-12-14"},
 		{"phrase": "whether or not you look at it", "replaced_by": "R-CTRL-PICKUP-RETICLE", "since": "2026-12-12"},
@@ -86,6 +89,8 @@
 		{"phrase": "your character is kept on the server", "replaced_by": "R-RELEASE-CLEAN", "since": "2026-11-25"},
 		{"phrase": "character and world are kept on the server", "replaced_by": "R-RELEASE-CLEAN", "since": "2026-11-25"},
 		{"phrase": "b held with a sword", "replaced_by": "R-COMBAT-SWORD", "since": "2026-12-13"},
-		{"phrase": "right click with a sword sweeps", "replaced_by": "R-COMBAT-SWORD", "since": "2026-12-13"}
+		{"phrase": "right click with a sword sweeps", "replaced_by": "R-COMBAT-SWORD", "since": "2026-12-13"},
+		{"phrase": "you cannot build in water", "replaced_by": "R-BUILD-IN-WATER", "since": "2026-12-15"},
+		{"phrase": "it needs a tall foundation", "replaced_by": "R-BUILD-SAWMILL-BASE", "since": "2026-12-15"}
 	]
 }

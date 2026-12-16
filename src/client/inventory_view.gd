@@ -1419,6 +1419,9 @@ func _probe_structure_for(id: int) -> Dictionary:
 		if held != 0:
 			return {"prompt": "Finish cutting the %s with your knife (hold E to take the %s down)" % [CarcassLook.dead_name(str(_world[held].get("sp", ""))).to_lower(), trap_name], "tap": func(): show_notice("Finish it with your knife"), "hold": take_down}
 
+		if item == "bird_trap_set" and _world[id].has("bait"):   # Dave 16 Dec 2026 play test: a set trap says so, not "bait and set" again
+			return {"prompt": "The stick trap is baited with %s and set (hold E to take it down)" % table.in_sentence(table.name_of(table.number_of(str(_world[id]["bait"])))), "tap": func(): show_notice("The stick trap is baited and set"), "hold": take_down}
+
 		if item == "bird_trap_set":   # Dave 1 Dec 2026: E sets it with berries or seeds from the pack; the server says if it is already set or has no bait
 			return {"prompt": "Press E to bait and set the stick trap with berries or seeds (hold E to take it down)", "tap": func():
 				clear_prompt()
@@ -1914,10 +1917,35 @@ func open_container() -> bool:
 
 	if str(best_def.get("station", "")) != "":
 		_open_station(best)
+
+		if str(best_def.get("station", "")) == "grindstone":
+			_sharpen_dullest()   # QA #152: the grindstone makes nothing; E on it sharpens, as R on a dull tool beside it does
+
 		return true
 
 	_ask_open(best)
 	return true
+
+
+# E on a grindstone (QA #152): the pack's edge tool with the most sharpness used goes on the stone (ACT_REPAIR sharpens an edge tool; the server
+# takes the other dull edge tools one after another). None used: the player is told so, so E never seems to do nothing.
+func _sharpen_dullest() -> void:
+	var best_slot: int = -1
+	var most: int = 0
+
+	for slot in range(inventory.slot_count):
+		if inventory.numbers[slot] == 0 or inventory.sharpness_used(slot) <= most or is_broken(slot):   # a broken tool needs mending, not an edge
+			continue
+
+		if SmithingRules.dull_at(table.entry(table.id_of(inventory.numbers[slot])), inventory.inst_of(slot)) > 0:
+			best_slot = slot
+			most = inventory.sharpness_used(slot)
+
+	if best_slot < 0:
+		_on_notice("Your edge tools are all sharp. Put a dull tool in your pack and press E on the grindstone, or R on the tool.")
+		return
+
+	net.inventory_action.rpc_id(1, Net.ACT_REPAIR, best_slot, 0, 0, Vector3.ZERO)
 
 
 # A workbench or forge has no slots of its own: using it opens the crafting screen, which lists only what that station makes (station_makes).
@@ -2161,6 +2189,11 @@ func _note_catch(id: int, extra: Variant, state: int) -> void:
 		_world[id]["live"] = str(extra["live"])   # a stick trap holding a live chicken (Dave 2 Dec 2026)
 	else:
 		_world[id].erase("live")
+
+	if (extra as Dictionary).has("bait"):
+		_world[id]["bait"] = str(extra["bait"])   # a stick trap baited and set (Dave 16 Dec 2026)
+	else:
+		_world[id].erase("bait")
 
 	if state == CARCASS_STATE:
 		_world[id]["sp"] = str(extra.get("sp", ""))
@@ -3796,7 +3829,10 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 	if chest_mode and chest_id >= 0 and removed.has(chest_id):
 		_close_chest()   # the open container went (another player took it down, or it is out of sight): its window shows nothing stale
 
+	var pots_moved: bool = false   # a lit fire or a hung pot came or went: _fit_fires_to_pots after the rows
+
 	for id in removed:
+		pots_moved = pots_moved or (_world.has(id) and _fire_or_pot(int(_world[id]["state"])))
 		_forget(id)
 
 	prof["forget"] = Time.get_ticks_usec() - t_mark
@@ -3812,6 +3848,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		row_name = "%s state %d" % [table.id_of(int(row[1])), int(row[4]) if row.size() > 4 else 0]
 		var id: int = row[0]
 		var state: int = int(row[4]) if row.size() > 4 else 0
+		pots_moved = pots_moved or (state != 0 and _fire_or_pot(state))
 
 		if state == BOULDER_STATE:
 			_show_boulder(id, row)
@@ -4103,6 +4140,10 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 
 	_note_slowest_row(row_usec, row_name)
 	_forget_near()   # and again once the rows are in: nothing kept while they went in (the placed list) outlives them
+
+	if pots_moved:
+		_fit_fires_to_pots()
+
 	var total_ms: float = float(Time.get_ticks_usec() - t_all) / 1000.0
 
 	if total_ms > 30.0:
@@ -6549,6 +6590,30 @@ func _lit_structure_near(pos: Vector3, kind: String, r: float) -> bool:
 			return true
 
 	return false
+
+
+# A Campfire pot hangs on its fire at the fire's own spot (PlacementRules.pot_spot); the 0.3 m is _station_near_now's.
+const POT_ON_FIRE_M := 0.3
+
+
+func _fire_or_pot(state: int) -> bool:
+	return _lit_state(state) or str(_structure_by_state(state).get("attach_to", "")) == "fire"
+
+
+# Each lit fire's flames kept under a pot hung on it, or drawn full again once the pot is gone (BuildingLook.under_pot).
+func _fit_fires_to_pots() -> void:
+	var pots: Array = []
+
+	for id in _placed():
+		if str(_structure_by_state(int(_world[id]["state"])).get("attach_to", "")) == "fire":
+			pots.append(_world[id]["pos"])
+
+	for id in _placed():
+		var state: int = int(_world[id]["state"])
+
+		if _lit_state(state):
+			var at: Vector3 = _world[id]["pos"]
+			BuildingLook.under_pot(_world[id]["node"], _fire_tier(state), pots.any(func(pot: Vector3) -> bool: return at.distance_to(pot) <= POT_ON_FIRE_M))
 
 
 func _lit_fire_near(pos: Vector3, r: float) -> bool:

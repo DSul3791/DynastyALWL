@@ -51,6 +51,7 @@ static func box_roof(centre: Vector2, half_x: float, half_z: float, yaw: float, 
 # A roof covers every spot straight under it, however far down (Dave 12 Dec 2026, R-BUILD-ROOF-COVER-DOWN: "the height of the roof panels should never
 # matter. I should be able to build a 30 storey building with one roof and still be dry all the way down").
 const ROOF_FLOOR_Y := -1.0e6
+const ROOF_EDGE_M := 0.01      # a box reaches this far past its half sizes: a spot on the seam of two panels is under both, whatever float rounding does
 
 
 # The roof of a placed structure: the box from its structures.json "half_x", "half_z" and "height" (a lean-to, every tier's roof piece), turned
@@ -390,12 +391,14 @@ class Index:
 		if int(roof[0]) == 1:
 			return ox * ox + oz * oz <= float(roof[3]) * float(roof[3])
 
-		# Into the box's own axes (yaw about y).
+		# Into the box's own axes, turned as Godot turns the piece (rotation.y = yaw: its +X is (cos, -sin), its +Z (sin, cos)). The old inverse turn
+		# (lx = ox c + oz s) agreed only at quarter turns, so a house set at any other angle had open gaps where four roof boxes meet (Dave 16 Dec 2026:
+		# a campfire under the ridge of a closed log house went out in the rain).
 		var c: float = cos(float(roof[5]))
 		var s: float = sin(float(roof[5]))
-		var lx: float = ox * c + oz * s
-		var lz: float = -ox * s + oz * c
-		return absf(lx) <= float(roof[3]) and absf(lz) <= float(roof[4])
+		var lx: float = ox * c - oz * s
+		var lz: float = ox * s + oz * c
+		return absf(lx) <= float(roof[3]) + ROOF_EDGE_M and absf(lz) <= float(roof[4]) + ROOF_EDGE_M
 
 
 	func chunk_count() -> int:

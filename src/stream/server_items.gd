@@ -1807,6 +1807,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		_pickup(peer, inv, a, count)
 	elif kind == Net.ACT_HIT:
 		_hit(peer, inv, a, Vector2i(b, count), int(at.x) - 1)   # a tree blow's at.x is the held pack slot + 1 (protocol 115)
+	elif kind == Net.ACT_CHEST_MOVE:
+		_chest_action(peer, inv, kind, a, b, count, count)   # count: the store slot it was dragged onto (QA #171)
 	elif kind == Net.ACT_CHEST_OPEN or kind == Net.ACT_CHEST_PUT or kind == Net.ACT_CHEST_TAKE:
 		if kind == Net.ACT_CHEST_OPEN and a >= 0 and _tribe_piece_refuses(peer, a):
 			return   # a goblin camp's chest: not opened, but it says what is in it
@@ -4759,6 +4761,9 @@ func _struct_extra(it: Dictionary) -> Dictionary:
 
 	if _traps != null and _traps.is_snare(it) and it["struct"].has("live"):
 		extra["live"] = str(it["struct"]["live"])   # a stick trap holding a live chicken (Dave 2 Dec 2026): E takes it out
+
+	if _traps != null and _traps.is_snare(it) and it["struct"].has("bait"):
+		extra["bait"] = str(it["struct"]["bait"])   # a stick trap baited and set (Dave 16 Dec 2026 play test: the prompt said "bait and set" again)
 
 	if _mines.is_mine(str(it["struct"].get("kind", ""))):
 		_mines.extra_of(it, extra)   # a mine shaft: its tilt, the share left to dig, done
@@ -8265,6 +8270,10 @@ func _cave_ground(at: Vector3, surface: float) -> float:
 func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps: int = 0, blueprint: Dictionary = {}) -> void:
 	var number: int = 0
 	var kit_id: String = ""
+	var free: bool = lift_steps >= PlacementRules.FREE_PLACE_FLAG   # snap off on the client (R-BUILD-SNAP-TOGGLE): PlacementRules.snap keeps the aimed spot; every check after it is the same
+
+	if free:
+		lift_steps -= PlacementRules.FREE_PLACE_FLAG
 
 	# Every refusal says why (Dave 5 Nov 2026: all items tell you what is wrong when they will not place): never a silent click.
 	if not blueprint.is_empty():   # from the hammer: no kit item, the materials are checked here and taken with the piece
@@ -8341,7 +8350,7 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		_say(peer, OTHERS_NEAR_SAY)   # R-BUILD-CLAN-OWN; the ghost asks the same (_wheel_ask)
 		return
 
-	var on_grid: Array = PlacementRules.snap(_structures_cfg, kit_id, at, yaw_deg, _foundation_rows(), clampi(lift_steps, 0, 1))   # lift_steps is also a roof panel's rise (0) or fall (1) from where it rests
+	var on_grid: Array = PlacementRules.snap(_structures_cfg, kit_id, at, yaw_deg, _foundation_rows(), clampi(lift_steps, 0, 1), free)   # lift_steps is also a roof panel's rise (0) or fall (1) from where it rests
 	at = on_grid[0]
 	yaw_deg = int(on_grid[1])
 	var on_base: bool = bool(on_grid[2])
@@ -8421,7 +8430,7 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		return
 
 	if not on_base and not _structure_of_kit(kit_id).has("needs_running_water") and water_depth_at.is_valid() and PlacementRules.over_water(_structures_cfg, kit_id, spot, deg_to_rad(float(yaw_deg)), func(x, z): return float(water_depth_at.call(Vector3(x, spot.y, z)))):
-		_say(peer, "You cannot build in water.")
+		_say(peer, "That cannot stand in water.")
 		return
 
 	if water_depth_at.is_valid() and PlacementRules.water_short(_structures_cfg, kit_id, spot, func(x, z): return float(water_depth_at.call(Vector3(x, spot.y, z)))):
@@ -8513,34 +8522,20 @@ func _place_fire_site(peer: int, spot: Vector3, row: Dictionary) -> void:
 	_dirty = true
 
 
-# Placement rules of a station that stands on a tall foundation over running water (the sawmill, Dave 2026-10-22): it needs a foundation under it
-# lifted at least needs_base_lift_m off the ground, and the water at its wheel (structures.json needs_running_water, offsets from the middle,
-# turned with the piece) running along the wheel's span. Returns the spot on the foundation top, or a NAN y after telling the player why.
+# Placement rules of a station that brings its own foundation over running water (the sawmill, R-BUILD-SAWMILL-BASE, Dave 15 Dec 2026: "one
+# blueprint placement"): its floor stands needs_base_lift_m over the highest ground under it (PlacementRules.own_base_y), and the water at its wheel
+# (structures.json needs_running_water, offsets from the middle, turned with the piece) runs along the wheel's span. Returns the spot at its floor,
+# or a NAN y after telling the player why.
 func _station_site(peer: int, def: Dictionary, spot: Vector3, yaw_deg: int) -> Vector3:
-	var lift_need: float = float(def.get("needs_base_lift_m", 0.0))
+	if def.has("needs_base_lift_m"):
+		var kit_id: String = str(def.get("kit", ""))
+		var base_y: float = PlacementRules.own_base_y(_structures_cfg, kit_id, spot, deg_to_rad(float(yaw_deg)), func(x, z): return float(ground_height.call(x, z))) if ground_height.is_valid() else spot.y + float(def["needs_base_lift_m"])
 
-	if lift_need > 0.0:
-		var found: bool = false
-
-		for row in _foundation_rows():
-			var base: Dictionary = PlacementRules.structure_of_state(_structures_cfg, int(row["state"]))
-
-			if base.is_empty() or not bool(base.get("foundation", false)):
-				continue
-
-			if not PlacementRules.holds(base, row, spot):   # its footprint at its turn (a foundation may face any way)
-				continue
-
-			var under: float = float(ground_height.call(row["pos"].x, row["pos"].z)) if ground_height.is_valid() else row["pos"].y
-
-			if row["pos"].y - under >= lift_need - 0.02:
-				spot = Vector3(spot.x, row["pos"].y + float(base.get("top_m", 0.3)), spot.z)
-				found = true
-				break
-
-		if not found:
-			_say(peer, "It needs a tall foundation (lifted %.1f m or more)." % lift_need)
+		if is_nan(base_y):
+			_say(peer, "The ground there is not ready yet. Try again in a moment.")
 			return Vector3(spot.x, NAN, spot.z)
+
+		spot = Vector3(spot.x, base_y, spot.z)
 
 	if def.has("needs_running_water") and water_wheel.is_valid():
 		var wheel: Dictionary = _wheel_at(def, spot, yaw_deg)
@@ -10588,7 +10583,7 @@ func _sync_record(id: int, it: Dictionary) -> Array:
 	if it.has("struct"):
 		signature += 7919 * int(round(it["pos"].x * 4.0)) + 104729 * int(round(it["pos"].z * 4.0)) + (3 if it["struct"].has("on") else 0)   # a cart or crate that moved, or a crate lifted or set down, is sent again
 		signature += 211 * int(round(float(it["struct"].get("len", 0.0)) * 20.0)) + 409 * int(floor(_barrel_water_l(id) / 5.0))   # a pipe run split shorter, a barrel's water by 5 L
-		signature += (89 if _whole_catch(it) else 0) + 97 * _trap_catch(it) + (101 + 3 * (absi(hash(str(it["struct"]["live"]))) % 997) if it["struct"].has("live") else 0)   # a catch cut with the knife, or a trap that caught or was emptied (a live chicken too, or a pit's small game changing kind), is sent again
+		signature += (89 if _whole_catch(it) else 0) + 97 * _trap_catch(it) + (101 + 3 * (absi(hash(str(it["struct"]["live"]))) % 997) if it["struct"].has("live") else 0) + (127 if it["struct"].has("bait") else 0)   # a catch cut with the knife, or a trap that caught or was emptied (a live chicken too, or a pit's small game changing kind, or a stick trap baited or its bait eaten), is sent again
 
 	if _rafts.is_raft(it):
 		signature += _rafts.sync_part(it)   # a raft's sail step or anchor changed while it stands still is sent again (the sail furls on X)
@@ -17334,7 +17329,7 @@ func _can_blueprint(peer: int, inv, row: Dictionary) -> bool:
 			return false
 
 	if int(row.get("chisel", 0)) > 0 and _best_tier_slot(inv, "chisel") < int(row["chisel"]):   # blueprints.json "chisel": the lowest chisel tier (Dave 18 Nov 2026: Copper 2, Bronze 3, Iron 4, Steel 5; a better one serves), on the hand bar beside the hammer
-		_say(peer, "You need %s in your hand bar to build that." % _tools_for("chisel", int(row["chisel"])))
+		_say(peer, "You need %s on your hand bar to build that. Keep holding the hammer; the chisel only has to be on the bar." % _tools_for("chisel", int(row["chisel"])))   # Dave 16 Dec 2026: "in your hand bar" read as "in your hand"
 		return false
 
 	if str(row.get("station", "")) != "" and not station_near(peer, str(row["station"]), int(row.get("station_level", 1))):
@@ -20100,6 +20095,29 @@ func _tend_fire(id: int, _it: Dictionary, fire: Dictionary, delta: float) -> voi
 			return
 
 
+# QA #171: a stack dragged to another slot of the same open container moves there (merges with the same item, else swaps), as in the pack.
+# World containers only (not a worn bag, a fire or a site); a smithy's fuel slot and a station's output slots keep their own rules, and a
+# smelter's hopper, input and rack are never mixed, so it takes no moves (its parts take only their own goods, server_smelter.gd).
+func _box_move(peer: int, id: int, box, from_slot: int, to_slot: int) -> void:
+	var it: Dictionary = _items.get(id, {})
+
+	if id <= 0 or not _is_storage(it) or from_slot < 0 or to_slot < 0 or from_slot >= box.slot_count or to_slot >= box.slot_count:
+		return
+
+	var kind: String = str(it["struct"]["kind"])
+	var def: Dictionary = _structures.get(kind, {})
+	var first: int = int(def.get("slots", 0)) if not _one_store(kind) and _out_slots(kind) > 0 else 0
+	var shown: int = box.usable if first == 0 and not _one_store(kind) and box.usable > 0 else box.slot_count   # a chest's hidden end slots stay empty
+
+	if str(def.get("use", "")) == "smelt" or from_slot >= shown or to_slot >= shown or (_fuel_slot_kind(def) and (from_slot == FUEL_SLOT or to_slot == FUEL_SLOT)) or (first > 0 and (from_slot < first) != (to_slot < first)):
+		_reject(peer, 3)
+		return
+
+	box.move(from_slot, to_slot)
+	_push_box(id, box)
+	_dirty = true
+
+
 # Sends fresh contents to whoever has this container open and still stands beside it.
 func _push_box(id: int, box, skip_peer: int = 0) -> void:
 	if not send_chest.is_valid():
@@ -20216,6 +20234,8 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 	if fire_refuses:
 		_say(peer, "A fire takes wood and food.")
 		_reject(peer, 3)
+	elif kind == Net.ACT_CHEST_MOVE:
+		_box_move(peer, id, chest, a, target)
 	elif kind == Net.ACT_CHEST_PUT:
 		_box_put(peer, inv, id, chest, a, count, target)
 	elif kind == Net.ACT_CHEST_TAKE:
@@ -26772,9 +26792,10 @@ func _fish_trap_catch_up(id: int, it: Dictionary, box) -> void:
 	var caught: int = 0
 	var gear: Dictionary = _fish_gear("traps", str(st.get("kind", "")))   # Primitive, Good or Quality (R-FISH-GEAR-TIERS)
 	var mult: float = _gear_mult(gear, it["pos"], 0.0)
+	var sea: bool = water_kind_at.is_valid() and _water_kind_near(it["pos"], 0.0).begins_with("sea")
 
 	for h in mini(whole_h, int(cfg.get("catch_up_h", 24))):
-		if _fish_trap_roll(it["pos"], box, cfg, from_s + (float(h) + 0.5) * 3600.0, gear, mult):   # the hour it rolls for: eels go in only at night
+		if _fish_trap_roll(it["pos"], box, cfg, from_s + (float(h) + 0.5) * 3600.0, gear, mult, sea):   # the hour it rolls for: eels go in only at night
 			caught += 1
 
 	if caught > 0:
@@ -26782,8 +26803,9 @@ func _fish_trap_catch_up(id: int, it: Dictionary, box) -> void:
 
 
 # One game hour of one trap (at_s: the middle of that hour, NAN now): true when a fish went into it. gear, mult: the trap's tier row and its
-# chance multiplier there (_fish_gear, _gear_mult).
-func _fish_trap_roll(pos: Vector3, box, cfg: Dictionary, at_s: float = NAN, gear: Dictionary = {}, mult: float = 1.0) -> bool:
+# chance multiplier there (_fish_gear, _gear_mult). sea: the trap sits in sea water, where a trap with a gear.shellfish share catches that share
+# of the time a lobster or a crab (trap.shellfish) in place of the fish (Dave 15 Dec 2026, R-FISH-TRAP-SHELLFISH).
+func _fish_trap_roll(pos: Vector3, box, cfg: Dictionary, at_s: float = NAN, gear: Dictionary = {}, mult: float = 1.0, sea: bool = false) -> bool:
 	var cell: Vector2i = _fish_cell(pos)
 
 	if fish_stock(cell) <= 0:
@@ -26796,13 +26818,20 @@ func _fish_trap_roll(pos: Vector3, box, cfg: Dictionary, at_s: float = NAN, gear
 		return false
 
 	var number: int = table.number_of(_fish_species(cell, {}, pos, 0.0, at_s))
+	var shellfish: String = _trap_shellfish(cfg, gear) if sea else ""
 
-	if number == 0 or _gear_loses(gear, table.id_of(number)):
+	if shellfish != "":
+		number = table.number_of(shellfish)
+	elif number != 0 and _gear_loses(gear, table.id_of(number)):
 		return false   # a big fish breaks out of a trap too weak for it: no catch this hour, the bait stays
 
-	var eaten: Dictionary = box.take_from_slot(bait_slot, 1) if bait_slot >= 0 else {}   # the bait is eaten; its slot may be where the fish goes
+	if number == 0:
+		return false
 
-	if box.add(number, 1, 0, _fish_inst(table.id_of(number), pos, float(gear.get("size", 1.0)))) > 0:
+	var eaten: Dictionary = box.take_from_slot(bait_slot, 1) if bait_slot >= 0 else {}   # the bait is eaten; its slot may be where the fish goes
+	var inst: Dictionary = {} if shellfish != "" else _fish_inst(table.id_of(number), pos, float(gear.get("size", 1.0)))   # a lobster or crab has its usual weight (weights.json), not a fish's own
+
+	if box.add(number, 1, 0, inst) > 0:
 		if int(eaten.get("number", 0)) != 0:
 			box.add(int(eaten["number"]), 1, int(eaten.get("wear", 0)))   # full: nothing caught, the bait stays
 
@@ -26811,6 +26840,25 @@ func _fish_trap_roll(pos: Vector3, box, cfg: Dictionary, at_s: float = NAN, gear
 	var key: String = "%d,%d" % [cell.x, cell.y]
 	_fish_stock[key][0] = int(_fish_stock[key][0]) - 1
 	return true
+
+
+# A lobster or crab id (trap.shellfish rows [id, share]) gear.shellfish of the time, else "". Only the trap's own tier row has a share.
+func _trap_shellfish(cfg: Dictionary, gear: Dictionary) -> String:
+	var share: float = float(gear.get("shellfish", 0.0))
+
+	if share <= 0.0 or _fate_rng.randf() >= share:   # luck-exempt: nobody stands at a trap while it fishes
+		return ""
+
+	var roll: float = _fate_rng.randf()   # luck-exempt: which one
+	var acc: float = 0.0
+
+	for row in cfg.get("shellfish", []):
+		acc += float(row[1])
+
+		if roll <= acc:
+			return str(row[0])
+
+	return ""
 
 
 func _fish_land(peer: int, inv, _slot: int, state: Dictionary) -> void:
@@ -26973,6 +27021,34 @@ func _sea_near(pos: Vector3, reach: float) -> bool:
 # The node of a cell on a game day: {} when none, else the row of shore_nodes.json "nodes" (deterministic from the cell and the day).
 func shore_node_at(pos: Vector3, day: int, hour: float, season: String) -> Dictionary:
 	return ShoreRules.node_at(_shore_data(), pos, day, hour, season)
+
+
+# QA #163: E at the sea with a water container (shore_nodes.json containers) in the pack takes one Sea water, for salt at a campfire pot or
+# cooking pot. No client sent ACT_GATHER_EDGE, so sea water could not be had. True when the player was answered (filled, or too heavy).
+func _take_sea_water(peer: int, inv) -> bool:
+	if inv == null:
+		return false
+
+	var cfg: Dictionary = _shore_data()
+	var water: int = table.number_of(str(cfg.get("sea_water_item", "sea_water")))
+
+	if water <= 0:
+		return false
+
+	for id in cfg.get("containers", []):
+		var container: int = table.number_of(str(id))
+
+		if container > 0 and inv.count_of(container) > 0:
+			if _fit(peer, inv, water, 1) <= 0:
+				_say(peer, "Too heavy to carry any more")
+				return true
+
+			give(peer, water, 1)
+			_dirty = true
+			_say(peer, "You fill your %s with sea water. Boil it at a campfire pot or cooking pot for salt." % table.sentence_name(container))
+			return true
+
+	return false
 
 
 func gather_edge(peer: int, inv) -> bool:
@@ -35492,6 +35568,10 @@ func _drink_water(peer: int, slot: int = -1, inv = null) -> void:
 	# the sea in reach, the player is told so, whatever the record holds there.
 	if _sea_at_feet(_peer_pos[peer]) or (not shown and _sea_near(_peer_pos[peer], float(thirst.get("reach_m", 3.0)))):
 		if not _fresh_record_near(peer, thirst):
+			if _take_sea_water(peer, inv):
+				_last_drink[peer] = now
+				return
+
 			_say(peer, str(thirst.get("sources", {}).get("say_salt", SALT_SAY)))
 			return
 
@@ -35499,6 +35579,10 @@ func _drink_water(peer: int, slot: int = -1, inv = null) -> void:
 	# brook. The rule below then says whether it runs (_drink_source_ok: "The bed is dry", frozen, salt).
 	if not shown and not _record_water_near(peer, thirst):
 		if _salt_only(peer, thirst):
+			if _take_sea_water(peer, inv):
+				_last_drink[peer] = now
+				return
+
 			_say(peer, str(thirst["sources"].get("say_salt", SALT_SAY)))   # the sea (design section 2)
 		else:
 			_reject_said(peer, 0, "No water within reach.")

@@ -47,6 +47,10 @@ LAUNCH_ONLY = {
     "src/debug/git_stamp.gd": [".git"],                                # the checkout's own .git folder, absent in an export
 }
 
+# The 3D models: not in the client pack but in the "Windows Models" pack beside the installer, which the game downloads and mounts before
+# any page (Dave 15 Dec 2026: no 2 GB installer limit; scenes/update/update.gd). Its include_filter is exactly these globs.
+MODELS = ["assets/animals/*", "assets/models/*", "assets/creatures/*", "assets/character/*", "assets/props/*"]
+MODELS_PRESET = "Windows Models"
 # Never in the client pack, whatever loads them; the server pack needs the world ones (WORLD).
 WORLD = ["worlds/base_world/tiles/*", "worlds/base_world/erosion_delta_v2.bin", "worlds/base_world/water/*"]
 # In neither pack. Folders first: a game file that loads anything under them is a problem (the check fails); the file kinds after them
@@ -217,7 +221,9 @@ def load_presets():
     by_name = {}
 
     for preset in presets.values():
-        if "client_only" in globs(preset.get("custom_features", "")):
+        if preset.get("name") == MODELS_PRESET:
+            by_name["models"] = preset
+        elif "client_only" in globs(preset.get("custom_features", "")):
             by_name["client"] = preset
         else:
             by_name["server"] = preset
@@ -268,11 +274,11 @@ def write(project):
     written = 0
 
     for i, block in enumerate(blocks):
-        if not block.startswith("[preset.") or "exclude_filter=" not in block:
+        if not block.startswith("[preset.") or "exclude_filter=" not in block or 'name="%s"' % MODELS_PRESET in block:
             continue
 
         client_block = re.search(r'(?m)^custom_features="[^"]*client_only', block) is not None
-        wanted = WORLD + DEVELOPER + LOCAL + generated if client_block else DEVELOPER + LOCAL
+        wanted = MODELS + WORLD + DEVELOPER + LOCAL + generated if client_block else DEVELOPER + LOCAL
         blocks[i] = re.sub(r'(?m)^exclude_filter="[^"]*"$', lambda m: 'exclude_filter="%s"' % ", ".join(wanted), block, count=1)
         written += 1
 
@@ -286,7 +292,7 @@ def check(project):
     presets = load_presets()
     problems = []
 
-    for name in ("client", "server"):
+    for name in ("client", "server", "models"):
         if name not in presets:
             problems.append("no %s preset in export_presets.cfg" % name)
 
@@ -313,7 +319,16 @@ def check(project):
             elif project.disk and f not in project.committed and not matches(f, UNTRACKED_OK):
                 problems.append("%s pack carries %s, which is not in git (gitignored or left by a tool; exclude it or remove it)" % (name, f))
 
-    for f in sorted(client_needs - client_pack):
+    if globs(presets["models"].get("include_filter", "")) != MODELS:
+        problems.append("the %s preset's include_filter is not %s" % (MODELS_PRESET, ", ".join(MODELS)))
+
+    models_pack = {f for f in project.files if matches(f, MODELS)}
+
+    for f in sorted(client_pack):
+        if matches(f, MODELS):
+            problems.append("client pack carries %s, a model that belongs in the %s pack" % (f, MODELS_PRESET))
+
+    for f in sorted(client_needs - client_pack - models_pack):
         problems.append("client pack lacks %s, which the client loads" % f)
 
     for f in sorted(client_pack):

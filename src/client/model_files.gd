@@ -8,7 +8,7 @@ extends RefCounted
 # and the model is added in their place. Doors and gates swing the way the code-built ones do; lids and cage doors turn by set_open.
 
 const PATH := "res://data/look/model_files.json"
-const KEEP := ["Flames", "Coals", "Tongues", "Glow", "Embers", "ResourceSurface", "Load", "SawLog"]   # drawn hook nodes the game finds by name: kept with all under them (Load: the Log sleigh's logs, PieceLook.show_load; SawLog: the log a sawmill saws, MillMotion)
+const KEEP := ["Flames", "Coals", "Tongues", "Glow", "Embers", "ResourceSurface", "Load", "SawLog", "Base"]   # drawn hook nodes the game finds by name: kept with all under them (Load: the Log sleigh's logs, PieceLook.show_load; SawLog: the log a sawmill saws, MillMotion; Base: the sawmill's own foundation)
 const MODEL_NODE := "GlbModel"
 const LID_OPEN_DEG := -75.0     # a hinged chest lid: the hinge on the back top edge, the lid turned back about x (hand-off)
 const LIFT_M := 0.3             # a crate, barrel, jar or basket lid lifted off

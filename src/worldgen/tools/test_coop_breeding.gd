@@ -109,6 +109,9 @@ func _init() -> void:
 	hours(coops, coop, 1.0)
 	check(box.count_of(n.call("egg")) == 4 and (st.get("fertile", {}).get("chicken", []) as Array).size() == 2, "with a rooster their eggs are fertile")
 	check(coops._wanted(items._items[coop], coops.held(coop)).has(["live_rooster", false]), "the rooster walks about the coop with the hens, tame")
+	box.add(n.call("live_grouse"), 1)
+	check(coops._wanted(items._items[coop], coops.held(coop)).has(["live_grouse", false]), "a grouse put in the coop walks about it at once, like the hens (Dave 16 Dec 2026)")
+	box.remove(n.call("live_grouse"), 1)
 
 	# A fertile egg hatches after hatch_h hours when it is still in the store: a chick, its sex kept on the coop; the goal "Hatch a chick".
 	coops.cfg["lay"]["live_chicken"] = ["egg", 0.0]

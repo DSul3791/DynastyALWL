@@ -5,7 +5,8 @@ extends SceneTree
 # of animal should strongly affect the difficulty". On the real items and animals modules and data (server_taming.gd, taming.json):
 # every kind has a row and the kind sets the days; food in a Food bowl draws a wild one to walk up (no jumps) and eat once players are off;
 # one step a game day; at its days it is tame, tied within 30 m of the bowl, never flees from or attacks its tamer, and records who tamed it;
-# a player near keeps them off; a blow near the bowl ends the trust; an unfed day costs a step; its tamer's blow makes it wild; a dog
+# fed and not yet tame it stays about the bowl, and one lost is made again out of view; a player near keeps them off; a blow near the bowl
+# ends the trust; an unfed day costs a step once the bowl's food for it is gone; its tamer's blow makes it wild; a dog
 # becomes a companion; the bowl's trust survives a restart.
 #   godot --headless --path . --script res://src/worldgen/tools/test_taming.gd      Prints "Test done: N pass, N fail".
 
@@ -320,6 +321,41 @@ func _init() -> void:
 	stand(items, Vector3(0.0, GROUND, -40.0))
 	walk_to_eat(items, animals, deer)
 	check(int(taming.state(bowl)["trust"]["deer"][0]) == 2, "the next game day it eats again: two steps")
+
+	# Bowl home (Dave 16 Dec 2026, "I thought the animal taming would hang around the bowl"): fed and not yet tame, it stays about the bowl.
+	var doe: Dictionary = animals.animals[deer]
+	check(int(doe.get("bowl_home", 0)) == bowl and int(taming.visitors.get(bowl, {}).get("deer", 0)) == deer, "fed, the deer keeps a home at the bowl")
+	doe["pos"] = Vector3(70.0, GROUND, 0.0)
+	doe["state"] = animals.GRAZE
+	var far_p: Vector3 = Vector3(0.0, GROUND, -400.0)
+
+	for _k in 600:
+		animals._step(doe, 0.25, flat(far_p, doe["pos"]), far_p, flat(far_p, doe["pos"]), far_p)
+
+	check(flat(doe["pos"], Vector3.ZERO) <= 26.0, "wandered 70 m off and calm, it walks back within 25 m of the bowl (%.1f m)" % flat(doe["pos"], Vector3.ZERO))
+	var keep_d: float = flat(doe["pos"], Vector3.ZERO)
+	doe["pos"] = Vector3(40.0, GROUND, 0.0)
+	doe["state"] = animals.GRAZE
+	animals._step(doe, 0.25, 5.0, Vector3(40.0, GROUND, -5.0), 5.0, Vector3(40.0, GROUND, -5.0))
+	check(not doe.has("bowl_home_back"), "a player near: it does not walk to the bowl past them")
+	animals.animals.erase(deer)   # a restart: the animal is gone, its kind's trust stays on the bowl
+	stand(items, Vector3(0.0, GROUND, -40.0))
+	taming.cfg["come_m"] = [400.0, 400.0]
+	taming.tick(1.1, items.peer_positions())
+	var back: int = int(taming.visitors.get(bowl, {}).get("deer", 0))
+	check(back != 0 and animals.animals.has(back) and int(animals.animals[back].get("bowl_home", 0)) == bowl and flat(animals.animals[back]["pos"], Vector3.ZERO) >= 390.0, "gone, another deer is made out of view and comes in (kept %.1f m)" % keep_d)
+	taming.cfg.erase("come_m")
+	deer = back
+	animals.animals[deer]["pos"] = Vector3(-12.0, GROUND, 5.0)
+
+	# Food left in the bowl: days nobody saw it eat cost no trust.
+	clock[0] += 3.0 * DAY
+	taming.cfg["fend_return"] = 1.0   # the tame chicken's empty-bowl days: it comes back (the 75% is checked below)
+	taming.catch_up(bowl)
+	taming.cfg["fend_return"] = 0.75
+	check(int(taming.state(bowl)["trust"].get("deer", [0, 0])[0]) == 2, "three game days with carrots in the bowl and the deer keeps its two steps")
+	box.remove(items.table.number_of("carrot"), box.count_of(items.table.number_of("carrot")))
+	taming.state(bowl)["trust"]["deer"][1] = int(clock[0] / DAY)
 
 	# Three days the deer is not fed cost its two steps (the first day is its day off); the tame chicken eats a suet cake from the bowl each day.
 	box.add(items.table.number_of("suet_cake"), 3 - box.count_of(items.table.number_of("suet_cake")))

@@ -32,20 +32,20 @@ The cookware recipes kept their numbers under new ids, `cook_<dish>_<station>`:
 - Griddle: 433, 440, 444, 455, 457 (`cook_<bread or cakes>_griddle`, was the clay griddle); 448, 449, 450, 459 (`cook_<crab_cakes, egg_nettle_fry, herb_omelette, banana_fritter>_griddle`, was the frying pan); 471 `cook_meatballs_griddle` (was the pan).
 - Kept their station, dropped the cookware: 259 Crab cakes, 260 Egg and nettle fry, 261 Herb omelette, 273 Banana fritter (a plain campfire, CS-4); 33 Stomach tea, 34 Chamomile tea, 35 Willow bark tea (no Wooden bowl); 395 Fish soup (no Copper pot; still locked).
 - Hand mill: 222-226 and Bonemeal now name `"station": "quern"` instead of keeping the Hand mill.
-- Retired, never reused: recipes 394 `copper_pot`, 465 `clay_griddle`, 466 `campfire_roasting_spit`, 467 `iron_grill_grate`, 468 `iron_frying_pan`, 469 `iron_cauldron`, 221 `quern`.
+- Retired, never reused: recipes 465 `clay_griddle`, 466 `campfire_roasting_spit`, 467 `iron_grill_grate`, 468 `iron_frying_pan`, 469 `iron_cauldron`, 221 `quern`.
 
 ## Items
 
-Retired (rows kept for their numbers): 835 Copper - Pot, 1203 Clay - Griddle, 1204 Campfire roasting spit, 1205 Iron - Grill grate, 1206 Iron - Frying pan, 1207 Iron - Cauldron. No save migration (new game, Dave 12 Nov 2026).
+Retired (rows kept for their numbers): 1203 Clay - Griddle, 1204 Campfire roasting spit, 1205 Iron - Grill grate, 1206 Iron - Frying pan, 1207 Iron - Cauldron. No save migration (new game, Dave 12 Nov 2026).
 
-Kept: Wooden bowl #39 (holds water, sold by Hob, carved at the carving station) and Clay - Pot #40 (holds water and builds the Campfire pot). Mortar and pestle #807 stays a hand tool (CS-7; superseded 18 Nov 2026: it is a placed station, MORTAR_PESTLE.md).
+Kept: Wooden bowl #39 (holds water, sold by Hob, carved at the carving station) and Clay - Pot #40 (holds water). 835 Copper - Pot is live again since 16 Dec 2026 as the Campfire pot's part only, made at any smithy (R-FOOD-CAMPFIRE-POT-COPPER). Mortar and pestle #807 stays a hand tool (CS-7; superseded 18 Nov 2026: it is a placed station, MORTAR_PESTLE.md).
 
 ## For Dave (assumed on your behalf, provisional)
 
 - **CS-1** The three new stations need no fuel and are not lit, like the Clay hearth and Oven.
 - **CS-2** Costs: Grill 12 Brick, 4 Stone, 2 Iron ingot. Cooking pot 5 Iron ingot, 2 Iron band. Griddle 3 Iron ingot, 4 Stone. All wooden-hammer blueprints, known from the start, so they arrive with iron.
 - **CS-3** Batches as the cookware had them: the Grill makes 4 skewers a craft, the Cooking pot 3 batches of stew a craft.
-- **CS-4** Before iron nothing gets harder: flatbreads and cakes bake at the Clay hearth, stews use the Campfire pot, the Rosemary joint roasts in the Oven, and Crab cakes, Egg and nettle fry, Herb omelette and Banana fritter cook on a plain campfire (they needed the 4-clay Clay griddle before).
+- **CS-4** Before iron nothing gets harder: flatbreads and cakes bake at the Clay hearth, stews use the Campfire pot (from copper on since 16 Dec 2026, R-FOOD-CAMPFIRE-POT-COPPER), the Rosemary joint roasts in the Oven, and Crab cakes, Egg and nettle fry, Herb omelette and Banana fritter cook on a plain campfire (they needed the 4-clay Clay griddle before).
 - **CS-5** The Cooking pot also cooks everything a Campfire pot cooks. The Grill and Griddle cook only their own recipes.
 - **CS-6** The Hand mill is a placed station built from what the hand tool cost (2 Stone, 1 Stick).
 - **CS-7** Mortar and pestle stays a hand tool held while grinding medicine (four recipes). Superseded 18 Nov 2026: Dave agreed MORTAR_PESTLE.md, it is a placed station.

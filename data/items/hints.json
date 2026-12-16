@@ -220,7 +220,7 @@
 		{
 			"id": "plant_food_pot",
 			"trigger": "has_plant_food_at_fire",
-			"text": "The campfire roasts meat, fish, roots, potatoes and nuts. Other plants cook in a pot: fire 6 clay into a Clay - Pot at this campfire, then hold the hammer, right click, pick Campfire pot and click on the fire (3 sticks, 3 twine, 1 Clay - Pot)."
+			"text": "The campfire roasts meat, fish, roots, potatoes and nuts. Other plants cook in a pot: make a Copper - Pot from 3 copper ingots at a smithy, then hold the hammer, right click, pick Campfire pot and click on the fire (3 sticks, 1 Copper - Pot)."
 		},
 		{
 			"id": "pot_first_dish",

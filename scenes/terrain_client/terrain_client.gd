@@ -2207,9 +2207,10 @@ func _welcome_body(info: Dictionary) -> void:
 	held.struck.connect(func(side: float, weight: float): feel.strike(side, weight))
 	held.shrub_near = _shrub_near
 	held.swath_cut = func(slot: int, tool_class: String) -> float: return harvest.swath(slot, tool_class) if harvest != null else 0.0
+	held.water_surface_at = _surface_for_placing
 	held.water_depth_at = func(x: float, z: float) -> float:
-		var surface: float = flora.water_surface_at(x, z)
-		return 0.0 if is_nan(surface) else WaterVolume.depth(surface, _ground_below(Vector3(x, body.global_position.y, z)))
+		var surface: float = _surface_for_placing(x, z)
+		return 0.0 if is_nan(surface) else WaterVolume.depth(surface, _ground_below(Vector3(x, maxf(body.global_position.y, surface), z)))
 	held.held_light_budget = func(): return quality >= 1
 	if _player_view != null:
 		_player_view.lit_most = func() -> int: return PlayerViewScript.LIT_MOST if quality >= 1 else PlayerViewScript.LIT_MOST_LOW   # Low: one other player's torch lights
@@ -6430,6 +6431,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif KeyBindings.matches(event, "turn_piece") and items != null and not items.open:
 			if held != null:
 				held.turn_piece()   # a piece picked or held: R turns it (the build screen is right click only, Dave 5 Dec 2026)
+		elif KeyBindings.matches(event, "snap_toggle") and items != null and not items.open:
+			if held != null:
+				held.toggle_snap()   # a piece picked or held: V turns snapping off or on (free placement, R-BUILD-SNAP-TOGGLE)
 		elif KeyBindings.matches(event, "open"):
 			if items != null and not flying:
 				items.press_f(Time.get_ticks_msec())   # F opens the chest beside you (Dave 2026-10-22; fly is Ctrl+Shift+G); with a log on the shoulder and nothing to open, F twice puts the log down
@@ -9545,6 +9549,20 @@ func _wet_near(x: float, z: float, m: float) -> bool:
 			return true
 
 	return false
+
+
+# The water's surface at (x, z) for the placing ghost: a lake's or river's (flora's water grid), else the open sea at 0 m where the ground
+# lies under sea level and not under the island (the sea is not in that grid: _water_here reads it the same way). NAN for none.
+func _surface_for_placing(x: float, z: float) -> float:
+	var surface: float = flora.water_surface_at(x, z) if flora != null else NAN
+
+	if is_nan(surface) and not _under_land(Vector3(x, 0.0, z)):
+		var ground: float = _ground_below(Vector3(x, maxf(body.global_position.y, 0.0), z))
+
+		if not is_nan(ground) and ground < 0.0:
+			surface = 0.0
+
+	return surface
 
 
 func _ground_below(p: Vector3) -> float:

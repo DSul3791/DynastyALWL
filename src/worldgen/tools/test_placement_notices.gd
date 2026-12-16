@@ -124,7 +124,7 @@ func _init() -> void:
 	give("chest_kit", 3)
 	items.water_depth_at = func(_p): return 2.0
 	place("chest_kit", Vector3(20.0, 10.0, 10.0))
-	check(said.has("You cannot build in water."), "a chest over 2 m of water: told so (%s)" % str(said))
+	check(said.has("That cannot stand in water."), "a chest over 2 m of water: told so (%s)" % str(said))
 	items.water_depth_at = Callable()
 	items.ground_height = func(x, _z): return 10.0 + (float(x) - 20.0) * 4.0
 	place("chest_kit", Vector3(20.0, 10.0, 10.0))

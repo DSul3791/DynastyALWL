@@ -56,7 +56,7 @@ func _init() -> void:
 		items.append(str(row[0]))
 
 	_check(items.has("plant_fibre") and items.has("thatch"), "tall_grass gives plant_fibre and thatch %s" % str(items))
-	_check(tall["yields"].has("thatch") and tall["season"].has("summer"), "tall_grass is gatherable in summer")
+	_check(tall["yields"].has("thatch") and tall["season"].has("all"), "tall_grass is gatherable in every season, winter too (Dave 15 Dec 2026: \"we can no longer pick the long grass in the field\")")
 
 	# Shrub colliders: none at any height (Dave 5 Nov 2026: bushes, ferns and sticks never stop the player), plants never, trees keep theirs.
 	var K = PlacerScript

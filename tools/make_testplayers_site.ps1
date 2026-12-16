@@ -8,7 +8,8 @@
 #   download\index.html               the download page with the install, join and report steps, /download/ (look: css\dynasty.css)
 #   images\hero.jpg, fonts\           the picture, and the menu fonts with their SIL OFL licence
 #   downloads\Dynasty-build-<N>.zip   the installer, zipped, https://hannibalshouse.duckdns.org/downloads/Dynasty-build-<N>.zip
-#   latest.json                       {"build", "zip", "size_mb", "sha256", "date"} for the bug and idea pages
+#   downloads\Dynasty_models-<N>.pck  the 3D models; the game downloads it beside itself (scenes/update/update.gd)
+#   latest.json                       {"build", "zip", "size_mb", "sha256", "models", "models_sha256", "date"} for the game and the bug and idea pages
 #   files.sha256                      every other file's SHA-256 with its path, for the check on the server (sha256sum -c)
 # Copy it up with the scp line it prints (deploy/testplayers/SERVER.md, which also has the two Caddyfile lines for the login name). Nothing is uploaded from here and no password is written anywhere.
 # -Repo is the checkout whose deploy\testplayers, deploy\testersite\site and assets\ui\fonts are used; by default the one this script sits in.
@@ -56,6 +57,12 @@ else {
 	Compress-Archive -LiteralPath $setup -DestinationPath $zip -CompressionLevel Fastest
 }
 $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+# The models pack (Dave 15 Dec 2026): the game downloads it beside itself (scenes/update/update.gd); players never unzip it.
+$modelsName = "Dynasty_models-$build.pck"
+$models = Join-Path $Out "Dynasty_models.pck"
+if (-not (Test-Path -LiteralPath $models)) { throw "make_testplayers_site: no $models; run tools\make_release.ps1 first" }
+Copy-Item -LiteralPath $models -Destination (Join-Path $downloads $modelsName)
+$modelsHash = (Get-FileHash -LiteralPath $models -Algorithm SHA256).Hash.ToLowerInvariant()
 $sizeMb = [int][Math]::Round((Get-Item -LiteralPath $zip).Length / 1MB)
 $date = (Get-Date).ToString("d MMMM yyyy", [Globalization.CultureInfo]::InvariantCulture)
 
@@ -83,7 +90,7 @@ foreach ($f in "Cinzel-Bold.ttf", "EBGaramond-Regular.ttf", "EBGaramond-SemiBold
 
 # The latest build for the testers' own bug and idea pages (they fill their Build box from it; missing = left empty).
 $isoDate = (Get-Date).ToString("yyyy-MM-dd", [Globalization.CultureInfo]::InvariantCulture)
-[IO.File]::WriteAllText((Join-Path $site "latest.json"), "{`"build`": $build, `"zip`": `"/downloads/$zipName`", `"size_mb`": $sizeMb, `"sha256`": `"$hash`", `"date`": `"$isoDate`"}`n", $utf8)
+[IO.File]::WriteAllText((Join-Path $site "latest.json"), "{`"build`": $build, `"zip`": `"/downloads/$zipName`", `"size_mb`": $sizeMb, `"sha256`": `"$hash`", `"models`": `"/downloads/$modelsName`", `"models_sha256`": `"$modelsHash`", `"date`": `"$isoDate`"}`n", $utf8)
 
 # Every file's SHA-256 with its path from the site root, in sha256sum's format (LF), so the server check is: sha256sum -c.
 $lines = New-Object System.Collections.Generic.List[string]

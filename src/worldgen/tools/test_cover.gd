@@ -17,6 +17,29 @@ func check(ok: bool, what: String) -> void:
 # Built roofs come from structures.json alone (Cover.structure_roof), the same box on client and server (Dave 10 Nov 2026: rain put his torch out
 # in a lean-to; the client's hard-coded lean-to box was 1.5 m tall, so his eye was outside it). Every structure with a height and half extents
 # is a roof; standing inside a lean-to covers the feet and the eye; and the client no longer builds a box of its own.
+# A roof box turns as Godot turns the piece (rotation.y = yaw; Dave 16 Dec 2026: a fire under the ridge of a closed log house set at an angle went out
+# in the rain). Four 2 x 2 m panels of a house turned 30 degrees cover the point where they meet, and a long box covers along its own +X.
+func _turned_roof_checks() -> void:
+	var index = Cover.Index.new()
+	var yaw: float = deg_to_rad(30.0)
+	var basis: Basis = Basis(Vector3.UP, yaw)
+	var corner: Vector3 = Vector3(300.0, 5.0, 300.0)
+
+	for offset in [Vector3(1.0, 0.0, 1.0), Vector3(-1.0, 0.0, 1.0), Vector3(1.0, 0.0, -1.0), Vector3(-1.0, 0.0, -1.0)]:
+		var mid: Vector3 = corner + basis * offset
+		index.add_roof(Cover.box_roof(Vector2(mid.x, mid.z), 1.0, 1.0, yaw, -1.0e6, 10.0))
+
+	check(Cover.at(corner, index) == 1.0, "four turned panels cover the point where they meet")
+
+	for offset in [Vector3(0.9, 0.0, 0.0), Vector3(0.0, 0.0, 1.9), Vector3(-1.9, 0.0, -1.9)]:
+		check(Cover.at(corner + basis * offset, index) == 1.0, "a turned house's roof covers its own floor at %s" % str(offset))
+
+	var long_index = Cover.Index.new()
+	long_index.add_roof(Cover.box_roof(Vector2(0.0, 0.0), 6.0, 0.5, yaw, -1.0e6, 10.0))
+	check(Cover.at(basis * Vector3(5.0, 1.0, 0.0), long_index) == 1.0, "a turned long box covers along its own +X")
+	check(Cover.at(basis * Vector3(0.0, 1.0, 3.0), long_index) == 0.0, "and not across its own Z beyond its half width")
+
+
 func _structure_roof_checks() -> void:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/structures.json"))
 	var structures: Dictionary = parsed.get("structures", {}) if typeof(parsed) == TYPE_DICTIONARY else {}
@@ -140,6 +163,7 @@ func _init() -> void:
 	roof_index.remove_roof(disc)
 	check(roof_index.roof_count() == 0, "roofs gone")
 	_structure_roof_checks()
+	_turned_roof_checks()
 
 	# Bare broadleaves in winter (docs/design/cover_by_season_design.md): an oak (species 5) shelters nothing in winter, a
 	# spruce (species 6) still does; the oak covers in summer and without the switch; its crown depth (litter) stays; felling keeps step.

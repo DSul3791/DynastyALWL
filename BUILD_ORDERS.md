@@ -85,7 +85,7 @@ Rule of thumb for order inside a tier: tools first (they speed everything else),
 | 75 | Wooden hammer | wooden_block x1, stick x1, twine x1 | hand | 5 | yes |
 | 76 | Rough bed | thatch x10, stick x4, twine x2 | hand | 10 | yes |
 | 77 | Shore net | twine x8, stone x4 | hand | 12 | yes |
-| 78 | Campfire pot | stick x3, twine x3, clay_pot x1 | hand | 15 | yes |
+| 78 | Campfire pot | stick x3, copper_pot x1 | hand | 15 | yes |
 | 79 | Wooden arrow | stick x2, feather x2 | hand | 4 | yes |
 | 80 | Stone arrow | stick x2, feather x2, stone x2 | hand | 6 | yes |
 | 81 | Quiver | hide x2, twine x2 | hand | 6 | yes |

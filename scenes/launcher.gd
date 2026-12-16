@@ -14,6 +14,9 @@ const STOP_WAIT_MSEC := 60000                   # how long Play waits for that s
 func _ready() -> void:
 	var role := AppConfig.get_command_line_value("role", "play")
 
+	if Engine.has_meta("update_checked") or not UpdatePage.should_check():
+		UpdatePage.mount_models()   # the models pack beside the game; not before the update page, which may replace it (Windows locks an open file)
+
 	if role == "play":
 		LookWarm.start(get_tree())   # the waterfall mist, rain and snow looks are made during the menus, one a frame (look_warm.gd)
 

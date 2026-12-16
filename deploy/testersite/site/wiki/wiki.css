@@ -59,3 +59,10 @@ blockquote cite { display: block; font-style: normal; font-size: 0.95rem; color:
   ul.facts li .tag { width: auto; }
   .wt td.nm { white-space: normal; }
 }
+/* Items A-Z (dictionary list) */
+.toc.az a { display: inline-block; min-width: 1.4em; text-align: center; font-weight: 600; }
+.panel h3 { font: 700 1.3rem/1.2 "Cinzel", Georgia, serif; color: var(--red); border-bottom: 1px solid var(--line); margin: 22px 0 6px; }
+dl.howto dt { font-weight: 700; color: var(--ink); margin: 14px 0 2px; display: flex; align-items: center; gap: 6px; scroll-margin-top: 10px; }
+dl.howto dd { margin: 0 0 0 46px; }
+dl.howto dd p { margin: 2px 0; }
+dl.howto dd ul { margin: 2px 0 4px; padding-left: 20px; }

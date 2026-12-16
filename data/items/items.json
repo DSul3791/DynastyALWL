@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1733,
+	"next_number": 1737,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -2920,7 +2920,7 @@
 			"number": 240,
 			"retired": true,
 			"name": "Sawmill",
-			"description": "A saw frame on a tall foundation, driven by a water wheel in running water.",
+			"description": "A saw frame on its own stone foundation, driven by a water wheel in running water.",
 			"kind": "placeable",
 			"stack": 1,
 			"unstackable": true,
@@ -4099,6 +4099,42 @@
 			"stack": 10000,
 			"look_alikes": [],
 			"value": 8
+		},
+		"lobster": {
+			"number": 1733,
+			"name": "Lobster",
+			"description": "A lobster caught in a fish trap on the sea bed. Cook it before you eat it.",
+			"kind": "food",
+			"stack": 10000,
+			"look_alikes": [],
+			"value": 15
+		},
+		"crab": {
+			"number": 1734,
+			"name": "Crab",
+			"description": "A crab caught in a fish trap on the sea bed. Cook it before you eat it.",
+			"kind": "food",
+			"stack": 10000,
+			"look_alikes": [],
+			"value": 8
+		},
+		"roast_lobster": {
+			"number": 1735,
+			"name": "Cooked lobster",
+			"description": "A lobster cooked red over a fire. Rich, sweet white meat.",
+			"kind": "food",
+			"stack": 10000,
+			"look_alikes": [],
+			"value": 20
+		},
+		"roast_crab": {
+			"number": 1736,
+			"name": "Cooked crab",
+			"description": "A crab cooked red over a fire. Crack the shell for the meat.",
+			"kind": "food",
+			"stack": 10000,
+			"look_alikes": [],
+			"value": 12
 		},
 		"boiled_egg": {
 			"number": 362,
@@ -9408,18 +9444,15 @@
 			"copper_pot": {
 				"number": 835,
 				"name": "Copper - Pot",
-				"description": "A hammered copper pot. Holds three litres and cooks soups over a fire.",
-				"kind": "container",
+				"description": "A hammered copper pot. Hang it over a fire with the hammer as a Campfire pot.",
+				"kind": "material",
 				"stack": 1,
 				"unstackable": true,
-				"capacity_ml": 3000,
 				"look_alikes": [
 					"Clay - Pot"
 				],
 				"value": 50,
-				"future": true,
-				"retired": true,
-				"note": "Retired 17 Nov 2026 (Dave: \"We dont use things like pots pans and griddles we use cooking stations\"). Its cooking moved to the Grill, Cooking pot and Griddle stations; the row stays for its number, never reuse it."
+				"note": "Dave 16 Dec 2026 (R-FOOD-CAMPFIRE-POT-COPPER): made at any smithy, the pot of the Campfire pot. Not cookware to carry (Dave 17 Nov 2026: cooking uses stations), so no water and no cooking of its own."
 			},
 			"fish_soup": {
 				"number": 836,
@@ -13847,7 +13880,7 @@
 		"sturdy_stone_bridge_5": {"number": 1668, "name": "Sturdy - Bridge 5 m", "description": "Cut stone in mortar between low parapets, on stone piers, with a ramp down to the ground at each end.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 539. Dave 5 Dec 2026 (R-BUILD-BRIDGES). The building tiers plan s7 Mason row (Dave 22 Oct 2026): 3 cut stone blocks and 1 mortar per metre of deck and of ramp (per_m), a mason pier every 10 m at 6 cut stone blocks and 4 mortar per metre of its height (support_per_m); a 5 m deck built in place with the hammer (docs/design/BRIDGES.md)."},
 		"sturdy_stone_bridge_10": {"number": 1669, "name": "Sturdy - Bridge 10 m", "description": "Cut stone in mortar between low parapets, on stone piers, with a ramp down to the ground at each end.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 540. Dave 5 Dec 2026 (R-BUILD-BRIDGES). The building tiers plan s7 Mason row (Dave 22 Oct 2026): 3 cut stone blocks and 1 mortar per metre of deck and of ramp (per_m), a mason pier every 10 m at 6 cut stone blocks and 4 mortar per metre of its height (support_per_m); a 10 m deck built in place with the hammer (docs/design/BRIDGES.md)."},
 		"sturdy_stone_bridge_20": {"number": 1670, "name": "Sturdy - Bridge 20 m", "description": "Cut stone in mortar between low parapets, on stone piers, with a ramp down to the ground at each end.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 541. Dave 5 Dec 2026 (R-BUILD-BRIDGES). The building tiers plan s7 Mason row (Dave 22 Oct 2026): 3 cut stone blocks and 1 mortar per metre of deck and of ramp (per_m), a mason pier every 10 m at 6 cut stone blocks and 4 mortar per metre of its height (support_per_m); a 20 m deck built in place with the hammer (docs/design/BRIDGES.md)."},
-		"log_raft": {"number": 1693, "name": "Log raft", "description": "Lashed logs with a plank deck and a square sail. Slow, but the wind takes it where you steer.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 550, blueprint 427. Dave 13 Dec 2026 (docs/design/LOG_RAFT.md): the first boat; built with the hammer on water at least 0.5 m deep (coordinator decision 13 Dec 2026, real weights kept)."},
-		"outrigged_canoe": {"number": 1695, "name": "Outrigged Canoe", "description": "A dugout canoe with an outrigger float and a crab-claw sail. Fast, and it sails close to the wind.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 552, blueprint 429. Dave 13 Dec 2026 (docs/design/OutriggedCanoe.md): the second boat; built with the hammer on water at least 0.7 m deep, within 20 m of the shore."}
+		"log_raft": {"number": 1693, "name": "Log raft", "description": "Lashed logs with a plank deck and a square sail. Slow, but the wind takes it where you steer.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 550, blueprint 427. Dave 13 Dec 2026 (docs/design/LOG_RAFT.md): the first boat; built with the hammer on water (coordinator decision 13 Dec 2026, real weights kept)."},
+		"outrigged_canoe": {"number": 1695, "name": "Outrigged Canoe", "description": "A dugout canoe with an outrigger float and a crab-claw sail. Fast, and it sails close to the wind.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 552, blueprint 429. Dave 13 Dec 2026 (docs/design/OutriggedCanoe.md): the second boat; built with the hammer on water, within 20 m of the shore."}
 	}
 }
