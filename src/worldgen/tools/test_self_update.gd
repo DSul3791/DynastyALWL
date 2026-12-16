@@ -41,7 +41,7 @@ func _initialize() -> void:
 	check(UpdatePage.models_pack(JSON.stringify({"build": 13000, "models": "/downloads/m.pck", "models_sha256": "abc"}), 13000).is_empty(), "a bad models hash: none")
 	check(not UpdatePage.mount_models(), "an editor run mounts no models pack (res:// has the models)")
 	var args: PackedStringArray = UpdatePage.installer_args("C:/Games/Dynasty")
-	check(args.has("/VERYSILENT") and args.has("/DIR=C:\\Games\\Dynasty") and args.has("/relaunch=1"), "silent install into the game's own folder, then a restart")
+	check(args.has("/SILENT") and not args.has("/VERYSILENT") and args.has("/DIR=C:\\Games\\Dynasty") and args.has("/relaunch=1"), "silent install with its progress shown (QA #154) into the game's own folder, then a restart")
 	var history: String = FileAccess.get_file_as_string("res://deploy/testersite/site/history.json")
 	var builds: Array = UpdatePage.history_builds(history)
 	check(builds.size() > 0 and (builds[0] as Dictionary).has("fixes"), "the site's history.json gives the builds for the after-update window")

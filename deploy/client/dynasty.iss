@@ -25,7 +25,7 @@ SolidCompression=yes
 UninstallDisplayIcon={app}\Dynasty.exe
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
-; The game's auto-update (scenes/update/update.gd) runs this silently while the game quits: close it if it is still running.
+; The game's auto-update (scenes/update/update.gd) runs this with /SILENT (progress shown, QA #154) while the game quits: close it if it is still running.
 CloseApplications=force
 RestartApplications=no
 
