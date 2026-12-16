@@ -15,6 +15,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 KNOWN_OPEN = {}
 GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-BUILD-BLUEPRINT-ORDER": ["test_blueprint_order"],
+    "R-BUILD-STAIR-TOP": ["test_placement_rules"],
+    "R-BUILD-SNAP-TOGGLE": ["test_placement_rules"],
     "R-RES-LOGS-STAY": ["test_server_items"],
     "R-SOUND-SOFT-STEPS": ["test_slot_sounds"],
     "R-BUILD-FIREPLACE-FIRE": ["test_lit_fixture"],
@@ -512,6 +514,20 @@ def blueprint_order():
     rows = src[src.find("func _foundation_rows"):src.find("func _ground_under")]
     repair = src[src.find("func _repair_struct"):src.find("func _repair_struct") + 2000]
     check("R-BUILD-BLUEPRINT-ORDER", '"site"' not in rows and "_site_waits_on_base(it)" in repair, "sites snap to sites (_foundation_rows keeps them) and the hammer waits on the base")
+
+
+def stair_top():
+    """R-BUILD-STAIR-TOP: snap tries a flight's top end on the landing above before the floor grid under its foot."""
+    src = (ROOT / "src/shared/placement_rules.gd").read_text(encoding="utf-8")
+    snap = src[src.find("static func snap("):src.find("static func ceiling_beside")]
+    check("R-BUILD-STAIR-TOP", "stair_top_spot(" in snap and snap.find("stair_top_spot(") < snap.find("floor_grid_spot("), "stairs snap their top end first")
+
+
+def snap_toggle():
+    """R-BUILD-SNAP-TOGGLE: a snap-off key, and the server snaps the same way the ghost did."""
+    keys = (ROOT / "src/client/key_bindings.gd").read_text(encoding="utf-8")
+    server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-BUILD-SNAP-TOGGLE", '["snap_toggle",' in keys and "PlacementRules.FREE_PLACE_FLAG" in server and "clampi(lift_steps, 0, 1), free)" in server, "snap toggle key and the server's free snap")
 
 
 def tier_materials():
@@ -1900,7 +1916,7 @@ def main():
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
              "R-FLORA-WITNESS-GLOW": witness_glow, "R-PLAYER-CRAWL": stealth, "R-HUNT-DEAD-NAME": dead_names, "R-HUNT-SIGN-SOUND": sign_sound, "R-CORE-PASS-OUT": pass_out,
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
-             "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-FLORA-SOFTWOOD-HILLS": softwood_hills, "R-BUILD-ROOF-COVER-DOWN": roof_cover_down, "R-BUILD-BLUEPRINT-ORDER": blueprint_order, "R-BUILD-TIER-MATERIALS": tier_materials, "R-FARM-PLANT-NO-LIMIT": plant_no_limit, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
+             "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-FLORA-SOFTWOOD-HILLS": softwood_hills, "R-BUILD-ROOF-COVER-DOWN": roof_cover_down, "R-BUILD-BLUEPRINT-ORDER": blueprint_order, "R-BUILD-STAIR-TOP": stair_top, "R-BUILD-SNAP-TOGGLE": snap_toggle, "R-BUILD-TIER-MATERIALS": tier_materials, "R-FARM-PLANT-NO-LIMIT": plant_no_limit, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SKILLS-ATHLETICS": athletics_physical, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-IN-WATER": build_in_water, "R-BUILD-SAWMILL-BASE": sawmill_base, "R-BUILD-FOUNDATION-SLOPE": foundation_slope, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-DECONSTRUCT": deconstruct, "R-UI-SCALE": ui_scale, "R-UI-NO-ADMIN-KEYS": no_admin_keys, "R-BUILD-KNIFE-SMALL": knife_small, "R-UI-SCREENSHOTS": screenshots, "R-ITEM-PICKUP-100": pickup_100, "R-CREATURE-DRAGON-TALK": dragon_talk, "R-COMFORT-REST": comfort_rest, "R-NPC-CAMP-WAGONS": camp_wagons, "R-FISH-RIVER-NET": river_net, "R-FISH-TRAP-ROPE": trap_rope, "R-FISH-TRAP-SHELLFISH": trap_shellfish, "R-BUILD-WALL-SIZES": wall_sizes, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-FARM-BLUEBERRY": blueberry_bush, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,

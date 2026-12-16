@@ -224,7 +224,7 @@ const ACT_DROP := 1       # a = slot, count = how many, at = where it lands
 const ACT_PICKUP := 2     # a = world item id (count on a Felled trunk: 8 or 12, the feet of log a saw cuts off it, protocol 182)
 const ACT_ADMIN_GIVE := 3 # a = item number, count (admin tool; tests only)
 const ACT_CRAFT := 4      # a = recipe number (data/items/recipes.json), at.x = the held pack slot + 1 (126): a kept tool must be in hand
-const ACT_PLACE := 6      # a = slot of a placeable item, at = where (a campfire kit becomes a fire)
+const ACT_PLACE := 6      # a = slot of a placeable item, at = where (a campfire kit becomes a fire); b = lift steps, plus PlacementRules.FREE_PLACE_FLAG with snap off (R-BUILD-SNAP-TOGGLE, also on ACT_PLACE_BLUEPRINT)
 const ACT_MINE := 8       # a = the held pack slot + 1 (from 117), b = 1 (from 118): the swing struck nothing, at is a point in the air and the swing only tires; b = 0: at = the point struck, the swing tires whatever it meets and on bare rock the pick or axe in hand gives stone
 const ACT_HIT := 7        # a = tree id, b = flora chunk x, count = flora chunk z, at.x = the held pack slot + 1: one blow on a standing tree with the axe in hand; with b = HIT_BOULDER, a = a boulder's world id, count = the held pack slot + 1: one blow on a boulder with the pick or axe in hand
 const HIT_BOULDER := -1000000   # the b of an ACT_HIT that strikes a boulder, not a tree

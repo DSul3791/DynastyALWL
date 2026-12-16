@@ -170,6 +170,7 @@ var water_surface_at: Callable = Callable() # (x, z) -> the water's surface heig
 var variant_slot: int = -1               # the pack slot of the wall variant the wheel chose (doorway, window), -1 for the held one
 var lift_steps: int = 0                  # a held foundation stands this many 0.1 m steps above the ground (mouse wheel, Dave 2026-10-22)
 var _blueprint_yaw: int = 0               # the turn (degrees) the ghost will be placed at
+var snap_off: bool = false               # free placement (V, Dave 16 Dec 2026, R-BUILD-SNAP-TOGGLE): the ghost keeps the aimed spot and the exact turn; stays until V again
 var build_turn: int = 0                   # R's turn (degrees) on top of the way the player faces, for the piece picked or held (Dave 5 Dec 2026); back to 0 for another piece
 var _turn_asked_yaw: int = -1             # the ghost's turn when R was last pressed: the next ghost says when R could not turn it (-1: nothing asked)
 var _first_person: bool = true
@@ -686,6 +687,23 @@ func turn_piece() -> bool:
 	_turn_asked_yaw = _blueprint_yaw
 	_blueprint_next_msec = 0   # the ghost turns now, not at its next tenth of a second
 	return true
+
+
+# V with a piece picked or held turns snapping off or on (free placement, Dave 16 Dec 2026, R-BUILD-SNAP-TOGGLE). The server snaps the same way:
+# the click carries PlacementRules.FREE_PLACE_FLAG. Returns true when it was used here.
+func toggle_snap() -> bool:
+	if not _blueprinting() and not (holding and _is_placeable()):
+		return false
+
+	snap_off = not snap_off
+	_inv._on_notice("Snap off: free placement" if snap_off else "Snap on")
+	_blueprint_next_msec = 0
+	return true
+
+
+# The lift steps a place click sends: the free placement flag added when snap is off (not for a mine shaft, whose b is its tilt).
+func _place_b(steps: int) -> int:
+	return steps + (PlacementRules.FREE_PLACE_FLAG if snap_off else 0)
 
 
 # The degrees one press of R turns the piece `kit` places.
@@ -1499,7 +1517,7 @@ func mouse_button(button: int, pressed: bool) -> bool:
 			if blueprints.plan_picked >= 0:
 				_start_plan_place()
 			else:
-				_net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, blueprints.picked, _mine_code if _mine_ghost_on else lift_steps, _blueprint_yaw, _blueprint_at)
+				_net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, blueprints.picked, _mine_code if _mine_ghost_on else _place_b(lift_steps), _blueprint_yaw, _blueprint_at)
 		elif button == MOUSE_BUTTON_LEFT and pressed:
 			_say_why_not()
 
@@ -1507,7 +1525,7 @@ func mouse_button(button: int, pressed: bool) -> bool:
 
 	if _is_placeable():
 		if button == MOUSE_BUTTON_LEFT and pressed and _blueprint_ok:
-			_net.inventory_action.rpc_id(1, Net.ACT_PLACE, _place_slot(), lift_steps, _blueprint_yaw, _blueprint_at)
+			_net.inventory_action.rpc_id(1, Net.ACT_PLACE, _place_slot(), _place_b(lift_steps), _blueprint_yaw, _blueprint_at)
 		elif button == MOUSE_BUTTON_LEFT and pressed:
 			_say_why_not()
 
@@ -2574,7 +2592,7 @@ func _update_blueprint() -> void:
 		var floor_hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(drop)
 		aim_at = aim_at if floor_hit.is_empty() else (floor_hit["position"] as Vector3)
 
-	var on_grid: Array = PlacementRules.snap(_placement, kit, aim_at, posmod(facing + build_turn, 360), snap_rows, clampi(lift_steps, 0, 1))
+	var on_grid: Array = PlacementRules.snap(_placement, kit, aim_at, posmod(facing + build_turn, 360), snap_rows, clampi(lift_steps, 0, 1), snap_off)
 	_blueprint_at = on_grid[0]
 	_blueprint_yaw = int(on_grid[1])
 
@@ -4173,6 +4191,11 @@ func _other_tool_hint() -> String:
 	return "%s: nothing to use it on yet" % _inv.table.name_of(held_number())
 
 
+# The snap key and its state for the caption (R-BUILD-SNAP-TOGGLE).
+func _snap_hint() -> String:
+	return "%s: snap %s" % [KeyBindings.label("snap_toggle"), "OFF, free placement" if snap_off else "on"]
+
+
 # The line over the hotbar. Dave 10 Nov 2026: it does not name what is in hand ("it doesnt need to say wooden bow in hand. or anything"), so it
 # shows only a state the player has to know: the picked blueprint and why it is red, the hammer's mode, why a placement is red, and the
 # shovel's or hoe's mode. Empty otherwise.
@@ -4193,7 +4216,7 @@ func _caption() -> String:
 		if short and blueprints.plan_picked >= 0:
 			return text + "   (red: not enough materials; right click: the list)"
 
-		return text + "   (left click: set down a blue blueprint, then hit it with a hammer to add the materials; right click: the list)"   # placing never takes materials (Dave 18 Nov 2026)
+		return text + "   (left click: set down a blue blueprint, then hit it with a hammer to add the materials; right click: the list; %s)" % _snap_hint()   # placing never takes materials (Dave 18 Nov 2026)
 
 	if _hammer_tier() > 0 and blueprints.mode == "repair":
 		return "Repair: left click a worn piece to mend it, or a blueprint to fill it from all around you; right click: the menu"
@@ -4206,6 +4229,9 @@ func _caption() -> String:
 
 	if _is_placeable() and wheel_note != "":
 		return wheel_note
+
+	if _is_placeable() and snap_off:
+		return _snap_hint()
 
 	var tool_class: String = str(_inv.table.entry(held_id()).get("tool_class", "")) if _is_other_tool() else ""
 

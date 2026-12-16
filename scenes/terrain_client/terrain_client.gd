@@ -6431,6 +6431,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif KeyBindings.matches(event, "turn_piece") and items != null and not items.open:
 			if held != null:
 				held.turn_piece()   # a piece picked or held: R turns it (the build screen is right click only, Dave 5 Dec 2026)
+		elif KeyBindings.matches(event, "snap_toggle") and items != null and not items.open:
+			if held != null:
+				held.toggle_snap()   # a piece picked or held: V turns snapping off or on (free placement, R-BUILD-SNAP-TOGGLE)
 		elif KeyBindings.matches(event, "open"):
 			if items != null and not flying:
 				items.press_f(Time.get_ticks_msec())   # F opens the chest beside you (Dave 2026-10-22; fly is Ctrl+Shift+G); with a log on the shoulder and nothing to open, F twice puts the log down
