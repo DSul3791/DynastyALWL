@@ -2470,8 +2470,8 @@
 				"17": "FlyGliding",
 				"21": "StandGrazingA_1"
 			},
-			"note": "Dave 4 Dec 2026 (R-ANIMAL-BIRD-REUSE): grouse, seabirds and songbirds reuse the bird models and animations we already have (new bird models cannot be animated). The grouse is the WildMesh Guineafowl (its rig, clips and texture) at red grouse size (0.40 m, the guineafowl 0.5 m) with its grey speckled feathers tinted red-brown. It walks, pecks, bursts up on its flush (15 flapping, 17 gliding) as the guineafowl does. ground_m is the guineafowl's scaled to this size; Lane A pictures and tools/ground_check.gd confirm it once seen.",
-			"length_m": 0.4,
+			"note": "Dave 4 Dec 2026 (R-ANIMAL-BIRD-REUSE): grouse, seabirds and songbirds reuse the bird models and animations we already have (new bird models cannot be animated). The grouse is the WildMesh Guineafowl (its rig, clips and texture) at a hen's size (length_m 0.80; Dave 16 Dec 2026: \"make the grouse the same size\" as a chicken side by side. tools/size_check.gd on Lane A drew it at 0.40 only 0.31 m long and 0.20 m tall; the chicken is 0.54 m long, 0.48 m tall) with its grey speckled feathers tinted red-brown. It walks, pecks, bursts up on its flush (15 flapping, 17 gliding) as the guineafowl does. ground_m is the guineafowl's scaled to this size; Lane A pictures and tools/ground_check.gd confirm it once seen.",
+			"length_m": 0.8,
 			"materials": [
 				{
 					"match": "",
@@ -2490,7 +2490,7 @@
 					"Idle_Breathing"
 				]
 			},
-			"ground_m": -0.076
+			"ground_m": -0.152
 		},
 		"seabird": {
 			"scene": "res://assets/animals/goose/SK_Goose.fbx",
