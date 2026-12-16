@@ -66,7 +66,7 @@ The check found the systems for all six activities in dev. The gaps are mostly i
 B4. **Tier materials above Refined.** R-BUILD-TIER-MATERIALS. Done 15 Dec 2026 (Dave's list, thread's amounts): Sturdy, Superior, Engineered and Fortified pieces take their own nails, planks, boards and ingots. Not yet played.
 
 ### Fishing
-F3. **Lobster or crab pots at sea.** No such catch exists. It needs new items. **Dave only** (FISHING.md open question 2).
+None open. F3 (lobster and crab at sea): Dave 15 Dec 2026, the Quality fish trap catches them (R-FISH-TRAP-SHELLFISH).
 
 ### Farming
 None open. Farming goals are in dev (#2572). QA #136 (which plants give food) is in dev (#2576).

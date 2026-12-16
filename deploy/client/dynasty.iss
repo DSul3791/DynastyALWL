@@ -33,6 +33,7 @@ RestartApplications=no
 Name: desktopicon; Description: "Make a desktop shortcut"
 
 [Files]
+; Not the 3D models: they are in Dynasty_models.pck beside the installer, which the game downloads (Dave 15 Dec 2026; the 2 GB setup limit).
 Source: "client\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
@@ -43,6 +44,10 @@ Name: "{autodesktop}\Dynasty"; Filename: "{app}\Dynasty.exe"; Tasks: desktopicon
 ; The game writes its crash reports and telemetry beside itself while it runs (src/shared/event_log.gd, src/client/crash_report.gd:
 ; res://crash_reports). The installer did not put them there, so Inno would leave the folder behind without this.
 Type: filesandordirs; Name: "{app}\crash_reports"
+; The models pack and its note: the game downloads them beside itself (scenes/update/update.gd), so Inno did not put them there either.
+Type: files; Name: "{app}\Dynasty_models.pck"
+Type: files; Name: "{app}\Dynasty_models.pck.part"
+Type: files; Name: "{app}\Dynasty_models.sha256"
 
 [Run]
 Filename: "{app}\Dynasty.exe"; Description: "Play Dynasty now"; Flags: nowait postinstall skipifsilent

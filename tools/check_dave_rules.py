@@ -1174,6 +1174,9 @@ def log_raft():
     check("R-SEA-LOG-RAFT", "st[\"sail\"] = 0\n\t\t\t_live(id)[\"speed\"] = 0.0" in src, "\"pressing x instantly puts speed to zero, starts the animation of furling the sail and drops the anchor\"")
     check("R-SEA-LOG-RAFT", "\"raft\": {\"sail\": 0, \"anchor\": true}" in src, "\"when you place it the anchor is down so it doesnt float off\"")
     check("R-SEA-LOG-RAFT", "drift_share" in src and float(r["drift_share"]) > 0.0, "\"if the anchor is up it will drift\"")
+    rules = (ROOT / "src/shared/placement_rules.gd").read_text(encoding="utf-8")
+    held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
+    check("R-SEA-LOG-RAFT", "PlacementRules.boat_on_water(def, at," in src and "if is_nan(wet) or wet <= 0.0:" in rules and "PlacementRules.boat_on_water(raft_def, _blueprint_at," in held and "_blueprint.global_position.y = surface" in held, "\"it should be trying to place it on the waters surface and it should just need to be in water\": any depth, ghost on the surface")
 
 
 def outrigged_canoe():
@@ -1593,6 +1596,16 @@ def screenshots():
     check("R-UI-SCREENSHOTS", '["screenshot", ' in keys and "KEY_F12, false, false" in keys and 'KeyBindings.matches(event, "screenshot")' in client, "F12 by default, read in _input so any screen open still takes them")
 
 
+def barrel_hammer():
+    """R-BUILD-BARREL-HAMMER: the Water barrel is hammer only, from Hardwood board and Iron ingot; no barrel or cistern needs a chisel."""
+    rows = data("data/items/blueprints.json")["blueprints"]
+    water = rows["wooden_barrel"]
+    cost = sorted(c[0] for c in water["cost"])
+    check("R-BUILD-BARREL-HAMMER", cost == ["hardwood_board", "iron_ingot"] and water.get("tool", "hammer") == "hammer", f"the Water barrel is hammer built from Hardwood board and Iron ingot ({cost})")
+    chisel = [k for k in ("wooden_barrel", "storage_barrel", "raised_cistern") if int(rows[k].get("chisel", 0) or 0) > 0]
+    check("R-BUILD-BARREL-HAMMER", not chisel, f"no barrel or cistern needs a chisel ({chisel})")
+
+
 def knife_small():
     """R-BUILD-KNIFE-SMALL: the knife builds only small carried or wall-hung things; every table, bench, chair, chest and station is the hammer's."""
     rows = data("data/items/blueprints.json")["blueprints"]
@@ -1671,6 +1684,19 @@ def trap_rope():
     check("R-FISH-TRAP-ROPE", 'return INF if bool(def.get("on_rope", false))' in rules and "Interact.rope_of(" in src and "Interact.rope_of(" in view, "its rope has no fixed length: it pays out as deep as the water is")
     check("R-FISH-TRAP-ROPE", 'entry["struct"]["rope_m"]' in src and '"muck", "rope_m"]' in src and "PieceLook.trap_float(" in view, "it keeps its rope (saved) and its float is drawn on the surface")
     check("R-FISH-TRAP-ROPE", "haul up the trap by its rope" in view and "Interact.place_reach_m(" in src, "E at the float hauls it up from where it was placed")
+
+
+def trap_shellfish():
+    """R-FISH-TRAP-SHELLFISH: the Quality fish trap at sea catches lobster and crab too; both cook at a fire."""
+    fishing = data("data/items/fishing.json")
+    items = data("data/items/items.json")["items"]
+    cooks = data("data/items/cooking.json")["cooks_into"]
+    traps = fishing["gear"]["traps"]
+    kinds = [r[0] for r in fishing["trap"].get("shellfish", [])]
+    check("R-FISH-TRAP-SHELLFISH", float(traps["quality_fish_trap_set"].get("shellfish", 0)) > 0 and sorted(kinds) == ["crab", "lobster"], "the Quality trap's catch at sea includes lobster and crab")
+    check("R-FISH-TRAP-SHELLFISH", all(k in items and cooks.get(k) in items for k in kinds), "lobster and crab are items and cook into a cooked item")
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-FISH-TRAP-SHELLFISH", "_trap_shellfish(cfg, gear) if sea" in src, "the server puts a lobster or crab in a trap only in sea water")
 
 
 def camp_wagons():
@@ -1891,7 +1917,7 @@ def main():
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-FLORA-SOFTWOOD-HILLS": softwood_hills, "R-BUILD-ROOF-COVER-DOWN": roof_cover_down, "R-BUILD-BLUEPRINT-ORDER": blueprint_order, "R-BUILD-TIER-MATERIALS": tier_materials, "R-FARM-PLANT-NO-LIMIT": plant_no_limit, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SKILLS-ATHLETICS": athletics_physical, "R-SURV-DRYING": wet_rules,
-             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-IN-WATER": build_in_water, "R-BUILD-SAWMILL-BASE": sawmill_base, "R-BUILD-FOUNDATION-SLOPE": foundation_slope, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-DECONSTRUCT": deconstruct, "R-UI-SCALE": ui_scale, "R-UI-NO-ADMIN-KEYS": no_admin_keys, "R-BUILD-KNIFE-SMALL": knife_small, "R-UI-SCREENSHOTS": screenshots, "R-ITEM-PICKUP-100": pickup_100, "R-CREATURE-DRAGON-TALK": dragon_talk, "R-COMFORT-REST": comfort_rest, "R-NPC-CAMP-WAGONS": camp_wagons, "R-FISH-RIVER-NET": river_net, "R-FISH-TRAP-ROPE": trap_rope, "R-BUILD-WALL-SIZES": wall_sizes, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-FARM-BLUEBERRY": blueberry_bush, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
+             "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-IN-WATER": build_in_water, "R-BUILD-SAWMILL-BASE": sawmill_base, "R-BUILD-FOUNDATION-SLOPE": foundation_slope, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-DECONSTRUCT": deconstruct, "R-UI-SCALE": ui_scale, "R-UI-NO-ADMIN-KEYS": no_admin_keys, "R-BUILD-KNIFE-SMALL": knife_small, "R-BUILD-BARREL-HAMMER": barrel_hammer, "R-UI-SCREENSHOTS": screenshots, "R-ITEM-PICKUP-100": pickup_100, "R-CREATURE-DRAGON-TALK": dragon_talk, "R-COMFORT-REST": comfort_rest, "R-NPC-CAMP-WAGONS": camp_wagons, "R-FISH-RIVER-NET": river_net, "R-FISH-TRAP-ROPE": trap_rope, "R-FISH-TRAP-SHELLFISH": trap_shellfish, "R-BUILD-WALL-SIZES": wall_sizes, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-FARM-BLUEBERRY": blueberry_bush, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-CHAR-STYLES": player_styles, "R-CHAR-HAIR-STYLES": hair_any_body, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-COMBAT-SWORD": sword, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-CTRL-PICKUP-RETICLE": pickup_reticle, "R-CTRL-GATHER-FROM-VIEW": gather_from_view, "R-HAUL-NO-BREAKAWAY": haul_no_breakaway, "R-BUILD-ROOF-65": roofs,

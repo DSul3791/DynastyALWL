@@ -50,6 +50,8 @@
 		"honey_loaf": {"group": "bread", "tier": 1},
 		"roast_joint": {"group": "main", "tier": 2, "hearty": true},
 		"roast_shellfish": {"group": "main", "tier": 1},
+		"roast_lobster": {"group": "main", "tier": 1},
+		"roast_crab": {"group": "main", "tier": 1},
 		"boiled_egg": {"group": "main", "tier": 1},
 		"roast_seal": {"group": "main", "tier": 1, "hearty": true},
 		"oat_porridge": {"group": "bread", "tier": 2},

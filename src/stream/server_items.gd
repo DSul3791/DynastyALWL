@@ -4760,6 +4760,9 @@ func _struct_extra(it: Dictionary) -> Dictionary:
 	if _traps != null and _traps.is_snare(it) and it["struct"].has("live"):
 		extra["live"] = str(it["struct"]["live"])   # a stick trap holding a live chicken (Dave 2 Dec 2026): E takes it out
 
+	if _traps != null and _traps.is_snare(it) and it["struct"].has("bait"):
+		extra["bait"] = str(it["struct"]["bait"])   # a stick trap baited and set (Dave 16 Dec 2026 play test: the prompt said "bait and set" again)
+
 	if _mines.is_mine(str(it["struct"].get("kind", ""))):
 		_mines.extra_of(it, extra)   # a mine shaft: its tilt, the share left to dig, done
 
@@ -10574,7 +10577,7 @@ func _sync_record(id: int, it: Dictionary) -> Array:
 	if it.has("struct"):
 		signature += 7919 * int(round(it["pos"].x * 4.0)) + 104729 * int(round(it["pos"].z * 4.0)) + (3 if it["struct"].has("on") else 0)   # a cart or crate that moved, or a crate lifted or set down, is sent again
 		signature += 211 * int(round(float(it["struct"].get("len", 0.0)) * 20.0)) + 409 * int(floor(_barrel_water_l(id) / 5.0))   # a pipe run split shorter, a barrel's water by 5 L
-		signature += (89 if _whole_catch(it) else 0) + 97 * _trap_catch(it) + (101 + 3 * (absi(hash(str(it["struct"]["live"]))) % 997) if it["struct"].has("live") else 0)   # a catch cut with the knife, or a trap that caught or was emptied (a live chicken too, or a pit's small game changing kind), is sent again
+		signature += (89 if _whole_catch(it) else 0) + 97 * _trap_catch(it) + (101 + 3 * (absi(hash(str(it["struct"]["live"]))) % 997) if it["struct"].has("live") else 0) + (127 if it["struct"].has("bait") else 0)   # a catch cut with the knife, or a trap that caught or was emptied (a live chicken too, or a pit's small game changing kind, or a stick trap baited or its bait eaten), is sent again
 
 	if _rafts.is_raft(it):
 		signature += _rafts.sync_part(it)   # a raft's sail step or anchor changed while it stands still is sent again (the sail furls on X)
@@ -17320,7 +17323,7 @@ func _can_blueprint(peer: int, inv, row: Dictionary) -> bool:
 			return false
 
 	if int(row.get("chisel", 0)) > 0 and _best_tier_slot(inv, "chisel") < int(row["chisel"]):   # blueprints.json "chisel": the lowest chisel tier (Dave 18 Nov 2026: Copper 2, Bronze 3, Iron 4, Steel 5; a better one serves), on the hand bar beside the hammer
-		_say(peer, "You need %s in your hand bar to build that." % _tools_for("chisel", int(row["chisel"])))
+		_say(peer, "You need %s on your hand bar to build that. Keep holding the hammer; the chisel only has to be on the bar." % _tools_for("chisel", int(row["chisel"])))   # Dave 16 Dec 2026: "in your hand bar" read as "in your hand"
 		return false
 
 	if str(row.get("station", "")) != "" and not station_near(peer, str(row["station"]), int(row.get("station_level", 1))):
@@ -26758,9 +26761,10 @@ func _fish_trap_catch_up(id: int, it: Dictionary, box) -> void:
 	var caught: int = 0
 	var gear: Dictionary = _fish_gear("traps", str(st.get("kind", "")))   # Primitive, Good or Quality (R-FISH-GEAR-TIERS)
 	var mult: float = _gear_mult(gear, it["pos"], 0.0)
+	var sea: bool = water_kind_at.is_valid() and _water_kind_near(it["pos"], 0.0).begins_with("sea")
 
 	for h in mini(whole_h, int(cfg.get("catch_up_h", 24))):
-		if _fish_trap_roll(it["pos"], box, cfg, from_s + (float(h) + 0.5) * 3600.0, gear, mult):   # the hour it rolls for: eels go in only at night
+		if _fish_trap_roll(it["pos"], box, cfg, from_s + (float(h) + 0.5) * 3600.0, gear, mult, sea):   # the hour it rolls for: eels go in only at night
 			caught += 1
 
 	if caught > 0:
@@ -26768,8 +26772,9 @@ func _fish_trap_catch_up(id: int, it: Dictionary, box) -> void:
 
 
 # One game hour of one trap (at_s: the middle of that hour, NAN now): true when a fish went into it. gear, mult: the trap's tier row and its
-# chance multiplier there (_fish_gear, _gear_mult).
-func _fish_trap_roll(pos: Vector3, box, cfg: Dictionary, at_s: float = NAN, gear: Dictionary = {}, mult: float = 1.0) -> bool:
+# chance multiplier there (_fish_gear, _gear_mult). sea: the trap sits in sea water, where a trap with a gear.shellfish share catches that share
+# of the time a lobster or a crab (trap.shellfish) in place of the fish (Dave 15 Dec 2026, R-FISH-TRAP-SHELLFISH).
+func _fish_trap_roll(pos: Vector3, box, cfg: Dictionary, at_s: float = NAN, gear: Dictionary = {}, mult: float = 1.0, sea: bool = false) -> bool:
 	var cell: Vector2i = _fish_cell(pos)
 
 	if fish_stock(cell) <= 0:
@@ -26782,13 +26787,20 @@ func _fish_trap_roll(pos: Vector3, box, cfg: Dictionary, at_s: float = NAN, gear
 		return false
 
 	var number: int = table.number_of(_fish_species(cell, {}, pos, 0.0, at_s))
+	var shellfish: String = _trap_shellfish(cfg, gear) if sea else ""
 
-	if number == 0 or _gear_loses(gear, table.id_of(number)):
+	if shellfish != "":
+		number = table.number_of(shellfish)
+	elif number != 0 and _gear_loses(gear, table.id_of(number)):
 		return false   # a big fish breaks out of a trap too weak for it: no catch this hour, the bait stays
 
-	var eaten: Dictionary = box.take_from_slot(bait_slot, 1) if bait_slot >= 0 else {}   # the bait is eaten; its slot may be where the fish goes
+	if number == 0:
+		return false
 
-	if box.add(number, 1, 0, _fish_inst(table.id_of(number), pos, float(gear.get("size", 1.0)))) > 0:
+	var eaten: Dictionary = box.take_from_slot(bait_slot, 1) if bait_slot >= 0 else {}   # the bait is eaten; its slot may be where the fish goes
+	var inst: Dictionary = {} if shellfish != "" else _fish_inst(table.id_of(number), pos, float(gear.get("size", 1.0)))   # a lobster or crab has its usual weight (weights.json), not a fish's own
+
+	if box.add(number, 1, 0, inst) > 0:
 		if int(eaten.get("number", 0)) != 0:
 			box.add(int(eaten["number"]), 1, int(eaten.get("wear", 0)))   # full: nothing caught, the bait stays
 
@@ -26797,6 +26809,25 @@ func _fish_trap_roll(pos: Vector3, box, cfg: Dictionary, at_s: float = NAN, gear
 	var key: String = "%d,%d" % [cell.x, cell.y]
 	_fish_stock[key][0] = int(_fish_stock[key][0]) - 1
 	return true
+
+
+# A lobster or crab id (trap.shellfish rows [id, share]) gear.shellfish of the time, else "". Only the trap's own tier row has a share.
+func _trap_shellfish(cfg: Dictionary, gear: Dictionary) -> String:
+	var share: float = float(gear.get("shellfish", 0.0))
+
+	if share <= 0.0 or _fate_rng.randf() >= share:   # luck-exempt: nobody stands at a trap while it fishes
+		return ""
+
+	var roll: float = _fate_rng.randf()   # luck-exempt: which one
+	var acc: float = 0.0
+
+	for row in cfg.get("shellfish", []):
+		acc += float(row[1])
+
+		if roll <= acc:
+			return str(row[0])
+
+	return ""
 
 
 func _fish_land(peer: int, inv, _slot: int, state: Dictionary) -> void:

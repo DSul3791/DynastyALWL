@@ -1419,6 +1419,9 @@ func _probe_structure_for(id: int) -> Dictionary:
 		if held != 0:
 			return {"prompt": "Finish cutting the %s with your knife (hold E to take the %s down)" % [CarcassLook.dead_name(str(_world[held].get("sp", ""))).to_lower(), trap_name], "tap": func(): show_notice("Finish it with your knife"), "hold": take_down}
 
+		if item == "bird_trap_set" and _world[id].has("bait"):   # Dave 16 Dec 2026 play test: a set trap says so, not "bait and set" again
+			return {"prompt": "The stick trap is baited with %s and set (hold E to take it down)" % table.in_sentence(table.name_of(table.number_of(str(_world[id]["bait"])))), "tap": func(): show_notice("The stick trap is baited and set"), "hold": take_down}
+
 		if item == "bird_trap_set":   # Dave 1 Dec 2026: E sets it with berries or seeds from the pack; the server says if it is already set or has no bait
 			return {"prompt": "Press E to bait and set the stick trap with berries or seeds (hold E to take it down)", "tap": func():
 				clear_prompt()
@@ -2161,6 +2164,11 @@ func _note_catch(id: int, extra: Variant, state: int) -> void:
 		_world[id]["live"] = str(extra["live"])   # a stick trap holding a live chicken (Dave 2 Dec 2026)
 	else:
 		_world[id].erase("live")
+
+	if (extra as Dictionary).has("bait"):
+		_world[id]["bait"] = str(extra["bait"])   # a stick trap baited and set (Dave 16 Dec 2026)
+	else:
+		_world[id].erase("bait")
 
 	if state == CARCASS_STATE:
 		_world[id]["sp"] = str(extra.get("sp", ""))

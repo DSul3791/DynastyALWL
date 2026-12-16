@@ -256,7 +256,7 @@ Fishing from a boat (TODO F1, 13 Dec 2026, thread's picks; the same for the Outr
 - Players on deck do not fall off from waves. **[A-22]**
 
 ### 5.9 Shallow water and land
-- The raft needs water at least 0.5 m deep (draft 0.32 m plus about 0.2 m). In shallower water it stops (grounded). **[A-23]**
+- To sail, the raft needs water at least 0.5 m deep under its bow (draft 0.32 m plus about 0.2 m). In shallower water ahead it stops (grounded). A raft set down in the shallows sails out bow first. **[A-23]**
 - A grounded raft takes no damage from the stop if its speed was under 1 m/s.
 - A player in the water beside a grounded raft can push it, as a cart handle pulls a cart. **[A-23]**
 - The raft never goes onto land.
@@ -275,7 +275,7 @@ Fishing from a boat (TODO F1, 13 Dec 2026, thread's picks; the same for the Outr
 - **Coordinator decision, 13 Dec 2026:** the raft is a hammer blueprint (category Boats), not a crafted item. Reason: its materials weigh about 273 kg, and a player carries about 52 kg. Real weights stay (R-CORE-REAL-WEIGHTS). There is no pack item.
 - The player picks Log raft in the hammer menu and places the blueprint on the water. The player hits the blueprint with the hammer to add the materials, as with other pieces. When it is full, it becomes the raft. **[A-30]**
 - Materials (Dave approved): Log ×10, Rough plank ×24, Rope ×12, Fiber cloth ×6, Stick ×10. Build step 1: Rough plank is a retired item, so the blueprint uses Plank (`lumber`) ×24, the live plank item. **[A-30]**
-- The placing ghost is green only on water at least 0.5 m deep under the middle and all 4 corners. The raft floats at the water surface. **[A-29]**
+- The placing ghost lies on the water surface. It is green on water of any depth under the middle and all 4 corners (Dave 15 Dec 2026: "it should just need to be in water"). The open sea counts as water. **[A-29]**
 - A placed raft starts with its anchor down. **[DAVE]**
 
 ## 6. Network and server
@@ -370,7 +370,7 @@ Fishing from a boat (TODO F1, 13 Dec 2026, thread's picks; the same for the Outr
 | A-26 | Attackers use the same hit hook as buildings (none exist yet). |
 | A-27 | The raft wears like an unroofed building piece. |
 | A-28 | At 0 hit points: half the materials float as rubble; deck things keep their contents in a floating bundle. |
-| A-29 | The placing ghost is green only on water at least 0.5 m deep under the middle and all 4 corners. |
+| A-29 | The placing ghost lies on the water surface; green on water of any depth under the middle and all 4 corners (Dave 15 Dec 2026). |
 | A-30 | Coordinator decision 13 Dec 2026: a hammer blueprint placed on the water and filled with the materials. No pack item. (Dave approved the materials.) |
 | A-31 | Rigging ropes are separate thin meshes or game-drawn lines. |
 | A-32 | 1024 textures, two texture sets. |

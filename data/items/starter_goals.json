@@ -1062,7 +1062,7 @@
 		{
 			"id": "log_raft",
 			"title": "Build a log raft",
-			"hint": "Hold the hammer, right click and pick Log raft: 10 logs, 24 planks, 12 rope, 6 fiber cloth and 10 sticks. Set it on water at least 0.5 m deep. Press E on the tiller to steer it.",
+			"hint": "Hold the hammer, right click and pick Log raft: 10 logs, 24 planks, 12 rope, 6 fiber cloth and 10 sticks. Set it on the water. Press E on the tiller to steer it.",
 			"after": [
 				"saw_planks",
 				"loom",

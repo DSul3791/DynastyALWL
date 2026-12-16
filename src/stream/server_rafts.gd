@@ -595,7 +595,7 @@ func _spill(uid: int, at: Vector3) -> void:
 			host.drop_in_world(box.numbers[slot], box.counts[slot], at, box.wear[slot], host.CLEARED_LIFETIME_S, NAN, NAN, "", box.inst_of(slot))
 
 
-# Water at least min_water_m deep under the raft's middle and its bow (half its length ahead along the way it goes).
+# Water at least min_water_m deep under the raft's bow (half its length ahead along the way it goes).
 func _deep_enough(c: Dictionary, at: Vector3, way: Vector2) -> bool:
 	if not host.water_depth_at.is_valid():
 		return true
@@ -605,17 +605,12 @@ func _deep_enough(c: Dictionary, at: Vector3, way: Vector2) -> bool:
 
 	var half: float = float(c.get("bow_m", float((c.get("deck_m", [4.0, 5.6]) as Array)[1]) * 0.5))   # the bow's distance from the middle (the canoe's horn reaches past its deck)
 
-	for p in [at, at + Vector3(way.x, 0.0, way.y) * half]:
-		var depth: float = float(host.water_depth_at.call(p))
-
-		if is_nan(depth) or depth < float(c.get("min_water_m", 0.5)):
-			return false
-
-	return true
+	var depth: float = float(host.water_depth_at.call(at + Vector3(way.x, 0.0, way.y) * half))   # the bow only: one set down in shallows sails out bow first (Dave 15 Dec 2026)
+	return not is_nan(depth) and depth >= float(c.get("min_water_m", 0.5))
 
 
-# Placing the blueprint with the hammer (server_items._place hands it over): on water at least min_water_m deep under its middle and its
-# four corners, its origin at the water's surface. Returns the refusal said to the player, "" when placed.
+# Placing the blueprint with the hammer (server_items._place hands it over): on water of any depth under its middle and its four corners
+# (PlacementRules.boat_on_water), its origin at the water's surface. Returns the refusal said to the player, "" when placed.
 func place(peer: int, at: Vector3, yaw_deg: int, kind: String, blueprint: Dictionary) -> String:
 	var def: Dictionary = host._structures.get(kind, {})
 	var c: Dictionary = cfg_of(def)
@@ -626,15 +621,8 @@ func place(peer: int, at: Vector3, yaw_deg: int, kind: String, blueprint: Dictio
 	if (host._peer_pos[peer] as Vector3).distance_to(Vector3(at.x, (host._peer_pos[peer] as Vector3).y, at.z)) > host.PLACE_REACH_M + 3.0:
 		return _refuse(peer, "Too far to place that.")   # a raft is wide: its middle may be a little past the usual reach
 
-	var basis: Basis = Basis(Vector3.UP, deg_to_rad(float(yaw_deg)))
-	var half: Vector2 = Vector2(float(def.get("footprint_x", 4.2)), float(def.get("footprint_z", 5.8))) * 0.5
-
-	if host.water_depth_at.is_valid():
-		for corner in [Vector3.ZERO, Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y), Vector3(half.x, 0, -half.y), Vector3(-half.x, 0, -half.y)]:
-			var depth: float = float(host.water_depth_at.call(at + basis * corner))
-
-			if is_nan(depth) or depth < float(c.get("min_water_m", 0.5)):
-				return _refuse(peer, "A %s needs water at least %s m deep under all of it." % [str(c.get("noun", "raft")), str(float(c.get("min_water_m", 0.5)))])
+	if host.water_depth_at.is_valid() and not PlacementRules.boat_on_water(def, at, deg_to_rad(float(yaw_deg)), func(x: float, z: float) -> float: return float(host.water_depth_at.call(Vector3(x, at.y, z)))):
+		return _refuse(peer, "A %s must float on water: water under all of it." % str(c.get("noun", "raft")))   # any depth (Dave 15 Dec 2026)
 
 	if float(c.get("near_land_m", 0.0)) > 0.0 and not _land_near(at, float(c["near_land_m"])):
 		return _refuse(peer, "Build the %s near the beach: within %d m of the shore." % [str(c.get("noun", "raft")), int(c["near_land_m"])])   # OutriggedCanoe.md 5.7
