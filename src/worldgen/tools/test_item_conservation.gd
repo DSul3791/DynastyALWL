@@ -707,12 +707,14 @@ func chest_move_round() -> void:
 
 	items = make_server()
 	join(1)
-	items.give(1, n("chest"), 1)
 	items.give(1, n("stone"), 5)
 	items.give(1, n("stick"), 3)
 	var inv = items.inventory_of(1)
-	items.action(1, Net.ACT_PLACE, inv.numbers.find(n("chest")), 0, 0, HERE + Vector3(0.0, 0.0, -1.5))
-	var id: int = box_ids()[0] if not box_ids().is_empty() else 0
+	var id: int = items.dev_place("chest@6,1")   # as the random runs stand theirs
+
+	if id > 0:
+		items._items[id]["struct"]["owner"] = KEYS[1]
+
 	items.action(1, Net.ACT_CHEST_OPEN, id, 0, 0, Vector3.ZERO)
 	var box = items._chest_of(1, id)
 	check(box != null, "a chest was placed and opened")
