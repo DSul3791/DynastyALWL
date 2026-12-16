@@ -102,7 +102,7 @@ func _stamp_roof(roof: Array) -> void:
 			if int(roof[0]) == 1:
 				inside = ox * ox + oz * oz <= hx * hx
 			else:
-				inside = absf(ox * c + oz * s) <= hx and absf(-ox * s + oz * c) <= hz
+				inside = absf(ox * c - oz * s) <= hx and absf(ox * s + oz * c) <= hz   # turned as Cover._roof_covers
 
 			if inside:
 				_data[z * SIZE_PX + x] = 255

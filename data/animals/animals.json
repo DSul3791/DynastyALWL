@@ -807,6 +807,8 @@
 			"model": true
 		},
 		"grouse": {
+			"step_sound_min_mps": 99.0,
+			"note_step_sound": "Dave 16 Dec 2026: \"the grouse and the chicken should not make any noise when walking\". A small ground bird's steps are never heard (99: above any pace; pheasant and guineafowl added as the same kind of bird, Claude's pick); its prints are left (client animal_view.gd step_heard).",
 			"group_spacing_m": 1.2,
 			"flight": {"kind": "flush", "flush_m": 9.0, "burst_s": 1.5, "climb_m": [8.0, 12.0], "fly_m": [100.0, 250.0], "fly_mps": 17.0, "glide_share": 0.3, "run_m": 6.0},
 			"weather": "bird",
@@ -2259,6 +2261,8 @@
 			"note": "Dave 30 Nov 2026 night animals: Dave's own Meshy model (assets/animals/tawny_owl/tawny_owl.glb). A tawny owl roosts in woods by day and hunts at night: it sits up in a tree (perch_s), drops onto a vole on the ground (down_m off), eats it there (graze_s), and flies up to another tree (flight.hunts); its flight is silent (no take-off sound). It gives its sharp ke-wick when it first sees a player (creature_sounds); the far hooting in the night woods is ambient_life.gd's owl_hoot. A player within spook_m sends it off to another tree. 0.45 kg, 0.38 m long, wings 0.95 m."
 		},
 		"pheasant": {
+			"step_sound_min_mps": 99.0,
+			"note_step_sound": "Dave 16 Dec 2026: \"the grouse and the chicken should not make any noise when walking\". A small ground bird's steps are never heard (99: above any pace; pheasant and guineafowl added as the same kind of bird, Claude's pick); its prints are left (client animal_view.gd step_heard).",
 			"group_spacing_m": 1.5,
 			"flight": {"kind": "flush", "flush_m": 9.0, "burst_s": 1.5, "climb_m": [10.0, 15.0], "fly_m": [120.0, 300.0], "fly_mps": 18.0, "glide_share": 0.3, "run_m": 8.0},
 			"weather": "bird",
@@ -2552,6 +2556,8 @@
 			"note": "Batch 3 (farm). A domestic goat browses in a small herd and butts one who corners it. Not spawned in the wild (target_per_player 0): the model, server row and carcass are ready for the farm and town system, which places them (Dave 7 Nov 2026: add all the animals we have models for; farm design to come)."
 		},
 		"chicken": {
+			"step_sound_min_mps": 99.0,
+			"note_step_sound": "Dave 16 Dec 2026: \"the grouse and the chicken should not make any noise when walking\". A small ground bird's steps are never heard (99: above any pace; pheasant and guineafowl added as the same kind of bird, Claude's pick); its prints are left (client animal_view.gd step_heard).",
 			"number": 32,
 			"weather": "bird",
 			"name": "Chicken",
@@ -3721,6 +3727,8 @@
 			"note": "Batch 4 (Dave 7 Nov 2026: add every animal we own). Camels roam dry savanna and bare ground in small groups by day, walk off from a player and kick one who corners it. Horse numbers, slower, drier ground; tamable value like the horse for later riding."
 		},
 		"guineafowl": {
+			"step_sound_min_mps": 99.0,
+			"note_step_sound": "Dave 16 Dec 2026: \"the grouse and the chicken should not make any noise when walking\". A small ground bird's steps are never heard (99: above any pace; pheasant and guineafowl added as the same kind of bird, Claude's pick); its prints are left (client animal_view.gd step_heard).",
 			"group_spacing_m": 1.0,
 			"flight": {"kind": "flush", "flush_m": 9.0, "burst_s": 1.5, "climb_m": [6.0, 10.0], "fly_m": [60.0, 150.0], "fly_mps": 14.0, "glide_share": 0.3, "run_m": 10.0},
 			"weather": "bird",
