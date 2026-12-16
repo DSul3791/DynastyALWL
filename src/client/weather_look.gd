@@ -520,13 +520,14 @@ static func snow_share(snow: float, wind: float) -> float:
 	return clampf(snow, 0.0, 1.0) * 0.5 * (1.0 + smoothstep(float(SNOW_WIND_MORE[0]), float(SNOW_WIND_MORE[1]), wind))
 
 
-# The snow's fall, drift and emitter place this frame: the box sits upwind and high enough that the flakes cross the eye mid-life
-# and end SNOW_BELOW_M under it.
+# The snow's fall, drift and emitter place this frame: the box sits upwind and high enough that the flakes pass the eye's height
+# over the eye and end SNOW_BELOW_M under it.
 func _update_snow_look(eye: Vector3, wind: float, heading: float) -> void:
 	var fall: float = snow_fall(wind)
 	var drift: Vector2 = snow_drift(fall, wind, heading, gust_at(float(Time.get_ticks_msec()) / 1000.0))
 	var start: float = maxf(fall * SNOW_LIFETIME_S - SNOW_BELOW_M, 2.0)
-	_snow.global_position = eye + Vector3(-drift.x * SNOW_LIFETIME_S * 0.5, start, -drift.y * SNOW_LIFETIME_S * 0.5)
+	var cross_s: float = start / fall   # when a flake passes the eye's height: the box is centred on the eye then
+	_snow.global_position = eye + Vector3(-drift.x * cross_s, start, -drift.y * cross_s)
 
 	if not _snow.emitting:
 		return
