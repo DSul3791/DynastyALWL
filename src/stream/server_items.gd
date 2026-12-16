@@ -20088,9 +20088,9 @@ func _tend_fire(id: int, _it: Dictionary, fire: Dictionary, delta: float) -> voi
 			return
 
 
-# Sends fresh contents to whoever has this container open and still stands beside it.
 # QA #171: a stack dragged to another slot of the same open container moves there (merges with the same item, else swaps), as in the pack.
-# World containers only (not a worn bag, a fire or a site); a smithy's fuel slot and a station's output slots keep their own rules.
+# World containers only (not a worn bag, a fire or a site); a smithy's fuel slot and a station's output slots keep their own rules, and a
+# smelter's hopper, input and rack are never mixed, so it takes no moves (its parts take only their own goods, server_smelter.gd).
 func _box_move(peer: int, id: int, box, from_slot: int, to_slot: int) -> void:
 	var it: Dictionary = _items.get(id, {})
 
@@ -20100,8 +20100,9 @@ func _box_move(peer: int, id: int, box, from_slot: int, to_slot: int) -> void:
 	var kind: String = str(it["struct"]["kind"])
 	var def: Dictionary = _structures.get(kind, {})
 	var first: int = int(def.get("slots", 0)) if not _one_store(kind) and _out_slots(kind) > 0 else 0
+	var shown: int = box.usable if first == 0 and not _one_store(kind) and box.usable > 0 else box.slot_count   # a chest's hidden end slots stay empty
 
-	if (_fuel_slot_kind(def) and (from_slot == FUEL_SLOT or to_slot == FUEL_SLOT)) or (first > 0 and (from_slot < first) != (to_slot < first)):
+	if str(def.get("use", "")) == "smelt" or from_slot >= shown or to_slot >= shown or (_fuel_slot_kind(def) and (from_slot == FUEL_SLOT or to_slot == FUEL_SLOT)) or (first > 0 and (from_slot < first) != (to_slot < first)):
 		_reject(peer, 3)
 		return
 
@@ -20110,6 +20111,7 @@ func _box_move(peer: int, id: int, box, from_slot: int, to_slot: int) -> void:
 	_dirty = true
 
 
+# Sends fresh contents to whoever has this container open and still stands beside it.
 func _push_box(id: int, box, skip_peer: int = 0) -> void:
 	if not send_chest.is_valid():
 		return
