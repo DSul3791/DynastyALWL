@@ -8268,6 +8268,10 @@ func _cave_ground(at: Vector3, surface: float) -> float:
 func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps: int = 0, blueprint: Dictionary = {}) -> void:
 	var number: int = 0
 	var kit_id: String = ""
+	var free: bool = lift_steps >= PlacementRules.FREE_PLACE_FLAG   # snap off on the client (R-BUILD-SNAP-TOGGLE): PlacementRules.snap keeps the aimed spot; every check after it is the same
+
+	if free:
+		lift_steps -= PlacementRules.FREE_PLACE_FLAG
 
 	# Every refusal says why (Dave 5 Nov 2026: all items tell you what is wrong when they will not place): never a silent click.
 	if not blueprint.is_empty():   # from the hammer: no kit item, the materials are checked here and taken with the piece
@@ -8344,7 +8348,7 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		_say(peer, OTHERS_NEAR_SAY)   # R-BUILD-CLAN-OWN; the ghost asks the same (_wheel_ask)
 		return
 
-	var on_grid: Array = PlacementRules.snap(_structures_cfg, kit_id, at, yaw_deg, _foundation_rows(), clampi(lift_steps, 0, 1))   # lift_steps is also a roof panel's rise (0) or fall (1) from where it rests
+	var on_grid: Array = PlacementRules.snap(_structures_cfg, kit_id, at, yaw_deg, _foundation_rows(), clampi(lift_steps, 0, 1), free)   # lift_steps is also a roof panel's rise (0) or fall (1) from where it rests
 	at = on_grid[0]
 	yaw_deg = int(on_grid[1])
 	var on_base: bool = bool(on_grid[2])
