@@ -390,11 +390,13 @@ class Index:
 		if int(roof[0]) == 1:
 			return ox * ox + oz * oz <= float(roof[3]) * float(roof[3])
 
-		# Into the box's own axes (yaw about y).
+		# Into the box's own axes, turned as Godot turns the piece (rotation.y = yaw: its +X is (cos, -sin), its +Z (sin, cos)). The old inverse turn
+		# (lx = ox c + oz s) agreed only at quarter turns, so a house set at any other angle had open gaps where four roof boxes meet (Dave 16 Dec 2026:
+		# a campfire under the ridge of a closed log house went out in the rain).
 		var c: float = cos(float(roof[5]))
 		var s: float = sin(float(roof[5]))
-		var lx: float = ox * c + oz * s
-		var lz: float = -ox * s + oz * c
+		var lx: float = ox * c - oz * s
+		var lz: float = ox * s + oz * c
 		return absf(lx) <= float(roof[3]) and absf(lz) <= float(roof[4])
 
 
