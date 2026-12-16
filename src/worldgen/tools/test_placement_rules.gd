@@ -731,17 +731,19 @@ func _stair_top_checks(cfg: Dictionary) -> void:
 
 	var deck: Array = [{"pos": Vector3(400.0, 14.3, 397.0), "state": ceiling, "yaw": 0.0}]
 	var ground: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(400.3, 10.0, 400.4), 4, deck)
-	check(bool(ground[2]) and int(ground[1]) == 0 and (ground[0] as Vector3).is_equal_approx(Vector3(400.5, 10.0, 400.0)), "from the ground the top end meets the ceiling edge, the foot stays on the ground (%s)" % str(ground))
-	var sunk: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(400.3, 11.5, 400.4), 0, deck)
-	check(bool(sunk[2]) and is_equal_approx((sunk[0] as Vector3).y, 10.42), "on higher ground the foot goes down until the top meets the landing (%s)" % str(sunk))
-	check(Rules.snap(cfg, "stairs_wood_kit", Vector3(400.3, 12.5, 400.4), 0, deck)[0].is_equal_approx(Vector3(400.3, 12.5, 400.4)), "more than 1.5 m too high, the flight does not snap to the landing")
+	check(not bool(ground[2]) and int(ground[1]) == 0 and (ground[0] as Vector3).is_equal_approx(Vector3(400.5, 10.0, 400.0)), "from the ground the top end meets the ceiling edge; the foot is on the ground, so the server checks the ground (%s)" % str(ground))
+	var ground_again: Array = Rules.snap(cfg, "stairs_wood_kit", ground[0], int(ground[1]), deck)
+	check((ground_again[0] as Vector3).is_equal_approx(ground[0]) and int(ground_again[1]) == 0, "and it stays when snapped again (%s)" % str(ground_again))
+	check(Rules.snap(cfg, "stairs_wood_kit", Vector3(400.3, 11.5, 400.4), 0, deck)[0].is_equal_approx(Vector3(400.3, 11.5, 400.4)), "more than 0.6 m off the landing's height, the flight does not snap to it")
 	var side: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(403.3, 10.0, 397.2), 90, deck)
-	check(bool(side[2]) and int(side[1]) == 90 and (side[0] as Vector3).is_equal_approx(Vector3(403.0, 10.0, 397.0)), "turned a quarter, it climbs to the ceiling's side edge (%s)" % str(side))
+	check(int(side[1]) == 90 and (side[0] as Vector3).is_equal_approx(Vector3(403.0, 10.0, 397.0)), "turned a quarter, it climbs to the ceiling's side edge (%s)" % str(side))
 
 	var walled: Array = [{"pos": Vector3(500.0, 14.3, 497.0), "state": ceiling, "yaw": 0.0}, {"pos": Vector3(500.0, 10.3, 498.0), "state": wall, "yaw": 0.0}]
 	var outside: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(500.1, 10.3, 500.5), 0, walled)
-	check(bool(outside[2]) and (outside[0] as Vector3).is_equal_approx(Vector3(500.0, 10.3, 500.125)), "a ceiling edge over a wall: the top end meets the wall's face (%s)" % str(outside))
+	check((outside[0] as Vector3).is_equal_approx(Vector3(500.0, 10.3, 500.125)), "a ceiling edge over a wall: the top end meets the wall's face (%s)" % str(outside))
 	check(Rules.blocked(cfg, "stairs_wood_kit", outside[0], walled, float(outside[1])) == "", "and the flight is free there, clear of the wall and the ceiling")
+	var bare_wall: Array = [{"pos": Vector3(600.0, 10.3, 598.0), "state": wall, "yaw": 0.0}]
+	check(Rules.snap(cfg, "stairs_wood_kit", Vector3(601.5, 10.3, 598.2), 90, bare_wall)[0].is_equal_approx(Vector3(601.5, 10.3, 598.2)), "a flight turned along a wall does not snap to it")
 
 
 # Snap off (Dave 16 Dec 2026, R-BUILD-SNAP-TOGGLE): a piece keeps the aimed spot and the exact turn, on the foundation under it; a roof panel still snaps.

@@ -2024,11 +2024,10 @@ static func floor_grid_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw
 # item above"). A landing is the edge of a foundation or a ceiling, or the face of a wall, whose top is the flight's rise (height_m) above its foot. The
 # flight turns square with the landing (the player's turn to the nearest quarter; a wall takes only a flight that climbs across it), its top end on that
 # edge, and slides along the edge on the FLOOR_GRID_M grid, kept inside it. Of landings this near each other at one turn (a ceiling edge over its wall),
-# the outermost wins, so the flight stays clear of the wall. `spot` is the foot's height: a floor's top when `on_floor`, else the ground. On the ground
-# the foot may sink up to STAIR_SINK_M to reach a landing; it never rises. [spot, yaw, true], or [] when no landing is near.
+# the outermost wins, so the flight stays clear of the wall. `spot` is the foot's height: a floor's top when `on_floor`, else the ground. The foot keeps
+# its height. [spot, yaw, on_floor], or [] when no landing is near: a flight on the ground is not on a base, so the server seats it and checks the ground.
 const STAIR_TOP_REACH_M := 2.0   # the flight's top end this near a landing's edge
 const STAIR_TOP_RISE_M := 0.6    # a landing's top this near the flight's top, above or below
-const STAIR_SINK_M := 1.5        # on the ground: the foot goes down this far at most to meet a landing
 const STAIR_OUTER_M := 0.4       # landings at one turn this near each other: the outermost wins
 
 static func stair_top_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: int, rows: Array, on_floor: bool) -> Array:
@@ -2046,7 +2045,7 @@ static func stair_top_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_
 
 		var gap: float = float(row["pos"].y) + (anchor_top(base) if is_floor else float(base.get("height_m", WALL_HEIGHT_M))) - (spot.y + rise)
 
-		if gap > STAIR_TOP_RISE_M or gap < (-STAIR_TOP_RISE_M if on_floor else -STAIR_SINK_M) or Vector2(spot.x - row["pos"].x, spot.z - row["pos"].z).length() > run + STAIR_TOP_REACH_M + maxf(float(base.get("footprint_x", 4.0)), float(base.get("footprint_z", 4.0))):
+		if absf(gap) > STAIR_TOP_RISE_M or Vector2(spot.x - row["pos"].x, spot.z - row["pos"].z).length() > run + STAIR_TOP_REACH_M + maxf(float(base.get("footprint_x", 4.0)), float(base.get("footprint_z", 4.0))):
 			continue
 
 		var base_yaw: float = float(row.get("yaw", 0.0))
@@ -2069,9 +2068,8 @@ static func stair_top_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_
 			continue
 
 		var middle: Vector2 = world_of(row, meet - up * run * 0.5)
-		var y: float = spot.y if on_floor or absf(gap) <= STAIR_TOP_RISE_M else spot.y + gap
 		var meet_world: Vector2 = world_of(row, meet)
-		found.append([Vector3(middle.x, y, middle.y), posmod(int(round(base_yaw)) + quarter * 90, 360), d, meet_world, meet_world - middle])
+		found.append([Vector3(middle.x, spot.y, middle.y), posmod(int(round(base_yaw)) + quarter * 90, 360), d, meet_world, meet_world - middle])
 
 	if found.is_empty():
 		return []
@@ -2088,7 +2086,7 @@ static func stair_top_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_
 		if int(f[1]) == int(best[1]) and (f[3] as Vector2).distance_to(best[3]) < STAIR_OUTER_M and ((f[3] as Vector2) - (pick[3] as Vector2)).dot(best[4]) < -0.001:
 			pick = f
 
-	return [pick[0], pick[1], true]
+	return [pick[0], pick[1], on_floor]
 
 
 # Whether a structures row stands on a building floor it is aimed at (snap): any station or furniture that is not a building piece, but not FLOOR_SKIP's.

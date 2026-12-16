@@ -695,6 +695,10 @@ func toggle_snap() -> bool:
 	if not _blueprinting() and not (holding and _is_placeable()):
 		return false
 
+	if _blueprinting() and blueprints.plan_picked >= 0:
+		_inv._on_notice("A saved building plan always snaps")
+		return true
+
 	snap_off = not snap_off
 	_inv._on_notice("Snap off: free placement" if snap_off else "Snap on")
 	_blueprint_next_msec = 0
@@ -703,7 +707,12 @@ func toggle_snap() -> bool:
 
 # The lift steps a place click sends: the free placement flag added when snap is off (not for a mine shaft, whose b is its tilt).
 func _place_b(steps: int) -> int:
-	return steps + (PlacementRules.FREE_PLACE_FLAG if snap_off else 0)
+	return steps + (PlacementRules.FREE_PLACE_FLAG if _snap_free() else 0)
+
+
+# Snap off for the piece in hand or picked: never for a saved plan (its pieces are sent snapped, _plan_step).
+func _snap_free() -> bool:
+	return snap_off and not (_blueprinting() and blueprints.plan_picked >= 0)
 
 
 # The degrees one press of R turns the piece `kit` places.
@@ -2592,7 +2601,7 @@ func _update_blueprint() -> void:
 		var floor_hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(drop)
 		aim_at = aim_at if floor_hit.is_empty() else (floor_hit["position"] as Vector3)
 
-	var on_grid: Array = PlacementRules.snap(_placement, kit, aim_at, posmod(facing + build_turn, 360), snap_rows, clampi(lift_steps, 0, 1), snap_off)
+	var on_grid: Array = PlacementRules.snap(_placement, kit, aim_at, posmod(facing + build_turn, 360), snap_rows, clampi(lift_steps, 0, 1), _snap_free())
 	_blueprint_at = on_grid[0]
 	_blueprint_yaw = int(on_grid[1])
 
@@ -2604,7 +2613,7 @@ func _update_blueprint() -> void:
 	if bool(PlacementRules.structure_of_kit(_placement, kit).get("foundation", false)) and not bool(on_grid[2]):
 		_blueprint_at.y += float(lift_steps) * PlacementRules.LIFT_STEP_M
 	_blueprint.global_position = _blueprint_at
-	_blueprint.rotation.y = deg_to_rad(float(_blueprint_yaw)) if PlacementRules.structure_of_kit(_placement, kit).get("piece", false) or (on_grid[2] and PlacementRules.structure_of_kit(_placement, kit).get("floor_grid", false)) else _camera.global_rotation.y + deg_to_rad(float(build_turn))
+	_blueprint.rotation.y = deg_to_rad(float(_blueprint_yaw)) if PlacementRules.structure_of_kit(_placement, kit).get("piece", false) or PlacementRules.structure_of_kit(_placement, kit).get("floor_grid", false) else _camera.global_rotation.y + deg_to_rad(float(build_turn))
 	var on_base: bool = bool(on_grid[2])
 	_ghost_on_base = on_base
 	blueprint_state = PlacementRules.blocked(_placement, kit, _blueprint_at, _inv.placement_rows(), float(_blueprint_yaw))   # every fire and structure, at the turn it goes down at, as the server checks them
