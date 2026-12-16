@@ -1,7 +1,15 @@
 {
  "builds": [
   {
-   "build": 13642,
+   "build": "next",
+   "date": "",
+   "note": "Coming with the next release. Not out yet.",
+   "new_features": [],
+   "fixes": [],
+   "ideas": []
+  },
+  {
+   "build": 13643,
    "date": "2026-12-16",
    "new_features": [
     "Models download apart from the game. The installer is smaller; the game gets the models pack by itself.",
