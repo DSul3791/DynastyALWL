@@ -51,6 +51,7 @@ static func box_roof(centre: Vector2, half_x: float, half_z: float, yaw: float, 
 # A roof covers every spot straight under it, however far down (Dave 12 Dec 2026, R-BUILD-ROOF-COVER-DOWN: "the height of the roof panels should never
 # matter. I should be able to build a 30 storey building with one roof and still be dry all the way down").
 const ROOF_FLOOR_Y := -1.0e6
+const ROOF_EDGE_M := 0.01      # a box reaches this far past its half sizes: a spot on the seam of two panels is under both, whatever float rounding does
 
 
 # The roof of a placed structure: the box from its structures.json "half_x", "half_z" and "height" (a lean-to, every tier's roof piece), turned
@@ -397,7 +398,7 @@ class Index:
 		var s: float = sin(float(roof[5]))
 		var lx: float = ox * c - oz * s
 		var lz: float = ox * s + oz * c
-		return absf(lx) <= float(roof[3]) and absf(lz) <= float(roof[4])
+		return absf(lx) <= float(roof[3]) + ROOF_EDGE_M and absf(lz) <= float(roof[4]) + ROOF_EDGE_M
 
 
 	func chunk_count() -> int:
