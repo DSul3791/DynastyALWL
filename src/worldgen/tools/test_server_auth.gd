@@ -145,7 +145,7 @@ func _initialize() -> void:
 	# client on a newer server, 23 Nov 2026: every call landed on the wrong method and the player was never told).
 	var p: int = Net.PROTOCOL_VERSION
 	var older: Dictionary = await join("", [], null, p, p - 1)
-	check(not older["connected"] and older["outdated"].contains("older than the server") and older["outdated"].contains("Install the new version"), "an older game on this server: not let in, told to install the new version (%s)" % older["outdated"].replace("\n", " "))
+	check(not older["connected"] and older["outdated"].contains("older than the server") and older["outdated"].contains("it updates itself"), "an older game on this server: not let in, told to restart so it updates itself (%s)" % older["outdated"].replace("\n", " "))
 	var newer: Dictionary = await join("Hannibal", [], null, p, p + 1)
 	check(not newer["connected"] and newer["outdated"].contains("newer than the server") and newer["asked"].is_empty(), "a newer game: told the server is not updated yet, never asked for a password")
 	var before: Dictionary = await join("", [], null, p, 0)
@@ -154,7 +154,7 @@ func _initialize() -> void:
 	check(not old_server["connected"] and old_server["outdated"].contains("newer than the server") and old_server["outdated"].contains("before version 161"), "this game on a server from before 161: told the server is older")
 	var locked_old: Dictionary = await join("Hannibal", [], null, 0, p)
 	check(not locked_old["connected"] and locked_old["outdated"] != "" and locked_old["asked"].is_empty(), "and never asked for that older server's password")
-	check(ServerAuth.outdated_text(150, 161).contains("A new version is a new world") and not ServerAuth.outdated_text(150, 161).contains("kept"), "the update words say a new version is a new world (R-RELEASE-CLEAN, QA #13), never that the character is kept")
+	check(not ServerAuth.outdated_text(150, 161).contains("new world") and not ServerAuth.outdated_text(150, 161).contains("kept"), "the update words promise neither a new world nor a kept one: Dave picks Keep or Fresh for each release (R-RELEASE-CLEAN, QA #13)")
 	for path in ["res://scenes/terrain_client/terrain_client.gd", "res://scenes/bot/bot_main.gd"]:   # every client that joins says its protocol (gate review: the bots were left out)
 		var code: String = FileAccess.get_file_as_string(path)
 		check(code.contains("attach_client") and code.contains("_auth.protocol = NetScript.PROTOCOL_VERSION"), "%s says its protocol in the handshake" % path.get_file())
