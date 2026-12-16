@@ -83,6 +83,9 @@ func _init() -> void:
 	items.report_position(1, here)
 	var parsed: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json"))
 	var wall: Dictionary = parsed["blueprints"]["stone_wall"]
+	# B4 (15 Dec 2026): the Sturdy wall also takes Planks and Copper nails. This test is about where blocks and mortar come from, so its wall takes only those two.
+	wall["cost"] = (wall["cost"] as Array).filter(func(c): return str(c[0]) in ["cut_stone_block", "mortar"])
+	items._blueprints[int(wall["number"])]["cost"] = wall["cost"]
 	var blocks: int = 0
 	var mortar: int = 0
 
