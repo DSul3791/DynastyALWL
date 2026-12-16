@@ -800,6 +800,9 @@ static func _flames(tier: int = 2) -> ArrayMesh:
 	return _finish_cached(cache_key, st, _flame_material())
 
 
+const FLAME_CARD_TALL := 1.25   # a card's height over its tongue's (FLAME_TONGUES)
+
+
 # The campfire and hearth flames of a tier (FLAME_TONGUES): three crossed cards a tongue, drawn by FLAME_CARD_SHADER. The card is a little taller and wider than the old cone
 # so the ragged tip and the licks have room. The lit fixtures use them too, dimmer (strength 0.5).
 static func _flame_cards(tier: int = 2) -> ArrayMesh:
@@ -814,7 +817,7 @@ static func _flame_cards(tier: int = 2) -> ArrayMesh:
 
 	for tongue in FLAME_TONGUES[tier]:
 		var base: Vector3 = tongue[0]
-		var height: float = float(tongue[1]) * 1.25
+		var height: float = float(tongue[1]) * FLAME_CARD_TALL
 		var half: float = float(tongue[2]) * 1.3
 		var lean: float = float(tongue[3])
 		var tip_shift: Vector3 = Vector3(cos(lean), 0.0, sin(lean)) * 0.05
@@ -920,7 +923,9 @@ static func fire(lit: bool, loaded: bool = false, tier: int = 2) -> Node3D:
 		var coals: MeshInstance3D = _instance(_coals())
 		coals.scale = Vector3(ring, 1.0, ring)
 		root.add_child(coals)
-		root.add_child(_instance(_flame_cards(tier)))
+		var cards: MeshInstance3D = _instance(_flame_cards(tier))
+		cards.name = "FlameCards"   # under_pot squashes them under a hung pot
+		root.add_child(cards)
 		var sparks: GPUParticles3D = _ember_sparks(tier)
 		sparks.position = Vector3(0.0, float(FLAME_TONGUES[tier][0][1]) * 0.5, 0.0)
 		root.add_child(sparks)
@@ -943,12 +948,44 @@ static func fire(lit: bool, loaded: bool = false, tier: int = 2) -> Node3D:
 			light.set_meta("base_color", light.light_color)
 			light.set_meta("flame_flicker", true)   # the large fire only (BUG-002): inventory_view flickers it with its flame every frame; tiers 1 and 2 keep the gentle flicker
 		light.shadow_enabled = false
-		light.position = Vector3(0.0, 0.8, 0.0)
+		light.position = Vector3(0.0, FIRE_LIGHT_Y, 0.0)
 		light.visible = false
 		root.add_child(light)
 		FireWeather.register(light, FIRE_HALO_SCALE[tier])   # reach and halo follow fog and snow
 
 	return root
+
+
+# A Campfire pot hung on a lit fire (Dave 16 Dec 2026: "the fire should not come up through the pot once its placed"). The pot in
+# stations_more/tripod_pot.glb has its bottom 0.295 m over the fire's ground, so the flame cards are squashed to stay under it, and the light
+# and embers go down with them: a light inside the open pot lit its smoke into a bright column. hung false puts the fire back as it was drawn.
+const FIRE_LIGHT_Y := 0.8
+const POT_BOTTOM_M := 0.28
+
+
+static func under_pot(fire: Node3D, tier: int, hung: bool) -> void:
+	var cards: Node3D = fire.get_node_or_null("FlameCards") as Node3D
+
+	if cards == null:
+		return   # not burning: no flames to keep down
+
+	tier = clampi(tier, 1, 3)
+	var top: float = 0.0
+
+	for tongue in FLAME_TONGUES[tier]:
+		top = maxf(top, (tongue[0] as Vector3).y + float(tongue[1]) * FLAME_CARD_TALL)
+
+	var squash: float = minf(1.0, POT_BOTTOM_M / top) if hung else 1.0
+	cards.scale = Vector3(1.0, squash, 1.0)
+	var light: Node3D = fire.get_node_or_null("Light") as Node3D
+
+	if light != null:
+		light.position.y = FIRE_LIGHT_Y * squash
+
+	var sparks: Node3D = fire.get_node_or_null("Embers") as Node3D
+
+	if sparks != null:
+		sparks.position.y = float(FLAME_TONGUES[tier][0][1]) * 0.5 * squash
 
 
 # --------------------------------------------------------------- the masonry forge (station tier 4)

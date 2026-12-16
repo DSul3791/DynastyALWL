@@ -9408,18 +9408,15 @@
 			"copper_pot": {
 				"number": 835,
 				"name": "Copper - Pot",
-				"description": "A hammered copper pot. Holds three litres and cooks soups over a fire.",
-				"kind": "container",
+				"description": "A hammered copper pot. Hang it over a fire with the hammer as a Campfire pot.",
+				"kind": "material",
 				"stack": 1,
 				"unstackable": true,
-				"capacity_ml": 3000,
 				"look_alikes": [
 					"Clay - Pot"
 				],
 				"value": 50,
-				"future": true,
-				"retired": true,
-				"note": "Retired 17 Nov 2026 (Dave: \"We dont use things like pots pans and griddles we use cooking stations\"). Its cooking moved to the Grill, Cooking pot and Griddle stations; the row stays for its number, never reuse it."
+				"note": "Dave 16 Dec 2026 (R-FOOD-CAMPFIRE-POT-COPPER): made at any smithy, the pot of the Campfire pot. Not cookware to carry (Dave 17 Nov 2026: cooking uses stations), so no water and no cooking of its own."
 			},
 			"fish_soup": {
 				"number": 836,

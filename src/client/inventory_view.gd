@@ -3796,7 +3796,10 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 	if chest_mode and chest_id >= 0 and removed.has(chest_id):
 		_close_chest()   # the open container went (another player took it down, or it is out of sight): its window shows nothing stale
 
+	var pots_moved: bool = false   # a lit fire or a hung pot came or went: _fit_fires_to_pots after the rows
+
 	for id in removed:
+		pots_moved = pots_moved or (_world.has(id) and _fire_or_pot(int(_world[id]["state"])))
 		_forget(id)
 
 	prof["forget"] = Time.get_ticks_usec() - t_mark
@@ -3812,6 +3815,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		row_name = "%s state %d" % [table.id_of(int(row[1])), int(row[4]) if row.size() > 4 else 0]
 		var id: int = row[0]
 		var state: int = int(row[4]) if row.size() > 4 else 0
+		pots_moved = pots_moved or (state != 0 and _fire_or_pot(state))
 
 		if state == BOULDER_STATE:
 			_show_boulder(id, row)
@@ -4103,6 +4107,10 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 
 	_note_slowest_row(row_usec, row_name)
 	_forget_near()   # and again once the rows are in: nothing kept while they went in (the placed list) outlives them
+
+	if pots_moved:
+		_fit_fires_to_pots()
+
 	var total_ms: float = float(Time.get_ticks_usec() - t_all) / 1000.0
 
 	if total_ms > 30.0:
@@ -6549,6 +6557,30 @@ func _lit_structure_near(pos: Vector3, kind: String, r: float) -> bool:
 			return true
 
 	return false
+
+
+# A Campfire pot hangs on its fire at the fire's own spot (PlacementRules.pot_spot); the 0.3 m is _station_near_now's.
+const POT_ON_FIRE_M := 0.3
+
+
+func _fire_or_pot(state: int) -> bool:
+	return _lit_state(state) or str(_structure_by_state(state).get("attach_to", "")) == "fire"
+
+
+# Each lit fire's flames kept under a pot hung on it, or drawn full again once the pot is gone (BuildingLook.under_pot).
+func _fit_fires_to_pots() -> void:
+	var pots: Array = []
+
+	for id in _placed():
+		if str(_structure_by_state(int(_world[id]["state"])).get("attach_to", "")) == "fire":
+			pots.append(_world[id]["pos"])
+
+	for id in _placed():
+		var state: int = int(_world[id]["state"])
+
+		if _lit_state(state):
+			var at: Vector3 = _world[id]["pos"]
+			BuildingLook.under_pot(_world[id]["node"], _fire_tier(state), pots.any(func(pot: Vector3) -> bool: return at.distance_to(pot) <= POT_ON_FIRE_M))
 
 
 func _lit_fire_near(pos: Vector3, r: float) -> bool:

@@ -1088,7 +1088,7 @@
 					3
 				],
 				[
-					"clay_pot",
+					"copper_pot",
 					1
 				]
 			],
@@ -7866,10 +7866,9 @@
 				1
 			],
 			"craft_s": 16.0,
-			"known": false,
+			"known": true,
 			"station": "forge",
-			"locked": true,
-			"retired": true
+			"note": "Dave 16 Dec 2026 (R-FOOD-CAMPFIRE-POT-COPPER): made at any smithy; the pot of the Campfire pot (blueprint 28). 3 copper ingots is the old row's number, kept."
 		},
 		"fish_soup": {
 			"number": 395,

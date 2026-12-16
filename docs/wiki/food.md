@@ -16,6 +16,7 @@ You need to eat and drink to keep going. The land is generous: berries, roots, n
 ## Cooking
 - [now] Only a few things cook straight on a fire: meat, fish, potatoes and roots, and nuts. Most other food goes in a pot or pan at a cooking station, where it turns into something good.
 - [now] There is no hand cookware to carry. Cooking happens at stations: the campfire, the campfire pot, the clay hearth and the oven.
+- [next] The campfire pot hangs a Copper - Pot over the fire. Make the pot from 3 copper ingots at any smithy.
 - [now] The **food preparation table** is where you mix, knead and shape food before it is cooked or preserved.
 - [now] Food cooked before it goes rotten starts fresh, however old the raw food was.
 
