@@ -31,6 +31,7 @@ extends Node
 const LookSettings := preload("res://src/client/look_settings.gd")
 const SkyClouds := preload("res://src/client/sky_clouds.gd")
 const CanopyMapScript := preload("res://src/client/canopy_map.gd")
+const SnowCoverScript := preload("res://src/client/snow_cover.gd")
 const GroundMaterial := preload("res://src/client/ground_material.gd")
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")   # its printer: lines printed on a worker (D-LAG-1)
 const DayCycleScript := preload("res://src/client/day_cycle.gd")
@@ -258,6 +259,7 @@ var _valley_floor: float = NAN           # the cold-air floor at the eye, eased 
 var _view_floor: float = NAN             # and the wider ground's
 const FLOOR_EASE_MS := 25.0              # metres a second the floors follow a new reading (a first grid, a teleport)
 var canopy                              # CanopyMap: where trees shelter the ground
+var snow_cover                          # SnowCover: lying snow on buildings, roofs and placed things (Dave 16 Dec 2026)
 var _rain: GPUParticles3D
 var _rain_material: ShaderMaterial
 var _snow: GPUParticles3D
@@ -339,6 +341,7 @@ func setup(client) -> void:
 	_client = client
 	_rng.seed = 5150
 	canopy = CanopyMapScript.new()
+	snow_cover = SnowCoverScript.new()
 	var tq_sub0_rainandsno: int = FrameProbe.start()
 	_rain = LookWarm.take("rain") as GPUParticles3D       # made in the menus when there were any (look_warm.gd)
 	_snow = LookWarm.take("snow") as GPUParticles3D
@@ -1307,6 +1310,19 @@ func _update_ground(rain: float, snow: float) -> void:
 
 	if _client.grass != null:
 		_client.grass.visible = lying < 0.5      # snow buries the grass
+
+	if snow_cover != null and _client.terrain != null and _client.terrain.get_parent() != null:
+		if snow_cover._root == null:
+			# Root children that are not placed things: the ground, plants, sea, the player and the like keep their own looks.
+			var skip: Array = []
+
+			for key in ["terrain", "flora", "ocean_ice", "shore_props", "fall_mist", "fall_growth", "grass", "critters", "trail_signs", "fresh_tracks", "sound", "body", "sea"]:
+				if _client.get(key) != null:
+					skip.append(_client.get(key))
+
+			snow_cover.setup(_client.terrain.get_parent(), skip)   # the world root, where the items view puts every placed thing
+
+		snow_cover.update(lying, canopy)
 
 	# Firelight in fog and snow (firelight_weather_design.md): reach and halo of every fire light, once a second.
 	if Time.get_ticks_msec() >= _fire_light_next_msec:
