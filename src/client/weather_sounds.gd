@@ -327,7 +327,7 @@ func _roof_over(pos: Vector3) -> bool:
 			var c: float = cos(float(roof[5]))
 			var sn: float = sin(float(roof[5]))
 
-			if absf(dx * c + dz * sn) <= float(roof[3]) and absf(-dx * sn + dz * c) <= float(roof[4]):
+			if absf(dx * c - dz * sn) <= float(roof[3]) and absf(dx * sn + dz * c) <= float(roof[4]):   # turned as Cover._roof_covers
 				return true
 
 	return false
