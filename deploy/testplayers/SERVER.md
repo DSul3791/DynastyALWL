@@ -23,6 +23,7 @@ It writes `..\dynasty_export\build-<N>\site\`, laid out exactly like `/data/game
 | `download/index.html` | https://hannibalshouse.duckdns.org/download/ (the zip, and how to install, join and report) |
 | `images/hero.jpg`, `fonts/` | the picture, and the menu fonts with their licence |
 | `downloads/Dynasty-build-<N>.zip` | https://hannibalshouse.duckdns.org/downloads/Dynasty-build-&lt;N&gt;.zip |
+| `downloads/Dynasty_models-<N>.pck` | the 3D models; the game downloads it by itself (no sign-in on `/downloads/*`) |
 | `latest.json` | the build number, zip, size and date, for the testers' bug and idea pages |
 | `files.sha256` | the SHA-256 of every other file |
 
@@ -38,7 +39,7 @@ Set-Location "E:\Software\godotDev\dynasty_export\build-$build\site"; scp -r bug
 ```
 
 - scp makes the folders if they are not there yet. It replaces only files with the same names, so `index.html` (the example page) is replaced and the build's zip is added. It deletes nothing. Caddy picks up the change without a restart.
-- **Older zips stay** in `downloads/` until you remove them. The four testers can see them, because `/downloads/` shows a file list. To remove one:
+- **Older zips and models packs** (`Dynasty_models-<N>.pck`) **stay** in `downloads/` until you remove them. The four testers can see them, because `/downloads/` shows a file list. To remove one:
 
 ```
 ssh "dave@${server}" "ls -l /data/game-web/site/downloads/; rm /data/game-web/site/downloads/Dynasty-build-<OLD>.zip"
