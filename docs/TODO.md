@@ -63,7 +63,7 @@ Assumptions (the "basic fun version" of each activity, coordinator's reading, op
 The check found the systems for all six activities in dev. The gaps are mostly in teaching (goals) and in a few tester reports.
 
 ### Building
-B4. **Tier materials above Refined.** R-BUILD-TIER-MATERIALS (rule). Refined uses Copper nails or better since 14 Dec 2026 (coordinator reading, open to Dave's change). Dave's list for the tiers above Refined (stone shingles, clay) is still open (CONSTRUCTION.md, 8 Dec). **Decision**.
+B4. **Tier materials above Refined.** R-BUILD-TIER-MATERIALS. Done 15 Dec 2026 (Dave's list, thread's amounts): Sturdy, Superior, Engineered and Fortified pieces take their own nails, planks, boards and ingots. Not yet played.
 
 ### Fishing
 F3. **Lobster or crab pots at sea.** No such catch exists. It needs new items. **Dave only** (FISHING.md open question 2).
