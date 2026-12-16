@@ -52,7 +52,8 @@ func _init() -> void:
 	var gale_slant: float = rad_to_deg(atan2(WeatherLook.snow_drift(WeatherLook.snow_fall(0.9), 0.9, 0.0, 0.5).length(), WeatherLook.snow_fall(0.9)))
 	_check(calm_slant < 25.0 and gale_slant > 50.0 and gale_slant <= WeatherLook.SNOW_MAX_SLANT_DEG + 0.01, "calm snow falls near straight down (%.0f deg), a strong wind drives it at an angle (%.0f deg)" % [calm_slant, gale_slant])
 	_check(WeatherLook.snow_drift(1.3, 0.3, PI * 0.5, 0.0).y > 0.5, "the snow drifts the way the wind blows")
-	_check(is_equal_approx(WeatherLook.snow_share(1.0, 1.0), 2.0 * WeatherLook.snow_share(1.0, 0.1)), "a strong wind doubles the flakes")
+	_check(is_equal_approx(WeatherLook.snow_share(1.0, 1.0), 3.0 * WeatherLook.snow_share(1.0, 0.1)) and is_equal_approx(WeatherLook.snow_share(1.0, 1.0), 1.0), "a strong wind triples the flakes")
+	_check(WeatherLook.SNOW_NEAR_FADE_M.x >= 0.3 and WeatherLook.SNOW_BOX_WIND_M < WeatherLook.SNOW_BOX_M, "flakes at the lens fade out; a strong wind keeps the snow near the eye")
 
 	var lo: float = 1.0
 	var hi: float = 0.0
