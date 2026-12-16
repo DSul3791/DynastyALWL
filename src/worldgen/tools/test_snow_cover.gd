@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Snow blanket on placed things (Dave 16 Dec 2026, R-WORLD-SNOW: "it should accumulate making a snow blanket on everything"): the cover goes
-# on the world root's placed meshes while snow lies and comes off when it melts; flames, glows, the torch layer, rock cracks and the
+# on the world world's placed meshes while snow lies and comes off when it melts; flames, glows, the torch layer, rock cracks and the
 # skipped children (ground, plants, sea, player) keep their own looks; under a roof no snow lies (canopy_map.gd roof tops).
 #   godot --headless --path . --script res://src/worldgen/tools/test_snow_cover.gd
 
@@ -43,11 +43,11 @@ func _init() -> void:
 	check(canopy.roof_texture != null and canopy._roof_image.get_format() == Image.FORMAT_RF, "the roof tops go to the shader as a float texture")
 
 	# The cover on placed things.
-	var root: Node3D = Node3D.new()
+	var world: Node3D = Node3D.new()
 	var ground: Node3D = Node3D.new()
 	var ground_mesh: MeshInstance3D = _mesh(true)
 	ground.add_child(ground_mesh)
-	root.add_child(ground)
+	world.add_child(ground)
 	var hut: Node3D = Node3D.new()
 	var wall: MeshInstance3D = _mesh(true)
 	var glow: MeshInstance3D = _mesh(false)
@@ -69,9 +69,9 @@ func _init() -> void:
 	for node in [wall, glow, torch, cracked, flames, coals, embers]:
 		hut.add_child(node)
 
-	root.add_child(hut)
+	world.add_child(hut)
 	var cover = SnowCover.new()
-	cover.setup(root, [ground])
+	cover.setup(world, [ground])
 	cover.update(0.0, canopy)
 	check(not cover.on and wall.material_overlay == null, "no snow lying: no cover, nothing drawn twice")
 	cover.update(0.5, canopy)
@@ -81,7 +81,7 @@ func _init() -> void:
 	cover.update(0.0, canopy)
 	check(not cover.on and wall.material_overlay == null and cracked.material_overlay is StandardMaterial3D, "melted: the cover comes off, other overlays stay")
 	check(SnowCover.SHADER.contains("world_pos.y < top - roof_bias - roof_skin") and SnowCover.SHADER.contains("0.75 * texture(canopy"), "no snow under a roof, a quarter under a crown, as on the ground")
-	root.free()
+	world.free()
 
 	print("test_snow_cover: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
