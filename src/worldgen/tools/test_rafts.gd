@@ -2,7 +2,7 @@ extends SceneTree
 
 # The Log raft (Dave 13 Dec 2026, docs/design/LOG_RAFT.md; src/stream/server_rafts.gd). The wind sum: speed = sail share x min(wind m/s x 0.35
 # x cos(angle off downwind), 3.2 m/s), nothing past 45 degrees off downwind; furled with the anchor up it drifts at 5% of the wind. On the
-# server: set with the hammer on water at least 0.5 m deep under all of it, on the surface, anchor down; E at the tiller makes the captain;
+# server: set with the hammer on water of any depth under all of it (Dave 15 Dec 2026), on the surface, anchor down; E at the tiller makes the captain;
 # W with the anchor down is refused; X lifts the anchor, W sails it downwind at the wind's pace; X stops it at once, furls and drops the anchor;
 # let go with the anchor up it drifts downwind; it stops aground where the water is too shallow.
 # Damage (design step 3, LOG_RAFT.md 5.10): 400 hit points (refined); running aground faster than 1 m/s costs 25 hit points a m/s over it, slower
@@ -14,6 +14,7 @@ const ItemsScript := preload("res://src/stream/server_items.gd")
 const RaftsScript := preload("res://src/stream/server_rafts.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const HeldTool := preload("res://src/worldgen/tools/held_tool.gd")
+const PlacementRules := preload("res://src/shared/placement_rules.gd")
 const DIR := "user://test_rafts"
 const OP_TAKE := 0
 const OP_LEAVE := 1
@@ -113,7 +114,7 @@ func _server() -> void:
 	items.game_seconds = func(): return 12.0 * 3600.0
 	items.rain_now = func(): return 0.0
 	items.edits_near = func(_point, _radius): return []
-	items.water_depth_at = func(pos: Vector3) -> float: return 3.0 if pos.x < 100.0 else 0.2   # open water, a sand bar from x 100 on
+	items.water_depth_at = func(pos: Vector3) -> float: return 3.0 if pos.x < 100.0 else (0.2 if pos.x < 200.0 else 0.0)   # open water, a sand bar from x 100 on, dry land from x 200
 	items.water_level_at = func(_pos: Vector3) -> float: return 0.0
 	items.weather_now = func() -> Dictionary: return weather
 	items.setup(ItemTableScript.load_default(), DIR)
@@ -140,11 +141,15 @@ func _server() -> void:
 	inv.add(items.table.number_of("wooden_hammer"), 1)
 	inv.move(inv.numbers.find(items.table.number_of("wooden_hammer")), 0)
 
-	# Over the sand bar: refused, with why.
-	items.report_position(1, Vector3(99.0, 0.5, 0.0))
+	# Half on the beach: refused, with why. Only water under all of it counts, not its depth (Dave 15 Dec 2026: "it should just need to be in water").
+	items.report_position(1, Vector3(199.0, 0.5, 0.0))
 	said.clear()
-	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), 0, 0, Vector3(99.0, 0.0, 4.0))
-	check(_rafts(items).is_empty() and said.size() > 0 and str(said[-1]).contains("0.5 m deep"), "over shallow water it is refused with why (%s)" % str(said))
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(bp["number"]), 0, 0, Vector3(199.0, 0.0, 4.0))
+	check(_rafts(items).is_empty() and said.size() > 0 and str(said[-1]).contains("must float on water"), "half on dry land it is refused with why (%s)" % str(said))
+	var raft_row: Dictionary = items._structures.get("log_raft", {})
+	var bar_depth := func(x: float, _z: float) -> float: return 0.2 if x < 200.0 else 0.0
+	check(PlacementRules.boat_on_water(raft_row, Vector3(150.0, 0.0, 4.0), 0.0, bar_depth), "0.2 m of water under all of it is enough to set it down (ghost and server share the rule)")
+	check(not PlacementRules.boat_on_water(raft_row, Vector3(199.0, 0.0, 4.0), 0.0, bar_depth), "a corner on dry land is not")
 
 	# On open water: a blueprint site first, filled with the hammer like any piece.
 	items.report_position(1, Vector3(-40.0, 0.5, 0.0))

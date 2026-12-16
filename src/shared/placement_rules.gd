@@ -2289,6 +2289,22 @@ static func over_water(cfg: Dictionary, kit_id: String, spot: Vector3, yaw: floa
 	return false
 
 
+# A boat (structures.json "raft": the Log raft, the Outrigged Canoe) goes down on water: some water under its middle and its four corners, at any
+# depth (Dave 15 Dec 2026: "it should just need to be in water"). `depth` is (x, z) -> metres of water. Server (server_rafts.place) and ghost.
+static func boat_on_water(def: Dictionary, spot: Vector3, yaw: float, depth: Callable) -> bool:
+	var basis: Basis = Basis(Vector3.UP, yaw)
+	var half: Vector2 = Vector2(float(def.get("footprint_x", 4.2)), float(def.get("footprint_z", 5.8))) * 0.5
+
+	for corner in [Vector3.ZERO, Vector3(half.x, 0, half.y), Vector3(-half.x, 0, half.y), Vector3(half.x, 0, -half.y), Vector3(-half.x, 0, -half.y)]:
+		var p: Vector3 = spot + basis * corner
+		var wet: float = float(depth.call(p.x, p.z))
+
+		if is_nan(wet) or wet <= 0.0:
+			return false
+
+	return true
+
+
 # True when a piece that stands in water (structures.json "min_water_m", the fish trap: item_system "only in water at least 0.3 m deep")
 # has less than that under its middle. `depth` is Callable(x, z) -> metres (NAN where unknown, which counts as dry).
 static func water_short(cfg: Dictionary, kit_id: String, spot: Vector3, depth: Callable) -> bool:
@@ -2359,6 +2375,8 @@ static func reason_text(state: String, opening: String = "") -> String:   # open
 			return "the ground is too wet here"
 		"shallow":
 			return "it needs deeper water"
+		"onwater":
+			return "it must float on water"
 		"nofire":
 			return "the pot goes on a small fire: lay one first"
 		"notable":
