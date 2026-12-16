@@ -4738,7 +4738,7 @@
 			"kind": "placeable",
 			"description": "A pot on sticks and a chain. Hang it on a small fire to cook stews. The fire stays at firewood.",
 			"how_to_get": [
-				"Build with a hammer (right click): 3 Stick, 3 Twine, 1 Copper - Pot"
+				"Build with a hammer (right click): 3 Stick, 1 Copper - Pot"
 			],
 			"used_for": [],
 			"obtainable_now": true

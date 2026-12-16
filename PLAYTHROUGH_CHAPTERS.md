@@ -492,7 +492,7 @@ Checklist for chapter 4:
 
 ## Chapter 5: Cooking stations: campfire, pot, clay hearth, oven
 
-Recipes cooked AT a placed fire or hearth. campfire = any lit fire; campfire_pot needs the campfire pot (a hammer blueprint: Copper - Pot, 3 sticks, 3 twine; Dave 16 Dec 2026) built on a fire; clay_hearth level 2 and oven level 3 are built from the hammer.
+Recipes cooked AT a placed fire or hearth. campfire = any lit fire; campfire_pot needs the campfire pot (a hammer blueprint: Copper - Pot, 3 sticks; Dave 16 Dec 2026) built on a fire; clay_hearth level 2 and oven level 3 are built from the hammer.
 
 | step | recipe # | make | needs (and where each comes from) | station | known | status | picture row |
 |---|---|---|---|---|---|---|---|

@@ -4,7 +4,7 @@
 		{
 			"id": "campfire_pot",
 			"title": "Hang a campfire pot",
-			"hint": "Hammer 3 copper ingots into a Copper - Pot at any smithy, then hold your hammer, right click, pick Campfire pot and click on the fire once its logs have burned down (3 sticks, 3 twine, the pot). Tallow and salt are made at it.",
+			"hint": "Hammer 3 copper ingots into a Copper - Pot at any smithy, then hold your hammer, right click, pick Campfire pot and click on the fire once its logs have burned down (3 sticks and the pot). Tallow and salt are made at it.",
 			"after": [
 				"fire",
 				"hammer",
