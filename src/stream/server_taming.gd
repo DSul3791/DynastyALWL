@@ -26,6 +26,7 @@ var cfg: Dictionary = {}
 var bowls: Dictionary = {}        # world id -> true: every bowl built (note, from server_items _grid_add)
 var kept: Dictionary = {}         # world id -> {kind: animal id}: the tame ones walking about it
 var lured: Dictionary = {}        # world id -> animal id walking up to it to eat
+var visitors: Dictionary = {}     # world id -> {kind: animal id}: the one of each kind being won that stays about it (bowl_home)
 var tagged: Dictionary = {}       # animal id -> [share 0..100 (100 tame, waiting to greet; -1 tame, no number), name, kind name, sex, level, owner key, order, posture]
 
 # Commands (slice 2, Dave 10 Dec 2026: hold E on a tame animal you control opens a list; "come, stay, attack, backup"; postures "passive,
@@ -113,8 +114,8 @@ func _eat(id: int, sp: String) -> bool:
 
 
 # The game days since each kind's last meal at bowl `id`: a tame kind eats one piece of its food a day from the bowl (back up to its days),
-# a day with none costs a step; a kind still being won loses a step for each day it was not fed after the first. At 0 a kind is forgotten
-# and a tame one goes wild. Runs when someone opens the bowl or a player is near (no work while nobody is there), at most catch_up_days.
+# a day with none costs a step; a kind still being won loses a step for each day it was not fed after the first, but only once its food in
+# the bowl is gone. At 0 a kind is forgotten and a tame one goes wild. Runs when someone opens the bowl or a player is near (no work while nobody is there), at most catch_up_days.
 func catch_up(id: int) -> void:
 	if _box(host._items.get(id, {})) == null:
 		return
@@ -146,7 +147,11 @@ func catch_up(id: int) -> void:
 
 			rec[1] = today
 		else:
-			rec[0] = float(rec[0]) - float(today - last - 1)
+			if _food_slot(_box(host._items[id]), str(sp)) < 0:
+				rec[0] = float(rec[0]) - float(today - last - 1)   # its food ran out: a step for each day it found none
+			# Food still in the bowl (Dave 16 Dec 2026, "I thought the animal taming would hang around the bowl"): the days nobody was near
+			# to see it eat cost nothing; its trust waits.
+
 			rec[1] = today - 1   # today's meal may still come
 
 		if float(rec[0]) <= 0.0:
@@ -221,6 +226,8 @@ func forget(id: int, sp: String) -> void:
 	if kept.has(id):
 		kept[id].erase(sp)
 
+	_unhome(id, sp)
+
 
 # Once a second: each bowl near a player has its days worked out, its tame ones walking about it, and a wild one drawn to eat; a bowl far
 # from everyone has none about it.
@@ -239,6 +246,11 @@ func tick(delta: float, players: Array) -> void:
 		if _box(it) == null:
 			_let_go(id, true)   # taken down: its tame ones go wild where they stand (none vanish in front of anyone)
 
+			for sp in visitors.get(id, {}).keys():
+				_unhome(id, str(sp))
+
+			visitors.erase(id)
+
 			if not host._items.has(id):
 				bowls.erase(id)
 
@@ -255,6 +267,7 @@ func tick(delta: float, players: Array) -> void:
 
 		catch_up(id)
 		_keep(id, it)
+		_visit(id, it, players)
 		_greet_check(id, it)
 		_guard(id)
 		_draw(id, it, nearest)
@@ -387,11 +400,14 @@ func _fed(id: int, a: Dictionary) -> void:
 
 	if float(rec[0]) >= float(row(sp).get("days", 1)) and by != "":
 		_tame(id, a, by)
+	else:
+		_home(id, a)   # it stays about the bowl and comes back each day to eat (Dave 16 Dec 2026)
 
 
 func _tame(id: int, a: Dictionary, by: String) -> void:
 	var sp: String = str(a["sp"])
 	var t: Dictionary = state(id)
+	_unhome(id, sp)
 
 	if bool(row(sp).get("follows", false)) and animals.companions != null and not animals.companions.has_companion(by, sp):
 		var comp = animals.companions
@@ -523,6 +539,123 @@ func _let_go(id: int, wild_now: bool) -> void:
 	lured.erase(id)
 
 
+# Bowl home (Dave 16 Dec 2026: "a horse came in and went straight to the bowl but never came back again. I thought the animal taming would
+# hang around the bowl"). An animal that ate at a bowl and is not yet tame keeps a home about it: still wild (it keeps its distance and runs
+# as before), but once it is calm and more than home_m off, it walks back. It is never despawned while it has that home, so it is there to
+# come and eat again the next game day. One for each kind at each bowl; its kind's trust lives on the bowl, so if it is gone (a restart, a
+# wolf) another of its kind comes in to take its place (_visit).
+func _home(id: int, a: Dictionary) -> void:
+	var sp: String = str(a["sp"])
+	var was: int = int(visitors.get(id, {}).get(sp, 0))
+
+	if was != int(a["id"]) and animals != null and animals.animals.has(was):
+		animals.animals[was].erase("bowl_home")   # one of a kind about each bowl: the one fed last
+
+	a["bowl_home"] = id
+
+	if not visitors.has(id):
+		visitors[id] = {}
+
+	visitors[id][sp] = int(a["id"])
+
+
+func _unhome(id: int, sp: String) -> void:
+	var aid: int = int(visitors.get(id, {}).get(sp, 0))
+
+	if animals != null and animals.animals.has(aid) and int(animals.animals[aid].get("bowl_home", 0)) == id:
+		animals.animals[aid].erase("bowl_home")
+		animals.animals[aid].erase("bowl_home_back")
+
+	if visitors.has(id):
+		visitors[id].erase(sp)
+
+
+# Each kind being won at bowl `id` with no animal about it (a server restart took it): one of its kind is made out of every player's view,
+# come_m out from the bowl, and walks in (step_home). Tries a few spots a second; all in view, it waits.
+func _visit(id: int, it: Dictionary, players: Array) -> void:
+	if animals == null:
+		return
+
+	var t: Dictionary = state(id)
+	var have: Dictionary = visitors.get(id, {})
+	var c: Vector3 = it["pos"]
+
+	for sp in t["trust"].keys():
+		if t["tame"].has(sp) or animals.species_def(str(sp)).is_empty() or animals.species_def(str(sp)).has("flock"):
+			continue
+
+		var aid: int = int(have.get(sp, 0))
+
+		if animals.animals.has(aid) and int(animals.animals[aid].get("bowl_home", 0)) == id:
+			continue
+
+		have.erase(sp)
+		var span: Array = cfg.get("come_m", [60.0, 160.0])
+
+		for _k in 4:
+			var ang: float = rng.randf() * TAU   # luck-exempt: which side it comes in from
+			var r: float = rng.randf_range(float(span[0]), float(span[1]))   # luck-exempt: how far out
+			var x: float = c.x + cos(ang) * r
+			var z: float = c.z + sin(ang) * r
+
+			if (ground_ready.is_valid() and not bool(ground_ready.call(x, z))) or animals.in_any_view(animals._spawn_feet(x, z), str(sp), players):
+				continue
+
+			animals._spawning_young = true   # one grown animal, no young along
+			var made: int = int(animals.spawn(str(sp), x, z, true))
+			animals._spawning_young = false
+
+			if made != 0:
+				have[sp] = made
+				animals.animals[made]["bowl_home"] = id
+
+			break
+
+	visitors[id] = have
+
+
+# ServerAnimals._step for an animal with a bowl home: true while it walks back to the bowl. It goes once it is calm (not fleeing, no player
+# within its gap) and more than home_m off, and walks until it is within half that; then its own wild step grazes and wanders as usual.
+func step_home(a: Dictionary, dt: float, seen_d: float) -> bool:
+	var id: int = int(a["bowl_home"])
+	var sp: String = str(a["sp"])
+	var it: Dictionary = host._items.get(id, {}) if host != null else {}
+
+	if _box(it) == null or not state(id)["trust"].has(sp) or state(id)["tame"].has(sp):
+		a.erase("bowl_home")
+		a.erase("bowl_home_back")
+		return false
+
+	if int(a.get("state", 0)) == animals.FLEE or seen_d < gap(id, sp):
+		a.erase("bowl_home_back")
+		return false
+
+	var c: Vector3 = it["pos"]
+	var d: float = Vector2(c.x - a["pos"].x, c.z - a["pos"].z).length()
+	var home: float = float(cfg.get("home_m", 25.0))
+
+	if d > home:
+		a["bowl_home_back"] = true
+	elif d <= home * 0.5:
+		a.erase("bowl_home_back")
+
+	if not a.has("bowl_home_back"):
+		return false
+
+	var to: Vector3 = Vector3(c.x, a["pos"].y, c.z)
+	animals.plan(a, to)
+	var s: Dictionary = animals.walk_step(a["pos"], to, float(animals.species_def(sp).get("walk_mps", 1.3)), dt, animals.ground_height, animals.blocked, home * 0.5, a["heading"], animals.crossing)
+
+	if not s["moved"]:
+		a.erase("bowl_home_back")
+		return false
+
+	a["pos"] = s["pos"]
+	a["heading"] = s["heading"]
+	a["state"] = animals.HOP
+	return true
+
+
 # ServerAnimals.damage: a player's blow to an animal. Its kind's trust at every bowl within break_m is gone; a tame one struck by its tamer
 # goes wild (its bowl forgets its kind). True when the blow is to go on as on any wild animal.
 func struck(a: Dictionary, peer: int) -> bool:
@@ -545,6 +678,7 @@ func struck(a: Dictionary, peer: int) -> bool:
 		if t["trust"].has(sp) and not t["tame"].has(sp):
 			t["trust"].erase(sp)
 			host._dirty = true
+			_unhome(id, sp)   # the one that stayed about the bowl is an ordinary wild animal again
 
 	if a.has("tame_bowl") and str(a.get("tamed_by", "")) == host.key_of(peer):
 		forget(int(a["tame_bowl"]), sp)   # its tamer's blow: wild again
