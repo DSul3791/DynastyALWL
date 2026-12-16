@@ -117,8 +117,8 @@ try {
 				throw "make_release: the Windows export failed (exit $($p.ExitCode)); log $out\export.log"
 			}
 			Write-Host "== Windows editor export: models pack"
-			$p = Start-Process -FilePath $WindowsEditor -WorkingDirectory $here -ArgumentList "--path `"$project`" --export-pack `"Windows Models`" `"$outFwd/client/Dynasty_models.pck`" --log-file `"$log`"" -Wait -PassThru -NoNewWindow
-			if ($p.ExitCode -ne 0) { throw "make_release: the models pack export failed (exit $($p.ExitCode)); log $out\export.log" }
+			$p = Start-Process -FilePath $WindowsEditor -WorkingDirectory $here -ArgumentList "--path `"$project`" --export-pack `"Windows Models`" `"$outFwd/client/Dynasty_models.pck`" --log-file `"$outFwd/export_models.log`"" -Wait -PassThru -NoNewWindow
+			if ($p.ExitCode -ne 0) { throw "make_release: the models pack export failed (exit $($p.ExitCode)); log $out\export_models.log" }
 		}
 		finally {
 			git checkout -- export_presets.cfg

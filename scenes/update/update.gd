@@ -27,6 +27,7 @@ var _label: Label
 var _http: HTTPRequest
 var _site: String = ""
 var _what: String = ""   # what is being downloaded, for the progress line
+var _head: String = "An update is available. Please wait..."   # the progress line's first line
 
 
 # The site's base URL from the official server "host:port" ("" when there is none).
@@ -234,7 +235,8 @@ func _models(pack: Dictionary) -> String:
 		return ""
 
 	var part: String = path + ".part"
-	_label.text = "Downloading the game models. Please wait..."
+	_head = "Downloading the game models. Please wait..."
+	_label.text = _head
 	_http.timeout = DOWNLOAD_TIMEOUT_S
 	_http.download_file = part
 	_http.download_chunk_size = 1 << 20
@@ -242,7 +244,7 @@ func _models(pack: Dictionary) -> String:
 	if _http.request(_site + str(pack["pck"])) != OK:
 		return "the models download did not start"
 
-	_what = "Downloading the game models"
+	_what = "Downloading"
 	var got: Array = await _http.request_completed
 	_what = ""
 	var why: String = ""
@@ -250,7 +252,7 @@ func _models(pack: Dictionary) -> String:
 	if int(got[0]) != HTTPRequest.RESULT_SUCCESS or int(got[1]) != 200:
 		why = "models download result %d, code %d" % [int(got[0]), int(got[1])]
 	else:
-		_label.text = "Downloading the game models. Please wait...\nChecking the download"
+		_label.text = _head + "\nChecking the download"
 
 		var digest: String = await _sha256(part)
 
@@ -406,7 +408,7 @@ static func _text(words: String, font_size: int, colour: Color) -> Label:
 
 func _process(_delta: float) -> void:
 	if _what != "" and _http.get_body_size() > 0:
-		_label.text = "An update is available. Please wait...\n%s: %d%%" % [_what, int(100.0 * _http.get_downloaded_bytes() / _http.get_body_size())]
+		_label.text = "%s\n%s: %d%%" % [_head, _what, int(100.0 * _http.get_downloaded_bytes() / _http.get_body_size())]
 
 
 # The file's SHA-256 in lower-case hex, read 4 MB at a time with a frame between reads.

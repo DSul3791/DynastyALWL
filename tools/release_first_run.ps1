@@ -220,6 +220,8 @@ try {
 		$log = Start-Fresh "play" "--rendering-driver vulkan --windowed --resolution 1920x1080$(if ($Trace) { ' --verbose' } else { '' })" "--test --server=127.0.0.1 --port=$port --timeout=150 --frames=200000" "Vulkan" 420 -NeedExit
 		$ground = Select-String -LiteralPath $log -Pattern "JOIN: ground ready" -ErrorAction SilentlyContinue | Select-Object -First 1
 		if ($ground) { Write-Host "   $($ground.Line)" } else { Fail "the cold play never logged JOIN: ground ready (did not join or land)" }
+		$mount = Select-String -LiteralPath $log -Pattern "Models pack mounted" -ErrorAction SilentlyContinue | Select-Object -First 1
+		if ($mount) { Write-Host "   $($mount.Line)" } else { Fail "the cold play never logged Models pack mounted (scenes/update/update.gd mount_models)" }
 		$worst = 0
 		# "FREEZE gap: N ms" (src/debug/freeze_watch.gd, the main thread's own clock) and the probe's "FREEZE N ms" lines
 		foreach ($m in (Select-String -LiteralPath $log -Pattern "^FREEZE (?:gap: )?(\d+) ms" -ErrorAction SilentlyContinue)) {
