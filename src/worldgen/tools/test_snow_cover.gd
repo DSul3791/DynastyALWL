@@ -1,0 +1,78 @@
+extends SceneTree
+
+# Snow blanket on placed things (Dave 16 Dec 2026, R-WORLD-SNOW: "it should accumulate making a snow blanket on everything"): the cover goes
+# on the world root's placed meshes while snow lies and comes off when it melts; flames, glows, the torch layer, rock cracks and the
+# skipped children (ground, plants, sea, player) keep their own looks; under a roof no snow lies (canopy_map.gd roof tops).
+#   godot --headless --path . --script res://src/worldgen/tools/test_snow_cover.gd
+
+const SnowCover := preload("res://src/client/snow_cover.gd")
+const CanopyMap := preload("res://src/client/canopy_map.gd")
+const Cover := preload("res://src/shared/cover.gd")
+
+var failures: int = 0
+
+
+class FakeFlora:
+	var canopy_version: int = 1
+	var cover = preload("res://src/shared/cover.gd").Index.new()
+
+	func canopy_discs(_x: float, _z: float, _r: float) -> Array:
+		return []
+
+
+func check(ok: bool, what: String) -> void:
+	if not ok:
+		failures += 1
+		print("FAIL ", what)
+
+
+func _mesh(shadow: bool) -> MeshInstance3D:
+	var mesh: MeshInstance3D = MeshInstance3D.new()
+	mesh.mesh = BoxMesh.new()
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mesh
+
+
+func _init() -> void:
+	# The roof map: a 2 x 2 m roof whose top is 4 m up, over (10, 10).
+	var flora: FakeFlora = FakeFlora.new()
+	flora.cover.add_roof(Cover.box_roof(Vector2(10.0, 10.0), 1.0, 1.0, 0.0, Cover.ROOF_FLOOR_Y, 4.0))
+	var canopy = CanopyMap.new()
+	canopy.update(flora, Vector2(10.0, 10.0))
+	check(is_equal_approx(canopy.roof_top_at(10.2, 10.3), 4.0) and canopy.roof_top_at(20.0, 20.0) == -INF, "the canopy map keeps the roof's top where the roof is, none in the open")
+	check(canopy.roof_texture != null and canopy.roof_texture.get_image().get_format() == Image.FORMAT_RF, "the roof tops go to the shader as a float texture")
+
+	# The cover on placed things.
+	var root: Node3D = Node3D.new()
+	var ground: Node3D = Node3D.new()
+	var ground_mesh: MeshInstance3D = _mesh(true)
+	ground.add_child(ground_mesh)
+	root.add_child(ground)
+	var hut: Node3D = Node3D.new()
+	var wall: MeshInstance3D = _mesh(true)
+	var glow: MeshInstance3D = _mesh(false)
+	var torch: MeshInstance3D = _mesh(true)
+	torch.layers = 2
+	var cracked: MeshInstance3D = _mesh(true)
+	cracked.material_overlay = StandardMaterial3D.new()
+	var flames: GPUParticles3D = GPUParticles3D.new()
+
+	for node in [wall, glow, torch, cracked, flames]:
+		hut.add_child(node)
+
+	root.add_child(hut)
+	var cover = SnowCover.new()
+	cover.setup(root, [ground])
+	cover.update(0.0, canopy)
+	check(not cover.on and wall.material_overlay == null, "no snow lying: no cover, nothing drawn twice")
+	cover.update(0.5, canopy)
+	check(cover.on and wall.material_overlay == cover.material and cover.covered == 1, "snow lying: the placed mesh is covered (%d covered)" % cover.covered)
+	check(glow.material_overlay == null and torch.material_overlay == null and not (cracked.material_overlay is ShaderMaterial) and ground_mesh.material_overlay == null, "glows, the torch layer, rock cracks and the ground keep their own looks")
+	check(is_equal_approx(float(cover.material.get_shader_parameter("snow")), 0.5) and cover.material.get_shader_parameter("roof_top") == canopy.roof_texture, "the cover reads the lying snow and the roof map")
+	cover.update(0.0, canopy)
+	check(not cover.on and wall.material_overlay == null and cracked.material_overlay is StandardMaterial3D, "melted: the cover comes off, other overlays stay")
+	check(SnowCover.SHADER.contains("world_pos.y < top - roof_bias - roof_skin") and SnowCover.SHADER.contains("0.75 * texture(canopy"), "no snow under a roof, a quarter under a crown, as on the ground")
+	root.free()
+
+	print("test_snow_cover: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
+	quit(1 if failures > 0 else 0)

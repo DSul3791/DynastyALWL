@@ -14,11 +14,17 @@ const REBUILD_M := 12.0                  # redraw when the player is this far fr
 const MIN_INTERVAL_MSEC := 400
 
 var texture: ImageTexture
+# The highest roof over each texel (Dave 16 Dec 2026, snow blanket: snow lies on a roof, not on the floor under it): its top y plus
+# ROOF_BIAS_M, 0 where no roof is (a black texel). Read by the snow cover (snow_cover.gd).
+var roof_texture: ImageTexture
+const ROOF_BIAS_M := 10000.0
 var origin: Vector2 = Vector2.ZERO       # world x, z of the map's corner
 var discs: int = 0                       # crowns drawn in the last rebuild
 
 var _data: PackedByteArray = PackedByteArray()
 var _image: Image
+var _roof_tops: PackedFloat32Array = PackedFloat32Array()
+var _roof_image: Image
 var _centre: Vector2 = Vector2(INF, INF)
 var _version: int = -1
 var _roofs: int = -1
@@ -29,6 +35,9 @@ func _init() -> void:
 	_data.resize(SIZE_PX * SIZE_PX)
 	_image = Image.create_from_data(SIZE_PX, SIZE_PX, false, Image.FORMAT_R8, _data)
 	texture = ImageTexture.create_from_image(_image)
+	_roof_tops.resize(SIZE_PX * SIZE_PX)
+	_roof_image = Image.create_from_data(SIZE_PX, SIZE_PX, false, Image.FORMAT_RF, _roof_tops.to_byte_array())
+	roof_texture = ImageTexture.create_from_image(_roof_image)
 
 
 # Call every frame (cheap when nothing changed). `flora` is the FloraView.
@@ -47,6 +56,7 @@ func update(flora, centre: Vector2) -> void:
 	_centre = centre
 	origin = (centre - Vector2(METRES, METRES) * 0.5).floor()
 	_data.fill(0)
+	_roof_tops.fill(0.0)
 	var list: Array = flora.canopy_discs(centre.x, centre.y, METRES * 0.75)
 	discs = list.size()
 
@@ -59,6 +69,8 @@ func update(flora, centre: Vector2) -> void:
 
 	_image.set_data(SIZE_PX, SIZE_PX, false, Image.FORMAT_R8, _data)
 	texture.update(_image)
+	_roof_image.set_data(SIZE_PX, SIZE_PX, false, Image.FORMAT_RF, _roof_tops.to_byte_array())
+	roof_texture.update(_roof_image)
 
 
 func _stamp(cx: float, cz: float, radius: float) -> void:
@@ -106,6 +118,18 @@ func _stamp_roof(roof: Array) -> void:
 
 			if inside:
 				_data[z * SIZE_PX + x] = 255
+				_roof_tops[z * SIZE_PX + x] = maxf(_roof_tops[z * SIZE_PX + x], float(roof[7]) + ROOF_BIAS_M)
+
+
+# The top y of the highest roof over a world point; -INF where no roof is or outside the map.
+func roof_top_at(x: float, z: float) -> float:
+	var px: int = int(floor(x - origin.x))
+	var pz: int = int(floor(z - origin.y))
+
+	if px < 0 or pz < 0 or px >= SIZE_PX or pz >= SIZE_PX or _roof_tops[pz * SIZE_PX + px] <= 0.0:
+		return -INF
+
+	return _roof_tops[pz * SIZE_PX + px] - ROOF_BIAS_M
 
 
 # Cover at a world point, 0 (open) to 1 (under a crown); 0 outside the map.
