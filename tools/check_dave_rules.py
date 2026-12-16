@@ -1153,6 +1153,9 @@ def log_raft():
     check("R-SEA-LOG-RAFT", "st[\"sail\"] = 0\n\t\t\t_live(id)[\"speed\"] = 0.0" in src, "\"pressing x instantly puts speed to zero, starts the animation of furling the sail and drops the anchor\"")
     check("R-SEA-LOG-RAFT", "\"raft\": {\"sail\": 0, \"anchor\": true}" in src, "\"when you place it the anchor is down so it doesnt float off\"")
     check("R-SEA-LOG-RAFT", "drift_share" in src and float(r["drift_share"]) > 0.0, "\"if the anchor is up it will drift\"")
+    rules = (ROOT / "src/shared/placement_rules.gd").read_text(encoding="utf-8")
+    held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
+    check("R-SEA-LOG-RAFT", "PlacementRules.boat_on_water(def, at," in src and "if is_nan(wet) or wet <= 0.0:" in rules and "PlacementRules.boat_on_water(raft_def, _blueprint_at," in held and "_blueprint.global_position.y = surface" in held, "\"it should be trying to place it on the waters surface and it should just need to be in water\": any depth, ghost on the surface")
 
 
 def outrigged_canoe():
