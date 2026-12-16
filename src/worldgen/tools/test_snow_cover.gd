@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Snow blanket on placed things (Dave 16 Dec 2026, R-WORLD-SNOW: "it should accumulate making a snow blanket on everything"): the cover goes
-# on the world world's placed meshes while snow lies and comes off when it melts; flames, glows, the torch layer, rock cracks and the
+# on the world root's placed meshes while snow lies and comes off when it melts; flames, glows, the torch layer, rock cracks and the
 # skipped children (ground, plants, sea, player) keep their own looks; under a roof no snow lies (canopy_map.gd roof tops).
 #   godot --headless --path . --script res://src/worldgen/tools/test_snow_cover.gd
 
