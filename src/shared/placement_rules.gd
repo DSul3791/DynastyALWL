@@ -2289,8 +2289,6 @@ static func over_water(cfg: Dictionary, kit_id: String, spot: Vector3, yaw: floa
 	return false
 
 
-# True when a piece that stands in water (structures.json "min_water_m", the fish trap: item_system "only in water at least 0.3 m deep")
-# has less than that under its middle. `depth` is Callable(x, z) -> metres (NAN where unknown, which counts as dry).
 # A boat (structures.json "raft": the Log raft, the Outrigged Canoe) goes down on water: some water under its middle and its four corners, at any
 # depth (Dave 15 Dec 2026: "it should just need to be in water"). `depth` is (x, z) -> metres of water. Server (server_rafts.place) and ghost.
 static func boat_on_water(def: Dictionary, spot: Vector3, yaw: float, depth: Callable) -> bool:
@@ -2307,6 +2305,8 @@ static func boat_on_water(def: Dictionary, spot: Vector3, yaw: float, depth: Cal
 	return true
 
 
+# True when a piece that stands in water (structures.json "min_water_m", the fish trap: item_system "only in water at least 0.3 m deep")
+# has less than that under its middle. `depth` is Callable(x, z) -> metres (NAN where unknown, which counts as dry).
 static func water_short(cfg: Dictionary, kit_id: String, spot: Vector3, depth: Callable) -> bool:
 	var def: Dictionary = structure_of_kit(cfg, kit_id)
 

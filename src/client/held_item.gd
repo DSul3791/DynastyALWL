@@ -219,7 +219,7 @@ var _bridge_drawn: Array = []   # the ramp lengths and support heights the bridg
 var _blueprint_ok: bool = false
 var _ghost_on_base: bool = false           # the ghost is snapped to a base: a piece on a foundation, or a foundation beside another (the wheel does not lift it)
 var _placement: Dictionary = {}              # structures.json: footprints, gaps, caps (shared with the server's rules)
-var blueprint_state: String = ""            # what the ghost shows now: "open", "covered", "far", or a red reason of PlacementRules.reason_text / blocked(): "close", "overlap", "bed", "camp", "steep", "float", "water", "shallow", "nofire", "notable", "taken", "nodoorway", "mismatch", "wheel_*" (tests read it)
+var blueprint_state: String = ""            # what the ghost shows now: "open", "covered", "far", or a red reason of PlacementRules.reason_text / blocked(): "close", "overlap", "bed", "camp", "steep", "float", "water", "shallow", "onwater", "nofire", "notable", "taken", "nodoorway", "mismatch", "wheel_*" (tests read it)
 var _door_shape: String = ""                # the opening of the doorway a door's ghost is aimed at ("" for any other piece or no doorway): the words of "mismatch" and "taken"
 var _blueprint_shape: Vector2 = Vector2(-1.0, -1.0)
 var _blueprint_next_msec: int = 0
@@ -2673,6 +2673,9 @@ func _update_blueprint() -> void:
 		if blueprint_state == "" and not PlacementRules.boat_on_water(raft_def, _blueprint_at, deg_to_rad(float(_blueprint_yaw)), water_depth_at):
 			blueprint_state = "onwater"   # water under all of it, as the server checks (server_rafts.place)
 
+		if blueprint_state == "":
+			blueprint_state = _water_piece_state(kit)   # the "float" state skipped it above: near another player's building it is red (R-BUILD-CLAN-OWN)
+
 		var surface: float = float(water_surface_at.call(_blueprint_at.x, _blueprint_at.z)) if water_surface_at.is_valid() else NAN
 
 		if not is_nan(surface):
@@ -2693,16 +2696,21 @@ func _update_blueprint() -> void:
 
 
 # Where a boat's ghost lies (Dave 15 Dec 2026: "it should be trying to place it on the waters surface"): where the aim meets the water's surface,
-# at most BOAT_AIM_M ahead; from under the water or looking level, BOAT_AIM_M ahead on the flat. INF when there is no water there.
-const BOAT_AIM_M := 5.0   # as far as the ghost's ray reaches; the server allows PLACE_REACH_M + 3 m on the flat (server_rafts.place)
+# at most BOAT_AIM_M ahead of the player's feet on the flat; from under the water or looking level, BOAT_AIM_M ahead of the feet. INF when there
+# is no water there.
+const BOAT_AIM_M := 4.5   # inside the ghost's 6 m "far" check from the feet; the server allows PLACE_REACH_M + 3 m on the flat (server_rafts.place)
 
 
 func _boat_aim(from: Vector3, look: Vector3) -> Vector3:
+	var feet: Vector3 = _inv._player_position.call() if _inv != null and _inv._player_position.is_valid() else from
+	var flat: Vector3 = Vector3(look.x, 0.0, look.z).normalized() if Vector2(look.x, look.z).length() > 0.01 else Vector3.ZERO
+	var p: Vector3 = feet + flat * BOAT_AIM_M
 	var here: float = float(water_surface_at.call(from.x, from.z))
-	var p: Vector3 = from + Vector3(look.x, 0.0, look.z).normalized() * BOAT_AIM_M if Vector2(look.x, look.z).length() > 0.01 else from
 
 	if not is_nan(here) and from.y > here and look.y < -0.01:
-		p = from + look * minf((from.y - here) / -look.y, BOAT_AIM_M)
+		p = from + look * ((from.y - here) / -look.y)   # where the aim meets the water
+		var off: Vector2 = Vector2(p.x - feet.x, p.z - feet.z).limit_length(BOAT_AIM_M)
+		p = Vector3(feet.x + off.x, p.y, feet.z + off.y)
 
 	var y: float = float(water_surface_at.call(p.x, p.z))
 	return Vector3(p.x, y, p.z) if not is_nan(y) else Vector3.INF
