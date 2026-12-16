@@ -408,6 +408,8 @@ func _tame(id: int, a: Dictionary, by: String) -> void:
 	var sp: String = str(a["sp"])
 	var t: Dictionary = state(id)
 	_unhome(id, sp)
+	a.erase("bowl_home")   # a home at another bowl too
+	a.erase("bowl_home_back")
 
 	if bool(row(sp).get("follows", false)) and animals.companions != null and not animals.companions.has_companion(by, sp):
 		var comp = animals.companions
@@ -598,7 +600,10 @@ func _visit(id: int, it: Dictionary, players: Array) -> void:
 			var x: float = c.x + cos(ang) * r
 			var z: float = c.z + sin(ang) * r
 
-			if (ground_ready.is_valid() and not bool(ground_ready.call(x, z))) or animals.in_any_view(animals._spawn_feet(x, z), str(sp), players):
+			if (ground_ready.is_valid() and not bool(ground_ready.call(x, z))) or animals.no_spawn_at(x, z) or (animals.blocked.is_valid() and bool(animals.blocked.call(x, z))) or animals.crosses_wall(x, z, x, z):
+				continue   # in water, walled in or in a no-spawn zone: as for any spawn
+
+			if animals.in_any_view(animals._spawn_feet(x, z), str(sp), players):
 				continue
 
 			animals._spawning_young = true   # one grown animal, no young along
@@ -621,12 +626,12 @@ func step_home(a: Dictionary, dt: float, seen_d: float) -> bool:
 	var sp: String = str(a["sp"])
 	var it: Dictionary = host._items.get(id, {}) if host != null else {}
 
-	if _box(it) == null or not state(id)["trust"].has(sp) or state(id)["tame"].has(sp):
+	if _box(it) == null or not state(id)["trust"].has(sp) or state(id)["tame"].has(sp) or a.has("tame_bowl"):
 		a.erase("bowl_home")
 		a.erase("bowl_home_back")
 		return false
 
-	if int(a.get("state", 0)) == animals.FLEE or seen_d < gap(id, sp):
+	if a.has("held") or int(a.get("state", 0)) > animals.HOP or seen_d < gap(id, sp):   # trapped, running, alert, hidden or standing its ground
 		a.erase("bowl_home_back")
 		return false
 

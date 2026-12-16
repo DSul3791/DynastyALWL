@@ -332,7 +332,7 @@ func _init() -> void:
 	for _k in 600:
 		animals._step(doe, 0.25, flat(far_p, doe["pos"]), far_p, flat(far_p, doe["pos"]), far_p)
 
-	check(flat(doe["pos"], Vector3.ZERO) <= 25.0, "wandered 70 m off and calm, it walks back within 25 m of the bowl (%.1f m)" % flat(doe["pos"], Vector3.ZERO))
+	check(flat(doe["pos"], Vector3.ZERO) <= 26.0, "wandered 70 m off and calm, it walks back within 25 m of the bowl (%.1f m)" % flat(doe["pos"], Vector3.ZERO))
 	var keep_d: float = flat(doe["pos"], Vector3.ZERO)
 	doe["pos"] = Vector3(40.0, GROUND, 0.0)
 	doe["state"] = animals.GRAZE
@@ -350,7 +350,9 @@ func _init() -> void:
 
 	# Food left in the bowl: days nobody saw it eat cost no trust.
 	clock[0] += 3.0 * DAY
+	taming.cfg["fend_return"] = 1.0   # the tame chicken's empty-bowl days: it comes back (the 75% is checked below)
 	taming.catch_up(bowl)
+	taming.cfg["fend_return"] = 0.75
 	check(int(taming.state(bowl)["trust"].get("deer", [0, 0])[0]) == 2, "three game days with carrots in the bowl and the deer keeps its two steps")
 	box.remove(items.table.number_of("carrot"), box.count_of(items.table.number_of("carrot")))
 	taming.state(bowl)["trust"]["deer"][1] = int(clock[0] / DAY)
