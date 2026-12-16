@@ -138,6 +138,8 @@ func _init() -> void:
 	var spell_step: float = 0.0
 	var frost_nights: int = 0
 	var plain_frosts: int = 0
+	var winter_hours: int = 0
+	var winter_snow: int = 0
 
 	for d in range(365):
 		var day_s: float = float(d) * 86400.0
@@ -155,6 +157,11 @@ func _init() -> void:
 		if night_low < 0.0:
 			frost_nights += 1
 
+		if Weather.season_of(day_s) == "winter":
+			for h in range(0, 24, 3):
+				winter_hours += 1
+				winter_snow += 1 if Weather.snow_air_c(day_s + float(h) * 3600.0, "temperate", 0.0, 777) < Weather.SNOW_FALL_C else 0
+
 		if plain_low < 0.0:
 			plain_frosts += 1
 
@@ -162,6 +169,7 @@ func _init() -> void:
 	check(spell_step < 2.5, "spells change slowly (worst %.2f C in a day)" % spell_step)
 	check(Climate.spell_c(starter, 777, 5.0e6) == Climate.spell_c(starter, 777, 5.0e6) and Climate.spell_c(starter, 778, 5.0e6) != Climate.spell_c(starter, 777, 5.0e6), "spells follow the seed")
 	check(frost_nights >= 10 and frost_nights <= 120, "for snow and ice the starter coast gets some frosts (%d nights a year)" % frost_nights)
+	check(winter_hours > 0 and float(winter_snow) / float(winter_hours) >= 0.35, "the starter coast snows in winter: %d of %d winter hours fall as snow (Dave 16 Dec 2026)" % [winter_snow, winter_hours])
 	check(plain_frosts < 10, "in the plain air a frost at sea level is rare (%d nights a year)" % plain_frosts)
 	# Climate by latitude (Dave 13 Dec 2026, C1): smooth in latitude, no jump at a row or zone edge; colder toward the poles; the seasonal
 	# swing grows toward the poles; the start row keeps its numbers (C2).

@@ -113,13 +113,27 @@ const DAY_STEP_MSEC := 1000                # sun direction and colour refresh
 const SKY_STEP_MSEC := 4000                # sky palette refresh (see the comment where it is used)
 const EASE_S := 8.0                      # seconds for a front to fade fully in or out
 const RAIN_AMOUNT := [500, 1400, 2800, 4500]
-const SNOW_AMOUNT := [600, 1600, 3200, 5000]   # weather round 2 (Lane A, 23 Nov 2026): at 2000 flakes in a 48 m box the snow read as "a few faint specks"
+# Snow look (Dave 16 Dec 2026 play test: "the snow is hovering in the air but its not falling. snow should be small little specks and
+# falling gently... if the wind is strong it should be falling at an angle and falling with much more abundance"). The flakes hovered
+# because turbulence was on from Medium: Godot's turbulence turns each flake's velocity toward the noise every frame, so the fall was lost
+# (test_fire_smoke.gd keeps it off the smoke for the same reason). Now no turbulence: each flake falls at SNOW_FALL_MS, drifts with the
+# wind (SNOW_DRIFT_SHARE of its m/s, slant at most SNOW_MAX_SLANT_DEG), and a strong wind (SNOW_WIND_MORE) draws three times the
+# flakes in a box narrowed to SNOW_BOX_WIND_M: Lane A's blizzard picture at 32570ab7 showed only 40 to 60 flakes across the frame.
+const SNOW_AMOUNT := [1500, 4000, 8000, 12000]   # the most at full snow in a gale; calm full snow draws a third (weather round 2, Lane A 23 Nov 2026: 2000 flakes in a 48 m box read as "a few faint specks")
 const SNOW_BOX_M := 14.0                 # half width of the box the snow falls through: near the eye, where a flake is big enough to see
-const SNOW_FLAKE_M := 0.11               # a flake's drawn size (its soft edge fades from 40 percent out): a few pixels at 10 m
+const SNOW_FLAKE_M := 0.07               # a flake's drawn size (its soft edge fades from 40 percent out): small specks (was 0.11)
+const SNOW_LIFETIME_S := 9.0
+const SNOW_FALL_MS := [1.2, 1.8]         # a flake's fall in calm air and in a full gale (real snow about 1 m/s); the gale drives it sideways, so the column stays low and thick
+const SNOW_BOX_WIND_M := 9.0             # the box's half width in a strong wind: the flakes kept near the eye, where they are seen
+const SNOW_NEAR_FADE_M := Vector2(0.6, 1.6)   # a flake closer than this to the eye fades out: no large blurred blob in front of the camera
+const SNOW_FALL_SPREAD := 0.2            # each flake falls this share faster or slower
+const SNOW_BELOW_M := 3.0                # the flakes end about this far below the eye
+const SNOW_DRIFT_SHARE := 0.4            # the share of the wind's m/s a flake drifts sideways (calm 0.1: about 17 degrees; 0.3: about 45)
+const SNOW_MAX_SLANT_DEG := 65.0
+const SNOW_WIND_MORE := [0.3, 0.9]       # wind from which the snow thickens, and at which it is three times as thick
 const SNOW_GLOW := [0.08, 0.55]          # the flakes' emission at night and by day (a lit flake under an overcast is no brighter than the sky)
 const STARS_GONE_COVER := Vector2(0.55, 0.85)   # cloud cover over which the stars fade out: none shine through an overcast that snows or rains
 const BOLT_FROM := 1                     # first quality level that draws the bolt itself
-const TURBULENCE_FROM := 1               # snow drifts sideways from here up
 const BOX_M := 24.0                      # half width of the box the precipitation falls through
 const FLASH_S := 0.9
 # Land fog (docs/design/FOG_PLAN.md): the weather's `mist` (0..1) and `mist_depth_m` (its depth over the cold-air floor, fog_ground.gd).
@@ -419,7 +433,6 @@ func set_quality(quality: int) -> void:
 		process.sub_emitter_mode = ParticleProcessMaterial.SUB_EMITTER_AT_COLLISION if sheet else ParticleProcessMaterial.SUB_EMITTER_DISABLED
 		_splash_field.visible = sheet
 	_snow.amount = int(SNOW_AMOUNT[_quality])
-	(_snow.process_material as ParticleProcessMaterial).turbulence_enabled = _quality >= TURBULENCE_FROM
 
 	if wind_cue != null:
 		wind_cue.set_quality(_quality)
@@ -492,6 +505,51 @@ func _update_rain_look(eye: Vector3, hard: float, heading: float) -> void:
 	process.initial_velocity_min = speed * (1.0 - RAIN_LOOK_SPREAD)
 	process.initial_velocity_max = speed * (1.0 + RAIN_LOOK_SPREAD)
 	_rain_material.set_shader_parameter("size_scale", Vector2(lerpf(0.55, 1.7, hard), speed * RAIN_LOOK_STREAK_S / MESH_STREAK_M))
+
+
+# How fast a flake falls in this wind (m/s): calm SNOW_FALL_MS[0], a full gale SNOW_FALL_MS[1].
+static func snow_fall(wind: float) -> float:
+	return lerpf(float(SNOW_FALL_MS[0]), float(SNOW_FALL_MS[1]), clampf(wind, 0.0, 1.0))
+
+
+# The flakes' sideways drift in m/s along the heading the wind blows toward: SNOW_DRIFT_SHARE of the wind (with its gusts), held to the slant cap.
+static func snow_drift(fall: float, wind: float, heading: float, gust: float) -> Vector2:
+	var speed: float = minf(wind_ms(wind) * SNOW_DRIFT_SHARE * (1.0 + RAIN_LOOK_GUST * clampf(gust, 0.0, 1.0)), fall * tan(deg_to_rad(SNOW_MAX_SLANT_DEG)))
+	return Vector2(cos(heading), sin(heading)) * speed
+
+
+# How windy for the snow's look: 0 below SNOW_WIND_MORE[0], 1 from SNOW_WIND_MORE[1].
+static func snow_windy(wind: float) -> float:
+	return smoothstep(float(SNOW_WIND_MORE[0]), float(SNOW_WIND_MORE[1]), wind)
+
+
+# The share of SNOW_AMOUNT drawn: a third at full snow in calm air, all of it at full snow in a strong wind.
+static func snow_share(snow: float, wind: float) -> float:
+	return clampf(snow, 0.0, 1.0) * (1.0 + 2.0 * snow_windy(wind)) / 3.0
+
+
+# The snow's fall, drift and emitter place this frame: the box sits upwind and high enough that the flakes pass the eye's height
+# over the eye and end SNOW_BELOW_M under it.
+func _update_snow_look(eye: Vector3, wind: float, heading: float) -> void:
+	var fall: float = snow_fall(wind)
+	var drift: Vector2 = snow_drift(fall, wind, heading, gust_at(float(Time.get_ticks_msec()) / 1000.0))
+	var start: float = maxf(fall * SNOW_LIFETIME_S - SNOW_BELOW_M, 2.0)
+	var cross_s: float = start / fall   # when a flake passes the eye's height: the box is centred on the eye then
+	_snow.global_position = eye + Vector3(-drift.x * cross_s, start, -drift.y * cross_s)
+
+	if not _snow.emitting:
+		return
+
+	var velocity: Vector3 = Vector3(drift.x, -fall, drift.y)
+	var speed: float = velocity.length()
+	var process: ParticleProcessMaterial = _snow.process_material as ParticleProcessMaterial
+	process.direction = velocity / maxf(speed, 0.001)
+	process.initial_velocity_min = speed * (1.0 - SNOW_FALL_SPREAD)
+	process.initial_velocity_max = speed * (1.0 + SNOW_FALL_SPREAD)
+	var half: float = lerpf(SNOW_BOX_M, SNOW_BOX_WIND_M, snow_windy(wind))
+
+	if absf(process.emission_box_extents.x - half) > 0.25:
+		process.emission_box_extents = Vector3(half, 0.3, half)
 
 
 # The splash look (drops kicked up where rain meets the ground) and its height field, in one holder node: setup's own when nothing was made
@@ -578,7 +636,7 @@ func _update_splash(rain: float, open_sky: float) -> void:
 func _make_snow() -> GPUParticles3D:
 	var particles: GPUParticles3D = GPUParticles3D.new()
 	particles.amount = int(SNOW_AMOUNT[_quality])
-	particles.lifetime = 9.0
+	particles.lifetime = SNOW_LIFETIME_S
 	particles.local_coords = false
 	particles.visibility_aabb = AABB(Vector3(-40.0, -40.0, -40.0), Vector3(80.0, 80.0, 80.0))
 	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -587,13 +645,11 @@ func _make_snow() -> GPUParticles3D:
 	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
 	process.emission_box_extents = Vector3(SNOW_BOX_M, 0.3, SNOW_BOX_M)
 	process.direction = Vector3(0.0, -1.0, 0.0)
-	process.spread = 12.0
-	process.initial_velocity_min = 1.0
-	process.initial_velocity_max = 1.9
+	process.spread = 8.0
+	process.initial_velocity_min = float(SNOW_FALL_MS[0]) * (1.0 - SNOW_FALL_SPREAD)
+	process.initial_velocity_max = float(SNOW_FALL_MS[0]) * (1.0 + SNOW_FALL_SPREAD)
 	process.gravity = Vector3.ZERO
-	process.turbulence_noise_strength = 0.9
-	process.turbulence_noise_scale = 3.0
-	process.turbulence_enabled = _quality >= TURBULENCE_FROM
+	process.turbulence_enabled = false   # turbulence steals the fall: the flakes hovered (Dave 16 Dec 2026)
 	particles.process_material = process
 	var quad: QuadMesh = QuadMesh.new()
 	quad.size = Vector2(SNOW_FLAKE_M, SNOW_FLAKE_M)
@@ -623,6 +679,9 @@ func _make_snow() -> GPUParticles3D:
 	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	material.albedo_texture = texture
 	material.albedo_color = Color(0.95, 0.97, 1.0, 0.9)
+	material.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA   # a flake at the lens fades out (Lane A blizzard picture: one big blurred flake)
+	material.distance_fade_min_distance = SNOW_NEAR_FADE_M.x
+	material.distance_fade_max_distance = SNOW_NEAR_FADE_M.y
 	quad.material = material
 	particles.draw_pass_1 = quad
 	return particles
@@ -1307,7 +1366,7 @@ func _update_crown_snow(falling: float, ground: float) -> void:
 	var crown_wind: float = wind_ms(float(_s["wind"]))
 
 	if _client.sound != null and _client.sound.weather != null:
-		temp_c = float(_client.sound.weather.temp_c)
+		temp_c = float(_client.sound.weather.snow_c)   # the snow layer's air, as the ground's snow (16 Dec 2026)
 
 	var broad_cap: float = CROWN_BARE_CAP if str(_client.flora.season) == "winter" else CROWN_CONIFER_CAP
 	crown_snow_conifer = crown_snow_step(crown_snow_conifer, CROWN_CONIFER_CAP, ground, falling, temp_c, crown_wind, hours)
@@ -1382,9 +1441,7 @@ func _update_summits(delta: float, heading: float) -> void:
 func _update_particles(rain: float, snow: float, wind: float) -> void:
 	var eye: Vector3 = _client.camera.global_position
 	var under: bool = _client.underwater
-	var tilt: float = wind * 0.4
 	_rain.global_position = eye + Vector3(0.0, 12.0, 0.0)
-	_snow.global_position = eye + Vector3(0.0, 8.0, 0.0)   # 9 s at 1 to 1.9 m/s: they fall past the eye, from 8 m above to 1 to 9 m below it
 	wind_cue.update(get_process_delta_time(), eye, _client.weather, rain, snow, under, 1.0 - day.night)
 	# BUG-009 (Dave's QA list, 3 Nov 2026): rain showed inside caves. The particles fall from above the eye, so under rock they would fall through it;
 	# they thin out under an overhang and stop in a cave, the same rock enclosure that dims the light.
@@ -1401,7 +1458,7 @@ func _update_particles(rain: float, snow: float, wind: float) -> void:
 	var hard: float = clampf(maxf(rain, float(_s.get("storm", 0.0))), 0.0, 1.0)
 	_rain_material.set_shader_parameter("size_scale", Vector2(lerpf(0.55, 1.7, hard), lerpf(0.5, 1.4, hard)))
 	_rain_material.set_shader_parameter("streak", Color(0.78, 0.84, 0.95, lerpf(0.10, 0.26, hard)))
-	_snow.amount_ratio = clampf(snow * open_sky, 0.05, 1.0)
+	_snow.amount_ratio = clampf(snow_share(snow, wind) * open_sky, 0.03, 1.0)
 
 	_update_rain_look(eye, hard, float(_client.weather.get("wind_dir", 0.0)) if _client.weather is Dictionary else 0.0)
 	_update_splash(rain if _rain.emitting else 0.0, open_sky)
@@ -1423,7 +1480,7 @@ func _update_particles(rain: float, snow: float, wind: float) -> void:
 		if _snow_material != null and absf(glow - _snow_material.emission_energy_multiplier) > 0.02:
 			_snow_material.emission_energy_multiplier = glow
 
-		(_snow.process_material as ParticleProcessMaterial).direction = Vector3(tilt * 0.8, -1.0, tilt * 0.3).normalized()
+	_update_snow_look(eye, wind, float(_client.weather.get("wind_dir", 0.0)) if _client.weather is Dictionary else 0.0)
 
 
 # The Cross and its pointers on the star sphere, each scaled by its brightness (sky_clouds.gd named_stars).
