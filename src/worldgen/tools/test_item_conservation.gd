@@ -699,8 +699,42 @@ func campfire_round() -> void:
 	items._finish_writer()
 
 
+# QA #171: a stack dragged to another slot of an open chest moves there (merges or swaps); nothing is made or lost.
+func chest_move_round() -> void:
+	for sub in [DIR, DIR + "/" + ItemsScript.AREA_DIR]:
+		for file in DirAccess.get_files_at(sub):
+			DirAccess.remove_absolute(sub + "/" + file)
+
+	items = make_server()
+	join(1)
+	items.give(1, n("chest"), 1)
+	items.give(1, n("stone"), 5)
+	items.give(1, n("stick"), 3)
+	var inv = items.inventory_of(1)
+	items.action(1, Net.ACT_PLACE, inv.numbers.find(n("chest")), 0, 0, HERE + Vector3(0.0, 0.0, -1.5))
+	var id: int = box_ids()[0] if not box_ids().is_empty() else 0
+	items.action(1, Net.ACT_CHEST_OPEN, id, 0, 0, Vector3.ZERO)
+	var box = items._chest_of(1, id)
+	check(box != null, "a chest was placed and opened")
+
+	if box == null:
+		return
+
+	items.action(1, Net.ACT_CHEST_PUT, inv.numbers.find(n("stone")), id, 5, Vector3(1.0, 0.0, 0.0))
+	items.action(1, Net.ACT_CHEST_PUT, inv.numbers.find(n("stick")), id, 3, Vector3(2.0, 0.0, 0.0))
+	var start: Dictionary = totals()
+	var stone_at: int = box.numbers.find(n("stone"))
+	var stick_at: int = box.numbers.find(n("stick"))
+	items.action(1, Net.ACT_CHEST_MOVE, stone_at, id, 5, Vector3.ZERO)
+	check(box.numbers[5] == n("stone") and box.counts[5] == 5 and box.numbers[stone_at] == 0, "a chest stack dragged to an empty slot moves there (QA #171)")
+	items.action(1, Net.ACT_CHEST_MOVE, stick_at, id, 5, Vector3.ZERO)
+	check(box.numbers[5] == n("stick") and box.numbers[stick_at] == n("stone") and totals() == start, "dragged onto another item, the two stacks swap, nothing made or lost (%s)" % diff(start, totals()))
+	items._finish_writer()
+
+
 func _init() -> void:
 	campfire_round()
+	chest_move_round()
 
 	for one_seed in SEEDS:
 		run(one_seed)

@@ -267,9 +267,11 @@ func _make_slot(index: int) -> Control:
 			return null
 
 		return {"slot": index}
-	slot.can_drop = func(data: Variant) -> bool: return typeof(data) == TYPE_DICTIONARY and (data.has("slot") or data.has("worn"))
+	slot.can_drop = func(data: Variant) -> bool: return typeof(data) == TYPE_DICTIONARY and (data.has("slot") or data.has("worn") or data.has("store"))
 	slot.on_drop = func(data: Variant) -> void:
-		if data.has("worn"):   # a pack dragged off the You column's Back slot comes off into the inventory (the server picks the slot)
+		if data.has("store"):   # a container stack dragged onto the pack comes out, as a click takes it (QA #171; the server picks the slot)
+			view._container_part.on_slot(true, int(data["store"]))
+		elif data.has("worn"):   # a pack dragged off the You column's Back slot comes off into the inventory (the server picks the slot)
 			view.take_off(int(data["worn"]))
 		else:
 			view.move_slot(int(data["slot"]), index)

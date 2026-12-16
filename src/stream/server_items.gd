@@ -1807,6 +1807,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		_pickup(peer, inv, a, count)
 	elif kind == Net.ACT_HIT:
 		_hit(peer, inv, a, Vector2i(b, count), int(at.x) - 1)   # a tree blow's at.x is the held pack slot + 1 (protocol 115)
+	elif kind == Net.ACT_CHEST_MOVE:
+		_chest_action(peer, inv, kind, a, b, count, count)   # count: the store slot it was dragged onto (QA #171)
 	elif kind == Net.ACT_CHEST_OPEN or kind == Net.ACT_CHEST_PUT or kind == Net.ACT_CHEST_TAKE:
 		if kind == Net.ACT_CHEST_OPEN and a >= 0 and _tribe_piece_refuses(peer, a):
 			return   # a goblin camp's chest: not opened, but it says what is in it
@@ -20087,6 +20089,27 @@ func _tend_fire(id: int, _it: Dictionary, fire: Dictionary, delta: float) -> voi
 
 
 # Sends fresh contents to whoever has this container open and still stands beside it.
+# QA #171: a stack dragged to another slot of the same open container moves there (merges with the same item, else swaps), as in the pack.
+# World containers only (not a worn bag, a fire or a site); a smithy's fuel slot and a station's output slots keep their own rules.
+func _box_move(peer: int, id: int, box, from_slot: int, to_slot: int) -> void:
+	var it: Dictionary = _items.get(id, {})
+
+	if id <= 0 or not _is_storage(it) or from_slot < 0 or to_slot < 0 or from_slot >= box.slot_count or to_slot >= box.slot_count:
+		return
+
+	var kind: String = str(it["struct"]["kind"])
+	var def: Dictionary = _structures.get(kind, {})
+	var first: int = int(def.get("slots", 0)) if not _one_store(kind) and _out_slots(kind) > 0 else 0
+
+	if (_fuel_slot_kind(def) and (from_slot == FUEL_SLOT or to_slot == FUEL_SLOT)) or (first > 0 and (from_slot < first) != (to_slot < first)):
+		_reject(peer, 3)
+		return
+
+	box.move(from_slot, to_slot)
+	_push_box(id, box)
+	_dirty = true
+
+
 func _push_box(id: int, box, skip_peer: int = 0) -> void:
 	if not send_chest.is_valid():
 		return
@@ -20202,6 +20225,8 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 	if fire_refuses:
 		_say(peer, "A fire takes wood and food.")
 		_reject(peer, 3)
+	elif kind == Net.ACT_CHEST_MOVE:
+		_box_move(peer, id, chest, a, target)
 	elif kind == Net.ACT_CHEST_PUT:
 		_box_put(peer, inv, id, chest, a, count, target)
 	elif kind == Net.ACT_CHEST_TAKE:
