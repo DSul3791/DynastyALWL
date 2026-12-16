@@ -350,7 +350,7 @@ Fire is lit from a kit (campfire) and cooked at with E; these are the hand recip
 | 4 | 11 | bandage_staunchmoss -> 2 x bandage | 1 x staunchmoss [plant:staunchmoss; plant:staunchmoss (natural yield)]; 2 x plant_fibre [plant:flax; plant:nettle] | hands | yes | PASS (wave 1) | sheets/items_13.jpg |
 | 5 | 31 | energy_bar -> 2 x energy_bar | 3 x hazelnuts [plant:hazel]; 2 x dates [plant:date_palm; tree:date_palm]; 1 x yarrow [plant:yarrow] | hands | yes | PASS (wave 1) | sheets/items_11.jpg |
 | 6 | 32 | herbal_tea -> 1 x herbal_tea | 3 x mint [plant:wild_mint] | hands | yes | PASS (wave 1) | sheets/items_11.jpg |
-| 7 | 165 | campfire_pot_kit -> 1 x campfire_pot_kit | 3 x stick [ground scatter; plant:any shrub]; 3 x twine [recipe:twine,twine_bark,sinew_cord]; 1 x clay_pot [recipe:clay_pot] | hands | yes | PASS (wave 1) | sheets/items_11.jpg |
+| 7 | 165 | campfire_pot_kit -> 1 x campfire_pot_kit | 3 x stick [ground scatter; plant:any shrub]; 3 x twine [recipe:twine,twine_bark,sinew_cord]; 1 x copper_pot [recipe:copper_pot, forge] (16 Dec 2026) | hands | yes | PASS (wave 1) | sheets/items_11.jpg |
 | 8 | 178 | kindling -> 3 x kindling | 1 x stick [ground scatter; plant:any shrub] | hands | yes | PASS (wave 1) | sheets/items_11.jpg |
 | 9 | 198 | herb_salve -> 2 x herb_salve | 2 x comfrey_leaves [plant:comfrey]; 1 x animal_fat [carcass:badger; carcass:bear] | hands | yes | PASS (wave 1) | sheets/items_13.jpg |
 | 10 | 199 | splint -> 1 x splint | 2 x stick [ground scatter; plant:any shrub]; 1 x twine [recipe:twine,twine_bark,sinew_cord] | hands | yes | PASS (wave 1) | sheets/items_13.jpg |

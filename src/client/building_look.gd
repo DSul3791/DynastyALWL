@@ -963,8 +963,8 @@ const FIRE_LIGHT_Y := 0.8
 const POT_BOTTOM_M := 0.28
 
 
-static func under_pot(fire: Node3D, tier: int, hung: bool) -> void:
-	var cards: Node3D = fire.get_node_or_null("FlameCards") as Node3D
+static func under_pot(lit_fire: Node3D, tier: int, hung: bool) -> void:
+	var cards: Node3D = lit_fire.get_node_or_null("FlameCards") as Node3D
 
 	if cards == null:
 		return   # not burning: no flames to keep down
@@ -977,12 +977,12 @@ static func under_pot(fire: Node3D, tier: int, hung: bool) -> void:
 
 	var squash: float = minf(1.0, POT_BOTTOM_M / top) if hung else 1.0
 	cards.scale = Vector3(1.0, squash, 1.0)
-	var light: Node3D = fire.get_node_or_null("Light") as Node3D
+	var light: Node3D = lit_fire.get_node_or_null("Light") as Node3D
 
 	if light != null:
-		light.position.y = FIRE_LIGHT_Y * squash
+		light.position.y = minf(FIRE_LIGHT_Y * squash, POT_BOTTOM_M * 0.8) if hung else FIRE_LIGHT_Y   # under the pot whatever the tier
 
-	var sparks: Node3D = fire.get_node_or_null("Embers") as Node3D
+	var sparks: Node3D = lit_fire.get_node_or_null("Embers") as Node3D
 
 	if sparks != null:
 		sparks.position.y = float(FLAME_TONGUES[tier][0][1]) * 0.5 * squash
