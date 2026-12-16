@@ -98,7 +98,7 @@
 		{
 			"id": "food_basket",
 			"title": "Make a food store",
-			"hint": "Hold your knife, right click and pick Wicker basket: 8 sticks and 4 twine. A Hide - Sack (2 hides, 1 twine) or a Storage jar (8 clay), built with the hammer, does too, and food keeps longer in any of them than in your pack. For the whole winter you will want a Storage barrel (hammer, with a Bronze - Chisel or better on the hand bar, R: 4 hardwood boards, 2 twine, 8 bronze nails).",
+			"hint": "Hold your knife, right click and pick Wicker basket: 8 sticks and 4 twine. A Hide - Sack (2 hides, 1 twine) or a Storage jar (8 clay), built with the hammer, does too, and food keeps longer in any of them than in your pack. For the whole winter you will want a Storage barrel (hammer, R: 4 hardwood boards, 2 twine, 8 bronze nails).",
 			"after": [
 				"hammer",
 				"knife"

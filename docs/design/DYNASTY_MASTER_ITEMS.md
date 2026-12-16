@@ -277,7 +277,7 @@ Existing rows are reused for grades wherever one fits, so only 6 rows are new.
 | Bench | Fine | item 637 / bp 92 / state 127 | UPDATE | Rename Iron - Bench → **Fine - Bench**: more boards and `nails`, Leather (Iron ingot dropped) | Above Crude |
 | Shelf | single | item 645 / bp 96 | UPDATE | Few boards, Wooden pins, Twine | 8 slots |
 | Cupboard | single | item 647 / bp 97 | UPDATE | Boards, `nails`, `hinges` (as today, Planks → boards) | 16 slots |
-| Barrel | single | item 649 / bp 98 | UPDATE | Boards, `nails`, Twine (as today, Planks → boards) | 8 slots |
+| Barrel | single | item 649 / bp 98 | UPDATE | Water barrel: 6 Hardwood board, 2 Iron ingot, hammer only, no chisel (R-BUILD-BARREL-HAMMER, 16 Dec 2026) | 3 slots |
 | Weapon rack, Armour stand | single | items 787, 789 / bp 158, 159 | UPDATE | Boards, Twine (as today, Planks → boards) | 6 slots each |
 | Canopy bed | single (the Ornate bed) | item 511 / bp 48 | UPDATE | Boards, Feathers, Fibre cloth (as today, Planks → boards) | Bed 5, the best bed |
 | Crate | not graded | item 850 / bp 168 | KEEP | Planks, `nails` (a rough packing box) | 10 slots |

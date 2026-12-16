@@ -370,11 +370,10 @@ func _check_spend_lowest(spot: Vector3) -> void:
 	check(box.count_of(bronze_n) == 0 and box.count_of(nails_n) == 2, "a chest: the bronze first, then iron (%d bronze, %d iron left)" % [box.count_of(bronze_n), box.count_of(nails_n)])
 	box.remove(nails_n, box.count_of(nails_n))
 
-	# A blueprint site's gather (hammer repair mode): iron 2 m away, bronze 8 m away, the barrel needs 8 nails: all 6 bronze first, then 2 iron.
-	var barrel: int = int(JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json"))["blueprints"]["wooden_barrel"]["number"])
+	# A blueprint site's gather (hammer repair mode): iron 2 m away, bronze 8 m away, the Storage barrel needs 8 nails: all 6 bronze first, then 2 iron.
+	var barrel: int = int(JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json"))["blueprints"]["storage_barrel"]["number"])
 	var site_spot: Vector3 = spot + Vector3(0.0, 0.0, -40.0)
 	items.report_position(1, site_spot)
-	_give("steel_chisel", 1)   # the Barrel needs a Bronze chisel or better on the hand bar (Dave 18 Nov 2026)
 	items.action(1, Net.ACT_PLACE_BLUEPRINT, barrel, 0, 0, site_spot + Vector3(0.0, 0.0, 3.0))
 	var site: int = _site_at(site_spot + Vector3(0.0, 0.0, 3.0))
 	check(site != 0, "a barrel with nothing to hand is set down as a site")
