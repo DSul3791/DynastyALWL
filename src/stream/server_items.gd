@@ -17320,7 +17320,7 @@ func _can_blueprint(peer: int, inv, row: Dictionary) -> bool:
 			return false
 
 	if int(row.get("chisel", 0)) > 0 and _best_tier_slot(inv, "chisel") < int(row["chisel"]):   # blueprints.json "chisel": the lowest chisel tier (Dave 18 Nov 2026: Copper 2, Bronze 3, Iron 4, Steel 5; a better one serves), on the hand bar beside the hammer
-		_say(peer, "You need %s in your hand bar to build that." % _tools_for("chisel", int(row["chisel"])))
+		_say(peer, "You need %s on your hand bar to build that. Keep holding the hammer; the chisel only has to be on the bar." % _tools_for("chisel", int(row["chisel"])))   # Dave 16 Dec 2026: "in your hand bar" read as "in your hand"
 		return false
 
 	if str(row.get("station", "")) != "" and not station_near(peer, str(row["station"]), int(row.get("station_level", 1))):
