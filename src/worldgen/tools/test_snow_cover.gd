@@ -40,7 +40,7 @@ func _init() -> void:
 	var canopy = CanopyMap.new()
 	canopy.update(flora, Vector2(10.0, 10.0))
 	check(is_equal_approx(canopy.roof_top_at(10.2, 10.3), 4.0) and canopy.roof_top_at(20.0, 20.0) == -INF, "the canopy map keeps the roof's top where the roof is, none in the open")
-	check(canopy.roof_texture != null and canopy.roof_texture.get_image().get_format() == Image.FORMAT_RF, "the roof tops go to the shader as a float texture")
+	check(canopy.roof_texture != null and canopy._roof_image.get_format() == Image.FORMAT_RF, "the roof tops go to the shader as a float texture")
 
 	# The cover on placed things.
 	var root: Node3D = Node3D.new()
@@ -56,8 +56,17 @@ func _init() -> void:
 	var cracked: MeshInstance3D = _mesh(true)
 	cracked.material_overlay = StandardMaterial3D.new()
 	var flames: GPUParticles3D = GPUParticles3D.new()
+	var coals: MeshInstance3D = _mesh(true)   # a fire's coal bed: shadow on, but drawn unshaded (building_look.gd)
+	var coal_material: StandardMaterial3D = StandardMaterial3D.new()
+	coal_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	coals.material_override = coal_material
+	var coal_shader: ShaderMaterial = ShaderMaterial.new()
+	coal_shader.shader = Shader.new()
+	coal_shader.shader.code = "shader_type spatial;\nrender_mode unshaded;\nvoid fragment() { ALBEDO = vec3(1.0, 0.3, 0.0); }\n"
+	var embers: MeshInstance3D = _mesh(true)
+	embers.material_override = coal_shader
 
-	for node in [wall, glow, torch, cracked, flames]:
+	for node in [wall, glow, torch, cracked, flames, coals, embers]:
 		hut.add_child(node)
 
 	root.add_child(hut)
@@ -67,7 +76,7 @@ func _init() -> void:
 	check(not cover.on and wall.material_overlay == null, "no snow lying: no cover, nothing drawn twice")
 	cover.update(0.5, canopy)
 	check(cover.on and wall.material_overlay == cover.material and cover.covered == 1, "snow lying: the placed mesh is covered (%d covered)" % cover.covered)
-	check(glow.material_overlay == null and torch.material_overlay == null and not (cracked.material_overlay is ShaderMaterial) and ground_mesh.material_overlay == null, "glows, the torch layer, rock cracks and the ground keep their own looks")
+	check(glow.material_overlay == null and torch.material_overlay == null and coals.material_overlay == null and embers.material_overlay == null and not (cracked.material_overlay is ShaderMaterial) and ground_mesh.material_overlay == null, "glows, fire coals, the torch layer, rock cracks and the ground keep their own looks")
 	check(is_equal_approx(float(cover.material.get_shader_parameter("snow")), 0.5) and cover.material.get_shader_parameter("roof_top") == canopy.roof_texture, "the cover reads the lying snow and the roof map")
 	cover.update(0.0, canopy)
 	check(not cover.on and wall.material_overlay == null and cracked.material_overlay is StandardMaterial3D, "melted: the cover comes off, other overlays stay")

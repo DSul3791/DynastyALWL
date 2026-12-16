@@ -7,12 +7,14 @@ extends RefCounted
 # off when it has melted, so a dry world draws nothing extra. No physics, no new geometry: one extra draw of each covered mesh.
 # Shelter: under a roof (canopy_map.gd roof_texture: a face lower than the highest roof's top less ROOF_SKIN_M) no snow lies; under a
 # tree crown a quarter lies, as on the ground.
-# Skipped: particles (flames, smoke), meshes that cast no shadow (glows, halos, blueprint ghosts), the torch layer (2), and meshes
-# that already have an overlay of their own (rock cracks).
+# Skipped: particles (flames, smoke), meshes that cast no shadow (glows, halos, blueprint ghosts), the torch layer (2), meshes drawn
+# unshaded or glowing (fire coals, forge beds) and meshes that already have an overlay of their own (rock cracks: a rock's wear
+# update sets its own overlay or none, so a worn rock loses its snow; small, left).
 
 const ON_FROM := 0.02          # lying snow from which the cover goes on
 const OFF_UNDER := 0.005       # and under which it comes off again
-const ROOF_SKIN_M := 1.0       # a roof panel's middle is its cover top (Cover.structure_roof, height 0): its low edge is about 0.5 m under it
+const ROOF_SKIN_M := 1.25      # a roof panel's middle is its cover top (Cover.structure_roof, height 0): a 45 degree panel's low edge is 1.0 m under it
+const COVER_PER_FRAME := 400   # nodes looked at a frame when the snow starts: a big base is covered over a few frames, not in one
 const UP_FROM := Vector2(0.45, 0.8)   # world normal y from which snow starts to lie, and fully (about 63 and 37 degrees from level)
 
 const SHADER := """
@@ -68,6 +70,10 @@ void fragment() {
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.3;
 	ALPHA = clamp(smoothstep(0.0, 0.5, lying) * smoothstep(-0.2, 0.5, lying * 1.4 - patchy * 0.5), 0.0, 1.0);
+
+	if (ALPHA <= 0.004) {
+		discard;   // walls, undersides and sheltered faces: no lighting work
+	}
 }
 """
 
@@ -77,6 +83,7 @@ var covered: int = 0                   # meshes with the cover now (for checks)
 var _root: Node
 var _skip: Array = []                  # root children that are not placed things (terrain, flora, grass, sea, the player...)
 var _lying_sent: float = -1.0
+var _pending: Array = []               # nodes still to look at, COVER_PER_FRAME a frame
 
 
 func _init() -> void:
@@ -108,6 +115,9 @@ func update(lying: float, canopy) -> void:
 	elif on and lying < OFF_UNDER:
 		_switch(false)
 
+	if on and not _pending.is_empty():
+		_work(COVER_PER_FRAME)
+
 	if on:
 		material.set_shader_parameter("canopy", canopy.texture)
 		material.set_shader_parameter("roof_top", canopy.roof_texture)
@@ -124,8 +134,10 @@ func _switch(turn_on: bool) -> void:
 
 		for child in _root.get_children():
 			if not _skip.has(child):
-				_cover(child)
+				_pending.append(child)
 	else:
+		_pending.clear()
+
 		if _root.child_entered_tree.is_connected(_on_child):
 			_root.child_entered_tree.disconnect(_on_child)
 
@@ -138,7 +150,7 @@ func _switch(turn_on: bool) -> void:
 
 func _on_child(child: Node) -> void:
 	if not _skip.has(child):
-		_cover.call_deferred(child)   # its own children may still be coming
+		_pending.append(child)   # looked at in a later update: its own children may still be coming
 
 
 # Whether a node takes the cover: a mesh that casts a shadow, not on the torch layer, with no overlay of its own.
@@ -147,19 +159,48 @@ static func takes_cover(node: Node) -> bool:
 		return false
 
 	var geometry: GeometryInstance3D = node as GeometryInstance3D
-	return geometry.material_overlay == null and geometry.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and (geometry.layers & 2) == 0
+	if geometry.material_overlay != null or geometry.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or (geometry.layers & 2) != 0:
+		return false
+
+	var surface: Material = geometry.material_override
+
+	if surface == null:
+		var mesh: Mesh = (node as MeshInstance3D).mesh if node is MeshInstance3D else ((node as MultiMeshInstance3D).multimesh.mesh if (node as MultiMeshInstance3D).multimesh != null else null)
+
+		if node is MeshInstance3D:
+			surface = (node as MeshInstance3D).get_active_material(0)
+		elif mesh != null and mesh.get_surface_count() > 0:
+			surface = mesh.surface_get_material(0)
+
+	return not glows(surface)
 
 
-func _cover(node: Node) -> void:
-	if not is_instance_valid(node) or not on:
-		return
+# A material drawn unshaded or glowing: fire coals, forge beds, embers (building_look.gd). Snow never lies on them.
+static func glows(surface: Material) -> bool:
+	if surface is BaseMaterial3D:
+		var base: BaseMaterial3D = surface as BaseMaterial3D
+		return base.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED or base.emission_enabled
 
-	if takes_cover(node):
-		(node as GeometryInstance3D).material_overlay = material
-		covered += 1
+	if surface is ShaderMaterial and (surface as ShaderMaterial).shader != null:
+		return (surface as ShaderMaterial).shader.code.contains("unshaded") or (surface as ShaderMaterial).shader.code.contains("EMISSION")
 
-	for child in node.get_children():
-		_cover(child)
+	return false
+
+
+# Looks at up to `budget` nodes from the queue: covers the ones that take it, queues their children.
+func _work(budget: int) -> void:
+	while budget > 0 and not _pending.is_empty():
+		budget -= 1
+		var node: Node = _pending.pop_back()
+
+		if not is_instance_valid(node):
+			continue
+
+		if takes_cover(node):
+			(node as GeometryInstance3D).material_overlay = material
+			covered += 1
+
+		_pending.append_array(node.get_children())
 
 
 func _uncover(node: Node) -> void:
