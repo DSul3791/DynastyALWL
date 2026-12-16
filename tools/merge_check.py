@@ -100,6 +100,45 @@ try:
 except FileNotFoundError:
     pass
 
+# 3b. the other numbered tables (lessons 16 Dec 2026: a missed next_number in blueprints.json, recipes.json or gathered.json reached review
+# in #2426, #2542, #2543 and #2579): numbers unique in each, next_number above the highest. gathered.json shares items.json's numbers
+# (validate_items), so its next_number must be above the highest of both.
+def _numbers(rel):
+    out = []
+
+    def walk(x):
+        if isinstance(x, dict):
+            if isinstance(x.get("number"), int):
+                out.append((x["number"], x.get("name", "?")))
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+
+    table = json.load(open(rel, encoding="utf-8"))
+    walk(table)
+    return table, out
+
+try:
+    item_nums = [n for n, _ in _numbers("data/items/items.json")[1]]
+    for rel, shared in [("data/items/blueprints.json", []), ("data/items/recipes.json", []), ("data/items/gathered.json", item_nums)]:
+        if not os.path.isfile(rel):
+            continue
+        table, nums = _numbers(rel)
+        if rel != "data/items/gathered.json":
+            seen = {}
+            for n, name in nums:
+                if n in seen:
+                    bad("%s: number %d used twice (%s and %s)" % (rel, n, seen[n], name))
+                seen[n] = name
+        top = max([n for n, _ in nums] + shared + [0])
+        nxt = table.get("next_number")
+        if isinstance(nxt, int) and top > 0 and nxt <= top:
+            bad("%s next_number is %s but the highest number is %d (set it to %d)" % (rel, nxt, top, top + 1))
+except FileNotFoundError:
+    pass
+
 # 4. action ids unique
 net = "src/stream/terrain_net.gd"
 if os.path.isfile(net):
