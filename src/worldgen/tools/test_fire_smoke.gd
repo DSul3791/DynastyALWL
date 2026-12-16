@@ -148,6 +148,21 @@ func _check_tall() -> void:
 		_check(tall != null and tall.amount == int(BuildingLook.tall_tier("amount", tier)) and tall.amount <= 60, "a lit fire (tier %d) has a tall plume of %d puffs (tens, not hundreds)" % [tier, tall.amount if tall != null else 0])
 		lit.free()
 
+	for tier in [1, 2, 3]:   # a hung Campfire pot (R-FOOD-CAMPFIRE-POT-COPPER): no flame comes up through the pot, and the fire is whole again when it goes
+		var potted: Node3D = BuildingLook.fire(true, false, tier)
+		var cards: Node3D = potted.get_node("FlameCards") as Node3D
+		var top: float = 0.0
+
+		for tongue in BuildingLook.FLAME_TONGUES[tier]:
+			top = maxf(top, (tongue[0] as Vector3).y + float(tongue[1]) * BuildingLook.FLAME_CARD_TALL)
+
+		BuildingLook.under_pot(potted, tier, true)
+		var light_y: float = (potted.get_node("Light") as Node3D).position.y
+		_check(top * cards.scale.y <= BuildingLook.POT_BOTTOM_M + 0.001 and light_y < BuildingLook.POT_BOTTOM_M, "tier %d under a pot: flame tips at %.2f m and the light at %.2f m, under the pot's bottom" % [tier, top * cards.scale.y, light_y])
+		BuildingLook.under_pot(potted, tier, false)
+		_check(is_equal_approx(cards.scale.y, 1.0) and is_equal_approx((potted.get_node("Light") as Node3D).position.y, BuildingLook.FIRE_LIGHT_Y), "tier %d: the pot taken off, the flames stand full again" % tier)
+		potted.free()
+
 	var probe: Node3D = BuildingLook.fire(true, false, 2)
 	var plume: GPUParticles3D = probe.get_node("TallSmoke") as GPUParticles3D
 	var mat: ParticleProcessMaterial = plume.process_material as ParticleProcessMaterial

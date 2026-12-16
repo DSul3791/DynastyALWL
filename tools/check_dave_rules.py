@@ -477,6 +477,10 @@ def campfire_both():
     check("R-CRAFT-AUTO-PARTS", bool(twine_ways) and twine_ways[0][1] == "plant_fibre", f"twine made on the way comes from fibre first: the fibre recipe has the lowest number ({twine_ways})")
     planner = (ROOT / "src/shared/craft_planner.gd").read_text(encoding="utf-8")
     check("R-CRAFT-AUTO-PARTS", "break   # the first way the stock affords is the one used" in planner and "Choose how to make" not in planner, "a chain with two ways to make a part uses the first in recipe order instead of asking")
+    pot_bp = bps["campfire_pot"]
+    pot = recipes["copper_pot"]
+    check("R-FOOD-CAMPFIRE-POT-COPPER", sorted(map(tuple, pot_bp["cost"])) == [("copper_pot", 1), ("stick", 3)], "the Campfire pot on the hammer menu costs a Copper - Pot and 3 sticks")
+    check("R-FOOD-CAMPFIRE-POT-COPPER", pot.get("known") and not pot.get("retired") and not pot.get("locked") and pot.get("station") == "forge" and [n[0] for n in pot["needs"]] == ["copper_ingot"], "the Copper - Pot is made from copper ingots at any smithy (station forge, level 1)")
 
 
 def iron_look():

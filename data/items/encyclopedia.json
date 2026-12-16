@@ -2807,7 +2807,7 @@
 				"Craft at a campfire: 6 Clay"
 			],
 			"used_for": [
-				"Used in Campfire pot"
+				"Used in Primitive - Well"
 			],
 			"obtainable_now": true
 		},
@@ -4738,7 +4738,7 @@
 			"kind": "placeable",
 			"description": "A pot on sticks and a chain. Hang it on a small fire to cook stews. The fire stays at firewood.",
 			"how_to_get": [
-				"Build with a hammer (right click): 3 Stick, 3 Twine, 1 Clay - Pot"
+				"Build with a hammer (right click): 3 Stick, 1 Copper - Pot"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -11080,12 +11080,15 @@
 		},
 		"copper_pot": {
 			"name": "Copper - Pot",
-			"kind": "container",
-			"description": "No longer made (Dave 17 Nov 2026: cooking uses stations, not pots and pans).",
-			"how_to_get": [],
-			"used_for": [],
-			"obtainable_now": false,
-			"status": "retired"
+			"kind": "material",
+			"description": "A hammered copper pot. Hang it over a fire with the hammer as a Campfire pot.",
+			"how_to_get": [
+				"Craft at the Primitive smithy: 3 Copper ingot"
+			],
+			"used_for": [
+				"Used in Campfire pot"
+			],
+			"obtainable_now": true
 		},
 		"fish_soup": {
 			"name": "Fish soup",
