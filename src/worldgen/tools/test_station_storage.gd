@@ -20,6 +20,7 @@ const ItemTableScript := preload("res://src/shared/item_table.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const InventoryScript := preload("res://src/shared/inventory.gd")
 const CraftHand := preload("res://src/worldgen/tools/craft_hand.gd")   # the hand slot a craft holds its tool in (protocol 126)
+const PlacementRules := preload("res://src/shared/placement_rules.gd")
 const HeldTool := preload("res://src/worldgen/tools/held_tool.gd")
 const DIR := "user://test_station_storage"
 const HERE := Vector3(5.0, 10.0, 0.0)
