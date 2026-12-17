@@ -338,7 +338,6 @@ func _init() -> void:
 	_give(1, "lumber", 1)
 	items.action(1, Net.ACT_USE_STRUCT, site_id, 0, 0, Vector3.ZERO)
 	check(items._items[site_id]["struct"].has("site") and _have(1, "lumber") == 5, "E on the site takes nothing: only the hammer fills a site (Dave 18 Nov 2026)")
-	_plan_reach_checks(int(table_bp["number"]))
 	HeldTool.hit_site(items, site_id)
 	check(items.world_item_count() == with_bench + 1 and _ids_standing("wooden_crate").size() == 1 and not items._items[site_id]["struct"].has("site"), "a hammer hit on the site puts the materials in and the crate stands")
 	check(_have(1, "lumber") == 0 and _have(1, "nails") == 0 and _have(1, "wooden_crate_kit") == 0 and _have(1, "stone_hammer") == 1, "exactly the materials were taken, no kit item, the hammer kept")
@@ -457,17 +456,20 @@ func _init() -> void:
 	again.setup(ItemTableScript.load_default(), dir)
 	check(again.world_item_count() == items.world_item_count(), "a save with blueprint pieces loads")
 	_fortified_gate_checks(live)   # last: it empties the pack and moves the player, which the take-down checks above count on
+	_plan_reach_checks(int(live["wooden_crate"]["number"]))   # after the counts above: it adds one more crate site
 	print("test_blueprints: %d fail" % failures)
 	quit(1 if failures > 0 else 0)
 
 
 # R-BUILD-SAVED-PLANS (Dave 17 Dec 2026): a piece of a saved building plan (b carries PLAN_PLACE_FLAG) is set down up to PLAN_REACH_M from the player;
-# the same click without the flag keeps the 6 m reach. The crate's test station is taken off here and put back after.
+# the same click without the flag keeps the 6 m reach. Runs last; the crate's test station is taken off here and put back after.
 func _plan_reach_checks(bp_number: int) -> void:
 	var station: Variant = items._blueprints[bp_number].get("station")
 	items._blueprints[bp_number].erase("station")
 	var was: Vector3 = Vector3(200.0, 10.0, 204.0)
 	items.report_position(1, Vector3(400.0, 10.0, 400.0))
+	_clear(1)
+	_give(1, "stone_hammer", 1)
 	var before: int = items.world_item_count()
 	items.action(1, Net.ACT_PLACE_BLUEPRINT, bp_number, 0, 0, Vector3(420.0, 10.0, 400.0))
 	check(items.world_item_count() == before, "a blueprint 20 m away without the plan flag is too far")
