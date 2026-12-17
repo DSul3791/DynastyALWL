@@ -1915,7 +1915,7 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		if a >= 0 and a < inv.slot_count and inv.numbers[a] != 0:
 			inv.set_fav(a, b == 1)
 	elif kind == Net.ACT_BULK:
-		_bulk(peer, inv, a, b)
+		_bulk(peer, inv, a, b, at)
 	elif kind == Net.ACT_AUTOLOAD:
 		_autoload(peer, a, b, count == 1)
 	elif kind == Net.ACT_LITTER:
@@ -33222,9 +33222,10 @@ const BULK_TAKE_ALL := 0
 const BULK_STORE_ALL := 1
 const BULK_STACK_NEARBY := 2
 const BULK_SORT := 3
+const BULK_DROP_ALL := 4   # Dave 15 and 17 Dec 2026: Drop all, every container with an Autoload button; at = the spot behind the player
 
 
-func _bulk(peer: int, inv, kind: int, sort_key: int) -> void:
+func _bulk(peer: int, inv, kind: int, sort_key: int, at: Vector3 = Vector3.ZERO) -> void:
 	var stacks: int = 0
 	var touched: Array = []
 	var open_id: int = int(_chest_viewer.get(peer, 0))
@@ -33235,6 +33236,14 @@ func _bulk(peer: int, inv, kind: int, sort_key: int) -> void:
 			return
 
 		stacks = _bulk_take_all(peer, inv, open_id, open_box) if kind == BULK_TAKE_ALL else _bulk_store_all(peer, inv, open_id, open_box)
+
+		if stacks > 0:
+			touched.append(open_id)
+	elif kind == BULK_DROP_ALL:
+		if open_box == null:
+			return
+
+		stacks = _bulk_drop_all(peer, open_id, open_box, at)
 
 		if stacks > 0:
 			touched.append(open_id)
@@ -33275,6 +33284,46 @@ func _bulk_take_all(peer: int, inv, id: int, box) -> int:
 			moved += 1
 
 	return moved
+
+
+# Drop all (Dave 15 Dec 2026: "drops everything ... at once on the ground behind the player"; 17 Dec: on every container with an Autoload
+# button): every stack of the open container goes onto the ground at `at` (the client's spot behind the player; the player's own spot when it is
+# further than DROP_REACH_M), by the same drop_in_world as a pack drop. A slot is emptied only after its stack is on the ground, so nothing is lost
+# or doubled. Only containers that autoload (StoreRules.autoloads), never a fire, a station or remains; live animals stay. Returns the stacks dropped.
+const DROP_ALL_SPREAD_M := 0.5   # stacks that cannot join one pile (tools, bags) lie on a small ring round the spot, not all in one point
+
+
+func _bulk_drop_all(peer: int, id: int, box, at: Vector3) -> int:
+	var it: Dictionary = _items.get(id, {})
+
+	if it.is_empty() or it.has("fire") or not _autoloads(it) or not _peer_pos.has(peer):
+		return 0
+
+	var here: Vector3 = _peer_pos[peer]
+	var spot: Vector3 = at if at.distance_to(here) <= DROP_REACH_M else here
+	spot.y = _drop_height(spot, here)
+	var dropped: int = 0
+
+	for slot in box.slot_count:
+		var number: int = box.numbers[slot]
+
+		if number == 0 or table.entry(table.id_of(number)).has("live_of"):
+			continue   # a live animal stays in its coop or cage: set down near one, drop_in_world puts it straight back in
+
+		var had: int = box.counts[slot]
+		var turn: float = TAU * float(dropped) / 8.0
+		var place: Vector3 = spot if dropped == 0 else spot + Vector3(cos(turn), 0.0, sin(turn)) * DROP_ALL_SPREAD_M
+
+		if drop_in_world(number, had, place, box.wear[slot], 0.0, NAN, NAN, key_of(peer), box.inst_of(slot)):
+			box.take_from_slot(slot, had)   # only what went to the ground
+			dropped += 1
+
+	if dropped > 0:
+		it["struct"].erase("autoload")   # an emptied container does not fill itself again from the pile it just dropped
+		_push_box(id, box)
+		_send_autoload_info(peer, id)
+
+	return dropped
 
 
 # Store all: every pack stack that is not a favourite and not the log on the shoulder, into the open container (the rules of one put:

@@ -300,6 +300,8 @@ static func bulk_text(kind: int, stacks: int, containers: int) -> String:
 			return "Stored %s" % stack_words if stacks > 0 else "Nothing to store"
 		2:
 			return "%s into %s" % [stack_words, chest_words] if stacks > 0 else "Nothing matches your chests nearby"
+		4:
+			return "Dropped %s" % stack_words if stacks > 0 else "Nothing to drop"
 
 	return "Sorted"
 
