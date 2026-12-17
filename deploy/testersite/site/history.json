@@ -1,6 +1,24 @@
 {
  "builds": [
   {
+   "build": 13653,
+   "date": "2026-12-17",
+   "new_features": [],
+   "fixes": [
+    {
+     "by": "*Dev",
+     "what": "The models pack downloaded at every start and was never used, so characters and walls looked wrong.",
+     "how": "The pack downloads once and the game uses it."
+    },
+    {
+     "by": "*Dev",
+     "what": "Snow did not lie on steep roofs such as tents and lean-tos.",
+     "how": "Snow lies on steep roof faces too."
+    }
+   ],
+   "ideas": []
+  },
+  {
    "build": 13643,
    "date": "2026-12-16",
    "new_features": [

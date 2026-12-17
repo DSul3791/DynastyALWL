@@ -15,7 +15,7 @@ const ON_FROM := 0.02          # lying snow from which the cover goes on
 const OFF_UNDER := 0.005       # and under which it comes off again
 const ROOF_SKIN_M := 1.25      # a roof panel's middle is its cover top (Cover.structure_roof, height 0): a 45 degree panel's low edge is 1.0 m under it
 const COVER_PER_FRAME := 400   # nodes looked at a frame when the snow starts: a big base is covered over a few frames, not in one
-const UP_FROM := Vector2(0.45, 0.8)   # world normal y from which snow starts to lie, and fully (about 63 and 37 degrees from level)
+const UP_FROM := Vector2(0.2, 0.55)   # world normal y from which snow starts to lie, and fully (about 78 and 57 degrees from level). Was 0.45..0.8: Lane A at #2621 saw tent and lean-to faces stay brown
 
 const SHADER := """
 shader_type spatial;
@@ -27,7 +27,7 @@ uniform sampler2D roof_top : filter_nearest, hint_default_black;
 uniform vec3 canopy_box = vec3(0.0, 0.0, 128.0);
 uniform float roof_bias = 10000.0;
 uniform float roof_skin = 1.0;
-uniform vec2 up_from = vec2(0.45, 0.8);
+uniform vec2 up_from = vec2(0.2, 0.55);
 
 varying vec3 world_pos;
 varying vec3 world_normal;
