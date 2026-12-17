@@ -679,7 +679,11 @@ func _show_map() -> void:
 		_map_page.bark_window = false
 
 	_map_page.editable = map_at == 0
-	_map_page.follow = true   # each opening starts on where you stand
+
+	if map_at == 0:
+		_map_page.follow = true   # each opening starts on where you stand
+	else:
+		_map_page.centre_on_blocks()   # a Bark map page starts on its own ground, wherever you stand
 	_whole.add_child(_map_book_row(pages))
 	_whole.add_child(_map_page)
 	var page_keys: String = "Left, Right  Turn the page      " if not pages.is_empty() else ""

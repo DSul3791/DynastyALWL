@@ -31,6 +31,7 @@ var pin_act: Callable               # (kind, id, x, z, text) -> net.map_pin_act 
 var editable: bool = true           # false on a Bark map's page of the map book: its marks are the drawer's, not to change (protocol 191)
 var bark_window: bool = false       # the Bark map window is out: a click on the paper moves it (R-MAP-BARK-SHARE)
 var window_at: Vector2 = Vector2.ZERO   # the window's centre, world x/z
+var _centre_on_data: bool = false   # a Bark map page: the page centres on its own ground once its blocks come, not on the reader
 var turn_book: Callable             # (step) -> the left and right arrow keys turn the map book's pages (journal_view.gd)
 var _trails_on: bool = false
 var player_at: Vector3 = Vector3.ZERO
@@ -67,7 +68,7 @@ func _ready() -> void:
 	visibility_changed.connect(func() -> void:
 		_dragging = false   # a drag cut off by closing the Journal never carries over
 		if is_visible_in_tree():
-			follow = true)
+			follow = not _centre_on_data)   # a Bark map page stays on its own ground
 	tree_exited.connect(func() -> void: _dragging = false)
 
 
@@ -85,6 +86,7 @@ func set_knowledge(store) -> void:
 		knowledge.pins_changed.disconnect(_on_pins_changed)
 
 	knowledge = store
+	_centre_on_data = false
 	_textures.clear()
 	_dirty.clear()
 	_job_out = [null]   # a block still being drawn from the old store is dropped when it finishes
@@ -103,8 +105,29 @@ func set_knowledge(store) -> void:
 	queue_redraw()
 
 
+# A Bark map page opens on its own ground (gate review 17 Dec 2026: the reader may stand far from it): the middle of its blocks.
+func centre_on_blocks() -> void:
+	follow = false
+	_centre_on_data = true
+
+	if knowledge == null or knowledge.blocks.is_empty():
+		return   # its blocks are still coming: _on_block_changed centres when they do
+
+	var sum: Vector2 = Vector2.ZERO
+
+	for block in knowledge.blocks:
+		sum += Vector2(block)
+
+	var side: float = float(knowledge.block_cells * Sketch.PX)
+	centre = (sum / float(knowledge.blocks.size()) + Vector2(0.5, 0.5)) * side
+	queue_redraw()
+
+
 # A changed block, and its eight neighbours: their edge pixels read its cells.
 func _on_block_changed(block: Vector2i) -> void:
+	if _centre_on_data:
+		centre_on_blocks()
+
 	for dz in range(-1, 2):
 		for dx in range(-1, 2):
 			var b: Vector2i = block + Vector2i(dx, dz)
