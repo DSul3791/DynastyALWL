@@ -2551,6 +2551,11 @@ func _update_blueprint() -> void:
 	var from: Vector3 = _camera.global_position
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * 5.0)
 	var hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(query)
+	var aim_dir: Vector3 = -_camera.global_transform.basis.z
+	var solid_m: float = from.distance_to(hit["position"]) if not hit.is_empty() else INF
+
+	if _inv.site_on_ray(from, aim_dir, 5.0, solid_m) != 0:   # a blueprint has no collider: the aim meets its drawn parts, so a piece snaps onto it as onto a built one (Dave 17 Dec 2026, R-BUILD-BLUEPRINT-ORDER)
+		hit = {"position": from + aim_dir * _inv.site_meet_m, "normal": Vector3.UP}
 
 	if hit.is_empty() and bool(PlacementRules.structure_of_kit(_placement, kit).get("on_rope", false)):   # a trap on a rope (R-FISH-TRAP-ROPE): the bed under the aim, up to its rope's length down
 		var over: Vector3 = from - _camera.global_transform.basis.z * 5.0
