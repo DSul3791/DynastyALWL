@@ -1793,6 +1793,10 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 	if inv == null or _parked.has(peer):
 		return   # an absent player (no position report for ABSENT_MS) acts on nothing: a game that stops reporting is no untouchable body that still crafts and eats (gate review); a frozen game's next report puts it back within 0.2 s
 
+	if kind == Net.ACT_PIECE_LOOK:
+		_piece_look(peer, a)   # read only, asked every 2 s while a Repair hammer aims: no pack snapshot, no save (protocol 189)
+		return
+
 	var before: Array = _snapshot(inv)
 	_action_gains = {}
 	_action_on = true
@@ -1961,8 +1965,6 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 			return
 
 		_repair_struct(peer, inv, a, b - 1)   # b: the held pack slot + 1 (protocol 117)
-	elif kind == Net.ACT_PIECE_LOOK:
-		_piece_look(peer, a)   # the hammer in Repair mode aims at piece a (protocol 189)
 	elif kind == Net.ACT_PLACE_BLUEPRINT:
 		_place(peer, inv, -1, at, count, b, _blueprints.get(a, {}))
 	elif kind == Net.ACT_THROW:

@@ -603,6 +603,9 @@ func _repair_aim() -> int:
 const LOOK_ASK_MS := 2000
 var _look_answer: Array = [0, ""]   # [piece world id, text] of the last piece_look
 var _look_asked: Array = [0, 0]     # [piece world id, ticks ms] of the last ask
+const LOOK_AIM_MS := 250
+var _look_aim_id: int = 0           # the piece the caption last found under the aim
+var _look_aim_ms: int = -LOOK_AIM_MS
 
 
 func _on_piece_look(id: int, text: String) -> void:
@@ -610,7 +613,11 @@ func _on_piece_look(id: int, text: String) -> void:
 
 
 func _repair_look() -> String:
-	var id: int = _repair_aim() if _camera != null else 0
+	if _camera != null and Time.get_ticks_msec() - _look_aim_ms >= LOOK_AIM_MS:   # the aim ray and piece search 4 times a second, not with every caption
+		_look_aim_ms = Time.get_ticks_msec()
+		_look_aim_id = _repair_aim()
+
+	var id: int = _look_aim_id if _camera != null else 0
 
 	if id == 0 or _net == null:
 		return ""
