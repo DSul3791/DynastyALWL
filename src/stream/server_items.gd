@@ -9,6 +9,7 @@ extends RefCounted
 # Until accounts exist an inventory is filed under the key the client made for itself.
 
 const FlameRules := preload("res://src/shared/flame_rules.gd")
+const RoomSmoke := preload("res://src/shared/room_smoke.gd")   # smoke fills a closed room (QA #172)
 const MineSites := preload("res://src/worldgen/runtime/mine_sites.gd")   # what an abandoned mine left behind (cave scatter kind 2)
 const WaterFlowScript := preload("res://src/stream/water_flow.gd")
 const ShoreRules := preload("res://src/shared/shore_rules.gd")
@@ -974,6 +975,8 @@ func note_spots_on_close() -> void:
 func peer_left(peer: int) -> void:
 	_site_after_craft.erase(peer)
 	_in_fire_s.erase(peer)
+	_smoke_hit_s.erase(peer)
+	_smoke_told.erase(peer)
 	if _parked.has(peer):
 		_peer_pos[peer] = _parked[peer]   # its spot as it went quiet: the resume spot is written from it below
 
@@ -8918,6 +8921,7 @@ func _fires(delta: float) -> void:
 		if fire.has("camp"):
 			continue   # Edda and Hob's fire burns as it is: no wood runs down, no rain puts it out
 
+		_room_smoke(id, it, fire, delta)
 		var rain_v: float = _rain_here(it["pos"])   # the rain where it burns: snow on a mountain puts no fire out
 		var raining: bool = rain_v >= RAIN_PUTS_OUT
 
@@ -9025,6 +9029,9 @@ func _fire_extra(it: Dictionary) -> Dictionary:
 
 	if int(it["fire"].get("smoke", 0)) > 0 and fire_is_lit(state):
 		extra["smoke"] = int(it["fire"]["smoke"])
+
+	if int(it["fire"].get("room_shown", 0)) > 0:
+		extra["room"] = int(it["fire"]["room_shown"])   # smoke filling its closed room, 1..4 (QA #172): the client hazes the screen inside it
 
 	if state == FIRE_STATE_COALS or state == FIRE_STATE_ASH:
 		extra["glow"] = snappedf(_fire_glow(it), 0.01)
@@ -10625,6 +10632,7 @@ func _sync_record(id: int, it: Dictionary) -> Array:
 		signature += 13 * int(it["fire"].get("fed", 0))      # wood laid on a fire is sent again (its burn time for the inspection label)
 		signature += 17 * int(floor(_fire_glow(it) * 10.0))   # coals and warm ash are sent again each tenth of their time (the client dims them)
 		signature += 19 * int(it["fire"].get("smoke", 0))   # a fire that starts or stops smoking is sent again
+		signature += 23 * int(it["fire"].get("room_shown", 0))   # its room's smoke a step thicker or thinner is sent again (QA #172)
 
 	return [state, signature, bin_def, bin_box, fill, bellows_by, crop_extra, smithy_look]
 
@@ -23046,6 +23054,7 @@ func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit
 
 		_warmth_tick(peer, v, spent, game_s)
 		_fire_burn_tick(peer, v, spent)
+		_room_smoke_tick(peer, v, spent)
 		_carry_notice(peer)
 		_sick_due_tick(peer, v, game_s)
 		_sick_tick(peer, v, spent, game_s)
@@ -25866,6 +25875,133 @@ func _fire_burn_tick(peer: int, v: Dictionary, spent: float) -> void:
 
 	if bool(_death_cfg.get("stop_at_1", false)):
 		v["health"] = maxf(float(v["health"]), 1.0)
+
+
+# Smoke fills a closed room (QA #172, Dave 17 Dec 2026; the rules and numbers in src/shared/room_smoke.gd). A lit campfire under a built roof
+# traces its room every RoomSmoke.CHECK_S; with no gap in the walls, no window, no open doorway and no gap in the roof the room fills, else it clears.
+# Not saved: a fire relit after a restart starts with clear air.
+var _smoke_walls: Dictionary = {}   # fire world id -> its room's wall rows (RoomSmoke.wall_row), while its room holds smoke
+var _smoke_hit_s: Dictionary = {}   # peer -> seconds toward the next smoke hit
+var _smoke_told: Dictionary = {}    # peer -> true once told about the smoke, until the air they are in clears
+
+
+func _room_smoke(id: int, it: Dictionary, fire: Dictionary, delta: float) -> void:
+	var lit: bool = fire_is_lit(int(fire["state"]))
+	var level: float = float(fire.get("room", 0.0))
+
+	if not lit and level <= 0.0:
+		return
+
+	fire["room_check"] = float(fire.get("room_check", 0.0)) - delta
+
+	if float(fire["room_check"]) <= 0.0:
+		fire["room_check"] = RoomSmoke.CHECK_S
+		var rows: Array = _room_walls(it["pos"]) if lit and cover_at.is_valid() and float(cover_at.call(it["pos"] + Vector3(0.0, 0.5, 0.0))) >= 1.5 else []
+		fire["room_shut"] = not rows.is_empty() and RoomSmoke.vent(it["pos"], rows, func(p: Vector3) -> bool: return float(cover_at.call(p)) >= 1.5) == ""
+
+		if not rows.is_empty():
+			_smoke_walls[id] = rows   # kept for the players' "in this room" check, also while it clears
+
+	level = RoomSmoke.step(level, lit and bool(fire.get("room_shut", false)), delta)
+
+	if level <= 0.0:
+		fire.erase("room")
+		fire.erase("room_shut")
+		_smoke_walls.erase(id)
+	else:
+		fire["room"] = level
+
+	var shown: int = RoomSmoke.shown(level)
+
+	if shown != int(fire.get("room_shown", 0)):
+		fire["room_shown"] = shown   # the row is sent again (its signature counts it)
+
+
+# The wall pieces of a fire's storey near it, as RoomSmoke rows. A window is open; a doorway is open unless a closed door stands in it.
+func _room_walls(at: Vector3) -> Array:
+	var rows: Array = []
+	var doors: Array = []   # closed doors near: their positions
+	var walls: Array = []
+
+	for wid in _ids_near(at, RoomSmoke.REACH_M + 1.5):
+		var w: Dictionary = _items.get(wid, {})
+
+		if not w.has("struct") or w["struct"].has("site"):
+			continue   # a blueprint waiting for its materials is no wall yet
+
+		var kind: String = str(w["struct"]["kind"])
+		var def: Dictionary = _structures.get(kind, {})
+		var piece: String = str(def.get("piece_kind", ""))
+
+		if piece == "door" and bool(def.get("blocks_walk", false)):
+			doors.append(w["pos"])
+		elif piece == "wall":
+			walls.append([w, def, kind])
+
+	for row in walls:
+		var w: Dictionary = row[0]
+		var def: Dictionary = row[1]
+		var open: bool = str(row[2]).contains("window")
+
+		if not open and def.has("opening"):
+			open = true
+
+			for p in doors:
+				if Vector2((p as Vector3).x - w["pos"].x, (p as Vector3).z - w["pos"].z).length() < 1.2 and absf((p as Vector3).y - w["pos"].y) < 1.0:
+					open = false   # the doorway's door is shut
+					break
+
+		rows.append(RoomSmoke.wall_row(w["pos"], float(w["struct"].get("yaw", 0.0)), float(def.get("footprint_x", 2.0)), float(def.get("height_m", PlacementRules.WALL_HEIGHT_M)), open))
+
+	return rows
+
+
+# The smoke where a player stands: the thickest of the smoky rooms they are inside. Half full they are told once (text and the inner voice);
+# nearly full it hurts RoomSmoke.HARM_HP every HARM_EVERY_S, never below 1 health (the game does not want you dead).
+func _room_smoke_tick(peer: int, v: Dictionary, spent: float) -> void:
+	var level: float = 0.0
+
+	if _peer_pos.has(peer):
+		var here: Vector3 = _peer_pos[peer]
+
+		for fid in _smoke_walls.keys():
+			if not _items.has(fid) or not _items[fid].has("fire"):
+				_smoke_walls.erase(fid)
+				continue
+
+			var smoke: float = float(_items[fid]["fire"].get("room", 0.0))
+
+			if smoke > level and RoomSmoke.inside(_items[fid]["pos"], here, _smoke_walls[fid]):
+				level = smoke
+
+	if level < RoomSmoke.WARN_AT:
+		_smoke_hit_s.erase(peer)
+
+		if level < RoomSmoke.WARN_AT * 0.5:
+			_smoke_told.erase(peer)
+
+		return
+
+	if not _smoke_told.has(peer):
+		_smoke_told[peer] = true
+		_say(peer, "Thick smoke fills the room. Open a window or a door, or let the fire go out.")
+
+		if not _asleep.has(peer) and _guide_now() - float(_voice_at.get(peer, -1.0e9)) >= HELLO_GAP_S:
+			think(peer, "smoke")   # "Too much smoke in here. I need a window or a door open."
+
+	if level < RoomSmoke.HARM_AT:
+		_smoke_hit_s.erase(peer)
+		return
+
+	var due: float = float(_smoke_hit_s.get(peer, 0.0)) + spent
+
+	while due >= RoomSmoke.HARM_EVERY_S:
+		due -= RoomSmoke.HARM_EVERY_S
+
+		if float(v["health"]) > 1.0:
+			v["health"] = maxf(float(v["health"]) - RoomSmoke.HARM_HP, 1.0)
+
+	_smoke_hit_s[peer] = due
 
 
 func _lit_fire_within(pos: Vector3, r: float) -> bool:

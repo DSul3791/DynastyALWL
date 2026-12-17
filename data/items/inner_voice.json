@@ -94,6 +94,10 @@
 		"Ow! That's hot!",
 		"Ow, ow, ow! Fire!"
 	],
+	"smoke": [
+		"Too much smoke in here. I need a window or a door open.",
+		"I can't breathe in this smoke. The fire needs a way out."
+	],
 	"guide": {
 		"inspect": "I want to look closer at things. Inspect mode would tell me what they are.",
 		"drink": "My mouth is dry. I should find fresh water, a river or a lake, and drink.",
