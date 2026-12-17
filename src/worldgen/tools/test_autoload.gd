@@ -204,7 +204,7 @@ func _init() -> void:
 	press(1, crate, clay)
 	check(box(crate).count_of(clay) == 15 and not items._items.has(locked_pile), "its owner loads it")
 
-	# Drop all (protocol 188, Dave 15 and 17 Dec 2026): a stranger's press on the locked crate does nothing; its owner's press puts every stack on
+	# Drop all (protocol 190, Dave 15 and 17 Dec 2026): a stranger's press on the locked crate does nothing; its owner's press puts every stack on
 	# the ground at the spot behind them, nothing lost and nothing doubled.
 	box(crate).add(stone, 3)
 	items.action(2, Net.ACT_CHEST_OPEN, crate, 0, 0, Vector3.ZERO)

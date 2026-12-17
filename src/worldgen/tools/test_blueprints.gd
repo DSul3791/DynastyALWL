@@ -7,6 +7,7 @@ extends SceneTree
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
+const PlacementRules := preload("res://src/shared/placement_rules.gd")
 const CraftHand := preload("res://src/worldgen/tools/craft_hand.gd")   # the hand slot a craft holds its tool in (protocol 126)
 const HeldTool := preload("res://src/worldgen/tools/held_tool.gd")
 const LookTable := preload("res://src/client/look_table.gd")
@@ -455,5 +456,26 @@ func _init() -> void:
 	again.setup(ItemTableScript.load_default(), dir)
 	check(again.world_item_count() == items.world_item_count(), "a save with blueprint pieces loads")
 	_fortified_gate_checks(live)   # last: it empties the pack and moves the player, which the take-down checks above count on
+	_plan_reach_checks(int(live["wooden_crate"]["number"]))   # after the counts above: it adds one more crate site
 	print("test_blueprints: %d fail" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+# R-BUILD-SAVED-PLANS (Dave 17 Dec 2026): a piece of a saved building plan (b carries PLAN_PLACE_FLAG) is set down up to PLAN_REACH_M from the player;
+# the same click without the flag keeps the 6 m reach. Runs last; the crate's test station is taken off here and put back after.
+func _plan_reach_checks(bp_number: int) -> void:
+	var station: Variant = items._blueprints[bp_number].get("station")
+	items._blueprints[bp_number].erase("station")
+	var was: Vector3 = Vector3(200.0, 10.0, 204.0)
+	items.report_position(1, Vector3(400.0, 10.0, 400.0))
+	_clear(1)
+	_give(1, "stone_hammer", 1)
+	var before: int = items.world_item_count()
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, bp_number, 0, 0, Vector3(420.0, 10.0, 400.0))
+	check(items.world_item_count() == before, "a blueprint 20 m away without the plan flag is too far")
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, bp_number, PlacementRules.PLAN_PLACE_FLAG, 0, Vector3(420.0, 10.0, 400.0))
+	check(items.world_item_count() == before + 1, "a saved plan's piece 20 m away is set down as a site")
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, bp_number, PlacementRules.PLAN_PLACE_FLAG, 0, Vector3(400.0, 10.0, 400.0 + PlacementRules.PLAN_REACH_M + 5.0))
+	check(items.world_item_count() == before + 1, "a saved plan's piece past PLAN_REACH_M is too far")
+	items._blueprints[bp_number]["station"] = station
+	items.report_position(1, was)

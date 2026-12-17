@@ -621,7 +621,7 @@ func _save_plan_here() -> void:
 
 
 # A saved plan placed: the anchor goes where the ghost is and the other pieces follow, one every PLAN_STEP_MSEC so nothing stalls a frame and
-# the server has each piece in place before the next arrives. The server checks every piece (reach, ground, materials) as if placed by hand.
+# the server has each piece in place before the next arrives. The server checks every piece (ground, blocks) as if placed by hand; it takes nothing and allows PLAN_REACH_M.
 const PLAN_STEP_MSEC := 150
 const ROPE_BED_PROBE_M := 300.0   # how far down the ghost of a trap on a rope looks for the bed: its rope pays out to any depth (R-FISH-TRAP-ROPE)
 const PLACE_REACH_M := 6.0   # the server's PLACE_REACH_M (server_items.gd): a spot farther from the player's feet is refused
@@ -654,7 +654,7 @@ func _plan_step() -> void:
 
 	_plan_next_msec = now + PLAN_STEP_MSEC
 	var piece: Dictionary = _plan_queue.pop_front()
-	_net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), int(piece.get("lift", 0)), int(piece["yaw"]), piece["pos"])
+	_net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), int(piece.get("lift", 0)) + PlacementRules.PLAN_PLACE_FLAG, int(piece["yaw"]), piece["pos"])   # the far pieces of a building are in reach (R-BUILD-SAVED-PLANS)
 
 
 # Right click with a hammer or a knife in hand opens or shuts its blueprint list (only right click: Dave 5 Dec 2026, "the hammer menu should only be
@@ -2446,9 +2446,6 @@ func _say_why_not() -> void:
 		var reason: String = _reason()
 		why = reason.left(1).to_upper() + reason.substr(1) + "."
 
-	if why == "" and _blueprinting() and not blueprints.can_afford(_build_tier()):
-		why = "You do not have all the materials for that."
-
 	if why == "":
 		why = "Aim at the ground where it should go."
 
@@ -2554,6 +2551,11 @@ func _update_blueprint() -> void:
 	var from: Vector3 = _camera.global_position
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * 5.0)
 	var hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(query)
+	var aim_dir: Vector3 = -_camera.global_transform.basis.z
+	var solid_m: float = from.distance_to(hit["position"]) if not hit.is_empty() else INF
+
+	if _inv.site_on_ray(from, aim_dir, 5.0, solid_m) != 0:   # a blueprint has no collider: the aim meets its drawn parts, so a piece snaps onto it as onto a built one (Dave 17 Dec 2026, R-BUILD-BLUEPRINT-ORDER)
+		hit = {"position": from + aim_dir * _inv.site_meet_m, "normal": Vector3.UP}
 
 	if hit.is_empty() and bool(PlacementRules.structure_of_kit(_placement, kit).get("on_rope", false)):   # a trap on a rope (R-FISH-TRAP-ROPE): the bed under the aim, up to its rope's length down
 		var over: Vector3 = from - _camera.global_transform.basis.z * 5.0
@@ -2718,7 +2720,7 @@ func _update_blueprint() -> void:
 		blueprint_state = "far"   # a trap on a rope is measured from straight over it, as the server does (R-FISH-TRAP-ROPE)
 
 	var blocked: bool = blueprint_state != "open" and blueprint_state != "covered"   # every reason is red, so a new one can never leave a green ghost that will not place
-	_blueprint_ok = _blueprint_ok and not blocked and (not _blueprinting() or blueprints.plan_picked < 0 or blueprints.can_afford(_build_tier()))   # a single piece without the materials is set down as a blue blueprint site (Dave 5 Nov 2026); a saved plan still needs them all
+	_blueprint_ok = _blueprint_ok and not blocked   # a piece or a saved plan without the materials is set down as blue blueprint sites (Dave 5 Nov 2026; a plan too, R-BUILD-SAVED-PLANS)
 	_ghost_material.albedo_color = Color(0.9, 0.2, 0.2, 0.5) if blocked else Color(0.3, 0.9, 0.3, 0.5)
 
 
@@ -4213,7 +4215,6 @@ func _caption() -> String:
 		return ""
 
 	if _blueprinting():
-		var short: bool = not blueprints.can_afford(_build_tier())
 		var text: String = "%s blueprint" % blueprints.name_of(blueprints.picked) if blueprints.plan_picked < 0 else "%s (%d pieces)" % [blueprints.plans.plans[blueprints.plan_picked]["name"], blueprints.plans.plans[blueprints.plan_picked]["pieces"].size()]
 
 		if _reason() != "":
@@ -4221,9 +4222,6 @@ func _caption() -> String:
 
 		if wheel_note != "":
 			text += "   (%s)" % wheel_note
-
-		if short and blueprints.plan_picked >= 0:
-			return text + "   (red: not enough materials; right click: the list)"
 
 		return text + "   (left click: set down a blue blueprint, then hit it with a hammer to add the materials; right click: the list; %s)" % _snap_hint()   # placing never takes materials (Dave 18 Nov 2026)
 

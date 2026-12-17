@@ -8270,6 +8270,11 @@ func _cave_ground(at: Vector3, surface: float) -> float:
 func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps: int = 0, blueprint: Dictionary = {}) -> void:
 	var number: int = 0
 	var kit_id: String = ""
+	var from_plan: bool = lift_steps >= PlacementRules.PLAN_PLACE_FLAG and not blueprint.is_empty()   # a piece of a saved building plan (R-BUILD-SAVED-PLANS): a site from up to PLAN_REACH_M
+
+	if lift_steps >= PlacementRules.PLAN_PLACE_FLAG:
+		lift_steps -= PlacementRules.PLAN_PLACE_FLAG
+
 	var free: bool = lift_steps >= PlacementRules.FREE_PLACE_FLAG   # snap off on the client (R-BUILD-SNAP-TOGGLE): PlacementRules.snap keeps the aimed spot; every check after it is the same
 
 	if free:
@@ -8338,7 +8343,7 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 
 		return
 
-	if _peer_pos[peer].distance_to(Interact.place_reach_point(_structure_of_kit(kit_id), at, _peer_pos[peer])) > Interact.place_reach_m(_structure_of_kit(kit_id), PLACE_REACH_M):   # a trap on a rope: from straight over it (R-FISH-TRAP-ROPE)
+	if _peer_pos[peer].distance_to(Interact.place_reach_point(_structure_of_kit(kit_id), at, _peer_pos[peer])) > (PlacementRules.PLAN_REACH_M if from_plan else Interact.place_reach_m(_structure_of_kit(kit_id), PLACE_REACH_M)):   # a trap on a rope: from straight over it (R-FISH-TRAP-ROPE)
 		_say(peer, "Too far to place that.")   # every refusal below says why, so the ghost doing nothing is never a mystery (Dave 31 Oct 2026)
 		return
 
