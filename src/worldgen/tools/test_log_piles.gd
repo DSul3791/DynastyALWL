@@ -196,5 +196,31 @@ func _initialize() -> void:
 	var box = yard._chests.get(int(yard._items[pile_id]["struct"].get("uid", -1))) if pile_id > 0 else null
 	check(pulled == 2 and box != null and box.count_of(yard.table.number_of("log_oak")) + box.count_of(yard.table.number_of("log_spruce")) == 2, "a Log pile 12 pulls in the two logs near it, oak and spruce, and leaves the far one (%d)" % pulled)
 
+	# --- Dave 15 Dec 2026: a log pile is solid; the player jumps on it, stands and walks on it (inventory_view._dress_log_pile) ---
+	var view: Node = View.new()
+	view.table = ItemTableScript.load_default()
+	var pile_node: MeshInstance3D = MeshInstance3D.new()
+	var shown: Dictionary = {"node": pile_node, "count": 7, "number": view.table.number_of("log_oak"), "girth": 1.0, "pile_yaw": 0.0}
+	view._dress_log_pile(shown)
+	shown["count"] = 8
+	view._dress_log_pile(shown)   # one more log laid: the body is made again, not doubled
+	var solid: StaticBody3D = pile_node.get_node_or_null("PileSolid") as StaticBody3D
+	var solids: int = 0
+
+	for child in pile_node.get_children():
+		solids += 1 if child is StaticBody3D else 0
+
+	var fits: bool = solid != null and solid.get_child_count() == 8
+
+	if fits:
+		for i in range(8):
+			var cs: CollisionShape3D = solid.get_child(i) as CollisionShape3D
+			var cyl: CylinderShape3D = cs.shape as CylinderShape3D if cs != null else null
+			fits = fits and cyl != null and is_equal_approx(cyl.radius, r) and cs.position.is_equal_approx(LogPile.slot(i, r)) and (cs.basis * Vector3.UP).is_equal_approx(Vector3(-1.0, 0.0, 0.0))
+
+	check(fits and solids == 1 and solid.collision_layer == 1, "a pile of 8 has one solid body: a log-sized cylinder in each log's slot, along the logs, on the walker's layer")
+	pile_node.free()
+	view.free()
+
 	print("log piles: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

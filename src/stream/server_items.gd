@@ -1101,6 +1101,7 @@ func peer_left(peer: int) -> void:
 	_last_eat.erase(peer)
 	_eat_warn.erase(peer)
 	_last_drink.erase(peer)
+	_full_said.erase(peer)
 	_exertion.erase(peer)
 	_motion.erase(peer)
 	_snow_memo.erase(peer)
@@ -5323,7 +5324,7 @@ func _skidded(it: Dictionary) -> bool:
 # log or log pile of the same kind joins it (_join_aimed_log); nothing else counts (no slope, distance or size limit). Aimed at nothing it lies
 # loose and rolls. A stack dropped at once lies as one pile. Taking gives one
 # log at a time (_pickup, _chop_loose_log, _pull_nearby_logs take one off the count); the last one left is a loose log again, where it lay.
-# Rolling logs meet a pile as a box (_log_surround, measured to its nearest log); walkers stop at its bottom row (inventory_view walker_logs).
+# Rolling logs meet a pile as a box (_log_surround, measured to its nearest log); walkers stand and walk on it (a client solid body per log, inventory_view _dress_log_pile).
 # shortcut: only the same kind joins (a record has one item number); a mixed woodpile would need a list of kinds saved with it, if Dave asks.
 const LogPileScript := preload("res://src/shared/log_pile.gd")
 
@@ -19273,8 +19274,12 @@ func _use_struct(peer: int, inv, id: int, choice: int = 0, held_slot: int = -1) 
 
 # Split firewood falls beside the chopping block and joins the heap lying there (drop_in_world merges it, PILE_CAP and the pile lifetime included);
 # six or more make a pile the client draws from the count (bug 3: before, this had its own merge capped at the 40 stack with the 20-minute loose lifetime).
+# The firewood lands at the block's firewood_at spot ([x, z] in the block's own frame), turned with the block: the placement ghost shows that spot
+# (Dave 17 Dec 2026: "show a fixed spot on the blueprint where they were going to place the firewood so I could rotate it").
 func _drop_firewood_beside(block: Dictionary, count: int) -> void:
-	drop_in_world(table.number_of("firewood"), count, block["pos"] + Vector3(0.9, 0.0, 0.0))
+	var at: Array = _structures.get(str(block["struct"]["kind"]), {}).get("firewood_at", [0.9, 0.0])
+	var spot: Vector2 = PlacementRules.world_of({"pos": block["pos"], "yaw": float(block["struct"].get("yaw", 0.0))}, Vector2(float(at[0]), float(at[1])))
+	drop_in_world(table.number_of("firewood"), count, Vector3(spot.x, float(block["pos"].y), spot.y))
 
 
 const BLOCK_SPLIT_BLOWS := 2   # axe blows that split a loose wooden block
@@ -28430,11 +28435,20 @@ func _drink_from_tank(peer: int, slot: int, inv, tank: int, v: Dictionary, thirs
 		inv.wear[slot] += ml
 		_send_changes(peer, inv, before)
 		_water.set_litres(tank, float(held_ml - ml) / 1000.0)
+
+		if ml > 0:
+			_say_filled(peer, inv, slot)
 	else:
 		var cap: float = float(thirst.get("cap_ml", 2400))
+		var held_full: bool = inv != null and slot >= 0 and slot < inv.slot_count and inv.numbers[slot] != 0 and _container_cap(inv.numbers[slot]) > 0
+
+		if held_full:
+			_say_already_full(peer, inv, slot, now)
 
 		if float(v["wet"]) >= cap - 1.0:
-			_say(peer, "You have had enough water.")
+			if not held_full:
+				_say(peer, "You have had enough water.")
+
 			return
 
 		var sip: int = mini(int(thirst.get("drink_ml", 300)), held_ml)
@@ -35816,6 +35830,8 @@ func _drink_water(peer: int, slot: int = -1, inv = null) -> void:
 		return
 
 	# A water container in hand with room is filled instead (job 89); a full one lets you drink from the water as before.
+	var held_full: bool = false
+
 	if inv != null and slot >= 0 and slot < inv.slot_count and inv.numbers[slot] != 0:
 		var room: int = _container_cap(inv.numbers[slot]) - inv.wear[slot]
 
@@ -35825,17 +35841,50 @@ func _drink_water(peer: int, slot: int = -1, inv = null) -> void:
 			inv.wear[slot] += mini(int(thirst.get("fill_ml", 500)), room)
 			_send_changes(peer, inv, before_fill)
 			_dirty = true
+			_say_filled(peer, inv, slot)
 			return
+
+		held_full = _container_cap(inv.numbers[slot]) > 0
+
+		if held_full:
+			_say_already_full(peer, inv, slot, now)
 
 	var cap: float = float(thirst.get("cap_ml", 2400))
 
 	if float(v["wet"]) >= cap - 1.0:
-		_say(peer, "You have had enough water.")
+		if not held_full:
+			_say(peer, "You have had enough water.")
+
 		return
 
 	_last_drink[peer] = now
 	v["wet"] = minf(float(v["wet"]) + float(thirst.get("drink_ml", 300)), cap)
 	_sync_vitals(peer, true)
+
+
+# After a fill (Dave 16 Dec 2026: "a sound or something saying you filled your water skin. or its already full"): the level, or that it is full.
+# The client plays the fill sound when the slot's water rises (inventory_view.gd _fill_cue).
+func _say_filled(peer: int, inv, slot: int) -> void:
+	var cap: int = _container_cap(inv.numbers[slot])
+	var what: String = table.sentence_name(inv.numbers[slot])
+
+	if inv.wear[slot] >= cap:
+		_say(peer, "You filled your %s (%.1f L)." % [what, float(cap) / 1000.0])
+	else:
+		_say(peer, "You fill your %s: %.1f of %.1f L." % [what, float(inv.wear[slot]) / 1000.0, float(cap) / 1000.0])
+
+
+const FULL_SAY_GAP_MS := 3000   # "already full" is said at most once in this time (E pressed again and again at the water)
+var _full_said: Dictionary = {}   # peer -> msec "already full" was last said
+
+
+# E at water with a full container in hand: it is said; the drink from the water then goes on as before.
+func _say_already_full(peer: int, inv, slot: int, now: int) -> void:
+	if now - int(_full_said.get(peer, -100000)) < FULL_SAY_GAP_MS:
+		return
+
+	_full_said[peer] = now
+	_say(peer, "Your %s is already full." % table.sentence_name(inv.numbers[slot]))
 
 
 # With thirst.sources on and the scene's water_source set (docs/design/drinking_water_design.md): salt water is refused, a dry bed is refused,

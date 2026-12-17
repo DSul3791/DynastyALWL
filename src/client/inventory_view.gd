@@ -133,6 +133,7 @@ var _prompt: Label
 var _site_list: RichTextLabel   # under the prompt on a blueprint site: the materials it still needs, green when you have them to hand and red when not (Dave 5 Nov 2026)
 var cover_index                        # the client's Cover.Index: lean-to roofs are added to it
 var tool_event: Callable               # ("broke" | "repaired") when a tool in the pack wears out or is mended (sounds)
+var fill_event: Callable               # () when E at water put water into a container in the pack (the fill sound)
 var _block_next_msec: int = 0
 var chest_event: Callable              # ("open" | "close" | "put" | "take", position) for the chest sounds
 var chest_mode: bool = false           # the panel on screen is a chest, not the pack and recipes
@@ -1036,7 +1037,7 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 		for id in _world:
 			var entry: Dictionary = _world[id]
 
-			if not (entry.get("log", false) or entry.get("log_pile", false)) or _falling.has(id):
+			if not entry.get("log", false) or _falling.has(id):   # a log pile is a solid body of its own (_dress_log_pile): the walker stands on it and walks on it
 				continue
 
 			var spot: Vector3 = item_spot(id, feet)
@@ -1055,17 +1056,6 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 
 		var node: Node3D = entry["node"]
 		var r: float = LyingLogs.LOG_R * float(entry.get("girth", 1.0))
-
-		if entry.get("log_pile", false):   # a log pile does not move: its bottom row stops the walker, who can climb onto it
-			var along: Vector3 = (node.basis * Vector3.RIGHT).normalized()
-
-			for i in LogPile.ground_slots(int(entry["count"])):
-				var pile_touch: Dictionary = LyingLogs.walker_touch(feet + out, p_r, p_h, node.position + node.basis * LogPile.slot(i, r), along, LyingLogs.LOG_HALF_M, r)
-
-				if not pile_touch.is_empty():
-					out += pile_touch["out"]
-
-			continue
 
 		var touch: Dictionary = LyingLogs.walker_touch(feet + out, p_r, p_h, node.position, (node.quaternion * Vector3.RIGHT).normalized(), LyingLogs.LOG_HALF_M, r)
 
@@ -2770,12 +2760,20 @@ func _on_slots(bytes: PackedByteArray) -> void:
 			inventory.wear[slot] = bytes.decode_u16(at + 7)
 			inventory.inst[slot] = insts.get(slot, {}) if inventory.numbers[slot] != 0 else {}
 			_tool_cue(slot, was_number, was_wear, was_broken, was_most)
+			_fill_cue(slot, was_number, was_wear)
 
 			if inventory.numbers[slot] != 0 and inventory.numbers[slot] != was_number:
 				BasicLook.warm_item(table.id_of(inventory.numbers[slot]))   # its model is read ahead, one file at a time, before it is taken in hand (by need)
 
 	FrameProbe.stop("inventory: slots and their sounds", t)   # Lane A r4: one slot message took 134 ms with no chest open; named to find which step
 	_after_slots()
+
+
+# The fill sound (Dave 16 Dec 2026): a container's water rose soon after E at the water (drink()). A drink from it lowers the water: no sound here.
+func _fill_cue(slot: int, was_number: int, was_wear: int) -> void:
+	if fill_event.is_valid() and inventory.numbers[slot] == was_number and inventory.wear[slot] > was_wear and container_cap(slot) > 0 \
+			and _drink_msec > 0 and Time.get_ticks_msec() - _drink_msec < DRINK_WINDOW_MSEC:
+		fill_event.call()
 
 
 # The break and repair sounds of a slot that just changed.
@@ -4257,7 +4255,15 @@ func _snap_loose(id: int, tries: int = SNAP_TRIES) -> void:
 		_snap_log(id, entry, tries)
 		return
 
+	var own_solid: CollisionObject3D = (entry["node"] as Node).get_node_or_null("PileSolid") as CollisionObject3D if entry.get("log_pile", false) else null
+
+	if own_solid != null:
+		own_solid.collision_layer = 0   # a log pile's probe must not find its own logs (_dress_log_pile) and lift the pile onto them
+
 	var ground: float = float(_ground_below.call(at - Vector3(0.0, 1.5, 0.0)))      # the probe starts 2 m above its point: 0.5 m above the item, so a tunnel roof is not hit
+
+	if own_solid != null:
+		own_solid.collision_layer = 1
 
 	if is_nan(ground) or ground > at.y + SNAP_UP_M or ground < at.y - SNAP_DOWN_M:
 		_unsnapped[id] = tries - 1 if tries > 1 else 0
@@ -4371,7 +4377,7 @@ func _dress_log_pile(entry: Dictionary) -> void:
 	box.rotation = Vector3(0.0, float(entry.get("pile_yaw", 0.0)), 0.0)
 
 	for child in box.get_children():
-		if str(child.name).begins_with("PileLog"):
+		if str(child.name).begins_with("PileLog") or child.name == &"PileSolid":
 			box.remove_child(child)
 			child.queue_free()
 
@@ -4383,6 +4389,25 @@ func _dress_log_pile(entry: Dictionary) -> void:
 		piece.rotation = Vector3(float((i * 3) % 7) * 0.9, PI if i % 2 == 1 else 0.0, 0.0)   # turned about its own length, every other one end for end
 		piece.scale = Vector3(1.0, girth, girth)
 		box.add_child(piece)
+
+	# Solid (Dave 15 Dec 2026: "I should be able to jump up ontop of this pile and stand on it or walk on it"): one cylinder per log in its
+	# LogPile slot, so the walker's own body (move_and_slide) stands, walks and jumps on the logs and stops at the pile's side. "placed_structure":
+	# not ground for the ground-only rays (mine shafts, cave sounds). _snap_loose turns it off while it looks for the ground under the pile.
+	var solid: StaticBody3D = StaticBody3D.new()
+	solid.name = "PileSolid"
+	solid.set_meta("placed_structure", true)
+	var log_shape: CylinderShape3D = CylinderShape3D.new()
+	log_shape.radius = r
+	log_shape.height = LyingLogs.LOG_HALF_M * 2.0
+
+	for i in range(count):
+		var cs: CollisionShape3D = CollisionShape3D.new()
+		cs.shape = log_shape
+		cs.position = LogPile.slot(i, r)
+		cs.rotation = Vector3(0.0, 0.0, PI * 0.5)   # the cylinder's axis (y) laid along the logs (x)
+		solid.add_child(cs)
+
+	box.add_child(solid)
 
 
 # The world id of the placed structure nearest `point` within `reach` metres, or 0 (the hammer's Repair mode aims with it).

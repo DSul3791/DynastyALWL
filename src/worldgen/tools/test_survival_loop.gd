@@ -184,6 +184,20 @@ func _init() -> void:
 	drink(slot_of("waterskin"))
 	var held: int = items.inventory_of(1).wear[slot_of("waterskin")]
 	check(held > 0, "a waterskin in hand is filled instead (%d ml)" % held)
+	check(notes.any(func(t): return str(t).begins_with("You fill your waterskin:")), "the fill is told with its level (%s)" % str(notes))
+	var skin_cap: int = items._container_cap(items.inventory_of(1).numbers[slot_of("waterskin")])
+	notes.clear()
+
+	for k in 10:   # 500 ml a press (thirst.fill_ml): a 1.5 L skin is full in two more
+		if items.inventory_of(1).wear[slot_of("waterskin")] < skin_cap:
+			drink(slot_of("waterskin"))
+
+	check(notes.any(func(t): return str(t).begins_with("You filled your waterskin")), "a full waterskin is told filled (%s)" % str(notes))
+	notes.clear()
+	items._full_said.clear()
+	drink(slot_of("waterskin"))
+	check(notes.has("Your waterskin is already full."), "E at the water with a full waterskin: already full (%s)" % str(notes))
+	held = items.inventory_of(1).wear[slot_of("waterskin")]
 	restart("waterskin filled")
 	water[0] = false
 	var wet0: float = float(v()["wet"])
