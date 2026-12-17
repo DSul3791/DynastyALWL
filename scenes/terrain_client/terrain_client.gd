@@ -1971,6 +1971,8 @@ func _welcome_body(info: Dictionary) -> void:
 	net.trap_marks_received.connect(map_knowledge.set_traps)   # the snares this character has set, marked on the Map (protocol 150)
 	net.animal_tags_received.connect(func(rows: Array) -> void: tame_tags.set_tags(rows))   # bait taming (protocol 176)
 	net.map_pins_received.connect(map_knowledge.set_pins)   # this character's own map marks (protocol 173, tester idea QA #36)
+	net.map_pages_received.connect(map_knowledge.set_pages)   # the Bark maps read into the map book (protocol 191)
+	net.map_page_block_received.connect(map_knowledge.receive_page)
 	net.blood_received.connect(animal_view.on_blood)
 	var burrow_view: Node3D = BurrowViewScript.new()      # rabbit burrow mounds (MikeW #236 sends the spots, Kathleen draws them)
 	burrow_view.name = "Burrows"

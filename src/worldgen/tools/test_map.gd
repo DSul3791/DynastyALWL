@@ -14,6 +14,7 @@ const ItemTableScript := preload("res://src/shared/item_table.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const TrailCodec := preload("res://src/shared/trail_codec.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
+const InventoryScript := preload("res://src/shared/inventory.gd")
 
 var failures: int = 0
 var observed: Array = []      # every (x, z) the server looked at
@@ -496,6 +497,7 @@ func _init() -> void:
 	trails_checks()
 	landmark_checks()
 	pin_checks()
+	bark_checks()
 	print("map: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -858,7 +860,7 @@ func pin_checks() -> void:
 	check(m.pin_act(81, Net.PIN_RENAME, id, 0.0, 0.0, "x".repeat(200)) and str(m.pins_of(81)[0][3]).length() == int(m.cfg["pin_name_max"]), "a long name is cut to the limit")
 	check(not m.pin_act(81, Net.PIN_RENAME, id, 0.0, 0.0, "   ") and not m.pin_act(81, Net.PIN_RENAME, 999, 0.0, 0.0, "a"), "a blank name or an unknown mark is refused")
 	check(not m.pin_act(82, Net.PIN_RENAME, id, 0.0, 0.0, "theirs") and not m.pin_act(82, Net.PIN_REMOVE, id, 0.0, 0.0, "") and m.pins_of(82).is_empty(), "another character can neither see nor change them")
-	check(not m.pin_act(81, 3, id, 0.0, 0.0, "") and not m.pin_act(81, 99, id, 0.0, 0.0, ""), "an unknown kind is refused: no picking a mark to point to (R-MAP-NO-GPS)")
+	check(not m.pin_act(81, 7, id, 0.0, 0.0, "") and not m.pin_act(81, 99, id, 0.0, 0.0, ""), "an unknown kind is refused: no picking a mark to point to (R-MAP-NO-GPS)")
 	m.save()
 	m.forget_peer(81)
 	var again = make(dir)
@@ -906,3 +908,104 @@ func pin_checks() -> void:
 
 	# No GPS (Dave 5 Dec 2026, R-MAP-NO-GPS): nothing outside the Map page draws the marks (the gone file's path is built from parts: merge_check reads a whole path as a use).
 	check(not FileAccess.file_exists("res://src/client/" + "map_" + "pointer.gd") and not FileAccess.get_file_as_string("res://scenes/terrain_client/terrain_client.gd").contains("map_pointer"), "no HUD pointer to a mark")
+
+
+# Bark maps (Dave 15 and 17 Dec 2026, R-MAP-BARK-SHARE, protocol 191): a fixed square of your map drawn on one Bark, read into another
+# character's map book as its own page, sent to that character only, merged or taken out; the book is saved.
+func bark_checks() -> void:
+	var dir: String = "user://test_map_bark"
+	DirAccess.make_dir_recursive_absolute(dir.path_join("maps"))
+
+	for file in DirAccess.get_files_at(dir.path_join("maps")):
+		DirAccess.remove_absolute(dir.path_join("maps").path_join(file))
+
+	keys[91] = "bark-key-91"
+	keys[92] = "bark-key-92"
+	var bark: Dictionary = {91: 1}   # Bark in each pack
+	var given: Array = []            # [peer, inst] Bark maps handed out
+	var said: Array = []
+	var m = make(dir)
+	m.take_bark = func(peer: int) -> bool:
+		if int(bark.get(peer, 0)) <= 0:
+			return false
+		bark[peer] = int(bark[peer]) - 1
+		return true
+	m.give_bark_map = func(peer: int, made: Dictionary) -> void: given.append([peer, made])
+	m.bark_map_inst = func(peer: int, slot: int) -> Dictionary:
+		for row in given:
+			if slot == 0 and int(row[0]) == peer:
+				return row[1]
+		return {}
+	m.name_of = func(peer: int) -> String: return "Drawer" if peer == 91 else "Reader"
+	m.tell = func(peer: int, text: String) -> void: said.append([peer, text])
+	check(int(m.cfg.get("bark_map_m", 0)) > 0 and int(m.cfg.get("pages_max", 0)) > 0, "data/map.json has the Bark map numbers")
+
+	m._peer_key[91] = keys[91]
+	m.survey(91, Vector3(100.0, 0.0, 100.0))       # near the window
+	m.survey(91, Vector3(3000.0, 0.0, 3000.0))     # far outside it
+	m.pin_act(91, Net.PIN_ADD, -1, 100.0, 100.0, "Camp")
+	m.pin_act(91, Net.PIN_ADD, -1, 3000.0, 3000.0, "Far")
+	check(not m.pin_act(91, Net.MAP_DRAW, 0, -9000.0, -9000.0, "") and int(bark[91]) == 1, "a window over unmapped ground draws nothing and keeps the Bark")
+	bark[92] = 0
+	m._peer_key[92] = keys[92]
+	m.survey(92, Vector3(-100.0, 0.0, -100.0))
+	check(not m.pin_act(92, Net.MAP_DRAW, 0, -100.0, -100.0, ""), "no Bark, no Bark map")
+	check(m.pin_act(91, Net.MAP_DRAW, 0, 100.0, 100.0, "") and int(bark[91]) == 0 and given.size() == 1, "one Bark becomes one Bark map")
+	var inst: Dictionary = given[0][1]
+	check(str(inst.get("map", "")).length() == 16 and str(inst.get("by", "")) == "Drawer", "the Bark map names its drawn copy and who drew it (%s)" % str(inst))
+	check(InventoryScript.clean_inst(inst).get("map", "") == inst["map"] and InventoryScript.clean_inst({"map": "zz"}).is_empty(), "the instance survives the inventory's clean and a bad id does not")
+	var copy: Dictionary = m.blocks_of(MapScript.DRAWN + str(inst["map"]))
+	var half: float = float(m.cfg["bark_map_m"]) * 0.5
+	var inside: bool = true
+	var cells: int = 0
+
+	for block in copy:
+		for idx in copy[block]:
+			var at: Vector2 = cell_centre(block, int(idx), m.cfg)
+			cells += 1
+			inside = inside and absf(at.x - 100.0) <= half and absf(at.y - 100.0) <= half
+
+	check(cells > 0 and inside, "only the square is drawn (%d cells)" % cells)
+
+	# A second character reads it: its own page, sent to it only.
+	given.append([92, inst])
+	check(m.pin_act(92, Net.MAP_READ, 0, 0.0, 0.0, "") and m.pages_of(92).size() == 1 and str(m.pages_of(92)[0][1]) == "Drawer", "reading a Bark map adds a page")
+	check((m.pages_of(92)[0][2] as Array).size() == 1 and str(m.pages_of(92)[0][2][0][3]) == "Camp", "the page carries the drawer's marks inside the square only")
+	check(not m.pin_act(92, Net.MAP_READ, 0, 0.0, 0.0, "") and m.pages_of(92).size() == 1, "the same map twice is one page")
+	check(not m.pin_act(92, Net.MAP_READ, 5, 0.0, 0.0, ""), "a slot with no Bark map reads nothing")
+	var sent: int = 0
+
+	for _i in range(50):
+		sent += m.page_updates_for(92).size()
+
+	check(sent == copy.size() and m.page_updates_for(91).is_empty(), "the page's blocks go once, to the reader only (%d of %d)" % [sent, copy.size()])
+	var own_before: int = m.blocks_of(keys[92]).size()
+	m.save()
+
+	# The book is saved with the character's map.
+	var again = make(dir)
+	again.tell = m.tell
+	check(again.pages_of(92).size() == 1 and again.pages_sig(92) >= 0, "the map book loads after a restart")
+	check(again.pin_act(92, Net.MAP_MERGE, 1, 0.0, 0.0, "") and again.pages_of(92).is_empty(), "merging takes the page out of the book")
+	var own: Dictionary = again.blocks_of(keys[92])
+	var known: int = 0
+
+	for block in copy:
+		for idx in copy[block]:
+			if own.get(block, {}).has(idx):
+				known += 1
+
+	check(own.size() >= own_before and known == cells, "the merged cells are in the reader's own map (%d of %d)" % [known, cells])
+	check(again.pins_of(92).any(func(pin: Array) -> bool: return str(pin[3]) == "Camp"), "the drawer's marks come with the merge")
+	check(not again.pin_act(92, Net.MAP_DROP, 1, 0.0, 0.0, ""), "no page, nothing to take out")
+
+	# The client: pages kept by id, blocks to the right page, a page gone is dropped.
+	var k = KnowledgeScript.new()
+	k.set_pages([["aaaaaaaaaaaaaaaa", "Drawer", [[1, 5.0, 5.0, "Camp"]]], "junk"])
+	var page = k.page_of("aaaaaaaaaaaaaaaa")
+	check(k.pages.size() == 1 and page != null and page.pins.size() == 1, "the client keeps a page and its marks")
+	k.receive_page("aaaaaaaaaaaaaaaa", 0, 0, Codec.encode({0: [10, 1.0, 0, 0]}), [], PackedInt32Array())
+	k.receive_page("bbbbbbbbbbbbbbbb", 0, 0, Codec.encode({0: [10, 1.0, 0, 0]}), [], PackedInt32Array())
+	check(not page.is_empty() and k.is_empty(), "a page block goes to its page, never to your own map")
+	k.set_pages([])
+	check(k.pages.is_empty(), "a page taken out goes from the client")

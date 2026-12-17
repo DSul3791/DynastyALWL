@@ -704,6 +704,8 @@ func _init() -> void:
 		want_item.call(String(row[0]), "fishing.json trap.shellfish")
 		obtainable[String(row[0])] = true
 
+	obtainable["bark_map"] = true   # drawn from one Bark on the Map page (server_map.gd draw, R-MAP-BARK-SHARE)
+
 	# Fish schools (fish_schools.json species_by_kind): river, lake, pond and sea fish that exist as items are caught from a school (Sal, 2026-10-31).
 	var schools: Dictionary = _read("fish_schools.json")
 

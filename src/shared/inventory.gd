@@ -591,6 +591,12 @@ static func clean_inst(raw: Variant, in_bag: bool = false) -> Dictionary:
 	if _whole(raw, "out", 0) == 1:
 		out["out"] = 1   # a torch that went out (flame_rules.gd is_out; Dave 16 Nov 2026: it stays the same torch)
 
+	var drawn: Variant = raw.get("map", "")
+
+	if typeof(drawn) == TYPE_STRING and (drawn as String).length() == 16 and (drawn as String).is_valid_hex_number():
+		out["map"] = drawn   # a Bark map: the id of the drawn copy it carries (server_map.gd draw, R-MAP-BARK-SHARE)
+		out["by"] = str(raw.get("by", "")).left(32) if typeof(raw.get("by", "")) == TYPE_STRING else ""
+
 	var magic: Variant = raw.get("magic", [])
 
 	if typeof(magic) == TYPE_ARRAY and (magic as Array).size() == 2:
