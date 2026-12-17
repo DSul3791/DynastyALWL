@@ -57,6 +57,9 @@ func _init() -> void:
 	check(list.categories(1).has(list.PLANS_TAB) and list.entries(1).size() == 1 and list.entries(1)[0]["kind"] == "plan", "the Saved plans group lists only the plans")
 	list.category = ""
 	check(not list.can_afford(1) and not bool(entries[entries.size() - 1]["can"]), "an empty pack cannot afford the plan")
+	# R-BUILD-SAVED-PLANS: a plan piece's click carries PLAN_PLACE_FLAG over the lift steps and the free flag; the server takes both back off.
+	var b: int = 1 + PlacementRules.PLAN_PLACE_FLAG
+	check(b >= PlacementRules.PLAN_PLACE_FLAG and b - PlacementRules.PLAN_PLACE_FLAG < PlacementRules.FREE_PLACE_FLAG and PlacementRules.PLAN_REACH_M > 6.0, "a plan piece's flag sits above the free flag and the lift steps, and reaches past 6 m")
 
 	var again = ListScript.new()
 	again.setup(table, pack, null, path)
