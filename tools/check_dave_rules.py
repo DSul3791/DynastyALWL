@@ -518,7 +518,9 @@ def blueprint_order():
     src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     rows = src[src.find("func _foundation_rows"):src.find("func _ground_under")]
     repair = src[src.find("func _repair_struct"):src.find("func _repair_struct") + 2000]
-    check("R-BUILD-BLUEPRINT-ORDER", '"site"' not in rows and "_site_waits_on_base(it)" in repair, "sites snap to sites (_foundation_rows keeps them) and the hammer waits on the base")
+    ghost = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
+    ghost = ghost[ghost.find("func _update_blueprint"):ghost.find("func _update_blueprint") + 6000]
+    check("R-BUILD-BLUEPRINT-ORDER", '"site"' not in rows and "_site_waits_on_base(it)" in repair and "_inv.site_on_ray(" in ghost, "sites snap to sites (_foundation_rows keeps them), the ghost's aim meets a blueprint, and the hammer waits on the base")
 
 
 def stair_top():

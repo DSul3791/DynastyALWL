@@ -9,6 +9,7 @@ extends SceneTree
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const ViewScript := preload("res://src/client/inventory_view.gd")
 const Interact := preload("res://src/shared/interact_rules.gd")
+const Rules := preload("res://src/shared/placement_rules.gd")
 
 var failures: int = 0
 
@@ -145,5 +146,26 @@ func _initialize() -> void:   # not _init: the drawn ghost below needs the scene
 	check(body.find("site_on_ray") > 0 and body.find("site_on_ray") < body.find("structure_id_near"), "_repair_here asks site_on_ray before structure_id_near")
 
 	view.free()
+	_ghost_on_site_checks()
 	print("%d failures" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+# The placing ghost aims at blueprints too (Dave 17 Dec 2026, R-BUILD-BLUEPRINT-ORDER: "they only snap or connect to finished pieces"): aimed at a
+# blueprint wall's top, the meet point (pick_site_meet, as held_item._update_blueprint uses it) puts a ceiling on the wall top; the ground behind,
+# where the physics ray went before, puts it on the foundation floor.
+func _ghost_on_site_checks() -> void:
+
+	var cfg: Dictionary = Rules.load_config()
+	var slab: int = int(cfg["structures"]["foundation_section"]["state"])
+	var wall: int = int(cfg["structures"]["wall_section"]["state"])
+	var rows: Array = [{"pos": Vector3(100.0, 0.0, 100.0), "state": slab, "yaw": 0.0}, {"pos": Vector3(101.0, 0.3, 98.0), "state": wall, "yaw": 0.0}]
+	var shapes: Array = [[2, [[Transform3D(Basis(), Vector3(101.0, 0.3, 98.0)), AABB(Vector3(-1.0, 0.0, -0.125), Vector3(2.0, 4.0, 0.25)).grow(0.05)]]]]
+	var eye: Vector3 = Vector3(101.0, 5.5, 101.0)
+	var dir: Vector3 = (Vector3(101.0, 4.3, 98.0) - eye).normalized()
+	var met: Array = ViewScript.pick_site_meet(shapes, eye, dir, 5.0, INF)
+	check(int(met[0]) == 2, "the aim meets the blueprint wall (%s)" % str(met))
+	var on_top: Array = Rules.snap(cfg, "floor_section_kit", eye + dir * float(met[1]), 0, rows)
+	check(bool(on_top[2]) and absf((on_top[0] as Vector3).y - 4.3) < 0.01, "a ceiling aimed at a blueprint wall's top goes on the wall top (%s)" % str(on_top))
+	var on_ground: Array = Rules.snap(cfg, "floor_section_kit", Vector3(101.0, 0.0, 99.0), 0, rows)
+	check(absf((on_ground[0] as Vector3).y - 4.3) > 1.0, "aimed at the ground behind it, as before the fix, it does not (%s)" % str(on_ground))
