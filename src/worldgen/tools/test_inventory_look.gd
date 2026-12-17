@@ -123,6 +123,7 @@ func _check_step_c() -> void:
 	check(list.missing_text(view.recipes.recipe(9)) == "needs twine 2 / 5 and 1 more", "and how many more are short")
 	check(InventoryLook.bulk_text(2, 12, 3) == "12 stacks into 3 chests" and InventoryLook.bulk_text(1, 1, 1) == "Stored 1 stack", "the bulk toast's words")
 	check(InventoryLook.bulk_text(0, 0, 1) == "Nothing to take", "an empty take says so")
+	check(InventoryLook.bulk_text(4, 3, 1) == "Dropped 3 stacks" and InventoryLook.bulk_text(4, 0, 1) == "Nothing to drop", "Drop all's toast")
 	var row: StyleBoxFlat = InventoryLook.recipe_row_style(true, false, 1.0)
 	var dim: StyleBoxFlat = InventoryLook.recipe_row_style(false, false, 1.0)
 	check(row.border_width_left == 4 and row.border_color == DynastyTheme.GOLD and dim.border_width_left == 1, "a makeable row has the gold bar on its left, the others none")

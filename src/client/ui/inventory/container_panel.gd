@@ -31,6 +31,7 @@ var _tools: HBoxContainer      # Sort both and Stack into my chests under the we
 var compact: bool = false      # shown under a crafting station's recipe list (set_compact), not in place of it
 var _autoload: Button         # Autoload: a list of what lies on the ground round the container; a pick loads it (protocol 139)
 var _autoload_keep: CheckBox   # beside it: keep loading the picked item every 10 minutes
+var _drop_all: Button          # Drop all: everything in the container onto the ground behind the player (ACT_BULK kind 4)
 var _choosing: bool = false     # the Autoload list is open: a refresh leaves the tick the player just set
 
 
@@ -105,6 +106,16 @@ func build() -> void:
 		elif on and view.chest_autoload == 0:
 			open_autoload())   # ticked with nothing chosen: pick the item it keeps loading
 	bar.add_child(_autoload_keep)
+	_drop_all = Button.new()   # Dave 15 and 17 Dec 2026: on every container with an Autoload button
+	_drop_all.text = "Drop all"
+	_drop_all.tooltip_text = "Drop everything in the container on the ground behind you"
+	_drop_all.flat = true
+	_drop_all.add_theme_font_override("font", ArtKit.font("garamond_semibold"))
+	_drop_all.add_theme_font_size_override("font_size", view._px(18))
+	_drop_all.add_theme_color_override("font_color", ArtKit.CREAM)
+	_drop_all.add_theme_color_override("font_hover_color", ArtKit.HEADING)
+	_drop_all.pressed.connect(view.drop_all)
+	bar.add_child(_drop_all)
 	_code_lock = Button.new()
 	_code_lock.text = "Lock"
 	_code_lock.tooltip_text = "Set, change or remove a four-digit code, and choose who else may open it"
@@ -393,6 +404,9 @@ func _refresh_look(capacity: int, fire: bool) -> void:
 
 	if is_instance_valid(_lock):
 		_lock.visible = view.chest_keep_out and not fire
+
+	if is_instance_valid(_drop_all):
+		_drop_all.visible = autoload_shown() and not fire   # a fire keeps what burns in it
 
 	if is_instance_valid(_autoload):
 		var shown: bool = autoload_shown()

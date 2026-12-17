@@ -6041,6 +6041,32 @@ func bulk(kind: int) -> void:
 	net.inventory_action.rpc_id(1, Net.ACT_BULK, kind, sort_index if kind == 3 else 0, 0, Vector3.ZERO)
 
 
+const DROP_ALL_BEHIND_M := 1.5   # Drop all lands this far behind the player (away from where the camera looks)
+
+# Drop all (ACT_BULK kind 4): the server drops every stack of the open container at a spot behind the player. Auto pickup leaves those items
+# alone for its usual 15 s, as after a pack drop.
+func drop_all() -> void:
+	if net == null or not chest_mode or chest_id < 0 or _player_position.is_null():
+		return
+
+	var here: Vector3 = _player_position.call()
+	var camera: Camera3D = _root.get_viewport().get_camera_3d() if _root != null and _root.is_inside_tree() else null
+	var ahead: Vector3 = -camera.global_transform.basis.z if camera != null else Vector3.ZERO
+	ahead.y = 0.0
+	var at: Vector3 = here - ahead.normalized() * DROP_ALL_BEHIND_M if ahead.length() > 0.01 else here
+	var ground: float = _ground_below.call(at)
+	at.y = ground if not is_nan(ground) else here.y - 1.0
+	var now_msec: int = Time.get_ticks_msec()
+	var box = chest_inv
+
+	if box != null and auto_pickup != null:
+		for slot in box.slot_count:
+			if box.numbers[slot] != 0:
+				auto_pickup.note_drop(box.numbers[slot], at, now_msec)
+
+	net.inventory_action.rpc_id(1, Net.ACT_BULK, 4, 0, 0, at)
+
+
 # Marks a pack slot as a favourite (or not): bulk buttons and Sort leave it where it is. The server answers with favourites.
 func set_favourite(slot: int, on: bool) -> void:
 	if net != null and inventory != null and slot >= 0 and slot < inventory.slot_count and inventory.numbers[slot] != 0:
