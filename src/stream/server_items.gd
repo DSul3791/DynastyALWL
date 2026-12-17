@@ -26000,8 +26000,11 @@ func _room_smoke_tick(peer: int, v: Dictionary, spent: float) -> void:
 
 	var due: float = float(_smoke_hit_s.get(peer, 0.0)) + spent
 
-	while due >= RoomSmoke.HARM_EVERY_S:
-		due -= RoomSmoke.HARM_EVERY_S
+	if due >= RoomSmoke.HARM_EVERY_S:
+		due = 0.0   # one hit a call at most: a long step (the night skip's 60 s) is not twenty hits at once
+
+		if _asleep.has(peer):
+			_wake(peer, "The smoke woke you. You are coughing.")   # a sleeper wakes at the first hit, not at 1 health
 
 		if float(v["health"]) > 1.0:
 			v["health"] = maxf(float(v["health"]) - RoomSmoke.HARM_HP, 1.0)

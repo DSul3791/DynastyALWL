@@ -36,6 +36,17 @@ func _room(open_at: int = -1, drop: int = -1) -> Array:
 	return rows
 
 
+# Wall rows turned by `turn` (yaw_deg) about the origin, as Godot turns a piece: its spot by the basis, its yaw by the angle.
+func _turned(rows: Array, turn: Basis, yaw_deg: float) -> Array:
+	var out: Array = []
+
+	for row in rows:
+		var at: Vector3 = turn * Vector3(float(row[0]), 0.0, float(row[1]))
+		out.append([at.x, at.z, float(row[2]) + yaw_deg, row[3], row[4], row[5], row[6]])
+
+	return out
+
+
 func _init() -> void:
 	var fire: Vector3 = Vector3(0.3, 0.0, 0.2)
 	var roofed: Callable = func(p: Vector3) -> bool: return absf(p.x) < 2.1 and absf(p.z) < 2.1
@@ -47,9 +58,20 @@ func _init() -> void:
 	check(RoomSmoke.vent(fire, _room(), holed) == "roof", "a gap in the roof lets the smoke out")
 
 	var high: Array = _room()
-	high[2] = RoomSmoke.wall_row(Vector3(2.0, 0.0, -1.0), 90.0, 2.0, 2.0, false)
+	high[4] = RoomSmoke.wall_row(Vector3(2.0, 0.0, -1.0), 90.0, 2.0, 2.0, false)
 	high.append(RoomSmoke.wall_row(Vector3(2.0, 2.0, -1.0), 90.0, 2.0, 2.0, true))
 	check(RoomSmoke.vent(fire, high, roofed) == "window", "a Window 2x2 stacked on a Wall 2x2 lets the smoke out")
+
+	# The same room turned 30 degrees about the origin (a yaw sign fault shows only off the quarter turns; cover.gd had one, 16 Dec 2026).
+	var turn: Basis = Basis(Vector3.UP, deg_to_rad(30.0))
+	var turned_fire: Vector3 = turn * fire
+	var turned_roof: Callable = func(p: Vector3) -> bool: return roofed.call(turn.inverse() * p)
+	var turned_hole: Callable = func(p: Vector3) -> bool: return holed.call(turn.inverse() * p)
+	check(RoomSmoke.vent(turned_fire, _turned(_room(), turn, 30.0), turned_roof) == "", "a turned closed room is closed")
+	check(RoomSmoke.vent(turned_fire, _turned(_room(3), turn, 30.0), turned_roof) == "window", "a turned room's window lets the smoke out")
+	check(RoomSmoke.vent(turned_fire, _turned(_room(-1, 5), turn, 30.0), turned_roof) == "side", "a turned room's wall gap lets the smoke out")
+	check(RoomSmoke.vent(turned_fire, _turned(_room(), turn, 30.0), turned_hole) == "roof", "a turned room's roof gap lets the smoke out")
+	check(not RoomSmoke.inside(turned_fire, turn * Vector3(3.0, 0.0, 0.0), _turned(_room(), turn, 30.0)), "a spot past a turned room's wall is not inside")
 
 	var upstairs: Array = _room()
 	upstairs[0] = RoomSmoke.wall_row(Vector3(-1.0, 4.0, -2.0), 0.0, 2.0, 4.0, false)

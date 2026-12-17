@@ -2008,20 +2008,42 @@ func admin_give_test_set() -> void:
 
 # Smoke filling a closed room (QA #172; the server's rules in src/shared/room_smoke.gd): a fire row's extra "room" is its room's smoke, 1..4.
 var _smoky_fires: Dictionary = {}   # world id -> room smoke 1..4, for the fires whose room holds smoke
-const ROOM_SMOKE_REACH_M := 10.0    # RoomSmoke.REACH_M
+var _smoky_walls: Dictionary = {}   # world id -> the wall rows round that fire (RoomSmoke.wall_row), taken when its smoke step changes
+const RoomSmoke := preload("res://src/shared/room_smoke.gd")
 
 
 func _note_room_smoke(id, extra: Dictionary) -> void:
 	var level: int = int(extra.get("room", 0))
 
 	if level > 0:
+		if int(_smoky_fires.get(id, 0)) != level and _world.has(id):
+			_smoky_walls[id] = _walls_near(_world[id]["pos"])   # walls rarely change; a new step looks again
 		_smoky_fires[id] = level
 	else:
 		_smoky_fires.erase(id)
+		_smoky_walls.erase(id)
 
 
-# The room smoke at the eye, 0 clear .. 1 full: the thickest smoky fire within reach in the same storey, with a built roof over the eye.
-# The server's wall trace decides the harm; this only draws the haze (an eye outside the walls is under no roof, so it shows none).
+# The drawn wall pieces near a spot, as the server's RoomSmoke rows (open does not matter for "inside").
+func _walls_near(at: Vector3) -> Array:
+	var rows: Array = []
+
+	for wid in _world:
+		var e: Dictionary = _world[wid]
+
+		if not e.has("yaw") or Vector2(e["pos"].x - at.x, e["pos"].z - at.z).length() > RoomSmoke.REACH_M + 1.5:
+			continue
+
+		var def: Dictionary = _structure_by_state(int(e.get("state", 0)))
+
+		if str(def.get("piece_kind", "")) == "wall":
+			rows.append(RoomSmoke.wall_row(e["pos"], float(e["yaw"]), float(def.get("footprint_x", 2.0)), float(def.get("height_m", PlacementRules.WALL_HEIGHT_M)), false))
+
+	return rows
+
+
+# The room smoke at the eye, 0 clear .. 1 full: the thickest smoky fire whose room the eye is in (RoomSmoke.inside: no wall between, same
+# storey), with a built roof over the eye. The server's wall trace decides the harm; this only draws the haze.
 func room_smoke_at(eye: Vector3) -> float:
 	if _smoky_fires.is_empty() or cover_index == null or not cover_index.roofed(eye):
 		return 0.0
@@ -2031,12 +2053,11 @@ func room_smoke_at(eye: Vector3) -> float:
 	for id in _smoky_fires.keys():
 		if not _world.has(id):
 			_smoky_fires.erase(id)
+			_smoky_walls.erase(id)
 			continue
 
-		var at: Vector3 = _world[id]["pos"]
-
-		if Vector2(eye.x - at.x, eye.z - at.z).length() <= ROOM_SMOKE_REACH_M and eye.y > at.y - 1.0 and eye.y < at.y + 4.0:
-			best = maxf(best, float(_smoky_fires[id]) / 4.0)
+		if RoomSmoke.inside(_world[id]["pos"], eye, _smoky_walls.get(id, [])):
+			best = maxf(best, float(_smoky_fires[id]) / float(RoomSmoke.SHOWN_STEPS))
 
 	return best
 
@@ -5890,6 +5911,7 @@ func _forget(id: int) -> void:
 	entry["node"].queue_free()
 	_world.erase(id)
 	_smoky_fires.erase(id)
+	_smoky_walls.erase(id)
 	ladders.erase(id)
 
 
