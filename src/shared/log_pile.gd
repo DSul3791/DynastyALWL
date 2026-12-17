@@ -3,7 +3,7 @@ extends RefCounted
 # Log piles (Dave 4 Dec 2026, R-RES-LOG-PILES: "the same way when we drop stones they join in a pile it would be nice if logs did the same thing";
 # "they should line up with wherever the first log is"). A ground record of a log kind (server_items._rolls_item) holding two or more is a
 # pile: it lies still (no physics), its logs side by side along its rot_y, the first one where it lay. The server (footprint, collision box)
-# and the client (the look, walking into it) both place the logs with slot(), so they agree.
+# and the client (the look, its solid body) both place the logs with slot(), so they agree.
 # A dynamic log run (Dave 10 Dec 2026: "until the pile gets about 5 tiers high then I want logs to add only onto the right side climbing up the
 # side until they get to the same height at 5 and then adding another one on the right side at the ground and climbing up the side the same way";
 # "you can add logs all day"): the first PYRAMID logs lie ROW on the ground from the first log out to +z, then each row above one shorter,
@@ -42,22 +42,6 @@ static func grid(index: int) -> Vector2i:
 static func slot(index: int, r: float) -> Vector3:
 	var g: Vector2i = grid(index)
 	return Vector3(0.0, r + float(g.y) * r * NEST, (float(g.x) + float(g.y) * 0.5) * 2.0 * r)
-
-
-# The indices of the logs that lie on the ground (tier 0), for walkers.
-static func ground_slots(count: int) -> Array:
-	var out: Array = []
-
-	for i in range(mini(count, ROW)):
-		out.append(i)
-
-	var i: int = PYRAMID
-
-	while i < count:
-		out.append(i)
-		i += ROW
-
-	return out
 
 
 # How far the pile reaches across its logs from its first log: [-z, +z] edges (to the logs' outsides).

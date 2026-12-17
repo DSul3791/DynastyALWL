@@ -5323,7 +5323,7 @@ func _skidded(it: Dictionary) -> bool:
 # log or log pile of the same kind joins it (_join_aimed_log); nothing else counts (no slope, distance or size limit). Aimed at nothing it lies
 # loose and rolls. A stack dropped at once lies as one pile. Taking gives one
 # log at a time (_pickup, _chop_loose_log, _pull_nearby_logs take one off the count); the last one left is a loose log again, where it lay.
-# Rolling logs meet a pile as a box (_log_surround, measured to its nearest log); walkers stop at its bottom row (inventory_view walker_logs).
+# Rolling logs meet a pile as a box (_log_surround, measured to its nearest log); walkers stand and walk on it (a client solid body per log, inventory_view _dress_log_pile).
 # shortcut: only the same kind joins (a record has one item number); a mixed woodpile would need a list of kinds saved with it, if Dave asks.
 const LogPileScript := preload("res://src/shared/log_pile.gd")
 
