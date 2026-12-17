@@ -19273,8 +19273,12 @@ func _use_struct(peer: int, inv, id: int, choice: int = 0, held_slot: int = -1) 
 
 # Split firewood falls beside the chopping block and joins the heap lying there (drop_in_world merges it, PILE_CAP and the pile lifetime included);
 # six or more make a pile the client draws from the count (bug 3: before, this had its own merge capped at the 40 stack with the 20-minute loose lifetime).
+# The firewood lands at the block's firewood_at spot ([x, z] in the block's own frame), turned with the block: the placement ghost shows that spot
+# (Dave 17 Dec 2026: "show a fixed spot on the blueprint where they were going to place the firewood so I could rotate it").
 func _drop_firewood_beside(block: Dictionary, count: int) -> void:
-	drop_in_world(table.number_of("firewood"), count, block["pos"] + Vector3(0.9, 0.0, 0.0))
+	var at: Array = _structures.get(str(block["struct"]["kind"]), {}).get("firewood_at", [0.9, 0.0])
+	var spot: Vector2 = PlacementRules.world_of({"pos": block["pos"], "yaw": float(block["struct"].get("yaw", 0.0))}, Vector2(float(at[0]), float(at[1])))
+	drop_in_world(table.number_of("firewood"), count, Vector3(spot.x, float(block["pos"].y), spot.y))
 
 
 const BLOCK_SPLIT_BLOWS := 2   # axe blows that split a loose wooden block
