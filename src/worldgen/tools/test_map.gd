@@ -930,7 +930,7 @@ func bark_checks() -> void:
 			return false
 		bark[peer] = int(bark[peer]) - 1
 		return true
-	m.give_bark_map = func(peer: int, inst: Dictionary) -> void: given.append([peer, inst])
+	m.give_bark_map = func(peer: int, made: Dictionary) -> void: given.append([peer, made])
 	m.bark_map_inst = func(peer: int, slot: int) -> Dictionary:
 		for row in given:
 			if slot == 0 and int(row[0]) == peer:

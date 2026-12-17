@@ -153,7 +153,7 @@
 		"bark_map": {
 			"number": 1737,
 			"name": "Bark map",
-			"description": "A map drawn in charcoal on a piece of bark. Use it to add it to your Map (M) as its own page. Give it to a friend to share what you found.",
+			"description": "A map drawn on bark. Use it to add it to your map book as its own page.",
 			"kind": "material",
 			"stack": 1,
 			"unstackable": true,
