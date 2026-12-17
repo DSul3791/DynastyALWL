@@ -43,6 +43,7 @@
 		"bandage": 0.03,
 		"rotten_food": 0.15,
 		"bark": 0.15,
+		"bark_map": 0.15,
 		"bedding": 0.3,
 		"brinebells": 0.01,
 		"burrs": 0.01,

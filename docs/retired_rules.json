@@ -92,6 +92,7 @@
 		{"phrase": "b held with a sword", "replaced_by": "R-COMBAT-SWORD", "since": "2026-12-13"},
 		{"phrase": "right click with a sword sweeps", "replaced_by": "R-COMBAT-SWORD", "since": "2026-12-13"},
 		{"phrase": "you cannot build in water", "replaced_by": "R-BUILD-IN-WATER", "since": "2026-12-15"},
-		{"phrase": "it needs a tall foundation", "replaced_by": "R-BUILD-SAWMILL-BASE", "since": "2026-12-15"}
+		{"phrase": "it needs a tall foundation", "replaced_by": "R-BUILD-SAWMILL-BASE", "since": "2026-12-15"},
+		{"phrase": "share maps with clan members", "replaced_by": "R-MAP-BARK-SHARE", "since": "2026-12-17"}
 	]
 }

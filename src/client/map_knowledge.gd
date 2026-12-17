@@ -11,6 +11,7 @@ signal block_changed(block: Vector2i)
 signal traps_changed
 signal trails_changed
 signal pins_changed
+signal pages_changed
 
 const TRAP_KINDS := ["snare_trap", "bird_trap_set", "pit_trap_set", "net_trap_set"]   # the kinds the Map page has a mark for (data/animals/traps.json)
 
@@ -25,6 +26,8 @@ var paths: Dictionary = {}    # Vector2i block -> {cell index: 1 path, 2 road}
 var pins: Array = []          # [[id, Vector2 world x/z, name], ...]: the marks this character placed by hand (protocol 173, tester idea QA #36), on the map only
 var pins_max: int = 50        # data/map.json pins_max (the server holds the real limit)
 var pin_name_max: int = 24
+var pages: Array = []         # [[map id, who drew it, MapKnowledge], ...]: the Bark maps read into the map book, after this own map (protocol 191)
+var bark_map_m: float = 512.0 # data/map.json bark_map_m: the side of the square a Bark map holds
 var _steps: Dictionary = {}   # Vector2i trail block -> its surveyed steps (surveyed_trail_steps), dropped when its routes or a map block over it change
 
 
@@ -37,6 +40,7 @@ func _init() -> void:
 		trails_tracking = int(parsed.get("trails_tracking", trails_tracking))
 		pins_max = int(parsed.get("pins_max", pins_max))
 		pin_name_max = int(parsed.get("pin_name_max", pin_name_max))
+		bark_map_m = float(parsed.get("bark_map_m", bark_map_m))
 
 
 # net.map_block_received: a block replaces what was held for it, its landmarks and path cells with it.
@@ -93,6 +97,44 @@ func set_pins(rows: Array) -> void:
 
 	pins = kept
 	pins_changed.emit()
+
+
+# net.map_pages_received (protocol 191, R-MAP-BARK-SHARE): the map book's pages after this own map, [[map id, by, pins], ...]. A page already
+# held keeps its blocks; one no longer listed is dropped.
+func set_pages(rows: Array) -> void:
+	var kept: Array = []
+
+	for row in rows:
+		if typeof(row) != TYPE_ARRAY or row.size() < 3 or typeof(row[2]) != TYPE_ARRAY:
+			continue
+
+		var held = page_of(str(row[0]))
+
+		if held == null:
+			held = get_script().new()
+
+		held.set_pins(row[2])
+		kept.append([str(row[0]), str(row[1]).left(32), held])
+
+	pages = kept
+	pages_changed.emit()
+
+
+# The page knowledge of a Bark map by its id, or null.
+func page_of(map_id: String):
+	for page in pages:
+		if str(page[0]) == map_id:
+			return page[2]
+
+	return null
+
+
+# net.map_page_block_received: one block of a page; a block for a page not listed is dropped.
+func receive_page(map_id: String, block_x: int, block_z: int, bytes: PackedByteArray, block_marks: Array, block_paths: PackedInt32Array) -> void:
+	var held = page_of(map_id)
+
+	if held != null:
+		held.receive(block_x, block_z, bytes, block_marks, block_paths)
 
 
 # The mark with this id ([id, Vector2, name]), or [] when there is none.

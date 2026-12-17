@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1737,
+	"next_number": 1738,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -149,6 +149,17 @@
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 30
+		},
+		"bark_map": {
+			"number": 1737,
+			"name": "Bark map",
+			"description": "A map drawn in charcoal on a piece of bark. Use it to add it to your Map (M) as its own page. Give it to a friend to share what you found.",
+			"kind": "material",
+			"stack": 1,
+			"unstackable": true,
+			"look_alikes": [],
+			"value": 2,
+			"note": "Dave 15 Dec 2026 (R-MAP-BARK-SHARE): maps are shared only on bark, never by clan. Drawn from the Map page (server_map.gd draw); instance data map (the drawn copy's id) and by (who drew it). Value is Claude's pick."
 		},
 		"leaves": {
 			"number": 14,

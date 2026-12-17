@@ -3554,6 +3554,10 @@ func eat_slot(slot: int) -> bool:
 		net.inventory_action.rpc_id(1, Net.ACT_EAT, slot, 0, 0, Vector3.ZERO)
 		return true
 
+	if inventory.numbers[slot] != 0 and table.id_of(inventory.numbers[slot]) == "bark_map":
+		net.map_pin_act.rpc_id(1, Net.MAP_READ, slot, 0.0, 0.0, "")   # it goes in your map book as its own page (protocol 191, R-MAP-BARK-SHARE)
+		return false
+
 	if killable_slot(slot):
 		net.inventory_action.rpc_id(1, Net.ACT_EAT, slot, 0, 0, Vector3.ZERO)   # Use on a live animal kills it: the whole catch (R-HUNT-STICK-LIVE)
 		return false

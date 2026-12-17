@@ -174,6 +174,7 @@ var _blood_sent: Dictionary = {}       # peer -> hash of the blood trail last se
 var _burrows_sent: Dictionary = {}     # peer -> hash of the burrow spots last sent
 var _trap_marks_sent: Dictionary = {}  # peer -> hash of the trap marks last sent for its Map
 var _tags_sent: Dictionary = {}  # peer -> hash of the bait-taming tags last sent (protocol 176)
+var _pages_sent: Dictionary = {} # peer -> server_map.gd pages_sig of the map book pages last sent (protocol 191)
 var _pins_sent: Dictionary = {}  # peer -> server_map.gd pins_sig of the map marks last sent (protocol 173)
 var _nests_sent: Dictionary = {}       # peer -> hash of the nest spots last sent
 var _holes_sent: Dictionary = {}       # peer -> hash of the ice holes last sent (protocol 97)
@@ -978,6 +979,15 @@ func _ready() -> void:
 		if said != "":
 			items._say(peer_id, said))   # bait taming: naming and commanding a tame animal (protocols 176, 177)
 	net.map_pin_acted.connect(func(peer_id: int, kind: int, id: int, x: float, z: float, text: String) -> void: map_knowledge.pin_act(peer_id, kind, id, x, z, text))   # the player's own map marks (protocol 173)
+	map_knowledge.take_bark = func(peer: int) -> bool: return items.take(peer, items.table.number_of("bark"), 1)   # Bark maps (protocol 191)
+	map_knowledge.give_bark_map = func(peer: int, inst: Dictionary) -> void: items.give(peer, items.table.number_of("bark_map"), 1, inst)
+	map_knowledge.bark_map_inst = func(peer: int, slot: int) -> Dictionary:
+		var inv = items.inventory_of(peer)
+		if inv == null or slot < 0 or slot >= inv.slot_count or inv.numbers[slot] != items.table.number_of("bark_map"):
+			return {}
+		return inv.inst[slot]
+	map_knowledge.name_of = players.name_of
+	map_knowledge.tell = items._say
 	items.map_look = func(peer, at): map_knowledge.look_now(peer, at)
 	items.fish_caught = func(peer, at): map_knowledge.note_catch(peer, at)
 	items.forgot_key = func(key): map_knowledge.forget_key(key)
@@ -2019,6 +2029,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_trap_marks_sent.erase(peer_id)
 	_tags_sent.erase(peer_id)
 	_pins_sent.erase(peer_id)
+	_pages_sent.erase(peer_id)
 	players.forget(peer_id)
 	cues.forget(peer_id)
 	clans.forget_peer(peer_id)
@@ -3878,6 +3889,15 @@ func _send_npcs(delta: float) -> void:
 
 		for block in map_knowledge.updates_for(peer, now_ms):
 			net.map_blocks.rpc_id(peer, block[0], block[1], block[2], block[3], block[4])
+
+		var pages_sig: int = map_knowledge.pages_sig(peer)   # the Bark maps read into the map book (protocol 191): the page list first, then their blocks
+
+		if pages_sig >= 0 and int(_pages_sent.get(peer, -1)) != pages_sig:
+			_pages_sent[peer] = pages_sig
+			net.map_pages.rpc_id(peer, map_knowledge.pages_of(peer))
+
+		for row in map_knowledge.page_updates_for(peer):
+			net.map_page_block.rpc_id(peer, row[0], row[1], row[2], row[3], row[4], row[5])
 
 		for block in map_knowledge.trail_updates_for(peer):
 			net.map_trails.rpc_id(peer, block[0], block[1], block[2])

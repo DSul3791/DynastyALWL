@@ -28,6 +28,10 @@ var knowledge = null: set = set_knowledge
 var where: Callable                 # () -> Vector3, the body's position
 var tracking: Callable              # () -> the character's Tracking level: at knowledge.trails_tracking and up the game trails are drawn
 var pin_act: Callable               # (kind, id, x, z, text) -> net.map_pin_act (Net.PIN_*): the server changes the marks and sends them back
+var editable: bool = true           # false on a Bark map's page of the map book: its marks are the drawer's, not to change (protocol 191)
+var bark_window: bool = false       # the Bark map window is out: a click on the paper moves it (R-MAP-BARK-SHARE)
+var window_at: Vector2 = Vector2.ZERO   # the window's centre, world x/z
+var turn_book: Callable             # (step) -> the left and right arrow keys turn the map book's pages (journal_view.gd)
 var _trails_on: bool = false
 var player_at: Vector3 = Vector3.ZERO
 var zoom: float = 1.5               # screen pixels per sketch pixel
@@ -280,6 +284,18 @@ func _draw() -> void:
 	# Where you are: a little solid black person (Dave 23 Nov 2026: "a stamp of a little person"; "it needs to be simple and obvious"; "like a
 	# little all black gingerbread shape"), the same size at every zoom, last on the page so nothing covers it.
 	_draw_person(middle + (_world_to_sketch(player_at) - centre) * zoom, 1.3)
+
+	if bark_window:
+		# The Bark map window: the fixed square a Bark map holds, a charcoal frame with its name on top.
+		var half: float = knowledge.bark_map_m * 0.5
+		var lo: Vector2 = middle + (_world_to_sketch(Vector3(window_at.x - half, 0.0, window_at.y - half)) - centre) * zoom
+		var hi: Vector2 = middle + (_world_to_sketch(Vector3(window_at.x + half, 0.0, window_at.y + half)) - centre) * zoom
+		var frame: Rect2 = Rect2(lo, hi - lo)
+		draw_rect(frame, Color(Sketch.INK, 0.08))
+		draw_rect(frame, Color(PAPER, 0.9), false, 5.0)
+		draw_rect(frame, Color(Sketch.INK, 0.9), false, 2.0)
+		_write_label("Bark map", frame.position + Vector2(frame.size.x * 0.5, -6.0), [])
+
 	_draw_legend()
 
 
@@ -548,6 +564,34 @@ func _rename() -> void:
 		_act(Net.PIN_RENAME, _selected, Vector2.ZERO, typed)
 
 
+# The Bark map window comes out in the middle of the page (Dave 17 Dec 2026: "fixed size selection window on your map page").
+func start_window() -> void:
+	if knowledge == null:
+		return
+
+	bark_window = true
+	window_at = _page_to_world(size * 0.5)
+	_select(-1)
+	queue_redraw()
+
+
+func stop_window() -> void:
+	bark_window = false
+	queue_redraw()
+
+
+# Left and right arrow keys turn the map book's pages while the Map page shows (protocol 191), unless a mark's name is being typed.
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+
+	if key == null or not key.pressed or key.echo or not is_visible_in_tree() or not turn_book.is_valid():
+		return
+
+	if key.keycode == KEY_LEFT or key.keycode == KEY_RIGHT:
+		turn_book.call(-1 if key.keycode == KEY_LEFT else 1)
+		get_viewport().set_input_as_handled()
+
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var button: InputEventMouseButton = event
@@ -559,7 +603,7 @@ func _gui_input(event: InputEvent) -> void:
 			_zoom_about = button.position
 			accept_event()
 		elif button.button_index == MOUSE_BUTTON_LEFT:
-			if button.pressed and button.double_click and knowledge != null:
+			if button.pressed and button.double_click and knowledge != null and editable and not bark_window:
 				_dragging = false
 
 				if _pin_at(button.position) < 0 and knowledge.pins.size() < knowledge.pins_max:
@@ -572,11 +616,14 @@ func _gui_input(event: InputEvent) -> void:
 			elif _dragging:
 				_dragging = false
 
-				if not _dragged and knowledge != null:
+				if not _dragged and knowledge != null and bark_window:
+					window_at = _page_to_world(button.position)   # a click puts the Bark map window there
+					queue_redraw()
+				elif not _dragged and knowledge != null and editable:
 					_select(_pin_at(button.position))   # a click on a mark opens it; on bare paper closes the open one
 
 			accept_event()
-		elif button.button_index == MOUSE_BUTTON_RIGHT and button.pressed and knowledge != null:
+		elif button.button_index == MOUSE_BUTTON_RIGHT and button.pressed and knowledge != null and editable:
 			var id: int = _pin_at(button.position)
 
 			if id >= 0:

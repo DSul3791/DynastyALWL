@@ -77,6 +77,11 @@
    "color": "#5a4330",
    "size": 1.0
   },
+  "bark_map": {
+   "shape": "bark",
+   "color": "#6b5038",
+   "size": 1.0
+  },
   "leaves": {
    "shape": "leaves",
    "color": "#5a8a3a",

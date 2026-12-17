@@ -61,6 +61,7 @@ var map_pin_act: Callable                               # (kind, id, x, z, text)
 var clan_note: String = ""                               # the server's last clan line (on_clan_note), shown on the Clan page
 var _clan_name: LineEdit
 var _map_page: MapPageScript                            # made at the first look and kept
+var map_at: int = 0                                     # the map book page shown: 0 your own map, 1.. a Bark map read (protocol 191)
 var skill_sort: String = SkillTable.NAME                # the Skills table's column, and which way (view only)
 var skill_descending: bool = false
 var skill_selected: String = ""                         # the skill whose details show
@@ -662,13 +663,91 @@ func _show_map() -> void:
 		_map_page.pin_act = func(kind: int, id: int, x: float, z: float, text: String) -> void:
 			if map_pin_act.is_valid():
 				map_pin_act.call(kind, id, x, z, text)
+		_map_page.turn_book = turn_map
 
-	if _map_page.knowledge != map_knowledge:
-		_map_page.knowledge = map_knowledge
+		if map_knowledge != null:
+			map_knowledge.pages_changed.connect(func() -> void:
+				if open and page == MAP:
+					_show())
 
+	var pages: Array = map_knowledge.pages if map_knowledge != null else []
+	map_at = clampi(map_at, 0, pages.size())
+	var shown = map_knowledge if map_at == 0 else pages[map_at - 1][2]
+
+	if _map_page.knowledge != shown:
+		_map_page.knowledge = shown
+		_map_page.bark_window = false
+
+	_map_page.editable = map_at == 0
 	_map_page.follow = true   # each opening starts on where you stand
+	_whole.add_child(_map_book_row(pages))
 	_whole.add_child(_map_page)
-	_whole.add_child(_text("Double-click  Add a mark      Click a mark  Name, remove      Wheel  Zoom      Drag  Move      " + _keys_line([["journal", "Index"], ["goals", "Goals"]]), 18, ArtKit.DIM))
+	var page_keys: String = "Left, Right  Turn the page      " if not pages.is_empty() else ""
+
+	if map_at == 0:
+		_whole.add_child(_text("Double-click  Add a mark      Click a mark  Name, remove      Wheel  Zoom      Drag  Move      " + page_keys + _keys_line([["journal", "Index"], ["goals", "Goals"]]), 18, ArtKit.DIM))
+	else:
+		_whole.add_child(_text("Wheel  Zoom      Drag  Move      " + page_keys + _keys_line([["journal", "Index"], ["goals", "Goals"]]), 18, ArtKit.DIM))
+
+
+# The map book line over the Map (Dave 15 and 17 Dec 2026, R-MAP-BARK-SHARE): which page shows, page turns, and the page's buttons. Your own
+# page draws a Bark map of the square window; a Bark map's page merges into your own map or comes out of the book.
+func _map_book_row(pages: Array) -> HBoxContainer:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	var title: String = "Page 1 of %d: Your map" % (pages.size() + 1) if map_at == 0 else "Page %d of %d: Map of %s" % [map_at + 1, pages.size() + 1, str(pages[map_at - 1][1]) if str(pages[map_at - 1][1]) != "" else "an unknown hand"]
+
+	if not pages.is_empty():
+		row.add_child(_one_line(_link("<", func() -> void: turn_map(-1))))
+
+	var label: Label = _text(title, 22, ArtKit.HEADING)
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	row.add_child(label)
+
+	if not pages.is_empty():
+		row.add_child(_one_line(_link(">", func() -> void: turn_map(1))))
+
+	var gap: Control = Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(gap)
+
+	if map_at == 0 and _map_page.bark_window:
+		row.add_child(_text("Click the map to move the window.", 18, ArtKit.DIM))
+		row.add_child(_one_line(_link("Draw it on Bark", func() -> void:
+			_map_page.stop_window()
+			_page_act(Net.MAP_DRAW, 0, _map_page.window_at)
+			_show())))
+		row.add_child(_one_line(_link("Cancel", func() -> void:
+			_map_page.stop_window()
+			_show())))
+	elif map_at == 0:
+		row.add_child(_one_line(_link("Make a Bark map", func() -> void:
+			_map_page.start_window()
+			_show())))
+	else:
+		row.add_child(_one_line(_link("Merge into my map", func() -> void: _page_act(Net.MAP_MERGE, map_at))))
+		row.add_child(_one_line(_link("Take out page", func() -> void: _page_act(Net.MAP_DROP, map_at))))
+
+	return row
+
+
+func _page_act(kind: int, id: int, at: Vector2 = Vector2.ZERO) -> void:
+	if map_pin_act.is_valid():
+		map_pin_act.call(kind, id, at.x, at.y, "")
+
+
+# Turns the map book a page (the arrow keys or the < > beside the page name); no turning past either end.
+func turn_map(step: int) -> void:
+	var count: int = map_knowledge.pages.size() + 1 if map_knowledge != null else 1
+	var at: int = clampi(map_at + step, 0, count - 1)
+
+	if at != map_at:
+		map_at = at
+
+		if _map_page != null:
+			_map_page.bark_window = false
+
+		_show()
 
 
 # The key line at a page's foot, with the player's own keys: "J  Index      G  Goals      Esc  Close".
