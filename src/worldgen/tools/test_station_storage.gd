@@ -20,6 +20,7 @@ const ItemTableScript := preload("res://src/shared/item_table.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const InventoryScript := preload("res://src/shared/inventory.gd")
 const CraftHand := preload("res://src/worldgen/tools/craft_hand.gd")   # the hand slot a craft holds its tool in (protocol 126)
+const PlacementRules := preload("res://src/shared/placement_rules.gd")
 const HeldTool := preload("res://src/worldgen/tools/held_tool.gd")
 const DIR := "user://test_station_storage"
 const HERE := Vector3(5.0, 10.0, 0.0)
@@ -484,8 +485,20 @@ func _init() -> void:
 	items.give(1, n("wooden_block"), 1)
 	act(1, Net.ACT_USE_STRUCT, block, 0, axe_in_hand)
 	check(pack(1, n("wooden_block")) == 0 and box(store).count_of(n("wooden_block")) == 2 and loose_firewood.call() == per_block, "E takes the block from the pack first and drops %d Firewood beside the block" % per_block)
+	var turned_spot: Callable = func() -> bool:   # the newest loose firewood lies at the block's firewood_at spot, turned with the block (Dave 17 Dec 2026)
+		var at: Array = items._structures["chopping_block"]["firewood_at"]
+		var spot: Vector2 = PlacementRules.world_of({"pos": items._items[block]["pos"], "yaw": float(items._items[block]["struct"].get("yaw", 0.0))}, Vector2(float(at[0]), float(at[1])))
+
+		for id in items._items:
+			if int(items._items[id].get("number", 0)) == n("firewood") and not items._items[id].has("struct") and Vector2(items._items[id]["pos"].x, items._items[id]["pos"].z).distance_to(spot) < 0.3:
+				return true
+
+		return false
+	check(turned_spot.call(), "the Firewood lies at the block's firewood_at spot")
+	items._items[block]["struct"]["yaw"] = 90.0
 	items._last_use.clear()
 	act(1, Net.ACT_USE_STRUCT, block, 0, axe_in_hand)
+	check(turned_spot.call(), "a block turned 90 degrees drops its Firewood at its turned firewood_at spot")
 	check(box(store).count_of(n("wooden_block")) == 1 and loose_firewood.call() == 2 * per_block, "with the pack empty it takes a block from the player's own chest in reach")
 	check(pack(1, n("lumber")) == 5 and pack(1, n("firewood")) == 0, "no Planks used, nothing in the pack")
 

@@ -2422,6 +2422,22 @@ static func _unstrung(source: Mesh) -> Array:
 
 
 # Makes a world model a ghost: solid bodies, lights, particles and sounds go, every mesh takes the one see-through material.
+# A small stack of three split pieces on the chopping block's ghost at its firewood_at spot ([x, z], the block's own frame), drawn in the ghost colour.
+func _firewood_mark(at: Array) -> Node3D:
+	var mark: Node3D = Node3D.new()
+	mark.position = Vector3(float(at[0]), 0.0, float(at[1]))
+
+	for k in 3:
+		var piece: MeshInstance3D = MeshInstance3D.new()
+		var box: BoxMesh = BoxMesh.new()
+		box.size = Vector3(0.09, 0.09, 0.4)
+		piece.mesh = box
+		piece.position = [Vector3(-0.06, 0.045, 0.0), Vector3(0.06, 0.045, 0.0), Vector3(0.0, 0.135, 0.0)][k]
+		mark.add_child(piece)
+
+	return mark
+
+
 func _ghost_clean(node: Node) -> void:
 	for child in node.get_children():
 		if child is StaticBody3D or child is Light3D or child is GPUParticles3D or child is AudioStreamPlayer3D or child is CPUParticles3D:
@@ -2584,6 +2600,10 @@ func _update_blueprint() -> void:
 		var def: Dictionary = PlacementRules.structure_of_kit(_placement, kit)
 		_ghost_state = int(def.get("state", 1))
 		var model: Node3D = _inv.ghost_model(_ghost_state)
+
+		if def.has("firewood_at"):
+			model.add_child(_firewood_mark(def["firewood_at"]))   # where the split firewood lands, turned with the block (server_items._drop_firewood_beside)
+
 		_ghost_clean(model)
 		_blueprint.add_child(model)
 		_blueprint_shape = footprint
