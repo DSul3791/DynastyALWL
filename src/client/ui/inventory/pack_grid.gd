@@ -357,7 +357,7 @@ func _refresh_look_slot(i: int, filter: String) -> void:
 	var slot = view._buttons[i]
 	var number: int = view.inventory.numbers[i]
 	# No floating tooltip on a pack well: the info strip under the grid shows the slot under the pointer (redesign 4.1 and 11.3).
-	InventoryLook.show_stack(view, slot, number, view.inventory.counts[i], view.inventory.wear[i], "", view.inventory.max_durability(i))
+	InventoryLook.show_stack(view, slot, number, view.inventory.counts[i], view.inventory.wear[i], "", view.inventory.max_durability(i), true)
 	slot.set_marked(ItemSlot.MARK_GOLD if i == view._selected else 0)
 	slot.set_favourite(view.inventory.is_fav(i))
 	slot.set_station_glow(number != 0 and station.has(number))   # the station here can use it (Dave 10 Nov 2026)

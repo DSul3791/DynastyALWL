@@ -7,6 +7,7 @@ extends Control
 #   slot.set_unit(u)                       u = text scale x window height / 1080 (inventory_view._px), so 64 px follows the text size
 #   slot.set_item(icon, count)             null icon and count 0 is an empty slot
 #   slot.set_wear(fraction)                1.0 whole: no bar; below that a 3 px bar, green -> amber -> red
+#   slot.set_water(fraction)               a water container's level: a blue gauge up the left edge, filled from the bottom (-1 none; Dave 16 Dec 2026)
 #   slot.set_favourite(on)                 a gold wax seal, top-left (not on the hotbar)
 #   slot.set_key_number(n)                 hotbar strip: its own key, small, top-left (-1 none)
 #   slot.set_greyed(on)                    icon 70 % desaturated at 60 % opacity (a recipe ingredient you lack)
@@ -30,6 +31,8 @@ const ICON_PX := 52.0            # the icon inside it (48 to 56)
 const CORNER_PX := 4.0
 const GLOW_PX := 6.0
 const WEAR_PX := 3.0
+const WATER_PX := 4.0
+const WATER_COLOUR := Color(0.36, 0.64, 0.92)
 const COUNT_PX := 15            # 24 px in a 100 px pack slot
 const KEY_PX := 12
 const SEAL_PX := 10.0
@@ -55,6 +58,7 @@ var unit: float = 1.0
 var icon: Texture2D = null
 var count: int = 0
 var wear: float = 1.0
+var water: float = -1.0           # a water container's level 0..1; -1 not a container
 var favourite: bool = false
 var key_number: int = -1
 var greyed: bool = false
@@ -120,6 +124,11 @@ func set_item(texture: Texture2D, amount: int) -> void:
 
 func set_wear(fraction: float) -> void:
 	wear = clampf(fraction, 0.0, 1.0)
+	_refresh()
+
+
+func set_water(fraction: float) -> void:
+	water = clampf(fraction, 0.0, 1.0) if fraction >= 0.0 else -1.0
 	_refresh()
 
 
@@ -327,6 +336,13 @@ func _draw_over() -> void:
 		var pad: float = 4.0 * unit
 		_over.draw_rect(Rect2(pad, s.y - pad - h, s.x - pad * 2.0, h), ArtKit.OUTLINE)
 		_over.draw_rect(Rect2(pad, s.y - pad - h, (s.x - pad * 2.0) * wear, h), ArtKit.wear_colour(wear))
+
+	if water >= 0.0:
+		var w: float = maxf(2.0, WATER_PX * unit)
+		var pad_w: float = 4.0 * unit
+		var tall: float = s.y - pad_w * 2.0
+		_over.draw_rect(Rect2(pad_w, pad_w, w, tall), ArtKit.OUTLINE)
+		_over.draw_rect(Rect2(pad_w, pad_w + tall * (1.0 - water), w, tall * water), WATER_COLOUR)
 
 	var garamond: Font = DynastyTheme.text_font()
 

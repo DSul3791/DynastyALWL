@@ -1101,6 +1101,7 @@ func peer_left(peer: int) -> void:
 	_last_eat.erase(peer)
 	_eat_warn.erase(peer)
 	_last_drink.erase(peer)
+	_full_said.erase(peer)
 	_exertion.erase(peer)
 	_motion.erase(peer)
 	_snow_memo.erase(peer)
@@ -28434,11 +28435,20 @@ func _drink_from_tank(peer: int, slot: int, inv, tank: int, v: Dictionary, thirs
 		inv.wear[slot] += ml
 		_send_changes(peer, inv, before)
 		_water.set_litres(tank, float(held_ml - ml) / 1000.0)
+
+		if ml > 0:
+			_say_filled(peer, inv, slot)
 	else:
 		var cap: float = float(thirst.get("cap_ml", 2400))
+		var held_full: bool = inv != null and slot >= 0 and slot < inv.slot_count and inv.numbers[slot] != 0 and _container_cap(inv.numbers[slot]) > 0
+
+		if held_full:
+			_say_already_full(peer, inv, slot, now)
 
 		if float(v["wet"]) >= cap - 1.0:
-			_say(peer, "You have had enough water.")
+			if not held_full:
+				_say(peer, "You have had enough water.")
+
 			return
 
 		var sip: int = mini(int(thirst.get("drink_ml", 300)), held_ml)
@@ -35820,6 +35830,8 @@ func _drink_water(peer: int, slot: int = -1, inv = null) -> void:
 		return
 
 	# A water container in hand with room is filled instead (job 89); a full one lets you drink from the water as before.
+	var held_full: bool = false
+
 	if inv != null and slot >= 0 and slot < inv.slot_count and inv.numbers[slot] != 0:
 		var room: int = _container_cap(inv.numbers[slot]) - inv.wear[slot]
 
@@ -35829,17 +35841,50 @@ func _drink_water(peer: int, slot: int = -1, inv = null) -> void:
 			inv.wear[slot] += mini(int(thirst.get("fill_ml", 500)), room)
 			_send_changes(peer, inv, before_fill)
 			_dirty = true
+			_say_filled(peer, inv, slot)
 			return
+
+		held_full = _container_cap(inv.numbers[slot]) > 0
+
+		if held_full:
+			_say_already_full(peer, inv, slot, now)
 
 	var cap: float = float(thirst.get("cap_ml", 2400))
 
 	if float(v["wet"]) >= cap - 1.0:
-		_say(peer, "You have had enough water.")
+		if not held_full:
+			_say(peer, "You have had enough water.")
+
 		return
 
 	_last_drink[peer] = now
 	v["wet"] = minf(float(v["wet"]) + float(thirst.get("drink_ml", 300)), cap)
 	_sync_vitals(peer, true)
+
+
+# After a fill (Dave 16 Dec 2026: "a sound or something saying you filled your water skin. or its already full"): the level, or that it is full.
+# The client plays the fill sound when the slot's water rises (inventory_view.gd _fill_cue).
+func _say_filled(peer: int, inv, slot: int) -> void:
+	var cap: int = _container_cap(inv.numbers[slot])
+	var what: String = table.sentence_name(inv.numbers[slot])
+
+	if inv.wear[slot] >= cap:
+		_say(peer, "You filled your %s (%.1f L)." % [what, float(cap) / 1000.0])
+	else:
+		_say(peer, "You fill your %s: %.1f of %.1f L." % [what, float(inv.wear[slot]) / 1000.0, float(cap) / 1000.0])
+
+
+const FULL_SAY_GAP_MS := 3000   # "already full" is said at most once in this time (E pressed again and again at the water)
+var _full_said: Dictionary = {}   # peer -> msec "already full" was last said
+
+
+# E at water with a full container in hand: it is said; the drink from the water then goes on as before.
+func _say_already_full(peer: int, inv, slot: int, now: int) -> void:
+	if now - int(_full_said.get(peer, -100000)) < FULL_SAY_GAP_MS:
+		return
+
+	_full_said[peer] = now
+	_say(peer, "Your %s is already full." % table.sentence_name(inv.numbers[slot]))
 
 
 # With thirst.sources on and the scene's water_source set (docs/design/drinking_water_design.md): salt water is refused, a dry bed is refused,
