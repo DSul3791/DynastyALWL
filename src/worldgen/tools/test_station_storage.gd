@@ -486,10 +486,10 @@ func _init() -> void:
 	check(pack(1, n("wooden_block")) == 0 and box(store).count_of(n("wooden_block")) == 2 and loose_firewood.call() == per_block, "E takes the block from the pack first and drops %d Firewood beside the block" % per_block)
 	var turned_spot: Callable = func() -> bool:   # the newest loose firewood lies at the block's firewood_at spot, turned with the block (Dave 17 Dec 2026)
 		var at: Array = items._structures["chopping_block"]["firewood_at"]
-		var want: Vector2 = PlacementRules.world_of({"pos": items._items[block]["pos"], "yaw": float(items._items[block]["struct"].get("yaw", 0.0))}, Vector2(float(at[0]), float(at[1])))
+		var spot: Vector2 = PlacementRules.world_of({"pos": items._items[block]["pos"], "yaw": float(items._items[block]["struct"].get("yaw", 0.0))}, Vector2(float(at[0]), float(at[1])))
 
 		for id in items._items:
-			if int(items._items[id].get("number", 0)) == n("firewood") and not items._items[id].has("struct") and Vector2(items._items[id]["pos"].x, items._items[id]["pos"].z).distance_to(want) < 0.3:
+			if int(items._items[id].get("number", 0)) == n("firewood") and not items._items[id].has("struct") and Vector2(items._items[id]["pos"].x, items._items[id]["pos"].z).distance_to(spot) < 0.3:
 				return true
 
 		return false
