@@ -184,6 +184,8 @@ try {
 	$models = Join-Path $Out "Dynasty_models.pck"
 	if (-not (Test-Path -LiteralPath $models)) { Fail "no $models beside the installer" }
 	Copy-Item -LiteralPath $models -Destination $install
+	# The note the game writes after its hash check; without it the game does not mount the pack (scenes/update/update.gd mount_models).
+	[IO.File]::WriteAllText((Join-Path $install "Dynasty_models.sha256"), (Get-FileHash -LiteralPath $models -Algorithm SHA256).Hash.ToLowerInvariant())
 	Write-Host "   installed: $((Get-ChildItem -LiteralPath $install -File).Name -join ', ')"
 	if ($Trace) {
 		Set-Content -LiteralPath (Join-Path $install "override.cfg") -Value "[application]`r`n`r`nrun/flush_stdout_on_print=true" -Encoding ASCII

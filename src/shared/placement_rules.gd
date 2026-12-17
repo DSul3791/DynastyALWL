@@ -1983,6 +1983,8 @@ static func support_top(cfg: Dictionary, spot: Vector3, rows: Array, floors: boo
 const FLOOR_GRID_M := 0.5
 const FREE_NEVER := [WALL_TOP_KIND, ROOF_PANEL_KIND, ROOF_HIP_KIND, ROOF_GABLE_KIND]   # piece_kinds that always snap in free placement (snap)
 const FREE_PLACE_FLAG := 65536   # added to an ACT_PLACE / ACT_PLACE_BLUEPRINT b (lift steps) when the client places with snap off (R-BUILD-SNAP-TOGGLE)
+const PLAN_PLACE_FLAG := 131072  # added to an ACT_PLACE_BLUEPRINT b for a piece of a saved building plan: the piece may be PLAN_REACH_M from the player (R-BUILD-SAVED-PLANS)
+const PLAN_REACH_M := 40.0       # a saved plan's far pieces: a whole building is set down from where the player stands (Dave 17 Dec 2026)
 
 static func floor_grid_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: int, rows: Array, top: float) -> Array:
 	for row in rows:
