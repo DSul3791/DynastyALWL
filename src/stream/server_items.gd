@@ -560,6 +560,7 @@ const RaftsScript := preload("res://src/stream/server_rafts.gd")
 var _carts = null                   # server_carts.gd (the Handcart and crates riding on it, catalog Phase 10), made in setup
 var _rafts = null                   # server_rafts.gd (the Log raft, LOG_RAFT.md), made in setup
 var send_raft_captain: Callable     # (peer, raft world id or 0): the raft whose tiller this player holds (protocol 184)
+var send_piece_look: Callable       # (peer, piece world id, text): the condition of the piece a Repair hammer aims at (protocol 189)
 var send_sharpening: Callable       # (peer, how 0 none / 1 whetstone / 2 grindstone, pack slot or -1): the player's own sharpening job (protocol 186)
 var water_tile_ready: Callable      # (position) -> the water tile there is in memory (unset: always); a raft does not move into one that is not (server_rafts.gd)
 var water_level_at: Callable        # (position) -> the water surface height there, NAN for none (optional; the raft floats on it)
@@ -1794,6 +1795,10 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 
 	if inv == null or _parked.has(peer):
 		return   # an absent player (no position report for ABSENT_MS) acts on nothing: a game that stops reporting is no untouchable body that still crafts and eats (gate review); a frozen game's next report puts it back within 0.2 s
+
+	if kind == Net.ACT_PIECE_LOOK:
+		_piece_look(peer, a)   # read only, asked every 2 s while a Repair hammer aims: no pack snapshot, no save (protocol 189)
+		return
 
 	var before: Array = _snapshot(inv)
 	_action_gains = {}
@@ -17918,6 +17923,31 @@ func _spend_near(peer: int, inv, it: Dictionary, id: int, needs: Array, hammer: 
 			inv.remove_fill(number, left, [], true)
 
 	return PackedStringArray()
+
+
+# Hammer, Repair mode, aim only (Dave 17 Dec 2026: "they should show the percentage remaining if you have a hammer in your hand in repair mode
+# without having to hit them first"): the client asks for the piece under its aim, and piece_look gives the line the hammer hit gives
+# ("Rustic wall: 73 percent, 1168 of 1600 hit points"). Empty text for a piece that does not wear, a blueprint, or a piece out of sight.
+func _piece_look(peer: int, id: int) -> void:
+	if not send_piece_look.is_valid() or not _peer_pos.has(peer):
+		return
+
+	var it: Dictionary = _items.get(id, {})
+	var text: String = ""
+
+	if not it.is_empty() and it.has("struct") and not it["struct"].has("site") and _peer_pos[peer].distance_to(it["pos"]) < 30.0:
+		var kind: String = str(it["struct"]["kind"])
+		var def: Dictionary = _structures.get(kind, {})
+		var smithy: bool = _smithies.durability(def) > 0.0
+		var rule: Dictionary = _wear_rule(kind)
+
+		if not rule.is_empty() or smithy:
+			var piece_name: String = str(table.entry(str(def.get("item", kind))).get("name", kind.replace("_", " ").capitalize()))
+			var cond: float = minf(piece_condition(id), _smithies.condition(id))
+			var strength: String = (", %d of %d hit points" % [int(round(float(rule["hp"]) * cond)), int(rule["hp"])]) if rule.has("hp") else ""
+			text = "%s: %d percent%s" % [piece_name, int(round(cond * 100.0)), strength]
+
+	send_piece_look.call(peer, id, text)
 
 
 # Hammer, Repair mode, left click on a worn piece: spends repair_share of the piece's blueprint materials times what it lost, from loose items near the
