@@ -2006,6 +2006,62 @@ func admin_give_test_set() -> void:
 	net.inventory_action.rpc_id(1, Net.ACT_ADMIN_GIVE, table.number_of("hide"), 0, 4, Vector3.ZERO)
 
 
+# Smoke filling a closed room (QA #172; the server's rules in src/shared/room_smoke.gd): a fire row's extra "room" is its room's smoke, 1..4.
+var _smoky_fires: Dictionary = {}   # world id -> room smoke 1..4, for the fires whose room holds smoke
+var _smoky_walls: Dictionary = {}   # world id -> the wall rows round that fire (RoomSmoke.wall_row), taken when its smoke step changes
+const RoomSmoke := preload("res://src/shared/room_smoke.gd")
+
+
+func _note_room_smoke(id, extra: Dictionary) -> void:
+	var level: int = int(extra.get("room", 0))
+
+	if level > 0:
+		if int(_smoky_fires.get(id, 0)) != level and _world.has(id):
+			_smoky_walls[id] = _walls_near(_world[id]["pos"])   # walls rarely change; a new step looks again
+		_smoky_fires[id] = level
+	else:
+		_smoky_fires.erase(id)
+		_smoky_walls.erase(id)
+
+
+# The drawn wall pieces near a spot, as the server's RoomSmoke rows (open does not matter for "inside").
+func _walls_near(at: Vector3) -> Array:
+	var rows: Array = []
+
+	for wid in _world:
+		var e: Dictionary = _world[wid]
+
+		if not e.has("yaw") or Vector2(e["pos"].x - at.x, e["pos"].z - at.z).length() > RoomSmoke.REACH_M + 1.5:
+			continue
+
+		var def: Dictionary = _structure_by_state(int(e.get("state", 0)))
+
+		if str(def.get("piece_kind", "")) == "wall":
+			rows.append(RoomSmoke.wall_row(e["pos"], float(e["yaw"]), float(def.get("footprint_x", 2.0)), float(def.get("height_m", PlacementRules.WALL_HEIGHT_M)), false))
+
+	return rows
+
+
+# The room smoke at the eye, 0 clear .. 1 full: the thickest smoky fire whose room the eye is in (RoomSmoke.inside: no wall between, same
+# storey), with a built roof over the eye. The server's wall trace decides the harm; this only draws the haze.
+func room_smoke_at(eye: Vector3) -> float:
+	if _smoky_fires.is_empty() or cover_index == null or not cover_index.roofed(eye):
+		return 0.0
+
+	var best: float = 0.0
+
+	for id in _smoky_fires.keys():
+		if not _world.has(id):
+			_smoky_fires.erase(id)
+			_smoky_walls.erase(id)
+			continue
+
+		if RoomSmoke.inside(_world[id]["pos"], eye, _smoky_walls.get(id, [])):
+			best = maxf(best, float(_smoky_fires[id]) / float(RoomSmoke.SHOWN_STEPS))
+
+	return best
+
+
 func _process(_delta: float) -> void:
 	var t: int = FrameProbe.start()
 	BasicLook.pump_warm(DynastyBodyScript.queue_open)   # the warm-up's model files, one at a time after the first draw
@@ -3905,6 +3961,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("burn"):
 					_world[id]["burn"] = float(row[5]["burn"])
 					_world[id]["burn_at"] = Time.get_ticks_msec()
+					_note_room_smoke(id, row[5])
 
 				if state == StructureLook.FIRE_COALS and _world[id].get("light") != null and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("glow"):
 					BuildingLook.coals_glow(_world[id]["light"], float(row[5]["glow"]))   # the coals dim as their time runs down
@@ -4121,6 +4178,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		if state != 0 and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("burn"):   # a fire: the burn time left (the label counts it down while it burns)
 			_world[id]["burn"] = float(row[5]["burn"])
 			_world[id]["burn_at"] = Time.get_ticks_msec()
+			_note_room_smoke(id, row[5])
 
 		if state != 0 and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("camp"):
 			_world[id]["camp"] = true   # Edda and Hob's fire (PROTOCOL.md, world-item rows): no prompt, no store, no burn time
@@ -5852,6 +5910,8 @@ func _forget(id: int) -> void:
 
 	entry["node"].queue_free()
 	_world.erase(id)
+	_smoky_fires.erase(id)
+	_smoky_walls.erase(id)
 	ladders.erase(id)
 
 

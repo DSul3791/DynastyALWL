@@ -130,6 +130,7 @@ const GpuProbeScript := preload("res://src/debug/gpu_probe.gd")
 const WeatherLookScript := preload("res://src/client/weather_look.gd")
 const FaintEffectScript := preload("res://src/client/faint_effect.gd")
 const HurtHazeScript := preload("res://src/client/hurt_haze.gd")
+const SmokeHazeScript := preload("res://src/client/smoke_haze.gd")
 const FallMistScript := preload("res://src/client/fall_mist.gd")
 const LookWarm := preload("res://src/client/look_warm.gd")
 const FirstDrawHoldScript := preload("res://src/client/first_draw_hold.gd")
@@ -567,6 +568,7 @@ var fresh_tracks                      # FreshTracks: prints left by live animals
 var map_knowledge = MapKnowledgeScript.new()   # this character's surveyed map cells (protocol 120); the Journal's Map page draws them (map_page.gd)
 var critters                          # AmbientCritters: butterflies, bees, dragonflies, birds and fireflies (client only)
 var faint                             # FaintEffect: tunnel vision, blur and black-out (set_state)
+var smoke_haze                        # SmokeHaze: grey haze inside a room filling with smoke (QA #172)
 var hurt_haze                         # HurtHaze: the blood at the screen's edges by health missing, and a red pulse on each blow (R-COMBAT-HIT-FELT)
 var sound                             # SoundStage: wind, footsteps, grass swish
 var _commit: String = GitStamp.short_commit()   # which checkout is running
@@ -1793,6 +1795,9 @@ func _welcome_body(info: Dictionary) -> void:
 	add_child(under_layer)
 	_tint = UnderwaterLook.make()
 	under_layer.add_child(_tint)
+	smoke_haze = SmokeHazeScript.new()
+	add_child(smoke_haze)
+	smoke_haze.setup(layer)  # under the blood haze and the faint's picture
 	hurt_haze = HurtHazeScript.new()
 	add_child(hurt_haze)
 	hurt_haze.setup(layer)  # blood at the edges by health missing, a red pulse on each blow; hidden at full health; under the faint's picture, so a blackout covers it
@@ -6475,6 +6480,7 @@ func _step_player(delta: float) -> void:
 
 		faint.set_state(shown[0], items.strain, shown[1])      # every frame: the picture eases toward it, so it is smooth (Dave 2026-10-21)
 		hurt_haze.set_health(float(items.health), 100.0)       # the blood at the edges follows the health missing (R-COMBAT-HIT-FELT)
+		smoke_haze.set_level(items.room_smoke_at(camera.global_position) if camera != null and camera.is_inside_tree() else 0.0)   # smoke filling the room the eye is in (QA #172)
 		var heard: String = shown[0]
 		var heard_progress: float = shown[1]
 
