@@ -181,7 +181,14 @@ func _initialize() -> void:
 	var history: String = JSON.stringify({"builds": [{"build": "next", "new_features": ["N"]}, {"build": 13000, "new_features": ["A", "B"]}, {"build": 12900}]})
 	check(ItemsScript.features_of(history, 13000) == ["A", "B"] and ItemsScript.features_of(history, 13100) == ["N"], "its own build's lines, else the next build's")
 	check(ItemsScript.features_of("nope", 13000).is_empty(), "a broken history: nothing to say")
-	var shipped: Array = ItemsScript.features_of(FileAccess.get_file_as_string(ItemsScript.FEATURES_PATH), 1)
+	# The newest build with lines: "next" between releases; at a release "next" is empty and the new build has them.
+	var shipped_text: String = FileAccess.get_file_as_string(ItemsScript.FEATURES_PATH)
+	var shipped: Array = ItemsScript.features_of(shipped_text, 1)
+	var shipped_rows: Variant = (JSON.parse_string(shipped_text) as Dictionary).get("builds", []) if JSON.parse_string(shipped_text) is Dictionary else []
+	for row: Variant in shipped_rows:
+		var row_build: String = str((row as Dictionary).get("build")).trim_suffix(".0") if row is Dictionary else ""
+		if shipped.is_empty() and row_build.is_valid_int():
+			shipped = ItemsScript.features_of(shipped_text, int(row_build))
 	check(not shipped.is_empty() and shipped.all(func(t: Variant) -> bool: return t is String and str(t).length() <= 120), "the game's history has short new-feature lines (%d)" % shipped.size())
 	thoughts.clear()
 	now_s = 300000.0
