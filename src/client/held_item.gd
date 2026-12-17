@@ -621,7 +621,7 @@ func _save_plan_here() -> void:
 
 
 # A saved plan placed: the anchor goes where the ghost is and the other pieces follow, one every PLAN_STEP_MSEC so nothing stalls a frame and
-# the server has each piece in place before the next arrives. The server checks every piece (reach, ground, materials) as if placed by hand.
+# the server has each piece in place before the next arrives. The server checks every piece (ground, blocks) as if placed by hand; it takes nothing and allows PLAN_REACH_M.
 const PLAN_STEP_MSEC := 150
 const ROPE_BED_PROBE_M := 300.0   # how far down the ghost of a trap on a rope looks for the bed: its rope pays out to any depth (R-FISH-TRAP-ROPE)
 const PLACE_REACH_M := 6.0   # the server's PLACE_REACH_M (server_items.gd): a spot farther from the player's feet is refused
