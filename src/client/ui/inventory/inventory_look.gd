@@ -113,8 +113,9 @@ static func make_slot(view, index: int) -> Control:
 
 
 # Shows pack or chest slot contents on an item slot: icon (or the name while there is no icon), count, wear or freshness, tooltip.
-# `most`: the slot's current maximum durability (Inventory.max_durability), 0 for the row's.
-static func show_stack(view, slot, number: int, count: int, wear: int, tooltip: String, most: int = 0) -> void:
+# `most`: the slot's current maximum durability (Inventory.max_durability), 0 for the row's. `level`: a real pack or chest slot, so a water container
+# shows its water gauge (recipe and cost rows pass no wear and show none).
+static func show_stack(view, slot, number: int, count: int, wear: int, tooltip: String, most: int = 0, level: bool = false) -> void:
 	if number == 0:
 		slot.set_item(null, 0)
 		slot.set_caption("")
@@ -139,7 +140,7 @@ static func show_stack(view, slot, number: int, count: int, wear: int, tooltip: 
 
 	slot.set_wear(fraction)
 	var cap_ml: int = int(view.table.entry(item_id).get("capacity_ml", 0))
-	slot.set_water(clampf(float(wear) / float(cap_ml), 0.0, 1.0) if cap_ml > 0 else -1.0)   # a container keeps its water in wear (mL): the level gauge
+	slot.set_water(clampf(float(wear) / float(cap_ml), 0.0, 1.0) if cap_ml > 0 and level else -1.0)   # a container keeps its water in wear (mL): the level gauge
 	slot.tooltip_text = tooltip
 
 
