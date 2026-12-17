@@ -194,7 +194,7 @@ func name_of(number: int) -> String:
 	return ""
 
 
-# Whether the pack covers the picked blueprint's materials now (the ghost is red when it does not). A saved plan needs all its pieces' materials.
+# Whether the pack covers the picked blueprint's or saved plan's materials now (the list colours the row; placing never needs them, R-BUILD-SAVED-PLANS).
 func can_afford(hammer_tier: int) -> bool:
 	if plan_picked >= 0 and plan_picked < plans.plans.size():
 		return plan_can(plans.plans[plan_picked])
