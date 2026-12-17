@@ -3,7 +3,7 @@ extends SceneTree
 # A hammer hit anywhere on a blueprint builds it (Dave 5 Dec 2026: "when I hit a blueprint with my hammer trying to finish it it will return its not
 # damaged so it doesnt need repaired ... it seems like I always have hit them on the legs or the side"). A blueprint site has no collider, so the aim
 # ray went through its middle to the ground behind, and the finished piece nearest that point was sent for repair. Now the ray is tested against
-# every site's drawn box first (inventory_view.gd site_on_ray, held_item.gd _repair_here).
+# every site's drawn box first (inventory_view.gd site_on_ray, held_item.gd _repair_aim, the aim _repair_here and the Repair caption use).
 #   godot --headless --path . --script res://src/worldgen/tools/test_hammer_aim_site.gd
 
 const ItemTableScript := preload("res://src/shared/item_table.gd")
@@ -141,9 +141,9 @@ func _initialize() -> void:   # not _init: the drawn ghost below needs the scene
 
 		# The hammer's repair asks for the site on the aim before the piece nearest the hit.
 	var src: String = FileAccess.get_file_as_string("res://src/client/held_item.gd")
-	var at: int = src.find("func _repair_here")
+	var at: int = src.find("func _repair_aim")
 	var body: String = src.substr(at, src.find("\nfunc ", at + 10) - at)
-	check(body.find("site_on_ray") > 0 and body.find("site_on_ray") < body.find("structure_id_near"), "_repair_here asks site_on_ray before structure_id_near")
+	check(body.find("site_on_ray") > 0 and body.find("site_on_ray") < body.find("structure_id_near"), "_repair_aim asks site_on_ray before structure_id_near")
 
 	view.free()
 	_ghost_on_site_checks()
