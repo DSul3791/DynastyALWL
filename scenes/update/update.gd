@@ -84,8 +84,9 @@ static func mount_models() -> bool:
 		return true
 
 	var path: String = OS.get_executable_path().get_base_dir().path_join(MODELS)
+	var whole: bool = FileAccess.get_file_as_string(path.get_base_dir().path_join(MODELS_NOTE)).strip_edges().length() == 64   # the note is written only after the hash check
 
-	if OS.has_feature("editor") or not FileAccess.file_exists(path) or not ProjectSettings.load_resource_pack(path, false):
+	if OS.has_feature("editor") or not whole or not FileAccess.file_exists(path) or not ProjectSettings.load_resource_pack(path, false):
 		return false
 
 	Engine.set_meta("models_mounted", true)   # replace_files false: the game's own pack wins on any file both hold
@@ -235,11 +236,15 @@ func _models(pack: Dictionary) -> String:
 	if pack.is_empty() or (FileAccess.file_exists(path) and FileAccess.get_file_as_string(note).strip_edges() == pack["sha256"]):
 		return ""
 
-	var part: String = path + ".part"
+	# Straight into its place, no rename (Dave 17 Dec 2026, build 13643: "could not be put in the folder" when Windows refused the rename).
+	# No note until the hash is right: mount_models skips a pack without its note, and the next start downloads again.
+	DirAccess.remove_absolute(note)
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(path + ".part")   # left by build 13643
 	_head = "Downloading the game models. Please wait..."
 	_label.text = _head
 	_http.timeout = DOWNLOAD_TIMEOUT_S
-	_http.download_file = part
+	_http.download_file = path
 	_http.download_chunk_size = 1 << 20
 
 	if _http.request(_site + str(pack["pck"])) != OK:
@@ -254,25 +259,22 @@ func _models(pack: Dictionary) -> String:
 		why = "models download result %d, code %d" % [int(got[0]), int(got[1])]
 	else:
 		_label.text = _head + "\nChecking the download"
-
-		var digest: String = await _sha256(part)
+		var digest: String = await _sha256(path)
 
 		if digest != pack["sha256"]:
 			why = "the models download is damaged"
 		else:
-			DirAccess.remove_absolute(note)   # no note until the new pack is in place: a stop half way downloads again next time
-			DirAccess.remove_absolute(path)
+			var file: FileAccess = FileAccess.open(note, FileAccess.WRITE)
 
-			if DirAccess.rename_absolute(part, path) != OK:
-				why = "the models could not be put in the game folder"
+			if file == null:
+				why = "the models note could not be written in the game folder"
 			else:
-				var file: FileAccess = FileAccess.open(note, FileAccess.WRITE)
+				file.store_string(str(pack["sha256"]))
+				file.close()
 
-				if file != null:
-					file.store_string(str(pack["sha256"]))
-					file.close()
+	if why != "":
+		DirAccess.remove_absolute(path)
 
-	DirAccess.remove_absolute(part)
 	return why
 
 
@@ -426,6 +428,7 @@ func _sha256(path: String) -> String:
 		ctx.update(file.get_buffer(4 << 20))
 		await get_tree().process_frame
 
+	file.close()   # Windows keeps a file open for reading from being moved or deleted
 	return ctx.finish().hex_encode()
 
 
