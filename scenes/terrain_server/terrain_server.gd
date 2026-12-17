@@ -709,6 +709,7 @@ func _ready() -> void:
 	items.send_cart_pull = func(peer, id, pace_dms): net.cart_pull.rpc_id(peer, id, pace_dms)
 	items.send_raft_captain = func(peer, id): net.raft_captain.rpc_id(peer, id)
 	items.send_sharpening = func(peer, how, slot): net.sharpening.rpc_id(peer, how, slot)
+	items.send_piece_look = func(peer, id, text): net.piece_look.rpc_id(peer, id, text)
 	items.send_items_moved = func(peer, ids, positions, yaws): net.items_moved.rpc_id(peer, ids, positions, yaws)
 	items.send_logs_moved = func(peer, ids, positions, poses): net.logs_moved.rpc_id(peer, ids, positions, poses)
 	items.send_step_to = func(peer, spot, yaw): net.step_to.rpc_id(peer, spot, yaw)

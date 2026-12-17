@@ -265,6 +265,8 @@ func setup(inventory_view, terrain_net, camera: Camera3D, world_root: Node3D, hu
 
 	if _net != null and _net.has_signal("wheel_share_received"):
 		_net.wheel_share_received.connect(_on_wheel_share)
+	if _net != null and _net.has_signal("piece_look_received"):
+		_net.piece_look_received.connect(_on_piece_look)
 	if _net != null:
 		_net.road_marker_reached.connect(_on_road_marker_reached)
 		_net.survey_refused_at.connect(_on_survey_refused)
@@ -567,6 +569,18 @@ func _hammer_tier() -> int:
 
 # Repair (hammer menu, then left click): the server mends the piece you aim at from materials nearby (building_wear.json) and says what it did.
 func _repair_here() -> void:
+	var id: int = _repair_aim()
+
+	if id == 0:
+		_inv._on_notice("Aim at the wall, floor, roof or station you want to repair, or a blueprint to fill")
+		return
+
+	_arm_play("use", 0.6)
+	_net.inventory_action.rpc_id(1, Net.ACT_REPAIR_STRUCT, id, held_slot + 1, 0, Vector3.ZERO)   # the hammer in hand (protocol 117)
+
+
+# The piece a Repair hammer aims at: a blueprint on the crosshair first, else the finished piece nearest the aim point; 0 none.
+func _repair_aim() -> int:
 	var from: Vector3 = _camera.global_position
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * 8.0)
 	var hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(query)
@@ -580,12 +594,39 @@ func _repair_here() -> void:
 	if id == 0:
 		id = _inv.structure_id_near(hit["position"] if not hit.is_empty() else from - _camera.global_transform.basis.z * 4.0, 3.5, true)
 
-	if id == 0:
-		_inv._on_notice("Aim at the wall, floor, roof or station you want to repair, or a blueprint to fill")
-		return
+	return id
 
-	_arm_play("use", 0.6)
-	_net.inventory_action.rpc_id(1, Net.ACT_REPAIR_STRUCT, id, held_slot + 1, 0, Vector3.ZERO)   # the hammer in hand (protocol 117)
+
+# Dave 17 Dec 2026: "they should show the percentage remaining if you have a hammer in your hand in repair mode without having to hit them
+# first". The caption asks the server for the condition of the aimed piece (ACT_PIECE_LOOK, protocol 189) when the aim moves to another piece
+# and every LOOK_ASK_MS while it stays (wear goes on), and shows the last answer for that piece. Empty while there is no answer yet.
+const LOOK_ASK_MS := 2000
+var _look_answer: Array = [0, ""]   # [piece world id, text] of the last piece_look
+var _look_asked: Array = [0, 0]     # [piece world id, ticks ms] of the last ask
+const LOOK_AIM_MS := 250
+var _look_aim_id: int = 0           # the piece the caption last found under the aim
+var _look_aim_ms: int = -LOOK_AIM_MS
+
+
+func _on_piece_look(id: int, text: String) -> void:
+	_look_answer = [id, text]
+
+
+func _repair_look() -> String:
+	if _camera != null and Time.get_ticks_msec() - _look_aim_ms >= LOOK_AIM_MS:   # the aim ray and piece search 4 times a second, not with every caption
+		_look_aim_ms = Time.get_ticks_msec()
+		_look_aim_id = _repair_aim()
+
+	var id: int = _look_aim_id if _camera != null else 0
+
+	if id == 0 or _net == null:
+		return ""
+
+	if int(_look_asked[0]) != id or Time.get_ticks_msec() - int(_look_asked[1]) >= LOOK_ASK_MS:
+		_look_asked = [id, Time.get_ticks_msec()]
+		_net.inventory_action.rpc_id(1, Net.ACT_PIECE_LOOK, id, 0, 0, Vector3.ZERO)
+
+	return str(_look_answer[1]) if int(_look_answer[0]) == id else ""
 
 
 # A boulder within swing reach under the aim (the hammer breaks it, _strike sends the blow like a pick's).
@@ -4226,6 +4267,11 @@ func _caption() -> String:
 		return text + "   (left click: set down a blue blueprint, then hit it with a hammer to add the materials; right click: the list; %s)" % _snap_hint()   # placing never takes materials (Dave 18 Nov 2026)
 
 	if _hammer_tier() > 0 and blueprints.mode == "repair":
+		var look: String = _repair_look()
+
+		if look != "":
+			return "%s   (left click: repair; right click: the menu)" % look
+
 		return "Repair: left click a worn piece to mend it, or a blueprint to fill it from all around you; right click: the menu"
 
 	if _hammer_tier() > 0 and blueprints.mode == "save":
