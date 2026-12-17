@@ -119,6 +119,7 @@ static func show_stack(view, slot, number: int, count: int, wear: int, tooltip: 
 		slot.set_item(null, 0)
 		slot.set_caption("")
 		slot.set_wear(1.0)
+		slot.set_water(-1.0)
 		slot.tooltip_text = tooltip
 		return
 
@@ -137,6 +138,8 @@ static func show_stack(view, slot, number: int, count: int, wear: int, tooltip: 
 			fraction = clampf(1.0 - float(wear) / float(durability), 0.0, 1.0)
 
 	slot.set_wear(fraction)
+	var cap_ml: int = int(view.table.entry(item_id).get("capacity_ml", 0))
+	slot.set_water(clampf(float(wear) / float(cap_ml), 0.0, 1.0) if cap_ml > 0 else -1.0)   # a container keeps its water in wear (mL): the level gauge
 	slot.tooltip_text = tooltip
 
 

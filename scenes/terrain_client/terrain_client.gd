@@ -2091,6 +2091,7 @@ func _welcome_body(info: Dictionary) -> void:
 	items.gather_event = func():
 		feel.strike(0.0, 0.3)
 	items.eat_event = func(item_id): sound.itemfx.eat(item_id)
+	items.fill_event = func(): sound.itemfx.fill()
 	items.bellows_event = func(at: Vector3): sound.workshop.bellows(at)
 	items.worn_event = func(changed: Array, ids: Array) -> void:
 		if not test_gear:

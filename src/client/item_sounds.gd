@@ -47,6 +47,9 @@ const WORK_TYPES := {"twine": "twine", "stone_axe": "knap", "stone_knife": "knap
 # Eating and drinking food make no sound (Dave 17 Nov 2026: "doesnt need sound for eating remove the sound"); a mouthful of water
 # (container or water's edge) gulps, and a poultice or bandage sounds as it is applied.
 const EAT := {"drink": ["drink_gulp", -16.0], "poultice": ["heal_poultice", -16.0], "bandage": ["heal_bandage", -16.0]}
+# Water into a container at the water's edge or a tank (Dave 16 Dec 2026): the swim stroke clips, a scoop of water, at their own level (swim_sounds.gd STROKE_DB).
+const FILL := ["swim_stroke", -17.0]
+const FILL_DIR := "res://assets/audio/swim/"
 const COOKING_DIR := "res://assets/audio/cooking/"
 const COOKING_RECORDED_DIR := "res://assets/audio/recorded/cooking/"
 const FUEL_WINDOW_MSEC := 1500
@@ -69,6 +72,7 @@ var _work: AudioStreamPlayer
 var _work_recipe: int = 0   # the recipe the work sound is playing for (0 none)
 var work_played: int = 0
 var eat_played: int = 0
+var fill_played: int = 0              # container fills played (fill), for checks
 var _mouth: AudioStreamPlayer
 var others_played: int = 0              # other players' gulps and pickups played (other_at), for checks
 var _fuel_msec: int = -100000
@@ -285,6 +289,26 @@ func eat(kind: String) -> bool:
 	_mouth.play()
 	eat_played += 1
 	last = "%s_%d (%s)" % [entry[0], pick, SoundStage.tag(list[pick])]
+	return true
+
+
+# A container filled with water (inventory_view.gd fill_event). False when nothing played.
+func fill() -> bool:
+	if not _streams.has(FILL[0]):
+		_streams[FILL[0]] = SoundStage._find(FILL_DIR, str(FILL[0]))
+
+	var list: Array = _streams[FILL[0]]
+
+	if list.is_empty():
+		return false
+
+	var pick: int = _rng.randi_range(0, list.size() - 1)
+	_mouth.stream = list[pick]
+	_mouth.volume_db = float(FILL[1]) + _rng.randf_range(-1.0, 1.0)
+	_mouth.pitch_scale = _rng.randf_range(0.95, 1.05)
+	_mouth.play()
+	fill_played += 1
+	last = "%s_%d (%s)" % [FILL[0], pick, SoundStage.tag(list[pick])]
 	return true
 
 

@@ -133,6 +133,7 @@ var _prompt: Label
 var _site_list: RichTextLabel   # under the prompt on a blueprint site: the materials it still needs, green when you have them to hand and red when not (Dave 5 Nov 2026)
 var cover_index                        # the client's Cover.Index: lean-to roofs are added to it
 var tool_event: Callable               # ("broke" | "repaired") when a tool in the pack wears out or is mended (sounds)
+var fill_event: Callable               # () when E at water put water into a container in the pack (the fill sound)
 var _block_next_msec: int = 0
 var chest_event: Callable              # ("open" | "close" | "put" | "take", position) for the chest sounds
 var chest_mode: bool = false           # the panel on screen is a chest, not the pack and recipes
@@ -2770,12 +2771,20 @@ func _on_slots(bytes: PackedByteArray) -> void:
 			inventory.wear[slot] = bytes.decode_u16(at + 7)
 			inventory.inst[slot] = insts.get(slot, {}) if inventory.numbers[slot] != 0 else {}
 			_tool_cue(slot, was_number, was_wear, was_broken, was_most)
+			_fill_cue(slot, was_number, was_wear)
 
 			if inventory.numbers[slot] != 0 and inventory.numbers[slot] != was_number:
 				BasicLook.warm_item(table.id_of(inventory.numbers[slot]))   # its model is read ahead, one file at a time, before it is taken in hand (by need)
 
 	FrameProbe.stop("inventory: slots and their sounds", t)   # Lane A r4: one slot message took 134 ms with no chest open; named to find which step
 	_after_slots()
+
+
+# The fill sound (Dave 16 Dec 2026): a container's water rose soon after E at the water (drink()). A drink from it lowers the water: no sound here.
+func _fill_cue(slot: int, was_number: int, was_wear: int) -> void:
+	if fill_event.is_valid() and inventory.numbers[slot] == was_number and inventory.wear[slot] > was_wear and container_cap(slot) > 0 \
+			and _drink_msec > 0 and Time.get_ticks_msec() - _drink_msec < DRINK_WINDOW_MSEC:
+		fill_event.call()
 
 
 # The break and repair sounds of a slot that just changed.
