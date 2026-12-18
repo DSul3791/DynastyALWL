@@ -332,6 +332,70 @@ func _load_sim_water(path: String) -> void:
 			# draw line, so only the pools were drawn. A painted river cell is always drawn, at least RIVER_FILM_M deep; the liquid sheet shows it as one ribbon.
 			sim_levels[k] = heights[k] + maxf(depth[k], RIVER_FILM_M)
 
+	_settle_lakes_to_lip()
+
+
+# A lake never stands over its rim (Dave 18 Dec 2026, TODO "Lakes stand over their lip", world_audit --lakes: 15 of 143 lakes stood 0.30 to
+# 0.64 m over the dry ground at their rim, the sheet folding down past it): "if the lake isn't suppose to flow into a river ... the water
+# source needs to be set lower. whatever makes it right." The lip is the lowest dry ground beside a lake (joined lake-class wet samples).
+# A settled lake's dry shore can stand up to WetMeters under its level (water too thin to draw), so only a lake more than LAKE_OVER_M over
+# its lip spills; it is lowered to LAKE_LIP_TO_M over the lip (the lip stays dry and the sheet meets the rim), and samples left thinner
+# than WetMeters turn dry. Water leaving by a river is wet, so it is no lip; ground under the sea is never a lip. Done at load on the settled water, so the kept world's tiles are right without a new bake, the same on the
+# server and every client. The ground is not touched.
+const LAKE_CLASS := 2
+const LAKE_OVER_M := 0.2
+const LAKE_LIP_TO_M := 0.1
+
+
+func _settle_lakes_to_lip() -> void:
+	var n: int = samples
+
+	if water_class.size() != n * n or sim_levels.size() != n * n:
+		return
+
+	var seen: PackedByteArray = PackedByteArray()
+	seen.resize(n * n)
+
+	for start in range(n * n):
+		if seen[start] or water_class[start] != LAKE_CLASS or is_nan(sim_levels[start]):
+			continue
+
+		var members: PackedInt32Array = PackedInt32Array([start])
+		seen[start] = 1
+		var head: int = 0
+		var top: float = -INF
+		var lip: float = INF
+
+		while head < members.size():
+			var k: int = members[head]
+			head += 1
+			top = maxf(top, sim_levels[k])
+			var i: int = k % n
+			@warning_ignore("integer_division")
+			var j: int = k / n
+
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if i + d.x < 0 or j + d.y < 0 or i + d.x >= n or j + d.y >= n:
+					continue
+
+				var m: int = (j + d.y) * n + i + d.x
+
+				if is_nan(sim_levels[m]):
+					if heights[m] > 0.0:
+						lip = minf(lip, heights[m])
+				elif not seen[m] and water_class[m] == LAKE_CLASS:
+					seen[m] = 1
+					members.append(m)
+
+		if lip == INF or top <= lip + LAKE_OVER_M:
+			continue
+
+		var level: float = lip + LAKE_LIP_TO_M
+
+		for k in members:
+			if sim_levels[k] > level:
+				sim_levels[k] = level if level - heights[k] >= WetMeters else NAN
+
 
 func set_sim(levels: PackedFloat32Array, falls: PackedFloat32Array) -> void:
 	_sim_mutex.lock()
