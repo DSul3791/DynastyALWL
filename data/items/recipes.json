@@ -4188,16 +4188,16 @@
 			"needs": [
 				[
 					"wheat_sheaf",
-					1
+					10
 				]
 			],
 			"gives": [
 				"wheat",
-				6
+				60
 			],
-			"craft_s": 1.0,
+			"craft_s": 5.0,
 			"known": true,
-			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. One grain a dot; about 9 in 10 grow; a plant gives one sheaf with a sickle (half by hand); a sheaf gives 6 grain (Dave: 4 to 8 a plant), about 5 times the grain sown."
+			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. One grain a dot; about 9 in 10 grow; a plant gives one sheaf with a sickle (half by hand); a sheaf gives 6 grain (Dave: 4 to 8 a plant), about 5 times the grain sown. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
 		},
 		"thresh_barley": {
 			"number": 833,
@@ -4206,16 +4206,16 @@
 			"needs": [
 				[
 					"barley_sheaf",
-					1
+					10
 				]
 			],
 			"gives": [
 				"barley",
-				6
+				60
 			],
-			"craft_s": 1.0,
+			"craft_s": 5.0,
 			"known": true,
-			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. One grain a dot; about 9 in 10 grow; a plant gives one sheaf with a sickle (half by hand); a sheaf gives 6 grain (Dave: 4 to 8 a plant), about 5 times the grain sown."
+			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. One grain a dot; about 9 in 10 grow; a plant gives one sheaf with a sickle (half by hand); a sheaf gives 6 grain (Dave: 4 to 8 a plant), about 5 times the grain sown. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
 		},
 		"thresh_oats": {
 			"number": 834,
@@ -4224,16 +4224,16 @@
 			"needs": [
 				[
 					"oat_sheaf",
-					1
+					10
 				]
 			],
 			"gives": [
 				"oats",
-				6
+				60
 			],
-			"craft_s": 1.0,
+			"craft_s": 5.0,
 			"known": true,
-			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. One grain a dot; about 9 in 10 grow; a plant gives one sheaf with a sickle (half by hand); a sheaf gives 6 grain (Dave: 4 to 8 a plant), about 5 times the grain sown."
+			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. One grain a dot; about 9 in 10 grow; a plant gives one sheaf with a sickle (half by hand); a sheaf gives 6 grain (Dave: 4 to 8 a plant), about 5 times the grain sown. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
 		},
 		"thresh_rye": {
 			"number": 835,
@@ -4242,16 +4242,16 @@
 			"needs": [
 				[
 					"rye_sheaf",
-					1
+					10
 				]
 			],
 			"gives": [
 				"rye",
-				6
+				60
 			],
-			"craft_s": 1.0,
+			"craft_s": 5.0,
 			"known": true,
-			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. One grain a dot; about 9 in 10 grow; a plant gives one sheaf with a sickle (half by hand); a sheaf gives 6 grain (Dave: 4 to 8 a plant), about 5 times the grain sown."
+			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. One grain a dot; about 9 in 10 grow; a plant gives one sheaf with a sickle (half by hand); a sheaf gives 6 grain (Dave: 4 to 8 a plant), about 5 times the grain sown. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
 		},
 		"flour_from_wheat": {
 			"number": 222,

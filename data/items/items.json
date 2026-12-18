@@ -3753,8 +3753,8 @@
 			"kind": "material",
 			"stack": 10000,
 			"look_alikes": [],
-			"value": 4,
-			"sell_lot": 20
+			"value": 1,
+			"sell_lot": 5
 		},
 		"barley": {
 			"number": 333,
@@ -3763,8 +3763,8 @@
 			"kind": "material",
 			"stack": 10000,
 			"look_alikes": [],
-			"value": 4,
-			"sell_lot": 20
+			"value": 1,
+			"sell_lot": 5
 		},
 		"carrot": {
 			"number": 334,
@@ -4354,8 +4354,8 @@
 			"kind": "material",
 			"stack": 10000,
 			"look_alikes": [],
-			"value": 4,
-			"sell_lot": 20
+			"value": 1,
+			"sell_lot": 5
 		},
 		"rye": {
 			"number": 375,
@@ -4364,8 +4364,8 @@
 			"kind": "material",
 			"stack": 10000,
 			"look_alikes": [],
-			"value": 4,
-			"sell_lot": 20
+			"value": 1,
+			"sell_lot": 5
 		},
 		"cabbage": {
 			"number": 376,

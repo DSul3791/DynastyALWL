@@ -29808,7 +29808,7 @@ func till_garden(peer: int, inv, at: Vector3, held_slot: int, yaw_deg: int, size
 
 
 # Dave 18 Dec 2026: "would be nice just to regarden till over an old one and have it remove the old weird squares in the garden." A new garden takes
-# up every old tilled bed and 10 m tilled block under it (one of its square metres within 0.75 m of one of the new garden's), with their crops, so
+# up every old tilled bed and 10 m tilled block under it (one of its square metres nearer than BED_GAP_M to one of the new garden's), with their crops, so
 # the new one tills as one; only beds the player may take down (their own or their clan's). -> how many went.
 func _reclaim_garden(peer: int, cells: Array) -> int:
 	if cells.is_empty():
@@ -29846,7 +29846,7 @@ func _reclaim_garden(peer: int, cells: Array) -> int:
 					var k: Vector2i = Vector2i(floori(cell.x) + dx, floori(cell.z) + dz)
 
 					for c in mine.get(k, []):
-						if Vector2(cell.x, cell.z).distance_to(c) <= 0.75:
+						if Vector2(cell.x, cell.z).distance_to(c) < PlacementRules.BED_GAP_M:   # the gap _till_cell keeps: a bed nearer would refuse the new metre
 							return true
 
 			return false)
@@ -30351,7 +30351,8 @@ func plant_grid(peer: int, inv, held_slot: int, number: int, code: int, at: Vect
 	var stock: Dictionary = _stock_of(peer)
 	var per_spot: int = FarmRules.sow_count(_crop_table().get(crop_id, {}), item_id) if kind == "seed" else 1   # seeds sown in one spot (crops.json sow_seeds: a pinch, not one grain; threshed grain one a dot, FarmRules.sow_count)
 	var held_n: int = _stock_have(inv, number, stock)
-	var have: int = ceili(float(held_n) / float(per_spot))   # the spots it sows: the last one takes what is left (a seed saved before pinches, 23 Nov 2026, still sows; no gatekeeping)
+	var grain: bool = kind == "seed" and str(_crop_table().get(crop_id, {}).get("grain_seed", "")) == item_id   # threshed grain: a full spot, one grain a dot (R-FARM-GRAIN-LOOP)
+	var have: int = floori(float(held_n) / float(per_spot)) if grain else ceili(float(held_n) / float(per_spot))   # the spots it sows: loose seed's last spot takes what is left (a seed saved before pinches, 23 Nov 2026, still sows; no gatekeeping)
 	var cells: PackedByteArray = PackedByteArray()
 	var ok_spots: Array = []   # [point index, spot, bed, crop key]
 	var used: Dictionary = {}

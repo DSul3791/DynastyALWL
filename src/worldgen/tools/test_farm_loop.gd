@@ -250,13 +250,22 @@ func _init() -> void:
 	var recipes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/recipes.json"))["recipes"]
 	var thresh: int = int(recipes["thresh_wheat"]["number"])
 	var grain_before: int = count("wheat")
-	items.action(1, Net.ACT_CRAFT_QUEUE, thresh, 0, sheaves, CraftHand.at(items, 1, thresh))
+	var per_craft: int = int(recipes["thresh_wheat"]["needs"][0][1])
+	var crafts: int = floori(float(sheaves) / float(per_craft))
 
-	for i in sheaves + 2:
-		items._craft_tick(float(recipes["thresh_wheat"]["craft_s"]) + 0.5)
+	while crafts > 0:   # the queue takes at most 20 at once (CRAFT_QUEUE_MAX_COUNT)
+		var batch: int = mini(crafts, 20)
+		items._last_queue_act.clear()
+		items.action(1, Net.ACT_CRAFT_QUEUE, thresh, 0, batch, CraftHand.at(items, 1, thresh))
+
+		for i in batch + 2:
+			items._craft_tick(float(recipes["thresh_wheat"]["craft_s"]) + 0.5)
+
+		crafts -= batch
 
 	var grain: int = count("wheat") - grain_before
-	check(count("wheat_sheaf") == sheaf_before and grain == sheaves * int(recipes["thresh_wheat"]["gives"][1]), "threshing gives the grain (%d from %d sheaves)" % [grain, sheaves])
+	var threshed: int = floori(float(sheaves) / float(per_craft)) * per_craft
+	check(count("wheat_sheaf") - sheaf_before == sheaves - threshed and grain == threshed / per_craft * int(recipes["thresh_wheat"]["gives"][1]), "threshing gives the grain (%d from %d sheaves)" % [grain, threshed])
 	check(grain >= 4 * 4 * pinch_grain(), "at least four times the grain sown: the patch again and more to eat (%d spots)" % int(float(grain) / float(pinch_grain())))
 	restart("threshed")
 
