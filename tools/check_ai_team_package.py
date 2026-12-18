@@ -145,9 +145,10 @@ import json
 settings=json.loads((root/'.claude/settings.json').read_text(encoding='utf-8'))
 for key in ('enabledPlugins','extraKnownMarketplaces','mcpServers','enableAllProjectMcpServers','enabledMcpjsonServers'):
     if key in settings: errors.append(f'UNREVIEWED SETTINGS KEY {key}: review it, then update this check')
-# Hooks: only the team's own warn-only checks (Dave 25 Nov 2026, team audit step 4): PreToolUse on Bash, each running
-# tools/hooks/warn.sh, which always exits 0. Any other hook, event or a blocking onFailure needs a reviewed change here.
-WARN_HOOK=re.compile(r'^bash "\$\{CLAUDE_PROJECT_DIR\}/tools/hooks/warn\.sh" (commit|push)$')
+# Hooks: only the team's own checks: PreToolUse on Bash, each running tools/hooks/warn.sh (warn only, always exits 0; Dave 25 Nov 2026,
+# team audit step 4) or tools/hooks/lessons_block.sh (blocks a push on a known mistake; Dave 18 Dec 2026, R-TEAM-LESSONS).
+# Any other hook, event or a blocking onFailure needs a reviewed change here.
+WARN_HOOK=re.compile(r'^bash "\$\{CLAUDE_PROJECT_DIR\}/tools/hooks/(warn\.sh" (commit|push)|lessons_block\.sh")$')
 hooks=settings.get('hooks',{})
 groups=hooks.get('PreToolUse',[]) if isinstance(hooks,dict) else None
 if not isinstance(groups,list) or set(hooks)-{'PreToolUse'}:

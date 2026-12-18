@@ -113,6 +113,12 @@
             "if": "Bash(git push *)",
             "command": "bash \"${CLAUDE_PROJECT_DIR}/tools/hooks/warn.sh\" push",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "if": "Bash(git push *)",
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/tools/hooks/lessons_block.sh\"",
+            "timeout": 30
           }
         ]
       }

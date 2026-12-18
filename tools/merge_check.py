@@ -100,45 +100,10 @@ try:
 except FileNotFoundError:
     pass
 
-# 3b. the other numbered tables (lessons 16 Dec 2026: a missed next_number in blueprints.json, recipes.json or gathered.json reached review
-# in #2426, #2542, #2543 and #2579): numbers unique in each, next_number above the highest. gathered.json shares items.json's numbers
-# (validate_items), so its next_number must be above the highest of both. WARN only (coordinator 16 Dec 2026): making it block is a gate
-# change and waits for Dave.
-def _numbers(rel):
-    out = []
-
-    def walk(x):
-        if isinstance(x, dict):
-            if isinstance(x.get("number"), int):
-                out.append((x["number"], x.get("name", "?")))
-            for v in x.values():
-                walk(v)
-        elif isinstance(x, list):
-            for v in x:
-                walk(v)
-
-    table = json.load(open(rel, encoding="utf-8"))
-    walk(table)
-    return table, out
-
-try:
-    item_nums = [n for n, _ in _numbers("data/items/items.json")[1]]
-    for rel, shared in [("data/items/blueprints.json", []), ("data/items/recipes.json", []), ("data/items/gathered.json", item_nums)]:
-        if not os.path.isfile(rel):
-            continue
-        table, nums = _numbers(rel)
-        if rel != "data/items/gathered.json":
-            seen = {}
-            for n, name in nums:
-                if n in seen:
-                    print("WARNING: %s: number %d used twice (%s and %s)" % (rel, n, seen[n], name))
-                seen[n] = name
-        top = max([n for n, _ in nums] + shared + [0])
-        nxt = table.get("next_number")
-        if isinstance(nxt, int) and top > 0 and nxt <= top:
-            print("WARNING: %s next_number is %s but the highest number is %d (set it to %d)" % (rel, nxt, top, top + 1))
-except FileNotFoundError:
-    pass
+# 3b. known mistakes (docs/ai-team/LESSONS.md): tools/check_lessons.py, blocking (Dave 18 Dec 2026, R-TEAM-LESSONS)
+lessons = subprocess.run([sys.executable, "-I", "tools/check_lessons.py"], capture_output=True, text=True)
+if lessons.returncode != 0:
+    bad("tools/check_lessons.py (a known mistake):\n" + (lessons.stdout.strip()[-2000:] or lessons.stderr.strip()[-300:]))
 
 # 4. action ids unique
 net = "src/stream/terrain_net.gd"
@@ -360,10 +325,6 @@ if watch_self.returncode != 0:   # warn first, block on the 3rd flag (tools/warn
 master = subprocess.run([sys.executable, "tools/item_master.py", "--check"], capture_output=True, text=True)
 if master.returncode != 0:   # a warning only: the master list lives outside the repo (tech/ITEM_MASTER.md)
     print("WARNING:", master.stdout.strip())
-
-parse = subprocess.run([sys.executable, "tools/parse_scan.py"], capture_output=True, text=True)
-if parse.returncode != 0:   # warn-only for now (a new check starts warn-only): a clashing or twice-defined name stops Godot loading the file (#2302, #2389)
-    print("WARNING: parse_scan (fix before a lane run):\n" + parse.stdout.strip()[-1500:])
 
 if problems:
     print("MERGE CHECK FAILED:")
