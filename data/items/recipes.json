@@ -4193,11 +4193,11 @@
 			],
 			"gives": [
 				"wheat",
-				60
+				1200
 			],
 			"craft_s": 5.0,
 			"known": true,
-			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. One grain a dot; about 9 in 10 grow; a plant gives one sheaf with a sickle (half by hand); a sheaf gives 6 grain (Dave: 4 to 8 a plant), about 5 times the grain sown. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
+			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. A sheaf with a sickle (half by hand); Grain at real weight: one grain a plant, 64 a square metre; a sheaf is one plant, about 3 stalks of 40 grain (Dave: 2 to 5 stalks of 30 to 75), so 120. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
 		},
 		"thresh_barley": {
 			"number": 833,
@@ -4211,11 +4211,11 @@
 			],
 			"gives": [
 				"barley",
-				60
+				1200
 			],
 			"craft_s": 5.0,
 			"known": true,
-			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. One grain a dot; about 9 in 10 grow; a plant gives one sheaf with a sickle (half by hand); a sheaf gives 6 grain (Dave: 4 to 8 a plant), about 5 times the grain sown. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
+			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. A sheaf with a sickle (half by hand); Grain at real weight: one grain a plant, 64 a square metre; a sheaf is one plant, about 3 stalks of 40 grain (Dave: 2 to 5 stalks of 30 to 75), so 120. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
 		},
 		"thresh_oats": {
 			"number": 834,
@@ -4229,11 +4229,11 @@
 			],
 			"gives": [
 				"oats",
-				60
+				1200
 			],
 			"craft_s": 5.0,
 			"known": true,
-			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. One grain a dot; about 9 in 10 grow; a plant gives one sheaf with a sickle (half by hand); a sheaf gives 6 grain (Dave: 4 to 8 a plant), about 5 times the grain sown. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
+			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. A sheaf with a sickle (half by hand); Grain at real weight: one grain a plant, 64 a square metre; a sheaf is one plant, about 3 stalks of 40 grain (Dave: 2 to 5 stalks of 30 to 75), so 120. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
 		},
 		"thresh_rye": {
 			"number": 835,
@@ -4247,11 +4247,11 @@
 			],
 			"gives": [
 				"rye",
-				60
+				1200
 			],
 			"craft_s": 5.0,
 			"known": true,
-			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. One grain a dot; about 9 in 10 grow; a plant gives one sheaf with a sickle (half by hand); a sheaf gives 6 grain (Dave: 4 to 8 a plant), about 5 times the grain sown. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
+			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. A sheaf with a sickle (half by hand); Grain at real weight: one grain a plant, 64 a square metre; a sheaf is one plant, about 3 stalks of 40 grain (Dave: 2 to 5 stalks of 30 to 75), so 120. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
 		},
 		"flour_from_wheat": {
 			"number": 222,
@@ -4260,7 +4260,7 @@
 			"needs": [
 				[
 					"wheat",
-					60
+					11000
 				]
 			],
 			"gives": [
@@ -4278,7 +4278,7 @@
 			"needs": [
 				[
 					"barley",
-					60
+					11000
 				]
 			],
 			"gives": [
@@ -4848,7 +4848,7 @@
 			"needs": [
 				[
 					"oats",
-					60
+					14300
 				]
 			],
 			"gives": [
@@ -4866,7 +4866,7 @@
 			"needs": [
 				[
 					"rye",
-					60
+					16700
 				]
 			],
 			"gives": [
@@ -4884,7 +4884,7 @@
 			"needs": [
 				[
 					"oats",
-					8
+					2300
 				],
 				[
 					"water",
@@ -4906,7 +4906,7 @@
 			"needs": [
 				[
 					"oats",
-					8
+					2300
 				],
 				[
 					"water",
@@ -4932,7 +4932,7 @@
 			"needs": [
 				[
 					"oats",
-					8
+					2300
 				],
 				[
 					"water",
@@ -4962,7 +4962,7 @@
 			"needs": [
 				[
 					"barley",
-					40
+					2200
 				],
 				[
 					"wild_carrot_roots",
@@ -8510,7 +8510,7 @@
 		"prep_fish_pie": {"number": 453, "name": "Unbaked fish pie", "category": "Food and drink", "needs": [["trout", 1], ["flour", 1], ["onion", 1]], "gives": ["unbaked_fish_pie", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"prep_garlic_bread": {"number": 454, "name": "Unbaked garlic flatbread", "category": "Food and drink", "needs": [["flour", 2], ["wild_garlic_leaves", 1]], "gives": ["unbaked_garlic_flatbread", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"cook_garlic_bread_griddle": {"number": 455, "name": "Garlic bread (griddle)", "category": "Food and drink", "needs": [["unbaked_garlic_flatbread", 2]], "gives": ["garlic_bread", 2], "craft_s": 8.0, "station": "griddle", "known": true},
-		"prep_oat_cakes": {"number": 456, "name": "Unbaked oatcakes", "category": "Food and drink", "needs": [["oats", 40], ["animal_fat", 1]], "gives": ["unbaked_oatcakes", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
+		"prep_oat_cakes": {"number": 456, "name": "Unbaked oatcakes", "category": "Food and drink", "needs": [["oats", 2900], ["animal_fat", 1]], "gives": ["unbaked_oatcakes", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"cook_oat_cakes_griddle": {"number": 457, "name": "Oat cakes (griddle)", "category": "Food and drink", "needs": [["unbaked_oatcakes", 2]], "gives": ["oat_cakes", 2], "craft_s": 8.0, "station": "griddle", "known": true},
 		"prep_banana_fritter": {"number": 458, "name": "Banana fritter batter", "category": "Food and drink", "needs": [["bananas", 2], ["flour", 1]], "gives": ["banana_fritter_batter", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"cook_banana_fritter_griddle": {"number": 459, "name": "Banana fritter (griddle)", "category": "Food and drink", "needs": [["banana_fritter_batter", 2]], "gives": ["banana_fritter", 2], "craft_s": 8.0, "station": "griddle", "known": true, "retired": true, "note_retired": "Dave 3 Dec 2026 (R-FOOD-FIRE-OR-POT): fried food needs a pan, so cook_banana_fritter itself is at the Griddle now (dishes.json)"},

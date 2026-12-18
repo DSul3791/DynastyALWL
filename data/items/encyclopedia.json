@@ -5233,10 +5233,10 @@
 			"kind": "material",
 			"description": "Ground grain. The start of bread.",
 			"how_to_get": [
-				"Craft at a hand mill: 60 Wheat",
-				"Craft at a hand mill: 60 Barley",
-				"Craft at a hand mill: 60 Oats",
-				"Craft at a hand mill: 60 Rye",
+				"Craft at a hand mill: 11000 Wheat",
+				"Craft at a hand mill: 11000 Barley",
+				"Craft at a hand mill: 14300 Oats",
+				"Craft at a hand mill: 16700 Rye",
 				"Craft at a hand mill: 3 Wild grain"
 			],
 			"used_for": [
@@ -6513,7 +6513,7 @@
 			"kind": "food",
 			"description": "Oats simmered thick in water.",
 			"how_to_get": [
-				"Craft at a campfire pot: 8 Oats, 1 Water"
+				"Craft at a campfire pot: 2300 Oats, 1 Water"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -6523,7 +6523,7 @@
 			"kind": "food",
 			"description": "A thin warm broth of barley and carrot.",
 			"how_to_get": [
-				"Craft at a campfire pot: 40 Barley, 1 Wild carrot roots, 1 Water"
+				"Craft at a campfire pot: 2200 Barley, 1 Wild carrot roots, 1 Water"
 			],
 			"used_for": [],
 			"obtainable_now": true

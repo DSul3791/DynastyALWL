@@ -262,9 +262,11 @@ func seeds_part() -> void:
 
 		if crops()[crop].has("grain_seed"):   # a grain: its sheaves thresh into the grain that sows it (grain loop, Dave 18 Dec 2026)
 			var thresh: Dictionary = recipe_table().get("thresh_%s" % crop, {})
-			var grain_back: int = int(crops()[crop]["yields"][0][1]) * int((thresh.get("gives", ["", 0]) as Array)[1])
+			var per_sheaf: float = float((thresh.get("gives", ["", 0]) as Array)[1]) / float(maxi(int(thresh.get("needs", [["", 1]])[0][1]), 1))
+			var grain_back: int = floori(float(crops()[crop]["yields"][0][1]) * per_sheaf)
+			var plants: int = roundi(1.0 / float(crops()[crop].get("plant_m", crops()[crop]["dot_m"])))
 
-			if thresh.is_empty() or str(thresh["needs"][0][0]) != str(crops()[crop]["yields"][0][0]) or grain_back < 3 * roundi(1.0 / float(crops()[crop]["dot_m"])) * roundi(1.0 / float(crops()[crop]["dot_m"])):
+			if thresh.is_empty() or str(thresh["needs"][0][0]) != str(crops()[crop]["yields"][0][0]) or grain_back < 3 * plants * plants:
 				thin_back.append(str(crop))
 		elif back.size() != 2 or str(back[0]) != seed_id or int(back[1][0]) < 3 * pinch(crop):
 			thin_back.append(str(crop))

@@ -5,7 +5,7 @@ extends SceneTree
 #   1. gather wild seed from tall grass: hundreds of seeds, one pack slot, a few grams;
 #   2. till a 2 x 2 patch with the hoe and sow it in one Plant grid click: four pinches taken, the player told how many;
 #   3. grow it through wet days to ripe; 4. harvest with the sickle: sheaves and straw; 4b. thresh the sheaves by hand into grain
-#   (grain loop, Dave 18 Dec 2026: about 5 times the grain sown); 5. replant the patch from the grain, one grain a dot;
+#   (grain loop, Dave 18 Dec 2026: real grain, one a plant); 5. replant the patch from the grain, one grain a plant;
 #   6. store the grain in a Storage barrel; 7. grind flour at a quern;
 #   and a restart between each, comparing the pack, the barrel and the beds before and after.
 #   godot --headless --path . --script res://src/worldgen/tools/test_farm_loop.gd
@@ -56,9 +56,9 @@ func n(id: String) -> int:
 	return items.table.number_of(id)
 
 
-# Grain sown in one spot: one grain a dot (crops.json dot_m, FarmRules.sow_count; Dave 18 Dec 2026).
+# Grain sown in one spot: one grain a plant (crops.json plant_m, FarmRules.sow_count; Dave 18 Dec 2026).
 func pinch_grain() -> int:
-	var side: int = roundi(1.0 / float(items._crop_table()["wheat"]["dot_m"]))
+	var side: int = roundi(1.0 / float(items._crop_table()["wheat"]["plant_m"]))
 	return side * side
 
 
@@ -241,7 +241,7 @@ func _init() -> void:
 	var sheaves: int = count("wheat_sheaf") - sheaf_before
 	check(items._crops.is_empty(), "the four beds are harvested")
 	var row: Array = items._crop_table()["wheat"]["yields"][0]
-	check(sheaves >= 4 * int(row[1]) and sheaves <= 4 * int(row[row.size() - 1]), "the full sheaves, about 9 in 10 of the grain sown (%d)" % sheaves)
+	check(sheaves >= 4 * int(row[1]) and sheaves <= 4 * int(row[row.size() - 1]), "the full sheaves, one a plant, about 9 in 10 of the grain sown (%d)" % sheaves)
 	check(count("straw") > straw_before, "and straw (%d)" % (count("straw") - straw_before))
 	check(count("wheat_seeds") == seed_before, "and no loose seed: the grain is the seed")
 	restart("harvested")
@@ -274,7 +274,7 @@ func _init() -> void:
 	var grain_left: int = count("wheat")
 	items._last_dig.clear()
 	items.inventory_of(1).wear[hoe] = 0
-	check(items.plant_grid(1, items.inventory_of(1), hoe, n("wheat"), 202, Vector3(0.0, 10.0, 0.0)) == 4 and grain_left - count("wheat") == 4 * pinch_grain(), "the harvest's grain sows the patch again, one grain a dot")
+	check(items.plant_grid(1, items.inventory_of(1), hoe, n("wheat"), 202, Vector3(0.0, 10.0, 0.0)) == 4 and grain_left - count("wheat") == 4 * pinch_grain(), "the harvest's grain sows the patch again, one grain a plant")
 	restart("replanted")
 
 	# 6. Store the grain in a Storage barrel, keeping enough for the quern.

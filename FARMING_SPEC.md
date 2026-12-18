@@ -22,7 +22,7 @@ Data is ready: crops and seeds (items 332 to 343), `data/items/crops.json` (new,
 - Test: advance the game clock and the stages change; a dry bed stalls; frost kills a seedling; compost speeds growth.
 
 ## 5. Harvest
-- E on a ripe crop gives the `yields` from crops.json (grains: 22 to 23 sheaves a square metre plus straw, threshed by hand into the grain that sows and feeds, R-FARM-GRAIN-LOOP; others their crop). The right tool (`tool_to_harvest`: sickle for grain and flax, hand otherwise) gives full yield; without it, half. It also returns `seeds_back` where a crop has it (not the grains), and the bed becomes empty tilled soil again. Practise a Farming skill with the existing practise hook.
+- E on a ripe crop gives the `yields` from crops.json (grains: a sheaf a plant, 57 to 58 a square metre, plus straw, threshed by hand into the grain that sows and feeds, R-FARM-GRAIN-LOOP; others their crop). The right tool (`tool_to_harvest`: sickle for grain and flax, hand otherwise) gives full yield; without it, half. It also returns `seeds_back` where a crop has it (not the grains), and the bed becomes empty tilled soil again. Practise a Farming skill with the existing practise hook.
 - Test: harvesting a ripe crop gives items and seeds; unripe is refused; no sickle gives half.
 
 ## 6. Looks and UI (Kathleen)

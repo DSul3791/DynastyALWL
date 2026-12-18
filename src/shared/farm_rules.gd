@@ -39,11 +39,13 @@ static func crop_of_seed(crops: Dictionary, seed_id: String) -> String:
 	return ""
 
 
-# The units one planting spot (a square metre) takes: its threshed grain one a dot (crops.json grain_seed; Dave 18 Dec 2026: "each dot to plant one
-# seed"), else its sow_seeds (a pinch of loose seed).
+# The units one planting spot (a square metre) takes: its threshed grain, one a plant at the crop's real spacing (crops.json grain_seed, plant_m;
+# Dave 18 Dec 2026: "we are not planting per square meter we are planting per plant", grain at real weight), else its sow_seeds (a pinch of loose
+# seed). The plants are drawn fewer (dot_m, at most DOTS_MAX a side) so a big field stays light to draw.
 static func sow_count(crop: Dictionary, seed_id: String) -> int:
 	if seed_id != "" and str(crop.get("grain_seed", "")) == seed_id:
-		return dots_per_side(crop) * dots_per_side(crop)
+		var side: int = maxi(roundi(1.0 / float(crop.get("plant_m", crop.get("dot_m", 1.0)))), 1)
+		return side * side
 
 	return maxi(int(crop.get("sow_seeds", 1)), 1)
 
