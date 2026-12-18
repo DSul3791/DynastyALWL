@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1748,
+	"next_number": 1750,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -4469,7 +4469,25 @@
 			"description": "Oats simmered thick in water.",
 			"kind": "food",
 			"stack": 10000,
-			"value": 16,
+			"value": 14,
+			"look_alikes": []
+		},
+		"oat_porridge_berries": {
+			"number": 1748,
+			"name": "Porridge with berries",
+			"description": "Oats simmered in water with a handful of berries stirred in.",
+			"kind": "food",
+			"stack": 10000,
+			"value": 18,
+			"look_alikes": []
+		},
+		"oat_porridge_nuts_berries": {
+			"number": 1749,
+			"name": "Porridge with nuts and berries",
+			"description": "Oats simmered in water with berries and crushed nuts.",
+			"kind": "food",
+			"stack": 10000,
+			"value": 22,
 			"look_alikes": []
 		},
 		"barley_broth": {

@@ -2915,6 +2915,16 @@
    "color": "#8a8a8a",
    "size": 1.0
   },
+  "oat_porridge_berries": {
+   "shape": "chunk",
+   "color": "#9a6a7a",
+   "size": 1.0
+  },
+  "oat_porridge_nuts_berries": {
+   "shape": "chunk",
+   "color": "#8a6a5a",
+   "size": 1.0
+  },
   "barley_broth": {
    "shape": "chunk",
    "color": "#8a8a8a",

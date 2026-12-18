@@ -6513,7 +6513,7 @@
 			"kind": "food",
 			"description": "Oats simmered thick in water.",
 			"how_to_get": [
-				"Craft at a campfire pot: 40 Oats, 1 Water"
+				"Craft at a campfire pot: 8 Oats, 1 Water"
 			],
 			"used_for": [],
 			"obtainable_now": true

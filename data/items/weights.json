@@ -234,6 +234,8 @@
 		"butter": 0.2,
 		"cheese": 0.4,
 		"oat_porridge": 0.3,
+		"oat_porridge_berries": 0.3,
+		"oat_porridge_nuts_berries": 0.3,
 		"barley_broth": 0.3,
 		"rye_flatbread": 0.3,
 		"pea_soup": 0.3,
