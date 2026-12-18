@@ -54,7 +54,7 @@
 		"roast_crab": {"group": "main", "tier": 1},
 		"boiled_egg": {"group": "main", "tier": 1},
 		"roast_seal": {"group": "main", "tier": 1, "hearty": true},
-		"oat_porridge": {"group": "bread", "tier": 2},
+		"oat_porridge": {"group": "bread", "tier": 1},
 		"oat_porridge_berries": {"group": "bread", "tier": 2},
 		"oat_porridge_nuts_berries": {"group": "bread", "tier": 3},
 		"barley_broth": {"group": "bread", "tier": 2},

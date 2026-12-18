@@ -251,7 +251,8 @@ func _init() -> void:
 	var thresh: int = int(recipes["thresh_wheat"]["number"])
 	var grain_before: int = count("wheat")
 	var per_craft: int = int(recipes["thresh_wheat"]["needs"][0][1])
-	var crafts: int = floori(float(sheaves) / float(per_craft))
+	var all_crafts: int = floori(float(sheaves) / float(per_craft))
+	var crafts: int = all_crafts
 
 	while crafts > 0:   # the queue takes at most 20 at once (CRAFT_QUEUE_MAX_COUNT)
 		var batch: int = mini(crafts, 20)
@@ -264,8 +265,8 @@ func _init() -> void:
 		crafts -= batch
 
 	var grain: int = count("wheat") - grain_before
-	var threshed: int = floori(float(sheaves) / float(per_craft)) * per_craft
-	check(count("wheat_sheaf") - sheaf_before == sheaves - threshed and grain == threshed / per_craft * int(recipes["thresh_wheat"]["gives"][1]), "threshing gives the grain (%d from %d sheaves)" % [grain, threshed])
+	var threshed: int = all_crafts * per_craft
+	check(count("wheat_sheaf") - sheaf_before == sheaves - threshed and grain == all_crafts * int(recipes["thresh_wheat"]["gives"][1]), "threshing gives the grain (%d from %d sheaves)" % [grain, threshed])
 	check(grain >= 4 * 4 * pinch_grain(), "at least four times the grain sown: the patch again and more to eat (%d spots)" % int(float(grain) / float(pinch_grain())))
 	restart("threshed")
 
