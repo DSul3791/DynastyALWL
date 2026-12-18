@@ -70,6 +70,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUD-INNER-VOICE-HELLO": ["test_inner_voice_guide"],
     "R-RELEASE-NEW-FEATURES": ["test_inner_voice_guide", "test_self_update"],
     "R-HUD-INNER-VOICE-HINTS": ["test_inner_voice_guide", "test_fire_burn"],
+    "R-HUD-INNER-VOICE-MISSING": ["test_inner_voice_guide"],
     "R-SOUND-HEART-POUND": ["test_heartbeat"],
     "R-HUD-NO-PASS-OUT-TEXT": ["test_server_items"],
     "R-FOOD-FIRE-OR-POT": ["test_apples_edible"],
@@ -1064,6 +1065,34 @@ def inner_voice_hints():
     check("R-HUD-INNER-VOICE-HINTS", "_body_check(peer)" in src and 'think(peer, "burn")' in src and "BURN_HP_S * float(hits)" in src, "the server says them (_body_check, the burn) and a fire burns in whole hits")
 
 
+def inner_voice_missing():
+    """R-HUD-INNER-VOICE-MISSING: a craft or build short of something has the voice name it; every line voiced in every set."""
+    import hashlib
+    lines = json.loads((ROOT / "data/items/inner_voice.json").read_text(encoding="utf-8")).get("missing", {})
+    check("R-HUD-INNER-VOICE-MISSING", len(lines) > 100 and all(t.startswith("I'm missing the ") and t.endswith(" for that recipe.") for t in lines.values()), f"inner_voice.json has the missing lines ({len(lines)})")
+    sets = json.loads((ROOT / "data/items/inner_voice_sets.json").read_text(encoding="utf-8"))["families"]
+    set_ids = [f"{fam}_{temp}_{n}" for fam, temps in sets.items() for temp, voices in temps.items() for n in range(len(voices))]
+    unheard = [f"{s}/{k}" for k, t in lines.items() for s in set_ids
+               if not (ROOT / "assets/audio/inner_voice" / s / (hashlib.md5(t.encode("utf-8")).hexdigest()[:8] + ".ogg")).exists()]
+    check("R-HUD-INNER-VOICE-MISSING", not unheard, f"every missing line is voiced in all {len(set_ids)} sets (missing {len(unheard)}, first {unheard[:3]})")
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-HUD-INNER-VOICE-MISSING", src.count("_think_missing(peer, ") >= 2 and 'const MISSING_LINE := "I\'m missing the %s for that recipe."' in src, "the server says it on a failed craft and a failed build")
+
+
+def red_text():
+    """R-HUD-RED-TEXT: shortfall red reads on every dark inventory panel (contrast 4.5 or more)."""
+    src = (ROOT / "src/client/ui/art_kit.gd").read_text(encoding="utf-8")
+    def colour(name):
+        m = re.search(r'^const %s := Color\("#([0-9A-Fa-f]{6})"\)' % name, src, re.M)
+        return tuple(int(m.group(1)[i:i + 2], 16) / 255 for i in (0, 2, 4)) if m else None
+    def lum(c):
+        f = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
+        return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]
+    bad = colour("BAD")
+    low = min((lum(bad) + 0.05) / (lum(colour(bg)) + 0.05) for bg in ("BACKDROP", "FIELD", "RAISED", "WELL", "LEATHER")) if bad else 0.0
+    check("R-HUD-RED-TEXT", low >= 4.5, f"art_kit BAD has contrast 4.5 or more on every dark panel ({low:.1f})")
+
+
 def inner_voice_hello():
     """R-HUD-INNER-VOICE-HELLO: a new character's first thoughts are the inner voice's hello, voiced in every set; no inner voice sounds like an NPC."""
     import hashlib
@@ -1987,7 +2016,7 @@ def main():
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-CHAR-STYLES": player_styles, "R-CHAR-HAIR-STYLES": hair_any_body, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-COMBAT-SWORD": sword, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-CTRL-PICKUP-RETICLE": pickup_reticle, "R-CTRL-GATHER-FROM-VIEW": gather_from_view, "R-HAUL-NO-BREAKAWAY": haul_no_breakaway, "R-BUILD-ROOF-65": roofs,
-             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-HUD-INNER-VOICE-HINTS": inner_voice_hints, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear,
+             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-HUD-INNER-VOICE-HINTS": inner_voice_hints, "R-HUD-INNER-VOICE-MISSING": inner_voice_missing, "R-HUD-RED-TEXT": red_text, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear,
              "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps, "R-MAP-BARK-SHARE": bark_share, "R-PLAYER-SWIM-REST": swim_rest, "R-HUD-ANGLE-INSPECT": angle_inspect, "R-PACK-INSTALL-FOLDER": install_folder, "R-SEA-LOG-RAFT": log_raft, "R-SEA-OUTRIGGED-CANOE": outrigged_canoe}
     for key, step in steps.items():
         try:

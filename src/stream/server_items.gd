@@ -1044,6 +1044,7 @@ func peer_left(peer: int) -> void:
 	_resume_to.erase(peer)
 	_station_said.erase(peer)
 	_refusal_said.erase(peer)
+	_missing_said.erase(peer)
 	_hole_blows.erase(peer)
 	_fishing.erase(peer)
 	_last_fish.erase(peer)
@@ -18465,6 +18466,11 @@ func _gather_site(peer: int, inv, id: int, hammer: int) -> void:   # hammer: the
 		if making.is_empty():
 			_say(peer, "Nothing within %d m that it needs (its list shows what is still needed)." % int(round(reach)))
 
+			for need in _site_needs(site, it):
+				if int(need[1]) > 0:
+					_think_missing(peer, table.number_of(str(need[0])))
+					break
+
 		return
 
 	_dirty = true
@@ -23264,6 +23270,43 @@ func _send_thought(peer: int, text: String, kind: String) -> void:
 	if text != "" and send_thought.is_valid():
 		send_thought.call(peer, voice_line_id(text), text, kind)
 		_voice_at[peer] = _guide_now()
+
+
+# A craft or a build short of something (Dave 18 Dec 2026: "if someone tries to build something and it fails because they don't have something
+# ... the inner voice should say Im missing xxxx for that recipe"): the voice names it. Voiced from inner_voice.json "missing" (tools/gen_missing_lines.py
+# writes the same text); a repeat within MISSING_GAP_MS is not said again, since a held click asks many times.
+const MISSING_LINE := "I'm missing the %s for that recipe."
+const MISSING_GAP_MS := 10000
+var _missing_said: Dictionary = {}   # peer -> [line, msec]
+
+
+func missing_line(number: int) -> String:
+	var name: String = table.cost_sentence(number)
+	return MISSING_LINE % (name.substr(4) if name.begins_with("any ") else name)   # "Any knife" reads "the knife"
+
+
+func _think_missing(peer: int, number: int) -> void:
+	if number <= 0:
+		return
+
+	var line: String = missing_line(number)
+	var last: Array = _missing_said.get(peer, ["", -MISSING_GAP_MS])
+	var now: int = Time.get_ticks_msec()
+
+	if line == str(last[0]) and now - int(last[1]) < MISSING_GAP_MS:
+		return
+
+	_missing_said[peer] = [line, now]
+	_send_thought(peer, line, "hint_missing")   # a hint: the Hints switch silences it
+
+
+# The first need (then tool kept) of a recipe the stock cannot cover once, or 0.
+func _first_short(inv, recipe: Dictionary, stock: Dictionary) -> int:
+	for need in recipe["needs"] + recipe["keeps"]:
+		if _stock_have(inv, int(need[0]), stock) < int(need[1]):
+			return int(need[0])
+
+	return 0
 
 
 # A stable id for a line, so adding or reordering lines in inner_voice.json never moves a recording to the wrong text.
@@ -34083,6 +34126,7 @@ func _queue_craft(peer: int, inv, recipe_number: int, count: int, variant: int =
 
 	if taken == 0:
 		_say(peer, "You do not have what that needs")
+		_think_missing(peer, _first_short(inv, recipe, stock))
 		return
 
 	if taken < want:

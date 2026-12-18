@@ -230,5 +230,51 @@ func _initialize() -> void:
 	check(new_kinds.has(ItemsScript.HELLO_KIND) and not new_kinds.has(ItemsScript.FEATURES_KIND), "a new character: the hello, no features (%s)" % str(new_kinds))
 	check(int(items._goal_state_of(4)["hints_seen"].get(ItemsScript.FEATURES_KEY, 0)) == 13000, "a new character counts as having heard this build")
 
+	# A craft or a build short of something (Dave 18 Dec 2026, R-HUD-INNER-VOICE-MISSING): "I'm missing the <item> for that recipe.", for every
+	# ingredient, tool kept and building material, the same text as inner_voice.json "missing" (tools/gen_missing_lines.py) and voiced in every set.
+	var short_lines: Dictionary = voice.get("missing", {})
+	var short_ids: Dictionary = {}
+	var recipes_all: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/recipes.json")) as Dictionary)["recipes"]
+	var blueprints_all: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json")) as Dictionary)["blueprints"]
+
+	for r in recipes_all.values():
+		if not bool(r.get("retired", false)):
+			for n in (r.get("needs", []) as Array) + (r.get("keeps", []) as Array):
+				short_ids[str(n[0])] = true
+
+	for b in blueprints_all.values():
+		if not bool(b.get("retired", false)):
+			for n in b.get("cost", []):
+				short_ids[str(n[0])] = true
+
+	var short_wrong: Array = []
+	var short_unheard: Array = []
+
+	for id in short_ids:
+		var number: int = items.table.number_of(str(id))
+
+		if number <= 0:
+			continue
+
+		var line: String = items.missing_line(number)
+
+		if str(short_lines.get(id, "")) != line:
+			short_wrong.append("%s: %s" % [id, line])
+
+		for set_id in set_ids:
+			if not FileAccess.file_exists("res://assets/audio/inner_voice/%s/%s.ogg" % [set_id, line.md5_text().substr(0, 8)]):
+				short_unheard.append("%s/%s" % [set_id, id])
+
+	check(short_wrong.is_empty(), "every missing-item line matches inner_voice.json (run tools/gen_missing_lines.py; %d wrong, first %s)" % [short_wrong.size(), str(short_wrong.slice(0, 3))])
+	check(short_unheard.is_empty(), "every missing-item line is voiced in every set (missing %d, first %s)" % [short_unheard.size(), str(short_unheard.slice(0, 3))])
+	check(items.missing_line(items.table.number_of("knife")) == "I'm missing the knife for that recipe.", "\"Any knife\" reads \"the knife\" (%s)" % items.missing_line(items.table.number_of("knife")))
+	thoughts.clear()
+	items._think_missing(5, items.table.number_of("twine"))
+	items._think_missing(5, items.table.number_of("twine"))
+	check(thoughts.size() == 1 and str(thoughts[0][1]) == "I'm missing the twine for that recipe." and str(thoughts[0][2]) == "hint_missing", "short of twine: said once (%s)" % str(thoughts))
+	items._think_missing(5, items.table.number_of("stone"))
+	check(thoughts.size() == 2, "short of something else: said")
+	check(SettingsScript.new("user://test_inner_voice_guide/iv.cfg").class_of("hint_missing") == "hint", "a hint: the Hints switch silences it")
+
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)

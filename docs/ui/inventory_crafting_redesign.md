@@ -184,9 +184,9 @@ The backdrop over the world is the one place anything shows through, and only in
 | Text: cream / gold / dim / disabled | #F5E6BD / #F2C76B / #8A7E68 / #6A6050 |
 | Engraved glyphs / empty-gear silhouettes | #C9A869 / #4A3C2E |
 | Engraved text on brass | #2B1B0B |
-| Red (shortfalls and warnings only) | #BF2E24 |
+| Red (shortfalls and warnings only) | #F0604F (Dave 18 Dec 2026, R-HUD-RED-TEXT: readable on every dark panel) |
 | Number outline | #0A0604 |
-| Durability: good / worn / nearly broken | #8FA35A / #C9A054 / #BF2E24 |
+| Durability: good / worn / nearly broken | #8FA35A / #C9A054 / #F0604F |
 
 **The stat bars are all warm**, each only slightly different, and each with an engraved glyph rather than a coloured dot. The fill runs from 25 % lighter at the top to 20 % darker at the bottom, with a faint highlight along the top.
 
@@ -277,7 +277,7 @@ Everything goes in `assets/ui/inventory/`. Sizes are canvas px at 1920 x 1080; *
 | 23 | Chest glyph | `mark_chest.png` | 22 x 22 | Engraved, flat | #C9A869 | Top right of a requirement well whose stock comes from a nearby container |
 | 24 | Search and sort glyphs | `glyph_search.png`, `glyph_sort.png` | 18 x 18, 20 x 20 | Engraved line | #8C6933, #C9A869 | In the search fields and on the sort button |
 | 25 | Selected-row bar | `row_bar.png` | 4 x 40, 9-slice top and bottom 4 | Brass | #F0CF82 to #7A5826 top to bottom | Left edge of the selected recipe row |
-| 26 | Durability bar | drawn in code | 4 px tall | | #8FA35A / #C9A054 / #BF2E24 on #0A0604 | Bottom of a slot |
+| 26 | Durability bar | drawn in code | 4 px tall | | #8FA35A / #C9A054 / #F0604F on #0A0604 | Bottom of a slot |
 | 27 | Missing-icon tile | `icon_missing.png` | 80 x 80 (scales) | Hatched | Hatching #3A2C1F every 10 px, dashed rim #8C6933 (6 on, 5 off) 6 px in, a "?" in Cinzel Bold 30 #8C6933 | Shown in place of any item icon that does not exist yet, so a gap is obvious and never mistaken for an item |
 | 28 | Item icons | `assets/ui/item_icons/<item_id>.png` (see `docs/ui/item_icons.md`) | 128 x 128 | Painted over the icon bake (look doc section 6), to the rules in 6.7 | No background; 2 px soft shadow added in the slot, not painted | Every item. First: log, stick, stone (none yet), then the 94 in NEEDS_PAINTING.txt, then the look-alike sets in 6.7 |
 | 29 | Character light rig | in the character SubViewport | | | Key light warm white from the top left; rim #FFD68C from behind right; the ground shadow and the backlight pool are drawn in code (6.6) | Set on the existing character view |
