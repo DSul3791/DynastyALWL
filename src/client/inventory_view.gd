@@ -8351,17 +8351,25 @@ func _raw_sick_hours(item_id: String) -> float:
 func world_item_name_near(point: Vector3, r: float) -> String:
 	var best: float = r
 	var label: String = ""
+	var best_id: int = -1
 
 	for id in _world:
 		var d: float = point.distance_to(_world[id]["pos"])
 
 		if d < best and int(_world[id]["number"]) > 0:
 			best = d
+			best_id = id
 			var number: int = int(_world[id]["number"])
 			if int(_world[id]["state"]) == CARCASS_STATE:   # named for the animal it was (Dave 25 Nov 2026: "it should say Dead WhateverAnimalItwas")
 				label = CarcassLook.dead_name(str(_world[id].get("sp", "")))
 			else:
 				label = "Your remains" if StructureLook.look_of(int(_world[id]["state"])) == "remains" else _fire_label(_world[id], number)
+
+	var crop: String = bed_crop(best_id, point) if best_id >= 0 else ""
+
+	if crop != "" and _crop_cfg().get(crop, null) is Dictionary:   # a garden crop: its name and how to get the most from it (Dave 18 Dec 2026)
+		var def: Dictionary = _crop_cfg()[crop]
+		label += "\n%s\n%s" % [str(def.get("name", crop)), FarmRules.best_results_hint(def)]
 
 	return label
 

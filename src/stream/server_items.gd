@@ -29799,6 +29799,10 @@ func till_garden(peer: int, inv, at: Vector3, held_slot: int, yaw_deg: int, size
 
 	if int(plan["mode"]) == TILL_GARDEN:   # Dave 14 Dec 2026 (QA #142): every garden, however small, starts the timer, so players do not overload the server
 		_garden_ready_ms[peer] = now + GARDEN_COOLDOWN_MS
+		var old_beds: int = _reclaim_garden(peer, plan["cells"])
+
+		if old_beds > 0:
+			_say(peer, "The old garden there is taken up (%d %s), with what grew on it." % [old_beds, "bed" if old_beds == 1 else "beds"])
 
 	plan["give_up_ms"] = Time.get_ticks_msec() + GARDEN_GIVE_UP_MS
 	plan["speed"] = _hoe_speed(inv, _held_tool(inv, int(plan["slot"]), "hoe"))   # the pace of the hoe that took the job on, kept if it is put away
@@ -29806,6 +29810,57 @@ func till_garden(peer: int, inv, at: Vector3, held_slot: int, yaw_deg: int, size
 	_hoe_verdict(peer, Net.ACT_TILL_GARDEN, size % 10000000, at, 2, "")
 	_say(peer, "Levelling and tilling a %d by %d garden." % [int(plan["w"]), int(plan["d"])] if int(plan["mode"]) == TILL_GARDEN else "Tilling a 2 m patch of soil.")
 	return true
+
+
+# Dave 18 Dec 2026: "would be nice just to regarden till over an old one and have it remove the old weird squares in the garden." A new garden takes
+# up every old tilled bed and 10 m tilled block under it (one of its square metres nearer than BED_GAP_M to one of the new garden's), with their crops, so
+# the new one tills as one; only beds the player may take down (their own or their clan's). -> how many went.
+func _reclaim_garden(peer: int, cells: Array) -> int:
+	if cells.is_empty():
+		return 0
+
+	var mine: Dictionary = {}   # the new garden's metre centres, filed by whole metre
+	var middle: Vector2 = Vector2.ZERO
+
+	for c in cells:
+		middle += c
+		var k: Vector2i = Vector2i(floori(c.x), floori(c.y))
+
+		if not mine.has(k):
+			mine[k] = []
+
+		mine[k].append(c)
+
+	middle /= float(cells.size())
+	var reach: float = 0.0
+
+	for c in cells:
+		reach = maxf(reach, c.distance_to(middle))
+
+	var gone: int = 0
+
+	for id in _ids_near(Vector3(middle.x, 0.0, middle.y), reach + float(FarmRules.BLOCK_SIDE)):
+		var it: Dictionary = _items.get(id, {})
+
+		if not it.has("struct") or not str(it["struct"].get("kind", "")) in ["tilled_bed", "tilled_block"] or it["struct"].has("site") or not _may_take_down(peer, it):
+			continue
+
+		var under: bool = _bed_cells(it).any(func(cell):
+			for dx in [-1, 0, 1]:
+				for dz in [-1, 0, 1]:
+					var k: Vector2i = Vector2i(floori(cell.x) + dx, floori(cell.z) + dz)
+
+					for c in mine.get(k, []):
+						if Vector2(cell.x, cell.z).distance_to(c) < PlacementRules.BED_GAP_M:   # the gap _till_cell keeps: a bed nearer would refuse the new metre
+							return true
+
+			return false)
+
+		if under:
+			_remove_struct(int(id), it, _structures.get(str(it["struct"]["kind"]), {}))
+			gone += 1
+
+	return gone
 
 
 # The survey of a garden or soil patch: {"why": the refusal ("" when it goes; "-" a quiet no), and when it goes the job: "mode", "w", "d", "yaw", "centre"
@@ -30299,9 +30354,10 @@ func plant_grid(peer: int, inv, held_slot: int, number: int, code: int, at: Vect
 			beds.append(it)
 
 	var stock: Dictionary = _stock_of(peer)
-	var per_spot: int = maxi(int(_crop_table().get(crop_id, {}).get("sow_seeds", 1)), 1) if kind == "seed" else 1   # seeds sown in one spot (crops.json sow_seeds: a pinch, not one grain)
+	var per_spot: int = FarmRules.sow_count(_crop_table().get(crop_id, {}), item_id) if kind == "seed" else 1   # seeds sown in one spot (crops.json sow_seeds: a pinch, not one grain; threshed grain one a dot, FarmRules.sow_count)
 	var held_n: int = _stock_have(inv, number, stock)
-	var have: int = ceili(float(held_n) / float(per_spot))   # the spots it sows: the last one takes what is left (a seed saved before pinches, 23 Nov 2026, still sows; no gatekeeping)
+	var grain: bool = kind == "seed" and str(_crop_table().get(crop_id, {}).get("grain_seed", "")) == item_id   # threshed grain: a full spot, one grain a dot (R-FARM-GRAIN-LOOP)
+	var have: int = floori(float(held_n) / float(per_spot)) if grain else ceili(float(held_n) / float(per_spot))   # the spots it sows: loose seed's last spot takes what is left (a seed saved before pinches, 23 Nov 2026, still sows; no gatekeeping)
 	var cells: PackedByteArray = PackedByteArray()
 	var ok_spots: Array = []   # [point index, spot, bed, crop key]
 	var used: Dictionary = {}
@@ -30744,8 +30800,14 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 		_goal_event(peer, "crop_harvested")
 		return true
 
+	var grain_sheaves: int = _grain_sheaves(def, rng, _bed_key_pos(key)) if def.has("grain_per_plant") else -1   # a grain: each plant's own roll, bees or not (R-FARM-GRAIN-LOOP)
+
 	for row in def.get("yields", []):
 		var whole: int = roll_amount(peer, rng, int(row[1]), int(row[2])) if (row as Array).size() > 2 else int(row[1])   # a bush's own yield, 1500 to 6000 (R-FARM-BLUEBERRY)
+		var grain_row: bool = grain_sheaves >= 0 and str(row[0]) == str((def["yields"][0] as Array)[0])
+
+		if grain_row:
+			whole = grain_sheaves
 
 		if _young_bush(def, crop):
 			whole = maxi(roundi(float(whole) * 0.5), 1)   # its first summer: half the berries
@@ -30753,7 +30815,7 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 		var n: int = whole if full else maxi(int(ceil(float(whole) / 2.0)), 1)
 		n = roundi(float(n) * (COMPOST_YIELD if bool(crop.get("compost", false)) else 1.0))   # QA #118: a fed bed (compost) gives a bigger crop
 		n = roundi(float(n) * (TRELLIS_YIELD if bool(def.get("climbs", false)) and _built_within(_bed_key_pos(key), "wooden_trellis", TRELLIS_REACH_M) else 1.0))   # a climbing crop beside a Trellis (coordinator 13 Dec 2026)
-		n = roundi(float(n) * _hive_yield_x(_bed_key_pos(key)))   # bees from a Wooden beehive within its garden_m (Dave 18 Dec 2026)
+		n = roundi(float(n) * (1.0 if grain_row else _hive_yield_x(_bed_key_pos(key))))   # bees from a Wooden beehive within its garden_m (Dave 18 Dec 2026); a grain has its bees in its roll
 		give(peer, table.number_of(str(row[0])), n)
 
 	var back: Array = def.get("seeds_back", [])
@@ -30778,6 +30840,26 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 	_dirty = true
 	_goal_event(peer, "crop_harvested")   # ADD-06: a ripe crop taken by hand from the bed (Dave 14 Nov: gathering counts by your own hand)
 	return true
+
+
+# A ripe grain square metre's sheaves (R-FARM-GRAIN-LOOP; Dave 18 Dec 2026: "one plant gives a random number between 60-375. maybe lower half with no
+# bees and upper half with bees around"): one plant a grain sown (plant_m), about 9 in 10 come up, each rolls its grain in the lower half of
+# grain_per_plant, or the upper half with a Wooden beehive within its garden_m; the grain comes as sheaves of GRAIN_PER_SHEAF.
+const GRAIN_PER_SHEAF := 100
+const GRAIN_COME_UP := 0.9
+
+func _grain_sheaves(def: Dictionary, rng: RandomNumberGenerator, at: Vector3) -> int:
+	var side: int = maxi(roundi(1.0 / float(def.get("plant_m", def.get("dot_m", 1.0)))), 1)
+	var plants: int = int(floor(float(side * side) * GRAIN_COME_UP + rng.randf()))   # 57.6 comes up as 57 or 58
+	var span: Array = def["grain_per_plant"]
+	var mid: int = int(span[0]) + int(floor(float(int(span[1]) - int(span[0])) / 2.0))
+	var bees: bool = _hive_yield_x(at) > 1.0
+	var grain: int = 0
+
+	for p in plants:
+		grain += rng.randi_range(mid + 1, int(span[1])) if bees else rng.randi_range(int(span[0]), mid)
+
+	return maxi(roundi(float(grain) / float(GRAIN_PER_SHEAF)), 1)
 
 
 # Sickle and scythe (Dave 18 Nov 2026, BugsList_Current.md entry 7; drops.json "swath"): one left-click swing with the tool in hand (held_slot, the pack

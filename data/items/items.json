@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1756,
+	"next_number": 1758,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -3749,20 +3749,22 @@
 		"wheat": {
 			"number": 332,
 			"name": "Wheat",
-			"description": "Golden heads of grain. Thresh and grind for flour.",
+			"description": "Threshed wheat grain. Grind it into flour, or sow it in a tilled bed.",
 			"kind": "material",
 			"stack": 10000,
 			"look_alikes": [],
-			"value": 4
+			"value": 1,
+			"sell_lot": 1000
 		},
 		"barley": {
 			"number": 333,
 			"name": "Barley",
-			"description": "Hardy grain for bread and brewing.",
+			"description": "Threshed barley grain. Cook it as broth, grind it into flour, or sow it in a tilled bed.",
 			"kind": "material",
 			"stack": 10000,
 			"look_alikes": [],
-			"value": 4
+			"value": 1,
+			"sell_lot": 1000
 		},
 		"carrot": {
 			"number": 334,
@@ -4305,23 +4307,69 @@
 			"look_alikes": [],
 			"value": 36
 		},
+		"wheat_sheaf": {
+			"number": 1744,
+			"name": "Wheat sheaf",
+			"description": "A bound bundle of cut wheat stalks with the grain still in the heads. Thresh it by hand to free the grain.",
+			"kind": "material",
+			"stack": 10000,
+			"value": 40,
+			"sell_lot": 100,
+			"look_alikes": [],
+			"note": "Dave 18 Dec 2026 grain loop: reap gives sheaves and straw; Thresh (hand recipe) gives 100 grain a sheaf (real weight); one grain sows one plant, which gives 60 to 375; the grain is the seed and the food."
+		},
+		"barley_sheaf": {
+			"number": 1745,
+			"name": "Barley sheaf",
+			"description": "A bound bundle of cut barley stalks with the grain still in the heads. Thresh it by hand to free the grain.",
+			"kind": "material",
+			"stack": 10000,
+			"value": 40,
+			"sell_lot": 100,
+			"look_alikes": [],
+			"note": "Dave 18 Dec 2026 grain loop: reap gives sheaves and straw; Thresh (hand recipe) gives 100 grain a sheaf (real weight); one grain sows one plant, which gives 60 to 375; the grain is the seed and the food."
+		},
+		"oat_sheaf": {
+			"number": 1746,
+			"name": "Oat sheaf",
+			"description": "A bound bundle of cut oat stalks with the grain still in the heads. Thresh it by hand to free the grain.",
+			"kind": "material",
+			"stack": 10000,
+			"value": 40,
+			"sell_lot": 100,
+			"look_alikes": [],
+			"note": "Dave 18 Dec 2026 grain loop: reap gives sheaves and straw; Thresh (hand recipe) gives 100 grain a sheaf (real weight); one grain sows one plant, which gives 60 to 375; the grain is the seed and the food."
+		},
+		"rye_sheaf": {
+			"number": 1747,
+			"name": "Rye sheaf",
+			"description": "A bound bundle of cut rye stalks with the grain still in the heads. Thresh it by hand to free the grain.",
+			"kind": "material",
+			"stack": 10000,
+			"value": 40,
+			"sell_lot": 100,
+			"look_alikes": [],
+			"note": "Dave 18 Dec 2026 grain loop: reap gives sheaves and straw; Thresh (hand recipe) gives 100 grain a sheaf (real weight); one grain sows one plant, which gives 60 to 375; the grain is the seed and the food."
+		},
 		"oats": {
 			"number": 374,
 			"name": "Oats",
-			"description": "Hardy grain for porridge and bread in cool, wet ground.",
+			"description": "Threshed oat grain. Cook it as porridge, grind it into flour, or sow it in a tilled bed.",
 			"kind": "material",
 			"stack": 10000,
 			"look_alikes": [],
-			"value": 4
+			"value": 1,
+			"sell_lot": 1000
 		},
 		"rye": {
 			"number": 375,
 			"name": "Rye",
-			"description": "A tough grain that grows where wheat will not.",
+			"description": "Threshed rye grain. Grind it into flour, or sow it in a tilled bed.",
 			"kind": "material",
 			"stack": 10000,
 			"look_alikes": [],
-			"value": 4
+			"value": 1,
+			"sell_lot": 1000
 		},
 		"cabbage": {
 			"number": 376,
@@ -4422,10 +4470,28 @@
 		"oat_porridge": {
 			"number": 386,
 			"name": "Oat porridge",
-			"description": "Oats simmered thick with crushed nuts.",
+			"description": "Oats simmered thick in water.",
 			"kind": "food",
 			"stack": 10000,
-			"value": 16,
+			"value": 14,
+			"look_alikes": []
+		},
+		"oat_porridge_berries": {
+			"number": 1748,
+			"name": "Berry porridge",
+			"description": "Oats simmered in water with a handful of berries stirred in.",
+			"kind": "food",
+			"stack": 10000,
+			"value": 18,
+			"look_alikes": []
+		},
+		"oat_porridge_nuts_berries": {
+			"number": 1749,
+			"name": "Nut and berry porridge",
+			"description": "Oats simmered in water with berries and crushed nuts.",
+			"kind": "food",
+			"stack": 10000,
+			"value": 22,
 			"look_alikes": []
 		},
 		"barley_broth": {
@@ -13908,13 +13974,13 @@
 		"wild_beehive": {"number": 1741, "name": "Wild beehive", "description": "A wild comb full of calmed bees, taken from a tree. Build a Wooden beehive with it to keep them.", "kind": "material", "stack": 1, "unstackable": true, "look_alikes": [], "value": 40, "note": "Dave 18 Dec 2026 (wild bees, thread \"Add wild bees and beehives\"): taken from a tree with a lit Bee smoker; a Wooden beehive is built from it."},
 		"wooden_beehive": {"number": 1742, "name": "Wooden beehive", "description": "A wooden hive on legs. Its bees make honey, more in a garden, and the crops round it yield more.", "kind": "structure", "stack": 1, "unstackable": true, "slots": 4, "look_alikes": [], "note": "Placed piece: row state 592. Dave 18 Dec 2026 (wild bees, thread \"Add wild bees and beehives\"): honey by the game hour, up to double the amount and speed among garden crops; crops within 30 m yield more (server_items._beehive_catch_up, harvest)."},
 		"honey": {"number": 1743, "name": "Honey", "description": "Thick golden honey from your own hive. Sweet, and it keeps for ever.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 4, "note": "Dave 18 Dec 2026 (wild bees, thread \"Add wild bees and beehives\"): made by a Wooden beehive."},
-		"glass_pane": {"number": 1748, "name": "Glass pane", "description": "A small pane of clear glass, fired from sand. Set in an iron frame it makes a Metal window.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 6, "note": "Dave 18 Dec 2026 (QA #181 greenhouses, thread \"Add glass windows and glass roofs\"): sand fired in the Improved or Advanced smelter with air from the bellows, as iron (structures.json smelting.jobs glass)."},
-		"iron_window_frame": {"number": 1749, "name": "Iron window frame", "description": "A wrought iron frame with glazing bars, waiting for its glass panes.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 100, "note": "Dave 18 Dec 2026 (QA #181 greenhouses, thread \"Add glass windows and glass roofs\"): forged at a smithy (recipe 836)."},
-		"metal_window": {"number": 1750, "name": "Metal window", "description": "Glass panes in an iron frame. The hammer sets it in a window's opening, or lays it as a glass ceiling.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 140, "note": "Dave 18 Dec 2026 (QA #181 greenhouses, thread \"Add glass windows and glass roofs\"): frame and panes put together by hand (recipe 837); the hammer places it as Metal window 2x4, Metal window 2x2 or Glass ceiling (blueprints 467-469)."},
-		"metal_window_2x4": {"number": 1751, "name": "Metal window 2x4", "description": "Glass panes in an iron frame, set in the opening of a Window 2x4.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 593, blueprint 467. Dave 18 Dec 2026 (QA #181 greenhouses, thread \"Add glass windows and glass roofs\")."},
-		"metal_window_2x2": {"number": 1752, "name": "Metal window 2x2", "description": "Glass panes in an iron frame, set in the opening of a Window 2x2.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 594, blueprint 468. Dave 18 Dec 2026 (QA #181 greenhouses, thread \"Add glass windows and glass roofs\")."},
-		"glass_ceiling": {"number": 1753, "name": "Glass ceiling", "description": "A flat ceiling of glass panes in an iron grid. Light comes through; rain does not.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 595, blueprint 469. Dave 18 Dec 2026 (QA #181 greenhouses, thread \"Add glass windows and glass roofs\")."},
-		"glass_roof": {"number": 1754, "name": "Glass roof 45", "description": "A roof panel of glass panes on iron bars, at 45 degrees. Light comes through; rain does not.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 596, blueprint 470. Dave 18 Dec 2026 (thread \"Add glass windows and glass roofs\"): \"yes their should be a glass ceiling, a glass roof 45 and a glass roof 65.\""},
-		"glass_roof_65": {"number": 1755, "name": "Glass roof 65", "description": "A roof panel of glass panes on iron bars, at the low slope. Light comes through; rain does not.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 597, blueprint 471. As glass_roof."}
+		"glass_pane": {"number": 1750, "name": "Glass pane", "description": "A small pane of clear glass, fired from sand. Set in an iron frame it makes a Metal window.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 6, "note": "Dave 18 Dec 2026 (QA #181 greenhouses, thread \"Add glass windows and glass roofs\"): sand fired in the Improved or Advanced smelter with air from the bellows, as iron (structures.json smelting.jobs glass)."},
+		"iron_window_frame": {"number": 1751, "name": "Iron window frame", "description": "A wrought iron frame with glazing bars, waiting for its glass panes.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 100, "note": "Dave 18 Dec 2026 (QA #181 greenhouses, thread \"Add glass windows and glass roofs\"): forged at a smithy (recipe 836)."},
+		"metal_window": {"number": 1752, "name": "Metal window", "description": "Glass panes in an iron frame. The hammer sets it in a window's opening, or lays it as a glass ceiling.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 140, "note": "Dave 18 Dec 2026 (QA #181 greenhouses, thread \"Add glass windows and glass roofs\"): frame and panes put together by hand (recipe 837); the hammer places it as Metal window 2x4, Metal window 2x2 or Glass ceiling (blueprints 467-469)."},
+		"metal_window_2x4": {"number": 1753, "name": "Metal window 2x4", "description": "Glass panes in an iron frame, set in the opening of a Window 2x4.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 593, blueprint 467. Dave 18 Dec 2026 (QA #181 greenhouses, thread \"Add glass windows and glass roofs\")."},
+		"metal_window_2x2": {"number": 1754, "name": "Metal window 2x2", "description": "Glass panes in an iron frame, set in the opening of a Window 2x2.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 594, blueprint 468. Dave 18 Dec 2026 (QA #181 greenhouses, thread \"Add glass windows and glass roofs\")."},
+		"glass_ceiling": {"number": 1755, "name": "Glass ceiling", "description": "A flat ceiling of glass panes in an iron grid. Light comes through; rain does not.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 595, blueprint 469. Dave 18 Dec 2026 (QA #181 greenhouses, thread \"Add glass windows and glass roofs\")."},
+		"glass_roof": {"number": 1756, "name": "Glass roof 45", "description": "A roof panel of glass panes on iron bars, at 45 degrees. Light comes through; rain does not.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 596, blueprint 470. Dave 18 Dec 2026 (thread \"Add glass windows and glass roofs\"): \"yes their should be a glass ceiling, a glass roof 45 and a glass roof 65.\""},
+		"glass_roof_65": {"number": 1757, "name": "Glass roof 65", "description": "A roof panel of glass panes on iron bars, at the low slope. Light comes through; rain does not.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 597, blueprint 471. As glass_roof."}
 	}
 }

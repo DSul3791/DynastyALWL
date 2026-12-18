@@ -602,6 +602,8 @@
   "nut_paste": {"file": "food_cooked/nut_paste.glb", "model_length_m": 0.128},
   "oat_cakes": {"file": "food_cooked/oat_cakes.glb", "model_length_m": 0.15},
   "oat_porridge": {"file": "food_cooked/oat_porridge.glb", "model_length_m": 0.16},
+  "oat_porridge_berries": {"file": "food_cooked/oat_porridge.glb", "model_length_m": 0.16},
+  "oat_porridge_nuts_berries": {"file": "food_cooked/oat_porridge.glb", "model_length_m": 0.16},
   "onion_roast": {"file": "food_cooked/onion_roast.glb", "model_length_m": 0.152},
   "pea_soup": {"file": "food_cooked/pea_soup.glb", "model_length_m": 0.16},
   "pickled_vegetables": {"file": "food_cooked/pickled_vegetables.glb", "model_length_m": 0.12},
