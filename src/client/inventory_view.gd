@@ -4036,14 +4036,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				fixture.position += ModelFiles.fixture_shift(state, node)   # flames and light on the model's own wick or torch head
 				node.add_child(fixture)
 
-				if StructureLook.look_of(state) == "fireplace":   # a lit fireplace's smoke leaves by its chimney top, not the room (Dave 18 Dec 2026)
-					var plume: GPUParticles3D = BuildingLook.forge_smoke(BuildingLook.KILN_SMOKE_TIER)
-					plume.position = Vector3(0.0, PieceLook.FIREPLACE_CHIMNEY_TOP_M + 0.2, _fireplace_chimney_z(state))
-					node.add_child(plume)
-					var tall: GPUParticles3D = BuildingLook._tall_smoke_plume(BuildingLook.KILN_SMOKE_TIER)   # the column over it, as a lit kiln's (kiln_fire): the near wisp alone did not show in the Lane A picture
-					tall.name = "ForgeTall"
-					tall.position = plume.position
-					node.add_child(tall)
+				_fireplace_smoke(node, state)
 				fixture_light = fixture.get_node_or_null("Light")
 				var light_m: float = float(_structure_by_state(state).get("light_m", 0.0))   # structures.json light_m: the reach of its light (buildables plan, batch B4)
 
@@ -7094,6 +7087,21 @@ func _add_drawn_solid(model: Node3D, def: Dictionary) -> void:
 	shape.position = (lo + hi) * 0.5
 	body.add_child(shape)
 	model.add_child(body)
+
+
+# A lit fireplace's smoke leaves by its chimney top, not the room (Dave 18 Dec 2026): the near wisp and the tall column over it, as a lit kiln's
+# (kiln_fire). Also called by the look rig (shot_runner --shot-piece-extra=lit:1), which draws lit pieces without the world rows.
+func _fireplace_smoke(node: Node3D, state: int) -> void:
+	if StructureLook.look_of(state) != "fireplace":
+		return
+
+	var plume: GPUParticles3D = BuildingLook.forge_smoke(BuildingLook.KILN_SMOKE_TIER)
+	plume.position = Vector3(0.0, PieceLook.FIREPLACE_CHIMNEY_TOP_M + 0.2, _fireplace_chimney_z(state))
+	node.add_child(plume)
+	var tall: GPUParticles3D = BuildingLook._tall_smoke_plume(BuildingLook.KILN_SMOKE_TIER)
+	tall.name = "ForgeTall"
+	tall.position = plume.position
+	node.add_child(tall)
 
 
 # Where the fireplace's chimney stands across its depth: model_files.json "chimney_z" when it is drawn from its model, else the code look's.
