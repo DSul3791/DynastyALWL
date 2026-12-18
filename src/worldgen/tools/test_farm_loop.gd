@@ -237,7 +237,7 @@ func _init() -> void:
 	check(count("straw") > straw_before, "and straw (%d)" % (count("straw") - straw_before))
 	var seed_back: int = count("wheat_seeds") - seed_before
 	check(seed_back >= int(4.0 * float(back[0]) * 2.0 / 3.0) and seed_back <= int(4.0 * float(back[1]) * 1.5), "and plenty of seed back: %d (%d to %d a bed)" % [seed_back, int(back[0]), int(back[1])])
-	check(seed_back >= 12 * pinch("wheat"), "enough to sow the patch three times over (%d spots)" % int(float(seed_back) / float(pinch("wheat"))))
+	check(seed_back > 4 * pinch("wheat"), "more than enough to sow the patch again, a small gain (%d spots)" % int(float(seed_back) / float(pinch("wheat"))))
 	restart("harvested")
 
 	# 5. Replant from the harvest.

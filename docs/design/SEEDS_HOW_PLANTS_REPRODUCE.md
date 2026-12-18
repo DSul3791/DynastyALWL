@@ -16,10 +16,10 @@ Written for Dave's idea QA #21 (HannibalSpecter, 25 Nov 2026): "review how long 
 ## Real plants
 | Plant | Life in reality | How it makes more of itself in reality | In the game |
 |---|---|---|---|
-| Wheat | annual grass | seed (the grain) the same summer | wild source: wild tall grass in grassland, late summer (plenty of seeds); a garden harvest gives 150 to 300 seed back; overwinters (its crop lives through winter in the bed) |
-| Barley | annual grass | seed (the grain) the same summer | wild source: wild tall grass, late summer; a garden harvest gives 150 to 300 seed back |
-| Oats | annual grass | seed (the grain) the same summer | wild source: wild grass on heath and boreal edges; a garden harvest gives 150 to 300 seed back |
-| Rye | annual grass, sown in autumn | seed (the grain) the next summer | wild source: wild grass in dry grassland, autumn; a garden harvest gives 150 to 300 seed back; overwinters (its crop lives through winter in the bed) |
+| Wheat | annual grass | seed (the grain) the same summer | wild source: wild tall grass in grassland, late summer (plenty of seeds); a garden harvest gives 60 to 90 seed back for the 50 sown (a small gain, Dave 18 Dec 2026); overwinters (its crop lives through winter in the bed) |
+| Barley | annual grass | seed (the grain) the same summer | wild source: wild tall grass, late summer; a garden harvest gives 60 to 90 seed back for the 50 sown (a small gain, Dave 18 Dec 2026) |
+| Oats | annual grass | seed (the grain) the same summer | wild source: wild grass on heath and boreal edges; a garden harvest gives 60 to 90 seed back for the 50 sown (a small gain, Dave 18 Dec 2026) |
+| Rye | annual grass, sown in autumn | seed (the grain) the next summer | wild source: wild grass in dry grassland, autumn; a garden harvest gives 60 to 90 seed back for the 50 sown (a small gain, Dave 18 Dec 2026); overwinters (its crop lives through winter in the bed) |
 | Carrot | biennial | seed from a flower stalk in its second year; the root goes woody | wild source: wild carrot (seed heads, summer); a garden harvest gives 90 to 180 seed back; left a second year: 200 seed a plant, no food |
 | Potato | perennial grown as an annual | tubers (seed potatoes); its berries hold true seed but are rarely used | wild source: dig a wild tuber with a shovel; a garden harvest gives 30 to 60 seed back |
 | Turnip | biennial | seed in its second year | wild source: wild turnip or radish, spring; a garden harvest gives 90 to 180 seed back; left a second year: 200 seed a plant, no food |
