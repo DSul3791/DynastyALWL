@@ -4879,7 +4879,7 @@
 		},
 		"cook_oat_porridge": {
 			"number": 248,
-			"name": "Oat porridge",
+			"name": "Porridge",
 			"category": "Food and drink",
 			"needs": [
 				[
@@ -4901,7 +4901,7 @@
 		},
 		"cook_oat_porridge_berries": {
 			"number": 836,
-			"name": "Berry porridge",
+			"name": "Porridge & Berries",
 			"category": "Food and drink",
 			"needs": [
 				[
@@ -4927,7 +4927,7 @@
 		},
 		"cook_oat_porridge_nuts_berries": {
 			"number": 837,
-			"name": "Nut and berry porridge",
+			"name": "Porridge & Nuts & Berries",
 			"category": "Food and drink",
 			"needs": [
 				[
