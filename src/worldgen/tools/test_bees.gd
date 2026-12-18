@@ -75,7 +75,6 @@ func wild_hive(items, root: Vector3) -> int:
 	items._next_id += 1
 	var entry: Dictionary = {"number": items.table.number_of("wild_beehive"), "count": 1, "pos": root + Vector3(0.3, 1.8, 0.0), "left": 1.0e9, "inst": {"tree_hive": [root.x, root.z]}}
 	items._items[id] = entry
-	items._grid_add(id, entry)
 	return id
 
 
@@ -127,6 +126,22 @@ func _init() -> void:
 	swarms.clear()
 	items._hives_fall(Vector3(-1.0, 10.0, 0.0), 1)
 	check(not items._items.has(hive2) and swarms.size() == 1 and int(swarms[0][1]) == 1, "a felled tree smashes its hive and the bees come for the feller")
+
+	# A hive a swarm made (a saved loose row) stays a tree hive after a restart.
+	var kept: int = wild_hive(items, Vector3(5.0, 10.0, 5.0))
+	items._items[kept]["rot_y"] = 0.5
+	items._dirty = true
+	items.save()
+	items._finish_writer()
+	var again = make(false)
+	var still: bool = false
+
+	for id in again._items:
+		if again.is_tree_hive(again._items[id]) and (again._items[id]["pos"] as Vector3).distance_to(Vector3(5.3, 11.8, 5.0)) < 0.1:
+			still = true
+
+	check(still, "a swarm-made hive is still on its trunk after a restart")
+	items._items.erase(kept)
 
 	# A Wooden beehive alone: 1 Honey every 4 game hours.
 	var box: int = lay(items, Vector3(200.0, 10.0, 200.0), "wooden_beehive")

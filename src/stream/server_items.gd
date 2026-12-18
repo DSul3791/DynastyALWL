@@ -1076,6 +1076,7 @@ func peer_left(peer: int) -> void:
 	_swim_skill.erase(peer)
 	_jump_up.erase(peer)
 	_head_under.erase(peer)
+	_flame_item.erase(peer)
 	_breath.erase(peer)
 	_suffocate.erase(peer)
 	_breath_sent.erase(peer)
@@ -4082,6 +4083,8 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 
 		if it.has("struct") and _follows_ground(str(it["struct"].get("kind", ""))) and not it["struct"].has("site"):
 			pass   # remains, a carcass, a snare and the hoe's patches lie on the ground like a stack: they follow it down into a dig and up onto a fill
+		elif is_tree_hive(it):
+			continue   # a wild hive hangs on its trunk, not on the ground
 		elif _loose_scatter(it):
 			pass   # stones, sticks, leaf piles and loose ore pieces the world laid follow it too (R-WORLD-ON-GROUND)
 		elif it.has("scatter") or it.has("struct") or it.has("fire") or it.has("tree") or it.has("boulder"):
@@ -11201,6 +11204,11 @@ func _load_world_items() -> void:
 
 			if not row_inst.is_empty():
 				entry["inst"] = row_inst
+
+			var hive_root: Variant = (row[row.size() - 1] as Dictionary).get("tree_hive", null)
+
+			if hive_root is Array and (hive_root as Array).size() == 2 and int(entry["number"]) == table.number_of("wild_beehive"):
+				entry["inst"] = row_inst.merged({"tree_hive": [float(hive_root[0]), float(hive_root[1])]})   # a hive a swarm made stays on its trunk (clean_inst keeps item keys only)
 
 		if row.size() > 9 and int(row[6]) == 0 and typeof(row[9]) == TYPE_FLOAT:
 			entry["rot_y"] = float(row[9])
@@ -27098,7 +27106,6 @@ func _take_hive(peer: int, inv, id: int) -> void:
 		return
 
 	_take_from(id, 1)
-	_goal_event(peer, "hive_taken")
 	_say(peer, "The smoke calms the bees. You take the hive.")
 
 

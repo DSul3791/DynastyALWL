@@ -151,6 +151,7 @@ const GOBLIN_SPECIES := 16   # KIND_OF_SPECIES: the goblin
 # record drawn from its own models.json row (the goblin models, smaller and tinted green and grimy) until its own bodies are made.
 const YOUNG_NUM := 100       # a young animal's species number + 100 (server_animals.gd)
 const YOUNG_SCALE := 0.5     # how big the young are drawn
+const SWARM_NUM := 250       # angry bees (animals.json bee_swarm): past every species + YOUNG_NUM, so never read as a young one
 
 
 const FEATHERED := [6, 9, 11, 13, 53]     # flock birds, songbirds, grouse, gulls, the owl's stand-in: they take the feather coat while they build
@@ -372,7 +373,7 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 			var owl: Node3D = _make_grouse()      # stand-in only where the model file is missing (a clone without LFS); Dave's tawny owl is assets/animals/tawny_owl
 			owl.scale = Vector3.ONE * 1.0
 			return owl
-		104:
+		SWARM_NUM:
 			return _make_swarm()      # angry bees (server_bees.gd): a cloud only, no kind, so no voice, steps or carcass
 
 
@@ -1091,7 +1092,7 @@ func on_rows(rows: Array, server_ms: int, part: int = 0, parts: int = 1) -> void
 
 		# A young animal (calf, cub, fawn, piglet, foal: Dave 6 Nov 2026) comes as its species number + 100 (ServerAnimals.YOUNG_NUM);
 		# it is drawn as its species, smaller.
-		var young: bool = int(row[1]) >= YOUNG_NUM
+		var young: bool = int(row[1]) >= YOUNG_NUM and int(row[1]) < SWARM_NUM
 
 		if young:
 			row = row.duplicate()
@@ -3724,8 +3725,6 @@ func _songbird_body() -> Node3D:
 	return root
 
 
-# A frog (refs: common frog photographs): a squat olive-brown body with a pale throat, a broad blunt head with two big bulging eyes on top, folded hind legs bent in a Z, small front legs, a dark patch behind each eye.
-# About 0.08 m long, sitting. Facing -Z.
 # An angry bee swarm (Dave 18 Dec 2026): a dark cloud of specks at head height that follows the server's row.
 func _make_swarm() -> Node3D:
 	var root: Node3D = Node3D.new()
@@ -3758,6 +3757,8 @@ func _make_swarm() -> Node3D:
 	return root
 
 
+# A frog (refs: common frog photographs): a squat olive-brown body with a pale throat, a broad blunt head with two big bulging eyes on top, folded hind legs bent in a Z, small front legs, a dark patch behind each eye.
+# About 0.08 m long, sitting. Facing -Z.
 func _make_frog() -> Node3D:      # the wet coat while this one builds
 	_coat = "wet"
 	_fine_balls = true

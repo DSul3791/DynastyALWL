@@ -1014,7 +1014,7 @@ func _ready() -> void:
 	@warning_ignore("confusable_local_declaration")
 	animals.bees.under_water = func(peer): return bool(items._head_under.get(peer, false)) or bool(items._swimming.get(peer, false))
 	@warning_ignore("confusable_local_declaration")
-	animals.bees.hurt_player = func(peer, amount, floor_hp, from): return items.hurt_player(peer, amount, false, "bees", floor_hp, "", 0.0, from)
+	animals.bees.hurt_player = func(peer, amount, floor_hp, from): return "hurt" if float(items.vitals_of(peer).get("health", 0.0)) <= float(floor_hp) else items.hurt_player(peer, amount, false, "bees", floor_hp, "", 0.0, from)   # at the floor the stings only sting: no "badly hurt" again every 1.5 s
 	@warning_ignore("confusable_local_declaration")
 	animals.bees.tell = func(peer, text): items._say(peer, text)
 	animals.bees.new_hive = items.new_swarm_hive
