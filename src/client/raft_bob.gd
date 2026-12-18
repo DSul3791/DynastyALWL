@@ -27,7 +27,7 @@ func _process(_delta: float) -> void:
 		position.y = float(sea_height.call(at)) - at.y
 
 		if tilt:
-			var basis: Basis = base.global_basis.orthonormalized()
+			var basis: Basis = (base.global_basis if base.is_inside_tree() else base.basis).orthonormalized()
 			var fore: Vector3 = basis.z * SLOPE_M
 			var side: Vector3 = basis.x * SLOPE_M
 			var pitch: float = atan2(float(sea_height.call(at - fore)) - float(sea_height.call(at + fore)), SLOPE_M * 2.0)   # bow (+Z) up: rotation.x negative

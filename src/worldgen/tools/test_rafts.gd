@@ -15,6 +15,8 @@ const RaftsScript := preload("res://src/stream/server_rafts.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const HeldTool := preload("res://src/worldgen/tools/held_tool.gd")
 const PlacementRules := preload("res://src/shared/placement_rules.gd")
+const RaftBob := preload("res://src/client/raft_bob.gd")
+const RaftLook := preload("res://src/client/raft_look.gd")
 const DIR := "user://test_rafts"
 const OP_TAKE := 0
 const OP_LEAVE := 1
@@ -69,6 +71,22 @@ func _shared() -> void:
 	check(RaftsScript.target_speed(c, {"sail": 3, "anchor": true}, 6.0, 0.0, down) == 0.0, "anchored: no speed")
 	check(is_equal_approx(RaftsScript.target_speed(c, {"sail": 0, "anchor": false}, 6.0, 0.0, down), 0.3), "furled, anchor up: drifts at 5% of the wind, 0.3 m/s in 6 m/s")
 	check(is_equal_approx(RaftsScript.target_speed(c, {"sail": 1, "anchor": false}, 6.0, 0.0, down), 0.7), "one sail step of three: a third of 2.1 m/s")
+
+	# On the sea the drawn boat rides the drawn swell (Dave 18 Dec 2026: a raft blueprint "half underwater"); the deck solids rise with it, untilted.
+	var look: Node3D = RaftLook.build(c, [0, 1])
+	var deck_rise: Node3D = look.get_node_or_null("DeckRise") as Node3D
+	var hull: Node3D = look.get_node_or_null("Hull") as Node3D
+	check(deck_rise != null and hull != null and not bool(deck_rise.get("tilt")), "the raft's look: a rocking hull and an untilted deck that rises with it")
+	RaftBob.sea_height = func(p: Vector3) -> float: return 0.3 + p.z * 0.01   # a swell 0.3 m up, rising toward +Z (the bow)
+
+	if deck_rise != null and hull != null:
+		hull.call("_process", 0.0)
+		deck_rise.call("_process", 0.0)
+		check(is_equal_approx(hull.position.y, 0.3) and is_equal_approx(deck_rise.position.y, 0.3), "on the sea both rise to the swell under the boat (%s, %s)" % [hull.position.y, deck_rise.position.y])
+		check(hull.rotation.x < 0.0 and deck_rise.rotation.x == 0.0, "the hull tilts bow up on a rising swell; the deck solids do not tilt")
+
+	RaftBob.sea_height = Callable()
+	look.free()
 
 
 func _rafts(items) -> Array:
