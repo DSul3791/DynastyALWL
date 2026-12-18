@@ -2830,6 +2830,26 @@
    "color": "#8a8a8a",
    "size": 1.0
   },
+  "wheat_sheaf": {
+   "shape": "bundle",
+   "color": "#d9b85c",
+   "size": 1.0
+  },
+  "barley_sheaf": {
+   "shape": "bundle",
+   "color": "#cfb46a",
+   "size": 1.0
+  },
+  "oat_sheaf": {
+   "shape": "bundle",
+   "color": "#c9b98a",
+   "size": 1.0
+  },
+  "rye_sheaf": {
+   "shape": "bundle",
+   "color": "#b39a5e",
+   "size": 1.0
+  },
   "oats": {
    "shape": "chunk",
    "color": "#8a8a8a",
@@ -2893,6 +2913,16 @@
   "oat_porridge": {
    "shape": "chunk",
    "color": "#8a8a8a",
+   "size": 1.0
+  },
+  "oat_porridge_berries": {
+   "shape": "chunk",
+   "color": "#9a6a7a",
+   "size": 1.0
+  },
+  "oat_porridge_nuts_berries": {
+   "shape": "chunk",
+   "color": "#8a6a5a",
    "size": 1.0
   },
   "barley_broth": {
