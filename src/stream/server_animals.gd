@@ -4252,8 +4252,8 @@ const FLOOR_REACH_M := 2.0   # a building floor this far over an animal's feet i
 
 # `base` (x, z) -> height, with building floors (Dave 18 Dec 2026, playing: "the animals in the chicken coop are not respecting the physics of the
 # foundation. they are walking on the ground below it"). Animals walk on the ground's height alone; a pen's animals (coop set) now take the
-# highest floor top over (x, z) up to FLOOR_REACH_M above their feet: on a foundation they walk its top, and its edge is a step they cannot take
-# (Steering's slope check), so they neither walk off it nor under it. The storey above (4 m) is past the reach.
+# highest floor top over (x, z) up to FLOOR_REACH_M above their feet: on a foundation they walk its top, step up on and down off its edge (0.3 m
+# passes Steering's step check; a taller one does not), and never walk the ground under it. The storey above (4 m) is past the reach.
 func _on_floors(a: Dictionary, base: Callable) -> Callable:
 	return func(x: float, z: float) -> float:
 		var h: float = float(base.call(x, z)) if base.is_valid() else NAN

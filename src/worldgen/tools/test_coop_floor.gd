@@ -36,9 +36,9 @@ func _init() -> void:
 	var ground: Callable = a._walk_moves(hen, a.species_def("chicken"))[0]
 	check(is_equal_approx(float(ground.call(1.5, 1.0)), 10.6), "walking over it she walks its top")
 	var r: Dictionary = a.walk_step(hen["pos"], Vector3(6.0, 10.0, 1.0), 1.5, 0.5, ground, a.blocked, 0.4, 0.0)
-	check(not r["moved"] or (float(r["pos"].x) < 2.0 and is_equal_approx(float(r["pos"].y), 10.6)) or float(r["pos"].z) != 1.0, "she never steps off the top straight down to the ground under it")
+	check(bool(r["moved"]) and float(r["pos"].x) < 2.0 and is_equal_approx(float(r["pos"].y), 10.6), "a step across it keeps her on its top (%s)" % str(r["pos"]))
 	hen["pos"] = Vector3(2.3, 10.0, 1.0)
-	check(is_equal_approx(float(ground.call(1.8, 1.0)), 10.6), "from the ground beside it the foundation is a step up, not ground to walk under")
+	check(is_equal_approx(float(ground.call(1.8, 1.0)), 10.6), "from the ground beside it the foundation is its top, never the ground under it")
 
 	print("test_coop_floor: %s" % ("PASS" if failures == 0 else "%d FAILED" % failures))
 	quit(1 if failures > 0 else 0)
