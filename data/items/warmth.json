@@ -12,6 +12,8 @@
 	"forest_note": "QA #109 wind chill (approved idea, 9 Dec 2026): outdoors and not roofed, the wind is cut by forest_wind_cut times how many standing trunks are within forest_m out of forest_trees (a dense wood); a fire's heat reach shrinks by fire_wind_cut times the wind (0 to 1). Claude's picks.",
 	"covered_wind_share": 0.3,
 	"covered_rain_share": 0.0,
+	"enclosed_cut": 0.5,
+	"enclosed_note": "QA #176 (Dave 18 Dec 2026, R-SURV-SHELTER-WARMTH): no insulation value by material. Under a built roof with walls all round (a window or doorway counts as wall; a smoke gap is allowed), the wind is kept out and the air's extremes, hot or cold, are cut by enclosed_cut toward comfort_c. In hard cold that alone is not enough. A lit fire, Fireplace or brazier inside the same walls makes the room safe and comfortable: no cold stress there. 0.5 is the thread's pick, open to Dave.",
 	"rain_mult": 1.5,
 	"soak_per_h": 4.0,
 	"dry_cover_per_h": 2.0,

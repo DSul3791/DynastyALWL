@@ -90,6 +90,22 @@ static func vent(fire: Vector3, rows: Array, roofed: Callable) -> String:
 	return ""
 
 
+# Whether walls stand all round a spot (QA #176, Dave 18 Dec 2026, R-SURV-SHELTER-WARMTH): every level line from it meets a wall of its storey
+# within REACH_M. A window or a doorway is still a wall here (it is the "or equivalent" of four walls); a wall piece left out is a gap.
+static func walled(spot: Vector3, rows: Array) -> bool:
+	var from: Vector2 = Vector2(spot.x, spot.z)
+	var band: Array = rows.filter(func(r): return in_band(spot, r))
+
+	for k in RAYS:
+		var a: float = TAU * float(k) / float(RAYS)
+		var dir: Vector2 = Vector2(cos(a), sin(a))
+
+		if not band.any(func(r): return hit_m(from, dir, r) < REACH_M):
+			return false
+
+	return true
+
+
 # Whether a spot is in the fire's room: within REACH_M across the ground, in its storey, and no wall between the fire and it.
 static func inside(fire: Vector3, spot: Vector3, rows: Array) -> bool:
 	var across: Vector2 = Vector2(spot.x - fire.x, spot.z - fire.z)

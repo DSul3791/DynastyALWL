@@ -1082,6 +1082,7 @@ func peer_left(peer: int) -> void:
 	_peer_key.erase(peer)
 	_dress.erase(peer)
 	_peer_pos.erase(peer)
+	_walled_cache.erase(peer)
 	_peer_move.erase(peer)
 	_known.erase(peer)
 	_last_throw.erase(peer)
@@ -24246,6 +24247,8 @@ func warmth_target(peer: int) -> float:
 	var air: float = _air_here(pos, weather, float(cfg.get("comfort_c", 15.0)))
 	var roofed: bool = _vitals_cover(pos) > 1.5
 	var wind: float = float(weather.get("wind", 0.0)) * (float(cfg.get("covered_wind_share", 0.3)) if roofed else 1.0)
+	var enclosed: bool = false
+	var room_heated: bool = false
 
 	# In a cave (Jamie's caves page, #664): the air sits at the island's year mean for its height (cave_mean_c, Climate.year_mean_c), with no
 	# day and night swing and no rain cooling, and no wind reaches in.
@@ -24253,6 +24256,13 @@ func warmth_target(peer: int) -> float:
 		var mouth_air: Dictionary = _cave_mouth_air(pos, air)   # in from the mouth the outside air still reaches, with a small draught (#709)
 		wind = float(mouth_air.get("wind", 0.0))
 		air = float(mouth_air.get("air_c", cave_c))
+	elif roofed and _walled_in(peer, pos):
+		# Roof and walls all round (QA #176, Dave 18 Dec 2026, R-SURV-SHELTER-WARMTH): a proper building keeps out the wind and cuts the air's
+		# extremes, hot or cold, by enclosed_cut toward comfort_c. In hard cold that alone is not enough; a heat source in the room is (below).
+		enclosed = true
+		wind = 0.0
+		var mild: float = float(cfg.get("comfort_c", 15.0))
+		air = mild + (air - mild) * (1.0 - float(cfg.get("enclosed_cut", 0.5)))
 	elif not roofed and wind > 0.0 and trunks_near.is_valid():   # QA #109: a wood breaks the wind (a dense one most), an open field or ridge does not
 		var trees: int = (trunks_near.call(pos, float(cfg.get("forest_m", 10.0))) as Array).size()
 		wind *= 1.0 - float(cfg.get("forest_wind_cut", 0.6)) * minf(float(trees) / maxf(float(cfg.get("forest_trees", 12.0)), 1.0), 1.0)
@@ -24274,6 +24284,9 @@ func warmth_target(peer: int) -> float:
 
 		if (row[0] as Vector3).distance_to(pos) <= reach:
 			heat = maxf(heat, float(tier_row.get("heat_c", cfg.get("fire_c", 20.0))))
+
+		if enclosed and not room_heated and (row[0] as Vector3).distance_to(pos) <= RoomSmoke.REACH_M and RoomSmoke.inside(row[0], pos, _walled_rows):
+			room_heated = true   # a fire, Fireplace or brazier inside the same walls warms the whole room
 
 	var coals: Dictionary = _coals_cfg()
 
@@ -24300,6 +24313,8 @@ func warmth_target(peer: int) -> float:
 	var comfort: float = float(cfg.get("comfort_c", 15.0))
 	var bare_share: float = 1.0 - clampf(insulation / maxf(float(cfg.get("max_insulation", 0.85)), 0.01), 0.0, 1.0)
 	comfort += maxf(float(cfg.get("bare_comfort_c", comfort)) - comfort, 0.0) * bare_share
+	if room_heated:
+		feels = maxf(feels, comfort)   # R-SURV-SHELTER-WARMTH: a closed, heated building keeps you safe and comfortable in any cold
 	var stress: float = maxf(comfort - feels, 0.0)
 
 	if on_good_bed(peer):
@@ -24324,6 +24339,29 @@ func warmth_target(peer: int) -> float:
 		stress = maxf(float(cfg.get("water_comfort_c", 26.0)) - water_c, 0.0) * float(cfg.get("water_gain", 5.0)) / maxf(float(cfg.get("gain", 3.0)), 0.01)
 
 	return clampf(100.0 - stress * float(cfg.get("gain", 3.0)) * (1.0 - insulation), 0.0, 100.0)
+
+
+# Roof over and walls all round the spot (QA #176, R-SURV-SHELTER-WARMTH): the room trace of the smoke check from the player's feet. The wall
+# rows are kept in _walled_rows for the heat check that follows in warmth_target. The trace is kept per player for WALLED_KEEP_MS while
+# they stay within WALLED_MOVE_M (warmth_target runs several times a second).
+const WALLED_KEEP_MS := 2000
+const WALLED_MOVE_M := 0.5
+var _walled_rows: Array = []
+var _walled_cache: Dictionary = {}   # peer -> [ticks ms, position, walled, rows]
+
+
+func _walled_in(peer: int, pos: Vector3) -> bool:
+	var now: int = Time.get_ticks_msec()
+	var kept: Array = _walled_cache.get(peer, [])
+
+	if not kept.is_empty() and now - int(kept[0]) < WALLED_KEEP_MS and (kept[1] as Vector3).distance_to(pos) < WALLED_MOVE_M:
+		_walled_rows = kept[3]
+		return bool(kept[2])
+
+	_walled_rows = _room_walls(pos)
+	var walled: bool = not _walled_rows.is_empty() and RoomSmoke.walled(pos, _walled_rows)
+	_walled_cache[peer] = [now, pos, walled, _walled_rows]
+	return walled
 
 
 # Cold down to 1 point: the player passes out (the over-exertion faint's look: movement locked, the HUD fading to the heartbeat; nothing can

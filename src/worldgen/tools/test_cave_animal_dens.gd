@@ -187,6 +187,39 @@ func _init() -> void:
 		check(warned, "without the light, a player beside it in its den is warned")
 		a.big_game.player_info = func(): return []
 
+	# Winter (R-ANIMAL-WINTER, Dave 18 Dec 2026): a bear sleeps in its cave den all winter, by day too, and wakes in spring starving; geese
+	# are gone, songbirds partly; a deer is about as ever.
+	var season: Array = ["winter"]
+	a.season_now = func(): return season[0]
+	hour[0] = 9.0
+	check(a.winter_x(a.species_def("goose")) == 0.0 and is_equal_approx(a.winter_x(a.species_def("songbirds")), 0.4) and a.winter_x(a.species_def("deer")) == 1.0, "in winter no geese, fewer songbirds, deer as ever")
+	check(a.activity_chance(a.species_def("bear")) == 0.0 and a.resting(a.species_def("bear")), "in winter a bear is not up, even by day")
+	var wid: int = a.spawn("bear", 300.0, 0.0)
+	a._give_den_path(wid, a.species_def("bear"))
+	var sleeper: Dictionary = a.animals.get(wid, {})
+	check(bool(sleeper.get("in_cave", false)), "a bear made at its den on a winter morning is made asleep in the den")
+
+	for _n in 40:
+		if not sleeper.is_empty():
+			a._step(sleeper, 0.25, INF, Vector3.INF, INF, Vector3.INF)
+
+	check(bool(sleeper.get("in_cave", false)) and bool(sleeper.get("wintered", false)) and not bool(sleeper.get("starving", false)), "it stays asleep in the den through the winter day")
+	season[0] = "spring"
+
+	for _n in 400:
+		if sleeper.is_empty():
+			break
+
+		a._step(sleeper, 0.25, INF, Vector3.INF, INF, Vector3.INF)
+
+		if not bool(sleeper.get("in_cave", false)):
+			break
+
+	check(bool(sleeper.get("starving", false)) and not sleeper.has("wintered"), "in spring it wakes starving (bolder until fed)")
+	check(not bool(sleeper.get("in_cave", true)), "and walks out of its den on a spring morning")
+	check(a.winter_x(a.species_def("goose")) == 1.0 and a.activity_chance(a.species_def("bear")) > 0.0, "in spring the geese and bears are back")
+	a.season_now = Callable()
+
 	# A fox that has been in its cave (no den key) does not upset the goblins' check for a den pile near a thing they would take.
 	var fx: int = a.spawn("fox", 400.0, 0.0)
 

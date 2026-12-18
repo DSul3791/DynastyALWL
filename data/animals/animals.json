@@ -710,6 +710,7 @@
 			"note_temperament": "Dave 6 Nov 2026: inherent temperament, season changes and young (MikeW, first values; QA card)."
 		},
 		"songbirds": {
+			"winter": {"away": "migrates", "x": 0.4, "note": "R-ANIMAL-WINTER: most songbirds (warblers, swallows, thrushes) fly south; tits and finches stay. Not spawned now (QA #71)."},
 			"weather": "bird",
 			"alarm_group": "ground_birds",
 			"alarm_group_m": 15.0,
@@ -760,6 +761,7 @@
 			"model": true
 		},
 		"frog": {
+			"winter": {"away": "sleeps", "x": 0.0, "note": "R-ANIMAL-WINTER: frogs sleep the winter in pond mud. Not spawned now (QA #71)."},
 			"number": 10,
 			"name": "Frog",
 			"target_per_player": 0, "note_removed": "Dave 8 Dec 2026 (QA #71): \"get rid of anything smaller than rabbits for now ... other than fish\": not spawned; its data stays for later",
@@ -969,6 +971,7 @@
 			}
 		},
 		"bear": {
+			"winter": {"away": "sleeps", "x": 0.0, "note": "Dave 18 Dec 2026 (QA #165, R-ANIMAL-WINTER): bears sleep in their cave dens all winter and come out more aggressive in spring. In winter a bear is made only asleep in a cave den and stays there; out in the open it walks home to its den, or leaves out of sight. In spring it wakes starving (hunger row), so bolder until fed."},
 			"hunger": {"seasons": {"spring": 0.4}, "days": [0, 30], "meals": 3, "note": "Dave 25 Nov 2026: a bear eats berries and fish until it is not starving, so the only dangerous time is early spring: born starving only in the first days of its row's spring (day 0 the equinox), and fed again after meals meals at a berry bush or fishing spot (server_animals _born_starving, _ate)."},
 			"dog": {"notice_m": 30.0, "reaction": "stand", "attack_m": 10.0},
 			"number": 14,
@@ -1398,6 +1401,7 @@
 			"note": "Dave 7 Nov 2026 (add all the animals we have models for), batch 1. A lynx is a shy night hunter of boreal and mixed forest and alpine meadow (FAUNA_BY_BIOME rarity 4): it keeps well away from a player, bites one who corners it. Fox movement numbers, bigger and rarer."
 		},
 		"black_bear": {
+			"winter": {"away": "sleeps", "x": 0.0, "note": "R-ANIMAL-WINTER: black bears hibernate. It has no cave den, so in winter none is made and one about leaves out of sight."},
 			"hunger": {"seasons": {"spring": 0.4}, "days": [0, 30], "meals": 3, "note": "Dave 25 Nov 2026: a bear eats berries and fish until it is not starving, so the only dangerous time is early spring: born starving only in the first days of its row's spring (day 0 the equinox), and fed again after meals meals at a berry bush or fishing spot (server_animals _born_starving, _ate)."},
 			"dog": {"notice_m": 30.0, "reaction": "stand", "attack_m": 10.0},
 			"number": 18,
@@ -1813,6 +1817,7 @@
 			"spawn_share": 0.3
 		},
 		"beaver": {
+			"winter": {"away": "under_ice", "x": 0.5, "note": "R-ANIMAL-WINTER: a beaver keeps to its lodge and food pile through the winter and is seen far less."},
 			"number": 22,
 			"weather": "small",
 			"name": "Beaver",
@@ -2315,6 +2320,7 @@
 			"note": "Dave 7 Nov 2026, batch 2. A pheasant picks through grassland, heath and forest edges, alone or in twos, and runs or bursts away when a player comes near (FAUNA_BY_BIOME rarity 2). Grouse numbers; it does not fly in this version."
 		},
 		"goose": {
+			"winter": {"away": "migrates", "x": 0.0, "note": "R-ANIMAL-WINTER (Dave 18 Dec 2026: \"Some Birds should just disappear in the winter\"): geese fly south; none in winter."},
 			"number": 29,
 			"weather": "bird",
 			"name": "Goose",
