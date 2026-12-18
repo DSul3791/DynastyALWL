@@ -75,6 +75,9 @@ const LOOKS := {
 	"antler_mount": {"builder": "antler_mount", "args": []},
 	"window_shutters": {"builder": "window_shutters", "args": [false]},
 	"window_shutters_open": {"builder": "window_shutters", "args": [true]},
+	"metal_window_2x4": {"builder": "metal_window", "args": [1.5, 2.833]},   # Dave 18 Dec 2026: in a Window 2x4's opening (the 2.4 m window drawn 5/3 tall: 0.9 to 1.7 m up becomes 1.5 to 2.83 m)
+	"metal_window_2x2": {"builder": "metal_window", "args": [0.75, 1.417]},  # in a Window 2x2's opening (drawn 2.0 / 2.4 tall)
+	"glass_ceiling": {"builder": "glass_ceiling", "args": []},
 	"log_foundation": {"builder": "log_foundation", "args": []},
 	"brick_foundation": {"builder": "brick_foundation", "args": []},
 	"log_doorway": {"builder": "log_frame", "args": ["single"], "tall": ["log", 2.0]},

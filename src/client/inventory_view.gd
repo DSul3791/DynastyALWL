@@ -2273,7 +2273,8 @@ func reach_pos(id: int, here: Vector3) -> Vector3:
 	return PipeRules.closest_on(e[0], e[1], here)
 
 
-# A doorway frame with a door in it shares the door's spot: the door is the one E works (the frame is taken down after the door).
+# A doorway frame with a door in it shares the door's spot: the door is the one E works (the frame is taken down after the door). A window wall
+# with a Metal window in it is the same.
 func _unframed(ids: Array) -> Array:
 	var out: Array = []
 
@@ -2281,9 +2282,9 @@ func _unframed(ids: Array) -> Array:
 		var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
 		var holds_door: bool = false
 
-		if str(def.get("opening", "")) != "" and str(def.get("piece_kind", "")) != "door":
+		if (str(def.get("opening", "")) != "" or str(def.get("glazing", "")) != "") and not PlacementRules.in_frame(def):   # a Metal window in a window wall too
 			for other in ids:
-				holds_door = holds_door or (str(_structure_by_state(int(_world[other]["state"])).get("piece_kind", "")) == "door" and (_world[other]["pos"] as Vector3).distance_to(_world[id]["pos"]) < PlacementRules.DOOR_TAKEN_M)
+				holds_door = holds_door or (PlacementRules.in_frame(_structure_by_state(int(_world[other]["state"]))) and (_world[other]["pos"] as Vector3).distance_to(_world[id]["pos"]) < PlacementRules.DOOR_TAKEN_M)
 
 		if not holds_door:
 			out.append(id)

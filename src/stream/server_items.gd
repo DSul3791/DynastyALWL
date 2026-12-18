@@ -8413,7 +8413,7 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 
 		hip_kind = str(hip[2])
 
-	if str(_structure_of_kit(kit_id).get("attach_to", "")) == PlacementRules.DOOR_ATTACH:   # a door hangs in a doorway of its own shape (BUGLIST-002): `at` is that frame's spot, so it skips the ground checks like a platter on a table
+	if PlacementRules.in_frame(_structure_of_kit(kit_id)):   # a door (or a Metal window) hangs in a doorway of its own shape (BUGLIST-002): `at` is that frame's spot, so it skips the ground checks like a platter on a table
 		var fit: Dictionary = PlacementRules.doorway_fit(_structures_cfg, _structure_of_kit(kit_id), at, _foundation_rows())
 
 		if str(fit["why"]) != "":
@@ -17887,7 +17887,7 @@ func _wear_fall(id: int, it: Dictionary, owner: int) -> bool:
 	if not _struct_empty(id) or it["struct"].has("on") or not _carts.vehicle_of(it).is_empty() or _platter_on(it) or _smithies.broken(id):
 		return false
 
-	if str(def.get("opening", "")) != "" and str(def.get("attach_to", "")) != PlacementRules.DOOR_ATTACH and PlacementRules.door_at(_structures_cfg, it["pos"], _foundation_rows()):
+	if PlacementRules.frame_holds(_structures_cfg, def, it["pos"], _foundation_rows()) != "":
 		return false
 
 	if (bool(def.get("foundation", false)) and _stands_on(it, def)) or _holds_station(it, def) or (bool(def.get("piece", false)) and _holds_up(it, id)):
@@ -18882,8 +18882,8 @@ func _may_take_down(peer: int, it: Dictionary) -> bool:
 	if owner == "" or _same_side(owner, key) or (admin_mode_on.is_valid() and bool(admin_mode_on.call(peer))):
 		return true
 
-	if key != "" and str(_structures.get(str(it.get("struct", {}).get("kind", "")), {}).get("attach_to", "")) == PlacementRules.DOOR_ATTACH and _frame_owner_at(it["pos"]) in [key, ""]:
-		return true   # a door another player hung in your doorway (or in an old frame open to all): you may take it out, or the frame could never come down
+	if key != "" and PlacementRules.in_frame(_structures.get(str(it.get("struct", {}).get("kind", "")), {})) and _frame_owner_at(it["pos"]) in [key, ""]:
+		return true   # a door (or a Metal window) another player hung in your doorway (or in an old frame open to all): you may take it out, or the frame could never come down
 
 	if key != "" and _base_owners_of(it).any(func(o): return _same_side(str(o), key)):
 		return true   # a piece another player built on your foundation (coordinator 23 Nov 2026): you may take it down; its materials stay there (_take_down)
@@ -19061,7 +19061,7 @@ func _frame_owner_at(at: Vector3) -> String:
 
 		var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
 
-		if str(def.get("opening", "")) != "" and str(def.get("attach_to", "")) != PlacementRules.DOOR_ATTACH:   # a door carries "opening" too: only the frame
+		if (str(def.get("opening", "")) != "" or str(def.get("glazing", "")) != "") and not PlacementRules.in_frame(def):   # a door carries "opening" too (a Metal window "glazing"): only the frame
 			return str(it["struct"].get("owner", ""))
 
 	return "-"   # no frame here: nobody gets the door by the frame rule
@@ -19086,8 +19086,10 @@ func _take_down(peer: int, inv, id: int) -> void:
 		_say(peer, "Only the one who built it can take it down.")
 		return
 
-	if str(def.get("opening", "")) != "" and str(def.get("attach_to", "")) != PlacementRules.DOOR_ATTACH and PlacementRules.door_at(_structures_cfg, it["pos"], _foundation_rows()):
-		_say(peer, "Take the door out first.")   # a doorway frame, built or still a site, never leaves its door hanging in the air (BUGLIST-002)
+	var held: String = PlacementRules.frame_holds(_structures_cfg, def, it["pos"], _foundation_rows())
+
+	if held != "":
+		_say(peer, "Take the %s out first." % held)   # a doorway or window frame, built or still a site, never leaves its door or window hanging in the air (BUGLIST-002)
 		return
 
 	# Another player's piece (or blueprint site) on your foundation: it comes down, and what it gives back lies on the floor for its builder,
@@ -26082,10 +26084,11 @@ func _room_smoke(id: int, it: Dictionary, fire: Dictionary, delta: float) -> voi
 		fire["room_shown"] = shown   # the row is sent again (its signature counts it)
 
 
-# The wall pieces of a fire's storey near it, as RoomSmoke rows. A window is open; a doorway is open unless a closed door stands in it.
+# The wall pieces of a fire's storey near it, as RoomSmoke rows. A window is open unless a Metal window is in it; a doorway is open unless a closed door stands in it.
 func _room_walls(at: Vector3) -> Array:
 	var rows: Array = []
 	var doors: Array = []   # closed doors near: their positions
+	var glazed: Array = []   # Metal windows near: their positions (their window walls are shut)
 	var walls: Array = []
 
 	for wid in _ids_near(at, RoomSmoke.REACH_M + 1.5):
@@ -26100,13 +26103,15 @@ func _room_walls(at: Vector3) -> Array:
 
 		if piece == "door" and bool(def.get("blocks_walk", false)):
 			doors.append(w["pos"])
+		elif str(def.get("attach_to", "")) == PlacementRules.WINDOW_ATTACH:
+			glazed.append(w["pos"])
 		elif piece == "wall":
 			walls.append([w, def, kind])
 
 	for row in walls:
 		var w: Dictionary = row[0]
 		var def: Dictionary = row[1]
-		var open: bool = str(row[2]).contains("window")
+		var open: bool = str(row[2]).contains("window") and not glazed.any(func(p): return (p as Vector3).distance_to(w["pos"]) < PlacementRules.DOOR_TAKEN_M)
 
 		if not open and def.has("opening"):
 			open = true
