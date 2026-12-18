@@ -7,7 +7,7 @@ cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null || exit 0
 for py in python3 python py; do
 	if "$py" -c 1 >/dev/null 2>&1; then   # a real Python, not the Windows Store stub
 		out=$("$py" -I tools/check_lessons.py 2>&1)
-		[ $? -eq 1 ] || exit 0   # clear, or the check itself broke (merge_check on GitHub reports that)
+		[ $? -eq 0 ] && exit 0   # clear; a FAIL or a crash of the check blocks
 		echo "Push blocked: a known mistake (docs/ai-team/LESSONS.md). Fix it, commit, then push again." >&2
 		echo "$out" >&2
 		exit 2
