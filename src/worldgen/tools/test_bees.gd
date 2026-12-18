@@ -161,6 +161,17 @@ func _init() -> void:
 	# Crops near a hive yield more; crops far off do not.
 	check(is_equal_approx(items._hive_yield_x(Vector3(210.0, 0.0, 210.0)), float(row.get("crop_yield_x", 1.25))), "a crop within 30 m of a Wooden beehive yields more")
 	check(is_equal_approx(items._hive_yield_x(Vector3(260.0, 0.0, 260.0)), 1.0), "a crop past 30 m of a Wooden beehive yields the same")
+	var wheat_def: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/crops.json"))["crops"]["wheat"]
+	var roll_rng := RandomNumberGenerator.new()
+	var near_least: int = 1000000
+	var far_most: int = 0
+
+	for k in 20:   # Dave 18 Dec 2026: one grain plant gives 60 to 375, the lower half with no bees, the upper half with bees
+		roll_rng.seed = k
+		near_least = mini(near_least, items._grain_sheaves(wheat_def, roll_rng, Vector3(210.0, 0.0, 210.0)))
+		far_most = maxi(far_most, items._grain_sheaves(wheat_def, roll_rng, Vector3(260.0, 0.0, 260.0)))
+
+	check(near_least >= 124 and far_most <= 126, "grain near a Wooden beehive rolls the upper half (%d sheaves or more), far from one the lower half (%d at most)" % [near_least, far_most])
 
 	# The store fills to honey_max and no more.
 	open_after(items, box, 240.0)

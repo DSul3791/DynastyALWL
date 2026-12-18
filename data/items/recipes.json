@@ -1,6 +1,6 @@
 {
 	"note": "Hand crafts: at most two ingredient kinds, no station, a few seconds (DESIGN_IDEAS 5.3). Numbers are stable ids, never reused. craft_s is the time the client shows; amounts are tunable. 'keeps' lists tools or ingredients that must be in the pack but are not used up (the stone that sharpens a stick). Tiers: wooden, stone, later metal spears. 'known' true means every character knows it from day one. 'identify' lists herb items the crafter must have identified in inspection mode (client check until health and skills exist). station: the recipe is made only near that placed station (structures.json station, reach_m with 1 m grace on the server); station_level (default 1) is the lowest level of the station it needs. 'ready_age' (game hours, Mission 001 phase 6, master s3.14): a sealed batch at the Preserving jar; the whole queued count is made at once at age 0 and is Maturing (not eaten, used, sold or merged with a Ready stack) until its age reaches ready_age; its inputs must be at least half fresh.",
-	"next_number": 832,
+	"next_number": 838,
 	"hand_saw_balance": {
 		"note": "Master s2.3 item 1 (Dave [D1], Mission 001 phase 2a): a softwood or plain log gives 6 Planks and a hardwood log 4 Hardwood boards, at the sawmill and with the hand saw alike; hand sawing is four times slower. recipes.lumber / lumber_by_hand and hardwood_board / hardwood_board_by_hand must match this row (validate_items checks it); change the balance by editing this row and those recipes together.",
 		"sawmill": {"lumber_per_log": 6, "boards_per_log": 4, "craft_s": 6.0},
@@ -4181,6 +4181,78 @@
 			"known": true,
 			"retired": true
 		},
+		"thresh_wheat": {
+			"number": 832,
+			"name": "Thresh wheat",
+			"category": "Food and drink",
+			"needs": [
+				[
+					"wheat_sheaf",
+					10
+				]
+			],
+			"gives": [
+				"wheat",
+				1000
+			],
+			"craft_s": 5.0,
+			"known": true,
+			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. A sheaf with a sickle (half by hand); Grain at real weight: one grain a plant, 64 a square metre; each plant 60 to 375 grain (lower half without bees, upper half with), given as sheaves of 100 grain. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
+		},
+		"thresh_barley": {
+			"number": 833,
+			"name": "Thresh barley",
+			"category": "Food and drink",
+			"needs": [
+				[
+					"barley_sheaf",
+					10
+				]
+			],
+			"gives": [
+				"barley",
+				1000
+			],
+			"craft_s": 5.0,
+			"known": true,
+			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. A sheaf with a sickle (half by hand); Grain at real weight: one grain a plant, 64 a square metre; each plant 60 to 375 grain (lower half without bees, upper half with), given as sheaves of 100 grain. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
+		},
+		"thresh_oats": {
+			"number": 834,
+			"name": "Thresh oats",
+			"category": "Food and drink",
+			"needs": [
+				[
+					"oat_sheaf",
+					10
+				]
+			],
+			"gives": [
+				"oats",
+				1000
+			],
+			"craft_s": 5.0,
+			"known": true,
+			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. A sheaf with a sickle (half by hand); Grain at real weight: one grain a plant, 64 a square metre; each plant 60 to 375 grain (lower half without bees, upper half with), given as sheaves of 100 grain. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
+		},
+		"thresh_rye": {
+			"number": 835,
+			"name": "Thresh rye",
+			"category": "Food and drink",
+			"needs": [
+				[
+					"rye_sheaf",
+					10
+				]
+			],
+			"gives": [
+				"rye",
+				1000
+			],
+			"craft_s": 5.0,
+			"known": true,
+			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. A sheaf with a sickle (half by hand); Grain at real weight: one grain a plant, 64 a square metre; each plant 60 to 375 grain (lower half without bees, upper half with), given as sheaves of 100 grain. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
+		},
 		"flour_from_wheat": {
 			"number": 222,
 			"name": "Flour",
@@ -4188,12 +4260,12 @@
 			"needs": [
 				[
 					"wheat",
-					3
+					5500
 				]
 			],
 			"gives": [
 				"flour",
-				2
+				1
 			],
 			"craft_s": 10.0,
 			"known": true,
@@ -4206,12 +4278,12 @@
 			"needs": [
 				[
 					"barley",
-					3
+					5500
 				]
 			],
 			"gives": [
 				"flour",
-				2
+				1
 			],
 			"craft_s": 10.0,
 			"known": true,
@@ -4776,12 +4848,12 @@
 			"needs": [
 				[
 					"oats",
-					3
+					7150
 				]
 			],
 			"gives": [
 				"flour",
-				2
+				1
 			],
 			"craft_s": 10.0,
 			"known": true,
@@ -4794,12 +4866,12 @@
 			"needs": [
 				[
 					"rye",
-					3
+					8350
 				]
 			],
 			"gives": [
 				"flour",
-				2
+				1
 			],
 			"craft_s": 10.0,
 			"known": true,
@@ -4812,20 +4884,72 @@
 			"needs": [
 				[
 					"oats",
-					2
+					2300
 				],
 				[
 					"water",
-					1
-				],
-				[
-					"hazelnuts",
 					1
 				]
 			],
 			"gives": [
 				"oat_porridge",
 				2
+			],
+			"craft_s": 12.0,
+			"station": "campfire_pot",
+			"known": true
+		},
+		"cook_oat_porridge_berries": {
+			"number": 836,
+			"name": "Berry porridge",
+			"category": "Food and drink",
+			"needs": [
+				[
+					"oats",
+					2300
+				],
+				[
+					"water",
+					1
+				],
+				[
+					"berries",
+					25
+				]
+			],
+			"gives": [
+				"oat_porridge_berries",
+				3
+			],
+			"craft_s": 12.0,
+			"station": "campfire_pot",
+			"known": true
+		},
+		"cook_oat_porridge_nuts_berries": {
+			"number": 837,
+			"name": "Nut and berry porridge",
+			"category": "Food and drink",
+			"needs": [
+				[
+					"oats",
+					2300
+				],
+				[
+					"water",
+					1
+				],
+				[
+					"berries",
+					25
+				],
+				[
+					"nuts",
+					12
+				]
+			],
+			"gives": [
+				"oat_porridge_nuts_berries",
+				4
 			],
 			"craft_s": 12.0,
 			"station": "campfire_pot",
@@ -4838,7 +4962,7 @@
 			"needs": [
 				[
 					"barley",
-					2
+					2200
 				],
 				[
 					"wild_carrot_roots",
@@ -8386,7 +8510,7 @@
 		"prep_fish_pie": {"number": 453, "name": "Unbaked fish pie", "category": "Food and drink", "needs": [["trout", 1], ["flour", 1], ["onion", 1]], "gives": ["unbaked_fish_pie", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"prep_garlic_bread": {"number": 454, "name": "Unbaked garlic flatbread", "category": "Food and drink", "needs": [["flour", 2], ["wild_garlic_leaves", 1]], "gives": ["unbaked_garlic_flatbread", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"cook_garlic_bread_griddle": {"number": 455, "name": "Garlic bread (griddle)", "category": "Food and drink", "needs": [["unbaked_garlic_flatbread", 2]], "gives": ["garlic_bread", 2], "craft_s": 8.0, "station": "griddle", "known": true},
-		"prep_oat_cakes": {"number": 456, "name": "Unbaked oatcakes", "category": "Food and drink", "needs": [["oats", 2], ["animal_fat", 1]], "gives": ["unbaked_oatcakes", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
+		"prep_oat_cakes": {"number": 456, "name": "Unbaked oatcakes", "category": "Food and drink", "needs": [["oats", 2900], ["animal_fat", 1]], "gives": ["unbaked_oatcakes", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"cook_oat_cakes_griddle": {"number": 457, "name": "Oat cakes (griddle)", "category": "Food and drink", "needs": [["unbaked_oatcakes", 2]], "gives": ["oat_cakes", 2], "craft_s": 8.0, "station": "griddle", "known": true},
 		"prep_banana_fritter": {"number": 458, "name": "Banana fritter batter", "category": "Food and drink", "needs": [["bananas", 2], ["flour", 1]], "gives": ["banana_fritter_batter", 2], "craft_s": 4.0, "station": "food_preparation_table", "known": true},
 		"cook_banana_fritter_griddle": {"number": 459, "name": "Banana fritter (griddle)", "category": "Food and drink", "needs": [["banana_fritter_batter", 2]], "gives": ["banana_fritter", 2], "craft_s": 8.0, "station": "griddle", "known": true, "retired": true, "note_retired": "Dave 3 Dec 2026 (R-FOOD-FIRE-OR-POT): fried food needs a pan, so cook_banana_fritter itself is at the Griddle now (dishes.json)"},

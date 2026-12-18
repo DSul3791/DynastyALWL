@@ -45,7 +45,7 @@ Dave: "All herbs and plants should produce seeds so there must be a way to find 
 In nature a plant flowers, then sets seed late in its season, and gardeners save seed from the plants they grow. The game keeps that as two rules a player can learn in one go:
 
 1. **Wild plants give seed when they have gone to seed.** Picking a wild herb or plant by hand late in its season also gives 1 or 2 of its seed, beside the usual harvest. "Late in its season" means the last season in its flora.json `season` list; a plant that grows all year sets seed in summer and autumn. This uses the existing wild-seed rule (`drops.json seed_drops`, already used for wild carrot, flax and the wild crops), so no new code is needed.
-2. **Garden plants give seed back.** A seed sown in a tilled bed or a planter (Planter box, Stone - Planter, Flower pot) grows into its plant. A ripe one, taken by hand, gives the plant's harvest and 1 or 2 seeds back, like the field crops (`crops.json seeds_back`).
+2. **Garden plants give seed back.** A seed sown in a tilled bed or a planter (Planter box, Stone - Planter, Flower pot) grows into its plant. A ripe one, taken by hand, gives the plant's harvest and 1 or 2 seeds back, (`crops.json seeds_back`; the grains give sheaves that thresh into their own seed grain, R-FARM-GRAIN-LOOP).
 
 So the first seed comes from the wild, and a garden keeps itself going after that. There is no separate "make seeds" recipe; picking a plant at the right time is the conversion.
 

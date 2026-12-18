@@ -33,11 +33,34 @@ static func crop_of_seed(crops: Dictionary, seed_id: String) -> String:
 		return ""
 
 	for id in crops:
-		if str(crops[id].get("seed", "")) == seed_id:
+		if str(crops[id].get("seed", "")) == seed_id or str(crops[id].get("grain_seed", "")) == seed_id:   # a grain sows its own threshed grain too (Dave 18 Dec 2026)
 			return str(id)
 
 	return ""
 
+
+# The units one planting spot (a square metre) takes: its threshed grain, one a plant at the crop's real spacing (crops.json grain_seed, plant_m;
+# Dave 18 Dec 2026: "we are not planting per square meter we are planting per plant", grain at real weight), else its sow_seeds (a pinch of loose
+# seed). The plants are drawn fewer (dot_m, at most DOTS_MAX a side) so a big field stays light to draw.
+static func sow_count(crop: Dictionary, seed_id: String) -> int:
+	if seed_id != "" and str(crop.get("grain_seed", "")) == seed_id:
+		var side: int = maxi(roundi(1.0 / float(crop.get("plant_m", crop.get("dot_m", 1.0)))), 1)
+		return side * side
+
+	return maxi(int(crop.get("sow_seeds", 1)), 1)
+
+
+# The Inspect line on a garden crop (Dave 18 Dec 2026: "when you look at an item in inspection mode it should tell you plant near bees and
+# harvest with InsertProperToolNameHere for the best results." / "if its a garden item"): a Wooden beehive within garden_m raises every crop's
+# yield (server_items._hive_yield_x; a grain's per-plant roll), and the crop's own tool_to_harvest gives the full yield.
+static func best_results_hint(crop: Dictionary) -> String:
+	match str(crop.get("tool_to_harvest", "hand")):
+		"sickle":
+			return "Plant near bees and harvest with a Sickle or a Scythe for the best results."
+		"knife":
+			return "Plant near bees and harvest with a Knife for the best results."
+
+	return "Plant near bees and pick it by hand for the best results."
 
 # The decision for one bed: {"act": "harvest" | "water" | "none", "prompt": the E line, "b": the pack slot the request carries (the container for a water, else 0)}.
 # inventory_view._bed_interaction sends ACT_HARVEST / ACT_WATER_BED with the bed id as `a` and this `b`; "none" sends nothing and shows the prompt as a notice.
@@ -110,8 +133,8 @@ const TREE_SPACING_M := 3.0    # PROVISIONAL: tree seeds three metres apart (the
 
 
 # Plants a side in one square metre of a bed for a crop row (Dave 10 Dec 2026: "one plant per dot", the dots "the appropriate size apart according to
-# the plant type"): crops.json "dot_m" (0.3 m gives 3 by 3, 0.5 m 2 by 2), at most 3; one for a crop without it (bushes and trees keep spacing_m between cells).
-const DOTS_MAX := 3
+# the plant type"): crops.json "dot_m" (0.2 m gives 5 by 5, 0.3 m 3 by 3, 0.5 m 2 by 2), at most 5; one for a crop without it (bushes and trees keep spacing_m between cells).
+const DOTS_MAX := 5   # 5 by 5: the close-sown grains (dot_m 0.2, Dave 18 Dec 2026)
 
 
 static func dots_per_side(crop_row: Dictionary) -> int:
