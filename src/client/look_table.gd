@@ -73,6 +73,8 @@ const LOOKS := {
 	"fireplace": {"builder": "fireplace", "args": []},
 	"flower_pot": {"builder": "flower_pot", "args": []},
 	"antler_mount": {"builder": "antler_mount", "args": []},
+	"window_shutters": {"builder": "window_shutters", "args": [false]},
+	"window_shutters_open": {"builder": "window_shutters", "args": [true]},
 	"log_foundation": {"builder": "log_foundation", "args": []},
 	"brick_foundation": {"builder": "brick_foundation", "args": []},
 	"log_doorway": {"builder": "log_frame", "args": ["single"], "tall": ["log", 2.0]},
