@@ -3609,6 +3609,7 @@ func _active_value(def: Dictionary, hour: float) -> float:
 # {"away": "sleeps" or "migrates", "x": share} in the season where the animal is (_season_here). x 0: none about (its activity is 0, so
 # it rests, a bear goes into its cave den, and the others leave out of sight); between 0 and 1: only that share of the usual number.
 # 1 outside winter, without a row or without a clock.
+# shortcut: by the calendar season only, not the air: a goose in a warm biome also leaves; revisit if a tester sees it.
 func winter_x(def: Dictionary) -> float:
 	if not def.has("winter") or _season_here() != "winter":
 		return 1.0
