@@ -4040,6 +4040,10 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 					var plume: GPUParticles3D = BuildingLook.forge_smoke(BuildingLook.KILN_SMOKE_TIER)
 					plume.position = Vector3(0.0, PieceLook.FIREPLACE_CHIMNEY_TOP_M + 0.2, _fireplace_chimney_z(state))
 					node.add_child(plume)
+					var tall: GPUParticles3D = BuildingLook._tall_smoke_plume(BuildingLook.KILN_SMOKE_TIER)   # the column over it, as a lit kiln's (kiln_fire): the near wisp alone did not show in the Lane A picture
+					tall.name = "ForgeTall"
+					tall.position = plume.position
+					node.add_child(tall)
 				fixture_light = fixture.get_node_or_null("Light")
 				var light_m: float = float(_structure_by_state(state).get("light_m", 0.0))   # structures.json light_m: the reach of its light (buildables plan, batch B4)
 

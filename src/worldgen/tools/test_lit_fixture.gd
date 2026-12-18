@@ -97,7 +97,7 @@ func _init() -> void:
 
 	check(parts >= 2 and PieceLook.FIREPLACE_CHIMNEY_TOP_M >= 8.5, "the fireplace has its own chimney, %.1f m tall (an 8 m wide 45 degree roof peaks at 8 m)" % PieceLook.FIREPLACE_CHIMNEY_TOP_M)
 	var view: String = FileAccess.get_file_as_string("res://src/client/inventory_view.gd")
-	check(view.contains("PieceLook.fireplace_chimney(model") and view.contains("plume.position = Vector3(0.0, PieceLook.FIREPLACE_CHIMNEY_TOP_M + 0.2"), "the chimney is on every fireplace look, and a lit fireplace smokes from its top")
+	check(view.contains("PieceLook.fireplace_chimney(model") and view.contains("plume.position = Vector3(0.0, PieceLook.FIREPLACE_CHIMNEY_TOP_M + 0.2") and view.contains("tall.name = \"ForgeTall\""), "the chimney is on every fireplace look, and a lit fireplace smokes from its top")
 	hearth.free()
 
 	print("lit fixture: %d failures" % failures)
