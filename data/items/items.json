@@ -4469,7 +4469,7 @@
 		},
 		"oat_porridge": {
 			"number": 386,
-			"name": "Oat porridge",
+			"name": "Porridge",
 			"description": "Oats simmered thick in water.",
 			"kind": "food",
 			"stack": 10000,
@@ -4478,7 +4478,7 @@
 		},
 		"oat_porridge_berries": {
 			"number": 1748,
-			"name": "Berry porridge",
+			"name": "Porridge & Berries",
 			"description": "Oats simmered in water with a handful of berries stirred in.",
 			"kind": "food",
 			"stack": 10000,
@@ -4487,7 +4487,7 @@
 		},
 		"oat_porridge_nuts_berries": {
 			"number": 1749,
-			"name": "Nut and berry porridge",
+			"name": "Porridge & Nuts & Berries",
 			"description": "Oats simmered in water with berries and crushed nuts.",
 			"kind": "food",
 			"stack": 10000,

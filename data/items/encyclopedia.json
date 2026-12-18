@@ -730,7 +730,7 @@
 				"Used in Nut cake",
 				"Used in Hazelnut butter",
 				"Used in Nut paste",
-				"Used in Oat porridge",
+				"Used in Porridge",
 				"Used in Trail bread"
 			],
 			"obtainable_now": true
@@ -1760,7 +1760,7 @@
 				"Used in Flatbread",
 				"Used in Leather",
 				"Used in Mussel stew",
-				"Used in Oat porridge",
+				"Used in Porridge",
 				"Used in Pea soup",
 				"Used in Rye flatbread",
 				"Used in Chamomile tea",
@@ -6368,7 +6368,7 @@
 			"used_for": [
 				"Used in Oat cakes",
 				"Used in Oat flour",
-				"Used in Oat porridge"
+				"Used in Porridge"
 			],
 			"obtainable_now": true
 		},
@@ -6509,7 +6509,7 @@
 			"obtainable_now": true
 		},
 		"oat_porridge": {
-			"name": "Oat porridge",
+			"name": "Porridge",
 			"kind": "food",
 			"description": "Oats simmered thick in water.",
 			"how_to_get": [
