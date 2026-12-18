@@ -18,12 +18,17 @@ static var _rope_mat: StandardMaterial3D
 const MODEL := "res://assets/models/structures/log_raft.glb"   # the Blender model when present (parts named below), else the built look
 
 
-# What players stand on and bump into: the deck and the mast's foot. On the root, not the rocking hull, so a player on the deck stands still.
+# What players stand on and bump into: the deck and the mast's foot. They rise and fall with the drawn hull on the swell but do not tilt
+# (RaftBob tilt false), so a player on the deck stands on the deck that is drawn and is not thrown about.
 static func _solids(root: Node3D, c: Dictionary) -> void:
 	var deck_y: float = float(c.get("deck_y_m", 0.36))
 	var deck: Array = c.get("deck_m", [4.0, 5.6])
-	PieceLook._solid(root, Vector3(float(deck[0]), 0.12, float(deck[1])), Vector3(0.0, deck_y - 0.06, 0.0))
-	PieceLook._solid(root, Vector3(0.28, 2.0, 0.28), Vector3(0.0, deck_y + 1.0, float(deck[1]) * 0.5 - 0.4 * float(deck[1])))
+	var rise: Node3D = RaftBob.new()
+	rise.name = "DeckRise"
+	rise.tilt = false
+	root.add_child(rise)
+	PieceLook._solid(rise, Vector3(float(deck[0]), 0.12, float(deck[1])), Vector3(0.0, deck_y - 0.06, 0.0))
+	PieceLook._solid(rise, Vector3(0.28, 2.0, 0.28), Vector3(0.0, deck_y + 1.0, float(deck[1]) * 0.5 - 0.4 * float(deck[1])))
 
 
 # The model file: Y up, origin at the waterline middle, bow +Z. Parts: Hull, Mast, Yard, SailFull (origin on the yard line, hanging down -Y),

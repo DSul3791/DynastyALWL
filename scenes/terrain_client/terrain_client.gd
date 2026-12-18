@@ -39,6 +39,7 @@ extends Node
 const GroundEditApply := preload("res://src/client/ground_edit_apply.gd")
 const KeyBindings := preload("res://src/client/key_bindings.gd")
 const Screenshots := preload("res://src/client/screenshots.gd")
+const RaftBobScript := preload("res://src/client/raft_bob.gd")
 const Layout := preload("res://src/worldgen/runtime/terrain_layout.gd")
 const NpcCampScript := preload("res://src/shared/npc_camp.gd")   # facing at the spawn (face_fire_yaw)
 const SlotSoundsScript := preload("res://src/client/slot_sounds.gd")
@@ -2217,6 +2218,7 @@ func _welcome_body(info: Dictionary) -> void:
 	held.shrub_near = _shrub_near
 	held.swath_cut = func(slot: int, tool_class: String) -> float: return harvest.swath(slot, tool_class) if harvest != null else 0.0
 	held.water_surface_at = _surface_for_placing
+	RaftBobScript.sea_height = _sea_height_at   # a boat on the sea rides the swell the sea is drawn with (Dave 18 Dec 2026: a raft blueprint "half underwater")
 	held.water_depth_at = func(x: float, z: float) -> float:
 		var surface: float = _surface_for_placing(x, z)
 		return 0.0 if is_nan(surface) else WaterVolume.depth(surface, _ground_below(Vector3(x, maxf(body.global_position.y, surface), z)))
