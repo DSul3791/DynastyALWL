@@ -4501,11 +4501,21 @@ func solid_ahead_m(from: Vector3, dir: Vector3, reach: float) -> float:
 const SITE_BEHIND_M := 0.5   # a blueprint set against a finished wall: the wall's face stands at most this in front of the ghost's own face
 
 # Returns the site and how far along the ray it is met: [id, metres], [0, INF] for none.
+# A small site set inside a bigger one (a door blueprint in a doorway blueprint, shutters in a window) wins over it when the ray meets it inside
+# the bigger one's box: the doorway's drawn box covers its opening, so the door in it could never be aimed at (Dave 18 Dec 2026, 13758).
+const SITE_NEST_SHARE := 0.5   # the inner site's boxes hold at most this share of the outer one's volume
+
 static func pick_site_meet(rows: Array, from: Vector3, dir: Vector3, reach: float, solid_m: float = INF) -> Array:
 	var best: int = 0
 	var best_m: float = minf(reach, solid_m + SITE_BEHIND_M)
+	var best_row: Array = []
+	var met: Array = []   # [id, metres, row, volume] of every site the ray meets in reach
 
 	for row in rows:
+		var row_m: float = minf(reach, solid_m + SITE_BEHIND_M)
+		var row_hit: bool = false
+		var volume: float = 0.0
+
 		for shape in row[1]:
 			var xform: Transform3D = shape[0]
 			var box: AABB = shape[1]
@@ -4513,6 +4523,7 @@ static func pick_site_meet(rows: Array, from: Vector3, dir: Vector3, reach: floa
 			var local_from: Vector3 = back * from
 			var local_dir: Vector3 = back.basis * dir
 			var hit: Variant = null
+			volume += box.get_volume() * absf(xform.basis.determinant())
 
 			if box.has_point(local_from):
 				hit = box.intersects_ray(local_from + local_dir * 1000.0, -local_dir)   # where the ray leaves the box
@@ -4524,11 +4535,41 @@ static func pick_site_meet(rows: Array, from: Vector3, dir: Vector3, reach: floa
 
 			var meet_m: float = from.distance_to(xform * (hit as Vector3))
 
-			if meet_m <= best_m:
-				best_m = meet_m
-				best = int(row[0])
+			if meet_m <= row_m:
+				row_m = meet_m
+				row_hit = true
 
-	return [best, best_m if best != 0 else INF]
+		if not row_hit:
+			continue
+
+		met.append([int(row[0]), row_m, row, volume])
+
+		if row_m <= best_m:
+			best_m = row_m
+			best = int(row[0])
+			best_row = [row, volume]
+
+	if best == 0:
+		return [0, INF]
+
+	var inner: int = best
+	var inner_m: float = best_m
+	var inner_volume: float = float(best_row[1])
+
+	for entry in met:
+		if int(entry[0]) == best or float(entry[3]) > inner_volume * SITE_NEST_SHARE:
+			continue
+
+		var at: Vector3 = from + dir.normalized() * float(entry[1])
+
+		for shape in (best_row[0] as Array)[1]:
+			if (shape[1] as AABB).has_point((shape[0] as Transform3D).affine_inverse() * at):
+				inner = int(entry[0])
+				inner_m = float(entry[1])
+				inner_volume = float(entry[3])
+				break
+
+	return [inner, inner_m]
 
 
 # Dave 5 Dec 2026: "when looking at a door it only wants to give me the hold E to take it down and rarely it will say press E to open or close. it
