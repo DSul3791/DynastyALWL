@@ -988,6 +988,7 @@ func _ready() -> void:
 			return {}
 		return inv.inst[slot]
 	map_knowledge.name_of = players.name_of
+	items.maker_name = players.name_of   # a crafted piece keeps its maker's name (QA #170)
 	map_knowledge.tell = items._say
 	items.map_look = func(peer, at): map_knowledge.look_now(peer, at)
 	items.fish_caught = func(peer, at): map_knowledge.note_catch(peer, at)

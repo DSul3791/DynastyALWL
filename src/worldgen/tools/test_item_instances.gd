@@ -109,6 +109,7 @@ func _init() -> void:
 	check(SmithingScript.quality_roll(table.entry(table.id_of(fibre)), 1, 50.0, top) == 0 and SmithingScript.quality_roll(axe_row, 2, 50.0, top) == 0, "a material, or a craft giving two, never rolls")
 	var fine: Dictionary = SmithingScript.with_quality(axe_row, {}, 20)
 	check(InventoryScript.clean_inst(fine) == fine and int(fine["max_d"]) == int(round(float(axe_row["durability"]) * 1.2)), "a +20 %% axe lasts a fifth longer and keeps its bonus (%s)" % str(fine))
+	check(InventoryScript.clean_inst({"maker": "  Ada  ", "qual": 20}) == {"maker": "Ada", "qual": 20} and InventoryScript.clean_inst({"maker": "x".repeat(40)})["maker"].length() == 32 and InventoryScript.clean_inst({"maker": 5}).is_empty(), "a crafted piece keeps its maker's name, trimmed to 32 letters (QA #170)")
 	check(SmithingScript.dull_at(axe_row, fine) > SmithingScript.dull_at(axe_row, {}) and is_equal_approx(SmithingScript.qual_mult(fine), 1.2), "a +20 %% edge dulls more slowly and strikes a fifth harder")
 	inv.add(axe, 1, 30, FULL)
 	var at: int = slot_with(inv, axe, FULL)

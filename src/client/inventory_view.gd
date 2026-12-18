@@ -8921,6 +8921,9 @@ func inst_lines(item_inst: Dictionary, number: int = 0) -> PackedStringArray:
 	if FlameRules.is_out(entry, item_inst) and str(entry.get("relit_item", "")) == "":
 		out.append("Out: press its key to light it again")   # a torch that went out is the same torch (Dave 16 Nov 2026)
 
+	if str(item_inst.get("maker", "")) != "":
+		out.append("Made by %s" % str(item_inst["maker"]))   # QA #170
+
 	return out
 
 
