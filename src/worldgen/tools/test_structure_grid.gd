@@ -49,7 +49,7 @@ func _init() -> void:
 	for kind in kinds:
 		var row: Dictionary = kinds[kind]
 
-		if str(row.get("use", "")) != "door" or not row.has("toggle") or str(kind).ends_with("_open"):
+		if str(row.get("use", "")) != "door" or not row.has("toggle") or str(kind).ends_with("_open") or str(kind).begins_with("window_shutters"):   # shutters (QA #173) never block walkers
 			continue
 
 		pairs += 1

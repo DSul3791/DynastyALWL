@@ -69,7 +69,7 @@ func _init() -> void:
 	for kind in structures:
 		var def: Dictionary = structures[kind]
 
-		if str(def.get("use", "")) != "door":
+		if str(def.get("use", "")) != "door" or str(kind).begins_with("window_shutters"):   # shutters (QA #173) hang high on a wall, with their own prompt
 			continue
 
 		var is_door: bool = str(def.get("piece_kind", "")) == "door"
