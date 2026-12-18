@@ -4487,7 +4487,7 @@
 		},
 		"oat_porridge_nuts_berries": {
 			"number": 1749,
-			"name": "Porridge with nuts and berries",
+			"name": "Nut and berry porridge",
 			"description": "Oats simmered in water with berries and crushed nuts.",
 			"kind": "food",
 			"stack": 10000,

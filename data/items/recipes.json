@@ -4927,7 +4927,7 @@
 		},
 		"cook_oat_porridge_nuts_berries": {
 			"number": 837,
-			"name": "Porridge with nuts and berries",
+			"name": "Nut and berry porridge",
 			"category": "Food and drink",
 			"needs": [
 				[
