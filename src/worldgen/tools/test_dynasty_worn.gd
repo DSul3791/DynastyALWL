@@ -620,6 +620,13 @@ func _init() -> void:
 			_check(int(leg_bare[2]) > 500 and int(leg_bare[0]) * 50 <= int(leg_bare[2]) and int(leg_bare[1]) * 100 <= int(leg_bare[2]),
 				"greaves at %s t%.1f: leg skin covered %d, with no cloth %d (at most 2%%), cloth too near the skin %d (at most 1%%)" % [str(pose[0]), float(pose[1]), int(leg_bare[2]), int(leg_bare[0]), int(leg_bare[1])])
 
+	# The fibre clothes are cut looser (QA #148, Dave 18 Dec 2026: "scale the fiber clothing to be larger so it fits over better"): ease_m widens every piece.
+	for loose in ["fibre_tunic", "fibre_pants"]:
+		var loose_row: Dictionary = WornLook.table().get(loose, {})
+		var tight: Array = WornLook.parts_of(str(loose_row.get("builder", "")), float(int(loose_row.get("layer", 1))) * WornLook.LAYER_M, false, 0.0, false)
+		var eased: Array = WornLook.parts_of(str(loose_row.get("builder", "")), float(int(loose_row.get("layer", 1))) * WornLook.LAYER_M + float(loose_row.get("ease_m", 0.0)), false, 0.0, false)
+		_check(float(loose_row.get("ease_m", 0.0)) >= 0.02 and not tight.is_empty() and (eased[0]["size"] as Vector3).x > (tight[0]["size"] as Vector3).x + 0.03, "%s: cut looser, its pieces wider" % loose)
+
 	# Trousers (QA #133, 13 Dec 2026: "fiber pants clipping through butt"): they hang a fitted layer over the hips and legs, standing, walking and sitting.
 	WornLook.attach(body, ["fibre_pants"], false)
 	WornShell.wait()

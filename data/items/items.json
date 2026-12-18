@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1737,
+	"next_number": 1744,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -149,6 +149,17 @@
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 30
+		},
+		"bark_map": {
+			"number": 1737,
+			"name": "Bark map",
+			"description": "A map drawn on bark. Use it to add it to your map book as its own page.",
+			"kind": "material",
+			"stack": 1,
+			"unstackable": true,
+			"look_alikes": [],
+			"value": 2,
+			"note": "Dave 15 Dec 2026 (R-MAP-BARK-SHARE): maps are shared only on bark, never by clan. Drawn from the Map page (server_map.gd draw); instance data map (the drawn copy's id) and by (who drew it). Value is Claude's pick."
 		},
 		"leaves": {
 			"number": 14,
@@ -8759,6 +8770,16 @@
 				"look_alikes": [],
 				"note": "Placed piece: row state 198."
 			},
+			"window_shutters": {
+				"number": 1738,
+				"name": "Window shutters",
+				"description": "Two board shutters on hinges. Hang them over a window; E shuts or opens them.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 590 (shut) and 591 (open) (QA #173), hung free on a wall with the hammer (blueprint 465). Take-down refunds its cost."
+			},
 			"tusk_mount_kit": {
 				"number": 792,
 				"retired": true,
@@ -13881,6 +13902,11 @@
 		"sturdy_stone_bridge_10": {"number": 1669, "name": "Sturdy - Bridge 10 m", "description": "Cut stone in mortar between low parapets, on stone piers, with a ramp down to the ground at each end.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 540. Dave 5 Dec 2026 (R-BUILD-BRIDGES). The building tiers plan s7 Mason row (Dave 22 Oct 2026): 3 cut stone blocks and 1 mortar per metre of deck and of ramp (per_m), a mason pier every 10 m at 6 cut stone blocks and 4 mortar per metre of its height (support_per_m); a 10 m deck built in place with the hammer (docs/design/BRIDGES.md)."},
 		"sturdy_stone_bridge_20": {"number": 1670, "name": "Sturdy - Bridge 20 m", "description": "Cut stone in mortar between low parapets, on stone piers, with a ramp down to the ground at each end.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 541. Dave 5 Dec 2026 (R-BUILD-BRIDGES). The building tiers plan s7 Mason row (Dave 22 Oct 2026): 3 cut stone blocks and 1 mortar per metre of deck and of ramp (per_m), a mason pier every 10 m at 6 cut stone blocks and 4 mortar per metre of its height (support_per_m); a 20 m deck built in place with the hammer (docs/design/BRIDGES.md)."},
 		"log_raft": {"number": 1693, "name": "Log raft", "description": "Lashed logs with a plank deck and a square sail. Slow, but the wind takes it where you steer.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 550, blueprint 427. Dave 13 Dec 2026 (docs/design/LOG_RAFT.md): the first boat; built with the hammer on water (coordinator decision 13 Dec 2026, real weights kept)."},
-		"outrigged_canoe": {"number": 1695, "name": "Outrigged Canoe", "description": "A dugout canoe with an outrigger float and a crab-claw sail. Fast, and it sails close to the wind.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 552, blueprint 429. Dave 13 Dec 2026 (docs/design/OutriggedCanoe.md): the second boat; built with the hammer on water, within 20 m of the shore."}
+		"outrigged_canoe": {"number": 1695, "name": "Outrigged Canoe", "description": "A dugout canoe with an outrigger float and a crab-claw sail. Fast, and it sails close to the wind.", "kind": "structure", "stack": 1, "unstackable": true, "look_alikes": [], "note": "Placed piece: row state 552, blueprint 429. Dave 13 Dec 2026 (docs/design/OutriggedCanoe.md): the second boat; built with the hammer on water, within 20 m of the shore."},
+		"bee_smoker_dark": {"number": 1739, "name": "Bee smoker", "description": "A clay pot with a bark bellows and a spout. Press its key to light it. It burns plant fiber.", "kind": "tool", "tool_class": "smoker_dark", "offhand": true, "stack": 1, "unstackable": true, "relit_item": "bee_smoker", "look_alikes": [], "value": 8, "note": "Dave 18 Dec 2026 (wild bees, thread \"Add wild bees and beehives\"): \"make a bee smoker and light it\". The unlit smoker, as the dark lantern: its key lights it (ACT_RELIGHT), with a Plant fiber from the pack once its fill burned out."},
+		"bee_smoker": {"number": 1740, "name": "Bee smoker", "description": "A lit smoker puffing cool smoke. Hold it and take a wild hive: the smoke calms the bees.", "kind": "tool", "tool_class": "smoker", "offhand": true, "stack": 1, "unstackable": true, "flame": true, "burn_s": 600, "fuel": "plant_fibre", "doused_item": "bee_smoker_dark", "look_alikes": [], "value": 8, "note": "Dave 18 Dec 2026 (wild bees, thread \"Add wild bees and beehives\"): held lit, E on a wild hive takes it calmly (server_items._take_hive). A fill of plant fiber smoulders burn_s (10 real minutes, Claude's pick)."},
+		"wild_beehive": {"number": 1741, "name": "Wild beehive", "description": "A wild comb full of calmed bees, taken from a tree. Build a Wooden beehive with it to keep them.", "kind": "material", "stack": 1, "unstackable": true, "look_alikes": [], "value": 40, "note": "Dave 18 Dec 2026 (wild bees, thread \"Add wild bees and beehives\"): taken from a tree with a lit Bee smoker; a Wooden beehive is built from it."},
+		"wooden_beehive": {"number": 1742, "name": "Wooden beehive", "description": "A wooden hive on legs. Its bees make honey, more in a garden, and the crops round it yield more.", "kind": "structure", "stack": 1, "unstackable": true, "slots": 4, "look_alikes": [], "note": "Placed piece: row state 592. Dave 18 Dec 2026 (wild bees, thread \"Add wild bees and beehives\"): honey by the game hour, up to double the amount and speed among garden crops; crops within 30 m yield more (server_items._beehive_catch_up, harvest)."},
+		"honey": {"number": 1743, "name": "Honey", "description": "Thick golden honey from your own hive. Sweet, and it keeps for ever.", "kind": "food", "stack": 10000, "look_alikes": [], "value": 4, "note": "Dave 18 Dec 2026 (wild bees, thread \"Add wild bees and beehives\"): made by a Wooden beehive."}
 	}
 }

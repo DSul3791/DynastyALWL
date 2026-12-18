@@ -133,6 +133,7 @@ var _prompt: Label
 var _site_list: RichTextLabel   # under the prompt on a blueprint site: the materials it still needs, green when you have them to hand and red when not (Dave 5 Nov 2026)
 var cover_index                        # the client's Cover.Index: lean-to roofs are added to it
 var tool_event: Callable               # ("broke" | "repaired") when a tool in the pack wears out or is mended (sounds)
+var fill_event: Callable               # () when E at water put water into a container in the pack (the fill sound)
 var _block_next_msec: int = 0
 var chest_event: Callable              # ("open" | "close" | "put" | "take", position) for the chest sounds
 var chest_mode: bool = false           # the panel on screen is a chest, not the pack and recipes
@@ -1036,7 +1037,7 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 		for id in _world:
 			var entry: Dictionary = _world[id]
 
-			if not (entry.get("log", false) or entry.get("log_pile", false)) or _falling.has(id):
+			if not entry.get("log", false) or _falling.has(id):   # a log pile is a solid body of its own (_dress_log_pile): the walker stands on it and walks on it
 				continue
 
 			var spot: Vector3 = item_spot(id, feet)
@@ -1055,17 +1056,6 @@ func walker_logs(feet: Vector3, p_r: float, p_h: float, move: Vector3, sprint: b
 
 		var node: Node3D = entry["node"]
 		var r: float = LyingLogs.LOG_R * float(entry.get("girth", 1.0))
-
-		if entry.get("log_pile", false):   # a log pile does not move: its bottom row stops the walker, who can climb onto it
-			var along: Vector3 = (node.basis * Vector3.RIGHT).normalized()
-
-			for i in LogPile.ground_slots(int(entry["count"])):
-				var pile_touch: Dictionary = LyingLogs.walker_touch(feet + out, p_r, p_h, node.position + node.basis * LogPile.slot(i, r), along, LyingLogs.LOG_HALF_M, r)
-
-				if not pile_touch.is_empty():
-					out += pile_touch["out"]
-
-			continue
 
 		var touch: Dictionary = LyingLogs.walker_touch(feet + out, p_r, p_h, node.position, (node.quaternion * Vector3.RIGHT).normalized(), LyingLogs.LOG_HALF_M, r)
 
@@ -1319,13 +1309,17 @@ func _probe_structure_for(id: int) -> Dictionary:
 		return {"prompt": "Press E to haul up the trap by its rope (hold E to take it up)", "tap": func(): _ask_open(id), "hold": take_down}
 
 	if _is_chest(state):
-		return {"prompt": "Press E to open (hold E to take it down)", "tap": func(): _ask_open(id), "hold": take_down}
+		var label: String = str(_world[id].get("label", ""))   # QA #146: a named container says its name
+		return {"prompt": ("Press E to open %s (hold E to take it down)" % label) if label != "" else "Press E to open (hold E to take it down)", "tap": func(): _ask_open(id), "hold": take_down}
 
 	if state == 33:
 		return {"prompt": "Press E to take the stones back (hold E to pick up the pile)", "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 
 	if str(_structure_by_state(state).get("use", "")) == "door":   # a door in a doorway (BUGLIST-002) or a fence gate: a shut one has blocks_walk; the empty frame has no use and falls through to "take down"
 		var noun: String = "door" if str(_structure_by_state(state).get("piece_kind", "")) == "door" else "gate"   # a gate was offered only "take down" before (Dave 5 Dec 2026)
+
+		if str(_structure_by_state(state).get("item", "")) == "window_shutters":   # QA #173: hung on the wall, they never block the way; the open row's look ends in _open
+			return {"prompt": "Press E to %s the shutters (hold E to take them down)" % ("shut" if str(_structure_by_state(state).get("look", "")).ends_with("_open") else "open"), "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 		return {"prompt": ("Press E to close the %s" if not bool(_structure_by_state(state).get("blocks_walk", false)) else "Press E to open the %s") % noun, "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 
 	var station_def: Dictionary = _structure_by_state(state)
@@ -2004,6 +1998,62 @@ func admin_give_test_set() -> void:
 	# The bigger stations also need clay and hides (stone forge, masonry forge).
 	net.inventory_action.rpc_id(1, Net.ACT_ADMIN_GIVE, table.number_of("clay"), 0, 10, Vector3.ZERO)
 	net.inventory_action.rpc_id(1, Net.ACT_ADMIN_GIVE, table.number_of("hide"), 0, 4, Vector3.ZERO)
+
+
+# Smoke filling a closed room (QA #172; the server's rules in src/shared/room_smoke.gd): a fire row's extra "room" is its room's smoke, 1..4.
+var _smoky_fires: Dictionary = {}   # world id -> room smoke 1..4, for the fires whose room holds smoke
+var _smoky_walls: Dictionary = {}   # world id -> the wall rows round that fire (RoomSmoke.wall_row), taken when its smoke step changes
+const RoomSmoke := preload("res://src/shared/room_smoke.gd")
+
+
+func _note_room_smoke(id, extra: Dictionary) -> void:
+	var level: int = int(extra.get("room", 0))
+
+	if level > 0:
+		if int(_smoky_fires.get(id, 0)) != level and _world.has(id):
+			_smoky_walls[id] = _walls_near(_world[id]["pos"])   # walls rarely change; a new step looks again
+		_smoky_fires[id] = level
+	else:
+		_smoky_fires.erase(id)
+		_smoky_walls.erase(id)
+
+
+# The drawn wall pieces near a spot, as the server's RoomSmoke rows (open does not matter for "inside").
+func _walls_near(at: Vector3) -> Array:
+	var rows: Array = []
+
+	for wid in _world:
+		var e: Dictionary = _world[wid]
+
+		if not e.has("yaw") or Vector2(e["pos"].x - at.x, e["pos"].z - at.z).length() > RoomSmoke.REACH_M + 1.5:
+			continue
+
+		var def: Dictionary = _structure_by_state(int(e.get("state", 0)))
+
+		if str(def.get("piece_kind", "")) == "wall":
+			rows.append(RoomSmoke.wall_row(e["pos"], float(e["yaw"]), float(def.get("footprint_x", 2.0)), float(def.get("height_m", PlacementRules.WALL_HEIGHT_M)), false))
+
+	return rows
+
+
+# The room smoke at the eye, 0 clear .. 1 full: the thickest smoky fire whose room the eye is in (RoomSmoke.inside: no wall between, same
+# storey), with a built roof over the eye. The server's wall trace decides the harm; this only draws the haze.
+func room_smoke_at(eye: Vector3) -> float:
+	if _smoky_fires.is_empty() or cover_index == null or not cover_index.roofed(eye):
+		return 0.0
+
+	var best: float = 0.0
+
+	for id in _smoky_fires.keys():
+		if not _world.has(id):
+			_smoky_fires.erase(id)
+			_smoky_walls.erase(id)
+			continue
+
+		if RoomSmoke.inside(_world[id]["pos"], eye, _smoky_walls.get(id, [])):
+			best = maxf(best, float(_smoky_fires[id]) / float(RoomSmoke.SHOWN_STEPS))
+
+	return best
 
 
 func _process(_delta: float) -> void:
@@ -2714,12 +2764,20 @@ func _on_slots(bytes: PackedByteArray) -> void:
 			inventory.wear[slot] = bytes.decode_u16(at + 7)
 			inventory.inst[slot] = insts.get(slot, {}) if inventory.numbers[slot] != 0 else {}
 			_tool_cue(slot, was_number, was_wear, was_broken, was_most)
+			_fill_cue(slot, was_number, was_wear)
 
 			if inventory.numbers[slot] != 0 and inventory.numbers[slot] != was_number:
 				BasicLook.warm_item(table.id_of(inventory.numbers[slot]))   # its model is read ahead, one file at a time, before it is taken in hand (by need)
 
 	FrameProbe.stop("inventory: slots and their sounds", t)   # Lane A r4: one slot message took 134 ms with no chest open; named to find which step
 	_after_slots()
+
+
+# The fill sound (Dave 16 Dec 2026): a container's water rose soon after E at the water (drink()). A drink from it lowers the water: no sound here.
+func _fill_cue(slot: int, was_number: int, was_wear: int) -> void:
+	if fill_event.is_valid() and inventory.numbers[slot] == was_number and inventory.wear[slot] > was_wear and container_cap(slot) > 0 \
+			and _drink_msec > 0 and Time.get_ticks_msec() - _drink_msec < DRINK_WINDOW_MSEC:
+		fill_event.call()
 
 
 # The break and repair sounds of a slot that just changed.
@@ -3498,6 +3556,10 @@ func eat_slot(slot: int) -> bool:
 		net.inventory_action.rpc_id(1, Net.ACT_EAT, slot, 0, 0, Vector3.ZERO)
 		return true
 
+	if inventory.numbers[slot] != 0 and table.id_of(inventory.numbers[slot]) == "bark_map":
+		net.map_pin_act.rpc_id(1, Net.MAP_READ, slot, 0.0, 0.0, "")   # it goes in your map book as its own page (protocol 191, R-MAP-BARK-SHARE)
+		return false
+
 	if killable_slot(slot):
 		net.inventory_action.rpc_id(1, Net.ACT_EAT, slot, 0, 0, Vector3.ZERO)   # Use on a live animal kills it: the whole catch (R-HUNT-STICK-LIVE)
 		return false
@@ -3892,6 +3954,9 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("water_l"):
 				_world[id]["water_l"] = int(row[5]["water_l"])
 
+			if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("yaw"):
+				_world[id]["label"] = str(row[5].get("label", ""))   # a container named or its name cleared (QA #146)
+
 			if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("left"):
 				_world[id]["mine_left"] = int(row[5]["left"])   # a mine shaft: the share of its guide still to dig, for the status strip
 
@@ -3905,6 +3970,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("burn"):
 					_world[id]["burn"] = float(row[5]["burn"])
 					_world[id]["burn_at"] = Time.get_ticks_msec()
+					_note_room_smoke(id, row[5])
 
 				if state == StructureLook.FIRE_COALS and _world[id].get("light") != null and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("glow"):
 					BuildingLook.coals_glow(_world[id]["light"], float(row[5]["glow"]))   # the coals dim as their time runs down
@@ -3976,6 +4042,8 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				var fixture: Node3D = BuildingLook.lit_fixture(StructureLook.look_of(state))
 				fixture.position += ModelFiles.fixture_shift(state, node)   # flames and light on the model's own wick or torch head
 				node.add_child(fixture)
+
+				_fireplace_smoke(node, state)
 				fixture_light = fixture.get_node_or_null("Light")
 				var light_m: float = float(_structure_by_state(state).get("light_m", 0.0))   # structures.json light_m: the reach of its light (buildables plan, batch B4)
 
@@ -3984,7 +4052,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				elif light_m > 0.0 and fixture_light is SpotLight3D:
 					(fixture_light as SpotLight3D).spot_range = light_m
 
-			_world[id] = {"node": node, "number": row[1], "count": 1, "pos": row[3], "state": state, "light": fixture_light, "roof": roof_key, "yaw": rad_to_deg(yaw), "on": row.size() > 5 and bool((row[5] as Dictionary).get("on", false))}
+			_world[id] = {"node": node, "number": row[1], "count": 1, "pos": row[3], "state": state, "light": fixture_light, "roof": roof_key, "yaw": rad_to_deg(yaw), "on": row.size() > 5 and bool((row[5] as Dictionary).get("on", false)), "label": str((row[5] as Dictionary).get("label", "")) if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else ""}
 			_note_first_shown(int(row[1]), state)
 
 			if row.size() > 5 and (row[5] as Dictionary).has("len"):
@@ -4109,6 +4177,10 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		if natural:
 			_world[id]["natural"] = true   # dressed by _dress_natural: _snap_loose keeps its own height over the ground
 
+		if state == 0 and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("hive"):
+			_world[id]["hive"] = true   # a wild hive on a tree trunk (wild bees, Dave 18 Dec 2026): it hangs where it is, never snapped down; bees about it
+			node.add_child(_hive_bees())
+
 		if state == 0 and _is_log(int(row[1])) and int(row[2]) >= 2:
 			_world[id]["log_pile"] = true   # a log pile (LogPile): lies still along its first log's turn, drawn by _refresh_pile
 			_world[id]["pile_yaw"] = _row_pose(row).x
@@ -4121,6 +4193,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		if state != 0 and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("burn"):   # a fire: the burn time left (the label counts it down while it burns)
 			_world[id]["burn"] = float(row[5]["burn"])
 			_world[id]["burn_at"] = Time.get_ticks_msec()
+			_note_room_smoke(id, row[5])
 
 		if state != 0 and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("camp"):
 			_world[id]["camp"] = true   # Edda and Hob's fire (PROTOCOL.md, world-item rows): no prompt, no store, no burn time
@@ -4170,6 +4243,31 @@ func _note_slowest_row(since_usec: int, row_name: String) -> void:
 		_slowest_row = row_name
 
 
+# A few bees busy round a wild hive: small dark-gold specks drifting about it (no server state, no collision).
+static func _hive_bees() -> Node3D:
+	var bees: CPUParticles3D = CPUParticles3D.new()
+	var dot: SphereMesh = SphereMesh.new()
+	dot.radius = 0.012
+	dot.height = 0.02
+	dot.radial_segments = 4
+	dot.rings = 2
+	var gold: StandardMaterial3D = StandardMaterial3D.new()
+	gold.albedo_color = Color(0.45, 0.33, 0.08)
+	dot.material = gold
+	bees.mesh = dot
+	bees.amount = 16
+	bees.lifetime = 2.5
+	bees.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	bees.emission_sphere_radius = 0.35
+	bees.direction = Vector3(1.0, 0.3, 0.0)
+	bees.spread = 180.0
+	bees.gravity = Vector3.ZERO
+	bees.initial_velocity_min = 0.3
+	bees.initial_velocity_max = 0.8
+	bees.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return bees
+
+
 # The server places a loose item by the generated height field; the drawn ground is the voxel surface, up to about half a metre off, so a
 # lump could hang in the air (Dave 2026-10-23, rig: 0.40 m). A loose item within 1 m of the drawn ground rests on it; one whose chunk is not
 # drawn yet is tried again each second.
@@ -4185,7 +4283,7 @@ func _snap_loose(id: int, tries: int = SNAP_TRIES) -> void:
 
 	var on_fire: bool = _lit_state(int(entry.get("state", 0))) or StructureLook.is_unlit_fire(int(entry.get("state", 0)))   # a fire rests on the drawn ground too (it hung about a metre up where the drawn ground sits under the server's height field, Dave 2 Nov)
 
-	if entry.is_empty() or (int(entry.get("state", 0)) != 0 and not on_fire) or not _ground_below.is_valid() or _rolling.has(id) or _falling.has(id):
+	if entry.is_empty() or (int(entry.get("state", 0)) != 0 and not on_fire) or not _ground_below.is_valid() or _rolling.has(id) or _falling.has(id) or entry.has("hive"):
 		_unsnapped.erase(id)
 		return
 
@@ -4195,7 +4293,15 @@ func _snap_loose(id: int, tries: int = SNAP_TRIES) -> void:
 		_snap_log(id, entry, tries)
 		return
 
+	var own_solid: CollisionObject3D = (entry["node"] as Node).get_node_or_null("PileSolid") as CollisionObject3D if entry.get("log_pile", false) else null
+
+	if own_solid != null:
+		own_solid.collision_layer = 0   # a log pile's probe must not find its own logs (_dress_log_pile) and lift the pile onto them
+
 	var ground: float = float(_ground_below.call(at - Vector3(0.0, 1.5, 0.0)))      # the probe starts 2 m above its point: 0.5 m above the item, so a tunnel roof is not hit
+
+	if own_solid != null:
+		own_solid.collision_layer = 1
 
 	if is_nan(ground) or ground > at.y + SNAP_UP_M or ground < at.y - SNAP_DOWN_M:
 		_unsnapped[id] = tries - 1 if tries > 1 else 0
@@ -4309,7 +4415,7 @@ func _dress_log_pile(entry: Dictionary) -> void:
 	box.rotation = Vector3(0.0, float(entry.get("pile_yaw", 0.0)), 0.0)
 
 	for child in box.get_children():
-		if str(child.name).begins_with("PileLog"):
+		if str(child.name).begins_with("PileLog") or child.name == &"PileSolid":
 			box.remove_child(child)
 			child.queue_free()
 
@@ -4321,6 +4427,25 @@ func _dress_log_pile(entry: Dictionary) -> void:
 		piece.rotation = Vector3(float((i * 3) % 7) * 0.9, PI if i % 2 == 1 else 0.0, 0.0)   # turned about its own length, every other one end for end
 		piece.scale = Vector3(1.0, girth, girth)
 		box.add_child(piece)
+
+	# Solid (Dave 15 Dec 2026: "I should be able to jump up ontop of this pile and stand on it or walk on it"): one cylinder per log in its
+	# LogPile slot, so the walker's own body (move_and_slide) stands, walks and jumps on the logs and stops at the pile's side. "placed_structure":
+	# not ground for the ground-only rays (mine shafts, cave sounds). _snap_loose turns it off while it looks for the ground under the pile.
+	var solid: StaticBody3D = StaticBody3D.new()
+	solid.name = "PileSolid"
+	solid.set_meta("placed_structure", true)
+	var log_shape: CylinderShape3D = CylinderShape3D.new()
+	log_shape.radius = r
+	log_shape.height = LyingLogs.LOG_HALF_M * 2.0
+
+	for i in range(count):
+		var cs: CollisionShape3D = CollisionShape3D.new()
+		cs.shape = log_shape
+		cs.position = LogPile.slot(i, r)
+		cs.rotation = Vector3(0.0, 0.0, PI * 0.5)   # the cylinder's axis (y) laid along the logs (x)
+		solid.add_child(cs)
+
+	box.add_child(solid)
 
 
 # The world id of the placed structure nearest `point` within `reach` metres, or 0 (the hammer's Repair mode aims with it).
@@ -5852,6 +5977,8 @@ func _forget(id: int) -> void:
 
 	entry["node"].queue_free()
 	_world.erase(id)
+	_smoky_fires.erase(id)
+	_smoky_walls.erase(id)
 	ladders.erase(id)
 
 
@@ -5974,6 +6101,15 @@ func _on_chest_info(id: int, keep_out: bool, may_set: bool) -> void:
 
 
 # The open container's "keep out" tick (the owner only; the server checks and answers with chest_info).
+# QA #146 (protocol 192): the owner names the open container; empty text clears the name. Shown at once here; the server's row follows.
+func name_store(text: String) -> void:
+	if not chest_mode or not chest_may_keep_out or net == null or chest_id < 0 or not _world.has(chest_id):
+		return
+
+	net.store_name.rpc_id(1, chest_id, text)
+	_world[chest_id]["label"] = text.strip_edges().left(24)   # the server cleans it the same way (server_items clean_store_name)
+
+
 func set_keep_out(on: bool) -> void:
 	if chest_mode and chest_may_keep_out and net != null:
 		net.inventory_action.rpc_id(1, Net.ACT_CHEST_KEEP_OUT, chest_id, 1 if on else 0, 0, Vector3.ZERO)
@@ -6039,6 +6175,32 @@ func bulk(kind: int) -> void:
 		return
 
 	net.inventory_action.rpc_id(1, Net.ACT_BULK, kind, sort_index if kind == 3 else 0, 0, Vector3.ZERO)
+
+
+const DROP_ALL_BEHIND_M := 1.5   # Drop all lands this far behind the player (away from where the camera looks)
+
+# Drop all (ACT_BULK kind 4): the server drops every stack of the open container at a spot behind the player. Auto pickup leaves those items
+# alone for its usual 15 s, as after a pack drop.
+func drop_all() -> void:
+	if net == null or not chest_mode or chest_id < 0 or _player_position.is_null():
+		return
+
+	var here: Vector3 = _player_position.call()
+	var camera: Camera3D = _root.get_viewport().get_camera_3d() if _root != null and _root.is_inside_tree() else null
+	var ahead: Vector3 = -camera.global_transform.basis.z if camera != null else Vector3.ZERO
+	ahead.y = 0.0
+	var at: Vector3 = here - ahead.normalized() * DROP_ALL_BEHIND_M if ahead.length() > 0.01 else here
+	var ground: float = _ground_below.call(at)
+	at.y = ground if not is_nan(ground) else here.y - 1.0
+	var now_msec: int = Time.get_ticks_msec()
+	var box = chest_inv
+
+	if box != null and auto_pickup != null:
+		for slot in box.slot_count:
+			if box.numbers[slot] != 0:
+				auto_pickup.note_drop(box.numbers[slot], at, now_msec)
+
+	net.inventory_action.rpc_id(1, Net.ACT_BULK, 4, 0, 0, at)
 
 
 # Marks a pack slot as a favourite (or not): bulk buttons and Sort leave it where it is. The server answers with favourites.
@@ -6972,6 +7134,31 @@ func _add_drawn_solid(model: Node3D, def: Dictionary) -> void:
 	model.add_child(body)
 
 
+# A lit fireplace's smoke leaves by its chimney top, not the room (Dave 18 Dec 2026): the near wisp and the tall column over it, as a lit kiln's
+# (kiln_fire). Also called by the look rig (shot_runner --shot-piece-extra=lit:1), which draws lit pieces without the world rows.
+func _fireplace_smoke(node: Node3D, state: int) -> void:
+	if StructureLook.look_of(state) != "fireplace":
+		return
+
+	var plume: GPUParticles3D = BuildingLook.forge_smoke(BuildingLook.KILN_SMOKE_TIER)
+	plume.position = Vector3(0.0, PieceLook.FIREPLACE_CHIMNEY_TOP_M + 0.2, _fireplace_chimney_z(state))
+	node.add_child(plume)
+	var tall: GPUParticles3D = BuildingLook._tall_smoke_plume(BuildingLook.KILN_SMOKE_TIER)
+	tall.name = "ForgeTall"
+	tall.position = plume.position
+	node.add_child(tall)
+
+
+# Where the fireplace's chimney stands across its depth: model_files.json "chimney_z" when it is drawn from its model, else the code look's.
+func _fireplace_chimney_z(state: int) -> float:
+	var row: Dictionary = ModelFiles.placed_row(state)
+
+	if row.has("chimney_z") and ModelFiles.scene(str(row.get("file", ""))) != null:
+		return float(row["chimney_z"])
+
+	return PieceLook.FIREPLACE_CHIMNEY_Z
+
+
 # Only the nearest MAX_FIRE_LIGHTS lit fires keep their light on (the same cap at every quality).
 # The model of a world state (structures.json "look", read through StructureLook): the same builders draw a placed thing and the placement ghost.
 # `extra` is the row's extras (remains age, carcass species).
@@ -6986,6 +7173,10 @@ func _model_for_state(state: int, extra: Dictionary = {}) -> Node3D:
 		return null
 
 	model = ModelFiles.dress(state, model)   # an approved model drawn in place of the code-built meshes when its file is here (data/look/model_files.json)
+
+	if look == "fireplace":   # its own chimney up through a 1-storey roof (Dave 18 Dec 2026), on the code look and the model alike
+		PieceLook.fireplace_chimney(model, _fireplace_chimney_z(state))
+
 	_add_embers(model, state, extra)
 	_dress_load_logs(model)
 
@@ -8762,6 +8953,9 @@ func inst_lines(item_inst: Dictionary, number: int = 0) -> PackedStringArray:
 	if FlameRules.is_out(entry, item_inst) and str(entry.get("relit_item", "")) == "":
 		out.append("Out: press its key to light it again")   # a torch that went out is the same torch (Dave 16 Nov 2026)
 
+	if str(item_inst.get("maker", "")) != "":
+		out.append("Made by %s" % str(item_inst["maker"]))   # QA #170
+
 	return out
 
 
@@ -8867,9 +9061,26 @@ func _tooltip(number: int, count: int, fill_ml: int = 0, item_inst: Dictionary =
 	return text
 
 
+# QA #174: dropping a favourite takes a second press (the key or the menu) on the same slot within FAV_DROP_CONFIRM_MS.
+const FAV_DROP_CONFIRM_MS := 4000
+var _fav_drop_slot: int = -1
+var _fav_drop_msec: int = 0
+
+
 func _drop_selected(whole: bool) -> void:
 	if _selected < 0 or inventory.numbers[_selected] == 0:
 		return
+
+	if inventory.is_fav(_selected):
+		var now: int = Time.get_ticks_msec()
+
+		if _fav_drop_slot != _selected or now - _fav_drop_msec > FAV_DROP_CONFIRM_MS:
+			_fav_drop_slot = _selected
+			_fav_drop_msec = now
+			_on_notice("%s is a favourite. Press Drop again to drop it." % table.name_of(inventory.numbers[_selected]))
+			return
+
+		_fav_drop_slot = -1
 
 	var here: Vector3 = _player_position.call()
 	var ground: float = _ground_below.call(here)

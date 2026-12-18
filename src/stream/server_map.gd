@@ -41,6 +41,14 @@ var _pin_acts: Dictionary = {}     # peer -> [msec the current second began, mar
 var _dir: String = ""
 var _save_acc: float = 0.0
 var surveys: int = 0             # surveys run (the benchmark and the tests read it)
+var take_bark: Callable       # (peer) -> true when one Bark was taken from the pack to draw a Bark map on (server_items.take)
+var give_bark_map: Callable   # (peer, inst) -> gives one Bark map with this instance data (server_items.give)
+var bark_map_inst: Callable   # (peer, slot) -> the instance data of the Bark map in that pack slot, {} for anything else
+var name_of: Callable         # (peer) -> the player's name, kept on a Bark map as who drew it
+var tell: Callable            # (peer, text) -> one line to the player
+var _pages_sent: Dictionary = {}  # peer -> {"<map id> <block>": true}: the page blocks sent on this connection (a drawn copy never changes)
+const DRAWN := "drawn:"       # the record key of a Bark map's drawn copy, "drawn:<16 hex>"; saved in maps/ like a character's map
+
 const KEPT_KINDS := ["fishing"]  # marks a survey never takes off: they come from what the character did there (note_catch), not from what is seen
 
 
@@ -626,6 +634,10 @@ func pin_act(peer: int, kind: int, id: int, x: float, z: float, text: String) ->
 	pace[1] = int(pace[1]) + 1
 	_pin_acts[peer] = pace
 	_peer_key[peer] = key
+
+	if kind >= Net.MAP_DRAW:
+		return _page_act(peer, key, kind, id, x, z)
+
 	var rec: Dictionary = _record(key)
 
 	if not rec.has("pins"):
@@ -662,6 +674,275 @@ func pin_act(peer: int, kind: int, id: int, x: float, z: float, text: String) ->
 	rec["pins_ver"] = int(rec.get("pins_ver", 0)) + 1
 	rec["dirty"] = true
 	return true
+
+
+# Bark maps (Dave 15 and 17 Dec 2026, R-MAP-BARK-SHARE, protocol 191): maps are shared only on bark, never by clan. MAP_DRAW draws the
+# bark_map_m square of your map centred on x, z (the window on the Map page) on one Bark; MAP_READ puts the Bark map in pack slot `id` in
+# your map book as its own page; MAP_MERGE joins page `id` (1 = the first after your own) to your own map; MAP_DROP takes the page out.
+func _page_act(peer: int, key: String, kind: int, id: int, x: float, z: float) -> bool:
+	var rec: Dictionary = _record(key)
+	var pages: Array = rec.get("pages", [])
+
+	match kind:
+		Net.MAP_DRAW:
+			return draw(peer, key, x, z)
+		Net.MAP_READ:
+			return read(peer, key, id)
+		Net.MAP_MERGE, Net.MAP_DROP:
+			if id < 1 or id > pages.size():
+				return false
+
+			var map_id: String = str(pages[id - 1][0])
+
+			if kind == Net.MAP_MERGE:
+				merge_into(rec, map_id)
+				_say(peer, "You copy the map of %s into your own map." % _by_text(str(pages[id - 1][1])))
+
+			pages.remove_at(id - 1)
+			rec["pages"] = pages
+			_pages_changed(rec)
+
+			for other in _pages_sent:
+				if str(_peer_key.get(other, "")) == key:
+					for sent in (_pages_sent[other] as Dictionary).keys():
+						if str(sent).begins_with(map_id):
+							_pages_sent[other].erase(sent)   # read again later: sent again
+
+			return true
+
+	return false
+
+
+# Draws the bark_map_m square of this character's map centred on x, z on one Bark from the pack: a Bark map whose instance names the
+# drawn copy (saved as its own record). It keeps the cells as drawn (each with its own Mapping skill), the landmarks, paths and the
+# player's own marks inside the square. Refused, with nothing taken, where no mapped ground lies in the square.
+func draw(peer: int, key: String, x: float, z: float) -> bool:
+	var rec: Dictionary = _record(key)
+
+	if rec.is_empty() or not is_finite(x) or not is_finite(z) or absf(x) > 1.0e7 or absf(z) > 1.0e7:
+		return false
+
+	var half: float = float(cfg.get("bark_map_m", 512.0)) * 0.5
+	var area: Rect2 = Rect2(x - half, z - half, half * 2.0, half * 2.0)
+	var copy: Dictionary = {"blocks": {}, "tally": 0, "dirty": true, "pins": [], "pin_next": 1}
+	var size: float = _cell_m()
+	var lo: Vector2i = _cell_of(area.position.x, area.position.y)
+	var hi: Vector2i = _cell_of(area.end.x, area.end.y)
+
+	for block in rec.get("blocks", {}):
+		var brow: Dictionary = rec["blocks"][block]
+		var b_lo: Vector2i = block * _per()
+
+		if b_lo.x > hi.x or b_lo.y > hi.y or b_lo.x + _per() - 1 < lo.x or b_lo.y + _per() - 1 < lo.y:
+			continue   # the block lies wholly outside the square
+
+		var row: Dictionary = {"cells": {}, "ver": 1, "water_ok": true, "marks": {}, "paths": {}}
+
+		for idx in brow["cells"]:
+			var cell: Vector2i = b_lo + Vector2i(int(idx) % _per(), floori(float(idx) / float(_per())))
+
+			if area.has_point(Vector2((float(cell.x) + 0.5) * size, (float(cell.y) + 0.5) * size)):
+				row["cells"][idx] = (brow["cells"][idx] as Array).duplicate()
+
+				if brow.get("paths", {}).has(idx):
+					row["paths"][idx] = brow["paths"][idx]
+
+		if row["cells"].is_empty():
+			continue
+
+		for mk in brow.get("marks", {}):
+			var mark: Array = brow["marks"][mk]
+			var at_cell: Vector2i = _cell_of(float(mark[1]), float(mark[2]))
+
+			if row["cells"].has(_index_of(at_cell, block)):
+				row["marks"][mk] = mark.duplicate()
+
+		copy["blocks"][block] = row
+
+	if copy["blocks"].is_empty():
+		_say(peer, "You have not mapped any ground in that square. Move the window over ground you have walked.")
+		return false
+
+	for pin in rec.get("pins", []):
+		if area.has_point(Vector2(float(pin[1]), float(pin[2]))):
+			copy["pins"].append([int(copy["pin_next"]), float(pin[1]), float(pin[2]), str(pin[3])])
+			copy["pin_next"] = int(copy["pin_next"]) + 1
+
+	if not take_bark.is_valid() or not bool(take_bark.call(peer)):
+		_say(peer, "You need a piece of Bark in your pack to draw a map on.")
+		return false
+
+	var map_id: String = "%08x%08x" % [randi(), randi()]
+	_records[DRAWN + map_id] = copy
+	_save_one(DRAWN + map_id)
+
+	if not bool(copy["dirty"]):
+		_records.erase(DRAWN + map_id)   # saved: loaded again when someone reads it
+
+	var by: String = str(name_of.call(peer)) if name_of.is_valid() else ""
+
+	if give_bark_map.is_valid():
+		give_bark_map.call(peer, {"map": map_id, "by": by.left(32)})
+
+	_say(peer, "You draw that part of your map on the bark in charcoal: a Bark map. Give it or sell it; whoever uses it gets it in their map book.")
+	return true
+
+
+# Puts the Bark map in pack slot `slot` in this character's map book as its own page, after its own map. The Bark map is kept.
+func read(peer: int, key: String, slot: int) -> bool:
+	var inst: Dictionary = bark_map_inst.call(peer, slot) if bark_map_inst.is_valid() else {}
+	var map_id: String = str(inst.get("map", ""))
+
+	if map_id == "":
+		return false
+
+	var rec: Dictionary = _record(key)
+	var pages: Array = rec.get("pages", [])
+
+	for i in range(pages.size()):
+		if str(pages[i][0]) == map_id:
+			_say(peer, "That map is already page %d of your map book (M)." % (i + 2))
+			return false
+
+	if _record(DRAWN + map_id).get("blocks", {}).is_empty():
+		_records.erase(DRAWN + map_id)
+		_say(peer, "The charcoal on this bark is too smudged to read.")
+		return false
+
+	if pages.size() >= int(cfg.get("pages_max", 8)):
+		_say(peer, "Your map book is full. Merge or take out a page first (M, arrow keys).")
+		return false
+
+	pages.append([map_id, str(inst.get("by", ""))])
+	rec["pages"] = pages
+	_pages_changed(rec)
+	_say(peer, "You study the map of %s. It is page %d of your map book now (M, then the arrow keys)." % [_by_text(str(inst.get("by", ""))), pages.size() + 1])
+	return true
+
+
+# The page's cells, landmarks, paths and marks join this character's own map: a cell it does not know, or knows from a lower Mapping
+# skill than the page's, takes the page's. No Mapping practice: nobody walked there.
+func merge_into(rec: Dictionary, map_id: String) -> void:
+	var page: Dictionary = _record(DRAWN + map_id)
+
+	for block in page.get("blocks", {}):
+		var prow: Dictionary = page["blocks"][block]
+
+		if not rec["blocks"].has(block):
+			rec["blocks"][block] = {"cells": {}, "ver": 0, "water_ok": true}
+
+		var row: Dictionary = rec["blocks"][block]
+
+		for idx in prow["cells"]:
+			var had: Array = row["cells"].get(idx, [])
+
+			if had.is_empty() or int(had[0]) < int(prow["cells"][idx][0]):
+				row["cells"][idx] = (prow["cells"][idx] as Array).duplicate()
+
+		if not prow.get("marks", {}).is_empty() and not row.has("marks"):
+			row["marks"] = {}
+
+		for mk in prow.get("marks", {}):
+			row["marks"][mk] = (prow["marks"][mk] as Array).duplicate()
+
+		if not prow.get("paths", {}).is_empty() and not row.has("paths"):
+			row["paths"] = {}
+
+		for idx in prow.get("paths", {}):
+			row["paths"][idx] = prow["paths"][idx]
+
+		_touch(rec, block)
+
+	if not rec.has("pins"):
+		rec["pins"] = []
+
+	var pins: Array = rec["pins"]
+
+	for pin in page.get("pins", []):
+		if pins.size() >= int(cfg.get("pins_max", 50)):
+			break
+
+		var next_id: int = int(rec.get("pin_next", 1))
+		pins.append([next_id, float(pin[1]), float(pin[2]), str(pin[3])])
+		rec["pin_next"] = next_id + 1
+
+	rec["pins_ver"] = int(rec.get("pins_ver", 0)) + 1
+	rec["dirty"] = true
+
+
+func _pages_changed(rec: Dictionary) -> void:
+	rec["pages_ver"] = int(rec.get("pages_ver", 0)) + 1
+	rec["dirty"] = true
+
+
+static func _by_text(by: String) -> String:
+	return by if by != "" else "an unknown hand"
+
+
+func _say(peer: int, text: String) -> void:
+	if tell.is_valid():
+		tell.call(peer, text)
+
+
+# A number that changes when this peer's map book pages do (the send loop compares it): -1 while not in the game.
+func pages_sig(peer: int) -> int:
+	var key: String = str(key_of.call(peer)) if key_of.is_valid() else ""
+
+	if key == "":
+		return -1
+
+	_peer_key[peer] = key
+	return int(_record(key).get("pages_ver", 0))
+
+
+# The map book's pages after the character's own, for map_pages: [[map id, by, the drawer's marks [[id, x, z, name], ...]], ...].
+func pages_of(peer: int) -> Array:
+	var out: Array = []
+
+	for page in _record(str(key_of.call(peer)) if key_of.is_valid() else "").get("pages", []):
+		out.append([str(page[0]), str(page[1]), _record(DRAWN + str(page[0])).get("pins", [])])
+
+	return out
+
+
+# The page blocks to send this peer now, [[map id, bx, bz, bytes, marks, paths], ...], at most send_per_pass a call. A drawn copy never
+# changes, so each block goes once a connection.
+func page_updates_for(peer: int) -> Array:
+	var key: String = str(_peer_key.get(peer, key_of.call(peer) if key_of.is_valid() else ""))
+
+	if key == "":
+		return []
+
+	if not _pages_sent.has(peer):
+		_pages_sent[peer] = {}
+
+	var known: Dictionary = _pages_sent[peer]
+	var out: Array = []
+	var limit: int = maxi(int(cfg.get("send_per_pass", 4)), 1)
+
+	for page in _record(key).get("pages", []):
+		var map_id: String = str(page[0])
+		var drawn: Dictionary = _record(DRAWN + map_id)
+
+		for block in drawn.get("blocks", {}):
+			var name: String = "%s %d,%d" % [map_id, block.x, block.y]
+
+			if known.has(name):
+				continue
+
+			known[name] = true
+			var brow: Dictionary = drawn["blocks"][block]
+			var paths: PackedInt32Array = PackedInt32Array()
+
+			for idx in brow.get("paths", {}):
+				paths.append(int(idx) * 4 + int(brow["paths"][idx]))
+
+			out.append([map_id, block.x, block.y, Codec.encode(cell_rows(brow["cells"])), brow.get("marks", {}).values(), paths])
+
+			if out.size() >= limit:
+				return out
+
+	return out
 
 
 # This peer's character's marks for its Map page: [[id, x, z, name], ...].
@@ -721,6 +1002,7 @@ func forget_peer(peer: int) -> void:
 	_sent.erase(peer)
 	_trails_sent.erase(peer)
 	_pin_acts.erase(peer)
+	_pages_sent.erase(peer)
 
 	if key == "" or not _records.has(key):
 		return
@@ -729,6 +1011,16 @@ func forget_peer(peer: int) -> void:
 
 	if not _peer_key.values().has(key):
 		_records.erase(key)
+
+	var still_read: Dictionary = {}   # the drawn copies a loaded character's map book still shows
+
+	for other in _records:
+		for page in (_records[other] as Dictionary).get("pages", []):
+			still_read[DRAWN + str(page[0])] = true
+
+	for other in _records.keys():
+		if str(other).begins_with(DRAWN) and not still_read.has(other) and not bool(_records[other].get("dirty", false)):
+			_records.erase(other)
 
 
 # A deleted character (server_items.forget_key): its map goes with it.
@@ -797,7 +1089,7 @@ func _save_one(key: String) -> void:
 
 	file.store_string(JSON.stringify({"version": int(cfg.get("version", 1)), "tally": int(rec.get("tally", 0)), "blocks": rows, "trails": trail_rows,
 		"marks": mark_rows, "paths": path_rows, "fish": rec.get("fish", {}), "water_ok": water_ok, "water_seen": water_seen,
-		"pins": rec.get("pins", []), "pin_next": int(rec.get("pin_next", 1))}))
+		"pins": rec.get("pins", []), "pin_next": int(rec.get("pin_next", 1)), "pages": rec.get("pages", [])}))
 	file.close()
 
 	if DirAccess.rename_absolute(path + ".tmp", path) == OK:
@@ -901,6 +1193,14 @@ func _load(key: String) -> Dictionary:
 				next_id = maxi(next_id, int(row[0]) + 1)
 
 	rec["pins"] = pins
+	rec["pages"] = []   # the Bark maps read into the map book (protocol 191); a map saved before has none
+
+	if typeof(parsed.get("pages", [])) == TYPE_ARRAY:
+		for row in parsed.get("pages", []):
+			if typeof(row) == TYPE_ARRAY and row.size() >= 2 and str(row[0]).length() == 16 and str(row[0]).is_valid_hex_number() \
+					and rec["pages"].size() < int(cfg.get("pages_max", 8)):
+				rec["pages"].append([str(row[0]), str(row[1]).left(32)])
+
 	rec["pin_next"] = next_id   # a "pin_on" saved by dev builds before R-MAP-NO-GPS is ignored
 	return rec
 

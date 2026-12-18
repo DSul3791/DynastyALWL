@@ -174,6 +174,7 @@ var _blood_sent: Dictionary = {}       # peer -> hash of the blood trail last se
 var _burrows_sent: Dictionary = {}     # peer -> hash of the burrow spots last sent
 var _trap_marks_sent: Dictionary = {}  # peer -> hash of the trap marks last sent for its Map
 var _tags_sent: Dictionary = {}  # peer -> hash of the bait-taming tags last sent (protocol 176)
+var _pages_sent: Dictionary = {} # peer -> server_map.gd pages_sig of the map book pages last sent (protocol 191)
 var _pins_sent: Dictionary = {}  # peer -> server_map.gd pins_sig of the map marks last sent (protocol 173)
 var _nests_sent: Dictionary = {}       # peer -> hash of the nest spots last sent
 var _holes_sent: Dictionary = {}       # peer -> hash of the ice holes last sent (protocol 97)
@@ -709,6 +710,7 @@ func _ready() -> void:
 	items.send_cart_pull = func(peer, id, pace_dms): net.cart_pull.rpc_id(peer, id, pace_dms)
 	items.send_raft_captain = func(peer, id): net.raft_captain.rpc_id(peer, id)
 	items.send_sharpening = func(peer, how, slot): net.sharpening.rpc_id(peer, how, slot)
+	items.send_piece_look = func(peer, id, text): net.piece_look.rpc_id(peer, id, text)
 	items.send_items_moved = func(peer, ids, positions, yaws): net.items_moved.rpc_id(peer, ids, positions, yaws)
 	items.send_logs_moved = func(peer, ids, positions, poses): net.logs_moved.rpc_id(peer, ids, positions, poses)
 	items.send_step_to = func(peer, spot, yaw): net.step_to.rpc_id(peer, spot, yaw)
@@ -744,6 +746,7 @@ func _ready() -> void:
 	items.trees_near = _trees_near
 	items.trees_along = _trees_along
 	items.trees_near_cached = _trees_near_cached
+	items.hive_trees = func(point, radius): return _cached_trees(point, radius).filter(func(hive_tree): return float(hive_tree[3]) > 0.0).map(func(hive_tree): return [hive_tree[1], float(hive_tree[3]), float(hive_tree[4]), hive_tree[2]])   # wild hives hang on standing trees (saplings have no trunk)
 	items.trunks_near = _arrow_trunks
 	items.dig_support = func(base, radius, depth): return TreeSupport.solid_share(store.ops.edits_near(base, radius + depth), base, radius, depth)
 	items.setup(ItemTableScript.load_default(), store_dir)
@@ -976,7 +979,18 @@ func _ready() -> void:
 
 		if said != "":
 			items._say(peer_id, said))   # bait taming: naming and commanding a tame animal (protocols 176, 177)
+	net.store_named.connect(func(peer_id: int, id: int, text: String) -> void: items.name_store(peer_id, id, text))   # QA #146: a container's name (protocol 192)
 	net.map_pin_acted.connect(func(peer_id: int, kind: int, id: int, x: float, z: float, text: String) -> void: map_knowledge.pin_act(peer_id, kind, id, x, z, text))   # the player's own map marks (protocol 173)
+	map_knowledge.take_bark = func(peer: int) -> bool: return items.take(peer, items.table.number_of("bark"), 1)   # Bark maps (protocol 191)
+	map_knowledge.give_bark_map = func(peer: int, inst: Dictionary) -> void: items.give(peer, items.table.number_of("bark_map"), 1, inst)
+	map_knowledge.bark_map_inst = func(peer: int, slot: int) -> Dictionary:
+		var inv = items.inventory_of(peer)
+		if inv == null or slot < 0 or slot >= inv.slot_count or inv.numbers[slot] != items.table.number_of("bark_map"):
+			return {}
+		return inv.inst[slot]
+	map_knowledge.name_of = players.name_of
+	items.maker_name = players.name_of   # a crafted piece keeps its maker's name (QA #170)
+	map_knowledge.tell = items._say
 	items.map_look = func(peer, at): map_knowledge.look_now(peer, at)
 	items.fish_caught = func(peer, at): map_knowledge.note_catch(peer, at)
 	items.forgot_key = func(key): map_knowledge.forget_key(key)
@@ -994,6 +1008,17 @@ func _ready() -> void:
 	animals.wolves.notice = func(peer, text): items._say(peer, text)
 	@warning_ignore("confusable_local_declaration")
 	animals.wolves.take_meat = func(peer): return items.take_all_meat(peer)
+	# Angry bee swarms (server_bees.gd, Dave 18 Dec 2026): after one player; under water or swimming they lose them; a homeless swarm makes a new hive.
+	@warning_ignore("confusable_local_declaration")
+	animals.bees.peer_at = func(peer): return items._peer_pos.get(peer, Vector3.INF)
+	@warning_ignore("confusable_local_declaration")
+	animals.bees.under_water = func(peer): return bool(items._head_under.get(peer, false)) or bool(items._swimming.get(peer, false))
+	@warning_ignore("confusable_local_declaration")
+	animals.bees.hurt_player = func(peer, amount, floor_hp, from): return "hurt" if float(items.vitals_of(peer).get("health", 0.0)) <= float(floor_hp) else items.hurt_player(peer, amount, false, "bees", floor_hp, "", 0.0, from)   # at the floor the stings only sting: no "badly hurt" again every 1.5 s
+	@warning_ignore("confusable_local_declaration")
+	animals.bees.tell = func(peer, text): items._say(peer, text)
+	animals.bees.new_hive = items.new_swarm_hive
+	items.swarm_out = animals.bees.release
 	animals.big_game.player_info = func(): return items.wolf_info()
 	animals.thieves.loose_food = func(centre, r): return items.loose_food_near(centre, r)
 	animals.thieves.food_at = func(id): return items.loose_food_pos(id)   # a fox after one piece reads it by id
@@ -1075,6 +1100,7 @@ func _ready() -> void:
 			items._traps.trap_freed(trap_id, torn)
 	animals.bait_draw = func(sp, at): return items._traps.bait_draw(sp, at) if items._traps != null else Vector3.INF
 	animals.walk_cover = func(x, z): return items._traps.cover_top(x, z) if items._traps != null else NAN   # a walker crosses a set pit cover on top
+	animals.floor_top = func(at: Vector3) -> float: return items._floor_top_below(at, [], false)   # a coop's birds walk on its foundation (Dave 18 Dec 2026)
 	items.crush_animal = func(id: int, share: float) -> void:   # a falling boulder (server_items _boulder_fell): share 1 kills
 		if animals.animals.has(id):
 			animals.damage(id, maxf(float(animals.animals[id]["hp"]) * share, 0.01), -1, "boulder")
@@ -2018,6 +2044,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_trap_marks_sent.erase(peer_id)
 	_tags_sent.erase(peer_id)
 	_pins_sent.erase(peer_id)
+	_pages_sent.erase(peer_id)
 	players.forget(peer_id)
 	cues.forget(peer_id)
 	clans.forget_peer(peer_id)
@@ -3877,6 +3904,15 @@ func _send_npcs(delta: float) -> void:
 
 		for block in map_knowledge.updates_for(peer, now_ms):
 			net.map_blocks.rpc_id(peer, block[0], block[1], block[2], block[3], block[4])
+
+		var pages_sig: int = map_knowledge.pages_sig(peer)   # the Bark maps read into the map book (protocol 191): the page list first, then their blocks
+
+		if pages_sig >= 0 and int(_pages_sent.get(peer, -1)) != pages_sig:
+			_pages_sent[peer] = pages_sig
+			net.map_pages.rpc_id(peer, map_knowledge.pages_of(peer))
+
+		for row in map_knowledge.page_updates_for(peer):
+			net.map_page_block.rpc_id(peer, row[0], row[1], row[2], row[3], row[4], row[5])
 
 		for block in map_knowledge.trail_updates_for(peer):
 			net.map_trails.rpc_id(peer, block[0], block[1], block[2])

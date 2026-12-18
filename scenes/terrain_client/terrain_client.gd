@@ -39,6 +39,7 @@ extends Node
 const GroundEditApply := preload("res://src/client/ground_edit_apply.gd")
 const KeyBindings := preload("res://src/client/key_bindings.gd")
 const Screenshots := preload("res://src/client/screenshots.gd")
+const RaftBobScript := preload("res://src/client/raft_bob.gd")
 const Layout := preload("res://src/worldgen/runtime/terrain_layout.gd")
 const NpcCampScript := preload("res://src/shared/npc_camp.gd")   # facing at the spawn (face_fire_yaw)
 const SlotSoundsScript := preload("res://src/client/slot_sounds.gd")
@@ -130,6 +131,7 @@ const GpuProbeScript := preload("res://src/debug/gpu_probe.gd")
 const WeatherLookScript := preload("res://src/client/weather_look.gd")
 const FaintEffectScript := preload("res://src/client/faint_effect.gd")
 const HurtHazeScript := preload("res://src/client/hurt_haze.gd")
+const SmokeHazeScript := preload("res://src/client/smoke_haze.gd")
 const FallMistScript := preload("res://src/client/fall_mist.gd")
 const LookWarm := preload("res://src/client/look_warm.gd")
 const FirstDrawHoldScript := preload("res://src/client/first_draw_hold.gd")
@@ -567,6 +569,7 @@ var fresh_tracks                      # FreshTracks: prints left by live animals
 var map_knowledge = MapKnowledgeScript.new()   # this character's surveyed map cells (protocol 120); the Journal's Map page draws them (map_page.gd)
 var critters                          # AmbientCritters: butterflies, bees, dragonflies, birds and fireflies (client only)
 var faint                             # FaintEffect: tunnel vision, blur and black-out (set_state)
+var smoke_haze                        # SmokeHaze: grey haze inside a room filling with smoke (QA #172)
 var hurt_haze                         # HurtHaze: the blood at the screen's edges by health missing, and a red pulse on each blow (R-COMBAT-HIT-FELT)
 var sound                             # SoundStage: wind, footsteps, grass swish
 var _commit: String = GitStamp.short_commit()   # which checkout is running
@@ -687,6 +690,7 @@ func _ready() -> void:
 			shot_runner.name = "ShotRunner"
 			add_child(shot_runner)
 			shot_runner.setup(self, OS.get_cmdline_user_args())
+			HeldItemScript.aim_marks_free = true   # QA #159: the shovel's dig ring shows in pictures (no captured mouse in a picture run)
 			shot_lock = true   # a picture run: the mouse must not turn the player between the pose and the shot (tech/CAMERA_TURN_RECIPE.md)
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			break
@@ -1793,6 +1797,9 @@ func _welcome_body(info: Dictionary) -> void:
 	add_child(under_layer)
 	_tint = UnderwaterLook.make()
 	under_layer.add_child(_tint)
+	smoke_haze = SmokeHazeScript.new()
+	add_child(smoke_haze)
+	smoke_haze.setup(layer)  # under the blood haze and the faint's picture
 	hurt_haze = HurtHazeScript.new()
 	add_child(hurt_haze)
 	hurt_haze.setup(layer)  # blood at the edges by health missing, a red pulse on each blow; hidden at full health; under the faint's picture, so a blackout covers it
@@ -1966,6 +1973,8 @@ func _welcome_body(info: Dictionary) -> void:
 	net.trap_marks_received.connect(map_knowledge.set_traps)   # the snares this character has set, marked on the Map (protocol 150)
 	net.animal_tags_received.connect(func(rows: Array) -> void: tame_tags.set_tags(rows))   # bait taming (protocol 176)
 	net.map_pins_received.connect(map_knowledge.set_pins)   # this character's own map marks (protocol 173, tester idea QA #36)
+	net.map_pages_received.connect(map_knowledge.set_pages)   # the Bark maps read into the map book (protocol 191)
+	net.map_page_block_received.connect(map_knowledge.receive_page)
 	net.blood_received.connect(animal_view.on_blood)
 	var burrow_view: Node3D = BurrowViewScript.new()      # rabbit burrow mounds (MikeW #236 sends the spots, Kathleen draws them)
 	burrow_view.name = "Burrows"
@@ -2086,6 +2095,7 @@ func _welcome_body(info: Dictionary) -> void:
 	items.gather_event = func():
 		feel.strike(0.0, 0.3)
 	items.eat_event = func(item_id): sound.itemfx.eat(item_id)
+	items.fill_event = func(): sound.itemfx.fill()
 	items.bellows_event = func(at: Vector3): sound.workshop.bellows(at)
 	items.worn_event = func(changed: Array, ids: Array) -> void:
 		if not test_gear:
@@ -2208,6 +2218,7 @@ func _welcome_body(info: Dictionary) -> void:
 	held.shrub_near = _shrub_near
 	held.swath_cut = func(slot: int, tool_class: String) -> float: return harvest.swath(slot, tool_class) if harvest != null else 0.0
 	held.water_surface_at = _surface_for_placing
+	RaftBobScript.sea_height = _sea_height_at   # a boat on the sea rides the swell the sea is drawn with (Dave 18 Dec 2026: a raft blueprint "half underwater")
 	held.water_depth_at = func(x: float, z: float) -> float:
 		var surface: float = _surface_for_placing(x, z)
 		return 0.0 if is_nan(surface) else WaterVolume.depth(surface, _ground_below(Vector3(x, maxf(body.global_position.y, surface), z)))
@@ -6475,6 +6486,7 @@ func _step_player(delta: float) -> void:
 
 		faint.set_state(shown[0], items.strain, shown[1])      # every frame: the picture eases toward it, so it is smooth (Dave 2026-10-21)
 		hurt_haze.set_health(float(items.health), 100.0)       # the blood at the edges follows the health missing (R-COMBAT-HIT-FELT)
+		smoke_haze.set_level(items.room_smoke_at(camera.global_position) if camera != null and camera.is_inside_tree() else 0.0)   # smoke filling the room the eye is in (QA #172)
 		var heard: String = shown[0]
 		var heard_progress: float = shown[1]
 

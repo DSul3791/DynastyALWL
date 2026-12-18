@@ -265,6 +265,8 @@ func setup(inventory_view, terrain_net, camera: Camera3D, world_root: Node3D, hu
 
 	if _net != null and _net.has_signal("wheel_share_received"):
 		_net.wheel_share_received.connect(_on_wheel_share)
+	if _net != null and _net.has_signal("piece_look_received"):
+		_net.piece_look_received.connect(_on_piece_look)
 	if _net != null:
 		_net.road_marker_reached.connect(_on_road_marker_reached)
 		_net.survey_refused_at.connect(_on_survey_refused)
@@ -567,6 +569,18 @@ func _hammer_tier() -> int:
 
 # Repair (hammer menu, then left click): the server mends the piece you aim at from materials nearby (building_wear.json) and says what it did.
 func _repair_here() -> void:
+	var id: int = _repair_aim()
+
+	if id == 0:
+		_inv._on_notice("Aim at the wall, floor, roof or station you want to repair, or a blueprint to fill")
+		return
+
+	_arm_play("use", 0.6)
+	_net.inventory_action.rpc_id(1, Net.ACT_REPAIR_STRUCT, id, held_slot + 1, 0, Vector3.ZERO)   # the hammer in hand (protocol 117)
+
+
+# The piece a Repair hammer aims at: a blueprint on the crosshair first, else the finished piece nearest the aim point; 0 none.
+func _repair_aim() -> int:
 	var from: Vector3 = _camera.global_position
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * 8.0)
 	var hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(query)
@@ -580,12 +594,39 @@ func _repair_here() -> void:
 	if id == 0:
 		id = _inv.structure_id_near(hit["position"] if not hit.is_empty() else from - _camera.global_transform.basis.z * 4.0, 3.5, true)
 
-	if id == 0:
-		_inv._on_notice("Aim at the wall, floor, roof or station you want to repair, or a blueprint to fill")
-		return
+	return id
 
-	_arm_play("use", 0.6)
-	_net.inventory_action.rpc_id(1, Net.ACT_REPAIR_STRUCT, id, held_slot + 1, 0, Vector3.ZERO)   # the hammer in hand (protocol 117)
+
+# Dave 17 Dec 2026: "they should show the percentage remaining if you have a hammer in your hand in repair mode without having to hit them
+# first". The caption asks the server for the condition of the aimed piece (ACT_PIECE_LOOK, protocol 189) when the aim moves to another piece
+# and every LOOK_ASK_MS while it stays (wear goes on), and shows the last answer for that piece. Empty while there is no answer yet.
+const LOOK_ASK_MS := 2000
+var _look_answer: Array = [0, ""]   # [piece world id, text] of the last piece_look
+var _look_asked: Array = [0, 0]     # [piece world id, ticks ms] of the last ask
+const LOOK_AIM_MS := 250
+var _look_aim_id: int = 0           # the piece the caption last found under the aim
+var _look_aim_ms: int = -LOOK_AIM_MS
+
+
+func _on_piece_look(id: int, text: String) -> void:
+	_look_answer = [id, text]
+
+
+func _repair_look() -> String:
+	if _camera != null and Time.get_ticks_msec() - _look_aim_ms >= LOOK_AIM_MS:   # the aim ray and piece search 4 times a second, not with every caption
+		_look_aim_ms = Time.get_ticks_msec()
+		_look_aim_id = _repair_aim()
+
+	var id: int = _look_aim_id if _camera != null else 0
+
+	if id == 0 or _net == null:
+		return ""
+
+	if int(_look_asked[0]) != id or Time.get_ticks_msec() - int(_look_asked[1]) >= LOOK_ASK_MS:
+		_look_asked = [id, Time.get_ticks_msec()]
+		_net.inventory_action.rpc_id(1, Net.ACT_PIECE_LOOK, id, 0, 0, Vector3.ZERO)
+
+	return str(_look_answer[1]) if int(_look_answer[0]) == id else ""
 
 
 # A boulder within swing reach under the aim (the hammer breaks it, _strike sends the blow like a pick's).
@@ -621,7 +662,7 @@ func _save_plan_here() -> void:
 
 
 # A saved plan placed: the anchor goes where the ghost is and the other pieces follow, one every PLAN_STEP_MSEC so nothing stalls a frame and
-# the server has each piece in place before the next arrives. The server checks every piece (reach, ground, materials) as if placed by hand.
+# the server has each piece in place before the next arrives. The server checks every piece (ground, blocks) as if placed by hand; it takes nothing and allows PLAN_REACH_M.
 const PLAN_STEP_MSEC := 150
 const ROPE_BED_PROBE_M := 300.0   # how far down the ghost of a trap on a rope looks for the bed: its rope pays out to any depth (R-FISH-TRAP-ROPE)
 const PLACE_REACH_M := 6.0   # the server's PLACE_REACH_M (server_items.gd): a spot farther from the player's feet is refused
@@ -654,7 +695,7 @@ func _plan_step() -> void:
 
 	_plan_next_msec = now + PLAN_STEP_MSEC
 	var piece: Dictionary = _plan_queue.pop_front()
-	_net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), int(piece.get("lift", 0)), int(piece["yaw"]), piece["pos"])
+	_net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), int(piece.get("lift", 0)) + PlacementRules.PLAN_PLACE_FLAG, int(piece["yaw"]), piece["pos"])   # the far pieces of a building are in reach (R-BUILD-SAVED-PLANS)
 
 
 # Right click with a hammer or a knife in hand opens or shuts its blueprint list (only right click: Dave 5 Dec 2026, "the hammer menu should only be
@@ -1928,6 +1969,7 @@ func _process_body(delta: float) -> void:
 	_pipe_mode()
 	_hoe_repeat(delta)
 	_shovel_repeat(delta)
+	_dig_ring()
 	_rake_repeat(delta)
 
 	if _sound != null:
@@ -2381,6 +2423,22 @@ static func _unstrung(source: Mesh) -> Array:
 
 
 # Makes a world model a ghost: solid bodies, lights, particles and sounds go, every mesh takes the one see-through material.
+# A small stack of three split pieces on the chopping block's ghost at its firewood_at spot ([x, z], the block's own frame), drawn in the ghost colour.
+func _firewood_mark(at: Array) -> Node3D:
+	var mark: Node3D = Node3D.new()
+	mark.position = Vector3(float(at[0]), 0.0, float(at[1]))
+
+	for k in 3:
+		var piece: MeshInstance3D = MeshInstance3D.new()
+		var box: BoxMesh = BoxMesh.new()
+		box.size = Vector3(0.09, 0.09, 0.4)
+		piece.mesh = box
+		piece.position = [Vector3(-0.06, 0.045, 0.0), Vector3(0.06, 0.045, 0.0), Vector3(0.0, 0.135, 0.0)][k]
+		mark.add_child(piece)
+
+	return mark
+
+
 func _ghost_clean(node: Node) -> void:
 	for child in node.get_children():
 		if child is StaticBody3D or child is Light3D or child is GPUParticles3D or child is AudioStreamPlayer3D or child is CPUParticles3D:
@@ -2445,9 +2503,6 @@ func _say_why_not() -> void:
 	if why == "" and _reason() != "":
 		var reason: String = _reason()
 		why = reason.left(1).to_upper() + reason.substr(1) + "."
-
-	if why == "" and _blueprinting() and not blueprints.can_afford(_build_tier()):
-		why = "You do not have all the materials for that."
 
 	if why == "":
 		why = "Aim at the ground where it should go."
@@ -2546,6 +2601,10 @@ func _update_blueprint() -> void:
 		var def: Dictionary = PlacementRules.structure_of_kit(_placement, kit)
 		_ghost_state = int(def.get("state", 1))
 		var model: Node3D = _inv.ghost_model(_ghost_state)
+
+		if def.has("firewood_at"):
+			model.add_child(_firewood_mark(def["firewood_at"]))   # where the split firewood lands, turned with the block (server_items._drop_firewood_beside)
+
 		_ghost_clean(model)
 		_blueprint.add_child(model)
 		_blueprint_shape = footprint
@@ -2554,6 +2613,11 @@ func _update_blueprint() -> void:
 	var from: Vector3 = _camera.global_position
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * 5.0)
 	var hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(query)
+	var aim_dir: Vector3 = -_camera.global_transform.basis.z
+	var solid_m: float = from.distance_to(hit["position"]) if not hit.is_empty() else INF
+
+	if _inv.site_on_ray(from, aim_dir, 5.0, solid_m) != 0:   # a blueprint has no collider: the aim meets its drawn parts, so a piece snaps onto it as onto a built one (Dave 17 Dec 2026, R-BUILD-BLUEPRINT-ORDER)
+		hit = {"position": from + aim_dir * _inv.site_meet_m, "normal": Vector3.UP}
 
 	if hit.is_empty() and bool(PlacementRules.structure_of_kit(_placement, kit).get("on_rope", false)):   # a trap on a rope (R-FISH-TRAP-ROPE): the bed under the aim, up to its rope's length down
 		var over: Vector3 = from - _camera.global_transform.basis.z * 5.0
@@ -2718,7 +2782,7 @@ func _update_blueprint() -> void:
 		blueprint_state = "far"   # a trap on a rope is measured from straight over it, as the server does (R-FISH-TRAP-ROPE)
 
 	var blocked: bool = blueprint_state != "open" and blueprint_state != "covered"   # every reason is red, so a new one can never leave a green ghost that will not place
-	_blueprint_ok = _blueprint_ok and not blocked and (not _blueprinting() or blueprints.plan_picked < 0 or blueprints.can_afford(_build_tier()))   # a single piece without the materials is set down as a blue blueprint site (Dave 5 Nov 2026); a saved plan still needs them all
+	_blueprint_ok = _blueprint_ok and not blocked   # a piece or a saved plan without the materials is set down as blue blueprint sites (Dave 5 Nov 2026; a plan too, R-BUILD-SAVED-PLANS)
 	_ghost_material.albedo_color = Color(0.9, 0.2, 0.2, 0.5) if blocked else Color(0.3, 0.9, 0.3, 0.5)
 
 
@@ -3035,6 +3099,46 @@ func _shovel_pieces() -> int:
 
 	var size: String = str(_inv.table.entry(held_id()).get("shovel_size", "small"))
 	return int((_shovel_sizes.get(size, {"pieces": 1}) as Dictionary).get("pieces", 1))
+
+
+# QA #159 (DungeonMaster): a blue ring on the ground shows where the shovel will dig or raise and how wide (the server's
+# DIG_RADIUS_M and FILL_RADIUS_M, 0.9 m, times the cube root of the shovel's pieces). Client only; drawn over everything.
+const DIG_RING_M := 0.9
+static var aim_marks_free: bool = false   # a picture run (terrain_client shot_lock): the ring shows without a captured mouse
+var _ring: MeshInstance3D = null
+
+
+func _dig_ring() -> void:
+	var on: bool = _inv != null and _camera != null and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or aim_marks_free) and held_number() != 0 and _tool_class() == "shovel" and not _body_out()
+	var hit: Dictionary = {}
+
+	if on:
+		var from: Vector3 = _camera.global_position
+		hit = _camera.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * REACH_M))
+		on = not hit.is_empty() and not hit["collider"].has_meta("species_ids")
+
+	if not on:
+		if _ring != null:
+			_ring.visible = false
+
+		return
+
+	var r: float = DIG_RING_M * pow(float(_shovel_pieces()), 1.0 / 3.0)
+
+	if _ring == null:
+		_ring = MeshInstance3D.new()
+		_ring.mesh = TorusMesh.new()
+		_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_ring.material_override = _survey_material(Color(0.25, 0.55, 1.0))
+		_root.add_child(_ring)
+
+	var torus: TorusMesh = _ring.mesh
+
+	if absf(torus.outer_radius - (r + 0.03)) > 0.001:   # set only on a change of shovel: a new size rebuilds the mesh
+		torus.inner_radius = r - 0.03
+		torus.outer_radius = r + 0.03
+	_ring.global_position = hit["position"] + Vector3(0.0, 0.03, 0.0)
+	_ring.visible = true
 
 
 func _shovel_stroke() -> void:
@@ -4213,7 +4317,6 @@ func _caption() -> String:
 		return ""
 
 	if _blueprinting():
-		var short: bool = not blueprints.can_afford(_build_tier())
 		var text: String = "%s blueprint" % blueprints.name_of(blueprints.picked) if blueprints.plan_picked < 0 else "%s (%d pieces)" % [blueprints.plans.plans[blueprints.plan_picked]["name"], blueprints.plans.plans[blueprints.plan_picked]["pieces"].size()]
 
 		if _reason() != "":
@@ -4222,12 +4325,14 @@ func _caption() -> String:
 		if wheel_note != "":
 			text += "   (%s)" % wheel_note
 
-		if short and blueprints.plan_picked >= 0:
-			return text + "   (red: not enough materials; right click: the list)"
-
 		return text + "   (left click: set down a blue blueprint, then hit it with a hammer to add the materials; right click: the list; %s)" % _snap_hint()   # placing never takes materials (Dave 18 Nov 2026)
 
 	if _hammer_tier() > 0 and blueprints.mode == "repair":
+		var look: String = _repair_look()
+
+		if look != "":
+			return "%s   (left click: repair; right click: the menu)" % look
+
 		return "Repair: left click a worn piece to mend it, or a blueprint to fill it from all around you; right click: the menu"
 
 	if _hammer_tier() > 0 and blueprints.mode == "save":
@@ -4577,7 +4682,7 @@ func _show_off_model(delta: float) -> void:
 			_off_model = null
 
 		if number != 0:
-			_off_model = _make_shield_model(_left_id()) if _off_class() == "shield" else (_make_lantern_model(_left_id()) if _lantern_in_left() else _make_torch_model(_left_id(), _slot_out(_left_slot())))
+			_off_model = _make_shield_model(_left_id()) if _off_class() == "shield" else (_make_lantern_model(_left_id()) if _lantern_in_left() else (_make_smoker_model(_left_id()) if _off_class().begins_with("smoker") else _make_torch_model(_left_id(), _slot_out(_left_slot()))))
 			_mount_off_model()
 
 	if _off_model == null:
@@ -5042,6 +5147,47 @@ func _make_lantern_model(id: String) -> Node3D:
 	lantern.add_child(light)
 	FireWeather.register(light, 1.0, true)   # reach and halo follow fog and snow, as a torch's; in the hand it never lights the volumetric fog
 	return lantern
+
+
+# A Bee smoker in the left hand (Dave 18 Dec 2026, wild bees): its pot look; lit (tool_class "smoker"), grey smoke puffs from its spout. No light.
+func _make_smoker_model(id: String) -> Node3D:
+	var root: Node3D = Node3D.new()
+	var body: MeshInstance3D = MeshInstance3D.new()
+	body.mesh = BasicLook.mesh_for(id)
+	body.layers = 2
+	root.add_child(body)
+
+	if str(_inv.table.entry(id).get("tool_class", "")) != "smoker":
+		return root
+
+	var smoke: CPUParticles3D = CPUParticles3D.new()
+	var puff: SphereMesh = SphereMesh.new()
+	puff.radius = 0.05
+	puff.height = 0.1
+	puff.radial_segments = 6
+	puff.rings = 3
+	var grey: StandardMaterial3D = StandardMaterial3D.new()
+	grey.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	grey.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	grey.albedo_color = Color(0.75, 0.75, 0.72, 0.35)
+	grey.vertex_color_use_as_albedo = true
+	puff.material = grey
+	smoke.mesh = puff
+	smoke.amount = 14
+	smoke.lifetime = 1.6
+	smoke.position = Vector3(0.0, 0.12, 0.0)
+	smoke.direction = Vector3(0.0, 1.0, 0.0)
+	smoke.spread = 20.0
+	smoke.initial_velocity_min = 0.25
+	smoke.initial_velocity_max = 0.45
+	smoke.gravity = Vector3(0.0, 0.1, 0.0)
+	smoke.scale_amount_min = 0.6
+	smoke.scale_amount_max = 1.8
+	smoke.local_coords = false
+	smoke.layers = 2
+	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(smoke)
+	return root
 
 
 # A torch in hand: a stick with a glowing head and one warm light (only while it is held).

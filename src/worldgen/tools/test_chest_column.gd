@@ -95,6 +95,9 @@ class FakeView:
 	func bulk(kind: int) -> void:
 		bulks.append(kind)
 
+	func drop_all() -> void:   # the real view sends ACT_BULK kind 4
+		bulks.append(4)
+
 	func set_keep_out(on: bool) -> void:
 		chest_keep_out = on
 

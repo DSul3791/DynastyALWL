@@ -14,7 +14,7 @@ const DATA := "res://data/items/"
 # Items the code itself hands out (a carcass is made when an animal dies; felling a trunk, the admin give, placing a fire) and so need no drop entry.
 # Names of items and recipes are plain nouns (Dave 2026-10-20): "Basic torch", "Stone axe", never "Carve a ..." or "Make a ...".
 const VERB_FIRST_WORDS := ["make", "carve", "chisel", "bind", "craft", "build", "tie", "knap", "twist", "weave", "split", "place", "roast", "cook", "dig", "cut", "sharpen", "light", "pick", "gather", "get", "use", "create", "forge", "fashion", "shape", "stack", "lay", "set", "form"]
-const CODE_SOURCES := ["stone", "stick", "bark", "leaves", "seed_bundle", "firewood", "driftwood", "sea_water", "wooden_lantern_dark", "iron_lantern_dark", "felled_trunk"]   # a lantern goes dark under water or when its fuel burns out (buildables plan B4)
+const CODE_SOURCES := ["stone", "stick", "bark", "leaves", "seed_bundle", "firewood", "driftwood", "sea_water", "wooden_lantern_dark", "iron_lantern_dark", "felled_trunk", "bee_smoker", "wild_beehive", "honey"]   # a lantern goes dark under water or when its fuel burns out (buildables plan B4); a Bee smoker is lit from its dark form, a Wild beehive taken from a tree, Honey made in a Wooden beehive (server_items.gd, Dave 18 Dec 2026)
 
 const MAX_INGREDIENTS := 6   # the craft screen lists every ingredient in a scrolling detail area and the server crafts any count (test_server_items); raise further here only
 
@@ -299,8 +299,8 @@ func _init() -> void:
 		var item: Dictionary = items_file["items"][id]
 		var description: String = String(item.get("description", ""))
 
-		if bool(item.get("offhand", false)) and (not ["tool", "weapon"].has(String(item.get("kind", ""))) or not ["torch", "lantern", "lantern_dark", "shield"].has(String(item.get("tool_class", "")))):
-			fail("items.json: '%s' is marked offhand but is not a tool or weapon of class torch, lantern or shield (the left-hand models)" % id)
+		if bool(item.get("offhand", false)) and (not ["tool", "weapon"].has(String(item.get("kind", ""))) or not ["torch", "lantern", "lantern_dark", "shield", "smoker", "smoker_dark"].has(String(item.get("tool_class", "")))):
+			fail("items.json: '%s' is marked offhand but is not a tool or weapon of class torch, lantern, smoker or shield (the left-hand models)" % id)
 
 		if item.has("pile"):   # bulk items drawn as a pile on the ground (PileLook) and taken by the handful
 			var pile: Dictionary = item["pile"]
@@ -703,6 +703,8 @@ func _init() -> void:
 	for row in fishing.get("trap", {}).get("shellfish", []):   # a lobster or crab from a fish trap at sea (R-FISH-TRAP-SHELLFISH)
 		want_item.call(String(row[0]), "fishing.json trap.shellfish")
 		obtainable[String(row[0])] = true
+
+	obtainable["bark_map"] = true   # drawn from one Bark on the Map page (server_map.gd draw, R-MAP-BARK-SHARE)
 
 	# Fish schools (fish_schools.json species_by_kind): river, lake, pond and sea fish that exist as items are caught from a school (Sal, 2026-10-31).
 	var schools: Dictionary = _read("fish_schools.json")

@@ -21,6 +21,7 @@ const COMPACT_ROWS := 4     # rows in view (its first 20 slots); a store grown p
 var view            # the InventoryView that owns this part (src/client/inventory_view.gd): the state it shows, the text sizes and the network
 var root: Control   # the top control this part built
 var _keep_out: CheckBox   # the open container's "keep out" tick
+var _name_box: LineEdit   # QA #146: the owner names the container (Enter sets it)
 var _lock: Control        # the lock beside the tick while the container is kept out
 var opened_bag: int = 0   # the item number of the worn bag the screen last showed (0 for a chest), so a bag swapped in its place is asked for again
 var _code_lock: Button    # the owner's code-lock controls for a lockable chest or crate (catalog phase 9; storage_dialogs.gd)
@@ -31,6 +32,7 @@ var _tools: HBoxContainer      # Sort both and Stack into my chests under the we
 var compact: bool = false      # shown under a crafting station's recipe list (set_compact), not in place of it
 var _autoload: Button         # Autoload: a list of what lies on the ground round the container; a pick loads it (protocol 139)
 var _autoload_keep: CheckBox   # beside it: keep loading the picked item every 10 minutes
+var _drop_all: Button          # Drop all: everything in the container onto the ground behind the player (ACT_BULK kind 4)
 var _choosing: bool = false     # the Autoload list is open: a refresh leaves the tick the player just set
 
 
@@ -73,6 +75,17 @@ func build() -> void:
 		if on != view.chest_keep_out:
 			view.set_keep_out(on))
 	bar.add_child(_keep_out)
+	_name_box = LineEdit.new()
+	_name_box.placeholder_text = "Name it, then Enter"
+	_name_box.tooltip_text = "Give this container a name (up to 24 letters). It shows on this window and when you look at it. Empty clears it."
+	_name_box.max_length = 24
+	_name_box.custom_minimum_size = Vector2(view._px(200), 0.0)
+	_name_box.add_theme_font_size_override("font_size", view._px(18))
+	_name_box.text_submitted.connect(func(text: String) -> void:
+		view.name_store(text)
+		_name_box.release_focus()
+		view._frame.set_title(2, title()))
+	bar.add_child(_name_box)
 	_lock = InventoryLook.lock_mark(26)
 	_lock.tooltip_text = "Kept out: crafting leaves this container alone"
 	_lock.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -105,6 +118,16 @@ func build() -> void:
 		elif on and view.chest_autoload == 0:
 			open_autoload())   # ticked with nothing chosen: pick the item it keeps loading
 	bar.add_child(_autoload_keep)
+	_drop_all = Button.new()   # Dave 15 and 17 Dec 2026: on every container with an Autoload button
+	_drop_all.text = "Drop all"
+	_drop_all.tooltip_text = "Drop everything in the container on the ground behind you"
+	_drop_all.flat = true
+	_drop_all.add_theme_font_override("font", ArtKit.font("garamond_semibold"))
+	_drop_all.add_theme_font_size_override("font_size", view._px(18))
+	_drop_all.add_theme_color_override("font_color", ArtKit.CREAM)
+	_drop_all.add_theme_color_override("font_hover_color", ArtKit.HEADING)
+	_drop_all.pressed.connect(view.drop_all)
+	bar.add_child(_drop_all)
 	_code_lock = Button.new()
 	_code_lock.text = "Lock"
 	_code_lock.tooltip_text = "Set, change or remove a four-digit code, and choose who else may open it"
@@ -391,8 +414,17 @@ func _refresh_look(capacity: int, fire: bool) -> void:
 		_keep_out.visible = view.chest_may_keep_out and not fire
 		_keep_out.set_pressed_no_signal(view.chest_keep_out)
 
+	if is_instance_valid(_name_box):
+		_name_box.visible = view.chest_may_keep_out and not fire and view.chest_id >= 0
+
+		if not _name_box.has_focus():
+			_name_box.text = str(view._world.get(view.chest_id, {}).get("label", ""))
+
 	if is_instance_valid(_lock):
 		_lock.visible = view.chest_keep_out and not fire
+
+	if is_instance_valid(_drop_all):
+		_drop_all.visible = autoload_shown() and not fire   # a fire keeps what burns in it
 
 	if is_instance_valid(_autoload):
 		var shown: bool = autoload_shown()
@@ -418,7 +450,7 @@ func _refresh_look(capacity: int, fire: bool) -> void:
 		slot.visible = i < capacity
 		var number: int = view.chest_inv.numbers[i]
 		var tip: String = view._tooltip(number, view.chest_inv.counts[i], view.chest_inv.wear[i], view.chest_inv.inst_of(i)) if number != 0 else ""
-		InventoryLook.show_stack(view, slot, number, view.chest_inv.counts[i], view.chest_inv.wear[i], tip, view.chest_inv.max_durability(i))
+		InventoryLook.show_stack(view, slot, number, view.chest_inv.counts[i], view.chest_inv.wear[i], tip, view.chest_inv.max_durability(i), true)
 
 	_fit_compact()
 
@@ -456,6 +488,10 @@ func title() -> String:
 		return "FIRE"
 
 	var container_name: String = view.table.name_of(container_number())
+	var label: String = str(view._world.get(view.chest_id, {}).get("label", "")) if view.chest_id >= 0 else ""
+
+	if label != "":
+		container_name = label   # QA #146: the owner's name for it
 
 	if view.chest_id < 0 and not view._carry_cfg.is_empty():   # a worn bag shows what its load weighs (it counts toward the carry limit)
 		return "%s  %.1f KG" % [container_name.to_upper(), CarryRules.carried_kg(view.chest_inv, view.table, view._carry_cfg)]

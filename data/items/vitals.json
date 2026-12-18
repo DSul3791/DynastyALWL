@@ -236,7 +236,8 @@
 			"hazelnuts": 200,
 			"pods": 80,
 			"wheat": 120,
-			"sap": 50
+			"sap": 50,
+			"honey": 300
 		}
 	},
 	"medicines": {

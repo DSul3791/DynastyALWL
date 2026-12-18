@@ -158,6 +158,15 @@ func _init() -> void:
 	items._peer_key[1] = "wearkey1"
 	worn = items.piece_condition(wall)
 
+	# Dave 17 Dec 2026: a Repair hammer aimed at a piece shows its condition without a hit (ACT_PIECE_LOOK, piece_look, protocol 189).
+	var looks: Array = []
+	items.send_piece_look = func(_p, id, text): looks.append([id, text])
+	items.action(1, Net.ACT_PIECE_LOOK, wall, 0, 0, Vector3.ZERO)
+	var look_want: String = "%d percent, %d of %d hit points" % [int(round(worn * 100.0)), int(round(float(rule["hp"]) * worn)), int(rule["hp"])]
+	check(looks.size() == 1 and int(looks[0][0]) == wall and str(looks[0][1]).ends_with(look_want), "aimed at, the worn wall says its condition without a hit (%s, want %s)" % [str(looks), look_want])
+	check(is_equal_approx(items.piece_condition(wall), worn), "asking changes nothing (%f)" % items.piece_condition(wall))
+	items.send_piece_look = Callable()
+
 	_clear()
 	_give("stone_hammer", 1)
 	items.action(1, Net.ACT_REPAIR_STRUCT, wall, HeldTool.slot_of(items, "hammer") + 1, 0, Vector3.ZERO)

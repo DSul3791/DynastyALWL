@@ -7,6 +7,7 @@ extends SceneTree
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const BuildingLook := preload("res://src/client/building_look.gd")
+const PieceLook := preload("res://src/client/piece_look.gd")
 
 var failures: int = 0
 
@@ -87,6 +88,17 @@ func _init() -> void:
 
 		if tier < 3:
 			check(camp.omni_range >= 10.0 and float(want[1]) >= 2.0, "campfire tier %d lights at least as much as a held torch (QA #62)" % tier)
+
+	# The fireplace's own chimney clears a 1-storey house with a 45 degree roof (Dave 18 Dec 2026): 4 m walls, an 8 m wide house's ridge at 8 m.
+	var hearth: Node3D = PieceLook.fireplace()
+	PieceLook.fireplace_chimney(hearth)
+	var stack: Node3D = hearth.get_node_or_null("Chimney") as Node3D
+	var parts: int = stack.get_child_count() if stack != null else 0
+
+	check(parts >= 2 and PieceLook.FIREPLACE_CHIMNEY_TOP_M >= 8.5, "the fireplace has its own chimney, %.1f m tall (an 8 m wide 45 degree roof peaks at 8 m)" % PieceLook.FIREPLACE_CHIMNEY_TOP_M)
+	var view: String = FileAccess.get_file_as_string("res://src/client/inventory_view.gd")
+	check(view.contains("PieceLook.fireplace_chimney(model") and view.contains("plume.position = Vector3(0.0, PieceLook.FIREPLACE_CHIMNEY_TOP_M + 0.2") and view.contains("tall.name = \"ForgeTall\"") and view.contains("\t\t\t\t_fireplace_smoke(node, state)"), "the chimney is on every fireplace look, and a lit fireplace smokes from its top")
+	hearth.free()
 
 	print("lit fixture: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

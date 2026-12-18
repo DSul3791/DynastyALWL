@@ -1457,6 +1457,7 @@ func _show_pieces(now: int) -> void:
 			var fixture: Node3D = BuildingLookScript.lit_fixture(StructureLookScript.look_of(int(def["state"])))
 			fixture.position += ModelFilesScript.fixture_shift(int(def["state"]), model)   # on a model's own torch head or wick, as inventory_view
 			model.add_child(fixture)
+			client.items._fireplace_smoke(model, int(def["state"]))   # a lit fireplace's smoke at its chimney top, as the world rows draw it
 			var lamp: Light3D = fixture.get_node_or_null("Light") as Light3D
 
 			if lamp != null:

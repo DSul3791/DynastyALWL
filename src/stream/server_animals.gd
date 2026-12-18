@@ -17,6 +17,7 @@ const GoblinsScript := preload("res://src/stream/server_goblins.gd")
 const RaidersScript := preload("res://src/stream/server_raiders.gd")
 const CompanionsScript := preload("res://src/stream/server_companions.gd")
 const FlightScript := preload("res://src/stream/server_flight.gd")
+const BeesScript := preload("res://src/stream/server_bees.gd")
 const WeatherRules := preload("res://src/shared/weather.gd")
 const FogShape := preload("res://src/shared/fog_shape.gd")
 const FogGroundScript := preload("res://src/shared/fog_ground.gd")
@@ -92,8 +93,10 @@ var snare_pass: Callable            # (id, species, from, to): a step by an anim
 var trap_freed: Callable            # (trap id, torn) when a held animal dies in its trap or tears out of it (server_traps.gd trap_freed); unset: none
 var bait_draw: Callable             # (species, at) -> the baited pit trap it smells and goes to (server_traps.gd bait_draw), Vector3.INF for none; unset: none
 var walk_cover: Callable            # (x, z) -> the top of a set pit trap's cover there (server_traps.gd cover_top), NAN for none: a walker crosses it on top; unset: none
+var floor_top: Callable             # (at: Vector3) -> the top of a building floor (a foundation's, a floor piece's) under `at` and at most 5 cm above it, NAN for none (ServerItems._floor_top_below, floors only); unset: none
 var ranges = null                  # animal places and their trails (server_ranges.gd): warrens, deer beds and feeding grounds; unset: no daily trips
 var flocks = null                  # bird flocks on water (server_flocks.gd)
+var bees = null                    # angry bee swarms out of a torn hive (server_bees.gd, Dave 18 Dec 2026)
 var water_level: Callable          # (x, z) -> water surface height, NAN on dry land (flocks float on it)
 var fresh_water_m: Callable        # (x, z) -> distance (m) to perennial fresh water from the baked tile (Stage E), NAN when the tile has none
 var thieves = null                 # opportunists (fox; server_thieves.gd): smell loose food, creep up, take it and run
@@ -267,6 +270,8 @@ func setup() -> void:
 	thieves.host = self
 	flocks = FlocksScript.new()
 	flocks.host = self
+	bees = BeesScript.new()
+	bees.host = self
 	goblins = GoblinsScript.new()
 	goblins.host = self
 	raiders = RaidersScript.new()
@@ -783,6 +788,9 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 
 	if companions != null and companions.owned_by(a, source_peer):
 		return false   # its owner's blow does nothing to their own companion
+
+	if species_def(a["sp"]).has("swarm"):
+		return false   # a cloud of bees (server_bees.gd): a blow goes through it
 
 	if a.has("penned"):
 		return false   # shown in its cage (server_coops.gd): its live item is in the cage's store, so a blow does nothing to it
@@ -1380,7 +1388,7 @@ func make_way(a: Dictionary, at: Vector3, dt: float, others: Array = []) -> bool
 	var to: Vector3 = a["pos"] + step
 
 	if ground_height.is_valid():
-		to.y = float(ground_height.call(to.x, to.z))
+		to.y = stand_height(a, to.x, to.z)   # a pen's animal pushed along its foundation stays on it
 
 	if all_out == Vector3.INF and _deeper_in(to, a["pos"], others, m):
 		return false   # not out of one player into another beside them (`others`: every player's feet or infos); the way out of them all is less inside them all
@@ -1415,7 +1423,7 @@ func ground_changed(centre: Vector3, radius: float) -> void:
 		if in_water(species_def(str(a["sp"])), p):
 			continue   # on or in water (a swimmer, a flock resting on a lake, an animal on ice): the water holds it, not the bed
 
-		var y: float = float(ground_height.call(p.x, p.z))
+		var y: float = stand_height(a, p.x, p.z)   # a pen's animal on a foundation stays on it
 
 		if not is_nan(y) and absf(y - p.y) > 0.05:
 			a["pos"] = Vector3(p.x, y, p.z)
@@ -1749,7 +1757,7 @@ func tick(delta: float) -> void:
 
 		# An animal whose hours are over (a songbird at night, a boar at noon: its activity chance is at most off_hours_chance) leaves once no player is close to it,
 		# and only where no player can see it go (coordinator 3 Dec 2026: a horse or bear 50 m off in open ground no longer winks out at dusk; it beds down until out of view).
-		if not kept and not trapped and not a.has("bowl_home") and near_d > float(cfg.get("off_hours_despawn_m", 80.0)) and hour_now.is_valid() and activity_chance(def_s) <= float(cfg.get("off_hours_chance", 0.05)) and _out_of_view_now(a, players):
+		if not kept and not trapped and not a.has("bowl_home") and near_d > float(cfg.get("off_hours_despawn_m", 80.0)) and hour_now.is_valid() and activity_chance(def_s) <= float(cfg.get("off_hours_chance", 0.05)) and not (bool(a.get("in_cave", false)) and winter_sleeper(def_s) and winter_x(def_s) <= 0.0) and _out_of_view_now(a, players):   # a bear asleep in its cave den for the winter stays there
 			gone.append(id)
 			continue
 
@@ -2019,6 +2027,20 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 	if a.has("penned"):
 		_penned(a, dt)   # in its cage (server_coops.gd): it sits where it is, no flight, no fear
 		return
+
+	if def.has("swarm"):
+		bees.step(a, dt)   # an angry swarm (server_bees.gd): it chases its one player, gives up, goes home or makes a new hive
+		return
+
+	# Out of its winter sleep (R-ANIMAL-WINTER): a bear that slept the winter in its den wakes in spring starving, so bolder (hunger.threat_x)
+	# until it has eaten its meals (Dave 18 Dec 2026: "come out more aggressive in the spring").
+	if winter_sleeper(def) and bool(a.get("in_cave", false)) and winter_x(def) <= 0.0:
+		a["wintered"] = true
+	elif a.has("wintered") and _season_here() != "winter":
+		a.erase("wintered")
+
+		if def.has("hunger") and not a.has("mother") and not bool(a.get("protective", false)):
+			a["starving"] = true
 
 	if a.has("tamed_by") and _tamer_seen(a, seen_p):
 		seen_d = INF   # tamed by feeding (server_taming.gd): it never flees from or stands to its tamer
@@ -2938,6 +2960,7 @@ func _top_up(players: Array, only: int) -> void:
 
 	for p in [players[only]]:
 		sun_z = p.z   # what turns up now goes by the sun of the player's row
+		_here = p     # and by the season of the player's row (winter_x)
 		# One pass over the animals counts them all near this player, by species (it was one pass per species: 22 species x 150
 		# animals each top-up once species 17 to 22 came in, Tyler 7 Nov 2026: tick 1.89 -> 2.14 ms).
 		var spawn_max_sq: float = pow(float(cfg.get("spawn_max_m", 250.0)), 2.0)
@@ -2978,14 +3001,27 @@ func _top_up(players: Array, only: int) -> void:
 			if def.has("spawn_share") and rng.randf() > float(def["spawn_share"]):   # luck-exempt: rare species turn up on some top-ups only
 				continue
 
-			if rng.randf() > activity_chance(def):   # luck-exempt: night animals rarely turn up by day and the other way round
+			# Winter: a sleeper (the bear) is made only asleep in a cave den; a species that is away is not made (winter_x 0).
+			var wintering: bool = winter_x(def) <= 0.0
+			var den_sleeper: bool = wintering and winter_sleeper(def) and CAVE_DEN_SPECIES.has(sp)
+
+			if have >= int(round(float(def.get("target_per_player", 6)) * winter_x(def))) and not den_sleeper:
+				continue   # a species partly away in winter (geese, songbirds): only its winter share near a player
+
+			if not den_sleeper and rng.randf() > activity_chance(def):   # luck-exempt: night animals rarely turn up by day and the other way round
 				continue
 
 			# A cave den near the player comes first (Dave 19 Nov 2026): the animal is made at the mouth, its den.
 			var den_mouth: Vector2 = cave_den_spot(sp, def, p, players) if CAVE_DEN_SPECIES.has(sp) else Vector2(INF, INF)
 
+			if den_mouth.x != INF and wintering and (not cave_den_path.is_valid() or (cave_den_path.call(den_mouth.x, den_mouth.y, sp) as PackedVector3Array).size() < 2):
+				continue   # a winter sleeper only where it can lie in the den: a den not joined to its mouth stays empty till spring
+
 			if den_mouth.x != INF:
 				_give_den_path(spawn(sp, den_mouth.x, den_mouth.y), def)   # a species with a "den" row (the bear) takes its spawn spot, the mouth, as its den
+				continue
+
+			if wintering:
 				continue
 
 			# A species with a daily clock is made at its places (a warren, a deer range) once the ground round the player is worked out.
@@ -3579,9 +3615,26 @@ func _active_value(def: Dictionary, hour: float) -> float:
 		var span: Array = cfg.get("rest", {}).get("midday_hours", [11.0, 15.0])
 
 		if hour >= float(span[0]) and hour < float(span[1]):
-			return float(row["midday"])
+			return float(row["midday"]) * winter_x(def)
 
-	return float(row.get(period, 1.0))
+	return float(row.get(period, 1.0)) * winter_x(def)
+
+
+# Winter (R-ANIMAL-WINTER, Dave 18 Dec 2026: bears sleep in their dens all winter, some birds are gone): a species row's "winter"
+# {"away": "sleeps" or "migrates", "x": share} in the season where the animal is (_season_here). x 0: none about (its activity is 0, so
+# it rests, a bear goes into its cave den, and the others leave out of sight); between 0 and 1: only that share of the usual number.
+# 1 outside winter, without a row or without a clock.
+# shortcut: by the calendar season only, not the air: a goose in a warm biome also leaves; revisit if a tester sees it.
+func winter_x(def: Dictionary) -> float:
+	if not def.has("winter") or _season_here() != "winter":
+		return 1.0
+
+	return clampf(float(def["winter"].get("x", 0.0)), 0.0, 1.0)
+
+
+# Asleep for the winter in a cave den: kept there (not sent off for its hours) until spring, then it wakes starving.
+func winter_sleeper(def: Dictionary) -> bool:
+	return def.has("winter") and str(def["winter"].get("away", "")) == "sleeps"
 
 
 # Resting (MikeW 2026-11-02, Dave's behaviour list): outside its active hours (its "active" chance for the period at or under rest.below)
@@ -3996,9 +4049,12 @@ func _talker_step(a: Dictionary, def: Dictionary, near_d: float, near_p: Vector3
 # The state an animal is sent with: GRAZE shows as DRINK at its drinking place, HUNCH standing out the rain.
 func _wire_state(a: Dictionary) -> int:
 	var was: float = sun_z
+	var here_was: Vector3 = _here
 	sun_z = float(a["pos"].z)   # sent (rows_near, the spyglass) outside the tick: its lying goes by its own row's sun, as its step does
+	_here = a["pos"]            # and by its own row's season (winter_x)
 	var out: int = _wire_state_now(a)
 	sun_z = was
+	_here = here_was
 	return out
 
 
@@ -4196,7 +4252,31 @@ func _walk_moves(a: Dictionary, def: Dictionary) -> Array:
 		ground_for = func(x: float, z: float) -> float: return swim_height(def, x, z)
 		blocked_for = Callable()
 
+	if a.has("coop") and floor_top.is_valid():   # a coop's or cage's animal walks on the floor it stands on (Dave 18 Dec 2026), not the ground under it
+		ground_for = _on_floors(a, ground_for)
+
 	return [ground_for, blocked_for]
+
+
+const FLOOR_REACH_M := 2.0   # a building floor this far over an animal's feet is under it: a foundation's top (solid to the ground) is stood on, or met as a step too high
+
+
+# `base` (x, z) -> height, with building floors (Dave 18 Dec 2026, playing: "the animals in the chicken coop are not respecting the physics of the
+# foundation. they are walking on the ground below it"). Animals walk on the ground's height alone; a pen's animals (coop set) now take the
+# highest floor top over (x, z) up to FLOOR_REACH_M above their feet: on a foundation they walk its top, step up on and down off its edge (0.3 m
+# passes Steering's step check; a taller one does not), and never walk the ground under it. The storey above (4 m) is past the reach.
+func _on_floors(a: Dictionary, base: Callable) -> Callable:
+	return func(x: float, z: float) -> float:
+		var h: float = float(base.call(x, z)) if base.is_valid() else NAN
+		var feet: float = float(a["pos"].y) if is_nan(h) else maxf(float(a["pos"].y), h)
+		var top: float = float(floor_top.call(Vector3(x, feet + FLOOR_REACH_M, z)))
+		return top if not is_nan(top) and (is_nan(h) or top > h) else h
+
+
+# The height an animal stands at (x, z): the ground, or for a pen's animal the building floor there (_on_floors).
+func stand_height(a: Dictionary, x: float, z: float) -> float:
+	var ground: Callable = _on_floors(a, ground_height) if a.has("coop") and floor_top.is_valid() else ground_height
+	return float(ground.call(x, z)) if ground.is_valid() else NAN
 
 
 # A cornered animal at bay (_flee_target): it stands facing `seen_p` for BAY_S, then may run again. True while it stands.

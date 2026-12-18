@@ -710,6 +710,7 @@
 			"note_temperament": "Dave 6 Nov 2026: inherent temperament, season changes and young (MikeW, first values; QA card)."
 		},
 		"songbirds": {
+			"winter": {"away": "migrates", "x": 0.4, "note": "R-ANIMAL-WINTER: most songbirds (warblers, swallows, thrushes) fly south; tits and finches stay. Not spawned now (QA #71)."},
 			"weather": "bird",
 			"alarm_group": "ground_birds",
 			"alarm_group_m": 15.0,
@@ -759,7 +760,9 @@
 			"herd_pull_m": 4.0,
 			"model": true
 		},
+		"bee_swarm": {"number": 240, "name": "Angry bees", "target_per_player": 0, "health": 1.0, "walk_mps": 3.0, "flee_mps": 6.5, "graze_s": [2.0, 4.0], "wander_m": 2.0, "flee_run_m": 10.0, "alert_s": [0.5, 1.0], "burst_s": 1.0, "eye_m": 1.3, "habitat": {"slope_max": 2.0, "slope_run_m": 6.0, "above_player_m": 250.0, "water_edge_m": 0.0}, "active": {"day": 1.0, "dusk": 1.0, "night": 1.0}, "spawn_share": 0.0, "swarm": {"fly_mps": 6.5, "home_mps": 4.0, "sting_m": 1.8, "sting_s": 1.5, "sting_hp": 3.0, "floor_hp": 10.0, "give_up_m": 40.0, "chase_max_s": 90.0, "under_water_s": 4.0, "new_home_m": [40.0, 120.0], "life_s": 400.0, "fly_y": 1.3}, "note": "Dave 18 Dec 2026 (wild bees, server_bees.gd): a hive torn open (its tree felled, or taken without smoke) lets out an angry swarm that chases the player. The only escapes are running long enough (it gives up past give_up_m or after chase_max_s) or going under water (under_water_s with the head under or swimming). A swarm whose hive was destroyed then flies to a tree new_home_m away and makes a new hive there. Never spawned in the wild (target_per_player 0); it cannot be killed. Speeds, stings and times are Claude's picks (a player runs 9 m/s, so a sprint outruns it)."},
 		"frog": {
+			"winter": {"away": "sleeps", "x": 0.0, "note": "R-ANIMAL-WINTER: frogs sleep the winter in pond mud. Not spawned now (QA #71)."},
 			"number": 10,
 			"name": "Frog",
 			"target_per_player": 0, "note_removed": "Dave 8 Dec 2026 (QA #71): \"get rid of anything smaller than rabbits for now ... other than fish\": not spawned; its data stays for later",
@@ -969,6 +972,7 @@
 			}
 		},
 		"bear": {
+			"winter": {"away": "sleeps", "x": 0.0, "note": "Dave 18 Dec 2026 (QA #165, R-ANIMAL-WINTER): bears sleep in their cave dens all winter and come out more aggressive in spring. In winter a bear is made only asleep in a cave den and stays there; out in the open it walks home to its den, or leaves out of sight. In spring it wakes starving (hunger row), so bolder until fed."},
 			"hunger": {"seasons": {"spring": 0.4}, "days": [0, 30], "meals": 3, "note": "Dave 25 Nov 2026: a bear eats berries and fish until it is not starving, so the only dangerous time is early spring: born starving only in the first days of its row's spring (day 0 the equinox), and fed again after meals meals at a berry bush or fishing spot (server_animals _born_starving, _ate)."},
 			"dog": {"notice_m": 30.0, "reaction": "stand", "attack_m": 10.0},
 			"number": 14,
@@ -1398,6 +1402,7 @@
 			"note": "Dave 7 Nov 2026 (add all the animals we have models for), batch 1. A lynx is a shy night hunter of boreal and mixed forest and alpine meadow (FAUNA_BY_BIOME rarity 4): it keeps well away from a player, bites one who corners it. Fox movement numbers, bigger and rarer."
 		},
 		"black_bear": {
+			"winter": {"away": "sleeps", "x": 0.0, "note": "R-ANIMAL-WINTER: black bears hibernate. It has no cave den, so in winter none is made and one about leaves out of sight."},
 			"hunger": {"seasons": {"spring": 0.4}, "days": [0, 30], "meals": 3, "note": "Dave 25 Nov 2026: a bear eats berries and fish until it is not starving, so the only dangerous time is early spring: born starving only in the first days of its row's spring (day 0 the equinox), and fed again after meals meals at a berry bush or fishing spot (server_animals _born_starving, _ate)."},
 			"dog": {"notice_m": 30.0, "reaction": "stand", "attack_m": 10.0},
 			"number": 18,
@@ -1813,6 +1818,7 @@
 			"spawn_share": 0.3
 		},
 		"beaver": {
+			"winter": {"away": "under_ice", "x": 0.5, "note": "R-ANIMAL-WINTER: a beaver keeps to its lodge and food pile through the winter and is seen far less."},
 			"number": 22,
 			"weather": "small",
 			"name": "Beaver",
@@ -2315,6 +2321,7 @@
 			"note": "Dave 7 Nov 2026, batch 2. A pheasant picks through grassland, heath and forest edges, alone or in twos, and runs or bursts away when a player comes near (FAUNA_BY_BIOME rarity 2). Grouse numbers; it does not fly in this version."
 		},
 		"goose": {
+			"winter": {"away": "migrates", "x": 0.0, "note": "R-ANIMAL-WINTER (Dave 18 Dec 2026: \"Some Birds should just disappear in the winter\"): geese fly south; none in winter."},
 			"number": 29,
 			"weather": "bird",
 			"name": "Goose",
@@ -7143,6 +7150,7 @@
 			"boar": [40.0, 22.0, 45.0],
 			"songbirds": [16.0, 10.0, 28.0],
 			"frog": [8.0, 5.0, 14.0],
+			"bee_swarm": [30.0, 0.0, 40.0],
 			"grouse": [24.0, 14.0, 35.0],
 			"seal": [50.0, 30.0, 60.0],
 			"seabird": [24.0, 14.0, 35.0],
@@ -7323,6 +7331,7 @@
 				"buffalo": "big_herbivore",
 				"alligator": "water_night",
 				"seal": "seal_frog",
+				"bee_swarm": "day_bird",
 				"frog": "seal_frog",
 				"hill_giant": "human",
 				"giant_goat": "day_grazer",

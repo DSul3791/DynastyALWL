@@ -17,6 +17,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-BUILD-BLUEPRINT-ORDER": ["test_blueprint_order"],
     "R-BUILD-STAIR-TOP": ["test_placement_rules"],
     "R-BUILD-SNAP-TOGGLE": ["test_placement_rules"],
+    "R-BUILD-SAVED-PLANS": ["test_building_plans"],
     "R-RES-LOGS-STAY": ["test_server_items"],
     "R-SOUND-SOFT-STEPS": ["test_slot_sounds"],
     "R-BUILD-FIREPLACE-FIRE": ["test_lit_fixture"],
@@ -69,6 +70,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUD-INNER-VOICE-HELLO": ["test_inner_voice_guide"],
     "R-RELEASE-NEW-FEATURES": ["test_inner_voice_guide", "test_self_update"],
     "R-HUD-INNER-VOICE-HINTS": ["test_inner_voice_guide", "test_fire_burn"],
+    "R-HUD-INNER-VOICE-MISSING": ["test_inner_voice_guide"],
     "R-SOUND-HEART-POUND": ["test_heartbeat"],
     "R-HUD-NO-PASS-OUT-TEXT": ["test_server_items"],
     "R-FOOD-FIRE-OR-POT": ["test_apples_edible"],
@@ -518,14 +520,17 @@ def blueprint_order():
     src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     rows = src[src.find("func _foundation_rows"):src.find("func _ground_under")]
     repair = src[src.find("func _repair_struct"):src.find("func _repair_struct") + 2000]
-    check("R-BUILD-BLUEPRINT-ORDER", '"site"' not in rows and "_site_waits_on_base(it)" in repair, "sites snap to sites (_foundation_rows keeps them) and the hammer waits on the base")
+    ghost = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
+    ghost = ghost[ghost.find("func _update_blueprint"):ghost.find("func _update_blueprint") + 6000]
+    check("R-BUILD-BLUEPRINT-ORDER", '"site"' not in rows and "_site_waits_on_base(it)" in repair and "_inv.site_on_ray(" in ghost, "sites snap to sites (_foundation_rows keeps them), the ghost's aim meets a blueprint, and the hammer waits on the base")
 
 
 def stair_top():
     """R-BUILD-STAIR-TOP: snap tries a flight's top end on the landing above before the floor grid under its foot."""
     src = (ROOT / "src/shared/placement_rules.gd").read_text(encoding="utf-8")
     snap = src[src.find("static func snap("):src.find("static func ceiling_beside")]
-    check("R-BUILD-STAIR-TOP", "stair_top_spot(" in snap and snap.find("stair_top_spot(") < snap.find("floor_grid_spot("), "stairs snap their top end first")
+    keeps = src[src.find("static func keeps_off("):src.find("static func _in_line(")]
+    check("R-BUILD-STAIR-TOP", "stair_top_spot(" in snap and snap.find("stair_top_spot(") < snap.find("floor_grid_spot(") and '_parallel(yaw_deg + 90.0, other_yaw)' in keeps, "stairs snap their top end first, and a wall never blocks a flight")
 
 
 def snap_toggle():
@@ -533,6 +538,13 @@ def snap_toggle():
     keys = (ROOT / "src/client/key_bindings.gd").read_text(encoding="utf-8")
     server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     check("R-BUILD-SNAP-TOGGLE", '["snap_toggle",' in keys and "PlacementRules.FREE_PLACE_FLAG" in server and "clampi(lift_steps, 0, 1), free)" in server, "snap toggle key and the server's free snap")
+
+
+def saved_plans():
+    """R-BUILD-SAVED-PLANS: a saved plan sets down blueprint sites without the materials, and its far pieces are in reach."""
+    held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
+    server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-BUILD-SAVED-PLANS", "blueprints.can_afford(" not in held and "PlacementRules.PLAN_PLACE_FLAG" in held and "PlacementRules.PLAN_REACH_M if from_plan" in server, "a plan places as sites without the materials, far pieces in reach")
 
 
 def tier_materials():
@@ -575,6 +587,15 @@ def no_gps():
     check("R-MAP-NO-GPS", "PIN_POINT" not in net and "pointed" not in net[net.find("func map_pins"):net.find("func map_pins") + 200], "the server sends no pick to point to")
 
 
+def bark_share():
+    """R-MAP-BARK-SHARE: maps are shared only on a Bark map (a fixed square drawn on one Bark), never by clan; a read map is its own page."""
+    cfg = data("data/map.json")
+    clans = (ROOT / "src/stream/server_clans.gd").read_text(encoding="utf-8")
+    smap = (ROOT / "src/stream/server_map.gd").read_text(encoding="utf-8")
+    check("R-MAP-BARK-SHARE", float(cfg["bark_map_m"]) > 0 and int(cfg["pages_max"]) > 0 and "bark_map" in data("data/items/items.json")["items"], "a fixed Bark map square, a page limit and the Bark map item")
+    check("R-MAP-BARK-SHARE", "server_map" not in clans and "map_knowledge" not in clans and "func merge_into" in smap, "no clan map sharing; a page merges only when its reader asks")
+
+
 def all_rocks_break():
     """R-RES-ALL-ROCKS-BREAK: every rock a player can strike breaks: a blow on a chunk of a mountain rock's broken rock names its rock and
     chunk (held_item -> rock_struck), the server breaks that chunk like a boulder and keeps what is left of it in the save, and a worked-out
@@ -614,6 +635,17 @@ def lane_on_c():
         text = f.read_text(encoding="utf-8", errors="ignore")
         hits += [f"{f.relative_to(ROOT)}:{n}" for n, line in enumerate(text.splitlines(), 1) if re.search(r"\b[Ee]:[/\\]|(?<![\w.])/[Ee]/|GodotInstaller", line)]
     check("R-TEAM-LANE-C-DRIVE", not hits, "no test tool points at E: " + (str(hits[:5]) if hits else "(C:\\DynastyLane)"))
+
+
+def lessons_block():
+    """R-TEAM-LESSONS (Dave 18 Dec 2026): known mistakes block before merge. merge_check runs tools/check_lessons.py and fails on it,
+    the Claude Code push hook runs it, and docs/ai-team/LESSONS.md lists the mistakes."""
+    mc = (ROOT / "tools/merge_check.py").read_text(encoding="utf-8")
+    hook = json.loads((ROOT / ".claude/settings.json").read_text(encoding="utf-8"))
+    cmds = [h.get("command", "") for e in hook["hooks"]["PreToolUse"] for h in e.get("hooks", []) if "git push" in h.get("if", "")]
+    check("R-TEAM-LESSONS", "tools/check_lessons.py" in mc and "WARNING: parse_scan" not in mc, "merge_check runs tools/check_lessons.py and blocks on it")
+    check("R-TEAM-LESSONS", any("lessons_block.sh" in c for c in cmds), "the push hook in .claude/settings.json runs tools/hooks/lessons_block.sh")
+    check("R-TEAM-LESSONS", (ROOT / "docs/ai-team/LESSONS.md").is_file(), "docs/ai-team/LESSONS.md lists the known mistakes")
 
 
 def alligator():
@@ -1021,7 +1053,7 @@ def inner_voice_hints():
     """R-HUD-INNER-VOICE-HINTS: body-state thoughts and the burn line, voiced in every set, said by the server; fire burns a whole hit a second."""
     import hashlib
     voice = json.loads((ROOT / "data/items/inner_voice.json").read_text(encoding="utf-8"))
-    kinds = ["hint_thirst", "hint_hunger", "hint_cold", "hint_hot", "hint_wet", "hint_tired", "hint_stomach", "hint_sick", "hint_hurt", "hint_breath", "burn"]
+    kinds = ["hint_thirst", "hint_hunger", "hint_cold", "hint_hot", "hint_wet", "hint_tired", "hint_stomach", "hint_sick", "hint_hurt", "hint_breath", "burn", "smoke"]
     check("R-HUD-INNER-VOICE-HINTS", all(voice.get(k) for k in kinds), "every body state has its lines in inner_voice.json")
     check("R-HUD-INNER-VOICE-HINTS", not any(ch.isdigit() for k in kinds for t in voice.get(k, []) for ch in t), "no body line gives a number")
     sets = json.loads((ROOT / "data/items/inner_voice_sets.json").read_text(encoding="utf-8"))["families"]
@@ -1031,6 +1063,34 @@ def inner_voice_hints():
     check("R-HUD-INNER-VOICE-HINTS", not unheard, f"every body line is voiced in all {len(set_ids)} sets (missing {unheard[:3]})")
     src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     check("R-HUD-INNER-VOICE-HINTS", "_body_check(peer)" in src and 'think(peer, "burn")' in src and "BURN_HP_S * float(hits)" in src, "the server says them (_body_check, the burn) and a fire burns in whole hits")
+
+
+def inner_voice_missing():
+    """R-HUD-INNER-VOICE-MISSING: a craft or build short of something has the voice name it; every line voiced in every set."""
+    import hashlib
+    lines = json.loads((ROOT / "data/items/inner_voice.json").read_text(encoding="utf-8")).get("missing", {})
+    check("R-HUD-INNER-VOICE-MISSING", len(lines) > 100 and all(t.startswith("I'm missing the ") and t.endswith(" for that recipe.") for t in lines.values()), f"inner_voice.json has the missing lines ({len(lines)})")
+    sets = json.loads((ROOT / "data/items/inner_voice_sets.json").read_text(encoding="utf-8"))["families"]
+    set_ids = [f"{fam}_{temp}_{n}" for fam, temps in sets.items() for temp, voices in temps.items() for n in range(len(voices))]
+    unheard = [f"{s}/{k}" for k, t in lines.items() for s in set_ids
+               if not (ROOT / "assets/audio/inner_voice" / s / (hashlib.md5(t.encode("utf-8")).hexdigest()[:8] + ".ogg")).exists()]
+    check("R-HUD-INNER-VOICE-MISSING", not unheard, f"every missing line is voiced in all {len(set_ids)} sets (missing {len(unheard)}, first {unheard[:3]})")
+    src = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    check("R-HUD-INNER-VOICE-MISSING", src.count("_think_missing(peer, ") >= 2 and 'const MISSING_LINE := "I\'m missing the %s for that recipe."' in src, "the server says it on a failed craft and a failed build")
+
+
+def red_text():
+    """R-HUD-RED-TEXT: shortfall red reads on every dark inventory panel (contrast 4.5 or more)."""
+    src = (ROOT / "src/client/ui/art_kit.gd").read_text(encoding="utf-8")
+    def colour(name):
+        m = re.search(r'^const %s := Color\("#([0-9A-Fa-f]{6})"\)' % name, src, re.M)
+        return tuple(int(m.group(1)[i:i + 2], 16) / 255 for i in (0, 2, 4)) if m else None
+    def lum(c):
+        f = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
+        return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]
+    bad = colour("BAD")
+    low = min((lum(bad) + 0.05) / (lum(colour(bg)) + 0.05) for bg in ("BACKDROP", "FIELD", "RAISED", "WELL", "LEATHER")) if bad else 0.0
+    check("R-HUD-RED-TEXT", low >= 4.5, f"art_kit BAD has contrast 4.5 or more on every dark panel ({low:.1f})")
 
 
 def inner_voice_hello():
@@ -1926,20 +1986,38 @@ def install_folder():
     check("R-PACK-INSTALL-FOLDER", re.search(r"^DisableDirPage=no\s*$", iss, re.M) is not None, "the installer lets the player choose the install folder every time (DisableDirPage=no)")
 
 
+def room_smoke():
+    """R-BUILD-ROOM-SMOKE: a campfire under a roof fills a closed room with smoke; walls, windows, doorways and roof gaps decide; it never kills."""
+    src = (ROOT / "src/shared/room_smoke.gd").read_text(encoding="utf-8")
+    check("R-BUILD-ROOM-SMOKE", all(w in src for w in ['return "side"', 'return "window"', 'return "roof"']), "the room trace knows wall gaps, windows/doorways and roof gaps")
+    server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
+    body = server.split("func _room_smoke_tick(", 1)[1].split("\nfunc ", 1)[0]
+    check("R-BUILD-ROOM-SMOKE", "maxf(float(v[\"health\"]) - RoomSmoke.HARM_HP, 1.0)" in body and 'think(peer, "smoke")' in body, "smoke hurts down to 1 health, never past it, and the inner voice warns")
+
+
+def fireplace_chimney():
+    """R-BUILD-FIREPLACE-FIRE: no chimney build piece; the fireplace's own chimney clears a 1-storey 45 degree roof and its smoke leaves from the top."""
+    rows = data("data/items/structures.json")["structures"]
+    check("R-BUILD-FIREPLACE-FIRE", not [k for k, r in rows.items() if "chimney" in k and r.get("piece")], "no chimney is a building piece")
+    look = (ROOT / "src/client/piece_look.gd").read_text(encoding="utf-8")
+    top = float(look.split("const FIREPLACE_CHIMNEY_TOP_M := ", 1)[1].split("\n", 1)[0])
+    check("R-BUILD-FIREPLACE-FIRE", top >= 8.5, f"the fireplace chimney top ({top} m) clears an 8 m wide house's 45 degree ridge (8 m)")
+
+
 def main():
     steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds,
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
              "R-FLORA-WITNESS-GLOW": witness_glow, "R-PLAYER-CRAWL": stealth, "R-HUNT-DEAD-NAME": dead_names, "R-HUNT-SIGN-SOUND": sign_sound, "R-CORE-PASS-OUT": pass_out,
-             "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
-             "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-FLORA-SOFTWOOD-HILLS": softwood_hills, "R-BUILD-ROOF-COVER-DOWN": roof_cover_down, "R-BUILD-BLUEPRINT-ORDER": blueprint_order, "R-BUILD-STAIR-TOP": stair_top, "R-BUILD-SNAP-TOGGLE": snap_toggle, "R-BUILD-TIER-MATERIALS": tier_materials, "R-FARM-PLANT-NO-LIMIT": plant_no_limit, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
+             "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-TEAM-LESSONS": lessons_block, "R-ITEM-IRON-LOOK": iron_look,
+             "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-FLORA-SOFTWOOD-HILLS": softwood_hills, "R-BUILD-ROOF-COVER-DOWN": roof_cover_down, "R-BUILD-BLUEPRINT-ORDER": blueprint_order, "R-BUILD-STAIR-TOP": stair_top, "R-BUILD-SNAP-TOGGLE": snap_toggle, "R-BUILD-ROOM-SMOKE": room_smoke, "R-BUILD-FIREPLACE-FIRE": fireplace_chimney, "R-BUILD-SAVED-PLANS": saved_plans, "R-BUILD-TIER-MATERIALS": tier_materials, "R-FARM-PLANT-NO-LIMIT": plant_no_limit, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SKILLS-ATHLETICS": athletics_physical, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-IN-WATER": build_in_water, "R-BUILD-SAWMILL-BASE": sawmill_base, "R-BUILD-FOUNDATION-SLOPE": foundation_slope, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-DECONSTRUCT": deconstruct, "R-UI-SCALE": ui_scale, "R-UI-NO-ADMIN-KEYS": no_admin_keys, "R-BUILD-KNIFE-SMALL": knife_small, "R-BUILD-BARREL-HAMMER": barrel_hammer, "R-UI-SCREENSHOTS": screenshots, "R-ITEM-PICKUP-100": pickup_100, "R-CREATURE-DRAGON-TALK": dragon_talk, "R-COMFORT-REST": comfort_rest, "R-NPC-CAMP-WAGONS": camp_wagons, "R-FISH-RIVER-NET": river_net, "R-FISH-TRAP-ROPE": trap_rope, "R-FISH-TRAP-SHELLFISH": trap_shellfish, "R-BUILD-WALL-SIZES": wall_sizes, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-FARM-BLUEBERRY": blueberry_bush, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
              "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
              "R-ASSET-NO-REMAKE": no_remake, "R-CHAR-STYLES": player_styles, "R-CHAR-HAIR-STYLES": hair_any_body, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-COMBAT-SWORD": sword, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-CTRL-PICKUP-RETICLE": pickup_reticle, "R-CTRL-GATHER-FROM-VIEW": gather_from_view, "R-HAUL-NO-BREAKAWAY": haul_no_breakaway, "R-BUILD-ROOF-65": roofs,
-             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-HUD-INNER-VOICE-HINTS": inner_voice_hints, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear,
-             "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps, "R-PLAYER-SWIM-REST": swim_rest, "R-HUD-ANGLE-INSPECT": angle_inspect, "R-PACK-INSTALL-FOLDER": install_folder, "R-SEA-LOG-RAFT": log_raft, "R-SEA-OUTRIGGED-CANOE": outrigged_canoe}
+             "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-HUD-INNER-VOICE-HINTS": inner_voice_hints, "R-HUD-INNER-VOICE-MISSING": inner_voice_missing, "R-HUD-RED-TEXT": red_text, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear,
+             "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps, "R-MAP-BARK-SHARE": bark_share, "R-PLAYER-SWIM-REST": swim_rest, "R-HUD-ANGLE-INSPECT": angle_inspect, "R-PACK-INSTALL-FOLDER": install_folder, "R-SEA-LOG-RAFT": log_raft, "R-SEA-OUTRIGGED-CANOE": outrigged_canoe}
     for key, step in steps.items():
         try:
             step()

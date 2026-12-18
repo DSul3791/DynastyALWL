@@ -93,8 +93,8 @@ func next_pick(world: Dictionary, here: Vector3, reach_m: float, now_msec: int, 
 	for id in world:
 		var row: Dictionary = world[id]
 
-		if int(row["state"]) != 0 or _asked.has(id):
-			continue
+		if int(row["state"]) != 0 or _asked.has(id) or bool(row.get("hive", false)):
+			continue   # a wild hive on a tree is taken only by E aimed at it (its bees come out without smoke)
 
 		var d: float = from.distance_to(row["pos"])
 

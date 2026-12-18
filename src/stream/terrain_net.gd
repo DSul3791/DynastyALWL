@@ -40,7 +40,7 @@ extends Node
 # A block key is four ints: block x, y, z (in 16-voxel blocks at its LOD)
 # and the LOD.
 
-const PROTOCOL_VERSION := 187  # 187 (16 Dec 2026, R-BUILD-SNAP-TOGGLE): ACT_PLACE and ACT_PLACE_BLUEPRINT b carries PlacementRules.FREE_PLACE_FLAG (65536) added to the lift steps when the player places with snap off. Client and server must be updated together. 186 (14 Dec 2026, Dave play-test: sharpening gave no sign it was working): sharpening(how, slot), server to client, the player's own sharpening job (how 0 none, 1 whetstone, 2 grindstone; slot = the pack slot being sharpened, -1 none), sent when a job starts, moves to the next tool or stops. Client and server must be updated together. 185 (13 Dec 2026, R-WORLD-CLIMATE-LATITUDE local rain): wet_here(share), server to client, the rain share of the ground the player stands on (Weather.wet_scale_of the baked moisture, 0.6..1.4), sent when it changes; the client passes it to Weather.state with its weather_spot. Client and server must be updated together. 184 (13 Dec 2026, the Log raft, docs/design/LOG_RAFT.md): inventory_action kind ACT_RAFT (95: the tiller, sail, steering and anchor); raft_captain(id), server to client, the raft whose tiller the player holds (0 none); a raft row's extra carries raft [sail step, anchor 1/0]. Client and server must be updated together. 183 183 (11 Dec 2026, R-ITEM-DECONSTRUCT): inventory_action kind ACT_DECONSTRUCT (92), a = the pack slot; an item's qual can be below zero (-50 to 100). Client and server must be updated together. 182 182 (11 Dec 2026, QA #106 slice 2): ACT_PICKUP on a Felled trunk carries count 8 or 12, the length of log a saw cuts off it; loose rows of a Felled trunk carry trunk_m and of. Client and server must be updated together. 181 181 (11 Dec 2026, QA #106 log skidding): animal_act kind ANIMAL_SKID (6), text bridle, attach, drop or unbridle. Client and server must be updated together. 180 (10 Dec 2026, QA #108 animal calls): inventory_action kind ACT_ANIMAL_CALL (91), a = the held call's pack slot. Client and server must be updated together. 179 (10 Dec 2026, Dave: gardens to 100 by 100): hoe grid codes send each side as its place in FarmRules.GRID_SIDES counted from 1 (20 to 100 as 11 to 19); a Till Garden Grid over 10 m a side is tilled in 10 m tilled_block plots. Client and server must be updated together. 178 (10 Dec 2026, R-ANIMAL-TAME-BAIT): animal_act kinds ANIMAL_ATTACK (your tame animal goes for the animal you last struck) and ANIMAL_HITCH (it is put to the sleigh or wagon you hold). Client and server must be updated together. 177 (10 Dec 2026, Dave: tame animal commands, R-ANIMAL-TAME-BAIT): animal_tags rows gain order and posture ([..., mine, order, posture]); animal_act kinds ANIMAL_ORDER (text follow, stay, come, home), ANIMAL_POSTURE (passive, defensive, aggressive) and ANIMAL_FEED (the food in hand). Client and server must be updated together. 176 (10 Dec 2026, Dave: bait taming, R-ANIMAL-TAME-BAIT): animal_tags(rows), server to client, the animals near being won at a Food bowl or tame from one, [[id, share, name, kind name, sex, level, mine], ...] (server_taming.gd tags_for; share 1..99 a coloured number over it, 100 tame and coming to greet, -1 tame), sent when they change; animal_act(kind, id, text), client to server, ANIMAL_NAME names a tame animal of yours. Client and server must be updated together. 175 (6 Dec 2026, R-NPC-CAMP-LIFE): an NPC row's state carries 16 while it is hurt (server_npcs.gd HURT_BIT; npc_view.gd limps it and shows blood), and a camp human in GUARD (5) is standing off a raid. 174 174 (5 Dec 2026, Dave: each player their own password, R-JOIN-PLAYER-PASSWORDS): a server with players (server_settings.gd "players") sends "named": true in its join challenge with the players salt, and the proof carries "name"; the key is SHA256(salt + name + "\n" + password) (src/shared/server_auth.gd). A character key belongs to the first player name it joins under. Client and server must be updated together.
+const PROTOCOL_VERSION := 192  # 192 (18 Dec 2026, tester idea QA #146): store_name(id, text), client to server, the owner names a container within reach (empty text clears it); a storage row's extra carries label. Client and server must be updated together. 191 (17 Dec 2026, R-MAP-BARK-SHARE, Dave: share maps only on bark): map_pin_act kinds MAP_DRAW (your map drawn on a Bark, giving a Bark map), MAP_READ (id = the pack slot of a Bark map: it becomes a page of your Map), MAP_MERGE and MAP_DROP (id = a page number from 1); map_pages(rows), server to client, [[map id, by, pins], ...] the pages after your own; map_page_block(map id, block_x, block_z, bytes, marks, paths), one block of a page as map_blocks sends one. Client and server must be updated together. 190 (17 Dec 2026, Dave: Drop all): ACT_BULK a = 4 drops every stack of the open container that autoloads onto the ground at `at`, behind the player; answered with bulk_done kind 4. Client and server must be updated together. 189 (17 Dec 2026, Dave: a Repair hammer shows the condition of the piece it aims at, without a hit): inventory_action kind ACT_PIECE_LOOK (98), a = the piece world id; piece_look(id, text), server to client, the answer (text empty: no condition to show). Client and server must be updated together. 188 (17 Dec 2026, R-BUILD-SAVED-PLANS): ACT_PLACE_BLUEPRINT b carries PlacementRules.PLAN_PLACE_FLAG (131072) added for a piece of a saved building plan; the server allows it PLAN_REACH_M (40 m) from the player. Client and server must be updated together. 187 (16 Dec 2026, R-BUILD-SNAP-TOGGLE): ACT_PLACE and ACT_PLACE_BLUEPRINT b carries PlacementRules.FREE_PLACE_FLAG (65536) added to the lift steps when the player places with snap off. Client and server must be updated together. 186 (14 Dec 2026, Dave play-test: sharpening gave no sign it was working): sharpening(how, slot), server to client, the player's own sharpening job (how 0 none, 1 whetstone, 2 grindstone; slot = the pack slot being sharpened, -1 none), sent when a job starts, moves to the next tool or stops. Client and server must be updated together. 185 (13 Dec 2026, R-WORLD-CLIMATE-LATITUDE local rain): wet_here(share), server to client, the rain share of the ground the player stands on (Weather.wet_scale_of the baked moisture, 0.6..1.4), sent when it changes; the client passes it to Weather.state with its weather_spot. Client and server must be updated together. 184 (13 Dec 2026, the Log raft, docs/design/LOG_RAFT.md): inventory_action kind ACT_RAFT (95: the tiller, sail, steering and anchor); raft_captain(id), server to client, the raft whose tiller the player holds (0 none); a raft row's extra carries raft [sail step, anchor 1/0]. Client and server must be updated together. 183 183 (11 Dec 2026, R-ITEM-DECONSTRUCT): inventory_action kind ACT_DECONSTRUCT (92), a = the pack slot; an item's qual can be below zero (-50 to 100). Client and server must be updated together. 182 182 (11 Dec 2026, QA #106 slice 2): ACT_PICKUP on a Felled trunk carries count 8 or 12, the length of log a saw cuts off it; loose rows of a Felled trunk carry trunk_m and of. Client and server must be updated together. 181 181 (11 Dec 2026, QA #106 log skidding): animal_act kind ANIMAL_SKID (6), text bridle, attach, drop or unbridle. Client and server must be updated together. 180 (10 Dec 2026, QA #108 animal calls): inventory_action kind ACT_ANIMAL_CALL (91), a = the held call's pack slot. Client and server must be updated together. 179 (10 Dec 2026, Dave: gardens to 100 by 100): hoe grid codes send each side as its place in FarmRules.GRID_SIDES counted from 1 (20 to 100 as 11 to 19); a Till Garden Grid over 10 m a side is tilled in 10 m tilled_block plots. Client and server must be updated together. 178 (10 Dec 2026, R-ANIMAL-TAME-BAIT): animal_act kinds ANIMAL_ATTACK (your tame animal goes for the animal you last struck) and ANIMAL_HITCH (it is put to the sleigh or wagon you hold). Client and server must be updated together. 177 (10 Dec 2026, Dave: tame animal commands, R-ANIMAL-TAME-BAIT): animal_tags rows gain order and posture ([..., mine, order, posture]); animal_act kinds ANIMAL_ORDER (text follow, stay, come, home), ANIMAL_POSTURE (passive, defensive, aggressive) and ANIMAL_FEED (the food in hand). Client and server must be updated together. 176 (10 Dec 2026, Dave: bait taming, R-ANIMAL-TAME-BAIT): animal_tags(rows), server to client, the animals near being won at a Food bowl or tame from one, [[id, share, name, kind name, sex, level, mine], ...] (server_taming.gd tags_for; share 1..99 a coloured number over it, 100 tame and coming to greet, -1 tame), sent when they change; animal_act(kind, id, text), client to server, ANIMAL_NAME names a tame animal of yours. Client and server must be updated together. 175 (6 Dec 2026, R-NPC-CAMP-LIFE): an NPC row's state carries 16 while it is hurt (server_npcs.gd HURT_BIT; npc_view.gd limps it and shows blood), and a camp human in GUARD (5) is standing off a raid. 174 174 (5 Dec 2026, Dave: each player their own password, R-JOIN-PLAYER-PASSWORDS): a server with players (server_settings.gd "players") sends "named": true in its join challenge with the players salt, and the proof carries "name"; the key is SHA256(salt + name + "\n" + password) (src/shared/server_auth.gd). A character key belongs to the first player name it joins under. Client and server must be updated together.
 # 173 (5 Dec 2026, tester idea QA #36: hand-placed map marks): map_pin_act(kind, id, x, z, text) from the Map page (PIN_ADD, PIN_RENAME, PIN_REMOVE; server_map.gd pin_act checks each) and map_pins(rows), this character's marks [[id, x, z, name], ...], sent when they change. Marks are on the map only: no HUD pointer (Dave 5 Dec 2026, R-MAP-NO-GPS). Client and server must be updated together.
 # 172 (2 Dec 2026, Dave: public, clan and 50 m chat, and clans with members and elders; R-SOCIAL-CHAT, R-SOCIAL-CLANS, src/stream/server_clans.gd): chat_say(channel, text) and chat(channel, from, text), channel 0 Public, 1 Clan, 2 Near (data/chat.json near_m), from "" for the clan's own notices; clan_act(kind, who, text) and clan_page(page) for the Journal's Clan page (server_clans.gd ASK..VOTE_NO; characters are named by a tag, never their key). Client and server must be updated together.
 # 171 (26 Nov 2026, the lane servers' "above the MTU" warnings): animals(rows, server_ms, part, parts): a batch over one packet is sent in parts that each fit (src/shared/row_parts.gd), so a lost fragment no longer loses the whole batch; the client takes a body away only once every part of its batch came. Client and server must be updated together.
@@ -148,6 +148,7 @@ signal craft_stock_received(numbers: PackedInt32Array, counts: PackedInt32Array)
 signal cart_pull_received(id: int, pace_dms: int)
 signal raft_captain_received(id: int)
 signal sharpening_received(how: int, slot: int)
+signal piece_look_received(id: int, text: String)
 signal items_moved_received(ids: PackedInt32Array, positions: PackedVector3Array, yaws: PackedFloat32Array)
 signal logs_moved_received(ids: PackedInt32Array, positions: PackedVector3Array, poses: PackedVector3Array)
 signal step_to_received(position: Vector3, yaw: float)
@@ -177,9 +178,12 @@ signal blood_received(points: PackedVector3Array)
 signal burrows_received(points: PackedVector3Array)
 signal trap_marks_received(rows: Array)
 signal map_pins_received(rows: Array)
+signal map_pages_received(rows: Array)
+signal map_page_block_received(map_id: String, block_x: int, block_z: int, bytes: PackedByteArray, marks: Array, paths: PackedInt32Array)
 signal map_pin_acted(peer_id: int, kind: int, id: int, x: float, z: float, text: String)
 signal animal_tags_received(rows: Array)
 signal animal_acted(peer_id: int, kind: int, id: int, text: String)
+signal store_named(peer_id: int, id: int, text: String)
 signal map_trails_received(block_x: int, block_z: int, routes: PackedByteArray)
 signal nests_received(points: PackedVector3Array, kinds: PackedByteArray)
 signal ice_holes_received(points: PackedVector3Array, untils: PackedFloat32Array)
@@ -268,6 +272,7 @@ const ACT_SWEEP := 94   # a = the held pack slot (a sword), b and count as ACT_S
 const ACT_RAFT := 95   # b = 0 take the tiller of raft a, 1 let go, 2 sail up a step, 3 sail down a step, 4 steer (a = -1, 0, 1), 5 drop or lift the anchor; answered with raft_captain (0 and 1) (LOG_RAFT.md, protocol 184)
 const ACT_INSPECT := 96   # the player turned Inspect mode on (the ? key): the server counts it for the first goal, inspect (R-GOALS-ORDER, Dave 14 Dec 2026); no protocol change: an older server ignores it
 const ACT_CHEST_MOVE := 97   # a = from store slot, b = container world id, count = to store slot: moves (merges or swaps) a stack inside an open container (QA #171); no protocol change: an older server ignores it
+const ACT_PIECE_LOOK := 98   # a = the piece world id the hammer in Repair mode aims at; answered with piece_look (protocol 189)
 const ACT_ADMIN_MINE := 90   # admin only, the look rig (--shot-mine): at = a Mine shaft section's back-floor point, count = its yaw in degrees, b = 1 dug out and timbered at once, 0 an open guide (server_mines.admin_lay; no protocol change)
 const ACT_DODGE := 89   # at = the flat way of the step (R-COMBAT-DODGE): the client has started a dodge; the server holds the body at the dodge's effort (exertion.json dodge) and keeps its cool-down; no protocol change: an older server ignores it
 const ACT_SEEN := 86   # b = the server ms this screen showed the animals at, count = the same for a committed charge (the row clock, as ACT_STRIKE's b and count), sent just before ACT_SHOOT or ACT_THROW: the arrow or spear is judged against the animals where this player saw them, at most rewind_max_ms back (protocol 157)
@@ -285,7 +290,7 @@ const ACT_DOUSE := 60          # a = hotbar slot of a burning torch in hand, b =
 const ACT_RELIGHT := 61        # a = world id of a burning fire in reach: the first torch that went out (or dark lantern) in the pack is lit again from it
 const ACT_TORCH_BURN := 63     # a = hotbar slot of a burning torch in hand, sent about once a second while it burns: the torch wears down (items.json burn_s) and scares animals (Dave 6 Nov 2026; no protocol change)
 const ACT_PLACE_TORCH := 62    # a = hotbar slot of a torch in hand, b = 0 the ground, 1 a wall, count = yaw in degrees, at = the aimed point: stuck in the ground or on the wall (Dave 4 Nov 2026)
-const ACT_PLACE_BLUEPRINT := 48   # a = blueprint number (data/items/blueprints.json), b = lift steps, count = yaw degrees, at = the spot: placed from the hammer, the materials taken from the pack (no kit item); for a Mine shaft (structures.json "mine", 4 Dec 2026) b = its tilt in whole signed degrees (0 level) and count its section yaw (server_mines.gd)
+const ACT_PLACE_BLUEPRINT := 48   # a = blueprint number (data/items/blueprints.json), b = lift steps (plus FREE_PLACE_FLAG with snap off, PLAN_PLACE_FLAG for a saved plan piece: 40 m reach, R-BUILD-SAVED-PLANS), count = yaw degrees, at = the spot: placed from the hammer, the materials taken from the pack (no kit item); for a Mine shaft (structures.json "mine", 4 Dec 2026) b = its tilt in whole signed degrees (0 level) and count its section yaw (server_mines.gd)
 const ACT_NET := 47          # a = pack slot of the shore net, b = 0 start (left button down), 1 cancel (let go), at = the water point in front: hold about 20 s at the water's edge, then 1 to 3 small fish (fishing.json "net"; no protocol change)
 const ACT_ADMIN_ENERGY := 56   # admin only, tests: count = the energy (0 to 100) this character is set to (no protocol change)
 const ACT_HIT_SHRUB := 57     # a = flora id, b = chunk x, count = chunk z, at.x = the held pack slot + 1 (from 117): a pickaxe in hand digs it up whole, an axe chops it into leaves and sticks; Dave 2 Nov 2026
@@ -303,7 +308,7 @@ const ACT_LAND_TYPES := 46   # at = the point (admin only): the server classifie
 const ACT_THROW := 5      # a = slot, at = aim direction (the server starts the throw from the player)
 const ACT_CHEST_KEEP_OUT := 64   # a = container world id, b = 1 keep it out of crafting and blueprint sites, 0 let them use it (the owner only, within chest reach; protocol 98)
 const ACT_CRAFT_STOCK := 65      # ask for craft_stock: what a craft may use besides the pack (sent when the crafting window opens and when the pack changes while it is open; protocol 98). a = 1 the hammer list's poll, a = 2 the open window's poll (once a second)
-const ACT_BULK := 66             # a = 0 Take all, 1 Store all (the open container), 2 Stack to nearby (own chests within 12 m holding the item), 3 Sort (the pack and an open chest; b = the sort key: 1 name, 2/3 weight, 4/5 value, 0 name); favourites and pack slots 1 to 10 never move; answered with bulk_done (protocol 99)
+const ACT_BULK := 66             # a = 0 Take all, 1 Store all (the open container), 2 Stack to nearby (own chests within 12 m holding the item), 3 Sort (the pack and an open chest; b = the sort key: 1 name, 2/3 weight, 4/5 value, 0 name), 4 Drop all (the open container's stacks onto the ground at `at`, protocol 190); favourites and pack slots 1 to 10 never move; answered with bulk_done (protocol 99)
 const ACT_FAVOURITE := 67        # a = pack slot, b = 1 favourite, 0 not: bulk buttons and Sort leave a favourite where it is; answered with favourites (protocol 99)
 const ACT_SPYGLASS := 69         # a = 1 looking through the admin spyglass, 0 not; b = the watched animal id (0 none). Admin only: the server sends animals out to the spyglass radius and animal_info for the watched one; a non-admin gets animal_info(-1, {}). a = 2 (10 Nov 2026): looking through the spyglass item in pack slot `count` (no admin; the tier's radius, data/items/spyglass.json; refused without one)
 const ACT_WHEEL_ASK := 70        # at = the sawmill ghost's spot, a = its turn in degrees, b = the kit's item number: what would its water wheel give there? Answered with wheel_share (protocol 105); a water piece's ghost (a structure with a water block) asks the same and gets percent -1 with placing's refusal words, or "" (23 Nov 2026, no protocol change: an older server does not answer, and the ghost keeps its colour)
@@ -836,6 +841,10 @@ func trap_marks(rows: Array) -> void:
 const PIN_ADD := 0      # a new mark at x, z named text
 const PIN_RENAME := 1   # mark id gets the name text
 const PIN_REMOVE := 2   # mark id goes
+const MAP_DRAW := 3     # protocol 191: your whole map is drawn on one Bark from the pack, giving a Bark map (server_map.gd draw)
+const MAP_READ := 4     # id = the pack slot of a Bark map: its map becomes a page of your Map (server_map.gd read)
+const MAP_MERGE := 5    # id = a page number (1 = the first page after your own): that page joins your own map and leaves the book
+const MAP_DROP := 6     # id = a page number: that page leaves the book (the Bark map is kept)
 
 @rpc("any_peer", "call_remote", "reliable")
 func map_pin_act(kind: int, id: int, x: float, z: float, text: String) -> void:
@@ -864,10 +873,30 @@ func animal_act(kind: int, id: int, text: String) -> void:
 		animal_acted.emit(multiplayer.get_remote_sender_id(), kind, id, text)
 
 
+# QA #146 (protocol 192): the owner names container `id` (empty text clears the name).
+@rpc("any_peer", "call_remote", "reliable")
+func store_name(id: int, text: String) -> void:
+	if multiplayer.is_server():
+		store_named.emit(multiplayer.get_remote_sender_id(), id, text)
+
+
 # This character's own map marks (protocol 173): [[id, x, z, name], ...], sent when they change.
 @rpc("authority", "call_remote", "reliable")
 func map_pins(rows: Array) -> void:
 	map_pins_received.emit(rows)
+
+
+# The Map's other pages (protocol 191, R-MAP-BARK-SHARE): the Bark maps this character has read, in page order, [[map id, who drew it,
+# their marks [[id, x, z, name], ...]], ...]; sent when they change. A page's blocks come by map_page_block.
+@rpc("authority", "call_remote", "reliable")
+func map_pages(rows: Array) -> void:
+	map_pages_received.emit(rows)
+
+
+# One block of a page (protocol 191), as map_blocks carries one of your own map.
+@rpc("authority", "call_remote", "reliable")
+func map_page_block(map_id: String, block_x: int, block_z: int, bytes: PackedByteArray, marks: Array, paths: PackedInt32Array) -> void:
+	map_page_block_received.emit(map_id, block_x, block_z, bytes, marks, paths)
 
 
 # The Map's game trails (protocol 152, server_map.gd note_trails): one 256 m trail block's routes (trail_codec.gd decode_routes) this
@@ -1060,6 +1089,13 @@ func raft_captain(id: int) -> void:
 @rpc("authority", "call_remote", "reliable")
 func sharpening(how: int, slot: int) -> void:
 	sharpening_received.emit(how, slot)
+
+
+# The condition of the piece a hammer in Repair mode aims at (protocol 189), the answer to ACT_PIECE_LOOK: "Rustic wall: 73 percent, 1168 of
+# 1600 hit points", or empty text when the piece does not wear. Shown on the hammer's caption line.
+@rpc("authority", "call_remote", "reliable")
+func piece_look(id: int, text: String) -> void:
+	piece_look_received.emit(id, text)
 
 
 # Placed things that moved (protocol 111): a pulled cart and the crates riding on it, to the players who see them, each time the cart moves

@@ -99,6 +99,19 @@ func chest_at(x: float, z: float) -> int:
 	return 0
 
 
+# How many of `number` lie loose within 2 m of `at`.
+func loose_near(number: int, at: Vector3) -> int:
+	var total: int = 0
+
+	for id in items._items:
+		var it: Dictionary = items._items[id]
+
+		if int(it.get("number", 0)) == number and not it.has("struct") and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= 2.0:
+			total += int(it["count"])
+
+	return total
+
+
 func ground_count(id: int) -> int:
 	return int(items._items.get(id, {}).get("count", 0))
 
@@ -191,6 +204,16 @@ func _init() -> void:
 	press(1, crate, clay)
 	check(box(crate).count_of(clay) == 15 and not items._items.has(locked_pile), "its owner loads it")
 
+	# Drop all (protocol 190, Dave 15 and 17 Dec 2026): a stranger's press on the locked crate does nothing; its owner's press puts every stack on
+	# the ground at the spot behind them, nothing lost and nothing doubled.
+	box(crate).add(stone, 3)
+	items.action(2, Net.ACT_CHEST_OPEN, crate, 0, 0, Vector3.ZERO)
+	items.action(2, Net.ACT_BULK, ItemsScript.BULK_DROP_ALL, 0, 0, Vector3(0.0, 10.0, -0.5))
+	check(box(crate).count_of(clay) == 15 and box(crate).count_of(stone) == 3 and loose_near(clay, Vector3(0.0, 10.0, -0.5)) == 0, "Drop all: a stranger cannot empty a locked crate")
+	items.action(1, Net.ACT_CHEST_OPEN, crate, 0, 0, Vector3.ZERO)
+	items.action(1, Net.ACT_BULK, ItemsScript.BULK_DROP_ALL, 0, 0, Vector3(0.0, 10.0, -1.5))
+	check(box(crate).count_of(clay) == 0 and box(crate).count_of(stone) == 0 and loose_near(clay, Vector3(0.0, 10.0, -1.5)) == 15 and loose_near(stone, Vector3(0.0, 10.0, -1.5)) == 3, "Drop all: the owner's crate is empty and all 15 clay and 3 stone lie behind the player")
+
 	# A fire (Dave 10 Dec 2026): one press loads wood it burns from the ground; stone it does not burn stays put.
 	reset()
 	items.report_position(1, Vector3(0.0, 10.0, 0.0))
@@ -204,6 +227,10 @@ func _init() -> void:
 	check(fire_box != null and fire_box.count_of(items.table.number_of("stick")) == had + 12 and not items._items.has(sticks) and float(items._items[fire]["fire"]["burn_left"]) > burn_had, "a fire loads the sticks lying near it and burns them")
 	press(1, fire, stone)
 	check(ground_count(rocks) == 6, "a fire does not load what it does not burn")
+	var in_fire: int = fire_box.count_of(items.table.number_of("stick")) if fire_box != null else -1
+	items.action(1, Net.ACT_CHEST_OPEN, fire, 0, 0, Vector3.ZERO)
+	items.action(1, Net.ACT_BULK, ItemsScript.BULK_DROP_ALL, 0, 0, Vector3(-1.5, 10.0, 0.0))
+	check(fire_box != null and fire_box.count_of(items.table.number_of("stick")) == in_fire, "Drop all leaves a fire's wood in the fire")
 
 	print("autoload: %s" % ("all passed" if failures == 0 else "%d FAILED" % failures))
 	quit(1 if failures > 0 else 0)

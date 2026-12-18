@@ -1,7 +1,7 @@
 # Dynasty — agent entry point
 Fetch current `origin/dev` and read this file there before starting a scoped task branch. PRs target `dev`; `main` promotion follows the approved release gate.
 
-**Every agent reads** `docs/PONYTAIL_RULES.md` (engineering method, good enough, token use), plus the `docs/RULINGS.md` lines for its topic (`grep` its section or keys). RULINGS lines are Dave's rulings and beat older text anywhere; a new ruling is recorded by the procedure at the top of that file.
+**Every agent reads** `docs/PONYTAIL_RULES.md` (engineering method, good enough, token use), plus the `docs/RULINGS.md` lines for its topic (`grep` its section or keys). Before the first push of a task, read `docs/ai-team/LESSONS.md` (known mistakes; the checked ones block the push and the PR). RULINGS lines are Dave's rulings and beat older text anywhere; a new ruling is recorded by the procedure at the top of that file.
 
 **Open the other rulebooks only for the part the task needs:**
 - Coordinator: `docs/ai-team/CONSTITUTION.md` (approvals, provenance, rulings) and `docs/ai-team/WORKFLOW.md`.
