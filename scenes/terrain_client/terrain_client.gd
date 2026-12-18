@@ -1420,9 +1420,28 @@ func _server_label() -> String:
 	return ServerListScript.shown_name(rows[index]) if index >= 0 else "%s:%d" % [_host, _port]
 
 
-# Back to the server pick page: the game starts again on that page (the cleanest way out of a half-made join; nothing is saved here).
+# Back to the server pick page (nothing is saved here). The testers' game changes scene, as the death screen does: the exported Windows game
+# kills its own process at a quit (_end_now), so a restart on exit never ran and Cancel closed the game (QA #183, build 13758).
+# Other builds start the game again on that page (the cleanest way out of a half-made join).
 func _back_to_servers() -> void:
 	_telemetry.event("JOIN: back to the server pick page")
+
+	if JoinAddress.client_only():
+		if link != null:
+			link.close()
+		if multiplayer.multiplayer_peer != null:
+			multiplayer.multiplayer_peer.close()   # the server sees a disconnect now
+		multiplayer.multiplayer_peer = null
+		if Engine.has_meta("server_picked"):
+			Engine.remove_meta("server_picked")
+		if Engine.has_meta("continue_join"):
+			Engine.remove_meta("continue_join")
+		Engine.set_meta("title_done", true)
+		get_tree().paused = false
+		AudioServer.set_bus_mute(0, false)   # the lost-connection notice mutes it
+		get_tree().change_scene_to_file("res://scenes/launcher.tscn")
+		return
+
 	var user_args: Array = []
 
 	for argument in OS.get_cmdline_user_args():
