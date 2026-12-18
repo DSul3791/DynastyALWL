@@ -1,6 +1,91 @@
 {
  "builds": [
   {
+   "build": 13758,
+   "date": "2026-12-18",
+   "new_features": [
+    "Wild bees: find hives in the wild. Make a Bee smoker and a Wooden beehive, and catch swarms.",
+    "Building plans: save a plan and place it as blue blueprints. The ghost snaps pieces onto them.",
+    "Bark maps: draw a square of your map on Bark, read it into the map book, and merge it.",
+    "Drop all: every container with an Autoload button can drop all.",
+    "Hammer Repair mode shows the condition of the piece you aim at.",
+    "Waterskin: the icon shows the water level, and filling gives a sound and a message.",
+    "Chopping block: the ghost shows where the firewood lands.",
+    "Animals change with winter: bears sleep in dens and geese leave.",
+    "Raft and canoe ride the sea swell.",
+    "Inner voice names the missing item when a craft or build fails."
+   ],
+   "fixes": [
+    {
+     "by": "*Dev",
+     "what": "You fell through log piles.",
+     "how": "Log piles are solid: stand, walk and jump on them."
+    },
+    {
+     "by": "*Dev",
+     "what": "Stair tops did not find the ceiling edge, and walls blocked stairs.",
+     "how": "Stair tops go to the nearest open ceiling edge; walls never block stairs."
+    },
+    {
+     "by": "*Dev",
+     "what": "A fireplace chimney did not clear a 1-storey roof.",
+     "how": "The chimney clears a 1-storey 45 degree roof."
+    },
+    {
+     "by": "*Dev",
+     "what": "Coop birds walked under the foundation.",
+     "how": "They walk on the foundation top."
+    },
+    {
+     "by": "*Dev",
+     "what": "Red text was hard to read.",
+     "how": "Red text is easy to read."
+    }
+   ],
+   "ideas": [
+    {
+     "by": "TINY",
+     "what": "Smoke fills a closed room.",
+     "how": "A fire in a closed room fills it with smoke. Open a door or window to let it out."
+    },
+    {
+     "by": "TINY",
+     "what": "Name storage containers.",
+     "how": "Give each container its own name."
+    },
+    {
+     "by": "TINY",
+     "what": "Crafted items keep their maker's name.",
+     "how": "Crafted tools, weapons and armour show who made them."
+    },
+    {
+     "by": "TINY",
+     "what": "Window shutters that open and close.",
+     "how": "Windows have shutters."
+    },
+    {
+     "by": "TINY",
+     "what": "Buildings hold heat.",
+     "how": "A closed building cuts heat and cold; a fire inside keeps you comfortable."
+    },
+    {
+     "by": "TINY",
+     "what": "Favourite items.",
+     "how": "The game asks again before you sell or drop a favourite."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "See where the shovel digs.",
+     "how": "A blue ring shows where the shovel digs."
+    },
+    {
+     "by": "DungeonMaster",
+     "what": "Looser clothing.",
+     "how": "The fibre tunic and pants are cut looser."
+    }
+   ]
+  },
+  {
    "build": 13653,
    "date": "2026-12-17",
    "new_features": [],
