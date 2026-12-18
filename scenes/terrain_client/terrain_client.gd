@@ -689,6 +689,7 @@ func _ready() -> void:
 			shot_runner.name = "ShotRunner"
 			add_child(shot_runner)
 			shot_runner.setup(self, OS.get_cmdline_user_args())
+			HeldItemScript.aim_marks_free = true   # QA #159: the shovel's dig ring shows in pictures (no captured mouse in a picture run)
 			shot_lock = true   # a picture run: the mouse must not turn the player between the pose and the shot (tech/CAMERA_TURN_RECIPE.md)
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			break

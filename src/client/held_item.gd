@@ -1969,6 +1969,7 @@ func _process_body(delta: float) -> void:
 	_pipe_mode()
 	_hoe_repeat(delta)
 	_shovel_repeat(delta)
+	_dig_ring()
 	_rake_repeat(delta)
 
 	if _sound != null:
@@ -3098,6 +3099,46 @@ func _shovel_pieces() -> int:
 
 	var size: String = str(_inv.table.entry(held_id()).get("shovel_size", "small"))
 	return int((_shovel_sizes.get(size, {"pieces": 1}) as Dictionary).get("pieces", 1))
+
+
+# QA #159 (DungeonMaster): a blue ring on the ground shows where the shovel will dig or raise and how wide (the server's
+# DIG_RADIUS_M and FILL_RADIUS_M, 0.9 m, times the cube root of the shovel's pieces). Client only; drawn over everything.
+const DIG_RING_M := 0.9
+static var aim_marks_free: bool = false   # a picture run (terrain_client shot_lock): the ring shows without a captured mouse
+var _ring: MeshInstance3D = null
+
+
+func _dig_ring() -> void:
+	var on: bool = _inv != null and _camera != null and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or aim_marks_free) and held_number() != 0 and _tool_class() == "shovel" and not _body_out()
+	var hit: Dictionary = {}
+
+	if on:
+		var from: Vector3 = _camera.global_position
+		hit = _camera.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from - _camera.global_transform.basis.z * REACH_M))
+		on = not hit.is_empty() and not hit["collider"].has_meta("species_ids")
+
+	if not on:
+		if _ring != null:
+			_ring.visible = false
+
+		return
+
+	var r: float = DIG_RING_M * pow(float(_shovel_pieces()), 1.0 / 3.0)
+
+	if _ring == null:
+		_ring = MeshInstance3D.new()
+		_ring.mesh = TorusMesh.new()
+		_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_ring.material_override = _survey_material(Color(0.25, 0.55, 1.0))
+		_root.add_child(_ring)
+
+	var torus: TorusMesh = _ring.mesh
+
+	if absf(torus.outer_radius - (r + 0.03)) > 0.001:   # set only on a change of shovel: a new size rebuilds the mesh
+		torus.inner_radius = r - 0.03
+		torus.outer_radius = r + 0.03
+	_ring.global_position = hit["position"] + Vector3(0.0, 0.03, 0.0)
+	_ring.visible = true
 
 
 func _shovel_stroke() -> void:

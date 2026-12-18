@@ -17,6 +17,7 @@ func check(ok: bool, what: String) -> void:
 
 func _init() -> void:
 	check(int(round(HeldItem.DIG_STROKE_S * 1000.0)) == ServerItems.DIG_COOLDOWN_MS, "the hold's stroke is the server's dig pace (%d ms)" % ServerItems.DIG_COOLDOWN_MS)
+	check(is_equal_approx(HeldItem.DIG_RING_M, ServerItems.DIG_RADIUS_M) and is_equal_approx(HeldItem.DIG_RING_M, ServerItems.FILL_RADIUS_M), "the dig ring is the server's dig and fill radius (QA #159)")
 	var sizes: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/items/digging.json")) as Dictionary).get("shovel_sizes", {})
 	check(sizes.size() >= 3, "digging.json has the shovel sizes")
 
