@@ -3018,6 +3018,14 @@ static func _world_item_row(it: Dictionary, id, kinds: Dictionary, tilt_y: Dicti
 
 			saved_row.append(JSON.stringify(it["struct"]["paid_cost"]))   # column 25: what the piece was paid in (paid_cost; newWallPlan.md section 6)
 
+		if it["struct"].has("label"):
+			var named_row: Array = items[items.size() - 1]
+
+			while named_row.size() < 26:
+				named_row.append("")   # columns 24 and 25 (state, paid cost) empty when the piece has none
+
+			named_row.append(str(it["struct"]["label"]))   # column 26: a container's name (QA #146)
+
 		return
 
 	var at: Vector3 = it["pos"]
@@ -4785,6 +4793,9 @@ func _struct_extra(it: Dictionary) -> Dictionary:
 
 	if it["struct"].has("rope_m"):
 		extra["rope"] = float(it["struct"]["rope_m"])   # a trap on a rope: how far up its float rides (R-FISH-TRAP-ROPE)
+
+	if it["struct"].has("label"):
+		extra["label"] = str(it["struct"]["label"])   # a container's name (QA #146)
 
 	return extra
 
@@ -10603,6 +10614,9 @@ func _sync_record(id: int, it: Dictionary) -> Array:
 		signature += 211 * int(round(float(it["struct"].get("len", 0.0)) * 20.0)) + 409 * int(floor(_barrel_water_l(id) / 5.0))   # a pipe run split shorter, a barrel's water by 5 L
 		signature += (89 if _whole_catch(it) else 0) + 97 * _trap_catch(it) + (101 + 3 * (absi(hash(str(it["struct"]["live"]))) % 997) if it["struct"].has("live") else 0) + (127 if it["struct"].has("bait") else 0)   # a catch cut with the knife, or a trap that caught or was emptied (a live chicken too, or a pit's small game changing kind, or a stick trap baited or its bait eaten), is sent again
 
+	if it.has("struct") and it["struct"].has("label"):
+		signature += 53 * (1 + absi(hash(str(it["struct"]["label"]))) % 997)   # a container named or renamed is sent again (QA #146)
+
 	if _rafts.is_raft(it):
 		signature += _rafts.sync_part(it)   # a raft's sail step or anchor changed while it stands still is sent again (the sail furls on X)
 
@@ -11036,6 +11050,9 @@ func _load_world_items() -> void:
 
 			if row.size() > 16 and int(row[16]) == 1:
 				entry["struct"]["keep_out"] = true   # the owner keeps it out of crafting and blueprint sites
+
+			if row.size() > 26 and typeof(row[26]) == TYPE_STRING and str(row[26]) != "" and entry["struct"].has("uid"):
+				entry["struct"]["label"] = clean_store_name(str(row[26]))   # a container's name (QA #146)
 
 			if row.size() > 17 and typeof(row[17]) == TYPE_STRING and str(row[17]) != "" and entry["struct"].has("uid"):
 				var saved_lock: Dictionary = _clean_lock(JSON.parse_string(str(row[17])))   # world_items version 2: the code lock (s3.13)
@@ -32876,6 +32893,39 @@ func _send_chest_info(peer: int, id: int) -> void:
 	var storage: bool = not it.is_empty() and _is_storage(it)
 	var mine: bool = storage and _same_side(str(it["struct"].get("owner", "")), str(_peer_key.get(peer, "")))
 	send_chest_info.call(peer, id, storage and bool(it["struct"].get("keep_out", false)), mine)
+
+
+# QA #146 (protocol 192): the owner names a container within reach; empty text clears it. The name shows on the container window and its E prompt.
+const STORE_NAME_MAX := 24
+
+
+static func clean_store_name(text: String) -> String:
+	var clean: String = ""
+
+	for ch in text.left(STORE_NAME_MAX * 4):
+		clean += ch if ch.unicode_at(0) >= 32 and ch.unicode_at(0) != 127 else " "
+
+	return clean.strip_edges().left(STORE_NAME_MAX)
+
+
+func name_store(peer: int, id: int, text: String) -> void:
+	var it: Dictionary = _items.get(id, {})
+
+	if it.is_empty() or not _is_storage(it) or not _peer_pos.has(peer) or _peer_pos[peer].distance_to(it["pos"]) > CHEST_REACH_M:
+		return
+
+	if not _same_side(str(it["struct"].get("owner", "")), str(_peer_key.get(peer, ""))):
+		_say(peer, "Only the owner can name this.")
+		return
+
+	var clean: String = clean_store_name(text)
+
+	if clean == "":
+		it["struct"].erase("label")
+	else:
+		it["struct"]["label"] = clean
+
+	_dirty = true
 
 
 # ACT_CHEST_KEEP_OUT: the owner ticks (b = 1) or clears (b = 0) "keep out" on one of their containers within reach; crafting and blueprint

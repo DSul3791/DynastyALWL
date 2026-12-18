@@ -179,6 +179,12 @@ func _init() -> void:
 	check(str(items._items[old_chest]["struct"].get("owner", "")) == str(items._peer_key[1]), "the first player to open it owns it")
 	items.action(1, Net.ACT_CHEST_CLOSE, 0, 0, 0, Vector3.ZERO)
 	items.action(1, Net.ACT_CHEST_KEEP_OUT, old_chest, 1, 0, Vector3.ZERO)
+	items.report_position(2, Vector3(2.0, 10.0, 1.0))   # beside the chest: only ownership stops them
+	items.name_store(2, old_chest, "Not yours")
+	items.report_position(2, Vector3(0.0, 10.0, 40.0))
+	check(not items._items[old_chest]["struct"].has("label"), "a stranger cannot name your chest (QA #146)")
+	items.name_store(1, old_chest, "  Tools\nand nails  ")
+	check(str(items._items[old_chest]["struct"].get("label", "")) == "Tools and nails" and str(items._struct_extra(items._items[old_chest]).get("label", "")) == "Tools and nails", "the owner names the chest; the row tells the clients (QA #146)")
 	var where: Vector3 = items._items[old_chest]["pos"]
 	items.save()
 	var again = ItemsScript.new()
@@ -193,6 +199,7 @@ func _init() -> void:
 			found = it["struct"]
 
 	check(str(found.get("owner", "")) == str(items._peer_key[1]) and bool(found.get("keep_out", false)), "the owner and the keep-out tick are saved with the chest")
+	check(str(found.get("label", "")) == "Tools and nails", "the chest's name is saved with it (QA #146)")
 
 	# 8. Blueprint sites use the same containers: own, within 12 m, not kept out.
 	reset()
