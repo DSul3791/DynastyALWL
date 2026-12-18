@@ -4,6 +4,7 @@ extends RefCounted
 # reads this file's keys, so every structures.json look must be here or in the dispatcher's own match.
 
 const PieceLookScript := preload("res://src/client/piece_look.gd")
+const ModelFilesScript := preload("res://src/client/model_files.gd")
 
 const LOOKS := {
 	"wall": {"builder": "wall", "args": [], "tall": ["wood", 2.0]},
@@ -75,6 +76,14 @@ const LOOKS := {
 	"antler_mount": {"builder": "antler_mount", "args": []},
 	"window_shutters": {"builder": "window_shutters", "args": [false]},
 	"window_shutters_open": {"builder": "window_shutters", "args": [true]},
+	# Dave 18 Dec 2026: in a Window 2x4's opening. The code-built window keeps its 2.4 m look under a band ("tall"): the hole 0.9 to 1.7 m up. Drawn from its
+	# model (model_files.json, 5/3 tall), the hole is 1.5 to 2.83 m up: "model_args" [placed row, args] when that row's file is here (PR #2662, Lane A picture).
+	# shortcut: one height for all seven tiers' models (the log window's hole is about 0.15 m taller), revisit if a tier's glass shows a gap.
+	"metal_window_2x4": {"builder": "metal_window", "args": [0.9, 1.7], "model_args": ["window_section", [1.5, 2.833]]},
+	"metal_window_2x2": {"builder": "metal_window", "args": [0.75, 1.417]},  # in a Window 2x2's opening (drawn 2.0 / 2.4 tall)
+	"glass_ceiling": {"builder": "glass_ceiling", "args": []},
+	"glass_roof": {"builder": "glass_panel", "args": [45.0]},
+	"glass_roof_65": {"builder": "glass_panel", "args": [26.565]},
 	"log_foundation": {"builder": "log_foundation", "args": []},
 	"brick_foundation": {"builder": "brick_foundation", "args": []},
 	"log_doorway": {"builder": "log_frame", "args": ["single"], "tall": ["log", 2.0]},
@@ -480,6 +489,17 @@ static func has_look(look: String) -> bool:
 	return LOOKS.has(look)
 
 
+# A look's builder arguments: its "model_args" when the placed row they name is drawn from its model file here, else its "args".
+static func _args_of(entry: Dictionary) -> Array:
+	if entry.has("model_args"):
+		var row: Dictionary = (ModelFilesScript.data().get("placed", {}) as Dictionary).get(str(entry["model_args"][0]), {})
+
+		if not row.is_empty() and ModelFilesScript.scene(str(row.get("file", ""))) != null:
+			return entry["model_args"][1] as Array
+
+	return entry["args"] as Array
+
+
 # The model for a look name (a fresh node each time; PieceLook caches the meshes and materials). Unknown: a visible placeholder.
 static func build(look: String) -> Node3D:
 	if not LOOKS.has(look):
@@ -500,7 +520,7 @@ static func build(look: String) -> Node3D:
 		_builders = PieceLookScript.new()
 
 	var entry: Dictionary = LOOKS[look]
-	var model: Node3D = _builders.callv(str(entry["builder"]), entry["args"])
+	var model: Node3D = _builders.callv(str(entry["builder"]), _args_of(entry))
 
 	if entry.has("tall"):   # a wall, doorway or window grown to one storey (newWallPlan.md, D2): the 2.4 m look and a band over it, [tier, width]
 		return _builders.callv("tall", [model, str(entry["tall"][0]), float(entry["tall"][1])])

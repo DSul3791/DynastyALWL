@@ -2391,6 +2391,76 @@ static func window_shutters(open: bool = false) -> Node3D:
 	return root
 
 
+static var _glass: StandardMaterial3D
+
+
+# Window glass (Dave 18 Dec 2026): pale, see-through, a little shiny, seen from both sides.
+static func _glass_mat() -> StandardMaterial3D:
+	if _glass == null:
+		_glass = StandardMaterial3D.new()
+		_glass.albedo_color = Color(0.78, 0.88, 0.9, 0.25)
+		_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_glass.metallic = 0.2
+		_glass.roughness = 0.05
+		_glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	return _glass
+
+
+# A Metal window (Dave 18 Dec 2026) in a window wall's opening, 1 m wide from `low` to `high` m up, the wall at z = 0: four glass panes in an iron
+# frame with a cross of glazing bars. Solid: the opening is shut. 7 boxes, 84 triangles.
+static func metal_window(low: float, high: float) -> Node3D:
+	var root: Node3D = Node3D.new()
+	var iron: StandardMaterial3D = _iron_mat()
+	var span: float = high - low
+	var mid: float = (low + high) * 0.5
+	_box(root, Vector3(0.96, span - 0.04, 0.01), Vector3(0.0, mid, 0.0), _glass_mat())
+
+	for x in [-0.48, 0.0, 0.48]:
+		_box(root, Vector3(0.04, span, 0.05), Vector3(x, mid, 0.0), iron)
+
+	for y in [low + 0.02, mid, high - 0.02]:
+		_box(root, Vector3(1.0, 0.04, 0.05), Vector3(0.0, y, 0.0), iron)
+
+	_solid(root, Vector3(1.0, span, 0.05), Vector3(0.0, mid, 0.0))
+	return root
+
+
+# A Glass ceiling (Dave 18 Dec 2026), 2 by 2 m as a Ceiling: glass on an iron grid of three bars each way and a rim; solid as the Ceiling, so it is
+# walked on and holds the rain off. 9 boxes, 108 triangles.
+static func glass_ceiling() -> Node3D:
+	var root: Node3D = Node3D.new()
+	var iron: StandardMaterial3D = _iron_mat()
+	_box(root, Vector3(2.0, 0.02, 2.0), Vector3(0.0, 0.0, 0.0), _glass_mat())
+
+	for k in [-0.97, -0.33, 0.33, 0.97]:
+		_box(root, Vector3(0.06, 0.08, 2.0), Vector3(k, -0.02, 0.0), iron)
+		_box(root, Vector3(2.0, 0.08, 0.06), Vector3(0.0, -0.02, k), iron)
+
+	_solid(root, Vector3(2.0, 0.2, 2.0), Vector3(0.0, -0.04, 0.0))
+	return root
+
+
+# A Glass roof 45 or 65 (Dave 18 Dec 2026): the tier_panel shape (2 m wide over a 2 m run, rising toward -Z) in glass on iron bars. Three iron rafters
+# down the slope and four iron bars across it hold the glass. The same tilted slab collider as tier_panel.
+static func glass_panel(slope_deg: float = 45.0) -> Node3D:
+	var tilt: float = deg_to_rad(slope_deg)
+	var length: float = 2.0 / cos(tilt)         # down the slope, for a 2 m run
+	var turn: Vector3 = Vector3(tilt, 0.0, 0.0)
+	var iron: StandardMaterial3D = _iron_mat()
+	var root: Node3D = Node3D.new()
+	_box_rot(root, Vector3(2.0, 0.02, length), Vector3.ZERO, turn, _glass_mat())
+
+	for x in [-0.97, 0.0, 0.97]:
+		_box_rot(root, Vector3(0.06, 0.08, length), Vector3(x, 0.0, 0.0) + _roof_off(tilt, -0.03), turn, iron)   # a rafter down the slope
+
+	for f in [-0.48, -0.16, 0.16, 0.48]:
+		_box_rot(root, Vector3(2.0, 0.06, 0.05), _roof_along(tilt, length * f) + _roof_off(tilt, -0.02), turn, iron)   # a bar across the slope
+
+	_solid(root, Vector3(2.0, 0.16, length), Vector3.ZERO, turn)
+	return root
+
+
 # An antler mount on the wall (the wall at z = 0): a wooden shield plaque 0.4 by 0.34 m, a skull cap, and a pair of branched antlers sweeping up and out, four tines each.
 static func antler_mount() -> Node3D:
 	_tier_materials()

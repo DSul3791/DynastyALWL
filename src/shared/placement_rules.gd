@@ -46,6 +46,8 @@ const DOOR_ATTACH := "doorway"       # structures.json attach_to of a door (BUGL
 const DOORWAY_HEIGHT_M := 2.0        # a doorway's clear height: the cursor is "in" the opening from the frame's foot up to here
 const DOORWAY_ROW_REACH_M := 4.0     # frames are looked for only this near the cursor across the ground (half a 4 m double frame and the reach to its edge)
 const DOOR_TAKEN_M := 0.3            # a door this close to a frame's spot already hangs in it
+const WINDOW_ATTACH := "window"       # structures.json attach_to of a Metal window (Dave 18 Dec 2026): it sits in the opening of a window wall, whose row has "glazing" ("2x4" or "2x2")
+const GLAZING_NAMES := {"2x4": "a Metal window 2x4", "2x2": "a Metal window 2x2"}
 const OPENING_DOORS := {"single": "a door", "double": "a double door", "single_arched": "an arched door", "double_arched": "a double arched door"}   # Dave 13 Nov 2026: "single" is never said, it is implied
 
 
@@ -89,7 +91,7 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 		var top: Vector3 = table_spot(cfg, def, spot, rows)
 		return [spot if is_nan(top.y) else top, yaw_deg, not is_nan(top.y)]
 
-	if str(def.get("attach_to", "")) == DOOR_ATTACH:   # a door: into the nearest doorway frame, at its spot and turn (blocked() says why when it does not fit)
+	if in_frame(def):   # a door or a Metal window: into the nearest doorway or window frame, at its spot and turn (blocked() says why when it does not fit)
 		var fit: Dictionary = doorway_fit(cfg, def, spot, rows)
 		return [spot, yaw_deg, false] if is_nan((fit["spot"] as Vector3).y) else [fit["spot"], int(fit["yaw"]), true]
 
@@ -1781,10 +1783,13 @@ static func over_table(table_def: Dictionary, at: Vector3, yaw_deg: float, spot:
 # A door (structures.json attach_to "doorway", BUGLIST-002) hangs in a doorway frame: a row whose structure has an "opening" ("single", "double",
 # "single_arched", "double_arched") and is not itself a door. Door and frame must have the same opening; tier and material never matter. The nearest frame
 # the cursor is at (within ANCHOR_REACH_M of its footprint across the ground and of its DOORWAY_HEIGHT_M span upwards) takes it, at its spot and turn.
-# Returns {"spot" (NAN y when no frame is near), "yaw" degrees, "opening" of that frame, "why": "" or "nodoorway", "mismatch" (that frame is another
-# shape) or "taken" (a door, shut or open, hangs there already)}. rows: [{pos, state, yaw degrees}]. The ghost and the server (_place) share it.
+# A Metal window (attach_to "window", Dave 18 Dec 2026) goes the same way into a window wall: a row with "glazing" of its own size, over the wall's height.
+# Returns {"spot" (NAN y when no frame is near), "yaw" degrees, "opening" of that frame (its glazing for a window), "why": "" or "nodoorway" ("nowindow"),
+# "mismatch" (that frame is another shape) or "taken" (a door, shut or open, or a window is in it already)}. rows: [{pos, state, yaw degrees}]. The ghost and the server (_place) share it.
 static func doorway_fit(cfg: Dictionary, def: Dictionary, spot: Vector3, rows: Array) -> Dictionary:
-	var out: Dictionary = {"spot": Vector3(spot.x, NAN, spot.z), "yaw": 0, "opening": "", "why": "nodoorway"}
+	var attach: String = str(def.get("attach_to", DOOR_ATTACH))
+	var key: String = "glazing" if attach == WINDOW_ATTACH else "opening"
+	var out: Dictionary = {"spot": Vector3(spot.x, NAN, spot.z), "yaw": 0, "opening": "", "why": "nowindow" if key == "glazing" else "nodoorway"}
 	var best_d: float = ANCHOR_REACH_M
 
 	for row in rows:
@@ -1795,12 +1800,13 @@ static func doorway_fit(cfg: Dictionary, def: Dictionary, spot: Vector3, rows: A
 
 		var frame: Dictionary = structure_of_state(cfg, int(row["state"]))
 
-		if str(frame.get("opening", "")) == "" or str(frame.get("attach_to", "")) == DOOR_ATTACH:
+		if str(frame.get(key, "")) == "" or in_frame(frame):
 			continue
 
 		var local: Vector2 = Vector2(spot.x - at.x, spot.z - at.z).rotated(deg_to_rad(float(row.get("yaw", 0.0))))
 		var along: float = maxf(absf(local.x) - float(frame.get("footprint_x", 2.0)) * 0.5, 0.0)
-		var up: float = maxf(maxf(at.y - spot.y, spot.y - at.y - DOORWAY_HEIGHT_M), 0.0)
+		var span: float = float(frame.get("height_m", WALL_HEIGHT_M)) if key == "glazing" else DOORWAY_HEIGHT_M   # a window's opening is up the wall
+		var up: float = maxf(maxf(at.y - spot.y, spot.y - at.y - span), 0.0)
 		var d: float = Vector3(along, local.y, up).length()
 
 		if d >= best_d:
@@ -1809,21 +1815,39 @@ static func doorway_fit(cfg: Dictionary, def: Dictionary, spot: Vector3, rows: A
 		best_d = d
 		out["spot"] = at
 		out["yaw"] = posmod(int(round(float(row.get("yaw", 0.0)))), 360)
-		out["opening"] = str(frame["opening"])
+		out["opening"] = str(frame[key])
 
 	if str(out["opening"]) != "":
-		out["why"] = "mismatch" if str(out["opening"]) != str(def.get("opening", "")) else ("taken" if door_at(cfg, out["spot"], rows) else "")
+		out["why"] = "mismatch" if str(out["opening"]) != str(def.get(key, "")) else ("taken" if door_at(cfg, out["spot"], rows, attach) else "")
 
 	return out
 
 
 # Whether a door (any kind, shut or open, built or a blueprint) already hangs at a frame's spot; the server also refuses to take down a frame that holds one.
-static func door_at(cfg: Dictionary, at: Vector3, rows: Array) -> bool:
+# attach: WINDOW_ATTACH asks the same of a Metal window in a window frame.
+static func door_at(cfg: Dictionary, at: Vector3, rows: Array, attach: String = DOOR_ATTACH) -> bool:
 	for row in rows:
-		if (row["pos"] as Vector3).distance_to(at) < DOOR_TAKEN_M and str(structure_of_state(cfg, int(row["state"])).get("attach_to", "")) == DOOR_ATTACH:
+		if (row["pos"] as Vector3).distance_to(at) < DOOR_TAKEN_M and str(structure_of_state(cfg, int(row["state"])).get("attach_to", "")) == attach:
 			return true
 
 	return false
+
+
+# A piece that goes into a frame's opening: a door (into a doorway) or a Metal window (into a window wall).
+static func in_frame(def: Dictionary) -> bool:
+	return str(def.get("attach_to", "")) in [DOOR_ATTACH, WINDOW_ATTACH]
+
+
+# Whether a frame (a doorway or a window wall, built or a blueprint) holds a door or a Metal window: it may not come down or wear away before that is out.
+# Returns "door", "window" or "".
+static func frame_holds(cfg: Dictionary, def: Dictionary, at: Vector3, rows: Array) -> String:
+	if in_frame(def):
+		return ""
+
+	if str(def.get("opening", "")) != "" and door_at(cfg, at, rows):
+		return "door"
+
+	return "window" if str(def.get("glazing", "")) != "" and door_at(cfg, at, rows, WINDOW_ATTACH) else ""
 
 
 # The structure states a table-top piece of `kit_id` may sit on (its attach_kinds), for the ghost's rows.
@@ -2328,7 +2352,7 @@ static func blocked(cfg: Dictionary, kit_id: String, spot: Vector3, rows: Array,
 	if one_to_a_point(str(def.get("piece_kind", ""))) and _kind_at(cfg, spot, rows, str(def.get("piece_kind", "")), def):
 		return "close"   # one pillar to a point, one wall top to a wall (the server says the same)
 
-	if str(def.get("attach_to", "")) == DOOR_ATTACH:   # a door: the doorway under it decides (no gap, no cap: it stands inside the frame)
+	if in_frame(def):   # a door or a Metal window: the frame under it decides (no gap, no cap: it stands inside the frame)
 		return str(doorway_fit(cfg, def, spot, rows)["why"])
 
 	if str(def.get("attach_to", "")) == "fire":
@@ -2463,7 +2487,12 @@ static func reason_text(state: String, opening: String = "") -> String:   # open
 	match state:
 		"nodoorway":
 			return "a door goes in a doorway: aim at the empty opening of one"
+		"nowindow":
+			return "a metal window goes in a window: aim at the empty opening of one"
 		"mismatch":
+			if GLAZING_NAMES.has(opening):
+				return "this window takes %s" % str(GLAZING_NAMES[opening])
+
 			return "this doorway takes %s" % str(OPENING_DOORS.get(opening, opening))
 		"close":
 			return "too close to another fire or building"
@@ -2496,6 +2525,9 @@ static func reason_text(state: String, opening: String = "") -> String:   # open
 		"notable":
 			return "set it on a table"
 		"taken":
+			if GLAZING_NAMES.has(opening):
+				return "that window has glass in it already"
+
 			return "that doorway has a door already" if opening != "" else "that fire already has a pot"
 		"far":
 			return "too far away: step closer"

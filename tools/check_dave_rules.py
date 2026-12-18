@@ -39,6 +39,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-SEA-LOG-RAFT": ["test_rafts"],
     "R-SEA-OUTRIGGED-CANOE": ["test_canoe"],
     "R-BUILD-ROOF-65": ["test_roof_panels"],
+    "R-BUILD-GLASS-WINDOWS": ["test_metal_windows"],
     "R-BUILD-WALL-SIZES": ["test_roof_panels", "test_placement_rules", "test_build_holds", "test_blueprints", "test_paid_cost", "test_building_wear", "test_walls_4m_load", "test_building_plans"],
     "R-BUILD-ROOF-INSIDE-CORNER": ["test_roof_panels"],
     "R-BUILD-WALL-COSTS": ["test_blueprints"],
@@ -1995,6 +1996,19 @@ def room_smoke():
     check("R-BUILD-ROOM-SMOKE", "maxf(float(v[\"health\"]) - RoomSmoke.HARM_HP, 1.0)" in body and 'think(peer, "smoke")' in body, "smoke hurts down to 1 health, never past it, and the inner voice warns")
 
 
+def glass_windows():
+    """R-BUILD-GLASS-WINDOWS: glass panes fired from sand with air (bellows or windmill); one Metal window goes into a window wall's opening or lays a Glass ceiling."""
+    cfg = data("data/items/structures.json")
+    job = cfg["smelting"]["jobs"].get("glass", {})
+    makers = [k for k, r in cfg["structures"].items() if "glass" in r.get("smelt", {}).get("jobs", [])]
+    check("R-BUILD-GLASS-WINDOWS", job.get("bellows") is True and job.get("out", [""])[0] == "glass_pane" and job.get("in", [[""]])[0][0] == "sand" and sorted(makers) == ["improved_smelter", "large_forge"], f"glass panes are fired from sand with air, in the Improved and Advanced smelters ({makers})")
+    bps = data("data/items/blueprints.json")["blueprints"]
+    placed = {k: bps.get(k, {}).get("cost") for k in ("metal_window_2x4", "metal_window_2x2", "glass_ceiling", "glass_roof", "glass_roof_65")}
+    check("R-BUILD-GLASS-WINDOWS", all(c == [["metal_window", 1]] for c in placed.values()) and all(cfg["structures"][k].get("attach_to") == "window" for k in ("metal_window_2x4", "metal_window_2x2")) and cfg["structures"]["glass_ceiling"].get("piece_kind") == "floor" and all(cfg["structures"][k].get("piece_kind") == "roof_panel" for k in ("glass_roof", "glass_roof_65")), f"one Metal window sets a window's glass, a Glass ceiling or a Glass roof 45 or 65 ({placed})")
+    recipe = data("data/items/recipes.json")["recipes"].get("metal_window", {})
+    check("R-BUILD-GLASS-WINDOWS", sorted(n[0] for n in recipe.get("needs", [])) == ["glass_pane", "iron_window_frame"], "a Metal window is an Iron window frame and Glass panes")
+
+
 def fireplace_chimney():
     """R-BUILD-FIREPLACE-FIRE: no chimney build piece; the fireplace's own chimney clears a 1-storey 45 degree roof and its smoke leaves from the top."""
     rows = data("data/items/structures.json")["structures"]
@@ -2009,7 +2023,7 @@ def main():
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
              "R-FLORA-WITNESS-GLOW": witness_glow, "R-PLAYER-CRAWL": stealth, "R-HUNT-DEAD-NAME": dead_names, "R-HUNT-SIGN-SOUND": sign_sound, "R-CORE-PASS-OUT": pass_out,
              "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-TEAM-LESSONS": lessons_block, "R-ITEM-IRON-LOOK": iron_look,
-             "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-FLORA-SOFTWOOD-HILLS": softwood_hills, "R-BUILD-ROOF-COVER-DOWN": roof_cover_down, "R-BUILD-BLUEPRINT-ORDER": blueprint_order, "R-BUILD-STAIR-TOP": stair_top, "R-BUILD-SNAP-TOGGLE": snap_toggle, "R-BUILD-ROOM-SMOKE": room_smoke, "R-BUILD-FIREPLACE-FIRE": fireplace_chimney, "R-BUILD-SAVED-PLANS": saved_plans, "R-BUILD-TIER-MATERIALS": tier_materials, "R-FARM-PLANT-NO-LIMIT": plant_no_limit, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
+             "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-FLORA-SOFTWOOD-HILLS": softwood_hills, "R-BUILD-ROOF-COVER-DOWN": roof_cover_down, "R-BUILD-BLUEPRINT-ORDER": blueprint_order, "R-BUILD-STAIR-TOP": stair_top, "R-BUILD-SNAP-TOGGLE": snap_toggle, "R-BUILD-ROOM-SMOKE": room_smoke, "R-BUILD-GLASS-WINDOWS": glass_windows, "R-BUILD-FIREPLACE-FIRE": fireplace_chimney, "R-BUILD-SAVED-PLANS": saved_plans, "R-BUILD-TIER-MATERIALS": tier_materials, "R-FARM-PLANT-NO-LIMIT": plant_no_limit, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SKILLS-ATHLETICS": athletics_physical, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-IN-WATER": build_in_water, "R-BUILD-SAWMILL-BASE": sawmill_base, "R-BUILD-FOUNDATION-SLOPE": foundation_slope, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-DECONSTRUCT": deconstruct, "R-UI-SCALE": ui_scale, "R-UI-NO-ADMIN-KEYS": no_admin_keys, "R-BUILD-KNIFE-SMALL": knife_small, "R-BUILD-BARREL-HAMMER": barrel_hammer, "R-UI-SCREENSHOTS": screenshots, "R-ITEM-PICKUP-100": pickup_100, "R-CREATURE-DRAGON-TALK": dragon_talk, "R-COMFORT-REST": comfort_rest, "R-NPC-CAMP-WAGONS": camp_wagons, "R-FISH-RIVER-NET": river_net, "R-FISH-TRAP-ROPE": trap_rope, "R-FISH-TRAP-SHELLFISH": trap_shellfish, "R-BUILD-WALL-SIZES": wall_sizes, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-FARM-BLUEBERRY": blueberry_bush, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,

@@ -1902,6 +1902,21 @@
    "color": "#5a9a5a",
    "size": 1.0
   },
+  "glass_pane": {
+   "shape": "board",
+   "color": "#b8d8e0",
+   "size": 0.5
+  },
+  "iron_window_frame": {
+   "shape": "beams",
+   "color": "#44464a",
+   "size": 1.0
+  },
+  "metal_window": {
+   "shape": "board",
+   "color": "#7f9aa3",
+   "size": 1.1
+  },
   "honey": {
    "shape": "bottle",
    "color": "#e0a020",
