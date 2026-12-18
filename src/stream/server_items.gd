@@ -234,6 +234,7 @@ var parried: Callable             # (peer, from): a blow turned aside whole by a
 var parry_roll: Callable = func() -> float: return randf()   # the parry's chance roll, 0 to 1 (tests answer a fixed value)
 var water_source: Callable       # (position, reach in metres) -> Array of DrinkRules rows within reach (springs, brooks, lakes, salt); vitals.json thirst.sources (docs/design/drinking_water_design.md)
 var send_chest: Callable        # (peer, world id, bytes) a chest's contents to the player who opened it
+var maker_name: Callable         # (peer) -> the character's name, for a crafted piece's maker (QA #170); unset: none
 var send_chest_info: Callable   # (peer, world id, keep_out, may_set): the open container's "keep out" tick and whether this player may change it (protocol 98)
 var send_chest_lock: Callable   # (peer, world id, locked, mine, may_open, wait_s, allowed): a lockable container's code lock as this player sees it (protocol 108; never the code)
 var send_storage_view: Callable # (peer, view world id, item numbers, counts, containers): what a Storage sign or Warehouse desk shows this player (protocol 108)
@@ -34644,6 +34645,10 @@ func _craft_tick(spent: float) -> void:
 			if not sealed and variant == 0:   # R-ITEM-CRAFT-QUALITY: a finished tool, weapon or armour piece rolls a bonus in percent in SmithingRules.roll_range of the Crafting skill, below zero for a beginner (a Master smithy +1/+2 or Tempered craft keeps its own fixed bonus)
 				var made_entry: Dictionary = table.entry(table.id_of(made_n))
 				var rolled: int = SmithingRules.quality_roll(made_entry, made_count, working_level(peer, "crafting"), func(lo, hi): return _quality_rng.randi_range(lo, hi))
+
+				if SmithingRules.rolls(made_entry, made_count) and maker_name.is_valid() and str(maker_name.call(peer)) != "":
+					made_inst = made_inst.duplicate()
+					made_inst["maker"] = str(maker_name.call(peer)).left(32)   # QA #170: the piece keeps its maker's name
 
 				if rolled != 0:
 					made_inst = SmithingRules.with_quality(made_entry, made_inst, rolled)
