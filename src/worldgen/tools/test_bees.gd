@@ -70,10 +70,10 @@ func lay(items, at: Vector3, kind: String) -> int:
 	return id
 
 
-func wild_hive(items, root: Vector3) -> int:
+func wild_hive(items, foot: Vector3) -> int:
 	var id: int = items._next_id
 	items._next_id += 1
-	var entry: Dictionary = {"number": items.table.number_of("wild_beehive"), "count": 1, "pos": root + Vector3(0.3, 1.8, 0.0), "left": 1.0e9, "inst": {"tree_hive": [root.x, root.z]}}
+	var entry: Dictionary = {"number": items.table.number_of("wild_beehive"), "count": 1, "pos": foot + Vector3(0.3, 1.8, 0.0), "left": 1.0e9, "inst": {"tree_hive": [foot.x, foot.z]}}
 	items._items[id] = entry
 	return id
 
@@ -152,7 +152,7 @@ func _init() -> void:
 	var full: int = int(row.get("garden_full", 40))
 
 	for i in full:
-		items._crops[items._bed_key(Vector3(200.0 + float(i % 8) * 2.0, 10.0, 200.0 + float(i / 8) * 2.0))] = {"crop": 1, "sown": 0, "age": 0.0, "wet": 0, "day": 0, "compost": false}
+		items._crops[items._bed_key(Vector3(200.0 + float(i % 8) * 2.0, 10.0, 200.0 + float(floori(i / 8.0)) * 2.0))] = {"crop": 1, "sown": 0, "age": 0.0, "wet": 0, "day": 0, "compost": false}
 
 	check(is_equal_approx(items.garden_bonus(Vector3(200.0, 10.0, 200.0), row), 1.0), "a full garden gives the whole bonus")
 	check(open_after(items, box, 8.0) == 2 + 8, "a Wooden beehive in a full garden makes 8 Honey in 8 game hours (got %d)" % (honey_in(items, box) - 2))

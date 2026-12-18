@@ -151,7 +151,7 @@ const GOBLIN_SPECIES := 16   # KIND_OF_SPECIES: the goblin
 # record drawn from its own models.json row (the goblin models, smaller and tinted green and grimy) until its own bodies are made.
 const YOUNG_NUM := 100       # a young animal's species number + 100 (server_animals.gd)
 const YOUNG_SCALE := 0.5     # how big the young are drawn
-const SWARM_NUM := 250       # angry bees (animals.json bee_swarm): past every species + YOUNG_NUM, so never read as a young one
+const SWARM_NUM := 240       # angry bees (animals.json bee_swarm): past every species + YOUNG_NUM, so never read as a young one
 
 
 const FEATHERED := [6, 9, 11, 13, 53]     # flock birds, songbirds, grouse, gulls, the owl's stand-in: they take the feather coat while they build
