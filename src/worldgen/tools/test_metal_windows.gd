@@ -182,10 +182,10 @@ func _server_checks(_cfg: Dictionary) -> void:
 # window_wall look (hole 0.9 to 1.7 m, piece_look.gd window_wall) under a band; drawn from its model file, that look is scaled 5/3 tall
 # (model_files.json scale_xyz), so the hole moves up with it. The Window 2x2 is the 2.4 m look stretched to 2.0 m.
 func _glass_span(look: String) -> Vector2:
-	var root: Node3D = LookTable.build(look)
+	var drawn: Node3D = LookTable.build(look)   # not "root": SceneTree has one
 	var span: Vector2 = Vector2(INF, -INF)
 
-	for child in root.get_children():
+	for child in drawn.get_children():
 		var mesh: MeshInstance3D = child as MeshInstance3D
 		var mat: StandardMaterial3D = mesh.material_override as StandardMaterial3D if mesh != null else null
 
@@ -193,7 +193,7 @@ func _glass_span(look: String) -> Vector2:
 			var half: float = (mesh.mesh as BoxMesh).size.y * 0.5
 			span = Vector2(minf(span.x, mesh.position.y - half), maxf(span.y, mesh.position.y + half))
 
-	root.free()
+	drawn.free()
 	return span
 
 
