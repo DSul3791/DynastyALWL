@@ -2368,6 +2368,29 @@ static func flower_pot() -> Node3D:
 	return root
 
 
+# Window shutters (QA #173): two board leaves hung on the wall over a window (a window wall's opening is 1 m wide, 0.9 to 1.7 m up).
+# Shut, they cover the opening; open, they lie flat against the wall either side of it. The origin is on the floor at the wall, as for the
+# other wall-hung pieces (antler_mount).
+static func window_shutters(open: bool = false) -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var leaf_w: float = 0.56
+	var low: float = 0.86
+	var high: float = 1.74
+	var mid_y: float = (low + high) * 0.5
+
+	for side in [-1.0, 1.0]:
+		var cx: float = side * (leaf_w * 0.5 if not open else leaf_w * 1.5)
+
+		for k in 3:
+			_box(root, Vector3(leaf_w / 3.0 - 0.01, high - low, 0.035), Vector3(cx + (float(k) - 1.0) * leaf_w / 3.0, mid_y, 0.03), _planks)
+
+		for y in [low + 0.14, high - 0.14]:
+			_box(root, Vector3(leaf_w - 0.04, 0.08, 0.03), Vector3(cx, y, 0.065), _frame)   # the battens
+
+	return root
+
+
 # An antler mount on the wall (the wall at z = 0): a wooden shield plaque 0.4 by 0.34 m, a skull cap, and a pair of branched antlers sweeping up and out, four tines each.
 static func antler_mount() -> Node3D:
 	_tier_materials()
