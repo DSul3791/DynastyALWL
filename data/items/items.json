@@ -425,7 +425,7 @@
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 20,
-			"pile": {"shape": "mound", "handful": 100, "color": [0.84, 0.76, 0.55], "rock": 0.45, "squash": 0.7}
+			"pile": {"shape": "cone", "handful": 100, "color": [0.84, 0.76, 0.55], "rock": 0.75, "squash": 0.7, "jitter": 0.25, "lumps": 0.1, "density_kg_m3": 1600, "flat_max": 0, "spill": {"rock_m": 0.05, "note": "Dave 18 Dec 2026: \"make the sand smaller and get rid of all the empty space between them squish them together the same way you did with rocks\". Sand is a rock pile (PileRules, PileLook._cone_mesh) of small 5 cm pieces packed so they overlap: a low rounded heap of its real volume (0.1 kg a handful at 1600 kg/m3; 200 handfuls about 0.65 m wide), never a 2 m column of fist-size balls. flat_max 0: no loose one-layer spill, a heap from the 6th handful."}}
 		},
 		"gravel": {
 			"number": 38,
