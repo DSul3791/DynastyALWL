@@ -283,7 +283,16 @@ func _init() -> void:
 	items._items[barrel]["pos"] = Vector3(3.0, 10.0, 0.0)
 	items.report_position(1, Vector3(2.0, 10.0, 0.0))
 	var grain_now: int = count("wheat")
-	items.action(1, Net.ACT_CHEST_PUT, items.inventory_of(1).numbers.find(n("wheat")), barrel, grain_now - flour_need, Vector3.ZERO)
+	var to_store: int = grain_now - flour_need
+
+	for k in 8:   # a put moves one pack slot (a stack of 10,000 at most): one put a slot until the rest is stored
+		var moving: int = mini(to_store - (grain_now - count("wheat")), int(items.inventory_of(1).counts[items.inventory_of(1).numbers.find(n("wheat"))]))
+
+		if moving <= 0:
+			break
+
+		items.action(1, Net.ACT_CHEST_PUT, items.inventory_of(1).numbers.find(n("wheat")), barrel, moving, Vector3.ZERO)
+
 	var box: Dictionary = snapshot(barrel)["box"]
 	check(int(box.get("wheat", 0)) == grain_now - flour_need and count("wheat") == flour_need, "the grain goes into the barrel, keeping %d for the quern" % flour_need)
 	restart("stored", barrel)
