@@ -3002,6 +3002,9 @@ func _top_up(players: Array, only: int) -> void:
 			# A cave den near the player comes first (Dave 19 Nov 2026): the animal is made at the mouth, its den.
 			var den_mouth: Vector2 = cave_den_spot(sp, def, p, players) if CAVE_DEN_SPECIES.has(sp) else Vector2(INF, INF)
 
+			if den_mouth.x != INF and wintering and (not cave_den_path.is_valid() or (cave_den_path.call(den_mouth.x, den_mouth.y, sp) as PackedVector3Array).size() < 2):
+				continue   # a winter sleeper only where it can lie in the den: a den not joined to its mouth stays empty till spring
+
 			if den_mouth.x != INF:
 				_give_den_path(spawn(sp, den_mouth.x, den_mouth.y), def)   # a species with a "den" row (the bear) takes its spawn spot, the mouth, as its den
 				continue
@@ -4034,9 +4037,12 @@ func _talker_step(a: Dictionary, def: Dictionary, near_d: float, near_p: Vector3
 # The state an animal is sent with: GRAZE shows as DRINK at its drinking place, HUNCH standing out the rain.
 func _wire_state(a: Dictionary) -> int:
 	var was: float = sun_z
+	var here_was: Vector3 = _here
 	sun_z = float(a["pos"].z)   # sent (rows_near, the spyglass) outside the tick: its lying goes by its own row's sun, as its step does
+	_here = a["pos"]            # and by its own row's season (winter_x)
 	var out: int = _wire_state_now(a)
 	sun_z = was
+	_here = here_was
 	return out
 
 
