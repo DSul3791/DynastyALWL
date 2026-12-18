@@ -128,6 +128,7 @@ func _init() -> void:
 	weather = {"temp_c": -30.0, "wind": 0.6, "rain": 0.0, "snow": 0.0}
 	var roof_only: float = items.warmth_target(1)
 	var wall_ids: Array = []
+	items._sync_grid = {}   # the wall rows are found by the full scan (_ids_near with no grid)
 
 	for n in 8:
 		var side: bool = n >= 4
@@ -137,12 +138,14 @@ func _init() -> void:
 		items._items[900 + n] = {"number": 1, "count": 1, "pos": at, "left": 1.0e9, "struct": {"kind": "wall_section", "yaw": 90.0 if side else 0.0}}
 		wall_ids.append(900 + n)
 
+	items._walled_cache.clear()   # the room trace is kept 2 s per player; the walls went up just now
 	var walled: float = items.warmth_target(1)
 	check(walled > roof_only, "walls all round cut the cold more than a roof alone (%.0f walled, %.0f roof only)" % [walled, roof_only])
 	check(walled < 40.0, "in hard cold the building alone is not enough (%.0f)" % walled)
 	items._items[779] = {"number": 1, "count": 1, "pos": Vector3(11.5, 0.0, 11.5), "left": 1.0e9, "fire": {"state": 1, "burn_left": 1000.0, "covered": true, "recheck": 0.0}}
 	check(items.warmth_target(1) >= 99.0, "a fire in the closed room keeps them safe and comfortable (%.0f)" % items.warmth_target(1))
 	items._items.erase(wall_ids[5])
+	items._walled_cache.clear()
 	check(items.warmth_target(1) < 99.0, "with a wall piece missing the room fire is only a fire (%.0f)" % items.warmth_target(1))
 	items._items.erase(779)
 

@@ -1081,6 +1081,7 @@ func peer_left(peer: int) -> void:
 	_peer_key.erase(peer)
 	_dress.erase(peer)
 	_peer_pos.erase(peer)
+	_walled_cache.erase(peer)
 	_peer_move.erase(peer)
 	_known.erase(peer)
 	_last_throw.erase(peer)
@@ -24212,7 +24213,7 @@ func warmth_target(peer: int) -> float:
 		var mouth_air: Dictionary = _cave_mouth_air(pos, air)   # in from the mouth the outside air still reaches, with a small draught (#709)
 		wind = float(mouth_air.get("wind", 0.0))
 		air = float(mouth_air.get("air_c", cave_c))
-	elif roofed and _walled_in(pos):
+	elif roofed and _walled_in(peer, pos):
 		# Roof and walls all round (QA #176, Dave 18 Dec 2026, R-SURV-SHELTER-WARMTH): a proper building keeps out the wind and cuts the air's
 		# extremes, hot or cold, by enclosed_cut toward comfort_c. In hard cold that alone is not enough; a heat source in the room is (below).
 		enclosed = true
@@ -24298,13 +24299,26 @@ func warmth_target(peer: int) -> float:
 
 
 # Roof over and walls all round the spot (QA #176, R-SURV-SHELTER-WARMTH): the room trace of the smoke check from the player's feet. The wall
-# rows are kept in _walled_rows for the heat check that follows in warmth_target.
+# rows are kept in _walled_rows for the heat check that follows in warmth_target. The trace is kept per player for WALLED_KEEP_MS while
+# they stay within WALLED_MOVE_M (warmth_target runs several times a second).
+const WALLED_KEEP_MS := 2000
+const WALLED_MOVE_M := 0.5
 var _walled_rows: Array = []
+var _walled_cache: Dictionary = {}   # peer -> [ticks ms, position, walled, rows]
 
 
-func _walled_in(pos: Vector3) -> bool:
+func _walled_in(peer: int, pos: Vector3) -> bool:
+	var now: int = Time.get_ticks_msec()
+	var kept: Array = _walled_cache.get(peer, [])
+
+	if not kept.is_empty() and now - int(kept[0]) < WALLED_KEEP_MS and (kept[1] as Vector3).distance_to(pos) < WALLED_MOVE_M:
+		_walled_rows = kept[3]
+		return bool(kept[2])
+
 	_walled_rows = _room_walls(pos)
-	return not _walled_rows.is_empty() and RoomSmoke.walled(pos, _walled_rows)
+	var walled: bool = not _walled_rows.is_empty() and RoomSmoke.walled(pos, _walled_rows)
+	_walled_cache[peer] = [now, pos, walled, _walled_rows]
+	return walled
 
 
 # Cold down to 1 point: the player passes out (the over-exertion faint's look: movement locked, the HUD fading to the heartbeat; nothing can
