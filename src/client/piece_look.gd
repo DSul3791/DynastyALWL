@@ -3108,11 +3108,11 @@ static func short_wall(tier: String, height: float) -> Node3D:
 const STOREY_M := 4.0       # one storey: the height of a wall, doorway, window, pillar and stair (was 2.4)
 const OLD_WALL_M := 2.4     # the height the wall looks above are built to
 
-static func tall(root: Node3D, tier: String, width: float) -> Node3D:
-	var rise: float = STOREY_M - OLD_WALL_M
+static func tall(root: Node3D, tier: String, width: float, base: float = OLD_WALL_M) -> Node3D:
+	var rise: float = STOREY_M - base
 	var thick: float = 0.3 if tier in ["fortified", "log"] else 0.25
-	_box(root, Vector3(width, rise, thick - 0.06), Vector3(0.0, OLD_WALL_M + rise * 0.5, 0.0), _band_material(tier))
-	_solid(root, Vector3(width, rise, thick), Vector3(0.0, OLD_WALL_M + rise * 0.5, 0.0))
+	_box(root, Vector3(width, rise, thick - 0.06), Vector3(0.0, base + rise * 0.5, 0.0), _band_material(tier))
+	_solid(root, Vector3(width, rise, thick), Vector3(0.0, base + rise * 0.5, 0.0))
 	return root
 
 

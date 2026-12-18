@@ -112,6 +112,7 @@ static func dress_as(node: Node3D, row: Dictionary, packed: PackedScene) -> Node
 		return node
 
 	node.add_child(_instance(packed, row))
+	_dress_above(node, row)
 	_dress_load(node, row)
 	_dress_mill(node, row)
 
@@ -119,6 +120,20 @@ static func dress_as(node: Node3D, row: Dictionary, packed: PackedScene) -> Node
 		set_open(node, true)
 
 	return node
+
+
+# A second model stacked on the first (a Window 2x4, Dave 18 Dec 2026: the window file 3.0 m tall at eye level, the tier's Wall 2x1 file over it):
+# the row's "above" is a placed row of its own (file, at, scale_xyz, backing), drawn in the piece's space, not scaled with the first model.
+static func _dress_above(node: Node3D, row: Dictionary) -> void:
+	var above: Dictionary = row.get("above", {})
+	var packed: PackedScene = scene(str(above["file"])) if above.has("file") else null
+
+	if packed == null:
+		return
+
+	var top: Node3D = _instance(packed, above)
+	top.name = "ModelAbove"
+	node.add_child(top)
 
 
 # A loaded look's pieces (the Log sleigh's logs: the code-built Load1 to Load7) drawn from the row's "load_file" when that file is here too.

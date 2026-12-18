@@ -4,7 +4,12 @@ extends RefCounted
 # reads this file's keys, so every structures.json look must be here or in the dispatcher's own match.
 
 const PieceLookScript := preload("res://src/client/piece_look.gd")
-const ModelFilesScript := preload("res://src/client/model_files.gd")
+
+# A Window 2x4 (Dave 18 Dec 2026: "the window is too high. it should be at human viewable level ... in the lower half of the 4x2 like it was a 2x2"):
+# the 2.4 m window look stretched to 3.0 m (its opening 0.9 to 1.7 m becomes 1.125 to 2.125 m) under a 1 m band; its model files the same way
+# (model_files.json: the window file 3.0 m tall, the tier's Wall 2x1 file above it).
+const WINDOW_LOOK_M := 3.0
+const WINDOW_HOLE := [1.125, 2.125]
 
 const LOOKS := {
 	"wall": {"builder": "wall", "args": [], "tall": ["wood", 2.0]},
@@ -24,7 +29,7 @@ const LOOKS := {
 	"fallow_block": {"builder": "fallow_soil", "args": [10.0]},
 	"irrigation_trench": {"builder": "irrigation_trench", "args": []},
 	"rock_pile": {"builder": "rock_pile", "args": []},
-	"window_wall": {"builder": "window_wall", "args": [], "tall": ["wood", 2.0]},
+	"window_wall": {"builder": "window_wall", "args": [], "low_tall": ["wood", 2.0]},
 	"doorway_section": {"builder": "plank_frame", "args": ["single"], "tall": ["wood", 2.0]},
 	"log_wall": {"builder": "log_wall", "args": [false], "tall": ["log", 2.0]},
 	"brace_short": {"builder": "brace", "args": [1.5]},
@@ -76,10 +81,7 @@ const LOOKS := {
 	"antler_mount": {"builder": "antler_mount", "args": []},
 	"window_shutters": {"builder": "window_shutters", "args": [false]},
 	"window_shutters_open": {"builder": "window_shutters", "args": [true]},
-	# Dave 18 Dec 2026: in a Window 2x4's opening. The code-built window keeps its 2.4 m look under a band ("tall"): the hole 0.9 to 1.7 m up. Drawn from its
-	# model (model_files.json, 5/3 tall), the hole is 1.5 to 2.83 m up: "model_args" [placed row, args] when that row's file is here (PR #2662, Lane A picture).
-	# shortcut: one height for all seven tiers' models (the log window's hole is about 0.15 m taller), revisit if a tier's glass shows a gap.
-	"metal_window_2x4": {"builder": "metal_window", "args": [0.9, 1.7], "model_args": ["window_section", [1.5, 2.833]]},
+	"metal_window_2x4": {"builder": "metal_window", "args": WINDOW_HOLE},  # Dave 18 Dec 2026: in a Window 2x4's opening, 1.125 to 2.125 m up (WINDOW_LOOK_M)
 	"metal_window_2x2": {"builder": "metal_window", "args": [0.75, 1.417]},  # in a Window 2x2's opening (drawn 2.0 / 2.4 tall)
 	"glass_ceiling": {"builder": "glass_ceiling", "args": []},
 	"glass_roof": {"builder": "glass_panel", "args": [45.0]},
@@ -89,10 +91,10 @@ const LOOKS := {
 	"log_doorway": {"builder": "log_frame", "args": ["single"], "tall": ["log", 2.0]},
 	"stone_doorway": {"builder": "masonry_frame", "args": ["stone", "single"], "tall": ["stone", 2.0]},
 	"brick_doorway": {"builder": "masonry_frame", "args": ["brick", "single"], "tall": ["brick", 2.0]},
-	"thatch_window": {"builder": "thatch_window", "args": [], "tall": ["thatch", 2.0]},
-	"log_window": {"builder": "log_window", "args": [], "tall": ["log", 2.0]},
-	"stone_window": {"builder": "stone_window", "args": [], "tall": ["stone", 2.0]},
-	"brick_window": {"builder": "brick_window", "args": [], "tall": ["brick", 2.0]},
+	"thatch_window": {"builder": "thatch_window", "args": [], "low_tall": ["thatch", 2.0]},
+	"log_window": {"builder": "log_window", "args": [], "low_tall": ["log", 2.0]},
+	"stone_window": {"builder": "stone_window", "args": [], "low_tall": ["stone", 2.0]},
+	"brick_window": {"builder": "brick_window", "args": [], "low_tall": ["brick", 2.0]},
 	"log_stairs": {"builder": "tier_stairs", "args": ["log"]},
 	"stone_stairs": {"builder": "tier_stairs", "args": ["stone"]},
 	"brick_stairs": {"builder": "tier_stairs", "args": ["brick"]},
@@ -276,7 +278,7 @@ const LOOKS := {
 	"engineered_foundation": {"builder": "concrete_foundation", "args": [false]},
 	"engineered_wall": {"builder": "concrete_wall", "args": [false], "tall": ["engineered", 2.0]},
 	"engineered_doorway": {"builder": "concrete_frame", "args": [false, "single"], "tall": ["engineered", 2.0]},
-	"engineered_window": {"builder": "engineered_window", "args": [], "tall": ["engineered", 2.0]},
+	"engineered_window": {"builder": "engineered_window", "args": [], "low_tall": ["engineered", 2.0]},
 	"engineered_pillar": {"builder": "concrete_pillar", "args": [false], "stretch": [2.6, 4.0]},
 	"engineered_stairs": {"builder": "tier_stairs", "args": ["concrete"]},
 	"engineered_floor": {"builder": "tier_floor", "args": ["concrete"]},
@@ -366,7 +368,7 @@ const LOOKS := {
 	"engineered_fence": {"builder": "fence", "args": ["brick"]},
 	"engineered_gate": {"builder": "gate", "args": ["brick", false]},
 	"engineered_gate_open": {"builder": "gate", "args": ["brick", true]},
-	"fortified_window": {"builder": "concrete_gap", "args": [true, 0.9, 1.7], "tall": ["fortified", 2.0]},
+	"fortified_window": {"builder": "concrete_gap", "args": [true, 0.9, 1.7], "low_tall": ["fortified", 2.0]},
 	"fortified_floor": {"builder": "tier_floor", "args": ["concrete"]},
 	"fortified_stairs": {"builder": "tier_stairs", "args": ["concrete"]},
 	"fortified_fence": {"builder": "fence", "args": ["brick"]},
@@ -489,17 +491,6 @@ static func has_look(look: String) -> bool:
 	return LOOKS.has(look)
 
 
-# A look's builder arguments: its "model_args" when the placed row they name is drawn from its model file here, else its "args".
-static func _args_of(entry: Dictionary) -> Array:
-	if entry.has("model_args"):
-		var row: Dictionary = (ModelFilesScript.data().get("placed", {}) as Dictionary).get(str(entry["model_args"][0]), {})
-
-		if not row.is_empty() and ModelFilesScript.scene(str(row.get("file", ""))) != null:
-			return entry["model_args"][1] as Array
-
-	return entry["args"] as Array
-
-
 # The model for a look name (a fresh node each time; PieceLook caches the meshes and materials). Unknown: a visible placeholder.
 static func build(look: String) -> Node3D:
 	if not LOOKS.has(look):
@@ -520,7 +511,11 @@ static func build(look: String) -> Node3D:
 		_builders = PieceLookScript.new()
 
 	var entry: Dictionary = LOOKS[look]
-	var model: Node3D = _builders.callv(str(entry["builder"]), _args_of(entry))
+	var model: Node3D = _builders.callv(str(entry["builder"]), entry["args"])
+
+	if entry.has("low_tall"):   # a Window 2x4 (Dave 18 Dec 2026, eye level): the 2.4 m look stretched to WINDOW_LOOK_M and a band over it, [tier, width]
+		var low: Node3D = _builders.callv("stretched", [model, 2.4, WINDOW_LOOK_M])
+		return _builders.callv("tall", [low, str(entry["low_tall"][0]), float(entry["low_tall"][1]), WINDOW_LOOK_M])
 
 	if entry.has("tall"):   # a wall, doorway or window grown to one storey (newWallPlan.md, D2): the 2.4 m look and a band over it, [tier, width]
 		return _builders.callv("tall", [model, str(entry["tall"][0]), float(entry["tall"][1])])
