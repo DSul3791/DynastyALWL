@@ -21,6 +21,7 @@ const COMPACT_ROWS := 4     # rows in view (its first 20 slots); a store grown p
 var view            # the InventoryView that owns this part (src/client/inventory_view.gd): the state it shows, the text sizes and the network
 var root: Control   # the top control this part built
 var _keep_out: CheckBox   # the open container's "keep out" tick
+var _name_box: LineEdit   # QA #146: the owner names the container (Enter sets it)
 var _lock: Control        # the lock beside the tick while the container is kept out
 var opened_bag: int = 0   # the item number of the worn bag the screen last showed (0 for a chest), so a bag swapped in its place is asked for again
 var _code_lock: Button    # the owner's code-lock controls for a lockable chest or crate (catalog phase 9; storage_dialogs.gd)
@@ -74,6 +75,17 @@ func build() -> void:
 		if on != view.chest_keep_out:
 			view.set_keep_out(on))
 	bar.add_child(_keep_out)
+	_name_box = LineEdit.new()
+	_name_box.placeholder_text = "Name it, then Enter"
+	_name_box.tooltip_text = "Give this container a name (up to 24 letters). It shows on this window and when you look at it. Empty clears it."
+	_name_box.max_length = 24
+	_name_box.custom_minimum_size = Vector2(view._px(200), 0.0)
+	_name_box.add_theme_font_size_override("font_size", view._px(18))
+	_name_box.text_submitted.connect(func(text: String) -> void:
+		view.name_store(text)
+		_name_box.release_focus()
+		view._frame.set_title(2, title()))
+	bar.add_child(_name_box)
 	_lock = InventoryLook.lock_mark(26)
 	_lock.tooltip_text = "Kept out: crafting leaves this container alone"
 	_lock.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -402,6 +414,12 @@ func _refresh_look(capacity: int, fire: bool) -> void:
 		_keep_out.visible = view.chest_may_keep_out and not fire
 		_keep_out.set_pressed_no_signal(view.chest_keep_out)
 
+	if is_instance_valid(_name_box):
+		_name_box.visible = view.chest_may_keep_out and not fire and view.chest_id >= 0
+
+		if not _name_box.has_focus():
+			_name_box.text = str(view._world.get(view.chest_id, {}).get("label", ""))
+
 	if is_instance_valid(_lock):
 		_lock.visible = view.chest_keep_out and not fire
 
@@ -470,6 +488,10 @@ func title() -> String:
 		return "FIRE"
 
 	var container_name: String = view.table.name_of(container_number())
+	var label: String = str(view._world.get(view.chest_id, {}).get("label", "")) if view.chest_id >= 0 else ""
+
+	if label != "":
+		container_name = label   # QA #146: the owner's name for it
 
 	if view.chest_id < 0 and not view._carry_cfg.is_empty():   # a worn bag shows what its load weighs (it counts toward the carry limit)
 		return "%s  %.1f KG" % [container_name.to_upper(), CarryRules.carried_kg(view.chest_inv, view.table, view._carry_cfg)]

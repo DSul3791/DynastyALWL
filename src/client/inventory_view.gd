@@ -1309,7 +1309,8 @@ func _probe_structure_for(id: int) -> Dictionary:
 		return {"prompt": "Press E to haul up the trap by its rope (hold E to take it up)", "tap": func(): _ask_open(id), "hold": take_down}
 
 	if _is_chest(state):
-		return {"prompt": "Press E to open (hold E to take it down)", "tap": func(): _ask_open(id), "hold": take_down}
+		var label: String = str(_world[id].get("label", ""))   # QA #146: a named container says its name
+		return {"prompt": ("Press E to open %s (hold E to take it down)" % label) if label != "" else "Press E to open (hold E to take it down)", "tap": func(): _ask_open(id), "hold": take_down}
 
 	if state == 33:
 		return {"prompt": "Press E to take the stones back (hold E to pick up the pile)", "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
@@ -3950,6 +3951,9 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("water_l"):
 				_world[id]["water_l"] = int(row[5]["water_l"])
 
+			if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("yaw"):
+				_world[id]["label"] = str(row[5].get("label", ""))   # a container named or its name cleared (QA #146)
+
 			if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("left"):
 				_world[id]["mine_left"] = int(row[5]["left"])   # a mine shaft: the share of its guide still to dig, for the status strip
 
@@ -4043,7 +4047,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				elif light_m > 0.0 and fixture_light is SpotLight3D:
 					(fixture_light as SpotLight3D).spot_range = light_m
 
-			_world[id] = {"node": node, "number": row[1], "count": 1, "pos": row[3], "state": state, "light": fixture_light, "roof": roof_key, "yaw": rad_to_deg(yaw), "on": row.size() > 5 and bool((row[5] as Dictionary).get("on", false))}
+			_world[id] = {"node": node, "number": row[1], "count": 1, "pos": row[3], "state": state, "light": fixture_light, "roof": roof_key, "yaw": rad_to_deg(yaw), "on": row.size() > 5 and bool((row[5] as Dictionary).get("on", false)), "label": str((row[5] as Dictionary).get("label", "")) if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else ""}
 			_note_first_shown(int(row[1]), state)
 
 			if row.size() > 5 and (row[5] as Dictionary).has("len"):
@@ -6063,6 +6067,15 @@ func _on_chest_info(id: int, keep_out: bool, may_set: bool) -> void:
 
 
 # The open container's "keep out" tick (the owner only; the server checks and answers with chest_info).
+# QA #146 (protocol 192): the owner names the open container; empty text clears the name. Shown at once here; the server's row follows.
+func name_store(text: String) -> void:
+	if not chest_mode or not chest_may_keep_out or net == null or chest_id < 0 or not _world.has(chest_id):
+		return
+
+	net.store_name.rpc_id(1, chest_id, text)
+	_world[chest_id]["label"] = text.strip_edges().left(24)   # the server cleans it the same way (server_items clean_store_name)
+
+
 func set_keep_out(on: bool) -> void:
 	if chest_mode and chest_may_keep_out and net != null:
 		net.inventory_action.rpc_id(1, Net.ACT_CHEST_KEEP_OUT, chest_id, 1 if on else 0, 0, Vector3.ZERO)

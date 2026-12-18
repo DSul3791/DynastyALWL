@@ -978,6 +978,7 @@ func _ready() -> void:
 
 		if said != "":
 			items._say(peer_id, said))   # bait taming: naming and commanding a tame animal (protocols 176, 177)
+	net.store_named.connect(func(peer_id: int, id: int, text: String) -> void: items.name_store(peer_id, id, text))   # QA #146: a container's name (protocol 192)
 	net.map_pin_acted.connect(func(peer_id: int, kind: int, id: int, x: float, z: float, text: String) -> void: map_knowledge.pin_act(peer_id, kind, id, x, z, text))   # the player's own map marks (protocol 173)
 	map_knowledge.take_bark = func(peer: int) -> bool: return items.take(peer, items.table.number_of("bark"), 1)   # Bark maps (protocol 191)
 	map_knowledge.give_bark_map = func(peer: int, inst: Dictionary) -> void: items.give(peer, items.table.number_of("bark_map"), 1, inst)
