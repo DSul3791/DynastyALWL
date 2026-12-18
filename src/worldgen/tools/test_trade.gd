@@ -77,9 +77,13 @@ func _init() -> void:
 	items.action(1, Net.ACT_ADMIN_GIVE, kept_axe, 0, 1, Vector3.ZERO)
 	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("stick"), 0, 60, Vector3.ZERO)
 	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("steel_ingot"), 0, 1, Vector3.ZERO)
+	var fibre: int = items.table.number_of("plant_fibre")
+	items.action(1, Net.ACT_ADMIN_GIVE, fibre, 0, 20, Vector3.ZERO)
+	items.inventory_of(1).set_fav(items.inventory_of(1).numbers.find(fibre), true)   # QA #174: a favourite is never swept
 	var sticks_before: int = items.inventory_of(1).count_of(items.table.number_of("stick"))
 	var coins_before: int = items.coins_of(1)
 	var extras_said: String = trade.deal(1, "hob", 3, 0, 1)
+	check(items.inventory_of(1).count_of(fibre) >= 20, "the extras sale keeps a favourite stack (QA #174)")
 	check(items.inventory_of(1).count_of(items.table.number_of("stick")) == 0 and sticks_before > 0, "the extras sale sells the sticks (%s)" % extras_said)
 	check(items.inventory_of(1).count_of(kept_axe) >= 1 and items.inventory_of(1).count_of(items.table.number_of("steel_ingot")) == 1, "it keeps the axe and the valuable steel ingot")
 	check(items.coins_of(1) >= coins_before, "the sale pays coin (%d to %d)" % [coins_before, items.coins_of(1)])

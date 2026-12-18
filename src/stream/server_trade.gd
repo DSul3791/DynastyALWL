@@ -736,7 +736,7 @@ func _sell_extras(peer: int, npc_id: String, inv) -> String:
 	var kept: int = 0   # kinds he took only part of, or none, because his purse ran dry or he had his fill: the rest stays in the pack
 
 	for slot in range(inv.slot_count):
-		if inv.numbers[slot] == 0:
+		if inv.numbers[slot] == 0 or inv.is_fav(slot):   # QA #174: a favourite is never swept
 			continue
 
 		var entry: Dictionary = items.table.entry(items.table.id_of(inv.numbers[slot]))
