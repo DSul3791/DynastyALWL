@@ -4478,7 +4478,7 @@
 		},
 		"oat_porridge_berries": {
 			"number": 1748,
-			"name": "Porridge with berries",
+			"name": "Berry porridge",
 			"description": "Oats simmered in water with a handful of berries stirred in.",
 			"kind": "food",
 			"stack": 10000,

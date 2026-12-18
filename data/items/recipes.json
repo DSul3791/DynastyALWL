@@ -4901,7 +4901,7 @@
 		},
 		"cook_oat_porridge_berries": {
 			"number": 836,
-			"name": "Porridge with berries",
+			"name": "Berry porridge",
 			"category": "Food and drink",
 			"needs": [
 				[
