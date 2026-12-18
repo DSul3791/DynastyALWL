@@ -2412,17 +2412,17 @@ static func _glass_mat() -> StandardMaterial3D:
 static func metal_window(low: float, high: float) -> Node3D:
 	var root: Node3D = Node3D.new()
 	var iron: StandardMaterial3D = _iron_mat()
-	var tall: float = high - low
+	var span: float = high - low
 	var mid: float = (low + high) * 0.5
-	_box(root, Vector3(0.96, tall - 0.04, 0.01), Vector3(0.0, mid, 0.0), _glass_mat())
+	_box(root, Vector3(0.96, span - 0.04, 0.01), Vector3(0.0, mid, 0.0), _glass_mat())
 
 	for x in [-0.48, 0.0, 0.48]:
-		_box(root, Vector3(0.04, tall, 0.05), Vector3(x, mid, 0.0), iron)
+		_box(root, Vector3(0.04, span, 0.05), Vector3(x, mid, 0.0), iron)
 
 	for y in [low + 0.02, mid, high - 0.02]:
 		_box(root, Vector3(1.0, 0.04, 0.05), Vector3(0.0, y, 0.0), iron)
 
-	_solid(root, Vector3(1.0, tall, 0.05), Vector3(0.0, mid, 0.0))
+	_solid(root, Vector3(1.0, span, 0.05), Vector3(0.0, mid, 0.0))
 	return root
 
 

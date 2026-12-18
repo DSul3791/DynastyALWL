@@ -14,6 +14,8 @@ const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const Rules := preload("res://src/shared/placement_rules.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
+const LookTable := preload("res://src/client/look_table.gd")
+const ModelFiles := preload("res://src/client/model_files.gd")
 
 const FRAMES := {"2x4": ["thatch_window", "log_window", "window_section", "stone_window", "brick_window", "engineered_window", "fortified_window"],
 	"2x2": ["thatch_window_2x2", "log_window_2x2", "wooden_window_2x2", "stone_window_2x2", "brick_window_2x2", "engineered_window_2x2", "fortified_window_2x2"]}
@@ -35,6 +37,7 @@ func _initialize() -> void:
 	_data_checks(cfg)
 	_rule_checks(cfg)
 	_server_checks(cfg)
+	_height_checks()
 	print("test_metal_windows: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
 
@@ -88,10 +91,10 @@ func _rule_checks(cfg: Dictionary) -> void:
 		var other: String = "2x2" if size == "2x4" else "2x4"
 
 		for frame in FRAMES[size]:
-			var rows: Array = [{"pos": at, "state": int(structures[frame]["state"]), "yaw": 90.0}]
+			var alone: Array = [{"pos": at, "state": int(structures[frame]["state"]), "yaw": 90.0}]
 			var aim: Vector3 = at + Vector3(0.2, float(structures[frame].get("height_m", 4.0)) * 0.55, 0.1)
-			var answer: Array = Rules.snap(cfg, kit, aim, 0, rows)
-			check(bool(answer[2]) and (answer[0] as Vector3).is_equal_approx(at) and int(answer[1]) == 90 and Rules.blocked(cfg, kit, answer[0], rows) == "", "%s: aimed at the opening of a %s it snaps to its spot and turn" % [GLASS[size], frame])
+			var answer: Array = Rules.snap(cfg, kit, aim, 0, alone)
+			check(bool(answer[2]) and (answer[0] as Vector3).is_equal_approx(at) and int(answer[1]) == 90 and Rules.blocked(cfg, kit, answer[0], alone) == "", "%s: aimed at the opening of a %s it snaps to its spot and turn" % [GLASS[size], frame])
 
 		var rows: Array = [{"pos": at, "state": int(structures[FRAMES[size][0]]["state"]), "yaw": 0.0}]
 		var glazed: Array = rows + [{"pos": at, "state": int(structures[GLASS[size]]["state"]), "yaw": 0.0}]
@@ -173,3 +176,35 @@ func _server_checks(_cfg: Dictionary) -> void:
 	_stand(items, at)
 	items.action(1, Net.ACT_PICKUP, frame_id, 0, 0, Vector3.ZERO)
 	check(_find(items, "window_section", at) == 0, "then the frame comes down")
+
+
+# The glass fills its frame's hole (Lane A picture, PR #2662: the 2x4 glass was drawn 0.6 m too high). The code-built Window 2x4 is the 2.4 m
+# window_wall look (hole 0.9 to 1.7 m, piece_look.gd window_wall) under a band; drawn from its model file, that look is scaled 5/3 tall
+# (model_files.json scale_xyz), so the hole moves up with it. The Window 2x2 is the 2.4 m look stretched to 2.0 m.
+func _glass_span(look: String) -> Vector2:
+	var root: Node3D = LookTable.build(look)
+	var span: Vector2 = Vector2(INF, -INF)
+
+	for child in root.get_children():
+		var mesh: MeshInstance3D = child as MeshInstance3D
+		var mat: StandardMaterial3D = mesh.material_override as StandardMaterial3D if mesh != null else null
+
+		if mat != null and mat.albedo_color.a < 1.0:   # the glass
+			var half: float = (mesh.mesh as BoxMesh).size.y * 0.5
+			span = Vector2(minf(span.x, mesh.position.y - half), maxf(span.y, mesh.position.y + half))
+
+	root.free()
+	return span
+
+
+func _height_checks() -> void:
+	var hole: Vector2 = Vector2(0.9, 1.7)   # piece_look.gd window_wall: _wall_with_gap(0.9, 1.7, ...)
+	var row: Dictionary = (ModelFiles.data().get("placed", {}) as Dictionary).get("window_section", {})
+	var drawn_from_model: bool = not row.is_empty() and ModelFiles.scene(str(row.get("file", ""))) != null
+	var scale: float = float((row.get("scale_xyz", [1.0, 1.0, 1.0]) as Array)[1]) if drawn_from_model else 1.0
+	var want: Vector2 = hole * scale
+	var got: Vector2 = _glass_span("metal_window_2x4")
+	check(absf(got.x - want.x) < 0.05 and absf(got.y - want.y) < 0.05, "Metal window 2x4: the glass fills the Window 2x4 hole, %.2f to %.2f m (%s; drawn %.2f to %.2f)" % [want.x, want.y, "model file" if drawn_from_model else "code look", got.x, got.y])
+	var want_2x2: Vector2 = hole * (2.0 / 2.4)
+	var got_2x2: Vector2 = _glass_span("metal_window_2x2")
+	check(absf(got_2x2.x - want_2x2.x) < 0.05 and absf(got_2x2.y - want_2x2.y) < 0.05, "Metal window 2x2: the glass fills the Window 2x2 hole, %.2f to %.2f m (drawn %.2f to %.2f)" % [want_2x2.x, want_2x2.y, got_2x2.x, got_2x2.y])
