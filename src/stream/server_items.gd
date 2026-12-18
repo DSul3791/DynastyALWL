@@ -10614,6 +10614,9 @@ func _sync_record(id: int, it: Dictionary) -> Array:
 		signature += 211 * int(round(float(it["struct"].get("len", 0.0)) * 20.0)) + 409 * int(floor(_barrel_water_l(id) / 5.0))   # a pipe run split shorter, a barrel's water by 5 L
 		signature += (89 if _whole_catch(it) else 0) + 97 * _trap_catch(it) + (101 + 3 * (absi(hash(str(it["struct"]["live"]))) % 997) if it["struct"].has("live") else 0) + (127 if it["struct"].has("bait") else 0)   # a catch cut with the knife, or a trap that caught or was emptied (a live chicken too, or a pit's small game changing kind, or a stick trap baited or its bait eaten), is sent again
 
+	if it.has("struct") and it["struct"].has("label"):
+		signature += 53 * (1 + absi(hash(str(it["struct"]["label"]))) % 997)   # a container named or renamed is sent again (QA #146)
+
 	if _rafts.is_raft(it):
 		signature += _rafts.sync_part(it)   # a raft's sail step or anchor changed while it stands still is sent again (the sail furls on X)
 
