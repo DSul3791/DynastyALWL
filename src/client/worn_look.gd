@@ -14,6 +14,10 @@ const LAYER_M := 0.015
 # Builders whose pieces stand off the body (headwear, a cloak, a pack, a belt, sandal straps): the skin under them is not tucked in (attach, BugsList 187).
 # Builders worn on the torso, under a pack's straps (attach `under`).
 const TORSO_BUILDERS := ["tunic", "padded", "mailshirt", "jerkin", "cuirass"]
+# A looser cut (worn.json ease_m, QA #148) moves every garment of its group out with it, so armour, a cloak or greaves over it are not
+# poked through, and a pack's straps lie on it.
+const EASE_TORSO := ["tunic", "padded", "mailshirt", "jerkin", "cuirass", "cloak"]
+const EASE_LEGS := ["trousers", "leggings"]
 const NO_COVER := ["cloak", "hood", "cap", "furhat", "brimhat", "sandals", "pack", "bedroll", "quiver", "helm", "belt"]
 const BUILDERS := ["ghillie", "cloak", "hood", "cap", "furhat", "brimhat", "boots", "leggings", "mittens", "skirt", "sandals", "pack", "bedroll", "quiver", "tunic", "trousers", "gloves", "helm", "jerkin", "mailshirt", "cuirass", "padded", "belt"]
 # Headwear hides the worn hair style (QA #134, 13 Dec 2026: "hair clipping through hat"): no hat fits over every style, so the hair is not drawn under one (dynasty_body.gd hide_hair).
@@ -71,11 +75,20 @@ static func attach(rig: Node, item_ids: Array, far: bool = false) -> int:
 	var covered: Array = []      # the bone groups (dynasty_shapes.gd COVERS) a worn piece sits on, whose skin a body that can tucks in under it
 	var under: float = 0.0      # how far out the torso garments worn here stand (their layer and one more): the pack's straps lie on them
 
+	var ease_torso: float = 0.0
+	var ease_legs: float = 0.0
+
+	for item_id in item_ids:
+		var eased_row: Dictionary = table().get(str(item_id), {})
+		var eased_builder: String = str(eased_row.get("builder", ""))
+		ease_torso = maxf(ease_torso, float(eased_row.get("ease_m", 0.0)) if eased_builder in EASE_TORSO else 0.0)
+		ease_legs = maxf(ease_legs, float(eased_row.get("ease_m", 0.0)) if eased_builder in EASE_LEGS else 0.0)
+
 	for item_id in item_ids:
 		var torso_row: Dictionary = table().get(str(item_id), {})
 
 		if str(torso_row.get("builder", "")) in TORSO_BUILDERS:
-			under = maxf(under, float(int(torso_row.get("layer", 1)) + 1) * LAYER_M)
+			under = maxf(under, float(int(torso_row.get("layer", 1)) + 1) * LAYER_M + ease_torso)
 
 	var on_pack: bool = false      # a backpack or bag is worn too: the bedroll rides on top of it
 	for item_id in item_ids:
@@ -97,7 +110,8 @@ static func attach(rig: Node, item_ids: Array, far: bool = false) -> int:
 		if str(row.get("builder", "")) in (rig.get_meta("worn_skip_builders", []) as Array):
 			continue
 
-		var out: float = float(int(row.get("layer", 1))) * LAYER_M + float(row.get("ease_m", 0.0))   # ease_m: a looser cut (QA #148, Dave 18 Dec 2026: the fibre clothes larger)
+		var ease: float = ease_torso if str(row["builder"]) in EASE_TORSO else (ease_legs if str(row["builder"]) in EASE_LEGS else 0.0)
+		var out: float = float(int(row.get("layer", 1))) * LAYER_M + ease   # ease_m: a looser cut (QA #148, Dave 18 Dec 2026: the fibre clothes larger)
 
 		var parts: Array = parts_of(str(row["builder"]), out, bool(row.get("fringe", false)), under, on_pack)
 
