@@ -468,7 +468,7 @@ func _refresh_shop() -> void:
 		any = true
 		var entry2: Dictionary = items.table.entry(items.table.id_of(items.inventory.numbers[slot]))
 
-		if _extras_kinds.has(str(entry2.get("kind", ""))) and str(entry2.get("tool_class", "")) == "" and int(entry2.get("value", 0)) < _extras_below and not items.inventory.inst_of(slot).has("bag") and not items.inventory.maturing_at(slot):   # the server refuses a full bag and a maturing batch
+		if _extras_kinds.has(str(entry2.get("kind", ""))) and str(entry2.get("tool_class", "")) == "" and int(entry2.get("value", 0)) < _extras_below and not items.inventory.inst_of(slot).has("bag") and not items.inventory.maturing_at(slot) and not items.inventory.is_fav(slot):   # a favourite is never swept (QA #174); the server refuses a full bag and a maturing batch
 			_sell_all_slots.append(slot)
 			var id2: String = items.table.id_of(items.inventory.numbers[slot])
 			var start: float = maxf(float(quote[4]) - _demand_drop * float(sold_by_id.get(id2, 0)), _demand_floor)
@@ -524,6 +524,37 @@ func _on_sell_all_pressed() -> void:
 	net.trade.rpc_id(1, _shop_npc, 3, 0, 0)   # one sale on the server; its answer ("Sold 7 kinds of extra stuff for <what he really paid>") shows in the reply line (Dave 24 Nov 2026)
 
 
+# QA #174: selling a favourite takes a second press. The first press says so on the reply line; a second press within
+# FAV_CONFIRM_MS on the same pack slot sells.
+const FAV_CONFIRM_MS := 4000
+var _fav_ask_slot: int = -1
+var _fav_ask_msec: int = 0
+
+
+func _shop_press(kind: int, index: int, units: int) -> void:
+	if _fav_sale_ok(kind, index):
+		net.trade.rpc_id(1, _shop_npc, kind, index, units)
+
+
+func _fav_sale_ok(kind: int, slot: int) -> bool:
+	if kind != 1 or not items.inventory.is_fav(slot):
+		return true
+
+	var now: int = Time.get_ticks_msec()
+
+	if _fav_ask_slot == slot and now - _fav_ask_msec <= FAV_CONFIRM_MS:
+		_fav_ask_slot = -1
+		return true
+
+	_fav_ask_slot = slot
+	_fav_ask_msec = now
+
+	if _shop_reply != null:
+		_shop_reply.text = "%s is a favourite. Press again to sell it." % items.table.name_of(items.inventory.numbers[slot])
+
+	return false
+
+
 # `step`: the units one click buys or sells (a lot of goods sold by the lot); x10 buys ten of those, All sells the stack.
 func _shop_row(parent: VBoxContainer, text: String, tip: String, index: int, kind: int, enabled: bool, price: int = -1, price_note: String = "", step: int = 1) -> void:
 	var row: HBoxContainer = HBoxContainer.new()
@@ -535,7 +566,7 @@ func _shop_row(parent: VBoxContainer, text: String, tip: String, index: int, kin
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.add_theme_font_size_override("font_size", SHOP_PX)
 	button.disabled = not enabled
-	button.pressed.connect(func(): net.trade.rpc_id(1, _shop_npc, kind, index, step if kind != 2 else 1))
+	button.pressed.connect(_shop_press.bind(kind, index, step if kind != 2 else 1))
 	row.add_child(button)
 
 	if price >= 0:
@@ -548,5 +579,5 @@ func _shop_row(parent: VBoxContainer, text: String, tip: String, index: int, kin
 	more.text = "x10" if kind == 0 else "All"
 	more.add_theme_font_size_override("font_size", SHOP_PX - 4)
 	more.disabled = not enabled
-	more.pressed.connect(func(): net.trade.rpc_id(1, _shop_npc, kind, index, mini(10 * step, 999) if kind == 0 else 999))
+	more.pressed.connect(_shop_press.bind(kind, index, mini(10 * step, 999) if kind == 0 else 999))
 	row.add_child(more)

@@ -8982,9 +8982,26 @@ func _tooltip(number: int, count: int, fill_ml: int = 0, item_inst: Dictionary =
 	return text
 
 
+# QA #174: dropping a favourite takes a second press (the key or the menu) on the same slot within FAV_DROP_CONFIRM_MS.
+const FAV_DROP_CONFIRM_MS := 4000
+var _fav_drop_slot: int = -1
+var _fav_drop_msec: int = 0
+
+
 func _drop_selected(whole: bool) -> void:
 	if _selected < 0 or inventory.numbers[_selected] == 0:
 		return
+
+	if inventory.is_fav(_selected):
+		var now: int = Time.get_ticks_msec()
+
+		if _fav_drop_slot != _selected or now - _fav_drop_msec > FAV_DROP_CONFIRM_MS:
+			_fav_drop_slot = _selected
+			_fav_drop_msec = now
+			_on_notice("%s is a favourite. Press Drop again to drop it." % table.name_of(inventory.numbers[_selected]))
+			return
+
+		_fav_drop_slot = -1
 
 	var here: Vector3 = _player_position.call()
 	var ground: float = _ground_below.call(here)
