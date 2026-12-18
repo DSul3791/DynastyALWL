@@ -529,7 +529,7 @@ def stair_top():
     src = (ROOT / "src/shared/placement_rules.gd").read_text(encoding="utf-8")
     snap = src[src.find("static func snap("):src.find("static func ceiling_beside")]
     keeps = src[src.find("static func keeps_off("):src.find("static func _in_line(")]
-    check("R-BUILD-STAIR-TOP", "stair_top_spot(" in snap and snap.find("stair_top_spot(") < snap.find("floor_grid_spot(") and '"walls should not block stairs"' in keeps, "stairs snap their top end first, and a wall never blocks a flight")
+    check("R-BUILD-STAIR-TOP", "stair_top_spot(" in snap and snap.find("stair_top_spot(") < snap.find("floor_grid_spot(") and '_parallel(yaw_deg + 90.0, other_yaw)' in keeps, "stairs snap their top end first, and a wall never blocks a flight")
 
 
 def snap_toggle():

@@ -97,15 +97,15 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 		var top: float = support_top(cfg, spot, rows, not def.is_empty()) if def.is_empty() or stands_on_floor(def) else NAN
 
 		if bool(def.get("floor_grid", false)) and not free:   # stairs: the top end first (R-BUILD-STAIR-TOP), then the floor under the foot
-			var climbed: Array = stair_top_spot(cfg, def, Vector3(spot.x, spot.y if is_nan(top) else top, spot.z), yaw_deg, rows, not is_nan(top))
-
-			if not climbed.is_empty():
-				return climbed
-
 			var hung: Array = stair_top_spot(cfg, def, Vector3(spot.x, top, spot.z), yaw_deg, rows, false, true) if not is_nan(top) and spot.y < top - 0.05 else []
 
 			if not hung.is_empty():
 				return hung   # aimed from below at a ceiling's underside near its edge: the flight comes up to that edge
+
+			var climbed: Array = stair_top_spot(cfg, def, Vector3(spot.x, spot.y if is_nan(top) else top, spot.z), yaw_deg, rows, not is_nan(top))
+
+			if not climbed.is_empty():
+				return climbed
 
 		if not is_nan(top) and bool(def.get("floor_grid", false)) and not free:
 			var gridded: Array = floor_grid_spot(cfg, def, spot, yaw_deg, rows, top)
@@ -2033,7 +2033,7 @@ static func floor_grid_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw
 # height on the stair's side (two ceiling cells side by side) is no landing: the flight would come up through that floor. The flight turns square with
 # the landing and slides along its edge on the FLOOR_GRID_M grid, kept inside it. Of landings this near each other at one turn (a ceiling edge over its
 # wall), the outermost wins, so the flight stays clear of the wall.
-# Two ways to aim (stair_aim): `foot` is the foot's spot (a floor's top when `on_floor`, else the ground); the flight runs the player's turn (to the
+# Two ways to aim: `foot` is the foot's spot (a floor's top when `on_floor`, else the ground); the flight runs the player's turn (to the
 # nearest quarter of the landing) and the landing nearest its top end within STAIR_TOP_REACH_M wins. Or `hang` (snap: aimed from below at a
 # ceiling's underside): `foot` is that ceiling's top under the aim, within STAIR_HANG_REACH_M of an edge; the flight hangs from that edge, any turn,
 # its foot one rise down.
@@ -2179,10 +2179,10 @@ static func keeps_off(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: 
 		if _is_roof(def) or _is_roof(other):
 			return ""
 
-		if (bool(def.get("floor_grid", false)) and str(other.get("piece_kind", "")) == "wall") or (bool(other.get("floor_grid", false)) and str(def.get("piece_kind", "")) == "wall"):
-			return ""   # stairs run up along a wall, flush against it (Dave 18 Dec 2026, R-BUILD-STAIR-TOP: "walls should not block stairs")
+		if ((bool(def.get("floor_grid", false)) and str(other.get("piece_kind", "")) == "wall") or (bool(other.get("floor_grid", false)) and str(def.get("piece_kind", "")) == "wall")) and _parallel(yaw_deg + 90.0, other_yaw):
+			return ""   # a flight run along a wall, flush against it (Dave 18 Dec 2026, R-BUILD-STAIR-TOP: "walls should not block stairs"); one across a wall still meets it (a flight's run is its local z, a wall's its local x)
 
-		return "overlap" if _boxes_meet(_box(def, spot, yaw_deg), _box(other, row["pos"], float(row.get("yaw", 0.0)))) else ""
+		return "overlap" if _boxes_meet(_box(def, spot, yaw_deg), _box(other, row["pos"], other_yaw)) else ""
 
 	var gap: float = float(cfg.get("gap_m", 2.5))
 

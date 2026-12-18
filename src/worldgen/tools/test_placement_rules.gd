@@ -770,6 +770,13 @@ func _stair_top_more_checks(cfg: Dictionary) -> void:
 	var walled: Array = [{"pos": Vector3(800.0, 10.0, 800.0), "state": slab, "yaw": 0.0}, {"pos": Vector3(801.0, 10.3, 798.0), "state": wall, "yaw": 0.0}]
 	check(Rules.blocked(cfg, "stairs_wood_kit", Vector3(800.0, 10.3, 798.5), walled, 90.0) == "", "a flight flush along a wall is not blocked by it")
 	check(Rules.blocked(cfg, "wall_section_kit", Vector3(801.0, 10.3, 798.0), [{"pos": Vector3(800.0, 10.3, 798.5), "state": int(cfg["structures"]["stairs_wood"]["state"]), "yaw": 90.0}], 0.0) == "", "nor is a wall set beside a flight")
+	check(Rules.blocked(cfg, "stairs_wood_kit", Vector3(801.0, 10.3, 799.0), walled, 0.0) == "overlap", "a flight run across a wall still meets it")
+
+	var deck: Array = [{"pos": Vector3(400.0, 14.3, 397.0), "state": ceiling, "yaw": 0.0}]
+	var bare: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(400.2, 14.3, 397.7), 0, deck)
+	check(not bool(bare[2]) and int(bare[1]) == 0 and (bare[0] as Vector3).is_equal_approx(Vector3(400.0, 10.42, 400.0)), "hung from a ceiling with no floor below: the foot one rise down, on the ground for the server to seat (%s)" % str(bare))
+	var bare_again: Array = Rules.snap(cfg, "stairs_wood_kit", bare[0], int(bare[1]), deck)
+	check((bare_again[0] as Vector3).is_equal_approx(bare[0]) and int(bare_again[1]) == 0 and not bool(bare_again[2]), "and the server's snap keeps it (%s)" % str(bare_again))
 
 
 # Snap off (Dave 16 Dec 2026, R-BUILD-SNAP-TOGGLE): a piece keeps the aimed spot and the exact turn, on the foundation under it; a roof panel still snaps.
