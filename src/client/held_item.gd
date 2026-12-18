@@ -4682,7 +4682,7 @@ func _show_off_model(delta: float) -> void:
 			_off_model = null
 
 		if number != 0:
-			_off_model = _make_shield_model(_left_id()) if _off_class() == "shield" else (_make_lantern_model(_left_id()) if _lantern_in_left() else _make_torch_model(_left_id(), _slot_out(_left_slot())))
+			_off_model = _make_shield_model(_left_id()) if _off_class() == "shield" else (_make_lantern_model(_left_id()) if _lantern_in_left() else (_make_smoker_model(_left_id()) if _off_class().begins_with("smoker") else _make_torch_model(_left_id(), _slot_out(_left_slot()))))
 			_mount_off_model()
 
 	if _off_model == null:
@@ -5147,6 +5147,47 @@ func _make_lantern_model(id: String) -> Node3D:
 	lantern.add_child(light)
 	FireWeather.register(light, 1.0, true)   # reach and halo follow fog and snow, as a torch's; in the hand it never lights the volumetric fog
 	return lantern
+
+
+# A Bee smoker in the left hand (Dave 18 Dec 2026, wild bees): its pot look; lit (tool_class "smoker"), grey smoke puffs from its spout. No light.
+func _make_smoker_model(id: String) -> Node3D:
+	var root: Node3D = Node3D.new()
+	var body: MeshInstance3D = MeshInstance3D.new()
+	body.mesh = BasicLook.mesh_for(id)
+	body.layers = 2
+	root.add_child(body)
+
+	if str(_inv.table.entry(id).get("tool_class", "")) != "smoker":
+		return root
+
+	var smoke: CPUParticles3D = CPUParticles3D.new()
+	var puff: SphereMesh = SphereMesh.new()
+	puff.radius = 0.05
+	puff.height = 0.1
+	puff.radial_segments = 6
+	puff.rings = 3
+	var grey: StandardMaterial3D = StandardMaterial3D.new()
+	grey.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	grey.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	grey.albedo_color = Color(0.75, 0.75, 0.72, 0.35)
+	grey.vertex_color_use_as_albedo = true
+	puff.material = grey
+	smoke.mesh = puff
+	smoke.amount = 14
+	smoke.lifetime = 1.6
+	smoke.position = Vector3(0.0, 0.12, 0.0)
+	smoke.direction = Vector3(0.0, 1.0, 0.0)
+	smoke.spread = 20.0
+	smoke.initial_velocity_min = 0.25
+	smoke.initial_velocity_max = 0.45
+	smoke.gravity = Vector3(0.0, 0.1, 0.0)
+	smoke.scale_amount_min = 0.6
+	smoke.scale_amount_max = 1.8
+	smoke.local_coords = false
+	smoke.layers = 2
+	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(smoke)
+	return root
 
 
 # A torch in hand: a stick with a glowing head and one warm light (only while it is held).

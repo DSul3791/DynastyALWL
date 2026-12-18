@@ -1902,6 +1902,26 @@
    "color": "#5a9a5a",
    "size": 1.0
   },
+  "honey": {
+   "shape": "bottle",
+   "color": "#e0a020",
+   "size": 0.8
+  },
+  "wild_beehive": {
+   "shape": "mound",
+   "color": "#c8963a",
+   "size": 1.6
+  },
+  "bee_smoker": {
+   "shape": "pot",
+   "color": "#8a7460",
+   "size": 1.1
+  },
+  "bee_smoker_dark": {
+   "shape": "pot",
+   "color": "#8a7460",
+   "size": 1.1
+  },
   "sap": {
    "shape": "bottle",
    "color": "#c9a05a",

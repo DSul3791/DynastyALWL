@@ -151,6 +151,7 @@ const GOBLIN_SPECIES := 16   # KIND_OF_SPECIES: the goblin
 # record drawn from its own models.json row (the goblin models, smaller and tinted green and grimy) until its own bodies are made.
 const YOUNG_NUM := 100       # a young animal's species number + 100 (server_animals.gd)
 const YOUNG_SCALE := 0.5     # how big the young are drawn
+const SWARM_NUM := 240       # angry bees (animals.json bee_swarm): past every species + YOUNG_NUM, so never read as a young one
 
 
 const FEATHERED := [6, 9, 11, 13, 53]     # flock birds, songbirds, grouse, gulls, the owl's stand-in: they take the feather coat while they build
@@ -372,6 +373,8 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 			var owl: Node3D = _make_grouse()      # stand-in only where the model file is missing (a clone without LFS); Dave's tawny owl is assets/animals/tawny_owl
 			owl.scale = Vector3.ONE * 1.0
 			return owl
+		SWARM_NUM:
+			return _make_swarm()      # angry bees (server_bees.gd): a cloud only, no kind, so no voice, steps or carcass
 
 
 	return null   # a species number with no model is not drawn (it used to be drawn as a rabbit)
@@ -1089,7 +1092,7 @@ func on_rows(rows: Array, server_ms: int, part: int = 0, parts: int = 1) -> void
 
 		# A young animal (calf, cub, fawn, piglet, foal: Dave 6 Nov 2026) comes as its species number + 100 (ServerAnimals.YOUNG_NUM);
 		# it is drawn as its species, smaller.
-		var young: bool = int(row[1]) >= YOUNG_NUM
+		var young: bool = int(row[1]) >= YOUNG_NUM and int(row[1]) < SWARM_NUM
 
 		if young:
 			row = row.duplicate()
@@ -3719,6 +3722,38 @@ func _songbird_body() -> Node3D:
 		_ball(rig, 0.03, Vector3(0.35, 0.8, 1.7), Vector3(side * 0.036, 0.09, 0.02), back.darkened(0.15), Vector3(0.1, 0.0, side * -0.15))   # a folded wing
 		_box(rig, Vector3(0.004, 0.05, 0.004), Vector3(side * 0.014, 0.035, 0.0), Color(0.35, 0.28, 0.2))   # a leg
 
+	return root
+
+
+# An angry bee swarm (Dave 18 Dec 2026): a dark cloud of specks at head height that follows the server's row.
+func _make_swarm() -> Node3D:
+	var root: Node3D = Node3D.new()
+	var rig: Node3D = Node3D.new()
+	rig.name = "Rig"
+	root.add_child(rig)
+	var cloud: CPUParticles3D = CPUParticles3D.new()
+	cloud.amount = 60
+	cloud.lifetime = 0.8
+	cloud.preprocess = 0.8
+	cloud.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	cloud.emission_sphere_radius = 0.7
+	cloud.direction = Vector3.UP
+	cloud.spread = 180.0
+	cloud.gravity = Vector3.ZERO
+	cloud.initial_velocity_min = 0.4
+	cloud.initial_velocity_max = 1.2
+	var speck: SphereMesh = SphereMesh.new()
+	speck.radius = 0.02
+	speck.height = 0.04
+	speck.radial_segments = 4
+	speck.rings = 2
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.12, 0.09, 0.02)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	speck.material = mat
+	cloud.mesh = speck
+	cloud.position = Vector3(0.0, 1.3, 0.0)
+	rig.add_child(cloud)
 	return root
 
 

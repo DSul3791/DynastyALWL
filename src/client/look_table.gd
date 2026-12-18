@@ -373,6 +373,7 @@ const LOOKS := {
 	"fodder_trough": {"builder": "fodder_trough", "args": []},
 	"food_bowl": {"builder": "food_bowl", "args": []},
 	"rabbit_cage": {"builder": "rabbit_cage", "args": []},
+	"wooden_beehive": {"builder": "wooden_beehive", "args": []},
 	"wicker_bird_cage": {"builder": "bird_cage", "args": ["wicker"]},
 	"wooden_bird_cage": {"builder": "bird_cage", "args": ["wooden"]},
 	"iron_bird_cage": {"builder": "bird_cage", "args": ["iron"]},

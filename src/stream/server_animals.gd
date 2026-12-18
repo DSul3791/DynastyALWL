@@ -17,6 +17,7 @@ const GoblinsScript := preload("res://src/stream/server_goblins.gd")
 const RaidersScript := preload("res://src/stream/server_raiders.gd")
 const CompanionsScript := preload("res://src/stream/server_companions.gd")
 const FlightScript := preload("res://src/stream/server_flight.gd")
+const BeesScript := preload("res://src/stream/server_bees.gd")
 const WeatherRules := preload("res://src/shared/weather.gd")
 const FogShape := preload("res://src/shared/fog_shape.gd")
 const FogGroundScript := preload("res://src/shared/fog_ground.gd")
@@ -95,6 +96,7 @@ var walk_cover: Callable            # (x, z) -> the top of a set pit trap's cove
 var floor_top: Callable             # (at: Vector3) -> the top of a building floor (a foundation's, a floor piece's) under `at` and at most 5 cm above it, NAN for none (ServerItems._floor_top_below, floors only); unset: none
 var ranges = null                  # animal places and their trails (server_ranges.gd): warrens, deer beds and feeding grounds; unset: no daily trips
 var flocks = null                  # bird flocks on water (server_flocks.gd)
+var bees = null                    # angry bee swarms out of a torn hive (server_bees.gd, Dave 18 Dec 2026)
 var water_level: Callable          # (x, z) -> water surface height, NAN on dry land (flocks float on it)
 var fresh_water_m: Callable        # (x, z) -> distance (m) to perennial fresh water from the baked tile (Stage E), NAN when the tile has none
 var thieves = null                 # opportunists (fox; server_thieves.gd): smell loose food, creep up, take it and run
@@ -268,6 +270,8 @@ func setup() -> void:
 	thieves.host = self
 	flocks = FlocksScript.new()
 	flocks.host = self
+	bees = BeesScript.new()
+	bees.host = self
 	goblins = GoblinsScript.new()
 	goblins.host = self
 	raiders = RaidersScript.new()
@@ -784,6 +788,9 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 
 	if companions != null and companions.owned_by(a, source_peer):
 		return false   # its owner's blow does nothing to their own companion
+
+	if species_def(a["sp"]).has("swarm"):
+		return false   # a cloud of bees (server_bees.gd): a blow goes through it
 
 	if a.has("penned"):
 		return false   # shown in its cage (server_coops.gd): its live item is in the cage's store, so a blow does nothing to it
@@ -2019,6 +2026,10 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 
 	if a.has("penned"):
 		_penned(a, dt)   # in its cage (server_coops.gd): it sits where it is, no flight, no fear
+		return
+
+	if def.has("swarm"):
+		bees.step(a, dt)   # an angry swarm (server_bees.gd): it chases its one player, gives up, goes home or makes a new hive
 		return
 
 	# Out of its winter sleep (R-ANIMAL-WINTER): a bear that slept the winter in its den wakes in spring starving, so bolder (hunger.threat_x)

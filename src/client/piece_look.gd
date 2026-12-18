@@ -4659,6 +4659,26 @@ static func rabbit_cage() -> Node3D:
 	return root
 
 
+# A Wooden beehive (Dave 18 Dec 2026): a low stand, two stacked boxes, a small entrance and a sloped lid. 12 boxes: under the small-structure cap.
+static func wooden_beehive() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+
+	for x in [-0.22, 0.22]:
+		for z in [-0.18, 0.18]:
+			_box(root, Vector3(0.05, 0.3, 0.05), Vector3(x, 0.15, z), _frame)                      # the stand legs
+
+	_box(root, Vector3(0.56, 0.04, 0.48), Vector3(0.0, 0.32, 0.0), _planks)                      # the stand top
+	_box(root, Vector3(0.48, 0.26, 0.42), Vector3(0.0, 0.47, 0.0), _planks)                      # the brood box
+	_box(root, Vector3(0.48, 0.02, 0.42), Vector3(0.0, 0.61, 0.0), _frame)                       # the joint
+	_box(root, Vector3(0.48, 0.22, 0.42), Vector3(0.0, 0.73, 0.0), _planks)                      # the honey box
+	_box(root, Vector3(0.18, 0.025, 0.02), Vector3(0.0, 0.36, -0.215), _tone_mat(Color(0.08, 0.06, 0.03)))   # the entrance slot
+	_box(root, Vector3(0.58, 0.05, 0.52), Vector3(0.0, 0.87, 0.0), _frame)                       # the lid
+	_box(root, Vector3(0.5, 0.04, 0.44), Vector3(0.0, 0.915, 0.0), _frame)                       # the lid top
+	_solid(root, Vector3(0.56, 0.94, 0.5), Vector3(0.0, 0.47, 0.0))
+	return root
+
+
 # A Bird cage (Dave 4 Dec 2026: "there can be different sizes and qulities of bird cages"): wicker 0.7 x 0.7 for one bird, wooden 1.0 x 0.8
 # for two, iron 1.4 x 1.0 for four. A base, a roof, corner posts and bars all round (closer and thinner on the smaller cages), the birds in it (server_coops.gd) seen between them.
 static func bird_cage(tier: String = "wooden") -> Node3D:
