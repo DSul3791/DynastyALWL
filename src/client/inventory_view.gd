@@ -7119,6 +7119,7 @@ func _model_for_state(state: int, extra: Dictionary = {}) -> Node3D:
 
 	if look == "fireplace":   # its own chimney up through a 1-storey roof (Dave 18 Dec 2026), on the code look and the model alike
 		PieceLook.fireplace_chimney(model, _fireplace_chimney_z(state))
+
 	_add_embers(model, state, extra)
 	_dress_load_logs(model)
 

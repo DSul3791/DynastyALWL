@@ -67,7 +67,7 @@ All walls, single doorways and windows are 2 m wide. Double doorways (plain and 
 | Fences, gates, railings | None | They do not join walls. |
 | Wall lanterns, shelves, racks, hung items | None. They stay at the same height on the wall face. | A taller wall has more face. |
 | Stations and furniture | None | They stand on floors. |
-| Fireplace | None in PR 2. Its chimney top (3.0 m) is now below the 4.0 m ceiling. Lane A checks the look; a taller chimney is a later task. | It stands against a wall. |
+| Fireplace | None in PR 2. Its own chimney now rises to 9 m, clear of a 1-storey 45 degree roof (Dave 18 Dec 2026, R-BUILD-FIREPLACE-FIRE). | It stands against a wall. |
 | Ruins (`server_ruins.gd`) | None. They use stone walls, windows and an arched doorway, so they become 4.0 m tall. Ruins are not saved, so no load step is needed. | Follows the wall. |
 | Bridges, rafts, sleighs | None | Not walls. |
 

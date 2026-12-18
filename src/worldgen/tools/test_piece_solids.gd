@@ -123,6 +123,15 @@ func _init() -> void:
 	var crane: Node3D = view._model_for_state(int(cfg["structures"]["fireplace_cooking_crane"]["state"]), {})
 	check(not view._has_solid(crane), "a piece that hangs in a fireplace gets no box (it would fill the hearth)")
 	crane.free()
+
+	# The fireplace's own chimney (Dave 18 Dec 2026) is drawn on its look (on the model too: it is added after ModelFiles.dress), reaches
+	# PieceLook.FIREPLACE_CHIMNEY_TOP_M, and adds no collision: the solid stays the 2.4 m hearth box, so roofs and players pass the stack.
+	var hearth: Node3D = view._model_for_state(int(cfg["structures"]["fireplace"]["state"]), {})
+	var hearth_box: Variant = solid_box(hearth)
+	var drawn_top: float = view._bounds_in(hearth, hearth).end.y
+	check(hearth.get_node_or_null("Chimney") != null and drawn_top >= 8.5, "the fireplace draws its chimney up to %.1f m" % drawn_top)
+	check(hearth_box != null and (hearth_box as AABB).end.y <= 2.5, "the chimney adds no collision (solid top %.2f m)" % ((hearth_box as AABB).end.y if hearth_box != null else -1.0))
+	hearth.free()
 	view.free()
 	print("piece solids test: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

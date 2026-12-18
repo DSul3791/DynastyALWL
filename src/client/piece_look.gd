@@ -2300,7 +2300,7 @@ static func chandelier() -> Node3D:
 	return outer
 
 
-# A brick fireplace with a chimney (a wall piece 1.8 m wide, 0.6 m deep, 2.4 m to the top of the breast, a chimney stack above to 3.0 m; the back at z = 0 against the wall, opening toward +z):
+# A brick fireplace with a chimney (a wall piece 1.8 m wide, 0.6 m deep, 2.4 m to the top of the breast, the stack's foot above it; fireplace_chimney carries the stack up; the back at z = 0 against the wall, opening toward +z):
 # a stone hearth slab in front, two jambs, a lintel beam and a brick breast, a sooty back, two firedogs with a log laid on them (unlit; the fire itself is code).
 static func fireplace() -> Node3D:
 	_tier_materials()
@@ -2327,11 +2327,12 @@ static func fireplace() -> Node3D:
 
 # The fireplace's own chimney (Dave 18 Dec 2026: "No chimneys are built out of pieces by players. Or they come in some items like the fireplace.
 # We need the fireplace to have a chimney high enough to clear a 1 storey house with a 45deg roof"). A brick stack from the breast up to
-# FIREPLACE_CHIMNEY_TOP_M above the hearth, with a capping course. A storey is 4 m of wall; a 45 degree roof over a house 6 m across peaks
-# 3 m above that (7 m), so the top clears that ridge by 1 m and any eave wall by much more (thread's pick for "high enough"). Added to the
+# FIREPLACE_CHIMNEY_TOP_M above the hearth, with a capping course. A storey is 4 m of wall; a 45 degree roof (2 m rise a 2 m panel) over a house
+# 8 m across, two panels a side, peaks 4 m above that (8 m), so the top clears that ridge by 1 m and any eave wall by much more (thread's pick
+# for "high enough": a wider single-span house has a higher ridge). Added to the
 # code-built look and to the model (the model's own stack ends near 3 m); z is the stack's middle, toward the wall at the back. Look only:
 # no collision above the breast, so it never blocks a roof piece.
-const FIREPLACE_CHIMNEY_TOP_M := 8.0
+const FIREPLACE_CHIMNEY_TOP_M := 9.0
 const FIREPLACE_CHIMNEY_FROM_M := 2.6
 const FIREPLACE_CHIMNEY_Z := 0.25
 

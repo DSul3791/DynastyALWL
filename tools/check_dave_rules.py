@@ -1960,7 +1960,7 @@ def fireplace_chimney():
     check("R-BUILD-FIREPLACE-FIRE", not [k for k, r in rows.items() if "chimney" in k and r.get("piece")], "no chimney is a building piece")
     look = (ROOT / "src/client/piece_look.gd").read_text(encoding="utf-8")
     top = float(look.split("const FIREPLACE_CHIMNEY_TOP_M := ", 1)[1].split("\n", 1)[0])
-    check("R-BUILD-FIREPLACE-FIRE", top >= 7.5, f"the fireplace chimney top ({top} m) clears a 6 m wide house's 45 degree ridge (7 m)")
+    check("R-BUILD-FIREPLACE-FIRE", top >= 8.5, f"the fireplace chimney top ({top} m) clears an 8 m wide house's 45 degree ridge (8 m)")
 
 
 def main():
