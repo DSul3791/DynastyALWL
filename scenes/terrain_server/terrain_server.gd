@@ -746,6 +746,7 @@ func _ready() -> void:
 	items.trees_near = _trees_near
 	items.trees_along = _trees_along
 	items.trees_near_cached = _trees_near_cached
+	items.hive_trees = func(point, radius): return _cached_trees(point, radius).filter(func(hive_tree): return float(hive_tree[3]) > 0.0).map(func(hive_tree): return [hive_tree[1], float(hive_tree[3]), float(hive_tree[4]), hive_tree[2]])   # wild hives hang on standing trees (saplings have no trunk)
 	items.trunks_near = _arrow_trunks
 	items.dig_support = func(base, radius, depth): return TreeSupport.solid_share(store.ops.edits_near(base, radius + depth), base, radius, depth)
 	items.setup(ItemTableScript.load_default(), store_dir)
@@ -1007,6 +1008,17 @@ func _ready() -> void:
 	animals.wolves.notice = func(peer, text): items._say(peer, text)
 	@warning_ignore("confusable_local_declaration")
 	animals.wolves.take_meat = func(peer): return items.take_all_meat(peer)
+	# Angry bee swarms (server_bees.gd, Dave 18 Dec 2026): after one player; under water or swimming they lose them; a homeless swarm makes a new hive.
+	@warning_ignore("confusable_local_declaration")
+	animals.bees.peer_at = func(peer): return items._peer_pos.get(peer, Vector3.INF)
+	@warning_ignore("confusable_local_declaration")
+	animals.bees.under_water = func(peer): return bool(items._head_under.get(peer, false)) or bool(items._swimming.get(peer, false))
+	@warning_ignore("confusable_local_declaration")
+	animals.bees.hurt_player = func(peer, amount, floor_hp, from): return items.hurt_player(peer, amount, false, "bees", floor_hp, "", 0.0, from)
+	@warning_ignore("confusable_local_declaration")
+	animals.bees.tell = func(peer, text): items._say(peer, text)
+	animals.bees.new_hive = items.new_swarm_hive
+	items.swarm_out = animals.bees.release
 	animals.big_game.player_info = func(): return items.wolf_info()
 	animals.thieves.loose_food = func(centre, r): return items.loose_food_near(centre, r)
 	animals.thieves.food_at = func(id): return items.loose_food_pos(id)   # a fox after one piece reads it by id

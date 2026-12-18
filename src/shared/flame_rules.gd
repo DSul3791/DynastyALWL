@@ -62,6 +62,9 @@ static func in_rain(rain: float, covered: bool) -> bool:
 # The word a message uses for a held flame: "lantern" for a carried lantern (items.json "fuel": it burns a candle or lamp oil), else "torch". Either the
 # burning row or the one put out (its "relit_item" row) may be passed.
 static func flame_word(entry: Dictionary) -> String:
+	if str(entry.get("tool_class", "")).begins_with("smoker"):
+		return "smoker"   # a Bee smoker (wild bees, Dave 18 Dec 2026): filled with plant fiber as a lantern with its candle
+
 	return "lantern" if entry.has("fuel") or str(entry.get("tool_class", "")).begins_with("lantern") else "torch"
 
 

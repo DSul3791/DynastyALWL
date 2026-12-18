@@ -760,6 +760,7 @@
 			"herd_pull_m": 4.0,
 			"model": true
 		},
+		"bee_swarm": {"number": 104, "name": "Angry bees", "target_per_player": 0, "health": 1.0, "walk_mps": 3.0, "flee_mps": 6.5, "graze_s": [2.0, 4.0], "wander_m": 2.0, "flee_run_m": 10.0, "alert_s": [0.5, 1.0], "burst_s": 1.0, "eye_m": 1.3, "habitat": {"slope_max": 2.0, "slope_run_m": 6.0, "above_player_m": 250.0, "water_edge_m": 0.0}, "active": {"day": 1.0, "dusk": 1.0, "night": 1.0}, "spawn_share": 0.0, "swarm": {"fly_mps": 6.5, "home_mps": 4.0, "sting_m": 1.8, "sting_s": 1.5, "sting_hp": 3.0, "floor_hp": 10.0, "give_up_m": 40.0, "chase_max_s": 90.0, "under_water_s": 4.0, "new_home_m": [40.0, 120.0], "life_s": 400.0, "fly_y": 1.3}, "note": "Dave 18 Dec 2026 (wild bees, server_bees.gd): a hive torn open (its tree felled, or taken without smoke) lets out an angry swarm that chases the player. The only escapes are running long enough (it gives up past give_up_m or after chase_max_s) or going under water (under_water_s with the head under or swimming). A swarm whose hive was destroyed then flies to a tree new_home_m away and makes a new hive there. Never spawned in the wild (target_per_player 0); it cannot be killed. Speeds, stings and times are Claude's picks (a player runs 9 m/s, so a sprint outruns it)."},
 		"frog": {
 			"winter": {"away": "sleeps", "x": 0.0, "note": "R-ANIMAL-WINTER: frogs sleep the winter in pond mud. Not spawned now (QA #71)."},
 			"number": 10,
@@ -7149,6 +7150,7 @@
 			"boar": [40.0, 22.0, 45.0],
 			"songbirds": [16.0, 10.0, 28.0],
 			"frog": [8.0, 5.0, 14.0],
+			"bee_swarm": [30.0, 0.0, 40.0],
 			"grouse": [24.0, 14.0, 35.0],
 			"seal": [50.0, 30.0, 60.0],
 			"seabird": [24.0, 14.0, 35.0],
@@ -7329,6 +7331,7 @@
 				"buffalo": "big_herbivore",
 				"alligator": "water_night",
 				"seal": "seal_frog",
+				"bee_swarm": "day_bird",
 				"frog": "seal_frog",
 				"hill_giant": "human",
 				"giant_goat": "day_grazer",

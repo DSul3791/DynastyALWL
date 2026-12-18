@@ -372,6 +372,8 @@ func _make_species_body(number: int, id: int, young: bool = false) -> Node3D:
 			var owl: Node3D = _make_grouse()      # stand-in only where the model file is missing (a clone without LFS); Dave's tawny owl is assets/animals/tawny_owl
 			owl.scale = Vector3.ONE * 1.0
 			return owl
+		104:
+			return _make_swarm()      # angry bees (server_bees.gd): a cloud only, no kind, so no voice, steps or carcass
 
 
 	return null   # a species number with no model is not drawn (it used to be drawn as a rabbit)
@@ -3724,6 +3726,38 @@ func _songbird_body() -> Node3D:
 
 # A frog (refs: common frog photographs): a squat olive-brown body with a pale throat, a broad blunt head with two big bulging eyes on top, folded hind legs bent in a Z, small front legs, a dark patch behind each eye.
 # About 0.08 m long, sitting. Facing -Z.
+# An angry bee swarm (Dave 18 Dec 2026): a dark cloud of specks at head height that follows the server's row.
+func _make_swarm() -> Node3D:
+	var root: Node3D = Node3D.new()
+	var rig: Node3D = Node3D.new()
+	rig.name = "Rig"
+	root.add_child(rig)
+	var cloud: CPUParticles3D = CPUParticles3D.new()
+	cloud.amount = 60
+	cloud.lifetime = 0.8
+	cloud.preprocess = 0.8
+	cloud.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	cloud.emission_sphere_radius = 0.7
+	cloud.direction = Vector3.UP
+	cloud.spread = 180.0
+	cloud.gravity = Vector3.ZERO
+	cloud.initial_velocity_min = 0.4
+	cloud.initial_velocity_max = 1.2
+	var speck: SphereMesh = SphereMesh.new()
+	speck.radius = 0.02
+	speck.height = 0.04
+	speck.radial_segments = 4
+	speck.rings = 2
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.12, 0.09, 0.02)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	speck.material = mat
+	cloud.mesh = speck
+	cloud.position = Vector3(0.0, 1.3, 0.0)
+	rig.add_child(cloud)
+	return root
+
+
 func _make_frog() -> Node3D:      # the wet coat while this one builds
 	_coat = "wet"
 	_fine_balls = true

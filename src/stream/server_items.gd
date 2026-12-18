@@ -192,6 +192,8 @@ var dig_ground: Callable         # (centre, radius) -> bool: cut a hole in the g
 var trees_along: Callable       # (a, b, reach, near, done) -> Array of [chunk Vector2i, id int, along 0..1]: standing placer trees that near the straight line from a to b, from the flora chunks round `near` not yet in `done` (a surveyed road, as it goes); set by the server scene
 var trees_near: Callable        # (point, radius) -> Array of [chunk Vector2i, id int]: standing placer trees whose root is that close; set by the server scene
 var trees_near_cached: Callable # (point, radius) -> Array of [position, species name]: the same trees from chunks already made only, cheap (the hint triggers); unset = trees_near
+var hive_trees: Callable        # (point, radius) -> Array of [root Vector3, trunk radius m, height m, species name]: standing trees from flora chunks already made (wild hives, _lay_hives); unset: no wild hives
+var swarm_out: Callable         # (at: Vector3, peer, home: Vector3) -> animal id: an angry swarm after that player (server_bees.release); home Vector3.INF: its hive is gone
 var trunks_near: Callable       # (point, radius) -> Array of [root position, trunk radius m, height m]: standing trunks an arrow can stick in (terrain_server _arrow_trunks)
 var dig_support: Callable       # (base, radius, depth) -> share 0..1 of the ground under a tree not dug away; set by the server scene
 var ground_material: Callable   # (x, z) -> the surface material's name there ("loam", "clay", "sand", ... or "rock"); set by the server scene, feeds dig yields
@@ -376,6 +378,7 @@ var _fish_stock: Dictionary = {}      # cell key -> [fish left, unix time of the
 var _last_fish: Dictionary = {}
 var _fishing_cfg: Dictionary = {}
 var _station_said: Dictionary = {}
+var _flame_item: Dictionary = {}    # peer -> item number of the flame last reported burning in hand (ACT_TORCH_BURN)
 var _torch_seen: Dictionary = {}    # peer -> msec of the last burning-torch report (ACT_TORCH_BURN): while recent, the torch bearer scares animals like a small fire
 const TORCH_REPORT_MS := 3000
 const TORCH_PROTECT_M := 9.0        # how far wolves keep from a bearer of a burning torch or lantern (a campfire's tiers are 5, 10, 20 m); Dave 6 Nov 2026: torches give the best protection of what you carry. One number with animals.json wolves torch_light_m (coordinator 23 Nov 2026, fire and light walk)
@@ -1982,6 +1985,9 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 	elif kind == Net.ACT_DOUSE:
 		_douse(peer, inv, a, b == 1)
 	elif kind == Net.ACT_TORCH_BURN:
+		if a >= 0 and a < inv.slot_count:
+			_flame_item[peer] = inv.numbers[a]   # which flame burns in hand: a lit Bee smoker calms a hive (_take_hive)
+
 		_torch_burn(peer, inv, a)
 	elif kind == Net.ACT_RELIGHT:
 		_relight(peer, inv, a, b)
@@ -9791,6 +9797,10 @@ func _kit_parts(kit: int, start: int) -> Array:
 func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 	var it: Dictionary = _items.get(id, {})
 
+	if is_tree_hive(it):
+		_take_hive(peer, inv, id)
+		return
+
 	if it.has("struct"):
 		_take_down(peer, inv, id)
 		return
@@ -10550,6 +10560,9 @@ func _sync_row(peer: int, id: int, it: Dictionary, rec: Array, site_view: Array)
 	if not site_view.is_empty():
 		extra["site"] = site_view
 
+	if is_tree_hive(it):
+		extra["hive"] = 1   # a wild hive on a trunk: drawn where it hangs, never dropped to the ground
+
 	if it.has("struct") and bool(it["struct"].get("road", false)):
 		extra["road"] = true   # a surveyed road's patch (the client keeps the grass off 2 m either side)
 
@@ -11124,7 +11137,7 @@ func _load_world_items() -> void:
 			if _rafts.is_raft_kind(str(entry["struct"]["kind"])) and row.size() > 24 and typeof(row[24]) == TYPE_STRING:
 				_rafts.restore_state(entry["struct"], str(row[24]))   # a raft's sail step and anchor (server_rafts.saved_state)
 
-			var hours_kept: bool = bool(_structures.get(str(entry["struct"]["kind"]), {}).get("fish_trap", false)) or bool(_structures.get(str(entry["struct"]["kind"]), {}).get("sap_tap", false)) or _structures.get(str(entry["struct"]["kind"]), {}).has("coop") or _structures.get(str(entry["struct"]["kind"]), {}).has("cage")
+			var hours_kept: bool = bool(_structures.get(str(entry["struct"]["kind"]), {}).get("fish_trap", false)) or bool(_structures.get(str(entry["struct"]["kind"]), {}).get("sap_tap", false)) or _structures.get(str(entry["struct"]["kind"]), {}).has("beehive") or _structures.get(str(entry["struct"]["kind"]), {}).has("coop") or _structures.get(str(entry["struct"]["kind"]), {}).has("cage")
 
 			if hours_kept and row.size() > 24 and typeof(row[24]) == TYPE_STRING:
 				var trap_state: Variant = JSON.parse_string(str(row[24]))
@@ -12212,6 +12225,7 @@ func _lay_out_cell(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void:
 		kinds.resize(kinds.size() + heaps)   # the bank stones' key numbers start after the heaps
 
 	_lay_out_leaves(cell, cell_m, cfg.get("leaves", {}), stick_spots)
+	_lay_hives(cell, cell_m)
 	part_usec = _cell_part("stones and sticks", part_usec)
 	_bank_ground_usec = 0
 	_bank_water_usec = 0
@@ -14464,6 +14478,7 @@ func _fell_record(chunk: Vector2i, info: Dictionary, away: Vector2, feller: Stri
 
 	var feller_peer: Variant = _peer_key.find_key(feller) if feller != "" else null
 	_credit_feller(feller_peer, landed)
+	_hives_fall(spot, feller_peer)
 	var along: Vector3 = Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 	_falls[stump_id] = {"shared": fall, "pieces": pieces, "hinge": hinge, "along": along, "length": float(tree["length"]), "radius": radius, "small": _is_small_tree(tree, _drops.get("trunk", {})), "peer": feller_peer}
 	_dirty = true
@@ -17204,14 +17219,14 @@ func _relight(peer: int, inv, id: int, want: int = 0) -> void:
 
 			if fuel_slot < 0:
 				if slot == order_first:
-					_say(peer, "Your lantern is out of fuel. It takes %s." % table.name_of(fuel))
+					_say(peer, "Your %s is out of fuel. It takes %s." % [FlameRules.flame_word(lit_row), table.name_of(fuel)])
 					return
 
 				continue
 
 			inv.take_from_slot(fuel_slot, 1)
 			inv.wear[slot] = 0
-			said = "You put %s in your lantern and light it." % table.sentence_name(fuel)
+			said = "You put %s in your %s and light it." % [table.sentence_name(fuel), FlameRules.flame_word(lit_row)]
 
 		inv.numbers[slot] = table.number_of(back)
 		_say(peer, said)
@@ -17259,7 +17274,7 @@ func _torch_burn(peer: int, inv, slot: int) -> void:
 	if entry.has("fuel") and dark > 0:
 		inv.numbers[slot] = dark
 		inv.wear[slot] = int(ceil(burn_s * 10.0))
-		_say(peer, "Your lantern has burned its %s. Press its key with another in your pack to light it again." % table.sentence_name(table.number_of(str(entry["fuel"]))))
+		_say(peer, "Your %s has burned its %s. Press its key with another in your pack to light it again." % [FlameRules.flame_word(entry), table.sentence_name(table.number_of(str(entry["fuel"])))])
 		_send_changes(peer, inv, before)
 		return
 
@@ -17628,7 +17643,7 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 	if _traps.is_kind(str(def["kind"])):
 		_traps.on_placed(peer, _next_id - 1)
 
-	if bool(_structures.get(str(def["kind"]), {}).get("fish_trap", false)) or bool(_structures.get(str(def["kind"]), {}).get("sap_tap", false)):
+	if bool(_structures.get(str(def["kind"]), {}).get("fish_trap", false)) or bool(_structures.get(str(def["kind"]), {}).get("sap_tap", false)) or _structures.get(str(def["kind"]), {}).has("beehive"):
 		entry["struct"]["rolled_s"] = _now_game_s()   # its first hour starts now (_fish_trap_catch_up, _sap_tap_catch_up)
 
 	if bool(_structures.get(str(def["kind"]), {}).get("on_rope", false)) and water_depth_at.is_valid():
@@ -20242,6 +20257,9 @@ func _chest_of(peer: int, id: int):
 
 		if bool(def.get("sap_tap", false)):
 			_sap_tap_catch_up(id, it, chest)   # its hours of sap when someone comes to look
+
+		if def.has("beehive"):
+			_beehive_catch_up(id, it, chest)   # its hours of honey when someone comes to look
 
 		if def.has("coop") or def.has("cage"):
 			coops.catch_up(id)   # a chicken coop: its hens' hours, fed and laid, when someone comes to look
@@ -26992,6 +27010,255 @@ func _tree_beside(at: Vector3, def: Dictionary) -> bool:
 	return false
 
 
+# --- Wild bees (Dave 18 Dec 2026, thread "Add wild bees and beehives"; numbers in data/items/structures.json wooden_beehive and drops.json
+# ground_scatter hives) ---
+# A wild hive hangs on a standing tree: a loose Wild beehive row whose inst names its tree ("tree_hive": [root x, root z]), at its trunk's side.
+# Laid from the seed with the ground scatter (_lay_hives, key HIVE_KEY | cell bits | slot), so the same trees carry them and a taken one stays
+# gone; a swarm's new hive (_new_swarm_hive) is an ordinary saved row. E on it (_take_hive) with a lit Bee smoker burning in hand takes it
+# calmly; without one its bees come out after the player and the hive stays. A felled tree (_fell_record, _hives_fall) destroys its hive and
+# the homeless swarm chases the feller, then makes a new hive on another tree (server_bees.gd).
+const HIVE_KEY := (1 << 48) | (1 << 49)   # bits 48 and 49 together are in no other key (FIELD_KEY's 48 goes with 50, POCKET_KEY's 49 with 50 and 52)
+
+
+func is_tree_hive(it: Dictionary) -> bool:
+	return not it.is_empty() and not it.has("struct") and (it.get("inst", {}) as Dictionary).has("tree_hive")
+
+
+func _hive_cfg() -> Dictionary:
+	return (_drops.get("ground_scatter", {}) as Dictionary).get("hives", {})
+
+
+# The wild hives of one scatter cell: each standing broadleaf or conifer tree tall enough, by its own seeded roll at chance_per_tree, carries one
+# at most per_cell_max a cell; low_share of them hang within reach (low_m), the rest high (high_m: only a felled tree brings them down).
+# shortcut: the trees come from flora chunks already made (hive_trees); a cell laid before its flora is made has none this time round.
+func _lay_hives(cell: Vector2i, cell_m: float) -> void:
+	var cfg: Dictionary = _hive_cfg()
+
+	if cfg.is_empty() or not hive_trees.is_valid() or table.number_of("wild_beehive") <= 0:
+		return
+
+	var centre: Vector3 = Vector3((float(cell.x) + 0.5) * cell_m, 0.0, (float(cell.y) + 0.5) * cell_m)
+	var slot: int = 0
+
+	for tree in hive_trees.call(centre, cell_m * 0.75):
+		var root: Vector3 = tree[0]
+
+		if slot >= int(cfg.get("per_cell_max", 1)) or floori(root.x / cell_m) != cell.x or floori(root.z / cell_m) != cell.y:
+			continue
+
+		var roll: RandomNumberGenerator = RandomNumberGenerator.new()
+		roll.seed = hash([world_seed, snappedf(root.x, 0.1), snappedf(root.z, 0.1), "hive"])
+
+		if roll.randf() >= float(cfg.get("chance_per_tree", 0.01)) or float(tree[2]) < float(cfg.get("tree_min_m", 6.0)):   # luck-exempt: seeded world layout
+			continue
+
+		var key: int = HIVE_KEY | ((cell.x & 0xfffff) << 28) | ((cell.y & 0xfffff) << 8) | slot
+		slot += 1
+
+		if not _taken.has(key):
+			_items[_next_id] = _hive_row(root, float(tree[1]), float(tree[2]), roll, cfg)
+			_items[_next_id]["scatter"] = key
+			_next_id += 1
+
+
+# A hive record on the trunk of the tree rooted at `root`: low or high by low_share, on a seeded side of the trunk.
+func _hive_row(root: Vector3, trunk_r: float, height: float, roll: RandomNumberGenerator, cfg: Dictionary) -> Dictionary:
+	var span: Array = cfg.get("low_m", [1.6, 2.2]) if roll.randf() < float(cfg.get("low_share", 0.4)) else cfg.get("high_m", [4.0, 7.0])   # luck-exempt: seeded world layout
+	var up: float = minf(roll.randf_range(float(span[0]), float(span[1])), height * 0.6)   # luck-exempt: seeded world layout
+	var yaw: float = roll.randf() * TAU   # luck-exempt: seeded world layout
+	var side: Vector2 = Vector2.from_angle(yaw) * (maxf(trunk_r, 0.1) + 0.12)
+	return {"number": table.number_of("wild_beehive"), "count": 1, "pos": Vector3(root.x + side.x, root.y + up, root.z + side.y), "left": 1.0e9, "rot_y": yaw, "inst": {"tree_hive": [root.x, root.z]}}
+
+
+# E on a wild hive: with a lit Bee smoker burning in hand it is taken whole; without one its bees come out after the player and it stays.
+func _take_hive(peer: int, inv, id: int) -> void:
+	var it: Dictionary = _items.get(id, {})
+
+	if not _peer_pos.has(peer) or inv == null:
+		return
+
+	if _peer_pos[peer].distance_to(it["pos"]) > Interact.server_reach_m():
+		_reject_far(peer)
+		return
+
+	if not (torch_burning(peer) and int(_flame_item.get(peer, 0)) == table.number_of("bee_smoker")):
+		if not _swarm_from(it["pos"]) and swarm_out.is_valid():   # one swarm at a time out of a hive
+			swarm_out.call(it["pos"], peer, it["pos"])
+			_hive_swarms[id] = Time.get_ticks_msec()
+
+		_say(peer, "The bees boil out of the hive! Smoke them first with a lit Bee smoker.")
+		_reject(peer, 0)
+		return
+
+	var number: int = table.number_of("wild_beehive")
+
+	if _fit(peer, inv, number, 1) == 0 or inv.add(number, 1) > 0:
+		_say(peer, "Too heavy to carry any more")
+		_reject(peer, 2)
+		return
+
+	_take_from(id, 1)
+	_goal_event(peer, "hive_taken")
+	_say(peer, "The smoke calms the bees. You take the hive.")
+
+
+var _hive_swarms: Dictionary = {}   # hive world id -> msec its bees came out: not again for HIVE_SWARM_MS
+
+
+const HIVE_SWARM_MS := 30000
+
+
+func _swarm_from(at: Vector3) -> bool:
+	for id in _hive_swarms.keys():
+		if Time.get_ticks_msec() - int(_hive_swarms[id]) > HIVE_SWARM_MS:
+			_hive_swarms.erase(id)
+		elif _items.has(id) and (_items[id]["pos"] as Vector3).distance_to(at) < 0.5:
+			return true
+
+	return false
+
+
+# A tree felled at `spot`: every hive on it is destroyed and its homeless swarm comes for the feller (or the nearest player).
+func _hives_fall(spot: Vector3, feller_peer: Variant) -> void:
+	for id in _ids_near(spot, 2.0):
+		var it: Dictionary = _items.get(id, {})
+
+		if not is_tree_hive(it):
+			continue
+
+		var root: Array = it["inst"]["tree_hive"]
+
+		if Vector2(float(root[0]) - spot.x, float(root[1]) - spot.z).length() > 0.3:
+			continue
+
+		var at: Vector3 = it["pos"]
+		_take_from(id, int(it["count"]))   # a scatter hive's key is taken: it never comes back on this stump
+		var peer: Variant = feller_peer if feller_peer != null else _nearest_peer(at, 60.0)
+
+		if peer != null and swarm_out.is_valid():
+			swarm_out.call(at, int(peer), Vector3.INF)
+			_say(int(peer), "The hive smashes as the tree comes down!")
+
+
+func _nearest_peer(at: Vector3, within: float) -> Variant:
+	var best: Variant = null
+	var best_d: float = within
+
+	for peer in _peer_pos:
+		var d: float = (_peer_pos[peer] as Vector3).distance_to(at)
+
+		if d < best_d:
+			best_d = d
+			best = peer
+
+	return best
+
+
+# A homeless swarm settles: a new hive on a standing tree between min_m and max_m from `near` (server_bees new_hive). The root of its tree, or
+# Vector3.INF when none stands there.
+func new_swarm_hive(near: Vector3, min_m: float, max_m: float) -> Vector3:
+	var cfg: Dictionary = _hive_cfg()
+
+	if not hive_trees.is_valid() or table.number_of("wild_beehive") <= 0:
+		return Vector3.INF
+
+	var roll: RandomNumberGenerator = RandomNumberGenerator.new()
+	roll.randomize()   # luck-exempt: where a swarm settles, no player outcome
+
+	for tree in hive_trees.call(near, max_m):
+		var root: Vector3 = tree[0]
+		var d: float = Vector2(root.x - near.x, root.z - near.z).length()
+
+		if d < min_m or float(tree[2]) < float(cfg.get("tree_min_m", 6.0)) or roll.randf() > 0.3:   # luck-exempt: which tree
+			continue
+
+		var taken: bool = false
+
+		for id in _ids_near(root, 2.0):
+			if is_tree_hive(_items.get(id, {})):
+				taken = true
+				break
+
+		if taken:
+			continue
+
+		var row: Dictionary = _hive_row(root, float(tree[1]), float(tree[2]), roll, cfg)
+		_items[_next_id] = row
+		_next_id += 1
+		_dirty = true
+		return Vector3(row["pos"].x, root.y, row["pos"].z)
+
+	return Vector3.INF
+
+
+# Wooden beehives (structures.json "beehive", Dave 18 Dec 2026: "bee hives will have a base speed and amount of honey they make over a day/per
+# hour but if they are placed near a garden depending on the amount of things planted in the garden they will gain an amount and a speed bonus
+# upto 100% more of each"). Each batch gives honey_per_batch Honey and comes every honey_every_h game hours; the crops growing within garden_m
+# raise both by up to double at garden_full crops. Like the Sap tap, the hours since struct.rolled_s are worked out when someone opens it, at
+# most BEEHIVE_CATCH_UP_H of them, no bees in winter, up to honey_max in its store.
+const BEEHIVE_CATCH_UP_H := 240
+
+
+func _beehive_catch_up(id: int, it: Dictionary, box) -> void:
+	var st: Dictionary = it["struct"]
+	var row: Dictionary = (_structures.get(str(st.get("kind", "")), {}) as Dictionary).get("beehive", {})
+	var now_s: float = _now_game_s()
+
+	if not st.has("rolled_s"):
+		st["rolled_s"] = now_s
+		_dirty = true
+		return
+
+	var whole_h: int = floori((now_s - float(st["rolled_s"])) / 3600.0)
+
+	if whole_h <= 0:
+		return
+
+	st["rolled_s"] = float(st["rolled_s"]) + float(whole_h) * 3600.0
+	_dirty = true
+	var honey: int = table.number_of("honey")
+
+	if honey <= 0 or _season_of(it["pos"]) == "winter":
+		return   # the bees keep to the hive in winter
+
+	var bonus: float = garden_bonus(it["pos"], row)
+	var batches: float = float(mini(whole_h, BEEHIVE_CATCH_UP_H)) / float(row.get("honey_every_h", 4.0)) * (1.0 + bonus)   # the pace: up to double
+	var due: float = float(st.get("honey", 0.0)) + batches * float(row.get("honey_per_batch", 1)) * (1.0 + bonus)   # the amount: up to double
+	var room: int = maxi(int(row.get("honey_max", 40)) - box.count_of(honey), 0)
+	var add: int = mini(floori(due), room)
+	st["honey"] = due - float(floori(due)) if add == floori(due) else 0.0   # a full hive makes no more
+
+	if add > 0:
+		box.add(honey, add)
+		_push_box(id, box)
+
+
+# 0 to 1: the crops growing within garden_m of a hive at `at`, over garden_full.
+func garden_bonus(at: Vector3, row: Dictionary) -> float:
+	var reach: float = float(row.get("garden_m", 30.0))
+	var crops: int = 0
+
+	for key in _crops:
+		var spot: Vector3 = _bed_key_pos(str(key))
+
+		if spot != Vector3.ZERO and Vector2(spot.x - at.x, spot.z - at.z).length() <= reach:
+			crops += 1
+
+	return clampf(float(crops) / maxf(float(row.get("garden_full", 40)), 1.0), 0.0, 1.0)
+
+
+# A crop at `at` with a Wooden beehive within its garden_m yields crop_yield_x (Dave 18 Dec 2026: "bees hives should increase the yeilds of
+# plants around them for say 30m in all directions"); else 1.
+func _hive_yield_x(at: Vector3) -> float:
+	for kind in _structures:
+		var row: Dictionary = (_structures[kind] as Dictionary).get("beehive", {})
+
+		if not row.is_empty() and at != Vector3.ZERO and _built_within(at, str(kind), float(row.get("garden_m", 30.0))):
+			return float(row.get("crop_yield_x", 1.25))
+
+	return 1.0
+
+
 # Fish traps (structures.json "fish_trap": true, fishing.json "trap"; Part C plan 2): each game hour a trap rolls the fishing cell's stock at
 # hour_chance, or bait_chance with a bait from trap.bait in its slots, which a catch uses up. The fish goes into its slots, so E takes it out
 # like a chest; a full trap or a frozen one catches nothing. Every fish counts against the cell's stock, so traps cannot empty a pond faster
@@ -30431,6 +30698,7 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 		var n: int = whole if full else maxi(int(ceil(float(whole) / 2.0)), 1)
 		n = roundi(float(n) * (COMPOST_YIELD if bool(crop.get("compost", false)) else 1.0))   # QA #118: a fed bed (compost) gives a bigger crop
 		n = roundi(float(n) * (TRELLIS_YIELD if bool(def.get("climbs", false)) and _built_within(_bed_key_pos(key), "wooden_trellis", TRELLIS_REACH_M) else 1.0))   # a climbing crop beside a Trellis (coordinator 13 Dec 2026)
+		n = roundi(float(n) * _hive_yield_x(_bed_key_pos(key)))   # bees from a Wooden beehive within its garden_m (Dave 18 Dec 2026)
 		give(peer, table.number_of(str(row[0])), n)
 
 	var back: Array = def.get("seeds_back", [])

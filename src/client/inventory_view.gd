@@ -4177,6 +4177,10 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		if natural:
 			_world[id]["natural"] = true   # dressed by _dress_natural: _snap_loose keeps its own height over the ground
 
+		if state == 0 and row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("hive"):
+			_world[id]["hive"] = true   # a wild hive on a tree trunk (wild bees, Dave 18 Dec 2026): it hangs where it is, never snapped down; bees about it
+			node.add_child(_hive_bees())
+
 		if state == 0 and _is_log(int(row[1])) and int(row[2]) >= 2:
 			_world[id]["log_pile"] = true   # a log pile (LogPile): lies still along its first log's turn, drawn by _refresh_pile
 			_world[id]["pile_yaw"] = _row_pose(row).x
@@ -4239,6 +4243,31 @@ func _note_slowest_row(since_usec: int, row_name: String) -> void:
 		_slowest_row = row_name
 
 
+# A few bees busy round a wild hive: small dark-gold specks drifting about it (no server state, no collision).
+static func _hive_bees() -> Node3D:
+	var bees: CPUParticles3D = CPUParticles3D.new()
+	var dot: SphereMesh = SphereMesh.new()
+	dot.radius = 0.012
+	dot.height = 0.02
+	dot.radial_segments = 4
+	dot.rings = 2
+	var gold: StandardMaterial3D = StandardMaterial3D.new()
+	gold.albedo_color = Color(0.45, 0.33, 0.08)
+	dot.material = gold
+	bees.mesh = dot
+	bees.amount = 16
+	bees.lifetime = 2.5
+	bees.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	bees.emission_sphere_radius = 0.35
+	bees.direction = Vector3(1.0, 0.3, 0.0)
+	bees.spread = 180.0
+	bees.gravity = Vector3.ZERO
+	bees.initial_velocity_min = 0.3
+	bees.initial_velocity_max = 0.8
+	bees.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return bees
+
+
 # The server places a loose item by the generated height field; the drawn ground is the voxel surface, up to about half a metre off, so a
 # lump could hang in the air (Dave 2026-10-23, rig: 0.40 m). A loose item within 1 m of the drawn ground rests on it; one whose chunk is not
 # drawn yet is tried again each second.
@@ -4254,7 +4283,7 @@ func _snap_loose(id: int, tries: int = SNAP_TRIES) -> void:
 
 	var on_fire: bool = _lit_state(int(entry.get("state", 0))) or StructureLook.is_unlit_fire(int(entry.get("state", 0)))   # a fire rests on the drawn ground too (it hung about a metre up where the drawn ground sits under the server's height field, Dave 2 Nov)
 
-	if entry.is_empty() or (int(entry.get("state", 0)) != 0 and not on_fire) or not _ground_below.is_valid() or _rolling.has(id) or _falling.has(id):
+	if entry.is_empty() or (int(entry.get("state", 0)) != 0 and not on_fire) or not _ground_below.is_valid() or _rolling.has(id) or _falling.has(id) or entry.has("hive"):
 		_unsnapped.erase(id)
 		return
 

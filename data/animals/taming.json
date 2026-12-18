@@ -54,6 +54,7 @@
 		90.0
 	],
 	"never": {
+		"bee_swarm": "an angry swarm out of a hive, not an animal to keep",
 		"goblin": "people, not animals",
 		"bandit": "people, not animals",
 		"hill_giant": "a people of their own, not animals",
