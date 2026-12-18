@@ -555,6 +555,8 @@
 		"metal_window_2x4": 6.1,
 		"metal_window_2x2": 6.1,
 		"glass_ceiling": 6.1,
+		"glass_roof": 6.1,
+		"glass_roof_65": 6.1,
 		"seed_bundle": 0.03,
 		"seeds": 0.000006,
 		"sloes": 0.003,

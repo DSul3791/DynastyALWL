@@ -2441,6 +2441,26 @@ static func glass_ceiling() -> Node3D:
 	return root
 
 
+# A Glass roof 45 or 65 (Dave 18 Dec 2026): the tier_panel shape (2 m wide over a 2 m run, rising toward -Z) in glass on iron bars. Three iron rafters
+# down the slope and four iron bars across it hold the glass. The same tilted slab collider as tier_panel.
+static func glass_panel(slope_deg: float = 45.0) -> Node3D:
+	var tilt: float = deg_to_rad(slope_deg)
+	var length: float = 2.0 / cos(tilt)         # down the slope, for a 2 m run
+	var turn: Vector3 = Vector3(tilt, 0.0, 0.0)
+	var iron: StandardMaterial3D = _iron_mat()
+	var root: Node3D = Node3D.new()
+	_box_rot(root, Vector3(2.0, 0.02, length), Vector3.ZERO, turn, _glass_mat())
+
+	for x in [-0.97, 0.0, 0.97]:
+		_box_rot(root, Vector3(0.06, 0.08, length), Vector3(x, 0.0, 0.0) + _roof_off(tilt, -0.03), turn, iron)   # a rafter down the slope
+
+	for f in [-0.48, -0.16, 0.16, 0.48]:
+		_box_rot(root, Vector3(2.0, 0.06, 0.05), _roof_along(tilt, length * f) + _roof_off(tilt, -0.02), turn, iron)   # a bar across the slope
+
+	_solid(root, Vector3(2.0, 0.16, length), Vector3.ZERO, turn)
+	return root
+
+
 # An antler mount on the wall (the wall at z = 0): a wooden shield plaque 0.4 by 0.34 m, a skull cap, and a pair of branched antlers sweeping up and out, four tines each.
 static func antler_mount() -> Node3D:
 	_tier_materials()

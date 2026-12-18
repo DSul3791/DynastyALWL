@@ -56,9 +56,14 @@ func _data_checks(cfg: Dictionary) -> void:
 
 	var ceiling: Dictionary = structures.get("glass_ceiling", {})
 	check(str(ceiling.get("piece_kind", "")) == "floor" and float(ceiling.get("footprint_x", 0.0)) == 2.0 and float(ceiling.get("footprint_z", 0.0)) == 2.0, "glass_ceiling: a 2 by 2 m ceiling piece")
+
+	for pair in [["glass_roof", 45.0], ["glass_roof_65", 26.565]]:
+		var roof: Dictionary = structures.get(pair[0], {})
+		check(str(roof.get("piece_kind", "")) == Rules.ROOF_PANEL_KIND and absf(float(roof.get("slope_deg", 0.0)) - float(pair[1])) < 0.001 and bool(roof.get("shelter", false)), "%s: a roof panel at %.1f degrees" % pair)
+
 	var bps: Dictionary = _read("blueprints.json").get("blueprints", {})
 
-	for kind in [GLASS["2x4"], GLASS["2x2"], "glass_ceiling"]:
+	for kind in [GLASS["2x4"], GLASS["2x2"], "glass_ceiling", "glass_roof", "glass_roof_65"]:
 		check(bps.has(kind) and str(bps[kind]["structure"]) == kind and JSON.stringify(bps[kind]["cost"]) == JSON.stringify([["metal_window", 1.0]]) and int(bps[kind]["hammer"]) == 1, "%s: the hammer builds it from one Metal window" % kind)
 
 	var recipes: Dictionary = _read("recipes.json").get("recipes", {})

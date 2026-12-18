@@ -2003,8 +2003,8 @@ def glass_windows():
     makers = [k for k, r in cfg["structures"].items() if "glass" in r.get("smelt", {}).get("jobs", [])]
     check("R-BUILD-GLASS-WINDOWS", job.get("bellows") is True and job.get("out", [""])[0] == "glass_pane" and job.get("in", [[""]])[0][0] == "sand" and sorted(makers) == ["improved_smelter", "large_forge"], f"glass panes are fired from sand with air, in the Improved and Advanced smelters ({makers})")
     bps = data("data/items/blueprints.json")["blueprints"]
-    placed = {k: bps.get(k, {}).get("cost") for k in ("metal_window_2x4", "metal_window_2x2", "glass_ceiling")}
-    check("R-BUILD-GLASS-WINDOWS", all(c == [["metal_window", 1]] for c in placed.values()) and all(cfg["structures"][k].get("attach_to") == "window" for k in ("metal_window_2x4", "metal_window_2x2")) and cfg["structures"]["glass_ceiling"].get("piece_kind") == "floor", f"one Metal window sets a window's glass or a Glass ceiling ({placed})")
+    placed = {k: bps.get(k, {}).get("cost") for k in ("metal_window_2x4", "metal_window_2x2", "glass_ceiling", "glass_roof", "glass_roof_65")}
+    check("R-BUILD-GLASS-WINDOWS", all(c == [["metal_window", 1]] for c in placed.values()) and all(cfg["structures"][k].get("attach_to") == "window" for k in ("metal_window_2x4", "metal_window_2x2")) and cfg["structures"]["glass_ceiling"].get("piece_kind") == "floor" and all(cfg["structures"][k].get("piece_kind") == "roof_panel" for k in ("glass_roof", "glass_roof_65")), f"one Metal window sets a window's glass, a Glass ceiling or a Glass roof 45 or 65 ({placed})")
     recipe = data("data/items/recipes.json")["recipes"].get("metal_window", {})
     check("R-BUILD-GLASS-WINDOWS", sorted(n[0] for n in recipe.get("needs", [])) == ["glass_pane", "iron_window_frame"], "a Metal window is an Iron window frame and Glass panes")
 
