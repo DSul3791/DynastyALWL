@@ -2368,7 +2368,6 @@ static func flower_pot() -> Node3D:
 	return root
 
 
-# An antler mount on the wall (the wall at z = 0): a wooden shield plaque 0.4 by 0.34 m, a skull cap, and a pair of branched antlers sweeping up and out, four tines each.
 # Window shutters (QA #173): two board leaves hung on the wall over a window (a window wall's opening is 1 m wide, 0.9 to 1.7 m up).
 # Shut, they cover the opening; open, they lie flat against the wall either side of it. The origin is on the floor at the wall, as for the
 # other wall-hung pieces (antler_mount).
@@ -2392,6 +2391,7 @@ static func window_shutters(open: bool = false) -> Node3D:
 	return root
 
 
+# An antler mount on the wall (the wall at z = 0): a wooden shield plaque 0.4 by 0.34 m, a skull cap, and a pair of branched antlers sweeping up and out, four tines each.
 static func antler_mount() -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
