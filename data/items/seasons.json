@@ -2395,7 +2395,7 @@
 				"all"
 			],
 			"months": "all year",
-			"note": "no migration or hibernation in the data yet; bears and hedgehogs should be absent in winter (ANIMAL_SPEC.md)"
+			"note": "sleeps the winter in its cave den (animals.json winter row, R-ANIMAL-WINTER); wakes in spring starving"
 		},
 		"mountain_goat": {
 			"seasons": [
@@ -2556,7 +2556,7 @@
 				"all"
 			],
 			"months": "all year",
-			"note": "no hibernation in the data yet (same as the brown bear)"
+			"note": "away in winter: hibernates out of sight (animals.json winter row, R-ANIMAL-WINTER)"
 		},
 		"elk": {
 			"seasons": [

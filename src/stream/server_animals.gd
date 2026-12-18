@@ -1749,7 +1749,7 @@ func tick(delta: float) -> void:
 
 		# An animal whose hours are over (a songbird at night, a boar at noon: its activity chance is at most off_hours_chance) leaves once no player is close to it,
 		# and only where no player can see it go (coordinator 3 Dec 2026: a horse or bear 50 m off in open ground no longer winks out at dusk; it beds down until out of view).
-		if not kept and not trapped and not a.has("bowl_home") and near_d > float(cfg.get("off_hours_despawn_m", 80.0)) and hour_now.is_valid() and activity_chance(def_s) <= float(cfg.get("off_hours_chance", 0.05)) and _out_of_view_now(a, players):
+		if not kept and not trapped and not a.has("bowl_home") and near_d > float(cfg.get("off_hours_despawn_m", 80.0)) and hour_now.is_valid() and activity_chance(def_s) <= float(cfg.get("off_hours_chance", 0.05)) and not (bool(a.get("in_cave", false)) and winter_sleeper(def_s) and winter_x(def_s) <= 0.0) and _out_of_view_now(a, players):   # a bear asleep in its cave den for the winter stays there
 			gone.append(id)
 			continue
 
@@ -2019,6 +2019,16 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 	if a.has("penned"):
 		_penned(a, dt)   # in its cage (server_coops.gd): it sits where it is, no flight, no fear
 		return
+
+	# Out of its winter sleep (R-ANIMAL-WINTER): a bear that slept the winter in its den wakes in spring starving, so bolder (hunger.threat_x)
+	# until it has eaten its meals (Dave 18 Dec 2026: "come out more aggressive in the spring").
+	if winter_sleeper(def) and bool(a.get("in_cave", false)) and winter_x(def) <= 0.0:
+		a["wintered"] = true
+	elif a.has("wintered") and _season_here() != "winter":
+		a.erase("wintered")
+
+		if def.has("hunger") and not a.has("mother") and not bool(a.get("protective", false)):
+			a["starving"] = true
 
 	if a.has("tamed_by") and _tamer_seen(a, seen_p):
 		seen_d = INF   # tamed by feeding (server_taming.gd): it never flees from or stands to its tamer
@@ -2938,6 +2948,7 @@ func _top_up(players: Array, only: int) -> void:
 
 	for p in [players[only]]:
 		sun_z = p.z   # what turns up now goes by the sun of the player's row
+		_here = p     # and by the season of the player's row (winter_x)
 		# One pass over the animals counts them all near this player, by species (it was one pass per species: 22 species x 150
 		# animals each top-up once species 17 to 22 came in, Tyler 7 Nov 2026: tick 1.89 -> 2.14 ms).
 		var spawn_max_sq: float = pow(float(cfg.get("spawn_max_m", 250.0)), 2.0)
@@ -2978,7 +2989,14 @@ func _top_up(players: Array, only: int) -> void:
 			if def.has("spawn_share") and rng.randf() > float(def["spawn_share"]):   # luck-exempt: rare species turn up on some top-ups only
 				continue
 
-			if rng.randf() > activity_chance(def):   # luck-exempt: night animals rarely turn up by day and the other way round
+			# Winter: a sleeper (the bear) is made only asleep in a cave den; a species that is away is not made (winter_x 0).
+			var wintering: bool = winter_x(def) <= 0.0
+			var den_sleeper: bool = wintering and winter_sleeper(def) and CAVE_DEN_SPECIES.has(sp)
+
+			if have >= int(round(float(def.get("target_per_player", 6)) * winter_x(def))) and not den_sleeper:
+				continue   # a species partly away in winter (geese, songbirds): only its winter share near a player
+
+			if not den_sleeper and rng.randf() > activity_chance(def):   # luck-exempt: night animals rarely turn up by day and the other way round
 				continue
 
 			# A cave den near the player comes first (Dave 19 Nov 2026): the animal is made at the mouth, its den.
@@ -2986,6 +3004,9 @@ func _top_up(players: Array, only: int) -> void:
 
 			if den_mouth.x != INF:
 				_give_den_path(spawn(sp, den_mouth.x, den_mouth.y), def)   # a species with a "den" row (the bear) takes its spawn spot, the mouth, as its den
+				continue
+
+			if wintering:
 				continue
 
 			# A species with a daily clock is made at its places (a warren, a deer range) once the ground round the player is worked out.
@@ -3579,9 +3600,25 @@ func _active_value(def: Dictionary, hour: float) -> float:
 		var span: Array = cfg.get("rest", {}).get("midday_hours", [11.0, 15.0])
 
 		if hour >= float(span[0]) and hour < float(span[1]):
-			return float(row["midday"])
+			return float(row["midday"]) * winter_x(def)
 
-	return float(row.get(period, 1.0))
+	return float(row.get(period, 1.0)) * winter_x(def)
+
+
+# Winter (R-ANIMAL-WINTER, Dave 18 Dec 2026: bears sleep in their dens all winter, some birds are gone): a species row's "winter"
+# {"away": "sleeps" or "migrates", "x": share} in the season where the animal is (_season_here). x 0: none about (its activity is 0, so
+# it rests, a bear goes into its cave den, and the others leave out of sight); between 0 and 1: only that share of the usual number.
+# 1 outside winter, without a row or without a clock.
+func winter_x(def: Dictionary) -> float:
+	if not def.has("winter") or _season_here() != "winter":
+		return 1.0
+
+	return clampf(float(def["winter"].get("x", 0.0)), 0.0, 1.0)
+
+
+# Asleep for the winter in a cave den: kept there (not sent off for its hours) until spring, then it wakes starving.
+func winter_sleeper(def: Dictionary) -> bool:
+	return def.has("winter") and str(def["winter"].get("away", "")) == "sleeps"
 
 
 # Resting (MikeW 2026-11-02, Dave's behaviour list): outside its active hours (its "active" chance for the period at or under rest.below)
