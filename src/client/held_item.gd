@@ -661,6 +661,21 @@ func _save_plan_here() -> void:
 	_inv._on_notice(text)
 
 
+# "Remove blueprints" (Dave 18 Dec 2026): the blueprint under the crosshair, up to the plan reach (the upper floor seen from the ground), goes to
+# the server, which takes it down with every blueprint of the player's own joined to it (server_items._clear_sites).
+func _clear_sites_here() -> void:
+	var from: Vector3 = _camera.global_position
+	var aim: Vector3 = -_camera.global_transform.basis.z
+	var hit: Dictionary = _camera.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + aim * PlacementRules.PLAN_REACH_M))
+	var id: int = _inv.site_on_ray(from, aim, PlacementRules.PLAN_REACH_M, from.distance_to(hit["position"]) if not hit.is_empty() else INF)
+
+	if id == 0:
+		_inv._on_notice("Aim at a blueprint")
+		return
+
+	_net.inventory_action.rpc_id(1, Net.ACT_CLEAR_SITES, id, 0, 0, Vector3.ZERO)
+
+
 # A saved plan placed: the anchor goes where the ghost is and the other pieces follow, one every PLAN_STEP_MSEC so nothing stalls a frame and
 # the server has each piece in place before the next arrives. The server checks every piece (ground, blocks) as if placed by hand; it takes nothing and allows PLAN_REACH_M.
 const PLAN_STEP_MSEC := 150
@@ -1550,13 +1565,15 @@ func mouse_button(button: int, pressed: bool) -> bool:
 	if _pipe_hand():
 		return _pipe_click(button, pressed)
 
-	if holding and _hammer_tier() > 0 and (blueprints.mode == "save" or blueprints.mode == "repair"):
+	if holding and _hammer_tier() > 0 and blueprints.mode in ["save", "repair", "clear"]:
 		if button == MOUSE_BUTTON_LEFT and pressed:
 			if blueprints.mode == "repair" and _boulder_aimed():   # Hammer/Repair Tool (Dave 15 Nov 2026): a boulder in reach is struck for stone and ore, never repaired
 				if _swing_t < 0.0:
 					_start_swing()
 			elif blueprints.mode == "repair":
 				_repair_here()
+			elif blueprints.mode == "clear":
+				_clear_sites_here()
 			else:
 				_save_plan_here()
 
@@ -4337,6 +4354,9 @@ func _caption() -> String:
 
 	if _hammer_tier() > 0 and blueprints.mode == "save":
 		return "Save building plan: left click a building to keep it; right click: the menu"
+
+	if _hammer_tier() > 0 and blueprints.mode == "clear":
+		return "Remove blueprints: left click a blueprint to take it down with every blueprint of yours joined to it; right click: the menu"
 
 	if _is_placeable() and _reason() != "":
 		return "Red: %s" % _reason()

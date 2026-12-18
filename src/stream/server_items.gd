@@ -1874,6 +1874,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		_repair(peer, inv, a)
 	elif kind == Net.ACT_DECONSTRUCT:
 		_deconstruct(peer, inv, a)
+	elif kind == Net.ACT_CLEAR_SITES:
+		_clear_sites(peer, inv, a)
 	elif kind == Net.ACT_FUEL:
 		var fuel_tier: int = _lit_tier_at(a)
 		_fuel(peer, inv, a)
@@ -18657,6 +18659,74 @@ func _take_down_site(peer: int, _inv, id: int, for_builder: bool = false) -> voi
 
 	_items.erase(id)
 	_dirty = true
+
+
+# "Remove blueprints" (Dave 18 Dec 2026: "is there anyway to remove standing blueprints all at once", "I cant reach the second floor"): the site
+# aimed at, up to PLAN_REACH_M away, and every site joined to it (each within CLEAR_LINK_M of one already taken, as a saved plan links its pieces)
+# come down, each giving back what was put in. Only the player's own sites, or any in admin mode; built pieces never. A doorway site with a built
+# door in it stays (BUGLIST-002), as do sites of another player on your foundation (take those down one by one).
+const CLEAR_LINK_M := 6.0
+const CLEAR_MAX := 400
+
+
+func _clear_sites(peer: int, inv, id: int) -> void:
+	var it: Dictionary = _items.get(id, {})
+
+	if it.is_empty() or not it.has("struct") or not it["struct"].has("site") or not _peer_pos.has(peer):
+		return
+
+	if (_peer_pos[peer] as Vector3).distance_to(it["pos"]) > PlacementRules.PLAN_REACH_M:
+		_say(peer, "Too far to reach that.")
+		return
+
+	var key: String = str(_peer_key.get(peer, ""))
+	var admin: bool = admin_mode_on.is_valid() and bool(admin_mode_on.call(peer))
+	var own := func(row: Dictionary) -> bool:
+		return row.has("struct") and row["struct"].has("site") and not row["struct"].has("bandit") and (admin or str(row["struct"].get("owner", "")) == "" or _same_side(str(row["struct"].get("owner", "")), key))
+
+	if not own.call(it):
+		_say(peer, "Only the one who built it can take it down.")
+		return
+
+	var near: Array = []   # one walk of the world: the player's sites within reach of the aimed one, then the joins among those only
+
+	for other in _items:
+		if other != id and own.call(_items[other]) and (_items[other]["pos"] as Vector3).distance_to(it["pos"]) < 2.0 * PlacementRules.PLAN_REACH_M:
+			near.append(other)
+
+	var group: Array = [id]
+	var seen: Dictionary = {id: true}
+	var next: int = 0
+
+	while next < group.size() and group.size() < CLEAR_MAX:
+		var at: Vector3 = _items[group[next]]["pos"]
+		next += 1
+
+		for other in near:
+			if not seen.has(other) and (_items[other]["pos"] as Vector3).distance_to(at) < CLEAR_LINK_M:
+				seen[other] = true
+				group.append(other)
+
+	var removed: int = 0
+	var frames: Array = []
+
+	for site_id in group:   # doors and every other piece first, the doorway frames last: a door site in the group is gone before its frame is checked
+		var def: Dictionary = _structures.get(str(_items[site_id]["struct"]["kind"]), {})
+
+		if str(def.get("opening", "")) != "" and str(def.get("attach_to", "")) != PlacementRules.DOOR_ATTACH:
+			frames.append(site_id)
+		else:
+			_take_down_site(peer, inv, site_id)
+			removed += 1
+
+	for site_id in frames:
+		if PlacementRules.door_at(_structures_cfg, _items[site_id]["pos"], _foundation_rows()):
+			continue   # a built door hangs in it
+
+		_take_down_site(peer, inv, site_id)
+		removed += 1
+
+	_say(peer, "Removed %d blueprint%s." % [removed, "" if removed == 1 else "s"])
 
 
 # --- Solid footprints (Dave 3 Nov 2026): the server knows where walls and heavy stations stand, so animals can be stopped by them ---
