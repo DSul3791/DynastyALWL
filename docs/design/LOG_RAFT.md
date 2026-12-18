@@ -253,6 +253,7 @@ Fishing from a boat (TODO F1, 13 Dec 2026, thread's picks; the same for the Outr
 
 ### 5.8 Waves
 - The raft floats on the water surface. It rocks with the waves from `weather.gd wave_size`: a slow roll and pitch, at most 4° in a full storm. **[A-22]**
+- On the sea the drawn raft (and its blueprint) rides the same swell the sea is drawn with (`raft_bob.gd`, terrain_client `_sea_height_at`), so it is never awash (Dave 18 Dec 2026: "its half underwater"). The deck solids rise with it but do not tilt.
 - Players on deck do not fall off from waves. **[A-22]**
 
 ### 5.9 Shallow water and land
