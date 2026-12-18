@@ -3104,11 +3104,12 @@ func _shovel_pieces() -> int:
 # QA #159 (DungeonMaster): a blue ring on the ground shows where the shovel will dig or raise and how wide (the server's
 # DIG_RADIUS_M and FILL_RADIUS_M, 0.9 m, times the cube root of the shovel's pieces). Client only; drawn over everything.
 const DIG_RING_M := 0.9
+static var aim_marks_free: bool = false   # a picture run (terrain_client shot_lock): the ring shows without a captured mouse
 var _ring: MeshInstance3D = null
 
 
 func _dig_ring() -> void:
-	var on: bool = _inv != null and _camera != null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and held_number() != 0 and _tool_class() == "shovel" and not _body_out()
+	var on: bool = _inv != null and _camera != null and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or aim_marks_free) and held_number() != 0 and _tool_class() == "shovel" and not _body_out()
 	var hit: Dictionary = {}
 
 	if on:
