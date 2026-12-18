@@ -59,10 +59,10 @@ func _data_checks(cfg: Dictionary) -> void:
 	var bps: Dictionary = _read("blueprints.json").get("blueprints", {})
 
 	for kind in [GLASS["2x4"], GLASS["2x2"], "glass_ceiling"]:
-		check(bps.has(kind) and str(bps[kind]["structure"]) == kind and str(bps[kind]["cost"]) == str([["metal_window", 1]]) and int(bps[kind]["hammer"]) == 1, "%s: the hammer builds it from one Metal window" % kind)
+		check(bps.has(kind) and str(bps[kind]["structure"]) == kind and JSON.stringify(bps[kind]["cost"]) == JSON.stringify([["metal_window", 1.0]]) and int(bps[kind]["hammer"]) == 1, "%s: the hammer builds it from one Metal window" % kind)
 
 	var recipes: Dictionary = _read("recipes.json").get("recipes", {})
-	check(recipes.has("metal_window") and str(recipes["metal_window"]["needs"]) == str([["iron_window_frame", 1], ["glass_pane", 4]]) and not recipes["metal_window"].has("station"), "Metal window: an Iron window frame and 4 Glass panes, by hand")
+	check(recipes.has("metal_window") and JSON.stringify(recipes["metal_window"]["needs"]) == JSON.stringify([["iron_window_frame", 1.0], ["glass_pane", 4.0]]) and not recipes["metal_window"].has("station"), "Metal window: an Iron window frame and 4 Glass panes, by hand")
 	check(recipes.has("iron_window_frame") and str(recipes["iron_window_frame"].get("station", "")) == "brick_forge", "Iron window frame: made at a smithy")
 	var smelting: Dictionary = cfg.get("smelting", {})
 	var job: Dictionary = smelting.get("jobs", {}).get("glass", {})
