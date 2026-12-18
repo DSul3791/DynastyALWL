@@ -1100,6 +1100,19 @@ func _init() -> void:
 	items._crops[key] = {"crop": "wheat", "sown": 0, "age": float(grow), "wet": grow, "day": items._game_day(), "compost": false, "rained": -1}
 	var before: int = count("wheat_sheaf")
 	check(items.harvest(1, items.inventory_of(1), bed) and count("wheat_sheaf") - before >= yield_wheat and count("wheat_sheaf") - before <= yield_most, "with a sickle the full yield (%d)" % (count("wheat_sheaf") - before))
+	# One plant gives 60 to 375 grain (Dave 18 Dec 2026): the lower half, 60 to 217, with no Wooden beehive near; 57 or 58 plants come up, as sheaves of 100.
+	var roll_rng := RandomNumberGenerator.new()
+	var low_most: int = 0
+	var low_least: int = 1000000
+
+	for k in 40:
+		roll_rng.seed = k
+		var sheaves: int = items._grain_sheaves(crops["wheat"], roll_rng, Vector3(9000.0, 10.0, 9000.0))
+		low_most = maxi(low_most, sheaves)
+		low_least = mini(low_least, sheaves)
+
+	check(low_least >= 34 and low_most <= 126 and low_most > low_least, "no bees: each plant rolls 60 to 217, %d to %d sheaves a square metre" % [low_least, low_most])
+	check(FarmRules.best_results_hint(crops["oats"]).contains("Sickle") and FarmRules.best_results_hint(crops["cabbage"]).contains("Knife") and FarmRules.best_results_hint(crops["carrot"]).contains("by hand") and FarmRules.best_results_hint(crops["carrot"]).begins_with("Plant near bees"), "Inspect on a garden crop: plant near bees, and its own harvest tool")
 	# Worms (Dave 14 Nov 2026): each ripe garden crop taken rolls crops.json worm.chance (0.2) for a Worm; forced to 1 and 0 here to see both ends.
 	check(is_equal_approx(float(items._crops_file_extra["worm"]["chance"]), 0.2), "a ripe crop gives a worm one time in five (%s)" % str(items._crops_file_extra.get("worm", {})))
 	var worm_chance: Dictionary = items._crops_file_extra["worm"]

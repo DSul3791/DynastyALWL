@@ -5233,10 +5233,10 @@
 			"kind": "material",
 			"description": "Ground grain. The start of bread.",
 			"how_to_get": [
-				"Craft at a hand mill: 11000 Wheat",
-				"Craft at a hand mill: 11000 Barley",
-				"Craft at a hand mill: 14300 Oats",
-				"Craft at a hand mill: 16700 Rye",
+				"Craft at a hand mill: 5500 Wheat",
+				"Craft at a hand mill: 5500 Barley",
+				"Craft at a hand mill: 7150 Oats",
+				"Craft at a hand mill: 8350 Rye",
 				"Craft at a hand mill: 3 Wild grain"
 			],
 			"used_for": [

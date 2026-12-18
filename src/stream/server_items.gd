@@ -30795,8 +30795,14 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 		_goal_event(peer, "crop_harvested")
 		return true
 
+	var grain_sheaves: int = _grain_sheaves(def, rng, _bed_key_pos(key)) if def.has("grain_per_plant") else -1   # a grain: each plant's own roll, bees or not (R-FARM-GRAIN-LOOP)
+
 	for row in def.get("yields", []):
 		var whole: int = roll_amount(peer, rng, int(row[1]), int(row[2])) if (row as Array).size() > 2 else int(row[1])   # a bush's own yield, 1500 to 6000 (R-FARM-BLUEBERRY)
+		var grain_row: bool = grain_sheaves >= 0 and str(row[0]) == str((def["yields"][0] as Array)[0])
+
+		if grain_row:
+			whole = grain_sheaves
 
 		if _young_bush(def, crop):
 			whole = maxi(roundi(float(whole) * 0.5), 1)   # its first summer: half the berries
@@ -30804,7 +30810,7 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 		var n: int = whole if full else maxi(int(ceil(float(whole) / 2.0)), 1)
 		n = roundi(float(n) * (COMPOST_YIELD if bool(crop.get("compost", false)) else 1.0))   # QA #118: a fed bed (compost) gives a bigger crop
 		n = roundi(float(n) * (TRELLIS_YIELD if bool(def.get("climbs", false)) and _built_within(_bed_key_pos(key), "wooden_trellis", TRELLIS_REACH_M) else 1.0))   # a climbing crop beside a Trellis (coordinator 13 Dec 2026)
-		n = roundi(float(n) * _hive_yield_x(_bed_key_pos(key)))   # bees from a Wooden beehive within its garden_m (Dave 18 Dec 2026)
+		n = roundi(float(n) * (1.0 if grain_row else _hive_yield_x(_bed_key_pos(key))))   # bees from a Wooden beehive within its garden_m (Dave 18 Dec 2026); a grain has its bees in its roll
 		give(peer, table.number_of(str(row[0])), n)
 
 	var back: Array = def.get("seeds_back", [])
@@ -30829,6 +30835,26 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 	_dirty = true
 	_goal_event(peer, "crop_harvested")   # ADD-06: a ripe crop taken by hand from the bed (Dave 14 Nov: gathering counts by your own hand)
 	return true
+
+
+# A ripe grain square metre's sheaves (R-FARM-GRAIN-LOOP; Dave 18 Dec 2026: "one plant gives a random number between 60-375. maybe lower half with no
+# bees and upper half with bees around"): one plant a grain sown (plant_m), about 9 in 10 come up, each rolls its grain in the lower half of
+# grain_per_plant, or the upper half with a Wooden beehive within its garden_m; the grain comes as sheaves of GRAIN_PER_SHEAF.
+const GRAIN_PER_SHEAF := 100
+const GRAIN_COME_UP := 0.9
+
+func _grain_sheaves(def: Dictionary, rng: RandomNumberGenerator, at: Vector3) -> int:
+	var side: int = maxi(roundi(1.0 / float(def.get("plant_m", def.get("dot_m", 1.0)))), 1)
+	var plants: int = int(floor(float(side * side) * GRAIN_COME_UP + rng.randf()))   # 57.6 comes up as 57 or 58
+	var span: Array = def["grain_per_plant"]
+	var mid: int = int(span[0]) + int(floor(float(int(span[1]) - int(span[0])) / 2.0))
+	var bees: bool = _hive_yield_x(at) > 1.0
+	var grain: int = 0
+
+	for p in plants:
+		grain += rng.randi_range(mid + 1, int(span[1])) if bees else rng.randi_range(int(span[0]), mid)
+
+	return maxi(roundi(float(grain) / float(GRAIN_PER_SHEAF)), 1)
 
 
 # Sickle and scythe (Dave 18 Nov 2026, BugsList_Current.md entry 7; drops.json "swath"): one left-click swing with the tool in hand (held_slot, the pack

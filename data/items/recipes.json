@@ -4193,11 +4193,11 @@
 			],
 			"gives": [
 				"wheat",
-				1200
+				1000
 			],
 			"craft_s": 5.0,
 			"known": true,
-			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. A sheaf with a sickle (half by hand); Grain at real weight: one grain a plant, 64 a square metre; a sheaf is one plant, about 3 stalks of 40 grain (Dave: 2 to 5 stalks of 30 to 75), so 120. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
+			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. A sheaf with a sickle (half by hand); Grain at real weight: one grain a plant, 64 a square metre; each plant 60 to 375 grain (lower half without bees, upper half with), given as sheaves of 100 grain. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
 		},
 		"thresh_barley": {
 			"number": 833,
@@ -4211,11 +4211,11 @@
 			],
 			"gives": [
 				"barley",
-				1200
+				1000
 			],
 			"craft_s": 5.0,
 			"known": true,
-			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. A sheaf with a sickle (half by hand); Grain at real weight: one grain a plant, 64 a square metre; a sheaf is one plant, about 3 stalks of 40 grain (Dave: 2 to 5 stalks of 30 to 75), so 120. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
+			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. A sheaf with a sickle (half by hand); Grain at real weight: one grain a plant, 64 a square metre; each plant 60 to 375 grain (lower half without bees, upper half with), given as sheaves of 100 grain. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
 		},
 		"thresh_oats": {
 			"number": 834,
@@ -4229,11 +4229,11 @@
 			],
 			"gives": [
 				"oats",
-				1200
+				1000
 			],
 			"craft_s": 5.0,
 			"known": true,
-			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. A sheaf with a sickle (half by hand); Grain at real weight: one grain a plant, 64 a square metre; a sheaf is one plant, about 3 stalks of 40 grain (Dave: 2 to 5 stalks of 30 to 75), so 120. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
+			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. A sheaf with a sickle (half by hand); Grain at real weight: one grain a plant, 64 a square metre; each plant 60 to 375 grain (lower half without bees, upper half with), given as sheaves of 100 grain. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
 		},
 		"thresh_rye": {
 			"number": 835,
@@ -4247,11 +4247,11 @@
 			],
 			"gives": [
 				"rye",
-				1200
+				1000
 			],
 			"craft_s": 5.0,
 			"known": true,
-			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. A sheaf with a sickle (half by hand); Grain at real weight: one grain a plant, 64 a square metre; a sheaf is one plant, about 3 stalks of 40 grain (Dave: 2 to 5 stalks of 30 to 75), so 120. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
+			"note": "Dave 18 Dec 2026 grain loop: beat the sheaf by hand to free the grain. A sheaf with a sickle (half by hand); Grain at real weight: one grain a plant, 64 a square metre; each plant 60 to 375 grain (lower half without bees, upper half with), given as sheaves of 100 grain. Threshed 10 sheaves at a time, so the queue of 20 threshes 200."
 		},
 		"flour_from_wheat": {
 			"number": 222,
@@ -4260,12 +4260,12 @@
 			"needs": [
 				[
 					"wheat",
-					11000
+					5500
 				]
 			],
 			"gives": [
 				"flour",
-				2
+				1
 			],
 			"craft_s": 10.0,
 			"known": true,
@@ -4278,12 +4278,12 @@
 			"needs": [
 				[
 					"barley",
-					11000
+					5500
 				]
 			],
 			"gives": [
 				"flour",
-				2
+				1
 			],
 			"craft_s": 10.0,
 			"known": true,
@@ -4848,12 +4848,12 @@
 			"needs": [
 				[
 					"oats",
-					14300
+					7150
 				]
 			],
 			"gives": [
 				"flour",
-				2
+				1
 			],
 			"craft_s": 10.0,
 			"known": true,
@@ -4866,12 +4866,12 @@
 			"needs": [
 				[
 					"rye",
-					16700
+					8350
 				]
 			],
 			"gives": [
 				"flour",
-				2
+				1
 			],
 			"craft_s": 10.0,
 			"known": true,

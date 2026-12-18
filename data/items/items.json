@@ -3751,7 +3751,7 @@
 			"name": "Wheat",
 			"description": "Threshed wheat grain. Grind it into flour, or sow it in a tilled bed.",
 			"kind": "material",
-			"stack": 50000,
+			"stack": 10000,
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 1000
@@ -3761,7 +3761,7 @@
 			"name": "Barley",
 			"description": "Threshed barley grain. Cook it as broth, grind it into flour, or sow it in a tilled bed.",
 			"kind": "material",
-			"stack": 50000,
+			"stack": 10000,
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 1000
@@ -4316,7 +4316,7 @@
 			"value": 40,
 			"sell_lot": 100,
 			"look_alikes": [],
-			"note": "Dave 18 Dec 2026 grain loop: reap gives sheaves and straw; Thresh (hand recipe) gives 120 grain a sheaf (one plant, about 3 stalks of 40, real weight); one grain sows one plant; the grain is the seed and the food."
+			"note": "Dave 18 Dec 2026 grain loop: reap gives sheaves and straw; Thresh (hand recipe) gives 100 grain a sheaf (real weight); one grain sows one plant, which gives 60 to 375; the grain is the seed and the food."
 		},
 		"barley_sheaf": {
 			"number": 1745,
@@ -4327,7 +4327,7 @@
 			"value": 40,
 			"sell_lot": 100,
 			"look_alikes": [],
-			"note": "Dave 18 Dec 2026 grain loop: reap gives sheaves and straw; Thresh (hand recipe) gives 120 grain a sheaf (one plant, about 3 stalks of 40, real weight); one grain sows one plant; the grain is the seed and the food."
+			"note": "Dave 18 Dec 2026 grain loop: reap gives sheaves and straw; Thresh (hand recipe) gives 100 grain a sheaf (real weight); one grain sows one plant, which gives 60 to 375; the grain is the seed and the food."
 		},
 		"oat_sheaf": {
 			"number": 1746,
@@ -4338,7 +4338,7 @@
 			"value": 40,
 			"sell_lot": 100,
 			"look_alikes": [],
-			"note": "Dave 18 Dec 2026 grain loop: reap gives sheaves and straw; Thresh (hand recipe) gives 120 grain a sheaf (one plant, about 3 stalks of 40, real weight); one grain sows one plant; the grain is the seed and the food."
+			"note": "Dave 18 Dec 2026 grain loop: reap gives sheaves and straw; Thresh (hand recipe) gives 100 grain a sheaf (real weight); one grain sows one plant, which gives 60 to 375; the grain is the seed and the food."
 		},
 		"rye_sheaf": {
 			"number": 1747,
@@ -4349,14 +4349,14 @@
 			"value": 40,
 			"sell_lot": 100,
 			"look_alikes": [],
-			"note": "Dave 18 Dec 2026 grain loop: reap gives sheaves and straw; Thresh (hand recipe) gives 120 grain a sheaf (one plant, about 3 stalks of 40, real weight); one grain sows one plant; the grain is the seed and the food."
+			"note": "Dave 18 Dec 2026 grain loop: reap gives sheaves and straw; Thresh (hand recipe) gives 100 grain a sheaf (real weight); one grain sows one plant, which gives 60 to 375; the grain is the seed and the food."
 		},
 		"oats": {
 			"number": 374,
 			"name": "Oats",
 			"description": "Threshed oat grain. Cook it as porridge, grind it into flour, or sow it in a tilled bed.",
 			"kind": "material",
-			"stack": 50000,
+			"stack": 10000,
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 1000
@@ -4366,7 +4366,7 @@
 			"name": "Rye",
 			"description": "Threshed rye grain. Grind it into flour, or sow it in a tilled bed.",
 			"kind": "material",
-			"stack": 50000,
+			"stack": 10000,
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 1000
