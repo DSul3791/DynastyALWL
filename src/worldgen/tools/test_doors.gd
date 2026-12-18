@@ -375,6 +375,21 @@ func _server_checks(cfg: Dictionary) -> void:
 	check(_find(items, "thatch_doorway", mix) != 0 and said.size() > 0 and str(said[-1]) == "Take the door out first.", "a doorway still a site with a door in it will not come down either (%s)" % (str(said[-1]) if said.size() > 0 else "nothing said"))
 	items._items[frame_id]["struct"].erase("site")
 
+	# Both blueprints, as a saved building plan lays them (Dave 18 Dec 2026, 13758): the door site in the doorway site comes down, then the doorway.
+	var plan_spot: Vector3 = Vector3(120.0, 10.0, 400.0)
+	_stand(items, plan_spot)
+	items.place_piece(1, "thatch_doorway_kit", plan_spot, 0)
+	_hang(items, "crude_door", plan_spot)
+	var plan_frame: int = _find(items, "thatch_doorway", plan_spot)
+	var plan_door: int = _find(items, "crude_door", plan_spot)
+	check(plan_frame != 0 and plan_door != 0, "a doorway and its door for the plan case")
+	items._items[plan_frame]["struct"]["site"] = {"bp": 32, "have": {}}
+	items._items[plan_door]["struct"]["site"] = {"bp": int(items._blueprint_of_kit["crude_door"]), "have": {}}
+	items.action(1, Net.ACT_PICKUP, plan_door, 0, 0, Vector3.ZERO)
+	check(_find(items, "crude_door", plan_spot) == 0 and _find(items, "thatch_doorway", plan_spot) != 0, "a door blueprint in a doorway blueprint comes down; the doorway stays")
+	items.action(1, Net.ACT_PICKUP, plan_frame, 0, 0, Vector3.ZERO)
+	check(_find(items, "thatch_doorway", plan_spot) == 0, "then the empty doorway blueprint comes down too")
+
 	var cases: Array = [["fortified_door_open", "thatch_doorway", mix]]
 
 	for door_kind in ["rustic_double_door", "refined_arched_door"]:
