@@ -2342,8 +2342,8 @@ static func fireplace_chimney(root: Node3D, z: float = FIREPLACE_CHIMNEY_Z) -> v
 	var stack: Node3D = Node3D.new()
 	stack.name = "Chimney"
 	root.add_child(stack)
-	var tall: float = FIREPLACE_CHIMNEY_TOP_M - FIREPLACE_CHIMNEY_FROM_M
-	_box(stack, Vector3(0.8, tall, 0.4), Vector3(0.0, FIREPLACE_CHIMNEY_FROM_M + tall * 0.5, z), _brick)
+	var rise: float = FIREPLACE_CHIMNEY_TOP_M - FIREPLACE_CHIMNEY_FROM_M
+	_box(stack, Vector3(0.8, rise, 0.4), Vector3(0.0, FIREPLACE_CHIMNEY_FROM_M + rise * 0.5, z), _brick)
 	_box(stack, Vector3(0.95, 0.15, 0.55), Vector3(0.0, FIREPLACE_CHIMNEY_TOP_M - 0.2, z), _brick)   # the capping course
 	_box(stack, Vector3(0.5, 0.02, 0.2), Vector3(0.0, FIREPLACE_CHIMNEY_TOP_M + 0.005, z), _tone_mat(Color(0.08, 0.07, 0.06)))   # the sooty flue mouth
 
