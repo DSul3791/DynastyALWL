@@ -11,7 +11,7 @@ static var sea_height: Callable = Callable()   # (world point) -> the drawn sea'
 
 const RISE_M := 0.04
 const TILT_DEG := 1.5
-const SEA_NEAR_M := 1.0      # a boat whose waterline is this near 0 m is on the sea
+const SEA_NEAR_M := 0.05     # the server sets a boat on the sea at exactly 0 m; a lake or river near sea level keeps the gentle bob
 const SEA_TILT_DEG := 4.0
 const SLOPE_M := 2.0          # how far fore, aft and to each side the swell is read for the tilt
 
@@ -21,15 +21,13 @@ var tilt: bool = true
 func _process(_delta: float) -> void:
 	var base: Node3D = get_parent() as Node3D
 	var at: Vector3 = base.global_position if base != null and base.is_inside_tree() else Vector3.ZERO
-	var t: float = float(Time.get_ticks_msec()) * 0.001 + fposmod(at.x * 0.37 + at.z * 0.61, TAU)   # one clock for every part of a boat; boats side by side differ
-
 	if sea_height.is_valid() and base != null and absf(at.y) < SEA_NEAR_M:
 		position.y = float(sea_height.call(at)) - at.y
 
 		if tilt:
-			var basis: Basis = (base.global_basis if base.is_inside_tree() else base.basis).orthonormalized()
-			var fore: Vector3 = basis.z * SLOPE_M
-			var side: Vector3 = basis.x * SLOPE_M
+			var frame: Basis = (base.global_basis if base.is_inside_tree() else base.basis).orthonormalized()
+			var fore: Vector3 = frame.z * SLOPE_M
+			var side: Vector3 = frame.x * SLOPE_M
 			var pitch: float = atan2(float(sea_height.call(at - fore)) - float(sea_height.call(at + fore)), SLOPE_M * 2.0)   # bow (+Z) up: rotation.x negative
 			var roll: float = atan2(float(sea_height.call(at + side)) - float(sea_height.call(at - side)), SLOPE_M * 2.0)
 			rotation.x = clampf(pitch, -deg_to_rad(SEA_TILT_DEG), deg_to_rad(SEA_TILT_DEG))
@@ -37,6 +35,7 @@ func _process(_delta: float) -> void:
 
 		return
 
+	var t: float = float(Time.get_ticks_msec()) * 0.001 + fposmod(at.x * 0.37 + at.z * 0.61, TAU)   # one clock for every part of a boat; boats side by side differ
 	position.y = sin(t * 0.9) * RISE_M
 
 	if tilt:

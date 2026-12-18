@@ -19,7 +19,7 @@ const MODEL := "res://assets/models/structures/log_raft.glb"   # the Blender mod
 
 
 # What players stand on and bump into: the deck and the mast's foot. They rise and fall with the drawn hull on the swell but do not tilt
-# (RaftBob tilt false), so a player on the deck stands on the deck that is drawn and is not thrown about.
+# (RaftBob tilt false): a player stands at the drawn deck's height and is not thrown about (at the rails the tilted deck may differ by about 0.2 m).
 static func _solids(root: Node3D, c: Dictionary) -> void:
 	var deck_y: float = float(c.get("deck_y_m", 0.36))
 	var deck: Array = c.get("deck_m", [4.0, 5.6])
