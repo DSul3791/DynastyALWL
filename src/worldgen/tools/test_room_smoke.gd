@@ -73,6 +73,12 @@ func _init() -> void:
 	check(RoomSmoke.vent(turned_fire, _turned(_room(), turn, 30.0), turned_hole) == "roof", "a turned room's roof gap lets the smoke out")
 	check(not RoomSmoke.inside(turned_fire, turn * Vector3(3.0, 0.0, 0.0), _turned(_room(), turn, 30.0)), "a spot past a turned room's wall is not inside")
 
+	# QA #176 (R-SURV-SHELTER-WARMTH): walls all round a spot, a window or doorway counted as wall; a wall piece left out is a gap.
+	check(RoomSmoke.walled(fire, _room()) and RoomSmoke.walled(fire, _room(3)), "walls all round, with or without a window: walled in")
+	check(not RoomSmoke.walled(fire, _room(-1, 5)), "a wall piece left out: not walled in")
+	check(not RoomSmoke.walled(Vector3(3.0, 0.0, 0.0), _room()), "a spot outside the room: not walled in")
+	check(RoomSmoke.walled(turned_fire, _turned(_room(), turn, 30.0)), "a turned room walls its inside in")
+
 	var upstairs: Array = _room()
 	upstairs[0] = RoomSmoke.wall_row(Vector3(-1.0, 4.0, -2.0), 0.0, 2.0, 4.0, false)
 	check(RoomSmoke.vent(fire, upstairs, roofed) == "side", "a wall on the storey above does not close this one")

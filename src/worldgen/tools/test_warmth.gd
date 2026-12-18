@@ -121,6 +121,35 @@ func _init() -> void:
 	check(items.warmth_target(1) > 25.0 and items.warmth_target(1) > open_target, "a built roof cuts the wind (%.0f)" % items.warmth_target(1))
 	items.cover_at = func(_p): return 1.0
 	check(is_equal_approx(items.warmth_target(1), open_target), "a tree crown does not (Dave 24 Oct: canopy is rain and sun cover only)")
+
+	# QA #176 (Dave 18 Dec 2026, R-SURV-SHELTER-WARMTH): a roof and walls all round cut the cold; in hard cold a fire in the room is what makes it
+	# safe. Eight 2 m wall pieces make a 4 x 4 m room round the player at (10, 10).
+	items.cover_at = func(_p): return 2.0
+	weather = {"temp_c": -30.0, "wind": 0.6, "rain": 0.0, "snow": 0.0}
+	var roof_only: float = items.warmth_target(1)
+	var wall_ids: Array = []
+
+	for n in 8:
+		var side: bool = n >= 4
+		var along: float = -1.0 if n % 2 == 0 else 1.0
+		var across: float = -2.0 if floori(n / 2.0) % 2 == 0 else 2.0
+		var at: Vector3 = Vector3(10.0 + (across if side else along), 0.0, 10.0 + (along if side else across))
+		items._items[900 + n] = {"number": 1, "count": 1, "pos": at, "left": 1.0e9, "struct": {"kind": "wall_section", "yaw": 90.0 if side else 0.0}}
+		wall_ids.append(900 + n)
+
+	var walled: float = items.warmth_target(1)
+	check(walled > roof_only, "walls all round cut the cold more than a roof alone (%.0f walled, %.0f roof only)" % [walled, roof_only])
+	check(walled < 40.0, "in hard cold the building alone is not enough (%.0f)" % walled)
+	items._items[779] = {"number": 1, "count": 1, "pos": Vector3(11.5, 0.0, 11.5), "left": 1.0e9, "fire": {"state": 1, "burn_left": 1000.0, "covered": true, "recheck": 0.0}}
+	check(items.warmth_target(1) >= 99.0, "a fire in the closed room keeps them safe and comfortable (%.0f)" % items.warmth_target(1))
+	items._items.erase(wall_ids[5])
+	check(items.warmth_target(1) < 99.0, "with a wall piece missing the room fire is only a fire (%.0f)" % items.warmth_target(1))
+	items._items.erase(779)
+
+	for id in wall_ids:
+		items._items.erase(id)
+
+	weather = {"temp_c": -3.0, "wind": 0.6, "rain": 0.0, "snow": 0.0}
 	items.cover_at = Callable()
 	items._items[777] = {"number": 1, "count": 1, "pos": Vector3(11.0, 0.0, 10.0), "left": 1.0e9, "fire": {"state": 1, "burn_left": 1000.0, "covered": false, "recheck": 0.0}}
 	check(items.warmth_target(1) > 60.0, "a lit fire warms (%.0f)" % items.warmth_target(1))
