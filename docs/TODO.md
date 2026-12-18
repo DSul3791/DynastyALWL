@@ -29,7 +29,7 @@ Each system has a short status from a gap check on dev `71bf5fc0` (13 Dec 2026).
 | Weather and its effects on the body | Cold, wet, wind chill (forest cuts wind), storms, storm surge, drying by fire. Cold takes health to 1, then you pass out. Warm clothes in hot air add effort. | Hot ground (desert, cactus) has no other effect: Other work 15. |
 | Food and cooking | Hunger and thirst, food effects, spoilage, cold store, 154 food rows at 12 stations. | None found. |
 | Trees | Fell with aim, whole-trunk logging axe, log runs and racks, saws, sawmill, planting and regrowth. | Logging goals in dev. |
-| Hunting and trapping | Bow, spears, tracking signs, carcasses, stick trap live catch, pit and big-game traps. | Hunting list H1. |
+| Hunting and trapping | Bow, spears, tracking signs, carcasses, stick trap live catch, pit and big-game traps. | None left (H1 aim mark done, #2569). |
 | Farming | Till grid to 100 x 100, seeds, water, compost x1.2, big yields, perennial bushes, coops, rabbit breeding. Winter frost kills seedlings. | Compost bin, Cold frame and Trellis (peas) work since 13 Dec 2026. The Scarecrow stays decoration (coordinator, 13 Dec 2026). Farming list G1. |
 | Travel | Walk, run, swim, sleighs, carts, one tame horse or donkey hitched and led, bridges, roads, log raft, Outrigged Canoe. | No riding: Exploring E4. |
 | Fishing | Rod, trap and net tiers, river nets hauled by hand. | Fishing list F1-F3. |
@@ -75,7 +75,7 @@ None open. Farming goals are in dev (#2572). QA #136 (which plants give food) is
 None open. Logging goals are in dev (#2572 and this change: shoulder carry, log pile, Stone - Workbench, Sawmill).
 
 ### Hunting
-H1. **QA #138: an aim mark outside Inspect.** Only the bow and Inspect mode show an aim mark. The tester cannot tell what they point at when they throw, hit or gather. Dave approved it (13 Dec 2026). Thread "Add reticle on / and move Inspect to ?".
+None open. H1 (QA #138, an aim mark outside Inspect) is done: `/` turns a small + on and off, and `?` turns Inspect on and off (#2569, in build 13758).
 
 ### Exploring
 E2. **Animals go inside caves** (Dave 15 Dec 2026, R-ANIMAL-CAVES). Bears and foxes walk in and out of their cave dens. In dev with this change; not yet played. Wolf packs still den at the mouth.
