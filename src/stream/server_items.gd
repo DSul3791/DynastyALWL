@@ -29794,6 +29794,10 @@ func till_garden(peer: int, inv, at: Vector3, held_slot: int, yaw_deg: int, size
 
 	if int(plan["mode"]) == TILL_GARDEN:   # Dave 14 Dec 2026 (QA #142): every garden, however small, starts the timer, so players do not overload the server
 		_garden_ready_ms[peer] = now + GARDEN_COOLDOWN_MS
+		var old_beds: int = _reclaim_garden(peer, plan["cells"])
+
+		if old_beds > 0:
+			_say(peer, "The old garden there is taken up (%d %s), with what grew on it." % [old_beds, "bed" if old_beds == 1 else "beds"])
 
 	plan["give_up_ms"] = Time.get_ticks_msec() + GARDEN_GIVE_UP_MS
 	plan["speed"] = _hoe_speed(inv, _held_tool(inv, int(plan["slot"]), "hoe"))   # the pace of the hoe that took the job on, kept if it is put away
@@ -29801,6 +29805,57 @@ func till_garden(peer: int, inv, at: Vector3, held_slot: int, yaw_deg: int, size
 	_hoe_verdict(peer, Net.ACT_TILL_GARDEN, size % 10000000, at, 2, "")
 	_say(peer, "Levelling and tilling a %d by %d garden." % [int(plan["w"]), int(plan["d"])] if int(plan["mode"]) == TILL_GARDEN else "Tilling a 2 m patch of soil.")
 	return true
+
+
+# Dave 18 Dec 2026: "would be nice just to regarden till over an old one and have it remove the old weird squares in the garden." A new garden takes
+# up every old tilled bed and 10 m tilled block under it (one of its square metres within 0.75 m of one of the new garden's), with their crops, so
+# the new one tills as one; only beds the player may take down (their own or their clan's). -> how many went.
+func _reclaim_garden(peer: int, cells: Array) -> int:
+	if cells.is_empty():
+		return 0
+
+	var mine: Dictionary = {}   # the new garden's metre centres, filed by whole metre
+	var middle: Vector2 = Vector2.ZERO
+
+	for c in cells:
+		middle += c
+		var k: Vector2i = Vector2i(floori(c.x), floori(c.y))
+
+		if not mine.has(k):
+			mine[k] = []
+
+		mine[k].append(c)
+
+	middle /= float(cells.size())
+	var reach: float = 0.0
+
+	for c in cells:
+		reach = maxf(reach, c.distance_to(middle))
+
+	var gone: int = 0
+
+	for id in _ids_near(Vector3(middle.x, 0.0, middle.y), reach + float(FarmRules.BLOCK_SIDE)):
+		var it: Dictionary = _items.get(id, {})
+
+		if not it.has("struct") or not str(it["struct"].get("kind", "")) in ["tilled_bed", "tilled_block"] or it["struct"].has("site") or not _may_take_down(peer, it):
+			continue
+
+		var under: bool = _bed_cells(it).any(func(cell):
+			for dx in [-1, 0, 1]:
+				for dz in [-1, 0, 1]:
+					var k: Vector2i = Vector2i(floori(cell.x) + dx, floori(cell.z) + dz)
+
+					for c in mine.get(k, []):
+						if Vector2(cell.x, cell.z).distance_to(c) <= 0.75:
+							return true
+
+			return false)
+
+		if under:
+			_remove_struct(int(id), it, _structures.get(str(it["struct"]["kind"]), {}))
+			gone += 1
+
+	return gone
 
 
 # The survey of a garden or soil patch: {"why": the refusal ("" when it goes; "-" a quiet no), and when it goes the job: "mode", "w", "d", "yaw", "centre"
@@ -30294,7 +30349,7 @@ func plant_grid(peer: int, inv, held_slot: int, number: int, code: int, at: Vect
 			beds.append(it)
 
 	var stock: Dictionary = _stock_of(peer)
-	var per_spot: int = maxi(int(_crop_table().get(crop_id, {}).get("sow_seeds", 1)), 1) if kind == "seed" else 1   # seeds sown in one spot (crops.json sow_seeds: a pinch, not one grain)
+	var per_spot: int = FarmRules.sow_count(_crop_table().get(crop_id, {}), item_id) if kind == "seed" else 1   # seeds sown in one spot (crops.json sow_seeds: a pinch, not one grain; threshed grain one a dot, FarmRules.sow_count)
 	var held_n: int = _stock_have(inv, number, stock)
 	var have: int = ceili(float(held_n) / float(per_spot))   # the spots it sows: the last one takes what is left (a seed saved before pinches, 23 Nov 2026, still sows; no gatekeeping)
 	var cells: PackedByteArray = PackedByteArray()

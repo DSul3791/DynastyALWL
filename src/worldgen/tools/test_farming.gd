@@ -819,6 +819,20 @@ func _garden_till_checks() -> void:
 	for k in beds_near.call(170.5):
 		items._items.erase(k)
 
+	# Dave 18 Dec 2026: a new garden tilled over an old one takes up the old beds under it (mine, not another player's), crops and all.
+	var old_mine: int = items._next_id
+	var old_theirs: int = items._next_id + 1
+	items._next_id += 2
+	items._items[old_mine] = {"number": items.table.number_of("tilled_bed"), "count": 1, "pos": Vector3(176.5, 10.0, 40.5), "left": 1.0e9, "struct": {"kind": "tilled_bed", "yaw": 0.0, "owner": str(items._peer_key.get(1, ""))}}
+	items._items[old_theirs] = {"number": items.table.number_of("tilled_bed"), "count": 1, "pos": Vector3(177.5, 10.0, 40.5), "left": 1.0e9, "struct": {"kind": "tilled_bed", "yaw": 0.0, "owner": "someone-else"}}
+	items._zone_add(old_mine)
+	items._zone_add(old_theirs)
+	items._crops[items._bed_key(items._items[old_mine]["pos"])] = {"crop": "wheat", "sown": 0, "age": 1.0, "wet": 0, "day": 0, "compost": false}
+	var reclaimed: int = items._reclaim_garden(1, [Vector2(176.5, 40.5), Vector2(177.5, 40.5), Vector2(176.5, 41.5), Vector2(177.5, 41.5)])
+	check(reclaimed == 1 and not items._items.has(old_mine) and items._items.has(old_theirs) and not items._crops.has(items._bed_key(Vector3(176.5, 10.0, 40.5))), "a new garden over an old one takes up my old bed and its crop, and leaves another player's (%d)" % reclaimed)
+	check(items._reclaim_garden(1, [Vector2(190.5, 40.5)]) == 0, "a garden on fresh ground takes up nothing")
+	items._items.erase(old_theirs)
+
 	items._garden_ready_ms.clear()
 
 	# Plant: one click fills the grid's usable points, from the pack and then from what lies nearby; a crop needs a tilled bed.
@@ -1021,13 +1035,14 @@ func _init() -> void:
 	items._crops[key] = kept
 
 	# Harvest: without a sickle half the yield.
-	var yield_wheat: int = int(crops["wheat"]["yields"][0][1])
-	check(items.harvest(1, items.inventory_of(1), bed) and count("wheat") == int(ceil(float(yield_wheat) / 2.0)) and count("wheat_seeds") >= 4 and not items._crops.has(key), "no sickle: half the wheat (%d of %d), the seeds come back, the bed is empty" % [count("wheat"), yield_wheat])
+	var yield_wheat: int = int(crops["wheat"]["yields"][0][1])   # [sheaf, least, most] (Dave 18 Dec 2026: about 9 in 10 of the dots grow)
+	var yield_most: int = int(crops["wheat"]["yields"][0][(crops["wheat"]["yields"][0] as Array).size() - 1])
+	check(items.harvest(1, items.inventory_of(1), bed) and count("wheat_sheaf") >= int(ceil(float(yield_wheat) / 2.0)) and count("wheat_sheaf") <= int(ceil(float(yield_most) / 2.0)) and not items._crops.has(key), "no sickle: half the wheat sheaves (%d of %d to %d), the bed is empty" % [count("wheat_sheaf"), yield_wheat, yield_most])
 	# QA #118: a composted crop gives a fifth more.
-	var wheat_before: int = count("wheat")
+	var wheat_before: int = count("wheat_sheaf")
 	kept["compost"] = true
 	items._crops[key] = kept
-	check(items.harvest(1, items.inventory_of(1), bed) and count("wheat") - wheat_before == roundi(ceil(float(yield_wheat) / 2.0) * items.COMPOST_YIELD), "a composted crop gives a fifth more (%d)" % (count("wheat") - wheat_before))
+	check(items.harvest(1, items.inventory_of(1), bed) and count("wheat_sheaf") - wheat_before >= roundi(ceil(float(yield_wheat) / 2.0) * items.COMPOST_YIELD) and count("wheat_sheaf") - wheat_before <= roundi(ceil(float(yield_most) / 2.0) * items.COMPOST_YIELD), "a composted crop gives a fifth more (%d)" % (count("wheat_sheaf") - wheat_before))
 
 	# Full yield with a sickle, second crop; winter and frost.
 	give("bronze_sickle", 1)   # the Stone - Sickle is retired (master s3.1, Mission 001 phase 2c)
@@ -1083,8 +1098,8 @@ func _init() -> void:
 	# Wheat with the sickle: put a ripe crop in directly (growth was tested above) and harvest it with the tool.
 	items._crops.erase(key)
 	items._crops[key] = {"crop": "wheat", "sown": 0, "age": float(grow), "wet": grow, "day": items._game_day(), "compost": false, "rained": -1}
-	var before: int = count("wheat")
-	check(items.harvest(1, items.inventory_of(1), bed) and count("wheat") - before == yield_wheat, "with a sickle the full yield (%d)" % (count("wheat") - before))
+	var before: int = count("wheat_sheaf")
+	check(items.harvest(1, items.inventory_of(1), bed) and count("wheat_sheaf") - before >= yield_wheat and count("wheat_sheaf") - before <= yield_most, "with a sickle the full yield (%d)" % (count("wheat_sheaf") - before))
 	# Worms (Dave 14 Nov 2026): each ripe garden crop taken rolls crops.json worm.chance (0.2) for a Worm; forced to 1 and 0 here to see both ends.
 	check(is_equal_approx(float(items._crops_file_extra["worm"]["chance"]), 0.2), "a ripe crop gives a worm one time in five (%s)" % str(items._crops_file_extra.get("worm", {})))
 	var worm_chance: Dictionary = items._crops_file_extra["worm"]

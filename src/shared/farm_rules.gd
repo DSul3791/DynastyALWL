@@ -33,10 +33,19 @@ static func crop_of_seed(crops: Dictionary, seed_id: String) -> String:
 		return ""
 
 	for id in crops:
-		if str(crops[id].get("seed", "")) == seed_id:
+		if str(crops[id].get("seed", "")) == seed_id or str(crops[id].get("grain_seed", "")) == seed_id:   # a grain sows its own threshed grain too (Dave 18 Dec 2026)
 			return str(id)
 
 	return ""
+
+
+# The units one planting spot (a square metre) takes: its threshed grain one a dot (crops.json grain_seed; Dave 18 Dec 2026: "each dot to plant one
+# seed"), else its sow_seeds (a pinch of loose seed).
+static func sow_count(crop: Dictionary, seed_id: String) -> int:
+	if seed_id != "" and str(crop.get("grain_seed", "")) == seed_id:
+		return dots_per_side(crop) * dots_per_side(crop)
+
+	return maxi(int(crop.get("sow_seeds", 1)), 1)
 
 
 # The decision for one bed: {"act": "harvest" | "water" | "none", "prompt": the E line, "b": the pack slot the request carries (the container for a water, else 0)}.
@@ -110,8 +119,8 @@ const TREE_SPACING_M := 3.0    # PROVISIONAL: tree seeds three metres apart (the
 
 
 # Plants a side in one square metre of a bed for a crop row (Dave 10 Dec 2026: "one plant per dot", the dots "the appropriate size apart according to
-# the plant type"): crops.json "dot_m" (0.3 m gives 3 by 3, 0.5 m 2 by 2), at most 3; one for a crop without it (bushes and trees keep spacing_m between cells).
-const DOTS_MAX := 3
+# the plant type"): crops.json "dot_m" (0.2 m gives 5 by 5, 0.3 m 3 by 3, 0.5 m 2 by 2), at most 5; one for a crop without it (bushes and trees keep spacing_m between cells).
+const DOTS_MAX := 5   # 5 by 5: the close-sown grains (dot_m 0.2, Dave 18 Dec 2026)
 
 
 static func dots_per_side(crop_row: Dictionary) -> int:
