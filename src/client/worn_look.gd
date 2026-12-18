@@ -15,7 +15,7 @@ const LAYER_M := 0.015
 # Builders worn on the torso, under a pack's straps (attach `under`).
 const TORSO_BUILDERS := ["tunic", "padded", "mailshirt", "jerkin", "cuirass"]
 # A looser cut (worn.json ease_m, QA #148) moves every garment of its group out with it, so armour, a cloak or greaves over it are not
-# poked through, and a pack's straps lie on it.
+# poked through, and a pack's straps lie on it. Torso garments take the legs' ease too: a mail shirt's skirt hangs over looser pants.
 const EASE_TORSO := ["tunic", "padded", "mailshirt", "jerkin", "cuirass", "cloak"]
 const EASE_LEGS := ["trousers", "leggings"]
 const NO_COVER := ["cloak", "hood", "cap", "furhat", "brimhat", "sandals", "pack", "bedroll", "quiver", "helm", "belt"]
@@ -110,7 +110,7 @@ static func attach(rig: Node, item_ids: Array, far: bool = false) -> int:
 		if str(row.get("builder", "")) in (rig.get_meta("worn_skip_builders", []) as Array):
 			continue
 
-		var row_ease: float = ease_torso if str(row["builder"]) in EASE_TORSO else (ease_legs if str(row["builder"]) in EASE_LEGS else 0.0)
+		var row_ease: float = maxf(ease_torso, ease_legs) if str(row["builder"]) in EASE_TORSO else (ease_legs if str(row["builder"]) in EASE_LEGS else 0.0)
 		var out: float = float(int(row.get("layer", 1))) * LAYER_M + row_ease   # ease_m: a looser cut (QA #148, Dave 18 Dec 2026: the fibre clothes larger)
 
 		var parts: Array = parts_of(str(row["builder"]), out, bool(row.get("fringe", false)), under, on_pack)
