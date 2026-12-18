@@ -137,6 +137,9 @@ var plan_name: String = ""          # --shot-plan=NAME: a saved plan placed befo
 var plan_file: String = "user://building_plans.json"
 var plan_at: Vector2 = Vector2.ZERO
 var plan_yaw: float = 0.0
+var _plan_sent: Array = []         # the placements sent: [{bp, pos, yaw}], checked against the world's sites before the shots
+var _plan_notices: Dictionary = {}  # server notice text -> how many times it came while the plan went in
+var _plan_reported: bool = false
 var plan_rel: bool = false          # --shot-plan-rel=DX,DZ: plan_at is metres from the first shot's spot
 var _plan_state: int = 0            # 0 not started, 1 hammer given, 2 pieces sent
 var _plan_msec: int = 0
@@ -926,6 +929,9 @@ func _process(delta: float) -> void:
 
 	if plan_name != "" and now - _plan_msec < 12000:
 		return
+
+	if plan_name != "" and not _plan_reported:
+		_report_plan()
 
 	if not showroom_rows.is_empty() and _showroom_t == 0:
 		_show_showroom(now)
@@ -2479,10 +2485,40 @@ func _place_plan(now: int) -> void:
 	var Rules = load("res://src/shared/placement_rules.gd")
 	var pieces: Array = PlansScript.placements(plan, Vector3(plan_at.x, ground, plan_at.y), plan_yaw)
 
+	_plan_sent = pieces
+	client.items.net.notice_received.connect(func(text: String) -> void: _plan_notices[text] = int(_plan_notices.get(text, 0)) + 1)
+
 	for piece in pieces:
 		client.items.net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), Rules.PLAN_PLACE_FLAG, int(piece["yaw"]), piece["pos"])
 
 	print("shot runner: plan %s: %d pieces sent, anchor at %s, turned %.0f" % [plan_name, pieces.size(), str(Vector3(plan_at.x, ground, plan_at.y)), plan_yaw])
+
+
+# Before the shots: one line with how many of the plan's pieces stand as sites (a site within 0.7 m of where the piece was sent; the server
+# re-snaps each), one line per piece with none (its index in the plan, blueprint number, spot), and one line per server notice with its count.
+func _report_plan() -> void:
+	_plan_reported = true
+	var sites: Array = []
+
+	for wid in client.items._world:
+		if client.items._world[wid].get("site") != null:
+			sites.append(client.items._world[wid]["pos"])
+
+	var missing: Array = []
+
+	for index in _plan_sent.size():
+		var at: Vector3 = _plan_sent[index]["pos"]
+
+		if not sites.any(func(p): return (p as Vector3).distance_to(at) < 0.7):
+			missing.append(index)
+
+	print("shot runner: plan placed %d of %d pieces as sites" % [_plan_sent.size() - missing.size(), _plan_sent.size()])
+
+	for index in missing:
+		print("shot runner: plan MISSING piece %d bp %d at %s yaw %d" % [index, int(_plan_sent[index]["bp"]), str(_plan_sent[index]["pos"]), int(_plan_sent[index]["yaw"])])
+
+	for text in _plan_notices:
+		print("shot runner: plan notice x%d: %s" % [int(_plan_notices[text]), text])
 
 
 func _ground(x: float, z: float, from_y: float = 1500.0) -> float:
