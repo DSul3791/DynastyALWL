@@ -110,8 +110,8 @@ static func attach(rig: Node, item_ids: Array, far: bool = false) -> int:
 		if str(row.get("builder", "")) in (rig.get_meta("worn_skip_builders", []) as Array):
 			continue
 
-		var ease: float = ease_torso if str(row["builder"]) in EASE_TORSO else (ease_legs if str(row["builder"]) in EASE_LEGS else 0.0)
-		var out: float = float(int(row.get("layer", 1))) * LAYER_M + ease   # ease_m: a looser cut (QA #148, Dave 18 Dec 2026: the fibre clothes larger)
+		var row_ease: float = ease_torso if str(row["builder"]) in EASE_TORSO else (ease_legs if str(row["builder"]) in EASE_LEGS else 0.0)
+		var out: float = float(int(row.get("layer", 1))) * LAYER_M + row_ease   # ease_m: a looser cut (QA #148, Dave 18 Dec 2026: the fibre clothes larger)
 
 		var parts: Array = parts_of(str(row["builder"]), out, bool(row.get("fringe", false)), under, on_pack)
 
