@@ -39,6 +39,10 @@ extends Node
 #                       (--shot-wait is only the most it waits); the item is given as soon as the pack arrives and held as soon as it is in
 #                       it; the settle ends once the voxel engine has no work left and the
 #                       item is drawn in the hand (--shot-settle is only the most it waits). One "shot runner: timing" line per picture says where the time went.
+#   --shot-plan=NAME    a saved hammer plan (user://building_plans.json, or --shot-plan-file=PATH) set down as blueprint sites at --shot-plan-at=X,Z, turned
+#                       --shot-plan-yaw=DEG (0: its front faces +Z, south): a hammer is given, then every piece is sent as the hammer's plan placing sends it, and the
+#                       shots wait 12 s for the sites; --shot-plan-rel=DX,DZ sets the anchor DX, DZ metres from the first shot's spot instead; a plan file of
+#                       one plan ({"name", "pieces"}) is taken whatever the name; each piece and what the server said is printed (the office plan thread, 18 Dec 2026)
 #   --shot-angles="name:deg:dist;..."  with a third-person shot: one picture per entry, all in one start, the camera deg round the body from its front
 #                       (0 front, 90 its left, -90 its right, 180 behind) dist m away (under 2 m it aims at the held item); frames <name>_<angle>.png
 #
@@ -129,6 +133,13 @@ var give_count: int = 1
 var _stance_msec: int = 0
 var stance_index: int = -1      # --shot-stance=stand|crouch|sit|lie: holds that stance for the whole run (third-person body poses; the stance script is client.stance)
 var _given: bool = false
+var plan_name: String = ""          # --shot-plan=NAME: a saved plan placed before the shots
+var plan_file: String = "user://building_plans.json"
+var plan_at: Vector2 = Vector2.ZERO
+var plan_yaw: float = 0.0
+var plan_rel: bool = false          # --shot-plan-rel=DX,DZ: plan_at is metres from the first shot's spot
+var _plan_state: int = 0            # 0 not started, 1 hammer given, 2 pieces sent
+var _plan_msec: int = 0
 var drop_it: bool = false      # --shot-drop: then drop all of it onto the ground 2.2 m ahead (a real drop)
 var _dropped: bool = false
 var _drop_msec: int = 0
@@ -333,6 +344,17 @@ func setup(owner_client, args: Array) -> void:
 			print("shot runner: fell mode ", fell_mode)
 		elif argument.begins_with("--shot-stance="):
 			stance_index = ["stand", "crouch", "sit", "lie"].find(argument.trim_prefix("--shot-stance="))
+		elif argument.begins_with("--shot-plan-file="):
+			plan_file = argument.trim_prefix("--shot-plan-file=")
+		elif argument.begins_with("--shot-plan-at="):
+			plan_at = Vector2(float(argument.trim_prefix("--shot-plan-at=").get_slice(",", 0)), float(argument.trim_prefix("--shot-plan-at=").get_slice(",", 1)))
+		elif argument.begins_with("--shot-plan-rel="):
+			plan_rel = true
+			plan_at = Vector2(float(argument.trim_prefix("--shot-plan-rel=").get_slice(",", 0)), float(argument.trim_prefix("--shot-plan-rel=").get_slice(",", 1)))
+		elif argument.begins_with("--shot-plan-yaw="):
+			plan_yaw = float(argument.trim_prefix("--shot-plan-yaw="))
+		elif argument.begins_with("--shot-plan="):
+			plan_name = argument.trim_prefix("--shot-plan=")
 		elif argument.begins_with("--shot-give="):
 			give_item = argument.trim_prefix("--shot-give=")
 
@@ -896,6 +918,13 @@ func _process(delta: float) -> void:
 		return
 
 	if _animals_t != 0 and now - _animals_t < 6000:
+		return
+
+	if plan_name != "" and _plan_state < 2:
+		_place_plan(now)
+		return
+
+	if plan_name != "" and now - _plan_msec < 12000:
 		return
 
 	if not showroom_rows.is_empty() and _showroom_t == 0:
@@ -2408,6 +2437,54 @@ const READY_IDLE_MS := 500
 
 
 # from_y: where the ray starts going down (the sky by default; the ground guard starts just above the camera, so in a cave it finds the floor).
+# --shot-plan: a hammer, then the saved plan's pieces sent as held_item._plan_step sends them (ACT_PLACE_BLUEPRINT + PLAN_PLACE_FLAG), all at once
+# (the line is reliable and in order, so the server takes them one after another as it would 0.15 s apart). The anchor stands on the ground at plan_at.
+func _place_plan(now: int) -> void:
+	if client.items.inventory == null or now - client.connected_msec < 8000:
+		return
+
+	if _plan_state == 0:
+		client.items.net.inventory_action.rpc_id(1, Net.ACT_ADMIN_GIVE, client.items.table.number_of("iron_hammer"), 0, 1, Vector3.ZERO)
+		_plan_state = 1
+		_plan_msec = now
+		return
+
+	if plan_rel and not shots.is_empty():
+		plan_at += Vector2(float((shots[0]["pos"] as Vector3).x), float((shots[0]["pos"] as Vector3).z))
+		plan_rel = false
+
+	var ground: float = _ground(plan_at.x, plan_at.y)
+
+	if now - _plan_msec < 3000 or is_nan(ground):
+		return
+
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(plan_file))
+	var plan: Dictionary = {}
+
+	if typeof(parsed) == TYPE_DICTIONARY and (parsed as Dictionary).has("pieces"):
+		plan = parsed   # a file of one plan ({"name", "pieces"}): --shot-plan names nothing then
+
+	for p in (parsed as Dictionary).get("plans", []) if typeof(parsed) == TYPE_DICTIONARY else []:
+		if str(p.get("name", "")) == plan_name:
+			plan = p
+
+	_plan_state = 2
+	_plan_msec = now
+
+	if plan.is_empty():
+		print("shot runner: plan FAIL no plan named %s in %s" % [plan_name, plan_file])
+		return
+
+	var PlansScript = load("res://src/client/building_plans.gd")
+	var Rules = load("res://src/shared/placement_rules.gd")
+	var pieces: Array = PlansScript.placements(plan, Vector3(plan_at.x, ground, plan_at.y), plan_yaw)
+
+	for piece in pieces:
+		client.items.net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), Rules.PLAN_PLACE_FLAG, int(piece["yaw"]), piece["pos"])
+
+	print("shot runner: plan %s: %d pieces sent, anchor at %s, turned %.0f" % [plan_name, pieces.size(), str(Vector3(plan_at.x, ground, plan_at.y)), plan_yaw])
+
+
 func _ground(x: float, z: float, from_y: float = 1500.0) -> float:
 	var tool = client.terrain.get_voxel_tool()
 	tool.channel = VoxelBuffer.CHANNEL_SDF
