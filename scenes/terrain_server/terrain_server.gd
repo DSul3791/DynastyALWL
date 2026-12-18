@@ -1088,6 +1088,7 @@ func _ready() -> void:
 			items._traps.trap_freed(trap_id, torn)
 	animals.bait_draw = func(sp, at): return items._traps.bait_draw(sp, at) if items._traps != null else Vector3.INF
 	animals.walk_cover = func(x, z): return items._traps.cover_top(x, z) if items._traps != null else NAN   # a walker crosses a set pit cover on top
+	animals.floor_top = func(at: Vector3) -> float: return items._floor_top_below(at, [], false)   # a coop's birds walk on its foundation (Dave 18 Dec 2026)
 	items.crush_animal = func(id: int, share: float) -> void:   # a falling boulder (server_items _boulder_fell): share 1 kills
 		if animals.animals.has(id):
 			animals.damage(id, maxf(float(animals.animals[id]["hp"]) * share, 0.01), -1, "boulder")
