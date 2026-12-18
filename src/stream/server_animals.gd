@@ -92,6 +92,7 @@ var snare_pass: Callable            # (id, species, from, to): a step by an anim
 var trap_freed: Callable            # (trap id, torn) when a held animal dies in its trap or tears out of it (server_traps.gd trap_freed); unset: none
 var bait_draw: Callable             # (species, at) -> the baited pit trap it smells and goes to (server_traps.gd bait_draw), Vector3.INF for none; unset: none
 var walk_cover: Callable            # (x, z) -> the top of a set pit trap's cover there (server_traps.gd cover_top), NAN for none: a walker crosses it on top; unset: none
+var floor_top: Callable             # (at: Vector3) -> the top of a building floor (a foundation's, a floor piece's) under `at` and at most 5 cm above it, NAN for none (ServerItems._floor_top_below, floors only); unset: none
 var ranges = null                  # animal places and their trails (server_ranges.gd): warrens, deer beds and feeding grounds; unset: no daily trips
 var flocks = null                  # bird flocks on water (server_flocks.gd)
 var water_level: Callable          # (x, z) -> water surface height, NAN on dry land (flocks float on it)
@@ -1380,7 +1381,7 @@ func make_way(a: Dictionary, at: Vector3, dt: float, others: Array = []) -> bool
 	var to: Vector3 = a["pos"] + step
 
 	if ground_height.is_valid():
-		to.y = float(ground_height.call(to.x, to.z))
+		to.y = stand_height(a, to.x, to.z)   # a pen's animal pushed along its foundation stays on it
 
 	if all_out == Vector3.INF and _deeper_in(to, a["pos"], others, m):
 		return false   # not out of one player into another beside them (`others`: every player's feet or infos); the way out of them all is less inside them all
@@ -1415,7 +1416,7 @@ func ground_changed(centre: Vector3, radius: float) -> void:
 		if in_water(species_def(str(a["sp"])), p):
 			continue   # on or in water (a swimmer, a flock resting on a lake, an animal on ice): the water holds it, not the bed
 
-		var y: float = float(ground_height.call(p.x, p.z))
+		var y: float = stand_height(a, p.x, p.z)   # a pen's animal on a foundation stays on it
 
 		if not is_nan(y) and absf(y - p.y) > 0.05:
 			a["pos"] = Vector3(p.x, y, p.z)
@@ -4240,7 +4241,31 @@ func _walk_moves(a: Dictionary, def: Dictionary) -> Array:
 		ground_for = func(x: float, z: float) -> float: return swim_height(def, x, z)
 		blocked_for = Callable()
 
+	if a.has("coop") and floor_top.is_valid():   # a coop's or cage's animal walks on the floor it stands on (Dave 18 Dec 2026), not the ground under it
+		ground_for = _on_floors(a, ground_for)
+
 	return [ground_for, blocked_for]
+
+
+const FLOOR_REACH_M := 2.0   # a building floor this far over an animal's feet is under it: a foundation's top (solid to the ground) is stood on, or met as a step too high
+
+
+# `base` (x, z) -> height, with building floors (Dave 18 Dec 2026, playing: "the animals in the chicken coop are not respecting the physics of the
+# foundation. they are walking on the ground below it"). Animals walk on the ground's height alone; a pen's animals (coop set) now take the
+# highest floor top over (x, z) up to FLOOR_REACH_M above their feet: on a foundation they walk its top, step up on and down off its edge (0.3 m
+# passes Steering's step check; a taller one does not), and never walk the ground under it. The storey above (4 m) is past the reach.
+func _on_floors(a: Dictionary, base: Callable) -> Callable:
+	return func(x: float, z: float) -> float:
+		var h: float = float(base.call(x, z)) if base.is_valid() else NAN
+		var feet: float = float(a["pos"].y) if is_nan(h) else maxf(float(a["pos"].y), h)
+		var top: float = float(floor_top.call(Vector3(x, feet + FLOOR_REACH_M, z)))
+		return top if not is_nan(top) and (is_nan(h) or top > h) else h
+
+
+# The height an animal stands at (x, z): the ground, or for a pen's animal the building floor there (_on_floors).
+func stand_height(a: Dictionary, x: float, z: float) -> float:
+	var ground: Callable = _on_floors(a, ground_height) if a.has("coop") and floor_top.is_valid() else ground_height
+	return float(ground.call(x, z)) if ground.is_valid() else NAN
 
 
 # A cornered animal at bay (_flee_target): it stands facing `seen_p` for BAY_S, then may run again. True while it stands.

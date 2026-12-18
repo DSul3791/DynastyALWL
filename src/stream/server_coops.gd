@@ -999,6 +999,13 @@ func tether(a: Dictionary, id: int, at: Vector3) -> void:
 	a["hob_avoid"] = [[Vector2(at.x, at.z), float(cfg.get("off_coop_m", 1.2)) * scale]]   # off the coop itself, however big its tier
 	a["hob_graze_s"] = cfg.get("graze_s", [3.0, 10.0])
 	a["hob_step_m"] = cfg.get("step_m", [0.5, 2.5])
+	var y: float = float(animals.stand_height(a, a["pos"].x, a["pos"].z)) if animals != null else NAN
+
+	if not is_nan(y):   # made on the ground by spawn: up onto the pen's foundation when it stands over one (Dave 18 Dec 2026)
+		a["pos"] = Vector3(a["pos"].x, y, a["pos"].z)
+		a["target"] = a["pos"]
+		a["home"] = a["pos"]
+
 	a["hob_back_s"] = cfg.get("back_s", [20.0, 60.0])
 	a["tame"] = 1.0
 	a["temper"] = "friendly"
