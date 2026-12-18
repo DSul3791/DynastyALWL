@@ -635,6 +635,17 @@ def lane_on_c():
     check("R-TEAM-LANE-C-DRIVE", not hits, "no test tool points at E: " + (str(hits[:5]) if hits else "(C:\\DynastyLane)"))
 
 
+def lessons_block():
+    """R-TEAM-LESSONS (Dave 18 Dec 2026): known mistakes block before merge. merge_check runs tools/check_lessons.py and fails on it,
+    the Claude Code push hook runs it, and docs/ai-team/LESSONS.md lists the mistakes."""
+    mc = (ROOT / "tools/merge_check.py").read_text(encoding="utf-8")
+    hook = json.loads((ROOT / ".claude/settings.json").read_text(encoding="utf-8"))
+    cmds = [h.get("command", "") for e in hook["hooks"]["PreToolUse"] for h in e.get("hooks", []) if "git push" in h.get("if", "")]
+    check("R-TEAM-LESSONS", "tools/check_lessons.py" in mc and "WARNING: parse_scan" not in mc, "merge_check runs tools/check_lessons.py and blocks on it")
+    check("R-TEAM-LESSONS", any("lessons_block.sh" in c for c in cmds), "the push hook in .claude/settings.json runs tools/hooks/lessons_block.sh")
+    check("R-TEAM-LESSONS", (ROOT / "docs/ai-team/LESSONS.md").is_file(), "docs/ai-team/LESSONS.md lists the known mistakes")
+
+
 def alligator():
     """R-ANIMAL-ALLIGATOR: Dave's alligator model never plays the dog walk ("ignore the dog walk its terrible"), drags its tail in every clip, crawls low with its legs bent out, and crawls slowly."""
     row = data("data/animals/models.json")["species"]["alligator"]
@@ -1958,7 +1969,7 @@ def main():
     steps = {"R-ANIMAL-BEAR": lambda: bears(player_run_mps()), "R-HUD-STATUS": status_strip, "R-HUNT-TRAILS-MAP": tracking, "R-ITEM-WEIGHTS": seeds,
              "R-STORE": names_and_storage, "R-CORE-NEWER-WINS": godot_guards, "R-HUD-PROMPTS": e_prompts,
              "R-FLORA-WITNESS-GLOW": witness_glow, "R-PLAYER-CRAWL": stealth, "R-HUNT-DEAD-NAME": dead_names, "R-HUNT-SIGN-SOUND": sign_sound, "R-CORE-PASS-OUT": pass_out,
-             "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-ITEM-IRON-LOOK": iron_look,
+             "R-ANIMAL-SEEN-FAR": seen_far, "R-MOVE-RUN-STRIDE": run_feet, "R-CRAFT-MAKING": campfire_both, "R-TEAM-LANE-C-DRIVE": lane_on_c, "R-TEAM-LESSONS": lessons_block, "R-ITEM-IRON-LOOK": iron_look,
              "R-RES-BOULDER-PHYSICS": rocks_at_rest, "R-FLORA-SOFTWOOD-HILLS": softwood_hills, "R-BUILD-ROOF-COVER-DOWN": roof_cover_down, "R-BUILD-BLUEPRINT-ORDER": blueprint_order, "R-BUILD-STAIR-TOP": stair_top, "R-BUILD-SNAP-TOGGLE": snap_toggle, "R-BUILD-ROOM-SMOKE": room_smoke, "R-BUILD-SAVED-PLANS": saved_plans, "R-BUILD-TIER-MATERIALS": tier_materials, "R-FARM-PLANT-NO-LIMIT": plant_no_limit, "R-ANIMAL-ALLIGATOR": alligator, "R-HUD-INVENTORY-WORN": inventory_worn, "R-WATER-DRINK-FRESH": drink_fresh,
              "R-RES-DIG-STONES": dig_stones, "R-CRAFT-CAMPFIRE-CHARCOAL": campfire_charcoal, "R-CRAFT-KILN-WOOD": kiln_rules, "R-RES-LEAF-LITTER": leaf_litter, "R-RES-ROCK-PILES": rock_piles, "R-FOOD-COOKED-FRESH": cooked_fresh,
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SKILLS-ATHLETICS": athletics_physical, "R-SURV-DRYING": wet_rules,

@@ -44,11 +44,13 @@ Read the plan's `why`; `TEST_GATES.md` owns the change plan, the dev sweep (`--w
 At most three heavy Godot jobs share the PC through `tools/godot_slot.sh`; test runners take slots automatically, other long jobs must use the wrapper. Do not disable the guard to evade contention. `TEST_GATES.md` "Environment constraints" owns the machine limits (no Godot in the cloud) and the water record.
 
 ## Lessons loop
+Before the first push of a task, every worker reads `LESSONS.md` (known mistakes). The push hook and `merge_check.py` block the mistakes that have a check.
+
 Weekly, about an hour (Dave 25 Nov 2026; `docs/RULINGS.md` R-TEAM-LESSONS):
 - When: each Wednesday after the token reset, the coordinator's scheduled task wakes it and it gives one thread the week's lessons.
 - Read: that week's independent-review findings, `tools/check_dave_rules.py` FAILs, and bugs entered again that `BugsList_Fixed.md` already holds.
-- Fix: a mistake seen twice in the week becomes one small PR to `dev` that stops it coming back, a new check or a skill fix, with independent review under `TEST_GATES.md`.
-- Ask first: anything that would change a ruling, a rulebook or a test gate goes to Dave through the coordinator, never straight into a PR.
+- Fix: a mistake seen twice in the week becomes one small PR to `dev` that stops it coming back, with independent review under `TEST_GATES.md`. The PR adds a line to `LESSONS.md`. If a cheap check can find the mistake, the PR adds it to `tools/check_lessons.py`; that check blocks (Dave 18 Dec 2026). Otherwise the line is a habit.
+- Ask first: anything else that would change a ruling, a rulebook or a test gate goes to Dave through the coordinator, never straight into a PR.
 - Report: one line to the coordinator (the PR link, or "nothing seen twice"), kept in `/mnt/project-files/lessons/` for the next week.
 
 ## Backups and document retirement
