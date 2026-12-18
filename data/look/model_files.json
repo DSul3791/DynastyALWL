@@ -55,7 +55,7 @@
   "griddle": {"file": "stations_more/griddle.glb", "embers": [0, 0.02, 0, 0.55, 0.45]},
   "grill": {"file": "stations_more/grill.glb", "embers": [0, 0.15, 0.1, 0.6, 0.35]},
   "clay_hearth": {"file": "stations_more/clay_hearth.glb", "embers": [0, 0.16, 0, 0.55, 0.45]},
-  "fireplace": {"file": "stations_more/fireplace.glb", "fixture_shift": [0, 0.1, -0.35]},
+  "fireplace": {"file": "stations_more/fireplace.glb", "fixture_shift": [0, 0.1, -0.35], "chimney_z": -0.15},
   "mortar_pestle": {"file": "stations_more/mortar_pestle.glb"},
   "fireplace_cooking_crane": {"file": "stations_more/cooking_crane.glb"},
   "campfire_pot": {"file": "stations_more/tripod_pot.glb"},
