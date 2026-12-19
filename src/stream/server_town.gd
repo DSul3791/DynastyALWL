@@ -340,6 +340,7 @@ func paid_today(id: String) -> bool:
 # the yard levelled at the edge of the circle. Picks, open to Dave: 16 headings, the land's mean height out to the reserve, a dry yard spot.
 func survey(t: Dictionary) -> String:
 	if not ground_height.is_valid():
+		t["jobs"] = []   # no survey now; the next hall press tries again (never every frame)
 		return ""
 
 	var yard: Dictionary = cfg.get("yard", {})
@@ -371,6 +372,7 @@ func survey(t: Dictionary) -> String:
 			best_dir = dir
 
 	if best_dir == Vector2.ZERO:
+		t["jobs"] = []   # the next hall press tries again (never every frame)
 		_log(t, "Pax found no dry yard spot")
 		return "Pax found no dry spot for the yard."
 

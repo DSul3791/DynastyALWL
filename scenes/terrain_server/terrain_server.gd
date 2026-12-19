@@ -4042,7 +4042,7 @@ func _on_admin_place(peer: int, kind: String, pos: Vector3, arg: String) -> void
 	elif kind == "carcass":
 		items.make_carcass(arg, pos)
 	elif kind == "town":
-		net.notice.rpc_id(peer, town_work.admin_act(items.key_of(peer), pos))   # Ctrl+Shift+T: plant a town flag, or set the town hall and hire the staff
+		net.notice.rpc_id(peer, town_work.admin_act(items.key_of(peer), pos))   # Ctrl+Shift+T: plant a town flag (hires the manager), or set the town hall
 
 
 # A small file written whole and taken away again: a read-only store, or one with no room for a save, stops the start with a clear line

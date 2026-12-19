@@ -231,5 +231,14 @@ func _init() -> void:
 	check(sales.bought == 10 and int(t2["funds_copper"]) == before_sale + 20, "Tom sold the ten logs for 20 copper, once (%d logs, funds %d -> %d)" % [sales.bought, before_sale, int(t2["funds_copper"])])
 	check(int(fake.piles.get(900, -1)) == 0, "the pile is empty")
 
+	# The hall set before Pax is hired: Pax plans when Tom hires him.
+	var early: String = again[0].admin_act("admin", Vector3(6000.0, 0.0, 1000.0))
+	var t3: Dictionary = again[0].towns[1]
+	var hall_said: String = again[0].set_hall(t3, Vector3(6010.0, 0.0, 1000.0))
+	check(early.contains("Tom") and hall_said.contains("Pax plans the work") and not t3.has("jobs"), "a hall before Pax waits for him: %s" % hall_said)
+	clock += 3600.0
+	again[0].tick(1.0)
+	check(t3.has("jobs") and (t3["jobs"] as Array).size() == 3, "Pax plans as soon as Tom hires him")
+
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
