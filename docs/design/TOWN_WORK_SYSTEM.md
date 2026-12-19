@@ -1,0 +1,307 @@
+# Town planner and worker system: design plan
+
+**Status:** design plan; waits for Dave's approval. Stage 1 is merged (PR #2694, 503bd270). Stage 2 is in PR #2695. The thread "Build the town and NPC worker system" owns this plan.
+
+**Related documents:** [Town economy: price audit and money plan](TOWN_ECONOMY.md) (all prices, wages and town numbers) · [Trade and coins category](categories/TRADE_AND_COINS.md) · [Town NPC roster](../../TOWN_NPC_SPEC.md).
+
+**Source:** copy of the Claude Doc https://claude.ai/artifact/RFberT7Cw23nBuLHxzWk9n (rev 31, 19 Dec 2026). The Claude Doc is the live working copy; this file is the record in the repository. Writing standard: ASD-STE100 Simplified Technical English.
+
+## Purpose and scope
+
+A town is founded with one marker. Its NPCs then plan, build and supply it by game rules, with no LLM. The model is the RTS worker loop (Warcraft 1-3), made more detailed: a manager funds, a planner gives orders, workers do one job each and report back.
+
+- The first town is at the spawn. It is the test bed for towns that players later live in and found.
+- This plan covers founding, the map scan, the town hall site, the town centre, the three main roads, logging and mining on Mountain Rd, wages, tools and sales.
+- Writing standard: ASD-STE100 Simplified Technical English.
+
+## Terms
+
+| Term | Meaning |
+| --- | --- |
+| Town marker | The flag that founds a town. It reserves 1,500 m. The built circle starts at 200 m. |
+| Manager (Tom) | Hires staff, keeps the town funds, pays wages, sells and buys goods. |
+| Planner (Pax) | Selects the town centre layout and the roads. Gives orders to workers. |
+| Worker | An NPC with one assigned job (road, logging, mining, hauling). |
+| Order | One task from the planner: a job, a work area and a target. |
+| Work front | The point where a job stopped. The worker starts there the next day. |
+| Town centre | The central area with the town well. |
+| Main road | A road from the town centre to a destination: Sea Lane, River Rd, Mountain Rd. |
+| Roadside pile | A long log pile beside a road, for pickup by wagon or sleigh. |
+| Main tool | The tool the job needs, for example the axe for logging. |
+
+## Priority list (manager and planner)
+
+The manager and the planner work down this list. Each item starts only when the item before it is complete, except where noted.
+
+1. The admin plants the town marker (Ctrl+Shift+T). Later, a player plants it with money and materials.
+2. The founder hires the manager (Tom).
+3. The manager hires the planner (Pax).
+4. The manager hires the first 3 workers: road and logging.
+5. The planner scans the map for three destinations: the sea, the nearest fresh water deep enough to fish in, and the nearest mountain area that can take a mine and a stone quarry.
+6. The planner selects the town hall site and the town centre layout. The planner lays the town hall blueprint (the Town hall (rustic) plan) on the site.
+7. The workers build the town centre paths.
+8. The workers build the main roads: Sea Lane, River Rd, Mountain Rd.
+9. The workers start logging along Mountain Rd.
+10. The manager hires 3 more workers as miners. The miners mine along Mountain Rd (Mining on Mountain Rd).
+11. Every day: the manager sells the work yard goods to the vendors, as much as each vendor buys.
+
+- Items 9, 10 and 11 run at the same time once they start.
+- Item 10 starts when the funds can pay all 8 staff for 3 days.
+- The town hall blueprint is finished with the hammer by the founder or players, until workers can build.
+
+## Town centre layouts
+
+The planner selects one of three layouts from the ground at the centre. The selection is a rule, not a random roll.
+
+| Layout | Shape | Well | Selected when |
+| --- | --- | --- | --- |
+| Square park | Square, about 40 x 40 m, a path on each side, building lots outside the paths | Middle of the square | The ground is flat: height change 2 m or less across 60 m |
+| Roundabout | Circle path, about 30 m across, roads leave it like spokes | Middle of the circle | The ground slopes or is uneven: more than 2 m across 60 m, 4 m or less across 30 m |
+| Work courtyard | Open yard, about 30 x 20 m, for work, building lots on two sides | In its own small area, 15 to 25 m outside the yard | The centre is near water or the slope is steep on one side |
+
+- Each layout keeps exits for the three main roads. The exits point to the sea, the fresh water and the mountains.
+- The town hall goes on the side of the centre that faces the mountains.
+- Workers mark the paths with the hoe road system. Workers level only the paths and the well spot.
+- Assumption: the sizes are first picks for a settlement (200 m circle). The centre grows with the town stage.
+
+## Main roads and order
+
+The town has two or three main roads. Each road goes from a town centre exit to its destination. Workers build them in this sequence.
+
+| Order | Road | Destination | How the planner finds it |
+| --- | --- | --- | --- |
+| 1 | Sea Lane | The nearest sea shore with dry sand | The nearest point where the ground goes under sea level |
+| 2 | River Rd | The nearest fresh water deep enough to fish in | The nearest river or lake cell with water depth 1.5 m or more |
+| 3 | Mountain Rd | The first mine or quarry site | The direction with the highest mean ground, to the first rock outcrop or ore sign |
+
+- When two destinations are in the same direction (less than 30 degrees apart), one road serves both. The town then has two main roads.
+- A road follows the easiest ground: it turns to keep its slope at 1 in 8 or less, and it goes round deep water.
+- A road goes past standing trees where it can. It cuts a tree only when no way round is within 10 m.
+- Each road gets its name now, for the street signs later: Sea Lane, River Rd, Mountain Rd.
+- Mountain Rd is the main resource road. The first logging is on it (Logging on Mountain Rd).
+- Assumption: 1.5 m depth for fishing and the 1 in 8 slope are first picks.
+
+## Order system (planner to workers)
+
+The planner keeps one job board per town. Workers take orders from the board. This is the proven RTS pattern: a task queue with priorities, and workers that claim one task at a time.
+
+**Order record:** job (path, road, logging, mining, haul), area (a road section or a logging strip), target (for example "all trees to the sand line"), priority, state, assigned worker, work front.
+
+**Order states:**
+
+1. Open: on the board, no worker.
+2. Claimed: one worker owns it.
+3. Working: the worker is at the work front.
+4. Stopped: end of shift, no tool, or no money for wages. The work front is saved.
+5. Done: the target is met. The planner then opens the next order.
+
+**Rules:**
+
+- A worker takes the open order with the highest priority that matches the worker's job.
+- One worker owns one order. Two workers on the same road get two sections of it.
+- A worker with no order for their job takes a road or haul order. A worker never stands idle in work hours.
+- The planner opens orders in the sequence in this plan: centre paths, Sea Lane, River Rd, Mountain Rd, then logging.
+- The board and the work fronts are saved with the town. A restart continues the same work.
+
+## Worker day cycle
+
+Each worker does this cycle each game day. A game day is 1 real hour.
+
+| Time (game) | Step | Detail |
+| --- | --- | --- |
+| 6 AM | Wake | At home or at the inn. |
+| 6 to 7 AM | Eat | Breakfast at the inn or at home, paid from the wage. No inn yet: at the town fire. |
+| 7 AM | Get wages | The manager pays at the start of the shift. No money: the worker stays home. |
+| 7 AM | Check tools | Tool rule (next section). |
+| 7 AM | Take an order | From the job board. |
+| 7 AM onward | Travel | On roads where possible, to the point nearest the work front. Then off the road to the work front. |
+| To 6 PM | Work | The job loop for the order. A short rest at noon. |
+| 6 PM | Stop | Save the work front. Walk home on the roads. |
+| 6 PM to 10 PM | Free time | Dinner, paid from the wage. Sit at the inn or the fire. |
+| 10 PM | Sleep |  |
+
+- Days off: 2 in each 7-day week (as now). On a day off the worker does not work and gets no wage.
+- Rain does not stop road or logging work. A storm (thunder) stops it.
+- The worker never works at night.
+
+## Tool rule
+
+A worker always has two of the main tool for the job. The hotbar counts as the inventory.
+
+| Job | Main tool |
+| --- | --- |
+| Logging | Axe |
+| Road and path | Hoe |
+| Hauling | No tool. Uses a sleigh or a wagon when the town has one. |
+| Mining and quarry | Pickaxe |
+
+**At the start of each shift:**
+
+1. Count the main tools in the inventory. Two or more that are not broken: go to work.
+2. Fewer than two: walk to the vendors and the player sales stands in town.
+3. Find the highest tier of the main tool for sale. Buy one.
+4. Repeat until the worker has two.
+5. No tool for sale, or not enough money: take a road or haul order that needs no tool. Tell the manager.
+
+**During work:** tools wear by the normal game rules. When one breaks, the worker uses the second. The worker buys a new one at the next shift start.
+
+- The manager pays for all tools from the town funds.
+
+## Logging on Mountain Rd
+
+Logging starts nearest to town and moves toward the mountains. Workers clear strips on both sides of Mountain Rd.
+
+**Trees that workers cut:** all trees that do not give fruit or food and are not magical. Workers never cut a fruit tree, a nut tree, a magical tree, a camp tree or a player's tree.
+
+**Strips:** the road is divided into sections of 20 m. Each section has a strip on the left and a strip on the right. A strip goes out from the road until it reaches water or sand.
+
+**Tree selection (each tree):**
+
+1. Start at the section nearest to town that is not complete.
+2. In that section, find the tree that can be cut and is nearest to the road.
+3. Of two trees at the same distance, select the one nearer to town.
+4. Walk to the tree. Fell it, so that it falls away from the road.
+5. Cut the trunk into logs.
+6. Carry the logs to the roadside pile of that section (next section).
+7. Repeat from step 2. When the section has no tree left that can be cut, the section is complete. Go to step 1.
+
+- Workers on the left and right strips work the same section at the same time when there are two loggers.
+- A logging order ends at the first mine or quarry site, or at the 1,500 m reserve edge.
+- The work front (section and side) is saved at 6 PM. The next day the worker travels on the road to it.
+
+## Mining on Mountain Rd
+
+Three miners work up Mountain Rd with pickaxes. They mine every rock they find along the way and bring the goods back to town.
+
+**Goods:** stone, flint, copper ore, iron ore and tin ore.
+
+**Miner loop:**
+
+1. Start at the work front: the point on Mountain Rd where mining stopped.
+2. Find the nearest rock, boulder or outcrop within 30 m of the road that is not mined out.
+3. Walk to it and mine it with the pickaxe until it is gone or the pack is full.
+4. Repeat from step 2 until the pack is full.
+5. Walk back to town on Mountain Rd.
+6. Put the goods on the work yard piles: one pile for each kind of good.
+7. Walk back to the work front and start again.
+
+- Miners move up the road from town toward the mountains, the same as the loggers.
+- At the mountains, the miners work the first mine or quarry site.
+- At 6 PM a miner with goods in the pack brings them back to the yard before going home.
+- Assumption: 30 m from the road is a first pick.
+
+## Log piles and pickup
+
+Workers put the logs in long piles beside Mountain Rd. Anyone with a wagon and horse, or a sleigh, can pick them up later.
+
+- Each 20 m road section has one roadside pile on each side, 2 m out from the road edge.
+- A pile grows along the road (the current log run: 5, 4, 3, 2, 1, then columns of 5).
+- A pile keeps one log type. A second type starts a second pile beside it.
+- The piles belong to the town. Open question: a player takes logs from a town pile free, or pays the town the vendor price.
+- The town's haulers move logs from the roadside piles to the storage yard when the town has a wagon or sleigh.
+- The manager sells logs from the storage yard to the vendors (as now: up to 20 a day).
+
+## Money
+
+For the numbers (meal price, wages, tool prices, start funds, town margin), see [Town economy](TOWN_ECONOMY.md).
+
+The town funds pay for all town work. The manager keeps the funds.
+
+| Flow | Amount | Detail |
+| --- | --- | --- |
+| Start funds | 390 copper (now) | About 3 days of wages for the first 5 staff |
+| Worker wage out | 2 meals + pocket money a day | Wage = breakfast price + dinner price + pocket money. Assumption: pocket money = 25% of the two meals. Paid at 7 AM on work days. |
+| Manager and planner wage out | Higher than a worker (now 40 and 30 copper) | Same formula, larger pocket money |
+| Tools out | Shop price | The manager pays from the town funds (Tool rule) |
+| Goods sales in | Vendor buy price | Logs, stone, flint and ore from the work yard. The manager sells as much as each vendor buys each day. |
+
+**Vendor coins (change to the current shop rule):**
+
+- Each vendor keeps a minimum amount of coins (the floor). Below the floor, the vendor refills over time up to the floor.
+- A vendor who earns more than the floor keeps the extra. There is no upper limit.
+- The extra goes down only when the vendor buys from players or from the town.
+- Now: each vendor has a purse cap that it refills to, and sales above the cap are lost. The floor rule replaces this.
+
+**Other rules:**
+
+- No money at shift start: the unpaid staff stay home. Work stops until the funds come back.
+- Later: the town takes paid jobs from players. Later: players found towns with money and materials.
+
+## Town economy and town shops
+
+For the price chain, vendor coin floor and town works, see [Town economy](TOWN_ECONOMY.md).
+
+The town brings in wood, stone, flint, iron, copper and tin, and sells them to the vendors. These sales fill the town funds. The sales must pay all wages.
+
+**Balance rule:** the manager compares the sales of the last 3 days with the wages for 3 days. The manager hires a new worker only when the sales are more than the wages. When the funds go down for 3 days in a row, the manager hires no one and keeps the workers on the goods that sell best.
+
+**Town shops (later, when the town builds them):**
+
+1. The shop owner buys raw materials from the town at the wholesale price.
+2. The shop makes tools and goods from the materials.
+3. The shop sells to players at the retail price.
+
+| Price | Who pays it | How it is set |
+| --- | --- | --- |
+| Wholesale | The town shop, buying raw materials from the town | Fixed by the town. Assumption: the current vendor buy price. |
+| Town worker price | Town workers, buying from the town shop | Fixed by the town. Higher than wholesale, lower than retail. |
+| Retail | Players | Moves with supply and demand: the price goes up when players buy a lot and stock is low, and goes down when stock is high and few buy. |
+
+- The retail price uses the current shop demand system (each unit sold changes the price of the next) and adds the stock level.
+- Assumption: the town worker price is halfway between wholesale and retail at the start of each game day.
+
+## Founding stone and town management (later stage)
+
+The town marker becomes a founding stone. The town founder uses it to see and adjust the town. (Dave, 19 Dec 2026.)
+
+**The stone:**
+
+- A model: a stone monument with a carving.
+- The carving gives the town name, the founder and the founding time. Example: "Thistownisburg was founded by Bob on or near the Winter Solstice."
+- The game has no calendar. The carving uses the nearest yearly event: the solstices, the equinoxes or the season.
+- The founder stands at the stone and presses E. The town management pages open. Only the founder (and an admin) can open them.
+
+**Page 1, Coffers:** the town funds now, the income and spending of the last 7 days, and each budget.
+
+**Page 2, Budgets:** one line for each budget (wages, tools, food, building, roads).
+
+- The manager sets each budget by the game rules.
+- The founder can set an adjustment on a budget, for example +10%.
+- From then on, the manager first calculates the budget by the rules, then adds the adjustment. The adjustment stays until the founder changes it.
+
+**Page 3, Planner list:** the steps the planner has planned next, in priority order (the job board).
+
+- Each line has a drag icon with 3 bars on its side. The founder drags a line up or down to change its priority, like a music playlist.
+- Each line has a Cancel button. A cancelled order leaves the board. Its work front is kept if the founder adds it again.
+- An Add button opens a menu of jobs the planner can do: a path, a road to a place, a logging strip, a mining run, a building blueprint.
+- The planner keeps control. It adds new orders by the rules, but it does not undo the founder's order changes.
+- Build stage: after the basic town building system (stages 1 to 3) works. The model is made with the other town models.
+
+## What exists now and build stages
+
+**In NPCs_Useful_Branch now (not yet played):** town marker and hall (Ctrl+Shift+T), all 5 staff hired in one step, wages, Pax picks a storage yard at the 200 m edge toward the highest ground, workers build a road from the hall to the yard and clear and level the yard, haul logs to piles in the yard, Tom sells logs to vendors. Vendors moved to the beach.
+
+**Build stages after approval.** Each stage is one PR, tested on Dave's PC before the next.
+
+| Stage | Content | Uses now |
+| --- | --- | --- |
+| 1 | Priority list items 1 to 4: manager, then planner, then workers. Job board, order states, work fronts. | Current jobs become orders |
+| 2 | Map scan: sea, fresh water, mountain area. Town hall site, blueprint and town centre layout. Centre paths and the well spot. | Hoe road and level system, saved building plans |
+| 3 | Sea Lane, River Rd, Mountain Rd, in that order, with names. | Road crew code |
+| 4 | Logging on Mountain Rd: tree rules, strips, roadside piles. | Tree felling, log piles |
+| 5 | 3 miners on Mountain Rd. Yard piles for each good. Daily sales of all yard goods. Vendor coin floor rule. | Rocks and ore, shops |
+| 6 | Day cycle: 2 meals, home or inn, travel on roads. Wage formula. Tool rule: the town buys two of the best tool from vendors and sales stands. | Shops, NPC schedules |
+| 7 | Hauling from roadside piles to the work yard by sleigh or wagon. Then the warehouse. | Sleighs, wagons |
+
+- First milestone (Dave, 19 Dec 2026: "all of this starts with just getting the basic town building system working"): stages 1 to 3. A town that is founded, staffed, has its hall blueprint, its centre and its three main roads. Stages 4 to 7 start after it works. The current storage yard stays. Mountain Rd passes it.
+- The warehouse waits for stage 7. Town shops and their prices come after stage 7.
+
+## Questions for Dave
+
+1. Town piles: can a player take logs from a roadside pile free, or does the player pay the town?
+2. Layout: is the rule (flat = square, uneven = roundabout, near water or steep = courtyard) correct, or does Pax pick by a preference of his own?
+3. Fresh water: is 1.5 m deep enough for fishing?
+4. Logging limit: workers stop at water or sand. Do they also stop at a set distance from the road, for example 50 m?
+5. Inn and homes: workers eat at the town fire until an inn and homes exist. Is that correct?
+6. Vendor floor: is the current purse cap (300 copper default) the right floor?
+7. Stage 1 first: can I start stage 1 after you approve this plan?
