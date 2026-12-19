@@ -677,7 +677,7 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 # --- Logging on Mountain Rd (design plan stage 4) ---
 
 # One log order for each Mountain Rd piece, both sides, the town's end first, each after its own road piece (the road comes first). The road
-# to the mountains is the one Pax planned there, or the road that serves that way. Its loggers fell the trees within logging.strip_m of the
+# to the mountains is the one Pax planned there, or the road that serves that way. Its loggers fell the trees out to water or sand (_in_strip) from the
 # piece that _may_cut allows, the nearest the road first, and pile the logs beside the road (_log_step).
 func plan_logging(t: Dictionary) -> void:
 	var places: Dictionary = t.get("places", {})
@@ -728,12 +728,35 @@ func _may_cut(info: Dictionary) -> bool:
 	return not (water_depth.is_valid() and float(water_depth.call(info["position"])) > 0.05)
 
 
+# Dave 19 Dec 2026: the loggers go out from the road to the sides "until they reach water or sand". A tree is in the strip when the ground from
+# the road to it has no water and no sand (looked at every logging.look_m). strip_m is only a cap: the flora lists round a piece reach 128 m.
+func _in_strip(a: Vector2, b: Vector2, p: Vector2) -> bool:
+	var ab: Vector2 = b - a
+	var foot: Vector2 = a + ab * clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+	var look: float = float(cfg.get("logging", {}).get("look_m", 4.0))
+	var stuff: Callable = items.ground_material if items != null and "ground_material" in items and (items.ground_material as Callable).is_valid() else Callable()
+	var d: float = look
+
+	while d < foot.distance_to(p):
+		var at: Vector2 = foot.move_toward(p, d)
+
+		if _wet(at) or (stuff.is_valid() and str(stuff.call(at.x, at.y)) == "sand"):
+			return false
+
+		d += look
+
+	return true
+
+
 # One logger step: the next tree down, then its logs on this piece's roadside pile on the tree's side (logging.pile_out_m from the middle
 # line, one pile per log kind, the kinds 4 m apart along the road). The piece is done after logging.empty_tries steps find no tree.
 func _log_step(t: Dictionary, job: Dictionary) -> bool:
 	var lc: Dictionary = cfg.get("logging", {})
 	var seg: Dictionary = _seg(job)
-	var tree: Dictionary = items.crew_log_fell(seg, float(lc.get("strip_m", 40.0)), _may_cut)
+	var a2: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
+	var b2: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
+	var may: Callable = func(info: Dictionary) -> bool: return _may_cut(info) and _in_strip(a2, b2, Vector2(info["position"].x, info["position"].z))
+	var tree: Dictionary = items.crew_log_fell(seg, float(lc.get("strip_m", 120.0)), may)
 
 	if tree.is_empty():
 		if (seg.get("chunks", {}) as Dictionary).is_empty():

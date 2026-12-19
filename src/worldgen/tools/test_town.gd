@@ -36,6 +36,7 @@ class FakeItems:
 		return false
 
 	var water_kind_at: Callable   # (x, z) -> {"kind", "depth"}, as server_fish_water.gd (the map scan)
+	var ground_material: Callable   # (x, z) -> "sand", "loam", ... (the loggers stop at sand)
 	var logs_left: int = 10   # ten logs of one kind lie by the road's first stop
 	var piles: Dictionary = {}
 
@@ -341,6 +342,12 @@ func _init() -> void:
 	check(not scan_town._may_cut({"name": "beech", "position": Vector3(20100.0, 30.0, 5000.0)}) and not scan_town._may_cut({"name": "wild_apple", "position": Vector3(20100.0, 30.0, 5000.0)}), "a food tree (beechnuts, apples) stays")
 	check(not scan_town._may_cut({"name": "mirrorbark", "position": Vector3(20100.0, 30.0, 5000.0)}), "a magical tree stays")
 	check(not scan_town._may_cut({"name": "oak", "position": Vector3(19500.0, 10.0, 5000.0)}), "a tree in water stays")
+	wet.ground_material = func(_x, z): return "sand" if z < 4900.0 else "loam"
+	var piece_a: Vector2 = Vector2(19700.0, 5000.0)
+	var piece_b: Vector2 = Vector2(19725.0, 5000.0)
+	check(scan_town._in_strip(piece_a, piece_b, Vector2(19710.0, 5060.0)), "a tree 60 m off the road on dry loam is in the strip")
+	check(not scan_town._in_strip(piece_a, piece_b, Vector2(19710.0, 4880.0)), "past the sand it is not (the strip ends at sand)")
+	check(not scan_town._in_strip(Vector2(19620.0, 5000.0), Vector2(19620.0, 5025.0), Vector2(19560.0, 5010.0)), "past the water it is not")
 
 	# The scan in parts (8 steps a tick here: the clock is looked at inside a heading): the same places as the whole scan, and the centre only once it is done.
 	scan_town.cfg["scan"]["ms_per_tick"] = 0.0
