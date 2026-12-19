@@ -20,6 +20,10 @@ var game_seconds: Callable           # () -> game seconds (game_clock.seconds)
 var ground_height: Callable          # (x, z) -> height
 var npcs                             # ServerNpcs: the hired staff walk as its NPCs (add_town_npc)
 var roster_changed: Callable         # () -> every client hears the NPC roster again (new staff)
+var items                            # ServerItems: the crews' road stations, tree clearing and levelling (crew_road_station, crew_clear_trees, crew_level)
+var water_depth: Callable            # (Vector3) -> metres of water there (may be invalid)
+var _segs: Dictionary = {}           # job id -> the crew's live line {"a", "b", "n", "trees", "chunks"} (not saved: rebuilt from the job)
+var _work_s: float = -1.0            # game seconds of the last work step
 var _dirty: bool = false
 
 
@@ -85,12 +89,13 @@ func set_hall(t: Dictionary, pos: Vector3) -> String:
 		names.append(str(_hire(t, row)["name"]))
 
 	t["paid_day"] = _day(_now())   # the first day is paid by the hiring
+	var plan_said: String = survey(t)
 	save()
 
 	if roster_changed.is_valid():
 		roster_changed.call()
 
-	return "%s town hall set. Hired: %s." % [t["name"], ", ".join(names)]
+	return "%s town hall set. Hired: %s. %s" % [t["name"], ", ".join(names), plan_said]
 
 
 func _hire(t: Dictionary, row: Dictionary) -> Dictionary:
@@ -189,6 +194,14 @@ func plan(npc: Dictionary) -> Dictionary:
 	if spot == Vector3.INF:
 		return {}
 
+	var job_at: Vector3 = work_spot(rec) if str(rec["role"]) == "worker" and paid_today(str(rec["id"])) else Vector3.INF
+
+	if job_at != Vector3.INF:
+		if Vector2(job_at.x - npc["pos"].x, job_at.z - npc["pos"].z).length() > 1.5:
+			return {"goal": job_at, "mps": 1.6}
+
+		return {"work": true}
+
 	if Vector2(spot.x - npc["pos"].x, spot.z - npc["pos"].z).length() > 0.6:
 		return {"goal": spot, "mps": 1.3}
 
@@ -224,12 +237,244 @@ func tick(_delta: float) -> void:
 		_log(t, "day %d wages paid; funds %d copper%s" % [today, int(t["funds_copper"]), "; unpaid: " + ", ".join(unpaid) if not unpaid.is_empty() else ""])
 		_dirty = true
 
+	_work(now)
+
 	if _dirty:
 		save()
 
 
 func paid_today(id: String) -> bool:
 	return int(staff.get(id, {}).get("paid_day", -1)) >= _day(_now())
+
+
+# --- Pax's plan: the storage yard and the road to it (Dave 19 Dec 2026: at the edge of the town, on the road toward the mountains) ---
+
+# Pax looks over the town's land for the high ground (mining and logging lie that way) and sets two jobs: the road from the town hall, then
+# the yard levelled at the edge of the circle. Picks, open to Dave: 16 headings, the land's mean height out to the reserve, a dry yard spot.
+func survey(t: Dictionary) -> String:
+	if not ground_height.is_valid():
+		return ""
+
+	var yard: Dictionary = cfg.get("yard", {})
+	var half_l: float = float(yard.get("length_m", 40.0)) * 0.5
+	var half_w: float = float(yard.get("width_m", 30.0)) * 0.5
+	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
+	var best: float = -INF
+	var best_dir: Vector2 = Vector2.ZERO
+
+	for k in 16:
+		var dir: Vector2 = Vector2.from_angle(TAU * float(k) / 16.0)
+		var spot: Vector2 = from + dir * (float(t["radius_m"]) - half_l - 5.0)
+
+		if water_depth.is_valid() and float(water_depth.call(Vector3(spot.x, float(ground_height.call(spot.x, spot.y)), spot.y))) > 0.05:
+			continue   # no yard in a lake or a river
+
+		var total: float = 0.0
+		var count: int = 0
+		var d: float = 300.0
+
+		while d <= float(t["reserve_m"]):
+			var at: Vector2 = from + dir * d
+			total += float(ground_height.call(at.x, at.y))
+			count += 1
+			d += 150.0
+
+		if count > 0 and total / float(count) > best:
+			best = total / float(count)
+			best_dir = dir
+
+	if best_dir == Vector2.ZERO:
+		_log(t, "Pax found no dry yard spot")
+		return "Pax found no dry spot for the yard."
+
+	var centre: Vector2 = from + best_dir * (float(t["radius_m"]) - half_l - 5.0)
+	var hall: Vector2 = Vector2(float(t["hall"]["x"]), float(t["hall"]["z"]))
+	var road_end: Vector2 = centre - best_dir * half_l
+	var road_from: Vector2 = hall
+
+	# The road starts where the hall's building no longer stands in its way (survey_blocked: the hoe road's building check).
+	while items != null and road_from.distance_to(road_end) > 4.0 and items.survey_blocked(_v3(road_from), _v3(road_end)):
+		road_from = road_from.move_toward(road_end, 2.0)
+
+	t["yard"] = {"x": centre.x, "z": centre.y, "dir": best_dir.angle(), "half_l": half_l, "half_w": half_w}
+	var jobs: Array = []
+
+	if road_from.distance_to(road_end) > 2.0:
+		var n: int = int(ceil(road_from.distance_to(road_end) / float(cfg.get("road_station_m", 0.7)))) + 1
+		jobs.append({"id": "%s_road1" % t["id"], "kind": "road", "a": [road_from.x, road_from.y], "b": [road_end.x, road_end.y], "n": n, "i": 0})
+
+	var rows: int = int(ceil(half_w * 2.0 / 2.0)) + 1   # tree rows 2 m apart: a road's tree reach either side
+	var side: Vector2 = best_dir.orthogonal()
+	var patches: Array = []
+	var step: float = float(cfg.get("yard_patch_m", 4.0))
+	var u: float = -half_l + step * 0.5
+
+	while u < half_l:
+		var v: float = -half_w + step * 0.5
+
+		while v < half_w:
+			var corner: Vector2 = centre + best_dir * u + side * v
+			patches.append([corner.x, corner.y])
+			v += step
+
+		u += step
+
+	var level_y: float = 0.0
+
+	for patch in patches:
+		level_y += float(ground_height.call(float(patch[0]), float(patch[1])))
+
+	level_y /= float(maxi(patches.size(), 1))
+	jobs.append({"id": "%s_yard1" % t["id"], "kind": "yard", "rows": rows, "row": 0, "patches": patches, "i": 0, "y": level_y, "tries": 0})
+	t["jobs"] = jobs
+	_log(t, "Pax: yard at %d, %d toward the high ground, road %d m from the hall" % [int(centre.x), int(centre.y), int(road_from.distance_to(road_end))])
+	return "Pax put the storage yard at %d, %d, at the town's edge toward the high ground. The workers build the road from the hall to it, then level it." % [int(centre.x), int(centre.y)]
+
+
+func _v3(p: Vector2) -> Vector3:
+	return Vector3(p.x, float(ground_height.call(p.x, p.y)) if ground_height.is_valid() else 0.0, p.y)
+
+
+# The first job not done, or {}.
+func _job_of(t: Dictionary) -> Dictionary:
+	for job in t.get("jobs", []):
+		if not bool(job.get("done", false)):
+			return job
+
+	return {}
+
+
+func _seg(job: Dictionary) -> Dictionary:
+	if not _segs.has(str(job["id"])):
+		var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
+		var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
+		_segs[str(job["id"])] = {"a": _v3(a), "b": _v3(b), "n": int(job["n"])}
+
+	return _segs[str(job["id"])]
+
+
+# The yard's tree row k: a line along the yard's length, rows 2 m apart across it.
+func _row_seg(t: Dictionary, job: Dictionary, k: int) -> Dictionary:
+	var key: String = "%s_row%d" % [job["id"], k]
+
+	if not _segs.has(key):
+		var y: Dictionary = t["yard"]
+		var dir: Vector2 = Vector2.from_angle(float(y["dir"]))
+		var c: Vector2 = Vector2(float(y["x"]), float(y["z"])) + dir.orthogonal() * (-float(y["half_w"]) + 2.0 * float(k))
+		_segs[key] = {"a": _v3(c - dir * float(y["half_l"])), "b": _v3(c + dir * float(y["half_l"])), "n": 2}
+
+	return _segs[key]
+
+
+# Where a worker is working now: the job's work face, each worker a little apart. INF with no job.
+func work_spot(rec: Dictionary) -> Vector3:
+	var t: Dictionary = town_of(str(rec["town"]))
+	var job: Dictionary = _job_of(t) if not t.is_empty() else {}
+
+	if job.is_empty():
+		return Vector3.INF
+
+	var at: Vector2
+
+	if str(job["kind"]) == "road":
+		var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
+		var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
+		at = a.lerp(b, clampf(float(job["i"]) / float(maxi(int(job["n"]) - 1, 1)), 0.0, 1.0))
+	elif int(job["row"]) < int(job["rows"]):
+		var row: Dictionary = _row_seg(t, job, int(job["row"]))
+		at = Vector2(row["a"].x, row["a"].z).lerp(Vector2(row["b"].x, row["b"].z), 0.5)
+	else:
+		var p: Array = job["patches"][mini(int(job["i"]), (job["patches"] as Array).size() - 1)]
+		at = Vector2(float(p[0]), float(p[1]))
+
+	var off: Vector2 = Vector2.from_angle(float(int(rec["slot"])) * 2.1) * 2.5
+	return _v3(at + off)
+
+
+# The crews' work since the last step: each paid worker on shift adds its share (town.json rates, per game hour), done a little at a time.
+func _work(now: float) -> void:
+	var dt_h: float = clampf((now - _work_s) / 3600.0, 0.0, 0.25) if _work_s >= 0.0 else 0.0   # a long stop is not made up all at once
+	_work_s = now
+
+	if dt_h <= 0.0 or items == null:
+		return
+
+	for t in towns:
+		var job: Dictionary = _job_of(t)
+
+		if job.is_empty():
+			continue
+
+		var hands: int = 0
+
+		for id in t["staff"]:
+			if str(staff.get(str(id), {}).get("role", "")) == "worker" and paid_today(str(id)):
+				hands += 1
+
+		if hands == 0:
+			continue
+
+		job["acc"] = float(job.get("acc", 0.0)) + dt_h * float(hands) * float(cfg.get("road_stations_per_hour" if str(job["kind"]) == "road" else "yard_steps_per_hour", 30.0))
+		var steps: int = mini(int(floor(float(job["acc"]))), int(cfg.get("steps_a_tick", 4)))
+		job["acc"] = float(job["acc"]) - float(steps)
+
+		for _n in steps:
+			if _step_job(t, job):
+				break
+
+		_dirty = true
+
+
+# One step of a job; true when the job is done.
+func _step_job(t: Dictionary, job: Dictionary) -> bool:
+	if str(job["kind"]) == "road":
+		var seg: Dictionary = _seg(job)
+		items.crew_road_station(seg, int(job["i"]))
+		job["i"] = int(job["i"]) + 1
+
+		if int(job["i"]) >= int(job["n"]) and (seg.get("trees", []) as Array).is_empty():
+			return _finish(t, job, "road to the yard built")
+
+		return false
+
+	if int(job["row"]) < int(job["rows"]):
+		var row: Dictionary = _row_seg(t, job, int(job["row"]))
+
+		for along in [0.0, 0.5, 1.0]:   # the flora chunks round each end and the middle list their trees (trees_along)
+			items.crew_clear_trees(row, along)
+
+		if (row.get("trees", []) as Array).is_empty():
+			job["row"] = int(job["row"]) + 1
+
+		return false
+
+	var patches: Array = job["patches"]
+
+	if int(job["i"]) >= patches.size():
+		return _finish(t, job, "yard levelled")
+
+	var p: Array = patches[int(job["i"])]
+	var spots: Array = []
+	var half: int = int(float(cfg.get("yard_patch_m", 4.0)) * 0.5)
+
+	for i in range(-half, half + 1):
+		for j in range(-half, half + 1):
+			spots.append(Vector2(float(i), float(j)))
+
+	var made: int = items.crew_level(Vector3(float(p[0]), float(job["y"]), float(p[1])), spots, float(job["y"]), int(cfg.get("level_ops", 4)))
+	job["tries"] = int(job["tries"]) + 1
+
+	if made == 0 or int(job["tries"]) >= int(cfg.get("patch_tries", 12)):
+		job["i"] = int(job["i"]) + 1   # level (or taking no more): the next patch
+		job["tries"] = 0
+
+	return false
+
+
+func _finish(t: Dictionary, job: Dictionary, what: String) -> bool:
+	job["done"] = true
+	_log(t, what)
+	return true
 
 
 # --- Records ---

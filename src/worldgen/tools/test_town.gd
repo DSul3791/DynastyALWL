@@ -14,6 +14,27 @@ var failures: int = 0
 var clock: float = 0.0
 
 
+# The crews' calls into ServerItems, counted (no world here): every row's trees are cleared at once, every patch is already level.
+class FakeItems:
+	var stations: int = 0
+	var rows: int = 0
+	var levels: int = 0
+
+	func crew_road_station(_seg: Dictionary, _i: int) -> void:
+		stations += 1
+
+	func crew_clear_trees(seg: Dictionary, _t: float) -> void:
+		seg["trees"] = []
+		rows += 1
+
+	func crew_level(_at: Vector3, _spots: Array, _target: float, _max_ops: int) -> int:
+		levels += 1
+		return 0
+
+	func survey_blocked(_a: Vector3, _b: Vector3) -> bool:
+		return false
+
+
 func check(ok: bool, what: String) -> void:
 	if not ok:
 		failures += 1
@@ -82,6 +103,29 @@ func _init() -> void:
 
 	for trait_id in tom["traits"]:
 		check(int(kept.get(trait_id, -1)) == int(tom["traits"][trait_id]), "trait %s never rerolls" % trait_id)
+
+	# Pax's plan and the crews' work (Dave 19 Dec 2026): a yard at the circle's edge, the road to it, then the yard; work only by paid workers on shift.
+	var t2: Dictionary = again[0].towns[0]
+	check(t2.has("yard") and (t2["jobs"] as Array).size() == 2, "Pax set the yard and two jobs")
+	var yard_d: float = Vector2(float(t2["yard"]["x"]) - 1000.0, float(t2["yard"]["z"]) - 1000.0).length()
+	check(yard_d > 100.0 and yard_d < 200.0, "the yard is near the circle's edge (%d m)" % int(yard_d))
+	var fake: FakeItems = FakeItems.new()
+	again[0].items = fake
+	t2["funds_copper"] = 100000
+	clock = floor(clock / DAY) * DAY + DAY * 7.0 + 6.0 * 3600.0   # day 109 (a work day), 6 AM
+	again[0].tick(1.0)
+	clock += 3600.0
+	again[0].tick(1.0)   # 7 AM: wages paid, the first work step
+	var worker: Dictionary = again[1].npcs["town_1_npc3"]
+	check(again[0].plan(worker).has("goal") or again[0].plan(worker).get("work", false), "a paid worker on shift goes to the work")
+
+	for k in 600:
+		clock += 60.0
+		again[0].tick(1.0)
+
+	check(fake.stations >= int(t2["jobs"][0]["n"]), "the road was built station by station (%d of %d)" % [fake.stations, int(t2["jobs"][0]["n"])])
+	check(bool(t2["jobs"][0].get("done", false)) and bool(t2["jobs"][1].get("done", false)), "road and yard done")
+	check(fake.levels == (t2["jobs"][1]["patches"] as Array).size(), "every yard patch levelled once (%d)" % fake.levels)
 
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)

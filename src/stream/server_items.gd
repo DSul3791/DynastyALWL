@@ -7356,13 +7356,52 @@ func _road_station(peer: int, inv, a: Vector3, b: Vector3, i: int, n: int) -> vo
 			_trample_saplings(pos)   # no young tree grows up on the road
 			_next_id += 1
 			_dirty = true
-			_goal_event(peer, "path_laid")
+
+			if peer >= 0:   # a town crew's road (crew_road_station) is nobody's goal
+				_goal_event(peer, "path_laid")
 
 	for id in stumps:
 		_break_stump(id)
 
-	if i % ROAD_WEAR_EVERY == 0:
+	if i % ROAD_WEAR_EVERY == 0 and peer >= 0:
 		_wear_tool(peer, inv, "hoe", "dig")
+
+
+# A town crew's road (server_town.gd, Dave 19 Dec 2026): the station a hoe road builds (trees cleared beside it, ground eased, a path patch),
+# with no player, no hoe and no goal. `seg` is the crew's {"a", "b", "n"} (its "trees" and "chunks" are kept in it between stations).
+func crew_road_station(seg: Dictionary, i: int) -> void:
+	var first_new: int = _next_id
+	var t: float = clampf(float(i) / float(maxi(int(seg["n"]) - 1, 1)), 0.0, 1.0)
+	_road_fell(seg, t)
+
+	if i < int(seg["n"]):
+		_road_station(-1, null, seg["a"], seg["b"], i, int(seg["n"]))
+
+	_road_fresh.append_array(range(first_new, _next_id))   # the new pieces go out with the road's quick sync, to the players near it
+	_road_near.append((seg["a"] as Vector3).lerp(seg["b"], t))
+
+
+# Trees along a crew's line cleared up to `t` (0..1), the road's way, with no road laid: the town's yard rows (server_town.gd).
+func crew_clear_trees(seg: Dictionary, t: float) -> void:
+	var first_new: int = _next_id
+	_road_fell(seg, t)
+	_road_fresh.append_array(range(first_new, _next_id))
+	_road_near.append((seg["a"] as Vector3).lerp(seg["b"], clampf(t, 0.0, 1.0)))
+
+
+# A town crew levels a patch (server_town.gd): the hoe Level's stroke over `spots` (offsets from `at`) toward `target`, free (no hoe, no soil
+# to pay, as the foundation auto-level), at most `max_ops` edits. Returns the edits made: 0 when the patch is level or takes no more.
+func crew_level(at: Vector3, spots: Array, target: float, max_ops: int) -> int:
+	if not dig_ground.is_valid() or not fill_ground.is_valid():
+		return 0
+
+	var reach: float = 0.0
+
+	for offset in spots:
+		reach = maxf(reach, (offset as Vector2).length())
+
+	var near: Array = edits_near.call(at, reach + LEVEL_SPHERE_M + 1.0) if edits_near.is_valid() else []
+	return maxi(_level_ground(at, spots, target, near.duplicate(), [], [], Callable(), max_ops), 0)
 
 
 
