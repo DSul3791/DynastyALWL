@@ -888,8 +888,10 @@ static func roof_gable_pick(cfg: Dictionary, def: Dictionary, spot: Vector3, row
 # the panel comes back the other way and falls from the edge. Returns [spot, yaw in degrees, true], or [] when no edge across the facing is near.
 # `spot` is the cursor, or an earlier answer (the client sends the ghost's middle, and the server snaps again): the edge counts by the nearer of its own
 # distance to `spot` and its panel's middle's, across the ground, so an answer snaps to itself. Of tied edges the one nearest the cursor's height wins.
-# A `spot` that is exactly the middle of the panel the OTHER mode would put on an edge (within 0.05 m) is that panel: a saved building plan replays pieces by
+# A `spot` that is the middle of the panel the OTHER mode would put on an edge (within 0.05 m across the ground, PLAN_PANEL_RISE_M in height) is that panel: a saved building plan replays pieces by
 # position and turn only, so a falling panel comes back falling whatever mode the replay sends.
+const PLAN_PANEL_RISE_M := 0.5   # a replayed panel this near the other mode's middle in height is that panel
+
 static func roof_panel_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: int, mode: int, rows: Array) -> Array:
 	var facing: Vector2 = Vector2(-sin(deg_to_rad(float(yaw_deg))), -cos(deg_to_rad(float(yaw_deg))))
 	var half_run: float = float(def.get("run_m", ROOF_PANEL_WIDTH_M)) * 0.5
@@ -910,8 +912,8 @@ static func roof_panel_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw
 		var at: Vector3 = edge["p"]
 		var other: Vector3 = Vector3(at.x - leave.x * half_run, at.y + (half_rise if mode > 0 else -half_rise), at.z - leave.y * half_run)   # the middle the other mode puts on this edge
 
-		if spot.distance_to(other) < 0.05:
-			return [other, yaw, true]
+		if Vector2(spot.x - other.x, spot.z - other.z).length() < 0.05 and absf(spot.y - other.y) < PLAN_PANEL_RISE_M:
+			return [other, yaw, true]   # across the ground exact, in height near: a plan set down on uneven ground stands a little higher or lower than it was drawn (Dave 19 Dec 2026, town hall porch roof)
 
 		var middle: Vector3 = Vector3(at.x + leave.x * half_run, at.y + (-half_rise if mode > 0 else half_rise), at.z + leave.y * half_run)
 		var d: float = minf(Vector2(spot.x - at.x, spot.z - at.z).length(), Vector2(spot.x - middle.x, spot.z - middle.z).length())
@@ -2286,6 +2288,9 @@ static func stair_top_spot(cfg: Dictionary, def: Dictionary, foot: Vector3, yaw_
 	for f in found:   # the outermost of the landings at the best one's turn and edge
 		if int(f[1]) == int(best[1]) and (f[3] as Vector2).distance_to(best[3]) < STAIR_OUTER_M and ((f[3] as Vector2) - (pick[3] as Vector2)).dot(best[4]) < -0.001:
 			pick = f
+
+	if not hang and bool(def.get("flush_top", false)):
+		return [Vector3((pick[0] as Vector2).x, float(pick[5]) - rise, (pick[0] as Vector2).y), pick[1], true]   # short steps (Dave 19 Dec 2026: "the stairs arent even"): every flight's top flush with the landing, whatever the ground under it
 
 	if not hang:
 		return [Vector3((pick[0] as Vector2).x, foot.y, (pick[0] as Vector2).y), pick[1], on_floor]

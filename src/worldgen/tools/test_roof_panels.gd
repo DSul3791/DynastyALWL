@@ -152,6 +152,7 @@ func _snap_checks(cfg: Dictionary) -> void:
 
 		var fell: Array = Rules.snap(cfg, kit, cursor, 0, wall, 1)
 		check(Rules.snap(cfg, kit, fell[0], int(fell[1]), wall, 0)[0] == fell[0], "%d degrees: a falling panel's middle sent with mode 0 (a replayed building plan) is still that falling panel" % slope)
+		check(Rules.snap(cfg, kit, fell[0] + Vector3(0.0, -0.2, 0.0), int(fell[1]), wall, 0)[0] == fell[0], "%d degrees: and so is one 0.2 m low (a plan set down on uneven ground, Dave 19 Dec 2026 town hall porch roof)" % slope)
 		var along: Array = Rules.snap(cfg, kit, cursor, 90, wall, 0)
 		check(not bool(along[2]), "%d degrees: looking along the wall top there is no edge across the facing, so it is not placed on one" % slope)
 

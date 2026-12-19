@@ -2819,6 +2819,7 @@ static func log_steps() -> Node3D:
 		_box(root, Vector3(1.94, 0.02, 0.36), Vector3(0.0, top - 0.005, z + 0.01), _planks)         # the split face
 		_solid(root, Vector3(2.0, top, 0.4), Vector3(0.0, top * 0.5, z))
 
+	_box(root, Vector3(1.96, 0.6, 1.18), Vector3(0.0, -0.3, 0.0), _cedar)   # the skirt under the bottom step: the top is set flush with the landing, so on low ground it fills down to the earth
 	return root
 
 
