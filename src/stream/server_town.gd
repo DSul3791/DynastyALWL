@@ -1546,8 +1546,8 @@ func _sell_kinds(t: Dictionary, manager: String, kinds: Array, goods: bool, left
 
 		var buyer: String = ""
 
-		for npc_id in cfg.get("sell_to", trade.traders()):   # the start area's vendors, not a goblin camp's trader
-			if buyer == "" or trade.purse_of(str(npc_id)) > trade.purse_of(buyer):
+		for npc_id in cfg.get("sell_to", trade.traders()):   # the start area's vendors, not a goblin camp's trader; the one with the most to spend on town goods (E7)
+			if trade.town_buys(str(npc_id), items.town_item_id(int(took[0]))) and (buyer == "" or trade.town_budget(str(npc_id)) > trade.town_budget(buyer)):
 				buyer = str(npc_id)
 
 		var deal: Array = trade.town_sell(buyer, items.town_item_id(int(took[0])), offer) if buyer != "" else [0, 0]

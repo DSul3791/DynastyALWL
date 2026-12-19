@@ -124,6 +124,12 @@ class FakeTrade:
 	func purse_of(_npc_id: String) -> int:
 		return 300
 
+	func town_budget(_npc_id: String) -> int:
+		return 300
+
+	func town_buys(_npc_id: String, _item_id: String) -> bool:
+		return true
+
 	func town_sell(_npc_id: String, _item_id: String, count: int) -> Array:
 		bought += count
 		return [count, count * 2]   # 4 copper value at half

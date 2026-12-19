@@ -49,7 +49,7 @@ func _init() -> void:
 	check(not trade.open(1, "stranger"), "an NPC without a shop has no window")   # Edda has a stall since 5 Dec 2026 (R-SKILLS-TRAINERS)
 	var pay: int = int(opened[0][2])
 	var got: int = int(opened[0][3])
-	check(pay == 1300 and got == 550, "a plain stranger pays 130 percent and is paid 55 percent (%d, %d)" % [pay, got])
+	check(pay == 1200 and got == 550, "a plain stranger pays 120 percent and is paid 55 percent (%d, %d)" % [pay, got])
 	check(pay > got and got <= 900 and pay >= 1050, "buying always costs more than selling back")
 
 	# Buying and selling with coins.
@@ -60,7 +60,7 @@ func _init() -> void:
 	check(items.purse_of(1) == {"coin_silver": 1} and items.coins_of(1) == 100, "opening Hob's window changes them into the fewest coins (%s)" % str(items.purse_of(1)))
 	var idx: int = (opened[0][1] as PackedStringArray).find("stone_axe")
 	var said: String = trade.deal(1, "hob", 0, idx, 1)
-	check(items.inventory_of(1).count_of(axe) == 1 and items.coins_of(1) == 100 - 23, "an axe (value 20) costs 23 copper (130 percent, full shelf 85 percent) (%d left, %s)" % [items.coins_of(1), said])
+	check(items.inventory_of(1).count_of(axe) == 1 and items.coins_of(1) == 100 - 12, "an axe (value 11) costs 12 copper (120 percent, full shelf 85 percent) (%d left, %s)" % [items.coins_of(1), said])
 	var purse_then: int = items.coins_of(1)
 	items.take_coins(1, items.coins_of(1) - 10)
 	purse_then = items.coins_of(1)
@@ -68,7 +68,7 @@ func _init() -> void:
 	var slot: int = items.inventory_of(1).numbers.find(axe)
 	var before_coins: int = items.coins_of(1)
 	trade.deal(1, "hob", 1, slot, 1)
-	check(items.coins_of(1) == before_coins + 11 and items.inventory_of(1).count_of(axe) >= 0, "selling an axe back pays 11 copper (55 percent of 20) (%d to %d)" % [before_coins, items.coins_of(1)])
+	check(items.coins_of(1) == before_coins + 6 and items.inventory_of(1).count_of(axe) >= 0, "selling an axe back pays 6 copper (55 percent of 11) (%d to %d)" % [before_coins, items.coins_of(1)])
 	check(trade.deal(1, "hob", 1, 29, 1) == "", "an empty slot sells nothing")
 
 	# "Would you like to buy my extra stuff?" (kind 3): materials sold, tools, coins and valuables kept.
