@@ -7,7 +7,7 @@ extends RefCounted
 
 const PATH := "res://data/npcs/camp.json"
 const TRIBES_PATH := "res://data/creatures/goblin_tribes.json"   # the goblin tribes' camps: their fires are camp fires too (Dave 19 Nov 2026)
-const FACE_FIRE_M := 60.0   # a character set down this near the camp fire faces it (face_fire_yaw); the spawn is 8 m off. Judged.
+const FACE_FIRE_M := 400.0   # a character set down this near the camp fire faces it (face_fire_yaw); the spawn is about 280 m off since the camp moved to the palm beach (19 Dec 2026; was 60 m with the spawn 8 m off). Judged.
 const TREE_MATCH_M := 0.5   # a standing tree whose foot is this near the camp tree's is the camp tree
 
 static var _cfg: Dictionary = {}

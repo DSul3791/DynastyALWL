@@ -87,9 +87,9 @@
 			"npc": "hob",
 			"clear": false,
 			"x": 58445.0,
-			"z": 71334.15,
+			"z": 71334.65,
 			"slots": 1,
-			"yaw": -44
+			"yaw": -51
 		},
 		{
 			"id": "camp_edda",
@@ -97,9 +97,9 @@
 			"npc": "edda",
 			"clear": false,
 			"x": 58445.0,
-			"z": 71330.15,
+			"z": 71329.65,
 			"slots": 1,
-			"yaw": 44
+			"yaw": 51
 		},
 		{
 			"id": "post_cadoc",
