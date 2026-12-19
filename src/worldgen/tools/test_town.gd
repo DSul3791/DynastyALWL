@@ -34,6 +34,19 @@ class FakeItems:
 	func survey_blocked(_a: Vector3, _b: Vector3) -> bool:
 		return false
 
+	var logs_left: int = 10   # ten logs of one kind lie by the road's first stop
+	var piles: Dictionary = {}
+
+	func crew_take_logs(_at: Vector3, _r: float, most: int) -> Array:
+		var n: int = mini(logs_left, most)
+		logs_left -= n
+		return [[7, n, NAN]] if n > 0 else []
+
+	func crew_pile_logs(pile_id: int, _at: Vector3, _number: int, count: int, _rot_y: float, _town_id: String) -> int:
+		var id: int = pile_id if pile_id > 0 else 900
+		piles[id] = int(piles.get(id, 0)) + count
+		return id
+
 
 func check(ok: bool, what: String) -> void:
 	if not ok:
@@ -106,7 +119,7 @@ func _init() -> void:
 
 	# Pax's plan and the crews' work (Dave 19 Dec 2026): a yard at the circle's edge, the road to it, then the yard; work only by paid workers on shift.
 	var t2: Dictionary = again[0].towns[0]
-	check(t2.has("yard") and (t2["jobs"] as Array).size() == 2, "Pax set the yard and two jobs")
+	check(t2.has("yard") and (t2["jobs"] as Array).size() == 3, "Pax set the yard and three jobs (road, yard, haul)")
 	var yard_d: float = Vector2(float(t2["yard"]["x"]) - 1000.0, float(t2["yard"]["z"]) - 1000.0).length()
 	check(yard_d > 100.0 and yard_d < 200.0, "the yard is near the circle's edge (%d m)" % int(yard_d))
 	var fake: FakeItems = FakeItems.new()
@@ -126,6 +139,8 @@ func _init() -> void:
 	check(fake.stations >= int(t2["jobs"][0]["n"]), "the road was built station by station (%d of %d)" % [fake.stations, int(t2["jobs"][0]["n"])])
 	check(bool(t2["jobs"][0].get("done", false)) and bool(t2["jobs"][1].get("done", false)), "road and yard done")
 	check(fake.levels == (t2["jobs"][1]["patches"] as Array).size(), "every yard patch levelled once (%d)" % fake.levels)
+	check(bool(t2["jobs"][2].get("done", false)), "the logs were hauled")
+	check(fake.piles.size() == 1 and int(fake.piles.get(900, 0)) == 10 and int(t2.get("logs_piled", 0)) == 10, "ten logs on one pile (%s)" % str(fake.piles))
 
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)

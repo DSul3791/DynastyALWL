@@ -326,6 +326,18 @@ func survey(t: Dictionary) -> String:
 
 	level_y /= float(maxi(patches.size(), 1))
 	jobs.append({"id": "%s_yard1" % t["id"], "kind": "yard", "rows": rows, "row": 0, "patches": patches, "i": 0, "y": level_y, "tries": 0})
+	var stops: Array = []   # where the haulers look for logs: along the road every 5 m, then over the yard
+
+	if road_from.distance_to(road_end) > 2.0:
+		var d: float = 0.0
+
+		while d <= road_from.distance_to(road_end):
+			var at: Vector2 = road_from.move_toward(road_end, d)
+			stops.append([at.x, at.y])
+			d += 5.0
+
+	stops.append_array(patches)
+	jobs.append({"id": "%s_haul1" % t["id"], "kind": "haul", "stops": stops, "i": 0})
 	t["jobs"] = jobs
 	_log(t, "Pax: yard at %d, %d toward the high ground, road %d m from the hall" % [int(centre.x), int(centre.y), int(road_from.distance_to(road_end))])
 	return "Pax put the storage yard at %d, %d, at the town's edge toward the high ground. The workers build the road from the hall to it, then level it." % [int(centre.x), int(centre.y)]
@@ -380,6 +392,9 @@ func work_spot(rec: Dictionary) -> Vector3:
 		var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
 		var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
 		at = a.lerp(b, clampf(float(job["i"]) / float(maxi(int(job["n"]) - 1, 1)), 0.0, 1.0))
+	elif str(job["kind"]) == "haul":
+		var stop: Array = job["stops"][mini(int(job["i"]), (job["stops"] as Array).size() - 1)]
+		at = Vector2(float(stop[0]), float(stop[1]))
 	elif int(job["row"]) < int(job["rows"]):
 		var row: Dictionary = _row_seg(t, job, int(job["row"]))
 		at = Vector2(row["a"].x, row["a"].z).lerp(Vector2(row["b"].x, row["b"].z), 0.5)
@@ -414,7 +429,7 @@ func _work(now: float) -> void:
 		if hands == 0:
 			continue
 
-		job["acc"] = float(job.get("acc", 0.0)) + dt_h * float(hands) * float(cfg.get("road_stations_per_hour" if str(job["kind"]) == "road" else "yard_steps_per_hour", 30.0))
+		job["acc"] = float(job.get("acc", 0.0)) + dt_h * float(hands) * float(cfg.get(str(job["kind"]) + "_steps_per_hour", 30.0))
 		var steps: int = mini(int(floor(float(job["acc"]))), int(cfg.get("steps_a_tick", 4)))
 		job["acc"] = float(job["acc"]) - float(steps)
 
@@ -437,6 +452,9 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 			return _finish(t, job, "road to the yard built")
 
 		return false
+
+	if str(job["kind"]) == "haul":
+		return _haul_step(t, job)
 
 	if int(job["row"]) < int(job["rows"]):
 		var row: Dictionary = _row_seg(t, job, int(job["row"]))
@@ -469,6 +487,40 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 		job["i"] = int(job["i"]) + 1   # level (or taking no more): the next patch
 		job["tries"] = 0
 
+	return false
+
+
+# The haulers pick up the logs the road and the yard's clearing left lying near this stop and lay them on the yard's piles, one pile per log kind
+# in a row along the yard's far end (Dave 19 Dec 2026: "the logs can be piled up along outside the building on the warehouse lot").
+func _haul_step(t: Dictionary, job: Dictionary) -> bool:
+	var stops: Array = job["stops"]
+
+	if int(job["i"]) >= stops.size():
+		return _finish(t, job, "logs hauled to the yard")
+
+	var stop: Array = stops[int(job["i"])]
+	var taken: Array = items.crew_take_logs(_v3(Vector2(float(stop[0]), float(stop[1]))), float(cfg.get("haul_reach_m", 8.0)), int(cfg.get("haul_logs_a_step", 4)))
+
+	if taken.is_empty():
+		job["i"] = int(job["i"]) + 1   # nothing left here: the next stop
+		return false
+
+	var y: Dictionary = t["yard"]
+	var piles: Dictionary = y.get("piles", {})
+	var dir: Vector2 = Vector2.from_angle(float(y["dir"]))
+
+	for row in taken:
+		var kind: String = str(int(row[0]))
+
+		if not piles.has(kind):
+			piles[kind] = -1
+
+		var k: int = piles.keys().find(kind)
+		var spot: Vector2 = Vector2(float(y["x"]), float(y["z"])) + dir * (float(y["half_l"]) - 4.0) + dir.orthogonal() * (-float(y["half_w"]) + 4.0 + 4.0 * float(k))
+		piles[kind] = items.crew_pile_logs(int(piles[kind]), _v3(spot), int(row[0]), int(row[1]), dir.orthogonal().angle(), str(t["id"]))
+		t["logs_piled"] = int(t.get("logs_piled", 0)) + int(row[1])
+
+	y["piles"] = piles
 	return false
 
 

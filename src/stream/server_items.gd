@@ -7389,6 +7389,66 @@ func crew_clear_trees(seg: Dictionary, t: float) -> void:
 	_road_near.append((seg["a"] as Vector3).lerp(seg["b"], clampf(t, 0.0, 1.0)))
 
 
+# A town crew picks up world logs (a road's or a yard's felled trees: no player's, no "by") within r of `at`: at most `most`, taken from the
+# table. Returns [[item number, count, girth or NAN], ...]. Logs a player put down, piled or owns stay where they are.
+func crew_take_logs(at: Vector3, r: float, most: int) -> Array:
+	var out: Array = []
+	var left: int = most
+
+	for id in _ids_near(at, r):
+		if left <= 0:
+			break
+
+		if not _items.has(id):
+			continue
+
+		var it: Dictionary = _items[id]
+
+		if not it.has("rot_y") or it.has("by") or it.has("inst") or not _loose_log(it) or Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() > r:
+			continue
+
+		var n: int = mini(int(it["count"]), left)
+		out.append([int(it["number"]), n, float(it.get("girth", NAN))])
+		left -= n
+		it["count"] = int(it["count"]) - n
+
+		if int(it["count"]) <= 0:
+			_items.erase(id)
+
+			if _logs.has(id):
+				_logs.remove(id)
+
+			_log_quiet.erase(id)
+			_roll_moved.erase(id)
+
+		_dirty = true
+
+	return out
+
+
+# A town crew lays logs on its pile `pile_id` (server_town.gd): the same log kind only, a never-expiring record "by" the town. A pile gone, full
+# or of another kind: a new pile is started at `at` (its ground top), along `rot_y`. Returns the pile's world id.
+func crew_pile_logs(pile_id: int, at: Vector3, number: int, count: int, rot_y: float, town_id: String) -> int:
+	var pile: Dictionary = _items.get(pile_id, {})
+
+	if not pile.is_empty() and str(pile.get("by", "")) == town_id and _loose_log(pile) and int(pile["number"]) == number and int(pile["count"]) + count <= LogPileScript.CAP:
+		pile["count"] = int(pile["count"]) + count
+		_dirty = true
+		_road_fresh.append(pile_id)   # the bigger pile goes out with the road's quick sync
+		_road_near.append(pile["pos"])
+		return pile_id
+
+	var ground: float = _ground_top(at.x, at.z)
+	var id: int = _next_id
+	_items[id] = {"number": number, "count": count, "pos": Vector3(at.x, at.y if is_nan(ground) else ground, at.z), "left": 1.0e9, "wear": 0, "rot_y": rot_y, "by": town_id}   # by: the town's (saved, as a player's drop is)
+	_zone_add(id)
+	_next_id += 1
+	_dirty = true
+	_road_fresh.append(id)
+	_road_near.append(_items[id]["pos"])
+	return id
+
+
 # A town crew levels a patch (server_town.gd): the hoe Level's stroke over `spots` (offsets from `at`) toward `target`, free (no hoe, no soil
 # to pay, as the foundation auto-level), at most `max_ops` edits. Returns the edits made: 0 when the patch is level or takes no more.
 func crew_level(at: Vector3, spots: Array, target: float, max_ops: int) -> int:
