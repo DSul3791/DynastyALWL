@@ -7183,9 +7183,9 @@ func _stump_pieces(seed_id: int, at: Vector3, radius: float) -> void:
 # A flora chunk's trees on the stretch are listed once, when the road comes within reach of it (trees_along), and taken in order along the line as the
 # stations reach them, at most ROAD_FELLS a station (the rest wait for the next one).
 # shortcut: a sapling the world regrew into a tree (dynamic_tree_info) is not on the list, as with dig_fell; the road goes under it.
-func _road_fell(seg: Dictionary, t: float) -> void:
+func _road_fell(seg: Dictionary, t: float, most: int = ROAD_FELLS) -> int:
 	if not trees_along.is_valid() or not tree_info.is_valid() or not cut_tree.is_valid():
-		return
+		return 0
 
 	var a: Vector2 = Vector2(seg["a"].x, seg["a"].z)
 	var b: Vector2 = Vector2(seg["b"].x, seg["b"].z)
@@ -7203,7 +7203,7 @@ func _road_fell(seg: Dictionary, t: float) -> void:
 
 	var felled: int = 0
 
-	while not seg["trees"].is_empty() and float(seg["trees"][0][2]) <= t and felled < ROAD_FELLS:
+	while not seg["trees"].is_empty() and float(seg["trees"][0][2]) <= t and felled < most:
 		var found: Array = seg["trees"].pop_front()
 		var info: Dictionary = tree_info.call(found[0], int(found[1]))
 
@@ -7227,6 +7227,8 @@ func _road_fell(seg: Dictionary, t: float) -> void:
 
 		_road_drop(info, side, side.dot(at - a))
 		felled += 1
+
+	return felled
 
 
 # A tree the road cleared, already down: everything _fall_pieces gives for it lying across the road's side (yaw along `side`, the way away from the
@@ -7283,7 +7285,7 @@ func _road_drop(info: Dictionary, side: Vector2, off: float) -> void:
 	_road_sync_in = 0.0   # the pieces go out on the next tick with the flora cut, so the tree never vanishes before they lie there (as _fell_record, bug 6), to the players near the road only (finding 4)
 
 
-func _road_station(peer: int, inv, a: Vector3, b: Vector3, i: int, n: int) -> void:
+func _road_station(peer: int, inv, a: Vector3, b: Vector3, i: int, n: int, max_edits: int = ROAD_EDITS) -> int:
 	var t: float = float(i) / float(maxi(n - 1, 1))
 	var along: Vector2 = Vector2(b.x - a.x, b.z - a.z).normalized()
 	var side: Vector2 = Vector2(-along.y, along.x)
@@ -7294,7 +7296,7 @@ func _road_station(peer: int, inv, a: Vector3, b: Vector3, i: int, n: int) -> vo
 
 	if not wet and dig_ground.is_valid() and fill_ground.is_valid():
 		for offset in [0.0, ROAD_HALF_WIDTH_M, -ROAD_HALF_WIDTH_M]:
-			if edits >= ROAD_EDITS:
+			if edits >= max_edits:
 				break
 
 			var spot: Vector2 = centre + side * float(offset)
@@ -7321,7 +7323,7 @@ func _road_station(peer: int, inv, a: Vector3, b: Vector3, i: int, n: int) -> vo
 	var ground: float = float(_ground_top(centre.x, centre.y))
 
 	if is_nan(ground):
-		return
+		return edits
 
 	var pos: Vector3 = Vector3(centre.x, ground + 0.02, centre.y)
 
@@ -7366,27 +7368,34 @@ func _road_station(peer: int, inv, a: Vector3, b: Vector3, i: int, n: int) -> vo
 	if i % ROAD_WEAR_EVERY == 0 and peer >= 0:
 		_wear_tool(peer, inv, "hoe", "dig")
 
+	return edits
+
 
 # A town crew's road (server_town.gd, Dave 19 Dec 2026): the station a hoe road builds (trees cleared beside it, ground eased, a path patch),
 # with no player, no hoe and no goal. `seg` is the crew's {"a", "b", "n"} (its "trees" and "chunks" are kept in it between stations).
-func crew_road_station(seg: Dictionary, i: int) -> void:
+# One heavy thing a call (Lane A 19 Dec 2026: two trees and three ground edits in one station stopped the server up to 0.12 s): a tree felled,
+# or one ground edit. True when the station is done (nothing was left to fell or to edit), false when the crew comes back to it.
+func crew_road_station(seg: Dictionary, i: int) -> bool:
 	var first_new: int = _next_id
 	var t: float = clampf(float(i) / float(maxi(int(seg["n"]) - 1, 1)), 0.0, 1.0)
-	_road_fell(seg, t)
+	var done: bool = _road_fell(seg, t, 1) == 0
 
-	if i < int(seg["n"]):
-		_road_station(-1, null, seg["a"], seg["b"], i, int(seg["n"]))
+	if done and i < int(seg["n"]):
+		done = _road_station(-1, null, seg["a"], seg["b"], i, int(seg["n"]), 1) == 0
 
 	_road_fresh.append_array(range(first_new, _next_id))   # the new pieces go out with the road's quick sync, to the players near it
 	_road_near.append((seg["a"] as Vector3).lerp(seg["b"], t))
+	return done
 
 
 # Trees along a crew's line cleared up to `t` (0..1), the road's way, with no road laid: the town's yard rows (server_town.gd).
-func crew_clear_trees(seg: Dictionary, t: float) -> void:
+# One tree a call at most; returns the trees felled (0 or 1).
+func crew_clear_trees(seg: Dictionary, t: float) -> int:
 	var first_new: int = _next_id
-	_road_fell(seg, t)
+	var felled: int = _road_fell(seg, t, 1)
 	_road_fresh.append_array(range(first_new, _next_id))
 	_road_near.append((seg["a"] as Vector3).lerp(seg["b"], clampf(t, 0.0, 1.0)))
+	return felled
 
 
 # A town logger's next tree (server_town.gd, design plan "Logging on Mountain Rd"): of the standing placer trees within `reach` of the line

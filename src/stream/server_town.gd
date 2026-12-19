@@ -752,6 +752,13 @@ func _in_strip(a: Vector2, b: Vector2, p: Vector2) -> bool:
 # line, one pile per log kind, each a long run along the road; a full pile or another kind starts a row further out). The piece is done after logging.empty_tries steps find no tree.
 func _log_step(t: Dictionary, job: Dictionary) -> bool:
 	var lc: Dictionary = cfg.get("logging", {})
+
+	if job.has("carry"):
+		var c: Array = job["carry"]
+		job.erase("carry")
+		_log_carry(t, job, Vector3(float(c[0]), float(c[1]), float(c[2])), float(c[3]))   # the last tree's logs: a step of its own
+		return false
+
 	var seg: Dictionary = _seg(job)
 	var a2: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
 	var b2: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
@@ -776,6 +783,13 @@ func _log_step(t: Dictionary, job: Dictionary) -> bool:
 	job["felled"] = int(job["felled"]) + 1
 	var at: Vector3 = tree["pos"]
 	job["at"] = [snappedf(at.x, 0.1), snappedf(at.z, 0.1)]
+	job["carry"] = [at.x, at.y, at.z, float(tree["height"])]   # Lane A 19 Dec 2026: felling and piling in one step took up to 71 ms
+	return false
+
+
+# The logs of a tree felled at `at` (its height `height`) onto this piece's roadside pile on the tree's side.
+func _log_carry(t: Dictionary, job: Dictionary, at: Vector3, height: float) -> void:
+	var lc: Dictionary = cfg.get("logging", {})
 	var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
 	var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
 	var along: Vector2 = (b - a).normalized()
@@ -789,7 +803,7 @@ func _log_step(t: Dictionary, job: Dictionary) -> bool:
 	var cap: int = int(lc.get("pile_logs", 200))
 	var rot: float = _pile_rot(along, out)
 
-	for row in items.crew_take_logs(at, float(tree["height"]) + float(lc.get("take_extra_m", 3.0)), int(lc.get("logs_a_tree", 60))):
+	for row in items.crew_take_logs(at, height + float(lc.get("take_extra_m", 3.0)), int(lc.get("logs_a_tree", 60))):
 		var left_n: int = int(row[1])
 
 		while left_n > 0:
@@ -810,8 +824,6 @@ func _log_step(t: Dictionary, job: Dictionary) -> bool:
 			counts[key] = int(counts.get(key, 0)) + put
 			left_n -= put
 			t["logs_piled"] = int(t.get("logs_piled", 0)) + put
-
-	return false
 
 
 # A roadside pile's rot_y (lying_logs.gd: the logs' axis is (cos, -sin) in x, z; the run grows to the pile's +z, (sin, cos)): the logs lie
@@ -1146,8 +1158,11 @@ func _work(now: float) -> void:
 func _step_job(t: Dictionary, job: Dictionary) -> bool:
 	if str(job["kind"]) in ["road", "path"]:
 		var seg: Dictionary = _seg(job)
-		items.crew_road_station(seg, int(job["i"]))
-		job["i"] = int(job["i"]) + 1
+		job["tries"] = int(job.get("tries", 0)) + 1
+
+		if bool(items.crew_road_station(seg, int(job["i"]))) or int(job["tries"]) >= int(cfg.get("station_tries", 6)):
+			job["i"] = int(job["i"]) + 1   # the station is done (one tree or one ground edit a step), or ground that will not take more: the next
+			job["tries"] = 0
 
 		if int(job["i"]) >= int(job["n"]) and (seg.get("trees", []) as Array).is_empty():
 			return _finish(t, job, "%s built" % str(job.get("name", "road to the yard")))
@@ -1164,7 +1179,8 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 		var row: Dictionary = _row_seg(t, job, int(job["row"]))
 
 		for along in [0.0, 0.5, 1.0]:   # the flora chunks round each end and the middle list their trees (trees_along)
-			items.crew_clear_trees(row, along)
+			if int(items.crew_clear_trees(row, along)) > 0:
+				return false   # one tree a step
 
 		if (row.get("trees", []) as Array).is_empty():
 			job["row"] = int(job["row"]) + 1

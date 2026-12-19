@@ -23,12 +23,16 @@ class FakeItems:
 	var rows: int = 0
 	var levels: int = 0
 
-	func crew_road_station(_seg: Dictionary, _i: int) -> void:
-		stations += 1
+	var station_done: bool = true   # false: a station that keeps needing work (the crew stops after station_tries)
 
-	func crew_clear_trees(seg: Dictionary, _t: float) -> void:
+	func crew_road_station(_seg: Dictionary, _i: int) -> bool:
+		stations += 1
+		return station_done
+
+	func crew_clear_trees(seg: Dictionary, _t: float) -> int:
 		seg["trees"] = []
 		rows += 1
+		return 0
 
 	func crew_level(_at: Vector3, _spots: Array, _target: float, _max_ops: int) -> int:
 		levels += 1
@@ -342,12 +346,24 @@ func _init() -> void:
 	while not scan_town._step_job(st, lj) and steps_done < 10:
 		steps_done += 1
 
-	check(bool(lj.get("done", false)) and int(lj["felled"]) == 2 and steps_done == 4, "two trees felled, then three empty looks end the piece (%d steps)" % steps_done)
+	check(bool(lj.get("done", false)) and int(lj["felled"]) == 2 and steps_done == 6, "two trees felled and piled (a step each), then three empty looks end the piece (%d steps)" % steps_done)
 	check(int(wet.piles.get(900, 0)) == 10 and (lj["pile_order"] as Array).size() == 1, "the logs lie on one roadside pile on the tree's side (%s)" % str(wet.piles))
 	check(scan_town._may_cut({"name": "oak", "position": Vector3(20100.0, 30.0, 5000.0)}), "an oak is cut")
 	check(not scan_town._may_cut({"name": "beech", "position": Vector3(20100.0, 30.0, 5000.0)}) and not scan_town._may_cut({"name": "wild_apple", "position": Vector3(20100.0, 30.0, 5000.0)}), "a food tree (beechnuts, apples) stays")
 	check(not scan_town._may_cut({"name": "mirrorbark", "position": Vector3(20100.0, 30.0, 5000.0)}), "a magical tree stays")
 	check(not scan_town._may_cut({"name": "oak", "position": Vector3(19500.0, 10.0, 5000.0)}), "a tree in water stays")
+	# A road station that keeps needing work (ground that will not take an edit) is left after station_tries steps.
+	var rj: Dictionary = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) == "road")[0]
+	wet.station_done = false
+
+	for _n in 5:
+		scan_town._step_job(st, rj)
+
+	check(int(rj["i"]) == 0, "five steps on a station that needs more: still on it")
+	scan_town._step_job(st, rj)
+	check(int(rj["i"]) == 1 and int(rj["tries"]) == 0, "the sixth step leaves it for the next station")
+	wet.station_done = true
+
 	# Long roadside piles (Lane A 19 Dec 2026: a pile grew across the road): a 200-log pile on each side lies wholly off the road, along it.
 	var lj2: Dictionary = log_jobs[1]
 	var pa: Vector2 = Vector2(float(lj2["a"][0]), float(lj2["a"][1]))
@@ -361,7 +377,7 @@ func _init() -> void:
 	wet.piles.clear()
 	scan_town.cfg["logging"]["logs_a_tree"] = 200
 
-	for _n in 2:
+	for _n in 4:   # fell, pile, fell, pile
 		scan_town._log_step(st, lj2)
 
 	check(wet.laid.size() == 2, "one pile on each side (%d)" % wet.laid.size())
