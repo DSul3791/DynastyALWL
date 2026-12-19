@@ -140,6 +140,7 @@ var plan_yaw: float = 0.0
 var _plan_sent: Array = []         # the placements sent: [{bp, pos, yaw}], checked against the world's sites before the shots
 var _plan_notices: Dictionary = {}  # server notice text -> how many times it came while the plan went in
 var _plan_reported: bool = false
+var plan_clear: bool = false        # --shot-plan-clear: move the plan (and the camera with it) to the nearest spot with no tree or structure in its footprint and flat ground
 var plan_rel: bool = false          # --shot-plan-rel=DX,DZ: plan_at is metres from the first shot's spot
 var _plan_state: int = 0            # 0 not started, 1 hammer given, 2 pieces sent
 var _plan_msec: int = 0
@@ -351,6 +352,8 @@ func setup(owner_client, args: Array) -> void:
 			plan_file = argument.trim_prefix("--shot-plan-file=")
 		elif argument.begins_with("--shot-plan-at="):
 			plan_at = Vector2(float(argument.trim_prefix("--shot-plan-at=").get_slice(",", 0)), float(argument.trim_prefix("--shot-plan-at=").get_slice(",", 1)))
+		elif argument == "--shot-plan-clear":
+			plan_clear = true
 		elif argument.begins_with("--shot-plan-rel="):
 			plan_rel = true
 			plan_at = Vector2(float(argument.trim_prefix("--shot-plan-rel=").get_slice(",", 0)), float(argument.trim_prefix("--shot-plan-rel=").get_slice(",", 1)))
@@ -2483,6 +2486,18 @@ func _place_plan(now: int) -> void:
 
 	var PlansScript = load("res://src/client/building_plans.gd")
 	var Rules = load("res://src/shared/placement_rules.gd")
+
+	if plan_clear:
+		var moved: Vector2 = _clear_plan_spot(PlansScript.placements(plan, Vector3(plan_at.x, ground, plan_at.y), plan_yaw))
+
+		if moved != Vector2.ZERO:   # the plan and the camera move together, so every view keeps its framing
+			plan_at += moved
+			ground = _ground(plan_at.x, plan_at.y)
+			client.body.global_position += Vector3(moved.x, 0.0, moved.y)
+
+			for shot in shots:
+				shot["pos"] = (shot["pos"] as Vector3) + Vector3(moved.x, 0.0, moved.y)
+
 	var pieces: Array = PlansScript.placements(plan, Vector3(plan_at.x, ground, plan_at.y), plan_yaw)
 
 	_plan_sent = pieces
@@ -2492,6 +2507,63 @@ func _place_plan(now: int) -> void:
 		client.items.net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), Rules.PLAN_PLACE_FLAG, int(piece["yaw"]), piece["pos"])
 
 	print("shot runner: plan %s: %d pieces sent, anchor at %s, turned %.0f" % [plan_name, pieces.size(), str(Vector3(plan_at.x, ground, plan_at.y)), plan_yaw])
+
+
+# --shot-plan-clear: the plan's footprint (its pieces' spread, 1.5 m more each side) is tried where it was asked, then on rings 6 m apart out to
+# 60 m: the first spot whose box from 1.5 m to 12 m above the ground meets no tree trunk or other solid (the ground itself left out) and whose
+# ground varies under 1 m across it. Gives the move in metres (x, z); zero when the asked spot is clear or none is.
+const PLAN_CLEAR_RING_M := 6.0
+const PLAN_CLEAR_MAX_M := 60.0
+const PLAN_CLEAR_RISE_M := 1.0
+
+
+func _clear_plan_spot(pieces: Array) -> Vector2:
+	var low := Vector2(INF, INF)
+	var high := Vector2(-INF, -INF)
+
+	for piece in pieces:
+		var at: Vector3 = piece["pos"]
+		low = Vector2(minf(low.x, at.x), minf(low.y, at.z))
+		high = Vector2(maxf(high.x, at.x), maxf(high.y, at.z))
+
+	var middle: Vector2 = (low + high) * 0.5
+	var half: Vector2 = (high - low) * 0.5 + Vector2(1.5, 1.5)
+	var space: PhysicsDirectSpaceState3D = client.body.get_world_3d().direct_space_state
+	var box := BoxShape3D.new()
+	box.size = Vector3(half.x * 2.0, 10.5, half.y * 2.0)
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = box
+	query.exclude = [client.body.get_rid()]
+	var ring: float = 0.0
+
+	while ring <= PLAN_CLEAR_MAX_M:
+		var steps: int = 1 if ring == 0.0 else int(ceil(TAU * ring / PLAN_CLEAR_RING_M))
+
+		for step in steps:
+			var turn: float = TAU * float(step) / float(steps)
+			var move := Vector2(sin(turn), cos(turn)) * ring
+			var at: Vector2 = middle + move
+			var heights: Array = []
+
+			for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2.ZERO]:
+				heights.append(_ground(at.x + corner.x * half.x, at.y + corner.y * half.y))
+
+			if heights.any(func(h): return is_nan(h)) or heights.max() - heights.min() > PLAN_CLEAR_RISE_M:
+				continue
+
+			query.transform = Transform3D(Basis.IDENTITY, Vector3(at.x, float(heights.max()) + 1.5 + 5.25, at.y))
+			var hits: Array = space.intersect_shape(query, 8)
+
+			if hits.is_empty():
+				if ring > 0.0:
+					print("shot runner: plan moved %.0f m to a clear, flat spot (anchor %.1f,%.1f)" % [ring, plan_at.x + move.x, plan_at.y + move.y])
+
+				return move
+
+		ring += PLAN_CLEAR_RING_M
+
+	print("shot runner: plan WARN no clear, flat spot within %.0f m; placed where asked" % PLAN_CLEAR_MAX_M)
+	return Vector2.ZERO
 
 
 # Before the shots: one line with how many of the plan's pieces stand as sites (a site within 0.7 m of where the piece was sent; the server
