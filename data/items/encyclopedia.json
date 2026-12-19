@@ -13576,15 +13576,15 @@
 		"log_beam_2m": {
 			"name": "Rustic - Beam 2 m",
 			"kind": "structure",
-			"description": "A square timber beam 2 m long, laid flat as in a barn frame. One end rests on a pillar, a wall top, a floor point or another beam's end.",
+			"description": "A square barn beam 2 m long. One end rests on a post, a wall top or a beam end.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
 		},
 		"log_upright_beam_2m": {
-			"name": "Rustic - Upright beam 2 m",
+			"name": "Rustic - Post 2 m",
 			"kind": "structure",
-			"description": "A square timber beam 2 m tall, as in a barn frame. Stands on a floor or pillar, or hangs under a ceiling, wall, pillar or beam.",
+			"description": "A square barn post 2 m tall. Stands like a pillar; hangs under a ceiling, wall or beam.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -13592,15 +13592,15 @@
 		"log_beam_4m": {
 			"name": "Rustic - Beam 4 m",
 			"kind": "structure",
-			"description": "A square timber beam 4 m long, laid flat as in a barn frame. One end rests on a pillar, a wall top, a floor point or another beam's end.",
+			"description": "A square barn beam 4 m long. One end rests on a post, a wall top or a beam end.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
 		},
 		"log_upright_beam_4m": {
-			"name": "Rustic - Upright beam 4 m",
+			"name": "Rustic - Post 4 m",
 			"kind": "structure",
-			"description": "A square timber beam 4 m tall, as in a barn frame. Stands on a floor or pillar, or hangs under a ceiling, wall, pillar or beam.",
+			"description": "A square barn post 4 m tall. Stands like a pillar; hangs under a ceiling, wall or beam.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -13608,15 +13608,15 @@
 		"log_beam_8m": {
 			"name": "Rustic - Beam 8 m",
 			"kind": "structure",
-			"description": "A square timber beam 8 m long, laid flat as in a barn frame. One end rests on a pillar, a wall top, a floor point or another beam's end.",
+			"description": "A square barn beam 8 m long. One end rests on a post, a wall top or a beam end.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
 		},
 		"log_upright_beam_8m": {
-			"name": "Rustic - Upright beam 8 m",
+			"name": "Rustic - Post 8 m",
 			"kind": "structure",
-			"description": "A square timber beam 8 m tall, as in a barn frame. Stands on a floor or pillar, or hangs under a ceiling, wall, pillar or beam.",
+			"description": "A square barn post 8 m tall. Stands like a pillar; hangs under a ceiling, wall or beam.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -13624,15 +13624,15 @@
 		"log_beam_12m": {
 			"name": "Rustic - Beam 12 m",
 			"kind": "structure",
-			"description": "A square timber beam 12 m long, laid flat as in a barn frame. One end rests on a pillar, a wall top, a floor point or another beam's end.",
+			"description": "A square barn beam 12 m long. One end rests on a post, a wall top or a beam end.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
 		},
 		"log_upright_beam_12m": {
-			"name": "Rustic - Upright beam 12 m",
+			"name": "Rustic - Post 12 m",
 			"kind": "structure",
-			"description": "A square timber beam 12 m tall, as in a barn frame. Stands on a floor or pillar, or hangs under a ceiling, wall, pillar or beam.",
+			"description": "A square barn post 12 m tall. Stands like a pillar; hangs under a ceiling, wall or beam.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
