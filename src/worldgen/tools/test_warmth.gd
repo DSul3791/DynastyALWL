@@ -219,5 +219,35 @@ func _init() -> void:
 	again.peer_connected_hello(1, "warm-key-00001")
 	check(float(again.vitals_of(1)["warmth"]) == 100.0, "an older save without warmth reads warm")
 
+	_hot_ground_checks(again)
 	print("warmth tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+# Hot ground (coordinator decision, 19 Dec 2026, TODO Other work 15): hot desert sand on a hot day dries you faster; a cactus pricks, never below the floor.
+func _hot_ground_checks(items) -> void:
+	items.report_position(1, Vector3(10.0, 0.0, 10.0))
+	var cfg: Dictionary = items._warmth_cfg["hot_ground"]
+	items._zone_sent[1] = 2   # hot desert
+	items._feels_c[1] = 35.0
+	check(is_equal_approx(items._hot_sand_x(1), float(cfg["sand_thirst_x"])), "hot desert sand on a hot day: thirst x%.2f" % items._hot_sand_x(1))
+	items._feels_c[1] = 22.0
+	check(items._hot_sand_x(1) == 1.0, "a mild day on the sand: no change")
+	items._feels_c[1] = 35.0
+	items._zone_sent[1] = 8
+	check(items._hot_sand_x(1) == 1.0, "a hot day off the sand: no change")
+	items._zone_sent[1] = 2
+	var v: Dictionary = items._vitals["warm-key-00001"]
+	v["health"] = 50.0
+	items.flora_near = func(names, _at, _r): return (names as Array).has("cactus")
+	items._cactus_tick(1, v, float(cfg["prick_every_s"]) + 0.1)
+	check(is_equal_approx(float(v["health"]), 50.0 - float(cfg["prick_hp"])), "beside a cactus: a prick (%.1f)" % float(v["health"]))
+	v["health"] = float(cfg["prick_floor_hp"]) + 0.5
+	items._cactus_tick(1, v, float(cfg["prick_every_s"]) + 0.1)
+	check(is_equal_approx(float(v["health"]), float(cfg["prick_floor_hp"])), "never below the floor (%.1f)" % float(v["health"]))
+	v["health"] = 50.0
+	items._cactus_seen.clear()
+	items.flora_near = func(_names, _at, _r): return false
+	items._cactus_tick(1, v, 10.0)
+	check(float(v["health"]) == 50.0, "no cactus near: no prick")
+	items.flora_near = Callable()

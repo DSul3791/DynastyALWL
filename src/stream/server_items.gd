@@ -399,6 +399,7 @@ var _warmth_cfg: Dictionary = {}    # data/items/warmth.json
 var _protection_cfg: Dictionary = {}   # data/items/protection.json: armour by damage mode (catalog Phase 4b)
 var send_zone: Callable = Callable()        # (peer, biome id): tells the client which biome it stands in (protocol 76; ambience slots read it)
 var zone_at: Callable = Callable()          # (position Vector3) -> biome id from the tile biome map, -1 when unknown; set by the server scene
+var flora_near: Callable = Callable()       # (flora names Array, position, radius) -> true when a standing plant of those names is that close (unset: none)
 var zone_clock: Callable = Callable()       # () -> msec; tests set it, the game uses Time.get_ticks_msec
 var send_vent: Callable = Callable()        # (peer, Vector3): the nearest volcanic vent within VENT_RANGE_M, Vector3.INF when none (protocol 77; the volcano bed sits there)
 var vent_near: Callable = Callable()        # (position Vector3) -> Vector3 of the nearest vent top within VENT_RANGE_M, INF when none; set by the server scene
@@ -1088,6 +1089,9 @@ func peer_left(peer: int) -> void:
 	_dress.erase(peer)
 	_peer_pos.erase(peer)
 	_walled_cache.erase(peer)
+	_feels_c.erase(peer)
+	_prick_s.erase(peer)
+	_cactus_seen.erase(peer)
 	_peer_move.erase(peer)
 	_known.erase(peer)
 	_last_throw.erase(peer)
@@ -23213,11 +23217,12 @@ func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit
 			v["fed"] = 0.0
 
 		var thirst: Dictionary = _vitals_cfg.get("thirst", {})
-		var dry_per_day: float = float(thirst.get("rest_ml_day", 1000)) + float(thirst.get("work_ml_day", 1200)) * exertion_of(peer)
+		var dry_per_day: float = (float(thirst.get("rest_ml_day", 1000)) + float(thirst.get("work_ml_day", 1200)) * exertion_of(peer)) * _hot_sand_x(peer)
 		v["wet"] = maxf(float(v["wet"]) - dry_per_day * game_s / 86400.0 * drain_mult, 0.0)
 
 		_warmth_tick(peer, v, spent, game_s)
 		_fire_burn_tick(peer, v, spent)
+		_cactus_tick(peer, v, spent)
 		_room_smoke_tick(peer, v, spent)
 		_carry_notice(peer)
 		_sick_due_tick(peer, v, game_s)
@@ -24367,6 +24372,7 @@ func warmth_target(peer: int) -> float:
 		wind *= 1.0 - float(cfg.get("forest_wind_cut", 0.6)) * minf(float(trees) / maxf(float(cfg.get("forest_trees", 12.0)), 1.0), 1.0)
 
 	var feels: float = air - wind * float(cfg.get("wind_chill_c", 6.0))
+	_feels_c[peer] = feels   # hot sand (_hot_sand_x) reads it at the next thirst tick
 	var radius: float = float(cfg.get("fire_radius_m", 4.0))
 	var fire_reach: float = 1.0 - float(cfg.get("fire_wind_cut", 0.4)) * clampf(wind, 0.0, 1.0)   # QA #109: a strong wind blows a fire's heat away: it warms a smaller ring
 
@@ -26068,6 +26074,63 @@ const BURN_R_M := 0.8
 const BURN_AFTER_S := 2.0
 const BURN_HP_S := 8.0
 var _in_fire_s: Dictionary = {}   # peer -> seconds standing in a fire
+
+
+# Hot ground (coordinator decision, 19 Dec 2026, TODO Other work 15; warmth.json hot_ground). Out on hot desert sand on a hot day, thirst runs faster.
+var _feels_c: Dictionary = {}       # peer -> the air as it felt at the last warmth reading (C)
+var _prick_s: Dictionary = {}       # peer -> seconds beside a cactus since the last prick
+var _cactus_seen: Dictionary = {}   # peer -> [msec, position, near]: the last cactus look (a flora scan, at most every CACTUS_KEEP_MS or CACTUS_MOVE_M)
+const CACTUS_KEEP_MS := 1000
+const CACTUS_MOVE_M := 0.3
+
+
+func _hot_sand_x(peer: int) -> float:
+	var cfg: Dictionary = _warmth_cfg.get("hot_ground", {})
+
+	if cfg.is_empty() or not _feels_c.has(peer) or float(_feels_c[peer]) < float(cfg.get("sand_hot_c", 30.0)) or bool(_swimming.get(peer, false)):
+		return 1.0
+
+	return float(cfg.get("sand_thirst_x", 1.25)) if _on_hot_sand(cfg, peer) else 1.0
+
+
+# JSON numbers read back as floats: compare the biome ids as ints (a float 2.0 is not has(2)).
+func _on_hot_sand(cfg: Dictionary, peer: int) -> bool:
+	var zone: int = int(_zone_sent.get(peer, -1))
+	return (cfg.get("sand_biomes", []) as Array).any(func(b): return int(b) == zone)
+
+
+# Beside a cactus: a small prick every prick_every_s, never below prick_floor_hp (the game does not want you dead).
+func _cactus_tick(peer: int, v: Dictionary, spent: float) -> void:
+	var cfg: Dictionary = _warmth_cfg.get("hot_ground", {})
+
+	if cfg.is_empty() or not flora_near.is_valid() or not _peer_pos.has(peer) or not _on_hot_sand(cfg, peer):
+		_prick_s.erase(peer)
+		return
+
+	var at: Vector3 = _peer_pos[peer]
+	var seen: Array = _cactus_seen.get(peer, [])
+	var now: int = Time.get_ticks_msec()
+
+	if seen.is_empty() or now - int(seen[0]) >= CACTUS_KEEP_MS or (seen[1] as Vector3).distance_to(at) > CACTUS_MOVE_M:
+		seen = [now, at, bool(flora_near.call(cfg.get("cactus", []), at, float(cfg.get("cactus_m", 1.0))))]
+		_cactus_seen[peer] = seen
+
+	if not bool(seen[2]):
+		_prick_s.erase(peer)
+		return
+
+	var t: float = float(_prick_s.get(peer, 0.0)) + spent
+
+	if t < float(cfg.get("prick_every_s", 3.0)):
+		_prick_s[peer] = t
+		return
+
+	_prick_s[peer] = 0.0
+	var floor_hp: float = float(cfg.get("prick_floor_hp", 10.0))
+
+	if float(v["health"]) > floor_hp:
+		v["health"] = maxf(float(v["health"]) - float(cfg.get("prick_hp", 2.0)), floor_hp)
+		_say(peer, "Ouch! The cactus spines prick you.")
 
 
 func _fire_burn_tick(peer: int, v: Dictionary, spent: float) -> void:
