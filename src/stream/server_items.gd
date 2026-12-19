@@ -7169,12 +7169,23 @@ func _break_stump(id: int) -> void:
 
 
 # What the last axe blow on a stump of this radius gives (drops.json stump), rolled from `seed_id` with no luck, left on the ground round `at`.
-func _stump_pieces(seed_id: int, at: Vector3, radius: float) -> void:
+# `direct` (a road or a town logger, _road_drop): the pieces go straight into the table on the ground at `at`, as the road's logs do, with no
+# look for a pile near (Lane A #2709: drop_in_world's look took 92% of a town logger's log drop, up to 32 ms, among thousands of felled pieces).
+func _stump_pieces(seed_id: int, at: Vector3, radius: float, direct: bool = false) -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash(seed_id) ^ 7919
 
 	for row in _stump_final_rows(_drops.get("stump", {}), radius):
-		drop_in_world(table.number_of(str(row[0])), rng.randi_range(int(row[1]), int(row[2])), at + Vector3(rng.randf_range(-0.4, 0.4), 0.3, rng.randf_range(-0.4, 0.4)))   # luck-exempt: world drop, no player
+		var number: int = table.number_of(str(row[0]))
+		var count: int = rng.randi_range(int(row[1]), int(row[2]))   # luck-exempt: world drop, no player
+		var spot: Vector3 = at + Vector3(rng.randf_range(-0.4, 0.4), 0.3, rng.randf_range(-0.4, 0.4))   # luck-exempt: world drop, no player
+
+		if not direct:
+			drop_in_world(number, count, spot)
+		elif number > 0 and count > 0:
+			_items[_next_id] = {"number": number, "count": count, "pos": Vector3(spot.x, at.y, spot.z), "left": PILE_LIFETIME_S if count >= PILE_MIN else WORLD_ITEM_LIFETIME_S, "wear": 0}
+			_road_fresh.append(_next_id)
+			_next_id += 1
 
 	_dirty = true
 
@@ -7282,7 +7293,7 @@ func _road_drop(info: Dictionary, side: Vector2, off: float) -> void:
 
 	var heap: Vector3 = spot + out * (shift + 0.5)   # its pieces scatter 0.4 m round this: all clear of the road
 	var heap_ground: float = _ground_top(heap.x, heap.z)
-	_stump_pieces(seed_id, Vector3(heap.x, heap_ground if not is_nan(heap_ground) else heap.y, heap.z), radius)   # beside the road with the rest, not on it
+	_stump_pieces(seed_id, Vector3(heap.x, heap_ground if not is_nan(heap_ground) else heap.y, heap.z), radius, true)   # beside the road with the rest, not on it
 	_dirty = true
 	_road_sync_in = 0.0   # the pieces go out on the next tick with the flora cut, so the tree never vanishes before they lie there (as _fell_record, bug 6), to the players near the road only (finding 4)
 
