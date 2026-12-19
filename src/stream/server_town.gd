@@ -303,7 +303,7 @@ func on_shift(seconds: float) -> bool:
 
 
 func _work_day(seconds: float) -> bool:
-	return not (cfg.get("days_off", []) as Array).has(posmod(_day(seconds), int(cfg.get("week_days", 7))))
+	return not (cfg.get("days_off", []) as Array).map(func(d): return int(d)).has(posmod(_day(seconds), int(cfg.get("week_days", 7))))   # JSON numbers are floats: [5.0, 6.0].has(5) is false (Lane A #2709: the town had no days off)
 
 
 # The worker day (design plan stage 6, "Worker day cycle"): on a work day the staff eat breakfast (day.breakfast hours) before the shift and

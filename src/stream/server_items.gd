@@ -7462,12 +7462,23 @@ func crew_log_fell(seg: Dictionary, reach: float, may_cut: Callable) -> Dictiona
 	return {}
 
 
-# The logs of the tree a logger felled last (crew_log_fell) come down, away from the road. False when no tree waits for it.
+# The logs of the tree a logger felled last (crew_log_fell) come down, away from the road. False when no tree waits for it. While the ground
+# under the tree's length is not in memory (far from every player), it is asked for on a worker thread and this step waits (true, the logs
+# still to come): Lane A #2709, laying logs far from players took up to 79 ms, read from disk on the main thread.
 func crew_log_drop(seg: Dictionary) -> bool:
 	if not seg.has("drop"):
 		return false
 
 	var drop: Array = seg["drop"]
+
+	if ground_ready.is_valid():
+		var butt: Vector3 = drop[0]["position"]
+		var tip: Vector2 = Vector2(butt.x, butt.z) + (drop[1] as Vector2) * (float(drop[0].get("height", 10.0)) + ROAD_CLEAR_M)
+		var butt_ready: bool = bool(ground_ready.call(butt.x, butt.z))   # both asked, so they load together
+
+		if not (bool(ground_ready.call(tip.x, tip.y)) and butt_ready):
+			return true
+
 	seg.erase("drop")
 	var first_new: int = _next_id
 	_road_drop(drop[0], drop[1], float(drop[2]))
