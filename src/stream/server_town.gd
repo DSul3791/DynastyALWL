@@ -299,15 +299,68 @@ func on_shift(seconds: float) -> bool:
 	if hour < float(hours[0]) or hour >= float(hours[1]):
 		return false
 
+	return _work_day(seconds)
+
+
+func _work_day(seconds: float) -> bool:
 	return not (cfg.get("days_off", []) as Array).has(posmod(_day(seconds), int(cfg.get("week_days", 7))))
+
+
+# The worker day (design plan stage 6, "Worker day cycle"): on a work day the staff eat breakfast (day.breakfast hours) before the shift and
+# dinner (day.dinner hours) after it, at the town fire. No inn and no fire yet: round the founding stone (else by the hall). Dinner only for
+# staff paid today: the unpaid stay home. "" when it is not a meal time for this record.
+func _meal_now(rec: Dictionary, seconds: float) -> String:
+	if not _work_day(seconds):
+		return ""
+
+	var hour: float = fposmod(seconds, DAY_S) / 3600.0
+	var dc: Dictionary = cfg.get("day", {})
+	var breakfast: Array = dc.get("breakfast", [6, 7])
+	var dinner: Array = dc.get("dinner", [18, 22])
+
+	if hour >= float(breakfast[0]) and hour < float(breakfast[1]):
+		return "breakfast"
+
+	if hour >= float(dinner[0]) and hour < float(dinner[1]) and paid_today(str(rec["id"])):
+		return "dinner"
+
+	return ""
+
+
+# A staff member's seat at the town fire: a ring round the founding stone, by slot.
+func fire_spot(rec: Dictionary) -> Vector3:
+	var t: Dictionary = town_of(str(rec["town"]))
+
+	if t.is_empty() or not t.has("centre"):
+		return stand_spot(rec)
+
+	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+	var seat: Vector2 = stone + Vector2.from_angle(float(int(rec["slot"])) * TAU / 9.0) * float(cfg.get("day", {}).get("fire_ring_m", 4.0))
+	return _v3(seat)
 
 
 # ServerNpcs.town_plan: where a hired NPC goes and what it does now ({} = stand; "away" = home, not drawn).
 func plan(npc: Dictionary) -> Dictionary:
 	var rec: Dictionary = staff.get(str(npc["id"]), {})
 
-	if rec.is_empty() or not on_shift(_now()):
-		return {"away": true}   # off shift: at home or at the inn (no houses yet), so nobody stands in the dark
+	if rec.is_empty():
+		return {"away": true}
+
+	if not on_shift(_now()):
+		if _meal_now(rec, _now()) == "":
+			return {"away": true}   # off shift: at home or at the inn (no houses yet), so nobody stands in the dark
+
+		var seat: Vector3 = fire_spot(rec)
+
+		if seat == Vector3.INF:
+			return {"away": true}
+
+		if Vector2(seat.x - npc["pos"].x, seat.z - npc["pos"].z).length() > 0.6:
+			return {"goal": seat, "mps": 1.3}
+
+		var tt: Dictionary = town_of(str(rec["town"]))
+		var mid: Vector2 = Vector2(float(tt["centre"]["stone"][0]), float(tt["centre"]["stone"][1])) if tt.has("centre") else Vector2(float(tt["x"]), float(tt["z"]))
+		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false}   # a meal at the fire
 
 	var spot: Vector3 = stand_spot(rec)
 
@@ -367,6 +420,7 @@ func tick(_delta: float) -> void:
 			if int(t["funds_copper"]) >= wage:
 				t["funds_copper"] = int(t["funds_copper"]) - wage
 				rec["paid_day"] = today
+				_buy_meals(rec, wage)
 			else:
 				unpaid.append(str(rec.get("name", id)))
 
@@ -378,6 +432,20 @@ func tick(_delta: float) -> void:
 
 	if _dirty:
 		save()
+
+
+# The day's two meals come out of the wage (design plan "Money": wage = breakfast + dinner + pocket money), paid to the meal vendor
+# (day.meal_vendor, Marga's kitchen) as coin into her purse; the rest is the worker's pocket money (rec "purse", kept for later stages).
+func _buy_meals(rec: Dictionary, wage: int) -> void:
+	var dc: Dictionary = cfg.get("day", {})
+	var meals: int = mini(int(dc.get("meals_copper", 16)), wage)
+
+	if meals > 0 and trade != null and trade.has_shop(str(dc.get("meal_vendor", "marga"))):
+		trade.pay_in(str(dc.get("meal_vendor", "marga")), meals)
+	else:
+		meals = 0   # no kitchen: the copper stays in the purse
+
+	rec["purse"] = int(rec.get("purse", 0)) + wage - meals
 
 
 func paid_today(id: String) -> bool:
@@ -1425,6 +1493,36 @@ func _sell(now: float) -> void:
 		_sell_kinds(t, manager, y.get("goods", []), true, int(cfg.get("sell_goods_a_day", 60)))   # stage 5: the miners' stone, flint and ore
 
 
+# The share of the yard's goods Tom sells (Dave 19 Dec 2026: "In the beginning, they sell anything to make money. Until they can afford to set
+# up their own Blacksmith and sawmill. After that, they don't have to sell stuff off anymore. But they [sell] a little bit like 10% or 20%
+# for the sake of the economy."; "...a number that Tom has to decide every month"): all until the town has both works (t "works": blacksmith and
+# sawmill, a later stage). Then Tom sets the share once a game month (works_sell.month_days) from the town's needs: works_sell.most when the
+# funds hold works_sell.low_days of wages or less, works_sell.least at works_sell.high_days or more, in a straight line between.
+func _sell_part(t: Dictionary) -> float:
+	var works: Array = t.get("works", [])
+
+	if not (works.has("blacksmith") and works.has("sawmill")):
+		return 1.0
+
+	var ws: Dictionary = cfg.get("works_sell", {})
+	var month: int = floori(float(_day(_now())) / float(maxi(int(ws.get("month_days", 30)), 1)))
+
+	if int(t.get("sell_month", -1)) != month or not t.has("sell_part"):
+		var wages: int = 0
+
+		for id in t["staff"]:
+			wages += int(staff.get(str(id), {}).get("wage_copper", 0))
+
+		var days: float = float(t["funds_copper"]) / float(maxi(wages, 1))
+		var w: float = clampf(inverse_lerp(float(ws.get("low_days", 7.0)), float(ws.get("high_days", 30.0)), days), 0.0, 1.0)
+		t["sell_part"] = lerpf(float(ws.get("most", 0.2)), float(ws.get("least", 0.1)), w)
+		t["sell_month"] = month
+		_dirty = true
+		_log(t, "Tom: this month the town sells %d percent of its goods (funds hold %.0f days of wages)" % [int(round(float(t["sell_part"]) * 100.0)), days])
+
+	return float(t["sell_part"])
+
+
 # Up to `left` items off the yard's piles of these kinds (log piles, or the goods piles when `goods`) to the trader with the fullest purse.
 func _sell_kinds(t: Dictionary, manager: String, kinds: Array, goods: bool, left: int) -> void:
 	var y: Dictionary = t["yard"]
@@ -1441,13 +1539,15 @@ func _sell_kinds(t: Dictionary, manager: String, kinds: Array, goods: bool, left
 		if int(took[1]) <= 0:
 			continue
 
+		var offer: int = int(ceil(float(took[1]) * _sell_part(t)))   # the rest goes back on the pile below, as unsold goods do
+
 		var buyer: String = ""
 
 		for npc_id in cfg.get("sell_to", trade.traders()):   # the start area's vendors, not a goblin camp's trader
 			if buyer == "" or trade.purse_of(str(npc_id)) > trade.purse_of(buyer):
 				buyer = str(npc_id)
 
-		var deal: Array = trade.town_sell(buyer, items.town_item_id(int(took[0])), int(took[1])) if buyer != "" else [0, 0]
+		var deal: Array = trade.town_sell(buyer, items.town_item_id(int(took[0])), offer) if buyer != "" else [0, 0]
 
 		if int(deal[0]) < int(took[1]) and goods:
 			piles[kind] = items.crew_pile_goods(pile, at, int(took[0]), int(took[1]) - int(deal[0]), str(t["id"]))

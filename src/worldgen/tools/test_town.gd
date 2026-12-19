@@ -107,8 +107,16 @@ class FakeItems:
 class FakeTrade:
 	var bought: int = 0
 
+	var paid_in: int = 0   # meal copper (pay_in)
+
 	func traders() -> Array:
 		return ["hob"]
+
+	func has_shop(_npc_id: String) -> bool:
+		return true
+
+	func pay_in(_npc_id: String, copper: int) -> void:
+		paid_in += copper
 
 	func purse_of(_npc_id: String) -> int:
 		return 300
@@ -203,6 +211,40 @@ func _init() -> void:
 	check(not town.plan(npc).has("away"), "on shift: not away")
 	clock = floor(clock / DAY) * DAY + 22.0 * 3600.0
 	check(town.plan(npc).has("away"), "at night: away")
+
+	# The worker day (plan stage 6): breakfast at the town fire before the shift, wages less two meals (paid to the meal vendor) at 7 AM,
+	# dinner at the fire after the shift, then home.
+	var day0: float = floor(clock / DAY) * DAY + DAY
+
+	while not town._work_day(day0):
+		day0 += DAY
+
+	var kitchen: FakeTrade = FakeTrade.new()
+	town.trade = kitchen
+	town.towns[0]["funds_copper"] = 100000
+	clock = day0 + 6.5 * 3600.0
+	var seat: Vector3 = town.fire_spot(town.staff["town_1_npc3"])
+	var breakfast: Dictionary = town.plan(npc)
+	check(breakfast.get("goal", Vector3.INF) == seat and seat.distance_to(Vector3(float(town.towns[0]["centre"]["stone"][0]), seat.y, float(town.towns[0]["centre"]["stone"][1]))) < 4.5, "6:30 AM: to breakfast round the founding stone (%s)" % str(breakfast))
+	npc["pos"] = seat
+	check(town.plan(npc).has("face"), "at the fire: eats, facing the stone")
+	var purse0: int = int(town.staff["town_1_npc3"].get("purse", 0))
+	clock = day0 + 7.0 * 3600.0
+	town.tick(1.0)
+	check(kitchen.paid_in == 16 * 5 and int(town.staff["town_1_npc3"]["purse"]) == purse0 + 4, "7 AM: each wage pays two meals (16) to the kitchen, the worker keeps 4 (%d, purse %d)" % [kitchen.paid_in, int(town.staff["town_1_npc3"]["purse"])])
+	clock = day0 + 19.0 * 3600.0
+	check(town.plan(npc).has("face"), "7 PM: dinner at the fire")
+	clock = day0 + 22.5 * 3600.0
+	check(town.plan(npc).has("away"), "10:30 PM: home to sleep")
+	var day_off: float = day0
+
+	while town._work_day(day_off):
+		day_off += DAY
+
+	clock = day_off + 6.5 * 3600.0
+	check(town.plan(npc).has("away"), "a day off: no breakfast at the fire")
+	town.trade = null
+	clock = day0 + 22.5 * 3600.0   # back to a work day's night (the next steps count whole weeks from here)
 
 	town.save()
 	var again: Array = _make()
@@ -457,6 +499,16 @@ func _init() -> void:
 	scan_town.cfg["sell_to"] = ["hob"]
 	scan_town._sell_kinds(st, str(st["staff"][0]), st["yard"]["goods"], true, 60)
 	check(goods_sale.bought == 30, "Tom sells the yard's stones (%d)" % goods_sale.bought)
+	st["works"] = ["blacksmith", "sawmill"]
+	st["funds_copper"] = 0   # broke: Tom sells the most share this month (20 percent)
+	scan_town._deliver(st, {"name": "test", "pack": {"3": 40}})
+	goods_sale.bought = 0
+	scan_town._sell_kinds(st, str(st["staff"][0]), st["yard"]["goods"], true, 60)
+	check(goods_sale.bought == 8 and int(wet.piles.get(800, 0)) == 32 and is_equal_approx(float(st["sell_part"]), 0.2), "with its own blacksmith and sawmill the town sells only a share Tom sets for the month (%d of 40, %d kept)" % [goods_sale.bought, int(wet.piles.get(800, 0))])
+	st["funds_copper"] = 1000000
+	scan_town._sell_kinds(st, str(st["staff"][0]), st["yard"]["goods"], true, 60)
+	check(is_equal_approx(float(st["sell_part"]), 0.2), "the share holds for the rest of the month")
+	st.erase("works")
 
 	wet.ground_material = func(_x, z): return "sand" if z < 4900.0 else "loam"
 	var piece_a: Vector2 = Vector2(19700.0, 5000.0)

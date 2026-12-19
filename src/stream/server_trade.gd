@@ -461,6 +461,16 @@ func town_sell(npc_id: String, item_id: String, count: int) -> Array:
 	return [sold, lots * each_lot]
 
 
+# Coin paid to a trader for a service with no goods (a town worker's meals, server_town.gd): it goes into his purse (no upper limit: the coin floor).
+func pay_in(npc_id: String, copper: int) -> void:
+	if not has_shop(npc_id) or copper <= 0:
+		return
+
+	var st: Dictionary = _refresh(npc_id)
+	st["purse"] = float(st["purse"]) + float(copper)
+	save()
+
+
 func traders() -> Array:
 	return _shops.keys().filter(func(id): return has_shop(str(id)))
 
