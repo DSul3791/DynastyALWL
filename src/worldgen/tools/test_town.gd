@@ -35,6 +35,7 @@ class FakeItems:
 	func survey_blocked(_a: Vector3, _b: Vector3) -> bool:
 		return false
 
+	var water_kind_at: Callable   # (x, z) -> {"kind", "depth"}, as server_fish_water.gd (the map scan)
 	var logs_left: int = 10   # ten logs of one kind lie by the road's first stop
 	var piles: Dictionary = {}
 
@@ -134,7 +135,9 @@ func _init() -> void:
 	clock += 3600.0
 	town.tick(1.0)
 	check(town.staff.size() == 5, "Tom hires the three workers an hour later (%d staff)" % town.staff.size())
-	check(not town.towns[0].has("jobs"), "no orders before the hall")
+	check((town.towns[0]["jobs"] as Array).size() == 4 and not town.towns[0].has("yard"), "before the hall: Pax's four centre path orders only")
+	var far_said: String = town.admin_act("admin", Vector3(1150.0, 0.0, 1000.0))
+	check(far_said.contains("Pax picked the hall site at 1034, 1000") and town.towns[0]["hall"] == null, "a press far from Pax's hall site shows the site: %s" % far_said)
 	var said: String = town.admin_act("admin", Vector3(1020.0, 0.0, 1010.0))
 	check(said.contains("town hall set") and said.contains("Pax put the storage yard"), "the hall is set and Pax plans: %s" % said)
 	check(npcs.npcs.size() >= 5 and npcs.npcs.has("town_1_npc1"), "staff walk as NPCs")
@@ -171,7 +174,8 @@ func _init() -> void:
 
 	# Pax's plan and the crews' work (Dave 19 Dec 2026): a yard at the circle's edge, the road to it, then the yard; work only by paid workers on shift.
 	var t2: Dictionary = again[0].towns[0]
-	check(t2.has("yard") and (t2["jobs"] as Array).size() == 3, "Pax set the yard and three jobs (road, yard, haul)")
+	check(str(t2["centre"]["layout"]) == "square" and (t2["jobs"] as Array).size() == 7, "flat ground: a square centre; four path orders, then the road, the yard and the haul")
+	check(t2.has("yard") and (t2["jobs"] as Array).map(func(j): return str(j["kind"])) == ["path", "path", "path", "path", "road", "yard", "haul"], "Pax set the centre paths, then the yard's three jobs")
 	var yard_d: float = Vector2(float(t2["yard"]["x"]) - 1000.0, float(t2["yard"]["z"]) - 1000.0).length()
 	check(yard_d > 100.0 and yard_d < 200.0, "the yard is near the circle's edge (%d m)" % int(yard_d))
 	var fake: FakeItems = FakeItems.new()
@@ -185,9 +189,19 @@ func _init() -> void:
 	check(again[0].plan(worker).has("goal") or again[0].plan(worker).get("work", false), "a paid worker on shift goes to the work")
 	var w_ids: Array = ["town_1_npc3", "town_1_npc4", "town_1_npc5"]
 	_walk(again[0], again[1], w_ids)
+	var first: Array = w_ids.map(func(id): return str(again[0].order_of(again[0].staff[id]).get("kind", "")))
+	check(first == ["path", "path", "path"], "the centre paths come first (%s)" % str(first))
+
+	for job in t2["jobs"]:
+		if str(job["kind"]) == "path":   # the paths are built (the road's own stepping is tested below)
+			job["state"] = "done"
+			job["done"] = true
+			job["workers"] = []
+
+	_walk(again[0], again[1], w_ids)
 	var held: Array = w_ids.map(func(id): return str(again[0].order_of(again[0].staff[id]).get("kind", "")))
 	check(held.count("road") == 2 and held.count("yard") == 1, "one worker on the road, one on the yard, the third helps the road (%s)" % str(held))
-	check(str(t2["jobs"][2]["state"]) == "open" and (t2["jobs"][2]["workers"] as Array).is_empty(), "the haul waits for the road and the yard")
+	check(str(t2["jobs"][6]["state"]) == "open" and (t2["jobs"][6]["workers"] as Array).is_empty(), "the haul waits for the road and the yard")
 	var road_holder: String = w_ids[held.find("road")]
 
 	for k in 60:
@@ -195,11 +209,11 @@ func _init() -> void:
 		again[0].tick(1.0)
 		_walk(again[0], again[1], w_ids)
 
-	var front: int = int(t2["jobs"][0]["i"])
-	check(front > 0 and str(t2["jobs"][0]["state"]) == "working", "the road moves while its workers are at the front (%d)" % front)
+	var front: int = int(t2["jobs"][4]["i"])
+	check(front > 0 and str(t2["jobs"][4]["state"]) == "working", "the road moves while its workers are at the front (%d)" % front)
 	clock = floor(clock / DAY) * DAY + 19.0 * 3600.0   # 7 PM: the shift is over
 	again[0].tick(1.0)
-	check(str(t2["jobs"][0]["state"]) == "stopped" and (t2["jobs"][0]["workers"] as Array).is_empty() and int(t2["jobs"][0]["i"]) == front, "the road order stops at the shift end and keeps its front")
+	check(str(t2["jobs"][4]["state"]) == "stopped" and (t2["jobs"][4]["workers"] as Array).is_empty() and int(t2["jobs"][4]["i"]) == front, "the road order stops at the shift end and keeps its front")
 	clock = floor(clock / DAY) * DAY + DAY * 3.0 + 7.0 * 3600.0   # day 112 (110 and 111 are days off), 7 AM
 	again[0].tick(1.0)
 	_walk(again[0], again[1], [road_holder])
@@ -211,10 +225,10 @@ func _init() -> void:
 		again[0].tick(1.0)
 		_walk(again[0], again[1], w_ids)
 
-	check(fake.stations >= int(t2["jobs"][0]["n"]), "the road was built station by station (%d of %d)" % [fake.stations, int(t2["jobs"][0]["n"])])
-	check(bool(t2["jobs"][0].get("done", false)) and bool(t2["jobs"][1].get("done", false)), "road and yard done")
-	check(fake.levels == (t2["jobs"][1]["patches"] as Array).size(), "every yard patch levelled once (%d)" % fake.levels)
-	check(bool(t2["jobs"][2].get("done", false)), "the logs were hauled")
+	check(fake.stations >= int(t2["jobs"][4]["n"]), "the road was built station by station (%d of %d)" % [fake.stations, int(t2["jobs"][4]["n"])])
+	check(bool(t2["jobs"][4].get("done", false)) and bool(t2["jobs"][5].get("done", false)), "road and yard done")
+	check(fake.levels == (t2["jobs"][5]["patches"] as Array).size(), "every yard patch levelled once (%d)" % fake.levels)
+	check(bool(t2["jobs"][6].get("done", false)), "the logs were hauled")
 	check(fake.piles.size() == 1 and int(fake.piles.get(900, 0)) == 10 and int(t2.get("logs_piled", 0)) == 10, "ten logs on one pile (%s)" % str(fake.piles))
 
 	# The manager's sale: from 10 AM the next day, the yard's logs go to a trader and the copper to the town funds.
@@ -238,7 +252,34 @@ func _init() -> void:
 	check(early.contains("Tom") and hall_said.contains("Pax plans the work") and not t3.has("jobs"), "a hall before Pax waits for him: %s" % hall_said)
 	clock += 3600.0
 	again[0].tick(1.0)
-	check(t3.has("jobs") and (t3["jobs"] as Array).size() == 3, "Pax plans as soon as Tom hires him")
+	check(t3.has("centre") and t3.has("yard") and (t3["jobs"] as Array).size() == 7, "Pax plans as soon as Tom hires him")
+
+	# Pax's map scan (plan stage 2): the sea 400 m west, a river 2 m deep 300 m south, the ground rising east to the mountains.
+	var scan_town = TownScript.new()
+	scan_town.game_seconds = func(): return clock
+	scan_town.ground_height = func(x, _z): return 10.0 + maxf(0.0, x - 20000.0) * 0.2
+	var wet: FakeItems = FakeItems.new()
+	wet.water_kind_at = func(x, z):
+		if x < 19600.0:
+			return {"kind": "sea_shallow", "depth": 3.0}
+
+		if z > 5300.0 and z < 5340.0:
+			return {"kind": "river", "depth": 2.0}
+
+		if z < 4700.0 and z > 4680.0:
+			return {"kind": "brook", "depth": 0.4}   # too shallow to fish: not the fresh water
+
+		return {"kind": "", "depth": 0.0}
+	scan_town.items = wet
+	scan_town.setup("")
+	scan_town.plant("admin", Vector3(20000.0, 10.0, 5000.0))
+	var places: Dictionary = scan_town.scan_places(scan_town.towns[0])
+	check(places.has("sea") and absf(float(places["sea"][2]) - 410.0) <= 15.0, "the sea 400 m west (%s)" % str(places.get("sea")))
+	check(places.has("fresh") and absf(float(places["fresh"][2]) - 310.0) <= 15.0, "the river 300 m south, not the brook (%s)" % str(places.get("fresh")))
+	check(places.has("mountain") and absf(float(places["mountain"][2]) - 300.0) <= 20.0, "the mountain foot 300 m east (%s)" % str(places.get("mountain")))
+	scan_town.plan_centre(scan_town.towns[0])
+	var hall_site: Array = scan_town.towns[0]["centre"]["hall_site"]
+	check(float(hall_site[0]) > 20000.0 + 20.0, "the hall site is on the mountain side (%s)" % str(hall_site))
 
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
