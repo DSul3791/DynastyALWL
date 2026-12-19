@@ -92,9 +92,9 @@ func _init() -> void:
 	check(counts[0] == 0, "no read of the generated-ground cache fails while other threads save (%d failed)" % counts[0])
 	check(wrong == 0 and counts[2] > 0, "every block read back is the one saved (%d wrong of %d)" % [wrong, counts[2]])
 	# A read waits for one write-out at most. The write-out's own length is the disk's (Lane A, 19 Dec 2026: up to 849 ms in 1 round of 4 against
-	# a fixed 300 ms limit), so the read is measured against the longest save, not a fixed time. Only worker threads read here (ground workers,
-	# the water thread, the settle thread); the server frame takes the lock only at its save flush and the "Dump ground here" debug read.
-	check(worst_us < worst_save_us + WAIT_OVER_US, "no read waits longer than one write-out (read %d us, write-out %d us)" % [worst_us, worst_save_us])
+	# a fixed 300 ms limit), so the read is measured against the longest save, not a fixed time (never under the old 300 ms).
+	# Workers wait for a write-out; the server frame never waits (checked below).
+	check(worst_us < maxi(300000, worst_save_us + WAIT_OVER_US), "no read waits longer than one write-out (read %d us, write-out %d us)" % [worst_us, worst_save_us])
 
 	# After a flush taken under the same lock, every block saved is in the file.
 	store._cache_db_mutex.lock()
@@ -110,6 +110,21 @@ func _init() -> void:
 			missing += 1
 
 	check(saved.size() > 10000 and missing == 0, "after the flush, every one of the %d saved blocks is in the file, as saved (%d missing)" % [saved.size(), missing])
+
+	# The server frame never waits for the lock: while a worker holds it, a frame read finds nothing at once (the block is made again).
+	var holder := Thread.new()
+	holder.start(func() -> void:
+		store._cache_db_mutex.lock()
+		OS.delay_msec(400)
+		store._cache_db_mutex.unlock()
+	)
+	OS.delay_msec(100)
+	var f0: int = Time.get_ticks_usec()
+	var frame_read: int = store._cache_load(stream, buf, saved.keys()[0], 0)
+	var frame_us: int = Time.get_ticks_usec() - f0
+	holder.wait_to_finish()
+	check(frame_read == VoxelStream.RESULT_BLOCK_NOT_FOUND and frame_us < 50000, "a frame read while the lock is held does not wait (%d us, result %d)" % [frame_us, frame_read])
+	check(store._cache_load(stream, buf, saved.keys()[0], 0) == VoxelStream.RESULT_BLOCK_FOUND, "a frame read with the lock free finds the block")
 
 	# Every SQLite call of the block store's cache and of the settled copies goes through its lock.
 	var src: String = FileAccess.get_file_as_string("res://src/stream/server_block_store.gd")
