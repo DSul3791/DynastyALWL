@@ -2529,7 +2529,8 @@ func _send_plan(pieces: Array) -> void:
 	_plan_sent = pieces
 	client.items.net.notice_received.connect(func(text: String) -> void:
 		_plan_notices[text] = int(_plan_notices.get(text, 0)) + 1
-		_plan_refusals.append(text))
+		if not text.begins_with("Blueprint down"):   # the server's word for a placed site is no refusal
+			_plan_refusals.append(text))
 
 	for piece in pieces:
 		if piece.has("yaw_f"):   # a pipe run or a tap, as held_item._plan_step sends it (Net.ACT_PLAN_PIPE)
