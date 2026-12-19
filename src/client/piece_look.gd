@@ -2368,15 +2368,16 @@ static func flower_pot() -> Node3D:
 	return root
 
 
-# Window shutters (QA #173): two board leaves hung on the wall over a window (a window wall's opening is 1 m wide, 0.9 to 1.7 m up).
+# Window shutters (QA #173): two board leaves hung on the wall over a window (a Window 2x4's opening is 1 m wide, 1.125 to 2.125 m up, look_table.gd
+# WINDOW_HOLE).
 # Shut, they cover the opening; open, they lie flat against the wall either side of it. The origin is on the floor at the wall, as for the
 # other wall-hung pieces (antler_mount).
 static func window_shutters(open: bool = false) -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
 	var leaf_w: float = 0.56
-	var low: float = 0.86
-	var high: float = 1.74
+	var low: float = 1.085
+	var high: float = 2.165
 	var mid_y: float = (low + high) * 0.5
 
 	for side in [-1.0, 1.0]:
@@ -3108,11 +3109,11 @@ static func short_wall(tier: String, height: float) -> Node3D:
 const STOREY_M := 4.0       # one storey: the height of a wall, doorway, window, pillar and stair (was 2.4)
 const OLD_WALL_M := 2.4     # the height the wall looks above are built to
 
-static func tall(root: Node3D, tier: String, width: float) -> Node3D:
-	var rise: float = STOREY_M - OLD_WALL_M
+static func tall(root: Node3D, tier: String, width: float, base: float = OLD_WALL_M) -> Node3D:
+	var rise: float = STOREY_M - base
 	var thick: float = 0.3 if tier in ["fortified", "log"] else 0.25
-	_box(root, Vector3(width, rise, thick - 0.06), Vector3(0.0, OLD_WALL_M + rise * 0.5, 0.0), _band_material(tier))
-	_solid(root, Vector3(width, rise, thick), Vector3(0.0, OLD_WALL_M + rise * 0.5, 0.0))
+	_box(root, Vector3(width, rise, thick - 0.06), Vector3(0.0, base + rise * 0.5, 0.0), _band_material(tier))
+	_solid(root, Vector3(width, rise, thick), Vector3(0.0, base + rise * 0.5, 0.0))
 	return root
 
 
@@ -3136,7 +3137,8 @@ static func _band_material(tier: String) -> StandardMaterial3D:
 
 # `model` (any look built to `from_h` m tall) drawn `to_h` m tall: its meshes squeezed or stretched under one node, its box solids resized the same way
 # (a Window 2x2 or a Pillar 4 m, 2 m or 1 m from the old 2.4 m window or the 2.6 m pillar). A look only; the model files draw the real cut.
-# shortcut: a stretched window's opening moves with the squeeze (the plan keeps it at 0.9 m); the model files keep it, revisit if Dave complains.
+# A Window 2x2's opening moves with the squeeze (0.75 to 1.42 m), as its model file does. A Window 2x4's opening moves up with the stretch to 3.0 m
+# (1.125 to 2.125 m, look_table.gd WINDOW_LOOK_M, Dave 18 Dec 2026: eye level).
 static func stretched(model: Node3D, from_h: float, to_h: float) -> Node3D:
 	var s: float = to_h / from_h
 	var root: Node3D = Node3D.new()

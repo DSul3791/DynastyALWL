@@ -178,9 +178,9 @@ func _server_checks(_cfg: Dictionary) -> void:
 	check(_find(items, "window_section", at) == 0, "then the frame comes down")
 
 
-# The glass fills its frame's hole (Lane A picture, PR #2662: the 2x4 glass was drawn 0.6 m too high). The code-built Window 2x4 is the 2.4 m
-# window_wall look (hole 0.9 to 1.7 m, piece_look.gd window_wall) under a band; drawn from its model file, that look is scaled 5/3 tall
-# (model_files.json scale_xyz), so the hole moves up with it. The Window 2x2 is the 2.4 m look stretched to 2.0 m.
+# The glass fills its frame's hole at eye level (Dave 18 Dec 2026: "the window is too high. it should be at human viewable level"). Every Window 2x4
+# is its 2.4 m look (hole 0.9 to 1.7 m) stretched to 3.0 m under a band, with or without its model file (look_table.gd WINDOW_LOOK_M): the hole
+# 1.125 to 2.125 m. The Window 2x2 is the 2.4 m look squeezed to 2.0 m.
 func _glass_span(look: String) -> Vector2:
 	var drawn: Node3D = LookTable.build(look)   # not "root": SceneTree has one
 	var span: Vector2 = Vector2(INF, -INF)
@@ -198,13 +198,18 @@ func _glass_span(look: String) -> Vector2:
 
 
 func _height_checks() -> void:
-	var hole: Vector2 = Vector2(0.9, 1.7)   # piece_look.gd window_wall: _wall_with_gap(0.9, 1.7, ...)
-	var row: Dictionary = (ModelFiles.data().get("placed", {}) as Dictionary).get("window_section", {})
-	var drawn_from_model: bool = not row.is_empty() and ModelFiles.scene(str(row.get("file", ""))) != null
-	var scale: float = float((row.get("scale_xyz", [1.0, 1.0, 1.0]) as Array)[1]) if drawn_from_model else 1.0
-	var want: Vector2 = hole * scale
+	var hole: Vector2 = Vector2(0.9, 1.7)   # piece_look.gd window_wall: _wall_with_gap(0.9, 1.7, ...), in the 2.4 m look
+	var want: Vector2 = hole * (LookTable.WINDOW_LOOK_M / 2.4)
+	check(want.x > 1.0 and want.y > 1.9 and want.y < 2.4, "the Window 2x4 hole is at eye level, %.2f to %.2f m" % [want.x, want.y])
 	var got: Vector2 = _glass_span("metal_window_2x4")
-	check(absf(got.x - want.x) < 0.05 and absf(got.y - want.y) < 0.05, "Metal window 2x4: the glass fills the Window 2x4 hole, %.2f to %.2f m (%s; drawn %.2f to %.2f)" % [want.x, want.y, "model file" if drawn_from_model else "code look", got.x, got.y])
+	check(absf(got.x - want.x) < 0.05 and absf(got.y - want.y) < 0.05, "Metal window 2x4: the glass fills the Window 2x4 hole, %.2f to %.2f m (drawn %.2f to %.2f)" % [want.x, want.y, got.x, got.y])
+	var model_rows: Dictionary = ModelFiles.data().get("placed", {})
+
+	for frame in FRAMES["2x4"]:
+		var row: Dictionary = model_rows.get(frame, {})
+		var file_h: float = 4.0 / 1.6529 if frame == "log_window" else (2.5 if frame == "thatch_window" else 2.4)   # each window file's own height
+		check(row.is_empty() or (absf(float(row["scale_xyz"][1]) * file_h - LookTable.WINDOW_LOOK_M) < 0.01 and is_equal_approx(float(row["above"]["at"][1]), LookTable.WINDOW_LOOK_M) and str(row["above"]["file"]).ends_with("_wall_2x1.glb")), "%s: its model file %.1f m tall under the tier's Wall 2x1 file" % [frame, LookTable.WINDOW_LOOK_M])
+
 	var want_2x2: Vector2 = hole * (2.0 / 2.4)
 	var got_2x2: Vector2 = _glass_span("metal_window_2x2")
 	check(absf(got_2x2.x - want_2x2.x) < 0.05 and absf(got_2x2.y - want_2x2.y) < 0.05, "Metal window 2x2: the glass fills the Window 2x2 hole, %.2f to %.2f m (drawn %.2f to %.2f)" % [want_2x2.x, want_2x2.y, got_2x2.x, got_2x2.y])

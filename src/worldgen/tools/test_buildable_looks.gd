@@ -178,7 +178,8 @@ func _b1a_run() -> void:
 		var node: Node3D = _build(look)
 		var box: AABB = _b1a_mesh_box(node)
 		check(box.position.x >= -1.04 and box.end.x <= 1.04 and box.position.y >= -0.01 and box.end.y <= 4.16 and box.end.y >= 3.9 and box.position.z >= -0.2 and box.end.z <= 0.2, "%s: in the 2 m by 4 m wall piece (%s)" % [look, box])
-		check(not _solid_at(node, Vector3(0.0, 1.3, 0.0)) and _solid_at(node, Vector3(0.0, 0.5, 0.0)) and _solid_at(node, Vector3(0.0, 2.1, 0.0)) and _solid_at(node, Vector3(0.75, 1.3, 0.0)), "%s: open at 1.3 m, solid under, over and beside the gap" % look)
+		check(not _solid_at(node, Vector3(0.0, 1.3, 0.0)) and _solid_at(node, Vector3(0.0, 0.5, 0.0)) and _solid_at(node, Vector3(0.0, 2.4, 0.0)) and _solid_at(node, Vector3(0.75, 1.3, 0.0)), "%s: open at 1.3 m, solid under, over and beside the gap" % look)
+		check(not _solid_at(node, Vector3(0.0, 2.0, 0.0)) and _solid_at(node, Vector3(0.0, 3.5, 0.0)), "%s: open at 2.0 m (eye level, Dave 18 Dec 2026), solid in the band" % look)
 
 	for item in ["bronze_hammer", "iron_hammer", "steel_hammer"]:
 		# Their procedural shape (base_entry), drawn where the approved Meshy model is not imported (data/look/model_files.json "held"; Lane A has the

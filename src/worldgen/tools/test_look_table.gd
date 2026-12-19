@@ -83,7 +83,7 @@ func _cap(look: String) -> int:
 		return DOOR_DOUBLE if "double" in look else DOOR_SINGLE
 
 	var base: int = int(BIG.get(look, B1A.get(look, B1B_B6.get(look, FORTIFIED.get(look, DOOR_FRAMES.get(look, WALL_FILLERS.get(look, STAIRS_4M.get(look, WINDOWS_2X2.get(look, NEAR_TRIANGLES)))))))))
-	return base + (TALL_BAND_TRIANGLES if (LookTable.LOOKS[look] as Dictionary).has("tall") else 0)
+	return base + (TALL_BAND_TRIANGLES if (LookTable.LOOKS[look] as Dictionary).has("tall") or (LookTable.LOOKS[look] as Dictionary).has("low_tall") else 0)
 
 
 func _init() -> void:
