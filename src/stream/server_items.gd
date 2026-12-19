@@ -30394,6 +30394,7 @@ const FOUNDATION_FEATHER_M := 8.0        # Dave: feathering out 8 m
 const FOUNDATION_EDITS_A_STEP := 8       # ground edits each slow tick (32 a second)
 const FOUNDATION_MAX_EDITS := 1500       # a job stops after this many edits (the garden's cap)
 const FOUNDATION_GIVE_UP_MS := 30000     # a job whose ground will not load or take the edits for this long stops
+const FOUNDATION_JOBS_A_TICK := 2      # at most this many foundations level at once; the rest wait their turn (each sends its edits to every client)
 const FOUNDATION_CLEAR_M := 1.0          # blend spots whose sphere comes this near another building's footprint or a trunk are left
 var _foundation_levels: Dictionary = {}  # item id -> {"centre": Vector3, "spots", "targets", "radii", "edits", "worked", "give_up_ms"}
 # shortcut: a levelling job is not saved; a server stop mid-job leaves the edits made so far. Revisit if players see half-levelled ground after restarts.
@@ -30414,7 +30415,7 @@ func _beside_ground(at: Vector3) -> float:
 
 		if d > 0.5 and d < best_d:
 			best_d = d
-			best = _ground_top(it["pos"].x, it["pos"].z)
+			best = float(_foundation_levels[id]["centre"].y) if _foundation_levels.has(id) else _ground_top(it["pos"].x, it["pos"].z)   # still levelling: the level it is going to
 
 	return best if is_nan(best) else minf(best, at.y)   # never filled above the foundation's own height
 
@@ -30424,6 +30425,11 @@ func _level_under_foundation(id: int, def: Dictionary, level_y: float) -> void:
 		return
 
 	var pos: Vector3 = _items[id]["pos"]
+	var generated: float = float(ground_height.call(pos.x, pos.z)) if ground_height.is_valid() else NAN
+
+	if is_nan(generated) or _cave_ground(pos, generated) != generated:
+		return   # in a cave: the edits would read and dig the hill over it, not the cave floor
+
 	var yaw: float = deg_to_rad(float(_items[id]["struct"].get("yaw", 0.0)))
 	var half: Vector2 = Vector2(float(def.get("footprint_x", 4.0)), float(def.get("footprint_z", 4.0))) * 0.5
 	var reach: float = half.length() + FOUNDATION_FEATHER_M + LEVEL_SPHERE_M + 1.0
@@ -30472,7 +30478,7 @@ func _level_under_foundation(id: int, def: Dictionary, level_y: float) -> void:
 			radii.append(sphere)
 
 	if not spots.is_empty():
-		_foundation_levels[id] = {"centre": Vector3(pos.x, level_y, pos.z), "spots": spots, "targets": targets, "radii": radii, "edits": edits, "worked": 0, "give_up_ms": Time.get_ticks_msec() + FOUNDATION_GIVE_UP_MS}
+		_foundation_levels[id] = {"centre": Vector3(pos.x, level_y, pos.z), "spots": spots, "targets": targets, "radii": radii, "edits": edits, "worked": 0, "give_up_ms": 0}
 
 
 # Whether `flat` lies within `gap` of any of the boxes (_box) across the ground.
@@ -30480,6 +30486,9 @@ func _near_footprint(boxes: Array, flat: Vector2, gap: float) -> bool:
 	for box in boxes:
 		var apart: Vector2 = flat - (box[0] as Vector2)
 		var half: Vector2 = box[1]
+
+		if apart.length_squared() > pow(half.length() + gap, 2.0):
+			continue
 
 		if Vector2(maxf(absf(apart.dot(PlacementRules._side(box, 0))) - half.x, 0.0), maxf(absf(apart.dot(PlacementRules._side(box, 1))) - half.y, 0.0)).length() < gap:
 			return true
@@ -30500,8 +30509,11 @@ func _near_trunk(trunks: Array, flat: Vector2, gap: float) -> bool:
 func _foundation_levels_tick() -> void:
 	var now: int = Time.get_ticks_msec()
 
-	for id in _foundation_levels.keys():
+	for id in _foundation_levels.keys().slice(0, FOUNDATION_JOBS_A_TICK):
 		var job: Dictionary = _foundation_levels[id]
+
+		if int(job["give_up_ms"]) == 0:
+			job["give_up_ms"] = now + FOUNDATION_GIVE_UP_MS   # the wait starts at its turn, not while it queued
 
 		if not _items.has(id):
 			_foundation_levels.erase(id)
