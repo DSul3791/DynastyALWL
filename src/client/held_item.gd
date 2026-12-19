@@ -710,6 +710,12 @@ func _plan_step() -> void:
 
 	_plan_next_msec = now + PLAN_STEP_MSEC
 	var piece: Dictionary = _plan_queue.pop_front()
+
+	if piece.has("yaw_f"):   # a pipe run or a tap (Dave 19 Dec 2026): its length, slope and exact turn packed as Net.ACT_PLAN_PIPE reads them
+		var code: int = int(round(float(piece["len"]) * 1000.0)) + 100000 * int(round((float(piece["pitch"]) + 90.0) * 100.0))
+		_net.inventory_action.rpc_id(1, Net.ACT_PLAN_PIPE, int(piece["bp"]), code, int(round(float(piece["yaw_f"]) * 100.0)) % 36000, piece["pos"])
+		return
+
 	_net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), int(piece.get("lift", 0)) + PlacementRules.PLAN_PLACE_FLAG, int(piece["yaw"]), piece["pos"])   # the far pieces of a building are in reach (R-BUILD-SAVED-PLANS)
 
 

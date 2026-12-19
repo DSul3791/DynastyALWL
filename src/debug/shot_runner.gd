@@ -142,7 +142,9 @@ var _plan_notices: Dictionary = {}  # server notice text -> how many times it ca
 var _plan_reported: bool = false
 var plan_clear: bool = false        # --shot-plan-clear: move the plan (and the camera with it) to the nearest spot with no tree or structure in its footprint and flat ground
 var plan_rel: bool = false          # --shot-plan-rel=DX,DZ: plan_at is metres from the first shot's spot
-var _plan_state: int = 0            # 0 not started, 1 hammer given, 2 pieces sent
+var _plan_state: int = 0            # 0 not started, 1 hammer given, 2 moved by --shot-plan-clear and waiting, 3 pieces sent
+var _plan_pending: Array = []       # the pieces to send once the server knows the moved body (state 2)
+const PLAN_MOVE_WAIT_MS := 8000     # after a --shot-plan-clear move: the server must have the new position before the pieces go, or they are "Too far to place that"
 var _plan_msec: int = 0
 var drop_it: bool = false      # --shot-drop: then drop all of it onto the ground 2.2 m ahead (a real drop)
 var _dropped: bool = false
@@ -926,7 +928,7 @@ func _process(delta: float) -> void:
 	if _animals_t != 0 and now - _animals_t < 6000:
 		return
 
-	if plan_name != "" and _plan_state < 2:
+	if plan_name != "" and _plan_state < 3:
 		_place_plan(now)
 		return
 
@@ -2458,6 +2460,12 @@ func _place_plan(now: int) -> void:
 		_plan_msec = now
 		return
 
+	if _plan_state == 2:
+		if now - _plan_msec >= PLAN_MOVE_WAIT_MS:
+			_send_plan(_plan_pending)
+
+		return
+
 	if plan_rel and not shots.is_empty():
 		plan_at += Vector2(float((shots[0]["pos"] as Vector3).x), float((shots[0]["pos"] as Vector3).z))
 		plan_rel = false
@@ -2477,7 +2485,7 @@ func _place_plan(now: int) -> void:
 		if str(p.get("name", "")) == plan_name:
 			plan = p
 
-	_plan_state = 2
+	_plan_state = 3
 	_plan_msec = now
 
 	if plan.is_empty():
@@ -2485,10 +2493,10 @@ func _place_plan(now: int) -> void:
 		return
 
 	var PlansScript = load("res://src/client/building_plans.gd")
-	var Rules = load("res://src/shared/placement_rules.gd")
+	var moved: Vector2 = Vector2.ZERO
 
 	if plan_clear:
-		var moved: Vector2 = _clear_plan_spot(PlansScript.placements(plan, Vector3(plan_at.x, ground, plan_at.y), plan_yaw))
+		moved = _clear_plan_spot(PlansScript.placements(plan, Vector3(plan_at.x, ground, plan_at.y), plan_yaw))
 
 		if moved != Vector2.ZERO:   # the plan and the camera move together, so every view keeps its framing
 			plan_at += moved
@@ -2499,14 +2507,33 @@ func _place_plan(now: int) -> void:
 				shot["pos"] = (shot["pos"] as Vector3) + Vector3(moved.x, 0.0, moved.y)
 
 	var pieces: Array = PlansScript.placements(plan, Vector3(plan_at.x, ground, plan_at.y), plan_yaw)
+	print("shot runner: plan %s: anchor at %s, turned %.0f" % [plan_name, str(Vector3(plan_at.x, ground, plan_at.y)), plan_yaw])
 
+	if moved != Vector2.ZERO:   # the body moved with the plan: wait for the server to have it there
+		_plan_pending = pieces
+		_plan_state = 2
+		return
+
+	_send_plan(pieces)
+
+
+# The plan's pieces sent as held_item._plan_step sends them, all at once (state 3).
+func _send_plan(pieces: Array) -> void:
+	var Rules = load("res://src/shared/placement_rules.gd")
+	_plan_state = 3
+	_plan_msec = Time.get_ticks_msec()
 	_plan_sent = pieces
 	client.items.net.notice_received.connect(func(text: String) -> void: _plan_notices[text] = int(_plan_notices.get(text, 0)) + 1)
 
 	for piece in pieces:
+		if piece.has("yaw_f"):   # a pipe run or a tap, as held_item._plan_step sends it (Net.ACT_PLAN_PIPE)
+			var code: int = int(round(float(piece["len"]) * 1000.0)) + 100000 * int(round((float(piece["pitch"]) + 90.0) * 100.0))
+			client.items.net.inventory_action.rpc_id(1, Net.ACT_PLAN_PIPE, int(piece["bp"]), code, int(round(float(piece["yaw_f"]) * 100.0)) % 36000, piece["pos"])
+			continue
+
 		client.items.net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), int(piece.get("lift", 0)) + Rules.PLAN_PLACE_FLAG, int(piece["yaw"]), piece["pos"])
 
-	print("shot runner: plan %s: %d pieces sent, anchor at %s, turned %.0f" % [plan_name, pieces.size(), str(Vector3(plan_at.x, ground, plan_at.y)), plan_yaw])
+	print("shot runner: plan %s: %d pieces sent" % [plan_name, pieces.size()])
 
 
 # --shot-plan-clear: the plan's footprint (its pieces' spread, 1.5 m more each side) is tried where it was asked, then on rings 6 m apart out to
@@ -2578,11 +2605,18 @@ func _report_plan() -> void:
 
 	var missing: Array = []
 
-	for index in _plan_sent.size():
+	for index in _plan_sent.size():   # one site to one piece: a door and its doorway, a window and its glass, stand at one spot (Lane A 19 Dec 2026: 167 counted for 164 placed)
 		var at: Vector3 = _plan_sent[index]["pos"]
+		var nearest: int = -1
 
-		if not sites.any(func(p): return (p as Vector3).distance_to(at) < 0.7):
+		for n in sites.size():
+			if (sites[n] as Vector3).distance_to(at) < 0.7 and (nearest < 0 or (sites[n] as Vector3).distance_to(at) < (sites[nearest] as Vector3).distance_to(at)):
+				nearest = n
+
+		if nearest < 0:
 			missing.append(index)
+		else:
+			sites.remove_at(nearest)
 
 	print("shot runner: plan placed %d of %d pieces as sites" % [_plan_sent.size() - missing.size(), _plan_sent.size()])
 

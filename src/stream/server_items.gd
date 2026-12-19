@@ -307,6 +307,7 @@ var _melee_cfg: Dictionary = {}       # data/items/melee.json: the blow of an it
 var _cooking: Dictionary = {}
 var _structures: Dictionary = {}    # structures.json: kind -> definition
 var _struct_gap_m: float = 2.5
+var _placing_plan: bool = false   # _place is putting down a saved plan's piece: its site is marked "plan"
 var _blueprints: Dictionary = {}    # blueprints.json: number -> row (with its "id"), placed from the hammer instead of a kit item
 var _blueprint_of_kit: Dictionary = {}   # kit item id -> blueprint number (a piece takes down into its materials, not a kit)
 var _retired_blueprint_of_kit: Dictionary = {}   # kit item id -> a retired clear_at_load blueprint row: such a piece in a saved world is cleared at load (PLUMBING_DESIGN s10)
@@ -1881,6 +1882,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		_deconstruct(peer, inv, a)
 	elif kind == Net.ACT_CLEAR_SITES:
 		_clear_sites(peer, inv, a)
+	elif kind == Net.ACT_PLAN_PIPE:
+		_plan_pipe(peer, inv, a, b, count, at)
 	elif kind == Net.ACT_FUEL:
 		var fuel_tier: int = _lit_tier_at(a)
 		_fuel(peer, inv, a)
@@ -1984,7 +1987,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 
 		_repair_struct(peer, inv, a, b - 1)   # b: the held pack slot + 1 (protocol 117)
 	elif kind == Net.ACT_PLACE_BLUEPRINT:
-		_place(peer, inv, -1, at, count, b, _blueprints.get(a, {}))
+		if not bool(_blueprints.get(a, {}).get("plan_only", false)):   # a pipe run or tap goes down only as ACT_PLAN_PIPE
+			_place(peer, inv, -1, at, count, b, _blueprints.get(a, {}))
 	elif kind == Net.ACT_THROW:
 		_throw(peer, inv, a, at)
 	elif kind == Net.ACT_HIT_SHRUB:
@@ -8328,7 +8332,7 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 			_say(peer, "The game does not know where you are yet. Try again in a moment.")
 			return
 
-		if not _can_blueprint(peer, inv, blueprint):
+		if not _can_blueprint(peer, inv, blueprint, from_plan):
 			return   # _can_blueprint says why
 
 		kit_id = _kit_of_blueprint(blueprint)
@@ -8512,7 +8516,9 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 			if is_nan(spot.y):
 				return
 
+		_placing_plan = from_plan
 		_place_structure(peer, inv, slot, spot, yaw_deg, placed_def, blueprint if (not blueprint.is_empty() and not free_build) else {})   # every hammer placement is a blueprint site: nothing is taken, the hammer fills it (Dave 18 Nov 2026)
+		_placing_plan = false
 		return
 
 	for id in _items:   # a pot with no fire under it takes a new fire laid beside it
@@ -11117,6 +11123,8 @@ func _load_world_items() -> void:
 
 				if typeof(saved_site) == TYPE_DICTIONARY:
 					entry["struct"]["site"] = {"bp": int((saved_site as Dictionary).get("bp", 0)), "have": (saved_site as Dictionary).get("have", {})}
+					if bool((saved_site as Dictionary).get("plan", false)):
+						entry["struct"]["site"]["plan"] = true
 
 					if typeof((saved_site as Dictionary).get("kinds", null)) == TYPE_DICTIONARY:
 						entry["struct"]["site"]["kinds"] = saved_site["kinds"]   # which items went in (_note_kinds); a 9257 site has none
@@ -17335,7 +17343,9 @@ func _load_blueprints() -> void:
 
 		row["id"] = id
 		_blueprints[int(row["number"])] = row
-		_blueprint_of_kit[_kit_of_blueprint(row)] = int(row["number"])
+
+		if not bool(row.get("plan_only", false)):   # a pipe run or tap a plan sets down (ACT_PLAN_PIPE): its structure has no kit item to look up by
+			_blueprint_of_kit[_kit_of_blueprint(row)] = int(row["number"])
 
 
 # The item a blueprint places as: its structure's kit, or for the campfire blueprint (blueprints.json "lays") the hand-made Campfire, whose ghost
@@ -17380,7 +17390,7 @@ func place_item(peer: int, number: int, at: Vector3, lift_steps: int = 0, yaw_de
 	action(peer, Net.ACT_PLACE, inv.numbers.find(number), lift_steps, yaw_deg, at)
 
 
-func _can_blueprint(peer: int, inv, row: Dictionary) -> bool:
+func _can_blueprint(peer: int, inv, row: Dictionary, from_plan: bool = false) -> bool:   # from_plan: a saved plan's site; the station it needs close by is asked at the hammer hit instead (_site_station_missing)
 	if free_build:
 		return not _structures.get(str(row["structure"]), {}).is_empty()
 
@@ -17406,15 +17416,24 @@ func _can_blueprint(peer: int, inv, row: Dictionary) -> bool:
 		_say(peer, "You need %s on your hand bar to build that. Keep holding the hammer; the chisel only has to be on the bar." % _tools_for("chisel", int(row["chisel"])))   # Dave 16 Dec 2026: "in your hand bar" read as "in your hand"
 		return false
 
-	if str(row.get("station", "")) != "" and not station_near(peer, str(row["station"]), int(row.get("station_level", 1))):
-		_say(peer, "You need a %s close by." % str(row["station"]).replace("_", " "))
-		return false
-
-	if str(row.get("near", "")) != "" and not station_near(peer, str(row["near"]), int(row.get("near_level", 1))):
-		_say(peer, "You need a %s close by." % str(row["near"]).replace("_", " "))
-		return false
+	if not from_plan and _site_station_missing(peer, row):
+		return false   # _site_station_missing says why
 
 	return true
+
+
+# Whether blueprint `row` wants a station close by that is not (its "station" or "near" row): says which and returns true. A plan's site asks it at the
+# hammer hit that builds it (Dave 19 Dec 2026, the bungalow plan: an Oven wants a Clay hearth close by, which a whole building plan cannot have yet).
+func _site_station_missing(peer: int, row: Dictionary) -> bool:
+	if free_build:
+		return false
+
+	for key in [["station", "station_level"], ["near", "near_level"]]:
+		if str(row.get(key[0], "")) != "" and not station_near(peer, str(row[key[0]]), int(row.get(key[1], 1))):
+			_say(peer, "You need a %s close by." % str(row[key[0]]).replace("_", " "))
+			return true
+
+	return false
 
 
 # Better hammers draw building materials from farther (master s2.1: a better hammer gains only sourcing range and durability): building_wear.json
@@ -17649,6 +17668,10 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 
 	if not site_row.is_empty():
 		entry["struct"]["site"] = {"bp": int(site_row["number"]), "have": {}}
+
+		if _placing_plan:
+			entry["struct"]["site"]["plan"] = true   # its station check waits for the hammer hit (_site_station_missing)
+
 		_say(peer, "Blueprint down. Hit it with a hammer to add the materials.")
 
 	_items[_next_id] = entry
@@ -18022,6 +18045,9 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 		_say(peer, "Build the blueprint under it first.")   # R-BUILD-BLUEPRINT-ORDER: from the foundation up; nothing goes in, the hammer does not wear
 		return
 
+	if it["struct"].has("site") and bool(it["struct"]["site"].get("plan", false)) and _site_station_missing(peer, _blueprints.get(int(it["struct"]["site"].get("bp", 0)), {})):
+		return   # a plan's site that wants a station close by (an Oven, a Clay hearth): nothing goes in, the hammer does not wear
+
 	var hammer: int = _swing_tool(peer, inv, held_slot, "hammer")
 
 	if hammer < 0:
@@ -18292,7 +18318,7 @@ func _site_needs(site: Dictionary, it: Dictionary) -> Array:   # it: the site's 
 	var out: Array = []
 	var have: Dictionary = site.get("have", {})
 
-	for need in _bridges.cost_of(_blueprints.get(int(site.get("bp", 0)), {}), it):
+	for need in (_pipe_site_cost(it) if is_pipe_kind(str(it.get("struct", {}).get("kind", ""))) else _bridges.cost_of(_blueprints.get(int(site.get("bp", 0)), {}), it)):
 		out.append([str(need[0]), maxi(int(need[1]) - int(have.get(str(need[0]), 0)), 0), int(need[1])])
 
 	return out
@@ -18597,6 +18623,9 @@ func _finish_site(peer: int, id: int) -> void:
 	if not _structures.get(str(it["struct"]["kind"]), {}).has("bridge"):
 		it["struct"]["paid_cost"] = _paid_cost_of(it)   # and what it cost when it was paid, so a later change of the blueprint's cost is no refund exploit
 
+	if is_pipe_kind(str(it["struct"]["kind"])):
+		it["struct"]["paid"] = int(_pipe_site_cost(it)[0][1])   # taken up, a built run gives back the pipes it took (as a laid one)
+
 	it["struct"].erase("site")
 	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
 
@@ -18669,6 +18698,56 @@ func _take_down_site(peer: int, _inv, id: int, for_builder: bool = false) -> voi
 
 	_items.erase(id)
 	_dirty = true
+
+
+# A saved plan's pipe run or tap set down as a blueprint site (Dave 19 Dec 2026: "Pipes are blueprints also or they should be so you should be able
+# to put them in the plans"). The plan holds a laid run's pose (middle, yaw, pitch, length) or a tap's spot; it goes down as a blue site, taking
+# nothing, from up to PLAN_REACH_M, and the hammer fills it like any blueprint: a run with as many pipes as its length takes (_pipe_site_cost), a
+# tap with one tap. Built (_finish_site), it joins the water pieces as a laid one does. The hand still lays pipes as before (pipe_lay).
+func _plan_pipe(peer: int, inv, bp: int, code: int, yaw_cd: int, at: Vector3) -> void:
+	var row: Dictionary = _blueprints.get(bp, {})
+	var kind: String = str(row.get("structure", ""))
+	var def: Dictionary = _structures.get(kind, {})
+
+	if inv == null or not _peer_pos.has(peer) or not at.is_finite() or str(def.get("hand_laid", "")) == "" or not _can_blueprint(peer, inv, row):
+		return
+
+	if (_peer_pos[peer] as Vector3).distance_to(at) > PlacementRules.PLAN_REACH_M:
+		_say(peer, "Too far to place that.")
+		return
+
+	var length: float = float(code % 100000) * 0.001
+	var pitch: float = float(floori(float(code) / 100000.0)) * 0.01 - 90.0
+	var struct: Dictionary = {"kind": kind, "yaw": float(yaw_cd) * 0.01, "owner": str(_peer_key.get(peer, "")), "site": {"bp": bp, "have": {}}}
+
+	if is_pipe_kind(kind):
+		if length < PipeRules.MIN_RUN_M or length > PipeRules.MAX_RUN_M + 0.01:
+			_say(peer, "That pipe would be too short." if length < PipeRules.MIN_RUN_M else "A run is at most %d m." % int(PipeRules.MAX_RUN_M))
+			return
+
+		struct["pitch"] = clampf(pitch, -90.0, 90.0)
+		struct["len"] = length
+		struct["paid"] = 0
+
+	var id: int = _next_id
+	_next_id += 1
+	_items[id] = {"number": table.number_of(str(def.get("item", kind))), "count": 1, "pos": at, "left": 1.0e9, "struct": struct}
+
+	if int(def.get("slots", 0)) > 0:   # a tap's few slots, where water containers fill (as _pipe_fit)
+		struct["uid"] = _next_uid
+		_chests[_next_uid] = _new_store(kind)
+		_next_uid += 1
+
+	_grid_add(id, _items[id])
+	_dirty = true
+	_say(peer, "Blueprint down. Hit it with a hammer to add the materials.")
+
+
+# What a pipe run's site takes: as many of its pipe item as its length needs (PipeRules.pieces_for, as the hand lays it).
+func _pipe_site_cost(it: Dictionary) -> Array:
+	var item: String = str(_structures.get(str(it["struct"]["kind"]), {}).get("item", ""))
+	var piece_m: float = float(table.entry(item).get("pipe_m", 3.0))
+	return [[item, PipeRules.pieces_for(float(it["struct"].get("len", 0.0)), piece_m)]]
 
 
 # "Remove blueprints" (Dave 18 Dec 2026: "is there anyway to remove standing blueprints all at once", "I cant reach the second floor"): the site
@@ -19904,7 +19983,7 @@ func _surface_rows(def: Dictionary) -> Array:
 	for id in _items:
 		var it: Dictionary = _items[id]
 
-		if it.has("struct") and kinds.has(str(it["struct"]["kind"])) and not it["struct"].has("site"):
+		if it.has("struct") and kinds.has(str(it["struct"]["kind"])):   # a table blueprint too, as blueprints rest on blueprints (R-BUILD-BLUEPRINT-ORDER; Dave 19 Dec 2026, a bowl on the plan's sink table)
 			rows.append({"pos": it["pos"], "state": int(_structures[str(it["struct"]["kind"])]["state"]), "yaw": float(it["struct"]["yaw"])})
 
 	return rows

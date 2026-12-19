@@ -152,8 +152,8 @@ func rows(hammer_tier: int) -> Array:
 	var out: Array = []
 
 	for row in _book:
-		if str(row["tool"]) != tool or (tool == "hammer" and int(row.get("hammer", 1)) > hammer_tier):
-			continue
+		if str(row["tool"]) != tool or (tool == "hammer" and int(row.get("hammer", 1)) > hammer_tier) or bool(row.get("plan_only", false)):
+			continue   # plan_only: a pipe run or tap blueprint, set down only by a saved plan (the hand lays pipes)
 
 		var parts: PackedStringArray = []
 		var needs: Array = []
