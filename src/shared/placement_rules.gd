@@ -2735,6 +2735,32 @@ static func own_base_y(cfg: Dictionary, kit_id: String, spot: Vector3, yaw: floa
 	return NAN if is_inf(high) else high + float(structure_of_kit(cfg, kit_id).get("needs_base_lift_m", 0.0))
 
 
+# R-BUILD-FOUNDATION-LEVEL (Dave 19 Dec 2026): a foundation set on the ground stands at the dead middle between the highest and the lowest ground
+# under its footprint (sampled every FOUNDATION_LEVEL_GRID_M, edges included); the server then levels the ground there to it. NAN where no ground
+# is known. Server and ghost. `yaw` in radians, as steep.
+const FOUNDATION_LEVEL_GRID_M := 1.0
+
+static func foundation_ground_y(cfg: Dictionary, kit_id: String, spot: Vector3, yaw: float, height: Callable) -> float:
+	var def: Dictionary = structure_of_kit(cfg, kit_id)
+	var half: Vector2 = Vector2(float(def.get("footprint_x", 1.0)), float(def.get("footprint_z", 1.0))) * 0.5
+	var nx: int = maxi(1, ceili(2.0 * half.x / FOUNDATION_LEVEL_GRID_M))
+	var nz: int = maxi(1, ceili(2.0 * half.y / FOUNDATION_LEVEL_GRID_M))
+	var low: float = INF
+	var high: float = -INF
+
+	for i in nx + 1:
+		for j in nz + 1:
+			var local: Vector2 = Vector2(-half.x + 2.0 * half.x * float(i) / float(nx), -half.y + 2.0 * half.y * float(j) / float(nz))
+			var flat: Vector2 = local.rotated(-yaw)
+			var h: float = float(height.call(spot.x + flat.x, spot.z + flat.y))
+
+			if not is_nan(h):
+				low = minf(low, h)
+				high = maxf(high, h)
+
+	return NAN if is_inf(high) else 0.5 * (low + high)
+
+
 static func reason_text(state: String, opening: String = "") -> String:   # opening: given for a door's refusal ("nodoorway", "mismatch", "taken"): the doorway's shape, doorway_fit's "opening"
 	match state:
 		"nodoorway":

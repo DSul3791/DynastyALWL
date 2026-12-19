@@ -8575,6 +8575,16 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		return
 
 	var seat: float = ground if on_base or not ground_height.is_valid() else PlacementRules.seated_ground(_structures_cfg, kit_id, at, deg_to_rad(float(yaw_deg)), surface, ground)   # a station sits at the lowest ground under it: no corner in the air
+	var level_y: float = NAN   # R-BUILD-FOUNDATION-LEVEL: the ground under a foundation is levelled to this once it is down
+
+	if bool(_structure_of_kit(kit_id).get("foundation", false)) and ground_height.is_valid() and on_grid.size() <= 3:   # a stacked foundation stands on the one under it
+		if not on_base:
+			var middle: float = PlacementRules.foundation_ground_y(_structures_cfg, kit_id, at, deg_to_rad(float(yaw_deg)), surface)
+			seat = middle if not is_nan(middle) else seat
+			level_y = seat
+		else:
+			level_y = _beside_ground(at)
+
 	var spot: Vector3 = Vector3(at.x, at.y if on_base else seat + lift, at.z)
 
 	if panel and ground_height.is_valid() and PlacementRules.roof_panel_buried(_structures_cfg, kit_id, spot, yaw_deg, surface):
@@ -8622,8 +8632,13 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 				return
 
 		_placing_plan = from_plan
+		var new_id: int = _next_id
 		_place_structure(peer, inv, slot, spot, yaw_deg, placed_def, blueprint if (not blueprint.is_empty() and not free_build) else {})   # every hammer placement is a blueprint site: nothing is taken, the hammer fills it (Dave 18 Nov 2026)
 		_placing_plan = false
+
+		if not is_nan(level_y) and _items.has(new_id) and _items[new_id].has("struct") and str(_items[new_id]["struct"]["kind"]) == str(placed_def["kind"]):
+			_level_under_foundation(new_id, placed_def, level_y)
+
 		return
 
 	for id in _items:   # a pot with no fire under it takes a new fire laid beside it
@@ -30475,6 +30490,154 @@ func _hoe_verdict(peer: int, kind: int, code: int, at: Vector3, state: int, why:
 		send_hoe_verdict.call(peer, kind, code, at, state, why, cells)
 
 
+# Foundations level their ground (R-BUILD-FOUNDATION-LEVEL, Dave 19 Dec 2026): "an average height from where the foundation was set in the ground from
+# the grounds highest point to its lowes point. dead middle average, hard leveling with feathering level out 8 meters". Free and instant for now (Dave has
+# not picked a cost yet). Once a foundation (or its blueprint) is down, the ground under its footprint is cut and filled to its level and blends back to the
+# land over FOUNDATION_FEATHER_M round it, a few edits each slow tick (each edit goes to every client and remeshes, as the garden's). Ground under or
+# near another building or a tree trunk in the blend is left as it is.
+const FOUNDATION_FEATHER_M := 8.0        # Dave: feathering out 8 m
+const FOUNDATION_EDITS_A_STEP := 8       # ground edits each slow tick (32 a second)
+const FOUNDATION_MAX_EDITS := 1500       # a job stops after this many edits (the garden's cap)
+const FOUNDATION_GIVE_UP_MS := 30000     # a job whose ground will not load or take the edits for this long stops
+const FOUNDATION_JOBS_A_TICK := 2      # at most this many foundations level at once; the rest wait their turn (each sends its edits to every client)
+const FOUNDATION_CLEAR_M := 1.0          # blend spots whose sphere comes this near another building's footprint or a trunk are left
+var _foundation_levels: Dictionary = {}  # item id -> {"centre": Vector3, "spots", "targets", "radii", "edits", "worked", "give_up_ms"}
+# shortcut: a levelling job is not saved; a server stop mid-job leaves the edits made so far. Revisit if players see half-levelled ground after restarts.
+
+
+# The ground under the foundation a new one was set beside (same height, nearest): the level it was given. NAN when none.
+func _beside_ground(at: Vector3) -> float:
+	var best: float = NAN
+	var best_d: float = INF
+
+	for id in _ids_near(at, 6.0):
+		var it: Dictionary = _items.get(id, {})
+
+		if not it.has("struct") or not bool(_structures.get(str(it["struct"]["kind"]), {}).get("foundation", false)) or absf(float(it["pos"].y) - at.y) > 0.05:
+			continue
+
+		var d: float = Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length()
+
+		if d > 0.5 and d < best_d:
+			best_d = d
+			best = float(_foundation_levels[id]["centre"].y) if _foundation_levels.has(id) else _ground_top(it["pos"].x, it["pos"].z)   # still levelling: the level it is going to
+
+	return best if is_nan(best) else minf(best, at.y)   # never filled above the foundation's own height
+
+
+func _level_under_foundation(id: int, def: Dictionary, level_y: float) -> void:
+	if not dig_ground.is_valid() or not fill_ground.is_valid() or is_nan(level_y):
+		return
+
+	var pos: Vector3 = _items[id]["pos"]
+	var generated: float = float(ground_height.call(pos.x, pos.z)) if ground_height.is_valid() else NAN
+
+	if is_nan(generated) or _cave_ground(pos, generated) != generated:
+		return   # in a cave: the edits would read and dig the hill over it, not the cave floor
+
+	var yaw: float = deg_to_rad(float(_items[id]["struct"].get("yaw", 0.0)))
+	var half: Vector2 = Vector2(float(def.get("footprint_x", 4.0)), float(def.get("footprint_z", 4.0))) * 0.5
+	var reach: float = half.length() + FOUNDATION_FEATHER_M + LEVEL_SPHERE_M + 1.0
+	var centre: Vector2 = Vector2(pos.x, pos.z)
+	var edits: Array = (edits_near.call(Vector3(pos.x, level_y, pos.z), reach) if edits_near.is_valid() else []) as Array
+	var grid: Dictionary = _edit_buckets(edits)
+	var others: Array = []   # the footprints of other placed things near (_box), whose ground the blend leaves
+
+	for other in _ids_near(pos, reach + 4.0):
+		var it: Dictionary = _items.get(other, {})
+
+		if other == id or not it.has("struct") or _follows_ground(str(it["struct"]["kind"])) or _structures.get(str(it["struct"]["kind"]), {}).has("attach_to"):
+			continue
+
+		others.append(PlacementRules._box(_structures.get(str(it["struct"]["kind"]), {}), it["pos"], float(it["struct"].get("yaw", 0.0))))
+
+	var trunks: Array = (trunks_near.call(pos, reach) if trunks_near.is_valid() else []) as Array
+	var spots: Array = []
+	var targets: Array = []
+	var radii: Array = []
+	var span_x: int = ceili(half.x + FOUNDATION_FEATHER_M)
+	var span_z: int = ceili(half.y + FOUNDATION_FEATHER_M)
+
+	for i in range(-span_x, span_x + 1):
+		for j in range(-span_z, span_z + 1):
+			var local: Vector2 = Vector2(float(i), float(j))
+			var out: float = Vector2(maxf(absf(local.x) - half.x, 0.0), maxf(absf(local.y) - half.y, 0.0)).length()   # how far outside the footprint's edge
+
+			if out >= FOUNDATION_FEATHER_M:
+				continue
+
+			var flat: Vector2 = centre + local.rotated(-yaw)
+			var h: float = _bucket_height(flat.x, flat.y, grid)
+
+			if is_nan(h):
+				continue
+
+			var want: float = level_y if out <= 0.0 else lerpf(level_y, h, smoothstep(0.0, FOUNDATION_FEATHER_M, out))
+			var sphere: float = LEVEL_SPHERE_M if out <= 0.0 else GARDEN_FEATHER_SPHERE_M
+
+			if out > 0.0 and (absf(want - h) <= GARDEN_FEATHER_SLACK_M or _near_footprint(others, flat, sphere + FOUNDATION_CLEAR_M) or _near_trunk(trunks, flat, sphere + FOUNDATION_CLEAR_M)):
+				continue
+
+			spots.append(flat - centre)
+			targets.append(want)
+			radii.append(sphere)
+
+	if not spots.is_empty():
+		_foundation_levels[id] = {"centre": Vector3(pos.x, level_y, pos.z), "spots": spots, "targets": targets, "radii": radii, "edits": edits, "worked": 0, "give_up_ms": 0}
+
+
+# Whether `flat` lies within `gap` of any of the boxes (_box) across the ground.
+func _near_footprint(boxes: Array, flat: Vector2, gap: float) -> bool:
+	for box in boxes:
+		var apart: Vector2 = flat - (box[0] as Vector2)
+		var half: Vector2 = box[1]
+
+		if apart.length_squared() > pow(half.length() + gap, 2.0):
+			continue
+
+		if Vector2(maxf(absf(apart.dot(PlacementRules._side(box, 0))) - half.x, 0.0), maxf(absf(apart.dot(PlacementRules._side(box, 1))) - half.y, 0.0)).length() < gap:
+			return true
+
+	return false
+
+
+# Whether `flat` lies within `gap` of a trunk's bark (trunks_near rows: [root, radius, height]).
+func _near_trunk(trunks: Array, flat: Vector2, gap: float) -> bool:
+	for trunk in trunks:
+		if Vector2(trunk[0].x, trunk[0].z).distance_to(flat) < float(trunk[1]) + gap:
+			return true
+
+	return false
+
+
+# Every slow tick: each foundation's levelling takes its step. It stops when the ground is level, the foundation is gone, or the ground takes no more.
+func _foundation_levels_tick() -> void:
+	var now: int = Time.get_ticks_msec()
+
+	for id in _foundation_levels.keys().slice(0, FOUNDATION_JOBS_A_TICK):
+		var job: Dictionary = _foundation_levels[id]
+
+		if int(job["give_up_ms"]) == 0:
+			job["give_up_ms"] = now + FOUNDATION_GIVE_UP_MS   # the wait starts at its turn, not while it queued
+
+		if not _items.has(id):
+			_foundation_levels.erase(id)
+			continue
+
+		var worked: int = _level_ground(job["centre"], job["spots"], float(job["centre"].y), job["edits"], job["targets"], job["radii"], Callable(), FOUNDATION_EDITS_A_STEP)
+
+		if worked > 0:
+			job["worked"] = int(job["worked"]) + worked
+			_dirty = true
+
+			if int(job["worked"]) < FOUNDATION_MAX_EDITS:
+				continue
+		elif (worked < 0 or _level_refused) and now < int(job["give_up_ms"]):
+			continue   # ground not loaded yet, or a spot took nothing this step: try again
+
+		_foundation_levels.erase(id)
+
+
 # Every slow tick: each garden job takes one step when it is due: the ground first, then the beds. It finishes whatever the player holds (the area was
 # checked when it was taken on); it is dropped only when the player leaves the game.
 func _garden_jobs_tick() -> void:
@@ -31525,6 +31688,7 @@ func _slow_tick(spent: float, t0: int, traps: bool = true) -> void:
 	_slow_mark("falls", t0)
 	_crops_tick()
 	_garden_jobs_tick()
+	_foundation_levels_tick()
 	_water_tick(spent)
 	_bog_holes_tick()
 	_slow_mark("crops-water", t0)
