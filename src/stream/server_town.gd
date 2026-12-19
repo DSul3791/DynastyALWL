@@ -759,7 +759,7 @@ func _log_step(t: Dictionary, job: Dictionary) -> bool:
 	var tree: Dictionary = items.crew_log_fell(seg, float(lc.get("strip_m", 120.0)), may)
 
 	if tree.has("listed"):
-		return false   # this step listed the trees round the piece; the felling starts next step
+		return false   # this step listed the trees round the piece, or looked at many it may not cut: the felling goes on next step
 
 	if tree.is_empty():
 		if (seg.get("chunks", {}) as Dictionary).is_empty():

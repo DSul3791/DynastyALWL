@@ -7392,8 +7392,10 @@ func crew_clear_trees(seg: Dictionary, t: float) -> void:
 # A town logger's next tree (server_town.gd, design plan "Logging on Mountain Rd"): of the standing placer trees within `reach` of the line
 # seg["a"] to seg["b"] that `may_cut` allows (tree_info -> bool), the one nearest the line (ties: nearer to a, the town's end), felled away
 # from the line in its logs, as a road fells a tree. Planted trees are not placer trees, so a player's tree is never cut. A flora chunk not
-# made yet is listed on a later call. Returns {"pos", "height"} of the tree, {"listed": true} when this call listed new trees and felled none,
+# made yet is listed on a later call. Returns {"pos", "height"} of the tree, {"listed": true} when this call listed new trees or looked at CREW_LOG_LOOKS trees and felled none,
 # or {} when no tree is left in the chunks listed so far.
+const CREW_LOG_LOOKS := 20   # trees a logger step looks at, at most: each costs a tree_info and the town's strip check
+
 func crew_log_fell(seg: Dictionary, reach: float, may_cut: Callable) -> Dictionary:
 	if not trees_along.is_valid() or not tree_info.is_valid() or not cut_tree.is_valid():
 		return {}
@@ -7420,7 +7422,14 @@ func crew_log_fell(seg: Dictionary, reach: float, may_cut: Callable) -> Dictiona
 		seg["trees"].sort_custom(func(x, y): return float(x[2]) < float(y[2]) or (float(x[2]) == float(y[2]) and float(x[3]) < float(y[3])))
 		return {"listed": true}   # listing a flora chunk is a step's work by itself (Lane A 19 Dec 2026: list and fell in one step took up to 85 ms)
 
+	var looked: int = 0
+
 	while not seg["trees"].is_empty():
+		looked += 1
+
+		if looked > CREW_LOG_LOOKS:
+			return {"listed": true}   # many trees it may not cut (a beech wood): the rest are looked at next step
+
 		var tree: Array = seg["trees"].pop_front()
 		var info: Dictionary = tree_info.call(tree[0], int(tree[1]))
 
