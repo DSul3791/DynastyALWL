@@ -116,7 +116,9 @@ func _refresh(npc_id: String) -> Dictionary:
 			var rule: Array = _rule(npc_id, str(id))
 			st["stock"][id] = minf(float(st["stock"][id]) + rule[1] * days, rule[0])
 
-		st["purse"] = minf(float(st["purse"]) + float(_shops[npc_id].get("purse_regen_per_day", _stock_cfg().get("purse_regen_default", 100))) * days, _purse_cap(npc_id))
+		# The coin floor (town plan "Money", Dave 19 Dec 2026): purse_cap is a floor. A purse under it refills to it; coin over it stays until he spends it.
+		if float(st["purse"]) < _purse_cap(npc_id):
+			st["purse"] = minf(float(st["purse"]) + float(_shops[npc_id].get("purse_regen_per_day", _stock_cfg().get("purse_regen_default", 100))) * days, _purse_cap(npc_id))
 		var bought: Dictionary = st.get("bought", {})
 
 		for id in bought.keys():   # a buy_rules item: his daily want comes back per_day units a game day
@@ -639,7 +641,7 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 		items.take_coins(peer, cost)
 		var st: Dictionary = _refresh(npc_id)
 		st["stock"][str(ids[a])] = float(st["stock"][str(ids[a])]) - float(count)
-		st["purse"] = minf(float(st["purse"]) + float(cost), _purse_cap(npc_id))   # the coin goes into his till
+		st["purse"] = float(st["purse"]) + float(cost)   # the coin goes into his till (no upper limit: the coin floor)
 		save()
 		items._gain_source = "trade"
 		items.give(peer, number, count)
@@ -832,6 +834,6 @@ func _repair_deal(peer: int, npc_id: String, inv, slot: int, pay_mult: float) ->
 	items._send_changes(peer, inv, before)
 	items._dirty = true
 	var st: Dictionary = _refresh(npc_id)
-	st["purse"] = minf(float(st["purse"]) + float(cost), _purse_cap(npc_id))
+	st["purse"] = float(st["purse"]) + float(cost)   # no upper limit (the coin floor)
 	save()
 	return "%s Your %s is as good as new for %s." % [str(_cfg().get("repair", {}).get("say_done", "Mended.")), name_of, items._coin_words(cost)]

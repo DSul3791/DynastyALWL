@@ -156,7 +156,11 @@ func _init() -> void:
 	var said3: String = trade.deal(1, "hob", 1, items.inventory_of(1).numbers.find(items.table.number_of("stone_axe")), 1)
 	check(items.coins_of(1) == coins_a and said3 != "", "with 3 copper in his purse he cannot buy an axe (%s)" % said3)
 	gclock[0] += 86400.0 * 5.0
-	check(trade.purse_of("hob") >= 300, "his purse refills over game days (%d)" % trade.purse_of("hob"))
+	check(trade.purse_of("hob") == 300, "his purse refills over game days to its floor (%d)" % trade.purse_of("hob"))
+	trade._state["hob"]["purse"] = 450.0
+	gclock[0] += 86400.0 * 2.0
+	check(trade.purse_of("hob") == 450, "coin over the floor stays: no cap, no refill (%d)" % trade.purse_of("hob"))
+	trade._state["hob"]["purse"] = 300.0
 
 	# Repairs: a smith mends worn tools for coin; iron tools need a forge when mended by hand.
 	var inv_r = items.inventory_of(1)

@@ -315,7 +315,7 @@ func conservation_part() -> void:
 	var paid: int = had - coins()
 	check(paid == shown and paid > 0, "the axe costs what the window shows (%d, shown %d)" % [paid, shown])
 	check(count("stone_axe") == 1 and trade.stock_of("hob", "stone_axe") == axe_shelf - 1, "the axe leaves his shelf for the pack")
-	check(trade.purse_of("hob") - purse_before == mini(paid, trade._purse_cap("hob") - purse_before), "the copper goes into his purse (up to its cap)")
+	check(trade.purse_of("hob") - purse_before == paid, "the copper goes into his purse, over its floor too (the coin floor)")
 
 	# Sell it back: the window's price for it is what is paid, out of his purse.
 	var slot: int = items.inventory_of(1).numbers.find(items.table.number_of("stone_axe"))
