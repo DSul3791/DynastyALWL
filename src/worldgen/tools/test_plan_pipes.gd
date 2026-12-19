@@ -14,6 +14,7 @@ const ItemTableScript := preload("res://src/shared/item_table.gd")
 const PipeRules := preload("res://src/shared/pipe_rules.gd")
 const Plans := preload("res://src/client/building_plans.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
+const PlacementRules := preload("res://src/shared/placement_rules.gd")
 
 const DIR := "user://test_plan_pipes"
 const FOOT := Vector3(0.0, 0.05, 0.0)   # a barrel's bottom point over its spot (structures.json wooden_barrel level_port)
@@ -116,6 +117,30 @@ func _init() -> void:
 	items._water.set_litres(a, 40.0)
 	items._water.set_litres(b, 40.0)
 	check(items._tap_supply(tap) >= 0, "the built tap gives water from the barrels")
+
+	# A plan's Oven goes down with no Clay hearth close by; the hammer asks for the hearth when it builds it (the bungalow plan, Dave 19 Dec 2026).
+	var oven_bp: int = int(books["oven"]["number"])
+	items.report_position(1, Vector3(420.0, 10.0, 420.0))
+	said.clear()
+	var oven_id: int = items._next_id
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, oven_bp, PlacementRules.PLAN_PLACE_FLAG, 0, Vector3(420.0, 10.0, 422.0))
+	check(items._items.has(oven_id) and items._items[oven_id]["struct"].has("site") and bool(items._items[oven_id]["struct"]["site"].get("plan", false)), "a plan's oven goes down as a site with no clay hearth close by (%s)" % str(said))
+	var oven_next: int = items._next_id
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, oven_bp, 0, 0, Vector3(424.0, 10.0, 424.0))
+	check(items._next_id == oven_next, "an oven placed by hand still wants a clay hearth close by")
+
+	if items._items.has(oven_id):
+		said.clear()
+		HeldTool.hit_site(items, oven_id)
+		check(items._items[oven_id]["struct"].has("site") and said.any(func(t): return "clay hearth" in str(t)), "the hammer will not build the plan's oven with no clay hearth close by (%s)" % str(said))
+
+	# A plan's Large bowl sits on the plan's table while both are blueprints.
+	said.clear()
+	var table_id: int = items._next_id
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(books["table"]["number"]), PlacementRules.PLAN_PLACE_FLAG, 0, Vector3(416.0, 10.0, 420.0))
+	var bowl_id: int = items._next_id
+	items.action(1, Net.ACT_PLACE_BLUEPRINT, int(books["large_bowl"]["number"]), PlacementRules.PLAN_PLACE_FLAG, 0, Vector3(416.0, 10.73, 420.0))
+	check(items._items.has(table_id) and items._items.has(bowl_id) and float(items._items[bowl_id]["pos"].y) > 10.5, "a plan's large bowl sits on the plan's table blueprint (%s)" % str(said))
 
 	# The plan keeps the run's length, slope and exact turn.
 	var plan: Dictionary = {"name": "t", "pieces": [{"bp": 55, "dx": 0.0, "dy": 0.0, "dz": 0.0, "yaw": 0.0}, {"bp": pipe_bp, "dx": 1.0, "dy": 2.0, "dz": 0.0, "yaw": 12.34, "len": 2.5, "pitch": -10.0}, {"bp": tap_bp, "dx": 2.0, "dy": 1.0, "dz": 0.0, "yaw": 0.0, "fit": true}]}

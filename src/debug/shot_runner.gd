@@ -2583,11 +2583,18 @@ func _report_plan() -> void:
 
 	var missing: Array = []
 
-	for index in _plan_sent.size():
+	for index in _plan_sent.size():   # one site to one piece: a door and its doorway, a window and its glass, stand at one spot (Lane A 19 Dec 2026: 167 counted for 164 placed)
 		var at: Vector3 = _plan_sent[index]["pos"]
+		var nearest: int = -1
 
-		if not sites.any(func(p): return (p as Vector3).distance_to(at) < 0.7):
+		for n in sites.size():
+			if (sites[n] as Vector3).distance_to(at) < 0.7 and (nearest < 0 or (sites[n] as Vector3).distance_to(at) < (sites[nearest] as Vector3).distance_to(at)):
+				nearest = n
+
+		if nearest < 0:
 			missing.append(index)
+		else:
+			sites.remove_at(nearest)
 
 	print("shot runner: plan placed %d of %d pieces as sites" % [_plan_sent.size() - missing.size(), _plan_sent.size()])
 

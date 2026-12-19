@@ -306,6 +306,7 @@ var _melee_cfg: Dictionary = {}       # data/items/melee.json: the blow of an it
 var _cooking: Dictionary = {}
 var _structures: Dictionary = {}    # structures.json: kind -> definition
 var _struct_gap_m: float = 2.5
+var _placing_plan: bool = false   # _place is putting down a saved plan's piece: its site is marked "plan"
 var _blueprints: Dictionary = {}    # blueprints.json: number -> row (with its "id"), placed from the hammer instead of a kit item
 var _blueprint_of_kit: Dictionary = {}   # kit item id -> blueprint number (a piece takes down into its materials, not a kit)
 var _retired_blueprint_of_kit: Dictionary = {}   # kit item id -> a retired clear_at_load blueprint row: such a piece in a saved world is cleared at load (PLUMBING_DESIGN s10)
@@ -8323,7 +8324,7 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 			_say(peer, "The game does not know where you are yet. Try again in a moment.")
 			return
 
-		if not _can_blueprint(peer, inv, blueprint):
+		if not _can_blueprint(peer, inv, blueprint, from_plan):
 			return   # _can_blueprint says why
 
 		kit_id = _kit_of_blueprint(blueprint)
@@ -8507,7 +8508,9 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 			if is_nan(spot.y):
 				return
 
+		_placing_plan = from_plan
 		_place_structure(peer, inv, slot, spot, yaw_deg, placed_def, blueprint if (not blueprint.is_empty() and not free_build) else {})   # every hammer placement is a blueprint site: nothing is taken, the hammer fills it (Dave 18 Nov 2026)
+		_placing_plan = false
 		return
 
 	for id in _items:   # a pot with no fire under it takes a new fire laid beside it
@@ -11112,6 +11115,8 @@ func _load_world_items() -> void:
 
 				if typeof(saved_site) == TYPE_DICTIONARY:
 					entry["struct"]["site"] = {"bp": int((saved_site as Dictionary).get("bp", 0)), "have": (saved_site as Dictionary).get("have", {})}
+					if bool((saved_site as Dictionary).get("plan", false)):
+						entry["struct"]["site"]["plan"] = true
 
 					if typeof((saved_site as Dictionary).get("kinds", null)) == TYPE_DICTIONARY:
 						entry["struct"]["site"]["kinds"] = saved_site["kinds"]   # which items went in (_note_kinds); a 9257 site has none
@@ -17375,7 +17380,7 @@ func place_item(peer: int, number: int, at: Vector3, lift_steps: int = 0, yaw_de
 	action(peer, Net.ACT_PLACE, inv.numbers.find(number), lift_steps, yaw_deg, at)
 
 
-func _can_blueprint(peer: int, inv, row: Dictionary) -> bool:
+func _can_blueprint(peer: int, inv, row: Dictionary, from_plan: bool = false) -> bool:   # from_plan: a saved plan's site; the station it needs close by is asked at the hammer hit instead (_site_station_missing)
 	if free_build:
 		return not _structures.get(str(row["structure"]), {}).is_empty()
 
@@ -17401,15 +17406,24 @@ func _can_blueprint(peer: int, inv, row: Dictionary) -> bool:
 		_say(peer, "You need %s on your hand bar to build that. Keep holding the hammer; the chisel only has to be on the bar." % _tools_for("chisel", int(row["chisel"])))   # Dave 16 Dec 2026: "in your hand bar" read as "in your hand"
 		return false
 
-	if str(row.get("station", "")) != "" and not station_near(peer, str(row["station"]), int(row.get("station_level", 1))):
-		_say(peer, "You need a %s close by." % str(row["station"]).replace("_", " "))
-		return false
-
-	if str(row.get("near", "")) != "" and not station_near(peer, str(row["near"]), int(row.get("near_level", 1))):
-		_say(peer, "You need a %s close by." % str(row["near"]).replace("_", " "))
-		return false
+	if not from_plan and _site_station_missing(peer, row):
+		return false   # _site_station_missing says why
 
 	return true
+
+
+# Whether blueprint `row` wants a station close by that is not (its "station" or "near" row): says which and returns true. A plan's site asks it at the
+# hammer hit that builds it (Dave 19 Dec 2026, the bungalow plan: an Oven wants a Clay hearth close by, which a whole building plan cannot have yet).
+func _site_station_missing(peer: int, row: Dictionary) -> bool:
+	if free_build:
+		return false
+
+	for key in [["station", "station_level"], ["near", "near_level"]]:
+		if str(row.get(key[0], "")) != "" and not station_near(peer, str(row[key[0]]), int(row.get(key[1], 1))):
+			_say(peer, "You need a %s close by." % str(row[key[0]]).replace("_", " "))
+			return true
+
+	return false
 
 
 # Better hammers draw building materials from farther (master s2.1: a better hammer gains only sourcing range and durability): building_wear.json
@@ -17644,6 +17658,10 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 
 	if not site_row.is_empty():
 		entry["struct"]["site"] = {"bp": int(site_row["number"]), "have": {}}
+
+		if _placing_plan:
+			entry["struct"]["site"]["plan"] = true   # its station check waits for the hammer hit (_site_station_missing)
+
 		_say(peer, "Blueprint down. Hit it with a hammer to add the materials.")
 
 	_items[_next_id] = entry
@@ -18016,6 +18034,9 @@ func _repair_struct(peer: int, inv, id: int, held_slot: int) -> void:   # held_s
 	if it["struct"].has("site") and _site_waits_on_base(it):
 		_say(peer, "Build the blueprint under it first.")   # R-BUILD-BLUEPRINT-ORDER: from the foundation up; nothing goes in, the hammer does not wear
 		return
+
+	if it["struct"].has("site") and bool(it["struct"]["site"].get("plan", false)) and _site_station_missing(peer, _blueprints.get(int(it["struct"]["site"].get("bp", 0)), {})):
+		return   # a plan's site that wants a station close by (an Oven, a Clay hearth): nothing goes in, the hammer does not wear
 
 	var hammer: int = _swing_tool(peer, inv, held_slot, "hammer")
 
@@ -19952,7 +19973,7 @@ func _surface_rows(def: Dictionary) -> Array:
 	for id in _items:
 		var it: Dictionary = _items[id]
 
-		if it.has("struct") and kinds.has(str(it["struct"]["kind"])) and not it["struct"].has("site"):
+		if it.has("struct") and kinds.has(str(it["struct"]["kind"])):   # a table blueprint too, as blueprints rest on blueprints (R-BUILD-BLUEPRINT-ORDER; Dave 19 Dec 2026, a bowl on the plan's sink table)
 			rows.append({"pos": it["pos"], "state": int(_structures[str(it["struct"]["kind"])]["state"]), "yaw": float(it["struct"]["yaw"])})
 
 	return rows
