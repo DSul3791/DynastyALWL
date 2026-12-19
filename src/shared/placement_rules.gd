@@ -22,6 +22,7 @@ const FLOOR_SKIP := ["attach_to", "needs_base_lift_m", "needs_running_water", "m
 const WATER_BLOCK_M := 0.15          # water at least this deep under a kit blocks it
 const FIRE_WATER_BLOCK_M := 0.05     # a fire cannot go on any visible water (Dave 2 Nov 2026)
 const PILLAR_KIND := "pillar"        # structures.json piece_kind of a pillar (the buildables plan, batch B1c, Morgan 10 Nov 2026)
+const BEAM_KIND := "beam"            # structures.json piece_kind of a flat timber beam (Dave 19 Dec 2026): it lies on pillar, wall and floor points (beam_spot)
 const CEILING_TOP_M := 0.12          # a ceiling's top above its spot (piece_look floor_piece is 0.12 m thick), unless its row has top_m
 const ANCHOR_REACH_M := 1.4          # the cursor's reach to an anchor
 const ANCHOR_TIE_M := 0.05           # anchors this close across the ground are one point; the one at the cursor's height wins
@@ -165,6 +166,12 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 
 	var step: int = FENCE_TURN_DEG if piece_kind == FENCE_KIND else 90
 	var turned: int = posmod(int(round(float(yaw_deg) / float(step))) * step, 360)
+
+	if piece_kind == BEAM_KIND:
+		var laid: Array = beam_spot(cfg, def, spot, turned, rows)
+
+		if not laid.is_empty():
+			return laid
 
 	if piece_kind != "":
 		var best: Array = []   # [spot, yaw, ground distance]
@@ -606,6 +613,8 @@ static func pillar_hangs(cfg: Dictionary, def: Dictionary, spot: Vector3, rows: 
 			points = [[-float(base.get("footprint_x", 2.0)) * 0.5, 0.0], [float(base.get("footprint_x", 2.0)) * 0.5, 0.0]]
 		elif kind == PILLAR_KIND:
 			points = [[0.0, 0.0]]
+		elif kind == BEAM_KIND:   # a post under either end of a flat beam (Dave 19 Dec 2026)
+			points = [[-float(base.get("footprint_x", 2.0)) * 0.5, 0.0], [float(base.get("footprint_x", 2.0)) * 0.5, 0.0]]
 
 		var hold_y: float = float(row["pos"].y)
 
@@ -1863,6 +1872,78 @@ static func _join(cfg: Dictionary, piece_kind: String, spot: Vector3, rows: Arra
 				best = c
 
 	return best
+
+
+# A flat timber beam (Dave 19 Dec 2026: "beams horizontal and vertical you can use to decorate buildings or build them with ... 2m, 4m, 8m and 12m"):
+# one end lies on a rest point, the beam runs along its own x at the player's quarter turn `turned`, to the side of the point the cursor is on.
+# Rest points: a pillar point of a foundation, ceiling or pillar (pillar_anchors at anchor_top; an upright beam is a pillar), either end of a wall's
+# top, and either end of another flat beam's top. Points within BEAM_REST_UP_M of the cursor's height only. A candidate counts when the cursor is
+# within ANCHOR_REACH_M of its rest point or its middle; the nearest wins, then the middle nearest the cursor (so a re-snap at a beam's own middle
+# keeps it). A flat beam already lying there (same middle, same line) takes the spot. [middle, turn, true], or [] when none is near.
+const BEAM_REST_UP_M := 2.0
+const BEAM_TOP_M := 0.25   # a flat beam's thickness (structures.json height_m of the flat beams)
+
+
+static func beam_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, turned: int, rows: Array) -> Array:
+	var half: float = float(def.get("footprint_x", 2.0)) * 0.5
+	var turn: float = deg_to_rad(float(turned))
+	var along: Vector2 = Vector2(cos(turn), -sin(turn))
+	var best: Array = []   # [middle, ground distance, middle distance]
+	var cursor: Vector2 = Vector2(spot.x, spot.z)
+
+	for p in beam_rests(cfg, rows):
+		var rest: Vector3 = p
+		var flat: Vector2 = Vector2(rest.x, rest.z)
+
+		if absf(rest.y - spot.y) > BEAM_REST_UP_M or flat.distance_to(cursor) > half + ANCHOR_REACH_M:
+			continue
+
+		for s in [-1.0, 1.0]:
+			var mid: Vector2 = flat + along * (half * s)
+			var d: float = minf(flat.distance_to(cursor), mid.distance_to(cursor))
+			var dm: float = mid.distance_to(cursor)
+
+			if d >= ANCHOR_REACH_M or _beam_at(cfg, Vector3(mid.x, rest.y, mid.y), turned, rows):
+				continue
+
+			if best.is_empty() or d < float(best[1]) - ANCHOR_TIE_M or (d <= float(best[1]) + ANCHOR_TIE_M and dm < float(best[2])):
+				best = [Vector3(mid.x, rest.y, mid.y), d, dm]
+
+	return [] if best.is_empty() else [best[0], turned, true]
+
+
+# Every point a flat beam's end may lie on (beam_spot), from rows ({pos, state, yaw}).
+static func beam_rests(cfg: Dictionary, rows: Array) -> Array:
+	var out: Array = []
+
+	for row in rows:
+		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+		var kind: String = str(base.get("piece_kind", ""))
+		var points: Array = []
+		var top: float = float(row["pos"].y)
+
+		if kind == "wall" or kind == BEAM_KIND:
+			var hx: float = float(base.get("footprint_x", 2.0)) * 0.5
+			points = [[-hx, 0.0], [hx, 0.0]]
+			top += BEAM_TOP_M if kind == BEAM_KIND else float(base.get("height_m", WALL_HEIGHT_M))
+		else:
+			points = pillar_anchors(base)
+			top += anchor_top(base)
+
+		for point in points:
+			var at: Vector2 = world_of(row, Vector2(float(point[0]), float(point[1])))
+			out.append(Vector3(at.x, top, at.y))
+
+	return out
+
+
+# Whether a flat beam already lies with its middle at `mid` along the same line (`turned`, or the half turn).
+static func _beam_at(cfg: Dictionary, mid: Vector3, turned: int, rows: Array) -> bool:
+	for row in rows:
+		if str(structure_of_state(cfg, int(row["state"])).get("piece_kind", "")) == BEAM_KIND and (row["pos"] as Vector3).distance_to(mid) < ANCHOR_TAKEN_M and posmod(int(round(float(row.get("yaw", 0.0)))) - turned, 180) == 0:
+			return true
+
+	return false
 
 
 # The two end posts of a fence section standing at `middle`, turned `yaw_deg`, `length` long: [the -x end, the +x end] across the ground.
