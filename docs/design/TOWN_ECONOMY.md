@@ -291,7 +291,7 @@ Rules:
 
 1. Before the town has its own blacksmith (smithy) and sawmill (log mill): the town sells all the raw goods it brings in to the vendors. These sales pay the wages.
 2. After the town has both: the town keeps most raw goods for its own works and builds. It still sells 10% to 20% of each raw good to the vendors, so the vendors and the players get goods.
-3. Assumption: the town sells 15% (the middle of Dave's range) until play shows a better share.
+3. The manager sets the share once a game month from the town's needs (Dave, 19 Dec 2026, 21:53Z): 20% when the funds hold 7 days of wages or less, 10% when they hold 30 days or more (town.json `works_sell`).
 
 ### Example: one Copper - Axe
 
