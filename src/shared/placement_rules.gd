@@ -137,7 +137,7 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 		if not stacked.is_empty():
 			return stacked
 
-		var beside: Array = foundation_neighbor(def, spot, rows)
+		var beside: Array = foundation_neighbor(def, spot, rows, cfg)
 
 		if not beside.is_empty():
 			return beside
@@ -187,7 +187,7 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 			elif piece_kind == RAILING_KIND:
 				anchors = edge_anchors(base)
 			elif bool(base.get("foundation", false)):
-				anchors = base.get("anchors", {}).get("wall" if piece_kind == FENCE_KIND else piece_kind, [])   # a fence or gate stands on a foundation's edge like a wall (Dave 19 Dec 2026, the barn's stall gates)
+				anchors = base.get("anchors", {}).get("wall" if piece_kind == FENCE_KIND else (TRI_FLOOR_KEY if piece_kind == "floor" and is_triangle(def) else piece_kind), [])   # a fence or gate stands on a foundation's edge like a wall (Dave 19 Dec 2026, the barn's stall gates)
 
 				if piece_kind == "wall":
 					anchors = span_anchors(anchors, float(def.get("footprint_x", WALL_CELL_M)))
@@ -247,7 +247,7 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 				best = held_up
 
 		if piece_kind == "floor":   # a ceiling beside a standing ceiling, near a foundation (R-BUILD-CEILING-REACH): when nearer than any foundation cell
-			var hung: Array = ceiling_beside(cfg, spot, rows)
+			var hung: Array = ceiling_beside(cfg, spot, rows, def)
 
 			if not hung.is_empty() and (best.is_empty() or float(hung[2]) < float(best[2]) - ANCHOR_TIE_M or absf((hung[0] as Vector3).y - spot.y) < absf((best[0] as Vector3).y - spot.y) - CEILING_STOREY_M):   # or a storey nearer the cursor's height (QA #130: aimed at a ceiling's top near its edge, the floor under it won)
 				best = hung
@@ -275,7 +275,7 @@ const CEILING_REACH_CELLS := 3
 const CEILING_CELL_M := 2.0
 const CEILING_STOREY_M := 1.0   # a ceiling cell beside wins over a nearer foundation point whose height is this much further from the cursor's
 
-static func ceiling_beside(cfg: Dictionary, spot: Vector3, rows: Array) -> Array:
+static func ceiling_beside(cfg: Dictionary, spot: Vector3, rows: Array, def: Dictionary = {}) -> Array:
 	var best: Array = []
 
 	for row in rows:
@@ -284,17 +284,101 @@ static func ceiling_beside(cfg: Dictionary, spot: Vector3, rows: Array) -> Array
 		if str(base.get("piece_kind", "")) != "floor" or bool(base.get("foundation", false)) or Vector2(spot.x - row["pos"].x, spot.z - row["pos"].z).length() > CEILING_CELL_M + JOIN_REACH_M:
 			continue
 
-		for step in [Vector2(CEILING_CELL_M, 0.0), Vector2(-CEILING_CELL_M, 0.0), Vector2(0.0, CEILING_CELL_M), Vector2(0.0, -CEILING_CELL_M)]:
-			var flat: Vector2 = world_of(row, step)
-			var at: Vector3 = Vector3(flat.x, float(row["pos"].y), flat.y)
+		var spots: Array = []   # [middle, yaw]
+
+		if is_triangle(def) or is_triangle(base):   # a triangle beside a ceiling, or a square beside a triangle: side to side (R-BUILD-TRIANGLES)
+			spots = beside_spots(base, row, def)
+		else:
+			for step in [Vector2(CEILING_CELL_M, 0.0), Vector2(-CEILING_CELL_M, 0.0), Vector2(0.0, CEILING_CELL_M), Vector2(0.0, -CEILING_CELL_M)]:
+				var flat: Vector2 = world_of(row, step)
+				spots.append([Vector3(flat.x, float(row["pos"].y), flat.y), posmod(int(round(float(row.get("yaw", 0.0)))), 360)])
+
+		for s in spots:
+			var at: Vector3 = s[0]
 			var d: float = Vector2(spot.x - at.x, spot.z - at.z).length()
 
-			if d >= JOIN_REACH_M or (not best.is_empty() and d >= float(best[2])) or _floor_at(cfg, at, rows) or not _foundation_within(cfg, at, rows, CEILING_REACH_CELLS * CEILING_CELL_M):
+			if d >= JOIN_REACH_M or (not best.is_empty() and d >= float(best[2])) or _floor_at(cfg, at, rows) or ((is_triangle(def) or is_triangle(base)) and _covered_at(cfg, at, rows, false)) or not _foundation_within(cfg, at, rows, CEILING_REACH_CELLS * CEILING_CELL_M):
 				continue
 
-			best = [at, posmod(int(round(float(row.get("yaw", 0.0)))), 360), d]
+			best = [at, int(s[1]), d]
 
 	return best
+
+
+# Triangle foundations and ceilings (Dave 19 Dec 2026, R-BUILD-TRIANGLES: "triangle foundations and ceilings ... one for every tier of each", sized
+# from ARK Survival, whose triangle has the square's side). A structures.json row with "triangle": true is an equilateral triangle whose side is its
+# footprint_x; its spot is its middle (the centroid) and one side faces its own +z, the other two that side turned 120 and 240 degrees
+# (footprint_z covers it from the apex to that side, so box tests over-cover it). Its wall points are in its "anchors", its ceiling cells (four
+# triangles of half the side, the middle one turned 180 degrees) under TRI_FLOOR_KEY.
+const TRI_FLOOR_KEY := "tri_floor"
+const TRI_SIDE_TURNS := [0.0, 120.0, 240.0]
+const SIDE_MATCH_M := 0.05   # two sides this near in length meet side to side
+
+
+static func is_triangle(def: Dictionary) -> bool:
+	return bool(def.get("triangle", false))
+
+
+# The distance from a triangle's middle to each side (the inradius); a square's half side.
+static func inradius(def: Dictionary) -> float:
+	return float(def.get("footprint_x", 4.0)) / (2.0 * sqrt(3.0)) if is_triangle(def) else float(def.get("footprint_x", 4.0)) * 0.5
+
+
+# The sides of a foundation or ceiling, in its own frame: [[middle, outward direction], ...]: a triangle's three, a square's four.
+static func sides_of(def: Dictionary) -> Array:
+	var out: Array = []
+	var r: float = inradius(def)
+
+	for turn in (TRI_SIDE_TURNS if is_triangle(def) else [0.0, 90.0, 180.0, 270.0]):
+		var n: Vector2 = Vector2(0.0, 1.0).rotated(-deg_to_rad(turn))   # as an anchor turned `turn` (world_of)
+		out.append([n * r, n])
+
+	return out
+
+
+# The corners of a triangle in its own frame (apex at -z), or a square's.
+static func corners_of(def: Dictionary) -> Array:
+	if not is_triangle(def):
+		var hx: float = float(def.get("footprint_x", 2.0)) * 0.5
+		var hz: float = float(def.get("footprint_z", 2.0)) * 0.5
+		return [Vector2(-hx, -hz), Vector2(hx, -hz), Vector2(-hx, hz), Vector2(hx, hz)]
+
+	var out: Array = []
+
+	for turn in TRI_SIDE_TURNS:
+		out.append(Vector2(0.0, -2.0 * inradius(def)).rotated(-deg_to_rad(turn)))
+
+	return out
+
+
+# Whether `local` (in the piece's own frame) lies over its footprint, grown by `margin` on every side.
+static func covers(def: Dictionary, local: Vector2, margin: float = 0.0) -> bool:
+	if not is_triangle(def):
+		return absf(local.x) <= float(def.get("footprint_x", 4.0)) * 0.5 + margin and absf(local.y) <= float(def.get("footprint_z", 4.0)) * 0.5 + margin
+
+	for s in sides_of(def):
+		if local.dot(s[1]) > inradius(def) + margin:
+			return false
+
+	return true
+
+
+# Where a piece `def` lies side to side with `base` standing as `row`, on each side of base of the same length: [[middle, yaw], ...] at base's height.
+# A new triangle turns its +z side to face base; a new square takes the side's own turn.
+static func beside_spots(base: Dictionary, row: Dictionary, def: Dictionary) -> Array:
+	var out: Array = []
+	var base_yaw: float = float(row.get("yaw", 0.0))
+
+	if absf(float(base.get("footprint_x", 4.0)) - float(def.get("footprint_x", 4.0))) > SIDE_MATCH_M:
+		return out
+
+	for s in sides_of(base):
+		var flat: Vector2 = world_of(row, (s[0] as Vector2) + (s[1] as Vector2) * inradius(def))
+		var out_dir: Vector2 = (s[1] as Vector2).rotated(-deg_to_rad(base_yaw))   # the side's outward direction across the ground
+		var face: Vector2 = -out_dir if is_triangle(def) else out_dir
+		out.append([Vector3(flat.x, float(row["pos"].y), flat.y), posmod(int(round(rad_to_deg(atan2(face.x, face.y)))), 360)])
+
+	return out
 
 
 # Whether a ceiling cell already lies at `at` (its middle within a few cm, at its height).
@@ -411,7 +495,6 @@ static func storey_tops_at(cfg: Dictionary, at: Vector3, rows: Array, gables: Ar
 
 		var local: Vector2 = local_of(row, at)
 		var hx: float = float(def.get("footprint_x", 2.0)) * 0.5
-		var hz: float = float(def.get("footprint_z", 2.0)) * 0.5
 		var top: float
 
 		if kind == "wall":
@@ -420,7 +503,7 @@ static func storey_tops_at(cfg: Dictionary, at: Vector3, rows: Array, gables: Ar
 
 			top = snappedf(float(row["pos"].y) + float(def.get("height_m", WALL_HEIGHT_M)), 0.001)
 		else:
-			if float(row["pos"].y) < at.y + 0.05 or absf(local.x) > hx + CEILING_EDGE_REACH_M or absf(local.y) > hz + CEILING_EDGE_REACH_M:
+			if float(row["pos"].y) < at.y + 0.05 or not covers(def, local, CEILING_EDGE_REACH_M):
 				continue   # a floor laid on the foundation itself is not a storey: the ground floor's walls stand on the foundation (test_placement_rules)
 
 			top = snappedf(float(row["pos"].y) + anchor_top(def), 0.001)
@@ -536,9 +619,12 @@ static func pillar_anchors(base: Dictionary) -> Array:
 	if base.is_empty() or not (bool(base.get("foundation", false)) or str(base.get("piece_kind", "")) == "floor"):
 		return []
 
-	var hx: float = float(base.get("footprint_x", 2.0)) * 0.5
-	var hz: float = float(base.get("footprint_z", 2.0)) * 0.5
-	return [[0.0, 0.0], [-hx, -hz], [hx, -hz], [-hx, hz], [hx, hz]]
+	var out: Array = [[0.0, 0.0]]
+
+	for c in corners_of(base):   # a triangle's three corners (R-BUILD-TRIANGLES)
+		out.append([c.x, c.y])
+
+	return out
 
 
 # Where a railing may stand on `base`, as [x, z, yaw] from its middle: a foundation's wall anchors (its edges) or the middle of each edge of a
@@ -550,6 +636,15 @@ static func edge_anchors(base: Dictionary) -> Array:
 
 	if str(base.get("piece_kind", "")) != "floor":
 		return []
+
+	if is_triangle(base):   # the middle of each side of a triangle ceiling, turned along it
+		var out: Array = []
+
+		for i in TRI_SIDE_TURNS.size():
+			var mid: Vector2 = sides_of(base)[i][0]
+			out.append([mid.x, mid.y, int(TRI_SIDE_TURNS[i])])
+
+		return out
 
 	var hx: float = float(base.get("footprint_x", 2.0)) * 0.5
 	var hz: float = float(base.get("footprint_z", 2.0)) * 0.5
@@ -1776,13 +1871,26 @@ static func foundation_stack(def: Dictionary, spot: Vector3, rows: Array) -> Arr
 # (the "on a base" flag: the height comes from the neighbour, not the ground), or [] when no such foundation is within NEIGHBOR_REACH_M of the cursor.
 const NEIGHBOR_REACH_M := 2.5
 
-static func foundation_neighbor(def: Dictionary, spot: Vector3, rows: Array) -> Array:
+static func foundation_neighbor(def: Dictionary, spot: Vector3, rows: Array, cfg: Dictionary = {}) -> Array:
 	var width: float = float(def.get("footprint_x", 4.0))
 	var depth: float = float(def.get("footprint_z", 4.0))
 	var best: Array = []
 	var best_d: float = NEIGHBOR_REACH_M
 
 	for row in rows:
+		var base: Dictionary = {} if cfg.is_empty() else structure_of_state(cfg, int(row["state"]))
+
+		if bool(base.get("foundation", false)) and (is_triangle(def) or is_triangle(base)):   # a triangle meets any foundation side to side, any tier (R-BUILD-TRIANGLES)
+			for s in beside_spots(base, row, def):
+				var at: Vector3 = s[0]
+				var gap: float = Vector2(spot.x - at.x, spot.z - at.z).length()
+
+				if gap < best_d and not _covered_at(cfg, at, rows, true):
+					best_d = gap
+					best = [at, int(s[1]), true]
+
+			continue
+
 		if int(row["state"]) != int(def.get("state", -1)):
 			continue
 
@@ -1809,6 +1917,19 @@ static func foundation_neighbor(def: Dictionary, spot: Vector3, rows: Array) -> 
 					best = [cand, posmod(int(round(float(row.get("yaw", 0.0)))), 360), true]
 
 	return best
+
+
+# Whether `at` lies inside a standing foundation (`foundations`) or a ceiling at its height, by its real shape: a side-to-side spot reflected back
+# into a neighbour of another shape is taken (a triangle's middle sits only 0.58 m in from its side, so a middle-to-middle gap misses it).
+static func _covered_at(cfg: Dictionary, at: Vector3, rows: Array, foundations: bool) -> bool:
+	for other in rows:
+		var odef: Dictionary = structure_of_state(cfg, int(other["state"]))
+		var kind_ok: bool = bool(odef.get("foundation", false)) if foundations else (str(odef.get("piece_kind", "")) == "floor" and not bool(odef.get("foundation", false)) and absf(float(other["pos"].y) - at.y) < 0.1)
+
+		if kind_ok and covers(odef, local_of(other, at), -SIDE_MATCH_M):
+			return true
+
+	return false
 
 
 # Joins a piece to the pieces already standing (rows with "yaw", in degrees): a wall continues a wall end to end or turns the corner
@@ -2191,8 +2312,7 @@ static func foundation_top(cfg: Dictionary, spot: Vector3, rows: Array) -> float
 
 # Whether `spot` lies over the footprint of `base` (a structures row) standing as `row` ({pos, yaw degrees}), across the ground.
 static func holds(base: Dictionary, row: Dictionary, spot: Vector3) -> bool:
-	var local: Vector2 = Vector2(spot.x - row["pos"].x, spot.z - row["pos"].z).rotated(deg_to_rad(float(row.get("yaw", 0.0))))
-	return absf(local.x) <= float(base.get("footprint_x", 4.0)) * 0.5 and absf(local.y) <= float(base.get("footprint_z", 4.0)) * 0.5
+	return covers(base, local_of(row, spot))
 
 
 # True when a standing tree's trunk comes up through the piece placed at `spot` (yaw in radians): `trunks` are [root position, trunk radius m,
@@ -2667,7 +2787,7 @@ static func over_water(cfg: Dictionary, kit_id: String, spot: Vector3, yaw: floa
 		var hx: float = float(def.get("footprint_x", 1.0)) * 0.5
 		var hz: float = float(def.get("footprint_z", 1.0)) * 0.5
 
-		for corner in [Vector2(hx, hz), Vector2(-hx, hz), Vector2(hx, -hz), Vector2(-hx, -hz)]:
+		for corner in (corners_of(def) if is_triangle(def) else [Vector2(hx, hz), Vector2(-hx, hz), Vector2(hx, -hz), Vector2(-hx, -hz)]):
 			offsets.append(Vector2(corner.x * cos(yaw) + corner.y * sin(yaw), -corner.x * sin(yaw) + corner.y * cos(yaw)))
 
 	for offset in offsets:
@@ -2751,6 +2871,10 @@ static func foundation_ground_y(cfg: Dictionary, kit_id: String, spot: Vector3, 
 	for i in nx + 1:
 		for j in nz + 1:
 			var local: Vector2 = Vector2(-half.x + 2.0 * half.x * float(i) / float(nx), -half.y + 2.0 * half.y * float(j) / float(nz))
+
+			if is_triangle(def) and not covers(def, local, 0.01):
+				continue   # the box round a triangle: only the ground under it counts
+
 			var flat: Vector2 = local.rotated(-yaw)
 			var h: float = float(height.call(spot.x + flat.x, spot.z + flat.y))
 
@@ -2880,7 +3004,7 @@ static func ground_samples(cfg: Dictionary, kit_id: String, spot: Vector3, yaw: 
 		var hx: float = float(def.get("footprint_x", 1.0)) * 0.5
 		var hz: float = float(def.get("footprint_z", 1.0)) * 0.5
 
-		for corner in [Vector2(hx, hz), Vector2(-hx, hz), Vector2(hx, -hz), Vector2(-hx, -hz)]:
+		for corner in (corners_of(def) if is_triangle(def) else [Vector2(hx, hz), Vector2(-hx, hz), Vector2(hx, -hz), Vector2(-hx, -hz)]):
 			offsets.append(Vector2(corner.x * cos(yaw) + corner.y * sin(yaw), -corner.x * sin(yaw) + corner.y * cos(yaw)))
 
 	var out: PackedFloat32Array = PackedFloat32Array()

@@ -149,3 +149,6 @@ Window 2x2, Pillar 2 m and Pillar 1 m for the seven tiers, in this order for eac
 
 ## Square timber beams (Dave 19 Dec 2026, R-BUILD-BEAMS)
 Items 1771-1778, blueprints 477-484, structure states 601-608, in this order: `log_beam_2m`, `log_upright_beam_2m`, `log_beam_4m`, `log_upright_beam_4m`, `log_beam_8m`, `log_upright_beam_8m`, `log_beam_12m`, `log_upright_beam_12m` (items.json and gathered.json next_number 1779, blueprints next_number 485). No recipe, no kit: the hammer builds them. Next free: item 1779, blueprint 485, structure state 609.
+
+## Triangle foundations and ceilings (Dave 19 Dec 2026, R-BUILD-TRIANGLES)
+Items 1779-1791, blueprints 485-497, structure states 609-621, in this order: `thatch_triangle_foundation`, `log_triangle_foundation`, `wood_triangle_foundation`, `stone_triangle_foundation`, `brick_triangle_foundation`, `engineered_triangle_foundation`, `fortified_triangle_foundation`, `log_triangle_ceiling`, `wood_triangle_ceiling`, `stone_triangle_ceiling`, `brick_triangle_ceiling`, `engineered_triangle_ceiling`, `fortified_triangle_ceiling` (items.json and gathered.json next_number 1792, blueprints next_number 498). No recipe, no kit: the hammer builds them. Next free: item 1792, blueprint 498, structure state 622.
