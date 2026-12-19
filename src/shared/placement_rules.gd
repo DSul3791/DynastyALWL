@@ -209,7 +209,6 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 
 				if piece_kind == "floor" and bool(base.get("foundation", false)):
 					heights.append_array(wall_tops_by(cfg, at, rows, gables))
-					heights.append_array(pillar_tops_by(cfg, at, rows))   # or on pillars at its corners (Dave 19 Dec 2026: a barrel rack, "a couple of pillars under some ceilings")
 				elif piece_kind == "wall" and bool(base.get("foundation", false)):
 					heights.append_array(storey_tops_at(cfg, at, rows, gables))   # a wall over a wall: on the lower wall's top or the ceiling on it
 					heights.append_array(gable_hangs_at(cfg, at, gables, float(def.get("height_m", WALL_HEIGHT_M))))   # or hung under a gable: its top on the gable's foot (newWallPlan.md 4 item 10)
@@ -227,6 +226,12 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 			for hang in pillar_hangs(cfg, def, spot, rows):
 				if best.is_empty() or float(hang[2]) < float(best[2]) - ANCHOR_TIE_M or (float(hang[2]) <= float(best[2]) + ANCHOR_TIE_M and float(hang[3]) < (float(best[3]) if best.size() > 3 else absf((best[0] as Vector3).y - spot.y))):   # a hang's height gap is to its point (the underside, an aim) or its foot (a re-snap where it stands), whichever is nearer; a stand's is to its foot
 					best = hang
+
+		if piece_kind == "floor":   # a ceiling on a pillar's top, foundation or not (Dave 19 Dec 2026): when nearer, or at a height nearer the cursor's
+			var held_up: Array = ceiling_on_pillars(cfg, spot, rows)
+
+			if not held_up.is_empty() and (best.is_empty() or float(held_up[2]) < float(best[2]) - ANCHOR_TIE_M or (float(held_up[2]) <= float(best[2]) + ANCHOR_TIE_M and absf((held_up[0] as Vector3).y - spot.y) < absf((best[0] as Vector3).y - spot.y))):
+				best = held_up
 
 		if piece_kind == "floor":   # a ceiling beside a standing ceiling, near a foundation (R-BUILD-CEILING-REACH): when nearer than any foundation cell
 			var hung: Array = ceiling_beside(cfg, spot, rows)
@@ -339,21 +344,18 @@ static func wall_tops_by(cfg: Dictionary, cell: Vector3, rows: Array, gables: Ar
 	return out
 
 
-# The tops of the pillars standing at the corners of the ceiling cell whose middle is `cell` (a 2 x 2 m cell: its corners are 1.41 m from the
-# middle), above the cell's own foundation height: a ceiling cell may lie on them (Dave 19 Dec 2026: "use a couple of pillars under some ceilings to
-# make a barrel rack ... make them 2m tall").
-const PILLAR_CORNER_M := 1.414
-const PILLAR_CORNER_SLACK_M := 0.15
+# A ceiling cell lying on the top of a pillar at one of its corners, with or without a foundation under it (Dave 19 Dec 2026: "use a couple of pillars
+# under some ceilings to make a barrel rack ... make them 2m tall"; "pillars dont need foundations"): the free cell (2 m) whose corner is a standing
+# pillar's top, nearest the cursor across the ground within ANCHOR_REACH_M (ties: the nearer height). [spot, yaw, ground distance], or [] when none.
+const CEILING_HALF_M := 1.0
 
 
-static func pillar_tops_by(cfg: Dictionary, cell: Vector3, rows: Array) -> Array:
-	var out: Array = []
+static func ceiling_on_pillars(cfg: Dictionary, spot: Vector3, rows: Array) -> Array:
+	var best: Array = []
 
 	for row in rows:
-		var apart: float = Vector2(cell.x - float(row["pos"].x), cell.z - float(row["pos"].z)).length()
-
-		if absf(apart - PILLAR_CORNER_M) > PILLAR_CORNER_SLACK_M or float(row["pos"].y) < cell.y - 0.05:
-			continue
+		if Vector2(spot.x - row["pos"].x, spot.z - row["pos"].z).length() > ANCHOR_REACH_M + CEILING_HALF_M * 1.5:
+			continue   # the cheap test first: the ghost asks this every frame
 
 		var def: Dictionary = structure_of_state(cfg, int(row["state"]))
 
@@ -362,10 +364,17 @@ static func pillar_tops_by(cfg: Dictionary, cell: Vector3, rows: Array) -> Array
 
 		var top: float = snappedf(float(row["pos"].y) + float(def.get("height_m", WALL_HEIGHT_M)), 0.001)
 
-		if not out.has(top):
-			out.append(top)
+		for corner in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+			var at: Vector3 = Vector3(float(row["pos"].x) + corner.x * CEILING_HALF_M, top, float(row["pos"].z) + corner.y * CEILING_HALF_M)
+			var d: float = Vector2(spot.x - at.x, spot.z - at.z).length()
 
-	return out
+			if d >= ANCHOR_REACH_M or _floor_at(cfg, at, rows):
+				continue
+
+			if best.is_empty() or d < float(best[2]) - ANCHOR_TIE_M or (d <= float(best[2]) + ANCHOR_TIE_M and absf(at.y - spot.y) < absf((best[0] as Vector3).y - spot.y)):
+				best = [at, 0, d]
+
+	return best
 
 
 # Where a wall on a foundation's edge point `at` may stand above the foundation: on the top of each wall whose run holds it and on each ceiling whose edge

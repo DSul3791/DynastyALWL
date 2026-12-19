@@ -161,6 +161,11 @@ func _init() -> void:
 	var on_pillar: Array = Rules.snap(cfg, "floor_section_kit", Vector3(51.0, 12.2, 51.0), 0, rack_rows)
 	check(bool(on_pillar[2]) and is_equal_approx(on_pillar[0].y, 12.3), "a ceiling cell lies on a 2 m pillar at its corner (%s)" % str(on_pillar))
 	check(is_equal_approx(Rules.snap(cfg, "floor_section_kit", Vector3(51.0, 10.2, 51.0), 0, rack_rows)[0].y, 10.3), "aimed low, the same cell still lies on the foundation")
+	var ground_pillar: Array = [{"pos": Vector3(70.0, 10.0, 70.0), "state": 573}]   # a 2 m pillar on bare ground is a foundation for a ceiling (Dave 19 Dec 2026: "pillars dont need foundations")
+	var on_ground_pillar: Array = Rules.snap(cfg, "floor_section_kit", Vector3(69.2, 11.8, 69.1), 0, ground_pillar)
+	check(bool(on_ground_pillar[2]) and on_ground_pillar[0] == Vector3(69.0, 12.0, 69.0), "a ceiling cell lies on a ground pillar's top with no foundation (%s)" % str(on_ground_pillar))
+	var rack_built: Array = ground_pillar + [{"pos": Vector3(69.0, 12.0, 69.0), "state": 51}]
+	check(Rules.snap(cfg, "floor_section_kit", Vector3(69.2, 11.8, 69.1), 0, rack_built)[0] != Vector3(69.0, 12.0, 69.0), "a cell already laid there is not offered again")
 	check(not bool(Rules.snap(cfg, "wall_section_kit", Vector3(60.0, 10.0, 60.0), 0, base_rows)[2]), "far from the foundation a wall uses the plain grid")
 	var beside_rows: Array = [{"pos": Vector3(50.0, 11.0, 50.0), "state": 25, "yaw": 0.0}]
 	var next_to: Array = Rules.snap(cfg, "foundation_section_kit", Vector3(53.1, 10.0, 50.3), 0, beside_rows)
