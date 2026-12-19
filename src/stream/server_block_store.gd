@@ -530,7 +530,8 @@ func _load_edit(buffer: VoxelBuffer, block: Vector3i, lod: int) -> int:
 # The generated-ground cache, one call at a time (robot play test 23 Nov 2026: "ERROR: database is locked" twice at load_block). The SQLite
 # stream gives each worker thread its own connection; a read on one while another thread's save was writing the stream's cached blocks out
 # waited about a second in SQLite, then failed, and the worker made the block again. With every call taken in turn under one lock, a read
-# waits at most for one write-out (tens of ms) and never fails (test_block_store_lock).
+# waits at most for one write-out and never fails (test_block_store_lock). A write-out takes as long as the disk needs: a read beside one waited
+# 849 ms in 1 Lane A round of 4 (19 Dec 2026); ground workers, water and settle read on their own threads, so a slow one delays ground, not a frame (the frame waits only at its save flush).
 func _cache_load(cache: VoxelStreamSQLite, buffer: VoxelBuffer, block: Vector3i, lod: int) -> int:
 	_cache_db_mutex.lock()
 	var result: int = cache.load_voxel_block(buffer, block, lod)

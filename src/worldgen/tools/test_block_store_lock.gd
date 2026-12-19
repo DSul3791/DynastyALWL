@@ -11,7 +11,7 @@ const BlockStore := preload("res://src/stream/server_block_store.gd")
 const Layout := preload("res://src/worldgen/runtime/terrain_layout.gd")
 const THREADS := 5
 const PER_THREAD := 6000
-const WAIT_MAX_US := 300000   # without the lock a read beside a write-out waited about a second, then failed
+const WAIT_OVER_US := 100000   # a read waits for at most one write-out, plus this (without the lock a read beside a write-out waited about a second, then failed)
 
 var failures: int = 0
 var store
@@ -19,6 +19,7 @@ var stream: VoxelStreamSQLite
 var counts: Array = [0, 0, 0]
 var wrong: int = 0
 var worst_us: int = 0
+var worst_save_us: int = 0   # the longest save: the one that wrote the stream's cached blocks out (its length is the disk's)
 var next_key: int = 0
 var saved: Dictionary = {}   # every key saved
 var m: Mutex = Mutex.new()
@@ -59,9 +60,12 @@ func worker() -> void:
 
 		if r != VoxelStream.RESULT_BLOCK_FOUND:
 			buf.fill(key.x % 200 + 1, Layout.CHANNEL_ROCK)
+			var s0: int = Time.get_ticks_usec()
 			store._cache_save(stream, BlockStore.copy_of(buf), key, 0)
+			var ds: int = Time.get_ticks_usec() - s0
 			m.lock()
 			saved[key] = true
+			worst_save_us = maxi(worst_save_us, ds)
 			m.unlock()
 
 
@@ -84,10 +88,13 @@ func _init() -> void:
 		t.wait_to_finish()
 
 	var took: int = Time.get_ticks_msec() - t_start
-	print("  %d reads in %d ms: %d failed, %d missing, %d found; longest read %d us" % [THREADS * PER_THREAD, took, counts[0], counts[1], counts[2], worst_us])
+	print("  %d reads in %d ms: %d failed, %d missing, %d found; longest read %d us, longest save (a write-out) %d us" % [THREADS * PER_THREAD, took, counts[0], counts[1], counts[2], worst_us, worst_save_us])
 	check(counts[0] == 0, "no read of the generated-ground cache fails while other threads save (%d failed)" % counts[0])
 	check(wrong == 0 and counts[2] > 0, "every block read back is the one saved (%d wrong of %d)" % [wrong, counts[2]])
-	check(worst_us < WAIT_MAX_US, "no read waits long beside a write-out (%d us)" % worst_us)
+	# A read waits for one write-out at most. The write-out's own length is the disk's (Lane A, 19 Dec 2026: up to 849 ms in 1 round of 4 against
+	# a fixed 300 ms limit), so the read is measured against the longest save, not a fixed time. Only worker threads read here (ground workers,
+	# the water thread, the settle thread); the server frame takes the lock only at its save flush and the "Dump ground here" debug read.
+	check(worst_us < worst_save_us + WAIT_OVER_US, "no read waits longer than one write-out (read %d us, write-out %d us)" % [worst_us, worst_save_us])
 
 	# After a flush taken under the same lock, every block saved is in the file.
 	store._cache_db_mutex.lock()
