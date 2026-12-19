@@ -781,7 +781,7 @@ func animal_hit(id: int, body_zone: int, at: Vector3) -> void:
 	animal_hit_point_received.emit(id, body_zone, at)
 
 
-# The character's skills (protocol 37, data/items/skills.json): attributes [strength, memory] (-10..10) and one row
+# The character's skills (protocol 37, data/items/skills.json): attributes [strength, memory, age in whole years] and one row
 # [skill index in the file's "skills" order, working level 0..100, rusty 0/1, cap, training level, practised today 0/1, effective value, percent of the way to the next level 0..99, percent of today's gain left 0..100] for every skill the character has practised or reads above 1 through training.
 # Sent at hello and when a level, attribute or rusty flag changes (at most every 5 s).
 @rpc("authority", "call_remote", "reliable")

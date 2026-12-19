@@ -12,6 +12,19 @@ const SECONDS_PER_DAY := 86400.0
 # A new world starts on day 100 (early summer) at 08:00 (moderator, 31 Oct 2026: from day 30 of spring nothing with berries or nuts was in season for about 62 real hours).
 const START_SECONDS := (100.0 * 24.0 + 8.0) * 3600.0
 
+# Age (life-stages plan piece 1; Design_Ideas_Approved.md "Aging and lifespan"). Stage names are approved; the 18/30/50 limits are the
+# thread's pick (PROVISIONAL AGE-1): 18 = earliest marriage, 50 = retirement age in the approved text.
+const STAGE_LIMITS := [[18, "child"], [30, "young adult"], [50, "adult"]]
+
+
+static func life_stage(age_years: int) -> String:
+	for limit in STAGE_LIMITS:
+		if age_years < int(limit[0]):
+			return str(limit[1])
+
+	return "elder"
+
+
 var seconds: float = START_SECONDS    # game seconds since the world began
 
 

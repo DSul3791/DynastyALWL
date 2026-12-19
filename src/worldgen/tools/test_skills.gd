@@ -10,6 +10,7 @@ const Net := preload("res://src/stream/terrain_net.gd")
 const Rules := preload("res://src/shared/skill_rules.gd")
 const Classes := preload("res://src/shared/skill_classes.gd")
 const Web := preload("res://src/shared/skill_web.gd")
+const GameClockScript := preload("res://src/shared/game_clock.gd")
 
 var failures: int = 0
 var sent: Array = []
@@ -295,12 +296,24 @@ func _init() -> void:
 	again.peer_connected_hello(1, "skill-key-0001")
 	check(int(again._characters["skill-key-0001"]["skills"]["woodcutting"]["t"]) == 1, "training reloads")
 	check(int(again._characters["skill-key-0001"]["strength"]) == 90, "the strength attribute reloads")
+	# Age record (life-stages piece 1): a new character is 20, the lifespan is kept 45..85, both reload, age follows the clock.
+	var life: float = float(again._characters["skill-key-0001"].get("lifespan", 0.0))
+	check(again.age_of(1) == 20 and life >= 45.0 and life <= 85.0, "a new character is 20 with a lifespan of 45 to 85 (%d, %.2f)" % [again.age_of(1), life])
+	check(int(again._characters["skill-key-0001"]["born_day"]) == int(items._characters["skill-key-0001"]["born_day"]), "the birth day reloads")
+	clock[0] = day0 + 365.0 * 86400.0
+	check(again.age_of(1) == 21, "a year of 365 game days later the character is 21")
+	again._sync_skills(1, true)
+	check(sent.back()[1].size() == 3 and int(sent.back()[1][2]) == 21, "the client gets the age as the third attribute (%s)" % str(sent.back()[1]))
+	clock[0] = day0
+	check(GameClockScript.life_stage(17) == "child" and GameClockScript.life_stage(20) == "young adult" and GameClockScript.life_stage(30) == "adult" and GameClockScript.life_stage(50) == "elder", "the life stages by age")
 	check(not FileAccess.file_exists(dir + "/characters.json.v1.bak"), "a current save needs no migration backup")
 
 	# An older save (protocol 37 records, no skills_v): backed up once, migrated on load, dry run changes nothing.
 	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(dir + "/characters.json"))
 	raw["players"]["skill-key-0001"].erase("skills_v")
 	raw["players"]["skill-key-0001"]["skills"] = {"mining": {"p": 100.0, "peak": 100.0, "trained": 0.0}}
+	raw["players"]["skill-key-0001"].erase("born_day")   # a save from before the age record
+	raw["players"]["skill-key-0001"].erase("lifespan")
 	var out: FileAccess = FileAccess.open(dir + "/characters.json", FileAccess.WRITE)
 	out.store_string(JSON.stringify(raw))
 	out.close()
@@ -312,6 +325,7 @@ func _init() -> void:
 	old.peer_connected_hello(1, "skill-key-0001")
 	check(FileAccess.file_exists(dir + "/characters.json.v1.bak"), "the first migration keeps a copy of the old file")
 	check(Web.raw_value(old._skills_cfg, "mining", old._characters["skill-key-0001"]["skills"]["mining"]) > 21.0, "the old record is migrated on load")
+	check(old.age_of(1) == 20 and old._characters["skill-key-0001"].has("lifespan"), "an old save gets age 20 and a lifespan at the update")
 
 	raw["players"]["skill-key-0001"].erase("skills")
 	raw["players"]["skill-key-0001"].erase("strength")
