@@ -81,6 +81,10 @@ func pass_hours(coops, id: int, h: float) -> bool:
 	clock[0] += h * 3600.0
 	return coops.catch_up(id)
 
+# Wheat by real weight (Dave 18 Dec 2026, R-FARM-GRAIN-LOOP: a grain is 45 mg): the grains that weigh `kg`.
+func grain(items, kg: float) -> int:
+	return ceili(kg / CarryRules.weight_of("wheat", items._carry_cfg))
+
 
 func _init() -> void:
 	var items = make(true)
@@ -153,10 +157,11 @@ func _init() -> void:
 	var small: int = lay(items, Vector3(40.0, 10.0, 0.0), "wicker_bird_cage")
 	check(items.drop_in_world(hen, 2, Vector3(41.0, 10.0, 1.0)) and box_of(items, small).count_of(hen) == 1, "a Wicker bird cage takes one bird; the other runs off")
 	box_of(items, small).add(carrot, 5)
-	box_of(items, small).add(wheat, 3)
+	var day_seed: int = grain(items, 0.2)
+	box_of(items, small).add(wheat, day_seed)
 	coops.catch_up(small)
 	pass_hours(coops, small, 24.0)
-	check(box_of(items, small).count_of(carrot) == 5 and box_of(items, small).count_of(wheat) < 3, "a caged bird eats seed, not carrots")
+	check(box_of(items, small).count_of(carrot) == 5 and box_of(items, small).count_of(wheat) < day_seed, "a caged bird eats seed, not carrots")
 	check(int(items._items[small]["struct"]["pen_tame"].get("live_chicken", 0)) == 1, "a chicken is tame after one fed day (its taming days)")
 
 	# The Animal cage (Dave 5 Dec 2026, R-ANIMAL-CAGES: "the rabbit cages should just be animal cages you can put any live small animal in it.
@@ -188,14 +193,14 @@ func _init() -> void:
 	pass_hours(coops, mixed, 50.0)
 	check(mbox.count_of(hen) == 0 and mbox.count_of(items.table.number_of("whole_chicken")) == 1 and mbox.count_of(rabbit) == 1, "past 3 game days with no seed the hen has died, its carcass in the cage; the fed rabbit lives")
 	check(mbox.count_of(items.table.number_of("live_pheasant")) == 1, "one bird died, not both: the pheasant is still there")
-	mbox.add(wheat, 5)
+	mbox.add(wheat, grain(items, 1.0))
 	pass_hours(coops, mixed, 24.0)
-	check(int(mst["pen_tame"].get("live_rabbit", 0)) == 1 and not mst.get("feed_by", {}).get("seed", {}).has("hungry_h") and mbox.count_of(wheat) < 5, "four fed days and the rabbit is tame; with wheat in it the pheasant eats again")
+	check(int(mst["pen_tame"].get("live_rabbit", 0)) == 1 and not mst.get("feed_by", {}).get("seed", {}).has("hungry_h") and mbox.count_of(wheat) < grain(items, 1.0), "four fed days and the rabbit is tame; with wheat in it the pheasant eats again")
 
 	# A chick put in the Animal cage is shown in it, drawn smaller, and grows on the birds' seed.
 	var chick: int = items.table.number_of("chick")
 	mbox.add(chick, 1)
-	mbox.add(wheat, 20)
+	mbox.add(wheat, grain(items, 1.0))
 	pass_hours(coops, mixed, 1.0)
 	check(coops._wanted(items._items[mixed], coops.held(mixed)).has(["chick", true]) and (mst.get("brood", {}).get("chick", []) as Array).size() == 1, "a chick in the Animal cage is kept growing and shown in it")
 	var grown0: int = int(mst["brood"]["chick"][0][0]) if mst.has("brood") else -1

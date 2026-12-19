@@ -11,6 +11,7 @@ extends SceneTree
 
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
+const CarryRules := preload("res://src/shared/carry_rules.gd")
 const DIR := "user://test_coop_breeding"
 const KEY := "breed-key-00000001"
 
@@ -70,6 +71,10 @@ func hours(coops, id: int, h: float) -> void:
 	clock[0] += h * 3600.0
 	coops.catch_up(id)
 
+# Wheat by real weight (Dave 18 Dec 2026, R-FARM-GRAIN-LOOP: a grain is 45 mg): the grains that weigh `kg`.
+func grain(items, kg: float) -> int:
+	return ceili(kg / CarryRules.weight_of("wheat", items._carry_cfg))
+
 
 func _init() -> void:
 	var items = make()
@@ -101,7 +106,7 @@ func _init() -> void:
 	coops.cfg["lay"]["live_chicken"] = ["egg", 24.0]   # a sure egg each hour
 	coops.cfg["fertile_share"] = 1.0
 	box.add(n.call("live_chicken"), 2)
-	box.add(n.call("wheat"), 40)
+	box.add(n.call("wheat"), grain(items, 2.0))
 	coops.catch_up(coop)
 	hours(coops, coop, 1.0)
 	check(box.count_of(n.call("egg")) == 2 and not st.has("fertile"), "two hens without a rooster lay two eggs, none fertile")
@@ -160,7 +165,7 @@ func _init() -> void:
 	var before: int = int(st["brood"]["chick"][0][0])
 	hours(coops, coop, 2.0)
 	check(int(st["brood"]["chick"][0][0]) == before, "a hungry chick does not grow")
-	box.add(n.call("wheat"), 40)
+	box.add(n.call("wheat"), grain(items, 2.0))
 
 	# Chicks and young birds never count against the room, and eat a share of an adult.
 	var p: Dictionary = coops.pen("crude_chicken_coop")
