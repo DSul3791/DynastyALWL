@@ -106,6 +106,7 @@ func _make() -> Array:
 	town.npcs = npcs
 	npcs.town_plan = func(npc): return town.plan(npc)
 	town.setup(DIR)
+	town.cfg["scan"]["ms_per_tick"] = 1.0e6   # the whole scan in the hiring tick: this test checks order, not timing
 	return [town, npcs]
 
 
@@ -305,6 +306,17 @@ func _init() -> void:
 	var road_jobs: Array = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) == "road")
 	check(not road_jobs.is_empty() and int(road_jobs[0]["prio"]) == 100 and (road_jobs[0]["after"] as Array).size() == 12, "road orders wait for the twelve roundabout paths; Sea Lane's first section first")
 	check(str(road_jobs.back()["name"]).begins_with("Mountain Rd") and int(road_jobs.back()["prio"]) >= 300, "Mountain Rd's sections come last")
+
+	# The scan in parts (one heading a tick here): the same places as the whole scan, and the centre only once it is done.
+	scan_town.cfg["scan"]["ms_per_tick"] = 0.0
+	var part_t: Dictionary = scan_town.towns[0].duplicate(true)
+	part_t.erase("places")
+	var parts: int = 1
+
+	while not scan_town._scan_some(part_t):
+		parts += 1
+
+	check(parts == 32 and part_t["places"] == places and not part_t.has("scan_run"), "the scan in %d parts finds the same places" % parts)
 
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
