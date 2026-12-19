@@ -2799,6 +2799,12 @@ func _update_blueprint() -> void:
 			if not is_nan(middle):
 				_blueprint.global_position.y = PlacementRules.seated_ground(_placement, kit, _blueprint_at, deg_to_rad(float(_blueprint_yaw)), probe, middle)
 
+		if blueprint_state == "" and bool(PlacementRules.structure_of_kit(_placement, kit).get("foundation", false)):   # shown at the middle of its ground's high and low, as the server sets it (R-BUILD-FOUNDATION-LEVEL)
+			var level_y: float = PlacementRules.foundation_ground_y(_placement, kit, _blueprint_at, deg_to_rad(float(_blueprint_yaw)), probe)
+
+			if not is_nan(level_y):
+				_blueprint.global_position.y = level_y + float(lift_steps) * PlacementRules.LIFT_STEP_M
+
 		if blueprint_state == "" and PlacementRules.structure_of_kit(_placement, kit).has("needs_base_lift_m"):   # shown on its own foundation, as the server sets it
 			var base_y: float = PlacementRules.own_base_y(_placement, kit, _blueprint_at, deg_to_rad(float(_blueprint_yaw)), probe)
 
