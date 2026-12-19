@@ -5660,6 +5660,16 @@ static func food_bowl() -> Node3D:
 	return root
 
 
+# The Large bowl, 0.6 x 0.6 (Dave 19 Dec 2026: "a sink can just be a bowl on a table ... scale up a bowl"): a wide wooden wash bowl on a table top,
+# a little water standing in it. Not solid: it sits on the table.
+static func large_bowl() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	_cyl(root, 0.2, 0.16, Vector3(0.0, 0.08, 0.0), _planks, 14, 0.3)                           # the bowl, wider at the rim
+	_cyl(root, 0.27, 0.015, Vector3(0.0, 0.12, 0.0), _still_water(), 14)                      # the water in it, below the rim
+	return root
+
+
 # The Tub, 1.4 x 0.8: a long coopered wooden bathtub with two iron hoops, water standing in it.
 static func tub() -> Node3D:
 	_tier_materials()

@@ -2526,7 +2526,12 @@ func _send_plan(pieces: Array) -> void:
 	client.items.net.notice_received.connect(func(text: String) -> void: _plan_notices[text] = int(_plan_notices.get(text, 0)) + 1)
 
 	for piece in pieces:
-		client.items.net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), Rules.PLAN_PLACE_FLAG, int(piece["yaw"]), piece["pos"])
+		if piece.has("yaw_f"):   # a pipe run or a tap, as held_item._plan_step sends it (Net.ACT_PLAN_PIPE)
+			var code: int = int(round(float(piece["len"]) * 1000.0)) + 100000 * int(round((float(piece["pitch"]) + 90.0) * 100.0))
+			client.items.net.inventory_action.rpc_id(1, Net.ACT_PLAN_PIPE, int(piece["bp"]), code, int(round(float(piece["yaw_f"]) * 100.0)) % 36000, piece["pos"])
+			continue
+
+		client.items.net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), int(piece.get("lift", 0)) + Rules.PLAN_PLACE_FLAG, int(piece["yaw"]), piece["pos"])
 
 	print("shot runner: plan %s: %d pieces sent" % [plan_name, pieces.size()])
 
@@ -2600,11 +2605,18 @@ func _report_plan() -> void:
 
 	var missing: Array = []
 
-	for index in _plan_sent.size():
+	for index in _plan_sent.size():   # one site to one piece: a door and its doorway, a window and its glass, stand at one spot (Lane A 19 Dec 2026: 167 counted for 164 placed)
 		var at: Vector3 = _plan_sent[index]["pos"]
+		var nearest: int = -1
 
-		if not sites.any(func(p): return (p as Vector3).distance_to(at) < 0.7):
+		for n in sites.size():
+			if (sites[n] as Vector3).distance_to(at) < 0.7 and (nearest < 0 or (sites[n] as Vector3).distance_to(at) < (sites[nearest] as Vector3).distance_to(at)):
+				nearest = n
+
+		if nearest < 0:
 			missing.append(index)
+		else:
+			sites.remove_at(nearest)
 
 	print("shot runner: plan placed %d of %d pieces as sites" % [_plan_sent.size() - missing.size(), _plan_sent.size()])
 

@@ -203,6 +203,14 @@ static func capture(rows: Array, bp_of_state: Dictionary, near: Vector3) -> Dict
 		var local: Vector3 = ((row["pos"] as Vector3) - (anchor["pos"] as Vector3)).rotated(Vector3.UP, turn)
 		rest.append({"bp": int(bp_of_state[int(row["state"])]), "dx": snappedf(local.x, 0.01), "dy": snappedf(local.y, 0.01), "dz": snappedf(local.z, 0.01), "yaw": fposmod(float(row["yaw"]) - float(anchor["yaw"]), 360.0)})
 
+		if bool(row.get("fit", false)):
+			rest[-1]["fit"] = true   # a tap: placed by its exact spot, like a pipe run
+
+		if row.has("len"):   # a pipe run (Dave 19 Dec 2026: pipes go in plans): its length and slope; its turn kept to the hundredth of a degree
+			rest[-1]["len"] = snappedf(float(row["len"]), 0.001)
+			rest[-1]["pitch"] = snappedf(float(row.get("pitch", 0.0)), 0.01)
+			rest[-1]["yaw"] = snappedf(float(rest[-1]["yaw"]), 0.01)
+
 	rest.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["dy"]) < float(b["dy"]) if absf(float(a["dy"]) - float(b["dy"])) > 0.05 else Vector2(a["dx"], a["dz"]).length() < Vector2(b["dx"], b["dz"]).length())
 	pieces.append_array(rest)
 
@@ -225,5 +233,10 @@ static func placements(plan: Dictionary, at: Vector3, yaw_deg: float) -> Array:
 	for piece in plan["pieces"]:
 		var offset: Vector3 = Vector3(float(piece["dx"]), float(piece["dy"]), float(piece["dz"])).rotated(Vector3.UP, turn)
 		out.append({"bp": int(piece["bp"]), "pos": at + offset, "yaw": int(round(fposmod(float(piece["yaw"]) + yaw_deg, 360.0))) % 360})
+
+		if piece.has("len") or bool(piece.get("fit", false)):   # a pipe run or a tap: sent with its exact turn, length and slope (held_item._plan_step)
+			out[-1]["yaw_f"] = fposmod(float(piece["yaw"]) + yaw_deg, 360.0)
+			out[-1]["len"] = float(piece.get("len", 0.0))
+			out[-1]["pitch"] = float(piece.get("pitch", 0.0))
 
 	return out
