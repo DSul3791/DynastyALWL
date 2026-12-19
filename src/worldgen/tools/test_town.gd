@@ -281,11 +281,14 @@ func _init() -> void:
 	scan_town.plan_centre(scan_town.towns[0])
 	var hall_site: Array = scan_town.towns[0]["centre"]["hall_site"]
 	check(float(hall_site[0]) > 20000.0 + 20.0, "the hall site is on the mountain side (%s)" % str(hall_site))
+	var centre: Dictionary = scan_town.towns[0]["centre"]
+	check(centre["stone"] == [20000.0, 5000.0] and float(centre["well"][0]) < 20000.0 - 5.0, "the founding stone holds the exact centre; the well stands off it, away from the hall (%s)" % str(centre["well"]))
 
 	# The main roads (plan stage 3): Sea Lane, River Rd, Mountain Rd, in that order, after the centre's paths; the sea road stops at the shore.
 	var st: Dictionary = scan_town.towns[0]
 	check((st["roads"] as Array).map(func(r): return str(r["name"])) == ["Sea Lane", "River Rd", "Mountain Rd"], "three main roads, named, in order (%s)" % str((st["roads"] as Array).map(func(r): return str(r["name"]))))
-	var targets: Dictionary = {"Sea Lane": Vector2(19600.0, 5000.0), "River Rd": Vector2(20000.0, 5320.0), "Mountain Rd": Vector2(20300.0, 5000.0)}
+	var pl: Dictionary = st["places"]
+	var targets: Dictionary = {"Sea Lane": Vector2(19600.0, 5000.0), "River Rd": Vector2(float(pl["fresh"][0]), float(pl["fresh"][1])), "Mountain Rd": Vector2(float(pl["mountain"][0]), float(pl["mountain"][1]))}
 
 	for road in st["roads"]:
 		var last: Array = (road["points"] as Array).back()

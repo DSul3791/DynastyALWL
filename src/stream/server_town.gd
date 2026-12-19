@@ -515,13 +515,13 @@ func plan_centre(t: Dictionary) -> void:
 	var mdir: Vector2 = toward.normalized() if toward.length() > 0.1 else Vector2.RIGHT
 	var layout: String = _layout_of(t)
 	var half: float = float(cc.get(layout, {}).get("half_m", 20.0))
-	var well: Vector2 = from
+	var well: Vector2 = from - mdir * float(cc.get("well_from_stone_m", 8.0))   # the founding stone under its pavilion holds the exact centre (Dave 19 Dec); the well stands off it, away from the hall
 
 	if layout == "courtyard":
 		well = from - mdir * (half + float(cc.get("courtyard", {}).get("well_out_m", 20.0)))   # the well in its own small area, off the work yard's far side
 
 	var hall: Vector2 = from + mdir * (half + float(cc.get("hall_back_m", 14.0)))   # the hall faces the centre from the mountain side
-	t["centre"] = {"layout": layout, "half_m": half, "dir": mdir.angle(), "well": [well.x, well.y], "hall_site": [hall.x, hall.y]}
+	t["centre"] = {"layout": layout, "half_m": half, "dir": mdir.angle(), "stone": [from.x, from.y], "well": [well.x, well.y], "hall_site": [hall.x, hall.y]}
 	var corners: Array = _centre_ring(from, mdir, layout, half)
 	var jobs: Array = t.get("jobs", [])
 
