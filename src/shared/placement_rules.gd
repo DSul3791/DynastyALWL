@@ -885,12 +885,15 @@ static func roof_gable_pick(cfg: Dictionary, def: Dictionary, spot: Vector3, row
 # it rises across the edge, the one of its two ways within 45 degrees of the way the player faces (its -Z; `yaw_deg`): so the edge must lie across the
 # facing. The turn that comes back is the edge's (a building on a foundation turned any way, local_of), not the camera's.
 # `mode` 0: the anchored end is the low one, the panel goes on past the edge and rises (a roof leaving a wall top); `mode` 1: the anchored end is the high one,
-# the panel comes back the other way and falls from the edge. Returns [spot, yaw in degrees, true], or [] when no edge across the facing is near.
+# the panel comes back the other way and falls from the edge. The wheel is only the default (Dave 19 Dec 2026: panels "should also be able to hang down and
+# connect on the top side"): where the other way's middle is ROOF_OTHER_WAY_M nearer the cursor than the wheel's, the other way is taken, so aimed under a
+# wall top on its outside a panel hangs from it, aimed over it one rises. Returns [spot, yaw in degrees, true], or [] when no edge across the facing is near.
 # `spot` is the cursor, or an earlier answer (the client sends the ghost's middle, and the server snaps again): the edge counts by the nearer of its own
 # distance to `spot` and its panel's middle's, across the ground, so an answer snaps to itself. Of tied edges the one nearest the cursor's height wins.
 # A `spot` that is the middle of the panel the OTHER mode would put on an edge (within 0.05 m across the ground, PLAN_PANEL_RISE_M in height) is that panel: a saved building plan replays pieces by
 # position and turn only, so a falling panel comes back falling whatever mode the replay sends.
 const PLAN_PANEL_RISE_M := 0.5   # a replayed panel this near the other mode's middle in height is that panel
+const ROOF_OTHER_WAY_M := 0.75   # the other way on an edge wins when its middle is this much nearer the cursor than the wheel's
 
 static func roof_panel_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: int, mode: int, rows: Array) -> Array:
 	var facing: Vector2 = Vector2(-sin(deg_to_rad(float(yaw_deg))), -cos(deg_to_rad(float(yaw_deg))))
@@ -916,6 +919,9 @@ static func roof_panel_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw
 			return [other, yaw, true]   # across the ground exact, in height near: a plan set down on uneven ground stands a little higher or lower than it was drawn (Dave 19 Dec 2026, town hall porch roof)
 
 		var middle: Vector3 = Vector3(at.x + leave.x * half_run, at.y + (-half_rise if mode > 0 else half_rise), at.z + leave.y * half_run)
+
+		if spot.distance_to(other) < spot.distance_to(middle) - ROOF_OTHER_WAY_M:
+			middle = other   # aimed clearly at the other way on this edge: hanging down from it or rising from it, whatever the wheel (Dave 19 Dec 2026)
 		var d: float = minf(Vector2(spot.x - at.x, spot.z - at.z).length(), Vector2(spot.x - middle.x, spot.z - middle.z).length())
 
 		if d >= ANCHOR_REACH_M:
