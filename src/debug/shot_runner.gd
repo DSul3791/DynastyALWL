@@ -2607,7 +2607,10 @@ func _plan_quiet(now: int) -> bool:
 	if now - _plan_quiet_msec < 500 and _plan_seen >= 0:
 		return false
 
-	var seen: int = _plan_refusals.size()
+	var seen: int = 0
+
+	for text in _plan_notices:   # every notice, "Blueprint down" too: the first sites can reach the client more than 12 s after the pieces go (Lane A 19 Dec 2026)
+		seen += int(_plan_notices[text])
 
 	for wid in client.items._world:
 		if client.items._world[wid].get("site") != null:
