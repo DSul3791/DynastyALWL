@@ -443,6 +443,12 @@ func _init() -> void:
 			want_item.call(day_item, "drops.json fruit_tree.%s.day_item" % key)
 			obtainable[day_item] = true   # the Night plum: picked by day its fruit is this item (server_items._gather_fruit_tree)
 
+		var unripe_item: String = String((drops.get("fruit_tree", {}) as Dictionary).get(key, {}).get("unripe", ""))
+
+		if unripe_item != "":
+			want_item.call(unripe_item, "drops.json fruit_tree.%s.unripe" % key)
+			obtainable[unripe_item] = true   # picked too early its fruit is this item (server_items._gather_fruit_tree, GatherRules.unripe)
+
 	for group in ["by_species", "by_kind"]:
 		for key in drops.get(group, {}):
 			if group == "by_species" and not species.has(key):

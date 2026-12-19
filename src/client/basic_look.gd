@@ -71,6 +71,15 @@ const ART_OVERRIDES := {
 	"figs": {"shape": "fruit", "color": "#5a3a4a", "size": 0.7},
 	"olives": {"shape": "fruit", "color": "#6a7a3a", "size": 0.4},
 	"pomegranates": {"shape": "fruit", "color": "#b02a2a", "size": 1.0},
+	"unripe_apples": {"shape": "fruit", "color": "#a77a77", "size": 1.0},     # the ripe apple_autumn look, muted like tree_builder _unripe_finish
+	"unripe_pears": {"shape": "fruit", "color": "#d1c9a7", "size": 1.05},     # the ripe pear_autumn look, muted like tree_builder _unripe_finish
+	"unripe_cherries": {"shape": "fruit", "color": "#9c6e74", "size": 0.5},     # the ripe sour_cherries look, muted like tree_builder _unripe_finish
+	"unripe_plums": {"shape": "fruit", "color": "#857585", "size": 0.7},     # the ripe plums look, muted like tree_builder _unripe_finish
+	"unripe_quinces": {"shape": "fruit", "color": "#d6cea0", "size": 1.2},     # the ripe quince look, muted like tree_builder _unripe_finish
+	"unripe_medlars": {"shape": "fruit", "color": "#9c9284", "size": 0.8},     # the ripe medlar look, muted like tree_builder _unripe_finish
+	"unripe_figs": {"shape": "fruit", "color": "#887e83", "size": 0.7},     # the ripe figs look, muted like tree_builder _unripe_finish
+	"unripe_olives": {"shape": "fruit", "color": "#9ea38e", "size": 0.4},     # the ripe olives look, muted like tree_builder _unripe_finish
+	"unripe_pomegranates": {"shape": "fruit", "color": "#a77a7a", "size": 1.0},     # the ripe pomegranates look, muted like tree_builder _unripe_finish
 	"mangoes": {"shape": "fruit", "color": "#e8a030", "size": 1.2},
 	"oranges": {"shape": "fruit", "color": "#e88a20", "size": 1.0},
 	"lemons": {"shape": "fruit", "color": "#e8d838", "size": 0.9},
