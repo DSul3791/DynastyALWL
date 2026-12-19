@@ -2,7 +2,7 @@ extends SceneTree
 
 # The hammer's "Remove blueprints" (Dave 18 Dec 2026: "is there anyway to remove standing blueprints all at once", "I cant reach the second floor"):
 # - the aimed blueprint and every blueprint of the player's own joined to it come down, from up to the plan reach away;
-# - a built piece among them, a lone blueprint farther off and another player's blueprint stay;
+# - a built piece among them and a lone blueprint farther off stay (another player cannot set a blueprint this close: R-BUILD-CLAN-OWN);
 # - farther than the plan reach, nothing comes down.
 #   godot --headless --path . --script res://src/worldgen/tools/test_clear_sites.gd
 
@@ -54,9 +54,7 @@ func _init() -> void:
 	items.ground_height = func(_x, _z): return 10.0
 	items.setup(ItemTableScript.load_default(), dir)
 	items.peer_connected_hello(1, "clearsites00001")
-	items.peer_connected_hello(2, "clearsites00002")
 	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("stone_hammer"), 0, 1, Vector3.ZERO)
-	items.action(2, Net.ACT_ADMIN_GIVE, items.table.number_of("stone_hammer"), 0, 1, Vector3.ZERO)   # the other player sets down a blueprint too
 
 	var x: float = 400.0
 	var z: float = 400.0
@@ -65,8 +63,7 @@ func _init() -> void:
 	var c: int = place(1, "log_foundation", Vector3(x + 8.0, 10.0, z))
 	var built: int = place(1, "log_foundation", Vector3(x, 10.0, z + 4.0))
 	var far: int = place(1, "log_foundation", Vector3(x + 30.0, 10.0, z))
-	var theirs: int = place(2, "log_foundation", Vector3(x + 4.0, 10.0, z - 4.0))
-	check(a > 0 and b > 0 and c > 0 and built > 0 and far > 0 and theirs > 0, "six foundation blueprints set down (%s)" % str(said))
+	check(a > 0 and b > 0 and c > 0 and built > 0 and far > 0, "five foundation blueprints set down (%s)" % str(said))
 
 	if failures > 0:
 		quit(1)
@@ -90,7 +87,6 @@ func _init() -> void:
 	check(not items._items.has(a) and not items._items.has(b) and not items._items.has(c), "about 28 m off, the aimed blueprint and the two joined to it come down (%s)" % str(said))
 	check(items._items.has(built) and not site(built), "the built foundation beside them stays")
 	check(site(far), "the lone blueprint 22 m on stays")
-	check(site(theirs), "another player's blueprint joined to them stays")
 	check(said.has("Removed 3 blueprints."), "one notice says how many came down")
 
 	print("test_clear_sites: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
