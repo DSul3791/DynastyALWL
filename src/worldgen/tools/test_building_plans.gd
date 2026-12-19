@@ -41,6 +41,10 @@ func _init() -> void:
 	check(near(back[1]["pos"], Vector3(100.0, 10.3, 104.0)) and int(back[1]["yaw"]) == 90 and int(back[0]["yaw"]) == 90, "placed where it stood, it lands where it stood")
 	var moved: Array = Plans.placements(plan, Vector3(50.0, 20.0, 60.0), 180.0)
 	check(near(moved[1]["pos"], Vector3(54.0, 20.3, 60.0)) and int(moved[1]["yaw"]) == 180, "set down turned half way round from yaw 90, the wall that was 4 m one way is 4 m the other (%s)" % str(moved[1]["pos"]))
+	check(not back[0].has("lift"), "a captured plan carries no lift: its anchor stands where the wheel puts it")
+	var raised: Dictionary = {"name": "Raised", "pieces": [{"bp": 55, "dx": 0.0, "dy": 0.0, "dz": 0.0, "yaw": 0.0, "lift": 3}, {"bp": 16, "dx": 1.0, "dy": 0.6, "dz": 2.0, "yaw": 0.0}]}
+	var up: Array = Plans.placements(raised, Vector3(0.0, 5.0, 0.0), 0.0)
+	check(int(up[0].get("lift", 0)) == 3 and not up[1].has("lift"), "a raised plan's anchor keeps its own lift steps (Dave 19 Dec 2026, town hall: foundations 0.6 m up)")
 
 	var table = ItemTableScript.load_default()
 	var pack = InventoryScript.new(table)

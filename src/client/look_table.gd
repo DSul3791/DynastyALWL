@@ -96,6 +96,7 @@ const LOOKS := {
 	"stone_window": {"builder": "stone_window", "args": [], "low_tall": ["stone", 2.0]},
 	"brick_window": {"builder": "brick_window", "args": [], "low_tall": ["brick", 2.0]},
 	"log_stairs": {"builder": "tier_stairs", "args": ["log"]},
+	"log_steps": {"builder": "log_steps", "args": []},
 	"stone_stairs": {"builder": "tier_stairs", "args": ["stone"]},
 	"brick_stairs": {"builder": "tier_stairs", "args": ["brick"]},
 	"wooden_railing": {"builder": "railing", "args": ["wood"]},
