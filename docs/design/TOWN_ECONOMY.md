@@ -465,6 +465,18 @@ Each change goes into a stage that the town plan already has. No new stage is ad
 
 This plan answers town plan question 6 (vendor floor): keep the current purse caps as the floors.
 
+### Built (19 Dec 2026, after Dave's Q1 and Q5)
+
+- E2 and the catalogue: items.json `value` is the wholesale price W of one lot, from the price workbook (459 items). Hob's Plank and Hardwood board rules keep only the daily limit; the price comes from items.json.
+- E11: shop markup 1.2 (coins.json `sell_markup`).
+- Town sale price: the town gets W (coins.json `sell_share` 1.0). A player still gets 0.55 of W.
+- E7 (first part): a vendor buys town goods only of the kinds in his `buys` list, and spends on them only the coin above his floor plus half his daily refill a game day (`town_budget`, coins.json `town_refill_share`). The shelf and "sold yesterday" limits wait for E12 (vendors make goods), so the town can still sell logs and ore now.
+- Not changed, with the reason:
+  - Structures (398) keep no value: they are placed, not traded.
+  - Ingredient groups (11) keep their values: they are never items in a pack.
+  - Logs, ores, Plank, Wooden block, Wooden pin, Wooden shingle and the Candle keep a lot of 1 (value rounded: log 3, ore 3, Plank 2, Wooden block 1). Assumption: one log or ore must sell alone, and the economy guard reads a lot output as single items.
+  - 10 items keep their current value because the economy guard (test_economy_guard) holds them: rivets, the roasted nuts, roasted morels, roasted fiddleheads, brick, sling stone and dried mushrooms.
+
 ## Questions for Dave
 
 | No. | Question | Recommendation |
