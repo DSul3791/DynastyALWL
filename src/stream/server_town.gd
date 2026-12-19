@@ -1178,11 +1178,14 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 	if int(job["row"]) < int(job["rows"]):
 		var row: Dictionary = _row_seg(t, job, int(job["row"]))
 
-		for along in [0.0, 0.5, 1.0]:   # the flora chunks round each end and the middle list their trees (trees_along)
-			if int(items.crew_clear_trees(row, along)) > 0:
-				return false   # one tree a step
+		var look: int = int(job.get("look", 0))   # the row's ends and middle in turn, one a step: the flora chunks round each list their trees (trees_along)
 
-		if (row.get("trees", []) as Array).is_empty():
+		if int(items.crew_clear_trees(row, [0.0, 0.5, 1.0][look])) > 0:
+			return false   # one tree a step
+
+		job["look"] = (look + 1) % 3
+
+		if look == 2 and (row.get("trees", []) as Array).is_empty():
 			job["row"] = int(job["row"]) + 1
 
 		return false
