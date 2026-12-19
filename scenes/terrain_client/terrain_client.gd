@@ -99,6 +99,7 @@ const HeldItemScript := preload("res://src/client/held_item.gd")
 const GameClockScript := preload("res://src/shared/game_clock.gd")
 const InstanceLockScript := preload("res://src/client/instance_lock.gd")
 const WeatherScript := preload("res://src/shared/weather.gd")
+const FarmRulesScript := preload("res://src/shared/farm_rules.gd")   # greenhouse month (MONTH_S)
 const DrinkRules := preload("res://src/shared/drink_rules.gd")
 const ClimateScript := preload("res://src/shared/climate.gd")
 const DayCycleScript := preload("res://src/client/day_cycle.gd")
@@ -2223,6 +2224,7 @@ func _welcome_body(info: Dictionary) -> void:
 	held.trunks_version = func() -> int: return flora.canopy_version
 	held.report_now = send_position_now   # a fresh position report just before each blow (server_items strike_origin)
 	held.seen_ms = animal_view.seen_server_ms if animal_view != null else Callable()   # a blow is judged where the animals were drawn (protocol 155)
+	held.glass_season_ahead = func(): return WeatherScript.season_at(game_clock.seconds + FarmRulesScript.MONTH_S, _anchor.z, float(world.get("tile_size_m", 15360)), int(world.get("equator_row", 0))) if items.under_glass(_anchor) else ""   # under glass a seed goes in a month early (Dave 19 Dec 2026)
 	held.season_now = func(): return season_here()   # the hoe's plant list greys out what is out of season: the season where the player stands, as the server sows by the bed's (season_at; the server's own clock, synced at the welcome)
 	held.animal_aim_rows = func() -> Array: return _animal_view_node.aim_rows(camera.global_position, 80.0) if _animal_view_node != null else []   # the bow's aim assist
 	held.blow_landing.connect(func(id: int, at: Vector3) -> void:   # the player's own blow shows as it lands (animal_view.predict_hit)
