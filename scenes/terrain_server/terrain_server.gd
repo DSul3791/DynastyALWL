@@ -256,6 +256,8 @@ var _bury_mutex: Mutex = Mutex.new()
 var _bury_queue: Array = []         # [center, radius] of digs and fills not yet checked for plants
 var _bury_out: Array = []           # [chunk, id] of plants removed, waiting to be announced
 var _bury_thread: Thread = null     # the flora thread (started at the first job)
+var _crew_warm: Dictionary = {}     # flora chunk -> Time.get_ticks_msec() a town crew last asked the flora thread to make it (_trees_along)
+const CREW_WARM_MS := 10000          # a crew asks again for a chunk at most this often
 var _bury_sem: Semaphore = Semaphore.new()
 var _bury_stop: bool = false
 var _bury_dropped: int = 0
@@ -2810,7 +2812,14 @@ func _trees_along(a: Vector3, b: Vector3, reach: float, near: Vector3, done: Dic
 			continue
 
 		if not flora.has_items(chunk):
-			continue   # its full list is not made yet (making it is seconds of work on the main thread, and felling needs it): asked again at the next station, not marked done
+			# Its full list is not made yet (seconds of work on the main thread, and felling needs it): made on the flora thread, so a town crew
+			# far from every player still finds its trees (coordinator 19 Dec 2026: town workers work with no player near). Asked again at the next
+			# station, not marked done.
+			if Time.get_ticks_msec() - int(_crew_warm.get(chunk, -CREW_WARM_MS)) >= CREW_WARM_MS:
+				_crew_warm[chunk] = Time.get_ticks_msec()
+				_flora_job(["warm", chunk])
+
+			continue
 
 		var trees: Dictionary = flora.items_of(chunk, true)
 

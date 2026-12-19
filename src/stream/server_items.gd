@@ -638,6 +638,8 @@ var _bank_ground_usec: int = 0       # the last cell's bank stones: time reading
 var _bank_water_usec: int = 0
 var _cell_cave_ms: float = 0.0     # the cave floor part of the last cell laid out (for the slow-cell line)
 var _cells_done: Dictionary = {}    # Vector2i scatter cell -> true while its items are laid out
+var _crew_cells: Dictionary = {}    # Vector2i scatter cell -> Time.get_ticks_msec() a town miner last needed it (crew_mine): kept, not dropped, for CREW_CELL_KEEP_MS
+const CREW_CELL_KEEP_MS := 300000   # 5 real minutes: a miner's walk to the yard and back
 var _scatter_cells: Dictionary = {} # Vector2i scatter cell -> Array of the world ids laid out in it (taken away together when every player is far)
 var _cell_first_id: int = 0         # the first world id of the scatter cell being laid out (its own rocks are the ids from here)
 
@@ -7475,12 +7477,26 @@ func crew_mine(seg: Dictionary, reach: float, most: int, ore_share: float) -> Di
 	var lo: Vector2i = Vector2i(int(floor((minf(a.x, b.x) - reach) / cell_m)), int(floor((minf(a.y, b.y) - reach) / cell_m)))
 	var hi: Vector2i = Vector2i(int(floor((maxf(a.x, b.x) + reach) / cell_m)), int(floor((maxf(a.y, b.y) + reach) / cell_m)))
 
-	# shortcut: rocks are laid out only round players (_scatter_around_players), so a miner far from every player waits, as a logger does for
-	# its flora chunks; it never calls a piece empty that was not laid out.
+	# Rocks are laid out round players (_scatter_around_players). Town workers work with no player near (coordinator 19 Dec 2026), so the cells
+	# round the piece a miner holds are laid out here, one a call, and kept (_crew_cells) while miners use them. A cell whose ground tiles are
+	# not in memory yet is asked for (on a worker thread) and the miner waits: it never calls a piece empty that was not laid out.
+	var missing: Array = []
+
 	for cx in range(lo.x, hi.x + 1):
 		for cz in range(lo.y, hi.y + 1):
+			_crew_cells[Vector2i(cx, cz)] = Time.get_ticks_msec()
+
 			if not _cells_done.has(Vector2i(cx, cz)):
-				return {"wait": true}
+				missing.append(Vector2i(cx, cz))
+
+	if not missing.is_empty():
+		if _cell_ground_ready(missing[0], cell_m):
+			_cells_done[missing[0]] = true
+			var first_id: int = _next_id
+			_lay_out_cell(missing[0], cell_m, _drops.get("ground_scatter", {}))
+			_scatter_cells[missing[0]] = range(first_id, _next_id)
+
+		return {"wait": true}
 
 	var best: int = -1
 	var best_off: float = INF
@@ -12379,8 +12395,10 @@ func _scatter_around_players() -> void:
 				far = false
 				break
 
-		if not far:
-			continue
+		if not far or Time.get_ticks_msec() - int(_crew_cells.get(cell, -CREW_CELL_KEEP_MS)) < CREW_CELL_KEEP_MS:
+			continue   # near a player, or a town miner's cell (crew_mine)
+
+		_crew_cells.erase(cell)
 
 		for id in _scatter_cells[cell]:
 			if _items.has(id) and _items[id].has("scatter"):
