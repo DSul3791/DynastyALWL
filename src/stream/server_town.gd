@@ -178,6 +178,13 @@ func _hire_next(t: Dictionary, now: float) -> void:
 			hired = row
 			row = _hire_role(t, "worker")
 
+		if hired.is_empty() and _yard_done(t) and since_h >= float(gaps.get("miners", 1.0)):   # stage 5: the miners once the yard is ready for their goods
+			row = _hire_role(t, "miner")
+
+			while not row.is_empty():
+				hired = row
+				row = _hire_role(t, "miner")
+
 	if not hired.is_empty():
 		_dirty = true
 
@@ -196,6 +203,18 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	if t["hall"] != null and t.has("centre") and not t.has("yard") and not bool(t.get("survey_failed", false)) and _has_role(t, "planner"):
 		survey(t)
 		_dirty = true
+
+	if _has_role(t, "miner") and not t.has("mining") and t.has("roads") and not t.has("roads_todo"):
+		plan_mining(t)
+		_dirty = true
+
+
+func _yard_done(t: Dictionary) -> bool:
+	for job in t.get("jobs", []):
+		if str(job["id"]) == "%s_yard1" % t["id"]:
+			return str(job.get("state", "")) == "done"
+
+	return false
 
 
 func _hire(t: Dictionary, row: Dictionary) -> Dictionary:
@@ -265,7 +284,7 @@ func stand_spot(rec: Dictionary) -> Vector3:
 
 	var base: Vector2 = Vector2(float(t["hall"]["x"]), float(t["hall"]["z"])) if t["hall"] != null else Vector2(float(t["x"]), float(t["z"]))   # by the flag until the hall is set
 	var off: Array = cfg.get("stand_offsets", {}).get(str(rec["role"]), [0.0, 4.0])
-	var side: float = (float(int(rec["slot"]) % 5) - 2.0) * 1.5 if str(rec["role"]) == "worker" else 0.0
+	var side: float = (float(int(rec["slot"]) % 5) - 2.0) * 1.5 if str(rec["role"]) in ["worker", "miner"] else 0.0
 	var x: float = base.x + float(off[0]) + side
 	var z: float = base.y + float(off[1])
 	return Vector3(x, float(ground_height.call(x, z)) if ground_height.is_valid() else 0.0, z)
@@ -295,12 +314,16 @@ func plan(npc: Dictionary) -> Dictionary:
 	if spot == Vector3.INF:
 		return {}
 
-	var order: Dictionary = take_order(rec) if str(rec["role"]) == "worker" and paid_today(str(rec["id"])) else {}
+	var order: Dictionary = take_order(rec) if str(rec["role"]) in ["worker", "miner"] and paid_today(str(rec["id"])) else {}
 	var job_at: Vector3 = work_spot(rec) if not order.is_empty() else Vector3.INF
 
 	if job_at != Vector3.INF:
 		if Vector2(job_at.x - npc["pos"].x, job_at.z - npc["pos"].z).length() > 1.5:
 			return {"goal": job_at, "mps": 1.6}
+
+		if bool(order.get("deliver", false)):
+			_deliver(town_of(str(rec["town"])), order)   # a miner at the yard with the pack: back to the rock next
+			return {"work": true}
 
 		order["state"] = "working"   # at the work front
 		return {"work": true}
@@ -680,21 +703,7 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 # to the mountains is the one Pax planned there, or the road that serves that way. Its loggers fell the trees out to water or sand (_in_strip) from the
 # piece that _may_cut allows, the nearest the road first, and pile the logs beside the road (_log_step).
 func plan_logging(t: Dictionary) -> void:
-	var places: Dictionary = t.get("places", {})
-
-	if not places.has("mountain"):
-		return
-
-	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
-	var heading: float = (Vector2(float(places["mountain"][0]), float(places["mountain"][1])) - from).angle()
-	var road: Dictionary = {}
-
-	for r in t.get("roads", []):
-		if str(r["to"]) == "mountain" or road.is_empty() or absf(angle_difference(heading, float(r["heading"]))) < absf(angle_difference(heading, float(road["heading"]))):
-			road = r
-
-			if str(r["to"]) == "mountain":
-				break
+	var road: Dictionary = _mountain_road(t)
 
 	if road.is_empty():
 		return
@@ -709,6 +718,126 @@ func plan_logging(t: Dictionary) -> void:
 		_order_ready(jobs.back())
 
 	_log(t, "Pax: logging along %s in %d pieces, the town's end first" % [road["name"], points.size() - 1])
+
+
+# The road toward the mountains: Mountain Rd, or the main road nearest its heading when another road serves it. {} with no mountains.
+func _mountain_road(t: Dictionary) -> Dictionary:
+	var places: Dictionary = t.get("places", {})
+
+	if not places.has("mountain"):
+		return {}
+
+	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
+	var heading: float = (Vector2(float(places["mountain"][0]), float(places["mountain"][1])) - from).angle()
+	var road: Dictionary = {}
+
+	for r in t.get("roads", []):
+		if str(r["to"]) == "mountain" or road.is_empty() or absf(angle_difference(heading, float(r["heading"]))) < absf(angle_difference(heading, float(road["heading"]))):
+			road = r
+
+			if str(r["to"]) == "mountain":
+				break
+
+	return road
+
+
+# Stage 5 (Dave 19 Dec 2026: 3 more workers mine along Mountain Rd, stone, flint, copper, iron, tin; piles in the work yard sold to the vendors
+# daily): one "mine" order a piece of Mountain Rd, the town's end first, after that piece is built and the yard is ready. Only miners take them.
+func plan_mining(t: Dictionary) -> void:
+	t["mining"] = true
+	var road: Dictionary = _mountain_road(t)
+
+	if road.is_empty():
+		_log(t, "Pax: no road to the mountains, no mining")
+		return
+
+	var mc: Dictionary = cfg.get("mining", {})
+	var points: Array = road["points"]
+	var jobs: Array = t["jobs"]
+
+	for k in range(points.size() - 1):
+		jobs.append({"id": "%s_mine%d" % [t["id"], k + 1], "kind": "mine", "name": "%s mining %d" % [road["name"], k + 1], "a": points[k], "b": points[k + 1], "n": 2,
+			"prio": int(mc.get("prio", 600)) + k, "after": ["%s_%s_%d" % [t["id"], road["to"], k + 1], "%s_yard1" % t["id"]], "empty": 0, "pack": {}})
+		_order_ready(jobs.back())
+
+	_log(t, "Pax: mining along %s in %d pieces, the town's end first" % [road["name"], points.size() - 1])
+
+
+# One miner's step: stones (now and then flint or ore) off the rock nearest the road piece into the job's pack. A full pack, or no rock left
+# with a part pack, goes to the yard (work_spot; plan() lays it on the piles on arrival). No rock and an empty pack empty_tries times: done.
+func _mine_step(t: Dictionary, job: Dictionary) -> bool:
+	var mc: Dictionary = cfg.get("mining", {})
+	var pack: Dictionary = job.get("pack", {})
+	var got: Dictionary = items.crew_mine(_seg(job), float(mc.get("reach_m", 30.0)), int(mc.get("stones_a_step", 2)), float(mc.get("ore_share", 0.3)))
+
+	if got.has("wait"):
+		return false   # no player near the piece: its rocks are not laid out
+
+	if got.is_empty():
+		if not pack.is_empty():
+			_to_yard(job)
+			return false
+
+		job["empty"] = int(job.get("empty", 0)) + 1
+
+		if int(job["empty"]) >= int(mc.get("empty_tries", 3)):
+			return _finish(t, job, "%s done: no rock left near the road" % str(job.get("name", "mining")))
+
+		return false
+
+	job["empty"] = 0
+	job["at"] = [got["pos"].x, got["pos"].z]
+	var total: int = 0
+
+	for row in got["goods"]:
+		pack[str(int(row[0]))] = int(pack.get(str(int(row[0])), 0)) + int(row[1])
+
+	for kind in pack:
+		total += int(pack[kind])
+
+	job["pack"] = pack
+
+	if total >= int(mc.get("pack", 20)):
+		_to_yard(job)
+
+	return false
+
+
+# The miners carry the pack to the yard: no more steps until they are back at the rock (plan() sets "working" again).
+func _to_yard(job: Dictionary) -> void:
+	job["deliver"] = true
+	job["state"] = "claimed"
+
+
+# A miner at the yard lays the pack on the yard's goods piles, one pile per item in a row along the yard's near end.
+func _deliver(t: Dictionary, job: Dictionary) -> void:
+	var y: Dictionary = t["yard"]
+	var piles: Dictionary = y.get("piles", {})
+	var goods: Array = y.get("goods", [])
+	var said: Array = []
+
+	for kind in job.get("pack", {}):
+		var count: int = int(job["pack"][kind])
+
+		if not goods.has(kind):
+			goods.append(kind)
+
+		piles[kind] = items.crew_pile_goods(int(piles.get(kind, -1)), _goods_spot(y, goods.find(kind)), int(kind), count, str(t["id"]))
+		t["goods_piled"] = int(t.get("goods_piled", 0)) + count
+		said.append("%d %s" % [count, items.town_item_id(int(kind))])
+
+	y["piles"] = piles
+	y["goods"] = goods
+	job["pack"] = {}
+	job["deliver"] = false
+	_dirty = true
+	_log(t, "%s: %s to the yard" % [str(job.get("name", "mining")), ", ".join(said)])
+
+
+# Goods pile slot k along the yard's near end (the logs are at the far end), 4 m apart.
+func _goods_spot(y: Dictionary, k: int) -> Vector3:
+	var dir: Vector2 = Vector2.from_angle(float(y["dir"]))
+	return _v3(Vector2(float(y["x"]), float(y["z"])) - dir * (float(y["half_l"]) - 4.0) + dir.orthogonal() * (-float(y["half_w"]) + 4.0 + 4.0 * float(k)))
 
 
 # The trees the loggers may cut (Dave 19 Dec 2026): no tree that gives fruit, nuts or other food, no magical (fantasy) tree, none standing in
@@ -1012,6 +1141,9 @@ func take_order(rec: Dictionary) -> Dictionary:
 	for job in t.get("jobs", []):
 		_order_ready(job)
 
+		if (str(job.get("kind", "")) == "mine") != (str(rec.get("role", "worker")) == "miner"):
+			continue   # the miners mine; the other workers never do
+
 		if (job["workers"] as Array).has(id) and str(job["state"]) != "done":
 			return job
 
@@ -1093,7 +1225,10 @@ func work_spot(rec: Dictionary) -> Vector3:
 		var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
 		var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
 		at = a.lerp(b, clampf(float(job["i"]) / float(maxi(int(job["n"]) - 1, 1)), 0.0, 1.0))
-	elif str(job["kind"]) == "log":
+	elif str(job["kind"]) == "mine" and bool(job.get("deliver", false)):
+		var g: Vector3 = _goods_spot(t["yard"], 0)
+		at = Vector2(g.x, g.z)
+	elif str(job["kind"]) in ["log", "mine"]:
 		var p0: Array = job["at"] if job.has("at") else job["a"]   # by the last tree felled, or at the piece's town end
 		at = Vector2(float(p0[0]), float(p0[1]))
 	elif str(job["kind"]) == "haul":
@@ -1174,6 +1309,9 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 
 	if str(job["kind"]) == "log":
 		return _log_step(t, job)
+
+	if str(job["kind"]) == "mine":
+		return _mine_step(t, job)
 
 	if int(job["row"]) < int(job["rows"]):
 		var row: Dictionary = _row_seg(t, job, int(job["row"]))
@@ -1280,38 +1418,45 @@ func _sell(now: float) -> void:
 		t["sold_day"] = _day(now)
 		_dirty = true
 		var y: Dictionary = t["yard"]
-		var piles: Dictionary = y.get("piles", {})
-		var order: Array = y.get("pile_order", [])
-		var left: int = int(cfg.get("sell_logs_a_day", 20))
+		_sell_kinds(t, manager, y.get("pile_order", []), false, int(cfg.get("sell_logs_a_day", 20)))
+		_sell_kinds(t, manager, y.get("goods", []), true, int(cfg.get("sell_goods_a_day", 60)))   # stage 5: the miners' stone, flint and ore
 
-		for kind in order:
-			if left <= 0:
-				break
 
-			var at: Vector3 = _pile_spot(y, order.find(kind))
-			var pile: int = items.crew_pile_find(int(piles.get(kind, -1)), at, int(kind), str(t["id"]))
-			var took: Array = items.crew_pile_take(pile, str(t["id"]), left)
+# Up to `left` items off the yard's piles of these kinds (log piles, or the goods piles when `goods`) to the trader with the fullest purse.
+func _sell_kinds(t: Dictionary, manager: String, kinds: Array, goods: bool, left: int) -> void:
+	var y: Dictionary = t["yard"]
+	var piles: Dictionary = y.get("piles", {})
 
-			if int(took[1]) <= 0:
-				continue
+	for kind in kinds:
+		if left <= 0:
+			break
 
-			var buyer: String = ""
+		var at: Vector3 = _goods_spot(y, kinds.find(kind)) if goods else _pile_spot(y, kinds.find(kind))
+		var pile: int = items.crew_pile_find(int(piles.get(kind, -1)), at, int(kind), str(t["id"]))
+		var took: Array = items.crew_pile_take(pile, str(t["id"]), left)
 
-			for npc_id in cfg.get("sell_to", trade.traders()):   # the start area's vendors, not a goblin camp's trader
-				if buyer == "" or trade.purse_of(str(npc_id)) > trade.purse_of(buyer):
-					buyer = str(npc_id)
+		if int(took[1]) <= 0:
+			continue
 
-			var deal: Array = trade.town_sell(buyer, items.town_item_id(int(took[0])), int(took[1]), items.town_item_value(int(took[0]))) if buyer != "" else [0, 0]
+		var buyer: String = ""
 
-			if int(deal[0]) < int(took[1]):
-				piles[kind] = items.crew_pile_logs(pile, at, int(took[0]), int(took[1]) - int(deal[0]), -Vector2.from_angle(float(y["dir"])).orthogonal().angle(), str(t["id"]))
+		for npc_id in cfg.get("sell_to", trade.traders()):   # the start area's vendors, not a goblin camp's trader
+			if buyer == "" or trade.purse_of(str(npc_id)) > trade.purse_of(buyer):
+				buyer = str(npc_id)
 
-			if int(deal[0]) > 0:
-				left -= int(deal[0])
-				t["funds_copper"] = int(t["funds_copper"]) + int(deal[1])
-				_log(t, "%s sold %d %s to %s for %d copper; funds %d copper" % [staff[manager]["name"], int(deal[0]), items.town_item_id(int(took[0])), buyer, int(deal[1]), int(t["funds_copper"])])
+		var deal: Array = trade.town_sell(buyer, items.town_item_id(int(took[0])), int(took[1]), items.town_item_value(int(took[0]))) if buyer != "" else [0, 0]
 
-		y["piles"] = piles
+		if int(deal[0]) < int(took[1]) and goods:
+			piles[kind] = items.crew_pile_goods(pile, at, int(took[0]), int(took[1]) - int(deal[0]), str(t["id"]))
+		elif int(deal[0]) < int(took[1]):
+			piles[kind] = items.crew_pile_logs(pile, at, int(took[0]), int(took[1]) - int(deal[0]), -Vector2.from_angle(float(y["dir"])).orthogonal().angle(), str(t["id"]))
+
+		if int(deal[0]) > 0:
+			left -= int(deal[0])
+			t["funds_copper"] = int(t["funds_copper"]) + int(deal[1])
+			_log(t, "%s sold %d %s to %s for %d copper; funds %d copper" % [staff[manager]["name"], int(deal[0]), items.town_item_id(int(took[0])), buyer, int(deal[1]), int(t["funds_copper"])])
+
+	y["piles"] = piles
 
 
 func _finish(t: Dictionary, job: Dictionary, what: String) -> bool:

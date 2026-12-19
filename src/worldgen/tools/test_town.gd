@@ -79,6 +79,23 @@ class FakeItems:
 		trees_left -= 1
 		return {"pos": tree_spots.pop_front() if not tree_spots.is_empty() else Vector3(20100.0, 30.0, 5020.0), "height": 15.0}
 
+	var rock_stones: int = 0   # the stones in the rock by the road (the miners)
+	var goods_laid: Array = []   # [at, count] for each crew_pile_goods call
+
+	func crew_mine(_seg: Dictionary, _reach: float, most: int, _ore_share: float) -> Dictionary:
+		if rock_stones <= 0:
+			return {}
+
+		var n: int = mini(most, rock_stones)
+		rock_stones -= n
+		return {"pos": Vector3(20100.0, 30.0, 5005.0), "goods": [[3, n]]}
+
+	func crew_pile_goods(pile_id: int, at: Vector3, _number: int, count: int, _town_id: String) -> int:
+		var id: int = pile_id if pile_id > 0 else 800 + goods_laid.size()
+		goods_laid.append([at, count])
+		piles[id] = int(piles.get(id, 0)) + count
+		return id
+
 	func town_item_id(_number: int) -> String:
 		return "log"
 
@@ -268,6 +285,9 @@ func _init() -> void:
 	again[0].tick(1.0)
 	check(sales.bought == 10 and int(t2["funds_copper"]) == before_sale + 20, "Tom sold the ten logs for 20 copper, once (%d logs, funds %d -> %d)" % [sales.bought, before_sale, int(t2["funds_copper"])])
 	check(int(fake.piles.get(900, -1)) == 0, "the pile is empty")
+	var miners: int = (t2["staff"] as Array).filter(func(id): return str(again[0].staff[id]["role"]) == "miner").size()
+	check(miners == 3 and (t2["staff"] as Array).size() == 8 and bool(t2.get("mining", false)), "with the yard levelled Tom hires the three miners (%d of %d staff)" % [miners, (t2["staff"] as Array).size()])
+	check((t2["jobs"] as Array).filter(func(j): return str(j["kind"]) == "mine").is_empty(), "flat ground, no Mountain Rd: no mine orders")
 
 	# The hall set before Pax is hired: Pax plans when Tom hires him.
 	var early: String = again[0].admin_act("admin", Vector3(6000.0, 0.0, 1000.0))
@@ -399,6 +419,43 @@ func _init() -> void:
 
 		check(nearest >= 2.5 and absf(run.dot((pb - pa).normalized())) > 0.99, "a 200-log pile lies along the road, %.1f m from its middle line at the nearest" % nearest)
 		check(along_max <= pa.distance_to(pb) + 0.5, "and stays inside its own 25 m piece (%.1f m)" % along_max)
+
+	# Mining on Mountain Rd (plan stage 5): one mine order per piece, after its road piece and the yard. Only miners take them. A miner fills
+	# a pack of 20 off the rock, carries it to the yard's goods piles, and a piece with no rock left is done.
+	scan_town.plan_mining(st)
+	var mine_jobs: Array = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) == "mine")
+	check(mine_jobs.size() == mountain_pieces and int(mine_jobs[0]["prio"]) == 600 and mine_jobs[0]["after"] == ["%s_mountain_1" % st["id"], "%s_yard1" % st["id"]], "one mine order per Mountain Rd piece, after its road piece and the yard (%d of %d)" % [mine_jobs.size(), mountain_pieces])
+	var mj: Dictionary = mine_jobs[0]
+	mj["after"] = []
+	var miner_holds: Dictionary = scan_town.take_order({"id": "m1", "town": st["id"], "role": "miner"})
+	var worker_holds: Dictionary = scan_town.take_order({"id": "w1", "town": st["id"], "role": "worker"})
+	check(miner_holds == mj and str(worker_holds.get("kind", "")) != "mine", "a miner takes the mine order, a worker never does (%s)" % str(worker_holds.get("kind", "")))
+	st["yard"] = {"x": 20050.0, "z": 5050.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0}
+	wet.rock_stones = 30
+	mj["state"] = "working"
+
+	for _n in 10:
+		scan_town._step_job(st, mj)
+
+	check(bool(mj.get("deliver", false)) and str(mj["state"]) == "claimed" and int(mj["pack"]["3"]) == 20, "ten steps fill a pack of 20; the miner takes it to the yard (%s)" % str(mj["pack"]))
+	scan_town._deliver(st, mj)
+	check(wet.goods_laid.size() == 1 and int(wet.goods_laid[0][1]) == 20 and int(st.get("goods_piled", 0)) == 20 and (mj["pack"] as Dictionary).is_empty() and not bool(mj["deliver"]), "20 stones on the yard's goods pile")
+	mj["state"] = "working"
+	var mine_steps: int = 0
+
+	while not scan_town._step_job(st, mj) and mine_steps < 20:
+		mine_steps += 1
+
+		if bool(mj.get("deliver", false)):
+			scan_town._deliver(st, mj)
+			mj["state"] = "working"
+
+	check(bool(mj.get("done", false)) and int(st["goods_piled"]) == 30 and mine_steps == 8, "the last 10 stones to the yard, then three empty looks end the piece (%d steps)" % mine_steps)
+	var goods_sale: FakeTrade = FakeTrade.new()
+	scan_town.trade = goods_sale
+	scan_town.cfg["sell_to"] = ["hob"]
+	scan_town._sell_kinds(st, str(st["staff"][0]), st["yard"]["goods"], true, 60)
+	check(goods_sale.bought == 30, "Tom sells the yard's stones (%d)" % goods_sale.bought)
 
 	wet.ground_material = func(_x, z): return "sand" if z < 4900.0 else "loam"
 	var piece_a: Vector2 = Vector2(19700.0, 5000.0)
