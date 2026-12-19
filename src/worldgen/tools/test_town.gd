@@ -288,7 +288,7 @@ func _init() -> void:
 	var st: Dictionary = scan_town.towns[0]
 	check((st["roads"] as Array).map(func(r): return str(r["name"])) == ["Sea Lane", "River Rd", "Mountain Rd"], "three main roads, named, in order (%s)" % str((st["roads"] as Array).map(func(r): return str(r["name"]))))
 	var pl: Dictionary = st["places"]
-	var targets: Dictionary = {"Sea Lane": Vector2(19600.0, 5000.0), "River Rd": Vector2(float(pl["fresh"][0]), float(pl["fresh"][1])), "Mountain Rd": Vector2(float(pl["mountain"][0]), float(pl["mountain"][1]))}
+	var targets: Dictionary = {"Sea Lane": Vector2(float(pl["sea"][0]), float(pl["sea"][1])), "River Rd": Vector2(float(pl["fresh"][0]), float(pl["fresh"][1])), "Mountain Rd": Vector2(float(pl["mountain"][0]), float(pl["mountain"][1]))}
 
 	for road in st["roads"]:
 		var last: Array = (road["points"] as Array).back()
