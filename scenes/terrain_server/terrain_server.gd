@@ -484,6 +484,7 @@ func _ready() -> void:
 	items.shrub_info = _shrub_info
 	items.placer_has_id = func(chunk: Vector2i, id: int) -> bool: return (flora.items_of(flora.placer.normalize(chunk))["ids"] as PackedInt32Array).has(id)
 	items.standing_near = _standing_near
+	items.flora_near = _flora_near
 	items.flora_changed = _flora_changed
 	flora.dynamic = func(home): return items.dynamic_items(home)
 	items.cut_tree = _cut_tree
@@ -3060,6 +3061,26 @@ func _standing_near(species_name: String, point: Vector3, radius: float) -> Arra
 					best = [d, trees["positions"][n]]
 
 	return [] if best.is_empty() else [best[1]]
+
+
+# A standing plant of one of `names` (flora.json) within `radius` of `point` (hot ground: a cactus beside a player, server_items _cactus_tick).
+func _flora_near(names: Array, point: Vector3, radius: float) -> bool:
+	var size: float = flora.placer.chunk_m
+	var home: Vector2i = Vector2i(int(floor(point.x / size)), int(floor(point.z / size)))
+
+	for dz in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			var chunk: Vector2i = flora.placer.normalize(home + Vector2i(dx, dz))
+			var items: Dictionary = flora.items_of(chunk)
+			var gone: Array = flora.removed_in(chunk)
+
+			for n in range(items["ids"].size()):
+				var species: Dictionary = flora.placer._by_id.get(items["ids"][n] >> 16, {})
+
+				if not species.is_empty() and names.has(str(species["name"])) and Vector2(items["positions"][n].x - point.x, items["positions"][n].z - point.z).length() <= radius and not gone.has(items["ids"][n]):
+					return true
+
+	return false
 
 
 # Saplings or grown trees of a chunk changed: drop the packed copy, refill the cover index and
