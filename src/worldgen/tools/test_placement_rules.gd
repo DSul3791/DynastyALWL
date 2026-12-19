@@ -560,6 +560,7 @@ func _init() -> void:
 	_snap_off_checks(cfg)
 	_fence_checks(cfg)
 	_barn_checks(cfg)
+	_beam_checks(cfg)
 	_railing_checks(cfg)
 	_wall_top_checks(cfg)
 	_hung_wall_checks(cfg)
@@ -937,3 +938,24 @@ func _barn_checks(cfg: Dictionary) -> void:
 	check(Rules.blocked(cfg, "wooden_hanging_lantern_kit", hung[0], post) == "", "the post does not keep it off")
 	check(not bool(Rules.snap(cfg, "wooden_hanging_lantern_kit", Vector3(300.3, 14.1, 300.0), 0, post)[2]), "not above the post's top")
 	check(not bool(Rules.snap(cfg, "wooden_hanging_lantern_kit", Vector3(301.0, 12.5, 300.0), 0, post)[2]), "not a metre off the post")
+
+
+# Square timber beams (Dave 19 Dec 2026): a flat beam lies with one end on a post's top, toward the cursor's side, and keeps its spot on a re-snap;
+# an upright beam is a pillar; a pillar hangs under a flat beam's end; with nothing to rest on, a flat beam lies on the ground.
+func _beam_checks(cfg: Dictionary) -> void:
+	var post: Dictionary = {"pos": Vector3(300.0, 10.3, 300.0), "state": int(cfg["structures"]["log_pillar"]["state"]), "yaw": 0.0}
+	var laid: Array = Rules.snap(cfg, "log_beam_4m", Vector3(301.0, 14.2, 300.1), 0, [post])
+	check((laid[0] as Vector3).is_equal_approx(Vector3(302.0, 14.3, 300.0)) and int(laid[1]) == 0 and bool(laid[2]), "a 4 m beam aimed past a post's top lies on it toward the cursor (%s)" % str(laid))
+	var again: Array = Rules.snap(cfg, "log_beam_4m", laid[0], 0, [post])
+	check((again[0] as Vector3).is_equal_approx(laid[0]) and bool(again[2]), "a re-snap at the beam's own middle keeps it (%s)" % str(again))
+	var turned: Array = Rules.snap(cfg, "log_beam_4m", Vector3(300.0, 14.2, 299.0), 90, [post])
+	check((turned[0] as Vector3).is_equal_approx(Vector3(300.0, 14.3, 298.0)) and int(turned[1]) == 90 and bool(turned[2]), "turned a quarter, it runs the other way (%s)" % str(turned))
+	var beam: Dictionary = {"pos": laid[0], "state": int(cfg["structures"]["log_beam_4m"]["state"]), "yaw": 0.0}
+	check(not bool(Rules.snap(cfg, "log_beam_4m", Vector3(301.0, 14.2, 300.1), 0, [post, beam])[2]) or not (Rules.snap(cfg, "log_beam_4m", Vector3(301.0, 14.2, 300.1), 0, [post, beam])[0] as Vector3).is_equal_approx(laid[0]), "a second beam never lies in the same spot")
+	var hung: Array = Rules.snap(cfg, "log_pillar_2m", Vector3(304.0, 13.0, 300.0), 0, [post, beam])
+	check((hung[0] as Vector3).is_equal_approx(Vector3(304.0, 12.3, 300.0)) and bool(hung[2]), "a pillar hangs under the beam's free end (%s)" % str(hung))
+	var found: Dictionary = {"pos": Vector3(300.0, 10.0, 300.0), "state": int(cfg["structures"]["log_foundation"]["state"]), "yaw": 0.0}
+	var upright: Array = Rules.snap(cfg, "log_upright_beam_8m", Vector3(300.2, 10.3, 300.1), 0, [found])
+	check(Vector2(upright[0].x, upright[0].z).is_equal_approx(Vector2(300.0, 300.0)) and bool(upright[2]), "an upright beam stands on a foundation point like a pillar (%s)" % str(upright))
+	check(not bool(Rules.snap(cfg, "log_beam_12m", Vector3(320.0, 10.0, 320.0), 0, [post])[2]), "with nothing near, a flat beam lies on the ground")
+

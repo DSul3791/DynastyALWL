@@ -2921,6 +2921,20 @@ static func pillar(kind: String = "wood") -> Node3D:
 	return root
 
 
+# A square timber beam as in barn framing (Dave 19 Dec 2026), 0.25 m square and `length` m long, of squared timber (_frame). Upright: its foot at the
+# spot, up the y axis (it stands like a pillar). Flat: its underside at the spot, along x from -length / 2 to +length / 2 (placement_rules beam_spot).
+const BEAM_SIDE_M := 0.25
+
+static func timber_beam(length: float, upright: bool) -> Node3D:
+	_materials()
+	var root: Node3D = Node3D.new()
+	var size: Vector3 = Vector3(BEAM_SIDE_M, length, BEAM_SIDE_M) if upright else Vector3(length, BEAM_SIDE_M, BEAM_SIDE_M)
+	var at: Vector3 = Vector3(0.0, length * 0.5 if upright else BEAM_SIDE_M * 0.5, 0.0)
+	_box(root, size, at, _frame)
+	_solid(root, size, at)
+	return root
+
+
 # A roof corner (GOALS-REPAIR A-37; placement_rules.gd roof_hip_pick): the 2 m square at a building's corner, no posts, two sloped faces meeting along a
 # hip, each the continuation of the panels on one side (tier_panel and thatch_roof, at `slope_deg` 45 or 65). Its spot is the square's middle, its faces
 # rise toward -Z and -X: the outer corner (+1, -rise / 2, +1) is low, the inner (-1, +rise / 2, -1) high. Each face is a slab 0.16 m thick round the plane

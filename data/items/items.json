@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1771,
+	"next_number": 1779,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -12076,6 +12076,86 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"note": "Placed piece: row state 574 (newWallPlan.md, Dave 13 Dec 2026); built with the hammer (blueprint 449); height 1 m."
+			},
+			"log_beam_2m": {
+				"number": 1771,
+				"name": "Rustic - Beam 2 m",
+				"description": "A square barn beam 2 m long. One end rests on a post, a wall top or a beam end.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 601 (Dave 19 Dec 2026, square barn beams); built with the hammer (blueprint 477); length 2 m."
+			},
+			"log_upright_beam_2m": {
+				"number": 1772,
+				"name": "Rustic - Post 2 m",
+				"description": "A square barn post 2 m tall. Stands like a pillar; hangs under a ceiling, wall or beam.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 602 (Dave 19 Dec 2026, square barn beams); built with the hammer (blueprint 478); height 2 m."
+			},
+			"log_beam_4m": {
+				"number": 1773,
+				"name": "Rustic - Beam 4 m",
+				"description": "A square barn beam 4 m long. One end rests on a post, a wall top or a beam end.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 603 (Dave 19 Dec 2026, square barn beams); built with the hammer (blueprint 479); length 4 m."
+			},
+			"log_upright_beam_4m": {
+				"number": 1774,
+				"name": "Rustic - Post 4 m",
+				"description": "A square barn post 4 m tall. Stands like a pillar; hangs under a ceiling, wall or beam.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 604 (Dave 19 Dec 2026, square barn beams); built with the hammer (blueprint 480); height 4 m."
+			},
+			"log_beam_8m": {
+				"number": 1775,
+				"name": "Rustic - Beam 8 m",
+				"description": "A square barn beam 8 m long. One end rests on a post, a wall top or a beam end.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 605 (Dave 19 Dec 2026, square barn beams); built with the hammer (blueprint 481); length 8 m."
+			},
+			"log_upright_beam_8m": {
+				"number": 1776,
+				"name": "Rustic - Post 8 m",
+				"description": "A square barn post 8 m tall. Stands like a pillar; hangs under a ceiling, wall or beam.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 606 (Dave 19 Dec 2026, square barn beams); built with the hammer (blueprint 482); height 8 m."
+			},
+			"log_beam_12m": {
+				"number": 1777,
+				"name": "Rustic - Beam 12 m",
+				"description": "A square barn beam 12 m long. One end rests on a post, a wall top or a beam end.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 607 (Dave 19 Dec 2026, square barn beams); built with the hammer (blueprint 483); length 12 m."
+			},
+			"log_upright_beam_12m": {
+				"number": 1778,
+				"name": "Rustic - Post 12 m",
+				"description": "A square barn post 12 m tall. Stands like a pillar; hangs under a ceiling, wall or beam.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 608 (Dave 19 Dec 2026, square barn beams); built with the hammer (blueprint 484); height 12 m."
 			},
 			"wooden_window_2x2": {
 				"number": 1718,
