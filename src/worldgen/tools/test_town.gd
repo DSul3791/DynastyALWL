@@ -223,6 +223,7 @@ func _init() -> void:
 
 	# The worker day (plan stage 6): breakfast at the town fire before the shift, wages less two meals (paid to the meal vendor) at 7 AM,
 	# dinner at the fire after the shift, then home.
+	var night_clock: float = clock   # the steps after this block count days from here (their days off are fixed weekdays)
 	var day0: float = floor(clock / DAY) * DAY + DAY
 
 	while not town._work_day(day0):
@@ -253,7 +254,7 @@ func _init() -> void:
 	clock = day_off + 6.5 * 3600.0
 	check(town.plan(npc).has("away"), "a day off: no breakfast at the fire")
 	town.trade = null
-	clock = day0 + 22.5 * 3600.0   # back to a work day's night (the next steps count whole weeks from here)
+	clock = night_clock
 
 	town.save()
 	var again: Array = _make()
