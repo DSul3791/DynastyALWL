@@ -7392,7 +7392,8 @@ func crew_clear_trees(seg: Dictionary, t: float) -> void:
 # A town logger's next tree (server_town.gd, design plan "Logging on Mountain Rd"): of the standing placer trees within `reach` of the line
 # seg["a"] to seg["b"] that `may_cut` allows (tree_info -> bool), the one nearest the line (ties: nearer to a, the town's end), felled away
 # from the line in its logs, as a road fells a tree. Planted trees are not placer trees, so a player's tree is never cut. A flora chunk not
-# made yet is listed on a later call. Returns {"pos", "height"} of the tree, or {} when no tree is left in the chunks listed so far.
+# made yet is listed on a later call. Returns {"pos", "height"} of the tree, {"listed": true} when this call listed new trees and felled none,
+# or {} when no tree is left in the chunks listed so far.
 func crew_log_fell(seg: Dictionary, reach: float, may_cut: Callable) -> Dictionary:
 	if not trees_along.is_valid() or not tree_info.is_valid() or not cut_tree.is_valid():
 		return {}
@@ -7406,6 +7407,10 @@ func crew_log_fell(seg: Dictionary, reach: float, may_cut: Callable) -> Dictiona
 	var more: Array = trees_along.call(seg["a"], seg["b"], reach, (seg["a"] as Vector3).lerp(seg["b"], 0.5), seg["chunks"])
 
 	for found in more:
+		if (found as Array).size() > 3:
+			seg["trees"].append([found[0], int(found[1]), float(found[3]), float(found[2])])   # the server lists each tree's distance from the line
+			continue
+
 		var listed: Dictionary = tree_info.call(found[0], int(found[1]))
 
 		if not listed.is_empty():
@@ -7413,6 +7418,7 @@ func crew_log_fell(seg: Dictionary, reach: float, may_cut: Callable) -> Dictiona
 
 	if not more.is_empty():
 		seg["trees"].sort_custom(func(x, y): return float(x[2]) < float(y[2]) or (float(x[2]) == float(y[2]) and float(x[3]) < float(y[3])))
+		return {"listed": true}   # listing a flora chunk is a step's work by itself (Lane A 19 Dec 2026: list and fell in one step took up to 85 ms)
 
 	while not seg["trees"].is_empty():
 		var tree: Array = seg["trees"].pop_front()

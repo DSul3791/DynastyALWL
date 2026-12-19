@@ -8,6 +8,8 @@ extends SceneTree
 
 const TownScript := preload("res://src/stream/server_town.gd")
 const NpcsScript := preload("res://src/stream/server_npcs.gd")
+const LogPile := preload("res://src/shared/log_pile.gd")
+const SurveyLine := preload("res://src/shared/survey_line.gd")
 const DIR := "user://test_town"
 const DAY := 86400.0
 
@@ -45,8 +47,11 @@ class FakeItems:
 		logs_left -= n
 		return [[7, n, NAN]] if n > 0 else []
 
-	func crew_pile_logs(pile_id: int, _at: Vector3, _number: int, count: int, _rot_y: float, _town_id: String) -> int:
-		var id: int = pile_id if pile_id > 0 else 900
+	var laid: Array = []   # [at, rot_y, the pile's count after] for each call
+
+	func crew_pile_logs(pile_id: int, at: Vector3, _number: int, count: int, rot_y: float, _town_id: String) -> int:
+		var id: int = pile_id if pile_id > 0 else 900 + laid.size()
+		laid.append([at, rot_y, int(piles.get(id, 0)) + count])
 		piles[id] = int(piles.get(id, 0)) + count
 		return id
 
@@ -58,7 +63,8 @@ class FakeItems:
 		piles[pile_id] = int(piles.get(pile_id, 0)) - n
 		return [7, n]
 
-	var trees_left: int = 0   # the logger's trees: each felled one leaves the logs crew_take_logs hands out
+	var trees_left: int = 0
+	var tree_spots: Array = []   # where the next trees stand (else one spot)   # the logger's trees: each felled one leaves the logs crew_take_logs hands out
 
 	func crew_log_fell(seg: Dictionary, _reach: float, _may_cut: Callable) -> Dictionary:
 		seg["chunks"] = {"all": true}   # the flora round the piece is made
@@ -67,7 +73,7 @@ class FakeItems:
 			return {}
 
 		trees_left -= 1
-		return {"pos": Vector3(20100.0, 30.0, 5020.0), "height": 15.0}
+		return {"pos": tree_spots.pop_front() if not tree_spots.is_empty() else Vector3(20100.0, 30.0, 5020.0), "height": 15.0}
 
 	func town_item_id(_number: int) -> String:
 		return "log"
@@ -342,6 +348,42 @@ func _init() -> void:
 	check(not scan_town._may_cut({"name": "beech", "position": Vector3(20100.0, 30.0, 5000.0)}) and not scan_town._may_cut({"name": "wild_apple", "position": Vector3(20100.0, 30.0, 5000.0)}), "a food tree (beechnuts, apples) stays")
 	check(not scan_town._may_cut({"name": "mirrorbark", "position": Vector3(20100.0, 30.0, 5000.0)}), "a magical tree stays")
 	check(not scan_town._may_cut({"name": "oak", "position": Vector3(19500.0, 10.0, 5000.0)}), "a tree in water stays")
+	# Long roadside piles (Lane A 19 Dec 2026: a pile grew across the road): a 200-log pile on each side lies wholly off the road, along it.
+	var lj2: Dictionary = log_jobs[1]
+	var pa: Vector2 = Vector2(float(lj2["a"][0]), float(lj2["a"][1]))
+	var pb: Vector2 = Vector2(float(lj2["b"][0]), float(lj2["b"][1]))
+	var mid: Vector2 = pa.lerp(pb, 0.5)
+	var across: Vector2 = (pb - pa).normalized().orthogonal()
+	wet.tree_spots = [Vector3(mid.x + across.x * 20.0, 30.0, mid.y + across.y * 20.0), Vector3(mid.x - across.x * 20.0, 30.0, mid.y - across.y * 20.0)]
+	wet.trees_left = 2
+	wet.logs_left = 400
+	wet.laid.clear()
+	wet.piles.clear()
+	scan_town.cfg["logging"]["logs_a_tree"] = 200
+
+	for _n in 2:
+		scan_town._log_step(st, lj2)
+
+	check(wet.laid.size() == 2, "one pile on each side (%d)" % wet.laid.size())
+
+	for pile in wet.laid:
+		var rot: float = float(pile[1])
+		var axis: Vector2 = Vector2(cos(rot), -sin(rot))   # the logs' axis (lying_logs.gd)
+		var run: Vector2 = Vector2(sin(rot), cos(rot))   # the way the run grows
+		var edges: Vector2 = LogPile.span(int(pile[2]), 0.25)
+		var base: Vector2 = Vector2(pile[0].x, pile[0].z)
+		var nearest: float = INF
+		var along_max: float = -INF
+
+		for e in [edges.x, edges.y]:
+			for h in [-1.5, 1.5]:
+				var c: Vector2 = base + run * e + axis * h
+				nearest = minf(nearest, SurveyLine.offset(pa, pb, c).x)
+				along_max = maxf(along_max, (c - pa).dot((pb - pa).normalized()))
+
+		check(nearest >= 2.5 and absf(run.dot((pb - pa).normalized())) > 0.99, "a 200-log pile lies along the road, %.1f m from its middle line at the nearest" % nearest)
+		check(along_max <= pa.distance_to(pb) + 0.5, "and stays inside its own 25 m piece (%.1f m)" % along_max)
+
 	wet.ground_material = func(_x, z): return "sand" if z < 4900.0 else "loam"
 	var piece_a: Vector2 = Vector2(19700.0, 5000.0)
 	var piece_b: Vector2 = Vector2(19725.0, 5000.0)

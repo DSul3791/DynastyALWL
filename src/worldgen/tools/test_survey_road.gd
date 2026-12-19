@@ -281,6 +281,7 @@ func _crew_log() -> void:
 		return standing.keys().map(func(id): return [Vector2i.ZERO, id, standing[id].x / 100.0])
 	var seg: Dictionary = {"a": Vector3(0.0, 10.0, 0.0), "b": Vector3(100.0, 10.0, 0.0)}
 	var may: Callable = func(info): return str(info["name"]) != "beech"
+	check(m.crew_log_fell(seg, 40.0, may).has("listed") and standing.size() == 3, "the first step only lists the trees round the piece")
 	var first: Dictionary = m.crew_log_fell(seg, 40.0, may)
 	check(not first.is_empty() and is_equal_approx(first["pos"].z, -6.0) and not standing.has(22), "the nearest tree it may cut comes down first (%s)" % str(first.get("pos")))
 	var far_side: bool = m._items.values().all(func(it): return not it.has("rot_y") or it["pos"].z < 1.0)

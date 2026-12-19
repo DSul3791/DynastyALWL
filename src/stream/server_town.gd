@@ -749,7 +749,7 @@ func _in_strip(a: Vector2, b: Vector2, p: Vector2) -> bool:
 
 
 # One logger step: the next tree down, then its logs on this piece's roadside pile on the tree's side (logging.pile_out_m from the middle
-# line, one pile per log kind, the kinds 4 m apart along the road). The piece is done after logging.empty_tries steps find no tree.
+# line, one pile per log kind, each a long run along the road; a full pile or another kind starts a row further out). The piece is done after logging.empty_tries steps find no tree.
 func _log_step(t: Dictionary, job: Dictionary) -> bool:
 	var lc: Dictionary = cfg.get("logging", {})
 	var seg: Dictionary = _seg(job)
@@ -757,6 +757,9 @@ func _log_step(t: Dictionary, job: Dictionary) -> bool:
 	var b2: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
 	var may: Callable = func(info: Dictionary) -> bool: return _may_cut(info) and _in_strip(a2, b2, Vector2(info["position"].x, info["position"].z))
 	var tree: Dictionary = items.crew_log_fell(seg, float(lc.get("strip_m", 120.0)), may)
+
+	if tree.has("listed"):
+		return false   # this step listed the trees round the piece; the felling starts next step
 
 	if tree.is_empty():
 		if (seg.get("chunks", {}) as Dictionary).is_empty():
@@ -781,19 +784,46 @@ func _log_step(t: Dictionary, job: Dictionary) -> bool:
 	var side: String = "L" if left else "R"
 	var piles: Dictionary = job["piles"]
 	var order: Array = job["pile_order"]
+	var counts: Dictionary = job.get("counts", {})
+	job["counts"] = counts
+	var cap: int = int(lc.get("pile_logs", 200))
+	var rot: float = _pile_rot(along, out)
 
 	for row in items.crew_take_logs(at, float(tree["height"]) + float(lc.get("take_extra_m", 3.0)), int(lc.get("logs_a_tree", 60))):
-		var key: String = "%s%d" % [side, int(row[0])]
+		var left_n: int = int(row[1])
 
-		if not order.has(key):
-			order.append(key)
+		while left_n > 0:
+			var n: int = 0
 
-		var slot: int = order.filter(func(o): return str(o).begins_with(side)).find(key)
-		var spot: Vector2 = a.lerp(b, 0.5) + out * float(lc.get("pile_out_m", 3.5)) + along * (4.0 * float(slot))
-		piles[key] = items.crew_pile_logs(int(piles.get(key, -1)), _v3(spot), int(row[0]), int(row[1]), -along.angle(), str(t["id"]))   # rot_y = atan2(-z, x) of the logs' axis (lying_logs.gd): along the road
-		t["logs_piled"] = int(t.get("logs_piled", 0)) + int(row[1])
+			while int(counts.get("%s%d_%d" % [side, int(row[0]), n], 0)) >= cap:
+				n += 1   # that pile is full (about 21 m long): the next row out
+
+			var key: String = "%s%d_%d" % [side, int(row[0]), n]
+
+			if not order.has(key):
+				order.append(key)
+
+			var put: int = mini(left_n, cap - int(counts.get(key, 0)))
+			var slot: int = order.filter(func(o): return str(o).begins_with(side)).find(key)
+			var spot: Vector2 = a + along * 0.5 + out * (float(lc.get("pile_out_m", 4.5)) + float(lc.get("row_m", 4.0)) * float(slot))
+			piles[key] = items.crew_pile_logs(int(piles.get(key, -1)), _v3(spot), int(row[0]), put, rot, str(t["id"]))
+			counts[key] = int(counts.get(key, 0)) + put
+			left_n -= put
+			t["logs_piled"] = int(t.get("logs_piled", 0)) + put
 
 	return false
+
+
+# A roadside pile's rot_y (lying_logs.gd: the logs' axis is (cos, -sin) in x, z; the run grows to the pile's +z, (sin, cos)): the logs lie
+# across the road, pointing `out`, and the run grows along the road away from the town, so a long pile never reaches onto the road
+# (Lane A 19 Dec 2026: a pile growing to +z across the road blocked it).
+static func _pile_rot(along: Vector2, out: Vector2) -> float:
+	var rot: float = atan2(-out.y, out.x)
+
+	if Vector2(sin(rot), cos(rot)).dot(along) < 0.0:
+		rot += PI   # the same line of logs, turned end for end: the run now grows along `along`
+
+	return rot
 
 
 # A road's way from a to b in step_m pieces: each step turns up to turn_deg either side of the straight line to take the gentlest ground
@@ -1087,19 +1117,29 @@ func _work(now: float) -> void:
 				if paid_today(str(id)):
 					hands += 1
 
-			if hands == 0:
+			if hands > 0:
+				job["acc"] = minf(float(job.get("acc", 0.0)) + dt_h * float(hands) * float(cfg.get(str(job["kind"]) + "_steps_per_hour", 30.0)), 2.0 * float(cfg.get("steps_a_tick", 4)))   # no long backlog
+
+	# The steps due, until work_ms_per_tick is spent (at least one): the rest stay in "acc" for the next ticks (Lane A 19 Dec 2026: several
+	# road stations and logger steps in one tick stopped the server up to 0.1 s).
+	var stop_at: int = Time.get_ticks_usec() + int(float(cfg.get("work_ms_per_tick", 6.0)) * 1000.0)
+	var stepped: bool = false
+
+	for t in towns:
+		for job in t.get("jobs", []):
+			if str(job.get("state", "")) != "working":
 				continue
 
-			job["acc"] = float(job.get("acc", 0.0)) + dt_h * float(hands) * float(cfg.get(str(job["kind"]) + "_steps_per_hour", 30.0))
-			var steps: int = mini(int(floor(float(job["acc"]))), int(cfg.get("steps_a_tick", 4)))
-			job["acc"] = float(job["acc"]) - float(steps)
+			for _n in mini(int(floor(float(job.get("acc", 0.0)))), int(cfg.get("steps_a_tick", 4))):
+				if stepped and Time.get_ticks_usec() >= stop_at:
+					return
 
-			for _n in steps:
+				stepped = true
+				_dirty = true   # saved when work was done, never every frame
+				job["acc"] = float(job["acc"]) - 1.0
+
 				if _step_job(t, job):
 					break
-
-			if steps > 0:
-				_dirty = true   # saved when work was done, never every frame
 
 
 # One step of a job; true when the job is done.
