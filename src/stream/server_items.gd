@@ -1876,6 +1876,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		_deconstruct(peer, inv, a)
 	elif kind == Net.ACT_CLEAR_SITES:
 		_clear_sites(peer, inv, a)
+	elif kind == Net.ACT_PLAN_PIPE:
+		_plan_pipe(peer, inv, a, b, count, at)
 	elif kind == Net.ACT_FUEL:
 		var fuel_tier: int = _lit_tier_at(a)
 		_fuel(peer, inv, a)
@@ -1979,7 +1981,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 
 		_repair_struct(peer, inv, a, b - 1)   # b: the held pack slot + 1 (protocol 117)
 	elif kind == Net.ACT_PLACE_BLUEPRINT:
-		_place(peer, inv, -1, at, count, b, _blueprints.get(a, {}))
+		if not bool(_blueprints.get(a, {}).get("plan_only", false)):   # a pipe run or tap goes down only as ACT_PLAN_PIPE
+			_place(peer, inv, -1, at, count, b, _blueprints.get(a, {}))
 	elif kind == Net.ACT_THROW:
 		_throw(peer, inv, a, at)
 	elif kind == Net.ACT_HIT_SHRUB:
@@ -17325,7 +17328,9 @@ func _load_blueprints() -> void:
 
 		row["id"] = id
 		_blueprints[int(row["number"])] = row
-		_blueprint_of_kit[_kit_of_blueprint(row)] = int(row["number"])
+
+		if not bool(row.get("plan_only", false)):   # a pipe run or tap a plan sets down (ACT_PLAN_PIPE): its structure has no kit item to look up by
+			_blueprint_of_kit[_kit_of_blueprint(row)] = int(row["number"])
 
 
 # The item a blueprint places as: its structure's kit, or for the campfire blueprint (blueprints.json "lays") the hand-made Campfire, whose ghost
@@ -18282,7 +18287,7 @@ func _site_needs(site: Dictionary, it: Dictionary) -> Array:   # it: the site's 
 	var out: Array = []
 	var have: Dictionary = site.get("have", {})
 
-	for need in _bridges.cost_of(_blueprints.get(int(site.get("bp", 0)), {}), it):
+	for need in (_pipe_site_cost(it) if is_pipe_kind(str(it.get("struct", {}).get("kind", ""))) else _bridges.cost_of(_blueprints.get(int(site.get("bp", 0)), {}), it)):
 		out.append([str(need[0]), maxi(int(need[1]) - int(have.get(str(need[0]), 0)), 0), int(need[1])])
 
 	return out
@@ -18587,6 +18592,9 @@ func _finish_site(peer: int, id: int) -> void:
 	if not _structures.get(str(it["struct"]["kind"]), {}).has("bridge"):
 		it["struct"]["paid_cost"] = _paid_cost_of(it)   # and what it cost when it was paid, so a later change of the blueprint's cost is no refund exploit
 
+	if is_pipe_kind(str(it["struct"]["kind"])):
+		it["struct"]["paid"] = int(_pipe_site_cost(it)[0][1])   # taken up, a built run gives back the pipes it took (as a laid one)
+
 	it["struct"].erase("site")
 	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
 
@@ -18659,6 +18667,56 @@ func _take_down_site(peer: int, _inv, id: int, for_builder: bool = false) -> voi
 
 	_items.erase(id)
 	_dirty = true
+
+
+# A saved plan's pipe run or tap set down as a blueprint site (Dave 19 Dec 2026: "Pipes are blueprints also or they should be so you should be able
+# to put them in the plans"). The plan holds a laid run's pose (middle, yaw, pitch, length) or a tap's spot; it goes down as a blue site, taking
+# nothing, from up to PLAN_REACH_M, and the hammer fills it like any blueprint: a run with as many pipes as its length takes (_pipe_site_cost), a
+# tap with one tap. Built (_finish_site), it joins the water pieces as a laid one does. The hand still lays pipes as before (pipe_lay).
+func _plan_pipe(peer: int, inv, bp: int, code: int, yaw_cd: int, at: Vector3) -> void:
+	var row: Dictionary = _blueprints.get(bp, {})
+	var kind: String = str(row.get("structure", ""))
+	var def: Dictionary = _structures.get(kind, {})
+
+	if inv == null or not _peer_pos.has(peer) or not at.is_finite() or str(def.get("hand_laid", "")) == "" or not _can_blueprint(peer, inv, row):
+		return
+
+	if (_peer_pos[peer] as Vector3).distance_to(at) > PlacementRules.PLAN_REACH_M:
+		_say(peer, "Too far to place that.")
+		return
+
+	var length: float = float(code % 100000) * 0.001
+	var pitch: float = float(code / 100000) * 0.01 - 90.0
+	var struct: Dictionary = {"kind": kind, "yaw": float(yaw_cd) * 0.01, "owner": str(_peer_key.get(peer, "")), "site": {"bp": bp, "have": {}}}
+
+	if is_pipe_kind(kind):
+		if length < PipeRules.MIN_RUN_M or length > PipeRules.MAX_RUN_M + 0.01:
+			_say(peer, "That pipe would be too short." if length < PipeRules.MIN_RUN_M else "A run is at most %d m." % int(PipeRules.MAX_RUN_M))
+			return
+
+		struct["pitch"] = clampf(pitch, -90.0, 90.0)
+		struct["len"] = length
+		struct["paid"] = 0
+
+	var id: int = _next_id
+	_next_id += 1
+	_items[id] = {"number": table.number_of(str(def.get("item", kind))), "count": 1, "pos": at, "left": 1.0e9, "struct": struct}
+
+	if int(def.get("slots", 0)) > 0:   # a tap's few slots, where water containers fill (as _pipe_fit)
+		struct["uid"] = _next_uid
+		_chests[_next_uid] = _new_store(kind)
+		_next_uid += 1
+
+	_grid_add(id, _items[id])
+	_dirty = true
+	_say(peer, "Blueprint down. Hit it with a hammer to add the materials.")
+
+
+# What a pipe run's site takes: as many of its pipe item as its length needs (PipeRules.pieces_for, as the hand lays it).
+func _pipe_site_cost(it: Dictionary) -> Array:
+	var item: String = str(_structures.get(str(it["struct"]["kind"]), {}).get("item", ""))
+	var piece_m: float = float(table.entry(item).get("pipe_m", 3.0))
+	return [[item, PipeRules.pieces_for(float(it["struct"].get("len", 0.0)), piece_m)]]
 
 
 # "Remove blueprints" (Dave 18 Dec 2026: "is there anyway to remove standing blueprints all at once", "I cant reach the second floor"): the site

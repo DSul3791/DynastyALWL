@@ -4733,6 +4733,13 @@ func structure_rows() -> Array:
 			var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
 			rows.append({"pos": _world[id]["pos"], "state": int(_world[id]["state"]), "yaw": float(_world[id]["yaw"]), "piece": bool(def.get("piece", false))})
 
+			if _world[id].has("len"):
+				rows[-1]["len"] = float(_world[id]["len"])   # a pipe run: a saved plan keeps its length and slope (Dave 19 Dec 2026)
+				rows[-1]["pitch"] = float(_world[id].get("pitch", 0.0))
+
+			if str(def.get("hand_laid", "")) == "fitting":
+				rows[-1]["fit"] = true   # a tap on a pipe end
+
 	return rows
 
 
@@ -7201,6 +7208,21 @@ func _fireplace_smoke(node: Node3D, state: int) -> void:
 	node.add_child(tall)
 
 
+# The Oven's smoke (Dave 19 Dec 2026: "an oven can be used as a stove"; until its model has a stovepipe, "have the smoke start 2 feet up and 2 feet
+# behind it so it pretends it has a chimney"): a small wisp OVEN_SMOKE_UP_M over the model's top and OVEN_SMOKE_BACK_M behind its back (the
+# mouth faces +Z), so in a house it rises outside the wall it stands against. The oven's coals always show, so the wisp always rises.
+const OVEN_SMOKE_UP_M := 0.6
+const OVEN_SMOKE_BACK_M := 0.6
+
+
+func _oven_smoke(model: Node3D) -> void:
+	var box: AABB = _bounds_in(model, model)
+	var plume: GPUParticles3D = BuildingLook.forge_smoke(BuildingLook.KILN_SMOKE_TIER)
+	plume.name = "OvenSmoke"
+	plume.position = Vector3(0.0, box.end.y + OVEN_SMOKE_UP_M, box.position.z - OVEN_SMOKE_BACK_M)
+	model.add_child(plume)
+
+
 # A fireplace's chimney fitted to the roofs and ceilings over it (Dave 19 Dec 2026: the stack repeats sections until it is above the highest
 # one, PieceLook.fireplace_chimney_top): the stack drawn again at that height and a lit fireplace's smoke moved to its top.
 func _fit_chimney(id: int) -> void:
@@ -7279,6 +7301,9 @@ func _model_for_state(state: int, extra: Dictionary = {}) -> Node3D:
 
 	if look == "fireplace":   # its own chimney up through a 1-storey roof (Dave 18 Dec 2026), on the code look and the model alike
 		PieceLook.fireplace_chimney(model, _fireplace_chimney_z(state))
+
+	if look == "oven" and not extra.has("ghost") and not extra.has("site"):
+		_oven_smoke(model)
 
 	_add_embers(model, state, extra)
 	_dress_load_logs(model)

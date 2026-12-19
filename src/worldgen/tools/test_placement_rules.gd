@@ -157,6 +157,10 @@ func _init() -> void:
 	var on_side: Array = Rules.snap(cfg, "wall_section_kit", Vector3(47.9, 10.0, 49.4), 0, base_rows)
 	check(bool(on_side[2]) and int(on_side[1]) == 90, "a wall at the side anchor turns to run along that side (%s)" % str(on_side))
 	check(bool(Rules.snap(cfg, "floor_section_kit", Vector3(50.9, 10.0, 49.2), 0, base_rows)[2]), "a floor snaps onto the foundation")
+	var rack_rows: Array = base_rows + [{"pos": Vector3(50.0, 10.3, 50.0), "state": 573}]   # a 2 m pillar on the foundation's middle (Dave 19 Dec 2026: a barrel rack)
+	var on_pillar: Array = Rules.snap(cfg, "floor_section_kit", Vector3(51.0, 12.2, 51.0), 0, rack_rows)
+	check(bool(on_pillar[2]) and is_equal_approx(on_pillar[0].y, 12.3), "a ceiling cell lies on a 2 m pillar at its corner (%s)" % str(on_pillar))
+	check(is_equal_approx(Rules.snap(cfg, "floor_section_kit", Vector3(51.0, 10.2, 51.0), 0, rack_rows)[0].y, 10.3), "aimed low, the same cell still lies on the foundation")
 	check(not bool(Rules.snap(cfg, "wall_section_kit", Vector3(60.0, 10.0, 60.0), 0, base_rows)[2]), "far from the foundation a wall uses the plain grid")
 	var beside_rows: Array = [{"pos": Vector3(50.0, 11.0, 50.0), "state": 25, "yaw": 0.0}]
 	var next_to: Array = Rules.snap(cfg, "foundation_section_kit", Vector3(53.1, 10.0, 50.3), 0, beside_rows)

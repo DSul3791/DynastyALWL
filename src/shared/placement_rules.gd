@@ -209,6 +209,7 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 
 				if piece_kind == "floor" and bool(base.get("foundation", false)):
 					heights.append_array(wall_tops_by(cfg, at, rows, gables))
+					heights.append_array(pillar_tops_by(cfg, at, rows))   # or on pillars at its corners (Dave 19 Dec 2026: a barrel rack, "a couple of pillars under some ceilings")
 				elif piece_kind == "wall" and bool(base.get("foundation", false)):
 					heights.append_array(storey_tops_at(cfg, at, rows, gables))   # a wall over a wall: on the lower wall's top or the ceiling on it
 					heights.append_array(gable_hangs_at(cfg, at, gables, float(def.get("height_m", WALL_HEIGHT_M))))   # or hung under a gable: its top on the gable's foot (newWallPlan.md 4 item 10)
@@ -329,6 +330,35 @@ static func wall_tops_by(cfg: Dictionary, cell: Vector3, rows: Array, gables: Ar
 
 		if (apart - along * clampf(apart.dot(along), -half, half)).length() > CEILING_WALL_REACH_M:
 			continue   # measured to the nearest point of its run: a 4 m double doorway's middle is 1.4 m from either cell it closes
+
+		var top: float = snappedf(float(row["pos"].y) + float(def.get("height_m", WALL_HEIGHT_M)), 0.001)
+
+		if not out.has(top):
+			out.append(top)
+
+	return out
+
+
+# The tops of the pillars standing at the corners of the ceiling cell whose middle is `cell` (a 2 x 2 m cell: its corners are 1.41 m from the
+# middle), above the cell's own foundation height: a ceiling cell may lie on them (Dave 19 Dec 2026: "use a couple of pillars under some ceilings to
+# make a barrel rack ... make them 2m tall").
+const PILLAR_CORNER_M := 1.414
+const PILLAR_CORNER_SLACK_M := 0.15
+
+
+static func pillar_tops_by(cfg: Dictionary, cell: Vector3, rows: Array) -> Array:
+	var out: Array = []
+
+	for row in rows:
+		var apart: float = Vector2(cell.x - float(row["pos"].x), cell.z - float(row["pos"].z)).length()
+
+		if absf(apart - PILLAR_CORNER_M) > PILLAR_CORNER_SLACK_M or float(row["pos"].y) < cell.y - 0.05:
+			continue
+
+		var def: Dictionary = structure_of_state(cfg, int(row["state"]))
+
+		if str(def.get("piece_kind", "")) != PILLAR_KIND:
+			continue
 
 		var top: float = snappedf(float(row["pos"].y) + float(def.get("height_m", WALL_HEIGHT_M)), 0.001)
 
