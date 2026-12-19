@@ -6812,6 +6812,20 @@ func _lit_structure_near(pos: Vector3, kind: String, r: float) -> bool:
 	return false
 
 
+# Whether a Glass ceiling or Glass roof panel stands within FarmRules.GLASS_REACH_M of `pos` on the ground plan (a greenhouse: the server's
+# _under_glass). Display only: the hoe's plant list opens a month early there.
+func under_glass(pos: Vector3) -> bool:
+	var states: Array = FarmRules.GLASS_KINDS.map(func(k): return int(_structures_cfg.get(k, {}).get("state", -2)))
+
+	for id in _placed():
+		var at: Vector3 = _world[id]["pos"]
+
+		if states.has(int(_world[id]["state"])) and Vector2(at.x - pos.x, at.z - pos.z).length() <= FarmRules.GLASS_REACH_M:
+			return true
+
+	return false
+
+
 # A Campfire pot hangs on its fire at the fire's own spot (PlacementRules.pot_spot); the 0.3 m is _station_near_now's.
 const POT_ON_FIRE_M := 0.3
 

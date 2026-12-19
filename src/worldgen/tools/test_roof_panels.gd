@@ -914,6 +914,7 @@ func _run() -> void:
 	_server_checks()
 	_tier_checks(cfg)
 	_hip_checks(cfg)
+	_eave_checks(cfg)
 	_valley_checks(cfg)
 	_reshape_checks(cfg)
 	_gable_checks(cfg)
@@ -927,3 +928,22 @@ func _run() -> void:
 
 	print("test_roof_panels: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	quit(1 if failures > 0 else 0)
+
+
+# A roof corner under the eaves (Dave 19 Dec 2026, the barn): where two panels fall outward from the wall tops at a building's corner, the corner
+# square outside it takes a corner of their slope, its middle half its rise under the wall tops, its faces rising back to the building.
+func _eave_checks(cfg: Dictionary) -> void:
+	var wall_state: int = int(cfg["structures"]["wall_section"]["state"])
+	var walls: Array = [{"pos": Vector3(300.0, 10.3, 300.0), "state": wall_state, "yaw": 0.0}, {"pos": Vector3(299.0, 10.3, 301.0), "state": wall_state, "yaw": 90.0}]
+	var def: Dictionary = Rules.structure_of_kit(cfg, "thatch_roof_corner_kit")
+
+	for panel_kind in ["thatch_roof", "thatch_roof_65"]:
+		var r: float = Rules.roof_panel_rise(cfg["structures"][panel_kind]) * 0.5
+		var state: int = int(cfg["structures"][panel_kind]["state"])
+		var a: Dictionary = {"pos": Vector3(300.0, 14.3 - r, 299.0), "state": state, "yaw": 180.0}   # falls -z off the yaw 0 wall
+		var b: Dictionary = {"pos": Vector3(298.0, 14.3 - r, 301.0), "state": state, "yaw": 270.0}   # falls -x off the yaw 90 wall
+		var want: String = "thatch_roof_corner" if panel_kind == "thatch_roof" else "thatch_roof_corner_65"
+		var picked: Array = Rules.roof_hip_pick(cfg, def, Vector3(298.1, 13.4, 299.1), 0, walls + [a, b])
+		check(picked.size() == 3 and str(picked[2]) == want and _near(picked[0], Vector3(298.0, 14.3 - r, 299.0)) and int(picked[1]) == 180, "%s: an eave corner between two falling panels (%s)" % [panel_kind, str(picked)])
+		check(_near(Rules.roof_hip_pick(cfg, def, picked[0], 0, walls + [a, b])[0], picked[0]), "%s: the eave corner snaps to itself" % panel_kind)
+		check(Rules.roof_hip_pick(cfg, def, Vector3(298.1, 13.4, 299.1), 0, walls + [a]).is_empty(), "%s: one falling panel alone gives no eave corner" % panel_kind)

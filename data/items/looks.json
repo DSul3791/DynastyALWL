@@ -5816,6 +5816,51 @@
    "shape": "chunk",
    "color": "#8a8a8a",
    "size": 1.0
+  },
+  "unripe_apples": {
+   "shape": "fruit",
+   "color": "#a77a77",
+   "size": 1.0
+  },
+  "unripe_pears": {
+   "shape": "fruit",
+   "color": "#d1c9a7",
+   "size": 1.05
+  },
+  "unripe_cherries": {
+   "shape": "fruit",
+   "color": "#9c6e74",
+   "size": 0.5
+  },
+  "unripe_plums": {
+   "shape": "fruit",
+   "color": "#857585",
+   "size": 0.7
+  },
+  "unripe_quinces": {
+   "shape": "fruit",
+   "color": "#d6cea0",
+   "size": 1.2
+  },
+  "unripe_medlars": {
+   "shape": "fruit",
+   "color": "#9c9284",
+   "size": 0.8
+  },
+  "unripe_figs": {
+   "shape": "fruit",
+   "color": "#887e83",
+   "size": 0.7
+  },
+  "unripe_olives": {
+   "shape": "fruit",
+   "color": "#9ea38e",
+   "size": 0.4
+  },
+  "unripe_pomegranates": {
+   "shape": "fruit",
+   "color": "#a77a7a",
+   "size": 1.0
   }
  }
 }

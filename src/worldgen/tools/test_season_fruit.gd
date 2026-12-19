@@ -44,6 +44,20 @@ func _surface_verts(surfaces: Array, material: Material) -> int:
 var _fruit_mat: StandardMaterial3D = StandardMaterial3D.new()
 
 
+# [vertices, mean colour saturation] of the fruit surface in a build_surfaces result.
+func _fruit_colour(surfaces: Array) -> Array:
+	var n: int = 0
+	var sat: float = 0.0
+
+	for s in surfaces:
+		if s[1] == _fruit_mat:
+			for c in (s[0][Mesh.ARRAY_COLOR] as PackedColorArray):
+				sat += c.s
+				n += 1
+
+	return [n, sat / float(maxi(n, 1))]
+
+
 func _init() -> void:
 	var rows: Dictionary = {}
 
@@ -90,11 +104,34 @@ func _init() -> void:
 		_check(GatherRules.in_season(rows[name], start), "%s can be picked on the first day" % name)
 	# BUG-018: no raspberries in spring is right; Inspect says why (Dave 14 Dec 2026: "inspect is suppose to tell you if you can harvest a plant or not").
 	_check(not GatherRules.in_season(rows["raspberry"], "spring") and GatherRules.in_season(rows["raspberry"], "summer"), "raspberries are out of season in spring and in season in summer")
-	_check(HarvestScript.harvest_state(false, 10) == "Out of season", "Inspect's second line reads Out of season out of season")
-	_check(HarvestScript.harvest_state(true, -1) == "Ripe: can pick" and HarvestScript.harvest_state(true, 5) == "Ripe: can pick", "Inspect's second line reads Ripe: can pick in season")
-	_check(HarvestScript.harvest_state(true, 0) == "Picked: nothing left this season", "Inspect's second line reads Picked: nothing left this season when picked bare")
+	_check(HarvestScript.harvest_state(false, 10, "Raspberries") == "Out of season", "Inspect's second line reads Out of season out of season")
+	_check(HarvestScript.harvest_state(true, -1, "Cherries") == "Ripe Cherries" and HarvestScript.harvest_state(true, 5, "Cherries") == "Ripe Cherries", "Inspect's second line reads Ripe Cherries in season (Dave 19 Dec 2026)")
+	_check(HarvestScript.harvest_state(false, 5, "Cherries", true) == "Unripened Cherries", "Inspect's second line reads Unripened Cherries too early")
+	_check(HarvestScript.harvest_state(true, 0, "Cherries") == "Picked: nothing left this season", "Inspect's second line reads Picked: nothing left this season when picked bare")
+	# Unripe fruit (Dave 19 Dec 2026, R-FLORA-FRUIT-IN-SEASON): the season just before the pick season, never in it or after it, never for an all-year tree.
+	_check(GatherRules.unripe(rows["wild_cherry"], "spring") and not GatherRules.unripe(rows["wild_cherry"], "summer") and not GatherRules.unripe(rows["wild_cherry"], "autumn"), "wild cherries are unripe in spring only")
+	_check(GatherRules.unripe(rows["apple_autumn"], "summer") and not GatherRules.unripe(rows["apple_autumn"], "spring") and not GatherRules.unripe(rows["coconut_palm"], "summer"), "autumn apples are unripe in summer; a coconut palm never")
+	var drops: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/drops.json"))
+	var items: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/items.json"))["items"]
+	var sick: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/cooking.json"))["raw_sick"]["by_id"]
+	var no_unripe: Array = []
+
+	for species_name in drops["fruit_tree"]:
+		if str(rows[species_name].get("model", "")) in ["wild_apple", "wild_pear", "wild_cherry"]:
+			var unripe_id: String = str((drops["fruit_tree"][species_name] as Dictionary).get("unripe", ""))
+
+			if not items.has(unripe_id) or float(sick.get(unripe_id, 0.0)) <= 0.0:
+				no_unripe.append(species_name)
+
+	_check(no_unripe.is_empty(), "every fruit tree drawn with fruit has an unripe item that makes you sick %s" % str(no_unripe))
+
+	for pair in [["wild_cherry", "summer", "spring"], ["apple_autumn", "autumn", "summer"], ["pear_autumn", "autumn", "summer"]]:
+		var ripe_s: Array = _fruit_colour(TreeBuilder.build_surfaces(rows[pair[0]], 6.0, 0, false, mats, pair[1]))
+		var green_s: Array = _fruit_colour(TreeBuilder.build_surfaces(rows[pair[0]], 6.0, 0, false, mats, pair[2]))
+		print("%s fruit: %s %d vertices saturation %.2f, %s %d vertices saturation %.2f" % [pair[0], pair[1], ripe_s[0], ripe_s[1], pair[2], green_s[0], green_s[1]])
+		_check(green_s[0] > 0 and green_s[1] < ripe_s[1], "%s hangs unripe fruit in %s, duller than the ripe fruit" % [pair[0], pair[2]])
 	# Fruit trees show fruit only while it can be picked (Dave 14 Dec 2026: "trees that are out of season shouldnt have fruit on them"; cherries seen in autumn).
-	for pair in [["wild_cherry", "summer", "autumn"], ["wild_cherry", "summer", "winter"], ["apple_early", "summer", "autumn"], ["apple_autumn", "autumn", "summer"], ["apple_autumn", "autumn", "winter"], ["pear_autumn", "autumn", "summer"], ["orange", "winter", "summer"]]:
+	for pair in [["wild_cherry", "summer", "autumn"], ["wild_cherry", "summer", "winter"], ["apple_early", "summer", "autumn"], ["apple_autumn", "autumn", "spring"], ["apple_autumn", "autumn", "winter"], ["pear_autumn", "autumn", "spring"], ["orange", "winter", "summer"]]:
 		var tree_row: Dictionary = rows[pair[0]]
 		var ripe_n: int = _fruit_verts(TreeBuilder.build_surfaces(tree_row, 6.0, 0, false, mats, pair[1]))
 		var off_n: int = _fruit_verts(TreeBuilder.build_surfaces(tree_row, 6.0, 0, false, mats, pair[2]))

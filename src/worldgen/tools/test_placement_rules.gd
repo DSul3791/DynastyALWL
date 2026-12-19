@@ -559,6 +559,7 @@ func _init() -> void:
 	_stair_top_more_checks(cfg)
 	_snap_off_checks(cfg)
 	_fence_checks(cfg)
+	_barn_checks(cfg)
 	_railing_checks(cfg)
 	_wall_top_checks(cfg)
 	_hung_wall_checks(cfg)
@@ -921,3 +922,18 @@ func _first_foundation_checks(cfg: Dictionary, items) -> void:
 	items._items[990001]["pos"] = at + Vector3(2.6, 0.3, -1.5).rotated(Vector3.UP, turn)
 	check(not items._stands_on(slab, slab_def), "a pillar just off the turned slab's side does not")
 	items._items.erase(990001)
+
+
+# The barn (Dave 19 Dec 2026): a fence or gate on a foundation stands on its edge like a wall; a hanging lantern hangs on a post at the aimed height.
+func _barn_checks(cfg: Dictionary) -> void:
+	var found: Array = [{"pos": Vector3(300.0, 10.0, 300.0), "state": int(cfg["structures"]["log_foundation"]["state"]), "yaw": 0.0}]
+	var gate: Array = Rules.snap(cfg, "log_gate_kit", Vector3(300.9, 10.3, 302.1), 0, found)
+	check((gate[0] as Vector3).is_equal_approx(Vector3(301.0, 10.3, 302.0)) and int(gate[1]) == 0 and bool(gate[2]), "a gate aimed at a foundation's edge stands on it like a wall (%s)" % str(gate))
+	var side: Array = Rules.snap(cfg, "log_fence_kit", Vector3(302.1, 10.3, 300.8), 90, found)
+	check((side[0] as Vector3).is_equal_approx(Vector3(302.0, 10.3, 301.0)) and int(side[1]) == 90 and bool(side[2]), "a fence on the side edge turns with it (%s)" % str(side))
+	var post: Array = [{"pos": Vector3(300.0, 10.3, 300.0), "state": int(cfg["structures"]["log_pillar"]["state"]), "yaw": 0.0}]
+	var hung: Array = Rules.snap(cfg, "wooden_hanging_lantern_kit", Vector3(300.3, 12.5, 300.0), 0, post)
+	check((hung[0] as Vector3).is_equal_approx(Vector3(300.4, 12.5, 300.0)) and bool(hung[2]), "a hanging lantern aimed beside a post hangs on it at the aimed height (%s)" % str(hung))
+	check(Rules.blocked(cfg, "wooden_hanging_lantern_kit", hung[0], post) == "", "the post does not keep it off")
+	check(not bool(Rules.snap(cfg, "wooden_hanging_lantern_kit", Vector3(300.3, 14.1, 300.0), 0, post)[2]), "not above the post's top")
+	check(not bool(Rules.snap(cfg, "wooden_hanging_lantern_kit", Vector3(301.0, 12.5, 300.0), 0, post)[2]), "not a metre off the post")

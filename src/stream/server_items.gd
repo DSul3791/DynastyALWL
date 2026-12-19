@@ -202,6 +202,7 @@ var game_seconds: Callable      # () -> game clock seconds
 var sunrise_at: Callable        # (z) -> today's sunrise hour at that ground row (animals.sunrise_now): night plums and night flowers go by the real sun
 var season_now: Callable        # () -> "spring" | "summer" | "autumn" | "winter"
 var season_at: Callable         # (position) -> the season there (Weather.season_at: half a year off across the equator); unset: season_now
+var season_shift_at: Callable   # (position, game seconds) -> the season there that far from now (greenhouses: a month ago and ahead); unset: season_at
 var skill_level: Callable         # (peer, skill id) -> level factor around 1.0; unset until the skill system exists, then every factor is 1.0
 var _skills_cfg: Dictionary = {}
 var send_reject: Callable        # (peer, reason 0 too far, 1 no tool, 2 pack full, 3 other)
@@ -399,6 +400,7 @@ var _warmth_cfg: Dictionary = {}    # data/items/warmth.json
 var _protection_cfg: Dictionary = {}   # data/items/protection.json: armour by damage mode (catalog Phase 4b)
 var send_zone: Callable = Callable()        # (peer, biome id): tells the client which biome it stands in (protocol 76; ambience slots read it)
 var zone_at: Callable = Callable()          # (position Vector3) -> biome id from the tile biome map, -1 when unknown; set by the server scene
+var flora_near: Callable = Callable()       # (flora names Array, position, radius) -> true when a standing plant of those names is that close (unset: none)
 var zone_clock: Callable = Callable()       # () -> msec; tests set it, the game uses Time.get_ticks_msec
 var send_vent: Callable = Callable()        # (peer, Vector3): the nearest volcanic vent within VENT_RANGE_M, Vector3.INF when none (protocol 77; the volcano bed sits there)
 var vent_near: Callable = Callable()        # (position Vector3) -> Vector3 of the nearest vent top within VENT_RANGE_M, INF when none; set by the server scene
@@ -1088,6 +1090,9 @@ func peer_left(peer: int) -> void:
 	_dress.erase(peer)
 	_peer_pos.erase(peer)
 	_walled_cache.erase(peer)
+	_feels_c.erase(peer)
+	_prick_s.erase(peer)
+	_cactus_seen.erase(peer)
 	_peer_move.erase(peer)
 	_known.erase(peer)
 	_last_throw.erase(peer)
@@ -3359,7 +3364,10 @@ func _gather_fruit_tree(peer: int, species_name: String, flora_key: String, plan
 	var entry: Dictionary = _flora_by_name.get(species_name, {})
 	var season: String = _plant_season(flora_key) if season_now.is_valid() or season_at.is_valid() else "all"
 
-	if not GatherRules.in_season(entry, season):
+	var unripe_item: String = str((_drops["fruit_tree"][species_name] as Dictionary).get("unripe", ""))
+	var unripe: bool = unripe_item != "" and GatherRules.unripe(entry, season)   # Dave 19 Dec 2026: too early it can be picked, unripe
+
+	if not GatherRules.in_season(entry, season) and not unripe:
 		return false
 
 	var parts: PackedStringArray = flora_key.rsplit(",", true, 1)
@@ -3371,9 +3379,9 @@ func _gather_fruit_tree(peer: int, species_name: String, flora_key: String, plan
 		return false
 
 	var item_row: Dictionary = GatherRules.harvest_row(_drops, species_name)
-	var item_name: String = str(item_row.get("item", ""))
+	var item_name: String = unripe_item if unripe else str(item_row.get("item", ""))
 	var day_item: String = str((_drops["fruit_tree"][species_name] as Dictionary).get("day_item", ""))
-	var sour: bool = day_item != "" and not sun_down_at(plant_position)
+	var sour: bool = day_item != "" and not unripe and not sun_down_at(plant_position)
 
 	if sour:
 		item_name = day_item   # the Night plum (Dave 30 Nov 2026): sweet only picked after sunset, sour by day
@@ -16901,6 +16909,8 @@ func _raw_sickness(peer: int, item_id: String) -> void:
 
 	if hours > 0.0 and odds.has(item_id) and not known_harm and not (not tried_of(peer).has(item_id) and grace_of(peer) > 0.0):
 		_infect(peer, item_id, hours, float(odds[item_id]))
+	elif hours > 0.0 and item_id.begins_with("unripe_"):
+		_harm_bite(peer, item_id, hours, "That fruit was not ripe. Your stomach cramps.", false)   # Dave 19 Dec 2026: unripe fruit tastes bad and upsets the stomach
 	elif hours > 0.0:
 		_harm_bite(peer, item_id, hours, "That should have been cooked. Your stomach turns.")
 	else:
@@ -16999,7 +17009,7 @@ func _learn_food(peer: int, item_id: String, what: String) -> void:
 
 
 # A food that harms: in the first hour an unknown one costs food and water only, otherwise the stomach pays. Either way it is remembered.
-func _harm_bite(peer: int, item_id: String, hours: float, line: String) -> void:
+func _harm_bite(peer: int, item_id: String, hours: float, line: String, say_start: bool = true) -> void:
 	var unknown: bool = not tried_of(peer).has(item_id)
 	_learn_food(peer, item_id, "harm")
 
@@ -17015,7 +17025,7 @@ func _harm_bite(peer: int, item_id: String, hours: float, line: String) -> void:
 	if line != "":
 		_say(peer, line)
 
-	make_sick(peer, hours)
+	make_sick(peer, hours, say_start)
 
 
 # True when the bite must wait: a food that harmed this character before is stopped once, with a hint; a second press within
@@ -23291,11 +23301,12 @@ func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit
 			v["fed"] = 0.0
 
 		var thirst: Dictionary = _vitals_cfg.get("thirst", {})
-		var dry_per_day: float = float(thirst.get("rest_ml_day", 1000)) + float(thirst.get("work_ml_day", 1200)) * exertion_of(peer)
+		var dry_per_day: float = (float(thirst.get("rest_ml_day", 1000)) + float(thirst.get("work_ml_day", 1200)) * exertion_of(peer)) * _hot_sand_x(peer)
 		v["wet"] = maxf(float(v["wet"]) - dry_per_day * game_s / 86400.0 * drain_mult, 0.0)
 
 		_warmth_tick(peer, v, spent, game_s)
 		_fire_burn_tick(peer, v, spent)
+		_cactus_tick(peer, v, spent)
 		_room_smoke_tick(peer, v, spent)
 		_carry_notice(peer)
 		_sick_due_tick(peer, v, game_s)
@@ -24445,6 +24456,7 @@ func warmth_target(peer: int) -> float:
 		wind *= 1.0 - float(cfg.get("forest_wind_cut", 0.6)) * minf(float(trees) / maxf(float(cfg.get("forest_trees", 12.0)), 1.0), 1.0)
 
 	var feels: float = air - wind * float(cfg.get("wind_chill_c", 6.0))
+	_feels_c[peer] = feels   # hot sand (_hot_sand_x) reads it at the next thirst tick
 	var radius: float = float(cfg.get("fire_radius_m", 4.0))
 	var fire_reach: float = 1.0 - float(cfg.get("fire_wind_cut", 0.4)) * clampf(wind, 0.0, 1.0)   # QA #109: a strong wind blows a fire's heat away: it warms a smaller ring
 
@@ -26146,6 +26158,63 @@ const BURN_R_M := 0.8
 const BURN_AFTER_S := 2.0
 const BURN_HP_S := 8.0
 var _in_fire_s: Dictionary = {}   # peer -> seconds standing in a fire
+
+
+# Hot ground (coordinator decision, 19 Dec 2026, TODO Other work 15; warmth.json hot_ground). Out on hot desert sand on a hot day, thirst runs faster.
+var _feels_c: Dictionary = {}       # peer -> the air as it felt at the last warmth reading (C)
+var _prick_s: Dictionary = {}       # peer -> seconds beside a cactus since the last prick
+var _cactus_seen: Dictionary = {}   # peer -> [msec, position, near]: the last cactus look (a flora scan, at most every CACTUS_KEEP_MS or CACTUS_MOVE_M)
+const CACTUS_KEEP_MS := 1000
+const CACTUS_MOVE_M := 0.3
+
+
+func _hot_sand_x(peer: int) -> float:
+	var cfg: Dictionary = _warmth_cfg.get("hot_ground", {})
+
+	if cfg.is_empty() or not _feels_c.has(peer) or float(_feels_c[peer]) < float(cfg.get("sand_hot_c", 30.0)) or bool(_swimming.get(peer, false)):
+		return 1.0
+
+	return float(cfg.get("sand_thirst_x", 1.25)) if _on_hot_sand(cfg, peer) else 1.0
+
+
+# JSON numbers read back as floats: compare the biome ids as ints (a float 2.0 is not has(2)).
+func _on_hot_sand(cfg: Dictionary, peer: int) -> bool:
+	var zone: int = int(_zone_sent.get(peer, -1))
+	return (cfg.get("sand_biomes", []) as Array).any(func(b): return int(b) == zone)
+
+
+# Beside a cactus: a small prick every prick_every_s, never below prick_floor_hp (the game does not want you dead).
+func _cactus_tick(peer: int, v: Dictionary, spent: float) -> void:
+	var cfg: Dictionary = _warmth_cfg.get("hot_ground", {})
+
+	if cfg.is_empty() or not flora_near.is_valid() or not _peer_pos.has(peer) or not _on_hot_sand(cfg, peer):
+		_prick_s.erase(peer)
+		return
+
+	var at: Vector3 = _peer_pos[peer]
+	var seen: Array = _cactus_seen.get(peer, [])
+	var now: int = Time.get_ticks_msec()
+
+	if seen.is_empty() or now - int(seen[0]) >= CACTUS_KEEP_MS or (seen[1] as Vector3).distance_to(at) > CACTUS_MOVE_M:
+		seen = [now, at, bool(flora_near.call(cfg.get("cactus", []), at, float(cfg.get("cactus_m", 1.0))))]
+		_cactus_seen[peer] = seen
+
+	if not bool(seen[2]):
+		_prick_s.erase(peer)
+		return
+
+	var t: float = float(_prick_s.get(peer, 0.0)) + spent
+
+	if t < float(cfg.get("prick_every_s", 3.0)):
+		_prick_s[peer] = t
+		return
+
+	_prick_s[peer] = 0.0
+	var floor_hp: float = float(cfg.get("prick_floor_hp", 10.0))
+
+	if float(v["health"]) > floor_hp:
+		v["health"] = maxf(float(v["health"]) - float(cfg.get("prick_hp", 2.0)), floor_hp)
+		_say(peer, "Ouch! The cactus spines prick you.")
 
 
 func _fire_burn_tick(peer: int, v: Dictionary, spent: float) -> void:
@@ -28259,6 +28328,9 @@ func _plots_tick() -> void:
 		var dt_days: float = maxf(now_s - float(row[1]), 0.0) / PlotWater.DAY_S
 		var weather: Dictionary = _weather_here(it["pos"])   # the bed's own sky: rain or snow, and the air at its height
 		var rain: float = float(weather.get("rain", 0.0)) if weather_at.is_valid() else _rain_here(it["pos"])
+
+		if rain > 0.0 and _under_glass(it["pos"]):
+			rain = 0.0   # a greenhouse bed takes its water by hand, pipe or drip head only (Dave 19 Dec 2026)
 		_plot_water[key] = [PlotWater.step(_moisture_cfg, float(row[0]), dt_days, float(weather.get("temp_c", 15.0)), float(weather.get("wind", 0.0)), rain, factor), now_s]
 		seen[key] = true
 
@@ -30669,7 +30741,12 @@ func _sow_refusal(key: String, seed_id: String) -> String:
 	if crop_id == "":
 		return "That cannot be sown."
 
-	return "" if FarmRules.plantable_now(_crop_table(), seed_id, "seed", _season_of(_bed_key_pos(key))) else "season"   # the hoe's list greys out the same rows (farm_rules.gd)
+	var at: Vector3 = _bed_key_pos(key)
+
+	if FarmRules.plantable_now(_crop_table(), seed_id, "seed", _season_of(at)):
+		return ""   # the hoe's list greys out the same rows (farm_rules.gd)
+
+	return "" if _under_glass(at) and FarmRules.plantable_now(_crop_table(), seed_id, "seed", _season_shifted(at, FarmRules.MONTH_S)) else "season"   # under glass a month earlier (Dave 19 Dec 2026)
 
 
 func _season_refusal(seed_id: String, at: Vector3) -> String:
@@ -30855,6 +30932,27 @@ func _cold_frame_over(at: Vector3) -> bool:
 	return _built_within(at, "wooden_cold_frame", COLD_FRAME_REACH_M)
 
 
+# Greenhouses (Dave 19 Dec 2026, QA #181: "crops underglass grow as long as there is a water source"): a finished Glass ceiling or Glass roof
+# panel within FarmRules.GLASS_REACH_M of `at` on the ground plan. Rain does not reach the soil under it; the crop sows a month earlier, grows a
+# month longer, keeps its seedlings through the frost and gives FarmRules.GLASS_YIELD.
+# shortcut: one glass piece over the spot counts, whatever its height and the walls; a 10 m garden block asks at its middle only.
+func _under_glass(at: Vector3) -> bool:
+	var reach: float = FarmRules.GLASS_REACH_M
+
+	for id in _ids_near(at, reach + 1.0):
+		var it: Dictionary = _items.get(id, {})
+
+		if it.has("struct") and FarmRules.GLASS_KINDS.has(str(it["struct"].get("kind", ""))) and not it["struct"].has("site") and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= reach:
+			return true
+
+	return false
+
+
+# The season at `at` `offset_s` game seconds from now (season_shift_at), else the season there now.
+func _season_shifted(at: Vector3, offset_s: float) -> String:
+	return str(season_shift_at.call(at, offset_s)) if season_shift_at.is_valid() else _season_of(at)
+
+
 # A finished structure of `kind` (not a blueprint site) stands within `reach` of `at` on the ground plan.
 func _built_within(at: Vector3, kind: String, reach: float) -> bool:
 	for id in _ids_near(at, reach + 1.0):
@@ -30883,6 +30981,10 @@ func _crops_tick() -> void:
 		while int(crop["day"]) < today:
 			crop["day"] = int(crop["day"]) + 1
 			var in_winter: bool = _season_of(_bed_key_pos(key)) == "winter"
+			var glass: bool = in_winter and _under_glass(_bed_key_pos(key))
+
+			if glass:
+				in_winter = FarmRules.glass_winter("winter", _season_shifted(_bed_key_pos(key), -FarmRules.MONTH_S), _season_shifted(_bed_key_pos(key), FarmRules.MONTH_S))   # under glass only the middle of the winter stops it (Dave 19 Dec 2026)
 			var winter: bool = in_winter and not bool(def.get("grows_in_winter", str(crop["crop"]) == "turnip"))   # data flag grows_in_winter; turnip by default
 
 			if in_winter and def.has("second_year") and not crop.has("wintered_at") and crop_stage(crop) >= 3:
@@ -30890,7 +30992,7 @@ func _crops_tick() -> void:
 				_dirty = true
 
 			if winter:
-				if crop_stage(crop) == 0 and not bool(def.get("overwinters", false)) and not def.has("regrow_days") and not _cold_frame_over(_bed_key_pos(key)):   # a Cold frame over the square metre keeps the frost off (TODO W2, coordinator 13 Dec 2026)   # a young planted bush (regrow_days) sits out the winter too   # overwinters (data): winter wheat, rye and autumn onions sit out the frost as seedlings and grow on in spring
+				if crop_stage(crop) == 0 and not bool(def.get("overwinters", false)) and not def.has("regrow_days") and not glass and not _cold_frame_over(_bed_key_pos(key)):   # a Cold frame over the square metre keeps the frost off (TODO W2, coordinator 13 Dec 2026)   # a young planted bush (regrow_days) sits out the winter too   # overwinters (data): winter wheat, rye and autumn onions sit out the frost as seedlings and grow on in spring
 					_crops.erase(key)   # frost kills a seedling
 					_dirty = true
 					break
@@ -30962,6 +31064,7 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 		_goal_event(peer, "crop_harvested")
 		return true
 
+	var glass_yield: bool = _under_glass(_bed_key_pos(key))
 	var grain_sheaves: int = _grain_sheaves(def, rng, _bed_key_pos(key)) if def.has("grain_per_plant") else -1   # a grain: each plant's own roll, bees or not (R-FARM-GRAIN-LOOP)
 
 	for row in def.get("yields", []):
@@ -30978,6 +31081,7 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 		n = roundi(float(n) * (COMPOST_YIELD if bool(crop.get("compost", false)) else 1.0))   # QA #118: a fed bed (compost) gives a bigger crop
 		n = roundi(float(n) * (TRELLIS_YIELD if bool(def.get("climbs", false)) and _built_within(_bed_key_pos(key), "wooden_trellis", TRELLIS_REACH_M) else 1.0))   # a climbing crop beside a Trellis (coordinator 13 Dec 2026)
 		n = roundi(float(n) * (1.0 if grain_row else _hive_yield_x(_bed_key_pos(key))))   # bees from a Wooden beehive within its garden_m (Dave 18 Dec 2026); a grain has its bees in its roll
+		n = roundi(float(n) * (FarmRules.GLASS_YIELD if glass_yield else 1.0))   # a greenhouse crop gives 30% more (Dave 19 Dec 2026)
 		give(peer, table.number_of(str(row[0])), n)
 
 	var back: Array = def.get("seeds_back", [])

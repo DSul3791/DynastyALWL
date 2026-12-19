@@ -95,6 +95,12 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 		var fit: Dictionary = doorway_fit(cfg, def, spot, rows)
 		return [spot, yaw_deg, false] if is_nan((fit["spot"] as Vector3).y) else [fit["spot"], int(fit["yaw"]), true]
 
+	if bool(def.get("post_hang", false)):
+		var on_post: Array = post_hang_spot(cfg, spot, yaw_deg, rows)
+
+		if not on_post.is_empty():
+			return on_post
+
 	if def.is_empty() or not bool(def.get("piece", false)):   # a fire on a foundation (Dave 10 Nov 2026); a station or furniture on a foundation or an upper floor (Dave 17 Nov 2026)
 		var top: float = support_top(cfg, spot, rows, not def.is_empty()) if def.is_empty() or stands_on_floor(def) else NAN
 
@@ -174,7 +180,7 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 			elif piece_kind == RAILING_KIND:
 				anchors = edge_anchors(base)
 			elif bool(base.get("foundation", false)):
-				anchors = base.get("anchors", {}).get(piece_kind, [])
+				anchors = base.get("anchors", {}).get("wall" if piece_kind == FENCE_KIND else piece_kind, [])   # a fence or gate stands on a foundation's edge like a wall (Dave 19 Dec 2026, the barn's stall gates)
 
 				if piece_kind == "wall":
 					anchors = span_anchors(anchors, float(def.get("footprint_x", WALL_CELL_M)))
@@ -947,6 +953,113 @@ static func over_building(cfg: Dictionary, spot: Vector3, rows: Array) -> bool:
 	return false
 
 
+# A roof corner under the eaves (Dave 19 Dec 2026, the barn's hip roof with a Roof 45 overhang): the square outside a building's corner where two panels
+# falling outward from the wall tops (roof_panel_spot mode 1) meet. Its faces rise back toward the building, its high inner corner on the building's
+# corner at the wall tops and its middle half its rise below them; both panels must stand, and their slope is its shape. `edges` as roof_connections.
+# Returns [middle, yaw in degrees, the structure kind, ground distance to `spot`] or [].
+static func _eave_corner(cfg: Dictionary, def: Dictionary, spot: Vector3, edges: Array, rows: Array) -> Array:
+	var half_run: float = float(def.get("run_m", ROOF_PANEL_WIDTH_M)) * 0.5
+	var best: Array = []
+	var best_d: float = ANCHOR_REACH_M
+
+	for i in edges.size():
+		for j in edges.size():
+			var a: Vector3 = edges[i]["p"]
+			var b: Vector3 = edges[j]["p"]
+
+			if i == j or absf((edges[i]["n"] as Vector2).dot(edges[j]["n"])) > 0.01 or absf(a.y - b.y) > 0.05:
+				continue
+
+			for si in [1.0, -1.0]:
+				for sj in [1.0, -1.0]:
+					var ra: Vector2 = (edges[i]["n"] as Vector2) * si   # the ways out of the building across each edge
+					var rb: Vector2 = (edges[j]["n"] as Vector2) * sj
+
+					if (Vector2(a.x, a.z) + rb * half_run).distance_to(Vector2(b.x, b.z) + ra * half_run) > 0.05:
+						continue   # the two wall cells do not end at one corner
+
+					var mid: Vector2 = Vector2(a.x, a.z) + ra * half_run + rb * half_run * 2.0
+					var d: float = mid.distance_to(Vector2(spot.x, spot.z))
+
+					if d >= best_d:
+						continue
+
+					var slope: String = _falling_panel_slope(cfg, Vector2(a.x, a.z) + ra * half_run, a.y, -ra, rows)
+
+					if slope != "" and slope == _falling_panel_slope(cfg, Vector2(b.x, b.z) + rb * half_run, a.y, -rb, rows):
+						best = [mid, a.y, -ra, -rb, slope]
+						best_d = d
+
+	if best.is_empty():
+		return []
+
+	var yaw: int = 0
+
+	for pair in [[best[2], best[3]], [best[3], best[2]]]:   # the turn whose -Z and -X are the two rising ways, as roof_hip_pick
+		var t: float = atan2(-(pair[0] as Vector2).x, -(pair[0] as Vector2).y)
+
+		if Vector2(-cos(t), sin(t)).dot(pair[1]) > 0.99:
+			yaw = posmod(int(round(rad_to_deg(t))), 360)
+			break
+
+	var kind: String = str(def.get("kind", ""))
+	var shape: String = kind if absf(float(best[4]) - float(def.get("slope_deg", 45.0))) < 0.5 else str(def.get("slope_twin", ""))
+
+	if not cfg["structures"].has(shape):
+		return []
+
+	var m: Vector2 = best[0]
+	return [Vector3(m.x, float(best[1]) - roof_panel_rise(cfg["structures"][shape]) * 0.5, m.y), yaw, shape, best_d]
+
+
+# The slope (as a String, "" for none) of a roof panel whose middle stands at `mid` across the ground, half its rise below `top`, rising `rising`.
+static func _falling_panel_slope(cfg: Dictionary, mid: Vector2, top: float, rising: Vector2, rows: Array) -> String:
+	for row in rows:
+		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+		var pos: Vector3 = row["pos"]
+
+		if str(base.get("piece_kind", "")) != ROOF_PANEL_KIND or Vector2(pos.x, pos.z).distance_to(mid) > 0.05 or absf(pos.y + roof_panel_rise(base) * 0.5 - top) > 0.05:
+			continue
+
+		var turn: float = deg_to_rad(float(row.get("yaw", 0.0)))
+
+		if Vector2(-sin(turn), -cos(turn)).dot(rising) > 0.99:
+			return str(base.get("slope_deg", 45.0))
+
+	return ""
+
+
+# A hanging lantern on a post (structures.json "post_hang"; Dave 19 Dec 2026, the barn: "put lanterns on the stable posts"): aimed within
+# POST_HANG_REACH_M of a pillar across the ground, between its foot and its top, it hangs at the aimed height on the pillar's side nearest the aim.
+# Returns [spot, yaw in degrees, true] or [] when no pillar is near.
+const POST_HANG_REACH_M := 0.8
+const POST_HANG_OUT_M := 0.4    # its middle this far from the pillar's middle: clear of a 0.4 m post
+const POST_HANG_RING_M := 0.4   # its ring (the top of its look) above its spot: under the pillar's top
+
+static func post_hang_spot(cfg: Dictionary, spot: Vector3, yaw_deg: int, rows: Array) -> Array:
+	var best: Array = []
+	var best_d: float = POST_HANG_REACH_M
+
+	for row in rows:
+		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+
+		if str(base.get("piece_kind", "")) != PILLAR_KIND:
+			continue
+
+		var pos: Vector3 = row["pos"]
+		var out: Vector2 = Vector2(spot.x - pos.x, spot.z - pos.z)
+		var d: float = out.length()
+
+		if d >= best_d or spot.y < pos.y or spot.y + POST_HANG_RING_M > pos.y + float(base.get("height_m", WALL_HEIGHT_M)):
+			continue
+
+		out = (out / d if d > 0.01 else Vector2(0.0, 1.0)) * POST_HANG_OUT_M
+		best = [Vector3(pos.x + out.x, spot.y, pos.z + out.y), yaw_deg, true]
+		best_d = d
+
+	return best
+
+
 # A roof corner (GOALS-REPAIR A-37, piece_kind ROOF_HIP_KIND) covers the 2 m square at a building's corner where two roof runs meet: two sloped faces, each
 # the continuation of the panels rising from one of the two edges, meeting along a hip from the low outer corner up to the high inner one. In its own space
 # its spot is the square's middle, its faces rise toward -Z and toward -X: the outer corner is (+1, -rise / 2, +1), the inner (-1, +rise / 2, -1).
@@ -998,6 +1111,11 @@ static func roof_hip_pick(cfg: Dictionary, def: Dictionary, spot: Vector3, mode:
 					if d < best_d - ANCHOR_TIE_M or (best.size() > 0 and d <= best_d + ANCHOR_TIE_M and float(gap_of.call(a.y)) < float(gap_of.call(float(best[1])))):   # stacked storeys: the corner nearest the cursor's height
 						best = [mid, a.y, ra, rb]
 						best_d = d
+
+	var eave: Array = [] if valley else _eave_corner(cfg, def, spot, edges, rows)
+
+	if not eave.is_empty() and (best.is_empty() or float(eave[3]) < best_d):
+		return eave.slice(0, 3)
 
 	if best.is_empty():
 		return []
