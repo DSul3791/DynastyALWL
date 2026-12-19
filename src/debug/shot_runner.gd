@@ -140,6 +140,10 @@ var plan_yaw: float = 0.0
 var _plan_sent: Array = []         # the placements sent: [{bp, pos, yaw}], checked against the world's sites before the shots
 var _plan_notices: Dictionary = {}  # server notice text -> how many times it came while the plan went in
 var _plan_reported: bool = false
+var _plan_seen: int = -1           # sites plus refusals last counted: the report waits until it stops changing (a 642-piece plan answers for longer than 12 s)
+var _plan_quiet_msec: int = 0
+var _plan_refusals: Array = []      # each refusal's text, in the order the server sent them (it answers the pieces in order)
+const PLAN_QUIET_MSEC := 12000
 var plan_clear: bool = false        # --shot-plan-clear: move the plan (and the camera with it) to the nearest spot with no tree or structure in its footprint and flat ground
 var plan_rel: bool = false          # --shot-plan-rel=DX,DZ: plan_at is metres from the first shot's spot
 var _plan_state: int = 0            # 0 not started, 1 hammer given, 2 moved by --shot-plan-clear and waiting, 3 pieces sent
@@ -932,7 +936,7 @@ func _process(delta: float) -> void:
 		_place_plan(now)
 		return
 
-	if plan_name != "" and now - _plan_msec < 12000:
+	if plan_name != "" and not _plan_reported and not _plan_quiet(now):
 		return
 
 	if plan_name != "" and not _plan_reported:
@@ -2523,7 +2527,9 @@ func _send_plan(pieces: Array) -> void:
 	_plan_state = 3
 	_plan_msec = Time.get_ticks_msec()
 	_plan_sent = pieces
-	client.items.net.notice_received.connect(func(text: String) -> void: _plan_notices[text] = int(_plan_notices.get(text, 0)) + 1)
+	client.items.net.notice_received.connect(func(text: String) -> void:
+		_plan_notices[text] = int(_plan_notices.get(text, 0)) + 1
+		_plan_refusals.append(text))
 
 	for piece in pieces:
 		if piece.has("yaw_f"):   # a pipe run or a tap, as held_item._plan_step sends it (Net.ACT_PLAN_PIPE)
@@ -2595,6 +2601,25 @@ func _clear_plan_spot(pieces: Array) -> Vector2:
 
 # Before the shots: one line with how many of the plan's pieces stand as sites (a site within 0.7 m of where the piece was sent; the server
 # re-snaps each), one line per piece with none (its index in the plan, blueprint number, spot), and one line per server notice with its count.
+# Whether the server has stopped answering the plan: no new site and no new refusal for PLAN_QUIET_MSEC (counted every half second).
+func _plan_quiet(now: int) -> bool:
+	if now - _plan_quiet_msec < 500 and _plan_seen >= 0:
+		return false
+
+	var seen: int = _plan_refusals.size()
+
+	for wid in client.items._world:
+		if client.items._world[wid].get("site") != null:
+			seen += 1
+
+	if seen != _plan_seen:
+		_plan_seen = seen
+		_plan_quiet_msec = now
+		return false
+
+	return now - _plan_quiet_msec >= PLAN_QUIET_MSEC and now - _plan_msec >= PLAN_QUIET_MSEC
+
+
 func _report_plan() -> void:
 	_plan_reported = true
 	var sites: Array = []
@@ -2620,8 +2645,14 @@ func _report_plan() -> void:
 
 	print("shot runner: plan placed %d of %d pieces as sites" % [_plan_sent.size() - missing.size(), _plan_sent.size()])
 
-	for index in missing:
-		print("shot runner: plan MISSING piece %d bp %d at %s yaw %d" % [index, int(_plan_sent[index]["bp"]), str(_plan_sent[index]["pos"]), int(_plan_sent[index]["yaw"])])
+	var paired: bool = missing.size() == _plan_refusals.size()   # one refusal to each missing piece, both in send order: then each refusal names its piece
+
+	for k in missing.size():
+		var index: int = int(missing[k])
+		print("shot runner: plan MISSING piece %d bp %d at %s yaw %d%s" % [index, int(_plan_sent[index]["bp"]), str(_plan_sent[index]["pos"]), int(_plan_sent[index]["yaw"]), (": " + str(_plan_refusals[k])) if paired else ""])
+
+	if not paired:
+		print("shot runner: plan %d refusals for %d missing pieces: not paired by number" % [_plan_refusals.size(), missing.size()])
 
 	for text in _plan_notices:
 		print("shot runner: plan notice x%d: %s" % [int(_plan_notices[text]), text])
