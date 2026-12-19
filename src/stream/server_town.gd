@@ -65,6 +65,10 @@ func admin_act(key: String, pos: Vector3) -> String:
 
 		return set_hall(t, pos)
 
+	if bool(t.get("survey_failed", false)):
+		t.erase("survey_failed")   # a failed yard survey is tried again at the next step
+		_dirty = true
+
 	var board: Array = []
 
 	for job in t.get("jobs", []):
@@ -93,7 +97,7 @@ func plant(key: String, pos: Vector3) -> String:
 	if roster_changed.is_valid():
 		roster_changed.call()
 
-	return "Town flag planted: %s. Circle %d m, land reserved %d m. %s is hired as manager; he hires the planner and the workers. Press again in a few minutes to see where Pax wants the town hall." % [t["name"], int(t["radius_m"]), int(reserve), str(manager.get("name", "Nobody"))]
+	return "Town flag planted: %s. Circle %d m, land reserved %d m. %s is hired as manager; he hires the planner and the workers. Once Pax is hired (one game hour), press again to see where he wants the town hall." % [t["name"], int(t["radius_m"]), int(reserve), str(manager.get("name", "Nobody"))]
 
 
 func set_hall(t: Dictionary, pos: Vector3) -> String:
@@ -379,6 +383,13 @@ func survey(t: Dictionary) -> String:
 			best = total / float(count)
 			best_dir = dir
 
+	if t.has("centre"):
+		var mdir: Vector2 = Vector2.from_angle(float(t["centre"]["dir"]))
+		var at_yard: Vector2 = from + mdir * (float(t["radius_m"]) - half_l - 5.0)
+
+		if not water_depth.is_valid() or float(water_depth.call(_v3(at_yard))) <= 0.05:
+			best_dir = mdir   # the yard on the mountain side, the same way as Pax's hall site (the road from the hall goes outward)
+
 	if best_dir == Vector2.ZERO:
 		t["survey_failed"] = true   # the next hall press tries again (never every frame)
 		_log(t, "Pax found no dry yard spot")
@@ -454,7 +465,7 @@ func scan_places(t: Dictionary) -> Dictionary:
 	var sc: Dictionary = cfg.get("scan", {})
 	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
 	var base_y: float = float(ground_height.call(from.x, from.y)) if ground_height.is_valid() else 0.0
-	var kind_at: Callable = items.water_kind_at if items != null and "water_kind_at" in items and (items.water_kind_at as Callable).is_valid() else Callable()
+	var kind_at: Callable = items.water_kind_at if items != null and "water_kind_at" in items else Callable()
 	var found: Dictionary = {}
 	var headings: int = int(sc.get("headings", 32))
 	var step: float = float(sc.get("step_m", 20.0))
@@ -552,11 +563,12 @@ func _layout_of(t: Dictionary) -> String:
 	var wide: Array = _height_range(from, 30.0)
 	var near: Array = _height_range(from, 15.0)
 
-	for k in 8:
-		var at: Vector2 = from + Vector2.from_angle(TAU * float(k) / 8.0) * float(cc.get("water_near_m", 40.0))
+	for k in 16:   # 16 headings at half and full water_near_m: a narrow river near the flag is not missed between samples
+		for part in [0.5, 1.0]:
+			var at: Vector2 = from + Vector2.from_angle(TAU * float(k) / 16.0) * float(cc.get("water_near_m", 40.0)) * float(part)
 
-		if water_depth.is_valid() and float(water_depth.call(_v3(at))) > 0.05:
-			return "courtyard"
+			if water_depth.is_valid() and float(water_depth.call(_v3(at))) > 0.05:
+				return "courtyard"
 
 	if float(wide[1]) - float(wide[0]) <= float(cc.get("flat_m", 2.0)):
 		return "square"

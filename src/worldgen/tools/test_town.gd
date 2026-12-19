@@ -274,8 +274,8 @@ func _init() -> void:
 	scan_town.setup("")
 	scan_town.plant("admin", Vector3(20000.0, 10.0, 5000.0))
 	var places: Dictionary = scan_town.scan_places(scan_town.towns[0])
-	check(places.has("sea") and absf(float(places["sea"][2]) - 400.0) <= 20.0, "the sea 400 m west (%s)" % str(places.get("sea")))
-	check(places.has("fresh") and absf(float(places["fresh"][2]) - 300.0) <= 20.0, "the river 300 m south, not the brook (%s)" % str(places.get("fresh")))
+	check(places.has("sea") and absf(float(places["sea"][2]) - 410.0) <= 15.0, "the sea 400 m west (%s)" % str(places.get("sea")))
+	check(places.has("fresh") and absf(float(places["fresh"][2]) - 310.0) <= 15.0, "the river 300 m south, not the brook (%s)" % str(places.get("fresh")))
 	check(places.has("mountain") and absf(float(places["mountain"][2]) - 300.0) <= 20.0, "the mountain foot 300 m east (%s)" % str(places.get("mountain")))
 	scan_town.plan_centre(scan_town.towns[0])
 	var hall_site: Array = scan_town.towns[0]["centre"]["hall_site"]

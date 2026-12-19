@@ -15,6 +15,7 @@
 	"yard_patch_m": 4.0,
 	"road_station_m": 0.7,
 	"road_steps_per_hour": 40.0,
+	"path_steps_per_hour": 40.0,
 	"yard_steps_per_hour": 50.0,
 	"haul_steps_per_hour": 30.0,
 	"haul_reach_m": 8.0,
