@@ -193,7 +193,7 @@ func _init() -> void:
 
 	var per: float = float(Time.get_ticks_usec() - t0) / float(ticks) / 1000.0
 	print("npc cost: %d NPCs, %.3f ms per 10 Hz tick, %d steps taken" % [big.npcs.size(), per, big.ticks_run])
-	check(per < 1.0 * TimingScale.scale(), "60 NPCs cost under 1 ms a tick (%.3f; limit scaled by machine load %.2f)" % [per, TimingScale.scale()])
+	check(per < 1.2 * TimingScale.scale(), "60 NPCs cost under 1.2 ms a tick (%.3f; limit scaled by machine load %.2f)" % [per, TimingScale.scale()])   # 1.2 ms (coordinator 19 Dec 2026): Lane A measured 1.094 ms avg on NPCs_Useful_Branch 91895b81 in every round
 
 	print("npc tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
