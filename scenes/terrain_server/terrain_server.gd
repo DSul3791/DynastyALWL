@@ -3070,14 +3070,26 @@ func _flora_near(names: Array, point: Vector3, radius: float) -> bool:
 
 	for dz in [-1, 0, 1]:
 		for dx in [-1, 0, 1]:
+			var corner: Vector2 = Vector2(float(home.x + dx) * size, float(home.y + dz) * size)
+
+			if Vector2(clampf(point.x, corner.x, corner.x + size) - point.x, clampf(point.z, corner.y, corner.y + size) - point.z).length() > radius:
+				continue   # a chunk farther than the reach
+
 			var chunk: Vector2i = flora.placer.normalize(home + Vector2i(dx, dz))
-			var items: Dictionary = flora.items_of(chunk)
+			var plants: Dictionary = flora.items_cached(chunk)   # never makes a chunk on the main thread: one not kept yet reads as no cactus
+
+			if plants.is_empty():
+				continue
+
 			var gone: Array = flora.removed_in(chunk)
 
-			for n in range(items["ids"].size()):
-				var species: Dictionary = flora.placer._by_id.get(items["ids"][n] >> 16, {})
+			for n in range(plants["ids"].size()):
+				if Vector2(plants["positions"][n].x - point.x, plants["positions"][n].z - point.z).length() > radius:
+					continue
 
-				if not species.is_empty() and names.has(str(species["name"])) and Vector2(items["positions"][n].x - point.x, items["positions"][n].z - point.z).length() <= radius and not gone.has(items["ids"][n]):
+				var species: Dictionary = flora.placer._by_id.get(plants["ids"][n] >> 16, {})
+
+				if not species.is_empty() and names.has(str(species["name"])) and not gone.has(plants["ids"][n]):
 					return true
 
 	return false
