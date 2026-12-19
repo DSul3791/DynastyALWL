@@ -1,8 +1,9 @@
 extends SceneTree
 
-# Towns, first build (Dave 19 Dec 2026; src/stream/server_town.gd): a flag reserves its land, a second flag too near is refused, the hall
-# must stand inside the circle, the hall hires the staff from data/npcs/town.json with saved traits that survive a reload, wages come
-# out of the funds each dawn, staff nobody could pay are named, and staff are away off shift.
+# Towns (Dave 19 Dec 2026; src/stream/server_town.gd): a flag reserves its land and hires the manager, a second flag too near is refused,
+# the manager hires the planner and then the workers an hour apart, the hall must stand inside the circle, saved traits survive a reload,
+# wages come out of the funds each dawn, staff nobody could pay are named, and staff are away off shift. The job board: each worker holds
+# one order, the haul waits for the road and the yard, a spare worker helps, orders stop at the end of the shift and keep their front.
 #   godot --headless --path . --script res://src/worldgen/tools/test_town.gd
 
 const TownScript := preload("res://src/stream/server_town.gd")
@@ -83,6 +84,18 @@ func check(ok: bool, what: String) -> void:
 		print("FAIL ", what)
 
 
+# Each worker asks for its plan and stands where it goes (no walking here), then asks again: at the front its order is "working".
+func _walk(town, npcs, ids: Array) -> void:
+	for id in ids:
+		var npc: Dictionary = npcs.npcs[id]
+
+		for n in 2:
+			var p: Dictionary = town.plan(npc)
+
+			if p.has("goal"):
+				npc["pos"] = p["goal"]
+
+
 func _make() -> Array:
 	var npcs = NpcsScript.new()
 	npcs.setup("")
@@ -106,14 +119,24 @@ func _init() -> void:
 	var town = made[0]
 	var npcs = made[1]
 
-	check(town.admin_act("admin", Vector3(1000.0, 0.0, 1000.0)).begins_with("Town flag planted"), "first flag planted")
-	check(town.towns.size() == 1, "one town")
+	var planted: String = town.admin_act("admin", Vector3(1000.0, 0.0, 1000.0))
+	check(planted.begins_with("Town flag planted") and planted.contains("Tom"), "first flag planted, Tom hired: %s" % planted)
+	check(town.towns.size() == 1 and town.staff.size() == 1 and str(town.staff["town_1_npc1"]["role"]) == "manager", "one town, the manager only")
 	check(town.admin_act("admin", Vector3(3500.0, 0.0, 1000.0)).begins_with("No town flag"), "a flag whose land would overlap is refused")
 	check(town.towns.size() == 1, "still one town")
 	check(town.set_hall(town.towns[0], Vector3(1300.0, 0.0, 1000.0)).begins_with("The town hall must stand"), "hall outside the circle refused")
+	clock += 1800.0
+	town.tick(1.0)
+	check(town.staff.size() == 1, "no planner after half an hour")
+	clock += 1800.0
+	town.tick(1.0)
+	check(town.staff.size() == 2 and str(town.staff["town_1_npc2"]["name"]) == "Pax", "Tom hires Pax after an hour")
+	clock += 3600.0
+	town.tick(1.0)
+	check(town.staff.size() == 5, "Tom hires the three workers an hour later (%d staff)" % town.staff.size())
+	check(not town.towns[0].has("jobs"), "no orders before the hall")
 	var said: String = town.admin_act("admin", Vector3(1020.0, 0.0, 1010.0))
-	check(said.contains("Tom") and said.contains("Pax"), "hall hires Tom and Pax: %s" % said)
-	check(town.staff.size() == 5, "five staff hired (%d)" % town.staff.size())
+	check(said.contains("town hall set") and said.contains("Pax put the storage yard"), "the hall is set and Pax plans: %s" % said)
 	check(npcs.npcs.size() >= 5 and npcs.npcs.has("town_1_npc1"), "staff walk as NPCs")
 	var tom: Dictionary = town.staff["town_1_npc1"]
 	check((tom["traits"] as Dictionary).size() == 7, "seven traits stored")
@@ -160,10 +183,33 @@ func _init() -> void:
 	again[0].tick(1.0)   # 7 AM: wages paid, the first work step
 	var worker: Dictionary = again[1].npcs["town_1_npc3"]
 	check(again[0].plan(worker).has("goal") or again[0].plan(worker).get("work", false), "a paid worker on shift goes to the work")
+	var w_ids: Array = ["town_1_npc3", "town_1_npc4", "town_1_npc5"]
+	_walk(again[0], again[1], w_ids)
+	var held: Array = w_ids.map(func(id): return str(again[0].order_of(again[0].staff[id]).get("kind", "")))
+	check(held.count("road") == 2 and held.count("yard") == 1, "one worker on the road, one on the yard, the third helps the road (%s)" % str(held))
+	check(str(t2["jobs"][2]["state"]) == "open" and (t2["jobs"][2]["workers"] as Array).is_empty(), "the haul waits for the road and the yard")
+	var road_holder: String = w_ids[held.find("road")]
 
-	for k in 600:
+	for k in 60:
 		clock += 60.0
 		again[0].tick(1.0)
+		_walk(again[0], again[1], w_ids)
+
+	var front: int = int(t2["jobs"][0]["i"])
+	check(front > 0 and str(t2["jobs"][0]["state"]) == "working", "the road moves while its workers are at the front (%d)" % front)
+	clock = floor(clock / DAY) * DAY + 19.0 * 3600.0   # 7 PM: the shift is over
+	again[0].tick(1.0)
+	check(str(t2["jobs"][0]["state"]) == "stopped" and (t2["jobs"][0]["workers"] as Array).is_empty() and int(t2["jobs"][0]["i"]) == front, "the road order stops at the shift end and keeps its front")
+	clock = floor(clock / DAY) * DAY + DAY * 3.0 + 7.0 * 3600.0   # day 112 (110 and 111 are days off), 7 AM
+	again[0].tick(1.0)
+	_walk(again[0], again[1], [road_holder])
+	check(str(again[0].order_of(again[0].staff[road_holder]).get("kind", "")) == "road", "the road's worker takes the road again first")
+	_walk(again[0], again[1], w_ids)
+
+	for k in 660:
+		clock += 60.0
+		again[0].tick(1.0)
+		_walk(again[0], again[1], w_ids)
 
 	check(fake.stations >= int(t2["jobs"][0]["n"]), "the road was built station by station (%d of %d)" % [fake.stations, int(t2["jobs"][0]["n"])])
 	check(bool(t2["jobs"][0].get("done", false)) and bool(t2["jobs"][1].get("done", false)), "road and yard done")
@@ -175,7 +221,7 @@ func _init() -> void:
 	var sales: FakeTrade = FakeTrade.new()
 	again[0].trade = sales
 	again[0].cfg["sell_to"] = ["hob"]
-	clock = floor(clock / DAY) * DAY + DAY * 3.0 + 9.0 * 3600.0   # day 112, a work day
+	clock = floor(clock / DAY) * DAY + DAY + 9.0 * 3600.0   # day 113, a work day
 	again[0].tick(1.0)   # 9 AM: wages, no sale yet
 	var before_sale: int = int(t2["funds_copper"])
 	check(sales.bought == 0, "no sale before 10 AM")
