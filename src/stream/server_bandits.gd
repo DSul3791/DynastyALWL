@@ -1816,7 +1816,12 @@ func _captives_of(cell: Vector2i) -> Array:
 
 func _captive_row(a: Dictionary) -> Dictionary:
 	return {"level": int(a.get("level", 1)), "hp": float(a["hp"]), "x": a["pos"].x, "z": a["pos"].z, "spent": maxf(_now() - float(a["gave_up"]), 0.0), "at": _now(),
-		"captor": str(a.get("bound_key", "")) if _tied_now(a) else ""}
+		"captor": str(a.get("bound_key", "")) if _tied_now(a) else "", "waited": maxf(_now() - float(a.get("held_from", _now())), 0.0)}
+
+
+# How long a tied bandit waits for a captor who is away, in game seconds (bandits.json clearing absent_captor_game_hours).
+func _absent_limit_s() -> float:
+	return float(_clearing().get("absent_captor_game_hours", 24.0)) * 3600.0
 
 
 # Tied to a captor who is still his: waiting for them (is_held), or led by them while they are on. One whose captor quit or whose line timed
@@ -1882,6 +1887,11 @@ func _captives_tick(cell: Vector2i, plan: Dictionary, players: Array, reach: flo
 
 	for man in (site["captives"] as Array).duplicate():
 		var tied: bool = str(man["captor"]) != ""
+		var waited: float = float(man.get("waited", 0.0)) + maxf(_now() - float(man["at"]), 0.0)
+
+		if tied and waited >= _absent_limit_s():
+			tied = false   # his captor stayed away a game day: he is no longer theirs (TODO Other work 9)
+			man["captor"] = ""
 
 		if not tied and float(man["spent"]) + _now() - float(man["at"]) >= escape:
 			(site["captives"] as Array).erase(man)   # he slipped away long since
@@ -1914,6 +1924,7 @@ func _captives_tick(cell: Vector2i, plan: Dictionary, players: Array, reach: flo
 		if tied:
 			a["bound_key"] = str(man["captor"])
 			a["bound_by"] = -1   # waiting for them (is_held) until they are on and near him (_link_captor)
+			a["held_from"] = _now() - waited
 			_link_captor(a)
 
 		members[id] = {"level": a["level"], "pos": a["pos"], "horse": false, "armed": false, "captive": _captive_row(a)}
@@ -1953,7 +1964,8 @@ func captor_back(old_peer: int, new_peer: int) -> void:
 func _captive(a: Dictionary, dt: float) -> void:
 	var c: Dictionary = _clearing()
 	# His captor's line dropped (parked after 15 s): he waits, tied where he stands, and his time to slip free does not run (coordinator's
-	# ruling, 23 Nov 2026: a dropped line must not cost the player what they earned) until the captor is back or has left the game.
+	# ruling, 23 Nov 2026: a dropped line must not cost the player what they earned) until the captor is back or has left the game,
+	# for at most absent_captor_game_hours (one game day; coordinator, 19 Dec 2026): then he goes free.
 	if int(a.get("bound_by", 0)) < 0:
 		_link_captor(a)
 
@@ -1964,9 +1976,19 @@ func _captive(a: Dictionary, dt: float) -> void:
 		a["gave_up"] = float(a["gave_up"]) + held - float(a.get("held_at", held))
 		a["held_at"] = held
 		a["state"] = animals.ALERT
+
+		if not a.has("held_from"):
+			a["held_from"] = held
+
+		if held - float(a["held_from"]) >= _absent_limit_s():   # his captor stayed away a game day: he goes free (TODO Other work 9)
+			a.erase("held_at")
+			a.erase("held_from")
+			_set_free(a, -1, "")
+
 		return
 
 	a.erase("held_at")
+	a.erase("held_from")
 
 	if _now() - float(a["gave_up"]) >= float(c.get("escape_game_hours", 1.0)) * 3600.0:
 		_set_free(a, peer, "The bandit slipped his bonds and got away.")
