@@ -177,6 +177,20 @@ func _init() -> void:
 	open_after(items, box, 240.0)
 	check(honey_in(items, box) == int(row.get("honey_max", 40)), "a Wooden beehive stops at %d Honey" % int(row.get("honey_max", 40)))
 
+	# Beeswax comes with the honey: 40 Honey at 0.25 = 10 Beeswax (QA #147).
+	var wax: int = items._chests[int(items._items[box]["struct"]["uid"])].count_of(items.table.number_of("beeswax"))
+	check(wax == floori(40.0 * float(row.get("wax_per_honey", 0.0))), "a Wooden beehive makes Beeswax with its Honey (got %d)" % wax)
+	var candle: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/recipes.json"))["recipes"].get("beeswax_candle", {})
+	check(str((candle.get("gives", [""]) as Array)[0]) == "candle", "Beeswax makes Candles")
+
+	# Seasons: autumn half pace, winter none.
+	var fall: int = lay(items, Vector3(-200.0, 10.0, -200.0), "wooden_beehive")
+	items.season_at = func(_p): return "autumn"
+	check(open_after(items, fall, 8.0) == 1, "a Wooden beehive makes 1 Honey in 8 game hours in autumn (got %d)" % honey_in(items, fall))
+	items.season_at = func(_p): return "winter"
+	check(open_after(items, fall, 8.0) == 1, "a Wooden beehive makes no Honey in winter (got %d)" % honey_in(items, fall))
+	items.season_at = Callable()
+
 	# The swarm: chases, gives up past give_up_m, or under water.
 	var bees = BeesScript.new()
 	var where: Array = [Vector3(0.0, 10.0, 0.0)]

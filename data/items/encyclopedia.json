@@ -5563,7 +5563,7 @@
 		"candle": {
 			"name": "Candle",
 			"kind": "tool",
-			"description": "A wick dipped in tallow. A small steady light, and what a wooden lantern burns.",
+			"description": "A wick dipped in tallow or beeswax. A small steady light, and what a wooden lantern burns.",
 			"how_to_get": [
 				"Craft: 1 Tallow, 1 Plant fiber"
 			],
@@ -14693,7 +14693,7 @@
 				},
 				{
 					"title": "Candle",
-					"text": "One tallow and one plant fiber make three candles, by hand. A candle gives a small, steady light for indoors and keeps a wooden lantern going."
+					"text": "One tallow or one beeswax and one plant fiber make three candles, by hand. A candle gives a small, steady light for indoors and keeps a wooden lantern going."
 				},
 				{
 					"title": "Lamp oil",
