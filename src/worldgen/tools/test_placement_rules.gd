@@ -734,6 +734,8 @@ func _stair_top_checks(cfg: Dictionary) -> void:
 	var wall: int = int(cfg["structures"]["wall_section"]["state"])
 	var room: Array = [{"pos": Vector3(300.0, 10.0, 300.0), "state": slab, "yaw": 0.0}, {"pos": Vector3(300.0, 14.3, 297.0), "state": ceiling, "yaw": 0.0}]
 	var up: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(300.2, 10.3, 300.6), 0, room)
+	var crane: Array = Rules.snap(cfg, "fireplace_cooking_crane", Vector3(300.2, 14.5, 297.2), 0, room)
+	check(absf((crane[0] as Vector3).y - 14.42) < 0.01 and bool(crane[2]), "a fireplace cooking crane stands on an upper floor (town hall plan): %s" % str(crane))
 	check(bool(up[2]) and int(up[1]) == 0 and (up[0] as Vector3).is_equal_approx(Vector3(300.0, 10.3, 300.0)), "a flight on a foundation puts its top end on the ceiling edge above (%s)" % str(up))
 	var again: Array = Rules.snap(cfg, "stairs_wood_kit", up[0], int(up[1]), room)
 	check((again[0] as Vector3).is_equal_approx(up[0]) and int(again[1]) == int(up[1]), "snapped again where it stands, it stays (the server snaps the ghost's spot again) (%s)" % str(again))

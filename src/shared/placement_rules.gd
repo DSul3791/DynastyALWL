@@ -2305,6 +2305,9 @@ static func stands_on_floor(def: Dictionary) -> bool:
 		return false
 
 	for key in FLOOR_SKIP:
+		if key == "attach_to" and str(def.get(key, "")) == "fireplace":
+			continue   # a cooking crane stands on the floor beside its fireplace, upstairs too (town hall plan, 19 Dec 2026: refused 4 m over the ground)
+
 		if def.has(key) and not (key == "water" and str((def["water"] as Dictionary).get("role", "")) == "tank" and def.has("slots")):
 			return false   # a barrel (a store that is also a water tank, PLUMBING_DESIGN s9) still stands on a floor indoors
 
