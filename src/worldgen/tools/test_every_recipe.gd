@@ -279,6 +279,8 @@ func build_one(number: int, bp: Dictionary) -> void:
 		lay_fire(at)
 	elif kind == "mine_shaft":   # a mine shaft goes into the ground (server_mines.place refuses one wholly in the air over this flat yard)
 		at.y -= 1.0
+	elif str(items._structures.get(kind, {}).get("attach_to", "")) == "table":   # a Large bowl sits on a table top: a table stands here first
+		items.place_piece(peer, "table_kit", at)
 	var trees_were: Array = [items.trees_near, items.tree_info]
 
 	if items._structures.get(kind, {}).has("on_tree"):   # a sap tap goes against a standing birch or maple; this yard has no trees, so one stands beside it here
@@ -383,7 +385,7 @@ func _init() -> void:
 	for n in items._blueprints:
 		var bp: Dictionary = items._blueprints[n]
 
-		if bool(bp.get("locked", false)) or bool(bp.get("retired", false)) or not bool(bp.get("known", true)):   # known false: not offered
+		if bool(bp.get("locked", false)) or bool(bp.get("retired", false)) or not bool(bp.get("known", true)) or bool(bp.get("plan_only", false)):   # known false: not offered; plan_only: only a saved plan sets it down (test_plan_pipes)
 			continue
 
 		if only != "" and not only.split(",").has(str(bp.get("id", ""))):
