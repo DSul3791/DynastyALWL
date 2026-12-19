@@ -42,6 +42,9 @@ func _day(seconds: float) -> int:
 
 # Returns the notice the admin sees.
 func admin_act(key: String, pos: Vector3) -> String:
+	if not pos.is_finite():
+		return "No town flag: that spot is not on the ground."
+
 	var t: Dictionary = town_at(pos.x, pos.z)
 
 	if t.is_empty():
@@ -56,9 +59,9 @@ func admin_act(key: String, pos: Vector3) -> String:
 func plant(key: String, pos: Vector3) -> String:
 	var reserve: float = float(cfg.get("reserve_m", 1500.0))
 
-	for t in towns:
-		if Vector2(pos.x - float(t["x"]), pos.z - float(t["z"])).length() < reserve + float(t["reserve_m"]):
-			return "No town flag here: %s's land is too near (towns need %d m between flags)." % [t["name"], int(reserve + float(t["reserve_m"]))]
+	for other in towns:
+		if Vector2(pos.x - float(other["x"]), pos.z - float(other["z"])).length() < reserve + float(other["reserve_m"]):
+			return "No town flag here: %s's land is too near (towns need %d m between flags)." % [other["name"], int(reserve + float(other["reserve_m"]))]
 
 	var n: int = towns.size() + 1
 	var t: Dictionary = {"id": "town_%d" % n, "name": "Town %d" % n, "x": pos.x, "z": pos.z, "reserve_m": reserve, "radius_m": float(cfg.get("radius_m", 200.0)),
