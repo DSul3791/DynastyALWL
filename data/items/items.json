@@ -504,9 +504,8 @@
 			"description": "Twine or plant fiber twisted thick, strong enough to haul and to lash a frame.",
 			"kind": "material",
 			"stack": 10000,
-			"value": 7,
-			"look_alikes": [],
-			"sell_lot": 2
+			"value": 5,
+			"look_alikes": []
 		},
 		"stone_shovel": {
 			"number": 45,

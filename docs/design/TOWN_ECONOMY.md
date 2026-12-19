@@ -474,7 +474,7 @@ This plan answers town plan question 6 (vendor floor): keep the current purse ca
 - Not changed, with the reason:
   - Structures (398) keep no value: they are placed, not traded.
   - Ingredient groups (11) keep their values: they are never items in a pack.
-  - Logs, ores, Plank, Wooden block, Wooden pin, Wooden shingle and the Candle keep a lot of 1 (value rounded: log 3, ore 3, Plank 2, Wooden block 1). Assumption: one log or ore must sell alone, and the economy guard reads a lot output as single items.
+  - Logs, ores, Plank, Wooden block, Wooden pin, Wooden shingle, Rope and the Candle keep a lot of 1 (value rounded: log 3, ore 3, Plank 2, Wooden block 1; Rope 5, the lowest value the economy guard allows for 4 twine). Assumption: one log or ore must sell alone, and the economy guard reads a lot output as single items.
   - 10 items keep their current value because the economy guard (test_economy_guard) holds them: rivets, the roasted nuts, roasted morels, roasted fiddleheads, brick, sling stone and dried mushrooms.
 
 ## Questions for Dave
