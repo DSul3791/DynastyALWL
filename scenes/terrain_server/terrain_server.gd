@@ -720,6 +720,7 @@ func _ready() -> void:
 	items.game_seconds = func(): return game_clock.seconds
 	items.season_now = func(): return game_clock.season()   # starter-calendar: the fallback only (season_at)
 	items.season_at = func(pos): return WeatherScript.season_at(game_clock.seconds, pos.z, float(settings.tile_size_m), settings.equator_tile_row)   # a place's own season (drinking water by source)
+	items.season_shift_at = func(pos, offset_s): return WeatherScript.season_at(game_clock.seconds + float(offset_s), pos.z, float(settings.tile_size_m), settings.equator_tile_row)   # a greenhouse's month earlier and later
 	items.season_stamp = func(): return game_clock.year() * 4 + game_clock.season_index()   # starter-calendar: the fallback only (season_stamp_at)
 	items.season_stamp_at = func(pos): return WeatherScript.season_stamp_at(game_clock.seconds, _row_of(pos), settings.equator_tile_row)   # a place's own season count
 	items.rock_at = func(x, z):

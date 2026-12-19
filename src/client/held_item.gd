@@ -3328,6 +3328,7 @@ var garden_pick: String = ""             # Plant: the item id picked to plant (s
 var _hoe_menu_page: String = "modes"     # "modes" (HOE_MODES) or "garden" (what can be planted: the pack and the stock in reach)
 var _garden_rows: Array = []             # the plant list as shown: [{"id", "kind"}]
 var _hoe_menu_grey: Array = []           # per shown row: true when it cannot be planted now (out of season, or winter), drawn dim and not picked
+var glass_season_ahead: Callable = Callable()   # -> the season a month ahead where the player stands under glass, "" when not under glass (terrain_client)
 var season_now: Callable = Callable()    # -> "spring" | "summer" | "autumn" | "winter" (terrain_client: the season where the player stands, from the synced game clock); none: every row open
 var _hoe_menu_open: bool = false
 var _hoe_menu_index: int = 0
@@ -3598,6 +3599,11 @@ func _garden_row_open(n: int) -> bool:
 
 	if season == "" or n < 0 or n >= _garden_rows.size():
 		return true
+
+	var ahead: String = str(glass_season_ahead.call()) if glass_season_ahead.is_valid() else ""
+
+	if ahead != "":
+		return FarmRules.plantable_under_glass(_inv.crop_table(), str(_garden_rows[n]["id"]), str(_garden_rows[n]["kind"]), season, ahead)   # the server lets a greenhouse bed sow a month early
 
 	return FarmRules.plantable_now(_inv.crop_table(), str(_garden_rows[n]["id"]), str(_garden_rows[n]["kind"]), season)
 

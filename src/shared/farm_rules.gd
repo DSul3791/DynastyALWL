@@ -27,6 +27,25 @@ static func plantable_now(crops: Dictionary, item: String, kind: String, season:
 	return sow_seasons(crops.get(crop_of_seed(crops, item), {})).has(season)
 
 
+# Greenhouses (Dave 19 Dec 2026, QA #181): a bed under a Glass ceiling or Glass roof panel sows a month earlier and grows a month longer, and
+# gives GLASS_YIELD of the crop. GLASS_KINDS are the glass pieces (R-BUILD-GLASS-WINDOWS); a bed's square metre is under glass when one stands
+# within GLASS_REACH_M of it on the ground plan (a 2 by 2 m piece covers its square). MONTH_S is a twelfth of the game year in game seconds.
+const GLASS_KINDS := ["glass_ceiling", "glass_roof", "glass_roof_65"]
+const GLASS_REACH_M := 1.5
+const GLASS_YIELD := 1.3
+const MONTH_S := 365.0 * 86400.0 / 12.0
+
+
+# Whether a seed can go in under glass: in its own season now, or in the season a month from now (`ahead`), so spring crops go in at winter's end.
+static func plantable_under_glass(crops: Dictionary, item: String, kind: String, season: String, ahead: String) -> bool:
+	return plantable_now(crops, item, kind, season) or plantable_now(crops, item, kind, ahead)
+
+
+# Whether winter stops a crop under glass: only when it is winter now, a month ago and a month ahead (the middle of the winter).
+static func glass_winter(season: String, month_ago: String, ahead: String) -> bool:
+	return season == "winter" and month_ago == "winter" and ahead == "winter"
+
+
 # The crop a seed item sows (crops.json "seed"), "" when the item is not a crop seed.
 static func crop_of_seed(crops: Dictionary, seed_id: String) -> String:
 	if seed_id == "":

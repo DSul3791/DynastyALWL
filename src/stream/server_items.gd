@@ -202,6 +202,7 @@ var game_seconds: Callable      # () -> game clock seconds
 var sunrise_at: Callable        # (z) -> today's sunrise hour at that ground row (animals.sunrise_now): night plums and night flowers go by the real sun
 var season_now: Callable        # () -> "spring" | "summer" | "autumn" | "winter"
 var season_at: Callable         # (position) -> the season there (Weather.season_at: half a year off across the equator); unset: season_now
+var season_shift_at: Callable   # (position, game seconds) -> the season there that far from now (greenhouses: a month ago and ahead); unset: season_at
 var skill_level: Callable         # (peer, skill id) -> level factor around 1.0; unset until the skill system exists, then every factor is 1.0
 var _skills_cfg: Dictionary = {}
 var send_reject: Callable        # (peer, reason 0 too far, 1 no tool, 2 pack full, 3 other)
@@ -28180,6 +28181,9 @@ func _plots_tick() -> void:
 		var dt_days: float = maxf(now_s - float(row[1]), 0.0) / PlotWater.DAY_S
 		var weather: Dictionary = _weather_here(it["pos"])   # the bed's own sky: rain or snow, and the air at its height
 		var rain: float = float(weather.get("rain", 0.0)) if weather_at.is_valid() else _rain_here(it["pos"])
+
+		if rain > 0.0 and _under_glass(it["pos"]):
+			rain = 0.0   # a greenhouse bed takes its water by hand, pipe or drip head only (Dave 19 Dec 2026)
 		_plot_water[key] = [PlotWater.step(_moisture_cfg, float(row[0]), dt_days, float(weather.get("temp_c", 15.0)), float(weather.get("wind", 0.0)), rain, factor), now_s]
 		seen[key] = true
 
@@ -30590,7 +30594,12 @@ func _sow_refusal(key: String, seed_id: String) -> String:
 	if crop_id == "":
 		return "That cannot be sown."
 
-	return "" if FarmRules.plantable_now(_crop_table(), seed_id, "seed", _season_of(_bed_key_pos(key))) else "season"   # the hoe's list greys out the same rows (farm_rules.gd)
+	var at: Vector3 = _bed_key_pos(key)
+
+	if FarmRules.plantable_now(_crop_table(), seed_id, "seed", _season_of(at)):
+		return ""   # the hoe's list greys out the same rows (farm_rules.gd)
+
+	return "" if _under_glass(at) and FarmRules.plantable_now(_crop_table(), seed_id, "seed", _season_shifted(at, FarmRules.MONTH_S)) else "season"   # under glass a month earlier (Dave 19 Dec 2026)
 
 
 func _season_refusal(seed_id: String, at: Vector3) -> String:
@@ -30776,6 +30785,27 @@ func _cold_frame_over(at: Vector3) -> bool:
 	return _built_within(at, "wooden_cold_frame", COLD_FRAME_REACH_M)
 
 
+# Greenhouses (Dave 19 Dec 2026, QA #181: "crops underglass grow as long as there is a water source"): a finished Glass ceiling or Glass roof
+# panel within FarmRules.GLASS_REACH_M of `at` on the ground plan. Rain does not reach the soil under it; the crop sows a month earlier, grows a
+# month longer, keeps its seedlings through the frost and gives FarmRules.GLASS_YIELD.
+# shortcut: one glass piece over the spot counts, whatever its height and the walls; a 10 m garden block asks at its middle only.
+func _under_glass(at: Vector3) -> bool:
+	var reach: float = FarmRules.GLASS_REACH_M
+
+	for id in _ids_near(at, reach + 1.0):
+		var it: Dictionary = _items.get(id, {})
+
+		if it.has("struct") and FarmRules.GLASS_KINDS.has(str(it["struct"].get("kind", ""))) and not it["struct"].has("site") and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= reach:
+			return true
+
+	return false
+
+
+# The season at `at` `offset_s` game seconds from now (season_shift_at), else the season there now.
+func _season_shifted(at: Vector3, offset_s: float) -> String:
+	return str(season_shift_at.call(at, offset_s)) if season_shift_at.is_valid() else _season_of(at)
+
+
 # A finished structure of `kind` (not a blueprint site) stands within `reach` of `at` on the ground plan.
 func _built_within(at: Vector3, kind: String, reach: float) -> bool:
 	for id in _ids_near(at, reach + 1.0):
@@ -30804,6 +30834,10 @@ func _crops_tick() -> void:
 		while int(crop["day"]) < today:
 			crop["day"] = int(crop["day"]) + 1
 			var in_winter: bool = _season_of(_bed_key_pos(key)) == "winter"
+			var glass: bool = in_winter and _under_glass(_bed_key_pos(key))
+
+			if glass:
+				in_winter = FarmRules.glass_winter("winter", _season_shifted(_bed_key_pos(key), -FarmRules.MONTH_S), _season_shifted(_bed_key_pos(key), FarmRules.MONTH_S))   # under glass only the middle of the winter stops it (Dave 19 Dec 2026)
 			var winter: bool = in_winter and not bool(def.get("grows_in_winter", str(crop["crop"]) == "turnip"))   # data flag grows_in_winter; turnip by default
 
 			if in_winter and def.has("second_year") and not crop.has("wintered_at") and crop_stage(crop) >= 3:
@@ -30811,7 +30845,7 @@ func _crops_tick() -> void:
 				_dirty = true
 
 			if winter:
-				if crop_stage(crop) == 0 and not bool(def.get("overwinters", false)) and not def.has("regrow_days") and not _cold_frame_over(_bed_key_pos(key)):   # a Cold frame over the square metre keeps the frost off (TODO W2, coordinator 13 Dec 2026)   # a young planted bush (regrow_days) sits out the winter too   # overwinters (data): winter wheat, rye and autumn onions sit out the frost as seedlings and grow on in spring
+				if crop_stage(crop) == 0 and not bool(def.get("overwinters", false)) and not def.has("regrow_days") and not glass and not _cold_frame_over(_bed_key_pos(key)):   # a Cold frame over the square metre keeps the frost off (TODO W2, coordinator 13 Dec 2026)   # a young planted bush (regrow_days) sits out the winter too   # overwinters (data): winter wheat, rye and autumn onions sit out the frost as seedlings and grow on in spring
 					_crops.erase(key)   # frost kills a seedling
 					_dirty = true
 					break
@@ -30883,6 +30917,7 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 		_goal_event(peer, "crop_harvested")
 		return true
 
+	var glass_yield: bool = _under_glass(_bed_key_pos(key))
 	var grain_sheaves: int = _grain_sheaves(def, rng, _bed_key_pos(key)) if def.has("grain_per_plant") else -1   # a grain: each plant's own roll, bees or not (R-FARM-GRAIN-LOOP)
 
 	for row in def.get("yields", []):
@@ -30899,6 +30934,7 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 		n = roundi(float(n) * (COMPOST_YIELD if bool(crop.get("compost", false)) else 1.0))   # QA #118: a fed bed (compost) gives a bigger crop
 		n = roundi(float(n) * (TRELLIS_YIELD if bool(def.get("climbs", false)) and _built_within(_bed_key_pos(key), "wooden_trellis", TRELLIS_REACH_M) else 1.0))   # a climbing crop beside a Trellis (coordinator 13 Dec 2026)
 		n = roundi(float(n) * (1.0 if grain_row else _hive_yield_x(_bed_key_pos(key))))   # bees from a Wooden beehive within its garden_m (Dave 18 Dec 2026); a grain has its bees in its roll
+		n = roundi(float(n) * (FarmRules.GLASS_YIELD if glass_yield else 1.0))   # a greenhouse crop gives 30% more (Dave 19 Dec 2026)
 		give(peer, table.number_of(str(row[0])), n)
 
 	var back: Array = def.get("seeds_back", [])
