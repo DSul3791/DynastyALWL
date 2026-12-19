@@ -454,7 +454,7 @@ func _init() -> void:
 	# Tamed again, its tamer's blow makes it wild (the first chicken and the deer taken away: the nearest one with food comes first).
 	animals.animals.erase(hen)
 	animals.animals.erase(deer)
-	box.add(items.table.number_of("wheat"), 3)
+	box.add(items.table.number_of("wheat"), 1000)   # a few handfuls of grain at real weight (taming.json meal_kg)
 	var hen2: int = animals.spawn("chicken", 8.0, 2.0)
 	walk_to_eat(items, animals, hen2)
 	check(animals.animals.has(hen2) and animals.animals[hen2].has("tamed_by"), "a second chicken tamed on wheat")

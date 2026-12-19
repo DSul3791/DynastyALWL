@@ -78,7 +78,7 @@ func _check_name(name: String, where: String) -> void:
 	if first in VERB_FIRST_WORDS or first in ["a", "an", "the"]:
 		fail("%s: name '%s' starts with a verb or an article (names are plain nouns)" % [where, name])
 
-	if words.size() - words.count("-") > 4:   # the "-" of a tier name ("Crude - Double arched door") is not a word (Dave 13 Nov 2026)
+	if words.size() - words.count("-") - words.count("&") > 4:   # the "-" of a tier name ("Crude - Double arched door") is not a word (Dave 13 Nov 2026); nor the "&" of "Porridge & Nuts & Berries" (Dave 18 Dec 2026)
 		fail("%s: name '%s' is longer than four words" % [where, name])
 
 	if words[0].substr(0, 1) != words[0].substr(0, 1).to_upper():

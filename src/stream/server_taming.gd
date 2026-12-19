@@ -18,6 +18,7 @@ extends RefCounted
 # you."; then E names it (animal_act NAME). It belongs to its tamer, or to the tamer's clan: clan mates count as its owner (is_owner).
 
 const DAY_S := 86400.0
+const CarryRules := preload("res://src/shared/carry_rules.gd")
 
 var host = null                   # ServerItems
 var animals = null                # ServerAnimals (terrain_server sets it)
@@ -108,9 +109,16 @@ func _eat(id: int, sp: String) -> bool:
 	if i < 0:
 		return false
 
-	box.take_from_slot(i, 1)
+	box.take_from_slot(i, _meal(box, i))
 	host._push_box(id, box)
 	return true
+
+
+# One meal from a slot: a handful by weight (taming.json meal_kg, 5 g: about 110 wheat or 140 oat grains at real weight, Dave 18 Dec 2026
+# R-FARM-GRAIN-LOOP), at least one item (a carrot, a fish), at most what the slot holds.
+func _meal(box, i: int) -> int:
+	var each: float = maxf(CarryRules.weight_of(str(host.table.id_of(int(box.numbers[i]))), host._carry_cfg), 0.000001)
+	return clampi(ceili(float(cfg.get("meal_kg", 0.005)) / each - 0.000001), 1, maxi(int(box.counts[i]), 1))
 
 
 # The game days since each kind's last meal at bowl `id`: a tame kind eats one piece of its food a day from the bowl (back up to its days),
@@ -175,7 +183,7 @@ func _fend(id: int, sp: String, wagons: Array) -> bool:
 		var slot: int = _food_slot(w[1], sp)
 
 		if slot >= 0:
-			w[1].take_from_slot(slot, 1)
+			w[1].take_from_slot(slot, _meal(w[1], slot))
 			host._push_box(int(w[0]), w[1])
 			return true
 
