@@ -26089,14 +26089,20 @@ func _hot_sand_x(peer: int) -> float:
 	if cfg.is_empty() or not _feels_c.has(peer) or float(_feels_c[peer]) < float(cfg.get("sand_hot_c", 30.0)) or bool(_swimming.get(peer, false)):
 		return 1.0
 
-	return float(cfg.get("sand_thirst_x", 1.25)) if (cfg.get("sand_biomes", []) as Array).has(int(_zone_sent.get(peer, -1))) else 1.0
+	return float(cfg.get("sand_thirst_x", 1.25)) if _on_hot_sand(cfg, peer) else 1.0
+
+
+# JSON numbers read back as floats: compare the biome ids as ints (a float 2.0 is not has(2)).
+func _on_hot_sand(cfg: Dictionary, peer: int) -> bool:
+	var zone: int = int(_zone_sent.get(peer, -1))
+	return (cfg.get("sand_biomes", []) as Array).any(func(b): return int(b) == zone)
 
 
 # Beside a cactus: a small prick every prick_every_s, never below prick_floor_hp (the game does not want you dead).
 func _cactus_tick(peer: int, v: Dictionary, spent: float) -> void:
 	var cfg: Dictionary = _warmth_cfg.get("hot_ground", {})
 
-	if cfg.is_empty() or not flora_near.is_valid() or not _peer_pos.has(peer) or not (cfg.get("sand_biomes", []) as Array).has(int(_zone_sent.get(peer, -1))):
+	if cfg.is_empty() or not flora_near.is_valid() or not _peer_pos.has(peer) or not _on_hot_sand(cfg, peer):
 		_prick_s.erase(peer)
 		return
 
