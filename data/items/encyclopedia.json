@@ -13637,6 +13637,110 @@
 			"used_for": [],
 			"obtainable_now": true
 		},
+		"thatch_triangle_foundation": {
+			"name": "Crude - Triangle foundation",
+			"kind": "structure",
+			"description": "A crude foundation in the shape of a triangle, each side 4 m. It snaps to the side of any foundation; walls stand on its sides.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"log_triangle_foundation": {
+			"name": "Rustic - Triangle foundation",
+			"kind": "structure",
+			"description": "A rustic foundation in the shape of a triangle, each side 4 m. It snaps to the side of any foundation; walls stand on its sides.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"wood_triangle_foundation": {
+			"name": "Refined - Triangle foundation",
+			"kind": "structure",
+			"description": "A refined foundation in the shape of a triangle, each side 4 m. It snaps to the side of any foundation; walls stand on its sides.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"stone_triangle_foundation": {
+			"name": "Sturdy - Triangle foundation",
+			"kind": "structure",
+			"description": "A sturdy foundation in the shape of a triangle, each side 4 m. It snaps to the side of any foundation; walls stand on its sides.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"brick_triangle_foundation": {
+			"name": "Superior - Triangle foundation",
+			"kind": "structure",
+			"description": "A superior foundation in the shape of a triangle, each side 4 m. It snaps to the side of any foundation; walls stand on its sides.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"engineered_triangle_foundation": {
+			"name": "Engineered - Triangle foundation",
+			"kind": "structure",
+			"description": "A engineered foundation in the shape of a triangle, each side 4 m. It snaps to the side of any foundation; walls stand on its sides.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"fortified_triangle_foundation": {
+			"name": "Fortified - Triangle foundation",
+			"kind": "structure",
+			"description": "A fortified foundation in the shape of a triangle, each side 4 m. It snaps to the side of any foundation; walls stand on its sides.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"log_triangle_ceiling": {
+			"name": "Rustic - Triangle ceiling",
+			"kind": "structure",
+			"description": "A rustic ceiling in the shape of a triangle, each side 2 m. It lies on a triangle foundation's walls or beside another ceiling.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"wood_triangle_ceiling": {
+			"name": "Refined - Triangle ceiling",
+			"kind": "structure",
+			"description": "A refined ceiling in the shape of a triangle, each side 2 m. It lies on a triangle foundation's walls or beside another ceiling.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"stone_triangle_ceiling": {
+			"name": "Sturdy - Triangle ceiling",
+			"kind": "structure",
+			"description": "A sturdy ceiling in the shape of a triangle, each side 2 m. It lies on a triangle foundation's walls or beside another ceiling.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"brick_triangle_ceiling": {
+			"name": "Superior - Triangle ceiling",
+			"kind": "structure",
+			"description": "A superior ceiling in the shape of a triangle, each side 2 m. It lies on a triangle foundation's walls or beside another ceiling.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"engineered_triangle_ceiling": {
+			"name": "Engineered - Triangle ceiling",
+			"kind": "structure",
+			"description": "A engineered ceiling in the shape of a triangle, each side 2 m. It lies on a triangle foundation's walls or beside another ceiling.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"fortified_triangle_ceiling": {
+			"name": "Fortified - Triangle ceiling",
+			"kind": "structure",
+			"description": "A fortified ceiling in the shape of a triangle, each side 2 m. It lies on a triangle foundation's walls or beside another ceiling.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": true
+		},
 		"wooden_window_2x2": {
 			"name": "Refined - Window 2x2",
 			"kind": "structure",

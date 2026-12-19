@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1779,
+	"next_number": 1792,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -12156,6 +12156,136 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"note": "Placed piece: row state 608 (Dave 19 Dec 2026, square barn beams); built with the hammer (blueprint 484); height 12 m."
+			},
+			"thatch_triangle_foundation": {
+				"number": 1779,
+				"name": "Crude - Triangle foundation",
+				"description": "A crude foundation in the shape of a triangle, each side 4 m. It snaps to the side of any foundation; walls stand on its sides.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 609 (Dave 19 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 485); cost half of thatch_floor."
+			},
+			"log_triangle_foundation": {
+				"number": 1780,
+				"name": "Rustic - Triangle foundation",
+				"description": "A rustic foundation in the shape of a triangle, each side 4 m. It snaps to the side of any foundation; walls stand on its sides.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 610 (Dave 19 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 486); cost half of log_foundation."
+			},
+			"wood_triangle_foundation": {
+				"number": 1781,
+				"name": "Refined - Triangle foundation",
+				"description": "A refined foundation in the shape of a triangle, each side 4 m. It snaps to the side of any foundation; walls stand on its sides.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 611 (Dave 19 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 487); cost half of wood_foundation."
+			},
+			"stone_triangle_foundation": {
+				"number": 1782,
+				"name": "Sturdy - Triangle foundation",
+				"description": "A sturdy foundation in the shape of a triangle, each side 4 m. It snaps to the side of any foundation; walls stand on its sides.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 612 (Dave 19 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 488); cost half of foundation_section."
+			},
+			"brick_triangle_foundation": {
+				"number": 1783,
+				"name": "Superior - Triangle foundation",
+				"description": "A superior foundation in the shape of a triangle, each side 4 m. It snaps to the side of any foundation; walls stand on its sides.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 613 (Dave 19 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 489); cost half of brick_foundation."
+			},
+			"engineered_triangle_foundation": {
+				"number": 1784,
+				"name": "Engineered - Triangle foundation",
+				"description": "A engineered foundation in the shape of a triangle, each side 4 m. It snaps to the side of any foundation; walls stand on its sides.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 614 (Dave 19 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 490); cost half of engineered_foundation."
+			},
+			"fortified_triangle_foundation": {
+				"number": 1785,
+				"name": "Fortified - Triangle foundation",
+				"description": "A fortified foundation in the shape of a triangle, each side 4 m. It snaps to the side of any foundation; walls stand on its sides.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 615 (Dave 19 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 491); cost half of fortified_foundation."
+			},
+			"log_triangle_ceiling": {
+				"number": 1786,
+				"name": "Rustic - Triangle ceiling",
+				"description": "A rustic ceiling in the shape of a triangle, each side 2 m. It lies on a triangle foundation's walls or beside another ceiling.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 616 (Dave 19 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 492); cost half of log_floor."
+			},
+			"wood_triangle_ceiling": {
+				"number": 1787,
+				"name": "Refined - Triangle ceiling",
+				"description": "A refined ceiling in the shape of a triangle, each side 2 m. It lies on a triangle foundation's walls or beside another ceiling.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 617 (Dave 19 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 493); cost half of floor_section."
+			},
+			"stone_triangle_ceiling": {
+				"number": 1788,
+				"name": "Sturdy - Triangle ceiling",
+				"description": "A sturdy ceiling in the shape of a triangle, each side 2 m. It lies on a triangle foundation's walls or beside another ceiling.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 618 (Dave 19 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 494); cost half of stone_floor."
+			},
+			"brick_triangle_ceiling": {
+				"number": 1789,
+				"name": "Superior - Triangle ceiling",
+				"description": "A superior ceiling in the shape of a triangle, each side 2 m. It lies on a triangle foundation's walls or beside another ceiling.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 619 (Dave 19 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 495); cost half of brick_floor."
+			},
+			"engineered_triangle_ceiling": {
+				"number": 1790,
+				"name": "Engineered - Triangle ceiling",
+				"description": "A engineered ceiling in the shape of a triangle, each side 2 m. It lies on a triangle foundation's walls or beside another ceiling.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 620 (Dave 19 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 496); cost half of engineered_floor."
+			},
+			"fortified_triangle_ceiling": {
+				"number": 1791,
+				"name": "Fortified - Triangle ceiling",
+				"description": "A fortified ceiling in the shape of a triangle, each side 2 m. It lies on a triangle foundation's walls or beside another ceiling.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 621 (Dave 19 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 497); cost half of fortified_floor."
 			},
 			"wooden_window_2x2": {
 				"number": 1718,

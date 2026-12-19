@@ -561,6 +561,7 @@ func _init() -> void:
 	_fence_checks(cfg)
 	_barn_checks(cfg)
 	_beam_checks(cfg)
+	_triangle_checks(cfg)
 	_railing_checks(cfg)
 	_wall_top_checks(cfg)
 	_hung_wall_checks(cfg)
@@ -968,3 +969,32 @@ func _beam_checks(cfg: Dictionary) -> void:
 	check(Vector2(upright[0].x, upright[0].z).is_equal_approx(Vector2(300.0, 300.0)) and bool(upright[2]), "an upright beam stands on a foundation point like a pillar (%s)" % str(upright))
 	check(not bool(Rules.snap(cfg, "log_beam_12m", Vector3(320.0, 10.0, 320.0), 0, [post])[2]), "with nothing near, a flat beam lies on the ground")
 
+
+# Triangle foundations and ceilings (Dave 19 Dec 2026, R-BUILD-TRIANGLES): equilateral, the square's side (4 m, ceilings 2 m). A triangle meets a square
+# foundation's side and another triangle's side; a square meets a triangle's side; walls stand on its sides, pillars on its corners, a triangle ceiling
+# on its four cells and beside a square ceiling; only the ground under the triangle itself holds a station.
+func _triangle_checks(cfg: Dictionary) -> void:
+	var r: float = 4.0 / (2.0 * sqrt(3.0))
+	var square: Dictionary = {"pos": Vector3(300.0, 10.0, 300.0), "state": int(cfg["structures"]["log_foundation"]["state"]), "yaw": 0.0}
+	var t1: Array = Rules.snap(cfg, "log_triangle_foundation", Vector3(300.0, 10.0, 303.2), 0, [square])
+	check((t1[0] as Vector3).is_equal_approx(Vector3(300.0, 10.0, 302.0 + r)) and int(t1[1]) == 180 and bool(t1[2]), "a triangle meets a square foundation's side, its point away (%s)" % str(t1))
+	var tri: Dictionary = {"pos": t1[0], "state": int(cfg["structures"]["log_triangle_foundation"]["state"]), "yaw": 180.0}
+	var side: Vector2 = Vector2(cos(deg_to_rad(30.0)), 0.5)
+	var t2: Array = Rules.snap(cfg, "stone_triangle_foundation", Vector3(302.0, 10.0, 304.3), 0, [square, tri])
+	var t2_at: Vector3 = tri["pos"] + Vector3(side.x, 0.0, side.y) * 2.0 * r
+	check((t2[0] as Vector3).is_equal_approx(t2_at) and int(t2[1]) == 240 and bool(t2[2]), "a triangle of another tier meets a triangle's side (%s, want %s)" % [str(t2), str(t2_at)])
+	var sq2: Array = Rules.snap(cfg, "log_foundation", tri["pos"] + Vector3(side.x, 0.0, side.y) * (r + 2.0), 0, [tri])
+	check((sq2[0] as Vector3).is_equal_approx(tri["pos"] + Vector3(side.x, 0.0, side.y) * (r + 2.0)) and int(sq2[1]) == 60 and bool(sq2[2]), "a square meets a triangle's side, turned with it (%s)" % str(sq2))
+	var wall: Array = Rules.snap(cfg, "log_wall_kit", Vector3(298.5, 10.3, 302.9), 0, [square, tri])
+	check((wall[0] as Vector3).distance_to(Vector3(298.5, 10.3, tri["pos"].z - 0.2887)) < 0.01 and int(wall[1]) == 300 and bool(wall[2]), "a wall stands on a triangle's slanted side, along it (%s)" % str(wall))
+	var corner: Array = Rules.snap(cfg, "log_pillar_2m", Vector3(300.0, 10.3, tri["pos"].z + 2.25), 0, [square, tri])
+	check((corner[0] as Vector3).distance_to(Vector3(300.0, 10.3, tri["pos"].z + 2.0 * r)) < 0.01 and bool(corner[2]), "a pillar stands on the triangle's point (%s)" % str(corner))
+	var cell: Array = Rules.snap(cfg, "log_triangle_ceiling", tri["pos"] + Vector3(0.0, 0.3, 0.0), 0, [square, tri])
+	check((cell[0] as Vector3).is_equal_approx(tri["pos"] + Vector3(0.0, 0.3, 0.0)) and int(cell[1]) == 0 and bool(cell[2]), "a triangle ceiling takes the middle cell, turned point to point (%s)" % str(cell))
+	check(not bool(Rules.snap(cfg, "log_floor_kit", tri["pos"] + Vector3(0.0, 0.3, 0.0), 0, [tri])[2]), "a square ceiling has no cell on a triangle foundation")
+	check(absf(Rules.foundation_top(cfg, tri["pos"], [tri]) - 10.3) < 0.001, "the triangle's middle is on its top")
+	check(is_nan(Rules.foundation_top(cfg, Vector3(301.5, 10.3, tri["pos"].z + 1.35), [tri])), "a spot in its box but off the triangle is not on it")
+	var low: Dictionary = {"pos": Vector3(310.0, 10.0, 300.0), "state": int(cfg["structures"]["log_foundation"]["state"]), "yaw": 0.0}
+	var deck: Dictionary = {"pos": Vector3(310.0, 14.0, 300.0), "state": int(cfg["structures"]["log_floor"]["state"]), "yaw": 0.0}
+	var beside: Array = Rules.snap(cfg, "log_triangle_ceiling", Vector3(310.0, 14.0, 301.6), 0, [low, deck])
+	check((beside[0] as Vector3).is_equal_approx(Vector3(310.0, 14.0, 301.0 + 1.0 / sqrt(3.0))) and int(beside[1]) == 180 and bool(beside[2]), "a triangle ceiling lies beside a square ceiling's side (%s)" % str(beside))
