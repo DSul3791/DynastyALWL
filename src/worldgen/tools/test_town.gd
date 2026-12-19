@@ -293,7 +293,8 @@ func _init() -> void:
 	for road in st["roads"]:
 		var last: Array = (road["points"] as Array).back()
 		var gap: float = Vector2(float(last[0]), float(last[1])).distance_to(targets[str(road["name"])])
-		check(gap <= 30.0, "%s reaches its place (%d m short)" % [road["name"], int(gap)])
+		var limit: float = 45.0 if str(road["name"]) == "Sea Lane" else 30.0   # a shore road stops on the last dry point: up to one road step (25 m) plus one scan step (20 m) short
+		check(gap <= limit, "%s reaches its place (%d m short)" % [road["name"], int(gap)])
 
 	var sea_dry: bool = true
 
