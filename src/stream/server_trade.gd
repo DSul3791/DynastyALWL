@@ -422,6 +422,38 @@ func buy_room(npc_id: String, item_id: String) -> int:
 	return maxi(int(floor(float(rule.get("per_day", 0)) - float(_refresh(npc_id).get("bought", {}).get(item_id, 0.0)) + 0.0001)), 0)
 
 
+# A town manager sells town goods to a trader (server_town.gd, Dave 19 Dec 2026: "the town manager can sell stuff to the vendors to help keep
+# them stocked and to put money in the town coffers"): at the price a trader pays anyone (value x coins.json sell_share, at least 1 copper each),
+# no more than his purse and his buy room. A good on his shelf goes on it, up to its shelf size. Returns [count sold, copper paid].
+func town_sell(npc_id: String, item_id: String, count: int, value_each: int) -> Array:
+	if not has_shop(npc_id) or count <= 0:
+		return [0, 0]
+
+	var st: Dictionary = _refresh(npc_id)
+	var each: int = maxi(int(round(float(value_each) * float(items._coins_cfg.get("sell_share", 0.5)) if items != null else float(value_each) * 0.5)), 1)
+	var sold: int = mini(mini(count, int(floor(float(st["purse"]) / float(each)))), buy_room(npc_id, item_id))
+
+	if sold <= 0:
+		return [0, 0]
+
+	st["purse"] = float(st["purse"]) - float(sold * each)
+
+	if (st["stock"] as Dictionary).has(item_id):
+		st["stock"][item_id] = minf(float(st["stock"][item_id]) + float(sold), float(_rule(npc_id, item_id)[0]))
+
+	if not _buy_rule(npc_id, item_id).is_empty():
+		var bought: Dictionary = st.get("bought", {})
+		bought[item_id] = float(bought.get(item_id, 0.0)) + float(sold)
+		st["bought"] = bought
+
+	save()
+	return [sold, sold * each]
+
+
+func traders() -> Array:
+	return _shops.keys().filter(func(id): return has_shop(str(id)))
+
+
 func stock_of(npc_id: String, item_id: String) -> int:
 	return int(floor(float(_refresh(npc_id)["stock"].get(item_id, 0.0)) + 0.0001))
 

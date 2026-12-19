@@ -7426,23 +7426,30 @@ func crew_take_logs(at: Vector3, r: float, most: int) -> Array:
 	return out
 
 
+# The town's pile of this log kind: `pile_id` when it still is one, else the one at its spot (world ids change over a restart); -1 when none.
+func crew_pile_find(pile_id: int, at: Vector3, number: int, town_id: String) -> int:
+	if _items.has(pile_id) and str(_items[pile_id].get("by", "")) == town_id and int(_items[pile_id]["number"]) == number:
+		return pile_id
+
+	for id in _ids_near(at, 2.0):
+		if _items.has(id) and str(_items[id].get("by", "")) == town_id and int(_items[id]["number"]) == number and Vector2(_items[id]["pos"].x - at.x, _items[id]["pos"].z - at.z).length() < 2.0:
+			return id
+
+	return -1
+
+
 # A town crew lays logs on its pile `pile_id` (server_town.gd): the same log kind only, a never-expiring record "by" the town. A pile gone, full
 # or of another kind: a new pile is started at `at` (its ground top), along `rot_y`. Returns the pile's world id.
 func crew_pile_logs(pile_id: int, at: Vector3, number: int, count: int, rot_y: float, town_id: String) -> int:
-	if not (_items.has(pile_id) and str(_items[pile_id].get("by", "")) == town_id and int(_items[pile_id]["number"]) == number):
-		for id in _ids_near(at, 2.0):   # world ids change over a restart: the town's pile of this kind at its spot
-			if _items.has(id) and str(_items[id].get("by", "")) == town_id and int(_items[id]["number"]) == number and Vector2(_items[id]["pos"].x - at.x, _items[id]["pos"].z - at.z).length() < 2.0:
-				pile_id = id
-				break
-
-	var pile: Dictionary = _items.get(pile_id, {})
+	var found: int = crew_pile_find(pile_id, at, number, town_id)
+	var pile: Dictionary = _items.get(found, {})
 
 	if not pile.is_empty() and str(pile.get("by", "")) == town_id and _loose_log(pile) and int(pile["number"]) == number and int(pile["count"]) + count <= LogPileScript.CAP:
 		pile["count"] = int(pile["count"]) + count
 		_dirty = true
-		_road_fresh.append(pile_id)   # the bigger pile goes out with the road's quick sync
+		_road_fresh.append(found)   # the bigger pile goes out with the road's quick sync
 		_road_near.append(pile["pos"])
-		return pile_id
+		return found
 
 	var ground: float = _ground_top(at.x, at.z)
 	var id: int = _next_id
@@ -7453,6 +7460,39 @@ func crew_pile_logs(pile_id: int, at: Vector3, number: int, count: int, rot_y: f
 	_road_fresh.append(id)
 	_road_near.append(_items[id]["pos"])
 	return id
+
+
+# The town takes up to `most` logs off its own pile (a sale, server_town.gd). Returns [item number, count taken]; [0, 0] when the pile is gone.
+func crew_pile_take(pile_id: int, town_id: String, most: int) -> Array:
+	if not _items.has(pile_id) or str(_items[pile_id].get("by", "")) != town_id or most <= 0:
+		return [0, 0]
+
+	var it: Dictionary = _items[pile_id]
+	var n: int = mini(int(it["count"]), most)
+	it["count"] = int(it["count"]) - n
+
+	if int(it["count"]) <= 0:
+		_items.erase(pile_id)
+
+		if _logs.has(pile_id):
+			_logs.remove(pile_id)
+
+		_log_quiet.erase(pile_id)
+		_roll_moved.erase(pile_id)
+	else:
+		_road_fresh.append(pile_id)   # the smaller pile goes out with the road's quick sync
+		_road_near.append(it["pos"])
+
+	_dirty = true
+	return [int(it["number"]), n]
+
+
+func item_value(number: int) -> int:
+	return table.value_of(number)
+
+
+func item_id(number: int) -> String:
+	return table.id_of(number)
 
 
 # A town crew levels a patch (server_town.gd): the hoe Level's stroke over `spots` (offsets from `at`) toward `target`, free (no hoe, no soil
