@@ -36,13 +36,13 @@ func key_of(k: int) -> Vector3i:
 	return Vector3i(k % 300, 0, k / 300)
 
 
-# Runs `call` (a _cache_load or _cache_save) with the store's lock taken first, so the wait for the lock and the time it is held are apart.
-# The lock is recursive: the call takes it again inside at once. Returns [waited us, held us, the call's result].
-func locked(call: Callable) -> Array:
+# Runs `fn` (a _cache_load or _cache_save) with the store's lock taken first, so the wait for the lock and the time it is held are apart.
+# The lock is recursive: `fn` takes it again inside at once. Returns [waited us, held us, its result].
+func locked(fn: Callable) -> Array:
 	var t0: int = Time.get_ticks_usec()
 	store._cache_db_mutex.lock()
 	var t1: int = Time.get_ticks_usec()
-	var result: int = call.call()
+	var result: int = fn.call()
 	var t2: int = Time.get_ticks_usec()
 	store._cache_db_mutex.unlock()
 	return [t1 - t0, t2 - t1, result]
@@ -59,7 +59,6 @@ func worker() -> void:
 		next_key += 1
 		m.unlock()
 		var key: Vector3i = key_of(k) if rng.randf() < 0.7 else key_of(rng.randi_range(0, maxi(k - THREADS * 4, 0)))
-		var t0: int = Time.get_ticks_usec()
 		var times: Array = locked(func() -> int: return store._cache_load(stream, buf, key, 0))
 		var r: int = times[2]
 		m.lock()
