@@ -515,7 +515,13 @@ func _haul_step(t: Dictionary, job: Dictionary) -> bool:
 		if not piles.has(kind):
 			piles[kind] = -1
 
-		var k: int = piles.keys().find(kind)
+		var order: Array = y.get("pile_order", [])
+
+		if not order.has(kind):
+			order.append(kind)   # each kind keeps its slot along the yard's end (the saved piles Dictionary comes back sorted)
+			y["pile_order"] = order
+
+		var k: int = order.find(kind)
 		var spot: Vector2 = Vector2(float(y["x"]), float(y["z"])) + dir * (float(y["half_l"]) - 4.0) + dir.orthogonal() * (-float(y["half_w"]) + 4.0 + 4.0 * float(k))
 		piles[kind] = items.crew_pile_logs(int(piles[kind]), _v3(spot), int(row[0]), int(row[1]), dir.orthogonal().angle(), str(t["id"]))
 		t["logs_piled"] = int(t.get("logs_piled", 0)) + int(row[1])

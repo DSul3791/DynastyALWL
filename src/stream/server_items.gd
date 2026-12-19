@@ -7404,7 +7404,7 @@ func crew_take_logs(at: Vector3, r: float, most: int) -> Array:
 
 		var it: Dictionary = _items[id]
 
-		if not it.has("rot_y") or it.has("by") or it.has("inst") or not _loose_log(it) or Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() > r:
+		if not it.has("rot_y") or it.has("by") or it.has("inst") or it.has("trunk_m") or not _loose_log(it) or Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() > r:
 			continue
 
 		var n: int = mini(int(it["count"]), left)
@@ -7429,6 +7429,12 @@ func crew_take_logs(at: Vector3, r: float, most: int) -> Array:
 # A town crew lays logs on its pile `pile_id` (server_town.gd): the same log kind only, a never-expiring record "by" the town. A pile gone, full
 # or of another kind: a new pile is started at `at` (its ground top), along `rot_y`. Returns the pile's world id.
 func crew_pile_logs(pile_id: int, at: Vector3, number: int, count: int, rot_y: float, town_id: String) -> int:
+	if not (_items.has(pile_id) and str(_items[pile_id].get("by", "")) == town_id and int(_items[pile_id]["number"]) == number):
+		for id in _ids_near(at, 2.0):   # world ids change over a restart: the town's pile of this kind at its spot
+			if _items.has(id) and str(_items[id].get("by", "")) == town_id and int(_items[id]["number"]) == number and Vector2(_items[id]["pos"].x - at.x, _items[id]["pos"].z - at.z).length() < 2.0:
+				pile_id = id
+				break
+
 	var pile: Dictionary = _items.get(pile_id, {})
 
 	if not pile.is_empty() and str(pile.get("by", "")) == town_id and _loose_log(pile) and int(pile["number"]) == number and int(pile["count"]) + count <= LogPileScript.CAP:
