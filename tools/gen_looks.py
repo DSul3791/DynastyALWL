@@ -112,6 +112,17 @@ SPECIAL.update({
     "brick": ("brick", "#a8452e", 1.4),
     "mortar": ("pile", "#a89c85", 1.0),
 })
+SPECIAL.update({   # unripe fruit (Dave 19 Dec 2026): the ripe fruit muted to a pastel (basic_look.gd has the same rows)
+    "unripe_apples": ("fruit", "#a77a77", 1.0),
+    "unripe_pears": ("fruit", "#d1c9a7", 1.05),
+    "unripe_cherries": ("fruit", "#9c6e74", 0.5),
+    "unripe_plums": ("fruit", "#857585", 0.7),
+    "unripe_quinces": ("fruit", "#d6cea0", 1.2),
+    "unripe_medlars": ("fruit", "#9c9284", 0.8),
+    "unripe_figs": ("fruit", "#887e83", 0.7),
+    "unripe_olives": ("fruit", "#9ea38e", 0.4),
+    "unripe_pomegranates": ("fruit", "#a77a7a", 1.0),
+})
 
 
 # Goal 1c (Kathleen, 24 Oct): looks for every gathered item. One row per item: (shape, colour, size[, bits]). bits[0] = the second colour (flower centre, mushroom stem).

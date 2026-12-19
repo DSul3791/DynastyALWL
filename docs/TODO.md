@@ -26,7 +26,7 @@ Each system has a short status from a gap check on dev `71bf5fc0` (13 Dec 2026).
 
 | System | Status on dev | Gap item |
 |---|---|---|
-| Weather and its effects on the body | Cold, wet, wind chill (forest cuts wind), storms, storm surge, drying by fire. Cold takes health to 1, then you pass out. Warm clothes in hot air add effort. | Hot ground (desert, cactus) has no other effect: Other work 15. |
+| Weather and its effects on the body | Cold, wet, wind chill (forest cuts wind), storms, storm surge, drying by fire. Cold takes health to 1, then you pass out. Warm clothes in hot air add effort. | None left (hot ground done: Other work 15). |
 | Food and cooking | Hunger and thirst, food effects, spoilage, cold store, 154 food rows at 12 stations. | None found. |
 | Trees | Fell with aim, whole-trunk logging axe, log runs and racks, saws, sawmill, planting and regrowth. | Logging goals in dev. |
 | Hunting and trapping | Bow, spears, tracking signs, carcasses, stick trap live catch, pit and big-game traps. | None left (H1 aim mark done, #2569). |
@@ -95,4 +95,4 @@ E4. **Riding.** A tame horse or donkey can be led and hitched. It cannot be ridd
 13. **Large approved systems** (aging, children, succession, death and rescue). **Parked by Dave 13 Dec 2026**: "The whole family stuff can be left to the very end right now we're working on the world". Piece 1 (age record) is draft PR #2535. Coordinator instruction: do not merge it until Dave restarts this work. Nothing to ask Dave until then. Death and rescue are parked with the plan (coordinator's reading: one plan). The plan with 11 thread-sized pieces and 5 decisions for Dave is [docs/design/LIFE_STAGES_PLAN.md](design/LIFE_STAGES_PLAN.md).
 14. **Housekeeping.** Do not delete anything without permission.
     - Old Lane A clones `testlane_a4` and `testlane_a6` are on Dave's PC (`E:\Software\godotDev`). **Dave only**: delete them, or let Lane A delete them.
-15. **Hot ground.** Heat only makes warm clothes tiring (overheat adds effort). Hot ground (desert, cactus) has no other effect on the body. **Coordinator decision (19 Dec 2026), still to build**: hot ground gets a small effect. (Old W6.)
+15. **Hot ground.** Done (coordinator decision, 19 Dec 2026): on hot desert sand on a hot day thirst runs 1.25x faster, and a cactus within 1 m pricks for 2 health every 3 s, never below 10 (warmth.json hot_ground). Not yet played. (Old W6.)
