@@ -305,7 +305,17 @@ func _crew_mine() -> void:
 	m._items[near_id + 1] = {"number": 0, "count": 4, "pos": Vector3(12.0, 10.0, -20.0), "left": 1.0e9, "scatter": 990002, "boulder": {"radius": 0.5, "total": 4, "ore": "iron", "ore_only": true}}
 	m._next_id += 2
 	m._cells_done.clear()
-	check(m.crew_mine(seg, 30.0, 2, 0.3).has("wait") and int(m._items[near_id]["count"]) == 3, "no ground laid out round the piece: the miner waits")
+	m.ground_ready = func(_x, _z): return false
+	check(m.crew_mine(seg, 30.0, 2, 0.3).has("wait") and int(m._items[near_id]["count"]) == 3 and m._cells_done.is_empty(), "ground tiles not in memory: the miner waits")
+	m.ground_ready = func(_x, _z): return true
+	check(m.crew_mine(seg, 30.0, 2, 0.3).has("wait") and m._cells_done.size() == 1, "with no player near, the miner lays out one cell round the piece a call")
+	m._peer_pos.clear()
+	m._scatter_around_players()
+	check(m._cells_done.size() == 1, "and that cell is kept with no player near (a miner uses it)")
+
+	for id in m._items.keys():
+		if m._items[id].has("boulder") and id != near_id and id != near_id + 1:
+			m._items.erase(id)   # rocks the laid cell brought: this test counts only its own two
 
 	for cx in range(-3, 3):
 		for cz in range(-3, 3):
