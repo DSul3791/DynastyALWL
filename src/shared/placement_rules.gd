@@ -297,7 +297,7 @@ static func ceiling_beside(cfg: Dictionary, spot: Vector3, rows: Array, def: Dic
 			var at: Vector3 = s[0]
 			var d: float = Vector2(spot.x - at.x, spot.z - at.z).length()
 
-			if d >= JOIN_REACH_M or (not best.is_empty() and d >= float(best[2])) or _floor_at(cfg, at, rows) or not _foundation_within(cfg, at, rows, CEILING_REACH_CELLS * CEILING_CELL_M):
+			if d >= JOIN_REACH_M or (not best.is_empty() and d >= float(best[2])) or _floor_at(cfg, at, rows) or ((is_triangle(def) or is_triangle(base)) and _covered_at(cfg, at, rows, false)) or not _foundation_within(cfg, at, rows, CEILING_REACH_CELLS * CEILING_CELL_M):
 				continue
 
 			best = [at, int(s[1]), d]
@@ -1885,7 +1885,7 @@ static func foundation_neighbor(def: Dictionary, spot: Vector3, rows: Array, cfg
 				var at: Vector3 = s[0]
 				var gap: float = Vector2(spot.x - at.x, spot.z - at.z).length()
 
-				if gap < best_d and not _foundation_centre_at(cfg, at, rows):
+				if gap < best_d and not _covered_at(cfg, at, rows, true):
 					best_d = gap
 					best = [at, int(s[1]), true]
 
@@ -1919,10 +1919,14 @@ static func foundation_neighbor(def: Dictionary, spot: Vector3, rows: Array, cfg
 	return best
 
 
-# Whether a foundation of any kind already has its middle within 0.5 m of `at` across the ground.
-static func _foundation_centre_at(cfg: Dictionary, at: Vector3, rows: Array) -> bool:
+# Whether `at` lies inside a standing foundation (`foundations`) or a ceiling at its height, by its real shape: a side-to-side spot reflected back
+# into a neighbour of another shape is taken (a triangle's middle sits only 0.58 m in from its side, so a middle-to-middle gap misses it).
+static func _covered_at(cfg: Dictionary, at: Vector3, rows: Array, foundations: bool) -> bool:
 	for other in rows:
-		if bool(structure_of_state(cfg, int(other["state"])).get("foundation", false)) and Vector2(other["pos"].x - at.x, other["pos"].z - at.z).length() < 0.5:
+		var odef: Dictionary = structure_of_state(cfg, int(other["state"]))
+		var kind_ok: bool = bool(odef.get("foundation", false)) if foundations else (str(odef.get("piece_kind", "")) == "floor" and not bool(odef.get("foundation", false)) and absf(float(other["pos"].y) - at.y) < 0.1)
+
+		if kind_ok and covers(odef, local_of(other, at), -SIDE_MATCH_M):
 			return true
 
 	return false
