@@ -2536,12 +2536,13 @@ func _send_plan(pieces: Array) -> void:
 	print("shot runner: plan %s: %d pieces sent" % [plan_name, pieces.size()])
 
 
-# --shot-plan-clear: the plan's footprint (its pieces' spread, 1.5 m more each side) is tried where it was asked, then on rings 6 m apart out to
+# --shot-plan-clear: the plan's footprint (its pieces' spread, 7.5 m more each side) is tried where it was asked, then on rings 6 m apart out to
 # 60 m: the first spot whose box from 1.5 m to 12 m above the ground meets no tree trunk or other solid (the ground itself left out) and whose
-# ground varies under 1 m across it. Gives the move in metres (x, z); zero when the asked spot is clear or none is.
+# ground varies under 1 m across it (a 5 x 5 grid of points). Gives the move in metres (x, z); zero when the asked spot is clear or none is.
 const PLAN_CLEAR_RING_M := 6.0
 const PLAN_CLEAR_MAX_M := 60.0
 const PLAN_CLEAR_RISE_M := 1.0
+const PLAN_CLEAR_GRID := 5
 
 
 func _clear_plan_spot(pieces: Array) -> Vector2:
@@ -2554,7 +2555,7 @@ func _clear_plan_spot(pieces: Array) -> Vector2:
 		high = Vector2(maxf(high.x, at.x), maxf(high.y, at.z))
 
 	var middle: Vector2 = (low + high) * 0.5
-	var half: Vector2 = (high - low) * 0.5 + Vector2(1.5, 1.5)
+	var half: Vector2 = (high - low) * 0.5 + Vector2(7.5, 7.5)
 	var space: PhysicsDirectSpaceState3D = client.body.get_world_3d().direct_space_state
 	var box := BoxShape3D.new()
 	box.size = Vector3(half.x * 2.0, 10.5, half.y * 2.0)
@@ -2572,8 +2573,11 @@ func _clear_plan_spot(pieces: Array) -> Vector2:
 			var at: Vector2 = middle + move
 			var heights: Array = []
 
-			for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2.ZERO]:
-				heights.append(_ground(at.x + corner.x * half.x, at.y + corner.y * half.y))
+			for gx in PLAN_CLEAR_GRID:   # a 5 x 5 grid: 5 points missed a falling back corner (Lane A 19 Dec 2026, barn foundation refused)
+				for gz in PLAN_CLEAR_GRID:
+					var u: float = -1.0 + 2.0 * float(gx) / float(PLAN_CLEAR_GRID - 1)
+					var v: float = -1.0 + 2.0 * float(gz) / float(PLAN_CLEAR_GRID - 1)
+					heights.append(_ground(at.x + u * half.x, at.y + v * half.y))
 
 			if heights.any(func(h): return is_nan(h)) or heights.max() - heights.min() > PLAN_CLEAR_RISE_M:
 				continue
