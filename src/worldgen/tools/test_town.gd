@@ -271,6 +271,7 @@ func _init() -> void:
 
 		return {"kind": "", "depth": 0.0}
 	scan_town.items = wet
+	scan_town.water_depth = func(pos): return 3.0 if pos.x < 19600.0 else 0.0   # the sea's water, for the roads
 	scan_town.setup("")
 	scan_town.plant("admin", Vector3(20000.0, 10.0, 5000.0))
 	var places: Dictionary = scan_town.scan_places(scan_town.towns[0])
@@ -280,6 +281,26 @@ func _init() -> void:
 	scan_town.plan_centre(scan_town.towns[0])
 	var hall_site: Array = scan_town.towns[0]["centre"]["hall_site"]
 	check(float(hall_site[0]) > 20000.0 + 20.0, "the hall site is on the mountain side (%s)" % str(hall_site))
+
+	# The main roads (plan stage 3): Sea Lane, River Rd, Mountain Rd, in that order, after the centre's paths; the sea road stops at the shore.
+	var st: Dictionary = scan_town.towns[0]
+	check((st["roads"] as Array).map(func(r): return str(r["name"])) == ["Sea Lane", "River Rd", "Mountain Rd"], "three main roads, named, in order (%s)" % str((st["roads"] as Array).map(func(r): return str(r["name"]))))
+	var targets: Dictionary = {"Sea Lane": Vector2(19600.0, 5000.0), "River Rd": Vector2(20000.0, 5320.0), "Mountain Rd": Vector2(20300.0, 5000.0)}
+
+	for road in st["roads"]:
+		var last: Array = (road["points"] as Array).back()
+		var gap: float = Vector2(float(last[0]), float(last[1])).distance_to(targets[str(road["name"])])
+		check(gap <= 30.0, "%s reaches its place (%d m short)" % [road["name"], int(gap)])
+
+	var sea_dry: bool = true
+
+	for p in st["roads"][0]["points"]:
+		sea_dry = sea_dry and float(p[0]) >= 19600.0
+
+	check(sea_dry, "Sea Lane never runs into the sea")
+	var road_jobs: Array = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) == "road")
+	check(not road_jobs.is_empty() and int(road_jobs[0]["prio"]) == 100 and (road_jobs[0]["after"] as Array).size() == 12, "road orders wait for the twelve roundabout paths; Sea Lane's first section first")
+	check(str(road_jobs.back()["name"]).begins_with("Mountain Rd") and int(road_jobs.back()["prio"]) >= 300, "Mountain Rd's sections come last")
 
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
