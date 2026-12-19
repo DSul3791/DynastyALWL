@@ -34,6 +34,8 @@
 	"spawn_ring": 6,
 	"spawn_turn": 0.4,
 	"off_bowl_m": 1.0,
+	"meal_kg": 0.005,
+	"meal_note": "A meal from a bowl or a wagon is a handful by weight, at least one item (Dave 18 Dec 2026: grain at real weight, so one grain is no meal; coordinator: about 100 grains). Claude's pick.",
 	"eat_s": 6.0,
 	"eat_m": 1.2,
 	"arrive_m": 1.0,
