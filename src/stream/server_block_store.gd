@@ -769,7 +769,7 @@ func dump_cell(x: float, y: float, z: float) -> String:
 	lines.append("server: freshly generated: " + _cell_text(fresh, local))
 	var cached: VoxelBuffer = Layout.make_buffer(BLOCK_SIZE)
 
-	if _cache_load(_cache_now(), cached, block, 0) == VoxelStream.RESULT_BLOCK_FOUND:
+	if _cache_load(_cache_now(), cached, block, 0, true) == VoxelStream.RESULT_BLOCK_FOUND:   # waits: a debug report must not say "no copy" while a worker holds the lock
 		lines.append("server: generated-ground cache: " + _cell_text(cached, local) + ("" if _is_sane(cached, block, 0) else "   <-- FAILS THE SANITY CHECK"))
 	else:
 		lines.append("server: generated-ground cache: no copy of this block")
