@@ -56,6 +56,7 @@ func _init() -> void:
 	items.peer_connected_hello(1, "clearsites00001")
 	items.peer_connected_hello(2, "clearsites00002")
 	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("stone_hammer"), 0, 1, Vector3.ZERO)
+	items.action(2, Net.ACT_ADMIN_GIVE, items.table.number_of("stone_hammer"), 0, 1, Vector3.ZERO)   # the other player sets down a blueprint too
 
 	var x: float = 400.0
 	var z: float = 400.0
