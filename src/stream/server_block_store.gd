@@ -316,7 +316,7 @@ func _open_generated() -> VoxelStreamSQLite:
 # file's version row. One read here, on the main thread before any worker runs, opens the file and its first connection alone.
 func _warm(stream: VoxelStreamSQLite) -> void:
 	var scratch: VoxelBuffer = Layout.make_buffer(BLOCK_SIZE)
-	_cache_load(stream, scratch, Vector3i(0, 0, 0), 0)
+	_cache_load(stream, scratch, Vector3i(0, 0, 0), 0, true)   # waits: this read must open the file
 
 
 # Deletes generated ground files of other generations (best effort).
@@ -530,18 +530,33 @@ func _load_edit(buffer: VoxelBuffer, block: Vector3i, lod: int) -> int:
 # The generated-ground cache, one call at a time (robot play test 23 Nov 2026: "ERROR: database is locked" twice at load_block). The SQLite
 # stream gives each worker thread its own connection; a read on one while another thread's save was writing the stream's cached blocks out
 # waited about a second in SQLite, then failed, and the worker made the block again. With every call taken in turn under one lock, a read
-# waits at most for one write-out (tens of ms) and never fails (test_block_store_lock).
-func _cache_load(cache: VoxelStreamSQLite, buffer: VoxelBuffer, block: Vector3i, lod: int) -> int:
-	_cache_db_mutex.lock()
+# waits at most for one write-out and never fails (test_block_store_lock). A write-out takes as long as the disk needs: a read beside one
+# waited 849 ms in 1 Lane A round of 4 (19 Dec 2026). Workers wait for it. The server frame also reads here (any_open: bog silting, stuck
+# rescue, /unstuck) and never waits: while the lock is busy its read finds nothing, so the block is generated again, and its save is skipped.
+func _cache_load(cache: VoxelStreamSQLite, buffer: VoxelBuffer, block: Vector3i, lod: int, wait: bool = false) -> int:
+	if not _cache_lock(wait):
+		return VoxelStream.RESULT_BLOCK_NOT_FOUND
+
 	var result: int = cache.load_voxel_block(buffer, block, lod)
 	_cache_db_mutex.unlock()
 	return result
 
 
 func _cache_save(cache: VoxelStreamSQLite, buffer: VoxelBuffer, block: Vector3i, lod: int) -> void:
-	_cache_db_mutex.lock()
+	if not _cache_lock(false):
+		return
+
 	cache.save_voxel_block(buffer, block, lod)
 	_cache_db_mutex.unlock()
+
+
+# Takes the cache lock: a worker (or `wait`) waits for it, the server frame only takes it when it is free (_cache_load).
+func _cache_lock(wait: bool) -> bool:
+	if not wait and OS.get_thread_caller_id() == OS.get_main_thread_id():
+		return _cache_db_mutex.try_lock()
+
+	_cache_db_mutex.lock()
+	return true
 
 
 func _load_base(buffer: VoxelBuffer, block: Vector3i, lod: int, trace = null) -> void:
@@ -754,7 +769,7 @@ func dump_cell(x: float, y: float, z: float) -> String:
 	lines.append("server: freshly generated: " + _cell_text(fresh, local))
 	var cached: VoxelBuffer = Layout.make_buffer(BLOCK_SIZE)
 
-	if _cache_load(_cache_now(), cached, block, 0) == VoxelStream.RESULT_BLOCK_FOUND:
+	if _cache_load(_cache_now(), cached, block, 0, true) == VoxelStream.RESULT_BLOCK_FOUND:   # waits: a debug report must not say "no copy" while a worker holds the lock
 		lines.append("server: generated-ground cache: " + _cell_text(cached, local) + ("" if _is_sane(cached, block, 0) else "   <-- FAILS THE SANITY CHECK"))
 	else:
 		lines.append("server: generated-ground cache: no copy of this block")
