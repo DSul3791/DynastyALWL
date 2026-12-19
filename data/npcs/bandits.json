@@ -58,6 +58,8 @@
 		"follow_m": 2.0,
 		"lead_slack_m": 30.0,
 		"escape_game_hours": 1.0,
+		"absent_captor_game_hours": 24.0,
+		"absent_captor_note": "A tied bandit whose captor is away (line dropped, or not back after a restart) waits this long for them, then goes free (coordinator decision, 19 Dec 2026, TODO Other work 9): one game day = one real hour.",
 		"guard_m": 5.0,
 		"bounty_copper_per_level": 10,
 		"dissolve_game_days": 2.0,

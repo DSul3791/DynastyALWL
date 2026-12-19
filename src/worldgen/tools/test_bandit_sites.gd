@@ -862,6 +862,19 @@ func _clearing_camp() -> void:
 	clock[0] += float(c["escape_game_hours"]) * 3600.0 + 10.0
 	b.step(low, 0.25)
 	check(not low.has("bound_by"), "and after a game hour more with them back, he slips his bonds as ever")
+
+	# A captor away a whole game day (one real hour): he waits no longer and goes free (coordinator, 19 Dec 2026, TODO Other work 9).
+	animals.damage(low_id, 0.5, 7)
+	b.bind(low_id, 7)
+	parked[0] = true
+	b.step(low, 0.25)
+	clock[0] += float(c["absent_captor_game_hours"]) * 3600.0 - 60.0
+	b.step(low, 0.25)
+	check(low.has("bound_by") and b.is_held(low), "a captor away just under a game day: still waited for")
+	clock[0] += 120.0
+	b.step(low, 0.25)
+	check(not low.has("bound_by") and not low.has("held_from"), "a captor away a full game day: he goes free")
+	parked[0] = false
 	b.captor_absent = Callable()
 
 	# The bounty: led to the guard.
