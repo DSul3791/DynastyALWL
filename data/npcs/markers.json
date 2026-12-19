@@ -1,83 +1,83 @@
 {
-	"note": "World markers NPCs walk to (the starter town, moved 20 Nov 2026 with Edda and Hob's camp to the Site A plain (Dave: town centre x 58160 z 71360; /mnt/project-files/starter-town/SITES.md): every town marker kept its place relative to the camp tree, shifted 3 m further from it so no marker clearing reaches the apple tree; before that: step A placeholders near the spawn; moved 6 Nov 2026 by (-20, -396) m with the spawn (#473), moved 31 Oct 2026 by (-11, +45) m from the old spot at x 53301 z 68427 onto the level spawn pad, where no tree or shrub stands within 4 m of any marker (tools/npc_clear_spot.gd); a marker must not stand in a flora collider; the admin tool moves them). npc: only that NPC takes the marker, and takes it before any other of its kind; clear false: no flora clearing round it (Edda and Hob's camp under its tree, data/npcs/camp.json; tools/npc_camp_spot.gd checked no tree or shrub stands within 1.5 m, 17 Nov 2026). kind: bed, chair, post. slots: how many NPCs may use it at once (two NPCs never share a chair). yaw in degrees is the way the NPC faces there.",
+	"note": "World markers NPCs walk to (moved 19 Dec 2026 with Edda and Hob's camp and the caravan to the palm beach, data/npcs/camp.json note: the town markers as one block to x 58440 z 71366, the camp and household markers by the camp's layout rules; before that the starter town, moved 20 Nov 2026 with Edda and Hob's camp to the Site A plain (Dave: town centre x 58160 z 71360; /mnt/project-files/starter-town/SITES.md): every town marker kept its place relative to the camp tree, shifted 3 m further from it so no marker clearing reaches the apple tree; before that: step A placeholders near the spawn; moved 6 Nov 2026 by (-20, -396) m with the spawn (#473), moved 31 Oct 2026 by (-11, +45) m from the old spot at x 53301 z 68427 onto the level spawn pad, where no tree or shrub stands within 4 m of any marker (tools/npc_clear_spot.gd); a marker must not stand in a flora collider; the admin tool moves them). npc: only that NPC takes the marker, and takes it before any other of its kind; clear false: no flora clearing round it (Edda and Hob's camp under its tree, data/npcs/camp.json; tools/npc_camp_spot.gd checked no tree or shrub stands within 1.5 m, 17 Nov 2026). kind: bed, chair, post. slots: how many NPCs may use it at once (two NPCs never share a chair). yaw in degrees is the way the NPC faces there.",
 	"markers": [
 		{
 			"id": "bed_1",
 			"kind": "bed",
-			"x": 58135.4,
-			"z": 71351.53,
+			"x": 58435.0,
+			"z": 71361.7,
 			"slots": 1,
 			"yaw": 45
 		},
 		{
 			"id": "bed_2",
 			"kind": "bed",
-			"x": 58145.4,
-			"z": 71351.53,
+			"x": 58445.0,
+			"z": 71361.7,
 			"slots": 1,
 			"yaw": 135
 		},
 		{
 			"id": "chair_1",
 			"kind": "chair",
-			"x": 58137.4,
-			"z": 71353.53,
+			"x": 58437.0,
+			"z": 71363.7,
 			"slots": 1,
 			"yaw": 45
 		},
 		{
 			"id": "chair_2",
 			"kind": "chair",
-			"x": 58143.4,
-			"z": 71353.53,
+			"x": 58443.0,
+			"z": 71363.7,
 			"slots": 1,
 			"yaw": 135
 		},
 		{
 			"id": "post_1",
 			"kind": "post",
-			"x": 58143.4,
-			"z": 71360.53,
+			"x": 58443.0,
+			"z": 71370.7,
 			"slots": 1,
 			"yaw": -127
 		},
 		{
 			"id": "post_2",
 			"kind": "post",
-			"x": 58137.4,
-			"z": 71360.53,
+			"x": 58437.0,
+			"z": 71370.7,
 			"slots": 1,
 			"yaw": -53
 		},
 		{
 			"id": "table_1",
 			"kind": "table",
-			"x": 58140.4,
-			"z": 71349.53,
+			"x": 58440.0,
+			"z": 71359.7,
 			"slots": 2,
 			"yaw": 0
 		},
 		{
 			"id": "square_1",
 			"kind": "square",
-			"x": 58140.4,
-			"z": 71362.53,
+			"x": 58440.0,
+			"z": 71372.7,
 			"slots": 3,
 			"yaw": 0
 		},
 		{
 			"id": "shelter_1",
 			"kind": "shelter",
-			"x": 58135.4,
-			"z": 71357.53,
+			"x": 58435.0,
+			"z": 71367.7,
 			"slots": 2,
 			"yaw": 0
 		},
 		{
 			"id": "shelter_2",
 			"kind": "shelter",
-			"x": 58145.4,
-			"z": 71357.53,
+			"x": 58445.0,
+			"z": 71367.7,
 			"slots": 2,
 			"yaw": 180
 		},
@@ -86,160 +86,160 @@
 			"kind": "post",
 			"npc": "hob",
 			"clear": false,
-			"x": 58158.07,
-			"z": 71366.44,
+			"x": 58445.0,
+			"z": 71334.65,
 			"slots": 1,
-			"yaw": -64
+			"yaw": -51
 		},
 		{
 			"id": "camp_edda",
 			"kind": "chair",
 			"npc": "edda",
 			"clear": false,
-			"x": 58158.07,
-			"z": 71362.44,
+			"x": 58445.0,
+			"z": 71329.65,
 			"slots": 1,
-			"yaw": 64
+			"yaw": 51
 		},
 		{
 			"id": "post_cadoc",
 			"kind": "post",
 			"npc": "cadoc",
 			"clear": false,
-			"x": 58155.6,
-			"z": 71372.88,
+			"x": 58428.19,
+			"z": 71338.32,
 			"slots": 1,
-			"yaw": -80.1
+			"yaw": -21.3
 		},
 		{
 			"id": "bed_cadoc",
 			"kind": "bed",
 			"npc": "cadoc",
 			"clear": false,
-			"x": 58155.94,
-			"z": 71376.79,
+			"x": 58425.02,
+			"z": 71340.64,
 			"slots": 1,
-			"yaw": 99.9
+			"yaw": 158.7
 		},
 		{
 			"id": "post_tobin",
 			"kind": "post",
 			"npc": "tobin",
 			"clear": false,
-			"x": 58140.07,
-			"z": 71373.14,
+			"x": 58427.52,
+			"z": 71323.72,
 			"slots": 1,
-			"yaw": -3.2
+			"yaw": 50.9
 		},
 		{
 			"id": "bed_tobin",
 			"kind": "bed",
 			"npc": "tobin",
 			"clear": false,
-			"x": 58136.68,
-			"z": 71374.87,
+			"x": 58424.13,
+			"z": 71322.0,
 			"slots": 1,
-			"yaw": 150.2
+			"yaw": -155.7
 		},
 		{
 			"id": "post_marga",
 			"kind": "post",
 			"npc": "marga",
 			"clear": false,
-			"x": 58140.96,
-			"z": 71374.7,
+			"x": 58426.78,
+			"z": 71325.36,
 			"slots": 1,
-			"yaw": -56.4
+			"yaw": -2.3
 		},
 		{
 			"id": "bed_marga",
 			"kind": "bed",
 			"npc": "marga",
 			"clear": false,
-			"x": 58137.75,
-			"z": 71376.74,
+			"x": 58423.25,
+			"z": 71323.95,
 			"slots": 1,
-			"yaw": 150.2
+			"yaw": -155.7
 		},
 		{
 			"id": "post_durgrim",
 			"kind": "post",
 			"npc": "durgrim",
 			"clear": false,
-			"x": 58178.97,
-			"z": 71373.95,
+			"x": 58427.33,
+			"z": 71309.74,
 			"slots": 1,
-			"yaw": -132.1
+			"yaw": 78.1
 		},
 		{
 			"id": "bed_durgrim",
 			"kind": "bed",
 			"npc": "durgrim",
 			"clear": false,
-			"x": 58182.44,
-			"z": 71375.5,
+			"x": 58425.1,
+			"z": 71306.66,
 			"slots": 1,
-			"yaw": 21.3
+			"yaw": -128.5
 		},
 		{
 			"id": "post_kesska",
 			"kind": "post",
 			"npc": "kesska",
 			"clear": false,
-			"x": 58179.62,
-			"z": 71372.27,
+			"x": 58425.92,
+			"z": 71310.86,
 			"slots": 1,
-			"yaw": 174.8
+			"yaw": 24.9
 		},
 		{
 			"id": "bed_kesska",
 			"kind": "bed",
 			"npc": "kesska",
 			"clear": false,
-			"x": 58183.23,
-			"z": 71373.49,
+			"x": 58423.42,
+			"z": 71307.99,
 			"slots": 1,
-			"yaw": 21.3
+			"yaw": -128.5
 		},
 		{
 			"id": "post_ithren",
 			"kind": "post",
 			"npc": "ithren",
 			"clear": false,
-			"x": 58165.9,
-			"z": 71399.53,
+			"x": 58414.93,
+			"z": 71332.03,
 			"slots": 1,
-			"yaw": -104.1
+			"yaw": 0.2
 		},
 		{
 			"id": "bed_ithren",
 			"kind": "bed",
 			"npc": "ithren",
 			"clear": false,
-			"x": 58167.8,
-			"z": 71402.97,
+			"x": 58411.13,
+			"z": 71333.01,
 			"slots": 1,
-			"yaw": 75.9
+			"yaw": -179.8
 		},
 		{
 			"id": "post_wren",
 			"kind": "post",
 			"npc": "wren",
 			"clear": false,
-			"x": 58177.29,
-			"z": 71383.69,
+			"x": 58414.76,
+			"z": 71358.46,
 			"slots": 1,
-			"yaw": -136.4
+			"yaw": -42.0
 		},
 		{
 			"id": "bed_wren",
 			"kind": "bed",
 			"npc": "wren",
 			"clear": false,
-			"x": 58180.73,
-			"z": 71385.59,
+			"x": 58412.6,
+			"z": 71361.75,
 			"slots": 1,
-			"yaw": 43.6
+			"yaw": 138.0
 		}
 	]
 }
