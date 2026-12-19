@@ -2,13 +2,13 @@
 
 **Status:** plan and audit, not built. Dave 19 Dec 2026 asked for it; he said yes to the price pattern and the animal formula (Q8, Q9) and set the anchor rule. Q1 to Q7 wait for his answers. All code work on towns is paused until he approves the town plan and this plan.
 
-**Related documents:** [Town planner and worker system: design plan](https://claude.ai/artifact/RFberT7Cw23nBuLHxzWk9n) (the town stages; this document gives its numbers) · [Trade and coins category](categories/TRADE_AND_COINS.md) · [First-day economy](../ECONOMY_FIRST_DAY.md) (the picking rule that prices gathered goods) · [Coins and price anchors](../mirror/items/COINS.md).
+**Related documents:** [Town planner and worker system: design plan](TOWN_WORK_SYSTEM.md) (the town stages; this document gives its numbers) · [Trade and coins category](categories/TRADE_AND_COINS.md) · [First-day economy](../ECONOMY_FIRST_DAY.md) (the picking rule that prices gathered goods) · [Coins and price anchors](../mirror/items/COINS.md).
 
 **Price workbook:** [town_economy/price_catalogue.xlsx](town_economy/price_catalogue.xlsx): every item, tame animal and extra service with its wholesale, town-pays and retail price. The Anchor sheet, cell B2, holds the anchor price; every price follows it. The scripts that made it are in the project files (economy folder).
 
 **Source for the audit:** origin/NPCs_Useful_Branch at b461c8f4. Writing standard: ASD-STE100 Simplified Technical English. The live working copy is the Claude Doc https://claude.ai/artifact/TSzKD97ztvTmg6kSDhwwxw; this file is the record in the repository.
 
-The town pays its workers and earns 20% when every price follows one pattern: gathered goods keep their picking value, logs, ore and flint cost the town labour, and each made good is (inputs + skill fee) x 1.2. Four rule fixes are also needed: the town sale price, a vendor buy limit, the vendor coin floor and town-kept stone. This plan sets one price chain from a worker's meals to the player's shop price. It adds detail to the Money and Town economy sections of the [Town planner and worker system: design plan](https://claude.ai/artifact/RFberT7Cw23nBuLHxzWk9n) and does not change its stages. All numbers are from origin/NPCs_Useful_Branch at b461c8f4. Writing standard: ASD-STE100 Simplified Technical English.
+The town pays its workers and earns 20% when every price follows one pattern: gathered goods keep their picking value, logs, ore and flint cost the town labour, and each made good is (inputs + skill fee) x 1.2. Four rule fixes are also needed: the town sale price, a vendor buy limit, the vendor coin floor and town-kept stone. This plan sets one price chain from a worker's meals to the player's shop price. It adds detail to the Money and Town economy sections of the [Town planner and worker system: design plan](TOWN_WORK_SYSTEM.md) and does not change its stages. All numbers are from origin/NPCs_Useful_Branch at b461c8f4. Writing standard: ASD-STE100 Simplified Technical English.
 
 ## Terms
 
@@ -487,4 +487,4 @@ All from DSul3791/DynastyALWL, branch NPCs_Useful_Branch at b461c8f4 (19 Dec 202
 - data/npcs/town.json, src/stream/server_town.gd: town wages, funds, daily sale.
 - src/stream/server_trade.gd, src/shared/trade_prices.gd: town sale, purse refill, prices.
 - docs/ECONOMY_FIRST_DAY.md, docs/mirror/items/COINS.md: income targets and price anchors.
-- [Town planner and worker system: design plan](https://claude.ai/artifact/RFberT7Cw23nBuLHxzWk9n).
+- [Town planner and worker system: design plan](TOWN_WORK_SYSTEM.md).
