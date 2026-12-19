@@ -110,7 +110,7 @@ func _init() -> void:
 	game[0] += 86400.0
 	trade._refresh("hob")["purse"] = 300.0
 	check(trade.town_budget("hob") == 50, "at his floor Hob has 50 copper a day for town goods (%d)" % trade.town_budget("hob"))
-	var town_deal: Array = trade.town_sell("hob", "log", 100, int(items.table.entry("log").get("value", 0)))
+	var town_deal: Array = trade.town_sell("hob", "log", 100)
 	check(int(town_deal[0]) == floori(50.0 / float(items.table.entry("log").get("value", 1))) and int(town_deal[1]) <= 50, "the town sells him only what that buys (%s)" % str(town_deal))
 	check(trade.town_budget("hob") == 50 - int(town_deal[1]), "and the rest of his floor stays for the players (%d)" % trade.town_budget("hob"))
 	trade._refresh("hob")["purse"] = 400.0

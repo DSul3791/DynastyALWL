@@ -458,11 +458,12 @@ func _note_town_spend(npc_id: String, above_before: float, paid: int) -> void:
 
 
 # A town manager sells town goods to a trader (server_town.gd, Dave 19 Dec 2026: "the town manager can sell stuff to the vendors to help keep
-# them stocked and to put money in the town coffers"): at the price a trader pays anyone (value x coins.json sell_share, at least 1 copper each),
-# no more than his purse and his buy room. A good on his shelf goes on it, up to its shelf size. Returns [count sold, copper paid].
-# Town economy E7: only kinds he buys ("buys"), and no more than his town budget (town_budget).
-func town_sell(npc_id: String, item_id: String, count: int, value_each: int) -> Array:
-	if not has_shop(npc_id) or count <= 0:
+# them stocked and to put money in the town coffers"): by the item's sale lot, as a player sells (TOWN_ECONOMY.md F2/E1, Dave 19 Dec 2026:
+# stone by the lot of 60), at the price a trader pays anyone for a lot (value x coins.json sell_share: the item value is the wholesale price),
+# at least 1 copper a lot, whole lots only. Town economy E7: only kinds he buys (town_buys), and no more than his town budget (town_budget)
+# and his buy room. No demand drop. A good on his shelf goes on it, up to its shelf size. Returns [count sold, copper paid].
+func town_sell(npc_id: String, item_id: String, count: int) -> Array:
+	if not has_shop(npc_id) or count <= 0 or items == null:
 		return [0, 0]
 
 	if not town_buys(npc_id, item_id):
@@ -471,14 +472,21 @@ func town_sell(npc_id: String, item_id: String, count: int, value_each: int) -> 
 	var budget: int = town_budget(npc_id)
 	var st: Dictionary = _refresh(npc_id)
 	var above_before: float = maxf(float(st["purse"]) - _purse_cap(npc_id), 0.0)
-	var each: int = maxi(int(round(float(value_each) * float(items._coins_cfg.get("sell_share", 0.5)) if items != null else float(value_each) * 0.5)), 1)
-	var sold: int = mini(mini(count, int(floor(float(budget) / float(each)))), buy_room(npc_id, item_id))
+	var terms: Array = TradePrices.sell_terms(items.table.entry(item_id), _buy_rule(npc_id, item_id))
+	var lot: int = int(terms[0])
+	var each_lot: int = TradePrices.lot_to_get(int(terms[1]), float(items._coins_cfg.get("sell_share", 0.5)))
 
-	if sold <= 0:
+	if each_lot <= 0:
 		return [0, 0]
 
-	st["purse"] = float(st["purse"]) - float(sold * each)
-	_note_town_spend(npc_id, above_before, sold * each)
+	var lots: int = mini(mini(floori(float(count) / float(lot)), floori(float(budget) / float(each_lot))), floori(float(buy_room(npc_id, item_id)) / float(lot)))
+	var sold: int = lots * lot
+
+	if lots <= 0:
+		return [0, 0]
+
+	st["purse"] = float(st["purse"]) - float(lots * each_lot)
+	_note_town_spend(npc_id, above_before, lots * each_lot)
 
 	if (st["stock"] as Dictionary).has(item_id):
 		st["stock"][item_id] = minf(float(st["stock"][item_id]) + float(sold), float(_rule(npc_id, item_id)[0]))
@@ -489,7 +497,17 @@ func town_sell(npc_id: String, item_id: String, count: int, value_each: int) -> 
 		st["bought"] = bought
 
 	save()
-	return [sold, sold * each]
+	return [sold, lots * each_lot]
+
+
+# Coin paid to a trader for a service with no goods (a town worker's meals, server_town.gd): it goes into his purse (no upper limit: the coin floor).
+func pay_in(npc_id: String, copper: int) -> void:
+	if not has_shop(npc_id) or copper <= 0:
+		return
+
+	var st: Dictionary = _refresh(npc_id)
+	st["purse"] = float(st["purse"]) + float(copper)
+	save()
 
 
 func traders() -> Array:

@@ -285,6 +285,7 @@ func _crew_log() -> void:
 	check(m.crew_log_fell(seg, 40.0, may).has("listed") and standing.size() == 3, "the first step only lists the trees round the piece")
 	var first: Dictionary = m.crew_log_fell(seg, 40.0, may)
 	check(not first.is_empty() and is_equal_approx(first["pos"].z, -6.0) and not standing.has(22), "the nearest tree it may cut comes down first (%s)" % str(first.get("pos")))
+	check(not m._items.values().any(func(it): return it.has("rot_y") and it["pos"].z < 1.0) and m.crew_log_drop(seg) and not m.crew_log_drop(seg), "its logs come down on the next step, once")
 	var far_side: bool = m._items.values().all(func(it): return not it.has("rot_y") or it["pos"].z < 1.0)
 	var taken: Array = m.crew_take_logs(Vector3(60.0, 10.0, -6.0), 17.0, 60)
 	check(not taken.is_empty() and far_side, "its logs lie away from the road and the crew takes them (%s)" % str(taken))
