@@ -18686,7 +18686,7 @@ func _plan_pipe(peer: int, inv, bp: int, code: int, yaw_cd: int, at: Vector3) ->
 		return
 
 	var length: float = float(code % 100000) * 0.001
-	var pitch: float = float(code / 100000) * 0.01 - 90.0
+	var pitch: float = float(floori(float(code) / 100000.0)) * 0.01 - 90.0
 	var struct: Dictionary = {"kind": kind, "yaw": float(yaw_cd) * 0.01, "owner": str(_peer_key.get(peer, "")), "site": {"bp": bp, "have": {}}}
 
 	if is_pipe_kind(kind):

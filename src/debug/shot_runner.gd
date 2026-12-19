@@ -2504,7 +2504,12 @@ func _place_plan(now: int) -> void:
 	client.items.net.notice_received.connect(func(text: String) -> void: _plan_notices[text] = int(_plan_notices.get(text, 0)) + 1)
 
 	for piece in pieces:
-		client.items.net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), Rules.PLAN_PLACE_FLAG, int(piece["yaw"]), piece["pos"])
+		if piece.has("yaw_f"):   # a pipe run or a tap, as held_item._plan_step sends it (Net.ACT_PLAN_PIPE)
+			var code: int = int(round(float(piece["len"]) * 1000.0)) + 100000 * int(round((float(piece["pitch"]) + 90.0) * 100.0))
+			client.items.net.inventory_action.rpc_id(1, Net.ACT_PLAN_PIPE, int(piece["bp"]), code, int(round(float(piece["yaw_f"]) * 100.0)) % 36000, piece["pos"])
+			continue
+
+		client.items.net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), int(piece.get("lift", 0)) + Rules.PLAN_PLACE_FLAG, int(piece["yaw"]), piece["pos"])
 
 	print("shot runner: plan %s: %d pieces sent, anchor at %s, turned %.0f" % [plan_name, pieces.size(), str(Vector3(plan_at.x, ground, plan_at.y)), plan_yaw])
 
