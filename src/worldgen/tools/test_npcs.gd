@@ -180,7 +180,7 @@ func _init() -> void:
 	# Cost: 60 NPCs, all near and walking.
 	var big = make(dir)
 	for n in 58:
-		big._add_npc({"id": "n%d" % n, "name": "N", "schedule": rep("work", 12) + rep("sit", 12)}, Vector3(58170.0 + float(n % 10), 0.0, 71354.0 + float(n / 10)))
+		big._add_npc({"id": "n%d" % n, "name": "N", "schedule": rep("work", 12) + rep("sit", 12)}, Vector3(58430.0 + float(n % 10), 0.0, 71335.0 + float(n / 10)))
 
 	hour = 11.5
 	run(big, 1.0)
