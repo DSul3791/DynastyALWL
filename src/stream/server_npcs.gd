@@ -273,9 +273,9 @@ func tick(delta: float) -> void:
 		for p in players:
 			near_d = minf(near_d, Vector2(p.x - at.x, p.z - at.z).length())
 
-		if near_d > active_r:
+		if near_d > active_r and not bool(npc.get("town", false)):
 			npc["dormant"] = true
-			continue
+			continue   # a hired town worker never sleeps here: it walks to its work and works with no player near (coordinator 19 Dec 2026, Lane A #2706)
 
 		if npc["dormant"]:
 			_activate(npc, hour)

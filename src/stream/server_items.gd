@@ -7456,13 +7456,24 @@ func crew_log_fell(seg: Dictionary, reach: float, may_cut: Callable) -> Dictiona
 		if side.dot(at - a) < 0.0:
 			side = -side   # it falls away from the road
 
-		var first_new: int = _next_id
-		_road_drop(info, side, side.dot(at - a))
-		_road_fresh.append_array(range(first_new, _next_id))
-		_road_near.append(info["position"])
+		seg["drop"] = [info, side, side.dot(at - a)]   # its logs are laid by the next step (crew_log_drop): fell and lay in one step took up to 103 ms (Lane A #2706)
 		return {"pos": info["position"], "height": float(info["height"])}
 
 	return {}
+
+
+# The logs of the tree a logger felled last (crew_log_fell) come down, away from the road. False when no tree waits for it.
+func crew_log_drop(seg: Dictionary) -> bool:
+	if not seg.has("drop"):
+		return false
+
+	var drop: Array = seg["drop"]
+	seg.erase("drop")
+	var first_new: int = _next_id
+	_road_drop(drop[0], drop[1], float(drop[2]))
+	_road_fresh.append_array(range(first_new, _next_id))
+	_road_near.append(drop[0]["position"])
+	return true
 
 
 # A town miner (server_town.gd, design plan "Mining on Mountain Rd"): the rock or boulder with stone left nearest the line seg["a"] to

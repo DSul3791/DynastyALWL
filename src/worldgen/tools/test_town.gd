@@ -96,6 +96,9 @@ class FakeItems:
 		piles[id] = int(piles.get(id, 0)) + count
 		return id
 
+	func crew_log_drop(_seg: Dictionary) -> bool:
+		return false   # the fake fells with its logs down already
+
 	func town_item_id(_number: int) -> String:
 		return "log"
 

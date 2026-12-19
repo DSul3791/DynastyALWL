@@ -953,6 +953,9 @@ func _in_strip(a: Vector2, b: Vector2, p: Vector2) -> bool:
 func _log_step(t: Dictionary, job: Dictionary) -> bool:
 	var lc: Dictionary = cfg.get("logging", {})
 
+	if job.has("carry") and bool(items.crew_log_drop(_seg(job))):
+		return false   # the felled tree's logs come down: a step of its own (Lane A #2706: fell and lay took up to 103 ms)
+
 	if job.has("carry"):
 		var c: Array = job["carry"]
 		job.erase("carry")
