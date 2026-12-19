@@ -26,6 +26,7 @@ func _init() -> void:
 	_server_road()
 	_dug_ground()
 	_crew_log()
+	_crew_mine()
 	print("survey road tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -290,6 +291,42 @@ func _crew_log() -> void:
 	var second: Dictionary = m.crew_log_fell(seg, 40.0, may)
 	check(not second.is_empty() and is_equal_approx(second["pos"].z, 12.0), "then the next nearest")
 	check(m.crew_log_fell(seg, 40.0, may).is_empty() and standing.has(23), "the food tree stays; no tree left")
+
+
+# The town's miners (server_town.gd stage 5): the rock nearest the road piece gives its stones, a river iron rock (ore_only) all iron, and a
+# rock with no stone left goes. No rock is looked for while the ground round the piece is not laid out.
+func _crew_mine() -> void:
+	var dir: String = "user://test_survey_road_mine_%d" % Time.get_ticks_usec()
+	DirAccess.make_dir_recursive_absolute(dir)
+	var m = _make(dir)
+	var seg: Dictionary = {"a": Vector3(0.0, 10.0, 0.0), "b": Vector3(25.0, 10.0, 0.0)}
+	var near_id: int = m._next_id
+	m._items[near_id] = {"number": 0, "count": 3, "pos": Vector3(10.0, 10.0, 6.0), "left": 1.0e9, "scatter": 990001, "boulder": {"radius": 0.5, "total": 3}}
+	m._items[near_id + 1] = {"number": 0, "count": 4, "pos": Vector3(12.0, 10.0, -20.0), "left": 1.0e9, "scatter": 990002, "boulder": {"radius": 0.5, "total": 4, "ore": "iron", "ore_only": true}}
+	m._next_id += 2
+	m._cells_done.clear()
+	check(m.crew_mine(seg, 30.0, 2, 0.3).has("wait") and int(m._items[near_id]["count"]) == 3, "no ground laid out round the piece: the miner waits")
+
+	for cx in range(-3, 3):
+		for cz in range(-3, 3):
+			m._cells_done[Vector2i(cx, cz)] = true
+
+	var stone: int = m.table.number_of("stone")
+	var flint: int = m.table.number_of("flint")
+	var first: Dictionary = m.crew_mine(seg, 30.0, 2, 0.3)
+	var got: int = 0
+
+	for row in first.get("goods", []):
+		if int(row[0]) == stone or int(row[0]) == flint:
+			got += int(row[1])
+
+	check(got == 2 and int(m._items[near_id]["count"]) == 1, "the nearest rock gives two stones (%s)" % str(first))
+	m.crew_mine(seg, 30.0, 2, 0.3)
+	check(not m._items.has(near_id) and int(m._boulder_left[990001]) == 0, "the last stone out: the rock is gone")
+	var iron: Dictionary = m.crew_mine(seg, 30.0, 4, 0.3)
+	var iron_n: int = m.table.number_of(str(m._ore_item_of("iron")))
+	check(iron_n > 0 and iron.get("goods", []) == [[iron_n, 4]], "a river iron rock gives iron only (%s)" % str(iron))
+	check(m.crew_mine(seg, 30.0, 2, 0.3).is_empty(), "no rock left within reach")
 
 
 func _make(dir: String):

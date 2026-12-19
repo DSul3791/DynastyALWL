@@ -7463,6 +7463,103 @@ func crew_log_fell(seg: Dictionary, reach: float, may_cut: Callable) -> Dictiona
 	return {}
 
 
+# A town miner (server_town.gd, design plan "Mining on Mountain Rd"): the rock or boulder with stone left nearest the line seg["a"] to
+# seg["b"], within `reach` of it, gives up to `most` stones as a pick takes them: from an ore rock a share `ore_share` is its ore (all of a
+# river iron stone), now and then flint (boulders.json flint). The rock shrinks and goes as a mined one does (_hit_boulder). No tool, no
+# skill and no goal: the town's tools come in a later stage. Returns {"pos", "goods": [[item number, count], ...]}, {"wait": true} while the
+# ground round the piece is not laid out, or {} with no rock near.
+func crew_mine(seg: Dictionary, reach: float, most: int, ore_share: float) -> Dictionary:
+	var a: Vector2 = Vector2(seg["a"].x, seg["a"].z)
+	var b: Vector2 = Vector2(seg["b"].x, seg["b"].z)
+	var cell_m: float = float(_drops.get("ground_scatter", {}).get("cell_m", 32.0))
+	var lo: Vector2i = Vector2i(int(floor((minf(a.x, b.x) - reach) / cell_m)), int(floor((minf(a.y, b.y) - reach) / cell_m)))
+	var hi: Vector2i = Vector2i(int(floor((maxf(a.x, b.x) + reach) / cell_m)), int(floor((maxf(a.y, b.y) + reach) / cell_m)))
+
+	# shortcut: rocks are laid out only round players (_scatter_around_players), so a miner far from every player waits, as a logger does for
+	# its flora chunks; it never calls a piece empty that was not laid out.
+	for cx in range(lo.x, hi.x + 1):
+		for cz in range(lo.y, hi.y + 1):
+			if not _cells_done.has(Vector2i(cx, cz)):
+				return {"wait": true}
+
+	var best: int = -1
+	var best_off: float = INF
+
+	for id in _ids_near((seg["a"] as Vector3).lerp(seg["b"], 0.5), reach + a.distance_to(b) * 0.5):
+		if not _items.has(id) or not _items[id].has("boulder") or int(_items[id]["count"]) <= 0:
+			continue
+
+		var off: float = SurveyLine.offset(a, b, Vector2(_items[id]["pos"].x, _items[id]["pos"].z)).x
+
+		if off <= reach and off < best_off:
+			best = id
+			best_off = off
+
+	if best < 0:
+		return {}
+
+	var it: Dictionary = _items[best]
+	var info: Dictionary = it["boulder"]
+	var n: int = mini(most, int(it["count"]))
+	var ore_id: String = _ore_item_of(str(info.get("ore", ""))) if info.has("ore") else ""
+	var ore_n: int = table.number_of(ore_id) if ore_id != "" else 0
+	var flint_cfg: Dictionary = _boulder_cfg.get("flint", {})
+	var flint_n: int = table.number_of(str(flint_cfg.get("item", "flint"))) if not flint_cfg.is_empty() else 0
+	var goods: Dictionary = {}
+
+	for _k in n:
+		var got: int = table.number_of("stone")
+
+		if ore_n > 0 and (bool(info.get("ore_only", false)) or randf() < float(info.get("grade", ore_share))):
+			got = ore_n
+		elif flint_n > 0 and randf() < float(flint_cfg.get("chance", 0.0)):
+			got = flint_n
+
+		goods[got] = int(goods.get(got, 0)) + 1
+
+	var size_was: float = BoulderWear.radius_now(float(info["radius"]), int(it["count"]), int(info["total"]))
+	it["count"] = int(it["count"]) - n
+
+	if it.has("scatter"):
+		_boulder_left[it["scatter"]] = int(it["count"])
+
+		if int(it["count"]) <= 0 and RockSkirt.variant_of(info) >= 0 and not RockSkirt.all_spent(info):
+			_skirt_left[int(it["scatter"])] = _skirt_left.get(int(it["scatter"]), {})   # its broken rock outlives it, as a mined rock's does
+
+	var pos: Vector3 = it["pos"]
+	_dirty = true
+
+	if int(it["count"]) <= 0 and (RockSkirt.variant_of(info) < 0 or RockSkirt.all_spent(info)):
+		_items.erase(best)
+
+	_resettle_on(pos, size_was)
+	_road_near.append(pos)
+	return {"pos": pos, "goods": goods.keys().map(func(k): return [int(k), int(goods[k])])}
+
+
+# A town's pile of goods (stone, flint, ore: server_town.gd's yard): `count` of item `number` on the town's pile `pile_id` when it is still one
+# of that item, else a new never-expiring pile "by" the town at `at`. Returns the pile's world id.
+func crew_pile_goods(pile_id: int, at: Vector3, number: int, count: int, town_id: String) -> int:
+	var found: int = crew_pile_find(pile_id, at, number, town_id)
+
+	if found >= 0:
+		_items[found]["count"] = int(_items[found]["count"]) + count
+		_dirty = true
+		_road_fresh.append(found)
+		_road_near.append(_items[found]["pos"])
+		return found
+
+	var ground: float = _ground_top(at.x, at.z)
+	var id: int = _next_id
+	_items[id] = {"number": number, "count": count, "pos": Vector3(at.x, at.y if is_nan(ground) else ground, at.z), "left": 1.0e9, "wear": 0, "by": town_id}
+	_zone_add(id)
+	_next_id += 1
+	_dirty = true
+	_road_fresh.append(id)
+	_road_near.append(_items[id]["pos"])
+	return id
+
+
 # A town crew picks up world logs (a road's or a yard's felled trees: no player's, no "by") within r of `at`: at most `most`, taken from the
 # table. Returns [[item number, count, girth or NAN], ...]. Logs a player put down, piled or owns stay where they are.
 func crew_take_logs(at: Vector3, r: float, most: int) -> Array:
