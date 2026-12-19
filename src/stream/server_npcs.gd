@@ -17,6 +17,8 @@ const POINT := 6                # a ruin's ghost pointing where its thing lies (
 const TRIBES_PATH := "res://data/creatures/goblin_tribes.json"   # goblin tribe members (server_tribes.gd): NPCs at their own camp spots
 const OWN := "own"              # a tribe member's one package and marker kind: it stands at its own spot all day (data/creatures/goblin_tribes.json)
 const OWN_PACKAGE := {"marker": OWN, "state": "stand"}
+const TOWN := "town"            # a hired town NPC's one package (server_town.gd plan decides where it goes and what it does)
+const TOWN_PACKAGE := {"marker": "", "state": "stand"}
 const HURT_BIT := 16            # protocol 175: added to a row's state while the NPC is hurt (npc_view.gd: it limps, slower, with blood on it)
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
 
@@ -29,6 +31,7 @@ var rain_at: Callable           # (pos) -> rain strength 0..1 over that spot (te
 var wary: Callable              # (npc record) -> ServerTribes.avoid's answer for a tribe member: back off, hide, hold or watch (may be invalid)
 var back_off_mps: float = 2.4   # how fast a tribe member backs away (goblin_tribes.json back_off_mps)
 var chores: Callable            # (npc record, now seconds) -> ServerTribes.chore_plan's answer: where a tribe member goes or what it does (may be invalid)
+var town_plan: Callable         # (npc record) -> ServerTown.plan's answer for a hired town NPC, in the same shape as chores (may be invalid)
 var flee_mps: float = 4.0       # how fast a tribe member runs for the cave mouth from a character who struck one (goblin_tribes.json flee_mps)
 var calm_s: float = 30.0        # how long members wait in the mouth after the angry character has gone before they come out (calm_s)
 var accel_mps2: float = 1.5     # how quickly a tribe member speeds up and slows down (accel_mps2): no stop or start in one step
@@ -215,6 +218,9 @@ func package_of(npc: Dictionary, hour: float) -> String:
 	if str(npc.get("tribe", "")) != "":
 		return OWN   # a tribe member keeps its camp spot, AI or not
 
+	if npc.has("town"):
+		return TOWN   # a hired town NPC follows its town's plan (server_town.gd), AI or not
+
 	if npc.has("ghost") or npc.has("beast"):
 		return ""   # a ruin's ghost stands in its ruin (server_ruins.gd moves it while it leads), AI or not; a dragon goes where server_animals moves it
 
@@ -241,6 +247,9 @@ func package_of(npc: Dictionary, hour: float) -> String:
 
 # A package by name (data/npcs/npcs.json packages); OWN is a tribe member's own spot.
 func _package(name: String) -> Dictionary:
+	if name == TOWN:
+		return TOWN_PACKAGE
+
 	return OWN_PACKAGE if name == OWN else cfg.get("packages", {}).get(name, {})
 
 
@@ -350,6 +359,10 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 		return
 
 	var tribe: bool = str(npc.get("tribe", "")) != ""
+
+	if npc.has("town"):   # its town's plan, never the starter camp's defence (that would send it running to Hob's tree)
+		_step_chore(npc, town_plan.call(npc) if town_plan.is_valid() else {}, dt)
+		return
 
 	if not tribe and not npc.has("ghost") and _defend(npc, dt):
 		npc.erase("inside")   # out of its wagon to fight or to the tree, and seen (R-NPC-CAMP-WAGONS); it goes back in after
@@ -827,6 +840,12 @@ func add_ghost(id: String, name: String, home: Vector3, look: int = -1) -> void:
 	npcs[id]["ghost"] = true
 
 
+# A hired town NPC (server_town.gd, Dave 19 Dec 2026): no schedule of its own; its town's plan moves it. Saved by the town, not here.
+func add_town_npc(id: String, name: String, role: String, outfit: String, home: Vector3) -> void:
+	_add_npc({"id": id, "name": name, "role": role, "voice": "", "outfit": outfit}, home)
+	npcs[id]["town"] = true
+
+
 # A creature that talks (the dragons, Dave 11 Dec 2026, R-CREATURE-DRAGON-TALK; animals.json "talker"): an NPC with no schedule and no body of
 # its own, never sent (hidden: server_animals draws it as the animal), so the talk window, its tree and its voice work as for a person.
 # server_talkers.gd moves it with its animal (place_beast). Never saved: it is added again each run.
@@ -888,7 +907,7 @@ func _save_admin() -> void:
 	var homes: Array = []
 
 	for id in npcs:
-		if npcs[id]["home"] != Vector3.INF and not npcs[id].has("ghost"):   # a ghost is laid again with its ruin
+		if npcs[id]["home"] != Vector3.INF and not npcs[id].has("ghost") and not npcs[id].has("town"):   # a ghost is laid again with its ruin; a town NPC with its town
 			homes.append({"id": id, "x": npcs[id]["home"].x, "z": npcs[id]["home"].z})
 
 	ItemsScript._write_file(_dir + "/npc_admin.json", JSON.stringify({"version": 1, "markers": rows, "npc_homes": homes}), false)   # whole to a .tmp, then moved over
