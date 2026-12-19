@@ -2936,6 +2936,80 @@ static func timber_beam(length: float, upright: bool) -> Node3D:
 	return root
 
 
+# Triangle foundations and ceilings (Dave 19 Dec 2026, R-BUILD-TRIANGLES): an equilateral prism, side `side`, its spot the middle (centroid), one side
+# facing +z and the apex toward -z (placement_rules.gd corners_of). The top face in `top_mat`, the sides and the underside in `side_mat`; one convex collider.
+static func _tri_prism(root: Node3D, side: float, bottom: float, top: float, top_mat: StandardMaterial3D, side_mat: StandardMaterial3D) -> void:
+	var r: float = side / (2.0 * sqrt(3.0))
+	var pts: Array = [Vector2(0.0, -2.0 * r), Vector2(side * 0.5, r), Vector2(-side * 0.5, r)]   # apex, right, left: clockwise seen from above
+	var cap: SurfaceTool = SurfaceTool.new()
+	cap.begin(Mesh.PRIMITIVE_TRIANGLES)
+	cap.set_normal(Vector3.UP)
+
+	for p in pts:
+		cap.set_uv(p * 0.5)
+		cap.add_vertex(Vector3(p.x, top, p.y))
+
+	var body: SurfaceTool = SurfaceTool.new()
+	body.begin(Mesh.PRIMITIVE_TRIANGLES)
+	body.set_normal(Vector3.DOWN)
+
+	for i in [0, 2, 1]:
+		body.set_uv(pts[i] * 0.5)
+		body.add_vertex(Vector3(pts[i].x, bottom, pts[i].y))
+
+	for i in 3:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[(i + 1) % 3]
+		var out: Vector2 = Vector2(b.y - a.y, a.x - b.x).normalized()
+		body.set_normal(Vector3(out.x, 0.0, out.y))
+
+		for v in [[a, top, 0.0], [a, bottom, 0.0], [b, bottom, side], [a, top, 0.0], [b, bottom, side], [b, top, side]]:
+			body.set_uv(Vector2(float(v[2]) * 0.5, float(v[1]) * 0.5))
+			body.add_vertex(Vector3((v[0] as Vector2).x, float(v[1]), (v[0] as Vector2).y))
+
+	for pair in [[cap, top_mat], [body, side_mat]]:
+		var mesh: MeshInstance3D = MeshInstance3D.new()
+		mesh.mesh = (pair[0] as SurfaceTool).commit()
+		mesh.material_override = pair[1]
+		root.add_child(mesh)
+
+	var body_solid: StaticBody3D = StaticBody3D.new()
+	body_solid.set_meta("placed_structure", true)
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var hull: ConvexPolygonShape3D = ConvexPolygonShape3D.new()
+	var corners: PackedVector3Array = PackedVector3Array()
+
+	for p in pts:
+		corners.append(Vector3(p.x, top, p.y))
+		corners.append(Vector3(p.x, bottom, p.y))
+
+	hull.points = corners
+	shape.shape = hull
+	body_solid.add_child(shape)
+	root.add_child(body_solid)
+
+
+# A triangle foundation of tier `kind` (thatch, log, wood, stone, brick, engineered, fortified): side 4 m, the square foundation's body (0.3 m above the
+# spot to 1.7 m below it) in the tier's skin.
+static func tri_foundation(kind: String = "stone") -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var skins: Dictionary = {"thatch": [_thatch, _logs], "log": [_cedar, _cedar], "wood": [_planks, _planks], "stone": [_earth, _stone], "brick": [_brick, _bricks], "engineered": [_concrete, _concrete], "fortified": [_concrete, _concrete]}
+	var pair: Array = skins.get(kind, skins["stone"])
+	_tri_prism(root, 4.0, -1.7, 0.3, pair[0], pair[1])
+	return root
+
+
+# A triangle ceiling of tier `kind` (log, wood, stone, brick, engineered, fortified): side 2 m, 0.12 m thick from its spot up (tier_floor).
+static func tri_ceiling(kind: String = "stone") -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var skins: Dictionary = {"log": _cedar, "wood": _planks, "stone": _flag, "brick": _brick, "engineered": _concrete, "fortified": _concrete}
+	var mat: StandardMaterial3D = skins.get(kind, _planks)
+	_tri_prism(root, 2.0, 0.0, 0.12, mat, _frame if kind in ["log", "wood"] else mat)
+	return root
+
+
 # A roof corner (GOALS-REPAIR A-37; placement_rules.gd roof_hip_pick): the 2 m square at a building's corner, no posts, two sloped faces meeting along a
 # hip, each the continuation of the panels on one side (tier_panel and thatch_roof, at `slope_deg` 45 or 65). Its spot is the square's middle, its faces
 # rise toward -Z and -X: the outer corner (+1, -rise / 2, +1) is low, the inner (-1, +rise / 2, -1) high. Each face is a slab 0.16 m thick round the plane
