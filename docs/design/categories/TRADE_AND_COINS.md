@@ -10,6 +10,7 @@ Category design document (Dave, 5 Dec 2026; R-TEAM-CATEGORY-DOCS). Add each new 
 
 ## Decisions
 - 19 Dec 2026: every price follows one pattern from one anchor price, the wholesale price of a basic meal ("massage the numbers until everything fits the patterns"). Tame animal prices by size, taming days, care and rarity: yes. Detail: [Town economy](../TOWN_ECONOMY.md), The anchor price and Price catalogue.
+- 19 Dec 2026: town economy Q1 to Q7. Log values come from the labour cost. Vendors keep paying players 0.55 of the value; later the town buys raw goods from players at cost. Vendor savings above the floor have no limit first. Shop markup 1.2. Wages: worker 20, Tom 27, Pax 23. Smithy and log mill: shop owners first, then town-paid workers at cost. Stone: the town also sells raw stone by the lot (no to town-kept stone). Detail: [Town economy](../TOWN_ECONOMY.md), Questions for Dave.
 
 ## Standing rulings
 Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
@@ -17,7 +18,7 @@ Each line is in [RULINGS.md](../../RULINGS.md); search it for the key.
 - R-BANDIT-TOLL-ON
 
 ## Open questions
-- Town economy Q1 to Q7 (log prices, player sale share, town-kept stone, vendor savings, 20% or 30% markup, wages, town smithy phases): [Town economy](../TOWN_ECONOMY.md), Questions for Dave.
+None open.
 
 ## To pull in
 Material for this category that still lives elsewhere (Dave 5 Dec 2026: "anything spread out in other documents should eventually be pulled into the proper documents"). Move it here in later docs PRs and leave a pointer in the old place.

@@ -1,6 +1,6 @@
 # Town economy: price audit and money plan
 
-**Status:** plan and audit, not built. Dave 19 Dec 2026 asked for it; he said yes to the price pattern and the animal formula (Q8, Q9) and set the anchor rule. Q1 to Q7 wait for his answers. All code work on towns is paused until he approves the town plan and this plan.
+**Status:** plan and audit, not built. Dave 19 Dec 2026 asked for it; he said yes to the price pattern and the animal formula (Q8, Q9) and set the anchor rule. Dave answered Q1 to Q7 on 19 Dec: yes to Q1, Q2, Q4, Q5, Q6 and Q7; no to Q3 (the town also sells raw stone).
 
 **Related documents:** [Town planner and worker system: design plan](TOWN_WORK_SYSTEM.md) (the town stages; this document gives its numbers) · [Trade and coins category](categories/TRADE_AND_COINS.md) · [First-day economy](../ECONOMY_FIRST_DAY.md) (the picking rule that prices gathered goods) · [Coins and price anchors](../mirror/items/COINS.md).
 
@@ -8,7 +8,7 @@
 
 **Source for the audit:** origin/NPCs_Useful_Branch at b461c8f4. Writing standard: ASD-STE100 Simplified Technical English. The live working copy is the Claude Doc https://claude.ai/artifact/TSzKD97ztvTmg6kSDhwwxw; this file is the record in the repository.
 
-The town pays its workers and earns 20% when every price follows one pattern: gathered goods keep their picking value, logs, ore and flint cost the town labour, and each made good is (inputs + skill fee) x 1.2. Four rule fixes are also needed: the town sale price, a vendor buy limit, the vendor coin floor and town-kept stone. This plan sets one price chain from a worker's meals to the player's shop price. It adds detail to the Money and Town economy sections of the [Town planner and worker system: design plan](TOWN_WORK_SYSTEM.md) and does not change its stages. All numbers are from origin/NPCs_Useful_Branch at b461c8f4. Writing standard: ASD-STE100 Simplified Technical English.
+The town pays its workers and earns 20% when every price follows one pattern: gathered goods keep their picking value, logs, ore and flint cost the town labour, and each made good is (inputs + skill fee) x 1.2. Four rule fixes are also needed: the town sale price, a vendor buy limit, the vendor coin floor and the stone lot price (stone sells by the lot of 60, F2). This plan sets one price chain from a worker's meals to the player's shop price. It adds detail to the Money and Town economy sections of the [Town planner and worker system: design plan](TOWN_WORK_SYSTEM.md) and does not change its stages. All numbers are from origin/NPCs_Useful_Branch at b461c8f4. Writing standard: ASD-STE100 Simplified Technical English.
 
 ## Terms
 
@@ -118,7 +118,7 @@ Nine current prices or rules do not fit Dave's price chain. F1, F2 and F5 must b
 | F5 | The town and the players sell into the same vendor purses: 1,850 cap, 640 refill a game day. | The town can take all vendor coins. Players then cannot sell. | Vendor buy limit for town goods (Vendor coins). |
 | F6 | Coins a player pays above the purse cap are lost. | Vendors cannot save. Dave's floor rule is not in the code. | Floor rule (Vendor coins). |
 | F7 | Vendor shelves refill from nothing. Vendors do not use the goods they buy. | Goods the town sells to vendors stop there. Dave's chain needs vendors to make tools from them. | Vendors restock from bought goods (Town processing). |
-| F8 | Stone sells at 1 copper for 60 (30 kg). | A miner's stone has almost no sale value. | The town keeps stone for its own roads and buildings (question Q3). |
+| F8 | Stone sells at 1 copper for 60 (30 kg). | A miner's stone has almost no sale value. | The town sells raw stone by the lot (Dave, Q3: no to town-kept stone) and uses what its roads and buildings need. |
 | F9 | Hob pays 1 copper for 3 lumber (value 8 each) and 1 for 2 hardwood boards (value 12 each). One spruce log saws into 6 lumber. | Sawn wood sells for less than the log. | One re-price of the wood ladder: log, lumber, board, firewood (question Q1). |
 
 Not verified: the ore to ingot ratio of the smelters (structures.json `smelt`). The retired recipe was 3 copper ore (18) for 1 copper ingot (15). If that ratio is still true, ore is worth more than the ingot. Check it before town plan stage 5.
@@ -174,7 +174,7 @@ Rules:
 
 - The town recalculates the wages at the start of each 7-day week, from the meal prices on that day. When food gets dearer, wages go up.
 - To make the shops use the chain, set the item value of each town good to its W. The shop then charges W x the shop markup.
-- The shop markup is 1.3 now. Dave's chain uses 1.2 (question Q5).
+- The shop markup is 1.3 now. Dave's chain uses 1.2 (Dave, Q5: 1.2).
 
 Assumption: M x 1.67 and M x 1.4 for the manager and the planner are this thread's picks.
 
@@ -200,9 +200,9 @@ A town with Tom, Pax, 3 loggers and 3 miners costs 182 a work day and earns 219 
 | Hardwood log (oak, beech, maple, walnut, mahogany): x 1.3 for weight | 12 | 3.4 | 4.1 | 4.9 | 48 |
 | Ore (copper, tin, iron) | 11 | 2.4 | 2.9 | 3.4 | 5 to 6 |
 | Flint | 10 | 0.29 | 0.35 | 0.42 | 2 |
-| Stone | about 100 | kept by the town | - | - | 1 for 60 |
+| Stone | about 100 | by-product | 1 for 60 | 2 for 60 | 1 for 60 |
 
-How the miner numbers are made: two trips a day with a 35 kg load, about 50 kg stone, 17 kg ore and 3 kg flint. The town keeps the stone. Ore pays 90% of the day and flint 10%.
+How the miner numbers are made: two trips a day with a 35 kg load, about 50 kg stone, 17 kg ore and 3 kg flint. Ore pays 90% of the day and flint 10%. Stone is a by-product: the town uses what it needs and sells the rest at the lot price (Q3). Three miners bring in about 5 copper of stone a day, so the margin stays about 20%.
 
 Result: the plain Log value (4) already fits the chain. Species logs (24 to 48) are 8 to 12 times too high (F4). Ore drops by half.
 
@@ -283,7 +283,7 @@ Rules:
 2. Inside the town, goods move at C. The town makes no profit from its own works.
 3. The town gives each worker the tools from its own works first. It buys from vendors only when its works have none.
 4. Surplus goods go on sale at the works: to players at the market retail price, to vendors at W.
-5. The mason yard uses the stone the town keeps (F8). Cut stone blocks are the sale good, not raw stone.
+5. The mason yard uses town stone. Cut stone blocks are the main stone sale good. The town also sells raw stone by the lot (Q3).
 
 ### Example: one Copper - Axe
 
@@ -315,7 +315,7 @@ New coins come only from vendor refills below the floor, goal and job rewards, a
 | Player sales | Vendors | Players | Transfer |
 | Repairs at a smith | Players | Vendors | Transfer |
 
-There is no sink now. With the floor rule, vendor savings can grow with no limit (question Q4).
+There is no sink now. With the floor rule, vendor savings can grow with no limit (Dave, Q4: no limit first; add upkeep only if the ledger shows coins piling up).
 
 ### Tom's ledger
 
@@ -448,7 +448,7 @@ Each change goes into a stage that the town plan already has. No new stage is ad
 | E5 | Check the smelter ore to ingot ratio against ore value. | structures.json `smelt` | Before 5 |
 | E6 | Vendor floor rule. Fixes F6. | server_trade.gd `_refresh`, purse adds | 5 |
 | E7 | Vendor buy limit for town goods. Shelves refill first from bought goods. Fixes F5. | server_trade.gd, shops.json | 5 |
-| E8 | The town keeps stone. Fixes F8. | server_town.gd | 5 |
+| E8 | The town sells raw stone by the lot of 60 and keeps what its roads and buildings need (Dave, Q3). Fixes F8. | server_town.gd | 5 |
 | E9 | Wage formula from meal prices, weekly. Tom M x 1.67, Pax M x 1.4. Start funds 730. Fixes F1. | town.json, server_town.gd | 6 |
 | E10 | Tool wear and overhead in C. Balance checks 4 and 5. | server_town.gd | 6 |
 | E11 | Shop markup 1.2 (after Q5) and the market factor. | coins.json, trade_prices.gd | After 6 |
@@ -461,13 +461,13 @@ This plan answers town plan question 6 (vendor floor): keep the current purse ca
 
 | No. | Question | Recommendation |
 | --- | --- | --- |
-| Q1 | Logs: set log values from the labour cost (about 3 to 4 wholesale, a player gets about 2), or keep the species values (24 to 48)? | Labour cost. The current values make the town and players rich from logs. |
-| Q2 | Player sales: keep 0.55 of the value at vendors, and later let the town buy raw goods from players at cost price as a paid job? | Yes. |
-| Q3 | Stone: the town keeps all stone for its roads and buildings, and sells only cut stone blocks later? | Yes. Raw stone sells for almost nothing. |
-| Q4 | Vendor savings above the floor: no limit, or a small daily upkeep (for example 5% of the savings) so coins leave the world? | No limit first. Add upkeep only if the ledger shows coins piling up. |
-| Q5 | Shop markup: your 20% (1.2), or keep the current 30% (1.3)? | 1.2, to match your chain. |
-| Q6 | Wages from the tuned meal price (16): worker 20, Tom 27, Pax 23 (now 20, 40, 30)? | Yes. |
-| Q7 | Town smithy and log mill: a town-paid worker who makes tools at cost for the town (phase 3), after shop owners who buy at wholesale (phase 2)? | Yes, in that sequence. |
+| Q1 | Logs: set log values from the labour cost (about 3 to 4 wholesale, a player gets about 2), or keep the species values (24 to 48)? | Labour cost. Dave: yes (19 Dec). |
+| Q2 | Player sales: keep 0.55 of the value at vendors, and later let the town buy raw goods from players at cost price as a paid job? | Yes. Dave: yes (19 Dec). |
+| Q3 | Stone: the town keeps all stone for its roads and buildings, and sells only cut stone blocks later? | Yes. Dave: no (19 Dec). The town also sells raw stone, by the lot of 60. |
+| Q4 | Vendor savings above the floor: no limit, or a small daily upkeep (for example 5% of the savings) so coins leave the world? | No limit first. Add upkeep only if the ledger shows coins piling up. Dave: yes (19 Dec). |
+| Q5 | Shop markup: your 20% (1.2), or keep the current 30% (1.3)? | 1.2, to match your chain. Dave: 1.2 (19 Dec). |
+| Q6 | Wages from the tuned meal price (16): worker 20, Tom 27, Pax 23 (now 20, 40, 30)? | Yes. Dave: yes (19 Dec). |
+| Q7 | Town smithy and log mill: a town-paid worker who makes tools at cost for the town (phase 3), after shop owners who buy at wholesale (phase 2)? | Yes, in that sequence. Dave: yes (19 Dec). |
 
 | No. | Question | Recommendation |
 | --- | --- | --- |
