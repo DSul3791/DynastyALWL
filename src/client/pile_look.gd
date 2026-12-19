@@ -2,7 +2,7 @@ class_name PileLook
 extends RefCounted
 # The look of a pile of loose bulk items on the ground (Dave 2026-10-23, tech/items/ROCK_PILE_DESIGN.md). The client builds it from the item count
 # alone: nothing is sent. 1 to 5 stay single items; 6 or more become a pile. Stone and ore are rock piles (_cone_mesh: a loose spill, then a
-# rounded mound; R-RES-ROCK-PILES). Soil, clay, sand and the like ("pyramid" and "mound" rows) are a heap of lumps, row k from the top holding
+# rounded mound; R-RES-ROCK-PILES); sand too, as small packed pieces (Dave 18 Dec 2026). Soil, clay and the like ("pyramid" and "mound" rows) are a heap of lumps, row k from the top holding
 # 2k-1 (1, 3, 5, ...), the last row holding what is left. Past MAX_DRAWN pieces the same footprint is drawn with MAX_DRAWN bigger pieces.
 
 const MIN_PILE := 6
@@ -14,7 +14,8 @@ const ROCK_R_M := 0.27
 # What each kind looks like comes from its items.json "pile" row ("logs": _logs_mesh, "boards": _boards_mesh; the others below): {"shape": "pyramid" | "mound" | "cone" (with "density_kg_m3": a rock pile, rounded and spilled, _cone_mesh), "handful", "color", "rock" (rock size scale), "squash",
 # optional "tight" (scales footprint and row rise with the lump size, default 1.0) and "jitter" (lump size spread, default 0.2)}.
 # A cone (rock pile) row may also set "spill" {"rock_m": drawn piece size of a small pile, "color": its pieces' grey}, "color2" with "mix" (that share of its pieces take the second colour: ore over its host rock, rust on iron),
-# "lumps" (0 smooth stones to about 0.4: each piece is one of LUMP_SHAPES knobbly shapes, built once) and "rough" (material roughness, default 1.0).
+# "lumps" (0 smooth stones to about 0.4: each piece is one of LUMP_SHAPES knobbly shapes, built once), "rough" (material roughness, default 1.0)
+# and "flat_max" (most pieces that lie as one loose layer, default FLAT_MAX; sand 0: always a packed heap).
 # Soil and clay (Dave 2026-10-24): lumps half the size of one dirt clump, packed tight so neighbours overlap.
 
 const PileRules := preload("res://src/shared/pile_rules.gd")
@@ -177,14 +178,15 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 	rng.seed = seed_id * 2654435761 + 91
 	var wobble: PackedFloat32Array = PackedFloat32Array([rng.randf_range(0.06, 0.1), rng.randf() * TAU, rng.randf_range(0.03, 0.05), rng.randf() * TAU, rng.randf_range(0.02, 0.03), rng.randf() * TAU])   # the edge stays within 18% of the radius
 	var shapes: Array = _lump_shapes(float(kind.get("lumps", 0.0)))
-	var flat_r: float = _spill_radius(mini(count, FLAT_MAX), piece_m)
+	var flat_max: int = int(kind.get("flat_max", FLAT_MAX))   # sand: 0, a packed heap from the first pile (Dave 18 Dec 2026)
+	var flat_r: float = _spill_radius(mini(count, flat_max), piece_m)
 	var verts: PackedVector3Array = PackedVector3Array()
 	var normals: PackedVector3Array = PackedVector3Array()
 	var colors: PackedColorArray = PackedColorArray()
 	var indices: PackedInt32Array = PackedInt32Array()
 	var pieces: Array = []   # [at Vector3, size float, up Vector3 (the ground or skin under it)]
 
-	if count <= FLAT_MAX:
+	if count <= flat_max:
 		var strays: int = 1 if count >= 6 else 0
 		var placed: Array = []
 
@@ -215,7 +217,7 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 		var strays: int = clampi(int(shown / 12.0), 1, 24)
 		var body: int = shown - strays
 		var skin: float = PI * radius * sqrt(radius * radius + 1.44 * height * height)
-		var grown: float = maxf(piece_m, minf(max_piece, piece_m * pow(float(count) / float(FLAT_MAX), 1.0 / 3.0)))   # pieces grow from the spill's size, so the 13th stone does not swap them all for bigger ones (gate review #2237)
+		var grown: float = maxf(piece_m, minf(max_piece, piece_m * pow(float(count) / float(maxi(flat_max, 1)), 1.0 / 3.0)))   # pieces grow from the spill's size, so the 13th stone does not swap them all for bigger ones (gate review #2237)
 		var size_base: float = clampf(sqrt(skin * SKIN_COVER / float(body)), minf(piece_m * 0.7, max_piece), grown)
 		var spacing: float = sqrt(PI / float(body))   # between neighbours on the unit disc
 
