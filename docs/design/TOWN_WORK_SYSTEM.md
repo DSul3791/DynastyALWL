@@ -190,6 +190,16 @@ Three miners work up Mountain Rd with pickaxes. They mine every rock they find a
 - At 6 PM a miner with goods in the pack brings them back to the yard before going home.
 - Assumption: 30 m from the road is a first pick.
 
+**Built (PR #2704, not yet played):**
+
+- The manager hires the 3 miners when the yard is level. A town with no road to the mountains hires no miners.
+- There is one mine order for each Mountain Rd piece, after that road piece and the yard. The piece nearest the town comes first. Only miners take mine orders.
+- A miner takes 2 stones from the nearest rock within 30 m for each step. An ore rock gives its ore by its grade. Flint comes by the boulders.json chance.
+- The pack holds 20. The miner carries it to the goods piles at the near end of the yard: one pile for each kind of good.
+- The manager sells up to 60 goods a day, in addition to the logs.
+- Vendor coin floor (next PR): the purse cap is a floor; coin over it stays.
+- Not yet: pickaxes, skills and the ore tool limits; plain rocks give no trace ore; rocks are only laid out near players, so a miner far from all players waits.
+
 ## Log piles and pickup
 
 Workers put the logs in long piles beside Mountain Rd. Anyone with a wagon and horse, or a sleigh, can pick them up later.
