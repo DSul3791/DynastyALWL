@@ -409,7 +409,7 @@ func survey(t: Dictionary) -> String:
 
 	if road_from.distance_to(road_end) > 2.0:
 		var n: int = int(ceil(road_from.distance_to(road_end) / float(cfg.get("road_station_m", 0.7)))) + 1
-		jobs.append({"id": "%s_road1" % t["id"], "kind": "road", "a": [road_from.x, road_from.y], "b": [road_end.x, road_end.y], "n": n, "i": 0, "prio": 1})
+		jobs.append({"id": "%s_road1" % t["id"], "kind": "road", "a": [road_from.x, road_from.y], "b": [road_end.x, road_end.y], "n": n, "i": 0, "prio": 401})
 
 	var rows: int = int(ceil(half_w * 2.0 / 2.0)) + 1   # tree rows 2 m apart: a road's tree reach either side
 	var side: Vector2 = best_dir.orthogonal()
@@ -433,7 +433,7 @@ func survey(t: Dictionary) -> String:
 		level_y += float(ground_height.call(float(patch[0]), float(patch[1])))
 
 	level_y /= float(maxi(patches.size(), 1))
-	jobs.append({"id": "%s_yard1" % t["id"], "kind": "yard", "rows": rows, "row": 0, "patches": patches, "i": 0, "y": level_y, "tries": 0, "prio": 2})
+	jobs.append({"id": "%s_yard1" % t["id"], "kind": "yard", "rows": rows, "row": 0, "patches": patches, "i": 0, "y": level_y, "tries": 0, "prio": 402})
 	var stops: Array = []   # where the haulers look for logs: along the road every 5 m, then over the yard
 
 	if road_from.distance_to(road_end) > 2.0:
@@ -445,7 +445,7 @@ func survey(t: Dictionary) -> String:
 			d += 5.0
 
 	stops.append_array(patches)
-	jobs.append({"id": "%s_haul1" % t["id"], "kind": "haul", "stops": stops, "i": 0, "prio": 3, "after": jobs.map(func(j): return str(j["id"]))})   # the logs are hauled once the road and the yard have left them
+	jobs.append({"id": "%s_haul1" % t["id"], "kind": "haul", "stops": stops, "i": 0, "prio": 403, "after": jobs.map(func(j): return str(j["id"]))})   # the logs are hauled once the road and the yard have left them
 	t.erase("survey_failed")
 
 	for job in jobs:
@@ -515,13 +515,13 @@ func plan_centre(t: Dictionary) -> void:
 	var mdir: Vector2 = toward.normalized() if toward.length() > 0.1 else Vector2.RIGHT
 	var layout: String = _layout_of(t)
 	var half: float = float(cc.get(layout, {}).get("half_m", 20.0))
-	var well: Vector2 = from
+	var well: Vector2 = from - mdir * float(cc.get("well_from_stone_m", 8.0))   # the founding stone under its pavilion holds the exact centre (Dave 19 Dec); the well stands off it, away from the hall
 
 	if layout == "courtyard":
 		well = from - mdir * (half + float(cc.get("courtyard", {}).get("well_out_m", 20.0)))   # the well in its own small area, off the work yard's far side
 
 	var hall: Vector2 = from + mdir * (half + float(cc.get("hall_back_m", 14.0)))   # the hall faces the centre from the mountain side
-	t["centre"] = {"layout": layout, "half_m": half, "dir": mdir.angle(), "well": [well.x, well.y], "hall_site": [hall.x, hall.y]}
+	t["centre"] = {"layout": layout, "half_m": half, "dir": mdir.angle(), "stone": [from.x, from.y], "well": [well.x, well.y], "hall_site": [hall.x, hall.y]}
 	var corners: Array = _centre_ring(from, mdir, layout, half)
 	var jobs: Array = t.get("jobs", [])
 
@@ -534,6 +534,114 @@ func plan_centre(t: Dictionary) -> void:
 
 	t["jobs"] = jobs
 	_log(t, "Pax: %s; %s centre, well at %d, %d; hall site at %d, %d" % [_places_said(places), layout, int(well.x), int(well.y), int(hall.x), int(hall.y)])
+	plan_roads(t)
+
+
+# --- The main roads (design plan stage 3) ---
+
+# Sea Lane, River Rd and Mountain Rd, in that order (Dave 19 Dec 2026), each from the centre's edge toward its place, as road orders of
+# section_m each (prio 100, 200, 300 + section: the nearest section first, the roads in order). A place within same_way_deg of an earlier
+# road's heading shares that road. t["roads"]: [{name, to, points}] for the street signs later.
+func plan_roads(t: Dictionary) -> void:
+	var rc: Dictionary = cfg.get("roads", {})
+	var places: Dictionary = t.get("places", {})
+	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
+	var half: float = float(t["centre"]["half_m"])
+	var roads: Array = []
+	var jobs: Array = t["jobs"]
+	var rank: int = 0
+	var path_ids: Array = jobs.filter(func(j): return str(j["kind"]) == "path").map(func(j): return str(j["id"]))
+
+	for key in ["sea", "fresh", "mountain"]:
+		rank += 1
+
+		if not places.has(key):
+			continue
+
+		var to: Vector2 = Vector2(float(places[key][0]), float(places[key][1]))
+		var heading: float = (to - from).angle()
+		var shared: String = ""
+
+		for road in roads:
+			if absf(angle_difference(heading, float(road["heading"]))) <= deg_to_rad(float(rc.get("same_way_deg", 30.0))):
+				shared = str(road["name"])
+
+		if shared != "":
+			_log(t, "Pax: the %s lies the same way as %s; that road serves both" % [key, shared])
+			continue
+
+		var name: String = str(rc.get("names", {}).get(key, key))
+		var points: Array = _route(from + (to - from).normalized() * half, to, key != "mountain")
+		roads.append({"name": name, "to": key, "heading": heading, "points": points.map(func(p): return [snappedf(p.x, 0.1), snappedf(p.y, 0.1)])})
+		var section: int = 0
+		var start: int = 0
+		var per: int = maxi(int(round(float(rc.get("section_m", 50.0)) / float(rc.get("step_m", 25.0)))), 1)
+
+		while start < points.size() - 1:
+			var stop: int = mini(start + per, points.size() - 1)
+
+			for k in range(start, stop):   # one order per straight piece; the section shares one prio so its pieces go together
+				var a: Vector2 = points[k]
+				var b: Vector2 = points[k + 1]
+				jobs.append({"id": "%s_%s_%d" % [t["id"], key, k + 1], "kind": "road", "name": "%s section %d" % [name, section + 1], "a": [a.x, a.y], "b": [b.x, b.y],
+					"n": int(ceil(a.distance_to(b) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": rank * 100 + section, "after": path_ids})
+				_order_ready(jobs.back())
+
+			section += 1
+			start = stop
+
+	t["roads"] = roads
+	_log(t, "Pax: main roads %s" % ", ".join(roads.map(func(r): return "%s (%d points)" % [r["name"], (r["points"] as Array).size()])))
+
+
+# A road's way from a to b in step_m pieces: each step turns up to turn_deg either side of the straight line to take the gentlest ground
+# (slope over 1 in max_slope_in counts double), never into water but at the end of a road to the water; it stops where the water starts,
+# or within one step of b. At most reach_m / step_m steps.
+func _route(a: Vector2, b: Vector2, to_water: bool) -> Array:
+	var rc: Dictionary = cfg.get("roads", {})
+	var step: float = float(rc.get("step_m", 25.0))
+	var out: Array = [a]
+	var at: Vector2 = a
+	var limit: int = int(float(cfg.get("scan", {}).get("reach_m", 2500.0)) * 1.5 / step)
+
+	for _n in limit:
+		if at.distance_to(b) <= step:
+			if not (to_water and _wet(b)):
+				out.append(b)
+
+			break
+
+		var straight: float = (b - at).angle()
+		var best: Vector2 = Vector2.INF
+		var best_cost: float = INF
+		var y0: float = float(ground_height.call(at.x, at.y)) if ground_height.is_valid() else 0.0
+
+		for k in range(-3, 4):
+			var turn: float = deg_to_rad(float(rc.get("turn_deg", 30.0))) * float(k) / 3.0
+			var next: Vector2 = at + Vector2.from_angle(straight + turn) * step
+
+			if _wet(next):
+				continue
+
+			var rise: float = absf((float(ground_height.call(next.x, next.y)) if ground_height.is_valid() else 0.0) - y0) / step
+			var cost: float = rise * (2.0 if rise > 1.0 / float(rc.get("max_slope_in", 8.0)) else 1.0) + absf(turn) * 0.05
+			cost += next.distance_to(b) / step * 0.001   # ties go to the nearer point
+
+			if cost < best_cost:
+				best_cost = cost
+				best = next
+
+		if best == Vector2.INF:
+			break   # water ahead on every way: the road ends at the shore
+
+		out.append(best)
+		at = best
+
+	return out
+
+
+func _wet(p: Vector2) -> bool:
+	return water_depth.is_valid() and float(water_depth.call(_v3(p))) > 0.05
 
 
 # The centre's path ring: the square's four sides, the roundabout's circle in 12 straight pieces, or the courtyard's long rectangle (along mdir).
