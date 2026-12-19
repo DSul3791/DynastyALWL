@@ -23,12 +23,14 @@ class FakeItems:
 	var rows: int = 0
 	var levels: int = 0
 
-	func crew_road_station(_seg: Dictionary, _i: int) -> void:
+	func crew_road_station(_seg: Dictionary, _i: int) -> bool:
 		stations += 1
+		return true
 
-	func crew_clear_trees(seg: Dictionary, _t: float) -> void:
+	func crew_clear_trees(seg: Dictionary, _t: float) -> int:
 		seg["trees"] = []
 		rows += 1
+		return 0
 
 	func crew_level(_at: Vector3, _spots: Array, _target: float, _max_ops: int) -> int:
 		levels += 1
@@ -342,7 +344,7 @@ func _init() -> void:
 	while not scan_town._step_job(st, lj) and steps_done < 10:
 		steps_done += 1
 
-	check(bool(lj.get("done", false)) and int(lj["felled"]) == 2 and steps_done == 4, "two trees felled, then three empty looks end the piece (%d steps)" % steps_done)
+	check(bool(lj.get("done", false)) and int(lj["felled"]) == 2 and steps_done == 6, "two trees felled and piled (a step each), then three empty looks end the piece (%d steps)" % steps_done)
 	check(int(wet.piles.get(900, 0)) == 10 and (lj["pile_order"] as Array).size() == 1, "the logs lie on one roadside pile on the tree's side (%s)" % str(wet.piles))
 	check(scan_town._may_cut({"name": "oak", "position": Vector3(20100.0, 30.0, 5000.0)}), "an oak is cut")
 	check(not scan_town._may_cut({"name": "beech", "position": Vector3(20100.0, 30.0, 5000.0)}) and not scan_town._may_cut({"name": "wild_apple", "position": Vector3(20100.0, 30.0, 5000.0)}), "a food tree (beechnuts, apples) stays")
@@ -361,7 +363,7 @@ func _init() -> void:
 	wet.piles.clear()
 	scan_town.cfg["logging"]["logs_a_tree"] = 200
 
-	for _n in 2:
+	for _n in 4:   # fell, pile, fell, pile
 		scan_town._log_step(st, lj2)
 
 	check(wet.laid.size() == 2, "one pile on each side (%d)" % wet.laid.size())

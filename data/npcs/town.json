@@ -19,6 +19,7 @@
 	"logging": {"strip_m": 120.0, "look_m": 4.0, "pile_out_m": 4.5, "row_m": 4.0, "pile_logs": 200, "take_extra_m": 3.0, "logs_a_tree": 60, "empty_tries": 3, "prio": 500},
 	"log_steps_per_hour": 2.0,
 	"work_ms_per_tick": 6.0,
+	"station_tries": 6,
 	"path_steps_per_hour": 40.0,
 	"yard_steps_per_hour": 50.0,
 	"haul_steps_per_hour": 30.0,
