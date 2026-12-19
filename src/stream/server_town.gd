@@ -107,7 +107,15 @@ func set_hall(t: Dictionary, pos: Vector3) -> String:
 	t["hall"] = {"x": pos.x, "z": pos.z}
 	_log(t, "town hall set at %d, %d" % [int(pos.x), int(pos.z)])
 	t.erase("survey_failed")
-	var plan_said: String = survey(t) if _has_role(t, "planner") and not t.has("yard") else ("" if _has_role(t, "planner") else "Pax plans the work when the manager has hired him.")
+	var plan_said: String = ""
+
+	if not _has_role(t, "planner"):
+		plan_said = "Pax plans the work when the manager has hired him."
+	elif not t.has("centre"):
+		plan_said = "Pax is still scanning the map; he plans the work when he is done."   # _hire_next runs the survey after the centre
+	elif not t.has("yard"):
+		plan_said = survey(t)
+
 	save()
 
 	if npcs != null:
@@ -174,11 +182,11 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		if roster_changed.is_valid():
 			roster_changed.call()
 
-	if _has_role(t, "planner") and not t.has("centre"):
+	if _has_role(t, "planner") and not t.has("centre") and _scan_some(t):
 		plan_centre(t)   # Pax's first work: the map scan, the hall site and the town centre (plan: priority list items 5 to 7)
 		_dirty = true
 
-	if t["hall"] != null and not t.has("yard") and not bool(t.get("survey_failed", false)) and _has_role(t, "planner"):
+	if t["hall"] != null and t.has("centre") and not t.has("yard") and not bool(t.get("survey_failed", false)) and _has_role(t, "planner"):
 		survey(t)
 		_dirty = true
 
@@ -462,53 +470,86 @@ func survey(t: Dictionary) -> String:
 # headings every scan_step_m out to scan_m: {"sea": [x, z, m], "fresh": [...], "mountain": [...]} (a place not found is left out).
 # Sea and fresh water read ServerItems.water_kind_at (server_fish_water.gd kinds); the mountain foot is the first point mountain_rise_m above the flag.
 func scan_places(t: Dictionary) -> Dictionary:
+	var found: Dictionary = {}
+
+	for k in int(cfg.get("scan", {}).get("headings", 32)):
+		_scan_heading(t, k, found)
+
+	return found
+
+
+# The same scan in parts: headings until ms_per_tick is spent (at least one), then the rest on the next ticks. True when all are done;
+# t["places"] then holds the result. Progress is in t["scan_run"]; a restart resumes from the last save, or from the start. The whole scan in one tick
+# stopped the server for about 0.36 s (Lane A, 19 Dec 2026).
+func _scan_some(t: Dictionary) -> bool:
+	var sc: Dictionary = cfg.get("scan", {})
+	var run: Dictionary = t.get("scan_run", {"k": 0, "found": {}})
+	var k: int = int(run["k"])
+	var headings: int = int(sc.get("headings", 32))
+	var stop_at: int = Time.get_ticks_usec() + int(float(sc.get("ms_per_tick", 8.0)) * 1000.0)
+
+	while k < headings:
+		_scan_heading(t, k, run["found"])
+		k += 1
+
+		if Time.get_ticks_usec() >= stop_at:
+			break
+
+	run["k"] = k
+
+	if k < headings:
+		t["scan_run"] = run
+		return false
+
+	t.erase("scan_run")
+	t["places"] = run["found"]
+	return true
+
+
+# One scan heading: out from the flag in step_m steps to reach_m; the nearest sea, fresh water and mountain on it go into found when nearer.
+func _scan_heading(t: Dictionary, k: int, found: Dictionary) -> void:
 	var sc: Dictionary = cfg.get("scan", {})
 	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
 	var base_y: float = float(ground_height.call(from.x, from.y)) if ground_height.is_valid() else 0.0
 	var kind_at: Callable = items.water_kind_at if items != null and "water_kind_at" in items else Callable()
-	var found: Dictionary = {}
 	var headings: int = int(sc.get("headings", 32))
 	var step: float = float(sc.get("step_m", 20.0))
 	var reach: float = float(sc.get("reach_m", 2500.0))
+	var dir: Vector2 = Vector2.from_angle(TAU * float(k) / float(headings))
+	var d: float = step
+	var hit: Dictionary = {}   # kind -> true once this heading found it: the nearest on each heading only
 
-	for k in headings:
-		var dir: Vector2 = Vector2.from_angle(TAU * float(k) / float(headings))
-		var d: float = step
-		var hit: Dictionary = {}   # kind -> true once this heading found it: the nearest on each heading only
+	while d <= reach:
+		var at: Vector2 = from + dir * d
 
-		while d <= reach:
-			var at: Vector2 = from + dir * d
+		if kind_at.is_valid() and not (hit.has("sea") and hit.has("fresh")):
+			var w: Dictionary = kind_at.call(at.x, at.y)
+			var kind: String = str(w.get("kind", ""))
+			var what: String = "sea" if kind.begins_with("sea") else ("fresh" if kind in ["river", "lake"] and float(w.get("depth", 0.0)) >= float(sc.get("fish_depth_m", 1.5)) else "")
 
-			if kind_at.is_valid() and not (hit.has("sea") and hit.has("fresh")):
-				var w: Dictionary = kind_at.call(at.x, at.y)
-				var kind: String = str(w.get("kind", ""))
-				var what: String = "sea" if kind.begins_with("sea") else ("fresh" if kind in ["river", "lake"] and float(w.get("depth", 0.0)) >= float(sc.get("fish_depth_m", 1.5)) else "")
+			if what != "" and not hit.has(what):
+				hit[what] = true
 
-				if what != "" and not hit.has(what):
-					hit[what] = true
+				if not found.has(what) or d < float(found[what][2]):
+					found[what] = [at.x, at.y, d]
 
-					if not found.has(what) or d < float(found[what][2]):
-						found[what] = [at.x, at.y, d]
+		if not hit.has("mountain") and ground_height.is_valid() and float(ground_height.call(at.x, at.y)) - base_y >= float(sc.get("mountain_rise_m", 60.0)):
+			hit["mountain"] = true
 
-			if not hit.has("mountain") and ground_height.is_valid() and float(ground_height.call(at.x, at.y)) - base_y >= float(sc.get("mountain_rise_m", 60.0)):
-				hit["mountain"] = true
+			if not found.has("mountain") or d < float(found["mountain"][2]):
+				found["mountain"] = [at.x, at.y, d]
 
-				if not found.has("mountain") or d < float(found["mountain"][2]):
-					found["mountain"] = [at.x, at.y, d]
+		if hit.size() >= 3:
+			break
 
-			if hit.size() >= 3:
-				break
-
-			d += step
-
-	return found
+		d += step
 
 
 # Pax's first work once hired: the map scan, the town centre layout from the ground at the flag, the well, the hall site on the mountain side,
 # and the orders for the centre's paths (hoe road stations, kind "path", before everything else on the board).
 func plan_centre(t: Dictionary) -> void:
 	var cc: Dictionary = cfg.get("centre", {})
-	var places: Dictionary = scan_places(t)
+	var places: Dictionary = t["places"] if t.has("places") else scan_places(t)   # _scan_some fills it over several ticks
 	t["places"] = places
 	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
 	var toward: Vector2 = Vector2(float(places["mountain"][0]), float(places["mountain"][1])) - from if places.has("mountain") else Vector2.RIGHT

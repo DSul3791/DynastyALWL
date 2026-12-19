@@ -5,7 +5,7 @@
 	"start_funds_copper": 390,
 	"hall_reach_m": 60.0,
 	"hire_after_h": {"planner": 1.0, "workers": 1.0},
-	"scan": {"headings": 32, "step_m": 20.0, "reach_m": 2500.0, "fish_depth_m": 1.5, "mountain_rise_m": 60.0},
+	"scan": {"headings": 32, "step_m": 20.0, "reach_m": 2500.0, "fish_depth_m": 1.5, "mountain_rise_m": 60.0, "ms_per_tick": 8.0},
 	"roads": {"names": {"sea": "Sea Lane", "fresh": "River Rd", "mountain": "Mountain Rd"}, "step_m": 25.0, "section_m": 50.0, "turn_deg": 30.0, "max_slope_in": 8.0, "same_way_deg": 30.0},
 	"centre": {"square": {"half_m": 20.0}, "roundabout": {"half_m": 15.0}, "courtyard": {"half_m": 15.0, "well_out_m": 20.0}, "hall_back_m": 14.0, "well_from_stone_m": 8.0, "flat_m": 2.0, "uneven_m": 4.0, "water_near_m": 40.0},
 	"work_hours": [7, 18],
