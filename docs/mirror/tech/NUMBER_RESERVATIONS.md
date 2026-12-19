@@ -146,3 +146,6 @@ Wall 2x2 and Wall 2x1 for the seven tiers, in this order (Crude 2x2, Crude 2x1, 
 
 ## New wall sizes, PR 2 (Dave 13 to 14 Dec 2026, R-BUILD-WALL-SIZES, `design/newWallPlan.md` section 8 item 2)
 Window 2x2, Pillar 2 m and Pillar 1 m for the seven tiers, in this order for each tier (Crude, Rustic, Refined, Sturdy, Superior, Engineered, Fortified): items 1712-1732 (`thatch_window_2x2`, `thatch_pillar_2m`, `thatch_pillar_1m`, `log_window_2x2` ... `fortified_pillar_1m`; items.json and gathered.json next_number 1733), blueprints 444-464 (next_number 465), structure states 569-589. No recipe, no kit: the hammer builds them. Next free: item 1733, blueprint 465, structure state 590. PR 3 (the saved-world load step) takes no number; the save header gets the flags `walls_4m` and `walls_4m_notes`, and a structure row gets a 26th column `paid_cost`.
+
+## Square timber beams (Dave 19 Dec 2026, R-BUILD-BEAMS)
+Items 1771-1778, blueprints 477-484, structure states 601-608, in this order: `log_beam_2m`, `log_upright_beam_2m`, `log_beam_4m`, `log_upright_beam_4m`, `log_beam_8m`, `log_upright_beam_8m`, `log_beam_12m`, `log_upright_beam_12m` (items.json and gathered.json next_number 1779, blueprints next_number 485). No recipe, no kit: the hammer builds them. Next free: item 1779, blueprint 485, structure state 609.
