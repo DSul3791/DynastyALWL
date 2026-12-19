@@ -2326,26 +2326,49 @@ static func fireplace() -> Node3D:
 
 
 # The fireplace's own chimney (Dave 18 Dec 2026: "No chimneys are built out of pieces by players. Or they come in some items like the fireplace.
-# We need the fireplace to have a chimney high enough to clear a 1 storey house with a 45deg roof"). A brick stack from the breast up to
-# FIREPLACE_CHIMNEY_TOP_M above the hearth, with a capping course. A storey is 4 m of wall; a 45 degree roof (2 m rise a 2 m panel) over a house
-# 8 m across, two panels a side, peaks 4 m above that (8 m), so the top clears that ridge by 1 m and any eave wall by much more (thread's pick
-# for "high enough": a wider single-span house has a higher ridge). Added to the
-# code-built look and to the model (the model's own stack ends near 3 m); z is the stack's middle, toward the wall at the back. Look only:
-# no collision above the breast, so it never blocks a roof piece.
+# We need the fireplace to have a chimney high enough to clear a 1 storey house with a 45deg roof"). A brick stack from the breast up to its top,
+# with a capping course. A storey is 4 m of wall; a 45 degree roof (2 m rise a 2 m panel) over a house 8 m across, two panels a side, peaks 4 m
+# above that (8 m), so the FIREPLACE_CHIMNEY_TOP_M stack clears that ridge by 1 m. Dynamic (Dave 19 Dec 2026, "Sure" to one fireplace whose chimney
+# repeats sections until it is above the highest ceiling or roof over it): under a taller building the stack grows in whole
+# FIREPLACE_CHIMNEY_SECTION_M sections (fireplace_chimney_top), never lower than FIREPLACE_CHIMNEY_TOP_M. Added to the code-built look and to the
+# model (the model's own stack ends near 3 m); z is the stack's middle, toward the wall at the back. Look only: no collision above the breast,
+# so it never blocks a roof piece.
 const FIREPLACE_CHIMNEY_TOP_M := 9.0
 const FIREPLACE_CHIMNEY_FROM_M := 2.6
 const FIREPLACE_CHIMNEY_Z := 0.25
+const FIREPLACE_CHIMNEY_SECTION_M := 1.0     # the stack grows by whole sections
+const FIREPLACE_CHIMNEY_CLEAR_M := 1.0       # the top stands this far above the highest roof surface near it
+const FIREPLACE_ROOF_HALF_RISE_M := 1.0      # a roof row's cover box top is its panel's middle; its high edge is at most this above (a 45 panel)
+const FIREPLACE_ROOF_REACH_M := 1.0          # roofs and ceilings over the stack or this far round it count
 
 
-static func fireplace_chimney(root: Node3D, z: float = FIREPLACE_CHIMNEY_Z) -> void:
+# The chimney's top above the hearth for the highest roof or ceiling near it, `roof_up_m` above the hearth (from Cover.Index.highest_roof_over;
+# -INF when there is none): whole sections up to FIREPLACE_CHIMNEY_CLEAR_M over that roof's high edge, never below FIREPLACE_CHIMNEY_TOP_M.
+static func fireplace_chimney_top(roof_up_m: float) -> float:
+	if is_inf(roof_up_m) or is_nan(roof_up_m):
+		return FIREPLACE_CHIMNEY_TOP_M
+
+	var need: float = roof_up_m + FIREPLACE_ROOF_HALF_RISE_M + FIREPLACE_CHIMNEY_CLEAR_M - FIREPLACE_CHIMNEY_FROM_M
+	var top: float = FIREPLACE_CHIMNEY_FROM_M + ceilf(need / FIREPLACE_CHIMNEY_SECTION_M - 0.001) * FIREPLACE_CHIMNEY_SECTION_M
+	return maxf(FIREPLACE_CHIMNEY_TOP_M, top)
+
+
+# Draws the stack (a "Chimney" child) up to `top_m`; a stack already there is replaced (the world draws it again when a roof near it changes).
+static func fireplace_chimney(root: Node3D, z: float = FIREPLACE_CHIMNEY_Z, top_m: float = FIREPLACE_CHIMNEY_TOP_M) -> void:
 	_tier_materials()
+	var old: Node = root.get_node_or_null("Chimney")
+
+	if old != null:
+		root.remove_child(old)
+		old.queue_free()
+
 	var stack: Node3D = Node3D.new()
 	stack.name = "Chimney"
 	root.add_child(stack)
-	var rise: float = FIREPLACE_CHIMNEY_TOP_M - FIREPLACE_CHIMNEY_FROM_M
+	var rise: float = top_m - FIREPLACE_CHIMNEY_FROM_M
 	_box(stack, Vector3(0.8, rise, 0.4), Vector3(0.0, FIREPLACE_CHIMNEY_FROM_M + rise * 0.5, z), _brick)
-	_box(stack, Vector3(0.95, 0.15, 0.55), Vector3(0.0, FIREPLACE_CHIMNEY_TOP_M - 0.2, z), _brick)   # the capping course
-	_box(stack, Vector3(0.5, 0.02, 0.2), Vector3(0.0, FIREPLACE_CHIMNEY_TOP_M + 0.005, z), _tone_mat(Color(0.08, 0.07, 0.06)))   # the sooty flue mouth
+	_box(stack, Vector3(0.95, 0.15, 0.55), Vector3(0.0, top_m - 0.2, z), _brick)   # the capping course
+	_box(stack, Vector3(0.5, 0.02, 0.2), Vector3(0.0, top_m + 0.005, z), _tone_mat(Color(0.08, 0.07, 0.06)))   # the sooty flue mouth
 
 
 # A flower pot: a clay pot 0.22 m across with a soil top and a small plant in it: a few stems with leaves and five blossoms (yellow, white and pink). 0.55 m tall, no collision.

@@ -2002,6 +2002,8 @@ func admin_give_test_set() -> void:
 
 # Smoke filling a closed room (QA #172; the server's rules in src/shared/room_smoke.gd): a fire row's extra "room" is its room's smoke, 1..4.
 var _smoky_fires: Dictionary = {}   # world id -> room smoke 1..4, for the fires whose room holds smoke
+var _fireplaces: Dictionary = {}    # world id -> true, the fireplaces drawn: their chimneys are fitted again when a roof near them changes
+var _chimney_refit_queued: bool = false
 var _smoky_walls: Dictionary = {}   # world id -> the wall rows round that fire (RoomSmoke.wall_row), taken when its smoke step changes
 const RoomSmoke := preload("res://src/shared/room_smoke.gd")
 
@@ -4030,6 +4032,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 
 				if not roof_box.is_empty():
 					roof_key = cover_index.add_roof(roof_box)
+					_queue_chimney_refit()
 
 			var fixture_light: Light3D = null
 
@@ -4055,6 +4058,10 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 
 			_world[id] = {"node": node, "number": row[1], "count": 1, "pos": row[3], "state": state, "light": fixture_light, "roof": roof_key, "yaw": rad_to_deg(yaw), "on": row.size() > 5 and bool((row[5] as Dictionary).get("on", false)), "label": str((row[5] as Dictionary).get("label", "")) if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else ""}
 			_note_first_shown(int(row[1]), state)
+
+			if site_extra == null and StructureLook.look_of(state) == "fireplace":
+				_fireplaces[id] = true
+				_fit_chimney(id)   # up past the highest roof or ceiling over it (Dave 19 Dec 2026)
 
 			if row.size() > 5 and (row[5] as Dictionary).has("len"):
 				_world[id]["len"] = float(row[5]["len"])   # a pipe run (PLUMBING_DESIGN s9): its ends are PipeRules.ends(pos, yaw, pitch, len)
@@ -6016,11 +6023,13 @@ func _forget(id: int) -> void:
 
 	if int(entry.get("roof", -1)) >= 0 and cover_index != null:
 		cover_index.remove_roof(int(entry["roof"]))
+		_queue_chimney_refit()
 
 	entry["node"].queue_free()
 	_world.erase(id)
 	_smoky_fires.erase(id)
 	_smoky_walls.erase(id)
+	_fireplaces.erase(id)
 	ladders.erase(id)
 
 
@@ -7183,12 +7192,64 @@ func _fireplace_smoke(node: Node3D, state: int) -> void:
 		return
 
 	var plume: GPUParticles3D = BuildingLook.forge_smoke(BuildingLook.KILN_SMOKE_TIER)
+	plume.name = "ChimneySmoke"
 	plume.position = Vector3(0.0, PieceLook.FIREPLACE_CHIMNEY_TOP_M + 0.2, _fireplace_chimney_z(state))
 	node.add_child(plume)
 	var tall: GPUParticles3D = BuildingLook._tall_smoke_plume(BuildingLook.KILN_SMOKE_TIER)
 	tall.name = "ForgeTall"
 	tall.position = plume.position
 	node.add_child(tall)
+
+
+# A fireplace's chimney fitted to the roofs and ceilings over it (Dave 19 Dec 2026: the stack repeats sections until it is above the highest
+# one, PieceLook.fireplace_chimney_top): the stack drawn again at that height and a lit fireplace's smoke moved to its top.
+func _fit_chimney(id: int) -> void:
+	var entry: Dictionary = _world.get(id, {})
+	var node: Node3D = entry.get("node") as Node3D
+
+	if node == null or cover_index == null or not node.is_inside_tree():
+		return
+
+	var state: int = int(entry["state"])
+	var z: float = _fireplace_chimney_z(state)
+	var foot: Vector3 = node.global_transform * Vector3(0.0, 0.0, z)
+	var reach: float = PieceLook.FIREPLACE_ROOF_REACH_M
+	var above_y: float = foot.y + PieceLook.FIREPLACE_CHIMNEY_FROM_M   # roofs below the stack's foot (a lean-to beside it) do not count
+	var highest: float = -INF
+
+	for d: Vector2 in [Vector2.ZERO, Vector2(reach, 0.0), Vector2(-reach, 0.0), Vector2(0.0, reach), Vector2(0.0, -reach)]:
+		highest = maxf(highest, cover_index.highest_roof_over(foot.x + d.x, foot.z + d.y, above_y))
+
+	var top: float = PieceLook.fireplace_chimney_top(highest - foot.y)
+	var stack: Node = node.get_node_or_null("Chimney")
+
+	if stack != null and absf(float(stack.get_meta("top_m", PieceLook.FIREPLACE_CHIMNEY_TOP_M)) - top) < 0.01:
+		return
+
+	PieceLook.fireplace_chimney(node, z, top)
+	node.get_node("Chimney").set_meta("top_m", top)
+
+	for smoke_name: String in ["ChimneySmoke", "ForgeTall"]:
+		var smoke: Node3D = node.get_node_or_null(smoke_name) as Node3D
+
+		if smoke != null:
+			smoke.position.y = top + 0.2
+
+
+# Roofs come and go in batches (a world sync, a house taken down): the fireplaces are fitted again once, after the batch.
+func _queue_chimney_refit() -> void:
+	if _chimney_refit_queued or _fireplaces.is_empty():
+		return
+
+	_chimney_refit_queued = true
+	call_deferred("_refit_chimneys")
+
+
+func _refit_chimneys() -> void:
+	_chimney_refit_queued = false
+
+	for id: int in _fireplaces.keys():
+		_fit_chimney(id)
 
 
 # Where the fireplace's chimney stands across its depth: model_files.json "chimney_z" when it is drawn from its model, else the code look's.
