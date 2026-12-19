@@ -65,6 +65,7 @@ func _init() -> void:
 	_slope_checks(cfg)
 	_off_ground_checks(cfg)
 	_wall_corner_checks(cfg)
+	_level_checks(cfg)
 	print("foundation and wall placement: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -186,3 +187,60 @@ func _walls_on(_cfg: Dictionary, anchors: Array, base: Vector3, top: float, labe
 		var y: float = (items._items[id]["pos"] as Vector3).y
 		check(absf(y - top) < 0.01, "%s: the wall stands on the foundation top (y %.2f, top %.2f)" % [label, y, top])
 		break
+
+
+# R-BUILD-FOUNDATION-LEVEL (Dave 19 Dec 2026): a foundation stands at the middle of the highest and lowest ground under its footprint, and the ground
+# under it is levelled to that, blending back to the land within 8 m.
+func _level_checks(cfg: Dictionary) -> void:
+	var x0: float = 3000.0
+	var knee := func(px: float, _pz: float) -> float: return 10.0 + maxf(0.0, px - x0) * 0.3   # flat to x0, then rising: 10.0 to 10.6 under a foundation at x0
+	check(absf(Rules.foundation_ground_y(cfg, BASE_KIT, Vector3(x0, 10.0, 500.0), 0.0, knee) - 10.3) < 0.001, "the level is the middle of the ground's high and low under the footprint")
+	var plane := func(px: float, _pz: float) -> float: return 10.0 + 0.1 * (px - x0)
+	check(absf(Rules.foundation_ground_y(cfg, BASE_KIT, Vector3(x0, 10.0, 500.0), deg_to_rad(30.0), plane) - 10.0) < 0.001, "on an even slope the middle is the ground under its centre, at any turn")
+
+	items.ground_height = knee
+	var cuts: Array = [0, 0]   # digs, fills
+	items.dig_ground = func(_c, _r) -> bool:
+		cuts[0] += 1
+		return true
+	items.fill_ground = func(_c, _r, _m) -> bool:
+		cuts[1] += 1
+		return true
+	var before: Array = rows_of(BASE_KIND)
+	said.clear()
+	items.report_position(1, Vector3(x0, 10.0, 497.0))
+	items.place_piece(1, BASE_KIT, Vector3(x0, 10.0, 500.0), 0, 0)
+	var placed: Array = rows_of(BASE_KIND).filter(func(id): return not before.has(id))
+	check(placed.size() == 1, "the foundation goes down on the knee (%s)" % str(said))
+
+	if placed.size() != 1:
+		return
+
+	var id: int = int(placed[0])
+	check(absf(float(items._items[id]["pos"].y) - 10.3) < 0.001, "it stands at the middle height 10.3 m (%.3f)" % float(items._items[id]["pos"].y))
+	check(items._foundation_levels.has(id), "a levelling job starts for it")
+
+	if not items._foundation_levels.has(id):
+		return
+
+	var job: Dictionary = items._foundation_levels[id]
+
+	for n in 400:
+		if not items._foundation_levels.has(id):
+			break
+
+		items._foundation_levels_tick()
+
+	check(not items._foundation_levels.has(id), "the job ends (%d edits)" % int(job["worked"]))
+	check(cuts[0] > 0 and cuts[1] > 0, "high ground is cut and low ground filled (%d cuts, %d fills)" % cuts)
+	var worst: float = 0.0
+
+	for i in 5:
+		for j in 5:
+			worst = maxf(worst, absf(items._edited_height(x0 - 2.0 + float(i), 500.0 - 2.0 + float(j), job["edits"]) - 10.3))
+
+	check(worst <= 0.06, "the ground under the footprint is level with it (worst %.3f m)" % worst)
+	var far: float = items._edited_height(x0 + 11.0, 500.0, job["edits"])
+	check(absf(far - float(knee.call(x0 + 11.0, 500.0))) < 0.05, "9 m out the land is as it was (%.3f)" % far)
+	items.dig_ground = Callable()
+	items.fill_ground = Callable()
