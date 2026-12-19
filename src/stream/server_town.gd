@@ -422,7 +422,8 @@ func _work(now: float) -> void:
 			if _step_job(t, job):
 				break
 
-		_dirty = true
+		if steps > 0:
+			_dirty = true   # saved when work was done, never every frame
 
 
 # One step of a job; true when the job is done.
