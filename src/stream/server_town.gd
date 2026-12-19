@@ -606,13 +606,6 @@ func plan_centre(t: Dictionary) -> void:
 # Sea Lane, River Rd and Mountain Rd, in that order (Dave 19 Dec 2026), each from the centre's edge toward its place, as road orders of
 # section_m each (prio 100, 200, 300 + section: the nearest section first, the roads in order). A place within same_way_deg of an earlier
 # road's heading shares that road. t["roads"]: [{name, to, points}] for the street signs later.
-func plan_roads(t: Dictionary) -> void:
-	t["roads_todo"] = ["sea", "fresh", "mountain"]
-
-	while plan_next_road(t):
-		pass
-
-
 # The next main road on Pax's list (one a tick: a road's route is up to thousands of height reads); with the list done, the logging orders.
 # False when nothing is left to plan.
 func plan_next_road(t: Dictionary) -> bool:
@@ -1229,7 +1222,7 @@ func _sell(now: float) -> void:
 			var deal: Array = trade.town_sell(buyer, items.town_item_id(int(took[0])), int(took[1]), items.town_item_value(int(took[0]))) if buyer != "" else [0, 0]
 
 			if int(deal[0]) < int(took[1]):
-				piles[kind] = items.crew_pile_logs(pile, at, int(took[0]), int(took[1]) - int(deal[0]), Vector2.from_angle(float(y["dir"])).orthogonal().angle(), str(t["id"]))
+				piles[kind] = items.crew_pile_logs(pile, at, int(took[0]), int(took[1]) - int(deal[0]), -Vector2.from_angle(float(y["dir"])).orthogonal().angle(), str(t["id"]))
 
 			if int(deal[0]) > 0:
 				left -= int(deal[0])
