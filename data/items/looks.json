@@ -1922,6 +1922,11 @@
    "color": "#e0a020",
    "size": 0.8
   },
+  "beeswax": {
+   "shape": "chunk",
+   "color": "#e8c050",
+   "size": 0.8
+  },
   "wild_beehive": {
    "shape": "mound",
    "color": "#c8963a",

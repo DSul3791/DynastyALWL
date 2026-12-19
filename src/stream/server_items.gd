@@ -27320,7 +27320,8 @@ func new_swarm_hive(near: Vector3, min_m: float, max_m: float) -> Vector3:
 # hour but if they are placed near a garden depending on the amount of things planted in the garden they will gain an amount and a speed bonus
 # upto 100% more of each"). Each batch gives honey_per_batch Honey and comes every honey_every_h game hours; the crops growing within garden_m
 # raise both by up to double at garden_full crops. Like the Sap tap, the hours since struct.rolled_s are worked out when someone opens it, at
-# most BEEHIVE_CATCH_UP_H of them, no bees in winter, up to honey_max in its store.
+# most BEEHIVE_CATCH_UP_H of them, up to honey_max in its store. season_x sets the pace by the season (none in winter). Each Honey brings
+# wax_per_honey Beeswax (QA #147, Dave yes 19 Dec 2026).
 const BEEHIVE_CATCH_UP_H := 240
 
 
@@ -27343,11 +27344,13 @@ func _beehive_catch_up(id: int, it: Dictionary, box) -> void:
 	_dirty = true
 	var honey: int = table.number_of("honey")
 
-	if honey <= 0 or _season_of(it["pos"]) == "winter":
+	var season_x: float = float((row.get("season_x", {}) as Dictionary).get(_season_of(it["pos"]), 1.0))
+
+	if honey <= 0 or season_x <= 0.0 or _season_of(it["pos"]) == "winter":
 		return   # the bees keep to the hive in winter
 
 	var bonus: float = garden_bonus(it["pos"], row)
-	var batches: float = float(mini(whole_h, BEEHIVE_CATCH_UP_H)) / float(row.get("honey_every_h", 4.0)) * (1.0 + bonus)   # the pace: up to double
+	var batches: float = float(mini(whole_h, BEEHIVE_CATCH_UP_H)) / float(row.get("honey_every_h", 4.0)) * (1.0 + bonus) * season_x   # the pace: up to double
 	var due: float = float(st.get("honey", 0.0)) + batches * float(row.get("honey_per_batch", 1)) * (1.0 + bonus)   # the amount: up to double
 	var room: int = maxi(int(row.get("honey_max", 40)) - box.count_of(honey), 0)
 	var add: int = mini(floori(due), room)
@@ -27355,6 +27358,16 @@ func _beehive_catch_up(id: int, it: Dictionary, box) -> void:
 
 	if add > 0:
 		box.add(honey, add)
+		var wax: int = table.number_of("beeswax")
+
+		if wax > 0:
+			var wax_due: float = float(st.get("wax", 0.0)) + float(add) * float(row.get("wax_per_honey", 0.0))
+			var wax_add: int = floori(wax_due)
+			st["wax"] = wax_due - float(wax_add)
+
+			if wax_add > 0:
+				box.add(wax, wax_add)   # a full store keeps what does not fit
+
 		_push_box(id, box)
 
 
