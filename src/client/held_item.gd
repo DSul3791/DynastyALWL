@@ -695,7 +695,7 @@ func _start_plan_place() -> void:
 		_inv._on_notice("%s holds only pieces a knife builds now. Pick them from the knife's list" % plan["name"])
 		return
 
-	_plan_queue[0]["lift"] = lift_steps
+	_plan_queue[0]["lift"] = clampi(int(_plan_queue[0].get("lift", 0)) + lift_steps, 0, PlacementRules.LIFT_MAX_STEPS)   # the plan's own lift (a raised building), plus the wheel
 	_inv._on_notice("Placing %s: %d pieces%s" % [plan["name"], _plan_queue.size(), " (%d left out: a knife builds them now)" % left_out if left_out > 0 else ""])
 
 

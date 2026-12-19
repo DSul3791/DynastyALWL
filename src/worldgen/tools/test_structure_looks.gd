@@ -103,6 +103,7 @@ const GOLDEN := {
 	"wooden_cupboard": "wooden_cupboard",
 	"wooden_barrel": "wooden_barrel",
 	"log_stairs": "log_stairs",
+	"log_steps": "log_steps",
 	"stone_stairs": "stone_stairs",
 	"brick_stairs": "brick_stairs",
 	"wooden_railing": "wooden_railing",

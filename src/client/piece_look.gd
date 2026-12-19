@@ -2805,6 +2805,23 @@ static func tier_stairs(kind: String = "stone") -> Node3D:
 	return root
 
 
+# Rustic - Steps (Dave 19 Dec 2026, town hall): 2 m wide (X), three 0.2 m steps from z = +0.6 at the foot to z = -0.6 at the top, 0.6 m up, so a
+# foundation lifted 0.3 m (top 0.6 m) is reached from the ground. Each step a split-log tread on a solid log riser down to the ground, each step solid.
+static func log_steps() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+
+	for i in 3:
+		var top: float = 0.2 * float(i + 1)
+		var z: float = 0.4 - 0.4 * float(i)
+		_box(root, Vector3(1.96, top - 0.1, 0.38), Vector3(0.0, (top - 0.1) * 0.5, z), _cedar)     # the riser block under the tread
+		_box(root, Vector3(2.0, 0.1, 0.42), Vector3(0.0, top - 0.05, z + 0.01), _cedar)             # the tread, its nose proud of the riser
+		_box(root, Vector3(1.94, 0.02, 0.36), Vector3(0.0, top - 0.005, z + 0.01), _planks)         # the split face
+		_solid(root, Vector3(2.0, top, 0.4), Vector3(0.0, top * 0.5, z))
+
+	return root
+
+
 # A railing 2 m long (X), 1 m high, 0.1 m thick, for a ceiling or stair edge; end posts so sections share a post end to end. Solid to the top rail.
 # "wood": squared posts, a top and a middle rail, pegged balusters. "iron": thin square bars between a top and a bottom rail, a round knob on each post.
 static func railing(kind: String = "wood") -> Node3D:

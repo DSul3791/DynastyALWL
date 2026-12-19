@@ -6,7 +6,8 @@ extends RefCounted
 # this computer. The pure parts (capture, placements, cost) take plain rows so a test can run them without a screen.
 #
 #   plan = {"name": String, "pieces": [{"bp": blueprint number, "dx": float, "dy": float, "dz": float, "yaw": float degrees}, ...]}
-#   piece 0 is the anchor (dx = dy = dz = 0): the ghost shows it, and the rest follow it.
+#   piece 0 is the anchor (dx = dy = dz = 0): the ghost shows it, and the rest follow it. The anchor may carry "lift": the mouse wheel steps
+#   (PlacementRules.LIFT_STEP_M) its foundation stands above the ground, so a raised building places raised; capture does not record it (it does not know the ground).
 
 const PlacementRules := preload("res://src/shared/placement_rules.gd")
 
@@ -224,6 +225,11 @@ static func placements(plan: Dictionary, at: Vector3, yaw_deg: float) -> Array:
 
 	for piece in plan["pieces"]:
 		var offset: Vector3 = Vector3(float(piece["dx"]), float(piece["dy"]), float(piece["dz"])).rotated(Vector3.UP, turn)
-		out.append({"bp": int(piece["bp"]), "pos": at + offset, "yaw": int(round(fposmod(float(piece["yaw"]) + yaw_deg, 360.0))) % 360})
+		var placed: Dictionary = {"bp": int(piece["bp"]), "pos": at + offset, "yaw": int(round(fposmod(float(piece["yaw"]) + yaw_deg, 360.0))) % 360}
+
+		if piece.has("lift"):
+			placed["lift"] = int(piece["lift"])   # the anchor foundation's own lift steps (a raised building: Dave 19 Dec 2026, town hall); the wheel adds to it
+
+		out.append(placed)
 
 	return out
