@@ -11,7 +11,7 @@ const BlockStore := preload("res://src/stream/server_block_store.gd")
 const Layout := preload("res://src/worldgen/runtime/terrain_layout.gd")
 const THREADS := 5
 const PER_THREAD := 6000
-const WAIT_OVER_US := 100000   # a read waits for at most one write-out, plus this (without the lock a read beside a write-out waited about a second, then failed)
+const WAIT_OVER_US := 100000   # a call waits for the other threads' holds at most, plus this (without the lock a read beside a write-out waited about a second, then failed)
 
 var failures: int = 0
 var store
@@ -19,7 +19,8 @@ var stream: VoxelStreamSQLite
 var counts: Array = [0, 0, 0]
 var wrong: int = 0
 var worst_us: int = 0
-var worst_save_us: int = 0   # the longest save: the one that wrote the stream's cached blocks out (its length is the disk's)
+var worst_wait_us: int = 0   # the longest time a read or save waited for the lock
+var worst_hold_us: int = 0   # the longest time one call held the lock (a save that wrote the stream's cached blocks out, or a slow read: the disk's time)
 var next_key: int = 0
 var saved: Dictionary = {}   # every key saved
 var m: Mutex = Mutex.new()
@@ -35,6 +36,18 @@ func key_of(k: int) -> Vector3i:
 	return Vector3i(k % 300, 0, k / 300)
 
 
+# Runs `call` (a _cache_load or _cache_save) with the store's lock taken first, so the wait for the lock and the time it is held are apart.
+# The lock is recursive: the call takes it again inside at once. Returns [waited us, held us, the call's result].
+func locked(call: Callable) -> Array:
+	var t0: int = Time.get_ticks_usec()
+	store._cache_db_mutex.lock()
+	var t1: int = Time.get_ticks_usec()
+	var result: int = call.call()
+	var t2: int = Time.get_ticks_usec()
+	store._cache_db_mutex.unlock()
+	return [t1 - t0, t2 - t1, result]
+
+
 func worker() -> void:
 	var buf: VoxelBuffer = Layout.make_buffer(16)
 	var rng := RandomNumberGenerator.new()
@@ -47,11 +60,13 @@ func worker() -> void:
 		m.unlock()
 		var key: Vector3i = key_of(k) if rng.randf() < 0.7 else key_of(rng.randi_range(0, maxi(k - THREADS * 4, 0)))
 		var t0: int = Time.get_ticks_usec()
-		var r: int = store._cache_load(stream, buf, key, 0)
-		var dt: int = Time.get_ticks_usec() - t0
+		var times: Array = locked(func() -> int: return store._cache_load(stream, buf, key, 0))
+		var r: int = times[2]
 		m.lock()
 		counts[r] += 1
-		worst_us = maxi(worst_us, dt)
+		worst_us = maxi(worst_us, times[0] + times[1])
+		worst_wait_us = maxi(worst_wait_us, times[0])
+		worst_hold_us = maxi(worst_hold_us, times[1])
 
 		if r == VoxelStream.RESULT_BLOCK_FOUND and buf.get_voxel(1, 1, 1, Layout.CHANNEL_ROCK) != key.x % 200 + 1:
 			wrong += 1
@@ -60,12 +75,15 @@ func worker() -> void:
 
 		if r != VoxelStream.RESULT_BLOCK_FOUND:
 			buf.fill(key.x % 200 + 1, Layout.CHANNEL_ROCK)
-			var s0: int = Time.get_ticks_usec()
-			store._cache_save(stream, BlockStore.copy_of(buf), key, 0)
-			var ds: int = Time.get_ticks_usec() - s0
+			var copy: VoxelBuffer = BlockStore.copy_of(buf)
+			var saving: Array = locked(func() -> int:
+				store._cache_save(stream, copy, key, 0)
+				return 0
+			)
 			m.lock()
 			saved[key] = true
-			worst_save_us = maxi(worst_save_us, ds)
+			worst_wait_us = maxi(worst_wait_us, saving[0])
+			worst_hold_us = maxi(worst_hold_us, saving[1])
 			m.unlock()
 
 
@@ -88,13 +106,13 @@ func _init() -> void:
 		t.wait_to_finish()
 
 	var took: int = Time.get_ticks_msec() - t_start
-	print("  %d reads in %d ms: %d failed, %d missing, %d found; longest read %d us, longest save (a write-out) %d us" % [THREADS * PER_THREAD, took, counts[0], counts[1], counts[2], worst_us, worst_save_us])
+	print("  %d reads in %d ms: %d failed, %d missing, %d found; longest read %d us; longest wait for the lock %d us, longest hold %d us" % [THREADS * PER_THREAD, took, counts[0], counts[1], counts[2], worst_us, worst_wait_us, worst_hold_us])
 	check(counts[0] == 0, "no read of the generated-ground cache fails while other threads save (%d failed)" % counts[0])
 	check(wrong == 0 and counts[2] > 0, "every block read back is the one saved (%d wrong of %d)" % [wrong, counts[2]])
-	# A read waits for one write-out at most. The write-out's own length is the disk's (Lane A, 19 Dec 2026: up to 849 ms in 1 round of 4 against
-	# a fixed 300 ms limit), so the read is measured against the longest save, not a fixed time (never under the old 300 ms).
-	# Workers wait for a write-out; the server frame never waits (checked below).
-	check(worst_us < maxi(300000, worst_save_us + WAIT_OVER_US), "no read waits longer than one write-out (read %d us, write-out %d us)" % [worst_us, worst_save_us])
+	# A call waits only while the other threads hold the lock. A hold is the disk's time (Lane A, 19 Dec 2026: a read waited 849 ms beside a
+	# write-out; in another round a read took 185 ms while no save took over 7 ms), so the wait is measured against the longest hold, not a
+	# fixed time (never under the old 300 ms). Workers wait; the server frame never waits (checked below).
+	check(worst_wait_us < maxi(300000, THREADS * worst_hold_us + WAIT_OVER_US), "no call waits longer than the other threads' holds (wait %d us, longest hold %d us)" % [worst_wait_us, worst_hold_us])
 
 	# After a flush taken under the same lock, every block saved is in the file.
 	store._cache_db_mutex.lock()
