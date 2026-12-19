@@ -1447,7 +1447,7 @@ func _sell_kinds(t: Dictionary, manager: String, kinds: Array, goods: bool, left
 			if buyer == "" or trade.purse_of(str(npc_id)) > trade.purse_of(buyer):
 				buyer = str(npc_id)
 
-		var deal: Array = trade.town_sell(buyer, items.town_item_id(int(took[0])), int(took[1]), items.town_item_value(int(took[0]))) if buyer != "" else [0, 0]
+		var deal: Array = trade.town_sell(buyer, items.town_item_id(int(took[0])), int(took[1])) if buyer != "" else [0, 0]
 
 		if int(deal[0]) < int(took[1]) and goods:
 			piles[kind] = items.crew_pile_goods(pile, at, int(took[0]), int(took[1]) - int(deal[0]), str(t["id"]))

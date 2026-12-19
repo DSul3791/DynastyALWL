@@ -425,20 +425,29 @@ func buy_room(npc_id: String, item_id: String) -> int:
 
 
 # A town manager sells town goods to a trader (server_town.gd, Dave 19 Dec 2026: "the town manager can sell stuff to the vendors to help keep
-# them stocked and to put money in the town coffers"): at the price a trader pays anyone (value x coins.json sell_share, at least 1 copper each),
-# no more than his purse and his buy room. A good on his shelf goes on it, up to its shelf size. Returns [count sold, copper paid].
-func town_sell(npc_id: String, item_id: String, count: int, value_each: int) -> Array:
-	if not has_shop(npc_id) or count <= 0:
+# them stocked and to put money in the town coffers"): by the item's sale lot, as a player sells (TOWN_ECONOMY.md F2/E1, Dave 19 Dec 2026:
+# stone by the lot of 60, so 60 stones pay 1 copper, not 60), at the price a trader pays anyone for a lot (value x coins.json sell_share, at
+# least 1 copper a lot), whole lots only, no more than his purse and his buy room. No demand drop (the vendor buy limit for town goods comes
+# later, E7). A good on his shelf goes on it, up to its shelf size. Returns [count sold, copper paid].
+func town_sell(npc_id: String, item_id: String, count: int) -> Array:
+	if not has_shop(npc_id) or count <= 0 or items == null:
 		return [0, 0]
 
 	var st: Dictionary = _refresh(npc_id)
-	var each: int = maxi(int(round(float(value_each) * float(items._coins_cfg.get("sell_share", 0.5)) if items != null else float(value_each) * 0.5)), 1)
-	var sold: int = mini(mini(count, int(floor(float(st["purse"]) / float(each)))), buy_room(npc_id, item_id))
+	var terms: Array = TradePrices.sell_terms(items.table.entry(item_id), _buy_rule(npc_id, item_id))
+	var lot: int = int(terms[0])
+	var each_lot: int = TradePrices.lot_to_get(int(terms[1]), float(items._coins_cfg.get("sell_share", 0.5)))
 
-	if sold <= 0:
+	if each_lot <= 0:
 		return [0, 0]
 
-	st["purse"] = float(st["purse"]) - float(sold * each)
+	var lots: int = mini(mini(floori(float(count) / float(lot)), floori(float(st["purse"]) / float(each_lot))), floori(float(buy_room(npc_id, item_id)) / float(lot)))
+	var sold: int = lots * lot
+
+	if lots <= 0:
+		return [0, 0]
+
+	st["purse"] = float(st["purse"]) - float(lots * each_lot)
 
 	if (st["stock"] as Dictionary).has(item_id):
 		st["stock"][item_id] = minf(float(st["stock"][item_id]) + float(sold), float(_rule(npc_id, item_id)[0]))
@@ -449,7 +458,7 @@ func town_sell(npc_id: String, item_id: String, count: int, value_each: int) -> 
 		st["bought"] = bought
 
 	save()
-	return [sold, sold * each]
+	return [sold, lots * each_lot]
 
 
 func traders() -> Array:

@@ -161,6 +161,9 @@ func _init() -> void:
 	gclock[0] += 86400.0 * 2.0
 	check(trade.purse_of("hob") == 450, "coin over the floor stays: no cap, no refill (%d)" % trade.purse_of("hob"))
 	trade._state["hob"]["purse"] = 300.0
+	var town_deal: Array = trade.town_sell("hob", "stone", 130)
+	check(town_deal == [120, 2] and trade.purse_of("hob") == 298, "the town sells stone by the lot of 60, as a player does: 120 of 130 for 2 copper (%s)" % str(town_deal))
+	trade._state["hob"]["purse"] = 300.0
 
 	# Repairs: a smith mends worn tools for coin; iron tools need a forge when mended by hand.
 	var inv_r = items.inventory_of(1)

@@ -113,9 +113,9 @@ class FakeTrade:
 	func purse_of(_npc_id: String) -> int:
 		return 300
 
-	func town_sell(_npc_id: String, _item_id: String, count: int, value_each: int) -> Array:
+	func town_sell(_npc_id: String, _item_id: String, count: int) -> Array:
 		bought += count
-		return [count, int(count * value_each * 0.5)]
+		return [count, count * 2]   # 4 copper value at half
 
 
 func check(ok: bool, what: String) -> void:
@@ -188,9 +188,9 @@ func _init() -> void:
 	var funds: int = int(town.towns[0]["funds_copper"])
 	clock += DAY   # next work day, 9 AM
 	town.tick(1.0)
-	check(int(town.towns[0]["funds_copper"]) == funds - 130, "a day's wages paid (%d -> %d)" % [funds, int(town.towns[0]["funds_copper"])])
+	check(int(town.towns[0]["funds_copper"]) == funds - 110, "a day's wages paid (%d -> %d)" % [funds, int(town.towns[0]["funds_copper"])])
 	town.tick(1.0)
-	check(int(town.towns[0]["funds_copper"]) == funds - 130, "paid once a day")
+	check(int(town.towns[0]["funds_copper"]) == funds - 110, "paid once a day")
 	check(town.paid_today("town_1_npc3"), "a worker is paid today")
 
 	town.towns[0]["funds_copper"] = 50
