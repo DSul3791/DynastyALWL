@@ -55,10 +55,10 @@ class FakeItems:
 		piles[pile_id] = int(piles.get(pile_id, 0)) - n
 		return [7, n]
 
-	func item_id(_number: int) -> String:
+	func town_item_id(_number: int) -> String:
 		return "log"
 
-	func item_value(_number: int) -> int:
+	func town_item_value(_number: int) -> int:
 		return 4
 
 
@@ -74,7 +74,7 @@ class FakeTrade:
 
 	func town_sell(_npc_id: String, _item_id: String, count: int, value_each: int) -> Array:
 		bought += count
-		return [count, count * value_each / 2]
+		return [count, int(count * value_each * 0.5)]
 
 
 func check(ok: bool, what: String) -> void:

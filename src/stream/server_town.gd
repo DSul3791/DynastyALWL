@@ -580,7 +580,7 @@ func _sell(now: float) -> void:
 				if buyer == "" or trade.purse_of(str(npc_id)) > trade.purse_of(buyer):
 					buyer = str(npc_id)
 
-			var deal: Array = trade.town_sell(buyer, items.item_id(int(took[0])), int(took[1]), items.item_value(int(took[0]))) if buyer != "" else [0, 0]
+			var deal: Array = trade.town_sell(buyer, items.town_item_id(int(took[0])), int(took[1]), items.town_item_value(int(took[0]))) if buyer != "" else [0, 0]
 
 			if int(deal[0]) < int(took[1]):
 				piles[kind] = items.crew_pile_logs(pile, at, int(took[0]), int(took[1]) - int(deal[0]), Vector2.from_angle(float(y["dir"])).orthogonal().angle(), str(t["id"]))
@@ -588,7 +588,7 @@ func _sell(now: float) -> void:
 			if int(deal[0]) > 0:
 				left -= int(deal[0])
 				t["funds_copper"] = int(t["funds_copper"]) + int(deal[1])
-				_log(t, "%s sold %d %s to %s for %d copper; funds %d copper" % [staff[manager]["name"], int(deal[0]), items.item_id(int(took[0])), buyer, int(deal[1]), int(t["funds_copper"])])
+				_log(t, "%s sold %d %s to %s for %d copper; funds %d copper" % [staff[manager]["name"], int(deal[0]), items.town_item_id(int(took[0])), buyer, int(deal[1]), int(t["funds_copper"])])
 
 		y["piles"] = piles
 

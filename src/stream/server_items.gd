@@ -7487,11 +7487,11 @@ func crew_pile_take(pile_id: int, town_id: String, most: int) -> Array:
 	return [int(it["number"]), n]
 
 
-func item_value(number: int) -> int:
+func town_item_value(number: int) -> int:
 	return table.value_of(number)
 
 
-func item_id(number: int) -> String:
+func town_item_id(number: int) -> String:
 	return table.id_of(number)
 
 
