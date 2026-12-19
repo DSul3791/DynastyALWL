@@ -2794,7 +2794,7 @@ func _trees_near(point: Vector3, radius: float) -> Array:
 	return found
 
 
-# Standing placer trees within `reach` of the straight line from a to b, as [chunk, id, how far along 0..1], from the flora chunks round `near` (a surveyed
+# Standing placer trees within `reach` of the straight line from a to b, as [chunk, id, how far along 0..1, metres off the line], from the flora chunks round `near` (a surveyed
 # road's station) not yet in `done` (each is marked): server_items _road_fell asks as the road goes, so each chunk is looked through once, when the road reaches it.
 # Only chunks whose full list the server already holds (has_items): one not made yet is left unmarked and asked again at the next station.
 func _trees_along(a: Vector3, b: Vector3, reach: float, near: Vector3, done: Dictionary) -> Array:
@@ -2832,8 +2832,10 @@ func _trees_along(a: Vector3, b: Vector3, reach: float, near: Vector3, done: Dic
 			var at: Vector2 = Vector2(trees["positions"][n].x, trees["positions"][n].z)
 			var t: float = clampf((at - a2).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
 
-			if (at - (a2 + ab * t)).length() <= reach:
-				found.append([chunk, trees["ids"][n], t])
+			var off: float = (at - (a2 + ab * t)).length()
+
+			if off <= reach:
+				found.append([chunk, trees["ids"][n], t, off])   # off: metres from the line (a town logger sorts by it without a tree_info each)
 
 	return found
 

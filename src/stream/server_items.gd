@@ -7389,6 +7389,71 @@ func crew_clear_trees(seg: Dictionary, t: float) -> void:
 	_road_near.append((seg["a"] as Vector3).lerp(seg["b"], clampf(t, 0.0, 1.0)))
 
 
+# A town logger's next tree (server_town.gd, design plan "Logging on Mountain Rd"): of the standing placer trees within `reach` of the line
+# seg["a"] to seg["b"] that `may_cut` allows (tree_info -> bool), the one nearest the line (ties: nearer to a, the town's end), felled away
+# from the line in its logs, as a road fells a tree. Planted trees are not placer trees, so a player's tree is never cut. A flora chunk not
+# made yet is listed on a later call. Returns {"pos", "height"} of the tree, {"listed": true} when this call listed new trees or looked at CREW_LOG_LOOKS trees and felled none,
+# or {} when no tree is left in the chunks listed so far.
+const CREW_LOG_LOOKS := 20   # trees a logger step looks at, at most: each costs a tree_info and the town's strip check
+
+func crew_log_fell(seg: Dictionary, reach: float, may_cut: Callable) -> Dictionary:
+	if not trees_along.is_valid() or not tree_info.is_valid() or not cut_tree.is_valid():
+		return {}
+
+	if not seg.has("trees"):
+		seg["trees"] = []
+		seg["chunks"] = {}
+
+	var a: Vector2 = Vector2(seg["a"].x, seg["a"].z)
+	var b: Vector2 = Vector2(seg["b"].x, seg["b"].z)
+	var more: Array = trees_along.call(seg["a"], seg["b"], reach, (seg["a"] as Vector3).lerp(seg["b"], 0.5), seg["chunks"])
+
+	for found in more:
+		if (found as Array).size() > 3:
+			seg["trees"].append([found[0], int(found[1]), float(found[3]), float(found[2])])   # the server lists each tree's distance from the line
+			continue
+
+		var listed: Dictionary = tree_info.call(found[0], int(found[1]))
+
+		if not listed.is_empty():
+			seg["trees"].append([found[0], int(found[1]), SurveyLine.offset(a, b, Vector2(listed["position"].x, listed["position"].z)).x, float(found[2])])
+
+	if not more.is_empty():
+		seg["trees"].sort_custom(func(x, y): return float(x[2]) < float(y[2]) or (float(x[2]) == float(y[2]) and float(x[3]) < float(y[3])))
+		return {"listed": true}   # listing a flora chunk is a step's work by itself (Lane A 19 Dec 2026: list and fell in one step took up to 85 ms)
+
+	var looked: int = 0
+
+	while not seg["trees"].is_empty():
+		looked += 1
+
+		if looked > CREW_LOG_LOOKS:
+			return {"listed": true}   # many trees it may not cut (a beech wood): the rest are looked at next step
+
+		var tree: Array = seg["trees"].pop_front()
+		var info: Dictionary = tree_info.call(tree[0], int(tree[1]))
+
+		if info.is_empty() or NpcCamp.is_camp_tree(info.get("position", Vector3.INF)) or not bool(may_cut.call(info)):
+			continue   # the camp tree never comes down; a food, fruit, nut or magical tree stays
+
+		if not bool(cut_tree.call(tree[0], int(tree[1]))):
+			continue
+
+		var at: Vector2 = Vector2(info["position"].x, info["position"].z)
+		var side: Vector2 = Vector2(a.y - b.y, b.x - a.x).normalized()
+
+		if side.dot(at - a) < 0.0:
+			side = -side   # it falls away from the road
+
+		var first_new: int = _next_id
+		_road_drop(info, side, side.dot(at - a))
+		_road_fresh.append_array(range(first_new, _next_id))
+		_road_near.append(info["position"])
+		return {"pos": info["position"], "height": float(info["height"])}
+
+	return {}
+
+
 # A town crew picks up world logs (a road's or a yard's felled trees: no player's, no "by") within r of `at`: at most `most`, taken from the
 # table. Returns [[item number, count, girth or NAN], ...]. Logs a player put down, piled or owns stay where they are.
 func crew_take_logs(at: Vector3, r: float, most: int) -> Array:

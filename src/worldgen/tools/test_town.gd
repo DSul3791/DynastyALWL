@@ -8,6 +8,8 @@ extends SceneTree
 
 const TownScript := preload("res://src/stream/server_town.gd")
 const NpcsScript := preload("res://src/stream/server_npcs.gd")
+const LogPile := preload("res://src/shared/log_pile.gd")
+const SurveyLine := preload("res://src/shared/survey_line.gd")
 const DIR := "user://test_town"
 const DAY := 86400.0
 
@@ -36,6 +38,7 @@ class FakeItems:
 		return false
 
 	var water_kind_at: Callable   # (x, z) -> {"kind", "depth"}, as server_fish_water.gd (the map scan)
+	var ground_material: Callable   # (x, z) -> "sand", "loam", ... (the loggers stop at sand)
 	var logs_left: int = 10   # ten logs of one kind lie by the road's first stop
 	var piles: Dictionary = {}
 
@@ -44,8 +47,11 @@ class FakeItems:
 		logs_left -= n
 		return [[7, n, NAN]] if n > 0 else []
 
-	func crew_pile_logs(pile_id: int, _at: Vector3, _number: int, count: int, _rot_y: float, _town_id: String) -> int:
-		var id: int = pile_id if pile_id > 0 else 900
+	var laid: Array = []   # [at, rot_y, the pile's count after] for each call
+
+	func crew_pile_logs(pile_id: int, at: Vector3, _number: int, count: int, rot_y: float, _town_id: String) -> int:
+		var id: int = pile_id if pile_id > 0 else 900 + laid.size()
+		laid.append([at, rot_y, int(piles.get(id, 0)) + count])
 		piles[id] = int(piles.get(id, 0)) + count
 		return id
 
@@ -56,6 +62,18 @@ class FakeItems:
 		var n: int = mini(int(piles.get(pile_id, 0)), most)
 		piles[pile_id] = int(piles.get(pile_id, 0)) - n
 		return [7, n]
+
+	var trees_left: int = 0
+	var tree_spots: Array = []   # where the next trees stand (else one spot)   # the logger's trees: each felled one leaves the logs crew_take_logs hands out
+
+	func crew_log_fell(seg: Dictionary, _reach: float, _may_cut: Callable) -> Dictionary:
+		seg["chunks"] = {"all": true}   # the flora round the piece is made
+
+		if trees_left <= 0:
+			return {}
+
+		trees_left -= 1
+		return {"pos": tree_spots.pop_front() if not tree_spots.is_empty() else Vector3(20100.0, 30.0, 5020.0), "height": 15.0}
 
 	func town_item_id(_number: int) -> String:
 		return "log"
@@ -177,6 +195,7 @@ func _init() -> void:
 	var t2: Dictionary = again[0].towns[0]
 	check(str(t2["centre"]["layout"]) == "square" and (t2["jobs"] as Array).size() == 7, "flat ground: a square centre; four path orders, then the road, the yard and the haul")
 	check(t2.has("yard") and (t2["jobs"] as Array).map(func(j): return str(j["kind"])) == ["path", "path", "path", "path", "road", "yard", "haul"], "Pax set the centre paths, then the yard's three jobs")
+	check((t2["jobs"] as Array).back()["after"] == ["%s_road1" % t2["id"], "%s_yard1" % t2["id"]], "the haul waits for the yard's road and the yard only")
 	var yard_d: float = Vector2(float(t2["yard"]["x"]) - 1000.0, float(t2["yard"]["z"]) - 1000.0).length()
 	check(yard_d > 100.0 and yard_d < 200.0, "the yard is near the circle's edge (%d m)" % int(yard_d))
 	var fake: FakeItems = FakeItems.new()
@@ -252,8 +271,9 @@ func _init() -> void:
 	var hall_said: String = again[0].set_hall(t3, Vector3(6010.0, 0.0, 1000.0))
 	check(early.contains("Tom") and hall_said.contains("Pax plans the work") and not t3.has("jobs"), "a hall before Pax waits for him: %s" % hall_said)
 	clock += 3600.0
-	again[0].tick(1.0)
-	check(t3.has("centre") and t3.has("yard") and (t3["jobs"] as Array).size() == 7, "Pax plans as soon as Tom hires him")
+	again[0].tick(1.0)   # Tom hires Pax; Pax scans
+	again[0].tick(1.0)   # the tick after: the centre, then the survey for the hall already set
+	check(t3.has("centre") and t3.has("yard") and (t3["jobs"] as Array).size() == 7, "Pax plans the tick after Tom hires him")
 
 	# Pax's map scan (plan stage 2): the sea 400 m west, a river 2 m deep 300 m south, the ground rising east to the mountains.
 	var scan_town = TownScript.new()
@@ -280,6 +300,9 @@ func _init() -> void:
 	check(places.has("fresh") and absf(float(places["fresh"][2]) - 310.0) <= 15.0, "the river 300 m south, not the brook (%s)" % str(places.get("fresh")))
 	check(places.has("mountain") and absf(float(places["mountain"][2]) - 300.0) <= 20.0, "the mountain foot 300 m east (%s)" % str(places.get("mountain")))
 	scan_town.plan_centre(scan_town.towns[0])
+
+	while scan_town.plan_next_road(scan_town.towns[0]):
+		pass
 	var hall_site: Array = scan_town.towns[0]["centre"]["hall_site"]
 	check(float(hall_site[0]) > 20000.0 + 20.0, "the hall site is on the mountain side (%s)" % str(hall_site))
 	var centre: Dictionary = scan_town.towns[0]["centre"]
@@ -307,7 +330,68 @@ func _init() -> void:
 	check(not road_jobs.is_empty() and int(road_jobs[0]["prio"]) == 100 and (road_jobs[0]["after"] as Array).size() == 12, "road orders wait for the twelve roundabout paths; Sea Lane's first section first")
 	check(str(road_jobs.back()["name"]).begins_with("Mountain Rd") and int(road_jobs.back()["prio"]) >= 300, "Mountain Rd's sections come last")
 
-	# The scan in parts (one heading a tick here): the same places as the whole scan, and the centre only once it is done.
+	# Logging on Mountain Rd (plan stage 4): one log order per road piece, the town's end first, each after its own road piece; the haul waits
+	# for the yard only. A logger fells a tree and piles its logs by the road; a piece with no tree left is done.
+	var log_jobs: Array = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) == "log")
+	var mountain_pieces: int = (st["roads"][2]["points"] as Array).size() - 1
+	check(log_jobs.size() == mountain_pieces and int(log_jobs[0]["prio"]) == 500 and log_jobs[0]["after"] == ["%s_mountain_1" % st["id"]] and str(log_jobs[0]["name"]).begins_with("Mountain Rd"), "one log order per Mountain Rd piece, after its road piece (%d of %d)" % [log_jobs.size(), mountain_pieces])
+	wet.trees_left = 2
+	var lj: Dictionary = log_jobs[0]
+	var steps_done: int = 0
+
+	while not scan_town._step_job(st, lj) and steps_done < 10:
+		steps_done += 1
+
+	check(bool(lj.get("done", false)) and int(lj["felled"]) == 2 and steps_done == 4, "two trees felled, then three empty looks end the piece (%d steps)" % steps_done)
+	check(int(wet.piles.get(900, 0)) == 10 and (lj["pile_order"] as Array).size() == 1, "the logs lie on one roadside pile on the tree's side (%s)" % str(wet.piles))
+	check(scan_town._may_cut({"name": "oak", "position": Vector3(20100.0, 30.0, 5000.0)}), "an oak is cut")
+	check(not scan_town._may_cut({"name": "beech", "position": Vector3(20100.0, 30.0, 5000.0)}) and not scan_town._may_cut({"name": "wild_apple", "position": Vector3(20100.0, 30.0, 5000.0)}), "a food tree (beechnuts, apples) stays")
+	check(not scan_town._may_cut({"name": "mirrorbark", "position": Vector3(20100.0, 30.0, 5000.0)}), "a magical tree stays")
+	check(not scan_town._may_cut({"name": "oak", "position": Vector3(19500.0, 10.0, 5000.0)}), "a tree in water stays")
+	# Long roadside piles (Lane A 19 Dec 2026: a pile grew across the road): a 200-log pile on each side lies wholly off the road, along it.
+	var lj2: Dictionary = log_jobs[1]
+	var pa: Vector2 = Vector2(float(lj2["a"][0]), float(lj2["a"][1]))
+	var pb: Vector2 = Vector2(float(lj2["b"][0]), float(lj2["b"][1]))
+	var mid: Vector2 = pa.lerp(pb, 0.5)
+	var across: Vector2 = (pb - pa).normalized().orthogonal()
+	wet.tree_spots = [Vector3(mid.x + across.x * 20.0, 30.0, mid.y + across.y * 20.0), Vector3(mid.x - across.x * 20.0, 30.0, mid.y - across.y * 20.0)]
+	wet.trees_left = 2
+	wet.logs_left = 400
+	wet.laid.clear()
+	wet.piles.clear()
+	scan_town.cfg["logging"]["logs_a_tree"] = 200
+
+	for _n in 2:
+		scan_town._log_step(st, lj2)
+
+	check(wet.laid.size() == 2, "one pile on each side (%d)" % wet.laid.size())
+
+	for pile in wet.laid:
+		var rot: float = float(pile[1])
+		var axis: Vector2 = Vector2(cos(rot), -sin(rot))   # the logs' axis (lying_logs.gd)
+		var run: Vector2 = Vector2(sin(rot), cos(rot))   # the way the run grows
+		var edges: Vector2 = LogPile.span(int(pile[2]), 0.25)
+		var base: Vector2 = Vector2(pile[0].x, pile[0].z)
+		var nearest: float = INF
+		var along_max: float = -INF
+
+		for e in [edges.x, edges.y]:
+			for h in [-1.5, 1.5]:
+				var c: Vector2 = base + run * e + axis * h
+				nearest = minf(nearest, SurveyLine.offset(pa, pb, c).x)
+				along_max = maxf(along_max, (c - pa).dot((pb - pa).normalized()))
+
+		check(nearest >= 2.5 and absf(run.dot((pb - pa).normalized())) > 0.99, "a 200-log pile lies along the road, %.1f m from its middle line at the nearest" % nearest)
+		check(along_max <= pa.distance_to(pb) + 0.5, "and stays inside its own 25 m piece (%.1f m)" % along_max)
+
+	wet.ground_material = func(_x, z): return "sand" if z < 4900.0 else "loam"
+	var piece_a: Vector2 = Vector2(19700.0, 5000.0)
+	var piece_b: Vector2 = Vector2(19725.0, 5000.0)
+	check(scan_town._in_strip(piece_a, piece_b, Vector2(19710.0, 5060.0)), "a tree 60 m off the road on dry loam is in the strip")
+	check(not scan_town._in_strip(piece_a, piece_b, Vector2(19710.0, 4880.0)), "past the sand it is not (the strip ends at sand)")
+	check(not scan_town._in_strip(Vector2(19620.0, 5000.0), Vector2(19620.0, 5025.0), Vector2(19560.0, 5010.0)), "past the water it is not")
+
+	# The scan in parts (8 steps a tick here: the clock is looked at inside a heading): the same places as the whole scan, and the centre only once it is done.
 	scan_town.cfg["scan"]["ms_per_tick"] = 0.0
 	var part_t: Dictionary = scan_town.towns[0].duplicate(true)
 	part_t.erase("places")
@@ -316,7 +400,7 @@ func _init() -> void:
 	while not scan_town._scan_some(part_t):
 		parts += 1
 
-	check(parts == 32 and part_t["places"] == places and not part_t.has("scan_run"), "the scan in %d parts finds the same places" % parts)
+	check(parts > 32 and part_t["places"] == places and not part_t.has("scan_run"), "the scan in %d parts finds the same places" % parts)
 
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
