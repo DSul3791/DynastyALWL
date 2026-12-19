@@ -184,8 +184,13 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		if roster_changed.is_valid():
 			roster_changed.call()
 
-	if _has_role(t, "planner") and not t.has("centre") and _scan_some(t):
-		plan_centre(t)   # Pax's first work: the map scan, the hall site and the town centre (plan: priority list items 5 to 7)
+	if _has_role(t, "planner") and not t.has("centre"):
+		if t.has("places") and not t.has("scan_run"):
+			plan_centre(t)   # Pax's first work, the tick after the scan's last part: the hall site and the town centre (plan: priority list items 5 to 7)
+			_dirty = true
+		else:
+			_scan_some(t)
+	elif plan_next_road(t):   # then one main road a tick, then the logging
 		_dirty = true
 
 	if t["hall"] != null and t.has("centre") and not t.has("yard") and not bool(t.get("survey_failed", false)) and _has_role(t, "planner"):
@@ -475,7 +480,7 @@ func scan_places(t: Dictionary) -> Dictionary:
 	var found: Dictionary = {}
 
 	for k in int(cfg.get("scan", {}).get("headings", 32)):
-		_scan_heading(t, k, found)
+		_scan_heading(t, k, found, {}, 0)
 
 	return found
 
@@ -486,18 +491,22 @@ func scan_places(t: Dictionary) -> Dictionary:
 func _scan_some(t: Dictionary) -> bool:
 	var sc: Dictionary = cfg.get("scan", {})
 	var run: Dictionary = t.get("scan_run", {"k": 0, "found": {}})
+	var part: Dictionary = run.get("part", {})
 	var k: int = int(run["k"])
 	var headings: int = int(sc.get("headings", 32))
 	var stop_at: int = Time.get_ticks_usec() + int(float(sc.get("ms_per_tick", 8.0)) * 1000.0)
 
 	while k < headings:
-		_scan_heading(t, k, run["found"])
+		if not _scan_heading(t, k, run["found"], part, stop_at):
+			break   # the time is spent inside this heading: it goes on from part next tick
+
 		k += 1
 
 		if Time.get_ticks_usec() >= stop_at:
 			break
 
 	run["k"] = k
+	run["part"] = part
 
 	if k < headings:
 		t["scan_run"] = run
@@ -509,7 +518,8 @@ func _scan_some(t: Dictionary) -> bool:
 
 
 # One scan heading: out from the flag in step_m steps to reach_m; the nearest sea, fresh water and mountain on it go into found when nearer.
-func _scan_heading(t: Dictionary, k: int, found: Dictionary) -> void:
+# With stop_at (usec, 0 = never) it looks at the clock every 8 steps: when the time is spent it keeps its place in `part` and returns false.
+func _scan_heading(t: Dictionary, k: int, found: Dictionary, part: Dictionary, stop_at: int) -> bool:
 	var sc: Dictionary = cfg.get("scan", {})
 	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
 	var base_y: float = float(ground_height.call(from.x, from.y)) if ground_height.is_valid() else 0.0
@@ -518,10 +528,17 @@ func _scan_heading(t: Dictionary, k: int, found: Dictionary) -> void:
 	var step: float = float(sc.get("step_m", 20.0))
 	var reach: float = float(sc.get("reach_m", 2500.0))
 	var dir: Vector2 = Vector2.from_angle(TAU * float(k) / float(headings))
-	var d: float = step
-	var hit: Dictionary = {}   # kind -> true once this heading found it: the nearest on each heading only
+	var d: float = float(part.get("d", step))
+	var hit: Dictionary = part.get("hit", {})   # kind -> true once this heading found it: the nearest on each heading only
+	var looked: int = 0
 
 	while d <= reach:
+		if stop_at > 0 and looked > 0 and looked % 8 == 0 and Time.get_ticks_usec() >= stop_at:
+			part["d"] = d
+			part["hit"] = hit
+			return false
+
+		looked += 1
 		var at: Vector2 = from + dir * d
 
 		if kind_at.is_valid() and not (hit.has("sea") and hit.has("fresh")):
@@ -545,6 +562,9 @@ func _scan_heading(t: Dictionary, k: int, found: Dictionary) -> void:
 			break
 
 		d += step
+
+	part.clear()
+	return true
 
 
 # Pax's first work once hired: the map scan, the town centre layout from the ground at the flag, the well, the hall site on the mountain side,
@@ -577,8 +597,8 @@ func plan_centre(t: Dictionary) -> void:
 
 	t["jobs"] = jobs
 	_log(t, "Pax: %s; %s centre, well at %d, %d; hall site at %d, %d" % [_places_said(places), layout, int(well.x), int(well.y), int(hall.x), int(hall.y)])
-	plan_roads(t)
-	plan_logging(t)
+	t["roads"] = []
+	t["roads_todo"] = ["sea", "fresh", "mountain"]   # plan_next_road: one a tick, then the logging
 
 
 # --- The main roads (design plan stage 3) ---
@@ -587,55 +607,78 @@ func plan_centre(t: Dictionary) -> void:
 # section_m each (prio 100, 200, 300 + section: the nearest section first, the roads in order). A place within same_way_deg of an earlier
 # road's heading shares that road. t["roads"]: [{name, to, points}] for the street signs later.
 func plan_roads(t: Dictionary) -> void:
+	t["roads_todo"] = ["sea", "fresh", "mountain"]
+
+	while plan_next_road(t):
+		pass
+
+
+# The next main road on Pax's list (one a tick: a road's route is up to thousands of height reads); with the list done, the logging orders.
+# False when nothing is left to plan.
+func plan_next_road(t: Dictionary) -> bool:
+	if not t.has("roads_todo"):
+		return false
+
+	var todo: Array = t["roads_todo"]
+
+	while not todo.is_empty():
+		if _plan_road(t, str(todo.pop_front())):
+			return true
+
+	t.erase("roads_todo")
+	_log(t, "Pax: main roads %s" % ", ".join((t["roads"] as Array).map(func(r): return "%s (%d points)" % [r["name"], (r["points"] as Array).size()])))
+	plan_logging(t)
+	return true
+
+
+# One main road to the place `key` (sea, fresh, mountain: its rank 1 to 3); false when there is no such place or an earlier road serves it.
+func _plan_road(t: Dictionary, key: String) -> bool:
 	var rc: Dictionary = cfg.get("roads", {})
 	var places: Dictionary = t.get("places", {})
 	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
 	var half: float = float(t["centre"]["half_m"])
-	var roads: Array = []
+	var roads: Array = t.get("roads", [])
+	t["roads"] = roads
 	var jobs: Array = t["jobs"]
-	var rank: int = 0
+	var rank: int = ["sea", "fresh", "mountain"].find(key) + 1
 	var path_ids: Array = jobs.filter(func(j): return str(j["kind"]) == "path").map(func(j): return str(j["id"]))
 
-	for key in ["sea", "fresh", "mountain"]:
-		rank += 1
+	if not places.has(key):
+		return false
 
-		if not places.has(key):
-			continue
+	var to: Vector2 = Vector2(float(places[key][0]), float(places[key][1]))
+	var heading: float = (to - from).angle()
+	var shared: String = ""
 
-		var to: Vector2 = Vector2(float(places[key][0]), float(places[key][1]))
-		var heading: float = (to - from).angle()
-		var shared: String = ""
+	for road in roads:
+		if absf(angle_difference(heading, float(road["heading"]))) <= deg_to_rad(float(rc.get("same_way_deg", 30.0))):
+			shared = str(road["name"])
 
-		for road in roads:
-			if absf(angle_difference(heading, float(road["heading"]))) <= deg_to_rad(float(rc.get("same_way_deg", 30.0))):
-				shared = str(road["name"])
+	if shared != "":
+		_log(t, "Pax: the %s lies the same way as %s; that road serves both" % [key, shared])
+		return false
 
-		if shared != "":
-			_log(t, "Pax: the %s lies the same way as %s; that road serves both" % [key, shared])
-			continue
+	var name: String = str(rc.get("names", {}).get(key, key))
+	var points: Array = _route(from + (to - from).normalized() * half, to, key != "mountain")
+	roads.append({"name": name, "to": key, "heading": heading, "points": points.map(func(p): return [snappedf(p.x, 0.1), snappedf(p.y, 0.1)])})
+	var section: int = 0
+	var start: int = 0
+	var per: int = maxi(int(round(float(rc.get("section_m", 50.0)) / float(rc.get("step_m", 25.0)))), 1)
 
-		var name: String = str(rc.get("names", {}).get(key, key))
-		var points: Array = _route(from + (to - from).normalized() * half, to, key != "mountain")
-		roads.append({"name": name, "to": key, "heading": heading, "points": points.map(func(p): return [snappedf(p.x, 0.1), snappedf(p.y, 0.1)])})
-		var section: int = 0
-		var start: int = 0
-		var per: int = maxi(int(round(float(rc.get("section_m", 50.0)) / float(rc.get("step_m", 25.0)))), 1)
+	while start < points.size() - 1:
+		var stop: int = mini(start + per, points.size() - 1)
 
-		while start < points.size() - 1:
-			var stop: int = mini(start + per, points.size() - 1)
+		for k in range(start, stop):   # one order per straight piece; the section shares one prio so its pieces go together
+			var a: Vector2 = points[k]
+			var b: Vector2 = points[k + 1]
+			jobs.append({"id": "%s_%s_%d" % [t["id"], key, k + 1], "kind": "road", "name": "%s section %d" % [name, section + 1], "a": [a.x, a.y], "b": [b.x, b.y],
+				"n": int(ceil(a.distance_to(b) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": rank * 100 + section, "after": path_ids})
+			_order_ready(jobs.back())
 
-			for k in range(start, stop):   # one order per straight piece; the section shares one prio so its pieces go together
-				var a: Vector2 = points[k]
-				var b: Vector2 = points[k + 1]
-				jobs.append({"id": "%s_%s_%d" % [t["id"], key, k + 1], "kind": "road", "name": "%s section %d" % [name, section + 1], "a": [a.x, a.y], "b": [b.x, b.y],
-					"n": int(ceil(a.distance_to(b) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": rank * 100 + section, "after": path_ids})
-				_order_ready(jobs.back())
+		section += 1
+		start = stop
 
-			section += 1
-			start = stop
-
-	t["roads"] = roads
-	_log(t, "Pax: main roads %s" % ", ".join(roads.map(func(r): return "%s (%d points)" % [r["name"], (r["points"] as Array).size()])))
+	return true
 
 
 # --- Logging on Mountain Rd (design plan stage 4) ---
@@ -693,13 +736,17 @@ func _may_cut(info: Dictionary) -> bool:
 
 
 # One logger step: the next tree down, then its logs on this piece's roadside pile on the tree's side (logging.pile_out_m from the middle
-# line, one pile per log kind, the kinds 3 m apart along the road). The piece is done after logging.empty_tries steps find no tree.
+# line, one pile per log kind, the kinds 4 m apart along the road). The piece is done after logging.empty_tries steps find no tree.
 func _log_step(t: Dictionary, job: Dictionary) -> bool:
 	var lc: Dictionary = cfg.get("logging", {})
-	var tree: Dictionary = items.crew_log_fell(_seg(job), float(lc.get("strip_m", 40.0)), _may_cut)
+	var seg: Dictionary = _seg(job)
+	var tree: Dictionary = items.crew_log_fell(seg, float(lc.get("strip_m", 40.0)), _may_cut)
 
 	if tree.is_empty():
-		job["empty"] = int(job.get("empty", 0)) + 1   # a flora chunk not made yet lists its trees on a later step
+		if (seg.get("chunks", {}) as Dictionary).is_empty():
+			return false   # no flora chunk here is made yet (no player near): not counted, the piece waits
+
+		job["empty"] = int(job.get("empty", 0)) + 1   # a flora chunk made later lists its trees on a later step
 
 		if int(job["empty"]) >= int(lc.get("empty_tries", 3)):
 			return _finish(t, job, "%s done: %d trees felled" % [job["name"], int(job["felled"])])
@@ -726,8 +773,8 @@ func _log_step(t: Dictionary, job: Dictionary) -> bool:
 			order.append(key)
 
 		var slot: int = order.filter(func(o): return str(o).begins_with(side)).find(key)
-		var spot: Vector2 = a.lerp(b, 0.5) + out * float(lc.get("pile_out_m", 3.5)) + along * (3.0 * float(slot))
-		piles[key] = items.crew_pile_logs(int(piles.get(key, -1)), _v3(spot), int(row[0]), int(row[1]), along.angle(), str(t["id"]))
+		var spot: Vector2 = a.lerp(b, 0.5) + out * float(lc.get("pile_out_m", 3.5)) + along * (4.0 * float(slot))
+		piles[key] = items.crew_pile_logs(int(piles.get(key, -1)), _v3(spot), int(row[0]), int(row[1]), -along.angle(), str(t["id"]))   # rot_y = atan2(-z, x) of the logs' axis (lying_logs.gd): along the road
 		t["logs_piled"] = int(t.get("logs_piled", 0)) + int(row[1])
 
 	return false
@@ -1122,7 +1169,7 @@ func _haul_step(t: Dictionary, job: Dictionary) -> bool:
 			order.append(kind)   # each kind keeps its slot along the yard's end (the saved piles Dictionary comes back sorted)
 			y["pile_order"] = order
 
-		piles[kind] = items.crew_pile_logs(int(piles[kind]), _pile_spot(y, order.find(kind)), int(row[0]), int(row[1]), dir.orthogonal().angle(), str(t["id"]))
+		piles[kind] = items.crew_pile_logs(int(piles[kind]), _pile_spot(y, order.find(kind)), int(row[0]), int(row[1]), -dir.orthogonal().angle(), str(t["id"]))
 		t["logs_piled"] = int(t.get("logs_piled", 0)) + int(row[1])
 
 	y["piles"] = piles

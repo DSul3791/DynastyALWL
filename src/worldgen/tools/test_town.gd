@@ -59,7 +59,9 @@ class FakeItems:
 
 	var trees_left: int = 0   # the logger's trees: each felled one leaves the logs crew_take_logs hands out
 
-	func crew_log_fell(_seg: Dictionary, _reach: float, _may_cut: Callable) -> Dictionary:
+	func crew_log_fell(seg: Dictionary, _reach: float, _may_cut: Callable) -> Dictionary:
+		seg["chunks"] = {"all": true}   # the flora round the piece is made
+
 		if trees_left <= 0:
 			return {}
 
@@ -262,8 +264,9 @@ func _init() -> void:
 	var hall_said: String = again[0].set_hall(t3, Vector3(6010.0, 0.0, 1000.0))
 	check(early.contains("Tom") and hall_said.contains("Pax plans the work") and not t3.has("jobs"), "a hall before Pax waits for him: %s" % hall_said)
 	clock += 3600.0
-	again[0].tick(1.0)
-	check(t3.has("centre") and t3.has("yard") and (t3["jobs"] as Array).size() == 7, "Pax plans as soon as Tom hires him")
+	again[0].tick(1.0)   # Tom hires Pax; Pax scans
+	again[0].tick(1.0)   # the tick after: the centre, then the survey for the hall already set
+	check(t3.has("centre") and t3.has("yard") and (t3["jobs"] as Array).size() == 7, "Pax plans the tick after Tom hires him")
 
 	# Pax's map scan (plan stage 2): the sea 400 m west, a river 2 m deep 300 m south, the ground rising east to the mountains.
 	var scan_town = TownScript.new()
@@ -290,6 +293,9 @@ func _init() -> void:
 	check(places.has("fresh") and absf(float(places["fresh"][2]) - 310.0) <= 15.0, "the river 300 m south, not the brook (%s)" % str(places.get("fresh")))
 	check(places.has("mountain") and absf(float(places["mountain"][2]) - 300.0) <= 20.0, "the mountain foot 300 m east (%s)" % str(places.get("mountain")))
 	scan_town.plan_centre(scan_town.towns[0])
+
+	while scan_town.plan_next_road(scan_town.towns[0]):
+		pass
 	var hall_site: Array = scan_town.towns[0]["centre"]["hall_site"]
 	check(float(hall_site[0]) > 20000.0 + 20.0, "the hall site is on the mountain side (%s)" % str(hall_site))
 	var centre: Dictionary = scan_town.towns[0]["centre"]
@@ -336,7 +342,7 @@ func _init() -> void:
 	check(not scan_town._may_cut({"name": "mirrorbark", "position": Vector3(20100.0, 30.0, 5000.0)}), "a magical tree stays")
 	check(not scan_town._may_cut({"name": "oak", "position": Vector3(19500.0, 10.0, 5000.0)}), "a tree in water stays")
 
-	# The scan in parts (one heading a tick here): the same places as the whole scan, and the centre only once it is done.
+	# The scan in parts (8 steps a tick here: the clock is looked at inside a heading): the same places as the whole scan, and the centre only once it is done.
 	scan_town.cfg["scan"]["ms_per_tick"] = 0.0
 	var part_t: Dictionary = scan_town.towns[0].duplicate(true)
 	part_t.erase("places")
@@ -345,7 +351,7 @@ func _init() -> void:
 	while not scan_town._scan_some(part_t):
 		parts += 1
 
-	check(parts == 32 and part_t["places"] == places and not part_t.has("scan_run"), "the scan in %d parts finds the same places" % parts)
+	check(parts > 32 and part_t["places"] == places and not part_t.has("scan_run"), "the scan in %d parts finds the same places" % parts)
 
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
