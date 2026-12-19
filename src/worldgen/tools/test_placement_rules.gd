@@ -735,6 +735,8 @@ func _stair_top_checks(cfg: Dictionary) -> void:
 	var wall: int = int(cfg["structures"]["wall_section"]["state"])
 	var room: Array = [{"pos": Vector3(300.0, 10.0, 300.0), "state": slab, "yaw": 0.0}, {"pos": Vector3(300.0, 14.3, 297.0), "state": ceiling, "yaw": 0.0}]
 	var up: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(300.2, 10.3, 300.6), 0, room)
+	var crane: Array = Rules.snap(cfg, "fireplace_cooking_crane", Vector3(300.2, 14.5, 297.2), 0, room)
+	check(absf((crane[0] as Vector3).y - 14.42) < 0.01 and bool(crane[2]), "a fireplace cooking crane stands on an upper floor (town hall plan): %s" % str(crane))
 	check(bool(up[2]) and int(up[1]) == 0 and (up[0] as Vector3).is_equal_approx(Vector3(300.0, 10.3, 300.0)), "a flight on a foundation puts its top end on the ceiling edge above (%s)" % str(up))
 	var again: Array = Rules.snap(cfg, "stairs_wood_kit", up[0], int(up[1]), room)
 	check((again[0] as Vector3).is_equal_approx(up[0]) and int(again[1]) == int(up[1]), "snapped again where it stands, it stays (the server snaps the ghost's spot again) (%s)" % str(again))
@@ -749,6 +751,13 @@ func _stair_top_checks(cfg: Dictionary) -> void:
 	check(Rules.snap(cfg, "stairs_wood_kit", Vector3(400.3, 11.5, 400.4), 0, deck)[0].is_equal_approx(Vector3(400.3, 11.5, 400.4)), "more than 0.6 m off the landing's height, the flight does not snap to it")
 	var side: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(403.3, 10.0, 397.2), 90, deck)
 	check(int(side[1]) == 90 and (side[0] as Vector3).is_equal_approx(Vector3(403.0, 10.0, 397.0)), "turned a quarter, it climbs to the ceiling's side edge (%s)" % str(side))
+	# Rustic - Steps (Dave 19 Dec 2026, town hall: "the stairs arent even"): the top is flush with the landing whatever the ground under the foot.
+	var porch: Array = [{"pos": Vector3(800.0, 10.3, 800.0), "state": int(cfg["structures"]["log_foundation"]["state"]), "yaw": 0.0}]
+	var steps: Array = Rules.snap(cfg, "log_steps", Vector3(800.9, 10.1, 802.6), 0, porch)
+	check(bool(steps[2]) and int(steps[1]) == 0 and (steps[0] as Vector3).is_equal_approx(Vector3(801.0, 10.0, 802.6)), "steps from the ground: the top end on the lifted foundation's edge, flush with its top (%s)" % str(steps))
+	var low: Array = Rules.snap(cfg, "log_steps", Vector3(800.9, 9.7, 802.6), 0, porch)
+	check((low[0] as Vector3).is_equal_approx(steps[0]), "on lower ground the steps stand at the same height (%s)" % str(low))
+	check((Rules.snap(cfg, "log_steps", steps[0], int(steps[1]), porch)[0] as Vector3).is_equal_approx(steps[0]), "and the server's snap of that spot keeps it")
 
 	var walled: Array = [{"pos": Vector3(500.0, 14.3, 497.0), "state": ceiling, "yaw": 0.0}, {"pos": Vector3(500.0, 10.3, 498.0), "state": wall, "yaw": 0.0}]
 	var outside: Array = Rules.snap(cfg, "stairs_wood_kit", Vector3(500.1, 10.3, 500.5), 0, walled)

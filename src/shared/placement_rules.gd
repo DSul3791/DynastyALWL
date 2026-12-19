@@ -899,8 +899,9 @@ static func roof_gable_pick(cfg: Dictionary, def: Dictionary, spot: Vector3, row
 # wall top on its outside a panel hangs from it, aimed over it one rises. Returns [spot, yaw in degrees, true], or [] when no edge across the facing is near.
 # `spot` is the cursor, or an earlier answer (the client sends the ghost's middle, and the server snaps again): the edge counts by the nearer of its own
 # distance to `spot` and its panel's middle's, across the ground, so an answer snaps to itself. Of tied edges the one nearest the cursor's height wins.
-# A `spot` that is exactly the middle of the panel the OTHER mode would put on an edge (within 0.05 m) is that panel: a saved building plan replays pieces by
+# A `spot` that is the middle of the panel the OTHER mode would put on an edge (within 0.05 m across the ground, PLAN_PANEL_RISE_M in height) is that panel: a saved building plan replays pieces by
 # position and turn only, so a falling panel comes back falling whatever mode the replay sends.
+const PLAN_PANEL_RISE_M := 0.5   # a replayed panel this near the other mode's middle in height is that panel
 const ROOF_OTHER_WAY_M := 0.75   # the other way on an edge wins when its middle is this much nearer the cursor than the wheel's
 
 static func roof_panel_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: int, mode: int, rows: Array) -> Array:
@@ -923,8 +924,8 @@ static func roof_panel_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw
 		var at: Vector3 = edge["p"]
 		var other: Vector3 = Vector3(at.x - leave.x * half_run, at.y + (half_rise if mode > 0 else -half_rise), at.z - leave.y * half_run)   # the middle the other mode puts on this edge
 
-		if spot.distance_to(other) < 0.05:
-			return [other, yaw, true]
+		if Vector2(spot.x - other.x, spot.z - other.z).length() < 0.05 and absf(spot.y - other.y) < PLAN_PANEL_RISE_M:
+			return [other, yaw, true]   # across the ground exact, in height near: a plan set down on uneven ground stands a little higher or lower than it was drawn (Dave 19 Dec 2026, town hall porch roof)
 
 		var middle: Vector3 = Vector3(at.x + leave.x * half_run, at.y + (-half_rise if mode > 0 else half_rise), at.z + leave.y * half_run)
 
@@ -2375,6 +2376,9 @@ static func stair_top_spot(cfg: Dictionary, def: Dictionary, foot: Vector3, yaw_
 		if int(f[1]) == int(best[1]) and (f[3] as Vector2).distance_to(best[3]) < STAIR_OUTER_M and ((f[3] as Vector2) - (pick[3] as Vector2)).dot(best[4]) < -0.001:
 			pick = f
 
+	if not hang and bool(def.get("flush_top", false)):
+		return [Vector3((pick[0] as Vector2).x, float(pick[5]) - rise, (pick[0] as Vector2).y), pick[1], true]   # short steps (Dave 19 Dec 2026: "the stairs arent even"): every flight's top flush with the landing, whatever the ground under it
+
 	if not hang:
 		return [Vector3((pick[0] as Vector2).x, foot.y, (pick[0] as Vector2).y), pick[1], on_floor]
 
@@ -2388,6 +2392,9 @@ static func stands_on_floor(def: Dictionary) -> bool:
 		return false
 
 	for key in FLOOR_SKIP:
+		if key == "attach_to" and str(def.get(key, "")) == "fireplace":
+			continue   # a cooking crane stands on the floor beside its fireplace, upstairs too (town hall plan, 19 Dec 2026: refused 4 m over the ground)
+
 		if def.has(key) and not (key == "water" and str((def["water"] as Dictionary).get("role", "")) == "tank" and def.has("slots")):
 			return false   # a barrel (a store that is also a water tank, PLUMBING_DESIGN s9) still stands on a floor indoors
 
