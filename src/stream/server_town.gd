@@ -60,6 +60,9 @@ func admin_act(key: String, pos: Vector3) -> String:
 		return plant(key, pos)
 
 	if t["hall"] == null:
+		if t.has("centre") and Vector2(pos.x - float(t["centre"]["hall_site"][0]), pos.z - float(t["centre"]["hall_site"][1])).length() > float(cfg.get("hall_reach_m", 60.0)):
+			return "%s: Pax picked the hall site at %d, %d (%s). Build the town hall there, then press again at it." % [t["name"], int(t["centre"]["hall_site"][0]), int(t["centre"]["hall_site"][1]), _centre_said(t).trim_suffix(";")]
+
 		return set_hall(t, pos)
 
 	var board: Array = []
@@ -68,7 +71,7 @@ func admin_act(key: String, pos: Vector3) -> String:
 		_order_ready(job)
 		board.append("%s %s%s" % [job["kind"], job["state"], " (%d)" % (job["workers"] as Array).size() if not (job["workers"] as Array).is_empty() else ""])
 
-	return "%s: town hall set, %d staff, funds %d copper. Circle %d m, land reserved %d m. Orders: %s." % [t["name"], (t["staff"] as Array).size(), int(t["funds_copper"]), int(t["radius_m"]), int(t["reserve_m"]), ", ".join(board) if not board.is_empty() else "none yet"]
+	return "%s: %s%d staff, funds %d copper. Circle %d m, land reserved %d m. Orders: %s." % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), int(t["radius_m"]), int(t["reserve_m"]), ", ".join(board) if not board.is_empty() else "none yet"]
 
 
 func plant(key: String, pos: Vector3) -> String:
@@ -90,7 +93,7 @@ func plant(key: String, pos: Vector3) -> String:
 	if roster_changed.is_valid():
 		roster_changed.call()
 
-	return "Town flag planted: %s. Circle %d m, land reserved %d m. %s is hired as manager; he hires the planner and the workers. Build the town hall, then press again inside it." % [t["name"], int(t["radius_m"]), int(reserve), str(manager.get("name", "Nobody"))]
+	return "Town flag planted: %s. Circle %d m, land reserved %d m. %s is hired as manager; he hires the planner and the workers. Press again in a few minutes to see where Pax wants the town hall." % [t["name"], int(t["radius_m"]), int(reserve), str(manager.get("name", "Nobody"))]
 
 
 func set_hall(t: Dictionary, pos: Vector3) -> String:
@@ -99,7 +102,8 @@ func set_hall(t: Dictionary, pos: Vector3) -> String:
 
 	t["hall"] = {"x": pos.x, "z": pos.z}
 	_log(t, "town hall set at %d, %d" % [int(pos.x), int(pos.z)])
-	var plan_said: String = survey(t) if _has_role(t, "planner") else "Pax plans the work when the manager has hired him."
+	t.erase("survey_failed")
+	var plan_said: String = survey(t) if _has_role(t, "planner") and not t.has("yard") else ("" if _has_role(t, "planner") else "Pax plans the work when the manager has hired him.")
 	save()
 
 	if npcs != null:
@@ -166,7 +170,11 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		if roster_changed.is_valid():
 			roster_changed.call()
 
-	if t["hall"] != null and not t.has("jobs") and _has_role(t, "planner"):
+	if _has_role(t, "planner") and not t.has("centre"):
+		plan_centre(t)   # Pax's first work: the map scan, the hall site and the town centre (plan: priority list items 5 to 7)
+		_dirty = true
+
+	if t["hall"] != null and not t.has("yard") and not bool(t.get("survey_failed", false)) and _has_role(t, "planner"):
 		survey(t)
 		_dirty = true
 
@@ -340,7 +348,7 @@ func paid_today(id: String) -> bool:
 # the yard levelled at the edge of the circle. Picks, open to Dave: 16 headings, the land's mean height out to the reserve, a dry yard spot.
 func survey(t: Dictionary) -> String:
 	if not ground_height.is_valid():
-		t["jobs"] = []   # no survey now; the next hall press tries again (never every frame)
+		t["survey_failed"] = true   # no survey now; the next hall press tries again (never every frame)
 		return ""
 
 	var yard: Dictionary = cfg.get("yard", {})
@@ -372,7 +380,7 @@ func survey(t: Dictionary) -> String:
 			best_dir = dir
 
 	if best_dir == Vector2.ZERO:
-		t["jobs"] = []   # the next hall press tries again (never every frame)
+		t["survey_failed"] = true   # the next hall press tries again (never every frame)
 		_log(t, "Pax found no dry yard spot")
 		return "Pax found no dry spot for the yard."
 
@@ -427,12 +435,164 @@ func survey(t: Dictionary) -> String:
 
 	stops.append_array(patches)
 	jobs.append({"id": "%s_haul1" % t["id"], "kind": "haul", "stops": stops, "i": 0, "prio": 3, "after": jobs.map(func(j): return str(j["id"]))})   # the logs are hauled once the road and the yard have left them
-	t["jobs"] = jobs
+	t.erase("survey_failed")
 
 	for job in jobs:
 		_order_ready(job)
+
+	t["jobs"] = (t.get("jobs", []) as Array) + jobs   # after the town centre's paths
 	_log(t, "Pax: yard at %d, %d toward the high ground, road %d m from the hall" % [int(centre.x), int(centre.y), int(road_from.distance_to(road_end))])
 	return "Pax put the storage yard at %d, %d, at the town's edge toward the high ground. The workers build the road from the hall to it, then level it." % [int(centre.x), int(centre.y)]
+
+
+# --- Pax's map scan, the hall site and the town centre (design plan stage 2) ---
+
+# The nearest sea shore, the nearest fresh water deep enough to fish in, and the nearest mountain foot, from the flag along scan_headings
+# headings every scan_step_m out to scan_m: {"sea": [x, z, m], "fresh": [...], "mountain": [...]} (a place not found is left out).
+# Sea and fresh water read ServerItems.water_kind_at (server_fish_water.gd kinds); the mountain foot is the first point mountain_rise_m above the flag.
+func scan_places(t: Dictionary) -> Dictionary:
+	var sc: Dictionary = cfg.get("scan", {})
+	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
+	var base_y: float = float(ground_height.call(from.x, from.y)) if ground_height.is_valid() else 0.0
+	var kind_at: Callable = items.water_kind_at if items != null and "water_kind_at" in items and (items.water_kind_at as Callable).is_valid() else Callable()
+	var found: Dictionary = {}
+	var headings: int = int(sc.get("headings", 32))
+	var step: float = float(sc.get("step_m", 20.0))
+	var reach: float = float(sc.get("reach_m", 2500.0))
+
+	for k in headings:
+		var dir: Vector2 = Vector2.from_angle(TAU * float(k) / float(headings))
+		var d: float = step
+		var hit: Dictionary = {}   # kind -> true once this heading found it: the nearest on each heading only
+
+		while d <= reach:
+			var at: Vector2 = from + dir * d
+
+			if kind_at.is_valid() and not (hit.has("sea") and hit.has("fresh")):
+				var w: Dictionary = kind_at.call(at.x, at.y)
+				var kind: String = str(w.get("kind", ""))
+				var what: String = "sea" if kind.begins_with("sea") else ("fresh" if kind in ["river", "lake"] and float(w.get("depth", 0.0)) >= float(sc.get("fish_depth_m", 1.5)) else "")
+
+				if what != "" and not hit.has(what):
+					hit[what] = true
+
+					if not found.has(what) or d < float(found[what][2]):
+						found[what] = [at.x, at.y, d]
+
+			if not hit.has("mountain") and ground_height.is_valid() and float(ground_height.call(at.x, at.y)) - base_y >= float(sc.get("mountain_rise_m", 60.0)):
+				hit["mountain"] = true
+
+				if not found.has("mountain") or d < float(found["mountain"][2]):
+					found["mountain"] = [at.x, at.y, d]
+
+			if hit.size() >= 3:
+				break
+
+			d += step
+
+	return found
+
+
+# Pax's first work once hired: the map scan, the town centre layout from the ground at the flag, the well, the hall site on the mountain side,
+# and the orders for the centre's paths (hoe road stations, kind "path", before everything else on the board).
+func plan_centre(t: Dictionary) -> void:
+	var cc: Dictionary = cfg.get("centre", {})
+	var places: Dictionary = scan_places(t)
+	t["places"] = places
+	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
+	var toward: Vector2 = Vector2(float(places["mountain"][0]), float(places["mountain"][1])) - from if places.has("mountain") else Vector2.RIGHT
+	var mdir: Vector2 = toward.normalized() if toward.length() > 0.1 else Vector2.RIGHT
+	var layout: String = _layout_of(t)
+	var half: float = float(cc.get(layout, {}).get("half_m", 20.0))
+	var well: Vector2 = from
+
+	if layout == "courtyard":
+		well = from - mdir * (half + float(cc.get("courtyard", {}).get("well_out_m", 20.0)))   # the well in its own small area, off the work yard's far side
+
+	var hall: Vector2 = from + mdir * (half + float(cc.get("hall_back_m", 14.0)))   # the hall faces the centre from the mountain side
+	t["centre"] = {"layout": layout, "half_m": half, "dir": mdir.angle(), "well": [well.x, well.y], "hall_site": [hall.x, hall.y]}
+	var corners: Array = _centre_ring(from, mdir, layout, half)
+	var jobs: Array = t.get("jobs", [])
+
+	for n in corners.size():
+		var a: Vector2 = corners[n]
+		var b: Vector2 = corners[(n + 1) % corners.size()]
+		jobs.append({"id": "%s_path%d" % [t["id"], n + 1], "kind": "path", "name": "town centre path %d" % (n + 1), "a": [a.x, a.y], "b": [b.x, b.y],
+			"n": int(ceil(a.distance_to(b) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": 0})
+		_order_ready(jobs.back())
+
+	t["jobs"] = jobs
+	_log(t, "Pax: %s; %s centre, well at %d, %d; hall site at %d, %d" % [_places_said(places), layout, int(well.x), int(well.y), int(hall.x), int(hall.y)])
+
+
+# The centre's path ring: the square's four sides, the roundabout's circle in 12 straight pieces, or the courtyard's long rectangle (along mdir).
+static func _centre_ring(from: Vector2, mdir: Vector2, layout: String, half: float) -> Array:
+	var out: Array = []
+	var side: Vector2 = mdir.orthogonal()
+
+	if layout == "roundabout":
+		for n in 12:
+			out.append(from + Vector2.from_angle(mdir.angle() + TAU * float(n) / 12.0) * half)
+
+		return out
+
+	var across: float = half if layout == "square" else half * 2.0 / 3.0   # the courtyard: 30 x 20 m
+	out.append(from + mdir * half + side * across)
+	out.append(from + mdir * half - side * across)
+	out.append(from - mdir * half - side * across)
+	out.append(from - mdir * half + side * across)
+	return out
+
+
+# The plan's layout rule from the ground at the flag: flat (height change 2 m or less across 60 m) = square park; near water or steep = work
+# courtyard; else (uneven, 4 m or less across 30 m) = roundabout.
+func _layout_of(t: Dictionary) -> String:
+	var cc: Dictionary = cfg.get("centre", {})
+	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
+	var wide: Array = _height_range(from, 30.0)
+	var near: Array = _height_range(from, 15.0)
+
+	for k in 8:
+		var at: Vector2 = from + Vector2.from_angle(TAU * float(k) / 8.0) * float(cc.get("water_near_m", 40.0))
+
+		if water_depth.is_valid() and float(water_depth.call(_v3(at))) > 0.05:
+			return "courtyard"
+
+	if float(wide[1]) - float(wide[0]) <= float(cc.get("flat_m", 2.0)):
+		return "square"
+
+	if float(near[1]) - float(near[0]) <= float(cc.get("uneven_m", 4.0)):
+		return "roundabout"
+
+	return "courtyard"
+
+
+# [lowest, highest] ground within r of p (a 5 x 5 grid).
+func _height_range(p: Vector2, r: float) -> Array:
+	var lo: float = INF
+	var hi: float = -INF
+
+	for i in range(-2, 3):
+		for j in range(-2, 3):
+			var y: float = float(ground_height.call(p.x + float(i) * r * 0.5, p.y + float(j) * r * 0.5)) if ground_height.is_valid() else 0.0
+			lo = minf(lo, y)
+			hi = maxf(hi, y)
+
+	return [lo, hi]
+
+
+static func _places_said(places: Dictionary) -> String:
+	var said: Array = []
+
+	for key in ["sea", "fresh", "mountain"]:
+		said.append("%s %s" % [{"sea": "sea", "fresh": "fresh water", "mountain": "mountains"}[key], "%d m" % int(places[key][2]) if places.has(key) else "not found"])
+
+	return ", ".join(said)
+
+
+func _centre_said(t: Dictionary) -> String:
+	var c: Dictionary = t["centre"]
+	return "%s centre, hall site %d, %d (%s);" % [c["layout"], int(c["hall_site"][0]), int(c["hall_site"][1]), _places_said(t.get("places", {}))]
 
 
 func _v3(p: Vector2) -> Vector3:
@@ -450,7 +610,7 @@ static func _order_ready(job: Dictionary) -> void:
 		job["workers"] = []
 
 	if not job.has("prio"):
-		job["prio"] = {"road": 1, "yard": 2, "haul": 3}.get(str(job.get("kind", "")), 9)
+		job["prio"] = {"path": 0, "road": 1, "yard": 2, "haul": 3}.get(str(job.get("kind", "")), 9)
 
 
 func _done(t: Dictionary, id: String) -> bool:
@@ -565,7 +725,7 @@ func work_spot(rec: Dictionary) -> Vector3:
 
 	var at: Vector2
 
-	if str(job["kind"]) == "road":
+	if str(job["kind"]) in ["road", "path"]:
 		var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
 		var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
 		at = a.lerp(b, clampf(float(job["i"]) / float(maxi(int(job["n"]) - 1, 1)), 0.0, 1.0))
@@ -619,13 +779,13 @@ func _work(now: float) -> void:
 
 # One step of a job; true when the job is done.
 func _step_job(t: Dictionary, job: Dictionary) -> bool:
-	if str(job["kind"]) == "road":
+	if str(job["kind"]) in ["road", "path"]:
 		var seg: Dictionary = _seg(job)
 		items.crew_road_station(seg, int(job["i"]))
 		job["i"] = int(job["i"]) + 1
 
 		if int(job["i"]) >= int(job["n"]) and (seg.get("trees", []) as Array).is_empty():
-			return _finish(t, job, "road to the yard built")
+			return _finish(t, job, "%s built" % str(job.get("name", "road to the yard")))
 
 		return false
 
