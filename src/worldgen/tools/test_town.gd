@@ -47,6 +47,35 @@ class FakeItems:
 		piles[id] = int(piles.get(id, 0)) + count
 		return id
 
+	func crew_pile_find(pile_id: int, _at: Vector3, _number: int, _town_id: String) -> int:
+		return pile_id if piles.has(pile_id) else -1
+
+	func crew_pile_take(pile_id: int, _town_id: String, most: int) -> Array:
+		var n: int = mini(int(piles.get(pile_id, 0)), most)
+		piles[pile_id] = int(piles.get(pile_id, 0)) - n
+		return [7, n]
+
+	func town_item_id(_number: int) -> String:
+		return "log"
+
+	func town_item_value(_number: int) -> int:
+		return 4
+
+
+# A trader who buys everything at half value.
+class FakeTrade:
+	var bought: int = 0
+
+	func traders() -> Array:
+		return ["hob"]
+
+	func purse_of(_npc_id: String) -> int:
+		return 300
+
+	func town_sell(_npc_id: String, _item_id: String, count: int, value_each: int) -> Array:
+		bought += count
+		return [count, int(count * value_each * 0.5)]
+
 
 func check(ok: bool, what: String) -> void:
 	if not ok:
@@ -141,6 +170,20 @@ func _init() -> void:
 	check(fake.levels == (t2["jobs"][1]["patches"] as Array).size(), "every yard patch levelled once (%d)" % fake.levels)
 	check(bool(t2["jobs"][2].get("done", false)), "the logs were hauled")
 	check(fake.piles.size() == 1 and int(fake.piles.get(900, 0)) == 10 and int(t2.get("logs_piled", 0)) == 10, "ten logs on one pile (%s)" % str(fake.piles))
+
+	# The manager's sale: from 10 AM the next day, the yard's logs go to a trader and the copper to the town funds.
+	var sales: FakeTrade = FakeTrade.new()
+	again[0].trade = sales
+	again[0].cfg["sell_to"] = ["hob"]
+	clock = floor(clock / DAY) * DAY + DAY * 3.0 + 9.0 * 3600.0   # day 112, a work day
+	again[0].tick(1.0)   # 9 AM: wages, no sale yet
+	var before_sale: int = int(t2["funds_copper"])
+	check(sales.bought == 0, "no sale before 10 AM")
+	clock += 3600.0
+	again[0].tick(1.0)
+	again[0].tick(1.0)
+	check(sales.bought == 10 and int(t2["funds_copper"]) == before_sale + 20, "Tom sold the ten logs for 20 copper, once (%d logs, funds %d -> %d)" % [sales.bought, before_sale, int(t2["funds_copper"])])
+	check(int(fake.piles.get(900, -1)) == 0, "the pile is empty")
 
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)

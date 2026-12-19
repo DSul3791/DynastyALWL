@@ -20,6 +20,7 @@ var game_seconds: Callable           # () -> game seconds (game_clock.seconds)
 var ground_height: Callable          # (x, z) -> height
 var npcs                             # ServerNpcs: the hired staff walk as its NPCs (add_town_npc)
 var roster_changed: Callable         # () -> every client hears the NPC roster again (new staff)
+var trade                            # ServerTrade: the manager sells the town's goods to the traders (town_sell)
 var items                            # ServerItems: the crews' road stations, tree clearing and levelling (crew_road_station, crew_clear_trees, crew_level)
 var water_depth: Callable            # (Vector3) -> metres of water there (may be invalid)
 var _segs: Dictionary = {}           # job id -> the crew's live line {"a", "b", "n", "trees", "chunks"} (not saved: rebuilt from the job)
@@ -238,6 +239,7 @@ func tick(_delta: float) -> void:
 		_dirty = true
 
 	_work(now)
+	_sell(now)
 
 	if _dirty:
 		save()
@@ -521,13 +523,74 @@ func _haul_step(t: Dictionary, job: Dictionary) -> bool:
 			order.append(kind)   # each kind keeps its slot along the yard's end (the saved piles Dictionary comes back sorted)
 			y["pile_order"] = order
 
-		var k: int = order.find(kind)
-		var spot: Vector2 = Vector2(float(y["x"]), float(y["z"])) + dir * (float(y["half_l"]) - 4.0) + dir.orthogonal() * (-float(y["half_w"]) + 4.0 + 4.0 * float(k))
-		piles[kind] = items.crew_pile_logs(int(piles[kind]), _v3(spot), int(row[0]), int(row[1]), dir.orthogonal().angle(), str(t["id"]))
+		piles[kind] = items.crew_pile_logs(int(piles[kind]), _pile_spot(y, order.find(kind)), int(row[0]), int(row[1]), dir.orthogonal().angle(), str(t["id"]))
 		t["logs_piled"] = int(t.get("logs_piled", 0)) + int(row[1])
 
 	y["piles"] = piles
 	return false
+
+
+# Pile slot k along the yard's far end, 4 m apart.
+func _pile_spot(y: Dictionary, k: int) -> Vector3:
+	var dir: Vector2 = Vector2.from_angle(float(y["dir"]))
+	return _v3(Vector2(float(y["x"]), float(y["z"])) + dir * (float(y["half_l"]) - 4.0) + dir.orthogonal() * (-float(y["half_w"]) + 4.0 + 4.0 * float(k)))
+
+
+# The manager's sale (Dave 19 Dec 2026: the manager sells to the vendors, to keep them stocked and fill the town's coffers; the coffers pay the
+# workers). Once a game day from sell_hour, if the manager is paid: up to sell_logs_a_day logs off the yard's piles to the trader with the
+# fullest purse, at the price a trader pays anyone. Logs he will not take go back on their pile.
+func _sell(now: float) -> void:
+	if trade == null or items == null or fposmod(now, DAY_S) / 3600.0 < float(cfg.get("sell_hour", 10.0)):
+		return
+
+	for t in towns:
+		if int(t.get("sold_day", -1)) >= _day(now) or not t.has("yard"):
+			continue
+
+		var manager: String = ""
+
+		for id in t["staff"]:
+			if str(staff.get(str(id), {}).get("role", "")) == "manager":
+				manager = str(id)
+
+		if manager == "" or not paid_today(manager):
+			continue
+
+		t["sold_day"] = _day(now)
+		_dirty = true
+		var y: Dictionary = t["yard"]
+		var piles: Dictionary = y.get("piles", {})
+		var order: Array = y.get("pile_order", [])
+		var left: int = int(cfg.get("sell_logs_a_day", 20))
+
+		for kind in order:
+			if left <= 0:
+				break
+
+			var at: Vector3 = _pile_spot(y, order.find(kind))
+			var pile: int = items.crew_pile_find(int(piles.get(kind, -1)), at, int(kind), str(t["id"]))
+			var took: Array = items.crew_pile_take(pile, str(t["id"]), left)
+
+			if int(took[1]) <= 0:
+				continue
+
+			var buyer: String = ""
+
+			for npc_id in cfg.get("sell_to", trade.traders()):   # the start area's vendors, not a goblin camp's trader
+				if buyer == "" or trade.purse_of(str(npc_id)) > trade.purse_of(buyer):
+					buyer = str(npc_id)
+
+			var deal: Array = trade.town_sell(buyer, items.town_item_id(int(took[0])), int(took[1]), items.town_item_value(int(took[0]))) if buyer != "" else [0, 0]
+
+			if int(deal[0]) < int(took[1]):
+				piles[kind] = items.crew_pile_logs(pile, at, int(took[0]), int(took[1]) - int(deal[0]), Vector2.from_angle(float(y["dir"])).orthogonal().angle(), str(t["id"]))
+
+			if int(deal[0]) > 0:
+				left -= int(deal[0])
+				t["funds_copper"] = int(t["funds_copper"]) + int(deal[1])
+				_log(t, "%s sold %d %s to %s for %d copper; funds %d copper" % [staff[manager]["name"], int(deal[0]), items.town_item_id(int(took[0])), buyer, int(deal[1]), int(t["funds_copper"])])
+
+		y["piles"] = piles
 
 
 func _finish(t: Dictionary, job: Dictionary, what: String) -> bool:

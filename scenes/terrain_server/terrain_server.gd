@@ -1172,6 +1172,7 @@ func _ready() -> void:
 	trade = TradeScript.new()
 	trade.items = items
 	trade.npcs = npcs
+	town_work.trade = trade   # the town manager sells to the traders (server_town.gd _sell)
 	trade.game_seconds = func(): return game_clock.seconds
 	trade.setup(store_dir)
 	trade.in_save_set(items)   # shelves land in the same whole save as the packs that paid
