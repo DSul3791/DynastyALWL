@@ -146,7 +146,7 @@ var _plan_refusals: Array = []      # each refusal's text, in the order the serv
 const PLAN_QUIET_MSEC := 12000
 var plan_clear: bool = false        # --shot-plan-clear: move the plan (and the camera with it) to the nearest spot with no tree or structure in its footprint and flat ground
 var plan_rel: bool = false          # --shot-plan-rel=DX,DZ: plan_at is metres from the first shot's spot
-var _plan_state: int = 0            # 0 not started, 1 hammer given, 2 moved by --shot-plan-clear and waiting, 3 pieces sent
+var _plan_state: int = 0            # 0 not started, 1 hammer given, 2 moved by --shot-plan-clear and waiting, 3 anchor sent and waiting, 4 all sent
 var _plan_pending: Array = []       # the pieces to send once the server knows the moved body (state 2)
 const PLAN_MOVE_WAIT_MS := 8000     # after a --shot-plan-clear move: the server must have the new position before the pieces go, or they are "Too far to place that"
 var _plan_msec: int = 0
@@ -932,7 +932,7 @@ func _process(delta: float) -> void:
 	if _animals_t != 0 and now - _animals_t < 6000:
 		return
 
-	if plan_name != "" and _plan_state < 3:
+	if plan_name != "" and _plan_state < 4:
 		_place_plan(now)
 		return
 
@@ -2470,6 +2470,10 @@ func _place_plan(now: int) -> void:
 
 		return
 
+	if _plan_state == 3:
+		_send_plan_rest(now)
+		return
+
 	if plan_rel and not shots.is_empty():
 		plan_at += Vector2(float((shots[0]["pos"] as Vector3).x), float((shots[0]["pos"] as Vector3).z))
 		plan_rel = false
@@ -2489,7 +2493,7 @@ func _place_plan(now: int) -> void:
 		if str(p.get("name", "")) == plan_name:
 			plan = p
 
-	_plan_state = 3
+	_plan_state = 4
 	_plan_msec = now
 
 	if plan.is_empty():
@@ -2521,9 +2525,8 @@ func _place_plan(now: int) -> void:
 	_send_plan(pieces)
 
 
-# The plan's pieces sent as held_item._plan_step sends them, all at once (state 3).
+# The plan's pieces sent as held_item._plan_step sends them. The anchor goes first (state 3); the rest follow once its site stands (_send_plan_rest).
 func _send_plan(pieces: Array) -> void:
-	var Rules = load("res://src/shared/placement_rules.gd")
 	_plan_state = 3
 	_plan_msec = Time.get_ticks_msec()
 	_plan_sent = pieces
@@ -2531,16 +2534,50 @@ func _send_plan(pieces: Array) -> void:
 		_plan_notices[text] = int(_plan_notices.get(text, 0)) + 1
 		if not text.begins_with("Blueprint down"):   # the server's word for a placed site is no refusal
 			_plan_refusals.append(text))
+	_send_plan_piece(pieces[0])
 
-	for piece in pieces:
-		if piece.has("yaw_f"):   # a pipe run or a tap, as held_item._plan_step sends it (Net.ACT_PLAN_PIPE)
-			var code: int = int(round(float(piece["len"]) * 1000.0)) + 100000 * int(round((float(piece["pitch"]) + 90.0) * 100.0))
-			client.items.net.inventory_action.rpc_id(1, Net.ACT_PLAN_PIPE, int(piece["bp"]), code, int(round(float(piece["yaw_f"]) * 100.0)) % 36000, piece["pos"])
-			continue
 
-		client.items.net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), int(piece.get("lift", 0)) + Rules.PLAN_PLACE_FLAG, int(piece["yaw"]), piece["pos"])
+# The anchor's site stands (or PLAN_ANCHOR_WAIT_MS passed): every other piece is moved up or down by the anchor's site's height less the height
+# sent, then all are sent at once (state 4). The game's ghost sends the anchor already snapped, so there the two agree; here the anchor's height is
+# the ground at its middle, which a foundation on a slope does not stand at (Lane A 19 Dec 2026: 0.35 m low, so loft walls took the wall top or the
+# ceiling top by turns, the roof rings differed 0.12 m and a ridge corner fell to the loft floor).
+const PLAN_ANCHOR_WAIT_MS := 5000
 
-	print("shot runner: plan %s: %d pieces sent" % [plan_name, pieces.size()])
+
+func _send_plan_rest(now: int) -> void:
+	var anchor: Vector3 = _plan_sent[0]["pos"]
+	var site_y: float = NAN
+
+	for wid in client.items._world:
+		var row: Dictionary = client.items._world[wid]
+
+		if row.get("site") != null and Vector2((row["pos"] as Vector3).x - anchor.x, (row["pos"] as Vector3).z - anchor.z).length() < 0.7:
+			site_y = (row["pos"] as Vector3).y
+
+	if is_nan(site_y) and now - _plan_msec < PLAN_ANCHOR_WAIT_MS:
+		return
+
+	var dy: float = 0.0 if is_nan(site_y) else site_y - anchor.y
+	_plan_state = 4
+	_plan_msec = now
+
+	for index in range(1, _plan_sent.size()):
+		_plan_sent[index]["pos"] = (_plan_sent[index]["pos"] as Vector3) + Vector3(0.0, dy, 0.0)
+		_send_plan_piece(_plan_sent[index])
+
+	_plan_sent[0]["pos"] = anchor + Vector3(0.0, dy, 0.0)
+	print("shot runner: plan %s: %d pieces sent, %.2f m %s the anchor's site%s" % [plan_name, _plan_sent.size(), absf(dy), "up to" if dy >= 0.0 else "down to", " (no site: none moved)" if is_nan(site_y) else ""])
+
+
+func _send_plan_piece(piece: Dictionary) -> void:
+	var Rules = load("res://src/shared/placement_rules.gd")
+
+	if piece.has("yaw_f"):   # a pipe run or a tap, as held_item._plan_step sends it (Net.ACT_PLAN_PIPE)
+		var code: int = int(round(float(piece["len"]) * 1000.0)) + 100000 * int(round((float(piece["pitch"]) + 90.0) * 100.0))
+		client.items.net.inventory_action.rpc_id(1, Net.ACT_PLAN_PIPE, int(piece["bp"]), code, int(round(float(piece["yaw_f"]) * 100.0)) % 36000, piece["pos"])
+		return
+
+	client.items.net.inventory_action.rpc_id(1, Net.ACT_PLACE_BLUEPRINT, int(piece["bp"]), int(piece.get("lift", 0)) + Rules.PLAN_PLACE_FLAG, int(piece["yaw"]), piece["pos"])
 
 
 # --shot-plan-clear: the plan's footprint (its pieces' spread, 7.5 m more each side) is tried where it was asked, then on rings 6 m apart out to
