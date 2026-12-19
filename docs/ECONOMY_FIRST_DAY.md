@@ -1,5 +1,7 @@
 # First-day economy: cheap goods and sell lots (Sal, 1 Nov 2026)
 
+The town economy plan (19 Dec 2026) uses this picking rule to price gathered goods: [Town economy](design/TOWN_ECONOMY.md).
+
 **Dave's rule (2 Nov, replaces the 1 Nov one):** an average person picking and scraping all day earns a poor wage, barely enough for a meal and maybe a place to sleep that night. About 195 copper for 4 hours was too much.
 
 ## Target
