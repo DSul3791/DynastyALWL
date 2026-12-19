@@ -827,7 +827,7 @@ func _clearing_camp() -> void:
 	b.step(low, 0.25)
 	check(not low.has("bound_by") and said.any(func(t): return str(t).contains("got away")), "after a game hour he slips his bonds")
 
-	# His captor's line drops (parked): he waits, tied where he stands, however far off they were parked and however long it lasts; his time
+	# His captor's line drops (parked): he waits, tied where he stands, however far off they were parked, up to a game day (below); his time
 	# to slip free runs again only once they are back (coordinator's ruling, 23 Nov 2026).
 	animals.damage(low_id, 0.5, 7)
 	b.bind(low_id, 7)

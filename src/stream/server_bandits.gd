@@ -1964,7 +1964,8 @@ func captor_back(old_peer: int, new_peer: int) -> void:
 func _captive(a: Dictionary, dt: float) -> void:
 	var c: Dictionary = _clearing()
 	# His captor's line dropped (parked after 15 s): he waits, tied where he stands, and his time to slip free does not run (coordinator's
-	# ruling, 23 Nov 2026: a dropped line must not cost the player what they earned) until the captor is back or has left the game.
+	# ruling, 23 Nov 2026: a dropped line must not cost the player what they earned) until the captor is back or has left the game,
+	# for at most absent_captor_game_hours (one game day; coordinator, 19 Dec 2026): then he goes free.
 	if int(a.get("bound_by", 0)) < 0:
 		_link_captor(a)
 
