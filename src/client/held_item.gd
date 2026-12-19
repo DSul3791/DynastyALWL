@@ -2504,6 +2504,57 @@ func _over_tree(kit: String) -> bool:
 	return _tree_look_over
 
 
+# A saved plan's ghost (Dave 18 Dec 2026: the Office plan lost its front walls with no message; a tree and high ground refused pieces and the
+# ones above them had nothing to stand on): every piece is checked where it would go, as the server checks it, for a tree trunk through it
+# (PlacementRules.over_trunk) and, for a foundation, ground too far above or below (off_ground). Gives [pieces blocked, first piece's state].
+# Looked at again only when the ghost moves PLAN_LOOK_M, turns, or the plan or the trees change.
+const PLAN_LOOK_M := 0.25
+var _plan_look_key: Vector4 = Vector4.INF
+var _plan_look_plan: int = -1
+var _plan_look_version: int = -1
+var _plan_look: Array = [0, ""]
+var _plan_blocked_n: int = 0
+
+
+func _plan_blocked() -> Array:
+	var at: Vector3 = _blueprint_at
+	var key: Vector4 = Vector4(at.x, at.y, at.z, float(_blueprint_yaw))
+	var version: int = int(trunks_version.call()) if trunks_version.is_valid() else 0
+
+	if _plan_look_key.is_finite() and Vector3(key.x, key.y, key.z).distance_to(Vector3(_plan_look_key.x, _plan_look_key.y, _plan_look_key.z)) < PLAN_LOOK_M and key.w == _plan_look_key.w and blueprints.plan_picked == _plan_look_plan and version == _plan_look_version:
+		return _plan_look
+
+	_plan_look_key = key
+	_plan_look_plan = blueprints.plan_picked
+	_plan_look_version = version
+	var count: int = 0
+	var first: String = ""
+
+	for piece in blueprints.placements_of(blueprints.plan_picked, at, float(_blueprint_yaw)):
+		var kit: String = blueprints.kit_of(int(piece["bp"]))
+
+		if kit == "":
+			continue
+
+		var spot: Vector3 = piece["pos"]
+		var why: String = ""
+
+		if trunks_round.is_valid() and PlacementRules.over_trunk(_placement, kit, spot, deg_to_rad(float(piece["yaw"])), trunks_round.call(spot, PlacementRules.footprint_reach(_placement, kit))):
+			why = "tree"
+		elif bool(PlacementRules.structure_of_kit(_placement, kit).get("foundation", false)):
+			var terrain: float = _terrain_y(spot.x, spot.z, spot.y, 14.0)
+
+			if not is_nan(terrain):
+				why = PlacementRules.off_ground(_placement, kit, spot.y, terrain, false, false)
+
+		if why != "":
+			count += 1
+			first = why if first == "" else first
+
+	_plan_look = [count, first]
+	return _plan_look
+
+
 # The placement ghost for a held campfire: a ring on the ground where it would go, yellow in the open
 # and green under a tree's crown (Dave, 2026-10-20: fires under cover survive rain, open ones go out).
 # A left click on a red ghost says why it will not go down (Dave 5 Nov 2026: every placement that fails tells you the reason).
@@ -2792,6 +2843,15 @@ func _update_blueprint() -> void:
 	if blueprint_state == "":
 		var covered: bool = footprint != Vector2.ZERO or (_cover_at.is_valid() and _cover_at.call(_blueprint_at))
 		blueprint_state = "covered" if covered else "open"
+
+	_plan_blocked_n = 0
+
+	if (blueprint_state == "open" or blueprint_state == "covered") and blueprints.plan_picked >= 0:
+		var plan_check: Array = _plan_blocked()
+
+		if int(plan_check[0]) > 0:
+			_plan_blocked_n = int(plan_check[0])
+			blueprint_state = str(plan_check[1])   # the first piece's reason: the server would refuse it and leave the pieces on it unsupported
 
 	# The server refuses a spot more than PLACE_REACH_M (6 m) from the player's feet; the ghost's ray starts at the camera, which in third person
 	# is behind the body, so a green ghost could still be refused with "Too far to place that".
@@ -4335,6 +4395,9 @@ func _caption() -> String:
 
 	if _blueprinting():
 		var text: String = "%s blueprint" % blueprints.name_of(blueprints.picked) if blueprints.plan_picked < 0 else "%s (%d pieces)" % [blueprints.plans.plans[blueprints.plan_picked]["name"], blueprints.plans.plans[blueprints.plan_picked]["pieces"].size()]
+
+		if _reason() != "" and _plan_blocked_n > 0:
+			return text + "   (red: %d piece%s blocked: %s)" % [_plan_blocked_n, "" if _plan_blocked_n == 1 else "s", _reason()]
 
 		if _reason() != "":
 			return text + "   (red: %s)" % _reason()
