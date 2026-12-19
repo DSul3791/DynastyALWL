@@ -1,10 +1,14 @@
 extends RefCounted
 
-# Towns, first build (Dave 19 Dec 2026, thread "Build the town and NPC worker system"; handoff Dynasty_Town_Work_System_Claude_Handoff.md).
+# Towns (Dave 19 Dec 2026, thread "Build the town and NPC worker system"; design plan "Town planner and worker system", stage 1).
 # An admin plants a town flag where they aim (Ctrl+Shift+T). The flag reserves land out to a grand city (reserve_m), so no two town
-# circles ever overlap (Design_Ideas_Unapproved.md "Towns cannot overlap"). A second press inside the town sets the town hall where they
-# aim and hires the first staff there: the manager (Tom), the planner (Pax) and the workers. Each hire is a saved record with role-weighted
-# traits and skills that never reroll. Wages come from the town funds at each dawn; staff nobody could pay do not work that day.
+# circles ever overlap (Design_Ideas_Unapproved.md "Towns cannot overlap"). Planting hires the manager (Tom) at the flag; the manager then
+# hires the planner (Pax), and after him the workers, hire_after_h game hours apart (Dave: marker -> manager -> planner -> 3 workers).
+# A second press inside the town sets the town hall where they aim. Each hire is a saved record with role-weighted traits and skills that
+# never reroll. Wages come from the town funds at each dawn; staff nobody could pay do not work that day.
+# Job board (plan stage 1): once the planner is hired and the hall is set, Pax sets orders (road, yard, haul). Each order has a state
+# (open, claimed, working, stopped, done), its workers and its work front (i, row): a paid worker on shift takes the open order with the
+# lowest prio whose "after" orders are done, or helps the busiest one; at the end of the shift every order stops and keeps its front.
 # Everything is game rules: no LLM in this build. Saved whole in town.json beside the other server store files.
 
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file: whole-file writes
@@ -58,7 +62,13 @@ func admin_act(key: String, pos: Vector3) -> String:
 	if t["hall"] == null:
 		return set_hall(t, pos)
 
-	return "%s: town hall set, %d staff, funds %d copper. Circle %d m, land reserved %d m." % [t["name"], (t["staff"] as Array).size(), int(t["funds_copper"]), int(t["radius_m"]), int(t["reserve_m"])]
+	var board: Array = []
+
+	for job in t.get("jobs", []):
+		_order_ready(job)
+		board.append("%s %s%s" % [job["kind"], job["state"], " (%d)" % (job["workers"] as Array).size() if not (job["workers"] as Array).is_empty() else ""])
+
+	return "%s: town hall set, %d staff, funds %d copper. Circle %d m, land reserved %d m. Orders: %s." % [t["name"], (t["staff"] as Array).size(), int(t["funds_copper"]), int(t["radius_m"]), int(t["reserve_m"]), ", ".join(board) if not board.is_empty() else "none yet"]
 
 
 func plant(key: String, pos: Vector3) -> String:
@@ -74,8 +84,13 @@ func plant(key: String, pos: Vector3) -> String:
 		"hall": null, "staff": [], "paid_day": _day(_now()), "log": []}
 	towns.append(t)
 	_log(t, "flag planted by %s at %d, %d; funds %d copper" % [key, int(pos.x), int(pos.z), int(t["funds_copper"])])
+	var manager: Dictionary = _hire_role(t, "manager")   # the founder hires the manager at the flag (plan: priority list item 2)
 	save()
-	return "Town flag planted: %s. Circle %d m, land reserved %d m. Level the ground and build the town hall, then press again inside it." % [t["name"], int(t["radius_m"]), int(reserve)]
+
+	if roster_changed.is_valid():
+		roster_changed.call()
+
+	return "Town flag planted: %s. Circle %d m, land reserved %d m. %s is hired as manager; he hires the planner and the workers. Build the town hall, then press again inside it." % [t["name"], int(t["radius_m"]), int(reserve), str(manager.get("name", "Nobody"))]
 
 
 func set_hall(t: Dictionary, pos: Vector3) -> String:
@@ -84,19 +99,76 @@ func set_hall(t: Dictionary, pos: Vector3) -> String:
 
 	t["hall"] = {"x": pos.x, "z": pos.z}
 	_log(t, "town hall set at %d, %d" % [int(pos.x), int(pos.z)])
-	var names: Array = []
-
-	for row in cfg.get("staff", []):
-		names.append(str(_hire(t, row)["name"]))
-
-	t["paid_day"] = _day(_now())   # the first day is paid by the hiring
-	var plan_said: String = survey(t)
+	var plan_said: String = survey(t) if _has_role(t, "planner") else "Pax plans the work when the manager has hired him."
 	save()
 
-	if roster_changed.is_valid():
-		roster_changed.call()
+	if npcs != null:
+		for id in t["staff"]:
+			if npcs.npcs.has(str(id)):
+				npcs.npcs[str(id)]["home"] = stand_spot(staff[str(id)])   # the staff now stand by the hall, not the flag
 
-	return "%s town hall set. Hired: %s. %s" % [t["name"], ", ".join(names), plan_said]
+	return "%s town hall set. %s" % [t["name"], plan_said]
+
+
+# The staff rows of town.json with this role (in order).
+func _rows_of(role: String) -> Array:
+	return (cfg.get("staff", []) as Array).filter(func(row): return str(row.get("role", "worker")) == role)
+
+
+func _has_role(t: Dictionary, role: String) -> bool:
+	for id in t["staff"]:
+		if str(staff.get(str(id), {}).get("role", "")) == role:
+			return true
+
+	return false
+
+
+# Hires the first not yet hired row of this role ({} when all are hired).
+func _hire_role(t: Dictionary, role: String) -> Dictionary:
+	var have: int = 0
+
+	for id in t["staff"]:
+		if str(staff.get(str(id), {}).get("role", "")) == role:
+			have += 1
+
+	var rows: Array = _rows_of(role)
+
+	if have >= rows.size():
+		return {}
+
+	t["last_hire_s"] = _now()
+	return _hire(t, rows[have])
+
+
+# The manager's hiring (plan: priority list items 3 and 4): the planner hire_after_h.planner game hours after the manager, then every worker
+# row hire_after_h.workers game hours after the planner. Then, once the hall is set, Pax sets the orders.
+func _hire_next(t: Dictionary, now: float) -> void:
+	var gaps: Dictionary = cfg.get("hire_after_h", {})
+	var since_h: float = (now - float(t.get("last_hire_s", t.get("founded_s", 0.0)))) / 3600.0
+	var hired: Dictionary = {}
+
+	if not _has_role(t, "manager"):
+		return
+
+	if not _has_role(t, "planner"):
+		if since_h >= float(gaps.get("planner", 1.0)):
+			hired = _hire_role(t, "planner")
+	elif since_h >= float(gaps.get("workers", 1.0)):
+		var row: Dictionary = _hire_role(t, "worker")
+
+		while not row.is_empty():
+			hired = row
+			row = _hire_role(t, "worker")
+
+	if not hired.is_empty():
+		_dirty = true
+
+		if roster_changed.is_valid():
+			roster_changed.call()
+
+	if t["hall"] != null and not t.has("jobs") and _has_role(t, "planner"):
+		survey(t)
+		_dirty = true
 
 
 func _hire(t: Dictionary, row: Dictionary) -> Dictionary:
@@ -161,13 +233,14 @@ func town_of(id: String) -> Dictionary:
 func stand_spot(rec: Dictionary) -> Vector3:
 	var t: Dictionary = town_of(str(rec["town"]))
 
-	if t.is_empty() or t["hall"] == null:
+	if t.is_empty():
 		return Vector3.INF
 
+	var base: Vector2 = Vector2(float(t["hall"]["x"]), float(t["hall"]["z"])) if t["hall"] != null else Vector2(float(t["x"]), float(t["z"]))   # by the flag until the hall is set
 	var off: Array = cfg.get("stand_offsets", {}).get(str(rec["role"]), [0.0, 4.0])
 	var side: float = (float(int(rec["slot"]) % 5) - 2.0) * 1.5 if str(rec["role"]) == "worker" else 0.0
-	var x: float = float(t["hall"]["x"]) + float(off[0]) + side
-	var z: float = float(t["hall"]["z"]) + float(off[1])
+	var x: float = base.x + float(off[0]) + side
+	var z: float = base.y + float(off[1])
 	return Vector3(x, float(ground_height.call(x, z)) if ground_height.is_valid() else 0.0, z)
 
 
@@ -195,19 +268,22 @@ func plan(npc: Dictionary) -> Dictionary:
 	if spot == Vector3.INF:
 		return {}
 
-	var job_at: Vector3 = work_spot(rec) if str(rec["role"]) == "worker" and paid_today(str(rec["id"])) else Vector3.INF
+	var order: Dictionary = take_order(rec) if str(rec["role"]) == "worker" and paid_today(str(rec["id"])) else {}
+	var job_at: Vector3 = work_spot(rec) if not order.is_empty() else Vector3.INF
 
 	if job_at != Vector3.INF:
 		if Vector2(job_at.x - npc["pos"].x, job_at.z - npc["pos"].z).length() > 1.5:
 			return {"goal": job_at, "mps": 1.6}
 
+		order["state"] = "working"   # at the work front
 		return {"work": true}
 
 	if Vector2(spot.x - npc["pos"].x, spot.z - npc["pos"].z).length() > 0.6:
 		return {"goal": spot, "mps": 1.3}
 
 	var t: Dictionary = town_of(str(rec["town"]))
-	return {"face": Vector3(float(t["hall"]["x"]), spot.y, float(t["hall"]["z"])), "work": false}
+	var face: Vector2 = Vector2(float(t["hall"]["x"]), float(t["hall"]["z"])) if t["hall"] != null else Vector2(float(t["x"]), float(t["z"]))
+	return {"face": Vector3(face.x, spot.y, face.y), "work": false}
 
 
 # Pays the day's wages once per game day, at the start of the shift. Staff nobody could pay keep their old paid_day (they stay at the hall).
@@ -215,7 +291,16 @@ func tick(_delta: float) -> void:
 	var now: float = _now()
 	var today: int = _day(now)
 
+	for t in towns:
+		_hire_next(t, now)
+
 	if not on_shift(now):
+		for t in towns:
+			_stop_orders(t)
+
+		if _dirty:
+			save()
+
 		return
 
 	for t in towns:
@@ -255,6 +340,7 @@ func paid_today(id: String) -> bool:
 # the yard levelled at the edge of the circle. Picks, open to Dave: 16 headings, the land's mean height out to the reserve, a dry yard spot.
 func survey(t: Dictionary) -> String:
 	if not ground_height.is_valid():
+		t["jobs"] = []   # no survey now; the next hall press tries again (never every frame)
 		return ""
 
 	var yard: Dictionary = cfg.get("yard", {})
@@ -286,6 +372,7 @@ func survey(t: Dictionary) -> String:
 			best_dir = dir
 
 	if best_dir == Vector2.ZERO:
+		t["jobs"] = []   # the next hall press tries again (never every frame)
 		_log(t, "Pax found no dry yard spot")
 		return "Pax found no dry spot for the yard."
 
@@ -303,7 +390,7 @@ func survey(t: Dictionary) -> String:
 
 	if road_from.distance_to(road_end) > 2.0:
 		var n: int = int(ceil(road_from.distance_to(road_end) / float(cfg.get("road_station_m", 0.7)))) + 1
-		jobs.append({"id": "%s_road1" % t["id"], "kind": "road", "a": [road_from.x, road_from.y], "b": [road_end.x, road_end.y], "n": n, "i": 0})
+		jobs.append({"id": "%s_road1" % t["id"], "kind": "road", "a": [road_from.x, road_from.y], "b": [road_end.x, road_end.y], "n": n, "i": 0, "prio": 1})
 
 	var rows: int = int(ceil(half_w * 2.0 / 2.0)) + 1   # tree rows 2 m apart: a road's tree reach either side
 	var side: Vector2 = best_dir.orthogonal()
@@ -327,7 +414,7 @@ func survey(t: Dictionary) -> String:
 		level_y += float(ground_height.call(float(patch[0]), float(patch[1])))
 
 	level_y /= float(maxi(patches.size(), 1))
-	jobs.append({"id": "%s_yard1" % t["id"], "kind": "yard", "rows": rows, "row": 0, "patches": patches, "i": 0, "y": level_y, "tries": 0})
+	jobs.append({"id": "%s_yard1" % t["id"], "kind": "yard", "rows": rows, "row": 0, "patches": patches, "i": 0, "y": level_y, "tries": 0, "prio": 2})
 	var stops: Array = []   # where the haulers look for logs: along the road every 5 m, then over the yard
 
 	if road_from.distance_to(road_end) > 2.0:
@@ -339,8 +426,11 @@ func survey(t: Dictionary) -> String:
 			d += 5.0
 
 	stops.append_array(patches)
-	jobs.append({"id": "%s_haul1" % t["id"], "kind": "haul", "stops": stops, "i": 0})
+	jobs.append({"id": "%s_haul1" % t["id"], "kind": "haul", "stops": stops, "i": 0, "prio": 3, "after": jobs.map(func(j): return str(j["id"]))})   # the logs are hauled once the road and the yard have left them
 	t["jobs"] = jobs
+
+	for job in jobs:
+		_order_ready(job)
 	_log(t, "Pax: yard at %d, %d toward the high ground, road %d m from the hall" % [int(centre.x), int(centre.y), int(road_from.distance_to(road_end))])
 	return "Pax put the storage yard at %d, %d, at the town's edge toward the high ground. The workers build the road from the hall to it, then level it." % [int(centre.x), int(centre.y)]
 
@@ -349,13 +439,98 @@ func _v3(p: Vector2) -> Vector3:
 	return Vector3(p.x, float(ground_height.call(p.x, p.y)) if ground_height.is_valid() else 0.0, p.y)
 
 
-# The first job not done, or {}.
-func _job_of(t: Dictionary) -> Dictionary:
+# --- The job board (plan: order system) ---
+
+# An order's board fields, also for a town saved before the board (its jobs had only "done").
+static func _order_ready(job: Dictionary) -> void:
+	if not job.has("state"):
+		job["state"] = "done" if bool(job.get("done", false)) else "open"
+
+	if not job.has("workers"):
+		job["workers"] = []
+
+	if not job.has("prio"):
+		job["prio"] = {"road": 1, "yard": 2, "haul": 3}.get(str(job.get("kind", "")), 9)
+
+
+func _done(t: Dictionary, id: String) -> bool:
 	for job in t.get("jobs", []):
-		if not bool(job.get("done", false)):
+		if str(job["id"]) == id:
+			return str(job["state"]) == "done"
+
+	return true
+
+
+# Open (or stopped) and every "after" order done.
+func _claimable(t: Dictionary, job: Dictionary) -> bool:
+	if not str(job["state"]) in ["open", "stopped", "claimed", "working"]:
+		return false
+
+	for id in job.get("after", []):
+		if not _done(t, str(id)):
+			return false
+
+	return true
+
+
+# The order this worker holds, or the one it takes now: the free order with the lowest prio (the one it held yesterday first), else it helps
+# the claimable order with the fewest hands (a worker never stands idle while the board has work). {} when the board has nothing for it.
+func take_order(rec: Dictionary) -> Dictionary:
+	var t: Dictionary = town_of(str(rec["town"]))
+
+	if t.is_empty():
+		return {}
+
+	var id: String = str(rec["id"])
+	var free: Dictionary = {}
+	var help: Dictionary = {}
+
+	for job in t.get("jobs", []):
+		_order_ready(job)
+
+		if (job["workers"] as Array).has(id) and str(job["state"]) != "done":
+			return job
+
+		if not _claimable(t, job):
+			continue
+
+		if (job["workers"] as Array).is_empty():
+			if free.is_empty() or int(job["prio"]) < int(free["prio"]) or (int(job["prio"]) == int(free["prio"]) and str(job.get("last", "")) == id):
+				free = job
+		elif help.is_empty() or (job["workers"] as Array).size() < (help["workers"] as Array).size():
+			help = job
+
+	var pick: Dictionary = free if not free.is_empty() else help
+
+	if pick.is_empty():
+		return {}
+
+	(pick["workers"] as Array).append(id)
+
+	if str(pick["state"]) in ["open", "stopped"]:
+		pick["state"] = "claimed"
+
+	_dirty = true
+	return pick
+
+
+# The order a worker holds now ({} with none).
+func order_of(rec: Dictionary) -> Dictionary:
+	for job in town_of(str(rec["town"])).get("jobs", []):
+		if (job.get("workers", []) as Array).has(str(rec["id"])) and str(job.get("state", "")) != "done":
 			return job
 
 	return {}
+
+
+# End of the shift: every order with workers stops; its work front (i, row) stays, and each worker takes it again first tomorrow.
+func _stop_orders(t: Dictionary) -> void:
+	for job in t.get("jobs", []):
+		if str(job.get("state", "")) in ["claimed", "working"]:
+			job["last"] = str((job["workers"] as Array)[0]) if not (job["workers"] as Array).is_empty() else ""
+			job["state"] = "stopped"
+			job["workers"] = []
+			_dirty = true
 
 
 func _seg(job: Dictionary) -> Dictionary:
@@ -383,7 +558,7 @@ func _row_seg(t: Dictionary, job: Dictionary, k: int) -> Dictionary:
 # Where a worker is working now: the job's work face, each worker a little apart. INF with no job.
 func work_spot(rec: Dictionary) -> Vector3:
 	var t: Dictionary = town_of(str(rec["town"]))
-	var job: Dictionary = _job_of(t) if not t.is_empty() else {}
+	var job: Dictionary = order_of(rec) if not t.is_empty() else {}
 
 	if job.is_empty():
 		return Vector3.INF
@@ -417,30 +592,29 @@ func _work(now: float) -> void:
 		return
 
 	for t in towns:
-		var job: Dictionary = _job_of(t)
+		for job in t.get("jobs", []):
+			if str(job.get("state", "")) != "working":
+				continue   # only an order whose workers reached its front moves
 
-		if job.is_empty():
-			continue
+			var hands: int = 0
 
-		var hands: int = 0
+			for id in job["workers"]:
+				if paid_today(str(id)):
+					hands += 1
 
-		for id in t["staff"]:
-			if str(staff.get(str(id), {}).get("role", "")) == "worker" and paid_today(str(id)):
-				hands += 1
+			if hands == 0:
+				continue
 
-		if hands == 0:
-			continue
+			job["acc"] = float(job.get("acc", 0.0)) + dt_h * float(hands) * float(cfg.get(str(job["kind"]) + "_steps_per_hour", 30.0))
+			var steps: int = mini(int(floor(float(job["acc"]))), int(cfg.get("steps_a_tick", 4)))
+			job["acc"] = float(job["acc"]) - float(steps)
 
-		job["acc"] = float(job.get("acc", 0.0)) + dt_h * float(hands) * float(cfg.get(str(job["kind"]) + "_steps_per_hour", 30.0))
-		var steps: int = mini(int(floor(float(job["acc"]))), int(cfg.get("steps_a_tick", 4)))
-		job["acc"] = float(job["acc"]) - float(steps)
+			for _n in steps:
+				if _step_job(t, job):
+					break
 
-		for _n in steps:
-			if _step_job(t, job):
-				break
-
-		if steps > 0:
-			_dirty = true   # saved when work was done, never every frame
+			if steps > 0:
+				_dirty = true   # saved when work was done, never every frame
 
 
 # One step of a job; true when the job is done.
@@ -595,6 +769,8 @@ func _sell(now: float) -> void:
 
 func _finish(t: Dictionary, job: Dictionary, what: String) -> bool:
 	job["done"] = true
+	job["state"] = "done"
+	job["workers"] = []   # each takes the next order on its next step
 	_log(t, what)
 	return true
 
@@ -639,6 +815,14 @@ func _load() -> void:
 
 	towns = (parsed as Dictionary).get("towns", [])
 	staff = (parsed as Dictionary).get("staff", {})
+
+	for t in towns:
+		for job in t.get("jobs", []):
+			_order_ready(job)
+
+			if str(job["state"]) in ["claimed", "working"]:
+				job["state"] = "stopped"   # nobody holds an order across a restart: the workers take them again at their next step
+				job["workers"] = []
 
 	for id in staff:
 		_add_to_npcs(staff[id])
