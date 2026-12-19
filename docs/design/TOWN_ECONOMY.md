@@ -285,6 +285,14 @@ Rules:
 4. Surplus goods go on sale at the works: to players at the market retail price, to vendors at W.
 5. The mason yard uses town stone. Cut stone blocks are the main stone sale good. The town also sells raw stone by the lot (Q3).
 
+### What the town sells (Dave, 19 Dec 2026)
+
+"In the beginning, they sell anything to make money. Until they can afford to set up their own Blacksmith and sawmill. After that, they don't have to sell stuff off anymore. But they [should still sell] a little bit like 10% or 20% for the sake of the economy."
+
+1. Before the town has its own blacksmith (smithy) and sawmill (log mill): the town sells all the raw goods it brings in to the vendors. These sales pay the wages.
+2. After the town has both: the town keeps most raw goods for its own works and builds. It still sells 10% to 20% of each raw good to the vendors, so the vendors and the players get goods.
+3. Assumption: the town sells 15% (the middle of Dave's range) until play shows a better share.
+
 ### Example: one Copper - Axe
 
 The recipe is 2 copper ingots and 1 stick at a forge.
