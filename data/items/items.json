@@ -12160,7 +12160,7 @@
 			"thatch_triangle_foundation": {
 				"number": 1779,
 				"name": "Crude - Triangle foundation",
-				"description": "A crude foundation in the shape of a triangle, each side 4 m. It snaps to the side of any foundation; walls stand on its sides.",
+				"description": "A triangle foundation, each side 4 m. It meets any foundation's side; walls stand on its sides.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12170,7 +12170,7 @@
 			"log_triangle_foundation": {
 				"number": 1780,
 				"name": "Rustic - Triangle foundation",
-				"description": "A rustic foundation in the shape of a triangle, each side 4 m. It snaps to the side of any foundation; walls stand on its sides.",
+				"description": "A triangle foundation, each side 4 m. It meets any foundation's side; walls stand on its sides.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12180,7 +12180,7 @@
 			"wood_triangle_foundation": {
 				"number": 1781,
 				"name": "Refined - Triangle foundation",
-				"description": "A refined foundation in the shape of a triangle, each side 4 m. It snaps to the side of any foundation; walls stand on its sides.",
+				"description": "A triangle foundation, each side 4 m. It meets any foundation's side; walls stand on its sides.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12190,7 +12190,7 @@
 			"stone_triangle_foundation": {
 				"number": 1782,
 				"name": "Sturdy - Triangle foundation",
-				"description": "A sturdy foundation in the shape of a triangle, each side 4 m. It snaps to the side of any foundation; walls stand on its sides.",
+				"description": "A triangle foundation, each side 4 m. It meets any foundation's side; walls stand on its sides.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12200,7 +12200,7 @@
 			"brick_triangle_foundation": {
 				"number": 1783,
 				"name": "Superior - Triangle foundation",
-				"description": "A superior foundation in the shape of a triangle, each side 4 m. It snaps to the side of any foundation; walls stand on its sides.",
+				"description": "A triangle foundation, each side 4 m. It meets any foundation's side; walls stand on its sides.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12210,7 +12210,7 @@
 			"engineered_triangle_foundation": {
 				"number": 1784,
 				"name": "Engineered - Triangle foundation",
-				"description": "A engineered foundation in the shape of a triangle, each side 4 m. It snaps to the side of any foundation; walls stand on its sides.",
+				"description": "A triangle foundation, each side 4 m. It meets any foundation's side; walls stand on its sides.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12220,7 +12220,7 @@
 			"fortified_triangle_foundation": {
 				"number": 1785,
 				"name": "Fortified - Triangle foundation",
-				"description": "A fortified foundation in the shape of a triangle, each side 4 m. It snaps to the side of any foundation; walls stand on its sides.",
+				"description": "A triangle foundation, each side 4 m. It meets any foundation's side; walls stand on its sides.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12230,7 +12230,7 @@
 			"log_triangle_ceiling": {
 				"number": 1786,
 				"name": "Rustic - Triangle ceiling",
-				"description": "A rustic ceiling in the shape of a triangle, each side 2 m. It lies on a triangle foundation's walls or beside another ceiling.",
+				"description": "A triangle ceiling, each side 2 m. It lies on a triangle foundation's walls or beside any ceiling.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12240,7 +12240,7 @@
 			"wood_triangle_ceiling": {
 				"number": 1787,
 				"name": "Refined - Triangle ceiling",
-				"description": "A refined ceiling in the shape of a triangle, each side 2 m. It lies on a triangle foundation's walls or beside another ceiling.",
+				"description": "A triangle ceiling, each side 2 m. It lies on a triangle foundation's walls or beside any ceiling.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12250,7 +12250,7 @@
 			"stone_triangle_ceiling": {
 				"number": 1788,
 				"name": "Sturdy - Triangle ceiling",
-				"description": "A sturdy ceiling in the shape of a triangle, each side 2 m. It lies on a triangle foundation's walls or beside another ceiling.",
+				"description": "A triangle ceiling, each side 2 m. It lies on a triangle foundation's walls or beside any ceiling.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12260,7 +12260,7 @@
 			"brick_triangle_ceiling": {
 				"number": 1789,
 				"name": "Superior - Triangle ceiling",
-				"description": "A superior ceiling in the shape of a triangle, each side 2 m. It lies on a triangle foundation's walls or beside another ceiling.",
+				"description": "A triangle ceiling, each side 2 m. It lies on a triangle foundation's walls or beside any ceiling.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12270,7 +12270,7 @@
 			"engineered_triangle_ceiling": {
 				"number": 1790,
 				"name": "Engineered - Triangle ceiling",
-				"description": "A engineered ceiling in the shape of a triangle, each side 2 m. It lies on a triangle foundation's walls or beside another ceiling.",
+				"description": "A triangle ceiling, each side 2 m. It lies on a triangle foundation's walls or beside any ceiling.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12280,7 +12280,7 @@
 			"fortified_triangle_ceiling": {
 				"number": 1791,
 				"name": "Fortified - Triangle ceiling",
-				"description": "A fortified ceiling in the shape of a triangle, each side 2 m. It lies on a triangle foundation's walls or beside another ceiling.",
+				"description": "A triangle ceiling, each side 2 m. It lies on a triangle foundation's walls or beside any ceiling.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
