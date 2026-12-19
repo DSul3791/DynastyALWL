@@ -55,6 +55,7 @@ const GeneratorScript := preload("res://src/worldgen/runtime/terrain_generator.g
 const SwimScript := preload("res://src/shared/swim.gd")
 const TileDataScript := preload("res://src/worldgen/runtime/tile_terrain_data.gd")
 const NpcsScript := preload("res://src/stream/server_npcs.gd")
+const TownScript := preload("res://src/stream/server_town.gd")
 const PlayersScript := preload("res://src/stream/server_players.gd")
 const CuesScript := preload("res://src/stream/server_action_cues.gd")
 const FishSignsScript := preload("res://src/server/server_fish_signs.gd")
@@ -149,6 +150,7 @@ var _send_round: int = 0
 var identity = IdentityScript.new()      # who a peer is (src/stream/identity_provider.gd): the swap point for real logins
 var items                              # ServerItems: inventories and world items
 var npcs                               # ServerNpcs: classic NPCs (protocol 45)
+var town_work                          # ServerTown: town flags, town halls, hired staff and wages (data/npcs/town.json)
 var players                            # ServerPlayers: what each player sees of the others (protocol 151)
 var cues                               # ServerActionCues: other players' blows, picks and crafts heard nearby (protocol 156)
 var fish_signs                         # ServerFishSigns: fish jumps and shadows near players (protocol 169)
@@ -798,6 +800,15 @@ func _ready() -> void:
 	npcs.rain_now = func(): return float(weather.get("rain", 0.0))
 	npcs.rain_at = func(pos): return float(_weather_here(pos).get("rain", 0.0))   # town people shelter from the rain over the town, not the starter row's
 	npcs.setup(store_dir)
+	town_work = TownScript.new()
+	town_work.game_seconds = func(): return game_clock.seconds
+	town_work.ground_height = func(x, z): return generator.surface_height(x, z)
+	town_work.npcs = npcs
+	town_work.items = items
+	town_work.water_depth = func(pos): return items.water_depth_at.call(pos) if items.water_depth_at.is_valid() else 0.0
+	town_work.roster_changed = func(): net.npc_roster.rpc(npcs.roster())   # new staff: every client hears the roster again (rare: once per hiring)
+	npcs.town_plan = func(npc): return town_work.plan(npc)
+	town_work.setup(store_dir)
 	tribes = TribesScript.new()
 	tribes.items = items
 	tribes.npcs = npcs
@@ -4029,6 +4040,8 @@ func _on_admin_place(peer: int, kind: String, pos: Vector3, arg: String) -> void
 			animals.spawn(arg, pos.x, pos.z)
 	elif kind == "carcass":
 		items.make_carcass(arg, pos)
+	elif kind == "town":
+		net.notice.rpc_id(peer, town_work.admin_act(items.key_of(peer), pos))   # Ctrl+Shift+T: plant a town flag, or set the town hall and hire the staff
 
 
 # A small file written whole and taken away again: a read-only store, or one with no room for a save, stops the start with a clear line
@@ -4104,6 +4117,7 @@ func _process(delta: float) -> void:
 	_events.mark("npcs")
 	npcs.unwell = dialogue.router.is_unwell()
 	tribes.tick(delta)
+	town_work.tick(delta)
 	npcs.tick(delta)
 	trade.watch_tick()
 	_events.mark("animals")
@@ -4778,6 +4792,9 @@ func _exit_tree() -> void:
 
 	if animals != null and animals.companions != null:
 		animals.companions.save()   # companions (companions.json)
+
+	if town_work != null:
+		town_work.save()   # towns and their staff (town.json)
 
 	if animals != null and animals.wolves != null:
 		animals.wolves.save_dens()   # wolf dens (wolf_dens.json)

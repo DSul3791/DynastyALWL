@@ -4330,6 +4330,18 @@ func _admin_rabbit() -> void:
 		net.admin_place.rpc_id(1, "animal", hit["position"], "rabbit")
 
 
+# Ctrl+Shift+T (admin, Dave 19 Dec 2026): plant a town flag where the crosshair meets the ground (up to 80 m away); inside a town with no
+# hall, set the town hall there and hire the first staff. The server checks the admin key and answers with a notice.
+func _admin_town() -> void:
+	var origin: Vector3 = camera.global_position
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(origin, origin - camera.global_transform.basis.z * 80.0)
+	query.exclude = [body.get_rid()]
+	var hit: Dictionary = body.get_world_3d().direct_space_state.intersect_ray(query)
+
+	if not hit.is_empty():
+		net.admin_place.rpc_id(1, "town", hit["position"], "")
+
+
 func _thousands(value: int) -> String:
 	var text: String = str(value)
 	var out: String = ""
@@ -6386,6 +6398,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_go_to_npc()
 		elif KeyBindings.matches(event, "admin_rabbit"):
 			_admin_rabbit()
+		elif KeyBindings.matches(event, "admin_town") and is_admin_here:
+			_admin_town()
 		elif KeyBindings.matches(event, "admin_spyglass"):
 			_toggle_spyglass()
 		elif KeyBindings.matches(event, "photo"):

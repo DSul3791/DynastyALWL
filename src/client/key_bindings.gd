@@ -81,6 +81,7 @@ const ACTIONS := [
 	["admin_rabbit", "Admin: put a rabbit where you aim", "Admin and debug", CONTEXT_WORLD, KEY_R, true, true, false],
 	["admin_dig", "Admin: dig a hole where you aim", "Admin and debug", CONTEXT_WORLD, KEY_X, true, true, false],
 	["admin_spyglass", "Admin: spyglass (toggle; wheel zooms)", "Admin and debug", CONTEXT_WORLD, KEY_L, true, true, false],
+	["admin_town", "Admin: plant a town flag, or set the town hall, where you aim", "Admin and debug", CONTEXT_WORLD, KEY_T, true, true, false],
 	["jitter_test", "Float jitter test", "Admin and debug", CONTEXT_WORLD, KEY_J, true, true, false],
 	["gpu_probe", "GPU probe", "Admin and debug", CONTEXT_WORLD, KEY_P, true, true, false],
 	# Dave 5 Nov 2026 (every river and lake vanished while flying): fly down (Ctrl) + fly faster (Shift) + forward (W) is Ctrl+Shift+W, which hid all the
