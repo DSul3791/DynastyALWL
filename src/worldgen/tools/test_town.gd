@@ -286,8 +286,7 @@ func _init() -> void:
 	check(sales.bought == 10 and int(t2["funds_copper"]) == before_sale + 20, "Tom sold the ten logs for 20 copper, once (%d logs, funds %d -> %d)" % [sales.bought, before_sale, int(t2["funds_copper"])])
 	check(int(fake.piles.get(900, -1)) == 0, "the pile is empty")
 	var miners: int = (t2["staff"] as Array).filter(func(id): return str(again[0].staff[id]["role"]) == "miner").size()
-	check(miners == 3 and (t2["staff"] as Array).size() == 8 and bool(t2.get("mining", false)), "with the yard levelled Tom hires the three miners (%d of %d staff)" % [miners, (t2["staff"] as Array).size()])
-	check((t2["jobs"] as Array).filter(func(j): return str(j["kind"]) == "mine").is_empty(), "flat ground, no Mountain Rd: no mine orders")
+	check(miners == 0 and (t2["staff"] as Array).size() == 5 and (t2["jobs"] as Array).filter(func(j): return str(j["kind"]) == "mine").is_empty(), "flat ground, no road to the mountains: no miners and no mine orders (%d miners)" % miners)
 
 	# The hall set before Pax is hired: Pax plans when Tom hires him.
 	var early: String = again[0].admin_act("admin", Vector3(6000.0, 0.0, 1000.0))
@@ -438,6 +437,8 @@ func _init() -> void:
 		scan_town._step_job(st, mj)
 
 	check(bool(mj.get("deliver", false)) and str(mj["state"]) == "claimed" and int(mj["pack"]["3"]) == 20, "ten steps fill a pack of 20; the miner takes it to the yard (%s)" % str(mj["pack"]))
+	scan_town._step_job(st, mj)
+	check(int(mj["pack"]["3"]) == 20 and wet.rock_stones == 10, "no more stones while the pack goes to the yard")
 	scan_town._deliver(st, mj)
 	check(wet.goods_laid.size() == 1 and int(wet.goods_laid[0][1]) == 20 and int(st.get("goods_piled", 0)) == 20 and (mj["pack"] as Dictionary).is_empty() and not bool(mj["deliver"]), "20 stones on the yard's goods pile")
 	mj["state"] = "working"

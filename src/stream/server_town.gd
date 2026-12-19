@@ -178,7 +178,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 			hired = row
 			row = _hire_role(t, "worker")
 
-		if hired.is_empty() and _yard_done(t) and since_h >= float(gaps.get("miners", 1.0)):   # stage 5: the miners once the yard is ready for their goods
+		if hired.is_empty() and _yard_done(t) and since_h >= float(gaps.get("miners", 1.0)) and not _mountain_road(t).is_empty():   # stage 5: the miners once the yard is ready for their goods (none without a road to the mountains)
 			row = _hire_role(t, "miner")
 
 			while not row.is_empty():
@@ -766,6 +766,9 @@ func plan_mining(t: Dictionary) -> void:
 # One miner's step: stones (now and then flint or ore) off the rock nearest the road piece into the job's pack. A full pack, or no rock left
 # with a part pack, goes to the yard (work_spot; plan() lays it on the piles on arrival). No rock and an empty pack empty_tries times: done.
 func _mine_step(t: Dictionary, job: Dictionary) -> bool:
+	if bool(job.get("deliver", false)):
+		return false   # the pack is on its way to the yard (more steps of this tick wait)
+
 	var mc: Dictionary = cfg.get("mining", {})
 	var pack: Dictionary = job.get("pack", {})
 	var got: Dictionary = items.crew_mine(_seg(job), float(mc.get("reach_m", 30.0)), int(mc.get("stones_a_step", 2)), float(mc.get("ore_share", 0.3)))
