@@ -210,7 +210,7 @@ func _level_checks(cfg: Dictionary) -> void:
 	said.clear()
 	items.report_position(1, Vector3(x0, 10.0, 497.0))
 	items.place_piece(1, BASE_KIT, Vector3(x0, 10.0, 500.0), 0, 0)
-	var placed: Array = rows_of(BASE_KIND).filter(func(id): return not before.has(id))
+	var placed: Array = rows_of(BASE_KIND).filter(func(pid): return not before.has(pid))
 	check(placed.size() == 1, "the foundation goes down on the knee (%s)" % str(said))
 
 	if placed.size() != 1:
@@ -225,7 +225,7 @@ func _level_checks(cfg: Dictionary) -> void:
 
 	var job: Dictionary = items._foundation_levels[id]
 
-	for n in 400:
+	for _n in 400:
 		if not items._foundation_levels.has(id):
 			break
 
