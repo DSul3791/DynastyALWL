@@ -467,6 +467,19 @@ class Index:
 		return false
 
 
+	# The highest cover-box top of the built roofs and ceilings over (x, z) that reach above `above_y` (-INF when none): a fireplace's chimney
+	# rises clear of them (PieceLook.fireplace_chimney_top).
+	func highest_roof_over(x: float, z: float, above_y: float) -> float:
+		var best: float = -INF
+		var at: Vector3 = Vector3(x, above_y, z)
+
+		for key in _roof_cells.get(Vector2i(int(floor(x / CELL_M)), int(floor(z / CELL_M))), []):
+			if _roof_covers(_roofs[key], at):
+				best = maxf(best, float(_roofs[key][7]))
+
+		return best
+
+
 	func covers(pos: Vector3) -> bool:
 		var cx: int = int(floor(pos.x / CELL_M))
 		var cz: int = int(floor(pos.z / CELL_M))

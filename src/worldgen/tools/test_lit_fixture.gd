@@ -8,6 +8,7 @@ const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const BuildingLook := preload("res://src/client/building_look.gd")
 const PieceLook := preload("res://src/client/piece_look.gd")
+const Cover := preload("res://src/shared/cover.gd")
 
 var failures: int = 0
 
@@ -98,6 +99,29 @@ func _init() -> void:
 	check(parts >= 2 and PieceLook.FIREPLACE_CHIMNEY_TOP_M >= 8.5, "the fireplace has its own chimney, %.1f m tall (an 8 m wide 45 degree roof peaks at 8 m)" % PieceLook.FIREPLACE_CHIMNEY_TOP_M)
 	var view: String = FileAccess.get_file_as_string("res://src/client/inventory_view.gd")
 	check(view.contains("PieceLook.fireplace_chimney(model") and view.contains("plume.position = Vector3(0.0, PieceLook.FIREPLACE_CHIMNEY_TOP_M + 0.2") and view.contains("tall.name = \"ForgeTall\"") and view.contains("\t\t\t\t_fireplace_smoke(node, state)"), "the chimney is on every fireplace look, and a lit fireplace smokes from its top")
+
+	# Dynamic chimney (Dave 19 Dec 2026): it grows in whole sections past the highest roof or ceiling over it, never below the 1-storey height.
+	check(is_equal_approx(PieceLook.fireplace_chimney_top(-INF), PieceLook.FIREPLACE_CHIMNEY_TOP_M), "with no roof over it the chimney keeps its 1-storey height")
+	check(is_equal_approx(PieceLook.fireplace_chimney_top(5.0), PieceLook.FIREPLACE_CHIMNEY_TOP_M), "a 1-storey roof (eave panel middle 5 m up) keeps the 1-storey height")
+	var two_storey: float = PieceLook.fireplace_chimney_top(9.0)   # 8 m of wall, the eave panel's middle 1 m above it
+	check(two_storey >= 11.0 and two_storey < 12.0, "a 2-storey roof (panel middle 9 m up) takes the chimney to %.1f m, above its high edge" % two_storey)
+	var index: Cover.Index = Cover.Index.new()
+	index.add_roof(Cover.box_roof(Vector2(0.0, 0.0), 1.0, 1.0, 0.0, Cover.ROOF_FLOOR_Y, 4.0))   # a ceiling 4 m up
+	index.add_roof(Cover.box_roof(Vector2(0.0, 0.0), 1.0, 1.0, 0.0, Cover.ROOF_FLOOR_Y, 9.0))   # the roof panel over the second storey
+	index.add_roof(Cover.box_roof(Vector2(1.0, 0.0), 1.0, 1.0, 0.0, Cover.ROOF_FLOOR_Y, 1.0))   # a lean-to's low roof beside it
+	check(is_equal_approx(index.highest_roof_over(0.2, 0.1, 2.6), 9.0) and is_inf(index.highest_roof_over(5.0, 5.0, 2.6)) and is_inf(index.highest_roof_over(1.8, 0.0, 2.6)), "the cover index gives the highest roof over a spot above the stack's foot")
+	var tall: Node3D = PieceLook.fireplace()
+	PieceLook.fireplace_chimney(tall, PieceLook.FIREPLACE_CHIMNEY_Z, two_storey)
+	PieceLook.fireplace_chimney(tall, PieceLook.FIREPLACE_CHIMNEY_Z, two_storey)   # drawn again: the old stack goes
+	var stacks: int = 0
+
+	for child in tall.get_children():
+		if str(child.name).begins_with("Chimney") and not child.is_queued_for_deletion():
+			stacks += 1
+
+	check(stacks == 1, "a chimney drawn again replaces the old one (%d stacks)" % stacks)
+	check(view.contains("_fit_chimney(id)") and view.contains("_queue_chimney_refit()"), "the world fits each fireplace's chimney and fits it again when a roof near it changes")
+	tall.free()
 	hearth.free()
 
 	print("lit fixture: %d failures" % failures)

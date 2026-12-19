@@ -2016,6 +2016,8 @@ def fireplace_chimney():
     look = (ROOT / "src/client/piece_look.gd").read_text(encoding="utf-8")
     top = float(look.split("const FIREPLACE_CHIMNEY_TOP_M := ", 1)[1].split("\n", 1)[0])
     check("R-BUILD-FIREPLACE-FIRE", top >= 8.5, f"the fireplace chimney top ({top} m) clears an 8 m wide house's 45 degree ridge (8 m)")
+    view = (ROOT / "src/client/inventory_view.gd").read_text(encoding="utf-8")
+    check("R-BUILD-FIREPLACE-FIRE", "static func fireplace_chimney_top(" in look and "_fit_chimney(id)" in view and "_queue_chimney_refit()" in view, "the chimney grows past the highest roof or ceiling over it, and again when a roof near it changes (19 Dec 2026)")
 
 
 def main():
