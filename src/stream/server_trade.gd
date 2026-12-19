@@ -448,7 +448,7 @@ func town_budget(npc_id: String) -> int:
 func town_buys(npc_id: String, item_id: String) -> bool:
 	var kinds: Array = _shops.get(npc_id, {}).get("buys", [])
 	var entry: Dictionary = items.table.entry(item_id) if items != null and items.table != null else {}
-	return kinds.is_empty() or entry.is_empty() or kinds.has(String(entry.get("kind", "")))
+	return kinds.is_empty() or kinds.has("all") or entry.is_empty() or kinds.has(String(entry.get("kind", "")))
 
 
 # Books `paid` copper of town goods against the trader's town budget: coin above his floor goes first, then the floor share.
