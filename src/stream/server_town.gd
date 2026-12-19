@@ -13,6 +13,7 @@ extends RefCounted
 
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file: whole-file writes
 const CFG_PATH := "res://data/npcs/town.json"
+const FLORA_PATH := "res://data/tables/flora.json"   # the tree species: what the loggers may cut (_may_cut)
 const FILE := "town.json"
 const DAY_S := 86400.0
 
@@ -27,6 +28,7 @@ var roster_changed: Callable         # () -> every client hears the NPC roster a
 var trade                            # ServerTrade: the manager sells the town's goods to the traders (town_sell)
 var items                            # ServerItems: the crews' road stations, tree clearing and levelling (crew_road_station, crew_clear_trees, crew_level)
 var water_depth: Callable            # (Vector3) -> metres of water there (may be invalid)
+var _flora: Dictionary = {}          # flora species name -> its flora.json entry (read once, by _may_cut)
 var _segs: Dictionary = {}           # job id -> the crew's live line {"a", "b", "n", "trees", "chunks"} (not saved: rebuilt from the job)
 var _work_s: float = -1.0            # game seconds of the last work step
 var _dirty: bool = false
@@ -453,7 +455,7 @@ func survey(t: Dictionary) -> String:
 			d += 5.0
 
 	stops.append_array(patches)
-	jobs.append({"id": "%s_haul1" % t["id"], "kind": "haul", "stops": stops, "i": 0, "prio": 403, "after": jobs.map(func(j): return str(j["id"]))})   # the logs are hauled once the road and the yard have left them
+	jobs.append({"id": "%s_haul1" % t["id"], "kind": "haul", "stops": stops, "i": 0, "prio": 403, "after": jobs.map(func(j): return str(j["id"])).filter(func(id): return id in ["%s_road1" % t["id"], "%s_yard1" % t["id"]])})   # the logs are hauled once the yard's road and the yard have left them (not the main roads or the logging)
 	t.erase("survey_failed")
 
 	for job in jobs:
@@ -576,6 +578,7 @@ func plan_centre(t: Dictionary) -> void:
 	t["jobs"] = jobs
 	_log(t, "Pax: %s; %s centre, well at %d, %d; hall site at %d, %d" % [_places_said(places), layout, int(well.x), int(well.y), int(hall.x), int(hall.y)])
 	plan_roads(t)
+	plan_logging(t)
 
 
 # --- The main roads (design plan stage 3) ---
@@ -633,6 +636,101 @@ func plan_roads(t: Dictionary) -> void:
 
 	t["roads"] = roads
 	_log(t, "Pax: main roads %s" % ", ".join(roads.map(func(r): return "%s (%d points)" % [r["name"], (r["points"] as Array).size()])))
+
+
+# --- Logging on Mountain Rd (design plan stage 4) ---
+
+# One log order for each Mountain Rd piece, both sides, the town's end first, each after its own road piece (the road comes first). The road
+# to the mountains is the one Pax planned there, or the road that serves that way. Its loggers fell the trees within logging.strip_m of the
+# piece that _may_cut allows, the nearest the road first, and pile the logs beside the road (_log_step).
+func plan_logging(t: Dictionary) -> void:
+	var places: Dictionary = t.get("places", {})
+
+	if not places.has("mountain"):
+		return
+
+	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
+	var heading: float = (Vector2(float(places["mountain"][0]), float(places["mountain"][1])) - from).angle()
+	var road: Dictionary = {}
+
+	for r in t.get("roads", []):
+		if str(r["to"]) == "mountain" or road.is_empty() or absf(angle_difference(heading, float(r["heading"]))) < absf(angle_difference(heading, float(road["heading"]))):
+			road = r
+
+			if str(r["to"]) == "mountain":
+				break
+
+	if road.is_empty():
+		return
+
+	var lc: Dictionary = cfg.get("logging", {})
+	var points: Array = road["points"]
+	var jobs: Array = t["jobs"]
+
+	for k in range(points.size() - 1):
+		jobs.append({"id": "%s_log%d" % [t["id"], k + 1], "kind": "log", "name": "%s logging %d" % [road["name"], k + 1], "a": points[k], "b": points[k + 1], "n": 2,
+			"prio": int(lc.get("prio", 500)) + k, "after": ["%s_%s_%d" % [t["id"], road["to"], k + 1]], "felled": 0, "empty": 0, "piles": {}, "pile_order": []})
+		_order_ready(jobs.back())
+
+	_log(t, "Pax: logging along %s in %d pieces, the town's end first" % [road["name"], points.size() - 1])
+
+
+# The trees the loggers may cut (Dave 19 Dec 2026): no tree that gives fruit, nuts or other food, no magical (fantasy) tree, none standing in
+# water. A species the flora table does not know stays.
+func _may_cut(info: Dictionary) -> bool:
+	if _flora.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(FLORA_PATH)) if FileAccess.file_exists(FLORA_PATH) else null
+
+		for e in (parsed.get("entries", []) if parsed is Dictionary else []):
+			_flora[str(e.get("name", ""))] = e
+
+	var f: Dictionary = _flora.get(str(info.get("name", "")), {})
+
+	if f.is_empty() or bool(f.get("fantasy", false)) or (f.get("uses", []) as Array).has("food"):
+		return false
+
+	return not (water_depth.is_valid() and float(water_depth.call(info["position"])) > 0.05)
+
+
+# One logger step: the next tree down, then its logs on this piece's roadside pile on the tree's side (logging.pile_out_m from the middle
+# line, one pile per log kind, the kinds 3 m apart along the road). The piece is done after logging.empty_tries steps find no tree.
+func _log_step(t: Dictionary, job: Dictionary) -> bool:
+	var lc: Dictionary = cfg.get("logging", {})
+	var tree: Dictionary = items.crew_log_fell(_seg(job), float(lc.get("strip_m", 40.0)), _may_cut)
+
+	if tree.is_empty():
+		job["empty"] = int(job.get("empty", 0)) + 1   # a flora chunk not made yet lists its trees on a later step
+
+		if int(job["empty"]) >= int(lc.get("empty_tries", 3)):
+			return _finish(t, job, "%s done: %d trees felled" % [job["name"], int(job["felled"])])
+
+		return false
+
+	job["empty"] = 0
+	job["felled"] = int(job["felled"]) + 1
+	var at: Vector3 = tree["pos"]
+	job["at"] = [snappedf(at.x, 0.1), snappedf(at.z, 0.1)]
+	var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
+	var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
+	var along: Vector2 = (b - a).normalized()
+	var left: bool = along.orthogonal().dot(Vector2(at.x, at.z) - a) >= 0.0
+	var out: Vector2 = along.orthogonal() * (1.0 if left else -1.0)
+	var side: String = "L" if left else "R"
+	var piles: Dictionary = job["piles"]
+	var order: Array = job["pile_order"]
+
+	for row in items.crew_take_logs(at, float(tree["height"]) + float(lc.get("take_extra_m", 3.0)), int(lc.get("logs_a_tree", 60))):
+		var key: String = "%s%d" % [side, int(row[0])]
+
+		if not order.has(key):
+			order.append(key)
+
+		var slot: int = order.filter(func(o): return str(o).begins_with(side)).find(key)
+		var spot: Vector2 = a.lerp(b, 0.5) + out * float(lc.get("pile_out_m", 3.5)) + along * (3.0 * float(slot))
+		piles[key] = items.crew_pile_logs(int(piles.get(key, -1)), _v3(spot), int(row[0]), int(row[1]), along.angle(), str(t["id"]))
+		t["logs_piled"] = int(t.get("logs_piled", 0)) + int(row[1])
+
+	return false
 
 
 # A road's way from a to b in step_m pieces: each step turns up to turn_deg either side of the straight line to take the gentlest ground
@@ -890,6 +988,9 @@ func work_spot(rec: Dictionary) -> Vector3:
 		var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
 		var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
 		at = a.lerp(b, clampf(float(job["i"]) / float(maxi(int(job["n"]) - 1, 1)), 0.0, 1.0))
+	elif str(job["kind"]) == "log":
+		var p0: Array = job["at"] if job.has("at") else job["a"]   # by the last tree felled, or at the piece's town end
+		at = Vector2(float(p0[0]), float(p0[1]))
 	elif str(job["kind"]) == "haul":
 		var stop: Array = job["stops"][mini(int(job["i"]), (job["stops"] as Array).size() - 1)]
 		at = Vector2(float(stop[0]), float(stop[1]))
@@ -952,6 +1053,9 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 
 	if str(job["kind"]) == "haul":
 		return _haul_step(t, job)
+
+	if str(job["kind"]) == "log":
+		return _log_step(t, job)
 
 	if int(job["row"]) < int(job["rows"]):
 		var row: Dictionary = _row_seg(t, job, int(job["row"]))

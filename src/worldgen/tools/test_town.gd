@@ -57,6 +57,15 @@ class FakeItems:
 		piles[pile_id] = int(piles.get(pile_id, 0)) - n
 		return [7, n]
 
+	var trees_left: int = 0   # the logger's trees: each felled one leaves the logs crew_take_logs hands out
+
+	func crew_log_fell(_seg: Dictionary, _reach: float, _may_cut: Callable) -> Dictionary:
+		if trees_left <= 0:
+			return {}
+
+		trees_left -= 1
+		return {"pos": Vector3(20100.0, 30.0, 5020.0), "height": 15.0}
+
 	func town_item_id(_number: int) -> String:
 		return "log"
 
@@ -177,6 +186,7 @@ func _init() -> void:
 	var t2: Dictionary = again[0].towns[0]
 	check(str(t2["centre"]["layout"]) == "square" and (t2["jobs"] as Array).size() == 7, "flat ground: a square centre; four path orders, then the road, the yard and the haul")
 	check(t2.has("yard") and (t2["jobs"] as Array).map(func(j): return str(j["kind"])) == ["path", "path", "path", "path", "road", "yard", "haul"], "Pax set the centre paths, then the yard's three jobs")
+	check((t2["jobs"] as Array).back()["after"] == ["%s_road1" % t2["id"], "%s_yard1" % t2["id"]], "the haul waits for the yard's road and the yard only")
 	var yard_d: float = Vector2(float(t2["yard"]["x"]) - 1000.0, float(t2["yard"]["z"]) - 1000.0).length()
 	check(yard_d > 100.0 and yard_d < 200.0, "the yard is near the circle's edge (%d m)" % int(yard_d))
 	var fake: FakeItems = FakeItems.new()
@@ -306,6 +316,25 @@ func _init() -> void:
 	var road_jobs: Array = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) == "road")
 	check(not road_jobs.is_empty() and int(road_jobs[0]["prio"]) == 100 and (road_jobs[0]["after"] as Array).size() == 12, "road orders wait for the twelve roundabout paths; Sea Lane's first section first")
 	check(str(road_jobs.back()["name"]).begins_with("Mountain Rd") and int(road_jobs.back()["prio"]) >= 300, "Mountain Rd's sections come last")
+
+	# Logging on Mountain Rd (plan stage 4): one log order per road piece, the town's end first, each after its own road piece; the haul waits
+	# for the yard only. A logger fells a tree and piles its logs by the road; a piece with no tree left is done.
+	var log_jobs: Array = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) == "log")
+	var mountain_pieces: int = (st["roads"][2]["points"] as Array).size() - 1
+	check(log_jobs.size() == mountain_pieces and int(log_jobs[0]["prio"]) == 500 and log_jobs[0]["after"] == ["%s_mountain_1" % st["id"]] and str(log_jobs[0]["name"]).begins_with("Mountain Rd"), "one log order per Mountain Rd piece, after its road piece (%d of %d)" % [log_jobs.size(), mountain_pieces])
+	wet.trees_left = 2
+	var lj: Dictionary = log_jobs[0]
+	var steps_done: int = 0
+
+	while not scan_town._step_job(st, lj) and steps_done < 10:
+		steps_done += 1
+
+	check(bool(lj.get("done", false)) and int(lj["felled"]) == 2 and steps_done == 4, "two trees felled, then three empty looks end the piece (%d steps)" % steps_done)
+	check(int(wet.piles.get(900, 0)) == 10 and (lj["pile_order"] as Array).size() == 1, "the logs lie on one roadside pile on the tree's side (%s)" % str(wet.piles))
+	check(scan_town._may_cut({"name": "oak", "position": Vector3(20100.0, 30.0, 5000.0)}), "an oak is cut")
+	check(not scan_town._may_cut({"name": "beech", "position": Vector3(20100.0, 30.0, 5000.0)}) and not scan_town._may_cut({"name": "wild_apple", "position": Vector3(20100.0, 30.0, 5000.0)}), "a food tree (beechnuts, apples) stays")
+	check(not scan_town._may_cut({"name": "mirrorbark", "position": Vector3(20100.0, 30.0, 5000.0)}), "a magical tree stays")
+	check(not scan_town._may_cut({"name": "oak", "position": Vector3(19500.0, 10.0, 5000.0)}), "a tree in water stays")
 
 	# The scan in parts (one heading a tick here): the same places as the whole scan, and the centre only once it is done.
 	scan_town.cfg["scan"]["ms_per_tick"] = 0.0

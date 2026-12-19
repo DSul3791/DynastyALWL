@@ -25,6 +25,7 @@ func _init() -> void:
 	_line_rules()
 	_server_road()
 	_dug_ground()
+	_crew_log()
 	print("survey road tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -260,6 +261,34 @@ func _dug_ground() -> void:
 			trodden.append(it["pos"].y)
 
 	check(trodden.size() == 1 and absf(float(trodden[0]) - 8.02) < 0.01, "a trodden patch lies on the dug ground (%s)" % str(trodden))
+
+
+# A town logger (server_town.gd, plan stage 4): the nearest tree to the road it may cut comes down first, away from the road, in logs the
+# crew picks up; a tree it may not cut stays; with none left it says so.
+func _crew_log() -> void:
+	var dir: String = "user://test_survey_road_log_%d" % Time.get_ticks_usec()
+	DirAccess.make_dir_recursive_absolute(dir)
+	var m = _make(dir)
+	var standing: Dictionary = {21: Vector3(50.0, 10.0, 12.0), 22: Vector3(60.0, 10.0, -6.0), 23: Vector3(40.0, 10.0, 3.0)}   # 23 nearest, but a food tree
+	var names: Dictionary = {21: "oak", 22: "spruce", 23: "beech"}
+	m.tree_info = func(_c, id): return {"name": names[id], "position": standing[id], "height": 14.0, "trunk": 0.3, "id": id} if standing.has(id) else {}
+	m.cut_tree = func(_c, id): return standing.erase(id)
+	m.trees_along = func(_a, _b, _reach, _near, done):
+		if done.has("all"):
+			return []
+
+		done["all"] = true
+		return standing.keys().map(func(id): return [Vector2i.ZERO, id, standing[id].x / 100.0])
+	var seg: Dictionary = {"a": Vector3(0.0, 10.0, 0.0), "b": Vector3(100.0, 10.0, 0.0)}
+	var may: Callable = func(info): return str(info["name"]) != "beech"
+	var first: Dictionary = m.crew_log_fell(seg, 40.0, may)
+	check(not first.is_empty() and is_equal_approx(first["pos"].z, -6.0) and not standing.has(22), "the nearest tree it may cut comes down first (%s)" % str(first.get("pos")))
+	var far_side: bool = m._items.values().all(func(it): return not it.has("rot_y") or it["pos"].z < 1.0)
+	var taken: Array = m.crew_take_logs(Vector3(60.0, 10.0, -6.0), 17.0, 60)
+	check(not taken.is_empty() and far_side, "its logs lie away from the road and the crew takes them (%s)" % str(taken))
+	var second: Dictionary = m.crew_log_fell(seg, 40.0, may)
+	check(not second.is_empty() and is_equal_approx(second["pos"].z, 12.0), "then the next nearest")
+	check(m.crew_log_fell(seg, 40.0, may).is_empty() and standing.has(23), "the food tree stays; no tree left")
 
 
 func _make(dir: String):
