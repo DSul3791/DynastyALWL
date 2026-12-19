@@ -1,5 +1,7 @@
 extends RefCounted
 
+const GatherRules := preload("res://src/shared/gather_rules.gd")
+
 # Procedural tree and shrub models (plan step 15 art pass, owner 2026-10-17).
 #
 # Each model is two surfaces: bark (tapered, flared trunk and branches) and
@@ -166,11 +168,11 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 		"wardpine":
 			_wardpine(bark, leaves, rng, h, crown, trunk, variant, far)
 		"wild_apple":
-			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, false, false, fruit, orchard, berries, in_season(entry, season), EVERGREEN_FRUIT.has(str(entry["name"])))
+			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, false, false, fruit, orchard, berries, in_season(entry, season), EVERGREEN_FRUIT.has(str(entry["name"])), GatherRules.unripe(entry, season))
 		"wild_pear":
-			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, true, false, fruit, orchard, berries, in_season(entry, season), EVERGREEN_FRUIT.has(str(entry["name"])))
+			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, true, false, fruit, orchard, berries, in_season(entry, season), EVERGREEN_FRUIT.has(str(entry["name"])), GatherRules.unripe(entry, season))
 		"wild_cherry":
-			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, false, true, fruit, orchard, berries, in_season(entry, season), EVERGREEN_FRUIT.has(str(entry["name"])))
+			_wild_apple(bark, smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, false, true, fruit, orchard, berries, in_season(entry, season), EVERGREEN_FRUIT.has(str(entry["name"])), GatherRules.unripe(entry, season))
 		"rowan":
 			_rowan(smooth, leaves, twigs, rng, h, crown, trunk, variant, far, season, berries)
 		"willow":
@@ -252,6 +254,9 @@ static func build_surfaces(entry: Dictionary, h: float, variant: int, far: bool,
 			_shrub(bark, leaves, rng, h, crown, far)
 
 	_fruit_finish(fruit, entry, fruit_share)
+
+	if GatherRules.unripe(entry, season):
+		_unripe_finish(fruit)
 
 	if h >= 3.0 and str(entry["shape"]) not in ["grass", "reed", "fern", "flower", "mushroom"]:
 		_crown_shading(leaves, twigs, [bark, white, smooth], orchard)
@@ -444,6 +449,16 @@ static func _crown_variety(entry: Dictionary, leaves: Acc, twigs: Acc, bark: Acc
 		var to: Vector3 = from + Vector3(cos(a) * crown * rng.randf_range(0.5, 0.9) * sx, h * rng.randf_range(0.12, 0.3) * sy, sin(a) * crown * rng.randf_range(0.5, 0.9) * sz)
 		_branch(bark, from, to, maxf(h * 0.008, 0.02), 0.01, dead, 4)
 		_branch(bark, to, to + Vector3(cos(a + 0.7), 0.5, sin(a + 0.7)) * crown * 0.2, 0.012, 0.005, dead, 3)
+
+
+# Unripe fruit (Dave 19 Dec 2026: "unrippened fruit has a dull color of some sort. a pastel muted version of the ripe color"): each fruit colour
+# half way to its own grey, then a third of the way to white. The rank in alpha is kept.
+static func _unripe_finish(fruit: Acc) -> void:
+	for k in range(fruit.c.size()):
+		var col: Color = fruit.c[k]
+		var grey: float = col.get_luminance()
+		var muted: Color = Color(lerpf(col.r, grey, 0.5), lerpf(col.g, grey, 0.5), lerpf(col.b, grey, 0.5)).lerp(Color.WHITE, 0.33)
+		fruit.c[k] = Color(muted.r, muted.g, muted.b, col.a)
 
 
 # The fruit surface of a fruit tree: an optional entry "fruit_color" [r, g, b] recolours an apple (the apple varieties share one model: the base is APPLE_TINT, the per-bead shade is kept),
@@ -2372,14 +2387,14 @@ static func _bead(acc: Acc, p: Vector3, size: Vector3, c: Color) -> void:
 const EVERGREEN_FRUIT: Array[String] = ["fig", "olive", "pomegranate", "mango", "orange", "lemon"]
 
 
-static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerator, h: float, crown: float, trunk: float, variant: int, far: bool, season: String, pear: bool = false, cherry: bool = false, fruit: Acc = null, orchard: bool = false, berries: Acc = null, ripe: bool = true, evergreen: bool = false) -> void:
+static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: RandomNumberGenerator, h: float, crown: float, trunk: float, variant: int, far: bool, season: String, pear: bool = false, cherry: bool = false, fruit: Acc = null, orchard: bool = false, berries: Acc = null, ripe: bool = true, evergreen: bool = false, unripe: bool = false) -> void:
 	var crop: Acc = berries if berries != null else smooth      # blossom on the berry shader (#234): on the smooth bark it wore the bark grain
 	if fruit == null:
 		fruit = smooth
 
 	var bare: bool = season == "winter" and not evergreen
 	# A wild cherry in spring is all blossom: its leaf cards become light purple flowers (not a cherry-model tree ripe in spring: the mango shows its fruit).
-	var in_bloom: bool = cherry and season == "spring" and not ripe
+	var in_bloom: bool = cherry and season == "spring" and not ripe and not unripe
 	var foliage: Acc = Acc.new() if in_bloom else leaves
 	var leaf_first: int = foliage.v.size()      # where this tree's leaf cards start (for the apple leaf pass below)
 	var twig_first: int = twigs.v.size()        # and its twig cards (winter fruit hangs from these)
@@ -2457,9 +2472,10 @@ static func _wild_apple(bark: Acc, smooth: Acc, leaves: Acc, twigs: Acc, rng: Ra
 
 	# Fruit shows only while it can be picked (Dave 14 Dec 2026: "trees that are out of season shouldnt have fruit on them"): `ripe` is the
 	# species' flora.json "season" list (TreeBuilder.in_season, the list GatherRules.in_season gives the server). Blossom in spring when not ripe then;
-	# otherwise nothing. Fruit not picked by the end of its season is gone, as the next season's build has none.
-	var blossom: bool = season == "spring" and not ripe
-	if far or not (ripe or blossom):
+	# otherwise nothing. Fruit not picked by the end of its season is gone, as the next season's build has none. In the season before (Dave 19 Dec
+	# 2026) the fruit hangs unripe instead of the blossom, muted by _unripe_finish.
+	var blossom: bool = season == "spring" and not ripe and not unripe
+	if far or not (ripe or blossom or unripe):
 		return
 
 	var count: int = rng.randi_range(16, 22) if young else rng.randi_range(50, 65)

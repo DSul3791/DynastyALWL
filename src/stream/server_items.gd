@@ -3355,7 +3355,10 @@ func _gather_fruit_tree(peer: int, species_name: String, flora_key: String, plan
 	var entry: Dictionary = _flora_by_name.get(species_name, {})
 	var season: String = _plant_season(flora_key) if season_now.is_valid() or season_at.is_valid() else "all"
 
-	if not GatherRules.in_season(entry, season):
+	var unripe_item: String = str((_drops["fruit_tree"][species_name] as Dictionary).get("unripe", ""))
+	var unripe: bool = unripe_item != "" and GatherRules.unripe(entry, season)   # Dave 19 Dec 2026: too early it can be picked, unripe
+
+	if not GatherRules.in_season(entry, season) and not unripe:
 		return false
 
 	var parts: PackedStringArray = flora_key.rsplit(",", true, 1)
@@ -3367,9 +3370,9 @@ func _gather_fruit_tree(peer: int, species_name: String, flora_key: String, plan
 		return false
 
 	var item_row: Dictionary = GatherRules.harvest_row(_drops, species_name)
-	var item_name: String = str(item_row.get("item", ""))
+	var item_name: String = unripe_item if unripe else str(item_row.get("item", ""))
 	var day_item: String = str((_drops["fruit_tree"][species_name] as Dictionary).get("day_item", ""))
-	var sour: bool = day_item != "" and not sun_down_at(plant_position)
+	var sour: bool = day_item != "" and not unripe and not sun_down_at(plant_position)
 
 	if sour:
 		item_name = day_item   # the Night plum (Dave 30 Nov 2026): sweet only picked after sunset, sour by day
@@ -16893,6 +16896,8 @@ func _raw_sickness(peer: int, item_id: String) -> void:
 
 	if hours > 0.0 and odds.has(item_id) and not known_harm and not (not tried_of(peer).has(item_id) and grace_of(peer) > 0.0):
 		_infect(peer, item_id, hours, float(odds[item_id]))
+	elif hours > 0.0 and item_id.begins_with("unripe_"):
+		_harm_bite(peer, item_id, hours, "That fruit was not ripe. Your stomach cramps.", false)   # Dave 19 Dec 2026: unripe fruit tastes bad and upsets the stomach
 	elif hours > 0.0:
 		_harm_bite(peer, item_id, hours, "That should have been cooked. Your stomach turns.")
 	else:
@@ -16991,7 +16996,7 @@ func _learn_food(peer: int, item_id: String, what: String) -> void:
 
 
 # A food that harms: in the first hour an unknown one costs food and water only, otherwise the stomach pays. Either way it is remembered.
-func _harm_bite(peer: int, item_id: String, hours: float, line: String) -> void:
+func _harm_bite(peer: int, item_id: String, hours: float, line: String, say_start: bool = true) -> void:
 	var unknown: bool = not tried_of(peer).has(item_id)
 	_learn_food(peer, item_id, "harm")
 
@@ -17007,7 +17012,7 @@ func _harm_bite(peer: int, item_id: String, hours: float, line: String) -> void:
 	if line != "":
 		_say(peer, line)
 
-	make_sick(peer, hours)
+	make_sick(peer, hours, say_start)
 
 
 # True when the bite must wait: a food that harmed this character before is stopped once, with a hint; a second press within

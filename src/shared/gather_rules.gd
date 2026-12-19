@@ -84,6 +84,21 @@ static func in_season(flora_row: Dictionary, season: String) -> bool:
 	return seasons.is_empty() or seasons.has("all") or season == "" or seasons.has(season)
 
 
+# Unripe fruit (Dave 19 Dec 2026, R-FLORA-FRUIT-IN-SEASON): a fruit tree's fruit hangs unripe in the season just before its first pick season, and can be
+# picked then as its drops.json fruit_tree "unripe" item. Not in a pick season, and never for a tree that bears all year.
+const SEASON_ORDER := ["spring", "summer", "autumn", "winter"]
+
+
+static func unripe(flora_row: Dictionary, season: String) -> bool:
+	var seasons: Array = flora_row.get("season", [])
+	var at: int = SEASON_ORDER.find(season)
+
+	if at < 0 or seasons.is_empty() or seasons.has("all") or seasons.has(season):
+		return false
+
+	return seasons.has(SEASON_ORDER[(at + 1) % SEASON_ORDER.size()])
+
+
 # Out of season, a herb, flower or mushroom is not drawn at all (FloraView) and offers nothing; woody plants and berry bushes stay drawn but offer nothing either.
 # Plants of the shapes below stay drawn all year (ground cover that is not a seasonal product).
 const ALWAYS_DRAWN_SHAPES := ["grass", "fern", "reed"]
