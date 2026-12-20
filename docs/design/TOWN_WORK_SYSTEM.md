@@ -275,6 +275,7 @@ For the price chain, vendor coin floor and town works, see [Town economy](TOWN_E
 - The smith smelts the copper and tin ore from the town mines into ingots at the town smelter. The Primitive smithy cannot smelt, so the town puts a Primitive smelter beside it.
 - The town makes its charcoal from town logs in a Primitive kiln (100 charcoal a log).
 - Tom buys only what the town cannot make, or what it makes too slowly for the open work.
+- Even for goods the town makes, Tom buys about 20% from the vendors and player stalls nearby when they offer them (Dave 20 Dec 2026). The town's makers give the other 80%.
 
 The town brings in wood, stone, flint, iron, copper and tin, and sells them to the vendors. These sales fill the town funds. The sales must pay all wages.
 
