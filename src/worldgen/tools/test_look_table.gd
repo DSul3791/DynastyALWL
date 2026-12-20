@@ -35,7 +35,7 @@ const FORTIFIED := {"fortified_doorway": 450}
 # a ring of voussoirs, bent sticks or timbers round the curve (measured with tools/look_runtime.py at 252 to 1056). A door is one parametric builder: a single leaf
 # 180 to 744 triangles, a double leaf pair twice that (Fortified double arched 1488); the open look is the same leaf swung.
 const DOOR_FRAMES := {"thatch_double_doorway": 400, "thatch_arched_doorway": 700, "thatch_double_arched_doorway": 700,
-	"log_double_doorway": 800, "log_arched_doorway": 1150, "log_double_arched_doorway": 1150,
+	"log_double_doorway": 800, "log_barn_doorway": 800, "log_arched_doorway": 1150, "log_double_arched_doorway": 1150,
 	"double_doorway": 450, "wood_arched_doorway": 550, "wood_double_arched_doorway": 550,
 	"stone_double_doorway": 450, "stone_arched_doorway": 800, "stone_double_arched_doorway": 800,
 	"brick_double_doorway": 500, "brick_arched_doorway": 700, "brick_double_arched_doorway": 700,
@@ -80,7 +80,7 @@ func _cap(look: String) -> int:
 		return 600
 
 	if ("_door" in look) and not ("doorway" in look):      # a door (shut or open): one leaf, or two for a double
-		return DOOR_DOUBLE if "double" in look else DOOR_SINGLE
+		return DOOR_DOUBLE if "double" in look or "barn" in look else DOOR_SINGLE   # the barn doors: two leaves
 
 	var base: int = int(BIG.get(look, B1A.get(look, B1B_B6.get(look, FORTIFIED.get(look, DOOR_FRAMES.get(look, WALL_FILLERS.get(look, STAIRS_4M.get(look, WINDOWS_2X2.get(look, NEAR_TRIANGLES)))))))))
 	return base + (TALL_BAND_TRIANGLES if (LookTable.LOOKS[look] as Dictionary).has("tall") or (LookTable.LOOKS[look] as Dictionary).has("low_tall") else 0)
