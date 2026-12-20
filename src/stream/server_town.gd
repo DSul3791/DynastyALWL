@@ -29,6 +29,8 @@ var trade                            # ServerTrade: the manager sells the town's
 var items                            # ServerItems: the crews' road stations, tree clearing and levelling (crew_road_station, crew_clear_trees, crew_level)
 var water_depth: Callable            # (Vector3) -> metres of water there (may be invalid)
 var _flora: Dictionary = {}          # flora species name -> its flora.json entry (read once, by _may_cut)
+var _ways: Dictionary = {}           # npc id -> {"to": Vector2, "pts": [Vector2]}: the road way to its goal (not saved: worked out again)
+var _graphs: Dictionary = {}         # town id -> the road graph (_road_graph), with the count of finished pieces it was made from
 var _segs: Dictionary = {}           # job id -> the crew's live line {"a", "b", "n", "trees", "chunks"} (not saved: rebuilt from the job)
 var _work_s: float = -1.0            # game seconds of the last work step
 var _dirty: bool = false
@@ -238,8 +240,11 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		t["wagon"] = {"state": "site"}   # the wagon hauler (Dave 20 Dec 2026), once the town saws its own lumber
 		_dirty = true
 
+	var placed: bool = false   # one site try a tick (Lane A #2720: the wagon's and the smithy's in one tick made a 32 ms tick)
+
 	if str(t.get("wagon", {}).get("state", "")) == "site" and _day(_now()) >= int(t["wagon"].get("retry_day", 0)):
 		_place_in_yard(t, "wagon")   # one spot a tick
+		placed = true
 		_dirty = true
 
 	if (t.get("works", []) as Array).has("wagon") and int(t.get("horses", 0)) > 0 and not _has_role(t, "carter") and not _rows_of("carter").is_empty():
@@ -249,7 +254,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		t["blacksmith"] = {"state": "site"}   # the town's own smithy (Dave 19 Dec 2026: the blacksmith and the sawmill), after the sawmill
 		_dirty = true
 
-	if str(t.get("blacksmith", {}).get("state", "")) == "site" and str(t.get("wagon", {}).get("state", "")) != "site" and _day(_now()) >= int(t["blacksmith"].get("retry_day", 0)):
+	if not placed and str(t.get("blacksmith", {}).get("state", "")) == "site" and str(t.get("wagon", {}).get("state", "")) != "site" and _day(_now()) >= int(t["blacksmith"].get("retry_day", 0)):
 		_place_in_yard(t, "blacksmith")   # one spot a tick, never in the same tick as the wagon's
 		_dirty = true
 
@@ -433,7 +438,7 @@ func plan(npc: Dictionary) -> Dictionary:
 			return {"away": true}
 
 		if Vector2(seat.x - npc["pos"].x, seat.z - npc["pos"].z).length() > 0.6:
-			return {"goal": seat, "mps": 1.3}
+			return {"goal": _via_road(rec, npc, seat), "mps": 1.3}
 
 		var tt: Dictionary = town_of(str(rec["town"]))
 		var mid: Vector2 = Vector2(float(tt["centre"]["stone"][0]), float(tt["centre"]["stone"][1])) if tt.has("centre") else Vector2(float(tt["x"]), float(tt["z"]))
@@ -452,7 +457,7 @@ func plan(npc: Dictionary) -> Dictionary:
 
 	if job_at != Vector3.INF:
 		if Vector2(job_at.x - npc["pos"].x, job_at.z - npc["pos"].z).length() > 1.5:
-			return {"goal": job_at, "mps": 1.6}
+			return {"goal": _via_road(rec, npc, job_at), "mps": 1.6}
 
 		if bool(order.get("deliver", false)):
 			_deliver(town_of(str(rec["town"])), order)   # a miner at the yard with the pack: back to the rock next
@@ -462,7 +467,7 @@ func plan(npc: Dictionary) -> Dictionary:
 		return {"work": true}
 
 	if Vector2(spot.x - npc["pos"].x, spot.z - npc["pos"].z).length() > 0.6:
-		return {"goal": spot, "mps": 1.3}
+		return {"goal": _via_road(rec, npc, spot), "mps": 1.3}
 
 	var t: Dictionary = town_of(str(rec["town"]))
 	var face: Vector2 = Vector2(float(t["hall"]["x"]), float(t["hall"]["z"])) if t["hall"] != null else Vector2(float(t["x"]), float(t["z"]))
@@ -1065,7 +1070,7 @@ func _plan_road(t: Dictionary, key: String) -> bool:
 			var a: Vector2 = points[k]
 			var b: Vector2 = points[k + 1]
 			jobs.append({"id": "%s_%s_%d" % [t["id"], key, k + 1], "kind": "road", "name": "%s section %d" % [name, section + 1], "a": [a.x, a.y], "b": [b.x, b.y],
-				"n": int(ceil(a.distance_to(b) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": rank * 100 + section, "after": path_ids})
+				"n": int(ceil(a.distance_to(b) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": rank * 100 + section, "after": path_ids, "lanes": rc.get("lanes_m", [0.0])})
 			_order_ready(jobs.back())
 
 		section += 1
@@ -1423,6 +1428,14 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 
 		t["works"] = works
 		t[w]["state"] = "built"
+
+		for store in ["stock", "spare"]:   # what is left over (a lot of 20 clay for a need of 10) goes on the yard's goods piles, for the next order
+			for item in job.get(store, {}):
+				if int(job[store][item]) > 0 and t.has("yard"):
+					_yard_goods(t, str(items.town_item_number(str(item))), int(job[store][item]))
+
+			job[store] = {}
+
 		return _finish(t, job, "%s stands" % str(job.get("name", "the sawmill")))
 
 	var bench_was: int = _bench_size(job)
@@ -1791,7 +1804,7 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 
 	if not bool(job.get("hitched", false)):
 		if gap > float(wc.get("hitch_m", 4.8)) + float(wc.get("reach_m", 2.5)):
-			return {"goal": cart, "mps": 1.6}   # he walks up to the wagon first (the morning): it never comes to him (no teleporting or sliding)
+			return {"goal": _via_road(staff.get(str(npc["id"]), {}), npc, cart), "mps": 1.6}   # he walks up to the wagon first (the morning): it never comes to him (no teleporting or sliding)
 
 		job["hitched"] = true
 
@@ -1813,7 +1826,7 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 			dest = Vector2(float(src["dig_at"][0]), float(src["dig_at"][1]))
 
 	if Vector2(dest.x - me.x, dest.y - me.z).length() > float(wc.get("reach_m", 2.5)):
-		return {"goal": _v3(dest), "mps": float(wc.get("drive_mps", 1.6))}
+		return {"goal": _via_road(staff.get(str(npc["id"]), {}), npc, _v3(dest)), "mps": float(wc.get("drive_mps", 1.6))}
 
 	if not cargo.is_empty():
 		_wagon_unload(t, job)
@@ -2320,13 +2333,182 @@ func _stop_orders(t: Dictionary) -> void:
 			_dirty = true
 
 
-func _seg(job: Dictionary) -> Dictionary:
-	if not _segs.has(str(job["id"])):
+# --- Walking on the roads (Dave 20 Dec 2026: "I do want them to follow the road"; "walk on the right side of the road like just slightly right
+# of centre so they can pass each other"). A walker whose goal is more than roads.walk_direct_m away goes to the nearest point of the town's
+# finished roads and paths, along them, and off at the point nearest the goal, keeping roads.keep_right_m right of the centre line (the right
+# lane's middle). Straight there when no road serves (the road way over roads.detour_x times the straight line). ---
+
+# The next point for the walker `npc` (record `rec`) on its way to `goal`: a road point, or the goal itself.
+func _via_road(rec: Dictionary, npc: Dictionary, goal: Vector3) -> Vector3:
+	if rec.is_empty():
+		return goal
+
+	var id: String = str(rec["id"])
+	var me: Vector2 = Vector2(npc["pos"].x, npc["pos"].z)
+	var to: Vector2 = Vector2(goal.x, goal.z)
+	var way: Dictionary = _ways.get(id, {})
+
+	if way.is_empty() or (way["to"] as Vector2).distance_to(to) > 1.0:
+		way = {"to": to, "pts": _road_way(town_of(str(rec["town"])), me, to)}
+		_ways[id] = way
+
+	var pts: Array = way["pts"]
+
+	while not pts.is_empty() and me.distance_to(pts[0]) < float(cfg.get("roads", {}).get("reached_m", 1.5)):
+		pts.pop_front()
+
+	return goal if pts.is_empty() else _v3(pts[0])
+
+
+# The road way from `from` to `to`: the points to walk through (the goal not among them), [] for straight there.
+func _road_way(t: Dictionary, from: Vector2, to: Vector2) -> Array:
+	var rc: Dictionary = cfg.get("roads", {})
+	var direct: float = from.distance_to(to)
+
+	if t.is_empty() or direct < float(rc.get("walk_direct_m", 30.0)):
+		return []
+
+	var g: Dictionary = _road_graph(t)
+	var nodes: Array = g["nodes"]
+
+	if nodes.size() < 2:
+		return []
+
+	var ea: int = _nearest_node(nodes, from)
+	var eb: int = _nearest_node(nodes, to)
+
+	if ea == eb:
+		return []
+
+	var dist: Array = []
+	var prev: Array = []
+	var done: Array = []
+	dist.resize(nodes.size())
+	prev.resize(nodes.size())
+	done.resize(nodes.size())
+	dist.fill(INF)
+	prev.fill(-1)
+	done.fill(false)
+	dist[ea] = 0.0
+
+	for _n in nodes.size():   # Dijkstra over a few dozen road ends
+		var u: int = -1
+
+		for k in nodes.size():
+			if not bool(done[k]) and float(dist[k]) < INF and (u < 0 or float(dist[k]) < float(dist[u])):
+				u = k
+
+		if u < 0 or u == eb:
+			break
+
+		done[u] = true
+
+		for e in g["adj"][u]:
+			var alt: float = float(dist[u]) + float(e[1])
+
+			if alt < float(dist[int(e[0])]):
+				dist[int(e[0])] = alt
+				prev[int(e[0])] = u
+
+	if float(dist[eb]) == INF or from.distance_to(nodes[ea]) + float(dist[eb]) + (nodes[eb] as Vector2).distance_to(to) > direct * float(rc.get("detour_x", 2.0)):
+		return []
+
+	var path: Array = [eb]
+
+	while int(path[0]) != ea:
+		path.push_front(prev[int(path[0])])
+
+	var keep: float = float(rc.get("keep_right_m", 1.0))
+	var pts: Array = []
+
+	for k in range(path.size() - 1):   # each piece's two ends, the right lane's middle
+		var u2: Vector2 = nodes[int(path[k])]
+		var v2: Vector2 = nodes[int(path[k + 1])]
+		var side: Vector2 = _right_of(v2 - u2) * keep
+		pts.append(u2 + side)
+		pts.append(v2 + side)
+
+	return pts
+
+
+static func _nearest_node(nodes: Array, p: Vector2) -> int:
+	var best: int = 0
+
+	for k in nodes.size():
+		if p.distance_to(nodes[k]) < p.distance_to(nodes[best]):
+			best = k
+
+	return best
+
+
+# The town's road graph: the ends of its finished road and path pieces (ends within roads.join_m are one), joined by the pieces. Made again
+# only when another piece is finished.
+func _road_graph(t: Dictionary) -> Dictionary:
+	var pieces: Array = (t.get("jobs", []) as Array).filter(func(j): return str(j.get("kind", "")) in ["road", "path"] and str(j.get("state", "")) == "done" and j.has("a"))
+	var g: Dictionary = _graphs.get(str(t["id"]), {})
+
+	if int(g.get("made_of", -1)) == pieces.size():
+		return g
+
+	var nodes: Array = []
+	var adj: Array = []
+	var join: float = float(cfg.get("roads", {}).get("join_m", 3.0))
+
+	for j in pieces:
+		var ends: Array = []
+
+		for p in [j["a"], j["b"]]:
+			var v: Vector2 = Vector2(float(p[0]), float(p[1]))
+			var k: int = -1
+
+			for n in nodes.size():
+				if v.distance_to(nodes[n]) <= join:
+					k = n
+					break
+
+			if k < 0:
+				nodes.append(v)
+				adj.append([])
+				k = nodes.size() - 1
+
+			ends.append(k)
+
+		if int(ends[0]) != int(ends[1]):
+			var length: float = (nodes[int(ends[0])] as Vector2).distance_to(nodes[int(ends[1])])
+			adj[int(ends[0])].append([int(ends[1]), length])
+			adj[int(ends[1])].append([int(ends[0]), length])
+
+	var link: float = float(cfg.get("roads", {}).get("link_m", 12.0))
+
+	for k in nodes.size():   # ends this near are joined by a short walk (a main road's start and the centre's ring paths)
+		for n in range(k + 1, nodes.size()):
+			var d: float = (nodes[k] as Vector2).distance_to(nodes[n])
+
+			if d <= link and not (adj[k] as Array).any(func(e): return int(e[0]) == n):
+				adj[k].append([n, d])
+				adj[n].append([k, d])
+
+	g = {"made_of": pieces.size(), "nodes": nodes, "adj": adj}
+	_graphs[str(t["id"])] = g
+	return g
+
+
+func _seg(job: Dictionary, side_m: float = 0.0) -> Dictionary:
+	var key: String = str(job["id"]) if side_m == 0.0 else "%s@%.1f" % [str(job["id"]), side_m]
+
+	if not _segs.has(key):
 		var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
 		var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
-		_segs[str(job["id"])] = {"a": _v3(a), "b": _v3(b), "n": int(job["n"])}
+		var side: Vector2 = _right_of(b - a) * side_m   # a lane: the line side_m right of the centre line (left when negative)
+		_segs[key] = {"a": _v3(a + side), "b": _v3(b + side), "n": int(job["n"])}
 
-	return _segs[str(job["id"])]
+	return _segs[key]
+
+
+# The right-hand side of a way going `along` (x east, z south, seen from above): facing north (-z) it is east (+x).
+static func _right_of(along: Vector2) -> Vector2:
+	var f: Vector2 = along.normalized()
+	return Vector2(-f.y, f.x)
 
 
 # The yard's tree row k: a line along the yard's length, rows 2 m apart across it.
@@ -2355,7 +2537,7 @@ func work_spot(rec: Dictionary) -> Vector3:
 	if str(job["kind"]) in ["road", "path"]:
 		var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
 		var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
-		at = a.lerp(b, clampf(float(job["i"]) / float(maxi(int(job["n"]) - 1, 1)), 0.0, 1.0))
+		at = a.lerp(b, clampf(floorf(float(job["i"]) / float((job.get("lanes", [0.0]) as Array).size())) / float(maxi(int(job["n"]) - 1, 1)), 0.0, 1.0))
 	elif str(job["kind"]) == "mine" and bool(job.get("deliver", false)):
 		var g: Vector3 = _goods_spot(t["yard"], 0)
 		at = Vector2(g.x, g.z)
@@ -2436,14 +2618,15 @@ func _work(now: float) -> void:
 # One step of a job; true when the job is done.
 func _step_job(t: Dictionary, job: Dictionary) -> bool:
 	if str(job["kind"]) in ["road", "path"]:
-		var seg: Dictionary = _seg(job)
+		var lanes: Array = job.get("lanes", [0.0])   # a main road: two lanes side by side (Dave 20 Dec 2026: two wagons pass), station by station
+		var seg: Dictionary = _seg(job, float(lanes[int(job["i"]) % lanes.size()]))
 		job["tries"] = int(job.get("tries", 0)) + 1
 
-		if bool(items.crew_road_station(seg, int(job["i"]))) or int(job["tries"]) >= int(cfg.get("station_tries", 6)):
+		if bool(items.crew_road_station(seg, floori(float(job["i"]) / float(lanes.size())))) or int(job["tries"]) >= int(cfg.get("station_tries", 6)):
 			job["i"] = int(job["i"]) + 1   # the station is done (one tree or one ground edit a step), or ground that will not take more: the next
 			job["tries"] = 0
 
-		if int(job["i"]) >= int(job["n"]) and (seg.get("trees", []) as Array).is_empty():
+		if int(job["i"]) >= int(job["n"]) * lanes.size() and (seg.get("trees", []) as Array).is_empty():
 			return _finish(t, job, "%s built" % str(job.get("name", "road to the yard")))
 
 		return false
