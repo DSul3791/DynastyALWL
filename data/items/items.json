@@ -11094,7 +11094,7 @@
 			"log_barn_doorway": {
 				"number": 1811,
 				"name": "Rustic - Barn doorway",
-				"description": "A log wall with a wide empty opening, 3.2 metres wide and 3.4 high: a horse and wagon drive through. Build the barn doors separately.",
+				"description": "A log wall with a 3.2 by 3.4 metre opening that a horse and wagon drive through. Build the doors separately.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,

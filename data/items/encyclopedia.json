@@ -14395,7 +14395,7 @@
 		"log_barn_doorway": {
 			"name": "Rustic - Barn doorway",
 			"kind": "structure",
-			"description": "A log wall with a wide empty opening, 3.2 metres wide and 3.4 high: a horse and wagon drive through. Build the barn doors separately.",
+			"description": "A log wall with a 3.2 by 3.4 metre opening that a horse and wagon drive through. Build the doors separately.",
 			"how_to_get": [
 				"Build with a hammer (right click): 140 Copper nails or better, 40 Plank"
 			],
