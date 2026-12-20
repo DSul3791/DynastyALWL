@@ -84,28 +84,21 @@ func admin_act(key: String, pos: Vector3) -> String:
 	return "%s: %s%d staff, funds %d copper. Circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), int(t["radius_m"]), int(t["reserve_m"]), ", ".join(board) if not board.is_empty() else "none yet", _ledger(t)]
 
 
-# Tom's pay ledger (Dave 20 Dec 2026: he cannot see the NPCs' pay in play): each staff's last day's pay, savings and gear, in the town report
-# (the admin press at the town).
+# Tom's pay ledger (Dave 20 Dec 2026: he cannot see the NPCs' pay in play): in the town report (the admin press at the town), a row a
+# worker a day for the last pay.ledger_days days: Day (game days since the server's world began, day 1 first), Worker, Value of resources
+# (copper, the items.json value of the logs and stone he brought in), Salary (the base day wage), Bonus (output pay). No total column.
 func _ledger(t: Dictionary) -> String:
 	var rows: Array = []
+	var days: int = int(cfg.get("pay", {}).get("ledger_days", 3))
+	var book: Array = t.get("ledger", [])
 
-	for id in t["staff"]:
-		var rec: Dictionary = staff.get(str(id), {})
-		var gear: Array = []
+	while book.size() > 0 and int(book[0][0]) < _day(_now()) - days:
+		book.pop_front()   # older rows go (kept small in the save)
 
-		for tool in rec.get("tools", []):
-			if float(tool["uses"]) > 0.0:
-				gear.append(str(tool["id"]))
+	for row in book:
+		rows.append("%d | %s | %d | %d | %d" % [int(row[0]) + 1, str(row[1]), int(row[2]), int(row[3]), int(row[4])])
 
-		if rec.has("backpack"):
-			gear.append(str(rec["backpack"]))
-
-		if rec.has("cart"):
-			gear.append(str(rec["cart"]))
-
-		rows.append("%s (%s) paid %d, savings %d%s" % [str(rec.get("name", id)), str(rec.get("role", "")), int(rec.get("last_wage", rec.get("wage_copper", 0))), int(rec.get("purse", 0)), "; " + ", ".join(gear) if not gear.is_empty() else ""])
-
-	return "\nPay ledger: " + "\n".join(rows) if not rows.is_empty() else ""
+	return "\nPay ledger (Day | Worker | Value of resources | Salary | Bonus):\n" + "\n".join(rows) if not rows.is_empty() else "\nPay ledger: no pay day yet."
 
 
 func plant(key: String, pos: Vector3) -> String:
@@ -728,6 +721,9 @@ func tick(_delta: float) -> void:
 		_measure_pace(t)
 		var unpaid: Array = []
 
+		if not t.has("ledger"):
+			t["ledger"] = []
+
 		for id in t["staff"]:
 			var rec: Dictionary = staff.get(str(id), {})
 			var wage: int = _wage_due(rec)
@@ -737,6 +733,11 @@ func tick(_delta: float) -> void:
 				rec["paid_day"] = today
 				rec["earned"] = float(rec.get("earned", 0.0)) - float(wage - int(cfg["pay"].get("base_copper", 16))) if _on_output(rec) else 0.0
 				rec["last_wage"] = wage
+
+				if _on_output(rec):   # the ledger row for the day worked (Dave 20 Dec 2026: Day, Worker, Value of resources, Salary, Bonus)
+					var base: int = int(cfg["pay"].get("base_copper", 16))
+					(t["ledger"] as Array).append([today - 1, str(rec.get("name", id)), floori(float(rec.get("value_day", 0.0))), base, wage - base])
+					rec["value_day"] = 0.0
 				_buy_meals(rec, wage)
 			else:
 				unpaid.append(str(rec.get("name", id)))
@@ -974,6 +975,26 @@ func _credit(t: Dictionary, job: Dictionary) -> void:
 		var done: Dictionary = rec.get("steps_day", {})
 		done[kind] = float(done.get(kind, 0.0)) + share / _speed(rec, kind)   # at stone pace, for the town's measure
 		rec["steps_day"] = done
+
+
+# The value of the goods an order brought in (items.json value), shared by its working hands by pace: the ledger's "Value of resources".
+func _credit_value(job: Dictionary, item: String, count: int) -> void:
+	if count <= 0 or items == null or not ("table" in items) or items.table == null:
+		return
+
+	var each: float = float(items.table.entry(item).get("value", 0))
+	var hands: Array = []
+	var sum: float = 0.0
+
+	for id in job.get("workers", []):
+		var rec: Dictionary = staff.get(str(id), {})
+
+		if _on_output(rec):
+			hands.append(rec)
+			sum += _speed(rec, str(job["kind"]))
+
+	for rec in hands:
+		rec["value_day"] = float(rec.get("value_day", 0.0)) + each * float(count) * _speed(rec, str(job["kind"])) / sum
 
 
 # The steps of this order kind in a stone-pace worker-day: the town's measure, else pay.pace_start of the full day at the step rate.
@@ -2947,6 +2968,7 @@ func _mine_step(t: Dictionary, job: Dictionary) -> bool:
 
 	for row in got["goods"]:
 		pack[str(int(row[0]))] = int(pack.get(str(int(row[0])), 0)) + int(row[1])
+		_credit_value(job, items.town_item_id(int(row[0])), int(row[1]))
 
 	for kind in pack:
 		total += int(pack[kind])
@@ -3334,6 +3356,7 @@ func _log_carry(t: Dictionary, job: Dictionary, at: Vector3, height: float) -> v
 
 	for row in items.crew_take_logs(at, height + float(lc.get("take_extra_m", 3.0)), int(lc.get("logs_a_tree", 60))):
 		var left_n: int = int(row[1])
+		_credit_value(job, items.town_item_id(int(row[0])), left_n)
 
 		while left_n > 0:
 			var n: int = 0

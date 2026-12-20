@@ -391,7 +391,8 @@ func _init() -> void:
 	check(absf(float(town.towns[0]["pace"]["log"]) - 64.2) < 0.01 and (w["steps_day"] as Dictionary).is_empty(), "the pay eases the town's measure toward the day's 60 steps (%.1f)" % float(town.towns[0]["pace"]["log"]))
 	town.towns[0].erase("pace")
 	check(absf(town._pace(town.towns[0], "log") - 66.0 * 0.25) < 0.01, "no measure yet: a quarter of the full day's steps")
-	check(town.admin_act("admin", Vector3(1020.0, 0.0, 1010.0)).contains("Pay ledger: "), "the town report shows the pay ledger")
+	var report: String = town.admin_act("admin", Vector3(1020.0, 0.0, 1010.0))
+	check(report.contains("Day | Worker | Value of resources | Salary | Bonus") and report.contains(" | 0 | 16 | 0"), "the town report shows the pay ledger, a row a worker a day: %s" % report)
 	w.erase("tools")
 	town._start_tools(w)   # the starter kit back: the later checks need the worker's hoes
 	var old_pick: Dictionary = {"role": "miner", "tools": [{"id": "stone_pickaxe", "class": "pickaxe", "uses": 10.0}]}
