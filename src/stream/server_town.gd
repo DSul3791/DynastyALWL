@@ -389,7 +389,12 @@ func _hire(t: Dictionary, row: Dictionary) -> Dictionary:
 	for skill_id in weights.get("skills", {}):
 		skills[str(skill_id)] = _rolled(rng, int(weights["skills"][skill_id]))
 
-	var pool: Array = cfg.get("worker_names", ["Worker"])
+	var used: Array = (t["staff"] as Array).map(func(sid): return str(staff.get(str(sid), {}).get("name", "")))
+	var pool: Array = (cfg.get("worker_names", ["Worker"]) as Array).filter(func(n): return not used.has(str(n)))   # Lane A #2732: no two staff share a name
+
+	if pool.is_empty():
+		pool = cfg.get("worker_names", ["Worker"])
+
 	var name: String = str(row["name"]) if row.has("name") else str(pool[rng.randi() % pool.size()])
 	var rec: Dictionary = {"id": id, "town": t["id"], "name": name, "role": role, "outfit": str(row.get("outfit", "")), "traits": traits, "skills": skills,
 		"wage_copper": int(row.get("wage_copper", 0)), "hired_s": _now(), "paid_day": _day(_now()), "slot": slot}
@@ -1020,10 +1025,10 @@ func _measure_pace(t: Dictionary) -> void:
 		rec["steps_day"] = {}
 
 	var pace: Dictionary = t.get("pace", {})
-	var ease: float = float(cfg.get("pay", {}).get("pace_ease", 0.3))
+	var pace_ease: float = float(cfg.get("pay", {}).get("pace_ease", 0.3))
 
 	for kind in sums:
-		pace[kind] = lerpf(_pace(t, str(kind)), float(sums[kind]) / float(counts[kind]), ease)
+		pace[kind] = lerpf(_pace(t, str(kind)), float(sums[kind]) / float(counts[kind]), pace_ease)
 
 	t["pace"] = pace
 
@@ -2305,6 +2310,7 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 			continue
 
 		var put: int = items.crew_site_add(site, item, got)
+		_credit_value(job, item, put)   # the ledger: a builder's value is the goods he builds in
 		var spare: Dictionary = job.get("spare", {})
 
 		if got > put:
