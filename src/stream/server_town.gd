@@ -208,6 +208,23 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		plan_mining(t)
 		_dirty = true
 
+	if t.has("carting") and not t.has("sawmill") and _has_role(t, "planner"):
+		t["sawmill"] = {"state": "seek", "k": 0}   # stage 8: Pax looks for the sawmill's spot at the water
+		_dirty = true
+
+	if str(t.get("sawmill", {}).get("state", "")) == "seek":
+		_seek_sawmill(t)
+
+	if (t.get("works", []) as Array).has("sawmill") and not _has_role(t, "sawyer") and not _rows_of("sawyer").is_empty():
+		_hire_role(t, "sawyer")   # the town's sawyer, once the mill stands
+
+		if roster_changed.is_valid():
+			roster_changed.call()
+
+		t["jobs"].append({"id": "%s_saw" % t["id"], "kind": "saw", "name": "sawing", "at": t["sawmill"]["at"], "prio": 0, "after": []})
+		_order_ready(t["jobs"].back())
+		_dirty = true
+
 	if not t.has("carting") and _yard_done(t) and t.get("jobs", []).any(func(j): return str(j.get("kind", "")) == "log"):
 		plan_carting(t)
 		_dirty = true
@@ -289,7 +306,7 @@ func stand_spot(rec: Dictionary) -> Vector3:
 
 	var base: Vector2 = Vector2(float(t["hall"]["x"]), float(t["hall"]["z"])) if t["hall"] != null else Vector2(float(t["x"]), float(t["z"]))   # by the flag until the hall is set
 	var off: Array = cfg.get("stand_offsets", {}).get(str(rec["role"]), [0.0, 4.0])
-	var side: float = (float(int(rec["slot"]) % 5) - 2.0) * 1.5 if str(rec["role"]) in ["worker", "miner"] else 0.0
+	var side: float = (float(int(rec["slot"]) % 5) - 2.0) * 1.5 if str(rec["role"]) in ["worker", "miner", "sawyer"] else 0.0
 	var x: float = base.x + float(off[0]) + side
 	var z: float = base.y + float(off[1])
 	return Vector3(x, float(ground_height.call(x, z)) if ground_height.is_valid() else 0.0, z)
@@ -372,7 +389,7 @@ func plan(npc: Dictionary) -> Dictionary:
 	if spot == Vector3.INF:
 		return {}
 
-	var order: Dictionary = take_order(rec) if str(rec["role"]) in ["worker", "miner"] and paid_today(str(rec["id"])) else {}
+	var order: Dictionary = take_order(rec) if str(rec["role"]) in ["worker", "miner", "sawyer"] and paid_today(str(rec["id"])) else {}
 	var job_at: Vector3 = work_spot(rec) if not order.is_empty() else Vector3.INF
 
 	if job_at != Vector3.INF:
@@ -442,6 +459,8 @@ func tick(_delta: float) -> void:
 			if paid_today(str(id)):
 				_check_tools(t, staff[str(id)], reserve)
 
+		_buy_for_builds(t, reserve)   # then the works' materials, from what is left above the reserve
+
 	for t in towns:
 		if t.has("carting"):
 			_make_sleigh(t)
@@ -484,7 +503,7 @@ func _role_classes(role: String) -> Array:
 	var main: Dictionary = cfg.get("tools", {}).get("main", {})
 
 	for kind in main:
-		if (str(kind) == "mine") == (role == "miner") and not out.has(str(main[kind])):
+		if _job_role(str(kind)) == role and not out.has(str(main[kind])):
 			out.append(str(main[kind]))
 
 	return out
@@ -1100,6 +1119,211 @@ func _unload(t: Dictionary, job: Dictionary) -> void:
 	job["deliver"] = false
 	_dirty = true
 
+# --- Stage 8: the town works (TOWN_ECONOMY.md "Town works"; Dave 19 Dec 2026: the town sells everything until it can set up its own blacksmith
+# and sawmill). Part 1, the sawmill: Pax finds a spot at the water at River Rd's end where the game's own placement rules take the Sawmill
+# blueprint (its wheel over running water), the workers build it from town stock (lumber sawn by hand from yard logs, stone from the yard, the
+# rest bought by Tom from the traders after the wages and tools), then a town sawyer saws yard logs into lumber on the yard's goods piles.
+
+static func _job_role(kind: String) -> String:
+	return str({"mine": "miner", "saw": "sawyer"}.get(kind, "worker"))
+
+
+func _fresh_road(t: Dictionary) -> Dictionary:
+	for r in t.get("roads", []):
+		if str(r["to"]) == "fresh":
+			return r
+
+	return {}
+
+
+# A few spots a tick round River Rd's end (works.sawmill rings_m [from, to, step], angles, yaws) until the blueprint takes one.
+func _seek_sawmill(t: Dictionary) -> void:
+	var sc: Dictionary = cfg.get("works", {}).get("sawmill", {})
+	var st: Dictionary = t["sawmill"]
+	var road: Dictionary = _fresh_road(t)
+
+	if road.is_empty() or items == null:
+		st["state"] = "none"
+		_log(t, "Pax: no road to fresh water, so no sawmill")
+		return
+
+	var end: Vector2 = Vector2(float(road["points"].back()[0]), float(road["points"].back()[1]))
+	var rings: Array = sc.get("rings_m", [4, 40, 4])
+	var n_rings: int = floori((float(rings[1]) - float(rings[0])) / float(rings[2])) + 1
+	var angles: int = int(sc.get("angles", 12))
+	var yaws: int = int(sc.get("yaws", 8))
+
+	for _n in int(sc.get("tries_a_tick", 2)):
+		var k: int = int(st.get("k", 0))
+
+		if k >= n_rings * angles * yaws:
+			st["state"] = "none"
+			_log(t, "Pax: no spot by %s takes the sawmill (its wheel needs running water)" % str(road["name"]))
+			return
+
+		st["k"] = k + 1
+		var yi: int = posmod(k, yaws)
+		var ai: int = posmod(floori(float(k) / float(yaws)), angles)
+		var ri: int = floori(float(k) / float(yaws * angles))
+		var at: Vector2 = end + Vector2.from_angle(TAU * float(ai) / float(angles)) * (float(rings[0]) + float(rings[2]) * float(ri))
+		var got: Dictionary = items.crew_place_site(str(sc.get("bp", "saw_mill")), _v3(at), floori(360.0 * float(yi) / float(yaws)), str(t["id"]))
+
+		if got.has("id"):
+			st["state"] = "build"
+			st["site"] = int(got["id"])
+			st["at"] = [snappedf(at.x, 0.1), snappedf(at.y, 0.1)]
+			t["jobs"].append({"id": "%s_sawmill" % t["id"], "kind": "build", "name": "the sawmill", "site": int(got["id"]), "at": st["at"], "prio": int(sc.get("prio", 450)), "after": [], "stock": {}, "spare": {}})
+			_order_ready(t["jobs"].back())
+			_log(t, "Pax: the sawmill site at the water by %s" % str(road["name"]))
+			return
+
+
+# One builder step: the first need the town has stock for goes into the site (works.sawmill.carry at most). Nothing to put in: the order waits
+# for Tom's next buy (blocked for the day). The last need in: the sawmill stands, and the town has its first works.
+func _build_step(t: Dictionary, job: Dictionary) -> bool:
+	if int(job.get("blocked_day", -1)) >= _day(_now()):
+		return false   # nothing to build with until Tom's next buy (the order is put down)
+
+	var sc: Dictionary = cfg.get("works", {}).get("sawmill", {})
+	var site: int = int(job["site"])
+	var need: Dictionary = items.crew_site_needs(site)
+
+	if need.is_empty():
+		t.erase("sawmill")   # the site was taken down: Pax looks again
+		return _finish(t, job, "the sawmill site is gone")
+
+	if need.has("built"):
+		var works: Array = t.get("works", [])
+
+		if not works.has("sawmill"):
+			works.append("sawmill")
+
+		t["works"] = works
+		t["sawmill"]["state"] = "built"
+		return _finish(t, job, "the sawmill stands")
+
+	for row in need["needs"]:
+		var item: String = str(row[0])
+		var got: int = _build_take(t, job, item, mini(int(row[1]), int(sc.get("carry", 20))))
+
+		if got <= 0:
+			continue
+
+		var put: int = items.crew_site_add(site, item, got)
+		var spare: Dictionary = job.get("spare", {})
+
+		if got > put:
+			spare[item] = int(spare.get(item, 0)) + got - put   # a log's lumber over the need waits for the next need
+
+		job["spare"] = spare
+		return false
+
+	job["blocked_day"] = _day(_now())
+	_log(t, "the sawmill waits for %s" % ", ".join((need["needs"] as Array).map(func(r): return "%d %s" % [int(r[1]), str(r[0])])))
+	return false
+
+
+# Up to `want` of `item` for the site from town stock: spare lumber, what Tom bought, then the yard (lumber sawn by hand from one yard log, the
+# "Planks by hand" rate works.sawmill.lumber_a_log; anything else off the yard's goods pile of that item).
+func _build_take(t: Dictionary, job: Dictionary, item: String, want: int) -> int:
+	for store in ["spare", "stock"]:
+		var held: Dictionary = job.get(store, {})
+
+		if int(held.get(item, 0)) > 0:
+			var n: int = mini(int(held[item]), want)
+			held[item] = int(held[item]) - n
+			return n
+
+	var y: Dictionary = t.get("yard", {})
+
+	if item == "lumber":
+		for kind in y.get("pile_order", []):
+			if int(items.crew_pile_take(int(y["piles"].get(kind, -1)), str(t["id"]), 1)[1]) > 0:
+				return int(cfg.get("works", {}).get("sawmill", {}).get("lumber_a_log", 6))
+
+		return 0
+
+	for kind in y.get("goods", []):
+		if items.town_item_id(int(kind)) == item:
+			return int(items.crew_pile_take(int(y["piles"].get(kind, -1)), str(t["id"]), want)[1])
+
+	return 0
+
+
+# Tom buys what the town's sites still need and cannot make (not lumber, not what the yard has), the cheapest lot first, from the funds above
+# the reserve (after the wages and the tools). Nobody sells it: the town log says so.
+func _buy_for_builds(t: Dictionary, reserve: int) -> void:
+	if trade == null or items == null:
+		return
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) != "build" or str(job.get("state", "")) == "done":
+			continue
+
+		var need: Dictionary = items.crew_site_needs(int(job["site"]))
+
+		for row in need.get("needs", []):
+			var item: String = str(row[0])
+			var stock: Dictionary = job.get("stock", {})
+			var left: int = int(row[1]) - int(stock.get(item, 0)) - int(job.get("spare", {}).get(item, 0))
+
+			if item == "lumber" or left <= 0 or _yard_has(t, item):
+				continue
+
+			var bought: int = 0
+
+			for _n in 50:
+				if left <= 0:
+					break
+
+				var took: bool = false
+
+				for offer in trade.town_item_offers(item):
+					if int(offer[2]) > int(t["funds_copper"]) - reserve or not bool(trade.town_buy(str(offer[0]), item, int(offer[2]), int(offer[3]))):
+						continue
+
+					t["funds_copper"] = int(t["funds_copper"]) - int(offer[2])
+					stock[item] = int(stock.get(item, 0)) + int(offer[3])
+					left -= int(offer[3])
+					bought += int(offer[3])
+					took = true
+					break
+
+				if not took:
+					break
+
+			job["stock"] = stock
+
+			if bought > 0:
+				_log(t, "Tom bought %d %s for %s; funds %d copper" % [bought, item, str(job.get("name", "a site")), int(t["funds_copper"])])
+				job.erase("blocked_day")
+
+			if left > 0:
+				_log(t, "Tom: %d %s still to buy for %s (none for sale, or no money above a day of wages)" % [left, item, str(job.get("name", "a site"))])
+
+		_dirty = true
+
+
+func _yard_has(t: Dictionary, item: String) -> bool:
+	for kind in t.get("yard", {}).get("goods", []):
+		if items.town_item_id(int(kind)) == item:
+			return true
+
+	return false
+
+
+# The sawyer's step: one yard log through the mill, its lumber (works.sawmill.lumber_a_log) onto the yard's goods pile. No log: a wait.
+func _saw_step(t: Dictionary, _job: Dictionary) -> bool:
+	var y: Dictionary = t.get("yard", {})
+
+	for kind in y.get("pile_order", []):
+		if int(items.crew_pile_take(int(y["piles"].get(kind, -1)), str(t["id"]), 1)[1]) > 0:
+			_yard_goods(t, str(items.town_item_number("lumber")), int(cfg.get("works", {}).get("sawmill", {}).get("lumber_a_log", 6)))
+			t["lumber_sawn"] = int(t.get("lumber_sawn", 0)) + int(cfg.get("works", {}).get("sawmill", {}).get("lumber_a_log", 6))
+			return false
+
+	return false
+
 # One miner's step: stones (now and then flint or ore) off the rock nearest the road piece into the job's pack. A full pack, or no rock left
 # with a part pack, goes to the yard (work_spot; plan() lays it on the piles on arrival). No rock and an empty pack empty_tries times: done.
 func _mine_step(t: Dictionary, job: Dictionary) -> bool:
@@ -1155,27 +1379,31 @@ func _deliver(t: Dictionary, job: Dictionary) -> void:
 		_unload(t, job)
 		return
 
-	var y: Dictionary = t["yard"]
-	var piles: Dictionary = y.get("piles", {})
-	var goods: Array = y.get("goods", [])
 	var said: Array = []
 
 	for kind in job.get("pack", {}):
-		var count: int = int(job["pack"][kind])
+		_yard_goods(t, str(kind), int(job["pack"][kind]))
+		said.append("%d %s" % [int(job["pack"][kind]), items.town_item_id(int(kind))])
 
-		if not goods.has(kind):
-			goods.append(kind)
-
-		piles[kind] = items.crew_pile_goods(int(piles.get(kind, -1)), _goods_spot(y, goods.find(kind)), int(kind), count, str(t["id"]))
-		t["goods_piled"] = int(t.get("goods_piled", 0)) + count
-		said.append("%d %s" % [count, items.town_item_id(int(kind))])
-
-	y["piles"] = piles
-	y["goods"] = goods
 	job["pack"] = {}
 	job["deliver"] = false
 	_dirty = true
 	_log(t, "%s: %s to the yard" % [str(job.get("name", "mining")), ", ".join(said)])
+
+
+# Lays `count` of item number `kind` (a string) on the yard's goods pile of that kind (one pile per item along the yard's near end).
+func _yard_goods(t: Dictionary, kind: String, count: int) -> void:
+	var y: Dictionary = t["yard"]
+	var piles: Dictionary = y.get("piles", {})
+	var goods: Array = y.get("goods", [])
+
+	if not goods.has(kind):
+		goods.append(kind)
+
+	piles[kind] = items.crew_pile_goods(int(piles.get(kind, -1)), _goods_spot(y, goods.find(kind)), int(kind), count, str(t["id"]))
+	t["goods_piled"] = int(t.get("goods_piled", 0)) + count
+	y["piles"] = piles
+	y["goods"] = goods
 
 
 # Goods pile slot k along the yard's near end (the logs are at the far end), 4 m apart.
@@ -1473,6 +1701,9 @@ func _claimable(t: Dictionary, job: Dictionary) -> bool:
 		if not _done(t, str(id)):
 			return false
 
+	if int(job.get("blocked_day", -1)) >= _day(_now()):
+		return false   # a site with nothing to build with until Tom's next buy
+
 	if str(job.get("kind", "")) == "cart":   # one hauler a sleigh, and no more sleighs out than the town has
 		if not (job["workers"] as Array).is_empty():
 			return false
@@ -1503,10 +1734,10 @@ func take_order(rec: Dictionary) -> Dictionary:
 	for job in t.get("jobs", []):
 		_order_ready(job)
 
-		if (str(job.get("kind", "")) == "mine") != (str(rec.get("role", "worker")) == "miner"):
-			continue   # the miners mine; the other workers never do
+		if _job_role(str(job.get("kind", ""))) != str(rec.get("role", "worker")):
+			continue   # the miners mine, the sawyer saws; the other workers do the rest
 
-		if not has_tool(rec, str(job.get("kind", ""))) and not bool(job.get("deliver", false)):
+		if (not has_tool(rec, str(job.get("kind", ""))) and not bool(job.get("deliver", false))) or int(job.get("blocked_day", -1)) >= _day(_now()):
 			if (job["workers"] as Array).has(id):   # both tools broke during the shift: the worker puts the order down
 				(job["workers"] as Array).erase(id)
 
@@ -1515,7 +1746,7 @@ func take_order(rec: Dictionary) -> Dictionary:
 
 				_dirty = true
 
-			continue   # no main tool for this order: an order that needs none (haul), else nothing
+			continue   # no main tool for this order, or a site with nothing to build with today: another order
 
 		if (job["workers"] as Array).has(id) and str(job["state"]) != "done":
 			return job
@@ -1601,6 +1832,8 @@ func work_spot(rec: Dictionary) -> Vector3:
 	elif str(job["kind"]) == "mine" and bool(job.get("deliver", false)):
 		var g: Vector3 = _goods_spot(t["yard"], 0)
 		at = Vector2(g.x, g.z)
+	elif str(job["kind"]) in ["build", "saw"]:
+		at = Vector2(float(job["at"][0]), float(job["at"][1]))
 	elif str(job["kind"]) == "cart":
 		var p1: Array = job.get("at", job["a"])
 
@@ -1697,6 +1930,12 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 
 	if str(job["kind"]) == "cart":
 		return _cart_step(t, job)
+
+	if str(job["kind"]) == "build":
+		return _build_step(t, job)
+
+	if str(job["kind"]) == "saw":
+		return _saw_step(t, job)
 
 	if int(job["row"]) < int(job["rows"]):
 		var row: Dictionary = _row_seg(t, job, int(job["row"]))

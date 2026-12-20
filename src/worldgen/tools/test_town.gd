@@ -99,8 +99,33 @@ class FakeItems:
 	func crew_log_drop(_seg: Dictionary) -> bool:
 		return false   # the fake fells with its logs down already
 
-	func town_item_id(_number: int) -> String:
-		return "log"
+	func town_item_id(number: int) -> String:
+		return str({3: "stone", 27: "lumber"}.get(number, "log"))
+
+	func town_item_number(item_id: String) -> int:
+		return int({"stone": 3, "lumber": 27}.get(item_id, 7))
+
+	var site_tries: int = 0   # crew_place_site calls so far
+	var site_takes_at: int = 4   # the call that takes the blueprint
+	var site_need: Dictionary = {}   # item id -> still needed (the fake's one site)
+
+	func crew_place_site(_bp: String, _at: Vector3, _yaw: int, _town: String) -> Dictionary:
+		site_tries += 1
+		return {"id": 777} if site_tries >= site_takes_at else {"why": "The wheel needs running water."}
+
+	func crew_site_needs(_id: int) -> Dictionary:
+		var out: Array = []
+
+		for item in site_need:
+			if int(site_need[item]) > 0:
+				out.append([item, int(site_need[item])])
+
+		return {"built": true} if out.is_empty() else {"needs": out}
+
+	func crew_site_add(_id: int, item: String, count: int) -> int:
+		var put: int = mini(count, int(site_need.get(item, 0)))
+		site_need[item] = int(site_need.get(item, 0)) - put
+		return put
 
 	func town_item_value(_number: int) -> int:
 		return 4
@@ -117,9 +142,14 @@ class FakeTrade:
 	func town_tool_offers(cls: String) -> Array:
 		return offers.get(cls, [])
 
-	func town_buy(_npc_id: String, _item_id: String, _copper: int) -> bool:
+	func town_buy(_npc_id: String, _item_id: String, _copper: int, _count: int = 1) -> bool:
 		tools_sold += 1
 		return true
+
+	var item_offers: Dictionary = {}   # item id -> [[trader, item id, copper a lot, units a lot]] (town_item_offers)
+
+	func town_item_offers(item: String) -> Array:
+		return item_offers.get(item, [])
 
 	func traders() -> Array:
 		return ["hob"]
@@ -597,6 +627,41 @@ func _init() -> void:
 	check(bool(cj.get("deliver", false)), "no pile left: the part load goes to the yard")
 	scan_town._deliver(st, cj)
 	check(scan_town._step_job(st, cj) and int(st["logs_hauled"]) == 10, "an empty sleigh and no pile left: the piece's hauling is done (%d hauled)" % int(st["logs_hauled"]))
+
+	# The sawmill (plan stage 8 part 1): Pax tries spots round River Rd's end until the blueprint takes one; the workers build it from yard logs
+	# (lumber by hand), yard stone and what Tom buys; then the sawyer saws yard logs into lumber on the yard's goods piles.
+	check(not scan_town._fresh_road(st).is_empty(), "River Rd leads to fresh water")
+	st["sawmill"] = {"state": "seek", "k": 0}
+	scan_town._seek_sawmill(st)
+	check(str(st["sawmill"]["state"]) == "seek" and wet.site_tries == 2, "two spots a tick; the first ones refuse")
+	scan_town._seek_sawmill(st)
+	var bjobs: Array = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) == "build")
+	check(str(st["sawmill"]["state"]) == "build" and int(st["sawmill"]["site"]) == 777 and bjobs.size() == 1 and int(st["sawmill"]["k"]) == 4, "the fourth spot takes the sawmill site; one build order (%s)" % str(st["sawmill"]))
+	var bj: Dictionary = bjobs[0]
+	wet.site_need = {"lumber": 12, "stone": 4, "nails": 10}
+	wet.piles[int(st["yard"]["piles"]["7"])] = 5   # yard logs
+	bj["state"] = "working"
+	scan_town._step_job(st, bj)
+	scan_town._step_job(st, bj)
+	check(int(wet.site_need["lumber"]) == 0 and int(wet.piles[int(st["yard"]["piles"]["7"])]) == 3, "two yard logs sawn by hand give the 12 lumber")
+	scan_town._step_job(st, bj)
+	check(int(wet.site_need["stone"]) == 0, "the yard's stone goes in")
+	scan_town._step_job(st, bj)
+	check(int(wet.site_need["nails"]) == 10 and int(bj.get("blocked_day", -1)) >= 0 and not scan_town._claimable(st, bj), "no nails in town: the order waits for Tom's buy")
+	var mill_trade: FakeTrade = FakeTrade.new()
+	mill_trade.item_offers = {"nails": [["durgrim", "nails", 5, 10]]}
+	scan_town.trade = mill_trade
+	st["funds_copper"] = 100
+	scan_town._buy_for_builds(st, 90)
+	check(int(st["funds_copper"]) == 95 and int(bj["stock"]["nails"]) == 10 and not bj.has("blocked_day"), "Tom buys a lot of 10 nails from the funds above the reserve (funds %d)" % int(st["funds_copper"]))
+	scan_town._buy_for_builds(st, 90)
+	check(int(st["funds_copper"]) == 95, "no second buy: the stock covers the need")
+	scan_town._step_job(st, bj)
+	check(scan_town._step_job(st, bj) and (st.get("works", []) as Array).has("sawmill") and str(st["sawmill"]["state"]) == "built", "the nails go in and the sawmill stands")
+	scan_town._saw_step(st, {})
+	check(int(st.get("lumber_sawn", 0)) == 6 and (st["yard"]["goods"] as Array).has("27") and int(wet.piles[int(st["yard"]["piles"]["7"])]) == 2, "the sawyer saws a yard log into 6 lumber on the yard's goods piles")
+	check(scan_town._job_role("saw") == "sawyer" and scan_town._job_role("mine") == "miner" and scan_town._job_role("build") == "worker", "the sawyer saws, the workers build")
+	st.erase("works")
 
 	wet.ground_material = func(_x, z): return "sand" if z < 4900.0 else "loam"
 	var piece_a: Vector2 = Vector2(19700.0, 5000.0)
