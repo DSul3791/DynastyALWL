@@ -8840,13 +8840,19 @@ func support_strength_at(at: Vector3, now_game_s: float = -1.0) -> float:
 # Foundations and building pieces, for PlacementRules.snap (anchors and joins).
 func _foundation_rows() -> Array:
 	if _rows_batch:   # a town crew lays out a plan (crew_batch): the rows near this piece, from those near the building
+		if _rows_piece_spot == _rows_spot and _rows_piece_n == _rows_cache.size():
+			return _rows_piece.duplicate()   # one piece reads the rows for its snap, roof and doorway rules: read once (Lane A #2724)
+
 		var near: Array = []
 
 		for row in _rows_cache:
-			if Vector2((row["pos"] as Vector3).x - _rows_spot.x, (row["pos"] as Vector3).z - _rows_spot.z).length() <= PLACE_EDITS_REACH_M:
+			if Vector2((row["pos"] as Vector3).x - _rows_spot.x, (row["pos"] as Vector3).z - _rows_spot.z).length() <= ROWS_NEAR_M:
 				near.append(row)
 
-		return near
+		_rows_piece = near
+		_rows_piece_spot = _rows_spot
+		_rows_piece_n = _rows_cache.size()
+		return near.duplicate()
 
 	var rows: Array = []
 
@@ -8869,7 +8875,7 @@ func _foundation_row(it: Dictionary) -> Dictionary:
 # A town crew's plan layout (Lane A #2724: a plan piece cost about 18 ms, most of it the whole-world walk of _foundation_rows for each piece):
 # on, the rows within `reach` of `near` are read once and every piece placed meanwhile joins them; off, each placement reads them again.
 # The rows are kept between ticks for the same building and read again every ROWS_KEEP_BATCHES batches (Lane A #2724: the whole-world read
-# alone could take over 4 ms); each piece then looks only at the rows within PLACE_EDITS_REACH_M of it.
+# alone could take over 4 ms); each piece then looks only at the rows within ROWS_NEAR_M of it.
 const ROWS_KEEP_BATCHES := 30
 var _crew_levelled_lot: bool = false   # a plan piece on a town lot is being placed (no _level_under_foundation)
 var _rows_batch: bool = false
@@ -8877,6 +8883,10 @@ var _rows_cache: Array = []
 var _rows_near: Vector3 = Vector3.INF   # the building the cache is for
 var _rows_age: int = 0
 var _rows_spot: Vector3 = Vector3.ZERO   # the piece being placed
+var _rows_piece: Array = []            # the rows near _rows_piece_spot, read from the cache when it held _rows_piece_n rows
+var _rows_piece_spot: Vector3 = Vector3(NAN, NAN, NAN)
+var _rows_piece_n: int = -1
+const ROWS_NEAR_M := 10.0   # a crew's plan piece reads the rows this close (Lane A #2724: 16 m held most of a building, and the roof corner rules took about 125 ms on them); the 12 m log beam's end is 6 m from its middle
 
 
 func crew_batch(on: bool, near: Vector3 = Vector3.ZERO, reach: float = 60.0) -> void:
@@ -8891,6 +8901,7 @@ func crew_batch(on: bool, near: Vector3 = Vector3.ZERO, reach: float = 60.0) -> 
 		_rows_cache = []
 		_rows_near = near
 		_rows_age = 0
+		_rows_piece_n = -1
 
 		for row in _foundation_rows():
 			if Vector2((row["pos"] as Vector3).x - near.x, (row["pos"] as Vector3).z - near.z).length() <= reach:
@@ -18290,11 +18301,25 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 	if _traps.is_kind(str(def["kind"])):
 		spot = _traps.placed_spot(spot, str(def["kind"]))   # a pit cover lies on its hole's rim
 
-	for id in _items:   # no count of a kind in an area (Dave 10 Dec 2026, R-BUILD-NO-COUNT-CAPS)
+	var def_piece: bool = bool(def.get("piece", false)) and not def.has("bridge")
+
+	for id in _ids_near(spot, KEEP_OFF_NEAR_M):   # no count of a kind in an area (Dave 10 Dec 2026, R-BUILD-NO-COUNT-CAPS); only things near enough to touch (Lane A #2724: every item was 65% of a piece's cost)
+		if not _items.has(id):
+			continue
+
 		var other: Dictionary = _items[id]
 
 		if not other.has("struct") and not other.has("fire") or other.get("fire", {}).has("marks"):
 			continue   # a bandit camp's boot prints stand in nobody's way
+
+		var opos: Vector3 = other["pos"]
+		var d2: float = Vector2(opos.x - spot.x, opos.z - spot.z).length_squared()
+
+		if d2 > KEEP_OFF_NEAR_M * KEEP_OFF_NEAR_M:
+			continue
+
+		if def_piece and d2 > PIECE_NEAR_M * PIECE_NEAR_M and other.has("struct") and bool(_structures.get(str(other["struct"]["kind"]), {}).get("piece", false)) and not _structures.get(str(other["struct"]["kind"]), {}).has("bridge"):
+			continue   # two building pieces this far apart cannot meet (12 m log beam: 6 m from its middle to a corner)
 
 		var row: Dictionary = {"pos": other["pos"], "state": int(other["fire"]["state"]) if other.has("fire") else int(_structures.get(str(other["struct"]["kind"]), {}).get("state", -1)), "yaw": float(other["struct"].get("yaw", 0.0)) if other.has("struct") else 0.0}
 
@@ -33864,6 +33889,8 @@ func _sync_goals(peer: int, settle: bool = false) -> void:
 # takes its logs in this order: the log on the shoulder, then log items lying on the ground within LOG_NEAR_M of the player, then the pack. The ones taken from the
 # shoulder or the ground move into the pack at that moment and are used up by the craft like any ingredient (a craft that is refused takes nothing). The player is told
 # "Using nearby logs". Ground logs go with the same authority as a pickup (removed on the server, the clients see them vanish).
+const KEEP_OFF_NEAR_M := 25.0   # the keep-off checks of a new placed thing read only things this close: the biggest (a 20 m bridge, 10 m from its middle to a corner) twice, plus the 2.5 m gap
+const PIECE_NEAR_M := 13.0      # two building pieces: the 12 m log beam's 6 m twice, plus a metre
 const LOG_NEAR_M := 3.0
 # The log groups a craft can draw nearby logs for: any log, and since Mission 001 phase 2a the Softwood and Hardwood logs of the saw recipes.
 const LOG_GROUP_IDS := ["log", "log_spruce", "log_oak"]

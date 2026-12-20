@@ -559,6 +559,15 @@ func town_item_offers(item_id: String) -> Array:
 	return out
 
 
+# Whether any trader keeps item_id on his shelf list (sold out for now or not): the town's sites leave out a good no one keeps (server_town._no_source).
+func town_item_stocked(item_id: String) -> bool:
+	for npc_id in traders():
+		if (_shops[npc_id].get("stock", []) as Array).has(item_id):
+			return true
+
+	return false
+
+
 # The town buys `count` units off the shelf at `copper` (an offer from town_tool_offers or town_item_offers): the coin goes into his purse.
 # False when he has fewer left.
 func town_buy(npc_id: String, item_id: String, copper: int, count: int = 1) -> bool:

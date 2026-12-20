@@ -1437,7 +1437,10 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 	var site: int = int(job["site"])
 	var need: Dictionary = items.crew_site_needs(site)
 
-	if job.has("sites") and (need.is_empty() or need.has("built")):   # a building from a plan: the next site up
+	var skip: bool = int(job.get("skip", -1)) == site   # left out for a good with no source (below)
+	job.erase("skip")
+
+	if job.has("sites") and (need.is_empty() or need.has("built") or skip):   # a building from a plan: the next site up
 		job["built_n"] = int(job.get("built_n", 0)) + (1 if need.has("built") else 0)
 
 		if not (job.get("waiting", []) as Array).is_empty():   # a site went in: those that waited for goods are tried again first
@@ -1452,6 +1455,8 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 
 		if int(job["built_n"]) > 0:
 			need = {"built": true}   # the last site is in: the building stands
+		elif skip:
+			need = {}
 
 	if need.is_empty():
 		if w == "sawmill":
@@ -1469,6 +1474,9 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 
 		t["works"] = works
 		t[w]["state"] = "built"
+
+		if not (job.get("left_out", []) as Array).is_empty():
+			t[w]["left_out"] = job["left_out"]   # sites still to fill when the town can get their goods (a later stage)
 
 		for store in ["stock", "spare"]:   # what is left over (a lot of 20 clay for a need of 10) goes on the yard's goods piles, for the next order
 			for item in job.get(store, {}):
@@ -1499,6 +1507,17 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 
 	if _bench_size(job) != bench_was:
 		return false   # parts gathered for something the workers make (_build_make): more next step
+
+	var none: String = _no_source(t, need["needs"]) if job.has("sites") else ""
+
+	if none != "":   # no part blocks a building (coordinator 20 Dec 2026, Dave's make-before-buy rule): a site whose good nobody sells and the town cannot make is left out
+		var out: Array = job.get("left_out", [])
+		out.append([site, float(job["at"][0]), float(job["at"][1]), float(job.get("y", 0.0)), none])
+		job["left_out"] = out
+		job["skip"] = site
+		_log(t, "%s: a site is left out for now; it needs %s, which nobody sells and the town cannot make" % [str(job.get("name", "the building")), none])
+		_dirty = true
+		return false
 
 	if job.has("sites"):   # a building from a plan: this site waits; the next goes on if it is no higher than layer_m over the lowest waiting site
 		var waiting: Array = job.get("waiting", [])   # (Lane A #2724: sent to the back, roofs went in before the walls under them)
@@ -1577,7 +1596,7 @@ func _build_make(t: Dictionary, job: Dictionary, item: String, depth: int) -> in
 	if depth > 3 or not (cfg.get("make_parts", []) as Array).has(item):
 		return 0
 
-	var r: Dictionary = items.crew_recipe(item)
+	var r: Dictionary = _part_recipe(item)
 
 	if r.is_empty():
 		return 0
@@ -1602,6 +1621,17 @@ func _build_make(t: Dictionary, job: Dictionary, item: String, depth: int) -> in
 	return int(r["gives"])
 
 
+# The recipe the workers make a part by: town.json part_recipes (a part the game makes only at a station, as bronze at a smelter), else the
+# item's first recipe.
+func _part_recipe(item: String) -> Dictionary:
+	var own: Dictionary = cfg.get("part_recipes", {}).get(item, {})
+
+	if not own.is_empty():
+		return {"needs": own.get("needs", []), "gives": int(own.get("gives", 1))}
+
+	return items.crew_recipe(item)
+
+
 # Everything gathered on the job's benches (`item`: of that item only).
 static func _bench_size(job: Dictionary, item: String = "") -> int:
 	var n: int = 0
@@ -1617,7 +1647,7 @@ static func _bench_size(job: Dictionary, item: String = "") -> int:
 
 # What `count` of `item` comes down to for buying: a part the workers make (make_parts) is its recipe's needs, the rest is itself. Into `out`.
 func _raw_needs(item: String, count: int, out: Dictionary, depth: int = 0) -> void:
-	var r: Dictionary = items.crew_recipe(item) if depth <= 3 and (cfg.get("make_parts", []) as Array).has(item) else {}
+	var r: Dictionary = _part_recipe(item) if depth <= 3 and (cfg.get("make_parts", []) as Array).has(item) else {}
 
 	if r.is_empty():
 		out[item] = int(out.get(item, 0)) + count
@@ -1627,6 +1657,23 @@ func _raw_needs(item: String, count: int, out: Dictionary, depth: int = 0) -> vo
 
 	for need in r["needs"]:
 		_raw_needs(str(need[0]), int(need[1]) * times, out, depth + 1)
+
+
+# The first good in rows (or a good it is made from) that the town cannot get: not lumber or logs, not free, not on the yard's goods piles,
+# not made by the workers, and on no trader's shelf list. "" when the town can get them all (sold out for now still counts as a source).
+func _no_source(t: Dictionary, rows: Array) -> String:
+	for row in rows:
+		var raw: Dictionary = {}
+		_raw_needs(str(row[0]), int(row[1]), raw)
+
+		for item in raw:
+			if item in ["lumber", "log"] or str(item).begins_with("log_") or (cfg.get("free_goods", []) as Array).has(item) or _yard_has(t, item):
+				continue
+
+			if trade == null or not trade.town_item_stocked(item):
+				return item
+
+	return ""
 
 
 # Tom buys what the town's sites still need and cannot make (not lumber, not what the yard has), the cheapest lot first, from the funds above
@@ -1770,6 +1817,12 @@ func _place_plan(t: Dictionary, w: String) -> bool:   # true when it laid or tri
 			_dirty = true
 			return false
 
+		if bool(spot.get("taken", false)):
+			b["try"] = int(b.get("try", 0)) + 1
+			_log(t, "Pax: another building's lot is there; %s goes to the next spot" % what)
+			_dirty = true
+			return false
+
 		var lot: Dictionary = {}   # the lot is cleared of trees and levelled first (Lane A inn check: on a 5.5 to 7.5 m slope the walls gapped)
 
 		for j in t["jobs"]:
@@ -1881,8 +1934,36 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 	var box: Vector3 = Vector3((lo.x + hi.x) * 0.5, 0.0, (lo.y + hi.y) * 0.5).rotated(Vector3.UP, deg_to_rad(float(yaw)))
 	var margin: float = float(cfg.get("lot_margin_m", 2.0))
 	var across: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(float(yaw)))   # the plan's x
-	return {"anchor": anchor, "yaw": yaw, "rect": {"x": anchor.x + box.x, "z": anchor.y + box.z, "dir": Vector2(across.x, across.z).angle(),
-		"half_l": (hi.x - lo.x) * 0.5 + margin, "half_w": (hi.y - lo.y) * 0.5 + margin}}
+	var rect: Dictionary = {"x": anchor.x + box.x, "z": anchor.y + box.z, "dir": Vector2(across.x, across.z).angle(),
+		"half_l": (hi.x - lo.x) * 0.5 + margin, "half_w": (hi.y - lo.y) * 0.5 + margin}
+
+	if not bool(wc.get("lot_free", false)) and _lot_taken(t, w, rect):
+		return {"anchor": anchor, "yaw": yaw, "rect": rect, "taken": true}   # another building's lot is there (Lane A #2724: two lots levelled 0.55 m apart overlapped)
+
+	return {"anchor": anchor, "yaw": yaw, "rect": rect}
+
+
+# Whether rect comes within lot_gap_m of the lot of another building (their boxes on the ground; the lots lie on the square's lines).
+func _lot_taken(t: Dictionary, w: String, rect: Dictionary) -> bool:
+	var gap: float = float(cfg.get("lot_gap_m", 1.0))
+	var mine: Rect2 = _lot_box(rect).grow(gap)
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) != "lot" or not job.has("rect") or str(job.get("id", "")).begins_with("%s_%s_lot" % [t["id"], w]):
+			continue
+
+		var other: String = str(job["id"]).trim_prefix("%s_" % t["id"]).get_slice("_lot", 0)
+
+		if not bool(cfg.get("works", {}).get(other, {}).get("lot_free", false)) and mine.intersects(_lot_box(job["rect"])):
+			return true
+
+	return false
+
+
+static func _lot_box(rect: Dictionary) -> Rect2:
+	var dir: Vector2 = Vector2.from_angle(float(rect["dir"]))
+	var half: Vector2 = Vector2(absf(dir.x) * float(rect["half_l"]) + absf(dir.y) * float(rect["half_w"]), absf(dir.y) * float(rect["half_l"]) + absf(dir.x) * float(rect["half_w"]))
+	return Rect2(Vector2(float(rect["x"]), float(rect["z"])) - half, half * 2.0)
 
 
 # The lot job for building w at spot k: tree rows 2 m apart, then yard_patch_m patches levelled to the lot's mean ground (as the yard).

@@ -200,6 +200,11 @@ class FakeTrade:
 	func town_item_offers(item: String) -> Array:
 		return item_offers.get(item, [])
 
+	var stocked: Array = []   # items on a shelf list but sold out (town_item_stocked)
+
+	func town_item_stocked(item: String) -> bool:
+		return item_offers.has(item) or stocked.has(item)
+
 	func traders() -> Array:
 		return ["hob"]
 
@@ -954,15 +959,25 @@ func _init() -> void:
 		hall_steps += 1
 
 	check(hall_steps == 641 and (ht["works"] as Array).has("town_hall") and str(ht["town_hall"]["state"]) == "built", "site by site the town hall stands (%d steps)" % hall_steps)
-	# A site that needs what nobody sells or makes (a metal window) waits; the next site goes on only if it is no higher than layer_m over it
+	# A site that needs a good sold out for now (copper ingots) waits; the next site goes on only if it is no higher than layer_m over it
 	# (Lane A #2724: sites sent to the back let roofs go in before the walls under them). Sticks are free.
+	mill_trade.stocked = ["copper_ingot"]
 	var stuck: Dictionary = {"id": "stuck_build", "kind": "build", "works": "inn", "name": "the inn", "state": "working", "site": 1, "y": 0.0, "sites": [[2, 0.0, 0.0, 0.0], [3, 0.0, 0.0, 5.0]], "at": [0.0, 0.0], "stock": {}, "spare": {}, "prio": 435, "after": [], "workers": []}
-	wet.site_need = {"metal_window": 1}
+	wet.site_need = {"copper_ingot": 1}
 	scan_town._step_job(ht, stuck)
-	check(int(stuck["site"]) == 2 and int(stuck["waiting"][0][0]) == 1 and not stuck.has("blocked_day"), "no metal window to be had: site 1 waits, site 2 at the same height goes on")
+	check(int(stuck["site"]) == 2 and int(stuck["waiting"][0][0]) == 1 and not stuck.has("blocked_day"), "copper ingots sold out: site 1 waits, site 2 at the same height goes on")
 	scan_town._step_job(ht, stuck)
 	check(int(stuck.get("blocked_day", -1)) >= 0 and int(stuck["site"]) == 1 and int(stuck["sites"][0][0]) == 2 and int(stuck["sites"][1][0]) == 3, "site 3 is 5 m higher: it waits for those under it; the order waits for Tom's next buy, the lowest first")
 	stuck.erase("blocked_day")
+	# A good on no shelf list that the town cannot make (a metal window) never blocks the building: the site is left out and the next goes on.
+	var gap_job: Dictionary = {"id": "gap_build", "kind": "build", "works": "inn", "name": "the inn", "state": "working", "site": 1, "y": 0.0, "sites": [[2, 0.0, 0.0, 0.0], [3, 0.0, 0.0, 5.0]], "at": [0.0, 0.0], "stock": {}, "spare": {}, "prio": 435, "after": [], "workers": []}
+	wet.site_need = {"metal_window": 1}
+	scan_town._step_job(ht, gap_job)
+	scan_town._step_job(ht, gap_job)
+	check(int(gap_job["site"]) == 2 and str(gap_job["left_out"][0][4]) == "metal_window" and not gap_job.has("blocked_day"), "no metal window anywhere: site 1 is left out and site 2 goes on")
+	check(scan_town._no_source(ht, [["bronze_ingot", 4]]) == "tin_ingot" and scan_town._no_source(ht, [["horn_pane", 1]]) == "horn_pane", "bronze ingots are made from copper and tin ingots (part_recipes): no tin on a shelf list, no bronze")
+	mill_trade.stocked = ["copper_ingot", "tin_ingot"]
+	check(scan_town._no_source(ht, [["bronze_ingot", 4], ["stick", 3]]) == "", "with tin on a shelf list the bronze has a source")
 	wet.site_need = {"stick": 5}
 	scan_town._step_job(ht, stuck)
 	check(int(wet.site_need["stick"]) == 0, "the workers gather the sticks at no cost")
@@ -997,6 +1012,12 @@ func _init() -> void:
 	check(scan_town._plan_pieces(str(scan_town.cfg["works"]["blacksmith"]["plan"])).size() == 216 and scan_town._plan_pieces(str(scan_town.cfg["works"]["inn"]["plan"])).size() == 661, "the smithy is the Blacksmith shop plan (216 pieces); the inn plan has 661")
 	var inn_spot: Dictionary = scan_town._plan_spot(ht, "inn", 0)
 	check(inn_spot.is_empty() or (inn_spot["anchor"] as Vector2).distance_to(stone_at) > float(ht["centre"]["half_m"]), "the inn goes beside the centre, off the square")
+	# Lots never overlap (Lane A #2724: the smith's lot lay over the hall's, levelled 0.55 m apart); the pavilion's lot on the stone is free.
+	var lot_t: Dictionary = {"id": "lt", "jobs": [{"id": "lt_town_hall_lot0", "kind": "lot", "rect": {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 14.0, "half_w": 12.0}},
+		{"id": "lt_pavilion_lot0", "kind": "lot", "rect": {"x": 40.0, "z": 0.0, "dir": 0.0, "half_l": 6.0, "half_w": 6.0}}]}
+	check(scan_town._lot_taken(lot_t, "blacksmith", {"x": 20.0, "z": 10.0, "dir": PI * 0.5, "half_l": 8.0, "half_w": 6.0}), "a lot that meets the hall's lot is taken")
+	check(not scan_town._lot_taken(lot_t, "blacksmith", {"x": 0.0, "z": 30.0, "dir": 0.0, "half_l": 8.0, "half_w": 6.0}), "a lot well clear of the hall's is free")
+	check(not scan_town._lot_taken(lot_t, "town_hall", {"x": 1.0, "z": 0.0, "dir": 0.0, "half_l": 14.0, "half_w": 12.0}) and not scan_town._lot_taken(lot_t, "blacksmith", {"x": 40.0, "z": 0.0, "dir": 0.0, "half_l": 6.0, "half_w": 6.0}), "a building's own lot and the pavilion's never count")
 
 	# The scan in parts (8 steps a tick here: the clock is looked at inside a heading): the same places as the whole scan, and the centre only once it is done.
 	scan_town.cfg["scan"]["ms_per_tick"] = 0.0
