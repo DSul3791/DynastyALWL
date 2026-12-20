@@ -1913,7 +1913,7 @@ def lanterns():
     check("R-ITEM-HAND-LANTERNS", all(n[0] not in ("glass_pane", "horn_pane", "lumber", "plank") for r in hand.values() for n in r["needs"]), "the hand lanterns are all metal: no glass, horn or wood")
     candle, oil = items["wooden_lantern"], items["iron_lantern"]
     check("R-ITEM-HAND-LANTERNS", candle["fuel"] == "candle" and oil["fuel"] == "lamp_oil", "one lantern burns candles, the other lamp oil")
-    check("R-ITEM-HAND-LANTERNS", candle.get("rain_douses") is True and not oil.get("rain_douses"), "the rain puts the candle lantern out; the oil lantern stays lit")
+    check("R-ITEM-HAND-LANTERNS", not candle.get("rain_douses") and not oil.get("rain_douses"), "both hand lanterns stay lit in the rain")
     check("R-ITEM-HAND-LANTERNS", oil["light_m"] >= 2 * candle["light_m"] and oil.get("light_energy", 0) > candle.get("light_energy", 0), "the oil lantern is much brighter than the candle lantern")
     stock = data("data/npcs/shops.json")["durgrim"]["stock"]
     check("R-ITEM-HAND-LANTERNS", all(k in stock for k in ("wooden_lantern", "iron_lantern", "candle", "lamp_oil")), "Durgrim sells both lanterns, candles and lamp oil")

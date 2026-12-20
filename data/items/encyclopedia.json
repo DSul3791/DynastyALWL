@@ -9235,7 +9235,7 @@
 		"wooden_lantern": {
 			"name": "Tin - Candle lantern",
 			"kind": "tool",
-			"description": "A punched tin lantern with a cone hood and a door. Burns a candle: a dim light, and the rain puts it out.",
+			"description": "A punched tin lantern with a cone hood and a door. Burns a candle: a dim light. The tin keeps the rain off it.",
 			"how_to_get": [
 				"Craft at a forge: 1 Tin ingot, 1 Candle",
 				"Buy from Durgrim"
@@ -14976,11 +14976,11 @@
 				},
 				{
 					"title": "Tin - Candle lantern",
-					"text": "A punched tin drum with a cone hood, a door and a candle inside (the old pierced tin lantern), made at a forge or bought from Durgrim. The light comes out through the holes. Its light is dim, much smaller than a torch's. The rain puts it out, as it does a torch. A candle lasts one game day. When it burns down, the lantern goes dark. Light it again, and it takes a fresh candle from your pack."
+					"text": "A punched tin drum with a cone hood, a door and a candle inside (the old pierced tin lantern), made at a forge or bought from Durgrim. The light comes out through the holes. Its light is dim, much smaller than a torch's. The tin keeps the rain off the candle, so it stays lit in the rain. A candle lasts one game day. When it burns down, the lantern goes dark. Light it again, and it takes a fresh candle from your pack."
 				},
 				{
 					"title": "Iron - Oil lantern",
-					"text": "An iron lantern with a hood and shutters, no glass, burning lamp oil, made at a brick forge or bought from Durgrim with its oil. It throws far more light than a candle lantern, and one fill of oil lasts three game days. Rain does not trouble it. It takes iron."
+					"text": "An iron lantern with a hood and shutters, no glass, burning lamp oil, made at a brick forge or bought from Durgrim with its oil. It throws far more light than a candle lantern, and one fill of oil lasts three game days. Rain does not trouble it either. It takes iron."
 				},
 				{
 					"title": "Candle",
