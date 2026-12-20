@@ -291,6 +291,7 @@ var _wide_piles_built: bool = false # false until the first drop files the piles
 const WIDE_PILE_M := 0.5            # a rock pile wider than this (about 270 stones) is kept in _wide_piles; a smaller one is found by its grid cell
 var _sync_grid: Dictionary = {}     # the last world sync's NEAR_M grid, cell -> [world ids] (at most SYNC_EVERY_S old); the hammer list's stock polls read it
 var _sync_grid_next: int = 0        # _next_id when that grid was filed: ids from here on came since and are not in it
+var _sync_grid_size: int = 0        # _items.size() then: more records now than that and the new ids means one came in another way (a test, a tool)
 var _stock_sig: Dictionary = {}     # peer -> hash of the last craft stock sent (a hammer poll that would send the same is skipped)
 var _stock_poll_ms: Dictionary = {} # peer -> msec of the last hammer poll answered
 var _sync_in: float = 0.0
@@ -10780,6 +10781,7 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 	var t_scan: int = Time.get_ticks_usec()
 	_sync_grid = grid
 	_sync_grid_next = _next_id
+	_sync_grid_size = _items.size()
 	_far_fire_spots = lit
 	var reach2: float = NEAR_M * NEAR_M
 
@@ -22565,8 +22567,8 @@ func animal_passed(animal_id: int, sp: String, from: Vector3, to: Vector3) -> vo
 # the last world sync's NEAR_M cells that the circle touches, plus every id made since that sync; every id when no sync has filed a grid yet.
 # The caller checks each id is still there and how far it is.
 func _ids_near(centre: Vector3, r: float) -> Array:
-	if _sync_grid.is_empty():
-		return _items.keys()
+	if _sync_grid.is_empty() or _items.size() > _sync_grid_size + maxi(_next_id - _sync_grid_next, 0):
+		return _items.keys()   # a record put in without an id from _next_id (test_farming's pot 920006): read them all
 
 	var out: Array = _cells_near(centre, r)
 

@@ -1449,7 +1449,10 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 
 		if not (job["sites"] as Array).is_empty():
 			_next_site(job, (job["sites"] as Array).pop_front())
-			t[w]["id"] = job["site"]
+
+			if t.has(w):
+				t[w]["id"] = job["site"]
+
 			_dirty = true
 			return false
 
