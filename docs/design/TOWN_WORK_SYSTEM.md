@@ -384,6 +384,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 - Workers who move on (cmsg_01CXrz1MQazDDtx9aw4upYFpQdqoF62vSFx8NfoTM7pjuW): workers save their pocket money. With enough savings a worker can buy a house or a farm, or change to other work. A birth trait, Enterprising (or Independence), sets how likely that is. A high skill (for example farming) pulls the worker toward that work.
 - Aim (Dave, cmsg_01CXrz1MQazDDtx9aw4upYFpUydNSQpoKNVDeuf4vcioFf): "we're trying to build in traits that create personalities". Traits drive what each NPC chooses.
 - Competing traits (Dave, cmsg_01CXrz1MQazDDtx9aw4upYFpHrxQLkyBQtohqsuMD1DpzL): a wish (for example "I want to farm") grows over time; an opposing trait (for example Fearful) holds it back. The traits balance each other; the worker changes direction only when one side wins out.
+- AI dialogue (Dave, cmsg_01CXrz1MQazDDtx9aw4upYFp8aMphnCjXWxohdzAi2ZEHG): a new NPC's traits are rolled at random. Later the traits go to an LLM once; it gives back phrases and topics the NPC talks about when a player talks to it. Each hired staff record already keeps its traits (staff "traits" in town.json), so this can plug in later.
 
 ## Questions for Dave
 
