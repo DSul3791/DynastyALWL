@@ -210,7 +210,7 @@ func _wall_4m_checks(live: Dictionary) -> void:
 		var kinds: Array = [str(t[2]), str(t[3]), str(t[4])]
 
 		for k in structures:
-			if str(structures[k].get("piece_kind", "")) == "wall" and str(structures[k].get("opening", "")) != "" and str(structures[k].get("attach_to", "")) == "" and (str(k).begins_with(str(t[0]) + "_") or (t[0] == "wooden" and (str(k) in ["doorway_section", "double_doorway"] or str(k).begins_with("wood_")))):
+			if str(structures[k].get("piece_kind", "")) == "wall" and str(structures[k].get("opening", "")) != "" and str(structures[k].get("attach_to", "")) == "" and str(structures[k].get("opening", "")) != "barn" and (str(k).begins_with(str(t[0]) + "_") or (t[0] == "wooden" and (str(k) in ["doorway_section", "double_doorway"] or str(k).begins_with("wood_")))):
 				kinds.append(str(k))   # the four doorway frames of the tier
 
 		if str(t[5]) != "":
@@ -248,7 +248,7 @@ func _wall_4m_checks(live: Dictionary) -> void:
 		n += 1
 
 	check(grown == 7 * 3 + 28 + 6, "seven walls, windows and pillars, 28 doorway frames and six stairs grew to 4 m (%d)" % grown)
-	check(items_data.size() > 0 and int(JSON.parse_string(FileAccess.get_file_as_string("res://data/items/items.json"))["next_number"]) == 1797 and int(JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json"))["next_number"]) == 498, "next numbers: item 1797, blueprint 498")
+	check(items_data.size() > 0 and int(JSON.parse_string(FileAccess.get_file_as_string("res://data/items/items.json"))["next_number"]) == 1799 and int(JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json"))["next_number"]) == 500, "next numbers: item 1799, blueprint 500")
 
 
 func _init() -> void:

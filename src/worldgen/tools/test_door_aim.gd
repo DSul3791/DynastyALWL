@@ -148,7 +148,7 @@ func _targets(def: Dictionary, is_door: bool) -> Array:
 
 func _spots(def: Dictionary, is_door: bool) -> Array:
 	# Shallow spots stand before the doorway frame (twice the door's width), not before the walls beside it, which rightly hide the door.
-	var half: float = float(def.get("footprint_x", 1.0)) - 1.0 if is_door else 1.0
+	var half: float = minf(float(def.get("footprint_x", 1.0)) - 1.0, 1.0) if is_door else 1.0   # the barn doors (3.2 m) keep inside their 4 m frame, as the doubles
 	var out: Array = []
 
 	for side in [1.0, -1.0]:
