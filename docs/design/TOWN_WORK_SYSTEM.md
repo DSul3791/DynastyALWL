@@ -269,6 +269,13 @@ The town funds pay for all town work. The manager keeps the funds.
 
 For the price chain, vendor coin floor and town works, see [Town economy](TOWN_ECONOMY.md).
 
+**Make before buy (Dave 20 Dec 2026, standing rule).** When the town has a station and its worker, that worker makes everything the town needs that the station can make. This applies to every station the town builds, now and later.
+
+- The smith makes the tools, nails, hinges and other metal parts for the town.
+- The smith smelts the copper and tin ore from the town mines into ingots at the town smelter. The Primitive smithy cannot smelt, so the town puts a Primitive smelter beside it.
+- The town makes its charcoal from town logs in a Primitive kiln (100 charcoal a log).
+- Tom buys only what the town cannot make, or what it makes too slowly for the open work.
+
 The town brings in wood, stone, flint, iron, copper and tin, and sells them to the vendors. These sales fill the town funds. The sales must pay all wages.
 
 **Balance rule:** the manager compares the sales of the last 3 days with the wages for 3 days. The manager hires a new worker only when the sales are more than the wages. When the funds go down for 3 days in a row, the manager hires no one and keeps the workers on the goods that sell best.
