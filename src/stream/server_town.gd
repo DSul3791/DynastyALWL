@@ -1655,10 +1655,10 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 		w["horse"] = horse
 		_dirty = true
 
-	if Vector2(cart.x - me.x, cart.z - me.z).length() > float(wc.get("hitch_m", 4.8)) + float(wc.get("reach_m", 2.5)):
+	if Vector2(cart.x - me.x, cart.z - me.z).length() > float(wc.get("lost_m", 20.0)):
 		return {"goal": cart, "mps": 1.6}   # to the wagon first (the morning, or the wagon left behind)
 
-	items.crew_wagon_follow(wid, me, horse)
+	items.crew_wagon_follow(wid, me, horse, float(wc.get("lost_m", 20.0)))   # all the way up behind him: with no player near he steps only every 2 s (Lane A #2718: 3.2 m a step)
 	var cargo: Dictionary = job.get("cargo", {})
 	var dest: Vector2
 	var src: Dictionary = {}
