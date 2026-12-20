@@ -989,6 +989,8 @@ func _init() -> void:
 	(st["works"] as Array).erase("inn_test")
 	st.erase("inn_test")
 	st["works"] = ["blacksmith", "sawmill", "smelter", "kiln"]
+	wet.piles[int(st["yard"]["piles"]["46"])] = 0   # the iron ingots and glass off the yard: later checks need a good the yard lacks (Lane A #2728)
+	wet.piles[int(st["yard"]["piles"]["47"])] = 0
 
 	for n in other_builds.size():
 		other_builds[n]["state"] = other_states[n]
