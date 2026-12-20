@@ -152,3 +152,9 @@ Items 1771-1778, blueprints 477-484, structure states 601-608, in this order: `l
 
 ## Triangle foundations and ceilings (Dave 19 Dec 2026, R-BUILD-TRIANGLES)
 Items 1779-1791, blueprints 485-497, structure states 609-621, in this order: `thatch_triangle_foundation`, `log_triangle_foundation`, `wood_triangle_foundation`, `stone_triangle_foundation`, `brick_triangle_foundation`, `engineered_triangle_foundation`, `fortified_triangle_foundation`, `log_triangle_ceiling`, `wood_triangle_ceiling`, `stone_triangle_ceiling`, `brick_triangle_ceiling`, `engineered_triangle_ceiling`, `fortified_triangle_ceiling` (items.json and gathered.json next_number 1792, blueprints next_number 498). No recipe, no kit: the hammer builds them. Next free: item 1792, blueprint 498, structure state 622.
+
+## Triangle roofs (Dave 20 Dec 2026, R-BUILD-TRIANGLES)
+Items 1797-1810, blueprints 498-511, structure states 622-635, in this order, Roof 45 then Roof 65 for each tier: `thatch_triangle_roof`, `thatch_triangle_roof_65`, `log_triangle_roof`, `log_triangle_roof_65`, `wood_triangle_roof`, `wood_triangle_roof_65`, `stone_triangle_roof`, `stone_triangle_roof_65`, `brick_triangle_roof`, `brick_triangle_roof_65`, `engineered_triangle_roof`, `engineered_triangle_roof_65`, `fortified_triangle_roof`, `fortified_triangle_roof_65` (items 1792-1796 are the beast master's animals; items.json and gathered.json next_number 1811, blueprints next_number 512). No recipe, no kit: the hammer builds them. Next free: item 1811, blueprint 512, structure state 636.
+
+## Barn doorway and barn doors (Dave 20 Dec 2026, R-BUILD-BARN-DOORS)
+Items 1811-1812, blueprints 512-513, structure states 636-638: `log_barn_doorway` (item 1811, blueprint 512, state 636), `rustic_barn_door` (item 1812, blueprint 513, states 637 shut and 638 open).

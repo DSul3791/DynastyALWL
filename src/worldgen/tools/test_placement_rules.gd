@@ -562,6 +562,7 @@ func _init() -> void:
 	_barn_checks(cfg)
 	_beam_checks(cfg)
 	_triangle_checks(cfg)
+	_tri_roof_checks(cfg)
 	_railing_checks(cfg)
 	_wall_top_checks(cfg)
 	_hung_wall_checks(cfg)
@@ -1000,3 +1001,21 @@ func _triangle_checks(cfg: Dictionary) -> void:
 	var deck: Dictionary = {"pos": Vector3(310.0, 14.0, 300.0), "state": int(cfg["structures"]["log_floor"]["state"]), "yaw": 0.0}
 	var beside: Array = Rules.snap(cfg, "log_triangle_ceiling", Vector3(310.0, 14.0, 301.6), 0, [low, deck])
 	check((beside[0] as Vector3).is_equal_approx(Vector3(310.0, 14.0, 301.0 + 1.0 / sqrt(3.0))) and int(beside[1]) == 180 and bool(beside[2]), "a triangle ceiling lies beside a square ceiling's side (%s)" % str(beside))
+
+
+# Triangle roofs (Dave 20 Dec 2026, R-BUILD-TRIANGLES): over a 4 m triangle foundation, the eave on pillar or wall tops along one side.
+func _tri_roof_checks(cfg: Dictionary) -> void:
+	var r: float = 4.0 / (2.0 * sqrt(3.0))
+	var base: Dictionary = {"pos": Vector3(400.0, 10.0, 400.0), "state": int(cfg["structures"]["stone_triangle_foundation"]["state"]), "yaw": 0.0}
+	var post_l: Dictionary = {"pos": Vector3(398.0, 10.3, 400.0 + r), "state": int(cfg["structures"]["stone_pillar"]["state"]), "yaw": 0.0}
+	var post_r: Dictionary = {"pos": Vector3(402.0, 10.3, 400.0 + r), "state": int(cfg["structures"]["stone_pillar"]["state"]), "yaw": 0.0}
+	var roof: Array = Rules.snap(cfg, "stone_triangle_roof", Vector3(400.3, 11.0, 399.6), 20, [base, post_l, post_r])
+	check((roof[0] as Vector3).is_equal_approx(Vector3(400.0, 14.3, 400.0)) and int(roof[1]) == 0 and bool(roof[2]), "a triangle roof lies over the triangle, its eave on the two post tops (%s)" % str(roof))
+	var again: Array = Rules.snap(cfg, "stone_triangle_roof", roof[0], int(roof[1]), [base, post_l, post_r])
+	check((again[0] as Vector3).is_equal_approx(roof[0]) and int(again[1]) == int(roof[1]), "a triangle roof snaps to itself where it stands (%s)" % str(again))
+	check(not bool(Rules.snap(cfg, "stone_triangle_roof", roof[0], 0, [base, post_l])[2]), "one post holds no triangle roof")
+	check(not bool(Rules.snap(cfg, "stone_triangle_roof", Vector3(400.0, 11.0, 400.0), 0, [base])[2]), "a triangle roof never lies on the deck")
+	var wall: Dictionary = {"pos": Vector3(399.0, 10.3, 400.0 + r), "state": int(cfg["structures"]["log_wall"]["state"]), "yaw": 0.0}
+	var on_wall: Array = Rules.snap(cfg, "log_triangle_roof_65", Vector3(400.0, 13.0, 400.0), 0, [base, wall])
+	check(bool(on_wall[2]) and absf((on_wall[0] as Vector3).y - (10.3 + float(cfg["structures"]["log_wall"].get("height_m", Rules.WALL_HEIGHT_M)))) < 0.001, "a triangle roof lies on a wall top along a side (%s)" % str(on_wall))
+	check(Rules.blocked(cfg, "stone_triangle_roof", roof[0], [base, post_l, post_r, {"pos": roof[0], "state": int(cfg["structures"]["stone_triangle_roof"]["state"]), "yaw": 0.0}], 0.0) == "close", "one triangle roof to a triangle")

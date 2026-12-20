@@ -785,6 +785,9 @@ func turn_step(kit: String) -> int:
 	if kind == PlacementRules.ROOF_PANEL_KIND:
 		return 180
 
+	if kind == PlacementRules.ROOF_TRI_KIND:
+		return 120   # a triangle roof's low side goes to the next side of its triangle
+
 	return PlacementRules.FENCE_TURN_DEG if kind == PlacementRules.FENCE_KIND else 90
 
 

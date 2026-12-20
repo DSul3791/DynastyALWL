@@ -8992,6 +8992,10 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		_say(peer, "A roof panel rests on a wall top, a ceiling edge or another panel's end.")   # never a panel standing free on the ground
 		return
 
+	if str(_structure_of_kit(kit_id).get("piece_kind", "")) == PlacementRules.ROOF_TRI_KIND and not on_base:
+		_say(peer, "A triangle roof goes over a triangle foundation, on pillar or wall tops along one of its sides.")   # PlacementRules.tri_roof_spot
+		return
+
 	var hip_kind: String = ""   # a roof corner's shape (its 45 row or its 65 twin, A-37): the panel beside it decides, else the wheel
 
 	if str(_structure_of_kit(kit_id).get("piece_kind", "")) in [PlacementRules.ROOF_HIP_KIND, PlacementRules.ROOF_GABLE_KIND]:
@@ -21927,7 +21931,7 @@ func rest_point_for(peer: int, from: Vector3) -> Vector3:
 # Where a shelter is rested in or returned to: its spot, but for a roof panel or corner (its spot is its middle, metres above the floor it covers) the floor under it, the
 # foundation top there else the ground, so a player never wakes or respawns in mid-air under a roof that sits on a wall top.
 func _shelter_floor(pos: Vector3, def: Dictionary) -> Vector3:
-	if not str(def.get("piece_kind", "")) in [PlacementRules.ROOF_PANEL_KIND, PlacementRules.ROOF_HIP_KIND]:
+	if not str(def.get("piece_kind", "")) in [PlacementRules.ROOF_PANEL_KIND, PlacementRules.ROOF_HIP_KIND, PlacementRules.ROOF_TRI_KIND]:
 		return pos
 
 	var top: float = PlacementRules.foundation_top(_structures_cfg, pos, _foundation_rows())
@@ -29707,7 +29711,7 @@ func _reach_point(it: Dictionary, from: Vector3) -> Vector3:
 		var e: Array = pipe_ends(it)
 		return PipeRules.closest_on(e[0], e[1], from)
 
-	if it.has("struct") and str(_structures.get(str(it["struct"]["kind"]), {}).get("piece_kind", "")) == "roof_panel":
+	if it.has("struct") and str(_structures.get(str(it["struct"]["kind"]), {}).get("piece_kind", "")) in ["roof_panel", PlacementRules.ROOF_TRI_KIND]:
 		return PlacementRules.roof_panel_closest(_structures[str(it["struct"]["kind"])], it["pos"], float(it["struct"]["yaw"]), from + Vector3(0.0, Interact.EYE_UP_M, 0.0))
 
 	if it.has("struct") and bool(_structures.get(str(it["struct"]["kind"]), {}).get("fish_trap", false)):
