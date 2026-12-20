@@ -84,7 +84,7 @@ The town has two or three main roads. Each road goes from a town centre exit to 
 ### Walking on the roads (Dave 20 Dec 2026)
 
 - A main road has two lanes: a hoe road 1 m left and 1 m right of the centre line, so the road is 4 m wide. Old 2 m roads stay as they are.
-- A walker whose goal is more than 30 m away goes to the nearest end of a finished road or path piece, follows the pieces, and leaves at the end nearest the goal.
+- A walker whose goal is more than 30 m away goes to the nearest end of a finished road or path piece, follows the pieces, and leaves at the point nearest the goal (Lane A #2721: not the road's end).
 - The walker keeps 1 m right of the centre line. Two Small wagons (1.4 m wide) pass each other with a 0.6 m gap.
 - When the road way is more than 2 times the straight line, the walker goes straight.
 - Thread picks, open to Dave: the 30 m, the 2 times and the 12 m link between road ends (town.json roads).
@@ -269,6 +269,14 @@ The town funds pay for all town work. The manager keeps the funds.
 
 For the price chain, vendor coin floor and town works, see [Town economy](TOWN_ECONOMY.md).
 
+**Make before buy (Dave 20 Dec 2026, standing rule).** When the town has a station and its worker, that worker makes everything the town needs that the station can make. This applies to every station the town builds, now and later.
+
+- The smith makes the tools, nails, hinges and other metal parts for the town.
+- The smith smelts the copper and tin ore from the town mines into ingots at the town smelter. The Primitive smithy cannot smelt, so the town puts a Primitive smelter beside it.
+- The town makes its charcoal from town logs in a Primitive kiln (100 charcoal a log).
+- Tom buys only what the town cannot make, or what it makes too slowly for the open work.
+- Even for goods the town makes, Tom buys about 20% from the vendors and player stalls nearby when they offer them (Dave 20 Dec 2026). The town's makers give the other 80%.
+
 The town brings in wood, stone, flint, iron, copper and tin, and sells them to the vendors. These sales fill the town funds. The sales must pay all wages.
 
 **Balance rule:** the manager compares the sales of the last 3 days with the wages for 3 days. The manager hires a new worker only when the sales are more than the wages. When the funds go down for 3 days in a row, the manager hires no one and keeps the workers on the goods that sell best.
@@ -351,6 +359,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 - Then Tom hires a carter (wage 30). From then the miners pile each full pack at their dig, 4 m off the road, one pile a kind.
 - The carter walks to the wagon and leads it to the dig with the most goods (at least 100 kg). He loads a mix, a few of each kind in turn, up to 300 kg, and lays it on the yard's goods piles.
 - Players cannot take the town wagon's handle.
+- One wagon (Dave 20 Dec 2026: "If they get say three days worth of material backed up they should switch to building town buildings"): when the digs hold more than 3 days of the wagon's hauling (its last day's kilograms) and a town building waits, the miners build it. Below 1 day they mine again (thread pick).
 - Thread picks, open to Dave: parts made by hand without a workbench or forge; the carter's wage; the load rides with the order, not in the wagon's own store; the horse does not walk over from the beast master; it needs no food yet.
 
 **Built (stage 8 part 3, the smithy, not yet played; TOWN_ECONOMY.md town works, Dave 19 Dec 2026: the town's own blacksmith and sawmill):**
@@ -360,6 +369,33 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 - With the smithy and the sawmill, Tom sells only the month's share (the sale rule).
 - Thread picks, open to Dave: the Primitive smithy (the copper tools only); the smith cuts his own sticks; no smelter yet, so Tom buys the ingots.
 - Not yet: the warehouse.
+
+**Built (town buildings from blueprints, not yet played; Dave 20 Dec 2026: the town hall and the inn are the first two buildings; the pavilion over the founding stone; every town building is a blueprint):**
+- Each town building is a saved building plan in `data/npcs/plans/` (Town hall (rustic), Inn (rustic), Pavilion (sturdy)). The same code builds them all (`_place_plan`).
+- When the yard is ready, Pax lays out the town hall at the hall site, its front toward the founding stone. Then the inn beside the centre, off the square and away from the roads. Then the pavilion, its middle on the founding stone.
+- First the workers clear the lot's trees and level it, as the yard (the plan's box and 2 m each side). Lane A: on a 5.5 to 7.5 m slope an unlevelled lot left wall gaps and ground through the floor.
+- A plan piece on a levelled lot starts no foundation levelling job of its own (Lane A #2724: those jobs dug and filled each other).
+- Pax puts the first piece on the ground. The other pieces follow at its height, as a player's plan places them, a few milliseconds of pieces a tick. A refused piece is logged and left out.
+- One build order fills the sites from the ground up, the lowest first, each as the sawmill's site. Tom buys for the next 20 sites at once.
+- Building goods (thread picks, open to Dave): sticks, straw and twine are gathered free (as the sleigh's). The workers make oak boards (from yard oak logs), cobblestone, mortar, bricks, horn panes, candles, copper and bronze nails and bronze hinges at the site from town stock, by the item's recipe; Tom buys the ingots and the rest. Sand is dug free. Stone shingles are made from yard stone. Bronze ingots are made from copper and tin ingots (3 and 1 to 4) until the town smelts its own.
+- A site whose good is sold out for now waits. The next site goes on only if it is no more than 1 m higher than the lowest waiting site, so the building still goes up from the ground (Lane A #2724).
+- No part blocks a building (coordinator 20 Dec 2026, under the make-before-buy rule). A site whose good, or a good it is made from, is on no trader's shelf list and the town cannot make is left out. Pax logs it and keeps it in the building's `left_out` list for a later stage. No source now: metal windows (brick forge and smelter), iron hinges and nails (brick forge), horn and tallow (horn panes, candles), feathers, down, cloth and thatch.
+- Lots never overlap: Pax refuses a spot whose lot comes within 1 m of another building's lot (Lane A #2724: the smith's lot lay over the hall's, levelled 0.55 m apart). The pavilion's lot on the founding stone does not count.
+- The smithy is now the Blacksmith shop plan (sales porch, forge shed with the Primitive smithy, house for two, yard), placed round the centre as the inn. The smith works at the forge.
+- Thread picks, open to Dave: the order hall, inn, pavilion; the inn spot (beside the centre, 16 m past its edge); a refused piece is not tried again.
+
+**Rule (the warehouse site, Dave 20 Dec 2026: "survey the area and determine the best place for the warehouse. Knowing we are going to expand the town to a city over time. And it needs to be close enough to have guards patrol the area occasionally"):**
+- Pax surveys and picks the warehouse site. The town grows to a city, so the site has room to grow and later town rings do not box it in.
+- The site is on a main road, so the wagons drive in.
+- It is near enough to the centre for guards to patrol it.
+- The warehouse is drive-through: a horse and wagon drives in at the front and out at the back (barn doors). A warehouse manager sorts the goods into their crates (game code now, AI later).
+
+**Later stages (not built; Dave 20 Dec 2026):**
+- Town upgrades (cmsg_01CXrz1MQazDDtx9aw4upYFpCRBKsS58NGeGPE4PX2qCCY: "It should constantly strive to update, but at each stage, it needs to make sure it has the finances and then it needs to make sure it has the staff needs to make sure it has the guards to maintain the peace and patrol the roads"): the brick forge, the smelter, then later stages. Before each stage Tom checks the money, the staff, and enough guards to keep the peace and patrol the roads. The first step is town guards with road patrols.
+- Workers who move on (cmsg_01CXrz1MQazDDtx9aw4upYFpQdqoF62vSFx8NfoTM7pjuW): workers save their pocket money. With enough savings a worker can buy a house or a farm, or change to other work. A birth trait, Enterprising (or Independence), sets how likely that is. A high skill (for example farming) pulls the worker toward that work.
+- Aim (Dave, cmsg_01CXrz1MQazDDtx9aw4upYFpUydNSQpoKNVDeuf4vcioFf): "we're trying to build in traits that create personalities". Traits drive what each NPC chooses.
+- Competing traits (Dave, cmsg_01CXrz1MQazDDtx9aw4upYFpHrxQLkyBQtohqsuMD1DpzL): a wish (for example "I want to farm") grows over time; an opposing trait (for example Fearful) holds it back. The traits balance each other; the worker changes direction only when one side wins out.
+- AI dialogue (Dave, cmsg_01CXrz1MQazDDtx9aw4upYFp8aMphnCjXWxohdzAi2ZEHG): a new NPC's traits are rolled at random. Later the traits go to an LLM once; it gives back phrases and topics the NPC talks about when a player talks to it. Each hired staff record already keeps its traits (staff "traits" in town.json), so this can plug in later.
 
 ## Questions for Dave
 

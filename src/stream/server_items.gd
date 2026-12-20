@@ -291,6 +291,7 @@ var _wide_piles_built: bool = false # false until the first drop files the piles
 const WIDE_PILE_M := 0.5            # a rock pile wider than this (about 270 stones) is kept in _wide_piles; a smaller one is found by its grid cell
 var _sync_grid: Dictionary = {}     # the last world sync's NEAR_M grid, cell -> [world ids] (at most SYNC_EVERY_S old); the hammer list's stock polls read it
 var _sync_grid_next: int = 0        # _next_id when that grid was filed: ids from here on came since and are not in it
+var _sync_grid_size: int = 0        # _items.size() then: more records now than that and the new ids means one came in another way (a test, a tool)
 var _stock_sig: Dictionary = {}     # peer -> hash of the last craft stock sent (a hammer poll that would send the same is skipped)
 var _stock_poll_ms: Dictionary = {} # peer -> msec of the last hammer poll answered
 var _sync_in: float = 0.0
@@ -7732,24 +7733,47 @@ func crew_place_site(bp_id: String, at: Vector3, yaw_deg: int, town_id: String) 
 	if row.is_empty():
 		return {"why": "no blueprint %s" % bp_id}
 
-	if _crew_inv == null:
-		_crew_inv = InventoryScript.new(table)
-		_crew_inv.hotbar_slots = 10   # the hammer must be on a hand bar (_heaviest_hammer_slot; Lane A #2716: a container has none)
-		_crew_inv.add(table.number_of("iron_hammer"), 1)
-
 	var ground: float = _ground_top(at.x, at.z)
 
 	if is_nan(ground):
 		return {"why": "The ground there is not ready yet."}
 
-	var spot: Vector3 = Vector3(at.x, ground, at.z)
+	return _crew_place(row, Vector3(at.x, ground, at.z), yaw_deg, 0, town_id)
+
+
+# Lays one piece of a saved building plan (a town building: the town hall, the inn; Dave 20 Dec 2026: every town building is a blueprint) as a
+# blueprint site, as a player's plan places it (PLAN_PLACE_FLAG: the server snaps it to the pieces already down). `bp` is the blueprint number,
+# `at` the piece's place with its height (NAN: the ground's), `lift` the plan's lift steps. {"id": world id, "y": the site's height} or {"why": what refused it}.
+func crew_place_piece(bp: int, at: Vector3, yaw_deg: int, lift: int, town_id: String) -> Dictionary:
+	if not _blueprints.has(bp) or bool(_blueprints[bp].get("plan_only", false)):
+		return {"why": "no blueprint %d" % bp}
+
+	if is_nan(at.y):   # the plan's first piece: on the ground there
+		at.y = _ground_top(at.x, at.z)
+
+		if is_nan(at.y):
+			return {"why": "The ground there is not ready yet."}
+
+	_crew_levelled_lot = true   # the crew levelled the lot before the plan (server_town _level_lot): no foundation levelling job
+	var got: Dictionary = _crew_place(_blueprints[bp], at, yaw_deg, lift + PlacementRules.PLAN_PLACE_FLAG, town_id)
+	_crew_levelled_lot = false
+	return got
+
+
+func _crew_place(row: Dictionary, spot: Vector3, yaw_deg: int, lift: int, town_id: String) -> Dictionary:
+	if _crew_inv == null:
+		_crew_inv = InventoryScript.new(table)
+		_crew_inv.hotbar_slots = 10   # the hammer must be on a hand bar (_heaviest_hammer_slot; Lane A #2716: a container has none)
+		_crew_inv.add(table.number_of("iron_hammer"), 1)
+
+	_rows_spot = spot
 	var notice: Callable = send_notice
 	_crew_said = ""
 	send_notice = _crew_hear
 	_peer_pos[CREW_PEER] = spot
 	_peer_key[CREW_PEER] = town_id
 	var first: int = _next_id
-	_place(CREW_PEER, _crew_inv, -1, spot, yaw_deg, 0, row)
+	_place(CREW_PEER, _crew_inv, -1, spot, yaw_deg, lift, row)
 	_peer_pos.erase(CREW_PEER)
 	_peer_key.erase(CREW_PEER)
 	send_notice = notice
@@ -7758,7 +7782,11 @@ func crew_place_site(bp_id: String, at: Vector3, yaw_deg: int, town_id: String) 
 		if _items.has(id) and not _site_of(_items[id]).is_empty():
 			_items[id]["struct"]["town"] = town_id
 			save_soon([id])
-			return {"id": id}
+
+			if _rows_batch and not _foundation_row(_items[id]).is_empty():
+				_rows_cache.append(_foundation_row(_items[id]))
+
+			return {"id": id, "y": float((_items[id]["pos"] as Vector3).y)}
 
 	return {"why": _crew_said if _crew_said != "" else "refused"}
 
@@ -8812,15 +8840,75 @@ func support_strength_at(at: Vector3, now_game_s: float = -1.0) -> float:
 # Placed foundations as {"pos", "state"} rows, for pieces to snap to.
 # Foundations and building pieces, for PlacementRules.snap (anchors and joins).
 func _foundation_rows() -> Array:
+	if _rows_batch:   # a town crew lays out a plan (crew_batch): the rows near this piece, from those near the building
+		if _rows_piece_spot == _rows_spot and _rows_piece_n == _rows_cache.size():
+			return _rows_piece.duplicate()   # one piece reads the rows for its snap, roof and doorway rules: read once (Lane A #2724)
+
+		var near: Array = []
+
+		for row in _rows_cache:
+			if Vector2((row["pos"] as Vector3).x - _rows_spot.x, (row["pos"] as Vector3).z - _rows_spot.z).length() <= ROWS_NEAR_M:
+				near.append(row)
+
+		_rows_piece = near
+		_rows_piece_spot = _rows_spot
+		_rows_piece_n = _rows_cache.size()
+		return near.duplicate()
+
 	var rows: Array = []
 
 	for id in _items:
-		var it: Dictionary = _items[id]
+		var row: Dictionary = _foundation_row(_items[id])
 
-		if it.has("struct") and (bool(_structures.get(str(it["struct"]["kind"]), {}).get("foundation", false)) or bool(_structures.get(str(it["struct"]["kind"]), {}).get("piece", false)) or _rafts.is_raft(it)):   # a finished raft's deck is a floor (LOG_RAFT.md 5.7)
-			rows.append({"pos": it["pos"], "state": int(_structures[str(it["struct"]["kind"])]["state"]), "yaw": float(it["struct"]["yaw"])})
+		if not row.is_empty():
+			rows.append(row)
 
 	return rows
+
+
+func _foundation_row(it: Dictionary) -> Dictionary:
+	if it.has("struct") and (bool(_structures.get(str(it["struct"]["kind"]), {}).get("foundation", false)) or bool(_structures.get(str(it["struct"]["kind"]), {}).get("piece", false)) or _rafts.is_raft(it)):   # a finished raft's deck is a floor (LOG_RAFT.md 5.7)
+		return {"pos": it["pos"], "state": int(_structures[str(it["struct"]["kind"])]["state"]), "yaw": float(it["struct"]["yaw"])}
+
+	return {}
+
+
+# A town crew's plan layout (Lane A #2724: a plan piece cost about 18 ms, most of it the whole-world walk of _foundation_rows for each piece):
+# on, the rows within `reach` of `near` are read once and every piece placed meanwhile joins them; off, each placement reads them again.
+# The rows are kept between ticks for the same building and read again every ROWS_KEEP_BATCHES batches (Lane A #2724: the whole-world read
+# alone could take over 4 ms); each piece then looks only at the rows within ROWS_NEAR_M of it.
+const ROWS_KEEP_BATCHES := 30
+var _crew_levelled_lot: bool = false   # a plan piece on a town lot is being placed (no _level_under_foundation)
+var _rows_batch: bool = false
+var _rows_cache: Array = []
+var _rows_near: Vector3 = Vector3.INF   # the building the cache is for
+var _rows_age: int = 0
+var _rows_spot: Vector3 = Vector3.ZERO   # the piece being placed
+var _rows_piece: Array = []            # the rows near _rows_piece_spot, read from the cache when it held _rows_piece_n rows
+var _rows_piece_spot: Vector3 = Vector3(NAN, NAN, NAN)
+var _rows_piece_n: int = -1
+const ROWS_NEAR_M := 10.0   # a crew's plan piece reads the rows this close (Lane A #2724: 16 m held most of a building, and the roof corner rules took about 125 ms on them); the 12 m log beam's end is 6 m from its middle
+
+
+func crew_batch(on: bool, near: Vector3 = Vector3.ZERO, reach: float = 60.0) -> void:
+	_rows_batch = false
+
+	if not on:
+		return
+
+	_rows_age += 1
+
+	if near != _rows_near or _rows_age > ROWS_KEEP_BATCHES:
+		_rows_cache = []
+		_rows_near = near
+		_rows_age = 0
+		_rows_piece_n = -1
+
+		for row in _foundation_rows():
+			if Vector2((row["pos"] as Vector3).x - near.x, (row["pos"] as Vector3).z - near.z).length() <= reach:
+				_rows_cache.append(row)
+
+	_rows_batch = true
 
 
 # A placeable item (the campfire kit) becomes a fire on the ground in front of the player.
@@ -9121,8 +9209,8 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		_place_structure(peer, inv, slot, spot, yaw_deg, placed_def, blueprint if (not blueprint.is_empty() and not free_build) else {})   # every hammer placement is a blueprint site: nothing is taken, the hammer fills it (Dave 18 Nov 2026)
 		_placing_plan = false
 
-		if not is_nan(level_y) and _items.has(new_id) and _items[new_id].has("struct") and str(_items[new_id]["struct"]["kind"]) == str(placed_def["kind"]):
-			_level_under_foundation(new_id, placed_def, level_y)
+		if not is_nan(level_y) and not _crew_levelled_lot and _items.has(new_id) and _items[new_id].has("struct") and str(_items[new_id]["struct"]["kind"]) == str(placed_def["kind"]):
+			_level_under_foundation(new_id, placed_def, level_y)   # not on a town lot its crew has levelled (Lane A #2724: those jobs fought each other)
 
 		return
 
@@ -10693,6 +10781,7 @@ func _sync_world_items(fresh: Array = [], near_to: Array = []) -> void:
 	var t_scan: int = Time.get_ticks_usec()
 	_sync_grid = grid
 	_sync_grid_next = _next_id
+	_sync_grid_size = _items.size()
 	_far_fire_spots = lit
 	var reach2: float = NEAR_M * NEAR_M
 
@@ -18214,11 +18303,25 @@ func _place_structure(peer: int, inv, slot: int, spot: Vector3, yaw_deg: int, de
 	if _traps.is_kind(str(def["kind"])):
 		spot = _traps.placed_spot(spot, str(def["kind"]))   # a pit cover lies on its hole's rim
 
-	for id in _items:   # no count of a kind in an area (Dave 10 Dec 2026, R-BUILD-NO-COUNT-CAPS)
+	var def_piece: bool = bool(def.get("piece", false)) and not def.has("bridge")
+
+	for id in _ids_near(spot, KEEP_OFF_NEAR_M):   # no count of a kind in an area (Dave 10 Dec 2026, R-BUILD-NO-COUNT-CAPS); only things near enough to touch (Lane A #2724: every item was 65% of a piece's cost)
+		if not _items.has(id):
+			continue
+
 		var other: Dictionary = _items[id]
 
 		if not other.has("struct") and not other.has("fire") or other.get("fire", {}).has("marks"):
 			continue   # a bandit camp's boot prints stand in nobody's way
+
+		var opos: Vector3 = other["pos"]
+		var d2: float = Vector2(opos.x - spot.x, opos.z - spot.z).length_squared()
+
+		if d2 > KEEP_OFF_NEAR_M * KEEP_OFF_NEAR_M:
+			continue
+
+		if def_piece and d2 > PIECE_NEAR_M * PIECE_NEAR_M and other.has("struct") and bool(_structures.get(str(other["struct"]["kind"]), {}).get("piece", false)) and not _structures.get(str(other["struct"]["kind"]), {}).has("bridge"):
+			continue   # two building pieces this far apart cannot meet (12 m log beam: 6 m from its middle to a corner)
 
 		var row: Dictionary = {"pos": other["pos"], "state": int(other["fire"]["state"]) if other.has("fire") else int(_structures.get(str(other["struct"]["kind"]), {}).get("state", -1)), "yaw": float(other["struct"].get("yaw", 0.0)) if other.has("struct") else 0.0}
 
@@ -22464,8 +22567,8 @@ func animal_passed(animal_id: int, sp: String, from: Vector3, to: Vector3) -> vo
 # the last world sync's NEAR_M cells that the circle touches, plus every id made since that sync; every id when no sync has filed a grid yet.
 # The caller checks each id is still there and how far it is.
 func _ids_near(centre: Vector3, r: float) -> Array:
-	if _sync_grid.is_empty():
-		return _items.keys()
+	if _sync_grid.is_empty() or _items.size() > _sync_grid_size + maxi(_next_id - _sync_grid_next, 0):
+		return _items.keys()   # a record put in without an id from _next_id (test_farming's pot 920006): read them all
 
 	var out: Array = _cells_near(centre, r)
 
@@ -30985,6 +31088,7 @@ func _hoe_verdict(peer: int, kind: int, code: int, at: Vector3, state: int, why:
 const FOUNDATION_FEATHER_M := 8.0        # Dave: feathering out 8 m
 const FOUNDATION_EDITS_A_STEP := 8       # ground edits each slow tick (32 a second)
 const FOUNDATION_MAX_EDITS := 1500       # a job stops after this many edits (the garden's cap)
+const FOUNDATION_EDITS_A_SPOT := 10      # and after this many edits a spot on average: most spots take one to three
 const FOUNDATION_GIVE_UP_MS := 30000     # a job whose ground will not load or take the edits for this long stops
 const FOUNDATION_JOBS_A_TICK := 2      # at most this many foundations level at once; the rest wait their turn (each sends its edits to every client)
 const FOUNDATION_CLEAR_M := 1.0          # blend spots whose sphere comes this near another building's footprint or a trunk are left
@@ -31117,8 +31221,8 @@ func _foundation_levels_tick() -> void:
 			job["worked"] = int(job["worked"]) + worked
 			_dirty = true
 
-			if int(job["worked"]) < FOUNDATION_MAX_EDITS:
-				continue
+			if int(job["worked"]) < mini(FOUNDATION_MAX_EDITS, (job["spots"] as Array).size() * FOUNDATION_EDITS_A_SPOT):
+				continue   # (Lane A #2724: two spots 1 m apart dug and filled each other 1,499 times; a spot takes a few edits)
 		elif (worked < 0 or _level_refused) and now < int(job["give_up_ms"]):
 			continue   # ground not loaded yet, or a spot took nothing this step: try again
 
@@ -33787,6 +33891,8 @@ func _sync_goals(peer: int, settle: bool = false) -> void:
 # takes its logs in this order: the log on the shoulder, then log items lying on the ground within LOG_NEAR_M of the player, then the pack. The ones taken from the
 # shoulder or the ground move into the pack at that moment and are used up by the craft like any ingredient (a craft that is refused takes nothing). The player is told
 # "Using nearby logs". Ground logs go with the same authority as a pickup (removed on the server, the clients see them vanish).
+const KEEP_OFF_NEAR_M := 25.0   # the keep-off checks of a new placed thing read only things this close: the biggest (a 20 m bridge, 10 m from its middle to a corner) twice, plus the 2.5 m gap
+const PIECE_NEAR_M := 13.0      # two building pieces: the 12 m log beam's 6 m twice, plus a metre
 const LOG_NEAR_M := 3.0
 # The log groups a craft can draw nearby logs for: any log, and since Mission 001 phase 2a the Softwood and Hardwood logs of the saw recipes.
 const LOG_GROUP_IDS := ["log", "log_spruce", "log_oak"]
