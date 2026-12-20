@@ -1160,6 +1160,17 @@ static func _edge_points(edges: Array) -> PackedVector3Array:
 	return out
 
 
+# The edges whose point is within reach of spot across the ground, in their order: no corner farther off can come within ANCHOR_REACH_M.
+static func _edges_near(ps: PackedVector3Array, spot: Vector3, reach: float) -> PackedInt32Array:
+	var out: PackedInt32Array = PackedInt32Array()
+
+	for k in ps.size():
+		if Vector2(ps[k].x - spot.x, ps[k].z - spot.z).length() <= reach:
+			out.append(k)
+
+	return out
+
+
 static func _edge_normals(edges: Array) -> PackedVector2Array:
 	var out: PackedVector2Array = PackedVector2Array()
 	out.resize(edges.size())
@@ -1181,9 +1192,10 @@ static func _eave_corner(cfg: Dictionary, def: Dictionary, spot: Vector3, edges:
 
 	var ps: PackedVector3Array = _edge_points(edges)
 	var ns: PackedVector2Array = _edge_normals(edges)
+	var near: PackedInt32Array = _edges_near(ps, spot, ANCHOR_REACH_M + half_run * 3.0 + 0.1)   # the eave corner's middle is 3 half runs from its edges
 
-	for i in edges.size():
-		for j in edges.size():
+	for i in near:
+		for j in near:
 			if i == j or absf(ps[i].y - ps[j].y) > 0.05 or absf(ns[i].dot(ns[j])) > 0.01:
 				continue
 
@@ -1307,9 +1319,10 @@ static func roof_hip_pick(cfg: Dictionary, def: Dictionary, spot: Vector3, mode:
 
 	var ps: PackedVector3Array = _edge_points(edges)   # read once: the pair loop below is edges x edges (Lane A #2724: a roof corner took about 125 ms)
 	var ns: PackedVector2Array = _edge_normals(edges)
+	var near: PackedInt32Array = _edges_near(ps, spot, ANCHOR_REACH_M + ANCHOR_TIE_M + half_run * 3.0 + 0.1)   # a corner's middle is at most 3 half runs from its edges
 
-	for i in edges.size():
-		for j in edges.size():
+	for i in near:
+		for j in near:
 			if i == j or absf(ps[i].y - ps[j].y) > 0.05 or absf(ns[i].dot(ns[j])) > 0.01:
 				continue
 
