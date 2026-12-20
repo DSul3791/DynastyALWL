@@ -438,7 +438,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
   2. When the inn is full, the town starts to give houses. The worker with the most seniority gets the first right to buy a house.
   3. Pax places a house blueprint. The builders build it like other town buildings.
   4. The worker takes a mortgage with the town and pays it from the wages until the house is paid off.
-  5. The mortgage payment for each day is lower than the inn's cost for one night (Dave 20 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFp4dYyKv8a77VJxHEdDAj55J).
+  5. The mortgage payment for each day is lower than the inn's cost for one night (Dave 20 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFp4dYyKv8a77VJxHEdDAj55J): about 3 copper a day, against the inn bed's 5 (Dave 20 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFpRdzJfd8bHWDWit4t17p8ng).
 
 ## Questions for Dave
 
