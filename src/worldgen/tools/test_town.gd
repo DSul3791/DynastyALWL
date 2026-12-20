@@ -148,7 +148,11 @@ class FakeItems:
 
 	func crew_recipe(item: String) -> Dictionary:
 		return {"wooden_cart_wheel": {"needs": [["lumber", 2], ["wooden_pin", 8], ["iron_band", 1]], "gives": 1}, "wooden_pin": {"needs": [["lumber", 1]], "gives": 20},
-			"iron_band": {"needs": [["iron_ingot", 1]], "gives": 2}}.get(item, {})
+			"iron_band": {"needs": [["iron_ingot", 1]], "gives": 2}, "copper_axe": {"needs": [["copper_ingot", 2], ["stick", 1]], "gives": 1},
+			"copper_hoe": {"needs": [["copper_ingot", 2], ["stick", 2]], "gives": 1}}.get(item, {})
+
+	func town_tool(item: String) -> Dictionary:
+		return {"class": "axe" if item.ends_with("axe") else "hoe", "uses": 1800}
 
 	func crew_horse(_aid: int, _sp: String, _wagon: int, _town: String) -> int:
 		horse_calls += 1
@@ -715,7 +719,7 @@ func _init() -> void:
 	wet.site_tries = 0
 	wet.site_takes_at = 1
 	st["wagon"] = {"state": "site"}
-	scan_town._place_wagon(st)
+	scan_town._place_in_yard(st, "wagon")
 	var wjobs: Array = (st["jobs"] as Array).filter(func(j): return str(j.get("works", "")) == "wagon")
 	check(str(st["wagon"]["state"]) == "build" and int(st["wagon"]["id"]) == 777 and wjobs.size() == 1, "Pax lays the wagon site in the yard; one build order (%s)" % str(st["wagon"]))
 	var wj: Dictionary = wjobs[0] if not wjobs.is_empty() else {}
@@ -787,6 +791,54 @@ func _init() -> void:
 	scan_town._stop_orders(st)
 	check(not wagon_job.has("hitched"), "the shift's end: tomorrow he walks up to the wagon again")
 	check(wet.horse_calls > 0 and int(st["wagon"]["horse"]) == 55 and wet.follows > 0, "the town's horse stands at the wagon and the wagon follows the carter")
+
+	# The smithy (stage 8 part 3): Pax lays the Primitive smithy in the yard; the workers build it (logs and stone from the yard, clay Tom buys);
+	# the smith makes the copper tools the workers miss from ingots Tom buys; at the wage pay they take them before Tom buys any.
+	wet.site_tries = 0
+	wet.site_takes_at = 1
+	st["blacksmith"] = {"state": "site"}
+	scan_town._place_in_yard(st, "blacksmith")
+	var sjobs: Array = (st["jobs"] as Array).filter(func(j): return str(j.get("works", "")) == "blacksmith")
+	var smithy_at: Vector2 = Vector2(float(st["blacksmith"]["home"][0]), float(st["blacksmith"]["home"][1]))
+	check(str(st["blacksmith"]["state"]) == "build" and sjobs.size() == 1 and absf(smithy_at.distance_to(Vector2(20050.0, 5050.0)) - sqrt(164.0)) < 0.2, "Pax lays the smithy site in the yard, beside the wagon's place (%s)" % str(st["blacksmith"]))
+	var sj: Dictionary = sjobs[0] if not sjobs.is_empty() else {}
+	wet.site_need = {"log": 2, "stone": 4, "clay": 10}
+	mill_trade.item_offers = {"clay": [["hob", "clay", 3, 10]]}
+	st["funds_copper"] = 100
+	scan_town._buy_for_builds(st, 0)
+	check(int(st["funds_copper"]) == 97 and int(sj["stock"].get("clay", 0)) == 10, "Tom buys the clay; the yard has the logs and the stone (funds %d)" % int(st["funds_copper"]))
+	sj["state"] = "working"
+	var ssteps: int = 0
+
+	while not scan_town._step_job(st, sj) and ssteps < 10:
+		ssteps += 1
+
+	check(ssteps == 3 and (st["works"] as Array).has("blacksmith") and str(st["blacksmith"]["state"]) == "built", "the smithy stands (%d steps)" % ssteps)
+	scan_town._start_smith(st)
+	var smith_job: Dictionary = (st["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "smith")[0]
+	var hand: Dictionary = scan_town._hire_role(st, "worker")
+	hand["tools"] = []
+	scan_town._step_job(st, smith_job)
+	check(int(smith_job.get("blocked_day", -1)) >= 0 and not (smith_job.get("needs", []) as Array).is_empty(), "no ingots: the smith lists them for Tom and waits (%s)" % str(smith_job.get("needs")))
+	mill_trade.item_offers = {"copper_ingot": [["durgrim", "copper_ingot", 15, 1]]}
+	st["funds_copper"] = 200
+	scan_town._buy_for_builds(st, 0)
+	check(int(st["funds_copper"]) == 80 and int(smith_job["stock"]["copper_ingot"]) == 8 and not smith_job.has("blocked_day"), "Tom buys 8 copper ingots for 2 axes and 2 hoes (funds %d)" % int(st["funds_copper"]))
+
+	for _n in 5:
+		scan_town._step_job(st, smith_job)
+
+	check(int(st.get("tools_made", 0)) == 4 and (st["tool_store"] as Array).size() == 4 and int(smith_job["stock"]["copper_ingot"]) == 0, "the smith makes the 4 tools the worker misses, no more (%d)" % int(st.get("tools_made", 0)))
+	mill_trade.offers = {"axe": [["hob", "stone_axe", 20, 900, 11]], "hoe": [["hob", "wooden_hoe", 20, 2025, 8]]}
+	var sold_was: int = mill_trade.tools_sold
+	scan_town._check_tools(st, hand, 0)
+	check(scan_town.tools_of(hand, "axe") == 2 and scan_town.tools_of(hand, "hoe") == 2 and (st["tool_store"] as Array).is_empty() and mill_trade.tools_sold == sold_was, "the worker takes his tools from the smithy; Tom buys none")
+	(hand["tools"] as Array).pop_back()
+	scan_town._check_tools(st, hand, 0)
+	check(scan_town.tools_of(hand, "hoe") == 1 and mill_trade.tools_sold == sold_was, "one hoe left: he waits for the smith's next one")
+	(hand["tools"] as Array).pop_back()
+	scan_town._check_tools(st, hand, 0)
+	check(scan_town.tools_of(hand, "hoe") == 1 and mill_trade.tools_sold == sold_was + 1, "no hoe at all: Tom buys one so that he can work")
 	st.erase("works")
 
 	wet.ground_material = func(_x, z): return "sand" if z < 4900.0 else "loam"

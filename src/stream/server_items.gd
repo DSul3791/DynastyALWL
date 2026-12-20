@@ -7918,6 +7918,12 @@ func crew_wagon_follow(wagon_id: int, lead: Vector3, horse: int, step_m: float =
 	return true
 
 
+# A tool's class and uses when new (items.json tool_class, durability): {"class", "uses"}, {} for no tool.
+func town_tool(item_id: String) -> Dictionary:
+	var row: Dictionary = table.entry(item_id)
+	return {"class": str(row["tool_class"]), "uses": int(row.get("durability", 0))} if row.has("tool_class") else {}
+
+
 func town_item_value(number: int) -> int:
 	return table.value_of(number)
 
