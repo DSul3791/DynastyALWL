@@ -166,7 +166,8 @@ A worker always has two of the main tool for the job. The hotbar counts as the i
 - A new hire brings two stone axes and two wooden hoes (worker) or two stone pickaxes (miner). Thread pick, open to Dave. Hob sells stone pickaxes and wooden hoes (#2712).
 - Each work step takes uses off one tool (`town.json` `tools.uses_a_step`): about 200 axe blows and 300 pickaxe blows a work day. At 0 uses the tool breaks.
 - At the wage pay the manager buys the missing tools: the highest tier on a trader's shelf that the funds pay for. The town log records each buy.
-- No tool: the worker takes only orders that need no tool. The town log tells the manager.
+- Workers make their own stone tools (Dave 20 Dec 2026). Tom never buys a stone tool. No better tool for sale, or not enough money: the worker makes a stone axe, wooden hoe or stone pickaxe at no cost to the town.
+- Tom sells to the vendor with the most coin first. When that vendor is out of coin or at his day's limit, Tom sells the rest to the next vendor (Dave 20 Dec 2026).
 - Not yet: the walk to the vendors, player sales stands, tool skill.
 
 ## Logging on Mountain Rd

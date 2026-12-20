@@ -186,6 +186,7 @@ class FakeItems:
 # A trader who buys everything at half value.
 class FakeTrade:
 	var bought: int = 0
+	var room: Dictionary = {}
 
 	var paid_in: int = 0   # meal copper (pay_in)
 	var offers: Dictionary = {}   # tool class -> [[trader, item id, copper, durability, value]] (town_tool_offers)
@@ -226,9 +227,11 @@ class FakeTrade:
 	func town_buys(_npc_id: String, _item_id: String) -> bool:
 		return true
 
-	func town_sell(_npc_id: String, _item_id: String, count: int) -> Array:
-		bought += count
-		return [count, count * 2]   # 4 copper value at half
+	func town_sell(npc_id: String, _item_id: String, count: int) -> Array:
+		var n: int = mini(count, int(room.get(npc_id, count)))   # room: a vendor's coin or day limit left, in items
+		room[npc_id] = int(room.get(npc_id, count)) - n if room.has(npc_id) else 0
+		bought += n
+		return [n, n * 2]   # 4 copper value at half
 
 
 func check(ok: bool, what: String) -> void:
@@ -359,7 +362,12 @@ func _init() -> void:
 	kitchen.offers = {"axe": [["ithren", "copper_axe", 55, 1800, 42], ["hob", "stone_axe", 14, 900, 11]]}
 	town.towns[0]["funds_copper"] = 60
 	town._check_tools(town.towns[0], w)
-	check(town.tools_of(w, "axe") == 1 and int(town.towns[0]["funds_copper"]) == 5, "funds 60: one copper axe (55, the highest tier), then no money for a second (%d axes, funds %d)" % [town.tools_of(w, "axe"), int(town.towns[0]["funds_copper"])])
+	check(town.tools_of(w, "axe") == 2 and int(town.towns[0]["funds_copper"]) == 5 and kitchen.tools_sold == 1, "funds 60: one copper axe (55, the highest tier), then no money: the worker makes his own stone axe (%d axes, funds %d)" % [town.tools_of(w, "axe"), int(town.towns[0]["funds_copper"])])
+
+	for tool in w["tools"]:
+		if str(tool["id"]) == "stone_axe":
+			tool["uses"] = 0.0   # his own stone axe breaks
+
 	town.towns[0]["funds_copper"] = 100
 	town._check_tools(town.towns[0], w)
 	check(town.tools_of(w, "axe") == 2 and int(town.towns[0]["funds_copper"]) == 45 and kitchen.tools_sold == 2, "next pay: the second copper axe (funds %d)" % int(town.towns[0]["funds_copper"]))
@@ -369,7 +377,7 @@ func _init() -> void:
 
 	town.towns[0]["funds_copper"] = 200
 	town._check_tools(town.towns[0], w, 170)
-	check(town.tools_of(w, "axe") == 2 and int(town.towns[0]["funds_copper"]) == 172, "with 170 kept for a day of wages: two stone axes, no copper axe (funds %d)" % int(town.towns[0]["funds_copper"]))
+	check(town.tools_of(w, "axe") == 2 and int(town.towns[0]["funds_copper"]) == 200 and kitchen.tools_sold == 2, "with 170 kept for a day of wages: no copper axe; the worker makes two stone axes, Tom buys none (funds %d)" % int(town.towns[0]["funds_copper"]))
 	w.erase("tools")
 	town._start_tools(w)   # the starter kit back: the later checks need the worker's hoes
 	var old_pick: Dictionary = {"role": "miner", "tools": [{"id": "stone_pickaxe", "class": "pickaxe", "uses": 10.0}]}
@@ -671,6 +679,14 @@ func _init() -> void:
 	scan_town.cfg["sell_to"] = ["hob"]
 	scan_town._sell_kinds(st, str(st["staff"][0]), st["yard"]["goods"], true, 60)
 	check(goods_sale.bought == 30, "Tom sells the yard's stones (%d)" % goods_sale.bought)
+	scan_town.cfg["sell_to"] = ["hob", "edda"]
+	goods_sale.room = {"hob": 12}   # Hob has the fuller purse but room for 12 only: Edda buys the rest (Dave 20 Dec 2026)
+	goods_sale.bought = 0
+	scan_town._deliver(st, {"name": "test", "pack": {"3": 30}})
+	scan_town._sell_kinds(st, str(st["staff"][0]), st["yard"]["goods"], true, 60)
+	check(goods_sale.bought == 30 and int(goods_sale.room["hob"]) == 0, "a vendor at his limit: Tom sells the rest to the next (%d)" % goods_sale.bought)
+	goods_sale.room = {}
+	scan_town.cfg["sell_to"] = ["hob"]
 	st["works"] = ["blacksmith", "sawmill"]
 	st["funds_copper"] = 0   # broke: Tom sells the most share this month (20 percent)
 	scan_town._deliver(st, {"name": "test", "pack": {"3": 40}})
@@ -897,7 +913,7 @@ func _init() -> void:
 	check(scan_town.tools_of(hand, "hoe") == 1 and mill_trade.tools_sold == sold_was, "one hoe left: he waits for the smith's next one")
 	(hand["tools"] as Array).pop_back()
 	scan_town._check_tools(st, hand, 0)
-	check(scan_town.tools_of(hand, "hoe") == 1 and mill_trade.tools_sold == sold_was + 1, "no hoe at all: Tom buys one so that he can work")
+	check(scan_town.tools_of(hand, "hoe") == 1 and mill_trade.tools_sold == sold_was, "no hoe at all: he makes his own wooden hoe so that he can work; Tom buys none")
 	# Make before buy (Dave 20 Dec 2026): the smith smelts the mines' copper ore with the kiln's charcoal from yard logs and makes the nails the
 	# building sites wait for, onto the yard's piles; Tom buys only buy_share of a good the town makes.
 	st["works"] = ["blacksmith", "sawmill", "smelter", "kiln"]

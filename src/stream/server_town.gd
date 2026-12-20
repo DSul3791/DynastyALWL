@@ -840,7 +840,12 @@ func _check_tools(t: Dictionary, rec: Dictionary, reserve: int = 0) -> void:
 			if trade != null:
 				offers = trade.town_tool_offers(cls)
 
+			var start: Dictionary = cfg.get("tools", {}).get("start", {})
+
 			for offer in offers:
+				if str(offer[1]) == str(start.get(cls, "")):
+					continue   # a stone tool: the worker makes his own below (Dave 20 Dec 2026)
+
 				if int(offer[2]) > int(t["funds_copper"]) - reserve or not bool(trade.town_buy(str(offer[0]), str(offer[1]), int(offer[2]))):
 					continue
 
@@ -850,9 +855,17 @@ func _check_tools(t: Dictionary, rec: Dictionary, reserve: int = 0) -> void:
 				got = true
 				break
 
-			if not got:
+			if got:
+				continue
+
+			if str(start.get(cls, "")) == "":
 				_log(t, "%s has %d %s of %d: none for sale or no money" % [str(rec["name"]), tools_of(rec, cls), cls, int(cfg.get("tools", {}).get("keep", 2))])
 				break
+
+			# Dave 20 Dec 2026: "workers can make their own stone tools". No better tool for sale or no money: the worker makes the stone
+			# tool (tools.start) from stone, sticks and twine he gathers, at no cost to the town; Tom never buys one.
+			(rec["tools"] as Array).append({"id": str(start[cls]), "class": cls, "uses": float(start.get(cls + "_uses", 0))})
+			_log(t, "%s made his own %s" % [str(rec["name"]), str(start[cls])])
 
 	_dirty = true
 
@@ -3883,7 +3896,7 @@ func _sell_part(t: Dictionary) -> float:
 	return float(t["sell_part"])
 
 
-# Up to `left` items off the yard's piles of these kinds (log piles, or the goods piles when `goods`) to the trader with the fullest purse.
+# Up to `left` items off the yard's piles of these kinds (log piles, or the goods piles when `goods`) to the traders, the fullest purse first.
 func _sell_kinds(t: Dictionary, manager: String, kinds: Array, goods: bool, left: int) -> void:
 	var y: Dictionary = t["yard"]
 	var piles: Dictionary = y.get("piles", {})
@@ -3902,13 +3915,26 @@ func _sell_kinds(t: Dictionary, manager: String, kinds: Array, goods: bool, left
 
 		var offer: int = int(ceil(float(took[1]) * _sell_part(t)))   # the rest goes back on the pile below, as unsold goods do
 
+		var item: String = items.town_item_id(int(took[0]))
+		var buyers: Array = []
+
+		for npc_id in cfg.get("sell_to", trade.traders()):   # the start area's vendors, not a goblin camp's trader
+			if trade.town_buys(str(npc_id), item):
+				buyers.append(str(npc_id))
+
+		buyers.sort_custom(func(a: String, b: String) -> bool: return trade.town_budget(a) > trade.town_budget(b))   # the most to spend on town goods first (E7)
+		var deal: Array = [0, 0]
 		var buyer: String = ""
 
-		for npc_id in cfg.get("sell_to", trade.traders()):   # the start area's vendors, not a goblin camp's trader; the one with the most to spend on town goods (E7)
-			if trade.town_buys(str(npc_id), items.town_item_id(int(took[0]))) and (buyer == "" or trade.town_budget(str(npc_id)) > trade.town_budget(buyer)):
-				buyer = str(npc_id)
+		for npc_id in buyers:   # a vendor out of coin or at his day's limit: the next one (Dave 20 Dec 2026: sell what the vendors will buy)
+			if int(deal[0]) >= offer:
+				break
 
-		var deal: Array = trade.town_sell(buyer, items.town_item_id(int(took[0])), offer) if buyer != "" else [0, 0]
+			var part: Array = trade.town_sell(str(npc_id), item, offer - int(deal[0]))
+
+			if int(part[0]) > 0:
+				deal = [int(deal[0]) + int(part[0]), int(deal[1]) + int(part[1])]
+				buyer = str(npc_id) if buyer == "" else buyer + ", " + str(npc_id)
 
 		if int(deal[0]) < int(took[1]) and goods:
 			piles[kind] = items.crew_pile_goods(pile, at, int(took[0]), int(took[1]) - int(deal[0]), str(t["id"]))
