@@ -1732,6 +1732,19 @@ func _place_plan(t: Dictionary, w: String) -> void:
 			_log(t, "Pax: no spot takes %s; he tries again later" % what)
 			return
 
+		var lot: Dictionary = {}   # the lot is cleared of trees and levelled first (Lane A inn check: on a 5.5 to 7.5 m slope the walls gapped)
+
+		for j in t["jobs"]:
+			if str(j["id"]) == "%s_%s_lot%d" % [t["id"], w, int(b.get("try", 0))]:
+				lot = j
+
+		if lot.is_empty():
+			_level_lot(t, w, int(b.get("try", 0)), spot["rect"], what)
+			return
+
+		if str(lot.get("state", "")) != "done":
+			return   # the workers clear and level it
+
 		var yaw: int = int(spot["yaw"])
 		var anchor: Vector2 = spot["anchor"]
 		var first: Dictionary = pieces[0]
@@ -1817,7 +1830,41 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 
 	var mid_at: Array = wc.get("middle", [(lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5])   # the plan's own middle (the pavilion's hexagon), else its box's
 	var middle: Vector3 = Vector3(float(mid_at[0]), 0.0, float(mid_at[1])).rotated(Vector3.UP, deg_to_rad(float(yaw)))
-	return {"anchor": mid - Vector2(middle.x, middle.z), "yaw": yaw}
+	var anchor: Vector2 = mid - Vector2(middle.x, middle.z)
+	var box: Vector3 = Vector3((lo.x + hi.x) * 0.5, 0.0, (lo.y + hi.y) * 0.5).rotated(Vector3.UP, deg_to_rad(float(yaw)))
+	var margin: float = float(cfg.get("lot_margin_m", 2.0))
+	var across: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(float(yaw)))   # the plan's x
+	return {"anchor": anchor, "yaw": yaw, "rect": {"x": anchor.x + box.x, "z": anchor.y + box.z, "dir": Vector2(across.x, across.z).angle(),
+		"half_l": (hi.x - lo.x) * 0.5 + margin, "half_w": (hi.y - lo.y) * 0.5 + margin}}
+
+
+# The lot job for building w at spot k: tree rows 2 m apart, then yard_patch_m patches levelled to the lot's mean ground (as the yard).
+func _level_lot(t: Dictionary, w: String, k: int, rect: Dictionary, what: String) -> void:
+	var dir: Vector2 = Vector2.from_angle(float(rect["dir"]))
+	var side: Vector2 = dir.orthogonal()
+	var centre: Vector2 = Vector2(float(rect["x"]), float(rect["z"]))
+	var step: float = float(cfg.get("yard_patch_m", 4.0))
+	var patches: Array = []
+	var level_y: float = 0.0
+	var u: float = -float(rect["half_l"]) + step * 0.5
+
+	while u < float(rect["half_l"]):
+		var v: float = -float(rect["half_w"]) + step * 0.5
+
+		while v < float(rect["half_w"]):
+			var at: Vector2 = centre + dir * u + side * v
+			patches.append([at.x, at.y])
+			level_y += float(ground_height.call(at.x, at.y)) if ground_height.is_valid() else 0.0
+			v += step
+
+		u += step
+
+	level_y /= float(maxi(patches.size(), 1))
+	t["jobs"].append({"id": "%s_%s_lot%d" % [t["id"], w, k], "kind": "lot", "name": "%s's lot" % what, "rect": rect, "rows": int(ceil(float(rect["half_w"]))) + 1, "row": 0,
+		"patches": patches, "i": 0, "y": level_y, "tries": 0, "prio": int(cfg.get("works", {}).get(w, {}).get("prio", 430)) - 5, "after": []})
+	_order_ready(t["jobs"].back())
+	_dirty = true
+	_log(t, "Pax: %s's lot to be cleared and levelled first" % what)
 
 
 func _near_road(t: Dictionary, p: Vector2, r: float) -> bool:
@@ -2772,7 +2819,7 @@ func _row_seg(t: Dictionary, job: Dictionary, k: int) -> Dictionary:
 	var key: String = "%s_row%d" % [job["id"], k]
 
 	if not _segs.has(key):
-		var y: Dictionary = t["yard"]
+		var y: Dictionary = job.get("rect", t.get("yard", {}))   # a building's lot (_level_lot), else the yard
 		var dir: Vector2 = Vector2.from_angle(float(y["dir"]))
 		var c: Vector2 = Vector2(float(y["x"]), float(y["z"])) + dir.orthogonal() * (-float(y["half_w"]) + 2.0 * float(k))
 		_segs[key] = {"a": _v3(c - dir * float(y["half_l"])), "b": _v3(c + dir * float(y["half_l"])), "n": 2}
@@ -2929,7 +2976,7 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 	var patches: Array = job["patches"]
 
 	if int(job["i"]) >= patches.size():
-		return _finish(t, job, "yard levelled")
+		return _finish(t, job, "%s levelled" % str(job.get("name", "yard")))
 
 	var p: Array = patches[int(job["i"])]
 	var spots: Array = []

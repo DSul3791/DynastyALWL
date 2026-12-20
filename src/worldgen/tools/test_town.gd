@@ -894,8 +894,20 @@ func _init() -> void:
 	wet.piece_calls = []
 	wet.piece_refuse = 1
 	scan_town._place_plan(ht, "town_hall")
+	var lots: Array = (ht["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "lot")
+	check(lots.size() == 1 and wet.piece_calls.is_empty() and (lots[0]["patches"] as Array).size() >= 30 and float(lots[0]["rect"]["half_l"]) > 12.0, "Pax first has the hall's lot cleared and levelled (%d patches)" % ((lots[0]["patches"] as Array).size() if not lots.is_empty() else 0))
+	scan_town._place_plan(ht, "town_hall")
+	check(wet.piece_calls.is_empty(), "nothing is laid out until the lot is level")
+	lots[0]["state"] = "done"
+	scan_town._place_plan(ht, "town_hall")
 	var hall_mid: Vector2 = Vector2(float(ht["centre"]["hall_site"][0]), float(ht["centre"]["hall_site"][1]))
 	check(int(ht["town_hall"]["try"]) == 1 and wet.piece_calls.size() == 1 and is_nan((wet.piece_calls[0][1] as Vector3).y) and int(wet.piece_calls[0][3]) == 3, "the hall's first piece goes on the ground with the plan's lift; refused there, Pax tries the next spot")
+	scan_town._place_plan(ht, "town_hall")
+
+	for j in ht["jobs"]:
+		if str(j.get("kind", "")) == "lot":
+			j["state"] = "done"   # the next spot's lot
+
 	scan_town._place_plan(ht, "town_hall")
 	var hall_anchor: Vector3 = wet.piece_calls[1][1]
 	check(str(ht["town_hall"]["state"]) == "placing" and absf(Vector2(hall_anchor.x, hall_anchor.z).distance_to(hall_mid) - Vector2(10.0, 9.7).length()) < 6.5, "taken 6 m further back: the rest follow (anchor %s, hall site %s)" % [str(hall_anchor), str(hall_mid)])

@@ -365,6 +365,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 **Built (town buildings from blueprints, not yet played; Dave 20 Dec 2026: the town hall and the inn are the first two buildings; the pavilion over the founding stone; every town building is a blueprint):**
 - Each town building is a saved building plan in `data/npcs/plans/` (Town hall (rustic), Inn (rustic), Pavilion (sturdy)). The same code builds them all (`_place_plan`).
 - When the yard is ready, Pax lays out the town hall at the hall site, its front toward the founding stone. Then the inn beside the centre, off the square and away from the roads. Then the pavilion, its middle on the founding stone.
+- First the workers clear the lot's trees and level it, as the yard (the plan's box and 2 m each side). Lane A: on a 5.5 to 7.5 m slope an unlevelled lot left wall gaps and ground through the floor.
 - Pax puts the first piece on the ground. The other pieces follow at its height, as a player's plan places them, a few milliseconds of pieces a tick. A refused piece is logged and left out.
 - One build order fills the sites from the ground up, the lowest first, each as the sawmill's site. Tom buys for the next 20 sites at once.
 - The smithy is now the Blacksmith shop plan (sales porch, forge shed with the Primitive smithy, house for two, yard), placed round the centre as the inn. The smith works at the forge.
