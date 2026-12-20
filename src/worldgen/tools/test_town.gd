@@ -378,6 +378,10 @@ func _init() -> void:
 	town.towns[0]["funds_copper"] = 200
 	town._check_tools(town.towns[0], w, 170)
 	check(town.tools_of(w, "axe") == 2 and int(town.towns[0]["funds_copper"]) == 200 and kitchen.tools_sold == 2, "with 170 kept for a day of wages: no copper axe; the worker makes two stone axes, Tom buys none (funds %d)" % int(town.towns[0]["funds_copper"]))
+	town.towns[0]["funds_copper"] = 300
+	town._check_tools(town.towns[0], w, 170)
+	var ids: Array = (w["tools"] as Array).filter(func(tool): return float(tool["uses"]) > 0.0).map(func(tool): return str(tool["id"]))
+	check(town.tools_of(w, "axe") == 2 and ids.has("copper_axe") and ids.has("stone_axe") and int(town.towns[0]["funds_copper"]) == 245, "spare money: one copper axe a pay in place of a stone axe (%s, funds %d)" % [str(ids), int(town.towns[0]["funds_copper"])])
 	w.erase("tools")
 	town._start_tools(w)   # the starter kit back: the later checks need the worker's hoes
 	var old_pick: Dictionary = {"role": "miner", "tools": [{"id": "stone_pickaxe", "class": "pickaxe", "uses": 10.0}]}

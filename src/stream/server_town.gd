@@ -862,12 +862,56 @@ func _check_tools(t: Dictionary, rec: Dictionary, reserve: int = 0) -> void:
 				_log(t, "%s has %d %s of %d: none for sale or no money" % [str(rec["name"]), tools_of(rec, cls), cls, int(cfg.get("tools", {}).get("keep", 2))])
 				break
 
-			# Dave 20 Dec 2026: "workers can make their own stone tools". No better tool for sale or no money: the worker makes the stone
-			# tool (tools.start) from stone, sticks and twine he gathers, at no cost to the town; Tom never buys one.
-			(rec["tools"] as Array).append({"id": str(start[cls]), "class": cls, "uses": float(start.get(cls + "_uses", 0))})
-			_log(t, "%s made his own %s" % [str(rec["name"]), str(start[cls])])
+			_make_own(t, rec, cls, str(start[cls]))
+
+		_upgrade_tool(t, rec, cls, reserve)
 
 	_dirty = true
+
+
+# Dave 20 Dec 2026: "workers can make their own stone tools". No better tool for sale or no money: the worker takes the stone and wood the
+# recipe needs from the town's yard (what the yard lacks he picks up on the way), twists twine from plant fibre he picks on the way to work,
+# and makes the stone tool (tools.start). Tom never buys one. Thread pick, open to Dave: the picking is not drawn yet (no plant is
+# picked bare and the leftover thatch and straw are not dropped).
+func _make_own(t: Dictionary, rec: Dictionary, cls: String, tool_id: String) -> void:
+	var took: Array = []
+
+	for need in (items.crew_recipe(tool_id).get("needs", []) if items != null else []):
+		var n: int = _yard_take(t, str(need[0]), int(need[1]))
+
+		if n > 0:
+			took.append("%d %s" % [n, str(need[0])])
+
+	(rec["tools"] as Array).append({"id": tool_id, "class": cls, "uses": float(cfg.get("tools", {}).get("start", {}).get(cls + "_uses", 0))})
+	_log(t, "%s made his own %s%s" % [str(rec["name"]), tool_id, (" (took %s from the yard)" % ", ".join(took)) if not took.is_empty() else ""])
+
+
+# Dave 20 Dec 2026: with spare money the town buys the best tools for sale. A worker with a stone tool of this class gets one better tool a
+# pay from the funds above the reserve; the stone tool with the fewest uses left is put away. Not with a smithy: the smith makes them.
+func _upgrade_tool(t: Dictionary, rec: Dictionary, cls: String, reserve: int) -> void:
+	var stone: String = str(cfg.get("tools", {}).get("start", {}).get(cls, ""))
+
+	if trade == null or stone == "" or (t.get("works", []) as Array).has("blacksmith"):
+		return
+
+	var worst: int = -1
+	var tools: Array = rec.get("tools", [])
+
+	for k in tools.size():
+		if str(tools[k]["class"]) == cls and str(tools[k]["id"]) == stone and float(tools[k]["uses"]) > 0.0 and (worst < 0 or float(tools[k]["uses"]) < float(tools[worst]["uses"])):
+			worst = k
+
+	if worst < 0:
+		return
+
+	for offer in trade.town_tool_offers(cls):   # the highest tier first
+		if str(offer[1]) == stone or int(offer[2]) > int(t["funds_copper"]) - reserve or not bool(trade.town_buy(str(offer[0]), str(offer[1]), int(offer[2]))):
+			continue
+
+		t["funds_copper"] = int(t["funds_copper"]) - int(offer[2])
+		tools[worst] = {"id": str(offer[1]), "class": cls, "uses": float(offer[3])}
+		_log(t, "bought %s a %s from %s for %d copper in place of a %s; funds %d copper" % [str(rec["name"]), str(offer[1]), str(offer[0]), int(offer[2]), stone, int(t["funds_copper"])])
+		return
 
 
 # The best tool of class `cls` in the town's smithy store (taken out), {} none.
