@@ -2676,6 +2676,15 @@ func _yard_goods(t: Dictionary, kind: String, count: int) -> void:
 	t["goods_piled"] = int(t.get("goods_piled", 0)) + count
 	y["piles"] = piles
 	y["goods"] = goods
+	_wake_smith(t)
+
+
+# Something came onto the yard's piles (ore, a log, goods): a smith who waits for the day tries again (Lane A #2726: ore that came after he
+# had waited sat until the next morning).
+func _wake_smith(t: Dictionary) -> void:
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) == "smith":
+			job.erase("blocked_day")
 
 
 # Goods pile slot k along the yard's near end (the logs are at the far end), 4 m apart.
@@ -3507,6 +3516,7 @@ func _yard_logs(t: Dictionary, number: int, count: int) -> void:
 	piles[kind] = items.crew_pile_logs(int(piles[kind]), _pile_spot(y, order.find(kind)), number, count, -dir.orthogonal().angle(), str(t["id"]))
 	t["logs_piled"] = int(t.get("logs_piled", 0)) + count
 	y["piles"] = piles
+	_wake_smith(t)
 
 
 # Pile slot k along the yard's far end, 4 m apart.

@@ -965,6 +965,9 @@ func _init() -> void:
 	check(int(smith_job["stock"].get("copper_ore", 0)) == 5 and int(smith_job["stock"].get("copper_ingot", 0)) == 0, "no ore in the yard: Tom buys 5 copper ore, not ingots")
 	scan_town._buy_for_builds(st, 0)
 	check(int(smith_job["stock"].get("copper_ore", 0)) == 5, "the bought ore counts: no second buy")
+	smith_job["blocked_day"] = 7
+	scan_town._yard_goods(st, "41", 4)
+	check(not smith_job.has("blocked_day"), "ore reaches the yard: the waiting smith tries again at once")
 
 	for n in other_builds.size():
 		other_builds[n]["state"] = other_states[n]
