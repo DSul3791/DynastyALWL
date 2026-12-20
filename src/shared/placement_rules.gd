@@ -1149,6 +1149,38 @@ static func over_building(cfg: Dictionary, spot: Vector3, rows: Array) -> bool:
 	return false
 
 
+# The points and ways out of roof_connections edges, as packed arrays for the corner pair loops.
+static func _edge_points(edges: Array) -> PackedVector3Array:
+	var out: PackedVector3Array = PackedVector3Array()
+	out.resize(edges.size())
+
+	for k in edges.size():
+		out[k] = edges[k]["p"]
+
+	return out
+
+
+# The edges whose point is within reach of spot across the ground, in their order: no corner farther off can come within ANCHOR_REACH_M.
+static func _edges_near(ps: PackedVector3Array, spot: Vector3, reach: float) -> PackedInt32Array:
+	var out: PackedInt32Array = PackedInt32Array()
+
+	for k in ps.size():
+		if Vector2(ps[k].x - spot.x, ps[k].z - spot.z).length() <= reach:
+			out.append(k)
+
+	return out
+
+
+static func _edge_normals(edges: Array) -> PackedVector2Array:
+	var out: PackedVector2Array = PackedVector2Array()
+	out.resize(edges.size())
+
+	for k in edges.size():
+		out[k] = edges[k]["n"]
+
+	return out
+
+
 # A roof corner under the eaves (Dave 19 Dec 2026, the barn's hip roof with a Roof 45 overhang): the square outside a building's corner where two panels
 # falling outward from the wall tops (roof_panel_spot mode 1) meet. Its faces rise back toward the building, its high inner corner on the building's
 # corner at the wall tops and its middle half its rise below them; both panels must stand, and their slope is its shape. `edges` as roof_connections.
@@ -1158,18 +1190,22 @@ static func _eave_corner(cfg: Dictionary, def: Dictionary, spot: Vector3, edges:
 	var best: Array = []
 	var best_d: float = ANCHOR_REACH_M
 
-	for i in edges.size():
-		for j in edges.size():
-			var a: Vector3 = edges[i]["p"]
-			var b: Vector3 = edges[j]["p"]
+	var ps: PackedVector3Array = _edge_points(edges)
+	var ns: PackedVector2Array = _edge_normals(edges)
+	var near: PackedInt32Array = _edges_near(ps, spot, ANCHOR_REACH_M + half_run * 3.0 + 0.1)   # the eave corner's middle is 3 half runs from its edges
 
-			if i == j or absf((edges[i]["n"] as Vector2).dot(edges[j]["n"])) > 0.01 or absf(a.y - b.y) > 0.05:
+	for i in near:
+		for j in near:
+			if i == j or absf(ps[i].y - ps[j].y) > 0.05 or absf(ns[i].dot(ns[j])) > 0.01:
 				continue
+
+			var a: Vector3 = ps[i]
+			var b: Vector3 = ps[j]
 
 			for si in [1.0, -1.0]:
 				for sj in [1.0, -1.0]:
-					var ra: Vector2 = (edges[i]["n"] as Vector2) * si   # the ways out of the building across each edge
-					var rb: Vector2 = (edges[j]["n"] as Vector2) * sj
+					var ra: Vector2 = ns[i] * si   # the ways out of the building across each edge
+					var rb: Vector2 = ns[j] * sj
 
 					if (Vector2(a.x, a.z) + rb * half_run).distance_to(Vector2(b.x, b.z) + ra * half_run) > 0.05:
 						continue   # the two wall cells do not end at one corner
@@ -1281,17 +1317,21 @@ static func roof_hip_pick(cfg: Dictionary, def: Dictionary, spot: Vector3, mode:
 	var lifts: Array = [0.0, roof_panel_rise(def) * 0.5, roof_panel_rise(twin_def) * 0.5]   # the cursor may be at the edges' height or at either shape's middle
 	var gap_of: Callable = func(y: float) -> float: return lifts.map(func(l): return absf(y + float(l) - spot.y)).min()
 
-	for i in edges.size():
-		for j in edges.size():
-			if i == j or absf((edges[i]["n"] as Vector2).dot(edges[j]["n"])) > 0.01 or absf((edges[i]["p"] as Vector3).y - (edges[j]["p"] as Vector3).y) > 0.05:
+	var ps: PackedVector3Array = _edge_points(edges)   # read once: the pair loop below is edges x edges (Lane A #2724: a roof corner took about 125 ms)
+	var ns: PackedVector2Array = _edge_normals(edges)
+	var near: PackedInt32Array = _edges_near(ps, spot, ANCHOR_REACH_M + ANCHOR_TIE_M + half_run * 3.0 + 0.1)   # a corner's middle is at most 3 half runs from its edges
+
+	for i in near:
+		for j in near:
+			if i == j or absf(ps[i].y - ps[j].y) > 0.05 or absf(ns[i].dot(ns[j])) > 0.01:
 				continue
 
 			for si in [1.0, -1.0]:
 				for sj in [1.0, -1.0]:
-					var a: Vector3 = edges[i]["p"]
-					var b: Vector3 = edges[j]["p"]
-					var ra: Vector2 = (edges[i]["n"] as Vector2) * si
-					var rb: Vector2 = (edges[j]["n"] as Vector2) * sj
+					var a: Vector3 = ps[i]
+					var b: Vector3 = ps[j]
+					var ra: Vector2 = ns[i] * si
+					var rb: Vector2 = ns[j] * sj
 					var mid: Vector2 = Vector2(a.x, a.z) + ra * half_run
 					var meet: Vector2 = Vector2(b.x, b.z) + rb * half_run
 
