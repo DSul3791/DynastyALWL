@@ -90,7 +90,8 @@ A felled tree drops species logs (birch, spruce, oak and the rest), not the plai
 | --- | --- | --- | --- |
 | Hob | 300 | 100 | yes |
 | Edda | 150 | 50 | yes |
-| Cadoc, Tobin, Marga, Durgrim, Kesska, Ithren, Wren | 200 each | 70 each | yes |
+| Cadoc, Tobin, Marga, Durgrim, Kesska, Ithren | 200 each | 70 each | yes |
+| Wren (beast master, R-TRADE-BEAST-MASTER) | 400 | 120 | yes |
 | Skritch (goblin camp) | 120 | 40 | no |
 | Total of the town sell list | 1,850 | 640 |  |
 
