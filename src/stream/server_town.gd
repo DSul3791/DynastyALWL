@@ -1397,8 +1397,7 @@ func _prospect(t: Dictionary, metal: String) -> void:
 	var at: Vector2 = Vector2(at3.x, at3.z)
 	t["prospect"]["at"] = [snappedf(at.x, 0.1), snappedf(at.y, 0.1)]
 	var reach: float = float(cfg.get("mining", {}).get("reach_m", 30.0)) + float(pc.get("source_m", 10.0))
-	var best: Vector2 = Vector2.INF
-	var road_id: String = ""
+	var starts: Array = []   # [distance, point, road order id]: the nearest point of each road order
 
 	for job in t.get("jobs", []):
 		var kind: String = str(job.get("kind", ""))
@@ -1412,14 +1411,30 @@ func _prospect(t: Dictionary, metal: String) -> void:
 			_log(t, "Pax: %s lies by the road at %d, %d; the miners dig it" % [metal, int(at.x), int(at.y)])
 			return
 
-		if kind == "road" and (best == Vector2.INF or near.distance_to(at) < best.distance_to(at)):
-			best = near
-			road_id = str(job["id"])
+		if kind == "road":
+			starts.append([near.distance_to(at), near, str(job["id"])])
 
-	if best == Vector2.INF:
-		best = from
+	starts.sort_custom(func(x, y): return float(x[0]) < float(y[0]))
 
-	var points: Array = _route(best, at, false) if best.distance_to(at) > float(cfg.get("roads", {}).get("step_m", 25.0)) else [best, at]
+	if starts.is_empty():
+		starts.append([from.distance_to(at), from, ""])
+
+	var step: float = float(cfg.get("roads", {}).get("step_m", 25.0))
+	var points: Array = []
+	var road_id: String = ""
+
+	for st in starts.slice(0, int(pc.get("starts", 8))):   # the nearest road point first; water in the way: the next road (Lane A #2726: 0 pieces from the road's end)
+		var try_pts: Array = _route(st[1], at, false, true) if float(st[0]) > step else [st[1], at]
+
+		if (try_pts.back() as Vector2).distance_to(at) < 0.5:
+			points = try_pts
+			road_id = str(st[2])
+			break
+
+	if points.size() < 2:
+		_log(t, "Pax found %s at %d, %d, but no way there round the water; Tom buys it" % [metal, int(at.x), int(at.y)])
+		return
+
 	var jobs: Array = t["jobs"]
 	var after: Array = [road_id] if road_id != "" else []
 	var prio: int = int(pc.get("prio", 590))
@@ -1432,11 +1447,11 @@ func _prospect(t: Dictionary, metal: String) -> void:
 		_order_ready(jobs.back())
 		after = [str(jobs.back()["id"])]
 
-	var last: Vector2 = points[maxi(points.size() - 2, 0)]
-	jobs.append({"id": "%s_%s_mine" % [t["id"], metal], "kind": "mine", "name": "the %s dig" % metal, "a": [last.x, last.y], "b": [at.x, at.y], "n": 2,
+	var dig_from: Vector2 = at + ((points[points.size() - 2] as Vector2) - at).normalized() * minf(float(pc.get("dig_m", 25.0)), (points[points.size() - 2] as Vector2).distance_to(at))   # the dig: the last dig_m at the source only
+	jobs.append({"id": "%s_%s_mine" % [t["id"], metal], "kind": "mine", "name": "the %s dig" % metal, "a": [dig_from.x, dig_from.y], "b": [at.x, at.y], "n": 2,
 		"prio": int(cfg.get("mining", {}).get("prio", 600)) - 1, "after": after + ["%s_yard1" % t["id"]], "empty": 0, "pack": {}})
 	_order_ready(jobs.back())
-	_log(t, "Pax found %s at %d, %d, %d m from the road: a spur road, then a dig there" % [metal, int(at.x), int(at.y), int(best.distance_to(at))])
+	_log(t, "Pax found %s at %d, %d, %d m from the road: a spur road of %d pieces, then a dig there" % [metal, int(at.x), int(at.y), int((points[0] as Vector2).distance_to(at)), points.size() - 1])
 
 
 # Stage 7 (design plan "Hauling"): once the yard is ready, one haul order a logging piece, after that piece's logging: a worker drags the town's
@@ -2805,7 +2820,7 @@ static func _pile_rot(along: Vector2, out: Vector2) -> float:
 # A road's way from a to b in step_m pieces: each step turns up to turn_deg either side of the straight line to take the gentlest ground
 # (slope over 1 in max_slope_in counts double), never into water but at the end of a road to the water; it stops where the water starts,
 # or within one step of b. At most reach_m / step_m steps.
-func _route(a: Vector2, b: Vector2, to_water: bool) -> Array:
+func _route(a: Vector2, b: Vector2, to_water: bool, round_water: bool = false) -> Array:   # round_water: wet on all the near turns, try wider ones (a spur)
 	var rc: Dictionary = cfg.get("roads", {})
 	var step: float = float(rc.get("step_m", 25.0))
 	var out: Array = [a]
@@ -2838,6 +2853,14 @@ func _route(a: Vector2, b: Vector2, to_water: bool) -> Array:
 			if cost < best_cost:
 				best_cost = cost
 				best = next
+
+		if best == Vector2.INF and round_water:
+			for deg in [45.0, -45.0, 60.0, -60.0, 90.0, -90.0, 120.0, -120.0]:
+				var side: Vector2 = at + Vector2.from_angle(straight + deg_to_rad(deg)) * step
+
+				if not _wet(side):
+					best = side
+					break
 
 		if best == Vector2.INF:
 			break   # water ahead on every way: the road ends at the shore
