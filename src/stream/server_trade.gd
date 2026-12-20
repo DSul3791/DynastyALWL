@@ -510,6 +510,41 @@ func pay_in(npc_id: String, copper: int) -> void:
 	save()
 
 
+# The tools of one class (items.json tool_class: axe, hoe, pickaxe) on the traders' shelves, for a town that buys its workers' tools
+# (server_town.gd tool rule, design plan stage 6): [[trader, item id, copper, durability]], the most valuable (highest tier) first. The price is
+# the shelf price a player pays at the base markup (no reputation or charisma), with the shelf's supply.
+func town_tool_offers(tool_class: String) -> Array:
+	var out: Array = []
+
+	if items == null or items.table == null:
+		return out
+
+	for npc_id in traders():
+		for id in _shops[npc_id].get("stock", []):
+			var row: Dictionary = items.table.entry(str(id))
+
+			if String(row.get("tool_class", "")) != tool_class or stock_of(npc_id, str(id)) < 1:
+				continue
+
+			var price: int = price_to_pay(TradePrices.shelf_value(row, _season_mult(row, npc_id)), float(_cfg().get("sell_markup", 1.3)) * supply(npc_id, str(id)))
+			out.append([str(npc_id), str(id), price, int(row.get("durability", 0)), int(row.get("value", 0))])
+
+	out.sort_custom(func(a, b): return int(a[4]) > int(b[4]))
+	return out
+
+
+# The town buys one unit off the shelf at `copper` (an offer from town_tool_offers): the coin goes into his purse. False when he has none left.
+func town_buy(npc_id: String, item_id: String, copper: int) -> bool:
+	if not has_shop(npc_id) or stock_of(npc_id, item_id) < 1:
+		return false
+
+	var st: Dictionary = _refresh(npc_id)
+	st["stock"][item_id] = float(st["stock"][item_id]) - 1.0
+	st["purse"] = float(st["purse"]) + float(copper)
+	save()
+	return true
+
+
 func traders() -> Array:
 	return _shops.keys().filter(func(id): return has_shop(str(id)))
 

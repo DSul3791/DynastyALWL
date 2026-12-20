@@ -147,6 +147,13 @@ A worker always has two of the main tool for the job. The hotbar counts as the i
 
 - The manager pays for all tools from the town funds.
 
+**Built (stage 6 tool rule, not yet played):**
+- A new hire brings two stone axes and two wooden hoes (worker) or two stone pickaxes (miner). Thread pick, open to Dave: no trader sells a hoe or a pickaxe now.
+- Each work step takes uses off one tool (`town.json` `tools.uses_a_step`): about 200 axe blows and 300 pickaxe blows a work day. At 0 uses the tool breaks.
+- At the wage pay the manager buys the missing tools: the highest tier on a trader's shelf that the funds pay for. The town log records each buy.
+- No tool: the worker takes only orders that need no tool. The town log tells the manager.
+- Not yet: the walk to the vendors, player sales stands, tool skill.
+
 ## Logging on Mountain Rd
 
 Logging starts nearest to town and moves toward the mountains. Workers clear strips on both sides of Mountain Rd.
@@ -198,7 +205,7 @@ Three miners work up Mountain Rd with pickaxes. They mine every rock they find a
 - The pack holds 20. The miner carries it to the goods piles at the near end of the yard: one pile for each kind of good.
 - The manager sells up to 60 goods a day, in addition to the logs.
 - Vendor coin floor (next PR): the purse cap is a floor; coin over it stays.
-- Not yet: pickaxes, skills and the ore tool limits; plain rocks give no trace ore; rocks are only laid out near players, so a miner far from all players waits.
+- Not yet: skills and the ore tool limits; plain rocks give no trace ore; rocks are only laid out near players, so a miner far from all players waits.
 
 ## Log piles and pickup
 

@@ -238,6 +238,7 @@ func _hire(t: Dictionary, row: Dictionary) -> Dictionary:
 	var name: String = str(row["name"]) if row.has("name") else str(pool[rng.randi() % pool.size()])
 	var rec: Dictionary = {"id": id, "town": t["id"], "name": name, "role": role, "outfit": str(row.get("outfit", "")), "traits": traits, "skills": skills,
 		"wage_copper": int(row.get("wage_copper", 0)), "hired_s": _now(), "paid_day": _day(_now()), "slot": slot}
+	_start_tools(rec)
 	staff[id] = rec
 	(t["staff"] as Array).append(id)
 	_log(t, "hired %s (%s), wage %d copper a day" % [name, role, rec["wage_copper"]])
@@ -421,6 +422,7 @@ func tick(_delta: float) -> void:
 				t["funds_copper"] = int(t["funds_copper"]) - wage
 				rec["paid_day"] = today
 				_buy_meals(rec, wage)
+				_check_tools(t, rec)
 			else:
 				unpaid.append(str(rec.get("name", id)))
 
@@ -447,6 +449,113 @@ func _buy_meals(rec: Dictionary, wage: int) -> void:
 
 	rec["purse"] = int(rec.get("purse", 0)) + wage - meals
 
+
+
+# --- Tools (design plan stage 6, "Tool rule") ---
+# A worker always has two of the main tool for the job (tools.main: order kind -> items.json tool_class; hauling needs none). A tool is
+# {"id", "class", "uses"}: uses start at the item's durability, each work step takes tools.uses_a_step[kind] off the first one, and at 0 it
+# breaks (the worker goes on with the second). A new hire brings tools.start (thread pick, open to Dave: TOWN_ECONOMY.md "a new worker
+# starts with ... stone tools"; no trader sells a hoe or a pickaxe yet). At each wage pay the town buys the missing ones (_check_tools).
+
+func _tool_class(kind: String) -> String:
+	return str(cfg.get("tools", {}).get("main", {}).get(kind, ""))
+
+
+# The tool classes a role works with: the miners the pickaxe, the other workers the axe and the hoe.
+func _role_classes(role: String) -> Array:
+	var out: Array = []
+	var main: Dictionary = cfg.get("tools", {}).get("main", {})
+
+	for kind in main:
+		if (str(kind) == "mine") == (role == "miner") and not out.has(str(main[kind])):
+			out.append(str(main[kind]))
+
+	return out
+
+
+func _start_tools(rec: Dictionary) -> void:
+	if rec.has("tools") or not str(rec.get("role", "")) in ["worker", "miner"]:
+		return
+
+	rec["tools"] = []   # an older save's staff get the starter tools once, too
+	var start: Dictionary = cfg.get("tools", {}).get("start", {})
+
+	for cls in _role_classes(str(rec["role"])):
+		for _n in int(cfg.get("tools", {}).get("keep", 2)):
+			(rec["tools"] as Array).append({"id": str(start.get(cls, "")), "class": cls, "uses": float(start.get(cls + "_uses", 0))})
+
+
+func tools_of(rec: Dictionary, cls: String) -> int:
+	_start_tools(rec)
+	var n: int = 0
+
+	for tool in rec.get("tools", []):
+		if str(tool["class"]) == cls and float(tool["uses"]) > 0.0:
+			n += 1
+
+	return n
+
+
+# True when the record can do an order of this kind: it needs no tool, or the worker has one that is not broken.
+func has_tool(rec: Dictionary, kind: String) -> bool:
+	var cls: String = _tool_class(kind)
+	return cls == "" or rec.is_empty() or tools_of(rec, cls) > 0
+
+
+# At the start of the shift (the wage pay): fewer than tools.keep of a main tool, so the manager buys the highest tier for sale that the funds
+# pay for, from the traders (no player sales stands yet). None for sale or no money: the worker takes an order that needs no tool; the manager
+# hears it (town log).
+func _check_tools(t: Dictionary, rec: Dictionary) -> void:
+	if not str(rec.get("role", "")) in ["worker", "miner"]:
+		return
+
+	for cls in _role_classes(str(rec["role"])):
+		while tools_of(rec, cls) < int(cfg.get("tools", {}).get("keep", 2)):
+			var got: bool = false
+			var offers: Array = []
+
+			if trade != null:
+				offers = trade.town_tool_offers(cls)
+
+			for offer in offers:
+				if int(offer[2]) > int(t["funds_copper"]) or not bool(trade.town_buy(str(offer[0]), str(offer[1]), int(offer[2]))):
+					continue
+
+				t["funds_copper"] = int(t["funds_copper"]) - int(offer[2])
+				(rec["tools"] as Array).append({"id": str(offer[1]), "class": cls, "uses": float(offer[3])})
+				_log(t, "bought %s a %s from %s for %d copper; funds %d copper" % [str(rec["name"]), str(offer[1]), str(offer[0]), int(offer[2]), int(t["funds_copper"])])
+				got = true
+				break
+
+			if not got:
+				_log(t, "%s has %d %s of %d: none for sale or no money" % [str(rec["name"]), tools_of(rec, cls), cls, int(cfg.get("tools", {}).get("keep", 2))])
+				break
+
+	_dirty = true
+
+
+# One work step wears the main tool of one of the order's workers, in turn.
+func _wear(t: Dictionary, job: Dictionary) -> void:
+	var cls: String = _tool_class(str(job["kind"]))
+	var ws: Array = job.get("workers", [])
+
+	if cls == "" or ws.is_empty():
+		return
+
+	var rec: Dictionary = staff.get(str(ws[int(job.get("wear_i", 0)) % ws.size()]), {})
+	job["wear_i"] = int(job.get("wear_i", 0)) + 1
+
+	for tool in rec.get("tools", []):
+		if str(tool["class"]) != cls or float(tool["uses"]) <= 0.0:
+			continue
+
+		tool["uses"] = float(tool["uses"]) - float(cfg.get("tools", {}).get("uses_a_step", {}).get(str(job["kind"]), 1.0))
+
+		if float(tool["uses"]) <= 0.0:
+			(rec["tools"] as Array).erase(tool)
+			_log(t, "%s broke a %s (%d left)" % [str(rec["name"]), str(tool["id"]), tools_of(rec, cls)])
+
+		return
 
 func paid_today(id: String) -> bool:
 	return int(staff.get(id, {}).get("paid_day", -1)) >= _day(_now())
@@ -1218,6 +1327,17 @@ func take_order(rec: Dictionary) -> Dictionary:
 		if (str(job.get("kind", "")) == "mine") != (str(rec.get("role", "worker")) == "miner"):
 			continue   # the miners mine; the other workers never do
 
+		if not has_tool(rec, str(job.get("kind", ""))) and not bool(job.get("deliver", false)):
+			if (job["workers"] as Array).has(id):   # both tools broke during the shift: the worker puts the order down
+				(job["workers"] as Array).erase(id)
+
+				if (job["workers"] as Array).is_empty() and str(job["state"]) in ["claimed", "working"]:
+					job["state"] = "stopped"
+
+				_dirty = true
+
+			continue   # no main tool for this order: an order that needs none (haul), else nothing
+
 		if (job["workers"] as Array).has(id) and str(job["state"]) != "done":
 			return job
 
@@ -1335,7 +1455,7 @@ func _work(now: float) -> void:
 			var hands: int = 0
 
 			for id in job["workers"]:
-				if paid_today(str(id)):
+				if paid_today(str(id)) and has_tool(staff.get(str(id), {}), str(job["kind"])):
 					hands += 1
 
 			if hands > 0:
@@ -1358,6 +1478,7 @@ func _work(now: float) -> void:
 				stepped = true
 				_dirty = true   # saved when work was done, never every frame
 				job["acc"] = float(job["acc"]) - 1.0
+				_wear(t, job)
 
 				if _step_job(t, job):
 					break
