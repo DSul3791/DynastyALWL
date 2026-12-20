@@ -100,10 +100,10 @@ class FakeItems:
 		return false   # the fake fells with its logs down already
 
 	func town_item_id(number: int) -> String:
-		return str({3: "stone", 27: "lumber", 41: "copper_ore", 42: "copper_ingot", 43: "charcoal", 44: "copper_nails"}.get(number, "log"))
+		return str({3: "stone", 27: "lumber", 41: "copper_ore", 42: "copper_ingot", 43: "charcoal", 44: "copper_nails", 45: "iron_ore", 46: "iron_ingot", 47: "glass_pane", 48: "hinges"}.get(number, "log"))
 
 	func town_item_number(item_id: String) -> int:
-		return int({"stone": 3, "lumber": 27, "copper_ore": 41, "copper_ingot": 42, "charcoal": 43, "copper_nails": 44}.get(item_id, 7))
+		return int({"stone": 3, "lumber": 27, "copper_ore": 41, "copper_ingot": 42, "charcoal": 43, "copper_nails": 44, "iron_ore": 45, "iron_ingot": 46, "glass_pane": 47, "hinges": 48}.get(item_id, 7))
 
 	func crew_pile_count(pile_id: int, _town_id: String) -> int:
 		return int(piles.get(pile_id, 0))
@@ -966,6 +966,29 @@ func _init() -> void:
 	scan_town._buy_for_builds(ct, 0)
 	check(int(clay_a["stock"].get("clay", 0)) == 24 and int(clay_b["stock"].get("clay", 0)) == 24 and int(ct["store"].get("clay", 0)) == 32, "each order holds only its 24 clay; the second takes the first lot's 16 first; 32 wait in Tom's store")
 	wet.site_need = {}
+	# The second tier (Dave 20 Dec 2026: "The second tier Forge and smelter can make iron stuff"): the Improved smithy and smelter.
+	st["works"] = ["blacksmith", "sawmill", "smelter", "kiln", "blacksmithy", "improved_smelter"]
+	check(scan_town._smith_makes(st, "hinges") and scan_town._smith_makes(st, "metal_window") and scan_town._town_makes(st, "glass_pane") and not scan_town._town_makes(st, "iron_ingot"), "with the Improved smithy the smith makes iron hinges and windows; glass from free sand; no iron ingots without iron ore")
+	scan_town._yard_goods(st, "45", 8)
+	scan_town._yard_goods(st, "43", 100)
+	wet.piles[int(st["yard"]["piles"]["42"])] = 40   # copper ingots in hand: the copper smelt waits
+	var smelt_needs: Array = []
+	check(scan_town._smelt_step(st, smith_job, smelt_needs) and scan_town._yard_count(st, "iron_ingot") == 8 and scan_town._yard_count(st, "iron_ore") == 0, "he smelts the miners' 8 iron ore into 8 iron ingots")
+	check(scan_town._smelt_step(st, smith_job, smelt_needs) and scan_town._yard_count(st, "glass_pane") == 2, "then fires 8 sand into 2 glass panes (4 a pane)")
+	check(scan_town._no_source(st, [["hinges", 1]]) == "", "iron hinges now have a source")
+	# Left-out sites go back to the builders once their good has a source.
+	st["inn_test"] = {"state": "built", "left_out": [[71, 1.0, 2.0, 0.5, "hinges"], [72, 1.0, 3.0, 0.5, "tallow"]]}
+	(st["works"] as Array).append("inn_test")
+	var jobs_n: int = (st["jobs"] as Array).size()
+	scan_town._reopen_left_out(st)
+	var rest: Dictionary = (st["jobs"] as Array).back()
+	check((st["jobs"] as Array).size() == jobs_n + 1 and bool(rest.get("rest", false)) and int(rest["site"]) == 71 and (rest["sites"] as Array).size() == 1 and not st["inn_test"].has("left_out"), "the hinges site and the rest go back in one build order")
+	scan_town._reopen_left_out(st)
+	check((st["jobs"] as Array).size() == jobs_n + 1, "nothing left out now: no second order")
+	(st["jobs"] as Array).erase(rest)
+	(st["works"] as Array).erase("inn_test")
+	st.erase("inn_test")
+	st["works"] = ["blacksmith", "sawmill", "smelter", "kiln"]
 
 	for n in other_builds.size():
 		other_builds[n]["state"] = other_states[n]
