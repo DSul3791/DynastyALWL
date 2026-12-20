@@ -679,7 +679,7 @@ func _init() -> void:
 	check(scan_town._step_job(st, bj) and (st.get("works", []) as Array).has("sawmill") and str(st["sawmill"]["state"]) == "built", "the nails go in and the sawmill stands")
 	scan_town._saw_step(st, {})
 	check(int(st.get("lumber_sawn", 0)) == 6 and (st["yard"]["goods"] as Array).has("27") and int(wet.piles[int(st["yard"]["piles"]["7"])]) == 2, "the sawyer saws a yard log into 6 lumber on the yard's goods piles")
-	check(scan_town._job_role("saw") == "sawyer" and scan_town._job_role("mine") == "miner" and scan_town._job_role("build") == "worker", "the sawyer saws, the workers build")
+	check(TownScript._job_role("saw") == "sawyer" and TownScript._job_role("mine") == "miner" and TownScript._job_role("build") == "worker", "the sawyer saws, the workers build")
 	st.erase("works")
 
 	wet.ground_material = func(_x, z): return "sand" if z < 4900.0 else "loam"
