@@ -3020,16 +3020,21 @@ static func tri_roof(kind: String = "stone", slope_deg: float = 45.0) -> Node3D:
 	var side: float = 4.0
 	var r: float = side / (2.0 * sqrt(3.0))
 	var rise: float = 3.0 * r * tan(deg_to_rad(slope_deg))
-	var low: Array = [Vector3(-side * 0.5, 0.0, r), Vector3(side * 0.5, 0.0, r), Vector3(0.0, rise, -2.0 * r)]   # eave left, eave right, apex
-	var normal: Vector3 = ((low[1] - low[0]).cross(low[2] - low[0])).normalized()
+	var spec: Array = ROOF_SPEC.get(kind, ROOF_SPEC["wood"])
+	var cover_mat: StandardMaterial3D = _thatch if kind == "thatch" else _tone_mat(spec[0])
+	var under_mat: StandardMaterial3D = _thatch if kind == "thatch" else _roof_mat(str(spec[3]))
+	var fascia_mat: StandardMaterial3D = _frame if kind == "thatch" else _roof_mat(str(spec[6]))
+	var low: PackedVector3Array = PackedVector3Array([Vector3(-side * 0.5, 0.0, r), Vector3(side * 0.5, 0.0, r), Vector3(0.0, rise, -2.0 * r)])   # eave left, eave right, apex
+	var normal: Vector3 = (low[1] - low[0]).cross(low[2] - low[0]).normalized()
 
 	if normal.y < 0.0:
 		normal = -normal
 
-	var thick: float = 0.16
-	var cover_mat: StandardMaterial3D = _thatch if kind == "thatch" else _tone_mat(ROOF_SPEC.get(kind, ROOF_SPEC["wood"])[0])
-	var under_mat: StandardMaterial3D = _thatch if kind == "thatch" else _roof_mat(ROOF_SPEC.get(kind, ROOF_SPEC["wood"])[3])
-	var top: Array = [low[0] + normal * thick, low[1] + normal * thick, low[2] + normal * thick]
+	var top: PackedVector3Array = PackedVector3Array()
+
+	for p in low:
+		top.append(p + normal * 0.16)   # the cover's thickness
+
 	var cover: SurfaceTool = SurfaceTool.new()
 	cover.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_tri_out(cover, top[0], top[1], top[2], normal)
@@ -3040,19 +3045,20 @@ static func tri_roof(kind: String = "stone", slope_deg: float = 45.0) -> Node3D:
 	var middle: Vector3 = (low[0] + low[1] + low[2]) / 3.0
 
 	for i in 3:
-		var a: int = i
-		var b: int = (i + 1) % 3
-		var out: Vector3 = ((low[a] + low[b]) * 0.5 - middle)
-		_tri_out(body, low[a], low[b], top[b], out)
-		_tri_out(body, low[a], top[b], top[a], out)
+		var j: int = (i + 1) % 3
+		var out: Vector3 = (low[i] + low[j]) * 0.5 - middle
+		_tri_out(body, low[i], low[j], top[j], out)
+		_tri_out(body, low[i], top[j], top[i], out)
 
 	_mesh_of(root, body, under_mat)
-	_box_rot(root, Vector3(side, 0.14, 0.04), Vector3(0.0, 0.0, r + 0.02), Vector3.ZERO, _frame if kind == "thatch" else _roof_mat(ROOF_SPEC.get(kind, ROOF_SPEC["wood"])[6]))   # the fascia along the eave
+	_box_rot(root, Vector3(side, 0.14, 0.04), Vector3(0.0, 0.0, r + 0.02), Vector3.ZERO, fascia_mat)   # the fascia along the eave
 	var solid: StaticBody3D = StaticBody3D.new()
 	solid.set_meta("placed_structure", true)
 	var shape: CollisionShape3D = CollisionShape3D.new()
 	var hull: ConvexPolygonShape3D = ConvexPolygonShape3D.new()
-	hull.points = PackedVector3Array([low[0], low[1], low[2], top[0], top[1], top[2]])
+	var points: PackedVector3Array = low.duplicate()
+	points.append_array(top)
+	hull.points = points
 	shape.shape = hull
 	solid.add_child(shape)
 	root.add_child(solid)
