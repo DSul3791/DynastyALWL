@@ -824,7 +824,7 @@ static func _filled_at(cfg: Dictionary, p: Vector3, rows: Array) -> bool:
 	for row in rows:
 		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
 
-		if not (bool(base.get("foundation", false)) or bool(base.get("piece", false))) or _is_roof(base) or str(base.get("piece_kind", "")) == ROOF_GABLE_KIND:
+		if not (bool(base.get("foundation", false)) or bool(base.get("piece", false))) or _is_roof(base) or str(base.get("piece_kind", "")) in [ROOF_GABLE_KIND, ROOF_TRI_KIND]:
 			continue
 
 		var box: Array = _box(base, row["pos"], float(row.get("yaw", 0.0)))
@@ -2656,8 +2656,8 @@ static func keeps_off(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: 
 		return ""
 
 	if not fire and piece != bool(other.get("piece", false)):
-		if _is_roof(def) or _is_roof(other):
-			return ""
+		if _is_roof(def) or _is_roof(other) or str(def.get("piece_kind", "")) == ROOF_TRI_KIND or str(other.get("piece_kind", "")) == ROOF_TRI_KIND:
+			return ""   # a lantern or a station under a roof (a triangle roof too) keeps no room from it
 
 		if ((bool(def.get("floor_grid", false)) and str(other.get("piece_kind", "")) == "wall") or (bool(other.get("floor_grid", false)) and str(def.get("piece_kind", "")) == "wall")) and _parallel(yaw_deg + 90.0, other_yaw):
 			return ""   # a flight run along a wall, flush against it (Dave 18 Dec 2026, R-BUILD-STAIR-TOP: "walls should not block stairs"); one across a wall still meets it (a flight's run is its local z, a wall's its local x)
@@ -2711,7 +2711,7 @@ static func _stands_in(free: Dictionary, free_pos: Vector3, line: Dictionary, li
 
 
 static func _is_roof(def: Dictionary) -> bool:
-	return str(def.get("piece_kind", "")) in [ROOF_PANEL_KIND, ROOF_HIP_KIND, ROOF_TRI_KIND]
+	return str(def.get("piece_kind", "")) in [ROOF_PANEL_KIND, ROOF_HIP_KIND]
 
 
 # The room a placed thing takes: [middle across the ground, half its footprint, its turn in radians, its foot, its top]. A foundation is its slab (top_m), a
@@ -3031,6 +3031,8 @@ static func reason_text(state: String, opening: String = "") -> String:   # open
 			return "a support would reach more than 5 m down: a shorter bridge, or across shallower ground"
 		"nopanel":
 			return "a roof panel rests on a wall top, a ceiling edge or another panel's end: aim at one and face across it"
+		"notri":
+			return "a triangle roof goes over a triangle foundation, on pillar tops at both ends of a side or a wall along it: aim over that triangle"
 		"nocorner":
 			return "a roof corner goes where two wall tops (or ceiling edges, or panel ends) meet at a corner: aim at that corner"
 		"buried":

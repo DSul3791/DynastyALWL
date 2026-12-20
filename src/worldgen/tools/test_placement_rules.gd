@@ -1019,3 +1019,18 @@ func _tri_roof_checks(cfg: Dictionary) -> void:
 	var on_wall: Array = Rules.snap(cfg, "log_triangle_roof_65", Vector3(400.0, 13.0, 400.0), 0, [base, wall])
 	check(bool(on_wall[2]) and absf((on_wall[0] as Vector3).y - (10.3 + float(cfg["structures"]["log_wall"].get("height_m", Rules.WALL_HEIGHT_M)))) < 0.001, "a triangle roof lies on a wall top along a side (%s)" % str(on_wall))
 	check(Rules.blocked(cfg, "stone_triangle_roof", roof[0], [base, post_l, post_r, {"pos": roof[0], "state": int(cfg["structures"]["stone_triangle_roof"]["state"]), "yaw": 0.0}], 0.0) == "close", "one triangle roof to a triangle")
+	# A pavilion (Dave 20 Dec 2026): six triangles round a middle, posts on the six outer corners; each roof rises from its outer side to the middle.
+	var mid: Vector3 = Vector3(420.0, 10.0, 420.0)
+	var hex: Array = []
+
+	for k in 6:
+		var th: float = deg_to_rad(60.0 * k)
+		hex.append({"pos": mid + Vector3(sin(th), 0.0, cos(th)) * 2.0 * r, "state": int(cfg["structures"]["stone_triangle_foundation"]["state"]), "yaw": fposmod(60.0 * k + 120.0, 360.0)})   # a base turned a third: the posts pick the side
+		var ph: float = deg_to_rad(60.0 * k + 30.0)
+		hex.append({"pos": mid + Vector3(sin(ph) * 4.0, 0.3, cos(ph) * 4.0), "state": int(cfg["structures"]["stone_pillar"]["state"]), "yaw": 0.0})
+
+	for k in 6:
+		var th: float = deg_to_rad(60.0 * k)
+		var want: Vector3 = mid + Vector3(sin(th) * 2.0 * r, 4.3, cos(th) * 2.0 * r)
+		var got: Array = Rules.snap(cfg, "stone_triangle_roof", want, 60 * k, hex)
+		check(bool(got[2]) and (got[0] as Vector3).distance_to(want) < 0.01 and int(got[1]) == 60 * k, "pavilion roof %d lies on its outer posts, rising to the middle (%s)" % [k, str(got)])
