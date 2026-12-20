@@ -843,10 +843,31 @@ func _smith_take(t: Dictionary, job: Dictionary, item: String, n: int) -> void:
 # sites and the next look_ahead, less what the yard's piles hold.
 func _smith_parts_wanted(t: Dictionary) -> Array:
 	var makes: Array = cfg.get("works", {}).get("blacksmith", {}).get("makes", [])
+	var demand: Dictionary = _smith_parts_demand(t)
+	var out: Array = []
+
+	for item in demand:
+		if int(demand[item]) <= _yard_count(t, item):
+			continue
+
+		for need in _part_recipe(item).get("needs", []):   # its bronze first
+			if makes.has(str(need[0])) and _yard_count(t, str(need[0])) < int(need[1]) and not out.has(str(need[0])):
+				out.append(str(need[0]))
+
+		if not out.has(item):
+			out.append(item)
+
+	return out
+
+
+# How many of each smith part (works.blacksmith.makes) the open building orders wait for: each order's site, its waiting sites and the next
+# look_ahead sites.
+func _smith_parts_demand(t: Dictionary) -> Dictionary:
+	var makes: Array = cfg.get("works", {}).get("blacksmith", {}).get("makes", [])
 	var demand: Dictionary = {}
 
 	if makes.is_empty():
-		return []
+		return demand
 
 	for job in t.get("jobs", []):
 		if str(job.get("kind", "")) != "build" or str(job.get("state", "")) == "done" or not job.has("site"):
@@ -865,20 +886,40 @@ func _smith_parts_wanted(t: Dictionary) -> Array:
 				if makes.has(str(row[0])):
 					demand[str(row[0])] = int(demand.get(str(row[0]), 0)) + int(row[1])
 
-	var out: Array = []
+	return demand
+
+
+# The ingots the smith needs for the parts the open building orders wait for (_smith_parts_demand, less the yard's parts), a part he makes
+# from (bronze) opened into its own ingots, less the ingots on the yard's piles. Tom buys the ore for them (coordinator 20 Dec 2026, Lane A
+# #2726: the smith's order asked for 1 ingot, so Tom bought 1 ore).
+func _smith_ingot_demand(t: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	var demand: Dictionary = _smith_parts_demand(t)
 
 	for item in demand:
-		if int(demand[item]) <= _yard_count(t, item):
-			continue
+		_part_ingots(t, item, int(demand[item]) - _yard_count(t, item), out, 0)
 
-		for need in _part_recipe(item).get("needs", []):   # its bronze first
-			if makes.has(str(need[0])) and _yard_count(t, str(need[0])) < int(need[1]) and not out.has(str(need[0])):
-				out.append(str(need[0]))
-
-		if not out.has(item):
-			out.append(item)
+	for ingot in out.keys():
+		out[ingot] = maxi(int(out[ingot]) - _yard_count(t, ingot), 0)
 
 	return out
+
+
+func _part_ingots(t: Dictionary, item: String, count: int, out: Dictionary, depth: int) -> void:
+	var r: Dictionary = _part_recipe(item)
+
+	if count <= 0 or r.is_empty() or depth > 3:
+		return
+
+	var times: int = ceili(float(count) / float(maxi(int(r["gives"]), 1)))
+
+	for need in r["needs"]:
+		var nid: String = str(need[0])
+
+		if _smith_makes(t, nid):
+			_part_ingots(t, nid, int(need[1]) * times, out, depth + 1)
+		elif nid.ends_with("_ingot"):
+			out[nid] = int(out.get(nid, 0)) + int(need[1]) * times
 
 
 # The smelter's step: smelt_a_step of one ore off the yard's piles into its ingots, while the yard holds fewer than keep_ingots of them, burning
@@ -1910,6 +1951,12 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 		for row in need.get("needs", []):
 			_raw_needs(str(row[0]), int(row[1]), raw, 0, t)
 
+		if str(job["kind"]) == "smith" and (t.get("works", []) as Array).has("smelter"):   # the ore for all the parts the sites wait for, not only the next one
+			var ingots: Dictionary = _smith_ingot_demand(t)
+
+			for ingot in ingots:
+				raw[ingot] = maxi(int(raw.get(ingot, 0)), int(ingots[ingot]))
+
 		for item in raw:
 			var stock: Dictionary = job.get("stock", {})
 			var left: int = int(raw[item]) - int(stock.get(item, 0)) - int(job.get("spare", {}).get(item, 0)) - _bench_size(job, item)
@@ -1931,6 +1978,13 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 				left -= int(stock.get(ore, 0))
 
 			var bought: int = 0
+			var store: Dictionary = t.get("store", {})   # Tom's goods bought in a bigger lot than an order needed: the next order takes them first
+			var from_store: int = mini(int(store.get(buy, 0)), maxi(left, 0))
+
+			if from_store > 0:
+				store[buy] = int(store[buy]) - from_store
+				stock[buy] = int(stock.get(buy, 0)) + from_store
+				left -= from_store
 
 			for _n in 50:
 				if left <= 0:
@@ -1952,6 +2006,12 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 				if not took:
 					break
 
+			if left < 0:   # the last lot held more than this order needs (Lane A #2726: the smelter kept all 40 clay, the kiln waited a day)
+				stock[buy] = int(stock[buy]) + left
+				store[buy] = int(store.get(buy, 0)) - left
+				left = 0
+
+			t["store"] = store
 			job["stock"] = stock
 
 			if bought > 0:

@@ -945,6 +945,27 @@ func _init() -> void:
 	smith_job["blocked_day"] = 7
 	scan_town._yard_goods(st, "41", 4)
 	check(not smith_job.has("blocked_day"), "ore reaches the yard: the waiting smith tries again at once")
+	# Tom buys the ore for all the nails the sites wait for, not only the smith's next ingot (coordinator 20 Dec 2026, Lane A #2726).
+	(st["jobs"] as Array).append(nail_job)
+	wet.site_need = {"copper_nails": 750}
+	wet.piles[ore_pile] = 0
+	wet.piles[int(st["yard"]["piles"]["42"])] = 0
+	smith_job["needs"] = []
+	smith_job["stock"] = {}
+	check(int(scan_town._smith_ingot_demand(st).get("copper_ingot", 0)) == 6, "550 nails still wanted (200 on the yard): 6 copper ingots")
+	scan_town._buy_for_builds(st, 0)
+	check(int(smith_job["stock"].get("copper_ore", 0)) == 6, "Tom buys 6 copper ore for them (%d)" % int(smith_job["stock"].get("copper_ore", 0)))
+	(st["jobs"] as Array).erase(nail_job)
+	wet.site_need = {}
+	# A lot bigger than the order's need: the rest goes to Tom's store for the next order (Lane A #2726: the smelter kept all 40 clay).
+	var clay_a: Dictionary = {"id": "ca", "kind": "build", "name": "the smelter", "site": 1, "stock": {}, "spare": {}}
+	var clay_b: Dictionary = {"id": "cb", "kind": "build", "name": "the kiln", "site": 2, "stock": {}, "spare": {}}
+	var ct: Dictionary = {"id": "ct", "jobs": [clay_a, clay_b], "funds_copper": 1000, "yard": {"goods": [], "piles": {}}, "log": []}
+	wet.site_need = {"clay": 24}
+	mill_trade.item_offers = {"clay": [["durgrim", "clay", 5, 40]]}
+	scan_town._buy_for_builds(ct, 0)
+	check(int(clay_a["stock"].get("clay", 0)) == 24 and int(clay_b["stock"].get("clay", 0)) == 24 and int(ct["store"].get("clay", 0)) == 32, "each order holds only its 24 clay; the second takes the first lot's 16 first; 32 wait in Tom's store")
+	wet.site_need = {}
 
 	for n in other_builds.size():
 		other_builds[n]["state"] = other_states[n]

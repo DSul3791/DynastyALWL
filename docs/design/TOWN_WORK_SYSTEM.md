@@ -405,6 +405,12 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 - Aim (Dave, cmsg_01CXrz1MQazDDtx9aw4upYFpUydNSQpoKNVDeuf4vcioFf): "we're trying to build in traits that create personalities". Traits drive what each NPC chooses.
 - Competing traits (Dave, cmsg_01CXrz1MQazDDtx9aw4upYFpHrxQLkyBQtohqsuMD1DpzL): a wish (for example "I want to farm") grows over time; an opposing trait (for example Fearful) holds it back. The traits balance each other; the worker changes direction only when one side wins out.
 - AI dialogue (Dave, cmsg_01CXrz1MQazDDtx9aw4upYFp8aMphnCjXWxohdzAi2ZEHG): a new NPC's traits are rolled at random. Later the traits go to an LLM once; it gives back phrases and topics the NPC talks about when a player talks to it. Each hired staff record already keeps its traits (staff "traits" in town.json), so this can plug in later.
+- Couples and houses (Dave 20 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFpAUrqBAyYtFp3yUrJ1ju1WL; starts after the inn is full):
+  1. Tom hires new workers as an even mix of men and women, so workers can pair up as couples and share a home.
+  2. When the inn is full, the town starts to give houses. The worker with the most seniority gets the first right to buy a house.
+  3. Pax places a house blueprint. The builders build it like other town buildings.
+  4. The worker takes a mortgage with the town and pays it from the wages until the house is paid off.
+  5. The mortgage payment for each day is lower than the inn's cost for one night (Dave 20 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFp4dYyKv8a77VJxHEdDAj55J).
 
 ## Questions for Dave
 
