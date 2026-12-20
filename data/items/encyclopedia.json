@@ -10222,7 +10222,7 @@
 		"horn": {
 			"name": "Horn",
 			"kind": "material",
-			"description": "A hollow horn from a goat, sheep or ox. Nothing uses it yet.",
+			"description": "A hollow horn from a goat, sheep or ox. Nothing uses it yet; traders buy it.",
 			"how_to_get": [
 				"Dropped by mountain goat, wild sheep, bighorn, chamois, cow, goat, buffalo, pronghorn, wildebeest and rhino when worked with a knife"
 			],

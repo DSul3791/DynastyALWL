@@ -8624,7 +8624,7 @@
 			"horn": {
 				"number": 757,
 				"name": "Horn",
-				"description": "A hollow horn from a goat, sheep or ox. Nothing uses it yet.",
+				"description": "A hollow horn from a goat, sheep or ox. Nothing uses it yet; traders buy it.",
 				"kind": "material",
 				"stack": 10000,
 				"look_alikes": [
