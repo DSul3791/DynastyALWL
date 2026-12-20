@@ -6,6 +6,8 @@
 			"stone_axe",
 			"stone_knife",
 			"wooden_shovel",
+			"stone_pickaxe",
+			"wooden_hoe",
 			"torch",
 			"twine",
 			"rope",
@@ -73,6 +75,14 @@
 				2
 			],
 			"wooden_shovel": [
+				4,
+				2
+			],
+			"stone_pickaxe": [
+				4,
+				2
+			],
+			"wooden_hoe": [
 				4,
 				2
 			],
