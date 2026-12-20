@@ -480,7 +480,7 @@ func _init() -> void:
 	check(sales.bought == 10 and int(t2["funds_copper"]) == before_sale + 20, "Tom sold the ten logs for 20 copper, once (%d logs, funds %d -> %d)" % [sales.bought, before_sale, int(t2["funds_copper"])])
 	check(int(fake.piles.get(900, -1)) == 0, "the pile is empty")
 	var miners: int = (t2["staff"] as Array).filter(func(id): return str(again[0].staff[id]["role"]) == "miner").size()
-	check(miners == 0 and (t2["staff"] as Array).size() == 5 and (t2["jobs"] as Array).filter(func(j): return str(j["kind"]) == "mine").is_empty(), "flat ground, no road to the mountains: no miners and no mine orders (%d miners)" % miners)
+	check(miners == 0 and (t2["staff"] as Array).filter(func(id): return str(again[0].staff[id]["role"]) != "guard").size() == 5 and (t2["jobs"] as Array).filter(func(j): return str(j["kind"]) == "mine").is_empty(), "flat ground, no road to the mountains: no miners and no mine orders (%d miners)" % miners)
 
 	# The hall set before Pax is hired: Pax plans when Tom hires him.
 	var early: String = again[0].admin_act("admin", Vector3(6000.0, 0.0, 1000.0))

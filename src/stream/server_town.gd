@@ -542,7 +542,9 @@ func _guard_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var day: bool = hour >= float(hours[0]) and hour < float(hours[1])
 	var k: int = _guard_index(t, str(rec["id"]))
 
-	if t.is_empty() or not t.has("centre") or not paid_today(str(rec["id"])) or day != (k % 2 == 0):
+	var paid: bool = int(rec.get("paid_day", -1)) >= _day(_now()) - (1 if hour < float(hours[0]) else 0)   # the night after midnight belongs to the day he was paid (wages come at 7:00)
+
+	if t.is_empty() or not t.has("centre") or not paid or day != (k % 2 == 0):
 		return {"away": true}
 
 	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
