@@ -511,7 +511,7 @@ func pay_in(npc_id: String, copper: int) -> void:
 
 
 # The tools of one class (items.json tool_class: axe, hoe, pickaxe) on the traders' shelves, for a town that buys its workers' tools
-# (server_town.gd tool rule, design plan stage 6): [[trader, item id, copper, durability]], the most valuable (highest tier) first. The price is
+# (server_town.gd tool rule, design plan stage 6): [[trader, item id, copper, durability, value]], the most valuable (highest tier) first, the cheapest first among equal tools. The price is
 # the shelf price a player pays at the base markup (no reputation or charisma), with the shelf's supply.
 func town_tool_offers(tool_class: String) -> Array:
 	var out: Array = []
@@ -529,7 +529,7 @@ func town_tool_offers(tool_class: String) -> Array:
 			var price: int = price_to_pay(TradePrices.shelf_value(row, _season_mult(row, npc_id)), float(_cfg().get("sell_markup", 1.3)) * supply(npc_id, str(id)))
 			out.append([str(npc_id), str(id), price, int(row.get("durability", 0)), int(row.get("value", 0))])
 
-	out.sort_custom(func(a, b): return int(a[4]) > int(b[4]))
+	out.sort_custom(func(a, b): return int(a[4]) > int(b[4]) or (int(a[4]) == int(b[4]) and int(a[2]) < int(b[2])))   # equal tools: the cheapest first
 	return out
 
 

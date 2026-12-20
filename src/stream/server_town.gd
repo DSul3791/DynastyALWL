@@ -426,12 +426,21 @@ func tick(_delta: float) -> void:
 				t["funds_copper"] = int(t["funds_copper"]) - wage
 				rec["paid_day"] = today
 				_buy_meals(rec, wage)
-				_check_tools(t, rec)
 			else:
 				unpaid.append(str(rec.get("name", id)))
 
 		_log(t, "day %d wages paid; funds %d copper%s" % [today, int(t["funds_copper"]), "; unpaid: " + ", ".join(unpaid) if not unpaid.is_empty() else ""])
 		_dirty = true
+		var reserve: int = 0   # tools come after all the wages, and only from the funds above tools.tool_reserve_days of wages (coordinator 20 Dec 2026: 3 copper axes took the funds from 408 to 89)
+
+		for id in t["staff"]:
+			reserve += int(staff.get(str(id), {}).get("wage_copper", 0))
+
+		reserve *= int(cfg.get("tools", {}).get("tool_reserve_days", 1))
+
+		for id in t["staff"]:
+			if paid_today(str(id)):
+				_check_tools(t, staff[str(id)], reserve)
 
 	for t in towns:
 		if t.has("carting"):
@@ -463,13 +472,13 @@ func _buy_meals(rec: Dictionary, wage: int) -> void:
 # A worker always has two of the main tool for the job (tools.main: order kind -> items.json tool_class; hauling needs none). A tool is
 # {"id", "class", "uses"}: uses start at the item's durability, each work step takes tools.uses_a_step[kind] off the first one, and at 0 it
 # breaks (the worker goes on with the second). A new hire brings tools.start (thread pick, open to Dave: TOWN_ECONOMY.md "a new worker
-# starts with ... stone tools"; no trader sells a hoe or a pickaxe yet). At each wage pay the town buys the missing ones (_check_tools).
+# starts with ... stone tools"). After the wage pay the town buys the missing ones (_check_tools).
 
 func _tool_class(kind: String) -> String:
 	return str(cfg.get("tools", {}).get("main", {}).get(kind, ""))
 
 
-# The tool classes a role works with: the miners the pickaxe, the other workers the axe and the hoe.
+# The tool classes a role works with: the miners the pickaxe (class pick), the other workers the axe and the hoe.
 func _role_classes(role: String) -> Array:
 	var out: Array = []
 	var main: Dictionary = cfg.get("tools", {}).get("main", {})
@@ -498,6 +507,9 @@ func tools_of(rec: Dictionary, cls: String) -> int:
 	var n: int = 0
 
 	for tool in rec.get("tools", []):
+		if str(tool["class"]) == "pickaxe":
+			tool["class"] = "pick"   # #2711 saved the pickaxes under the wrong class name (items.json tool_class is "pick")
+
 		if str(tool["class"]) == cls and float(tool["uses"]) > 0.0:
 			n += 1
 
@@ -513,7 +525,7 @@ func has_tool(rec: Dictionary, kind: String) -> bool:
 # At the start of the shift (the wage pay): fewer than tools.keep of a main tool, so the manager buys the highest tier for sale that the funds
 # pay for, from the traders (no player sales stands yet). None for sale or no money: the worker takes an order that needs no tool; the manager
 # hears it (town log).
-func _check_tools(t: Dictionary, rec: Dictionary) -> void:
+func _check_tools(t: Dictionary, rec: Dictionary, reserve: int = 0) -> void:
 	if not str(rec.get("role", "")) in ["worker", "miner"]:
 		return
 
@@ -526,7 +538,7 @@ func _check_tools(t: Dictionary, rec: Dictionary) -> void:
 				offers = trade.town_tool_offers(cls)
 
 			for offer in offers:
-				if int(offer[2]) > int(t["funds_copper"]) or not bool(trade.town_buy(str(offer[0]), str(offer[1]), int(offer[2]))):
+				if int(offer[2]) > int(t["funds_copper"]) - reserve or not bool(trade.town_buy(str(offer[0]), str(offer[1]), int(offer[2]))):
 					continue
 
 				t["funds_copper"] = int(t["funds_copper"]) - int(offer[2])
