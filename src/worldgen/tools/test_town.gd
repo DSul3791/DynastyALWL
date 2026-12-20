@@ -166,6 +166,26 @@ class FakeItems:
 	func crew_item_kg(item: String) -> float:
 		return 2.0 if item == "stone" else 10.0
 
+	var stores: Dictionary = {}   # built store id -> {item: count} (the warehouse crates)
+
+	func crew_store_count(id: int, item: String) -> int:
+		return int(stores[id].get(item, 0)) if stores.has(id) else -1
+
+	func crew_store_add(id: int, item: String, count: int) -> int:
+		if not stores.has(id):
+			return 0
+
+		stores[id][item] = int(stores[id].get(item, 0)) + count
+		return count
+
+	func crew_store_take(id: int, item: String, count: int) -> int:
+		var n: int = mini(count, int(stores.get(id, {}).get(item, 0)))
+
+		if n > 0:
+			stores[id][item] = int(stores[id][item]) - n
+
+		return n
+
 	func crew_recipe(item: String) -> Dictionary:
 		return {"wooden_cart_wheel": {"needs": [["lumber", 2], ["wooden_pin", 8], ["iron_band", 1]], "gives": 1}, "wooden_pin": {"needs": [["lumber", 1]], "gives": 20},
 			"iron_band": {"needs": [["iron_ingot", 1]], "gives": 2}, "copper_axe": {"needs": [["copper_ingot", 2], ["stick", 1]], "gives": 1},
@@ -1075,6 +1095,36 @@ func _init() -> void:
 
 	check(not w_mids.is_empty() and w_mids.size() == w_yaws.size() and g_stone.distance_to(w_mids[0]) < 175.0 and int(w_yaws[0]) % 90 == 0, "Pax finds warehouse spots beside the main roads (%d)" % w_mids.size())
 	check(not w_spot.is_empty() and not bool(w_spot.get("taken", false)) and not scan_town._lot_on_road(st, w_spot["rect"], 3.0), "a warehouse spot whose lot is clear of the roads (spot %d)" % w_k)
+	# The warehouse, part 2: once it stands the keeper sorts the small goods off the yard into the crates, one kind a crate, up to keep_ore;
+	# bulk stays outside; the town's stock reads the crates first.
+	var works_was: Array = (st.get("works", []) as Array).duplicate()
+	wet.stores = {}
+	var crate_ids: Array = []
+
+	for c in 6:
+		wet.stores[501 + c] = {}
+		crate_ids.append(501 + c)
+
+	st["warehouse"] = {"state": "built", "keep": {"234": crate_ids, "235": []}}   # as the layout keeps them (_place_plan keep_bps)
+	st["works"] = works_was + ["warehouse"]
+	scan_town._deliver(st, {"name": "test", "pack": {"44": 250, "3": 30}})   # 250 copper nails, 30 stone
+	var keeper_rec: Dictionary = scan_town._hire_role(st, "keeper")
+	keeper_rec["paid_day"] = scan_town._day(clock)
+	var clock_was: float = clock
+	clock = floor(clock / DAY) * DAY + 10.0 * 3600.0
+	keeper_rec["paid_day"] = scan_town._day(clock)
+	st.erase("keeper_hour")
+	scan_town.cfg["works"]["warehouse"]["keeper_a_hour"] = 100000   # this check: all kinds in one hour
+	var nails_before: int = scan_town._yard_count(st, "copper_nails")
+	scan_town._keep_warehouse(st)
+	var nail_crate: int = int(st.get("crates", {}).get("copper_nails", -1))
+	check(nail_crate > 0 and int(wet.stores[nail_crate].get("copper_nails", 0)) == 200 and not st["crates"].has("stone") and scan_town._yard_count(st, "copper_nails") == nails_before, "the keeper puts 200 copper nails in their crate; the rest and the stone stay on the yard (%s)" % str(wet.stores))
+	check(nail_crate > 0 and scan_town._yard_take(st, "copper_nails", 30) == 30 and int(wet.stores[nail_crate]["copper_nails"]) == 170, "the town takes from the crate first")
+	clock = clock_was
+	st["works"] = works_was
+	st.erase("warehouse")
+	st.erase("crates")
+	(st["staff"] as Array).erase(str(keeper_rec["id"]))
 	mill_trade.item_offers = {"bronze_mace": [["durgrim", "bronze_mace", 20, 1]]}
 	st["funds_copper"] = 1000
 	scan_town._arm_guard(st, g1, 0)

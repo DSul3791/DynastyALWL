@@ -7859,6 +7859,76 @@ func crew_site_add(id: int, item_id: String, count: int) -> int:
 	_finish_site(CREW_PEER, id)
 	return put
 
+# --- The town's warehouse crates (server_town.gd warehouse part 2): a built store's contents, read and changed by the town's keeper ---
+
+func _crew_box(id: int):
+	var it: Dictionary = _items.get(id, {})
+
+	if it.is_empty() or not it.has("struct") or it["struct"].has("site") or not it["struct"].has("uid"):
+		return null   # gone, or still a blueprint site
+
+	var box = _chests.get(int(it["struct"]["uid"]))
+
+	if box != null:
+		box.usable = _store_usable(str(it["struct"]["kind"]), box)
+
+	return box
+
+
+# The ids of the placed pieces of structure kind `kind` within r of at (the town's old warehouse without its kept crate list: once).
+func crew_find_kind(at: Vector3, r: float, kind: String) -> Array:
+	var out: Array = []
+
+	for id in _items:
+		var it: Dictionary = _items[id]
+
+		if it.has("struct") and str(it["struct"].get("kind", "")) == kind and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= r:
+			out.append(int(id))
+
+	return out
+
+
+# How many of item_id the built store `id` holds; -1 when it is no built store.
+func crew_store_count(id: int, item_id: String) -> int:
+	var box = _crew_box(id)
+	return box.count_of(table.number_of(item_id)) if box != null else -1
+
+
+# Puts up to count of item_id into the built store: how many went in.
+func crew_store_add(id: int, item_id: String, count: int) -> int:
+	var box = _crew_box(id)
+
+	if box == null or count <= 0:
+		return 0
+
+	var put: int = count - int(box.add(table.number_of(item_id), count))
+
+	if put > 0:
+		_dirty = true
+		save_soon([id])
+		_push_box(id, box)
+
+	return put
+
+
+# Takes up to count of item_id out of the built store: how many came out.
+func crew_store_take(id: int, item_id: String, count: int) -> int:
+	var box = _crew_box(id)
+
+	if box == null or count <= 0:
+		return 0
+
+	var n: int = mini(count, int(box.count_of(table.number_of(item_id))))
+
+	if n <= 0 or not bool(box.remove(table.number_of(item_id), n)):
+		return 0
+
+	_dirty = true
+	save_soon([id])
+	_push_box(id, box)
+	return n
+
+
 # --- The town's wagon (server_town.gd wagon hauler; Dave 20 Dec 2026: "one worker who can drive a horse and waggon out to the dig site and
 # then he can fill his waggon with a mix of resources to haul back to town") ---
 
