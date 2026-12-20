@@ -988,14 +988,19 @@ func _init() -> void:
 	wet.site_need = {}
 	check(scan_town._no_source(st, [["hinges", 1]]) == "", "iron hinges now have a source")
 	# Left-out sites go back to the builders once their good has a source.
-	st["inn_test"] = {"state": "built", "left_out": [[71, 1.0, 2.0, 0.5, "hinges"], [72, 1.0, 3.0, 0.5, "tallow"]]}
+	st["inn_test"] = {"state": "built", "left_out": [[71, 1.0, 2.0, 0.5, "horn_pane"], [72, 1.0, 3.0, 0.5, "tallow"]]}
+	wet.site_need = {"glass_pane": 2}   # the lantern's cost is glass now (Dave 20 Dec 2026): the site's needs count, not the good it was left out for
 	(st["works"] as Array).append("inn_test")
 	var jobs_n: int = (st["jobs"] as Array).size()
 	scan_town._reopen_left_out(st)
 	var rest: Dictionary = (st["jobs"] as Array).back()
-	check((st["jobs"] as Array).size() == jobs_n + 1 and bool(rest.get("rest", false)) and int(rest["site"]) == 71 and (rest["sites"] as Array).size() == 1 and not st["inn_test"].has("left_out"), "the hinges site and the rest go back in one build order")
+	check((st["jobs"] as Array).size() == jobs_n + 1 and bool(rest.get("rest", false)) and int(rest["site"]) == 71 and (rest["sites"] as Array).size() == 1 and not st["inn_test"].has("left_out"), "the lantern site (glass now) and the rest go back in one build order")
 	scan_town._reopen_left_out(st)
 	check((st["jobs"] as Array).size() == jobs_n + 1, "nothing left out now: no second order")
+	rest["blocked_day"] = 7
+	scan_town._yard_goods(st, "47", 1)
+	check(not rest.has("blocked_day"), "a good reaches the yard: the waiting builders try again the same day (Lane A #2728)")
+	wet.site_need = {}
 	(st["jobs"] as Array).erase(rest)
 	(st["works"] as Array).erase("inn_test")
 	st.erase("inn_test")

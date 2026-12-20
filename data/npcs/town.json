@@ -44,6 +44,7 @@
 	"make_parts": ["wooden_cart_wheel", "axle", "wooden_pin", "iron_band", "hardwood_board", "cobblestone", "mortar", "brick", "candle", "copper_nails", "bronze_nails", "bronze_hinges", "bronze_ingot", "stone_shingle"],
 	"buy_share": 0.2,
 	"keep_ore": 200,
+	"keep_goods": ["iron_chunk"],
 	"part_recipes": {"bronze_ingot": {"needs": [["copper_ingot", 3], ["tin_ingot", 1]], "gives": 4}},
 	"free_goods": ["stick", "straw", "twine", "sand"],
 	"build_steps_per_hour": 30.0,
