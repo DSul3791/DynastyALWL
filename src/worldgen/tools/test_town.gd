@@ -255,7 +255,7 @@ func _init() -> void:
 	# The tool rule (plan stage 6): a hire brings two stone axes and two wooden hoes. A log step wears one axe; at 0 uses it breaks. At the wage
 	# pay the manager buys the highest tier on sale that the funds pay for; without a tool the worker takes no order that needs it.
 	var w: Dictionary = town.staff["town_1_npc3"]
-	check(town.tools_of(w, "axe") == 2 and town.tools_of(w, "hoe") == 2 and town.tools_of(w, "pickaxe") == 0, "a hired worker has 2 axes and 2 hoes (%s)" % str(w.get("tools")))
+	check(town.tools_of(w, "axe") == 2 and town.tools_of(w, "hoe") == 2 and town.tools_of(w, "pick") == 0, "a hired worker has 2 axes and 2 hoes (%s)" % str(w.get("tools")))
 	check(kitchen.tools_sold == 0, "the 7 AM check buys nothing while the worker has 2 of each")
 
 	for tool in w["tools"]:
@@ -274,6 +274,15 @@ func _init() -> void:
 	town.towns[0]["funds_copper"] = 100
 	town._check_tools(town.towns[0], w)
 	check(town.tools_of(w, "axe") == 2 and int(town.towns[0]["funds_copper"]) == 45 and kitchen.tools_sold == 2, "next pay: the second copper axe (funds %d)" % int(town.towns[0]["funds_copper"]))
+
+	for tool in w["tools"]:
+		tool["uses"] = 0.0   # both broken
+
+	town.towns[0]["funds_copper"] = 200
+	town._check_tools(town.towns[0], w, 170)
+	check(town.tools_of(w, "axe") == 2 and int(town.towns[0]["funds_copper"]) == 172, "with 170 kept for a day of wages: two stone axes, no copper axe (funds %d)" % int(town.towns[0]["funds_copper"]))
+	var old_pick: Dictionary = {"role": "miner", "tools": [{"id": "stone_pickaxe", "class": "pickaxe", "uses": 10.0}]}
+	check(town.tools_of(old_pick, "pick") == 1 and town.has_tool(old_pick, "mine"), "a pickaxe saved under the old class name counts as a pick")
 	town.towns[0]["funds_copper"] = 100000
 	clock = day0 + 19.0 * 3600.0
 	check(town.plan(npc).has("face"), "7 PM: dinner at the fire")
