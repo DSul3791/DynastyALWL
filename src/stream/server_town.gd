@@ -279,10 +279,6 @@ func _hire_next(t: Dictionary, now: float) -> void:
 			placed = true
 			_dirty = true
 
-	if t.has("smelter") and bool(t.get("mining", false)) and not t.has("prospect"):
-		_prospect(t, "copper")   # the smelter needs copper ore (coordinator 20 Dec 2026: no copper rock lay in reach of Mountain Rd)
-		_dirty = true
-
 	# The town's buildings from blueprints (Dave 20 Dec 2026: the town hall and the inn first; every town building is a blueprint): once the yard
 	# holds stock, Pax lays the town hall's plan at the hall site, then the inn's beside the centre, then the pavilion's over the founding stone
 	# (Dave 20 Dec 2026); the workers build them from the ground up.
@@ -1381,79 +1377,6 @@ func plan_mining(t: Dictionary) -> void:
 	_log(t, "Pax: mining along %s in %d pieces, the town's end first" % [road["name"], points.size() - 1])
 
 
-# Pax prospects for `metal` (coordinator 20 Dec 2026, Lane A #2726: no copper rock lay within the miners' reach of Mountain Rd): the metal source
-# nearest the town within reserve_m (the town's land). Within the miners' reach of a mine order's piece already: nothing to do. Else the crew
-# builds a spur road (prospect.lanes_m, one lane) from the nearest point of a planned road to it, and a mine order opens at its end.
-func _prospect(t: Dictionary, metal: String) -> void:
-	var pc: Dictionary = cfg.get("prospect", {})
-	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
-	var at3: Vector3 = items.crew_ore_source(metal, _v3(from), float(cfg.get("reserve_m", 1500.0)))
-	t["prospect"] = {"metal": metal}
-
-	if at3 == Vector3.INF:
-		_log(t, "Pax: no %s in the town's land; Tom buys it" % metal)
-		return
-
-	var at: Vector2 = Vector2(at3.x, at3.z)
-	t["prospect"]["at"] = [snappedf(at.x, 0.1), snappedf(at.y, 0.1)]
-	var reach: float = float(cfg.get("mining", {}).get("reach_m", 30.0)) + float(pc.get("source_m", 10.0))
-	var starts: Array = []   # [distance, point, road order id]: the nearest point of each road order
-
-	for job in t.get("jobs", []):
-		var kind: String = str(job.get("kind", ""))
-
-		if not job.has("a") or not kind in ["mine", "road"]:
-			continue
-
-		var near: Vector2 = Geometry2D.get_closest_point_to_segment(at, Vector2(float(job["a"][0]), float(job["a"][1])), Vector2(float(job["b"][0]), float(job["b"][1])))
-
-		if kind == "mine" and near.distance_to(at) <= reach:
-			_log(t, "Pax: %s lies by the road at %d, %d; the miners dig it" % [metal, int(at.x), int(at.y)])
-			return
-
-		if kind == "road":
-			starts.append([near.distance_to(at), near, str(job["id"])])
-
-	starts.sort_custom(func(x, y): return float(x[0]) < float(y[0]))
-
-	if starts.is_empty():
-		starts.append([from.distance_to(at), from, ""])
-
-	var step: float = float(cfg.get("roads", {}).get("step_m", 25.0))
-	var points: Array = []
-	var road_id: String = ""
-
-	for st in starts.slice(0, int(pc.get("starts", 8))):   # the nearest road point first; water in the way: the next road (Lane A #2726: 0 pieces from the road's end)
-		var try_pts: Array = _route(st[1], at, false, true) if float(st[0]) > step else [st[1], at]
-
-		if (try_pts.back() as Vector2).distance_to(at) < 0.5:
-			points = try_pts
-			road_id = str(st[2])
-			break
-
-	if points.size() < 2:
-		_log(t, "Pax found %s at %d, %d, but no way there round the water; Tom buys it" % [metal, int(at.x), int(at.y)])
-		return
-
-	var jobs: Array = t["jobs"]
-	var after: Array = [road_id] if road_id != "" else []
-	var prio: int = int(pc.get("prio", 590))
-
-	for k in range(points.size() - 1):
-		var a: Vector2 = points[k]
-		var b: Vector2 = points[k + 1]
-		jobs.append({"id": "%s_%s_spur_%d" % [t["id"], metal, k + 1], "kind": "road", "name": "the %s spur %d" % [metal, k + 1], "a": [a.x, a.y], "b": [b.x, b.y],
-			"n": int(ceil(a.distance_to(b) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": prio, "after": after.duplicate(), "lanes": pc.get("lanes_m", [0.0])})
-		_order_ready(jobs.back())
-		after = [str(jobs.back()["id"])]
-
-	var dig_from: Vector2 = at + ((points[points.size() - 2] as Vector2) - at).normalized() * minf(float(pc.get("dig_m", 25.0)), (points[points.size() - 2] as Vector2).distance_to(at))   # the dig: the last dig_m at the source only
-	jobs.append({"id": "%s_%s_mine" % [t["id"], metal], "kind": "mine", "name": "the %s dig" % metal, "a": [dig_from.x, dig_from.y], "b": [at.x, at.y], "n": 2,
-		"prio": int(cfg.get("mining", {}).get("prio", 600)) - 1, "after": after + ["%s_yard1" % t["id"]], "empty": 0, "pack": {}})
-	_order_ready(jobs.back())
-	_log(t, "Pax found %s at %d, %d, %d m from the road: a spur road of %d pieces, then a dig there" % [metal, int(at.x), int(at.y), int((points[0] as Vector2).distance_to(at)), points.size() - 1])
-
-
 # Stage 7 (design plan "Hauling"): once the yard is ready, one haul order a logging piece, after that piece's logging: a worker drags the town's
 # log sleigh to the piece's roadside piles, loads hauling.load logs (a log sleigh holds 7, structures.json max_units) and lays them on the
 # yard's piles. No tool. The town's sleigh: the workers make one from hauling.sleigh_logs of the town's own logs (log sleigh: 4 logs; thread
@@ -1994,7 +1917,7 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 			if item in ["lumber", "log"] or item.begins_with("log_") or (cfg.get("free_goods", []) as Array).has(item) or left <= 0 or (str(job["kind"]) == "build" and _yard_has(t, item)):
 				continue   # the smith's ingots and fuel: bought even when the yard has a pile of that kind (it may be empty: ore ran short)
 
-			if _town_makes(t, item):   # made in town (Dave 20 Dec 2026): Tom buys only about buy_share of it, from the traders and stalls that offer it
+			if _town_makes(t, item):   # made in town (Dave 20 Dec 2026): Tom buys only about buy_share of it, from outside sellers only (the traders; never the town's own stock)
 				left = mini(left, ceili(float(raw[item]) * float(cfg.get("buy_share", 0.2))) - int(stock.get(item, 0)))
 
 				if left <= 0:
@@ -2829,7 +2752,7 @@ static func _pile_rot(along: Vector2, out: Vector2) -> float:
 # A road's way from a to b in step_m pieces: each step turns up to turn_deg either side of the straight line to take the gentlest ground
 # (slope over 1 in max_slope_in counts double), never into water but at the end of a road to the water; it stops where the water starts,
 # or within one step of b. At most reach_m / step_m steps.
-func _route(a: Vector2, b: Vector2, to_water: bool, round_water: bool = false) -> Array:   # round_water: wet on all the near turns, try wider ones (a spur)
+func _route(a: Vector2, b: Vector2, to_water: bool) -> Array:
 	var rc: Dictionary = cfg.get("roads", {})
 	var step: float = float(rc.get("step_m", 25.0))
 	var out: Array = [a]
@@ -2862,14 +2785,6 @@ func _route(a: Vector2, b: Vector2, to_water: bool, round_water: bool = false) -
 			if cost < best_cost:
 				best_cost = cost
 				best = next
-
-		if best == Vector2.INF and round_water:
-			for deg in [45.0, -45.0, 60.0, -60.0, 90.0, -90.0, 120.0, -120.0]:
-				var side: Vector2 = at + Vector2.from_angle(straight + deg_to_rad(deg)) * step
-
-				if not _wet(side):
-					best = side
-					break
 
 		if best == Vector2.INF:
 			break   # water ahead on every way: the road ends at the shore

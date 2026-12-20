@@ -275,15 +275,16 @@ For the price chain, vendor coin floor and town works, see [Town economy](TOWN_E
 - The smith smelts the copper and tin ore from the town mines into ingots at the town smelter. The Primitive smithy cannot smelt, so the town puts a Primitive smelter beside it.
 - The town makes its charcoal from town logs in a Primitive kiln (100 charcoal a log).
 - Tom buys only what the town cannot make, or what it makes too slowly for the open work.
-- Even for goods the town makes, Tom buys about 20% from the vendors and player stalls nearby when they offer them (Dave 20 Dec 2026). The town's makers give the other 80%.
+- The 20% rule (Dave 20 Dec 2026): even for goods the town makes, Tom buys about 20% from outside sellers when they offer them. Outside sellers are Hob and the other vendors, and the shops that players set up. The town never buys from its own makers or its own stock. The town makes the other 80%.
+- Player shops are not yet a source in the code: Tom buys only from the vendors' shelves (`ServerTrade.traders()`). The player shops join when the game has them.
 
 How it works now (`works.blacksmith.makes`, `works.smelter`, `works.kiln`, `buy_share` in `data/npcs/town.json`):
 
 1. When the blacksmith shop stands, Pax puts the Primitive smelter and then the Primitive kiln on the free foundations of the shop's yard. The workers build them like the shop.
 2. Each smith step does the first thing he can: a tool a worker misses; a batch of nails, hinges or bronze that the building sites wait for; a smelt of 4 yard ore into ingots (1 charcoal an ore) while the yard holds fewer than 20 ingots; a yard log burnt to 100 charcoal while the yard holds fewer than 40.
 3. His goods go on the yard's goods piles. The building sites take them from there. Once the smith works, the site workers no longer make nails or hinges.
-4. Copper (coordinator 20 Dec 2026, Lane A #2726: no copper rock lay within the miners' 30 m of Mountain Rd): once the smelter is laid, Pax looks for the copper source nearest the town on the town's land. If it lies off the mine pieces, the crew builds a one-lane spur road to it from the nearest road, and a dig opens there. Until ore comes in, Tom buys copper ore for the smith when a trader offers it, else ingots.
-5. What he lacks goes on his order for Tom. For a good the town makes, Tom buys only `buy_share` (0.2) of the need. When the ore runs out, the town no longer makes the ingot, so Tom buys all of it.
+4. Copper (Dave 20 Dec 2026): the town's mining crew digs the copper on its normal mine orders. No extra road goes to a copper source. When the yard holds no copper ore, Tom buys copper ore from outside sellers for the smith. He buys copper ingots only when no seller offers ore.
+5. What he lacks goes on his order for Tom. For a good the town makes, Tom buys only `buy_share` (0.2) of the need, from outside sellers. When the ore runs out, the town no longer makes the ingot, so Tom buys all of it.
 
 The town brings in wood, stone, flint, iron, copper and tin, and sells them to the vendors. These sales fill the town funds. The sales must pay all wages.
 

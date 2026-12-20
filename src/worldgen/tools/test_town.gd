@@ -108,11 +108,6 @@ class FakeItems:
 	func crew_pile_count(pile_id: int, _town_id: String) -> int:
 		return int(piles.get(pile_id, 0))
 
-	var ore_at: Vector3 = Vector3.INF   # the nearest copper source (crew_ore_source)
-
-	func crew_ore_source(_metal: String, _centre: Vector3, _reach: float) -> Vector3:
-		return ore_at
-
 	var site_tries: int = 0   # crew_place_site calls so far
 	var site_takes_at: int = 4   # the call that takes the blueprint
 	var site_need: Dictionary = {}   # item id -> still needed (the fake's one site)
@@ -937,24 +932,6 @@ func _init() -> void:
 	scan_town._buy_for_builds(st, 0)
 	check(int(smith_job["stock"].get("copper_ingot", 0)) == 2, "the town smelts copper: Tom buys only a fifth of the 10 ingots from the traders (%d)" % int(smith_job["stock"].get("copper_ingot", 0)))
 	(st["jobs"] as Array).erase(nail_job)
-	# Pax prospects for copper (coordinator 20 Dec 2026, Lane A #2726: no copper rock lay in the miners' reach of Mountain Rd).
-	var pt: Dictionary = {"id": "pt", "x": 20000.0, "z": 5000.0, "log": [], "jobs": [{"id": "pt_mountain_1", "kind": "road", "a": [20000.0, 5000.0], "b": [20100.0, 5000.0]},
-		{"id": "pt_mine1", "kind": "mine", "a": [20000.0, 5000.0], "b": [20100.0, 5000.0]}]}
-	wet.ore_at = Vector3(20050.0, 10.0, 5030.0)
-	scan_town._prospect(pt, "copper")
-	check((pt["jobs"] as Array).size() == 2, "copper 30 m off the road: the miners on that piece dig it, no spur")
-	pt.erase("prospect")
-	wet.ore_at = Vector3(20050.0, 10.0, 5200.0)
-	scan_town._prospect(pt, "copper")
-	var spur: Array = (pt["jobs"] as Array).filter(func(j): return str(j["id"]).begins_with("pt_copper_spur_"))
-	var dig: Dictionary = (pt["jobs"] as Array).back()
-	check(not spur.is_empty() and (spur[0]["after"] as Array) == ["pt_mountain_1"] and Vector2(float(spur[0]["a"][0]), float(spur[0]["a"][1])).distance_to(Vector2(20050.0, 5000.0)) < 0.1, "copper 200 m off: a spur road from the nearest road point (%d pieces)" % spur.size())
-	check(str(dig["id"]) == "pt_copper_mine" and str(dig["kind"]) == "mine" and Vector2(float(dig["b"][0]), float(dig["b"][1])).distance_to(Vector2(20050.0, 5200.0)) < 0.1 and (dig["after"] as Array).has(str(spur.back()["id"])) and absf(Vector2(float(dig["a"][0]), float(dig["a"][1])).distance_to(Vector2(20050.0, 5200.0)) - 25.0) < 0.1, "a 25 m dig opens at the copper after the spur")
-	pt["jobs"] = []
-	pt.erase("prospect")
-	wet.ore_at = Vector3.INF
-	scan_town._prospect(pt, "copper")
-	check((pt["jobs"] as Array).is_empty() and pt.has("prospect"), "no copper in the town's land: no spur; Tom buys it")
 	# Until ore comes in, Tom buys copper ore for the smith when a trader offers it, else ingots.
 	smith_job["needs"] = [["copper_ingot", 5]]
 	smith_job["stock"] = {}
