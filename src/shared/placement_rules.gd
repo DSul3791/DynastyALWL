@@ -38,6 +38,7 @@ const WALL_HEIGHT_M := 2.4           # a wall's top above its spot unless its ro
 const ROOF_PANEL_KIND := "roof_panel"   # structures.json piece_kind of a sloped roof panel (Crude - Roof 45 and 65, BUG-011): it rests by either end on a wall top, a ceiling edge or another panel's end
 const ROOF_HIP_KIND := "roof_hip"     # structures.json piece_kind of a roof corner (GOALS-REPAIR A-37): a hip over a building's corner, two sloped faces meeting the panels on both sides
 const ROOF_GABLE_KIND := "roof_gable"  # structures.json piece_kind of a gable end (5 Dec 2026): the upright fill on a wall top under a roof's open end (roof_gable_pick)
+const ROOF_TRI_KIND := "roof_tri"     # structures.json piece_kind of a triangle roof (Dave 20 Dec 2026, R-BUILD-TRIANGLES): over a triangle foundation, its low side on pillar or wall tops (tri_roof_spot)
 # A roof_hip row with "valley": true is an inside corner (Dave 5 Dec 2026): the same square and faces as a hip, meeting in a valley instead (roof_hip_pick).
 const ROOF_PANEL_WIDTH_M := 2.0      # a panel is as wide as a wall (and a ceiling cell), so a row of them roofs a wall's length
 const ROOF_ROW_REACH_M := 6.0        # roof edges are looked for only on pieces this near the cursor (an edge within ANCHOR_REACH_M, or a panel middle with its run and a wall cell)
@@ -49,7 +50,7 @@ const DOORWAY_ROW_REACH_M := 4.0     # frames are looked for only this near the 
 const DOOR_TAKEN_M := 0.3            # a door this close to a frame's spot already hangs in it
 const WINDOW_ATTACH := "window"       # structures.json attach_to of a Metal window (Dave 18 Dec 2026): it sits in the opening of a window wall, whose row has "glazing" ("2x4" or "2x2")
 const GLAZING_NAMES := {"2x4": "a Metal window 2x4", "2x2": "a Metal window 2x2"}
-const OPENING_DOORS := {"single": "a door", "double": "a double door", "single_arched": "an arched door", "double_arched": "a double arched door"}   # Dave 13 Nov 2026: "single" is never said, it is implied
+const OPENING_DOORS := {"single": "a door", "double": "a double door", "single_arched": "an arched door", "double_arched": "a double arched door", "barn": "barn doors"}   # Dave 13 Nov 2026: "single" is never said, it is implied
 
 
 static func load_config() -> Dictionary:
@@ -157,6 +158,10 @@ static func snap(cfg: Dictionary, kit_id: String, spot: Vector3, yaw_deg: int, r
 
 		if not rested.is_empty():
 			return rested
+
+	if piece_kind == ROOF_TRI_KIND:
+		var tri: Array = tri_roof_spot(cfg, def, spot, yaw_deg, rows)
+		return [spot, posmod(yaw_deg, 360), false] if tri.is_empty() else tri   # never free on the ground: the server refuses it
 
 	if piece_kind == ROOF_HIP_KIND or piece_kind == ROOF_GABLE_KIND:
 		var hip: Array = roof_hip_pick(cfg, def, spot, mode, rows, yaw_deg)
@@ -317,6 +322,72 @@ const SIDE_MATCH_M := 0.05   # two sides this near in length meet side to side
 
 static func is_triangle(def: Dictionary) -> bool:
 	return bool(def.get("triangle", false))
+
+
+# A triangle roof (Dave 20 Dec 2026, "We also have to have triangle roof pieces", R-BUILD-TRIANGLES): the plan of a triangle foundation of the same side,
+# sloped up from its low side (its own +z side, the eave) to its apex (-z), at its row's slope_deg. Its spot is the triangle's middle at the eave's height.
+# It lies over a triangle foundation of its side under the cursor (any storey up), its eave on one of that triangle's sides, at a height where a pillar
+# or wall top stands at both ends of that side or a wall stands on it. Several fit: the one whose height is nearest the cursor's, then whose turn is
+# nearest `yaw_deg` (a pavilion's roofs rise from the outer sides, where the posts stand, to the middle). [spot, yaw, true], or [] with none near.
+const TRI_ROOF_AIM_M := 0.5     # the cursor may be this far outside the foundation's triangle
+const TRI_ROOF_END_M := 0.35    # a pillar this near a side's end (across the ground) holds that end
+const TRI_ROOF_TURN_M := 0.02   # a degree of turn away from `yaw_deg` weighs like this many metres of height away from the cursor
+
+static func tri_roof_spot(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: int, rows: Array) -> Array:
+	var best: Array = []   # [spot, yaw, score]
+	var side: float = float(def.get("footprint_x", 4.0))
+
+	for row in rows:
+		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
+
+		if not is_triangle(base) or not bool(base.get("foundation", false)) or absf(float(base.get("footprint_x", 0.0)) - side) > SIDE_MATCH_M or not covers(base, local_of(row, spot), TRI_ROOF_AIM_M):
+			continue
+
+		for turn in TRI_SIDE_TURNS:
+			var yaw: int = posmod(int(round(float(row.get("yaw", 0.0)) + float(turn))), 360)
+
+			for h in tri_eave_tops(cfg, Vector3(row["pos"].x, 0.0, row["pos"].z), yaw, side, rows):
+				if float(h) < float(row["pos"].y) + anchor_top(base) + 1.0:
+					continue   # a post's top, not the deck
+
+				var score: float = absf(float(h) - spot.y) + absf(wrapf(float(yaw - yaw_deg), -180.0, 180.0)) * TRI_ROOF_TURN_M
+
+				if best.is_empty() or score < float(best[2]):
+					best = [Vector3(row["pos"].x, float(h), row["pos"].z), yaw, score]
+
+	return [] if best.is_empty() else [best[0], best[1], true]
+
+
+# The heights a triangle roof's eave can rest at, for a triangle of side `side` with its middle at `mid` turned `yaw` degrees (eave on its +z side):
+# each height where a pillar's top stands at both ends of the eave, and each top of a wall standing along it.
+static func tri_eave_tops(cfg: Dictionary, mid: Vector3, yaw: int, side: float, rows: Array) -> Array:
+	var frame: Dictionary = {"pos": mid, "yaw": float(yaw)}
+	var r: float = side / (2.0 * sqrt(3.0))
+	var ends: Array = [world_of(frame, Vector2(-side * 0.5, r)), world_of(frame, Vector2(side * 0.5, r))]
+	var tops: Array = [[], []]
+	var out: Array = []
+
+	for row in rows:
+		var other: Dictionary = structure_of_state(cfg, int(row["state"]))
+		var kind: String = str(other.get("piece_kind", ""))
+		var flat: Vector2 = Vector2(row["pos"].x, row["pos"].z)
+
+		if kind == PILLAR_KIND:
+			for i in 2:
+				if flat.distance_to(ends[i]) <= TRI_ROOF_END_M:
+					tops[i].append(float(row["pos"].y) + float(other.get("height_m", WALL_HEIGHT_M)))
+		elif kind == "wall":
+			var local: Vector2 = local_of(frame, Vector3(flat.x, 0.0, flat.y))
+
+			if absf(local.y - r) <= 0.2 and absf(local.x) <= side * 0.5 and _parallel(float(row.get("yaw", 0.0)), float(yaw)):
+				out.append(float(row["pos"].y) + float(other.get("height_m", WALL_HEIGHT_M)))
+
+	for a in tops[0]:
+		for b in tops[1]:
+			if absf(float(a) - float(b)) <= 0.05:
+				out.append(float(a))
+
+	return out
 
 
 # The distance from a triangle's middle to each side (the inradius); a square's half side.
@@ -753,7 +824,7 @@ static func _filled_at(cfg: Dictionary, p: Vector3, rows: Array) -> bool:
 	for row in rows:
 		var base: Dictionary = structure_of_state(cfg, int(row["state"]))
 
-		if not (bool(base.get("foundation", false)) or bool(base.get("piece", false))) or _is_roof(base) or str(base.get("piece_kind", "")) == ROOF_GABLE_KIND:
+		if not (bool(base.get("foundation", false)) or bool(base.get("piece", false))) or _is_roof(base) or str(base.get("piece_kind", "")) in [ROOF_GABLE_KIND, ROOF_TRI_KIND]:
 			continue
 
 		var box: Array = _box(base, row["pos"], float(row.get("yaw", 0.0)))
@@ -805,7 +876,7 @@ static func point_of(def: Dictionary, pos: Vector3) -> Vector3:
 
 # Pieces that take a point to themselves: a second one on the same point is refused ("close"), by the ghost and the server alike.
 static func one_to_a_point(piece_kind: String) -> bool:
-	return piece_kind == PILLAR_KIND or piece_kind == WALL_TOP_KIND or piece_kind == ROOF_PANEL_KIND or piece_kind == ROOF_HIP_KIND or piece_kind == ROOF_GABLE_KIND
+	return piece_kind == PILLAR_KIND or piece_kind == WALL_TOP_KIND or piece_kind == ROOF_PANEL_KIND or piece_kind == ROOF_HIP_KIND or piece_kind == ROOF_GABLE_KIND or piece_kind == ROOF_TRI_KIND
 
 
 # A wall top (Dave 10 Nov 2026: the battlement sits on top of a wall) goes on the top of the nearest wall (piece_kind "wall", any tier) whose middle is
@@ -837,6 +908,19 @@ static func roof_panel_rise(def: Dictionary) -> float:
 # The point of a roof panel `def` (middle `mid`, turned `yaw_deg`) nearest `from`: take-down, repair and E reach a panel at its nearest part, not its
 # middle, so the upper panels of a wide roof are reached from the floor under them (TODO 9; a 45 panel's second row has its middle 5.4 m up).
 static func roof_panel_closest(def: Dictionary, mid: Vector3, yaw_deg: float, from: Vector3) -> Vector3:
+	if str(def.get("piece_kind", "")) == ROOF_TRI_KIND:   # a triangle roof: from its eave's middle up to its apex, narrowing as it rises
+		var side_m: float = float(def.get("footprint_x", 4.0))
+		var r: float = side_m / (2.0 * sqrt(3.0))
+		var frame: Dictionary = {"pos": mid, "yaw": yaw_deg}
+		var eave: Vector2 = world_of(frame, Vector2(0.0, r))
+		var apex: Vector2 = world_of(frame, Vector2(0.0, -2.0 * r))
+		var low: Vector3 = Vector3(eave.x, mid.y, eave.y)
+		var rise_v: Vector3 = Vector3(apex.x, mid.y + float(def.get("height", 0.0)), apex.y) - low
+		var along: Vector3 = Vector3(world_of(frame, Vector2(1.0, r)).x - eave.x, 0.0, world_of(frame, Vector2(1.0, r)).y - eave.y)
+		var t: float = clampf((from - low).dot(rise_v) / rise_v.length_squared(), 0.0, 1.0)
+		var half: float = side_m * 0.5 * (1.0 - t)
+		return low + rise_v * t + along * clampf((from - low).dot(along), -half, half)
+
 	var rising: Vector2 = Vector2(-sin(deg_to_rad(yaw_deg)), -cos(deg_to_rad(yaw_deg)))   # as roof_panel_spot: the turn's -Z is the way up the slope
 	var half_run: float = float(def.get("run_m", ROOF_PANEL_WIDTH_M)) * 0.5
 	var up: Vector3 = Vector3(rising.x * half_run, roof_panel_rise(def) * 0.5, rising.y * half_run)   # the middle to the high edge
@@ -2376,7 +2460,7 @@ static func support_top(cfg: Dictionary, spot: Vector3, rows: Array, floors: boo
 # up with the walls and sits flush against a side. A flight longer than the floor (the 4 m stair on a 2 m ceiling cell) puts its middle on the edge of
 # the cell nearer the cursor along its length, never sideways. [spot, yaw, true], or [] when no floor at height `top` holds the spot.
 const FLOOR_GRID_M := 0.5
-const FREE_NEVER := [WALL_TOP_KIND, ROOF_PANEL_KIND, ROOF_HIP_KIND, ROOF_GABLE_KIND]   # piece_kinds that always snap in free placement (snap)
+const FREE_NEVER := [WALL_TOP_KIND, ROOF_PANEL_KIND, ROOF_HIP_KIND, ROOF_GABLE_KIND, ROOF_TRI_KIND]   # piece_kinds that always snap in free placement (snap)
 const FREE_PLACE_FLAG := 65536   # added to an ACT_PLACE / ACT_PLACE_BLUEPRINT b (lift steps) when the client places with snap off (R-BUILD-SNAP-TOGGLE)
 const PLAN_PLACE_FLAG := 131072  # added to an ACT_PLACE_BLUEPRINT b for a piece of a saved building plan: the piece may be PLAN_REACH_M from the player (R-BUILD-SAVED-PLANS)
 const PLAN_REACH_M := 40.0       # a saved plan's far pieces: a whole building is set down from where the player stands (Dave 17 Dec 2026)
@@ -2572,8 +2656,8 @@ static func keeps_off(cfg: Dictionary, def: Dictionary, spot: Vector3, yaw_deg: 
 		return ""
 
 	if not fire and piece != bool(other.get("piece", false)):
-		if _is_roof(def) or _is_roof(other):
-			return ""
+		if _is_roof(def) or _is_roof(other) or str(def.get("piece_kind", "")) == ROOF_TRI_KIND or str(other.get("piece_kind", "")) == ROOF_TRI_KIND:
+			return ""   # a lantern or a station under a roof (a triangle roof too) keeps no room from it
 
 		if ((bool(def.get("floor_grid", false)) and str(other.get("piece_kind", "")) == "wall") or (bool(other.get("floor_grid", false)) and str(def.get("piece_kind", "")) == "wall")) and _parallel(yaw_deg + 90.0, other_yaw):
 			return ""   # a flight run along a wall, flush against it (Dave 18 Dec 2026, R-BUILD-STAIR-TOP: "walls should not block stairs"); one across a wall still meets it (a flight's run is its local z, a wall's its local x)
@@ -2947,6 +3031,8 @@ static func reason_text(state: String, opening: String = "") -> String:   # open
 			return "a support would reach more than 5 m down: a shorter bridge, or across shallower ground"
 		"nopanel":
 			return "a roof panel rests on a wall top, a ceiling edge or another panel's end: aim at one and face across it"
+		"notri":
+			return "a triangle roof goes over a triangle foundation, on pillar tops at both ends of a side or a wall along it: aim over that triangle"
 		"nocorner":
 			return "a roof corner goes where two wall tops (or ceiling edges, or panel ends) meet at a corner: aim at that corner"
 		"buried":

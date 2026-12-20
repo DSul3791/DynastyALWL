@@ -785,6 +785,9 @@ func turn_step(kit: String) -> int:
 	if kind == PlacementRules.ROOF_PANEL_KIND:
 		return 180
 
+	if kind == PlacementRules.ROOF_TRI_KIND:
+		return 120   # a triangle roof's low side goes to the next side of its triangle
+
 	return PlacementRules.FENCE_TURN_DEG if kind == PlacementRules.FENCE_KIND else 90
 
 
@@ -2784,6 +2787,9 @@ func _update_blueprint() -> void:
 			var panel_at: Vector3 = _blueprint_at
 			var ground_probe: Callable = func(x: float, z: float) -> float: return _terrain_y(x, z, panel_at.y, 14.0)   # the terrain alone, as the server reads it (a 65 panel's low end can hang 10 m up)
 			blueprint_state = "buried" if PlacementRules.roof_panel_buried(_placement, kit, _blueprint_at, _blueprint_yaw, ground_probe) else ""
+
+	if not on_base and str(PlacementRules.structure_of_kit(_placement, kit).get("piece_kind", "")) == PlacementRules.ROOF_TRI_KIND:
+		blueprint_state = "notri"   # a triangle roof rests only over a triangle foundation on its supports (the server says the same)
 
 	if on_base and blueprint_state == "" and str(PlacementRules.structure_of_kit(_placement, kit).get("piece_kind", "")) == PlacementRules.PILLAR_KIND:
 		blueprint_state = "pillar_buried" if PlacementRules.pillar_buried(_placement, kit, _blueprint_at, _terrain_y(_blueprint_at.x, _blueprint_at.z, _blueprint_at.y, 14.0)) else ""   # a hung pillar goes into the ground by half its length at most

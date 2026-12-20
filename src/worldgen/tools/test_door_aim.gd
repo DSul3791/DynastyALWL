@@ -94,7 +94,7 @@ func _init() -> void:
 
 			_aim_all(view, net, str(kind), def, is_door, yaw, feet, facing, structures)
 
-	check(doors == 56, "every door of the seven tiers is checked (%d)" % doors)
+	check(doors == 58, "every door of the seven tiers and the barn doors is checked (%d)" % doors)
 	check(gates >= 9, "every fence gate is checked (%d)" % gates)
 	print("%d aims; before the fix the old pick chose the door on %d of them" % [aims, old_pick_door])
 
@@ -148,7 +148,7 @@ func _targets(def: Dictionary, is_door: bool) -> Array:
 
 func _spots(def: Dictionary, is_door: bool) -> Array:
 	# Shallow spots stand before the doorway frame (twice the door's width), not before the walls beside it, which rightly hide the door.
-	var half: float = float(def.get("footprint_x", 1.0)) - 1.0 if is_door else 1.0
+	var half: float = minf(float(def.get("footprint_x", 1.0)) - 1.0, 1.0) if is_door else 1.0   # the barn doors (3.2 m) keep inside their 4 m frame, as the doubles
 	var out: Array = []
 
 	for side in [1.0, -1.0]:

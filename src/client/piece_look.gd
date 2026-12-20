@@ -2639,6 +2639,39 @@ static func log_window() -> Node3D:
 	return _log_gap(0.9, 1.8)
 
 
+# The Rustic - Barn doorway (Dave 20 Dec 2026, warehouse: "medium size barn doors ... like our double doors only larger", a horse and wagon drive through):
+# a 4 m wide, 4 m high log wall piece with a BARN_GAP_W x BARN_GAP_H opening (a medium barn door, about 10.5 x 11 ft). 13 courses: short logs either
+# side of the gap, full logs over it, squared jambs and a header board. The solids stand only beside and over the gap.
+const BARN_GAP_W := 3.2
+const BARN_GAP_H := 3.4
+
+static func log_barn_frame() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var half: float = BARN_GAP_W * 0.5
+	var course: float = STOREY_M / 13.0
+
+	for k in 13:
+		var y: float = course * (float(k) + 0.5)
+
+		if y < BARN_GAP_H:
+			for s in [-1.0, 1.0]:
+				_log_along(root, 2.0 - half - (0.08 if k % 2 == 1 else 0.0), course, Vector3(s * (half + 2.0) * 0.5, y, 0.0), false)
+		else:
+			_log_along(root, 4.0 - (0.3 if k % 2 == 1 else 0.0), course, Vector3(0.0, y, 0.0), false)
+
+	for x in [-(half + 0.03), half + 0.03]:
+		_box(root, Vector3(0.08, BARN_GAP_H, 0.32), Vector3(x, BARN_GAP_H * 0.5, 0.0), _frame)   # the jambs
+
+	_box(root, Vector3(BARN_GAP_W + 0.14, 0.12, 0.32), Vector3(0.0, BARN_GAP_H + 0.06, 0.0), _frame)   # the header board
+
+	for s in [-1.0, 1.0]:
+		_solid(root, Vector3(2.0 - half, STOREY_M, 0.3), Vector3(s * (half + 2.0) * 0.5, STOREY_M * 0.5, 0.0))
+
+	_solid(root, Vector3(BARN_GAP_W, STOREY_M - BARN_GAP_H, 0.3), Vector3(0.0, (BARN_GAP_H + STOREY_M) * 0.5, 0.0))
+	return root
+
+
 # A masonry (stone or brick) wall piece like masonry_wall with a gap from `low` to `high`: the same corner blocks and coping. Stone: dressed jamb blocks and a timber lintel
 # over the gap, a projecting stone sill under a window. Brick: a flat brick arch of wedged bricks over the gap, a brick sill. `opening` is the doorway's (a window is single).
 # An arched doorway has a ring of voussoirs round the curve instead (stone alternating with lighter dressed stone, brick with mortar-pale headers) and wall steps between.
@@ -3007,6 +3040,61 @@ static func tri_ceiling(kind: String = "stone") -> Node3D:
 	var skins: Dictionary = {"log": _cedar, "wood": _planks, "stone": _flag, "brick": _brick, "engineered": _concrete, "fortified": _concrete}
 	var mat: StandardMaterial3D = skins.get(kind, _planks)
 	_tri_prism(root, 2.0, 0.0, 0.12, mat, _frame if kind in ["log", "wood"] else mat)
+	return root
+
+
+# A triangle roof of tier `kind` (thatch, log, wood, stone, brick, engineered, fortified; Dave 20 Dec 2026, R-BUILD-TRIANGLES): the plan of a 4 m
+# triangle foundation, its spot the middle at the eave's height, its low side (the eave) along +z, rising at `slope_deg` to the apex at -z. A slab of
+# the tier's roof cover (ROOF_SPEC; thatch for Crude) 0.16 m thick over boards, with a fascia along the eave; one convex collider.
+static func tri_roof(kind: String = "stone", slope_deg: float = 45.0) -> Node3D:
+	_materials()
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var side: float = 4.0
+	var r: float = side / (2.0 * sqrt(3.0))
+	var rise: float = 3.0 * r * tan(deg_to_rad(slope_deg))
+	var spec: Array = ROOF_SPEC.get(kind, ROOF_SPEC["wood"])
+	var cover_mat: StandardMaterial3D = _thatch if kind == "thatch" else _tone_mat(spec[0])
+	var under_mat: StandardMaterial3D = _thatch if kind == "thatch" else _roof_mat(str(spec[3]))
+	var fascia_mat: StandardMaterial3D = _frame if kind == "thatch" else _roof_mat(str(spec[6]))
+	var low: PackedVector3Array = PackedVector3Array([Vector3(-side * 0.5, 0.0, r), Vector3(side * 0.5, 0.0, r), Vector3(0.0, rise, -2.0 * r)])   # eave left, eave right, apex
+	var normal: Vector3 = (low[1] - low[0]).cross(low[2] - low[0]).normalized()
+
+	if normal.y < 0.0:
+		normal = -normal
+
+	var top: PackedVector3Array = PackedVector3Array()
+
+	for p in low:
+		top.append(p + normal * 0.16)   # the cover's thickness
+
+	var cover: SurfaceTool = SurfaceTool.new()
+	cover.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_tri_out(cover, top[0], top[1], top[2], normal)
+	_mesh_of(root, cover, cover_mat)
+	var body: SurfaceTool = SurfaceTool.new()
+	body.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_tri_out(body, low[0], low[1], low[2], -normal)
+	var middle: Vector3 = (low[0] + low[1] + low[2]) / 3.0
+
+	for i in 3:
+		var j: int = (i + 1) % 3
+		var out: Vector3 = (low[i] + low[j]) * 0.5 - middle
+		_tri_out(body, low[i], low[j], top[j], out)
+		_tri_out(body, low[i], top[j], top[i], out)
+
+	_mesh_of(root, body, under_mat)
+	_box_rot(root, Vector3(side, 0.14, 0.04), Vector3(0.0, 0.0, r + 0.02), Vector3.ZERO, fascia_mat)   # the fascia along the eave
+	var solid: StaticBody3D = StaticBody3D.new()
+	solid.set_meta("placed_structure", true)
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var hull: ConvexPolygonShape3D = ConvexPolygonShape3D.new()
+	var points: PackedVector3Array = low.duplicate()
+	points.append_array(top)
+	hull.points = points
+	shape.shape = hull
+	solid.add_child(shape)
+	root.add_child(solid)
 	return root
 
 
@@ -6317,6 +6405,32 @@ static func _leaf_fortified(leaf: Node3D, d: Dictionary) -> void:
 
 	_handle(leaf, d, fz + 0.06, 1.0, iron)
 	_handle(leaf, d, -fz - 0.06, -1.0, iron)
+
+
+# The Rustic - Barn doors (Dave 20 Dec 2026: "like our double doors only larger"): the Rustic double door's two leaves scaled to fill the barn doorway
+# (BARN_GAP_W x BARN_GAP_H), shut or `open`. The leaves stay the root's plain children with the origin on the hinge (ModelFiles dresses each with the door
+# file, scaled with it); the solids are made unscaled: across the gap when shut, along each swung leaf when open.
+static func barn_door_look(open: bool = false) -> Node3D:
+	var root: Node3D = door_look("rustic", "double", open)
+	var sx: float = BARN_GAP_W / _gap_of("double")
+	var sy: float = BARN_GAP_H / 2.0
+
+	for body in root.find_children("*", "StaticBody3D", true, false):
+		body.get_parent().remove_child(body)
+		body.free()
+
+	for child in root.get_children():
+		var leaf: Node3D = child as Node3D
+		leaf.position.x *= sx
+		leaf.scale = Vector3(sx, sy, 1.0)
+
+		if open:
+			_solid(root, Vector3(0.1, BARN_GAP_H, BARN_GAP_W * 0.5), Vector3(leaf.position.x, BARN_GAP_H * 0.5, BARN_GAP_W * 0.25))
+
+	if not open:
+		_solid(root, Vector3(BARN_GAP_W, BARN_GAP_H, 0.1), Vector3(0.0, BARN_GAP_H * 0.5, 0.0))
+
+	return root
 
 
 # A door of `tier` for an opening (single, double, single_arched, double_arched), shut or `open`. See the notes above.
