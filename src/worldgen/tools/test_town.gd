@@ -136,6 +136,28 @@ class FakeItems:
 	func town_item_value(_number: int) -> int:
 		return 4
 
+	var wagon_pos: Vector3 = Vector3.INF   # the town wagon (world id 777 once built)
+	var horse_calls: int = 0
+	var follows: int = 0
+
+	func crew_item_pos(id: int) -> Vector3:
+		return wagon_pos if id == 777 else Vector3.INF
+
+	func crew_item_kg(item: String) -> float:
+		return 2.0 if item == "stone" else 10.0
+
+	func crew_recipe(item: String) -> Dictionary:
+		return {"wooden_cart_wheel": {"needs": [["lumber", 2], ["wooden_pin", 8], ["iron_band", 1]], "gives": 1}, "wooden_pin": {"needs": [["lumber", 1]], "gives": 20},
+			"iron_band": {"needs": [["iron_ingot", 1]], "gives": 2}}.get(item, {})
+
+	func crew_horse(_aid: int, _sp: String, _wagon: int, _town: String) -> int:
+		horse_calls += 1
+		return 55
+
+	func crew_wagon_follow(_wagon: int, _lead: Vector3, _horse: int, _step_m: float = 3.0) -> bool:
+		follows += 1
+		return true
+
 
 # A trader who buys everything at half value.
 class FakeTrade:
@@ -602,6 +624,13 @@ func _init() -> void:
 
 	# Hauling (plan stage 7): one haul order per logging piece, after its logging and the yard. The workers make a log sleigh from 4 town logs;
 	# one worker a sleigh loads 7 logs off the piece's roadside piles and lays them on the yard's log piles.
+	var fresh: Dictionary = st.duplicate(true)   # the hiring tick plans the hauling itself (Lane A #2718: a misplaced block left new towns without it)
+
+	fresh["jobs"] = (fresh["jobs"] as Array).filter(func(j): return str(j["id"]) != "%s_yard1" % fresh["id"])
+	fresh["jobs"].append({"id": "%s_yard1" % fresh["id"], "kind": "yard", "state": "done", "workers": [], "after": []})   # the yard is ready (this test town has no yard order)
+
+	scan_town._hire_next(fresh, clock)
+	check(fresh.has("carting") and (fresh["jobs"] as Array).any(func(j): return str(j.get("kind", "")) == "cart"), "a town with its yard done and logging orders gets its haul orders from the hiring tick")
 	scan_town.plan_carting(st)
 	var cart_jobs: Array = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) == "cart")
 	check(cart_jobs.size() == mountain_pieces and str(cart_jobs[1]["src"]) == str(lj2["id"]) and (cart_jobs[1]["after"] as Array).has(lj2["id"]), "one haul order per logging piece, after its logging (%d of %d)" % [cart_jobs.size(), mountain_pieces])
@@ -680,6 +709,77 @@ func _init() -> void:
 	scan_town._saw_step(st, {})
 	check(int(st.get("lumber_sawn", 0)) == 6 and (st["yard"]["goods"] as Array).has("27") and int(wet.piles[int(st["yard"]["piles"]["7"])]) == 2, "the sawyer saws a yard log into 6 lumber on the yard's goods piles")
 	check(TownScript._job_role("saw") == "sawyer" and TownScript._job_role("mine") == "miner" and TownScript._job_role("build") == "worker", "the sawyer saws, the workers build")
+
+	# The wagon hauler (Dave 20 Dec 2026): Pax lays the Small wagon in the yard; the workers make its parts from town stock (Tom buys the iron);
+	# Tom buys a horse from the beast master and hires the carter; the miners pile at the dig; the carter drives out, loads a mix, unloads at the yard.
+	wet.site_tries = 0
+	wet.site_takes_at = 1
+	st["wagon"] = {"state": "site"}
+	scan_town._place_wagon(st)
+	var wjobs: Array = (st["jobs"] as Array).filter(func(j): return str(j.get("works", "")) == "wagon")
+	check(str(st["wagon"]["state"]) == "build" and int(st["wagon"]["id"]) == 777 and wjobs.size() == 1, "Pax lays the wagon site in the yard; one build order (%s)" % str(st["wagon"]))
+	var wj: Dictionary = wjobs[0] if not wjobs.is_empty() else {}
+	wet.site_need = {"wooden_cart_wheel": 1, "wooden_pin": 16}
+	mill_trade.item_offers = {"iron_ingot": [["durgrim", "iron_ingot", 12, 1]]}
+	st["funds_copper"] = 100
+	scan_town._buy_for_builds(st, 0)
+	check(int(st["funds_copper"]) == 88 and int(wj["stock"].get("iron_ingot", 0)) == 1, "nobody sells a wheel: Tom buys its iron, one ingot for two bands (funds %d)" % int(st["funds_copper"]))
+	var lumber_pile: int = int(st["yard"]["piles"]["27"])
+	wj["state"] = "working"
+	var wsteps: int = 0
+
+	while not scan_town._step_job(st, wj) and wsteps < 10:
+		wsteps += 1
+
+	check(wsteps == 2 and (st["works"] as Array).has("wagon") and str(st["wagon"]["state"]) == "built" and int(wet.piles[lumber_pile]) == 2, "the workers make a wheel and pins from 4 yard lumber and the iron; the wagon stands (%d steps, %d lumber left)" % [wsteps, int(wet.piles[lumber_pile])])
+	mill_trade.item_offers = {"beast_horse": [["wren", "beast_horse", 700, 1]]}
+	scan_town._buy_horse(st, 0)
+	check(int(st.get("horses", 0)) == 0, "no money for the horse: none bought")
+	st["funds_copper"] = 1000
+	scan_town._buy_horse(st, 0)
+	scan_town._buy_horse(st, 0)
+	check(int(st["horses"]) == 1 and int(st["funds_copper"]) == 300, "Tom buys one horse from the beast master (funds %d)" % int(st["funds_copper"]))
+	var dig_job: Dictionary = mine_jobs[1]
+	dig_job["pack"] = {"3": 20}
+	scan_town._pack_off(st, dig_job)
+	check(bool(dig_job.get("deliver", false)) and not dig_job.has("dig"), "no carter yet: the miners still carry the pack to the yard")
+	dig_job["deliver"] = false
+	scan_town._start_carter(st)
+	var wagon_job: Dictionary = (st["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "wagon")[0]
+	var carter: Dictionary = {}
+
+	for id in st["staff"]:
+		if str(scan_town.staff[str(id)]["role"]) == "carter":
+			carter = scan_town.staff[str(id)]
+
+	check(scan_town._wagon_runs(st) and scan_town.take_order(carter) == wagon_job and str(scan_town.take_order({"id": "w9", "town": st["id"], "role": "worker"}).get("kind", "")) != "wagon", "the carter takes the wagon, no worker does")
+	dig_job["pack"] = {"3": 40, "40": 20}
+	scan_town._pack_off(st, dig_job)
+	var dig_at: Vector2 = Vector2(float(dig_job["dig_at"][0]), float(dig_job["dig_at"][1]))
+	var piece_start: Vector2 = Vector2(float(dig_job["a"][0]), float(dig_job["a"][1]))
+	check(not bool(dig_job.get("deliver", false)) and int(dig_job["dig"]["3"]) == 40 and int(wet.piles[int(dig_job["dig_piles"]["3"])]) == 40 and dig_at.distance_to(piece_start) < 6.0, "the miners pile the pack at the dig by the road (%s)" % str(dig_job["dig"]))
+	dig_job["pack"] = {"3": 20}
+	scan_town._pack_off(st, dig_job)
+	var yard_stone: int = int(wet.piles[int(st["yard"]["piles"]["3"])])
+	wet.wagon_pos = scan_town._v3(Vector2(float(st["wagon"]["home"][0]), float(st["wagon"]["home"][1])))
+	var cnpc: Dictionary = {"id": carter["id"], "pos": scan_town._v3(Vector2(float(st["x"]), float(st["z"])))}
+	var trip: Array = []
+
+	for _n in 7:
+		var p: Dictionary = scan_town._drive(st, cnpc, wagon_job)
+
+		if p.has("goal"):
+			trip.append("goal")
+			cnpc["pos"] = p["goal"]
+			wet.wagon_pos = p["goal"]   # the wagon came along behind him
+		else:
+			trip.append("work" if bool(p.get("work", false)) else "wait")
+
+		if trip.size() == 3:
+			check(int(wagon_job["cargo"].get("3", 0)) == 50 and int(wagon_job["cargo"].get("40", 0)) == 20 and int(dig_job["dig"]["3"]) == 10, "the carter loads a mix up to 300 kg: all 20 of one kind, 50 stones (%s)" % str(wagon_job["cargo"]))
+
+	check(trip == ["goal", "goal", "work", "goal", "work", "goal", "wait"] and int(st.get("wagon_loads", 0)) == 1 and (wagon_job["cargo"] as Dictionary).is_empty() and int(wet.piles[int(st["yard"]["piles"]["3"])]) == yard_stone + 50, "to the wagon, out to the dig, load, back to the yard, unload, home: 20 kg left is too little for a trip (%s)" % str(trip))
+	check(wet.horse_calls > 0 and int(st["wagon"]["horse"]) == 55 and wet.follows > 0, "the town's horse stands at the wagon and the wagon follows the carter")
 	st.erase("works")
 
 	wet.ground_material = func(_x, z): return "sand" if z < 4900.0 else "loam"

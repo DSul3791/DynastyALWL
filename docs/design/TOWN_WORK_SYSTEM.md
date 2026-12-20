@@ -329,6 +329,15 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 - Durgrim sells nails and iron ingots, Ithren the water wheel, Hob clay (#2715).
 - Not yet: the smithy. The warehouse.
 
+**Built (stage 8 part 2, the wagon hauler, not yet played; Dave 20 Dec 2026: "one worker who can drive a horse and waggon out to the dig site and then he can fill his waggon with a mix of resources to haul back to town"; horse: his card pick "Tom buys one"):**
+- When the sawmill stands and the miners work, Pax lays the Small wagon blueprint in the middle of the yard. The workers build it as the sawmill.
+- No trader sells wheels, axles, pins or iron bands. The workers make them at the site from town stock by their recipes. Tom buys the iron ingots for the bands.
+- When the wagon stands, Tom buys one horse from a trader who has one (the beast master, Wren), above the reserve. It stands hitched in front of the wagon. It is made again after a restart, as a pen animal.
+- Then Tom hires a carter (wage 30). From then the miners pile each full pack at their dig, 4 m off the road, one pile a kind.
+- The carter walks to the wagon and leads it to the dig with the most goods (at least 100 kg). He loads a mix, a few of each kind in turn, up to 300 kg, and lays it on the yard's goods piles.
+- Players cannot take the town wagon's handle.
+- Thread picks, open to Dave: parts made by hand without a workbench or forge; the carter's wage; the load rides with the order, not in the wagon's own store; the horse does not walk over from the beast master; it needs no food yet.
+
 ## Questions for Dave
 
 1. Town piles: can a player take logs from a roadside pile free, or does the player pay the town?

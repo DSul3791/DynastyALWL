@@ -7823,6 +7823,101 @@ func crew_site_add(id: int, item_id: String, count: int) -> int:
 	_finish_site(CREW_PEER, id)
 	return put
 
+# --- The town's wagon (server_town.gd wagon hauler; Dave 20 Dec 2026: "one worker who can drive a horse and waggon out to the dig site and
+# then he can fill his waggon with a mix of resources to haul back to town") ---
+
+# Where world item `id` stands, Vector3.INF when it is gone.
+func crew_item_pos(id: int) -> Vector3:
+	return _items[id]["pos"] if _items.has(id) else Vector3.INF
+
+
+# Kilograms of one `item_id` (weights.json, as a pack counts it).
+func crew_item_kg(item_id: String) -> float:
+	return CarryRules.weight_of(item_id, _carry_cfg)
+
+
+# How a town crew makes `item_id`: {"needs": [[item id, count], ...], "gives": count} from its first recipe, {} when nothing makes it.
+func crew_recipe(item_id: String) -> Dictionary:
+	var makers: Array = recipes.makers_of(table.number_of(item_id)) if recipes != null else []
+
+	if makers.is_empty():
+		return {}
+
+	var r: Dictionary = recipes.recipe(int(makers[0]))
+	var needs: Array = []
+
+	for need in r.get("needs", []):
+		needs.append([table.id_of(int(need[0])), int(need[1])])
+
+	return {"needs": needs, "gives": int(r["gives"][1])}
+
+
+# The town's draught horse: `aid` while it lives (and is this town's), else a new grown `sp` by wagon `wagon_id`, tame-tempered and hitched to it
+# (server_animals _hitched_step: it stands and walks in front of the wagon, never despawns). Not saved: the town keeps the count, as a beast
+# master's pen. 0 when it cannot be made now (no animals, its ground not ready).
+func crew_horse(aid: int, sp: String, wagon_id: int, town_id: String) -> int:
+	if taming == null or taming.animals == null or not _items.has(wagon_id):
+		return 0
+
+	var herd: Dictionary = taming.animals.animals
+
+	if herd.has(aid) and str(herd[aid].get("town_horse", "")) == town_id:
+		return aid
+
+	var at: Vector3 = _items[wagon_id]["pos"]
+	taming.animals._spawning_young = true   # one grown animal, no young along
+	var id: int = int(taming.animals.spawn(sp, at.x + 3.0, at.z, true))
+	taming.animals._spawning_young = false
+
+	if id == 0 or not herd.has(id):
+		return 0
+
+	var a: Dictionary = herd[id]
+	a["tame"] = 1.0
+	a["temper"] = "friendly"
+	a["protective"] = false
+	a["town_horse"] = town_id
+	a["hitched"] = wagon_id
+	crew_wagon_follow(wagon_id, Vector3.INF, id)
+	return id
+
+
+# The town's driver leads wagon `wagon_id` from `lead` (his feet; Vector3.INF: the wagon stays): the wagon comes up to animal_hitch_m behind
+# him, as a player leads a hitched wagon (server_carts _follow), at most step_m a call, and the horse stands animal_ahead_m in front of it.
+# No pace or block rules: the driver walks the town's roads. False when the wagon is gone.
+func crew_wagon_follow(wagon_id: int, lead: Vector3, horse: int, step_m: float = 3.0) -> bool:
+	var cart: Dictionary = _items.get(wagon_id, {})
+	var v: Dictionary = _carts.vehicle_of(cart) if not cart.is_empty() else {}
+
+	if v.is_empty():
+		return false
+
+	var from: Vector3 = cart["pos"]
+	var hitch: float = float(v.get("animal_hitch_m", 4.8))
+	var away: Vector2 = Vector2(from.x - lead.x, from.z - lead.z) if lead != Vector3.INF else Vector2.ZERO
+
+	if away.length() > hitch + 0.05:
+		var goal: Vector2 = Vector2(lead.x, lead.z) + away.normalized() * hitch
+		var step: Vector2 = goal - Vector2(from.x, from.z)
+
+		if step.length() > step_m:
+			step = step.normalized() * step_m
+
+		var to: Vector3 = Vector3(from.x + step.x, from.y, from.z + step.y)
+
+		if not is_nan(_ground_top(to.x, to.z)):
+			to.y = _carts._rest_y(to, from.y)
+			var heading: Vector2 = Vector2(lead.x - to.x, lead.z - to.z).normalized()
+			_carts._move(wagon_id, cart, to, rad_to_deg(atan2(heading.x, heading.y)), [])
+
+	if taming != null and taming.animals != null and taming.animals.animals.has(horse):
+		var yaw: float = deg_to_rad(float(cart["struct"].get("yaw", 0.0)))
+		var at: Vector3 = cart["pos"] + Vector3(sin(yaw), 0.0, cos(yaw)) * float(v.get("animal_ahead_m", 2.6))
+		taming.animals.animals[horse]["hitch_at"] = Vector3(at.x, cart["pos"].y, at.z)
+
+	return true
+
+
 func town_item_value(number: int) -> int:
 	return table.value_of(number)
 

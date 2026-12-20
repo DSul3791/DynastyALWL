@@ -177,6 +177,10 @@ func _grab(peer: int, id: int) -> void:
 		host._say(peer, "Someone else has the handle." if int(pulls[id]["peer"]) != peer else "You already have the handle.")
 		return
 
+	if cart["struct"].has("town"):
+		host._say(peer, "It is the town's wagon: its driver takes it out.")   # server_town.gd wagon hauler (the town's horse is hitched to it)
+		return
+
 	if host.shoulder_of(peer) != "":
 		host._say(peer, "Put your log down first (Q).")
 		return
