@@ -624,6 +624,14 @@ func _init() -> void:
 
 	# Hauling (plan stage 7): one haul order per logging piece, after its logging and the yard. The workers make a log sleigh from 4 town logs;
 	# one worker a sleigh loads 7 logs off the piece's roadside piles and lays them on the yard's log piles.
+	var fresh: Dictionary = st.duplicate(true)   # the hiring tick plans the hauling itself (Lane A #2718: a misplaced block left new towns without it)
+
+	for j in fresh["jobs"]:
+		if str(j["id"]) == "%s_yard1" % fresh["id"]:
+			j["state"] = "done"
+
+	scan_town._hire_next(fresh, clock)
+	check(fresh.has("carting") and (fresh["jobs"] as Array).any(func(j): return str(j.get("kind", "")) == "cart"), "a town with its yard done and logging orders gets its haul orders from the hiring tick")
 	scan_town.plan_carting(st)
 	var cart_jobs: Array = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) == "cart")
 	check(cart_jobs.size() == mountain_pieces and str(cart_jobs[1]["src"]) == str(lj2["id"]) and (cart_jobs[1]["after"] as Array).has(lj2["id"]), "one haul order per logging piece, after its logging (%d of %d)" % [cart_jobs.size(), mountain_pieces])

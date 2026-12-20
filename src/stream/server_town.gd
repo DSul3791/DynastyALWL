@@ -243,6 +243,10 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	if (t.get("works", []) as Array).has("wagon") and int(t.get("horses", 0)) > 0 and not _has_role(t, "carter") and not _rows_of("carter").is_empty():
 		_start_carter(t)
 
+	if not t.has("carting") and _yard_done(t) and t.get("jobs", []).any(func(j): return str(j.get("kind", "")) == "log"):
+		plan_carting(t)
+		_dirty = true
+
 
 # The town's driver, once it has the wagon and the horse, and his one order.
 func _start_carter(t: Dictionary) -> void:
@@ -254,10 +258,6 @@ func _start_carter(t: Dictionary) -> void:
 	t["jobs"].append({"id": "%s_wagon" % t["id"], "kind": "wagon", "name": "the wagon", "prio": 0, "after": [], "cargo": {}})
 	_order_ready(t["jobs"].back())
 	_dirty = true
-
-	if not t.has("carting") and _yard_done(t) and t.get("jobs", []).any(func(j): return str(j.get("kind", "")) == "log"):
-		plan_carting(t)
-		_dirty = true
 
 
 func _yard_done(t: Dictionary) -> bool:
