@@ -2609,7 +2609,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			_metal(parts, 0.7, 0.6 if bits.has("metal") else 0.25)   # iron dark and metallic; tin pale and duller, so the two differ at night (Lane A on #2727)
 			var hole: Color = Color(0.05, 0.04, 0.035) if unlit else Color(1.0, 0.55, 0.1)   # lit: deep orange, so it shows on pale tin too
 
-			for spot in lantern_holes():
+			for spot in (lantern_holes() if unlit else []):   # lit, held_item.gd draws the glowing holes; a look hole under them won over the glow (Lane A on #2727)
 				var punched: BoxMesh = BoxMesh.new()
 				punched.size = LANTERN_HOLE
 				parts.append([punched, spot, hole])
