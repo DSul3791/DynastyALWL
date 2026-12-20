@@ -1054,11 +1054,11 @@ func _make_sleigh(t: Dictionary) -> void:
 	_log(t, "the workers made a %s from %d town logs" % [str(hc.get("sleigh", "log_sleigh")), need])
 
 
-static func _load_size(load: Dictionary) -> int:
+static func _load_size(cargo: Dictionary) -> int:
 	var n: int = 0
 
-	for kind in load:
-		n += int(load[kind])
+	for kind in cargo:
+		n += int(cargo[kind])
 
 	return n
 
@@ -1070,7 +1070,7 @@ func _cart_step(t: Dictionary, job: Dictionary) -> bool:
 		return false
 
 	var cap: int = int(cfg.get("hauling", {}).get("load", 7))
-	var load: Dictionary = job.get("load", {})
+	var cargo: Dictionary = job.get("load", {})
 	var src: Dictionary = {}
 
 	for j in t.get("jobs", []):
@@ -1092,21 +1092,21 @@ func _cart_step(t: Dictionary, job: Dictionary) -> bool:
 			continue
 
 		piles[key] = id
-		var got: Array = items.crew_pile_take(id, str(t["id"]), cap - _load_size(load))
+		var got: Array = items.crew_pile_take(id, str(t["id"]), cap - _load_size(cargo))
 
 		if int(got[1]) <= 0:
 			continue
 
-		load[str(int(got[0]))] = int(load.get(str(int(got[0])), 0)) + int(got[1])
-		job["load"] = load
+		cargo[str(int(got[0]))] = int(cargo.get(str(int(got[0])), 0)) + int(got[1])
+		job["load"] = cargo
 		job["at"] = spot
 
-		if _load_size(load) >= cap:
+		if _load_size(cargo) >= cap:
 			_to_yard(job)
 
 		return false
 
-	if not load.is_empty():
+	if not cargo.is_empty():
 		_to_yard(job)
 		return false
 
