@@ -377,7 +377,7 @@ func _price_to_get(slot: int) -> Array:
 	var terms: Array = TradePrices.sell_terms(entry, _shop_rules.get(items.table.id_of(number), {}), SmithingRules.value_mult(items.inventory.inst_of(slot)) * _season_mult(entry))   # craftsmanship raises it, as on the server
 	var value: int = int(terms[1])
 
-	if value <= 0 or not (_shop_buys.has("all") or _shop_buys.has(str(entry.get("kind", "")))):
+	if value <= 0 or not (_shop_buys.has("all") or _shop_buys.has(str(entry.get("kind", ""))) or _shop_buys.has(items.table.id_of(number))):   # a kind, or one item id
 		return [1, 0]
 
 	var life: float = 1.0

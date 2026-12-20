@@ -70,6 +70,7 @@ const RangesScript := preload("res://src/stream/server_ranges.gd")
 const BanditsScript := preload("res://src/stream/server_bandits.gd")
 const ClansScript := preload("res://src/stream/server_clans.gd")   # clans and chat (Dave 2 Dec 2026, protocol 172)
 const HobHorsesScript := preload("res://src/stream/server_hob_horses.gd")   # Hob's two horses by the camp (Dave 1 Dec 2026)
+const BeastsScript := preload("res://src/stream/server_beasts.gd")   # the beast master's pen animals for sale (Dave 20 Dec 2026)
 const MapScript := preload("res://src/stream/server_map.gd")
 const MapCodec := preload("res://src/shared/map_codec.gd")
 const IdentityScript := preload("res://src/stream/identity_provider.gd")
@@ -141,6 +142,7 @@ var ranges                             # ServerRanges: animal places and the tra
 var bandits                            # ServerBandits: bandit camp sites woken by road traffic (docs/design/BANDIT_CAMPS.md)
 var clans                              # ServerClans: clans and the Public, Clan and Near chat (protocol 172), clans.json
 var hob_horses                         # ServerHobHorses: Hob's two horses, made while a player is near the camp
+var beasts                             # ServerBeasts: the beast master's animals for sale, made while a player is near her pen
 var map_knowledge                      # ServerMap: what each character has surveyed for its charcoal Map (protocol 120)
 var animals                            # ServerAnimals: wildlife around the players (rabbits)
 var edited_ground                      # EditedGround: the ground with its digs and fills, for the animals
@@ -1234,6 +1236,12 @@ func _ready() -> void:
 	hob_horses = HobHorsesScript.new()
 	hob_horses.animals = animals
 	hob_horses.ground_ready = func(x, z): return generator.tile_cached(x, z)   # never read a tile on the main thread for them
+	beasts = BeastsScript.new()
+	beasts.animals = animals
+	beasts.items = items
+	beasts.trade = trade
+	beasts.ground_ready = hob_horses.ground_ready
+	trade.beasts = beasts
 	items.coops.animals = animals   # chicken coops (Dave 2 Dec 2026): their hens walk about them as chickens
 	items.coops.ground_ready = func(x, z): return generator.tile_cached(x, z)
 	items.taming.animals = animals   # Food bowls (Dave 2 Dec 2026): taming by feeding
@@ -4148,6 +4156,7 @@ func _process(delta: float) -> void:
 	bandits.tick()
 	bandits.camp_tick(delta, items.peer_positions())
 	hob_horses.tick(delta, items.peer_positions())
+	beasts.tick(delta, items.peer_positions())
 	items.coops.tick(delta, items.peer_positions())
 	items.taming.tick(delta, items.peer_positions())
 	_events.mark("ruins")

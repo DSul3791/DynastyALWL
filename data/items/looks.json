@@ -5732,6 +5732,31 @@
    "color": "#c9a06a",
    "size": 0.75
   },
+  "beast_horse": {
+   "shape": "hide",
+   "color": "#5c3319",
+   "size": 1.2
+  },
+  "beast_donkey": {
+   "shape": "hide",
+   "color": "#7d7468",
+   "size": 1.2
+  },
+  "beast_cow": {
+   "shape": "hide",
+   "color": "#6b4a33",
+   "size": 1.2
+  },
+  "beast_sheep": {
+   "shape": "hide",
+   "color": "#d8d2c4",
+   "size": 1.2
+  },
+  "beast_goat": {
+   "shape": "hide",
+   "color": "#8f7a5e",
+   "size": 1.2
+  },
   "live_rooster": {
    "shape": "hide",
    "color": "#a8461c",

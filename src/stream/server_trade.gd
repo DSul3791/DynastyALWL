@@ -14,6 +14,7 @@ const PURSE_EMPTY_SAY := "I've bought all I can for now. Come back in a little w
 
 var items                       # ServerItems
 var npcs                        # ServerNpcs
+var beasts                      # ServerBeasts: a beast master's pen animals (stock items with beast_of), handed over on a buy
 var send_shop: Callable         # (peer, npc id, title, stock ids, buy_milli, sell_milli, buys kinds, demand ids, demand_milli, stock counts, supply_milli, trader purse)
 var game_seconds: Callable      # () -> game clock seconds (restocking runs on game days); unset: the real clock x 24
 var now: Callable               # () -> seconds; tests set it
@@ -88,6 +89,9 @@ func _rule(npc_id: String, item_id: String) -> Array:
 	var rule: Array = rules.get(item_id, [])
 	var c: Dictionary = _stock_cfg()
 	var r: Array = [float(rule[0]), float(rule[1])] if rule.size() == 2 else [float(c.get("default_max", 8)), float(c.get("default_per_day", 3))]
+
+	if items != null and items.table.entry(item_id).has("beast_of"):
+		return r   # live animals in a pen: her own 2 or 3 (Dave 20 Dec 2026), no shelf_min floor
 	# Dave 5 Dec 2026 (R-TRADE-SHELF-MIN): "just give him like 4 of each item for now and he can replenish as he needs".
 	return [maxf(r[0], float(c.get("shelf_min", 0))), maxf(r[1], float(c.get("shelf_min_per_day", 0)))]
 
@@ -104,7 +108,7 @@ func _refresh(npc_id: String) -> Dictionary:
 		var stock: Dictionary = {}
 
 		for id in _shops[npc_id].get("stock", []):
-			stock[str(id)] = _rule(npc_id, str(id))[0]
+			stock[str(id)] = float(_shops[npc_id].get("start", {}).get(str(id), _rule(npc_id, str(id))[0]))   # start: a shelf not full at first sight
 
 		_state[npc_id] = {"stock": stock, "purse": _purse_cap(npc_id), "t": now_s}
 
@@ -448,7 +452,7 @@ func town_budget(npc_id: String) -> int:
 func town_buys(npc_id: String, item_id: String) -> bool:
 	var kinds: Array = _shops.get(npc_id, {}).get("buys", [])
 	var entry: Dictionary = items.table.entry(item_id) if items != null and items.table != null else {}
-	return kinds.is_empty() or kinds.has("all") or entry.is_empty() or kinds.has(String(entry.get("kind", "")))
+	return kinds.is_empty() or kinds.has("all") or entry.is_empty() or kinds.has(String(entry.get("kind", ""))) or kinds.has(item_id)
 
 
 # Books `paid` copper of town goods against the trader's town budget: coin above his floor goes first, then the floor share.
@@ -720,8 +724,17 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 		if shelf <= 0:
 			return "He has none left."
 
+		var beast: bool = row.has("beast_of") and beasts != null   # a live animal from the pen: one at a time, never into the pack
 		count = mini(count, shelf)
-		count = mini(count, items._fit(peer, inv, number, count))
+
+		if beast:
+			count = 1
+			var why: String = beasts.check_buy(peer, npc_id, str(ids[a]))
+
+			if why != "":
+				return why
+		else:
+			count = mini(count, items._fit(peer, inv, number, count))
 
 		if count <= 0:
 			return "You cannot carry any more."
@@ -736,13 +749,19 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 		st["stock"][str(ids[a])] = float(st["stock"][str(ids[a])]) - float(count)
 		st["purse"] = float(st["purse"]) + float(cost)   # the coin goes into his till (no upper limit: the coin floor)
 		save()
-		items._gain_source = "trade"
-		items.give(peer, number, count)
-		items._gain_source = items.SRC_PICKUP
+		if beast:
+			beasts.give(peer, npc_id, str(ids[a]))
+		else:
+			items._gain_source = "trade"
+			items.give(peer, number, count)
+			items._gain_source = items.SRC_PICKUP
 		items._goal_event(peer, "bought")   # ADD-19: a purchase from a trader's shelf
 
 		if dealt.is_valid():
 			dealt.call(peer, npc_id)
+		if beast:
+			return "Bought the %s for %s. It follows you to your Food bowl." % [items.table.sentence_name(number), items._coin_words(cost)]
+
 		return "Bought %d %s for %s." % [count, items.table.sentence_name(number), items._coin_words(cost)]
 
 	if a < 0 or a >= inv.slot_count or inv.numbers[a] == 0:
@@ -755,7 +774,7 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 	var entry: Dictionary = items.table.entry(items.table.id_of(number2))
 	var kinds: Array = shop.get("buys", [])
 
-	if not kinds.has("all") and not kinds.has(str(entry.get("kind", ""))):
+	if not kinds.has("all") and not kinds.has(str(entry.get("kind", ""))) and not kinds.has(items.table.id_of(number2)):   # a kind, or one item id
 		return "The trader does not buy that."
 
 	if inv.inst_of(a).has("bag"):   # a sale ends the item, so a bag that holds anything is refused, never sold with its contents (master s3.9 rule 3)
