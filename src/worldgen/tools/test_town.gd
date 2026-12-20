@@ -569,11 +569,12 @@ func _init() -> void:
 	var m0: Vector2 = Vector2(float(mpts[0][0]), float(mpts[0][1]))
 	var m1: Vector2 = Vector2(float(mpts[1][0]), float(mpts[1][1]))
 	var mend: Vector2 = Vector2(float(mpts.back()[0]), float(mpts.back()[1]))
-	var way: Array = scan_town._road_way(rt, m0 + Vector2(0.0, 4.0), mend + Vector2(0.0, 4.0))
-	check(way.size() >= 2 and (way[0] as Vector2).distance_to(m0 + TownScript._right_of(m1 - m0)) < 0.01 and (way.back() as Vector2).distance_to(mend) < 1.1, "the walker goes along Mountain Rd, 1 m right of its centre line (%d points)" % way.size())
+	var mpre: Vector2 = Vector2(float(mpts[mpts.size() - 2][0]), float(mpts[mpts.size() - 2][1]))
+	var near_end: Vector2 = mpre.lerp(mend, 0.7)
+	var way: Array = scan_town._road_way(rt, m0 - (m1 - m0).normalized() * 3.0, near_end + TownScript._right_of(mend - mpre) * 5.0)
+	check(way.size() >= 2 and (way[0] as Vector2).distance_to(m0 + TownScript._right_of(m1 - m0)) < 0.01 and (way.back() as Vector2).distance_to(near_end + TownScript._right_of(mend - mpre)) < 0.05, "the walker goes along Mountain Rd, 1 m right of its centre line, and leaves it beside his goal, not at the road's end (%d points)" % way.size())
 	var back: Array = scan_town._road_way(rt, mend, m0)
-	var mlast: Vector2 = Vector2(float(mpts[mpts.size() - 2][0]), float(mpts[mpts.size() - 2][1]))
-	check(back.size() >= 2 and (back[0] as Vector2).distance_to(mend + TownScript._right_of(mlast - mend)) < 0.01, "coming back he keeps to his own right: the other side of the centre line")
+	check(back.size() >= 2 and (back[0] as Vector2).distance_to(mend + TownScript._right_of(mpre - mend)) < 0.01, "coming back he keeps to his own right: the other side of the centre line")
 	check(scan_town._road_way(rt, m0, m0 + Vector2(10.0, 0.0)).is_empty(), "a short way: straight there")
 
 	# Long roadside piles (Lane A 19 Dec 2026: a pile grew across the road): a 200-log pile on each side lies wholly off the road, along it.

@@ -2664,7 +2664,27 @@ func _road_way(t: Dictionary, from: Vector2, to: Vector2) -> Array:
 		pts.append(u2 + side)
 		pts.append(v2 + side)
 
+	# On and off where the way passes nearest (Lane A #2721: the loaded carter went on to the road's end past the yard, then back): the first
+	# piece is joined at the point nearest `from`, the last left at the point nearest `to`, when that point lies inside the piece.
+	var cut_a: float = _along(nodes[int(path[0])], nodes[int(path[1])], from)
+	var cut_b: float = _along(nodes[int(path[path.size() - 2])], nodes[int(path[path.size() - 1])], to)
+
+	if path.size() == 2 and cut_a >= cut_b:
+		return pts
+
+	if cut_a > 0.0 and cut_a < 1.0:
+		pts[0] = (pts[0] as Vector2).lerp(pts[1], cut_a)
+
+	if cut_b > 0.0 and cut_b < 1.0:
+		pts[pts.size() - 1] = (pts[pts.size() - 2] as Vector2).lerp(pts[pts.size() - 1], cut_b)
+
 	return pts
+
+
+# How far along a to b (0 at a, 1 at b) the point nearest p lies.
+static func _along(a: Vector2, b: Vector2, p: Vector2) -> float:
+	var ab: Vector2 = b - a
+	return (p - a).dot(ab) / maxf(ab.length_squared(), 0.0001)
 
 
 static func _nearest_node(nodes: Array, p: Vector2) -> int:

@@ -84,7 +84,7 @@ The town has two or three main roads. Each road goes from a town centre exit to 
 ### Walking on the roads (Dave 20 Dec 2026)
 
 - A main road has two lanes: a hoe road 1 m left and 1 m right of the centre line, so the road is 4 m wide. Old 2 m roads stay as they are.
-- A walker whose goal is more than 30 m away goes to the nearest end of a finished road or path piece, follows the pieces, and leaves at the end nearest the goal.
+- A walker whose goal is more than 30 m away goes to the nearest end of a finished road or path piece, follows the pieces, and leaves at the point nearest the goal (Lane A #2721: not the road's end).
 - The walker keeps 1 m right of the centre line. Two Small wagons (1.4 m wide) pass each other with a 0.6 m gap.
 - When the road way is more than 2 times the straight line, the walker goes straight.
 - Thread picks, open to Dave: the 30 m, the 2 times and the 12 m link between road ends (town.json roads).
