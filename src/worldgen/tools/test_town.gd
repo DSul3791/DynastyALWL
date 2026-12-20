@@ -1001,13 +1001,13 @@ func _init() -> void:
 		hall_steps += 1
 
 	check(hall_steps == 641 and (ht["works"] as Array).has("town_hall") and str(ht["town_hall"]["state"]) == "built", "site by site the town hall stands (%d steps)" % hall_steps)
-	# A site that needs a good sold out for now (copper ingots) waits; the next site goes on only if it is no higher than layer_m over it
-	# (Lane A #2724: sites sent to the back let roofs go in before the walls under them). Sticks are free.
-	mill_trade.stocked = ["copper_ingot"]
+	# A site that needs a good sold out for now (iron ingots: the smith test left copper ingots on the yard) waits; the next site goes on only if
+	# it is no higher than layer_m over it (Lane A #2724: sites sent to the back let roofs go in before the walls under them). Sticks are free.
+	mill_trade.stocked = ["iron_ingot", "copper_ingot"]
 	var stuck: Dictionary = {"id": "stuck_build", "kind": "build", "works": "inn", "name": "the inn", "state": "working", "site": 1, "y": 0.0, "sites": [[2, 0.0, 0.0, 0.0], [3, 0.0, 0.0, 5.0]], "at": [0.0, 0.0], "stock": {}, "spare": {}, "prio": 435, "after": [], "workers": []}
-	wet.site_need = {"copper_ingot": 1}
+	wet.site_need = {"iron_ingot": 1}
 	scan_town._step_job(ht, stuck)
-	check(int(stuck["site"]) == 2 and int(stuck["waiting"][0][0]) == 1 and not stuck.has("blocked_day"), "copper ingots sold out: site 1 waits, site 2 at the same height goes on")
+	check(int(stuck["site"]) == 2 and int(stuck["waiting"][0][0]) == 1 and not stuck.has("blocked_day"), "iron ingots sold out: site 1 waits, site 2 at the same height goes on")
 	scan_town._step_job(ht, stuck)
 	check(int(stuck.get("blocked_day", -1)) >= 0 and int(stuck["site"]) == 1 and int(stuck["sites"][0][0]) == 2 and int(stuck["sites"][1][0]) == 3, "site 3 is 5 m higher: it waits for those under it; the order waits for Tom's next buy, the lowest first")
 	stuck.erase("blocked_day")
@@ -1018,7 +1018,7 @@ func _init() -> void:
 	scan_town._step_job(ht, gap_job)
 	check(int(gap_job["site"]) == 2 and str(gap_job["left_out"][0][4]) == "metal_window" and not gap_job.has("blocked_day"), "no metal window anywhere: site 1 is left out and site 2 goes on")
 	check(scan_town._no_source(ht, [["bronze_ingot", 4]]) == "tin_ingot" and scan_town._no_source(ht, [["horn_pane", 1]]) == "horn_pane", "bronze ingots are made from copper and tin ingots (part_recipes): no tin on a shelf list, no bronze")
-	mill_trade.stocked = ["copper_ingot", "tin_ingot"]
+	mill_trade.stocked = ["iron_ingot", "copper_ingot", "tin_ingot"]
 	check(scan_town._no_source(ht, [["bronze_ingot", 4], ["stick", 3]]) == "", "with tin on a shelf list the bronze has a source")
 	wet.site_need = {"stick": 5}
 	scan_town._step_job(ht, stuck)
