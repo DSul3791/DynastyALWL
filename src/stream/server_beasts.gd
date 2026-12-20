@@ -18,7 +18,7 @@ var _wait: float = 0.0
 
 
 func _pen(npc_id: String) -> Dictionary:
-	return trade._shops.get(npc_id, {}).get("pen", {}) if trade != null else {}
+	return trade._shops[npc_id].get("pen", {}) if trade != null and trade.has_shop(npc_id) else {}   # shops.json also holds its "note" string
 
 
 func _beast(item_id: String) -> String:
@@ -64,7 +64,7 @@ func _in_pen(npc_id: String, item_id: String) -> Array:
 	var out: Array = []
 
 	for aid in pen_of:
-		if pen_of[aid][0] == npc_id and pen_of[aid][1] == item_id:
+		if animals.animals.has(aid) and pen_of[aid][0] == npc_id and pen_of[aid][1] == item_id:   # one gone since the last tick never counts
 			out.append(aid)
 
 	return out
@@ -173,7 +173,7 @@ func give(peer: int, npc_id: String, item_id: String) -> void:
 	var key: String = items.key_of(peer)
 	pen_of.erase(aid)
 	a.erase("beast_pen")
-	a.erase("temper")   # its own kind's temper comes back if it ever goes wild (untie)
+	a.erase("temper")   # cleared before tether stores it, so going wild (untie) gives back its kind's own temper
 	a.erase("protective")
 	var t: Dictionary = items.taming.state(bowl)
 	t["trust"][sp] = [float(items.taming.row(sp).get("days", 1)), items.taming._today()]   # full trust, fed today: it eats at the bowl from tomorrow
@@ -240,6 +240,7 @@ func sell(peer: int, npc_id: String) -> String:
 	st["stock"][item_id] = float(st["stock"].get(item_id, 0.0)) + 1.0
 	trade.save()
 	var aid2: int = int(best["id"])
+	var bridle: bool = bool(items.taming.state(int(best["tame_bowl"]))["tame"].get(str(best["sp"]), {}).get("bridle", false))   # kept with the bowl's record
 	items.taming.forget(int(best["tame_bowl"]), str(best["sp"]))   # its bowl lets it go (untied: an ordinary animal again)
 
 	if best.has("tame_bowl"):
@@ -249,4 +250,7 @@ func sell(peer: int, npc_id: String) -> String:
 		make_pen(aid2, npc_id, item_id)
 
 	items.add_coins(peer, price, "trade")
+
+	if bridle:
+		items.give(peer, items.table.number_of(str(items.taming.cfg.get("skid", {}).get("item", "logging_bridle"))), 1)   # its Logging bridle back to the seller
 	return "Sold your %s for %s." % [items.table.sentence_name(items.table.number_of(item_id)), items._coin_words(price)]
