@@ -985,7 +985,7 @@ func _smelt_step(t: Dictionary, job: Dictionary, needs: Array) -> bool:
 			var free: bool = (cfg.get("free_goods", []) as Array).has(ore)
 			var have: int = int(mc.get("smelt_a_step", 4)) if free else _yard_count(t, ore) + int(job.get("stock", {}).get(ore, 0))
 			var ore_n: int = mini(have, int(mc.get("smelt_a_step", 4)))
-			var n: int = ore_n / per
+			var n: int = floori(float(ore_n) / float(per))
 
 			if n <= 0 or _yard_count(t, out) >= int(mc.get("keep_ingots", 20)):
 				continue
