@@ -367,6 +367,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 - When the yard is ready, Pax lays out the town hall at the hall site, its front toward the founding stone. Then the inn beside the centre, off the square and away from the roads. Then the pavilion, its middle on the founding stone.
 - Pax puts the first piece on the ground. The other pieces follow at its height, as a player's plan places them, a few milliseconds of pieces a tick. A refused piece is logged and left out.
 - One build order fills the sites from the ground up, the lowest first, each as the sawmill's site. Tom buys for the next 20 sites at once.
+- The smithy is now the Blacksmith shop plan (sales porch, forge shed with the Primitive smithy, house for two, yard), placed round the centre as the inn. The smith works at the forge.
 - Thread picks, open to Dave: the order hall, inn, pavilion; the inn spot (beside the centre, 16 m past its edge); a refused piece is not tried again.
 
 **Rule (the warehouse site, Dave 20 Dec 2026: "survey the area and determine the best place for the warehouse. Knowing we are going to expand the town to a city over time. And it needs to be close enough to have guards patrol the area occasionally"):**

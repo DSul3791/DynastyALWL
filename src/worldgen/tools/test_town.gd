@@ -954,6 +954,7 @@ func _init() -> void:
 	var pav: Dictionary = scan_town._plan_spot(ht, "pavilion", 0)
 	var stone_at: Vector2 = Vector2(float(ht["centre"]["stone"][0]), float(ht["centre"]["stone"][1]))
 	check(not pav.is_empty() and absf((pav["anchor"] as Vector2).distance_to(stone_at) - 2.309) < 0.01, "the pavilion's hexagon middle stands on the founding stone")
+	check(scan_town._plan_pieces(str(scan_town.cfg["works"]["blacksmith"]["plan"])).size() == 216 and scan_town._plan_pieces(str(scan_town.cfg["works"]["inn"]["plan"])).size() == 661, "the smithy is the Blacksmith shop plan (216 pieces); the inn plan has 661")
 	var inn_spot: Dictionary = scan_town._plan_spot(ht, "inn", 0)
 	check(inn_spot.is_empty() or (inn_spot["anchor"] as Vector2).distance_to(stone_at) > float(ht["centre"]["half_m"]), "the inn goes beside the centre, off the square")
 
