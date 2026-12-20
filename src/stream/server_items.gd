@@ -7734,6 +7734,7 @@ func crew_place_site(bp_id: String, at: Vector3, yaw_deg: int, town_id: String) 
 
 	if _crew_inv == null:
 		_crew_inv = InventoryScript.new(table)
+		_crew_inv.hotbar_slots = 10   # the hammer must be on a hand bar (_heaviest_hammer_slot; Lane A #2716: a container has none)
 		_crew_inv.add(table.number_of("iron_hammer"), 1)
 
 	var ground: float = _ground_top(at.x, at.z)

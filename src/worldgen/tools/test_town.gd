@@ -631,12 +631,27 @@ func _init() -> void:
 	# The sawmill (plan stage 8 part 1): Pax tries spots round River Rd's end until the blueprint takes one; the workers build it from yard logs
 	# (lumber by hand), yard stone and what Tom buys; then the sawyer saws yard logs into lumber on the yard's goods piles.
 	check(not scan_town._fresh_road(st).is_empty(), "River Rd leads to fresh water")
-	st["sawmill"] = {"state": "seek", "k": 0}
-	scan_town._seek_sawmill(st)
-	check(str(st["sawmill"]["state"]) == "seek" and wet.site_tries == 2, "two spots a tick; the first ones refuse")
-	scan_town._seek_sawmill(st)
+	var town_water: Callable = scan_town.water_depth
+	var river_end: Array = scan_town._fresh_road(st)["points"].back()
+	scan_town.water_depth = func(pos): return 2.0 if Vector2(pos.x, pos.z).distance_to(Vector2(float(river_end[0]), float(river_end[1]))) > 20.0 else 0.0   # a river 20 m out from River Rd's end
+	st["sawmill"] = {"state": "seek"}
+	var seek_ticks: int = 0
+
+	while wet.site_tries == 0 and seek_ticks < 20:
+		scan_town._seek_sawmill(st)
+		seek_ticks += 1
+
+	check(str(st["sawmill"]["state"]) == "seek" and wet.site_tries == 1 and int(st["sawmill"]["ring"]) == 6 and seek_ticks > 1, "dry spots cost no try; one placement try a tick, over the water only (%s)" % str(st["sawmill"]))
+	for _n in 3:
+		scan_town._seek_sawmill(st)
+
 	var bjobs: Array = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) == "build")
-	check(str(st["sawmill"]["state"]) == "build" and int(st["sawmill"]["site"]) == 777 and bjobs.size() == 1 and int(st["sawmill"]["k"]) == 4, "the fourth spot takes the sawmill site; one build order (%s)" % str(st["sawmill"]))
+	var bank: Vector2 = Vector2(float(st["sawmill"]["at"][0]), float(st["sawmill"]["at"][1]))
+	var mill_at: Vector2 = Vector2(float(st["sawmill"]["site_at"][0]), float(st["sawmill"]["site_at"][1]))
+	var end_v: Vector2 = Vector2(float(river_end[0]), float(river_end[1]))
+	check(str(st["sawmill"]["state"]) == "build" and int(st["sawmill"]["site"]) == 777 and bjobs.size() == 1 and wet.site_tries == 4, "the fourth try takes the sawmill site; one build order (%s)" % str(st["sawmill"]))
+	check(mill_at.distance_to(end_v) > 20.0 and bank.distance_to(end_v) <= 21.5 and bank.distance_to(end_v) >= 18.5, "the site over the water, the builders on the bank (%.1f m, %.1f m)" % [mill_at.distance_to(end_v), bank.distance_to(end_v)])
+	scan_town.water_depth = town_water
 	var bj: Dictionary = bjobs[0]
 	wet.site_need = {"lumber": 12, "stone": 4, "nails": 10}
 	wet.piles[int(st["yard"]["piles"]["7"])] = 5   # yard logs

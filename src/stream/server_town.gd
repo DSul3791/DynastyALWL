@@ -209,7 +209,11 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		_dirty = true
 
 	if t.has("carting") and not t.has("sawmill") and _has_role(t, "planner"):
-		t["sawmill"] = {"state": "seek", "k": 0}   # stage 8: Pax looks for the sawmill's spot at the water
+		t["sawmill"] = {"state": "seek"}   # stage 8: Pax looks for the sawmill's spot at the water
+		_dirty = true
+
+	if str(t.get("sawmill", {}).get("state", "")) == "none" and _day(_now()) >= int(t["sawmill"].get("retry_day", 0)):
+		t["sawmill"] = {"state": "seek"}   # Pax looks again
 		_dirty = true
 
 	if str(t.get("sawmill", {}).get("state", "")) == "seek":
@@ -1144,38 +1148,79 @@ func _seek_sawmill(t: Dictionary) -> void:
 
 	if road.is_empty() or items == null:
 		st["state"] = "none"
+		st["retry_day"] = _day(_now()) + int(sc.get("retry_days", 3))
 		_log(t, "Pax: no road to fresh water, so no sawmill")
 		return
 
 	var end: Vector2 = Vector2(float(road["points"].back()[0]), float(road["points"].back()[1]))
-	var rings: Array = sc.get("rings_m", [4, 40, 4])
-	var n_rings: int = floori((float(rings[1]) - float(rings[0])) / float(rings[2])) + 1
-	var angles: int = int(sc.get("angles", 12))
+	var rings: Array = sc.get("rings_m", [3, 90, 3])
 	var yaws: int = int(sc.get("yaws", 8))
+	var tries: int = 0
 
-	for _n in int(sc.get("tries_a_tick", 2)):
-		var k: int = int(st.get("k", 0))
+	for _n in int(sc.get("looks_a_tick", 40)):   # cheap looks: only a spot over water costs a placement try (Lane A: a try is about 10 ms)
+		var ri: int = int(st.get("ring", 0))
+		var r: float = float(rings[0]) + float(rings[2]) * float(ri)
 
-		if k >= n_rings * angles * yaws:
+		if r > float(rings[1]):
 			st["state"] = "none"
-			_log(t, "Pax: no spot by %s takes the sawmill (its wheel needs running water)" % str(road["name"]))
+			st["retry_day"] = _day(_now()) + int(sc.get("retry_days", 3))   # Pax looks again later (the ground may be ready then)
+			_log(t, "Pax: no spot by %s takes the sawmill (its wheel needs running water); he looks again in %d days" % [str(road["name"]), int(sc.get("retry_days", 3))])
 			return
 
-		st["k"] = k + 1
-		var yi: int = posmod(k, yaws)
-		var ai: int = posmod(floori(float(k) / float(yaws)), angles)
-		var ri: int = floori(float(k) / float(yaws * angles))
-		var at: Vector2 = end + Vector2.from_angle(TAU * float(ai) / float(angles)) * (float(rings[0]) + float(rings[2]) * float(ri))
-		var got: Dictionary = items.crew_place_site(str(sc.get("bp", "saw_mill")), _v3(at), floori(360.0 * float(yi) / float(yaws)), str(t["id"]))
+		var n_a: int = maxi(6, ceili(TAU * r / float(sc.get("spacing_m", 3.0))))
+		var ai: int = int(st.get("a", 0))
+		var yi: int = int(st.get("y", 0))
+		var at: Vector2 = end + Vector2.from_angle(TAU * float(ai) / float(n_a)) * r
+		var wet: bool = not water_depth.is_valid() or float(water_depth.call(_v3(at))) >= float(sc.get("wet_m", 0.3))
 
-		if got.has("id"):
-			st["state"] = "build"
-			st["site"] = int(got["id"])
-			st["at"] = [snappedf(at.x, 0.1), snappedf(at.y, 0.1)]
-			t["jobs"].append({"id": "%s_sawmill" % t["id"], "kind": "build", "name": "the sawmill", "site": int(got["id"]), "at": st["at"], "prio": int(sc.get("prio", 450)), "after": [], "stock": {}, "spare": {}})
-			_order_ready(t["jobs"].back())
-			_log(t, "Pax: the sawmill site at the water by %s" % str(road["name"]))
+		if wet:
+			var got: Dictionary = items.crew_place_site(str(sc.get("bp", "saw_mill")), _v3(at), floori(360.0 * float(yi) / float(yaws)), str(t["id"]))
+			tries += 1
+
+			if got.has("id"):
+				var bank: Vector2 = _bank_spot(at, end)
+				st["state"] = "build"
+				st["site"] = int(got["id"])
+				st["site_at"] = [snappedf(at.x, 0.1), snappedf(at.y, 0.1)]
+				st["at"] = [snappedf(bank.x, 0.1), snappedf(bank.y, 0.1)]   # the workers and the sawyer stand on the bank (Lane A: the site stood in 2.8 m of water)
+				t["jobs"].append({"id": "%s_sawmill" % t["id"], "kind": "build", "name": "the sawmill", "site": int(got["id"]), "at": st["at"], "prio": int(sc.get("prio", 450)), "after": [], "stock": {}, "spare": {}})
+				_order_ready(t["jobs"].back())
+				_log(t, "Pax: the sawmill site at the water by %s" % str(road["name"]))
+				return
+
+			yi += 1
+
+		if not wet or yi >= yaws:
+			yi = 0
+			ai += 1
+
+		if ai >= n_a:
+			ai = 0
+			st["ring"] = ri + 1
+
+		st["a"] = ai
+		st["y"] = yi
+
+		if tries >= int(sc.get("tries_a_tick", 1)):
 			return
+
+
+# The nearest dry ground from `wet` toward `dry` (1 m steps): where the builders stand. `dry` when the whole way is water.
+func _bank_spot(wet: Vector2, dry: Vector2) -> Vector2:
+	if not water_depth.is_valid():
+		return dry
+
+	var d: float = 0.0
+
+	while d < wet.distance_to(dry):
+		var p: Vector2 = wet.move_toward(dry, d)
+
+		if float(water_depth.call(_v3(p))) < float(cfg.get("works", {}).get("sawmill", {}).get("wet_m", 0.3)):
+			return wet.move_toward(dry, d + 1.0)
+
+		d += 1.0
+
+	return dry
 
 
 # One builder step: the first need the town has stock for goes into the site (works.sawmill.carry at most). Nothing to put in: the order waits
