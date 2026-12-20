@@ -81,7 +81,31 @@ func admin_act(key: String, pos: Vector3) -> String:
 		_order_ready(job)
 		board.append("%s %s%s" % [job["kind"], job["state"], " (%d)" % (job["workers"] as Array).size() if not (job["workers"] as Array).is_empty() else ""])
 
-	return "%s: %s%d staff, funds %d copper. Circle %d m, land reserved %d m. Orders: %s." % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), int(t["radius_m"]), int(t["reserve_m"]), ", ".join(board) if not board.is_empty() else "none yet"]
+	return "%s: %s%d staff, funds %d copper. Circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), int(t["radius_m"]), int(t["reserve_m"]), ", ".join(board) if not board.is_empty() else "none yet", _ledger(t)]
+
+
+# Tom's pay ledger (Dave 20 Dec 2026: he cannot see the NPCs' pay in play): each staff's last day's pay, savings and gear, in the town report
+# (the admin press at the town).
+func _ledger(t: Dictionary) -> String:
+	var rows: Array = []
+
+	for id in t["staff"]:
+		var rec: Dictionary = staff.get(str(id), {})
+		var gear: Array = []
+
+		for tool in rec.get("tools", []):
+			if float(tool["uses"]) > 0.0:
+				gear.append(str(tool["id"]))
+
+		if rec.has("backpack"):
+			gear.append(str(rec["backpack"]))
+
+		if rec.has("cart"):
+			gear.append(str(rec["cart"]))
+
+		rows.append("%s (%s) paid %d, savings %d%s" % [str(rec.get("name", id)), str(rec.get("role", "")), int(rec.get("last_wage", rec.get("wage_copper", 0))), int(rec.get("purse", 0)), "; " + ", ".join(gear) if not gear.is_empty() else ""])
+
+	return "\nPay ledger: " + "\n".join(rows) if not rows.is_empty() else ""
 
 
 func plant(key: String, pos: Vector3) -> String:
@@ -701,6 +725,7 @@ func tick(_delta: float) -> void:
 			continue
 
 		t["paid_day"] = today
+		_measure_pace(t)
 		var unpaid: Array = []
 
 		for id in t["staff"]:
@@ -711,6 +736,7 @@ func tick(_delta: float) -> void:
 				t["funds_copper"] = int(t["funds_copper"]) - wage
 				rec["paid_day"] = today
 				rec["earned"] = float(rec.get("earned", 0.0)) - float(wage - int(cfg["pay"].get("base_copper", 16))) if _on_output(rec) else 0.0
+				rec["last_wage"] = wage
 				_buy_meals(rec, wage)
 			else:
 				unpaid.append(str(rec.get("name", id)))
@@ -924,24 +950,61 @@ func _speed(rec: Dictionary, kind: String) -> float:
 	return 1.0 + float(cfg.get("pay", {}).get("speed_per_tier", 0.25)) * float(tier - 2)
 
 
-# One step's output pay to the order's working hands, each by his own pace: a stone-tool worker earns piece_day_copper in a work day.
-func _credit(job: Dictionary) -> void:
-	var pc: Dictionary = cfg.get("pay", {})
-	var rate: float = float(cfg.get(str(job["kind"]) + "_steps_per_hour", 30.0))
-	var wh: Array = cfg.get("day", {}).get("work_hours", [7, 18])
-	var hours: float = maxf(float(wh[1]) - float(wh[0]), 1.0)
+# One step's output pay to the order's working hands, each by his own pace. Lane A #2730: a rate from the full work day at the step rate paid
+# about 1 copper in 4, because walking, meals and deliveries take much of the day. So the town measures each order kind's real steps a
+# stone-pace worker-day (t "pace", eased at each pay by pay.pace_ease) and pays piece_day_copper for that: an average stone-tool worker earns
+# about piece_day_copper, one who does more (better tools, a bigger pack) earns more.
+func _credit(t: Dictionary, job: Dictionary) -> void:
+	var kind: String = str(job["kind"])
 	var hands: Array = []
 	var sum: float = 0.0
 
 	for id in job.get("workers", []):
 		var rec: Dictionary = staff.get(str(id), {})
 
-		if _on_output(rec) and paid_today(str(id)) and has_tool(rec, str(job["kind"])):
+		if _on_output(rec) and paid_today(str(id)) and has_tool(rec, kind):
 			hands.append(rec)
-			sum += _speed(rec, str(job["kind"]))
+			sum += _speed(rec, kind)
+
+	var pay_a_step: float = float(cfg.get("pay", {}).get("piece_day_copper", 4)) / _pace(t, kind)
 
 	for rec in hands:
-		rec["earned"] = float(rec.get("earned", 0.0)) + float(pc.get("piece_day_copper", 4)) / hours * _speed(rec, str(job["kind"])) / (rate * sum)
+		var share: float = _speed(rec, kind) / sum   # his part of this step
+		rec["earned"] = float(rec.get("earned", 0.0)) + pay_a_step * share
+		var done: Dictionary = rec.get("steps_day", {})
+		done[kind] = float(done.get(kind, 0.0)) + share / _speed(rec, kind)   # at stone pace, for the town's measure
+		rec["steps_day"] = done
+
+
+# The steps of this order kind in a stone-pace worker-day: the town's measure, else pay.pace_start of the full day at the step rate.
+func _pace(t: Dictionary, kind: String) -> float:
+	var wh: Array = cfg.get("day", {}).get("work_hours", [7, 18])
+	var full: float = float(cfg.get(kind + "_steps_per_hour", 30.0)) * maxf(float(wh[1]) - float(wh[0]), 1.0)
+	return maxf(float(t.get("pace", {}).get(kind, full * float(cfg.get("pay", {}).get("pace_start", 0.25)))), 1.0)
+
+
+# At the pay: yesterday's steps a worker-day of each order kind move the town's measure by pay.pace_ease.
+func _measure_pace(t: Dictionary) -> void:
+	var sums: Dictionary = {}
+	var counts: Dictionary = {}
+
+	for id in t["staff"]:
+		var rec: Dictionary = staff.get(str(id), {})
+		var done: Dictionary = rec.get("steps_day", {})
+
+		for kind in done:
+			sums[kind] = float(sums.get(kind, 0.0)) + float(done[kind])
+			counts[kind] = int(counts.get(kind, 0)) + 1
+
+		rec["steps_day"] = {}
+
+	var pace: Dictionary = t.get("pace", {})
+	var ease: float = float(cfg.get("pay", {}).get("pace_ease", 0.3))
+
+	for kind in sums:
+		pace[kind] = lerpf(_pace(t, str(kind)), float(sums[kind]) / float(counts[kind]), ease)
+
+	t["pace"] = pace
 
 
 # One buy a pay from the worker's savings (see above).
@@ -3864,7 +3927,7 @@ func _work(now: float) -> void:
 				_dirty = true   # saved when work was done, never every frame
 				job["acc"] = float(job["acc"]) - 1.0
 				_wear(t, job)
-				_credit(job)
+				_credit(t, job)
 
 				if _step_job(t, job):
 					break

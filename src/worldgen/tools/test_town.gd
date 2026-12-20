@@ -381,10 +381,17 @@ func _init() -> void:
 	w["earned"] = 0.0
 	var log_job: Dictionary = {"kind": "log", "workers": ["town_1_npc3"]}
 
-	for _n in 60:   # log_steps_per_hour 6 over an 11 hour day: 66 steps; 60 steps of one worker earn 60/66 of the day's 4
-		town._credit(log_job)
+	town.towns[0]["pace"] = {"log": 66.0}   # the town measured 66 log steps a stone-pace worker-day
+
+	for _n in 60:   # 60 steps of one worker earn 60/66 of the day's 4
+		town._credit(town.towns[0], log_job)
 
 	check(absf(float(w["earned"]) - 4.0 * 60.0 / 66.0) < 0.01 and town._wage_due(w) == 19, "output pay: 60 log steps earn %.2f; the next wage is 16 + 3" % float(w["earned"]))
+	town._measure_pace(town.towns[0])
+	check(absf(float(town.towns[0]["pace"]["log"]) - 64.2) < 0.01 and (w["steps_day"] as Dictionary).is_empty(), "the pay eases the town's measure toward the day's 60 steps (%.1f)" % float(town.towns[0]["pace"]["log"]))
+	town.towns[0].erase("pace")
+	check(absf(town._pace(town.towns[0], "log") - 66.0 * 0.25) < 0.01, "no measure yet: a quarter of the full day's steps")
+	check(town.admin_act("admin", Vector3(1020.0, 0.0, 1010.0)).contains("Pay ledger: "), "the town report shows the pay ledger")
 	w.erase("tools")
 	town._start_tools(w)   # the starter kit back: the later checks need the worker's hoes
 	var old_pick: Dictionary = {"role": "miner", "tools": [{"id": "stone_pickaxe", "class": "pickaxe", "uses": 10.0}]}
