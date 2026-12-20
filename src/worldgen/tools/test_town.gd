@@ -217,11 +217,13 @@ func _walk(town, npcs, ids: Array) -> void:
 	for id in ids:
 		var npc: Dictionary = npcs.npcs[id]
 
-		for n in 2:
+		for n in 80:   # to the goal, by the road's points when a road serves, then once more at it
 			var p: Dictionary = town.plan(npc)
 
 			if p.has("goal"):
 				npc["pos"] = p["goal"]
+			elif n >= 1:
+				break
 
 
 func _make() -> Array:
@@ -540,6 +542,25 @@ func _init() -> void:
 	scan_town._step_job(st, rj)
 	check(int(rj["i"]) == 1 and int(rj["tries"]) == 0, "the sixth step leaves it for the next station")
 	wet.station_done = true
+
+	# Walking on the roads (Dave 20 Dec 2026): along the finished pieces, keep_right_m right of the centre line; a main road has two lanes.
+	check(rj.get("lanes", []) == [-1.0, 1.0], "a main road is built as two lanes (%s)" % str(rj.get("lanes")))
+	var rt: Dictionary = st.duplicate(true)
+
+	for j in rt["jobs"]:
+		if str(j["kind"]) in ["road", "path"]:
+			j["state"] = "done"
+
+	var mpts: Array = scan_town._mountain_road(rt)["points"]
+	var m0: Vector2 = Vector2(float(mpts[0][0]), float(mpts[0][1]))
+	var m1: Vector2 = Vector2(float(mpts[1][0]), float(mpts[1][1]))
+	var mend: Vector2 = Vector2(float(mpts.back()[0]), float(mpts.back()[1]))
+	var way: Array = scan_town._road_way(rt, m0 + Vector2(0.0, 4.0), mend + Vector2(0.0, 4.0))
+	check(way.size() >= 2 and (way[0] as Vector2).distance_to(m0 + TownScript._right_of(m1 - m0)) < 0.01 and (way.back() as Vector2).distance_to(mend) < 1.1, "the walker goes along Mountain Rd, 1 m right of its centre line (%d points)" % way.size())
+	var back: Array = scan_town._road_way(rt, mend, m0)
+	var mlast: Vector2 = Vector2(float(mpts[mpts.size() - 2][0]), float(mpts[mpts.size() - 2][1]))
+	check(back.size() >= 2 and (back[0] as Vector2).distance_to(mend + TownScript._right_of(mlast - mend)) < 0.01, "coming back he keeps to his own right: the other side of the centre line")
+	check(scan_town._road_way(rt, m0, m0 + Vector2(10.0, 0.0)).is_empty(), "a short way: straight there")
 
 	# Long roadside piles (Lane A 19 Dec 2026: a pile grew across the road): a 200-log pile on each side lies wholly off the road, along it.
 	var lj2: Dictionary = log_jobs[1]
