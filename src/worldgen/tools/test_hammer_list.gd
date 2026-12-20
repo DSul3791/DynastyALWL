@@ -85,7 +85,7 @@ func _init() -> void:
 	check(list.is_open and list.picked == 0, "R opens the list with nothing picked")
 	check(list.mode == "repair" and list.actions()[0]["kind"] == "repair" and list.actions()[1]["kind"] == "save", "a hammer starts on Repair, the first line above its list (Dave 10 Nov 2026), Save building plan beside it")
 	var all_count: int = list.entries(1).size()
-	check(all_count == 360, "All lists every blueprint (%d)" % all_count)
+	check(all_count == 362, "All lists every blueprint (%d)" % all_count)
 	# The search box (Dave 16 Nov 2026: "smel" shows every smelter), whatever group is chosen.
 	list.category = "Walls and doors"
 	list.search = "smel"
@@ -116,7 +116,7 @@ func _init() -> void:
 	shown.setup(table, pack, hud_layer, "user://test_hammer_list_none.json")
 	shown.set_open(true, 1)
 	var visible_rows: int = shown._row_buttons.values().filter(func(b): return b.visible).size()
-	check(shown._screen.visible and visible_rows == 360, "the open screen shows every row of All (%d)" % visible_rows)
+	check(shown._screen.visible and visible_rows == 362, "the open screen shows every row of All (%d)" % visible_rows)
 	shown._search_box.text_changed.emit("smel")
 	visible_rows = shown._row_buttons.values().filter(func(b): return b.visible).size()
 	check(visible_rows == found.size(), "typing filters the rows on screen (%d)" % visible_rows)

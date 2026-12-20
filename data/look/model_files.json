@@ -268,8 +268,6 @@
   "rustic_arched_door_open": {"file": "doors/rustic_single_arched.glb", "kind": "door", "open": true},
   "rustic_double_door": {"file": "doors/rustic_double_left.glb", "kind": "door"},
   "rustic_double_door_open": {"file": "doors/rustic_double_left.glb", "kind": "door", "open": true},
-  "rustic_barn_door": {"file": "doors/rustic_double_left.glb", "kind": "door"},
-  "rustic_barn_door_open": {"file": "doors/rustic_double_left.glb", "kind": "door", "open": true},
   "refined_door": {"file": "doors/refined_single.glb", "kind": "door"},
   "refined_door_open": {"file": "doors/refined_single.glb", "kind": "door", "open": true},
   "refined_arched_door": {"file": "doors/refined_single_arched.glb", "kind": "door"},
