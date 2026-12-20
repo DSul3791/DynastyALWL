@@ -315,9 +315,19 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 | 5 | 3 miners on Mountain Rd. Yard piles for each good. Daily sales of all yard goods. Vendor coin floor rule. | Rocks and ore, shops |
 | 6 | Day cycle: 2 meals, home or inn, travel on roads. Wage formula. Tool rule: the town buys two of the best tool from vendors and sales stands. | Shops, NPC schedules |
 | 7 | Hauling from roadside piles to the work yard by sleigh or wagon. Then the warehouse. | Sleighs, wagons |
+| 8 | Town works (TOWN_ECONOMY.md "Town works"): the sawmill, then the smithy, then the warehouse from town stock. | Sawmill blueprint, saw_mill recipes |
 
 - First milestone (Dave, 19 Dec 2026: "all of this starts with just getting the basic town building system working"): stages 1 to 3. A town that is founded, staffed, has its hall blueprint, its centre and its three main roads. Stages 4 to 7 start after it works. The current storage yard stays. Mountain Rd passes it.
 - The warehouse waits for stage 7. Town shops and their prices come after stage 7.
+
+**Built (stage 8 part 1, the sawmill, not yet played; coordinator approval 20 Dec 2026 under Dave's sale rule):**
+- After the haul orders, Pax looks at spots round River Rd's end (rings 3 to 90 m, a spot every 3 m) and tries those over water at 8 turns, one try a tick. The game's own placement rules must take the Sawmill blueprint: its wheel over running water. No spot: the town log says so, and Pax looks again after 3 days. The builders and the sawyer stand on the nearest dry bank.
+- The site is a real hammer blueprint site. The workers build it: lumber sawn by hand from yard logs (6 a log, the "Planks by hand" rate), stone and other goods from the yard's goods piles.
+- Tom buys the rest after the wages and the tools, from the funds above one day of wages, the cheapest lot first. With nothing to build with, the order waits until Tom's next buy.
+- When the sawmill stands, the town hires a sawyer (wage 60). The sawyer saws one yard log a step into 6 lumber on the yard's goods piles. Tom sells it with the other goods.
+- Thread picks, open to Dave: no saw needed for the hand-sawn lumber; the sawyer's rate (10 logs a game hour).
+- Durgrim sells nails and iron ingots, Ithren the water wheel, Hob clay (#2715).
+- Not yet: the smithy. The warehouse.
 
 ## Questions for Dave
 

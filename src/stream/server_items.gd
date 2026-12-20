@@ -7707,12 +7707,132 @@ func crew_pile_take(pile_id: int, town_id: String, most: int) -> Array:
 	return [int(it["number"]), n]
 
 
+
+# --- A town crew's building site (server_town.gd stage 8, the town works) ---
+# The town lays a real hammer blueprint site, as a player does (_place with the blueprint row), so every placement rule holds: the sawmill's own
+# base and its wheel over running water, the ground ready, nothing in the way, R-BUILD-CLAN-OWN. A stand-in builder (CREW_PEER) stands at the spot
+# with a town hammer for the one call; what _place would tell a player comes back as "why".
+const CREW_PEER := -5
+var _crew_inv = null   # the town builder's hand bar: one iron hammer
+var _crew_said: String = ""
+
+
+func _crew_hear(_peer: int, text: String) -> void:
+	_crew_said = text
+
+
+# Lays blueprint site `bp_id` (blueprints.json id) at `at`, turned `yaw_deg`, for `town_id`. {"id": world id} or {"why": what refused it}.
+func crew_place_site(bp_id: String, at: Vector3, yaw_deg: int, town_id: String) -> Dictionary:
+	var row: Dictionary = {}
+
+	for n in _blueprints:
+		if str(_blueprints[n].get("id", "")) == bp_id:
+			row = _blueprints[n]
+
+	if row.is_empty():
+		return {"why": "no blueprint %s" % bp_id}
+
+	if _crew_inv == null:
+		_crew_inv = InventoryScript.new(table)
+		_crew_inv.hotbar_slots = 10   # the hammer must be on a hand bar (_heaviest_hammer_slot; Lane A #2716: a container has none)
+		_crew_inv.add(table.number_of("iron_hammer"), 1)
+
+	var ground: float = _ground_top(at.x, at.z)
+
+	if is_nan(ground):
+		return {"why": "The ground there is not ready yet."}
+
+	var spot: Vector3 = Vector3(at.x, ground, at.z)
+	var notice: Callable = send_notice
+	_crew_said = ""
+	send_notice = _crew_hear
+	_peer_pos[CREW_PEER] = spot
+	_peer_key[CREW_PEER] = town_id
+	var first: int = _next_id
+	_place(CREW_PEER, _crew_inv, -1, spot, yaw_deg, 0, row)
+	_peer_pos.erase(CREW_PEER)
+	_peer_key.erase(CREW_PEER)
+	send_notice = notice
+
+	for id in range(first, _next_id):
+		if _items.has(id) and not _site_of(_items[id]).is_empty():
+			_items[id]["struct"]["town"] = town_id
+			save_soon([id])
+			return {"id": id}
+
+	return {"why": _crew_said if _crew_said != "" else "refused"}
+
+
+# A cheap first look for a town site that needs running water (the sawmill): would its wheel turn at `at`, turned `yaw_deg`? The same rule as
+# placing (_station_site: no "why", at least min_power_w), without the rest of _place (Lane A #2716: a full try is about 10 ms). True for a
+# kind without a wheel, or with no water-wheel reader.
+func crew_wheel_ok(kind: String, at: Vector3, yaw_deg: int) -> bool:
+	var def: Dictionary = _structures.get(kind, {})
+
+	if not def.has("needs_running_water") or not water_wheel.is_valid():
+		return true
+
+	var wheel: Dictionary = _wheel_at(def, at, float(yaw_deg))
+	return str(wheel.get("why", "")) == "" and float(wheel.get("w", 0.0)) >= float(_water_flow_rules().get("min_power_w", 150.0))
+
+
+# What a town site still needs: {"needs": [[item id, still needed], ...]}, {"built": true} once it stands, {} when it is gone.
+func crew_site_needs(id: int) -> Dictionary:
+	if not _items.has(id) or not _items[id].has("struct"):
+		return {}
+
+	var site: Dictionary = _site_of(_items[id])
+
+	if site.is_empty():
+		return {"built": true}
+
+	var out: Array = []
+
+	for need in _site_needs(site, _items[id]):
+		if int(need[1]) > 0:
+			out.append([str(need[0]), int(need[1])])
+
+	return {"needs": out}
+
+
+# The town crew puts `count` of `item_id` into its site (a hammer hit's work, no hammer wear). Returns how many went in. The last need met: it stands.
+func crew_site_add(id: int, item_id: String, count: int) -> int:
+	if not _items.has(id) or _site_of(_items[id]).is_empty() or count <= 0:
+		return 0
+
+	var site: Dictionary = _site_of(_items[id])
+	var put: int = 0
+
+	for need in _site_needs(site, _items[id]):
+		if str(need[0]) == item_id:
+			put = mini(count, int(need[1]))
+
+	if put <= 0:
+		return 0
+
+	var have: Dictionary = site.get("have", {})
+	have[item_id] = int(have.get(item_id, 0)) + put
+	site["have"] = have
+	_dirty = true
+
+	for need in _site_needs(site, _items[id]):
+		if int(need[1]) > 0:
+			save_soon([id])
+			return put
+
+	_finish_site(CREW_PEER, id)
+	return put
+
 func town_item_value(number: int) -> int:
 	return table.value_of(number)
 
 
 func town_item_id(number: int) -> String:
 	return table.id_of(number)
+
+
+func town_item_number(item_id: String) -> int:
+	return table.number_of(item_id)
 
 
 # A town crew levels a patch (server_town.gd): the hoe Level's stroke over `spots` (offsets from `at`) toward `target`, free (no hoe, no soil
