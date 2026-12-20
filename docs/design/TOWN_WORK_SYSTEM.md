@@ -275,7 +275,16 @@ For the price chain, vendor coin floor and town works, see [Town economy](TOWN_E
 - The smith smelts the copper and tin ore from the town mines into ingots at the town smelter. The Primitive smithy cannot smelt, so the town puts a Primitive smelter beside it.
 - The town makes its charcoal from town logs in a Primitive kiln (100 charcoal a log).
 - Tom buys only what the town cannot make, or what it makes too slowly for the open work.
-- Even for goods the town makes, Tom buys about 20% from the vendors and player stalls nearby when they offer them (Dave 20 Dec 2026). The town's makers give the other 80%.
+- The 20% rule (Dave 20 Dec 2026): even for goods the town makes, Tom buys about 20% from outside sellers when they offer them. Outside sellers are Hob and the other vendors, and the shops that players set up. The town never buys from its own makers or its own stock. The town makes the other 80%.
+- Player shops are not yet a source in the code: Tom buys only from the vendors' shelves (`ServerTrade.traders()`). The player shops join when the game has them.
+
+How it works now (`works.blacksmith.makes`, `works.smelter`, `works.kiln`, `buy_share` in `data/npcs/town.json`):
+
+1. When the blacksmith shop stands, Pax puts the Primitive smelter and then the Primitive kiln on the free foundations of the shop's yard. The workers build them like the shop.
+2. Each smith step does the first thing he can: a tool a worker misses; a batch of nails, hinges or bronze that the building sites wait for; a smelt of 4 yard ore into ingots (1 charcoal an ore) while the yard holds fewer than 20 ingots; a yard log burnt to 100 charcoal while the yard holds fewer than 40.
+3. His goods go on the yard's goods piles. The building sites take them from there. Once the smith works, the site workers no longer make nails or hinges.
+4. Copper (Dave 20 Dec 2026): the town's mining crew digs the copper on its normal mine orders. No extra road goes to a copper source. When the yard holds no copper ore, Tom buys copper ore from outside sellers for the smith. He buys copper ingots only when no seller offers ore.
+5. What he lacks goes on his order for Tom. For a good the town makes, Tom buys only `buy_share` (0.2) of the need, from outside sellers. When the ore runs out, the town no longer makes the ingot, so Tom buys all of it.
 
 The town brings in wood, stone, flint, iron, copper and tin, and sells them to the vendors. These sales fill the town funds. The sales must pay all wages.
 
@@ -396,6 +405,12 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 - Aim (Dave, cmsg_01CXrz1MQazDDtx9aw4upYFpUydNSQpoKNVDeuf4vcioFf): "we're trying to build in traits that create personalities". Traits drive what each NPC chooses.
 - Competing traits (Dave, cmsg_01CXrz1MQazDDtx9aw4upYFpHrxQLkyBQtohqsuMD1DpzL): a wish (for example "I want to farm") grows over time; an opposing trait (for example Fearful) holds it back. The traits balance each other; the worker changes direction only when one side wins out.
 - AI dialogue (Dave, cmsg_01CXrz1MQazDDtx9aw4upYFp8aMphnCjXWxohdzAi2ZEHG): a new NPC's traits are rolled at random. Later the traits go to an LLM once; it gives back phrases and topics the NPC talks about when a player talks to it. Each hired staff record already keeps its traits (staff "traits" in town.json), so this can plug in later.
+- Couples and houses (Dave 20 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFpAUrqBAyYtFp3yUrJ1ju1WL; starts after the inn is full):
+  1. Tom hires new workers as an even mix of men and women, so workers can pair up as couples and share a home.
+  2. When the inn is full, the town starts to give houses. The worker with the most seniority gets the first right to buy a house.
+  3. Pax places a house blueprint. The builders build it like other town buildings.
+  4. The worker takes a mortgage with the town and pays it from the wages until the house is paid off.
+  5. The mortgage payment for each day is lower than the inn's cost for one night (Dave 20 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFp4dYyKv8a77VJxHEdDAj55J).
 
 ## Questions for Dave
 

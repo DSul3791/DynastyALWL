@@ -7683,6 +7683,14 @@ func crew_pile_logs(pile_id: int, at: Vector3, number: int, count: int, rot_y: f
 	return id
 
 
+# How many a town's pile holds (0: gone or not the town's).
+func crew_pile_count(pile_id: int, town_id: String) -> int:
+	if not _items.has(pile_id) or str(_items[pile_id].get("by", "")) != town_id:
+		return 0
+
+	return int(_items[pile_id]["count"])
+
+
 # The town takes up to `most` logs off its own pile (a sale, server_town.gd). Returns [item number, count taken]; [0, 0] when the pile is gone.
 func crew_pile_take(pile_id: int, town_id: String, most: int) -> Array:
 	if not _items.has(pile_id) or str(_items[pile_id].get("by", "")) != town_id or most <= 0:
