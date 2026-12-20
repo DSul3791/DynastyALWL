@@ -228,8 +228,11 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		if posmod(int(t["sawmill"]["tick"]), maxi(int(cfg.get("works", {}).get("sawmill", {}).get("seek_every_ticks", 3)), 1)) == 0:
 			_seek_sawmill(t)   # one tick in three (Lane A #2716: a seek tick is about 15 ms)
 
-	if _yard_done(t) and _role_count(t, "guard") < _guards_needed(t) and int(t.get("funds_copper", 0)) >= _wages_a_day(t) * int(cfg.get("guards", {}).get("hire_days", 3)) \
-			and not _hire_role(t, "guard").is_empty():   # guards (Dave 20 Dec 2026: "guards to maintain the peace and patrol the roads")
+	var guard: Dictionary = _hire_role(t, "guard") if _yard_done(t) and _role_count(t, "guard") < _guards_needed(t) \
+			and int(t.get("funds_copper", 0)) >= _wages_a_day(t) * int(cfg.get("guards", {}).get("hire_days", 3)) else {}
+
+	if not guard.is_empty():   # guards (Dave 20 Dec 2026: "guards to maintain the peace and patrol the roads")
+		_arm_guard(t, guard, _wages_a_day(t))   # armed on hire (Lane A #2730: a guard hired by day stood his first night unarmed)
 		_log(t, "Tom: the town has %d guards for %d staff" % [_role_count(t, "guard"), (t["staff"] as Array).size()])
 
 		if roster_changed.is_valid():
@@ -944,6 +947,12 @@ func _smith_step(t: Dictionary, job: Dictionary) -> bool:
 		t["weapon_store"] = ws
 		job.erase("needs")
 		_log(t, "the smith made a %s for the guards" % weapon)
+
+		for id in t["staff"]:   # straight to a guard who has none, not at the next pay
+			if str(staff.get(str(id), {}).get("role", "")) == "guard" and str(staff[str(id)].get("weapon", "")) == "":
+				_arm_guard(t, staff[str(id)], int(t["funds_copper"]) + 1)   # from the store only: no buy
+				break
+
 		return false
 
 	for item in _smith_parts_wanted(t):
