@@ -139,7 +139,8 @@ var held_slot: int:                       # that key's pack slot (InventoryView.
 var holding: bool = true                  # false after the held slot's key is pressed again: hands empty
 const HOTBAR_SLOTS := 10
 var aiming: bool = false
-const LANTERN_BAIL_M := 0.18             # basic_look.gd "lantern": the bail's top is this far above the look's middle; the fist holds the bail, the lantern hangs below
+const LANTERN_FP_REST := Vector3(-0.3, -0.1, -0.6)   # first person: the lantern's ring, camera-local; its body (LANTERN_BAIL_M lower) shows low on the left
+const LANTERN_BAIL_M := 0.22             # basic_look.gd "lantern": the top ring is this far above the look's middle; the fist holds the ring, the lantern hangs below
 const TORCH_PLACE_M := 3.0                # how far the crosshair reaches to stick a torch in the ground or on a wall
 var off_key: int = -1                     # the hotbar key carried in the left hand (items with "offhand": true: torch, shield), -1 for none
 var off_slot: int:                        # that key's pack slot, -1 when it is empty or none
@@ -416,14 +417,15 @@ func _relight_on_press(slot: int, quiet: bool = false) -> void:
 	if quiet or rig_keep_dark:
 		return   # the same key again puts the torch away; the look rig pictures a dark one as it is
 
-	# A lantern (buildables plan B4) burns behind its horn panes, so only water stops it lighting; a torch needs to be out of the rain too. Out of fuel, the
-	# server loads a candle or lamp oil from the pack, or says there is none.
+	# An oil lantern (buildables plan B4) has its wick shut in under the hood, so only water stops it lighting; a torch and a candle lantern (Dave 20 Dec 2026:
+	# only "the oil ones ... stay lit in the rain"; items.json rain_douses) need to be out of the rain too. Out of fuel, the server loads a candle or lamp oil
+	# from the pack, or says there is none.
 	var lit_row: Dictionary = _inv.table.entry(relit)
 	var wet: String = str(light_block_fn.call()) if light_block_fn.is_valid() else ""
 
 	if wet == "water" or (wet == "rain" and bool(lit_row.get("rain_douses", false))):
 		if FlameRules.flame_word(lit_row) == "lantern":
-			_inv._on_notice("It is too wet to light the lantern. Get out of the water first.")
+			_inv._on_notice("It is too wet to light the lantern. Get out of the water first." if wet == "water" else "The rain would put the candle out. Get under cover to light the lantern.")
 		else:
 			_inv._on_notice("It is too wet to light the torch. Get out of the water and the rain, or into a cave or under cover.")
 
@@ -2241,6 +2243,9 @@ func _pose_bow(state: String, draw: float, _delta: float) -> void:
 			_arms.hand_mount_r.remove_child(_model)
 			_mount_model()
 		_arms.set_grip(bow and _first_person, (bow or handle) and _first_person, handle and not bow)   # Dave's hands close round the bow's grip and hook the string, and the right hand round a tool's handle (dynasty_arms.gd "grip", QA #139)
+
+	if _arms != null and _arms.has_method("set_left_shown"):
+		_arms.set_left_shown(not (_first_person and _lantern_in_left()))   # the lantern is held out by the camera (LANTERN_FP_REST): no left arm under it
 
 	if not bow:
 		return
@@ -4800,8 +4805,8 @@ func _show_off_model(delta: float) -> void:
 
 	if flicker != null:
 		flicker.visible = rig_lit or not held_light_budget.is_valid() or held_light_budget.call() or not _inv.fire_light_near(_camera.global_position, 8.0)
-		# A lantern's flame is behind horn: it barely flickers.
-		flicker.light_energy = (1.6 + 0.06 * sin(float(Time.get_ticks_msec()) * 0.011)) if lantern else FlameRules.TORCH_LIGHT_ENERGY + FlameRules.TORCH_LIGHT_FLICKER * sin(float(Time.get_ticks_msec()) * 0.017)
+		# A lantern's flame is shut in its hood: it barely flickers. Its strength is the row's light_energy (candle dim, oil bright; Dave 20 Dec 2026).
+		flicker.light_energy = (_lantern_energy(_left_id()) + 0.06 * sin(float(Time.get_ticks_msec()) * 0.011)) if lantern else FlameRules.TORCH_LIGHT_ENERGY + FlameRules.TORCH_LIGHT_FLICKER * sin(float(Time.get_ticks_msec()) * 0.017)
 
 	if lantern:
 		_hang_lantern()
@@ -4823,7 +4828,7 @@ func _lantern_in_left() -> bool:
 
 
 # A lantern hangs straight down from the fist by its bail whatever the hand's angle (first person and third): the model sits at the hand mount, upright in
-# the world. In first person without arms it stays at its rest spot by the camera.
+# the world. In first person it is held out at LANTERN_FP_REST by the camera (_mount_off_model), still upright.
 func _hang_lantern() -> void:
 	if not _off_model.is_inside_tree():
 		return
@@ -4888,9 +4893,11 @@ func _mount_off_model() -> void:
 	elif _arms != null:
 		mount = _arms.hand_mount_l
 
-	if mount == null:
+	if mount == null or (_first_person and _lantern_in_left()):
+		# First person, a lantern is held out low on the left where the eye sees it (Lane A on #2727, 20 Dec 2026: hung from the arms' hand it was below
+		# the view looking ahead). Its ring is the model's origin, so the ring sits LANTERN_FP_REST and the body hangs under it, upright (_hang_lantern).
 		_camera.add_child(_off_model)
-		_off_rest = Vector3(-0.35, -0.3, -0.55)
+		_off_rest = LANTERN_FP_REST if _lantern_in_left() else Vector3(-0.35, -0.3, -0.55)
 		_off_model.position = _off_rest
 		return
 
@@ -5214,7 +5221,8 @@ func _make_other_model() -> Node3D:
 
 
 # A lantern in the left hand (buildables plan B4): its look (basic_look.gd "lantern", Kathleen's) hanging from the bail, which is the model's origin. While it
-# burns its horn panes glow warm and it gives one light of the item's light_m (items.json: 8 m wooden, 14 m iron); a lantern that is out is the look alone.
+# burns it gives one light of the item's light_m and light_energy (items.json: candle 6 m dim, oil 18 m bright; Dave 20 Dec
+# 2026: "The candle ones would be dim, but the oil ones would be much brighter"); a lantern that is out is the look alone.
 func _make_lantern_model(id: String) -> Node3D:
 	var row: Dictionary = _inv.table.entry(id)
 	var lantern: Node3D = Node3D.new()
@@ -5227,33 +5235,49 @@ func _make_lantern_model(id: String) -> Node3D:
 	if not bool(row.get("flame", false)):
 		return lantern
 
-	# The candle or oil flame seen through the horn: a thin warm shell just outside the look's horn box (0.15 x 0.17 x 0.15), the frame standing proud of it.
-	var horn_glow: MeshInstance3D = MeshInstance3D.new()
-	var shell: BoxMesh = BoxMesh.new()
-	shell.size = Vector3(0.152, 0.172, 0.152)
+	# All metal, no glass (Dave 20 Dec 2026, the Paul Revere lantern): the flame shows only as warm points at the punched holes (basic_look lantern_holes).
+	var point: BoxMesh = BoxMesh.new()
+	point.size = BasicLook.LANTERN_HOLE
 	var glow: StandardMaterial3D = StandardMaterial3D.new()
-	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.albedo_color = Color(1.0, 0.65, 0.15, 0.45)
+	glow.albedo_color = Color(1.0, 0.75, 0.3)
 	glow.emission_enabled = true
 	glow.emission = Color(1.0, 0.65, 0.15)
-	glow.emission_energy_multiplier = 0.6
-	shell.material = glow
-	horn_glow.mesh = shell
-	horn_glow.position = body.position
-	horn_glow.layers = 2
-	horn_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	lantern.add_child(horn_glow)
+	glow.emission_energy_multiplier = 1.2
+	point.material = glow
+
+	var spots: Array = BasicLook.lantern_holes()
+	var many: MultiMesh = MultiMesh.new()   # one node and one draw for all the holes (other players carry lanterns too)
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = point
+	many.instance_count = spots.size()
+
+	for k in spots.size():
+		many.set_instance_transform(k, (spots[k] as Transform3D).translated_local(Vector3(0.0, 0.0, 0.0015)))   # 1.5 mm out from the look's own hole: no surface fight (Lane A on #2727)
+
+	var holes: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	holes.multimesh = many
+	holes.position = body.position
+	holes.layers = 2
+	holes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lantern.add_child(holes)
+
 	var light: OmniLight3D = OmniLight3D.new()
 	light.name = "Light"
 	light.light_color = Color(1.0, 0.65, 0.3)
 	light.omni_range = float(row.get("light_m", 8.0))
+	light.light_energy = _lantern_energy(id)
 	light.shadow_enabled = false
 	light.light_cull_mask = 0xFFFFFFFD
 	light.position = body.position
 	lantern.add_child(light)
 	FireWeather.register(light, 1.0, true)   # reach and halo follow fog and snow, as a torch's; in the hand it never lights the volumetric fog
 	return lantern
+
+
+# A burning lantern's light strength: items.json light_energy (candle 1.0, oil 2.2), else the old 1.6.
+func _lantern_energy(id: String) -> float:
+	return float(_inv.table.entry(id).get("light_energy", 1.6))
 
 
 # A Bee smoker in the left hand (Dave 18 Dec 2026, wild bees): its pot look; lit (tool_class "smoker"), grey smoke puffs from its spout. No light.

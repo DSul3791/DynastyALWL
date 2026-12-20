@@ -1900,6 +1900,25 @@ def saw_metal():
     check("R-ITEM-SAW-METAL", "stone_saw" not in goals, "no starter goal asks for a stone saw")
 
 
+def lanterns():
+    """R-ITEM-NO-HORN-PANES and R-ITEM-HAND-LANTERNS (Dave 20 Dec 2026): no horn panes; hand lanterns all metal, candle dim and out in the rain, oil bright and lit in the rain, sold by Durgrim."""
+    items = data("data/items/items.json")["items"]
+    recipes = data("data/items/recipes.json")["recipes"]
+    bps = data("data/items/blueprints.json")["blueprints"]
+    check("R-ITEM-NO-HORN-PANES", items["horn_pane"].get("retired") is True and recipes["horn_pane"].get("retired") is True, "the Horn pane and its recipe are retired")
+    named = [k for k, r in list(recipes.items()) + list(bps.items()) if isinstance(r, dict) and not r.get("retired") and "horn_pane" in json.dumps(r.get("needs", r.get("cost", [])))]
+    check("R-ITEM-NO-HORN-PANES", not named, f"no live recipe or blueprint takes a horn pane ({named})")
+    check("R-ITEM-NO-HORN-PANES", data("data/items/renames.json")["renames"].get("horn_pane") == "glass_pane", "a saved horn pane loads as a glass pane")
+    hand = {k: recipes[k] for k in ("wooden_lantern", "iron_lantern")}
+    check("R-ITEM-HAND-LANTERNS", all(n[0] not in ("glass_pane", "horn_pane", "lumber", "plank") for r in hand.values() for n in r["needs"]), "the hand lanterns are all metal: no glass, horn or wood")
+    candle, oil = items["wooden_lantern"], items["iron_lantern"]
+    check("R-ITEM-HAND-LANTERNS", candle["fuel"] == "candle" and oil["fuel"] == "lamp_oil", "one lantern burns candles, the other lamp oil")
+    check("R-ITEM-HAND-LANTERNS", candle.get("rain_douses") is True and not oil.get("rain_douses"), "the rain puts the candle lantern out; the oil lantern stays lit")
+    check("R-ITEM-HAND-LANTERNS", oil["light_m"] >= 2 * candle["light_m"] and oil.get("light_energy", 0) > candle.get("light_energy", 0), "the oil lantern is much brighter than the candle lantern")
+    stock = data("data/npcs/shops.json")["durgrim"]["stock"]
+    check("R-ITEM-HAND-LANTERNS", all(k in stock for k in ("wooden_lantern", "iron_lantern", "candle", "lamp_oil")), "Durgrim sells both lanterns, candles and lamp oil")
+
+
 def item_purpose():
     """R-ITEM-PURPOSE: the materials retired 5 Dec 2026 for having no purpose (no plant: Dave "keep all the plants") stay retired and are no longer gathered, dropped or made."""
     gone = ["fine_leather", "charcoal_wood", "cherry_wood", "everember_needles", "everember_sap", "everember_wood", "gum", "hearthwood_logs",
@@ -2058,7 +2077,7 @@ def main():
              "R-SOUND-NO-STATION-OPEN": station_open_quiet, "R-ANIMAL-QUIET-WALK": quiet_walk, "R-SKILLS-OPEN": skills_open, "R-SKILLS": skills_train_at_top, "R-SKILLS-TRAINERS": skill_trainers, "R-SKILLS-ATHLETICS": athletics_physical, "R-SURV-DRYING": wet_rules,
              "R-ANIMAL-CHICKEN-COOP": chicken_coop, "R-ANIMAL-TAME-FEEDING": tame_feeding, "R-ANIMAL-CAGES": cages, "R-ANIMAL-COOP-TIERS": coop_tiers, "R-ANIMAL-COOP-FORGIVING": coop_tiers, "R-ANIMAL-COOP-BREEDING": coop_breeding, "R-ANIMAL-RABBIT-BREEDING": rabbit_breeding, "R-ANIMAL-BIRD-REUSE": bird_reuse, "R-BUILD-TENT": tent, "R-BUILD-BARN-DOORS": barn_doors, "R-BUILD-WALL-COSTS": wall_costs, "R-BUILD-TIER-LOOKS": tier_looks, "R-BUILD-TIER-WEAR": tier_wear, "R-BUILD-PLACE-FREE": place_free, "R-SKILL-STEALTH": stealth_skill, "R-ANIMAL-EYES-LIGHT": eyes_light, "R-TRADE-BUYS-ALL": trade_buys_all, "R-TRADE-SHELF-MIN": trade_shelf_min, "R-TRADE-BEAST-MASTER": beast_master, "R-BUILD-FISH-TRAP-WATER": fish_trap_water, "R-BUILD-IN-WATER": build_in_water, "R-BUILD-SAWMILL-BASE": sawmill_base, "R-BUILD-FOUNDATION-SLOPE": foundation_slope, "R-BUILD-FURNITURE-FLUSH": furniture_flush, "R-FISH-GEAR-TIERS": fish_gear, "R-ITEM-DECONSTRUCT": deconstruct, "R-UI-SCALE": ui_scale, "R-UI-NO-ADMIN-KEYS": no_admin_keys, "R-BUILD-KNIFE-SMALL": knife_small, "R-BUILD-BARREL-HAMMER": barrel_hammer, "R-UI-SCREENSHOTS": screenshots, "R-ITEM-PICKUP-100": pickup_100, "R-CREATURE-DRAGON-TALK": dragon_talk, "R-COMFORT-REST": comfort_rest, "R-NPC-CAMP-WAGONS": camp_wagons, "R-FISH-RIVER-NET": river_net, "R-FISH-TRAP-ROPE": trap_rope, "R-FISH-TRAP-SHELLFISH": trap_shellfish, "R-BUILD-WALL-SIZES": wall_sizes, "R-ITEM-CRAFT-QUALITY": craft_quality, "R-CRAFT-SAWMILL-WHEEL": sawmill_wheel, "R-ANIMAL-LOG-SKID": log_skid, "R-FARM-BLUEBERRY": blueberry_bush, "R-BUILD-HAMMER-MENU": hammer_menu, "R-BUILD-BLUEPRINT-AIM": blueprint_aim, "R-INV-E-EATS-ANYWHERE": e_eats_anywhere, "R-BUILD-BRIDGES": bridges,
              "R-WATER-DIG-LEVEL": dig_level, "R-FARM-GARDEN-LEVEL": garden_level, "R-FARM-WILD-CARROT": wild_carrot, "R-FARM-SEED-CHANCE": seed_chance, "R-SOUND-HEART-POUND": heart_and_faint,
-             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose,
+             "R-HUNT-PIT-KITS": pit_kits, "R-HUNT-PIT-FALL": pit_fall, "R-ANIMAL-RABBIT-SIZE": rabbit_size, "R-HUNT-STICK-LIVE": stick_live, "R-ITEM-SAW-METAL": saw_metal, "R-ITEM-COPPER-TOOLS": copper_tools, "R-ITEM-PURPOSE": item_purpose, "R-ITEM-NO-HORN-PANES": lanterns, "R-ITEM-HAND-LANTERNS": lanterns,
              "R-ASSET-NO-REMAKE": no_remake, "R-CHAR-STYLES": player_styles, "R-CHAR-HAIR-STYLES": hair_any_body, "R-COMBAT-HIT-FELT": hit_felt, "R-COMBAT-DODGE": dodge, "R-COMBAT-SWORD": sword, "R-GOALS-ORDER": goals_order, "R-GOALS-TOOL-CARE": tool_care, "R-GOALS-CLOTHING-FIRST": clothing_first, "R-RES-MINE-SHAFTS": mine_shafts, "R-RES-LOG-PILES": log_piles, "R-HUD-SKILL-UP": skill_notice, "R-RES-COPPER-TIN": copper_in_tin_layer, "R-HAUL-SLEIGHS": haul_sleighs, "R-CTRL-PICKUP-RETICLE": pickup_reticle, "R-CTRL-GATHER-FROM-VIEW": gather_from_view, "R-HAUL-NO-BREAKAWAY": haul_no_breakaway, "R-BUILD-ROOF-65": roofs,
              "R-HUD-INNER-VOICE-GUIDE": inner_voice_guide, "R-HUD-INNER-VOICE-HELLO": inner_voice_hello, "R-HUD-INNER-VOICE-HINTS": inner_voice_hints, "R-HUD-INNER-VOICE-MISSING": inner_voice_missing, "R-HUD-RED-TEXT": red_text, "R-PLAYER-NAME-HIDE": name_hide, "R-CTRL-TRANSFER-HOTBAR": hotbar_transfer, "R-TEAM-CATEGORY-DOCS": category_docs, "R-CLOTH-STEALTH-GEAR": stealth_gear,
              "R-RES-ALL-ROCKS-BREAK": all_rocks_break, "R-RES-BOULDER-ORE": boulder_ore, "R-MAP-NO-GPS": no_gps, "R-MAP-BARK-SHARE": bark_share, "R-PLAYER-SWIM-REST": swim_rest, "R-HUD-ANGLE-INSPECT": angle_inspect, "R-PACK-INSTALL-FOLDER": install_folder, "R-SEA-LOG-RAFT": log_raft, "R-SEA-OUTRIGGED-CANOE": outrigged_canoe}

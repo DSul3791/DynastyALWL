@@ -2113,7 +2113,6 @@
 				"Used in Wooden - Railing",
 				"Used in Wooden - Hanging lantern",
 				"Used in Wooden - Lamp post",
-				"Used in Wooden - Lantern",
 				"Used in Scarecrow",
 				"Used in Wooden - Channel",
 				"Used in Wooden - Channel corner",
@@ -2505,7 +2504,6 @@
 				"Used in Wooden - Railing",
 				"Used in Wooden - Hanging lantern",
 				"Used in Wooden - Lamp post",
-				"Used in Wooden - Lantern",
 				"Used to build Large gardening plot",
 				"Used to build Medium gardening plot",
 				"Used to build Small gardening plot",
@@ -2646,7 +2644,7 @@
 				"Used in Iron - Brazier",
 				"Used in Iron - Hanging lantern",
 				"Used in Iron - Lamp post",
-				"Used in Iron - Lantern",
+				"Used in Iron - Oil lantern",
 				"Used in Torch stand",
 				"Used in Wall lantern",
 				"Used in Iron - Chisel",
@@ -5207,7 +5205,8 @@
 				"Smelted by a Primitive or Improved smelter from Tin ore, one ingot an ore"
 			],
 			"used_for": [
-				"Used in Bronze ingot"
+				"Used in Bronze ingot",
+				"Used in Tin - Candle lantern"
 			],
 			"obtainable_now": true
 		},
@@ -5563,13 +5562,13 @@
 		"candle": {
 			"name": "Candle",
 			"kind": "tool",
-			"description": "A wick dipped in tallow or beeswax. A small steady light, and what a wooden lantern burns.",
+			"description": "A wick dipped in tallow or beeswax. A small steady light, and what a candle lantern burns.",
 			"how_to_get": [
 				"Craft: 1 Tallow, 1 Plant fiber"
 			],
 			"used_for": [
 				"Used in Wooden - Hanging lantern",
-				"Used in Wooden - Lantern"
+				"Used in Tin - Candle lantern"
 			],
 			"obtainable_now": true
 		},
@@ -9211,24 +9210,16 @@
 		"horn_pane": {
 			"name": "Horn pane",
 			"kind": "material",
-			"description": "A thin pane of scraped horn. Lets lantern light through.",
-			"how_to_get": [
-				"Craft at a workbench: 1 Horn"
-			],
-			"used_for": [
-				"Used in Iron - Hanging lantern",
-				"Used in Iron - Lantern",
-				"Used in Wall lantern",
-				"Used in Wooden - Hanging lantern",
-				"Used in Wooden - Lantern",
-				"Used in Cold frame"
-			],
-			"obtainable_now": true
+			"description": "A thin pane of scraped horn. Retired: lanterns and cold frames use glass panes.",
+			"how_to_get": [],
+			"used_for": [],
+			"obtainable_now": false,
+			"status": "retired"
 		},
 		"lamp_oil": {
 			"name": "Lamp oil",
 			"kind": "material",
-			"description": "Oil from herring, linseed or walnuts. Burns three game days in an iron lantern.",
+			"description": "Oil from herring, linseed or walnuts. Burns three game days in an oil lantern.",
 			"how_to_get": [
 				"Craft at a campfire pot: 3 Herring",
 				"Craft at an oil press: 400 Linseed",
@@ -9236,17 +9227,18 @@
 			],
 			"used_for": [
 				"Used in Iron - Hanging lantern",
-				"Used in Iron - Lantern",
+				"Used in Iron - Oil lantern",
 				"Used in Wall lantern"
 			],
 			"obtainable_now": true
 		},
 		"wooden_lantern": {
-			"name": "Wooden - Lantern",
+			"name": "Tin - Candle lantern",
 			"kind": "tool",
-			"description": "A plank lantern with horn panes. Takes a candle; does not go out in the rain.",
+			"description": "A punched tin lantern with a cone hood and a door. Burns a candle: a dim light, and the rain puts it out.",
 			"how_to_get": [
-				"Craft at a workbench: 1 Plank, 1 Twine, 2 Horn pane, 1 Candle"
+				"Craft at a forge: 1 Tin ingot, 1 Candle",
+				"Buy from Durgrim"
 			],
 			"used_for": [
 				"Used in Wooden - Lamp post"
@@ -9254,11 +9246,11 @@
 			"obtainable_now": true
 		},
 		"wooden_lantern_dark": {
-			"name": "Wooden - Lantern",
+			"name": "Tin - Candle lantern",
 			"kind": "tool",
 			"description": "A lantern gone out. Press its key to light it, with a candle in your pack if it burned out.",
 			"how_to_get": [
-				"A lit lantern goes dark under water, when you put it out, or when its candle burns down (1 game day)"
+				"A lit lantern goes dark under water, in the rain, when you put it out, or when its candle burns down (1 game day)"
 			],
 			"used_for": [
 				"Light it again with its key; a burned-out one takes a Candle from your pack"
@@ -9266,11 +9258,12 @@
 			"obtainable_now": true
 		},
 		"iron_lantern": {
-			"name": "Iron - Lantern",
+			"name": "Iron - Oil lantern",
 			"kind": "tool",
-			"description": "An iron lantern with horn panes. Burns lamp oil; does not go out in the rain.",
+			"description": "An iron lantern with a hood and shutters, no glass. Burns lamp oil: a bright light that stays lit in the rain.",
 			"how_to_get": [
-				"Craft at a brick forge: 1 Iron ingot, 2 Horn pane, 1 Lamp oil"
+				"Craft at a brick forge: 1 Iron ingot, 1 Lamp oil",
+				"Buy from Durgrim"
 			],
 			"used_for": [
 				"Used in Iron - Lamp post",
@@ -9279,7 +9272,7 @@
 			"obtainable_now": true
 		},
 		"iron_lantern_dark": {
-			"name": "Iron - Lantern",
+			"name": "Iron - Oil lantern",
 			"kind": "tool",
 			"description": "A lantern gone out. Press its key to light it, with lamp oil in your pack if it burned out.",
 			"how_to_get": [
@@ -9295,7 +9288,7 @@
 			"kind": "placeable",
 			"description": "A plank lantern on a hook. Burns a candle a game day; rain cannot reach it.",
 			"how_to_get": [
-				"Build with a hammer (right click): 1 Plank, 1 Twine, 2 Horn pane, 1 Candle"
+				"Build with a hammer (right click): 1 Plank, 1 Twine, 2 Glass pane, 1 Candle"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9313,7 +9306,7 @@
 			"kind": "placeable",
 			"description": "An iron lantern on a hook. Lamp oil lasts three game days.",
 			"how_to_get": [
-				"Build with a hammer (right click): 1 Iron ingot, 2 Horn pane, 1 Lamp oil"
+				"Build with a hammer (right click): 1 Iron ingot, 2 Glass pane, 1 Lamp oil"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9331,7 +9324,7 @@
 			"kind": "placeable",
 			"description": "An iron lantern on a bracket arm. Lamp oil lasts three game days.",
 			"how_to_get": [
-				"Build with a hammer (right click): 1 Iron ingot, 2 Horn pane, 1 Lamp oil"
+				"Build with a hammer (right click): 1 Iron ingot, 2 Glass pane, 1 Lamp oil"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9401,9 +9394,9 @@
 		"wooden_lamp_post_kit": {
 			"name": "Wooden - Lamp post",
 			"kind": "placeable",
-			"description": "A wooden lantern on a pole with a hook arm. Rain cannot reach it.",
+			"description": "A candle lantern on a pole with a hook arm. Rain cannot reach it.",
 			"how_to_get": [
-				"Build with a hammer (right click): 3 Plank, 2 Twine, 1 Wooden - Lantern"
+				"Build with a hammer (right click): 3 Plank, 2 Twine, 1 Tin - Candle lantern"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9411,7 +9404,7 @@
 		"wooden_lamp_post": {
 			"name": "Wooden - Lamp post",
 			"kind": "structure",
-			"description": "A wooden lantern on a pole with a hook arm. Rain cannot reach it.",
+			"description": "A candle lantern on a pole with a hook arm. Rain cannot reach it.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -9421,7 +9414,7 @@
 			"kind": "placeable",
 			"description": "An iron lantern on a tall iron post.",
 			"how_to_get": [
-				"Build with a hammer (right click): 4 Iron ingot, 1 Iron - Lantern"
+				"Build with a hammer (right click): 4 Iron ingot, 1 Iron - Oil lantern"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9439,7 +9432,7 @@
 			"kind": "placeable",
 			"description": "An iron lantern on a stone post.",
 			"how_to_get": [
-				"Build with a hammer (right click): 8 Cobblestone, 2 Clay mortar, 1 Iron - Lantern"
+				"Build with a hammer (right click): 8 Cobblestone, 2 Clay mortar, 1 Iron - Oil lantern"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9673,9 +9666,9 @@
 		"wooden_cold_frame_kit": {
 			"name": "Cold frame",
 			"kind": "placeable",
-			"description": "A horn-paned box over a plot that keeps frost off seedlings.",
+			"description": "A glass-paned box over a plot that keeps frost off seedlings.",
 			"how_to_get": [
-				"Build with a hammer (right click): 3 Plank, 1 Twine, 4 Horn pane"
+				"Build with a hammer (right click): 3 Plank, 1 Twine, 4 Glass pane"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -9683,7 +9676,7 @@
 		"wooden_cold_frame": {
 			"name": "Cold frame",
 			"kind": "structure",
-			"description": "A horn-paned box over a plot that keeps frost off seedlings.",
+			"description": "A glass-paned box over a plot that keeps frost off seedlings.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -10229,13 +10222,11 @@
 		"horn": {
 			"name": "Horn",
 			"kind": "material",
-			"description": "A hollow horn from a goat, sheep or ox. Pressed thin it lets light through; carved, it holds a drink.",
+			"description": "A hollow horn from a goat, sheep or ox. Traders buy it. Nothing uses it yet.",
 			"how_to_get": [
 				"Dropped by mountain goat, wild sheep, bighorn, chamois, cow, goat, buffalo, pronghorn, wildebeest and rhino when worked with a knife"
 			],
-			"used_for": [
-				"Used in Horn pane"
-			],
+			"used_for": [],
 			"obtainable_now": true
 		},
 		"gut": {
@@ -14981,19 +14972,19 @@
 			"sections": [
 				{
 					"title": "Torch",
-					"text": "A stick, twine and plant fiber make a Simple - Torch; add tree sap and it is an Improved - Torch that burns twice as long. Either throws a wide light, wider than a wooden lantern's, but a simple one burns out in half a game day, and rain or water puts either out."
+					"text": "A stick, twine and plant fiber make a Simple - Torch; add tree sap and it is an Improved - Torch that burns twice as long. Either throws a wide light, wider than a candle lantern's, but a simple one burns out in half a game day, and rain or water puts either out."
 				},
 				{
-					"title": "Wooden - Lantern",
-					"text": "A plank frame with two horn panes and a candle inside, made at a workbench. Its light is smaller than a torch's, but it keeps burning in the rain. A candle lasts one game day. When it burns down, the lantern goes dark. Light it again, and it takes a fresh candle from your pack. Water still puts it out, so do not wade with it."
+					"title": "Tin - Candle lantern",
+					"text": "A punched tin drum with a cone hood, a door and a candle inside (the old pierced tin lantern), made at a forge or bought from Durgrim. The light comes out through the holes. Its light is dim, much smaller than a torch's. The rain puts it out, as it does a torch. A candle lasts one game day. When it burns down, the lantern goes dark. Light it again, and it takes a fresh candle from your pack."
 				},
 				{
-					"title": "Iron - Lantern",
-					"text": "Iron and horn panes, burning lamp oil, made at a brick forge. It throws more light than a torch, and well over a wooden lantern, and one fill of oil lasts three game days. Rain does not trouble it. It takes iron."
+					"title": "Iron - Oil lantern",
+					"text": "An iron lantern with a hood and shutters, no glass, burning lamp oil, made at a brick forge or bought from Durgrim with its oil. It throws far more light than a candle lantern, and one fill of oil lasts three game days. Rain does not trouble it. It takes iron."
 				},
 				{
 					"title": "Candle",
-					"text": "One tallow or one beeswax and one plant fiber make three candles, by hand. A candle gives a small, steady light for indoors and keeps a wooden lantern going."
+					"text": "One tallow or one beeswax and one plant fiber make three candles, by hand. A candle gives a small, steady light for indoors and keeps a candle lantern going."
 				},
 				{
 					"title": "Lamp oil",

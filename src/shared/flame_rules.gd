@@ -1,7 +1,7 @@
 extends RefCounted
 
-# Held flames and the wet (Dave, 4 Nov 2026): a torch goes out under water and in the open rain; a carried lantern (buildables plan B4) burns in the rain
-# behind its horn panes but goes out under water. A torch (items.json "goes_out") stays the same item when it goes out (Dave 16 Nov 2026: "There should be no
+# Held flames and the wet (Dave, 4 Nov 2026): a torch goes out under water and in the open rain; a carried lantern (buildables plan B4) goes out under
+# water. An oil lantern burns on in the rain; a candle lantern (rain_douses) does not (Dave 20 Dec 2026). A torch (items.json "goes_out") stays the same item when it goes out (Dave 16 Nov 2026: "There should be no
 # such thing as a doused torch"): its slot's instance data is marked "out" until it is lit again. A lantern names "doused_item", the dark lantern it becomes,
 # whose row names "relit_item". "rain_douses": the rain puts it out too. The client watches its own hands (it knows the held slot) and asks the server (ACT_DOUSE).
 

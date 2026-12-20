@@ -6856,7 +6856,8 @@
 			"craft_s": 8.0,
 			"known": true,
 			"station": "workbench",
-			"station_level": 1
+			"station_level": 1,
+			"retired": true
 		},
 		"lamp_oil": {
 			"number": 349,
@@ -6878,20 +6879,12 @@
 		},
 		"wooden_lantern": {
 			"number": 350,
-			"name": "Wooden - Lantern",
+			"name": "Tin - Candle lantern",
 			"category": "Tools",
 			"needs": [
 				[
-					"lumber",
+					"tin_ingot",
 					1
-				],
-				[
-					"twine",
-					1
-				],
-				[
-					"horn_pane",
-					2
 				],
 				[
 					"candle",
@@ -6904,21 +6897,17 @@
 			],
 			"craft_s": 8.0,
 			"known": true,
-			"station": "workbench",
-			"station_level": 1
+			"station": "forge",
+			"note": "Dave 20 Dec 2026: hand lanterns are simple hooded lanterns, all metal, no glass, with shutters (the punched tin Paul Revere lantern). Id kept for saves."
 		},
 		"iron_lantern": {
 			"number": 351,
-			"name": "Iron - Lantern",
+			"name": "Iron - Oil lantern",
 			"category": "Tools",
 			"needs": [
 				[
 					"iron_ingot",
 					1
-				],
-				[
-					"horn_pane",
-					2
 				],
 				[
 					"lamp_oil",
