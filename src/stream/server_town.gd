@@ -35,6 +35,7 @@ var _plans: Dictionary = {}          # plan file -> its pieces (a town building'
 var _segs: Dictionary = {}           # job id -> the crew's live line {"a", "b", "n", "trees", "chunks"} (not saved: rebuilt from the job)
 var _work_s: float = -1.0            # game seconds of the last work step
 var _dirty: bool = false
+var _saved_ms: int = -1000000   # Time.get_ticks_msec() of the last save (_save_soon)
 
 
 func setup(dir: String) -> void:
@@ -257,11 +258,10 @@ func _hire_next(t: Dictionary, now: float) -> void:
 
 	if not placed and str(t.get("blacksmith", {}).get("state", "")) in ["site", "placing"] and str(t.get("wagon", {}).get("state", "")) != "site" and _day(_now()) >= int(t["blacksmith"].get("retry_day", 0)):
 		if cfg.get("works", {}).get("blacksmith", {}).has("plan"):
-			_place_plan(t, "blacksmith")   # the Blacksmith shop plan (Dave 20 Dec 2026: every town building a blueprint): shop, forge shed, house, yard
+			placed = _place_plan(t, "blacksmith")   # the Blacksmith shop plan (Dave 20 Dec 2026: every town building a blueprint): shop, forge shed, house, yard
 		else:
 			_place_in_yard(t, "blacksmith")   # one spot a tick, never in the same tick as the wagon's
-
-		placed = true
+			placed = true
 		_dirty = true
 
 	if (t.get("works", []) as Array).has("blacksmith") and not _has_role(t, "smith") and not _rows_of("smith").is_empty():
@@ -278,9 +278,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 			_dirty = true
 
 		if not placed and str(t.get(w, {}).get("state", "")) in ["site", "placing"] and _day(_now()) >= int(t[w].get("retry_day", 0)):
-			_place_plan(t, w)
-			placed = true
-			_dirty = true
+			placed = _place_plan(t, w)   # a lot that is still being levelled lets the next building's step run (Lane A #2724)
 
 		before = w
 
@@ -511,9 +509,7 @@ func tick(_delta: float) -> void:
 		for t in towns:
 			_stop_orders(t)
 
-		if _dirty:
-			save()
-
+		_save_soon()
 		return
 
 	for t in towns:
@@ -556,8 +552,12 @@ func tick(_delta: float) -> void:
 
 	_work(now)
 	_sell(now)
+	_save_soon()
 
-	if _dirty:
+
+# The town file at most every save_every_s (Lane A #2724: a save cost about 10 ms, and work marks the town changed nearly every tick).
+func _save_soon() -> void:
+	if _dirty and Time.get_ticks_msec() - _saved_ms >= int(float(cfg.get("save_every_s", 10.0)) * 1000.0):
 		save()
 
 
@@ -1732,7 +1732,7 @@ func _place_in_yard(t: Dictionary, w: String) -> void:
 # A town building from its plan (works[w].plan, a saved building plan's file: {"name", "pieces": [{bp, dx, dy, dz, yaw, lift}]}). State "site":
 # Pax tries a spot (_plan_spot) by its first piece (the anchor, on the ground); taken, the rest follow at the anchor site's height ("placing"), about
 # place_ms of pieces a tick, in the plan's order (the server snaps each to those down). Then one build order takes the sites from the ground up.
-func _place_plan(t: Dictionary, w: String) -> void:
+func _place_plan(t: Dictionary, w: String) -> bool:   # true when it laid or tried a piece this tick
 	var wc: Dictionary = cfg.get("works", {}).get(w, {})
 	var pieces: Array = _plan_pieces(str(wc.get("plan", "")))
 	var what: String = str(wc.get("name", "the " + w))
@@ -1741,7 +1741,8 @@ func _place_plan(t: Dictionary, w: String) -> void:
 	if pieces.is_empty():
 		t[w] = {"state": "site", "retry_day": _day(_now()) + 1000}
 		_log(t, "Pax: no plan for %s" % what)
-		return
+		_dirty = true
+		return false
 
 	if str(b["state"]) == "site":
 		var spot: Dictionary = _plan_spot(t, w, int(b.get("try", 0)))
@@ -1749,7 +1750,8 @@ func _place_plan(t: Dictionary, w: String) -> void:
 		if spot.is_empty():
 			t[w] = {"state": "site", "retry_day": _day(_now()) + int(wc.get("retry_days", 1))}
 			_log(t, "Pax: no spot takes %s; he tries again later" % what)
-			return
+			_dirty = true
+			return false
 
 		var lot: Dictionary = {}   # the lot is cleared of trees and levelled first (Lane A inn check: on a 5.5 to 7.5 m slope the walls gapped)
 
@@ -1759,10 +1761,10 @@ func _place_plan(t: Dictionary, w: String) -> void:
 
 		if lot.is_empty():
 			_level_lot(t, w, int(b.get("try", 0)), spot["rect"], what)
-			return
+			return false
 
 		if str(lot.get("state", "")) != "done":
-			return   # the workers clear and level it
+			return false   # the workers clear and level it
 
 		var yaw: int = int(spot["yaw"])
 		var anchor: Vector2 = spot["anchor"]
@@ -1772,19 +1774,21 @@ func _place_plan(t: Dictionary, w: String) -> void:
 		if not got.has("id"):
 			b["try"] = int(b.get("try", 0)) + 1
 			_log(t, "Pax: %s does not go there (%s)" % [what, str(got.get("why", ""))])
-			return
+			_dirty = true
+			return true
 
 		t[w] = {"state": "placing", "anchor": [anchor.x, float(got["y"]), anchor.y], "yaw": yaw, "i": 1, "sites": [[int(got["id"]), anchor.x, anchor.y, float(got["y"]), 0]], "refused": 0}
 		_log(t, "Pax lays out %s (%d pieces)" % [what, pieces.size()])
-		return
+		_dirty = true
+		return true
 
 	var base: Vector3 = Vector3(float(b["anchor"][0]), float(b["anchor"][1]), float(b["anchor"][2]))
 	var turn: float = deg_to_rad(float(b["yaw"]))
-	var until: int = Time.get_ticks_usec() + int(float(wc.get("place_ms", 4.0)) * 1000.0)
+	items.crew_batch(true, base, float(wc.get("rows_reach_m", 60.0)))   # the rows near the building, kept between ticks (read again now and then)
+	var until: int = Time.get_ticks_usec() + int(float(wc.get("place_ms", 4.0)) * 1000.0)   # after the row read (Lane A #2724: a read over 4 ms laid nothing)
+	var laid: int = 0
 
-	items.crew_batch(true, base, float(wc.get("rows_reach_m", 60.0)))
-
-	while int(b["i"]) < pieces.size() and Time.get_ticks_usec() < until:
+	while int(b["i"]) < pieces.size() and (laid == 0 or Time.get_ticks_usec() < until):   # at least one piece a tick
 		var piece: Dictionary = pieces[int(b["i"])]
 		var at: Vector3 = base + Vector3(float(piece["dx"]), float(piece["dy"]), float(piece["dz"])).rotated(Vector3.UP, turn)
 		var got: Dictionary = items.crew_place_piece(int(piece["bp"]), at, int(round(fposmod(float(piece["yaw"]) + float(b["yaw"]), 360.0))) % 360, int(piece.get("lift", 0)), str(t["id"]))
@@ -1796,11 +1800,13 @@ func _place_plan(t: Dictionary, w: String) -> void:
 			b["why"] = str(got.get("why", ""))
 
 		b["i"] = int(b["i"]) + 1
+		laid += 1
 
 	items.crew_batch(false)
+	_dirty = true
 
 	if int(b["i"]) < pieces.size():
-		return
+		return true
 
 	var sites: Array = b["sites"]
 	sites.sort_custom(func(p, q): return snappedf(float(p[3]), 0.1) < snappedf(float(q[3]), 0.1) or (snappedf(float(p[3]), 0.1) == snappedf(float(q[3]), 0.1) and int(p[4]) < int(q[4])))   # from the ground up; at one height, in the plan's order
@@ -1812,6 +1818,7 @@ func _place_plan(t: Dictionary, w: String) -> void:
 		"prio": int(wc.get("prio", 430)), "after": [], "stock": {}, "spare": {}})
 	_order_ready(t["jobs"].back())
 	_log(t, "Pax: %s laid out, %d sites%s; the workers build it from the ground up" % [what, sites.size() + 1, " (%d pieces refused: %s)" % [int(b["refused"]), str(b.get("why", ""))] if int(b["refused"]) > 0 else ""])
+	return true
 
 
 # Spot k for building w: {"anchor": Vector2 (the plan's first piece), "yaw": degrees}, the front (the plan's +z) toward the founding stone. The
@@ -3186,6 +3193,7 @@ func _log(t: Dictionary, text: String) -> void:
 
 func save() -> void:
 	_dirty = false
+	_saved_ms = Time.get_ticks_msec()
 
 	if store_dir != "":
 		ItemsScript._write_file(store_dir + "/" + FILE, JSON.stringify({"version": 1, "towns": towns, "staff": staff}, "\t"))

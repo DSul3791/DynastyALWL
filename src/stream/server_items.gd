@@ -7762,6 +7762,7 @@ func _crew_place(row: Dictionary, spot: Vector3, yaw_deg: int, lift: int, town_i
 		_crew_inv.hotbar_slots = 10   # the hammer must be on a hand bar (_heaviest_hammer_slot; Lane A #2716: a container has none)
 		_crew_inv.add(table.number_of("iron_hammer"), 1)
 
+	_rows_spot = spot
 	var notice: Callable = send_notice
 	_crew_said = ""
 	send_notice = _crew_hear
@@ -8835,8 +8836,14 @@ func support_strength_at(at: Vector3, now_game_s: float = -1.0) -> float:
 # Placed foundations as {"pos", "state"} rows, for pieces to snap to.
 # Foundations and building pieces, for PlacementRules.snap (anchors and joins).
 func _foundation_rows() -> Array:
-	if _rows_batch:
-		return _rows_cache   # a town crew lays out a plan (crew_batch): the rows near it, read once a tick
+	if _rows_batch:   # a town crew lays out a plan (crew_batch): the rows near this piece, from those near the building
+		var near: Array = []
+
+		for row in _rows_cache:
+			if Vector2((row["pos"] as Vector3).x - _rows_spot.x, (row["pos"] as Vector3).z - _rows_spot.z).length() <= PLACE_EDITS_REACH_M:
+				near.append(row)
+
+		return near
 
 	var rows: Array = []
 
@@ -8858,20 +8865,32 @@ func _foundation_row(it: Dictionary) -> Dictionary:
 
 # A town crew's plan layout (Lane A #2724: a plan piece cost about 18 ms, most of it the whole-world walk of _foundation_rows for each piece):
 # on, the rows within `reach` of `near` are read once and every piece placed meanwhile joins them; off, each placement reads them again.
+# The rows are kept between ticks for the same building and read again every ROWS_KEEP_BATCHES batches (Lane A #2724: the whole-world read
+# alone could take over 4 ms); each piece then looks only at the rows within PLACE_EDITS_REACH_M of it.
+const ROWS_KEEP_BATCHES := 30
 var _rows_batch: bool = false
 var _rows_cache: Array = []
+var _rows_near: Vector3 = Vector3.INF   # the building the cache is for
+var _rows_age: int = 0
+var _rows_spot: Vector3 = Vector3.ZERO   # the piece being placed
 
 
 func crew_batch(on: bool, near: Vector3 = Vector3.ZERO, reach: float = 60.0) -> void:
 	_rows_batch = false
-	_rows_cache = []
 
 	if not on:
 		return
 
-	for row in _foundation_rows():
-		if Vector2((row["pos"] as Vector3).x - near.x, (row["pos"] as Vector3).z - near.z).length() <= reach:
-			_rows_cache.append(row)
+	_rows_age += 1
+
+	if near != _rows_near or _rows_age > ROWS_KEEP_BATCHES:
+		_rows_cache = []
+		_rows_near = near
+		_rows_age = 0
+
+		for row in _foundation_rows():
+			if Vector2((row["pos"] as Vector3).x - near.x, (row["pos"] as Vector3).z - near.z).length() <= reach:
+				_rows_cache.append(row)
 
 	_rows_batch = true
 
