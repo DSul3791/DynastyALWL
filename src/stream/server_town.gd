@@ -208,6 +208,10 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		plan_mining(t)
 		_dirty = true
 
+	if not t.has("carting") and _yard_done(t) and t.get("jobs", []).any(func(j): return str(j.get("kind", "")) == "log"):
+		plan_carting(t)
+		_dirty = true
+
 
 func _yard_done(t: Dictionary) -> bool:
 	for job in t.get("jobs", []):
@@ -428,6 +432,10 @@ func tick(_delta: float) -> void:
 
 		_log(t, "day %d wages paid; funds %d copper%s" % [today, int(t["funds_copper"]), "; unpaid: " + ", ".join(unpaid) if not unpaid.is_empty() else ""])
 		_dirty = true
+
+	for t in towns:
+		if t.has("carting"):
+			_make_sleigh(t)
 
 	_work(now)
 	_sell(now)
@@ -940,6 +948,146 @@ func plan_mining(t: Dictionary) -> void:
 	_log(t, "Pax: mining along %s in %d pieces, the town's end first" % [road["name"], points.size() - 1])
 
 
+# Stage 7 (design plan "Hauling"): once the yard is ready, one haul order a logging piece, after that piece's logging: a worker drags the town's
+# log sleigh to the piece's roadside piles, loads hauling.load logs (a log sleigh holds 7, structures.json max_units) and lays them on the
+# yard's piles. No tool. The town's sleigh: the workers make one from hauling.sleigh_logs of the town's own logs (log sleigh: 4 logs; thread
+# pick, open to Dave: the sticks and twine are gathered, no cost; no trader sells a sleigh). Not drawn yet: the logs move with the hauler.
+func plan_carting(t: Dictionary) -> void:
+	t["carting"] = true
+	var jobs: Array = t["jobs"]
+	var add: Array = []
+
+	for job in jobs:
+		if str(job.get("kind", "")) != "log":
+			continue
+
+		add.append({"id": str(job["id"]).replace("_log", "_cart"), "kind": "cart", "name": str(job["name"]).replace("logging", "hauling"), "a": job["a"], "src": str(job["id"]),
+			"prio": int(job["prio"]), "after": [str(job["id"]), "%s_yard1" % t["id"]], "load": {}})
+
+	for job in add:
+		jobs.append(job)
+		_order_ready(job)
+
+	_log(t, "Pax: %d haul orders, the roadside log piles to the yard" % add.size())
+
+
+# The workers make the town's log sleigh (hauling.sleighs) from its own logs: the yard's piles first, then the roadside piles.
+func _make_sleigh(t: Dictionary) -> void:
+	var hc: Dictionary = cfg.get("hauling", {})
+
+	if int(t.get("sleighs", 0)) >= int(hc.get("sleighs", 1)) or items == null:
+		return
+
+	if int(t.get("sleigh_day", -1)) >= _day(_now()):
+		return   # one try a game day
+
+	t["sleigh_day"] = _day(_now())
+	var need: int = int(hc.get("sleigh_logs", 4))
+	var have: Array = []   # [[pile id, logs on it]] the town's piles, the yard's first
+	var ids: Array = []
+	var yard: Dictionary = t.get("yard", {})
+
+	for kind in yard.get("pile_order", []):   # the yard's log piles only (its goods piles share the "piles" record)
+		ids.append(yard.get("piles", {}).get(kind, -1))
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) == "log":
+			ids.append_array((job.get("piles", {}) as Dictionary).values())
+
+	var took: int = 0
+
+	for id in ids:
+		if took >= need:
+			break
+
+		var got: Array = items.crew_pile_take(int(id), str(t["id"]), need - took)
+		took += int(got[1])
+		have.append(got)
+
+	if took < need:
+		for got in have:
+			if int(got[1]) > 0:
+				_yard_logs(t, int(got[0]), int(got[1]))   # not enough logs yet: they go to the yard and wait there
+
+		return
+
+	t["sleighs"] = int(t.get("sleighs", 0)) + 1
+	_dirty = true
+	_log(t, "the workers made a %s from %d town logs" % [str(hc.get("sleigh", "log_sleigh")), need])
+
+
+static func _load_size(load: Dictionary) -> int:
+	var n: int = 0
+
+	for kind in load:
+		n += int(load[kind])
+
+	return n
+
+
+# One hauler step at the roadside: logs off the piece's next pile onto the sleigh. A full sleigh, or a part load with no pile left, goes to the
+# yard (work_spot; plan() unloads it on arrival). No pile and an empty sleigh: done.
+func _cart_step(t: Dictionary, job: Dictionary) -> bool:
+	if bool(job.get("deliver", false)):
+		return false
+
+	var cap: int = int(cfg.get("hauling", {}).get("load", 7))
+	var load: Dictionary = job.get("load", {})
+	var src: Dictionary = {}
+
+	for j in t.get("jobs", []):
+		if str(j["id"]) == str(job.get("src", "")):
+			src = j
+
+	var piles: Dictionary = src.get("piles", {})
+
+	for key in src.get("pile_order", []):
+		var spot: Variant = src.get("spots", {}).get(key)
+
+		if spot == null:
+			continue   # a pile from before the haulers (no spot saved)
+
+		var number: int = int(str(key).substr(1).split("_")[0])
+		var id: int = items.crew_pile_find(int(piles.get(key, -1)), _v3(Vector2(float(spot[0]), float(spot[1]))), number, str(t["id"]))
+
+		if id < 0:
+			continue
+
+		piles[key] = id
+		var got: Array = items.crew_pile_take(id, str(t["id"]), cap - _load_size(load))
+
+		if int(got[1]) <= 0:
+			continue
+
+		load[str(int(got[0]))] = int(load.get(str(int(got[0])), 0)) + int(got[1])
+		job["load"] = load
+		job["at"] = spot
+
+		if _load_size(load) >= cap:
+			_to_yard(job)
+
+		return false
+
+	if not load.is_empty():
+		_to_yard(job)
+		return false
+
+	return _finish(t, job, "%s done: the roadside piles are in the yard" % str(job.get("name", "hauling")))
+
+
+# A hauler at the yard lays the sleigh's logs on the yard's piles.
+func _unload(t: Dictionary, job: Dictionary) -> void:
+	var n: int = 0
+
+	for kind in job.get("load", {}):
+		_yard_logs(t, int(kind), int(job["load"][kind]))
+		n += int(job["load"][kind])
+
+	t["logs_hauled"] = int(t.get("logs_hauled", 0)) + n
+	job["load"] = {}
+	job["deliver"] = false
+	_dirty = true
+
 # One miner's step: stones (now and then flint or ore) off the rock nearest the road piece into the job's pack. A full pack, or no rock left
 # with a part pack, goes to the yard (work_spot; plan() lays it on the piles on arrival). No rock and an empty pack empty_tries times: done.
 func _mine_step(t: Dictionary, job: Dictionary) -> bool:
@@ -991,6 +1139,10 @@ func _to_yard(job: Dictionary) -> void:
 
 # A miner at the yard lays the pack on the yard's goods piles, one pile per item in a row along the yard's near end.
 func _deliver(t: Dictionary, job: Dictionary) -> void:
+	if str(job["kind"]) == "cart":
+		_unload(t, job)
+		return
+
 	var y: Dictionary = t["yard"]
 	var piles: Dictionary = y.get("piles", {})
 	var goods: Array = y.get("goods", [])
@@ -1112,6 +1264,8 @@ func _log_carry(t: Dictionary, job: Dictionary, at: Vector3, height: float) -> v
 	var order: Array = job["pile_order"]
 	var counts: Dictionary = job.get("counts", {})
 	job["counts"] = counts
+	var spots: Dictionary = job.get("spots", {})   # pile key -> [x, z]: the haulers find the pile again (world ids change over a restart)
+	job["spots"] = spots
 	var cap: int = int(lc.get("pile_logs", 200))
 	var rot: float = _pile_rot(along, out)
 
@@ -1133,6 +1287,7 @@ func _log_carry(t: Dictionary, job: Dictionary, at: Vector3, height: float) -> v
 			var slot: int = order.filter(func(o): return str(o).begins_with(side)).find(key)
 			var spot: Vector2 = a + along * 0.5 + out * (float(lc.get("pile_out_m", 4.5)) + float(lc.get("row_m", 4.0)) * float(slot))
 			piles[key] = items.crew_pile_logs(int(piles.get(key, -1)), _v3(spot), int(row[0]), put, rot, str(t["id"]))
+			spots[key] = [spot.x, spot.y]
 			counts[key] = int(counts.get(key, 0)) + put
 			left_n -= put
 			t["logs_piled"] = int(t.get("logs_piled", 0)) + put
@@ -1306,6 +1461,18 @@ func _claimable(t: Dictionary, job: Dictionary) -> bool:
 		if not _done(t, str(id)):
 			return false
 
+	if str(job.get("kind", "")) == "cart":   # one hauler a sleigh, and no more sleighs out than the town has
+		if not (job["workers"] as Array).is_empty():
+			return false
+
+		var out: int = 0
+
+		for j in t.get("jobs", []):
+			if str(j.get("kind", "")) == "cart" and not (j.get("workers", []) as Array).is_empty():
+				out += 1
+
+		return out < int(t.get("sleighs", 0))
+
 	return true
 
 
@@ -1422,6 +1589,14 @@ func work_spot(rec: Dictionary) -> Vector3:
 	elif str(job["kind"]) == "mine" and bool(job.get("deliver", false)):
 		var g: Vector3 = _goods_spot(t["yard"], 0)
 		at = Vector2(g.x, g.z)
+	elif str(job["kind"]) == "cart":
+		var p1: Array = job.get("at", job["a"])
+
+		if bool(job.get("deliver", false)):
+			var yp: Vector3 = _pile_spot(t["yard"], 0)
+			p1 = [yp.x, yp.z]
+
+		at = Vector2(float(p1[0]), float(p1[1]))
 	elif str(job["kind"]) in ["log", "mine"]:
 		var p0: Array = job["at"] if job.has("at") else job["a"]   # by the last tree felled, or at the piece's town end
 		at = Vector2(float(p0[0]), float(p0[1]))
@@ -1508,6 +1683,9 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 	if str(job["kind"]) == "mine":
 		return _mine_step(t, job)
 
+	if str(job["kind"]) == "cart":
+		return _cart_step(t, job)
+
 	if int(job["row"]) < int(job["rows"]):
 		var row: Dictionary = _row_seg(t, job, int(job["row"]))
 
@@ -1561,27 +1739,31 @@ func _haul_step(t: Dictionary, job: Dictionary) -> bool:
 		job["i"] = int(job["i"]) + 1   # nothing left here: the next stop
 		return false
 
+	for row in taken:
+		_yard_logs(t, int(row[0]), int(row[1]))
+
+	return false
+
+
+# Lays `count` logs of item `number` on the yard's pile of that kind (one pile per kind along the yard's far end).
+func _yard_logs(t: Dictionary, number: int, count: int) -> void:
 	var y: Dictionary = t["yard"]
 	var piles: Dictionary = y.get("piles", {})
 	var dir: Vector2 = Vector2.from_angle(float(y["dir"]))
+	var kind: String = str(number)
 
-	for row in taken:
-		var kind: String = str(int(row[0]))
+	if not piles.has(kind):
+		piles[kind] = -1
 
-		if not piles.has(kind):
-			piles[kind] = -1
+	var order: Array = y.get("pile_order", [])
 
-		var order: Array = y.get("pile_order", [])
+	if not order.has(kind):
+		order.append(kind)   # each kind keeps its slot along the yard's end (the saved piles Dictionary comes back sorted)
+		y["pile_order"] = order
 
-		if not order.has(kind):
-			order.append(kind)   # each kind keeps its slot along the yard's end (the saved piles Dictionary comes back sorted)
-			y["pile_order"] = order
-
-		piles[kind] = items.crew_pile_logs(int(piles[kind]), _pile_spot(y, order.find(kind)), int(row[0]), int(row[1]), -dir.orthogonal().angle(), str(t["id"]))
-		t["logs_piled"] = int(t.get("logs_piled", 0)) + int(row[1])
-
+	piles[kind] = items.crew_pile_logs(int(piles[kind]), _pile_spot(y, order.find(kind)), number, count, -dir.orthogonal().angle(), str(t["id"]))
+	t["logs_piled"] = int(t.get("logs_piled", 0)) + count
 	y["piles"] = piles
-	return false
 
 
 # Pile slot k along the yard's far end, 4 m apart.

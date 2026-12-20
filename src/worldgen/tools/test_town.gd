@@ -553,6 +553,39 @@ func _init() -> void:
 	check(is_equal_approx(float(st["sell_part"]), 0.2), "the share holds for the rest of the month")
 	st.erase("works")
 
+	# Hauling (plan stage 7): one haul order per logging piece, after its logging and the yard. The workers make a log sleigh from 4 town logs;
+	# one worker a sleigh loads 7 logs off the piece's roadside piles and lays them on the yard's log piles.
+	scan_town.plan_carting(st)
+	var cart_jobs: Array = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) == "cart")
+	check(cart_jobs.size() == mountain_pieces and str(cart_jobs[1]["src"]) == str(lj2["id"]) and (cart_jobs[1]["after"] as Array).has(lj2["id"]), "one haul order per logging piece, after its logging (%d of %d)" % [cart_jobs.size(), mountain_pieces])
+	var cj: Dictionary = cart_jobs[1]
+	cj["after"] = []
+	check(not scan_town._claimable(st, cj), "no sleigh yet: nobody hauls")
+	var roadside: int = int(wet.piles.get(900, 0)) + int(wet.piles.get(901, 0))
+	scan_town._make_sleigh(st)
+	check(int(st.get("sleighs", 0)) == 1 and int(wet.piles.get(900, 0)) + int(wet.piles.get(901, 0)) == roadside - 4 and int(wet.piles.get(800, 0)) == 32, "the workers make a sleigh from 4 roadside logs, no stones (%d sleigh)" % int(st.get("sleighs", 0)))
+	check(scan_town._claimable(st, cj), "with the sleigh the haul order is open")
+	cj["workers"] = ["w1"]
+	var other_cart: Dictionary = cart_jobs[0]
+	other_cart["after"] = []
+	check(not scan_town._claimable(st, cj) and not scan_town._claimable(st, other_cart), "one hauler a sleigh: no helper, no second haul order")
+	cj["state"] = "working"
+	scan_town._step_job(st, cj)
+	check(bool(cj.get("deliver", false)) and int(cj["load"]["7"]) == 7 and str(cj["state"]) == "claimed", "one step loads 7 logs; the hauler takes them to the yard (%s)" % str(cj["load"]))
+	scan_town._step_job(st, cj)
+	check(int(cj["load"]["7"]) == 7, "no more logs while the sleigh goes to the yard")
+	scan_town._deliver(st, cj)
+	check(int(st.get("logs_hauled", 0)) == 7 and (cj["load"] as Dictionary).is_empty() and (st["yard"]["pile_order"] as Array).has("7"), "7 logs on the yard's log pile (%d hauled)" % int(st.get("logs_hauled", 0)))
+	wet.piles[900] = 3
+	wet.piles[901] = 0
+	cj["state"] = "working"
+	scan_town._step_job(st, cj)
+	check(int(cj["load"]["7"]) == 3 and not bool(cj.get("deliver", false)), "a part load: 3 logs, the hauler looks for more")
+	scan_town._step_job(st, cj)
+	check(bool(cj.get("deliver", false)), "no pile left: the part load goes to the yard")
+	scan_town._deliver(st, cj)
+	check(scan_town._step_job(st, cj) and int(st["logs_hauled"]) == 10, "an empty sleigh and no pile left: the piece's hauling is done (%d hauled)" % int(st["logs_hauled"]))
+
 	wet.ground_material = func(_x, z): return "sand" if z < 4900.0 else "loam"
 	var piece_a: Vector2 = Vector2(19700.0, 5000.0)
 	var piece_b: Vector2 = Vector2(19725.0, 5000.0)

@@ -148,7 +148,7 @@ A worker always has two of the main tool for the job. The hotbar counts as the i
 - The manager pays for all tools from the town funds.
 
 **Built (stage 6 tool rule, not yet played):**
-- A new hire brings two stone axes and two wooden hoes (worker) or two stone pickaxes (miner). Thread pick, open to Dave: no trader sells a hoe or a pickaxe now.
+- A new hire brings two stone axes and two wooden hoes (worker) or two stone pickaxes (miner). Thread pick, open to Dave. Hob sells stone pickaxes and wooden hoes (#2712).
 - Each work step takes uses off one tool (`town.json` `tools.uses_a_step`): about 200 axe blows and 300 pickaxe blows a work day. At 0 uses the tool breaks.
 - At the wage pay the manager buys the missing tools: the highest tier on a trader's shelf that the funds pay for. The town log records each buy.
 - No tool: the worker takes only orders that need no tool. The town log tells the manager.
@@ -216,6 +216,12 @@ Workers put the logs in long piles beside Mountain Rd. Anyone with a wagon and h
 - A pile keeps one log type. A second type starts a second pile beside it.
 - The piles belong to the town. Open question: a player takes logs from a town pile free, or pays the town the vendor price.
 - The town's haulers move logs from the roadside piles to the storage yard when the town has a wagon or sleigh.
+
+**Built (stage 7 hauling, not yet played):**
+- Once the yard is ready, Pax puts one haul order on each logging piece. It starts after that piece's logging.
+- The workers make one log sleigh from 4 of the town's logs. Thread pick, open to Dave: the sticks and twine cost nothing. No trader sells a sleigh.
+- One worker drags each sleigh. The worker loads 7 logs (a log sleigh holds 7) off the roadside piles and lays them on the yard's piles.
+- Not yet: the sleigh is not drawn; the logs move with the worker. No wagon or horse.
 - The manager sells logs from the storage yard to the vendors (as now: up to 20 a day).
 
 ## Money
