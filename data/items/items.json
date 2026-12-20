@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1797,
+	"next_number": 1811,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -12370,6 +12370,146 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"note": "Placed piece: row state 621 (Dave 19 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 497); cost half of fortified_floor."
+			},
+			"thatch_triangle_roof": {
+				"number": 1797,
+				"name": "Crude - Triangle roof 45",
+				"description": "A 4 m triangle roof rising to a point at 45 degrees. Six together make a pavilion roof.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 622 (Dave 20 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 498); cost thatch_roof times 1.75."
+			},
+			"thatch_triangle_roof_65": {
+				"number": 1798,
+				"name": "Crude - Triangle roof 65",
+				"description": "A 4 m triangle roof rising to a point at a low slope. Six together make a pavilion roof.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 623 (Dave 20 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 499); cost thatch_roof times 1.75."
+			},
+			"log_triangle_roof": {
+				"number": 1799,
+				"name": "Rustic - Triangle roof 45",
+				"description": "A 4 m triangle roof rising to a point at 45 degrees. Six together make a pavilion roof.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 624 (Dave 20 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 500); cost log_roof times 1.75."
+			},
+			"log_triangle_roof_65": {
+				"number": 1800,
+				"name": "Rustic - Triangle roof 65",
+				"description": "A 4 m triangle roof rising to a point at a low slope. Six together make a pavilion roof.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 625 (Dave 20 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 501); cost log_roof times 1.75."
+			},
+			"wood_triangle_roof": {
+				"number": 1801,
+				"name": "Refined - Triangle roof 45",
+				"description": "A 4 m triangle roof rising to a point at 45 degrees. Six together make a pavilion roof.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 626 (Dave 20 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 502); cost roof_section times 1.75."
+			},
+			"wood_triangle_roof_65": {
+				"number": 1802,
+				"name": "Refined - Triangle roof 65",
+				"description": "A 4 m triangle roof rising to a point at a low slope. Six together make a pavilion roof.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 627 (Dave 20 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 503); cost roof_section times 1.75."
+			},
+			"stone_triangle_roof": {
+				"number": 1803,
+				"name": "Sturdy - Triangle roof 45",
+				"description": "A 4 m triangle roof rising to a point at 45 degrees. Six together make a pavilion roof.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 628 (Dave 20 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 504); cost stone_roof times 1.75."
+			},
+			"stone_triangle_roof_65": {
+				"number": 1804,
+				"name": "Sturdy - Triangle roof 65",
+				"description": "A 4 m triangle roof rising to a point at a low slope. Six together make a pavilion roof.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 629 (Dave 20 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 505); cost stone_roof times 1.75."
+			},
+			"brick_triangle_roof": {
+				"number": 1805,
+				"name": "Superior - Triangle roof 45",
+				"description": "A 4 m triangle roof rising to a point at 45 degrees. Six together make a pavilion roof.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 630 (Dave 20 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 506); cost brick_roof times 1.75."
+			},
+			"brick_triangle_roof_65": {
+				"number": 1806,
+				"name": "Superior - Triangle roof 65",
+				"description": "A 4 m triangle roof rising to a point at a low slope. Six together make a pavilion roof.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 631 (Dave 20 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 507); cost brick_roof times 1.75."
+			},
+			"engineered_triangle_roof": {
+				"number": 1807,
+				"name": "Engineered - Triangle roof 45",
+				"description": "A 4 m triangle roof rising to a point at 45 degrees. Six together make a pavilion roof.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 632 (Dave 20 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 508); cost engineered_roof times 1.75."
+			},
+			"engineered_triangle_roof_65": {
+				"number": 1808,
+				"name": "Engineered - Triangle roof 65",
+				"description": "A 4 m triangle roof rising to a point at a low slope. Six together make a pavilion roof.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 633 (Dave 20 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 509); cost engineered_roof times 1.75."
+			},
+			"fortified_triangle_roof": {
+				"number": 1809,
+				"name": "Fortified - Triangle roof 45",
+				"description": "A 4 m triangle roof rising to a point at 45 degrees. Six together make a pavilion roof.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 634 (Dave 20 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 510); cost fortified_roof times 1.75."
+			},
+			"fortified_triangle_roof_65": {
+				"number": 1810,
+				"name": "Fortified - Triangle roof 65",
+				"description": "A 4 m triangle roof rising to a point at a low slope. Six together make a pavilion roof.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 635 (Dave 20 Dec 2026, R-BUILD-TRIANGLES); built with the hammer (blueprint 511); cost fortified_roof times 1.75."
 			},
 			"wooden_window_2x2": {
 				"number": 1718,
