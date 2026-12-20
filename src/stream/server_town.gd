@@ -801,6 +801,18 @@ func _smith_makes(t: Dictionary, item: String) -> bool:
 	return false
 
 
+# Every part the town's smiths make now: works.blacksmith.makes, and works.blacksmithy.makes (iron goods) once the Improved smithy stands
+# (Lane A #2728: the iron list was not read, so the smith saw no demand for hinges or windows).
+func _smith_makes_list(t: Dictionary) -> Array:
+	var out: Array = []
+
+	for w in ["blacksmith", "blacksmithy"]:
+		if (t.get("works", []) as Array).has(w):
+			out.append_array(cfg.get("works", {}).get(w, {}).get("makes", []))
+
+	return out
+
+
 # The town's stations by the smithy, in the order Pax lays them (_place_beside).
 const STATIONS: Array = ["smelter", "kiln", "blacksmithy", "improved_smelter"]
 const SMELTERS: Array = ["smelter", "improved_smelter"]
@@ -888,7 +900,7 @@ func _smith_take(t: Dictionary, job: Dictionary, item: String, n: int) -> void:
 # The smith's parts the building sites wait for, a part he makes from (the bronze for bronze nails) before it: each order's site, its waiting
 # sites and the next look_ahead, less what the yard's piles hold.
 func _smith_parts_wanted(t: Dictionary) -> Array:
-	var makes: Array = cfg.get("works", {}).get("blacksmith", {}).get("makes", [])
+	var makes: Array = _smith_makes_list(t)
 	var demand: Dictionary = _smith_parts_demand(t)
 	var out: Array = []
 
@@ -909,7 +921,7 @@ func _smith_parts_wanted(t: Dictionary) -> Array:
 # How many of each smith part (works.blacksmith.makes) the open building orders wait for: each order's site, its waiting sites and the next
 # look_ahead sites.
 func _smith_parts_demand(t: Dictionary) -> Dictionary:
-	var makes: Array = cfg.get("works", {}).get("blacksmith", {}).get("makes", [])
+	var makes: Array = _smith_makes_list(t)
 	var demand: Dictionary = {}
 
 	if makes.is_empty():
@@ -3683,15 +3695,21 @@ func _sell_kinds(t: Dictionary, manager: String, kinds: Array, goods: bool, left
 	y["piles"] = piles
 
 
-# Ore the town keeps for its smelters (make before buy, Dave 20 Dec 2026; #2728 live run: Tom sold the miners' iron ore before the Improved
-# smelter stood): once the smithy stands, Tom sells only what a smelter's ore pile holds over keep_ore. 0: not an ore the town smelts.
+# Goods the town keeps for its own works (make before buy, Dave 20 Dec 2026; Lane A #2728: Tom sold the miners' iron ore before the Improved
+# smelter stood, then iron ingots and glass panes the sites waited for): once the smithy stands, Tom sells only what a pile holds over keep_ore
+# of an ore a smelter uses, of what a smelter makes (ingots, glass), or of a part a smith makes. 0: not such a good.
 func _keep_ore(t: Dictionary, item: String) -> int:
-	if not (t.get("works", []) as Array).has("blacksmith"):
+	if not (t.get("works", []) as Array).has("blacksmith") or (cfg.get("free_goods", []) as Array).has(item):
 		return 0
 
+	if _smith_makes_list(t).has(item):
+		return int(cfg.get("keep_ore", 200))
+
 	for w in SMELTERS:
-		for out in cfg.get("works", {}).get(w, {}).get("smelt", {}):
-			if str(cfg["works"][w]["smelt"][out].get("ore", "")) == item and not (cfg.get("free_goods", []) as Array).has(item):
+		var sm: Dictionary = cfg.get("works", {}).get(w, {}).get("smelt", {})
+
+		for out in sm:
+			if str(out) == item or str(sm[out].get("ore", "")) == item:
 				return int(cfg.get("keep_ore", 200))
 
 	return 0
