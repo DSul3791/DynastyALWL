@@ -2726,7 +2726,7 @@ func _place_plan(t: Dictionary, w: String) -> bool:   # true when it laid or tri
 
 		if bool(spot.get("taken", false)):
 			b["try"] = int(b.get("try", 0)) + 1
-			_log(t, "Pax: another building's lot is there; %s goes to the next spot" % what)
+			_log(t, "Pax: %s; %s goes to the next spot" % [str(spot.get("why", "another building's lot is there")), what])
 			_dirty = true
 			return false
 
@@ -2848,7 +2848,7 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 		"half_l": (hi.x - lo.x) * 0.5 + margin, "half_w": (hi.y - lo.y) * 0.5 + margin}
 
 	if w == "warehouse" and _lot_on_road(t, rect, float(wc.get("edge_clear_m", 3.0))):
-		return {"anchor": anchor, "yaw": yaw, "rect": rect, "taken": true}   # a corner of the lot (on a quarter turn) reaches over the road
+		return {"anchor": anchor, "yaw": yaw, "rect": rect, "taken": true, "why": "its lot reaches the road"}   # a corner of the lot (on a quarter turn) reaches over the road
 
 	if not bool(wc.get("lot_free", false)) and _lot_taken(t, w, rect):
 		return {"anchor": anchor, "yaw": yaw, "rect": rect, "taken": true}   # another building's lot is there (Lane A #2724: two lots levelled 0.55 m apart overlapped)
@@ -2877,10 +2877,11 @@ func _warehouse_spots(t: Dictionary, wc: Dictionary, stone: Vector2, mids: Array
 			var yaw: int = posmod(int(round(rad_to_deg(atan2(along.x, along.y)) / 90.0)) * 90, 360)
 
 			for side in [1.0, -1.0]:
-				var mid: Vector2 = p + along.orthogonal() * side * float(wc.get("side_m", 13.0))
+				for off in wc.get("side_m", [13.0, 17.0, 21.0]):   # Lane A #2733: on a diagonal road a quarter-turned lot needs about 19 m
+					var mid: Vector2 = p + along.orthogonal() * side * float(off)
 
-				if not _near_road(t, mid, float(wc.get("road_clear_m", 10.0))):
-					found.append([d, mid, yaw])
+					if not _near_road(t, mid, float(wc.get("road_clear_m", 10.0))):
+						found.append([d + float(off) * 0.01, mid, yaw])   # the nearest road point first, then the nearest offset
 
 	found.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
 

@@ -41,7 +41,7 @@
 		"town_hall": {"plan": "res://data/npcs/plans/town_hall.json", "name": "the town hall", "spots_m": [0.0, 6.0, 12.0], "place_ms": 4.0, "look_ahead": 20, "retry_days": 1, "prio": 430, "carry": 20},
 		"inn": {"plan": "res://data/npcs/plans/inn.json", "name": "the inn", "spots_deg": [90.0, -90.0, 135.0, -135.0, 180.0], "dist_m": 16.0, "road_clear_m": 14.0, "place_ms": 4.0, "look_ahead": 20, "retry_days": 1, "prio": 435, "carry": 20},
 		"pavilion": {"plan": "res://data/npcs/plans/pavilion.json", "name": "the pavilion", "middle": [0.0, -2.309], "lot_free": true, "place_ms": 4.0, "look_ahead": 20, "retry_days": 1, "prio": 440, "carry": 20},
-		"warehouse": {"plan": "res://data/npcs/plans/warehouse.json", "name": "the warehouse", "min_m": 40.0, "max_m": 160.0, "side_m": 13.0, "road_clear_m": 10.0, "place_ms": 4.0, "look_ahead": 20, "retry_days": 1, "prio": 445, "carry": 20}},
+		"warehouse": {"plan": "res://data/npcs/plans/warehouse.json", "name": "the warehouse", "min_m": 40.0, "max_m": 160.0, "side_m": [13.0, 17.0, 21.0], "road_clear_m": 10.0, "place_ms": 4.0, "look_ahead": 20, "retry_days": 1, "prio": 445, "carry": 20}},
 	"make_parts": ["wooden_cart_wheel", "axle", "wooden_pin", "iron_band", "hardwood_board", "cobblestone", "mortar", "brick", "candle", "copper_nails", "bronze_nails", "bronze_hinges", "bronze_ingot", "stone_shingle"],
 	"buy_share": 0.2,
 	"keep_ore": 200,
