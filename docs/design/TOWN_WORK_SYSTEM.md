@@ -103,6 +103,13 @@ The planner keeps one job board per town. Workers take orders from the board. Th
 - The planner opens orders in the sequence in this plan: centre paths, Sea Lane, River Rd, Mountain Rd, then logging.
 - The board and the work fronts are saved with the town. A restart continues the same work.
 
+**Who makes the orders (Dave, 20 Dec 2026: "We want it all to be game code as to how the workers work and then we will slowly replace the work orders with work orders made by Tom and [Pax] when we make them AI."):**
+
+- How the workers carry out an order stays game code: `take_order`, `plan`, `_work`, `_step_job` and the step functions (`_log_step`, `_mine_step`, `_cart_step`, `_build_step`, `_saw_step`, `_smith_step`, `_drive`).
+- Tom's and Pax's decisions make the orders and the buys. Now they are rules. Later an AI Tom and an AI Pax replace them, one decision at a time.
+- The decisions are in one place: `_hire_next` (the hiring tick) calls them, and they only add orders to the board or buy. Pax: `survey`, `plan_centre`, `plan_next_road`, `plan_logging`, `plan_mining`, `plan_carting`, `_seek_sawmill`, `_place_in_yard`. Tom: the hires (`_hire_role`, `_start_carter`, `_start_smith`) and, at the wage pay, `_check_tools`, `_buy_for_builds`, `_buy_horse`, and the sales (`_sell`, `_sell_part`).
+- A new order-making rule goes into one of these, never into a step function. Then an AI can take over that decision without a change to the workers.
+
 ## Worker day cycle
 
 Each worker does this cycle each game day. A game day is 1 real hour.

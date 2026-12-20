@@ -160,6 +160,8 @@ func _hire_role(t: Dictionary, role: String) -> Dictionary:
 
 # The manager's hiring (plan: priority list items 3 and 4): the planner hire_after_h.planner game hours after the manager, then every worker
 # row hire_after_h.workers game hours after the planner. Then, once the hall is set, Pax sets the orders.
+# The town's decisions, Tom's and Pax's (TOWN_WORK_SYSTEM.md "Who makes the orders", Dave 20 Dec 2026): the hires and the orders on the board.
+# Rules now; later an AI Tom and Pax replace them one decision at a time. The workers' side (take_order, plan, the step functions) only carries orders out.
 func _hire_next(t: Dictionary, now: float) -> void:
 	var gaps: Dictionary = cfg.get("hire_after_h", {})
 	var since_h: float = (now - float(t.get("last_hire_s", t.get("founded_s", 0.0)))) / 3600.0
