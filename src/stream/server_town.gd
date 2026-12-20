@@ -217,7 +217,10 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		_dirty = true
 
 	if str(t.get("sawmill", {}).get("state", "")) == "seek":
-		_seek_sawmill(t)
+		t["sawmill"]["tick"] = int(t["sawmill"].get("tick", 0)) + 1
+
+		if posmod(int(t["sawmill"]["tick"]), maxi(int(cfg.get("works", {}).get("sawmill", {}).get("seek_every_ticks", 3)), 1)) == 0:
+			_seek_sawmill(t)   # one tick in three (Lane A #2716: a seek tick is about 15 ms)
 
 	if (t.get("works", []) as Array).has("sawmill") and not _has_role(t, "sawyer") and not _rows_of("sawyer").is_empty():
 		_hire_role(t, "sawyer")   # the town's sawyer, once the mill stands
@@ -1174,8 +1177,12 @@ func _seek_sawmill(t: Dictionary) -> void:
 		var wet: bool = not water_depth.is_valid() or float(water_depth.call(_v3(at))) >= float(sc.get("wet_m", 0.3))
 
 		if wet:
-			var got: Dictionary = items.crew_place_site(str(sc.get("bp", "saw_mill")), _v3(at), floori(360.0 * float(yi) / float(yaws)), str(t["id"]))
-			tries += 1
+			var yaw: int = floori(360.0 * float(yi) / float(yaws))
+			var got: Dictionary = {}
+
+			if items.crew_wheel_ok(str(sc.get("kind", "saw_mill")), _v3(at), yaw):   # a cheap wheel look first; only a turning wheel costs a full try
+				got = items.crew_place_site(str(sc.get("bp", "saw_mill")), _v3(at), yaw, str(t["id"]))
+				tries += 1
 
 			if got.has("id"):
 				var bank: Vector2 = _bank_spot(at, end)
@@ -1205,22 +1212,27 @@ func _seek_sawmill(t: Dictionary) -> void:
 			return
 
 
-# The nearest dry ground from `wet` toward `dry` (1 m steps): where the builders stand. `dry` when the whole way is water.
+# The nearest dry ground round `wet` (16 ways, 1 m steps out to the road end's distance): where the builders stand, a metre in from the water's
+# edge. `dry` when none is nearer (Lane A #2716: a bank found only on the line to the road end stood 37 m from the mill).
 func _bank_spot(wet: Vector2, dry: Vector2) -> Vector2:
 	if not water_depth.is_valid():
 		return dry
 
-	var d: float = 0.0
+	var best: Vector2 = dry
+	var wet_m: float = float(cfg.get("works", {}).get("sawmill", {}).get("wet_m", 0.3))
 
-	while d < wet.distance_to(dry):
-		var p: Vector2 = wet.move_toward(dry, d)
+	for i in 16:
+		var way: Vector2 = Vector2.from_angle(TAU * float(i) / 16.0)
+		var d: float = 1.0
 
-		if float(water_depth.call(_v3(p))) < float(cfg.get("works", {}).get("sawmill", {}).get("wet_m", 0.3)):
-			return wet.move_toward(dry, d + 1.0)
+		while d + 1.0 < wet.distance_to(best):
+			if float(water_depth.call(_v3(wet + way * d))) < wet_m:
+				best = wet + way * (d + 1.0)
+				break
 
-		d += 1.0
+			d += 1.0
 
-	return dry
+	return best
 
 
 # One builder step: the first need the town has stock for goes into the site (works.sawmill.carry at most). Nothing to put in: the order waits

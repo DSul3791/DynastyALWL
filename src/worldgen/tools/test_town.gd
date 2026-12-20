@@ -109,6 +109,12 @@ class FakeItems:
 	var site_takes_at: int = 4   # the call that takes the blueprint
 	var site_need: Dictionary = {}   # item id -> still needed (the fake's one site)
 
+	var wheel_looks: int = 0
+
+	func crew_wheel_ok(_kind: String, _at: Vector3, _yaw: int) -> bool:
+		wheel_looks += 1
+		return wheel_looks % 2 == 0   # every other turn would turn the wheel
+
 	func crew_place_site(_bp: String, _at: Vector3, _yaw: int, _town: String) -> Dictionary:
 		site_tries += 1
 		return {"id": 777} if site_tries >= site_takes_at else {"why": "The wheel needs running water."}
@@ -641,7 +647,7 @@ func _init() -> void:
 		scan_town._seek_sawmill(st)
 		seek_ticks += 1
 
-	check(str(st["sawmill"]["state"]) == "seek" and wet.site_tries == 1 and int(st["sawmill"]["ring"]) == 6 and seek_ticks > 1, "dry spots cost no try; one placement try a tick, over the water only (%s)" % str(st["sawmill"]))
+	check(str(st["sawmill"]["state"]) == "seek" and wet.site_tries == 1 and int(st["sawmill"]["ring"]) == 6 and seek_ticks > 1, "dry spots and a still wheel cost no try; one placement try a tick (%s)" % str(st["sawmill"]))
 	for _n in 3:
 		scan_town._seek_sawmill(st)
 
@@ -650,7 +656,7 @@ func _init() -> void:
 	var mill_at: Vector2 = Vector2(float(st["sawmill"]["site_at"][0]), float(st["sawmill"]["site_at"][1]))
 	var end_v: Vector2 = Vector2(float(river_end[0]), float(river_end[1]))
 	check(str(st["sawmill"]["state"]) == "build" and int(st["sawmill"]["site"]) == 777 and bjobs.size() == 1 and wet.site_tries == 4, "the fourth try takes the sawmill site; one build order (%s)" % str(st["sawmill"]))
-	check(mill_at.distance_to(end_v) > 20.0 and bank.distance_to(end_v) <= 21.5 and bank.distance_to(end_v) >= 18.5, "the site over the water, the builders on the bank (%.1f m, %.1f m)" % [mill_at.distance_to(end_v), bank.distance_to(end_v)])
+	check(mill_at.distance_to(end_v) > 20.0 and bank.distance_to(end_v) <= 20.0 and bank.distance_to(mill_at) <= 3.5, "the site over the water, the builders on the nearest bank (%.1f m from the mill)" % bank.distance_to(mill_at))
 	scan_town.water_depth = town_water
 	var bj: Dictionary = bjobs[0]
 	wet.site_need = {"lumber": 12, "stone": 4, "nails": 10}

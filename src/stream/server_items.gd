@@ -7763,6 +7763,19 @@ func crew_place_site(bp_id: String, at: Vector3, yaw_deg: int, town_id: String) 
 	return {"why": _crew_said if _crew_said != "" else "refused"}
 
 
+# A cheap first look for a town site that needs running water (the sawmill): would its wheel turn at `at`, turned `yaw_deg`? The same rule as
+# placing (_station_site: no "why", at least min_power_w), without the rest of _place (Lane A #2716: a full try is about 10 ms). True for a
+# kind without a wheel, or with no water-wheel reader.
+func crew_wheel_ok(kind: String, at: Vector3, yaw_deg: int) -> bool:
+	var def: Dictionary = _structures.get(kind, {})
+
+	if not def.has("needs_running_water") or not water_wheel.is_valid():
+		return true
+
+	var wheel: Dictionary = _wheel_at(def, at, float(yaw_deg))
+	return str(wheel.get("why", "")) == "" and float(wheel.get("w", 0.0)) >= float(_water_flow_rules().get("min_power_w", 150.0))
+
+
 # What a town site still needs: {"needs": [[item id, still needed], ...]}, {"built": true} once it stands, {} when it is gone.
 func crew_site_needs(id: int) -> Dictionary:
 	if not _items.has(id) or not _items[id].has("struct"):
