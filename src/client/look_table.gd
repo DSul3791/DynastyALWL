@@ -445,6 +445,7 @@ const LOOKS := {
 	"thatch_arched_doorway": {"builder": "thatch_frame", "args": ["single_arched"], "tall": ["thatch", 2.0]},
 	"thatch_double_arched_doorway": {"builder": "thatch_frame", "args": ["double_arched"], "tall": ["thatch", 4.0]},
 	"log_double_doorway": {"builder": "log_frame", "args": ["double"], "tall": ["log", 4.0]},
+	"log_barn_doorway": {"builder": "log_barn_frame", "args": []},   # Dave 20 Dec 2026 (warehouse): built 4 m tall, no band
 	"log_arched_doorway": {"builder": "log_frame", "args": ["single_arched"], "tall": ["log", 2.0]},
 	"log_double_arched_doorway": {"builder": "log_frame", "args": ["double_arched"], "tall": ["log", 4.0]},
 	"wood_arched_doorway": {"builder": "plank_frame", "args": ["single_arched"], "tall": ["wood", 2.0]},
@@ -474,6 +475,8 @@ const LOOKS := {
 	"rustic_door_open": {"builder": "door_look", "args": ["rustic", "single", true]},
 	"rustic_double_door": {"builder": "door_look", "args": ["rustic", "double", false]},
 	"rustic_double_door_open": {"builder": "door_look", "args": ["rustic", "double", true]},
+	"rustic_barn_door": {"builder": "barn_door_look", "args": [false]},
+	"rustic_barn_door_open": {"builder": "barn_door_look", "args": [true]},
 	"rustic_arched_door": {"builder": "door_look", "args": ["rustic", "single_arched", false]},
 	"rustic_arched_door_open": {"builder": "door_look", "args": ["rustic", "single_arched", true]},
 	"rustic_double_arched_door": {"builder": "door_look", "args": ["rustic", "double_arched", false]},

@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1811,
+	"next_number": 1813,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -11091,6 +11091,16 @@
 				"look_alikes": [],
 				"note": "Placed piece: row state 295 (BUGLIST-002): an empty doorway frame (double); its door is a separate item, built with the hammer (blueprint 255)."
 			},
+			"log_barn_doorway": {
+				"number": 1811,
+				"name": "Rustic - Barn doorway",
+				"description": "A log wall with a 3.2 by 3.4 metre opening that a horse and wagon drive through. Build the doors separately.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row state 636 (Dave 20 Dec 2026, warehouse): an empty barn doorway frame; its doors are a separate item, built with the hammer (blueprint 512)."
+			},
 			"log_arched_doorway": {
 				"number": 1260,
 				"name": "Rustic - Arched doorway",
@@ -11310,6 +11320,16 @@
 				"unstackable": true,
 				"look_alikes": [],
 				"note": "Placed piece: row states 322 (shut) and 323 (open) (BUGLIST-002): a door that fits any double doorway, built with the hammer (blueprint 277). Take-down refunds its cost."
+			},
+			"rustic_barn_door": {
+				"number": 1812,
+				"name": "Rustic - Barn doors",
+				"description": "Two large plank doors on wooden hinges. Fits any barn doorway.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 637 (shut) and 638 (open) (Dave 20 Dec 2026, warehouse): doors that fit a barn doorway, built with the hammer (blueprint 513). Take-down refunds its cost."
 			},
 			"rustic_arched_door": {
 				"number": 1282,

@@ -14392,6 +14392,16 @@
 			"used_for": [],
 			"obtainable_now": true
 		},
+		"log_barn_doorway": {
+			"name": "Rustic - Barn doorway",
+			"kind": "structure",
+			"description": "A log wall with a 3.2 by 3.4 metre opening that a horse and wagon drive through. Build the doors separately.",
+			"how_to_get": [
+				"Build with a hammer (right click): 140 Copper nails or better, 40 Plank"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
 		"log_arched_doorway": {
 			"name": "Rustic - Arched doorway",
 			"kind": "structure",
@@ -14608,6 +14618,16 @@
 			"description": "Rough 6x4 planks with wooden hinges. Fits any double doorway.",
 			"how_to_get": [
 				"Build with a hammer (right click): 10 Plank"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
+		"rustic_barn_door": {
+			"name": "Rustic - Barn doors",
+			"kind": "structure",
+			"description": "Two large plank doors on wooden hinges. Fits any barn doorway.",
+			"how_to_get": [
+				"Build with a hammer (right click): 27 Plank"
 			],
 			"used_for": [],
 			"obtainable_now": true

@@ -50,7 +50,7 @@ const DOORWAY_ROW_REACH_M := 4.0     # frames are looked for only this near the 
 const DOOR_TAKEN_M := 0.3            # a door this close to a frame's spot already hangs in it
 const WINDOW_ATTACH := "window"       # structures.json attach_to of a Metal window (Dave 18 Dec 2026): it sits in the opening of a window wall, whose row has "glazing" ("2x4" or "2x2")
 const GLAZING_NAMES := {"2x4": "a Metal window 2x4", "2x2": "a Metal window 2x2"}
-const OPENING_DOORS := {"single": "a door", "double": "a double door", "single_arched": "an arched door", "double_arched": "a double arched door"}   # Dave 13 Nov 2026: "single" is never said, it is implied
+const OPENING_DOORS := {"single": "a door", "double": "a double door", "single_arched": "an arched door", "double_arched": "a double arched door", "barn": "barn doors"}   # Dave 13 Nov 2026: "single" is never said, it is implied
 
 
 static func load_config() -> Dictionary:
