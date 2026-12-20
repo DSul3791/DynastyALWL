@@ -379,6 +379,10 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 - It is near enough to the centre for guards to patrol it.
 - The warehouse is drive-through: a horse and wagon drives in at the front and out at the back (barn doors). A warehouse manager sorts the goods into their crates (game code now, AI later).
 
+**Later stages (not built; Dave 20 Dec 2026):**
+- Town upgrades (cmsg_01CXrz1MQazDDtx9aw4upYFpCRBKsS58NGeGPE4PX2qCCY: "It should constantly strive to update, but at each stage, it needs to make sure it has the finances and then it needs to make sure it has the staff needs to make sure it has the guards to maintain the peace and patrol the roads"): the brick forge, the smelter, then later stages. Before each stage Tom checks the money, the staff, and enough guards to keep the peace and patrol the roads. The first step is town guards with road patrols.
+- Workers who move on (cmsg_01CXrz1MQazDDtx9aw4upYFpQdqoF62vSFx8NfoTM7pjuW): workers save their pocket money. With enough savings a worker can buy a house or a farm, or change to other work. A birth trait, Enterprising (or Independence), sets how likely that is. A high skill (for example farming) pulls the worker toward that work.
+
 ## Questions for Dave
 
 1. Town piles: can a player take logs from a roadside pile free, or does the player pay the town?
