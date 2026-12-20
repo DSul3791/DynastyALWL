@@ -281,6 +281,8 @@ func _init() -> void:
 	town.towns[0]["funds_copper"] = 200
 	town._check_tools(town.towns[0], w, 170)
 	check(town.tools_of(w, "axe") == 2 and int(town.towns[0]["funds_copper"]) == 172, "with 170 kept for a day of wages: two stone axes, no copper axe (funds %d)" % int(town.towns[0]["funds_copper"]))
+	w.erase("tools")
+	town._start_tools(w)   # the starter kit back: the later checks need the worker's hoes
 	var old_pick: Dictionary = {"role": "miner", "tools": [{"id": "stone_pickaxe", "class": "pickaxe", "uses": 10.0}]}
 	check(town.tools_of(old_pick, "pick") == 1 and town.has_tool(old_pick, "mine"), "a pickaxe saved under the old class name counts as a pick")
 	town.towns[0]["funds_copper"] = 100000
