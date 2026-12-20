@@ -111,6 +111,15 @@ class FakeTrade:
 	var bought: int = 0
 
 	var paid_in: int = 0   # meal copper (pay_in)
+	var offers: Dictionary = {}   # tool class -> [[trader, item id, copper, durability, value]] (town_tool_offers)
+	var tools_sold: int = 0
+
+	func town_tool_offers(cls: String) -> Array:
+		return offers.get(cls, [])
+
+	func town_buy(_npc_id: String, _item_id: String, _copper: int) -> bool:
+		tools_sold += 1
+		return true
 
 	func traders() -> Array:
 		return ["hob"]
@@ -242,6 +251,30 @@ func _init() -> void:
 	clock = day0 + 7.0 * 3600.0
 	town.tick(1.0)
 	check(kitchen.paid_in == 16 * 5 and int(town.staff["town_1_npc3"]["purse"]) == purse0 + 4, "7 AM: each wage pays two meals (16) to the kitchen, the worker keeps 4 (%d, purse %d)" % [kitchen.paid_in, int(town.staff["town_1_npc3"]["purse"])])
+
+	# The tool rule (plan stage 6): a hire brings two stone axes and two wooden hoes. A log step wears one axe; at 0 uses it breaks. At the wage
+	# pay the manager buys the highest tier on sale that the funds pay for; without a tool the worker takes no order that needs it.
+	var w: Dictionary = town.staff["town_1_npc3"]
+	check(town.tools_of(w, "axe") == 2 and town.tools_of(w, "hoe") == 2 and town.tools_of(w, "pickaxe") == 0, "a hired worker has 2 axes and 2 hoes (%s)" % str(w.get("tools")))
+	check(kitchen.tools_sold == 0, "the 7 AM check buys nothing while the worker has 2 of each")
+
+	for tool in w["tools"]:
+		if str(tool["class"]) == "axe":
+			tool["uses"] = 3.0
+
+	var cut: Dictionary = {"kind": "log", "workers": ["town_1_npc3"]}
+	town._wear(town.towns[0], cut)
+	check(town.tools_of(w, "axe") == 1 and town.has_tool(w, "log"), "one log step (3 uses) breaks an axe at 3 uses; the second axe works")
+	town._wear(town.towns[0], cut)
+	check(not town.has_tool(w, "log") and town.has_tool(w, "haul") and town.has_tool(w, "road"), "both axes broken: no log order; haul and road orders still")
+	kitchen.offers = {"axe": [["ithren", "copper_axe", 55, 1800, 42], ["hob", "stone_axe", 14, 900, 11]]}
+	town.towns[0]["funds_copper"] = 60
+	town._check_tools(town.towns[0], w)
+	check(town.tools_of(w, "axe") == 1 and int(town.towns[0]["funds_copper"]) == 5, "funds 60: one copper axe (55, the highest tier), then no money for a second (%d axes, funds %d)" % [town.tools_of(w, "axe"), int(town.towns[0]["funds_copper"])])
+	town.towns[0]["funds_copper"] = 100
+	town._check_tools(town.towns[0], w)
+	check(town.tools_of(w, "axe") == 2 and int(town.towns[0]["funds_copper"]) == 45 and kitchen.tools_sold == 2, "next pay: the second copper axe (funds %d)" % int(town.towns[0]["funds_copper"]))
+	town.towns[0]["funds_copper"] = 100000
 	clock = day0 + 19.0 * 3600.0
 	check(town.plan(npc).has("face"), "7 PM: dinner at the fire")
 	clock = day0 + 22.5 * 3600.0
