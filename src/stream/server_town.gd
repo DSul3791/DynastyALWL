@@ -269,8 +269,17 @@ func _hire_next(t: Dictionary, now: float) -> void:
 
 	# The smith's smelter and kiln (Dave 20 Dec 2026: the smith smelts the mines' copper; make before buy): once the smithy stands, Pax lays the
 	# Primitive smelter, then the Primitive kiln, at the shop's free yard spots; the workers build them like the smithy; the smith works them.
-	for w in ["smelter", "kiln"]:
-		if (t.get("works", []) as Array).has("blacksmith") and t.get("blacksmith", {}).has("yaw") and not t.has(w):
+	# Then the second tier (Dave 20 Dec 2026: "The second tier Forge and smelter can make iron stuff"): the Improved smithy and the Improved
+	# smelter, once the works in after_works stand and the funds hold upgrade_days of wages (Dave 20 Dec 2026, upgrades: money first; no
+	# guards in the town yet).
+	for w in STATIONS:
+		var wc: Dictionary = cfg.get("works", {}).get(w, {})
+		var ready: bool = t.get("blacksmith", {}).has("yaw") and not t.has(w) and int(t.get("funds_copper", 0)) >= _wages_a_day(t) * int(wc.get("upgrade_days", 0))
+
+		for need in wc.get("after_works", ["blacksmith"]):
+			ready = ready and (t.get("works", []) as Array).has(str(need))
+
+		if ready:
 			t[w] = {"state": "site"}
 			_dirty = true
 
@@ -278,6 +287,8 @@ func _hire_next(t: Dictionary, now: float) -> void:
 			_place_beside(t, w)
 			placed = true
 			_dirty = true
+
+	_reopen_left_out(t)
 
 	# The town's buildings from blueprints (Dave 20 Dec 2026: the town hall and the inn first; every town building is a blueprint): once the yard
 	# holds stock, Pax lays the town hall's plan at the hall site, then the inn's beside the centre, then the pavilion's over the founding stone
@@ -780,9 +791,55 @@ func _smith_step(t: Dictionary, job: Dictionary) -> bool:
 	return false
 
 
-# Whether the town's smith makes `item` for the building sites (works.blacksmith.makes), once the smithy stands.
+# Whether the town's smith makes `item` for the building sites (works.blacksmith.makes once the smithy stands; works.blacksmithy.makes, the
+# iron goods, once the Improved smithy stands).
 func _smith_makes(t: Dictionary, item: String) -> bool:
-	return (t.get("works", []) as Array).has("blacksmith") and (cfg.get("works", {}).get("blacksmith", {}).get("makes", []) as Array).has(item)
+	for w in ["blacksmith", "blacksmithy"]:
+		if (t.get("works", []) as Array).has(w) and (cfg.get("works", {}).get(w, {}).get("makes", []) as Array).has(item):
+			return true
+
+	return false
+
+
+# Every part the town's smiths make now: works.blacksmith.makes, and works.blacksmithy.makes (iron goods) once the Improved smithy stands
+# (Lane A #2728: the iron list was not read, so the smith saw no demand for hinges or windows).
+func _smith_makes_list(t: Dictionary) -> Array:
+	var out: Array = []
+
+	for w in ["blacksmith", "blacksmithy"]:
+		if (t.get("works", []) as Array).has(w):
+			out.append_array(cfg.get("works", {}).get(w, {}).get("makes", []))
+
+	return out
+
+
+# The town's stations by the smithy, in the order Pax lays them (_place_beside).
+const STATIONS: Array = ["smelter", "kiln", "blacksmithy", "improved_smelter"]
+const SMELTERS: Array = ["smelter", "improved_smelter"]
+
+
+# How `item` is smelted (works[w].smelt[item]: ore, per (ore a unit, 1), fuel (an ore, 1)) by a smelter the town has (any configured one when
+# built_only is false), with "work": w. {} when none smelts it.
+func _smelt_cfg(t: Dictionary, item: String, built_only: bool = true) -> Dictionary:
+	for w in SMELTERS:
+		var sm: Dictionary = cfg.get("works", {}).get(w, {}).get("smelt", {})
+
+		if sm.has(item) and (not built_only or (t.get("works", []) as Array).has(w)):
+			var out: Dictionary = (sm[item] as Dictionary).duplicate()
+			out["work"] = w
+			return out
+
+	return {}
+
+
+# The day's wages of the town's staff.
+func _wages_a_day(t: Dictionary) -> int:
+	var n: int = 0
+
+	for id in t.get("staff", []):
+		n += int(staff.get(str(id), {}).get("wage_copper", 0))
+
+	return n
 
 
 # Whether the town makes `item` itself (Dave 20 Dec 2026, make before buy): a smith's part, an ingot the smelter smelts from ore on the yard's
@@ -793,8 +850,9 @@ func _town_makes(t: Dictionary, item: String) -> bool:
 	if _smith_makes(t, item) or (item == "charcoal" and works.has("kiln")):
 		return true
 
-	var ore: String = str(cfg.get("works", {}).get("smelter", {}).get("smelt", {}).get(item, {}).get("ore", ""))
-	return works.has("smelter") and ore != "" and _yard_count(t, ore) > 0
+	var sm: Dictionary = _smelt_cfg(t, item)
+	var ore: String = str(sm.get("ore", ""))
+	return ore != "" and ((cfg.get("free_goods", []) as Array).has(ore) or _yard_count(t, ore) > 0)   # sand for glass: dug at no cost
 
 
 # One craft of recipe r (times `times` for the needs list) from the smith's stock and the yard's piles: true when made (its needs taken). Short:
@@ -842,7 +900,7 @@ func _smith_take(t: Dictionary, job: Dictionary, item: String, n: int) -> void:
 # The smith's parts the building sites wait for, a part he makes from (the bronze for bronze nails) before it: each order's site, its waiting
 # sites and the next look_ahead, less what the yard's piles hold.
 func _smith_parts_wanted(t: Dictionary) -> Array:
-	var makes: Array = cfg.get("works", {}).get("blacksmith", {}).get("makes", [])
+	var makes: Array = _smith_makes_list(t)
 	var demand: Dictionary = _smith_parts_demand(t)
 	var out: Array = []
 
@@ -863,7 +921,7 @@ func _smith_parts_wanted(t: Dictionary) -> Array:
 # How many of each smith part (works.blacksmith.makes) the open building orders wait for: each order's site, its waiting sites and the next
 # look_ahead sites.
 func _smith_parts_demand(t: Dictionary) -> Dictionary:
-	var makes: Array = cfg.get("works", {}).get("blacksmith", {}).get("makes", [])
+	var makes: Array = _smith_makes_list(t)
 	var demand: Dictionary = {}
 
 	if makes.is_empty():
@@ -918,43 +976,54 @@ func _part_ingots(t: Dictionary, item: String, count: int, out: Dictionary, dept
 
 		if _smith_makes(t, nid):
 			_part_ingots(t, nid, int(need[1]) * times, out, depth + 1)
-		elif nid.ends_with("_ingot"):
+		elif not _smelt_cfg(t, nid, false).is_empty():
 			out[nid] = int(out.get(nid, 0)) + int(need[1]) * times
 
 
-# The smelter's step: smelt_a_step of one ore off the yard's piles into its ingots, while the yard holds fewer than keep_ingots of them, burning
-# one fuel (charcoal, else coal) an ore. Without fuel the order lists charcoal for Tom (the kiln's comes first, off the yard).
+# The smelters' step: up to smelt_a_step of one ore (works[w].smelt[out].per of it a unit out; a free good such as sand at no cost) off the
+# yard's piles, then the ore Tom bought, into its ingots or panes while the yard holds fewer than keep_ingots of them, burning fuel (charcoal,
+# else coal) an ore. Without fuel the order lists charcoal for Tom (the kiln's comes first, off the yard).
 func _smelt_step(t: Dictionary, job: Dictionary, needs: Array) -> bool:
-	var mc: Dictionary = cfg.get("works", {}).get("smelter", {})
+	for w in SMELTERS:
+		var mc: Dictionary = cfg.get("works", {}).get(w, {})
 
-	if not (t.get("works", []) as Array).has("smelter"):
-		return false
-
-	for ingot in mc.get("smelt", {}):
-		var ore: String = str(mc["smelt"][ingot].get("ore", ""))
-		var n: int = mini(_yard_count(t, ore) + int(job.get("stock", {}).get(ore, 0)), int(mc.get("smelt_a_step", 4)))   # the yard's ore, then ore Tom bought
-
-		if n <= 0 or _yard_count(t, ingot) >= int(mc.get("keep_ingots", 20)):
+		if not (t.get("works", []) as Array).has(w):
 			continue
 
-		var fuel_each: int = int(mc["smelt"][ingot].get("fuel", 1))
-		var fuel: String = ""
+		for out in mc.get("smelt", {}):
+			var sm: Dictionary = mc["smelt"][out]
+			var ore: String = str(sm.get("ore", ""))
+			var per: int = maxi(int(sm.get("per", 1)), 1)
+			var free: bool = (cfg.get("free_goods", []) as Array).has(ore)
+			var have: int = int(mc.get("smelt_a_step", 4)) if free else _yard_count(t, ore) + int(job.get("stock", {}).get(ore, 0))
+			var ore_n: int = mini(have, int(mc.get("smelt_a_step", 4)))
+			var n: int = floori(float(ore_n) / float(per))
 
-		for f in mc.get("fuel", ["charcoal", "coal"]):
-			if int(job.get("stock", {}).get(str(f), 0)) + _yard_count(t, str(f)) >= n * fuel_each:
-				fuel = str(f)
-				break
+			if n <= 0 or _yard_count(t, out) >= int(mc.get("keep_ingots", 20)):
+				continue
 
-		if fuel == "":
-			needs.append(["charcoal", n * fuel_each])
-			continue
+			ore_n = n * per
+			var fuel_n: int = ore_n * int(sm.get("fuel", 1))
+			var fuel: String = ""
 
-		_smith_take(t, job, fuel, n * fuel_each)
-		_yard_take(t, ore, n - _stock_take(job, ore, maxi(n - _yard_count(t, ore), 0)))
-		_yard_goods(t, str(items.town_item_number(ingot)), n)
-		t["ingots_smelted"] = int(t.get("ingots_smelted", 0)) + n
-		_log(t, "the smith smelted %d %s into %s" % [n, ore, ingot])
-		return true
+			for f in mc.get("fuel", ["charcoal", "coal"]):
+				if int(job.get("stock", {}).get(str(f), 0)) + _yard_count(t, str(f)) >= fuel_n:
+					fuel = str(f)
+					break
+
+			if fuel == "":
+				needs.append(["charcoal", fuel_n])
+				continue
+
+			_smith_take(t, job, fuel, fuel_n)
+
+			if not free:
+				_yard_take(t, ore, ore_n - _stock_take(job, ore, maxi(ore_n - _yard_count(t, ore), 0)))
+
+			_yard_goods(t, str(items.town_item_number(out)), n)
+			t["ingots_smelted"] = int(t.get("ingots_smelted", 0)) + n
+			_log(t, "the smith smelted %d %s into %d %s" % [ore_n, ore, n, out])
+			return true
 
 	return false
 
@@ -1709,6 +1778,12 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 		elif skip:
 			need = {}
 
+	if need.is_empty() and job.has("rest"):   # a reopened building's last sites: gone, or left out again
+		if not (job.get("left_out", []) as Array).is_empty():
+			t[w]["left_out"] = job["left_out"]
+
+		return _finish(t, job, "%s: the left-out sites are done for now" % str(job.get("name", "the building")))
+
 	if need.is_empty():
 		if w == "sawmill":
 			t.erase("sawmill")   # the site was taken down: Pax looks again
@@ -1951,7 +2026,7 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 		for row in need.get("needs", []):
 			_raw_needs(str(row[0]), int(row[1]), raw, 0, t)
 
-		if str(job["kind"]) == "smith" and (t.get("works", []) as Array).has("smelter"):   # the ore for all the parts the sites wait for, not only the next one
+		if str(job["kind"]) == "smith" and not _smelt_cfg(t, "copper_ingot").is_empty():   # the ore for all the parts the sites wait for, not only the next one
 			var ingots: Dictionary = _smith_ingot_demand(t)
 
 			for ingot in ingots:
@@ -1971,11 +2046,12 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 					continue
 
 			var buy: String = item   # the smith's ingot with a smelter: Tom buys its ore if a trader offers it (coordinator 20 Dec 2026), the ingot only if not
-			var ore: String = str(cfg.get("works", {}).get("smelter", {}).get("smelt", {}).get(item, {}).get("ore", "")) if str(job["kind"]) == "smith" and (t.get("works", []) as Array).has("smelter") else ""
+			var sm: Dictionary = _smelt_cfg(t, item) if str(job["kind"]) == "smith" else {}
+			var ore: String = str(sm.get("ore", ""))
 
-			if ore != "" and not trade.town_item_offers(ore).is_empty():
+			if ore != "" and not (cfg.get("free_goods", []) as Array).has(ore) and not trade.town_item_offers(ore).is_empty():
 				buy = ore
-				left -= int(stock.get(ore, 0))
+				left = left * maxi(int(sm.get("per", 1)), 1) - int(stock.get(ore, 0))
 
 			var bought: int = 0
 			var store: Dictionary = t.get("store", {})   # Tom's goods bought in a bigger lot than an order needed: the next order takes them first
@@ -2074,6 +2150,28 @@ func _place_in_yard(t: Dictionary, w: String) -> void:
 		"prio": int(wc.get("prio", 460)), "after": [], "stock": {}, "spare": {}})
 	_order_ready(t["jobs"].back())
 	_log(t, "Pax: %s to be built in the yard" % what)
+
+
+# A plan building's left-out sites (a good nobody sold and the town could not make, _build_step) go back to the builders once one of them has a
+# source now (the Improved smithy's iron hinges, the Improved smelter's glass): one build order for all of them; a site still without a
+# source is left out again.
+func _reopen_left_out(t: Dictionary) -> void:
+	for w in t.get("works", []):
+		var rows: Array = t.get(w, {}).get("left_out", []) if t.get(w) is Dictionary else []
+
+		if rows.is_empty() or not rows.any(func(r): return _no_source(t, [[str(r[4]), 1]]) == ""):
+			continue
+
+		var n: int = int(t[w].get("reopened", 0)) + 1
+		t[w]["reopened"] = n
+		t[w].erase("left_out")
+		var first: Array = rows.pop_front()
+		t["jobs"].append({"id": "%s_%s_rest%d" % [t["id"], w, n], "kind": "build", "works": w, "rest": true, "name": str(cfg.get("works", {}).get(w, {}).get("name", "the " + w)),
+			"site": int(first[0]), "at": [float(first[1]), float(first[2])], "y": float(first[3]), "sites": rows.map(func(r): return [int(r[0]), float(r[1]), float(r[2]), float(r[3])]),
+			"built_n": 0, "prio": int(cfg.get("works", {}).get(w, {}).get("prio", 430)), "after": [], "stock": {}, "spare": {}})
+		_order_ready(t["jobs"].back())
+		_dirty = true
+		_log(t, "Pax: the %d sites of %s left out for want of goods go back to the builders" % [rows.size() + 1, str(t["jobs"].back()["name"])])
 
 
 # A station by a plan building (works[w]: bp_n, near, spots [[dx, dy, dz], ...] in that building's plan, as its pieces): one spot a tick,
@@ -3568,7 +3666,8 @@ func _sell_kinds(t: Dictionary, manager: String, kinds: Array, goods: bool, left
 
 		var at: Vector3 = _goods_spot(y, kinds.find(kind)) if goods else _pile_spot(y, kinds.find(kind))
 		var pile: int = items.crew_pile_find(int(piles.get(kind, -1)), at, int(kind), str(t["id"]))
-		var took: Array = items.crew_pile_take(pile, str(t["id"]), left)
+		var keep: int = _keep_ore(t, items.town_item_id(int(kind))) if goods else 0
+		var took: Array = items.crew_pile_take(pile, str(t["id"]), mini(left, items.crew_pile_count(pile, str(t["id"])) - keep)) if keep > 0 else items.crew_pile_take(pile, str(t["id"]), left)
 
 		if int(took[1]) <= 0:
 			continue
@@ -3594,6 +3693,26 @@ func _sell_kinds(t: Dictionary, manager: String, kinds: Array, goods: bool, left
 			_log(t, "%s sold %d %s to %s for %d copper; funds %d copper" % [staff[manager]["name"], int(deal[0]), items.town_item_id(int(took[0])), buyer, int(deal[1]), int(t["funds_copper"])])
 
 	y["piles"] = piles
+
+
+# Goods the town keeps for its own works (make before buy, Dave 20 Dec 2026; Lane A #2728: Tom sold the miners' iron ore before the Improved
+# smelter stood, then iron ingots and glass panes the sites waited for): once the smithy stands, Tom sells only what a pile holds over keep_ore
+# of an ore a smelter uses, of what a smelter makes (ingots, glass), or of a part a smith makes. 0: not such a good.
+func _keep_ore(t: Dictionary, item: String) -> int:
+	if not (t.get("works", []) as Array).has("blacksmith") or (cfg.get("free_goods", []) as Array).has(item):
+		return 0
+
+	if _smith_makes_list(t).has(item):
+		return int(cfg.get("keep_ore", 200))
+
+	for w in SMELTERS:
+		var sm: Dictionary = cfg.get("works", {}).get(w, {}).get("smelt", {})
+
+		for out in sm:
+			if str(out) == item or str(sm[out].get("ore", "")) == item:
+				return int(cfg.get("keep_ore", 200))
+
+	return 0
 
 
 func _finish(t: Dictionary, job: Dictionary, what: String) -> bool:
