@@ -100,10 +100,13 @@ class FakeItems:
 		return false   # the fake fells with its logs down already
 
 	func town_item_id(number: int) -> String:
-		return str({3: "stone", 27: "lumber"}.get(number, "log"))
+		return str({3: "stone", 27: "lumber", 41: "copper_ore", 42: "copper_ingot", 43: "charcoal", 44: "copper_nails"}.get(number, "log"))
 
 	func town_item_number(item_id: String) -> int:
-		return int({"stone": 3, "lumber": 27}.get(item_id, 7))
+		return int({"stone": 3, "lumber": 27, "copper_ore": 41, "copper_ingot": 42, "charcoal": 43, "copper_nails": 44}.get(item_id, 7))
+
+	func crew_pile_count(pile_id: int, _town_id: String) -> int:
+		return int(piles.get(pile_id, 0))
 
 	var site_tries: int = 0   # crew_place_site calls so far
 	var site_takes_at: int = 4   # the call that takes the blueprint
@@ -166,7 +169,7 @@ class FakeItems:
 	func crew_recipe(item: String) -> Dictionary:
 		return {"wooden_cart_wheel": {"needs": [["lumber", 2], ["wooden_pin", 8], ["iron_band", 1]], "gives": 1}, "wooden_pin": {"needs": [["lumber", 1]], "gives": 20},
 			"iron_band": {"needs": [["iron_ingot", 1]], "gives": 2}, "copper_axe": {"needs": [["copper_ingot", 2], ["stick", 1]], "gives": 1},
-			"copper_hoe": {"needs": [["copper_ingot", 2], ["stick", 2]], "gives": 1}}.get(item, {})
+			"copper_hoe": {"needs": [["copper_ingot", 2], ["stick", 2]], "gives": 1}, "copper_nails": {"needs": [["copper_ingot", 1]], "gives": 100}}.get(item, {})
 
 	func town_tool(item: String) -> Dictionary:
 		return {"class": "axe" if item.ends_with("axe") else "hoe", "uses": 1800}
@@ -895,6 +898,45 @@ func _init() -> void:
 	(hand["tools"] as Array).pop_back()
 	scan_town._check_tools(st, hand, 0)
 	check(scan_town.tools_of(hand, "hoe") == 1 and mill_trade.tools_sold == sold_was + 1, "no hoe at all: Tom buys one so that he can work")
+	# Make before buy (Dave 20 Dec 2026): the smith smelts the mines' copper ore with the kiln's charcoal from yard logs and makes the nails the
+	# building sites wait for, onto the yard's piles; Tom buys only buy_share of a good the town makes.
+	st["works"] = ["blacksmith", "sawmill", "smelter", "kiln"]
+	st["tool_store"] = [{"id": "copper_axe", "class": "axe", "uses": 1.0}, {"id": "copper_axe", "class": "axe", "uses": 1.0}, {"id": "copper_hoe", "class": "hoe", "uses": 1.0}, {"id": "copper_hoe", "class": "hoe", "uses": 1.0}]
+	smith_job["stock"] = {}
+	smith_job.erase("blocked_day")
+	scan_town._yard_goods(st, "41", 10)
+	wet.piles[int(st["yard"]["piles"]["7"])] = 3
+	var nail_job: Dictionary = {"id": "nail_build", "kind": "build", "works": "inn", "name": "the inn", "state": "working", "site": 1, "sites": [], "at": [0.0, 0.0], "stock": {}, "spare": {}, "prio": 435, "after": [], "workers": []}
+	var other_builds: Array = (st["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "build" and str(j.get("state", "")) != "done")
+	var other_states: Array = other_builds.map(func(j): return str(j["state"]))
+
+	for j in other_builds:
+		j["state"] = "done"   # the fake's one site need would count for them too
+
+	(st["jobs"] as Array).append(nail_job)
+	wet.site_need = {"copper_nails": 150}
+	check(scan_town._smith_parts_wanted(st) == ["copper_nails"] and scan_town._town_makes(st, "copper_nails") and scan_town._town_makes(st, "copper_ingot") and scan_town._town_makes(st, "charcoal"), "the site waits for 150 copper nails; the town makes nails, copper ingots and charcoal")
+	scan_town._step_job(st, smith_job)
+	check(scan_town._yard_count(st, "charcoal") == 100 and int(wet.piles[int(st["yard"]["piles"]["7"])]) == 2, "no fuel: the smith burns a yard log to 100 charcoal in the kiln")
+	scan_town._step_job(st, smith_job)
+	check(scan_town._yard_count(st, "copper_ingot") == 4 and scan_town._yard_count(st, "copper_ore") == 6 and scan_town._yard_count(st, "charcoal") == 96, "he smelts 4 copper ore into 4 ingots with 4 charcoal")
+	scan_town._step_job(st, smith_job)
+	scan_town._step_job(st, smith_job)
+	check(scan_town._yard_count(st, "copper_nails") == 200 and scan_town._yard_count(st, "copper_ingot") == 2, "he makes 2 batches of 100 copper nails for the 150 the site needs")
+	scan_town._step_job(st, smith_job)
+	check(scan_town._yard_count(st, "copper_nails") == 200 and scan_town._yard_count(st, "copper_ingot") == 6, "enough nails: he smelts again while the yard holds under 20 ingots")
+	check(scan_town._build_make(st, nail_job, "copper_nails", 0) == 0, "with a smith the site workers make no nails themselves")
+	smith_job["needs"] = [["copper_ingot", 10]]
+	mill_trade.item_offers = {"copper_ingot": [["durgrim", "copper_ingot", 1, 1]]}
+	st["funds_copper"] = 200
+	scan_town._buy_for_builds(st, 0)
+	check(int(smith_job["stock"].get("copper_ingot", 0)) == 2, "the town smelts copper: Tom buys only a fifth of the 10 ingots from the traders (%d)" % int(smith_job["stock"].get("copper_ingot", 0)))
+	(st["jobs"] as Array).erase(nail_job)
+
+	for n in other_builds.size():
+		other_builds[n]["state"] = other_states[n]
+
+	wet.site_need = {}
 	st.erase("works")
 
 	wet.ground_material = func(_x, z): return "sand" if z < 4900.0 else "loam"

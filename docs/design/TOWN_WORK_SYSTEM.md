@@ -277,6 +277,13 @@ For the price chain, vendor coin floor and town works, see [Town economy](TOWN_E
 - Tom buys only what the town cannot make, or what it makes too slowly for the open work.
 - Even for goods the town makes, Tom buys about 20% from the vendors and player stalls nearby when they offer them (Dave 20 Dec 2026). The town's makers give the other 80%.
 
+How it works now (`works.blacksmith.makes`, `works.smelter`, `works.kiln`, `buy_share` in `data/npcs/town.json`):
+
+1. When the blacksmith shop stands, Pax puts the Primitive smelter and then the Primitive kiln on the free foundations of the shop's yard. The workers build them like the shop.
+2. Each smith step does the first thing he can: a tool a worker misses; a batch of nails, hinges or bronze that the building sites wait for; a smelt of 4 yard ore into ingots (1 charcoal an ore) while the yard holds fewer than 20 ingots; a yard log burnt to 100 charcoal while the yard holds fewer than 40.
+3. His goods go on the yard's goods piles. The building sites take them from there. Once the smith works, the site workers no longer make nails or hinges.
+4. What he lacks goes on his order for Tom. For a good the town makes, Tom buys only `buy_share` (0.2) of the need. When the ore runs out, the town no longer makes the ingot, so Tom buys all of it.
+
 The town brings in wood, stone, flint, iron, copper and tin, and sells them to the vendors. These sales fill the town funds. The sales must pay all wages.
 
 **Balance rule:** the manager compares the sales of the last 3 days with the wages for 3 days. The manager hires a new worker only when the sales are more than the wages. When the funds go down for 3 days in a row, the manager hires no one and keeps the workers on the goods that sell best.
