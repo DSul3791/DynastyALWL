@@ -2824,9 +2824,14 @@ func _place_plan(t: Dictionary, w: String) -> bool:   # true when it laid or tri
 
 	var sites: Array = b["sites"]
 	sites.sort_custom(func(p, q): return snappedf(float(p[3]), 0.1) < snappedf(float(q[3]), 0.1) or (snappedf(float(p[3]), 0.1) == snappedf(float(q[3]), 0.1) and int(p[4]) < int(q[4])))   # from the ground up; at one height, in the plan's order
+	var keep: Dictionary = {}   # the plan pieces the town uses later, by blueprint (the warehouse's crates and desk; Lane A #2735: the sites list lost them)
+
+	for bp in wc.get("keep_bps", []):
+		keep[str(int(bp))] = sites.filter(func(r): return int(pieces[int(r[4])]["bp"]) == int(bp)).map(func(r): return int(r[0]))
+
 	var first_site: Array = sites.pop_front()
 	var work: Vector3 = base + Vector3(float(wc.get("work_at", [0.0, 0.0])[0]), 0.0, float(wc.get("work_at", [0.0, 0.0])[1])).rotated(Vector3.UP, turn)   # where its worker stands (the smith at the forge)
-	t[w] = {"state": "build", "id": int(first_site[0]), "home": [snappedf(base.x, 0.1), snappedf(base.z, 0.1)], "at": [snappedf(work.x, 0.1), snappedf(work.z, 0.1)], "yaw": b["yaw"], "anchor": b["anchor"]}   # anchor: stations by it (_place_beside)
+	t[w] = {"state": "build", "id": int(first_site[0]), "home": [snappedf(base.x, 0.1), snappedf(base.z, 0.1)], "at": [snappedf(work.x, 0.1), snappedf(work.z, 0.1)], "yaw": b["yaw"], "anchor": b["anchor"], "keep": keep}   # anchor: stations by it (_place_beside)
 	t["jobs"].append({"id": "%s_%s_build" % [t["id"], w], "kind": "build", "works": w, "name": what, "site": int(first_site[0]), "at": [snappedf(float(first_site[1]), 0.1), snappedf(float(first_site[2]), 0.1)],
 		"sites": sites.map(func(r): return [int(r[0]), snappedf(float(r[1]), 0.1), snappedf(float(r[2]), 0.1), snappedf(float(r[3]), 0.1)]), "y": snappedf(float(first_site[3]), 0.1), "built_n": 0,
 		"prio": int(wc.get("prio", 430)), "after": [], "stock": {}, "spare": {}})
@@ -3349,22 +3354,10 @@ func _yard_goods(t: Dictionary, kind: String, count: int) -> void:
 # first (_yard_take, _yard_count, _build_take). The wagon still unloads at the yard (it carries only bulk dig goods).
 
 func _crate_ids(t: Dictionary, bp: int) -> Array:
-	var out: Array = []
-	var wh: Dictionary = t.get("warehouse", {})
-
 	if not (t.get("works", []) as Array).has("warehouse"):
-		return out
+		return []
 
-	var pieces: Array = _plan_pieces(str(cfg.get("works", {}).get("warehouse", {}).get("plan", "")))
-
-	for r in wh.get("sites", []):
-		var i: int = int(r[4]) if (r as Array).size() > 4 else -1
-
-		if i >= 0 and i < pieces.size() and int(pieces[i]["bp"]) == bp:
-			out.append(int(r[0]))
-
-	return out
-
+	return t.get("warehouse", {}).get("keep", {}).get(str(bp), [])
 
 func _desk_at(t: Dictionary) -> Vector3:
 	for id in _crate_ids(t, int(cfg.get("works", {}).get("warehouse", {}).get("desk_bp", 235))):

@@ -1091,21 +1091,14 @@ func _init() -> void:
 	# The warehouse, part 2: once it stands the keeper sorts the small goods off the yard into the crates, one kind a crate, up to keep_ore;
 	# bulk stays outside; the town's stock reads the crates first.
 	var works_was: Array = (st.get("works", []) as Array).duplicate()
-	var wh_pieces: Array = scan_town._plan_pieces(str(scan_town.cfg["works"]["warehouse"]["plan"]))
-	var crate_at: Array = []
-
-	for i in wh_pieces.size():
-		if int(wh_pieces[i]["bp"]) == 234 and crate_at.size() < 6:
-			crate_at.append(i)
-
 	wet.stores = {}
-	var wh_sites: Array = []
+	var crate_ids: Array = []
 
-	for c in crate_at.size():
+	for c in 6:
 		wet.stores[501 + c] = {}
-		wh_sites.append([501 + c, 0.0, 0.0, 0.0, crate_at[c]])
+		crate_ids.append(501 + c)
 
-	st["warehouse"] = {"state": "built", "sites": wh_sites}
+	st["warehouse"] = {"state": "built", "keep": {"234": crate_ids, "235": []}}   # as the layout keeps them (_place_plan keep_bps)
 	st["works"] = works_was + ["warehouse"]
 	scan_town._deliver(st, {"name": "test", "pack": {"44": 250, "3": 30}})   # 250 copper nails, 30 stone
 	var keeper_rec: Dictionary = scan_town._hire_role(st, "keeper")
