@@ -764,6 +764,7 @@ func _init() -> void:
 	wet.wagon_pos = scan_town._v3(Vector2(float(st["wagon"]["home"][0]), float(st["wagon"]["home"][1])))
 	var cnpc: Dictionary = {"id": carter["id"], "pos": scan_town._v3(Vector2(float(st["x"]), float(st["z"])))}
 	var trip: Array = []
+	var follows_was: int = wet.follows
 
 	for _n in 7:
 		var p: Dictionary = scan_town._drive(st, cnpc, wagon_job)
@@ -775,10 +776,16 @@ func _init() -> void:
 		else:
 			trip.append("work" if bool(p.get("work", false)) else "wait")
 
+		if trip.size() == 1:
+			check(wet.follows == follows_was and not wagon_job.has("hitched"), "far from the wagon the carter walks up to it; it does not come to him")
+
 		if trip.size() == 3:
 			check(int(wagon_job["cargo"].get("3", 0)) == 50 and int(wagon_job["cargo"].get("40", 0)) == 20 and int(dig_job["dig"]["3"]) == 10, "the carter loads a mix up to 300 kg: all 20 of one kind, 50 stones (%s)" % str(wagon_job["cargo"]))
 
 	check(trip == ["goal", "goal", "work", "goal", "work", "goal", "wait"] and int(st.get("wagon_loads", 0)) == 1 and (wagon_job["cargo"] as Dictionary).is_empty() and int(wet.piles[int(st["yard"]["piles"]["3"])]) == yard_stone + 50, "to the wagon, out to the dig, load, back to the yard, unload, home: 20 kg left is too little for a trip (%s)" % str(trip))
+	check(bool(wagon_job.get("hitched", false)), "at the wagon he leads it")
+	scan_town._stop_orders(st)
+	check(not wagon_job.has("hitched"), "the shift's end: tomorrow he walks up to the wagon again")
 	check(wet.horse_calls > 0 and int(st["wagon"]["horse"]) == 55 and wet.follows > 0, "the town's horse stands at the wagon and the wagon follows the carter")
 	st.erase("works")
 

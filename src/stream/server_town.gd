@@ -1655,10 +1655,18 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 		w["horse"] = horse
 		_dirty = true
 
-	if Vector2(cart.x - me.x, cart.z - me.z).length() > float(wc.get("lost_m", 20.0)):
-		return {"goal": cart, "mps": 1.6}   # to the wagon first (the morning, or the wagon left behind)
+	var gap: float = Vector2(cart.x - me.x, cart.z - me.z).length()
 
-	items.crew_wagon_follow(wid, me, horse, float(wc.get("lost_m", 20.0)))   # all the way up behind him: with no player near he steps only every 2 s (Lane A #2718: 3.2 m a step)
+	if gap > float(wc.get("lost_m", 20.0)):
+		job.erase("hitched")   # the wagon left behind
+
+	if not bool(job.get("hitched", false)):
+		if gap > float(wc.get("hitch_m", 4.8)) + float(wc.get("reach_m", 2.5)):
+			return {"goal": cart, "mps": 1.6}   # he walks up to the wagon first (the morning): it never comes to him (no teleporting or sliding)
+
+		job["hitched"] = true
+
+	items.crew_wagon_follow(wid, me, horse, float(wc.get("follow_step_m", 4.0)))   # up behind him, at most follow_step_m a step (Lane A #2718: with no player near he steps 3.2 m every 2 s)
 	var cargo: Dictionary = job.get("cargo", {})
 	var dest: Vector2
 	var src: Dictionary = {}
@@ -2179,6 +2187,7 @@ func _stop_orders(t: Dictionary) -> void:
 			job["last"] = str((job["workers"] as Array)[0]) if not (job["workers"] as Array).is_empty() else ""
 			job["state"] = "stopped"
 			job["workers"] = []
+			job.erase("hitched")   # the carter walks back up to the wagon next shift
 			_dirty = true
 
 
