@@ -1440,10 +1440,12 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 	if job.has("sites") and (need.is_empty() or need.has("built")):   # a building from a plan: the next site up
 		job["built_n"] = int(job.get("built_n", 0)) + (1 if need.has("built") else 0)
 
+		if not (job.get("waiting", []) as Array).is_empty():   # a site went in: those that waited for goods are tried again first
+			job["sites"] = (job["waiting"] as Array) + (job["sites"] as Array)
+			job["waiting"] = []
+
 		if not (job["sites"] as Array).is_empty():
-			var next: Array = (job["sites"] as Array).pop_front()
-			job["site"] = int(next[0])
-			job["at"] = [float(next[1]), float(next[2])]
+			_next_site(job, (job["sites"] as Array).pop_front())
 			t[w]["id"] = job["site"]
 			_dirty = true
 			return false
@@ -1493,25 +1495,40 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 			spare[item] = int(spare.get(item, 0)) + got - put   # a log's lumber over the need waits for the next need
 
 		job["spare"] = spare
-		job["stall"] = 0
 		return false
 
 	if _bench_size(job) != bench_was:
-		job["stall"] = 0
 		return false   # parts gathered for something the workers make (_build_make): more next step
 
-	if job.has("sites") and int(job.get("stall", 0)) < (job["sites"] as Array).size():   # a building from a plan: this site waits at the back, the next goes on
-		(job["sites"] as Array).push_back([site, float(job["at"][0]), float(job["at"][1])])
-		var next_site: Array = (job["sites"] as Array).pop_front()
-		job["site"] = int(next_site[0])
-		job["at"] = [float(next_site[1]), float(next_site[2])]
-		job["stall"] = int(job.get("stall", 0)) + 1
-		return false
+	if job.has("sites"):   # a building from a plan: this site waits; the next goes on if it is no higher than layer_m over the lowest waiting site
+		var waiting: Array = job.get("waiting", [])   # (Lane A #2724: sent to the back, roofs went in before the walls under them)
+		waiting.append([site, float(job["at"][0]), float(job["at"][1]), float(job.get("y", 0.0))])
+		job["waiting"] = waiting
+		var low: float = INF
 
-	job["stall"] = 0
+		for r in waiting:
+			low = minf(low, float(r[3]))
+
+		var sites: Array = job["sites"]
+
+		if not sites.is_empty() and float(sites[0][3]) <= low + float(sc.get("layer_m", 1.0)):
+			_next_site(job, sites.pop_front())
+			return false
+
+		job["sites"] = waiting + sites   # every site that may go in now waits: all wait for Tom's next buy, the lowest first
+		job["waiting"] = []
+		_next_site(job, (job["sites"] as Array).pop_front())
+
 	job["blocked_day"] = _day(_now())
 	_log(t, "%s waits for %s" % [str(job.get("name", "the sawmill")), ", ".join((need["needs"] as Array).map(func(r): return "%d %s" % [int(r[1]), str(r[0])]))])
 	return false
+
+
+# A plan building's order moves to site row r ([id, x, z, height]).
+static func _next_site(job: Dictionary, r: Array) -> void:
+	job["site"] = int(r[0])
+	job["at"] = [float(r[1]), float(r[2])]
+	job["y"] = float(r[3]) if r.size() > 3 else 0.0
 
 
 # Up to `want` of `item` for the site from town stock: spare, what Tom bought, the yard's goods pile of that item (the sawyer's lumber too),
@@ -1535,7 +1552,7 @@ func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth:
 				return got
 
 	if (cfg.get("free_goods", []) as Array).has(item):
-		return want   # gathered by the workers at no cost (thread pick, open to Dave: sticks, straw)
+		return want   # gathered by the workers at no cost (thread pick, open to Dave: sticks, straw, twine)
 
 	if item.begins_with("log_"):   # one kind of log (oak for hardwood boards) off the yard's pile of that kind
 		for kind in y.get("pile_order", []):
@@ -1814,7 +1831,7 @@ func _place_plan(t: Dictionary, w: String) -> bool:   # true when it laid or tri
 	var work: Vector3 = base + Vector3(float(wc.get("work_at", [0.0, 0.0])[0]), 0.0, float(wc.get("work_at", [0.0, 0.0])[1])).rotated(Vector3.UP, turn)   # where its worker stands (the smith at the forge)
 	t[w] = {"state": "build", "id": int(first_site[0]), "home": [snappedf(base.x, 0.1), snappedf(base.z, 0.1)], "at": [snappedf(work.x, 0.1), snappedf(work.z, 0.1)], "yaw": b["yaw"]}
 	t["jobs"].append({"id": "%s_%s_build" % [t["id"], w], "kind": "build", "works": w, "name": what, "site": int(first_site[0]), "at": [snappedf(float(first_site[1]), 0.1), snappedf(float(first_site[2]), 0.1)],
-		"sites": sites.map(func(r): return [int(r[0]), snappedf(float(r[1]), 0.1), snappedf(float(r[2]), 0.1)]), "built_n": 0,
+		"sites": sites.map(func(r): return [int(r[0]), snappedf(float(r[1]), 0.1), snappedf(float(r[2]), 0.1), snappedf(float(r[3]), 0.1)]), "y": snappedf(float(first_site[3]), 0.1), "built_n": 0,
 		"prio": int(wc.get("prio", 430)), "after": [], "stock": {}, "spare": {}})
 	_order_ready(t["jobs"].back())
 	_log(t, "Pax: %s laid out, %d sites%s; the workers build it from the ground up" % [what, sites.size() + 1, " (%d pieces refused: %s)" % [int(b["refused"]), str(b.get("why", ""))] if int(b["refused"]) > 0 else ""])

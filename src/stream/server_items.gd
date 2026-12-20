@@ -7753,7 +7753,10 @@ func crew_place_piece(bp: int, at: Vector3, yaw_deg: int, lift: int, town_id: St
 		if is_nan(at.y):
 			return {"why": "The ground there is not ready yet."}
 
-	return _crew_place(_blueprints[bp], at, yaw_deg, lift + PlacementRules.PLAN_PLACE_FLAG, town_id)
+	_crew_levelled_lot = true   # the crew levelled the lot before the plan (server_town _level_lot): no foundation levelling job
+	var got: Dictionary = _crew_place(_blueprints[bp], at, yaw_deg, lift + PlacementRules.PLAN_PLACE_FLAG, town_id)
+	_crew_levelled_lot = false
+	return got
 
 
 func _crew_place(row: Dictionary, spot: Vector3, yaw_deg: int, lift: int, town_id: String) -> Dictionary:
@@ -8868,6 +8871,7 @@ func _foundation_row(it: Dictionary) -> Dictionary:
 # The rows are kept between ticks for the same building and read again every ROWS_KEEP_BATCHES batches (Lane A #2724: the whole-world read
 # alone could take over 4 ms); each piece then looks only at the rows within PLACE_EDITS_REACH_M of it.
 const ROWS_KEEP_BATCHES := 30
+var _crew_levelled_lot: bool = false   # a plan piece on a town lot is being placed (no _level_under_foundation)
 var _rows_batch: bool = false
 var _rows_cache: Array = []
 var _rows_near: Vector3 = Vector3.INF   # the building the cache is for
@@ -9189,8 +9193,8 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		_place_structure(peer, inv, slot, spot, yaw_deg, placed_def, blueprint if (not blueprint.is_empty() and not free_build) else {})   # every hammer placement is a blueprint site: nothing is taken, the hammer fills it (Dave 18 Nov 2026)
 		_placing_plan = false
 
-		if not is_nan(level_y) and _items.has(new_id) and _items[new_id].has("struct") and str(_items[new_id]["struct"]["kind"]) == str(placed_def["kind"]):
-			_level_under_foundation(new_id, placed_def, level_y)
+		if not is_nan(level_y) and not _crew_levelled_lot and _items.has(new_id) and _items[new_id].has("struct") and str(_items[new_id]["struct"]["kind"]) == str(placed_def["kind"]):
+			_level_under_foundation(new_id, placed_def, level_y)   # not on a town lot its crew has levelled (Lane A #2724: those jobs fought each other)
 
 		return
 
@@ -31053,6 +31057,7 @@ func _hoe_verdict(peer: int, kind: int, code: int, at: Vector3, state: int, why:
 const FOUNDATION_FEATHER_M := 8.0        # Dave: feathering out 8 m
 const FOUNDATION_EDITS_A_STEP := 8       # ground edits each slow tick (32 a second)
 const FOUNDATION_MAX_EDITS := 1500       # a job stops after this many edits (the garden's cap)
+const FOUNDATION_EDITS_A_SPOT := 10      # and after this many edits a spot on average: most spots take one to three
 const FOUNDATION_GIVE_UP_MS := 30000     # a job whose ground will not load or take the edits for this long stops
 const FOUNDATION_JOBS_A_TICK := 2      # at most this many foundations level at once; the rest wait their turn (each sends its edits to every client)
 const FOUNDATION_CLEAR_M := 1.0          # blend spots whose sphere comes this near another building's footprint or a trunk are left
@@ -31185,8 +31190,8 @@ func _foundation_levels_tick() -> void:
 			job["worked"] = int(job["worked"]) + worked
 			_dirty = true
 
-			if int(job["worked"]) < FOUNDATION_MAX_EDITS:
-				continue
+			if int(job["worked"]) < mini(FOUNDATION_MAX_EDITS, (job["spots"] as Array).size() * FOUNDATION_EDITS_A_SPOT):
+				continue   # (Lane A #2724: two spots 1 m apart dug and filled each other 1,499 times; a spot takes a few edits)
 		elif (worked < 0 or _level_refused) and now < int(job["give_up_ms"]):
 			continue   # ground not loaded yet, or a spot took nothing this step: try again
 

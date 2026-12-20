@@ -954,14 +954,14 @@ func _init() -> void:
 		hall_steps += 1
 
 	check(hall_steps == 641 and (ht["works"] as Array).has("town_hall") and str(ht["town_hall"]["state"]) == "built", "site by site the town hall stands (%d steps)" % hall_steps)
-	# A site that needs what nobody sells or makes (a metal window) waits at the back of the list; the next sites go on. Sticks are free.
-	var stuck: Dictionary = {"id": "stuck_build", "kind": "build", "works": "inn", "name": "the inn", "state": "working", "site": 1, "sites": [[2, 0.0, 0.0], [3, 0.0, 0.0]], "at": [0.0, 0.0], "stock": {}, "spare": {}, "prio": 435, "after": [], "workers": []}
+	# A site that needs what nobody sells or makes (a metal window) waits; the next site goes on only if it is no higher than layer_m over it
+	# (Lane A #2724: sites sent to the back let roofs go in before the walls under them). Sticks are free.
+	var stuck: Dictionary = {"id": "stuck_build", "kind": "build", "works": "inn", "name": "the inn", "state": "working", "site": 1, "y": 0.0, "sites": [[2, 0.0, 0.0, 0.0], [3, 0.0, 0.0, 5.0]], "at": [0.0, 0.0], "stock": {}, "spare": {}, "prio": 435, "after": [], "workers": []}
 	wet.site_need = {"metal_window": 1}
 	scan_town._step_job(ht, stuck)
-	check(int(stuck["site"]) == 2 and ((stuck["sites"] as Array).back() as Array)[0] == 1 and not stuck.has("blocked_day"), "no metal window to be had: site 1 waits at the back, site 2 goes on")
+	check(int(stuck["site"]) == 2 and int(stuck["waiting"][0][0]) == 1 and not stuck.has("blocked_day"), "no metal window to be had: site 1 waits, site 2 at the same height goes on")
 	scan_town._step_job(ht, stuck)
-	scan_town._step_job(ht, stuck)
-	check(int(stuck.get("blocked_day", -1)) >= 0, "every site waits: the order waits for Tom's next buy")
+	check(int(stuck.get("blocked_day", -1)) >= 0 and int(stuck["site"]) == 1 and int(stuck["sites"][0][0]) == 2 and int(stuck["sites"][1][0]) == 3, "site 3 is 5 m higher: it waits for those under it; the order waits for Tom's next buy, the lowest first")
 	stuck.erase("blocked_day")
 	wet.site_need = {"stick": 5}
 	scan_town._step_job(ht, stuck)
