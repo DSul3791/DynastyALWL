@@ -229,6 +229,9 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 			if trade != null:
 				for said in trade.thief_reward(peer, npc_id):
 					items._say(peer, str(said))
+		elif e.has("beast_sell"):   # the beast master buys the player's tame animal led up to her (server_beasts.gd sell)
+			if trade != null and trade.beasts != null and npcs.npcs.has(npc_id):
+				items._say(peer, "%s: %s" % [str(npcs.npcs[npc_id]["name"]), trade.beasts.sell(peer, npc_id)])
 		elif e.has("night_watch"):   # a guard takes the player on night watch (server_trade.gd start_watch)
 			if trade != null and npcs.npcs.has(npc_id):
 				items._say(peer, "%s: %s" % [str(npcs.npcs[npc_id]["name"]), trade.start_watch(peer, npc_id)])

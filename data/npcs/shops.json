@@ -3,6 +3,8 @@
 	"hob": {
 		"title": "Hob's stall",
 		"stock": [
+			"fibre_sandals",
+			"leather_shoes",
 			"stone_axe",
 			"stone_knife",
 			"wooden_shovel",
@@ -39,6 +41,14 @@
 		],
 		"buys_note": "Dave 3 Dec 2026 (R-TRADE-BUYS-ALL): Hob makes a deal for anything in the pack, so he buys every kind but coins, and every item has a price (gathered yields: tools/price_gathered.py). Water and rotten food are worth nothing. Berries go by the bowl (Dave 2 Dec 2026): 250 small berries or 20 cherries to a bowl, he pays about 2 copper a bowl and sells one for about 5 (gathered.json value 4, sell_lot, lot_name bowl).",
 		"stock_rules": {
+			"fibre_sandals": [
+				4,
+				2
+			],
+			"leather_shoes": [
+				2,
+				1
+			],
 			"clay": [
 				40,
 				20
@@ -183,6 +193,8 @@
 		"note": "Cadoc of the trainers' caravan (Dave 5 Dec 2026: \"they are all also vendors. so they each sell stuff related to what they do\"). Goods of the trade, items already in the game. PROVISIONAL stock and limits.",
 		"title": "Cadoc's hunting gear",
 		"stock": [
+			"hide_boots",
+			"wooden_snowshoes",
 			"wooden_bow",
 			"wooden_arrow",
 			"stone_arrow",
@@ -204,6 +216,14 @@
 			"gear"
 		],
 		"stock_rules": {
+			"hide_boots": [
+				2,
+				1
+			],
+			"wooden_snowshoes": [
+				2,
+				1
+			],
 			"wooden_bow": [
 				2,
 				1
@@ -339,6 +359,7 @@
 		"note": "Marga of the trainers' caravan (Dave 5 Dec 2026: \"they are all also vendors. so they each sell stuff related to what they do\"). Goods of the trade, items already in the game. PROVISIONAL stock and limits.",
 		"title": "Marga's kitchen",
 		"stock": [
+			"energy_bar",
 			"flour",
 			"salt",
 			"trail_bread",
@@ -357,6 +378,10 @@
 			"material"
 		],
 		"stock_rules": {
+			"energy_bar": [
+				12,
+				6
+			],
 			"flour": [
 				20,
 				10
@@ -492,6 +517,7 @@
 		"note": "Kesska of the trainers' caravan (Dave 5 Dec 2026: \"they are all also vendors. so they each sell stuff related to what they do\"). Goods of the trade, items already in the game. PROVISIONAL stock and limits.",
 		"title": "Kesska's herb baskets",
 		"stock": [
+			"nettle_tea",
 			"mushrooms",
 			"dried_mushrooms",
 			"nuts",
@@ -509,6 +535,10 @@
 			"medicine"
 		],
 		"stock_rules": {
+			"nettle_tea": [
+				8,
+				4
+			],
 			"mushrooms": [
 				40,
 				20
@@ -608,64 +638,75 @@
 		"purse_regen_per_day": 70
 	},
 	"wren": {
-		"note": "Wren of the trainers' caravan (Dave 5 Dec 2026: \"they are all also vendors. so they each sell stuff related to what they do\"). Goods of the trade, items already in the game. PROVISIONAL stock and limits.",
-		"title": "Wren's cart",
+		"note": "Wren the beast master (Dave 20 Dec 2026: \"convert one of the Vendors into a beast master that buys and sells animals. They will usually have their own work animals and 2 or 3 for sale\"). Before, Wren of the trainers' caravan sold runner's goods (shoes, waterskins, bandages, nut cakes, rope, nettle tea): those moved to Hob, Cadoc, Marga and Kesska; she still trains athletics. A stock item with beast_of (items.json) is a live animal grazing in her pen (server_beasts.gd): its shelf is the number in the pen, with no shelf_min floor; bought, that animal is made tame to the buyer's own Food bowl (one of each kind a bowl, the taming rule) and follows them; a player sells her a tame animal of those kinds led within pen.sell_m of her (dialogue \"I have an animal to sell.\"), and it joins the pen. start: the shelf at first sight when not full (sheep and goats come only from players). buys: item ids here too, not only kinds. pen: its centre (her pony cart), keep_m the grazing circle, spawn_m where one is made. Her own work animal is the pony at her cart (camp.json caravan pony_cart). The pick of Wren (a household of one with her own cart), the animals, prices and numbers are Claude's, PROVISIONAL.",
+		"title": "Wren's animals",
 		"stock": [
-			"fibre_sandals",
-			"leather_shoes",
-			"hide_boots",
-			"wooden_snowshoes",
-			"waterskin",
-			"bandage",
-			"energy_bar",
-			"rope",
-			"nettle_tea"
+			"beast_horse",
+			"beast_donkey",
+			"beast_cow",
+			"beast_sheep",
+			"beast_goat",
+			"live_chicken",
+			"live_rooster",
+			"live_rabbit"
 		],
+		"start": {
+			"beast_sheep": 0,
+			"beast_goat": 0
+		},
 		"buys": [
-			"clothing",
-			"food",
-			"medicine"
+			"live_chicken",
+			"live_rooster",
+			"live_rabbit",
+			"live_pheasant",
+			"live_pheasant_cock",
+			"live_grouse",
+			"live_grouse_cock"
 		],
 		"stock_rules": {
-			"fibre_sandals": [
-				4,
-				2
+			"beast_horse": [
+				1,
+				0.34
 			],
-			"leather_shoes": [
-				2,
-				1
+			"beast_donkey": [
+				1,
+				0.34
 			],
-			"hide_boots": [
-				2,
-				1
+			"beast_cow": [
+				1,
+				0.34
 			],
-			"wooden_snowshoes": [
-				2,
-				1
+			"beast_sheep": [
+				1,
+				0
 			],
-			"waterskin": [
-				4,
-				2
+			"beast_goat": [
+				1,
+				0
 			],
-			"bandage": [
-				8,
-				4
-			],
-			"energy_bar": [
-				12,
-				6
-			],
-			"rope": [
+			"live_chicken": [
 				6,
-				3
+				2
 			],
-			"nettle_tea": [
-				8,
-				4
+			"live_rooster": [
+				2,
+				1
+			],
+			"live_rabbit": [
+				4,
+				2
 			]
 		},
-		"purse_cap": 200,
-		"purse_regen_per_day": 70
+		"pen": {
+			"x": 58408.44,
+			"z": 71364.15,
+			"keep_m": 14.0,
+			"spawn_m": 9.0,
+			"sell_m": 12.0,
+			"wake_m": 300.0
+		},
+		"purse_cap": 400,
+		"purse_regen_per_day": 120
 	},
 	"edda": {
 		"note": "Edda, the Weapons Trainer (coordinator for Dave 5 Dec 2026: every trainer is a vendor; starter and low weapons only, nothing that skips the smithing progression). PROVISIONAL.",
