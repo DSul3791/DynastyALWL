@@ -167,7 +167,9 @@ A worker always has two of the main tool for the job. The hotbar counts as the i
 - Each work step takes uses off one tool (`town.json` `tools.uses_a_step`): about 200 axe blows and 300 pickaxe blows a work day. At 0 uses the tool breaks.
 - At the wage pay the manager buys the missing tools: the highest tier on a trader's shelf that the funds pay for. The town log records each buy.
 - Workers make their own stone tools (Dave 20 Dec 2026). Tom never buys a stone tool. No better tool for sale, or not enough money: the worker takes the recipe's stone from the yard, gathers sticks and plant fibre for twine on the way to work, and makes a stone axe, wooden hoe or stone pickaxe. Thread pick, open to Dave: the plant picking is not drawn yet (no plant picked bare, no leftover thatch or straw dropped).
-- Spare money (funds above one day of wages): each pay Tom buys the best tool for sale in place of one stone tool, one a class a worker. Not after the smithy stands: the smith makes them.
+- Pay by output (Dave 20 Dec 2026). Workers and miners get a base wage of 16 copper a day (the two meals). They also get 4 copper for a work day at stone-tool pace, more with better tools: each tool tier over 2 adds 25% pace. The average day stays near the 20 copper wage.
+- Workers buy their own tools from their savings; the town never buys them. The smithy store still comes first. With savings, one buy a pay: the best tool for sale in place of a stone tool, then (miners) the next backpack (`carry_bonus_kg`), then a handcart from the town (120 copper, +120 kg). A bigger load means fewer trips to the yard, so more output and more pay.
+- Thread picks, open to Dave (`town.json` `pay`): the rates, the 25% pace a tier, the cart price. Clothing gives no carry in the game's data, so workers do not buy it yet. The backpack and cart are not drawn on the worker.
 - Tom sells to the vendor with the most coin first. When that vendor is out of coin or at his day's limit, Tom sells the rest to the next vendor (Dave 20 Dec 2026).
 - Not yet: the walk to the vendors, player sales stands, tool skill.
 

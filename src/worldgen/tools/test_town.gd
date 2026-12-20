@@ -306,9 +306,9 @@ func _init() -> void:
 	var funds: int = int(town.towns[0]["funds_copper"])
 	clock += DAY   # next work day, 9 AM
 	town.tick(1.0)
-	check(int(town.towns[0]["funds_copper"]) == funds - 110, "a day's wages paid (%d -> %d)" % [funds, int(town.towns[0]["funds_copper"])])
+	check(int(town.towns[0]["funds_copper"]) == funds - 98, "a day's wages paid: Tom 27, Pax 23, 3 workers 16 each with no output yet (%d -> %d)" % [funds, int(town.towns[0]["funds_copper"])])
 	town.tick(1.0)
-	check(int(town.towns[0]["funds_copper"]) == funds - 110, "paid once a day")
+	check(int(town.towns[0]["funds_copper"]) == funds - 98, "paid once a day")
 	check(town.paid_today("town_1_npc3"), "a worker is paid today")
 
 	town.towns[0]["funds_copper"] = 50
@@ -342,7 +342,7 @@ func _init() -> void:
 	var purse0: int = int(town.staff["town_1_npc3"].get("purse", 0))
 	clock = day0 + 7.0 * 3600.0
 	town.tick(1.0)
-	check(kitchen.paid_in == 16 * 5 and int(town.staff["town_1_npc3"]["purse"]) == purse0 + 4, "7 AM: each wage pays two meals (16) to the kitchen, the worker keeps 4 (%d, purse %d)" % [kitchen.paid_in, int(town.staff["town_1_npc3"]["purse"])])
+	check(kitchen.paid_in == 16 * 5 and int(town.staff["town_1_npc3"]["purse"]) == purse0, "7 AM: each wage pays two meals (16) to the kitchen; no output yet, so the worker keeps nothing (%d, purse %d)" % [kitchen.paid_in, int(town.staff["town_1_npc3"]["purse"])])
 
 	# The tool rule (plan stage 6): a hire brings two stone axes and two wooden hoes. A log step wears one axe; at 0 uses it breaks. At the wage
 	# pay the manager buys the highest tier on sale that the funds pay for; without a tool the worker takes no order that needs it.
@@ -360,28 +360,31 @@ func _init() -> void:
 	town._wear(town.towns[0], cut)
 	check(not town.has_tool(w, "log") and town.has_tool(w, "haul") and town.has_tool(w, "road"), "both axes broken: no log order; haul and road orders still")
 	kitchen.offers = {"axe": [["ithren", "copper_axe", 55, 1800, 42], ["hob", "stone_axe", 14, 900, 11]]}
-	town.towns[0]["funds_copper"] = 60
+	var funds_was: int = int(town.towns[0]["funds_copper"])
+	w["purse"] = 60
 	town._check_tools(town.towns[0], w)
-	check(town.tools_of(w, "axe") == 2 and int(town.towns[0]["funds_copper"]) == 5 and kitchen.tools_sold == 1, "funds 60: one copper axe (55, the highest tier), then no money: the worker makes his own stone axe (%d axes, funds %d)" % [town.tools_of(w, "axe"), int(town.towns[0]["funds_copper"])])
-
-	for tool in w["tools"]:
-		if str(tool["id"]) == "stone_axe":
-			tool["uses"] = 0.0   # his own stone axe breaks
-
-	town.towns[0]["funds_copper"] = 100
-	town._check_tools(town.towns[0], w)
-	check(town.tools_of(w, "axe") == 2 and int(town.towns[0]["funds_copper"]) == 45 and kitchen.tools_sold == 2, "next pay: the second copper axe (funds %d)" % int(town.towns[0]["funds_copper"]))
+	check(town.tools_of(w, "axe") == 2 and int(w["purse"]) == 5 and kitchen.tools_sold == 1 and int(town.towns[0]["funds_copper"]) == funds_was, "purse 60: he buys one copper axe (55, the highest tier) himself, then makes his own stone axe; the town pays nothing (%d axes, purse %d)" % [town.tools_of(w, "axe"), int(w["purse"])])
 
 	for tool in w["tools"]:
 		tool["uses"] = 0.0   # both broken
 
-	town.towns[0]["funds_copper"] = 200
-	town._check_tools(town.towns[0], w, 170)
-	check(town.tools_of(w, "axe") == 2 and int(town.towns[0]["funds_copper"]) == 200 and kitchen.tools_sold == 2, "with 170 kept for a day of wages: no copper axe; the worker makes two stone axes, Tom buys none (funds %d)" % int(town.towns[0]["funds_copper"]))
-	town.towns[0]["funds_copper"] = 300
-	town._check_tools(town.towns[0], w, 170)
+	w["purse"] = 0
+	town._check_tools(town.towns[0], w)
+	check(town.tools_of(w, "axe") == 2 and kitchen.tools_sold == 1, "no savings: he makes two stone axes; nobody buys one")
+	w["purse"] = 70
+	town._spend_savings(town.towns[0], w)
 	var ids: Array = (w["tools"] as Array).filter(func(tool): return float(tool["uses"]) > 0.0).map(func(tool): return str(tool["id"]))
-	check(town.tools_of(w, "axe") == 2 and ids.has("copper_axe") and ids.has("stone_axe") and int(town.towns[0]["funds_copper"]) == 245, "spare money: one copper axe a pay in place of a stone axe (%s, funds %d)" % [str(ids), int(town.towns[0]["funds_copper"])])
+	check(town.tools_of(w, "axe") == 2 and ids.has("copper_axe") and ids.has("stone_axe") and int(w["purse"]) == 15, "savings: a copper axe in place of a stone axe (%s, purse %d)" % [str(ids), int(w["purse"])])
+	town._spend_savings(town.towns[0], w)
+	check(int(w["purse"]) == 15, "one buy a pay, and not without the money")
+	town.cfg["pay"]["piece_day_copper"] = 4
+	w["earned"] = 0.0
+	var log_job: Dictionary = {"kind": "log", "workers": ["town_1_npc3"]}
+
+	for _n in 60:   # log_steps_per_hour 6 over an 11 hour day: 66 steps; 60 steps of one worker earn 60/66 of the day's 4
+		town._credit(log_job)
+
+	check(absf(float(w["earned"]) - 4.0 * 60.0 / 66.0) < 0.01 and town._wage_due(w) == 19, "output pay: 60 log steps earn %.2f; the next wage is 16 + 3" % float(w["earned"]))
 	w.erase("tools")
 	town._start_tools(w)   # the starter kit back: the later checks need the worker's hoes
 	var old_pick: Dictionary = {"role": "miner", "tools": [{"id": "stone_pickaxe", "class": "pickaxe", "uses": 10.0}]}

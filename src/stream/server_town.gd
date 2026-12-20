@@ -705,11 +705,12 @@ func tick(_delta: float) -> void:
 
 		for id in t["staff"]:
 			var rec: Dictionary = staff.get(str(id), {})
-			var wage: int = int(rec.get("wage_copper", 0))
+			var wage: int = _wage_due(rec)
 
 			if int(t["funds_copper"]) >= wage:
 				t["funds_copper"] = int(t["funds_copper"]) - wage
 				rec["paid_day"] = today
+				rec["earned"] = float(rec.get("earned", 0.0)) - float(wage - int(cfg["pay"].get("base_copper", 16))) if _on_output(rec) else 0.0
 				_buy_meals(rec, wage)
 			else:
 				unpaid.append(str(rec.get("name", id)))
@@ -726,6 +727,7 @@ func tick(_delta: float) -> void:
 		for id in t["staff"]:
 			if paid_today(str(id)):
 				_check_tools(t, staff[str(id)], reserve)
+				_spend_savings(t, staff[str(id)])
 				_arm_guard(t, staff[str(id)], reserve)
 
 		_buy_for_builds(t, reserve)   # then the works' materials, from what is left above the reserve
@@ -815,10 +817,10 @@ func has_tool(rec: Dictionary, kind: String) -> bool:
 	return cls == "" or rec.is_empty() or tools_of(rec, cls) > 0
 
 
-# At the start of the shift (the wage pay): fewer than tools.keep of a main tool, so the manager buys the highest tier for sale that the funds
-# pay for, from the traders (no player sales stands yet). None for sale or no money: the worker takes an order that needs no tool; the manager
-# hears it (town log).
-func _check_tools(t: Dictionary, rec: Dictionary, reserve: int = 0) -> void:
+# At the start of the shift (the wage pay): fewer than tools.keep of a main tool. The town smithy's store first; else the worker buys the
+# highest tier for sale that his savings pay for (pay by output, Dave 20 Dec 2026), from the traders (no player sales stands yet); else he
+# makes his own stone tool (_make_own).
+func _check_tools(t: Dictionary, rec: Dictionary, _reserve: int = 0) -> void:   # _reserve: the town no longer buys tools (pay by output)
 	if not str(rec.get("role", "")) in ["worker", "miner"]:
 		return
 
@@ -846,12 +848,12 @@ func _check_tools(t: Dictionary, rec: Dictionary, reserve: int = 0) -> void:
 				if str(offer[1]) == str(start.get(cls, "")):
 					continue   # a stone tool: the worker makes his own below (Dave 20 Dec 2026)
 
-				if int(offer[2]) > int(t["funds_copper"]) - reserve or not bool(trade.town_buy(str(offer[0]), str(offer[1]), int(offer[2]))):
-					continue
+				if int(offer[2]) > _savings(rec) or not bool(trade.town_buy(str(offer[0]), str(offer[1]), int(offer[2]))):
+					continue   # pay by output (Dave 20 Dec 2026): the worker buys his tools from his own savings, never the town
 
-				t["funds_copper"] = int(t["funds_copper"]) - int(offer[2])
+				rec["purse"] = int(rec.get("purse", 0)) - int(offer[2])
 				(rec["tools"] as Array).append({"id": str(offer[1]), "class": cls, "uses": float(offer[3])})
-				_log(t, "bought %s a %s from %s for %d copper; funds %d copper" % [str(rec["name"]), str(offer[1]), str(offer[0]), int(offer[2]), int(t["funds_copper"])])
+				_log(t, "%s bought a %s from %s for %d copper; purse %d copper" % [str(rec["name"]), str(offer[1]), str(offer[0]), int(offer[2]), int(rec["purse"])])
 				got = true
 				break
 
@@ -863,8 +865,6 @@ func _check_tools(t: Dictionary, rec: Dictionary, reserve: int = 0) -> void:
 				break
 
 			_make_own(t, rec, cls, str(start[cls]))
-
-		_upgrade_tool(t, rec, cls, reserve)
 
 	_dirty = true
 
@@ -886,14 +886,111 @@ func _make_own(t: Dictionary, rec: Dictionary, cls: String, tool_id: String) -> 
 	_log(t, "%s made his own %s%s" % [str(rec["name"]), tool_id, (" (took %s from the yard)" % ", ".join(took)) if not took.is_empty() else ""])
 
 
-# Dave 20 Dec 2026: with spare money the town buys the best tools for sale. A worker with a stone tool of this class gets one better tool a
-# pay from the funds above the reserve; the stone tool with the fewest uses left is put away. Not with a smithy: the smith makes them.
-func _upgrade_tool(t: Dictionary, rec: Dictionary, cls: String, reserve: int) -> void:
-	var stone: String = str(cfg.get("tools", {}).get("start", {}).get(cls, ""))
+# --- Pay by output (Dave 20 Dec 2026: paid for what they bring in, workers want the best tools; over time better clothing, a bigger backpack
+# and a cart to carry more). Workers and miners get pay.base_copper a day (the two meals) plus pay.piece_day_copper for a day's work at stone
+# tool pace, more with better tools (pay.speed_per_tier a tool tier over 2: each step comes sooner). The pay rows' wage_copper is the average
+# day. With his savings (the purse above pay.purse_keep) a worker buys, one thing a pay: a better tool in place of a stone tool, then (a miner)
+# the next backpack (items.json carry_bonus_kg; a bigger pack a trip to the yard), then a handcart (pay.cart: the town's carpenters make it for
+# its copper, thread pick). Clothing gives no carry in the game's data yet: not bought (open to Dave).
 
-	if trade == null or stone == "" or (t.get("works", []) as Array).has("blacksmith"):
+func _on_output(rec: Dictionary) -> bool:
+	return (cfg.get("pay", {}).get("roles", []) as Array).has(str(rec.get("role", "")))
+
+
+func _wage_due(rec: Dictionary) -> int:
+	if not _on_output(rec):
+		return int(rec.get("wage_copper", 0))
+
+	return int(cfg["pay"].get("base_copper", 16)) + floori(float(rec.get("earned", 0.0)))
+
+
+func _savings(rec: Dictionary) -> int:
+	return int(rec.get("purse", 0)) - int(cfg.get("pay", {}).get("purse_keep", 0))
+
+
+# A worker's work pace for an order kind: 1 with a stone-tier tool, pay.speed_per_tier more for each tier of his best working tool over 2.
+func _speed(rec: Dictionary, kind: String) -> float:
+	var cls: String = _tool_class(kind)
+
+	if cls == "" or items == null or not ("table" in items) or items.table == null:
+		return 1.0
+
+	var tier: int = 2
+
+	for tool in rec.get("tools", []):
+		if str(tool["class"]) == cls and float(tool["uses"]) > 0.0:
+			tier = maxi(tier, int(items.table.entry(str(tool["id"])).get("tier", 2)))
+
+	return 1.0 + float(cfg.get("pay", {}).get("speed_per_tier", 0.25)) * float(tier - 2)
+
+
+# One step's output pay to the order's working hands, each by his own pace: a stone-tool worker earns piece_day_copper in a work day.
+func _credit(job: Dictionary) -> void:
+	var pc: Dictionary = cfg.get("pay", {})
+	var rate: float = float(cfg.get(str(job["kind"]) + "_steps_per_hour", 30.0))
+	var wh: Array = cfg.get("day", {}).get("work_hours", [7, 18])
+	var hours: float = maxf(float(wh[1]) - float(wh[0]), 1.0)
+	var hands: Array = []
+	var sum: float = 0.0
+
+	for id in job.get("workers", []):
+		var rec: Dictionary = staff.get(str(id), {})
+
+		if _on_output(rec) and paid_today(str(id)) and has_tool(rec, str(job["kind"])):
+			hands.append(rec)
+			sum += _speed(rec, str(job["kind"]))
+
+	for rec in hands:
+		rec["earned"] = float(rec.get("earned", 0.0)) + float(pc.get("piece_day_copper", 4)) / hours * _speed(rec, str(job["kind"])) / (rate * sum)
+
+
+# One buy a pay from the worker's savings (see above).
+func _spend_savings(t: Dictionary, rec: Dictionary) -> void:
+	if trade == null or not _on_output(rec):
 		return
 
+	for cls in _role_classes(str(rec["role"])):
+		if _buy_better_tool(t, rec, cls):
+			return
+
+	if str(rec["role"]) != "miner":
+		return
+
+	var pc: Dictionary = cfg.get("pay", {})
+
+	for pack_id in pc.get("backpacks", []):
+		var kg: float = float(items.table.entry(str(pack_id)).get("carry_bonus_kg", 0)) if items != null and "table" in items and items.table != null else float(pc.get("backpack_kg", {}).get(str(pack_id), 0))
+
+		if kg <= float(rec.get("pack_kg", 0.0)):
+			continue
+
+		var offers: Array = trade.town_item_offers(str(pack_id))
+
+		for offer in offers:
+			if int(offer[2]) > _savings(rec) or not bool(trade.town_buy(str(offer[0]), str(pack_id), int(offer[2]))):
+				continue
+
+			rec["purse"] = int(rec.get("purse", 0)) - int(offer[2])
+			rec["pack_kg"] = kg
+			rec["backpack"] = str(pack_id)
+			_log(t, "%s bought a %s (+%d kg) from %s for %d copper; purse %d copper" % [str(rec["name"]), str(pack_id), int(kg), str(offer[0]), int(offer[2]), int(rec["purse"])])
+			return
+
+		if not offers.is_empty():
+			return   # the next backpack on sale first: he saves for it
+
+	var cart: Dictionary = pc.get("cart", {})
+
+	if not cart.is_empty() and not rec.has("cart") and _savings(rec) >= int(cart.get("copper", 120)):
+		rec["purse"] = int(rec.get("purse", 0)) - int(cart.get("copper", 120))
+		t["funds_copper"] = int(t["funds_copper"]) + int(cart.get("copper", 120))
+		rec["cart"] = str(cart.get("item", "handcart"))
+		_log(t, "%s bought a %s from the town for %d copper (+%d kg); purse %d copper" % [str(rec["name"]), rec["cart"], int(cart.get("copper", 120)), int(cart.get("kg", 120)), int(rec["purse"])])
+
+
+# A better tool in place of the stone tool of this class with the fewest uses left, from the worker's savings. True when bought.
+func _buy_better_tool(t: Dictionary, rec: Dictionary, cls: String) -> bool:
+	var stone: String = str(cfg.get("tools", {}).get("start", {}).get(cls, ""))
 	var worst: int = -1
 	var tools: Array = rec.get("tools", [])
 
@@ -901,17 +998,33 @@ func _upgrade_tool(t: Dictionary, rec: Dictionary, cls: String, reserve: int) ->
 		if str(tools[k]["class"]) == cls and str(tools[k]["id"]) == stone and float(tools[k]["uses"]) > 0.0 and (worst < 0 or float(tools[k]["uses"]) < float(tools[worst]["uses"])):
 			worst = k
 
-	if worst < 0:
-		return
+	if worst < 0 or stone == "":
+		return false
 
 	for offer in trade.town_tool_offers(cls):   # the highest tier first
-		if str(offer[1]) == stone or int(offer[2]) > int(t["funds_copper"]) - reserve or not bool(trade.town_buy(str(offer[0]), str(offer[1]), int(offer[2]))):
+		if str(offer[1]) == stone or int(offer[2]) > _savings(rec) or not bool(trade.town_buy(str(offer[0]), str(offer[1]), int(offer[2]))):
 			continue
 
-		t["funds_copper"] = int(t["funds_copper"]) - int(offer[2])
+		rec["purse"] = int(rec.get("purse", 0)) - int(offer[2])
 		tools[worst] = {"id": str(offer[1]), "class": cls, "uses": float(offer[3])}
-		_log(t, "bought %s a %s from %s for %d copper in place of a %s; funds %d copper" % [str(rec["name"]), str(offer[1]), str(offer[0]), int(offer[2]), stone, int(t["funds_copper"])])
-		return
+		_log(t, "%s bought a %s from %s for %d copper in place of a %s; purse %d copper" % [str(rec["name"]), str(offer[1]), str(offer[0]), int(offer[2]), stone, int(rec["purse"])])
+		return true
+
+	return false
+
+
+# The miners' pack: mining.pack stones, more by the order's miners' average extra carry (backpack, cart) over a stone's kilograms.
+func _pack_size(job: Dictionary) -> int:
+	var pc: Dictionary = cfg.get("pay", {})
+	var extra: float = 0.0
+	var n: int = 0
+
+	for id in job.get("workers", []):
+		var rec: Dictionary = staff.get(str(id), {})
+		extra += float(rec.get("pack_kg", 0.0)) + (float(pc.get("cart", {}).get("kg", 120)) if rec.has("cart") else 0.0)
+		n += 1
+
+	return int(cfg.get("mining", {}).get("pack", 20)) + (floori(extra / float(n) / float(pc.get("stone_kg", 2.0))) if n > 0 else 0)
 
 
 # The best tool of class `cls` in the town's smithy store (taken out), {} none.
@@ -2777,7 +2890,7 @@ func _mine_step(t: Dictionary, job: Dictionary) -> bool:
 
 	job["pack"] = pack
 
-	if total >= int(mc.get("pack", 20)):
+	if total >= _pack_size(job):
 		_pack_off(t, job)
 
 	return false
@@ -3724,13 +3837,13 @@ func _work(now: float) -> void:
 			if str(job.get("state", "")) != "working":
 				continue   # only an order whose workers reached its front moves
 
-			var hands: int = 0
+			var hands: float = 0.0
 
 			for id in job["workers"]:
 				if paid_today(str(id)) and has_tool(staff.get(str(id), {}), str(job["kind"])):
-					hands += 1
+					hands += _speed(staff.get(str(id), {}), str(job["kind"]))
 
-			if hands > 0:
+			if hands > 0.0:
 				job["acc"] = minf(float(job.get("acc", 0.0)) + dt_h * float(hands) * float(cfg.get(str(job["kind"]) + "_steps_per_hour", 30.0)), 2.0 * float(cfg.get("steps_a_tick", 4)))   # no long backlog
 
 	# The steps due, until work_ms_per_tick is spent (at least one): the rest stay in "acc" for the next ticks (Lane A 19 Dec 2026: several
@@ -3751,6 +3864,7 @@ func _work(now: float) -> void:
 				_dirty = true   # saved when work was done, never every frame
 				job["acc"] = float(job["acc"]) - 1.0
 				_wear(t, job)
+				_credit(job)
 
 				if _step_job(t, job):
 					break
