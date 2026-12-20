@@ -31,6 +31,7 @@ var water_depth: Callable            # (Vector3) -> metres of water there (may b
 var _flora: Dictionary = {}          # flora species name -> its flora.json entry (read once, by _may_cut)
 var _ways: Dictionary = {}           # npc id -> {"to": Vector2, "pts": [Vector2]}: the road way to its goal (not saved: worked out again)
 var _graphs: Dictionary = {}         # town id -> the road graph (_road_graph), with the count of finished pieces it was made from
+var _plans: Dictionary = {}          # plan file -> its pieces (a town building's blueprint, _plan_pieces)
 var _segs: Dictionary = {}           # job id -> the crew's live line {"a", "b", "n", "trees", "chunks"} (not saved: rebuilt from the job)
 var _work_s: float = -1.0            # game seconds of the last work step
 var _dirty: bool = false
@@ -260,6 +261,23 @@ func _hire_next(t: Dictionary, now: float) -> void:
 
 	if (t.get("works", []) as Array).has("blacksmith") and not _has_role(t, "smith") and not _rows_of("smith").is_empty():
 		_start_smith(t)
+
+	# The town's buildings from blueprints (Dave 20 Dec 2026: the town hall and the inn first; every town building is a blueprint): once the yard
+	# holds stock, Pax lays the town hall's plan at the hall site, then the inn's beside the centre, then the pavilion's over the founding stone
+	# (Dave 20 Dec 2026); the workers build them from the ground up.
+	var before: String = ""   # each after the one before it is laid out: the town hall, the inn, the pavilion over the founding stone
+
+	for w in ["town_hall", "inn", "pavilion"]:
+		if not t.has(w) and t.has("centre") and _yard_done(t) and (before == "" or str(t.get(before, {}).get("state", "site")) not in ["site", "placing"]):
+			t[w] = {"state": "site"}
+			_dirty = true
+
+		if not placed and str(t.get(w, {}).get("state", "")) in ["site", "placing"] and _day(_now()) >= int(t[w].get("retry_day", 0)):
+			_place_plan(t, w)
+			placed = true
+			_dirty = true
+
+		before = w
 
 	if not t.has("carting") and _yard_done(t) and t.get("jobs", []).any(func(j): return str(j.get("kind", "")) == "log"):
 		plan_carting(t)
@@ -1412,6 +1430,20 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 	var site: int = int(job["site"])
 	var need: Dictionary = items.crew_site_needs(site)
 
+	if job.has("sites") and (need.is_empty() or need.has("built")):   # a building from a plan: the next site up
+		job["built_n"] = int(job.get("built_n", 0)) + (1 if need.has("built") else 0)
+
+		if not (job["sites"] as Array).is_empty():
+			var next: Array = (job["sites"] as Array).pop_front()
+			job["site"] = int(next[0])
+			job["at"] = [float(next[1]), float(next[2])]
+			t[w]["id"] = job["site"]
+			_dirty = true
+			return false
+
+		if int(job["built_n"]) > 0:
+			need = {"built": true}   # the last site is in: the building stands
+
 	if need.is_empty():
 		if w == "sawmill":
 			t.erase("sawmill")   # the site was taken down: Pax looks again
@@ -1565,6 +1597,14 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 			continue
 
 		var need: Dictionary = items.crew_site_needs(int(job["site"])) if str(job["kind"]) == "build" else {"needs": job.get("needs", [])}   # the smith: the ingots for the tools he must make
+
+		if job.has("sites"):   # a building from a plan: the next look_ahead sites' needs too, so one buy covers a day's work
+			var rows: Array = (need.get("needs", []) as Array).duplicate()
+
+			for r in (job["sites"] as Array).slice(0, int(cfg.get("works", {}).get(str(job.get("works", "")), {}).get("look_ahead", 20))):
+				rows.append_array(items.crew_site_needs(int(r[0])).get("needs", []))
+
+			need = {"needs": rows}
 		var raw: Dictionary = {}
 
 		for row in need.get("needs", []):
@@ -1661,6 +1701,139 @@ func _place_in_yard(t: Dictionary, w: String) -> void:
 		"prio": int(wc.get("prio", 460)), "after": [], "stock": {}, "spare": {}})
 	_order_ready(t["jobs"].back())
 	_log(t, "Pax: %s to be built in the yard" % what)
+
+
+# A town building from its plan (works[w].plan, a saved building plan's file: {"name", "pieces": [{bp, dx, dy, dz, yaw, lift}]}). State "site":
+# Pax tries a spot (_plan_spot) by its first piece (the anchor, on the ground); taken, the rest follow at the anchor site's height ("placing"), about
+# place_ms of pieces a tick, in the plan's order (the server snaps each to those down). Then one build order takes the sites from the ground up.
+func _place_plan(t: Dictionary, w: String) -> void:
+	var wc: Dictionary = cfg.get("works", {}).get(w, {})
+	var pieces: Array = _plan_pieces(str(wc.get("plan", "")))
+	var what: String = str(wc.get("name", "the " + w))
+	var b: Dictionary = t[w]
+
+	if pieces.is_empty():
+		t[w] = {"state": "site", "retry_day": _day(_now()) + 1000}
+		_log(t, "Pax: no plan for %s" % what)
+		return
+
+	if str(b["state"]) == "site":
+		var spot: Dictionary = _plan_spot(t, w, int(b.get("try", 0)))
+
+		if spot.is_empty():
+			t[w] = {"state": "site", "retry_day": _day(_now()) + int(wc.get("retry_days", 1))}
+			_log(t, "Pax: no spot takes %s; he tries again later" % what)
+			return
+
+		var yaw: int = int(spot["yaw"])
+		var anchor: Vector2 = spot["anchor"]
+		var first: Dictionary = pieces[0]
+		var got: Dictionary = items.crew_place_piece(int(first["bp"]), Vector3(anchor.x, NAN, anchor.y), (int(round(float(first["yaw"]))) + yaw) % 360, int(first.get("lift", 0)), str(t["id"]))
+
+		if not got.has("id"):
+			b["try"] = int(b.get("try", 0)) + 1
+			_log(t, "Pax: %s does not go there (%s)" % [what, str(got.get("why", ""))])
+			return
+
+		t[w] = {"state": "placing", "anchor": [anchor.x, float(got["y"]), anchor.y], "yaw": yaw, "i": 1, "sites": [[int(got["id"]), anchor.x, anchor.y, float(got["y"]), 0]], "refused": 0}
+		_log(t, "Pax lays out %s (%d pieces)" % [what, pieces.size()])
+		return
+
+	var base: Vector3 = Vector3(float(b["anchor"][0]), float(b["anchor"][1]), float(b["anchor"][2]))
+	var turn: float = deg_to_rad(float(b["yaw"]))
+	var until: int = Time.get_ticks_usec() + int(float(wc.get("place_ms", 4.0)) * 1000.0)
+
+	while int(b["i"]) < pieces.size() and Time.get_ticks_usec() < until:
+		var piece: Dictionary = pieces[int(b["i"])]
+		var at: Vector3 = base + Vector3(float(piece["dx"]), float(piece["dy"]), float(piece["dz"])).rotated(Vector3.UP, turn)
+		var got: Dictionary = items.crew_place_piece(int(piece["bp"]), at, int(round(fposmod(float(piece["yaw"]) + float(b["yaw"]), 360.0))) % 360, int(piece.get("lift", 0)), str(t["id"]))
+
+		if got.has("id"):
+			b["sites"].append([int(got["id"]), at.x, at.z, float(got["y"]), int(b["i"])])
+		else:
+			b["refused"] = int(b["refused"]) + 1
+			b["why"] = str(got.get("why", ""))
+
+		b["i"] = int(b["i"]) + 1
+
+	if int(b["i"]) < pieces.size():
+		return
+
+	var sites: Array = b["sites"]
+	sites.sort_custom(func(p, q): return snappedf(float(p[3]), 0.1) < snappedf(float(q[3]), 0.1) or (snappedf(float(p[3]), 0.1) == snappedf(float(q[3]), 0.1) and int(p[4]) < int(q[4])))   # from the ground up; at one height, in the plan's order
+	var first_site: Array = sites.pop_front()
+	t[w] = {"state": "build", "id": int(first_site[0]), "home": [snappedf(base.x, 0.1), snappedf(base.z, 0.1)], "yaw": b["yaw"]}
+	t["jobs"].append({"id": "%s_%s_build" % [t["id"], w], "kind": "build", "works": w, "name": what, "site": int(first_site[0]), "at": [snappedf(float(first_site[1]), 0.1), snappedf(float(first_site[2]), 0.1)],
+		"sites": sites.map(func(r): return [int(r[0]), snappedf(float(r[1]), 0.1), snappedf(float(r[2]), 0.1)]), "built_n": 0,
+		"prio": int(wc.get("prio", 430)), "after": [], "stock": {}, "spare": {}})
+	_order_ready(t["jobs"].back())
+	_log(t, "Pax: %s laid out, %d sites%s; the workers build it from the ground up" % [what, sites.size() + 1, " (%d pieces refused: %s)" % [int(b["refused"]), str(b.get("why", ""))] if int(b["refused"]) > 0 else ""])
+
+
+# Spot k for building w: {"anchor": Vector2 (the plan's first piece), "yaw": degrees}, the front (the plan's +z) toward the founding stone. The
+# town hall: Pax's hall site, then spots_m further back. The pavilion: its middle on the founding stone. Others: round the centre at spots_deg from the hall's side, dist_m out, none within
+# road_clear_m of a road or path piece. {} when no spot k is left.
+func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
+	var wc: Dictionary = cfg.get("works", {}).get(w, {})
+	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+	var mdir: Vector2 = Vector2.from_angle(float(t["centre"]["dir"]))
+	var mids: Array = []
+
+	if w == "pavilion":
+		mids.append(stone)   # right over the founding stone
+	elif w == "town_hall":
+		var hall: Vector2 = Vector2(float(t["centre"]["hall_site"][0]), float(t["centre"]["hall_site"][1]))
+
+		for back in wc.get("spots_m", [0.0, 6.0, 12.0]):
+			mids.append(hall + mdir * float(back))
+	else:
+		for deg in wc.get("spots_deg", [90.0, -90.0]):
+			var round_at: Vector2 = stone + mdir.rotated(deg_to_rad(float(deg))) * (float(t["centre"]["half_m"]) + float(wc.get("dist_m", 16.0)))
+
+			if not _near_road(t, round_at, float(wc.get("road_clear_m", 14.0))):
+				mids.append(round_at)
+
+	if k >= mids.size():
+		return {}
+
+	var mid: Vector2 = mids[k]
+	var face: Vector2 = (stone - mid).normalized() if mid.distance_to(stone) > 1.0 else -mdir   # the pavilion: its front away from the hall
+	var yaw: int = posmod(int(round(rad_to_deg(atan2(face.x, face.y)) / 90.0)) * 90, 360)   # on the square's lines (a quarter turn)
+	var pieces: Array = _plan_pieces(str(wc.get("plan", "")))
+	var lo: Vector2 = Vector2(INF, INF)
+	var hi: Vector2 = Vector2(-INF, -INF)
+
+	for p in pieces:
+		lo = Vector2(minf(lo.x, float(p["dx"])), minf(lo.y, float(p["dz"])))
+		hi = Vector2(maxf(hi.x, float(p["dx"])), maxf(hi.y, float(p["dz"])))
+
+	var mid_at: Array = wc.get("middle", [(lo.x + hi.x) * 0.5, (lo.y + hi.y) * 0.5])   # the plan's own middle (the pavilion's hexagon), else its box's
+	var middle: Vector3 = Vector3(float(mid_at[0]), 0.0, float(mid_at[1])).rotated(Vector3.UP, deg_to_rad(float(yaw)))
+	return {"anchor": mid - Vector2(middle.x, middle.z), "yaw": yaw}
+
+
+func _near_road(t: Dictionary, p: Vector2, r: float) -> bool:
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) in ["road", "path"] and job.has("a"):
+			var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
+			var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
+
+			if Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) < r:
+				return true
+
+	return false
+
+
+func _plan_pieces(path: String) -> Array:
+	if path == "":
+		return []
+
+	if not _plans.has(path):
+		var text: String = FileAccess.get_file_as_string(path)
+		var data = JSON.parse_string(text) if text != "" else null
+		_plans[path] = data.get("pieces", []) if data is Dictionary else []
+
+	return _plans[path]
 
 
 func _yard_has(t: Dictionary, item: String) -> bool:

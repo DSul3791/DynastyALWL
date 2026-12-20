@@ -7732,24 +7732,43 @@ func crew_place_site(bp_id: String, at: Vector3, yaw_deg: int, town_id: String) 
 	if row.is_empty():
 		return {"why": "no blueprint %s" % bp_id}
 
-	if _crew_inv == null:
-		_crew_inv = InventoryScript.new(table)
-		_crew_inv.hotbar_slots = 10   # the hammer must be on a hand bar (_heaviest_hammer_slot; Lane A #2716: a container has none)
-		_crew_inv.add(table.number_of("iron_hammer"), 1)
-
 	var ground: float = _ground_top(at.x, at.z)
 
 	if is_nan(ground):
 		return {"why": "The ground there is not ready yet."}
 
-	var spot: Vector3 = Vector3(at.x, ground, at.z)
+	return _crew_place(row, Vector3(at.x, ground, at.z), yaw_deg, 0, town_id)
+
+
+# Lays one piece of a saved building plan (a town building: the town hall, the inn; Dave 20 Dec 2026: every town building is a blueprint) as a
+# blueprint site, as a player's plan places it (PLAN_PLACE_FLAG: the server snaps it to the pieces already down). `bp` is the blueprint number,
+# `at` the piece's place with its height (NAN: the ground's), `lift` the plan's lift steps. {"id": world id, "y": the site's height} or {"why": what refused it}.
+func crew_place_piece(bp: int, at: Vector3, yaw_deg: int, lift: int, town_id: String) -> Dictionary:
+	if not _blueprints.has(bp) or bool(_blueprints[bp].get("plan_only", false)):
+		return {"why": "no blueprint %d" % bp}
+
+	if is_nan(at.y):   # the plan's first piece: on the ground there
+		at.y = _ground_top(at.x, at.z)
+
+		if is_nan(at.y):
+			return {"why": "The ground there is not ready yet."}
+
+	return _crew_place(_blueprints[bp], at, yaw_deg, lift + PlacementRules.PLAN_PLACE_FLAG, town_id)
+
+
+func _crew_place(row: Dictionary, spot: Vector3, yaw_deg: int, lift: int, town_id: String) -> Dictionary:
+	if _crew_inv == null:
+		_crew_inv = InventoryScript.new(table)
+		_crew_inv.hotbar_slots = 10   # the hammer must be on a hand bar (_heaviest_hammer_slot; Lane A #2716: a container has none)
+		_crew_inv.add(table.number_of("iron_hammer"), 1)
+
 	var notice: Callable = send_notice
 	_crew_said = ""
 	send_notice = _crew_hear
 	_peer_pos[CREW_PEER] = spot
 	_peer_key[CREW_PEER] = town_id
 	var first: int = _next_id
-	_place(CREW_PEER, _crew_inv, -1, spot, yaw_deg, 0, row)
+	_place(CREW_PEER, _crew_inv, -1, spot, yaw_deg, lift, row)
 	_peer_pos.erase(CREW_PEER)
 	_peer_key.erase(CREW_PEER)
 	send_notice = notice
@@ -7758,7 +7777,7 @@ func crew_place_site(bp_id: String, at: Vector3, yaw_deg: int, town_id: String) 
 		if _items.has(id) and not _site_of(_items[id]).is_empty():
 			_items[id]["struct"]["town"] = town_id
 			save_soon([id])
-			return {"id": id}
+			return {"id": id, "y": float((_items[id]["pos"] as Vector3).y)}
 
 	return {"why": _crew_said if _crew_said != "" else "refused"}
 
