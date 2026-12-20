@@ -292,6 +292,16 @@ How it works now (`works.blacksmith.makes`, `works.smelter`, `works.kiln`, `buy_
 8a. When a good reaches the yard, the waiting build orders try again at once, not the next day. Tom also keeps iron chunks (they work as iron ingots, `keep_goods`).
 9. Glass, not horn (Dave 20 Dec 2026, card "Glass for all"): lanterns and the cold frame take glass panes. The town no longer makes horn panes.
 
+**Town guards (Dave 20 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFpCRBKsS58NGeGPE4PX2qCCY: "guards to maintain the peace and patrol the roads").** The numbers and rules below are thread picks, open to Dave's change (`guards` in `data/npcs/town.json`):
+
+1. Hire: when the yard is ready, Tom hires guards: one guard for each 4 working staff, at least 2 (4 guard rows now). He hires only when the funds hold 3 days of wages. Wage 30 copper.
+2. Upgrade gate: before an upgrade stage (now the second tier), Tom checks the money (`upgrade_days`), the staff (each built work has its worker) and the guards. A short count stops the stage until it is full.
+3. Shifts: the guards take turns. The first guard has the day shift (the work hours), the next the night shift, and so on.
+4. Day shift: the guard walks from the founding stone to the far end of each finished main road and back, on the roads. Night shift: he stands 6 m from the founding stone and watches outward.
+5. Fights: a hostile animal or goblin within 25 m of a guard on duty, or a called raid within 80 m, and he goes to it and strikes as a camp fighter does. He never drops below 1 health. He does not fall back to the camp tree.
+6. Bandits: a town guard counts as a guard for tied bandits. A player can hand a tied bandit to him for the bounty, as to Edda.
+7. Arms: the smith makes the guards' weapons (bronze mace with the Primitive smithy, iron mace with the Improved smithy) after the workers' tools. A guard with no weapon gets one that Tom buys from an outside seller, the best offered first. The weapon does not yet change the guard's blow.
+
 The town brings in wood, stone, flint, iron, copper and tin, and sells them to the vendors. These sales fill the town funds. The sales must pay all wages.
 
 **Balance rule:** the manager compares the sales of the last 3 days with the wages for 3 days. The manager hires a new worker only when the sales are more than the wages. When the funds go down for 3 days in a row, the manager hires no one and keeps the workers on the goods that sell best.

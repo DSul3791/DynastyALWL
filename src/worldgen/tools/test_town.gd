@@ -1005,6 +1005,37 @@ func _init() -> void:
 	(st["works"] as Array).erase("inn_test")
 	st.erase("inn_test")
 	st["works"] = ["blacksmith", "sawmill", "smelter", "kiln"]
+	# Town guards (Dave 20 Dec 2026: "guards to maintain the peace and patrol the roads"; thread picks open to Dave).
+	var g_need: int = scan_town._guards_needed(st)
+	check(g_need >= 2 and not scan_town._upgrade_ok(st), "the town needs at least 2 guards; without them no upgrade stage starts (%d)" % g_need)
+	var g1: Dictionary = scan_town._hire_role(st, "guard")
+	var g2: Dictionary = scan_town._hire_role(st, "guard")
+	check(str(g1.get("role", "")) == "guard" and scan_town._role_count(st, "guard") == 2 and scan_town._guard_index(st, str(g1["id"])) == 0 and scan_town._guard_index(st, str(g2["id"])) == 1, "two guards hired: the first takes the day shift, the second the night")
+	var g_stone: Vector2 = Vector2(float(st["centre"]["stone"][0]), float(st["centre"]["stone"][1]))
+	var mountain_end: Array = (st["roads"][2]["points"] as Array).back()
+
+	for job in st["jobs"]:
+		if str(job.get("kind", "")) == "road" and str(job["id"]).begins_with("%s_mountain_" % st["id"]):
+			job["done"] = true
+
+	var g_stops: Array = scan_town._patrol_stops(st, g_stone)
+	check(g_stops.has(g_stone) and g_stops.has(Vector2(float(mountain_end[0]), float(mountain_end[1]))), "the day guard walks from the founding stone to the far end of finished Mountain Rd")
+	mill_trade.item_offers = {"bronze_mace": [["durgrim", "bronze_mace", 20, 1]]}
+	st["funds_copper"] = 1000
+	scan_town._arm_guard(st, g1, 0)
+	check(str(g1.get("weapon", "")) == "bronze_mace", "no smith-made weapon in store: Tom buys the guard a bronze mace from an outside seller")
+	st["works"] = ["blacksmith", "sawmill", "smelter", "kiln", "blacksmithy"]
+	check(scan_town._weapon_wanted(st) == "iron_mace", "with the Improved smithy the smith makes iron maces for the guards")
+	st["weapon_store"] = ["iron_mace"]
+	scan_town._arm_guard(st, g1, 0)
+	check(str(g1.get("weapon", "")) == "iron_mace" and (st["weapon_store"] as Array) == ["bronze_mace"], "the guard takes the smith's iron mace; his bronze one goes back to the store")
+	st.erase("weapon_store")
+
+	for g in [g1, g2]:
+		(st["staff"] as Array).erase(str(g["id"]))
+		scan_town.staff.erase(str(g["id"]))
+
+	st["works"] = ["blacksmith", "sawmill", "smelter", "kiln"]
 	wet.piles[int(st["yard"]["piles"]["46"])] = 0   # the iron ingots and glass off the yard: later checks need a good the yard lacks (Lane A #2728)
 	wet.piles[int(st["yard"]["piles"]["47"])] = 0
 

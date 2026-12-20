@@ -361,6 +361,9 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 	var tribe: bool = str(npc.get("tribe", "")) != ""
 
 	if npc.has("town"):   # its town's plan, never the starter camp's defence (that would send it running to Hob's tree)
+		if str(npc.get("role", "")) == "guard" and not bool(npc.get("away", false)) and _guard_fight(npc, dt):
+			return   # a town guard on duty meets a foe near him (thread pick, open to Dave)
+
 		_step_chore(npc, town_plan.call(npc) if town_plan.is_valid() else {}, dt)
 		return
 
@@ -670,6 +673,58 @@ func _defend(npc: Dictionary, dt: float) -> bool:
 	npc["state"] = WALK if step["moved"] and not step["arrived"] else GUARD
 
 	if int(foe["id"]) != -1 and foe_d <= float(d.get("reach_m", 3.0)):
+		hit_npc(str(npc["id"]), float(d.get("foe_dps", 4.0)) * dt)
+		npc["blow_t"] = float(npc.get("blow_t", 0.0)) + dt
+
+		if float(npc["blow_t"]) >= float(d.get("strike_s", 1.6)):
+			npc["blow_t"] = 0.0
+
+			if strike.is_valid():
+				strike.call(foe["id"], float(d.get("damage", 15.0)))
+
+	return true
+
+
+# A town guard on duty (town.json guards; Dave 20 Dec 2026: guards keep the peace): a hostile kind (camp_defence.hostile) within raid_m of
+# him, or a called raid (on_raid) within alarm_m, and he goes to stand_m off it, facing it, and strikes as a camp fighter does (never below 1
+# hp). True when that decided his step. No camp tree: he stands his ground, he does not fall back.
+func _guard_fight(npc: Dictionary, dt: float) -> bool:
+	var d: Dictionary = cfg.get("camp_defence", {})
+
+	if d.is_empty():
+		return false
+
+	npc["hp"] = minf(float(npc.get("hp", 100.0)) + float(d.get("heal_per_s", 0.03)) * dt, float(d.get("hp", 100.0)))
+	npc["look_t"] = float(npc.get("look_t", 0.0)) - dt
+
+	if float(npc["look_t"]) <= 0.0:
+		npc["look_t"] = float(d.get("look_s", 0.5))
+		npc["foe"] = {}
+
+		for th in (threats.call(npc["pos"], float(d.get("raid_m", 25.0))) if threats.is_valid() else []):
+			if (d.get("hostile", []) as Array).has(str(th["sp"])) and (npc["foe"].is_empty() or _flat(th["pos"], npc["pos"]) < _flat(npc["foe"]["pos"], npc["pos"])):
+				npc["foe"] = th
+
+		if npc["foe"].is_empty() and _t < _alarm_until and _flat(_alarm, npc["pos"]) <= float(d.get("alarm_m", 80.0)):
+			npc["foe"] = {"id": -1, "sp": "raid", "pos": _alarm}
+
+	var foe: Dictionary = npc.get("foe", {})
+
+	if foe.is_empty():
+		npc.erase("raid")
+		return false
+
+	npc["raid"] = true
+	var away: Vector3 = npc["pos"] - foe["pos"]
+	away.y = 0.0
+	away = away.normalized() if away.length() > 0.1 else Vector3(1.0, 0.0, 0.0)
+	var spot: Vector3 = foe["pos"] + away * float(d.get("stand_m", 1.6))
+	var step: Dictionary = Steering.step(npc["pos"], spot, _walk_mps(npc) * 1.5, dt, ground_height, blocked, 0.5, npc["heading"])
+	npc["pos"] = step["pos"]
+	npc["heading"] = _facing(npc["pos"], foe["pos"], npc["heading"])
+	npc["state"] = WALK if step["moved"] and not step["arrived"] else GUARD
+
+	if int(foe["id"]) != -1 and _flat(foe["pos"], npc["pos"]) <= float(d.get("reach_m", 3.0)):
 		hit_npc(str(npc["id"]), float(d.get("foe_dps", 4.0)) * dt)
 		npc["blow_t"] = float(npc.get("blow_t", 0.0)) + dt
 
