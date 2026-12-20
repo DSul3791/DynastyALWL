@@ -7684,6 +7684,25 @@ func crew_pile_logs(pile_id: int, at: Vector3, number: int, count: int, rot_y: f
 
 
 # The town takes up to `most` logs off its own pile (a sale, server_town.gd). Returns [item number, count taken]; [0, 0] when the pile is gone.
+# The middle of the metal source (resource_context deposits: its outcrops lie round it) nearest `centre` within `reach`, for a town's planner
+# who prospects (server_town _prospect). Vector3.INF: none, or no resource landscape.
+func crew_ore_source(metal: String, centre: Vector3, reach: float) -> Vector3:
+	if resource_context == null:
+		return Vector3.INF
+
+	var deposits: Array = resource_context.get("deposits")
+	var best: Vector3 = Vector3.INF
+
+	for n in resource_context.call("deposits_near", centre.x, centre.z, reach):
+		var d: Dictionary = deposits[n]
+		var at: Vector3 = Vector3(float(d["x"]), centre.y, float(d["z"]))
+
+		if str(d["metal"]) == metal and (best == Vector3.INF or Vector2(at.x - centre.x, at.z - centre.z).length() < Vector2(best.x - centre.x, best.z - centre.z).length()):
+			best = at
+
+	return best
+
+
 # How many a town's pile holds (0: gone or not the town's).
 func crew_pile_count(pile_id: int, town_id: String) -> int:
 	if not _items.has(pile_id) or str(_items[pile_id].get("by", "")) != town_id:

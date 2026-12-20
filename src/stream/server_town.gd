@@ -270,7 +270,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	# The smith's smelter and kiln (Dave 20 Dec 2026: the smith smelts the mines' copper; make before buy): once the smithy stands, Pax lays the
 	# Primitive smelter, then the Primitive kiln, at the shop's free yard spots; the workers build them like the smithy; the smith works them.
 	for w in ["smelter", "kiln"]:
-		if (t.get("works", []) as Array).has("blacksmith") and t.get("blacksmith", {}).has("anchor") and not t.has(w):
+		if (t.get("works", []) as Array).has("blacksmith") and t.get("blacksmith", {}).has("yaw") and not t.has(w):
 			t[w] = {"state": "site"}
 			_dirty = true
 
@@ -278,6 +278,10 @@ func _hire_next(t: Dictionary, now: float) -> void:
 			_place_beside(t, w)
 			placed = true
 			_dirty = true
+
+	if t.has("smelter") and bool(t.get("mining", false)) and not t.has("prospect"):
+		_prospect(t, "copper")   # the smelter needs copper ore (coordinator 20 Dec 2026: no copper rock lay in reach of Mountain Rd)
+		_dirty = true
 
 	# The town's buildings from blueprints (Dave 20 Dec 2026: the town hall and the inn first; every town building is a blueprint): once the yard
 	# holds stock, Pax lays the town hall's plan at the hall site, then the inn's beside the centre, then the pavilion's over the founding stone
@@ -891,7 +895,7 @@ func _smelt_step(t: Dictionary, job: Dictionary, needs: Array) -> bool:
 
 	for ingot in mc.get("smelt", {}):
 		var ore: String = str(mc["smelt"][ingot].get("ore", ""))
-		var n: int = mini(_yard_count(t, ore), int(mc.get("smelt_a_step", 4)))
+		var n: int = mini(_yard_count(t, ore) + int(job.get("stock", {}).get(ore, 0)), int(mc.get("smelt_a_step", 4)))   # the yard's ore, then ore Tom bought
 
 		if n <= 0 or _yard_count(t, ingot) >= int(mc.get("keep_ingots", 20)):
 			continue
@@ -909,7 +913,7 @@ func _smelt_step(t: Dictionary, job: Dictionary, needs: Array) -> bool:
 			continue
 
 		_smith_take(t, job, fuel, n * fuel_each)
-		_yard_take(t, ore, n)
+		_yard_take(t, ore, n - _stock_take(job, ore, maxi(n - _yard_count(t, ore), 0)))
 		_yard_goods(t, str(items.town_item_number(ingot)), n)
 		t["ingots_smelted"] = int(t.get("ingots_smelted", 0)) + n
 		_log(t, "the smith smelted %d %s into %s" % [n, ore, ingot])
@@ -933,6 +937,17 @@ func _kiln_step(t: Dictionary) -> bool:
 			return true
 
 	return false
+
+
+# Takes up to n of item from the order's stock: how many it took.
+static func _stock_take(job: Dictionary, item: String, n: int) -> int:
+	var stock: Dictionary = job.get("stock", {})
+	var got: int = mini(int(stock.get(item, 0)), n)
+
+	if got > 0:
+		stock[item] = int(stock[item]) - got
+
+	return got
 
 
 # How many of `item` the yard's goods piles hold.
@@ -1364,6 +1379,64 @@ func plan_mining(t: Dictionary) -> void:
 		_order_ready(jobs.back())
 
 	_log(t, "Pax: mining along %s in %d pieces, the town's end first" % [road["name"], points.size() - 1])
+
+
+# Pax prospects for `metal` (coordinator 20 Dec 2026, Lane A #2726: no copper rock lay within the miners' reach of Mountain Rd): the metal source
+# nearest the town within reserve_m (the town's land). Within the miners' reach of a mine order's piece already: nothing to do. Else the crew
+# builds a spur road (prospect.lanes_m, one lane) from the nearest point of a planned road to it, and a mine order opens at its end.
+func _prospect(t: Dictionary, metal: String) -> void:
+	var pc: Dictionary = cfg.get("prospect", {})
+	var from: Vector2 = Vector2(float(t["x"]), float(t["z"]))
+	var at3: Vector3 = items.crew_ore_source(metal, _v3(from), float(cfg.get("reserve_m", 1500.0)))
+	t["prospect"] = {"metal": metal}
+
+	if at3 == Vector3.INF:
+		_log(t, "Pax: no %s in the town's land; Tom buys it" % metal)
+		return
+
+	var at: Vector2 = Vector2(at3.x, at3.z)
+	t["prospect"]["at"] = [snappedf(at.x, 0.1), snappedf(at.y, 0.1)]
+	var reach: float = float(cfg.get("mining", {}).get("reach_m", 30.0)) + float(pc.get("source_m", 10.0))
+	var best: Vector2 = Vector2.INF
+	var road_id: String = ""
+
+	for job in t.get("jobs", []):
+		var kind: String = str(job.get("kind", ""))
+
+		if not job.has("a") or not kind in ["mine", "road"]:
+			continue
+
+		var near: Vector2 = Geometry2D.get_closest_point_to_segment(at, Vector2(float(job["a"][0]), float(job["a"][1])), Vector2(float(job["b"][0]), float(job["b"][1])))
+
+		if kind == "mine" and near.distance_to(at) <= reach:
+			_log(t, "Pax: %s lies by the road at %d, %d; the miners dig it" % [metal, int(at.x), int(at.y)])
+			return
+
+		if kind == "road" and (best == Vector2.INF or near.distance_to(at) < best.distance_to(at)):
+			best = near
+			road_id = str(job["id"])
+
+	if best == Vector2.INF:
+		best = from
+
+	var points: Array = _route(best, at, false) if best.distance_to(at) > float(cfg.get("roads", {}).get("step_m", 25.0)) else [best, at]
+	var jobs: Array = t["jobs"]
+	var after: Array = [road_id] if road_id != "" else []
+	var prio: int = int(pc.get("prio", 590))
+
+	for k in range(points.size() - 1):
+		var a: Vector2 = points[k]
+		var b: Vector2 = points[k + 1]
+		jobs.append({"id": "%s_%s_spur_%d" % [t["id"], metal, k + 1], "kind": "road", "name": "the %s spur %d" % [metal, k + 1], "a": [a.x, a.y], "b": [b.x, b.y],
+			"n": int(ceil(a.distance_to(b) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": prio, "after": after.duplicate(), "lanes": pc.get("lanes_m", [0.0])})
+		_order_ready(jobs.back())
+		after = [str(jobs.back()["id"])]
+
+	var last: Vector2 = points[maxi(points.size() - 2, 0)]
+	jobs.append({"id": "%s_%s_mine" % [t["id"], metal], "kind": "mine", "name": "the %s dig" % metal, "a": [last.x, last.y], "b": [at.x, at.y], "n": 2,
+		"prio": int(cfg.get("mining", {}).get("prio", 600)) - 1, "after": after + ["%s_yard1" % t["id"]], "empty": 0, "pack": {}})
+	_order_ready(jobs.back())
+	_log(t, "Pax found %s at %d, %d, %d m from the road: a spur road, then a dig there" % [metal, int(at.x), int(at.y), int(best.distance_to(at))])
 
 
 # Stage 7 (design plan "Hauling"): once the yard is ready, one haul order a logging piece, after that piece's logging: a worker drags the town's
@@ -1912,6 +1985,13 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 				if left <= 0:
 					continue
 
+			var buy: String = item   # the smith's ingot with a smelter: Tom buys its ore if a trader offers it (coordinator 20 Dec 2026), the ingot only if not
+			var ore: String = str(cfg.get("works", {}).get("smelter", {}).get("smelt", {}).get(item, {}).get("ore", "")) if str(job["kind"]) == "smith" and (t.get("works", []) as Array).has("smelter") else ""
+
+			if ore != "" and not trade.town_item_offers(ore).is_empty():
+				buy = ore
+				left -= int(stock.get(ore, 0))
+
 			var bought: int = 0
 
 			for _n in 50:
@@ -1920,12 +2000,12 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 
 				var took: bool = false
 
-				for offer in trade.town_item_offers(item):
-					if int(offer[2]) > int(t["funds_copper"]) - reserve or not bool(trade.town_buy(str(offer[0]), item, int(offer[2]), int(offer[3]))):
+				for offer in trade.town_item_offers(buy):
+					if int(offer[2]) > int(t["funds_copper"]) - reserve or not bool(trade.town_buy(str(offer[0]), buy, int(offer[2]), int(offer[3]))):
 						continue
 
 					t["funds_copper"] = int(t["funds_copper"]) - int(offer[2])
-					stock[item] = int(stock.get(item, 0)) + int(offer[3])
+					stock[buy] = int(stock.get(buy, 0)) + int(offer[3])
 					left -= int(offer[3])
 					bought += int(offer[3])
 					took = true
@@ -1937,11 +2017,11 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 			job["stock"] = stock
 
 			if bought > 0:
-				_log(t, "Tom bought %d %s for %s; funds %d copper" % [bought, item, str(job.get("name", "a site")), int(t["funds_copper"])])
+				_log(t, "Tom bought %d %s for %s; funds %d copper" % [bought, buy, str(job.get("name", "a site")), int(t["funds_copper"])])
 				job.erase("blocked_day")
 
 			if left > 0:
-				_log(t, "Tom: %d %s still to buy for %s (none for sale, or no money above a day of wages)" % [left, item, str(job.get("name", "a site"))])
+				_log(t, "Tom: %d %s still to buy for %s (none for sale, or no money above a day of wages)" % [left, buy, str(job.get("name", "a site"))])
 
 		_dirty = true
 
@@ -2006,6 +2086,10 @@ func _place_beside(t: Dictionary, w: String) -> void:
 	var k: int = int(t[w].get("try", 0))
 	var spots: Array = wc.get("spots", [])
 	var what: String = str(wc.get("name", "the " + w))
+
+	if not near.has("anchor") and near.has("home") and near.has("yaw"):   # a town saved before the anchor was kept: the plan's first piece stands on its levelled lot
+		var home: Vector3 = _v3(Vector2(float(near["home"][0]), float(near["home"][1])))
+		near["anchor"] = [home.x, home.y, home.z]
 
 	if k >= spots.size() or not near.has("anchor"):
 		t[w] = {"state": "site", "retry_day": _day(_now()) + int(wc.get("retry_days", 1))}
@@ -2118,7 +2202,7 @@ func _place_plan(t: Dictionary, w: String) -> bool:   # true when it laid or tri
 	sites.sort_custom(func(p, q): return snappedf(float(p[3]), 0.1) < snappedf(float(q[3]), 0.1) or (snappedf(float(p[3]), 0.1) == snappedf(float(q[3]), 0.1) and int(p[4]) < int(q[4])))   # from the ground up; at one height, in the plan's order
 	var first_site: Array = sites.pop_front()
 	var work: Vector3 = base + Vector3(float(wc.get("work_at", [0.0, 0.0])[0]), 0.0, float(wc.get("work_at", [0.0, 0.0])[1])).rotated(Vector3.UP, turn)   # where its worker stands (the smith at the forge)
-	t[w] = {"state": "build", "id": int(first_site[0]), "home": [snappedf(base.x, 0.1), snappedf(base.z, 0.1)], "at": [snappedf(work.x, 0.1), snappedf(work.z, 0.1)], "yaw": b["yaw"]}
+	t[w] = {"state": "build", "id": int(first_site[0]), "home": [snappedf(base.x, 0.1), snappedf(base.z, 0.1)], "at": [snappedf(work.x, 0.1), snappedf(work.z, 0.1)], "yaw": b["yaw"], "anchor": b["anchor"]}   # anchor: stations by it (_place_beside)
 	t["jobs"].append({"id": "%s_%s_build" % [t["id"], w], "kind": "build", "works": w, "name": what, "site": int(first_site[0]), "at": [snappedf(float(first_site[1]), 0.1), snappedf(float(first_site[2]), 0.1)],
 		"sites": sites.map(func(r): return [int(r[0]), snappedf(float(r[1]), 0.1), snappedf(float(r[2]), 0.1), snappedf(float(r[3]), 0.1)]), "y": snappedf(float(first_site[3]), 0.1), "built_n": 0,
 		"prio": int(wc.get("prio", 430)), "after": [], "stock": {}, "spare": {}})

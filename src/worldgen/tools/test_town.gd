@@ -108,6 +108,11 @@ class FakeItems:
 	func crew_pile_count(pile_id: int, _town_id: String) -> int:
 		return int(piles.get(pile_id, 0))
 
+	var ore_at: Vector3 = Vector3.INF   # the nearest copper source (crew_ore_source)
+
+	func crew_ore_source(_metal: String, _centre: Vector3, _reach: float) -> Vector3:
+		return ore_at
+
 	var site_tries: int = 0   # crew_place_site calls so far
 	var site_takes_at: int = 4   # the call that takes the blueprint
 	var site_need: Dictionary = {}   # item id -> still needed (the fake's one site)
@@ -932,6 +937,34 @@ func _init() -> void:
 	scan_town._buy_for_builds(st, 0)
 	check(int(smith_job["stock"].get("copper_ingot", 0)) == 2, "the town smelts copper: Tom buys only a fifth of the 10 ingots from the traders (%d)" % int(smith_job["stock"].get("copper_ingot", 0)))
 	(st["jobs"] as Array).erase(nail_job)
+	# Pax prospects for copper (coordinator 20 Dec 2026, Lane A #2726: no copper rock lay in the miners' reach of Mountain Rd).
+	var pt: Dictionary = {"id": "pt", "x": 20000.0, "z": 5000.0, "jobs": [{"id": "pt_mountain_1", "kind": "road", "a": [20000.0, 5000.0], "b": [20100.0, 5000.0]},
+		{"id": "pt_mine1", "kind": "mine", "a": [20000.0, 5000.0], "b": [20100.0, 5000.0]}]}
+	wet.ore_at = Vector3(20050.0, 10.0, 5030.0)
+	scan_town._prospect(pt, "copper")
+	check((pt["jobs"] as Array).size() == 2, "copper 30 m off the road: the miners on that piece dig it, no spur")
+	pt.erase("prospect")
+	wet.ore_at = Vector3(20050.0, 10.0, 5200.0)
+	scan_town._prospect(pt, "copper")
+	var spur: Array = (pt["jobs"] as Array).filter(func(j): return str(j["id"]).begins_with("pt_copper_spur_"))
+	var dig: Dictionary = (pt["jobs"] as Array).back()
+	check(not spur.is_empty() and (spur[0]["after"] as Array) == ["pt_mountain_1"] and Vector2(float(spur[0]["a"][0]), float(spur[0]["a"][1])).distance_to(Vector2(20050.0, 5000.0)) < 0.1, "copper 200 m off: a spur road from the nearest road point (%d pieces)" % spur.size())
+	check(str(dig["id"]) == "pt_copper_mine" and str(dig["kind"]) == "mine" and Vector2(float(dig["b"][0]), float(dig["b"][1])).distance_to(Vector2(20050.0, 5200.0)) < 0.1 and (dig["after"] as Array).has(str(spur.back()["id"])), "a dig opens at the copper after the spur")
+	pt["jobs"] = []
+	pt.erase("prospect")
+	wet.ore_at = Vector3.INF
+	scan_town._prospect(pt, "copper")
+	check((pt["jobs"] as Array).is_empty() and pt.has("prospect"), "no copper in the town's land: no spur; Tom buys it")
+	# Until ore comes in, Tom buys copper ore for the smith when a trader offers it, else ingots.
+	smith_job["needs"] = [["copper_ingot", 5]]
+	smith_job["stock"] = {}
+	var ore_pile: int = int(st["yard"]["piles"]["41"])
+	wet.piles[ore_pile] = 0
+	mill_trade.item_offers = {"copper_ore": [["durgrim", "copper_ore", 1, 1]], "copper_ingot": [["durgrim", "copper_ingot", 3, 1]]}
+	scan_town._buy_for_builds(st, 0)
+	check(int(smith_job["stock"].get("copper_ore", 0)) == 5 and int(smith_job["stock"].get("copper_ingot", 0)) == 0, "no ore in the yard: Tom buys 5 copper ore, not ingots")
+	scan_town._buy_for_builds(st, 0)
+	check(int(smith_job["stock"].get("copper_ore", 0)) == 5, "the bought ore counts: no second buy")
 
 	for n in other_builds.size():
 		other_builds[n]["state"] = other_states[n]
@@ -1001,6 +1034,22 @@ func _init() -> void:
 		hall_steps += 1
 
 	check(hall_steps == 641 and (ht["works"] as Array).has("town_hall") and str(ht["town_hall"]["state"]) == "built", "site by site the town hall stands (%d steps)" % hall_steps)
+	# A station by a plan building (Lane A #2726: the built state dropped the anchor, so no smelter was ever laid): from the plan's anchor and turn.
+	check(ht["town_hall"].has("anchor"), "the built town hall keeps its plan anchor")
+	ht["blacksmith"] = (ht["town_hall"] as Dictionary).duplicate(true)
+	ht["smelter"] = {"state": "site"}
+	var jobs_before: int = (ht["jobs"] as Array).size()
+	scan_town._place_beside(ht, "smelter")
+	var hb: Vector3 = Vector3(float(ht["blacksmith"]["anchor"][0]), float(ht["blacksmith"]["anchor"][1]), float(ht["blacksmith"]["anchor"][2]))
+	var smelter_call: Array = wet.piece_calls.back()
+	check(str(ht["smelter"]["state"]) == "build" and int(smelter_call[0]) == 200 and (smelter_call[1] as Vector3).distance_to(hb + Vector3(24.0, 0.3, 0.0).rotated(Vector3.UP, deg_to_rad(float(ht["blacksmith"]["yaw"])))) < 0.01 and (ht["jobs"] as Array).size() == jobs_before + 1, "Pax lays the smelter at the plan's free spot by its anchor")
+	ht["blacksmith"].erase("anchor")
+	ht["smelter"] = {"state": "site"}
+	scan_town._place_beside(ht, "smelter")
+	check(str(ht["smelter"]["state"]) == "build" and ht["blacksmith"].has("anchor"), "a town saved without the anchor finds it from the plan's home")
+	(ht["jobs"] as Array).resize(jobs_before)
+	ht.erase("blacksmith")
+	ht.erase("smelter")
 	# A site that needs a good sold out for now (iron ingots: the smith test left copper ingots on the yard) waits; the next site goes on only if
 	# it is no higher than layer_m over it (Lane A #2724: sites sent to the back let roofs go in before the walls under them). Sticks are free.
 	mill_trade.stocked = ["iron_ingot", "copper_ingot"]
