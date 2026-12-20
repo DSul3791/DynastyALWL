@@ -12394,7 +12394,7 @@
 			"thatch_triangle_roof": {
 				"number": 1797,
 				"name": "Crude - Triangle roof 45",
-				"description": "A triangle roof, each side 4 m, rising to a point at 45 degrees. Six over six triangle foundations make a pavilion roof.",
+				"description": "A 4 m triangle roof rising to a point at 45 degrees. Six together make a pavilion roof.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12404,7 +12404,7 @@
 			"thatch_triangle_roof_65": {
 				"number": 1798,
 				"name": "Crude - Triangle roof 65",
-				"description": "A triangle roof, each side 4 m, rising to a point at a low slope (26.6 degrees). Six over six triangle foundations make a pavilion roof.",
+				"description": "A 4 m triangle roof rising to a point at a low slope. Six together make a pavilion roof.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12414,7 +12414,7 @@
 			"log_triangle_roof": {
 				"number": 1799,
 				"name": "Rustic - Triangle roof 45",
-				"description": "A triangle roof, each side 4 m, rising to a point at 45 degrees. Six over six triangle foundations make a pavilion roof.",
+				"description": "A 4 m triangle roof rising to a point at 45 degrees. Six together make a pavilion roof.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12424,7 +12424,7 @@
 			"log_triangle_roof_65": {
 				"number": 1800,
 				"name": "Rustic - Triangle roof 65",
-				"description": "A triangle roof, each side 4 m, rising to a point at a low slope (26.6 degrees). Six over six triangle foundations make a pavilion roof.",
+				"description": "A 4 m triangle roof rising to a point at a low slope. Six together make a pavilion roof.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12434,7 +12434,7 @@
 			"wood_triangle_roof": {
 				"number": 1801,
 				"name": "Refined - Triangle roof 45",
-				"description": "A triangle roof, each side 4 m, rising to a point at 45 degrees. Six over six triangle foundations make a pavilion roof.",
+				"description": "A 4 m triangle roof rising to a point at 45 degrees. Six together make a pavilion roof.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12444,7 +12444,7 @@
 			"wood_triangle_roof_65": {
 				"number": 1802,
 				"name": "Refined - Triangle roof 65",
-				"description": "A triangle roof, each side 4 m, rising to a point at a low slope (26.6 degrees). Six over six triangle foundations make a pavilion roof.",
+				"description": "A 4 m triangle roof rising to a point at a low slope. Six together make a pavilion roof.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12454,7 +12454,7 @@
 			"stone_triangle_roof": {
 				"number": 1803,
 				"name": "Sturdy - Triangle roof 45",
-				"description": "A triangle roof, each side 4 m, rising to a point at 45 degrees. Six over six triangle foundations make a pavilion roof.",
+				"description": "A 4 m triangle roof rising to a point at 45 degrees. Six together make a pavilion roof.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12464,7 +12464,7 @@
 			"stone_triangle_roof_65": {
 				"number": 1804,
 				"name": "Sturdy - Triangle roof 65",
-				"description": "A triangle roof, each side 4 m, rising to a point at a low slope (26.6 degrees). Six over six triangle foundations make a pavilion roof.",
+				"description": "A 4 m triangle roof rising to a point at a low slope. Six together make a pavilion roof.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12474,7 +12474,7 @@
 			"brick_triangle_roof": {
 				"number": 1805,
 				"name": "Superior - Triangle roof 45",
-				"description": "A triangle roof, each side 4 m, rising to a point at 45 degrees. Six over six triangle foundations make a pavilion roof.",
+				"description": "A 4 m triangle roof rising to a point at 45 degrees. Six together make a pavilion roof.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12484,7 +12484,7 @@
 			"brick_triangle_roof_65": {
 				"number": 1806,
 				"name": "Superior - Triangle roof 65",
-				"description": "A triangle roof, each side 4 m, rising to a point at a low slope (26.6 degrees). Six over six triangle foundations make a pavilion roof.",
+				"description": "A 4 m triangle roof rising to a point at a low slope. Six together make a pavilion roof.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12494,7 +12494,7 @@
 			"engineered_triangle_roof": {
 				"number": 1807,
 				"name": "Engineered - Triangle roof 45",
-				"description": "A triangle roof, each side 4 m, rising to a point at 45 degrees. Six over six triangle foundations make a pavilion roof.",
+				"description": "A 4 m triangle roof rising to a point at 45 degrees. Six together make a pavilion roof.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12504,7 +12504,7 @@
 			"engineered_triangle_roof_65": {
 				"number": 1808,
 				"name": "Engineered - Triangle roof 65",
-				"description": "A triangle roof, each side 4 m, rising to a point at a low slope (26.6 degrees). Six over six triangle foundations make a pavilion roof.",
+				"description": "A 4 m triangle roof rising to a point at a low slope. Six together make a pavilion roof.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12514,7 +12514,7 @@
 			"fortified_triangle_roof": {
 				"number": 1809,
 				"name": "Fortified - Triangle roof 45",
-				"description": "A triangle roof, each side 4 m, rising to a point at 45 degrees. Six over six triangle foundations make a pavilion roof.",
+				"description": "A 4 m triangle roof rising to a point at 45 degrees. Six together make a pavilion roof.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -12524,7 +12524,7 @@
 			"fortified_triangle_roof_65": {
 				"number": 1810,
 				"name": "Fortified - Triangle roof 65",
-				"description": "A triangle roof, each side 4 m, rising to a point at a low slope (26.6 degrees). Six over six triangle foundations make a pavilion roof.",
+				"description": "A 4 m triangle roof rising to a point at a low slope. Six together make a pavilion roof.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
