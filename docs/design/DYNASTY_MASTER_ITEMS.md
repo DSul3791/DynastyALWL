@@ -735,7 +735,7 @@ Generated from dev `7f8aabf4`. 889 rows; next free item number 896. Status count
 | 557 | `spyglass` | Wooden - Spyglass | t1 | workbench L3 | KEEP | A wooden tube with a crystal lens. Hold it and right-click to see three times closer. |
 | 560 | `iron_hammer` | Iron - Hammer | iron t3 | Legacy data: `brick_forge L2` | UPDATE | **APPROVED: metal break/repair rule (s2.2).** A forged iron head on a short haft. Hold it to place big builds from blueprints. |
 | 561 | `steel_hammer` | Steel - Hammer | steel t3 | Legacy data: `brick_forge L3` | FUTURE | **APPROVED: metal break/repair rule (s2.2) when live.** A forged steel head on a short haft. Hold it to place big builds from blueprints. |
-| 668 | `wooden_lantern` | Tin - Candle lantern |  | forge L1 | KEEP | A punched tin lantern with a cone hood and a door. Burns a candle: a dim light, and the rain puts it out. (R-ITEM-HAND-LANTERNS) |
+| 668 | `wooden_lantern` | Tin - Candle lantern |  | forge L1 | KEEP | A punched tin lantern with a cone hood and a door. Burns a candle: a dim light. The tin keeps the rain off it. (R-ITEM-HAND-LANTERNS) |
 | 669 | `iron_lantern` | Iron - Oil lantern |  | Legacy data: `brick_forge L2` | KEEP | An iron lantern with a hood and shutters, no glass. Burns lamp oil: a bright light that stays lit in the rain. (R-ITEM-HAND-LANTERNS) |
 | 798 | `bronze_chisel` | Bronze - Chisel | bronze t2 | forge | UPDATE | **APPROVED: metal break/repair rule (s2.2).** A solid cast bronze chisel. Squares and carves stone at a stonecutter's bench. |
 | 799 | `iron_chisel` | Iron - Chisel | iron t3 | Legacy data: `brick_forge L2` | UPDATE | **APPROVED: metal break/repair rule (s2.2).** An iron chisel. Keeps its edge on stone far longer than bronze. |

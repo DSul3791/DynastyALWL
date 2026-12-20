@@ -417,15 +417,15 @@ func _relight_on_press(slot: int, quiet: bool = false) -> void:
 	if quiet or rig_keep_dark:
 		return   # the same key again puts the torch away; the look rig pictures a dark one as it is
 
-	# An oil lantern (buildables plan B4) has its wick shut in under the hood, so only water stops it lighting; a torch and a candle lantern (Dave 20 Dec 2026:
-	# only "the oil ones ... stay lit in the rain"; items.json rain_douses) need to be out of the rain too. Out of fuel, the server loads a candle or lamp oil
+	# A hand lantern (buildables plan B4) has its flame shut in under the hood, so only water stops it lighting (Dave 20 Dec 2026: the oil lantern
+	# stays lit in the rain, and the candle lantern's tin keeps the rain off too). A torch (items.json rain_douses) needs to be out of the rain too. Out of fuel, the server loads a candle or lamp oil
 	# from the pack, or says there is none.
 	var lit_row: Dictionary = _inv.table.entry(relit)
 	var wet: String = str(light_block_fn.call()) if light_block_fn.is_valid() else ""
 
 	if wet == "water" or (wet == "rain" and bool(lit_row.get("rain_douses", false))):
 		if FlameRules.flame_word(lit_row) == "lantern":
-			_inv._on_notice("It is too wet to light the lantern. Get out of the water first." if wet == "water" else "The rain would put the candle out. Get under cover to light the lantern.")
+			_inv._on_notice("It is too wet to light the lantern. Get out of the water first." if wet == "water" else "The rain is too heavy to light the lantern. Get under cover.")
 		else:
 			_inv._on_notice("It is too wet to light the torch. Get out of the water and the rain, or into a cave or under cover.")
 
