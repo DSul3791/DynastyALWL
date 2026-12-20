@@ -2159,7 +2159,7 @@ func _reopen_left_out(t: Dictionary) -> void:
 	for w in t.get("works", []):
 		var rows: Array = t.get(w, {}).get("left_out", []) if t.get(w) is Dictionary else []
 
-		if rows.is_empty() or not rows.any(func(r): return _no_source(t, [[str(r[4]), 1]]) == ""):
+		if rows.is_empty() or not rows.any(func(r): return _no_source(t, items.crew_site_needs(int(r[0])).get("needs", [[str(r[4]), 1]])) == ""):   # the site's needs now: a cost changed since (horn panes to glass, Dave 20 Dec 2026) counts
 			continue
 
 		var n: int = int(t[w].get("reopened", 0)) + 1
@@ -2762,9 +2762,9 @@ func _yard_goods(t: Dictionary, kind: String, count: int) -> void:
 
 # Something came onto the yard's piles (ore, a log, goods): a smith who waits for the day tries again (Lane A #2726: ore that came after he
 # had waited sat until the next morning).
-func _wake_smith(t: Dictionary) -> void:
+func _wake_smith(t: Dictionary) -> void:   # and the build orders (Lane A #2728: the inn waited a day for metal windows already on the yard)
 	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) == "smith":
+		if str(job.get("kind", "")) in ["smith", "build"]:
 			job.erase("blocked_day")
 
 
@@ -3702,7 +3702,7 @@ func _keep_ore(t: Dictionary, item: String) -> int:
 	if not (t.get("works", []) as Array).has("blacksmith") or (cfg.get("free_goods", []) as Array).has(item):
 		return 0
 
-	if _smith_makes_list(t).has(item):
+	if _smith_makes_list(t).has(item) or (cfg.get("keep_goods", []) as Array).has(item):   # keep_goods: iron chunks work as iron ingots
 		return int(cfg.get("keep_ore", 200))
 
 	for w in SMELTERS:
