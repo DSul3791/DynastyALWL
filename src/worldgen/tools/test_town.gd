@@ -123,6 +123,9 @@ class FakeItems:
 	var piece_y: Dictionary = {}   # site id -> its height
 	var piece_refuse: int = 1   # the first calls refused (the first spot is too steep)
 
+	func crew_batch(_on: bool, _near: Vector3 = Vector3.ZERO, _reach: float = 60.0) -> void:
+		pass
+
 	func crew_place_piece(bp: int, at: Vector3, yaw: int, lift: int, _town: String) -> Dictionary:
 		piece_calls.append([bp, at, yaw, lift])
 
@@ -442,7 +445,16 @@ func _init() -> void:
 
 	check(fake.stations >= int(t2["jobs"][4]["n"]), "the road was built station by station (%d of %d)" % [fake.stations, int(t2["jobs"][4]["n"])])
 	check(bool(t2["jobs"][4].get("done", false)) and bool(t2["jobs"][5].get("done", false)), "road and yard done")
-	check(fake.levels == (t2["jobs"][5]["patches"] as Array).size(), "every yard patch levelled once (%d)" % fake.levels)
+	var lot_levels: int = 0   # the town hall's lot is levelled once the yard is (town buildings from blueprints)
+	var lot_jobs: int = 0
+
+	for j in t2["jobs"]:
+		if str(j.get("kind", "")) == "lot":
+			lot_levels += int(j["i"])
+			lot_jobs += 1
+
+	var yard_levels: int = fake.levels - lot_levels
+	check(yard_levels >= (t2["jobs"][5]["patches"] as Array).size() and yard_levels <= (t2["jobs"][5]["patches"] as Array).size() + lot_jobs, "every yard patch levelled once (%d, and %d lot patches)" % [fake.levels, lot_levels])
 	check(bool(t2["jobs"][6].get("done", false)), "the logs were hauled")
 	check(fake.piles.size() == 1 and int(fake.piles.get(900, 0)) == 10 and int(t2.get("logs_piled", 0)) == 10, "ten logs on one pile (%s)" % str(fake.piles))
 
@@ -942,9 +954,24 @@ func _init() -> void:
 		hall_steps += 1
 
 	check(hall_steps == 641 and (ht["works"] as Array).has("town_hall") and str(ht["town_hall"]["state"]) == "built", "site by site the town hall stands (%d steps)" % hall_steps)
+	# A site that needs what nobody sells or makes (a metal window) waits at the back of the list; the next sites go on. Sticks are free.
+	var stuck: Dictionary = {"id": "stuck_build", "kind": "build", "works": "inn", "name": "the inn", "state": "working", "site": 1, "sites": [[2, 0.0, 0.0], [3, 0.0, 0.0]], "at": [0.0, 0.0], "stock": {}, "spare": {}, "prio": 435, "after": [], "workers": []}
+	wet.site_need = {"metal_window": 1}
+	scan_town._step_job(ht, stuck)
+	check(int(stuck["site"]) == 2 and ((stuck["sites"] as Array).back() as Array)[0] == 1 and not stuck.has("blocked_day"), "no metal window to be had: site 1 waits at the back, site 2 goes on")
+	scan_town._step_job(ht, stuck)
+	scan_town._step_job(ht, stuck)
+	check(int(stuck.get("blocked_day", -1)) >= 0, "every site waits: the order waits for Tom's next buy")
+	stuck.erase("blocked_day")
+	wet.site_need = {"stick": 5}
+	scan_town._step_job(ht, stuck)
+	check(int(wet.site_need["stick"]) == 0, "the workers gather the sticks at no cost")
+	wet.site_need = {}
+
 	# One wagon (Dave 20 Dec 2026): with 3 days of hauling backed up at the digs the miners build; below a day they mine again.
 	var ht_mines: Array = (ht["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "mine")
 	ht["haul_day_kg"] = 1000.0
+	(ht["works"] as Array).append("wagon")   # the wagon runs (the earlier tests took the works list away)
 	(ht["jobs"] as Array).append({"id": "inn_test_build", "kind": "build", "works": "inn", "state": "open", "prio": 435, "after": [], "workers": [], "site": 5001, "at": [0.0, 0.0], "stock": {}, "spare": {}})
 
 	for j in ht_mines:

@@ -368,6 +368,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 - First the workers clear the lot's trees and level it, as the yard (the plan's box and 2 m each side). Lane A: on a 5.5 to 7.5 m slope an unlevelled lot left wall gaps and ground through the floor.
 - Pax puts the first piece on the ground. The other pieces follow at its height, as a player's plan places them, a few milliseconds of pieces a tick. A refused piece is logged and left out.
 - One build order fills the sites from the ground up, the lowest first, each as the sawmill's site. Tom buys for the next 20 sites at once.
+- Building goods (thread picks, open to Dave): sticks and straw are gathered free. The workers make oak boards (from yard oak logs), cobblestone, mortar, bricks, horn panes, candles, copper and bronze nails and bronze hinges at the site from town stock, by the item's recipe; Tom buys the ingots and the rest. No source yet: metal windows (brick forge and smelter) and iron hinges and nails (brick forge). A site that waits for one goes to the back of the list; the other sites go on.
 - The smithy is now the Blacksmith shop plan (sales porch, forge shed with the Primitive smithy, house for two, yard), placed round the centre as the inn. The smith works at the forge.
 - Thread picks, open to Dave: the order hall, inn, pavilion; the inn spot (beside the centre, 16 m past its edge); a refused piece is not tried again.
 

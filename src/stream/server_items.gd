@@ -7777,6 +7777,10 @@ func _crew_place(row: Dictionary, spot: Vector3, yaw_deg: int, lift: int, town_i
 		if _items.has(id) and not _site_of(_items[id]).is_empty():
 			_items[id]["struct"]["town"] = town_id
 			save_soon([id])
+
+			if _rows_batch and not _foundation_row(_items[id]).is_empty():
+				_rows_cache.append(_foundation_row(_items[id]))
+
 			return {"id": id, "y": float((_items[id]["pos"] as Vector3).y)}
 
 	return {"why": _crew_said if _crew_said != "" else "refused"}
@@ -8831,15 +8835,45 @@ func support_strength_at(at: Vector3, now_game_s: float = -1.0) -> float:
 # Placed foundations as {"pos", "state"} rows, for pieces to snap to.
 # Foundations and building pieces, for PlacementRules.snap (anchors and joins).
 func _foundation_rows() -> Array:
+	if _rows_batch:
+		return _rows_cache   # a town crew lays out a plan (crew_batch): the rows near it, read once a tick
+
 	var rows: Array = []
 
 	for id in _items:
-		var it: Dictionary = _items[id]
+		var row: Dictionary = _foundation_row(_items[id])
 
-		if it.has("struct") and (bool(_structures.get(str(it["struct"]["kind"]), {}).get("foundation", false)) or bool(_structures.get(str(it["struct"]["kind"]), {}).get("piece", false)) or _rafts.is_raft(it)):   # a finished raft's deck is a floor (LOG_RAFT.md 5.7)
-			rows.append({"pos": it["pos"], "state": int(_structures[str(it["struct"]["kind"])]["state"]), "yaw": float(it["struct"]["yaw"])})
+		if not row.is_empty():
+			rows.append(row)
 
 	return rows
+
+
+func _foundation_row(it: Dictionary) -> Dictionary:
+	if it.has("struct") and (bool(_structures.get(str(it["struct"]["kind"]), {}).get("foundation", false)) or bool(_structures.get(str(it["struct"]["kind"]), {}).get("piece", false)) or _rafts.is_raft(it)):   # a finished raft's deck is a floor (LOG_RAFT.md 5.7)
+		return {"pos": it["pos"], "state": int(_structures[str(it["struct"]["kind"])]["state"]), "yaw": float(it["struct"]["yaw"])}
+
+	return {}
+
+
+# A town crew's plan layout (Lane A #2724: a plan piece cost about 18 ms, most of it the whole-world walk of _foundation_rows for each piece):
+# on, the rows within `reach` of `near` are read once and every piece placed meanwhile joins them; off, each placement reads them again.
+var _rows_batch: bool = false
+var _rows_cache: Array = []
+
+
+func crew_batch(on: bool, near: Vector3 = Vector3.ZERO, reach: float = 60.0) -> void:
+	_rows_batch = false
+	_rows_cache = []
+
+	if not on:
+		return
+
+	for row in _foundation_rows():
+		if Vector2((row["pos"] as Vector3).x - near.x, (row["pos"] as Vector3).z - near.z).length() <= reach:
+			_rows_cache.append(row)
+
+	_rows_batch = true
 
 
 # A placeable item (the campfire kit) becomes a fire on the ground in front of the player.

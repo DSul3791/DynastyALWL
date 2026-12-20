@@ -1493,11 +1493,22 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 			spare[item] = int(spare.get(item, 0)) + got - put   # a log's lumber over the need waits for the next need
 
 		job["spare"] = spare
+		job["stall"] = 0
 		return false
 
 	if _bench_size(job) != bench_was:
+		job["stall"] = 0
 		return false   # parts gathered for something the workers make (_build_make): more next step
 
+	if job.has("sites") and int(job.get("stall", 0)) < (job["sites"] as Array).size():   # a building from a plan: this site waits at the back, the next goes on
+		(job["sites"] as Array).push_back([site, float(job["at"][0]), float(job["at"][1])])
+		var next_site: Array = (job["sites"] as Array).pop_front()
+		job["site"] = int(next_site[0])
+		job["at"] = [float(next_site[1]), float(next_site[2])]
+		job["stall"] = int(job.get("stall", 0)) + 1
+		return false
+
+	job["stall"] = 0
 	job["blocked_day"] = _day(_now())
 	_log(t, "%s waits for %s" % [str(job.get("name", "the sawmill")), ", ".join((need["needs"] as Array).map(func(r): return "%d %s" % [int(r[1]), str(r[0])]))])
 	return false
@@ -1522,6 +1533,14 @@ func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth:
 
 			if got > 0:
 				return got
+
+	if (cfg.get("free_goods", []) as Array).has(item):
+		return want   # gathered by the workers at no cost (thread pick, open to Dave: sticks, straw)
+
+	if item.begins_with("log_"):   # one kind of log (oak for hardwood boards) off the yard's pile of that kind
+		for kind in y.get("pile_order", []):
+			if items.town_item_id(int(kind)) == item and int(items.crew_pile_take(int(y["piles"].get(kind, -1)), str(t["id"]), 1)[1]) > 0:
+				return 1
 
 	if item in ["lumber", "log"]:
 		for kind in y.get("pile_order", []):
@@ -1621,7 +1640,7 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 			var stock: Dictionary = job.get("stock", {})
 			var left: int = int(raw[item]) - int(stock.get(item, 0)) - int(job.get("spare", {}).get(item, 0)) - _bench_size(job, item)
 
-			if item in ["lumber", "log"] or left <= 0 or _yard_has(t, item):
+			if item in ["lumber", "log"] or item.begins_with("log_") or (cfg.get("free_goods", []) as Array).has(item) or left <= 0 or _yard_has(t, item):
 				continue
 
 			var bought: int = 0
@@ -1763,6 +1782,8 @@ func _place_plan(t: Dictionary, w: String) -> void:
 	var turn: float = deg_to_rad(float(b["yaw"]))
 	var until: int = Time.get_ticks_usec() + int(float(wc.get("place_ms", 4.0)) * 1000.0)
 
+	items.crew_batch(true, base, float(wc.get("rows_reach_m", 60.0)))
+
 	while int(b["i"]) < pieces.size() and Time.get_ticks_usec() < until:
 		var piece: Dictionary = pieces[int(b["i"])]
 		var at: Vector3 = base + Vector3(float(piece["dx"]), float(piece["dy"]), float(piece["dz"])).rotated(Vector3.UP, turn)
@@ -1775,6 +1796,8 @@ func _place_plan(t: Dictionary, w: String) -> void:
 			b["why"] = str(got.get("why", ""))
 
 		b["i"] = int(b["i"]) + 1
+
+	items.crew_batch(false)
 
 	if int(b["i"]) < pieces.size():
 		return
