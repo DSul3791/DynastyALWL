@@ -3357,7 +3357,17 @@ func _crate_ids(t: Dictionary, bp: int) -> Array:
 	if not (t.get("works", []) as Array).has("warehouse"):
 		return []
 
-	return t.get("warehouse", {}).get("keep", {}).get(str(bp), [])
+	var wh: Dictionary = t.get("warehouse", {})
+
+	if not wh.has("keep") and wh.has("home"):   # a warehouse laid out before the kept list (#2733): look once round its anchor
+		var at: Vector3 = _v3(Vector2(float(wh["home"][0]), float(wh["home"][1])))
+		var wc: Dictionary = cfg.get("works", {}).get("warehouse", {})
+		var r: float = float(wc.get("find_m", 25.0))
+		wh["keep"] = {str(int(wc.get("crate_bp", 234))): items.crew_find_kind(at, r, "warehouse_crate"), str(int(wc.get("desk_bp", 235))): items.crew_find_kind(at, r, "warehouse_desk")}
+		_dirty = true
+
+	return wh.get("keep", {}).get(str(bp), [])
+
 
 func _desk_at(t: Dictionary) -> Vector3:
 	for id in _crate_ids(t, int(cfg.get("works", {}).get("warehouse", {}).get("desk_bp", 235))):

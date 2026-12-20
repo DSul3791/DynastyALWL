@@ -7875,6 +7875,19 @@ func _crew_box(id: int):
 	return box
 
 
+# The ids of the placed pieces of structure kind `kind` within r of at (the town's old warehouse without its kept crate list: once).
+func crew_find_kind(at: Vector3, r: float, kind: String) -> Array:
+	var out: Array = []
+
+	for id in _items:
+		var it: Dictionary = _items[id]
+
+		if it.has("struct") and str(it["struct"].get("kind", "")) == kind and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= r:
+			out.append(int(id))
+
+	return out
+
+
 # How many of item_id the built store `id` holds; -1 when it is no built store.
 func crew_store_count(id: int, item_id: String) -> int:
 	var box = _crew_box(id)
