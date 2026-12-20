@@ -25,6 +25,7 @@ var game_seconds: Callable           # () -> game seconds (game_clock.seconds)
 var ground_height: Callable          # (x, z) -> height
 var npcs                             # ServerNpcs: the hired staff walk as its NPCs (add_town_npc)
 var roster_changed: Callable         # () -> every client hears the NPC roster again (new staff)
+var _spots: Dictionary = {}          # "<town>_<work>_<try>" -> _plan_spot's answer, kept while its lot is levelled (not saved)
 var trade                            # ServerTrade: the manager sells the town's goods to the traders (town_sell)
 var items                            # ServerItems: the crews' road stations, tree clearing and levelling (crew_road_station, crew_clear_trees, crew_level)
 var water_depth: Callable            # (Vector3) -> metres of water there (may be invalid)
@@ -2716,7 +2717,12 @@ func _place_plan(t: Dictionary, w: String) -> bool:   # true when it laid or tri
 		return false
 
 	if str(b["state"]) == "site":
-		var spot: Dictionary = _plan_spot(t, w, int(b.get("try", 0)))
+		var key: String = "%s_%s_%d" % [t["id"], w, int(b.get("try", 0))]
+
+		if not _spots.has(key):
+			_spots[key] = _plan_spot(t, w, int(b.get("try", 0)))   # Lane A #2733: the search took 18.5 ms a tick while the lot was levelled
+
+		var spot: Dictionary = _spots[key]
 
 		if spot.is_empty():
 			t[w] = {"state": "site", "retry_day": _day(_now()) + int(wc.get("retry_days", 1))}
