@@ -279,6 +279,8 @@ func _hire_next(t: Dictionary, now: float) -> void:
 
 		before = w
 
+	_miners_switch(t)
+
 	if not t.has("carting") and _yard_done(t) and t.get("jobs", []).any(func(j): return str(j.get("kind", "")) == "log"):
 		plan_carting(t)
 		_dirty = true
@@ -1941,6 +1943,34 @@ func _pack_off(t: Dictionary, job: Dictionary) -> void:
 	_log(t, "%s: %s piled at the dig for the wagon" % [str(job.get("name", "mining")), ", ".join(said)])
 
 
+# The miners build when the digs are backed up (Dave 20 Dec 2026: "If they get say three days worth of material backed up they should switch to
+# building town buildings"): more than miners_build.backlog_days of the wagon's day (its last day's kilograms, else day_kg) piled at the digs,
+# and a town building to build: the miners take the build orders. Below resume_days they mine again.
+func _miners_switch(t: Dictionary) -> void:
+	var mc: Dictionary = cfg.get("miners_build", {})
+
+	if not _wagon_runs(t):
+		t.erase("miners_build")
+		return
+
+	var piled: float = 0.0
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) == "mine":
+			for kind in job.get("dig", {}):
+				piled += float(job["dig"][kind]) * items.crew_item_kg(items.town_item_id(int(kind)))
+
+	var day_kg: float = maxf(float(t.get("haul_day_kg", mc.get("day_kg", 1200.0))), 100.0)
+	var building: bool = t.get("jobs", []).any(func(j): return str(j.get("kind", "")) == "build" and str(j.get("state", "")) != "done")
+	var was: bool = bool(t.get("miners_build", false))
+	var now_on: bool = building and (piled > day_kg * float(mc.get("backlog_days", 3.0)) or (was and piled > day_kg * float(mc.get("resume_days", 1.0))))
+
+	if now_on != was:
+		t["miners_build"] = now_on
+		_dirty = true
+		_log(t, "the digs hold %d kg (%.1f days of hauling): the miners %s" % [int(piled), piled / day_kg, "build the town's buildings" if now_on else "go back to mining"])
+
+
 func _wagon_runs(t: Dictionary) -> bool:
 	return (t.get("works", []) as Array).has("wagon") and int(t.get("horses", 0)) > 0 and _has_role(t, "carter")
 
@@ -2075,9 +2105,23 @@ func _wagon_unload(t: Dictionary, job: Dictionary) -> void:
 	var cargo: Dictionary = job["cargo"]
 	var n: int = 0
 
+	var kg: float = 0.0
+
 	for kind in cargo:
 		_yard_goods(t, str(kind), int(cargo[kind]))
 		n += int(cargo[kind])
+		kg += float(cargo[kind]) * items.crew_item_kg(items.town_item_id(int(kind)))
+
+	var today: int = _day(_now())
+
+	if int(t.get("haul_day", -1)) != today:   # a new day: yesterday's kilograms are the wagon's day (_miners_switch)
+		if int(t.get("haul_day", -1)) >= 0:
+			t["haul_day_kg"] = float(t.get("hauled_kg", 0.0))
+
+		t["haul_day"] = today
+		t["hauled_kg"] = 0.0
+
+	t["hauled_kg"] = float(t.get("hauled_kg", 0.0)) + kg
 
 	t["wagon_loads"] = int(t.get("wagon_loads", 0)) + 1
 	job["cargo"] = {}
@@ -2446,8 +2490,21 @@ func take_order(rec: Dictionary) -> Dictionary:
 	for job in t.get("jobs", []):
 		_order_ready(job)
 
-		if _job_role(str(job.get("kind", ""))) != str(rec.get("role", "worker")):
+		var miner_builds: bool = bool(t.get("miners_build", false)) and str(rec.get("role", "")) == "miner"   # the digs are backed up (_miners_switch)
+
+		if _job_role(str(job.get("kind", ""))) != str(rec.get("role", "worker")) and not (miner_builds and str(job.get("kind", "")) == "build"):
 			continue   # the miners mine, the sawyer saws; the other workers do the rest
+
+		if miner_builds and str(job.get("kind", "")) == "mine" and not bool(job.get("deliver", false)):
+			if (job["workers"] as Array).has(id):
+				(job["workers"] as Array).erase(id)
+
+				if (job["workers"] as Array).is_empty() and str(job["state"]) in ["claimed", "working"]:
+					job["state"] = "stopped"
+
+				_dirty = true
+
+			continue
 
 		if (not has_tool(rec, str(job.get("kind", ""))) and not bool(job.get("deliver", false))) or int(job.get("blocked_day", -1)) >= _day(_now()):
 			if (job["workers"] as Array).has(id):   # both tools broke during the shift: the worker puts the order down

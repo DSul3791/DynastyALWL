@@ -929,6 +929,28 @@ func _init() -> void:
 		hall_steps += 1
 
 	check(hall_steps == 641 and (ht["works"] as Array).has("town_hall") and str(ht["town_hall"]["state"]) == "built", "site by site the town hall stands (%d steps)" % hall_steps)
+	# One wagon (Dave 20 Dec 2026): with 3 days of hauling backed up at the digs the miners build; below a day they mine again.
+	var ht_mines: Array = (ht["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "mine")
+	ht["haul_day_kg"] = 1000.0
+	(ht["jobs"] as Array).append({"id": "inn_test_build", "kind": "build", "works": "inn", "state": "open", "prio": 435, "after": [], "workers": [], "site": 5001, "at": [0.0, 0.0], "stock": {}, "spare": {}})
+
+	for j in ht_mines:
+		j["dig"] = {}
+
+	ht_mines[0]["dig"] = {"3": 1600}   # 3,200 kg of stone: 3.2 days
+	scan_town._miners_switch(ht)
+	ht["id"] = "ht_test"   # its own town for take_order (town_of)
+	var digger: Dictionary = {"id": "m9", "town": ht["id"], "role": "miner", "tools": [{"id": "stone_pickaxe", "class": "pick", "uses": 99}]}
+	scan_town.towns.append(ht)
+	var digger_order: Dictionary = scan_town.take_order(digger)
+	check(bool(ht.get("miners_build", false)) and str(digger_order.get("kind", "")) == "build", "3.2 days of hauling at the digs: the miners build (%s)" % str(digger_order.get("id", "")))
+	ht_mines[0]["dig"] = {"3": 700}
+	scan_town._miners_switch(ht)
+	check(bool(ht.get("miners_build", false)), "1.4 days: they keep building until the piles drop")
+	ht_mines[0]["dig"] = {"3": 400}
+	scan_town._miners_switch(ht)
+	check(not bool(ht.get("miners_build", false)), "under a day: they mine again")
+	scan_town.towns.erase(ht)
 	var pav: Dictionary = scan_town._plan_spot(ht, "pavilion", 0)
 	var stone_at: Vector2 = Vector2(float(ht["centre"]["stone"][0]), float(ht["centre"]["stone"][1]))
 	check(not pav.is_empty() and absf((pav["anchor"] as Vector2).distance_to(stone_at) - 2.309) < 0.01, "the pavilion's hexagon middle stands on the founding stone")

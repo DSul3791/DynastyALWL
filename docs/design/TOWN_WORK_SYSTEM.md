@@ -351,6 +351,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 - Then Tom hires a carter (wage 30). From then the miners pile each full pack at their dig, 4 m off the road, one pile a kind.
 - The carter walks to the wagon and leads it to the dig with the most goods (at least 100 kg). He loads a mix, a few of each kind in turn, up to 300 kg, and lays it on the yard's goods piles.
 - Players cannot take the town wagon's handle.
+- One wagon (Dave 20 Dec 2026: "If they get say three days worth of material backed up they should switch to building town buildings"): when the digs hold more than 3 days of the wagon's hauling (its last day's kilograms) and a town building waits, the miners build it. Below 1 day they mine again (thread pick).
 - Thread picks, open to Dave: parts made by hand without a workbench or forge; the carter's wage; the load rides with the order, not in the wagon's own store; the horse does not walk over from the beast master; it needs no food yet.
 
 **Built (stage 8 part 3, the smithy, not yet played; TOWN_ECONOMY.md town works, Dave 19 Dec 2026: the town's own blacksmith and sawmill):**
