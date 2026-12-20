@@ -6,7 +6,7 @@ at the same sizes), drawn to the painted icons' rig (tools/paint_structure_icons
 and gold rim, flat-shaded facets, 128 x 128 with the piece filling about 80 %). So a piece's icon always matches what is built, and a new look
 gets its icon by adding one row here.
 
-A row is item: (look, view); the look is a look_table name, or a function that builds a node (a carried lantern is the hanging one's body). The view is the turn of the piece before the rig's three-quarter camera: walls, doorways and fences square on with
+A row is item: (look, view); the look is a look_table name, or a function that builds a node. The view is the turn of the piece before the rig's three-quarter camera: walls, doorways and fences square on with
 a little turn, floors and plots tipped up a little, roofs from the side, stations and furniture from the front left like the painted stations.
 
     python3 tools/paint_look_icons.py [--out assets/ui/item_icons] [--only id,id] [--sheet sheet.png]
@@ -88,29 +88,6 @@ ITEMS = {
 }
 
 
-def carried_lantern(iron, dark=False):
-    """Wooden - Candle lantern or Iron - Oil lantern (carried, B4): the hanging lantern's own body (piece_look _lantern) with a bail handle over it instead of a chain.
-    `dark` (the put-out twins, wooden_lantern_dark and iron_lantern_dark): the glass panes go dark and sooty with no flame behind them."""
-    look_runtime.looks()
-    rt = look_runtime
-    root = rt.Node3D()
-    rt._space["_lantern"](root, rt.Vector3(), iron)
-
-    if dark:
-        dull = rt._tone_mat(rt.Color(0.3, 0.33, 0.34))
-
-        for node in root.children:
-            if getattr(node, "material_override", None) is rt._glass:
-                node.material_override = dull
-    frame = rt._iron if iron else rt._frame
-    bail = [rt.Vector3(-0.1, 0.2, 0.0), rt.Vector3(-0.09, 0.36, 0.0), rt.Vector3(0.0, 0.42, 0.0), rt.Vector3(0.09, 0.36, 0.0), rt.Vector3(0.1, 0.2, 0.0)]
-
-    for k in range(len(bail) - 1):
-        rt._rod(root, bail[k], bail[k + 1], 0.018, frame)
-
-    return root
-
-
 def fish_trap_kit():
     """Fish trap (the carried kit, #941): the trap's own cone, carried as it is made, without the stakes it is set with."""
     rt = look_runtime
@@ -188,10 +165,6 @@ ITEMS["log_workbench"] = ("carpenters_bench", STATION_VIEW)   # the level-2 work
 for _item in ("chicken_coop", "fodder_trough", "tub", "sap_tap", "cheese_press", "spinning_wheel", "loom"):   # C7 future placeholders
     ITEMS[_item] = (_item, STATION_VIEW)
 ITEMS["tub"] = ("tub", STATION_VIEW @ rot_x(math.radians(22.0)))   # tipped toward the viewer so the water shows
-ITEMS["wooden_lantern"] = (lambda: carried_lantern(False), STATION_VIEW)
-ITEMS["iron_lantern"] = (lambda: carried_lantern(True), STATION_VIEW)
-ITEMS["wooden_lantern_dark"] = (lambda: carried_lantern(False, True), STATION_VIEW)   # the put-out twins (Steve, 892 and 893)
-ITEMS["iron_lantern_dark"] = (lambda: carried_lantern(True, True), STATION_VIEW)
 # Every item its own icon (Dave 3 Dec 2026, "no more blocks for everything"): pieces whose look already exists in look_table but had no icon.
 for _item, _view in (
         ("apothecary_cabinet", STATION_VIEW),

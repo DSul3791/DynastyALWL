@@ -5240,13 +5240,21 @@ func _make_lantern_model(id: String) -> Node3D:
 	glow.emission_energy_multiplier = 1.2
 	point.material = glow
 
-	for at in BasicLook.lantern_holes():
-		var hole: MeshInstance3D = MeshInstance3D.new()
-		hole.mesh = point
-		hole.position = body.position + at
-		hole.layers = 2
-		hole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		lantern.add_child(hole)
+	var spots: Array = BasicLook.lantern_holes()
+	var many: MultiMesh = MultiMesh.new()   # one node and one draw for all the holes (other players carry lanterns too)
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = point
+	many.instance_count = spots.size()
+
+	for k in spots.size():
+		many.set_instance_transform(k, Transform3D(Basis.IDENTITY, spots[k]))
+
+	var holes: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	holes.multimesh = many
+	holes.position = body.position
+	holes.layers = 2
+	holes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lantern.add_child(holes)
 
 	var light: OmniLight3D = OmniLight3D.new()
 	light.name = "Light"

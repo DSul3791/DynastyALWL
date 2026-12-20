@@ -4410,7 +4410,6 @@ static func _box(parts: Array, dims: Vector3, at: Vector3, color: Color) -> void
 	parts.append([box, Transform3D(Basis.IDENTITY, at), color])
 
 
-# A round cylinder along X with its colour given as sRGB (like a StandardMaterial3D albedo), 16 sides.
 # The punched holes of a carried lantern (shape "lantern"): three rings of eight round the drum (the door's front gap left plain) and one round the hood. held_item.gd
 # lights the same spots while it burns.
 static func lantern_holes() -> Array:
@@ -4430,6 +4429,7 @@ static func lantern_holes() -> Array:
 	return out
 
 
+# A round cylinder along X with its colour given as sRGB (like a StandardMaterial3D albedo), 16 sides.
 static func _cyl_fine(parts: Array, radius: float, length: float, at: Vector3, color: Color) -> void:
 	var cyl: CylinderMesh = CylinderMesh.new()
 	cyl.top_radius = radius

@@ -2113,7 +2113,6 @@
 				"Used in Wooden - Railing",
 				"Used in Wooden - Hanging lantern",
 				"Used in Wooden - Lamp post",
-				"Used in Tin - Candle lantern",
 				"Used in Scarecrow",
 				"Used in Wooden - Channel",
 				"Used in Wooden - Channel corner",
@@ -2505,7 +2504,6 @@
 				"Used in Wooden - Railing",
 				"Used in Wooden - Hanging lantern",
 				"Used in Wooden - Lamp post",
-				"Used in Tin - Candle lantern",
 				"Used to build Large gardening plot",
 				"Used to build Medium gardening plot",
 				"Used to build Small gardening plot",
@@ -5207,7 +5205,8 @@
 				"Smelted by a Primitive or Improved smelter from Tin ore, one ingot an ore"
 			],
 			"used_for": [
-				"Used in Bronze ingot"
+				"Used in Bronze ingot",
+				"Used in Tin - Candle lantern"
 			],
 			"obtainable_now": true
 		},
@@ -9238,7 +9237,7 @@
 			"kind": "tool",
 			"description": "A punched tin lantern with a cone hood and a door. Burns a candle: a dim light, and the rain puts it out.",
 			"how_to_get": [
-				"Craft at a smithy: 1 Tin ingot, 1 Candle",
+				"Craft at a forge: 1 Tin ingot, 1 Candle",
 				"Buy from Durgrim"
 			],
 			"used_for": [
@@ -14977,11 +14976,11 @@
 				},
 				{
 					"title": "Tin - Candle lantern",
-					"text": "A punched tin drum with a cone hood, a door and a candle inside (the old pierced tin lantern), made at a smithy or bought from Durgrim. The light comes out through the holes. Its light is dim, much smaller than a torch's. The rain puts it out, as it does a torch. A candle lasts one game day. When it burns down, the lantern goes dark. Light it again, and it takes a fresh candle from your pack."
+					"text": "A punched tin drum with a cone hood, a door and a candle inside (the old pierced tin lantern), made at a forge or bought from Durgrim. The light comes out through the holes. Its light is dim, much smaller than a torch's. The rain puts it out, as it does a torch. A candle lasts one game day. When it burns down, the lantern goes dark. Light it again, and it takes a fresh candle from your pack."
 				},
 				{
 					"title": "Iron - Oil lantern",
-					"text": "An iron lantern with a hood and shutters, no glass, burning lamp oil, made at a brick forge or bought from Durgrim with its oil. It throws more light than a torch, and well over a candle lantern, and one fill of oil lasts three game days. Rain does not trouble it. It takes iron."
+					"text": "An iron lantern with a hood and shutters, no glass, burning lamp oil, made at a brick forge or bought from Durgrim with its oil. It throws far more light than a candle lantern, and one fill of oil lasts three game days. Rain does not trouble it. It takes iron."
 				},
 				{
 					"title": "Candle",
