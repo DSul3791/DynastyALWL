@@ -504,7 +504,7 @@
 			"description": "Twine or plant fiber twisted thick, strong enough to haul and to lash a frame.",
 			"kind": "material",
 			"stack": 10000,
-			"value": 5,
+			"value": 15,
 			"look_alikes": []
 		},
 		"stone_shovel": {
@@ -948,7 +948,7 @@
 			],
 			"stack": 1,
 			"unstackable": true,
-			"value": 16,
+			"value": 62,
 			"look_alikes": []
 		},
 		"trout": {
@@ -3952,7 +3952,7 @@
 			"stack": 1,
 			"unstackable": true,
 			"look_alikes": [],
-			"value": 30
+			"value": 58
 		},
 		"rake": {
 			"number": 1688,
@@ -9292,7 +9292,7 @@
 						1
 					]
 				],
-				"value": 23,
+				"value": 60,
 				"look_alikes": [
 					"Primitive fish trap"
 				]
@@ -9350,7 +9350,7 @@
 						1
 					]
 				],
-				"value": 36,
+				"value": 92,
 				"look_alikes": [
 					"Good fish trap"
 				]
@@ -9529,7 +9529,7 @@
 						1
 					]
 				],
-				"value": 27,
+				"value": 111,
 				"look_alikes": []
 			},
 			"net_trap_set": {

@@ -133,6 +133,12 @@ const SAME_AS_NEW: Array = [
 ]
 
 
+# What one `id` is worth: items.json value is the price of one sell_lot (cheap goods go by the lot: 60 sticks are worth 1 copper).
+func _each_worth(id: String) -> float:
+	var entry: Dictionary = items.table.entry(id)
+	return float(entry.get("value", 0)) / float(maxi(int(entry.get("sell_lot", 1)), 1))
+
+
 # Is a repair strictly cheaper than one made by this recipe: no more of anything the recipe needs and less in all, or, when it is mended
 # with things the recipe does not use, worth less.
 func _cheaper(repair: Array, r: Dictionary) -> bool:
@@ -144,16 +150,16 @@ func _cheaper(repair: Array, r: Dictionary) -> bool:
 
 	var less: bool = false
 
-	# Mended with things the recipe does not use: compare what they are worth (the items' value).
+	# Mended with things the recipe does not use: compare what they are worth (the items' value is for one sell_lot, so one is value / sell_lot).
 	if repair.any(func(cost): return not per.has(str(cost[0]))):
 		var mend_worth: float = 0.0
 		var new_worth: float = 0.0
 
 		for cost in repair:
-			mend_worth += float(cost[1]) * float(items.table.entry(str(cost[0])).get("value", 0))
+			mend_worth += float(cost[1]) * _each_worth(str(cost[0]))
 
 		for k in per:
-			new_worth += float(per[k]) * float(items.table.entry(str(k)).get("value", 0))
+			new_worth += float(per[k]) * _each_worth(str(k))
 
 		return mend_worth < new_worth
 
