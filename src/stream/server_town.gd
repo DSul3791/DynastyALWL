@@ -3363,10 +3363,28 @@ func _crate_ids(t: Dictionary, bp: int) -> Array:
 		var at: Vector3 = _v3(Vector2(float(wh["home"][0]), float(wh["home"][1])))
 		var wc: Dictionary = cfg.get("works", {}).get("warehouse", {})
 		var r: float = float(wc.get("find_m", 25.0))
-		wh["keep"] = {str(int(wc.get("crate_bp", 234))): items.crew_find_kind(at, r, "warehouse_crate"), str(int(wc.get("desk_bp", 235))): items.crew_find_kind(at, r, "warehouse_desk")}
+		var lot: Rect2 = Rect2(at.x - r, at.z - r, r * 2.0, r * 2.0)
+
+		for job in t.get("jobs", []):   # Lane A #2735: the search found the town hall's desk 7.4 m away; only the warehouse's own lot counts
+			if str(job.get("id", "")).begins_with("%s_warehouse_lot" % t["id"]) and job.has("rect"):
+				lot = _lot_box(job["rect"])
+
+		wh["keep"] = {str(int(wc.get("crate_bp", 234))): _ids_in(items.crew_find_kind(at, r, "warehouse_crate"), lot), str(int(wc.get("desk_bp", 235))): _ids_in(items.crew_find_kind(at, r, "warehouse_desk"), lot)}
 		_dirty = true
 
 	return wh.get("keep", {}).get(str(bp), [])
+
+
+func _ids_in(ids: Array, box: Rect2) -> Array:
+	var out: Array = []
+
+	for id in ids:
+		var p: Vector3 = items.crew_item_pos(int(id))
+
+		if box.has_point(Vector2(p.x, p.z)):
+			out.append(int(id))
+
+	return out
 
 
 func _desk_at(t: Dictionary) -> Vector3:
