@@ -249,6 +249,15 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	var guard: Dictionary = _hire_role(t, "guard") if _yard_done(t) and _role_count(t, "guard") < _guards_needed(t) \
 			and int(t.get("funds_copper", 0)) >= _wages_a_day(t) * int(cfg.get("guards", {}).get("hire_days", 3)) else {}
 
+	if (t.get("works", []) as Array).has("warehouse") and not _has_role(t, "keeper") and int(t.get("funds_copper", 0)) >= _wages_a_day(t):
+		var keeper: Dictionary = _hire_role(t, "keeper")   # the warehouse keeper sorts the small goods into the crates
+
+		if not keeper.is_empty():
+			_log(t, "Tom hired %s to keep the warehouse" % str(keeper.get("name", "")))
+
+			if roster_changed.is_valid():
+				roster_changed.call()
+
 	if not guard.is_empty():   # guards (Dave 20 Dec 2026: "guards to maintain the peace and patrol the roads")
 		_arm_guard(t, guard, _wages_a_day(t))   # armed on hire (Lane A #2730: a guard hired by day stood his first night unarmed)
 		_log(t, "Tom: the town has %d guards for %d staff" % [_role_count(t, "guard"), (t["staff"] as Array).size()])
@@ -532,6 +541,10 @@ func plan(npc: Dictionary) -> Dictionary:
 
 	var spot: Vector3 = stand_spot(rec)
 
+	if str(rec["role"]) == "keeper":
+		var desk: Vector3 = _desk_at(town_of(str(rec["town"])))
+		spot = desk if desk != Vector3.INF else spot   # behind his desk in the warehouse
+
 	if spot == Vector3.INF:
 		return {}
 
@@ -774,6 +787,10 @@ func tick(_delta: float) -> void:
 			_make_sleigh(t)
 
 	_work(now)
+
+	for t in towns:
+		_keep_warehouse(t)
+
 	_sell(now)
 	_save_soon()
 
@@ -1549,6 +1566,10 @@ static func _stock_take(job: Dictionary, item: String, n: int) -> int:
 
 # How many of `item` the yard's goods piles hold.
 func _yard_count(t: Dictionary, item: String) -> int:
+	return _pile_count(t, item) + _crate_count(t, item)   # the warehouse crates count as the town's stock too
+
+
+func _pile_count(t: Dictionary, item: String) -> int:
 	var y: Dictionary = t.get("yard", {})
 
 	for kind in y.get("goods", []):
@@ -1560,6 +1581,11 @@ func _yard_count(t: Dictionary, item: String) -> int:
 
 # Takes up to n of `item` off the yard's goods pile: how many it took.
 func _yard_take(t: Dictionary, item: String, n: int) -> int:
+	var got: int = _crate_take(t, item, n)   # the warehouse crates first
+	return got + _pile_take(t, item, n - got)
+
+
+func _pile_take(t: Dictionary, item: String, n: int) -> int:
 	var y: Dictionary = t.get("yard", {})
 
 	if n <= 0:
@@ -2378,6 +2404,11 @@ func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth:
 			var n: int = mini(int(held[item]), want)
 			held[item] = int(held[item]) - n
 			return n
+
+	var in_crate: int = _crate_take(t, item, want)
+
+	if in_crate > 0:
+		return in_crate
 
 	var y: Dictionary = t.get("yard", {})
 
@@ -3309,6 +3340,119 @@ func _yard_goods(t: Dictionary, kind: String, count: int) -> void:
 	y["piles"] = piles
 	y["goods"] = goods
 	_wake_smith(t)
+
+
+# --- The warehouse, part 2 (Dave 20 Dec 2026: crates inside, a warehouse manager sorts the goods into the proper crates; coordinator 20 Dec:
+# small goods in crates, logs and bulk outside). Thread picks, open to Dave: the keeper (wage 30) moves up to keeper_a_hour units a game
+# hour on his shift from the yard's goods piles into the crates, one kind a crate, each kind up to keep_ore (the stock the town keeps; the
+# rest stays on the yard for Tom to sell); bulk goods (works.warehouse.bulk) and logs stay on the yard. The town's stock reads the crates
+# first (_yard_take, _yard_count, _build_take). The wagon still unloads at the yard (it carries only bulk dig goods).
+
+func _crate_ids(t: Dictionary, bp: int) -> Array:
+	var out: Array = []
+	var wh: Dictionary = t.get("warehouse", {})
+
+	if not (t.get("works", []) as Array).has("warehouse"):
+		return out
+
+	var pieces: Array = _plan_pieces(str(cfg.get("works", {}).get("warehouse", {}).get("plan", "")))
+
+	for r in wh.get("sites", []):
+		var i: int = int(r[4]) if (r as Array).size() > 4 else -1
+
+		if i >= 0 and i < pieces.size() and int(pieces[i]["bp"]) == bp:
+			out.append(int(r[0]))
+
+	return out
+
+
+func _desk_at(t: Dictionary) -> Vector3:
+	for id in _crate_ids(t, int(cfg.get("works", {}).get("warehouse", {}).get("desk_bp", 235))):
+		var at: Vector3 = items.crew_item_pos(int(id))
+
+		if at != Vector3.INF:
+			return at + Vector3(0.0, 0.0, 1.0)   # beside it (thread pick)
+
+	return Vector3.INF
+
+
+# The crate that holds item (one kind a crate), a free one when `make`; -1 none.
+func _crate_of(t: Dictionary, item: String, make: bool) -> int:
+	var crates: Dictionary = t.get("crates", {})
+
+	if crates.has(item) and items.crew_store_count(int(crates[item]), item) >= 0:
+		return int(crates[item])
+
+	if not make:
+		return -1
+
+	var used: Array = crates.values()
+
+	for id in _crate_ids(t, int(cfg.get("works", {}).get("warehouse", {}).get("crate_bp", 234))):
+		if not used.has(int(id)) and items.crew_store_count(int(id), item) >= 0:
+			crates[item] = int(id)
+			t["crates"] = crates
+			return int(id)
+
+	return -1
+
+
+func _crate_count(t: Dictionary, item: String) -> int:
+	var id: int = _crate_of(t, item, false) if t.has("crates") else -1
+	return maxi(items.crew_store_count(id, item), 0) if id >= 0 else 0
+
+
+func _crate_take(t: Dictionary, item: String, n: int) -> int:
+	var id: int = _crate_of(t, item, false) if t.has("crates") and n > 0 else -1
+	return items.crew_store_take(id, item, n) if id >= 0 else 0
+
+
+# One game hour of the keeper's sorting (on his shift, paid today).
+func _keep_warehouse(t: Dictionary) -> void:
+	var wc: Dictionary = cfg.get("works", {}).get("warehouse", {})
+	var hour: int = floori(_now() / 3600.0)
+
+	if int(t.get("keeper_hour", -1)) == hour or not on_shift(_now()):
+		return
+
+	var keeper: String = ""
+
+	for id in t["staff"]:
+		if str(staff.get(str(id), {}).get("role", "")) == "keeper" and paid_today(str(id)):
+			keeper = str(id)
+
+	if keeper == "":
+		return
+
+	t["keeper_hour"] = hour
+	var left: int = int(wc.get("keeper_a_hour", 200))
+	var moved: Array = []
+
+	for kind in t.get("yard", {}).get("goods", []):
+		var item: String = items.town_item_id(int(kind))
+
+		if left <= 0 or (wc.get("bulk", []) as Array).has(item):
+			continue
+
+		var want: int = mini(left, int(cfg.get("keep_ore", 200)) - _crate_count(t, item))
+		var crate: int = _crate_of(t, item, want > 0 and _pile_count(t, item) > 0)
+
+		if want <= 0 or crate < 0:
+			continue
+
+		var got: int = _pile_take(t, item, want)
+		var put: int = items.crew_store_add(crate, item, got) if got > 0 else 0
+
+		if got > put:
+			_yard_goods(t, str(int(kind)), got - put)   # the crate is full: back on the pile
+
+		if put > 0:
+			left -= put
+			moved.append("%d %s" % [put, item])
+
+	if not moved.is_empty():
+		_log(t, "%s put %s in the warehouse crates" % [str(staff[keeper].get("name", "")), ", ".join(moved)])
+		_dirty = true
 
 
 # Something came onto the yard's piles (ore, a log, goods): a smith who waits for the day tries again (Lane A #2726: ore that came after he
