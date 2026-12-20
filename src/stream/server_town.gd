@@ -240,8 +240,11 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		t["wagon"] = {"state": "site"}   # the wagon hauler (Dave 20 Dec 2026), once the town saws its own lumber
 		_dirty = true
 
+	var placed: bool = false   # one site try a tick (Lane A #2720: the wagon's and the smithy's in one tick made a 32 ms tick)
+
 	if str(t.get("wagon", {}).get("state", "")) == "site" and _day(_now()) >= int(t["wagon"].get("retry_day", 0)):
 		_place_in_yard(t, "wagon")   # one spot a tick
+		placed = true
 		_dirty = true
 
 	if (t.get("works", []) as Array).has("wagon") and int(t.get("horses", 0)) > 0 and not _has_role(t, "carter") and not _rows_of("carter").is_empty():
@@ -251,7 +254,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		t["blacksmith"] = {"state": "site"}   # the town's own smithy (Dave 19 Dec 2026: the blacksmith and the sawmill), after the sawmill
 		_dirty = true
 
-	if str(t.get("blacksmith", {}).get("state", "")) == "site" and str(t.get("wagon", {}).get("state", "")) != "site" and _day(_now()) >= int(t["blacksmith"].get("retry_day", 0)):
+	if not placed and str(t.get("blacksmith", {}).get("state", "")) == "site" and str(t.get("wagon", {}).get("state", "")) != "site" and _day(_now()) >= int(t["blacksmith"].get("retry_day", 0)):
 		_place_in_yard(t, "blacksmith")   # one spot a tick, never in the same tick as the wagon's
 		_dirty = true
 
@@ -1425,6 +1428,14 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 
 		t["works"] = works
 		t[w]["state"] = "built"
+
+		for store in ["stock", "spare"]:   # what is left over (a lot of 20 clay for a need of 10) goes on the yard's goods piles, for the next order
+			for item in job.get(store, {}):
+				if int(job[store][item]) > 0 and t.has("yard"):
+					_yard_goods(t, str(items.town_item_number(str(item))), int(job[store][item]))
+
+			job[store] = {}
+
 		return _finish(t, job, "%s stands" % str(job.get("name", "the sawmill")))
 
 	var bench_was: int = _bench_size(job)
