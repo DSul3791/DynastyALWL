@@ -139,6 +139,7 @@ var held_slot: int:                       # that key's pack slot (InventoryView.
 var holding: bool = true                  # false after the held slot's key is pressed again: hands empty
 const HOTBAR_SLOTS := 10
 var aiming: bool = false
+const LANTERN_FP_REST := Vector3(-0.3, -0.1, -0.6)   # first person: the lantern's ring, camera-local; its body (LANTERN_BAIL_M lower) shows low on the left
 const LANTERN_BAIL_M := 0.22             # basic_look.gd "lantern": the top ring is this far above the look's middle; the fist holds the ring, the lantern hangs below
 const TORCH_PLACE_M := 3.0                # how far the crosshair reaches to stick a torch in the ground or on a wall
 var off_key: int = -1                     # the hotbar key carried in the left hand (items with "offhand": true: torch, shield), -1 for none
@@ -2241,7 +2242,7 @@ func _pose_bow(state: String, draw: float, _delta: float) -> void:
 		if handle and not _fist_placed and _arms.has_method("fist_in_mount") and _arms.fist_in_mount() != Vector3.ZERO:
 			_arms.hand_mount_r.remove_child(_model)
 			_mount_model()
-		_arms.set_grip(bow and _first_person, (bow or handle) and _first_person, handle and not bow)   # Dave's hands close round the bow's grip and hook the string, and the right hand round a tool's handle (dynasty_arms.gd "grip", QA #139)
+		_arms.set_grip((bow or _lantern_in_left()) and _first_person, (bow or handle) and _first_person, handle and not bow)   # a lantern carried in the left hand: its fingers closed too   # Dave's hands close round the bow's grip and hook the string, and the right hand round a tool's handle (dynasty_arms.gd "grip", QA #139)
 
 	if not bow:
 		return
@@ -4824,7 +4825,7 @@ func _lantern_in_left() -> bool:
 
 
 # A lantern hangs straight down from the fist by its bail whatever the hand's angle (first person and third): the model sits at the hand mount, upright in
-# the world. In first person without arms it stays at its rest spot by the camera.
+# the world. In first person it is held out at LANTERN_FP_REST by the camera (_mount_off_model), still upright.
 func _hang_lantern() -> void:
 	if not _off_model.is_inside_tree():
 		return
@@ -4889,9 +4890,11 @@ func _mount_off_model() -> void:
 	elif _arms != null:
 		mount = _arms.hand_mount_l
 
-	if mount == null:
+	if mount == null or (_first_person and _lantern_in_left()):
+		# First person, a lantern is held out low on the left where the eye sees it (Lane A on #2727, 20 Dec 2026: hung from the arms' hand it was below
+		# the view looking ahead). Its ring is the model's origin, so the ring sits LANTERN_FP_REST and the body hangs under it, upright (_hang_lantern).
 		_camera.add_child(_off_model)
-		_off_rest = Vector3(-0.35, -0.3, -0.55)
+		_off_rest = LANTERN_FP_REST if _lantern_in_left() else Vector3(-0.35, -0.3, -0.55)
 		_off_model.position = _off_rest
 		return
 

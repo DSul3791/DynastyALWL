@@ -786,7 +786,7 @@ def _load():
     table = {}
     text = open(LOOK_TABLE, encoding="utf-8").read()
 
-    for m in re.finditer(r'^\t"(\w+)": \{"builder": "(\w+)", "args": \[(.*?)\]\}', text, re.M):
+    for m in re.finditer(r'^\t"(\w+)": \{"builder": "(\w+)", "args": \[(.*?)\](?:, "\w+": [^\n]*)?\}', text, re.M):
         table[m.group(1)] = (m.group(2), eval("[" + _expr(m.group(3)) + "]", space))
 
     _table = table
