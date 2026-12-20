@@ -626,9 +626,8 @@ func _init() -> void:
 	# one worker a sleigh loads 7 logs off the piece's roadside piles and lays them on the yard's log piles.
 	var fresh: Dictionary = st.duplicate(true)   # the hiring tick plans the hauling itself (Lane A #2718: a misplaced block left new towns without it)
 
-	for j in fresh["jobs"]:
-		if str(j["id"]) == "%s_yard1" % fresh["id"]:
-			j["state"] = "done"
+	fresh["jobs"] = (fresh["jobs"] as Array).filter(func(j): return str(j["id"]) != "%s_yard1" % fresh["id"])
+	fresh["jobs"].append({"id": "%s_yard1" % fresh["id"], "kind": "yard", "state": "done", "workers": [], "after": []})   # the yard is ready (this test town has no yard order)
 
 	scan_town._hire_next(fresh, clock)
 	check(fresh.has("carting") and (fresh["jobs"] as Array).any(func(j): return str(j.get("kind", "")) == "cart"), "a town with its yard done and logging orders gets its haul orders from the hiring tick")
