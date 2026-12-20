@@ -228,6 +228,16 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		if posmod(int(t["sawmill"]["tick"]), maxi(int(cfg.get("works", {}).get("sawmill", {}).get("seek_every_ticks", 3)), 1)) == 0:
 			_seek_sawmill(t)   # one tick in three (Lane A #2716: a seek tick is about 15 ms)
 
+	var guard: Dictionary = _hire_role(t, "guard") if _yard_done(t) and _role_count(t, "guard") < _guards_needed(t) \
+			and int(t.get("funds_copper", 0)) >= _wages_a_day(t) * int(cfg.get("guards", {}).get("hire_days", 3)) else {}
+
+	if not guard.is_empty():   # guards (Dave 20 Dec 2026: "guards to maintain the peace and patrol the roads")
+		_arm_guard(t, guard, _wages_a_day(t))   # armed on hire (Lane A #2730: a guard hired by day stood his first night unarmed)
+		_log(t, "Tom: the town has %d guards for %d staff" % [_role_count(t, "guard"), (t["staff"] as Array).size()])
+
+		if roster_changed.is_valid():
+			roster_changed.call()
+
 	if (t.get("works", []) as Array).has("sawmill") and not _has_role(t, "sawyer") and not _rows_of("sawyer").is_empty():
 		_hire_role(t, "sawyer")   # the town's sawyer, once the mill stands
 
@@ -274,7 +284,8 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	# guards in the town yet).
 	for w in STATIONS:
 		var wc: Dictionary = cfg.get("works", {}).get(w, {})
-		var ready: bool = t.get("blacksmith", {}).has("yaw") and not t.has(w) and int(t.get("funds_copper", 0)) >= _wages_a_day(t) * int(wc.get("upgrade_days", 0))
+		var ready: bool = t.get("blacksmith", {}).has("yaw") and not t.has(w) and int(t.get("funds_copper", 0)) >= _wages_a_day(t) * int(wc.get("upgrade_days", 0)) \
+			and (int(wc.get("upgrade_days", 0)) == 0 or _upgrade_ok(t))   # an upgrade stage: money, staff and guards first
 
 		for need in wc.get("after_works", ["blacksmith"]):
 			ready = ready and (t.get("works", []) as Array).has(str(need))
@@ -474,6 +485,9 @@ func plan(npc: Dictionary) -> Dictionary:
 	if rec.is_empty():
 		return {"away": true}
 
+	if str(rec["role"]) == "guard":
+		return _guard_plan(rec, npc)
+
 	if not on_shift(_now()):
 		if _meal_now(rec, _now()) == "":
 			return {"away": true}   # off shift: at home or at the inn (no houses yet), so nobody stands in the dark
@@ -520,6 +534,153 @@ func plan(npc: Dictionary) -> Dictionary:
 	return {"face": Vector3(face.x, spot.y, face.y), "work": false}
 
 
+# A guard's duty (thread picks, open to Dave): guards take turns, the first a day shift (work_hours), the next a night shift, and so on. On a
+# day shift he walks the main roads: from the founding stone to the far end of each finished road and back (on the roads, keep right). On a
+# night shift he stands by the founding stone. Off his shift, or unpaid, he is away. A fight near him comes first (server_npcs, the guards'
+# defence).
+func _guard_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
+	var t: Dictionary = town_of(str(rec["town"]))
+	var hour: float = fposmod(_now(), DAY_S) / 3600.0
+	var hours: Array = cfg.get("work_hours", [7, 18])
+	var day: bool = hour >= float(hours[0]) and hour < float(hours[1])
+	var k: int = _guard_index(t, str(rec["id"]))
+
+	var paid: bool = int(rec.get("paid_day", -1)) >= _day(_now()) - (1 if hour < float(hours[0]) else 0)   # the night after midnight belongs to the day he was paid (wages come at 7:00)
+
+	if t.is_empty() or not t.has("centre") or not paid or day != (k % 2 == 0):
+		return {"away": true}
+
+	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+	var stops: Array = _patrol_stops(t, stone) if day else []
+
+	if stops.is_empty():   # night, or no finished road yet: by the stone, a few metres out by turn
+		var post: Vector3 = _v3(stone + Vector2.from_angle(float(k) * TAU / 4.0) * float(cfg.get("guards", {}).get("post_m", 6.0)))
+
+		if Vector2(post.x - npc["pos"].x, post.z - npc["pos"].z).length() > 0.8:
+			return {"goal": _via_road(rec, npc, post), "mps": 1.3}
+
+		return {"face": _v3(stone + (Vector2(post.x, post.z) - stone) * 3.0), "work": false}   # watching outward
+
+	var i: int = posmod(int(rec.get("patrol", 0)), stops.size())
+	var at: Vector3 = _v3(stops[i])
+
+	if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() <= float(cfg.get("guards", {}).get("stop_m", 3.0)):
+		rec["patrol"] = i + 1
+		_dirty = true
+		at = _v3(stops[posmod(i + 1, stops.size())])
+
+	return {"goal": _via_road(rec, npc, at), "mps": float(cfg.get("guards", {}).get("patrol_mps", 1.3))}
+
+
+func _guard_index(t: Dictionary, id: String) -> int:
+	var k: int = 0
+
+	for sid in t.get("staff", []):
+		if str(sid) == id:
+			return k
+
+		if str(staff.get(str(sid), {}).get("role", "")) == "guard":
+			k += 1
+
+	return k
+
+
+# The patrol: the stone, then the far end of each main road's finished pieces (from the stone out, unbroken), the stone again between roads.
+func _patrol_stops(t: Dictionary, stone: Vector2) -> Array:
+	var done: Dictionary = {}
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) == "road" and bool(job.get("done", false)):
+			done[str(job["id"])] = true
+
+	var stops: Array = []
+
+	for road in t.get("roads", []):
+		var pts: Array = road.get("points", [])
+		var far: int = -1
+
+		for k in range(pts.size() - 1):
+			if not done.has("%s_%s_%d" % [t["id"], str(road["to"]), k + 1]):
+				break
+
+			far = k + 1
+
+		if far > 0:
+			stops.append(stone)
+			stops.append(Vector2(float(pts[far][0]), float(pts[far][1])))
+
+	return stops
+
+
+# A guard's weapon (thread pick, open to Dave; Dave 20 Dec 2026 make before buy, and the 20% from outside sellers only): the best of
+# guards.weapons the town's smiths make (the Improved smithy's iron mace, the Primitive smithy's bronze mace), from the smith's weapon store; a
+# guard with none gets one bought from an outside seller (guards.buy, the best first), so nobody stands unarmed.
+func _arm_guard(t: Dictionary, rec: Dictionary, reserve: int) -> void:
+	if str(rec.get("role", "")) != "guard":
+		return
+
+	var store: Array = t.get("weapon_store", [])
+	var best: int = _weapon_rank(str(rec.get("weapon", "")))
+
+	for n in store.size():
+		if _weapon_rank(str(store[n])) > best:
+			if str(rec.get("weapon", "")) != "":
+				store.append(str(rec["weapon"]))   # the old one back in the store for the next guard
+
+			rec["weapon"] = str(store[n])
+			store.remove_at(n)
+			t["weapon_store"] = store
+			_log(t, "gave %s a %s from the smithy" % [str(rec["name"]), str(rec["weapon"])])
+			_dirty = true
+			return
+
+	if str(rec.get("weapon", "")) != "" or trade == null:
+		return
+
+	for item in cfg.get("guards", {}).get("buy", []):
+		for offer in trade.town_item_offers(str(item)):
+			if int(offer[2]) > int(t["funds_copper"]) - reserve or not bool(trade.town_buy(str(offer[0]), str(offer[1]), int(offer[2]), int(offer[3]))):
+				continue
+
+			t["funds_copper"] = int(t["funds_copper"]) - int(offer[2])
+			rec["weapon"] = str(item)
+			_dirty = true
+			_log(t, "bought %s a %s from %s for %d copper; funds %d copper" % [str(rec["name"]), str(item), str(offer[0]).capitalize(), int(offer[2]), int(t["funds_copper"])])
+			return
+
+	_log(t, "%s has no weapon: none for sale or no money" % str(rec["name"]))
+
+
+# The weapon's place in guards.buy (the best first): higher is better; -1 none.
+func _weapon_rank(item: String) -> int:
+	var order: Array = cfg.get("guards", {}).get("buy", [])
+	return -1 if item == "" or not order.has(item) else order.size() - order.find(item)
+
+
+# The weapon the smith makes next for a guard who has less than the best he can make ("" none): works.blacksmithy.weapon with the Improved
+# smithy, else works.blacksmith.weapon.
+func _weapon_wanted(t: Dictionary) -> String:
+	var works: Array = t.get("works", [])
+	var item: String = ""
+
+	for w in ["blacksmith", "blacksmithy"]:
+		if works.has(w) and str(cfg.get("works", {}).get(w, {}).get("weapon", "")) != "":
+			item = str(cfg["works"][w]["weapon"])
+
+	if item == "":
+		return ""
+
+	var have: int = (t.get("weapon_store", []) as Array).filter(func(x): return str(x) == item).size()
+
+	for id in t["staff"]:
+		var rec: Dictionary = staff.get(str(id), {})
+
+		if str(rec.get("role", "")) == "guard" and _weapon_rank(str(rec.get("weapon", ""))) < _weapon_rank(item):
+			have -= 1
+
+	return item if have < 0 else ""
+
+
 # Pays the day's wages once per game day, at the start of the shift. Staff nobody could pay keep their old paid_day (they stay at the hall).
 func tick(_delta: float) -> void:
 	var now: float = _now()
@@ -544,11 +705,12 @@ func tick(_delta: float) -> void:
 
 		for id in t["staff"]:
 			var rec: Dictionary = staff.get(str(id), {})
-			var wage: int = int(rec.get("wage_copper", 0))
+			var wage: int = _wage_due(rec)
 
 			if int(t["funds_copper"]) >= wage:
 				t["funds_copper"] = int(t["funds_copper"]) - wage
 				rec["paid_day"] = today
+				rec["earned"] = float(rec.get("earned", 0.0)) - float(wage - int(cfg["pay"].get("base_copper", 16))) if _on_output(rec) else 0.0
 				_buy_meals(rec, wage)
 			else:
 				unpaid.append(str(rec.get("name", id)))
@@ -565,6 +727,8 @@ func tick(_delta: float) -> void:
 		for id in t["staff"]:
 			if paid_today(str(id)):
 				_check_tools(t, staff[str(id)], reserve)
+				_spend_savings(t, staff[str(id)])
+				_arm_guard(t, staff[str(id)], reserve)
 
 		_buy_for_builds(t, reserve)   # then the works' materials, from what is left above the reserve
 		_buy_horse(t, reserve)
@@ -653,10 +817,10 @@ func has_tool(rec: Dictionary, kind: String) -> bool:
 	return cls == "" or rec.is_empty() or tools_of(rec, cls) > 0
 
 
-# At the start of the shift (the wage pay): fewer than tools.keep of a main tool, so the manager buys the highest tier for sale that the funds
-# pay for, from the traders (no player sales stands yet). None for sale or no money: the worker takes an order that needs no tool; the manager
-# hears it (town log).
-func _check_tools(t: Dictionary, rec: Dictionary, reserve: int = 0) -> void:
+# At the start of the shift (the wage pay): fewer than tools.keep of a main tool. The town smithy's store first; else the worker buys the
+# highest tier for sale that his savings pay for (pay by output, Dave 20 Dec 2026), from the traders (no player sales stands yet); else he
+# makes his own stone tool (_make_own).
+func _check_tools(t: Dictionary, rec: Dictionary, _reserve: int = 0) -> void:   # _reserve: the town no longer buys tools (pay by output)
 	if not str(rec.get("role", "")) in ["worker", "miner"]:
 		return
 
@@ -678,21 +842,189 @@ func _check_tools(t: Dictionary, rec: Dictionary, reserve: int = 0) -> void:
 			if trade != null:
 				offers = trade.town_tool_offers(cls)
 
-			for offer in offers:
-				if int(offer[2]) > int(t["funds_copper"]) - reserve or not bool(trade.town_buy(str(offer[0]), str(offer[1]), int(offer[2]))):
-					continue
+			var start: Dictionary = cfg.get("tools", {}).get("start", {})
 
-				t["funds_copper"] = int(t["funds_copper"]) - int(offer[2])
+			for offer in offers:
+				if str(offer[1]) == str(start.get(cls, "")):
+					continue   # a stone tool: the worker makes his own below (Dave 20 Dec 2026)
+
+				if int(offer[2]) > _savings(rec) or not bool(trade.town_buy(str(offer[0]), str(offer[1]), int(offer[2]))):
+					continue   # pay by output (Dave 20 Dec 2026): the worker buys his tools from his own savings, never the town
+
+				rec["purse"] = int(rec.get("purse", 0)) - int(offer[2])
 				(rec["tools"] as Array).append({"id": str(offer[1]), "class": cls, "uses": float(offer[3])})
-				_log(t, "bought %s a %s from %s for %d copper; funds %d copper" % [str(rec["name"]), str(offer[1]), str(offer[0]), int(offer[2]), int(t["funds_copper"])])
+				_log(t, "%s bought a %s from %s for %d copper; purse %d copper" % [str(rec["name"]), str(offer[1]), str(offer[0]), int(offer[2]), int(rec["purse"])])
 				got = true
 				break
 
-			if not got:
+			if got:
+				continue
+
+			if str(start.get(cls, "")) == "":
 				_log(t, "%s has %d %s of %d: none for sale or no money" % [str(rec["name"]), tools_of(rec, cls), cls, int(cfg.get("tools", {}).get("keep", 2))])
 				break
 
+			_make_own(t, rec, cls, str(start[cls]))
+
 	_dirty = true
+
+
+# Dave 20 Dec 2026: "workers can make their own stone tools". No better tool for sale or no money: the worker takes the stone and wood the
+# recipe needs from the town's yard (what the yard lacks he picks up on the way), twists twine from plant fibre he picks on the way to work,
+# and makes the stone tool (tools.start). Tom never buys one. Thread pick, open to Dave: the picking is not drawn yet (no plant is
+# picked bare and the leftover thatch and straw are not dropped).
+func _make_own(t: Dictionary, rec: Dictionary, cls: String, tool_id: String) -> void:
+	var took: Array = []
+
+	for need in (items.crew_recipe(tool_id).get("needs", []) if items != null else []):
+		var n: int = _yard_take(t, str(need[0]), int(need[1]))
+
+		if n > 0:
+			took.append("%d %s" % [n, str(need[0])])
+
+	(rec["tools"] as Array).append({"id": tool_id, "class": cls, "uses": float(cfg.get("tools", {}).get("start", {}).get(cls + "_uses", 0))})
+	_log(t, "%s made his own %s%s" % [str(rec["name"]), tool_id, (" (took %s from the yard)" % ", ".join(took)) if not took.is_empty() else ""])
+
+
+# --- Pay by output (Dave 20 Dec 2026: paid for what they bring in, workers want the best tools; over time better clothing, a bigger backpack
+# and a cart to carry more). Workers and miners get pay.base_copper a day (the two meals) plus pay.piece_day_copper for a day's work at stone
+# tool pace, more with better tools (pay.speed_per_tier a tool tier over 2: each step comes sooner). The pay rows' wage_copper is the average
+# day. With his savings (the purse above pay.purse_keep) a worker buys, one thing a pay: a better tool in place of a stone tool, then (a miner)
+# the next backpack (items.json carry_bonus_kg; a bigger pack a trip to the yard), then a handcart (pay.cart: the town's carpenters make it for
+# its copper, thread pick). Clothing gives no carry in the game's data yet: not bought (open to Dave).
+
+func _on_output(rec: Dictionary) -> bool:
+	return (cfg.get("pay", {}).get("roles", []) as Array).has(str(rec.get("role", "")))
+
+
+func _wage_due(rec: Dictionary) -> int:
+	if not _on_output(rec):
+		return int(rec.get("wage_copper", 0))
+
+	return int(cfg["pay"].get("base_copper", 16)) + floori(float(rec.get("earned", 0.0)))
+
+
+func _savings(rec: Dictionary) -> int:
+	return int(rec.get("purse", 0)) - int(cfg.get("pay", {}).get("purse_keep", 0))
+
+
+# A worker's work pace for an order kind: 1 with a stone-tier tool, pay.speed_per_tier more for each tier of his best working tool over 2.
+func _speed(rec: Dictionary, kind: String) -> float:
+	var cls: String = _tool_class(kind)
+
+	if cls == "" or items == null or not ("table" in items) or items.table == null:
+		return 1.0
+
+	var tier: int = 2
+
+	for tool in rec.get("tools", []):
+		if str(tool["class"]) == cls and float(tool["uses"]) > 0.0:
+			tier = maxi(tier, int(items.table.entry(str(tool["id"])).get("tier", 2)))
+
+	return 1.0 + float(cfg.get("pay", {}).get("speed_per_tier", 0.25)) * float(tier - 2)
+
+
+# One step's output pay to the order's working hands, each by his own pace: a stone-tool worker earns piece_day_copper in a work day.
+func _credit(job: Dictionary) -> void:
+	var pc: Dictionary = cfg.get("pay", {})
+	var rate: float = float(cfg.get(str(job["kind"]) + "_steps_per_hour", 30.0))
+	var wh: Array = cfg.get("day", {}).get("work_hours", [7, 18])
+	var hours: float = maxf(float(wh[1]) - float(wh[0]), 1.0)
+	var hands: Array = []
+	var sum: float = 0.0
+
+	for id in job.get("workers", []):
+		var rec: Dictionary = staff.get(str(id), {})
+
+		if _on_output(rec) and paid_today(str(id)) and has_tool(rec, str(job["kind"])):
+			hands.append(rec)
+			sum += _speed(rec, str(job["kind"]))
+
+	for rec in hands:
+		rec["earned"] = float(rec.get("earned", 0.0)) + float(pc.get("piece_day_copper", 4)) / hours * _speed(rec, str(job["kind"])) / (rate * sum)
+
+
+# One buy a pay from the worker's savings (see above).
+func _spend_savings(t: Dictionary, rec: Dictionary) -> void:
+	if trade == null or not _on_output(rec):
+		return
+
+	for cls in _role_classes(str(rec["role"])):
+		if _buy_better_tool(t, rec, cls):
+			return
+
+	if str(rec["role"]) != "miner":
+		return
+
+	var pc: Dictionary = cfg.get("pay", {})
+
+	for pack_id in pc.get("backpacks", []):
+		var kg: float = float(items.table.entry(str(pack_id)).get("carry_bonus_kg", 0)) if items != null and "table" in items and items.table != null else float(pc.get("backpack_kg", {}).get(str(pack_id), 0))
+
+		if kg <= float(rec.get("pack_kg", 0.0)):
+			continue
+
+		var offers: Array = trade.town_item_offers(str(pack_id))
+
+		for offer in offers:
+			if int(offer[2]) > _savings(rec) or not bool(trade.town_buy(str(offer[0]), str(pack_id), int(offer[2]))):
+				continue
+
+			rec["purse"] = int(rec.get("purse", 0)) - int(offer[2])
+			rec["pack_kg"] = kg
+			rec["backpack"] = str(pack_id)
+			_log(t, "%s bought a %s (+%d kg) from %s for %d copper; purse %d copper" % [str(rec["name"]), str(pack_id), int(kg), str(offer[0]), int(offer[2]), int(rec["purse"])])
+			return
+
+		if not offers.is_empty():
+			return   # the next backpack on sale first: he saves for it
+
+	var cart: Dictionary = pc.get("cart", {})
+
+	if not cart.is_empty() and not rec.has("cart") and _savings(rec) >= int(cart.get("copper", 120)):
+		rec["purse"] = int(rec.get("purse", 0)) - int(cart.get("copper", 120))
+		t["funds_copper"] = int(t["funds_copper"]) + int(cart.get("copper", 120))
+		rec["cart"] = str(cart.get("item", "handcart"))
+		_log(t, "%s bought a %s from the town for %d copper (+%d kg); purse %d copper" % [str(rec["name"]), rec["cart"], int(cart.get("copper", 120)), int(cart.get("kg", 120)), int(rec["purse"])])
+
+
+# A better tool in place of the stone tool of this class with the fewest uses left, from the worker's savings. True when bought.
+func _buy_better_tool(t: Dictionary, rec: Dictionary, cls: String) -> bool:
+	var stone: String = str(cfg.get("tools", {}).get("start", {}).get(cls, ""))
+	var worst: int = -1
+	var tools: Array = rec.get("tools", [])
+
+	for k in tools.size():
+		if str(tools[k]["class"]) == cls and str(tools[k]["id"]) == stone and float(tools[k]["uses"]) > 0.0 and (worst < 0 or float(tools[k]["uses"]) < float(tools[worst]["uses"])):
+			worst = k
+
+	if worst < 0 or stone == "":
+		return false
+
+	for offer in trade.town_tool_offers(cls):   # the highest tier first
+		if str(offer[1]) == stone or int(offer[2]) > _savings(rec) or not bool(trade.town_buy(str(offer[0]), str(offer[1]), int(offer[2]))):
+			continue
+
+		rec["purse"] = int(rec.get("purse", 0)) - int(offer[2])
+		tools[worst] = {"id": str(offer[1]), "class": cls, "uses": float(offer[3])}
+		_log(t, "%s bought a %s from %s for %d copper in place of a %s; purse %d copper" % [str(rec["name"]), str(offer[1]), str(offer[0]), int(offer[2]), stone, int(rec["purse"])])
+		return true
+
+	return false
+
+
+# The miners' pack: mining.pack stones, more by the order's miners' average extra carry (backpack, cart) over a stone's kilograms.
+func _pack_size(job: Dictionary) -> int:
+	var pc: Dictionary = cfg.get("pay", {})
+	var extra: float = 0.0
+	var n: int = 0
+
+	for id in job.get("workers", []):
+		var rec: Dictionary = staff.get(str(id), {})
+		extra += float(rec.get("pack_kg", 0.0)) + (float(pc.get("cart", {}).get("kg", 120)) if rec.has("cart") else 0.0)
+		n += 1
+
+	return int(cfg.get("mining", {}).get("pack", 20)) + (floori(extra / float(n) / float(pc.get("stone_kg", 2.0))) if n > 0 else 0)
 
 
 # The best tool of class `cls` in the town's smithy store (taken out), {} none.
@@ -767,6 +1099,32 @@ func _smith_step(t: Dictionary, job: Dictionary) -> bool:
 		_log(t, "the smith made a %s (%d in the store)" % [item, store.size()])
 		return false
 
+	var weapon: String = _weapon_wanted(t)   # a guard's weapon, after the workers' tools
+	var wr: Dictionary = items.crew_recipe(weapon) if weapon != "" else {}
+
+	for need in wr.get("needs", []):   # a part of his own in it (the bronze for a bronze mace): that first
+		var part: Dictionary = _part_recipe(str(need[0])) if _smith_makes(t, str(need[0])) and _yard_count(t, str(need[0])) < int(need[1]) else {}
+
+		if not part.is_empty() and _smith_craft(t, job, part, needs, 1):
+			_yard_goods(t, str(items.town_item_number(str(need[0]))), int(part["gives"]))
+			job.erase("needs")
+			_log(t, "the smith made %d %s for a guard's weapon" % [int(part["gives"]), str(need[0])])
+			return false
+
+	if not wr.is_empty() and _smith_craft(t, job, wr, needs, 1):
+		var ws: Array = t.get("weapon_store", [])
+		ws.append(weapon)
+		t["weapon_store"] = ws
+		job.erase("needs")
+		_log(t, "the smith made a %s for the guards" % weapon)
+
+		for id in t["staff"]:   # straight to a guard who has none, not at the next pay
+			if str(staff.get(str(id), {}).get("role", "")) == "guard" and str(staff[str(id)].get("weapon", "")) == "":
+				_arm_guard(t, staff[str(id)], int(t["funds_copper"]) + 1)   # from the store only: no buy
+				break
+
+		return false
+
 	for item in _smith_parts_wanted(t):
 		var r: Dictionary = _part_recipe(item)
 
@@ -830,6 +1188,46 @@ func _smelt_cfg(t: Dictionary, item: String, built_only: bool = true) -> Diction
 			return out
 
 	return {}
+
+
+# How many of the town's staff have this role.
+func _role_count(t: Dictionary, role: String) -> int:
+	var n: int = 0
+
+	for id in t["staff"]:
+		if str(staff.get(str(id), {}).get("role", "")) == role:
+			n += 1
+
+	return n
+
+
+# The guards the town needs (thread pick, open to Dave: guards.per_staff working staff a guard, at least guards.min).
+func _guards_needed(t: Dictionary) -> int:
+	var gc: Dictionary = cfg.get("guards", {})
+	var working: int = 0
+
+	for id in t["staff"]:
+		if not str(staff.get(str(id), {}).get("role", "")) in ["manager", "planner", "guard"]:
+			working += 1
+
+	return mini(maxi(int(gc.get("min", 2)), ceili(float(working) / float(maxi(int(gc.get("per_staff", 4)), 1)))), _rows_of("guard").size())
+
+
+# Before each upgrade stage (Dave 20 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFpCRBKsS58NGeGPE4PX2qCCY: "make sure it has the finances ... the staff
+# ... the guards to maintain the peace and patrol the roads"): each built work has its worker, and the town has the guards it needs. The money
+# check is the stage's upgrade_days.
+func _upgrade_ok(t: Dictionary) -> bool:
+	var works: Array = t.get("works", [])
+
+	var worker_of: Dictionary = {"sawmill": "sawyer", "wagon": "carter", "blacksmith": "smith"}
+
+	for w in worker_of:
+		var role: String = str(worker_of[w])
+
+		if works.has(w) and not _has_role(t, role) and not _rows_of(role).is_empty():
+			return false
+
+	return _role_count(t, "guard") >= _guards_needed(t)
 
 
 # The day's wages of the town's staff.
@@ -2492,7 +2890,7 @@ func _mine_step(t: Dictionary, job: Dictionary) -> bool:
 
 	job["pack"] = pack
 
-	if total >= int(mc.get("pack", 20)):
+	if total >= _pack_size(job):
 		_pack_off(t, job)
 
 	return false
@@ -3439,13 +3837,13 @@ func _work(now: float) -> void:
 			if str(job.get("state", "")) != "working":
 				continue   # only an order whose workers reached its front moves
 
-			var hands: int = 0
+			var hands: float = 0.0
 
 			for id in job["workers"]:
 				if paid_today(str(id)) and has_tool(staff.get(str(id), {}), str(job["kind"])):
-					hands += 1
+					hands += _speed(staff.get(str(id), {}), str(job["kind"]))
 
-			if hands > 0:
+			if hands > 0.0:
 				job["acc"] = minf(float(job.get("acc", 0.0)) + dt_h * float(hands) * float(cfg.get(str(job["kind"]) + "_steps_per_hour", 30.0)), 2.0 * float(cfg.get("steps_a_tick", 4)))   # no long backlog
 
 	# The steps due, until work_ms_per_tick is spent (at least one): the rest stay in "acc" for the next ticks (Lane A 19 Dec 2026: several
@@ -3466,6 +3864,7 @@ func _work(now: float) -> void:
 				_dirty = true   # saved when work was done, never every frame
 				job["acc"] = float(job["acc"]) - 1.0
 				_wear(t, job)
+				_credit(job)
 
 				if _step_job(t, job):
 					break
@@ -3655,7 +4054,7 @@ func _sell_part(t: Dictionary) -> float:
 	return float(t["sell_part"])
 
 
-# Up to `left` items off the yard's piles of these kinds (log piles, or the goods piles when `goods`) to the trader with the fullest purse.
+# Up to `left` items off the yard's piles of these kinds (log piles, or the goods piles when `goods`) to the traders, the fullest purse first.
 func _sell_kinds(t: Dictionary, manager: String, kinds: Array, goods: bool, left: int) -> void:
 	var y: Dictionary = t["yard"]
 	var piles: Dictionary = y.get("piles", {})
@@ -3674,13 +4073,26 @@ func _sell_kinds(t: Dictionary, manager: String, kinds: Array, goods: bool, left
 
 		var offer: int = int(ceil(float(took[1]) * _sell_part(t)))   # the rest goes back on the pile below, as unsold goods do
 
+		var item: String = items.town_item_id(int(took[0]))
+		var buyers: Array = []
+
+		for npc_id in cfg.get("sell_to", trade.traders()):   # the start area's vendors, not a goblin camp's trader
+			if trade.town_buys(str(npc_id), item):
+				buyers.append(str(npc_id))
+
+		buyers.sort_custom(func(a: String, b: String) -> bool: return trade.town_budget(a) > trade.town_budget(b))   # the most to spend on town goods first (E7)
+		var deal: Array = [0, 0]
 		var buyer: String = ""
 
-		for npc_id in cfg.get("sell_to", trade.traders()):   # the start area's vendors, not a goblin camp's trader; the one with the most to spend on town goods (E7)
-			if trade.town_buys(str(npc_id), items.town_item_id(int(took[0]))) and (buyer == "" or trade.town_budget(str(npc_id)) > trade.town_budget(buyer)):
-				buyer = str(npc_id)
+		for npc_id in buyers:   # a vendor out of coin or at his day's limit: the next one (Dave 20 Dec 2026: sell what the vendors will buy)
+			if int(deal[0]) >= offer:
+				break
 
-		var deal: Array = trade.town_sell(buyer, items.town_item_id(int(took[0])), offer) if buyer != "" else [0, 0]
+			var part: Array = trade.town_sell(str(npc_id), item, offer - int(deal[0]))
+
+			if int(part[0]) > 0:
+				deal = [int(deal[0]) + int(part[0]), int(deal[1]) + int(part[1])]
+				buyer = str(npc_id) if buyer == "" else buyer + ", " + str(npc_id)
 
 		if int(deal[0]) < int(took[1]) and goods:
 			piles[kind] = items.crew_pile_goods(pile, at, int(took[0]), int(took[1]) - int(deal[0]), str(t["id"]))

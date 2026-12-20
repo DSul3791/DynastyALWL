@@ -166,7 +166,11 @@ A worker always has two of the main tool for the job. The hotbar counts as the i
 - A new hire brings two stone axes and two wooden hoes (worker) or two stone pickaxes (miner). Thread pick, open to Dave. Hob sells stone pickaxes and wooden hoes (#2712).
 - Each work step takes uses off one tool (`town.json` `tools.uses_a_step`): about 200 axe blows and 300 pickaxe blows a work day. At 0 uses the tool breaks.
 - At the wage pay the manager buys the missing tools: the highest tier on a trader's shelf that the funds pay for. The town log records each buy.
-- No tool: the worker takes only orders that need no tool. The town log tells the manager.
+- Workers make their own stone tools (Dave 20 Dec 2026). Tom never buys a stone tool. No better tool for sale, or not enough money: the worker takes the recipe's stone from the yard, gathers sticks and plant fibre for twine on the way to work, and makes a stone axe, wooden hoe or stone pickaxe. Thread pick, open to Dave: the plant picking is not drawn yet (no plant picked bare, no leftover thatch or straw dropped).
+- Pay by output (Dave 20 Dec 2026). Workers and miners get a base wage of 16 copper a day (the two meals). They also get 4 copper for a work day at stone-tool pace, more with better tools: each tool tier over 2 adds 25% pace. The average day stays near the 20 copper wage.
+- Workers buy their own tools from their savings; the town never buys them. The smithy store still comes first. With savings, one buy a pay: the best tool for sale in place of a stone tool, then (miners) the next backpack (`carry_bonus_kg`), then a handcart from the town (120 copper, +120 kg). A bigger load means fewer trips to the yard, so more output and more pay.
+- Thread picks, open to Dave (`town.json` `pay`): the rates, the 25% pace a tier, the cart price. Clothing gives no carry in the game's data, so workers do not buy it yet. The backpack and cart are not drawn on the worker.
+- Tom sells to the vendor with the most coin first. When that vendor is out of coin or at his day's limit, Tom sells the rest to the next vendor (Dave 20 Dec 2026).
 - Not yet: the walk to the vendors, player sales stands, tool skill.
 
 ## Logging on Mountain Rd
@@ -291,6 +295,16 @@ How it works now (`works.blacksmith.makes`, `works.smelter`, `works.kiln`, `buy_
 8. A plan building's sites that were left out (a good nobody sold and the town could not make) go back to the builders when one of their goods has a source. A site that still has no source is left out again. Pax checks the site's needs as they are now, so a changed cost (horn panes to glass) counts.
 8a. When a good reaches the yard, the waiting build orders try again at once, not the next day. Tom also keeps iron chunks (they work as iron ingots, `keep_goods`).
 9. Glass, not horn (Dave 20 Dec 2026, card "Glass for all"): lanterns and the cold frame take glass panes. The town no longer makes horn panes.
+
+**Town guards (Dave 20 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFpCRBKsS58NGeGPE4PX2qCCY: "guards to maintain the peace and patrol the roads").** The numbers and rules below are thread picks, open to Dave's change (`guards` in `data/npcs/town.json`):
+
+1. Hire: when the yard is ready, Tom hires guards: one guard for each 4 working staff, at least 2 (4 guard rows now). He hires only when the funds hold 3 days of wages. Wage 30 copper.
+2. Upgrade gate: before an upgrade stage (now the second tier), Tom checks the money (`upgrade_days`), the staff (each built work has its worker) and the guards. A short count stops the stage until it is full.
+3. Shifts: the guards take turns. The first guard has the day shift (the work hours), the next the night shift, and so on.
+4. Day shift: the guard walks from the founding stone to the far end of each finished main road and back, on the roads. Night shift: he stands 6 m from the founding stone and watches outward.
+5. Fights: a hostile animal or goblin within 25 m of a guard on duty, or a called raid within 80 m, and he goes to it and strikes as a camp fighter does. He never drops below 1 health. He does not fall back to the camp tree.
+6. Bandits: a town guard counts as a guard for tied bandits. A player can hand a tied bandit to him for the bounty, as to Edda.
+7. Arms: the smith makes the guards' weapons (bronze mace with the Primitive smithy, iron mace with the Improved smithy) after the workers' tools. A guard with no weapon gets one that Tom buys from an outside seller, the best offered first. The weapon does not yet change the guard's blow.
 
 The town brings in wood, stone, flint, iron, copper and tin, and sells them to the vendors. These sales fill the town funds. The sales must pay all wages.
 
