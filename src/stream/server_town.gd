@@ -1159,6 +1159,7 @@ func _seek_sawmill(t: Dictionary) -> void:
 	var rings: Array = sc.get("rings_m", [3, 90, 3])
 	var yaws: int = int(sc.get("yaws", 8))
 	var tries: int = 0
+	var stop_at: int = Time.get_ticks_usec() + int(float(sc.get("seek_ms", 6.0)) * 1000.0)   # Lane A #2716: a wheel look or a try is about 12 ms each
 
 	for _n in int(sc.get("looks_a_tick", 40)):   # cheap looks: only a spot over water costs a placement try (Lane A: a try is about 10 ms)
 		var ri: int = int(st.get("ring", 0))
@@ -1177,12 +1178,20 @@ func _seek_sawmill(t: Dictionary) -> void:
 		var wet: bool = not water_depth.is_valid() or float(water_depth.call(_v3(at))) >= float(sc.get("wet_m", 0.3))
 
 		if wet:
+			if tries > 0 and Time.get_ticks_usec() >= stop_at:
+				return   # the rest next time: at most one costly look over the budget
+
 			var yaw: int = floori(360.0 * float(yi) / float(yaws))
 			var got: Dictionary = {}
+			tries += 1   # a wheel look costs as much as a try
 
-			if items.crew_wheel_ok(str(sc.get("kind", "saw_mill")), _v3(at), yaw):   # a cheap wheel look first; only a turning wheel costs a full try
+			if bool(st.get("turns", false)) or items.crew_wheel_ok(str(sc.get("kind", "saw_mill")), _v3(at), yaw):   # the wheel first; only a turning wheel gets the full placement
+				if not bool(st.get("turns", false)) and Time.get_ticks_usec() >= stop_at:
+					st["turns"] = true   # the placement next time, on this same spot and turn, without a second wheel look
+					return
+
+				st.erase("turns")
 				got = items.crew_place_site(str(sc.get("bp", "saw_mill")), _v3(at), yaw, str(t["id"]))
-				tries += 1
 
 			if got.has("id"):
 				var bank: Vector2 = _bank_spot(at, end)
@@ -1208,8 +1217,6 @@ func _seek_sawmill(t: Dictionary) -> void:
 		st["a"] = ai
 		st["y"] = yi
 
-		if tries >= int(sc.get("tries_a_tick", 1)):
-			return
 
 
 # The nearest dry ground round `wet` (16 ways, 1 m steps out to the road end's distance): where the builders stand, a metre in from the water's

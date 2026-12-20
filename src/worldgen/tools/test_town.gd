@@ -643,19 +643,17 @@ func _init() -> void:
 	st["sawmill"] = {"state": "seek"}
 	var seek_ticks: int = 0
 
-	while wet.site_tries == 0 and seek_ticks < 20:
+	while str(st["sawmill"]["state"]) == "seek" and seek_ticks < 50:
 		scan_town._seek_sawmill(st)
 		seek_ticks += 1
 
-	check(str(st["sawmill"]["state"]) == "seek" and wet.site_tries == 1 and int(st["sawmill"]["ring"]) == 6 and seek_ticks > 1, "dry spots and a still wheel cost no try; one placement try a tick (%s)" % str(st["sawmill"]))
-	for _n in 3:
-		scan_town._seek_sawmill(st)
+	check(wet.wheel_looks == 8 and wet.site_tries == 4 and seek_ticks > 1, "dry spots cost no wheel look; only a turning wheel gets a placement try (%d looks, %d tries, %d ticks)" % [wet.wheel_looks, wet.site_tries, seek_ticks])
 
 	var bjobs: Array = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) == "build")
 	var bank: Vector2 = Vector2(float(st["sawmill"]["at"][0]), float(st["sawmill"]["at"][1]))
 	var mill_at: Vector2 = Vector2(float(st["sawmill"]["site_at"][0]), float(st["sawmill"]["site_at"][1]))
 	var end_v: Vector2 = Vector2(float(river_end[0]), float(river_end[1]))
-	check(str(st["sawmill"]["state"]) == "build" and int(st["sawmill"]["site"]) == 777 and bjobs.size() == 1 and wet.site_tries == 4, "the fourth try takes the sawmill site; one build order (%s)" % str(st["sawmill"]))
+	check(str(st["sawmill"]["state"]) == "build" and int(st["sawmill"]["site"]) == 777 and bjobs.size() == 1 and int(st["sawmill"].get("ring", 0)) == 6, "the fourth try, on the first ring over the water, takes the sawmill site; one build order (%s)" % str(st["sawmill"]))
 	check(mill_at.distance_to(end_v) > 20.0 and bank.distance_to(end_v) <= 20.0 and bank.distance_to(mill_at) <= 3.5, "the site over the water, the builders on the nearest bank (%.1f m from the mill)" % bank.distance_to(mill_at))
 	scan_town.water_depth = town_water
 	var bj: Dictionary = bjobs[0]
