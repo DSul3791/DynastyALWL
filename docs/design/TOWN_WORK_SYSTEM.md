@@ -338,6 +338,14 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 - Players cannot take the town wagon's handle.
 - Thread picks, open to Dave: parts made by hand without a workbench or forge; the carter's wage; the load rides with the order, not in the wagon's own store; the horse does not walk over from the beast master; it needs no food yet.
 
+**Built (stage 8 part 3, the smithy, not yet played; TOWN_ECONOMY.md town works, Dave 19 Dec 2026: the town's own blacksmith and sawmill):**
+- When the sawmill stands, Pax lays the Primitive smithy blueprint in the yard, beside the wagon's place. The workers build it: logs and stone from the yard, clay bought by Tom.
+- When it stands, Tom hires the smith (skilled wage 60). The smith makes the copper tools the workers and miners miss (axe, pickaxe, hoe), one a step, from copper ingots Tom buys. The tools go into the town's tool store.
+- At the wage pay each worker takes from the store first (TOWN_ECONOMY.md town works rule 3). With a smithy, Tom buys a trader's tool only for a worker who has none of that tool.
+- With the smithy and the sawmill, Tom sells only the month's share (the sale rule).
+- Thread picks, open to Dave: the Primitive smithy (the copper tools only); the smith cuts his own sticks; no smelter yet, so Tom buys the ingots.
+- Not yet: the warehouse.
+
 ## Questions for Dave
 
 1. Town piles: can a player take logs from a roadside pile free, or does the player pay the town?
