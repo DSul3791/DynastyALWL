@@ -2607,7 +2607,7 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			var unlit: bool = bits.has("dark")
 			_cyl(parts, LANTERN_DRUM_R, 0.17, Vector3(0.0, 0.0, 0.0), Vector3.ZERO, color)   # the pierced drum
 			_metal(parts, 0.7, 0.6 if bits.has("metal") else 0.25)   # iron dark and metallic; tin pale and duller, so the two differ at night (Lane A on #2727)
-			var hole: Color = Color(0.05, 0.04, 0.035) if unlit else Color(1.0, 0.8, 0.35)
+			var hole: Color = Color(0.05, 0.04, 0.035) if unlit else Color(1.0, 0.55, 0.1)   # lit: deep orange, so it shows on pale tin too
 
 			for spot in lantern_holes():
 				var punched: BoxMesh = BoxMesh.new()

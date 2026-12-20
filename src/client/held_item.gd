@@ -5237,7 +5237,7 @@ func _make_lantern_model(id: String) -> Node3D:
 
 	# All metal, no glass (Dave 20 Dec 2026, the Paul Revere lantern): the flame shows only as warm points at the punched holes (basic_look lantern_holes).
 	var point: BoxMesh = BoxMesh.new()
-	point.size = BasicLook.LANTERN_HOLE + Vector3(0.0, 0.0, 0.001)   # on the look's own hole, a hair further out
+	point.size = BasicLook.LANTERN_HOLE
 	var glow: StandardMaterial3D = StandardMaterial3D.new()
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow.albedo_color = Color(1.0, 0.75, 0.3)
@@ -5253,7 +5253,7 @@ func _make_lantern_model(id: String) -> Node3D:
 	many.instance_count = spots.size()
 
 	for k in spots.size():
-		many.set_instance_transform(k, spots[k])
+		many.set_instance_transform(k, (spots[k] as Transform3D).translated_local(Vector3(0.0, 0.0, 0.0015)))   # 1.5 mm out from the look's own hole: no surface fight (Lane A on #2727)
 
 	var holes: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	holes.multimesh = many
