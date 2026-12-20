@@ -323,7 +323,10 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	# (Dave 20 Dec 2026); the workers build them from the ground up.
 	var before: String = ""   # each after the one before it is laid out: the town hall, the inn, the pavilion over the founding stone
 
-	for w in ["town_hall", "inn", "pavilion"]:
+	for w in ["town_hall", "inn", "pavilion", "warehouse"]:
+		if w == "warehouse" and not ((t.get("works", []) as Array).has("sawmill") and (t.get("works", []) as Array).has("blacksmith")):
+			break   # the warehouse after the town's sawmill and smithy stand (coordinator 20 Dec 2026, Dave's card: built from town stock)
+
 		if not t.has(w) and t.has("centre") and _yard_done(t) and (before == "" or str(t.get(before, {}).get("state", "site")) not in ["site", "placing"]):
 			t[w] = {"state": "site"}
 			_dirty = true
@@ -2723,7 +2726,7 @@ func _place_plan(t: Dictionary, w: String) -> bool:   # true when it laid or tri
 
 		if bool(spot.get("taken", false)):
 			b["try"] = int(b.get("try", 0)) + 1
-			_log(t, "Pax: another building's lot is there; %s goes to the next spot" % what)
+			_log(t, "Pax: %s; %s goes to the next spot" % [str(spot.get("why", "another building's lot is there")), what])
 			_dirty = true
 			return false
 
@@ -2803,8 +2806,11 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
 	var mdir: Vector2 = Vector2.from_angle(float(t["centre"]["dir"]))
 	var mids: Array = []
+	var yaws: Array = []   # the warehouse: its own turn a spot
 
-	if w == "pavilion":
+	if w == "warehouse":
+		_warehouse_spots(t, wc, stone, mids, yaws)
+	elif w == "pavilion":
 		mids.append(stone)   # right over the founding stone
 	elif w == "town_hall":
 		var hall: Vector2 = Vector2(float(t["centre"]["hall_site"][0]), float(t["centre"]["hall_site"][1]))
@@ -2823,7 +2829,7 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 
 	var mid: Vector2 = mids[k]
 	var face: Vector2 = (stone - mid).normalized() if mid.distance_to(stone) > 1.0 else -mdir   # the pavilion: its front away from the hall
-	var yaw: int = posmod(int(round(rad_to_deg(atan2(face.x, face.y)) / 90.0)) * 90, 360)   # on the square's lines (a quarter turn)
+	var yaw: int = int(yaws[k]) if k < yaws.size() else posmod(int(round(rad_to_deg(atan2(face.x, face.y)) / 90.0)) * 90, 360)   # on the square's lines (a quarter turn)
 	var pieces: Array = _plan_pieces(str(wc.get("plan", "")))
 	var lo: Vector2 = Vector2(INF, INF)
 	var hi: Vector2 = Vector2(-INF, -INF)
@@ -2841,10 +2847,60 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 	var rect: Dictionary = {"x": anchor.x + box.x, "z": anchor.y + box.z, "dir": Vector2(across.x, across.z).angle(),
 		"half_l": (hi.x - lo.x) * 0.5 + margin, "half_w": (hi.y - lo.y) * 0.5 + margin}
 
+	if w == "warehouse" and _lot_on_road(t, rect, float(wc.get("edge_clear_m", 3.0))):
+		return {"anchor": anchor, "yaw": yaw, "rect": rect, "taken": true, "why": "its lot reaches the road"}   # a corner of the lot (on a quarter turn) reaches over the road
+
 	if not bool(wc.get("lot_free", false)) and _lot_taken(t, w, rect):
 		return {"anchor": anchor, "yaw": yaw, "rect": rect, "taken": true}   # another building's lot is there (Lane A #2724: two lots levelled 0.55 m apart overlapped)
 
 	return {"anchor": anchor, "yaw": yaw, "rect": rect}
+
+
+# The warehouse's spots (Dave 20 Dec 2026: Pax surveys for the best place: room for the town to grow to a city, on a main road for the
+# wagons, near enough the centre for the guards' patrols): beside each main road's points from min_m to max_m from the founding stone
+# (the nearest first, both sides), side_m off the road, its long side along the road and its front (the wagon doors) toward the town, on
+# a quarter turn. Thread picks, open to Dave: the distances; the road the town's own (the first main road with the most points).
+func _warehouse_spots(t: Dictionary, wc: Dictionary, stone: Vector2, mids: Array, yaws: Array) -> void:
+	var found: Array = []
+
+	for road in t.get("roads", []):
+		var pts: Array = road.get("points", [])
+
+		for k in range(1, pts.size()):
+			var p: Vector2 = Vector2(float(pts[k][0]), float(pts[k][1]))
+			var d: float = p.distance_to(stone)
+
+			if d < float(wc.get("min_m", 40.0)) or d > float(wc.get("max_m", 160.0)):
+				continue
+
+			var along: Vector2 = (Vector2(float(pts[k - 1][0]), float(pts[k - 1][1])) - p).normalized()   # toward the town
+			var yaw: int = posmod(int(round(rad_to_deg(atan2(along.x, along.y)) / 90.0)) * 90, 360)
+
+			for side in [1.0, -1.0]:
+				for off in wc.get("side_m", [13.0, 17.0, 21.0]):   # Lane A #2733: on a diagonal road a quarter-turned lot needs about 19 m
+					var mid: Vector2 = p + along.orthogonal() * side * float(off)
+
+					if not _near_road(t, mid, float(wc.get("road_clear_m", 10.0))):
+						found.append([d + float(off) * 0.01, mid, yaw])   # the nearest road point first, then the nearest offset
+
+	found.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+
+	for f in found:
+		mids.append(f[1])
+		yaws.append(f[2])
+
+
+# Whether a corner or an edge middle of the lot comes within r of a road or path piece.
+func _lot_on_road(t: Dictionary, rect: Dictionary, r: float) -> bool:
+	var c: Vector2 = Vector2(float(rect["x"]), float(rect["z"]))
+	var l: Vector2 = Vector2.from_angle(float(rect["dir"])) * float(rect["half_l"])
+	var w: Vector2 = Vector2.from_angle(float(rect["dir"])).orthogonal() * float(rect["half_w"])
+
+	for p in [c + l + w, c + l - w, c - l + w, c - l - w, c + l, c - l, c + w, c - w]:
+		if _near_road(t, p, r):
+			return true
+
+	return false
 
 
 # Whether rect comes within lot_gap_m of the lot of another building (their boxes on the ground; the lots lie on the square's lines).

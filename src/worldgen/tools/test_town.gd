@@ -1051,6 +1051,23 @@ func _init() -> void:
 
 	var g_stops: Array = scan_town._patrol_stops(st, g_stone)
 	check(g_stops.has(g_stone) and g_stops.has(Vector2(float(mountain_end[0]), float(mountain_end[1]))), "the day guard walks from the founding stone to the far end of finished Mountain Rd")
+	# The warehouse site (Dave 20 Dec 2026): beside a main road, 40 to 160 m from the stone, the nearest first, its lot clear of the roads.
+	var w_mids: Array = []
+	var w_yaws: Array = []
+	scan_town._warehouse_spots(st, scan_town.cfg["works"]["warehouse"], g_stone, w_mids, w_yaws)
+	var w_spot: Dictionary = {}
+	var w_k: int = 0
+
+	while w_k < w_mids.size():
+		w_spot = scan_town._plan_spot(st, "warehouse", w_k)
+
+		if not bool(w_spot.get("taken", false)):
+			break
+
+		w_k += 1
+
+	check(not w_mids.is_empty() and w_mids.size() == w_yaws.size() and g_stone.distance_to(w_mids[0]) < 175.0 and int(w_yaws[0]) % 90 == 0, "Pax finds warehouse spots beside the main roads (%d)" % w_mids.size())
+	check(not w_spot.is_empty() and not bool(w_spot.get("taken", false)) and not scan_town._lot_on_road(st, w_spot["rect"], 3.0), "a warehouse spot whose lot is clear of the roads (spot %d)" % w_k)
 	mill_trade.item_offers = {"bronze_mace": [["durgrim", "bronze_mace", 20, 1]]}
 	st["funds_copper"] = 1000
 	scan_town._arm_guard(st, g1, 0)
