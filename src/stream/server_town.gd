@@ -1139,7 +1139,7 @@ func _to_yard(job: Dictionary) -> void:
 
 # A miner at the yard lays the pack on the yard's goods piles, one pile per item in a row along the yard's near end.
 func _deliver(t: Dictionary, job: Dictionary) -> void:
-	if str(job["kind"]) == "cart":
+	if str(job.get("kind", "")) == "cart":
 		_unload(t, job)
 		return
 

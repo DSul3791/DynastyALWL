@@ -562,8 +562,9 @@ func _init() -> void:
 	cj["after"] = []
 	check(not scan_town._claimable(st, cj), "no sleigh yet: nobody hauls")
 	var roadside: int = int(wet.piles.get(900, 0)) + int(wet.piles.get(901, 0))
+	var stones: int = int(wet.piles.get(800, 0))
 	scan_town._make_sleigh(st)
-	check(int(st.get("sleighs", 0)) == 1 and int(wet.piles.get(900, 0)) + int(wet.piles.get(901, 0)) == roadside - 4 and int(wet.piles.get(800, 0)) == 32, "the workers make a sleigh from 4 roadside logs, no stones (%d sleigh)" % int(st.get("sleighs", 0)))
+	check(int(st.get("sleighs", 0)) == 1 and int(wet.piles.get(900, 0)) + int(wet.piles.get(901, 0)) == roadside - 4 and int(wet.piles.get(800, 0)) == stones, "the workers make a sleigh from 4 roadside logs, no stones (%d sleigh)" % int(st.get("sleighs", 0)))
 	check(scan_town._claimable(st, cj), "with the sleigh the haul order is open")
 	cj["workers"] = ["w1"]
 	var other_cart: Dictionary = cart_jobs[0]
