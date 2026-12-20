@@ -1,9 +1,10 @@
 extends SceneTree
 
 # The carried lantern (buildables plan B4, Steve's hotbar rule, approved 10 Nov 2026): a left-hand light like the torch that burns only while in hand. Its
-# candle (Wooden - Lantern, 1 game day) or lamp oil (Iron - Lantern, 3 game days) is counted in the slot's wear; when it is used up the lantern goes dark
-# (its "doused_item") and is kept, and its key loads the next candle or lamp oil from the pack. The rain never puts it out; water does, and the key lights it
-# again with the fuel it had. Until Jamie's rows for wooden_lantern and iron_lantern land, stand-in rows are used; once they exist they are checked too.
+# candle (Tin - Candle lantern, 1 game day) or lamp oil (Iron - Oil lantern, 3 game days) is counted in the slot's wear; when it is used up the lantern goes dark
+# (its "doused_item") and is kept, and its key loads the next candle or lamp oil from the pack. Water puts it out, and the key lights it
+# again with the fuel it had. Dave 20 Dec 2026: the candle lantern (wooden_lantern, now Tin - Candle lantern) is dim and the rain puts it out; the oil
+# lantern is much brighter and stays lit in the rain. Until Jamie's rows for wooden_lantern and iron_lantern land, stand-in rows are used; once they exist they are checked too.
 #   godot --headless --path . --script res://src/worldgen/tools/test_carried_lantern.gd
 
 const ItemTableScript := preload("res://src/shared/item_table.gd")
@@ -44,10 +45,17 @@ func _real_rows(table) -> void:
 
 		var dark: Dictionary = table.entry(str(row["doused_item"]))
 		check(bool(row.get("offhand", false)) and str(row.get("tool_class", "")) == "lantern", "%s goes in the left hand as a lantern" % id)
-		check(bool(row.get("flame", false)) and float(row.get("burn_s", 0.0)) > 0.0 and not bool(row.get("rain_douses", false)), "%s burns, for a time, and not out in the rain" % id)
+		check(bool(row.get("flame", false)) and float(row.get("burn_s", 0.0)) > 0.0, "%s burns, for a time" % id)
 		check(table.number_of(str(row.get("fuel", ""))) > 0, "%s burns a real fuel item" % id)
 		check(not dark.is_empty() and str(dark.get("relit_item", "")) == id and bool(dark.get("offhand", false)), "%s has a dark twin that lights back into it" % id)
 		check(str(dark.get("name", "")) == str(row.get("name", "")), "%s keeps its name when it goes out" % id)
+
+	# Dave 20 Dec 2026: "The candle ones would be dim, but the oil ones would be much brighter and they are waterproof so they will stay lit in the rain."
+	var candle_row: Dictionary = table.entry("wooden_lantern")
+	var oil_row: Dictionary = table.entry("iron_lantern")
+	check(bool(candle_row.get("rain_douses", false)) and FlameRules.douse_reason(candle_row, false, 1.0, false, FlameRules.RAIN_GRACE_S * 2.0) == "rain", "the rain puts the candle lantern out")
+	check(not bool(oil_row.get("rain_douses", false)) and FlameRules.douse_reason(oil_row, false, 1.0, false, FlameRules.RAIN_GRACE_S * 2.0) == "", "the oil lantern stays lit in the rain")
+	check(float(oil_row.get("light_m", 0.0)) >= 2.0 * float(candle_row.get("light_m", 0.0)) and float(oil_row.get("light_energy", 0.0)) > float(candle_row.get("light_energy", 0.0)), "the oil lantern is much brighter than the candle lantern")
 
 
 func _init() -> void:

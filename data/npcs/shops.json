@@ -443,6 +443,8 @@
 			"stone_shovel",
 			"candle",
 			"wooden_lantern",
+			"iron_lantern",
+			"lamp_oil",
 			"coal",
 			"charcoal",
 			"copper_ore",
@@ -484,6 +486,14 @@
 			"wooden_lantern": [
 				3,
 				1
+			],
+			"iron_lantern": [
+				2,
+				1
+			],
+			"lamp_oil": [
+				20,
+				10
 			],
 			"coal": [
 				30,

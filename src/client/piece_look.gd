@@ -3748,27 +3748,16 @@ static func barrel() -> Node3D:
 
 
 # --- Buildables B4 (buildables_plan.md, 10 Nov 2026): lanterns, torch posts and stands, lamp posts, braziers. Each stands up from y = 0; the flames and the light
-# of a lit one are building_look.gd lit_fixture's, at the spots this file draws them (LIGHT_SPOTS), in the one flame colour. Horn panes: thin scraped horn,
-# warm and half see-through (there is no glass yet).
-static var _horn: StandardMaterial3D
+# of a lit one are building_look.gd lit_fixture's, at the spots this file draws them (LIGHT_SPOTS), in the one flame colour. Glass panes (Dave 20 Dec 2026:
+# no horn panes, "use glass"): the Metal window's clear glass.
 
 
-static func _horn_mat() -> StandardMaterial3D:
-	if _horn == null:
-		_horn = StandardMaterial3D.new()
-		_horn.albedo_color = Color(0.86, 0.68, 0.4, 0.55)
-		_horn.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_horn.roughness = 0.6
-
-	return _horn
-
-
-# A lantern 0.3 m tall with its base at `at`: a frame (wood or iron) round four horn panes, a base plate, a pointed cap with a ring on top, and a candle stub
+# A lantern 0.3 m tall with its base at `at`: a frame (wood or iron) round four glass panes, a base plate, a pointed cap with a ring on top, and a candle stub
 # (wood) or an oil cup (iron) inside.
 static func _lantern(root: Node3D, at: Vector3, iron: bool) -> void:
 	var frame: StandardMaterial3D = _iron_mat() if iron else _frame
 	_box(root, Vector3(0.18, 0.025, 0.18), at + Vector3(0.0, 0.0125, 0.0), frame)
-	_box(root, Vector3(0.15, 0.18, 0.15), at + Vector3(0.0, 0.115, 0.0), _horn_mat())
+	_box(root, Vector3(0.15, 0.18, 0.15), at + Vector3(0.0, 0.115, 0.0), _glass_mat())
 
 	for x in [-0.08, 0.08]:
 		for z in [-0.08, 0.08]:
@@ -4044,7 +4033,7 @@ static func scarecrow() -> Node3D:
 	return root
 
 
-# A cold frame, 1.0 x 1.0 x 0.5: a plank box higher at the back (-Z, 0.5 m) than the front (0.3 m) under a lid of four horn panes in a timber frame, sloping
+# A cold frame, 1.0 x 1.0 x 0.5: a plank box higher at the back (-Z, 0.5 m) than the front (0.3 m) under a lid of four glass panes in a timber frame, sloping
 # to the front; soil inside.
 static func cold_frame() -> Node3D:
 	_tier_materials()
@@ -4061,7 +4050,7 @@ static func cold_frame() -> Node3D:
 	lid.position = Vector3(0.0, 0.4, 0.0)
 	lid.rotation = Vector3(-tilt, 0.0, 0.0)   # higher at the back (-Z)
 	root.add_child(lid)
-	_box(lid, Vector3(1.0, 0.03, 1.0), Vector3.ZERO, _horn_mat())
+	_box(lid, Vector3(1.0, 0.03, 1.0), Vector3.ZERO, _glass_mat())
 
 	for x in [-0.49, 0.0, 0.49]:
 		_box(lid, Vector3(0.04, 0.05, 1.01), Vector3(x, 0.0, 0.0), _frame)
