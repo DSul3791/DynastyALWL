@@ -747,6 +747,7 @@ func tick(_delta: float) -> void:
 					(t["ledger"] as Array).append([today - 1, str(rec.get("name", id)), floori(float(rec.get("value_day", 0.0))), base, wage - base])
 					rec["value_day"] = 0.0
 				_buy_meals(rec, wage)
+				_pay_inn(t, rec)
 			else:
 				unpaid.append(str(rec.get("name", id)))
 
@@ -781,6 +782,19 @@ func tick(_delta: float) -> void:
 func _save_soon() -> void:
 	if _dirty and Time.get_ticks_msec() - _saved_ms >= int(float(cfg.get("save_every_s", 10.0)) * 1000.0):
 		save()
+
+
+# A night at the inn (Dave 20 Dec 2026: the pay covers two meals, a bed for the night and a little pocket money; TOWN_ECONOMY.md inn bed 5 a
+# night): once the town's inn stands, each staff on output pay pays pay.inn_night_copper from his wage into the town funds (the town owns
+# the inn). Until then he sleeps at no cost and keeps it.
+func _pay_inn(t: Dictionary, rec: Dictionary) -> void:
+	var night: int = int(cfg.get("pay", {}).get("inn_night_copper", 5))
+
+	if not _on_output(rec) or not (t.get("works", []) as Array).has("inn") or night <= 0:
+		return
+
+	rec["purse"] = int(rec.get("purse", 0)) - night
+	t["funds_copper"] = int(t["funds_copper"]) + night
 
 
 # The day's two meals come out of the wage (design plan "Money": wage = breakfast + dinner + pocket money), paid to the meal vendor

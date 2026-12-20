@@ -306,9 +306,9 @@ func _init() -> void:
 	var funds: int = int(town.towns[0]["funds_copper"])
 	clock += DAY   # next work day, 9 AM
 	town.tick(1.0)
-	check(int(town.towns[0]["funds_copper"]) == funds - 98, "a day's wages paid: Tom 27, Pax 23, 3 workers 16 each with no output yet (%d -> %d)" % [funds, int(town.towns[0]["funds_copper"])])
+	check(int(town.towns[0]["funds_copper"]) == funds - 113, "a day's wages paid: Tom 27, Pax 23, 3 workers 21 each (meals and a bed) with no output yet (%d -> %d)" % [funds, int(town.towns[0]["funds_copper"])])
 	town.tick(1.0)
-	check(int(town.towns[0]["funds_copper"]) == funds - 98, "paid once a day")
+	check(int(town.towns[0]["funds_copper"]) == funds - 113, "paid once a day")
 	check(town.paid_today("town_1_npc3"), "a worker is paid today")
 
 	town.towns[0]["funds_copper"] = 50
@@ -342,7 +342,7 @@ func _init() -> void:
 	var purse0: int = int(town.staff["town_1_npc3"].get("purse", 0))
 	clock = day0 + 7.0 * 3600.0
 	town.tick(1.0)
-	check(kitchen.paid_in == 16 * 5 and int(town.staff["town_1_npc3"]["purse"]) == purse0, "7 AM: each wage pays two meals (16) to the kitchen; no output yet, so the worker keeps nothing (%d, purse %d)" % [kitchen.paid_in, int(town.staff["town_1_npc3"]["purse"])])
+	check(kitchen.paid_in == 16 * 5 and int(town.staff["town_1_npc3"]["purse"]) == purse0 + 5, "7 AM: each wage pays two meals (16) to the kitchen; no inn yet, so the worker keeps the bed money 5 (%d, purse %d)" % [kitchen.paid_in, int(town.staff["town_1_npc3"]["purse"])])
 
 	# The tool rule (plan stage 6): a hire brings two stone axes and two wooden hoes. A log step wears one axe; at 0 uses it breaks. At the wage
 	# pay the manager buys the highest tier on sale that the funds pay for; without a tool the worker takes no order that needs it.
@@ -386,13 +386,20 @@ func _init() -> void:
 	for _n in 60:   # 60 steps of one worker earn 60/66 of the day's 4
 		town._credit(town.towns[0], log_job)
 
-	check(absf(float(w["earned"]) - 4.0 * 60.0 / 66.0) < 0.01 and town._wage_due(w) == 19, "output pay: 60 log steps earn %.2f; the next wage is 16 + 3" % float(w["earned"]))
+	check(absf(float(w["earned"]) - 4.0 * 60.0 / 66.0) < 0.01 and town._wage_due(w) == 24, "output pay: 60 log steps earn %.2f; the next wage is 21 + 3" % float(w["earned"]))
 	town._measure_pace(town.towns[0])
 	check(absf(float(town.towns[0]["pace"]["log"]) - 64.2) < 0.01 and (w["steps_day"] as Dictionary).is_empty(), "the pay eases the town's measure toward the day's 60 steps (%.1f)" % float(town.towns[0]["pace"]["log"]))
 	town.towns[0].erase("pace")
 	check(absf(town._pace(town.towns[0], "log") - 66.0 * 0.25) < 0.01, "no measure yet: a quarter of the full day's steps")
 	var report: String = town.admin_act("admin", Vector3(1020.0, 0.0, 1010.0))
-	check(report.contains("Day | Worker | Value of resources | Salary | Bonus") and report.contains(" | 0 | 16 | 0"), "the town report shows the pay ledger, a row a worker a day: %s" % report)
+	check(report.contains("Day | Worker | Value of resources | Salary | Bonus") and report.contains(" | 0 | 21 | 0"), "the town report shows the pay ledger, a row a worker a day: %s" % report)
+	var works_before: Array = (town.towns[0].get("works", []) as Array).duplicate()
+	town.towns[0]["works"] = works_before + ["inn"]
+	w["purse"] = 10
+	var funds_inn: int = int(town.towns[0]["funds_copper"])
+	town._pay_inn(town.towns[0], w)
+	check(int(w["purse"]) == 5 and int(town.towns[0]["funds_copper"]) == funds_inn + 5, "with the inn built a worker pays 5 for his bed, into the town funds")
+	town.towns[0]["works"] = works_before
 	w.erase("tools")
 	town._start_tools(w)   # the starter kit back: the later checks need the worker's hoes
 	var old_pick: Dictionary = {"role": "miner", "tools": [{"id": "stone_pickaxe", "class": "pickaxe", "uses": 10.0}]}
