@@ -3010,6 +3010,55 @@ static func tri_ceiling(kind: String = "stone") -> Node3D:
 	return root
 
 
+# A triangle roof of tier `kind` (thatch, log, wood, stone, brick, engineered, fortified; Dave 20 Dec 2026, R-BUILD-TRIANGLES): the plan of a 4 m
+# triangle foundation, its spot the middle at the eave's height, its low side (the eave) along +z, rising at `slope_deg` to the apex at -z. A slab of
+# the tier's roof cover (ROOF_SPEC; thatch for Crude) 0.16 m thick over boards, with a fascia along the eave; one convex collider.
+static func tri_roof(kind: String = "stone", slope_deg: float = 45.0) -> Node3D:
+	_materials()
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var side: float = 4.0
+	var r: float = side / (2.0 * sqrt(3.0))
+	var rise: float = 3.0 * r * tan(deg_to_rad(slope_deg))
+	var low: Array = [Vector3(-side * 0.5, 0.0, r), Vector3(side * 0.5, 0.0, r), Vector3(0.0, rise, -2.0 * r)]   # eave left, eave right, apex
+	var normal: Vector3 = ((low[1] - low[0]).cross(low[2] - low[0])).normalized()
+
+	if normal.y < 0.0:
+		normal = -normal
+
+	var thick: float = 0.16
+	var cover_mat: StandardMaterial3D = _thatch if kind == "thatch" else _tone_mat(ROOF_SPEC.get(kind, ROOF_SPEC["wood"])[0])
+	var under_mat: StandardMaterial3D = _thatch if kind == "thatch" else _roof_mat(ROOF_SPEC.get(kind, ROOF_SPEC["wood"])[3])
+	var top: Array = [low[0] + normal * thick, low[1] + normal * thick, low[2] + normal * thick]
+	var cover: SurfaceTool = SurfaceTool.new()
+	cover.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_tri_out(cover, top[0], top[1], top[2], normal)
+	_mesh_of(root, cover, cover_mat)
+	var body: SurfaceTool = SurfaceTool.new()
+	body.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_tri_out(body, low[0], low[1], low[2], -normal)
+	var middle: Vector3 = (low[0] + low[1] + low[2]) / 3.0
+
+	for i in 3:
+		var a: int = i
+		var b: int = (i + 1) % 3
+		var out: Vector3 = ((low[a] + low[b]) * 0.5 - middle)
+		_tri_out(body, low[a], low[b], top[b], out)
+		_tri_out(body, low[a], top[b], top[a], out)
+
+	_mesh_of(root, body, under_mat)
+	_box_rot(root, Vector3(side, 0.14, 0.04), Vector3(0.0, 0.0, r + 0.02), Vector3.ZERO, _frame if kind == "thatch" else _roof_mat(ROOF_SPEC.get(kind, ROOF_SPEC["wood"])[6]))   # the fascia along the eave
+	var solid: StaticBody3D = StaticBody3D.new()
+	solid.set_meta("placed_structure", true)
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var hull: ConvexPolygonShape3D = ConvexPolygonShape3D.new()
+	hull.points = PackedVector3Array([low[0], low[1], low[2], top[0], top[1], top[2]])
+	shape.shape = hull
+	solid.add_child(shape)
+	root.add_child(solid)
+	return root
+
+
 # A roof corner (GOALS-REPAIR A-37; placement_rules.gd roof_hip_pick): the 2 m square at a building's corner, no posts, two sloped faces meeting along a
 # hip, each the continuation of the panels on one side (tier_panel and thatch_roof, at `slope_deg` 45 or 65). Its spot is the square's middle, its faces
 # rise toward -Z and -X: the outer corner (+1, -rise / 2, +1) is low, the inner (-1, +rise / 2, -1) high. Each face is a slab 0.16 m thick round the plane
