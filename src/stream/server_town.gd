@@ -3654,7 +3654,8 @@ func _sell_kinds(t: Dictionary, manager: String, kinds: Array, goods: bool, left
 
 		var at: Vector3 = _goods_spot(y, kinds.find(kind)) if goods else _pile_spot(y, kinds.find(kind))
 		var pile: int = items.crew_pile_find(int(piles.get(kind, -1)), at, int(kind), str(t["id"]))
-		var took: Array = items.crew_pile_take(pile, str(t["id"]), left)
+		var keep: int = _keep_ore(t, items.town_item_id(int(kind))) if goods else 0
+		var took: Array = items.crew_pile_take(pile, str(t["id"]), mini(left, items.crew_pile_count(pile, str(t["id"])) - keep)) if keep > 0 else items.crew_pile_take(pile, str(t["id"]), left)
 
 		if int(took[1]) <= 0:
 			continue
@@ -3680,6 +3681,20 @@ func _sell_kinds(t: Dictionary, manager: String, kinds: Array, goods: bool, left
 			_log(t, "%s sold %d %s to %s for %d copper; funds %d copper" % [staff[manager]["name"], int(deal[0]), items.town_item_id(int(took[0])), buyer, int(deal[1]), int(t["funds_copper"])])
 
 	y["piles"] = piles
+
+
+# Ore the town keeps for its smelters (make before buy, Dave 20 Dec 2026; #2728 live run: Tom sold the miners' iron ore before the Improved
+# smelter stood): once the smithy stands, Tom sells only what a smelter's ore pile holds over keep_ore. 0: not an ore the town smelts.
+func _keep_ore(t: Dictionary, item: String) -> int:
+	if not (t.get("works", []) as Array).has("blacksmith"):
+		return 0
+
+	for w in SMELTERS:
+		for out in cfg.get("works", {}).get(w, {}).get("smelt", {}):
+			if str(cfg["works"][w]["smelt"][out].get("ore", "")) == item and not (cfg.get("free_goods", []) as Array).has(item):
+				return int(cfg.get("keep_ore", 200))
+
+	return 0
 
 
 func _finish(t: Dictionary, job: Dictionary, what: String) -> bool:

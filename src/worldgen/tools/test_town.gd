@@ -969,6 +969,7 @@ func _init() -> void:
 	# The second tier (Dave 20 Dec 2026: "The second tier Forge and smelter can make iron stuff"): the Improved smithy and smelter.
 	st["works"] = ["blacksmith", "sawmill", "smelter", "kiln", "blacksmithy", "improved_smelter"]
 	check(scan_town._smith_makes(st, "hinges") and scan_town._smith_makes(st, "metal_window") and scan_town._town_makes(st, "glass_pane") and not scan_town._town_makes(st, "iron_ingot"), "with the Improved smithy the smith makes iron hinges and windows; glass from free sand; no iron ingots without iron ore")
+	check(scan_town._keep_ore(st, "iron_ore") == 200 and scan_town._keep_ore(st, "copper_ore") == 200 and scan_town._keep_ore(st, "stone") == 0 and scan_town._keep_ore(st, "sand") == 0, "with a smithy Tom keeps 200 of each ore the smelters use off his sales")
 	scan_town._yard_goods(st, "45", 8)
 	scan_town._yard_goods(st, "43", 100)
 	wet.piles[int(st["yard"]["piles"]["42"])] = 40   # copper ingots in hand: the copper smelt waits
