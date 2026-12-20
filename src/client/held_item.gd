@@ -2242,7 +2242,10 @@ func _pose_bow(state: String, draw: float, _delta: float) -> void:
 		if handle and not _fist_placed and _arms.has_method("fist_in_mount") and _arms.fist_in_mount() != Vector3.ZERO:
 			_arms.hand_mount_r.remove_child(_model)
 			_mount_model()
-		_arms.set_grip((bow or _lantern_in_left()) and _first_person, (bow or handle) and _first_person, handle and not bow)   # a lantern carried in the left hand: its fingers closed too   # Dave's hands close round the bow's grip and hook the string, and the right hand round a tool's handle (dynasty_arms.gd "grip", QA #139)
+		_arms.set_grip(bow and _first_person, (bow or handle) and _first_person, handle and not bow)   # Dave's hands close round the bow's grip and hook the string, and the right hand round a tool's handle (dynasty_arms.gd "grip", QA #139)
+
+	if _arms != null and _arms.has_method("set_left_shown"):
+		_arms.set_left_shown(not (_first_person and _lantern_in_left()))   # the lantern is held out by the camera (LANTERN_FP_REST): no left arm under it
 
 	if not bow:
 		return
@@ -5234,7 +5237,7 @@ func _make_lantern_model(id: String) -> Node3D:
 
 	# All metal, no glass (Dave 20 Dec 2026, the Paul Revere lantern): the flame shows only as warm points at the punched holes (basic_look lantern_holes).
 	var point: BoxMesh = BoxMesh.new()
-	point.size = Vector3(0.013, 0.013, 0.013)
+	point.size = BasicLook.LANTERN_HOLE + Vector3(0.0, 0.0, 0.001)   # on the look's own hole, a hair further out
 	var glow: StandardMaterial3D = StandardMaterial3D.new()
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow.albedo_color = Color(1.0, 0.75, 0.3)
@@ -5250,7 +5253,7 @@ func _make_lantern_model(id: String) -> Node3D:
 	many.instance_count = spots.size()
 
 	for k in spots.size():
-		many.set_instance_transform(k, Transform3D(Basis.IDENTITY, spots[k]))
+		many.set_instance_transform(k, spots[k])
 
 	var holes: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	holes.multimesh = many

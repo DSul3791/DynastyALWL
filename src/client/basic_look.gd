@@ -121,10 +121,10 @@ const ART_OVERRIDES := {
 	"copper_axe": {"shape": "axe", "color": "#b87333", "size": 1.6, "bits": ["copper"]},   # the axe look in copper (TIER_METAL)
 	"bronze_hammer": {"shape": "hammer", "color": "#b5803a", "size": 1.0, "bits": ["bronze", "forged"]},
 	"iron_hammer": {"shape": "hammer", "color": "#6c6f75", "size": 1.0, "bits": ["iron", "forged"]},
-	"wooden_lantern": {"shape": "lantern", "color": "#a9aba6", "size": 1.0},   # the Tin - Candle lantern (id kept for saves): bright tin sheet
-	"iron_lantern": {"shape": "lantern", "color": "#3f4045", "size": 1.0, "bits": ["metal"]},
-	"wooden_lantern_dark": {"shape": "lantern", "color": "#a9aba6", "size": 1.0, "bits": ["dark"]},   # the same lantern gone out (buildables plan B4): water or burned-out fuel
-	"iron_lantern_dark": {"shape": "lantern", "color": "#3f4045", "size": 1.0, "bits": ["metal", "dark"]},
+	"wooden_lantern": {"shape": "lantern", "color": "#d2d4cc", "size": 1.0},   # the Tin - Candle lantern (id kept for saves): bright tin sheet
+	"iron_lantern": {"shape": "lantern", "color": "#2c2d30", "size": 1.0, "bits": ["metal"]},
+	"wooden_lantern_dark": {"shape": "lantern", "color": "#d2d4cc", "size": 1.0, "bits": ["dark"]},   # the same lantern gone out (buildables plan B4): water or burned-out fuel
+	"iron_lantern_dark": {"shape": "lantern", "color": "#2c2d30", "size": 1.0, "bits": ["metal", "dark"]},
 	"horn_pane": {"shape": "pane", "color": "#d6ad6a", "size": 1.0},
 	"lamp_oil": {"shape": "bottle", "color": "#9a7a32", "size": 1.0},
 	"steel_hammer": {"shape": "hammer", "color": "#9aa3ad", "size": 1.0, "bits": ["steel", "forged"]},
@@ -2605,12 +2605,14 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			# (the shutter) on the front and a base plate; the fist holds the ring. Tin, or iron (bits "metal"). Upright along y, about 0.3 m.
 			# Lit, the punched holes show the flame as warm points; gone out (bits "dark"), the holes are black and the hood sooty.
 			var unlit: bool = bits.has("dark")
-			_cyl(parts, 0.075, 0.17, Vector3(0.0, 0.0, 0.0), Vector3.ZERO, color)   # the pierced drum
-			_metal(parts, 0.7, 0.4)
+			_cyl(parts, LANTERN_DRUM_R, 0.17, Vector3(0.0, 0.0, 0.0), Vector3.ZERO, color)   # the pierced drum
+			_metal(parts, 0.7, 0.6 if bits.has("metal") else 0.25)   # iron dark and metallic; tin pale and duller, so the two differ at night (Lane A on #2727)
 			var hole: Color = Color(0.05, 0.04, 0.035) if unlit else Color(1.0, 0.8, 0.35)
 
-			for at in lantern_holes():
-				_box(parts, Vector3(0.012, 0.012, 0.012), at, hole)
+			for spot in lantern_holes():
+				var punched: BoxMesh = BoxMesh.new()
+				punched.size = LANTERN_HOLE
+				parts.append([punched, spot, hole])
 
 			_box(parts, Vector3(0.07, 0.13, 0.008), Vector3(0.0, 0.0, 0.079), color.darkened(0.15))   # the door: the shutter on the front
 			_box(parts, Vector3(0.006, 0.13, 0.012), Vector3(-0.036, 0.0, 0.08), color.darkened(0.4))   # its hinge
@@ -4410,21 +4412,44 @@ static func _box(parts: Array, dims: Vector3, at: Vector3, color: Color) -> void
 	parts.append([box, Transform3D(Basis.IDENTITY, at), color])
 
 
-# The punched holes of a carried lantern (shape "lantern"): three rings of eight round the drum (the door's front gap left plain) and one round the hood. held_item.gd
-# lights the same spots while it burns.
+# The punched holes of a carried lantern (shape "lantern"), each a thin square lying flat on the metal (Lane A on #2727: cubes stood out like lumps): on
+# the drum's eight flat sides (CylinderMesh corners at 0, 45, 90 ... degrees, so a side's middle is at 22.5 + 45 k, LANTERN_DRUM_R x cos 22.5 out), two
+# columns a side in three staggered rings, the two sides behind the door left plain; and one ring on the cone hood's ten sides, tipped up with its slope.
+# Each is the hole's place and turn, its +Z out of the metal. held_item.gd lights the same spots while it burns.
+const LANTERN_DRUM_R := 0.075
+const LANTERN_HOLE := Vector3(0.012, 0.012, 0.002)
+
+
 static func lantern_holes() -> Array:
 	var out: Array = []
+	var flat: float = LANTERN_DRUM_R * cos(PI / 8.0) + 0.0005
 
-	for ring in 3:
-		for k in 8:
-			var turn: float = (float(k) + 0.5 * float(ring % 2)) * TAU / 8.0
+	for side in 8:
+		var turn: float = PI / 8.0 + float(side) * PI / 4.0
 
-			if absf(wrapf(turn, -PI, PI)) >= 0.45:
-				out.append(Vector3(sin(turn) * 0.076, -0.05 + 0.05 * float(ring), cos(turn) * 0.076))
+		if side == 0 or side == 7:
+			continue   # the door's two sides
 
-	for k in 8:   # a ring of holes round the cone hood, 0.11 up where it is 0.06 across
-		var turn: float = float(k) * TAU / 8.0
-		out.append(Vector3(sin(turn) * 0.061, 0.11, cos(turn) * 0.061))
+		var face: Basis = Basis(Vector3.UP, turn)
+
+		for ring in 3:
+			var across: float = 0.014 if ring % 2 == 0 else -0.014
+
+			for col: float in [-1.0, 1.0]:
+				var x: float = across * col if ring != 1 else 0.0
+
+				if ring == 1 and col > 0.0:
+					continue   # the middle ring one hole a side, between the others
+
+				out.append(Transform3D(face, face * Vector3(x, -0.05 + 0.05 * float(ring), flat)))
+
+	var hood: Basis
+	var slope: float = atan2(0.068, 0.1)   # the hood: 0.08 to 0.012 across over 0.1 up
+
+	for side in 10:
+		var turn: float = PI / 10.0 + float(side) * PI / 5.0
+		hood = Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, -slope)
+		out.append(Transform3D(hood, Vector3(sin(turn), 0.0, cos(turn)) * (0.063 * cos(PI / 10.0) + 0.0005) + Vector3(0.0, 0.11, 0.0)))
 
 	return out
 
