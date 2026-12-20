@@ -94,7 +94,7 @@ func _init() -> void:
 
 			_aim_all(view, net, str(kind), def, is_door, yaw, feet, facing, structures)
 
-	check(doors == 56, "every door of the seven tiers is checked (%d)" % doors)
+	check(doors == 58, "every door of the seven tiers and the barn doors is checked (%d)" % doors)
 	check(gates >= 9, "every fence gate is checked (%d)" % gates)
 	print("%d aims; before the fix the old pick chose the door on %d of them" % [aims, old_pick_door])
 

@@ -35,12 +35,13 @@ const FORTIFIED := {"fortified_doorway": 450}
 # a ring of voussoirs, bent sticks or timbers round the curve (measured with tools/look_runtime.py at 252 to 1056). A door is one parametric builder: a single leaf
 # 180 to 744 triangles, a double leaf pair twice that (Fortified double arched 1488); the open look is the same leaf swung.
 const DOOR_FRAMES := {"thatch_double_doorway": 400, "thatch_arched_doorway": 700, "thatch_double_arched_doorway": 700,
-	"log_double_doorway": 800, "log_barn_doorway": 800, "log_arched_doorway": 1150, "log_double_arched_doorway": 1150,
+	"log_double_doorway": 800, "log_barn_doorway": 1500, "log_arched_doorway": 1150, "log_double_arched_doorway": 1150,
 	"double_doorway": 450, "wood_arched_doorway": 550, "wood_double_arched_doorway": 550,
 	"stone_double_doorway": 450, "stone_arched_doorway": 800, "stone_double_arched_doorway": 800,
 	"brick_double_doorway": 500, "brick_arched_doorway": 700, "brick_double_arched_doorway": 700,
 	"engineered_arched_doorway": 500, "engineered_double_arched_doorway": 550,
 	"fortified_arched_doorway": 800, "fortified_double_arched_doorway": 850}
+# The Rustic - Barn doorway (Dave 20 Dec 2026): 13 courses, 24 logs either side of and over its 3.2 m gap: log_wall's cap (1500).
 # Wall 2x2 and Wall 2x1 (Dave 13 Dec 2026, newWallPlan.md): the built look is the tier wall's look cut to 2 m or 1 m, so the log ones get log_wall's cap
 # (1500; Lane B measured 396). The model files draw fewer (196 and 122 triangles, tools/cut_wall_models.py).
 const WALL_FILLERS := {"log_wall_2x2": 1500, "log_wall_2x1": 1500}
