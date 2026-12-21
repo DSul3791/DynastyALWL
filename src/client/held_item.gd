@@ -31,6 +31,7 @@ const SurveyLine := preload("res://src/shared/survey_line.gd")
 const StructureLookScript := preload("res://src/shared/structure_look.gd")
 const ArmsView := preload("res://src/client/character/arms_view.gd")
 const DynastyArmsScript := preload("res://src/client/character/dynasty_arms.gd")
+const FpLanternArm := preload("res://src/client/character/fp_lantern_arm.gd")
 
 const HOTBAR_FILE := "user://hotbar.txt"      # the chosen hotbar key is remembered between sessions
 const REST := Vector3(0.38, -0.32, -0.55)       # model offset from the camera
@@ -139,7 +140,10 @@ var held_slot: int:                       # that key's pack slot (InventoryView.
 var holding: bool = true                  # false after the held slot's key is pressed again: hands empty
 const HOTBAR_SLOTS := 10
 var aiming: bool = false
-const LANTERN_FP_REST := Vector3(-0.3, -0.1, -0.6)   # first person: the lantern's ring, camera-local; its body (LANTERN_BAIL_M lower) shows low on the left
+const LANTERN_FP_REST := Vector3(-0.27, 0.16, -0.40)      # first person: where the lantern's ring is held, camera-local: in the left fist, held up so its body is on the left a little above eye level (Dave 21 Dec 2026)
+const LANTERN_FP_SHOULDER := Vector3(-0.38, 0.0, 0.08)   # first person, a lantern held: the left shoulder here, camera-local, out to the side and just behind the eye, so the upper arm stays out of view and the forearm comes in at the left edge at mid height (Lane A on #2756: nearer, the upper arm filled the left edge; lower, a thick forearm came up from the corner)
+const LANTERN_FP_WRIST := Vector3(-0.29, 0.13, -0.32)      # and the wrist here: 0.43 m from the shoulder, of the 0.47 m arm, so the arm is out forward and up with a slight bend at the elbow, the fist (the ring) at LANTERN_FP_REST
+const LANTERN_FP_SCALE := 0.4     # first person, the held lantern is drawn this size (Lane A on #2756: full size at arm's length it filled 40 percent of the screen's height; the arm cannot hold it farther out)
 const LANTERN_BAIL_M := 0.22             # basic_look.gd "lantern": the top ring is this far above the look's middle; the fist holds the ring, the lantern hangs below
 const TORCH_PLACE_M := 3.0                # how far the crosshair reaches to stick a torch in the ground or on a wall
 var off_key: int = -1                     # the hotbar key carried in the left hand (items with "offhand": true: torch, shield), -1 for none
@@ -162,6 +166,7 @@ var _ground_below: Callable
 var held_light_budget: Callable          # () -> true when the held light may be on beside a nearby fire light (not at Low)
 var _model: Node3D
 var _arms                                 # first-person arms (Ragdoll.new(true)) on the camera; the held tool sits in its right hand
+var _lantern_arm                          # fp_lantern_arm.gd under the arms' skeleton: the left hand reaches the carried lantern's ring
 var _stop_t: float = 0.0                  # hit stop left, seconds
 var _shoulder_log: MeshInstance3D          # the log across the shoulder (set_shoulder)
 var _shoulder_log_two: MeshInstance3D      # the second log beside it
@@ -295,6 +300,13 @@ func setup(inventory_view, terrain_net, camera: Camera3D, world_root: Node3D, hu
 	_arms.rotation_degrees.x = ARMS_PITCH_DEG
 	camera.add_child(_arms)
 	_arms.play("idle")
+	_lantern_arm = FpLanternArm.new()   # first person: the left hand holds a carried lantern out where the eye sees it
+	_lantern_arm.name = "LanternArm"
+	_arms.skeleton.add_child(_lantern_arm)
+	_lantern_arm.camera = camera
+	_lantern_arm.rest = LANTERN_FP_WRIST
+	_lantern_arm.pole_local = Vector3(-1.0, -0.6, 0.2)   # the elbow out to the left and down, so it stays off the view
+	_lantern_arm.shoulder_local = LANTERN_FP_SHOULDER
 
 	if not _arms.has_meta("own_hands"):    # Dave's hands have fingers of their own
 		_make_fist(_arms.hand_mount_r, Vector3(0.0, 0.0, -0.02))     # a closed hand, so the handle goes into a fist
@@ -2242,10 +2254,8 @@ func _pose_bow(state: String, draw: float, _delta: float) -> void:
 		if handle and not _fist_placed and _arms.has_method("fist_in_mount") and _arms.fist_in_mount() != Vector3.ZERO:
 			_arms.hand_mount_r.remove_child(_model)
 			_mount_model()
-		_arms.set_grip(bow and _first_person, (bow or handle) and _first_person, handle and not bow)   # Dave's hands close round the bow's grip and hook the string, and the right hand round a tool's handle (dynasty_arms.gd "grip", QA #139)
-
-	if _arms != null and _arms.has_method("set_left_shown"):
-		_arms.set_left_shown(not (_first_person and _lantern_in_left()))   # the lantern is held out by the camera (LANTERN_FP_REST): no left arm under it
+		var ring_held: bool = _lantern_arm != null and _lantern_arm.lantern != null   # the left fist closed round a carried lantern's ring (Lane A on #2756: open over it)
+		_arms.set_grip((bow or ring_held) and _first_person, (bow or handle) and _first_person, handle and not bow)   # Dave's hands close round the bow's grip and hook the string, and the right hand round a tool's handle (dynasty_arms.gd "grip", QA #139)
 
 	if not bow:
 		return
@@ -4811,6 +4821,12 @@ func _show_off_model(delta: float) -> void:
 	if lantern:
 		_hang_lantern()
 
+	if _lantern_arm != null:
+		# First person: the left arm is out forward (LANTERN_FP_SHOULDER to LANTERN_FP_WRIST), its fist round the ring, the elbow a little down and out;
+		# the lantern then hangs from that fist. Put away (a bow drawn) or third person: the clip's arm.
+		var held_fp: bool = lantern and _first_person and _off_model.visible and _off_model.get_parent() == _camera
+		_lantern_arm.lantern = _off_model if held_fp else null
+
 	if _off_class() == "torch" and not _first_person and _avatar_rig != null and _off_model.get_parent() == _avatar_rig.hand_mount_l:
 		_stand_torch_upright()
 
@@ -4836,7 +4852,7 @@ func _hang_lantern() -> void:
 	if _off_model.get_parent() != _camera:
 		_off_model.position = Vector3.ZERO
 
-	_off_model.global_basis = Basis.IDENTITY
+	_off_model.global_basis = Basis.IDENTITY.scaled(Vector3.ONE * (LANTERN_FP_SCALE if _off_model.get_parent() == _camera else 1.0))   # first person drawn smaller, as the tools are (ARMS_SCALE)
 	var fist: Node3D = _off_model.get_node_or_null(THIRD_FIST_NAME) as Node3D
 
 	if fist != null and fist.visible:
@@ -5268,10 +5284,20 @@ func _make_lantern_model(id: String) -> Node3D:
 	light.omni_range = float(row.get("light_m", 8.0))
 	light.light_energy = _lantern_energy(id)
 	light.shadow_enabled = false
-	light.light_cull_mask = 0xFFFFFFFD
+	light.light_cull_mask = 0xFFFFFFFD & ~FpLanternArm.ARM_LAYER   # nor the first-person arms (Lane A on #2756: a few cm under the fist the bright flame burnt the arm white)
 	light.position = body.position
 	lantern.add_child(light)
 	FireWeather.register(light, 1.0, true)   # reach and halo follow fog and snow, as a torch's; in the hand it never lights the volumetric fog
+	var hand_light: OmniLight3D = OmniLight3D.new()   # a faint warm light for the first-person arms alone, so the fist holding it is not black (Lane A on #2756)
+	hand_light.name = "HandLight"
+	hand_light.light_color = light.light_color
+	hand_light.omni_range = FlameRules.TORCH_HAND_RANGE_M
+	hand_light.light_energy = 0.15   # Lane A on #2756: stronger, right under the fist, the hand burnt white
+	hand_light.shadow_enabled = false
+	hand_light.light_volumetric_fog_energy = 0.0
+	hand_light.light_cull_mask = FpLanternArm.ARM_LAYER
+	hand_light.position = Vector3(0.0, -LANTERN_BAIL_M, 0.0)   # at the flame, so the fist is lit from below and the arm along its length
+	lantern.add_child(hand_light)
 	return lantern
 
 

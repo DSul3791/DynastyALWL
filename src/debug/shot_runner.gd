@@ -2427,6 +2427,9 @@ func _collision_below(p: Vector3) -> bool:
 
 # --shot-ready=held: the item is in the hand, drawn (a holdable item mounts a model within a frame or two of being selected).
 func _held_ready() -> bool:
+	if client.held != null and client.held.off_holding and client.held._off_model != null and client.held._off_model.visible:
+		return give_item == "" or _selected   # a lantern or torch goes in the left hand: no right-hand model (Lane A on #2756)
+
 	if client.held == null or client.held._model == null or not client.held._mounted:
 		return false
 

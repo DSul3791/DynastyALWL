@@ -235,15 +235,6 @@ func set_grip(on: bool, right_on: bool, right_fist: bool = false) -> void:
 				instance.set_blend_shape_value(k, float(weights[k]))
 
 
-# Shows or hides the left arm (first person, a carried lantern: held_item.gd holds it out by the camera, where the arm cannot reach; Lane A on #2727
-# saw the hand below it with a gap). The old tube arms have no Dynasty_l and stay as they are.
-func set_left_shown(shown: bool) -> void:
-	var instance: Node3D = skeleton.get_node_or_null("Dynasty_l") as Node3D if skeleton != null else null
-
-	if instance != null and instance.visible != shown:
-		instance.visible = shown
-
-
 # Where the right fist holds a tool's handle (FIST_AT_R), in the right hand mount's own frame (QA #139: a tool sat at the mount, near the wrist, under
 # the open fingers). Zero for the old tube arms, whose fist is on the mount.
 func fist_in_mount() -> Vector3:
