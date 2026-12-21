@@ -11,7 +11,7 @@
 	"work_hours": [7, 18],
 	"work_sun_margin_h": 1.0,
 	"startup": {"roles": ["worker", "manager", "planner"], "crew_picks": 3, "spread_m": 10.0, "clear_m": 40.0, "daily": true, "buyers": ["hob", "skritch", "tobin", "durgrim", "ithren"], "a_step": {"plant_fibre": 3, "stick": 2, "stone": 1, "stone_broken": 3}, "note": "Dave 21 Dec 2026: the first days, stone tools to sell, then the centre cleared (server_town.gd _plan_startup). Thread picks: the numbers."},
-	"camp": {"benches": 4, "bench_m": 3.5, "beds": 12, "bed_bp": "straw_bed", "gather": ["stone"], "keep_s": 7200.0, "note": "Dave 21 Dec 2026: the town camp: a campfire at the centre (the pavilion goes over it; the founding stone later beside it), benches round it, beds round them until the inn; the fire kept fed for about two game days (keep_s real seconds). Thread picks: the counts, distances, the Straw bed as the bed roll."},
+	"camp": {"benches": 4, "bench_m": 3.5, "beds": 12, "bed_item": "bedroll", "gather": ["stone"], "keep_s": 7200.0, "note": "Dave 21 Dec 2026: the town camp: a campfire at the centre (the pavilion goes over it; the founding stone later beside it), benches round it, beds round them until the inn; the fire kept fed for about two game days (keep_s real seconds). Beds (Dave 21 Dec 2026: \"yes make a real bedroll item\"): each staff member lays out his own Bedroll (the game item bed_item) at his spot on camp_ring_m the first night and sleeps on it; when the inn stands each rolls his up before going there. Thread picks: the counts, distances, each hire brings his own Bedroll."},
 	"fuel_steps_per_hour": 30.0,
 	"tools_steps_per_hour": 4.0,
 	"clear_steps_per_hour": 30.0,
