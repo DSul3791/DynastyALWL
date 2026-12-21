@@ -108,7 +108,7 @@ func tap() -> void:
 	var found: Array = _reticle_first(_candidates(Interact.reach_m(), true))
 
 	# The reticle on a plant: E acts on that plant alone, as its prompt says (_hint), and says why when it cannot be picked.
-	if not found.is_empty() and _items.reticle_index([found[0]["pos"] + AIM_UP]) == 0 and not _is_nothing(found[0]):
+	if not found.is_empty() and _items.reticle_index([_aim_of(found[0])]) == 0 and not _is_nothing(found[0]):
 		if found[0]["ok"]:
 			_pick(found[0])
 		else:
@@ -205,7 +205,7 @@ func _hint() -> String:
 	# Dave 2026-10-22: the text shows only while looking straight at it within the prompt reach (plant_aimed); E still works without it.
 	for c in found:
 		if c["ok"] or not _is_nothing(c):
-			_items.plant_point = c["pos"] + AIM_UP
+			_items.plant_point = _aim_of(c)
 			_items.plant_aimed = _items.aimed_at(_items.plant_point)
 			return _prompt_for(c)
 
@@ -322,11 +322,29 @@ func _prompt_for(c: Dictionary) -> String:
 const AIM_UP := Vector3(0.0, 0.6, 0.0)   # a plant is aimed at this far above its root, the spot _hint offers the E contest (plant_point)
 
 
+# The spot a plant is aimed at. A fruit tree (Dave 21 Dec 2026: "I have to look at the bottom of the tree to get the press e to pick prompt")
+# is aimed anywhere up its height: the point on its trunk line level with where the view crosses it, from AIM_UP up to its top.
+func _aim_of(c: Dictionary) -> Vector3:
+	if not _items.view_direction.is_valid():
+		return c["pos"] + AIM_UP
+
+	return aim_point(c["pos"], float(c.get("tall", 0.0)), _client.body.global_position + Vector3(0.0, 1.6, 0.0), _items.view_direction.call())
+
+
+static func aim_point(root: Vector3, tall: float, eye: Vector3, forward: Vector3) -> Vector3:
+	if tall <= AIM_UP.y:
+		return root + AIM_UP
+
+	var flat: float = Vector2(forward.x, forward.z).length()
+	var y: float = eye.y if flat < 0.01 else eye.y + forward.y * Vector2(root.x - eye.x, root.z - eye.z).length() / flat
+	return Vector3(root.x, clampf(y, root.y + AIM_UP.y, root.y + tall), root.z)
+
+
 func _reticle_first(found: Array) -> Array:
 	var points: Array = []
 
 	for c in found:
-		points.append(c["pos"] + AIM_UP)
+		points.append(_aim_of(c))
 
 	var aimed: int = _items.reticle_index(points)
 
@@ -411,7 +429,7 @@ func _candidates(radius: float, view_only: bool = false) -> Array:
 			if berry and verdict["ok"] and _client.flora.is_stripped(chunk, id):
 				verdict = {"ok": false, "reason": "nothing left to pick this season"}
 
-			out.append({"d": d, "pos": p, "chunk": chunk, "id": id, "key": key, "name": name, "ok": verdict["ok"], "reason": verdict["reason"], "berry": berry, "left": left, "item": unripe_item if unripe_item != "" else str(GatherRules.harvest_row(_drops, str(row.get("name", "")), season).get("item", ""))})
+			out.append({"d": d, "pos": p, "chunk": chunk, "id": id, "key": key, "name": name, "ok": verdict["ok"], "reason": verdict["reason"], "berry": berry, "left": left, "tall": float(held["heights"][n]) if kind == 0 else 0.0, "item": unripe_item if unripe_item != "" else str(GatherRules.harvest_row(_drops, str(row.get("name", "")), season).get("item", ""))})
 
 	out.sort_custom(func(a, b): return a["d"] < b["d"])
 	return out

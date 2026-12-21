@@ -108,6 +108,10 @@ func _init() -> void:
 	_check(HarvestScript.harvest_state(true, -1, "Cherries") == "Ripe Cherries" and HarvestScript.harvest_state(true, 5, "Cherries") == "Ripe Cherries", "Inspect's second line reads Ripe Cherries in season (Dave 19 Dec 2026)")
 	_check(HarvestScript.harvest_state(false, 5, "Cherries", true) == "Unripened Cherries", "Inspect's second line reads Unripened Cherries too early")
 	_check(HarvestScript.harvest_state(true, 0, "Cherries") == "Picked: nothing left this season", "Inspect's second line reads Picked: nothing left this season when picked bare")
+	# Dave 21 Dec 2026: "I have to look at the bottom of the tree to get the press e to pick prompt". A fruit tree is aimed up its height.
+	var crown: Vector3 = HarvestScript.aim_point(Vector3(0.0, 10.0, 3.0), 6.0, Vector3(0.0, 11.6, 0.0), Vector3(0.0, 1.0, 1.0).normalized())
+	_check(is_equal_approx(crown.y, 14.6) and crown.x == 0.0 and crown.z == 3.0, "looking up into a fruit tree's crown aims at the crown, not its root (%s)" % str(crown))
+	_check(HarvestScript.aim_point(Vector3(0.0, 10.0, 3.0), 6.0, Vector3(0.0, 11.6, 0.0), Vector3(0.0, 5.0, 1.0).normalized()).y == 16.0 and HarvestScript.aim_point(Vector3(0.0, 10.0, 3.0), 0.0, Vector3(0.0, 11.6, 0.0), Vector3(0.0, 1.0, 1.0)).y == 10.6, "the aim stops at the tree's top; a low plant keeps its spot 0.6 m up")
 	# Unripe fruit (Dave 19 Dec 2026, R-FLORA-FRUIT-IN-SEASON): the season just before the pick season, never in it or after it, never for an all-year tree.
 	_check(GatherRules.unripe(rows["wild_cherry"], "spring") and not GatherRules.unripe(rows["wild_cherry"], "summer") and not GatherRules.unripe(rows["wild_cherry"], "autumn"), "wild cherries are unripe in spring only")
 	_check(GatherRules.unripe(rows["apple_autumn"], "summer") and not GatherRules.unripe(rows["apple_autumn"], "spring") and not GatherRules.unripe(rows["coconut_palm"], "summer"), "autumn apples are unripe in summer; a coconut palm never")
