@@ -117,5 +117,9 @@ func _init() -> void:
 	# Every piece set on the ground keeps the grass out of its own footprint (Dave 21 Dec 2026, a Log bench with grass through it): a piece that does
 	# not clear the 3 m circle has its structures.json footprint for terrain_client _sync_cleared to lay bare patches over.
 	check(not StructureLook.clears_grass(123) and StructureLook.foot_of(123).is_equal_approx(Vector2(1.2, 0.45)), "a Log bench clears just its 1.2 x 0.45 m footprint (%s)" % str(StructureLook.foot_of(123)))
+	var bench_0: Array = StructureLook.foot_patches(Vector3(10.0, 2.0, 20.0), 0.0, StructureLook.foot_of(123))
+	var bench_90: Array = StructureLook.foot_patches(Vector3(10.0, 2.0, 20.0), 90.0, StructureLook.foot_of(123))
+	check(bench_0.size() == 2 and is_equal_approx(absf(bench_0[0].x - 10.0), 0.4) and is_equal_approx(bench_0[0].z, 20.0), "a Log bench lays 2 patches 0.4 m either side along its length (%s)" % str(bench_0))
+	check(bench_90.size() == 2 and is_equal_approx(bench_90[0].x, 10.0) and is_equal_approx(absf(bench_90[0].z - 20.0), 0.4), "turned 90 degrees, along z (%s)" % str(bench_90))
 	print("test_placed_clearing: ", "PASS" if failures == 0 else "%d failures" % failures)
 	quit(1 if failures > 0 else 0)

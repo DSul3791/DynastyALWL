@@ -2664,7 +2664,8 @@ func _stamp_walkers(now: int) -> void:
 # sticks, stumps, boulders, remains and carcasses do not count). Updated when the set changes.
 const PLACED_CLEARING := "res://data/look/placed_clearing.json"
 const CLEARING_NOT := [0, 2, 4, 10]   # loose items and stumps; every other state asks structures.json "clears_grass" (StructureLook)
-const FOOT_CLEAR_NOT := [11, 12, 19]   # remains and a carcass: not set down by anyone, the grass stays round them
+const FOOT_CLEAR_NOT := [11, 12, 19, 550, 552]   # remains and a carcass: not set down by anyone; a Log raft and an Outrigged canoe float and move
+var _foot_patches: Dictionary = {}   # id -> [[state, pos, yaw], bare patches] (_sync_cleared)
 const StructureLook := preload("res://src/shared/structure_look.gd")
 const LyingLogs := preload("res://src/shared/lying_logs.gd")
 var wet_gap_override: float = -1.0     # look rig (--shot-wet=GAP): pretend this many metres of rock lie between the tunnel ceiling and the water; -1 = the real drip view
@@ -2727,6 +2728,7 @@ func _sync_cleared() -> void:
 			key = key ^ hash(Vector2(spot.x, spot.z))
 
 	var segs_now: Dictionary = {}
+	var feet_now: Dictionary = {}   # id -> [[state, pos, yaw], its bare patches]
 
 	for id in items._world:
 		var row: Dictionary = items._world[id]
@@ -2797,24 +2799,25 @@ func _sync_cleared() -> void:
 			tile = StructureLook.foot_of(state)
 
 		if tile != Vector2.ZERO:
-			# A floor tile clears only its own footprint: bare patches 0.8 m apart across it, turned with the piece (paths use the same bare list).
-			var turn: Basis = Basis(Vector3.UP, deg_to_rad(float(row.get("yaw", 0.0))))
-			var nx: int = maxi(int(ceil(tile.x / 0.8)) - 1, 0)
-			var nz: int = maxi(int(ceil(tile.y / 0.8)) - 1, 0)
+			# A floor tile (or any piece above) clears only its own footprint: bare patches 0.8 m apart across it, turned with the piece (paths use the
+			# same bare list). The patches of a piece are kept by id while it does not move, so a village is not laid out again every 0.1 s.
+			var yaw: float = float(row.get("yaw", 0.0))
+			var foot_key: Array = [state, pos, yaw]
+			var kept: Array = _foot_patches.get(id, [])
 
-			for iz in range(nz + 1):
-				for ix in range(nx + 1):
-					var local: Vector3 = Vector3((float(ix) / maxf(float(nx), 1.0) - 0.5) * (tile.x - 0.4) if nx > 0 else 0.0, 0.0, (float(iz) / maxf(float(nz), 1.0) - 0.5) * (tile.y - 0.4) if nz > 0 else 0.0)
-					var at_tile: Vector3 = pos + turn * local
-					paths.append(Vector3(snappedf(at_tile.x, 0.01), pos.y, snappedf(at_tile.z, 0.01)))
+			if kept.is_empty() or kept[0] != foot_key:
+				kept = [foot_key, StructureLook.foot_patches(pos, yaw, tile)]
 
-			key = key ^ hash(Vector2(pos.x, pos.z)) ^ int(id) ^ int(float(row.get("yaw", 0.0)))
+			feet_now[id] = kept
+			paths.append_array(kept[1])
+			key = key ^ hash(Vector2(pos.x, pos.z)) ^ int(id) ^ int(yaw) ^ state
 			continue
 
 		spots.append(Vector3(snappedf(pos.x, 0.01), pos.y, snappedf(pos.z, 0.01)))
 		key = key ^ hash(Vector2(pos.x, pos.z)) ^ int(id)
 
 	_loose_segs = segs_now
+	_foot_patches = feet_now
 
 	for mound in _burrow_spots:      # rabbit burrow mounds are 0.13 m high: no grass stands through them (same bare patch as a path)
 		paths.append(mound)
