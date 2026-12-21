@@ -117,6 +117,9 @@ class FakeItems:
 	func town_item_id(number: int) -> String:
 		return str({3: "stone", 27: "lumber", 41: "copper_ore", 42: "copper_ingot", 43: "charcoal", 44: "copper_nails", 45: "iron_ore", 46: "iron_ingot", 47: "glass_pane", 48: "hinges", 60: "stick", 61: "oak_seed"}.get(number, "log"))
 
+	func crew_log_hardwood(_number: int) -> bool:
+		return false
+
 	func town_item_number(item_id: String) -> int:
 		return int({"stone": 3, "lumber": 27, "copper_ore": 41, "copper_ingot": 42, "charcoal": 43, "copper_nails": 44, "iron_ore": 45, "iron_ingot": 46, "glass_pane": 47, "hinges": 48, "stick": 60, "oak_seed": 61}.get(item_id, 7))
 
@@ -374,8 +377,8 @@ func _test_startup() -> void:
 
 
 # The job routines (Dave 21 Dec 2026): a log section is felled, cleaned, replanted on the grid, rests and is cut again when it grows back; with
-# no section left Pax gives the next road. A mining area starts with its landing (trees, every boulder, level); once the area is cleared the
-# road goes on at the wagon's grade to the next area; an area with no rock ends it.
+# no section left Pax gives the next road. A mining area gets one drop-off site (a wagon loop on level ground; only its track smoothed); once
+# the area is cleared the road goes on at the wagon's grade to the next area; an area with no rock ends it.
 func _test_routines() -> void:
 	var town = _make()[0]
 	var fi: FakeItems = FakeItems.new()
@@ -414,32 +417,29 @@ func _test_routines() -> void:
 	town.cfg["mining"]["extend_pieces"] = 2
 	t["mining"] = true
 	town._plan_mining_on(t, t["roads"][0], 0)
-	var landing: Dictionary = (t["jobs"] as Array).filter(func(j): return str(j["kind"]) == "landing")[0]
+	var drop_jobs: Array = (t["jobs"] as Array).filter(func(j): return str(j["kind"]) == "drop")
 	var mines: Array = (t["jobs"] as Array).filter(func(j): return str(j["kind"]) == "mine")
-	check(mines.size() == 2 and mines.all(func(m): return (m["after"] as Array).has(landing["id"])) and town._job_role("landing") == "miner", "the miners' area: a landing first, its mine orders after it")
-	fi.rock_stones = 6
-	landing["state"] = "working"
-	steps = 0
-
-	while steps < 200 and not town._step_job(t, landing):
-		steps += 1
-
-		if bool(landing.get("deliver", false)):
-			town._deliver(t, landing)
-
-	check(str(landing["state"]) == "done" and int(landing.get("got", 0)) == 6 and fi.rock_stones == 0 and fi.levels > 0, "the landing: trees cleared, every boulder broken (6 stones), then levelled (%d steps)" % steps)
+	check(mines.size() == 2 and drop_jobs.size() == 1 and (t["drops"] as Array).size() == 1 and mines.all(func(m): return int(m["area"]) == 1) and town._job_role("drop") == "worker"
+		and not (t["jobs"] as Array).any(func(j): return str(j["kind"]) == "landing"), "the miners' area: one drop-off site, no landing order")
+	var site: Dictionary = t["drops"][0]
+	var dj: Dictionary = drop_jobs[0]
+	check((site["spots"] as Array).size() == 2 and (dj["patches"] as Array).size() >= 8 and (dj["patches"] as Array).all(func(pp): return (pp as Array).size() == 3)
+		and absf(Vector2(float(dj["patches"][0][0]) - float(site["x"]), float(dj["patches"][0][1]) - float(site["z"])).length() - float(site["r"])) < 0.2,
+		"the drop-off site: 2 loading spots, its track patches round the loop at its radius, each with its own height")
 
 	for m in mines:
 		m["state"] = "done"
+		m["got"] = 6
 
 	town._next_mining_area(t)
 	var points: Array = t["roads"][0]["points"]
 	var new_roads: Array = (t["jobs"] as Array).filter(func(j): return str(j["kind"]) == "road")
-	check(points.size() == 5 and new_roads.size() == 2 and (t["jobs"] as Array).filter(func(j): return str(j["kind"]) == "landing").size() == 2, "the area cleared: the road goes on 2 pieces at the wagon's grade, with the next landing (%d points)" % points.size())
+	check(points.size() == 5 and new_roads.size() == 2 and (t["drops"] as Array).size() == 2, "the area cleared: the road goes on 2 pieces at the wagon's grade, with the next drop-off site (%d points)" % points.size())
 
 	for j in t["jobs"]:
-		if str(j["kind"]) in ["mine", "landing"]:
+		if str(j["kind"]) == "mine":
 			j["state"] = "done"
+			j.erase("got")
 
 	town._next_mining_area(t)
 	check(bool(t.get("mining_end", false)) and points.size() == 5, "an area with no rock: the road ends there")
@@ -1089,7 +1089,7 @@ func _init() -> void:
 	# a pack of 20 off the rock, carries it to the yard's goods piles, and a piece with no rock left is done.
 	scan_town.plan_mining(st)
 	var mine_jobs: Array = (st["jobs"] as Array).filter(func(j): return str(j["kind"]) == "mine")
-	check(mine_jobs.size() == mountain_pieces and int(mine_jobs[0]["prio"]) == 600 and mine_jobs[0]["after"] == ["%s_mountain_1" % st["id"], "%s_yard1" % st["id"], "%s_landing1" % st["id"]], "one mine order per Mountain Rd piece, after its road piece, the yard and its area's landing (%d of %d)" % [mine_jobs.size(), mountain_pieces])
+	check(mine_jobs.size() == mountain_pieces and int(mine_jobs[0]["prio"]) == 600 and mine_jobs[0]["after"] == ["%s_mountain_1" % st["id"], "%s_yard1" % st["id"]], "one mine order per Mountain Rd piece, after its road piece and the yard (%d of %d)" % [mine_jobs.size(), mountain_pieces])
 	var mj: Dictionary = mine_jobs[0]
 	mj["after"] = []
 	check(scan_town.take_order({"id": "m0", "town": st["id"], "role": "miner"}).is_empty(), "roads first: no mine order while a road is open (Dave 21 Dec 2026)")
@@ -1273,8 +1273,9 @@ func _init() -> void:
 	var dig_job: Dictionary = mine_jobs[1]
 	dig_job["pack"] = {"3": 20}
 	scan_town._pack_off(st, dig_job)
-	check(bool(dig_job.get("deliver", false)) and not dig_job.has("dig"), "no carter yet: the miners still carry the pack to the yard")
+	check(bool(dig_job.get("deliver", false)) and not dig_job.has("deliver_to"), "no carter yet: the miners still carry the pack to the yard")
 	dig_job["deliver"] = false
+	dig_job["pack"] = {}
 	scan_town._start_carter(st)
 	var wagon_job: Dictionary = (st["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "wagon")[0]
 	var carter: Dictionary = {}
@@ -1284,14 +1285,21 @@ func _init() -> void:
 			carter = scan_town.staff[str(id)]
 
 	check(scan_town._wagon_runs(st) and scan_town.take_order(carter) == wagon_job and str(scan_town.take_order({"id": "w9", "town": st["id"], "role": "worker"}).get("kind", "")) != "wagon", "the carter takes the wagon, no worker does")
-	dig_job["pack"] = {"3": 40, "40": 20}
+	# A drop-off site of its own for this check (area 99), its loop made.
+	var dig_a: Vector2 = Vector2(float(dig_job["a"][0]), float(dig_job["a"][1]))
+	scan_town._drop_site(st, scan_town._mountain_road(st), 1, dig_a + Vector2(0.0, 20.0), Vector2(1.0, 0.0), 1.0, 12.0, 99)
+	var site: Dictionary = st["drops"][-1]
+	dig_job["area"] = 99
+
+	for j in st["jobs"]:
+		if str(j["id"]) == "%s_drop%d" % [st["id"], int(site["id"])]:
+			j["state"] = "done"
+
+	dig_job["pack"] = {"3": 100, "41": 20}
 	scan_town._pack_off(st, dig_job)
-	var dig_at: Vector2 = Vector2(float(dig_job["dig_at"][0]), float(dig_job["dig_at"][1]))
-	var landing1: Dictionary = (st["jobs"] as Array).filter(func(j): return str(j["id"]) == "%s_landing1" % st["id"])[0]
-	var land_c: Vector2 = Vector2(float(landing1["rect"]["x"]), float(landing1["rect"]["z"]))
-	check(not bool(dig_job.get("deliver", false)) and int(dig_job["dig"]["3"]) == 40 and int(wet.piles[int(dig_job["dig_piles"]["3"])]) == 40 and dig_at.distance_to(land_c) < 18.1, "the miners pile the pack on their area's landing (%s)" % str(dig_job["dig"]))
-	dig_job["pack"] = {"3": 20}
-	scan_town._pack_off(st, dig_job)
+	check(bool(dig_job.get("deliver", false)) and int(dig_job.get("deliver_to", 0)) == int(site["id"]), "with the wagon the miner carries his pack to his area's drop-off site")
+	scan_town._deliver(st, dig_job)
+	check(not bool(dig_job["deliver"]) and int(site["held"]["3"]) == 100 and int(site["held"]["41"]) == 20 and int(wet.piles[int(site["piles"]["3"])]) == 100, "the pack lies on the site's piles, one a kind (%s)" % str(site["held"]))
 	var yard_stone: int = int(wet.piles[int(st["yard"]["piles"]["3"])])
 	wet.wagon_pos = scan_town._v3(Vector2(float(st["wagon"]["home"][0]), float(st["wagon"]["home"][1])))
 	var cnpc: Dictionary = {"id": carter["id"], "pos": scan_town._v3(Vector2(float(st["x"]), float(st["z"])))}
@@ -1312,9 +1320,28 @@ func _init() -> void:
 			check(wet.follows == follows_was and not wagon_job.has("hitched"), "far from the wagon the carter walks up to it; it does not come to him")
 
 		if trip.size() == 3:
-			check(int(wagon_job["cargo"].get("3", 0)) == 50 and int(wagon_job["cargo"].get("40", 0)) == 20 and int(dig_job["dig"]["3"]) == 10, "the carter loads a mix up to 300 kg: all 20 of one kind, 50 stones (%s)" % str(wagon_job["cargo"]))
+			check(int(wagon_job["cargo"].get("3", 0)) == 100 and int(wagon_job["cargo"].get("41", 0)) == 10 and bool(wagon_job.get("full", false)) and (site["res"] as Dictionary).is_empty(),
+				"one material a load: all 100 stones (200 kg) first, filled up with 10 copper ore to 300 kg; full, it leaves its spot (%s)" % str(wagon_job["cargo"]))
 
-	check(trip == ["goal", "goal", "work", "goal", "work", "goal", "wait"] and int(st.get("wagon_loads", 0)) == 1 and (wagon_job["cargo"] as Dictionary).is_empty() and int(wet.piles[int(st["yard"]["piles"]["3"])]) == yard_stone + 50, "to the wagon, out to the dig, load, back to the yard, unload, home: 20 kg left is too little for a trip (%s)" % str(trip))
+	check(trip == ["goal", "goal", "work", "goal", "work", "goal", "wait"] and int(st.get("wagon_loads", 0)) == 1 and int(wet.piles[int(st["yard"]["piles"]["3"])]) == yard_stone + 100
+		and int(wagon_job["cargo"].get("41", 0)) == 10 and int(site["held"]["41"]) == 0 and (site["res"] as Dictionary).size() == 1,
+		"to the wagon, out to the site, load, back to the yard, unload; out again: copper first this time, and with only 100 kg there it waits at its spot until full (%s)" % str(trip))
+	if (st["yard"]["piles"] as Dictionary).has("41"):
+		wet.piles[int(st["yard"]["piles"]["41"])] = 0   # the yard's copper ore from this load taken off again: the smith's checks below count their own
+	wagon_job["cargo"] = {}
+
+	var w2: Dictionary = {"id": "w2", "kind": "wagon", "wid": 778, "cargo": {}}   # a second wagon, 5 m behind the first (not on the board)
+	var behind: Vector3 = wet.wagon_pos - Vector3(5.0, 0.0, 0.0)
+	var on_way: Vector2 = Vector2(wet.wagon_pos.x + 50.0, wet.wagon_pos.z)
+	var yields: bool = scan_town._wagon_yields(st, w2, 778, behind, on_way)
+	var away: bool = scan_town._wagon_yields(st, w2, 778, behind, Vector2(wet.wagon_pos.x - 50.0, wet.wagon_pos.z))
+	w2["full"] = true
+	check(yields and not away and not scan_town._wagon_yields(st, w2, 778, behind, on_way), "traffic: a wagon waits 5 m behind another on its way, not when going the other way; a full wagon has the right of way")
+	var turn_cart: Dictionary = {"id": "c9", "kind": "cart", "at": [float(site["x"]) + 30.0, float(site["z"])], "a": [0.0, 0.0], "state": "working"}
+	scan_town._cart_off(st, turn_cart)
+	var turn_far: Dictionary = {"id": "c10", "kind": "cart", "at": [float(site["x"]) + 400.0, float(site["z"])], "a": [0.0, 0.0], "state": "working"}
+	scan_town._cart_off(st, turn_far)
+	check(bool(turn_cart["deliver"]) and turn_cart.has("turn") and bool(turn_far["deliver"]) and not turn_far.has("turn"), "a loaded sleigh turns round at the nearest drop-off site loop (30 m off), not one 400 m off")
 	check(bool(wagon_job.get("hitched", false)), "at the wagon he leads it")
 	scan_town._stop_orders(st)
 	check(not wagon_job.has("hitched"), "the shift's end: tomorrow he walks up to the wagon again")
@@ -1664,15 +1691,11 @@ func _init() -> void:
 	wet.site_need = {}
 
 	# One wagon (Dave 20 Dec 2026): with 3 days of hauling backed up at the digs the miners build; below a day they mine again.
-	var ht_mines: Array = (ht["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "mine")
 	ht["haul_day_kg"] = 1000.0
 	(ht["works"] as Array).append("wagon")   # the wagon runs (the earlier tests took the works list away)
 	(ht["jobs"] as Array).append({"id": "inn_test_build", "kind": "build", "works": "inn", "state": "open", "prio": 435, "after": [], "workers": [], "site": 5001, "at": [0.0, 0.0], "stock": {}, "spare": {}})
 
-	for j in ht_mines:
-		j["dig"] = {}
-
-	ht_mines[0]["dig"] = {"3": 1600}   # 3,200 kg of stone: 3.2 days
+	ht["drops"] = [{"id": 1, "area": 1, "held": {"3": 1600}}]   # 3,200 kg of stone at a drop-off site: 3.2 days
 	scan_town._miners_switch(ht)
 	ht["id"] = "ht_test"   # its own town for take_order (town_of)
 	var digger: Dictionary = {"id": "m9", "town": ht["id"], "role": "miner", "tools": [{"id": "stone_pickaxe", "class": "pick", "uses": 99}]}
@@ -1681,10 +1704,10 @@ func _init() -> void:
 	var digger_order: Dictionary = scan_town.take_order(digger)
 	scan_town.cfg["roads_first"] = roads_first
 	check(bool(ht.get("miners_build", false)) and str(digger_order.get("kind", "")) == "build", "3.2 days of hauling at the digs: the miners build (%s)" % str(digger_order.get("id", "")))
-	ht_mines[0]["dig"] = {"3": 700}
+	ht["drops"][0]["held"] = {"3": 700}
 	scan_town._miners_switch(ht)
 	check(bool(ht.get("miners_build", false)), "1.4 days: they keep building until the piles drop")
-	ht_mines[0]["dig"] = {"3": 400}
+	ht["drops"][0]["held"] = {"3": 400}
 	scan_town._miners_switch(ht)
 	check(not bool(ht.get("miners_build", false)), "under a day: they mine again")
 	scan_town.towns.erase(ht)
