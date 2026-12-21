@@ -3130,13 +3130,16 @@ func _vehicle_turn(id: int, node: Node3D) -> Quaternion:
 	var skip: Array[RID] = []
 
 	var own: Array[Node] = node.find_children("*", "CollisionObject3D", true, false)
+	own.append(node)
 
 	for rider in _world[id].get("riders", []):   # a leaning cart moves a crate's top under a corner ray: the load is not ground either
 		if _world.has(rider) and _world[rider].get("node") is Node3D:
 			own.append_array((_world[rider]["node"] as Node3D).find_children("*", "CollisionObject3D", true, false))
+			own.append(_world[rider]["node"])   # the node itself can be the solid
 
 	for solid in own:
-		skip.append((solid as CollisionObject3D).get_rid())
+		if solid is CollisionObject3D:
+			skip.append((solid as CollisionObject3D).get_rid())
 
 	var space: PhysicsDirectSpaceState3D = node.get_world_3d().direct_space_state
 	var h: Array = []
