@@ -9,6 +9,7 @@ extends SkeletonModifier3D
 
 const LogArm := preload("res://src/client/character/dynasty_log_arm.gd")
 const TailDrag := preload("res://src/client/tail_drag.gd")
+const ARM_LAYER := 4                            # render layer 3: the first-person arms while a lantern is held; the lantern's own light skips it (held_item.gd)
 const GRIP_L := Vector3(0.032, -0.10, -0.015)   # dynasty_arms.gd GRIP_AT["l"]: the closed left fingers, in the hand bone's frame
 
 var lantern: Node3D = null                      # the carried lantern (held_item.gd _off_model); null: no change
@@ -36,6 +37,7 @@ func _process_modification() -> void:
 
 		for mesh in s.find_children("*", "GeometryInstance3D", true, false):
 			(mesh as GeometryInstance3D).extra_cull_margin = maxf((mesh as GeometryInstance3D).extra_cull_margin, 1.0)   # the arm reaches far out of its mesh's box (Lane A on #2756: culled looking ahead, the lantern hung in the air)
+			(mesh as GeometryInstance3D).layers = ARM_LAYER   # lit by the world and the lantern's faint hand light, not its flame a few cm away
 
 	if _ids.has(-1):
 		return

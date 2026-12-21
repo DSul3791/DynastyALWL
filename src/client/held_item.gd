@@ -141,8 +141,8 @@ var holding: bool = true                  # false after the held slot's key is p
 const HOTBAR_SLOTS := 10
 var aiming: bool = false
 const LANTERN_FP_REST := Vector3(-0.27, 0.16, -0.40)      # first person: where the lantern's ring is held, camera-local: in the left fist, held up so its body is on the left a little above eye level (Dave 21 Dec 2026)
-const LANTERN_FP_SHOULDER := Vector3(-0.28, -0.1, 0.05)   # first person, a lantern held: the left shoulder here, camera-local, beside and just behind the eye so the upper arm stays out of view (Lane A on #2756: farther in it filled the left edge)
-const LANTERN_FP_WRIST := Vector3(-0.27, 0.12, -0.32)      # and the wrist here: 0.43 m from the shoulder, of the 0.47 m arm, so the arm is out forward and up with a slight bend at the elbow, the fist (the ring) at LANTERN_FP_REST
+const LANTERN_FP_SHOULDER := Vector3(-0.38, 0.0, 0.08)   # first person, a lantern held: the left shoulder here, camera-local, out to the side and just behind the eye, so the upper arm stays out of view and the forearm comes in at the left edge at mid height (Lane A on #2756: nearer, the upper arm filled the left edge; lower, a thick forearm came up from the corner)
+const LANTERN_FP_WRIST := Vector3(-0.29, 0.13, -0.32)      # and the wrist here: 0.43 m from the shoulder, of the 0.47 m arm, so the arm is out forward and up with a slight bend at the elbow, the fist (the ring) at LANTERN_FP_REST
 const LANTERN_FP_SCALE := 0.4     # first person, the held lantern is drawn this size (Lane A on #2756: full size at arm's length it filled 40 percent of the screen's height; the arm cannot hold it farther out)
 const LANTERN_BAIL_M := 0.22             # basic_look.gd "lantern": the top ring is this far above the look's middle; the fist holds the ring, the lantern hangs below
 const TORCH_PLACE_M := 3.0                # how far the crosshair reaches to stick a torch in the ground or on a wall
@@ -5284,18 +5284,18 @@ func _make_lantern_model(id: String) -> Node3D:
 	light.omni_range = float(row.get("light_m", 8.0))
 	light.light_energy = _lantern_energy(id)
 	light.shadow_enabled = false
-	light.light_cull_mask = 0xFFFFFFFD
+	light.light_cull_mask = 0xFFFFFFFD & ~FpLanternArm.ARM_LAYER   # nor the first-person arms (Lane A on #2756: a few cm under the fist the bright flame burnt the arm white)
 	light.position = body.position
 	lantern.add_child(light)
 	FireWeather.register(light, 1.0, true)   # reach and halo follow fog and snow, as a torch's; in the hand it never lights the volumetric fog
-	var hand_light: OmniLight3D = OmniLight3D.new()   # as the torch's: a short warm light at the ring, so the fist and arm holding it are lit (Lane A on #2756)
+	var hand_light: OmniLight3D = OmniLight3D.new()   # a faint warm light for the first-person arms alone, so the fist holding it is not black (Lane A on #2756)
 	hand_light.name = "HandLight"
 	hand_light.light_color = light.light_color
 	hand_light.omni_range = FlameRules.TORCH_HAND_RANGE_M
-	hand_light.light_energy = FlameRules.TORCH_HAND_ENERGY * 0.35   # Lane A on #2756: at the torch's strength, right under the fist, the hand burnt white
+	hand_light.light_energy = 0.15   # Lane A on #2756: stronger, right under the fist, the hand burnt white
 	hand_light.shadow_enabled = false
 	hand_light.light_volumetric_fog_energy = 0.0
-	hand_light.light_cull_mask = 0xFFFFFFFD
+	hand_light.light_cull_mask = FpLanternArm.ARM_LAYER
 	hand_light.position = Vector3(0.0, -LANTERN_BAIL_M, 0.0)   # at the flame, so the fist is lit from below and the arm along its length
 	lantern.add_child(hand_light)
 	return lantern

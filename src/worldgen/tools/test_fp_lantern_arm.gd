@@ -54,9 +54,9 @@ func _initialize() -> void:
 	holder.add_child(cam)
 	arms.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(50.0)).scaled(Vector3.ONE * 0.85), Vector3(0.0, -0.3, 0.22))
 	mod.camera = cam
-	mod.rest = Vector3(-0.27, 0.12, -0.32)
+	mod.rest = Vector3(-0.29, 0.13, -0.32)
 	mod.pole_local = Vector3(-1.0, -0.6, 0.2)
-	mod.shoulder_local = Vector3(-0.28, -0.1, 0.05)
+	mod.shoulder_local = Vector3(-0.38, 0.0, 0.08)
 	mod._process_modification()
 	var moved: Vector3 = s.global_transform * TailDrag.global_of(s, arm).origin
 	wrist = s.global_transform * TailDrag.global_of(s, hand).origin
