@@ -35858,7 +35858,29 @@ func _queue_with_parts(peer: int, inv, queue: Dictionary, recipe_number: int, co
 		"known": func(r: Dictionary) -> bool: return recipe_known_for(peer, r),
 		"free": false,
 	}
-	var plan: Dictionary = CraftPlanner.plan(recipes, table, recipe_number, clampi(count, 1, CRAFT_QUEUE_MAX_COUNT), ctx)
+	var want: int = clampi(count, 1, CRAFT_QUEUE_MAX_COUNT)
+	var plan: Dictionary = CraftPlanner.plan(recipes, table, recipe_number, want, ctx)
+
+	# Asked for more than the stock makes (Dave 21 Dec 2026: 5 Fiber tunics with fibre for 2 said "I'm missing the twine"): plan as many as it makes,
+	# as the plain path does ("You only have enough for N"). One more craft never needs less, so the largest count that plans is found by halving.
+	if not bool(plan["ok"]) and want > 1:
+		var lo: int = 0
+		var hi: int = want
+		var best: Dictionary = {}
+
+		while hi - lo > 1:
+			var mid: int = (lo + hi) >> 1
+			var trial: Dictionary = CraftPlanner.plan(recipes, table, recipe_number, mid, ctx)
+
+			if bool(trial["ok"]):
+				lo = mid
+				best = trial
+			else:
+				hi = mid
+
+		if lo > 0:
+			plan = best
+			want = lo
 
 	if not bool(plan["ok"]):
 		if str(plan["msg"]) != "" and str(plan["msg"]) != "You do not have what that needs":
@@ -35903,6 +35925,9 @@ func _queue_with_parts(peer: int, inv, queue: Dictionary, recipe_number: int, co
 
 		_hold_insts(needs, held)
 		entries.append([int(step["recipe"]), int(step["count"]), needs, (step["deferred"] as Array).duplicate(true), chain])
+
+	if want < clampi(count, 1, CRAFT_QUEUE_MAX_COUNT):
+		_say(peer, "You only have enough for %d" % want)
 
 	_dirty = true
 	_sync_craft_queue(peer)

@@ -335,5 +335,16 @@ func _init() -> void:
 	queue(lock_it, 398, 1)   # recipes.json claw_necklace (the Fish trap, 390, went live on 23 Nov 2026)
 	check(entries(lock_it).is_empty() and said.size() == 1 and said[0].begins_with("Nobody knows how to make"), "a locked recipe says why it cannot be made, once (%s)" % str(said))
 
+	# Asked for more than the stock makes (Dave 21 Dec 2026, "Im missing the twine" with lots of fibre): 5 Fiber tunics with fibre for 2 queue
+	# the twine and 2 tunics, as the plain path does, with "You only have enough for 2".
+	var tunic_it = fresh("user://test_auto_craft_tunic")
+	var tunic_said: Array = []
+	tunic_it.send_notice = func(_p, text): tunic_said.append(str(text))
+	give(tunic_it, "plant_fibre", 44)   # a tunic is 16 fibre and 2 twine (6 fibre): 22 each
+	var tunic: int = 811   # recipes.json fibre_tunic
+	queue(tunic_it, tunic, 5)
+	var tunic_rows: Array = entries(tunic_it).map(func(e): return [int(e[0]), int(e[1])])
+	check(tunic_rows == [[1, 4], [tunic, 2]] and count(tunic_it, "plant_fibre") == 0 and tunic_said.has("You only have enough for 2"), "5 tunics with fibre for 2: twine x4 then 2 tunics (%s, %s)" % [str(tunic_rows), str(tunic_said)])
+
 	print("auto craft tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
