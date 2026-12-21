@@ -332,6 +332,12 @@ func _test_startup() -> void:
 	var was_clock: float = clock
 	clock = floor(clock / DAY) * DAY + 8.0 * 3600.0   # 8 AM: the morning's tool making
 	var steps: int = 0
+	check(not town._tools_step(t, job) and int(job.get("picks_made", 0)) == 0, "no tool is made while the crew is out gathering (Dave 21 Dec 2026: no goods out of the air)")
+
+	for item in ["stone", "stick", "plant_fibre"]:
+		town._camp_put(t, item, 500)   # the piles by the fire, as the crew gathered them (_test_gather walks the trips)
+
+	job["phase"] = "make"
 
 	while steps < 500 and not town._tools_step(t, job):
 		steps += 1
@@ -426,6 +432,101 @@ func _test_routines() -> void:
 	check(bool(t.get("mining_end", false)) and points.size() == 5, "an area with no rock: the road ends there")
 
 
+# The tools crew gathers by hand (Dave 21 Dec 2026: "they actually have to go get the materials then they should come back and drop them near the
+# fire. then when they have a bunch everyone can sit on the beches and make tools"): trips to loose goods in the world, piles by the fire, then the benches.
+class FakeGather extends FakeItems:
+	var loose: Dictionary = {}   # world id -> [kind, position, count]
+	var taken: int = 0
+
+	func crew_gather_find(at: Vector3, r: float, kind: String, skip: Array = []) -> Dictionary:
+		var best: int = -1
+
+		for id in loose:
+			if str(loose[id][0]) == kind and not skip.has(id) and (loose[id][1] as Vector3).distance_to(at) <= r and (best < 0 or (loose[id][1] as Vector3).distance_to(at) < (loose[best][1] as Vector3).distance_to(at)):
+				best = int(id)
+
+		return {} if best < 0 else {"pos": loose[best][1], "id": best}
+
+	func crew_gather_take(found: Dictionary, most: int) -> int:
+		var id: int = int(found.get("id", -1))
+
+		if not loose.has(id):
+			return 0
+
+		var n: int = mini(most, int(loose[id][2]))
+		loose[id][2] = int(loose[id][2]) - n
+
+		if int(loose[id][2]) <= 0:
+			loose.erase(id)
+
+		taken += n
+		return n
+
+
+func _test_gather() -> void:
+	var town = _make()[0]
+	town.cfg["startup"] = startup_cfg.duplicate(true)
+	var fake: FakeGather = FakeGather.new()
+	town.items = fake
+
+	for k in 40:
+		var kind: String = ["stone", "stick", "plant_fibre"][k % 3]
+		fake.loose[k] = [kind, Vector3(15.0 + float(k), 10.0, -10.0 + float(k % 5)), 3 if kind == "plant_fibre" else 1]
+
+	var t: Dictionary = {"id": "ga", "centre": {"stone": [0.0, 0.0]}, "jobs": [], "log": [], "funds_copper": 0, "staff": ["ga_w1"], "kit": {}}
+	var job: Dictionary = {"id": "ga_tools", "kind": "tools", "state": "claimed", "workers": ["ga_w1"], "after": [], "prio": -40}
+	t["jobs"].append(job)
+	town.towns.append(t)
+	var rec: Dictionary = {"id": "ga_w1", "town": "ga", "role": "worker", "slot": 0}
+	var npc: Dictionary = {"id": "ga_w1", "pos": Vector3(0.0, 10.0, 3.0)}
+	var was_clock: float = clock
+	clock = floor(clock / DAY) * DAY + 8.0 * 3600.0
+	var first: Dictionary = town._tools_hand(t, rec, npc, job)
+	var trip: Dictionary = (job.get("trips", {}) as Dictionary).get("ga_w1", {})
+	check(not first.has("goal") and not trip.is_empty() and not trip.has("carry"), "he picks the nearest loose good it is shortest of (%s)" % str(trip))
+	var walked: int = 0
+	var sat: Dictionary = {}
+
+	for _n in 400:
+		town._find_frame = -1   # a new frame each pass (this test runs in one)
+		var p: Dictionary = town._tools_hand(t, rec, npc, job)
+
+		if p.has("goal"):
+			walked += 1
+			npc["pos"] = p["goal"]   # he walks there (the walk itself is _test_walk_round's)
+		elif bool(p.get("sit", false)):
+			sat = p
+			break
+
+	var want: Dictionary = town._tools_want(t, job)
+	var piled: int = 0
+	var enough: bool = true
+
+	for item in want:
+		piled += town._camp_has(t, item)
+		enough = enough and town._camp_has(t, item) >= int(want[item])
+
+	check(not sat.is_empty() and str(job.get("phase", "")) == "make" and enough, "the piles by the fire hold a batch, then he sits on a bench (%s, %s)" % [str(want), str(t.get("camp_piles", {}))])
+	check(fake.taken == piled and fake.goods_laid.size() > 3 and walked > 6, "every good on the piles was taken from the world and carried there, none made from nothing (%d taken, %d piled, %d walks)" % [fake.taken, piled, walked])
+	check((npc["pos"] as Vector3).distance_to(town._bench_seat(t, rec)) < 1.6, "his seat is his bench (%s)" % str(npc["pos"]))
+	job["state"] = "working"
+	var steps: int = 0
+
+	while steps < 50 and int(job.get("picks_made", 0)) < 1:
+		town._tools_step(t, job)
+		steps += 1
+
+	check(int(job.get("picks_made", 0)) == 1, "at the bench they make a stone pickaxe from the piles (%d steps)" % steps)
+	fake.loose.clear()
+	job["phase"] = "gather"
+	job["trips"] = {}
+	town._find_frame = -1
+	town._tools_hand(t, rec, npc, job)
+	check(str(job["state"]) == "done", "no loose good left within gather_m: the order ends for the day, nothing comes from the air")
+	town.towns.erase(t)
+	clock = was_clock
+
+
 # A town walker in a pocket open away from its goal walks out and round it (Lane A #2738: the sawyer stood all night at the sawmill), never jumps.
 func _test_walk_round() -> void:
 	var npcs = NpcsScript.new()
@@ -442,6 +543,19 @@ func _test_walk_round() -> void:
 		jump = maxf(jump, (npc["pos"] - was).length())
 
 	check(Vector2(npc["pos"].x - goal.x, npc["pos"].z - goal.z).length() < 1.0 and jump < 1.0, "boxed in: the walker goes out of the pocket and round to the goal (%s, longest step %.2f m)" % [str(npc["pos"]), jump])
+
+
+# The town's week (Dave 21 Dec 2026: "set the marker thats day 1. get to work for 5 days, then take 2 days off").
+func _test_week() -> void:
+	var town = _make()[0]
+	town.cfg["week_from_founding"] = true
+	var t: Dictionary = {"id": "wk", "founded_s": 103.0 * DAY + 15.0 * 3600.0}   # the flag went in on world day 103, in the afternoon
+	var works: Array = []
+
+	for d in 9:
+		works.append(town._work_day(103.0 * DAY + float(d) * DAY + 9.0 * 3600.0, t))
+
+	check(works == [true, true, true, true, true, false, false, true, true], "day 1 is the flag's day: 5 work days, then 2 days off (%s)" % str(works))
 
 
 # The admin reset (Dave 21 Dec 2026: "when I reset the terrain it did not reset the npcs"): the towns, their staff and the staff NPCs go.
@@ -468,6 +582,7 @@ func _make() -> Array:
 	town.cfg["scan"]["ms_per_tick"] = 1.0e6   # the whole scan in the hiring tick: this test checks order, not timing
 	startup_cfg = town.cfg.get("startup", {})
 	town.cfg.erase("startup")   # the first days' tool making has its own test (_test_startup); these check the later orders
+	town.cfg["week_from_founding"] = false   # these checks count days off on the world's days; _test_week checks the town's own week
 	return [town, npcs]
 
 
@@ -622,6 +737,9 @@ func _init() -> void:
 
 	clock = day_off + 6.5 * 3600.0
 	check(not town.plan(npc).has("face"), "a day off: no breakfast at the fire")
+	clock = day_off + 10.0 * 3600.0
+	var off_plan: Dictionary = town.plan(npc)
+	check(not off_plan.has("sleep") and (off_plan.has("face") or off_plan.has("goal")), "a day off, 10 AM: awake by the fire, not asleep (Dave 21 Dec 2026: they all slept on into the day) %s" % str(off_plan))
 	town.trade = null
 	clock = night_clock
 
@@ -1502,6 +1620,8 @@ func _init() -> void:
 
 	_test_startup()
 	_test_routines()
+	_test_gather()
+	_test_week()
 	_test_reset()
 	_test_walk_round()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))

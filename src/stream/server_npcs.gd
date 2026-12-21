@@ -817,7 +817,7 @@ func _step_chore(npc: Dictionary, plan: Dictionary, dt: float) -> void:
 	npc.erase("detour")
 	npc.erase("goal_was")
 	_halt(npc, dt)
-	npc["state"] = SLEEP if bool(plan.get("sleep", false)) else (WORK if bool(plan.get("work", false)) else STAND)   # a town worker camping at night (server_town.gd plan)
+	npc["state"] = SLEEP if bool(plan.get("sleep", false)) else (SIT if bool(plan.get("sit", false)) else (WORK if bool(plan.get("work", false)) else STAND))   # a town worker camping at night, or on a bench making tools (server_town.gd plan)
 	var look: Vector3 = npc.get("look", Vector3.INF)
 	_turn_to(npc, look if look != Vector3.INF else plan.get("face", Vector3.INF), dt)   # nervous: anyone inside watch_m is watched, even over a chore
 
