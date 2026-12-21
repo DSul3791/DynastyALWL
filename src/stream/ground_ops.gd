@@ -271,13 +271,32 @@ func edits() -> Array:
 
 
 # The operations whose sphere comes within `radius` of a point, oldest first, as [kind, centre, radius] (tree support, job 85).
+# Read through the blocks round the point (_by_block) when they are fewer than the operations: a scan of every edit in the world cost a town
+# landing step 100-200 ms (Lane A #2740: thousands of road, yard and landing edits). Two spheres that touch share a point, and every block an
+# operation touches holds it, so the blocks round the point find them all.
 func edits_near(point: Vector3, radius: float) -> Array:
 	var list: Array = []
+	var span: int = int(ceil((radius + MAX_RADIUS_M + 2.0) * 2.0 / float(BLOCK_SIZE))) + 1
 	_mutex.lock()
 
-	for n in range(count):
-		if _centres[n].distance_to(point) <= radius + _radii[n]:
+	if span * span * span < count:
+		var seqs: Dictionary = {}
+
+		for block in blocks_of(point, radius + MAX_RADIUS_M):
+			if _by_block.has(block):
+				for n in _by_block[block]:
+					if not seqs.has(n) and _centres[n].distance_to(point) <= radius + _radii[n]:
+						seqs[n] = true
+
+		var order: Array = seqs.keys()
+		order.sort()   # oldest first, as the scan gives them
+
+		for n in order:
 			list.append([int(_kinds[n]), _centres[n], _radii[n]])
+	else:
+		for n in range(count):
+			if _centres[n].distance_to(point) <= radius + _radii[n]:
+				list.append([int(_kinds[n]), _centres[n], _radii[n]])
 
 	_mutex.unlock()
 	return list
