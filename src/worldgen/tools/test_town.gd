@@ -1326,6 +1326,10 @@ func _init() -> void:
 	check(trip == ["goal", "goal", "work", "goal", "work", "goal", "wait"] and int(st.get("wagon_loads", 0)) == 1 and int(wet.piles[int(st["yard"]["piles"]["3"])]) == yard_stone + 100
 		and int(wagon_job["cargo"].get("41", 0)) == 10 and int(site["held"]["41"]) == 0 and (site["res"] as Dictionary).size() == 1,
 		"to the wagon, out to the site, load, back to the yard, unload; out again: copper first this time, and with only 100 kg there it waits at its spot until full (%s)" % str(trip))
+	if (st["yard"]["piles"] as Dictionary).has("41"):
+		wet.piles[int(st["yard"]["piles"]["41"])] = 0   # the yard's copper ore from this load taken off again: the smith's checks below count their own
+	wagon_job["cargo"] = {}
+
 	var w2: Dictionary = {"id": "w2", "kind": "wagon", "wid": 778, "cargo": {}}   # a second wagon, 5 m behind the first (not on the board)
 	var behind: Vector3 = wet.wagon_pos - Vector3(5.0, 0.0, 0.0)
 	var on_way: Vector2 = Vector2(wet.wagon_pos.x + 50.0, wet.wagon_pos.z)
