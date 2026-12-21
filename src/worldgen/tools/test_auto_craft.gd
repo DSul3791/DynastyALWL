@@ -248,7 +248,7 @@ func _init() -> void:
 	# carry limit: a light character cannot carry the made twine
 	items = fresh("user://test_auto_craft")
 	items.vitals_of(1)["weight"] = 0.5
-	give(items, "stone", 1)
+	give(items, "stone", 20)   # 19 stay in the pack after the axe takes one: over this body's limit even with the fibre gone
 	give(items, "stick", 1)
 	give(items, "plant_fibre", 6)
 	queue(items, 2, 1)
@@ -256,6 +256,21 @@ func _init() -> void:
 	items.vitals_of(1)["weight"] = 120.0
 	queue(items, 2, 1)
 	check(entries(items).size() == 2, "the same craft queues for a character who can carry it")
+
+	# A full load (Dave 21 Dec 2026, Fiber tunic "Im missing the twine"): the fibre the twine takes leaves the pack first, so the twine fits.
+	items = fresh("user://test_auto_craft_full")
+	give(items, "stone", 1)
+	give(items, "stick", 1)
+	give(items, "plant_fibre", 6)
+	var stone_n: int = table.number_of("stone")
+	var guard: int = 0
+
+	while items._fit(1, items.inventory_of(1), stone_n, 1) > 0 and guard < 5000:
+		give(items, "stone", 1)
+		guard += 1
+
+	queue(items, 2, 1)
+	check(entries(items).size() == 2, "a pack at the carry limit still makes the twine from its fibre (%d entries)" % entries(items).size())
 
 	# save and reload in the middle of the queue: the queue comes back whole and finishes
 	items = fresh("user://test_auto_craft")

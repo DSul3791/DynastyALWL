@@ -35904,8 +35904,18 @@ func _queue_with_parts(peer: int, inv, queue: Dictionary, recipe_number: int, co
 		_say(peer, "The crafting queue is full")
 		return 0
 
-	for made in plan["made"]:   # the made parts must fit in the pack and under the carry limit
-		if _fit(peer, inv, int(made[0]), int(made[1])) < int(made[1]):
+	# The made parts must fit under the carry limit. The queue takes the plan's ingredients first, so their weight is freed before a part is
+	# made (Dave 21 Dec 2026: with a full load, 3 fibre could not become 1 twine for a Fiber tunic, "Im missing the twine").
+	var freed_kg: float = 0.0
+
+	for step in steps:
+		for need in step["take"]:
+			freed_kg += CarryRules.weight_of(table.id_of(int(need[0])), _carry_cfg) * float(int(need[1]) * int(step["count"]))
+
+	var carried_kg: float = _pack_kg(inv) + _shoulder_kg(peer) + _worn_bags_kg(peer) - freed_kg
+
+	for made in plan["made"]:
+		if not _carry_cfg.is_empty() and CarryRules.fit_count(table.id_of(int(made[0])), int(made[1]), carried_kg, _carry_body(peer), _carry_cfg) < int(made[1]):
 			_say(peer, "You cannot carry that many %s" % table.sentence_name(int(made[0])))
 			return 0
 
