@@ -811,17 +811,61 @@ func _step_chore(npc: Dictionary, plan: Dictionary, dt: float) -> void:
 		return
 
 	if plan.has("goal"):
-		_move(npc, plan["goal"], float(plan.get("mps", 1.1)), dt, Vector3.INF)
+		_chore_walk(npc, plan["goal"], float(plan.get("mps", 1.1)), dt)
 		return
 
+	npc.erase("detour")
+	npc.erase("goal_was")
 	_halt(npc, dt)
-	npc["state"] = WORK if bool(plan.get("work", false)) else STAND
+	npc["state"] = SLEEP if bool(plan.get("sleep", false)) else (WORK if bool(plan.get("work", false)) else STAND)   # a town worker camping at night (server_town.gd plan)
 	var look: Vector3 = npc.get("look", Vector3.INF)
 	_turn_to(npc, look if look != Vector3.INF else plan.get("face", Vector3.INF), dt)   # nervous: anyone inside watch_m is watched, even over a chore
 
 
 # One eased step toward `goal` at up to `top` m/s: the speed rises and falls by accel_mps2 (and slows into the stop), the heading turns at
 # most turn_dps toward the way it walks, or toward `look` (backing off, it keeps facing the player). Steering.step's answer.
+# A chore walk (town workers): Steering tries only up to 90 degrees off the line, so a building or a bank round the walker boxes it in (Lane A
+# #2738: the sawyer stood all night at the sawmill, 283 m from the camp). No step nearer the goal for detour_after_s: it walks to a point
+# detour_m to one side and back (the other side the next time), then on to the goal. It walks round; it never jumps (Dave: no teleporting).
+func _chore_walk(npc: Dictionary, goal: Vector3, top: float, dt: float) -> void:
+	var detour: Vector3 = npc.get("detour", Vector3.INF)
+	var r: Dictionary = _move(npc, detour if detour != Vector3.INF else goal, top, dt, Vector3.INF)
+	var d: float = Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length()
+
+	if d < 0.5:
+		return   # there
+
+	if detour != Vector3.INF:
+		npc["detour_s"] = float(npc.get("detour_s", 0.0)) + dt
+
+		if r["arrived"] or float(npc["detour_s"]) > float(cfg.get("detour_s", 20.0)):
+			npc.erase("detour")   # at the side point (or long enough on the way): the goal again
+			npc["best_d"] = d
+			npc["slow_s"] = 0.0
+
+		return
+
+	if d < float(npc.get("best_d", INF)) - 0.5 or str(npc.get("goal_was", "")) != str(goal):
+		npc["best_d"] = d   # nearer the goal (or a new goal): on its way
+		npc["slow_s"] = 0.0
+		npc["goal_was"] = str(goal)
+		return
+
+	npc["slow_s"] = float(npc.get("slow_s", 0.0)) + dt
+
+	if float(npc["slow_s"]) < float(cfg.get("detour_after_s", 6.0)):
+		return
+
+	npc["sides"] = int(npc.get("sides", 0)) + 1
+	var m: float = float(cfg.get("detour_m", 8.0)) * (1.0 + floorf((float(npc["sides"]) - 1.0) / 2.0))   # each pair of tries goes wider
+	var line: Vector2 = Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).normalized()
+	var side: Vector2 = line.orthogonal() * (m if int(npc["sides"]) % 2 == 1 else -m)
+	var to: Vector2 = Vector2(npc["pos"].x, npc["pos"].z) + side - line * m * 0.5
+	npc["detour"] = Vector3(to.x, npc["pos"].y, to.y)
+	npc["detour_s"] = 0.0
+	npc["slow_s"] = 0.0
+
+
 func _move(npc: Dictionary, goal: Vector3, top: float, dt: float, look: Vector3) -> Dictionary:
 	var left: float = Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length()
 	var speed: float = move_toward(float(npc.get("speed", 0.0)), minf(top, left * 1.5 + 0.3), accel_mps2 * dt)
@@ -865,7 +909,8 @@ func roster() -> Array:
 	var rows: Array = []
 
 	for id in npcs:
-		rows.append([id, npcs[id]["name"], npcs[id]["role"], npcs[id]["outfit"]])
+		var hold: Array = npcs[id].get("hold", [])   # a town worker's tool in hand (server_town.gd _hold_for): item id, tool class
+		rows.append([id, npcs[id]["name"], npcs[id]["role"], npcs[id]["outfit"], str(hold[0]) if hold.size() > 1 else "", str(hold[1]) if hold.size() > 1 else ""])
 
 	return rows
 

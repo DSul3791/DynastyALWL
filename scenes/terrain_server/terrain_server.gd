@@ -806,6 +806,7 @@ func _ready() -> void:
 	npcs.setup(store_dir)
 	town_work = TownScript.new()
 	town_work.game_seconds = func(): return game_clock.seconds
+	town_work.sunrise_now = func(z): return WeatherScript.sunrise_hour(WeatherScript.year_phase(game_clock.seconds) * float(GameClockScript.DAYS_PER_YEAR), NAN if is_nan(z) else ClimateScript.latitude_of_row(ClimateScript.row_of_z(z, float(settings.tile_size_m)), settings.equator_tile_row))   # the work shift follows the sun (Dave 21 Dec 2026)
 	town_work.ground_height = func(x, z): return generator.surface_height(x, z)
 	town_work.npcs = npcs
 	town_work.items = items
@@ -1202,6 +1203,8 @@ func _ready() -> void:
 	dialogue.send_say = func(peer, id, npc_name, text, voice, choices, ends): net.npc_say.rpc_id(peer, id, npc_name, text, voice, choices, ends)
 	dialogue.refuse = tribes.refuse
 	dialogue.setup(store_dir)
+	town_work.dialogue = dialogue
+	town_work.add_talk_all()   # the town staff's talk by role (Dave 21 Dec 2026)
 
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--npc-ai="):

@@ -189,6 +189,7 @@ class FakeItems:
 	func crew_recipe(item: String) -> Dictionary:
 		return {"wooden_cart_wheel": {"needs": [["lumber", 2], ["wooden_pin", 8], ["iron_band", 1]], "gives": 1}, "wooden_pin": {"needs": [["lumber", 1]], "gives": 20},
 			"iron_band": {"needs": [["iron_ingot", 1]], "gives": 2}, "copper_axe": {"needs": [["copper_ingot", 2], ["stick", 1]], "gives": 1},
+			"stone_axe": {"needs": [["stone", 1], ["stick", 1], ["twine", 2]], "gives": 1}, "stone_pickaxe": {"needs": [["stick", 2], ["stone", 3], ["twine", 2]], "gives": 1},
 			"copper_hoe": {"needs": [["copper_ingot", 2], ["stick", 2]], "gives": 1}, "copper_nails": {"needs": [["copper_ingot", 1]], "gives": 100}, "hinges": {"needs": [["iron_ingot", 1]], "gives": 20}}.get(item, {})
 
 	func town_tool(item: String) -> Dictionary:
@@ -274,6 +275,67 @@ func _walk(town, npcs, ids: Array) -> void:
 				break
 
 
+var startup_cfg: Dictionary = {}
+
+
+# The first days (Dave 21 Dec 2026): 3 stone pickaxes for the crew, then tools sold until no vendor buys; then the centre clearing and haul.
+func _test_startup() -> void:
+	var town = _make()[0]
+	town.cfg["startup"] = startup_cfg.duplicate(true)
+	town.cfg["startup"]["buyers"] = ["hob"]
+	town.items = FakeItems.new()
+	var ft: FakeTrade = FakeTrade.new()
+	ft.room = {"hob": 2}
+	town.trade = ft
+	var t: Dictionary = {"id": "su", "centre": {"stone": [0.0, 0.0]}, "jobs": [], "log": [], "funds_copper": 0}
+	town._plan_startup(t)
+	var kinds: Array = (t["jobs"] as Array).map(func(j): return str(j["kind"]))
+	check(kinds == ["tools", "clear", "haul", "build"] and int(t["jobs"][0]["prio"]) < 0, "the first days: tools first, then the centre clearing and its haul; the camp's build order (%s)" % str(kinds))
+	var camp: Dictionary = t["jobs"][3]
+	check(bool(camp.get("camp", false)) and int(camp["prio"]) < int(t["jobs"][0]["prio"]) and not town._waits_for_roads(t, camp), "the camp (fire, benches, beds) comes first and does not wait for the roads (Dave 21 Dec 2026)")
+	check(town._gathered(camp, "stone") and not town._gathered({"kind": "build"}, "stone") and (t.get("camp_beds", {}) as Dictionary).size() == int(town.cfg["camp"]["beds"]), "the camp's stone is gathered, not bought (Lane A #2738); each bed's spot is kept")
+	town.towns.append(t)
+	var hand: Dictionary = {"id": "w1", "town": "su", "role": "worker"}
+	var first: Dictionary = town.take_order(hand)
+	var again: Dictionary = town.take_order(hand)
+	check(first == camp and again == camp and str(camp["state"]) == "claimed" and (t["jobs"][0]["workers"] as Array).is_empty(), "the worker on the camp keeps it at his next step; the tools order does not take him off it (Lane A #2738: stopped 2 s after the claim)")
+	camp["workers"] = []
+	camp["state"] = "open"
+	town.towns.erase(t)
+	var logs_before: int = (town.items as FakeItems).logs_left
+	check(town._build_take(t, camp, "log", 1) == 1 and (town.items as FakeItems).logs_left == logs_before - 1, "the camp's bench takes a log the centre clearing felled, before the haul (Lane A #2738: waited for 1 log)")
+	var job: Dictionary = t["jobs"][0]
+	var steps: int = 0
+
+	while steps < 500 and not town._tools_step(t, job):
+		steps += 1
+
+	check(int(job.get("picks_made", 0)) == 3 and ft.bought == 2 and int(t["funds_copper"]) == 4 and str(job["state"]) == "done", "3 crew pickaxes, 2 tools sold, then done for the day when the vendor buys no more (%d steps, %s)" % [steps, str(t.get("tool_stock", {}))])
+	town._reopen_tools(t)
+	check(str(job["state"]) == "open", "the tools order opens again the next day")
+	var talk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TownScript.TALK_PATH))
+	var said: Dictionary = TownScript._fill_talk(talk["roles"]["manager"], "Tom", "Town 1")
+	check(str(said["nodes"]["about"]["text"]).begins_with("I am Tom. I run Town 1.") and str(said["barks"]["greeting"][0]).contains("Hello, friend"), "each town role has its talk, the name and the town filled in (Dave 21 Dec 2026)")
+
+
+# A town walker in a pocket open away from its goal walks out and round it (Lane A #2738: the sawyer stood all night at the sawmill), never jumps.
+func _test_walk_round() -> void:
+	var npcs = NpcsScript.new()
+	npcs.setup("")
+	npcs.ground_height = func(_x, _z): return 0.0
+	npcs.blocked = func(x, z): return (x > 1.0 and x < 2.0 and absf(z) < 4.0) or (x > -4.0 and x < 2.0 and absf(z) > 3.5 and absf(z) < 4.5)   # a pocket open away from the goal
+	var npc: Dictionary = {"pos": Vector3.ZERO, "heading": 0.0, "speed": 0.0, "state": 0}
+	var goal: Vector3 = Vector3(10.0, 0.0, 0.0)
+	var jump: float = 0.0
+
+	for i in 400:
+		var was: Vector3 = npc["pos"]
+		npcs._step_chore(npc, {"goal": goal, "mps": 1.3}, 0.5)
+		jump = maxf(jump, (npc["pos"] - was).length())
+
+	check(Vector2(npc["pos"].x - goal.x, npc["pos"].z - goal.z).length() < 1.0 and jump < 1.0, "boxed in: the walker goes out of the pocket and round to the goal (%s, longest step %.2f m)" % [str(npc["pos"]), jump])
+
+
 func _make() -> Array:
 	var npcs = NpcsScript.new()
 	npcs.setup("")
@@ -284,6 +346,8 @@ func _make() -> Array:
 	npcs.town_plan = func(npc): return town.plan(npc)
 	town.setup(DIR)
 	town.cfg["scan"]["ms_per_tick"] = 1.0e6   # the whole scan in the hiring tick: this test checks order, not timing
+	startup_cfg = town.cfg.get("startup", {})
+	town.cfg.erase("startup")   # the first days' tool making has its own test (_test_startup); these check the later orders
 	return [town, npcs]
 
 
@@ -340,7 +404,7 @@ func _init() -> void:
 	var npc: Dictionary = npcs.npcs["town_1_npc3"]
 	check(not town.plan(npc).has("away"), "on shift: not away")
 	clock = floor(clock / DAY) * DAY + 22.0 * 3600.0
-	check(town.plan(npc).has("away"), "at night: away")
+	check(town.plan(npc).has("sleep") or town.plan(npc).has("goal"), "at night, no inn yet: to his bed roll by the founding stone, never gone (Dave 21 Dec 2026)")
 
 	# The worker day (plan stage 6): breakfast at the town fire before the shift, wages less two meals (paid to the meal vendor) at 7 AM,
 	# dinner at the fire after the shift, then home.
@@ -428,14 +492,14 @@ func _init() -> void:
 	clock = day0 + 19.0 * 3600.0
 	check(town.plan(npc).has("face"), "7 PM: dinner at the fire")
 	clock = day0 + 22.5 * 3600.0
-	check(town.plan(npc).has("away"), "10:30 PM: home to sleep")
+	check(town.plan(npc).has("sleep") or town.plan(npc).has("goal"), "10:30 PM: to sleep at the camp")
 	var day_off: float = day0
 
 	while town._work_day(day_off):
 		day_off += DAY
 
 	clock = day_off + 6.5 * 3600.0
-	check(town.plan(npc).has("away"), "a day off: no breakfast at the fire")
+	check(not town.plan(npc).has("face"), "a day off: no breakfast at the fire")
 	town.trade = null
 	clock = night_clock
 
@@ -476,7 +540,7 @@ func _init() -> void:
 
 	_walk(again[0], again[1], w_ids)
 	var held: Array = w_ids.map(func(id): return str(again[0].order_of(again[0].staff[id]).get("kind", "")))
-	check(held.count("road") == 2 and held.count("yard") == 1, "one worker on the road, one on the yard, the third helps the road (%s)" % str(held))
+	check(held.count("road") == 3, "roads first: all three workers on the road, the yard waits (Dave 21 Dec 2026) (%s)" % str(held))
 	check(str(t2["jobs"][6]["state"]) == "open" and (t2["jobs"][6]["workers"] as Array).is_empty(), "the haul waits for the road and the yard")
 	var road_holder: String = w_ids[held.find("road")]
 
@@ -561,6 +625,7 @@ func _init() -> void:
 	scan_town.items = wet
 	scan_town.water_depth = func(pos): return 3.0 if pos.x < 19600.0 else 0.0   # the sea's water, for the roads
 	scan_town.setup("")
+	scan_town.cfg.erase("startup")
 	scan_town.plant("admin", Vector3(20000.0, 10.0, 5000.0))
 	var places: Dictionary = scan_town.scan_places(scan_town.towns[0])
 	check(places.has("sea") and absf(float(places["sea"][2]) - 410.0) <= 15.0, "the sea 400 m west (%s)" % str(places.get("sea")))
@@ -690,8 +755,16 @@ func _init() -> void:
 	check(mine_jobs.size() == mountain_pieces and int(mine_jobs[0]["prio"]) == 600 and mine_jobs[0]["after"] == ["%s_mountain_1" % st["id"], "%s_yard1" % st["id"]], "one mine order per Mountain Rd piece, after its road piece and the yard (%d of %d)" % [mine_jobs.size(), mountain_pieces])
 	var mj: Dictionary = mine_jobs[0]
 	mj["after"] = []
+	check(scan_town.take_order({"id": "m0", "town": st["id"], "role": "miner"}).is_empty(), "roads first: no mine order while a road is open (Dave 21 Dec 2026)")
+	var roads_first: Array = scan_town.cfg.get("roads_first", [])
+	scan_town.cfg["roads_first"] = []   # the checks below are about who takes which order, not the road rule
 	var miner_holds: Dictionary = scan_town.take_order({"id": "m1", "town": st["id"], "role": "miner"})
 	var worker_holds: Dictionary = scan_town.take_order({"id": "w1", "town": st["id"], "role": "worker"})
+	scan_town.cfg["roads_first"] = roads_first
+	var kit: Array = [{"id": "stone_axe", "class": "axe", "uses": 9.0}, {"id": "wooden_hoe", "class": "hoe", "uses": 9.0}]
+	var road_job: Dictionary = {"kind": "road", "workers": ["w1", "w2"]}
+	check(scan_town._hold_for({"id": "w1", "tools": kit}, road_job) == ["wooden_hoe", "hoe"] and scan_town._hold_for({"id": "w2", "tools": kit}, road_job) == ["stone_axe", "axe"]
+		and scan_town._hold_for({"id": "w1", "tools": kit}, {"kind": "log", "workers": ["w1"]}) == ["stone_axe", "axe"], "on the road the first worker holds the hoe, the others the axe; a logger the axe (Dave 21 Dec 2026)")
 	check(miner_holds == mj and str(worker_holds.get("kind", "")) != "mine", "a miner takes the mine order, a worker never does (%s)" % str(worker_holds.get("kind", "")))
 	st["yard"] = {"x": 20050.0, "z": 5050.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0}
 	wet.rock_stones = 30
@@ -1266,7 +1339,9 @@ func _init() -> void:
 	ht["id"] = "ht_test"   # its own town for take_order (town_of)
 	var digger: Dictionary = {"id": "m9", "town": ht["id"], "role": "miner", "tools": [{"id": "stone_pickaxe", "class": "pick", "uses": 99}]}
 	scan_town.towns.append(ht)
+	scan_town.cfg["roads_first"] = []   # the wagon switch, not the road rule
 	var digger_order: Dictionary = scan_town.take_order(digger)
+	scan_town.cfg["roads_first"] = roads_first
 	check(bool(ht.get("miners_build", false)) and str(digger_order.get("kind", "")) == "build", "3.2 days of hauling at the digs: the miners build (%s)" % str(digger_order.get("id", "")))
 	ht_mines[0]["dig"] = {"3": 700}
 	scan_town._miners_switch(ht)
@@ -1299,5 +1374,7 @@ func _init() -> void:
 
 	check(parts > 32 and part_t["places"] == places and not part_t.has("scan_run"), "the scan in %d parts finds the same places" % parts)
 
+	_test_startup()
+	_test_walk_round()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)

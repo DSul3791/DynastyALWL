@@ -7859,6 +7859,63 @@ func crew_site_add(id: int, item_id: String, count: int) -> int:
 	_finish_site(CREW_PEER, id)
 	return put
 
+# --- The town's camp fire (Dave 21 Dec 2026: the workers keep the town fire fed for a couple of days): found, read and fed by the crew ---
+
+# The id of the nearest fire within r of at that is no camp's or bandits' own (-1: none).
+func crew_fire_near(at: Vector3, r: float) -> int:
+	var best: int = -1
+	var best_d: float = r
+
+	for id in _items:
+		var it: Dictionary = _items[id]
+
+		if it.has("fire") and not it["fire"].has("camp") and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= best_d:
+			best_d = Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length()
+			best = int(id)
+
+	return best
+
+
+# Real seconds of fuel the fire holds (-1: no such fire).
+func crew_fire_left(id: int) -> float:
+	return float(_items[id]["fire"].get("burn_left", 0.0)) if _items.has(id) and _items[id].has("fire") else -1.0
+
+
+# Puts up to `count` pieces of `wood` on the fire as a player does (F), and lights a laid fire (E): the pieces that went in (-1: no fire).
+func crew_fire_tend(id: int, wood: String, count: int, town_id: String) -> int:
+	if not _items.has(id) or not _items[id].has("fire") or table.number_of(wood) <= 0:
+		return -1
+
+	if _crew_inv == null:
+		_crew_inv = InventoryScript.new(table)
+		_crew_inv.hotbar_slots = 10
+		_crew_inv.add(table.number_of("iron_hammer"), 1)
+
+	var number: int = table.number_of(wood)
+	_crew_inv.add(number, count)
+	var before: int = _crew_inv.count_of(number)
+	var notice: Callable = send_notice
+	send_notice = _crew_hear
+	_peer_pos[CREW_PEER] = _items[id]["pos"]
+	_peer_key[CREW_PEER] = town_id
+
+	for _k in count:
+		_fuel(CREW_PEER, _crew_inv, id)
+
+	if _items.has(id) and _items[id].has("fire") and int(_items[id]["fire"]["state"]) == 9:
+		_light(CREW_PEER, _crew_inv, id)
+
+	var put: int = before - _crew_inv.count_of(number)
+
+	if _crew_inv.count_of(number) > 0:
+		_crew_inv.remove(number, _crew_inv.count_of(number))   # what did not go in goes back to the town's stock (the caller's count)
+
+	_peer_pos.erase(CREW_PEER)
+	_peer_key.erase(CREW_PEER)
+	send_notice = notice
+	return put
+
+
 # --- The town's warehouse crates (server_town.gd warehouse part 2): a built store's contents, read and changed by the town's keeper ---
 
 func _crew_box(id: int):
