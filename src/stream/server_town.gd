@@ -4287,6 +4287,15 @@ func _camp_wants_hand(t: Dictionary) -> bool:
 	return false
 
 
+# True when worker `id` holds a camp or fuel order that is not done (the tools order must not take him off it).
+func _holds_camp(t: Dictionary, id: String) -> bool:
+	for j in t.get("jobs", []):
+		if (bool(j.get("camp", false)) or str(j.get("kind", "")) == "fuel") and str(j.get("state", "")) != "done" and (j.get("workers", []) as Array).has(id):
+			return true
+
+	return false
+
+
 # Roads first (Dave 21 Dec 2026: "the roads keep us from getting lost and allow us to shape and design the town. so roads first"): a land
 # order (cfg roads_first, the yard and lot levelling and the building sites) waits while any road or path order of the town is not done.
 func _waits_for_roads(t: Dictionary, job: Dictionary) -> bool:
@@ -4323,8 +4332,8 @@ func take_order(rec: Dictionary) -> Dictionary:
 		var miner_builds: bool = bool(t.get("miners_build", false)) and str(rec.get("role", "")) == "miner"   # the digs are backed up (_miners_switch)
 
 		if str(job.get("kind", "")) == "tools":   # the morning's tool making takes every hand, Tom and Pax too (Dave 21 Dec 2026)
-			if str(rec.get("role", "")) == "worker" and not (job["workers"] as Array).has(id) and _camp_wants_hand(t):
-				continue   # the camp (or the fire's fuel) wants a worker first: he takes that
+			if str(rec.get("role", "")) == "worker" and not (job["workers"] as Array).has(id) and (_camp_wants_hand(t) or _holds_camp(t, id)):
+				continue   # the camp (or the fire's fuel) wants a worker first, or he holds it already: he keeps that (Lane A 21 Dec 2026)
 
 			if str(rec.get("role", "")) in (cfg.get("startup", {}).get("roles", ["worker"]) as Array) and _claimable(t, job):
 				if not (job["workers"] as Array).has(id):
@@ -4337,10 +4346,7 @@ func take_order(rec: Dictionary) -> Dictionary:
 
 				for other in t.get("jobs", []):
 					if other != job and (other.get("workers", []) as Array).has(id):
-						(other["workers"] as Array).erase(id)   # he puts down any other order
-
-						if (other["workers"] as Array).is_empty() and str(other.get("state", "")) in ["claimed", "working"]:
-							other["state"] = "stopped"
+						_put_down(t, other, id, "the tools order")   # he puts down any other order
 
 				return job
 
@@ -4351,23 +4357,13 @@ func take_order(rec: Dictionary) -> Dictionary:
 
 		if miner_builds and str(job.get("kind", "")) == "mine" and not bool(job.get("deliver", false)):
 			if (job["workers"] as Array).has(id):
-				(job["workers"] as Array).erase(id)
-
-				if (job["workers"] as Array).is_empty() and str(job["state"]) in ["claimed", "working"]:
-					job["state"] = "stopped"
-
-				_dirty = true
+				_put_down(t, job, id, "the digs are backed up")
 
 			continue
 
 		if (not has_tool(rec, str(job.get("kind", ""))) and not bool(job.get("deliver", false))) or int(job.get("blocked_day", -1)) >= _day(_now()):
 			if (job["workers"] as Array).has(id):   # both tools broke during the shift: the worker puts the order down
-				(job["workers"] as Array).erase(id)
-
-				if (job["workers"] as Array).is_empty() and str(job["state"]) in ["claimed", "working"]:
-					job["state"] = "stopped"
-
-				_dirty = true
+				_put_down(t, job, id, "no goods for the site today" if int(job.get("blocked_day", -1)) >= _day(_now()) else "no main tool")
 
 			continue   # no main tool for this order, or a site with nothing to build with today: another order
 
@@ -4375,12 +4371,7 @@ func take_order(rec: Dictionary) -> Dictionary:
 			if not _waits_for_roads(t, job):
 				return job
 
-			(job["workers"] as Array).erase(id)   # roads first: he puts the order down and takes a road
-
-			if (job["workers"] as Array).is_empty() and str(job["state"]) in ["claimed", "working"]:
-				job["state"] = "stopped"
-
-			_dirty = true
+			_put_down(t, job, id, "roads first")   # he puts the order down and takes a road
 			continue
 
 		if _waits_for_roads(t, job):
@@ -4407,6 +4398,16 @@ func take_order(rec: Dictionary) -> Dictionary:
 
 	_dirty = true
 	return pick
+
+
+# Worker `id` puts `job` down; the last one out stops it, with the reason in the town log (Lane A #2738: no line said why).
+func _put_down(t: Dictionary, job: Dictionary, id: String, why: String) -> void:
+	(job["workers"] as Array).erase(id)
+	_dirty = true
+
+	if (job["workers"] as Array).is_empty() and str(job.get("state", "")) in ["claimed", "working"]:
+		job["state"] = "stopped"
+		_log(t, "%s stopped: %s" % [str(job.get("id", job.get("kind", ""))), why])
 
 
 # The order a worker holds now ({} with none).
