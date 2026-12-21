@@ -140,9 +140,9 @@ var held_slot: int:                       # that key's pack slot (InventoryView.
 var holding: bool = true                  # false after the held slot's key is pressed again: hands empty
 const HOTBAR_SLOTS := 10
 var aiming: bool = false
-const LANTERN_FP_REST := Vector3(-0.18, -0.12, -0.565)   # first person: where the lantern's ring is held, camera-local: in the left fist, the arm out forward (fp_lantern_arm.gd), its body (LANTERN_BAIL_M lower) low on the left looking ahead
+const LANTERN_FP_REST := Vector3(-0.26, 0.25, -0.42)      # first person: where the lantern's ring is held, camera-local: in the left fist, held up so its body is on the left a little above eye level (Dave 21 Dec 2026)
 const LANTERN_FP_SHOULDER := Vector3(-0.18, -0.08, -0.05)  # first person, a lantern held: the left shoulder here, camera-local (the arms' rest pose has it 0.35 m behind the eye)
-const LANTERN_FP_WRIST := Vector3(-0.18, -0.11, -0.48)     # and the wrist here: 0.43 m from the shoulder, of the 0.47 m arm, so the arm is out forward with a slight bend at the elbow (Dave 21 Dec 2026)
+const LANTERN_FP_WRIST := Vector3(-0.25, 0.19, -0.36)      # and the wrist here: 0.42 m from the shoulder, of the 0.47 m arm, so the arm is out forward and up with a slight bend at the elbow, the fist (the ring) at LANTERN_FP_REST
 const LANTERN_BAIL_M := 0.22             # basic_look.gd "lantern": the top ring is this far above the look's middle; the fist holds the ring, the lantern hangs below
 const TORCH_PLACE_M := 3.0                # how far the crosshair reaches to stick a torch in the ground or on a wall
 var off_key: int = -1                     # the hotbar key carried in the left hand (items with "offhand": true: torch, shield), -1 for none

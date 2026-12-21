@@ -48,12 +48,13 @@ func _initialize() -> void:
 
 	# The game's case: the arms at their rest pose under the eye (0.3 m down, 0.22 m back, pitched 50 degrees, scale 0.85), the shoulder moved to
 	# held_item.gd LANTERN_FP_SHOULDER and the wrist at LANTERN_FP_WRIST (Lane A on #2756: unmoved, the shoulder was out of reach of any spot in view).
-	# Dave 21 Dec 2026: the arm straight out forward, a slight bend at the elbow; the lantern by its ring, in view looking ahead.
+	# Dave 21 Dec 2026: the arm straight out forward, a slight bend at the elbow; the lantern by its ring, held up on the left of the view, its body
+	# a little above eye level (the holder looks under it).
 	var cam: Node3D = Node3D.new()
 	holder.add_child(cam)
 	arms.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(50.0)).scaled(Vector3.ONE * 0.85), Vector3(0.0, -0.3, 0.22))
 	mod.camera = cam
-	mod.rest = Vector3(-0.18, -0.11, -0.48)
+	mod.rest = Vector3(-0.25, 0.19, -0.36)
 	mod.pole_local = Vector3(-0.6, -1.0, 0.2)
 	mod.shoulder_local = Vector3(-0.18, -0.08, -0.05)
 	mod._process_modification()
@@ -65,7 +66,8 @@ func _initialize() -> void:
 	check(wrist.distance_to(mod.rest) < 0.01, "looking ahead, the wrist is at its spot (%s)" % str(wrist))
 	check(bent > 0.85 and bent < 0.98, "the arm is out straight with a slight bend at the elbow (%.2f of full reach)" % bent)
 	var lp: Vector3 = lantern.global_position
-	check(lp.z < -0.5 and absf((lp.y - 0.22) / lp.z) < 0.75 and absf(lp.x / lp.z) < 1.2, "looking ahead, the lantern's ring and body are in view (%s)" % str(lp))
+	var body_y: float = lp.y - 0.22   # held_item.gd LANTERN_BAIL_M: the body's middle under the ring
+	check(lp.z < -0.35 and lp.x < -0.15 and body_y > 0.0 and body_y / -lp.z < 0.2, "looking ahead, the lantern is on the left, its body a little above eye level (ring %s)" % str(lp))
 
 	print("test_fp_lantern_arm: ", "PASS" if failures == 0 else "%d failures" % failures)
 	quit(1 if failures > 0 else 0)

@@ -1901,7 +1901,8 @@ def saw_metal():
 
 
 def lanterns():
-    """R-ITEM-NO-HORN-PANES and R-ITEM-HAND-LANTERNS (Dave 20 Dec 2026): no horn panes; hand lanterns all metal, candle dim and out in the rain, oil bright and lit in the rain, sold by Durgrim."""
+    """R-ITEM-NO-HORN-PANES and R-ITEM-HAND-LANTERNS (Dave 20 Dec 2026): no horn panes; hand lanterns all metal, candle dim and out in the rain, oil bright and lit in the rain, sold by Durgrim.
+    R-ITEM-LANTERN-HOLD (Dave 21 Dec 2026): held by the ring, the arm out forward with a slight bend at the elbow (Godot: test_fp_lantern_arm)."""
     items = data("data/items/items.json")["items"]
     recipes = data("data/items/recipes.json")["recipes"]
     bps = data("data/items/blueprints.json")["blueprints"]
@@ -1917,6 +1918,14 @@ def lanterns():
     check("R-ITEM-HAND-LANTERNS", oil["light_m"] >= 2 * candle["light_m"] and oil.get("light_energy", 0) > candle.get("light_energy", 0), "the oil lantern is much brighter than the candle lantern")
     stock = data("data/npcs/shops.json")["durgrim"]["stock"]
     check("R-ITEM-HAND-LANTERNS", all(k in stock for k in ("wooden_lantern", "iron_lantern", "candle", "lamp_oil")), "Durgrim sells both lanterns, candles and lamp oil")
+    held = (ROOT / "src/client/held_item.gd").read_text(encoding="utf-8")
+    vec = lambda name: [float(x) for x in re.search(r"const " + name + r" := Vector3\(([^)]*)\)", held).group(1).split(",")]
+    sh, wr = vec("LANTERN_FP_SHOULDER"), vec("LANTERN_FP_WRIST")
+    out = sum((a - b) ** 2 for a, b in zip(sh, wr)) ** 0.5 / (0.55 * 0.85)   # of the first-person arm's reach (ragdoll_body.gd 0.29 + 0.26, ARMS_SCALE)
+    check("R-ITEM-LANTERN-HOLD", 0.85 <= out <= 0.98 and wr[2] - sh[2] < -0.3, f"first person, the lantern arm is out forward with a slight bend ({out:.2f} of full reach)")
+    ring = vec("LANTERN_FP_REST")
+    check("R-ITEM-LANTERN-HOLD", ring[0] < -0.15 and 0.0 < ring[1] - 0.22 < 0.2 * -ring[2], "first person, the lantern is on the left, its body a little above eye level")
+    check("R-ITEM-LANTERN-HOLD", "set_bone_pose_rotation(int(_ids[2]), Quaternion.IDENTITY)" in (ROOT / "src/client/character/fp_lantern_arm.gd").read_text(encoding="utf-8"), "the hand is in line with the forearm, the ring in its fist")
 
 
 def sales_stall():
