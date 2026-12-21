@@ -3711,6 +3711,38 @@ static func shelf() -> Node3D:
 	return root
 
 
+# A sales stall (Dave 21 Dec 2026, R-TRADE-SALES-STALL: "like the old time vendors tables at a fair like a lemonade stand with an awning"),
+# 2.0 x 1.0 m, the customer's side at +Z: a plank counter 0.95 m high with a front board, four posts, and a striped cloth awning sloping from
+# 2.4 m at the back to 2.1 m at the front, out 0.3 m past the counter, with a scalloped edge along the front. The seller stands behind it.
+const STALL_STRIPES := 8
+
+static func sales_stall() -> Node3D:
+	_tier_materials()
+	var root: Node3D = Node3D.new()
+	var red: StandardMaterial3D = _tone_mat(Color(0.68, 0.16, 0.13))
+	var cream: StandardMaterial3D = _tone_mat(Color(0.9, 0.85, 0.72))
+	_box(root, Vector3(2.0, 0.05, 0.9), Vector3(0.0, 0.95, 0.0), _planks)            # the counter top
+	_box(root, Vector3(1.9, 0.8, 0.03), Vector3(0.0, 0.5, 0.43), _planks)            # the front board
+
+	for s in [-1.0, 1.0]:
+		_box(root, Vector3(0.03, 0.8, 0.84), Vector3(s * 0.94, 0.5, 0.0), _planks)  # a side board
+		_box(root, Vector3(0.08, 2.16, 0.08), Vector3(s * 0.96, 1.08, 0.46), _frame)  # a front post
+		_box(root, Vector3(0.08, 2.4, 0.08), Vector3(s * 0.96, 1.2, -0.46), _frame)  # a back post
+
+	var drop: float = 0.3
+	var run: float = 1.2   # back post to 0.3 m past the front
+	var slope: float = atan2(drop, run)
+	var width: float = 2.2 / float(STALL_STRIPES)
+
+	for k in STALL_STRIPES:
+		var x: float = -1.1 + width * (float(k) + 0.5)
+		_box_rot(root, Vector3(width, 0.02, sqrt(run * run + drop * drop)), Vector3(x, 2.4 - drop * 0.5, -0.46 + run * 0.5), Vector3(slope, 0.0, 0.0), red if k % 2 == 0 else cream)
+		_box(root, Vector3(width * 0.8, 0.12, 0.015), Vector3(x, 2.04, 0.74), red if k % 2 == 0 else cream)   # the scalloped edge
+
+	_solid(root, Vector3(2.0, 0.97, 0.9), Vector3(0.0, 0.485, 0.0))
+	return root
+
+
 # A cupboard, 1.0 x 0.5 x 1.8, its back at -Z: a plank carcass on a plinth under a cornice, two doors on the front with iron hinges and handles.
 static func cupboard() -> Node3D:
 	_tier_materials()

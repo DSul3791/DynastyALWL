@@ -669,6 +669,27 @@ def plank_chest():
     return faces
 
 
+def sales_stall():
+    """The Sales stall (Dave 21 Dec 2026, R-TRADE-SALES-STALL): a plank counter, four posts and a striped awning (piece_look.gd sales_stall)."""
+    faces = box((0.0, 0.95, 0.0), (2.0, 0.05, 0.9), PLANK)
+    faces += box((0.0, 0.5, 0.43), (1.9, 0.8, 0.03), PLANK_DARK)
+
+    for s in (-1.0, 1.0):
+        faces += box((s * 0.94, 0.5, 0.0), (0.03, 0.8, 0.84), PLANK_DARK)
+        faces += box((s * 0.96, 1.08, 0.46), (0.08, 2.16, 0.08), PLANK_DARK)
+        faces += box((s * 0.96, 1.2, -0.46), (0.08, 2.4, 0.08), PLANK_DARK)
+
+    turn = rot_x(math.atan2(0.3, 1.2))
+
+    for k in range(8):
+        x = -1.1 + 0.275 * (k + 0.5)
+        colour = WOOL_RED if k % 2 == 0 else WOOL_CREAM
+        faces += moved(box((0.0, 0.0, 0.0), (0.275, 0.02, 1.24), colour), turn=turn, shift=(x, 2.25, 0.14))
+        faces += box((x, 2.04, 0.74), (0.22, 0.12, 0.015), colour)
+
+    return faces
+
+
 def tool_rack():
     faces = []
 
@@ -1222,6 +1243,7 @@ def _pieces():
         "canopy_bed": (lambda: bed(PLANK_DARK, LINEN, (60, 82, 120), posts=1.9, canopy=(150, 62, 48)), rot_y(math.radians(-55.0))),
         "chest": (woven_chest, FURNITURE_VIEW),
         "plank_chest": (plank_chest, FURNITURE_VIEW),
+        "sales_stall": (sales_stall, FURNITURE_VIEW),
         "tool_rack": (tool_rack, rot_y(math.radians(-20.0))),
         "hide_rug": (lambda: rug(None, None, hide=True, seed=160), rot_y(math.radians(-10.0)) @ rot_x(math.radians(20.0))),
         "wool_rug": (lambda: rug({0: WOOL_RED, 1: WOOL_CREAM, 2: (60, 82, 120)}, [0, 1, 0, 2, 0, 1, 0], fringe=WOOL_CREAM), rot_y(math.radians(-10.0)) @ rot_x(math.radians(20.0))),

@@ -533,6 +533,9 @@ func town_tool_offers(tool_class: String) -> Array:
 			var price: int = price_to_pay(TradePrices.shelf_value(row, _season_mult(row, npc_id)), float(_cfg().get("sell_markup", 1.3)) * supply(npc_id, str(id)))
 			out.append([str(npc_id), str(id), price, int(row.get("durability", 0)), int(row.get("value", 0))])
 
+	if items.stalls != null:
+		out.append_array(items.stalls.tool_offers(tool_class))   # players' sales stalls in a town (R-TRADE-SALES-STALL)
+
 	out.sort_custom(func(a, b): return int(a[4]) > int(b[4]) or (int(a[4]) == int(b[4]) and int(a[2]) < int(b[2])))   # equal tools: the cheapest first
 	return out
 
@@ -555,6 +558,9 @@ func town_item_offers(item_id: String) -> Array:
 
 		out.append([str(npc_id), item_id, price_to_pay(TradePrices.shelf_value(row, _season_mult(row, npc_id)), float(_cfg().get("sell_markup", 1.3)) * supply(npc_id, item_id)), lot])
 
+	if items.stalls != null:
+		out.append_array(items.stalls.item_offers(item_id))   # players' sales stalls in a town (R-TRADE-SALES-STALL)
+
 	out.sort_custom(func(a, b): return float(a[2]) / float(a[3]) < float(b[2]) / float(b[3]))
 	return out
 
@@ -571,6 +577,9 @@ func town_item_stocked(item_id: String) -> bool:
 # The town buys `count` units off the shelf at `copper` (an offer from town_tool_offers or town_item_offers): the coin goes into his purse.
 # False when he has fewer left.
 func town_buy(npc_id: String, item_id: String, copper: int, count: int = 1) -> bool:
+	if npc_id.begins_with("stall:"):
+		return items != null and items.stalls != null and bool(items.stalls.npc_buy(npc_id, item_id, copper, count))   # a player's sales stall: the coin goes into its till
+
 	if not has_shop(npc_id) or stock_of(npc_id, item_id) < count:
 		return false
 
