@@ -265,7 +265,9 @@ func _init() -> void:
 	give(items, "stick", 1)
 	give(items, "plant_fibre", 6)
 
-	while entries(items).size() < ItemsScript.CRAFT_QUEUE_ENTRIES - 1:
+	items._queue_of(1)   # the queue is made on first use
+
+	while entries(items).size() < ItemsScript.CRAFT_QUEUE_ENTRIES - 1 and entries(items).size() < 100:
 		entries(items).append([1, 1, []])   # a twine row stands in for a long queue; nothing ticks here
 
 	queue(items, 2, 1)
