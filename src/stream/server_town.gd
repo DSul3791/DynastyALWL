@@ -13,6 +13,7 @@ extends RefCounted
 
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file: whole-file writes
+const SurveyLine := preload("res://src/shared/survey_line.gd")   # the log section's planting grid: distance from the road
 const CFG_PATH := "res://data/npcs/town.json"
 const TALK_PATH := "res://data/npcs/town_talk.json"   # the staff's talk by role (Dave 21 Dec 2026: "Hello Friend", simple scripts for their roles)
 const FLORA_PATH := "res://data/tables/flora.json"   # the tree species: what the loggers may cut (_may_cut)
@@ -799,6 +800,9 @@ func _hold_for(rec: Dictionary, order: Dictionary) -> Array:
 	var kind: String = str(order.get("kind", ""))
 	var cls: String = _tool_class(kind)
 
+	if kind == "landing" and int(order.get("row", 0)) >= int(order.get("rows", 0)) and not bool(order.get("rocks_done", false)):
+		cls = "pick"   # the landing's boulders
+
 	if kind in ["road", "path"] and tools_of(rec, "axe") > 0:
 		var ws: Array = order.get("workers", [])
 
@@ -1135,6 +1139,7 @@ func tick(_delta: float) -> void:
 
 		_log(t, "day %d wages paid; funds %d copper%s" % [today, int(t["funds_copper"]), "; unpaid: " + ", ".join(unpaid) if not unpaid.is_empty() else ""])
 		_reopen_tools(t)
+		_routines(t)
 		_dirty = true
 		var reserve: int = 0   # tools come after all the wages, and only from the funds above tools.tool_reserve_days of wages (coordinator 20 Dec 2026: 3 copper axes took the funds from 408 to 89)
 
@@ -2427,16 +2432,28 @@ func plan_logging(t: Dictionary) -> void:
 	if road.is_empty():
 		return
 
+	_plan_logging_on(t, road, "_log")
+
+
+# The log orders along one road, from point `from` (an extension's first piece), ids "<town><tag><piece>".
+func _plan_logging_on(t: Dictionary, road: Dictionary, tag: String, from: int = 0) -> void:
 	var lc: Dictionary = cfg.get("logging", {})
 	var points: Array = road["points"]
 	var jobs: Array = t["jobs"]
+	var done_roads: Array = t.get("logged_roads", [])
 
-	for k in range(points.size() - 1):
-		jobs.append({"id": "%s_log%d" % [t["id"], k + 1], "kind": "log", "name": "%s logging %d" % [road["name"], k + 1], "a": points[k], "b": points[k + 1], "n": 2,
-			"prio": int(lc.get("prio", 500)) + k, "after": ["%s_%s_%d" % [t["id"], road["to"], k + 1]], "felled": 0, "empty": 0, "piles": {}, "pile_order": []})
+	if not done_roads.has(str(road["name"])):
+		done_roads.append(str(road["name"]))
+
+	t["logged_roads"] = done_roads
+	var base: int = int(lc.get("prio", 500)) + 100 * (done_roads.find(str(road["name"])))   # later roads after the earlier ones
+
+	for k in range(from, points.size() - 1):
+		jobs.append({"id": "%s%s%d" % [t["id"], tag, k + 1], "kind": "log", "name": "%s logging %d" % [road["name"], k + 1], "a": points[k], "b": points[k + 1], "n": 2,
+			"prio": base + k, "after": ["%s_%s_%d" % [t["id"], road["to"], k + 1]], "felled": 0, "empty": 0, "piles": {}, "pile_order": []})
 		_order_ready(jobs.back())
 
-	_log(t, "Pax: logging along %s in %d pieces, the town's end first" % [road["name"], points.size() - 1])
+	_log(t, "Pax: logging along %s in %d pieces, the town's end first" % [road["name"], points.size() - 1 - from])
 
 
 # The road toward the mountains: Mountain Rd, or the main road nearest its heading when another road serves it. {} with no mountains.
@@ -2470,16 +2487,284 @@ func plan_mining(t: Dictionary) -> void:
 		_log(t, "Pax: no road to the mountains, no mining")
 		return
 
+	_plan_mining_on(t, road, 0)
+	_log(t, "Pax: mining along %s in %d pieces, the town's end first" % [road["name"], (road["points"] as Array).size() - 1])
+
+
+# The mine orders for the road's pieces from `from` on. With mining.area_pieces (Dave 21 Dec 2026: "first they prepare a landing area where the
+# road comes in... clear all the boulders in one area and put them into a stockpile... It should be very systematic"), each area of that many
+# pieces starts with a landing order (_plan_landing) and its mine orders come after it; their stockpiles stand on the landing.
+func _plan_mining_on(t: Dictionary, road: Dictionary, from: int) -> void:
 	var mc: Dictionary = cfg.get("mining", {})
 	var points: Array = road["points"]
 	var jobs: Array = t["jobs"]
+	var per: int = int(mc.get("area_pieces", 0))
+	var landing: Dictionary = {}
 
-	for k in range(points.size() - 1):
-		jobs.append({"id": "%s_mine%d" % [t["id"], k + 1], "kind": "mine", "name": "%s mining %d" % [road["name"], k + 1], "a": points[k], "b": points[k + 1], "n": 2,
-			"prio": int(mc.get("prio", 600)) + k, "after": ["%s_%s_%d" % [t["id"], road["to"], k + 1], "%s_yard1" % t["id"]], "empty": 0, "pack": {}})
+	for k in range(from, points.size() - 1):
+		var job: Dictionary = {"id": "%s_mine%d" % [t["id"], k + 1], "kind": "mine", "name": "%s mining %d" % [road["name"], k + 1], "a": points[k], "b": points[k + 1], "n": 2,
+			"prio": int(mc.get("prio", 600)) + k, "after": ["%s_%s_%d" % [t["id"], road["to"], k + 1], "%s_yard1" % t["id"]], "empty": 0, "pack": {}}
+
+		if per > 0:
+			if landing.is_empty() or (k - from) % per == 0:
+				landing = _plan_landing(t, road, k)
+
+			job["after"].append(str(landing["id"]))
+			job["area"] = int(landing["area"])
+			job["dig_at"] = _stock_spot(landing, (k - from) % per + 1)
+
+		jobs.append(job)
+		_order_ready(job)
+
+
+# The landing for the mining area that starts at road piece k: mining.landing.half_l by half_w beside the road's town end of the piece, on the
+# dry side. Its order clears the trees (the logs lie aside), breaks every boulder on it onto its stockpile, then levels it for the wagon.
+func _plan_landing(t: Dictionary, road: Dictionary, k: int) -> Dictionary:
+	var lc: Dictionary = cfg.get("mining", {}).get("landing", {})
+	var points: Array = road["points"]
+	var a: Vector2 = Vector2(float(points[k][0]), float(points[k][1]))
+	var along: Vector2 = (Vector2(float(points[k + 1][0]), float(points[k + 1][1])) - a).normalized()
+	var hl: float = float(lc.get("half_l", 15.0))
+	var hw: float = float(lc.get("half_w", 10.0))
+	var out: float = float(lc.get("off_road_m", 3.0)) + hw
+	var c: Vector2 = a + along * hl + along.orthogonal() * out
+
+	if _wet(c):
+		c = a + along * hl - along.orthogonal() * out   # the other side of the road
+
+	var area: int = int(t.get("mine_areas", 0)) + 1
+	t["mine_areas"] = area
+	var patches: Array = []
+	var g: float = float(cfg.get("yard_patch_m", 4.0))
+	var u: float = -hl + g * 0.5
+
+	while u < hl:
+		var v: float = -hw + g * 0.5
+
+		while v < hw:
+			var p: Vector2 = c + along * u + along.orthogonal() * v
+			patches.append([snappedf(p.x, 0.1), snappedf(p.y, 0.1)])
+			v += g
+
+		u += g
+
+	var job: Dictionary = {"id": "%s_landing%d" % [t["id"], area], "kind": "landing", "name": "the mining landing %d" % area, "area": area,
+		"rect": {"x": c.x, "z": c.y, "dir": along.angle(), "half_l": hl, "half_w": hw}, "rows": int(ceil(hw)) + 1, "row": 0,
+		"patches": patches, "i": 0, "tries": 0, "y": float(ground_height.call(c.x, c.y)) if ground_height.is_valid() else 0.0,
+		"a": points[k], "b": points[k + 1], "n": 2, "pack": {}, "prio": int(cfg.get("mining", {}).get("prio", 600)) + k,
+		"after": ["%s_%s_%d" % [t["id"], road["to"], k + 1], "%s_yard1" % t["id"]]}
+	job["dig_at"] = _stock_spot(job, 0)
+	(t["jobs"] as Array).append(job)
+	_order_ready(job)
+	_log(t, "Pax: mining landing %d by %s at %d, %d" % [area, road["name"], int(c.x), int(c.y)])
+	return job
+
+
+# Stockpile row `slot` on a landing: rows across its town end, 2.2 m apart (the kinds of one order lie side by side along the road: _pack_off).
+static func _stock_spot(landing: Dictionary, slot: int) -> Array:
+	var r: Dictionary = landing["rect"]
+	var dir: Vector2 = Vector2.from_angle(float(r["dir"]))
+	var p: Vector2 = Vector2(float(r["x"]), float(r["z"])) - dir * (float(r["half_l"]) - 3.0) + dir.orthogonal() * (-float(r["half_w"]) + 1.5 + 2.2 * float(slot))
+	return [snappedf(p.x, 0.1), snappedf(p.y, 0.1)]
+
+
+# A landing's log step (after its trees): the logs its clearing felled are carried off it, mining.landing.logs_a_step a step, onto piles of their
+# kind beside its town end. Left on it, every levelling edit woke them and they rolled (Lane A #2740: the log physics took 177 ms a frame while
+# the landings levelled). True while logs are left. Shortcut: the piles wait there; no haul order fetches them yet.
+func _landing_logs(t: Dictionary, job: Dictionary) -> bool:
+	if bool(job.get("logs_done", false)):
+		return false
+
+	var r: Dictionary = job["rect"]
+	var dir: Vector2 = Vector2.from_angle(float(r["dir"]))
+	var c: Vector2 = Vector2(float(r["x"]), float(r["z"]))
+	var reach: float = Vector2(float(r["half_l"]), float(r["half_w"])).length() + 2.0
+	var taken: Array = items.crew_take_logs(_v3(c), reach, int(cfg.get("mining", {}).get("landing", {}).get("logs_a_step", 4)))
+
+	if taken.is_empty():
+		job["logs_done"] = true
+		return false
+
+	var piles: Dictionary = job.get("log_piles", {})
+
+	for row in taken:
+		var kind: String = str(int(row[0]))
+
+		if not piles.has(kind):
+			piles[kind] = -1
+
+		var k: int = piles.keys().find(kind)
+		var spot: Vector2 = c - dir * (float(r["half_l"]) + 4.0) + dir.orthogonal() * (float(k) * 3.0 - float(r["half_w"]) * 0.5)
+		piles[kind] = items.crew_pile_logs(int(piles[kind]), _v3(spot), int(row[0]), int(row[1]), dir.orthogonal().angle(), str(t["id"]))
+
+	job["log_piles"] = piles
+	_dirty = true
+	return true
+
+
+# A landing's boulder step (after its trees): every rock on it is broken, the stones onto its stockpile for the wagon (_pack_off).
+# True while rock is left.
+func _landing_rocks(t: Dictionary, job: Dictionary) -> bool:
+	if bool(job.get("rocks_done", false)):
+		return false
+
+	if bool(job.get("deliver", false)):
+		return true
+
+	var mc: Dictionary = cfg.get("mining", {})
+	var r: Dictionary = job["rect"]
+	var dir: Vector2 = Vector2.from_angle(float(r["dir"]))
+	var c: Vector2 = Vector2(float(r["x"]), float(r["z"]))
+	var seg: Dictionary = {"a": _v3(c - dir * float(r["half_l"])), "b": _v3(c + dir * float(r["half_l"]))}
+	var got: Dictionary = items.crew_mine(seg, float(r["half_w"]), int(mc.get("stones_a_step", 2)), float(mc.get("ore_share", 0.3)))
+
+	if got.has("wait"):
+		_ground_wait(t, job)
+		return true
+
+	job.erase("wait_ms")
+
+	if got.is_empty():
+		if not (job.get("pack", {}) as Dictionary).is_empty():
+			_pack_off(t, job)
+			return true
+
+		job["rocks_done"] = true
+		_log(t, "%s: every boulder on it broken (%d stones)" % [job["name"], int(job.get("got", 0))])
+		return false
+
+	_mine_goods(job, got)
+
+	if _pack_total(job) >= _pack_size(job):
+		_pack_off(t, job)
+
+	return true
+
+
+# A mining order whose rocks wait for their ground to load: one log line after mining.wait_log_s real seconds (Lane A #2740: landing 3 stood
+# 600 s at its first step with no line saying why).
+func _ground_wait(t: Dictionary, job: Dictionary) -> void:
+	var now_ms: int = Time.get_ticks_msec()
+
+	if not job.has("wait_ms") or now_ms < int(job["wait_ms"]):
+		job["wait_ms"] = now_ms
+	elif now_ms - int(job["wait_ms"]) > int(float(cfg.get("mining", {}).get("wait_log_s", 120.0)) * 1000.0) and not bool(job.get("wait_said", false)):
+		job["wait_said"] = true
+		_log(t, "%s waits for its ground to load (%d s); the rocks round it are not laid out yet" % [str(job.get("name", "mining")), int((now_ms - int(job["wait_ms"])) / 1000.0)])
+
+
+# The goods of one pick step into the order's pack (and its count for the area: _next_mining_area).
+func _mine_goods(job: Dictionary, got: Dictionary) -> void:
+	var pack: Dictionary = job.get("pack", {})
+	job["at"] = [got["pos"].x, got["pos"].z]
+
+	for row in got["goods"]:
+		pack[str(int(row[0]))] = int(pack.get(str(int(row[0])), 0)) + int(row[1])
+		job["got"] = int(job.get("got", 0)) + int(row[1])
+		_credit_value(job, items.town_item_id(int(row[0])), int(row[1]))
+
+	job["pack"] = pack
+
+
+func _pack_total(job: Dictionary) -> int:
+	var total: int = 0
+
+	for kind in job.get("pack", {}):
+		total += int(job["pack"][kind])
+
+	return total
+
+
+# Each morning (_routines): every landing and mine order done, and the last area gave rock: the town's road goes on toward the mountains
+# (Dave 21 Dec 2026: "They can continue the road further in towards the mountains or up the hillside as long as it's traversable by wagon then
+# they can go to the next set of boulders"). mining.extend_pieces more pieces, each step the most uphill of the turns no steeper than the
+# wagon's grade (roads.max_slope_in) and dry; with its logging, its haul orders, a landing and mine orders. An area that gave no rock, a grade
+# too steep, water, or mining.max_areas areas: the road ends there.
+func _next_mining_area(t: Dictionary) -> void:
+	var mc: Dictionary = cfg.get("mining", {})
+
+	if not bool(t.get("mining", false)) or bool(t.get("mining_end", false)) or int(mc.get("area_pieces", 0)) <= 0:
+		return
+
+	var got: int = 0
+	var area: int = int(t.get("mine_areas", 0))
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) in ["mine", "landing"]:
+			if str(job["state"]) != "done":
+				return   # the area is not cleared yet
+
+			if int(job.get("area", 0)) == area:
+				got += int(job.get("got", 0))
+
+	var road: Dictionary = _mountain_road(t)
+
+	if got <= 0 or area >= int(mc.get("max_areas", 6)) or road.is_empty():
+		t["mining_end"] = true
+		_log(t, "Pax: no more rock this way; the miners' road ends here" if got <= 0 or road.is_empty() else "Pax: the miners have cleared %d areas; the road ends here" % area)
+		return
+
+	var points: Array = road["points"]
+	var from: int = points.size() - 1
+	var added: int = _extend_road(t, road, int(mc.get("extend_pieces", 8)))
+
+	if added == 0:
+		t["mining_end"] = true
+		_log(t, "Pax: the ground past %s is too steep or wet for a wagon; the road ends here" % road["name"])
+		return
+
+	var before: int = (t["jobs"] as Array).size()
+	_plan_logging_on(t, road, "_log", from)
+
+	if bool(t.get("carting", false)):
+		_add_carts(t, (t["jobs"] as Array).slice(before))
+
+	_plan_mining_on(t, road, from)
+	_log(t, "Pax: %s goes on %d pieces toward the mountains: the next mining area" % [road["name"], added])
+
+
+# Up to `n` more pieces on the road's far end at the wagon's grade; their road orders. Returns the pieces added.
+func _extend_road(t: Dictionary, road: Dictionary, n: int) -> int:
+	var rc: Dictionary = cfg.get("roads", {})
+	var step: float = float(rc.get("step_m", 25.0))
+	var grade: float = 1.0 / float(rc.get("max_slope_in", 8.0))
+	var points: Array = road["points"]
+
+	if points.size() < 2 or not ground_height.is_valid():
+		return 0
+
+	var at: Vector2 = Vector2(float(points[-1][0]), float(points[-1][1]))
+	var heading: float = (at - Vector2(float(points[-2][0]), float(points[-2][1]))).angle()
+	var jobs: Array = t["jobs"]
+	var rank: int = ["sea", "fresh", "mountain"].find(str(road["to"])) + 1
+	var added: int = 0
+
+	for _n in n:
+		var y0: float = float(ground_height.call(at.x, at.y))
+		var best: Vector2 = Vector2.INF
+		var best_rise: float = -INF
+
+		for k in range(-3, 4):
+			var next: Vector2 = at + Vector2.from_angle(heading + deg_to_rad(float(rc.get("turn_deg", 30.0))) * float(k) / 3.0) * step
+			var rise: float = (float(ground_height.call(next.x, next.y)) - y0) / step
+
+			if absf(rise) <= grade and not _wet(next) and rise - absf(float(k)) * 0.001 > best_rise:
+				best_rise = rise - absf(float(k)) * 0.001   # up the hill; straight on wins a tie
+				best = next
+
+		if best == Vector2.INF:
+			break
+
+		var k1: int = points.size()
+		points.append([snappedf(best.x, 0.1), snappedf(best.y, 0.1)])
+		jobs.append({"id": "%s_%s_%d" % [t["id"], road["to"], k1], "kind": "road", "name": "%s piece %d" % [road["name"], k1], "a": [at.x, at.y], "b": points[-1],
+			"n": int(ceil(at.distance_to(best) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": rank * 100 + 50 + k1, "after": [], "lanes": rc.get("lanes_m", [0.0])})
 		_order_ready(jobs.back())
+		heading = (best - at).angle()
+		at = best
+		added += 1
 
-	_log(t, "Pax: mining along %s in %d pieces, the town's end first" % [road["name"], points.size() - 1])
+	return added
 
 
 # Stage 7 (design plan "Hauling"): once the yard is ready, one haul order a logging piece, after that piece's logging: a worker drags the town's
@@ -2488,10 +2773,15 @@ func plan_mining(t: Dictionary) -> void:
 # pick, open to Dave: the sticks and twine are gathered, no cost; no trader sells a sleigh). Not drawn yet: the logs move with the hauler.
 func plan_carting(t: Dictionary) -> void:
 	t["carting"] = true
+	_add_carts(t, t["jobs"])
+
+
+# One haul order for each log order in `logs`.
+func _add_carts(t: Dictionary, logs: Array) -> void:
 	var jobs: Array = t["jobs"]
 	var add: Array = []
 
-	for job in jobs:
+	for job in logs:
 		if str(job.get("kind", "")) != "log":
 			continue
 
@@ -2628,7 +2918,7 @@ func _unload(t: Dictionary, job: Dictionary) -> void:
 # rest bought by Tom from the traders after the wages and tools), then a town sawyer saws yard logs into lumber on the yard's goods piles.
 
 static func _job_role(kind: String) -> String:
-	return str({"mine": "miner", "saw": "sawyer", "wagon": "carter", "smith": "smith"}.get(kind, "worker"))
+	return str({"mine": "miner", "landing": "miner", "saw": "sawyer", "wagon": "carter", "smith": "smith"}.get(kind, "worker"))
 
 
 func _fresh_road(t: Dictionary) -> Dictionary:
@@ -3557,7 +3847,10 @@ func _mine_step(t: Dictionary, job: Dictionary) -> bool:
 	var got: Dictionary = items.crew_mine(_seg(job), float(mc.get("reach_m", 30.0)), int(mc.get("stones_a_step", 2)), float(mc.get("ore_share", 0.3)))
 
 	if got.has("wait"):
+		_ground_wait(t, job)
 		return false   # no player near the piece: its rocks are not laid out
+
+	job.erase("wait_ms")
 
 	if got.is_empty():
 		if not pack.is_empty():
@@ -3572,19 +3865,9 @@ func _mine_step(t: Dictionary, job: Dictionary) -> bool:
 		return false
 
 	job["empty"] = 0
-	job["at"] = [got["pos"].x, got["pos"].z]
-	var total: int = 0
+	_mine_goods(job, got)
 
-	for row in got["goods"]:
-		pack[str(int(row[0]))] = int(pack.get(str(int(row[0])), 0)) + int(row[1])
-		_credit_value(job, items.town_item_id(int(row[0])), int(row[1]))
-
-	for kind in pack:
-		total += int(pack[kind])
-
-	job["pack"] = pack
-
-	if total >= _pack_size(job):
+	if _pack_total(job) >= _pack_size(job):
 		_pack_off(t, job)
 
 	return false
@@ -3599,7 +3882,7 @@ func _to_yard(job: Dictionary) -> void:
 # A full pack: to the yard on foot, or, once the town's wagon runs (_wagon_runs), onto the dig's piles by the road for the carter (Dave 20 Dec
 # 2026: the wagon fills with a mix at the dig site). One pile a kind, side by side works.wagon.dig_side_m off the piece's town end.
 func _pack_off(t: Dictionary, job: Dictionary) -> void:
-	if not _wagon_runs(t):
+	if not _wagon_runs(t) and str(job.get("kind", "")) != "landing":   # a landing's stones always go onto its own stockpile (Dave 21 Dec 2026: "put them into a stockpile"); Lane A #2740: landing 3's miner, sent on foot to the far yard with each pack, never came back to level it
 		_to_yard(job)
 		return
 
@@ -3645,7 +3928,7 @@ func _miners_switch(t: Dictionary) -> void:
 	var piled: float = 0.0
 
 	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) == "mine":
+		if str(job.get("kind", "")) in ["mine", "landing"]:
 			for kind in job.get("dig", {}):
 				piled += float(job["dig"][kind]) * items.crew_item_kg(items.town_item_id(int(kind)))
 
@@ -3736,7 +4019,7 @@ func _dig_to_fetch(t: Dictionary, min_kg: float) -> Dictionary:
 	var best_kg: float = min_kg - 0.001
 
 	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) != "mine" or not job.has("dig_at"):
+		if str(job.get("kind", "")) not in ["mine", "landing"] or not job.has("dig_at"):
 			continue
 
 		var kg: float = 0.0
@@ -3834,6 +4117,15 @@ func _deliver(t: Dictionary, job: Dictionary) -> void:
 	job["deliver"] = false
 	_dirty = true
 	_log(t, "%s: %s to the yard" % [str(job.get("name", "mining")), ", ".join(said)])
+
+	if job.has("phase_next"):   # a logger's litter or left-over seeds: the section's next step
+		var next: String = str(job["phase_next"])
+		job.erase("phase_next")
+
+		if next == "rest":
+			_rest(t, job)
+		else:
+			job["phase"] = next
 
 
 # Lays `count` of item number `kind` (a string) on the yard's goods pile of that kind (one pile per item along the yard's near end).
@@ -4037,6 +4329,12 @@ func _in_strip(a: Vector2, b: Vector2, p: Vector2) -> bool:
 func _log_step(t: Dictionary, job: Dictionary) -> bool:
 	var lc: Dictionary = cfg.get("logging", {})
 
+	if str(job.get("phase", "fell")) == "clean":
+		return _clean_step(t, job)
+
+	if str(job.get("phase", "fell")) == "plant":
+		return _plant_step(t, job)
+
 	if job.has("carry") and bool(items.crew_log_drop(_seg(job))):
 		return false   # the felled tree's logs come down: a step of its own (Lane A #2706: fell and lay took up to 103 ms)
 
@@ -4062,6 +4360,11 @@ func _log_step(t: Dictionary, job: Dictionary) -> bool:
 		job["empty"] = int(job.get("empty", 0)) + 1   # a flora chunk made later lists its trees on a later step
 
 		if int(job["empty"]) >= int(lc.get("empty_tries", 3)):
+			if bool(lc.get("cycle", false)) and int(job["felled"]) > 0:
+				job["phase"] = "clean"   # the section's routine (Dave 21 Dec 2026): stumps out, the litter up, the seeds in
+				_log(t, "%s: %d trees felled; the stumps and the litter next" % [job["name"], int(job["felled"])])
+				return false
+
 			return _finish(t, job, "%s done: %d trees felled" % [job["name"], int(job["felled"])])
 
 		return false
@@ -4070,8 +4373,200 @@ func _log_step(t: Dictionary, job: Dictionary) -> bool:
 	job["felled"] = int(job["felled"]) + 1
 	var at: Vector3 = tree["pos"]
 	job["at"] = [snappedf(at.x, 0.1), snappedf(at.z, 0.1)]
+	var stood: Array = job.get("stood", [])
+	stood.append(job["at"])   # the replanting grid covers where the trees stood
+	job["stood"] = stood
 	job["carry"] = [at.x, at.y, at.z, float(tree["height"])]   # Lane A 19 Dec 2026: felling and piling in one step took up to 71 ms
 	return false
+
+
+# --- The loggers' section routine (Dave 21 Dec 2026: "the loggers work in sections. they cut down all the trees they are allowed to cut. then
+# they remove the stumps. then they clean up all the branches sticks seeds and leaves and take them to the storage yard. then they plant the
+# seeds in a tight grid. then they move to the next section. when the trees grow back they recut the first section... when there are no more
+# sections Pax assigns them a new area"). A section is one log order (a road piece, both sides). Thread picks, open to Dave: the grid is
+# logging.plant_grid_m (4 m) round each spot a tree stood, out of the road's clear strip; the seeds the litter held go in first, the rest go to the
+# yard; the order rests until logging.regrow_days, then reopens (its haul order too). ---
+
+# The stumps out, then the litter picked up: the tree seeds kept for the planting, the rest carried to the yard's goods piles.
+func _clean_step(t: Dictionary, job: Dictionary) -> bool:
+	var lc: Dictionary = cfg.get("logging", {})
+
+	if bool(job.get("deliver", false)):
+		return false   # on the way to the yard with the litter
+
+	var rows: Array = items.crew_pick_litter(_seg(job), float(lc.get("strip_m", 120.0)), int(lc.get("litter_a_step", 4)))
+	var pack: Dictionary = job.get("pack", {})
+	var seeds: Dictionary = job.get("seeds", {})
+
+	for row in rows:
+		if int(row[0]) <= 0:
+			continue
+
+		var id: String = items.town_item_id(int(row[0]))
+
+		if items.tree_seed_species(id) != "":
+			seeds[id] = int(seeds.get(id, 0)) + int(row[1])
+		else:
+			pack[str(int(row[0]))] = int(pack.get(str(int(row[0])), 0)) + int(row[1])
+
+	job["pack"] = pack
+	job["seeds"] = seeds
+
+	if not rows.is_empty():
+		return false
+
+	if not t.has("yard"):
+		pack.clear()   # no yard to carry it to: it stays where it lay (taken off the ground already; thread pick)
+
+	if not pack.is_empty():
+		job["phase_next"] = "plant"
+		_to_yard(job)   # plan() lays the pack on the goods piles on arrival
+		return false
+
+	job["phase"] = "plant"
+	return false
+
+
+# Up to logging.plant_a_step seeds go in on the grid round the spots the trees stood; the order rests once the seeds or the spots run out.
+func _plant_step(t: Dictionary, job: Dictionary) -> bool:
+	var lc: Dictionary = cfg.get("logging", {})
+
+	if not job.has("grid"):
+		job["grid"] = _plant_grid(job)
+
+	var grid: Array = job["grid"]
+	var seeds: Dictionary = job.get("seeds", {})
+	var n: int = int(lc.get("plant_a_step", 4))
+
+	while n > 0 and not grid.is_empty() and not seeds.is_empty():
+		var kind: String = str(seeds.keys()[0])
+		var p: Array = grid.pop_back()
+
+		if items.crew_plant_tree(kind, Vector2(float(p[0]), float(p[1]))):
+			job["planted"] = int(job.get("planted", 0)) + 1
+			job["at"] = p
+
+		seeds[kind] = int(seeds[kind]) - 1
+
+		if int(seeds[kind]) <= 0:
+			seeds.erase(kind)
+
+		n -= 1
+
+	if not grid.is_empty() and not seeds.is_empty():
+		return false
+
+	job.erase("grid")
+	job.erase("stood")
+
+	if not seeds.is_empty() and t.has("yard"):
+		var pack: Dictionary = {}
+
+		for kind in seeds:
+			pack[str(items.town_item_number(kind))] = int(seeds[kind])   # the seeds left over go to the yard
+
+		job.erase("seeds")
+		job["pack"] = pack
+		job["phase_next"] = "rest"
+		_to_yard(job)
+		return false
+
+	return _rest(t, job)
+
+
+# The section is done: it rests until its trees grow back (_routines reopens it).
+func _rest(t: Dictionary, job: Dictionary) -> bool:
+	var lc: Dictionary = cfg.get("logging", {})
+	job.erase("seeds")
+	job["phase"] = "fell"
+	job["regrow_at"] = _now() + float(lc.get("regrow_days", 6.0)) * DAY_S
+	_segs.erase(str(job["id"]))   # the recut lists the piece afresh (the grown planted trees too)
+	return _finish(t, job, "%s done: %d trees felled, %d seeds planted; it grows back by day %d" % [job["name"], int(job["felled"]), int(job.get("planted", 0)), _day(float(job["regrow_at"]))])
+
+
+# The 4 m grid spots round the spots the trees stood (logging.plant_grid_m), outside the road's clear strip and on dry, non-sand ground.
+func _plant_grid(job: Dictionary) -> Array:
+	var lc: Dictionary = cfg.get("logging", {})
+	var g: float = float(lc.get("plant_grid_m", 4.0))
+	var keep_off: float = float(lc.get("plant_off_road_m", 6.0))
+	var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
+	var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
+	var seen: Dictionary = {}
+	var out: Array = []
+
+	for s in job.get("stood", []):
+		for i in range(-1, 2):
+			for j in range(-1, 2):
+				var p: Vector2 = Vector2(snappedf(float(s[0]), g) + float(i) * g, snappedf(float(s[1]), g) + float(j) * g)
+
+				if seen.has(p):
+					continue
+
+				seen[p] = true
+
+				if SurveyLine.offset(a, b, p).x >= keep_off and not _wet(p) and _in_strip(a, b, p):
+					out.append([p.x, p.y])
+
+	return out
+
+
+# Each morning (Dave 21 Dec 2026): the rested log orders whose trees grew back open again (their haul orders too); with no log order left to
+# work, Pax gives the loggers the next main road (_more_logging). Then the miners' next area (_next_mining_area).
+func _routines(t: Dictionary) -> void:
+	var now: float = _now()
+	var open: bool = false
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) != "log":
+			continue
+
+		if str(job["state"]) != "done":
+			open = true
+			continue
+
+		if job.has("regrow_at") and now >= float(job["regrow_at"]):
+			job.erase("regrow_at")
+			job.erase("done")
+			job["state"] = "open"
+			job["felled"] = 0
+			job["empty"] = 0
+			job["planted"] = 0
+			open = true
+			_reopen_cart(t, str(job["id"]))
+			_log(t, "Pax: %s has grown back; the loggers cut it again" % job["name"])
+
+	if not open and t.has("logged_roads"):   # the logging started (plan_logging), and no order is left to work
+		_more_logging(t)
+
+	_next_mining_area(t)
+	_dirty = true
+
+
+func _reopen_cart(t: Dictionary, log_id: String) -> void:
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) == "cart" and str(job.get("src", "")) == log_id and str(job["state"]) == "done":
+			job.erase("done")
+			job["state"] = "open"
+			job["load"] = {}
+			job["deliver"] = false
+
+
+# No log order left to work: Pax plans the logging along the next main road not logged yet (Mountain Rd first, then the others in their
+# order). None left: the loggers wait for the regrowth.
+func _more_logging(t: Dictionary) -> void:
+	var done_roads: Array = t.get("logged_roads", [])
+
+	for road in t.get("roads", []):
+		if done_roads.has(str(road["name"])):
+			continue
+
+		var before: int = (t["jobs"] as Array).size()
+		_plan_logging_on(t, road, "_log_%s" % str(road["to"]))
+
+		if bool(t.get("carting", false)):
+			_add_carts(t, (t["jobs"] as Array).slice(before))
+
+		return
 
 
 # The logs of a tree felled at `at` (its height `height`) onto this piece's roadside pile on the tree's side.
@@ -5438,7 +5933,7 @@ func work_spot(rec: Dictionary) -> Vector3:
 		var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
 		var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
 		at = a.lerp(b, clampf(floorf(float(job["i"]) / float((job.get("lanes", [0.0]) as Array).size())) / float(maxi(int(job["n"]) - 1, 1)), 0.0, 1.0))
-	elif str(job["kind"]) == "mine" and bool(job.get("deliver", false)):
+	elif str(job["kind"]) in ["mine", "log", "landing"] and bool(job.get("deliver", false)):
 		var g: Vector3 = _goods_spot(t["yard"], 0)
 		at = Vector2(g.x, g.z)
 	elif str(job["kind"]) in ["build", "saw", "smith", "fuel"]:
@@ -5453,6 +5948,8 @@ func work_spot(rec: Dictionary) -> Vector3:
 			p1 = [yp.x, yp.z]
 
 		at = Vector2(float(p1[0]), float(p1[1]))
+	elif str(job["kind"]) == "landing" and int(job["row"]) >= int(job["rows"]) and not bool(job.get("rocks_done", false)) and job.has("at"):
+		at = Vector2(float(job["at"][0]), float(job["at"][1]))   # at the boulder being broken
 	elif str(job["kind"]) in ["log", "mine"]:
 		var p0: Array = job["at"] if job.has("at") else job["a"]   # by the last tree felled, or at the piece's town end
 		at = Vector2(float(p0[0]), float(p0[1]))
@@ -5608,6 +6105,12 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 			job["row"] = int(job["row"]) + 1
 
 		return false
+
+	if str(job["kind"]) == "landing" and _landing_logs(t, job):
+		return false   # the felled logs off the landing onto piles beside it before the rocks and the levelling
+
+	if str(job["kind"]) == "landing" and _landing_rocks(t, job):
+		return false   # every boulder on the landing broken before it is levelled
 
 	var patches: Array = job["patches"]
 

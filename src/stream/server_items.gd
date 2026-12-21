@@ -4137,7 +4137,7 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 	_logs.refresh_ground(centre, radius)   # the rolling world's ground copy there is built again from the ground as it is now
 
 	for id in logs_over:
-		_wake_log(id, true)
+		_wake_or_rest(id, true)
 
 	if loose.is_empty():
 		return
@@ -4147,7 +4147,7 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 	for id in loose:
 		_items[id]["pos"] = _edit_rest(_items[id]["pos"], centre, radius, near, fill)
 		_refile(id)
-		_wake_log(id, true)   # a log on ground that was dug or filled under it may roll, or fall
+		_wake_or_rest(id, true)   # a log on ground that was dug or filled under it may roll, or fall
 		_dirty = true
 
 
@@ -4487,7 +4487,7 @@ func _resettle_on(at: Vector3, reach: float) -> void:
 		if rest != it["pos"]:
 			it["pos"] = rest
 			_refile(id)
-			_wake_log(id)
+			_wake_or_rest(id)
 			_dirty = true
 
 
@@ -5480,8 +5480,47 @@ func _wake_log(id: int, undermined: bool = false) -> bool:
 		return false
 
 	_log_quiet.erase(id)
+	_log_awake.erase(id)   # a fresh push: its awake time starts again
 	_roll_look_in = 0.0   # look round it on the next tick
 	return true
+
+
+# A town crew's ground work (crew_level, crew_road_station, crew_mine) with no player near: a log it moves lies down on the ground at once and is
+# not put in the rolling world. Lane A #2740: road levelling woke the roadside logs one edit after another, and the log physics took a median
+# 144 ms a frame in the first minutes of a town. Nobody sees those logs roll; a player near (rolling.seen_m) sees them roll as before.
+var _crew_quiet: bool = false
+
+
+func _wake_or_rest(id: int, undermined: bool = false) -> void:
+	if not _crew_quiet or _logs.has(id) or _player_within(_items.get(id, {}).get("pos", Vector3.INF), float(_drops.get("rolling", {}).get("seen_m", 80.0)), 0):
+		_wake_log(id, undermined)
+		return
+
+	var it: Dictionary = _items.get(id, {})
+
+	if not _free_log(it) or not _log_supported(it, undermined):
+		return
+
+	var ground: float = float(_ground_top(it["pos"].x, it["pos"].z))
+
+	if is_nan(ground):
+		return
+
+	if not it.has("rot_y"):
+		it["rot_y"] = fposmod(float(id) * GOLDEN_ANGLE, TAU)
+
+	var r: float = _log_r(it)
+	var xf: Transform3D = _log_xf(it)
+	xf.origin.y = ground + r
+	xf = _log_on_ground(xf, r)
+	var angles: Vector3 = LyingLogsScript.angles_of(xf.basis)
+	it["pos"] = xf.origin - Vector3(0.0, r, 0.0)
+	it["rot_y"] = angles.x
+	it["pitch"] = angles.y
+	it["spin"] = angles.z
+	_refile(id)
+	_roll_moved[id] = true   # the players near get the new pose with the next roll send
+	_dirty = true
 
 
 func _log_body(id: int, asleep: bool) -> bool:
@@ -5739,6 +5778,9 @@ func _log_post(r: float, height: float) -> Shape3D:
 	return shape
 
 
+var _log_awake: Dictionary = {}   # log id -> real seconds awake in a row (_roll_tick: rolling.awake_most_s)
+
+
 func _roll_tick(delta: float) -> void:
 	if _logs.count() == 0 and _roll_moved.is_empty():
 		return
@@ -5760,9 +5802,19 @@ func _roll_tick(delta: float) -> void:
 		if not _free_log(it):
 			_logs.remove(id)
 			_log_quiet.erase(id)
+			_log_awake.erase(id)
 			continue
 
 		if _logs.asleep(id):
+			_log_awake.erase(id)
+			continue
+
+		_log_awake[id] = float(_log_awake.get(id, 0.0)) + delta
+
+		if float(_log_awake[id]) > float(cfg.get("awake_most_s", 30.0)):
+			_logs.sleep(id)   # awake this long it is caught jittering (or rolling down a long hill): it rests where it is (Lane A #2740: the log physics took 177 ms a frame for most of a run)
+			_log_awake.erase(id)
+			_log_quiet.erase(id)
 			continue
 
 		var xf: Transform3D = _logs.pose(id)
@@ -7415,7 +7467,9 @@ func crew_road_station(seg: Dictionary, i: int) -> bool:
 	var done: bool = _road_fell(seg, t, 1) == 0
 
 	if done and i < int(seg["n"]):
+		_crew_quiet = true
 		done = _road_station(-1, null, seg["a"], seg["b"], i, int(seg["n"]), 1) == 0
+		_crew_quiet = false
 
 	_road_fresh.append_array(range(first_new, _next_id))   # the new pieces go out with the road's quick sync, to the players near it
 	_road_near.append((seg["a"] as Vector3).lerp(seg["b"], t))
@@ -7449,6 +7503,11 @@ func crew_log_fell(seg: Dictionary, reach: float, may_cut: Callable) -> Dictiona
 
 	var a: Vector2 = Vector2(seg["a"].x, seg["a"].z)
 	var b: Vector2 = Vector2(seg["b"].x, seg["b"].z)
+
+	if not seg.has("grown"):
+		seg["grown"] = true   # the planted trees that grew up on the piece (Dave 21 Dec 2026: the loggers recut a section once it grows back): trees_along lists placer trees only
+		_list_grown(seg, a, b, reach)
+
 	var more: Array = trees_along.call(seg["a"], seg["b"], reach, (seg["a"] as Vector3).lerp(seg["b"], 0.5), seg["chunks"])
 
 	for found in more:
@@ -7515,7 +7574,87 @@ func crew_log_drop(seg: Dictionary) -> bool:
 	var first_new: int = _next_id
 	_road_drop(drop[0], drop[1], float(drop[2]))
 	_road_fresh.append_array(range(first_new, _next_id))
+	var litter: Array = seg.get("litter", [])   # the crown's and the stump's pieces, for the cleanup (crew_pick_litter)
+	seg["litter"] = litter
+
+	for id in range(first_new, _next_id):
+		if _items.has(id) and not _items[id].has("rot_y"):
+			litter.append(id)
 	_road_near.append(drop[0]["position"])
+	return true
+
+
+# The grown planted trees (saplings past SAPLING_GROWN_S, dynamic_tree_info) within `reach` of the line a-b, on seg["trees"] as crew_log_fell lists them.
+func _list_grown(seg: Dictionary, a: Vector2, b: Vector2, reach: float) -> void:
+	var now_s: float = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
+
+	for sapling in _saplings:
+		if now_s - float(sapling["planted_at"]) < SAPLING_GROWN_S:
+			continue
+
+		var p: Vector2 = Vector2(sapling["pos"].x, sapling["pos"].z)
+		var off: Vector2 = SurveyLine.offset(a, b, p)
+
+		if off.x > reach:
+			continue
+
+		var id: int = (int(sapling["species"]) << 16) | (0xFFFF - int(sapling["slot"]))
+		seg["trees"].append([Vector2i(int(sapling["chunk"][0]), int(sapling["chunk"][1])), id, off.x, 0.0])
+
+
+# A town logger's cleanup (Dave 21 Dec 2026: "clean up all the branches sticks seeds and leaves"). The first call breaks up the stumps left
+# standing within `reach` of the piece's line (a player's felling leaves one; a town felling takes it out with the tree). Then up to `most` of the
+# loose pieces the felling left (seg["litter"], crew_log_drop) are picked up. Returns [[item number, count], ...]; [] when none is left.
+func crew_pick_litter(seg: Dictionary, reach: float, most: int) -> Array:
+	var litter: Array = seg.get("litter", [])
+	seg["litter"] = litter
+
+	if not seg.has("stumps_out"):
+		seg["stumps_out"] = true
+		var a: Vector2 = Vector2(seg["a"].x, seg["a"].z)
+		var b: Vector2 = Vector2(seg["b"].x, seg["b"].z)
+
+		for id in _ids_near((seg["a"] as Vector3).lerp(seg["b"], 0.5), reach + a.distance_to(b) * 0.5):
+			var it: Dictionary = _items.get(id, {})
+
+			if it.is_empty() or not it.has("tree") or int(it["tree"].get("state", 0)) != 4 or SurveyLine.offset(a, b, Vector2(it["pos"].x, it["pos"].z)).x > reach:
+				continue
+
+			_items.erase(id)
+			var first_new: int = _next_id
+			_stump_pieces(id, it["pos"], float(it["tree"]["radius"]), true)
+			_road_fresh.append_array(range(first_new, _next_id))
+			litter.append_array(range(first_new, _next_id))
+			_road_near.append(it["pos"])
+
+		_road_sync_in = 0.0
+		return [[0, 0]]   # breaking the stumps is a step of its own
+
+	var out: Array = []
+
+	while not litter.is_empty() and out.size() < most:
+		var id: int = int(litter.pop_back())
+		var it: Dictionary = _items.get(id, {})
+
+		if it.is_empty() or it.has("by") or it.has("rot_y") or int(it.get("count", 0)) <= 0:
+			continue   # taken, piled or a log (the logs go on the roadside piles)
+
+		out.append([int(it["number"]), int(it["count"])])
+		_road_near.append(it["pos"])
+		_items.erase(id)
+		_dirty = true
+
+	return out
+
+
+# A town logger plants a tree seed (the item id of a drops.json trunk.felled_seeds seed) at `at` (flat; set on the ground). False when it is no
+# tree seed. The sapling grows as a player's does (_plant_sapling).
+func crew_plant_tree(item_id: String, at: Vector2) -> bool:
+	if tree_seed_species(item_id) == "":
+		return false
+
+	var y: float = float(_ground_top(at.x, at.y)) if ground_height.is_valid() or ground_now.is_valid() else 0.0
+	_plant_sapling(CREW_PEER, item_id, Vector3(at.x, 0.0 if is_nan(y) else y, at.y))
 	return true
 
 
@@ -7587,7 +7726,9 @@ func crew_mine(seg: Dictionary, reach: float, most: int, ore_share: float) -> Di
 	if int(it["count"]) <= 0 and (RockSkirt.variant_of(info) < 0 or RockSkirt.all_spent(info)):
 		_items.erase(best)
 
+	_crew_quiet = true
 	_resettle_on(pos, size_was)
+	_crew_quiet = false
 	_road_near.append(pos)
 	return {"pos": pos, "goods": goods.keys().map(func(k): return [int(k), int(goods[k])])}
 
@@ -8248,7 +8389,10 @@ func crew_level(at: Vector3, spots: Array, target: float, max_ops: int) -> int:
 		reach = maxf(reach, (offset as Vector2).length())
 
 	var near: Array = edits_near.call(at, reach + LEVEL_SPHERE_M + 1.0) if edits_near.is_valid() else []
-	return maxi(_level_ground(at, spots, target, near.duplicate(), [], [], Callable(), max_ops), 0)
+	_crew_quiet = true
+	var done: int = maxi(_level_ground(at, spots, target, near.duplicate(), [], [], Callable(), max_ops), 0)
+	_crew_quiet = false
+	return done
 
 
 
@@ -10283,6 +10427,8 @@ func _wood_tick(spent: float) -> void:
 	for row in _heat_rows():   # lit campfires and lit Fireplaces and braziers dry the wood round them alike
 		heat.append([row[0], float((row[1] as Dictionary).get("heat_radius_m", 4.0))])
 
+	var rain_of_cell: Dictionary = {}
+
 	for id in _items:
 		var it: Dictionary = _items[id]
 
@@ -10296,8 +10442,19 @@ func _wood_tick(spent: float) -> void:
 			continue
 
 		var full: int = table.wet_units(int(it["number"]))
+		var wear: int = int(it.get("wear", 0))
+		var pos: Vector3 = it["pos"]
+		var cell: Vector3i = Vector3i(floori(pos.x / 32.0), floori(pos.y / 16.0), floori(pos.z / 32.0))   # weather is the same over a 32 m cell (16 m of height for snow): one weather call a cell a tick (town log piles hold many logs)
 
-		if _rain_here(it["pos"]) >= rain_from and not (cover_at.is_valid() and float(cover_at.call(it["pos"])) > 0.5):
+		if not rain_of_cell.has(cell):
+			rain_of_cell[cell] = _rain_here(pos)
+
+		var wet_here: bool = float(rain_of_cell[cell]) >= rain_from
+
+		if not wet_here and wear <= 0:   # dry and no rain: nothing changes, so no cover call
+			continue
+
+		if wet_here and not (cover_at.is_valid() and float(cover_at.call(pos)) > 0.5):
 			if int(it.get("wear", 0)) < full:
 				it["wear"] = full
 				_dirty = true
