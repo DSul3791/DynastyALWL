@@ -44,11 +44,14 @@ func _init() -> void:
 		check(VitalsRules.edible(id, items._vitals_cfg), "%s is food in vitals.json" % id)
 		var v: Dictionary = items.vitals_of(1)
 		v["fed"] = 1000.0
+		v["sick"] = 0.0
+		items.tried_of(1)[id] = "ok"   # known to the character: no first-hour grace, so the stomach pays
 		items._last_eat.clear()
 		items.action(1, Net.ACT_EAT, items.inventory_of(1).numbers.find(items.table.number_of(id)), 0, 0, Vector3.ZERO)
 		gains[id] = float(v["fed"]) - 1000.0
 		check(gains[id] > 0.0, "eating one %s raises the stomach (%d)" % [id, int(gains[id])])
 		check(items.inventory_of(1).count_of(items.table.number_of(id)) == 1, "and uses up one %s" % id)
+		check((float(v.get("sick", 0.0)) > 0.0) == (id == "crab_apples"), "raw crab apples make you sick, wild and orchard apples do not (Dave 21 Dec 2026; %s)" % id)
 
 	# QA #30 (2 Dec 2026): wild cabbage (sea cabbage gives the Cabbage item) could not be eaten. Raw garden vegetables are food too.
 	for id in ["cabbage", "carrot", "turnip", "peas", "beet"]:

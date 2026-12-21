@@ -335,7 +335,7 @@
 		"crab_apples": {
 			"name": "Crab apples",
 			"kind": "material",
-			"description": "Hard, sour little green apples. Edible raw, better cooked with honey.",
+			"description": "Hard, sour little green apples. Raw they upset the stomach; cook them with honey.",
 			"how_to_get": [
 				"From a felled wild apple",
 				"Harvested from wild apple"

@@ -17827,6 +17827,8 @@ func _raw_sickness(peer: int, item_id: String) -> void:
 		_infect(peer, item_id, hours, float(odds[item_id]))
 	elif hours > 0.0 and item_id.begins_with("unripe_"):
 		_harm_bite(peer, item_id, hours, "That fruit was not ripe. Your stomach cramps.", false)   # Dave 19 Dec 2026: unripe fruit tastes bad and upsets the stomach
+	elif hours > 0.0 and item_id == "crab_apples":
+		_harm_bite(peer, item_id, hours, "Those crab apples were too sour. Your stomach cramps.", false)   # Dave 21 Dec 2026: "Summer Apples shouldn't crab apples will"
 	elif hours > 0.0:
 		_harm_bite(peer, item_id, hours, "That should have been cooked. Your stomach turns.")
 	else:
