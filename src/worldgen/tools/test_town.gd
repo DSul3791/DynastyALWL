@@ -328,6 +328,7 @@ func _test_startup() -> void:
 		steps += 1
 
 	check(int(job.get("picks_made", 0)) == 3 and ft.bought == 0 and TownScript._bag_size(t) == 4, "3 crew pickaxes, then 4 tools in Tom's bag; nothing sold from afar (Dave 21 Dec 2026) (%d steps, %s)" % [steps, str(t.get("sell_bag", {}))])
+	town.cfg["sell_to"] = []   # startup.buyers only: Hob
 	town.npcs.npcs["hob"] = {"id": "hob", "pos": Vector3(60.0, 10.0, 0.0)}
 	var tom: Dictionary = {"id": "su_tom", "town": "su", "role": "manager", "slot": 0}
 	var tom_npc: Dictionary = {"id": "su_tom", "pos": Vector3(0.0, 10.0, 0.0)}
@@ -740,6 +741,26 @@ func _init() -> void:
 	clock += 3600.0
 	again[0].tick(1.0)
 	again[0].tick(1.0)
+	check(sales.bought == 0 and int(t2.get("lot_due", -1)) == again[0]._day(clock), "10 AM: the day's lot is due; nothing is sold from afar (Dave 21 Dec 2026)")
+	var tom_id: String = str((t2["staff"] as Array).filter(func(id): return str(again[0].staff[id]["role"]) == "manager")[0])
+	var tom_body: Dictionary = {"id": tom_id, "pos": Vector3(float(t2["x"]), 10.0, float(t2["z"]))}
+	again[1].npcs["hob"] = {"id": "hob", "pos": Vector3(float(t2["x"]) + 120.0, 10.0, float(t2["z"]))}
+	var walks: int = 0
+	var at_yard: bool = false
+
+	for _n in 200:
+		var leg: Dictionary = again[0]._sell_round(t2, again[0].staff[tom_id], tom_body)
+
+		if leg.has("goal"):
+			walks += 1
+			tom_body["pos"] = leg["goal"]
+		elif leg.is_empty():
+			break
+
+		at_yard = at_yard or (t2.get("sell_round", {}) as Dictionary).has("lot")
+
+	(again[1].npcs as Dictionary).erase("hob")
+	check(walks >= 2 and at_yard and not t2.has("sell_round"), "Tom walks to the yard for the lot, then to the vendor (%d walks)" % walks)
 	check(sales.bought == 10 and int(t2["funds_copper"]) == before_sale + 20, "Tom sold the ten logs for 20 copper, once (%d logs, funds %d -> %d)" % [sales.bought, before_sale, int(t2["funds_copper"])])
 	check(int(fake.piles.get(900, -1)) == 0, "the pile is empty")
 	var miners: int = (t2["staff"] as Array).filter(func(id): return str(again[0].staff[id]["role"]) == "miner").size()

@@ -4656,17 +4656,20 @@ static func _bag_size(t: Dictionary) -> int:
 	return n
 
 
-# Tom's sale round: with startup.sell_load tools in his bag (or any once the tools order is done for the day), he walks to each buyer
-# (startup.buyers) in turn, sells there what that vendor takes, and walks on. No sale from afar. When the round ends with tools left, the
-# vendors are full for the day: the rest go into the town's tool stock. {} when he has no round to walk.
+# Tom's sale round (Dave 21 Dec 2026: "the npcs will actually have to do the actions on the server to accomplish the goals this way the town
+# feels alive"): no sale from afar. With startup.sell_load tools in his bag (or any once the tools order is done), or the day's yard lot due
+# (_sell, from sell_hour), he walks: to the yard first for the lot (_load_lot), then to each vendor (sell_to and startup.buyers) in turn,
+# where that vendor buys what he takes, then back to the yard with what is left of the lot. Tools left at the end: the vendors are full
+# today and the town keeps them. Shortcut: what he carries is not drawn. {} when he has no round to walk.
 func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var sc: Dictionary = cfg.get("startup", {})
 	var bag: Dictionary = t.get("sell_bag", {})
 	var round: Dictionary = t.get("sell_round", {})
 	var today: int = _day(_now())
+	var near_m: float = float(sc.get("sell_near_m", 3.0))
 
 	if round.is_empty():
-		if _bag_size(t) <= 0 or trade == null or npcs == null or int(t.get("vendors_full_day", -1)) >= today:
+		if trade == null or npcs == null:
 			return {}
 
 		var tools_on: bool = false
@@ -4674,14 +4677,37 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		for j in t.get("jobs", []):
 			tools_on = tools_on or (str(j.get("kind", "")) == "tools" and str(j.get("state", "")) != "done")
 
-		if tools_on and _bag_size(t) < int(sc.get("sell_load", 4)):
+		var tools_go: bool = _bag_size(t) > 0 and int(t.get("vendors_full_day", -1)) < today and (not tools_on or _bag_size(t) >= int(sc.get("sell_load", 4)))
+		var lot_go: bool = int(t.get("lot_due", -1)) >= today and t.has("yard")
+
+		if not tools_go and not lot_go:
 			return {}
 
-		round = {"left": (sc.get("buyers", []) as Array).duplicate()}
+		var buyers: Array = (cfg.get("sell_to", []) as Array).duplicate()
+
+		for b in sc.get("buyers", []):
+			if not buyers.has(b):
+				buyers.append(b)
+
+		round = {"left": buyers, "yard": lot_go}
 		t["sell_round"] = round
-		_log(t, "Tom sets out with %d tools for the vendors" % _bag_size(t))
+		t.erase("lot_due")
+		_log(t, "Tom sets out to sell%s%s" % [" the yard's lot" if lot_go else "", " and %d tools" % _bag_size(t) if _bag_size(t) > 0 else ""])
+
+	if bool(round.get("yard", false)):   # to the yard for the lot
+		var y: Dictionary = t["yard"]
+		var at_yard: Vector3 = _goods_spot(y, 0)
+
+		if Vector2(at_yard.x - npc["pos"].x, at_yard.z - npc["pos"].z).length() > near_m + 1.0:
+			return {"goal": _via_road(rec, npc, at_yard), "mps": 1.6}
+
+		round["lot"] = _load_lot(t, y.get("pile_order", []), false, int(cfg.get("sell_logs_a_day", 20))) + _load_lot(t, y.get("goods", []), true, int(cfg.get("sell_goods_a_day", 60)))
+		round["yard"] = false
+		_dirty = true
+		return {"work": true}   # he loads the lot
 
 	var left: Array = round["left"]
+	var lot: Array = round.get("lot", [])
 
 	while not left.is_empty():
 		var vendor: Dictionary = (npcs.npcs as Dictionary).get(str(left[0]), {})
@@ -4692,29 +4718,45 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 		var at: Vector3 = vendor["pos"]
 
-		if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > float(sc.get("sell_near_m", 3.0)):
-			return {"goal": _via_road(rec, npc, at), "mps": 1.6}   # he walks there with the bag
+		if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > near_m:
+			return {"goal": _via_road(rec, npc, at), "mps": 1.6}   # he walks there with the goods
 
 		for tool_id in bag.keys():
-			while int(bag[tool_id]) > 0:
-				var got: Array = trade.town_sell(str(left[0]), str(tool_id), 1)
+			if int(bag[tool_id]) <= 0:
+				continue
 
-				if int(got[0]) <= 0:
-					break
+			var got: Array = trade.town_sell(str(left[0]), str(tool_id), int(bag[tool_id]))
 
-				bag[tool_id] = int(bag[tool_id]) - 1
-				t["funds_copper"] = int(t["funds_copper"]) + int(got[1])
-				t["tools_sold"] = int(t.get("tools_sold", 0)) + 1
+			if int(got[0]) <= 0:
+				continue
 
-				for j in t.get("jobs", []):
-					if str(j.get("kind", "")) == "tools":
-						j["sold_day"] = int(j.get("sold_day", 0)) + 1
+			bag[tool_id] = int(bag[tool_id]) - int(got[0])
+			t["funds_copper"] = int(t["funds_copper"]) + int(got[1])
+			t["tools_sold"] = int(t.get("tools_sold", 0)) + int(got[0])
 
-				_log(t, "Tom sold a %s to %s for %d copper; funds %d copper" % [tool_id, str(left[0]), int(got[1]), int(t["funds_copper"])])
+			for j in t.get("jobs", []):
+				if str(j.get("kind", "")) == "tools":
+					j["sold_day"] = int(j.get("sold_day", 0)) + int(got[0])
 
+			_log(t, "Tom sold %d %s to %s for %d copper; funds %d copper" % [int(got[0]), tool_id, str(left[0]), int(got[1]), int(t["funds_copper"])])
+
+		_sell_lot_to(t, lot, str(left[0]), str(rec.get("name", "Tom")))
 		left.pop_front()
 		_dirty = true
 		return {"work": true, "face": at}   # one vendor a step: the next on his next plan
+
+	var lot_left: int = 0
+
+	for row in lot:
+		lot_left += int(row[2])
+
+	if lot_left > 0 and t.has("yard"):   # back to the yard with what nobody bought
+		var back: Vector3 = _goods_spot(t["yard"], 0)
+
+		if Vector2(back.x - npc["pos"].x, back.z - npc["pos"].z).length() > near_m + 1.0:
+			return {"goal": _via_road(rec, npc, back), "mps": 1.6}
+
+		_unload_lot(t, lot)
 
 	t.erase("sell_round")
 
@@ -5374,10 +5416,8 @@ func _sell(now: float) -> void:
 			continue
 
 		t["sold_day"] = _day(now)
+		t["lot_due"] = _day(now)   # Tom walks it (Dave 21 Dec 2026: "the npcs will actually have to do the actions on the server"): _sell_round
 		_dirty = true
-		var y: Dictionary = t["yard"]
-		_sell_kinds(t, manager, y.get("pile_order", []), false, int(cfg.get("sell_logs_a_day", 20)))
-		_sell_kinds(t, manager, y.get("goods", []), true, int(cfg.get("sell_goods_a_day", 60)))   # stage 5: the miners' stone, flint and ore
 
 
 # The share of the yard's goods Tom sells (Dave 19 Dec 2026: "In the beginning, they sell anything to make money. Until they can afford to set
@@ -5410,10 +5450,24 @@ func _sell_part(t: Dictionary) -> float:
 	return float(t["sell_part"])
 
 
-# Up to `left` items off the yard's piles of these kinds (log piles, or the goods piles when `goods`) to the traders, the fullest purse first.
+# The whole deal in one call (tests; Tom's own sale walks it: _sell_round): load the lot at the yard, sell it to `sell_to`, put the rest back.
 func _sell_kinds(t: Dictionary, manager: String, kinds: Array, goods: bool, left: int) -> void:
+	var lot: Array = _load_lot(t, kinds, goods, left)
+	var buyers: Array = (cfg.get("sell_to", trade.traders()) as Array).duplicate()
+	buyers.sort_custom(func(a, b) -> bool: return trade.town_budget(str(a)) > trade.town_budget(str(b)))   # the most to spend on town goods first (E7)
+
+	for npc_id in buyers:
+		_sell_lot_to(t, lot, str(npc_id), str(staff.get(manager, {}).get("name", "Tom")))
+
+	_unload_lot(t, lot)
+
+
+# Tom at the yard takes the day's sale lot off the piles of these kinds (log piles, or the goods piles when `goods`): up to `left` items, the
+# goods the town keeps for its works left on their piles, only the month's share (_sell_part) of the rest. Rows [kind, item number, count, goods].
+func _load_lot(t: Dictionary, kinds: Array, goods: bool, left: int) -> Array:
 	var y: Dictionary = t["yard"]
 	var piles: Dictionary = y.get("piles", {})
+	var lot: Array = []
 
 	for kind in kinds:
 		if left <= 0:
@@ -5427,38 +5481,53 @@ func _sell_kinds(t: Dictionary, manager: String, kinds: Array, goods: bool, left
 		if int(took[1]) <= 0:
 			continue
 
-		var offer: int = int(ceil(float(took[1]) * _sell_part(t)))   # the rest goes back on the pile below, as unsold goods do
+		var offer: int = int(ceil(float(took[1]) * _sell_part(t)))
 
-		var item: String = items.town_item_id(int(took[0]))
-		var buyers: Array = []
+		if offer < int(took[1]):   # the share he does not sell stays on the pile
+			_put_back(t, str(kind), int(took[0]), int(took[1]) - offer, goods)
 
-		for npc_id in cfg.get("sell_to", trade.traders()):   # the start area's vendors, not a goblin camp's trader
-			if trade.town_buys(str(npc_id), item):
-				buyers.append(str(npc_id))
+		lot.append([str(kind), int(took[0]), offer, goods])
+		left -= offer
 
-		buyers.sort_custom(func(a: String, b: String) -> bool: return trade.town_budget(a) > trade.town_budget(b))   # the most to spend on town goods first (E7)
-		var deal: Array = [0, 0]
-		var buyer: String = ""
+	return lot
 
-		for npc_id in buyers:   # a vendor out of coin or at his day's limit: the next one (Dave 20 Dec 2026: sell what the vendors will buy)
-			if int(deal[0]) >= offer:
-				break
 
-			var part: Array = trade.town_sell(str(npc_id), item, offer - int(deal[0]))
+# Tom at vendor `npc_id`: that vendor buys what he will of the lot (a vendor out of coin or at his day's limit takes less: Dave 20 Dec 2026).
+func _sell_lot_to(t: Dictionary, lot: Array, npc_id: String, who: String) -> void:
+	for row in lot:
+		var item: String = items.town_item_id(int(row[1]))
 
-			if int(part[0]) > 0:
-				deal = [int(deal[0]) + int(part[0]), int(deal[1]) + int(part[1])]
-				buyer = str(npc_id) if buyer == "" else buyer + ", " + str(npc_id)
+		if int(row[2]) <= 0 or not trade.town_buys(npc_id, item):
+			continue
 
-		if int(deal[0]) < int(took[1]) and goods:
-			piles[kind] = items.crew_pile_goods(pile, at, int(took[0]), int(took[1]) - int(deal[0]), str(t["id"]))
-		elif int(deal[0]) < int(took[1]):
-			piles[kind] = items.crew_pile_logs(pile, at, int(took[0]), int(took[1]) - int(deal[0]), -Vector2.from_angle(float(y["dir"])).orthogonal().angle(), str(t["id"]))
+		var deal: Array = trade.town_sell(npc_id, item, int(row[2]))
 
 		if int(deal[0]) > 0:
-			left -= int(deal[0])
+			row[2] = int(row[2]) - int(deal[0])
 			t["funds_copper"] = int(t["funds_copper"]) + int(deal[1])
-			_log(t, "%s sold %d %s to %s for %d copper; funds %d copper" % [staff[manager]["name"], int(deal[0]), items.town_item_id(int(took[0])), buyer, int(deal[1]), int(t["funds_copper"])])
+			_dirty = true
+			_log(t, "%s sold %d %s to %s for %d copper; funds %d copper" % [who, int(deal[0]), item, npc_id, int(deal[1]), int(t["funds_copper"])])
+
+
+# What is left of the lot goes back on its yard piles.
+func _unload_lot(t: Dictionary, lot: Array) -> void:
+	for row in lot:
+		if int(row[2]) > 0:
+			_put_back(t, str(row[0]), int(row[1]), int(row[2]), bool(row[3]))
+			row[2] = 0
+
+
+func _put_back(t: Dictionary, kind: String, number: int, n: int, goods: bool) -> void:
+	var y: Dictionary = t["yard"]
+	var piles: Dictionary = y.get("piles", {})
+	var k: int = maxi((y.get("goods" if goods else "pile_order", []) as Array).find(kind), 0)
+	var at: Vector3 = _goods_spot(y, k) if goods else _pile_spot(y, k)
+	var pile: int = items.crew_pile_find(int(piles.get(kind, -1)), at, number, str(t["id"]))
+
+	if goods:
+		piles[kind] = items.crew_pile_goods(pile, at, number, n, str(t["id"]))
+	else:
+		piles[kind] = items.crew_pile_logs(pile, at, number, n, -Vector2.from_angle(float(y["dir"])).orthogonal().angle(), str(t["id"]))
 
 	y["piles"] = piles
 
