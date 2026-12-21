@@ -500,6 +500,9 @@ func _init() -> void:
 
 	clock = day_off + 6.5 * 3600.0
 	check(not town.plan(npc).has("face"), "a day off: no breakfast at the fire")
+	clock = day_off + 10.0 * 3600.0
+	var off_plan: Dictionary = town.plan(npc)
+	check(not off_plan.has("sleep") and (off_plan.has("face") or off_plan.has("goal")), "a day off, 10 AM: awake by the fire, not asleep (Dave 21 Dec 2026: they all slept on into the day) %s" % str(off_plan))
 	town.trade = null
 	clock = night_clock
 

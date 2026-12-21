@@ -626,7 +626,10 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		return _guard_plan(rec, npc)
 
 	if not on_shift(_now()):
-		if _meal_now(rec, _now()) == "":
+		var hour_now: float = fposmod(_now(), DAY_S) / 3600.0
+		var daylight: bool = hour_now >= float(shift_hours()[0]) and hour_now < float(shift_hours()[1])   # a day off (Dave 21 Dec 2026: they all slept on into the day)
+
+		if _meal_now(rec, _now()) == "" and not daylight:
 			var t_home: Dictionary = town_of(str(rec["town"]))
 
 			if str(t_home.get("inn", {}).get("state", "")) == "built" or not t_home.has("centre"):
@@ -644,7 +647,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 
 		var tt: Dictionary = town_of(str(rec["town"]))
 		var mid: Vector2 = Vector2(float(tt["centre"]["stone"][0]), float(tt["centre"]["stone"][1])) if tt.has("centre") else Vector2(float(tt["x"]), float(tt["z"]))
-		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false}   # a meal at the fire
+		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false}   # a meal at the fire, or a day off spent awake by it
 
 	var spot: Vector3 = stand_spot(rec)
 
