@@ -18,7 +18,7 @@ func check(ok: bool, what: String) -> void:
 		failures += 1
 
 
-func _initialize() -> void:   # not _init: the root is in the tree only from here (Lane A: global transforms read in _init were empty)
+func _initialize() -> void:
 	var holder: Node3D = Node3D.new()
 	get_root().add_child(holder)
 	var arms = Ragdoll.new(true)   # the arms rig (dynasty_arms.gd draws Dave's arms on these same bones)
@@ -27,6 +27,7 @@ func _initialize() -> void:   # not _init: the root is in the tree only from her
 	arms.skeleton.add_child(mod)
 	var lantern: Node3D = Node3D.new()
 	holder.add_child(lantern)
+	await process_frame   # the root is in the tree only once the loop runs (Lane A on #2756: global transforms were empty before)
 	var s: Skeleton3D = arms.skeleton
 	var arm: int = s.find_bone("arm_l")
 	var hand: int = s.find_bone("hand_l")
