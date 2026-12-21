@@ -3711,35 +3711,53 @@ static func shelf() -> Node3D:
 	return root
 
 
-# A sales stall (Dave 21 Dec 2026, R-TRADE-SALES-STALL: "like the old time vendors tables at a fair like a lemonade stand with an awning"),
-# 2.0 x 1.0 m, the customer's side at +Z: a plank counter 0.95 m high with a front board, four posts, and a striped cloth awning sloping from
-# 2.4 m at the back to 2.1 m at the front, out 0.3 m past the counter, with a scalloped edge along the front. The seller stands behind it.
-const STALL_STRIPES := 8
-
+# The Sales stall (Dave 21 Dec 2026, R-TRADE-SALES-STALL; his picture): 2.0 x 1.0, the front at +Z. Four braced posts hold a plain canvas awning that slopes
+# to the front, its front edge tied with rope. A plank back wall carries two shelves on brackets. A deep plank counter stands on a plank front panel with iron corner plates.
 static func sales_stall() -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
-	var red: StandardMaterial3D = _tone_mat(Color(0.68, 0.16, 0.13))
-	var cream: StandardMaterial3D = _tone_mat(Color(0.9, 0.85, 0.72))
-	_box(root, Vector3(2.0, 0.05, 0.9), Vector3(0.0, 0.95, 0.0), _planks)            # the counter top
-	_box(root, Vector3(1.9, 0.8, 0.03), Vector3(0.0, 0.5, 0.43), _planks)            # the front board
+	var canvas: StandardMaterial3D = _tone_mat(Color(0.74, 0.62, 0.44))
+	var rope: StandardMaterial3D = _tone_mat(Color(0.82, 0.72, 0.5))
+	var iron: StandardMaterial3D = _iron_mat()
+	var run: float = 1.25          # the awning, back (z -0.5, y 2.5) to front (z 0.75, y 2.3)
+	var drop: float = 0.2
+	var slope: float = atan2(drop, run)
+	var length: float = sqrt(run * run + drop * drop)
+	var brace: float = atan2(0.32, 0.36)
+
+	_box(root, Vector3(2.0, 0.06, 0.52), Vector3(0.0, 0.95, 0.21), _planks)          # the counter top
+	_box(root, Vector3(1.9, 0.86, 0.04), Vector3(0.0, 0.49, 0.47), _planks)          # the front panel
+	_box(root, Vector3(2.0, 0.08, 0.06), Vector3(0.0, 0.04, 0.48), _frame)           # the base rail
+	_box(root, Vector3(1.86, 2.25, 0.03), Vector3(0.0, 1.225, -0.47), _planks)       # the back wall
+
+	for y in [1.45, 1.78]:
+		_box(root, Vector3(1.6, 0.03, 0.16), Vector3(0.0, y, -0.38), _frame)          # a shelf
+		for x in [-0.7, 0.7]:
+			_box(root, Vector3(0.03, 0.08, 0.12), Vector3(x, y - 0.055, -0.4), _frame)  # its brackets
 
 	for s in [-1.0, 1.0]:
-		_box(root, Vector3(0.03, 0.8, 0.84), Vector3(s * 0.94, 0.5, 0.0), _planks)  # a side board
-		_box(root, Vector3(0.08, 2.16, 0.08), Vector3(s * 0.96, 1.08, 0.46), _frame)  # a front post
-		_box(root, Vector3(0.08, 2.4, 0.08), Vector3(s * 0.96, 1.2, -0.46), _frame)  # a back post
+		_box(root, Vector3(0.03, 0.86, 0.5), Vector3(s * 0.94, 0.49, 0.22), _planks)    # a counter side
+		_box(root, Vector3(0.1, 2.3, 0.1), Vector3(s * 0.96, 1.15, 0.45), _frame)       # a front post
+		_box(root, Vector3(0.1, 2.46, 0.1), Vector3(s * 0.96, 1.23, -0.45), _frame)     # a back post
+		_box_rot(root, Vector3(0.48, 0.07, 0.07), Vector3(s * 0.78, 2.06, 0.45), Vector3(0.0, 0.0, -s * brace), _frame)   # a knee brace
+		_box(root, Vector3(0.14, 0.14, 0.01), Vector3(s * 0.92, 0.1, 0.495), iron)      # the iron corner plates
+		_box(root, Vector3(0.1, 0.1, 0.01), Vector3(s * 0.92, 0.84, 0.495), iron)
+		_box(root, Vector3(0.1, 0.1, 0.01), Vector3(s * 0.88, 2.25, -0.45), iron)
+		_box_rot(root, Vector3(0.02, 0.14, length), Vector3(s * 1.1, 2.33, 0.125), Vector3(slope, 0.0, 0.0), canvas)   # a side flap
 
-	var drop: float = 0.3
-	var run: float = 1.2   # back post to 0.3 m past the front
-	var slope: float = atan2(drop, run)
-	var width: float = 2.2 / float(STALL_STRIPES)
+	_box(root, Vector3(2.0, 0.08, 0.08), Vector3(0.0, 2.27, 0.45), _frame)            # the front beam
+	_box(root, Vector3(2.0, 0.08, 0.08), Vector3(0.0, 2.42, -0.45), _frame)           # the back beam
 
-	for k in STALL_STRIPES:
-		var x: float = -1.1 + width * (float(k) + 0.5)
-		_box_rot(root, Vector3(width, 0.02, sqrt(run * run + drop * drop)), Vector3(x, 2.4 - drop * 0.5, -0.46 + run * 0.5), Vector3(slope, 0.0, 0.0), red if k % 2 == 0 else cream)
-		_box(root, Vector3(width * 0.8, 0.12, 0.015), Vector3(x, 2.04, 0.74), red if k % 2 == 0 else cream)   # the scalloped edge
+	for x in [-0.96, -0.32, 0.32, 0.96]:
+		_box_rot(root, Vector3(0.07, 0.07, length), Vector3(x, 2.34, 0.125), Vector3(slope, 0.0, 0.0), _frame)   # a rafter
 
-	_solid(root, Vector3(2.0, 0.97, 0.9), Vector3(0.0, 0.485, 0.0))
+	_box_rot(root, Vector3(2.2, 0.03, length), Vector3(0.0, 2.4, 0.125), Vector3(slope, 0.0, 0.0), canvas)   # the canvas
+	_box(root, Vector3(2.2, 0.16, 0.02), Vector3(0.0, 2.23, 0.76), canvas)            # its front flap
+
+	for k in 7:
+		_box(root, Vector3(0.025, 0.22, 0.025), Vector3(-0.9 + 0.3 * float(k), 2.22, 0.775), rope)   # a rope tie
+
+	_solid(root, Vector3(2.0, 0.98, 1.0), Vector3(0.0, 0.49, 0.0))
 	return root
 
 

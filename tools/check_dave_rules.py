@@ -1927,7 +1927,7 @@ def sales_stall():
     check("R-TRADE-SALES-STALL", st.get("stall") is True and int(st.get("slots", 0)) >= 60 and not st.get("lockable"), "the stall is a store of 60 slots or more, flagged stall, not code-locked")
     check("R-TRADE-SALES-STALL", bp["structure"] == "sales_stall" and bp.get("known") and int(bp.get("hammer", 0)) == 1, "anyone builds it with a hammer")
     look = (ROOT / "src/client/look_table.gd").read_text(encoding="utf-8")
-    check("R-TRADE-SALES-STALL", '"sales_stall": {"builder": "sales_stall"' in look, "it has its own look (counter and striped awning)")
+    check("R-TRADE-SALES-STALL", '"sales_stall": {"builder": "sales_stall"' in look, "it has its own look (counter, shelved back wall, canvas awning)")
 
 
 def item_purpose():

@@ -516,6 +516,7 @@ LINEN = (232, 224, 204)
 BLANKET = (150, 62, 48)
 WOOL_RED = (168, 64, 50)
 WOOL_CREAM = (226, 210, 176)
+CANVAS = (190, 158, 112)
 HIDE = (150, 112, 74)
 FUR = (122, 92, 64)
 IRON = (74, 72, 72)
@@ -670,22 +671,33 @@ def plank_chest():
 
 
 def sales_stall():
-    """The Sales stall (Dave 21 Dec 2026, R-TRADE-SALES-STALL): a plank counter, four posts and a striped awning (piece_look.gd sales_stall)."""
-    faces = box((0.0, 0.95, 0.0), (2.0, 0.05, 0.9), PLANK)
-    faces += box((0.0, 0.5, 0.43), (1.9, 0.8, 0.03), PLANK_DARK)
+    """The Sales stall (Dave 21 Dec 2026, R-TRADE-SALES-STALL, his picture): braced posts, a canvas awning with rope ties, a shelved back wall, a counter (piece_look.gd sales_stall)."""
+    run, drop = 1.25, 0.2
+    length = math.hypot(run, drop)
+    slope = rot_x(math.atan2(drop, run))
+    brace = math.atan2(0.32, 0.36)
+    faces = box((0.0, 0.95, 0.21), (2.0, 0.06, 0.52), PLANK)
+    faces += box((0.0, 0.49, 0.47), (1.9, 0.86, 0.04), PLANK_DARK)
+    faces += box((0.0, 0.04, 0.48), (2.0, 0.08, 0.06), BARK)
+    faces += box((0.0, 1.225, -0.47), (1.86, 2.25, 0.03), PLANK_DARK)
+
+    for y in (1.45, 1.78):
+        faces += box((0.0, y, -0.38), (1.6, 0.03, 0.16), PLANK)
 
     for s in (-1.0, 1.0):
-        faces += box((s * 0.94, 0.5, 0.0), (0.03, 0.8, 0.84), PLANK_DARK)
-        faces += box((s * 0.96, 1.08, 0.46), (0.08, 2.16, 0.08), PLANK_DARK)
-        faces += box((s * 0.96, 1.2, -0.46), (0.08, 2.4, 0.08), PLANK_DARK)
+        faces += box((s * 0.94, 0.49, 0.22), (0.03, 0.86, 0.5), PLANK_DARK)
+        faces += box((s * 0.96, 1.15, 0.45), (0.1, 2.3, 0.1), BARK)
+        faces += box((s * 0.96, 1.23, -0.45), (0.1, 2.46, 0.1), BARK)
+        faces += moved(box((0.0, 0.0, 0.0), (0.48, 0.07, 0.07), BARK), turn=rot_z(-s * brace), shift=(s * 0.78, 2.06, 0.45))
+        faces += box((s * 0.92, 0.1, 0.495), (0.14, 0.14, 0.01), IRON)
+        faces += box((s * 0.92, 0.84, 0.495), (0.1, 0.1, 0.01), IRON)
 
-    turn = rot_x(math.atan2(0.3, 1.2))
+    faces += box((0.0, 2.27, 0.45), (2.0, 0.08, 0.08), BARK)
+    faces += moved(box((0.0, 0.0, 0.0), (2.2, 0.03, length), CANVAS), turn=slope, shift=(0.0, 2.4, 0.125))
+    faces += box((0.0, 2.23, 0.76), (2.2, 0.16, 0.02), CANVAS)
 
-    for k in range(8):
-        x = -1.1 + 0.275 * (k + 0.5)
-        colour = WOOL_RED if k % 2 == 0 else WOOL_CREAM
-        faces += moved(box((0.0, 0.0, 0.0), (0.275, 0.02, 1.24), colour), turn=turn, shift=(x, 2.25, 0.14))
-        faces += box((x, 2.04, 0.74), (0.22, 0.12, 0.015), colour)
+    for k in range(7):
+        faces += box((-0.9 + 0.3 * k, 2.22, 0.775), (0.025, 0.22, 0.025), CORD)
 
     return faces
 
