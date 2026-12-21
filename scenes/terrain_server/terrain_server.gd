@@ -488,6 +488,7 @@ func _ready() -> void:
 			items.dev_place_later(dev_arg.trim_prefix("--dev-place="))   # placed as soon as the ground under it is loaded
 	items.tree_info = _tree_info
 	items.shrub_info = _shrub_info
+	items.plants_near = _plants_near
 	items.placer_has_id = func(chunk: Vector2i, id: int) -> bool: return (flora.items_of(flora.placer.normalize(chunk))["ids"] as PackedInt32Array).has(id)
 	items.standing_near = _standing_near
 	items.flora_near = _flora_near
@@ -3096,6 +3097,43 @@ func _standing_near(species_name: String, point: Vector3, radius: float) -> Arra
 					best = [d, trees["positions"][n]]
 
 	return [] if best.is_empty() else [best[1]]
+
+
+# Standing plants of `names` (flora.json) within `radius` (flat) of `point`, as [chunk, id, position, species name], from chunks already kept
+# only (never made on the main thread): a town worker going for plant fibre (server_items.crew_gather_find).
+func _plants_near(names: Array, point: Vector3, radius: float) -> Array:
+	var size: float = flora.placer.chunk_m
+	var home: Vector2i = Vector2i(int(floor(point.x / size)), int(floor(point.z / size)))
+	var reach: int = maxi(int(ceil(radius / size)), 1)
+	var found: Array = []
+
+	for dz in range(-reach, reach + 1):
+		for dx in range(-reach, reach + 1):
+			var corner: Vector2 = Vector2(float(home.x + dx) * size, float(home.y + dz) * size)
+
+			if Vector2(clampf(point.x, corner.x, corner.x + size) - point.x, clampf(point.z, corner.y, corner.y + size) - point.z).length() > radius:
+				continue
+
+			var chunk: Vector2i = flora.placer.normalize(home + Vector2i(dx, dz))
+			var plants: Dictionary = flora.items_cached(chunk)
+
+			if plants.is_empty():
+				continue
+
+			var gone: Array = flora.removed_in(chunk)
+
+			for n in range(plants["ids"].size()):
+				var at: Vector3 = plants["positions"][n]
+
+				if absf(at.x - point.x) > radius or absf(at.z - point.z) > radius or Vector2(at.x - point.x, at.z - point.z).length() > radius:
+					continue
+
+				var species: Dictionary = flora.placer._by_id.get(plants["ids"][n] >> 16, {})
+
+				if not species.is_empty() and names.has(str(species["name"])) and not gone.has(plants["ids"][n]):
+					found.append([chunk, int(plants["ids"][n]), at, str(species["name"])])
+
+	return found
 
 
 # A standing plant of one of `names` (flora.json) within `radius` of `point` (hot ground: a cactus beside a player, server_items _cactus_tick).
