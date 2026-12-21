@@ -189,6 +189,7 @@ class FakeItems:
 	func crew_recipe(item: String) -> Dictionary:
 		return {"wooden_cart_wheel": {"needs": [["lumber", 2], ["wooden_pin", 8], ["iron_band", 1]], "gives": 1}, "wooden_pin": {"needs": [["lumber", 1]], "gives": 20},
 			"iron_band": {"needs": [["iron_ingot", 1]], "gives": 2}, "copper_axe": {"needs": [["copper_ingot", 2], ["stick", 1]], "gives": 1},
+			"stone_axe": {"needs": [["stone", 1], ["stick", 1], ["twine", 2]], "gives": 1}, "stone_pickaxe": {"needs": [["stick", 2], ["stone", 3], ["twine", 2]], "gives": 1},
 			"copper_hoe": {"needs": [["copper_ingot", 2], ["stick", 2]], "gives": 1}, "copper_nails": {"needs": [["copper_ingot", 1]], "gives": 100}, "hinges": {"needs": [["iron_ingot", 1]], "gives": 20}}.get(item, {})
 
 	func town_tool(item: String) -> Dictionary:
@@ -274,6 +275,33 @@ func _walk(town, npcs, ids: Array) -> void:
 				break
 
 
+var startup_cfg: Dictionary = {}
+
+
+# The first days (Dave 21 Dec 2026): 3 stone pickaxes for the crew, then tools sold until no vendor buys; then the centre clearing and haul.
+func _test_startup() -> void:
+	var town = _make()[0]
+	town.cfg["startup"] = startup_cfg.duplicate(true)
+	town.cfg["startup"]["buyers"] = ["hob"]
+	town.items = FakeItems.new()
+	var ft: FakeTrade = FakeTrade.new()
+	ft.room = {"hob": 2}
+	town.trade = ft
+	var t: Dictionary = {"id": "su", "centre": {"stone": [0.0, 0.0]}, "jobs": [], "log": [], "funds_copper": 0}
+	town._plan_startup(t)
+	var kinds: Array = (t["jobs"] as Array).map(func(j): return str(j["kind"]))
+	check(kinds == ["tools", "clear", "haul"] and int(t["jobs"][0]["prio"]) < 0, "the first days: tools first, then the centre clearing and its haul (%s)" % str(kinds))
+	var job: Dictionary = t["jobs"][0]
+	var steps: int = 0
+
+	while steps < 500 and not town._tools_step(t, job):
+		steps += 1
+
+	check(int(job.get("picks_made", 0)) == 3 and ft.bought == 2 and int(t["funds_copper"]) == 4 and str(job["state"]) == "done", "3 crew pickaxes, 2 tools sold, then done for the day when the vendor buys no more (%d steps, %s)" % [steps, str(t.get("tool_stock", {}))])
+	town._reopen_tools(t)
+	check(str(job["state"]) == "open", "the tools order opens again the next day")
+
+
 func _make() -> Array:
 	var npcs = NpcsScript.new()
 	npcs.setup("")
@@ -284,6 +312,8 @@ func _make() -> Array:
 	npcs.town_plan = func(npc): return town.plan(npc)
 	town.setup(DIR)
 	town.cfg["scan"]["ms_per_tick"] = 1.0e6   # the whole scan in the hiring tick: this test checks order, not timing
+	startup_cfg = town.cfg.get("startup", {})
+	town.cfg.erase("startup")   # the first days' tool making has its own test (_test_startup); these check the later orders
 	return [town, npcs]
 
 
@@ -561,6 +591,7 @@ func _init() -> void:
 	scan_town.items = wet
 	scan_town.water_depth = func(pos): return 3.0 if pos.x < 19600.0 else 0.0   # the sea's water, for the roads
 	scan_town.setup("")
+	scan_town.cfg.erase("startup")
 	scan_town.plant("admin", Vector3(20000.0, 10.0, 5000.0))
 	var places: Dictionary = scan_town.scan_places(scan_town.towns[0])
 	check(places.has("sea") and absf(float(places["sea"][2]) - 410.0) <= 15.0, "the sea 400 m west (%s)" % str(places.get("sea")))
@@ -1309,5 +1340,6 @@ func _init() -> void:
 
 	check(parts > 32 and part_t["places"] == places and not part_t.has("scan_run"), "the scan in %d parts finds the same places" % parts)
 
+	_test_startup()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)

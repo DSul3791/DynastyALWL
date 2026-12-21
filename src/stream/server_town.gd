@@ -227,6 +227,10 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	elif plan_next_road(t):   # then one main road a tick, then the logging
 		_dirty = true
 
+	if t.has("centre") and not t.has("startup") and cfg.has("startup"):
+		_plan_startup(t)   # the first days' orders (Dave 21 Dec 2026): stone tools to sell, then the centre cleared
+		_dirty = true
+
 	if t["hall"] != null and t.has("centre") and not t.has("yard") and not bool(t.get("survey_failed", false)) and _has_role(t, "planner"):
 		survey(t)
 		_dirty = true
@@ -576,7 +580,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		return {}
 
 	_tools_now(rec)
-	var order: Dictionary = take_order(rec) if str(rec["role"]) in ["worker", "miner", "sawyer", "carter", "smith"] and paid_today(str(rec["id"])) else {}
+	var order: Dictionary = take_order(rec) if str(rec["role"]) in ["worker", "miner", "sawyer", "carter", "smith", "manager", "planner"] and paid_today(str(rec["id"])) else {}
 
 	npc["want_hold"] = _hold_for(rec, order) if not order.is_empty() else []
 
@@ -820,6 +824,7 @@ func tick(_delta: float) -> void:
 				unpaid.append(str(rec.get("name", id)))
 
 		_log(t, "day %d wages paid; funds %d copper%s" % [today, int(t["funds_copper"]), "; unpaid: " + ", ".join(unpaid) if not unpaid.is_empty() else ""])
+		_reopen_tools(t)
 		_dirty = true
 		var reserve: int = 0   # tools come after all the wages, and only from the funds above tools.tool_reserve_days of wages (coordinator 20 Dec 2026: 3 copper axes took the funds from 408 to 89)
 
@@ -3927,6 +3932,9 @@ func _claimable(t: Dictionary, job: Dictionary) -> bool:
 	if int(job.get("blocked_day", -1)) >= _day(_now()):
 		return false   # a site with nothing to build with until Tom's next buy
 
+	if str(job.get("kind", "")) == "haul" and not t.has("yard"):
+		return false   # the logs go to the yard: none set yet
+
 	if str(job.get("kind", "")) == "cart":   # one hauler a sleigh, and no more sleighs out than the town has
 		if not (job["workers"] as Array).is_empty():
 			return false
@@ -3940,6 +3948,129 @@ func _claimable(t: Dictionary, job: Dictionary) -> bool:
 		return out < int(t.get("sleighs", 0))
 
 	return true
+
+
+# --- The first days (Dave 21 Dec 2026: "the first worker gathers sticks and plant fiber to make twine. the second worker gathers rocks that are
+# loose on the ground. they bring them back to a pile. when there is enough material the third guy makes 3 stone pick axes. one for each of
+# them then they all start gathering sticks and twine and breaking the nearest stones to make stone pickaxes and stone axes for the town to
+# sell to the vendors... since pax and Tom are available they can do it too. once they have sold so much that the vendors all stop buying for
+# the day they should clear the trees around the town area first so they have room to put down buildings. one worker can make the town
+# center path, one worker can cut down the trees and the other can move them to the storage yard area."). Thread plan, posted to Dave:
+# every morning the "tools" order (all hands, startup.roles) until no vendor buys a town tool that day; then the centre paths, the clearing of
+# the startup.clear_m circle round the founding stone and the haul of its logs to the yard; then the main roads (roads first).
+# Thread picks, open to Dave: the gathering is shown as work at a spot startup.spread_m from the stone; no plant or stone is taken off the
+# ground. The stock (sticks, fibre, twine, stone) is the town's "kit" (a count, no items in the world). ---
+
+func _plan_startup(t: Dictionary) -> void:
+	var sc: Dictionary = cfg["startup"]
+	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+	var r: float = float(sc.get("clear_m", 40.0))
+	t["startup"] = true
+	t["kit"] = {}
+	var jobs: Array = t.get("jobs", [])
+	jobs.push_front({"id": "%s_tools" % t["id"], "kind": "tools", "name": "stone tools to sell", "state": "open", "workers": [], "after": [], "prio": -10, "picks_made": 0})
+	jobs.append({"id": "%s_clear0" % t["id"], "kind": "clear", "name": "the town centre cleared", "rect": {"x": stone.x, "z": stone.y, "dir": 0.0, "half_l": r, "half_w": r},
+		"rows": int(ceil(r)) + 1, "row": 0, "patches": [], "i": 0, "tries": 0, "prio": 1})
+	_order_ready(jobs.back())
+	var stops: Array = []
+	var u: float = -r
+
+	while u <= r:   # the haul goes over the circle in rows 10 m apart, back and forth
+		var v: float = -r
+
+		while v <= r:
+			var at: Vector2 = stone + Vector2(u, v if int(round((u + r) / 10.0)) % 2 == 0 else -v)
+
+			if at.distance_to(stone) <= r:
+				stops.append([at.x, at.y])
+
+			v += 10.0
+
+		u += 10.0
+
+	jobs.append({"id": "%s_haul0" % t["id"], "kind": "haul", "name": "the centre's logs to the yard", "stops": stops, "i": 0, "prio": 2, "after": ["%s_clear0" % t["id"]]})
+	_order_ready(jobs.back())
+	t["jobs"] = jobs
+	_log(t, "Pax: first the stone tools to sell, then the centre paths, the trees cleared %d m round the founding stone and their logs hauled to the yard" % int(r))
+
+
+# A new day: the tools order opens again (every morning until the vendors are full; startup.daily).
+func _reopen_tools(t: Dictionary) -> void:
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) == "tools" and str(job.get("state", "")) == "done" and bool(cfg.get("startup", {}).get("daily", true)):
+			job["state"] = "open"
+			job["done"] = false
+			job["workers"] = []
+
+
+# One step of the tools order: the next thing the next tool needs. First startup.crew_picks stone pickaxes for the crew (they break stones with
+# them), then stone axes and stone pickaxes in turn, each sold at once (Tom's sale, ServerTrade.town_sell, to startup.buyers). When no buyer
+# takes either tool, the order is done for the day.
+func _tools_step(t: Dictionary, job: Dictionary) -> bool:
+	var sc: Dictionary = cfg["startup"]
+	var kit: Dictionary = t.get("kit", {})
+	t["kit"] = kit
+	var crew_done: bool = int(job.get("picks_made", 0)) >= int(sc.get("crew_picks", 3))
+	var made: int = int(job.get("made", 0))
+	var tool_id: String = "stone_pickaxe" if not crew_done or made % 2 == 1 else "stone_axe"
+	var needs: Array = items.crew_recipe(tool_id).get("needs", []) if items != null else []
+	var short: String = ""
+
+	for need in needs:
+		if int(kit.get(str(need[0]), 0)) < int(need[1]):
+			short = str(need[0])
+			break
+
+	if short == "":
+		for need in needs:
+			kit[str(need[0])] = int(kit[str(need[0])]) - int(need[1])
+
+		if not crew_done:
+			job["picks_made"] = int(job.get("picks_made", 0)) + 1
+			_log(t, "the crew made a stone pickaxe for its own work (%d of %d)" % [int(job["picks_made"]), int(sc.get("crew_picks", 3))])
+			return false
+
+		job["made"] = made + 1
+		return _sell_tool(t, job, tool_id)
+
+	var gets: Dictionary = sc.get("a_step", {})
+
+	if short == "twine" and int(kit.get("plant_fibre", 0)) >= 3:
+		kit["plant_fibre"] = int(kit["plant_fibre"]) - 3
+		kit["twine"] = int(kit.get("twine", 0)) + 1   # twisted from plant fibre (recipe twine: 3 plant fibre)
+	elif short == "twine":
+		kit["plant_fibre"] = int(kit.get("plant_fibre", 0)) + int(gets.get("plant_fibre", 3))
+	elif short == "stone":
+		kit["stone"] = int(kit.get("stone", 0)) + int(gets.get("stone_broken" if crew_done else "stone", 1))   # loose stones first; with the pickaxes, broken off the nearest rock
+	else:
+		kit[short] = int(kit.get(short, 0)) + int(gets.get(short, 2))
+
+	return false
+
+
+func _sell_tool(t: Dictionary, job: Dictionary, tool_id: String) -> bool:
+	if trade != null:
+		for npc_id in cfg["startup"].get("buyers", []):
+			var got: Array = trade.town_sell(str(npc_id), tool_id, 1)
+
+			if int(got[0]) > 0:
+				t["funds_copper"] = int(t["funds_copper"]) + int(got[1])
+				t["tools_sold"] = int(t.get("tools_sold", 0)) + 1
+				_log(t, "Tom sold a %s to %s for %d copper; funds %d copper" % [tool_id, str(npc_id), int(got[1]), int(t["funds_copper"])])
+				job["refused"] = 0
+				return false
+
+	job["refused"] = int(job.get("refused", 0)) + 1   # this tool kind found no buyer; the next is the other kind
+
+	if int(job["refused"]) < 2:
+		t["tool_stock"] = t.get("tool_stock", {})
+		t["tool_stock"][tool_id] = int(t["tool_stock"].get(tool_id, 0)) + 1   # kept for the town's own workers
+		return false
+
+	t["tool_stock"] = t.get("tool_stock", {})
+	t["tool_stock"][tool_id] = int(t["tool_stock"].get(tool_id, 0)) + 1
+	job["refused"] = 0
+	return _finish(t, job, "the vendors buy no more town tools today (%d sold in all); the crew goes to the centre" % int(t.get("tools_sold", 0)))
 
 
 # Roads first (Dave 21 Dec 2026: "the roads keep us from getting lost and allow us to shape and design the town. so roads first"): a land
@@ -3976,6 +4107,27 @@ func take_order(rec: Dictionary) -> Dictionary:
 		_order_ready(job)
 
 		var miner_builds: bool = bool(t.get("miners_build", false)) and str(rec.get("role", "")) == "miner"   # the digs are backed up (_miners_switch)
+
+		if str(job.get("kind", "")) == "tools":   # the morning's tool making takes every hand, Tom and Pax too (Dave 21 Dec 2026)
+			if str(rec.get("role", "")) in (cfg.get("startup", {}).get("roles", ["worker"]) as Array) and _claimable(t, job):
+				if not (job["workers"] as Array).has(id):
+					(job["workers"] as Array).append(id)
+
+					if str(job["state"]) in ["open", "stopped"]:
+						job["state"] = "claimed"
+
+					_dirty = true
+
+				for other in t.get("jobs", []):
+					if other != job and (other.get("workers", []) as Array).has(id):
+						(other["workers"] as Array).erase(id)   # he puts down any other order
+
+						if (other["workers"] as Array).is_empty() and str(other.get("state", "")) in ["claimed", "working"]:
+							other["state"] = "stopped"
+
+				return job
+
+			continue
 
 		if _job_role(str(job.get("kind", ""))) != str(rec.get("role", "worker")) and not (miner_builds and str(job.get("kind", "")) == "build"):
 			continue   # the miners mine, the sawyer saws; the other workers do the rest
@@ -4306,6 +4458,9 @@ func work_spot(rec: Dictionary) -> Vector3:
 	elif str(job["kind"]) == "haul":
 		var stop: Array = job["stops"][mini(int(job["i"]), (job["stops"] as Array).size() - 1)]
 		at = Vector2(float(stop[0]), float(stop[1]))
+	elif str(job["kind"]) == "tools":
+		var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+		at = stone + Vector2.from_angle(float(int(rec.get("slot", 0))) * 2.1) * float(cfg.get("startup", {}).get("spread_m", 10.0))   # each gathers on his own side of the founding stone
 	elif int(job["row"]) < int(job["rows"]):
 		var row: Dictionary = _row_seg(t, job, int(job["row"]))
 		at = Vector2(row["a"].x, row["a"].z).lerp(Vector2(row["b"].x, row["b"].z), 0.5)
@@ -4381,6 +4536,9 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 
 	if str(job["kind"]) == "haul":
 		return _haul_step(t, job)
+
+	if str(job["kind"]) == "tools":
+		return _tools_step(t, job)
 
 	if str(job["kind"]) == "log":
 		return _log_step(t, job)
