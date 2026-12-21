@@ -9007,6 +9007,16 @@
 			"used_for": [],
 			"obtainable_now": true
 		},
+		"sales_stall": {
+			"name": "Sales stall",
+			"kind": "structure",
+			"description": "A plank counter under a striped awning. Goods in it are for sale at your prices to players and town folk. Holds 60 stacks.",
+			"how_to_get": [
+				"Build with a hammer (right click): 8 Plank, 16 Copper nails or better, 4 Fiber cloth"
+			],
+			"used_for": [],
+			"obtainable_now": true
+		},
 		"wooden_shelf": {
 			"name": "Shelf",
 			"kind": "structure",

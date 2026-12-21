@@ -516,6 +516,7 @@ LINEN = (232, 224, 204)
 BLANKET = (150, 62, 48)
 WOOL_RED = (168, 64, 50)
 WOOL_CREAM = (226, 210, 176)
+CANVAS = (190, 158, 112)
 HIDE = (150, 112, 74)
 FUR = (122, 92, 64)
 IRON = (74, 72, 72)
@@ -666,6 +667,38 @@ def plank_chest():
         faces += box((x, 0.42, 0.0), (0.08, 0.86, 0.9), IRON)
 
     faces += box((0.0, 0.58, 0.44), (0.14, 0.18, 0.04), IRON)
+    return faces
+
+
+def sales_stall():
+    """The Sales stall (Dave 21 Dec 2026, R-TRADE-SALES-STALL, his picture): braced posts, a canvas awning with rope ties, a shelved back wall, a counter (piece_look.gd sales_stall)."""
+    run, drop = 1.25, 0.2
+    length = math.hypot(run, drop)
+    slope = rot_x(math.atan2(drop, run))
+    brace = math.atan2(0.32, 0.36)
+    faces = box((0.0, 0.95, 0.21), (2.0, 0.06, 0.52), PLANK)
+    faces += box((0.0, 0.49, 0.47), (1.9, 0.86, 0.04), PLANK_DARK)
+    faces += box((0.0, 0.04, 0.48), (2.0, 0.08, 0.06), BARK)
+    faces += box((0.0, 1.225, -0.47), (1.86, 2.25, 0.03), PLANK_DARK)
+
+    for y in (1.45, 1.78):
+        faces += box((0.0, y, -0.38), (1.6, 0.03, 0.16), PLANK)
+
+    for s in (-1.0, 1.0):
+        faces += box((s * 0.94, 0.49, 0.22), (0.03, 0.86, 0.5), PLANK_DARK)
+        faces += box((s * 0.96, 1.15, 0.45), (0.1, 2.3, 0.1), BARK)
+        faces += box((s * 0.96, 1.23, -0.45), (0.1, 2.46, 0.1), BARK)
+        faces += moved(box((0.0, 0.0, 0.0), (0.48, 0.07, 0.07), BARK), turn=rot_z(-s * brace), shift=(s * 0.78, 2.06, 0.45))
+        faces += box((s * 0.92, 0.1, 0.495), (0.14, 0.14, 0.01), IRON)
+        faces += box((s * 0.92, 0.84, 0.495), (0.1, 0.1, 0.01), IRON)
+
+    faces += box((0.0, 2.27, 0.45), (2.0, 0.08, 0.08), BARK)
+    faces += moved(box((0.0, 0.0, 0.0), (2.2, 0.03, length), CANVAS), turn=slope, shift=(0.0, 2.4, 0.125))
+    faces += box((0.0, 2.23, 0.76), (2.2, 0.16, 0.02), CANVAS)
+
+    for k in range(7):
+        faces += box((-0.9 + 0.3 * k, 2.22, 0.775), (0.025, 0.22, 0.025), CORD)
+
     return faces
 
 
@@ -1222,6 +1255,7 @@ def _pieces():
         "canopy_bed": (lambda: bed(PLANK_DARK, LINEN, (60, 82, 120), posts=1.9, canopy=(150, 62, 48)), rot_y(math.radians(-55.0))),
         "chest": (woven_chest, FURNITURE_VIEW),
         "plank_chest": (plank_chest, FURNITURE_VIEW),
+        "sales_stall": (sales_stall, FURNITURE_VIEW),
         "tool_rack": (tool_rack, rot_y(math.radians(-20.0))),
         "hide_rug": (lambda: rug(None, None, hide=True, seed=160), rot_y(math.radians(-10.0)) @ rot_x(math.radians(20.0))),
         "wool_rug": (lambda: rug({0: WOOL_RED, 1: WOOL_CREAM, 2: (60, 82, 120)}, [0, 1, 0, 2, 0, 1, 0], fringe=WOOL_CREAM), rot_y(math.radians(-10.0)) @ rot_x(math.radians(20.0))),

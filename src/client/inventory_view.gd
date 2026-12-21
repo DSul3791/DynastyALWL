@@ -376,6 +376,7 @@ func setup(terrain_net, hud_layer: CanvasLayer, world_root: Node3D, player_posit
 	net.autoload_info_received.connect(_on_autoload_info)
 	net.chest_lock_received.connect(_storage_ui.on_lock)
 	net.storage_view_received.connect(_storage_ui.on_view)
+	net.stall_list_received.connect(_storage_ui.on_stall)   # a sales stall's goods and prices (R-TRADE-SALES-STALL)
 	net.food_effects_received.connect(_food_ui.on_effects)
 	net.food_ask_received.connect(_food_ui.on_ask)
 	net.craft_stock_received.connect(_on_craft_stock)
@@ -1307,6 +1308,10 @@ func _probe_structure_for(id: int) -> Dictionary:
 
 	if _is_chest(state) and _world[id].has("rope"):   # a trap on a rope (R-FISH-TRAP-ROPE): E at its float hauls it up to check, empty and bait it
 		return {"prompt": "Press E to haul up the trap by its rope (hold E to take it up)", "tap": func(): _ask_open(id), "hold": take_down}
+
+	if _is_chest(state) and bool(_structure_by_state(state).get("stall", false)):   # R-TRADE-SALES-STALL: the server opens the store for its owner, the sale list for anyone else
+		var stall_name: String = str(_world[id].get("label", ""))
+		return {"prompt": "Press E to see what %s sells (hold E to take it down)" % (stall_name if stall_name != "" else "the stall"), "tap": func(): _ask_open(id), "hold": take_down}
 
 	if _is_chest(state):
 		var label: String = str(_world[id].get("label", ""))   # QA #146: a named container says its name

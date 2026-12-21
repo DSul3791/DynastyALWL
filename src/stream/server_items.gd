@@ -530,6 +530,7 @@ const TrapsScript := preload("res://src/stream/server_traps.gd")
 const MinesScript := preload("res://src/stream/server_mines.gd")   # mine shafts (Dave 4 Dec 2026, docs/design/MINE_SHAFTS.md)
 const BridgesScript := preload("res://src/stream/server_bridges.gd")   # bridges (Dave 5 Dec 2026, docs/design/BRIDGES.md)
 const CoopsScript := preload("res://src/stream/server_coops.gd")   # chicken coops (Dave 2 Dec 2026)
+const StallsScript := preload("res://src/stream/server_stalls.gd")   # sales stalls (Dave 21 Dec 2026, R-TRADE-SALES-STALL)
 const TamingScript := preload("res://src/stream/server_taming.gd")   # taming by feeding at a Food bowl (Dave 2 Dec 2026)
 const SmelterScript := preload("res://src/stream/server_smelter.gd")   # the Smelters: hopper, input, output or ground, bellows (master s2.5, s2.7)
 const StoreRules := preload("res://src/shared/store_rules.gd")   # what a fire, container or station store takes; the pack's station line asks the same
@@ -563,6 +564,7 @@ const KnockScript := preload("res://src/stream/server_knock.gd")
 var knock = KnockScript.new()       # server_knock.gd: a landed blow pushes, staggers or knocks down by the attacker's size (R-COMBAT-HIT-FELT); its send is set by the server scene
 var _smelters = null                # server_smelter.gd (the Smelters), made in setup
 var coops = null                    # server_coops.gd (chicken coops), made in setup; terrain_server gives it the animals and ticks it
+var stalls = StallsScript.new()     # server_stalls.gd (sales stalls); made here, not in setup, as terrain_server gives it send_list before setup; in_town after
 var taming = null                   # server_taming.gd (Food bowls: taming by feeding), made in setup; terrain_server gives it the animals and ticks it
 var _smithies = null                # server_smithy.gd (the Smithies' use wear), made in setup
 const CartsScript := preload("res://src/stream/server_carts.gd")
@@ -657,6 +659,7 @@ func setup(item_table, store_dir: String) -> void:
 	_bridges.host = self
 	coops = CoopsScript.new()
 	coops.host = self
+	stalls.host = self
 	taming = TamingScript.new()
 	taming.host = self
 	_carts = CartsScript.new()
@@ -1840,6 +1843,9 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		if kind == Net.ACT_CHEST_OPEN and a >= 0 and _tribe_piece_refuses(peer, a):
 			return   # a goblin camp's chest: not opened, but it says what is in it
 
+		if kind == Net.ACT_CHEST_OPEN and a >= 0 and stalls.open(peer, a):
+			return   # a sales stall opened by a customer: its sale list, never its store (R-TRADE-SALES-STALL)
+
 		_chest_action(peer, inv, kind, a, b, count, int(at.x) - 1 if kind == Net.ACT_CHEST_PUT else -1)   # a put's at.x: the store slot it was dragged onto + 1 (protocol 121)
 	elif kind == Net.ACT_USE_STRUCT:
 		if _tribe_piece_refuses(peer, a):
@@ -1885,6 +1891,10 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		_repair(peer, inv, a)
 	elif kind == Net.ACT_DECONSTRUCT:
 		_deconstruct(peer, inv, a)
+	elif kind == Net.ACT_STALL_PRICE:
+		stalls.set_price(peer, a, b, count)   # R-TRADE-SALES-STALL (protocol 193)
+	elif kind == Net.ACT_STALL_BUY:
+		stalls.buy(peer, inv, a, b, count)
 	elif kind == Net.ACT_CLEAR_SITES:
 		_clear_sites(peer, inv, a)
 	elif kind == Net.ACT_PLAN_PIPE:
@@ -3051,6 +3061,14 @@ static func _world_item_row(it: Dictionary, id, kinds: Dictionary, tilt_y: Dicti
 				named_row.append("")   # columns 24 and 25 (state, paid cost) empty when the piece has none
 
 			named_row.append(str(it["struct"]["label"]))   # column 26: a container's name (QA #146)
+
+		if it["struct"].has("stall"):
+			var stall_row: Array = items[items.size() - 1]
+
+			while stall_row.size() < 27:
+				stall_row.append("")   # columns 24 to 26 (state, paid cost, name) empty when the piece has none
+
+			stall_row.append(JSON.stringify(it["struct"]["stall"]))   # column 27: a sales stall's prices and till (R-TRADE-SALES-STALL)
 
 		return
 
@@ -12122,6 +12140,9 @@ func _load_world_items() -> void:
 			if row.size() > 26 and typeof(row[26]) == TYPE_STRING and str(row[26]) != "" and entry["struct"].has("uid"):
 				entry["struct"]["label"] = clean_store_name(str(row[26]))   # a container's name (QA #146)
 
+			if row.size() > 27 and typeof(row[27]) == TYPE_STRING and str(row[27]) != "" and entry["struct"].has("uid"):
+				entry["struct"]["stall"] = StallsScript.clean(JSON.parse_string(str(row[27])))   # a sales stall's prices and till (R-TRADE-SALES-STALL)
+
 			if row.size() > 17 and typeof(row[17]) == TYPE_STRING and str(row[17]) != "" and entry["struct"].has("uid"):
 				var saved_lock: Dictionary = _clean_lock(JSON.parse_string(str(row[17])))   # world_items version 2: the code lock (s3.13)
 
@@ -20356,6 +20377,9 @@ func _take_down(peer: int, inv, id: int) -> void:
 		_say(peer, "Empty it first.")
 		return
 
+	if stalls.is_stall(it):
+		stalls.pay_till(peer, it)   # the till goes to the owner taking it down
+
 	if (bool(def.get("foundation", false)) and _stands_on(it, def)) or _holds_station(it, def) or (bool(def.get("piece", false)) and _holds_up(it, id)):
 		_say(peer, "Take down what stands on it first.")
 		return
@@ -21604,6 +21628,11 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 		_send_autoload_info(peer, id)
 		_send_lock_info(peer, id)   # a lockable container: its lock as this player sees it (the owner's lock controls)
 		_say_cold_store(peer, id)
+
+		if id >= 0 and stalls.is_stall(_items.get(id, {})):
+			stalls.send(peer, id)   # the owner's price list (R-TRADE-SALES-STALL)
+	elif (kind == Net.ACT_CHEST_PUT or kind == Net.ACT_CHEST_TAKE) and id >= 0 and stalls.is_stall(_items.get(id, {})):
+		stalls.send_soon(peer, id)   # the price list follows the goods put in or taken out (once for a Take all or Store all)
 
 	if kind == Net.ACT_CHEST_TAKE and str(_items.get(id, {}).get("struct", {}).get("kind", "")) == "remains":
 		_sync_remains(peer, false)
@@ -34897,6 +34926,9 @@ func _lock_of(it: Dictionary) -> Dictionary:
 
 # Whether this player may open and use a container: no lock, or they are its owner, entered the current code, or were let in.
 func _may_access(peer: int, it: Dictionary) -> bool:
+	if stalls != null and stalls.is_stall(it):
+		return stalls.mine(peer, it)   # a sales stall's store is its owner's only; customers buy from its sale list (R-TRADE-SALES-STALL)
+
 	var lock: Dictionary = _lock_of(it)
 
 	if lock.is_empty():
@@ -35916,8 +35948,8 @@ func _queue_craft(peer: int, inv, recipe_number: int, count: int, variant: int =
 			_send_stock(peer)
 			return
 
-		if outcome == 2:
-			return
+		if outcome == 2 or outcome == 0:
+			return   # refused and said why ("The crafting queue is full", "You cannot carry that many ..."): the plain path would only add a wrong "I'm missing"
 
 	var entries: Array = queue["entries"]
 	var merge: bool = not entries.is_empty() and int(entries[entries.size() - 1][0]) == recipe_number and not (entries[entries.size() - 1][2] as Array).is_empty() and (entries[entries.size() - 1].size() < 5 or int(entries[entries.size() - 1][4]) == 0) and _variant_of(entries[entries.size() - 1]) == variant
@@ -36062,7 +36094,29 @@ func _queue_with_parts(peer: int, inv, queue: Dictionary, recipe_number: int, co
 		"known": func(r: Dictionary) -> bool: return recipe_known_for(peer, r),
 		"free": false,
 	}
-	var plan: Dictionary = CraftPlanner.plan(recipes, table, recipe_number, clampi(count, 1, CRAFT_QUEUE_MAX_COUNT), ctx)
+	var want: int = clampi(count, 1, CRAFT_QUEUE_MAX_COUNT)
+	var plan: Dictionary = CraftPlanner.plan(recipes, table, recipe_number, want, ctx)
+
+	# Asked for more than the stock makes (Dave 21 Dec 2026: 5 Fiber tunics with fibre for 2 said "I'm missing the twine"): plan as many as it makes,
+	# as the plain path does ("You only have enough for N"). One more craft never needs less, so the largest count that plans is found by halving.
+	if not bool(plan["ok"]) and want > 1:
+		var lo: int = 0
+		var hi: int = want
+		var best: Dictionary = {}
+
+		while hi - lo > 1:
+			var mid: int = (lo + hi) >> 1
+			var trial: Dictionary = CraftPlanner.plan(recipes, table, recipe_number, mid, ctx)
+
+			if bool(trial["ok"]):
+				lo = mid
+				best = trial
+			else:
+				hi = mid
+
+		if lo > 0:
+			plan = best
+			want = lo
 
 	if not bool(plan["ok"]):
 		if str(plan["msg"]) != "" and str(plan["msg"]) != "You do not have what that needs":
@@ -36086,8 +36140,22 @@ func _queue_with_parts(peer: int, inv, queue: Dictionary, recipe_number: int, co
 		_say(peer, "The crafting queue is full")
 		return 0
 
-	for made in plan["made"]:   # the made parts must fit in the pack and under the carry limit
-		if _fit(peer, inv, int(made[0]), int(made[1])) < int(made[1]):
+	# The made parts must fit under the carry limit. The queue takes the plan's ingredients first, so their weight is freed before a part is
+	# made (Dave 21 Dec 2026: with a full load, 3 fibre could not become 1 twine for a Fiber tunic, "Im missing the twine").
+	var freed_kg: float = 0.0
+
+	for step in steps:
+		for need in step["take"]:
+			freed_kg += CarryRules.weight_of(table.id_of(int(need[0])), _carry_cfg) * float(int(need[1]) * int(step["count"]))
+
+	var carried_kg: float = _pack_kg(inv) + _shoulder_kg(peer) + _worn_bags_kg(peer) - freed_kg
+	var made_kg: float = 0.0
+
+	for made in plan["made"]:
+		made_kg += CarryRules.weight_of(table.id_of(int(made[0])), _carry_cfg) * float(made[1])
+
+	for made in plan["made"]:   # parts no heavier than what they are made from never add to the load, even over the limit
+		if not _carry_cfg.is_empty() and made_kg > freed_kg and CarryRules.fit_count(table.id_of(int(made[0])), int(made[1]), carried_kg, _carry_body(peer), _carry_cfg) < int(made[1]):
 			_say(peer, "You cannot carry that many %s" % table.sentence_name(int(made[0])))
 			return 0
 
@@ -36107,6 +36175,9 @@ func _queue_with_parts(peer: int, inv, queue: Dictionary, recipe_number: int, co
 
 		_hold_insts(needs, held)
 		entries.append([int(step["recipe"]), int(step["count"]), needs, (step["deferred"] as Array).duplicate(true), chain])
+
+	if want < clampi(count, 1, CRAFT_QUEUE_MAX_COUNT):
+		_say(peer, "You only have enough for %d" % want)
 
 	_dirty = true
 	_sync_craft_queue(peer)
