@@ -324,10 +324,23 @@ func _test_startup() -> void:
 
 	job["phase"] = "make"
 
-	while steps < 500 and not town._tools_step(t, job):
+	while steps < 500 and TownScript._bag_size(t) < 4 and not town._tools_step(t, job):
 		steps += 1
 
-	check(int(job.get("picks_made", 0)) == 3 and ft.bought == 2 and int(t["funds_copper"]) == 4 and str(job["state"]) == "done", "3 crew pickaxes, 2 tools sold, then done for the day when the vendor buys no more (%d steps, %s)" % [steps, str(t.get("tool_stock", {}))])
+	check(int(job.get("picks_made", 0)) == 3 and ft.bought == 0 and TownScript._bag_size(t) == 4, "3 crew pickaxes, then 4 tools in Tom's bag; nothing sold from afar (Dave 21 Dec 2026) (%d steps, %s)" % [steps, str(t.get("sell_bag", {}))])
+	town.cfg["sell_to"] = []   # startup.buyers only: Hob
+	town.npcs.npcs["hob"] = {"id": "hob", "pos": Vector3(60.0, 10.0, 0.0)}
+	var tom: Dictionary = {"id": "su_tom", "town": "su", "role": "manager", "slot": 0}
+	var tom_npc: Dictionary = {"id": "su_tom", "pos": Vector3(0.0, 10.0, 0.0)}
+	var leg: Dictionary = town._sell_round(t, tom, tom_npc)
+	check(leg.has("goal") and ft.bought == 0, "Tom walks to the vendor with the bag before any sale (%s)" % str(leg))
+	tom_npc["pos"] = Vector3(59.0, 10.0, 0.0)
+	town._sell_round(t, tom, tom_npc)
+	town._sell_round(t, tom, tom_npc)
+	check(ft.bought == 2 and int(t["funds_copper"]) == 4 and int(t.get("tool_stock", {}).values().reduce(func(a, b): return a + b, 0)) == 2 and int(t.get("vendors_full_day", -1)) == town._day(clock), "at the vendor he sells the 2 it takes; the other 2 stay in town stock; the vendors are full today (%s)" % str(t.get("tool_stock", {})))
+	town._tools_step(t, job)
+	check(str(job["state"]) == "done", "the vendors are full: the tools order is done for the day")
+	(town.npcs.npcs as Dictionary).erase("hob")
 	town._reopen_tools(t)
 	check(str(job["state"]) == "open", "the tools order opens again the next day")
 	ft.room = {"hob": 1000}
@@ -493,6 +506,7 @@ func _make() -> Array:
 	npcs.town_plan = func(npc): return town.plan(npc)
 	town.setup(DIR)
 	town.cfg["scan"]["ms_per_tick"] = 1.0e6   # the whole scan in the hiring tick: this test checks order, not timing
+	town.cfg["buy_in_person"] = false   # Tom's buys at wage time (the walk to the stalls: _test_startup)
 	startup_cfg = town.cfg.get("startup", {})
 	town.cfg.erase("startup")   # the first days' tool making has its own test (_test_startup); these check the later orders
 	town.cfg["week_from_founding"] = false   # these checks count days off on the world's days; _test_week checks the town's own week
@@ -744,6 +758,26 @@ func _init() -> void:
 	clock += 3600.0
 	again[0].tick(1.0)
 	again[0].tick(1.0)
+	check(sales.bought == 0 and int(t2.get("lot_due", -1)) == again[0]._day(clock), "10 AM: the day's lot is due; nothing is sold from afar (Dave 21 Dec 2026)")
+	var tom_id: String = str((t2["staff"] as Array).filter(func(id): return str(again[0].staff[id]["role"]) == "manager")[0])
+	var tom_body: Dictionary = {"id": tom_id, "pos": Vector3(float(t2["x"]), 10.0, float(t2["z"]))}
+	again[1].npcs["hob"] = {"id": "hob", "pos": Vector3(float(t2["x"]) + 120.0, 10.0, float(t2["z"]))}
+	var walks: int = 0
+	var at_yard: bool = false
+
+	for _n in 200:
+		var leg: Dictionary = again[0]._sell_round(t2, again[0].staff[tom_id], tom_body)
+
+		if leg.has("goal"):
+			walks += 1
+			tom_body["pos"] = leg["goal"]
+		elif leg.is_empty():
+			break
+
+		at_yard = at_yard or (t2.get("sell_round", {}) as Dictionary).has("lot")
+
+	(again[1].npcs as Dictionary).erase("hob")
+	check(walks >= 2 and at_yard and not t2.has("sell_round"), "Tom walks to the yard for the lot, then to the vendor (%d walks)" % walks)
 	check(sales.bought == 10 and int(t2["funds_copper"]) == before_sale + 20, "Tom sold the ten logs for 20 copper, once (%d logs, funds %d -> %d)" % [sales.bought, before_sale, int(t2["funds_copper"])])
 	check(int(fake.piles.get(900, -1)) == 0, "the pile is empty")
 	var miners: int = (t2["staff"] as Array).filter(func(id): return str(again[0].staff[id]["role"]) == "miner").size()
@@ -778,6 +812,7 @@ func _init() -> void:
 	scan_town.items = wet
 	scan_town.water_depth = func(pos): return 3.0 if pos.x < 19600.0 else 0.0   # the sea's water, for the roads
 	scan_town.setup("")
+	scan_town.cfg["buy_in_person"] = false   # the guard weapon checks buy at once (the walk to the stalls: _test_startup)
 	scan_town.cfg.erase("startup")
 	scan_town.plant("admin", Vector3(20000.0, 10.0, 5000.0))
 	var places: Dictionary = scan_town.scan_places(scan_town.towns[0])
