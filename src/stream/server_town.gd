@@ -83,12 +83,31 @@ func admin_act(key: String, pos: Vector3) -> String:
 		_dirty = true
 
 	var board: Array = []
+	var kinds: Array = []
+	var counts: Dictionary = {}   # kind -> state -> orders; the workers on it (Dave 21 Dec 2026: the list of every order filled the screen)
 
 	for job in t.get("jobs", []):
 		_order_ready(job)
-		board.append("%s %s%s" % [job["kind"], job["state"], " (%d)" % (job["workers"] as Array).size() if not (job["workers"] as Array).is_empty() else ""])
+		var kind: String = str(job["kind"])
 
-	return "%s: %s%d staff, funds %d copper. Circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), int(t["radius_m"]), int(t["reserve_m"]), ", ".join(board) if not board.is_empty() else "none yet", _ledger(t)]
+		if not counts.has(kind):
+			kinds.append(kind)
+			counts[kind] = {"workers": 0}
+
+		counts[kind][str(job["state"])] = int(counts[kind].get(str(job["state"]), 0)) + 1
+		counts[kind]["workers"] = int(counts[kind]["workers"]) + (job["workers"] as Array).size()
+
+	for kind in kinds:
+		var parts: Array = []
+
+		for state in ["working", "claimed", "open", "stopped", "done"]:
+			if int(counts[kind].get(state, 0)) > 0:
+				parts.append("%d %s" % [int(counts[kind][state]), state])
+
+		var hands: int = int(counts[kind]["workers"])
+		board.append("%s %s%s" % [kind, " ".join(parts), " (%d on it)" % hands if hands > 0 else ""])
+
+	return "%s: %s%d staff, funds %d copper. Circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), int(t["radius_m"]), int(t["reserve_m"]), "; ".join(board) if not board.is_empty() else "none yet", _ledger(t)]
 
 
 # Tom's pay ledger (Dave 20 Dec 2026: he cannot see the NPCs' pay in play): in the town report (the admin press at the town), a row a
