@@ -3076,14 +3076,58 @@ func _glide_tick(delta: float) -> void:
 		var loose: bool = int(_world[id]["state"]) == 0   # a loose item rests 12 cm over its ground point, as _snap_loose puts it
 		var target: Vector3 = _world[id]["pos"] + (Vector3(0.0, 0.12, 0.0) if loose else Vector3.ZERO)
 		node.position = node.position.lerp(target, share)
-		node.rotation.y = lerp_angle(node.rotation.y, deg_to_rad(float(_world[id]["yaw"])), share)
+		var turned: bool = true
 
-		if node.position.distance_to(target) < 0.01:
+		if _is_vehicle(id):   # a cart, sleigh or wagon leans with the ground under it (Dave 21 Dec 2026)
+			var tilt: Quaternion = _vehicle_turn(id, node)
+			node.quaternion = node.quaternion.slerp(tilt, share)
+			turned = node.quaternion.angle_to(tilt) < 0.01
+		else:
+			node.rotation.y = lerp_angle(node.rotation.y, deg_to_rad(float(_world[id]["yaw"])), share)
+
+		if node.position.distance_to(target) < 0.01 and turned:
 			node.position = target
 			_gliding.erase(id)
 
 			if loose:
 				_snap_loose(id)   # onto the drawn ground, which can differ a little from the server's height
+
+
+# A cart, sleigh or wagon (structures.json "vehicle") leans with the ground (Dave 21 Dec 2026: "they look strange locked to horizontal"): its turn
+# from the drawn ground under its four corners, as caravan_wagons.gd sets a camp wagon down. Its own solids and anything riding on it are not ground.
+# A corner with no ground found (not loaded yet, over water) counts at the cart's own height; the probe starts 1.2 m up, inside a riding crate (a ray
+# from inside a solid does not hit it), so slopes past about 35 degrees read flatter. IDENTITY for anything else.
+func _vehicle_turn(id: int, node: Node3D) -> Quaternion:
+	if not _is_vehicle(id) or not node.is_inside_tree():
+		return Quaternion.IDENTITY
+
+	var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
+	var width: float = float(def.get("footprint_x", 1.2))
+	var length: float = float(def.get("footprint_z", 2.0))
+	var turn: Basis = Basis(Vector3.UP, deg_to_rad(float(_world[id]["yaw"])))
+	var at: Vector3 = _world[id]["pos"]
+	var skip: Array[RID] = []
+
+	for solid in node.find_children("*", "CollisionObject3D", true, false):
+		skip.append((solid as CollisionObject3D).get_rid())
+
+	var space: PhysicsDirectSpaceState3D = node.get_world_3d().direct_space_state
+	var h: Array = []
+
+	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:   # left/right (x), back/front (z)
+		var foot: Vector3 = at + turn * Vector3(corner.x * width * 0.5, 0.0, corner.y * length * 0.4)
+		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(foot + Vector3(0.0, 1.2, 0.0), foot - Vector3(0.0, 2.5, 0.0))   # from under a riding crate's top
+		query.exclude = skip
+		var hit: Dictionary = space.intersect_ray(query)
+		h.append(float(hit["position"].y) if not hit.is_empty() else at.y)
+
+	var pitch: float = atan2(((h[2] + h[3]) - (h[0] + h[1])) * 0.5, length * 0.8)   # +z end higher: the nose up about x
+	var roll: float = atan2(((h[1] + h[3]) - (h[0] + h[2])) * 0.5, width)            # +x side higher: down about z
+	return (turn * Basis(Vector3.RIGHT, -pitch) * Basis(Vector3.BACK, roll)).get_rotation_quaternion()
+
+
+func _is_vehicle(id: int) -> bool:
+	return _world.has(id) and _structure_by_state(int(_world[id].get("state", -1))).has("vehicle")
 
 
 # The purse as words, richest coin first: "2 silver, 3 bronze, 4 copper" (copper = items.json value unit; Dave, playtest 12 Nov 2026 TEST-002:
@@ -4026,6 +4070,9 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			if row.size() > 5 and (row[5] as Dictionary).has("pitch"):
 				node.rotation.z = deg_to_rad(float(row[5]["pitch"]))   # a pipe run tilts along its own axis (PipeRules.axis_of: Y then Z, Godot's YXZ order)
 			_root.add_child(node)
+
+			if _structure_by_state(state).has("vehicle"):
+				_gliding[id] = true   # once its ground is in, it leans with it (_vehicle_turn)
 			var roof_key: int = -1
 			var site_extra: Variant = (row[5] as Dictionary).get("site") if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else null
 
