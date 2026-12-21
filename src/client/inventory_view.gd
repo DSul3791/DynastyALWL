@@ -9163,7 +9163,9 @@ func _tooltip(number: int, count: int, fill_ml: int = 0, item_inst: Dictionary =
 			var held: int = (item_inst.get("bag", []) as Array).filter(func(row: Array) -> bool: return int(row[0]) != 0).size()
 			text += " Holds %d slots of its own (%d in use); open it from the Tab screen or its gear well. Its load still counts toward what you can carry." % [BagRules.slots_of(table, number), held]
 
-	if _raw_sick_hours(table.id_of(number)) > 0.0:
+	if table.id_of(number) == "crab_apples" or table.id_of(number).begins_with("unripe_"):
+		text += "\nEaten raw it upsets your stomach for a few hours."   # sour fruit (server_items._raw_sickness)
+	elif _raw_sick_hours(table.id_of(number)) > 0.0:
 		text += "\nEaten raw it ruins your health for a day. Cook it at a fire first."
 
 	if kcal > 0:
