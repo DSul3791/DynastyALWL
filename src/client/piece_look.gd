@@ -3723,7 +3723,7 @@ static func sales_stall() -> Node3D:
 	var drop: float = 0.2
 	var slope: float = atan2(drop, run)
 	var length: float = sqrt(run * run + drop * drop)
-	var brace: float = atan2(0.32, 0.36)
+	var knee: float = atan2(0.32, 0.36)
 
 	_box(root, Vector3(2.0, 0.06, 0.52), Vector3(0.0, 0.95, 0.21), _planks)          # the counter top
 	_box(root, Vector3(1.9, 0.86, 0.04), Vector3(0.0, 0.49, 0.47), _planks)          # the front panel
@@ -3739,7 +3739,7 @@ static func sales_stall() -> Node3D:
 		_box(root, Vector3(0.03, 0.86, 0.5), Vector3(s * 0.94, 0.49, 0.22), _planks)    # a counter side
 		_box(root, Vector3(0.1, 2.3, 0.1), Vector3(s * 0.96, 1.15, 0.45), _frame)       # a front post
 		_box(root, Vector3(0.1, 2.46, 0.1), Vector3(s * 0.96, 1.23, -0.45), _frame)     # a back post
-		_box_rot(root, Vector3(0.48, 0.07, 0.07), Vector3(s * 0.78, 2.06, 0.45), Vector3(0.0, 0.0, -s * brace), _frame)   # a knee brace
+		_box_rot(root, Vector3(0.48, 0.07, 0.07), Vector3(s * 0.78, 2.06, 0.45), Vector3(0.0, 0.0, -s * knee), _frame)   # a knee brace
 		_box(root, Vector3(0.14, 0.14, 0.01), Vector3(s * 0.92, 0.1, 0.495), iron)      # the iron corner plates
 		_box(root, Vector3(0.1, 0.1, 0.01), Vector3(s * 0.92, 0.84, 0.495), iron)
 		_box(root, Vector3(0.1, 0.1, 0.01), Vector3(s * 0.88, 2.25, -0.45), iron)
