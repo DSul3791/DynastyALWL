@@ -66,6 +66,7 @@
 	"build_steps_per_hour": 30.0,
 	"saw_steps_per_hour": 10.0,
 	"smith_steps_per_hour": 4.0,
+	"veins": {"note": "Ore vein plan stage 1 (Dave 21 Dec 2026; /mnt/project-files/mine-standards/Ore_Vein_Plan_v1.md sections 5-6). A miner who breaks a rock within find_m of a mine vein's line finds it; the town report lists it. At the wage pay Tom mines the nearest found vein of a metal that was short short_days days in a row, when the funds pay the miners pay_days days and no other mine is being opened: an adit when the ground rises more than adit_rise_m over the vein's first rise_look_m, else a small pit. The mine work is stage 2. A chosen vein shows on a player's map as a mine mark when the player surveys near it. Numbers are the plan's picks, open to Dave.", "find_m": 15.0, "short_days": 3, "pay_days": 5, "adit_rise_m": 3.0, "rise_look_m": 40.0, "metals": ["copper", "tin", "iron"]},
 	"miners_build": {"backlog_days": 3.0, "resume_days": 1.0, "day_kg": 1200.0},
 	"hauling": {"sleighs": 1, "sleigh": "log_sleigh", "sleigh_logs": 4, "load": 7, "turn_m": 150.0},
 	"cart_steps_per_hour": 30.0,

@@ -7733,7 +7733,12 @@ func crew_mine(seg: Dictionary, reach: float, most: int, ore_share: float) -> Di
 	_resettle_on(pos, size_was)
 	_crew_quiet = false
 	_road_near.append(pos)
-	return {"pos": pos, "goods": goods.keys().map(func(k): return [int(k), int(goods[k])])}
+	return {"pos": pos, "goods": goods.keys().map(func(k): return [int(k), int(goods[k])]), "ore": str(info.get("ore", ""))}
+
+
+# The mine veins (resource_context metal_veins rows) whose line passes within `reach` of `pos`: a town miner's find (server_town _note_vein).
+func crew_veins_near(pos: Vector3, reach: float) -> Array:
+	return resource_context.call("metal_veins_near", pos.x, pos.z, reach) if resource_context != null else []
 
 
 # The scatter cells lo..hi (cell coordinates) laid out for a town crew and kept while it uses them (_crew_cells). True while one is still being

@@ -90,6 +90,11 @@ class FakeItems:
 		rock_stones -= n
 		return {"pos": Vector3(20100.0, 30.0, 5005.0), "goods": [[3, n]]}
 
+	var veins: Array = []   # mine vein rows (resource_context metal_veins) near every rock
+
+	func crew_veins_near(_pos: Vector3, _reach: float) -> Array:
+		return veins
+
 	func crew_pile_goods(pile_id: int, at: Vector3, _number: int, count: int, _town_id: String) -> int:
 		var id: int = pile_id if pile_id > 0 else 800 + goods_laid.size()
 		goods_laid.append([at, count])
@@ -640,6 +645,41 @@ func _test_reset() -> void:
 	town.staff["rs_w1"] = {"id": "rs_w1", "town": "rs", "role": "worker"}
 	npcs.add_town_npc("rs_w1", "Ann", "worker", "", Vector3.ZERO)
 	check(town.reset_all() == 1 and town.towns.is_empty() and town.staff.is_empty() and not npcs.npcs.has("rs_w1"), "the reset: no town, no staff, no town NPC left")
+
+
+# Ore vein plan stage 1 (Dave 21 Dec 2026): a miner finds a vein by a rock he breaks; Tom mines it only when its metal is short short_days days
+# in a row and the funds pay the miners pay_days days; a player's map shows it only near the town mine.
+func _test_veins() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var fi: FakeItems = FakeItems.new()
+	town.items = fi
+	var t: Dictionary = {"id": "vn", "name": "Vein Town", "x": 20000.0, "z": 5000.0, "staff": ["vn_m1"], "jobs": [], "log": [], "funds_copper": 50, "works": []}
+	town.towns = [t]
+	town.staff = {"vn_m1": {"id": "vn_m1", "town": "vn", "role": "miner", "name": "Seth", "wage_copper": 20}}
+	var job: Dictionary = {"workers": ["vn_m1"]}
+	town._note_vein(t, job, {"pos": Vector3(20105.0, 30.0, 5050.0), "goods": [], "ore": "copper"})
+	check((t.get("finds", []) as Array).is_empty() and int(t["ore_rocks"]["copper"]) == 1, "no vein near the rock: no find; the ore rock is counted")
+	fi.veins = [{"id": 42, "metal": "copper", "x": 20100.0, "z": 5000.0, "dir": Vector2(0.0, 1.0), "length": 200.0, "r": 1.5}]
+	town._note_vein(t, job, {"pos": Vector3(20105.0, 30.0, 5050.0), "goods": [], "ore": ""})
+	town._note_vein(t, job, {"pos": Vector3(20104.0, 30.0, 5060.0), "goods": [], "ore": ""})
+	var f: Dictionary = t["finds"][0] if not (t.get("finds", []) as Array).is_empty() else {}
+	check((t["finds"] as Array).size() == 1 and is_equal_approx(float(f["x"]), 20100.0) and is_equal_approx(float(f["z"]), 5050.0) and int(f["dist_m"]) == 112 \
+		and str(f["by"]) == "Seth" and str(f["state"]) == "found", "Seth finds the copper vein once, at the spot on its line by his rock, 112 m from the flag (%s)" % str(t.get("finds")))
+	for _d in 3:
+		town._vein_day(t, {"copper_ore": 10})
+	check(not t.has("mine") and int(t["ore_short"]["copper"]) == 3 and int(t["ore_short"]["iron"]) == 0, "3 short days, but 50 copper does not pay the miner 5 days: no mine")
+	t["funds_copper"] = 500
+	town._vein_day(t, {})
+	check(not t.has("mine") and int(t["ore_short"]["copper"]) == 0, "a day with enough copper ore: the count starts again")
+	for _d in 2:
+		town._vein_day(t, {"copper_ore": 10})
+	check(not t.has("mine"), "2 short days: Tom waits")
+	town._vein_day(t, {"copper_ore": 10})
+	check(t.has("mine") and str(t["mine"]["kind"]) == "pit" and int(t["mine"]["find"]) == 42 and str(f["state"]) == "chosen", "3 short days and the funds: Tom mines the vein; flat ground, a small pit (%s)" % str(t.get("mine")))
+	check(town.mine_marks_near(Vector3(20100.0, 0.0, 5020.0), 60.0) == [["mine:copper", 20100.0, 5050.0, "Copper mine"]] and town.mine_marks_near(Vector3(20000.0, 0.0, 5000.0), 60.0).is_empty(),
+		"a player's map gets the mine mark only near the town mine")
+	check(town._finds_said(t).contains("copper vein 112 m") and town._finds_said(t).contains("to be mined: pit"), "the town report lists the find (%s)" % town._finds_said(t))
 
 
 func _make() -> Array:
@@ -1744,5 +1784,6 @@ func _init() -> void:
 	_test_inn()
 	_test_reset()
 	_test_walk_round()
+	_test_veins()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
