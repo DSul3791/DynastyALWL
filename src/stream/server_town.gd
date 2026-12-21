@@ -598,23 +598,47 @@ func _meal_now(rec: Dictionary, seconds: float) -> String:
 func _camp_spot(t: Dictionary, rec: Dictionary) -> Vector3:
 	var n: int = maxi(int(cfg.get("camp", {}).get("beds", 9)), 1)
 	var slot: int = posmod(int(rec.get("slot", 0)), n)
-	var laid: Variant = t.get("camp_beds", {}).get(str(slot))   # the bed as Pax laid it (moved off a tree: _plan_camp)
-
-	if laid is Array:
-		return _v3(Vector2(float(laid[0]), float(laid[1])))
-
 	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
 	return _v3(stone + Vector2.from_angle(float(slot) * TAU / float(n) + 0.35) * float(cfg.get("day", {}).get("camp_ring_m", 8.0)))
 
 
-# Off shift with no inn (Dave 21 Dec 2026: "they just vanished"): to the staff member's bed round the founding stone, asleep there.
+# Off shift with no inn (Dave 21 Dec 2026: "they just vanished"): to the staff member's spot round the founding stone; the first night there he
+# lays out his own Bedroll (the game's Bedroll item, Dave 21 Dec 2026: "yes make a real bedroll item"; each hire brings one, thread pick) as
+# the town's, and sleeps on it. It stays laid out until the inn opens (_camp_pack_up).
 func _camp_night(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var bed: Vector3 = _camp_spot(t, rec)
 
 	if Vector2(bed.x - npc["pos"].x, bed.z - npc["pos"].z).length() > 0.6:
 		return {"goal": _via_road(rec, npc, bed), "mps": 1.3}
 
+	var rolls: Dictionary = t.get("camp_rolls", {})
+	var item: String = str(cfg.get("camp", {}).get("bed_item", "bedroll"))
+
+	if not rolls.has(str(rec["id"])) and items != null and items.town_item_number(item) > 0:
+		rolls[str(rec["id"])] = items.crew_pile_goods(-1, bed, items.town_item_number(item), 1, str(t["id"]))   # one roll: a pile of one
+		t["camp_rolls"] = rolls
+		_dirty = true
+
 	return {"sleep": true}
+
+
+# The inn stands (Dave 21 Dec 2026: "then pick up the bedrolls and keep the bonfire"): before he goes to the inn, a staff member walks to his
+# laid-out bedroll and rolls it up (taken off the ground; it goes with him). {} when he has none laid out.
+func _camp_pack_up(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
+	var rolls: Dictionary = t.get("camp_rolls", {})
+
+	if not rolls.has(str(rec["id"])) or items == null:
+		return {}
+
+	var bed: Vector3 = _camp_spot(t, rec)
+
+	if Vector2(bed.x - npc["pos"].x, bed.z - npc["pos"].z).length() > 0.6:
+		return {"goal": _via_road(rec, npc, bed), "mps": 1.3}
+
+	items.crew_pile_take(int(rolls[str(rec["id"])]), str(t["id"]), 1)   # gone already (a player took it): nothing to roll up
+	rolls.erase(str(rec["id"]))
+	_dirty = true
+	return {"work": true}
 
 
 # A staff member's seat at the town fire: a ring round the founding stone, by slot.
@@ -655,7 +679,8 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 			var t_home: Dictionary = town_of(str(rec["town"]))
 
 			if str(t_home.get("inn", {}).get("state", "")) == "built" or not t_home.has("centre"):
-				return {"away": true}   # off shift: at the inn (no houses yet)
+				var pack: Dictionary = _camp_pack_up(t_home, rec, npc) if t_home.has("centre") else {}
+				return pack if not pack.is_empty() else {"away": true}   # off shift: at the inn (no houses yet)
 
 			return _camp_night(t_home, rec, npc)   # no inn yet: they camp round the founding stone
 
@@ -748,7 +773,11 @@ func _guard_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 		return {"away": true}
 
 	if not paid or day != (k % 2 == 0):   # off duty (Lane A #2738: an off-duty guard went "away" 64 m out and vanished): the camp, as the others
-		return {"away": true} if str(t.get("inn", {}).get("state", "")) == "built" else _camp_night(t, rec, npc)
+		if str(t.get("inn", {}).get("state", "")) == "built":
+			var pack: Dictionary = _camp_pack_up(t, rec, npc)
+			return pack if not pack.is_empty() else {"away": true}
+
+		return _camp_night(t, rec, npc)
 
 	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
 	var stops: Array = _patrol_stops(t, stone) if day else []
@@ -4117,9 +4146,9 @@ func _plan_startup(t: Dictionary) -> void:
 # keep enough fuel in the fire to keep it going for a couple of days Then build some seats chairs and benches around the fire and in the beginning
 # before they have an in they can put bedrolls around the fire... Once they get INN set up they can pick up the bedrolls but leave the bonfire
 # And they could put the pavilion over top of the bonfire"; "then when we are ready we can put a founding stone right next to the pavilion").
-# The fire at the centre point (where the pavilion goes), camp.benches Log benches round it, a bed for each camp ring spot (camp.bed_bp:
-# the Straw bed stands in for a bed roll; no bed roll item yet). One build order (works "camp") fills them from town stock; it does not wait
-# for the roads. Thread picks, open to Dave: the bed, the counts, the distances.
+# The fire at the centre point (where the pavilion goes) and camp.benches Log benches round it; the beds are each staff member's own Bedroll,
+# laid out at his camp ring spot (_camp_night). One build order (works "camp") fills the sites from town stock; it does not wait for the
+# roads. Thread picks, open to Dave: the counts, the distances.
 func _plan_camp(t: Dictionary) -> void:
 	var cc: Dictionary = cfg.get("camp", {})
 
@@ -4129,25 +4158,17 @@ func _plan_camp(t: Dictionary) -> void:
 	var mid: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
 	var rows: Array = []
 	var want: Array = [["campfire", mid, 0]]
-	var n_beds: int = maxi(int(cc.get("beds", 9)), 1)
-
-	for slot in n_beds:   # the beds before the benches: the benches wait for logs on the yard's piles
-		var spot: Vector3 = _camp_spot(t, {"slot": slot})
-		want.append([str(cc.get("bed_bp", "straw_bed")), Vector2(spot.x, spot.z), int(round(rad_to_deg(-TAU * float(slot) / float(n_beds)))), slot])
-
 	var n_b: int = int(cc.get("benches", 4))
 
 	for k in n_b:
 		var a: float = TAU * float(k) / float(maxi(n_b, 1)) + 0.4
 		want.append(["log_bench", mid + Vector2.from_angle(a) * float(cc.get("bench_m", 3.5)), int(round(rad_to_deg(-a - PI * 0.5)))])   # each bench side-on to the fire
 
-	var beds: Dictionary = {}
-
 	for w in want:
 		var got: Dictionary = {}
 		var at: Vector2 = w[1]
 
-		for nudge in [Vector2.ZERO, Vector2(1.5, 0.0), Vector2(-1.5, 0.0), Vector2(0.0, 1.5), Vector2(0.0, -1.5), Vector2(3.0, 0.0), Vector2(-3.0, 0.0)]:   # a tree in the way (Lane A #2738): a step aside
+		for nudge in [Vector2.ZERO, Vector2(1.5, 0.0), Vector2(-1.5, 0.0), Vector2(0.0, 1.5), Vector2(0.0, -1.5)]:   # a tree in the way (Lane A #2738): a step aside
 			at = (w[1] as Vector2) + nudge
 			got = items.crew_place_site(str(w[0]), _v3(at), int(w[2]), str(t["id"]))
 
@@ -4156,13 +4177,8 @@ func _plan_camp(t: Dictionary) -> void:
 
 		if got.has("id"):
 			rows.append([int(got["id"]), at.x, at.y, float(got.get("y", 0.0))])
-
-			if (w as Array).size() > 3:
-				beds[str(w[3])] = [at.x, at.y]
 		else:
 			_log(t, "Pax could not lay the camp's %s: %s" % [str(w[0]), str(got.get("why", "refused"))])
-
-	t["camp_beds"] = beds
 
 	if rows.is_empty():
 		return
