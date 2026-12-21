@@ -1706,6 +1706,66 @@ func paid_today(id: String) -> bool:
 
 # --- Pax's plan: the storage yard and the road to it (Dave 19 Dec 2026: at the edge of the town, on the road toward the mountains) ---
 
+# The yard's level patches (yard_patch_m squares) over a length x width box at `centre`, its length along `dir`.
+func _yard_patches(centre: Vector2, dir: Vector2, half_l: float, half_w: float) -> Array:
+	var side: Vector2 = dir.orthogonal()
+	var patches: Array = []
+	var step: float = float(cfg.get("yard_patch_m", 4.0))
+	var u: float = -half_l + step * 0.5
+
+	while u < half_l:
+		var v: float = -half_w + step * 0.5
+
+		while v < half_w:
+			var corner: Vector2 = centre + dir * u + side * v
+			patches.append([corner.x, corner.y])
+			v += step
+
+		u += step
+
+	return patches
+
+
+# The yard's heading (Dave 21 Dec 2026 play test: the yard leveller dug "a giant hole" by the river: the yard lay on a slope down to the water,
+# so levelling to its mean height cut metres into the high side). From `first` (the mountain side), then its neighbours 22.5 degrees apart,
+# out to 90 degrees each way, the first spot with no patch in water and at most yard.max_spread_m between its highest and lowest patch.
+# None that flat: the flattest dry one. Vector2.ZERO: no dry spot at all.
+func _yard_dir(from: Vector2, first: Vector2, dist: float, half_l: float, half_w: float) -> Vector2:
+	if first == Vector2.ZERO or not ground_height.is_valid():
+		return first
+
+	var flattest: Vector2 = Vector2.ZERO
+	var least: float = INF
+	var limit: float = float(cfg.get("yard", {}).get("max_spread_m", 2.0))
+
+	for k in [0, 1, -1, 2, -2, 3, -3, 4, -4]:
+		var dir: Vector2 = first.rotated(TAU * float(k) / 16.0)
+		var lo: float = INF
+		var hi: float = -INF
+		var wet: bool = false
+
+		for p in _yard_patches(from + dir * dist, dir, half_l, half_w):
+			var y: float = float(ground_height.call(float(p[0]), float(p[1])))
+			lo = minf(lo, y)
+			hi = maxf(hi, y)
+
+			if water_depth.is_valid() and float(water_depth.call(Vector3(float(p[0]), y, float(p[1])))) > 0.05:
+				wet = true
+				break
+
+		if wet:
+			continue
+
+		if hi - lo <= limit:
+			return dir
+
+		if hi - lo < least:
+			least = hi - lo
+			flattest = dir
+
+	return flattest
+
+
 # Pax looks over the town's land for the high ground (mining and logging lie that way) and sets two jobs: the road from the town hall, then
 # the yard levelled at the edge of the circle. Picks, open to Dave: 16 headings, the land's mean height out to the reserve, a dry yard spot.
 func survey(t: Dictionary) -> String:
@@ -1748,6 +1808,8 @@ func survey(t: Dictionary) -> String:
 		if not water_depth.is_valid() or float(water_depth.call(_v3(at_yard))) <= 0.05:
 			best_dir = mdir   # the yard on the mountain side, the same way as Pax's hall site (the road from the hall goes outward)
 
+	best_dir = _yard_dir(from, best_dir, float(t["radius_m"]) - half_l - 5.0, half_l, half_w)
+
 	if best_dir == Vector2.ZERO:
 		t["survey_failed"] = true   # the next hall press tries again (never every frame)
 		_log(t, "Pax found no dry yard spot")
@@ -1770,21 +1832,7 @@ func survey(t: Dictionary) -> String:
 		jobs.append({"id": "%s_road1" % t["id"], "kind": "road", "a": [road_from.x, road_from.y], "b": [road_end.x, road_end.y], "n": n, "i": 0, "prio": 401})
 
 	var rows: int = int(ceil(half_w * 2.0 / 2.0)) + 1   # tree rows 2 m apart: a road's tree reach either side
-	var side: Vector2 = best_dir.orthogonal()
-	var patches: Array = []
-	var step: float = float(cfg.get("yard_patch_m", 4.0))
-	var u: float = -half_l + step * 0.5
-
-	while u < half_l:
-		var v: float = -half_w + step * 0.5
-
-		while v < half_w:
-			var corner: Vector2 = centre + best_dir * u + side * v
-			patches.append([corner.x, corner.y])
-			v += step
-
-		u += step
-
+	var patches: Array = _yard_patches(centre, best_dir, half_l, half_w)
 	var level_y: float = 0.0
 
 	for patch in patches:
@@ -4336,7 +4384,12 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 		for j in range(-half, half + 1):
 			spots.append(Vector2(float(i), float(j)))
 
-	var made: int = items.crew_level(Vector3(float(p[0]), float(job["y"]), float(p[1])), spots, float(job["y"]), int(cfg.get("level_ops", 4)))
+	if int(job["tries"]) == 0 or not job.has("patch_y"):
+		var g: float = float(ground_height.call(float(p[0]), float(p[1]))) if ground_height.is_valid() else float(job["y"])
+		var cut: float = float(cfg.get("yard", {}).get("max_cut_m", 1.5))
+		job["patch_y"] = clampf(float(job["y"]), g - cut, g + cut)   # never a pit or a mound more than max_cut_m from the ground (Dave 21 Dec 2026: "a giant hole")
+
+	var made: int = items.crew_level(Vector3(float(p[0]), float(job["patch_y"]), float(p[1])), spots, float(job["patch_y"]), int(cfg.get("level_ops", 4)))
 	job["tries"] = int(job["tries"]) + 1
 
 	if made == 0 or int(job["tries"]) >= int(cfg.get("patch_tries", 12)):

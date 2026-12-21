@@ -13,7 +13,7 @@
 	"week_days": 7,
 	"days_off": [5, 6],
 	"log_keep": 500,
-	"yard": {"length_m": 40.0, "width_m": 30.0},
+	"yard": {"length_m": 40.0, "width_m": 30.0, "max_spread_m": 2.0, "max_cut_m": 1.5},
 	"yard_patch_m": 4.0,
 	"road_station_m": 0.7,
 	"road_steps_per_hour": 40.0,
