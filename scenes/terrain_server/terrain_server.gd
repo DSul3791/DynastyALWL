@@ -3120,7 +3120,10 @@ func _plants_near(names: Array, point: Vector3, radius: float) -> Array:
 			if plants.is_empty():
 				continue
 
-			var gone: Array = flora.removed_in(chunk)
+			var gone: Dictionary = {}
+
+			for id in flora.removed_in(chunk):
+				gone[id] = true   # a lookup, not an Array search per plant
 
 			for n in range(plants["ids"].size()):
 				var at: Vector3 = plants["positions"][n]

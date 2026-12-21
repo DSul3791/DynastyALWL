@@ -185,6 +185,7 @@ var placer_has_id: Callable    # (chunk Vector2i, id) -> true when the flora pla
 var shrub_info: Callable       # (chunk Vector2i, id) -> {name, position, height} of a standing bush or shrub (placer or planted), or {}; set by the server scene
 var tree_info: Callable        # (chunk Vector2i, id) -> {name, position, height, trunk} of a standing tree, or {}
 var cut_tree: Callable         # (chunk Vector2i, id) -> true when the standing tree was removed (and clients told)
+var _fibre_plants: Array = []  # drops.json by_species names that give plant fibre (crew_gather_find), read once
 var plants_near: Callable      # (names, point, radius) -> Array of [chunk Vector2i, id int, position Vector3, species name]: standing plants of those flora names, from chunks already made; set by the server scene (unset: none)
 var fill_ground: Callable        # (centre, radius, material) -> bool: add ground (a fill) and tell everyone; false when it changed nothing
 var dig_refusal: Callable        # () -> String: why the last dig changed nothing, shown to the player; set by the server scene
@@ -7607,13 +7608,15 @@ func crew_gather_find(at: Vector3, r: float, kind: String, skip: Array = []) -> 
 		if not plants_near.is_valid():
 			return {}
 
-		var names: Array = []
-		var rows: Dictionary = _drops.get("by_species", {})
+		if _fibre_plants.is_empty():
+			var rows: Dictionary = _drops.get("by_species", {})
 
-		for species in rows:
-			for row in rows[species]:
-				if str(row[0]) == "plant_fibre":
-					names.append(str(species))
+			for species in rows:
+				for row in rows[species]:
+					if str(row[0]) == "plant_fibre":
+						_fibre_plants.append(str(species))
+
+		var names: Array = _fibre_plants
 
 		var best: Array = []
 		var best_d: float = INF
