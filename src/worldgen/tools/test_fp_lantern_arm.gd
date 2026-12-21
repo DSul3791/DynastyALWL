@@ -18,7 +18,7 @@ func check(ok: bool, what: String) -> void:
 		failures += 1
 
 
-func _init() -> void:
+func _initialize() -> void:   # not _init: the root is in the tree only from here (Lane A: global transforms read in _init were empty)
 	var holder: Node3D = Node3D.new()
 	get_root().add_child(holder)
 	var arms = Ragdoll.new(true)   # the arms rig (dynasty_arms.gd draws Dave's arms on these same bones)

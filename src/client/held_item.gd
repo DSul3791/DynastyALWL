@@ -4819,8 +4819,8 @@ func _show_off_model(delta: float) -> void:
 	if _lantern_arm != null:
 		# First person: the left arm reaches out so its fist holds the ring at LANTERN_FP_REST (where the eye sees it), the elbow down and out to the left;
 		# the lantern then hangs from that fist. Put away (a bow drawn) or third person: the clip's arm.
-		var holding: bool = lantern and _first_person and _off_model.visible and _off_model.get_parent() == _camera
-		_lantern_arm.lantern = _off_model if holding else null
+		var held_fp: bool = lantern and _first_person and _off_model.visible and _off_model.get_parent() == _camera
+		_lantern_arm.lantern = _off_model if held_fp else null
 
 	if _off_class() == "torch" and not _first_person and _avatar_rig != null and _off_model.get_parent() == _avatar_rig.hand_mount_l:
 		_stand_torch_upright()
