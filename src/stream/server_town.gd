@@ -1182,9 +1182,19 @@ func _tools_now(rec: Dictionary) -> void:
 # picked bare and the leftover thatch and straw are not dropped).
 func _make_own(t: Dictionary, rec: Dictionary, cls: String, tool_id: String) -> void:
 	var took: Array = []
+	var stock: Dictionary = t.get("tool_stock", {})
+
+	if int(stock.get(tool_id, 0)) > 0:   # one the crew made and Tom did not sell: real, not made from nothing (Dave 21 Dec 2026)
+		stock[tool_id] = int(stock[tool_id]) - 1
+		(rec["tools"] as Array).append({"id": tool_id, "class": cls, "uses": float(cfg.get("tools", {}).get("start", {}).get(cls + "_uses", 0))})
+		_log(t, "%s took a %s the crew made" % [str(rec["name"]), tool_id])
+		return
 
 	for need in (items.crew_recipe(tool_id).get("needs", []) if items != null else []):
 		var n: int = _yard_take(t, str(need[0]), int(need[1]))
+
+		if n < int(need[1]) and RAW.has(str(need[0])) and t.has("centre"):
+			n += _camp_take(t, str(need[0]), int(need[1]) - n)   # the gathered piles by the fire
 
 		if n > 0:
 			took.append("%d %s" % [n, str(need[0])])
