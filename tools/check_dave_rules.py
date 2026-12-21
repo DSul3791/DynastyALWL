@@ -1924,7 +1924,8 @@ def lanterns():
     out = sum((a - b) ** 2 for a, b in zip(sh, wr)) ** 0.5 / (0.55 * 0.85)   # of the first-person arm's reach (ragdoll_body.gd 0.29 + 0.26, ARMS_SCALE)
     check("R-ITEM-LANTERN-HOLD", 0.85 <= out <= 0.98 and wr[2] - sh[2] < -0.3, f"first person, the lantern arm is out forward with a slight bend ({out:.2f} of full reach)")
     ring = vec("LANTERN_FP_REST")
-    check("R-ITEM-LANTERN-HOLD", ring[0] < -0.15 and 0.0 < ring[1] - 0.22 < 0.2 * -ring[2], "first person, the lantern is on the left, its body a little above eye level")
+    fp_scale = float(re.search(r"const LANTERN_FP_SCALE := ([0-9.]+)", held).group(1))
+    check("R-ITEM-LANTERN-HOLD", ring[0] < -0.15 and 0.0 < ring[1] - 0.22 * fp_scale < 0.2 * -ring[2], "first person, the lantern is on the left, its body a little above eye level")
     check("R-ITEM-LANTERN-HOLD", "set_bone_pose_rotation(int(_ids[2]), Quaternion.IDENTITY)" in (ROOT / "src/client/character/fp_lantern_arm.gd").read_text(encoding="utf-8"), "the hand is in line with the forearm, the ring in its fist")
 
 

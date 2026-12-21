@@ -140,9 +140,10 @@ var held_slot: int:                       # that key's pack slot (InventoryView.
 var holding: bool = true                  # false after the held slot's key is pressed again: hands empty
 const HOTBAR_SLOTS := 10
 var aiming: bool = false
-const LANTERN_FP_REST := Vector3(-0.27, 0.24, -0.47)      # first person: where the lantern's ring is held, camera-local: in the left fist, held up so its body is on the left a little above eye level (Dave 21 Dec 2026)
+const LANTERN_FP_REST := Vector3(-0.27, 0.20, -0.47)      # first person: where the lantern's ring is held, camera-local: in the left fist, held up so its body is on the left a little above eye level (Dave 21 Dec 2026)
 const LANTERN_FP_SHOULDER := Vector3(-0.18, -0.08, -0.05)  # first person, a lantern held: the left shoulder here, camera-local, low and out of view (the arms' rest pose has it 0.35 m behind the eye; Lane A on #2756: raised to -0.02 it filled the left edge)
-const LANTERN_FP_WRIST := Vector3(-0.25, 0.18, -0.39)      # and the wrist here: 0.43 m from the shoulder, of the 0.47 m arm, so the arm is out forward and up with a slight bend at the elbow, the fist (the ring) at LANTERN_FP_REST
+const LANTERN_FP_WRIST := Vector3(-0.25, 0.15, -0.39)      # and the wrist here: 0.42 m from the shoulder, of the 0.47 m arm, so the arm is out forward and up with a slight bend at the elbow, the fist (the ring) at LANTERN_FP_REST
+const LANTERN_FP_SCALE := 0.6     # first person, the held lantern is drawn this size (Lane A on #2756: full size at arm's length it filled 40 percent of the screen's height; the arm cannot hold it farther out)
 const LANTERN_BAIL_M := 0.22             # basic_look.gd "lantern": the top ring is this far above the look's middle; the fist holds the ring, the lantern hangs below
 const TORCH_PLACE_M := 3.0                # how far the crosshair reaches to stick a torch in the ground or on a wall
 var off_key: int = -1                     # the hotbar key carried in the left hand (items with "offhand": true: torch, shield), -1 for none
@@ -4850,7 +4851,7 @@ func _hang_lantern() -> void:
 	if _off_model.get_parent() != _camera:
 		_off_model.position = Vector3.ZERO
 
-	_off_model.global_basis = Basis.IDENTITY
+	_off_model.global_basis = Basis.IDENTITY.scaled(Vector3.ONE * (LANTERN_FP_SCALE if _off_model.get_parent() == _camera else 1.0))   # first person drawn smaller, as the tools are (ARMS_SCALE)
 	var fist: Node3D = _off_model.get_node_or_null(THIRD_FIST_NAME) as Node3D
 
 	if fist != null and fist.visible:
