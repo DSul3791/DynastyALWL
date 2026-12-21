@@ -4718,7 +4718,10 @@ func work_spot(rec: Dictionary) -> Vector3:
 		at = Vector2(float(stop[0]), float(stop[1]))
 	elif str(job["kind"]) == "tools":
 		var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
-		at = stone + Vector2.from_angle(float(int(rec.get("slot", 0))) * 2.1) * float(cfg.get("startup", {}).get("spread_m", 10.0))   # each gathers on his own side of the founding stone
+		var staff_ids: Array = t.get("staff", [])
+		var k: int = maxi(staff_ids.find(str(rec.get("id", ""))), 0)
+		var spread: float = float(cfg.get("startup", {}).get("spread_m", 10.0))
+		return _v3(stone + Vector2.from_angle(float(k) * TAU / float(maxi(staff_ids.size(), 1))) * spread)   # each on his own side of the stone, by his place on the staff list (Dave 21 Dec 2026 picture: slots 0 and 3 stood on one spot, the names on top of each other)
 	elif int(job["row"]) < int(job["rows"]):
 		var row: Dictionary = _row_seg(t, job, int(job["row"]))
 		at = Vector2(row["a"].x, row["a"].z).lerp(Vector2(row["b"].x, row["b"].z), 0.5)
