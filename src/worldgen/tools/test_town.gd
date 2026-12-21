@@ -1333,11 +1333,11 @@ func _init() -> void:
 	var away: bool = scan_town._wagon_yields(st, w2, 778, behind, Vector2(wet.wagon_pos.x - 50.0, wet.wagon_pos.z))
 	w2["full"] = true
 	check(yields and not away and not scan_town._wagon_yields(st, w2, 778, behind, on_way), "traffic: a wagon waits 5 m behind another on its way, not when going the other way; a full wagon has the right of way")
-	var cj: Dictionary = {"id": "c9", "kind": "cart", "at": [float(site["x"]) + 30.0, float(site["z"])], "a": [0.0, 0.0], "state": "working"}
-	scan_town._cart_off(st, cj)
-	var cj_far: Dictionary = {"id": "c10", "kind": "cart", "at": [float(site["x"]) + 400.0, float(site["z"])], "a": [0.0, 0.0], "state": "working"}
-	scan_town._cart_off(st, cj_far)
-	check(bool(cj["deliver"]) and cj.has("turn") and bool(cj_far["deliver"]) and not cj_far.has("turn"), "a loaded sleigh turns round at the nearest drop-off site loop (30 m off), not one 400 m off")
+	var turn_cart: Dictionary = {"id": "c9", "kind": "cart", "at": [float(site["x"]) + 30.0, float(site["z"])], "a": [0.0, 0.0], "state": "working"}
+	scan_town._cart_off(st, turn_cart)
+	var turn_far: Dictionary = {"id": "c10", "kind": "cart", "at": [float(site["x"]) + 400.0, float(site["z"])], "a": [0.0, 0.0], "state": "working"}
+	scan_town._cart_off(st, turn_far)
+	check(bool(turn_cart["deliver"]) and turn_cart.has("turn") and bool(turn_far["deliver"]) and not turn_far.has("turn"), "a loaded sleigh turns round at the nearest drop-off site loop (30 m off), not one 400 m off")
 	check(bool(wagon_job.get("hitched", false)), "at the wagon he leads it")
 	scan_town._stop_orders(st)
 	check(not wagon_job.has("hitched"), "the shift's end: tomorrow he walks up to the wagon again")
