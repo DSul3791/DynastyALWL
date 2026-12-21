@@ -2110,6 +2110,7 @@ func _process_body(_delta: float) -> void:
 	_roll_tick(_delta, now)
 	_glide_tick(_delta)
 	_snap_tick(now)
+	_tilt_tick(now)
 	_hold_e_check()
 	_tear_tick(now, KeyBindings.held("interact"))
 	_auto_pickup_tick(now)
@@ -3075,15 +3076,128 @@ func _glide_tick(delta: float) -> void:
 
 		var loose: bool = int(_world[id]["state"]) == 0   # a loose item rests 12 cm over its ground point, as _snap_loose puts it
 		var target: Vector3 = _world[id]["pos"] + (Vector3(0.0, 0.12, 0.0) if loose else Vector3.ZERO)
-		node.position = node.position.lerp(target, share)
-		node.rotation.y = lerp_angle(node.rotation.y, deg_to_rad(float(_world[id]["yaw"])), share)
+		var turned: bool = true
+		var cart: int = 0 if loose else _cart_under(id)
 
-		if node.position.distance_to(target) < 0.01:
+		if cart != 0:   # a crate riding on a cart leans with it, about the cart's middle (the server places it on a level cart)
+			var c: Dictionary = _world[cart]
+			var level: Quaternion = Quaternion(Vector3.UP, deg_to_rad(float(c["yaw"])))
+			var lean: Quaternion = c.get("tilt_q", level)
+			target = c["pos"] + lean * (level.inverse() * (target - c["pos"]))
+			var aim: Quaternion = lean * level.inverse() * Quaternion(Vector3.UP, deg_to_rad(float(_world[id]["yaw"])))
+			node.quaternion = node.quaternion.slerp(aim, share)
+			turned = node.quaternion.angle_to(aim) < 0.01
+
+		node.position = node.position.lerp(target, share)
+
+		if _is_vehicle(id):   # a cart, sleigh or wagon leans with the ground under it (Dave 21 Dec 2026); its load leans with it
+			var tilt: Quaternion = _vehicle_turn(id, node)
+			_world[id]["tilt_q"] = tilt
+			node.quaternion = node.quaternion.slerp(tilt, share)
+			turned = node.quaternion.angle_to(tilt) < 0.01
+
+			for rider in _world[id].get("riders", []):
+				if _world.has(rider) and _world[rider].get("node") is Node3D:
+					_gliding[rider] = true
+		elif cart == 0 and _world[id].has("cart"):   # a crate that rode a cart, set down: level again
+			var flat: Quaternion = Quaternion(Vector3.UP, deg_to_rad(float(_world[id]["yaw"])))
+			node.quaternion = node.quaternion.slerp(flat, share)
+			turned = node.quaternion.angle_to(flat) < 0.01
+		elif cart == 0:
+			node.rotation.y = lerp_angle(node.rotation.y, deg_to_rad(float(_world[id]["yaw"])), share)
+
+		if node.position.distance_to(target) < 0.01 and turned:
 			node.position = target
 			_gliding.erase(id)
 
 			if loose:
 				_snap_loose(id)   # onto the drawn ground, which can differ a little from the server's height
+
+
+# A cart, sleigh or wagon (structures.json "vehicle") leans with the ground (Dave 21 Dec 2026: "they look strange locked to horizontal"): its turn
+# from the drawn ground under its four corners, as caravan_wagons.gd sets a camp wagon down. Its own solids and anything riding on it are not ground.
+# A corner with no ground found (not loaded yet, over water) counts at the cart's own height; the probe starts 1.2 m up, inside a riding crate (a ray
+# from inside a solid does not hit it), so slopes past about 35 degrees read flatter. IDENTITY for anything else.
+func _vehicle_turn(id: int, node: Node3D) -> Quaternion:
+	if not _is_vehicle(id) or not node.is_inside_tree():
+		return Quaternion.IDENTITY
+
+	var def: Dictionary = _structure_by_state(int(_world[id]["state"]))
+	var width: float = float(def.get("footprint_x", 1.2))
+	var length: float = float(def.get("footprint_z", 2.0))
+	var turn: Basis = Basis(Vector3.UP, deg_to_rad(float(_world[id]["yaw"])))
+	var at: Vector3 = _world[id]["pos"]
+	var skip: Array[RID] = []
+
+	var own: Array[Node] = node.find_children("*", "CollisionObject3D", true, false)
+	own.append(node)
+
+	for rider in _world[id].get("riders", []):   # a leaning cart moves a crate's top under a corner ray: the load is not ground either
+		if _world.has(rider) and _world[rider].get("node") is Node3D:
+			own.append_array((_world[rider]["node"] as Node3D).find_children("*", "CollisionObject3D", true, false))
+			own.append(_world[rider]["node"])   # the node itself can be the solid
+
+	for solid in own:
+		if solid is CollisionObject3D:
+			skip.append((solid as CollisionObject3D).get_rid())
+
+	var space: PhysicsDirectSpaceState3D = node.get_world_3d().direct_space_state
+	var h: Array = []
+	var missed: bool = false
+
+	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:   # left/right (x), back/front (z)
+		var foot: Vector3 = at + turn * Vector3(corner.x * width * 0.5, 0.0, corner.y * length * 0.4)
+		var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(foot + Vector3(0.0, 1.2, 0.0), foot - Vector3(0.0, 2.5, 0.0))   # from under a riding crate's top
+		query.exclude = skip
+		var hit: Dictionary = space.intersect_ray(query)
+		h.append(float(hit["position"].y) if not hit.is_empty() else at.y)
+		missed = missed or hit.is_empty()
+
+	if missed:
+		_tilt_retry[id] = true   # its ground is not built yet (joined or streamed in next to it): _tilt_tick asks again each second
+	else:
+		_tilt_retry.erase(id)
+
+	var pitch: float = atan2(((h[2] + h[3]) - (h[0] + h[1])) * 0.5, length * 0.8)   # +z end higher: the nose up about x
+	var roll: float = atan2(((h[1] + h[3]) - (h[0] + h[2])) * 0.5, width)            # +x side higher: a roll about the length (z)
+	return (turn * Basis(Vector3.RIGHT, -pitch) * Basis(Vector3.BACK, roll)).get_rotation_quaternion()
+
+
+# The cart a crate rides on (its row's "on"), found once: the nearest vehicle within 3 m (as _cart_near), which then lists it in its "riders"
+# so its lean reaches the crate. 0 for none.
+func _cart_under(id: int) -> int:
+	if not bool(_world[id].get("on", false)):
+		return 0
+
+	var known: int = int(_world[id].get("cart", 0))
+
+	if known != 0 and _is_vehicle(known) and (_world[known]["pos"] as Vector3).distance_to(_world[id]["pos"]) <= 3.0:
+		if not (_world[known].get("riders", []) as Array).has(id):   # a redrawn cart row starts with no riders
+			_world[known]["riders"] = (_world[known].get("riders", []) as Array) + [id]
+
+		return known
+
+	var best: int = 0
+	var best_d: float = 3.0
+
+	for other in _world:
+		if not _structure_by_state(int(_world[other].get("state", -1))).get("vehicle", {}).get("crate_spots", []).is_empty():   # a sled has no crate bed
+			var d: float = (_world[other]["pos"] as Vector3).distance_to(_world[id]["pos"])
+
+			if d <= best_d:
+				best = other
+				best_d = d
+
+	_world[id]["cart"] = best
+
+	if best != 0 and not (_world[best].get("riders", []) as Array).has(id):
+		_world[best]["riders"] = (_world[best].get("riders", []) as Array) + [id]
+
+	return best
+
+
+func _is_vehicle(id: int) -> bool:
+	return _world.has(id) and _structure_by_state(int(_world[id].get("state", -1))).has("vehicle")
 
 
 # The purse as words, richest coin first: "2 silver, 3 bronze, 4 copper" (copper = items.json value unit; Dave, playtest 12 Nov 2026 TEST-002:
@@ -4026,6 +4140,14 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			if row.size() > 5 and (row[5] as Dictionary).has("pitch"):
 				node.rotation.z = deg_to_rad(float(row[5]["pitch"]))   # a pipe run tilts along its own axis (PipeRules.axis_of: Y then Z, Godot's YXZ order)
 			_root.add_child(node)
+
+			if _structure_by_state(state).has("vehicle") or (row.size() > 5 and bool((row[5] as Dictionary).get("on", false))):
+				_gliding[id] = true   # a cart leans with its ground (_vehicle_turn; _tilt_tick asks again while the ground is not in), a crate on it with the cart
+
+				if _structure_by_state(state).has("vehicle"):   # a crate row drawn before its cart's finds its cart now
+					for other in _world:
+						if bool(_world[other].get("on", false)) and (_world[other]["pos"] as Vector3).distance_to(_world[id]["pos"]) <= 3.0:
+							_gliding[other] = true
 			var roof_key: int = -1
 			var site_extra: Variant = (row[5] as Dictionary).get("site") if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else null
 
@@ -4289,6 +4411,8 @@ const SNAP_DOWN_M := 8.0             # and an item that hangs this far above the
 const SNAP_TRIES := 60               # looked at again each second this many times: the collision ground under a fresh dig or fill is rebuilt a moment later; a far chunk's collision can take longer than 10 s (QA #28: a loose stone 5 m from the player still lay 0.45 m under the drawn ground at its server height)
 var _snap_next_msec: int = 0
 var _unsnapped: Dictionary = {}      # world item id -> tries left
+var _tilt_retry: Dictionary = {}     # cart id -> true while a corner of it found no ground (_vehicle_turn)
+var _tilt_next_msec: int = 0
 
 
 func _snap_loose(id: int, tries: int = SNAP_TRIES) -> void:
@@ -4369,6 +4493,20 @@ func _snap_tick(now: int) -> void:
 			_unsnapped.erase(id)
 		else:
 			_snap_loose(id, left)
+
+
+# Once a second, a cart whose ground was not in yet leans again (_vehicle_turn); a corner over water or a cliff edge keeps asking, four rays a second.
+func _tilt_tick(now: int) -> void:
+	if _tilt_retry.is_empty() or now < _tilt_next_msec:
+		return
+
+	_tilt_next_msec = now + 1000
+
+	for id in _tilt_retry.keys():
+		if _world.has(id) and _world[id].get("node") is Node3D:
+			_gliding[id] = true
+		else:
+			_tilt_retry.erase(id)
 
 
 # A heap of six or more stones (or soil, clay, sand, gravel) is drawn as one pile built from its count (PileLook); fewer are single items.
