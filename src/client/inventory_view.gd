@@ -2110,6 +2110,7 @@ func _process_body(_delta: float) -> void:
 	_roll_tick(_delta, now)
 	_glide_tick(_delta)
 	_snap_tick(now)
+	_tilt_tick(now)
 	_hold_e_check()
 	_tear_tick(now, KeyBindings.held("interact"))
 	_auto_pickup_tick(now)
@@ -3128,11 +3129,18 @@ func _vehicle_turn(id: int, node: Node3D) -> Quaternion:
 	var at: Vector3 = _world[id]["pos"]
 	var skip: Array[RID] = []
 
-	for solid in node.find_children("*", "CollisionObject3D", true, false):
+	var own: Array[Node] = node.find_children("*", "CollisionObject3D", true, false)
+
+	for rider in _world[id].get("riders", []):   # a leaning cart moves a crate's top under a corner ray: the load is not ground either
+		if _world.has(rider) and _world[rider].get("node") is Node3D:
+			own.append_array((_world[rider]["node"] as Node3D).find_children("*", "CollisionObject3D", true, false))
+
+	for solid in own:
 		skip.append((solid as CollisionObject3D).get_rid())
 
 	var space: PhysicsDirectSpaceState3D = node.get_world_3d().direct_space_state
 	var h: Array = []
+	var missed: bool = false
 
 	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:   # left/right (x), back/front (z)
 		var foot: Vector3 = at + turn * Vector3(corner.x * width * 0.5, 0.0, corner.y * length * 0.4)
@@ -3140,9 +3148,15 @@ func _vehicle_turn(id: int, node: Node3D) -> Quaternion:
 		query.exclude = skip
 		var hit: Dictionary = space.intersect_ray(query)
 		h.append(float(hit["position"].y) if not hit.is_empty() else at.y)
+		missed = missed or hit.is_empty()
+
+	if missed:
+		_tilt_retry[id] = true   # its ground is not built yet (joined or streamed in next to it): _tilt_tick asks again each second
+	else:
+		_tilt_retry.erase(id)
 
 	var pitch: float = atan2(((h[2] + h[3]) - (h[0] + h[1])) * 0.5, length * 0.8)   # +z end higher: the nose up about x
-	var roll: float = atan2(((h[1] + h[3]) - (h[0] + h[2])) * 0.5, width)            # +x side higher: down about z
+	var roll: float = atan2(((h[1] + h[3]) - (h[0] + h[2])) * 0.5, width)            # +x side higher: a roll about the length (z)
 	return (turn * Basis(Vector3.RIGHT, -pitch) * Basis(Vector3.BACK, roll)).get_rotation_quaternion()
 
 
@@ -3155,13 +3169,16 @@ func _cart_under(id: int) -> int:
 	var known: int = int(_world[id].get("cart", 0))
 
 	if known != 0 and _is_vehicle(known) and (_world[known]["pos"] as Vector3).distance_to(_world[id]["pos"]) <= 3.0:
+		if not (_world[known].get("riders", []) as Array).has(id):   # a redrawn cart row starts with no riders
+			_world[known]["riders"] = (_world[known].get("riders", []) as Array) + [id]
+
 		return known
 
 	var best: int = 0
 	var best_d: float = 3.0
 
 	for other in _world:
-		if _is_vehicle(other):
+		if not _structure_by_state(int(_world[other].get("state", -1))).get("vehicle", {}).get("crate_spots", []).is_empty():   # a sled has no crate bed
 			var d: float = (_world[other]["pos"] as Vector3).distance_to(_world[id]["pos"])
 
 			if d <= best_d:
@@ -4122,7 +4139,12 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			_root.add_child(node)
 
 			if _structure_by_state(state).has("vehicle") or (row.size() > 5 and bool((row[5] as Dictionary).get("on", false))):
-				_gliding[id] = true   # once its ground is in, a cart leans with it (_vehicle_turn), and a crate riding on it with the cart
+				_gliding[id] = true   # a cart leans with its ground (_vehicle_turn; _tilt_tick asks again while the ground is not in), a crate on it with the cart
+
+				if _structure_by_state(state).has("vehicle"):   # a crate row drawn before its cart's finds its cart now
+					for other in _world:
+						if bool(_world[other].get("on", false)) and (_world[other]["pos"] as Vector3).distance_to(_world[id]["pos"]) <= 3.0:
+							_gliding[other] = true
 			var roof_key: int = -1
 			var site_extra: Variant = (row[5] as Dictionary).get("site") if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else null
 
@@ -4386,6 +4408,8 @@ const SNAP_DOWN_M := 8.0             # and an item that hangs this far above the
 const SNAP_TRIES := 60               # looked at again each second this many times: the collision ground under a fresh dig or fill is rebuilt a moment later; a far chunk's collision can take longer than 10 s (QA #28: a loose stone 5 m from the player still lay 0.45 m under the drawn ground at its server height)
 var _snap_next_msec: int = 0
 var _unsnapped: Dictionary = {}      # world item id -> tries left
+var _tilt_retry: Dictionary = {}     # cart id -> true while a corner of it found no ground (_vehicle_turn)
+var _tilt_next_msec: int = 0
 
 
 func _snap_loose(id: int, tries: int = SNAP_TRIES) -> void:
@@ -4466,6 +4490,20 @@ func _snap_tick(now: int) -> void:
 			_unsnapped.erase(id)
 		else:
 			_snap_loose(id, left)
+
+
+# Once a second, a cart whose ground was not in yet leans again (_vehicle_turn); a corner over water or a cliff edge keeps asking, four rays a second.
+func _tilt_tick(now: int) -> void:
+	if _tilt_retry.is_empty() or now < _tilt_next_msec:
+		return
+
+	_tilt_next_msec = now + 1000
+
+	for id in _tilt_retry.keys():
+		if _world.has(id) and _world[id].get("node") is Node3D:
+			_gliding[id] = true
+		else:
+			_tilt_retry.erase(id)
 
 
 # A heap of six or more stones (or soil, clay, sand, gravel) is drawn as one pile built from its count (PileLook); fewer are single items.
