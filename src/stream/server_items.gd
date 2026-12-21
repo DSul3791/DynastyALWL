@@ -530,6 +530,7 @@ const TrapsScript := preload("res://src/stream/server_traps.gd")
 const MinesScript := preload("res://src/stream/server_mines.gd")   # mine shafts (Dave 4 Dec 2026, docs/design/MINE_SHAFTS.md)
 const BridgesScript := preload("res://src/stream/server_bridges.gd")   # bridges (Dave 5 Dec 2026, docs/design/BRIDGES.md)
 const CoopsScript := preload("res://src/stream/server_coops.gd")   # chicken coops (Dave 2 Dec 2026)
+const StallsScript := preload("res://src/stream/server_stalls.gd")   # sales stalls (Dave 21 Dec 2026, R-TRADE-SALES-STALL)
 const TamingScript := preload("res://src/stream/server_taming.gd")   # taming by feeding at a Food bowl (Dave 2 Dec 2026)
 const SmelterScript := preload("res://src/stream/server_smelter.gd")   # the Smelters: hopper, input, output or ground, bellows (master s2.5, s2.7)
 const StoreRules := preload("res://src/shared/store_rules.gd")   # what a fire, container or station store takes; the pack's station line asks the same
@@ -563,6 +564,7 @@ const KnockScript := preload("res://src/stream/server_knock.gd")
 var knock = KnockScript.new()       # server_knock.gd: a landed blow pushes, staggers or knocks down by the attacker's size (R-COMBAT-HIT-FELT); its send is set by the server scene
 var _smelters = null                # server_smelter.gd (the Smelters), made in setup
 var coops = null                    # server_coops.gd (chicken coops), made in setup; terrain_server gives it the animals and ticks it
+var stalls = StallsScript.new()     # server_stalls.gd (sales stalls); made here, not in setup, as terrain_server gives it send_list before setup; in_town after
 var taming = null                   # server_taming.gd (Food bowls: taming by feeding), made in setup; terrain_server gives it the animals and ticks it
 var _smithies = null                # server_smithy.gd (the Smithies' use wear), made in setup
 const CartsScript := preload("res://src/stream/server_carts.gd")
@@ -657,6 +659,7 @@ func setup(item_table, store_dir: String) -> void:
 	_bridges.host = self
 	coops = CoopsScript.new()
 	coops.host = self
+	stalls.host = self
 	taming = TamingScript.new()
 	taming.host = self
 	_carts = CartsScript.new()
@@ -1840,6 +1843,9 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		if kind == Net.ACT_CHEST_OPEN and a >= 0 and _tribe_piece_refuses(peer, a):
 			return   # a goblin camp's chest: not opened, but it says what is in it
 
+		if kind == Net.ACT_CHEST_OPEN and a >= 0 and stalls.open(peer, a):
+			return   # a sales stall opened by a customer: its sale list, never its store (R-TRADE-SALES-STALL)
+
 		_chest_action(peer, inv, kind, a, b, count, int(at.x) - 1 if kind == Net.ACT_CHEST_PUT else -1)   # a put's at.x: the store slot it was dragged onto + 1 (protocol 121)
 	elif kind == Net.ACT_USE_STRUCT:
 		if _tribe_piece_refuses(peer, a):
@@ -1885,6 +1891,10 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		_repair(peer, inv, a)
 	elif kind == Net.ACT_DECONSTRUCT:
 		_deconstruct(peer, inv, a)
+	elif kind == Net.ACT_STALL_PRICE:
+		stalls.set_price(peer, a, b, count)   # R-TRADE-SALES-STALL (protocol 193)
+	elif kind == Net.ACT_STALL_BUY:
+		stalls.buy(peer, inv, a, b, count)
 	elif kind == Net.ACT_CLEAR_SITES:
 		_clear_sites(peer, inv, a)
 	elif kind == Net.ACT_PLAN_PIPE:
@@ -3051,6 +3061,14 @@ static func _world_item_row(it: Dictionary, id, kinds: Dictionary, tilt_y: Dicti
 				named_row.append("")   # columns 24 and 25 (state, paid cost) empty when the piece has none
 
 			named_row.append(str(it["struct"]["label"]))   # column 26: a container's name (QA #146)
+
+		if it["struct"].has("stall"):
+			var stall_row: Array = items[items.size() - 1]
+
+			while stall_row.size() < 27:
+				stall_row.append("")   # columns 24 to 26 (state, paid cost, name) empty when the piece has none
+
+			stall_row.append(JSON.stringify(it["struct"]["stall"]))   # column 27: a sales stall's prices and till (R-TRADE-SALES-STALL)
 
 		return
 
@@ -12037,6 +12055,9 @@ func _load_world_items() -> void:
 			if row.size() > 26 and typeof(row[26]) == TYPE_STRING and str(row[26]) != "" and entry["struct"].has("uid"):
 				entry["struct"]["label"] = clean_store_name(str(row[26]))   # a container's name (QA #146)
 
+			if row.size() > 27 and typeof(row[27]) == TYPE_STRING and str(row[27]) != "" and entry["struct"].has("uid"):
+				entry["struct"]["stall"] = StallsScript.clean(JSON.parse_string(str(row[27])))   # a sales stall's prices and till (R-TRADE-SALES-STALL)
+
 			if row.size() > 17 and typeof(row[17]) == TYPE_STRING and str(row[17]) != "" and entry["struct"].has("uid"):
 				var saved_lock: Dictionary = _clean_lock(JSON.parse_string(str(row[17])))   # world_items version 2: the code lock (s3.13)
 
@@ -20271,6 +20292,9 @@ func _take_down(peer: int, inv, id: int) -> void:
 		_say(peer, "Empty it first.")
 		return
 
+	if stalls.is_stall(it):
+		stalls.pay_till(peer, it)   # the till goes to the owner taking it down
+
 	if (bool(def.get("foundation", false)) and _stands_on(it, def)) or _holds_station(it, def) or (bool(def.get("piece", false)) and _holds_up(it, id)):
 		_say(peer, "Take down what stands on it first.")
 		return
@@ -21519,6 +21543,11 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 		_send_autoload_info(peer, id)
 		_send_lock_info(peer, id)   # a lockable container: its lock as this player sees it (the owner's lock controls)
 		_say_cold_store(peer, id)
+
+		if id >= 0 and stalls.is_stall(_items.get(id, {})):
+			stalls.send(peer, id)   # the owner's price list (R-TRADE-SALES-STALL)
+	elif (kind == Net.ACT_CHEST_PUT or kind == Net.ACT_CHEST_TAKE) and id >= 0 and stalls.is_stall(_items.get(id, {})):
+		stalls.send_soon(peer, id)   # the price list follows the goods put in or taken out (once for a Take all or Store all)
 
 	if kind == Net.ACT_CHEST_TAKE and str(_items.get(id, {}).get("struct", {}).get("kind", "")) == "remains":
 		_sync_remains(peer, false)
@@ -34812,6 +34841,9 @@ func _lock_of(it: Dictionary) -> Dictionary:
 
 # Whether this player may open and use a container: no lock, or they are its owner, entered the current code, or were let in.
 func _may_access(peer: int, it: Dictionary) -> bool:
+	if stalls != null and stalls.is_stall(it):
+		return stalls.mine(peer, it)   # a sales stall's store is its owner's only; customers buy from its sale list (R-TRADE-SALES-STALL)
+
 	var lock: Dictionary = _lock_of(it)
 
 	if lock.is_empty():

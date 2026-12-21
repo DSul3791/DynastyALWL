@@ -159,6 +159,7 @@ const LOOKS := {
 	"iron_chair": {"builder": "iron_chair", "args": []},
 	"stone_workbench": {"builder": "stone_workbench", "args": []},
 	"wooden_shelf": {"builder": "shelf", "args": []},
+	"sales_stall": {"builder": "sales_stall", "args": []},   # Dave 21 Dec 2026 (R-TRADE-SALES-STALL): a fair stall with an awning
 	"wooden_cupboard": {"builder": "cupboard", "args": []},
 	"wooden_barrel": {"builder": "barrel", "args": []},
 	"wooden_hanging_lantern": {"builder": "hanging_lantern", "args": ["wood"]},

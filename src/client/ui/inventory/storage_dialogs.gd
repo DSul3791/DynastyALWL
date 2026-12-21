@@ -31,13 +31,22 @@ var _pack_list: ItemList
 var _shown: Array = []           # item numbers in _list order
 var _pack_shown: Array = []      # pack slots in _pack_list order
 
+var stall_state: Dictionary = {}  # the last stall_list (R-TRADE-SALES-STALL): id, mine, rows [[number, count, price a lot, lot], ...], till
+var _stall_panel: PanelContainer
+var _stall_title: Label
+var _stall_note: Label
+var _stall_list: ItemList
+var _stall_buy_row: HFlowContainer
+var _stall_price_row: HFlowContainer
+var _stall_price: SpinBox
+
 
 func _init(owner_view) -> void:
 	view = owner_view
 
 
 func is_open() -> bool:
-	return (_lock_panel != null and _lock_panel.visible) or (_view_panel != null and _view_panel.visible)
+	return (_lock_panel != null and _lock_panel.visible) or (_view_panel != null and _view_panel.visible) or (_stall_panel != null and _stall_panel.visible)
 
 
 func close() -> void:
@@ -46,6 +55,9 @@ func close() -> void:
 
 	if _view_panel != null:
 		_view_panel.visible = false
+
+	if _stall_panel != null:
+		_stall_panel.visible = false
 
 	view_id = 0
 	_release_mouse()
@@ -327,6 +339,152 @@ func _build_view() -> void:
 	close_button.pressed.connect(func() -> void:
 		_view_panel.visible = false
 		view_id = 0
+		_release_mouse())
+	box.add_child(close_button)
+
+
+# --- The sales stall (R-TRADE-SALES-STALL, protocol 193) ---
+# A customer gets the sale list (stall_list with mine false) in place of the store and buys from it. The owner opens the store as a chest; its
+# Prices button opens this window with a price box instead of the buy buttons. Prices are copper a sale lot (1 for most goods).
+
+# Whether the open container is this player's stall (the chest window shows its Prices button then).
+func is_my_stall(id: int) -> bool:
+	return int(stall_state.get("id", 0)) == id and bool(stall_state.get("mine", false))
+
+
+func on_stall(id: int, mine: bool, numbers: PackedInt32Array, counts: PackedInt32Array, prices: PackedInt32Array, lots: PackedInt32Array, till: int) -> void:
+	var rows: Array = []
+
+	for i in mini(mini(numbers.size(), counts.size()), mini(prices.size(), lots.size())):
+		rows.append([int(numbers[i]), int(counts[i]), int(prices[i]), maxi(int(lots[i]), 1)])
+
+	var was_shown: bool = _stall_panel != null and _stall_panel.visible and int(stall_state.get("id", 0)) == id
+	stall_state = {"id": id, "mine": mine, "rows": rows, "till": till}
+
+	if view.chest_mode and view.chest_id == id:
+		view._container_part.refresh()   # the Prices button
+
+	if mine and not was_shown:
+		return   # the owner's list comes with the store: the window opens from its Prices button
+
+	_show_stall()
+
+
+func open_prices(id: int) -> void:
+	if is_my_stall(id):
+		_show_stall()
+
+
+# "3 copper each" or "1 copper for 60".
+func lot_words(price: int, lot: int) -> String:
+	return ("%s each" % view.coin_text(price)) if lot <= 1 else ("%s for %d" % [view.coin_text(price), lot])
+
+
+func _show_stall() -> void:
+	_build_stall()
+	var id: int = int(stall_state.get("id", 0))
+	var mine: bool = bool(stall_state.get("mine", false))
+	var label: String = str(view._world.get(id, {}).get("label", ""))
+	_stall_title.text = (label if label != "" else "Sales stall").to_upper()
+	_stall_buy_row.visible = not mine
+	_stall_price_row.visible = mine
+	var picked: PackedInt32Array = _stall_list.get_selected_items()
+	var keep: int = picked[0] if not picked.is_empty() else 0
+	_stall_list.clear()
+
+	for row in stall_state.get("rows", []):
+		_stall_list.add_item("%s   x%d   %s" % [view.table.name_of(int(row[0])), int(row[1]), lot_words(int(row[2]), int(row[3]))])
+
+	if _stall_list.item_count > 0:
+		_stall_list.select(mini(keep, _stall_list.item_count - 1))
+		_stall_pick(mini(keep, _stall_list.item_count - 1))
+
+	if mine:
+		_stall_note.text = "Set the price of each item. Customers and town folk pay into the stall's till; you take the coin when you open it." if _stall_list.item_count > 0 else "Put goods in the stall to sell them."
+	else:
+		_stall_note.text = "Pick an item and buy it." if _stall_list.item_count > 0 else "Nothing is for sale here now."
+
+	if not _stall_panel.visible:
+		_stall_panel.visible = true
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _stall_pick(index: int) -> void:
+	var rows: Array = stall_state.get("rows", [])
+
+	if index >= 0 and index < rows.size() and _stall_price != null:
+		_stall_price.set_value_no_signal(float(rows[index][2]))
+		_stall_price.suffix = "copper" if int(rows[index][3]) <= 1 else "copper for %d" % int(rows[index][3])
+
+
+func _stall_row() -> Array:
+	var picked: PackedInt32Array = _stall_list.get_selected_items()
+	var rows: Array = stall_state.get("rows", [])
+	return rows[picked[0]] if not picked.is_empty() and picked[0] < rows.size() else []
+
+
+func _stall_buy(lots: int) -> void:
+	var row: Array = _stall_row()
+
+	if row.is_empty():
+		return
+
+	if lots <= 0:
+		lots = ceili(float(int(row[1])) / float(int(row[3])))   # all of it
+
+	view.net.inventory_action.rpc_id(1, Net.ACT_STALL_BUY, int(stall_state["id"]), int(row[0]), lots, Vector3.ZERO)
+
+
+func _stall_set_price() -> void:
+	var row: Array = _stall_row()
+
+	if not row.is_empty():
+		view.net.inventory_action.rpc_id(1, Net.ACT_STALL_PRICE, int(stall_state["id"]), int(row[0]), int(_stall_price.value), Vector3.ZERO)
+
+
+func _build_stall() -> void:
+	if _stall_panel != null:
+		return
+
+	var parts: Array = _panel("SALES STALL")
+	_stall_panel = parts[0]
+	_stall_title = parts[1]
+	var box: VBoxContainer = parts[2]
+	_stall_note = _label("", 18, ArtKit.DIM)
+	_stall_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_stall_note.custom_minimum_size = Vector2(560.0, 0.0)
+	box.add_child(_stall_note)
+	_stall_list = ItemList.new()
+	_stall_list.custom_minimum_size = Vector2(560.0, 420.0)
+	_stall_list.add_theme_font_size_override("font_size", view._px(18))
+	_stall_list.item_selected.connect(_stall_pick)
+	box.add_child(_stall_list)
+	_stall_buy_row = HFlowContainer.new()
+	_stall_buy_row.add_theme_constant_override("h_separation", 10)
+	box.add_child(_stall_buy_row)
+
+	for spec in [["Buy one", 1], ["Buy 10", 10], ["Buy all", 0]]:
+		var lots: int = int(spec[1])
+		var buy_button: Button = _button(str(spec[0]))
+		buy_button.pressed.connect(func() -> void: _stall_buy(lots))
+		_stall_buy_row.add_child(buy_button)
+
+	_stall_price_row = HFlowContainer.new()
+	_stall_price_row.add_theme_constant_override("h_separation", 10)
+	box.add_child(_stall_price_row)
+	_stall_price = SpinBox.new()
+	_stall_price.min_value = 1
+	_stall_price.max_value = 1000000   # ServerStalls.PRICE_MAX
+	_stall_price.step = 1
+	_stall_price.custom_minimum_size = Vector2(220.0, 0.0)
+	_stall_price.suffix = "copper"
+	_stall_price_row.add_child(_stall_price)
+	var set_button: Button = _button("Set price")
+	set_button.pressed.connect(_stall_set_price)
+	_stall_price_row.add_child(set_button)
+	var close_button: Button = _button("Close")
+	close_button.pressed.connect(func() -> void:
+		_stall_panel.visible = false
 		_release_mouse())
 	box.add_child(close_button)
 
