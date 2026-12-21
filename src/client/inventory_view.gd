@@ -3075,14 +3075,34 @@ func _glide_tick(delta: float) -> void:
 
 		var loose: bool = int(_world[id]["state"]) == 0   # a loose item rests 12 cm over its ground point, as _snap_loose puts it
 		var target: Vector3 = _world[id]["pos"] + (Vector3(0.0, 0.12, 0.0) if loose else Vector3.ZERO)
-		node.position = node.position.lerp(target, share)
 		var turned: bool = true
+		var cart: int = 0 if loose else _cart_under(id)
 
-		if _is_vehicle(id):   # a cart, sleigh or wagon leans with the ground under it (Dave 21 Dec 2026)
+		if cart != 0:   # a crate riding on a cart leans with it, about the cart's middle (the server places it on a level cart)
+			var c: Dictionary = _world[cart]
+			var level: Quaternion = Quaternion(Vector3.UP, deg_to_rad(float(c["yaw"])))
+			var lean: Quaternion = c.get("tilt_q", level)
+			target = c["pos"] + lean * (level.inverse() * (target - c["pos"]))
+			var aim: Quaternion = lean * level.inverse() * Quaternion(Vector3.UP, deg_to_rad(float(_world[id]["yaw"])))
+			node.quaternion = node.quaternion.slerp(aim, share)
+			turned = node.quaternion.angle_to(aim) < 0.01
+
+		node.position = node.position.lerp(target, share)
+
+		if _is_vehicle(id):   # a cart, sleigh or wagon leans with the ground under it (Dave 21 Dec 2026); its load leans with it
 			var tilt: Quaternion = _vehicle_turn(id, node)
+			_world[id]["tilt_q"] = tilt
 			node.quaternion = node.quaternion.slerp(tilt, share)
 			turned = node.quaternion.angle_to(tilt) < 0.01
-		else:
+
+			for rider in _world[id].get("riders", []):
+				if _world.has(rider) and _world[rider].get("node") is Node3D:
+					_gliding[rider] = true
+		elif cart == 0 and _world[id].has("cart"):   # a crate that rode a cart, set down: level again
+			var flat: Quaternion = Quaternion(Vector3.UP, deg_to_rad(float(_world[id]["yaw"])))
+			node.quaternion = node.quaternion.slerp(flat, share)
+			turned = node.quaternion.angle_to(flat) < 0.01
+		elif cart == 0:
 			node.rotation.y = lerp_angle(node.rotation.y, deg_to_rad(float(_world[id]["yaw"])), share)
 
 		if node.position.distance_to(target) < 0.01 and turned:
@@ -3124,6 +3144,36 @@ func _vehicle_turn(id: int, node: Node3D) -> Quaternion:
 	var pitch: float = atan2(((h[2] + h[3]) - (h[0] + h[1])) * 0.5, length * 0.8)   # +z end higher: the nose up about x
 	var roll: float = atan2(((h[1] + h[3]) - (h[0] + h[2])) * 0.5, width)            # +x side higher: down about z
 	return (turn * Basis(Vector3.RIGHT, -pitch) * Basis(Vector3.BACK, roll)).get_rotation_quaternion()
+
+
+# The cart a crate rides on (its row's "on"), found once: the nearest vehicle within 3 m (as _cart_near), which then lists it in its "riders"
+# so its lean reaches the crate. 0 for none.
+func _cart_under(id: int) -> int:
+	if not bool(_world[id].get("on", false)):
+		return 0
+
+	var known: int = int(_world[id].get("cart", 0))
+
+	if known != 0 and _is_vehicle(known) and (_world[known]["pos"] as Vector3).distance_to(_world[id]["pos"]) <= 3.0:
+		return known
+
+	var best: int = 0
+	var best_d: float = 3.0
+
+	for other in _world:
+		if _is_vehicle(other):
+			var d: float = (_world[other]["pos"] as Vector3).distance_to(_world[id]["pos"])
+
+			if d <= best_d:
+				best = other
+				best_d = d
+
+	_world[id]["cart"] = best
+
+	if best != 0 and not (_world[best].get("riders", []) as Array).has(id):
+		_world[best]["riders"] = (_world[best].get("riders", []) as Array) + [id]
+
+	return best
 
 
 func _is_vehicle(id: int) -> bool:
@@ -4071,8 +4121,8 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				node.rotation.z = deg_to_rad(float(row[5]["pitch"]))   # a pipe run tilts along its own axis (PipeRules.axis_of: Y then Z, Godot's YXZ order)
 			_root.add_child(node)
 
-			if _structure_by_state(state).has("vehicle"):
-				_gliding[id] = true   # once its ground is in, it leans with it (_vehicle_turn)
+			if _structure_by_state(state).has("vehicle") or (row.size() > 5 and bool((row[5] as Dictionary).get("on", false))):
+				_gliding[id] = true   # once its ground is in, a cart leans with it (_vehicle_turn), and a crate riding on it with the cart
 			var roof_key: int = -1
 			var site_extra: Variant = (row[5] as Dictionary).get("site") if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else null
 
