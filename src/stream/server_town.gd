@@ -4242,6 +4242,9 @@ func _tend_fire(t: Dictionary) -> void:
 	if fire < 0 or items.crew_fire_left(fire) >= float(cfg["camp"].get("keep_s", 7200.0)) * 0.5:
 		return
 
+	if _now() - float(t.get("fuel_wait_s", -1.0e9)) < 3600.0:
+		return   # nothing to burn was found within reach an hour ago
+
 	for job in t["jobs"]:
 		if str(job.get("kind", "")) == "fuel":
 			if str(job.get("state", "")) == "done":
@@ -4274,7 +4277,8 @@ func _fuel_step(t: Dictionary, job: Dictionary) -> bool:
 	if stick and _camp_take(t, "stick", 1) <= 0:
 		if str(job.get("none", "")) == "stick":
 			job.erase("none")
-			return _finish(t, job, "no yard log and no loose stick within %d m of the fire" % int(cfg.get("startup", {}).get("gather_m", 60.0)))
+			t["fuel_wait_s"] = _now()   # not opened again for an hour (Lane A #2749: it opened, found nothing and ended 12 times)
+			return _finish(t, job, "no yard log and no loose stick within %d m of the fire; the fire waits an hour" % int(cfg.get("startup", {}).get("gather_m", 60.0)))
 
 		job["fetch"] = "stick"   # no yard log and no stick by the fire: he gathers sticks (_gather_hand), none out of the air
 		_dirty = true
@@ -5070,9 +5074,13 @@ func work_spot(rec: Dictionary) -> Vector3:
 	elif int(job["row"]) < int(job["rows"]):
 		var row: Dictionary = _row_seg(t, job, int(job["row"]))
 		at = Vector2(row["a"].x, row["a"].z).lerp(Vector2(row["b"].x, row["b"].z), 0.5)
-	else:
+	elif not (job.get("patches", []) as Array).is_empty():
 		var p: Array = job["patches"][mini(int(job["i"]), (job["patches"] as Array).size() - 1)]
 		at = Vector2(float(p[0]), float(p[1]))
+	elif job.has("rect"):
+		at = Vector2(float(job["rect"]["x"]), float(job["rect"]["z"]))   # no patch to level (Lane A #2740, #2749: index -1 on an empty list)
+	else:
+		return Vector3.INF
 
 	var off: Vector2 = Vector2.from_angle(float(int(rec["slot"])) * 2.1) * 2.5
 	return _v3(at + off)
