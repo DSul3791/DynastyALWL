@@ -714,6 +714,7 @@ func _ready() -> void:
 	items.send_autoload_info = func(peer, id, number): net.autoload_info.rpc_id(peer, id, number)
 	items.send_chest_lock = func(peer, id, locked, mine, may_open, wait_s, allowed): net.chest_lock.rpc_id(peer, id, locked, mine, may_open, wait_s, allowed)
 	items.send_storage_view = func(peer, id, numbers, counts, containers): net.storage_view.rpc_id(peer, id, numbers, counts, containers)
+	items.stalls.send_list = func(peer, id, mine, numbers, counts, prices, lots, till): net.stall_list.rpc_id(peer, id, mine, numbers, counts, prices, lots, till)   # R-TRADE-SALES-STALL (protocol 193)
 	items.send_craft_stock = func(peer, numbers, counts): net.craft_stock.rpc_id(peer, numbers, counts)
 	items.send_cart_pull = func(peer, id, pace_dms): net.cart_pull.rpc_id(peer, id, pace_dms)
 	items.send_raft_captain = func(peer, id): net.raft_captain.rpc_id(peer, id)
@@ -807,7 +808,7 @@ func _ready() -> void:
 	npcs.setup(store_dir)
 	town_work = TownScript.new()
 	town_work.game_seconds = func(): return game_clock.seconds
-	town_work.sunrise_now = func(z): return WeatherScript.sunrise_hour(WeatherScript.year_phase(game_clock.seconds) * float(GameClockScript.DAYS_PER_YEAR), NAN if is_nan(z) else ClimateScript.latitude_of_row(ClimateScript.row_of_z(z, float(settings.tile_size_m)), settings.equator_tile_row))   # the work shift follows the sun (Dave 21 Dec 2026)
+	town_work.sunrise_now = func(z): return WeatherScript.sunrise_hour(WeatherScript.year_phase(game_clock.seconds) * float(GameClockScript.DAYS_PER_YEAR), NAN if is_nan(z) else ClimateScript.latitude_of_row(ClimateScript.row_of_z(z, float(settings.tile_size_m)), settings.equator_tile_row))   # the work shift follows the sun (Dave 21 Dec 2026); starter-calendar: the day of the year is the one clock, the sunrise uses the town's own latitude
 	town_work.ground_height = func(x, z): return generator.surface_height(x, z)
 	town_work.npcs = npcs
 	town_work.items = items
@@ -1179,6 +1180,7 @@ func _ready() -> void:
 	trade.items = items
 	trade.npcs = npcs
 	town_work.trade = trade   # the town manager sells to the traders (server_town.gd _sell)
+	items.stalls.in_town = func(x: float, z: float) -> bool: return not town_work.town_at(x, z).is_empty()   # town folk buy from stalls inside a town (R-TRADE-SALES-STALL)
 	trade.game_seconds = func(): return game_clock.seconds
 	trade.setup(store_dir)
 	trade.in_save_set(items)   # shelves land in the same whole save as the packs that paid

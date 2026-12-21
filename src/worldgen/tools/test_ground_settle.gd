@@ -288,5 +288,28 @@ func _init() -> void:
 
 	_check(ops.rejected == 0 or accepted > 600, "8: after a settle the block takes more than the old cap (%d taken, %d refused)" % [accepted, ops.rejected])
 
+	# 9: edits_near read through the blocks (Lane A #2740: a scan of every edit cost a town step 100-200 ms) finds the same edits as a scan.
+	var spread = GroundOps.new()
+	var rng2: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng2.seed = 9
+
+	for n in 3000:
+		spread.add(GroundOps.KIND_DIG if n % 3 != 0 else GroundOps.KIND_FILL, 0, Vector3(rng2.randf_range(-400.0, 400.0), rng2.randf_range(-5.0, 30.0), rng2.randf_range(-400.0, 400.0)), rng2.randf_range(0.5, 3.0))
+
+	var same: bool = true
+
+	for n in 200:
+		var at: Vector3 = Vector3(rng2.randf_range(-400.0, 400.0), rng2.randf_range(-5.0, 30.0), rng2.randf_range(-400.0, 400.0))
+		var r: float = rng2.randf_range(1.0, 12.0)
+		var scan: Array = []
+
+		for k in spread.count:
+			if spread._centres[k].distance_to(at) <= r + spread._radii[k]:
+				scan.append([int(spread._kinds[k]), spread._centres[k], spread._radii[k]])
+
+		same = same and spread.edits_near(at, r) == scan
+
+	_check(same, "9: edits_near through the blocks gives the same edits, oldest first, as a scan of all %d" % spread.count)
+
 	print("ground settle: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
