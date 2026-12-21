@@ -3527,13 +3527,16 @@ func _floor_below(from: Vector3) -> float:
 
 
 # Admin "Reset all terrain edits": every saved dig and fill (rubble included) is deleted, the ground and water are made again from the
-# baked tiles, the tunnel clocks start clean and every player reloads. Buildings, items and plants are not touched.
+# baked tiles, the tunnel clocks start clean and every player reloads. Buildings, items and plants are not touched; the towns and their staff go.
 func _reset_terrain_edits() -> void:
 	var error: String = store.reset_edits()
 
 	if error != "":
 		print("server: reset of terrain edits failed: ", error)
 		return
+
+	if town_work != null:
+		print("server: reset: %d towns and their staff removed" % town_work.reset_all())   # their roads and lots were on this ground (Dave 21 Dec 2026)
 
 	store.clear_generated()
 	edited_ground.forget()

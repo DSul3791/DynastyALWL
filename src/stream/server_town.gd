@@ -5035,6 +5035,29 @@ func _log(t: Dictionary, text: String) -> void:
 	print("town: %s %s" % [t["id"], text])
 
 
+# The admin world or terrain reset (Dave 21 Dec 2026: "when I reset the terrain it did not reset the npcs"): every town, its staff and their
+# NPCs are gone, and town.json is written empty. The town's roads, levelling and piles were on the reset ground and items, so nothing is left.
+func reset_all() -> int:
+	var n: int = towns.size()
+
+	for id in staff:
+		if npcs != null and (npcs.npcs as Dictionary).has(str(id)):
+			(npcs.npcs as Dictionary).erase(str(id))
+
+	towns = []
+	staff = {}
+	_spots.clear()
+	_ways.clear()
+	_graphs.clear()
+	_segs.clear()
+	save()
+
+	if roster_changed.is_valid():
+		roster_changed.call()   # every client drops the town people
+
+	return n
+
+
 func save() -> void:
 	_dirty = false
 	_saved_ms = Time.get_ticks_msec()

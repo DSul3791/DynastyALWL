@@ -336,6 +336,17 @@ func _test_walk_round() -> void:
 	check(Vector2(npc["pos"].x - goal.x, npc["pos"].z - goal.z).length() < 1.0 and jump < 1.0, "boxed in: the walker goes out of the pocket and round to the goal (%s, longest step %.2f m)" % [str(npc["pos"]), jump])
 
 
+# The admin reset (Dave 21 Dec 2026: "when I reset the terrain it did not reset the npcs"): the towns, their staff and the staff NPCs go.
+func _test_reset() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var npcs = made[1]
+	town.towns.append({"id": "rs", "jobs": [], "log": []})
+	town.staff["rs_w1"] = {"id": "rs_w1", "town": "rs", "role": "worker"}
+	npcs.add_town_npc("rs_w1", "Ann", "worker", "", Vector3.ZERO)
+	check(town.reset_all() == 1 and town.towns.is_empty() and town.staff.is_empty() and not npcs.npcs.has("rs_w1"), "the reset: no town, no staff, no town NPC left")
+
+
 func _make() -> Array:
 	var npcs = NpcsScript.new()
 	npcs.setup("")
@@ -1375,6 +1386,7 @@ func _init() -> void:
 	check(parts > 32 and part_t["places"] == places and not part_t.has("scan_run"), "the scan in %d parts finds the same places" % parts)
 
 	_test_startup()
+	_test_reset()
 	_test_walk_round()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
