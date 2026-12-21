@@ -1726,42 +1726,44 @@ func _yard_patches(centre: Vector2, dir: Vector2, half_l: float, half_w: float) 
 	return patches
 
 
-# The yard's heading (Dave 21 Dec 2026 play test: the yard leveller dug "a giant hole" by the river: the yard lay on a slope down to the water,
-# so levelling to its mean height cut metres into the high side). From `first` (the mountain side), then its neighbours 22.5 degrees apart,
-# out to 90 degrees each way, the first spot with no patch in water and at most yard.max_spread_m between its highest and lowest patch.
-# None that flat: the flattest dry one. Vector2.ZERO: no dry spot at all.
-func _yard_dir(from: Vector2, first: Vector2, dist: float, half_l: float, half_w: float) -> Vector2:
+# The yard's spot (Dave 21 Dec 2026 play test: the yard leveller dug "a giant hole" down by the water: the yard lay on a slope to the water, so
+# levelling to its mean height cut metres into the high side). Dave's rule (19 Dec 2026) stays: at the edge of the town, toward the mountains.
+# So Pax tries the mountain heading at the edge, then 22.5 and 45 degrees either side, then the same 20 m and 40 m further in. He takes the
+# first spot with no patch in water and at most yard.max_spread_m between its highest and lowest patch; none that flat: the flattest dry one.
+# [heading, distance from the flag]; heading Vector2.ZERO: no dry spot at all.
+func _yard_dir(from: Vector2, first: Vector2, dist: float, half_l: float, half_w: float) -> Array:
 	if first == Vector2.ZERO or not ground_height.is_valid():
-		return first
+		return [first, dist]
 
-	var flattest: Vector2 = Vector2.ZERO
+	var flattest: Array = [Vector2.ZERO, dist]
 	var least: float = INF
 	var limit: float = float(cfg.get("yard", {}).get("max_spread_m", 2.0))
 
-	for k in [0, 1, -1, 2, -2, 3, -3, 4, -4]:
-		var dir: Vector2 = first.rotated(TAU * float(k) / 16.0)
-		var lo: float = INF
-		var hi: float = -INF
-		var wet: bool = false
+	for back in [0.0, 20.0, 40.0]:
+		for k in [0, 1, -1, 2, -2]:
+			var dir: Vector2 = first.rotated(TAU * float(k) / 16.0)
+			var lo: float = INF
+			var hi: float = -INF
+			var wet: bool = false
 
-		for p in _yard_patches(from + dir * dist, dir, half_l, half_w):
-			var y: float = float(ground_height.call(float(p[0]), float(p[1])))
-			lo = minf(lo, y)
-			hi = maxf(hi, y)
+			for p in _yard_patches(from + dir * (dist - back), dir, half_l, half_w):
+				var y: float = float(ground_height.call(float(p[0]), float(p[1])))
+				lo = minf(lo, y)
+				hi = maxf(hi, y)
 
-			if water_depth.is_valid() and float(water_depth.call(Vector3(float(p[0]), y, float(p[1])))) > 0.05:
-				wet = true
-				break
+				if water_depth.is_valid() and float(water_depth.call(Vector3(float(p[0]), y, float(p[1])))) > 0.05:
+					wet = true
+					break
 
-		if wet:
-			continue
+			if wet:
+				continue
 
-		if hi - lo <= limit:
-			return dir
+			if hi - lo <= limit:
+				return [dir, dist - back]
 
-		if hi - lo < least:
-			least = hi - lo
-			flattest = dir
+			if hi - lo < least:
+				least = hi - lo
+				flattest = [dir, dist - back]
 
 	return flattest
 
@@ -1808,14 +1810,15 @@ func survey(t: Dictionary) -> String:
 		if not water_depth.is_valid() or float(water_depth.call(_v3(at_yard))) <= 0.05:
 			best_dir = mdir   # the yard on the mountain side, the same way as Pax's hall site (the road from the hall goes outward)
 
-	best_dir = _yard_dir(from, best_dir, float(t["radius_m"]) - half_l - 5.0, half_l, half_w)
+	var fit: Array = _yard_dir(from, best_dir, float(t["radius_m"]) - half_l - 5.0, half_l, half_w)
+	best_dir = fit[0]
 
 	if best_dir == Vector2.ZERO:
 		t["survey_failed"] = true   # the next hall press tries again (never every frame)
 		_log(t, "Pax found no dry yard spot")
 		return "Pax found no dry spot for the yard."
 
-	var centre: Vector2 = from + best_dir * (float(t["radius_m"]) - half_l - 5.0)
+	var centre: Vector2 = from + best_dir * float(fit[1])
 	var hall: Vector2 = Vector2(float(t["hall"]["x"]), float(t["hall"]["z"]))
 	var road_end: Vector2 = centre - best_dir * half_l
 	var road_from: Vector2 = hall
