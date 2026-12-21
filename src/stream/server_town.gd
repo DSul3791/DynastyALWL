@@ -4738,7 +4738,12 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 			left.pop_front()   # not at his stall now: the next
 			continue
 
-		var at: Vector3 = vendor["pos"]
+		var stall: Vector3 = vendor["pos"] if bool(vendor.get("placed", true)) else npcs._anchor(vendor)   # a vendor no player is near is not placed (Lane A #2750: its pos read 0, 0): his stall
+		var at: Vector3 = _v3(Vector2(stall.x, stall.z))
+
+		if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > float(sc.get("sell_reach_m", 1500.0)):
+			left.pop_front()   # no stall within reach of the town: never a walk across the world
+			continue
 
 		if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > near_m:
 			return {"goal": _via_road(rec, npc, at), "mps": 1.6}   # he walks there with the goods
