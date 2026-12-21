@@ -4248,6 +4248,12 @@ func _tools_step(t: Dictionary, job: Dictionary) -> bool:
 	var kit: Dictionary = t.get("kit", {})
 	t["kit"] = kit
 	var crew_done: bool = int(job.get("picks_made", 0)) >= int(sc.get("crew_picks", 3))
+	var hour: float = fposmod(_now(), DAY_S) / 3600.0
+
+	if crew_done and (int(job.get("sold_day", 0)) >= int(sc.get("sell_day_most", 30)) or hour >= float(shift_hours()[0]) + float(sc.get("tools_hours", 3.0))):
+		job["sold_day"] = 0   # the morning's tool making is over (Lane A #2740: the vendors kept buying and it held the crew all day)
+		return _finish(t, job, "the morning's tools are done (%d sold in all); the crew goes to its other orders" % int(t.get("tools_sold", 0)))
+
 	var made: int = int(job.get("made", 0))
 	var tool_id: String = "stone_pickaxe" if not crew_done or made % 2 == 1 else "stone_axe"
 	var needs: Array = items.crew_recipe(tool_id).get("needs", []) if items != null else []
@@ -4293,6 +4299,7 @@ func _sell_tool(t: Dictionary, job: Dictionary, tool_id: String) -> bool:
 			if int(got[0]) > 0:
 				t["funds_copper"] = int(t["funds_copper"]) + int(got[1])
 				t["tools_sold"] = int(t.get("tools_sold", 0)) + 1
+				job["sold_day"] = int(job.get("sold_day", 0)) + 1
 				_log(t, "Tom sold a %s to %s for %d copper; funds %d copper" % [tool_id, str(npc_id), int(got[1]), int(t["funds_copper"])])
 				job["refused"] = 0
 				return false
@@ -4307,6 +4314,7 @@ func _sell_tool(t: Dictionary, job: Dictionary, tool_id: String) -> bool:
 	t["tool_stock"] = t.get("tool_stock", {})
 	t["tool_stock"][tool_id] = int(t["tool_stock"].get(tool_id, 0)) + 1
 	job["refused"] = 0
+	job["sold_day"] = 0
 	return _finish(t, job, "the vendors buy no more town tools today (%d sold in all); the crew goes to the centre" % int(t.get("tools_sold", 0)))
 
 
