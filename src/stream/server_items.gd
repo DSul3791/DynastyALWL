@@ -5492,7 +5492,7 @@ var _crew_quiet: bool = false
 
 
 func _wake_or_rest(id: int, undermined: bool = false) -> void:
-	if not _crew_quiet or _logs.has(id) or _player_within(_items.get(id, {}).get("pos", Vector3.INF), float(_drops.get("rolling", {}).get("seen_m", 80.0))):
+	if not _crew_quiet or _logs.has(id) or _player_within(_items.get(id, {}).get("pos", Vector3.INF), float(_drops.get("rolling", {}).get("seen_m", 80.0)), 0):
 		_wake_log(id, undermined)
 		return
 
@@ -5521,14 +5521,6 @@ func _wake_or_rest(id: int, undermined: bool = false) -> void:
 	_refile(id)
 	_roll_moved[id] = true   # the players near get the new pose with the next roll send
 	_dirty = true
-
-
-func _player_within(at: Vector3, reach: float) -> bool:
-	for peer in _peer_pos:
-		if int(peer) > 0 and Vector2((_peer_pos[peer] as Vector3).x - at.x, (_peer_pos[peer] as Vector3).z - at.z).length() <= reach:
-			return true
-
-	return false
 
 
 func _log_body(id: int, asleep: bool) -> bool:
