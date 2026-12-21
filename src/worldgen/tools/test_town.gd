@@ -692,6 +692,10 @@ func _init() -> void:
 	mj["after"] = []
 	var miner_holds: Dictionary = scan_town.take_order({"id": "m1", "town": st["id"], "role": "miner"})
 	var worker_holds: Dictionary = scan_town.take_order({"id": "w1", "town": st["id"], "role": "worker"})
+	var kit: Array = [{"id": "stone_axe", "class": "axe", "uses": 9.0}, {"id": "wooden_hoe", "class": "hoe", "uses": 9.0}]
+	var road_job: Dictionary = {"kind": "road", "workers": ["w1", "w2"]}
+	check(scan_town._hold_for({"id": "w1", "tools": kit}, road_job) == ["wooden_hoe", "hoe"] and scan_town._hold_for({"id": "w2", "tools": kit}, road_job) == ["stone_axe", "axe"]
+		and scan_town._hold_for({"id": "w1", "tools": kit}, {"kind": "log", "workers": ["w1"]}) == ["stone_axe", "axe"], "on the road the first worker holds the hoe, the others the axe; a logger the axe (Dave 21 Dec 2026)")
 	check(miner_holds == mj and str(worker_holds.get("kind", "")) != "mine", "a miner takes the mine order, a worker never does (%s)" % str(worker_holds.get("kind", "")))
 	st["yard"] = {"x": 20050.0, "z": 5050.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0}
 	wet.rock_stones = 30

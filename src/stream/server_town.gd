@@ -36,6 +36,8 @@ var _plans: Dictionary = {}          # plan file -> its pieces (a town building'
 var _segs: Dictionary = {}           # job id -> the crew's live line {"a", "b", "n", "trees", "chunks"} (not saved: rebuilt from the job)
 var _work_s: float = -1.0            # game seconds of the last work step
 var _dirty: bool = false
+var _roster_due: bool = false        # a worker's held tool changed (plan): the roster goes to every client at the next tick
+var _roster_ms: int = -1000000       # Time.get_ticks_msec() of the last roster push for held tools
 var _saved_ms: int = -1000000   # Time.get_ticks_msec() of the last save (_save_soon)
 
 
@@ -515,6 +517,17 @@ func fire_spot(rec: Dictionary) -> Vector3:
 
 # ServerNpcs.town_plan: where a hired NPC goes and what it does now ({} = stand; "away" = home, not drawn).
 func plan(npc: Dictionary) -> Dictionary:
+	npc["want_hold"] = []
+	var out: Dictionary = _plan_of(npc)
+
+	if str(npc.get("hold", [])) != str(npc["want_hold"]):
+		npc["hold"] = npc["want_hold"]
+		_roster_due = true   # every client hears the roster again (tick, at most every roster_push_s)
+
+	return out
+
+
+func _plan_of(npc: Dictionary) -> Dictionary:
 	var rec: Dictionary = staff.get(str(npc["id"]), {})
 
 	if rec.is_empty():
@@ -548,7 +561,10 @@ func plan(npc: Dictionary) -> Dictionary:
 	if spot == Vector3.INF:
 		return {}
 
+	_tools_now(rec)
 	var order: Dictionary = take_order(rec) if str(rec["role"]) in ["worker", "miner", "sawyer", "carter", "smith"] and paid_today(str(rec["id"])) else {}
+
+	npc["want_hold"] = _hold_for(rec, order) if not order.is_empty() else []
 
 	if str(order.get("kind", "")) == "wagon":
 		return _drive(town_of(str(rec["town"])), npc, order)   # the carter drives the town's wagon (his own plan: the wagon follows him)
@@ -571,6 +587,29 @@ func plan(npc: Dictionary) -> Dictionary:
 	var t: Dictionary = town_of(str(rec["town"]))
 	var face: Vector2 = Vector2(float(t["hall"]["x"]), float(t["hall"]["z"])) if t["hall"] != null else Vector2(float(t["x"]), float(t["z"]))
 	return {"face": Vector3(face.x, spot.y, face.y), "work": false}
+
+
+# The tool in a worker's right hand while he has an order (Dave 21 Dec 2026: "the path maker needs a wooden hoe in his hand. the guy that cuts
+# down the trees in the way and clears the stumps needs an axe"): [item id, tool class], or [] for empty hands. The main tool of the order;
+# on a road or path the first worker holds the hoe and the others the axe (thread pick: the road steps clear trees and make ground in turn).
+func _hold_for(rec: Dictionary, order: Dictionary) -> Array:
+	var kind: String = str(order.get("kind", ""))
+	var cls: String = _tool_class(kind)
+
+	if kind in ["road", "path"] and tools_of(rec, "axe") > 0:
+		var ws: Array = order.get("workers", [])
+
+		if not ws.is_empty() and str(ws[0]) != str(rec.get("id", "")):
+			cls = "axe"
+
+	if cls == "":
+		return []
+
+	for tool in rec.get("tools", []):
+		if str(tool["class"]) == cls and float(tool["uses"]) > 0.0:
+			return [str(tool["id"]), cls]
+
+	return []
 
 
 # A guard's duty (thread picks, open to Dave): guards take turns, the first a day shift (work_hours), the next a night shift, and so on. On a
@@ -733,6 +772,7 @@ func tick(_delta: float) -> void:
 			_stop_orders(t)
 
 		_save_soon()
+		_push_holds()
 		return
 
 	for t in towns:
@@ -794,6 +834,17 @@ func tick(_delta: float) -> void:
 
 	_sell(now)
 	_save_soon()
+	_push_holds()
+
+
+# The held tools reach the clients with the roster (rare: when a worker's order kind changes), at most every roster_push_s seconds.
+func _push_holds() -> void:
+	if not _roster_due or not roster_changed.is_valid() or Time.get_ticks_msec() - _roster_ms < int(float(cfg.get("roster_push_s", 2.0)) * 1000.0):
+		return
+
+	_roster_due = false
+	_roster_ms = Time.get_ticks_msec()
+	roster_changed.call()
 
 
 # The town file at most every save_every_s (Lane A #2724: a save cost about 10 ms, and work marks the town changed nearly every tick).
@@ -934,6 +985,20 @@ func _check_tools(t: Dictionary, rec: Dictionary, _reserve: int = 0) -> void:   
 			_make_own(t, rec, cls, str(start[cls]))
 
 	_dirty = true
+
+
+# Dave 21 Dec 2026: "they should just make their own basic tools if they don't have any when they are assigned a job". A worker or miner
+# with no tool of a class his work needs makes his own stone one at once (the dawn check, _check_tools, fills him up to tools.keep).
+func _tools_now(rec: Dictionary) -> void:
+	if not str(rec.get("role", "")) in ["worker", "miner"]:
+		return
+
+	var start: Dictionary = cfg.get("tools", {}).get("start", {})
+
+	for cls in _role_classes(str(rec["role"])):
+		if tools_of(rec, cls) == 0 and str(start.get(cls, "")) != "":
+			_make_own(town_of(str(rec["town"])), rec, cls, str(start[cls]))
+			_dirty = true
 
 
 # Dave 20 Dec 2026: "workers can make their own stone tools". No better tool for sale or no money: the worker takes the stone and wood the

@@ -865,7 +865,8 @@ func roster() -> Array:
 	var rows: Array = []
 
 	for id in npcs:
-		rows.append([id, npcs[id]["name"], npcs[id]["role"], npcs[id]["outfit"]])
+		var hold: Array = npcs[id].get("hold", [])   # a town worker's tool in hand (server_town.gd _hold_for): item id, tool class
+		rows.append([id, npcs[id]["name"], npcs[id]["role"], npcs[id]["outfit"], str(hold[0]) if hold.size() > 1 else "", str(hold[1]) if hold.size() > 1 else ""])
 
 	return rows
 

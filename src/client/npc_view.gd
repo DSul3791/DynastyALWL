@@ -123,7 +123,7 @@ func on_roster(rows: Array) -> void:
 	roster.clear()
 
 	for row in rows:
-		roster[str(row[0])] = {"name": str(row[1]), "role": str(row[2]), "outfit": str(row[3])}
+		roster[str(row[0])] = {"name": str(row[1]), "role": str(row[2]), "outfit": str(row[3]), "hold": str(row[4]) if row.size() > 5 else "", "hold_class": str(row[5]) if row.size() > 5 else ""}
 
 
 func on_rows(rows: Array) -> void:
@@ -299,6 +299,7 @@ func _process_body(delta: float) -> void:
 			ragdoll.play(clip, 1.0, 0.25)
 
 		_camp_fight(node, ragdoll, body, state == GUARD, delta)
+		_town_tool(node, ragdoll, str(id))
 		_hurt_look(node, ragdoll, bool(body.get("hurt", false)), clip, delta)
 
 		var lift: float = 0.25 if state == SLEEP else (seat_lift(node, ragdoll) if state == SIT else 0.0)   # lying on the bed, sitting on the chair
@@ -345,6 +346,40 @@ func _busy_clip(id: String, body: Dictionary, delta: float) -> String:
 		body["busy_clip"] = str(clips[randi() % clips.size()]) if not clips.is_empty() else "idle"
 
 	return str(body["busy_clip"])
+
+
+# A town worker's tool in his right hand (server_town.gd _hold_for, in the roster; Dave 21 Dec 2026: the path maker holds a wooden hoe, the
+# one who clears trees and stumps an axe). Swapped when the roster says another tool; none when the roster says none.
+func _town_tool(node: Node3D, ragdoll: Node3D, id: String) -> void:
+	var want: String = str(roster.get(id, {}).get("hold", ""))
+
+	if str(node.get_meta("tool_id", "")) == want:
+		return
+
+	node.set_meta("tool_id", want)
+
+	if node.has_meta("tool"):
+		var old: Node3D = node.get_meta("tool") as Node3D
+
+		if is_instance_valid(old):
+			old.queue_free()
+
+		node.remove_meta("tool")
+
+	var mount: Node3D = ragdoll.get("hand_mount_r") as Node3D
+
+	if want == "" or mount == null:
+		return
+
+	var tool: Node3D = HeldItem.look_tool_node(want)
+
+	if tool == null:
+		return
+
+	var cls: String = str(roster.get(id, {}).get("hold_class", ""))
+	mount.add_child(tool)
+	HeldItem.third_hold(tool, "axe" if cls in ["axe", "pick"] else "other", HeldItem.third_carry(want, cls))
+	node.set_meta("tool", tool)
 
 
 # A camp NPC standing its ground at a raid (state GUARD from a human, server_npcs.gd _defend; Dave 6 Dec 2026, R-NPC-CAMP-LIFE: "grab weapons and
