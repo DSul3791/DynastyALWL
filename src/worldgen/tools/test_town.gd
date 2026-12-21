@@ -1326,6 +1326,13 @@ func _init() -> void:
 	check(trip == ["goal", "goal", "work", "goal", "work", "goal", "wait"] and int(st.get("wagon_loads", 0)) == 1 and int(wet.piles[int(st["yard"]["piles"]["3"])]) == yard_stone + 100
 		and int(wagon_job["cargo"].get("41", 0)) == 10 and int(site["held"]["41"]) == 0 and (site["res"] as Dictionary).size() == 1,
 		"to the wagon, out to the site, load, back to the yard, unload; out again: copper first this time, and with only 100 kg there it waits at its spot until full (%s)" % str(trip))
+	var w2: Dictionary = {"id": "w2", "kind": "wagon", "wid": 778, "cargo": {}}   # a second wagon, 5 m behind the first (not on the board)
+	var behind: Vector3 = wet.wagon_pos - Vector3(5.0, 0.0, 0.0)
+	var on_way: Vector2 = Vector2(wet.wagon_pos.x + 50.0, wet.wagon_pos.z)
+	var yields: bool = scan_town._wagon_yields(st, w2, 778, behind, on_way)
+	var away: bool = scan_town._wagon_yields(st, w2, 778, behind, Vector2(wet.wagon_pos.x - 50.0, wet.wagon_pos.z))
+	w2["full"] = true
+	check(yields and not away and not scan_town._wagon_yields(st, w2, 778, behind, on_way), "traffic: a wagon waits 5 m behind another on its way, not when going the other way; a full wagon has the right of way")
 	check(bool(wagon_job.get("hitched", false)), "at the wagon he leads it")
 	scan_town._stop_orders(st)
 	check(not wagon_job.has("hitched"), "the shift's end: tomorrow he walks up to the wagon again")

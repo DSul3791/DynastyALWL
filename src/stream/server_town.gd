@@ -4024,6 +4024,9 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 				dest = Vector2(float(d["spots"][k][0]), float(d["spots"][k][1]))
 
 	if Vector2(dest.x - me.x, dest.y - me.z).length() > float(wc.get("reach_m", 2.5)):
+		if _wagon_yields(t, job, wid, cart, dest):
+			return {"work": false}   # another wagon close ahead, with the right of way: he holds the horse
+
 		return {"goal": _via_road(staff.get(str(npc["id"]), {}), npc, _v3(dest)), "mps": float(wc.get("drive_mps", 1.6))}
 
 	if bool(job.get("full", false)):
@@ -4042,6 +4045,44 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 		return {"work": true}
 
 	return {"work": false}   # he waits at the spot until the wagon is full (Dave 21 Dec 2026: "he would show up and wait")
+
+
+# Traffic between the town's wagons (coordinator 21 Dec 2026, from Dave's many-wagons design): a wagon keeps works.wagon.gap_m from any other
+# wagon ahead of it on its way (within 60 degrees of its heading). Right of way: a full wagon (leaving a site) goes first; between two alike,
+# the one with the lower item id. The other waits where it is. Each wagon is a "wagon" order with its own "wid" (the first: t["wagon"]["id"]).
+func _wagon_yields(t: Dictionary, job: Dictionary, wid: int, at: Vector3, dest: Vector2) -> bool:
+	var heading: Vector2 = (dest - Vector2(at.x, at.z)).normalized()
+	var gap: float = float(cfg.get("works", {}).get("wagon", {}).get("gap_m", 8.0))
+	var full: bool = bool(job.get("full", false))
+
+	for other in t.get("jobs", []):
+		if str(other.get("kind", "")) != "wagon" or other == job:
+			continue
+
+		var oid: int = int(other.get("wid", t.get("wagon", {}).get("id", 0)))
+
+		if oid == wid or oid == 0:
+			continue
+
+		var op: Vector3 = items.crew_item_pos(oid)
+
+		if op == Vector3.INF:
+			continue
+
+		var to: Vector2 = Vector2(op.x - at.x, op.z - at.z)
+
+		if to.length() > gap or to.length() < 0.01 or heading.dot(to.normalized()) < 0.5:
+			continue   # not close, or not ahead on its way
+
+		var o_full: bool = bool(other.get("full", false))
+
+		if o_full != full:
+			return o_full   # the full one goes first
+
+		if oid < wid:
+			return true
+
+	return false
 
 
 # The site the wagon goes to: the one with the most kilograms piled, else the site of the first mine order still open (the driver does not know
