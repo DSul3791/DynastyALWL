@@ -25,6 +25,7 @@ var game_seconds: Callable           # () -> game seconds (game_clock.seconds)
 var ground_height: Callable          # (x, z) -> height
 var npcs                             # ServerNpcs: the hired staff walk as its NPCs (add_town_npc)
 var roster_changed: Callable         # () -> every client hears the NPC roster again (new staff)
+var sunrise_now: Callable            # (z) -> today's sunrise hour there (weather.gd sunrise_hour; NAN z: the starter row); invalid: work_hours
 var _spots: Dictionary = {}          # "<town>_<work>_<try>" -> _plan_spot's answer, kept while its lot is levelled (not saved)
 var trade                            # ServerTrade: the manager sells the town's goods to the traders (town_sell)
 var items                            # ServerItems: the crews' road stations, tree clearing and levelling (crew_road_station, crew_clear_trees, crew_level)
@@ -332,14 +333,15 @@ func _hire_next(t: Dictionary, now: float) -> void:
 
 	# The town's buildings from blueprints (Dave 20 Dec 2026: the town hall and the inn first; every town building is a blueprint): once the yard
 	# holds stock, Pax lays the town hall's plan at the hall site, then the inn's beside the centre, then the pavilion's over the founding stone
-	# (Dave 20 Dec 2026); the workers build them from the ground up.
+	# (Dave 20 Dec 2026); the workers build them from the ground up. Dave 21 Dec 2026: "roads first then we need pax to place the Blue prints
+	# for our buildings as he plans them": Pax lays the plans once the town's roads are done (no longer after the yard).
 	var before: String = ""   # each after the one before it is laid out: the town hall, the inn, the pavilion over the founding stone
 
 	for w in ["town_hall", "inn", "pavilion", "warehouse"]:
 		if w == "warehouse" and not ((t.get("works", []) as Array).has("sawmill") and (t.get("works", []) as Array).has("blacksmith")):
 			break   # the warehouse after the town's sawmill and smithy stand (coordinator 20 Dec 2026, Dave's card: built from town stock)
 
-		if not t.has(w) and t.has("centre") and _yard_done(t) and (before == "" or str(t.get(before, {}).get("state", "site")) not in ["site", "placing"]):
+		if not t.has(w) and t.has("centre") and _roads_done(t) and (before == "" or str(t.get(before, {}).get("state", "site")) not in ["site", "placing"]):
 			t[w] = {"state": "site"}
 			_dirty = true
 
@@ -470,12 +472,24 @@ func stand_spot(rec: Dictionary) -> Vector3:
 
 func on_shift(seconds: float) -> bool:
 	var hour: float = fposmod(seconds, DAY_S) / 3600.0
-	var hours: Array = cfg.get("work_hours", [7, 18])
+	var hours: Array = shift_hours()
 
 	if hour < float(hours[0]) or hour >= float(hours[1]):
 		return false
 
 	return _work_day(seconds)
+
+
+# The work shift, [start hour, end hour] (Dave 21 Dec 2026: "Workers only work from an hour after sun up until an hour before sundown"):
+# sunrise + work_sun_margin_h to sunset - work_sun_margin_h (sunset is as far after noon as sunrise is before it), so the shift follows the
+# seasons. No sun (tests): work_hours.
+func shift_hours() -> Array:
+	if not sunrise_now.is_valid() or not cfg.has("work_sun_margin_h"):
+		return cfg.get("work_hours", [7, 18])
+
+	var rise: float = float(sunrise_now.call(NAN))
+	var margin: float = float(cfg["work_sun_margin_h"])
+	return [rise + margin, 24.0 - rise - margin]
 
 
 func _work_day(seconds: float) -> bool:
@@ -490,9 +504,9 @@ func _meal_now(rec: Dictionary, seconds: float) -> String:
 		return ""
 
 	var hour: float = fposmod(seconds, DAY_S) / 3600.0
-	var dc: Dictionary = cfg.get("day", {})
-	var breakfast: Array = dc.get("breakfast", [6, 7])
-	var dinner: Array = dc.get("dinner", [18, 22])
+	var shift: Array = shift_hours()   # breakfast the hour before the shift, dinner day.dinner_h hours after it
+	var breakfast: Array = [float(shift[0]) - 1.0, float(shift[0])]
+	var dinner: Array = [float(shift[1]), float(shift[1]) + float(cfg.get("day", {}).get("dinner_h", 4.0))]
 
 	if hour >= float(breakfast[0]) and hour < float(breakfast[1]):
 		return "breakfast"
@@ -619,7 +633,7 @@ func _hold_for(rec: Dictionary, order: Dictionary) -> Array:
 func _guard_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var t: Dictionary = town_of(str(rec["town"]))
 	var hour: float = fposmod(_now(), DAY_S) / 3600.0
-	var hours: Array = cfg.get("work_hours", [7, 18])
+	var hours: Array = shift_hours()
 	var day: bool = hour >= float(hours[0]) and hour < float(hours[1])
 	var k: int = _guard_index(t, str(rec["id"]))
 
@@ -1104,7 +1118,7 @@ func _credit_value(job: Dictionary, item: String, count: int) -> void:
 
 # The steps of this order kind in a stone-pace worker-day: the town's measure, else pay.pace_start of the full day at the step rate.
 func _pace(t: Dictionary, kind: String) -> float:
-	var wh: Array = cfg.get("day", {}).get("work_hours", [7, 18])
+	var wh: Array = shift_hours()
 	var full: float = float(cfg.get(kind + "_steps_per_hour", 30.0)) * maxf(float(wh[1]) - float(wh[0]), 1.0)
 	return maxf(float(t.get("pace", {}).get(kind, full * float(cfg.get("pay", {}).get("pace_start", 0.25)))), 1.0)
 
@@ -3928,6 +3942,24 @@ func _claimable(t: Dictionary, job: Dictionary) -> bool:
 	return true
 
 
+# Roads first (Dave 21 Dec 2026: "the roads keep us from getting lost and allow us to shape and design the town. so roads first"): a land
+# order (cfg roads_first, the yard and lot levelling and the building sites) waits while any road or path order of the town is not done.
+func _waits_for_roads(t: Dictionary, job: Dictionary) -> bool:
+	return (cfg.get("roads_first", []) as Array).has(str(job.get("kind", ""))) and not _roads_done(t)
+
+
+# True when Pax has planned the main roads and every road and path order of the town is done.
+func _roads_done(t: Dictionary) -> bool:
+	if t.has("roads_todo"):
+		return false   # Pax is still planning the main roads
+
+	for j in t.get("jobs", []):
+		if str(j.get("kind", "")) in ["road", "path"] and str(j.get("state", "")) != "done":
+			return false
+
+	return true
+
+
 # The order this worker holds, or the one it takes now: the free order with the lowest prio (the one it held yesterday first), else it helps
 # the claimable order with the fewest hands (a worker never stands idle while the board has work). {} when the board has nothing for it.
 func take_order(rec: Dictionary) -> Dictionary:
@@ -3971,7 +4003,19 @@ func take_order(rec: Dictionary) -> Dictionary:
 			continue   # no main tool for this order, or a site with nothing to build with today: another order
 
 		if (job["workers"] as Array).has(id) and str(job["state"]) != "done":
-			return job
+			if not _waits_for_roads(t, job):
+				return job
+
+			(job["workers"] as Array).erase(id)   # roads first: he puts the order down and takes a road
+
+			if (job["workers"] as Array).is_empty() and str(job["state"]) in ["claimed", "working"]:
+				job["state"] = "stopped"
+
+			_dirty = true
+			continue
+
+		if _waits_for_roads(t, job):
+			continue
 
 		if not _claimable(t, job):
 			continue

@@ -806,6 +806,7 @@ func _ready() -> void:
 	npcs.setup(store_dir)
 	town_work = TownScript.new()
 	town_work.game_seconds = func(): return game_clock.seconds
+	town_work.sunrise_now = func(z): return WeatherScript.sunrise_hour(WeatherScript.year_phase(game_clock.seconds) * float(GameClockScript.DAYS_PER_YEAR), NAN if is_nan(z) else ClimateScript.latitude_of_row(ClimateScript.row_of_z(z, float(settings.tile_size_m)), settings.equator_tile_row))   # the work shift follows the sun (Dave 21 Dec 2026)
 	town_work.ground_height = func(x, z): return generator.surface_height(x, z)
 	town_work.npcs = npcs
 	town_work.items = items

@@ -476,7 +476,7 @@ func _init() -> void:
 
 	_walk(again[0], again[1], w_ids)
 	var held: Array = w_ids.map(func(id): return str(again[0].order_of(again[0].staff[id]).get("kind", "")))
-	check(held.count("road") == 2 and held.count("yard") == 1, "one worker on the road, one on the yard, the third helps the road (%s)" % str(held))
+	check(held.count("road") == 3, "roads first: all three workers on the road, the yard waits (Dave 21 Dec 2026) (%s)" % str(held))
 	check(str(t2["jobs"][6]["state"]) == "open" and (t2["jobs"][6]["workers"] as Array).is_empty(), "the haul waits for the road and the yard")
 	var road_holder: String = w_ids[held.find("road")]
 
