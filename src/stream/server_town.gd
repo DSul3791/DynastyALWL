@@ -83,12 +83,37 @@ func admin_act(key: String, pos: Vector3) -> String:
 		_dirty = true
 
 	var board: Array = []
+	var kinds: Array = []
+	var counts: Dictionary = {}   # kind -> state -> orders; the workers on it (Dave 21 Dec 2026: the list of every order filled the screen)
 
 	for job in t.get("jobs", []):
 		_order_ready(job)
-		board.append("%s %s%s" % [job["kind"], job["state"], " (%d)" % (job["workers"] as Array).size() if not (job["workers"] as Array).is_empty() else ""])
+		var kind: String = str(job["kind"])
 
-	return "%s: %s%d staff, funds %d copper. Circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), int(t["radius_m"]), int(t["reserve_m"]), ", ".join(board) if not board.is_empty() else "none yet", _ledger(t)]
+		if not counts.has(kind):
+			kinds.append(kind)
+			counts[kind] = {"workers": 0}
+
+		counts[kind][str(job["state"])] = int(counts[kind].get(str(job["state"]), 0)) + 1
+		counts[kind]["workers"] = int(counts[kind]["workers"]) + (job["workers"] as Array).size()
+
+	for kind in kinds:
+		var parts: Array = []
+
+		var states: Array = ["working", "claimed", "open", "stopped", "done"]
+
+		for state in counts[kind]:
+			if state != "workers" and not states.has(state):
+				states.append(state)   # any other state (held, ...) too (Lane A #2744: "clear ;" showed no count)
+
+		for state in states:
+			if int(counts[kind].get(state, 0)) > 0:
+				parts.append("%d %s" % [int(counts[kind][state]), state])
+
+		var hands: int = int(counts[kind]["workers"])
+		board.append("%s %s%s" % [kind, " ".join(parts), " (%d on it)" % hands if hands > 0 else ""])
+
+	return "%s: %s%d staff, funds %d copper. Circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), int(t["radius_m"]), int(t["reserve_m"]), "; ".join(board) if not board.is_empty() else "none yet", _ledger(t)]
 
 
 # Tom's pay ledger (Dave 20 Dec 2026: he cannot see the NPCs' pay in play): in the town report (the admin press at the town), a row a
@@ -5044,6 +5069,29 @@ func _log(t: Dictionary, text: String) -> void:
 		t["log"] = log_rows.slice(log_rows.size() - keep)
 
 	print("town: %s %s" % [t["id"], text])
+
+
+# The admin world or terrain reset (Dave 21 Dec 2026: "when I reset the terrain it did not reset the npcs"): every town, its staff and their
+# NPCs are gone, and town.json is written empty. The town's roads, levelling and piles were on the reset ground and items, so nothing is left.
+func reset_all() -> int:
+	var n: int = towns.size()
+
+	for id in staff:
+		if npcs != null and (npcs.npcs as Dictionary).has(str(id)):
+			(npcs.npcs as Dictionary).erase(str(id))
+
+	towns = []
+	staff = {}
+	_spots.clear()
+	_ways.clear()
+	_graphs.clear()
+	_segs.clear()
+	save()
+
+	if roster_changed.is_valid():
+		roster_changed.call()   # every client drops the town people
+
+	return n
 
 
 func save() -> void:

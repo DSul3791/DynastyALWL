@@ -349,6 +349,18 @@ func _test_week() -> void:
 	check(works == [true, true, true, true, true, false, false, true, true], "day 1 is the flag's day: 5 work days, then 2 days off (%s)" % str(works))
 
 
+# The admin reset (Dave 21 Dec 2026: "when I reset the terrain it did not reset the npcs"): the towns, their staff and the staff NPCs go.
+func _test_reset() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var npcs = made[1]
+	town.towns = [{"id": "rs", "jobs": [], "log": []}]   # setup() read the earlier tests' town.json: this world starts with one town only
+	town.staff = {}
+	town.staff["rs_w1"] = {"id": "rs_w1", "town": "rs", "role": "worker"}
+	npcs.add_town_npc("rs_w1", "Ann", "worker", "", Vector3.ZERO)
+	check(town.reset_all() == 1 and town.towns.is_empty() and town.staff.is_empty() and not npcs.npcs.has("rs_w1"), "the reset: no town, no staff, no town NPC left")
+
+
 func _make() -> Array:
 	var npcs = NpcsScript.new()
 	npcs.setup("")
@@ -491,6 +503,8 @@ func _init() -> void:
 	check(absf(town._pace(town.towns[0], "log") - 66.0 * 0.25) < 0.01, "no measure yet: a quarter of the full day's steps")
 	var report: String = town.admin_act("admin", Vector3(1020.0, 0.0, 1010.0))
 	check(report.contains("Day | Worker | Value of resources | Salary | Bonus") and report.contains(" | 0 | 21 | 0"), "the town report shows the pay ledger, a row a worker a day: %s" % report)
+	var kinds_n: int = (town.towns[0]["jobs"] as Array).map(func(j): return str(j["kind"])).reduce(func(acc, k): return acc if acc.has(k) else acc + [k], []).size()
+	check(report.split("Orders: ")[1].split(".")[0].split("; ").size() == kinds_n, "the report counts the orders by kind, one entry a kind (Dave 21 Dec 2026: the list filled the screen)")
 	var works_before: Array = (town.towns[0].get("works", []) as Array).duplicate()
 	town.towns[0]["works"] = works_before + ["inn"]
 	w["purse"] = 10
@@ -1393,6 +1407,7 @@ func _init() -> void:
 
 	_test_startup()
 	_test_week()
+	_test_reset()
 	_test_walk_round()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
