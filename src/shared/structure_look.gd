@@ -62,6 +62,15 @@ static func tile_of(state: int) -> Vector2:
 	return table().get(state, {}).get("tile", Vector2.ZERO)
 
 
+# The footprint (x, z) in metres of a placed piece (structures.json footprint_x/z, 1 m when unlisted).
+static func foot_of(state: int) -> Vector2:
+	return table().get(state, {}).get("foot", Vector2(1.0, 1.0))
+
+
+static func piece_kind_of(state: int) -> String:
+	return str(table().get(state, {}).get("piece_kind", ""))
+
+
 # The survey line's question for a placed piece of this state (SurveyLine.is_building): its footprint (x, z) when it is a building in a road's way,
 # Vector2.ZERO when it is not (a path, a tilled bed, remains, a carcass, a state structures.json does not list). A campfire is one, SurveyLine.FIRE_FOOT_M across.
 static func survey_foot(state: int) -> Vector2:

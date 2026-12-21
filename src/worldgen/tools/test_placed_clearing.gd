@@ -5,6 +5,7 @@ extends SceneTree
 #   godot --headless --path . --script res://src/worldgen/tools/test_placed_clearing.gd
 
 const GrassScript := preload("res://src/client/grass_view.gd")
+const StructureLook := preload("res://src/shared/structure_look.gd")
 
 var failures: int = 0
 
@@ -113,5 +114,8 @@ func _init() -> void:
 	check(is_equal_approx(s0, 1.0) and is_equal_approx(s_start, 1.0), "full density from the player out to the start of the fade")
 	check(s_mid < 1.0 and s_mid > s_end and is_equal_approx(s_end, grass.far_share), "the share falls smoothly to far_share at the edge (%f, %f)" % [s_mid, s_end])
 	check(is_equal_approx(grass._far_share(100.0 * 0.8, 2), grass.tall_far_share), "tall grass is gone by 80 percent of the radius")
+	# Every piece set on the ground keeps the grass out of its own footprint (Dave 21 Dec 2026, a Log bench with grass through it): a piece that does
+	# not clear the 3 m circle has its structures.json footprint for terrain_client _sync_cleared to lay bare patches over.
+	check(not StructureLook.clears_grass(123) and StructureLook.foot_of(123).is_equal_approx(Vector2(1.2, 0.45)), "a Log bench clears just its 1.2 x 0.45 m footprint (%s)" % str(StructureLook.foot_of(123)))
 	print("test_placed_clearing: ", "PASS" if failures == 0 else "%d failures" % failures)
 	quit(1 if failures > 0 else 0)

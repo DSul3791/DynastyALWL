@@ -2664,6 +2664,7 @@ func _stamp_walkers(now: int) -> void:
 # sticks, stumps, boulders, remains and carcasses do not count). Updated when the set changes.
 const PLACED_CLEARING := "res://data/look/placed_clearing.json"
 const CLEARING_NOT := [0, 2, 4, 10]   # loose items and stumps; every other state asks structures.json "clears_grass" (StructureLook)
+const FOOT_CLEAR_NOT := [11, 12, 19]   # remains and a carcass: not set down by anyone, the grass stays round them
 const StructureLook := preload("res://src/shared/structure_look.gd")
 const LyingLogs := preload("res://src/shared/lying_logs.gd")
 var wet_gap_override: float = -1.0     # look rig (--shot-wet=GAP): pretend this many metres of rock lie between the tunnel ceiling and the water; -1 = the real drip view
@@ -2778,11 +2779,22 @@ func _sync_cleared() -> void:
 			key = key ^ hash(Vector2(path_at.x, path_at.z)) ^ int(id)
 			continue
 
-		if int(row.get("state", 0)) in CLEARING_NOT or not StructureLook.clears_grass(int(row.get("state", 0))) or not _switches.on("clearing"):
+		var state: int = int(row.get("state", 0))
+
+		if state in CLEARING_NOT or state in FOOT_CLEAR_NOT or not _switches.on("clearing") or not StructureLook.table().has(state):
 			continue
 
 		var pos: Vector3 = row["pos"]
-		var tile: Vector2 = StructureLook.tile_of(int(row.get("state", 0)))
+		var tile: Vector2 = StructureLook.tile_of(state)
+
+		if not StructureLook.clears_grass(state):
+			# Every other piece set on the ground keeps the grass out of its own footprint (Dave 21 Dec 2026: "the bench seats and anything placed on
+			# the ground ever should supress the grass"), the way a floor tile does; the 3 m round clearing stays for the clears_grass ones. A roof is
+			# not on the ground.
+			if StructureLook.piece_kind_of(state).begins_with("roof"):
+				continue
+
+			tile = StructureLook.foot_of(state)
 
 		if tile != Vector2.ZERO:
 			# A floor tile clears only its own footprint: bare patches 0.8 m apart across it, turned with the piece (paths use the same bare list).
