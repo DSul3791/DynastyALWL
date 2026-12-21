@@ -172,10 +172,10 @@ const HOOK_CLIPS := ["swim", "swim_idle", "drink", "sit_down", "stand_up", "wake
 
 # Swimming head (Dave 21 Dec 2026, R-PLAYER-SWIM-REST): every body, any culture or size (a 1.32 m dwarf, a 1.88 m elf), swims with its head just above
 # the water. swim.gd floats the 1.8 m capsule; the drawn body is moved up or down so its head mount (about eye level) rides SWIM_HEAD_ABOVE_WATER_M
-# over the surface at the float line: chin at the water, eyes and crown out. The same height as the first-person eye (stance.gd EYE_Y 0.7).
+# over the surface at the float line: chin at the water, eyes and crown out. The first-person eye rides 0.25 m clear (swim.gd HEAD_ABOVE_M).
 const SWIM_HEAD_ABOVE_WATER_M := 0.17
 const SWIM_LIFT_RATE := 6.0             # per second, how fast the lift follows (the swim clip's own small head bob stays)
-const SWIM_LIFT_MAX_M := 0.9
+const SWIM_LIFT_MAX_M := 1.5             # room for a flat swim pose (head low over the feet) on the smallest body
 
 
 # The height (m) to add to the drawn body's feet-on-the-ground position while `swimming`; 0 on land. `avatar` is the drawn body (head_mount), its
