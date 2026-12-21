@@ -31,6 +31,7 @@ const SurveyLine := preload("res://src/shared/survey_line.gd")
 const StructureLookScript := preload("res://src/shared/structure_look.gd")
 const ArmsView := preload("res://src/client/character/arms_view.gd")
 const DynastyArmsScript := preload("res://src/client/character/dynasty_arms.gd")
+const FpLanternArm := preload("res://src/client/character/fp_lantern_arm.gd")
 
 const HOTBAR_FILE := "user://hotbar.txt"      # the chosen hotbar key is remembered between sessions
 const REST := Vector3(0.38, -0.32, -0.55)       # model offset from the camera
@@ -139,7 +140,7 @@ var held_slot: int:                       # that key's pack slot (InventoryView.
 var holding: bool = true                  # false after the held slot's key is pressed again: hands empty
 const HOTBAR_SLOTS := 10
 var aiming: bool = false
-const LANTERN_FP_REST := Vector3(-0.3, -0.1, -0.6)   # first person: the lantern's ring, camera-local; its body (LANTERN_BAIL_M lower) shows low on the left
+const LANTERN_FP_REST := Vector3(-0.3, -0.1, -0.6)   # first person: where the left fist holds the lantern's ring, camera-local (fp_lantern_arm.gd); its body (LANTERN_BAIL_M lower) shows low on the left
 const LANTERN_BAIL_M := 0.22             # basic_look.gd "lantern": the top ring is this far above the look's middle; the fist holds the ring, the lantern hangs below
 const TORCH_PLACE_M := 3.0                # how far the crosshair reaches to stick a torch in the ground or on a wall
 var off_key: int = -1                     # the hotbar key carried in the left hand (items with "offhand": true: torch, shield), -1 for none
@@ -162,6 +163,7 @@ var _ground_below: Callable
 var held_light_budget: Callable          # () -> true when the held light may be on beside a nearby fire light (not at Low)
 var _model: Node3D
 var _arms                                 # first-person arms (Ragdoll.new(true)) on the camera; the held tool sits in its right hand
+var _lantern_arm                          # fp_lantern_arm.gd under the arms' skeleton: the left hand reaches the carried lantern's ring
 var _stop_t: float = 0.0                  # hit stop left, seconds
 var _shoulder_log: MeshInstance3D          # the log across the shoulder (set_shoulder)
 var _shoulder_log_two: MeshInstance3D      # the second log beside it
@@ -295,6 +297,9 @@ func setup(inventory_view, terrain_net, camera: Camera3D, world_root: Node3D, hu
 	_arms.rotation_degrees.x = ARMS_PITCH_DEG
 	camera.add_child(_arms)
 	_arms.play("idle")
+	_lantern_arm = FpLanternArm.new()   # first person: the left hand holds a carried lantern out where the eye sees it
+	_lantern_arm.name = "LanternArm"
+	_arms.skeleton.add_child(_lantern_arm)
 
 	if not _arms.has_meta("own_hands"):    # Dave's hands have fingers of their own
 		_make_fist(_arms.hand_mount_r, Vector3(0.0, 0.0, -0.02))     # a closed hand, so the handle goes into a fist
@@ -2245,7 +2250,7 @@ func _pose_bow(state: String, draw: float, _delta: float) -> void:
 		_arms.set_grip(bow and _first_person, (bow or handle) and _first_person, handle and not bow)   # Dave's hands close round the bow's grip and hook the string, and the right hand round a tool's handle (dynasty_arms.gd "grip", QA #139)
 
 	if _arms != null and _arms.has_method("set_left_shown"):
-		_arms.set_left_shown(not (_first_person and _lantern_in_left()))   # the lantern is held out by the camera (LANTERN_FP_REST): no left arm under it
+		_arms.set_left_shown(true)   # the left hand holds a carried lantern (fp_lantern_arm.gd), so the arm shows
 
 	if not bow:
 		return
@@ -4810,6 +4815,14 @@ func _show_off_model(delta: float) -> void:
 
 	if lantern:
 		_hang_lantern()
+
+	if _lantern_arm != null:
+		# First person: the left arm reaches out so its fist holds the ring at LANTERN_FP_REST (where the eye sees it), the elbow down and out to the left;
+		# the lantern then hangs from that fist. Put away (a bow drawn) or third person: the clip's arm.
+		var holding: bool = lantern and _first_person and _off_model.visible and _off_model.get_parent() == _camera
+		_lantern_arm.lantern = _off_model if holding else null
+		_lantern_arm.ring = _camera.global_transform * LANTERN_FP_REST
+		_lantern_arm.pole = _camera.global_basis * Vector3(-0.6, -1.0, 0.2)
 
 	if _off_class() == "torch" and not _first_person and _avatar_rig != null and _off_model.get_parent() == _avatar_rig.hand_mount_l:
 		_stand_torch_upright()
