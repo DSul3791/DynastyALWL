@@ -488,6 +488,7 @@ func _ready() -> void:
 			items.dev_place_later(dev_arg.trim_prefix("--dev-place="))   # placed as soon as the ground under it is loaded
 	items.tree_info = _tree_info
 	items.shrub_info = _shrub_info
+	items.plants_near = _plants_near
 	items.placer_has_id = func(chunk: Vector2i, id: int) -> bool: return (flora.items_of(flora.placer.normalize(chunk))["ids"] as PackedInt32Array).has(id)
 	items.standing_near = _standing_near
 	items.flora_near = _flora_near
@@ -3096,6 +3097,65 @@ func _standing_near(species_name: String, point: Vector3, radius: float) -> Arra
 					best = [d, trees["positions"][n]]
 
 	return [] if best.is_empty() else [best[1]]
+
+
+var _plant_index: Dictionary = {}   # [chunk, names] -> {"n": plants in the chunk list, "at": PackedInt32Array of the list rows of those species} (_plants_near)
+
+
+# Standing plants of `names` (flora.json) within `radius` (flat) of `point`, as [chunk, id, position, species name], from chunks already kept
+# only (never made on the main thread): a town worker going for plant fibre (server_items.crew_gather_find).
+func _plants_near(names: Array, point: Vector3, radius: float) -> Array:
+	var size: float = flora.placer.chunk_m
+	var home: Vector2i = Vector2i(int(floor(point.x / size)), int(floor(point.z / size)))
+	var reach: int = maxi(int(ceil(radius / size)), 1)
+	var found: Array = []
+	var names_key: String = ",".join(PackedStringArray(names))
+
+	for dz in range(-reach, reach + 1):
+		for dx in range(-reach, reach + 1):
+			var corner: Vector2 = Vector2(float(home.x + dx) * size, float(home.y + dz) * size)
+
+			if Vector2(clampf(point.x, corner.x, corner.x + size) - point.x, clampf(point.z, corner.y, corner.y + size) - point.z).length() > radius:
+				continue
+
+			var chunk: Vector2i = flora.placer.normalize(home + Vector2i(dx, dz))
+			var plants: Dictionary = flora.items_cached(chunk)
+
+			if plants.is_empty():
+				continue
+
+			var ids: PackedInt32Array = plants["ids"]
+			var key: String = "%d,%d|%s" % [chunk.x, chunk.y, names_key]
+			var index: Dictionary = _plant_index.get(key, {})
+
+			if index.is_empty() or int(index["n"]) != ids.size():   # once a chunk and kind (Lane A #2749: a stick search scanned every plant, 8-21 ms)
+				var rows: PackedInt32Array = PackedInt32Array()
+
+				for n in range(ids.size()):
+					var species: Dictionary = flora.placer._by_id.get(ids[n] >> 16, {})
+
+					if not species.is_empty() and names.has(str(species["name"])):
+						rows.append(n)
+
+				index = {"n": ids.size(), "at": rows}
+				_plant_index[key] = index
+
+			var gone: Dictionary = {}
+
+			for id in flora.removed_in(chunk):
+				gone[id] = true   # a lookup, not an Array search per plant
+
+			var positions: PackedVector3Array = plants["positions"]
+
+			for n in index["at"]:
+				var at: Vector3 = positions[n]
+
+				if absf(at.x - point.x) > radius or absf(at.z - point.z) > radius or Vector2(at.x - point.x, at.z - point.z).length() > radius or gone.has(ids[n]):
+					continue
+
+				found.append([chunk, int(ids[n]), at, str(flora.placer._by_id[ids[n] >> 16]["name"])])
+
+	return found
 
 
 # A standing plant of one of `names` (flora.json) within `radius` of `point` (hot ground: a cactus beside a player, server_items _cactus_tick).

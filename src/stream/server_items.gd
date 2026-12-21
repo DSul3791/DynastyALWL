@@ -185,6 +185,8 @@ var placer_has_id: Callable    # (chunk Vector2i, id) -> true when the flora pla
 var shrub_info: Callable       # (chunk Vector2i, id) -> {name, position, height} of a standing bush or shrub (placer or planted), or {}; set by the server scene
 var tree_info: Callable        # (chunk Vector2i, id) -> {name, position, height, trunk} of a standing tree, or {}
 var cut_tree: Callable         # (chunk Vector2i, id) -> true when the standing tree was removed (and clients told)
+var _gather_plants: Dictionary = {}  # item id -> drops.json by_species names that give it (crew_gather_find), read once
+var plants_near: Callable      # (names, point, radius) -> Array of [chunk Vector2i, id int, position Vector3, species name]: standing plants of those flora names, from chunks already made; set by the server scene (unset: none)
 var fill_ground: Callable        # (centre, radius, material) -> bool: add ground (a fill) and tell everyone; false when it changed nothing
 var dig_refusal: Callable        # () -> String: why the last dig changed nothing, shown to the player; set by the server scene
 var dug_at: Callable             # (peer, Vector3) after a dig changed the ground: a ruin's ghost's buried thing found there (server_ruins.gd dug); unset: nothing
@@ -7514,22 +7516,7 @@ func crew_mine(seg: Dictionary, reach: float, most: int, ore_share: float) -> Di
 	# Rocks are laid out round players (_scatter_around_players). Town workers work with no player near (coordinator 19 Dec 2026), so the cells
 	# round the piece a miner holds are laid out here, one a call, and kept (_crew_cells) while miners use them. A cell whose ground tiles are
 	# not in memory yet is asked for (on a worker thread) and the miner waits: it never calls a piece empty that was not laid out.
-	var missing: Array = []
-
-	for cx in range(lo.x, hi.x + 1):
-		for cz in range(lo.y, hi.y + 1):
-			_crew_cells[Vector2i(cx, cz)] = Time.get_ticks_msec()
-
-			if not _cells_done.has(Vector2i(cx, cz)):
-				missing.append(Vector2i(cx, cz))
-
-	if not missing.is_empty():
-		if _cell_ground_ready(missing[0], cell_m):
-			_cells_done[missing[0]] = true
-			var first_id: int = _next_id
-			_lay_out_cell(missing[0], cell_m, _drops.get("ground_scatter", {}))
-			_scatter_cells[missing[0]] = range(first_id, _next_id)
-
+	if _crew_lay_cells(lo, hi, cell_m):
 		return {"wait": true}
 
 	var best: int = -1
@@ -7585,6 +7572,132 @@ func crew_mine(seg: Dictionary, reach: float, most: int, ore_share: float) -> Di
 	_resettle_on(pos, size_was)
 	_road_near.append(pos)
 	return {"pos": pos, "goods": goods.keys().map(func(k): return [int(k), int(goods[k])])}
+
+
+# The scatter cells lo..hi (cell coordinates) laid out for a town crew and kept while it uses them (_crew_cells). True while one is still being
+# laid out: one a call, and a cell whose ground tiles are not in memory yet is asked for (on a worker thread) and the crew waits.
+func _crew_lay_cells(lo: Vector2i, hi: Vector2i, cell_m: float) -> bool:
+	var missing: Array = []
+
+	for cx in range(lo.x, hi.x + 1):
+		for cz in range(lo.y, hi.y + 1):
+			_crew_cells[Vector2i(cx, cz)] = Time.get_ticks_msec()
+
+			if not _cells_done.has(Vector2i(cx, cz)):
+				missing.append(Vector2i(cx, cz))
+
+	if missing.is_empty():
+		return false
+
+	if _cell_ground_ready(missing[0], cell_m):
+		_cells_done[missing[0]] = true
+		var first_id: int = _next_id
+		_lay_out_cell(missing[0], cell_m, _drops.get("ground_scatter", {}))
+		_scatter_cells[missing[0]] = range(first_id, _next_id)
+
+	return true
+
+
+# What a town worker picks up by hand (Dave 21 Dec 2026: "they actually have to go get the materials then they should come back and drop them
+# near the fire"): the nearest loose stone or stick of the world's ground scatter (kind "stone" or "stick"; never a player's drop or a pile) within
+# r of `at`, or the nearest standing plant that gives plant fibre (kind "plant_fibre"; drops.json by_species, from flora chunks already made).
+# `skip`: world ids and plant keys other workers go for. {"wait": true} while a cell is laid out; {} when there is none; else {"pos", "id"} or
+# {"pos", "plant": [chunk, id], "key"}.
+func crew_gather_find(at: Vector3, r: float, kind: String, skip: Array = []) -> Dictionary:
+	var plant: Dictionary = _crew_plant_near(at, r, kind, skip)   # fibre plants; for sticks also fallen logs and old stumps (drops.json by_species)
+
+	if kind == "plant_fibre":
+		return plant
+
+	var cell_m: float = float(_drops.get("ground_scatter", {}).get("cell_m", 32.0))
+	var lo: Vector2i = Vector2i(int(floor((at.x - r) / cell_m)), int(floor((at.z - r) / cell_m)))
+	var hi: Vector2i = Vector2i(int(floor((at.x + r) / cell_m)), int(floor((at.z + r) / cell_m)))
+
+	if _crew_lay_cells(lo, hi, cell_m):
+		return {"wait": true}
+
+	var number: int = table.number_of(kind)
+	var found: int = -1
+	var found_d: float = INF
+
+	for id in _ids_near(at, r):
+		if not _items.has(id) or skip.has(id):
+			continue
+
+		var it: Dictionary = _items[id]
+
+		if int(it["number"]) != number or not it.has("scatter") or int(it["count"]) <= 0:
+			continue   # only the world's own loose stones and sticks: never a player's drop or a pile
+
+		var d: float = Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length()
+
+		if d <= r and d < found_d:
+			found = int(id)
+			found_d = d
+
+	if not plant.is_empty() and (found < 0 or float(plant["d"]) < found_d):
+		return plant   # a fallen log nearer than any loose stick: its sticks
+
+	return {} if found < 0 else {"pos": _items[found]["pos"], "id": found}
+
+
+# The nearest standing plant within r of `at` whose drops.json by_species row gives `kind` (plant fibre; sticks: fallen logs, stumps), not in
+# `skip`: {"pos", "plant": [chunk, id], "name", "kind", "key", "d"}, or {}.
+func _crew_plant_near(at: Vector3, r: float, kind: String, skip: Array) -> Dictionary:
+	if not plants_near.is_valid():
+		return {}
+
+	if not _gather_plants.has(kind):
+		var names: Array = []
+		var rows: Dictionary = _drops.get("by_species", {})
+
+		for species in rows:
+			for row in rows[species]:
+				if str(row[0]) == kind:
+					names.append(str(species))
+
+		_gather_plants[kind] = names
+
+	if (_gather_plants[kind] as Array).is_empty():
+		return {}
+
+	var best: Array = []
+	var best_d: float = INF
+
+	for plant in plants_near.call(_gather_plants[kind], at, r):
+		var key: String = "%d,%d,%d" % [plant[0].x, plant[0].y, int(plant[1])]
+		var d: float = Vector2(plant[2].x - at.x, plant[2].z - at.z).length()
+
+		if d < best_d and not skip.has(key):
+			best = plant
+			best_d = d
+
+	return {} if best.is_empty() else {"pos": best[2], "plant": [best[0], int(best[1])], "name": str(best[3]), "kind": kind, "d": best_d, "key": "%d,%d,%d" % [best[0].x, best[0].y, int(best[1])]}
+
+
+# A town worker takes what crew_gather_find found, at most `most`: the stones or sticks leave the ground; the plant is pulled up (gone from the
+# world, as a player's pick) and gives its plant fibre (the middle of its drops.json row). Returns how many he holds now; 0 when it is gone.
+func crew_gather_take(found: Dictionary, most: int) -> int:
+	if found.has("plant"):
+		if not cut_tree.is_valid() or not bool(cut_tree.call(found["plant"][0], int(found["plant"][1]))):
+			return 0
+
+		for row in _drops.get("by_species", {}).get(str(found.get("name", "")), []):
+			if str(row[0]) == str(found.get("kind", "plant_fibre")):
+				return maxi(1, int(round((float(row[1]) + float(row[2])) * 0.5)))
+
+		return 1
+
+	var id: int = int(found.get("id", -1))
+
+	if not _items.has(id) or not _items[id].has("scatter"):
+		return 0
+
+	var n: int = mini(most, int(_items[id]["count"]))
+	var pos: Vector3 = _items[id]["pos"]
+	_take_from(id, n)
+	_road_near.append(pos)   # the players near it see it go
+	return n
 
 
 # A town's pile of goods (stone, flint, ore: server_town.gd's yard): `count` of item `number` on the town's pile `pile_id` when it is still one
@@ -7866,7 +7979,10 @@ func crew_fire_near(at: Vector3, r: float) -> int:
 	var best: int = -1
 	var best_d: float = r
 
-	for id in _items:
+	for id in _ids_near(at, r):   # the grid cells round it, not every world item (the town asks while its fire is still a site)
+		if not _items.has(id):
+			continue
+
 		var it: Dictionary = _items[id]
 
 		if it.has("fire") and not it["fire"].has("camp") and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= best_d:
@@ -7936,7 +8052,10 @@ func _crew_box(id: int):
 func crew_find_kind(at: Vector3, r: float, kind: String) -> Array:
 	var out: Array = []
 
-	for id in _items:
+	for id in _ids_near(at, r):
+		if not _items.has(id) or out.has(int(id)):
+			continue
+
 		var it: Dictionary = _items[id]
 
 		if it.has("struct") and str(it["struct"].get("kind", "")) == kind and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= r:

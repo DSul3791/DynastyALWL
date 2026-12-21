@@ -317,6 +317,12 @@ func _test_startup() -> void:
 	var was_clock: float = clock
 	clock = floor(clock / DAY) * DAY + 8.0 * 3600.0   # 8 AM: the morning's tool making
 	var steps: int = 0
+	check(not town._tools_step(t, job) and int(job.get("picks_made", 0)) == 0, "no tool is made while the crew is out gathering (Dave 21 Dec 2026: no goods out of the air)")
+
+	for item in ["stone", "stick", "plant_fibre"]:
+		town._camp_put(t, item, 500)   # the piles by the fire, as the crew gathered them (_test_gather walks the trips)
+
+	job["phase"] = "make"
 
 	while steps < 500 and not town._tools_step(t, job):
 		steps += 1
@@ -337,6 +343,101 @@ func _test_startup() -> void:
 	var talk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TownScript.TALK_PATH))
 	var said: Dictionary = TownScript._fill_talk(talk["roles"]["manager"], "Tom", "Town 1")
 	check(str(said["nodes"]["about"]["text"]).begins_with("I am Tom. I run Town 1.") and str(said["barks"]["greeting"][0]).contains("Hello, friend"), "each town role has its talk, the name and the town filled in (Dave 21 Dec 2026)")
+
+
+# The tools crew gathers by hand (Dave 21 Dec 2026: "they actually have to go get the materials then they should come back and drop them near the
+# fire. then when they have a bunch everyone can sit on the beches and make tools"): trips to loose goods in the world, piles by the fire, then the benches.
+class FakeGather extends FakeItems:
+	var loose: Dictionary = {}   # world id -> [kind, position, count]
+	var taken: int = 0
+
+	func crew_gather_find(at: Vector3, r: float, kind: String, skip: Array = []) -> Dictionary:
+		var best: int = -1
+
+		for id in loose:
+			if str(loose[id][0]) == kind and not skip.has(id) and (loose[id][1] as Vector3).distance_to(at) <= r and (best < 0 or (loose[id][1] as Vector3).distance_to(at) < (loose[best][1] as Vector3).distance_to(at)):
+				best = int(id)
+
+		return {} if best < 0 else {"pos": loose[best][1], "id": best}
+
+	func crew_gather_take(found: Dictionary, most: int) -> int:
+		var id: int = int(found.get("id", -1))
+
+		if not loose.has(id):
+			return 0
+
+		var n: int = mini(most, int(loose[id][2]))
+		loose[id][2] = int(loose[id][2]) - n
+
+		if int(loose[id][2]) <= 0:
+			loose.erase(id)
+
+		taken += n
+		return n
+
+
+func _test_gather() -> void:
+	var town = _make()[0]
+	town.cfg["startup"] = startup_cfg.duplicate(true)
+	var fake: FakeGather = FakeGather.new()
+	town.items = fake
+
+	for k in 40:
+		var kind: String = ["stone", "stick", "plant_fibre"][k % 3]
+		fake.loose[k] = [kind, Vector3(15.0 + float(k), 10.0, -10.0 + float(k % 5)), 3 if kind == "plant_fibre" else 1]
+
+	var t: Dictionary = {"id": "ga", "centre": {"stone": [0.0, 0.0]}, "jobs": [], "log": [], "funds_copper": 0, "staff": ["ga_w1"], "kit": {}}
+	var job: Dictionary = {"id": "ga_tools", "kind": "tools", "state": "claimed", "workers": ["ga_w1"], "after": [], "prio": -40}
+	t["jobs"].append(job)
+	town.towns.append(t)
+	var rec: Dictionary = {"id": "ga_w1", "town": "ga", "role": "worker", "slot": 0}
+	var npc: Dictionary = {"id": "ga_w1", "pos": Vector3(0.0, 10.0, 3.0)}
+	var was_clock: float = clock
+	clock = floor(clock / DAY) * DAY + 8.0 * 3600.0
+	var first: Dictionary = town._tools_hand(t, rec, npc, job)
+	var trip: Dictionary = (job.get("trips", {}) as Dictionary).get("ga_w1", {})
+	check(not first.has("goal") and not trip.is_empty() and not trip.has("carry"), "he picks the nearest loose good it is shortest of (%s)" % str(trip))
+	var walked: int = 0
+	var sat: Dictionary = {}
+
+	for _n in 400:
+		town._find_frame = -1   # a new frame each pass (this test runs in one)
+		var p: Dictionary = town._tools_hand(t, rec, npc, job)
+
+		if p.has("goal"):
+			walked += 1
+			npc["pos"] = p["goal"]   # he walks there (the walk itself is _test_walk_round's)
+		elif bool(p.get("sit", false)):
+			sat = p
+			break
+
+	var want: Dictionary = town._tools_want(t, job)
+	var piled: int = 0
+	var enough: bool = true
+
+	for item in want:
+		piled += town._camp_has(t, item)
+		enough = enough and town._camp_has(t, item) >= int(want[item])
+
+	check(not sat.is_empty() and str(job.get("phase", "")) == "make" and enough, "the piles by the fire hold a batch, then he sits on a bench (%s, %s)" % [str(want), str(t.get("camp_piles", {}))])
+	check(fake.taken == piled and fake.goods_laid.size() > 3 and walked > 6, "every good on the piles was taken from the world and carried there, none made from nothing (%d taken, %d piled, %d walks)" % [fake.taken, piled, walked])
+	check((npc["pos"] as Vector3).distance_to(town._bench_seat(t, rec)) < 1.6, "his seat is his bench (%s)" % str(npc["pos"]))
+	job["state"] = "working"
+	var steps: int = 0
+
+	while steps < 50 and int(job.get("picks_made", 0)) < 1:
+		town._tools_step(t, job)
+		steps += 1
+
+	check(int(job.get("picks_made", 0)) == 1, "at the bench they make a stone pickaxe from the piles (%d steps)" % steps)
+	fake.loose.clear()
+	job["phase"] = "gather"
+	job["trips"] = {}
+	town._find_frame = -1
+	town._tools_hand(t, rec, npc, job)
+	check(str(job["state"]) == "done", "no loose good left within gather_m: the order ends for the day, nothing comes from the air")
+	town.towns.erase(t)
+	clock = was_clock
 
 
 # A town walker in a pocket open away from its goal walks out and round it (Lane A #2738: the sawyer stood all night at the sawmill), never jumps.
@@ -1427,6 +1528,7 @@ func _init() -> void:
 	check(parts > 32 and part_t["places"] == places and not part_t.has("scan_run"), "the scan in %d parts finds the same places" % parts)
 
 	_test_startup()
+	_test_gather()
 	_test_week()
 	_test_reset()
 	_test_walk_round()
