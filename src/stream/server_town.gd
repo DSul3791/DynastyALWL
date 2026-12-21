@@ -883,7 +883,15 @@ func _innkeeper_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var ic: Dictionary = cfg.get("inn_staff", {})
 	var counter: Vector3 = _inn_spot(t, ic.get("work_at", [0.0, 0.0]))
 
-	if counter == Vector3.INF or not inn_shift_now(t, str(rec["id"]), _now()):
+	if counter == Vector3.INF:
+		return {"away": true}
+
+	if not inn_shift_now(t, str(rec["id"]), _now()):
+		var rest: Vector3 = _inn_spot(t, ic.get("rest_at", [0.0, 0.0]))   # off shift he walks off to the stairs (the rooms upstairs), then is away there
+
+		if Vector2(rest.x - npc["pos"].x, rest.z - npc["pos"].z).length() > 0.8 and Vector2(counter.x - npc["pos"].x, counter.z - npc["pos"].z).length() < 20.0:
+			return {"goal": rest, "mps": 1.1}
+
 		return {"away": true}
 
 	if Vector2(counter.x - npc["pos"].x, counter.z - npc["pos"].z).length() > 0.6:
@@ -896,13 +904,17 @@ func _innkeeper_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 func inn_shift_now(t: Dictionary, id: String, seconds: float) -> bool:
 	var shifts: Array = cfg.get("inn_staff", {}).get("shifts", [[6.0, 18.0], [18.0, 6.0]])
 	var k: int = 0
+	var n: int = 0
 
 	for sid in t.get("staff", []):
 		if str(sid) == id:
-			break
+			k = n
 
 		if str(staff.get(str(sid), {}).get("role", "")) == "innkeeper":
-			k += 1
+			n += 1
+
+	if n <= 1:
+		return true   # one keeper alone (the helper not hired yet): he keeps it open day and night
 
 	var s: Array = shifts[k % shifts.size()]
 	var hour: float = fposmod(seconds, DAY_S) / 3600.0
@@ -958,8 +970,8 @@ func inn_room(peer: int, npc_id: String) -> String:
 
 	var checkout: float = floorf(_now() / DAY_S) * DAY_S + float(ic.get("checkout_h", 10.0)) * 3600.0
 
-	if checkout <= _now():
-		checkout += DAY_S   # until the next morning
+	if checkout - _now() < 6.0 * 3600.0:
+		checkout += DAY_S   # until the next morning (a room taken in the small hours runs to this morning's check-out)
 
 	items.rent_inn(peer, str(t["id"]), checkout)
 	t["funds_copper"] = int(t.get("funds_copper", 0)) + price

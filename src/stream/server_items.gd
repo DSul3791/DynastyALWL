@@ -22591,6 +22591,7 @@ func _on_seat(peer: int) -> bool:
 func _bed_of(peer: int) -> int:
 	if _bed_cfg.is_empty() or int(_stance.get(peer, 0)) != 3 or not _peer_pos.has(peer):
 		_bed_cache.erase(peer)
+		_inn_told.erase(peer)
 		return 0
 
 	var now: int = Time.get_ticks_msec()
@@ -22624,13 +22625,15 @@ func _bed_of(peer: int) -> int:
 			best = int(id)
 			best_d = d
 
-	if inn_bed and best == 0 and not _bed_cache.has(peer):
-		_say(peer, "This is an inn bed. Rent a room from the innkeeper to sleep in it.")   # once as they lie down
+	if inn_bed and best == 0 and not _inn_told.has(peer):
+		_inn_told[peer] = true
+		_say(peer, "This is an inn bed. Rent a room from the innkeeper to sleep in it.")   # once each time they lie down
 
 	_bed_cache[peer] = {"id": best, "until": now + int(float(_bed_cfg.get("recheck_s", 1.5)) * 1000.0)}
 	return best
 
 
+var _inn_told: Dictionary = {}   # peer -> true: told this lie-down that the inn bed needs a room (cleared when they get up)
 var _inn_rent: Dictionary = {}   # character key -> [town id, game seconds the room is paid until] (not saved: a restart ends the night's rent; thread pick)
 
 
