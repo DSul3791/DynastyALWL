@@ -916,7 +916,7 @@ func _arm_guard(t: Dictionary, rec: Dictionary, reserve: int) -> void:
 			t["funds_copper"] = int(t["funds_copper"]) - int(offer[2])
 			rec["weapon"] = str(item)
 			_dirty = true
-			_log(t, "bought %s a %s from %s for %d copper; funds %d copper" % [str(rec["name"]), str(item), str(offer[0]).capitalize(), int(offer[2]), int(t["funds_copper"])])
+			_log(t, "bought %s a %s from %s%s for %d copper; funds %d copper" % [str(rec["name"]), str(item), str(offer[0]).capitalize(), " at the stalls" if _at_stalls else "", int(offer[2]), int(t["funds_copper"])])
 			return
 
 	_log(t, "%s has no weapon: none for sale or no money" % str(rec["name"]))
@@ -4781,11 +4781,11 @@ func _shop_walk(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var sc: Dictionary = cfg.get("startup", {})
 	var bag: Dictionary = t.get("sell_bag", {})
-	var round: Dictionary = t.get("sell_round", {})
+	var walk: Dictionary = t.get("sell_round", {})
 	var today: int = _day(_now())
 	var near_m: float = float(sc.get("sell_near_m", 3.0))
 
-	if round.is_empty():
+	if walk.is_empty():
 		if trade == null or npcs == null:
 			return {}
 
@@ -4807,26 +4807,26 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 			if not buyers.has(b):
 				buyers.append(b)
 
-		round = {"left": buyers, "yard": lot_go, "buy": buy_go}
-		t["sell_round"] = round
+		walk = {"left": buyers, "yard": lot_go, "buy": buy_go}
+		t["sell_round"] = walk
 		t.erase("lot_due")
 		t.erase("buy_due")
 		_log(t, "Tom sets out for the vendors%s%s%s" % [" with the yard's lot" if lot_go else "", " and %d tools" % _bag_size(t) if _bag_size(t) > 0 else "", " to buy for the works" if buy_go else ""])
 
-	if bool(round.get("yard", false)):   # to the yard for the lot
+	if bool(walk.get("yard", false)):   # to the yard for the lot
 		var y: Dictionary = t["yard"]
 		var at_yard: Vector3 = _goods_spot(y, 0)
 
 		if Vector2(at_yard.x - npc["pos"].x, at_yard.z - npc["pos"].z).length() > near_m + 1.0:
 			return {"goal": _via_road(rec, npc, at_yard), "mps": 1.6}
 
-		round["lot"] = _load_lot(t, y.get("pile_order", []), false, int(cfg.get("sell_logs_a_day", 20))) + _load_lot(t, y.get("goods", []), true, int(cfg.get("sell_goods_a_day", 60)))
-		round["yard"] = false
+		walk["lot"] = _load_lot(t, y.get("pile_order", []), false, int(cfg.get("sell_logs_a_day", 20))) + _load_lot(t, y.get("goods", []), true, int(cfg.get("sell_goods_a_day", 60)))
+		walk["yard"] = false
 		_dirty = true
 		return {"work": true}   # he loads the lot
 
-	var left: Array = round["left"]
-	var lot: Array = round.get("lot", [])
+	var left: Array = walk["left"]
+	var lot: Array = walk.get("lot", [])
 
 	while not left.is_empty():
 		var at: Vector3 = _stall_of(str(left[0]))
@@ -4842,11 +4842,11 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > near_m:
 			var now_ms: int = Time.get_ticks_msec()
 
-			if str(round.get("to", "")) != str(left[0]) or now_ms < int(round.get("ms", 0)):
-				round["to"] = str(left[0])
-				round["ms"] = now_ms
+			if str(walk.get("to", "")) != str(left[0]) or now_ms < int(walk.get("ms", 0)):
+				walk["to"] = str(left[0])
+				walk["ms"] = now_ms
 
-			if now_ms - int(round["ms"]) > int(float(sc.get("walk_s", 600.0)) * 1000.0):
+			if now_ms - int(walk["ms"]) > int(float(sc.get("walk_s", 600.0)) * 1000.0):
 				_log(t, "Tom cannot get to %s at %d, %d; he goes on to the next" % [str(left[0]), int(at.x), int(at.z)])
 				left.pop_front()   # no way there (water, a cliff): the next
 				return {"work": false}
@@ -4874,8 +4874,8 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 		_sell_lot_to(t, lot, str(left[0]), str(rec.get("name", "Tom")))
 
-		if bool(round.get("buy", false)):   # at the vendors' camp: the day's buys for the works and the horse (the sellers stand together)
-			round["buy"] = false
+		if bool(walk.get("buy", false)):   # at the vendors' camp: the day's buys for the works and the horse (the sellers stand together)
+			walk["buy"] = false
 			_log(t, "Tom buys for the works at %s's stall, %d, %d" % [str(left[0]), int(at.x), int(at.z)])
 			_at_stalls = true   # an unarmed guard's weapon bought here, in person
 
