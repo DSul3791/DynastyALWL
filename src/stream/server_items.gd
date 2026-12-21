@@ -25956,6 +25956,21 @@ func _say_cold_store(peer: int, id: int) -> void:
 
 # A cold store: a root cellar, or any container sitting below_m (spoilage.json cold_store, 2 m) or more under the untouched ground surface, in a
 # dug cellar or a cave (QA #107, coordinator 11 Dec 2026: the cheap cellar).
+var _cold_of_uid: Dictionary = {}   # chest uid -> [kind, position, cold store?] (_cold_store_cached)
+
+
+# _is_cold_store for the spoil tick, kept per chest while its kind and place stay the same: the ground height look under every chest every 15 s
+# cost the tick up to about 100 ms with the town's build sites (Lane A #2750).
+func _cold_store_cached(uid: int, kind: String, pos: Vector3) -> bool:
+	var row: Array = _cold_of_uid.get(uid, [])
+
+	if row.is_empty() or str(row[0]) != kind or not (row[1] as Vector3).is_equal_approx(pos):
+		row = [kind, pos, _is_cold_store(kind, pos)]
+		_cold_of_uid[uid] = row
+
+	return bool(row[2])
+
+
 func _is_cold_store(kind: String, pos: Vector3) -> bool:
 	if bool(_structures.get(kind, {}).get("cold_store", false)):
 		return true
@@ -26077,6 +26092,7 @@ func _spoil_tick(spent: float) -> void:
 				if peer != 0:
 					_sync_worn(peer, false)
 
+	_slow_mark("spoil-packs", 0)
 	var kind_of_uid: Dictionary = {}
 	var pos_of_uid: Dictionary = {}
 	var riding: Array = []   # crates on a cart, found in the same pass (no second pass when none ride)
@@ -26099,7 +26115,7 @@ func _spoil_tick(spent: float) -> void:
 
 		# A cold store (root cellar, item_system.md D1) keeps the ground's year-round temperature, so the season does not reach it: its rate
 		# follows that temperature alone. Cellars at the same temperature share one running fraction.
-		if pos_of_uid.has(uid) and _is_cold_store(kind, pos_of_uid[uid]):
+		if pos_of_uid.has(uid) and _cold_store_cached(uid, kind, pos_of_uid[uid]):
 			var cold_c: float = cold_store_c(pos_of_uid[uid])
 
 			if not is_nan(cold_c):
@@ -26114,6 +26130,12 @@ func _spoil_tick(spent: float) -> void:
 		if units > 0 and _spoil_inventory(_chests[uid], units):
 			_dirty = true
 
+	if _cold_of_uid.size() > _chests.size() + 64:
+		for uid in _cold_of_uid.keys():
+			if not _chests.has(uid):
+				_cold_of_uid.erase(uid)   # chests taken away
+
+	_slow_mark("spoil-chests", 0)
 	var rotten_n: int = table.number_of(str(cfg.get("rotten_item", "rotten_food")))
 
 	for id in _items:
@@ -26121,6 +26143,9 @@ func _spoil_tick(spent: float) -> void:
 
 		if it.has("struct") or it.has("fire") or it.has("tree") or it.has("boulder"):
 			continue
+
+		if not (it.get("inst", {}) as Dictionary).has("bag") and table.shelf_units(int(it["number"])) <= 0:
+			continue   # nothing on it ages: no season look (Lane A #2750: this loop took 93-127 ms every 15 s with the town's piles and scatter)
 
 		var ground_units: int = units_at.call("ground", it["pos"])
 
@@ -32590,8 +32615,9 @@ func _slow_tick(spent: float, t0: int, traps: bool = true) -> void:
 	_remains_tick(spent)
 	_slow_mark("remains", t0)
 	_spoil_tick(spent)
+	_slow_mark("spoil-ground", t0)
 	_wood_tick(spent)
-	_slow_mark("spoil", t0)
+	_slow_mark("wet-wood", t0)
 	if traps:
 		_traps.tick(spent)   # a night skip ticks them once at dawn instead (night_skip_finish): a near trap needs an hour away to roll
 
