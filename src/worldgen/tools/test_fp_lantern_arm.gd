@@ -45,5 +45,21 @@ func _initialize() -> void:
 	check(wrist.distance_to(mod.ring + Vector3.UP * FpLanternArm.WRIST_UP_M) < 0.01, "the wrist is over the ring (%s)" % str(wrist))
 	check(lantern.global_position.distance_to(mod.ring) < 0.06 and lantern.global_position.y < wrist.y - 0.05, "the lantern hangs in the fist under the wrist, at the ring (%s, ring %s)" % [str(lantern.global_position), str(mod.ring)])
 
+	# The game's case: the arms at their rest pose under the eye (0.3 m down, 0.22 m back, pitched 50 degrees, scale 0.85), the shoulder moved to
+	# held_item.gd LANTERN_FP_SHOULDER and the ring at LANTERN_FP_REST (Lane A on #2756: unmoved, the shoulder was out of reach of any spot in view).
+	var cam: Node3D = Node3D.new()
+	holder.add_child(cam)
+	arms.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(50.0)).scaled(Vector3.ONE * 0.85), Vector3(0.0, -0.3, 0.22))
+	mod.camera = cam
+	mod.rest = Vector3(-0.22, -0.05, -0.42)
+	mod.pole_local = Vector3(-0.6, -1.0, 0.2)
+	mod.shoulder_local = Vector3(-0.2, -0.18, -0.05)
+	mod._process_modification()
+	var moved: Vector3 = s.global_transform * TailDrag.global_of(s, arm).origin
+	wrist = s.global_transform * TailDrag.global_of(s, hand).origin
+	check(moved.distance_to(mod.shoulder_local) < 0.01, "the shoulder is moved where the ring is in reach (%s)" % str(moved))
+	check(wrist.distance_to(mod.rest + Vector3.UP * FpLanternArm.WRIST_UP_M) < 0.01, "looking ahead, the wrist is over the ring in view (%s)" % str(wrist))
+	check(lantern.global_position.distance_to(mod.rest) < 0.06, "looking ahead, the lantern is at the ring in view (%s)" % str(lantern.global_position))
+
 	print("test_fp_lantern_arm: ", "PASS" if failures == 0 else "%d failures" % failures)
 	quit(1 if failures > 0 else 0)

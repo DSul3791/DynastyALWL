@@ -17,6 +17,8 @@ var pole: Vector3 = Vector3.DOWN                # world: the elbow bends toward 
 var camera: Node3D = null                       # set: `ring` and `pole` are read here from rest/pole_local each update, so they never lag the view a frame
 var rest: Vector3 = Vector3.ZERO                # camera-local ring spot (held_item.gd LANTERN_FP_REST)
 var pole_local: Vector3 = Vector3.DOWN          # camera-local elbow pole
+var shoulder_local: Vector3 = Vector3.INF       # camera-local: the left shoulder is moved here first (the arms' rest pose puts it 0.35 m behind the eye,
+                                                # out of reach of any spot in view: Lane A on #2756 saw the lantern below the view looking ahead). INF: not moved
 var _ids: Array = []
 
 
@@ -36,6 +38,12 @@ func _process_modification() -> void:
 		return
 
 	var to_skel: Transform3D = s.global_transform.affine_inverse()
+
+	if camera != null and shoulder_local != Vector3.INF and camera.is_inside_tree():
+		var parent: int = s.get_bone_parent(int(_ids[0]))
+		var parent_g: Transform3D = TailDrag.global_of(s, parent) if parent >= 0 else Transform3D.IDENTITY
+		s.set_bone_pose_position(int(_ids[0]), parent_g.affine_inverse() * (to_skel * (camera.global_transform * shoulder_local)))
+
 	LogArm.reach(s, int(_ids[0]), int(_ids[1]), int(_ids[2]), to_skel * (ring + Vector3.UP * WRIST_UP_M), (to_skel.basis * pole).normalized(), 1.0)
 	var hand_g: Transform3D = TailDrag.global_of(s, int(_ids[2]))
 	LogArm._aim(s, int(_ids[2]), hand_g, hand_g.basis * Vector3.DOWN, (to_skel.basis * Vector3.DOWN).normalized(), 1.0)   # the hand bone's -Y (wrist to fingers) points down

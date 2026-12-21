@@ -140,7 +140,8 @@ var held_slot: int:                       # that key's pack slot (InventoryView.
 var holding: bool = true                  # false after the held slot's key is pressed again: hands empty
 const HOTBAR_SLOTS := 10
 var aiming: bool = false
-const LANTERN_FP_REST := Vector3(-0.3, -0.1, -0.6)   # first person: where the left fist holds the lantern's ring, camera-local (fp_lantern_arm.gd); its body (LANTERN_BAIL_M lower) shows low on the left
+const LANTERN_FP_REST := Vector3(-0.22, -0.05, -0.42)   # first person: where the left fist holds the lantern's ring, camera-local (fp_lantern_arm.gd); its body (LANTERN_BAIL_M lower) shows low on the left looking ahead
+const LANTERN_FP_SHOULDER := Vector3(-0.2, -0.18, -0.05)   # first person, a lantern held: the left shoulder here, camera-local, so the ring is in reach (0.47 m arm) and the arm comes in from below the view
 const LANTERN_BAIL_M := 0.22             # basic_look.gd "lantern": the top ring is this far above the look's middle; the fist holds the ring, the lantern hangs below
 const TORCH_PLACE_M := 3.0                # how far the crosshair reaches to stick a torch in the ground or on a wall
 var off_key: int = -1                     # the hotbar key carried in the left hand (items with "offhand": true: torch, shield), -1 for none
@@ -303,6 +304,7 @@ func setup(inventory_view, terrain_net, camera: Camera3D, world_root: Node3D, hu
 	_lantern_arm.camera = camera
 	_lantern_arm.rest = LANTERN_FP_REST
 	_lantern_arm.pole_local = Vector3(-0.6, -1.0, 0.2)   # the elbow down and out to the left
+	_lantern_arm.shoulder_local = LANTERN_FP_SHOULDER
 
 	if not _arms.has_meta("own_hands"):    # Dave's hands have fingers of their own
 		_make_fist(_arms.hand_mount_r, Vector3(0.0, 0.0, -0.02))     # a closed hand, so the handle goes into a fist
