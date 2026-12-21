@@ -1,0 +1,653 @@
+{
+	"note": "Town staff talk (Dave 21 Dec 2026: \"they all should have something simple. Saying Hello Friend. maybe some simple scripts for their roles\"). server_town.gd _add_talk builds each staff NPC's tree from its role; {name} and {town} are filled in. Thread's words, open to Dave.",
+	"roles": {
+		"manager": {
+			"barks": {
+				"greeting": [
+					"Hello, friend. Welcome to {town}.",
+					"Good day, friend. Business is good."
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Safe roads, friend."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What do you do here?",
+							"goto": "about"
+						},
+						{
+							"text": "Any advice?",
+							"goto": "advice"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": "I am {name}. I run {town}. I pay the workers and sell our goods to the traders.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"advice": {
+					"text": [
+						"The traders buy our stone tools each morning.",
+						"Roads first. Then we build."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				}
+			}
+		},
+		"planner": {
+			"barks": {
+				"greeting": [
+					"Hello, friend. Mind the stakes.",
+					"Good day, friend. The town grows a little each day."
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Safe roads, friend."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What do you do here?",
+							"goto": "about"
+						},
+						{
+							"text": "Any advice?",
+							"goto": "advice"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": "I am {name}, the planner. I pick where the roads, the yard and the buildings go.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"advice": {
+					"text": [
+						"The roads shape the town.",
+						"The yard goes on the mountain side."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				}
+			}
+		},
+		"worker": {
+			"barks": {
+				"greeting": [
+					"Hello, friend.",
+					"Good day, friend. Busy day."
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Safe roads, friend."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What do you do here?",
+							"goto": "about"
+						},
+						{
+							"text": "Any advice?",
+							"goto": "advice"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": "I work for {town}. I make tools, clear trees and build the roads.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"advice": {
+					"text": [
+						"A sharp axe saves a long day.",
+						"We get paid for what we bring in."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				}
+			}
+		},
+		"miner": {
+			"barks": {
+				"greeting": [
+					"Hello, friend. Watch for falling rock.",
+					"Good day, friend."
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Safe roads, friend."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What do you do here?",
+							"goto": "about"
+						},
+						{
+							"text": "Any advice?",
+							"goto": "advice"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": "I dig stone and ore for {town}.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"advice": {
+					"text": [
+						"Good stone is hard to find. Good ore is harder.",
+						"A better pickaxe means better pay."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				}
+			}
+		},
+		"sawyer": {
+			"barks": {
+				"greeting": [
+					"Hello, friend. Mind the blade.",
+					"Good day, friend."
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Safe roads, friend."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What do you do here?",
+							"goto": "about"
+						},
+						{
+							"text": "Any advice?",
+							"goto": "advice"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": "I saw logs into lumber at the town sawmill.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"advice": {
+					"text": [
+						"Dry logs saw clean.",
+						"The builders always want more lumber."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				}
+			}
+		},
+		"carter": {
+			"barks": {
+				"greeting": [
+					"Hello, friend. The horse is calm today.",
+					"Good day, friend."
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Safe roads, friend."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What do you do here?",
+							"goto": "about"
+						},
+						{
+							"text": "Any advice?",
+							"goto": "advice"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": "I drive the town wagon. I bring stone and ore from the digs to the yard.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"advice": {
+					"text": [
+						"Keep to the right side of the road.",
+						"One wagon, many trips."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				}
+			}
+		},
+		"smith": {
+			"barks": {
+				"greeting": [
+					"Hello, friend. Stand back from the forge.",
+					"Good day, friend."
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Safe roads, friend."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What do you do here?",
+							"goto": "about"
+						},
+						{
+							"text": "Any advice?",
+							"goto": "advice"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": "I am the town smith. I make nails, hinges and tools.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"advice": {
+					"text": [
+						"Copper first, then bronze, then iron.",
+						"The town makes what it can. Tom buys the rest."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				}
+			}
+		},
+		"keeper": {
+			"barks": {
+				"greeting": [
+					"Hello, friend. Do not touch the crates.",
+					"Good day, friend."
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Safe roads, friend."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What do you do here?",
+							"goto": "about"
+						},
+						{
+							"text": "Any advice?",
+							"goto": "advice"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": "I keep the warehouse. Every good goes in its own crate.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"advice": {
+					"text": [
+						"Small goods inside. Logs and bulk outside.",
+						"A tidy store is a fast store."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				}
+			}
+		},
+		"guard": {
+			"barks": {
+				"greeting": [
+					"Hello, friend. Keep out of trouble.",
+					"Good day, friend. All quiet."
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Safe roads, friend."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What do you do here?",
+							"goto": "about"
+						},
+						{
+							"text": "Any advice?",
+							"goto": "advice"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": "I keep the peace and walk the roads of {town}.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"advice": {
+					"text": [
+						"Walk the roads. Stay safe.",
+						"Call out if you see goblins."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				}
+			}
+		}
+	}
+}

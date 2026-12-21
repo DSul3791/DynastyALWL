@@ -13,6 +13,7 @@ extends RefCounted
 
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file: whole-file writes
 const CFG_PATH := "res://data/npcs/town.json"
+const TALK_PATH := "res://data/npcs/town_talk.json"   # the staff's talk by role (Dave 21 Dec 2026: "Hello Friend", simple scripts for their roles)
 const FLORA_PATH := "res://data/tables/flora.json"   # the tree species: what the loggers may cut (_may_cut)
 const FILE := "town.json"
 const DAY_S := 86400.0
@@ -25,6 +26,8 @@ var game_seconds: Callable           # () -> game seconds (game_clock.seconds)
 var ground_height: Callable          # (x, z) -> height
 var npcs                             # ServerNpcs: the hired staff walk as its NPCs (add_town_npc)
 var roster_changed: Callable         # () -> every client hears the NPC roster again (new staff)
+var dialogue                         # ServerDialogue: each staff NPC gets its role's talk (add_talk_all, _add_talk); may be null
+var _talk: Dictionary = {}           # role -> talk tree (town_talk.json), read once
 var sunrise_now: Callable            # (z) -> today's sunrise hour there (weather.gd sunrise_hour; NAN z: the starter row); invalid: work_hours
 var _spots: Dictionary = {}          # "<town>_<work>_<try>" -> _plan_spot's answer, kept while its lot is levelled (not saved)
 var trade                            # ServerTrade: the manager sells the town's goods to the traders (town_sell)
@@ -437,6 +440,51 @@ func _add_to_npcs(rec: Dictionary) -> void:
 		return
 
 	npcs.add_town_npc(str(rec["id"]), str(rec["name"]), str(rec["role"]), str(rec["outfit"]), stand_spot(rec))
+	_add_talk(rec)
+
+
+# Every staff NPC's talk (after the dialogue server is set up; a hire adds its own).
+func add_talk_all() -> void:
+	for id in staff:
+		_add_talk(staff[id])
+
+
+# The role's talk tree from town_talk.json, {name} and {town} filled in, given to the dialogue server under the NPC's id.
+func _add_talk(rec: Dictionary) -> void:
+	if dialogue == null:
+		return
+
+	if _talk.is_empty() and FileAccess.file_exists(TALK_PATH):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(TALK_PATH))
+		_talk = parsed.get("roles", {}) if typeof(parsed) == TYPE_DICTIONARY else {}
+
+	var tree: Variant = _talk.get(str(rec.get("role", "")), _talk.get("worker", {}))
+
+	if typeof(tree) != TYPE_DICTIONARY or (tree as Dictionary).is_empty():
+		return
+
+	var t: Dictionary = town_of(str(rec.get("town", "")))
+	var filled: Dictionary = _fill_talk(tree, str(rec.get("name", "")), str(t.get("name", "the town")))
+	filled["npc"] = str(rec["id"])
+	dialogue.add_tree(str(rec["id"]), filled)
+
+
+static func _fill_talk(v: Variant, name: String, town: String) -> Variant:
+	if typeof(v) == TYPE_STRING:
+		return (v as String).replace("{name}", name).replace("{town}", town)
+
+	if typeof(v) == TYPE_ARRAY:
+		return (v as Array).map(func(x): return _fill_talk(x, name, town))
+
+	if typeof(v) == TYPE_DICTIONARY:
+		var out: Dictionary = {}
+
+		for k in v:
+			out[k] = _fill_talk(v[k], name, town)
+
+		return out
+
+	return v
 
 
 # --- Where things are ---

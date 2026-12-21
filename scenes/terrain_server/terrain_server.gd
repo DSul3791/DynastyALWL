@@ -1203,6 +1203,8 @@ func _ready() -> void:
 	dialogue.send_say = func(peer, id, npc_name, text, voice, choices, ends): net.npc_say.rpc_id(peer, id, npc_name, text, voice, choices, ends)
 	dialogue.refuse = tribes.refuse
 	dialogue.setup(store_dir)
+	town_work.dialogue = dialogue
+	town_work.add_talk_all()   # the town staff's talk by role (Dave 21 Dec 2026)
 
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--npc-ai="):
