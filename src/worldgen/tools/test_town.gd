@@ -293,7 +293,16 @@ func _test_startup() -> void:
 	check(kinds == ["tools", "clear", "haul", "build"] and int(t["jobs"][0]["prio"]) < 0, "the first days: tools first, then the centre clearing and its haul; the camp's build order (%s)" % str(kinds))
 	var camp: Dictionary = t["jobs"][3]
 	check(bool(camp.get("camp", false)) and int(camp["prio"]) < int(t["jobs"][0]["prio"]) and not town._waits_for_roads(t, camp), "the camp (fire, benches, beds) comes first and does not wait for the roads (Dave 21 Dec 2026)")
-	check(town._gathered(camp, "stone") and not town._gathered({"kind": "build"}, "stone") and (t.get("camp_beds", {}) as Dictionary).size() == int(town.cfg["camp"]["beds"]), "the camp's stone is gathered, not bought (Lane A #2738); each bed's spot is kept")
+	check(town._gathered(camp, "stone") and not town._gathered({"kind": "build"}, "stone"), "the camp's stone is gathered, not bought (Lane A #2738)")
+	var sleeper: Dictionary = {"id": "su_w1", "slot": 2, "town": "su"}
+	var bed_at: Vector3 = town._camp_spot(t, sleeper)
+	var laid_n: int = (town.items as FakeItems).goods_laid.size()
+	check(town._camp_night(t, sleeper, {"pos": bed_at}).has("sleep") and (t.get("camp_rolls", {}) as Dictionary).has("su_w1") and (town.items as FakeItems).goods_laid.size() == laid_n + 1, "the first night he lays out his own bedroll at his spot and sleeps on it (Dave 21 Dec 2026)")
+	town._camp_night(t, sleeper, {"pos": bed_at})
+	check((town.items as FakeItems).goods_laid.size() == laid_n + 1, "it stays laid out: one bedroll, not one a night")
+	t["inn"] = {"state": "built"}
+	check(town._camp_pack_up(t, sleeper, {"pos": bed_at}).has("work") and (t["camp_rolls"] as Dictionary).is_empty() and town._camp_pack_up(t, sleeper, {"pos": bed_at}).is_empty(), "the inn stands: he rolls it up, then goes to the inn")
+	t.erase("inn")
 	var job: Dictionary = t["jobs"][0]
 	var steps: int = 0
 
