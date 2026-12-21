@@ -2438,6 +2438,40 @@ static func _stock_spot(landing: Dictionary, slot: int) -> Array:
 	return [snappedf(p.x, 0.1), snappedf(p.y, 0.1)]
 
 
+# A landing's log step (after its trees): the logs its clearing felled are carried off it, mining.landing.logs_a_step a step, onto piles of their
+# kind beside its town end. Left on it, every levelling edit woke them and they rolled (Lane A #2740: the log physics took 177 ms a frame while
+# the landings levelled). True while logs are left. Shortcut: the piles wait there; no haul order fetches them yet.
+func _landing_logs(t: Dictionary, job: Dictionary) -> bool:
+	if bool(job.get("logs_done", false)):
+		return false
+
+	var r: Dictionary = job["rect"]
+	var dir: Vector2 = Vector2.from_angle(float(r["dir"]))
+	var c: Vector2 = Vector2(float(r["x"]), float(r["z"]))
+	var reach: float = Vector2(float(r["half_l"]), float(r["half_w"])).length() + 2.0
+	var taken: Array = items.crew_take_logs(_v3(c), reach, int(cfg.get("mining", {}).get("landing", {}).get("logs_a_step", 4)))
+
+	if taken.is_empty():
+		job["logs_done"] = true
+		return false
+
+	var piles: Dictionary = job.get("log_piles", {})
+
+	for row in taken:
+		var kind: String = str(int(row[0]))
+
+		if not piles.has(kind):
+			piles[kind] = -1
+
+		var k: int = piles.keys().find(kind)
+		var spot: Vector2 = c - dir * (float(r["half_l"]) + 4.0) + dir.orthogonal() * (float(k) * 3.0 - float(r["half_w"]) * 0.5)
+		piles[kind] = items.crew_pile_logs(int(piles[kind]), _v3(spot), int(row[0]), int(row[1]), dir.orthogonal().angle(), str(t["id"]))
+
+	job["log_piles"] = piles
+	_dirty = true
+	return true
+
+
 # A landing's boulder step (after its trees): every rock on it is broken, the stones onto its stockpile (or the yard with no wagon yet).
 # True while rock is left.
 func _landing_rocks(t: Dictionary, job: Dictionary) -> bool:
@@ -5941,6 +5975,9 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 			job["row"] = int(job["row"]) + 1
 
 		return false
+
+	if str(job["kind"]) == "landing" and _landing_logs(t, job):
+		return false   # the felled logs off the landing onto piles beside it before the rocks and the levelling
 
 	if str(job["kind"]) == "landing" and _landing_rocks(t, job):
 		return false   # every boulder on the landing broken before it is levelled
