@@ -383,12 +383,12 @@ func _candidates(radius: float, view_only: bool = false) -> Array:
 			if d > radius:
 				continue
 
-			if view_only and not _items.in_view(p):
-				continue
-
 			var id: int = held["ids"][n]
 			var species: Dictionary = _client.flora._species.get(id >> 16, {})
 			var kind: int = int(species.get("kind", 0))
+
+			if view_only and not _items.in_view(_aim_of({"pos": p, "tall": float(held["heights"][n]) if kind == 0 else 0.0})):   # a tree is in view where its aim spot is (looking up into it)
+				continue
 
 			var row: Dictionary = _flora_by_id.get(id >> 16, {})
 
