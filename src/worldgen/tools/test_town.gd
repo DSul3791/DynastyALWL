@@ -324,10 +324,22 @@ func _test_startup() -> void:
 
 	job["phase"] = "make"
 
-	while steps < 500 and not town._tools_step(t, job):
+	while steps < 500 and TownScript._bag_size(t) < 4 and not town._tools_step(t, job):
 		steps += 1
 
-	check(int(job.get("picks_made", 0)) == 3 and ft.bought == 2 and int(t["funds_copper"]) == 4 and str(job["state"]) == "done", "3 crew pickaxes, 2 tools sold, then done for the day when the vendor buys no more (%d steps, %s)" % [steps, str(t.get("tool_stock", {}))])
+	check(int(job.get("picks_made", 0)) == 3 and ft.bought == 0 and TownScript._bag_size(t) == 4, "3 crew pickaxes, then 4 tools in Tom's bag; nothing sold from afar (Dave 21 Dec 2026) (%d steps, %s)" % [steps, str(t.get("sell_bag", {}))])
+	town.npcs.npcs["hob"] = {"id": "hob", "pos": Vector3(60.0, 10.0, 0.0)}
+	var tom: Dictionary = {"id": "su_tom", "town": "su", "role": "manager", "slot": 0}
+	var tom_npc: Dictionary = {"id": "su_tom", "pos": Vector3(0.0, 10.0, 0.0)}
+	var leg: Dictionary = town._sell_round(t, tom, tom_npc)
+	check(leg.has("goal") and ft.bought == 0, "Tom walks to the vendor with the bag before any sale (%s)" % str(leg))
+	tom_npc["pos"] = Vector3(59.0, 10.0, 0.0)
+	town._sell_round(t, tom, tom_npc)
+	town._sell_round(t, tom, tom_npc)
+	check(ft.bought == 2 and int(t["funds_copper"]) == 4 and int(t.get("tool_stock", {}).values().reduce(func(a, b): return a + b, 0)) == 2 and int(t.get("vendors_full_day", -1)) == town._day(clock), "at the vendor he sells the 2 it takes; the other 2 stay in town stock; the vendors are full today (%s)" % str(t.get("tool_stock", {})))
+	town._tools_step(t, job)
+	check(str(job["state"]) == "done", "the vendors are full: the tools order is done for the day")
+	(town.npcs.npcs as Dictionary).erase("hob")
 	town._reopen_tools(t)
 	check(str(job["state"]) == "open", "the tools order opens again the next day")
 	ft.room = {"hob": 1000}
