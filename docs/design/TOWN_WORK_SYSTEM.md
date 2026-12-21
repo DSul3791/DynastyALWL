@@ -428,7 +428,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 - Not yet: the smithy. The warehouse.
 
 **Built (stage 8 part 2, the wagon hauler, not yet played; Dave 20 Dec 2026: "one worker who can drive a horse and waggon out to the dig site and then he can fill his waggon with a mix of resources to haul back to town"; horse: his card pick "Tom buys one"):**
-- When the sawmill stands and the miners work, Pax lays the Small wagon blueprint in the middle of the yard. The workers build it as the sawmill.
+- When the sawmill stands and the miners work, Pax lays the Small wagon blueprint in the middle of the yard. The workers build it as the sawmill. Its build order comes before the town buildings (`works.wagon.prio` 420, the town hall 430), so a long building never starves it (Lane A 21 Dec 2026: the wagon was never built; thread pick, open to Dave).
 - No trader sells wheels, axles, pins or iron bands. The workers make them at the site from town stock by their recipes. Tom buys the iron ingots for the bands.
 - When the wagon stands, Tom buys one horse from a trader who has one (the beast master, Wren), above the reserve. It stands hitched in front of the wagon. It is made again after a restart, as a pen animal.
 - Then Tom hires a carter (wage 30). From then the miners pile each full pack at their dig, 4 m off the road, one pile a kind.

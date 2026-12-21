@@ -1249,6 +1249,8 @@ func _init() -> void:
 	scan_town._place_in_yard(st, "wagon")
 	var wjobs: Array = (st["jobs"] as Array).filter(func(j): return str(j.get("works", "")) == "wagon")
 	check(str(st["wagon"]["state"]) == "build" and int(st["wagon"]["id"]) == 777 and wjobs.size() == 1, "Pax lays the wagon site in the yard; one build order (%s)" % str(st["wagon"]))
+	var hall_cfg: Dictionary = scan_town.cfg.get("works", {}).get("town_hall", {})
+	check(not wjobs.is_empty() and int(wjobs[0]["prio"]) < int(hall_cfg.get("prio", 430)) - 5, "the wagon's build order comes before the town hall's lot and sites, so the hall never starves it (Lane A 21 Dec 2026: the wagon was never built)")
 	var wj: Dictionary = wjobs[0] if not wjobs.is_empty() else {}
 	wet.site_need = {"wooden_cart_wheel": 1, "wooden_pin": 16}
 	mill_trade.item_offers = {"iron_ingot": [["durgrim", "iron_ingot", 12, 1]]}
