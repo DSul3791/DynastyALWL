@@ -12,6 +12,7 @@ extends RefCounted
 # Everything is game rules: no LLM in this build. Saved whole in town.json beside the other server store files.
 
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file: whole-file writes
+const SurveyLine := preload("res://src/shared/survey_line.gd")   # the log section's planting grid: distance from the road
 const CFG_PATH := "res://data/npcs/town.json"
 const TALK_PATH := "res://data/npcs/town_talk.json"   # the staff's talk by role (Dave 21 Dec 2026: "Hello Friend", simple scripts for their roles)
 const FLORA_PATH := "res://data/tables/flora.json"   # the tree species: what the loggers may cut (_may_cut)
