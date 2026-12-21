@@ -6125,15 +6125,15 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 		for j in range(-half, half + 1):
 			spots.append(Vector2(float(i), float(j)))
 
-	if int(job["tries"]) == 0 or not job.has("patch_y"):
+	if float(job["tries"]) == 0.0 or not job.has("patch_y"):
 		var g: float = float(ground_height.call(float(p[0]), float(p[1]))) if ground_height.is_valid() else float(job["y"])
 		var cut: float = float(cfg.get("yard", {}).get("max_cut_m", 1.5))
 		job["patch_y"] = clampf(float(job["y"]), g - cut, g + cut)   # never a pit or a mound more than max_cut_m from the ground (Dave 21 Dec 2026: "a giant hole")
 
 	var made: int = items.crew_level(Vector3(float(p[0]), float(job["patch_y"]), float(p[1])), spots, float(job["patch_y"]), int(cfg.get("level_ops", 4)))
-	job["tries"] = int(job["tries"]) + 1
+	job["tries"] = float(job["tries"]) + maxf(float(made), 1.0) / float(maxi(int(cfg.get("level_ops", 4)), 1))   # in full steps of level_ops edits: a step cut short by crew_level's time takes as many edits from the patch as before
 
-	if made == 0 or int(job["tries"]) >= int(cfg.get("patch_tries", 12)):
+	if made == 0 or float(job["tries"]) >= float(cfg.get("patch_tries", 12)):
 		job["i"] = int(job["i"]) + 1   # level (or taking no more): the next patch
 		job["tries"] = 0
 
