@@ -5975,6 +5975,8 @@ func _update_view(delta: float) -> void:
 	if not _seat.is_empty() and stance.stance == StanceScript.SIT:
 		_avatar.position.y += _seat_lift()   # hips on the seat whatever the clip's own hips height (Dave 7 Nov 2026: the body sank through the chair)
 
+	_avatar.position.y += AvatarDriver.swim_lift(_avatar, swimming, delta)   # head just above the water, any body size (R-PLAYER-SWIM-REST)
+
 	if _avatar.visible:
 		var pace: float = Vector2(body.velocity.x, body.velocity.z).length() if debug_pace < 0.0 else debug_pace
 		# Clip, playback speed and slope tilt come from src/client/character/avatar_driver.gd (moved there unchanged).
