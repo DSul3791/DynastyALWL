@@ -185,7 +185,7 @@ var placer_has_id: Callable    # (chunk Vector2i, id) -> true when the flora pla
 var shrub_info: Callable       # (chunk Vector2i, id) -> {name, position, height} of a standing bush or shrub (placer or planted), or {}; set by the server scene
 var tree_info: Callable        # (chunk Vector2i, id) -> {name, position, height, trunk} of a standing tree, or {}
 var cut_tree: Callable         # (chunk Vector2i, id) -> true when the standing tree was removed (and clients told)
-var _fibre_plants: Array = []  # drops.json by_species names that give plant fibre (crew_gather_find), read once
+var _gather_plants: Dictionary = {}  # item id -> drops.json by_species names that give it (crew_gather_find), read once
 var plants_near: Callable      # (names, point, radius) -> Array of [chunk Vector2i, id int, position Vector3, species name]: standing plants of those flora names, from chunks already made; set by the server scene (unset: none)
 var fill_ground: Callable        # (centre, radius, material) -> bool: add ground (a fill) and tell everyone; false when it changed nothing
 var dig_refusal: Callable        # () -> String: why the last dig changed nothing, shown to the player; set by the server scene
@@ -7604,32 +7604,10 @@ func _crew_lay_cells(lo: Vector2i, hi: Vector2i, cell_m: float) -> bool:
 # `skip`: world ids and plant keys other workers go for. {"wait": true} while a cell is laid out; {} when there is none; else {"pos", "id"} or
 # {"pos", "plant": [chunk, id], "key"}.
 func crew_gather_find(at: Vector3, r: float, kind: String, skip: Array = []) -> Dictionary:
+	var plant: Dictionary = _crew_plant_near(at, r, kind, skip)   # fibre plants; for sticks also fallen logs and old stumps (drops.json by_species)
+
 	if kind == "plant_fibre":
-		if not plants_near.is_valid():
-			return {}
-
-		if _fibre_plants.is_empty():
-			var rows: Dictionary = _drops.get("by_species", {})
-
-			for species in rows:
-				for row in rows[species]:
-					if str(row[0]) == "plant_fibre":
-						_fibre_plants.append(str(species))
-
-		var names: Array = _fibre_plants
-
-		var best: Array = []
-		var best_d: float = INF
-
-		for plant in plants_near.call(names, at, r):
-			var key: String = "%d,%d,%d" % [plant[0].x, plant[0].y, int(plant[1])]
-			var d: float = Vector2(plant[2].x - at.x, plant[2].z - at.z).length()
-
-			if d < best_d and not skip.has(key):
-				best = plant
-				best_d = d
-
-		return {} if best.is_empty() else {"pos": best[2], "plant": [best[0], int(best[1])], "name": str(best[3]), "key": "%d,%d,%d" % [best[0].x, best[0].y, int(best[1])]}
+		return plant
 
 	var cell_m: float = float(_drops.get("ground_scatter", {}).get("cell_m", 32.0))
 	var lo: Vector2i = Vector2i(int(floor((at.x - r) / cell_m)), int(floor((at.z - r) / cell_m)))
@@ -7657,7 +7635,44 @@ func crew_gather_find(at: Vector3, r: float, kind: String, skip: Array = []) -> 
 			found = int(id)
 			found_d = d
 
+	if not plant.is_empty() and (found < 0 or float(plant["d"]) < found_d):
+		return plant   # a fallen log nearer than any loose stick: its sticks
+
 	return {} if found < 0 else {"pos": _items[found]["pos"], "id": found}
+
+
+# The nearest standing plant within r of `at` whose drops.json by_species row gives `kind` (plant fibre; sticks: fallen logs, stumps), not in
+# `skip`: {"pos", "plant": [chunk, id], "name", "kind", "key", "d"}, or {}.
+func _crew_plant_near(at: Vector3, r: float, kind: String, skip: Array) -> Dictionary:
+	if not plants_near.is_valid():
+		return {}
+
+	if not _gather_plants.has(kind):
+		var names: Array = []
+		var rows: Dictionary = _drops.get("by_species", {})
+
+		for species in rows:
+			for row in rows[species]:
+				if str(row[0]) == kind:
+					names.append(str(species))
+
+		_gather_plants[kind] = names
+
+	if (_gather_plants[kind] as Array).is_empty():
+		return {}
+
+	var best: Array = []
+	var best_d: float = INF
+
+	for plant in plants_near.call(_gather_plants[kind], at, r):
+		var key: String = "%d,%d,%d" % [plant[0].x, plant[0].y, int(plant[1])]
+		var d: float = Vector2(plant[2].x - at.x, plant[2].z - at.z).length()
+
+		if d < best_d and not skip.has(key):
+			best = plant
+			best_d = d
+
+	return {} if best.is_empty() else {"pos": best[2], "plant": [best[0], int(best[1])], "name": str(best[3]), "kind": kind, "d": best_d, "key": "%d,%d,%d" % [best[0].x, best[0].y, int(best[1])]}
 
 
 # A town worker takes what crew_gather_find found, at most `most`: the stones or sticks leave the ground; the plant is pulled up (gone from the
@@ -7668,7 +7683,7 @@ func crew_gather_take(found: Dictionary, most: int) -> int:
 			return 0
 
 		for row in _drops.get("by_species", {}).get(str(found.get("name", "")), []):
-			if str(row[0]) == "plant_fibre":
+			if str(row[0]) == str(found.get("kind", "plant_fibre")):
 				return maxi(1, int(round((float(row[1]) + float(row[2])) * 0.5)))
 
 		return 1

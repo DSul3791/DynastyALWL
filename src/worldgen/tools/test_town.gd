@@ -412,7 +412,6 @@ func _test_gather() -> void:
 	check(not first.has("goal") and not trip.is_empty() and not trip.has("carry"), "he picks the nearest loose good it is shortest of (%s)" % str(trip))
 	var walked: int = 0
 	var sat: Dictionary = {}
-	var far_steps: int = 0
 
 	for _n in 400:
 		town._find_frame = -1   # a new frame each pass (this test runs in one)
