@@ -100,7 +100,13 @@ func admin_act(key: String, pos: Vector3) -> String:
 	for kind in kinds:
 		var parts: Array = []
 
-		for state in ["working", "claimed", "open", "stopped", "done"]:
+		var states: Array = ["working", "claimed", "open", "stopped", "done"]
+
+		for state in counts[kind]:
+			if state != "workers" and not states.has(state):
+				states.append(state)   # any other state (held, ...) too (Lane A #2744: "clear ;" showed no count)
+
+		for state in states:
 			if int(counts[kind].get(state, 0)) > 0:
 				parts.append("%d %s" % [int(counts[kind][state]), state])
 

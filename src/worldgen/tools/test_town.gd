@@ -341,7 +341,8 @@ func _test_reset() -> void:
 	var made: Array = _make()
 	var town = made[0]
 	var npcs = made[1]
-	town.towns.append({"id": "rs", "jobs": [], "log": []})
+	town.towns = [{"id": "rs", "jobs": [], "log": []}]   # setup() read the earlier tests' town.json: this world starts with one town only
+	town.staff = {}
 	town.staff["rs_w1"] = {"id": "rs_w1", "town": "rs", "role": "worker"}
 	npcs.add_town_npc("rs_w1", "Ann", "worker", "", Vector3.ZERO)
 	check(town.reset_all() == 1 and town.towns.is_empty() and town.staff.is_empty() and not npcs.npcs.has("rs_w1"), "the reset: no town, no staff, no town NPC left")
