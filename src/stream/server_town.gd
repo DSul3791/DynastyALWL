@@ -43,6 +43,7 @@ var _dirty: bool = false
 var _roster_due: bool = false        # a worker's held tool changed (plan): the roster goes to every client at the next tick
 var _roster_ms: int = -1000000       # Time.get_ticks_msec() of the last roster push for held tools
 var _saved_ms: int = -1000000   # Time.get_ticks_msec() of the last save (_save_soon)
+var _done_map: Dictionary = {}     # order id -> done, for one take_order call (_done)
 var _find_frame: int = -1       # the process frame of the last gather search (one search a frame, all towns: _gather_hand)
 
 
@@ -4088,6 +4089,9 @@ static func _order_ready(job: Dictionary) -> void:
 
 
 func _done(t: Dictionary, id: String) -> bool:
+	if not _done_map.is_empty():
+		return bool(_done_map.get(id, true))   # inside take_order: one pass over the board, not one per "after" of every order
+
 	for job in t.get("jobs", []):
 		if str(job["id"]) == id:
 			return str(job["state"]) == "done"
@@ -4678,6 +4682,18 @@ func _roads_done(t: Dictionary) -> bool:
 # The order this worker holds, or the one it takes now: the free order with the lowest prio (the one it held yesterday first), else it helps
 # the claimable order with the fewest hands (a worker never stands idle while the board has work). {} when the board has nothing for it.
 func take_order(rec: Dictionary) -> Dictionary:
+	var tt: Dictionary = town_of(str(rec["town"]))
+	_done_map = {}
+
+	for job in tt.get("jobs", []):
+		_done_map[str(job.get("id", ""))] = str(job.get("state", "")) == "done"   # each NPC plans up to 10 times a second: the board's done list once a call
+
+	var got: Dictionary = _take_order(rec)
+	_done_map = {}
+	return got
+
+
+func _take_order(rec: Dictionary) -> Dictionary:
 	var t: Dictionary = town_of(str(rec["town"]))
 
 	if t.is_empty():
