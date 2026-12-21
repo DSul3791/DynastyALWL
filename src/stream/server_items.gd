@@ -21372,7 +21372,7 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 		if id >= 0 and stalls.is_stall(_items.get(id, {})):
 			stalls.send(peer, id)   # the owner's price list (R-TRADE-SALES-STALL)
 	elif (kind == Net.ACT_CHEST_PUT or kind == Net.ACT_CHEST_TAKE) and id >= 0 and stalls.is_stall(_items.get(id, {})):
-		stalls.send(peer, id)   # the price list follows the goods put in or taken out
+		stalls.send_soon(peer, id)   # the price list follows the goods put in or taken out (once for a Take all or Store all)
 
 	if kind == Net.ACT_CHEST_TAKE and str(_items.get(id, {}).get("struct", {}).get("kind", "")) == "remains":
 		_sync_remains(peer, false)

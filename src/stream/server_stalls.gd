@@ -5,7 +5,7 @@ extends RefCounted
 # showing whats for sale and a price. npcs or players can agree to buy it and it just puts the money in the sales stall and gives the customer the
 # item. can only sell whatever is in the inventory and it would need a large inventory." Look: "the old time vendors tables at a fair like a
 # lemonade stand with an awning".
-# A stall is a store (structures.json "stall": true, 60 slots). Its owner (and their clan, _same_side) open the store as a chest and set a price
+# A stall is a store (structures.json "stall": true, 60 slots). Its owner alone opens the store as a chest and set a price
 # for each item in it; anyone else gets the sale list (stall_list) and buys from it. Prices are per sale lot (items.json sell_lot, 1 for most
 # goods), as a trader's shelf. An item with no set price sells at what a trader asks for it (value x coins.json trade.sell_markup). The coin goes
 # into the stall's till (struct "stall".till) and is paid into the owner's purse when they open the stall or take it down.
@@ -22,16 +22,18 @@ var send_list: Callable             # (peer, id, mine, numbers, counts, prices, 
 var in_town: Callable               # (x, z) -> bool: the spot is inside a town (ServerTown.town_at); unset: town folk never buy from stalls
 var _ids: Array = []                # world ids of the stalls (made again every LIST_EVERY_S)
 var _ids_ms: int = -1000000
+var _resend: Dictionary = {}        # Vector2i(peer, world id) -> true: price lists to send once the current action is done (a Take all moves many slots)
 
 
 func is_stall(it: Dictionary) -> bool:
 	return it.has("struct") and bool(host._structures.get(str(it["struct"].get("kind", "")), {}).get("stall", false)) and not it["struct"].has("site")
 
 
-# The owner or their clan. A stall with no owner yet belongs to its first opener (ServerItems _chest_action).
+# Its maker only (Dave: "it would only open its normal inventory for the person that made it"; not their clan). A stall with no owner yet
+# belongs to its first opener (ServerItems _chest_action).
 func mine(peer: int, it: Dictionary) -> bool:
 	var owner: String = str(it["struct"].get("owner", ""))
-	return owner == "" or host._same_side(owner, str(host._peer_key.get(peer, "")))
+	return owner == "" or owner == str(host._peer_key.get(peer, ""))
 
 
 func _data(it: Dictionary) -> Dictionary:
@@ -117,6 +119,22 @@ func send(peer: int, id: int) -> void:
 
 	var own: bool = mine(peer, it)
 	send_list.call(peer, id, own, numbers, counts, prices, lots, int(_data(it)["till"]) if own else 0)
+
+
+# The owner's price list after their goods moved: once, after the action, however many slots it moved.
+func send_soon(peer: int, id: int) -> void:
+	if _resend.is_empty():
+		_flush_resend.call_deferred()
+
+	_resend[Vector2i(peer, id)] = true
+
+
+func _flush_resend() -> void:
+	var due: Array = _resend.keys()
+	_resend = {}
+
+	for key: Vector2i in due:
+		send(key.x, key.y)
 
 
 func _near(peer: int, it: Dictionary) -> bool:
