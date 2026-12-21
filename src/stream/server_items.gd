@@ -10380,6 +10380,12 @@ func _wet_fire_wood(fire: Dictionary) -> void:
 
 # Every tick_s: rain wets loose wood lying uncovered and the wood of unlit uncovered fires; everywhere else wood dries, in a lit fire's store or
 # within its heat reach fire_dry_x as fast. Packs and chests keep wood dry.
+# Spread over frames (Lane A #2740: the whole pass took about 100 ms every 15 s with a town's logs and piles in the world): each wet-wood step
+# lists the world items once, then goes through them wet_wood.budget_ms of each items tick at a time; the chests dry at the end of the pass,
+# once every fire's own box is known.
+var _wood_job: Dictionary = {}
+
+
 func _wood_tick(spent: float) -> void:
 	var cfg: Dictionary = table.wet_wood()
 
@@ -10388,6 +10394,10 @@ func _wood_tick(spent: float) -> void:
 
 	_wood_in += spent
 
+	if not _wood_job.is_empty():
+		_wood_slice(float(cfg.get("budget_ms", 2.0)))
+		return
+
 	if _wood_in < float(cfg.get("tick_s", 15.0)):
 		return
 
@@ -10395,8 +10405,6 @@ func _wood_tick(spent: float) -> void:
 	_wood_in = 0.0
 	var units: int = int(_wood_acc)
 	_wood_acc -= float(units)
-	var fire_x: int = maxi(int(round(float(cfg.get("fire_dry_x", 6.0)))), 1)
-	var rain_from: float = float(cfg.get("rain_from", 0.2))   # rain where each piece lies (_rain_here): snow up a mountain wets no wood
 	var peer_of_key: Dictionary = {}
 
 	for peer in _peer_key:
@@ -10412,27 +10420,46 @@ func _wood_tick(spent: float) -> void:
 			if peer != 0:
 				_send_changes(peer, _inventories[key], before)
 
-	var fire_box: Dictionary = {}
-
-	for id in _items:
-		if _items[id].has("fire") and _items[id]["fire"].has("uid"):
-			fire_box[int(_items[id]["fire"]["uid"])] = id
-
-	for uid in _chests:
-		if not fire_box.has(uid) and _dry_inventory(_chests[uid], units):
-			_dirty = true
-
 	var heat: Array = []
 
 	for row in _heat_rows():   # lit campfires and lit Fireplaces and braziers dry the wood round them alike
 		heat.append([row[0], float((row[1] as Dictionary).get("heat_radius_m", 4.0))])
 
-	var rain_of_cell: Dictionary = {}
+	_wood_job = {"units": units, "fire_x": maxi(int(round(float(cfg.get("fire_dry_x", 6.0)))), 1),
+		"rain_from": float(cfg.get("rain_from", 0.2)),   # rain where each piece lies (_rain_here): snow up a mountain wets no wood
+		"heat": heat, "rain": {}, "fire_box": {}, "ids": _items.keys(), "at": 0}
+	_wood_slice(float(cfg.get("budget_ms", 2.0)))
 
-	for id in _items:
+
+func _wood_slice(budget_ms: float) -> void:
+	var job: Dictionary = _wood_job
+	var ids: Array = job["ids"]
+	var units: int = int(job["units"])
+	var fire_x: int = int(job["fire_x"])
+	var rain_from: float = float(job["rain_from"])
+	var heat: Array = job["heat"]
+	var rain_of_cell: Dictionary = job["rain"]
+	var fire_box: Dictionary = job["fire_box"]
+	var until: int = Time.get_ticks_usec() + int(budget_ms * 1000.0)
+	var k: int = int(job["at"])
+
+	while k < ids.size():
+		if (k & 63) == 0 and Time.get_ticks_usec() > until:
+			job["at"] = k
+			return
+
+		var id = ids[k]
+		k += 1
+
+		if not _items.has(id):
+			continue   # gone since the list was made
+
 		var it: Dictionary = _items[id]
 
 		if it.has("fire"):
+			if it["fire"].has("uid"):
+				fire_box[int(it["fire"]["uid"])] = id
+
 			if not it["fire"].has("camp"):   # the camp fire holds no wood
 				_wood_tick_fire(id, it, units, fire_x, _rain_here(it["pos"]) >= rain_from)
 
@@ -10444,7 +10471,7 @@ func _wood_tick(spent: float) -> void:
 		var full: int = table.wet_units(int(it["number"]))
 		var wear: int = int(it.get("wear", 0))
 		var pos: Vector3 = it["pos"]
-		var cell: Vector3i = Vector3i(floori(pos.x / 32.0), floori(pos.y / 16.0), floori(pos.z / 32.0))   # weather is the same over a 32 m cell (16 m of height for snow): one weather call a cell a tick (town log piles hold many logs)
+		var cell: Vector3i = Vector3i(floori(pos.x / 32.0), floori(pos.y / 16.0), floori(pos.z / 32.0))   # weather is the same over a 32 m cell (16 m of height for snow): one weather call a cell a pass (town log piles hold many logs)
 
 		if not rain_of_cell.has(cell):
 			rain_of_cell[cell] = _rain_here(pos)
@@ -10455,19 +10482,25 @@ func _wood_tick(spent: float) -> void:
 			continue
 
 		if wet_here and not (cover_at.is_valid() and float(cover_at.call(pos)) > 0.5):
-			if int(it.get("wear", 0)) < full:
+			if wear < full:
 				it["wear"] = full
 				_dirty = true
-		elif int(it.get("wear", 0)) > 0:
+		elif wear > 0:
 			var x: int = 1
 
 			for h in heat:
-				if (h[0] as Vector3).distance_to(it["pos"]) <= float(h[1]):
+				if (h[0] as Vector3).distance_to(pos) <= float(h[1]):
 					x = fire_x
 					break
 
-			it["wear"] = maxi(int(it["wear"]) - units * x, 0)
+			it["wear"] = maxi(wear - units * x, 0)
 			_dirty = true
+
+	for uid in _chests:
+		if not fire_box.has(uid) and _dry_inventory(_chests[uid], units):
+			_dirty = true
+
+	_wood_job = {}
 
 
 func _wood_tick_fire(id: int, it: Dictionary, units: int, fire_x: int, raining: bool) -> void:
