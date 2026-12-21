@@ -101,7 +101,7 @@ func build(client) -> void:
 	_build_admin()
 	var reset: VBoxContainer = _page("reset_edits")
 	var warn: Label = Label.new()
-	warn.text = "Delete EVERY dig, fill and collapse rubble for everyone\nand put the baked terrain back? This cannot be undone."
+	warn.text = "Delete EVERY dig, fill and collapse rubble for everyone\nand put the baked terrain back? The towns and their\nstaff are removed too. This cannot be undone."
 	warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	warn.add_theme_font_size_override("font_size", 20)
 	reset.add_child(warn)
@@ -111,7 +111,7 @@ func build(client) -> void:
 	_button(reset, "No, keep them", func(): show_page("admin"))
 	var world: VBoxContainer = _page("reset_world")
 	var world_warn: Label = Label.new()
-	world_warn.text = "Reset the WHOLE world for everyone?\nEvery dig and fill, every dropped item and everything built or placed (chests and stations with their contents, fires, beds, farm beds) is deleted. Characters, packs, worn gear and skills are kept. This cannot be undone."
+	world_warn.text = "Reset the WHOLE world for everyone?\nEvery dig and fill, every dropped item and everything built or placed (chests and stations with their contents, fires, beds, farm beds) is deleted, and the towns with their staff. Characters, packs, worn gear and skills are kept. This cannot be undone."
 	world_warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	world_warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # wraps in its width: the hand-broken lines ran past the label at every text size (screen audit, Lane A 23 Nov 2026)
 	world_warn.custom_minimum_size = Vector2(620.0, 0.0)
