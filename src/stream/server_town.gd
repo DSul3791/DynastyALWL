@@ -914,6 +914,7 @@ func tick(_delta: float) -> void:
 
 	for t in towns:
 		_keep_warehouse(t)
+		_tend_fire(t)
 
 	_sell(now)
 	_save_soon()
@@ -4055,7 +4056,109 @@ func _plan_startup(t: Dictionary) -> void:
 	jobs.append({"id": "%s_haul0" % t["id"], "kind": "haul", "name": "the centre's logs to the yard", "stops": stops, "i": 0, "prio": 2, "after": ["%s_clear0" % t["id"]]})
 	_order_ready(jobs.back())
 	t["jobs"] = jobs
+	_plan_camp(t)
 	_log(t, "Pax: first the stone tools to sell, then the centre paths, the trees cleared %d m round the founding stone and their logs hauled to the yard" % int(r))
+
+
+# The town camp (Dave 21 Dec 2026: "Start by placing a campfire and have the workers put firewood and sticks and logs in the campfire and always
+# keep enough fuel in the fire to keep it going for a couple of days Then build some seats chairs and benches around the fire and in the beginning
+# before they have an in they can put bedrolls around the fire... Once they get INN set up they can pick up the bedrolls but leave the bonfire
+# And they could put the pavilion over top of the bonfire"; "then when we are ready we can put a founding stone right next to the pavilion").
+# The fire at the centre point (where the pavilion goes), camp.benches Log benches round it, a bed for each camp ring spot (camp.bed_bp:
+# the Straw bed stands in for a bed roll; no bed roll item yet). One build order (works "camp") fills them from town stock; it does not wait
+# for the roads. Thread picks, open to Dave: the bed, the counts, the distances.
+func _plan_camp(t: Dictionary) -> void:
+	var cc: Dictionary = cfg.get("camp", {})
+
+	if cc.is_empty() or items == null:
+		return
+
+	var mid: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+	var rows: Array = []
+	var want: Array = [["campfire", mid, 0]]
+	var n_b: int = int(cc.get("benches", 4))
+
+	for k in n_b:
+		var a: float = TAU * float(k) / float(maxi(n_b, 1)) + 0.4
+		want.append(["log_bench", mid + Vector2.from_angle(a) * float(cc.get("bench_m", 3.5)), int(round(rad_to_deg(-a - PI * 0.5)))])   # each bench side-on to the fire
+
+	for slot in int(cc.get("beds", 9)):
+		var spot: Vector3 = _camp_spot(t, {"slot": slot})
+		want.append([str(cc.get("bed_bp", "straw_bed")), Vector2(spot.x, spot.z), int(round(rad_to_deg(-TAU * float(slot) / 9.0)))])
+
+	for w in want:
+		var got: Dictionary = items.crew_place_site(str(w[0]), _v3(w[1]), int(w[2]), str(t["id"]))
+
+		if got.has("id"):
+			rows.append([int(got["id"]), (w[1] as Vector2).x, (w[1] as Vector2).y, float(got.get("y", 0.0))])
+		else:
+			_log(t, "Pax could not lay the camp's %s: %s" % [str(w[0]), str(got.get("why", "refused"))])
+
+	if rows.is_empty():
+		return
+
+	var first: Array = rows.pop_front()
+	t["camp"] = {"state": "placing"}
+	t["jobs"].append({"id": "%s_camp" % t["id"], "kind": "build", "works": "camp", "camp": true, "name": "the town camp", "state": "open", "workers": [], "after": [],
+		"prio": -20, "site": int(first[0]), "at": [float(first[1]), float(first[2])], "y": float(first[3]), "sites": rows, "stock": {}, "spare": {}})
+
+
+# The town fire's fuel (Dave 21 Dec 2026: "always keep enough fuel in the fire to keep it going for a couple of days"): when the fire near the
+# centre holds less than camp.keep_s, a "fuel" order opens; its worker puts yard logs (else sticks he gathers) on it until it holds keep_s or
+# its store is full. A laid fire is lit.
+func _tend_fire(t: Dictionary) -> void:
+	if items == null or not t.has("centre") or not t.has("camp") or not items.has_method("crew_fire_near"):
+		return
+
+	var mid: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+	var fire: int = int(t.get("fire_id", -1))
+
+	if items.crew_fire_left(fire) < 0.0:
+		fire = items.crew_fire_near(_v3(mid), 3.0)
+		t["fire_id"] = fire
+
+	if fire < 0 or items.crew_fire_left(fire) >= float(cfg["camp"].get("keep_s", 7200.0)) * 0.5:
+		return
+
+	for job in t["jobs"]:
+		if str(job.get("kind", "")) == "fuel":
+			if str(job.get("state", "")) == "done":
+				job["state"] = "open"
+				job["done"] = false
+				job["workers"] = []
+
+			return
+
+	t["jobs"].append({"id": "%s_fuel" % t["id"], "kind": "fuel", "name": "the town fire's fuel", "state": "open", "workers": [], "after": [], "prio": -30, "at": [mid.x, mid.y]})
+
+
+func _fuel_step(t: Dictionary, job: Dictionary) -> bool:
+	var fire: int = int(t.get("fire_id", -1))
+
+	if items.crew_fire_left(fire) < 0.0:
+		return _finish(t, job, "the town fire is gone")
+
+	var wood: String = ""
+
+	for kind in t.get("yard", {}).get("pile_order", []):
+		var pile: int = int(t["yard"]["piles"].get(kind, -1))
+
+		if pile >= 0 and items.crew_pile_count(pile, str(t["id"])) > 0:
+			wood = items.town_item_id(int(kind))
+			break
+
+	var put: int = items.crew_fire_tend(fire, wood if wood != "" else "stick", 1, str(t["id"]))
+
+	if put > 0 and wood != "":
+		for kind in t["yard"]["pile_order"]:
+			if items.town_item_id(int(kind)) == wood:
+				items.crew_pile_take(int(t["yard"]["piles"][kind]), str(t["id"]), 1)
+				break
+
+	if put <= 0 or items.crew_fire_left(fire) >= float(cfg["camp"].get("keep_s", 7200.0)):
+		return _finish(t, job, "the town fire holds %d minutes of fuel" % int(items.crew_fire_left(fire) / 60.0))
+
+	return false
 
 
 # A new day: the tools order opens again (every morning until the vendors are full; startup.daily).
@@ -4137,10 +4240,19 @@ func _sell_tool(t: Dictionary, job: Dictionary, tool_id: String) -> bool:
 	return _finish(t, job, "the vendors buy no more town tools today (%d sold in all); the crew goes to the centre" % int(t.get("tools_sold", 0)))
 
 
+# True when the camp build or the fire's fuel order is open with no worker on it.
+func _camp_wants_hand(t: Dictionary) -> bool:
+	for j in t.get("jobs", []):
+		if (bool(j.get("camp", false)) or str(j.get("kind", "")) == "fuel") and (j.get("workers", []) as Array).is_empty() and _claimable(t, j):
+			return true
+
+	return false
+
+
 # Roads first (Dave 21 Dec 2026: "the roads keep us from getting lost and allow us to shape and design the town. so roads first"): a land
 # order (cfg roads_first, the yard and lot levelling and the building sites) waits while any road or path order of the town is not done.
 func _waits_for_roads(t: Dictionary, job: Dictionary) -> bool:
-	return (cfg.get("roads_first", []) as Array).has(str(job.get("kind", ""))) and not _roads_done(t)
+	return (cfg.get("roads_first", []) as Array).has(str(job.get("kind", ""))) and not bool(job.get("camp", false)) and not _roads_done(t)
 
 
 # True when Pax has planned the main roads and every road and path order of the town is done.
@@ -4173,6 +4285,9 @@ func take_order(rec: Dictionary) -> Dictionary:
 		var miner_builds: bool = bool(t.get("miners_build", false)) and str(rec.get("role", "")) == "miner"   # the digs are backed up (_miners_switch)
 
 		if str(job.get("kind", "")) == "tools":   # the morning's tool making takes every hand, Tom and Pax too (Dave 21 Dec 2026)
+			if str(rec.get("role", "")) == "worker" and not (job["workers"] as Array).has(id) and _camp_wants_hand(t):
+				continue   # the camp (or the fire's fuel) wants a worker first: he takes that
+
 			if str(rec.get("role", "")) in (cfg.get("startup", {}).get("roles", ["worker"]) as Array) and _claimable(t, job):
 				if not (job["workers"] as Array).has(id):
 					(job["workers"] as Array).append(id)
@@ -4504,7 +4619,7 @@ func work_spot(rec: Dictionary) -> Vector3:
 	elif str(job["kind"]) == "mine" and bool(job.get("deliver", false)):
 		var g: Vector3 = _goods_spot(t["yard"], 0)
 		at = Vector2(g.x, g.z)
-	elif str(job["kind"]) in ["build", "saw", "smith"]:
+	elif str(job["kind"]) in ["build", "saw", "smith", "fuel"]:
 		at = Vector2(float(job["at"][0]), float(job["at"][1]))
 	elif str(job["kind"]) == "wagon":
 		at = Vector2(float(t["wagon"]["home"][0]), float(t["wagon"]["home"][1]))   # (the carter's own plan is _drive)
@@ -4603,6 +4718,9 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 
 	if str(job["kind"]) == "tools":
 		return _tools_step(t, job)
+
+	if str(job["kind"]) == "fuel":
+		return _fuel_step(t, job)
 
 	if str(job["kind"]) == "log":
 		return _log_step(t, job)

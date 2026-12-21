@@ -290,7 +290,9 @@ func _test_startup() -> void:
 	var t: Dictionary = {"id": "su", "centre": {"stone": [0.0, 0.0]}, "jobs": [], "log": [], "funds_copper": 0}
 	town._plan_startup(t)
 	var kinds: Array = (t["jobs"] as Array).map(func(j): return str(j["kind"]))
-	check(kinds == ["tools", "clear", "haul"] and int(t["jobs"][0]["prio"]) < 0, "the first days: tools first, then the centre clearing and its haul (%s)" % str(kinds))
+	check(kinds == ["tools", "clear", "haul", "build"] and int(t["jobs"][0]["prio"]) < 0, "the first days: tools first, then the centre clearing and its haul; the camp's build order (%s)" % str(kinds))
+	var camp: Dictionary = t["jobs"][3]
+	check(bool(camp.get("camp", false)) and int(camp["prio"]) < int(t["jobs"][0]["prio"]) and not town._waits_for_roads(t, camp), "the camp (fire, benches, beds) comes first and does not wait for the roads (Dave 21 Dec 2026)")
 	var job: Dictionary = t["jobs"][0]
 	var steps: int = 0
 
