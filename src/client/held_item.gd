@@ -300,6 +300,9 @@ func setup(inventory_view, terrain_net, camera: Camera3D, world_root: Node3D, hu
 	_lantern_arm = FpLanternArm.new()   # first person: the left hand holds a carried lantern out where the eye sees it
 	_lantern_arm.name = "LanternArm"
 	_arms.skeleton.add_child(_lantern_arm)
+	_lantern_arm.camera = camera
+	_lantern_arm.rest = LANTERN_FP_REST
+	_lantern_arm.pole_local = Vector3(-0.6, -1.0, 0.2)   # the elbow down and out to the left
 
 	if not _arms.has_meta("own_hands"):    # Dave's hands have fingers of their own
 		_make_fist(_arms.hand_mount_r, Vector3(0.0, 0.0, -0.02))     # a closed hand, so the handle goes into a fist
@@ -2248,9 +2251,6 @@ func _pose_bow(state: String, draw: float, _delta: float) -> void:
 			_arms.hand_mount_r.remove_child(_model)
 			_mount_model()
 		_arms.set_grip(bow and _first_person, (bow or handle) and _first_person, handle and not bow)   # Dave's hands close round the bow's grip and hook the string, and the right hand round a tool's handle (dynasty_arms.gd "grip", QA #139)
-
-	if _arms != null and _arms.has_method("set_left_shown"):
-		_arms.set_left_shown(true)   # the left hand holds a carried lantern (fp_lantern_arm.gd), so the arm shows
 
 	if not bow:
 		return
@@ -4821,8 +4821,6 @@ func _show_off_model(delta: float) -> void:
 		# the lantern then hangs from that fist. Put away (a bow drawn) or third person: the clip's arm.
 		var holding: bool = lantern and _first_person and _off_model.visible and _off_model.get_parent() == _camera
 		_lantern_arm.lantern = _off_model if holding else null
-		_lantern_arm.ring = _camera.global_transform * LANTERN_FP_REST
-		_lantern_arm.pole = _camera.global_basis * Vector3(-0.6, -1.0, 0.2)
 
 	if _off_class() == "torch" and not _first_person and _avatar_rig != null and _off_model.get_parent() == _avatar_rig.hand_mount_l:
 		_stand_torch_upright()

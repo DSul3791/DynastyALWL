@@ -3,8 +3,8 @@ extends SkeletonModifier3D
 # First person, a hand lantern in the left hand (owed from #2727; Lane A on #2727: hung from the arms' resting hand it was below the view, so the
 # arm was hidden and the camera held the lantern). Each frame, over whatever clip plays, the left upper arm and forearm turn (the two-bone reach of
 # dynasty_log_arm.gd) so the wrist is WRIST_UP_M over `ring`, where the eye sees the lantern; the hand points down, so the fist is under the wrist;
-# then the lantern (its ring is the model's origin) is put in that fist, so it hangs from the real hand. held_item.gd sets `lantern`, `ring` and
-# `pole` each frame and clears `lantern` when there is none (the clip's pose stands). Drawing only. Made by held_item.gd under the arms' skeleton.
+# then the lantern (its ring is the model's origin) is put in that fist, so it hangs from the real hand. held_item.gd sets `lantern` each frame (and
+# `camera`, `rest`, `pole_local` once) and clears `lantern` when there is none (the clip's pose stands). Drawing only. Made by held_item.gd under the arms' skeleton.
 
 const LogArm := preload("res://src/client/character/dynasty_log_arm.gd")
 const TailDrag := preload("res://src/client/tail_drag.gd")
@@ -14,11 +14,17 @@ const WRIST_UP_M := 0.10                        # the wrist this far over the ri
 var lantern: Node3D = null                      # the carried lantern (held_item.gd _off_model); null: no change
 var ring: Vector3 = Vector3.INF                 # world: where the lantern's ring should be
 var pole: Vector3 = Vector3.DOWN                # world: the elbow bends toward this
+var camera: Node3D = null                       # set: `ring` and `pole` are read here from rest/pole_local each update, so they never lag the view a frame
+var rest: Vector3 = Vector3.ZERO                # camera-local ring spot (held_item.gd LANTERN_FP_REST)
+var pole_local: Vector3 = Vector3.DOWN          # camera-local elbow pole
 var _ids: Array = []
 
 
 func _process_modification() -> void:
 	var s: Skeleton3D = get_skeleton()
+	if camera != null and is_instance_valid(camera) and camera.is_inside_tree():
+		ring = camera.global_transform * rest
+		pole = camera.global_basis * pole_local
 
 	if s == null or lantern == null or not is_instance_valid(lantern) or not lantern.is_inside_tree() or ring == Vector3.INF:
 		return
