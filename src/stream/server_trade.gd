@@ -610,6 +610,13 @@ func supply(npc_id: String, item_id: String) -> float:
 	return clampf(1.0 + (0.5 - fill) * float(c.get("supply_strength", 0.3)), float(c.get("supply_min", 0.85)), float(c.get("supply_max", 1.2)))
 
 
+# A shop that is not in shops.json, given at run time (a town's innkeeper: town.json inn_staff.shop). Its shelf and purse are kept like any
+# trader's (_refresh, trade_state.json).
+func add_shop(npc_id: String, row: Dictionary) -> void:
+	if not row.is_empty():
+		_shops[npc_id] = row.duplicate(true)
+
+
 func has_shop(npc_id: String) -> bool:
 	return typeof(_shops.get(npc_id, null)) == TYPE_DICTIONARY
 

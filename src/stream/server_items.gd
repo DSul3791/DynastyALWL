@@ -22591,6 +22591,7 @@ func _on_seat(peer: int) -> bool:
 func _bed_of(peer: int) -> int:
 	if _bed_cfg.is_empty() or int(_stance.get(peer, 0)) != 3 or not _peer_pos.has(peer):
 		_bed_cache.erase(peer)
+		_inn_told.erase(peer)
 		return 0
 
 	var now: int = Time.get_ticks_msec()
@@ -22606,6 +22607,7 @@ func _bed_of(peer: int) -> int:
 	var reach: float = float(_bed_cfg.get("reach_m", 1.2))
 	var best: int = 0
 	var best_d: float = INF
+	var inn_bed: bool = false
 
 	for id in _items:
 		var it: Dictionary = _items[id]
@@ -22616,11 +22618,37 @@ func _bed_of(peer: int) -> int:
 		var d: float = Vector2(it["pos"].x - here.x, it["pos"].z - here.z).length()
 
 		if (d <= reach or _over_piece(it, here)) and d < best_d and absf(it["pos"].y - here.y) < 3.0:
+			if it["struct"].has("town") and not inn_rented(peer, str(it["struct"]["town"])):
+				inn_bed = true   # a town's inn bed: only for a guest who rented a room (ServerTown.inn_room)
+				continue
+
 			best = int(id)
 			best_d = d
 
+	if inn_bed and best == 0 and not _inn_told.has(peer):
+		_inn_told[peer] = true
+		_say(peer, "This is an inn bed. Rent a room from the innkeeper to sleep in it.")   # once each time they lie down
+
 	_bed_cache[peer] = {"id": best, "until": now + int(float(_bed_cfg.get("recheck_s", 1.5)) * 1000.0)}
 	return best
+
+
+var _inn_told: Dictionary = {}   # peer -> true: told this lie-down that the inn bed needs a room (cleared when they get up)
+var _inn_rent: Dictionary = {}   # character key -> [town id, game seconds the room is paid until] (not saved: a restart ends the night's rent; thread pick)
+
+
+# A room at a town's inn (Dave 21 Dec 2026: "buy a room to sleep"): its beds give their rest to this player until `until` game seconds.
+func rent_inn(peer: int, town_id: String, until: float) -> void:
+	var key: String = str(_peer_key.get(peer, ""))
+
+	if key != "":
+		_inn_rent[key] = [town_id, until]
+		_bed_cache.erase(peer)
+
+
+func inn_rented(peer: int, town_id: String) -> bool:
+	var row: Array = _inn_rent.get(str(_peer_key.get(peer, "")), [])
+	return row.size() == 2 and str(row[0]) == town_id and _now_game_s() < float(row[1])
 
 
 # A lying player on a rough bed that has cover over it (roof or crown): the only case the bed's advantages apply.

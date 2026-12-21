@@ -1207,6 +1207,7 @@ func _ready() -> void:
 	dialogue.refuse = tribes.refuse
 	dialogue.setup(store_dir)
 	town_work.dialogue = dialogue
+	dialogue.inn_room = town_work.inn_room   # the innkeeper rents a bed at the inn (Dave 21 Dec 2026)
 	town_work.add_talk_all()   # the town staff's talk by role (Dave 21 Dec 2026)
 
 	for arg in OS.get_cmdline_user_args():

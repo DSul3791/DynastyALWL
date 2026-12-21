@@ -19,6 +19,8 @@ var npcs                    # ServerNpcs
 var provider                # the Router (a DialogueProvider) in front of the static provider and, later, an AI provider
 var router
 var trade                    # ServerTrade: {"open_shop": true} opens the NPC's shop
+var inn_room: Callable       # (peer, npc id) -> what the innkeeper says: {"inn_room": true} rents a bed at the town's inn (ServerTown.inn_room)
+var _line_over: String = ""  # an effect's own answer, said in place of the node's text (_apply)
 var hour_now: Callable
 var send_say: Callable      # (peer, npc_id, name, text, voice_id, choices PackedStringArray, ends bool)
 var refuse: Callable        # (peer, npc id, strict) -> "" or what a goblin tribe member says instead of talking (server_tribes.gd refuse; may be invalid)
@@ -154,7 +156,12 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 	if line.is_empty():
 		return
 
+	_line_over = ""
 	_apply(peer, key, npc_id, line.get("effects", []))
+
+	if _line_over != "":
+		line["text"] = _line_over
+		_line_over = ""
 
 	if bool(line["end"]):
 		_sessions.erase(peer)
@@ -221,6 +228,9 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 		elif e.has("open_shop"):
 			if trade != null:
 				trade.open(peer, npc_id)
+		elif e.has("inn_room"):
+			if inn_room.is_valid():
+				_line_over = str(inn_room.call(peer, npc_id))   # the innkeeper says what came of it in place of the node's text
 		elif e.has("wanted_order"):   # today's jobs (shops.json or bounties.json wanted_orders): fill those the pack holds, hear the rest
 			if trade != null:
 				for said in trade.wanted_order(peer, npc_id):

@@ -297,6 +297,15 @@ func _hire_next(t: Dictionary, now: float) -> void:
 			if roster_changed.is_valid():
 				roster_changed.call()
 
+	if str(t.get("inn", {}).get("state", "")) == "built" and _role_count(t, "innkeeper") < _rows_of("innkeeper").size() and int(t.get("funds_copper", 0)) >= _wages_a_day(t):
+		var host: Dictionary = _hire_role(t, "innkeeper")   # the inn's keeper and helper, one at a time (inn_staff)
+
+		if not host.is_empty():
+			_log(t, "Tom hired %s for the inn" % str(host.get("name", "")))
+
+			if roster_changed.is_valid():
+				roster_changed.call()
+
 	if not guard.is_empty():   # guards (Dave 20 Dec 2026: "guards to maintain the peace and patrol the roads")
 		_arm_guard(t, guard, _wages_a_day(t))   # armed on hire (Lane A #2730: a guard hired by day stood his first night unarmed)
 		_log(t, "Tom: the town has %d guards for %d staff" % [_role_count(t, "guard"), (t["staff"] as Array).size()])
@@ -480,6 +489,9 @@ func add_talk_all() -> void:
 
 # The role's talk tree from town_talk.json, {name} and {town} filled in, given to the dialogue server under the NPC's id.
 func _add_talk(rec: Dictionary) -> void:
+	if str(rec.get("role", "")) == "innkeeper" and trade != null and trade.has_method("add_shop"):
+		trade.add_shop(str(rec["id"]), cfg.get("inn_staff", {}).get("shop", {}))   # the inn's kitchen: meals and drinks to buy
+
 	if dialogue == null:
 		return
 
@@ -681,6 +693,9 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 	if str(rec["role"]) == "guard":
 		return _guard_plan(rec, npc)
 
+	if str(rec["role"]) == "innkeeper":
+		return _innkeeper_plan(rec, npc)
+
 	if not on_shift(_now(), town_of(str(rec["town"]))):
 		var hour_now: float = fposmod(_now(), DAY_S) / 3600.0
 		var daylight: bool = hour_now >= float(shift_hours()[0]) and hour_now < float(shift_hours()[1])   # a day off (Dave 21 Dec 2026: they all slept on into the day)
@@ -693,6 +708,14 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 				return pack if not pack.is_empty() else {"away": true}   # off shift: at the inn (no houses yet)
 
 			return _camp_night(t_home, rec, npc)   # no inn yet: they camp round the founding stone
+
+		var inn_seat: Array = _inn_seat(rec)
+
+		if not inn_seat.is_empty():   # once the inn stands, meals and days off are spent at its tables, where players meet them (inn_staff.tables)
+			if Vector2(inn_seat[0].x - npc["pos"].x, inn_seat[0].z - npc["pos"].z).length() > 0.6:
+				return {"goal": _via_road(rec, npc, inn_seat[0]), "mps": 1.3}
+
+			return {"face": inn_seat[1], "sit": true}
 
 		var seat: Vector3 = fire_spot(rec)
 
@@ -848,6 +871,113 @@ func _guard_index(t: Dictionary, id: String) -> int:
 			k += 1
 
 	return k
+
+
+# --- The inn (Dave 21 Dec 2026: "the inn should always be open and available to enter, eat, buy a room to sleep. talk to the bartender/inn
+# keeper of the day. talk to patrons"; "the inn keeper will need a wife or a helper") ---
+
+# The innkeeper and the helper take turns (inn_staff.shifts, the first row the first shift), every day: the inn has no days off. On his shift
+# he stands at the counter by the kitchen door (inn_staff.work_at in the inn plan's frame); off it he is away, asleep in the inn.
+func _innkeeper_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
+	var t: Dictionary = town_of(str(rec["town"]))
+	var ic: Dictionary = cfg.get("inn_staff", {})
+	var counter: Vector3 = _inn_spot(t, ic.get("work_at", [0.0, 0.0]))
+
+	if counter == Vector3.INF:
+		return {"away": true}
+
+	if not inn_shift_now(t, str(rec["id"]), _now()):
+		var rest: Vector3 = _inn_spot(t, ic.get("rest_at", [0.0, 0.0]))   # off shift he walks off to the stairs (the rooms upstairs), then is away there
+
+		if Vector2(rest.x - npc["pos"].x, rest.z - npc["pos"].z).length() > 0.8 and Vector2(counter.x - npc["pos"].x, counter.z - npc["pos"].z).length() < 20.0:
+			return {"goal": rest, "mps": 1.1}
+
+		return {"away": true}
+
+	if Vector2(counter.x - npc["pos"].x, counter.z - npc["pos"].z).length() > 0.6:
+		return {"goal": _via_road(rec, npc, counter), "mps": 1.3}
+
+	return {"face": _inn_spot(t, ic.get("face_at", [0.0, 0.0])), "work": false}
+
+
+# True when this inn staff member's shift is on at `seconds` (a shift past midnight wraps: [18, 6]).
+func inn_shift_now(t: Dictionary, id: String, seconds: float) -> bool:
+	var shifts: Array = cfg.get("inn_staff", {}).get("shifts", [[6.0, 18.0], [18.0, 6.0]])
+	var k: int = 0
+	var n: int = 0
+
+	for sid in t.get("staff", []):
+		if str(sid) == id:
+			k = n
+
+		if str(staff.get(str(sid), {}).get("role", "")) == "innkeeper":
+			n += 1
+
+	if n <= 1:
+		return true   # one keeper alone (the helper not hired yet): he keeps it open day and night
+
+	var s: Array = shifts[k % shifts.size()]
+	var hour: float = fposmod(seconds, DAY_S) / 3600.0
+	return (hour >= float(s[0]) and hour < float(s[1])) if float(s[0]) < float(s[1]) else (hour >= float(s[0]) or hour < float(s[1]))
+
+
+# A point of the built inn, given in the inn plan's frame [x, z] (on its ground floor, inn_staff.floor_dy over the plan's first piece);
+# Vector3.INF before the inn stands.
+func _inn_spot(t: Dictionary, local: Array) -> Vector3:
+	var b: Dictionary = t.get("inn", {})
+
+	if str(b.get("state", "")) != "built" or not b.has("anchor") or local.size() < 2:
+		return Vector3.INF
+
+	var base: Vector3 = Vector3(float(b["anchor"][0]), float(b["anchor"][1]), float(b["anchor"][2]))
+	var dy: float = float(cfg.get("inn_staff", {}).get("floor_dy", 0.6))
+	return base + Vector3(float(local[0]), dy, float(local[1])).rotated(Vector3.UP, deg_to_rad(float(b.get("yaw", 0.0))))
+
+
+# A staff member's seat at the inn's tables, by slot: [seat, the table's middle to face], or [] before the inn stands. Four seats a table
+# (inn_staff.tables: each table's middle in the plan's frame, the benches 0.65 m either side, two places 0.3 m apart on each).
+func _inn_seat(rec: Dictionary) -> Array:
+	var tables: Array = cfg.get("inn_staff", {}).get("tables", [])
+	var t: Dictionary = town_of(str(rec.get("town", "")))
+
+	if tables.is_empty() or str(t.get("inn", {}).get("state", "")) != "built":
+		return []
+
+	var slot: int = posmod(int(rec.get("slot", 0)), tables.size() * 4)
+	var table: Array = tables[slot >> 2]
+	var k: int = slot % 4
+	var seat: Vector3 = _inn_spot(t, [float(table[0]) + (0.3 if k % 2 == 0 else -0.3), float(table[1]) + (0.65 if k < 2 else -0.65)])
+	return [] if seat == Vector3.INF else [seat, _inn_spot(t, table)]
+
+
+# The innkeeper's "A room for the night" (town_talk.json innkeeper, dialogue effect inn_room): inn_staff.room_copper into the town funds, and
+# the guest may sleep in the inn's beds until inn_staff.checkout_h the next morning (ServerItems.rent_inn). What the innkeeper says back.
+func inn_room(peer: int, npc_id: String) -> String:
+	var rec: Dictionary = staff.get(npc_id, {})
+	var t: Dictionary = town_of(str(rec.get("town", "")))
+	var ic: Dictionary = cfg.get("inn_staff", {})
+
+	if t.is_empty() or items == null or str(t.get("inn", {}).get("state", "")) != "built":
+		return "We have no rooms yet."
+
+	if items.inn_rented(peer, str(t["id"])):
+		return "Your bed is ready. Take any free bed upstairs."
+
+	var price: int = int(ic.get("room_copper", 5))
+
+	if not items.take_coins(peer, price):
+		return "A bed for the night is %d copper." % price
+
+	var checkout: float = floorf(_now() / DAY_S) * DAY_S + float(ic.get("checkout_h", 10.0)) * 3600.0
+
+	if checkout - _now() < 6.0 * 3600.0:
+		checkout += DAY_S   # until the next morning (a room taken in the small hours runs to this morning's check-out)
+
+	items.rent_inn(peer, str(t["id"]), checkout)
+	t["funds_copper"] = int(t.get("funds_copper", 0)) + price
+	_log(t, "a guest took a room at the inn for %d copper" % price)
+	_dirty = true
+	return "That is %d copper, thank you. Take any free bed upstairs. Sleep well." % price
 
 
 # The patrol: the stone, then the far end of each main road's finished pieces (from the stone out, unbroken), the stone again between roads.
