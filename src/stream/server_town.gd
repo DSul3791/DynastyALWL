@@ -4586,7 +4586,7 @@ func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 		if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > 1.2:
 			return {"goal": _via_road(rec, npc, at), "mps": 1.6}
 
-		var what: Dictionary = {"plant": [Vector2i(int(trip["plant"][0]), int(trip["plant"][1])), int(trip["plant"][2])], "name": str(trip["name"])} if trip.has("plant") else {"id": int(trip["id"])}
+		var what: Dictionary = {"plant": [Vector2i(int(trip["plant"][0]), int(trip["plant"][1])), int(trip["plant"][2])], "name": str(trip["name"]), "kind": str(trip["kind"])} if trip.has("plant") else {"id": int(trip["id"])}
 		var n: int = items.crew_gather_take(what, _carry_most(str(trip["kind"])))
 
 		if n <= 0:
