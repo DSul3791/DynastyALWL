@@ -241,7 +241,7 @@ func _init() -> void:
 	give(items, "stone", 30)
 	give(items, "stick", 30)
 	give(items, "plant_fibre", 400)
-	# (the 50 craft cap needs more than 25 axes; one queue call takes at most 20, so the cap is no longer reachable with axes)
+	# (the 50 craft cap needs more than 25 axes; one queue call takes at most 20, so axes never reach it; 20 Fiber tunics do, and then fewer are queued)
 	queue(items, 2, 8)
 	check(entries(items).size() == 2 and int(entries(items)[0][1]) == 16, "8 axes (16 twine + 8 axes = 24 crafts) are allowed")
 
@@ -255,20 +255,21 @@ func _init() -> void:
 	queue(items, 2, 1)
 	check(entries(items).size() == 2, "over the carry limit, the twine made from the pack's fibre still queues (%d entries)" % entries(items).size())
 
-	# A full load (Dave 21 Dec 2026, Fiber tunic "Im missing the twine"): the fibre the twine takes leaves the pack first, so the twine fits.
+	# A chain refused with its own reason (the queue full) says only that, never a wrong "I'm missing the twine" (Dave 21 Dec 2026).
 	items = fresh("user://test_auto_craft_full")
+	var full_said: Array = []
+	var full_thought: Array = []
+	items.send_notice = func(_p, text): full_said.append(str(text))
+	items.send_thought = func(_p, _i, text, _k): full_thought.append(str(text))
 	give(items, "stone", 1)
 	give(items, "stick", 1)
 	give(items, "plant_fibre", 6)
-	var stone_n: int = table.number_of("stone")
-	var guard: int = 0
 
-	while items._fit(1, items.inventory_of(1), stone_n, 1) > 0 and guard < 5000:
-		give(items, "stone", 1)
-		guard += 1
+	while entries(items).size() < ItemsScript.CRAFT_QUEUE_ENTRIES - 1:
+		entries(items).append([1, 1, []])   # a twine row stands in for a long queue; nothing ticks here
 
 	queue(items, 2, 1)
-	check(entries(items).size() == 2, "a pack at the carry limit still makes the twine from its fibre (%d entries)" % entries(items).size())
+	check(entries(items).size() == ItemsScript.CRAFT_QUEUE_ENTRIES - 1 and full_said == ["The crafting queue is full"] and full_thought.is_empty(), "a chain that does not fit the queue says so, and no missing thought (%s, %s)" % [str(full_said), str(full_thought)])
 
 	# save and reload in the middle of the queue: the queue comes back whole and finishes
 	items = fresh("user://test_auto_craft")
