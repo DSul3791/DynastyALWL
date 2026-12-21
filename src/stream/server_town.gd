@@ -4232,6 +4232,10 @@ func _tend_fire(t: Dictionary) -> void:
 	var fire: int = int(t.get("fire_id", -1))
 
 	if items.crew_fire_left(fire) < 0.0:
+		if _now() - float(t.get("fire_look_s", -1.0e9)) < 600.0:
+			return   # looked less than 10 game minutes ago (the fire may still be a site): not a search every frame
+
+		t["fire_look_s"] = _now()
 		fire = items.crew_fire_near(_v3(mid), 3.0)
 		t["fire_id"] = fire
 

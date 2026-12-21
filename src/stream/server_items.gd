@@ -7964,7 +7964,10 @@ func crew_fire_near(at: Vector3, r: float) -> int:
 	var best: int = -1
 	var best_d: float = r
 
-	for id in _items:
+	for id in _ids_near(at, r):   # the grid cells round it, not every world item (the town asks while its fire is still a site)
+		if not _items.has(id):
+			continue
+
 		var it: Dictionary = _items[id]
 
 		if it.has("fire") and not it["fire"].has("camp") and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= best_d:
@@ -8034,7 +8037,10 @@ func _crew_box(id: int):
 func crew_find_kind(at: Vector3, r: float, kind: String) -> Array:
 	var out: Array = []
 
-	for id in _items:
+	for id in _ids_near(at, r):
+		if not _items.has(id) or out.has(int(id)):
+			continue
+
 		var it: Dictionary = _items[id]
 
 		if it.has("struct") and str(it["struct"].get("kind", "")) == kind and Vector2(it["pos"].x - at.x, it["pos"].z - at.z).length() <= r:
