@@ -4285,7 +4285,10 @@ func _fuel_step(t: Dictionary, job: Dictionary) -> bool:
 
 	var stick: bool = wood == "" and items.has_method("crew_gather_find")
 
-	if stick and _camp_take(t, "stick", 1) <= 0:
+	if stick and _camp_has(t, "stick") > _sticks_kept(t) and _camp_take(t, "stick", 1) > 0:
+		wood = "stick"   # one off the pile above the tools' share (Lane A #2749: the fire ate every stick, the pile stayed at 0-1)
+
+	if wood == "" and stick:
 		if str(job.get("none", "")) == "stick":
 			job.erase("none")
 			t["fuel_wait_s"] = _now()   # not opened again for an hour (Lane A #2749: it opened, found nothing and ended 12 times)
@@ -4295,12 +4298,12 @@ func _fuel_step(t: Dictionary, job: Dictionary) -> bool:
 		_dirty = true
 		return false
 
-	var put: int = items.crew_fire_tend(fire, wood if wood != "" else "stick", 1, str(t["id"]))
+	var put: int = items.crew_fire_tend(fire, wood if wood != "" else "stick", 1, str(t["id"]))   # "" only with no gather code (old tests)
 
-	if stick and put <= 0:
+	if wood == "stick" and put <= 0:
 		_camp_put(t, "stick", 1)   # the fire took none: back on the pile
 
-	if put > 0 and wood != "":
+	if put > 0 and wood != "" and wood != "stick":
 		for kind in t["yard"]["pile_order"]:
 			if items.town_item_id(int(kind)) == wood:
 				items.crew_pile_take(int(t["yard"]["piles"][kind]), str(t["id"]), 1)
@@ -4411,6 +4414,15 @@ func _camp_pile_spot(t: Dictionary, item: String) -> Vector3:
 	var k: int = maxi(RAW.find(item), 0)
 	var a: float = TAU * (float(k) + 0.5) / float(n_b) + 0.4   # half way between bench k and bench k + 1
 	return _v3(mid + Vector2.from_angle(a) * float(cfg.get("startup", {}).get("pile_m", 6.0)))
+
+
+# The sticks the open tools order still wants on the pile: the fire takes only the sticks above this.
+func _sticks_kept(t: Dictionary) -> int:
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) == "tools" and str(job.get("state", "")) != "done":
+			return int(_tools_want(t, job).get("stick", 0))
+
+	return 0
 
 
 func _camp_has(t: Dictionary, item: String) -> int:
