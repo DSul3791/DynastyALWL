@@ -268,7 +268,9 @@ Three miners work up Mountain Rd with pickaxes. They mine every rock they find a
 5. Loading (Dave: "its ok to have 100% stone as long as the next is 100% copper then iron, then tin, etc. if there is not enough of one thing then they must fill it up with another. the wagon must always be empty when arriving and full when leaving"; "the driver doesn't know how much they will have so he would show up and wait"): the driver goes to the site with the most kilograms (else the site of the first open mine order). He loads one material a load in the order of `works.wagon.rotation` (stone, copper ore, iron ore, tin ore, misc), starting after the last load's first material, and fills up with the next ones. He leaves only when full (less than `full_share` of `load_kg` left), or when no open mine order feeds the site.
 6. Many wagons: a wagon holds a loading spot before it drives in; with both held, it waits on the shoulder.
 - Thread picks (coordinator, open to Dave): loop radii, 2 spots, the material order, flat 1.5 m, area 8 pieces.
-- Not built yet: the yard closing (wagons move its stock into the warehouse); a gap and right of way between wagons on the road (the town has one wagon); log drop-off sites for the loggers (the sleighs haul from the roadside piles).
+7. Traffic: a wagon keeps `works.wagon.gap_m` (8 m) from any wagon ahead on its way. A full wagon has the right of way; between two alike, the lower id goes first.
+8. Logs: the loggers' roadside piles (Dave 19 Dec 2026) stay their drop-off. A loaded sleigh or wagon turns round at the nearest made drop-off site loop within `hauling.turn_m` (150 m), not on the road, then goes to the yard.
+- Not built yet: the yard closing (wagons move its stock into the warehouse), when the warehouse exists.
 
 ## Log piles and pickup
 

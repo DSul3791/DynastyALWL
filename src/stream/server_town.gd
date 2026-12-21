@@ -778,6 +778,11 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		if Vector2(job_at.x - npc["pos"].x, job_at.z - npc["pos"].z).length() > 1.5:
 			return {"goal": _via_road(rec, npc, job_at), "mps": 1.6}
 
+		if bool(order.get("deliver", false)) and order.has("turn"):
+			order.erase("turn")   # round the loop: on to the yard
+			_dirty = true
+			return {"work": true}
+
 		if bool(order.get("deliver", false)):
 			_deliver(town_of(str(rec["town"])), order)   # a miner at the yard with the pack: back to the rock next
 			return {"work": true}
@@ -2884,6 +2889,24 @@ static func _load_size(cargo: Dictionary) -> int:
 
 # One hauler step at the roadside: logs off the piece's next pile onto the sleigh. A full sleigh, or a part load with no pile left, goes to the
 # yard (work_spot; plan() unloads it on arrival). No pile and an empty sleigh: done.
+# A loaded sleigh (or wagon) at the roadside log piles turns round at the nearest drop-off site loop, not on the road (coordinator 21 Dec 2026,
+# keeping Dave's 19 Dec roadside piles as the loggers' drop-off): with a site whose loop is made within hauling.turn_m, the hauler goes round
+# its far side first, then to the yard.
+func _cart_off(t: Dictionary, job: Dictionary) -> void:
+	_to_yard(job)
+	job.erase("turn")
+	var at: Vector2 = Vector2(float(job["at"][0]), float(job["at"][1])) if job.has("at") else Vector2(float(job["a"][0]), float(job["a"][1]))
+	var best: float = float(cfg.get("hauling", {}).get("turn_m", 150.0))
+
+	for d in t.get("drops", []):
+		var c: Vector2 = Vector2(float(d["x"]), float(d["z"]))
+
+		if c.distance_to(at) < best and _done(t, "%s_drop%d" % [t["id"], int(d["id"])]):
+			best = c.distance_to(at)
+			var far: Vector2 = c + Vector2.from_angle(float(d["far"])) * float(d["r"])
+			job["turn"] = [snappedf(far.x, 0.1), snappedf(far.y, 0.1)]
+
+
 func _cart_step(t: Dictionary, job: Dictionary) -> bool:
 	if bool(job.get("deliver", false)):
 		return false
@@ -2921,12 +2944,12 @@ func _cart_step(t: Dictionary, job: Dictionary) -> bool:
 		job["at"] = spot
 
 		if _load_size(cargo) >= cap:
-			_to_yard(job)
+			_cart_off(t, job)
 
 		return false
 
 	if not cargo.is_empty():
-		_to_yard(job)
+		_cart_off(t, job)
 		return false
 
 	return _finish(t, job, "%s done: the roadside piles are in the yard" % str(job.get("name", "hauling")))
@@ -6077,7 +6100,9 @@ func work_spot(rec: Dictionary) -> Vector3:
 	elif str(job["kind"]) == "cart":
 		var p1: Array = job.get("at", job["a"])
 
-		if bool(job.get("deliver", false)):
+		if bool(job.get("deliver", false)) and job.has("turn"):
+			p1 = job["turn"]   # round the drop-off site's loop first
+		elif bool(job.get("deliver", false)):
 			var yp: Vector3 = _pile_spot(t["yard"], 0)
 			p1 = [yp.x, yp.z]
 
