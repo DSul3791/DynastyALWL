@@ -547,14 +547,14 @@ func stand_spot(rec: Dictionary) -> Vector3:
 
 # --- The day ---
 
-func on_shift(seconds: float) -> bool:
+func on_shift(seconds: float, t: Dictionary = {}) -> bool:
 	var hour: float = fposmod(seconds, DAY_S) / 3600.0
 	var hours: Array = shift_hours()
 
 	if hour < float(hours[0]) or hour >= float(hours[1]):
 		return false
 
-	return _work_day(seconds)
+	return _work_day(seconds, t)
 
 
 # The work shift, [start hour, end hour] (Dave 21 Dec 2026: "Workers only work from an hour after sun up until an hour before sundown"):
@@ -569,15 +569,18 @@ func shift_hours() -> Array:
 	return [rise + margin, 24.0 - rise - margin]
 
 
-func _work_day(seconds: float) -> bool:
-	return not (cfg.get("days_off", []) as Array).map(func(d): return int(d)).has(posmod(_day(seconds), int(cfg.get("week_days", 7))))   # JSON numbers are floats: [5.0, 6.0].has(5) is false (Lane A #2709: the town had no days off)
+# The town's week counts from its founding (Dave 21 Dec 2026: "set the marker thats day 1. get to work for 5 days, then take 2 days off"):
+# day 1 is the day the flag went in, days_off are the week's days counted from 0 there. No town: the world's own day count.
+func _work_day(seconds: float, t: Dictionary = {}) -> bool:
+	var day: int = _day(seconds) - (_day(float(t["founded_s"])) if t.has("founded_s") and bool(cfg.get("week_from_founding", true)) else 0)
+	return not (cfg.get("days_off", []) as Array).map(func(d): return int(d)).has(posmod(day, int(cfg.get("week_days", 7))))   # JSON numbers are floats: [5.0, 6.0].has(5) is false (Lane A #2709: the town had no days off)
 
 
 # The worker day (design plan stage 6, "Worker day cycle"): on a work day the staff eat breakfast (day.breakfast hours) before the shift and
 # dinner (day.dinner hours) after it, at the town fire. No inn and no fire yet: round the founding stone (else by the hall). Dinner only for
 # staff paid today: the unpaid stay home. "" when it is not a meal time for this record.
 func _meal_now(rec: Dictionary, seconds: float) -> String:
-	if not _work_day(seconds):
+	if not _work_day(seconds, town_of(str(rec.get("town", "")))):
 		return ""
 
 	var hour: float = fposmod(seconds, DAY_S) / 3600.0
@@ -674,8 +677,11 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 	if str(rec["role"]) == "guard":
 		return _guard_plan(rec, npc)
 
-	if not on_shift(_now()):
-		if _meal_now(rec, _now()) == "":
+	if not on_shift(_now(), town_of(str(rec["town"]))):
+		var hour_now: float = fposmod(_now(), DAY_S) / 3600.0
+		var daylight: bool = hour_now >= float(shift_hours()[0]) and hour_now < float(shift_hours()[1])   # a day off (Dave 21 Dec 2026: they all slept on into the day)
+
+		if _meal_now(rec, _now()) == "" and not daylight:
 			var t_home: Dictionary = town_of(str(rec["town"]))
 
 			if str(t_home.get("inn", {}).get("state", "")) == "built" or not t_home.has("centre"):
@@ -694,7 +700,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 
 		var tt: Dictionary = town_of(str(rec["town"]))
 		var mid: Vector2 = Vector2(float(tt["centre"]["stone"][0]), float(tt["centre"]["stone"][1])) if tt.has("centre") else Vector2(float(tt["x"]), float(tt["z"]))
-		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false}   # a meal at the fire
+		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false}   # a meal at the fire, or a day off spent awake by it
 
 	var spot: Vector3 = stand_spot(rec)
 
@@ -918,15 +924,20 @@ func tick(_delta: float) -> void:
 	for t in towns:
 		_hire_next(t, now)
 
-	if not on_shift(now):
-		for t in towns:
+	var working: Array = []   # each town keeps its own week (_work_day)
+
+	for t in towns:
+		if on_shift(now, t):
+			working.append(t)
+		else:
 			_stop_orders(t)
 
+	if working.is_empty():
 		_save_soon()
 		_push_holds()
 		return
 
-	for t in towns:
+	for t in working:
 		if int(t["paid_day"]) >= today:
 			continue
 
@@ -975,17 +986,17 @@ func tick(_delta: float) -> void:
 		_buy_for_builds(t, reserve)   # then the works' materials, from what is left above the reserve
 		_buy_horse(t, reserve)
 
-	for t in towns:
+	for t in working:
 		if t.has("carting"):
 			_make_sleigh(t)
 
-	_work(now)
+	_work(now, working)
 
-	for t in towns:
+	for t in working:
 		_keep_warehouse(t)
 		_tend_fire(t)
 
-	_sell(now)
+	_sell(now, working)
 	_save_soon()
 	_push_holds()
 
@@ -3729,7 +3740,7 @@ func _keep_warehouse(t: Dictionary) -> void:
 	var wc: Dictionary = cfg.get("works", {}).get("warehouse", {})
 	var hour: int = floori(_now() / 3600.0)
 
-	if int(t.get("keeper_hour", -1)) == hour or not on_shift(_now()):
+	if int(t.get("keeper_hour", -1)) == hour or not on_shift(_now(), t):
 		return
 
 	var keeper: String = ""
@@ -4750,14 +4761,14 @@ func work_spot(rec: Dictionary) -> Vector3:
 
 
 # The crews' work since the last step: each paid worker on shift adds its share (town.json rates, per game hour), done a little at a time.
-func _work(now: float) -> void:
+func _work(now: float, working: Array = []) -> void:   # working: the towns on shift now (tick); [] = every town
 	var dt_h: float = clampf((now - _work_s) / 3600.0, 0.0, 0.25) if _work_s >= 0.0 else 0.0   # a long stop is not made up all at once
 	_work_s = now
 
 	if dt_h <= 0.0 or items == null:
 		return
 
-	for t in towns:
+	for t in (working if not working.is_empty() else towns):
 		for job in t.get("jobs", []):
 			if str(job.get("state", "")) != "working":
 				continue   # only an order whose workers reached its front moves
@@ -4954,11 +4965,11 @@ func _pile_spot(y: Dictionary, k: int) -> Vector3:
 # The manager's sale (Dave 19 Dec 2026: the manager sells to the vendors, to keep them stocked and fill the town's coffers; the coffers pay the
 # workers). Once a game day from sell_hour, if the manager is paid: up to sell_logs_a_day logs off the yard's piles to the trader with the
 # fullest purse, at the price a trader pays anyone. Logs he will not take go back on their pile.
-func _sell(now: float) -> void:
+func _sell(now: float, working: Array = []) -> void:   # working: the towns on shift now (tick); [] = every town
 	if trade == null or items == null or fposmod(now, DAY_S) / 3600.0 < float(cfg.get("sell_hour", 10.0)):
 		return
 
-	for t in towns:
+	for t in (working if not working.is_empty() else towns):
 		if int(t.get("sold_day", -1)) >= _day(now) or not t.has("yard"):
 			continue
 

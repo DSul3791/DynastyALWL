@@ -357,6 +357,19 @@ func _test_walk_round() -> void:
 	check(Vector2(npc["pos"].x - goal.x, npc["pos"].z - goal.z).length() < 1.0 and jump < 1.0, "boxed in: the walker goes out of the pocket and round to the goal (%s, longest step %.2f m)" % [str(npc["pos"]), jump])
 
 
+# The town's week (Dave 21 Dec 2026: "set the marker thats day 1. get to work for 5 days, then take 2 days off").
+func _test_week() -> void:
+	var town = _make()[0]
+	town.cfg["week_from_founding"] = true
+	var t: Dictionary = {"id": "wk", "founded_s": 103.0 * DAY + 15.0 * 3600.0}   # the flag went in on world day 103, in the afternoon
+	var works: Array = []
+
+	for d in 9:
+		works.append(town._work_day(103.0 * DAY + float(d) * DAY + 9.0 * 3600.0, t))
+
+	check(works == [true, true, true, true, true, false, false, true, true], "day 1 is the flag's day: 5 work days, then 2 days off (%s)" % str(works))
+
+
 # The admin reset (Dave 21 Dec 2026: "when I reset the terrain it did not reset the npcs"): the towns, their staff and the staff NPCs go.
 func _test_reset() -> void:
 	var made: Array = _make()
@@ -381,6 +394,7 @@ func _make() -> Array:
 	town.cfg["scan"]["ms_per_tick"] = 1.0e6   # the whole scan in the hiring tick: this test checks order, not timing
 	startup_cfg = town.cfg.get("startup", {})
 	town.cfg.erase("startup")   # the first days' tool making has its own test (_test_startup); these check the later orders
+	town.cfg["week_from_founding"] = false   # these checks count days off on the world's days; _test_week checks the town's own week
 	return [town, npcs]
 
 
@@ -535,6 +549,9 @@ func _init() -> void:
 
 	clock = day_off + 6.5 * 3600.0
 	check(not town.plan(npc).has("face"), "a day off: no breakfast at the fire")
+	clock = day_off + 10.0 * 3600.0
+	var off_plan: Dictionary = town.plan(npc)
+	check(not off_plan.has("sleep") and (off_plan.has("face") or off_plan.has("goal")), "a day off, 10 AM: awake by the fire, not asleep (Dave 21 Dec 2026: they all slept on into the day) %s" % str(off_plan))
 	town.trade = null
 	clock = night_clock
 
@@ -1410,6 +1427,7 @@ func _init() -> void:
 	check(parts > 32 and part_t["places"] == places and not part_t.has("scan_run"), "the scan in %d parts finds the same places" % parts)
 
 	_test_startup()
+	_test_week()
 	_test_reset()
 	_test_walk_round()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
