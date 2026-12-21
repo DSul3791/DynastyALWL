@@ -562,7 +562,7 @@ const KnockScript := preload("res://src/stream/server_knock.gd")
 var knock = KnockScript.new()       # server_knock.gd: a landed blow pushes, staggers or knocks down by the attacker's size (R-COMBAT-HIT-FELT); its send is set by the server scene
 var _smelters = null                # server_smelter.gd (the Smelters), made in setup
 var coops = null                    # server_coops.gd (chicken coops), made in setup; terrain_server gives it the animals and ticks it
-var stalls = null                   # server_stalls.gd (sales stalls), made in setup; terrain_server gives it send_list and in_town
+var stalls = StallsScript.new()     # server_stalls.gd (sales stalls); made here, not in setup, as terrain_server gives it send_list before setup; in_town after
 var taming = null                   # server_taming.gd (Food bowls: taming by feeding), made in setup; terrain_server gives it the animals and ticks it
 var _smithies = null                # server_smithy.gd (the Smithies' use wear), made in setup
 const CartsScript := preload("res://src/stream/server_carts.gd")
@@ -657,7 +657,6 @@ func setup(item_table, store_dir: String) -> void:
 	_bridges.host = self
 	coops = CoopsScript.new()
 	coops.host = self
-	stalls = StallsScript.new()
 	stalls.host = self
 	taming = TamingScript.new()
 	taming.host = self
