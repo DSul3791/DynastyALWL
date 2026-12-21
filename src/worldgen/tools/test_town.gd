@@ -493,6 +493,7 @@ func _make() -> Array:
 	npcs.town_plan = func(npc): return town.plan(npc)
 	town.setup(DIR)
 	town.cfg["scan"]["ms_per_tick"] = 1.0e6   # the whole scan in the hiring tick: this test checks order, not timing
+	town.cfg["buy_in_person"] = false   # Tom's buys at wage time (the walk to the stalls: _test_startup)
 	startup_cfg = town.cfg.get("startup", {})
 	town.cfg.erase("startup")   # the first days' tool making has its own test (_test_startup); these check the later orders
 	return [town, npcs]

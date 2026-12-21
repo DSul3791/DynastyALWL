@@ -994,8 +994,12 @@ func tick(_delta: float) -> void:
 				_spend_savings(t, staff[str(id)])
 				_arm_guard(t, staff[str(id)], reserve)
 
-		_buy_for_builds(t, reserve)   # then the works' materials, from what is left above the reserve
-		_buy_horse(t, reserve)
+		if bool(cfg.get("buy_in_person", true)):
+			t["buy_due"] = today   # Tom buys at the vendors' stalls, on his walk (_sell_round; Dave 21 Dec 2026: the NPCs do the actions)
+			t["buy_reserve"] = reserve
+		else:
+			_buy_for_builds(t, reserve)   # then the works' materials, from what is left above the reserve
+			_buy_horse(t, reserve)
 
 	for t in towns:
 		if t.has("carting"):
@@ -4701,8 +4705,9 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 		var tools_go: bool = _bag_size(t) > 0 and int(t.get("vendors_full_day", -1)) < today and (not tools_on or _bag_size(t) >= int(sc.get("sell_load", 4)))
 		var lot_go: bool = int(t.get("lot_due", -1)) >= today and t.has("yard")
+		var buy_go: bool = int(t.get("buy_due", -1)) >= today
 
-		if not tools_go and not lot_go:
+		if not tools_go and not lot_go and not buy_go:
 			return {}
 
 		var buyers: Array = (cfg.get("sell_to", []) as Array).duplicate()
@@ -4711,10 +4716,11 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 			if not buyers.has(b):
 				buyers.append(b)
 
-		round = {"left": buyers, "yard": lot_go}
+		round = {"left": buyers, "yard": lot_go, "buy": buy_go}
 		t["sell_round"] = round
 		t.erase("lot_due")
-		_log(t, "Tom sets out to sell%s%s" % [" the yard's lot" if lot_go else "", " and %d tools" % _bag_size(t) if _bag_size(t) > 0 else ""])
+		t.erase("buy_due")
+		_log(t, "Tom sets out for the vendors%s%s%s" % [" with the yard's lot" if lot_go else "", " and %d tools" % _bag_size(t) if _bag_size(t) > 0 else "", " to buy for the works" if buy_go else ""])
 
 	if bool(round.get("yard", false)):   # to the yard for the lot
 		var y: Dictionary = t["yard"]
@@ -4768,6 +4774,12 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 			_log(t, "Tom sold %d %s to %s for %d copper; funds %d copper" % [int(got[0]), tool_id, str(left[0]), int(got[1]), int(t["funds_copper"])])
 
 		_sell_lot_to(t, lot, str(left[0]), str(rec.get("name", "Tom")))
+
+		if bool(round.get("buy", false)):   # at the vendors' camp: the day's buys for the works and the horse (the sellers stand together)
+			round["buy"] = false
+			_buy_for_builds(t, int(t.get("buy_reserve", 0)))
+			_buy_horse(t, int(t.get("buy_reserve", 0)))
+
 		left.pop_front()
 		_dirty = true
 		return {"work": true, "face": at}   # one vendor a step: the next on his next plan
