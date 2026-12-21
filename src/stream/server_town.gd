@@ -5142,9 +5142,13 @@ func work_spot(rec: Dictionary) -> Vector3:
 	elif int(job["row"]) < int(job["rows"]):
 		var row: Dictionary = _row_seg(t, job, int(job["row"]))
 		at = Vector2(row["a"].x, row["a"].z).lerp(Vector2(row["b"].x, row["b"].z), 0.5)
-	else:
+	elif not (job.get("patches", []) as Array).is_empty():
 		var p: Array = job["patches"][mini(int(job["i"]), (job["patches"] as Array).size() - 1)]
 		at = Vector2(float(p[0]), float(p[1]))
+	elif job.has("rect"):
+		at = Vector2(float(job["rect"]["x"]), float(job["rect"]["z"]))   # no patch to level (Lane A #2740: index -1 on an empty list)
+	else:
+		return Vector3.INF
 
 	var off: Vector2 = Vector2.from_angle(float(int(rec["slot"])) * 2.1) * 2.5
 	return _v3(at + off)

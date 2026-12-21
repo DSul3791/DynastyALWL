@@ -15,7 +15,7 @@
 	"fuel_steps_per_hour": 30.0,
 	"tools_steps_per_hour": 4.0,
 	"clear_steps_per_hour": 30.0,
-	"landing_steps_per_hour": 30.0,
+	"landing_steps_per_hour": 200.0,
 	"roads_first": ["yard", "lot", "build", "log", "mine", "landing"],
 	"day": {"breakfast": [6, 7], "dinner": [18, 22], "dinner_h": 4.0, "fire_ring_m": 4.0, "meals_copper": 16, "meal_vendor": "marga"},
 	"week_days": 7,
