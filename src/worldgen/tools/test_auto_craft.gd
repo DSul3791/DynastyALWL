@@ -245,17 +245,15 @@ func _init() -> void:
 	queue(items, 2, 8)
 	check(entries(items).size() == 2 and int(entries(items)[0][1]) == 16, "8 axes (16 twine + 8 axes = 24 crafts) are allowed")
 
-	# carry limit: a light character cannot carry the made twine
+	# carry limit: made parts no heavier than what they are made from never add to the load (Dave 21 Dec 2026, Fiber clothing "Im missing the
+	# twine" with a heavy pack), so even a character over the limit queues the twine from its fibre.
 	items = fresh("user://test_auto_craft")
 	items.vitals_of(1)["weight"] = 0.5
-	give(items, "stone", 20)   # 19 stay in the pack after the axe takes one: over this body's limit even with the fibre gone
+	give(items, "stone", 20)
 	give(items, "stick", 1)
 	give(items, "plant_fibre", 6)
 	queue(items, 2, 1)
-	check(entries(items).is_empty() and count(items, "plant_fibre") == 6, "made parts that would not fit under the carry limit: nothing is queued (%d entries)" % entries(items).size())
-	items.vitals_of(1)["weight"] = 120.0
-	queue(items, 2, 1)
-	check(entries(items).size() == 2, "the same craft queues for a character who can carry it")
+	check(entries(items).size() == 2, "over the carry limit, the twine made from the pack's fibre still queues (%d entries)" % entries(items).size())
 
 	# A full load (Dave 21 Dec 2026, Fiber tunic "Im missing the twine"): the fibre the twine takes leaves the pack first, so the twine fits.
 	items = fresh("user://test_auto_craft_full")

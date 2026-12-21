@@ -35712,8 +35712,8 @@ func _queue_craft(peer: int, inv, recipe_number: int, count: int, variant: int =
 			_send_stock(peer)
 			return
 
-		if outcome == 2:
-			return
+		if outcome == 2 or outcome == 0:
+			return   # refused and said why ("The crafting queue is full", "You cannot carry that many ..."): the plain path would only add a wrong "I'm missing"
 
 	var entries: Array = queue["entries"]
 	var merge: bool = not entries.is_empty() and int(entries[entries.size() - 1][0]) == recipe_number and not (entries[entries.size() - 1][2] as Array).is_empty() and (entries[entries.size() - 1].size() < 5 or int(entries[entries.size() - 1][4]) == 0) and _variant_of(entries[entries.size() - 1]) == variant
@@ -35913,9 +35913,13 @@ func _queue_with_parts(peer: int, inv, queue: Dictionary, recipe_number: int, co
 			freed_kg += CarryRules.weight_of(table.id_of(int(need[0])), _carry_cfg) * float(int(need[1]) * int(step["count"]))
 
 	var carried_kg: float = _pack_kg(inv) + _shoulder_kg(peer) + _worn_bags_kg(peer) - freed_kg
+	var made_kg: float = 0.0
 
 	for made in plan["made"]:
-		if not _carry_cfg.is_empty() and CarryRules.fit_count(table.id_of(int(made[0])), int(made[1]), carried_kg, _carry_body(peer), _carry_cfg) < int(made[1]):
+		made_kg += CarryRules.weight_of(table.id_of(int(made[0])), _carry_cfg) * float(made[1])
+
+	for made in plan["made"]:   # parts no heavier than what they are made from never add to the load, even over the limit
+		if not _carry_cfg.is_empty() and made_kg > freed_kg and CarryRules.fit_count(table.id_of(int(made[0])), int(made[1]), carried_kg, _carry_body(peer), _carry_cfg) < int(made[1]):
 			_say(peer, "You cannot carry that many %s" % table.sentence_name(int(made[0])))
 			return 0
 
