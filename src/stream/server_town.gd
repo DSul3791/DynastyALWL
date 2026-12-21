@@ -4749,7 +4749,7 @@ func _work(now: float) -> void:
 			var hands: float = 0.0
 
 			for id in job["workers"]:
-				if paid_today(str(id)) and has_tool(staff.get(str(id), {}), str(job["kind"])):
+				if paid_today(str(id)) and has_tool(staff.get(str(id), {}), str(job["kind"])) and _at_work(staff.get(str(id), {}), job):
 					hands += _speed(staff.get(str(id), {}), str(job["kind"]))
 
 			if hands > 0.0:
@@ -4777,6 +4777,21 @@ func _work(now: float) -> void:
 
 				if _step_job(t, job):
 					break
+
+
+# True when the worker stands at his work spot (Dave 21 Dec 2026: "stuff was getting built without anyone going near it"): only a worker within
+# work_near_m of it adds steps. No NPC or no spot (tests, the wagon): true.
+func _at_work(rec: Dictionary, job: Dictionary) -> bool:
+	if rec.is_empty() or npcs == null or not (npcs.npcs as Dictionary).has(str(rec.get("id", ""))) or bool(job.get("deliver", false)):
+		return true
+
+	var spot: Vector3 = work_spot(rec)
+
+	if spot == Vector3.INF:
+		return true
+
+	var pos: Vector3 = npcs.npcs[str(rec["id"])]["pos"]
+	return Vector2(spot.x - pos.x, spot.z - pos.z).length() <= float(cfg.get("work_near_m", 3.0))
 
 
 # One step of a job; true when the job is done.
