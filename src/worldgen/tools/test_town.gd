@@ -303,6 +303,14 @@ func _test_startup() -> void:
 	t["inn"] = {"state": "built"}
 	check(town._camp_pack_up(t, sleeper, {"pos": bed_at}).has("work") and (t["camp_rolls"] as Dictionary).is_empty() and town._camp_pack_up(t, sleeper, {"pos": bed_at}).is_empty(), "the inn stands: he rolls it up, then goes to the inn")
 	t.erase("inn")
+	town.towns.append(t)
+	var hand: Dictionary = {"id": "w1", "town": "su", "role": "worker"}
+	var first: Dictionary = town.take_order(hand)
+	var again: Dictionary = town.take_order(hand)
+	check(first == camp and again == camp and str(camp["state"]) == "claimed" and (t["jobs"][0]["workers"] as Array).is_empty(), "the worker on the camp keeps it at his next step; the tools order does not take him off it (Lane A #2738: stopped 2 s after the claim)")
+	camp["workers"] = []
+	camp["state"] = "open"
+	town.towns.erase(t)
 	var job: Dictionary = t["jobs"][0]
 	var steps: int = 0
 
