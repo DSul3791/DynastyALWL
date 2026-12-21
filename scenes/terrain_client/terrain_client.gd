@@ -2615,6 +2615,9 @@ func _edit_area_loaded(tool: VoxelTool, center: Vector3, radius: float) -> bool:
 # Applies the experiment switches (Esc > Advanced); also at start.
 func _apply_switches() -> void:
 	_cleared_key = -1      # the clearing and the log strip are worked out again
+	_bare_key = -1
+	_lying_key = -1
+	_plant_key = -1
 	grass.set_trails_on(_switches.on("trails"))
 	var talking: bool = _switches.on("speech")
 
@@ -2664,12 +2667,18 @@ func _stamp_walkers(now: int) -> void:
 # sticks, stumps, boulders, remains and carcasses do not count). Updated when the set changes.
 const PLACED_CLEARING := "res://data/look/placed_clearing.json"
 const CLEARING_NOT := [0, 2, 4, 10]   # loose items and stumps; every other state asks structures.json "clears_grass" (StructureLook)
+const FOOT_CLEAR_NOT := [11, 12, 19, 550, 552]   # remains and a carcass: not set down by anyone; a Log raft and an Outrigged canoe float and move
+var _foot_patches: Dictionary = {}   # id -> [[state, pos, yaw], bare patches] (_sync_cleared)
 const StructureLook := preload("res://src/shared/structure_look.gd")
 const LyingLogs := preload("res://src/shared/lying_logs.gd")
 var wet_gap_override: float = -1.0     # look rig (--shot-wet=GAP): pretend this many metres of rock lie between the tunnel ceiling and the water; -1 = the real drip view
 var cavein_death                      # the cave-in death sequence (src/client/cavein_death.gd), made at the first one
 var showroom                          # the admin showroom at spawn (src/client/showroom.gd), shown while Admin mode is on
 var _cleared_key: int = 0
+var _bare_key: int = 0
+var _lying_key: int = 0
+var _plant_key: int = 0
+const FOOT_PAD_M := 0.5   # a footprint piece keeps the grass this far past each edge (_sync_cleared)
 var _burrow_spots: Array = []      # burrow mound spots from the server (burrow_view draws them), kept bare of grass
 
 
@@ -2703,7 +2712,9 @@ func _sync_cleared() -> void:
 	var lying: Array = []
 	var paths: Array = []      # trodden path patches: left out of the grass cells (set_bare), pressed out of the plants like a log
 	var roads: Array = []      # a surveyed road's patches: the same, 2 m out past the road's edges (Dave 17 Nov 2026)
-	var key: int = 0
+	var key: int = 0          # the round clearings (spots)
+	var key_lying: int = 0    # trunks, stumps, loose logs, boulders
+	var key_bare: int = 0     # path, road, heap, burrow and footprint patches
 
 	if showroom == null and world.has("spawn"):
 		showroom = ShowroomScript.new()
@@ -2726,6 +2737,7 @@ func _sync_cleared() -> void:
 			key = key ^ hash(Vector2(spot.x, spot.z))
 
 	var segs_now: Dictionary = {}
+	var feet_now: Dictionary = {}   # id -> [[state, pos, yaw], its bare patches]
 
 	for id in items._world:
 		var row: Dictionary = items._world[id]
@@ -2735,7 +2747,7 @@ func _sync_cleared() -> void:
 			var stump_at: Vector3 = row["pos"]
 			var stump_r: float = float(row.get("extra", {}).get("radius", 0.3))
 			lying.append(LyingLogs.round_segment(stump_at, stump_r * 0.95))
-			key = key ^ hash(Vector2(stump_at.x, stump_at.z)) ^ int(id)
+			key_lying = key_lying ^ hash(Vector2(stump_at.x, stump_at.z)) ^ int(id)
 			continue
 
 		if int(row.get("state", 0)) == 0 and _switches.on("log_grass") and row.get("node") is Node3D:
@@ -2759,7 +2771,7 @@ func _sync_cleared() -> void:
 
 				segs_now[id] = seg
 				lying.append(seg)
-				key = key ^ hash(Vector2(seg[0], seg[1])) ^ int(id)
+				key_lying = key_lying ^ hash(Vector2(seg[0], seg[1])) ^ int(id)
 				continue
 
 		if int(row.get("state", 0)) == 0 and bool(row.get("pile", false)) and items.table.id_of(int(row.get("number", 0))) == "stone":
@@ -2768,45 +2780,57 @@ func _sync_cleared() -> void:
 
 			for offset: Vector2 in HEAP_BARE_OFFSETS:   # five path patches: about 3.5 to 4 m of short ground round it (grass_view BARE_M and BARE_EDGE_M)
 				paths.append(Vector3(snappedf(heap_at.x + offset.x, 0.01), heap_at.y, snappedf(heap_at.z + offset.y, 0.01)))
-			key = key ^ hash(Vector2(heap_at.x, heap_at.z)) ^ int(id)
+			key_bare = key_bare ^ hash(Vector2(heap_at.x, heap_at.z)) ^ int(id)
 			continue
 
 		if int(row.get("state", 0)) == 32:
 			# A trodden hoe path (Dave 2 Nov 2026): a round patch, so the grass is pressed out of its brown middle only, not cleared 5 m round like a bench.
 			var path_at: Vector3 = row["pos"]
 			(roads if bool(row.get("road", false)) else paths).append(Vector3(snappedf(path_at.x, 0.01), path_at.y, snappedf(path_at.z, 0.01)))
-			key = key ^ hash(Vector2(path_at.x, path_at.z)) ^ int(id)
+			key_bare = key_bare ^ hash(Vector2(path_at.x, path_at.z)) ^ int(id)
 			continue
 
-		if int(row.get("state", 0)) in CLEARING_NOT or not StructureLook.clears_grass(int(row.get("state", 0))) or not _switches.on("clearing"):
+		var state: int = int(row.get("state", 0))
+
+		if state in CLEARING_NOT or state in FOOT_CLEAR_NOT or not _switches.on("clearing") or not StructureLook.table().has(state):
 			continue
 
 		var pos: Vector3 = row["pos"]
-		var tile: Vector2 = StructureLook.tile_of(int(row.get("state", 0)))
+		var tile: Vector2 = StructureLook.tile_of(state)
+
+		if not StructureLook.clears_grass(state):
+			# Every other piece set on the ground keeps the grass out of its own footprint (Dave 21 Dec 2026: "the bench seats and anything placed on
+			# the ground ever should supress the grass"), the way a floor tile does; the 3 m round clearing stays for the clears_grass ones. A roof is
+			# not on the ground.
+			if StructureLook.piece_kind_of(state).begins_with("roof"):
+				continue
+
+			tile = StructureLook.foot_of(state) + Vector2(FOOT_PAD_M, FOOT_PAD_M) * 2.0   # the cards round it lean in: kept off a little past its edges (Lane A #2751 picture)
 
 		if tile != Vector2.ZERO:
-			# A floor tile clears only its own footprint: bare patches 0.8 m apart across it, turned with the piece (paths use the same bare list).
-			var turn: Basis = Basis(Vector3.UP, deg_to_rad(float(row.get("yaw", 0.0))))
-			var nx: int = maxi(int(ceil(tile.x / 0.8)) - 1, 0)
-			var nz: int = maxi(int(ceil(tile.y / 0.8)) - 1, 0)
+			# A floor tile (or any piece above) clears only its own footprint: bare patches 0.8 m apart across it, turned with the piece (paths use the
+			# same bare list). The patches of a piece are kept by id while it does not move, so a village is not laid out again every 0.1 s.
+			var yaw: float = float(row.get("yaw", 0.0))
+			var foot_key: Array = [state, pos, yaw]
+			var kept: Array = _foot_patches.get(id, [])
 
-			for iz in range(nz + 1):
-				for ix in range(nx + 1):
-					var local: Vector3 = Vector3((float(ix) / maxf(float(nx), 1.0) - 0.5) * (tile.x - 0.4) if nx > 0 else 0.0, 0.0, (float(iz) / maxf(float(nz), 1.0) - 0.5) * (tile.y - 0.4) if nz > 0 else 0.0)
-					var at_tile: Vector3 = pos + turn * local
-					paths.append(Vector3(snappedf(at_tile.x, 0.01), pos.y, snappedf(at_tile.z, 0.01)))
+			if kept.is_empty() or kept[0] != foot_key:
+				kept = [foot_key, StructureLook.foot_patches(pos, yaw, tile)]
 
-			key = key ^ hash(Vector2(pos.x, pos.z)) ^ int(id) ^ int(float(row.get("yaw", 0.0)))
+			feet_now[id] = kept
+			paths.append_array(kept[1])
+			key_bare = key_bare ^ hash(Vector2(pos.x, pos.z)) ^ int(id) ^ int(yaw) ^ state
 			continue
 
 		spots.append(Vector3(snappedf(pos.x, 0.01), pos.y, snappedf(pos.z, 0.01)))
 		key = key ^ hash(Vector2(pos.x, pos.z)) ^ int(id)
 
 	_loose_segs = segs_now
+	_foot_patches = feet_now
 
 	for mound in _burrow_spots:      # rabbit burrow mounds are 0.13 m high: no grass stands through them (same bare patch as a path)
 		paths.append(mound)
-		key = key ^ hash(Vector2(mound.x, mound.z))
+		key_bare = key_bare ^ hash(Vector2(mound.x, mound.z))
 
 	for bog_id in items.bogs:      # a bog iron stain (Dave 19 Nov 2026: obvious to find): no grass or small plant stands on it
 		var bog_at: Vector3 = items.bogs[bog_id]["pos"]
@@ -2817,26 +2841,36 @@ func _sync_cleared() -> void:
 		var boulder: Dictionary = items._boulders[boulder_id]
 		var rock_r: float = float(boulder.get("now", boulder.get("radius", 0.5)))
 		lying.append(LyingLogs.round_segment(boulder["pos"], rock_r))
-		key = key ^ hash(Vector2(boulder["pos"].x, boulder["pos"].z)) ^ int(boulder_id) ^ int(rock_r * 100.0)
+		key_lying = key_lying ^ hash(Vector2(boulder["pos"].x, boulder["pos"].z)) ^ int(boulder_id) ^ int(rock_r * 100.0)
 
-	if key == _cleared_key:
-		return
-
-	_cleared_key = key
+	# Each list is handed over only when it changed (Lane A #2751: a town at work moved its logs and stones all day, and every change laid out
+	# the clearings, the bare patches and the trunks again, 10-21 ms each time).
 	var radius: float = float(_cleared_cfg.get("radius_m", 3.0))
-	grass.set_cleared(spots, radius, float(_cleared_cfg.get("edge_m", 1.0)))
-	grass.set_trunks(lying, float(_cleared_cfg.get("trunk_margin_m", 0.3)), float(_cleared_cfg.get("trunk_squash", 0.15)))
-	grass.set_bare(paths, roads)
-	var plant_lying: Array = lying.duplicate()
 
-	for patch in paths:
-		plant_lying.append(LyingLogs.round_segment(patch, 0.6))
+	if key != _cleared_key:
+		_cleared_key = key
+		grass.set_cleared(spots, radius, float(_cleared_cfg.get("edge_m", 1.0)))
+		flora.set_cleared(spots, radius)
 
-	for patch in roads:
-		plant_lying.append(LyingLogs.round_segment(patch, grass.ROAD_BARE_M))
+	if key_bare != _bare_key:
+		_bare_key = key_bare
+		grass.set_bare(paths, roads)
 
-	flora.set_cleared(spots, radius)
-	flora.set_trunks(plant_lying, float(_cleared_cfg.get("trunk_margin_m", 0.3)))
+	if key_lying != _lying_key:
+		_lying_key = key_lying
+		grass.set_trunks(lying, float(_cleared_cfg.get("trunk_margin_m", 0.3)), float(_cleared_cfg.get("trunk_squash", 0.15)))
+
+	if key_lying ^ key_bare != _plant_key:
+		_plant_key = key_lying ^ key_bare
+		var plant_lying: Array = lying.duplicate()
+
+		for patch in paths:
+			plant_lying.append(LyingLogs.round_segment(patch, 0.6))
+
+		for patch in roads:
+			plant_lying.append(LyingLogs.round_segment(patch, grass.ROAD_BARE_M))
+
+		flora.set_trunks(plant_lying, float(_cleared_cfg.get("trunk_margin_m", 0.3)))
 
 
 # Water within a stride of the feet or a step or two ahead (where you look, flat): what the E-to-drink prompt needs.

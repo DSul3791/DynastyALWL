@@ -280,14 +280,14 @@ var clear_edge_m: float = 1.5
 var trunks: Array = []                   # felled trunks lying on the grass: [ax, az, bx, bz, radius at a, radius at b] (set_trunks)
 var trunk_margin_m: float = 0.3
 var _trunk_msec: int = -1
-var bare: Dictionary = {}                # trodden path patches: bucket (2 m) -> [Vector3 spots]; no blade grows inside BARE_M of one (set_bare)
+var bare: Dictionary = {}                # trodden path patches: bucket (2 m) -> [[spot, bare radius, edge], ...]; no blade grows inside BARE_M of one (set_bare)
 var bare_spots: Array = []
 const BARE_M := 0.6                     # no blade inside this of a path patch
 const BARE_EDGE_M := 1.1                # thinning out to here, where the drawn brown fades away (it is fully gone by 1.25 m)
 const BARE_BUCKET_M := 2.0
 const ROAD_BARE_M := 3.0                # a surveyed road's patch: no blade inside this (its 1 m half width and 2 m either side, Dave 17 Nov 2026; PROVISIONAL SV-4)
 const ROAD_BARE_EDGE_M := 3.4           # thinning out to here
-var bare_wide: Dictionary = {}           # the bare spots that are a road's (ROAD_BARE_M round them)
+var bare_wide: Dictionary = {}           # every bare spot -> true when it is a road's (ROAD_BARE_M round it)
 var third_person: bool = false          # set by the client: only then is the grass lowered round the player
 const TRUNK_EDGE_M := 0.45             # how far past the margin the pressed grass rises back
 var trunk_squash: float = 0.2           # a blade under or beside a trunk keeps this share of its height
@@ -1540,44 +1540,30 @@ func set_cleared(spots: Array, radius: float, edge: float) -> void:
 # or far), and the cells round a patch that was added or taken away are built again. A surveyed road's patches (`roads`, Dave 17 Nov 2026: the
 # grass gone 2 m either side of the road) keep it off ROAD_BARE_M round each.
 func set_bare(spots: Array, roads: Array = []) -> void:
-	var old: Dictionary = {}
+	# Only the patches that came or went are taken out of or put into the buckets (Lane A #2751: a town at work sent a new list ten times a
+	# second, and the whole bucket map was laid out again each time, 10-21 ms with a village's footprints).
+	var fresh: Dictionary = {}   # spot -> true for a road's patch
 
-	for spot in bare_spots:
-		old[spot] = true
-
-	var changed: Array = []
-	var fresh: Dictionary = {}
-	var wide: Dictionary = {}
+	for spot in spots:
+		fresh[spot] = false
 
 	for spot in roads:
-		wide[spot] = true
-
-	for spot in spots + roads:
 		fresh[spot] = true
 
-		if not old.has(spot) or bool(bare_wide.get(spot, false)) != wide.has(spot):
+	var changed: Array = []
+
+	for spot in bare_wide:
+		if not fresh.has(spot) or bool(fresh[spot]) != bool(bare_wide[spot]):
 			changed.append(spot)
+			_bare_bucket(spot, bool(bare_wide[spot]), false)
 
-	for spot in bare_spots:
-		if not fresh.has(spot):
+	for spot in fresh:
+		if not bare_wide.has(spot) or bool(fresh[spot]) != bool(bare_wide[spot]):
 			changed.append(spot)
+			_bare_bucket(spot, bool(fresh[spot]), true)
 
-	bare_spots = spots + roads
-	bare_wide = wide
-	bare = {}
-
-	for spot in bare_spots:
-		var edge: float = ROAD_BARE_EDGE_M if wide.has(spot) else BARE_EDGE_M
-		var entry: Array = [spot, ROAD_BARE_M if wide.has(spot) else BARE_M, edge]
-
-		for bz in range(int(floor((spot.z - edge) / BARE_BUCKET_M)), int(floor((spot.z + edge) / BARE_BUCKET_M)) + 1):
-			for bx in range(int(floor((spot.x - edge) / BARE_BUCKET_M)), int(floor((spot.x + edge) / BARE_BUCKET_M)) + 1):
-				var key: Vector2i = Vector2i(bx, bz)
-
-				if not bare.has(key):
-					bare[key] = []
-
-				bare[key].append(entry)
+	bare_wide = fresh
+	bare_spots = fresh.keys()
 
 	var cells: Dictionary = {}
 
@@ -1590,6 +1576,32 @@ func set_bare(spots: Array, roads: Array = []) -> void:
 
 	if not cells.is_empty():
 		_edits.push_front([Time.get_ticks_msec() + 50, cells.keys()])
+
+
+# Put a bare patch's entry into (add) or take it out of the buckets its edge reaches.
+func _bare_bucket(spot: Vector3, wide: bool, add: bool) -> void:
+	var edge: float = ROAD_BARE_EDGE_M if wide else BARE_EDGE_M
+
+	for bz in range(int(floor((spot.z - edge) / BARE_BUCKET_M)), int(floor((spot.z + edge) / BARE_BUCKET_M)) + 1):
+		for bx in range(int(floor((spot.x - edge) / BARE_BUCKET_M)), int(floor((spot.x + edge) / BARE_BUCKET_M)) + 1):
+			var key: Vector2i = Vector2i(bx, bz)
+
+			if add:
+				if not bare.has(key):
+					bare[key] = []
+
+				bare[key].append([spot, ROAD_BARE_M if wide else BARE_M, edge])
+				continue
+
+			var list: Array = bare.get(key, [])
+
+			for k in range(list.size() - 1, -1, -1):
+				if list[k][0] == spot:
+					list.remove_at(k)
+					break
+
+			if list.is_empty():
+				bare.erase(key)
 
 
 func _bare_at(x: float, z: float) -> bool:

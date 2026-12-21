@@ -571,6 +571,65 @@ func _test_week() -> void:
 	check(works == [true, true, true, true, true, false, false, true, true], "day 1 is the flag's day: 5 work days, then 2 days off (%s)" % str(works))
 
 
+# The crew calls the inn's room makes (ServerItems take_coins, inn_rented, rent_inn), with a purse of `coins` copper.
+class InnItems:
+	var coins: int = 3
+	var rented: Dictionary = {}
+
+	func take_coins(_peer: int, copper: int) -> bool:
+		if coins < copper:
+			return false
+
+		coins -= copper
+		return true
+
+	func inn_rented(peer: int, town_id: String) -> bool:
+		return rented.has(peer) and str(rented[peer][0]) == town_id
+
+	func rent_inn(peer: int, town_id: String, until: float) -> void:
+		rented[peer] = [town_id, until]
+
+
+# The inn (Dave 21 Dec 2026: "the inn keeper will need a wife or a helper. the inn should always be open ... eat, buy a room to sleep. talk
+# to the bartender/inn keeper of the day. talk to patrons"): the keeper and the helper take turns every day, at the counter; staff eat at its
+# tables; a room costs room_copper into the funds and is kept till the next morning.
+func _test_inn() -> void:
+	var town = _make()[0]
+	var fake := InnItems.new()
+	town.items = fake
+	var t: Dictionary = {"id": "inn", "staff": ["inn_a", "inn_b", "inn_w"], "funds_copper": 100, "log": [], "jobs": [], "inn": {"state": "built", "anchor": [100.0, 10.0, 200.0], "yaw": 90.0}}
+	town.towns = [t]
+	town.staff = {"inn_a": {"id": "inn_a", "town": "inn", "role": "innkeeper", "slot": 0}, "inn_b": {"id": "inn_b", "town": "inn", "role": "innkeeper", "slot": 1},
+		"inn_w": {"id": "inn_w", "town": "inn", "role": "worker", "slot": 5}}
+	var day0: float = 105.0 * DAY   # the shifts are checked on day 110, a day off in the world's week (110 % 7 = 5)
+	var shifts: Array = []
+
+	for h in [9.0, 22.0, 3.0]:
+		shifts.append([town.inn_shift_now(t, "inn_a", 110.0 * DAY + h * 3600.0), town.inn_shift_now(t, "inn_b", 110.0 * DAY + h * 3600.0)])
+
+	check(shifts == [[true, false], [false, true], [false, true]], "the keeper works the day, the helper the night, on a day off too (%s)" % str(shifts))
+	var counter: Vector3 = town._inn_spot(t, [16.5, -10.5])
+	check(counter.is_equal_approx(Vector3(89.5, 10.6, 183.5)), "the counter in the inn's frame, turned with the inn (%s)" % str(counter))
+	clock = day0 + 9.0 * 3600.0
+	var far: Dictionary = town._innkeeper_plan(town.staff["inn_a"], {"pos": Vector3(60.0, 10.0, 200.0)})
+	var there: Dictionary = town._innkeeper_plan(town.staff["inn_a"], {"pos": counter})
+	var off: Dictionary = town._innkeeper_plan(town.staff["inn_b"], {"pos": counter})
+	var rested: Dictionary = town._innkeeper_plan(town.staff["inn_b"], {"pos": town._inn_spot(t, [14.5, -8.5])})
+	check(far.has("goal") and there.has("face") and not there.has("away") and off.has("goal") and bool(rested.get("away", false)), "on shift he walks to the counter and stays; off shift he walks to the stairs and is away there (%s / %s / %s / %s)" % [str(far), str(there), str(off), str(rested)])
+	t["staff"] = ["inn_a", "inn_w"]
+	check(town.inn_shift_now(t, "inn_a", 110.0 * DAY + 22.0 * 3600.0), "one keeper alone keeps the inn open at night too")
+	t["staff"] = ["inn_a", "inn_b", "inn_w"]
+	var seat: Array = town._inn_seat(town.staff["inn_w"])
+	check(seat.size() == 2 and (seat[0] as Vector3).is_equal_approx(town._inn_spot(t, [3.7, -15.15])) and (seat[1] as Vector3).is_equal_approx(town._inn_spot(t, [4.0, -15.8])), "slot 5 sits at the second table, facing it (%s)" % str(seat))
+	check(town.inn_room(7, "inn_a").contains("5 copper") and fake.rented.is_empty() and int(t["funds_copper"]) == 100, "3 copper: no room")
+	fake.coins = 10
+	var said: String = town.inn_room(7, "inn_a")
+	check(said.contains("Sleep well") and int(t["funds_copper"]) == 105 and fake.coins == 5 and is_equal_approx(float(fake.rented[7][1]), day0 + DAY + 10.0 * 3600.0), "a room: 5 copper to the funds, the bed till 10 the next morning (%s)" % said)
+	check(town.inn_room(7, "inn_a").contains("ready") and fake.coins == 5, "asked again the same night: no second charge")
+	t["inn"]["state"] = "build"
+	check(town._inn_seat(town.staff["inn_w"]).is_empty() and bool(town._innkeeper_plan(town.staff["inn_a"], {"pos": counter}).get("away", false)), "no inn yet: no seat there, no keeper at a counter")
+
+
 # The admin reset (Dave 21 Dec 2026: "when I reset the terrain it did not reset the npcs"): the towns, their staff and the staff NPCs go.
 func _test_reset() -> void:
 	var made: Array = _make()
@@ -1657,6 +1716,7 @@ func _init() -> void:
 	_test_routines()
 	_test_gather()
 	_test_week()
+	_test_inn()
 	_test_reset()
 	_test_walk_round()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
