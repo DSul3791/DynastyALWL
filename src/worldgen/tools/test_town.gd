@@ -690,8 +690,12 @@ func _init() -> void:
 	check(mine_jobs.size() == mountain_pieces and int(mine_jobs[0]["prio"]) == 600 and mine_jobs[0]["after"] == ["%s_mountain_1" % st["id"], "%s_yard1" % st["id"]], "one mine order per Mountain Rd piece, after its road piece and the yard (%d of %d)" % [mine_jobs.size(), mountain_pieces])
 	var mj: Dictionary = mine_jobs[0]
 	mj["after"] = []
+	check(scan_town.take_order({"id": "m0", "town": st["id"], "role": "miner"}).is_empty(), "roads first: no mine order while a road is open (Dave 21 Dec 2026)")
+	var roads_first: Array = scan_town.cfg.get("roads_first", [])
+	scan_town.cfg["roads_first"] = []   # the checks below are about who takes which order, not the road rule
 	var miner_holds: Dictionary = scan_town.take_order({"id": "m1", "town": st["id"], "role": "miner"})
 	var worker_holds: Dictionary = scan_town.take_order({"id": "w1", "town": st["id"], "role": "worker"})
+	scan_town.cfg["roads_first"] = roads_first
 	var kit: Array = [{"id": "stone_axe", "class": "axe", "uses": 9.0}, {"id": "wooden_hoe", "class": "hoe", "uses": 9.0}]
 	var road_job: Dictionary = {"kind": "road", "workers": ["w1", "w2"]}
 	check(scan_town._hold_for({"id": "w1", "tools": kit}, road_job) == ["wooden_hoe", "hoe"] and scan_town._hold_for({"id": "w2", "tools": kit}, road_job) == ["stone_axe", "axe"]
@@ -1270,7 +1274,9 @@ func _init() -> void:
 	ht["id"] = "ht_test"   # its own town for take_order (town_of)
 	var digger: Dictionary = {"id": "m9", "town": ht["id"], "role": "miner", "tools": [{"id": "stone_pickaxe", "class": "pick", "uses": 99}]}
 	scan_town.towns.append(ht)
+	scan_town.cfg["roads_first"] = []   # the wagon switch, not the road rule
 	var digger_order: Dictionary = scan_town.take_order(digger)
+	scan_town.cfg["roads_first"] = roads_first
 	check(bool(ht.get("miners_build", false)) and str(digger_order.get("kind", "")) == "build", "3.2 days of hauling at the digs: the miners build (%s)" % str(digger_order.get("id", "")))
 	ht_mines[0]["dig"] = {"3": 700}
 	scan_town._miners_switch(ht)
