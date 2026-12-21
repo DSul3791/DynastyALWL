@@ -7,6 +7,7 @@ extends RefCounted
 const StanceScript := preload("res://src/client/stance.gd")
 const BasicLookScript := preload("res://src/client/basic_look.gd")
 const WornSync := preload("res://src/client/worn_sync.gd")
+const SwimRules := preload("res://src/shared/swim.gd")
 
 const WALK_MIN_PACE := 0.6              # below this horizontal speed (m/s) the body stands still
 const JOG_FROM := 2.2                   # walk to jog (m/s); 1.8 when already jogging or running, so the clip does not flicker at the limit
@@ -168,6 +169,32 @@ static func clip_for(avatar, stance: int, velocity: Vector3, basis: Basis, on_fl
 # Returns the clip to play instead of the usual one, "" for none. A body without these clips (the generated body, the old ragdoll) always gets "". The one-shots
 # play for the clip's own length; swimming holds for as long as it lasts. State between frames lives in meta on the avatar.
 const HOOK_CLIPS := ["swim", "swim_idle", "drink", "sit_down", "stand_up", "wake_up"]
+
+# Swimming head (Dave 21 Dec 2026, R-PLAYER-SWIM-REST): every body, any culture or size (a 1.32 m dwarf, a 1.88 m elf), swims with its head just above
+# the water. swim.gd floats the 1.8 m capsule; the drawn body is moved up or down so its head mount (about eye level) rides SWIM_HEAD_ABOVE_WATER_M
+# over the surface at the float line: chin at the water, eyes and crown out. The same height as the first-person eye (stance.gd EYE_Y 0.7).
+const SWIM_HEAD_ABOVE_WATER_M := 0.17
+const SWIM_LIFT_RATE := 6.0             # per second, how fast the lift follows (the swim clip's own small head bob stays)
+const SWIM_LIFT_MAX_M := 0.9
+
+
+# The height (m) to add to the drawn body's feet-on-the-ground position while `swimming`; 0 on land. `avatar` is the drawn body (head_mount), its
+# parent the capsule's centre (the player's body, or a remote player's node). The head is read from the pose as drawn, so any clip or size fits.
+static func swim_lift(avatar: Node3D, swimming: bool, delta: float) -> float:
+	var lift: float = float(avatar.get_meta("swim_lift", 0.0))
+	var want: float = 0.0
+	var head: Variant = avatar.get("head_mount")
+	var parent: Node3D = avatar.get_parent() as Node3D
+
+	if swimming and head is Node3D and parent != null and (head as Node3D).is_inside_tree():
+		var head_y: float = parent.to_local((head as Node3D).global_position).y - avatar.position.y   # head over the body's own origin (its feet)
+		var foot_y: float = -SwimRules.BODY_HEIGHT_M * 0.5   # the drawn body's origin without a lift: the capsule's bottom
+		var water_y: float = SwimRules.BODY_HEIGHT_M * 0.5 - SwimRules.HEAD_ABOVE_M   # the surface over the capsule's centre at the float line
+		want = clampf(water_y + SWIM_HEAD_ABOVE_WATER_M - foot_y - head_y, -SWIM_LIFT_MAX_M, SWIM_LIFT_MAX_M)
+
+	lift = want if absf(want - lift) < 0.002 else lerpf(lift, want, clampf(SWIM_LIFT_RATE * delta, 0.0, 1.0))
+	avatar.set_meta("swim_lift", lift)
+	return lift
 
 
 static func hook_clip(avatar, ctx: Dictionary, pace: float, delta: float) -> String:

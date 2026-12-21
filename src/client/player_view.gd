@@ -441,6 +441,7 @@ func _animate(b: Dictionary, velocity: Vector3, step: float) -> void:
 	rig.set_meta("lie_rest", lie_rest(b, step))   # lying: asleep or on a bed the sleep pose, else the crawl (avatar_driver.gd)
 	rig.set_meta("bow_pose", arm_pose(b))   # the bow raised or drawn (162): both arms in the aim (dynasty_body.gd _bow_aim)   # the arm carries it up in front (dynasty_body.gd _torch_carry), as held_item.gd torch_in_left
 	var clip: String = AvatarDriver.clip_for(rig, stance, flat, node.global_transform.basis, true, pace, rig.current(), carrying, step)
+	rig.position.y = -float(StanceScript.SHAPE_HEIGHT[StanceScript.STAND]) * 0.5 + AvatarDriver.swim_lift(rig, swimming, step)   # head just above the water, any body size (R-PLAYER-SWIM-REST)
 	var hook: String = AvatarDriver.hook_clip(rig, {"swimming": swimming, "asleep": (state & ASLEEP) != 0, "stance": stance, "drink_stamp": 1 + (int(b.get("more", 0)) >> MORE_MEAL_SHIFT)}, pace, step)
 
 	if hook != "":
