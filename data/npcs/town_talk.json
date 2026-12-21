@@ -648,6 +648,108 @@
 					"end": true
 				}
 			}
+		},
+		"innkeeper": {
+			"barks": {
+				"greeting": [
+					"Welcome to the inn, friend. Come in and sit down.",
+					"Good to see you, friend. Hungry?"
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Come back any time. We never close."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "Something to eat, please.",
+							"goto": "food"
+						},
+						{
+							"text": "A room for the night.",
+							"goto": "room"
+						},
+						{
+							"text": "Who is here tonight?",
+							"goto": "who"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"food": {
+					"text": [
+						"Stew, bread, pie and tea. All hot.",
+						"Sit anywhere. Pick something."
+					],
+					"effects": [
+						{
+							"open_shop": true
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"room": {
+					"text": "A bed for the night.",
+					"effects": [
+						{
+							"inn_room": true
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"who": {
+					"text": [
+						"The town folk eat here after work. Sit with them, they like to talk.",
+						"We take turns. One of us is always here, day and night."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				}
+			}
 		}
 	}
 }
