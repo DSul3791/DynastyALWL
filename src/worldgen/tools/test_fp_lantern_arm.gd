@@ -54,9 +54,9 @@ func _initialize() -> void:
 	holder.add_child(cam)
 	arms.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(50.0)).scaled(Vector3.ONE * 0.85), Vector3(0.0, -0.3, 0.22))
 	mod.camera = cam
-	mod.rest = Vector3(-0.25, 0.19, -0.36)
+	mod.rest = Vector3(-0.27, 0.20, -0.44)
 	mod.pole_local = Vector3(-0.6, -1.0, 0.2)
-	mod.shoulder_local = Vector3(-0.18, -0.08, -0.05)
+	mod.shoulder_local = Vector3(-0.2, -0.02, -0.08)
 	mod._process_modification()
 	var moved: Vector3 = s.global_transform * TailDrag.global_of(s, arm).origin
 	wrist = s.global_transform * TailDrag.global_of(s, hand).origin
@@ -67,7 +67,7 @@ func _initialize() -> void:
 	check(bent > 0.85 and bent < 0.98, "the arm is out straight with a slight bend at the elbow (%.2f of full reach)" % bent)
 	var lp: Vector3 = lantern.global_position
 	var body_y: float = lp.y - 0.22   # held_item.gd LANTERN_BAIL_M: the body's middle under the ring
-	check(lp.z < -0.35 and lp.x < -0.15 and body_y > 0.0 and body_y / -lp.z < 0.2, "looking ahead, the lantern is on the left, its body a little above eye level (ring %s)" % str(lp))
+	check(lp.z < -0.45 and lp.x < -0.15 and body_y > 0.0 and body_y / -lp.z < 0.2, "looking ahead, the lantern is on the left, its body a little above eye level (ring %s)" % str(lp))
 
 	print("test_fp_lantern_arm: ", "PASS" if failures == 0 else "%d failures" % failures)
 	quit(1 if failures > 0 else 0)
