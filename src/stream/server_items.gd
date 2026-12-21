@@ -6900,6 +6900,9 @@ func _level_ground(at: Vector3, spots: Array, target: float, edits: Array, targe
 	_level_skipped = false
 
 	while worked < max_ops:
+		if worked > 0 and _level_until > 0 and Time.get_ticks_usec() > _level_until:
+			break   # a crew's step: out of its time (crew_level)
+
 		var best: Vector3 = Vector3.ZERO
 		var best_n: int = -1
 		var best_off: float = 0.0
@@ -8379,6 +8382,12 @@ func town_item_number(item_id: String) -> int:
 
 # A town crew levels a patch (server_town.gd): the hoe Level's stroke over `spots` (offsets from `at`) toward `target`, free (no hoe, no soil
 # to pay, as the foundation auto-level), at most `max_ops` edits. Returns the edits made: 0 when the patch is level or takes no more.
+# A crew's levelling step stops after its first edit once it has used CREW_LEVEL_BUDGET_MS (Lane A #2740: the landing steps took a median
+# 60 ms, max 316 ms, at 4 edits a step). The town takes its next step on a later tick.
+const CREW_LEVEL_BUDGET_MS := 20
+var _level_until: int = 0
+
+
 func crew_level(at: Vector3, spots: Array, target: float, max_ops: int) -> int:
 	if not dig_ground.is_valid() or not fill_ground.is_valid():
 		return 0
@@ -8390,7 +8399,9 @@ func crew_level(at: Vector3, spots: Array, target: float, max_ops: int) -> int:
 
 	var near: Array = edits_near.call(at, reach + LEVEL_SPHERE_M + 1.0) if edits_near.is_valid() else []
 	_crew_quiet = true
+	_level_until = Time.get_ticks_usec() + CREW_LEVEL_BUDGET_MS * 1000
 	var done: int = maxi(_level_ground(at, spots, target, near.duplicate(), [], [], Callable(), max_ops), 0)
+	_level_until = 0
 	_crew_quiet = false
 	return done
 
