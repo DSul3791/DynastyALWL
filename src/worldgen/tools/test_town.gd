@@ -320,6 +320,8 @@ func _test_startup() -> void:
 	var logs_before: int = (town.items as FakeItems).logs_left
 	check(town._build_take(t, camp, "log", 1) == 1 and (town.items as FakeItems).logs_left == logs_before - 1, "the camp's bench takes a log the centre clearing felled, before the haul (Lane A #2738: waited for 1 log)")
 	var job: Dictionary = t["jobs"][0]
+	var was_clock: float = clock
+	clock = floor(clock / DAY) * DAY + 8.0 * 3600.0   # 8 AM: the morning's tool making
 	var steps: int = 0
 
 	while steps < 500 and not town._tools_step(t, job):
@@ -328,6 +330,16 @@ func _test_startup() -> void:
 	check(int(job.get("picks_made", 0)) == 3 and ft.bought == 2 and int(t["funds_copper"]) == 4 and str(job["state"]) == "done", "3 crew pickaxes, 2 tools sold, then done for the day when the vendor buys no more (%d steps, %s)" % [steps, str(t.get("tool_stock", {}))])
 	town._reopen_tools(t)
 	check(str(job["state"]) == "open", "the tools order opens again the next day")
+	ft.room = {"hob": 1000}
+	clock = floor(clock / DAY) * DAY + 11.0 * 3600.0   # the shift began at 7: past startup.tools_hours
+	steps = 0
+
+	while steps < 500 and not town._tools_step(t, job):
+		steps += 1
+
+	check(str(job["state"]) == "done" and steps < 5, "a vendor that buys all day: the tool making still ends tools_hours after the shift starts (Lane A #2740: it held the crew all day)")
+	town._reopen_tools(t)
+	clock = was_clock
 	var talk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TownScript.TALK_PATH))
 	var said: Dictionary = TownScript._fill_talk(talk["roles"]["manager"], "Tom", "Town 1")
 	check(str(said["nodes"]["about"]["text"]).begins_with("I am Tom. I run Town 1.") and str(said["barks"]["greeting"][0]).contains("Hello, friend"), "each town role has its talk, the name and the town filled in (Dave 21 Dec 2026)")
