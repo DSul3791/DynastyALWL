@@ -4264,6 +4264,12 @@ func _tools_step(t: Dictionary, job: Dictionary) -> bool:
 	var kit: Dictionary = t.get("kit", {})
 	t["kit"] = kit
 	var crew_done: bool = int(job.get("picks_made", 0)) >= int(sc.get("crew_picks", 3))
+	var hour: float = fposmod(_now(), DAY_S) / 3600.0
+
+	if crew_done and (int(job.get("sold_day", 0)) >= int(sc.get("sell_day_most", 30)) or hour >= float(shift_hours()[0]) + float(sc.get("tools_hours", 3.0))):
+		job["sold_day"] = 0   # the morning's tool making is over (Lane A #2740: the vendors kept buying and it held the crew all day)
+		return _finish(t, job, "the morning's tools are done (%d sold in all); the crew goes to its other orders" % int(t.get("tools_sold", 0)))
+
 	var made: int = int(job.get("made", 0))
 	var tool_id: String = "stone_pickaxe" if not crew_done or made % 2 == 1 else "stone_axe"
 	var needs: Array = items.crew_recipe(tool_id).get("needs", []) if items != null else []
@@ -4309,6 +4315,7 @@ func _sell_tool(t: Dictionary, job: Dictionary, tool_id: String) -> bool:
 			if int(got[0]) > 0:
 				t["funds_copper"] = int(t["funds_copper"]) + int(got[1])
 				t["tools_sold"] = int(t.get("tools_sold", 0)) + 1
+				job["sold_day"] = int(job.get("sold_day", 0)) + 1
 				_log(t, "Tom sold a %s to %s for %d copper; funds %d copper" % [tool_id, str(npc_id), int(got[1]), int(t["funds_copper"])])
 				job["refused"] = 0
 				return false
@@ -4323,6 +4330,7 @@ func _sell_tool(t: Dictionary, job: Dictionary, tool_id: String) -> bool:
 	t["tool_stock"] = t.get("tool_stock", {})
 	t["tool_stock"][tool_id] = int(t["tool_stock"].get(tool_id, 0)) + 1
 	job["refused"] = 0
+	job["sold_day"] = 0
 	return _finish(t, job, "the vendors buy no more town tools today (%d sold in all); the crew goes to the centre" % int(t.get("tools_sold", 0)))
 
 
@@ -4726,7 +4734,10 @@ func work_spot(rec: Dictionary) -> Vector3:
 		at = Vector2(float(stop[0]), float(stop[1]))
 	elif str(job["kind"]) == "tools":
 		var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
-		at = stone + Vector2.from_angle(float(int(rec.get("slot", 0))) * 2.1) * float(cfg.get("startup", {}).get("spread_m", 10.0))   # each gathers on his own side of the founding stone
+		var staff_ids: Array = t.get("staff", [])
+		var k: int = maxi(staff_ids.find(str(rec.get("id", ""))), 0)
+		var spread: float = float(cfg.get("startup", {}).get("spread_m", 10.0))
+		return _v3(stone + Vector2.from_angle(float(k) * TAU / float(maxi(staff_ids.size(), 1))) * spread)   # each on his own side of the stone, by his place on the staff list (Dave 21 Dec 2026 picture: slots 0 and 3 stood on one spot, the names on top of each other)
 	elif int(job["row"]) < int(job["rows"]):
 		var row: Dictionary = _row_seg(t, job, int(job["row"]))
 		at = Vector2(row["a"].x, row["a"].z).lerp(Vector2(row["b"].x, row["b"].z), 0.5)
@@ -4754,7 +4765,7 @@ func _work(now: float) -> void:
 			var hands: float = 0.0
 
 			for id in job["workers"]:
-				if paid_today(str(id)) and has_tool(staff.get(str(id), {}), str(job["kind"])):
+				if paid_today(str(id)) and has_tool(staff.get(str(id), {}), str(job["kind"])) and _at_work(staff.get(str(id), {}), job):
 					hands += _speed(staff.get(str(id), {}), str(job["kind"]))
 
 			if hands > 0.0:
@@ -4782,6 +4793,21 @@ func _work(now: float) -> void:
 
 				if _step_job(t, job):
 					break
+
+
+# True when the worker stands at his work spot (Dave 21 Dec 2026: "stuff was getting built without anyone going near it"): only a worker within
+# work_near_m of it adds steps. No NPC or no spot (tests, the wagon): true.
+func _at_work(rec: Dictionary, job: Dictionary) -> bool:
+	if rec.is_empty() or npcs == null or not (npcs.npcs as Dictionary).has(str(rec.get("id", ""))) or bool(job.get("deliver", false)):
+		return true
+
+	var spot: Vector3 = work_spot(rec)
+
+	if spot == Vector3.INF:
+		return true
+
+	var pos: Vector3 = npcs.npcs[str(rec["id"])]["pos"]
+	return Vector2(spot.x - pos.x, spot.z - pos.z).length() <= float(cfg.get("work_near_m", 3.0))
 
 
 # One step of a job; true when the job is done.
