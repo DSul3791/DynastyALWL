@@ -571,8 +571,25 @@ func _meal_now(rec: Dictionary, seconds: float) -> String:
 
 # A staff member's bed roll before the inn stands: a ring day.camp_ring_m round the founding stone, by slot (outside the fire ring).
 func _camp_spot(t: Dictionary, rec: Dictionary) -> Vector3:
+	var n: int = maxi(int(cfg.get("camp", {}).get("beds", 9)), 1)
+	var slot: int = posmod(int(rec.get("slot", 0)), n)
+	var laid: Variant = t.get("camp_beds", {}).get(str(slot))   # the bed as Pax laid it (moved off a tree: _plan_camp)
+
+	if laid is Array:
+		return _v3(Vector2(float(laid[0]), float(laid[1])))
+
 	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
-	return _v3(stone + Vector2.from_angle(float(int(rec.get("slot", 0))) * TAU / 9.0 + 0.35) * float(cfg.get("day", {}).get("camp_ring_m", 8.0)))
+	return _v3(stone + Vector2.from_angle(float(slot) * TAU / float(n) + 0.35) * float(cfg.get("day", {}).get("camp_ring_m", 8.0)))
+
+
+# Off shift with no inn (Dave 21 Dec 2026: "they just vanished"): to the staff member's bed round the founding stone, asleep there.
+func _camp_night(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
+	var bed: Vector3 = _camp_spot(t, rec)
+
+	if Vector2(bed.x - npc["pos"].x, bed.z - npc["pos"].z).length() > 0.6:
+		return {"goal": _via_road(rec, npc, bed), "mps": 1.3}
+
+	return {"sleep": true}
 
 
 # A staff member's seat at the town fire: a ring round the founding stone, by slot.
@@ -615,12 +632,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 			if str(t_home.get("inn", {}).get("state", "")) == "built" or not t_home.has("centre"):
 				return {"away": true}   # off shift: at the inn (no houses yet)
 
-			var bed: Vector3 = _camp_spot(t_home, rec)   # no inn yet (Dave 21 Dec 2026: "they just vanished"): they camp round the founding stone
-
-			if Vector2(bed.x - npc["pos"].x, bed.z - npc["pos"].z).length() > 0.6:
-				return {"goal": _via_road(rec, npc, bed), "mps": 1.3}
-
-			return {"sleep": true}
+			return _camp_night(t_home, rec, npc)   # no inn yet: they camp round the founding stone
 
 		var seat: Vector3 = fire_spot(rec)
 
@@ -707,8 +719,11 @@ func _guard_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 	var paid: bool = int(rec.get("paid_day", -1)) >= _day(_now()) - (1 if hour < float(hours[0]) else 0)   # the night after midnight belongs to the day he was paid (wages come at 7:00)
 
-	if t.is_empty() or not t.has("centre") or not paid or day != (k % 2 == 0):
+	if t.is_empty() or not t.has("centre"):
 		return {"away": true}
+
+	if not paid or day != (k % 2 == 0):   # off duty (Lane A #2738: an off-duty guard went "away" 64 m out and vanished): the camp, as the others
+		return {"away": true} if str(t.get("inn", {}).get("state", "")) == "built" else _camp_night(t, rec, npc)
 
 	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
 	var stops: Array = _patrol_stops(t, stone) if day else []
@@ -2566,7 +2581,7 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 	if _bench_size(job) != bench_was:
 		return false   # parts gathered for something the workers make (_build_make): more next step
 
-	var none: String = _no_source(t, need["needs"]) if job.has("sites") else ""
+	var none: String = _no_source(t, need["needs"], job) if job.has("sites") else ""
 
 	if none != "":   # no part blocks a building (coordinator 20 Dec 2026, Dave's make-before-buy rule): a site whose good nobody sells and the town cannot make is left out
 		var out: Array = job.get("left_out", [])
@@ -2610,6 +2625,12 @@ static func _next_site(job: Dictionary, r: Array) -> void:
 
 # Up to `want` of `item` for the site from town stock: spare, what Tom bought, the yard's goods pile of that item (the sawyer's lumber too),
 # lumber sawn by hand from one yard log (the "Planks by hand" rate works.sawmill.lumber_a_log), then a part the workers make (_build_make).
+# A good the workers gather at no cost: free_goods, and for the camp (Lane A #2738: it waited on "16 stone still to buy") camp.gather, the
+# loose stone round the centre.
+func _gathered(job: Dictionary, item: String) -> bool:
+	return (cfg.get("free_goods", []) as Array).has(item) or (bool(job.get("camp", false)) and (cfg.get("camp", {}).get("gather", []) as Array).has(item))
+
+
 func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth: int = 0) -> int:
 	for store in ["spare", "stock"]:
 		var held: Dictionary = job.get(store, {})
@@ -2633,8 +2654,8 @@ func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth:
 			if got > 0:
 				return got
 
-	if (cfg.get("free_goods", []) as Array).has(item):
-		return want   # gathered by the workers at no cost (thread pick, open to Dave: sticks, straw, twine)
+	if _gathered(job, item):
+		return want   # gathered by the workers at no cost (thread pick, open to Dave: sticks, straw, twine; for the camp also loose stone)
 
 	if item.begins_with("log_"):   # one kind of log (oak for hardwood boards) off the yard's pile of that kind
 		for kind in y.get("pile_order", []):
@@ -2724,13 +2745,13 @@ func _raw_needs(item: String, count: int, out: Dictionary, depth: int = 0, t: Di
 
 # The first good in rows (or a good it is made from) that the town cannot get: not lumber or logs, not free, not on the yard's goods piles,
 # not made by the workers, and on no trader's shelf list. "" when the town can get them all (sold out for now still counts as a source).
-func _no_source(t: Dictionary, rows: Array) -> String:
+func _no_source(t: Dictionary, rows: Array, job: Dictionary = {}) -> String:
 	for row in rows:
 		var raw: Dictionary = {}
 		_raw_needs(str(row[0]), int(row[1]), raw, 0, t)
 
 		for item in raw:
-			if item in ["lumber", "log"] or str(item).begins_with("log_") or (cfg.get("free_goods", []) as Array).has(item) or _yard_has(t, item) or _town_makes(t, item):
+			if item in ["lumber", "log"] or str(item).begins_with("log_") or _gathered(job, item) or _yard_has(t, item) or _town_makes(t, item):
 				continue
 
 			if trade == null or not trade.town_item_stocked(item):
@@ -2773,7 +2794,7 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 			var stock: Dictionary = job.get("stock", {})
 			var left: int = int(raw[item]) - int(stock.get(item, 0)) - int(job.get("spare", {}).get(item, 0)) - _bench_size(job, item)
 
-			if item in ["lumber", "log"] or item.begins_with("log_") or (cfg.get("free_goods", []) as Array).has(item) or left <= 0 or (str(job["kind"]) == "build" and _yard_has(t, item)):
+			if item in ["lumber", "log"] or item.begins_with("log_") or _gathered(job, item) or left <= 0 or (str(job["kind"]) == "build" and _yard_has(t, item)):
 				continue   # the smith's ingots and fuel: bought even when the yard has a pile of that kind (it may be empty: ore ran short)
 
 			if _town_makes(t, item):   # made in town (Dave 20 Dec 2026): Tom buys only about buy_share of it, from outside sellers only (the traders; never the town's own stock)
@@ -4076,23 +4097,40 @@ func _plan_camp(t: Dictionary) -> void:
 	var mid: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
 	var rows: Array = []
 	var want: Array = [["campfire", mid, 0]]
+	var n_beds: int = maxi(int(cc.get("beds", 9)), 1)
+
+	for slot in n_beds:   # the beds before the benches: the benches wait for logs on the yard's piles
+		var spot: Vector3 = _camp_spot(t, {"slot": slot})
+		want.append([str(cc.get("bed_bp", "straw_bed")), Vector2(spot.x, spot.z), int(round(rad_to_deg(-TAU * float(slot) / float(n_beds)))), slot])
+
 	var n_b: int = int(cc.get("benches", 4))
 
 	for k in n_b:
 		var a: float = TAU * float(k) / float(maxi(n_b, 1)) + 0.4
 		want.append(["log_bench", mid + Vector2.from_angle(a) * float(cc.get("bench_m", 3.5)), int(round(rad_to_deg(-a - PI * 0.5)))])   # each bench side-on to the fire
 
-	for slot in int(cc.get("beds", 9)):
-		var spot: Vector3 = _camp_spot(t, {"slot": slot})
-		want.append([str(cc.get("bed_bp", "straw_bed")), Vector2(spot.x, spot.z), int(round(rad_to_deg(-TAU * float(slot) / 9.0)))])
+	var beds: Dictionary = {}
 
 	for w in want:
-		var got: Dictionary = items.crew_place_site(str(w[0]), _v3(w[1]), int(w[2]), str(t["id"]))
+		var got: Dictionary = {}
+		var at: Vector2 = w[1]
+
+		for nudge in [Vector2.ZERO, Vector2(1.5, 0.0), Vector2(-1.5, 0.0), Vector2(0.0, 1.5), Vector2(0.0, -1.5), Vector2(3.0, 0.0), Vector2(-3.0, 0.0)]:   # a tree in the way (Lane A #2738): a step aside
+			at = (w[1] as Vector2) + nudge
+			got = items.crew_place_site(str(w[0]), _v3(at), int(w[2]), str(t["id"]))
+
+			if got.has("id") or str(w[0]) == "campfire":
+				break
 
 		if got.has("id"):
-			rows.append([int(got["id"]), (w[1] as Vector2).x, (w[1] as Vector2).y, float(got.get("y", 0.0))])
+			rows.append([int(got["id"]), at.x, at.y, float(got.get("y", 0.0))])
+
+			if (w as Array).size() > 3:
+				beds[str(w[3])] = [at.x, at.y]
 		else:
 			_log(t, "Pax could not lay the camp's %s: %s" % [str(w[0]), str(got.get("why", "refused"))])
+
+	t["camp_beds"] = beds
 
 	if rows.is_empty():
 		return

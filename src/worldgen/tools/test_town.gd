@@ -293,6 +293,7 @@ func _test_startup() -> void:
 	check(kinds == ["tools", "clear", "haul", "build"] and int(t["jobs"][0]["prio"]) < 0, "the first days: tools first, then the centre clearing and its haul; the camp's build order (%s)" % str(kinds))
 	var camp: Dictionary = t["jobs"][3]
 	check(bool(camp.get("camp", false)) and int(camp["prio"]) < int(t["jobs"][0]["prio"]) and not town._waits_for_roads(t, camp), "the camp (fire, benches, beds) comes first and does not wait for the roads (Dave 21 Dec 2026)")
+	check(town._gathered(camp, "stone") and not town._gathered({"kind": "build"}, "stone") and (t.get("camp_beds", {}) as Dictionary).size() == int(town.cfg["camp"]["beds"]), "the camp's stone is gathered, not bought (Lane A #2738); each bed's spot is kept")
 	var job: Dictionary = t["jobs"][0]
 	var steps: int = 0
 
