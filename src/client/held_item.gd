@@ -140,8 +140,9 @@ var held_slot: int:                       # that key's pack slot (InventoryView.
 var holding: bool = true                  # false after the held slot's key is pressed again: hands empty
 const HOTBAR_SLOTS := 10
 var aiming: bool = false
-const LANTERN_FP_REST := Vector3(-0.22, -0.05, -0.42)   # first person: where the left fist holds the lantern's ring, camera-local (fp_lantern_arm.gd); its body (LANTERN_BAIL_M lower) shows low on the left looking ahead
-const LANTERN_FP_SHOULDER := Vector3(-0.2, -0.18, -0.05)   # first person, a lantern held: the left shoulder here, camera-local, so the ring is in reach (0.47 m arm) and the arm comes in from below the view
+const LANTERN_FP_REST := Vector3(-0.18, -0.12, -0.565)   # first person: where the lantern's ring is held, camera-local: in the left fist, the arm out forward (fp_lantern_arm.gd), its body (LANTERN_BAIL_M lower) low on the left looking ahead
+const LANTERN_FP_SHOULDER := Vector3(-0.18, -0.08, -0.05)  # first person, a lantern held: the left shoulder here, camera-local (the arms' rest pose has it 0.35 m behind the eye)
+const LANTERN_FP_WRIST := Vector3(-0.18, -0.11, -0.48)     # and the wrist here: 0.43 m from the shoulder, of the 0.47 m arm, so the arm is out forward with a slight bend at the elbow (Dave 21 Dec 2026)
 const LANTERN_BAIL_M := 0.22             # basic_look.gd "lantern": the top ring is this far above the look's middle; the fist holds the ring, the lantern hangs below
 const TORCH_PLACE_M := 3.0                # how far the crosshair reaches to stick a torch in the ground or on a wall
 var off_key: int = -1                     # the hotbar key carried in the left hand (items with "offhand": true: torch, shield), -1 for none
@@ -302,7 +303,7 @@ func setup(inventory_view, terrain_net, camera: Camera3D, world_root: Node3D, hu
 	_lantern_arm.name = "LanternArm"
 	_arms.skeleton.add_child(_lantern_arm)
 	_lantern_arm.camera = camera
-	_lantern_arm.rest = LANTERN_FP_REST
+	_lantern_arm.rest = LANTERN_FP_WRIST
 	_lantern_arm.pole_local = Vector3(-0.6, -1.0, 0.2)   # the elbow down and out to the left
 	_lantern_arm.shoulder_local = LANTERN_FP_SHOULDER
 
@@ -4819,7 +4820,7 @@ func _show_off_model(delta: float) -> void:
 		_hang_lantern()
 
 	if _lantern_arm != null:
-		# First person: the left arm reaches out so its fist holds the ring at LANTERN_FP_REST (where the eye sees it), the elbow down and out to the left;
+		# First person: the left arm is out forward (LANTERN_FP_SHOULDER to LANTERN_FP_WRIST), its fist round the ring, the elbow a little down and out;
 		# the lantern then hangs from that fist. Put away (a bow drawn) or third person: the clip's arm.
 		var held_fp: bool = lantern and _first_person and _off_model.visible and _off_model.get_parent() == _camera
 		_lantern_arm.lantern = _off_model if held_fp else null
