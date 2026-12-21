@@ -4137,7 +4137,7 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 	_logs.refresh_ground(centre, radius)   # the rolling world's ground copy there is built again from the ground as it is now
 
 	for id in logs_over:
-		_wake_log(id, true)
+		_wake_or_rest(id, true)
 
 	if loose.is_empty():
 		return
@@ -4147,7 +4147,7 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 	for id in loose:
 		_items[id]["pos"] = _edit_rest(_items[id]["pos"], centre, radius, near, fill)
 		_refile(id)
-		_wake_log(id, true)   # a log on ground that was dug or filled under it may roll, or fall
+		_wake_or_rest(id, true)   # a log on ground that was dug or filled under it may roll, or fall
 		_dirty = true
 
 
@@ -4487,7 +4487,7 @@ func _resettle_on(at: Vector3, reach: float) -> void:
 		if rest != it["pos"]:
 			it["pos"] = rest
 			_refile(id)
-			_wake_log(id)
+			_wake_or_rest(id)
 			_dirty = true
 
 
@@ -5483,6 +5483,52 @@ func _wake_log(id: int, undermined: bool = false) -> bool:
 	_log_awake.erase(id)   # a fresh push: its awake time starts again
 	_roll_look_in = 0.0   # look round it on the next tick
 	return true
+
+
+# A town crew's ground work (crew_level, crew_road_station, crew_mine) with no player near: a log it moves lies down on the ground at once and is
+# not put in the rolling world. Lane A #2740: road levelling woke the roadside logs one edit after another, and the log physics took a median
+# 144 ms a frame in the first minutes of a town. Nobody sees those logs roll; a player near (rolling.seen_m) sees them roll as before.
+var _crew_quiet: bool = false
+
+
+func _wake_or_rest(id: int, undermined: bool = false) -> void:
+	if not _crew_quiet or _logs.has(id) or _player_within(_items.get(id, {}).get("pos", Vector3.INF), float(_drops.get("rolling", {}).get("seen_m", 80.0))):
+		_wake_log(id, undermined)
+		return
+
+	var it: Dictionary = _items.get(id, {})
+
+	if not _free_log(it) or not _log_supported(it, undermined):
+		return
+
+	var ground: float = float(_ground_top(it["pos"].x, it["pos"].z))
+
+	if is_nan(ground):
+		return
+
+	if not it.has("rot_y"):
+		it["rot_y"] = fposmod(float(id) * GOLDEN_ANGLE, TAU)
+
+	var r: float = _log_r(it)
+	var xf: Transform3D = _log_xf(it)
+	xf.origin.y = ground + r
+	xf = _log_on_ground(xf, r)
+	var angles: Vector3 = LyingLogsScript.angles_of(xf.basis)
+	it["pos"] = xf.origin - Vector3(0.0, r, 0.0)
+	it["rot_y"] = angles.x
+	it["pitch"] = angles.y
+	it["spin"] = angles.z
+	_refile(id)
+	_roll_moved[id] = true   # the players near get the new pose with the next roll send
+	_dirty = true
+
+
+func _player_within(at: Vector3, reach: float) -> bool:
+	for peer in _peer_pos:
+		if int(peer) > 0 and Vector2((_peer_pos[peer] as Vector3).x - at.x, (_peer_pos[peer] as Vector3).z - at.z).length() <= reach:
+			return true
+
+	return false
 
 
 func _log_body(id: int, asleep: bool) -> bool:
@@ -7429,7 +7475,9 @@ func crew_road_station(seg: Dictionary, i: int) -> bool:
 	var done: bool = _road_fell(seg, t, 1) == 0
 
 	if done and i < int(seg["n"]):
+		_crew_quiet = true
 		done = _road_station(-1, null, seg["a"], seg["b"], i, int(seg["n"]), 1) == 0
+		_crew_quiet = false
 
 	_road_fresh.append_array(range(first_new, _next_id))   # the new pieces go out with the road's quick sync, to the players near it
 	_road_near.append((seg["a"] as Vector3).lerp(seg["b"], t))
@@ -7686,7 +7734,9 @@ func crew_mine(seg: Dictionary, reach: float, most: int, ore_share: float) -> Di
 	if int(it["count"]) <= 0 and (RockSkirt.variant_of(info) < 0 or RockSkirt.all_spent(info)):
 		_items.erase(best)
 
+	_crew_quiet = true
 	_resettle_on(pos, size_was)
+	_crew_quiet = false
 	_road_near.append(pos)
 	return {"pos": pos, "goods": goods.keys().map(func(k): return [int(k), int(goods[k])])}
 
@@ -8347,7 +8397,10 @@ func crew_level(at: Vector3, spots: Array, target: float, max_ops: int) -> int:
 		reach = maxf(reach, (offset as Vector2).length())
 
 	var near: Array = edits_near.call(at, reach + LEVEL_SPHERE_M + 1.0) if edits_near.is_valid() else []
-	return maxi(_level_ground(at, spots, target, near.duplicate(), [], [], Callable(), max_ops), 0)
+	_crew_quiet = true
+	var done: int = maxi(_level_ground(at, spots, target, near.duplicate(), [], [], Callable(), max_ops), 0)
+	_crew_quiet = false
+	return done
 
 
 
@@ -10382,6 +10435,8 @@ func _wood_tick(spent: float) -> void:
 	for row in _heat_rows():   # lit campfires and lit Fireplaces and braziers dry the wood round them alike
 		heat.append([row[0], float((row[1] as Dictionary).get("heat_radius_m", 4.0))])
 
+	var rain_of_cell: Dictionary = {}
+
 	for id in _items:
 		var it: Dictionary = _items[id]
 
@@ -10395,8 +10450,19 @@ func _wood_tick(spent: float) -> void:
 			continue
 
 		var full: int = table.wet_units(int(it["number"]))
+		var wear: int = int(it.get("wear", 0))
+		var pos: Vector3 = it["pos"]
+		var cell: Vector3i = Vector3i(floori(pos.x / 32.0), floori(pos.y / 16.0), floori(pos.z / 32.0))   # weather is the same over a 32 m cell (16 m of height for snow): one weather call a cell a tick (town log piles hold many logs)
 
-		if _rain_here(it["pos"]) >= rain_from and not (cover_at.is_valid() and float(cover_at.call(it["pos"])) > 0.5):
+		if not rain_of_cell.has(cell):
+			rain_of_cell[cell] = _rain_here(pos)
+
+		var wet_here: bool = float(rain_of_cell[cell]) >= rain_from
+
+		if not wet_here and wear <= 0:   # dry and no rain: nothing changes, so no cover call
+			continue
+
+		if wet_here and not (cover_at.is_valid() and float(cover_at.call(pos)) > 0.5):
 			if int(it.get("wear", 0)) < full:
 				it["wear"] = full
 				_dirty = true

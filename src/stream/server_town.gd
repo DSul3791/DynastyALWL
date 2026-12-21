@@ -2472,7 +2472,7 @@ func _landing_logs(t: Dictionary, job: Dictionary) -> bool:
 	return true
 
 
-# A landing's boulder step (after its trees): every rock on it is broken, the stones onto its stockpile (or the yard with no wagon yet).
+# A landing's boulder step (after its trees): every rock on it is broken, the stones onto its stockpile for the wagon (_pack_off).
 # True while rock is left.
 func _landing_rocks(t: Dictionary, job: Dictionary) -> bool:
 	if bool(job.get("rocks_done", false)):
@@ -3752,7 +3752,7 @@ func _to_yard(job: Dictionary) -> void:
 # A full pack: to the yard on foot, or, once the town's wagon runs (_wagon_runs), onto the dig's piles by the road for the carter (Dave 20 Dec
 # 2026: the wagon fills with a mix at the dig site). One pile a kind, side by side works.wagon.dig_side_m off the piece's town end.
 func _pack_off(t: Dictionary, job: Dictionary) -> void:
-	if not _wagon_runs(t):
+	if not _wagon_runs(t) and str(job.get("kind", "")) != "landing":   # a landing's stones always go onto its own stockpile (Dave 21 Dec 2026: "put them into a stockpile"); Lane A #2740: landing 3's miner, sent on foot to the far yard with each pack, never came back to level it
 		_to_yard(job)
 		return
 
