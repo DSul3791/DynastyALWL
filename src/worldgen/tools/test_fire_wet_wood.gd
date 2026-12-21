@@ -50,6 +50,10 @@ func run(f, seconds: float, dt: float) -> void:
 		f._fires(step)
 		f._expire_items(step)
 		f._wood_tick(step)
+
+		while not f._wood_job.is_empty():   # the pass is spread over frames (wet_wood.budget_ms): the test finishes it at once
+			f._wood_tick(0.0)
+
 		t += step
 
 
