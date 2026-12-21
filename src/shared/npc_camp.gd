@@ -21,9 +21,10 @@ static func cfg() -> Dictionary:
 	return _cfg
 
 
+# The camp's centre: its tree, or with no tree (Dave 21 Dec 2026: the vendors circle their wagons round one large campfire on open grass) the fire.
 static func tree_spot() -> Vector2:
 	var tree: Dictionary = cfg().get("tree", {})
-	return Vector2(float(tree["x"]), float(tree["z"])) if tree.has("x") else Vector2(INF, INF)
+	return Vector2(float(tree["x"]), float(tree["z"])) if tree.has("x") else fire_spot()
 
 
 # Where the camp fire burns (x, z; the ground gives y), Vector2(INF, INF) with no camp.
@@ -114,17 +115,36 @@ static func seats() -> Array:
 		if (w.get("fire", {}) as Dictionary).has("x") and (w.get("tree", {}) as Dictionary).has("x"):
 			rows.append([Vector2(float(w["fire"]["x"]), float(w["fire"]["z"])), Vector2(float(w["tree"]["x"]), float(w["tree"]["z"])), (w.get("owners", []) as Array).filter(func(o): return o not in town and o not in own_chair)])
 
+	var ring_m: float = float(cfg().get("fire", {}).get("ring_m", 0.0))
+
 	for row in rows:
 		var fire: Vector2 = row[0]
-		var toward: float = (row[1] - fire).angle() if (row[1] as Vector2).is_finite() else 0.0
+		var toward: float = (row[1] - fire).angle() if (row[1] as Vector2).is_finite() and (row[1] - fire).length() > 0.1 else 0.0
 		var who: Array = row[2]
 
 		for k in who.size():
 			var a: float = toward + (deg_to_rad(SEAT_LONE_DEG) if who.size() == 1 else deg_to_rad(SEAT_SIDE_DEG) * lerpf(-1.0, 1.0, float(k) / float(who.size() - 1)))
 			var at: Vector2 = fire + Vector2.from_angle(a) * SEAT_M
+
+			if ring_m > 0.0 and fire == fire_spot():   # the wagon circle's one large fire (camp.json fire ring_m): each sitter ring_m out toward its own wagon, a household side by side
+				at = fire + Vector2.from_angle(_ring_angle(fire, str(who[k]), who)) * ring_m
 			_seats.append({"x": at.x, "z": at.y, "heading": (fire - at).angle(), "npc": str(who[k]), "fire": fire})
 
 	return _seats
+
+
+# A sitter's seat angle round the wagon circle's fire: toward its wagon; the sitters of one wagon RING_SPREAD apart, side by side.
+const RING_SPREAD := 0.5   # radians: 2.2 m apart at a 4.5 m ring
+
+
+static func _ring_angle(fire: Vector2, npc_id: String, who: Array) -> float:
+	var w: Dictionary = wagon_of(npc_id)
+
+	if w.is_empty():
+		return 0.0
+
+	var mates: Array = who.filter(func(o): return wagon_of(str(o)).get("x") == w["x"] and wagon_of(str(o)).get("z") == w["z"])
+	return (Vector2(float(w["x"]), float(w["z"])) - fire).angle() + RING_SPREAD * (float(mates.find(npc_id)) - float(mates.size() - 1) * 0.5)
 
 
 static func seat_of(npc_id: String) -> Dictionary:
