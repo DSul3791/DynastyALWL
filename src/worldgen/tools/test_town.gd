@@ -302,6 +302,8 @@ func _test_startup() -> void:
 	camp["workers"] = []
 	camp["state"] = "open"
 	town.towns.erase(t)
+	var logs_before: int = (town.items as FakeItems).logs_left
+	check(town._build_take(t, camp, "log", 1) == 1 and (town.items as FakeItems).logs_left == logs_before - 1, "the camp's bench takes a log the centre clearing felled, before the haul (Lane A #2738: waited for 1 log)")
 	var job: Dictionary = t["jobs"][0]
 	var steps: int = 0
 
@@ -314,6 +316,24 @@ func _test_startup() -> void:
 	var talk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TownScript.TALK_PATH))
 	var said: Dictionary = TownScript._fill_talk(talk["roles"]["manager"], "Tom", "Town 1")
 	check(str(said["nodes"]["about"]["text"]).begins_with("I am Tom. I run Town 1.") and str(said["barks"]["greeting"][0]).contains("Hello, friend"), "each town role has its talk, the name and the town filled in (Dave 21 Dec 2026)")
+
+
+# A town walker in a pocket open away from its goal walks out and round it (Lane A #2738: the sawyer stood all night at the sawmill), never jumps.
+func _test_walk_round() -> void:
+	var npcs = NpcsScript.new()
+	npcs.setup("")
+	npcs.ground_height = func(_x, _z): return 0.0
+	npcs.blocked = func(x, z): return (x > 1.0 and x < 2.0 and absf(z) < 4.0) or (x > -4.0 and x < 2.0 and absf(z) > 3.5 and absf(z) < 4.5)   # a pocket open away from the goal
+	var npc: Dictionary = {"pos": Vector3.ZERO, "heading": 0.0, "speed": 0.0, "state": 0}
+	var goal: Vector3 = Vector3(10.0, 0.0, 0.0)
+	var jump: float = 0.0
+
+	for i in 400:
+		var was: Vector3 = npc["pos"]
+		npcs._step_chore(npc, {"goal": goal, "mps": 1.3}, 0.5)
+		jump = maxf(jump, (npc["pos"] - was).length())
+
+	check(Vector2(npc["pos"].x - goal.x, npc["pos"].z - goal.z).length() < 1.0 and jump < 1.0, "boxed in: the walker goes out of the pocket and round to the goal (%s, longest step %.2f m)" % [str(npc["pos"]), jump])
 
 
 func _make() -> Array:
@@ -1355,5 +1375,6 @@ func _init() -> void:
 	check(parts > 32 and part_t["places"] == places and not part_t.has("scan_run"), "the scan in %d parts finds the same places" % parts)
 
 	_test_startup()
+	_test_walk_round()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)

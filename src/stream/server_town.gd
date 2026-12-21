@@ -2667,6 +2667,13 @@ func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth:
 			if int(items.crew_pile_take(int(y["piles"].get(kind, -1)), str(t["id"]), 1)[1]) > 0:
 				return int(cfg.get("works", {}).get("sawmill", {}).get("lumber_a_log", 6)) if item == "lumber" else 1   # a log of any kind off the yard's piles
 
+		if item == "log" and bool(job.get("camp", false)) and t.has("centre"):   # the camp before the haul: a log the centre clearing felled (Lane A #2738)
+			var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+			var loose: Array = items.crew_take_logs(_v3(stone), float(cfg.get("startup", {}).get("clear_m", 40.0)), 1)
+
+			if not loose.is_empty():
+				return 1
+
 		return 0
 
 	return _build_make(t, job, item, depth)
@@ -4788,6 +4795,9 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 		var look: int = int(job.get("look", 0))   # the row's ends and middle in turn, one a step: the flora chunks round each list their trees (trees_along)
 
 		if int(items.crew_clear_trees(row, [0.0, 0.5, 1.0][look])) > 0:
+			if str(job.get("kind", "")) == "clear":
+				_wake_smith(t)   # a felled log at the centre: the camp's benches may wait for one (Lane A #2738)
+
 			return false   # one tree a step
 
 		job["look"] = (look + 1) % 3
