@@ -37,10 +37,14 @@ func _wagon() -> void:
 	var at: Vector2 = HobWagon.spot()
 	var row: Dictionary = HobWagon.cfg()
 	check(at.x != INF, "camp.json has the wagon")
-	check(at.x < tree.x and fire.x > tree.x, "the wagon stands behind the tree, the fire in front (wagon x %.1f, tree %.1f, fire %.1f)" % [at.x, tree.x, fire.x])
+	if NpcCamp.cfg().has("tree"):
+		check(at.x < tree.x and fire.x > tree.x, "the wagon stands behind the tree, the fire in front (wagon x %.1f, tree %.1f, fire %.1f)" % [at.x, tree.x, fire.x])
+		var half_wide: float = float(row["solid"][1][2]) * float(row["scale"])
+		check(at.distance_to(tree) - half_wide >= float(NpcCamp.cfg()["tree"]["shelter_m"]), "its body is outside the tree's crown")
+	else:   # the wagon circle (Dave 21 Dec 2026): Hob's wagon on the ring round the one large fire
+		check(at.distance_to(fire) > 9.0 and at.distance_to(fire) < 15.0, "the wagon stands on the ring round the fire (%.1f m)" % at.distance_to(fire))
+
 	check(at.distance_to(tree) <= float(NpcCamp.cfg().get("keep_m", 8.0)), "the wagon stands inside the camp's keep (nothing put down beside it)")
-	var half_wide: float = float(row["solid"][1][2]) * float(row["scale"])
-	check(at.distance_to(tree) - half_wide >= float(NpcCamp.cfg()["tree"]["shelter_m"]), "its body is outside the tree's crown")
 	check(ResourceLoader.exists(str(row.get("model", ""))), "the wagon's model is there (%s)" % str(row.get("model", "")))
 	check(ResourceLoader.exists(str(row.get("model_low", ""))), "its light copy for Low is there (%s)" % str(row.get("model_low", "")))
 	HobWagon.low = true

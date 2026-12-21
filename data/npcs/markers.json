@@ -4,80 +4,80 @@
 		{
 			"id": "bed_1",
 			"kind": "bed",
-			"x": 58435.0,
-			"z": 71361.7,
+			"x": 58395.0,
+			"z": 71275.7,
 			"slots": 1,
 			"yaw": 45
 		},
 		{
 			"id": "bed_2",
 			"kind": "bed",
-			"x": 58445.0,
-			"z": 71361.7,
+			"x": 58405.0,
+			"z": 71275.7,
 			"slots": 1,
 			"yaw": 135
 		},
 		{
 			"id": "chair_1",
 			"kind": "chair",
-			"x": 58437.0,
-			"z": 71363.7,
+			"x": 58397.0,
+			"z": 71277.7,
 			"slots": 1,
 			"yaw": 45
 		},
 		{
 			"id": "chair_2",
 			"kind": "chair",
-			"x": 58443.0,
-			"z": 71363.7,
+			"x": 58403.0,
+			"z": 71277.7,
 			"slots": 1,
 			"yaw": 135
 		},
 		{
 			"id": "post_1",
 			"kind": "post",
-			"x": 58443.0,
-			"z": 71370.7,
+			"x": 58403.0,
+			"z": 71284.7,
 			"slots": 1,
 			"yaw": -127
 		},
 		{
 			"id": "post_2",
 			"kind": "post",
-			"x": 58437.0,
-			"z": 71370.7,
+			"x": 58397.0,
+			"z": 71284.7,
 			"slots": 1,
 			"yaw": -53
 		},
 		{
 			"id": "table_1",
 			"kind": "table",
-			"x": 58440.0,
-			"z": 71359.7,
+			"x": 58400.0,
+			"z": 71273.7,
 			"slots": 2,
 			"yaw": 0
 		},
 		{
 			"id": "square_1",
 			"kind": "square",
-			"x": 58440.0,
-			"z": 71372.7,
+			"x": 58400.0,
+			"z": 71286.7,
 			"slots": 3,
 			"yaw": 0
 		},
 		{
 			"id": "shelter_1",
 			"kind": "shelter",
-			"x": 58435.0,
-			"z": 71367.7,
+			"x": 58395.0,
+			"z": 71281.7,
 			"slots": 2,
 			"yaw": 0
 		},
 		{
 			"id": "shelter_2",
 			"kind": "shelter",
-			"x": 58445.0,
-			"z": 71367.7,
+			"x": 58405.0,
+			"z": 71281.7,
 			"slots": 2,
 			"yaw": 180
 		},
@@ -86,160 +86,160 @@
 			"kind": "post",
 			"npc": "hob",
 			"clear": false,
-			"x": 58445.0,
-			"z": 71334.65,
+			"x": 58392.0,
+			"z": 71314.0,
 			"slots": 1,
-			"yaw": -51
+			"yaw": 0.0
 		},
 		{
 			"id": "camp_edda",
 			"kind": "chair",
 			"npc": "edda",
 			"clear": false,
-			"x": 58445.0,
-			"z": 71329.65,
+			"x": 58396.1,
+			"z": 71311.75,
 			"slots": 1,
-			"yaw": 51
+			"yaw": 30.0
 		},
 		{
 			"id": "post_cadoc",
 			"kind": "post",
 			"npc": "cadoc",
 			"clear": false,
-			"x": 58428.19,
-			"z": 71338.32,
+			"x": 58394.96,
+			"z": 71307.67,
 			"slots": 1,
-			"yaw": -21.3
+			"yaw": 51.5
 		},
 		{
 			"id": "bed_cadoc",
 			"kind": "bed",
 			"npc": "cadoc",
 			"clear": false,
-			"x": 58425.02,
-			"z": 71340.64,
+			"x": 58394.06,
+			"z": 71306.11,
 			"slots": 1,
-			"yaw": 158.7
+			"yaw": -127.0
 		},
 		{
 			"id": "post_tobin",
 			"kind": "post",
 			"npc": "tobin",
 			"clear": false,
-			"x": 58427.52,
-			"z": 71323.72,
+			"x": 58402.96,
+			"z": 71306.47,
 			"slots": 1,
-			"yaw": 50.9
+			"yaw": 111.5
 		},
 		{
 			"id": "bed_tobin",
 			"kind": "bed",
 			"npc": "tobin",
 			"clear": false,
-			"x": 58424.13,
-			"z": 71322.0,
+			"x": 58403.86,
+			"z": 71304.91,
 			"slots": 1,
-			"yaw": -155.7
+			"yaw": -67.0
 		},
 		{
 			"id": "post_marga",
 			"kind": "post",
 			"npc": "marga",
 			"clear": false,
-			"x": 58426.78,
-			"z": 71325.36,
+			"x": 58405.04,
+			"z": 71307.67,
 			"slots": 1,
-			"yaw": -2.3
+			"yaw": 128.5
 		},
 		{
 			"id": "bed_marga",
 			"kind": "bed",
 			"npc": "marga",
 			"clear": false,
-			"x": 58423.25,
-			"z": 71323.95,
+			"x": 58405.94,
+			"z": 71306.11,
 			"slots": 1,
-			"yaw": -155.7
+			"yaw": -53.0
 		},
 		{
 			"id": "post_durgrim",
 			"kind": "post",
 			"npc": "durgrim",
 			"clear": false,
-			"x": 58427.33,
-			"z": 71309.74,
+			"x": 58408.0,
+			"z": 71312.8,
 			"slots": 1,
-			"yaw": 78.1
+			"yaw": 171.5
 		},
 		{
 			"id": "bed_durgrim",
 			"kind": "bed",
 			"npc": "durgrim",
 			"clear": false,
-			"x": 58425.1,
-			"z": 71306.66,
+			"x": 58409.8,
+			"z": 71312.8,
 			"slots": 1,
-			"yaw": -128.5
+			"yaw": -7.0
 		},
 		{
 			"id": "post_kesska",
 			"kind": "post",
 			"npc": "kesska",
 			"clear": false,
-			"x": 58425.92,
-			"z": 71310.86,
+			"x": 58408.0,
+			"z": 71315.2,
 			"slots": 1,
-			"yaw": 24.9
+			"yaw": -171.5
 		},
 		{
 			"id": "bed_kesska",
 			"kind": "bed",
 			"npc": "kesska",
 			"clear": false,
-			"x": 58423.42,
-			"z": 71307.99,
+			"x": 58409.8,
+			"z": 71315.2,
 			"slots": 1,
-			"yaw": -128.5
+			"yaw": 7.0
 		},
 		{
 			"id": "post_ithren",
 			"kind": "post",
 			"npc": "ithren",
 			"clear": false,
-			"x": 58414.93,
-			"z": 71332.03,
+			"x": 58404.0,
+			"z": 71320.93,
 			"slots": 1,
-			"yaw": 0.2
+			"yaw": -120.0
 		},
 		{
 			"id": "bed_ithren",
 			"kind": "bed",
 			"npc": "ithren",
 			"clear": false,
-			"x": 58411.13,
-			"z": 71333.01,
+			"x": 58404.9,
+			"z": 71322.49,
 			"slots": 1,
-			"yaw": -179.8
+			"yaw": 60.0
 		},
 		{
 			"id": "post_wren",
 			"kind": "post",
 			"npc": "wren",
 			"clear": false,
-			"x": 58414.76,
-			"z": 71358.46,
+			"x": 58396.0,
+			"z": 71320.93,
 			"slots": 1,
-			"yaw": -42.0
+			"yaw": -60.0
 		},
 		{
 			"id": "bed_wren",
 			"kind": "bed",
 			"npc": "wren",
 			"clear": false,
-			"x": 58412.6,
-			"z": 71361.75,
+			"x": 58395.1,
+			"z": 71322.49,
 			"slots": 1,
-			"yaw": 138.0
+			"yaw": 120.0
 		}
 	]
 }
