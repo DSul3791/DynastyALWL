@@ -3266,6 +3266,10 @@ func finish_tasks() -> void:
 		WorkerThreadPool.wait_for_task_completion(_mid_task)
 		_mid_task = -1
 
+	if _seasonal_task != -1:   # Lane A on #2756: freed while it ran, the worker met a null mutex at shutdown
+		WorkerThreadPool.wait_for_task_completion(_seasonal_task)
+		_seasonal_task = -1
+
 
 # The drawing of a chunk at a level, as plain data (safe on a worker thread): per group of
 # one species, part and model a MultiMesh buffer; trunk colliders; glow lights.

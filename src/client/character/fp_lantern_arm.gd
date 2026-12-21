@@ -34,6 +34,9 @@ func _process_modification() -> void:
 	if _ids.is_empty():
 		_ids = [s.find_bone("arm_l"), s.find_bone("forearm_l"), s.find_bone("hand_l")]
 
+		for mesh in s.find_children("*", "GeometryInstance3D", true, false):
+			(mesh as GeometryInstance3D).extra_cull_margin = maxf((mesh as GeometryInstance3D).extra_cull_margin, 1.0)   # the arm reaches far out of its mesh's box (Lane A on #2756: culled looking ahead, the lantern hung in the air)
+
 	if _ids.has(-1):
 		return
 
