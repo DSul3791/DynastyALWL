@@ -11,6 +11,7 @@ extends RefCounted
 # lowest prio whose "after" orders are done, or helps the busiest one; at the end of the shift every order stops and keeps its front.
 # Everything is game rules: no LLM in this build. Saved whole in town.json beside the other server store files.
 
+const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file: whole-file writes
 const CFG_PATH := "res://data/npcs/town.json"
 const TALK_PATH := "res://data/npcs/town_talk.json"   # the staff's talk by role (Dave 21 Dec 2026: "Hello Friend", simple scripts for their roles)
@@ -21,6 +22,7 @@ const DAY_S := 86400.0
 var cfg: Dictionary = {}
 var store_dir: String = ""
 var towns: Array = []                # [{id, name, x, z, reserve_m, radius_m, founded_by, founded_s, founded_unix, funds_copper, hall, staff, paid_day, log}]
+var _at_stalls: bool = false          # Tom stands at the vendors' stalls on his round: _arm_guard buys there (buy_in_person)
 var staff: Dictionary = {}           # npc id -> {id, town, name, role, outfit, traits, skills, wage_copper, hired_s, paid_day, slot}
 var game_seconds: Callable           # () -> game seconds (game_clock.seconds)
 var ground_height: Callable          # (x, z) -> height
@@ -898,6 +900,12 @@ func _arm_guard(t: Dictionary, rec: Dictionary, reserve: int) -> void:
 			return
 
 	if str(rec.get("weapon", "")) != "" or trade == null:
+		return
+
+	if bool(cfg.get("buy_in_person", false)) and not _at_stalls:
+		t["buy_due"] = _day(_now())   # Tom buys it at the vendors' stalls on his round (Lane A #2750: spears were bought from afar)
+		t["buy_reserve"] = reserve
+		_dirty = true
 		return
 
 	for item in cfg.get("guards", {}).get("buy", []):
@@ -4703,14 +4711,29 @@ static func _bag_size(t: Dictionary) -> int:
 	return n
 
 
-# Where vendor `npc_id` stands now: his record's place, or his stall when no player is near (not placed: Lane A #2750 read 0, 0). INF: none.
+# Where vendor `npc_id` stands now: his record's place when a player is near (placed), else his stall: by his wagon's door in the vendors'
+# camp (camp.json caravan), or his package's marker when that is within camp_m of the camp fire (Hob). INF: away, or none in the camp
+# (Lane A #2750: unplaced records read 0, 0, and a marker 360 m out held Tom there all afternoon).
 func _stall_of(npc_id: String) -> Vector3:
 	var vendor: Dictionary = (npcs.npcs as Dictionary).get(npc_id, {}) if npcs != null else {}
 
 	if vendor.is_empty() or bool(vendor.get("away", false)):
 		return Vector3.INF
 
-	var stall: Vector3 = vendor["pos"] if bool(vendor.get("placed", true)) else npcs._anchor(vendor)
+	if bool(vendor.get("placed", true)):
+		return _v3(Vector2(vendor["pos"].x, vendor["pos"].z))
+
+	var wagon: Dictionary = NpcCamp.wagon_of(npc_id)
+
+	if not wagon.is_empty():
+		return _v3(NpcCamp.wagon_door(wagon))
+
+	var stall: Vector3 = npcs._anchor(vendor)
+	var fire: Vector2 = NpcCamp.fire_spot()
+
+	if not fire.is_finite() or Vector2(stall.x, stall.z).distance_to(fire) > float(cfg.get("startup", {}).get("camp_m", 60.0)):
+		return Vector3.INF
+
 	return _v3(Vector2(stall.x, stall.z))
 
 
@@ -4805,6 +4828,17 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 			continue
 
 		if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > near_m:
+			var now_ms: int = Time.get_ticks_msec()
+
+			if str(round.get("to", "")) != str(left[0]) or now_ms < int(round.get("ms", 0)):
+				round["to"] = str(left[0])
+				round["ms"] = now_ms
+
+			if now_ms - int(round["ms"]) > int(float(sc.get("walk_s", 600.0)) * 1000.0):
+				_log(t, "Tom cannot get to %s at %d, %d; he goes on to the next" % [str(left[0]), int(at.x), int(at.z)])
+				left.pop_front()   # no way there (water, a cliff): the next
+				return {"work": false}
+
 			return {"goal": _via_road(rec, npc, at), "mps": 1.6}   # he walks there with the goods
 
 		for tool_id in bag.keys():
@@ -4824,12 +4858,19 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 				if str(j.get("kind", "")) == "tools":
 					j["sold_day"] = int(j.get("sold_day", 0)) + int(got[0])
 
-			_log(t, "Tom sold %d %s to %s for %d copper; funds %d copper" % [int(got[0]), tool_id, str(left[0]), int(got[1]), int(t["funds_copper"])])
+			_log(t, "Tom sold %d %s to %s at %d, %d for %d copper; funds %d copper" % [int(got[0]), tool_id, str(left[0]), int(at.x), int(at.z), int(got[1]), int(t["funds_copper"])])
 
 		_sell_lot_to(t, lot, str(left[0]), str(rec.get("name", "Tom")))
 
 		if bool(round.get("buy", false)):   # at the vendors' camp: the day's buys for the works and the horse (the sellers stand together)
 			round["buy"] = false
+			_log(t, "Tom buys for the works at %s's stall, %d, %d" % [str(left[0]), int(at.x), int(at.z)])
+			_at_stalls = true   # an unarmed guard's weapon bought here, in person
+
+			for id in t.get("staff", []):
+				_arm_guard(t, staff.get(str(id), {}), int(t.get("buy_reserve", 0)))
+
+			_at_stalls = false
 			_buy_for_builds(t, int(t.get("buy_reserve", 0)))
 			_buy_horse(t, int(t.get("buy_reserve", 0)))
 
