@@ -569,6 +569,12 @@ func _meal_now(rec: Dictionary, seconds: float) -> String:
 	return ""
 
 
+# A staff member's bed roll before the inn stands: a ring day.camp_ring_m round the founding stone, by slot (outside the fire ring).
+func _camp_spot(t: Dictionary, rec: Dictionary) -> Vector3:
+	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+	return _v3(stone + Vector2.from_angle(float(int(rec.get("slot", 0))) * TAU / 9.0 + 0.35) * float(cfg.get("day", {}).get("camp_ring_m", 8.0)))
+
+
 # A staff member's seat at the town fire: a ring round the founding stone, by slot.
 func fire_spot(rec: Dictionary) -> Vector3:
 	var t: Dictionary = town_of(str(rec["town"]))
@@ -604,7 +610,17 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 
 	if not on_shift(_now()):
 		if _meal_now(rec, _now()) == "":
-			return {"away": true}   # off shift: at home or at the inn (no houses yet), so nobody stands in the dark
+			var t_home: Dictionary = town_of(str(rec["town"]))
+
+			if str(t_home.get("inn", {}).get("state", "")) == "built" or not t_home.has("centre"):
+				return {"away": true}   # off shift: at the inn (no houses yet)
+
+			var bed: Vector3 = _camp_spot(t_home, rec)   # no inn yet (Dave 21 Dec 2026: "they just vanished"): they camp round the founding stone
+
+			if Vector2(bed.x - npc["pos"].x, bed.z - npc["pos"].z).length() > 0.6:
+				return {"goal": _via_road(rec, npc, bed), "mps": 1.3}
+
+			return {"sleep": true}
 
 		var seat: Vector3 = fire_spot(rec)
 

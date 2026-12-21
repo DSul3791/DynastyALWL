@@ -373,7 +373,7 @@ func _init() -> void:
 	var npc: Dictionary = npcs.npcs["town_1_npc3"]
 	check(not town.plan(npc).has("away"), "on shift: not away")
 	clock = floor(clock / DAY) * DAY + 22.0 * 3600.0
-	check(town.plan(npc).has("away"), "at night: away")
+	check(town.plan(npc).has("sleep") or town.plan(npc).has("goal"), "at night, no inn yet: to his bed roll by the founding stone, never gone (Dave 21 Dec 2026)")
 
 	# The worker day (plan stage 6): breakfast at the town fire before the shift, wages less two meals (paid to the meal vendor) at 7 AM,
 	# dinner at the fire after the shift, then home.
@@ -461,14 +461,14 @@ func _init() -> void:
 	clock = day0 + 19.0 * 3600.0
 	check(town.plan(npc).has("face"), "7 PM: dinner at the fire")
 	clock = day0 + 22.5 * 3600.0
-	check(town.plan(npc).has("away"), "10:30 PM: home to sleep")
+	check(town.plan(npc).has("sleep") or town.plan(npc).has("goal"), "10:30 PM: to sleep at the camp")
 	var day_off: float = day0
 
 	while town._work_day(day_off):
 		day_off += DAY
 
 	clock = day_off + 6.5 * 3600.0
-	check(town.plan(npc).has("away"), "a day off: no breakfast at the fire")
+	check(not town.plan(npc).has("face"), "a day off: no breakfast at the fire")
 	town.trade = null
 	clock = night_clock
 
