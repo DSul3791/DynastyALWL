@@ -7429,6 +7429,11 @@ func crew_log_fell(seg: Dictionary, reach: float, may_cut: Callable) -> Dictiona
 
 	var a: Vector2 = Vector2(seg["a"].x, seg["a"].z)
 	var b: Vector2 = Vector2(seg["b"].x, seg["b"].z)
+
+	if not seg.has("grown"):
+		seg["grown"] = true   # the planted trees that grew up on the piece (Dave 21 Dec 2026: the loggers recut a section once it grows back): trees_along lists placer trees only
+		_list_grown(seg, a, b, reach)
+
 	var more: Array = trees_along.call(seg["a"], seg["b"], reach, (seg["a"] as Vector3).lerp(seg["b"], 0.5), seg["chunks"])
 
 	for found in more:
@@ -7495,7 +7500,87 @@ func crew_log_drop(seg: Dictionary) -> bool:
 	var first_new: int = _next_id
 	_road_drop(drop[0], drop[1], float(drop[2]))
 	_road_fresh.append_array(range(first_new, _next_id))
+	var litter: Array = seg.get("litter", [])   # the crown's and the stump's pieces, for the cleanup (crew_pick_litter)
+	seg["litter"] = litter
+
+	for id in range(first_new, _next_id):
+		if _items.has(id) and not _items[id].has("rot_y"):
+			litter.append(id)
 	_road_near.append(drop[0]["position"])
+	return true
+
+
+# The grown planted trees (saplings past SAPLING_GROWN_S, dynamic_tree_info) within `reach` of the line a-b, on seg["trees"] as crew_log_fell lists them.
+func _list_grown(seg: Dictionary, a: Vector2, b: Vector2, reach: float) -> void:
+	var now_s: float = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
+
+	for sapling in _saplings:
+		if now_s - float(sapling["planted_at"]) < SAPLING_GROWN_S:
+			continue
+
+		var p: Vector2 = Vector2(sapling["pos"].x, sapling["pos"].z)
+		var off: Vector2 = SurveyLine.offset(a, b, p)
+
+		if off.x > reach:
+			continue
+
+		var id: int = (int(sapling["species"]) << 16) | (0xFFFF - int(sapling["slot"]))
+		seg["trees"].append([Vector2i(int(sapling["chunk"][0]), int(sapling["chunk"][1])), id, off.x, 0.0])
+
+
+# A town logger's cleanup (Dave 21 Dec 2026: "clean up all the branches sticks seeds and leaves"). The first call breaks up the stumps left
+# standing within `reach` of the piece's line (a player's felling leaves one; a town felling takes it out with the tree). Then up to `most` of the
+# loose pieces the felling left (seg["litter"], crew_log_drop) are picked up. Returns [[item number, count], ...]; [] when none is left.
+func crew_pick_litter(seg: Dictionary, reach: float, most: int) -> Array:
+	var litter: Array = seg.get("litter", [])
+	seg["litter"] = litter
+
+	if not seg.has("stumps_out"):
+		seg["stumps_out"] = true
+		var a: Vector2 = Vector2(seg["a"].x, seg["a"].z)
+		var b: Vector2 = Vector2(seg["b"].x, seg["b"].z)
+
+		for id in _ids_near((seg["a"] as Vector3).lerp(seg["b"], 0.5), reach + a.distance_to(b) * 0.5):
+			var it: Dictionary = _items.get(id, {})
+
+			if it.is_empty() or not it.has("tree") or int(it["tree"].get("state", 0)) != 4 or SurveyLine.offset(a, b, Vector2(it["pos"].x, it["pos"].z)).x > reach:
+				continue
+
+			_items.erase(id)
+			var first_new: int = _next_id
+			_stump_pieces(id, it["pos"], float(it["tree"]["radius"]), true)
+			_road_fresh.append_array(range(first_new, _next_id))
+			litter.append_array(range(first_new, _next_id))
+			_road_near.append(it["pos"])
+
+		_road_sync_in = 0.0
+		return [[0, 0]]   # breaking the stumps is a step of its own
+
+	var out: Array = []
+
+	while not litter.is_empty() and out.size() < most:
+		var id: int = int(litter.pop_back())
+		var it: Dictionary = _items.get(id, {})
+
+		if it.is_empty() or it.has("by") or it.has("rot_y") or int(it.get("count", 0)) <= 0:
+			continue   # taken, piled or a log (the logs go on the roadside piles)
+
+		out.append([int(it["number"]), int(it["count"])])
+		_road_near.append(it["pos"])
+		_items.erase(id)
+		_dirty = true
+
+	return out
+
+
+# A town logger plants a tree seed (the item id of a drops.json trunk.felled_seeds seed) at `at` (flat; set on the ground). False when it is no
+# tree seed. The sapling grows as a player's does (_plant_sapling).
+func crew_plant_tree(item_id: String, at: Vector2) -> bool:
+	if tree_seed_species(item_id) == "":
+		return false
+
+	var y: float = float(_ground_top(at.x, at.y)) if ground_height.is_valid() or ground_now.is_valid() else 0.0
+	_plant_sapling(CREW_PEER, item_id, Vector3(at.x, 0.0 if is_nan(y) else y, at.y))
 	return true
 
 

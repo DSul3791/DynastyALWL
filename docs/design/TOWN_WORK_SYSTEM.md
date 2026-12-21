@@ -207,6 +207,17 @@ Logging starts nearest to town and moves toward the mountains. Workers clear str
 - A logging order ends at the first mine or quarry site, or at the 1,500 m reserve edge.
 - The work front (section and side) is saved at 6 PM. The next day the worker travels on the road to it.
 
+**Section routine (Dave 21 Dec 2026, built in the job routines PR, not yet played):** a section is one log order (one 25 m road piece, both sides).
+
+1. Fell every tree the loggers may cut.
+2. Take out the stumps. A town felling takes the stump out with the tree; a stump a player left is broken up.
+3. Pick up the crown and stump pieces (branches, sticks, seeds, leaves). Carry them to the yard's goods piles. Keep the tree seeds.
+4. Plant the seeds on a 4 m grid round the spots where the trees stood, 6 m or more from the road (`logging.plant_grid_m`, `plant_off_road_m`). Carry the seeds left over to the yard.
+5. The section rests for `logging.regrow_days` (6, the time a sapling needs to grow). Then it opens again, with its haul order, and the loggers recut it, the grown planted trees too.
+6. With no section left to work, Pax gives the loggers the next main road (Mountain Rd, then the others in their order).
+
+- Thread picks, open to Dave: the grid spots, the rest time, and the order of the next roads.
+
 ## Mining on Mountain Rd
 
 Three miners work up Mountain Rd with pickaxes. They mine every rock they find along the way and bring the goods back to town.
@@ -237,6 +248,18 @@ Three miners work up Mountain Rd with pickaxes. They mine every rock they find a
 - The manager sells up to 60 goods a day, in addition to the logs.
 - Vendor coin floor (next PR): the purse cap is a floor; coin over it stays.
 - Not yet: skills and the ore tool limits; plain rocks give no trace ore; rocks are only laid out near players, so a miner far from all players waits.
+
+**Mining areas (Dave 21 Dec 2026, built in the job routines PR, not yet played):** the miners work one area at a time, systematically.
+
+1. An area is `mining.area_pieces` (8) road pieces, about 200 m.
+2. A landing comes first, where the road comes into the area: 30 x 20 m beside the road, on the dry side. The miners clear its trees (the logs lie aside), break every boulder on it, and level it for the wagon to turn and park.
+3. The landing holds the area's stockpiles: one row for each mine order. With the wagon, the miners pile the goods there. With no wagon yet, they carry them to the yard.
+4. The miners clear every boulder within 30 m of each road piece of the area.
+5. When the whole area is cleared and it gave rock, the road goes on `mining.extend_pieces` (8) pieces toward the mountains. Each step takes the most uphill way that a wagon can climb (no steeper than 1 in `roads.max_slope_in`) and is dry. The new pieces get their road, logging, haul, landing and mine orders. The workers build the road first (roads first).
+6. The road ends when an area gave no rock, the ground is too steep or wet for a wagon, or after `mining.max_areas` (6) areas.
+
+- Rule: no digging (a mine shaft) starts in an area before all its boulders are cleared. Town digging is not built yet.
+- Thread picks, open to Dave: the area size, the landing size, and that the workers (not the miners) build the road extension.
 
 ## Log piles and pickup
 
