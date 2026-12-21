@@ -709,6 +709,12 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 
 	_tools_now(rec)
 
+	if str(rec["role"]) in ["worker", "miner"] and rec.has("shop_due") and paid_today(str(rec["id"])):
+		var shop: Dictionary = _shop_walk(town_of(str(rec["town"])), rec, npc)
+
+		if not shop.is_empty():
+			return shop   # to the vendors with his savings, before work
+
 	if str(rec["role"]) == "manager" and paid_today(str(rec["id"])):
 		var sale: Dictionary = _sell_round(town_of(str(rec["town"])), rec, npc)
 
@@ -991,7 +997,11 @@ func tick(_delta: float) -> void:
 		for id in t["staff"]:
 			if paid_today(str(id)):
 				_check_tools(t, staff[str(id)], reserve)
-				_spend_savings(t, staff[str(id)])
+				if bool(cfg.get("buy_in_person", true)) and str(staff[str(id)].get("role", "")) in ["worker", "miner"]:
+					if _savings(staff[str(id)]) >= int(cfg.get("pay", {}).get("shop_min", 40)):
+						staff[str(id)]["shop_due"] = today   # he walks to the vendors' stalls to spend it (_shop_walk)
+				else:
+					_spend_savings(t, staff[str(id)])
 				_arm_guard(t, staff[str(id)], reserve)
 
 		if bool(cfg.get("buy_in_person", true)):
@@ -1136,8 +1146,8 @@ func _check_tools(t: Dictionary, rec: Dictionary, _reserve: int = 0) -> void:   
 			var got: bool = false
 			var offers: Array = []
 
-			if trade != null:
-				offers = trade.town_tool_offers(cls)
+			if trade != null and not bool(cfg.get("buy_in_person", true)):
+				offers = trade.town_tool_offers(cls)   # with buy_in_person he makes his own now and buys a better one at the stalls (_shop_walk)
 
 			var start: Dictionary = cfg.get("tools", {}).get("start", {})
 
@@ -4682,6 +4692,41 @@ static func _bag_size(t: Dictionary) -> int:
 	return n
 
 
+# Where vendor `npc_id` stands now: his record's place, or his stall when no player is near (not placed: Lane A #2750 read 0, 0). INF: none.
+func _stall_of(npc_id: String) -> Vector3:
+	var vendor: Dictionary = (npcs.npcs as Dictionary).get(npc_id, {}) if npcs != null else {}
+
+	if vendor.is_empty() or bool(vendor.get("away", false)):
+		return Vector3.INF
+
+	var stall: Vector3 = vendor["pos"] if bool(vendor.get("placed", true)) else npcs._anchor(vendor)
+	return _v3(Vector2(stall.x, stall.z))
+
+
+# A worker with savings walks to the vendors' camp before work (the first seller's stall) and buys there (_spend_savings: a better tool, a
+# bigger pack, a cart). Nothing is bought from afar (Dave 21 Dec 2026). {} when he has no shopping to do.
+func _shop_walk(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
+	if int(rec.get("shop_due", -1)) < _day(_now()) or trade == null:
+		return {}
+
+	for seller in cfg.get("sell_to", []):
+		var at: Vector3 = _stall_of(str(seller))
+
+		if at == Vector3.INF or Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > float(cfg.get("startup", {}).get("sell_reach_m", 1500.0)):
+			continue
+
+		if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > float(cfg.get("startup", {}).get("sell_near_m", 3.0)) + 2.0:
+			return {"goal": _via_road(rec, npc, at), "mps": 1.6}
+
+		rec.erase("shop_due")
+		_spend_savings(t, rec)
+		_dirty = true
+		return {"work": true, "face": at}
+
+	rec.erase("shop_due")   # no seller at his stall today
+	return {}
+
+
 # Tom's sale round (Dave 21 Dec 2026: "the npcs will actually have to do the actions on the server to accomplish the goals this way the town
 # feels alive"): no sale from afar. With startup.sell_load tools in his bag (or any once the tools order is done), or the day's yard lot due
 # (_sell, from sell_hour), he walks: to the yard first for the lot (_load_lot), then to each vendor (sell_to and startup.buyers) in turn,
@@ -4738,14 +4783,11 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var lot: Array = round.get("lot", [])
 
 	while not left.is_empty():
-		var vendor: Dictionary = (npcs.npcs as Dictionary).get(str(left[0]), {})
+		var at: Vector3 = _stall_of(str(left[0]))
 
-		if vendor.is_empty() or bool(vendor.get("away", false)):
+		if at == Vector3.INF:
 			left.pop_front()   # not at his stall now: the next
 			continue
-
-		var stall: Vector3 = vendor["pos"] if bool(vendor.get("placed", true)) else npcs._anchor(vendor)   # a vendor no player is near is not placed (Lane A #2750: its pos read 0, 0): his stall
-		var at: Vector3 = _v3(Vector2(stall.x, stall.z))
 
 		if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > float(sc.get("sell_reach_m", 1500.0)):
 			left.pop_front()   # no stall within reach of the town: never a walk across the world
