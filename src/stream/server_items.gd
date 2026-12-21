@@ -5480,6 +5480,7 @@ func _wake_log(id: int, undermined: bool = false) -> bool:
 		return false
 
 	_log_quiet.erase(id)
+	_log_awake.erase(id)   # a fresh push: its awake time starts again
 	_roll_look_in = 0.0   # look round it on the next tick
 	return true
 
@@ -5739,6 +5740,9 @@ func _log_post(r: float, height: float) -> Shape3D:
 	return shape
 
 
+var _log_awake: Dictionary = {}   # log id -> real seconds awake in a row (_roll_tick: rolling.awake_most_s)
+
+
 func _roll_tick(delta: float) -> void:
 	if _logs.count() == 0 and _roll_moved.is_empty():
 		return
@@ -5760,9 +5764,19 @@ func _roll_tick(delta: float) -> void:
 		if not _free_log(it):
 			_logs.remove(id)
 			_log_quiet.erase(id)
+			_log_awake.erase(id)
 			continue
 
 		if _logs.asleep(id):
+			_log_awake.erase(id)
+			continue
+
+		_log_awake[id] = float(_log_awake.get(id, 0.0)) + delta
+
+		if float(_log_awake[id]) > float(cfg.get("awake_most_s", 30.0)):
+			_logs.sleep(id)   # awake this long it is caught jittering (or rolling down a long hill): it rests where it is (Lane A #2740: the log physics took 177 ms a frame for most of a run)
+			_log_awake.erase(id)
+			_log_quiet.erase(id)
 			continue
 
 		var xf: Transform3D = _logs.pose(id)
