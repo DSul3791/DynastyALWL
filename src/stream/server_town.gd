@@ -800,9 +800,6 @@ func _hold_for(rec: Dictionary, order: Dictionary) -> Array:
 	var kind: String = str(order.get("kind", ""))
 	var cls: String = _tool_class(kind)
 
-	if kind == "landing" and int(order.get("row", 0)) >= int(order.get("rows", 0)) and not bool(order.get("rocks_done", false)):
-		cls = "pick"   # the landing's boulders
-
 	if kind in ["road", "path"] and tools_of(rec, "axe") > 0:
 		var ws: Array = order.get("workers", [])
 
@@ -2188,13 +2185,16 @@ func survey(t: Dictionary) -> String:
 		jobs.append({"id": "%s_road1" % t["id"], "kind": "road", "a": [road_from.x, road_from.y], "b": [road_end.x, road_end.y], "n": n, "i": 0, "prio": 401})
 
 	var rows: int = int(ceil(half_w * 2.0 / 2.0)) + 1   # tree rows 2 m apart: a road's tree reach either side
-	var patches: Array = _yard_patches(centre, best_dir, half_l, half_w)
+	var grid: Array = _yard_patches(centre, best_dir, half_l, half_w)
 	var level_y: float = 0.0
 
-	for patch in patches:
+	for patch in grid:
 		level_y += float(ground_height.call(float(patch[0]), float(patch[1])))
 
-	level_y /= float(maxi(patches.size(), 1))
+	level_y /= float(maxi(grid.size(), 1))
+	# The yard is not levelled (Dave 21 Dec 2026: "I would not have leveled it"): its trees are cleared, and only the one-way wagon loop round
+	# its middle (yard.loop_r) is smoothed (_loop_patches).
+	var patches: Array = _loop_patches(centre, float(yard.get("loop_r", 14.0)))
 	jobs.append({"id": "%s_yard1" % t["id"], "kind": "yard", "rows": rows, "row": 0, "patches": patches, "i": 0, "y": level_y, "tries": 0, "prio": 402})
 	var stops: Array = []   # where the haulers look for logs: along the road every 5 m, then over the yard
 
@@ -2206,7 +2206,7 @@ func survey(t: Dictionary) -> String:
 			stops.append([at.x, at.y])
 			d += 5.0
 
-	stops.append_array(patches)
+	stops.append_array(grid)
 	jobs.append({"id": "%s_haul1" % t["id"], "kind": "haul", "stops": stops, "i": 0, "prio": 403, "after": jobs.map(func(j): return str(j["id"])).filter(func(id): return id in ["%s_road1" % t["id"], "%s_yard1" % t["id"]])})   # the logs are hauled once the yard's road and the yard have left them (not the main roads or the logging)
 	t.erase("survey_failed")
 
@@ -2491,158 +2491,191 @@ func plan_mining(t: Dictionary) -> void:
 	_log(t, "Pax: mining along %s in %d pieces, the town's end first" % [road["name"], (road["points"] as Array).size() - 1])
 
 
-# The mine orders for the road's pieces from `from` on. With mining.area_pieces (Dave 21 Dec 2026: "first they prepare a landing area where the
-# road comes in... clear all the boulders in one area and put them into a stockpile... It should be very systematic"), each area of that many
-# pieces starts with a landing order (_plan_landing) and its mine orders come after it; their stockpiles stand on the landing.
+# The mine orders for the road's pieces from `from` on. With mining.area_pieces, the pieces are cut into areas (Dave 21 Dec 2026: "clear all the
+# bowlers in one area and put them into a stockpile... then they can go to the next set of boulders... It should be very systematic"); the
+# road goes on only once an area is cleared (_next_mining_area). Each area gets one drop-off site (_plan_drop) where its miners pile their
+# goods for the wagon.
 func _plan_mining_on(t: Dictionary, road: Dictionary, from: int) -> void:
 	var mc: Dictionary = cfg.get("mining", {})
 	var points: Array = road["points"]
 	var jobs: Array = t["jobs"]
 	var per: int = int(mc.get("area_pieces", 0))
-	var landing: Dictionary = {}
+	var area: int = int(t.get("mine_areas", 0))
 
 	for k in range(from, points.size() - 1):
+		if per > 0 and (k - from) % per == 0:
+			area += 1
+			t["mine_areas"] = area
+			_plan_drop(t, road, k, mini(k + per, points.size() - 1), area)
+
 		var job: Dictionary = {"id": "%s_mine%d" % [t["id"], k + 1], "kind": "mine", "name": "%s mining %d" % [road["name"], k + 1], "a": points[k], "b": points[k + 1], "n": 2,
 			"prio": int(mc.get("prio", 600)) + k, "after": ["%s_%s_%d" % [t["id"], road["to"], k + 1], "%s_yard1" % t["id"]], "empty": 0, "pack": {}}
 
 		if per > 0:
-			if landing.is_empty() or (k - from) % per == 0:
-				landing = _plan_landing(t, road, k)
-
-			job["after"].append(str(landing["id"]))
-			job["area"] = int(landing["area"])
-			job["dig_at"] = _stock_spot(landing, (k - from) % per + 1)
+			job["area"] = area
 
 		jobs.append(job)
 		_order_ready(job)
 
 
-# The landing for the mining area that starts at road piece k: mining.landing.half_l by half_w beside the road's town end of the piece, on the
-# dry side. Its order clears the trees (the logs lie aside), breaks every boulder on it onto its stockpile, then levels it for the wagon.
-func _plan_landing(t: Dictionary, road: Dictionary, k: int) -> Dictionary:
-	var lc: Dictionary = cfg.get("mining", {}).get("landing", {})
+# --- Drop-off sites (coordinator and Dave 21 Dec 2026, project chat: the miners need a place near the dig sites to pile rock, copper, iron, tin
+# and misc, where the horse-drawn wagons turn and load; no wagon on steep ground unless a large level area is there) ---
+
+# A drop-off site for the mining area of road pieces k0 to k1: the first level, dry spot beside the road, the town's end first, either side.
+# Level: drops.flat_m at most between the highest and lowest ground over the loop. The site is a one-way wagon loop (drops.loop_r), its two
+# loading spots on the far side, the goods piles inside the loop by them, and a waiting place on the road shoulder before the way in. The
+# workers clear its trees and smooth only the loop's track (_loop_patches). None level: the area has no site; its miners use the nearest one
+# (_drop_for), else the yard. Picks (coordinator, open to Dave): loop 12 m, 2 spots, flat 1.5 m.
+func _plan_drop(t: Dictionary, road: Dictionary, k0: int, k1: int, area: int) -> void:
+	var dc: Dictionary = cfg.get("drops", {})
+	var r: float = float(dc.get("loop_r", 12.0))
 	var points: Array = road["points"]
-	var a: Vector2 = Vector2(float(points[k][0]), float(points[k][1]))
-	var along: Vector2 = (Vector2(float(points[k + 1][0]), float(points[k + 1][1])) - a).normalized()
-	var hl: float = float(lc.get("half_l", 15.0))
-	var hw: float = float(lc.get("half_w", 10.0))
-	var out: float = float(lc.get("off_road_m", 3.0)) + hw
-	var c: Vector2 = a + along * hl + along.orthogonal() * out
 
-	if _wet(c):
-		c = a + along * hl - along.orthogonal() * out   # the other side of the road
+	for k in range(k0, k1):
+		var a: Vector2 = Vector2(float(points[k][0]), float(points[k][1]))
+		var b: Vector2 = Vector2(float(points[k + 1][0]), float(points[k + 1][1]))
+		var along: Vector2 = (b - a).normalized()
 
-	var area: int = int(t.get("mine_areas", 0)) + 1
-	t["mine_areas"] = area
-	var patches: Array = []
-	var g: float = float(cfg.get("yard_patch_m", 4.0))
-	var u: float = -hl + g * 0.5
+		for side in [1.0, -1.0]:
+			var c: Vector2 = a.lerp(b, 0.5) + along.orthogonal() * side * (r + float(dc.get("off_road_m", 4.0)))
 
-	while u < hl:
-		var v: float = -hw + g * 0.5
+			if _drop_flat(c, r, float(dc.get("flat_m", 1.5))):
+				_drop_site(t, road, k, c, along, side, r, area)
+				return
 
-		while v < hw:
-			var p: Vector2 = c + along * u + along.orthogonal() * v
-			patches.append([snappedf(p.x, 0.1), snappedf(p.y, 0.1)])
-			v += g
+	_log(t, "Pax: no level ground for a drop-off site in mining area %d; its miners use the nearest site" % area)
 
-		u += g
 
-	var job: Dictionary = {"id": "%s_landing%d" % [t["id"], area], "kind": "landing", "name": "the mining landing %d" % area, "area": area,
-		"rect": {"x": c.x, "z": c.y, "dir": along.angle(), "half_l": hl, "half_w": hw}, "rows": int(ceil(hw)) + 1, "row": 0,
-		"patches": patches, "i": 0, "tries": 0, "y": float(ground_height.call(c.x, c.y)) if ground_height.is_valid() else 0.0,
-		"a": points[k], "b": points[k + 1], "n": 2, "pack": {}, "prio": int(cfg.get("mining", {}).get("prio", 600)) + k,
+# Level and dry over the loop: the ground at its middle and 16 points round it.
+func _drop_flat(c: Vector2, r: float, flat: float) -> bool:
+	if not ground_height.is_valid():
+		return true   # (tests with no ground)
+
+	var lo: float = INF
+	var hi: float = -INF
+
+	for i in 17:
+		var p: Vector2 = c if i == 16 else c + Vector2.from_angle(TAU * float(i % 8) / 8.0) * (r if i < 8 else r * 0.5)
+
+		if _wet(p):
+			return false
+
+		var y: float = float(ground_height.call(p.x, p.y))
+		lo = minf(lo, y)
+		hi = maxf(hi, y)
+
+	return hi - lo <= flat
+
+
+func _drop_site(t: Dictionary, road: Dictionary, k: int, c: Vector2, along: Vector2, side: float, r: float, area: int) -> void:
+	var drops: Array = t.get("drops", [])
+	var id: int = drops.size() + 1
+	var to_road: Vector2 = -along.orthogonal() * side
+	var far: float = (-to_road).angle()
+	var spots: Array = []
+
+	for d in [-0.6, 0.6]:
+		var sp: Vector2 = c + Vector2.from_angle(far + d) * r
+		spots.append([snappedf(sp.x, 0.1), snappedf(sp.y, 0.1)])
+
+	var road_at: Vector2 = c + to_road * (r + float(cfg.get("drops", {}).get("off_road_m", 4.0)))
+	var lane: Vector2 = road_at - to_road * 2.5 - along * (r + 6.0)   # on the shoulder, on the town side of the way in
+	drops.append({"id": id, "area": area, "x": c.x, "z": c.y, "far": far, "r": r, "spots": spots, "lane": [snappedf(lane.x, 0.1), snappedf(lane.y, 0.1)],
+		"held": {}, "piles": {}, "slots": [], "res": {}})
+	t["drops"] = drops
+	var patches: Array = _loop_patches(c, r)
+	var job: Dictionary = {"id": "%s_drop%d" % [t["id"], id], "kind": "drop", "name": "the drop-off site %d" % id, "drop": id,
+		"rect": {"x": c.x, "z": c.y, "dir": along.angle(), "half_l": r + 2.5, "half_w": r + 2.5}, "rows": int(ceil(r + 2.5)) + 1, "row": 0,
+		"patches": patches, "i": 0, "tries": 0, "y": 0.0, "prio": int(cfg.get("mining", {}).get("prio", 600)) + k - 10,
 		"after": ["%s_%s_%d" % [t["id"], road["to"], k + 1], "%s_yard1" % t["id"]]}
-	job["dig_at"] = _stock_spot(job, 0)
 	(t["jobs"] as Array).append(job)
 	_order_ready(job)
-	_log(t, "Pax: mining landing %d by %s at %d, %d" % [area, road["name"], int(c.x), int(c.y)])
-	return job
+	_log(t, "Pax: drop-off site %d for mining area %d by %s at %d, %d" % [id, area, road["name"], int(c.x), int(c.y)])
 
 
-# Stockpile row `slot` on a landing: rows across its town end, 2.2 m apart (the kinds of one order lie side by side along the road: _pack_off).
-static func _stock_spot(landing: Dictionary, slot: int) -> Array:
-	var r: Dictionary = landing["rect"]
-	var dir: Vector2 = Vector2.from_angle(float(r["dir"]))
-	var p: Vector2 = Vector2(float(r["x"]), float(r["z"])) - dir * (float(r["half_l"]) - 3.0) + dir.orthogonal() * (-float(r["half_w"]) + 1.5 + 2.2 * float(slot))
-	return [snappedf(p.x, 0.1), snappedf(p.y, 0.1)]
+# The patches of a one-way wagon loop: one each yard_patch_m round the circle, each smoothed toward its neighbours' ground (the mean of three).
+# Only the track is smoothed (Dave 21 Dec 2026: the yard is not levelled).
+func _loop_patches(c: Vector2, r: float) -> Array:
+	var n: int = maxi(int(round(TAU * r / float(cfg.get("yard_patch_m", 4.0)))), 8)
+	var pts: Array = []
+	var ys: Array = []
+
+	for i in n:
+		var p: Vector2 = c + Vector2.from_angle(TAU * float(i) / float(n)) * r
+		pts.append(p)
+		ys.append(float(ground_height.call(p.x, p.y)) if ground_height.is_valid() else 0.0)
+
+	var patches: Array = []
+
+	for i in n:
+		var y: float = (float(ys[i - 1]) + float(ys[i]) + float(ys[(i + 1) % n])) / 3.0
+		patches.append([snappedf((pts[i] as Vector2).x, 0.1), snappedf((pts[i] as Vector2).y, 0.1), snappedf(y, 0.01)])
+
+	return patches
 
 
-# A landing's log step (after its trees): the logs its clearing felled are carried off it, mining.landing.logs_a_step a step, onto piles of their
-# kind beside its town end. Left on it, every levelling edit woke them and they rolled (Lane A #2740: the log physics took 177 ms a frame while
-# the landings levelled). True while logs are left. Shortcut: the piles wait there; no haul order fetches them yet.
-func _landing_logs(t: Dictionary, job: Dictionary) -> bool:
-	if bool(job.get("logs_done", false)):
-		return false
+# The drop-off site a mining order uses: its area's, else the nearest one (the miners carry or cart the goods down to it). {} none.
+func _drop_for(t: Dictionary, job: Dictionary) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d: float = INF
+	var at: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
 
-	var r: Dictionary = job["rect"]
-	var dir: Vector2 = Vector2.from_angle(float(r["dir"]))
-	var c: Vector2 = Vector2(float(r["x"]), float(r["z"]))
-	var reach: float = Vector2(float(r["half_l"]), float(r["half_w"])).length() + 2.0
-	var taken: Array = items.crew_take_logs(_v3(c), reach, int(cfg.get("mining", {}).get("landing", {}).get("logs_a_step", 4)))
+	for d in t.get("drops", []):
+		if int(d["area"]) == int(job.get("area", -1)):
+			return d
 
-	if taken.is_empty():
-		job["logs_done"] = true
-		return false
+		var dist: float = at.distance_to(Vector2(float(d["x"]), float(d["z"])))
 
-	var piles: Dictionary = job.get("log_piles", {})
+		if dist < best_d:
+			best_d = dist
+			best = d
 
-	for row in taken:
-		var kind: String = str(int(row[0]))
+	return best
 
-		if not piles.has(kind):
-			piles[kind] = -1
 
-		var k: int = piles.keys().find(kind)
-		var spot: Vector2 = c - dir * (float(r["half_l"]) + 4.0) + dir.orthogonal() * (float(k) * 3.0 - float(r["half_w"]) * 0.5)
-		piles[kind] = items.crew_pile_logs(int(piles[kind]), _v3(spot), int(row[0]), int(row[1]), dir.orthogonal().angle(), str(t["id"]))
+func _drop_of(t: Dictionary, id: int) -> Dictionary:
+	for d in t.get("drops", []):
+		if int(d["id"]) == id:
+			return d
 
-	job["log_piles"] = piles
+	return {}
+
+
+# Goods pile slot k inside the loop, by the loading spots: 4 m in from the track, 0.2 rad apart round the far side.
+static func _drop_pile_spot(d: Dictionary, k: int) -> Vector2:
+	var ang: float = float(d["far"]) + (float(k) - 2.0) * 0.2
+	return Vector2(float(d["x"]), float(d["z"])) + Vector2.from_angle(ang) * (float(d["r"]) - 4.0)
+
+
+# A miner lays his pack on the site's piles, one pile a kind.
+func _drop_goods(t: Dictionary, d: Dictionary, pack: Dictionary) -> Array:
+	var said: Array = []
+	var slots: Array = d["slots"]
+
+	for kind in pack:
+		if not slots.has(str(kind)):
+			slots.append(str(kind))
+
+		var at: Vector2 = _drop_pile_spot(d, slots.find(str(kind)))
+		d["piles"][str(kind)] = items.crew_pile_goods(int(d["piles"].get(str(kind), -1)), _v3(at), int(kind), int(pack[kind]), str(t["id"]))
+		d["held"][str(kind)] = int(d["held"].get(str(kind), 0)) + int(pack[kind])
+		said.append("%d %s" % [int(pack[kind]), items.town_item_id(int(kind))])
+
 	_dirty = true
-	return true
+	return said
 
 
-# A landing's boulder step (after its trees): every rock on it is broken, the stones onto its stockpile for the wagon (_pack_off).
-# True while rock is left.
-func _landing_rocks(t: Dictionary, job: Dictionary) -> bool:
-	if bool(job.get("rocks_done", false)):
-		return false
+func _drop_kg(d: Dictionary) -> float:
+	var kg: float = 0.0
 
-	if bool(job.get("deliver", false)):
-		return true
+	for kind in d.get("held", {}):
+		kg += float(d["held"][kind]) * items.crew_item_kg(items.town_item_id(int(kind)))
 
-	var mc: Dictionary = cfg.get("mining", {})
-	var r: Dictionary = job["rect"]
-	var dir: Vector2 = Vector2.from_angle(float(r["dir"]))
-	var c: Vector2 = Vector2(float(r["x"]), float(r["z"]))
-	var seg: Dictionary = {"a": _v3(c - dir * float(r["half_l"])), "b": _v3(c + dir * float(r["half_l"]))}
-	var got: Dictionary = items.crew_mine(seg, float(r["half_w"]), int(mc.get("stones_a_step", 2)), float(mc.get("ore_share", 0.3)))
-
-	if got.has("wait"):
-		_ground_wait(t, job)
-		return true
-
-	job.erase("wait_ms")
-
-	if got.is_empty():
-		if not (job.get("pack", {}) as Dictionary).is_empty():
-			_pack_off(t, job)
-			return true
-
-		job["rocks_done"] = true
-		_log(t, "%s: every boulder on it broken (%d stones)" % [job["name"], int(job.get("got", 0))])
-		return false
-
-	_mine_goods(job, got)
-
-	if _pack_total(job) >= _pack_size(job):
-		_pack_off(t, job)
-
-	return true
+	return kg
 
 
-# A mining order whose rocks wait for their ground to load: one log line after mining.wait_log_s real seconds (Lane A #2740: landing 3 stood
-# 600 s at its first step with no line saying why).
+# A mining order whose rocks wait for their ground to load: one log line after mining.wait_log_s real seconds (Lane A #2740: a miner stood
+# 600 s at his first step with no line saying why).
 func _ground_wait(t: Dictionary, job: Dictionary) -> void:
 	var now_ms: int = Time.get_ticks_msec()
 
@@ -2675,10 +2708,10 @@ func _pack_total(job: Dictionary) -> int:
 	return total
 
 
-# Each morning (_routines): every landing and mine order done, and the last area gave rock: the town's road goes on toward the mountains
+# Each morning (_routines): every mine order done, and the last area gave rock: the town's road goes on toward the mountains
 # (Dave 21 Dec 2026: "They can continue the road further in towards the mountains or up the hillside as long as it's traversable by wagon then
 # they can go to the next set of boulders"). mining.extend_pieces more pieces, each step the most uphill of the turns no steeper than the
-# wagon's grade (roads.max_slope_in) and dry; with its logging, its haul orders, a landing and mine orders. An area that gave no rock, a grade
+# wagon's grade (roads.max_slope_in) and dry; with its logging, its haul orders, a drop-off site and mine orders. An area that gave no rock, a grade
 # too steep, water, or mining.max_areas areas: the road ends there.
 func _next_mining_area(t: Dictionary) -> void:
 	var mc: Dictionary = cfg.get("mining", {})
@@ -2690,7 +2723,7 @@ func _next_mining_area(t: Dictionary) -> void:
 	var area: int = int(t.get("mine_areas", 0))
 
 	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) in ["mine", "landing"]:
+		if str(job.get("kind", "")) == "mine":
 			if str(job["state"]) != "done":
 				return   # the area is not cleared yet
 
@@ -2918,7 +2951,7 @@ func _unload(t: Dictionary, job: Dictionary) -> void:
 # rest bought by Tom from the traders after the wages and tools), then a town sawyer saws yard logs into lumber on the yard's goods piles.
 
 static func _job_role(kind: String) -> String:
-	return str({"mine": "miner", "landing": "miner", "saw": "sawyer", "wagon": "carter", "smith": "smith"}.get(kind, "worker"))
+	return str({"mine": "miner", "saw": "sawyer", "wagon": "carter", "smith": "smith"}.get(kind, "worker"))
 
 
 func _fresh_road(t: Dictionary) -> Dictionary:
@@ -3879,40 +3912,16 @@ func _to_yard(job: Dictionary) -> void:
 	job["state"] = "claimed"
 
 
-# A full pack: to the yard on foot, or, once the town's wagon runs (_wagon_runs), onto the dig's piles by the road for the carter (Dave 20 Dec
-# 2026: the wagon fills with a mix at the dig site). One pile a kind, side by side works.wagon.dig_side_m off the piece's town end.
+# A full pack goes on foot (or on the miner's hand cart: _pack_size) to the yard, or, once the town's wagon runs (_wagon_runs), to the area's
+# drop-off site (_drop_for) for the wagon. plan() lays it there on arrival (_deliver). No site anywhere: the yard.
 func _pack_off(t: Dictionary, job: Dictionary) -> void:
-	if not _wagon_runs(t) and str(job.get("kind", "")) != "landing":   # a landing's stones always go onto its own stockpile (Dave 21 Dec 2026: "put them into a stockpile"); Lane A #2740: landing 3's miner, sent on foot to the far yard with each pack, never came back to level it
-		_to_yard(job)
-		return
+	_to_yard(job)
+	var d: Dictionary = _drop_for(t, job) if _wagon_runs(t) else {}
 
-	var wc: Dictionary = cfg.get("works", {}).get("wagon", {})
-	var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
-	var along: Vector2 = (Vector2(float(job["b"][0]), float(job["b"][1])) - a).normalized()
-	var spots: Dictionary = job.get("dig_spots", {})
-	var piles: Dictionary = job.get("dig_piles", {})
-	var held: Dictionary = job.get("dig", {})
-	var said: Array = []
-
-	if not job.has("dig_at"):
-		var at: Vector2 = a + along * 3.0 + along.orthogonal() * float(wc.get("dig_side_m", 4.0))
-		job["dig_at"] = [snappedf(at.x, 0.1), snappedf(at.y, 0.1)]
-
-	for kind in job.get("pack", {}):
-		if not spots.has(kind):
-			var p: Vector2 = Vector2(float(job["dig_at"][0]), float(job["dig_at"][1])) + along * 2.0 * float(spots.size())
-			spots[kind] = [snappedf(p.x, 0.1), snappedf(p.y, 0.1)]
-
-		piles[kind] = items.crew_pile_goods(int(piles.get(kind, -1)), _v3(Vector2(float(spots[kind][0]), float(spots[kind][1]))), int(kind), int(job["pack"][kind]), str(t["id"]))
-		held[kind] = int(held.get(kind, 0)) + int(job["pack"][kind])
-		said.append("%d %s" % [int(job["pack"][kind]), items.town_item_id(int(kind))])
-
-	job["dig_spots"] = spots
-	job["dig_piles"] = piles
-	job["dig"] = held
-	job["pack"] = {}
-	_dirty = true
-	_log(t, "%s: %s piled at the dig for the wagon" % [str(job.get("name", "mining")), ", ".join(said)])
+	if d.is_empty():
+		job.erase("deliver_to")
+	else:
+		job["deliver_to"] = int(d["id"])
 
 
 # The miners build when the digs are backed up (Dave 20 Dec 2026: "If they get say three days worth of material backed up they should switch to
@@ -3927,10 +3936,8 @@ func _miners_switch(t: Dictionary) -> void:
 
 	var piled: float = 0.0
 
-	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) in ["mine", "landing"]:
-			for kind in job.get("dig", {}):
-				piled += float(job["dig"][kind]) * items.crew_item_kg(items.town_item_id(int(kind)))
+	for d in t.get("drops", []):
+		piled += _drop_kg(d)
 
 	var day_kg: float = maxf(float(t.get("haul_day_kg", mc.get("day_kg", 1200.0))), 100.0)
 	var building: bool = t.get("jobs", []).any(func(j): return str(j.get("kind", "")) == "build" and str(j.get("state", "")) != "done")
@@ -3986,90 +3993,169 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 	items.crew_wagon_follow(wid, me, horse, maxf(float(wc.get("follow_step_m", 4.0)), float(wc.get("drive_mps", 1.6)) * 2.5))   # up behind him, at most follow_step_m a step (Lane A #2718: with no player near he steps 3.2 m every 2 s)
 	var cargo: Dictionary = job.get("cargo", {})
 	var dest: Vector2
-	var src: Dictionary = {}
+	var d: Dictionary = {}
+	var at_lane: bool = false
 
-	if not cargo.is_empty():
-		var g: Vector3 = _goods_spot(t["yard"], 0)
-		dest = Vector2(g.x, g.z)
+	if bool(job.get("full", false)):
+		dest = _yard_unload_spot(t["yard"])
 	else:
-		src = _dig_to_fetch(t, float(wc.get("min_kg", 100.0)))
+		d = _drop_of(t, int(job.get("site", 0)))
 
-		if src.is_empty():
+		if d.is_empty():
+			d = _drop_to_fetch(t)
+
+			if not d.is_empty():
+				job["site"] = int(d["id"])
+
+		if d.is_empty():
+			if not cargo.is_empty():
+				job["full"] = true   # no site left to fill it at: home with what it holds
+				return {"work": true}
+
 			var y: Dictionary = t["yard"]
 			dest = Vector2(float(w["home"][0]), float(w["home"][1])) + Vector2.from_angle(float(y["dir"])) * float(wc.get("hitch_m", 4.8))   # the wagon stands at home
 		else:
-			dest = Vector2(float(src["dig_at"][0]), float(src["dig_at"][1]))
+			var k: int = _drop_reserve(d, wid)   # a loading spot held before it drives in; both held: it waits on the road shoulder
+
+			if k < 0:
+				at_lane = true
+				dest = Vector2(float(d["lane"][0]), float(d["lane"][1]))
+			else:
+				dest = Vector2(float(d["spots"][k][0]), float(d["spots"][k][1]))
 
 	if Vector2(dest.x - me.x, dest.y - me.z).length() > float(wc.get("reach_m", 2.5)):
 		return {"goal": _via_road(staff.get(str(npc["id"]), {}), npc, _v3(dest)), "mps": float(wc.get("drive_mps", 1.6))}
 
-	if not cargo.is_empty():
+	if bool(job.get("full", false)):
 		_wagon_unload(t, job)
-	elif not src.is_empty():
-		_wagon_load(t, job, src)
-	else:
-		return {"work": false}   # nothing to fetch: he waits by the wagon
+		job.erase("full")
+		job.erase("site")
+		return {"work": true}
 
-	return {"work": true}
+	if d.is_empty() or at_lane:
+		return {"work": false}   # nothing to fetch, or waiting for a loading spot: he waits by the wagon
+
+	if _wagon_load(t, job, d) or not _drop_fed(t, d):
+		job["full"] = true   # full (or the site gets no more): it leaves, and its loading spot is free
+		_drop_release(d, wid)
+		_log(t, "the carter leaves drop-off site %d: %s" % [int(d["id"]), ", ".join((job["cargo"] as Dictionary).keys().map(func(kk): return "%d %s" % [int(job["cargo"][kk]), items.town_item_id(int(kk))]))])
+		return {"work": true}
+
+	return {"work": false}   # he waits at the spot until the wagon is full (Dave 21 Dec 2026: "he would show up and wait")
 
 
-# The mine order whose dig holds the most kilograms, when at least `min_kg`; {} none.
-func _dig_to_fetch(t: Dictionary, min_kg: float) -> Dictionary:
+# The site the wagon goes to: the one with the most kilograms piled, else the site of the first mine order still open (the driver does not know
+# how much there will be: he shows up and waits). A site whose loop the workers have not made yet is not used. {} none.
+func _drop_to_fetch(t: Dictionary) -> Dictionary:
 	var best: Dictionary = {}
-	var best_kg: float = min_kg - 0.001
+	var best_kg: float = 0.0
 
-	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) not in ["mine", "landing"] or not job.has("dig_at"):
+	for d in t.get("drops", []):
+		if not _done(t, "%s_drop%d" % [t["id"], int(d["id"])]):
 			continue
 
-		var kg: float = 0.0
-
-		for kind in job.get("dig", {}):
-			kg += float(job["dig"][kind]) * items.crew_item_kg(items.town_item_id(int(kind)))
+		var kg: float = _drop_kg(d)
 
 		if kg > best_kg:
 			best_kg = kg
-			best = job
+			best = d
 
-	return best
+	if not best.is_empty():
+		return best
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) == "mine" and str(job.get("state", "")) != "done":
+			var d: Dictionary = _drop_for(t, job)
+
+			if not d.is_empty() and _done(t, "%s_drop%d" % [t["id"], int(d["id"])]):
+				return d
+
+	return {}
 
 
-# A mix onto the wagon: a few of each kind in turn (works.wagon.mix) until load_kg or the dig is empty.
-func _wagon_load(t: Dictionary, job: Dictionary, src: Dictionary) -> void:
+# A loading spot of the site held for wagon `wid` (its own, else a free one); -1: both held by other wagons.
+# Shortcut: one town wagon today; with many, the waiting place holds them in turn, but no gap or right of way is kept on the road.
+static func _drop_reserve(d: Dictionary, wid: int) -> int:
+	var res: Dictionary = d.get("res", {})
+
+	for k in (d["spots"] as Array).size():
+		if int(res.get(str(k), 0)) == wid:
+			return k
+
+	for k in (d["spots"] as Array).size():
+		if not res.has(str(k)):
+			res[str(k)] = wid
+			d["res"] = res
+			return k
+
+	return -1
+
+
+static func _drop_release(d: Dictionary, wid: int) -> void:
+	var res: Dictionary = d.get("res", {})
+
+	for key in res.keys():
+		if int(res[key]) == wid:
+			res.erase(key)
+
+
+# A mine order still open puts goods on this site.
+func _drop_fed(t: Dictionary, d: Dictionary) -> bool:
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) == "mine" and str(job.get("state", "")) != "done" and int(_drop_for(t, job).get("id", -1)) == int(d["id"]):
+			return true
+
+	return false
+
+
+# The driver loads with the wagon's autoload, one material a load (Dave 21 Dec 2026: "its ok to have 100% stone as long as the next is 100%
+# copper then iron, then tin, etc. if there is not enough of one thing then they must fill it up with another. the wagon must always be empty
+# when arriving and full when leaving"): the load starts with the material after the last load's (works.wagon.rotation; "misc" is every other
+# item), and is filled up with the next ones. True when full (less than full_share of load_kg left).
+func _wagon_load(t: Dictionary, job: Dictionary, d: Dictionary) -> bool:
 	var wc: Dictionary = cfg.get("works", {}).get("wagon", {})
+	var rot: Array = wc.get("rotation", ["stone", "copper_ore", "iron_ore", "tin_ore", "misc"])
 	var cargo: Dictionary = job.get("cargo", {})
-	var room: float = float(wc.get("load_kg", 300.0))
-	var moved: bool = true
-	var dig: Dictionary = src["dig"]
+	var load_kg: float = float(wc.get("load_kg", 300.0))
+	var room: float = load_kg
 
-	while moved:
-		moved = false
+	for kind in cargo:
+		room -= float(cargo[kind]) * items.crew_item_kg(items.town_item_id(int(kind)))
 
-		for kind in dig:
-			var kg: float = maxf(items.crew_item_kg(items.town_item_id(int(kind))), 0.01)
-			var n: int = mini(mini(int(dig[kind]), int(wc.get("mix", 5))), floori(room / kg))
+	var start: int = int(t["wagon"].get("next_mat", 0)) % rot.size()
+	var held: Dictionary = d["held"]
+
+	for step in rot.size():
+		var m: int = (start + step) % rot.size()
+
+		for kind in held.keys():
+			var id_s: String = items.town_item_id(int(kind))
+
+			if (id_s if rot.has(id_s) else "misc") != str(rot[m]):
+				continue
+
+			var kg: float = maxf(items.crew_item_kg(id_s), 0.01)
+			var n: int = mini(int(held[kind]), floori(room / kg))
 
 			if n <= 0:
 				continue
 
-			var spot: Array = src["dig_spots"][kind]
-			var id: int = items.crew_pile_find(int(src["dig_piles"].get(kind, -1)), _v3(Vector2(float(spot[0]), float(spot[1]))), int(kind), str(t["id"]))
-			var got: int = int(items.crew_pile_take(id, str(t["id"]), n)[1]) if id >= 0 else 0
-			dig[kind] = int(dig[kind]) - got if got >= n else 0   # short: the pile is gone or a player took some
+			var pile: int = items.crew_pile_find(int(d["piles"].get(kind, -1)), _v3(_drop_pile_spot(d, (d["slots"] as Array).find(kind))), int(kind), str(t["id"]))
+			var got: int = int(items.crew_pile_take(pile, str(t["id"]), n)[1]) if pile >= 0 else 0
+			held[kind] = int(held[kind]) - got if got >= n else 0   # short: the pile is gone or a player took some
 
 			if got > 0:
-				src["dig_piles"][kind] = id
+				d["piles"][kind] = pile
 				cargo[kind] = int(cargo.get(kind, 0)) + got
 				room -= float(got) * kg
-				moved = true
+
+				if not job.has("first_mat"):
+					job["first_mat"] = m
+					t["wagon"]["next_mat"] = m + 1   # the next load starts with the next material
 
 	job["cargo"] = cargo
 	_dirty = true
-
-	if cargo.is_empty():
-		return
-
-	_log(t, "the carter loaded the wagon at %s: %s" % [str(src.get("name", "the dig")), ", ".join(cargo.keys().map(func(k): return "%d %s" % [int(cargo[k]), items.town_item_id(int(k))]))])
+	return room < load_kg * float(wc.get("full_share", 0.05))
 
 
 # The wagon's load onto the yard's goods piles.
@@ -4097,6 +4183,7 @@ func _wagon_unload(t: Dictionary, job: Dictionary) -> void:
 
 	t["wagon_loads"] = int(t.get("wagon_loads", 0)) + 1
 	job["cargo"] = {}
+	job.erase("first_mat")
 	_dirty = true
 	_log(t, "the wagon brought %d goods to the yard (load %d)" % [n, int(t["wagon_loads"])])
 
@@ -4108,15 +4195,20 @@ func _deliver(t: Dictionary, job: Dictionary) -> void:
 		return
 
 	var said: Array = []
+	var d: Dictionary = _drop_of(t, int(job.get("deliver_to", 0)))
 
-	for kind in job.get("pack", {}):
-		_yard_goods(t, str(kind), int(job["pack"][kind]))
-		said.append("%d %s" % [int(job["pack"][kind]), items.town_item_id(int(kind))])
+	if not d.is_empty():
+		said = _drop_goods(t, d, job.get("pack", {}))
+	else:
+		for kind in job.get("pack", {}):
+			_yard_goods(t, str(kind), int(job["pack"][kind]))
+			said.append("%d %s" % [int(job["pack"][kind]), items.town_item_id(int(kind))])
 
 	job["pack"] = {}
 	job["deliver"] = false
+	job.erase("deliver_to")
 	_dirty = true
-	_log(t, "%s: %s to the yard" % [str(job.get("name", "mining")), ", ".join(said)])
+	_log(t, "%s: %s to %s" % [str(job.get("name", "mining")), ", ".join(said), "the yard" if d.is_empty() else "drop-off site %d" % int(d["id"])])
 
 	if job.has("phase_next"):   # a logger's litter or left-over seeds: the section's next step
 		var next: String = str(job["phase_next"])
@@ -5933,8 +6025,9 @@ func work_spot(rec: Dictionary) -> Vector3:
 		var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
 		var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
 		at = a.lerp(b, clampf(floorf(float(job["i"]) / float((job.get("lanes", [0.0]) as Array).size())) / float(maxi(int(job["n"]) - 1, 1)), 0.0, 1.0))
-	elif str(job["kind"]) in ["mine", "log", "landing"] and bool(job.get("deliver", false)):
-		var g: Vector3 = _goods_spot(t["yard"], 0)
+	elif str(job["kind"]) in ["mine", "log"] and bool(job.get("deliver", false)):
+		var dd: Dictionary = _drop_of(t, int(job.get("deliver_to", 0)))
+		var g: Vector3 = _goods_spot(t["yard"], 0) if dd.is_empty() else _v3(_drop_pile_spot(dd, maxi((dd["slots"] as Array).size() - 1, 0)))
 		at = Vector2(g.x, g.z)
 	elif str(job["kind"]) in ["build", "saw", "smith", "fuel"]:
 		at = Vector2(float(job["at"][0]), float(job["at"][1]))
@@ -5948,8 +6041,6 @@ func work_spot(rec: Dictionary) -> Vector3:
 			p1 = [yp.x, yp.z]
 
 		at = Vector2(float(p1[0]), float(p1[1]))
-	elif str(job["kind"]) == "landing" and int(job["row"]) >= int(job["rows"]) and not bool(job.get("rocks_done", false)) and job.has("at"):
-		at = Vector2(float(job["at"][0]), float(job["at"][1]))   # at the boulder being broken
 	elif str(job["kind"]) in ["log", "mine"]:
 		var p0: Array = job["at"] if job.has("at") else job["a"]   # by the last tree felled, or at the piece's town end
 		at = Vector2(float(p0[0]), float(p0[1]))
@@ -6106,12 +6197,6 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 
 		return false
 
-	if str(job["kind"]) == "landing" and _landing_logs(t, job):
-		return false   # the felled logs off the landing onto piles beside it before the rocks and the levelling
-
-	if str(job["kind"]) == "landing" and _landing_rocks(t, job):
-		return false   # every boulder on the landing broken before it is levelled
-
 	var patches: Array = job["patches"]
 
 	if int(job["i"]) >= patches.size():
@@ -6126,9 +6211,10 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 			spots.append(Vector2(float(i), float(j)))
 
 	if float(job["tries"]) == 0.0 or not job.has("patch_y"):
-		var g: float = float(ground_height.call(float(p[0]), float(p[1]))) if ground_height.is_valid() else float(job["y"])
+		var want: float = float(p[2]) if p.size() > 2 else float(job["y"])   # a wagon loop's patch: its own smoothed height (_loop_patches)
+		var g: float = float(ground_height.call(float(p[0]), float(p[1]))) if ground_height.is_valid() else want
 		var cut: float = float(cfg.get("yard", {}).get("max_cut_m", 1.5))
-		job["patch_y"] = clampf(float(job["y"]), g - cut, g + cut)   # never a pit or a mound more than max_cut_m from the ground (Dave 21 Dec 2026: "a giant hole")
+		job["patch_y"] = clampf(want, g - cut, g + cut)   # never a pit or a mound more than max_cut_m from the ground (Dave 21 Dec 2026: "a giant hole")
 
 	var made: int = items.crew_level(Vector3(float(p[0]), float(job["patch_y"]), float(p[1])), spots, float(job["patch_y"]), int(cfg.get("level_ops", 4)))
 	job["tries"] = float(job["tries"]) + maxf(float(made), 1.0) / float(maxi(int(cfg.get("level_ops", 4)), 1))   # in full steps of level_ops edits: a step cut short by crew_level's time takes as many edits from the patch as before
@@ -6177,16 +6263,37 @@ func _yard_logs(t: Dictionary, number: int, count: int) -> void:
 		order.append(kind)   # each kind keeps its slot along the yard's end (the saved piles Dictionary comes back sorted)
 		y["pile_order"] = order
 
+		if items.crew_log_hardwood(number):
+			var hard: Array = y.get("hard", [])
+			hard.append(kind)
+			y["hard"] = hard
+
 	piles[kind] = items.crew_pile_logs(int(piles[kind]), _pile_spot(y, order.find(kind)), number, count, -dir.orthogonal().angle(), str(t["id"]))
 	t["logs_piled"] = int(t.get("logs_piled", 0)) + count
 	y["piles"] = piles
 	_wake_smith(t)
 
 
-# Pile slot k along the yard's far end, 4 m apart.
+# Log pile slot k along the yard's far end, 4 m apart. With the yard's kinds known (_yard_logs: y["hard"]), the hardwood piles fill the far
+# end from one side and the softwood piles from the other (Dave 21 Dec 2026: "different areas for hardwood vs softwood"), one pile a kind.
 func _pile_spot(y: Dictionary, k: int) -> Vector3:
 	var dir: Vector2 = Vector2.from_angle(float(y["dir"]))
-	return _v3(Vector2(float(y["x"]), float(y["z"])) + dir * (float(y["half_l"]) - 4.0) + dir.orthogonal() * (-float(y["half_w"]) + 4.0 + 4.0 * float(k)))
+	var order: Array = y.get("pile_order", [])
+	var hard: Array = y.get("hard", [])
+	var across: float = -float(y["half_w"]) + 4.0 + 4.0 * float(k)
+
+	if k >= 0 and k < order.size():
+		var mine: Array = order.filter(func(kind): return hard.has(kind) == hard.has(order[k]))
+		var n: int = mine.find(order[k])
+		across = (float(y["half_w"]) - 4.0 - 4.0 * float(n)) if hard.has(order[k]) else (-float(y["half_w"]) + 4.0 + 4.0 * float(n))
+
+	return _v3(Vector2(float(y["x"]), float(y["z"])) + dir * (float(y["half_l"]) - 4.0) + dir.orthogonal() * across)
+
+
+# Where the wagon stands to unload in the yard: on its loop, on the goods side (the near end).
+func _yard_unload_spot(y: Dictionary) -> Vector2:
+	var dir: Vector2 = Vector2.from_angle(float(y["dir"]))
+	return Vector2(float(y["x"]), float(y["z"])) - dir * float(cfg.get("yard", {}).get("loop_r", 14.0))
 
 
 # The manager's sale (Dave 19 Dec 2026: the manager sells to the vendors, to keep them stocked and fill the town's coffers; the coffers pay the
@@ -6420,6 +6527,12 @@ func _load() -> void:
 	staff = (parsed as Dictionary).get("staff", {})
 
 	for t in towns:
+		# The landing orders (removed 21 Dec 2026: Dave made no landing rule) of a town saved before: gone, and nothing waits for them.
+		t["jobs"] = (t.get("jobs", []) as Array).filter(func(j): return str(j.get("kind", "")) != "landing")
+
+		for job in t["jobs"]:
+			job["after"] = (job.get("after", []) as Array).filter(func(id): return not str(id).contains("_landing"))
+
 		for job in t.get("jobs", []):
 			_order_ready(job)
 

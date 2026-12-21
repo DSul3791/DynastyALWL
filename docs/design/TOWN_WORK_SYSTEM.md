@@ -249,17 +249,26 @@ Three miners work up Mountain Rd with pickaxes. They mine every rock they find a
 - Vendor coin floor (next PR): the purse cap is a floor; coin over it stays.
 - Not yet: skills and the ore tool limits; plain rocks give no trace ore; rocks are only laid out near players, so a miner far from all players waits.
 
-**Mining areas (Dave 21 Dec 2026, built in the job routines PR, not yet played):** the miners work one area at a time, systematically.
+**Mining areas (Dave 21 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFpFwQt4Pe5sBW98nS5tfkMZs: "clear all the bowlers in one area and put them into a stockpile... continue the road further in towards the mountains or up the hillside as long as it's traversable by wagon then they can go to the next set of boulders... It should be very systematic"; not yet played):**
 
-1. An area is `mining.area_pieces` (8) road pieces, about 200 m.
-2. A landing comes first, where the road comes into the area: 30 x 20 m beside the road, on the dry side. The miners clear its trees (the logs lie aside), break every boulder on it, and level it for the wagon to turn and park.
-3. The landing holds the area's stockpiles: one row for each mine order. With the wagon, the miners pile the goods there. With no wagon yet, they carry them to the yard.
-4. The miners clear every boulder within 30 m of each road piece of the area.
-5. When the whole area is cleared and it gave rock, the road goes on `mining.extend_pieces` (8) pieces toward the mountains. Each step takes the most uphill way that a wagon can climb (no steeper than 1 in `roads.max_slope_in`) and is dry. The new pieces get their road, logging, haul, landing and mine orders. The workers build the road first (roads first).
-6. The road ends when an area gave no rock, the ground is too steep or wet for a wagon, or after `mining.max_areas` (6) areas.
+1. An area is `mining.area_pieces` (8) road pieces, about 200 m (thread pick).
+2. The miners clear every boulder within 30 m of each road piece of the area. Each full pack goes to the area's drop-off site (below), or to the yard while the town has no wagon.
+3. When the whole area is cleared and it gave rock, the road goes on `mining.extend_pieces` (8) pieces toward the mountains. Each step takes the most uphill way that a wagon can climb (no steeper than 1 in `roads.max_slope_in`) and is dry. The new pieces get their road, logging, haul, drop-off site and mine orders. The workers build the road first (roads first).
+4. The road ends when an area gave no rock, the ground is too steep or wet for a wagon, or after `mining.max_areas` (6) areas.
 
 - Rule: no digging (a mine shaft) starts in an area before all its boulders are cleared. Town digging is not built yet.
-- Thread picks, open to Dave: the area size, the landing size, and that the workers (not the miners) build the road extension.
+- Removed 21 Dec 2026: the "landing" orders (30 x 20 m, trees cleared, levelled, one each area). Dave made no landing rule; an earlier code comment quoted him wrongly.
+
+**Staging: the yard and the drop-off sites (Dave 21 Dec 2026, project chat 17:27-17:46Z; design agreed with the coordinator; not yet played):**
+
+1. Town storage yard: temporary, until the warehouse stands. 50 x 50 m (`yard.length_m`, `width_m`) at the town edge toward the mountains, on Mountain Rd, on the flattest dry ground. The workers clear its trees. They do not level it. They smooth only the one-way wagon loop round its middle (`yard.loop_r` 14 m), each 4 m patch toward the mean of its own and its two neighbours' ground.
+2. Yard areas: the log piles along the far end, one pile for each log kind; hardwood from one side, softwood from the other. The goods piles (stone, ore, flint, other goods) along the near end. The wagon unloads on its loop at the goods side.
+3. Drop-off sites (`drops`): one for each mining area, on the first level, dry spot beside the road (town end first, either side). Level: no more than `flat_m` (1.5 m) between the highest and lowest ground over the loop. A slope gets no site; its miners carry their packs (on foot, or with their hand cart) to the nearest site.
+4. A site is a one-way wagon loop (`loop_r` 12 m), `off_road_m` (4 m) clear of the road, with 2 loading spots on its far side, the goods piles inside the loop by them (one pile a kind), and a waiting place on the road shoulder before the way in. The workers clear its trees and smooth only its track.
+5. Loading (Dave: "its ok to have 100% stone as long as the next is 100% copper then iron, then tin, etc. if there is not enough of one thing then they must fill it up with another. the wagon must always be empty when arriving and full when leaving"; "the driver doesn't know how much they will have so he would show up and wait"): the driver goes to the site with the most kilograms (else the site of the first open mine order). He loads one material a load in the order of `works.wagon.rotation` (stone, copper ore, iron ore, tin ore, misc), starting after the last load's first material, and fills up with the next ones. He leaves only when full (less than `full_share` of `load_kg` left), or when no open mine order feeds the site.
+6. Many wagons: a wagon holds a loading spot before it drives in; with both held, it waits on the shoulder.
+- Thread picks (coordinator, open to Dave): loop radii, 2 spots, the material order, flat 1.5 m, area 8 pieces.
+- Not built yet: the yard closing (wagons move its stock into the warehouse); a gap and right of way between wagons on the road (the town has one wagon); log drop-off sites for the loggers (the sleighs haul from the roadside piles).
 
 ## Log piles and pickup
 

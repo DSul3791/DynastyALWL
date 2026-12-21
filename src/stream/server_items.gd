@@ -8380,6 +8380,11 @@ func town_item_number(item_id: String) -> int:
 	return table.number_of(item_id)
 
 
+# A town's log kind is hardwood (wood_species.json): the yard piles hardwood and softwood apart (server_town _yard_logs).
+func crew_log_hardwood(number: int) -> bool:
+	return not table.is_softwood_log(number)
+
+
 # A town crew levels a patch (server_town.gd): the hoe Level's stroke over `spots` (offsets from `at`) toward `target`, free (no hoe, no soil
 # to pay, as the foundation auto-level), at most `max_ops` edits. Returns the edits made: 0 when the patch is level or takes no more.
 # A crew's levelling step stops after its first edit once it has used CREW_LEVEL_BUDGET_MS (Lane A #2740: the landing steps took a median
