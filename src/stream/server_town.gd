@@ -467,7 +467,7 @@ func _hire(t: Dictionary, row: Dictionary) -> Dictionary:
 	if woman:   # drawn on the women's body with a hair style from town.json women_hair (Dave 20 Dec 2026: "even men/women")
 		var hairs: Array = cfg.get("women_hair", [""])
 		rec["body"] = str(cfg.get("women_body", "body_2"))
-		rec["hair"] = str(hairs[rng.randi() % hairs.size()])
+		rec["hair"] = str(hairs[rng.randi() % hairs.size()])   # luck-exempt: a look, no player roll
 	_start_tools(rec)
 	staff[id] = rec
 	(t["staff"] as Array).append(id)
