@@ -99,6 +99,13 @@ func _init() -> void:
 	check(route.size() > 0 and Vector2(npc["pos"].x, npc["pos"].z).distance_to(route[route.size() - 1]) < 0.1, "he stands at the route's end")
 	check(marks.has("lost_camp_1") and (marks["lost_camp_1"] as Array).size() == ceili(float(route.size()) / 15.0), "the prints are laid, a mark every 15 steps")
 	check(said(1, "is not back"), "the camp hears he is lost")
+	var far: float = 0.0
+
+	for row in marks.get("lost_camp_1", []):
+		for t in row[1]:
+			far = maxf(far, Vector2(float(t[0]), float(t[2])).length())
+
+	check(far < 100.0, "every print is within 100 m of its mark, so it is sent (%.0f m)" % far)
 	check(talk.trees.has("lost_camp_1"), "he has a talk")
 
 	# Edda tells the way.
@@ -118,6 +125,10 @@ func _init() -> void:
 	talk.set_flag("ka", "lost_camp_1", "lead")
 	l.tick(0.2)
 	check(int(s["leader"]) == 0, "an old 'Follow me' from far away does nothing")
+	at[2] = spot + Vector3(-5.0, 0.0, 0.0)
+	talk.set_flag("kb", "lost_camp_1", "with")
+	l.tick(0.2)
+	check(not s["with"].has("kb"), "'I am with' counts for nothing while nobody leads")
 	at[1] = spot + Vector3(5.0, 0.0, 0.0)
 	talk.set_flag("ka", "lost_camp_1", "lead")
 	l.tick(0.2)

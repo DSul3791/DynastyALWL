@@ -89,7 +89,7 @@ func _start_if_due(home: Dictionary, peers: Array, dt: float) -> void:
 	if peers.is_empty():
 		return
 
-	var open: Array = searches.values().filter(func(s: Dictionary) -> bool: return str(s["home"]["id"]) == hid and str(s["state"]) != "done")
+	var open: Array = searches.values().filter(func(s: Dictionary) -> bool: return str(s["home"]["id"]) == hid and not ["done", "leaving"].has(str(s["state"])))   # one home again is no search
 	var slots: int = 2 if peers.size() >= int(_f("crowd", 4)) else 1
 
 	if open.size() >= slots:
@@ -100,7 +100,6 @@ func _start_if_due(home: Dictionary, peers: Array, dt: float) -> void:
 	if float(_wait[hid]) < _f("gap_s", 1800.0):
 		return
 
-	_wait[hid] = 0.0
 	var id: String = ""
 
 	for n in 2:
@@ -111,7 +110,9 @@ func _start_if_due(home: Dictionary, peers: Array, dt: float) -> void:
 			break
 
 	if id == "":
-		return
+		return   # both still in sight of players at home: the next tick tries again
+
+	_wait[hid] = 0.0
 
 	var bearing: float = rng.randf() * TAU   # luck-exempt: where a man went, no player roll
 
@@ -191,6 +192,12 @@ func _grow(s: Dictionary) -> void:
 func _place(s: Dictionary, peers: Array = []) -> void:
 	var route: PackedVector2Array = s["route"]
 	var end: Vector2 = route[route.size() - 1]
+	var home_at: Vector2 = Vector2(float(s["home"]["x"]), float(s["home"]["z"]))
+
+	if end.distance_to(home_at) <= _f("see_m", 120.0) + float(s["home"]["r"]) or (str(s["state"]) == "fix" and _t - float(s["started"]) > _f("fix_s", 600.0)):
+		s["state"] = "done"   # the route bent back near home, or a player stays at its end: dropped; the next try goes another way soon
+		_wait[str(s["home"]["id"])] = _f("gap_s", 1800.0) - 60.0
+		return
 
 	for p in (online.call() if online.is_valid() else peers):
 		var at: Variant = position_of.call(p) if position_of.is_valid() else null
@@ -213,9 +220,9 @@ func _place(s: Dictionary, peers: Array = []) -> void:
 	npc["placed"] = true
 	npc["hidden"] = false
 	npc["speed"] = 0.0
-	npc.erase("detour")
-	npc.erase("best_d")
-	var home_at: Vector2 = Vector2(float(s["home"]["x"]), float(s["home"]["z"]))
+	for k in ["detour", "best_d", "sides", "slow_s", "goal_was", "detour_s"]:
+		npc.erase(k)
+
 	s["pay"] = int(_f("pay_base", 15.0)) + int(float(route.size() - 1) * _f("step_m", 9.0) / _f("pay_per_m", 25.0))   # fixed now, from the route
 	s["best"] = end.distance_to(home_at)
 	s["state"] = "out"
@@ -246,7 +253,7 @@ func _marks(route: PackedVector2Array) -> Array:
 	var spots: int = maxi(int(_f("mark_spots", 15.0)), 1)
 
 	for first in range(0, route.size(), spots):
-		var a: Vector2 = route[first]
+		var a: Vector2 = route[mini(first + spots / 2, route.size() - 1)]   # the middle: every print within 100 m of its mark (server_items NEAR_M)
 		var anchor: Vector3 = Vector3(a.x, float(height.call(a.x, a.y)) if height.is_valid() else 0.0, a.y)
 		var tracks: Array = []
 
@@ -321,10 +328,15 @@ func _out(s: Dictionary, peers: Array, dt: float) -> void:
 			dialogue.clear_flag(key, id, "lead")
 
 			if here and (leader == 0 or not peers.has(leader)):
+				if str(s.get("led_by", "")) != key:
+					s["with"] = {}   # a new leader: those who walked with the last one say so again
+					s["led_by"] = key
+
 				leader = p
 				s["leader"] = p
 				s["path"] = []
 				s["progress"] = _t
+				s["best"] = Vector2(npc["pos"].x - float(s["home"]["x"]), npc["pos"].z - float(s["home"]["z"])).length()
 			elif here and leader != p and say.is_valid():
 				say.call(p, "%s leads him already. Tell him you are with them to share the pay." % _name(leader))
 
@@ -332,10 +344,10 @@ func _out(s: Dictionary, peers: Array, dt: float) -> void:
 			dialogue.clear_flag(key, id, "with")
 			var home_d: float = Vector2(npc["pos"].x - float(s["home"]["x"]), npc["pos"].z - float(s["home"]["z"])).length()
 
-			if here and home_d >= _f("with_min_home_m", 100.0):
+			if here and leader != 0 and p != leader and home_d >= _f("with_min_home_m", 100.0):
 				s["with"][key] = true
 			elif here and say.is_valid():
-				say.call(p, "Walk out to him from farther away to share the pay.")
+				say.call(p, "Somebody must lead him first, and far from home." if leader == 0 or p == leader else "Walk out to him from farther away to share the pay.")
 
 	if leader != 0 and (not peers.has(leader) or position_of.call(leader) == null):
 		leader = 0   # the leader left the game: he waits where he is
@@ -344,7 +356,7 @@ func _out(s: Dictionary, peers: Array, dt: float) -> void:
 	if leader == 0:
 		_call(s, npc, peers)
 
-		if _t - maxf(float(s["started"]), float(s["progress"])) > _f("limit_s", 5400.0):   # nobody came (or nobody since his rest): he finds his own way back
+		if _t - float(s["started"]) > _f("limit_s", 5400.0):   # the whole search is too long and nobody leads him now: he finds his own way back
 			_end(s, peers, false)
 
 		return
@@ -362,6 +374,8 @@ func _out(s: Dictionary, peers: Array, dt: float) -> void:
 		s["progress"] = _t
 	elif _t - float(s["progress"]) > _f("rest_s", 600.0):   # the lead goes nowhere: he sits down; anyone may lead him again
 		_tell(leader, s, "I must rest. Come back for me.")
+		npc["speed"] = 0.0
+		npc["state"] = npcs.STAND
 		s["leader"] = 0
 		s["path"] = []
 		s["progress"] = _t
@@ -481,6 +495,13 @@ func _end(s: Dictionary, peers: Array, home: bool) -> void:
 
 	if clear_marks.is_valid():
 		clear_marks.call(str(s["id"]))
+
+	if dialogue != null:   # home or gone: no more "Follow me"
+		dialogue.add_tree(str(s["id"]), {"npc": "traveller", "voice": "", "roots": [{"node": "done"}], "nodes": {"done": {"text": "I am going home to sleep for a week.", "end": true}}})
+
+	if not npc.is_empty():
+		npc["speed"] = 0.0
+		npc["state"] = npcs.STAND
 
 	s["leader"] = 0
 	s["state"] = "leaving"
