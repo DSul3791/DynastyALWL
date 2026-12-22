@@ -218,6 +218,10 @@ func _init() -> void:
 	check(near.size() == 1 and str(near[0][0]) == "boot", "untrained, only the print within 15 m is a sign")
 	check(TrailSignsScript.boots_near(signs.boots, Vector2.ZERO, TrailSignsScript.reach_m(100, signs.cfg) + 15.0).size() == 2, "a master tracker sees farther")
 	check(absf(float(signs.boots[7][1][1])) < 0.01, "a print turned 90 degrees lies along +x")
+	signs.ground_height = func(x, z) -> float: return -0.05 * float(x) - 0.05 * float(z)
+	var laid: Dictionary = {"print": []}
+	signs._lay("boot", Vector2(10.0, 4.0), 0.0, laid)
+	check((laid["print"] as Array).size() == 1 and absf(float((laid["print"][0][0] as Vector3).y) - (-0.7 + TrailSignsScript.BOOT_LIFT_M)) < 0.001, "on a slope a boot print lies on the ground under it")
 	signs.set_boots(7, [])
 	check(signs.boots.is_empty(), "the prints go with their mark")
 	signs.free()

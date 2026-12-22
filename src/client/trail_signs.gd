@@ -21,6 +21,7 @@ const DEER_PELLET_COLOR := Color(0.17, 0.13, 0.09)
 const SCRAPE_COLOR := Color(0.30, 0.22, 0.14)
 const PRINT_COLOR := Color(0.20, 0.15, 0.10)
 const BOOT_STRETCH := Vector3(1.6, 1.0, 3.1)   # the deer hoof print (0.07 x 0.09 m) stretched to a boot sole (0.11 x 0.28 m, as track_look.gd)
+const BOOT_LIFT_M := 0.025   # over the leaf cards (3 cm with _fill's 1 cm), as the pellets lie over them
 const RUB_COLOR := Color(0.78, 0.68, 0.50)   # fresh wood under rubbed-off bark
 const NEAR_PAD_M := 40.0         # routes this far past the reach are worked out too (a route's print spacing starts at its home)
 const HEAP_PROBE_M := 0.6        # a heap's ground is the middle of three probes this far apart (a trunk or boulder under one is passed over)
@@ -98,8 +99,8 @@ func _init() -> void:
 # A lost traveller's boot prints (LOST_TRAVELLERS_PLAN.md slice 1b): the prints of one world mark, [[Vector3 world, yaw degrees], ...] as its
 # world row's tracks give them (the box's long side along yaw about UP); [] when the mark goes. Seen like any sign: within draw_m by Tracking,
 # with the halo from halo_from (R-HUNT-SIGNS), so a better tracker sees more of the trail ahead.
-func set_boots(mark_id: int, prints: Array) -> void:
-	if prints.is_empty():
+func set_boots(mark_id: int, steps: Array) -> void:
+	if steps.is_empty():
 		if boots.erase(mark_id):
 			_dirty = true
 
@@ -107,7 +108,7 @@ func set_boots(mark_id: int, prints: Array) -> void:
 
 	var rows: Array = []
 
-	for p in prints:
+	for p in steps:
 		if p is Array and (p as Array).size() >= 2 and p[0] is Vector3:
 			var yaw: float = deg_to_rad(float(p[1]))
 			rows.append([Vector2((p[0] as Vector3).x, (p[0] as Vector3).z), atan2(cos(yaw), sin(yaw))])
@@ -687,10 +688,10 @@ func _lay(kind: String, spot: Vector2, yaw: float, rows: Dictionary) -> void:
 					var at2: Vector2 = mid + (foot[0] as Vector2)
 					(rows["hop"] as Array).append([Vector3(at2.x, y5, at2.y), yaw, float(foot[1])])
 		"boot":   # one boot print of a lost traveller (the deer prints' layer: a long flat print along the way he walked)
-			var yb: float = _heap_ground(spot)
+			var yb: float = float(ground_height.call(spot.x, spot.y))   # the ground under the print itself (a heap's median would bury it on a slope)
 
 			if not is_nan(yb):
-				(rows["print"] as Array).append([Vector3(spot.x, yb, spot.y), yaw, BOOT_STRETCH])
+				(rows["print"] as Array).append([Vector3(spot.x, yb + BOOT_LIFT_M, spot.y), yaw, BOOT_STRETCH])
 		"prints":
 			var span2: Array = cfg.get("prints", [4, 6])
 			var count2: int = int(span2[0]) + int(_h01(spot, 21) * float(int(span2[1]) - int(span2[0]) + 1))
