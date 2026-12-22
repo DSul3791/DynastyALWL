@@ -22656,6 +22656,7 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 		_send_autoload_info(peer, id)
 		_send_lock_info(peer, id)   # a lockable container: its lock as this player sees it (the owner's lock controls)
 		_say_cold_store(peer, id)
+		_say_trophy(peer, id)
 
 		if id >= 0 and stalls.is_stall(_items.get(id, {})):
 			stalls.send(peer, id)   # the owner's price list (R-TRADE-SALES-STALL)
@@ -27451,6 +27452,9 @@ func _spoil_tick(spent: float) -> void:
 	for uid in _chests:
 		var kind: String = str(kind_of_uid.get(uid, "chest"))
 
+		if bool(_structures.get(kind, {}).get("trophy", false)):
+			continue   # a trophy mount (Fish mount, G10 slice 2): its fish never spoils, in a cellar too
+
 		# A cold store (root cellar, item_system.md D1) keeps the ground's year-round temperature, so the season does not reach it: its rate
 		# follows that temperature alone. Cellars at the same temperature share one running fraction.
 		if pos_of_uid.has(uid) and _cold_store_cached(uid, kind, pos_of_uid[uid]):
@@ -30052,6 +30056,24 @@ func _fish_land(peer: int, inv, _slot: int, state: Dictionary) -> void:
 	_say(peer, landed)
 	_trophy_fish(peer, species, fish_inst)
 	_dirty = true
+
+
+# On opening a trophy mount (structures.json "trophy", G10 slice 2): the fish in it and its weight, and the island record mark when it is the record.
+func _say_trophy(peer: int, id: int) -> void:
+	var it: Dictionary = _items.get(id, {})
+
+	if not bool(_structures.get(str(it.get("struct", {}).get("kind", "")), {}).get("trophy", false)):
+		return
+
+	var box = _chests.get(int(it["struct"].get("uid", -1)))
+
+	for a in (box.slot_count if box != null else 0):
+		if box.numbers[a] != 0:
+			var species: String = table.id_of(box.numbers[a])
+			var grams: int = int(box.inst_of(a).get("g", 0))
+			var record: bool = grams > 0 and int((trophies.fish_best.get(species, [0]) as Array)[0]) == grams
+			_say(peer, "On the board: %s%s." % [_fish_words(species, box.inst_of(a)), ", the island record" if record else ""])
+			return
 
 
 # --- Island records (TODO G10 slice 1, data/items/trophies.json, server_trophies.gd) ---
@@ -33973,7 +33995,7 @@ func comfort_at(peer: int, force: bool = false) -> Dictionary:
 		elif it.has("struct"):
 			var skind: String = str(it["struct"].get("kind", ""))
 			var row: Dictionary = _structures.get(skind, {})
-			kind_id = str(row.get("comfort", skind))
+			kind_id = str(row.get("comfort", skind)) if not (bool(row.get("trophy", false)) and _struct_empty(id)) else ""   # an empty trophy mount is no decoration
 
 			if not _comfort_kind(kind_id).is_empty() and bool(_comfort_kind(kind_id).get("needs_lit", false)):
 				if kind_id == "clay_hearth":
@@ -35901,7 +35923,7 @@ func _is_storage(it: Dictionary) -> bool:
 		return false   # a worn-out smithy's store is shut to crafting stock, storage views, sites and stacking until it is repaired (master s2.2 item 9)
 
 	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
-	return int(def.get("slots", 0)) > 0 and not bool(def.get("take_only", false)) and str(def.get("use", "")) != "serve"   # a Serving Platter is a table display: no crafting stock, no storage views
+	return int(def.get("slots", 0)) > 0 and not bool(def.get("take_only", false)) and str(def.get("use", "")) != "serve" and not bool(def.get("trophy", false))   # a trophy mount (G10) keeps its fish; a Serving Platter is a table display: no crafting stock, no storage views
 
 
 # The containers a craft or a blueprint site may use: [[world id, inventory, distance, a station's store], ...], containers nearest first, then
