@@ -100,14 +100,29 @@ func day(t: Dictionary) -> void:
 		if str(j.get("kind", "")) == "word" and today - int(j.get("day", today)) >= days:
 			for key in j.get("takers", []):
 				_clear_flag(str(key), str(j["npc"]))
+		elif str(j.get("kind", "")) == "crew" and int(j.get("day", today)) != today:
+			pass   # a crew job is for one day
 		else:
 			open.append(j)
+
+	for crew in _crews():   # Dave 22 Dec 2026: "help the logging crew today or help the mining crew today" (one job a crew a day, Q4 pick)
+		var cc: Dictionary = _crews()[crew]
+
+		if not open.any(func(j): return str(j.get("kind", "")) == "crew" and str(j["crew"]) == crew) and town._has_role(t, str(cc.get("role", ""))) \
+				and (t.get("jobs", []) as Array).any(func(o): return str(o.get("kind", "")) == crew and str(o.get("state", "")) != "done"):
+			open.append({"id": "c_%s_%d" % [crew, today], "kind": "crew", "crew": crew, "day": today, "takers": []})
 
 	book["jobs"] = open
 	var ids: Dictionary = {}
 
 	for j in open:
 		ids[str(j["id"])] = true
+
+	var cp: Dictionary = book.get("crew_paid", {})
+
+	for pk in cp.keys():   # a crew job's pay so far, for its day only
+		if not ids.has(str(pk).get_slice("|", 1)):
+			cp.erase(pk)
 
 	for key in (book["rep_days"] as Dictionary).keys():   # only the open jobs' days are kept
 		var rows: Dictionary = book["rep_days"][key]
@@ -162,6 +177,12 @@ func add_choices(role: String, tree: Dictionary) -> void:
 	choices.insert(at, {"text": "I bring word from the job board.", "goto": "board_word", "if": {"flag": FLAG}})
 	tree["nodes"]["board_word"] = {"text": "Thank you.", "effects": [{"board": "word"}], "choices": after}
 
+	for crew in _crews():
+		if role == str(_crews()[crew].get("role", "")):
+			choices.insert(at, {"text": "I came to help the crew.", "goto": "board_crew"})
+			tree["nodes"]["board_crew"] = {"text": "Let me see what you brought.", "effects": [{"board": "crew"}], "choices": after}
+			break
+
 	if role == "keeper":
 		choices.insert(at, {"text": "I have goods for a board job.", "goto": "board_deliver"})
 		tree["nodes"]["board_deliver"] = {"text": "Let me see.", "effects": [{"board": "deliver"}], "choices": after}
@@ -182,6 +203,9 @@ func effect(peer: int, npc_id: String, what: String) -> String:
 
 	if what == "word":
 		return _word(peer, t, npc_id)
+
+	if what == "crew":
+		return _crew(peer, t, npc_id)
 
 	return "Not now, friend."
 
@@ -299,6 +323,131 @@ func _clear_flag(key: String, npc_id: String) -> void:
 		town.dialogue.clear_flag(key, npc_id, FLAG)
 
 
+# --- Crew jobs (slice 2): bring the crew's goods to any of its members; paid value x crew.pay_mult a unit (under every trader's lowest
+# price: min_sell 1.05 x supply_min 0.85, so a bought log never pays back), at most crew.cap_copper a player a crew a day. ---
+
+func _crews() -> Dictionary:
+	return _bc().get("crew", {}).get("crews", {})
+
+
+# The goods a crew takes: the log group's members for logging; crews.<kind>.items for the others.
+func crew_goods(crew: String) -> Array:
+	var cc: Dictionary = _crews().get(crew, {})
+
+	if cc.has("group") and town.items != null and town.items.table != null:
+		var out: Array = []
+
+		for n in town.items.table.group_members(town.items.table.number_of(str(cc["group"]))):
+			out.append(town.items.table.id_of(int(n)))
+
+		return out
+
+	return cc.get("items", [])
+
+
+func _crew(peer: int, t: Dictionary, npc_id: String) -> String:
+	var book: Dictionary = _book(t)
+	var role: String = str(town.staff.get(npc_id, {}).get("role", ""))
+	var key: String = str(town.items.key_of(peer))
+	var today: int = town._day(town._now())
+	var job: Dictionary = {}
+
+	for j in book["jobs"]:
+		if str(j.get("kind", "")) == "crew" and int(j.get("day", -1)) == today and str(_crews().get(str(j["crew"]), {}).get("role", "")) == role:
+			job = j
+
+	if job.is_empty():
+		return "We need no help today."
+
+	if not (job["takers"] as Array).has(key):
+		return "Take the crew job at the town's job board first."
+
+	var crew: String = str(job["crew"])
+	var cfgc: Dictionary = _bc().get("crew", {})
+	var paid: Dictionary = book.get("crew_paid", {})
+	var pk: String = "%s|%s" % [key, str(job["id"])]
+	var left: int = int(cfgc.get("cap_copper", 40)) - int(paid.get(pk, 0))
+	var said: Array = []
+	var total: int = 0
+
+	if crew == "log" and not t.has("yard"):
+		return "We have no yard to stack them in yet."
+
+	for item in crew_goods(crew):
+		var have: int = int(town.items.count_for(peer, str(item), true))
+		var each: float = unit_value(str(item)) * float(cfgc.get("pay_mult", 0.85))
+
+		if have <= 0 or each <= 0.0:
+			continue
+
+		if left <= 0:
+			break
+
+		var funds: int = int(t.get("funds_copper", 0)) - town._wages_a_day(t)
+
+		if funds <= 0:
+			said.append("The town cannot pay for more today.")
+			break
+
+		var pay: int = mini(floori(float(have) * each), mini(left, funds))
+
+		if pay <= 0:
+			said.append("%d %s are worth less than a copper." % [have, str(item).replace("_", " ")])
+			continue
+
+		var n: int = mini(have, ceili(float(pay) / each - 0.0001))   # only the units the pay covers
+		pay = mini(pay, floori(float(n) * each))
+
+		if pay <= 0 or not town.items.take_from(peer, str(item), n, true):
+			continue
+
+		var number: int = town.items.table.number_of(str(item))
+
+		if crew == "log":
+			town._yard_logs(t, number, n)
+		else:
+			_crew_pile(t, npc_id, number, n)
+
+		t["funds_copper"] = int(t["funds_copper"]) - pay
+		town.items.add_coins(peer, pay, "reward")
+		left -= pay
+		total += pay
+		said.append("%d %s: %d copper." % [n, str(item).replace("_", " "), pay])
+		town._log(t, "Board: a player helped the %s crew: %d %s for %d copper" % [crew, n, item, pay])
+
+	if total > 0:
+		paid[pk] = int(paid.get(pk, 0)) + total
+		book["crew_paid"] = paid
+
+		if _rep_once(book, key, str(job["id"]), today):
+			town.items.add_rep(peer, "town:%s" % str(t["id"]), 1)
+
+	town._dirty = true
+
+	if said.is_empty():
+		return "You have nothing this crew takes." if left > 0 else "You have done your share today. Thank you."
+
+	if total == 0 and left <= 0:
+		return "You have done your share today. Thank you."
+
+	return ("Good work. " if total > 0 else "") + " ".join(said)
+
+
+# Mining goods go where the miner's own would: his order's drop when the wagon runs, else the yard's goods piles (ServerTown._pack_off).
+func _crew_pile(t: Dictionary, npc_id: String, number: int, n: int) -> void:
+	var d: Dictionary = {}
+
+	if town._wagon_runs(t):
+		for o in t.get("jobs", []):
+			if str(o.get("kind", "")) == "mine" and (o.get("workers", []) as Array).has(npc_id) and o.has("a"):
+				d = town._drop_for(t, o)
+
+	if not d.is_empty():
+		town._drop_goods(t, d, {str(number): n})
+	else:
+		town._yard_goods(t, str(number), n)
+
+
 # One unit's worth: the item's value over its sell lot (items.json; value is a lot's price).
 func unit_value(item: String) -> float:
 	if town.items == null or town.items.table == null:
@@ -353,6 +502,15 @@ func talk(peer: int, id: String, choice: int) -> void:
 
 	var entry: Dictionary = list[int(page["at"])]
 
+	if choice == 0 and str(entry.get("kind", "")) == "crew" and not _taken(t, entry, peer):
+		var cj: Dictionary = _job(t, str(entry["job"]))
+
+		if not cj.is_empty():
+			(cj["takers"] as Array).append(str(town.items.key_of(peer)))
+			town._dirty = true
+			_say(peer, id, "You took the job. %s" % str(_crews().get(str(cj["crew"]), {}).get("text", "")), ["Back to the board"], false)
+			return
+
 	if choice == 0 and str(entry.get("kind", "")) == "word" and not _taken(t, entry, peer):
 		var job: Dictionary = _job(t, str(entry["job"]))
 
@@ -385,27 +543,62 @@ func _town_by_board(id: String) -> Dictionary:
 	return {}
 
 
-# The page's entries in order: delivery and word jobs (at most page_jobs), then the listed givers, then the posters.
+# The page's entries in order: the jobs (crew, word, delivery; at most page_jobs and room for the rest), then one Notices entry (the
+# listed givers, the tame-horse buyer, the posters) when there are any.
 func _entries(t: Dictionary) -> Array:
 	var out: Array = []
+	var room: int = mini(int(_bc().get("page_jobs", 6)), MAX_CHOICES - 2)   # the talk window shows MAX_CHOICES: Notices and Leave keep theirs
+	var order: Array = ["crew", "word", "deliver"]
+	var jobs: Array = (_book(t)["jobs"] as Array).duplicate()
+	jobs.sort_custom(func(a, b): return order.find(str(a["kind"])) < order.find(str(b["kind"])))
 
-	var rest: Array = []
-
-	for row in _bc().get("listed", []):
-		rest.append({"kind": "listed", "text": str(row.get("text", ""))})
-
-	for w in ["temple", "inn"]:
-		if str(t.get(w, {}).get("state", "")) == "built" and _bc().get("posters", {}).has(w):
-			rest.append({"kind": "poster", "text": str(_bc()["posters"][w]).replace("{town}", str(t.get("name", "the town")))})
-
-	var room: int = mini(int(_bc().get("page_jobs", 6)), MAX_CHOICES - 1 - rest.size())   # the talk window shows MAX_CHOICES (Leave is one)
-
-	for j in _book(t)["jobs"]:
+	for j in jobs:
 		if out.size() < room:
 			out.append({"kind": str(j["kind"]), "job": str(j["id"])})
 
-	out.append_array(rest.slice(0, MAX_CHOICES - 1 - out.size()))
+	out.append({"kind": "notices"})
 	return out
+
+
+# The notices, as one text: Hob's and Edda's work, the tame-horse buyer when her pen has room, the posters of built buildings.
+func notices(t: Dictionary, peer: int) -> Array:
+	var out: Array = []
+
+	for row in _bc().get("listed", []):
+		out.append(str(row.get("text", "")))
+
+	var tame: String = _tame_line(peer)
+
+	if tame != "":
+		out.append(tame)
+
+	for w in ["temple", "inn"]:
+		if str(t.get(w, {}).get("state", "")) == "built" and _bc().get("posters", {}).has(w):
+			out.append(str(_bc()["posters"][w]).replace("{town}", str(t.get("name", "the town"))))
+
+	return out
+
+
+# Dave 22 Dec 2026: "tame a horse for such and such for x amount reward". The beast master buys a tame horse led to her (server_beasts.sell):
+# her price for this player, shown while her pen has room and her purse covers it.
+func _tame_line(peer: int) -> String:
+	var tc: Dictionary = _bc().get("tame", {})
+	var npc: String = str(tc.get("npc", ""))
+	var item: String = str(tc.get("item", ""))
+	var shop = town.trade
+
+	if npc == "" or shop == null or not shop.has_method("has_shop") or not shop.has_shop(npc) or town.items == null or town.items.table == null:
+		return ""
+
+	if shop.stock_of(npc, item) >= int(shop._rule(npc, item)[0]):
+		return ""
+
+	var price: int = shop.price_to_get(int(town.items.table.entry(item).get("value", 0)), float(shop.multipliers(peer, npc)["get"]))
+
+	if price <= 0 or shop.purse_of(npc) < price:
+		return ""
+
+	return str(tc.get("text", "")).replace("{price}", str(price))
 
 
 func _show_list(peer: int, t: Dictionary, page: Dictionary) -> void:
@@ -415,7 +608,7 @@ func _show_list(peer: int, t: Dictionary, page: Dictionary) -> void:
 		labels.append(_label(t, e))
 
 	labels.append("Leave")
-	var jobs: int = (page["list"] as Array).filter(func(e): return str(e["kind"]) in ["deliver", "word"]).size()
+	var jobs: int = (page["list"] as Array).filter(func(e): return str(e["kind"]) != "notices").size()
 	_say(peer, str(page["id"]), "The job board of %s. %s" % [str(t.get("name", "the town")), "Pick a job to read it." if jobs > 0 else "No town jobs today. Read the notices."], labels, false)
 
 
@@ -429,10 +622,10 @@ func _label(t: Dictionary, e: Dictionary) -> String:
 	if kind == "word":
 		return "Take word to %s" % _who(_job(t, str(e["job"])))
 
-	if kind == "listed":
-		return str(e["text"]).get_slice(".", 0)
+	if kind == "crew":
+		return str(_crews().get(str(_job(t, str(e["job"])).get("crew", "")), {}).get("title", "Help a town crew today"))
 
-	return "Notice: " + str(e["text"]).get_slice(".", 0)
+	return "Notices"
 
 
 func _show_entry(peer: int, t: Dictionary, page: Dictionary) -> void:
@@ -440,7 +633,7 @@ func _show_entry(peer: int, t: Dictionary, page: Dictionary) -> void:
 	var kind: String = str(e["kind"])
 	var id: String = str(page["id"])
 
-	if kind in ["deliver", "word"] and _job(t, str(e["job"])).is_empty():   # the job ended while the page was open: the list again, as it is now
+	if kind in ["deliver", "word", "crew"] and _job(t, str(e["job"])).is_empty():   # the job ended while the page was open: the list again, as it is now
 		page["list"] = _entries(t)
 		page["at"] = -1
 		_show_list(peer, t, page)
@@ -459,8 +652,19 @@ func _show_entry(peer: int, t: Dictionary, page: Dictionary) -> void:
 			_say(peer, id, "You took this job. Find %s and tell them %s." % [_who(j), str(j.get("text", ""))], ["Back to the board"], false)
 		else:
 			_say(peer, id, "Find %s and tell them %s. Pay: %d copper." % [_who(j), str(j.get("text", "")), int(j.get("reward", 0))], ["Take this job", "Back to the board"], false)
+	elif kind == "crew":
+		var j: Dictionary = _job(t, str(e["job"]))
+		var cc: Dictionary = _crews().get(str(j.get("crew", "")), {})
+		var text: String = "%s Pay: %d%% of their worth, up to %d copper today." % [str(cc.get("text", "")), roundi(float(_bc().get("crew", {}).get("pay_mult", 0.85)) * 100.0),
+			int(_bc().get("crew", {}).get("cap_copper", 40))]
+
+		if _taken(t, e, peer):
+			_say(peer, id, "You took this job. " + text, ["Back to the board"], false)
+		else:
+			_say(peer, id, text, ["Take this job", "Back to the board"], false)
 	else:
-		_say(peer, id, str(e["text"]), ["Back to the board"], false)
+		var lines: Array = notices(t, peer)
+		_say(peer, id, "\n".join(lines) if not lines.is_empty() else "No notices today.", ["Back to the board"], false)
 
 
 func _job(t: Dictionary, job_id: String) -> Dictionary:

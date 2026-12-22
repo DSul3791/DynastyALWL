@@ -1322,7 +1322,7 @@ func _test_board() -> void:
 	bd._last.clear()
 	bd.talk(7, "board:77", -1)
 	var full: Array = talk.said.back()["choices"]
-	check(full.size() <= 9 and full.back() == "Leave" and full.any(func(c): return str(c).begins_with("Notice: The temple")), "a full board fits the talk window, Leave and posters kept (%d)" % full.size())
+	check(full.size() <= 9 and full.back() == "Leave" and full[full.size() - 2] == "Notices", "a full board fits the talk window, Notices and Leave kept (%d)" % full.size())
 	t["board"]["jobs"].clear()
 	t.erase("temple")
 	t.erase("inn")
@@ -1350,7 +1350,12 @@ func _test_board() -> void:
 	bd._last.clear()
 	bd.talk(7, "board:77", -1)
 	var choices: Array = talk.said.back()["choices"]
-	check(choices.any(func(c): return str(c).begins_with("Notice: The temple of Ashby")) and choices.any(func(c): return str(c).begins_with("Hob at the beach camp")), "posters and the listed givers on the page (%s)" % str(choices))
+	bd._last.clear()
+	bd.talk(7, "board:77", choices.find("Notices"))
+	var notes: String = str(talk.said.back()["text"])
+	check(notes.contains("The temple of Ashby") and notes.contains("Hob at the beach camp"), "the notices: posters and the listed givers (%s)" % notes)
+	bd._last.clear()
+	bd.talk(7, "board:77", -1)
 	bd._last.clear()
 	bd.talk(7, "board:77", choices.size() - 1)
 	check(str(talk.said.back()["text"]) == "" and bool(talk.said.back()["ends"]), "Leave closes the page")
@@ -1383,6 +1388,144 @@ class TanItems extends FakeItems:
 
 	func crew_recipe(item: String) -> Dictionary:
 		return {"leather_strap": {"needs": [["leather", 1]], "gives": 2}}.get(item, {})
+
+
+# Slice 2 fakes: an item table with a log group, and the crew piles (logs on the yard's log piles, goods on the yard's goods piles).
+class CrewTable extends BoardTable:
+	const IDS := {4: "log", 5: "oak_log", 1: "stone", 301: "copper_ore", 900: "log_group"}
+
+	func number_of(id: String) -> int:
+		for n in IDS:
+			if IDS[n] == id:
+				return n
+
+		return 0
+
+	func id_of(number: int) -> String:
+		return str(IDS.get(number, ""))
+
+	func group_members(number: int) -> PackedInt32Array:
+		return PackedInt32Array([4, 5]) if number == 900 else PackedInt32Array()
+
+	func entry(item: String) -> Dictionary:
+		return {"value": 1, "sell_lot": 60} if item == "stone" else {"value": 3, "sell_lot": 1}
+
+
+class CrewItems extends BoardItems:
+	var logs: Dictionary = {}    # number -> count on yard log piles
+	var goods: Dictionary = {}   # number -> count on goods piles
+
+	func _init() -> void:
+		table = CrewTable.new()
+
+	func crew_log_hardwood(number: int) -> bool:
+		return number == 5
+
+	func crew_pile_logs(pile: int, _at: Vector3, number: int, count: int, _rot: float, _town: String) -> int:
+		logs[number] = int(logs.get(number, 0)) + count
+		return maxi(pile, 1)
+
+	func crew_pile_goods(pile: int, _at: Vector3, number: int, count: int, _town: String) -> int:
+		goods[number] = int(goods.get(number, 0)) + count
+		return maxi(pile, 1)
+
+
+# The beast master's shop for the tame-horse notice: a pen of `pen` whole horses (most 1), a purse, her buy multiplier.
+class TameTrade extends BoardTrade:
+	var pen: int = 0
+	var purse: int = 500
+
+	func has_shop(id: String) -> bool:
+		return id == "wren"
+
+	func stock_of(_id: String, _item: String) -> int:
+		return pen
+
+	func _rule(_id: String, _item: String) -> Array:
+		return [1.0, 0.34]
+
+	func purse_of(_id: String) -> int:
+		return purse
+
+	func multipliers(_peer: int, _id: String) -> Dictionary:
+		return {"pay": 1.3, "get": 0.55}
+
+	func price_to_get(value: int, mult: float, _life: float = 1.0) -> int:
+		return floori(float(value) * mult)
+
+
+# Work Bulletin slice 2 (Dave 22 Dec 2026: "help the logging crew today or help the mining crew today ... tame a horse for such and such"):
+# one crew job a crew a day while it has an open order and a member; hand-in to any member at value x 0.85 (under every trader's lowest
+# price), a day cap, the yard's piles; Wren's tame-horse notice.
+func _test_board_crews() -> void:
+	var town = _make()[0]
+	var fake := CrewItems.new()
+	var talk := BoardDialogue.new()
+	town.items = fake
+	town.dialogue = talk
+	town.trade = BoardTrade.new()
+	town.cfg["board"]["crew"]["crews"]["log"]["group"] = "log_group"
+	var bd = town.board
+	var t: Dictionary = {"id": "cr", "name": "Ashby", "staff": ["cr_w", "cr_m", "cr_k"], "funds_copper": 1000, "log": [], "hall": null, "x": 0.0, "z": 0.0,
+		"yard": {"x": 0.0, "z": 0.0, "dir": 0.0, "half_w": 15.0, "half_l": 20.0, "piles": {}},
+		"jobs": [{"id": "cr_log1", "kind": "log", "state": "open", "workers": []}, {"id": "cr_mine1", "kind": "mine", "state": "done", "workers": []}],
+		"job_board": {"state": "built", "home": [0.0, 0.0], "keep": {"160": [77]}}}
+	town.towns = [t]
+	town.staff = {"cr_w": {"id": "cr_w", "town": "cr", "name": "Ivo", "role": "worker", "wage_copper": 20}, "cr_m": {"id": "cr_m", "town": "cr", "name": "Dag", "role": "miner", "wage_copper": 20},
+		"cr_k": {"id": "cr_k", "town": "cr", "name": "Bren", "role": "keeper", "wage_copper": 30}}
+	var coins: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/coins.json"))["trade"]
+	check(float(town.cfg["board"]["crew"]["pay_mult"]) < float(coins["min_sell"]) * float(coins["stock"]["supply_min"]), "crew pay stays under every trader's lowest price (no buy-and-hand-in profit)")
+	clock = 400.0 * DAY + 8.0 * 3600.0
+	bd.day(t)
+	var crews: Array = t["board"]["jobs"].filter(func(j): return str(j["kind"]) == "crew")
+	check(crews.size() == 1 and str(crews[0]["crew"]) == "log", "a crew job for the logging crew; none for a mine with no open order (%s)" % str(crews))
+	fake.pack = {"log": 30, "oak_log": 2}
+	var said: String = bd.effect(7, "cr_w", "crew")
+	check(said.contains("job board") and fake.coins == 0, "not taken: nothing handed in (%s)" % said)
+	bd._last.clear()
+	bd.talk(7, "board:77", -1)
+	var choices: Array = talk.said.back()["choices"]
+	check(choices[0] == "Help the logging crew today" and choices.back() == "Leave", "the crew job on the page (%s)" % str(choices))
+	bd._last.clear()
+	bd.talk(7, "board:77", 0)
+	bd._last.clear()
+	bd.talk(7, "board:77", 0)
+	check((t["board"]["jobs"][0]["takers"] as Array).has("char_7"), "taken at the board")
+	said = bd.effect(7, "cr_m", "crew")
+	check(said.contains("no help") and fake.coins == 0, "a miner takes no logs for the logging crew (%s)" % said)
+	said = bd.effect(7, "cr_w", "crew")
+	check(fake.coins == 40 and int(fake.logs.get(4, 0)) == 16 and int(fake.pack["log"]) == 14 and int(t["funds_copper"]) == 960 and int(fake.rep.get("town:cr", 0)) == 1,
+		"16 logs at 2.55 = 40 copper (the day cap) onto the yard's log pile, +1 town rep (%d copper, %s, %s)" % [fake.coins, str(fake.logs), said])
+	said = bd.effect(7, "cr_w", "crew")
+	check(fake.coins == 40 and said.contains("your share"), "the day cap holds (%s)" % said)
+	clock += DAY
+	bd.day(t)
+	crews = t["board"]["jobs"].filter(func(j): return str(j["kind"]) == "crew")
+	check(crews.size() == 1 and (crews[0]["takers"] as Array).is_empty() and not t["board"].get("crew_paid", {}).keys().any(func(k): return str(k).contains("400")), "a new day: a new crew job, yesterday's pay record gone")
+	t["jobs"][1]["state"] = "open"
+	t["jobs"][0]["state"] = "done"
+	clock += DAY
+	bd.day(t)
+	var mine: Array = t["board"]["jobs"].filter(func(j): return str(j["kind"]) == "crew" and str(j["crew"]) == "mine")
+	check(mine.size() == 1 and not t["board"]["jobs"].any(func(j): return str(j["kind"]) == "crew" and str(j["crew"]) == "log"), "the mining crew's job when a mine order is open; no logging job when its orders are done")
+	(mine[0]["takers"] as Array).append("char_7")
+	fake.pack = {"stone": 50, "copper_ore": 3}
+	said = bd.effect(7, "cr_m", "crew")
+	check(int(fake.pack["stone"]) == 50 and int(fake.goods.get(301, 0)) == 3 and int(fake.pack["copper_ore"]) == 0 and said.contains("worth less than a copper"),
+		"50 stones pay 0: none taken; 3 copper ore onto the goods piles (%s)" % said)
+	var tree: Dictionary = {"nodes": {"post": {"choices": [{"text": "Goodbye.", "goto": "bye"}]}}}
+	bd.add_choices("miner", tree)
+	check(tree["nodes"]["post"]["choices"][0]["text"] == "I came to help the crew." and tree["nodes"].has("board_crew"), "a miner's talk: the crew hand-in")
+	check(bd._tame_line(7) == "", "no trade shop: no tame-horse notice")
+	var wren := TameTrade.new()
+	town.trade = wren
+	fake.table = BoardTable.new()   # beast_horse: value 4 here
+	check(bd._tame_line(7).contains("pays you 2 copper for a tame horse"), "Wren's notice: her price for this player (%s)" % bd._tame_line(7))
+	wren.pen = 1
+	check(bd._tame_line(7) == "", "her pen is full: no notice")
+	wren.pen = 0
+	wren.purse = 1
+	check(bd._tame_line(7) == "", "her purse cannot pay: no notice")
 
 
 # The town tanner (Town_Trades_Design.md T6): hired when his shop stands; his stations stand beside it; in person he buys hides and bark at the
@@ -3616,6 +3759,7 @@ func _init() -> void:
 	_test_staff_growth()
 	_test_temple()
 	_test_board()
+	_test_board_crews()
 	_test_temple_gate()
 	_test_reset()
 	_test_walk_round()
