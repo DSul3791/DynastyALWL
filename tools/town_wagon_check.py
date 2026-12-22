@@ -69,12 +69,12 @@ def diagnose(t: dict, staff: dict, day: int) -> None:
         if j.get("kind") == "wagon":
             print(f"  why: wagon order {j.get('id')} state {j.get('state')} workers {j.get('workers')} site {j.get('site')} full {j.get('full')} cargo {j.get('cargo')} hitched {j.get('hitched')}")
     for d in t.get("drops", []):
-        j = jobs.get(f"{t.get('id')}_drop{d.get('id')}", {})
+        j = jobs.get(f"{t.get('id')}_drop{int(float(d.get('id', 0)))}", {})   # JSON numbers load as floats: 1.0
         after = {a: jobs.get(a, {}).get("state", "gone") for a in j.get("after", [])}
         print(f"  why: drop {d.get('id')} area {d.get('area')} order {j.get('state', 'none')} prio {j.get('prio')} workers {j.get('workers')} row {j.get('row')}/{j.get('rows')} i {j.get('i')} tries {j.get('tries')} blocked_day {j.get('blocked_day')} after {after} held {d.get('held')}")
     roads = [j.get("id") for j in jobs.values() if j.get("kind") in ("road", "path") and j.get("state") != "done"]
     print(f"  why: road and path orders not done {len(roads)} {roads[:6]}; roads_todo {'roads_todo' in t}; miners_build {t.get('miners_build')}")
-    for row in [r for r in t.get("log", []) if len(r) > 2 and any(w in str(r[2]) for w in ("wages paid", "stopped:", "drop"))][-12:]:
+    for row in [r for r in t.get("log", []) if len(r) > 2 and any(w in str(r[2]) for w in ("wages paid", "stopped:", "drop", "carter", "wagon"))][-12:]:
         print(f"  why log day {r_day(row)}: {row[2]}")
 
 

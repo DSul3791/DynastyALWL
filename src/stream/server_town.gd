@@ -4355,6 +4355,7 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 		return {"goal": _via_road(staff.get(str(npc["id"]), {}), npc, _v3(dest)), "mps": float(wc.get("drive_mps", 1.6))}
 
 	if bool(job.get("full", false)):
+		_log(t, "the carter is at the yard; the wagon is %.1f m behind him" % gap)   # live proof that the wagon came along (#2785)
 		_wagon_unload(t, job)
 		job.erase("full")
 		job.erase("site")
@@ -4365,9 +4366,14 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 
 	if _wagon_load(t, job, d) or not _drop_fed(t, d):
 		job["full"] = true   # full (or the site gets no more): it leaves, and its loading spot is free
+		job.erase("waiting")
 		_drop_release(d, wid)
-		_log(t, "the carter leaves drop-off site %d: %s" % [int(d["id"]), ", ".join((job["cargo"] as Dictionary).keys().map(func(kk): return "%d %s" % [int(job["cargo"][kk]), items.town_item_id(int(kk))]))])
+		_log(t, "the carter leaves drop-off site %d, the wagon %.1f m behind him: %s" % [int(d["id"]), gap, ", ".join((job["cargo"] as Dictionary).keys().map(func(kk): return "%d %s" % [int(job["cargo"][kk]), items.town_item_id(int(kk))]))])
 		return {"work": true}
+
+	if not bool(job.get("waiting", false)):
+		job["waiting"] = true   # once a load: the town log says why the wagon stands (#2785: the run ended while he waited, and no line said so)
+		_log(t, "the carter waits at drop-off site %d for a full load, the wagon %.1f m behind him" % [int(d["id"]), gap])
 
 	return {"work": false}   # he waits at the spot until the wagon is full (Dave 21 Dec 2026: "he would show up and wait")
 
