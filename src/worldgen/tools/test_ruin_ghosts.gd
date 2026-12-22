@@ -202,12 +202,15 @@ func _ghost_life() -> void:
 	ctx = {"flags": dialogue.flags_of("dana", id)}
 	check(str(dialogue.static_provider.open(id, ctx).get("node", "")) == "waiting", "led, it says where to dig")
 
+	var maps: Array = []
+	r.treasure_map = func(peer: int, pot: Vector3) -> void: maps.append([peer, pot])
 	r.dug(7, Vector3(cache.x + 10.0, 9.0, cache.y))
 	check(paid.is_empty(), "a dig away from the spot finds nothing")
 	r.dug(7, Vector3(cache.x + 1.0, 9.0, cache.y))
 	check(paid.size() == 1 and int(paid[0]) == int(r.story_of(cell)["copper"]) and events.has("ghost_dug"), "a dig on the spot pays the story's copper and counts")
+	check(maps.size() == 1 and int(maps[0][0]) == 7 and Vector2(maps[0][1].x, maps[0][1].z).distance_to(cache) < 0.01, "the pot may hold a treasure map, made at the pot (G11)")
 	r.dug(7, Vector3(cache.x, 9.0, cache.y))
-	check(paid.size() == 1, "it pays once")
+	check(paid.size() == 1 and maps.size() == 1, "it pays once")
 	r.key_of = func(_peer): return "other"
 	r.dug(8, Vector3(cache.x, 9.0, cache.y))
 	check(paid.size() == 1, "a player it never led finds nothing")
