@@ -44,8 +44,12 @@ class FakeItems:
 		copper -= n
 		return true
 
-	func add_coins(_peer: int, n: int, _source: String = "pickup") -> void:
-		copper += n
+	var paid_to: Array = []   # the connections that got coins
+
+	func add_coins(peer: int, n: int, _source: String = "pickup") -> void:
+		if _peer_key.has(peer):   # as ServerItems: a connection with no character gets nothing
+			copper += n
+			paid_to.append(peer)
 
 	func _say(_peer: int, text: String) -> void:
 		notices.append(text)
@@ -213,11 +217,15 @@ func _init() -> void:
 
 	# The same character joins again on a new connection (the key moves first): the old hand pays the new connection.
 	var notes_before: int = dlg.items.notices.size()
+	dlg.items.force = 10   # 10 + 10: the player stands at 20 and mostly wins or ties, so coins go back to the player
 	cards.open(dlg, 7, "p_a", "tomas")
 	cards.pick(dlg, 7, "tomas", 0)
 	cards.pick(dlg, 7, "tomas", choice_of(dlg, "1 copper."))
 	dlg.items._peer_key = {9: "p_a"}
+	dlg.items.paid_to.clear()
 	cards.walked_off(dlg, 7)
+	var told: String = str(dlg.items.notices[-1])
+	check(not dlg.items.paid_to.has(7) and (dlg.items.paid_to.has(9) or told.contains("I win")), "joined again: coins go to the new connection 9, never the old 7 (%s)" % told)
 	check(dlg.items.copper + int(dlg.town.staff["tomas"]["purse"]) == 100 and dlg.items.notices.size() == notes_before + 1, "joined again: the old hand is paid to the new connection, no copper lost")
 
 	# Gone with no connection: both stakes go to the townsman, no coin made or lost.
