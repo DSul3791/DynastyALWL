@@ -641,7 +641,7 @@ func crew_dig(id: int, k: int, material: String) -> Dictionary:
 	var r: float = minf(float(c.get("dig_r_m", 1.2)), MineShaft.h_m(c) * 0.5)
 	var along: int = _grid_along(c)
 	var i: int = k % along
-	var j: int = k / along
+	var j: int = floori(float(k) / float(along))
 	var local: Vector3 = Vector3(MineShaft.len_m(c) * (float(i) + 0.5) / float(along), MineShaft.h_m(c) * 0.5, (float(j) - 1.0) * (MineShaft.w_m(c) * 0.5 - r))
 	var centre: Vector3 = MineShaft.to_world(it["pos"], float(st["yaw"]), float(st.get("pitch", 0.0)), local)
 	return _crew_dig_at(centre, r, material, false)

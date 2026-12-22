@@ -4430,7 +4430,7 @@ func _shaft_step(t: Dictionary, job: Dictionary) -> bool:
 
 		return _mine_close(t, job, "%s: %s" % [str(job["name"]), str(dug["why"])])
 
-	var rows: int = maxi(int(items.crew_shaft_grid()) / 3, 1)
+	var rows: int = maxi(floori(float(items.crew_shaft_grid()) / 3.0), 1)
 	_tunnel_add(t, job, float(items.crew_shaft_size()[0]) * float(mini(int(job["k"]) + 1, rows)) / float(rows))   # the grid's first row runs the length
 	job["k"] = int(job["k"]) + 1
 	var face: Vector2 = _shaft_face(job)
@@ -4448,7 +4448,7 @@ func _shaft_step(t: Dictionary, job: Dictionary) -> bool:
 func _shaft_face(job: Dictionary) -> Vector2:
 	var o: Array = job["o"]
 	var size: Array = items.crew_shaft_size()
-	var rows: int = maxi(int(items.crew_shaft_grid()) / 3, 1)
+	var rows: int = maxi(floori(float(items.crew_shaft_grid()) / 3.0), 1)
 	var dug_m: float = float(size[0]) * float(int(job["k"]) % rows) / float(rows) * cos(deg_to_rad(float(job["pitch"])))
 	var fwd: Vector2 = Vector2(cos(deg_to_rad(float(job["yaw"]))), -sin(deg_to_rad(float(job["yaw"]))))
 	return Vector2(float(o[0]), float(o[2])) + fwd * maxf(dug_m - 1.0, 0.0)
@@ -4645,7 +4645,7 @@ static func _pit_point(job: Dictionary, k: int) -> Vector2:
 	var nu: int = maxi(int(job["nu"]), 1)
 	var nv: int = maxi(int(job["nv"]), 1)
 	var u: float = lerpf(float(job["u0"]), float(job["u1"]), (float(k % nu) + 0.5) / float(nu))
-	var v: float = lerpf(-float(job["w"]), float(job["w"]), (float(k / nu) + 0.5) / float(nv))
+	var v: float = lerpf(-float(job["w"]), float(job["w"]), (float(floori(float(k) / float(nu))) + 0.5) / float(nv))
 	return Vector2(float(job["c"][0]), float(job["c"][1])) + Vector2(u, v).rotated(float(job["yaw"]))
 
 
@@ -4689,7 +4689,7 @@ func _pit_step(t: Dictionary, job: Dictionary) -> bool:
 		return _mine_close(t, job, "%s: %s" % [str(job["name"]), str(dug["why"])])
 
 	job["k"] = int(job["k"]) + 1
-	_pit_done(t, job, int(job["layer"]), int(job["k"]) / maxi(int(job["nu"]), 1))
+	_pit_done(t, job, int(job["layer"]), floori(float(job["k"]) / float(maxi(int(job["nu"]), 1))))
 	var goods: Dictionary = dug.get("goods", {})
 	_mine_goods(job, {"pos": Vector3(p.x, 0.0, p.y), "goods": goods.keys().map(func(kind): return [int(kind), int(goods[kind])])})
 	_dirty = true
