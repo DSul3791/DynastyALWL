@@ -114,6 +114,21 @@ func _init() -> void:
 		print("pile_cost: client %.2f ms a mesh rebuild of a 20,000-piece %s cone" % [ore_ms, id])
 		check(ore_ms < CLIENT_BUDGET_MS, "a %s cone mesh rebuild costs the client under %.0f ms (%.2f)" % [id, CLIENT_BUDGET_MS, ore_ms])
 
+	# Sand (Dave 18 Dec 2026): small pieces packed in a low heap like stone, never a 2 m column of balls. 200 handfuls (20 kg) are about 0.65 m wide.
+	var sand_entry: Dictionary = items.table.entry("sand")
+	check(PileRules.is_cone(sand_entry.get("pile", {})), "sand has a rock pile row like stone")
+
+	for n in [6, 200, 2000]:
+		var sand_verts: PackedVector3Array = PileLookScript.mesh_for("sand", sand_entry, n, 9, 0.1).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var top: float = 0.0
+		var reach: float = 0.0
+
+		for v in sand_verts:
+			top = maxf(top, v.y)
+			reach = maxf(reach, Vector2(v.x, v.z).length())
+
+		check(top < 0.6 and reach < 1.2, "%d sand: a low heap (top %.2f m, reach %.2f m)" % [n, top, reach])
+
 	# Rock piles look natural (Dave 4 Dec 2026, R-RES-ROCK-PILES): rig self-checks, since a picture round is slow. Ten stones lie as one loose
 	# layer with ground between them (no core); no pile is a perfect cone (its outline is lopsided, its top rounded); a pile's base is wider
 	# than the old 35 degree cone of the same stones; nothing is drawn under the ground; and the small piles keep the walker-noticeable grey.

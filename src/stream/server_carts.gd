@@ -337,6 +337,10 @@ func _follow(peer: int, id: int) -> void:
 
 	_note_pace(id, cart, v, _rise(to, heading))
 
+	if float(rec["share"]) > 0.0 and not rec.has("load_hauled"):
+		rec["load_hauled"] = true   # logging goals (docs/TODO.md L2): once a grab, any load (its own store or a crate) moved; what = the vehicle kind, so the logging goal names the Log sleigh
+		host._goal_event(peer, "load_hauled", str(cart["struct"].get("kind", "")))
+
 
 # Hitching (QA #127 idea, Dave 10 Dec 2026: "for right now we just wanna be able to hitch one horse to one waggon or to a Sleigh or a donkey",
 # his own tame animal walking in front): a vehicle with "animal" takes the handle with one hitched when there is one (the Horse log sleigh,
