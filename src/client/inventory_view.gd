@@ -3963,17 +3963,28 @@ var _world_backlog: Array = []        # rows to dress, and PackedInt32Array remo
 # A placed piece whose model file is not read yet (ModelFiles.files_ready: a loader thread reads it) waits here, undrawn, and is drawn in a
 # later frame (_feed_model_wait), as animal_view waits for an animal's files. A row within MODEL_WAIT_NEAR_M of the player is drawn at once
 # (the floor or wall where the player stands must be there and solid), as is every row with no player (tests, look rigs).
+# A row waits at most MODEL_WAIT_MAX_MSEC (then its file is read on the main thread, as before), as animal_view's SCENE_WAIT_MS.
 const MODEL_WAIT_NEAR_M := 24.0
 const MODEL_WAIT_USEC := 4000
+const MODEL_WAIT_MAX_MSEC := 15000
 var model_ready: Callable             # (state) -> bool in place of ModelFiles.files_ready (tests)
-var _model_wait: Dictionary = {}      # id -> its last row, waiting for its model file
+var _model_wait: Dictionary = {}      # id -> {"row": its last row, "since": msec it began to wait}
 
 
-func _model_file_ready(state: int, at: Vector3) -> bool:
+# Whether a row is drawn now: near the player, no player, waited long enough, or its model files read.
+func _model_file_ready(id: int, state: int, at: Vector3) -> bool:
 	if not _player_position.is_valid() or at.distance_to(_player_position.call()) < MODEL_WAIT_NEAR_M:
 		return true
 
-	return bool(model_ready.call(state)) if model_ready.is_valid() else ModelFiles.files_ready(state)
+	if _model_wait.has(id) and Time.get_ticks_msec() - int(_model_wait[id]["since"]) >= MODEL_WAIT_MAX_MSEC:
+		return true
+
+	return bool(model_ready.call(state)) if model_ready.is_valid() else ModelFiles.files_ready(state, DynastyBodyScript.queue_open)
+
+
+# Puts a row in the wait, keeping the time its piece began to wait.
+func _park_for_model(id: int, row: Array) -> void:
+	_model_wait[id] = {"row": row, "since": int(_model_wait[id]["since"]) if _model_wait.has(id) else Time.get_ticks_msec()}
 
 
 # The waiting rows whose files are read, drawn for up to MODEL_WAIT_USEC a frame (at least one). Not while queued rows wait: a removal among
@@ -3983,11 +3994,17 @@ func _feed_model_wait() -> void:
 		return
 
 	var started: int = Time.get_ticks_usec()
+	var unread: Dictionary = {}   # states found not ready in this call: asked once, not once a waiting row
 
 	for id in _model_wait.keys():
-		var row: Array = _model_wait[id]
+		var row: Array = _model_wait[id]["row"]
+		var state: int = int(row[4])
 
-		if not _model_file_ready(int(row[4]), row[3]):
+		if unread.has(state) and Time.get_ticks_msec() - int(_model_wait[id]["since"]) < MODEL_WAIT_MAX_MSEC:
+			continue
+
+		if not _model_file_ready(id, state, row[3]):
+			unread[state] = true
 			continue
 
 		_on_world_items([row], PackedInt32Array())
@@ -4083,8 +4100,8 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			_note_vein(id, row)
 			continue
 
-		if state >= 5 and not _model_file_ready(state, row[3]):
-			_model_wait[id] = row   # its model file is read on a loader thread first (_feed_model_wait)
+		if state >= 5 and not _model_file_ready(id, state, row[3]):
+			_park_for_model(id, row)   # its model file is read on a loader thread first (_feed_model_wait)
 			continue
 
 		_model_wait.erase(id)

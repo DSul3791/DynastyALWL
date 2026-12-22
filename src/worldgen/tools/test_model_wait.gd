@@ -51,6 +51,24 @@ func _init() -> void:
 	check(view._world.has(8001) and view._world[8001].get("node") != null, "drawn once its file is read")
 	check(view._model_wait.is_empty() and not view._world.has(8003), "nothing left waiting; the piece taken away is never drawn")
 
+	# A drawn far piece changes to a kind whose file is not read: its old look stays until then, and the new one is drawn after.
+	files_read[0] = false
+	var old_node: Node3D = view._world[8001]["node"]
+	var lit_state: int = int(structures["improved_smelter"]["state"])
+	var changed: Array = [8001, view.table.number_of(str(structures["improved_smelter"].get("item", "improved_smelter"))), 1, far_row[3], lit_state, extra]
+	view._on_world_items([changed], PackedInt32Array())
+	check(view._world.has(8001) and view._world[8001]["node"] == old_node and view._model_wait.has(8001), "a changed far piece keeps its old look while its new file is read")
+	files_read[0] = true
+	view._feed_model_wait()
+	check(view._world.has(8001) and int(view._world[8001]["state"]) == lit_state and not view._model_wait.has(8001), "then it is drawn as its new kind")
+
+	# A row never read in MODEL_WAIT_MAX_MSEC is drawn anyway (its file read on the main thread, as before).
+	files_read[0] = false
+	view._on_world_items([[8004, number, 1, Vector3(-60.0, 0.0, 0.0), state, extra]], PackedInt32Array())
+	view._model_wait[8004]["since"] = Time.get_ticks_msec() - view.MODEL_WAIT_MAX_MSEC
+	view._feed_model_wait()
+	check(view._world.has(8004) and view._model_wait.is_empty(), "a piece that waited too long is drawn anyway")
+
 	print("test_model_wait: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	view.free()
 	scene_root.queue_free()
