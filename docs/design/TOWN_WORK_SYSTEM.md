@@ -146,6 +146,7 @@ Dave: "make sure things are built in the correct order from now on". The rule an
 | 453 | Smelter | Ingots from the town's ore. |
 | 460 (lot 455) | Pavilion | Unlocks nothing. |
 | 477, 478 | Improved smithy, Improved smelter | Money first (upgrade_days). |
+| 485 (lot 480) | The farm's field, then the farm (trade stage T3a, `town.json` farm) | After the smithy (farm.after_works): the field's tools. The farmer works only the farm order; it is endless (till, thresh, carry, harvest, sow). |
 | 500 and up | Logging and the log haul of each piece | Endless: logging cycles. |
 | 590 and up | Drop-off sites before the wagon is planned | Until then nothing loads there. |
 
