@@ -6786,4 +6786,8 @@ func _load() -> void:
 				job["workers"] = []
 
 	for id in staff:
+		if str(staff[id].get("name", "")) == "Wynn" and not staff[id].has("body"):   # Wynn saved before she was a woman (Dave 20 Dec 2026: even men/women)
+			staff[id]["body"] = str(cfg.get("women_body", "body_2"))
+			staff[id]["hair"] = str((cfg.get("women_hair", [""]) as Array)[0])
+
 		_add_to_npcs(staff[id])
