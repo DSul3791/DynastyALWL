@@ -218,6 +218,9 @@ class FakeItems:
 	func crew_item_kind(_id: int) -> String:
 		return ""
 
+	func crew_bp_kind(bp: String) -> String:
+		return "small_wagon" if bp == "small_wagon" else ""
+
 	func crew_item_kg(item: String) -> float:
 		return 2.0 if item == "stone" else 10.0
 
@@ -3314,8 +3317,11 @@ func _init() -> void:
 	var yard_stone: int = int(wet.piles[int(st["yard"]["piles"]["3"])])
 	wet.wagon_pos = scan_town._v3(Vector2(float(st["wagon"]["home"][0]), float(st["wagon"]["home"][1])))
 	st["wagon"]["id"] = 4242   # a restart gave the wagon another world id (Lane A #2785: the town built a new wagon after each restart)
-	var found_id: int = scan_town._wagon_live(st, st["wagon"], scan_town.cfg["works"]["wagon"])
+	var found_id: int = scan_town._vehicle_live(st, "wagon")
 	check(found_id == 777 and int(st["wagon"]["id"]) == 777 and str((st["log"] as Array).back()[2]).contains("found again"), "after a restart the town finds its own wagon again near where it stood; it builds no new one")
+	var old_site: Dictionary = {"id": "rs", "kind": "build", "works": "wagon", "name": "the wagon", "site": 4242}   # a site laid before its kind was kept, then a restart
+	check(scan_town._site_live(st, old_site, "wagon") == 777 and str(old_site.get("site_kind", "")) == "small_wagon" and int(old_site["site"]) == 777,
+		"an older save's works site: its kind from the blueprint and its place where Pax laid it, never from the old id; found again (%s)" % str(old_site))
 	var cnpc: Dictionary = {"id": carter["id"], "pos": scan_town._v3(Vector2(float(st["x"]), float(st["z"])))}
 	var trip: Array = []
 	var follows_was: int = wet.follows

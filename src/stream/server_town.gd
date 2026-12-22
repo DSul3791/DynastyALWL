@@ -4301,6 +4301,7 @@ func _seek_sawmill(t: Dictionary) -> void:
 				st["at"] = [snappedf(bank.x, 0.1), snappedf(bank.y, 0.1)]   # the workers and the sawyer stand on the bank (Lane A: the site stood in 2.8 m of water)
 				t["jobs"].append({"id": "%s_sawmill" % t["id"], "kind": "build", "name": "the sawmill", "site": int(got["id"]), "at": st["at"], "prio": int(sc.get("prio", 438)), "after": [], "stock": {}, "spare": {}})
 				_order_ready(t["jobs"].back())
+				_mark_site(t["jobs"].back())   # its kind and place: found again after a restart (_site_live)
 				_log(t, "Pax: the sawmill site at the water by %s" % str(road["name"]))
 				return
 
@@ -4796,6 +4797,7 @@ func _place_in_yard(t: Dictionary, w: String) -> void:
 	t["jobs"].append({"id": "%s_%s_build" % [t["id"], w], "kind": "build", "works": w, "name": what, "site": int(got["id"]), "at": t[w]["at"],
 		"prio": int(wc.get("prio", 460)), "after": [], "stock": {}, "spare": {}})
 	_order_ready(t["jobs"].back())
+	_mark_site(t["jobs"].back())   # its kind and place: found again after a restart (_site_live)
 	_log(t, "Pax: %s to be built in the yard" % what)
 
 
@@ -4861,6 +4863,7 @@ func _place_beside(t: Dictionary, w: String) -> void:
 	t["jobs"].append({"id": "%s_%s_build" % [t["id"], w], "kind": "build", "works": w, "name": what, "site": int(got["id"]), "at": t[w]["at"],
 		"prio": int(wc.get("prio", 475)), "after": [], "stock": {}, "spare": {}})
 	_order_ready(t["jobs"].back())
+	_mark_site(t["jobs"].back())   # its kind and place: found again after a restart (_site_live)
 	_log(t, "Pax: %s to be built by %s" % [what, str(cfg.get("works", {}).get(str(wc.get("near", "")), {}).get("name", "the smithy"))])
 
 
@@ -5730,7 +5733,7 @@ func _wagon_runs(t: Dictionary) -> bool:
 func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 	var wc: Dictionary = cfg.get("works", {}).get("wagon", {})
 	var w: Dictionary = t["wagon"]
-	var wid: int = _wagon_live(t, w, wc)
+	var wid: int = _vehicle_live(t, "wagon")
 	var cart: Vector3 = items.crew_item_pos(wid) if wid >= 0 else Vector3.INF
 	var me: Vector3 = npc["pos"]
 
@@ -5763,7 +5766,7 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 	var moved: Vector3 = items.crew_item_pos(wid)
 
 	if moved != Vector3.INF:
-		w["pos"] = [snappedf(moved.x, 0.1), snappedf(moved.y, 0.1), snappedf(moved.z, 0.1)]   # where to look for it after a restart (_wagon_live)
+		w["pos"] = [snappedf(moved.x, 0.1), snappedf(moved.y, 0.1), snappedf(moved.z, 0.1)]   # where to look for it after a restart (_vehicle_live)
 	var cargo: Dictionary = job.get("cargo", {})
 	var dest: Vector2
 	var d: Dictionary = {}
@@ -5870,25 +5873,47 @@ static func _loop_way(loops: Array, at: Vector2, dest: Vector2, ahead_m: float) 
 	return dest   # elsewhere, or inside a loop already (a site's piles, the yard's middle): straight on
 
 
-# The town wagon's world id now. World ids are given again at each server start (in the saved rows' order), so after a restart the saved id
-# names another item or none (Lane A #2785: "the wagon is gone" after each restart, and the town built a new one). The town's own
-# small wagon is found again near where it last stood (works.wagon.refind_m); -1: the town has none there.
-func _wagon_live(t: Dictionary, w: Dictionary, wc: Dictionary) -> int:
-	var wid: int = int(w.get("id", 0))
-	var last: Array = w.get("pos", [])
-	var near: Vector3 = Vector3(float(last[0]), float(last[1]), float(last[2])) if last.size() == 3 else _v3(Vector2(float(w["home"][0]), float(w["home"][1])))
-	var live: int = items.crew_refind(wid, str(wc.get("kind", "small_wagon")), str(t["id"]), near, float(wc.get("refind_m", 400.0)))
+# A town vehicle's world id now (works "wagon" or "handcart"). World ids are given again at each server start (in the saved rows' order), so
+# after a restart the saved id names another item or none (Lane A #2785: "the wagon is gone" after each restart, and the town built a new
+# one). The town's own vehicle of that kind is found again near where it last stood (works.<w>.refind_m); -1: the town has none there.
+func _vehicle_live(t: Dictionary, w: String) -> int:
+	var wd: Dictionary = t[w]
+	var wc: Dictionary = cfg.get("works", {}).get(w, {})
+	var old: int = int(wd.get("id", 0))
+	var last: Array = wd.get("pos", wd.get("home", []))
+	var near: Vector3 = Vector3(float(last[0]), float(last[1]), float(last[2])) if last.size() == 3 else (_v3(Vector2(float(last[0]), float(last[1]))) if last.size() == 2 else Vector3(float(t["x"]), 0.0, float(t["z"])))
+	var live: int = items.crew_refind(old, _vehicle_kind(w, wc), str(t["id"]), near, float(wc.get("refind_m", 400.0)))
 
-	if live >= 0 and live != wid:
-		w["id"] = live
+	if live >= 0 and live != old:
+		wd["id"] = live
 		_dirty = true
-		_log(t, "the wagon found again after a restart (world id %d, was %d)" % [live, wid])
+		_log(t, "the town's %s found again after a restart (world id %d, was %d)" % [w, live, old])
+
+		for d in t.get("drops", []):
+			_drop_release(d, old)   # the loading spots it held under its old id are free (the wagon holds one again as it drives in)
 
 	return live
 
 
-# A works site's world id now (as _wagon_live): the site's kind and place are kept at its first build step, and after a restart the town's
-# own piece of that kind within 1 m is the site. Shortcut: a plan building's sites (job "sites") are not found again; they carry no kind.
+func _vehicle_kind(w: String, wc: Dictionary) -> String:
+	var kind: String = items.crew_bp_kind(str(wc.get("bp", w)))
+	return kind if kind != "" else str(wc.get("bp", w))
+
+
+# A works site's kind and place, kept when the site is laid (its id is new then): _site_live finds it again after a restart.
+func _mark_site(job: Dictionary) -> void:
+	var site: int = int(job["site"])
+	var kind: String = items.crew_item_kind(site)
+
+	if kind != "":
+		var p: Vector3 = items.crew_item_pos(site)
+		job["site_kind"] = kind
+		job["site_pos"] = [snappedf(p.x, 0.1), snappedf(p.y, 0.1), snappedf(p.z, 0.1)]
+
+
+# A works site's world id now (as _vehicle_live): the town's own piece of the site's kind within works_refind_m of its place. A site laid before
+# its kind was kept (an older save): the kind from the works' blueprint, the place where Pax laid it (the sawmill's site_at, a yard work's home,
+# a station's spot), never from the old id, which may name another item. Shortcut: a plan building's sites (job "sites") are not found again.
 func _site_live(t: Dictionary, job: Dictionary, w: String) -> int:
 	var site: int = int(job["site"])
 
@@ -5896,24 +5921,27 @@ func _site_live(t: Dictionary, job: Dictionary, w: String) -> int:
 		return site
 
 	if not job.has("site_kind"):
-		var kind: String = items.crew_item_kind(site)
+		var wc: Dictionary = cfg.get("works", {}).get(w, {})
+		var kind: String = items.crew_bp_kind(str(wc.get("bp", int(wc.get("bp_n", 0)))))
+		var wd: Dictionary = t.get(w, {}) if t.get(w) is Dictionary else {}
+		var spot: Array = wd.get("site_at", wd.get("home", wd.get("spot", [])))
 
-		if kind != "":
-			var p: Vector3 = items.crew_item_pos(site)
-			job["site_kind"] = kind
-			job["site_pos"] = [snappedf(p.x, 0.1), snappedf(p.y, 0.1), snappedf(p.z, 0.1)]
+		if kind == "" or spot.size() < 2:
+			return site
 
-		return site
+		var g: Vector3 = _v3(Vector2(float(spot[0]), float(spot[1])))
+		job["site_kind"] = kind
+		job["site_pos"] = [g.x, g.y, g.z]
 
 	var sp: Array = job["site_pos"]
-	var live: int = items.crew_refind(site, str(job["site_kind"]), str(t["id"]), Vector3(float(sp[0]), float(sp[1]), float(sp[2])), 1.0)
+	var live: int = items.crew_refind(site, str(job["site_kind"]), str(t["id"]), Vector3(float(sp[0]), float(sp[1]), float(sp[2])), float(cfg.get("works_refind_m", 2.0)))
 
 	if live < 0 or live == site:
 		return site
 
 	job["site"] = live
 
-	if t.has(w) and t[w] is Dictionary and int(t[w].get("id", -1)) == site:
+	if t.get(w) is Dictionary and int(t[w].get("id", -1)) == site:
 		t[w]["id"] = live
 
 	_dirty = true
@@ -7634,11 +7662,17 @@ func _cart_follow(t: Dictionary, npc: Dictionary) -> void:
 	if not (t.get("works", []) as Array).has("handcart") or not items.has_method("crew_wagon_follow"):
 		return
 
-	if not bool(items.crew_wagon_follow(int(t["handcart"].get("id", -1)), npc["pos"], -1, float(cfg.get("forage", {}).get("cart_step_m", 2.0)))):
+	var cid: int = _vehicle_live(t, "handcart")
+
+	if cid < 0 or not bool(items.crew_wagon_follow(cid, npc["pos"], -1, float(cfg.get("forage", {}).get("cart_step_m", 2.0)))):
 		(t["works"] as Array).erase("handcart")
 		t["handcart"] = {"state": "site"}
 		_dirty = true
 		_log(t, "the town's handcart is gone; Pax plans a new one")
+		return
+
+	var at: Vector3 = items.crew_item_pos(cid)
+	t["handcart"]["pos"] = [snappedf(at.x, 0.1), snappedf(at.y, 0.1), snappedf(at.z, 0.1)]   # where to look for it after a restart (_vehicle_live)
 
 
 # The order ends with loads still carried: each is put on its pile by the fire (they are near it), none is lost.

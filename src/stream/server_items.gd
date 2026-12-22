@@ -8967,6 +8967,15 @@ func _crew_owned(id: int, kind: String, town_id: String) -> bool:
 	return _items.has(id) and _items[id].has("struct") and str(_items[id]["struct"].get("kind", "")) == kind and str(_items[id]["struct"].get("owner", "")) == town_id
 
 
+# The structure kind a blueprint builds (`bp`: its blueprints.json id, or its number as text), "" for none.
+func crew_bp_kind(bp: String) -> String:
+	for n in _blueprints:
+		if str(_blueprints[n].get("id", "")) == bp or str(n) == bp:
+			return str(_blueprints[n].get("structure", ""))
+
+	return ""
+
+
 # The structure kind of world item `id`, "" for none.
 func crew_item_kind(id: int) -> String:
 	return str(_items[id]["struct"].get("kind", "")) if _items.has(id) and _items[id].has("struct") else ""
