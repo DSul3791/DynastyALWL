@@ -2581,7 +2581,7 @@ func _item_job() -> Dictionary:
 
 			for id in _area_ids[key]:
 				if _items.has(id):
-					copy[id] = _save_copy(id)
+					copy[id] = _save_copy(id) if exact else _area_copy(id)
 					ids.append(id)
 
 			areas[key] = ids
@@ -2744,6 +2744,38 @@ static func area_key_of(x: float, z: float) -> String:
 
 # A world item as the writer saves it: a set trap also carries what a restart keeps of its state (server_traps.saved_state: its run note,
 # away clock and the catch it holds), worked out here on the main thread since the writer cannot read the other items.
+# The copy of an area item for a periodic save: the last one again while the item's save hash (_save_sig_of) is unchanged. One changed
+# item in a busy area (a town: the #2768 live run, 318 ms) deep-copied every item in that area at every save. The hash rounds countdowns
+# to AREA_STEP_S, so a kept copy's countdowns are at most one step old: the same as an area not written at that save. Side items (lights,
+# kilns, trees: their side files read live fields) and structures whose saved state lives outside the item are always copied fresh.
+# The kept copies are never changed: the writer thread only reads them.
+var _copy_kept: Dictionary = {}   # world id -> [save hash, copy]
+
+
+func _area_copy(id: int) -> Dictionary:
+	var it: Dictionary = _items[id]
+
+	if _save_side.has(id) or (it.has("struct") and _state_elsewhere(it)):
+		_copy_kept.erase(id)
+		return _save_copy(id)
+
+	var sig: int = _save_sig_of(it)
+	var kept: Variant = _copy_kept.get(id)
+
+	if kept != null and int(kept[0]) == sig:
+		return kept[1]
+
+	var out: Dictionary = _save_copy(id)
+	_copy_kept[id] = [sig, out]
+	return out
+
+
+# A trap, mine shaft, bridge or raft: _save_copy asks its own code for the saved state, which the item's hash may not cover.
+func _state_elsewhere(it: Dictionary) -> bool:
+	var kind: String = str(it["struct"].get("kind", ""))
+	return (_traps != null and _traps.is_kind(kind)) or _mines.is_mine(kind) or _bridges.is_bridge(it) or _rafts.is_raft(it)
+
+
 func _save_copy(id: int) -> Dictionary:
 	var out: Dictionary = _items[id].duplicate(true)
 
@@ -2924,6 +2956,7 @@ func _save_forget(id) -> void:
 
 	_save_sig.erase(id)
 	_save_side.erase(id)
+	_copy_kept.erase(id)
 
 
 # One tick's slice of the rolling check: from where the pass is up to, at most `count` ids and no longer than `budget_us`.
@@ -3026,6 +3059,7 @@ func _index_after_load(loaded_next: int) -> void:
 # Every item looked at afresh: after a load, and before a save that writes every area.
 func _reindex_save() -> void:
 	_save_sig = {}
+	_copy_kept = {}
 	_area_ids = {}
 	_save_side = {}
 	save_check_now()
@@ -24526,11 +24560,26 @@ func _vitals_spread(delta: float) -> void:
 # `only` (with `spent_of`, peer -> its own seconds since its last vitals): those players only, each by its own elapsed time (_vitals_spread).
 # Empty: every player by `spent`, as before (tests call it so). `light_ok`: a player whose full look is not yet due (vitals_full_s) gets only
 # breath, strain and the death check this look (_vitals_spread); otherwise every look is a full one.
+const VITALS_LOG_MS := 40.0   # a vitals look this long logs where its time went ("vitals slow"; #2768 live run: vitals 195 ms in one tick)
+var _vit_us: Dictionary = {}   # part -> usec in this _vitals_tick
+var _vit_t: int = 0
+
+
+# Adds the time since the last lap to `part` of the vitals look being timed.
+func _vit_lap(part: String) -> void:
+	var now: int = Time.get_ticks_usec()
+	_vit_us[part] = int(_vit_us.get(part, 0)) + now - _vit_t
+	_vit_t = now
+
+
 func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit_fresh: bool = true, light_ok: bool = false) -> void:
 	var health_max: float = float(_vitals_cfg.get("health_max", 100))
 	var base_spent: float = spent
 	var game_s: float = spent * GAME_RATE
 	_vitals_caches_clear()
+	_vit_t = Time.get_ticks_usec()
+	_vit_us = {}
+	var t_all: int = _vit_t
 
 	if lit_fresh:
 		_lit_valid = false
@@ -24539,6 +24588,8 @@ func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit
 
 	if weather_now.is_valid() and float((weather_now.call() as Dictionary).get("rain", 0.0)) > 0.05:   # starter-calendar: the fallback rain memory when no rain_hours_at is set (tests)
 		_last_rain_s = _now_game_s()
+
+	_vit_lap("weather")
 
 	for peer in (_peer_key.keys() if only.is_empty() else only):
 		if not _peer_key.has(peer):
@@ -24567,6 +24618,7 @@ func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit
 					continue
 
 			_strain_tick(peer, look_s)
+			_vit_lap("light look")
 			continue
 
 		_vit_full.erase(peer)
@@ -24592,13 +24644,18 @@ func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit
 		var dry_per_day: float = (float(thirst.get("rest_ml_day", 1000)) + float(thirst.get("work_ml_day", 1200)) * exertion_of(peer)) * _hot_sand_x(peer)
 		v["wet"] = maxf(float(v["wet"]) - dry_per_day * game_s / 86400.0 * drain_mult, 0.0)
 
+		_vit_lap("food water")
 		_warmth_tick(peer, v, spent, game_s)
+		_vit_lap("warmth")
 		_fire_burn_tick(peer, v, spent)
 		_cactus_tick(peer, v, spent)
+		_vit_lap("fire cactus")
 		_room_smoke_tick(peer, v, spent)
+		_vit_lap("room smoke")
 		_carry_notice(peer)
 		_sick_due_tick(peer, v, game_s)
 		_sick_tick(peer, v, spent, game_s)
+		_vit_lap("carry sick")
 
 		if float(v["fed"]) > 0.0 and float(v["wet"]) > 0.0 and float(v.get("warmth", 100.0)) >= float(_warmth_cfg.get("cold_at", 40.0)):
 			var regen: float = float(_vitals_cfg.get("health_regen_per_s", 0.05))
@@ -24618,9 +24675,13 @@ func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit
 
 			v["health"] = clampf(float(v["health"]) + regen * spent, 0.0, health_max)
 
+		_vit_lap("regen")
 		_energy_tick(peer, v, spent, game_s)
+		_vit_lap("energy")
 		_comfort_meter_tick(peer, v, spent)
+		_vit_lap("comfort")
 		_breath_tick(peer, v, look_s)
+		_vit_lap("breath")
 
 		if float(v["health"]) <= 0.0:
 			_in_vitals = false   # a death empties the pack and the comfort meter: kill reads everything live, and this player's kept readings go
@@ -24628,14 +24689,26 @@ func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit
 			_in_vitals = true
 			_vitals_forget(peer)
 
+			_vit_lap("death")
+
 			if died:
 				continue
 
 		_limp_tick(peer, v, spent)
 		_sync_vitals(peer, false)
 		_strain_tick(peer, look_s)
+		_vit_lap("limp sync strain")
 
 	_in_vitals = false
+	var took_ms: float = float(Time.get_ticks_usec() - t_all) / 1000.0
+
+	if took_ms >= VITALS_LOG_MS:
+		var parts: PackedStringArray = PackedStringArray()
+
+		for part in _vit_us:
+			parts.append("%s %.1f" % [part, float(_vit_us[part]) / 1000.0])
+
+		_log_off_main("vitals slow: %.0f ms, %d players; %s" % [took_ms, (_peer_key.size() if only.is_empty() else only.size()), ", ".join(parts)])
 
 
 # --- Sickness (Dave 2026-10-21; data/items/sickness.json) ---
