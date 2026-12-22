@@ -9434,7 +9434,8 @@ func _item_label(number: int) -> String:
 func inst_label(number: int, item_inst: Dictionary) -> String:
 	var craft: int = int(item_inst.get("craft", 0))
 	var qual: int = int(item_inst.get("qual", 0))   # R-ITEM-CRAFT-QUALITY: shown in percent
-	return ("Superb " if SmithingRules.is_superb(item_inst) else "") + ("Tempered " if int(item_inst.get("temper", 0)) == 1 else "") + _item_label(number) + (" +%d" % craft if craft > 0 else "") + (" %+d%%" % qual if qual != 0 else "")
+	var cook: int = int(item_inst.get("cook", 0))   # G2: a better cook's dish, its food effect lasts this much longer
+	return ("Superb " if SmithingRules.is_superb(item_inst) else "") + ("Tempered " if int(item_inst.get("temper", 0)) == 1 else "") + _item_label(number) + (" +%d" % craft if craft > 0 else "") + (" %+d%%" % qual if qual != 0 else "") + (" (lasts +%d%%)" % cook if cook > 0 else "")
 
 
 # The instance lines of a tooltip: the edge's sharpness, and each filled magical slot; empty slots stay hidden (master s2.9 item 1).

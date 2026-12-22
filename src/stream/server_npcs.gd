@@ -805,6 +805,17 @@ func _step_wary(npc: Dictionary, w: Dictionary, dt: float) -> bool:
 func _step_chore(npc: Dictionary, plan: Dictionary, dt: float) -> void:
 	npc["away"] = bool(plan.get("away", false))
 
+	if plan.has("floor_y"):   # a town worker inside the inn: its floor, the stairs rising under him (server_town._floor_y)
+		npc["floor_y"] = float(plan["floor_y"])
+
+		if not npc.has("floor_gh"):
+			npc["floor_gh"] = func(_x, _z): return float(npc.get("floor_y", 0.0))
+
+		npc["pos"].y = float(plan["floor_y"])
+	elif npc.has("floor_y"):
+		npc.erase("floor_y")
+		npc["pos"].y = float(ground_height.call(npc["pos"].x, npc["pos"].z))   # out of the door: back on the ground (gate review #2799: a 0.6 m drop was refused, he stood stuck)
+
 	if npc["away"]:
 		npc["speed"] = 0.0
 		npc["state"] = STAND
@@ -870,7 +881,7 @@ func _move(npc: Dictionary, goal: Vector3, top: float, dt: float, look: Vector3)
 	var left: float = Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length()
 	var speed: float = move_toward(float(npc.get("speed", 0.0)), minf(top, left * 1.5 + 0.3), accel_mps2 * dt)
 	npc["speed"] = speed
-	var r: Dictionary = Steering.step(npc["pos"], goal, maxf(speed, 0.1), dt, ground_height, blocked, float(cfg.get("arrive_m", 0.4)), npc["heading"])
+	var r: Dictionary = Steering.step(npc["pos"], goal, maxf(speed, 0.1), dt, npc["floor_gh"] if npc.has("floor_y") else ground_height, blocked, float(cfg.get("arrive_m", 0.4)), npc["heading"])   # inside a town building: its floor (floor_y)
 
 	if r["moved"]:
 		npc["pos"] = r["pos"]
@@ -947,6 +958,27 @@ func add_town_npc(id: String, name: String, role: String, outfit: String, home: 
 	npcs[id]["town"] = true
 	npcs[id]["body"] = body   # "" = Body A; a town woman's body and hair (server_town.gd _hire), sent in the roster (npc_view.gd on_roster)
 	npcs[id]["hair"] = hair
+
+
+# A beach vendor who moves into a town as its tradesperson (Town_Trades_Design.md 3.3, Dave 22 Dec 2026): it keeps its name, look, voice,
+# talk, trainer role and shop; from now on its town's plan moves it, not its camp schedule. false: no such NPC.
+func make_town_npc(id: String, home: Vector3) -> bool:
+	if not npcs.has(id):
+		return false
+
+	npcs[id]["town"] = true
+	npcs[id]["home"] = home   # where it comes in when no player has woken it yet (a beach NPC has none: it stood at its marker)
+	return true
+
+
+# The admin town reset: a vendor who had moved into a town goes back to the beach camp (its marker places it again, as at boot).
+func release_town_npc(id: String) -> void:
+	if not npcs.has(id):
+		return
+
+	npcs[id].erase("town")
+	npcs[id]["home"] = Vector3.INF
+	npcs[id]["placed"] = false
 
 
 # A creature that talks (the dragons, Dave 11 Dec 2026, R-CREATURE-DRAGON-TALK; animals.json "talker"): an NPC with no schedule and no body of
