@@ -737,6 +737,9 @@ func multipliers(peer: int, npc_id: String) -> Dictionary:
 	var shift: float = float(rank_index) * float(c.get("rep_step", 0.04)) + charisma * float(c.get("charisma_step", 0.01)) + Attributes.offset(items.luck_of(peer)) * float(c.get("luck_strength", 0.04)) * float(c.get("luck_share", 0.25))
 	var sell: float = maxf(float(c.get("sell_markup", 1.3)) - shift, float(c.get("min_sell", 1.05)))
 	var buy: float = minf(float(c.get("buy_discount", 0.55)) + shift, float(c.get("max_buy", 0.9)))
+	var port: float = float(_shops.get(npc_id, {}).get("port_mult", 1.0))   # G12 port factor (shops.json): goods brought over the sea fetch more
+	if port > 1.0:   # but never above the cheapest any shelf charges (min_sell x supply_min), so no buy-at-Hob, sell-at-port loop (trade_prices.gd)
+		buy = maxf(buy, minf(buy * port, float(c.get("min_sell", 1.05)) * float(_stock_cfg().get("supply_min", 0.85)) - 0.0125))
 	return {"pay": sell, "get": buy, "shift": shift}
 
 
@@ -840,7 +843,7 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 	if no != "":
 		return no   # a goblin tribe turned on this player, or the trader went into its cave, with the window still open
 
-	count = clampi(count, 1, 999)
+	count = clampi(count, 1, 999 if kind == 0 else 65535)   # a buy: at most 999 a click; a sale: "All" sells the whole stack (stacks reach 10,000)
 	var inv = items.inventory_of(peer)
 
 	if inv == null:
@@ -1064,7 +1067,7 @@ func _sell_extras(peer: int, npc_id: String, inv) -> String:
 			continue
 
 		var number_before: int = inv.counts[slot]
-		var said: String = deal(peer, npc_id, 1, slot, 999)
+		var said: String = deal(peer, npc_id, 1, slot, 65535)
 
 		if said != "" and (inv.numbers[slot] == 0 or inv.counts[slot] < number_before):
 			sold += 1
