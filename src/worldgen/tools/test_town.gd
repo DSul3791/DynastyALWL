@@ -657,6 +657,23 @@ func _test_trade_quarter() -> void:
 	check(not town._near_lot_ready(t, "blacksmith"), "no warehouse lot yet: the smithy waits for it")
 	t["warehouse"]["retry_day"] = 999999
 	check(town._near_lot_ready(t, "blacksmith"), "the warehouse found no spot: the smithy goes round the centre as before")
+	# The trade shops (Dave 22 Dec 2026: each trade gets a shop; Town_Trades_Design.md T1): the trade rows in prio order, the Shop (rustic)
+	# plans 8 x 14 m (type B) and 8 x 20 m (type C), their lot edge 6 m off the warehouse road.
+	check(town._trade_works() == ["gatherer_shop", "baker_shop"], "the trade shops in prio order (%s)" % str(town._trade_works()))
+
+	for row in [["gatherer_shop", 14.0], ["baker_shop", 20.0]]:
+		var sc: Dictionary = town.cfg["works"][row[0]]
+		var pcs: Array = town._plan_pieces(str(sc["plan"]))
+		var dz: Array = pcs.map(func(p): return float(p["dz"]))
+		var dx: Array = pcs.map(func(p): return float(p["dx"]))
+		check(pcs.size() == 110 and is_equal_approx(dz.max() - dz.min(), row[1]) and is_equal_approx(dx.max() - dx.min(), 8.0), "%s: the Shop (rustic) plan, 110 pieces, 8 x %d m (%d pieces)" % [row[0], int(row[1]), pcs.size()])
+		var s_mids: Array = []
+		var s_yaws: Array = []
+		t["jobs"] = [{"id": "tq_warehouse_lot0", "kind": "lot", "rect": {"x": 17.0, "z": 60.0, "dir": PI / 2.0, "half_l": 8.0, "half_w": 12.0}}]
+		t["warehouse"].erase("retry_day")
+		town._near_spots(t, sc, s_mids, s_yaws)
+		var edge: float = absf((s_mids[0] as Vector2).x) - float(row[1]) * 0.5 - float(town.cfg.get("lot_margin_m", 2.0)) if not s_mids.is_empty() else -1.0
+		check(is_equal_approx(edge, 6.0) and town._near_lot_ready(t, row[0]), "%s: its lot edge 6 m off the warehouse road (%.2f)" % [row[0], edge])
 
 
 # The admin reset (Dave 21 Dec 2026: "when I reset the terrain it did not reset the npcs"): the towns, their staff and the staff NPCs go.
