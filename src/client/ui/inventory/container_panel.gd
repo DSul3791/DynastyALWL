@@ -435,18 +435,6 @@ func _refresh_look(capacity: int, fire: bool) -> void:
 	if is_instance_valid(_lock):
 		_lock.visible = view.chest_keep_out and not fire
 
-
-# N: the cursor goes to the name box (QA #146). False when this player may not name it (not the owner or their clan) or it is a fire.
-func focus_name() -> bool:
-	refresh()
-
-	if not is_instance_valid(_name_box) or not _name_box.visible:
-		return false
-
-	_name_box.grab_focus()
-	_name_box.select_all()
-	return true
-
 	if is_instance_valid(_drop_all):
 		_drop_all.visible = autoload_shown() and not fire   # a fire keeps what burns in it
 
@@ -480,6 +468,18 @@ func focus_name() -> bool:
 		InventoryLook.show_stack(view, slot, number, view.chest_inv.counts[i], view.chest_inv.wear[i], tip, view.chest_inv.max_durability(i), true)
 
 	_fit_compact()
+
+
+# N: the cursor goes to the name box (QA #146). False when this player may not name it (not the owner or their clan) or it is a fire.
+func focus_name() -> bool:
+	refresh()
+
+	if not is_instance_valid(_name_box) or not _name_box.visible:
+		return false
+
+	_name_box.grab_focus()
+	_name_box.select_all()
+	return true
 
 
 # A Smelter's parts in words (structures.json "smelt"), "" for any other container: its first slots are the fuel hopper, the next the ore
