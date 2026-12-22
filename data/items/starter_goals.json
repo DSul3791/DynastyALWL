@@ -856,7 +856,7 @@
 		{
 			"id": "leather_strap",
 			"title": "Cut leather straps",
-			"hint": "At the Leatherworking table cut a Leather into 2 Leather straps. Leather clothes, battleaxes and armour need them.",
+			"hint": "At the Leatherworking table cut Leather into Leather straps two times: each Leather gives 2 straps. Leather clothes, battleaxes and armour need them.",
 			"after": [
 				"leatherworking_table"
 			],

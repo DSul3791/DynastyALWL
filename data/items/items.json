@@ -4441,7 +4441,7 @@
 		"peas": {
 			"number": 378,
 			"name": "Peas",
-			"description": "Green pods of sweet peas. Cook them into soup.",
+			"description": "Green pods of garden peas. Cook them into soup.",
 			"kind": "material",
 			"stack": 10000,
 			"look_alikes": [],

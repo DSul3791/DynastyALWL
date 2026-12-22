@@ -299,7 +299,7 @@
 		"coconuts": {
 			"name": "Coconuts",
 			"kind": "material",
-			"description": "A heavy husked nut. Eat the white flesh.",
+			"description": "A heavy husked nut with white flesh inside. Eat it.",
 			"how_to_get": [
 				"From a felled coconut palm",
 				"Harvested from coconut palm"
@@ -5296,7 +5296,7 @@
 		"javelin": {
 			"name": "Javelin",
 			"kind": "weapon",
-			"description": "A light, balanced throwing spear. Flies farther and straighter than a plain spear.",
+			"description": "A light, balanced throwing spear. Hits harder than a plain spear when you throw it.",
 			"how_to_get": [
 				"Craft at a workbench: 2 Stick, 1 Flint"
 			],
@@ -6411,7 +6411,7 @@
 		"peas": {
 			"name": "Peas",
 			"kind": "material",
-			"description": "Green pods of sweet peas. Cook them into soup.",
+			"description": "Green pods of garden peas. Cook them into soup.",
 			"how_to_get": [],
 			"used_for": [
 				"Used in Pea soup"
@@ -7034,7 +7034,8 @@
 			"kind": "material",
 			"description": "A peppery red root that grows fast in cool ground.",
 			"how_to_get": [
-				"Grown from seed in a tilled bed"
+				"Grown from seed in a tilled bed",
+				"Picked from wild radish"
 			],
 			"used_for": [
 				"Used in Pickled vegetables"
@@ -7046,7 +7047,8 @@
 			"kind": "material",
 			"description": "Soft green leaves that grow fast.",
 			"how_to_get": [
-				"Grown from seed in a tilled bed"
+				"Grown from seed in a tilled bed",
+				"Picked from prickly lettuce"
 			],
 			"used_for": [],
 			"obtainable_now": true
