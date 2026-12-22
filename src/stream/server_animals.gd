@@ -1497,8 +1497,8 @@ func snare(id: int) -> bool:
 
 	var a: Dictionary = animals[id]
 
-	if a.has("companion_id") or a.has("pup_of") or a.has("orphan"):
-		return false   # a companion or a pup at a den steps over snares
+	if a.has("companion_id") or a.has("pup_of") or a.has("orphan") or a.has("hob") or a.has("penned"):
+		return false   # a companion or a pup at a den steps over snares; so does one tied to a place (a tame one at its Food bowl, a coop's or cage's animal, Hob's horses): the bowl or pen makes it again at once, so a catch would be a free one every time
 
 	if species_def(str(a["sp"])).has("flock"):
 		a["birds"] = int(a.get("birds", 8)) - 1
@@ -1524,8 +1524,8 @@ func hold(id: int, at: Vector3, c: Dictionary) -> bool:
 
 	var a: Dictionary = animals[id]
 
-	if a.has("companion_id") or a.has("pup_of") or a.has("orphan") or a.has("held") or species_def(str(a["sp"])).has("flock") or a.has("fly") or a.has("soar_ang"):
-		return false
+	if a.has("companion_id") or a.has("pup_of") or a.has("orphan") or a.has("held") or a.has("hob") or a.has("penned") or species_def(str(a["sp"])).has("flock") or a.has("fly") or a.has("soar_ang"):
+		return false   # hob: tied to a place (tame, coop, Hob's horses): no blow hurts it (damage), so held it could never die or leave the pit
 
 	a["held"] = {"at": Vector2(at.x, at.z), "m": float(c.get("hold_m", 0.35)), "lift": float(c.get("lift_m", 0.0)), "level": float(c.get("level_m", 1.2)),
 		"since": float(game_seconds.call()) if game_seconds.is_valid() else 0.0, "max": float(c.get("held_max_s", 86400.0)),
@@ -1725,6 +1725,10 @@ func tick(delta: float) -> void:
 	# tick's AI budget runs out the rest wait for the next one (the rotating start keeps that fair).
 	for k in count:
 		var id: int = int(ids[(k + _tick_no * 7) % count])
+
+		if not animals.has(id):
+			continue   # taken out this tick by another's step (a tame animal's bite, a charge at a dog, an alligator's prey): no "Invalid access to key" that ends the whole tick
+
 		var a: Dictionary = animals[id]
 		a["acc"] += delta
 		sun_z = float(a["pos"].z)   # its periods by the sun of its own row
@@ -2695,6 +2699,9 @@ func bleed(a: Dictionary, dt: float) -> bool:
 		return false
 
 	animals.erase(a["id"])
+
+	if a.has("held") and trap_freed.is_valid():
+		trap_freed.call(int(a["held"]["trap"]), false)   # as a killing blow (damage): a net it bled to death in hangs empty, E lowers and sets it
 
 	if a.has("loot"):
 		_drop_carried(a)   # what it carried falls where it died
