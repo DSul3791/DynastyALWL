@@ -70,6 +70,7 @@ func refresh() -> void:
 		var look = cell["look"]
 		InventoryLook.show_stack(_items, look, number, count, _items.inventory.wear[slot] if slot >= 0 else 0, _items.hotbar_tip(key), _items.inventory.max_durability(slot) if slot >= 0 else 0, slot >= 0)
 		look.set_marked((ItemSlot.MARK_CREAM if off_here else ItemSlot.MARK_GOLD) if held_here else 0)
+		look.set_favourite(slot >= 0 and number != 0 and _items.inventory.is_fav(slot))   # the blue box here too (QA #174)
 
 
 # Ten item slots, each with its key at the top-left; the held one has the bright gold edge (the off hand cream).
@@ -84,9 +85,15 @@ func _build_look() -> void:
 		look.mouse_exited.connect(func(): _items.hotbar_hover = -1 if _items.hotbar_hover == slot else _items.hotbar_hover)
 		# A left click on food here eats it, holding the button keeps eating (Dave's play test 19 Nov 2026); a quick second click is a double-click.
 		look.clicked.connect(func(button: int, _shift: bool) -> void:
-			if button == MOUSE_BUTTON_LEFT:
+			if button == MOUSE_BUTTON_LEFT and Input.is_key_pressed(KEY_CTRL):
+				_toggle_favourite(slot)   # Ctrl+left click marks a favourite here too, never eats (QA #174)
+			elif button == MOUSE_BUTTON_LEFT:
 				_items.eat_from_hotbar(slot, true))
-		look.double_clicked.connect(func() -> void: _items.eat_from_hotbar(slot, true))
+		look.double_clicked.connect(func() -> void:
+			if Input.is_key_pressed(KEY_CTRL):
+				_toggle_favourite(slot)
+			else:
+				_items.eat_from_hotbar(slot, true))
 		look.drag_data = func() -> Variant:
 			if _items.key_number(slot) == 0:
 				return null
@@ -96,6 +103,13 @@ func _build_look() -> void:
 		look.on_drop = func(data: Variant) -> void: _drop(Vector2.ZERO, data, slot)
 		_row.add_child(look)
 		_cells.append({"look": look})
+
+
+func _toggle_favourite(key: int) -> void:
+	var slot: int = _items.key_slot(key)
+
+	if slot >= 0 and _items.inventory.numbers[slot] != 0:
+		_items.set_favourite(slot, not _items.inventory.is_fav(slot))
 
 
 # A pack stack ({"slot"}, a backpack slot or another key) may be dropped on a key.

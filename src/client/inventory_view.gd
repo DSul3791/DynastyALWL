@@ -6417,6 +6417,8 @@ func _on_favourites(flags: PackedByteArray) -> void:
 	for i in mini(flags.size(), inventory.slot_count):
 		inventory.set_fav(i, flags[i] == 1)
 
+	_queue_refresh()   # the blue box shows at once: a toggle changes no slot, so nothing else redraws
+
 
 # A bulk button's answer as a parchment toast, and each container that took something glows warm a moment (look doc section 9).
 func _bulk_look(kind: int, stacks: int, containers: int, ids: PackedInt32Array) -> void:
