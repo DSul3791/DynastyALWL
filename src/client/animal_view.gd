@@ -69,6 +69,7 @@ const AIR_DRAWN := [15, 17]
 const PLAN_CARRY_S := 0.6                     # the longest a body at the present carries on past its newest point (a late or lost batch)
 
 var _bodies: Dictionary = {}     # id -> {node, target Vector3 (newest sent), samples (MotionBuffer), heading, state, phase}
+var ride_pin: Dictionary = {}    # G1 riding: animal id -> [position, rotation.y]: the animal this player rides, drawn under the body (terrain_client sets it each frame)
 var _clock: Dictionary = MotionBuffer.clock_new()   # the rows' clock: offset, interval, holes and lateness, for the draw delay (MotionBuffer.clock_note)
 var look_points: Callable        # () -> Array of Vector3: the players' heads (this one and the others drawn), for head tracking; unset in tests
 var _look_points: Array = []     # this frame's look_points, fetched the first time an animal looks in a frame
@@ -463,6 +464,44 @@ func flinch(id: int) -> void:
 
 	if int(_bodies[id].get("state", 0)) != LIE and (float(_bodies[id].get("spd", 0.0)) <= HIT_STILL_MPS or str(roles.get("hit", "")).to_lower().contains("run")):      # a lying body has no standing hit to show
 		_play_once(_bodies[id], "hit", HIT_MAX_S)
+
+
+# The peer riding this animal (protocol 195, server_animals rows_near): a Vector2i(peer, 0), the row's only one; 0 none.
+static func rider_of_row(row: Array) -> int:
+	for i in range(6, row.size()):
+		if row[i] is Vector2i:
+			return (row[i] as Vector2i).x
+
+	return 0
+
+
+# Where each ridden animal is drawn, for the other players' view of its rider (player_view pins the rider's body on it): peer -> [the
+# animal node's position, its rotation.y, its kind].
+func rider_seats() -> Dictionary:
+	var out: Dictionary = {}
+
+	for id in _bodies:
+		var peer: int = int(_bodies[id].get("rider", 0))
+
+		if peer != 0 and is_instance_valid(_bodies[id]["node"]):
+			var node: Node3D = _bodies[id]["node"]
+			out[peer] = [node.position, node.rotation.y, str(_bodies[id].get("kind", ""))]
+
+	return out
+
+
+# Where animal `id` is drawn: [position, rotation.y], [] when it is not drawn.
+func pose_of(id: int) -> Array:
+	if not _bodies.has(id) or not is_instance_valid(_bodies[id]["node"]):
+		return []
+
+	var node: Node3D = _bodies[id]["node"]
+	return [node.position, node.rotation.y]
+
+
+# The kind of a drawn animal ("" when it is not drawn).
+func kind_of(id: int) -> String:
+	return str(_bodies.get(id, {}).get("kind", ""))
 
 
 # A tame horse wearing a riding saddle (protocol 194, server_animals rows_near): the row carries a bool true, its only bool field.
@@ -955,7 +994,7 @@ func walker_stop(before: Vector3, after: Vector3) -> Vector3:
 
 	for id in _bodies:
 		var b: Dictionary = _bodies[id]
-		if AnimalContact.body_m(str(b["kind"])) < AnimalContact.BLOCK_M:
+		if AnimalContact.body_m(str(b["kind"])) < AnimalContact.BLOCK_M or ride_pin.has(id):   # the animal ridden is under the walker, not in their way
 			continue
 
 		var m: float = float(b["contact_m"]) - AnimalContact.WALK_INTO_M
@@ -1173,6 +1212,7 @@ func on_rows(rows: Array, server_ms: int, part: int = 0, parts: int = 1) -> void
 			_bodies[id]["plan"] = plan_of(row)   # an older row out of order (dropped by push_row) leaves the newer plan
 		_bodies[id]["state"] = int(row[4])
 		_bodies[id]["saddle"] = saddled_row(row)   # protocol 194: a tame horse wearing a riding saddle
+		_bodies[id]["rider"] = rider_of_row(row)   # protocol 195: its rider's peer id, 0 none
 		FrameProbe.stop("animals: rows to plans", t_move)
 
 	if not bool(step["done"]):
@@ -1431,6 +1471,10 @@ func _process_body(delta: float) -> void:
 		else:
 			node.position = MotionBuffer.smooth(b, spot, minf(MotionBuffer.speed_at(b["samples"], t_drawn), float(b.get("draw_top_mps", MotionBuffer.CARRY_MPS))), clock_step)   # never drawn faster than its kind runs (draw_top_mps)
 		node.rotation.y = MotionBuffer.face(b, node.rotation.y, float(drawn[1]), float(b["turn_rad_s"]), clock_step)   # turned, never snapped
+
+		if ride_pin.has(id):
+			node.position = ride_pin[id][0]   # the animal this player rides: under the body, this frame (G1 riding: no lag under the rider)
+			node.rotation.y = float(ride_pin[id][1])
 		# The legs follow the drawn ground speed eased over a moment (AnimalGait.smooth), not each frame's own: that jumped at every sent point.
 		var spd: float = AnimalGait.smooth(float(b.get("spd", 0.0)), Vector2(node.position.x - before.x, node.position.z - before.z).length() / maxf(clock_step, 0.001), clock_step)
 		b["spd"] = spd

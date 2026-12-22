@@ -1733,6 +1733,10 @@ func tick(delta: float) -> void:
 			_hitched_step(a, delta)   # pulling a Horse log sleigh: server_carts leads it, nothing else moves it
 			continue
 
+		if a.has("rider") and taming != null:
+			taming.ridden_step(a)   # ridden (G1 riding): under its rider every tick, no AI step
+			continue
+
 		if (id + _tick_no) % STAGGER != 0:
 			continue
 
@@ -4025,6 +4029,9 @@ func rows_near(point: Vector3, radius_m: float = -1.0, cap: int = -1, far_too: b
 
 			if planned != null:
 				row.append(planned)
+
+			if a.has("rider"):
+				row.append(Vector2i(int(a["rider"]), 0))   # protocol 195: its rider's peer id (a Vector2i, the row's only one), before the saddle flag
 
 			if bool(a.get("saddled", false)):
 				row.append(true)   # protocol 194: a tame horse wearing a riding saddle (server_taming _ride_act): a bool, the row's only one, before the health share

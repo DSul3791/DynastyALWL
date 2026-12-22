@@ -25,10 +25,12 @@ const BodyModels := preload("res://src/client/character/body_models.gd")
 const HairModels := preload("res://src/client/character/hair_models.gd")
 const AvatarDriver := preload("res://src/client/character/avatar_driver.gd")
 const StanceScript := preload("res://src/client/stance.gd")
+const RideRules := preload("res://src/shared/ride_rules.gd")
 const WornSync := preload("res://src/client/worn_sync.gd")
 const HeldItem := preload("res://src/client/held_item.gd")
 
 const MAX_DRAWN := 31
+var seats: Callable                    # () -> {peer: [position, rotation.y, kind]}: the ridden animals as drawn (animal_view rider_seats; G1 riding)
 const CARRY_S := 0.8                   # how long a body walks on past its newest point (MotionBuffer.at: at most two report legs)
 const SWING_LEAD_S := 0.2             # how much of the swing before its impact a remote blow still shows (the downswing)
 # How a correction is eased in for another player (MotionBuffer.smooth): the animals' 1.3 times their speed (#1670) left another player
@@ -260,6 +262,7 @@ func _process(delta: float) -> void:
 	_frame_s = now_s
 	var drawn_at: float = now_s - draw_delay(_clock)
 	_light_pass()
+	var riding: Dictionary = seats.call() if seats.is_valid() else {}
 
 	for peer in _bodies:
 		var b: Dictionary = _bodies[peer]
@@ -276,6 +279,12 @@ func _process(delta: float) -> void:
 			# A late batch or a lost one never jumps the body: the step beyond a normal one is eased in (MotionBuffer.smooth, as the animals).
 			node.position = MotionBuffer.smooth(b, at[0], MotionBuffer.speed_at(b["samples"], drawn_at), clock_step, SMOOTH_ROOM_X, SMOOTH_CATCH_X, SMOOTH_CATCH_MIN_MPS)
 			node.rotation.y = lerp_angle(node.rotation.y, float(at[1]), clampf(delta * 12.0, 0.0, 1.0))
+
+		b["ride_kind"] = str(riding[peer][2]) if riding.has(peer) else ""
+
+		if riding.has(peer):   # a rider sits on the animal as it is drawn (its own path and the animal's are eased apart): G1 riding
+			node.position = (riding[peer][0] as Vector3) + Vector3(0.0, float(StanceScript.SHAPE_HEIGHT[StanceScript.STAND]) * 0.5, 0.0)
+			node.rotation.y = float(riding[peer][1])
 
 		# The legs follow the path's own speed, not the easing (a correction slid in is not a step).
 		var path_v: Vector3 = ((b.get("path_p", node.position) as Vector3) - before) / maxf(clock_step, 0.001)   # the drawn path's own speed, uncapped
@@ -442,6 +451,11 @@ func _animate(b: Dictionary, velocity: Vector3, step: float) -> void:
 	rig.set_meta("bow_pose", arm_pose(b))   # the bow raised or drawn (162): both arms in the aim (dynasty_body.gd _bow_aim)   # the arm carries it up in front (dynasty_body.gd _torch_carry), as held_item.gd torch_in_left
 	var clip: String = AvatarDriver.clip_for(rig, stance, flat, node.global_transform.basis, true, pace, rig.current(), carrying, step)
 	rig.position.y = -float(StanceScript.SHAPE_HEIGHT[StanceScript.STAND]) * 0.5 + AvatarDriver.swim_lift(rig, swimming, step)   # head just above the water, any body size (R-PLAYER-SWIM-REST)
+
+	if str(b.get("ride_kind", "")) != "" and rig.get("animation_player") != null and (rig.get("animation_player") as AnimationPlayer).has_animation(RideRules.SIT_CLIP):
+		clip = RideRules.SIT_CLIP   # in the saddle (G1 riding)
+		rig.position.y += RideRules.lift(str(b["ride_kind"]))
+
 	var hook: String = AvatarDriver.hook_clip(rig, {"swimming": swimming, "asleep": (state & ASLEEP) != 0, "stance": stance, "drink_stamp": 1 + (int(b.get("more", 0)) >> MORE_MEAL_SHIFT)}, pace, step)
 
 	if hook != "":

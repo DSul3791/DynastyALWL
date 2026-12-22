@@ -66,6 +66,7 @@ const HobWagonScript := preload("res://src/client/hob_wagon.gd")
 const CaravanWagonsScript := preload("res://src/client/caravan_wagons.gd")
 const HEAP_BARE_OFFSETS: Array[Vector2] = [Vector2.ZERO, Vector2(0.8, 0.0), Vector2(-0.8, 0.0), Vector2(0.0, 0.8), Vector2(0.0, -0.8)]   # the grass pressed round a stone heap (QA #28): centre and four 0.8 m out
 const PlayerViewScript := preload("res://src/client/player_view.gd")
+const RideRules := preload("res://src/shared/ride_rules.gd")
 const GroundDebugScript := preload("res://src/client/ground_debug.gd")
 const ShowroomScript := preload("res://src/client/showroom.gd")
 const CaveinDeathScript := preload("res://src/client/cavein_death.gd")
@@ -2035,6 +2036,8 @@ func _welcome_body(info: Dictionary) -> void:
 	_player_view.name = "Players"
 	_player_view.table = items.table
 	_player_view.bed_near = items.bed_near   # another player lying on a bed is drawn asleep, not crawling
+	_player_view.seats = func() -> Dictionary: return _animal_view_node.rider_seats() if _animal_view_node != null else {}   # riders sit on their animals (G1 riding)
+	net.riding_received.connect(_on_riding)
 	add_child(_player_view)
 	net.player_look_received.connect(_player_view.on_look)
 	net.players_received.connect(_player_view.on_rows)
@@ -6056,6 +6059,14 @@ func _update_view(delta: float) -> void:
 	if not _seat.is_empty() and stance.stance == StanceScript.SIT:
 		_avatar.position.y += _seat_lift()   # hips on the seat whatever the clip's own hips height (Dave 7 Nov 2026: the body sank through the chair)
 
+	var riding_now: bool = items != null and items.riding_id != 0
+
+	if riding_now:
+		_avatar.position.y += RideRules.lift(_ride_kind())   # in the saddle (G1 riding)
+
+	if _animal_view_node != null:
+		_animal_view_node.set("ride_pin", {items.riding_id: [body.global_position - Vector3(0.0, float(StanceScript.SHAPE_HEIGHT[StanceScript.STAND]) * 0.5, 0.0), body.rotation.y]} if riding_now else {})
+
 	_avatar.position.y += AvatarDriver.swim_lift(_avatar, swimming, delta)   # head just above the water, any body size (R-PLAYER-SWIM-REST)
 
 	if _avatar.visible:
@@ -6067,6 +6078,9 @@ func _update_view(delta: float) -> void:
 
 		if not _seat.is_empty() and stance.stance == StanceScript.SIT and _avatar.animation_player != null and _avatar.animation_player.has_animation("sit_chair"):
 			clip = "sit_chair"   # on a seat, not the ground
+
+		if riding_now and _avatar.animation_player != null and _avatar.animation_player.has_animation(RideRules.SIT_CLIP):
+			clip = RideRules.SIT_CLIP   # in the saddle
 
 		if debug_clip != "":
 			clip = debug_clip
@@ -6509,6 +6523,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			net.step_water_rate.rpc_id(1, -1)
 		elif KeyBindings.matches(event, "put_down_log") and not flying and items != null and not items.open:
 			items.lay_down_shoulder()
+		elif (KeyBindings.matches(event, "sit") or KeyBindings.matches(event, "crouch")) and items != null and items.riding_id != 0:
+			net.animal_act.rpc_id(1, NetScript.ANIMAL_RIDE, items.riding_id, "dismount")   # X gets off (G1 riding); no crouching in the saddle
 		elif KeyBindings.matches(event, "crouch") and not flying:
 			_set_stance(StanceScript.CROUCH, true)
 		elif KeyBindings.matches(event, "sit") and not flying:
@@ -7072,6 +7088,15 @@ func _move_player(delta: float) -> void:
 		elif strain_cap < 0.0:
 			pace = 0.0   # fainted or waking: no control
 
+	# Riding (G1 slice 2, PLAN.md rules 3 and 6): W walks, Shift + W canters, S backs slowly; A and D turn the animal (never sideways).
+	if items != null and items.riding_id != 0 and not flying:
+		if input.x != 0.0:
+			body.rotation.y -= input.x * RideRules.TURN_RAD_S * delta
+
+		running = false
+		pace = RideRules.pace(_ride_kind(), -input.z, KeyBindings.held("run"))
+		direction = body.global_transform.basis * Vector3(0.0, 0.0, signf(input.z))
+
 	var walked: bool = false   # this frame took the walk (or swim) branch: the motion audit judges only those
 
 	if test_speed > 0.0 and frames_left > 0:
@@ -7382,6 +7407,28 @@ func _deck_raft() -> int:
 	return 0
 
 
+# The animal this player rides (protocol 195): on mounting the body moves onto it as drawn (it then goes where the body goes); on getting off
+# the body steps 1 m to its left, off the animal.
+func _on_riding(id: int) -> void:
+	if id != 0:
+		var pose: Array = _animal_view_node.pose_of(id) if _animal_view_node != null else []
+
+		if not pose.is_empty():
+			body.global_position = (pose[0] as Vector3) + Vector3(0.0, float(StanceScript.SHAPE_HEIGHT[StanceScript.STAND]) * 0.5 + 0.05, 0.0)
+			body.rotation.y = float(pose[1])
+
+		body.velocity = Vector3.ZERO
+		return
+
+	body.global_position += -body.global_transform.basis.x * 1.0
+
+
+# The kind of the animal this player rides ("horse" when it is not drawn).
+func _ride_kind() -> String:
+	var kind: String = _animal_view_node.kind_of(items.riding_id) if _animal_view_node != null and items != null else ""
+	return kind if kind != "" else "horse"
+
+
 func _stand_at_tiller() -> void:
 	var row: Dictionary = items._world.get(items.captain_raft_id, {})
 	body.velocity = Vector3.ZERO
@@ -7647,6 +7694,11 @@ func _update_bob(delta: float) -> void:
 	_bob_amount = move_toward(_bob_amount, 1.0 if moving else 0.0, delta * 6.0)
 	var stride: int = 1 if pace > AvatarDriver.RUN_FROM else 0   # STEP_M, BOB_M, SWAY_M, SWAY_DEG: by the clip the pace plays (run above 5 m/s), so the steps follow the feet even when a runner is slowed
 	var gait: int = _gait()                  # the footstep tier
+	var ride_lift: float = RideRules.lift(_ride_kind()) if items != null and items.riding_id != 0 else 0.0
+
+	if ride_lift > 0.0:
+		moving = false   # in the saddle: no footsteps and no walking bob (the animal's hooves are its own sounds)
+		_bob_amount = 0.0
 
 	if moving and items != null and items.body_out():
 		moving = false   # passing out, fainted or waking: no footsteps, whatever the body is doing (Dave 25 Nov 2026, QA #19)
@@ -7664,7 +7716,7 @@ func _update_bob(delta: float) -> void:
 	var dip: float = 0.5 * (1.0 + cos(_bob_phase))            # 1 at a footfall, 0 mid-stride
 	var side: float = cos(_bob_phase * 0.5)                   # +1 left foot, -1 right foot
 	var careful: float = _ice_bob_scale()   # a flatter, careful walk on bare ice
-	camera.position.y = stance.eye_y - float(BOB_M[stride]) * dip * _bob_amount * feel.intensity * careful
+	camera.position.y = stance.eye_y - float(BOB_M[stride]) * dip * _bob_amount * feel.intensity * careful + ride_lift
 	camera.position.x = -float(SWAY_M[stride]) * side * _bob_amount * feel.intensity * careful
 	camera.rotation.z = deg_to_rad(float(SWAY_DEG[stride])) * side * _bob_amount * feel.intensity * careful
 	drip_view.step(delta)

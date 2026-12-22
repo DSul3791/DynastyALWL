@@ -14,7 +14,7 @@ const COMMANDS := [
 	["Posture", [["Passive", "posture", "passive"], ["Defensive (defends me)", "posture", "defensive"], ["Aggressive (goes for threats)", "posture", "aggressive"]]],
 	["Hitching", [["Hitch to the sleigh or wagon I hold", "hitch", ""]]],
 	["Logging", [["Put on the logging bridle", "skid", "bridle"], ["Hook the nearest two logs", "skid", "attach"], ["Drop the logs", "skid", "drop"], ["Take off the logging bridle", "skid", "unbridle"]]],
-	["Riding", [["Put on the saddle and bridle", "ride", "saddle"], ["Take off the saddle and bridle", "ride", "unsaddle"]]],   # G1 riding slice 1 (server_taming _ride_act)
+	["Riding", [["Ride it", "ride", "mount"], ["Put on the saddle and bridle", "ride", "saddle"], ["Take off the saddle and bridle", "ride", "unsaddle"]]],   # G1 riding (server_taming _ride_act)
 	["Food", [["Feed it the food in my hand", "feed", ""]]],
 	["Wool", [["Shear it (a sheep, with a knife in hand)", "feed", "shear"]]],   # TODO W4: server_taming.gd _shear, sent as a feed with "shear"
 ]

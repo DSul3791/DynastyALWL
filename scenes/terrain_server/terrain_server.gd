@@ -1252,6 +1252,7 @@ func _ready() -> void:
 	items.coops.animals = animals   # chicken coops (Dave 2 Dec 2026): their hens walk about them as chickens
 	items.coops.ground_ready = func(x, z): return generator.tile_cached(x, z)
 	items.taming.animals = animals   # Food bowls (Dave 2 Dec 2026): taming by feeding
+	items.taming.send_riding = func(peer, id): net.riding.rpc_id(peer, id)   # G1 riding (protocol 195)
 	items.taming.ground_ready = func(x, z): return generator.tile_cached(x, z)
 	animals.taming = items.taming
 	talkers = TalkersScript.new()   # the dragons that talk (R-CREATURE-DRAGON-TALK)

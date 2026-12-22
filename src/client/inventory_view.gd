@@ -398,6 +398,7 @@ func setup(terrain_net, hud_layer: CanvasLayer, world_root: Node3D, player_posit
 	net.craft_stock_received.connect(_on_craft_stock)
 	net.cart_pull_received.connect(func(id: int, pace_dms: int): pulling_id = id; pull_pace_mps = float(pace_dms) / 10.0)
 	net.raft_captain_received.connect(func(id: int): captain_raft_id = id)
+	net.riding_received.connect(func(id: int): riding_id = id)   # G1 riding (protocol 195): terrain_client rides it
 	net.sharpening_received.connect(func(how: int, slot: int): sharpen_how = how; sharpen_slot = slot)
 	net.items_moved_received.connect(_on_items_moved)
 	net.logs_moved_received.connect(_on_logs_moved)
@@ -711,6 +712,9 @@ func register_interactable(interactable_name: String, priority: int, probe: Call
 func current_interaction() -> Dictionary:
 	if captain_raft_id != 0:   # at the tiller: E only lets go (LOG_RAFT.md 5.3)
 		return {"kind": "structure", "prompt": "Press E to let go of the tiller (W and S: sail, A and D: steer, X: anchor)", "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_RAFT, 0, RAFT_LEAVE, 0, Vector3.ZERO)}
+
+	if riding_id != 0:   # in the saddle: E only gets off (G1 riding, PLAN.md rule 6)
+		return {"kind": "structure", "prompt": "Press E to get off (W: walk, Shift: canter, A and D: turn)", "tap": func(): net.animal_act.rpc_id(1, Net.ANIMAL_RIDE, riding_id, "dismount")}
 
 	if pulling_id != 0:   # both hands on the handle: E only lets go (catalog Phase 10)
 		return {"kind": "structure", "prompt": "Press E to let go of the %s" % str(_structure_by_state(int(_world.get(pulling_id, {}).get("state", -1))).get("vehicle", {}).get("noun", "cart")), "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_CART, 0, CART_RELEASE, 0, Vector3.ZERO)}
@@ -3038,6 +3042,7 @@ const GLIDE_RATE := 10.0  # per second: a moved cart covers most of the way to i
 var pulling_id: int = 0          # cart_pull: the cart this player holds the handle of, 0 none
 var raft_ids: Dictionary = {}    # world id -> true: the Log rafts this client has been sent (gone ones are dropped where they are read)
 var captain_raft_id: int = 0     # raft_captain: the Log raft whose tiller this player holds, 0 none (terrain_client sails it)
+var riding_id: int = 0           # riding (protocol 195): the animal this player rides, 0 none (terrain_client rides it, animal_view draws it under the body)
 var pull_pace_mps: float = 0.0   # and its pace: the walk is capped there (terrain_client)
 var _gliding: Dictionary = {}    # world id -> true while its node is still on the way to its place
 var sharpen_how: int = 0         # sharpening (protocol 186): the player's own sharpening job, 0 none, 1 whetstone, 2 grindstone (status strip, sound)

@@ -37,6 +37,8 @@ const POSTURES := ["passive", "defensive", "aggressive"]
 var _wait: float = 0.0
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var last_hit: Dictionary = {}     # peer -> [animal id, msec]: the animal that player last struck ("Attack my target")
+var rider_of: Dictionary = {}     # peer -> the animal id they ride (G1 riding slice 2; a["rider"] is the peer), never saved: a restart leaves them on foot
+var send_riding: Callable         # (peer, animal id or 0): the riding rpc (terrain_server), sent on mount and dismount
 
 
 func _init() -> void:
@@ -247,6 +249,8 @@ func tick(delta: float, players: Array) -> void:
 
 	if _wait > 0.0 or host == null:
 		return
+
+	_check_riders()
 
 	_wait = 1.0
 	var now_tags: Dictionary = {}
@@ -471,6 +475,9 @@ func tether(a: Dictionary, id: int, at: Vector3, by: String) -> void:
 
 func untie(a: Dictionary) -> void:
 	unhook(a)   # gone wild or let go: its logs stay where they lie
+
+	if a.has("rider"):
+		dismount(int(a["rider"]), "")
 	_drop_tack(a)   # and its saddle and bridle drop beside it
 
 	if a.has("wild_temper"):
@@ -893,7 +900,10 @@ func act(peer: int, kind: String, aid: int, text: String) -> String:
 	var rec: Dictionary = state(int(a["tame_bowl"]))["tame"].get(str(a["sp"]), {})
 	var who: String = str(rec.get("name", "")) if str(rec.get("name", "")) != "" else "It"
 
-	if (kind in ["order", "attack", "hitch"] or (kind == "skid" and text == "attach")) and hungry(a):
+	if a.has("rider") and kind in ["order", "attack", "hitch", "skid"]:
+		return "%s has a rider." % who   # get off first (G1 riding)
+
+	if (kind in ["order", "attack", "hitch"] or (kind == "skid" and text == "attach") or (kind == "ride" and text == "mount")) and hungry(a):
 		return "%s is too hungry to listen." % who   # restless and not listening (Dave)
 
 	if kind == "attack":
@@ -1059,7 +1069,16 @@ func _ride_act(peer: int, a: Dictionary, rec: Dictionary, who: String, text: Str
 		host._dirty = true
 		return "%s wears the saddle and bridle." % who
 
+	if text == "mount":
+		return _mount(peer, a, rec, who)
+
+	if text == "dismount":
+		return "" if dismount(peer, "") else "You are not riding."
+
 	if text == "unsaddle":
+		if a.has("rider"):
+			return "%s has a rider." % who
+
 		if not bool(rec.get("saddle", false)):
 			return "%s wears no saddle." % who
 
@@ -1083,6 +1102,111 @@ func bowl_gone(id: int, it: Dictionary) -> void:
 
 		if bool(tame[sp].get("saddle", false)) and not (animals != null and animals.animals.has(aid)):
 			_drop_tack({"saddled": true, "pos": it["pos"]})
+
+
+# Riding (G1 slice 2; PLAN.md rules 1, 4, 6): a saddled tame horse or donkey of yours carries you. Its order becomes "stay", so it never walks
+# home or is lost far from its bowl while ridden, and stands where you got off. The rider's client moves the body at the animal's pace and
+# the animal follows the rider's reported spot (ridden_step).
+func _mount(peer: int, a: Dictionary, rec: Dictionary, who: String) -> String:
+	if not bool(rec.get("saddle", false)):
+		return "Put the saddle and bridle on %s first." % ("it" if who == "It" else who)
+
+	if a.has("rider"):
+		return "%s has a rider." % who
+
+	if a.has("hitched") or a.has("skid"):
+		return "%s is working." % who
+
+	if rider_of.has(peer) or host._rafts.raft_of.has(peer) or int(host._carts.puller_of.get(peer, 0)) != 0 or host.shoulder_count(peer) > 0:
+		return "Your hands are full."
+
+	a["rider"] = peer
+	a["rider_hp"] = float(a.get("hp", 0.0))
+	rider_of[peer] = int(a["id"])
+	_order(a, "stay", peer)
+	_send_riding(peer, int(a["id"]))
+	return "You ride %s." % ("it" if who == "It" else who)
+
+
+# Gets `peer` off the animal they ride: it stays where it is, saddled. why: what they are told ("" none). True when they were riding.
+func dismount(peer: int, why: String) -> bool:
+	if not rider_of.has(peer):
+		return false
+
+	var aid: int = int(rider_of[peer])
+	rider_of.erase(peer)
+
+	if animals != null and animals.animals.has(aid):
+		var a: Dictionary = animals.animals[aid]
+		a.erase("rider")
+		a.erase("rider_hp")
+		a["moving"] = false
+
+		if a.has("tame_bowl"):
+			_order(a, "stay", peer)   # stands where you got off
+
+	_send_riding(peer, 0)
+
+	if why != "":
+		host._say(peer, why)
+
+	return true
+
+
+func _send_riding(peer: int, aid: int) -> void:
+	if send_riding.is_valid():
+		send_riding.call(peer, aid)
+
+
+# Each tick (server_animals): a ridden animal stands on the ground under its rider's reported spot and faces the way the rider's body faces
+# (players' yaw: rotation.y, a node faces -Z). No AI step. Too far from it (a respawn, an admin move): the rider is off.
+func ridden_step(a: Dictionary) -> void:
+	var peer: int = int(a["rider"])
+	var p: Vector3 = host._peer_pos.get(peer, Vector3.INF)
+	a["acc"] = 0.0
+
+	if p == Vector3.INF or Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() > float(cfg.get("ride", {}).get("leave_m", 15.0)):
+		dismount(peer, "")
+		return
+
+	var was: Vector3 = a["pos"]
+	var gy: float = float(host.ground_height.call(p.x, p.z)) if host.ground_height.is_valid() else p.y
+	a["pos"] = Vector3(p.x, gy if not is_nan(gy) else was.y, p.z)
+	a["heading"] = -float(host.yaw_of.call(peer)) - PI * 0.5 if host.yaw_of.is_valid() else float(a["heading"])
+	var moved: bool = Vector2(p.x - was.x, p.z - was.z).length() > 0.01
+
+	if moved:
+		a["moved_ms"] = Time.get_ticks_msec()
+
+	a["moving"] = moved
+
+
+# Once a second: riders who left, fainted or were knocked down, whose animal is gone, wild, struck or in deep water, get off (PLAN.md rule 5).
+func _check_riders() -> void:
+	var rc: Dictionary = cfg.get("ride", {})
+
+	for peer in rider_of.keys():
+		var aid: int = int(rider_of[peer])
+		var a: Dictionary = animals.animals.get(aid, {}) if animals != null else {}
+
+		if a.is_empty() or not a.has("tame_bowl") or int(a.get("rider", 0)) != int(peer) or not host._peer_key.has(peer):
+			dismount(peer, "")
+			continue
+
+		if int(host._strain.get(peer, {}).get("state", 0)) >= 2 or host.knock.down(peer):
+			dismount(peer, "You fall off.")
+			continue
+
+		if float(a.get("hp", 0.0)) < float(a.get("rider_hp", 0.0)) - 0.01:
+			dismount(peer, "It shies and throws you off.")
+			continue
+
+		a["rider_hp"] = float(a.get("hp", 0.0))   # healed since: the next hit counts from here
+
+		var deep: float = float(rc.get("deep_m", {}).get(str(a["sp"]), 1.0))
+
+		if host.water_depth_at.is_valid() and float(host.water_depth_at.call(a["pos"])) > deep:
+			dismount(peer, "The water is too deep to ride.")
 
 
 # Tack is never lost (master items s3.10): the saddle and bridle of a tame one that goes wild, or whose bowl goes, drop beside it (untie).
