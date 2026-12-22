@@ -805,6 +805,17 @@ func _step_wary(npc: Dictionary, w: Dictionary, dt: float) -> bool:
 func _step_chore(npc: Dictionary, plan: Dictionary, dt: float) -> void:
 	npc["away"] = bool(plan.get("away", false))
 
+	if plan.has("floor_y"):   # a town worker inside the inn: its floor, the stairs rising under him (server_town._floor_y)
+		npc["floor_y"] = float(plan["floor_y"])
+
+		if not npc.has("floor_gh"):
+			npc["floor_gh"] = func(_x, _z): return float(npc.get("floor_y", 0.0))
+
+		npc["pos"].y = float(plan["floor_y"])
+	elif npc.has("floor_y"):
+		npc.erase("floor_y")
+		npc["pos"].y = float(ground_height.call(npc["pos"].x, npc["pos"].z))   # out of the door: back on the ground (gate review #2799: a 0.6 m drop was refused, he stood stuck)
+
 	if npc["away"]:
 		npc["speed"] = 0.0
 		npc["state"] = STAND
@@ -870,7 +881,7 @@ func _move(npc: Dictionary, goal: Vector3, top: float, dt: float, look: Vector3)
 	var left: float = Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length()
 	var speed: float = move_toward(float(npc.get("speed", 0.0)), minf(top, left * 1.5 + 0.3), accel_mps2 * dt)
 	npc["speed"] = speed
-	var r: Dictionary = Steering.step(npc["pos"], goal, maxf(speed, 0.1), dt, ground_height, blocked, float(cfg.get("arrive_m", 0.4)), npc["heading"])
+	var r: Dictionary = Steering.step(npc["pos"], goal, maxf(speed, 0.1), dt, npc["floor_gh"] if npc.has("floor_y") else ground_height, blocked, float(cfg.get("arrive_m", 0.4)), npc["heading"])   # inside a town building: its floor (floor_y)
 
 	if r["moved"]:
 		npc["pos"] = r["pos"]
@@ -910,7 +921,8 @@ func roster() -> Array:
 
 	for id in npcs:
 		var hold: Array = npcs[id].get("hold", [])   # a town worker's tool in hand (server_town.gd _hold_for): item id, tool class
-		rows.append([id, npcs[id]["name"], npcs[id]["role"], npcs[id]["outfit"], str(hold[0]) if hold.size() > 1 else "", str(hold[1]) if hold.size() > 1 else ""])
+		rows.append([id, npcs[id]["name"], npcs[id]["role"], npcs[id]["outfit"], str(hold[0]) if hold.size() > 1 else "", str(hold[1]) if hold.size() > 1 else "",
+			str(npcs[id].get("body", "")), str(npcs[id].get("hair", ""))])   # body and hair: a town NPC's own (npcs.json NPCs: "", the client reads npcs.json)
 
 	return rows
 
@@ -941,9 +953,11 @@ func add_ghost(id: String, name: String, home: Vector3, look: int = -1) -> void:
 
 
 # A hired town NPC (server_town.gd, Dave 19 Dec 2026): no schedule of its own; its town's plan moves it. Saved by the town, not here.
-func add_town_npc(id: String, name: String, role: String, outfit: String, home: Vector3) -> void:
+func add_town_npc(id: String, name: String, role: String, outfit: String, home: Vector3, body: String = "", hair: String = "") -> void:
 	_add_npc({"id": id, "name": name, "role": role, "voice": "", "outfit": outfit}, home)
 	npcs[id]["town"] = true
+	npcs[id]["body"] = body   # "" = Body A; a town woman's body and hair (server_town.gd _hire), sent in the roster (npc_view.gd on_roster)
+	npcs[id]["hair"] = hair
 
 
 # A beach vendor who moves into a town as its tradesperson (Town_Trades_Design.md 3.3, Dave 22 Dec 2026): it keeps its name, look, voice,

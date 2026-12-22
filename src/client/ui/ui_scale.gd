@@ -22,11 +22,14 @@ const WATCHED_RECT := &"ui_watched_rect"  # meta: its move and resize signal is 
 const WATCHED_BOX := &"ui_watched_box"  # meta: a child of a centring box; its changes rescale the box
 const SCALED := &"ui_scaled"           # meta: this file set its scale (taken off again when it stops being a piece)
 const FONT_KEYS := [&"font_size", &"normal_font_size", &"bold_font_size", &"italics_font_size", &"mono_font_size"]
+const HOTBAR_ANCHOR := Vector2(960.0, 1080.0)   # the hotbar group's ANCHOR: the canvas's bottom middle
+const HOTBAR_GROUP := &"ui_hotbar_group"         # its pieces, found by set_hotbar_cap without a tree walk
 const UI_SIZES := [0.9, 1.0, 1.15, 1.3]
 const UI_NAMES := ["90 %", "100 %", "115 %", "130 %"]
 const MIN_FONT_PX := 16               # Dave's readability floor on the 1920x1080 canvas (inventory_view FONT_FLOOR_PX); a smaller asked size stays as asked
 
 static var ui: float = 1.0
+static var hotbar_cap: float = INF   # the inventory window open: the hotbar group stays under its panels (set_hotbar_cap)
 static var text: float = 1.0
 static var _tree: SceneTree
 static var _busy: bool = false
@@ -46,6 +49,17 @@ static func set_ui(value: float) -> void:
 
 	if _tree != null:
 		_refresh_all()
+
+
+# The full inventory window ends its panels at y 932 with the hotbar group under them; a bigger group would cover the panels' bottom rows
+# (Lane A pictures, 22 Dec 2026, UI size 115 and 130 %). While it is open the group keeps at most `cap` (1.0: its own size), else INF.
+static func set_hotbar_cap(cap: float) -> void:
+	var was: float = minf(ui, hotbar_cap)
+	hotbar_cap = cap
+
+	if _tree != null and minf(ui, cap) != was:   # at UI size 100 % or less opening the window changes nothing: no walk
+		for piece in _tree.get_nodes_in_group(HOTBAR_GROUP):   # only the hotbar group: no whole-tree walk, no text pass
+			_scale_piece(piece)
 
 
 static func set_text(value: float) -> void:
@@ -191,8 +205,13 @@ static func _scale_piece(node: Node) -> void:
 	control.set_meta(SCALED, true)
 
 	if control.has_meta(ANCHOR):
-		control.pivot_offset = (control.get_meta(ANCHOR) as Vector2) - at
-		control.scale = Vector2.ONE * ui
+		var anchor: Vector2 = control.get_meta(ANCHOR)
+
+		if anchor == HOTBAR_ANCHOR and not control.is_in_group(HOTBAR_GROUP):
+			control.add_to_group(HOTBAR_GROUP)
+
+		control.pivot_offset = anchor - at
+		control.scale = Vector2.ONE * (minf(ui, hotbar_cap) if anchor == HOTBAR_ANCHOR else ui)
 	elif _full(control):
 		# A full-canvas piece: a backdrop or shade stays as it is; a box that centres a window (the Esc menu) grows about the canvas
 		# centre as far as its window fits; one whose contents fill the canvas (the inventory) stays as it is.
