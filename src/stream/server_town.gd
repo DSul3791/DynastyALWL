@@ -3975,15 +3975,15 @@ func _note_vein(t: Dictionary, job: Dictionary, got: Dictionary) -> void:
 
 		var dist: int = int(round(spot.distance_to(Vector2(float(t["x"]), float(t["z"])))))
 		var kind: String = str(v.get("kind", "vein"))
-		var f: Dictionary = {"id": int(v["id"]), "metal": str(v["metal"]), "kind": kind, "x": snappedf(spot.x, 0.1), "z": snappedf(spot.y, 0.1),
+		var found: Dictionary = {"id": int(v["id"]), "metal": str(v["metal"]), "kind": kind, "x": snappedf(spot.x, 0.1), "z": snappedf(spot.y, 0.1),
 			"head": [snappedf(head.x, 0.1), snappedf(head.y, 0.1)], "dir": [snappedf(dir.x, 0.001), snappedf(dir.y, 0.001)], "length": snappedf(float(v.get("length", 0.0)), 0.1),
 			"dist_m": dist, "day": _day(_now()), "by": who, "state": "found"}
 
 		for key in ["a", "b", "yaw", "top", "thick"]:   # a deposit's shape (Pax lays the pit over it)
 			if v.has(key):
-				f[key] = snappedf(float(v[key]), 0.001)
+				found[key] = snappedf(float(v[key]), 0.001)
 
-		finds.append(f)
+		finds.append(found)
 		t["finds"] = finds
 		_dirty = true
 		_log(t, "%s found the signs of a %s %s %d m from the flag, at %d, %d; Tom puts it on the town map" % [who, str(v["metal"]), "deposit" if kind == "deposit" else "vein", dist, int(spot.x), int(spot.y)])
