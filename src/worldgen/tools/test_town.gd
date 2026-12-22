@@ -1382,6 +1382,17 @@ func _init() -> void:
 	var away: bool = scan_town._wagon_yields(st, w2, 778, behind, Vector2(wet.wagon_pos.x - 50.0, wet.wagon_pos.z))
 	w2["full"] = true
 	check(yields and not away and not scan_town._wagon_yields(st, w2, 778, behind, on_way), "traffic: a wagon waits 5 m behind another on its way, not when going the other way; a full wagon has the right of way")
+	var ring: Array = [[Vector2(100.0, 100.0), 12.0]]   # one-way loops (Dave's staging design, 21 Dec 2026)
+	var spot_far: Vector2 = Vector2(100.0, 100.0) + Vector2.from_angle(PI) * 12.0
+	var in_at: Vector2 = TownScript._loop_way(ring, Vector2(100.0, 60.0), spot_far, 8.0)
+	check(in_at.distance_to(Vector2(100.0, 88.0)) < 0.01, "a wagon drives in at the loop's ring point nearest it, not across the loop (%s)" % str(in_at))
+	var next_at: Vector2 = TownScript._loop_way(ring, Vector2(100.0, 88.0), spot_far, 8.0)
+	check(next_at.distance_to(Vector2(100.0, 100.0)) > 11.9 and next_at.distance_to(Vector2(100.0, 100.0)) < 12.1 and (next_at - Vector2(100.0, 100.0)).angle() > -PI / 2.0,
+		"on the ring it drives round one way, angle up (%s)" % str(next_at))
+	check(TownScript._loop_way(ring, Vector2(100.0, 100.0) + Vector2.from_angle(PI - 0.3) * 12.0, spot_far, 8.0) == spot_far, "near the spot on the ring: to the spot")
+	var out_at: Vector2 = TownScript._loop_way(ring, Vector2(100.0, 88.0), Vector2(100.0, 0.0), 8.0)
+	check(out_at == Vector2(100.0, 0.0), "facing its goal away from the loop: it leaves")
+	check(TownScript._loop_way(ring, Vector2(0.0, 0.0), Vector2(50.0, 0.0), 8.0) == Vector2(50.0, 0.0), "no loop on its way: straight on")
 	var turn_cart: Dictionary = {"id": "c9", "kind": "cart", "at": [float(site["x"]) + 30.0, float(site["z"])], "a": [0.0, 0.0], "state": "working"}
 	scan_town._cart_off(st, turn_cart)
 	var turn_far: Dictionary = {"id": "c10", "kind": "cart", "at": [float(site["x"]) + 400.0, float(site["z"])], "a": [0.0, 0.0], "state": "working"}
