@@ -369,6 +369,7 @@ func _crew(peer: int, t: Dictionary, npc_id: String) -> String:
 	var left: int = int(cfgc.get("cap_copper", 40)) - int(paid.get(pk, 0))
 	var said: Array = []
 	var total: int = 0
+	var units: int = 0
 
 	if crew == "log" and not t.has("yard"):
 		return "We have no yard to stack them in yet."
@@ -383,7 +384,7 @@ func _crew(peer: int, t: Dictionary, npc_id: String) -> String:
 		if left <= 0:
 			break
 
-		var funds: int = int(t.get("funds_copper", 0)) - town._wages_a_day(t)
+		var funds: int = int(t.get("funds_copper", 0)) - town._buy_reserve(t)   # as the town's own buys: the start funds keep their pay days
 
 		if funds <= 0:
 			said.append("The town cannot pay for more today.")
@@ -412,6 +413,7 @@ func _crew(peer: int, t: Dictionary, npc_id: String) -> String:
 		town.items.add_coins(peer, pay, "reward")
 		left -= pay
 		total += pay
+		units += n
 		said.append("%d %s: %d copper." % [n, str(item).replace("_", " "), pay])
 		town._log(t, "Board: a player helped the %s crew: %d %s for %d copper" % [crew, n, item, pay])
 
@@ -419,7 +421,7 @@ func _crew(peer: int, t: Dictionary, npc_id: String) -> String:
 		paid[pk] = int(paid.get(pk, 0)) + total
 		book["crew_paid"] = paid
 
-		if _rep_once(book, key, str(job["id"]), today):
+		if units >= int(_bc().get("rep_min", 5)) and _rep_once(book, key, str(job["id"]), today):
 			town.items.add_rep(peer, "town:%s" % str(t["id"]), 1)
 
 	town._dirty = true
@@ -552,8 +554,10 @@ func _entries(t: Dictionary) -> Array:
 	var jobs: Array = (_book(t)["jobs"] as Array).duplicate()
 	jobs.sort_custom(func(a, b): return order.find(str(a["kind"])) < order.find(str(b["kind"])))
 
+	var today: int = town._day(town._now())
+
 	for j in jobs:
-		if out.size() < room:
+		if out.size() < room and not _stale(j, today):
 			out.append({"kind": str(j["kind"]), "job": str(j["id"])})
 
 	out.append({"kind": "notices"})
@@ -668,11 +672,18 @@ func _show_entry(peer: int, t: Dictionary, page: Dictionary) -> void:
 
 
 func _job(t: Dictionary, job_id: String) -> Dictionary:
+	var today: int = town._day(town._now())
+
 	for j in _book(t)["jobs"]:
-		if str(j["id"]) == job_id:
+		if str(j["id"]) == job_id and not _stale(j, today):
 			return j
 
 	return {}
+
+
+# A crew job from an earlier day (the board posts at the wage pay, so not on days off or before the shift): not shown, not taken.
+func _stale(j: Dictionary, today: int) -> bool:
+	return str(j.get("kind", "")) == "crew" and int(j.get("day", today)) != today
 
 
 func _taken(t: Dictionary, e: Dictionary, peer: int) -> bool:

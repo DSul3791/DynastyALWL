@@ -1421,6 +1421,9 @@ class CrewItems extends BoardItems:
 	func crew_log_hardwood(number: int) -> bool:
 		return number == 5
 
+	func town_item_id(number: int) -> String:
+		return table.id_of(number)
+
 	func crew_pile_logs(pile: int, _at: Vector3, number: int, count: int, _rot: float, _town: String) -> int:
 		logs[number] = int(logs.get(number, 0)) + count
 		return maxi(pile, 1)
@@ -1510,9 +1513,26 @@ func _test_board_crews() -> void:
 	check(mine.size() == 1 and not t["board"]["jobs"].any(func(j): return str(j["kind"]) == "crew" and str(j["crew"]) == "log"), "the mining crew's job when a mine order is open; no logging job when its orders are done")
 	(mine[0]["takers"] as Array).append("char_7")
 	fake.pack = {"stone": 50, "copper_ore": 3}
+	var rep_before: int = int(fake.rep.get("town:cr", 0))
 	said = bd.effect(7, "cr_m", "crew")
 	check(int(fake.pack["stone"]) == 50 and int(fake.goods.get(301, 0)) == 3 and int(fake.pack["copper_ore"]) == 0 and said.contains("worth less than a copper"),
 		"50 stones pay 0: none taken; 3 copper ore onto the goods piles (%s)" % said)
+	check(int(fake.rep.get("town:cr", 0)) == rep_before, "3 units, under rep_min: no reputation")
+	t["works"] = ["wagon"]
+	t["horses"] = 1
+	t["staff"].append("cr_c")
+	town.staff["cr_c"] = {"id": "cr_c", "town": "cr", "name": "Cal", "role": "carter", "wage_copper": 30}
+	t["drops"] = [{"id": 5, "area": 2, "x": 0.0, "z": 0.0, "far": 0.0, "r": 12.0, "slots": [], "piles": {}, "held": {}}]
+	t["jobs"][1]["workers"] = ["cr_m"]
+	t["jobs"][1]["a"] = [0.0, 0.0]
+	t["jobs"][1]["area"] = 2
+	fake.pack = {"copper_ore": 6}
+	bd.effect(7, "cr_m", "crew")
+	check(int(t["drops"][0]["held"].get("301", 0)) == 6 and int(fake.goods.get(301, 0)) == 9, "the wagon runs: a miner's goods go to his order's drop site (%s)" % str(t["drops"][0]["held"]))
+	clock += DAY
+	bd._last.clear()
+	bd.talk(7, "board:77", -1)
+	check(not (talk.said.back()["choices"] as Array).has("Help the mining crew today"), "a day later with no new post (a day off): yesterday's crew job is gone from the page")
 	var tree: Dictionary = {"nodes": {"post": {"choices": [{"text": "Goodbye.", "goto": "bye"}]}}}
 	bd.add_choices("miner", tree)
 	check(tree["nodes"]["post"]["choices"][0]["text"] == "I came to help the crew." and tree["nodes"].has("board_crew"), "a miner's talk: the crew hand-in")
