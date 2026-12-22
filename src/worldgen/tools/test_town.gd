@@ -216,7 +216,7 @@ class FakeItems:
 		return {"wooden_cart_wheel": {"needs": [["lumber", 2], ["wooden_pin", 8], ["iron_band", 1]], "gives": 1}, "wooden_pin": {"needs": [["lumber", 1]], "gives": 20},
 			"iron_band": {"needs": [["iron_ingot", 1]], "gives": 2}, "copper_axe": {"needs": [["copper_ingot", 2], ["stick", 1]], "gives": 1},
 			"stone_axe": {"needs": [["stone", 1], ["stick", 1], ["twine", 2]], "gives": 1}, "stone_pickaxe": {"needs": [["stick", 2], ["stone", 3], ["twine", 2]], "gives": 1},
-			"copper_hoe": {"needs": [["copper_ingot", 2], ["stick", 2]], "gives": 1}, "copper_nails": {"needs": [["copper_ingot", 1]], "gives": 100}, "hinges": {"needs": [["iron_ingot", 1]], "gives": 20}}.get(item, {})
+			"copper_hoe": {"needs": [["copper_ingot", 2], ["stick", 2]], "gives": 1}, "stone_mace": {"needs": [["stone", 1], ["stick", 1], ["twine", 2]], "gives": 1}, "copper_nails": {"needs": [["copper_ingot", 1]], "gives": 100}, "hinges": {"needs": [["iron_ingot", 1]], "gives": 20}}.get(item, {})
 
 	func town_tool(item: String) -> Dictionary:
 		return {"class": "axe" if item.ends_with("axe") else "hoe", "uses": 1800}
@@ -770,6 +770,36 @@ func _test_start_funds() -> void:
 	t.erase("goods_sold")
 	t.erase("paydays")
 	check(town._buy_reserve(t) == 50 * keep, "a town from before this change: the old reserve")
+
+	# A guard hired before the first sale: Tom's buy for his weapon keeps the same reserve back (review of #2829: it kept one day only).
+	town.cfg["buy_in_person"] = true
+	town.trade = FakeTrade.new()
+	t["paydays"] = 1
+	t["log"] = []
+	t["jobs"] = []
+	town.staff["sf_g"] = {"id": "sf_g", "town": "sf", "role": "guard", "name": "Gil", "wage_copper": 30}
+	t["staff"].append("sf_g")
+	town._arm_new_guard(t, town.staff["sf_g"])
+	check(int(t.get("buy_reserve", -1)) == town._buy_reserve(t) and int(t["buy_reserve"]) > town._wages_a_day(t) * keep, "a new guard's weapon buy keeps the founding reserve back (%d)" % int(t.get("buy_reserve", -1)))
+	# ... and makes his own stone mace at his bench from the piles by the fire (coordinator 22 Dec 2026).
+	var gi: FakeItems = FakeItems.new()
+	town.items = gi
+	t["centre"] = {"stone": [100.0, 100.0]}
+	t["camp"] = {"state": "built"}
+	t["camp_piles"] = {"stone": 11, "stick": 12, "plant_fibre": 13}
+	gi.piles = {11: 1, 12: 1, 13: 6}
+	var g_npc: Dictionary = {"id": "sf_g", "pos": Vector3(150.0, 10.0, 150.0)}
+	var g_walk: Dictionary = town._guard_make_weapon(t, town.staff["sf_g"], g_npc)
+	check(g_walk.has("goal"), "the guard with no weapon walks to his bench (%s)" % str(g_walk))
+	g_npc["pos"] = town._bench_seat(t, town.staff["sf_g"])
+	town._guard_make_weapon(t, town.staff["sf_g"], g_npc)
+	check(str(town.staff["sf_g"].get("weapon", "")) == "", "at the bench: he works first")
+	clock += float(town.cfg["guards"].get("make_s", 600.0)) + 1.0
+	town._guard_make_weapon(t, town.staff["sf_g"], g_npc)
+	check(str(town.staff["sf_g"].get("weapon", "")) == "stone_mace" and int(gi.piles[11]) == 0 and int(gi.piles[12]) == 0 and int(gi.piles[13]) == 0 and int(t["kit"]["twine"]) == 0, "he made a stone mace from a stone, a stick and twine twisted from 6 fibre (%s)" % str(gi.piles))
+	check(town._guard_make_weapon(t, town.staff["sf_g"], g_npc).is_empty(), "armed: no more making")
+	town.staff["sf_g"]["weapon"] = ""
+	check(town._guard_make_weapon(t, town.staff["sf_g"], g_npc).is_empty(), "nothing left by the fire: he makes none")
 
 	var rt: Dictionary = {"id": "rd", "log": [], "jobs": []}
 	var a: Dictionary = {"id": "rd_sea_1", "kind": "road", "name": "Sea Lane section 1", "state": "open"}

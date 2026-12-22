@@ -357,7 +357,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 				roster_changed.call()
 
 	if not guard.is_empty():   # guards (Dave 20 Dec 2026: "guards to maintain the peace and patrol the roads")
-		_arm_guard(t, guard, _buy_reserve(t))   # armed on hire (Lane A #2730: a guard hired by day stood his first night unarmed)
+		_arm_new_guard(t, guard)
 		_log(t, "Tom: the town has %d guards for %d staff" % [_role_count(t, "guard"), (t["staff"] as Array).size()])
 
 		if roster_changed.is_valid():
@@ -891,6 +891,11 @@ func _guard_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 		return _camp_night(t, rec, npc)
 
+	var make: Dictionary = _guard_make_weapon(t, rec, npc)
+
+	if not make.is_empty():
+		return make
+
 	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
 	var stops: Array = _patrol_stops(t, stone) if day else []
 
@@ -911,6 +916,67 @@ func _guard_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 		at = _v3(stops[posmod(i + 1, stops.size())])
 
 	return {"goal": _via_road(rec, npc, at), "mps": float(cfg.get("guards", {}).get("patrol_mps", 1.3))}
+
+
+# A guard with no weapon before the town's first yard sale makes his own (coordinator 22 Dec 2026: the founding funds are kept back for the
+# wages then, so Tom buys none): on duty, when the piles by the fire hold the goods of guards.make (stone, stick above the tools' share,
+# twine made or its fibre), he walks to his bench seat, sits guards.make_s game seconds and takes the goods: he has the weapon. {} otherwise.
+func _guard_make_weapon(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
+	var gc: Dictionary = cfg.get("guards", {})
+	var item: String = str(gc.get("make", ""))
+
+	if item == "" or str(rec.get("weapon", "")) != "" or bool(t.get("goods_sold", false)) or items == null or not t.has("camp"):
+		rec.erase("make_s")
+		return {}
+
+	var needs: Array = items.crew_recipe(item).get("needs", [])
+	var fibre: int = 0
+
+	for need in needs:
+		var n: int = int(need[1])
+		var have: int = _tool_have(t, str(need[0]))
+
+		if str(need[0]) == "stick":
+			have -= _sticks_kept(t)
+
+		if str(need[0]) == "twine" and have < n:
+			fibre = (n - have) * _twine_fibre()   # twisted at the bench from the fibre on its pile
+			have = n if _camp_has(t, "plant_fibre") >= fibre else have
+
+		if have < n:
+			rec.erase("make_s")
+			return {}   # not enough by the fire: Tom buys one when the money allows (_arm_guard)
+
+	var seat: Vector3 = _bench_seat(t, rec)
+
+	if Vector2(seat.x - npc["pos"].x, seat.z - npc["pos"].z).length() > 0.8:
+		rec.erase("make_s")
+		return {"goal": _via_road(rec, npc, seat), "mps": 1.3}
+
+	if not rec.has("make_s"):
+		rec["make_s"] = _now()
+
+	if _now() - float(rec["make_s"]) < float(gc.get("make_s", 600.0)):
+		return {"face": _v3(Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))), "work": true}
+
+	rec.erase("make_s")
+
+	if fibre > 0:
+		_camp_take(t, "plant_fibre", fibre)
+		var kit: Dictionary = t.get("kit", {})
+		kit["twine"] = int(kit.get("twine", 0)) + fibre / _twine_fibre()
+		t["kit"] = kit
+
+	for need in needs:
+		if RAW.has(str(need[0])):
+			_camp_take(t, str(need[0]), int(need[1]))
+		else:
+			t["kit"][str(need[0])] = int(t["kit"].get(str(need[0]), 0)) - int(need[1])
+
+	rec["weapon"] = item
+	_dirty = true
+	_log(t, "%s made himself a %s at the fire from the town's stock" % [str(rec.get("name", rec["id"])), item.replace("_", " ")])
+	return {"face": _v3(Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))), "work": false}
 
 
 func _guard_index(t: Dictionary, id: String) -> int:
@@ -1063,6 +1129,12 @@ func _patrol_stops(t: Dictionary, stone: Vector2) -> Array:
 # A guard's weapon (thread pick, open to Dave; Dave 20 Dec 2026 make before buy, and the 20% from outside sellers only): the best of
 # guards.weapons the town's smiths make (the Improved smithy's iron mace, the Primitive smithy's bronze mace), from the smith's weapon store; a
 # guard with none gets one bought from an outside seller (guards.buy, the best first), so nobody stands unarmed.
+# A guard just hired is armed at once (Lane A #2730: a guard hired by day stood his first night unarmed), from the funds above the same
+# reserve as every buy (review of #2829: it passed one day of wages and so let Tom spend the founding wages).
+func _arm_new_guard(t: Dictionary, rec: Dictionary) -> void:
+	_arm_guard(t, rec, _buy_reserve(t))
+
+
 func _arm_guard(t: Dictionary, rec: Dictionary, reserve: int) -> void:
 	if str(rec.get("role", "")) != "guard":
 		return
