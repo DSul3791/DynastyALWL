@@ -60,7 +60,7 @@ Write-Host "server file hash ok"
 # src/stream/server_items.gd) that cover it. Kept world only: a fresh world has no player builds.
 $campCircles = @()
 $campFiles = @()
-if ($World -eq "Keep") {
+if ($World -eq "Keep" -and $DryRun) {   # the dry run checks; the box runs the real run only after it passes
 	if (-not $Release) { $Release = "C:\DynastyBuild\release_$Build" }
 	$campJson = Join-Path $Release "data\npcs\camp.json"
 	if (-not (Test-Path -LiteralPath $campJson)) { Stop-Here "no $campJson (the camp check reads the camp's ground from the release clone; pass -Release <clone>)" }
@@ -78,7 +78,8 @@ if ($World -eq "Keep") {
 	Write-Host "camp ground: $($campCircles.Count) circle(s) from $campJson, world areas $($campFiles -join ' ')"
 }
 
-# The player pieces (structure rows the server did not put down) of the area files the dry run read, that stand inside a camp circle.
+# The player pieces (structure rows: [9] is the kind, [11] the owner) of the area files the dry run read, that stand inside a camp circle.
+# A carcass or a dead player's remains is not a build (they are taken away), so it never stops the deploy.
 function Find-CampPieces($lines) {
 	Add-Type -AssemblyName System.Web.Extensions
 	$json = New-Object System.Web.Script.Serialization.JavaScriptSerializer
@@ -90,12 +91,10 @@ function Find-CampPieces($lines) {
 		$text = ([string]$lines[$i + 1]).Trim()
 		if (-not $text.StartsWith("{")) { continue }   # no file: nothing was ever saved in that area
 		$area = $json.DeserializeObject($text)
-		$server = @{}
-		if ($area.ContainsKey("world_rows")) { foreach ($n in @($area["world_rows"])) { $server[[int]$n] = $true } }
 		$rows = @($area["items"])
 		for ($r = 0; $r -lt $rows.Count; $r++) {
 			$row = @($rows[$r])
-			if ($server.ContainsKey($r) -or $row.Count -lt 12 -or -not ($row[9] -is [string]) -or $row[9] -eq "") { continue }   # a structure row: [9] is its kind, [11] its owner
+			if ($row.Count -lt 12 -or -not ($row[9] -is [string]) -or $row[9] -eq "" -or $row[9] -eq "carcass" -or $row[9] -eq "remains") { continue }
 			$x = [double]$row[2]; $z = [double]$row[4]
 			foreach ($c in $campCircles) {
 				if ([math]::Sqrt(($x - $c[0]) * ($x - $c[0]) + ($z - $c[1]) * ($z - $c[1])) -le $c[2]) {
@@ -136,7 +135,7 @@ if ($DryRun) {
 	Step "2. DRY RUN: checking the server (asks for your password once). Nothing is changed."
 	$check = "echo FREE_GB=`$(df --output=avail -BG /home/dave/dynasty | tail -1 | tr -dc 0-9); docker ps -a --filter name=dynasty-server --format 'server: {{.Names}} {{.Image}} {{.Status}}'; docker volume ls -q --filter name=dynasty_dynasty-data | sed 's/^/world volume: /'; docker images dynasty-server --format 'image: {{.Repository}}:{{.Tag}}'; ls /home/dave/dynasty/compose.yaml /data/game-web/site/latest.json; command -v sha256sum >/dev/null && echo sha256sum ok"
 	if ($World -eq "Keep") {   # the camp check: the world's area files round the camp, read from the running server (read only), after the checks above. No double quotes: Windows PowerShell 5.1 mangles them in a native argument
-		$check += '; rc=$?; if docker exec dynasty-server test -d /data/store/world_items; then echo CAMP_STORE_OK; for f in ' + ($campFiles -join ' ') + '; do echo CAMP_AREA=$f; docker exec dynasty-server cat /data/store/world_items/$f.json 2>/dev/null; echo; done; fi; exit $rc'
+		$check += '; rc=$?; if docker exec dynasty-server test -d /data/store/world_items; then echo CAMP_STORE_OK; for f in ' + ($campFiles -join ' ') + '; do echo CAMP_AREA=$f; if docker exec dynasty-server test -f /data/store/world_items/$f.json; then docker exec dynasty-server cat /data/store/world_items/$f.json || { echo; echo CAMP_READ_FAIL; }; fi; echo; done; fi; exit $rc'
 	}
 	$answer = @(& ssh $Server $check)
 	if ($LASTEXITCODE -ne 0) { $answer | Where-Object { -not ([string]$_).StartsWith("{") }; Stop-Here "the server check failed (unreachable, or a file above is missing)" }
@@ -144,6 +143,7 @@ if ($DryRun) {
 	for ($i = 0; $i -lt $answer.Count; $i++) { if (([string]$answer[$i]).StartsWith("CAMP_")) { $cut = $i; break } }
 	$answer | Select-Object -First $(if ($cut -ge 0) { $cut } else { $answer.Count }) | ForEach-Object { Write-Host "  $_" }
 	if ($World -eq "Keep") {
+		if ($answer -contains "CAMP_READ_FAIL") { Stop-Here "an area file of the kept world near the camp could not be read: the camp check cannot run" }
 		if ($answer -notcontains "CAMP_STORE_OK") { Stop-Here "could not read the kept world (/data/store/world_items in the running dynasty-server) for the camp check" }
 		$campHits = Find-CampPieces $answer
 		if ($campHits.Count -gt 0) {
