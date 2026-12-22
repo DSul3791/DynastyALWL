@@ -235,6 +235,10 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 			if trade != null:
 				for said in trade.wanted_order(peer, npc_id):
 					items._say(peer, str(said))
+		elif e.has("named_beast"):   # a guard's named beast: pay owed for one killed, else where it was seen (server_named_beasts.gd ask)
+			if trade != null and trade.named_beasts != null:
+				for said in trade.named_beasts.ask(peer, npc_id):
+					items._say(peer, str(said))
 		elif e.has("thief_reward"):   # a trader pays for goblin thieves the player caught (server_trade.gd thief_reward)
 			if trade != null:
 				for said in trade.thief_reward(peer, npc_id):
