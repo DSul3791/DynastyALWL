@@ -123,6 +123,7 @@ class FakeItems:
 		return "oak" if item_id == "oak_seed" else ""
 
 	var trail_cells: Callable   # the worn trail cells (server_trails.worn_cells)
+	var run_distance: Callable   # (x, z, kind) -> metres to the nearest animal run (unset: none known)
 	var snares: Dictionary = {}   # the hunter's snares: id -> the catch waiting in it (0 none)
 	var snare_next: int = 700
 
@@ -248,6 +249,45 @@ class FakeItems:
 
 
 # A trader who buys everything at half value.
+class PitItems extends FakeGather:   # the hunter's spiked pits (T4c): a deer run, the pit covers, the bodies that fall in
+	const IDS: Dictionary = {90: "raw_meat", 91: "hide", 92: "bone", 94: "sinew", 96: "animal_fat", 97: "antler", 98: "gut"}
+	var run_m: float = 2.0   # every point this far from a deer run
+	var covers: Dictionary = {}   # cover id -> [rim, the species in it or ""]
+	var cover_next: int = 900
+
+	func _init() -> void:
+		run_distance = func(_x, _z, _kind): return run_m
+
+	func crew_trap_set(item_id: String, at: Vector3, _town_id: String) -> Dictionary:
+		if item_id == "snare":
+			return crew_snare_set(at, _town_id)
+
+		cover_next += 1
+		covers[cover_next] = [at, ""]
+		return {"id": cover_next}
+
+	func crew_pit_check(id: int, _at: Vector3) -> Dictionary:
+		if not covers.has(id):
+			return {"cover": false, "species": ""}
+
+		var sp: String = str(covers[id][1])
+
+		if sp != "":
+			covers.erase(id)   # a deer breaks the cover as it falls in
+
+		return {"cover": covers.has(id), "species": sp}
+
+	func town_item_id(number: int) -> String:
+		return str(IDS.get(number, super.town_item_id(number)))
+
+	func town_item_number(item_id: String) -> int:
+		for n in IDS:
+			if IDS[n] == item_id:
+				return n
+
+		return super.town_item_number(item_id)
+
+
 class FakeTrade:
 	var bought: int = 0
 	var room: Dictionary = {}
@@ -772,6 +812,72 @@ func _test_hunt() -> void:
 	town.hunt.plan(t, rec, npc)
 	check((rec["hunt"]["pack"] as Dictionary).is_empty() and (t["yard"]["goods"] as Array).has("88"), "the catch is on the yard's goods pile (%s)" % str(t["yard"]))
 	npcs.npcs.erase(id)
+
+
+# The hunter's spiked pits and tracking (Town trades design T4c): a pit spot on a deer run, the leaves picked by hand, the kit made from the town's
+# stock, the pit set; a deer killed in it dressed where it lies; a new cover set over the same hole; Tracking grows on a run.
+func _test_hunt_pits() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var fi: PitItems = PitItems.new()
+	town.items = fi
+	clock = 100.0 * DAY + 9.0 * 3600.0
+	var t: Dictionary = {"id": "hp", "name": "Pit Town", "x": 20000.0, "z": 5000.0, "radius_m": 200.0, "staff": ["hp_m"], "log": [], "funds_copper": 1000, "works": ["hunter_shop"], "hall": {"x": 20000.0, "z": 5010.0},
+		"centre": {"stone": [20000.0, 5000.0]}, "yard": {"x": 20050.0, "z": 5000.0, "dir": 0.0, "half_l": 15.0, "half_w": 10.0}, "kit": {"twine": 13}, "camp_piles": {"stick": 1},
+		"founded_unix": 0, "jobs": []}
+	fi.piles[1] = 34   # sticks for one snare (2) and one pit (32)
+	town.towns = [t]
+	town.staff = {"hp_m": {"id": "hp_m", "town": "hp", "role": "manager", "name": "Tom", "wage_copper": 27, "slot": 0}}
+	fi.trail_cells = func(_c, _r, _lo): return [[Vector2(20300.0, 5000.0), 0.9], [Vector2(20400.0, 5000.0), 0.8]]
+	fi.loose = {1: ["leaves", Vector3(20410.0, 10.0, 5000.0), 1500], 2: ["leaves", Vector3(20420.0, 10.0, 5000.0), 1500]}
+	town._hire_hunter(t)
+	var id: String = str(t["staff"].back())
+	var rec: Dictionary = town.staff[id]
+	rec["paid_day"] = 100
+	town.cfg["hunt"]["snares"] = 1
+	var npc: Dictionary = {"id": id, "pos": town._bench_seat(t, rec)}
+	town.hunt.plan(t, rec, npc)
+	var h: Dictionary = rec["hunt"]
+	check(h["line"] == [[20300.0, 5000.0, 0]] and h["pits"] == [[20400.0, 5000.0, 0, 0.0]], "one snare spot, one pit spot on the deer run, 15 m apart (%s, %s)" % [str(h["line"]), str(h.get("pits"))])
+	clock += 1300.0
+	town.hunt.plan(t, rec, npc)
+	check(int(h.get("held", 0)) == 1, "the snare made first")
+	var p: Dictionary = town.hunt.plan(t, rec, npc)
+	check(p.has("goal") and int(t["kit"]["twine"]) == 10, "then to the forest floor by the pit for its leaves (%s)" % str(p))
+
+	for _i in 4:
+		npc["pos"] = (h["leaf_at"]["pos"] as Vector3) if h.has("leaf_at") else npc["pos"]
+		town.hunt.plan(t, rec, npc)
+
+	check(int(h.get("leaves", 0)) >= 2000 or h.has("pit_until"), "2000 leaves picked by hand (%s)" % str(h.get("leaves")))
+	npc["pos"] = town._bench_seat(t, rec)
+	town.hunt.plan(t, rec, npc)
+	check(h.has("pit_until") and int(t["kit"]["twine"]) == 0 and int(fi.piles[1]) == 0, "the kit made at the bench: 10 twine, 32 sticks (30 and the shovel)")
+	clock += 3700.0
+	town.hunt.plan(t, rec, npc)
+	check(int(h.get("pit_kits", 0)) == 1, "a spiked pit trap in his hands")
+	npc["pos"] = Vector3(20300.0, 10.0, 5000.0)
+	town.hunt.plan(t, rec, npc)
+	npc["pos"] = Vector3(20400.0, 10.0, 5000.0)
+	town.hunt.plan(t, rec, npc)
+	var cover: int = int(h["pits"][0][2])
+	check(cover > 0 and fi.covers.has(cover) and int(h["pit_kits"]) == 0 and int(h["round_day"]) == 100, "the pit set on the round (it digs its own hole)")
+	check(float(rec["skills"].get("tracking", 0.0)) > 0.0, "a round on a run trains his Tracking (%s)" % str(rec["skills"].get("tracking")))
+	fi.covers[cover][1] = "deer"
+	clock += DAY
+	rec["paid_day"] = 101
+	npc["pos"] = Vector3(20300.0, 10.0, 5000.0)
+	town.hunt.plan(t, rec, npc)
+	npc["pos"] = Vector3(20400.0, 10.0, 5000.0)
+	town.hunt.plan(t, rec, npc)
+	var pack: Dictionary = h["pack"]
+	check(int(pack.get("90", 0)) >= 8 and int(pack.get("96", 0)) >= 1 and int(h["pits"][0][2]) == 0, "a deer in the pit: dressed where it lies, the cover is gone (%s)" % str(pack))
+	npc["pos"] = Vector3(20050.0, 10.0, 5000.0)
+	town.hunt.plan(t, rec, npc)
+	check((h["pack"] as Dictionary).is_empty() and town._yard_count(t, "raw_meat") >= 8, "the meat, fat and hide to the yard")
+	town.hunt.pit_spots(t, [], 1)
+	fi.run_m = 9.0
+	check(town.hunt.pit_spots(t, [], 1).is_empty(), "no deer run near the worn trail: no pit spot")
 
 
 func _make() -> Array:
@@ -1902,5 +2008,6 @@ func _init() -> void:
 	_test_walk_round()
 	_test_veins()
 	_test_hunt()
+	_test_hunt_pits()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
