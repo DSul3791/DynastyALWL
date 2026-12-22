@@ -1,5 +1,5 @@
 {
-	"note": "Caravan guard (NEW_LOOPS idea 5; plan /mnt/project-files/design/CARAVAN_GUARD_PLAN.md, coordinator picks 22 Dec 2026, open to Dave). The town wagon's full trip home from a drop-off site at least min_trip_m from the hall is watched when an awake bandit camp's fire is within reach_m of the line site-yard. The carter waits wait_game_h for a guard to take the job, then (taken) up to wait_game_h more for the guard to come within guard_m. Where the wagon comes within reach_m of that fire, at least end_clear_m from the site and the yard, the camp stops it: toll = toll copper_per_level x top level x wagon_mult. A guard within guard_m is asked (Pay from the town purse / Refuse and fight); with no guard the town pays (funds short: take_share of the cargo goes to the camp stash); a town guard NPC halves the toll (npc_share). A lost fight: take_share of the cargo to the stash. Pay = max(pay_min, toll x pay_mult), only posted when the funds hold it plus funds_days of wages; shares: won 1, paid or no ambush paid_share, lost lost_share, left 0. Paid when the wagon is home to guards on line, else kept pay_keep_days (paid when he opens the job board). hold_game_h: the longest the wagon waits at an ambush (game hours; 1 game hour = 2.5 real minutes).",
+	"note": "Caravan guard (NEW_LOOPS idea 5; plan /mnt/project-files/design/CARAVAN_GUARD_PLAN.md, coordinator picks 22 Dec 2026, open to Dave). The town wagon's full trip home from a drop-off site at least min_trip_m from the hall is watched when an awake bandit camp's fire is within reach_m of the line site-yard. The carter waits wait_game_h for a guard to take the job, then (taken) up to wait_game_h more for the guard to come within guard_m. Where the wagon comes within reach_m of that fire, at least end_clear_m from the site and the yard, the camp stops it: toll = toll copper_per_level x top level x wagon_mult. A guard within guard_m is asked (Pay from the town purse / Refuse and fight); with no guard the town pays (funds short: take_share of the cargo goes to the camp stash); a town guard NPC halves the toll (npc_share). A lost fight: take_share of the cargo to the stash. Pay = max(pay_min, toll x pay_mult), only posted when the funds hold it plus funds_days of wages; shares: won 1, paid or no ambush paid_share, lost lost_share, left 0. Paid when the wagon is home to guards on line (a trip with no ambush: only guards within home_m of the yard), else kept pay_keep_days (paid when he opens the job board). hold_game_h: the longest the wagon waits at an ambush (game hours; 1 game hour = 2.5 real minutes).",
 	"reach_m": 150.0,
 	"min_trip_m": 300.0,
 	"end_clear_m": 150.0,
@@ -14,6 +14,7 @@
 	"lost_share": 0.25,
 	"take_share": 0.25,
 	"npc_share": 0.5,
+	"home_m": 60.0,
 	"pay_keep_days": 7,
 	"hold_game_h": 2.5
 }

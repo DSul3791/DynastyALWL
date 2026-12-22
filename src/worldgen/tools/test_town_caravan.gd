@@ -23,6 +23,7 @@ var at: Dictionary = {}       # peer -> Vector3
 var paid: Array = []          # [peer, copper]
 var stashed: Array = []       # [cell, pieces]
 var tolls: Array = []         # [peer, cell, copper, done]
+var marks: Array = []        # [peers, on]
 var camp: Array = [{"cell": [3, 4], "fire": [600.0, 100.0], "level": 2, "copper": 10}]
 
 
@@ -74,6 +75,7 @@ func _init() -> void:
 		paid.append([peer, copper])
 		return true
 	cv.tell = func(_p, _t): pass
+	cv.mark = func(peers, on): marks.append([peers, on])
 
 	var ore: String = str(items.town_item_number("copper_ore"))
 	var t: Dictionary = {"id": "town_5", "x": 0.0, "z": 0.0, "radius_m": 300.0, "log": [], "staff": [], "works": [], "funds_copper": 2000, "hall": {"x": 0.0, "z": 0.0}}
@@ -102,6 +104,7 @@ func _init() -> void:
 	at[7] = Vector3(yard.x + 5.0, 10.0, yard.y)
 	check(not cv.hold(t, site, yard, cart) and str(t["caravan"]["state"]) == "out", "the guard at the wagon: it leaves")
 	check(t["caravan"]["with"] == ["mara"], "only the guard at the wagon goes with it (Finn did not come)")
+	check(marks.back() == [[7], true], "the guard with the wagon is asked no toll of his own (%s)" % str(marks))
 
 	# 3a. The ambush, refused and won.
 	var job: Dictionary = {"cargo": {ore: 40}}
@@ -119,6 +122,7 @@ func _init() -> void:
 	at[7] = Vector3(yard.x, 10.0, yard.y)
 	cv.home(t, job)
 	check(paid == [[7, pay]] and int(t["funds_copper"]) == funds - pay and not t.has("caravan"), "won: full pay at the yard, from the funds (%s)" % str(paid))
+	check(marks.back()[1] == false and (marks.back()[0] as Array).has(7), "home: the guards' toll pass ends")
 
 	# 3b. Paid from the town purse: half pay, the toll from the funds.
 	_trip(cv, t, site, yard, 7)
@@ -192,6 +196,24 @@ func _init() -> void:
 	paid.clear()
 	cv.home(t, job)
 	check(paid.is_empty() and not t.get("caravan_book", {}).has("ola"), "a guard who never came is not paid")
+
+	# A quiet trip (the camp cleared after the post): half pay only for a guard who came home with the wagon.
+	_trip(cv, t, site, yard, 7)
+	var kept_camp: Array = camp.duplicate()
+	camp.clear()
+	tolls.clear()
+	at[7] = cart
+	cv.step(t, job, cart)
+	check(tolls.is_empty() and bool(t["caravan"]["met"]), "the camp gone since the post: no ambush")
+	camp.assign(kept_camp)
+	paid.clear()
+	at[7] = Vector3(400.0, 10.0, 0.0)
+	cv.home(t, job)
+	check(paid.is_empty(), "no ambush and he left the wagon: no pay")
+	_trip(cv, t, site, yard, 7)
+	at[7] = Vector3(yard.x, 10.0, yard.y)
+	cv.home(t, job)
+	check(paid == [[7, half]], "no ambush, home with the wagon: half pay (%s)" % str(paid))
 
 	print("test_town_caravan: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)

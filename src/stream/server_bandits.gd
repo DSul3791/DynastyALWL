@@ -73,6 +73,7 @@ var _members: Dictionary = {}    # site cell -> {animal id: {"level", "pos", "ho
 var _camp_acc: float = 0.0
 var _tolls: Dictionary = {}      # peer -> {"cell", "ids", "asked", "at" (where asked), "now" (where he is), "left_s", "copper"}: a toll being asked (stage 4, while robbery.enabled)
 var _tolled: Dictionary = {}     # character key -> game day it was last asked a toll (paid or refused): once a game day
+var _wagon_guards: Dictionary = {}   # peer -> game seconds: a guard walking with the town wagon (town_caravan.gd) is asked no toll of his own until then
 var _wagon_fights: Dictionary = {}   # guard peer -> {"ids", "done", "age_s"}: a refused wagon toll being fought (town_caravan.gd; this run only)
 var _path: String = ""
 var _turns: Dictionary = {}      # site cell -> the turn its camp is laid at this run (_turn_of), once the trees round it were known
@@ -1031,6 +1032,9 @@ func _toll_tick(near: Array) -> void:
 		var at: Vector3 = _info_pos(infos, int(asked_peer))
 		var site_gone: bool = not sites.has(pending["cell"])
 
+		if not site_gone and at != Vector3.INF and _wagon_hit(int(asked_peer), pending):
+			continue   # a wagon guard struck first: the fight is on
+
 		if site_gone or at == Vector3.INF or _toll_walkers(pending).is_empty():
 			_end_toll(int(asked_peer), bool(pending["asked"]) and at != Vector3.INF, "left" if at == Vector3.INF else ("won" if bool(pending["asked"]) else "none"))   # his window closes if it was open (a bandit killed or fighting)
 			continue
@@ -1081,7 +1085,7 @@ func _toll_tick(near: Array) -> void:
 		for info in infos:
 			var peer: int = int(info["peer"])
 
-			if _tolls.has(peer) or Vector2((info["pos"] as Vector3).x, (info["pos"] as Vector3).z).distance_to(road) > watch:
+			if _tolls.has(peer) or _wagon_fights.has(peer) or float(_wagon_guards.get(peer, -INF)) > _now() or Vector2((info["pos"] as Vector3).x, (info["pos"] as Vector3).z).distance_to(road) > watch:
 				continue   # the cheap test first: the character key only for a player by the road
 
 			var key: String = str(key_of.call(peer)) if key_of.is_valid() else ""
@@ -1175,6 +1179,9 @@ func toll_answer(peer: int, talk_id: String, choice: int) -> bool:
 	if not robbery_on() or choice < 0 or not _tolls.has(peer) or not bool(_tolls[peer]["asked"]):
 		return true   # off, a talk start, or no toll asked: nothing happens
 
+	if _wagon_hit(peer, _tolls[peer]):
+		return true
+
 	if _toll_walkers(_tolls[peer]).is_empty():
 		_end_toll(peer, true, "won")   # its bandits were killed, gave up or are fighting since the last look: there is no toll to pay
 		return true
@@ -1225,7 +1232,7 @@ func _refuse(peer: int, why: String) -> void:
 # Stage 4b (the big game's struck hook, after a charge lands): a bandit sent on this player's refused toll, whose blow left him at the floor
 # ("maimed"), takes rob_stacks of his stacks into the camp's stash and the band leaves him. Off, or any other blow: nothing.
 func struck(a: Dictionary, peer: int, result: String) -> void:
-	if a.has("guard_fight") and int(a["guard_fight"]) == peer and result == "maimed":
+	if _wagon_fights.has(peer) and result == "maimed" and a.has("camp") and sites.has(a["camp"]):
 		_wagon_fight_end(peer, "lost")   # the wagon's guard at the floor: the fight is lost, his pack is not touched
 
 	if not a.has("robbing"):
@@ -1399,14 +1406,55 @@ func _wagon_fight_tick() -> void:
 	for peer in _wagon_fights.keys():
 		var f: Dictionary = _wagon_fights[peer]
 		f["age_s"] = float(f["age_s"]) + 1.0
-		var on: bool = (f["ids"] as Array).any(func(id): return animals.animals.has(id) and not animals.animals[id].has("gave_up") and animals.big_game.handles(animals.animals[id]))
+		var at: Vector3 = _info_pos(infos, int(peer))
+		var up: Array = (f["ids"] as Array).filter(func(id): return animals.animals.has(id) and _standing(animals.animals[id]))
 
-		if _info_pos(infos, int(peer)) == Vector3.INF:
+		if at == Vector3.INF:
 			_wagon_fight_end(int(peer), "left")
+		elif up.is_empty():
+			_wagon_fight_end(int(peer), "won")   # dead, fled or gave up: the road is clear
 		elif float(f["age_s"]) >= float(_toll().get("fight_s", 180.0)):
-			_wagon_fight_end(int(peer), "lost")
-		elif not on and float(f["age_s"]) >= 2.0:
-			_wagon_fight_end(int(peer), "won")
+			_wagon_fight_end(int(peer), "lost")   # they still hold the road
+		else:
+			for id in up:
+				var a: Dictionary = animals.animals[id]
+
+				if not animals.big_game.handles(a) and animals.big_game.warn(a, at, 0.8, true):
+					a["guard_fight"] = int(peer)   # a charge over (missed or dodged) with them still standing: they come again
+
+
+# A bandit still in the fight: not given up, not badly hurt (flee_share).
+func _standing(a: Dictionary) -> bool:
+	return not a.has("gave_up") and not (bool(a.get("wound", false)) and float(a["hp"]) < float(a.get("hp_max", a["hp"])) * float(_camp().get("flee_share", 0.3)))
+
+
+# A wagon toll whose walkers are fighting (the guard struck first, after the ask or before): the fight is on. True when it moved.
+func _wagon_hit(peer: int, pending: Dictionary) -> bool:
+	if not pending.has("done") or animals == null:
+		return false
+
+	var ids: Array = (pending["ids"] as Array).filter(func(id): return animals.animals.has(id) and _standing(animals.animals[id]))
+
+	if not ids.any(func(id): return animals.big_game.handles(animals.animals[id])):
+		return false
+
+	var done: Callable = pending["done"]
+	_end_toll(peer, bool(pending["asked"]), "fight")
+	_wagon_fights[peer] = {"ids": ids, "done": done, "age_s": 0.0}
+
+	for id in ids:
+		animals.animals[id]["guard_fight"] = peer
+
+	return true
+
+
+# The town wagon's guards (town_caravan.gd): asked no toll of their own while they walk with it (at most a game day), or no more.
+func wagon_guards(peers: Array, on: bool) -> void:
+	for p in peers:
+		if on:
+			_wagon_guards[int(p)] = _now() + GAME_DAY_S
+		else:
+			_wagon_guards.erase(int(p))
 
 
 func _wagon_fight_end(peer: int, result: String) -> void:

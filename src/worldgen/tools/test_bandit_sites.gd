@@ -1515,7 +1515,7 @@ func _wagon_toll() -> void:
 	animals.big_game.player_info = func(): return players
 	var walk: Callable = func(seconds: int) -> void:
 		for n in seconds:
-			b.camp_tick(1.0, [guard])
+			b.camp_tick(1.0, [players[0]["pos"]])
 
 			for a in animals.animals.values():
 				for q in 4:
@@ -1556,14 +1556,46 @@ func _wagon_toll() -> void:
 	b.struck(fighters[0], 5, "maimed")
 	check(ends == ["paid", "lost"] and robbed.is_empty(), "the guard at the floor: the fight is lost, his pack untouched (%s)" % str(ends))
 
-	# Refused and won: the charge over.
+	# Refused: a charge over with them still standing is no win; badly hurt, they flee: won.
 	calm.call()
 	b.wagon_toll(5, [cell.x, cell.y], 40, done)
 	until_asked.call()
 	b.toll_answer(5, str(asked.filter(func(q): return str(q[2]) != "").back()[1]), 1)
 	calm.call()
 	walk.call(3)
-	check(ends == ["paid", "lost", "won"], "the charge over with the guard standing: won (%s)" % str(ends))
+	check(ends == ["paid", "lost"], "a charge over, the bandits still standing: the fight goes on (%s)" % str(ends))
+
+	for m in bandits:
+		m["hp_max"] = float(m.get("hp_max", m["hp"]))
+		m["wound"] = true
+		m["hp"] = 1.0
+
+	walk.call(2)
+	check(ends == ["paid", "lost", "won"], "badly hurt, they flee: won (%s)" % str(ends))
+
+	# The guard strikes first, after the ask: the fight is on (not a free win); the guard at the floor loses it.
+	for m in bandits:
+		m["wound"] = false
+		m["hp"] = float(m["hp_max"])
+
+	calm.call()
+	b.wagon_toll(5, [cell.x, cell.y], 40, done)
+	until_asked.call()
+	var first: Dictionary = bandits.filter(func(m): return m.has("toll_peer"))[0]
+	animals.big_game.warn(first, guard, 0.8, true)
+	walk.call(1)
+	check(ends.size() == 3, "struck first: no free win (%s)" % str(ends))
+	b.struck(first, 5, "maimed")
+	check(ends.back() == "lost", "the fight he started, lost (%s)" % str(ends))
+
+	# A guard with the wagon is asked no toll of his own by the camp's road.
+	calm.call()
+	b.wagon_guards([5], true)
+	var asked_n: int = asked.size()
+	players[0]["pos"] = Vector3(spot.x + 40.0, 50.0, spot.y)
+	walk.call(20)
+	check(asked.size() == asked_n, "a wagon guard by the camp road: no toll of his own")
+	b.wagon_guards([5], false)
 
 	# The lost cargo into the stash.
 	b.wagon_stash([cell.x, cell.y], [{"id": "copper_ore", "count": 10}])

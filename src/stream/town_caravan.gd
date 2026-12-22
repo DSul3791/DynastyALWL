@@ -22,6 +22,7 @@ var stash: Callable   # (cell [x, y], pieces [{"id", "count"}]) -> void: server_
 var pos_of: Callable  # (peer) -> Vector3, INF when not on line
 var pay: Callable     # (peer, copper) -> bool: coins into the player's purse
 var tell: Callable    # (peer, text) -> void
+var mark: Callable    # (peers Array, on bool) -> void: server_bandits.wagon_guards (no toll of their own while with the wagon)
 
 var _host: WeakRef   # ServerTown holds this helper: a weak link back, so the two never keep each other alive
 var town:   # ServerTown
@@ -120,6 +121,9 @@ func hold(t: Dictionary, site: Vector2, yard: Vector2, cart: Vector3) -> bool:
 
 	c["state"] = "out"
 	c["with"] = _near(c, cart).map(func(g): return str(g["key"]))   # the guards who leave with it (only these are paid)
+
+	if mark.is_valid():
+		mark.call(_near(c, cart).map(func(g): return int(g["peer"])), true)
 	c["npc"] = (c["guards"] as Array).is_empty() and town._has_role(t, "guard")
 	town._dirty = true
 	var names: Array = (c["guards"] as Array).filter(func(g): return (c["with"] as Array).has(str(g["key"]))).map(func(g): return str(g["name"]))
@@ -134,8 +138,10 @@ func take(t: Dictionary, peer: int, key: String, name: String) -> String:
 	if c.is_empty() or str(c["state"]) != "posted":
 		return "No guard job is open."
 
-	if (c["guards"] as Array).any(func(g): return str(g["key"]) == key):
-		return "You already guard the wagon."
+	for g in c["guards"]:
+		if str(g["key"]) == key:
+			g["peer"] = peer   # back on line with a new peer
+			return "You already guard the wagon."
 
 	if (c["guards"] as Array).size() >= int(cfg().get("guards", 2)):
 		return "Enough guards already go with the wagon."
@@ -186,16 +192,22 @@ func step(t: Dictionary, job: Dictionary, cart: Vector3) -> bool:
 
 	c["met"] = true
 	town._dirty = true
+	var still: Dictionary = watch.call(at, at, float(cc.get("reach_m", 150.0))) if watch.is_valid() else {}
+
+	if still.get("cell", []) != c["cell"]:
+		return false   # the camp was cleared (or sleeps) since the post: no ambush
+
 	var near: Array = _near(c, cart)
 	c["with"] = near.map(func(g): return str(g["key"]))   # at the ambush: only the guards there are paid
 
 	if not near.is_empty():
 		var done: Callable = func(result: String): _done(t, job, result)
 
-		if toll.is_valid() and bool(toll.call(int(near[0]["peer"]), c["cell"], int(c["copper"]), done)):
-			c["state"] = "held"
-			c["held_s"] = town._now()
-			return true
+		for g in near:
+			if toll.is_valid() and bool(toll.call(int(g["peer"]), c["cell"], int(c["copper"]), done)):
+				c["state"] = "held"
+				c["held_s"] = town._now()
+				return true
 
 		c["result"] = "none"   # no bandit free to come: a quiet trip
 		return false
@@ -237,8 +249,11 @@ func _done(t: Dictionary, job: Dictionary, result: String) -> void:
 
 	match result:
 		"paid":
-			t["funds_copper"] = int(t["funds_copper"]) - mini(int(c["copper"]), int(t["funds_copper"]))
-			town._log(t, "the wagon's guard pays the bandits %d copper from the town purse" % int(c["copper"]))
+			if int(t["funds_copper"]) >= int(c["copper"]):
+				t["funds_copper"] = int(t["funds_copper"]) - int(c["copper"])
+				town._log(t, "the wagon's guard pays the bandits %d copper from the town purse" % int(c["copper"]))
+			else:
+				_take(t, job, c)   # the purse cannot pay: they take cargo
 		"won":
 			town._log(t, "the wagon's guard drives the bandits off")
 		"lost":
@@ -290,10 +305,19 @@ func home(t: Dictionary, _job: Dictionary) -> void:
 	var share: float = float(shares.get(str(c["result"]), 0.0))
 	var today: int = town._day(town._now())
 	var book: Dictionary = t.get("caravan_book", {})
+	var quiet: bool = str(c["result"]) in ["", "none"]
+
+	if mark.is_valid():
+		mark.call((c["guards"] as Array).map(func(g): return int(g["peer"])), false)
 
 	for g in c["guards"]:
 		if not (c.get("with", []) as Array).has(str(g["key"])):
 			continue   # took the job but did not walk with the wagon
+
+		var back: Vector3 = _at(int(g["peer"]))
+
+		if quiet and (back == Vector3.INF or _flat(back).distance_to(_v2(c["yard"])) > float(cc.get("home_m", 60.0))):
+			continue   # no ambush: paid only when he came home with it
 
 		var amount: int = mini(int(round(int(c["pay"]) * share)), int(t["funds_copper"]))
 
