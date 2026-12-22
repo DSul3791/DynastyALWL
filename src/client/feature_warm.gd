@@ -10,6 +10,11 @@ extends Node3D
 #    one a frame before the welcome: a custom shader's compile lands in Godot's disk shader cache, and a standard or particle material's
 #    shader is the very one the welcome's same-featured materials share (BaseMaterial3D's shader map), kept alive here until the first
 #    world draw is done. Each frame's time and pipelines are printed.
+# 3. #2791 (Lane A 22 Dec 2026, 613134a8: "first draw frame 1" 1899 ms, empty frame, 36 surface pipelines): the client now connects only
+#    when the replay is done (warm_done), and a frame draws a batch of materials, not one: a local welcome came a few frames after the
+#    features, before most of the list was drawn. A surface's pipeline is keyed by its mesh's vertex format and primitive as well as its
+#    shader, so a material on the box warmed the shader but not the world surface's pipeline. A material is now recorded with the format
+#    and primitive of each ArrayMesh surface it is drawn on (meta "shape"), and replayed on a small mesh made with that same format.
 
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 const LookSettings := preload("res://src/client/look_settings.gd")
@@ -25,10 +30,13 @@ var _last_msec: int = 0
 var _seen: Array[int] = []
 var _files: PackedStringArray = PackedStringArray()
 var _next_file: int = 0
+var _batch: int = 4                    # recorded materials drawn in one frame: doubled after a quick frame, halved after a slow one
+var _pieces: Array[Node] = []          # the last batch's pieces, freed when the next batch is drawn
+var _shape_meshes: Dictionary = {}     # "format primitive" -> ArrayMesh made with that vertex format (null: could not be made)
+var _shaped: int = 0                   # replayed materials drawn on their own vertex format
 var _kept: Array = []                  # the replayed materials, alive until the first world draw is done
 var _stopped: bool = false
 var _box: MeshInstance3D
-var _particles: GPUParticles3D
 var _environment: Environment
 var _target: Environment               # the game's look; the stand-in's environment takes its features one a frame
 var _sun: DirectionalLight3D
@@ -36,7 +44,6 @@ var _lamp: OmniLight3D
 var _quality: int = 0
 var _feature_steps: Array[String] = ["sun shadows", "lamp shadows", "ssao", "glow", "taa", "look", "sky", "wind cue"]
 var _last_what: String = "the first 3D frame"
-var _features_drawn: bool = false      # every feature step is on and has been drawn once (features_on)
 
 
 func setup(quality: int) -> void:
@@ -76,9 +83,10 @@ func setup(quality: int) -> void:
 	_counts()
 
 
-# True once every renderer feature (shadows, SSAO, glow, TAA, the look, the sky, the wind cue) is on and drawn, or the warm has stopped.
-func features_on() -> bool:
-	return _features_drawn or _stopped
+# True once every renderer feature (shadows, SSAO, glow, TAA, the look, the sky, the wind cue) is on and drawn and every recorded material
+# has been drawn once, or the warm has stopped (terrain_client _connect_after_warm).
+func warm_done() -> bool:
+	return _stopped
 
 
 # The welcome came: nothing more is drawn; the replayed materials stay until done() (the welcome's own share their shaders).
@@ -95,7 +103,8 @@ func stop() -> void:
 func _process(_delta: float) -> void:
 	_frames += 1
 	var now: int = Time.get_ticks_msec()
-	FreezeWatchScript.printer.line("Terrain client: feature warm frame %d took %d ms after %s, pipelines built: %s" % [_frames, now - _last_msec, _last_what, _counts()])
+	var took: int = now - _last_msec
+	FreezeWatchScript.printer.line("Terrain client: feature warm frame %d took %d ms after %s, pipelines built: %s" % [_frames, took, _last_what, _counts()])
 	_last_msec = now
 
 	if not _feature_steps.is_empty():
@@ -103,26 +112,43 @@ func _process(_delta: float) -> void:
 		_switch_on(_last_what)
 		return
 
-	_features_drawn = true   # the last step's frame is drawn: the welcome may come (terrain_client _connect_after_warm)
+	_free_pieces()
 
 	if _next_file >= _files.size():
-		FreezeWatchScript.printer.line("Terrain client: feature warm: all %d recorded materials drawn" % _files.size())
+		FreezeWatchScript.printer.line("Terrain client: feature warm: all %d recorded materials drawn (%d on their own mesh format)" % [_files.size(), _shaped])
 		_stopped = true
 		set_process(false)
 		visible = false
 		return
 
-	var path: String = _files[_next_file]
-	_next_file += 1
-	var material: Material = load(path) as Material
-	_last_what = path.get_file()
+	if took < 100:
+		_batch = mini(_batch * 2, 32)
+	elif took > 400:
+		_batch = maxi(_batch >> 1, 1)
 
-	if is_instance_valid(_particles):
-		_particles.queue_free()   # a new one for each process material: one changed under a running system lost its uniform set (Lane A 48E)
-		_particles = null
+	var first: int = _next_file
+
+	while _next_file < _files.size() and _next_file - first < _batch:
+		_draw_file(_files[_next_file], _next_file - first)
+		_next_file += 1
+
+	_last_what = "recorded materials %d to %d of %d" % [first + 1, _next_file, _files.size()]
+
+
+func _free_pieces() -> void:
+	for piece in _pieces:
+		if is_instance_valid(piece):
+			piece.queue_free()   # a new particle system for each process material: one changed under a running system lost its uniform set (Lane A 48E)
+
+	_pieces.clear()
+
+
+# One recorded material, drawn as piece `slot` of this frame's batch: on a mesh with its recorded vertex format, else on a box.
+func _draw_file(path: String, slot: int) -> void:
+	var material: Material = load(path) as Material
 
 	if material == null:
-		_last_what += " (unreadable)"
+		FreezeWatchScript.printer.line("Terrain client: feature warm: %s unreadable" % path.get_file())
 		return
 
 	var mode: int = Shader.MODE_SPATIAL
@@ -131,7 +157,6 @@ func _process(_delta: float) -> void:
 		var code: String = str(material.get_meta("code", ""))
 
 		if code == "":
-			_last_what += " (no shader)"
 			return
 
 		(material as ShaderMaterial).shader = ShaderPool.shared(code)   # the same Shader the game's own material gets
@@ -140,19 +165,111 @@ func _process(_delta: float) -> void:
 		mode = Shader.MODE_PARTICLES
 
 	_kept.append(material)
-	_last_what += " (%s, mode %d)" % [material.get_class(), mode]
+	@warning_ignore("integer_division")
+	var place: Vector3 = Vector3(-2.0 + 0.5 * float(slot % 8), -0.6 + 0.45 * float(slot / 8), -3.5)
 
 	if mode == Shader.MODE_PARTICLES:
-		_particles = GPUParticles3D.new()
-		_particles.amount = 1
-		_particles.draw_pass_1 = BoxMesh.new()
-		_particles.position = Vector3(-1.0, 0.0, -4.0)
-		_particles.process_material = material
-		add_child(_particles)
+		var particles: GPUParticles3D = GPUParticles3D.new()
+		particles.amount = 1
+		particles.draw_pass_1 = _box.mesh
+		particles.position = place
+		particles.process_material = material
+		add_child(particles)
+		_pieces.append(particles)
 	elif mode == Shader.MODE_SPATIAL:
-		_box.material_override = material
-	else:
-		_last_what += " not drawn"   # sky, fog and 2D shaders: compiled where the game draws them
+		var piece: MeshInstance3D = MeshInstance3D.new()
+		var shape: Array = material.get_meta("shape", [])
+		var mesh: Mesh = _shape_mesh(int(shape[0]), int(shape[1])) if shape.size() == 2 else null
+
+		if mesh != null:
+			_shaped += 1
+		else:
+			mesh = _box.mesh
+
+		piece.mesh = mesh
+		piece.material_override = material
+		piece.scale = Vector3(0.3, 0.3, 0.3)
+		piece.position = place
+		add_child(piece)
+		_pieces.append(piece)
+	# sky, fog and 2D shaders: compiled where the game draws them
+
+
+# A six-vertex mesh with the vertex format and primitive of a recorded surface (ArrayMesh.surface_get_format): the pipeline Godot builds for
+# a surface is keyed by these as well as by the shader. Null when the format cannot be made here (_shape_of leaves out skinned and 2D ones).
+func _shape_mesh(format: int, primitive: int) -> ArrayMesh:
+	var key: String = "%d %d" % [format, primitive]
+
+	if _shape_meshes.has(key):
+		return _shape_meshes[key]
+
+	var mesh: ArrayMesh = null
+
+	if (format & Mesh.ARRAY_FORMAT_VERTEX) != 0 and primitive >= Mesh.PRIMITIVE_POINTS and primitive <= Mesh.PRIMITIVE_TRIANGLE_STRIP:
+		var arrays: Array = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		var points: PackedVector3Array = PackedVector3Array([Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(1, 1, 0), Vector3(0, 1, 0)])
+		var n: int = points.size()
+		arrays[Mesh.ARRAY_VERTEX] = points
+		var flags: int = format & (Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES | Mesh.ARRAY_FLAG_USE_DYNAMIC_UPDATE)
+
+		if (format & Mesh.ARRAY_FORMAT_NORMAL) != 0:
+			var normals: PackedVector3Array = PackedVector3Array()
+			normals.resize(n)
+			normals.fill(Vector3(0, 0, 1))
+			arrays[Mesh.ARRAY_NORMAL] = normals
+
+		if (format & Mesh.ARRAY_FORMAT_TANGENT) != 0:
+			var tangents: PackedFloat32Array = PackedFloat32Array()
+
+			for _i in range(n):
+				tangents.append_array(PackedFloat32Array([1.0, 0.0, 0.0, 1.0]))
+
+			arrays[Mesh.ARRAY_TANGENT] = tangents
+
+		if (format & Mesh.ARRAY_FORMAT_COLOR) != 0:
+			var colors: PackedColorArray = PackedColorArray()
+			colors.resize(n)
+			colors.fill(Color.WHITE)
+			arrays[Mesh.ARRAY_COLOR] = colors
+
+		for uv in [[Mesh.ARRAY_FORMAT_TEX_UV, Mesh.ARRAY_TEX_UV], [Mesh.ARRAY_FORMAT_TEX_UV2, Mesh.ARRAY_TEX_UV2]]:
+			if (format & int(uv[0])) != 0:
+				var uvs: PackedVector2Array = PackedVector2Array()
+
+				for p in points:
+					uvs.append(Vector2(p.x, p.y))
+
+				arrays[int(uv[1])] = uvs
+
+		for c in range(4):
+			if (format & (Mesh.ARRAY_FORMAT_CUSTOM0 << c)) == 0:
+				continue
+
+			var shift: int = Mesh.ARRAY_FORMAT_CUSTOM_BASE + c * Mesh.ARRAY_FORMAT_CUSTOM_BITS
+			var custom: int = (format >> shift) & Mesh.ARRAY_FORMAT_CUSTOM_MASK
+			flags |= custom << shift
+
+			if custom >= Mesh.ARRAY_CUSTOM_R_FLOAT:   # 1 to 4 floats a vertex
+				var floats: PackedFloat32Array = PackedFloat32Array()
+				floats.resize((custom - Mesh.ARRAY_CUSTOM_R_FLOAT + 1) * n)
+				arrays[Mesh.ARRAY_CUSTOM0 + c] = floats
+			else:   # bytes: RGBA8 and RG half 4 a vertex, RGBA half 8
+				var bytes: PackedByteArray = PackedByteArray()
+				bytes.resize((8 if custom == Mesh.ARRAY_CUSTOM_RGBA_HALF else 4) * n)
+				arrays[Mesh.ARRAY_CUSTOM0 + c] = bytes
+
+		if (format & Mesh.ARRAY_FORMAT_INDEX) != 0:
+			arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 3, 4, 5])
+
+		mesh = ArrayMesh.new()
+		mesh.add_surface_from_arrays(primitive, arrays, [], {}, flags)
+
+		if mesh.get_surface_count() != 1:
+			mesh = null
+
+	_shape_meshes[key] = mesh
+	return mesh
 
 
 func _switch_on(feature: String) -> void:
@@ -238,8 +355,8 @@ static func record(root: Node) -> int:
 	for path in _list():
 		have[path.get_file()] = true
 
-	var found: Dictionary = {}   # file name -> material
-	var signed: Dictionary = {}  # material instance id -> true
+	var found: Dictionary = {}   # file name -> [material, shape]
+	var signed: Dictionary = {}  # "material instance id shape" -> true
 	var stack: Array[Node] = [root]
 	var look_warm: Node = root.get_tree().root.get_node_or_null("LookWarm")
 
@@ -252,15 +369,22 @@ static func record(root: Node) -> int:
 		for child in node.get_children():
 			stack.append(child)
 
-		for material in _materials_of(node):
-			if signed.has(material.get_instance_id()):
-				continue   # most pieces share a few materials: each is signed once
+		for pair in _materials_of(node):
+			var material: Material = pair[0]
+			var shape: Array = pair[1]
+			var seen: String = "%d %s" % [material.get_instance_id(), str(shape)]
 
-			signed[material.get_instance_id()] = true
+			if signed.has(seen):
+				continue   # most pieces share a few materials and meshes: each pair is signed once
+
+			signed[seen] = true
 			var key: String = _signature(material)
 
 			if key != "":
-				found["%s.tres" % key.md5_text()] = material
+				if not shape.is_empty():
+					key += " | shape %d %d" % [shape[0], shape[1]]
+
+				found["%s.tres" % key.md5_text()] = pair
 
 	var written: int = 0
 
@@ -268,7 +392,10 @@ static func record(root: Node) -> int:
 		if have.has(file) or have.size() + written >= MAX_FILES:
 			continue
 
-		var copy: Material = _stand_in(found[file])
+		var copy: Material = _stand_in(found[file][0])
+
+		if copy != null and not (found[file][1] as Array).is_empty():
+			copy.set_meta("shape", found[file][1])
 
 		if copy != null and ResourceSaver.save(copy, DIR + file) == OK:
 			written += 1
@@ -277,6 +404,7 @@ static func record(root: Node) -> int:
 	return written
 
 
+# [material, shape] pairs: shape is [format, primitive] of the ArrayMesh surface the material draws (_shape_of), or [] (replayed on the box).
 static func _materials_of(node: Node) -> Array:
 	var out: Array = []
 
@@ -286,15 +414,28 @@ static func _materials_of(node: Node) -> Array:
 		_add(out, (node as WorldEnvironment).environment.sky.sky_material)
 	elif node is GeometryInstance3D:
 		var geometry: GeometryInstance3D = node as GeometryInstance3D
-		_add(out, geometry.material_override)
-		_add(out, geometry.material_overlay)
+		var mesh: Mesh = null
 
-		if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
-			for s in range((node as MeshInstance3D).mesh.get_surface_count()):
-				_add(out, (node as MeshInstance3D).get_active_material(s))
+		if node is MeshInstance3D:
+			mesh = (node as MeshInstance3D).mesh
 		elif node is MultiMeshInstance3D and (node as MultiMeshInstance3D).multimesh != null:
-			_add_mesh(out, (node as MultiMeshInstance3D).multimesh.mesh)
-		elif node is GPUParticles3D:
+			mesh = (node as MultiMeshInstance3D).multimesh.mesh
+
+		if mesh != null:
+			for s in range(mesh.get_surface_count()):
+				var shape: Array = _shape_of(mesh, s)
+				var material: Material = geometry.material_override
+
+				if material == null:
+					material = (node as MeshInstance3D).get_active_material(s) if node is MeshInstance3D else mesh.surface_get_material(s)
+
+				_add(out, material, shape)
+				_add(out, geometry.material_overlay, shape)
+		else:
+			_add(out, geometry.material_override)
+			_add(out, geometry.material_overlay)
+
+		if node is GPUParticles3D:
 			_add(out, (node as GPUParticles3D).process_material)
 
 			for p in range((node as GPUParticles3D).draw_passes):
@@ -305,15 +446,28 @@ static func _materials_of(node: Node) -> Array:
 	return out
 
 
+# An ArrayMesh surface's vertex format and primitive, [] for other meshes and for skinned, blend-shape and 2D surfaces (drawn another way).
+static func _shape_of(mesh: Mesh, surface: int) -> Array:
+	if not (mesh is ArrayMesh) or (mesh as ArrayMesh).get_blend_shape_count() > 0:
+		return []
+
+	var format: int = (mesh as ArrayMesh).surface_get_format(surface)
+
+	if (format & (Mesh.ARRAY_FORMAT_BONES | Mesh.ARRAY_FORMAT_WEIGHTS | Mesh.ARRAY_FLAG_USE_2D_VERTICES)) != 0 or (format & Mesh.ARRAY_FORMAT_VERTEX) == 0:
+		return []
+
+	return [format, int((mesh as ArrayMesh).surface_get_primitive_type(surface))]
+
+
 static func _add_mesh(out: Array, mesh: Mesh) -> void:
 	if mesh != null:
 		for s in range(mesh.get_surface_count()):
 			_add(out, mesh.surface_get_material(s))
 
 
-static func _add(out: Array, material: Material) -> void:
+static func _add(out: Array, material: Material, shape: Array = []) -> void:
 	while material != null:
-		out.append(material)
+		out.append([material, shape])
 		material = material.next_pass
 
 

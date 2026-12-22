@@ -38,5 +38,86 @@ func _init() -> void:
 			check((material as ShaderMaterial).shader == null, "%s holds no Shader (it would compile twice)" % path)
 
 	check(custom > 0, "the list has custom shaders")
+	_check_shapes()
 	print("test_shader_pool: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+# #2791: a recorded material keeps the vertex format and primitive of the ArrayMesh surface it draws, and the replay's stand-in mesh is made
+# with that very format (a surface's pipeline is keyed by it).
+func _check_shapes() -> void:
+	var points: PackedVector3Array = PackedVector3Array([Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(0, 1, 0)])
+	var cases: Array = [
+		[[Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV], 0, Mesh.PRIMITIVE_TRIANGLES],
+		[[Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_INDEX], Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES, Mesh.PRIMITIVE_TRIANGLES],
+		[[Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_CUSTOM0], Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT, Mesh.PRIMITIVE_TRIANGLES],
+		[[Mesh.ARRAY_CUSTOM1], Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT, Mesh.PRIMITIVE_LINES],
+	]
+	var warm = FeatureWarm.new()
+
+	for case in cases:
+		var arrays: Array = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = points if int(case[2]) == Mesh.PRIMITIVE_TRIANGLES else PackedVector3Array([points[0], points[1]])
+		var n: int = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+
+		for slot in case[0]:
+			match int(slot):
+				Mesh.ARRAY_NORMAL:
+					var normals: PackedVector3Array = PackedVector3Array()
+					normals.resize(n)
+					normals.fill(Vector3(0, 0, 1))
+					arrays[slot] = normals
+				Mesh.ARRAY_TANGENT:
+					var tangents: PackedFloat32Array = PackedFloat32Array()
+
+					for _i in range(n):
+						tangents.append_array(PackedFloat32Array([1.0, 0.0, 0.0, 1.0]))
+
+					arrays[slot] = tangents
+				Mesh.ARRAY_COLOR:
+					var colors: PackedColorArray = PackedColorArray()
+					colors.resize(n)
+					arrays[slot] = colors
+				Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2:
+					var uvs: PackedVector2Array = PackedVector2Array()
+					uvs.resize(n)
+					arrays[slot] = uvs
+				Mesh.ARRAY_CUSTOM0:
+					var floats: PackedFloat32Array = PackedFloat32Array()
+					floats.resize(4 * n)
+					arrays[slot] = floats
+				Mesh.ARRAY_CUSTOM1:
+					var bytes: PackedByteArray = PackedByteArray()
+					bytes.resize(4 * n)
+					arrays[slot] = bytes
+				Mesh.ARRAY_INDEX:
+					var index: PackedInt32Array = PackedInt32Array()
+
+					for i in range(n):
+						index.append(i)
+
+					arrays[slot] = index
+
+		var mesh: ArrayMesh = ArrayMesh.new()
+		mesh.add_surface_from_arrays(int(case[2]), arrays, [], {}, int(case[1]))
+		var piece: MeshInstance3D = MeshInstance3D.new()
+		piece.mesh = mesh
+		piece.material_override = StandardMaterial3D.new()
+		var pairs: Array = FeatureWarm._materials_of(piece)
+		check(pairs.size() == 1 and pairs[0][1] == [mesh.surface_get_format(0), int(case[2])], "the material is recorded with its surface's format and primitive (%s)" % str(case))
+
+		if pairs.size() == 1 and (pairs[0][1] as Array).size() == 2:
+			var made: ArrayMesh = warm._shape_mesh(int(pairs[0][1][0]), int(pairs[0][1][1]))
+			check(made != null and made.surface_get_format(0) == mesh.surface_get_format(0) and made.surface_get_primitive_type(0) == mesh.surface_get_primitive_type(0),
+				"the replay's mesh has the same format and primitive (%s: %d, made %d)" % [str(case), mesh.surface_get_format(0), made.surface_get_format(0) if made != null else -1])
+
+		piece.free()
+
+	var box: MeshInstance3D = MeshInstance3D.new()
+	box.mesh = BoxMesh.new()
+	box.material_override = StandardMaterial3D.new()
+	var plain: Array = FeatureWarm._materials_of(box)
+	check(plain.size() == 1 and (plain[0][1] as Array).is_empty(), "a primitive mesh's material is recorded without a shape (drawn on the box)")
+	box.free()
+	warm.free()

@@ -1043,20 +1043,25 @@ func _ready() -> void:
 # The feature warm switches the renderer's features on one a frame (8 frames, behind the Joining window). A local server's welcome came at
 # frame 5, before TAA, the look, the sky and the wind cue were on; the game then switched them on in its first world frame, and every
 # surface's pipelines were built again in that frame (Lane A, #2772 picture join, 22 Dec 2026: "first draw frame 1 took 5338 ms",
-# 48 surface pipelines; feature warm stopped at frame 4). The connection now starts once the features are on, at most FEATURE_WAIT_MS later.
-const FEATURE_WAIT_MS := 8000
+# 48 surface pipelines; feature warm stopped at frame 4). Waiting for the features only, the welcome still came before the recorded
+# materials were drawn (Lane A, #2791 613134a8: frame 1 1899 ms, 36 surface pipelines). The connection now starts once the features are on
+# and the recorded materials are drawn (feature_warm.gd warm_done), at most FEATURE_WAIT_MS later.
+const FEATURE_WAIT_MS := 15000
 
 
 func _connect_after_warm() -> void:
 	var since: int = Time.get_ticks_msec()
 
-	while is_instance_valid(_feature_warm) and not _feature_warm.features_on() and Time.get_ticks_msec() - since < FEATURE_WAIT_MS:
+	while is_instance_valid(_feature_warm) and not _feature_warm.warm_done() and Time.get_ticks_msec() - since < FEATURE_WAIT_MS:
 		await get_tree().process_frame
 
 		if not is_inside_tree() or quitting:
 			return   # Cancel or Back to servers while waiting: this scene is gone, nothing connects
 
 	FreezeWatchScript.printer.line("Terrain client: connecting after the feature warm: %d ms" % (Time.get_ticks_msec() - since))
+	var t_flora: int = Time.get_ticks_msec()
+	FloraViewScript.warm_files()   # the flora files the welcome's flora setup reads (#2791: "flora setup" 2005 ms of the welcome)
+	FreezeWatchScript.printer.line("Terrain client: flora files read before the welcome: %d ms" % (Time.get_ticks_msec() - t_flora))
 	_connect()
 
 
