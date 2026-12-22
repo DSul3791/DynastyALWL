@@ -30,7 +30,7 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		var shop: Vector3 = work_spot(t)
 
 		if shop == Vector3.INF:
-			return {}
+			shop = town.fire_spot(rec)   # no shop (taken down): he dresses what he holds by the town fire
 
 		if _far(npc, shop, 0.8):
 			return {"goal": town._via_road(rec, npc, shop), "mps": 1.3}
@@ -77,6 +77,10 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 	var y: Vector3 = town._v3(Vector2(float(t["yard"]["x"]), float(t["yard"]["z"])))
 	var whole_left: Array = (bc.get("whole", {}) as Dictionary).keys().filter(func(id): return town._yard_count(t, str(id)) > 0)
+	var raw_left: int = town._yard_count(t, "raw_meat")   # raw meat already on the yard (the hunter's pit game, dressed where it fell): roasted too
+
+	if raw_left > 0 and not whole_left.has("raw_meat"):
+		whole_left.append("raw_meat")
 
 	if pack.is_empty() and whole_left.is_empty():
 		var stand: Vector3 = work_spot(t)
@@ -99,6 +103,10 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var room: int = int(bc.get("carry", 5))
 
 	for id in whole_left:
+		if str(id) == "raw_meat":
+			pack["raw_meat"] = int(pack.get("raw_meat", 0)) + town._yard_take(t, "raw_meat", int(bc.get("carry_meat", 30)))   # to the fire next
+			continue
+
 		var got: int = town._yard_take(t, str(id), room)
 		room -= got
 

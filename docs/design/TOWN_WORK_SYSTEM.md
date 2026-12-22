@@ -438,7 +438,7 @@ The town brings in wood, stone, flint, iron, copper and tin, and sells them to t
 - Tom hires the butcher when the butcher's shop (`works.butcher_shop`) stands and the funds hold 3 days of wages. The butcher gets the skilled wage (60).
 - On shift he takes up to 5 whole catches from the yard and carries them to his shop's work spot.
 - He dresses each catch there: 300 game seconds a carcass.json blow. The parts are the carcass.json rolls, as a player's knife gets them.
-- He roasts the raw meat at the town fire (cooking.json: raw meat into roast meat), 240 game seconds a piece. Raw meat does not keep.
+- He roasts the raw meat at the town fire (cooking.json: raw meat into roast meat), 240 game seconds a piece. Raw meat does not keep. He also takes raw meat already on the yard (pit game the hunter dressed) to the fire. The fire is the town fire, which `_tend_fire` keeps fuelled from the yard logs. With no shop, he dresses what he holds by the town fire.
 - He carries the roast meat and the other parts (hide, bone, sinew, fur, feathers) to the yard goods piles.
 - Later slices: jerky, smoked meat, tallow, candles, sea salt. Code: `src/stream/town_butcher.gd`.
 

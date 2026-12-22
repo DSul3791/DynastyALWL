@@ -123,6 +123,7 @@ class FakeItems:
 		return "oak" if item_id == "oak_seed" else ""
 
 	var trail_cells: Callable   # the worn trail cells (server_trails.worn_cells)
+	var run_distance: Callable   # (x, z, kind) -> metres to the nearest animal run (unset: none known)
 	var snares: Dictionary = {}   # the hunter's snares: id -> the catch waiting in it (0 none)
 	var snare_next: int = 700
 
@@ -823,6 +824,17 @@ func _test_hunt() -> void:
 	npc["pos"] = Vector3(20050.0, 10.0, 5000.0)
 	town.hunt.plan(t, rec, npc)
 	check((rec["hunt"]["pack"] as Dictionary).is_empty() and (t["yard"]["goods"] as Array).has("88"), "the catch is on the yard's goods pile (%s)" % str(t["yard"]))
+	check(not town.run_watch.has(id), "back by the town: the runs round him are no longer worked out for him")
+	fi.run_distance = func(_x, _z, _kind): return INF   # far from any player: the runs there not worked out yet
+	clock += DAY
+	rec["paid_day"] = town._day(town._now())
+	npc["pos"] = Vector3(20300.0, 10.0, 5100.0)
+	var i0: int = int(rec["hunt"]["i"])
+	town.hunt.plan(t, rec, npc)
+	check(int(rec["hunt"]["i"]) == i0 and town.run_watch.has(id), "the runs at the spot not worked out: he waits there, and they are worked out round him")
+	fi.run_distance = func(_x, _z, _kind): return 3.0
+	town.hunt.plan(t, rec, npc)
+	check(int(rec["hunt"]["i"]) == i0 + 1, "worked out: he checks the snare")
 	npcs.npcs.erase(id)
 
 
@@ -875,6 +887,12 @@ func _test_butcher() -> void:
 	npc["pos"] = Vector3(20050.0, 10.0, 5000.0)
 	town.butcher.plan(t, rec, npc)
 	check(pack.is_empty() and town._yard_count(t, "roast_meat") == raw and town._yard_count(t, "hide") == 3, "the roast meat and the parts on the yard's goods piles")
+	town._yard_goods(t, "90", 9)   # raw meat on the yard (a deer the hunter dressed in his pit)
+	town.butcher.plan(t, rec, npc)
+	check(int(rec["butcher"]["pack"].get("raw_meat", 0)) == 9 and town._yard_count(t, "raw_meat") == 0, "raw meat on the yard: he takes it to roast")
+	t.erase("butcher_shop")
+	rec["butcher"]["hands"] = ["whole_rabbit"]
+	check(town.butcher.plan(t, rec, npc).has("goal"), "the shop gone: he dresses what he holds by the town fire")
 
 
 func _make() -> Array:
