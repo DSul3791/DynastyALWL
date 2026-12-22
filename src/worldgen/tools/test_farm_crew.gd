@@ -168,6 +168,14 @@ func _farmstead(town, items, t: Dictionary, job: Dictionary) -> void:
 	var yaws: Array = []
 	town._farm_house_spots(t, town.cfg["works"]["farmhouse"], mids, yaws)
 	check(mids.size() == 4 and (mids[0] as Vector2).distance_to(c) > 15.0 and yaws.size() == 4, "four farmhouse spots beside the field (%s)" % str(mids))
+	var b_mids: Array = []
+	var b_yaws: Array = []
+	town._farm_house_spots(t, town.cfg["works"]["barn"], b_mids, b_yaws)
+	check(b_mids.size() == 4 and (b_mids[0] as Vector2).distance_to(mids[0]) > 30.0, "the barn's first spot is across the field from the farmhouse's (%s)" % str(b_mids[0] if not b_mids.is_empty() else null))
+	var bp: Array = town._plan_pieces(str(town.cfg["works"]["barn"]["plan"]))
+	var bdx: Array = bp.map(func(q): return float(q["dx"]))
+	var bdz: Array = bp.map(func(q): return float(q["dz"]))
+	check(bp.size() == 64 and is_equal_approx(bdx.max() - bdx.min(), 12.0) and is_equal_approx(bdz.max() - bdz.min(), 8.0), "Barn (rustic): 64 pieces, 12 x 8 m (%d)" % bp.size())
 	t["farmhouse"] = {"state": "build", "home": [c.x + 22.0, c.y]}
 	var sc: Dictionary = town.cfg["farm"]["farmstead"]
 	town._lay_farm_fence(t, sc)
@@ -193,6 +201,13 @@ func _farmstead(town, items, t: Dictionary, job: Dictionary) -> void:
 	check(int(farmer["ledger_extra"]["lease_price"]) == 420 and int(farmer["ledger_extra"]["lease_left"]) == 120 and (f["leased"] as Array).has("farm_fence"), "the fence stands: its 120 copper go onto the lease (%s)" % str(farmer["ledger_extra"]))
 	town._farmstead_tick(t, town.cfg["farm"])
 	check(int(farmer["ledger_extra"]["lease_price"]) == 420, "once only")
+	t["works"].append("barn")
+	t["jobs"].append({"id": "town_9_barn_build", "kind": "build", "works": "barn", "value_in": 250})
+	town._farmstead_tick(t, town.cfg["farm"])
+	check(int(farmer["ledger_extra"]["lease_price"]) == 670 and (f["leased"] as Array).has("barn"), "the barn stands: its 250 copper go onto the lease (%s)" % str(farmer["ledger_extra"]))
+	t["works"].append("farmhouse")
+	town._farmstead_tick(t, town.cfg["farm"])
+	check(t.has("barn") and (f["leased"] as Array).has("farmhouse"), "the farmhouse stands: Pax lays the barn, and the lease loop still runs (%s)" % str(t.get("barn", {})))
 	var cellar: int = int(t["root_cellar"]["id"])
 
 	for need in items.crew_site_needs(cellar).get("needs", []):
