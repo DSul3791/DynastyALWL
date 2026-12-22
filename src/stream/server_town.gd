@@ -6254,6 +6254,10 @@ func _forage_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 
 		if not got.is_empty() and int(got[1]) > 0:
 			bag[str(got[0])] = int(bag.get(str(got[0]), 0)) + int(got[1])
+
+			for sd in (items.get("crew_seeds") if items.get("crew_seeds") is Array else []):
+				bag[str(sd[0])] = int(bag.get(str(sd[0]), 0)) + int(sd[1])   # the wild seeds beside the pick (grain from tall grass), as a player's pick: the larder
+
 			trip["bag"] = bag
 
 			if _forage_room(t, bag) <= 0.0:
@@ -6321,6 +6325,7 @@ func _forage_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 		trip["plant"] = [int(found["plant"][0].x), int(found["plant"][0].y), int(found["plant"][1])]
 		trip["name"] = str(found.get("name", ""))
 		trip["key"] = str(found["key"])
+		trip["h"] = float(found.get("h", -1.0))   # a fruit tree's height: its store
 	else:
 		trip["id"] = int(found["id"])
 
@@ -6335,15 +6340,16 @@ static func _forage_drop_target(trip: Dictionary) -> void:
 
 
 # What the gatherer picks at his target: [item id, count], [] when it is gone. Food: the harvest row (crew_forage_take); a loose stone or stick,
-# or a fibre or straw plant: crew_gather_take, at most what still fits (`room` kg).
+# or a fibre or straw plant: crew_gather_take, at most what still fits (`room` kg). The pick's wild seeds come in items.crew_seeds.
 func _forage_take(trip: Dictionary, foods: Array, room: float) -> Array:
 	var kind: String = str(trip.get("kind", "food"))
 
 	if kind == "food":
 		return items.crew_forage_take({"plant": [Vector2i(int(trip["plant"][0]), int(trip["plant"][1])), int(trip["plant"][2])], "name": str(trip.get("name", "")),
-			"key": str(trip.get("key", ""))}, foods)
+			"key": str(trip.get("key", "")), "h": float(trip.get("h", -1.0))}, foods)
 
-	var what: Dictionary = {"plant": [Vector2i(int(trip["plant"][0]), int(trip["plant"][1])), int(trip["plant"][2])], "name": str(trip.get("name", "")), "kind": kind} if trip.has("plant") else {"id": int(trip.get("id", -1))}
+	var what: Dictionary = {"plant": [Vector2i(int(trip["plant"][0]), int(trip["plant"][1])), int(trip["plant"][2])], "name": str(trip.get("name", "")), "kind": kind,
+		"key": str(trip.get("key", ""))} if trip.has("plant") else {"id": int(trip.get("id", -1))}
 	var most: int = maxi(1, floori(room / maxf(_item_kg(kind), 0.01)))
 	return [kind, int(items.crew_gather_take(what, most))]
 
