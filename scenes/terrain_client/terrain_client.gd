@@ -6563,6 +6563,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif KeyBindings.matches(event, "snap_toggle") and items != null and not items.open:
 			if held != null:
 				held.toggle_snap()   # a piece picked or held: V turns snapping off or on (free placement, R-BUILD-SNAP-TOGGLE)
+		elif KeyBindings.matches(event, "name_store") and items != null and not items.open and not flying:
+			items.name_key()   # N names the container beside you (QA #146)
 		elif KeyBindings.matches(event, "open"):
 			if items != null and not flying:
 				items.press_f(Time.get_ticks_msec())   # F opens the chest beside you (Dave 2026-10-22; fly is Ctrl+Shift+G); with a log on the shoulder and nothing to open, F twice puts the log down
