@@ -1767,18 +1767,6 @@ func _spot_in(t: Dictionary, w: String, local: Array) -> Vector3:
 	return base + Vector3(float(local[0]), dy, float(local[1])).rotated(Vector3.UP, deg_to_rad(float(b.get("yaw", 0.0))))
 
 
-# A staff member's seat at the inn's tables, by slot: [seat, the table's middle to face], or [] before the inn stands. Four seats a table
-# (inn_staff.tables: each table's middle in the plan's frame, the benches 0.65 m either side, two places 0.3 m apart on each).
-func _inn_seat(rec: Dictionary) -> Array:
-	var tables: Array = cfg.get("inn_staff", {}).get("tables", [])
-	var t: Dictionary = town_of(str(rec.get("town", "")))
-
-	if tables.is_empty() or str(t.get("inn", {}).get("state", "")) != "built":
-		return []
-
-	return seat_spot(t, posmod(int(rec.get("slot", 0)), tables.size() * 4))
-
-
 # Seat `slot` of the inn's tables (four a table, in table order): [seat, the table's middle to face], or [] (no such table, no inn site).
 func seat_spot(t: Dictionary, slot: int) -> Array:
 	var tables: Array = cfg.get("inn_staff", {}).get("tables", [])
@@ -9714,6 +9702,7 @@ func reset_all() -> int:
 
 	towns = []
 	staff = {}
+	evening_seats.clear()   # town ids are given again: no old staff holds a seat in the new town
 
 	if items != null and items.has_method("clear_group_rep"):
 		items.clear_group_rep()   # G7: the next town planted reuses the ids
