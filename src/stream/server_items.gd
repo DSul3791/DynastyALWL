@@ -8322,7 +8322,8 @@ func crew_sow_count(seed_id: String) -> int:
 const TOWN_FIELD_SAY := "That field belongs to the town. The warehouse keeper sells the town's goods."
 
 
-# A bed a town tilled (its owner a town id, "town_<n>": crew_till_block). Players may not harvest or sow it (Dave 22 Dec 2026, R-NPC-TOWN-STORES).
+# A bed a town tilled, or a beehive it built (its owner a town id, "town_<n>": crew_till_block, crew_place_site). Players may not harvest, sow
+# or open it (Dave 22 Dec 2026: "players may not take stuff from town stores").
 static func _town_field(bed: Dictionary) -> bool:
 	return bed.has("struct") and str(bed["struct"].get("owner", "")).begins_with("town_")
 
@@ -8387,6 +8388,7 @@ func crew_hive_collect(id: int, town_id: String) -> Array:
 
 	if not out.is_empty():
 		_push_box(id, box)
+		save_soon([id])
 		_dirty = true
 
 	return out
@@ -21857,6 +21859,10 @@ func _chest_of(peer: int, id: int):
 
 	if it.has("fire"):
 		return _fire_box(peer, it)
+
+	if it.has("struct") and (_structures.get(str(it["struct"].get("kind", "")), {}) as Dictionary).has("beehive") and _town_field(it):
+		_say(peer, "That beehive belongs to the town. The warehouse keeper sells the town's goods.")   # Dave 22 Dec 2026: players may not take from town stores
+		return null
 
 	if not it.has("struct") or not it["struct"].has("uid"):
 		return null

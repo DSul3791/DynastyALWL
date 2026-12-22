@@ -85,8 +85,7 @@ func _init() -> void:
 	check(items.crew_cells(int(blocks[0]), "town_9").size() == 100 and items.crew_cells(int(blocks[0]), "town_10").is_empty(), "100 square metres each, owned by the town")
 
 	# 3. Winter: nothing sown; spring: turnips on one block, wheat on the other.
-	town._farm_step(t, job)   # idle: he gathers bark and twine for a Bee smoker (T3d)
-	town._farm_step(t, job)   # no clay for its pot: the bees wait, and so does the farm
+	town._farm_step(t, job)   # idle: no clay for a Bee smoker's pot (T3d), so the bees wait, and nothing to sow in winter
 	check(int(job.get("blocked_day", -1)) == town._day(clock[0]) and int(job.get("sown", 0)) == 0 and str(t["log"].back()).contains("season"), "winter: nothing sown, the farm waits (%s)" % str(t["log"].back()))
 	season[0] = "spring"
 	job.erase("blocked_day")
@@ -165,7 +164,8 @@ func _bees(town, items, t: Dictionary, job: Dictionary, f: Dictionary) -> void:
 
 	job.erase("bee_day")   # the field's idle steps tried the bees already today (no clay in this town)
 	job["stock"]["clay_pot"] = 1   # the pot from the town's clay (here in his stock)
-	job["stock"]["lumber"] = 4
+	job["stock"]["lumber"] = 2   # 2 held (left from a sawn log), 2 more from the town's stock: no endless take (review #1)
+	town.cfg["free_goods"] = (town.cfg.get("free_goods", []) as Array) + ["lumber"]   # this town has no yard: its lumber stands in for the yard's
 	var farmer: Dictionary = town.staff["town_9_npc9"]
 	check(town._farm_bees(t, job, f) and town.tools_of(farmer, "smoker") == 1, "he makes a Bee smoker (pot, bark, twine)")
 	check(town._farm_bees(t, job, f) and str(job.get("bee_go", "")) == "hive" and absf(float(job["spot"][0]) - hive_at.x) < 0.1, "he walks to the wild hive in reach, not the high one")
@@ -174,6 +174,9 @@ func _bees(town, items, t: Dictionary, job: Dictionary, f: Dictionary) -> void:
 	check(town._farm_bees(t, job, f) and (f.get("hives", []) as Array).size() == 1, "a Wooden beehive stands by the field (%s)" % str(t["log"].back()))
 	var hive: int = int(f["hives"][0])
 	check(items.crew_site_needs(hive).has("built") and int(job["stock"].get("wild_beehive", 0)) == 0 and int(job["stock"].get("lumber", 0)) == 0, "built from the wild hive and the town's lumber and twine")
+	items.peer_connected_hello(2, "farmcrew0000002")
+	items.report_position(2, items.crew_item_pos(hive))
+	check(items._chest_of(2, hive) == null, "a player cannot open the town's beehive")
 	check(Vector2(items.crew_item_pos(hive).x - float(r["x"]), items.crew_item_pos(hive).z - float(r["z"])).length() < 30.0, "within 30 m of the crops")
 	check(not town._farm_bees(t, job, f) and int(job.get("bee_day", -1)) == town._day(clock[0]), "no second wild hive in reach: the bees wait till tomorrow")
 	items.crew_hive_collect(hive, "town_9")   # the hive's clock starts

@@ -6857,6 +6857,16 @@ func _farm_tick(t: Dictionary) -> void:
 	if not _has_role(t, "farmer") and _done(t, "%s_farm_lot0" % t["id"]):
 		_start_farmer(t, fc)
 
+	for k in farms.size():   # a bee errand he never reached in a day (a hive across water): dropped, so the field is worked again
+		var job: Dictionary = _farm_job(t, k)
+
+		if job.has("bee_go") and _day(_now()) > int(job.get("bee_go_day", 0)) + 1:
+			for key in ["bee_go", "bee_go_day", "bee_hive", "spot"]:
+				job.erase(key)
+
+			job["bee_day"] = _day(_now())
+			_log(t, "the farmer could not reach his bee errand; he leaves the bees till tomorrow")
+
 
 # The field's spots: beside each main road's points belt_m from the founding stone (River Rd first: water for a trench later), side_m off the
 # road, its long side along the road on a quarter turn (axis-aligned, as a tilled block). First fit, looks_a_tick a tick; none: again after retry_days.
@@ -7172,7 +7182,7 @@ func _farm_bees(t: Dictionary, job: Dictionary, f: Dictionary) -> bool:
 	f["hives"] = hives
 
 	if not hives.is_empty() and today >= int(job.get("honey_day", 0)):   # the honey
-		if not _farm_go(job, "honey", items.crew_item_pos(int(hives[0])) if items.has_method("crew_item_pos") else _v3(_farm_hive_spot(f, 0))):
+		if not _farm_go(job, "honey", items.crew_item_pos(int(hives[0]))):
 			return true
 
 		var got: Array = []
@@ -7238,15 +7248,24 @@ func _farm_bees(t: Dictionary, job: Dictionary, f: Dictionary) -> bool:
 		return true
 
 	for row in bc.get("cost", [["lumber", 4], ["twine", 2]]):
-		while int(job["stock"].get(str(row[0]), 0)) < int(row[1]):
-			var got_n: int = _build_take(t, job, str(row[0]), int(row[1]) - int(job["stock"].get(str(row[0]), 0)))
+		var item: String = str(row[0])
+		var have: int = int(job["stock"].get(item, 0))
+		job["stock"][item] = 0   # _build_take reads the stock first: held apart while the rest is fetched
+
+		while have < int(row[1]):
+			var got_n: int = _build_take(t, job, item, int(row[1]) - have)
 
 			if got_n <= 0:
-				job["bee_day"] = today
-				_log(t, "the farmer waits for %s to build a beehive" % str(row[0]))
-				return false
+				break
 
-			job["stock"][str(row[0])] = int(job["stock"].get(str(row[0]), 0)) + got_n
+			have += got_n
+
+		job["stock"][item] = have
+
+		if have < int(row[1]):
+			job["bee_day"] = today
+			_log(t, "the farmer waits for %s to build a beehive" % item)
+			return false
 
 	var placed: Dictionary = items.crew_place_site("wooden_beehive", _v3(spot), 0, str(t["id"]))
 
@@ -7267,7 +7286,10 @@ func _farm_bees(t: Dictionary, job: Dictionary, f: Dictionary) -> bool:
 		hives.append(int(placed["id"]))
 		f["hives"] = hives
 		f["hive_try"] = int(f.get("hive_try", 0)) + 1
-		job["honey_day"] = today + int(bc.get("collect_days", 2))
+
+		if hives.size() == 1:
+			job["honey_day"] = today + int(bc.get("collect_days", 2))   # the first hive's first honey
+
 		_log(t, "the farmer built a Wooden beehive by the field (%d of %d)" % [hives.size(), int(bc.get("hives", 2))])
 
 	return true
@@ -7276,9 +7298,12 @@ func _farm_bees(t: Dictionary, job: Dictionary, f: Dictionary) -> bool:
 # Where a farm errand takes the farmer: the first step sets the spot and he walks there (steps add only at his work spot, _at_work); the next
 # step, with him there, does it. -> true when he is there.
 func _farm_go(job: Dictionary, what: String, at: Vector3) -> bool:
-	if str(job.get("bee_go", "")) == what and _farmer_at(job):
+	if str(job.get("bee_go", "")) == what and job.get("spot", []) == [at.x, at.z] and _farmer_at(job):
 		job.erase("bee_go")
 		return true
+
+	if str(job.get("bee_go", "")) != what:
+		job["bee_go_day"] = _day(_now())
 
 	job["bee_go"] = what
 	job["spot"] = [at.x, at.z]
