@@ -81,7 +81,8 @@ Logging goals are in dev (#2572 and #2582: shoulder carry, log pile, Stone - Wor
 L2. **Haul logs goal.** Done 22 Dec 2026: "Haul logs on your Log sleigh". New goal event `load_hauled` (the vehicle kind): once a grab, when a cart or sleigh moves with any load. No Log rack goal: the log pile goal already teaches log storage. Not yet played.
 
 ### Hunting
-None open. H1 (QA #138, an aim mark outside Inspect) is done: `/` turns a small + on and off, and `?` turns Inspect on and off (#2569, in build 13758).
+H1 (QA #138, an aim mark outside Inspect) is done: `/` turns a small + on and off, and `?` turns Inspect on and off (#2569, in build 13758).
+H2. **Bow and meat goals.** Done 22 Dec 2026 (round 2, thread "Build approved work still not built"): "Make a bow", "Make arrows" and "Roast meat on the fire". The bow, the arrows and the roast were complete, but no goal taught them. No goal for animal signs: a player sees them only from Tracking 5 (`trail_signs.json` see_level), so the goal would hold the Goals box. Not yet played.
 
 ### Exploring
 E2. **Animals go inside caves** (Dave 15 Dec 2026, R-ANIMAL-CAVES). Bears and foxes walk in and out of their cave dens. In dev with this change; not yet played. Wolf packs still den at the mouth.
