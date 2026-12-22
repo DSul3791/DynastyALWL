@@ -40,6 +40,7 @@ var _shop_tired: Dictionary = {}           # item id -> demand multiple (the tra
 var _shop_rules: Dictionary = {}           # item id -> this trader's buy rule (data/npcs/shops.json buy_rules: lot, lot_value)
 var _shop_buy_box: VBoxContainer
 var season_now: Callable = Callable()       # () -> the season where the player stands, by the trader (terrain_client season_here): it prices stored fruit
+var game_seconds: Callable   # () -> float: the synced game clock (terrain_client), for the Harvest Festival prices (G9)
 var _off_season: float = 1.0                # coins.json trade.off_season
 var _shop_sell_box: VBoxContainer
 var _trader_ids: Array = []                 # npc ids in data/npcs/shops.json (they get the extras button)
@@ -395,7 +396,8 @@ func _price_to_get(slot: int) -> Array:
 
 # Out of season, stored fruit is dearer both ways, as the server prices it (TradePrices.season_mult).
 func _season_mult(entry: Dictionary) -> float:
-	return TradePrices.season_mult(entry, str(season_now.call()) if season_now.is_valid() else "", _off_season)
+	return TradePrices.season_mult(entry, str(season_now.call()) if season_now.is_valid() else "", _off_season) \
+			* TradePrices.festival_mult(entry, float(game_seconds.call()) if game_seconds.is_valid() else 0.0)   # G9 the Harvest Festival, as the server
 
 
 # " each", " for 60" for goods sold by the lot, or " a bowl of 250" for a lot with a name (items.json lot_name: berries, Dave 2 Dec 2026).

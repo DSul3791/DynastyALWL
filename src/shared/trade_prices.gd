@@ -22,6 +22,21 @@ static func sell_terms(entry: Dictionary, rule: Dictionary, value_mult: float = 
 	return [lot, value]
 
 
+# The Harvest Festival (G9, data/creatures/world_events.json harvest): on its game day of the year the value multiple of food (kinds) is
+# harvest.mult, both what a trader pays and what he asks; 1.0 on any other day or for anything else. One sum on the server and in the window.
+static var _harvest: Dictionary = {}
+
+static func festival_mult(entry: Dictionary, game_s: float) -> float:
+	if _harvest.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/world_events.json"))
+		_harvest = parsed.get("harvest", {"day_of_year": -1}) if parsed is Dictionary else {"day_of_year": -1}
+
+	if int(fposmod(game_s / 86400.0, 365.0)) != int(_harvest.get("day_of_year", -1)) or not (_harvest.get("kinds", []) as Array).has(str(entry.get("kind", ""))):
+		return 1.0
+
+	return float(_harvest.get("mult", 1.0))
+
+
 # The value multiple of `entry` in `season`: out of its own season (the row's "seasons", berries) stored fruit is worth `off_mult` times
 # its value, both what the trader pays and what he asks (Dave 2 Dec 2026: "if someone has stored fruit and will sell it off season he might
 # pay a little more but he will sell it for more also"; coins.json trade.off_season). 1.0 for anything without seasons.

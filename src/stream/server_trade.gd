@@ -77,7 +77,8 @@ func _game_s() -> float:
 
 # Out of season, stored fruit is dearer both ways (TradePrices.season_mult): the season at the trader's own place (Dave: nothing goes by spawn).
 func _season_mult(entry: Dictionary, npc_id: String) -> float:
-	return TradePrices.season_mult(entry, items._season_of(_post_of(npc_id)), float(_cfg().get("off_season", 1.0)))
+	return TradePrices.season_mult(entry, items._season_of(_post_of(npc_id)), float(_cfg().get("off_season", 1.0))) \
+			* TradePrices.festival_mult(entry, float(items.game_seconds.call()) if items.game_seconds.is_valid() else 0.0)   # G9 the Harvest Festival
 
 
 func _stock_cfg() -> Dictionary:
