@@ -7097,7 +7097,9 @@ func _move_player(delta: float) -> void:
 
 		running = false
 		pace = RideRules.pace(_ride_kind(), -input.z, KeyBindings.held("run"))
-		direction = body.global_transform.basis * Vector3(0.0, 0.0, signf(input.z))
+
+		if not (shot_run and _walk_dir != Vector3.ZERO):   # the look rig's ride (--shot-ride) walks it on along _walk_dir at run_speed
+			direction = body.global_transform.basis * Vector3(0.0, 0.0, signf(input.z))
 
 	var walked: bool = false   # this frame took the walk (or swim) branch: the motion audit judges only those
 

@@ -2093,6 +2093,10 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		if admin_ok.is_valid() and admin_ok.call(peer):
 			_mines.admin_lay(peer, at, count, b == 1)
 
+	elif kind == Net.ACT_ADMIN_RIDE:
+		if admin_ok.is_valid() and admin_ok.call(peer) and taming != null:
+			print(taming.admin_ride(peer, at, "donkey" if a == 1 else "horse"))
+
 	elif kind == Net.ACT_NEW_PLAYER:
 		if admin_ok.is_valid() and admin_ok.call(peer):
 			_become_new_player(peer)

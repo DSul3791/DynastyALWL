@@ -1160,6 +1160,37 @@ func dismount(peer: int, why: String) -> bool:
 	return true
 
 
+# The look rig's ride (ACT_ADMIN_RIDE, admin only, --shot-ride): a `sp` spawned at `at`, tamed to `peer` at a new Food bowl beside it by
+# the real _tame, fed today, given a Riding saddle and a Leather - Bridle, saddled and mounted by the real _ride_act. Returns what happened.
+func admin_ride(peer: int, at: Vector3, sp: String) -> String:
+	if animals == null:
+		return "admin ride: no animals"
+
+	var aid: int = int(animals.spawn(sp, at.x, at.z, true))
+
+	if aid == 0 or not animals.animals.has(aid):
+		return "admin ride: no %s spawned at %s" % [sp, str(at)]
+
+	var bowl: int = host._next_id
+	host._next_id += 1
+	var uid: int = host._next_uid
+	host._next_uid += 1
+	host._chests[uid] = host._new_store("food_bowl")
+	var entry: Dictionary = {"number": host.table.number_of("food_bowl"), "count": 1, "pos": at + Vector3(3.0, 0.0, 0.0), "left": 1.0e9, "struct": {"kind": "food_bowl", "yaw": 0.0, "owner": host.key_of(peer), "uid": uid}}
+	host._items[bowl] = entry
+	host._grid_add(bowl, entry)
+	note(bowl)
+	var a: Dictionary = animals.animals[aid]
+	_tame(bowl, a, host.key_of(peer))
+	var rec: Dictionary = state(bowl)["tame"].get(sp, {})
+	rec["fed_day"] = _today()
+	host.give(peer, host.table.number_of(str(cfg.get("ride", {}).get("saddle", "riding_saddle"))), 1)
+	host.give(peer, host.table.number_of(str(cfg.get("ride", {}).get("bridle", "leather_bridle"))), 1)
+	var saddled: String = _ride_act(peer, a, rec, "It", "saddle")
+	var mounted: String = _ride_act(peer, a, rec, "It", "mount")
+	return "admin ride: %s %d at %s: %s / %s" % [sp, aid, str(a["pos"]), saddled, mounted]
+
+
 # A rider who left the game: off, with nothing sent to them (server_items peer_left).
 func rider_left(peer: int) -> void:
 	var keep: Callable = send_riding
