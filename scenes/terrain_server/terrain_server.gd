@@ -2834,6 +2834,9 @@ func _trees_along(a: Vector3, b: Vector3, reach: float, near: Vector3, done: Dic
 			# far from every player still finds its trees (coordinator 19 Dec 2026: town workers work with no player near). Asked again at the next
 			# station, not marked done.
 			if Time.get_ticks_msec() - int(_crew_warm.get(chunk, -CREW_WARM_MS)) >= CREW_WARM_MS:
+				if _crew_warm.size() >= CACHE_KEEP_MAX:
+					_crew_warm.clear()   # a long run's crews pass many chunks: the oldest asks only cost an early re-ask
+
 				_crew_warm[chunk] = Time.get_ticks_msec()
 				_flora_job(["warm", chunk])
 
@@ -3105,6 +3108,7 @@ func _standing_near(species_name: String, point: Vector3, radius: float) -> Arra
 	return [] if best.is_empty() else [best[1]]
 
 
+const CACHE_KEEP_MAX := 4096        # _plant_index and _crew_warm are cleared at this many entries (they grew without end over a long server run)
 var _plant_index: Dictionary = {}   # [chunk, names] -> {"n": plants in the chunk list, "at": PackedInt32Array of the list rows of those species} (_plants_near)
 
 
@@ -3144,6 +3148,9 @@ func _plants_near(names: Array, point: Vector3, radius: float) -> Array:
 						rows.append(n)
 
 				index = {"n": ids.size(), "at": rows}
+				if _plant_index.size() >= CACHE_KEEP_MAX:
+					_plant_index.clear()   # bounded for a long run: a chunk dropped is indexed again on its next search
+
 				_plant_index[key] = index
 
 			var gone: Dictionary = {}
