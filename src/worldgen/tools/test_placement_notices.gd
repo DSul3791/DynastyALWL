@@ -159,6 +159,13 @@ func _init() -> void:
 	items.same_clan = func(_a: String, _b: String) -> bool: return true
 	check(items._others_near(1, "foundation_section", theirs + Vector3(4.0, 0.0, 0.0)) == "" and items._same_side("someoneelse99", "placenotice01"), "a clan mate builds beside it and it is theirs too")
 	items.same_clan = Callable()
+	# Clan land (G13): another clan's land refuses a permanent piece with its own words; a fire stays free; a town crew builds the town.
+	items.land_why = func(_key: String, spot: Vector3) -> String: return "This is the land of the clan Oak Hall. Only its members build here." if spot.x > 500.0 else ""
+	check(items._others_near(1, "foundation_section", Vector3(520.0, 10.0, 0.0)).contains("Oak Hall"), "a foundation on another clan's land: refused with the clan's name")
+	check(items._others_near(1, "campfire", Vector3(520.0, 10.0, 0.0)) == "", "a campfire on clan land is free")
+	check(items._others_near(items.CREW_PEER, "foundation_section", Vector3(520.0, 10.0, 0.0)) == "", "a town crew is not refused by clan land")
+	items.land_why = Callable()
+	check(items.others_in("placenotice01", theirs + Vector3(10.0, 0.0, 0.0), 12.0) and not items.others_in("placenotice01", theirs + Vector3(30.0, 0.0, 0.0), 12.0), "others_in finds another player's foundation inside the circle only")
 	print("placement notices: %d failures" % failures)
 	items._finish_writer()
 	quit(1 if failures > 0 else 0)

@@ -7,6 +7,9 @@ extends RefCounted
 # anyone may leave; the person being voted on has no vote; a clan left with no elder makes its longest member one; an empty clan is gone.
 # Chat: public (everyone on the server), clan, and near (within chat.json near_m of the speaker). Saved in clans.json (world state).
 # Character keys are their login and are never sent to another client: each character has a short tag here instead.
+# Clan land (TODO G13 slice 1, docs/design/CLAN_LAND.md; Claude's picks, open to Dave): an elder claims a circle of land_r_m round where they
+# stand. On it only clan members place permanent things (server_items._others_near asks land_why). One claim a clan; land of a clan with no
+# member in the game for land_lapse_days lapses; a town that grows over it ends its protection there.
 
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const PlayersScript := preload("res://src/stream/server_players.gd")
@@ -29,8 +32,12 @@ const MAKE_ELDER := Net.CLAN_MAKE_ELDER
 const VOTE_KICK := Net.CLAN_VOTE_KICK
 const VOTE_YES := Net.CLAN_VOTE_YES
 const VOTE_NO := Net.CLAN_VOTE_NO
+const CLAIM := Net.CLAN_CLAIM
+const UNCLAIM := Net.CLAN_UNCLAIM
+const NpcCamp := preload("res://src/shared/npc_camp.gd")
+const LAPSE_CHECK_S := 60.0
 
-var cfg: Dictionary = {"near_m": 50.0, "max_chars": 200, "gap_s": 0.5, "clan_name_min": 3, "clan_name_max": 24}
+var cfg: Dictionary = {"near_m": 50.0, "max_chars": 200, "gap_s": 0.5, "clan_name_min": 3, "clan_name_max": 24, "land_r_m": 30.0, "land_camp_m": 200.0, "land_gap_s": 300.0, "land_lapse_days": 30.0}
 var store_dir: String = ""      # "" = not saved (tests)
 var key_of: Callable            # (peer) -> character key, "" none
 var name_of: Callable           # (peer) -> character name as its client shows it
@@ -41,8 +48,13 @@ var send_page: Callable         # (peer, page Dictionary)
 var goal_event: Callable        # (peer, event)
 var unstuck: Callable           # (peer): the line "/unstuck" (server_items.unstuck, R-PLAYER-UNSTUCK); never said aloud
 var now_ms: Callable = func() -> int: return Time.get_ticks_msec()
+var now_s: Callable = func() -> float: return Time.get_unix_time_from_system()   # real time, for land: it is saved
+var town_near: Callable         # (x, z, reach_m) -> bool: a town's built circle comes within reach_m of x, z (server_town); unset: no towns
+var others_in: Callable         # (key, Vector3 centre, r) -> bool: something owned by a player outside key's clan stands within r (server_items)
+var camp_near: Callable = func(at: Vector3, reach_m: float) -> bool: return Vector2(at.x, at.z).distance_to(NpcCamp.tree_spot()) <= reach_m or NpcCamp.within_keep(at)
 
-var clans: Dictionary = {}      # clan id -> {"name", "members": {key: {"elder": bool, "n": join order}}, "invited": {key: inviter name}, "votes": {target key: {voter key: bool}}}
+var clans: Dictionary = {}      # clan id -> {"name", "members": {key: {"elder": bool, "n": join order}}, "invited": {key: inviter name}, "votes": {target key: {voter key: bool}},
+								#   "land": {"x", "z", "r", "by": claimer name, "seen": unix s a member was last in the game} (none: no land), "land_t": unix s of the last claim or give-up}
 var names: Dictionary = {}      # key -> the character's last known name
 var tags: Dictionary = {}       # key -> its tag
 var next_n: int = 1
@@ -52,6 +64,7 @@ var _said_ms: Dictionary = {}   # peer -> ms of its last chat line
 var _acted_ms: Dictionary = {}  # peer -> ms of its last clan act
 var _dirty: bool = false
 var _save_in: float = SAVE_EVERY_S
+var _lapse_in: float = LAPSE_CHECK_S
 var _unreadable: bool = false   # clans.json is there but could not be read: never written over
 
 
@@ -220,11 +233,100 @@ func act(peer: int, kind: int, who: String, text: String) -> void:
 			mine["votes"][target][key] = kind == VOTE_YES
 			_dirty = true
 			_settle(id)
+		CLAIM:
+			var why: String = _claim_why(peer, key, id, elder)
 
-	if kind in [INVITE, MAKE_ELDER, VOTE_KICK, VOTE_YES, VOTE_NO]:
+			if why != "":
+				_refuse(peer, why)
+				return
+
+			var spot: Vector3 = position_of.call(peer)
+			mine["land"] = {"x": snappedf(spot.x, 0.1), "z": snappedf(spot.z, 0.1), "r": float(cfg["land_r_m"]), "by": _name(peer), "seen": float(now_s.call())}
+			mine["land_t"] = float(now_s.call())
+			_dirty = true
+			_tell_clan(id, CLAN, "", "%s claimed land for the clan: a circle of %d m round where they stood. Only clan members build there." % [_name(peer), int(cfg["land_r_m"])])
+		UNCLAIM:
+			if not elder or not mine.has("land"):
+				_send_page(peer)
+				return
+
+			mine.erase("land")
+			mine["land_t"] = float(now_s.call())
+			_dirty = true
+			_tell_clan(id, CLAN, "", "%s gave up the clan's land. Anyone may build there now." % _name(peer))
+
+	if kind in [INVITE, MAKE_ELDER, VOTE_KICK, VOTE_YES, VOTE_NO, CLAIM, UNCLAIM]:
 		_pages(id)   # every member's open Clan page shows the change (new elder, a vote's buttons and count)
 
 	_send_page(peer)
+
+
+# Why this elder cannot claim land where they stand now, "" when they can.
+func _claim_why(peer: int, key: String, id: String, elder: bool) -> String:
+	if id == "" or not elder:
+		return "Only a clan elder can claim land for the clan."
+
+	if clans[id].has("land"):
+		return "Your clan has land already. Give it up first to claim land in another place."
+
+	if float(now_s.call()) - float(clans[id].get("land_t", -1.0e12)) < float(cfg["land_gap_s"]):
+		return "Your clan changed its land a short time ago. Wait a few minutes, then try again."
+
+	var at: Variant = position_of.call(peer)
+
+	if at == null:
+		return "The game does not know where you are yet. Try again in a moment."
+
+	var spot: Vector3 = at
+	var r: float = float(cfg["land_r_m"])
+
+	for other in clans:
+		var land: Dictionary = clans[other].get("land", {})
+
+		if other != id and not land.is_empty() and Vector2(spot.x - float(land["x"]), spot.z - float(land["z"])).length() < r + float(land["r"]):
+			return "That is too close to the land of the clan %s." % clans[other]["name"]
+
+	if town_near.is_valid() and bool(town_near.call(spot.x, spot.z, r)):
+		return "That is too close to a town. Clan land cannot reach into a town."
+
+	if camp_near.is_valid() and bool(camp_near.call(spot, float(cfg["land_camp_m"]))):
+		return "That is too close to the traders' camp. Claim land at least %d m from it, so new players have room to build." % int(cfg["land_camp_m"])
+
+	if others_in.is_valid() and bool(others_in.call(key, spot, r)):
+		return "Someone outside the clan has things on this land. Claim land where only your clan's things stand."
+
+	return ""
+
+
+# Why this character may not put a permanent thing at spot: another clan's land (G13), "" when free. A town's built circle that grew over the
+# land ends the protection there (the town's own rules hold).
+func land_why(key: String, spot: Vector3) -> String:
+	var own: String = str(_member_of.get(key, ""))
+
+	for id in clans:
+		var land: Dictionary = clans[id].get("land", {})
+
+		if id == own or land.is_empty() or Vector2(spot.x - float(land["x"]), spot.z - float(land["z"])).length() > float(land["r"]):
+			continue
+
+		if town_near.is_valid() and bool(town_near.call(spot.x, spot.z, 0.0)):
+			return ""
+
+		return "This is the land of the clan %s. Only its members build here." % clans[id]["name"]
+
+	return ""
+
+
+# Land of a clan with no member in the game for land_lapse_days is given up (an abandoned claim never holds land for ever).
+func _lapse_land() -> void:
+	var now: float = float(now_s.call())
+
+	for id in clans:
+		var land: Dictionary = clans[id].get("land", {})
+
+		if not land.is_empty() and now - float(land.get("seen", now)) > float(cfg["land_lapse_days"]) * 86400.0:
+			clans[id].erase("land")
+			_dirty = true
 
 
 func _refuse(peer: int, why: String) -> void:
@@ -345,6 +447,10 @@ func joined(peer: int) -> void:
 	_tag(key)
 	var id: String = str(_member_of.get(key, ""))
 
+	if id != "" and clans[id].has("land"):
+		clans[id]["land"]["seen"] = float(now_s.call())   # a member is in the game: the land is kept (_lapse_land)
+		_dirty = true
+
 	if id != "" and bool(clans[id]["members"][key]["elder"]):
 		for target in clans[id]["votes"]:
 			if target != key and not (clans[id]["votes"][target] as Dictionary).has(key):
@@ -365,7 +471,7 @@ func joined(peer: int) -> void:
 func page_of(peer: int) -> Dictionary:
 	var key: String = _key(peer)
 	var id: String = str(_member_of.get(key, ""))
-	var page: Dictionary = {"clan": "", "elder": false, "members": [], "votes": [], "invites": [], "free": []}
+	var page: Dictionary = {"clan": "", "elder": false, "members": [], "votes": [], "invites": [], "free": [], "land": []}
 	var on: Dictionary = {}
 
 	for other in _online():
@@ -386,6 +492,12 @@ func page_of(peer: int) -> Dictionary:
 			var yes: int = ballots.values().count(true)
 			var needed: int = _elders(id).filter(func(e) -> bool: return e != target).size()
 			page["votes"].append([_tag(target), str(_display(target)), page["elder"] and target != key and not ballots.has(key), yes, needed])
+
+		var land: Dictionary = clan.get("land", {})
+		var here: Variant = position_of.call(peer) if position_of.is_valid() else null
+
+		if not land.is_empty():   # [radius m, who claimed it, this player stands on it]: no place or direction (R-MAP-NO-GPS)
+			page["land"] = [int(land["r"]), str(land["by"]), here != null and Vector2((here as Vector3).x - float(land["x"]), (here as Vector3).z - float(land["z"])).length() <= float(land["r"])]
 
 		if page["elder"]:
 			for other_key in on:
@@ -490,6 +602,11 @@ func forget_peer(peer: int) -> void:
 
 func tick(real_dt: float) -> void:
 	_save_in -= real_dt
+	_lapse_in -= real_dt
+
+	if _lapse_in <= 0.0:
+		_lapse_in = LAPSE_CHECK_S
+		_lapse_land()
 
 	if _dirty and _save_in <= 0.0:
 		save()

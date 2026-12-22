@@ -90,10 +90,11 @@ func place(peer: int, at: Vector3, yaw_deg: int, lift: int, kind: String, bluepr
 		if NpcCamp.within_keep(p):
 			return _refuse(peer, _sentence(PlacementRules.reason_text(NpcCamp.keep_reason(p))))
 
-	var near: String = host._others_near(peer, kind, s["pos"])   # R-BUILD-CLAN-OWN
+	for p in [at, s["pos"], far]:   # both ends and the middle: a bridge never reaches onto another clan's land (G13)
+		var near: String = host._others_near(peer, kind, p)   # R-BUILD-CLAN-OWN
 
-	if near != "":
-		return _refuse(peer, near)
+		if near != "":
+			return _refuse(peer, near)
 
 	var blocker: String = _in_the_way(room)
 

@@ -10214,8 +10214,10 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		_say(peer, PlacementRules.reason_text(NpcCamp.keep_reason(at)).left(1).to_upper() + PlacementRules.reason_text(NpcCamp.keep_reason(at)).substr(1) + ".")   # the ghost's own rule (PlacementRules.blocked)
 		return
 
-	if _others_near(peer, str(_structure_of_kit(kit_id).get("kind", "")), at) != "":
-		_say(peer, OTHERS_NEAR_SAY)   # R-BUILD-CLAN-OWN; the ghost asks the same (_wheel_ask)
+	var near_why: String = _others_near(peer, str(_structure_of_kit(kit_id).get("kind", "")), at)
+
+	if near_why != "":
+		_say(peer, near_why)   # R-BUILD-CLAN-OWN, or another clan's land (G13); the ghost asks the same (_wheel_ask)
 		return
 
 	var on_grid: Array = PlacementRules.snap(_structures_cfg, kit_id, at, yaw_deg, _foundation_rows(), clampi(lift_steps, 0, 1), free)   # lift_steps is also a roof panel's rise (0) or fall (1) from where it rests
@@ -28002,6 +28004,23 @@ func _same_side(owner: String, key: String) -> bool:
 # same (_wheel_ask), so it is red where this refuses. Thread's pick, open to Dave: 10 m.
 var others_near_m: float = 10.0   # tests of worlds saved before the rule set 0
 const OTHERS_NEAR_SAY := "That is too close to another player's building. Build farther away, or join their clan."
+var land_why: Callable   # (key, Vector3) -> String: why another clan's land refuses a permanent thing here (server_clans.land_why, G13); unset: no land
+
+
+# True when something owned by a player outside key's clan stands within r of centre (a clan claims land only where nobody else's things stand, G13).
+func others_in(key: String, centre: Vector3, r: float) -> bool:
+	for id in _ids_near(centre, r):
+		var it: Dictionary = _items.get(id, {})
+
+		if it.is_empty() or not it.has("struct") or Vector2((it["pos"] as Vector3).x - centre.x, (it["pos"] as Vector3).z - centre.z).length() > r:
+			continue
+
+		var owner: String = str(it["struct"].get("owner", ""))
+
+		if owner != "" and not _same_side(owner, key):
+			return true
+
+	return false
 
 
 func _is_permanent(kind: String) -> bool:
@@ -28010,10 +28029,14 @@ func _is_permanent(kind: String) -> bool:
 
 
 func _others_near(peer: int, kind: String, spot: Vector3) -> String:
-	if kind == "" or others_near_m <= 0.0 or not _is_permanent(kind) or (admin_mode_on.is_valid() and bool(admin_mode_on.call(peer))):
+	if kind == "" or not _is_permanent(kind) or (admin_mode_on.is_valid() and bool(admin_mode_on.call(peer))):
 		return ""
 
 	var key: String = str(_peer_key.get(peer, ""))
+	var land: String = str(land_why.call(key, spot)) if land_why.is_valid() and peer != CREW_PEER else ""   # another clan's land (G13); a town crew builds the town
+
+	if land != "" or others_near_m <= 0.0:
+		return land
 
 	for id in _ids_near(spot, others_near_m):
 		var it: Dictionary = _items.get(id, {})

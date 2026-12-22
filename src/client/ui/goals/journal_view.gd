@@ -525,6 +525,20 @@ func _show_clan() -> void:
 			var tag: String = str(other[0])
 			_right.add_child(_link("Invite %s" % other[1], func() -> void: _clan_do(Net.CLAN_INVITE, tag)))
 
+	_right.add_child(_section("Clan land"))   # G13 slice 1: [radius m, who claimed it, you stand on it]
+	var land: Array = clan.get("land", [])
+
+	if land.size() >= 3:
+		_right.add_child(_text("%s claimed a circle of %d m for the clan. Only clan members build there.%s" % [land[1], int(land[0]), " You stand on it now." if bool(land[2]) else ""], 22, ArtKit.CREAM))
+
+		if elder:
+			_right.add_child(_link("Give up the land", func() -> void: _clan_do(Net.CLAN_UNCLAIM)))
+	else:
+		_right.add_child(_text("The clan has no land. An elder claims the circle round where they stand; then only clan members build there.", 22, ArtKit.DIM if not elder else ArtKit.CREAM))
+
+		if elder:
+			_right.add_child(_link("Claim land here", func() -> void: _clan_do(Net.CLAN_CLAIM)))
+
 	_right.add_child(_section("Leave"))
 	_right.add_child(_link("Leave the clan", func() -> void: _clan_do(Net.CLAN_LEAVE)))
 

@@ -16,6 +16,8 @@ var heard: Array = []      # [peer, channel, from, text]
 var pages: Dictionary = {} # peer -> last page
 var goals: Array = []
 var clock: int = 0
+var unix: float = 1.0e9    # real seconds, for clan land
+var lone_thing: bool = false   # a non-member's thing stands on the land asked about
 
 
 func check(ok: bool, what: String) -> void:
@@ -187,5 +189,84 @@ func _init() -> void:
 	check(e._member_of.get("kb", "") == fort and str(pages[2]["clan"]) == "Hill Fort" and (pages[2]["invites"] as Array).is_empty(), "Bob presses Join and is in Hill Fort")
 	check(goals.has([2, "clan_joined"]), "joining counts Bob's clan goal")
 
+	land_tests()
 	print("test_clans: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+func last_said(peer: int) -> String:
+	var mine: Array = heard_by(peer, ClansScript.CLAN)
+	return str(mine[-1][3]) if not mine.is_empty() else ""
+
+
+# Clan land (TODO G13 slice 1, docs/design/CLAN_LAND.md): an elder claims the circle round where they stand; other clans, towns, the traders'
+# camp and other players' things refuse a claim; only members build on it; give up, the wait between claims, a town over it, and the lapse.
+func land_tests() -> void:
+	var f = make()
+	playing = [1, 2, 3]
+	at = {1: Vector3(1000.0, 0.0, 0.0), 2: Vector3(30.0, 0.0, 0.0), 3: Vector3(80.0, 0.0, 0.0)}
+	f.now_s = func() -> float: return unix
+	f.others_in = func(_key: String, _centre: Vector3, _r: float) -> bool: return lone_thing
+	f.camp_near = func(spot: Vector3, reach: float) -> bool: return Vector2(spot.x - 5000.0, spot.z).length() <= reach
+	f.town_near = func(x: float, z: float, reach: float) -> bool: return Vector2(x - 3000.0, z).length() <= 200.0 + reach
+
+	for peer in playing:
+		f.joined(peer)
+
+	act(f, 1, Net.CLAN_FOUND, "", "Oak Hall")
+	act(f, 3, Net.CLAN_FOUND, "", "Elm Fen")
+	act(f, 1, Net.CLAN_INVITE, tag_of(f, 2))
+	act(f, 2, Net.CLAN_ACCEPT, str(f._member_of["ka"]))
+	var oak: String = f._member_of["ka"]
+	var elm: String = f._member_of["kc"]
+	act(f, 2, Net.CLAN_CLAIM)
+	check(not f.clans[oak].has("land"), "a member who is not an elder cannot claim land")
+	act(f, 1, Net.CLAN_CLAIM)
+	check(f.clans[oak].has("land") and int(pages[1]["land"][0]) == 30 and bool(pages[1]["land"][2]), "Ann claims 30 m round her and her page says she stands on it")
+	check((pages[2]["land"] as Array).size() == 3 and not bool(pages[2]["land"][2]) and str(pages[2]["land"][1]) == "Ann", "Bob's page shows the land and who claimed it")
+	check(not JSON.stringify(pages[1]["land"]).contains("1000"), "the page gives no place (R-MAP-NO-GPS)")
+	check(f.land_why("kc", Vector3(1010.0, 5.0, 0.0)).contains("Oak Hall"), "Cat, of another clan, may not build on Oak Hall's land")
+	check(f.land_why("kb", Vector3(1010.0, 5.0, 0.0)) == "" and f.land_why("kc", Vector3(1040.0, 5.0, 0.0)) == "", "a member builds there; outside the circle is free")
+	check(f.land_why("loner", Vector3(1010.0, 5.0, 0.0)) != "", "a player in no clan may not build there either")
+	act(f, 1, Net.CLAN_CLAIM)
+	check(last_said(1).contains("land already"), "one claim a clan")
+	at[3] = Vector3(1050.0, 0.0, 0.0)
+	act(f, 3, Net.CLAN_CLAIM)
+	check(not f.clans[elm].has("land") and last_said(3).contains("Oak Hall"), "a claim may not overlap another clan's land")
+	at[3] = Vector3(3100.0, 0.0, 0.0)
+	act(f, 3, Net.CLAN_CLAIM)
+	check(not f.clans[elm].has("land") and last_said(3).contains("town"), "a claim may not reach into a town's circle")
+	at[3] = Vector3(5100.0, 0.0, 0.0)
+	act(f, 3, Net.CLAN_CLAIM)
+	check(not f.clans[elm].has("land") and last_said(3).contains("camp"), "a claim may not be within 200 m of the traders' camp")
+	at[3] = Vector3(2000.0, 0.0, 0.0)
+	lone_thing = true
+	act(f, 3, Net.CLAN_CLAIM)
+	check(not f.clans[elm].has("land") and last_said(3).contains("outside the clan"), "a claim may not hold another player's things")
+	lone_thing = false
+	act(f, 3, Net.CLAN_CLAIM)
+	check(f.clans[elm].has("land"), "Cat claims land where nobody else's things stand")
+	f.town_near = func(_x: float, _z: float, _reach: float) -> bool: return true
+	check(f.land_why("kc", Vector3(1010.0, 5.0, 0.0)) == "", "a town grown over the land ends its protection there")
+	f.town_near = func(x: float, z: float, reach: float) -> bool: return Vector2(x - 3000.0, z).length() <= 200.0 + reach
+	act(f, 2, Net.CLAN_UNCLAIM)
+	check(f.clans[oak].has("land"), "only an elder gives the land up")
+	act(f, 1, Net.CLAN_UNCLAIM)
+	check(not f.clans[oak].has("land") and f.land_why("kc", Vector3(1010.0, 5.0, 0.0)) == "" and (pages[2]["land"] as Array).is_empty(), "Ann gives the land up: anyone builds there, and Bob's page shows no land")
+	act(f, 1, Net.CLAN_CLAIM)
+	check(not f.clans[oak].has("land") and last_said(1).contains("Wait"), "a new claim waits land_gap_s after the last change")
+	unix += 400.0
+	act(f, 1, Net.CLAN_CLAIM)
+	check(f.clans[oak].has("land"), "after the wait the clan claims again")
+	unix += 20.0 * 86400.0
+	f.joined(1)   # Ann plays: Oak Hall's land is kept
+	unix += 20.0 * 86400.0
+	f.tick(61.0)
+	check(f.clans[oak].has("land") and not f.clans[elm].has("land"), "land with no member in the game for 30 days lapses; land a member visited stays")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify({"clans": f.clans, "names": f.names, "tags": f.tags, "next": f.next_n}))
+	var g = make()
+	g.load_from(saved)
+	check(g.land_why("kc", Vector3(1010.0, 5.0, 0.0)).contains("Oak Hall"), "the land is saved with the clan")
+	act(f, 1, Net.CLAN_LEAVE)
+	act(f, 2, Net.CLAN_LEAVE)
+	check(not f.clans.has(oak) and f.land_why("kc", Vector3(1010.0, 5.0, 0.0)) == "", "a clan with no members left has no land")

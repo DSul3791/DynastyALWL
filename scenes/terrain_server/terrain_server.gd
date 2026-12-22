@@ -561,6 +561,17 @@ func _ready() -> void:
 	net.look_reported.connect(func(peer_id: int, _n: String, _b: String, _c: String) -> void: clans.joined(peer_id))   # after set_look: the name is known
 	clans.unstuck = items.unstuck   # "/unstuck" in chat (R-PLAYER-UNSTUCK)
 	items.same_clan = clans.same_clan   # a clan mate may build round you (R-BUILD-NO-WALL-IN)
+	items.land_why = clans.land_why   # another clan's land (G13 clan land)
+	clans.others_in = items.others_in   # a claim holds no other player's things
+	clans.town_near = func(x: float, z: float, reach_m: float) -> bool:   # town_work is made later in _ready: read when a claim or a build asks
+		if town_work == null:
+			return false
+
+		for t in town_work.towns:
+			if Vector2(x - float(t["x"]), z - float(t["z"])).length() <= float(t["radius_m"]) + reach_m:
+				return true
+
+		return false
 	net.chat_said.connect(clans.say)
 	net.clan_acted.connect(clans.act)
 	@warning_ignore("confusable_local_declaration")

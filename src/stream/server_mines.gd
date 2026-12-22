@@ -128,6 +128,13 @@ func place(peer: int, at: Vector3, yaw_deg: int, code: int, blueprint: Dictionar
 		host._say(peer, refused)
 		return refused
 
+	for p in [origin, middle]:   # near another player's building, or on another clan's land (R-BUILD-PLACE-FREE, G13), as every other piece
+		var near: String = host._others_near(peer, KIND, p)
+
+		if near != "":
+			host._say(peer, near)
+			return near
+
 	var full: int = _solid_now(c, origin, yaw, pitch)
 
 	if full <= 0 and host.ground_height.is_valid():
