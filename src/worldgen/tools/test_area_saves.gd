@@ -423,6 +423,14 @@ func _init() -> void:
 		if not ev_back._items[id].has("tree") and not ev_back._items[id].has("scatter") and not ev_back._items[id].has("struct"):
 			kid = int(id)
 
+	check(kid >= 0, "a loose item to copy")
+
+	if kid < 0:
+		wipe()
+		print("Test done: %d pass, %d fail" % [passes, failures])
+		quit(1)
+		return
+
 	var kept_first: Dictionary = ev_back._area_copy(kid)
 	check(is_same(ev_back._area_copy(kid), kept_first), "an unchanged item's save copy is kept and used again")
 	ev_back._items[kid]["count"] = int(ev_back._items[kid]["count"]) + 1

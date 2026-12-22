@@ -2742,8 +2742,6 @@ static func area_key_of(x: float, z: float) -> String:
 	return "%d_%d" % [int(floor(x / AREA_M)), int(floor(z / AREA_M))]
 
 
-# A world item as the writer saves it: a set trap also carries what a restart keeps of its state (server_traps.saved_state: its run note,
-# away clock and the catch it holds), worked out here on the main thread since the writer cannot read the other items.
 # The copy of an area item for a periodic save: the last one again while the item's save hash (_save_sig_of) is unchanged. One changed
 # item in a busy area (a town: the #2768 live run, 318 ms) deep-copied every item in that area at every save. The hash rounds countdowns
 # to AREA_STEP_S, so a kept copy's countdowns are at most one step old: the same as an area not written at that save. Side items (lights,
@@ -2771,11 +2769,14 @@ func _area_copy(id: int) -> Dictionary:
 
 
 # A trap, mine shaft, bridge or raft: _save_copy asks its own code for the saved state, which the item's hash may not cover.
+# Keep in step with the branches of _save_copy that call other code.
 func _state_elsewhere(it: Dictionary) -> bool:
 	var kind: String = str(it["struct"].get("kind", ""))
 	return (_traps != null and _traps.is_kind(kind)) or _mines.is_mine(kind) or _bridges.is_bridge(it) or _rafts.is_raft(it)
 
 
+# A world item as the writer saves it: a set trap also carries what a restart keeps of its state (server_traps.saved_state: its run note,
+# away clock and the catch it holds), worked out here on the main thread since the writer cannot read the other items.
 func _save_copy(id: int) -> Dictionary:
 	var out: Dictionary = _items[id].duplicate(true)
 
@@ -2824,7 +2825,7 @@ static func _kept_transient(st: Dictionary) -> bool:
 # The hash of what a world item's saved row holds, its countdowns in AREA_STEP_S steps. The live record is changed only for the native hash and put
 # back at once, value for value, in place (its keys keep their order). Anything not named here is hashed as it is: a change there marks the area.
 # Written out field by field, with no arrays made, since it runs for every item once a pass. The hash is 32 bits: a change that hashes the
-# same as before (about one in four billion) waits for the next change in its area or the shutdown save, which writes every area exactly.
+# same as before (about one in four billion) waits for the next change of that item (its kept copy, _area_copy) or the shutdown save, which writes every area exactly.
 func _save_sig_of(it: Dictionary) -> int:
 	var has_left: bool = it.has("left")
 	var left: Variant = it.get("left")
@@ -24557,9 +24558,6 @@ func _vitals_spread(delta: float) -> void:
 	_vitals_tick(SLOW_TICK_S, due, spent_of, lit_fresh, true)
 
 
-# `only` (with `spent_of`, peer -> its own seconds since its last vitals): those players only, each by its own elapsed time (_vitals_spread).
-# Empty: every player by `spent`, as before (tests call it so). `light_ok`: a player whose full look is not yet due (vitals_full_s) gets only
-# breath, strain and the death check this look (_vitals_spread); otherwise every look is a full one.
 const VITALS_LOG_MS := 40.0   # a vitals look this long logs where its time went ("vitals slow"; #2768 live run: vitals 195 ms in one tick)
 var _vit_us: Dictionary = {}   # part -> usec in this _vitals_tick
 var _vit_t: int = 0
@@ -24572,6 +24570,9 @@ func _vit_lap(part: String) -> void:
 	_vit_t = now
 
 
+# `only` (with `spent_of`, peer -> its own seconds since its last vitals): those players only, each by its own elapsed time (_vitals_spread).
+# Empty: every player by `spent`, as before (tests call it so). `light_ok`: a player whose full look is not yet due (vitals_full_s) gets only
+# breath, strain and the death check this look (_vitals_spread); otherwise every look is a full one.
 func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit_fresh: bool = true, light_ok: bool = false) -> void:
 	var health_max: float = float(_vitals_cfg.get("health_max", 100))
 	var base_spent: float = spent
@@ -24612,6 +24613,7 @@ func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit
 				var died_light: bool = kill(peer, str(_death_cause.get(peer, "drowning")))
 				_in_vitals = true
 				_vitals_forget(peer)
+				_vit_lap("death")
 
 				if died_light:
 					_vit_full.erase(peer)
