@@ -648,12 +648,13 @@ func crew_dig(id: int, k: int, material: String) -> Dictionary:
 
 
 # A town miner's dig of a pit (ore vein stage 4, server_town _pit_step): one sphere of dig_r_m at `centre`, as a shaft's grid dig. Ground the dig does
-# not change (air over a hollow) gives nothing and is no refusal.
-func crew_pit_dig(centre: Vector3, material: String) -> Dictionary:
-	return _crew_dig_at(centre, float(cfg().get("dig_r_m", 1.2)), material, true)
+# not change (air over a hollow) gives nothing and is no refusal. `ground` > 0: a town dig pit (clay, dirt, worms; sand on a beach): its soil gives
+# the shovel's ground yield, `ground` shovel digs a sphere (server_items crew_ground_yield).
+func crew_pit_dig(centre: Vector3, material: String, ground: int = 0) -> Dictionary:
+	return _crew_dig_at(centre, float(cfg().get("dig_r_m", 1.2)), material, true, ground)
 
 
-func _crew_dig_at(centre: Vector3, r: float, material: String, open: bool) -> Dictionary:
+func _crew_dig_at(centre: Vector3, r: float, material: String, open: bool, ground: int = 0) -> Dictionary:
 	if (host.ground_ready.is_valid() and not bool(host.ground_ready.call(centre.x, centre.z))) or not host._resources_ready():
 		return {"wait": true}
 
@@ -688,6 +689,8 @@ func _crew_dig_at(centre: Vector3, r: float, material: String, open: bool) -> Di
 	elif not is_nan(top) and top - centre.y >= float(vc.get("soil_m", 1.5)):
 		var row: Array = vc.get("stone_per_dig", [1, 2])
 		goods[host.table.number_of("stone")] = randi_range(int(row[0]), int(row[1]))
+	elif ground > 0:
+		goods = host.crew_ground_yield(centre, ground)
 
 	var up: Vector3 = centre + Vector3(0.0, host.DIG_DEPTH_M, 0.0)
 	host._fell_undermined(CREW_PEER, up)

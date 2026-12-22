@@ -1152,6 +1152,7 @@ func tick(_delta: float) -> void:
 		_reopen_tools(t)
 		_routines(t)
 		_vein_day(t, _ore_need(t))   # Tom: mine a found vein or not (ore vein plan stage 1)
+		_dig_pit_day(t)   # Pax: a clay pit or a beach sand dig when the yard runs low (Dave 22 Dec 2026)
 		_dirty = true
 		var reserve: int = 0   # tools come after all the wages, and only from the funds above tools.tool_reserve_days of wages (coordinator 20 Dec 2026: 3 copper axes took the funds from 408 to 89)
 
@@ -1804,7 +1805,7 @@ func _town_makes(t: Dictionary, item: String) -> bool:
 
 	var sm: Dictionary = _smelt_cfg(t, item)
 	var ore: String = str(sm.get("ore", ""))
-	return ore != "" and ((cfg.get("free_goods", []) as Array).has(ore) or _yard_count(t, ore) > 0)   # sand for glass: dug at no cost
+	return (ore != "" and ((cfg.get("free_goods", []) as Array).has(ore) or _yard_count(t, ore) > 0 or _dig_open(t, ore))) or _dig_open(t, item)   # sand for glass: the yard's or a sand pit's
 
 
 # One craft of recipe r (times `times` for the needs list) from the smith's stock and the yard's piles: true when made (its needs taken). Short:
@@ -1932,7 +1933,7 @@ func _part_ingots(t: Dictionary, item: String, count: int, out: Dictionary, dept
 			out[nid] = int(out.get(nid, 0)) + int(need[1]) * times
 
 
-# The smelters' step: up to smelt_a_step of one ore (works[w].smelt[out].per of it a unit out; a free good such as sand at no cost) off the
+# The smelters' step: up to smelt_a_step of one ore (works[w].smelt[out].per of it a unit out; a free_goods item at no cost) off the
 # yard's piles, then the ore Tom bought, into its ingots or panes while the yard holds fewer than keep_ingots of them, burning fuel (charcoal,
 # else coal) an ore. Without fuel the order lists charcoal for Tom (the kiln's comes first, off the yard).
 func _smelt_step(t: Dictionary, job: Dictionary, needs: Array) -> bool:
@@ -3821,6 +3822,12 @@ func _lot_taken(t: Dictionary, w: String, rect: Dictionary) -> bool:
 		if not bool(cfg.get("works", {}).get(other, {}).get("lot_free", false)) and mine.intersects(_lot_box(job["rect"])):
 			return true
 
+	for pit in t.get("pits", []):   # a pit (ore or dig pit): no building is levelled over it
+		var b: Array = pit["box"]
+
+		if mine.intersects(Rect2(float(b[0]), float(b[2]), float(b[1]) - float(b[0]), float(b[3]) - float(b[2]))):
+			return true
+
 	return false
 
 
@@ -4546,8 +4553,8 @@ func _mine_close(t: Dictionary, job: Dictionary, why: String) -> bool:
 # ramp), dug in layers of pit.layer_m; a road to the ramp's top and a drop-off site by it; one "pit" order a layer. All deposit pits are small
 # (12 m deep at most): no wagon road into the pit yet (thread pick, open to Dave). Numbers in town.json "pit" are the thread's picks. ---
 
-func _plan_pit(t: Dictionary, f: Dictionary) -> bool:
-	var pc: Dictionary = cfg.get("pit", {})
+func _plan_pit(t: Dictionary, f: Dictionary, dig: String = "") -> bool:
+	var pc: Dictionary = (cfg.get("pit", {}) as Dictionary).merged(cfg.get("dig_pits", {}).get(dig, {}), true) if dig != "" else cfg.get("pit", {})
 	var c: Vector2 = Vector2(float(f["x"]), float(f["z"]))
 	var yaw: float = float(f.get("yaw", 0.0))
 	var axis: Vector2 = Vector2.from_angle(yaw)   # the long way (the oval's a)
@@ -4559,11 +4566,11 @@ func _plan_pit(t: Dictionary, f: Dictionary) -> bool:
 	var half_w: float = float(f.get("b", 7.0)) + float(pc.get("margin_m", 2.0))
 	var u0: float = -half_l - (depth / ramp - depth / wall)   # the ramp end reaches out so the floor keeps its size
 	var u1: float = half_l
-	var clear: float = float(cfg.get("mine", {}).get("water_clear_m", 12.0))
+	var clear: float = float(pc.get("water_clear_m", cfg.get("mine", {}).get("water_clear_m", 12.0)))
 
 	for q in [Vector2(u0, -half_w), Vector2(u0, half_w), Vector2(u1, -half_w), Vector2(u1, half_w), Vector2.ZERO]:
 		if not _dry_round(c + q.rotated(yaw), clear):
-			return _no_mine(t, f, "water near")
+			return _no_mine(t, f, "water near") if dig == "" else false
 
 	var n: int = int(t.get("mines_n", 0)) + 1
 	t["mines_n"] = n
@@ -4587,7 +4594,7 @@ func _plan_pit(t: Dictionary, f: Dictionary) -> bool:
 		layers.append({"u0": lu0, "u1": lu1, "w": lw, "nu": int(ceil((lu1 - lu0) / spacing)), "nv": int(ceil(2.0 * lw / spacing))})
 
 	if layers.is_empty():
-		return _no_mine(t, f, "too small to dig")
+		return _no_mine(t, f, "too small to dig") if dig == "" else false
 
 	var jobs: Array = t["jobs"]
 
@@ -4598,9 +4605,12 @@ func _plan_pit(t: Dictionary, f: Dictionary) -> bool:
 			after.append("%s_%s_p%d" % [t["id"], key, i])
 
 		var ly: Dictionary = layers[i]
-		jobs.append({"id": "%s_%s_p%d" % [t["id"], key, i + 1], "kind": "pit", "name": "the %s pit layer %d" % [str(f["metal"]), i + 1], "layer": i,
+		jobs.append({"id": "%s_%s_p%d" % [t["id"], key, i + 1], "kind": "pit", "name": "the %s pit layer %d" % [str(f["metal"]), i + 1], "layer": i, "layer_m": layer,
 			"c": [c.x, c.y], "yaw": yaw, "u0": ly["u0"], "u1": ly["u1"], "w": ly["w"], "nu": int(ly["nu"]), "nv": int(ly["nv"]), "k": 0, "pack": {}, "area": area,
 			"a": [c.x, c.y], "final": i == layers.size() - 1, "prio": int(cfg.get("mining", {}).get("prio", 600)) + int(pc.get("prio_off", -100)) + i, "after": after})
+		if dig != "":
+			jobs.back()["dig"] = dig   # a dig pit (clay, sand): its soil gives the ground's yield; no vein find, no t["mine"]
+
 		_order_ready(jobs.back())
 
 	var pits: Array = t.get("pits", [])
@@ -4608,10 +4618,17 @@ func _plan_pit(t: Dictionary, f: Dictionary) -> bool:
 	pits.append({"key": key, "c": [c.x, c.y], "yaw": yaw, "u0": u0, "u1": u1, "w": half_w, "wall": wall, "ramp": ramp, "layer": layer, "done": 0, "rows": 0,
 		"box": [c.x - reach, c.x + reach, c.y - reach, c.y + reach]})
 	t["pits"] = pits
+	_dirty = true
+
+	if dig != "":
+		pits.back()["dig"] = dig
+		_log(t, "Pax: a %s pit at %d, %d: %d layers of %s m, %d x %d m at the top; the miners dig it while the yard runs low" % [dig, int(c.x), int(c.y), layers.size(),
+			str(snappedf(layer, 0.1)), int(u1 - u0), int(2.0 * half_w)])
+		return true
+
 	t["mine"]["n"] = n
 	t["mine"]["key"] = key
 	t["mine"]["sections"] = layers.size()
-	_dirty = true
 	_log(t, "Pax: the %s pit at %d, %d: %d layers of %d m (%d m deep), %d x %d m at the top, the ramp at its %s end; the miners dig it layer by layer" % [str(f["metal"]),
 		int(c.x), int(c.y), layers.size(), int(layer), int(depth), int(u1 - u0), int(2.0 * half_w), "west" if axis.x < 0.0 else "east"])
 	return true
@@ -4681,6 +4698,9 @@ func _pit_step(t: Dictionary, job: Dictionary) -> bool:
 
 		_pit_done(t, job, int(job["layer"]) + 1, 0)
 
+		if bool(job.get("final", false)) and job.has("dig"):
+			return _finish(t, job, "%s is dug; the %s pit is done" % [str(job["name"]), str(job["dig"])])
+
 		if bool(job.get("final", false)):
 			_finish(t, job, "%s is dug" % str(job["name"]))
 			_mine_close(t, job, "the pit is dug to the deposit's bottom")
@@ -4689,8 +4709,9 @@ func _pit_step(t: Dictionary, job: Dictionary) -> bool:
 		return _finish(t, job, "%s is dug" % str(job["name"]))
 
 	var p: Vector2 = _pit_point(job, int(job["k"]))
-	var y: float = _ground_at(p) - float(job["layer"]) * float(cfg.get("pit", {}).get("layer_m", 2.0)) - float(cfg.get("pit", {}).get("layer_m", 2.0)) * 0.5
-	var dug: Dictionary = items.crew_pit_dig(Vector3(p.x, y, p.y), _pick_material(job))
+	var layer_m: float = float(job.get("layer_m", cfg.get("pit", {}).get("layer_m", 2.0)))
+	var y: float = _ground_at(p) - float(job["layer"]) * layer_m - layer_m * 0.5
+	var dug: Dictionary = items.crew_pit_dig(Vector3(p.x, y, p.y), _pick_material(job), int(cfg.get("dig_pits", {}).get("digs_a_sphere", 3)) if job.has("dig") else 0)
 
 	if dug.has("wait"):
 		_ground_wait(t, job)
@@ -4702,6 +4723,9 @@ func _pit_step(t: Dictionary, job: Dictionary) -> bool:
 		if not (job.get("pack", {}) as Dictionary).is_empty():
 			_pack_off(t, job)
 			return false
+
+		if job.has("dig"):
+			return _dig_pit_close(t, job, str(dug["why"]))
 
 		return _mine_close(t, job, "%s: %s" % [str(job["name"]), str(dug["why"])])
 
@@ -4744,6 +4768,153 @@ static func _pit_depth(pit: Dictionary, x: float, z: float) -> float:
 			done += float(pit["layer"])   # in a row of the layer already dug
 
 	return maxf(minf(by_wall, done), 0.0)
+
+
+# --- Dig pits (Dave 22 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFp4xggDWz7E2Uxr1aEgsQvNG: "the miners can always start a simple open pit mine to gather
+# clay, and rocks and dirt and worms. they can also establish a place to dig on the beach for sand. if needed."). Once a game day (the wage pay)
+# Pax looks at each dig_pits kind: with a miner on the staff, no open pit of that kind and fewer than keep of its item on the yard, he seeks
+# ground of that kind (grounds: ground_material names; clay also under loam, silt and alluvium, digging.json "under") on rings round the yard
+# (sand: round the sea place first), dry, off the roads and lots, and lays a small pit there with the ore pit's code (_plan_pit, layers,
+# road, drop-off site). Its soil gives the player's shovel yield (crew_pit_dig ground): soil, clay, a worm now and then; stone deeper down.
+# The goods go to the yard by the miners' packs. Numbers in town.json "dig_pits" are the thread's picks, open to Dave. ---
+
+# Whether the town has an open pit that digs `item` (dig_pits kind).
+func _dig_open(t: Dictionary, item: String) -> bool:
+	if not (cfg.get("dig_pits", {}) as Dictionary).has(item):
+		return false
+
+	for job in t.get("jobs", []):
+		if str(job.get("dig", "")) == item and str(job.get("state", "")) != "done":
+			return true
+
+	return false
+
+
+func _dig_pit_day(t: Dictionary) -> void:
+	var dc: Dictionary = cfg.get("dig_pits", {})
+
+	if dc.is_empty() or not t.has("yard") or items == null or not "ground_material" in items or not (items.ground_material as Callable).is_valid() or not (t.get("staff", []) as Array).any(func(id): return str(staff.get(str(id), {}).get("role", "")) == "miner"):
+		return
+
+	for kind in dc:
+		if not dc[kind] is Dictionary or _dig_open(t, str(kind)) or _yard_count(t, str(kind)) >= int(dc[kind].get("keep", 40)):
+			continue
+
+		var spot: Dictionary = _dig_spot(t, str(kind))
+
+		if spot.is_empty():
+			if int(t.get("dig_none_day", -1)) != _day(_now()):
+				_log(t, "Pax: no dry %s ground for a pit near the town" % kind)
+				t["dig_none_day"] = _day(_now())
+
+			continue
+
+		var pc: Dictionary = dc[kind]
+		var f: Dictionary = {"metal": kind, "x": spot["x"], "z": spot["z"], "yaw": float(spot["yaw"]), "a": float(pc.get("half_l_m", 4.0)), "b": float(pc.get("half_w_m", 3.0)),
+			"top": 0.0, "thick": float(pc.get("depth_m", 2.0))}
+		_plan_pit(t, f, str(kind))
+
+
+# A spot for a `kind` pit: the first ring point (rings_m [from, to, step], angles a ring) round the yard (sand: round the sea place, then the
+# yard) whose ground is one of the kind's grounds, dry for its water_clear_m, at least road_clear_m off a road, off the building lots and
+# pit_gap_m from another pit. {"x", "z", "yaw"} (the pit's long way along the ring), or {}.
+func _dig_spot(t: Dictionary, kind: String) -> Dictionary:
+	var pc: Dictionary = (cfg.get("pit", {}) as Dictionary).merged(cfg.get("dig_pits", {}).get(kind, {}), true)
+	var stuff: Callable = items.ground_material if items != null and "ground_material" in items and (items.ground_material as Callable).is_valid() else Callable()
+
+	if not stuff.is_valid():
+		return {}
+
+	var ready: Callable = items.ground_ready if "ground_ready" in items and (items.ground_ready as Callable).is_valid() else Callable()
+
+	if ready.is_valid():   # a tile not in memory is read in the background (a read on the main thread takes seconds): its points wait for another day
+		var look: Callable = stuff
+		stuff = func(x, z): return str(look.call(x, z)) if bool(ready.call(x, z)) else ""
+
+	var tiers: Array = pc.get("grounds", [[kind]])   # the kind's own ground first (clay), then the soils that lie on it
+	var rings: Array = pc.get("rings_m", [60.0, 600.0, 20.0])
+	var froms: Array = [Vector2(float(t["yard"]["x"]), float(t["yard"]["z"]))]
+
+	if pc.has("from") and t.get("places", {}).has(str(pc["from"])):
+		var sea: Array = t["places"][str(pc["from"])]
+		froms.push_front(Vector2(float(sea[0]), float(sea[1])))   # sand: the beach by the sea place before any sandy ground by the yard
+
+	for from in froms:
+		for tier in tiers:
+			var spot: Dictionary = _dig_ring_spot(t, pc, tier, from, rings, stuff)
+
+			if not spot.is_empty():
+				return spot
+
+	return {}
+
+
+# The pit's top outline along its long way (u, the ramp end reaching out at u0) and across (w), as _plan_pit lays it: Vector3(u0, u1, w).
+static func _pit_extent(pc: Dictionary, half_l: float, half_w: float, depth: float) -> Vector3:
+	var u0: float = -half_l - (depth / float(pc.get("ramp_slope", 0.33)) - depth / float(pc.get("wall_slope", 0.8)))
+	return Vector3(u0, half_l, half_w)
+
+
+func _dig_ring_spot(t: Dictionary, pc: Dictionary, grounds: Array, from: Vector2, rings: Array, stuff: Callable) -> Dictionary:
+	if grounds.is_empty():
+		return {}
+
+	var n: int = maxi(int(pc.get("angles", 12)), 1)
+	var margin: float = float(pc.get("margin_m", 2.0))
+	var ext: Vector3 = _pit_extent(pc, float(pc.get("half_l_m", 4.0)) + margin, float(pc.get("half_w_m", 3.0)) + margin, minf(float(pc.get("depth_m", 2.0)), float(pc.get("max_depth_m", 12.0))))
+	var clear: float = float(pc.get("water_clear_m", 8.0))
+	var road: float = float(pc.get("road_clear_m", 8.0))
+	var yard: Rect2 = _lot_box(t["yard"]).grow(road)
+	var r: float = float(rings[0])
+
+	while r <= float(rings[1]):
+		for i in n:
+			var ang: float = TAU * float(i) / float(n)
+			var p: Vector2 = from + Vector2.from_angle(ang) * r
+			var yaw: float = ang + PI * 0.5
+
+			if not grounds.has(str(stuff.call(p.x, p.y))) or (t.get("pits", []) as Array).any(func(q): return Vector2(float(q["c"][0]), float(q["c"][1])).distance_to(p) < float(pc.get("pit_gap_m", 30.0))):
+				continue
+
+			var mid: Vector2 = p + Vector2((ext.x + ext.y) * 0.5, 0.0).rotated(yaw)   # the whole outline with its ramp: the yard, lots, roads and water round it
+			var rect: Dictionary = {"x": mid.x, "z": mid.y, "dir": yaw, "half_l": (ext.y - ext.x) * 0.5, "half_w": ext.z}
+
+			var reach: float = maxf(-ext.x, ext.z) + 2.0   # the square box _plan_pit keeps for the pit (no lot meets it later, _lot_taken)
+			var square: Dictionary = {"x": p.x, "z": p.y, "dir": 0.0, "half_l": reach, "half_w": reach}
+
+			if _lot_box(rect).intersects(yard) or _lot_taken(t, "dig", square):
+				continue
+
+			var ok: bool = true
+
+			for q in [Vector2(ext.x, -ext.z), Vector2(ext.x, ext.z), Vector2(ext.y, -ext.z), Vector2(ext.y, ext.z), Vector2.ZERO]:   # the corners _plan_pit checks
+				var c: Vector2 = p + q.rotated(yaw)
+
+				if not _dry_round(c, clear) or _near_road(t, c, road):
+					ok = false
+					break
+
+			if ok:
+				return {"x": p.x, "z": p.y, "yaw": yaw}
+
+		r += maxf(float(rings[2]), 1.0)
+
+	return {}
+
+
+# A dig pit that cannot go on (a building or a kept place in the way): its open layers end; the next day may lay another pit.
+func _dig_pit_close(t: Dictionary, job: Dictionary, why: String) -> bool:
+	var key: String = str(job["id"]).substr(0, str(job["id"]).rfind("_p"))   # the later layers wait on this one ("after"): their packs are empty
+
+	for j in t.get("jobs", []):
+		if str(j.get("kind", "")) == "pit" and str(j["id"]).substr(0, str(j["id"]).rfind("_p")) == key and str(j.get("state", "")) != "done":
+			j["done"] = true
+			j["state"] = "done"
+			j["workers"] = []
+
+	_dirty = true
+	_log(t, "Pax: %s stops: %s" % [str(job["name"]), why])
+	return true
 
 
 # NPC feet in a town's finished tunnel: the floor of the section over (x, z), else `surface` (terrain_server wraps npcs.ground_height).
