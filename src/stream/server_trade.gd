@@ -666,6 +666,28 @@ func shelf_add(npc_id: String, item_id: String, n: int) -> int:
 	return put
 
 
+# Takes up to n whole units of item_id off the shelf (a town staff member's drink at the inn, TownEvening); returns how many came off.
+func shelf_take(npc_id: String, item_id: String, n: int) -> int:
+	if not has_shop(npc_id) or n <= 0:
+		return 0
+
+	var st: Dictionary = _refresh(npc_id)
+	var take: int = mini(n, maxi(floori(float(st["stock"].get(item_id, 0.0)) + 0.0001), 0))
+
+	if take > 0:
+		st["stock"][item_id] = float(st["stock"][item_id]) - float(take)
+
+	return take
+
+
+# The most the shelf row of item_id holds (0 for no shop or a row it does not stock).
+func shelf_most(npc_id: String, item_id: String) -> int:
+	if not has_shop(npc_id) or not (_shops[npc_id].get("stock", []) as Array).has(item_id):
+		return 0
+
+	return int(_rule(npc_id, item_id)[0])
+
+
 func has_shop(npc_id: String) -> bool:
 	return typeof(_shops.get(npc_id, null)) == TYPE_DICTIONARY
 

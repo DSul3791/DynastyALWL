@@ -107,7 +107,7 @@ var goblin_den_paths: Array = []   # per goblin den (parallel to goblin_dens): P
 var goblin_den_mouths: PackedVector2Array = PackedVector2Array()   # world x, z of the mouth of each cave that has a goblin den: where its goblin group comes out (server_animals lair_mouths)
 var mines: Array = []                  # the tile's abandoned mines (MineSites.plan), in the baked caves' form; carved, scattered and dressed with them
 var camp_caves: Array = []             # the goblin camps' own caves on this tile (CampCaves.plan, goblin_tribes.json camp "dig"), in the same form
-var animal_den_mouths: Dictionary = {}   # species ("bear", "wolf", "fox") -> PackedVector2Array of the world x, z of each cave mouth it dens in (animal_den_species); server_animals cave_den_mouths
+var animal_den_mouths: Dictionary = {}   # species ("bear", "wolf", "fox"; "mine": an abandoned mine's guardian walk, _add_mine_guard_walk) -> PackedVector2Array of the world x, z of each cave mouth it dens in (animal_den_species); server_animals cave_den_mouths
 var animal_den_paths: Dictionary = {}    # species -> Array parallel to animal_den_mouths: PackedVector3Array from the doorstep (ground outside; y is the mouth floor, the server sets the ground) along the cave floor to the den node; empty when the den is not joined (Dave 15 Dec 2026: animals go inside caves)
 var cave_dens: PackedVector3Array = PackedVector3Array()   # every cave den: its node's floor point (world m), for den sounds (Sound thread #211)
 # Cave dressing (Dave 4 Nov 2026; bake: tile_sites._dress_cave; drawn by Kathreen's client view). Flat lists:
@@ -1326,6 +1326,39 @@ func _add_animal_den(cave: Dictionary, mouth_node: int) -> void:
 		cave_bones.append_array(PackedFloat32Array([float(dn[0]), float(dn[1]) - 0.5 * float(dn[4]), float(dn[2]), DEN_SIGN_BEDDING, yaw + 1.3]))
 
 
+# An abandoned mine's guardian walk (docs/TODO.md G5 slice 2; server_mine_guards.gd), under the key "mine" in animal_den_mouths and
+# animal_den_paths (server only; no species is called "mine", so no top-up spawn reads it): the doorstep outside the mouth, the mouth's floor,
+# the floor path from the open cut's end (node 1; node 0 hangs 3 m out over the hillside) to the passage node off the hoard's room, then the
+# room's floor where the old chest stands. No walk when the hoard node is not joined to the mouth.
+func _add_mine_guard_walk(cave: Dictionary) -> void:
+	var nodes: Array = cave.get("nodes", [])
+	var at: Array = cave.get("hoard_at", [])
+
+	if nodes.size() < 2 or at.size() != 3 or (cave.get("mouth", []) as Array).size() != 3:
+		return
+
+	var floor_path: PackedVector3Array = cave_floor_path(cave, 1, int(cave.get("hoard_node", -1)))
+
+	if floor_path.is_empty():
+		return
+
+	var mouth: Vector3 = Vector3(float(cave["mouth"][0]), float(cave["mouth"][1]), float(cave["mouth"][2]))
+	var door: Vector2 = den_doorstep(Vector2(mouth.x, mouth.z), Vector2(floor_path[0].x, floor_path[0].z))
+	var walk: PackedVector3Array = PackedVector3Array([Vector3(door.x, mouth.y, door.y), mouth])
+	walk.append_array(floor_path)
+	var hoard: Vector3 = Vector3(float(at[0]), float(at[1]), float(at[2]))
+
+	if hoard.distance_to(walk[walk.size() - 1]) > 0.1:
+		walk.append(hoard)
+
+	var listed: PackedVector2Array = animal_den_mouths.get("mine", PackedVector2Array())
+	listed.append(door)
+	animal_den_mouths["mine"] = listed   # a packed array is copied on read, so it goes back in
+	var paths: Array = animal_den_paths.get("mine", [])
+	paths.append(walk)
+	animal_den_paths["mine"] = paths
+
+
 # Where the server puts a den's animals: on the ground just outside the mouth's cut (world audit 23 Nov 2026: at the mouth itself 8 of 10 new
 # den animals stood 0.3 to 0.9 m over the cut floor, because animals walk the tile heights, which do not know the cave). From the mouth
 # outward, away from the passage, to the first point outside every cave opening (in_cave_opening); the mouth itself when none is found in 12 m.
@@ -1462,6 +1495,8 @@ func _load_caves(list: Array) -> void:
 			for k in GOBLIN_LITTER_PILES:
 				var turn: float = TAU * float(k) / float(GOBLIN_LITTER_PILES) + 0.7
 				cave_bones.append_array(PackedFloat32Array([goblin_spot.x + cos(turn) * GOBLIN_LITTER_RING_M, goblin_spot.y, goblin_spot.z + sin(turn) * GOBLIN_LITTER_RING_M, 2.0, fposmod(turn * 2.3, TAU)]))
+		elif str(cave.get("cave_kind", "")) == "mine":
+			_add_mine_guard_walk(cave)
 		elif not nodes.is_empty():
 			_add_animal_den(cave, mouth_node)
 

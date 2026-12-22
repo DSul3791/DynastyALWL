@@ -1,0 +1,20 @@
+{
+	"note": "The town wall (TODO.md G4 slice 2, 22 Dec 2026; coordinator picks for Dave, open to his change). Read by src/stream/town_walls.gd. Pax lays a ring of wall_bp pieces (the Palisade) round the founding stone once the town is at min_stage or more, its funds hold funds_min (the goblin raid floor, animals.json raiders.town_raid.wealth_min) and the works in after are laid out (temple too when it is due). The ring's radius: the furthest core lot corner (core works; the hall hall_r_m round its spot; a works with no lot anchor_r_m round its anchor) plus clear_m, at least min_m, at most max_m, rounded so piece_m pieces meet end to end. Where a road crosses the ring the piece is a gate_bp (the Palisade gate); with no road, one gate on the side nearest the hall. A spot inside another building's lot (lot_margin_m) or refused by the server is left out. lay_a_tick spots a tick; one build order (prio). The guards shut every built gate at the end of the work shift and open them at its start. A town band batters the shut gate nearest its den: gate_blows blows force it open (it is shut again at the next dusk, free). retry_days: a ring with no spot left, or whose site was taken down, is laid again that many days later.",
+	"min_stage": 1,
+	"funds_min": 600,
+	"after": ["pavilion", "job_board"],
+	"core": ["town_hall", "inn", "pavilion", "temple", "job_board"],
+	"hall_r_m": 10.0,
+	"anchor_r_m": 10.0,
+	"clear_m": 3.0,
+	"min_m": 18.0,
+	"max_m": 40.0,
+	"piece_m": 2.0,
+	"lot_margin_m": 0.5,
+	"wall_bp": "log_palisade",
+	"gate_bp": "log_palisade_gate",
+	"lay_a_tick": 6,
+	"prio": 497,
+	"retry_days": 2,
+	"gate_blows": 24
+}

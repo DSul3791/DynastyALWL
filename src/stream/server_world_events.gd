@@ -6,6 +6,7 @@ extends RefCounted
 # alive now, else where one was last seen (review G15: a dragon met by nobody that evening is still "seen").
 
 const BanditsScript := preload("res://src/stream/server_bandits.gd")   # way_words: "about 1.5 km north"
+const Weather := preload("res://src/shared/weather.gd")   # season_of_row: a season line goes only where it is that season
 const FILE := "world_events.json"
 const VERSION := 1
 
@@ -16,6 +17,7 @@ var peer_positions: Callable      # () -> {peer: Vector3}, the players online
 var say: Callable                 # (peer, text): a line to one player
 var told_week: int = -1           # the last game week whose event happened (or passed)
 var told_year: int = -1           # the last game year whose Harvest Festival was told (G9)
+var told_lines: Dictionary = {}   # season line day_of_year (String) -> the last game year it was told (G9 winter warning)
 var last_seen: Dictionary = {}    # dragon species -> [x, z, game hour]: where and when one lived at an hourly look (saved)
 var save_soon: Callable           # () -> void: ask the items save set for a save soon (a week told is never told twice after a hard stop)
 var _tried_hour: int = -1         # the game hour of the last try (not saved: one try an hour)
@@ -39,6 +41,7 @@ func tick() -> void:
 	_tried_hour = hours
 	_look_for_dragons()
 	_harvest_festival(floori(hours / 24.0))
+	_season_lines(floori(hours / 24.0))
 	var week_days: int = maxi(int(cfg.get("week_days", 7)), 1)
 	var day: int = floori(hours / 24.0)
 	var week: int = floori(float(day) / float(week_days))
@@ -130,13 +133,66 @@ func _harvest_festival(day: int) -> void:
 		save_soon.call()
 
 
+# G9 winter (world_events.json season_lines): on each line's day of the year, from the first hour the server sees, every player online hears
+# it, once a game year: a week before winter, stock up; the first day of winter, the cold and the snow have come. A row's "season" keeps
+# the line to players whose own place has that season (Weather.season_of_row by animals.row_of), not across the equator.
+# shortcut: across the equator a player hears no winter line at all (one island-wide date); a line per row's own calendar waits for Dave.
+func _season_lines(day: int) -> void:
+	if not peer_positions.is_valid() or not say.is_valid():
+		return
+
+	var year: int = floori(day / 365.0)
+
+	for row_v in cfg.get("season_lines", []):
+		if not row_v is Dictionary:
+			continue
+
+		var row: Dictionary = row_v
+
+		if posmod(day, 365) != int(row.get("day_of_year", -1)):   # starter-calendar: one island-wide date, as the Harvest Festival (open to Dave)
+			continue
+
+		var key: String = str(int(row["day_of_year"]))
+
+		if int(told_lines.get(key, -1)) == year:
+			continue
+
+		var positions: Dictionary = peer_positions.call()
+
+		if positions.is_empty():
+			continue   # nobody online yet: the first player on that day still hears it
+
+		told_lines[key] = year
+		var game_s: float = float(game_seconds.call())
+
+		for peer in positions:
+			if _season_here(game_s, positions[peer]) == str(row.get("season", "")) or not row.has("season"):
+				say.call(int(peer), str(row.get("line", "")))
+
+		if save_soon.is_valid():
+			save_soon.call()
+
+
+# The season at a player's place: their tile row's own (animals.row_of, animals.equator_row); the starter calendar's with no row reader.
+func _season_here(game_s: float, pos: Variant) -> String:
+	if animals != null and pos is Vector3 and animals.get("row_of") is Callable and (animals.row_of as Callable).is_valid():
+		return Weather.season_of_row(game_s, int(animals.row_of.call(pos)), int(animals.equator_row))
+
+	return Weather.season_of(game_s)   # starter-calendar: tests and a server with no animals
+
+
 func save_state() -> Dictionary:
-	return {"version": VERSION, "told_week": told_week, "told_year": told_year, "last_seen": last_seen.duplicate(true)}
+	return {"version": VERSION, "told_week": told_week, "told_year": told_year, "told_lines": told_lines.duplicate(), "last_seen": last_seen.duplicate(true)}
 
 
 func load_state(parsed: Variant) -> void:
 	told_week = int(parsed.get("told_week", -1)) if parsed is Dictionary else -1
 	told_year = int(parsed.get("told_year", -1)) if parsed is Dictionary else -1
+	told_lines = {}
+
+	if parsed is Dictionary and parsed.get("told_lines") is Dictionary:
+		for key in parsed["told_lines"]:
+			told_lines[str(key)] = int(parsed["told_lines"][key])
 	last_seen = {}
 
 	if parsed is Dictionary and parsed.get("last_seen") is Dictionary:
