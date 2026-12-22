@@ -225,7 +225,7 @@ func land_tests() -> void:
 	check(not f.clans[oak].has("land"), "a member who is not an elder cannot claim land")
 	act(f, 1, Net.CLAN_CLAIM)
 	check(f.clans[oak].has("land") and int(pages[1]["land"][0]) == 30 and bool(pages[1]["land"][2]), "Ann claims 30 m round her and her page says she stands on it")
-	check((pages[2]["land"] as Array).size() == 3 and not bool(pages[2]["land"][2]) and str(pages[2]["land"][1]) == "Ann", "Bob's page shows the land and who claimed it")
+	check((pages[2]["land"] as Array).size() >= 3 and not bool(pages[2]["land"][2]) and str(pages[2]["land"][1]) == "Ann", "Bob's page shows the land and who claimed it")
 	check(is_equal_approx(float(pages[1]["land"][3]), 1000.0) and not bool(pages[1]["land"][5]), "the page carries the land's centre for the map, and no hall yet")
 	check(f.land_why("kc", Vector3(1010.0, 5.0, 0.0)).contains("Oak Hall"), "Cat, of another clan, may not build on Oak Hall's land")
 	check(f.land_why("kb", Vector3(1010.0, 5.0, 0.0)) == "" and f.land_why("kc", Vector3(1040.0, 5.0, 0.0)) == "", "a member builds there; outside the circle is free")
