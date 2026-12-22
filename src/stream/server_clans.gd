@@ -59,7 +59,7 @@ var roofed: Callable           # (peer) -> bool: the player stands under a built
 var camp_near: Callable = func(at: Vector3, reach_m: float) -> bool: return Vector2(at.x, at.z).distance_to(NpcCamp.tree_spot()) <= reach_m or NpcCamp.within_keep(at)
 
 var clans: Dictionary = {}      # clan id -> {"name", "members": {key: {"elder": bool, "n": join order}}, "invited": {key: inviter name}, "votes": {target key: {voter key: bool}},
-								#   "land": {"x", "z", "r", "by": claimer name, "seen": unix s a member was last in the game, "hall": {"x", "z"} once made, "paid_to": unix s the upkeep is paid to, "unkept": the clan was told it ran out} (none: no land), "land_t": unix s of the last claim or give-up}
+								#   "land": {"x", "z", "r", "by": claimer name, "seen": unix s a member was last in the game, "hall": {"x", "y", "z"} once made, "paid_to": unix s the upkeep is paid to, "unkept": the clan was told it ran out} (none: no land), "land_t": unix s of the last claim or give-up}
 var names: Dictionary = {}      # key -> the character's last known name
 var tags: Dictionary = {}       # key -> its tag
 var next_n: int = 1
@@ -292,7 +292,7 @@ func act(peer: int, kind: int, who: String, text: String) -> void:
 				return
 
 			var spot: Vector3 = at
-			land["hall"] = {"x": snappedf(spot.x, 0.1), "z": snappedf(spot.z, 0.1)}
+			land["hall"] = {"x": snappedf(spot.x, 0.1), "y": snappedf(spot.y, 0.1), "z": snappedf(spot.z, 0.1)}   # y: a later roof check asks the cover at the hall's height
 			_dirty = true
 			var big: float = float(cfg["land_hall_r_m"])
 			var why: String = _circle_why(key, id, Vector3(float(land["x"]), 0.0, float(land["z"])), big) if float(land["r"]) < big else ""
