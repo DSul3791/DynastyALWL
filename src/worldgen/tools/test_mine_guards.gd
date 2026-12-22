@@ -139,7 +139,25 @@ func _init() -> void:
 	trade2.named_beasts.mine_guards.tick()
 	check(not guard_of(animals).is_empty(), "7 days on: a new guardian")
 
-	# Tamed by a player: an ordinary bear, never taken off as a guardian.
+	# Caught in a player's trap: still the one guardian, kept far off; killed there, the mine rests.
+	var caught: Dictionary = guard_of(animals)
+	caught["held"] = {"trap": 1}
+	players[0] = Vector3(420.0, 10.0, 0.0)
+	trade2.named_beasts.mine_guards.tick()
+	check(str(caught.get("named", "")) == "mine_guard:500,0" and animals.animals.values().filter(func(b): return str(b.get("named", "")) == "mine_guard:500,0").size() == 1, "trapped: still the one guardian")
+	players[0] = Vector3(2000.0, 10.0, 0.0)
+	trade2.named_beasts.mine_guards.tick()
+	check(animals.animals.has(int(caught["id"])), "trapped: never taken off")
+	var caught_body: Dictionary = AnimalsScript.dead_body_of(caught)
+	animals.animals.erase(int(caught["id"]))
+	trade2.named_beasts.died(1, caught_body)
+	players[0] = Vector3(400.0, 10.0, 0.0)
+	trade2.named_beasts.mine_guards.tick()
+	check(guard_of(animals).is_empty(), "killed in the trap: the mine rests")
+	game_s += 7.1 * 86400.0
+	trade2.named_beasts.mine_guards.tick()
+
+		# Tamed by a player: an ordinary bear, never taken off as a guardian.
 	var tame: Dictionary = guard_of(animals)
 	tame["tamed_by"] = "guardkey00001"
 	trade2.named_beasts.mine_guards.tick()

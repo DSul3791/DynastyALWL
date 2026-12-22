@@ -106,7 +106,7 @@ func _try_wake(key: String, door: Vector2, walk: PackedVector3Array, players: Ar
 
 
 # A live guardian stays while a player is within GONE_M of its doorstep, its hoard or itself; else it goes with its young. One a player has
-# tamed, trapped or is luring is no guardian any more: it keeps living as an ordinary bear.
+# tamed or is luring is no guardian any more; one in a trap stays the guardian: it keeps living as an ordinary bear.
 func _keep_or_take_off(key: String, players: Array) -> void:
 	var id: int = int(_live[key])
 
@@ -116,7 +116,10 @@ func _keep_or_take_off(key: String, players: Array) -> void:
 
 	var a: Dictionary = animals.animals[id]
 
-	if a.has("tamed_by") or a.has("held") or a.has("tame_bowl"):
+	if a.has("held"):
+		return   # in a player's trap or net: still the guardian, never taken off there (a kill there rests the mine like any other)
+
+	if a.has("tamed_by") or a.has("tame_bowl"):
 		a.erase("named")
 		_live.erase(key)
 		return
