@@ -4643,14 +4643,16 @@ func _near_spots(t: Dictionary, wc: Dictionary, mids: Array, yaws: Array) -> voi
 				best = d
 				road = r
 
-	var lo_z: float = INF
-	var hi_z: float = -INF
+	var lo: Vector2 = Vector2(INF, INF)
+	var hi: Vector2 = Vector2(-INF, -INF)
 
 	for pc in _plan_pieces(str(wc.get("plan", ""))):
-		lo_z = minf(lo_z, float(pc["dz"]))
-		hi_z = maxf(hi_z, float(pc["dz"]))
+		lo = Vector2(minf(lo.x, float(pc["dx"])), minf(lo.y, float(pc["dz"])))
+		hi = Vector2(maxf(hi.x, float(pc["dx"])), maxf(hi.y, float(pc["dz"])))
 
-	var off: float = float(wc.get("near_edge_m", 6.0)) + (hi_z - lo_z) * 0.5 + float(cfg.get("lot_margin_m", 2.0))   # the lot's middle off the centre line
+	var margin: float = float(cfg.get("lot_margin_m", 2.0))
+	var half_x: float = (hi.x - lo.x) * 0.5 + margin   # the lot along the road (the plan's x)
+	var half_z: float = (hi.y - lo.y) * 0.5 + margin   # the lot's depth (the plan's z: its front to the road)
 	var pts: Array = road.get("points", [])
 	var found: Array = []
 
@@ -4663,10 +4665,13 @@ func _near_spots(t: Dictionary, wc: Dictionary, mids: Array, yaws: Array) -> voi
 			var on: Vector2 = a.lerp(b, (float(q) + 0.5) / 4.0)
 
 			for side in [1.0, -1.0]:
-				var mid: Vector2 = on + along.orthogonal() * side * off
-				var face: Vector2 = on - mid
+				var face: Vector2 = -along.orthogonal() * side   # from the lot to the road
+				var yaw: int = posmod(int(round(rad_to_deg(atan2(face.x, face.y)) / 90.0)) * 90, 360)   # on the square's lines (a quarter turn)
+				var turn: float = absf(angle_difference(deg_to_rad(float(yaw)), atan2(face.x, face.y)))   # the road's slant to the lot's front (0..45 degrees)
+				var off: float = float(wc.get("near_edge_m", 6.0)) + half_z * cos(turn) + half_x * sin(turn)   # the lot's nearest corner near_edge_m off the centre line (Lane A: a slant road met the corner)
+				var mid: Vector2 = on - face * off
 				var d: float = mid.distance_to(door)
-				found.append([d + (0.0 if d <= float(wc.get("near_max_m", 60.0)) else 1000.0), mid, posmod(int(round(rad_to_deg(atan2(face.x, face.y)) / 90.0)) * 90, 360)])
+				found.append([d + (0.0 if d <= float(wc.get("near_max_m", 60.0)) else 1000.0), mid, yaw])
 
 	found.sort_custom(func(x, y): return float(x[0]) < float(y[0]))
 

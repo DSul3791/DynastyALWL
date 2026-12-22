@@ -777,6 +777,32 @@ func _test_trade_quarter() -> void:
 		var edge: float = absf((s_mids[0] as Vector2).x) - float(row[1]) * 0.5 - float(town.cfg.get("lot_margin_m", 2.0)) if not s_mids.is_empty() else -1.0
 		check(is_equal_approx(edge, 6.0) and town._near_lot_ready(t, row[0]), "%s: its lot edge 6 m off the warehouse road (%.2f)" % [row[0], edge])
 
+	# A slant warehouse road (Lane A town run 22 Dec 2026: every gatherer's shop spot failed with "its lot reaches the road"): the lot keeps its
+	# quarter turn, and its nearest corner stays near_edge_m off the road's centre line.
+	for slant in [0.0, 20.0, 45.0, 70.0]:
+		var dir: Vector2 = Vector2.from_angle(deg_to_rad(90.0 + slant))
+		var pts: Array = []
+		for k in 6:
+			pts.append([dir.x * 25.0 * k, dir.y * 25.0 * k])
+		var wh: Vector2 = dir * 60.0 + dir.orthogonal() * 17.0
+		var st: Dictionary = {"id": "sl", "roads": [{"name": "Sea Lane", "points": pts}], "warehouse": {"state": "build", "yaw": 270},
+			"centre": {"stone": [-200.0, -200.0], "dir": 0.0, "half_m": 10.0}, "lots": [],
+			"jobs": [{"id": "sl_road", "kind": "road", "a": pts[0], "b": pts[5]}, {"id": "sl_warehouse_lot0", "kind": "lot", "rect": {"x": wh.x, "z": wh.y, "dir": dir.angle(), "half_l": 8.0, "half_w": 12.0}}]}
+		var spot: Dictionary = town._plan_spot(st, "gatherer_shop", 0)
+		var tries: int = 0
+		while bool(spot.get("taken", false)) and tries < 40:   # the spots by the warehouse's own lot are taken: the next one
+			tries += 1
+			spot = town._plan_spot(st, "gatherer_shop", tries)
+		var corner: float = INF
+		if spot.has("rect"):
+			var r: Dictionary = spot["rect"]
+			var l: Vector2 = Vector2.from_angle(float(r["dir"])) * float(r["half_l"])
+			var w: Vector2 = Vector2.from_angle(float(r["dir"])).orthogonal() * float(r["half_w"])
+			for p in [l + w, l - w, -l + w, -l - w]:
+				var at: Vector2 = Vector2(float(r["x"]), float(r["z"])) + p
+				corner = minf(corner, Geometry2D.get_closest_point_to_segment(at, Vector2(pts[0][0], pts[0][1]), Vector2(pts[5][0], pts[5][1])).distance_to(at))
+		check(not spot.is_empty() and not bool(spot.get("taken", false)) and absf(corner - 6.0) < 0.05, "a road %d degrees off the square's lines: the gatherer's shop finds a spot (try %d), its nearest lot corner 6 m off the road (%.2f m; %s)" % [int(slant), tries, corner, str(spot.get("why", ""))])
+
 
 # Town growth (town_growth.gd; Dave 22 Dec 2026, R-NPC-TOWN-GROWTH): Pax lays a side street with house lots once the inn stands, off Sea
 # Lane only (not the logging road), on the quarter lines; the lots never overlap; a street never holds the land orders; Tom moves the town
