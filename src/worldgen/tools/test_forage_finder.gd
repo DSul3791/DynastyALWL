@@ -12,6 +12,7 @@ var failures: int = 0
 var season: String = "summer"
 var cut: Array = []   # [chunk, id] of each plant pulled up
 var stripped: Array = []   # [chunk, id] of each plant shown bare
+var plants: Array = []   # the standing plants plants_near sees: [chunk, id, position, species]
 
 
 func check(ok: bool, what: String) -> void:
@@ -39,9 +40,9 @@ func _init() -> void:
 	items.setup(ItemTableScript.load_default(), dir)
 	items.season_now = func(): return season
 	var c := Vector2i(0, 0)
-	var plants: Array = [[c, 1, Vector3(5.0, 10.0, 0.0), "raspberry"], [c, 2, Vector3(9.0, 10.0, 0.0), "wild_apple_sweet"], [c, 3, Vector3(12.0, 10.0, 0.0), "wild_garlic"]]
-	items.plants_near = func(names: Array, at: Vector3, r: float) -> Array:
-		return plants.filter(func(p): return names.has(p[3]) and Vector2(p[2].x - at.x, p[2].z - at.z).length() <= r)
+	plants = [[c, 1, Vector3(5.0, 10.0, 0.0), "raspberry"], [c, 2, Vector3(9.0, 10.0, 0.0), "wild_apple_sweet"], [c, 3, Vector3(12.0, 10.0, 0.0), "wild_garlic"], [c, 4, Vector3(40.0, 10.0, 0.0), "tall_grass"]]
+	items.plants_near = func(names: Array, point: Vector3, r: float) -> Array:
+		return plants.filter(func(p): return names.has(p[3]) and Vector2(p[2].x - point.x, p[2].z - point.z).length() <= r)
 	items.cut_tree = func(chunk: Vector2i, id: int) -> bool:
 		cut.append([chunk, id])
 		plants = plants.filter(func(p): return int(p[1]) != id)
@@ -80,6 +81,16 @@ func _init() -> void:
 	got = items.crew_forage_take(found, foods)
 	check(got.size() == 2 and str(got[0]) == "wild_garlic_leaves" and int(got[1]) == 9 and cut == [[c, 3]], "its leaves, the middle of the 6 to 12 handfuls, never the bulbs; the plant is pulled up (%s)" % str(got))
 	check(items.crew_forage_find(at, 50.0, ["wild_garlic_bulbs"]).is_empty(), "the bulbs alone (a shovel's yield) are never a find")
+
+	# Seeds (Dave's list for gatherers: "fibers, seeds etc."): a pulled tall grass gives its grain seed beside the straw, as a player's pick.
+	season = "summer"
+	var grass: Dictionary = {"plant": [c, 4], "name": "tall_grass", "kind": "straw", "key": "0,0,4"}
+	var straw: int = items.crew_gather_take(grass, 50)
+	var seeds: Array = items.crew_seeds
+	check(straw > 0 and seeds.size() == 1 and ["wheat_seeds", "barley_seeds", "oats_seeds", "rye_seeds"].has(str(seeds[0][0])) and int(seeds[0][1]) == 40 and cut.has([c, 4]),
+		"a pulled tall grass gives its straw and one grain's seeds, the middle of 20 to 60 (%d straw, %s)" % [straw, str(seeds)])
+	items.crew_gather_take({"id": -1}, 5)
+	check(items.crew_seeds.is_empty(), "the next pick starts with no seeds")
 
 	print("test_forage_finder: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)

@@ -187,6 +187,7 @@ var tree_info: Callable        # (chunk Vector2i, id) -> {name, position, height
 var cut_tree: Callable         # (chunk Vector2i, id) -> true when the standing tree was removed (and clients told)
 var strip_plant: Callable      # (chunk Vector2i, id): tell the clients a plant was picked bare this season (a town gatherer's pick; unset in tests)
 var _gather_plants: Dictionary = {}  # item id -> drops.json by_species names that give it (crew_gather_find), read once
+var crew_seeds: Array = []   # [[item id, count], ...]: the wild seeds the last crew pick gave beside it (drops.json seed_drops, as a player's pick of that plant); server_town.gd adds them to the gatherer's load
 var plants_near: Callable      # (names, point, radius) -> Array of [chunk Vector2i, id int, position Vector3, species name]: standing plants of those flora names, from chunks already made; set by the server scene (unset: none)
 var fill_ground: Callable        # (centre, radius, material) -> bool: add ground (a fill) and tell everyone; false when it changed nothing
 var dig_refusal: Callable        # () -> String: why the last dig changed nothing, shown to the player; set by the server scene
@@ -7858,11 +7859,17 @@ func _crew_plant_near(at: Vector3, r: float, kind: String, skip: Array) -> Dicti
 
 
 # A town worker takes what crew_gather_find found, at most `most`: the stones or sticks leave the ground; the plant is pulled up (gone from the
-# world, as a player's pick) and gives its plant fibre (the middle of its drops.json row). Returns how many he holds now; 0 when it is gone.
+# world, as a player's pick) and gives its plant fibre (the middle of its drops.json row), its wild seeds into crew_seeds. Returns how many he
+# holds now; 0 when it is gone.
 func crew_gather_take(found: Dictionary, most: int) -> int:
+	crew_seeds = []
+
 	if found.has("plant"):
 		if not cut_tree.is_valid() or not bool(cut_tree.call(found["plant"][0], int(found["plant"][1]))):
 			return 0
+
+		if found.has("key"):
+			_crew_seeds_of(str(found.get("name", "")), str(found["key"]))   # a pulled tall grass gives its grain seeds, as a player's pick
 
 		for row in _drops.get("by_species", {}).get(str(found.get("name", "")), []):
 			if str(row[0]) == str(found.get("kind", "plant_fibre")):
@@ -7986,6 +7993,16 @@ func _forage_yield(species: String, foods: Array) -> String:
 	return ""
 
 
+# The wild seeds a crew pick of plant `key` gives beside it, as a player's pick (drops.json seed_drops in its seasons; grain from tall grass,
+# carrot seed from wild carrot): each row the middle of its range, no skill. Kept in crew_seeds for the town to load.
+func _crew_seeds_of(species: String, key: String) -> void:
+	crew_seeds = []
+
+	for row in _seed_rows(species, key):
+		if table.number_of(str(row[0])) != 0:
+			crew_seeds.append([str(row[0]), maxi(1, int(round((float(row[1]) + float(row[2])) * 0.5)))])
+
+
 # A town gatherer picks what crew_forage_find found, as a player picks it: a harvest plant stays, bare until its season changes; a fruit tree
 # gives up to per_pick of its fruit left (a press of a player's E) and is bare once empty; a plant's own yield pulls the plant up (as a
 # player's pick) and gives the drops.json plant_yield count. No skill, no seeds. [item id, count], or [] when it is gone or bare.
@@ -7993,6 +8010,7 @@ func crew_forage_take(found: Dictionary, foods: Array) -> Array:
 	var key: String = str(found.get("key", ""))
 	var species: String = str(found.get("name", ""))
 	var row: Dictionary = _forage_row(species, key, foods)
+	crew_seeds = []
 
 	if row.is_empty() or table.number_of(str(row["item"])) == 0:
 		return []
@@ -8003,6 +8021,8 @@ func crew_forage_take(found: Dictionary, foods: Array) -> Array:
 	if str(row["how"]) == "yield":
 		if not cut_tree.is_valid() or not bool(cut_tree.call(found["plant"][0], int(found["plant"][1]))):
 			return []
+
+		_crew_seeds_of(species, key)
 
 		_picked[key] = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
 		_dirty = true
@@ -8035,6 +8055,7 @@ func crew_forage_take(found: Dictionary, foods: Array) -> Array:
 	bare[int(parts[1])] = stamp
 	_stripped[parts[0]] = bare
 	_dirty = true
+	_crew_seeds_of(species, key)   # a harvest plant's wild seeds beside the harvest (wild carrot), as a player's pick
 
 	if strip_plant.is_valid():
 		strip_plant.call(found["plant"][0], int(found["plant"][1]))   # the players near it see it bare
