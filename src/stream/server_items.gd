@@ -24659,9 +24659,34 @@ func sync_purse(peer: int) -> void:
 		send_purse.call(peer, counts)
 
 
+# An NPC's view of this player (R-SOCIAL-REPUTATION, TODO.md G7): its own points, plus a share of the player's standing
+# with the NPC's town and that town's temple (reputation.json town_share, temple_share), capped at max_points.
 func rep_points(peer: int, npc_id: String) -> int:
+	var own: int = _rep_own(peer, _rep_id(npc_id))
+	var town_id: String = rep_town_of(npc_id)
+
+	if town_id == "":
+		return own
+
+	var shared: int = int(floor(float(_rep_own(peer, "town:" + town_id)) * float(_rep_cfg.get("town_share", 0.5)))) + int(floor(float(_rep_own(peer, "temple:" + town_id)) * float(_rep_cfg.get("temple_share", 0.25))))
+	return mini(own + shared, int(_rep_cfg.get("max_points", 30)))
+
+
+# The points kept under one key: an NPC's own, a tribe's, or a group standing ("town:<id>", "temple:<id>").
+func _rep_own(peer: int, key: String) -> int:
 	var rows: Dictionary = _characters.get(_peer_key.get(peer, ""), {}).get("rep", {})
-	return maxi(int(rows.get(_rep_id(npc_id), 0)), 0)
+	return maxi(int(rows.get(key, 0)), 0)
+
+
+var rep_town: Callable   # (npc id) -> the id of the town the NPC belongs to, or ""; set by the server
+
+
+# The town an NPC belongs to for reputation: none for a tribe member or a group key.
+func rep_town_of(npc_id: String) -> String:
+	if not rep_town.is_valid() or _rep_id(npc_id) != npc_id or npc_id.begins_with("town:") or npc_id.begins_with("temple:"):
+		return ""
+
+	return str(rep_town.call(npc_id))
 
 
 var tribe_stock_line: Callable   # (tribe, piece kind) -> what a goblin camp's piece holds (server_tribes.gd stock_line); set by the server
@@ -24711,8 +24736,17 @@ func add_rep(peer: int, npc_id: String, points: int) -> void:
 		_characters[key]["rep"] = {}
 
 	var before: int = rep_points(peer, npc_id)
-	var after: int = clampi(before + points, 0, int(_rep_cfg.get("max_points", 30)))
-	_characters[key]["rep"][_rep_id(npc_id)] = after
+	var own: int = _rep_own(peer, _rep_id(npc_id))
+	_characters[key]["rep"][_rep_id(npc_id)] = clampi(own + points, 0, int(_rep_cfg.get("max_points", 30)))
+	var town_id: String = rep_town_of(npc_id)
+	var heard: Dictionary = _characters[key].get("rep_heard", {})   # "<npc id>" -> the game day the town last heard of a deed with that NPC
+
+	if town_id != "" and int(heard.get(npc_id, -1)) != _game_day():   # word gets round the town: once a game day for each NPC
+		heard[npc_id] = _game_day()
+		_characters[key]["rep_heard"] = heard
+		_characters[key]["rep"]["town:" + town_id] = clampi(_rep_own(peer, "town:" + town_id) + points, 0, int(_rep_cfg.get("max_points", 30)))
+
+	var after: int = rep_points(peer, npc_id)
 	_dirty = true
 	sync_reputation(peer)
 
@@ -24723,6 +24757,21 @@ func add_rep(peer: int, npc_id: String, points: int) -> void:
 
 
 var npc_name: Callable   # (npc id) -> display name, wired by the server
+
+
+# A group standing (key "town:<id>" or "temple:<id>"), capped like any other.
+func add_group_rep(peer: int, group_key: String, points: int) -> void:
+	var key: String = _peer_key.get(peer, "")
+
+	if not _characters.has(key) or points == 0:
+		return
+
+	if typeof(_characters[key].get("rep", null)) != TYPE_DICTIONARY:
+		_characters[key]["rep"] = {}
+
+	_characters[key]["rep"][group_key] = clampi(_rep_own(peer, group_key) + points, 0, int(_rep_cfg.get("max_points", 30)))
+	_dirty = true
+	sync_reputation(peer)
 
 
 func sync_reputation(peer: int) -> void:
@@ -24737,7 +24786,7 @@ func sync_reputation(peer: int) -> void:
 	for id in rows:
 		ids.append(str(id))
 		names.append(npc_name.call(str(id)) if npc_name.is_valid() else str(id))
-		points.append(int(rows[id]))
+		points.append(rep_points(peer, str(id)))   # the NPC's view: its own points with the town's and temple's share
 
 	send_reputation.call(peer, ids, names, points)
 

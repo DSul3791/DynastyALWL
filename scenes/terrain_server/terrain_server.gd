@@ -1216,7 +1216,8 @@ func _ready() -> void:
 
 			if tribes.refuse(peer, npc_id, false) == "":   # a refused deal (an angry tribe) has said why once: no window again
 				trade.open(peer, npc_id))   # the window is sent again with the new demand
-	items.npc_name = func(id): return tribes.name_of_rep(id) if tribes.name_of_rep(id) != "" else str(npcs.npcs.get(id, {}).get("name", id))   # a tribe's standing is named for the tribe
+	items.npc_name = func(id): return _rep_group_name(str(id)) if str(id).contains(":") and _rep_group_name(str(id)) != "" else (tribes.name_of_rep(id) if tribes.name_of_rep(id) != "" else str(npcs.npcs.get(id, {}).get("name", id)))   # a tribe's standing is named for the tribe; a town's and its temple's for the town
+	items.rep_town = _rep_town   # R-SOCIAL-REPUTATION: a townsperson's view of a player includes the player's standing with the town and its temple
 	dialogue.hour_now = func(): return game_clock.hour()
 	@warning_ignore("confusable_local_declaration")
 	dialogue.send_say = func(peer, id, npc_name, text, voice, choices, ends): net.npc_say.rpc_id(peer, id, npc_name, text, voice, choices, ends)
@@ -5134,3 +5135,50 @@ func _night_skip_frame() -> void:
 		_night_frames = 0
 		_night_cost_usec = 0
 		_night_worst_usec = 0
+
+
+# The town an NPC belongs to for reputation (TODO.md G7): a staff member's town; else the town whose reserved land holds
+# the NPC's home or its own camp spot (Hob, Edda and the other vendors); else "". Tribe members never reach here.
+func _rep_town(npc_id: String) -> String:
+	if town_work == null or npcs == null:
+		return ""
+
+	var rec: Dictionary = town_work.staff.get(npc_id, {})
+
+	if not rec.is_empty():
+		return str(rec.get("town", ""))
+
+	if not npcs.npcs.has(npc_id):
+		return ""
+
+	var at: Vector3 = npcs.npcs[npc_id].get("home", Vector3.INF)
+
+	if at == Vector3.INF:
+		for m in npcs.markers.values():
+			if str(m.get("npc", "")) == npc_id:
+				at = Vector3(float(m["x"]), 0.0, float(m["z"]))
+				break
+
+	if at == Vector3.INF:
+		return ""
+
+	for t in town_work.towns:
+		if Vector2(at.x - float(t["x"]), at.z - float(t["z"])).length() <= float(t["reserve_m"]):
+			return str(t["id"])
+
+	return ""
+
+
+# "town:<id>" -> the town's name; "temple:<id>" -> "<name> temple"; else "".
+func _rep_group_name(key: String) -> String:
+	var parts: PackedStringArray = key.split(":", true, 1)
+
+	if parts.size() != 2 or town_work == null or not parts[0] in ["town", "temple"]:
+		return ""
+
+	var t: Dictionary = town_work.town_of(parts[1])
+
+	if t.is_empty():
+		return ""
+
+	return str(t["name"]) if parts[0] == "town" else "%s temple" % str(t["name"])

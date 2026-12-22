@@ -133,6 +133,11 @@ func talk(peer: int, npc_id: String, what: String) -> String:
 
 		t["funds_copper"] = int(t.get("funds_copper", 0)) + copper
 		items.add_rep(peer, npc_id, int(_wc().get("rep_a_gift", 1)))
+
+		if int(row.get("temple_day", -1)) != town._day(town._now()):   # the temple's own standing (R-SOCIAL-REPUTATION): once a game day
+			row["temple_day"] = town._day(town._now())
+			items.add_group_rep(peer, "temple:" + str(t["id"]), int(_wc().get("rep_a_gift", 1)))
+
 		var before: int = int(row.get("given", 0))
 		row["given"] = before + copper
 		book[who] = row
