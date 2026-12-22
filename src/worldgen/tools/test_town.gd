@@ -678,6 +678,83 @@ func _test_trade_quarter() -> void:
 		check(is_equal_approx(edge, 6.0) and town._near_lot_ready(t, row[0]), "%s: its lot edge 6 m off the warehouse road (%.2f)" % [row[0], edge])
 
 
+# Town growth (town_growth.gd; Dave 22 Dec 2026, R-NPC-TOWN-GROWTH): Pax lays a side street with house lots once the inn stands, off Sea
+# Lane only (not the logging road), on the quarter lines; the lots never overlap; a street never holds the land orders; Tom moves the town
+# up a stage when it has the residents, buildings, works, funds and guards, and the circle grows.
+func _test_growth() -> void:
+	var town = _make()[0]
+	town.items = FakeItems.new()
+	var g = town.growth
+	var road_jobs: Array = []
+	var pts: Array = []
+
+	for k in 9:
+		pts.append([20.0 + 25.0 * k, 0.0])
+
+	for k in 8:
+		road_jobs.append({"id": "gr_sea_%d" % (k + 1), "kind": "road", "a": pts[k], "b": pts[k + 1], "state": "done", "prio": 100})
+		road_jobs.append({"id": "gr_mountain_%d" % (k + 1), "kind": "road", "a": [-pts[k][0], 0.0], "b": [-pts[k + 1][0], 0.0], "state": "done", "prio": 300})
+
+	var t: Dictionary = {"id": "gr", "name": "Growtown", "x": 0.0, "z": 0.0, "reserve_m": 1500.0, "radius_m": 200.0, "funds_copper": 5000, "log": [], "jobs": road_jobs, "staff": [],
+		"centre": {"stone": [0.0, 0.0], "half_m": 20.0, "dir": PI, "layout": "square", "well": [8.0, 0.0], "hall_site": [-34.0, 0.0]}, "places": {"mountain": [-900.0, 0.0, 900.0], "sea": [900.0, 0.0, 900.0]},
+		"roads": [{"name": "Sea Lane", "to": "sea", "heading": 0.0, "points": pts}, {"name": "Mountain Rd", "to": "mountain", "heading": PI, "points": pts.map(func(q): return [-float(q[0]), 0.0])}],
+		"inn": {"state": "build"}, "warehouse": {"state": "site", "retry_day": 999}, "hall": [0.0, 0.0]}
+	town.towns = [t]
+	g.plan_streets(t)
+	check(not t.has("lots"), "no street before the inn stands")
+	t["inn"]["state"] = "built"
+	g.plan_streets(t)
+	var lots: Array = t.get("lots", [])
+	var street: Dictionary = (t["jobs"] as Array).back()
+	check(lots.size() == 6 and str(street["kind"]) == "path" and bool(street.get("street", false)) and int(street["prio"]) == 468, "the inn stands: one street with 6 house lots (%d lots, %s)" % [lots.size(), str(street)])
+	check(is_zero_approx(float(street["a"][1])) and is_equal_approx(float(street["a"][0]), float(street["b"][0])) and absf(float(street["b"][1])) > 50.0, "the street leaves Sea Lane on a quarter line (%s)" % str(street))
+	check(float(street["a"][0]) > 0.0, "not off the logging road")
+	check(town._roads_done(t), "an open street does not hold the land orders (roads first)")
+	g.plan_streets(t)
+	check((t["lots"] as Array).size() == 6, "6 free lots: no second street")
+
+	for k in 5:
+		check(g.take_lot(t, {"x": lots[k]["mid"][0], "z": lots[k]["mid"][1]}, "house_%d" % (k + 1)), "lot %d taken" % k)
+
+	check(not g.take_lot(t, {"x": lots[0]["mid"][0], "z": lots[0]["mid"][1]}, "house_9") and not g.take_lot(t, {"x": 500.0, "z": 500.0}, "house_9"), "a taken lot or a roadside spot is not given")
+
+	for n in 4:
+		g.plan_streets(t)
+
+	lots = t["lots"]
+	var overlap: int = 0
+
+	for i in lots.size():
+		for j in range(i + 1, lots.size()):
+			if town._lot_box(lots[i]["rect"]).intersects(town._lot_box(lots[j]["rect"])):
+				overlap += 1
+
+	check(int(t.get("streets_n", 0)) == 2 and lots.size() == 12 and overlap == 0, "one free lot left: a second street, no lot overlaps (%d streets, %d lots, %d overlaps)" % [int(t.get("streets_n", 0)), lots.size(), overlap])
+	var mids: Array = []
+	var yaws: Array = []
+	g.house_spots(t, mids, yaws)
+	check(mids.size() == 12 and (mids[0] as Vector2).is_equal_approx(Vector2(float(lots[0]["mid"][0]), float(lots[0]["mid"][1]))) and int(t.get("house_try", -1)) == 0, "house spots: all 12 street lots in the order laid, the next house looks from the first")
+	var free: Dictionary = g.free_lots(t)[0]
+	var house: Dictionary = {"x": free["mid"][0], "z": free["mid"][1], "dir": 0.0, "half_l": 6.0, "half_w": 6.0}
+	check(not town._lot_taken(t, "house_6", house), "a house on its own street lot is not refused")
+	var smithy: Dictionary = {"x": free["mid"][0], "z": free["mid"][1], "dir": 0.0, "half_l": 15.0, "half_w": 15.0}
+	check(town._lot_taken(t, "blacksmith", smithy), "a big building over street lots is refused")
+	check(g.built_up(t, Vector2(float(free["mid"][0]), float(free["mid"][1]))) and not g.built_up(t, Vector2(100.0, 150.0)), "no tree is planted on a lot")
+
+	for k in 10:
+		town.staff["gr_s%d" % k] = {"id": "gr_s%d" % k, "town": "gr", "role": ["guard", "guard", "sawyer", "carter", "smith"][k] if k < 5 else "worker", "wage_copper": 20}
+		t["staff"].append("gr_s%d" % k)
+
+	t["works"] = ["town_hall", "inn", "pavilion", "sawmill", "wagon", "blacksmith", "smelter", "kiln", "warehouse", "house_1"]
+	check(not g.day(t) and str(t["stage_short"]).contains("10 buildings (9)"), "9 buildings (the wagon is not one): still a settlement (%s)" % str(t["stage_short"]))
+	t["works"].append("house_2")
+	t["funds_copper"] = 100
+	check(not g.day(t) and str(t["stage_short"]).contains("days of wages"), "funds short: no stage (%s)" % str(t["stage_short"]))
+	t["funds_copper"] = 5000
+	check(g.day(t) and g.stage_name(t) == "hamlet" and is_equal_approx(float(t["radius_m"]), 300.0) and str(t["log"].back()[2]).contains("now a hamlet"), "a hamlet: the circle grows to 300 m (%s; %s)" % [str(t.get("stage_short", "")), str(t["log"].back())])
+	check(not g.day(t) and str(t["stage_short"]).contains("100 residents") and town.admin_act("admin", Vector3(5.0, 0.0, 5.0)).contains("Stage hamlet (village needs 100 residents"), "the report names the stage and what the next one needs")
+
+
 # The admin reset (Dave 21 Dec 2026: "when I reset the terrain it did not reset the npcs"): the towns, their staff and the staff NPCs go.
 func _test_reset() -> void:
 	var made: Array = _make()
@@ -723,6 +800,113 @@ func _test_veins() -> void:
 	check(town.mine_marks_near(Vector3(20100.0, 0.0, 5020.0), 60.0) == [["mine:copper", 20100.0, 5050.0, "Copper mine"]] and town.mine_marks_near(Vector3(20000.0, 0.0, 5000.0), 60.0).is_empty(),
 		"a player's map gets the mine mark only near the town mine")
 	check(town._finds_said(t).contains("copper vein 112 m") and town._finds_said(t).contains("to be mined: pit"), "the town report lists the find (%s)" % town._finds_said(t))
+
+
+class RowItems extends FakeItems:
+	func town_fills(item: String) -> Array:
+		return {"fruit": ["raspberries", "blueberries"]}.get(item, [item])
+
+
+class InnTrade:
+	var room: Dictionary = {}   # item -> units the shelf still takes
+	var shelf: Dictionary = {}   # item -> units cooked onto it
+	var refill: Dictionary = {}   # item -> the last switch
+
+	func set_refill(_npc_id: String, item: String, on: bool) -> void:
+		refill[item] = on
+
+	func shelf_room(_npc_id: String, item: String) -> int:
+		return int(room.get(item, 0))
+
+	func shelf_add(_npc_id: String, item: String, n: int) -> int:
+		var put: int = mini(n, int(room.get(item, 0)))
+		room[item] = int(room.get(item, 0)) - put
+		shelf[item] = int(shelf.get(item, 0)) + put
+		return put
+
+
+# T5 inn rows from the trades (Town_Trades_Design.md 7.2): with a gatherer and fruit in the larder the juice row stops refilling from nothing
+# and the innkeeper cooks it in person (Dave's rule: NPCs act in person): he walks to the kitchen's preparation table, takes the warehouse's
+# berries there and works the recipe's craft time; a fire row also needs fuel; a row with no source or no cook keeps its refill.
+func _test_inn_rows() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var npcs = made[1]
+	var fi := RowItems.new()
+	var inn_tr := InnTrade.new()
+	town.items = fi
+	town.trade = inn_tr
+	fi.stores = {8: {"raspberries": 4, "blueberries": 2}}
+	var t: Dictionary = {"id": "ir", "staff": ["ir_k"], "jobs": [], "log": [], "funds_copper": 0, "works": [], "crates": {"raspberries": 8, "blueberries": 8},
+		"inn": {"state": "built", "anchor": [100.0, 10.0, 200.0], "yaw": 90.0}}
+	town.towns = [t]
+	town.staff = {"ir_k": {"id": "ir_k", "town": "ir", "role": "innkeeper", "name": "Hal", "slot": 0}}
+	npcs.add_town_npc("ir_k", "Hal", "innkeeper", "", Vector3.ZERO)
+	var hal: Dictionary = npcs.npcs["ir_k"]
+	var rec: Dictionary = town.staff["ir_k"]
+	var counter: Vector3 = town._inn_spot(t, town.cfg["inn_staff"]["work_at"])
+	var prep: Vector3 = town._inn_spot(t, town.cfg["inn_staff"]["kitchen"]["prep_at"])
+	hal["pos"] = counter
+	inn_tr.room = {"fruit_juice": 5, "herbal_tea": 5}
+	clock = 200.0 * DAY + 9.0 * 3600.0
+	town.feed_inn_rows(t)
+	check(bool(inn_tr.refill.get("fruit_juice", false)) and (t.get("inn_due", {}) as Dictionary).is_empty(), "no gatherer: the juice row refills from nothing; nothing due (%s)" % str(inn_tr.refill))
+	(t["staff"] as Array).append("ir_g")
+	town.staff["ir_g"] = {"id": "ir_g", "town": "ir", "role": "gatherer", "name": "Kess"}
+	town.feed_inn_rows(t)
+	check((t.get("inn_due", {}) as Dictionary).is_empty(), "the same game hour: no second look")
+	clock += 3600.0
+	town.feed_inn_rows(t)
+	check(not bool(inn_tr.refill["fruit_juice"]) and bool(inn_tr.refill["herbal_tea"]) and int(t["inn_due"].get("fruit_juice", 0)) == 2 and inn_tr.shelf.is_empty(),
+		"a gatherer and 6 berries: refill off, 2 juice due, nothing on the shelf yet; no herbs, so the tea refills (%s, %s)" % [str(inn_tr.refill), str(t["inn_due"])])
+	var walk: Dictionary = town._innkeeper_plan(rec, hal)
+	check(walk.has("goal") and Vector2(walk["goal"].x - prep.x, walk["goal"].z - prep.z).length() < 0.1 and int(fi.stores[8]["raspberries"]) == 4, "he walks to the preparation table first; nothing taken at the counter (%s)" % str(walk))
+	hal["pos"] = prep
+	var work: Dictionary = town._innkeeper_plan(rec, hal)
+	check(bool(work.get("work", false)) and int(fi.stores[8]["raspberries"]) + int(fi.stores[8]["blueberries"]) == 3 and inn_tr.shelf.is_empty(), "at the table he takes 3 berries and works; no juice yet (%s)" % str(work))
+	clock += 50.0
+	town._innkeeper_plan(rec, hal)
+	check(inn_tr.shelf.is_empty(), "50 game s: still working (the recipe's 4 s x 24)")
+	clock += 50.0
+	town._innkeeper_plan(rec, hal)
+	check(int(inn_tr.shelf.get("fruit_juice", 0)) == 1 and not rec.has("inn_cook"), "after the craft time 1 juice is on his shelf")
+	town._innkeeper_plan(rec, hal)
+	clock += 100.0
+	town._innkeeper_plan(rec, hal)
+	var back: Dictionary = town._innkeeper_plan(rec, hal)
+	check(int(inn_tr.shelf.get("fruit_juice", 0)) == 2 and int(fi.stores[8]["raspberries"]) + int(fi.stores[8]["blueberries"]) == 0 and back.has("goal")
+		and Vector2(back["goal"].x - counter.x, back["goal"].z - counter.z).length() < 0.1, "the second batch, then back to his counter (%s)" % str(back))
+	hal["pos"] = counter
+	clock += 3600.0
+	town.feed_inn_rows(t)
+	check(bool(inn_tr.refill["fruit_juice"]), "no fruit left: the juice refills from nothing again")
+	fi.stores[8]["raspberries"] = 3
+	hal["pos"] = Vector3.ZERO
+	clock += 3600.0
+	town.feed_inn_rows(t)
+	check(bool(inn_tr.refill["fruit_juice"]) and not t["inn_due"].has("fruit_juice") and int(fi.stores[8]["raspberries"]) == 3, "away from the inn he cooks nothing, and the juice row refills until he is back (no drained shelf)")
+
+	# A fire row (the tea at the fireplace's cooking crane) needs fuel too.
+	fi.stores[8]["mint"] = 3
+	t["crates"]["mint"] = 8
+	hal["pos"] = counter
+	clock += 3600.0
+	town.feed_inn_rows(t)
+	check(bool(inn_tr.refill["herbal_tea"]) and not t["inn_due"].has("herbal_tea"), "mint but no fuel: the tea keeps its refill")
+	t["inn"]["fuel_batches"] = 1
+	clock += 3600.0
+	town.feed_inn_rows(t)
+	check(not bool(inn_tr.refill["herbal_tea"]) and int(t["inn_due"].get("herbal_tea", 0)) == 2, "mint and fuel: the tea is due")
+	t["inn_due"].erase("fruit_juice")
+	var fire: Vector3 = town._inn_spot(t, town.cfg["inn_staff"]["kitchen"]["fire_at"])
+	var to_fire: Dictionary = town._innkeeper_plan(rec, hal)
+	hal["pos"] = fire
+	town._innkeeper_plan(rec, hal)
+	check(to_fire.has("goal") and Vector2(to_fire["goal"].x - fire.x, to_fire["goal"].z - fire.z).length() < 0.1 and int(t["inn"]["fuel_batches"]) == 0 and int(fi.stores[8]["mint"]) == 0,
+		"he cooks the tea at the fireplace: the mint and one batch of fuel go (%s)" % str(to_fire))
+	clock += 100.0
+	town._innkeeper_plan(rec, hal)
+	check(int(inn_tr.shelf.get("herbal_tea", 0)) == 1, "1 tea on his shelf")
 
 
 class ToolItems extends FakeItems:
@@ -953,6 +1137,14 @@ func _init() -> void:
 	town.save()
 	var again: Array = _make()
 	check(again[0].staff.size() == 5 and again[1].npcs.has("town_1_npc5"), "staff back after a reload")
+	var saved_path: String = town.store_dir + "/" + town.FILE
+	var saved_text: String = FileAccess.get_file_as_string(saved_path)
+	check(saved_text != "" and not saved_text.contains("\t") and not saved_text.contains("\n"), "town.json is written compact (%d bytes)" % saved_text.length())
+	var pretty: FileAccess = FileAccess.open(saved_path, FileAccess.WRITE)
+	pretty.store_string(JSON.stringify(JSON.parse_string(saved_text), "\t"))   # an older save, written with tabs
+	pretty.close()
+	var old_save: Array = _make()
+	check(old_save[0].staff.size() == 5 and old_save[1].npcs.has("town_1_npc5"), "an older tab-indented town.json still loads")
 	var kept: Dictionary = again[0].staff["town_1_npc1"]["traits"]
 
 	for trait_id in tom["traits"]:
@@ -1901,9 +2093,11 @@ func _init() -> void:
 	_test_week()
 	_test_inn()
 	_test_trade_quarter()
+	_test_growth()
 	_test_reset()
 	_test_walk_round()
 	_test_veins()
+	_test_inn_rows()
 	_test_tool_care()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
