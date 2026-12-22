@@ -177,7 +177,7 @@ func _init() -> void:
 	var t_cold: float = items.warmth_target(1)
 	check(eat("hunters_stew"), "Hunter's stew eaten")
 	var t_hot: float = items.warmth_target(1)
-	check(t_hot >= t_cold and absf(minf(rested_cold, 0.80) - 0.80) < 0.0001, "Rested (x%.2f) and the stew: the stew's x0.80 alone, never x%.2f (target %.1f -> %.1f)" % [rested_cold, rested_cold * 0.80, t_cold, t_hot])
+	check(t_cold < 100.0 and t_hot > 0.0 and absf((100.0 - t_hot) - (100.0 - t_cold) * 0.80 / rested_cold) < 0.01, "Rested (x%.2f) and the stew: the stew's x0.80 alone, never x%.2f (target %.1f -> %.1f)" % [rested_cold, rested_cold * 0.80, t_cold, t_hot])
 	items._characters[KEY]["comfort"] = 0.0
 
 	# Energy aids and teas (s3.16 [D17], s7 item 22).
