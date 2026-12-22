@@ -98,7 +98,7 @@
 		{
 			"id": "food_basket",
 			"title": "Make a food store",
-			"hint": "Hold your knife, right click and pick Wicker basket: 8 sticks and 4 twine. A Hide - Sack (2 hides, 1 twine) or a Storage jar (8 clay), built with the hammer, does too, and food keeps longer in any of them than in your pack. For the whole winter you will want a Storage barrel (hammer, R: 4 hardwood boards, 2 twine, 8 bronze nails).",
+			"hint": "Hold your knife, right click and pick Wicker basket: 8 sticks and 4 twine. A Hide - Sack (2 hides, 1 twine) or a Storage jar (8 clay), built with the hammer, does too, and food keeps longer in any of them than in your pack. For the whole winter you will want a Storage barrel (build it with the hammer: 4 hardwood boards, 2 twine, 8 bronze nails).",
 			"after": [
 				"hammer",
 				"knife"
@@ -185,7 +185,7 @@
 		{
 			"id": "jerky",
 			"title": "Make jerky",
-			"hint": "Dry 2 raw meat with 1 Salt on the Drying rack. Salt is boiled from sea water at the Campfire pot.",
+			"hint": "Dry raw meat with Salt on the Drying rack two times: each time takes 2 raw meat and 1 Salt. Salt is boiled from sea water at the Campfire pot.",
 			"after": [
 				"hunt",
 				"drying_rack",
@@ -265,7 +265,7 @@
 		},
 		{
 			"id": "story",
-			"title": "Hear a story at the fire",
+			"title": "Talk with Edda in the evening",
 			"hint": "Talk with Edda at the camp in the evening, between 7 and 11 at night.",
 			"after": [
 				"fire"
@@ -284,7 +284,7 @@
 		{
 			"id": "night_walk",
 			"title": "Cross the camp at night with a torch",
-			"hint": "Walk 100 m with a lit torch after dark without stumbling.",
+			"hint": "Walk 100 m with a lit torch after dark.",
 			"after": [
 				"torch_night"
 			],
@@ -413,7 +413,7 @@
 		{
 			"id": "iron_tools",
 			"title": "Make every iron tool",
-			"hint": "At the Improved smithy make the whole iron set: a pickaxe (3 ingots), an axe (2 and a leather strap), a hammer (2), a knife (1), an Iron - Saw (2), a shovel (2), a hoe (2), a sickle (1), an Iron - Scythe (2) and a chisel (1). That is eighteen iron ingots in all.",
+			"hint": "At the Improved smithy make the whole iron set: a pickaxe (3 ingots), an axe (2), a hammer (2), a knife (1), an Iron - Saw (2), a shovel (2), a hoe (2), a sickle (1), an Iron - Scythe (2) and a chisel (1). That is eighteen iron ingots in all.",
 			"after": [
 				"iron_tool",
 				"leather_strap"
@@ -504,7 +504,7 @@
 		{
 			"id": "steel_tools",
 			"title": "Make every steel tool",
-			"hint": "At the Advanced smithy make the whole steel set: a pickaxe (3 ingots), an axe (2 and a leather strap), a hammer (2), a knife (1), a saw (2), a shovel (2), a hoe (2), a sickle (1), a scythe (2) and a chisel (1). That is eighteen steel ingots in all.",
+			"hint": "At the Advanced smithy make the whole steel set: a pickaxe (3 ingots), an axe (2), a hammer (2), a knife (1), a saw (2), a shovel (2), a hoe (2), a sickle (1), a scythe (2) and a chisel (1). That is eighteen steel ingots in all.",
 			"after": [
 				"steel_tool",
 				"leather_strap"

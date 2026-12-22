@@ -458,7 +458,9 @@ var _merge_step: int = 0
 var test_faint: bool = false           # --faint: the scripted over-exertion, faint and waking run (breath_sounds.demo)
 var test_load_all_sounds: bool = false # --load-all-sounds: load every sound file once and report the memory (job 52 audit)
 var _fire_sync_left: float = 0.0
-var _tree_sync_left: float = 0.0
+const SOUND_ROWS_MAX_MSEC := 2000
+var _sound_rows_serial: int = -1   # inventory_view world_serial when the world sounds last walked the rows
+var _sound_rows_msec: int = 0
 var _item_sync_left: float = 0.0
 var test_levels: bool = false
 var test_placed: bool = false
@@ -2736,6 +2738,91 @@ func _sync_cleared() -> void:
 			spots.append(spot)
 			key = key ^ hash(Vector2(spot.x, spot.z))
 
+	var rows: Array = _cleared_rows()   # the world rows' share (spots, lying, paths, roads and their keys), walked again only when a row changed
+	spots.append_array(rows[0])
+	lying.append_array(rows[1])
+	paths.append_array(rows[2])
+	roads.append_array(rows[3])
+	key = key ^ int(rows[4])
+	key_lying = key_lying ^ int(rows[5])
+	key_bare = key_bare ^ int(rows[6])
+
+	for mound in _burrow_spots:      # rabbit burrow mounds are 0.13 m high: no grass stands through them (same bare patch as a path)
+		paths.append(mound)
+		key_bare = key_bare ^ hash(Vector2(mound.x, mound.z))
+
+	for bog_id in items.bogs:      # a bog iron stain (Dave 19 Nov 2026: obvious to find): no grass or small plant stands on it
+		var bog_at: Vector3 = items.bogs[bog_id]["pos"]
+		spots.append(Vector3(snappedf(bog_at.x, 0.01), bog_at.y, snappedf(bog_at.z, 0.01)))
+		key = key ^ hash(Vector2(bog_at.x, bog_at.z)) ^ int(bog_id)
+
+	for boulder_id in items._boulders:
+		var boulder: Dictionary = items._boulders[boulder_id]
+		var rock_r: float = float(boulder.get("now", boulder.get("radius", 0.5)))
+		lying.append(LyingLogs.round_segment(boulder["pos"], rock_r))
+		key_lying = key_lying ^ hash(Vector2(boulder["pos"].x, boulder["pos"].z)) ^ int(boulder_id) ^ int(rock_r * 100.0)
+
+	# Each list is handed over only when it changed (Lane A #2751: a town at work moved its logs and stones all day, and every change laid out
+	# the clearings, the bare patches and the trunks again, 10-21 ms each time).
+	var radius: float = float(_cleared_cfg.get("radius_m", 3.0))
+
+	if key != _cleared_key:
+		_cleared_key = key
+		grass.set_cleared(spots, radius, float(_cleared_cfg.get("edge_m", 1.0)))
+		flora.set_cleared(spots, radius)
+
+	if key_bare != _bare_key:
+		_bare_key = key_bare
+		grass.set_bare(paths, roads)
+
+	if key_lying != _lying_key:
+		_lying_key = key_lying
+		grass.set_trunks(lying, float(_cleared_cfg.get("trunk_margin_m", 0.3)), float(_cleared_cfg.get("trunk_squash", 0.15)))
+
+	if key_lying ^ key_bare != _plant_key:
+		_plant_key = key_lying ^ key_bare
+		var plant_lying: Array = lying.duplicate()
+
+		for patch in paths:
+			plant_lying.append(LyingLogs.round_segment(patch, 0.6))
+
+		for patch in roads:
+			plant_lying.append(LyingLogs.round_segment(patch, grass.ROAD_BARE_M))
+
+		flora.set_trunks(plant_lying, float(_cleared_cfg.get("trunk_margin_m", 0.3)))
+
+
+# The world rows' share of _sync_cleared: [spots, lying, paths, roads, key, key_lying, key_bare]. Lane A GPU probe (22 Dec 2026, a placed town of
+# about 1,500 pieces): this walk ran ten times a second over every row, with each piece's footprint patches laid out again, and it was the
+# biggest share of the "sound" piece (2.4 ms a frame) and of the worst frame each second. The rows change only when one is added, drawn again,
+# moved or forgotten (inventory_view world_serial), so the walk runs again then, while a log rolls or falls, when a switch changes, and at
+# least every CLEARED_ROWS_MAX_MSEC (a row field this misses is caught up then).
+const CLEARED_ROWS_MAX_MSEC := 5000
+var _cleared_rows_cache: Array = []
+var _cleared_rows_serial: int = -1
+var _cleared_rows_msec: int = 0
+var _cleared_rows_switches: int = -1
+
+
+func _cleared_rows() -> Array:
+	var switches: int = int(_switches.on("clearing")) + 2 * int(_switches.on("log_grass"))
+	var now: int = Time.get_ticks_msec()
+
+	if not _cleared_rows_cache.is_empty() and _cleared_rows_serial == items.world_serial and _cleared_rows_switches == switches \
+			and items._gliding.is_empty() and items._falling.is_empty() and now - _cleared_rows_msec < CLEARED_ROWS_MAX_MSEC:
+		return _cleared_rows_cache
+
+	# A log still rolling or falling keeps its old segment (or none) in this walk: the next call walks again, so the grass follows it once it lies.
+	_cleared_rows_serial = items.world_serial if items._gliding.is_empty() and items._falling.is_empty() else -1
+	_cleared_rows_switches = switches
+	_cleared_rows_msec = now
+	var spots: Array = []
+	var lying: Array = []
+	var paths: Array = []
+	var roads: Array = []
+	var key: int = 0
+	var key_lying: int = 0
+	var key_bare: int = 0
 	var segs_now: Dictionary = {}
 	var feet_now: Dictionary = {}   # id -> [[state, pos, yaw], its bare patches]
 
@@ -2828,49 +2915,8 @@ func _sync_cleared() -> void:
 	_loose_segs = segs_now
 	_foot_patches = feet_now
 
-	for mound in _burrow_spots:      # rabbit burrow mounds are 0.13 m high: no grass stands through them (same bare patch as a path)
-		paths.append(mound)
-		key_bare = key_bare ^ hash(Vector2(mound.x, mound.z))
-
-	for bog_id in items.bogs:      # a bog iron stain (Dave 19 Nov 2026: obvious to find): no grass or small plant stands on it
-		var bog_at: Vector3 = items.bogs[bog_id]["pos"]
-		spots.append(Vector3(snappedf(bog_at.x, 0.01), bog_at.y, snappedf(bog_at.z, 0.01)))
-		key = key ^ hash(Vector2(bog_at.x, bog_at.z)) ^ int(bog_id)
-
-	for boulder_id in items._boulders:
-		var boulder: Dictionary = items._boulders[boulder_id]
-		var rock_r: float = float(boulder.get("now", boulder.get("radius", 0.5)))
-		lying.append(LyingLogs.round_segment(boulder["pos"], rock_r))
-		key_lying = key_lying ^ hash(Vector2(boulder["pos"].x, boulder["pos"].z)) ^ int(boulder_id) ^ int(rock_r * 100.0)
-
-	# Each list is handed over only when it changed (Lane A #2751: a town at work moved its logs and stones all day, and every change laid out
-	# the clearings, the bare patches and the trunks again, 10-21 ms each time).
-	var radius: float = float(_cleared_cfg.get("radius_m", 3.0))
-
-	if key != _cleared_key:
-		_cleared_key = key
-		grass.set_cleared(spots, radius, float(_cleared_cfg.get("edge_m", 1.0)))
-		flora.set_cleared(spots, radius)
-
-	if key_bare != _bare_key:
-		_bare_key = key_bare
-		grass.set_bare(paths, roads)
-
-	if key_lying != _lying_key:
-		_lying_key = key_lying
-		grass.set_trunks(lying, float(_cleared_cfg.get("trunk_margin_m", 0.3)), float(_cleared_cfg.get("trunk_squash", 0.15)))
-
-	if key_lying ^ key_bare != _plant_key:
-		_plant_key = key_lying ^ key_bare
-		var plant_lying: Array = lying.duplicate()
-
-		for patch in paths:
-			plant_lying.append(LyingLogs.round_segment(patch, 0.6))
-
-		for patch in roads:
-			plant_lying.append(LyingLogs.round_segment(patch, grass.ROAD_BARE_M))
-
-		flora.set_trunks(plant_lying, float(_cleared_cfg.get("trunk_margin_m", 0.3)))
+	_cleared_rows_cache = [spots, lying, paths, roads, key, key_lying, key_bare]
+	return _cleared_rows_cache
 
 
 # Water within a stride of the feet or a step or two ahead (where you look, flat): what the E-to-drink prompt needs.
@@ -5395,6 +5441,7 @@ func _on_ground_reset(tiles_stamp: String, starter_stamp: String) -> void:
 
 	if sound != null:
 		sound.trees.forget()
+		_sound_rows_serial = -1   # the tree sounds start their settle time again at the next watch (they walk the rows only after a change)
 
 	if _cave_streams != null:
 		_cave_streams.clear()   # the server sends each tile's list again with the first water asked there
@@ -6516,6 +6563,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif KeyBindings.matches(event, "snap_toggle") and items != null and not items.open:
 			if held != null:
 				held.toggle_snap()   # a piece picked or held: V turns snapping off or on (free placement, R-BUILD-SNAP-TOGGLE)
+		elif KeyBindings.matches(event, "name_store") and items != null and not items.open and not flying:
+			items.name_key()   # N names the container beside you (QA #146)
 		elif KeyBindings.matches(event, "open"):
 			if items != null and not flying:
 				items.press_f(Time.get_ticks_msec())   # F opens the chest beside you (Dave 2026-10-22; fly is Ctrl+Shift+G); with a log on the shoulder and nothing to open, F twice puts the log down
@@ -6600,6 +6649,7 @@ func _step_player(delta: float) -> void:
 
 		var cleared_t0: int = Time.get_ticks_usec()
 		_sync_cleared()
+		Probe.stop("sound: grass clearing", cleared_t0)   # Probe.start() is Time.get_ticks_usec()
 		var cleared_ms: float = float(Time.get_ticks_usec() - cleared_t0) / 1000.0
 
 		if cleared_ms > 10.0:
@@ -6609,20 +6659,25 @@ func _step_player(delta: float) -> void:
 
 	if _fire_sync_left <= 0.0 and items != null:
 		_fire_sync_left = 0.25
-
-		if not test_fire and not test_fire_world and not sound.fire.manual_active():
-			sound.fire.sync_world(items._world, _cover_here)
-
 		sound.placed.quiet = _world_loading()
 		sound.workshop.quiet = sound.placed.quiet
-		sound.placed.watch_world(items._world, body.global_position)
-		sound.placed.watch_open(items._world, body.global_position)
+		var tw: int = Probe.start()
 
-	_tree_sync_left -= delta
+		# The rows are walked only after a change (inventory_view world_serial; a walk of a whole town four times a second, see _cleared_rows):
+		# a fire's cover (the trees round it, loaded as the player walks) is looked at again at least every SOUND_ROWS_MAX_MSEC.
+		var changed: bool = _sound_rows_serial != items.world_serial
 
-	if _tree_sync_left <= 0.0 and items != null:
-		_tree_sync_left = 0.25
-		sound.trees.watch(items._world)
+		if (changed or Time.get_ticks_msec() - _sound_rows_msec >= SOUND_ROWS_MAX_MSEC) and not test_fire and not test_fire_world and not sound.fire.manual_active():
+			_sound_rows_msec = Time.get_ticks_msec()
+			sound.fire.sync_world(items._world, _cover_here)
+
+		if changed:
+			_sound_rows_serial = items.world_serial
+			sound.placed.watch_world(items._world, body.global_position)
+			sound.placed.watch_open(items._world, body.global_position)
+			sound.trees.watch(items._world)
+
+		Probe.stop("sound: world rows", tw)
 
 	Probe.stop("sound", ts)
 

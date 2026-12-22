@@ -3807,7 +3807,8 @@ func _dig_ground(center: Vector3, radius: float) -> bool:
 	var t3: int = Time.get_ticks_usec()
 	_bury_plants(center, radius)
 	var t4: int = Time.get_ticks_usec()
-	print("Dug a %.1f m sphere at %s; tiles %s" % [radius, str(center), str(tiles)])
+	if not items.crew_quiet():
+		print("Dug a %.1f m sphere at %s; tiles %s" % [radius, str(center), str(tiles)])   # a player's dig; a town crew's (every few ticks) is not printed on the main thread
 
 	# A dig over 20 ms names where the time went (edit log, announcement, water, plants), so a slow tunnel shows in the telemetry.
 	if t4 - t0 > 20000:
@@ -3962,7 +3963,8 @@ func _fill_ground(center: Vector3, radius: float, material: int) -> bool:
 		if water_live != null:
 			water_live.fill(center, radius)
 
-	print("Filled a %.1f m sphere at %s; tiles %s" % [radius, str(center), str(tiles)])
+	if not items.crew_quiet():
+		print("Filled a %.1f m sphere at %s; tiles %s" % [radius, str(center), str(tiles)])
 	return not tiles.is_empty()
 
 
