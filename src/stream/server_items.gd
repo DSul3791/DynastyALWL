@@ -7736,6 +7736,43 @@ func crew_mine(seg: Dictionary, reach: float, most: int, ore_share: float) -> Di
 	return {"pos": pos, "goods": goods.keys().map(func(k): return [int(k), int(goods[k])]), "ore": str(info.get("ore", ""))}
 
 
+# A town's tunnel mine (ore vein plan stage 2; server_mines.gd crew_lay, crew_dig, crew_finish, crew_done_rows, crew_grid_size).
+func crew_shaft_lay(at: Vector3, yaw_deg: int, pitch_deg: int, town_id: String) -> Dictionary:
+	return _mines.crew_lay(at, yaw_deg, pitch_deg, town_id)
+
+
+func crew_shaft_dig(id: int, k: int, material: String) -> Dictionary:
+	return _mines.crew_dig(id, k, material)
+
+
+func crew_shaft_finish(id: int) -> bool:
+	return _mines.crew_finish(id)
+
+
+func crew_shaft_grid() -> int:
+	return _mines.crew_grid_size()
+
+
+func crew_shaft_rows(town_id: String) -> Array:
+	return _mines.crew_done_rows(town_id)
+
+
+# The Mine shaft section's size: [length, width, height] (structures.json mine_shaft mine).
+func crew_shaft_size() -> Array:
+	var c: Dictionary = _mines.cfg()
+	return [float(c.get("len_m", 20.0)), float(c.get("w_m", 6.0)), float(c.get("h_m", 2.4))]
+
+
+# Whether a pick of `material` takes `metal`'s ore (boulders.json ore: iron needs bronze or better).
+func crew_pick_takes(metal: String, material: String) -> bool:
+	return _mines._takes(metal, {"tool_class": "pick", "material": material})
+
+
+# The material of a tool item ("copper_pickaxe" -> "copper"), "" when none.
+func crew_tool_material(item_id: String) -> String:
+	return str(table.entry(item_id).get("material", "")) if table != null else ""
+
+
 # The mine veins (resource_context metal_veins rows) whose line passes within `reach` of `pos`: a town miner's find (server_town _note_vein).
 func crew_veins_near(pos: Vector3, reach: float) -> Array:
 	return resource_context.call("metal_veins_near", pos.x, pos.z, reach) if resource_context != null else []
