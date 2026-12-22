@@ -5027,6 +5027,12 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 	if (w == "warehouse" or w.begins_with("house_") or wc.has("edge_clear_m")) and _lot_on_road(t, rect, float(wc.get("edge_clear_m", 3.0))):   # a house or a trade shop: none over another road
 		return {"anchor": anchor, "yaw": yaw, "rect": rect, "taken": true, "why": "its lot reaches the road"}   # a corner of the lot (on a quarter turn) reaches over the road
 
+	if wc.has("near_farm"):
+		var why: String = _wet_or_built(t, rect)   # beside the field, out of town: the field's own tests (gate review #2841)
+
+		if why != "":
+			return {"anchor": anchor, "yaw": yaw, "rect": rect, "taken": true, "why": "its lot is in water" if why == "water" else "a player's building is near"}
+
 	if not bool(wc.get("lot_free", false)) and _lot_taken(t, w, rect):
 		return {"anchor": anchor, "yaw": yaw, "rect": rect, "taken": true}   # another building's lot is there (Lane A #2724: two lots levelled 0.55 m apart overlapped)
 
@@ -8794,6 +8800,12 @@ func _farm_spot_refusal(t: Dictionary, fc: Dictionary, rect: Dictionary) -> Stri
 	if float(hr[1]) - float(hr[0]) > float(fc.get("max_slope_m", 1.5)):
 		return "steep"
 
+	return _wet_or_built(t, rect)
+
+
+# "water" when the rect's middle or a corner is wet, "built" when a player's building is near it, else "".
+func _wet_or_built(t: Dictionary, rect: Dictionary) -> String:
+	var c: Vector2 = Vector2(float(rect["x"]), float(rect["z"]))
 	var l2: Vector2 = Vector2.from_angle(float(rect["dir"])) * float(rect["half_l"])
 	var w2: Vector2 = Vector2.from_angle(float(rect["dir"])).orthogonal() * float(rect["half_w"])
 
@@ -8801,7 +8813,7 @@ func _farm_spot_refusal(t: Dictionary, fc: Dictionary, rect: Dictionary) -> Stri
 		if _wet(p):
 			return "water"
 
-	if items != null and items.has_method("crew_built_near") and items.crew_built_near(_v3(c), float(rect["half_l"]) + 2.0, str(t["id"])):
+	if items != null and items.has_method("crew_built_near") and items.crew_built_near(_v3(c), maxf(float(rect["half_l"]), float(rect["half_w"])) + 2.0, str(t["id"])):
 		return "built"
 
 	return ""
@@ -9235,7 +9247,9 @@ func _farm_sell(t: Dictionary, job: Dictionary) -> void:
 func _farm_buy_seed(t: Dictionary, job: Dictionary, f: Dictionary, i: int, empty: int, all_empty: bool, at: Vector3) -> bool:
 	var rec: Dictionary = _farm_holder(job)
 
-	if rec.is_empty() or not t.has("yard") or int(job.get("seed_day", -1)) >= _day(_now()):
+	var seed_days: Dictionary = job.get("seed_days", {})   # one a block (gate review #2838: one day for all held back an empty block)
+
+	if rec.is_empty() or not t.has("yard") or int(seed_days.get(str(i), -1)) >= _day(_now()):
 		return false
 
 	var want: Array = []
@@ -9254,7 +9268,8 @@ func _farm_buy_seed(t: Dictionary, job: Dictionary, f: Dictionary, i: int, empty
 			break
 
 	if want.is_empty():
-		job["seed_day"] = _day(_now())
+		seed_days[str(i)] = _day(_now())
+		job["seed_days"] = seed_days
 		return false
 
 	if not _farm_go(job, "seed", _goods_spot(t["yard"], 0)):
@@ -9297,7 +9312,7 @@ func _farmstead_tick(t: Dictionary, fc: Dictionary) -> void:
 			if _place_plan(t, "barn"):   # a lot being levelled lets the fence and cellar be laid
 				return
 
-	if not t.has("farm_fence") and str(t["farmhouse"].get("state", "")) in ["build", "built"]:
+	if (not t.has("farm_fence") or str(t["farm_fence"].get("state", "")) == "laying") and str(t["farmhouse"].get("state", "")) in ["build", "built"]:
 		_lay_farm_fence(t, sc)
 
 	if not t.has("root_cellar") and (t.get("works", []) as Array).has("farmhouse"):
@@ -9357,44 +9372,35 @@ func _farm_house_spots(t: Dictionary, wc: Dictionary, mids: Array, yaws: Array) 
 
 
 # The field's fence: log fence pieces (fence_bp, fence_m long) along a rect fence_out_m outside the field, laid as one build order of sites
-# (as a plan building). The middle piece of the side nearest a road is left out: the way in.
+# (as a plan building). The middle piece of the side nearest a road is left out: the way in. The spots are worked out once; Pax places
+# fence_a_tick of them a tick (gate review #2846: all 33 in one tick was a lag risk), then the order is made.
 func _lay_farm_fence(t: Dictionary, sc: Dictionary) -> void:
-	var r: Dictionary = t["farms"][0]["rect"]
-	var dir: Vector2 = Vector2.from_angle(float(r["dir"]))
-	var side: Vector2 = dir.orthogonal()
-	var c: Vector2 = Vector2(float(r["x"]), float(r["z"]))
-	var out: float = float(sc.get("fence_out_m", 1.0))
-	var piece: float = float(sc.get("fence_m", 2.0))
-	var hl: float = float(r["half_l"]) + out
-	var hw: float = float(r["half_w"]) + out
-	var gate: float = 1.0 if _near_road_d(t, c + side * hw) < _near_road_d(t, c - side * hw) else -1.0   # the long side toward the road
-	var sites: Array = []
-	var yaw_l: int = posmod(int(round(rad_to_deg(atan2(dir.x, dir.y)))) - 90, 360)   # a piece's long side (its x) along the field's length
-	items.crew_batch(true, _v3(c), maxf(hl, hw) + 10.0)   # the rows near the field read once for all pieces (Lane A #2724: unbatched ~18 ms a piece)
+	if not t.has("farm_fence"):
+		t["farm_fence"] = {"state": "laying", "todo": _farm_fence_spots(t, sc), "sites": []}
+		_dirty = true
 
-	for s in [1.0, -1.0]:
-		var n: int = maxi(int(round(2.0 * hl / piece)), 1)
+	var ff: Dictionary = t["farm_fence"]
+	var todo: Array = ff["todo"]
+	var sites: Array = ff["sites"]
+	var n: int = mini(maxi(int(sc.get("fence_a_tick", 6)), 1), todo.size())
 
-		for i in n:
-			if s == gate and i == n >> 1:
-				continue   # the way in
+	if n > 0:
+		var r: Dictionary = t["farms"][0]["rect"]
+		items.crew_batch(true, _v3(Vector2(float(r["x"]), float(r["z"]))), maxf(float(r["half_l"]), float(r["half_w"])) + 10.0)   # the rows near the field read once (Lane A #2724)
 
-			var at: Vector2 = c + dir * (-hl + piece * (float(i) + 0.5)) + side * s * hw
-			var got: Dictionary = items.crew_place_site(str(sc.get("fence_bp", "log_fence")), _v3(at), yaw_l, str(t["id"]))
+		for k in n:
+			var sp: Array = todo.pop_front()
+			var at: Vector2 = Vector2(float(sp[0]), float(sp[1]))
+			var got: Dictionary = items.crew_place_site(str(sc.get("fence_bp", "log_fence")), _v3(at), int(sp[2]), str(t["id"]))
 
 			if got.has("id"):
 				sites.append([int(got["id"]), snappedf(at.x, 0.1), snappedf(at.y, 0.1), snappedf(_v3(at).y, 0.1)])
 
-		var m: int = maxi(int(round(2.0 * hw / piece)), 1)
+		items.crew_batch(false)
+		_dirty = true
 
-		for i in m:
-			var at2: Vector2 = c + dir * s * hl + side * (-hw + piece * (float(i) + 0.5))
-			var got2: Dictionary = items.crew_place_site(str(sc.get("fence_bp", "log_fence")), _v3(at2), posmod(yaw_l + 90, 360), str(t["id"]))
-
-			if got2.has("id"):
-				sites.append([int(got2["id"]), snappedf(at2.x, 0.1), snappedf(at2.y, 0.1), snappedf(_v3(at2).y, 0.1)])
-
-	items.crew_batch(false)
+	if not todo.is_empty():
+		return
 
 	if sites.is_empty():
 		t["farm_fence"] = {"state": "built"}
@@ -9408,6 +9414,39 @@ func _lay_farm_fence(t: Dictionary, sc: Dictionary) -> void:
 	_order_ready(t["jobs"].back())
 	_dirty = true
 	_log(t, "Pax: a fence round the field, %d pieces; the workers build it" % (sites.size() + 1))
+
+
+# The fence's piece spots round the field: [x, z, yaw] each, the way in left out.
+func _farm_fence_spots(t: Dictionary, sc: Dictionary) -> Array:
+	var r: Dictionary = t["farms"][0]["rect"]
+	var dir: Vector2 = Vector2.from_angle(float(r["dir"]))
+	var side: Vector2 = dir.orthogonal()
+	var c: Vector2 = Vector2(float(r["x"]), float(r["z"]))
+	var out: float = float(sc.get("fence_out_m", 1.0))
+	var piece: float = float(sc.get("fence_m", 2.0))
+	var hl: float = float(r["half_l"]) + out
+	var hw: float = float(r["half_w"]) + out
+	var gate: float = 1.0 if _near_road_d(t, c + side * hw) < _near_road_d(t, c - side * hw) else -1.0   # the long side toward the road
+	var yaw_l: int = posmod(int(round(rad_to_deg(atan2(dir.x, dir.y)))) - 90, 360)   # a piece's long side (its x) along the field's length
+	var spots: Array = []
+
+	for s in [1.0, -1.0]:
+		var n: int = maxi(int(round(2.0 * hl / piece)), 1)
+
+		for i in n:
+			if s == gate and i == n >> 1:
+				continue   # the way in
+
+			var at: Vector2 = c + dir * (-hl + piece * (float(i) + 0.5)) + side * s * hw
+			spots.append([snappedf(at.x, 0.01), snappedf(at.y, 0.01), yaw_l])
+
+		var m: int = maxi(int(round(2.0 * hw / piece)), 1)
+
+		for i in m:
+			var at2: Vector2 = c + dir * s * hl + side * (-hw + piece * (float(i) + 0.5))
+			spots.append([snappedf(at2.x, 0.01), snappedf(at2.y, 0.01), posmod(yaw_l + 90, 360)])
+
+	return spots
 
 
 func _near_road_d(t: Dictionary, p: Vector2) -> float:

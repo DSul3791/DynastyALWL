@@ -15,6 +15,7 @@ var game_seconds: Callable        # () -> float, the game clock
 var peer_positions: Callable      # () -> {peer: Vector3}, the players online
 var say: Callable                 # (peer, text): a line to one player
 var told_week: int = -1           # the last game week whose event happened (or passed)
+var told_year: int = -1           # the last game year whose Harvest Festival was told (G9)
 var last_seen: Dictionary = {}    # dragon species -> [x, z, game hour]: where and when one lived at an hourly look (saved)
 var save_soon: Callable           # () -> void: ask the items save set for a save soon (a week told is never told twice after a hard stop)
 var _tried_hour: int = -1         # the game hour of the last try (not saved: one try an hour)
@@ -37,6 +38,7 @@ func tick() -> void:
 
 	_tried_hour = hours
 	_look_for_dragons()
+	_harvest_festival(floori(hours / 24.0))
 	var week_days: int = maxi(int(cfg.get("week_days", 7)), 1)
 	var day: int = floori(hours / 24.0)
 	var week: int = floori(float(day) / float(week_days))
@@ -110,12 +112,31 @@ func dragon_sighting() -> int:
 	return told
 
 
+# G9 the Harvest Festival (world_events.json harvest): on its day of the year, from the first hour the server sees, every player online hears
+# the line; once a game year. The prices are TradePrices.festival_mult.
+func _harvest_festival(day: int) -> void:
+	var hv: Dictionary = cfg.get("harvest", {})
+	var year: int = floori(day / 365.0)
+
+	if hv.is_empty() or posmod(day, 365) != int(hv.get("day_of_year", -1)) or year == told_year or not peer_positions.is_valid() or not say.is_valid():   # starter-calendar: the festival is one island-wide calendar date, not a season by place (open to Dave)
+		return
+
+	told_year = year
+
+	for peer in peer_positions.call():
+		say.call(int(peer), str(hv.get("line", "Today is the Harvest Festival!")))
+
+	if save_soon.is_valid():
+		save_soon.call()
+
+
 func save_state() -> Dictionary:
-	return {"version": VERSION, "told_week": told_week, "last_seen": last_seen.duplicate(true)}
+	return {"version": VERSION, "told_week": told_week, "told_year": told_year, "last_seen": last_seen.duplicate(true)}
 
 
 func load_state(parsed: Variant) -> void:
 	told_week = int(parsed.get("told_week", -1)) if parsed is Dictionary else -1
+	told_year = int(parsed.get("told_year", -1)) if parsed is Dictionary else -1
 	last_seen = {}
 
 	if parsed is Dictionary and parsed.get("last_seen") is Dictionary:
