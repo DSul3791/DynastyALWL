@@ -408,7 +408,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	# guards in the town yet).
 	for w in STATIONS:
 		var wc: Dictionary = cfg.get("works", {}).get(w, {})
-		var ready: bool = t.get("blacksmith", {}).has("yaw") and not t.has(w) and int(t.get("funds_copper", 0)) >= _wages_a_day(t) * int(wc.get("upgrade_days", 0)) \
+		var ready: bool = t.get(str(wc.get("near", "blacksmith")), {}).has("yaw") and not t.has(w) and int(t.get("funds_copper", 0)) >= _wages_a_day(t) * int(wc.get("upgrade_days", 0)) \
 			and (int(wc.get("upgrade_days", 0)) == 0 or _upgrade_ok(t))   # an upgrade stage: money, staff and guards first
 
 		for need in wc.get("after_works", ["blacksmith"]):
@@ -2118,7 +2118,7 @@ func _smith_makes_list(t: Dictionary) -> Array:
 
 
 # The town's stations by the smithy, in the order Pax lays them (_place_beside).
-const STATIONS: Array = ["smelter", "kiln", "blacksmithy", "improved_smelter"]
+const STATIONS: Array = ["smelter", "kiln", "blacksmithy", "improved_smelter", "drying_rack", "smoker", "butcher_fire", "butcher_pot"]   # the last four by the butcher's shop (T4b slice 2)
 const SMELTERS: Array = ["smelter", "improved_smelter"]
 
 
@@ -3527,6 +3527,12 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 
 		return _finish(t, job, "%s: the left-out sites are done for now" % str(job.get("name", "the building")))
 
+	if need.is_empty() and bool(sc.get("fire", false)) and t.has(w) and items.has_method("crew_fire_near"):
+		var spot: Array = t[w].get("spot", [])
+
+		if spot.size() >= 2 and items.crew_fire_near(_v3(Vector2(float(spot[0]), float(spot[1]))), 2.0) >= 0:
+			need = {"built": true}   # a fire's site, once laid, is a fire, not a site (gate review #2830): it stands
+
 	if need.is_empty():
 		if w == "sawmill":
 			t.erase("sawmill")   # the site was taken down: Pax looks again
@@ -3971,6 +3977,14 @@ func _place_beside(t: Dictionary, w: String) -> void:
 	var base: Vector3 = Vector3(float(near["anchor"][0]), float(near["anchor"][1]), float(near["anchor"][2]))
 	var off: Array = spots[k]
 	var at: Vector3 = base + Vector3(float(off[0]), float(off[1]), float(off[2])).rotated(Vector3.UP, deg_to_rad(float(near["yaw"])))
+
+	if bool(wc.get("on_ground", false)):
+		at.y = NAN   # beside the building, off its floor: on the ground there (crew_place_piece)
+
+	var on: Array = t.get(str(wc.get("on", "")), {}).get("spot", [])
+
+	if on.size() >= 2:
+		at = Vector3(float(on[0]), NAN, float(on[1]))   # on another station's spot (the butcher's pot over his fire): the server snaps it there
 	var got: Dictionary = items.crew_place_piece(int(wc.get("bp_n", 0)), at, int(near["yaw"]) % 360, 0, str(t["id"]))
 
 	if not got.has("id"):
@@ -3978,7 +3992,7 @@ func _place_beside(t: Dictionary, w: String) -> void:
 		_log(t, "Pax: %s does not go there (%s)" % [what, str(got.get("why", ""))])
 		return
 
-	t[w] = {"state": "build", "id": int(got["id"]), "at": near.get("at", [at.x, at.z])}
+	t[w] = {"state": "build", "id": int(got["id"]), "at": near.get("at", [at.x, at.z]), "spot": [at.x, at.z]}   # spot: where the station itself stands
 	t["jobs"].append({"id": "%s_%s_build" % [t["id"], w], "kind": "build", "works": w, "name": what, "site": int(got["id"]), "at": t[w]["at"],
 		"prio": int(wc.get("prio", 475)), "after": [], "stock": {}, "spare": {}})
 	_order_ready(t["jobs"].back())
