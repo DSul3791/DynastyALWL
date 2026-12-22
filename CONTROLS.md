@@ -136,7 +136,7 @@ The one-window screen is the only inventory window; the old window and its `--ol
 | Shift + left click on a pack stack | Moves the whole stack into the open chest (with no chest open it is refused) |
 | Double left click on a pack stack | Uses it (eats, applies, holds a tool) |
 | Right click on a pack stack | Small menu: Use (E), Split (S), Drop (D), Drop one (Shift+D), Repair (R), Favourite or Unfavourite, and Move to the container when a chest is open |
-| Favourite (right-click menu) | Toggles a gold wax seal on the stack; Sort and the bulk buttons leave it where it is |
+| Favourite (Ctrl+left click, or the right-click menu) | Toggles a blue box round the stack; Sort and the bulk buttons leave it where it is |
 | Take all / Store all / Stack to nearby / Sort (buttons under the chest) | Take all fills the pack from the chest (logs stay); Store all puts every pack stack in the chest; Stack to nearby adds to stacks your own chests within 12 m already hold (no chest need be open); Sort reorders the pack and the chest by the sort key |
 | A / G / F / Q (inventory screen, container open) | Take all / Store all / Sort / Stack to nearby by key (defaults, rebindable). Plain G is Store all here, in the inventory only; Ctrl+Shift together with any of these keys (an admin chord such as Ctrl+Shift+G) never fires them |
 | Left click on the Back or Waist gear well, or Open beside a worn bag on the Tab screen | Opens that worn bag (pack, shoulder bag, pouch, quiver, tool roll, scabbard, bandolier) beside your pack like a chest, with what its load weighs; a bag takes only what it is made for and never another bag (catalog Phase 5) |

@@ -14,6 +14,7 @@ Everything in the world is made from what you gather. Small things are made by h
 
 ## Crafting chains
 - [now] When a recipe needs a part you don't have but could make, the craft makes it on the way, without stopping to ask. Twine is made from plant fibre first.
+- [next] If you ask for more than your materials make, the craft makes as many as it can and tells you how many.
 - [now] A tool a recipe keeps (a knife, a needle) counts anywhere in your pack or on your hotbar.
 - [now] The crafting search looks through every item, not just what you can make right now.
 - [now] All traps are made at the workbench, one of the first things you build.

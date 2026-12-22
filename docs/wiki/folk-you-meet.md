@@ -8,7 +8,7 @@ You are not alone on the island. A small camp of traders sits near the start, go
 
 ## Hob and Edda
 - [now] Hob the trader and Edda the guard camp under a big tree near where you start. Hob buys and sells, and Edda keeps the peace and teaches weapons.
-- [next] Hob, Edda and the caravan trainers camp under sheltering trees with their wagons parked close and their own campfires.
+- [next] Hob, Edda and the caravan trainers now camp on the flat grass by the beach. Their wagons stand in a circle round one large campfire.
 - [next] The camp folk move about: they walk their camp, work at their trade and sit by the fire.
 
 ## The trainers' caravan
