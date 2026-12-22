@@ -1097,6 +1097,9 @@ func treasure_checks() -> void:
 	m.spot_ok = func(_x: float, _z: float) -> bool: return false
 	check(not m.make_treasure(95, Vector3(0.0, 0.0, 0.0)) and given.is_empty(), "no good spot: no map")
 	m.spot_ok = func(_x: float, _z: float) -> bool: return true
+	m.observe_ground = func(_x: float, _z: float) -> Array: return [5.0, Codec.WATER_INLAND]
+	check(not m.make_treasure(95, Vector3(0.0, 0.0, 0.0)) and given.is_empty(), "water all round: no map (the X lies on dry ground)")
+	m.observe_ground = func(x: float, z: float) -> Array: return [] if z > 400.0 else ground(x, z)
 	var pot: Vector3 = Vector3(400.0, 0.0, 0.0)   # the lake lies west of x -200: never reached from here
 	check(m.make_treasure(95, pot) and given.size() == 1 and said.size() == 1, "a won roll: an old Bark map in the pack, and a line")
 	var inst: Dictionary = given[0][1]
