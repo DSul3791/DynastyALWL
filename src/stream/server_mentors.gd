@@ -1,11 +1,12 @@
 extends RefCounted
 
-# Mentor and apprentice (plan /mnt/project-files/design/MENTOR_PLAN.md, coordinator for Dave 22 Dec 2026; picks open to Dave). A player who
+# Mentor and apprentice (docs/design/SKILL_TRAINING.md "Mentors", coordinator for Dave 22 Dec 2026; picks open to Dave). A player who
 # practises a skill within NEAR_M of another character who works the same skill now (a counted practice in the last WORKING_S) and stands at
 # least the apprentice's class cap + teacher_margin (skills.json) learns faster: BOOST x the practice, and a mentored gain counts CAP_SHARE
 # toward the day cap. The mentor gets MENTOR_SHARE of what the same work would teach them, by their own rules (own day cap, own slow-down).
 # No button and no saved data. A mentor never trains: trainers keep the class gates at 24, 49 and 74 (R-SKILLS). No boost close to the gate
-# (under cap - slow_last only) and none for the Fighting family (practice there comes from blows). Server only; server_items.practice calls it.
+# (under cap - slow_last only) and none for the body skills, the Athleticism family with Fighting (walking, treading water or blows are not
+# taught by watching, and two players idling together must not farm it). Server only; server_items.practice calls it.
 # Static: server_items keeps the notice times (a RefCounted pair would hold each other).
 
 const SkillWeb := preload("res://src/shared/skill_web.gd")
@@ -14,7 +15,7 @@ const WORKING_S := 60.0        # a mentor standing idle teaches nothing
 const BOOST := 1.5             # a master's eye shows the right cut: fewer wasted tries
 const CAP_SHARE := 2.0 / 3.0   # a good teacher keeps the work fresh: at most 1.5 x the units on a capped evening
 const MENTOR_SHARE := 0.2      # explaining a craft makes you think about it; small, so it never beats real work
-const NOTICE_GAP_S := 600.0    # game seconds between two notices for the same pair
+const NOTICE_GAP_S := 14400.0  # game seconds (10 real minutes at 24 x) between two notices for the same pair
 
 
 # The best mentor for `peer` practising `skill` now (its peer), or -1. `items` is server_items.
@@ -22,8 +23,8 @@ static func mentor_of(items, peer: int, skill: String) -> int:
 	var cfg: Dictionary = items._skills_cfg
 	var system: Dictionary = cfg.get("system", {})
 
-	if skill == "fighting" or SkillWeb.ancestors(cfg, skill).has("fighting"):
-		return -1
+	if skill == "athletics" or SkillWeb.ancestors(cfg, skill).has("athletics"):
+		return -1   # the body skills: Athleticism, Jumping, Swimming and all of Fighting
 
 	var key: String = str(items._peer_key.get(peer, ""))
 	var here: Variant = items.position_of(peer)
@@ -50,7 +51,7 @@ static func mentor_of(items, peer: int, skill: String) -> int:
 
 		var there: Variant = items.position_of(int(other))
 
-		if there == null or (there as Vector3).distance_to(here as Vector3) > NEAR_M or not _working(items, int(other), skill, now_ms):
+		if there == null or not ((there as Vector3).distance_to(here as Vector3) <= NEAR_M) or not _working(items, int(other), skill, now_ms):   # a NaN position is never near
 			continue
 
 		var v: float = SkillWeb.effective(cfg, skill, items._skill_records(int(other)))
@@ -73,14 +74,19 @@ static func _working(items, peer: int, skill: String, now_ms: int) -> bool:
 	return false
 
 
-# After a mentored practice of `skill` at `difficulty` (before the boost): the mentor's share, and the notices to both (one each per
-# NOTICE_GAP_S game seconds for the pair). `told` is server_items' notice record.
-static func credit(items, mentor: int, apprentice: int, skill: String, difficulty: float, now_s: float, told: Dictionary) -> void:
+# After a mentored practice of `skill` at the work's own difficulty `base` (before food, rest and the boost): the mentor's share, by the
+# mentor's own food and rest, and the notices to both (one each per NOTICE_GAP_S game seconds for the pair). `told` is server_items' record.
+static func credit(items, mentor: int, apprentice: int, skill: String, base: float, now_s: float, told: Dictionary) -> void:
 	var cfg: Dictionary = items._skills_cfg
+	var system: Dictionary = cfg.get("system", {})
 	var records: Dictionary = items._skill_records(mentor)
-	var share: float = MENTOR_SHARE * float(cfg.get("system", {}).get("specific_share", 0.8))
+	var share: float = MENTOR_SHARE * float(system.get("specific_share", 0.8))
+	var d: float = base * items.skill_xp_mult(mentor)
 
-	if SkillWeb.gain(cfg, skill, items.attributes_of(mentor), records, difficulty, now_s, share) > 0.0:
+	if base >= float(system.get("trivial_below", 0.2)):
+		d = maxf(d, float(system.get("trivial_below", 0.2)))   # as practice(): a dessert never makes real work trivial
+
+	if SkillWeb.gain(cfg, skill, items.attributes_of(mentor), records, d, now_s, share) > 0.0:
 		items._dirty = true
 		items._sync_skills(mentor, false)
 

@@ -11,6 +11,7 @@ extends RefCounted
 const FlameRules := preload("res://src/shared/flame_rules.gd")
 const RoomSmoke := preload("res://src/shared/room_smoke.gd")   # smoke fills a closed room (QA #172)
 const MineSites := preload("res://src/worldgen/runtime/mine_sites.gd")   # what an abandoned mine left behind (cave scatter kind 2)
+const Mentors := preload("res://src/stream/server_mentors.gd")   # mentor and apprentice: faster practice beside a much better player
 const WaterFlowScript := preload("res://src/stream/water_flow.gd")
 const ShoreRules := preload("res://src/shared/shore_rules.gd")
 const BoulderWear := preload("res://src/shared/boulder_wear.gd")
@@ -405,6 +406,7 @@ var send_skills: Callable           # (peer, attributes PackedInt32Array [streng
 var _skills_sent: Dictionary = {}   # peer -> the rows last sent
 var _skills_send_in: Dictionary = {}   # peer -> msec before which no skills message goes out
 var _last_practice: Dictionary = {}   # peer -> {skill: msec of its last counted success}
+var _mentor_told: Dictionary = {}     # "mentor key>apprentice key" -> game s of the last mentor notice (server_mentors.gd)
 var _warmth_cfg: Dictionary = {}    # data/items/warmth.json
 var _protection_cfg: Dictionary = {}   # data/items/protection.json: armour by damage mode (catalog Phase 4b)
 var send_zone: Callable = Callable()        # (peer, biome id): tells the client which biome it stands in (protocol 76; ambience slots read it)
@@ -3695,11 +3697,15 @@ func practice(peer: int, action_name: String, difficulty: float = 1.0, own_coold
 	if base >= float(system.get("trivial_below", 0.2)):
 		d = maxf(d, float(system.get("trivial_below", 0.2)))   # a dessert penalty never turns real work into trivial work (no XP at all)
 
-	var gained: float = SkillWeb.practice(_skills_cfg, skill, attributes_of(peer), records, d, now_s)
+	var mentor: int = Mentors.mentor_of(self, peer, skill)   # a much better player working the same skill near: x1.5, 2/3 toward the day cap
+	var gained: float = SkillWeb.practice(_skills_cfg, skill, attributes_of(peer), records, d * (Mentors.BOOST if mentor >= 0 else 1.0), now_s, Mentors.CAP_SHARE if mentor >= 0 else 1.0)
 
 	if gained > 0.0:
 		_dirty = true
 		_sync_skills(peer, false)
+
+		if mentor >= 0:
+			Mentors.credit(self, mentor, peer, skill, base, now_s, _mentor_told)   # the work's own difficulty: the mentor's food and rest apply, not the apprentice's
 
 	return gained
 

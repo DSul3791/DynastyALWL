@@ -1,7 +1,7 @@
 extends SceneTree
 
-# Mentor and apprentice (server_mentors.gd, /mnt/project-files/design/MENTOR_PLAN.md): practice beside a much better player who works the same
-# skill counts x1.5 and 2/3 toward the day cap; the mentor gets a fifth of what the work would teach them; never for Fighting skills, never
+# Mentor and apprentice (server_mentors.gd, docs/design/SKILL_TRAINING.md "Mentors"): practice beside a much better player who works the same
+# skill counts x1.5 and 2/3 toward the day cap; the mentor gets a fifth of what the work would teach them; never for body skills, never
 # close to the gate, never from an idle, far or not-far-enough-ahead mentor; the best mentor only; a notice to both, not spammed.
 #   godot --headless --path . --script res://src/worldgen/tools/test_mentors.gd
 
@@ -85,18 +85,19 @@ func _init() -> void:
 	var rec: Dictionary = skills_of(items, "apprentice-0002")["woodcutting"]
 	check(absf(float(rec["dgain"]) - taught * Mentors.CAP_SHARE) < 0.001, "it counts 2/3 toward the day cap (%.3f of %.3f)" % [float(rec["dgain"]), taught])
 	var mentor_gain: float = float(skills_of(items, "mentor-0001")["woodcutting"]["p"]) - mentor_before
-	check(mentor_gain > 0.0 and mentor_gain < taught, "the mentor gets a small share (%.3f)" % mentor_gain)
+	var share_want: float = Mentors.MENTOR_SHARE * 0.8 * 7.0 * 1.2   # a fifth of the specific share x gain_units x train_speed^1 (mentor trained once, average traits)
+	check(absf(mentor_gain - share_want) < 0.01, "the mentor gets a fifth of what the chop would teach them (%.3f, want %.3f)" % [mentor_gain, share_want])
 	check(said.size() == 2 and said.has([2, "You learn from watching Kel work."]) and said.has([1, "Ben learns from your work."]), "a notice to both (%s)" % str(said))
 
-	# Again 5 game minutes on: no new notice; 11 game minutes on: again.
-	clock[0] += 300.0
+	# Again 5 real minutes on: no new notice; 11 real minutes on: again (24 game s a real s).
+	clock[0] += 7200.0
 	working(items, 1, "woodcutting")
 	fresh_practice(items, "fell_tree", "woodcutting")
-	check(said.size() == 2, "no new notice inside 10 game minutes")
-	clock[0] += 360.0
+	check(said.size() == 2, "no new notice inside 10 real minutes")
+	clock[0] += 8640.0
 	working(items, 1, "woodcutting")
 	fresh_practice(items, "fell_tree", "woodcutting")
-	check(said.size() == 4, "a notice again after 10 game minutes")
+	check(said.size() == 4, "a notice again after 10 real minutes")
 
 	# No boost: 9 m off; idle 61 s; not 10 over the apprentice's cap; close to the gate; a Fighting skill.
 	items.report_position(1, Vector3(109.0, 10.0, 100.0))
@@ -115,6 +116,16 @@ func _init() -> void:
 	set_skill(items, "mentor-0001", "archery", 60.0, 2)
 	working(items, 1, "archery")
 	check(Mentors.mentor_of(items, 2, "archery") == -1, "a Fighting skill (archery): never mentored")
+	set_skill(items, "mentor-0001", "swimming", 60.0, 2)
+	working(items, 1, "swimming")
+	check(Mentors.mentor_of(items, 2, "swimming") == -1, "a body skill (swimming: treading water side by side): never mentored")
+	skills_of(items, "apprentice-0002").erase("woodcutting")
+	working(items, 1, "woodcutting")
+	check(Mentors.mentor_of(items, 2, "woodcutting") == 1, "back to a fresh apprentice: Kel mentors again")
+	items.report_position(1, Vector3(NAN, NAN, NAN))
+	working(items, 1, "woodcutting")
+	check(Mentors.mentor_of(items, 2, "woodcutting") == -1, "a mentor at a NaN position is not near")
+	items.report_position(1, Vector3(105.0, 10.0, 100.0))
 
 	# Two mentors near: the better one counts, once.
 	skills_of(items, "apprentice-0002").erase("woodcutting")
