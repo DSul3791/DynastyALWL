@@ -8745,9 +8745,76 @@ func crew_sow_count(seed_id: String) -> int:
 const TOWN_FIELD_SAY := "That field belongs to the town. The warehouse keeper sells the town's goods."
 
 
-# A bed a town tilled (its owner a town id, "town_<n>": crew_till_block). Players may not harvest or sow it (Dave 22 Dec 2026, R-NPC-TOWN-STORES).
+# A bed a town tilled, or a beehive it built (its owner a town id, "town_<n>": crew_till_block, crew_place_site). Players may not harvest, sow
+# or open it (Dave 22 Dec 2026: "players may not take stuff from town stores").
 static func _town_field(bed: Dictionary) -> bool:
 	return bed.has("struct") and str(bed["struct"].get("owner", "")).begins_with("town_")
+
+
+# --- The town farmer's bees (trade stage T3d; Dave 22 Dec 2026: "if they can find any be hives around they should gather them up using the
+# smoker and build some be hives around their gardens to improve yeilds") ---
+
+# The nearest wild hive within r of `at` that hangs within reach (reach_m above its ground: a high one only comes down with its tree).
+# [world id, position], [] for none.
+func crew_find_wild_hive(at: Vector3, r: float, reach_m: float, skip: Array = []) -> Array:
+	var best: Array = []
+	var best_d: float = r
+
+	for id in _ids_near(at, r):
+		var it: Dictionary = _items.get(id, {})
+
+		if not is_tree_hive(it) or skip.has(int(id)):
+			continue   # (skip: hives the farmer could not reach)
+
+		var pos: Vector3 = it["pos"]
+		var ground: float = float(ground_height.call(pos.x, pos.z)) if ground_height.is_valid() else pos.y
+		var d: float = Vector2(pos.x - at.x, pos.z - at.z).length()
+
+		if pos.y - ground <= reach_m and d < best_d:
+			best_d = d
+			best = [int(id), pos]
+
+	return best
+
+
+# The farmer takes wild hive `id` with his lit smoker (as _take_hive with a Bee smoker burning: the bees stay calm). -> taken.
+func crew_take_hive(id: int) -> bool:
+	if not is_tree_hive(_items.get(id, {})):
+		return false
+
+	_take_from(id, 1)
+	_dirty = true
+	return true
+
+
+# The honey and wax a town's Wooden beehive made since it was last opened (_beehive_catch_up), taken out of its store: [[item id, count], ...].
+func crew_hive_collect(id: int, town_id: String) -> Array:
+	var it: Dictionary = _items.get(id, {})
+
+	if it.is_empty() or not it.has("struct") or str(it["struct"].get("owner", "")) != town_id or not _site_of(it).is_empty():
+		return []
+
+	var box = _chests.get(int(it["struct"].get("uid", 0)))
+
+	if box == null:
+		return []
+
+	_beehive_catch_up(id, it, box)
+	var out: Array = []
+
+	for item in ["honey", "beeswax"]:
+		var number: int = table.number_of(item)
+		var n: int = box.count_of(number) if number > 0 else 0
+
+		if n > 0 and box.remove(number, n):
+			out.append([item, n])
+
+	if not out.is_empty():
+		_push_box(id, box)
+		save_soon([id])
+		_dirty = true
+
+	return out
 
 
 # Whether seed_id can be sown at `at` now (its season there; as _sow_refusal, under glass a month earlier).
@@ -22251,6 +22318,10 @@ func _chest_of(peer: int, id: int):
 
 	if it.has("fire"):
 		return _fire_box(peer, it)
+
+	if it.has("struct") and (_structures.get(str(it["struct"].get("kind", "")), {}) as Dictionary).has("beehive") and _town_field(it):
+		_say(peer, "That beehive belongs to the town. The warehouse keeper sells the town's goods.")   # Dave 22 Dec 2026: players may not take from town stores
+		return null
 
 	if not it.has("struct") or not it["struct"].has("uid"):
 		return null

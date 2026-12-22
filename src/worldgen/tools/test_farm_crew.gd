@@ -85,7 +85,7 @@ func _init() -> void:
 	check(items.crew_cells(int(blocks[0]), "town_9").size() == 100 and items.crew_cells(int(blocks[0]), "town_10").is_empty(), "100 square metres each, owned by the town")
 
 	# 3. Winter: nothing sown; spring: turnips on one block, wheat on the other.
-	town._farm_step(t, job)
+	town._farm_step(t, job)   # idle: no clay for a Bee smoker's pot (T3d), so the bees wait, and nothing to sow in winter
 	check(int(job.get("blocked_day", -1)) == town._day(clock[0]) and int(job.get("sown", 0)) == 0 and str(t["log"].back()).contains("season"), "winter: nothing sown, the farm waits (%s)" % str(t["log"].back()))
 	season[0] = "spring"
 	job.erase("blocked_day")
@@ -143,7 +143,47 @@ func _init() -> void:
 	var fresh: Dictionary = {"id": "town_9_npc10", "role": "farmer"}
 	town._start_tools(fresh)
 	check(town.tools_of(fresh, "hoe") == 2 and town.tools_of(fresh, "sickle") == 0 and (fresh["tools"] as Array).size() == 2, "a new farmer brings two hoes; no stone sickle (retired): the smith makes his")
+	_bees(town, items, t, job, farms[0])
 	_end()
+
+
+# 6. The bees (trade stage T3d): his smoker by hand, a wild hive in reach taken, a Wooden beehive at the field's edge, its honey to the yard.
+func _bees(town, items, t: Dictionary, job: Dictionary, f: Dictionary) -> void:
+	season[0] = "spring"
+	var r: Dictionary = f["rect"]
+	var hive_at: Vector3 = Vector3(float(r["x"]) + 40.0, 12.0, float(r["z"]))   # 2 m up a tree 40 m off: in reach
+	var high_at: Vector3 = Vector3(float(r["x"]) - 40.0, 16.0, float(r["z"]))   # 6 m up: out of reach
+	var ids: Array = []
+
+	for at in [hive_at, high_at]:
+		var id: int = items._next_id
+		items._items[id] = {"number": items.table.number_of("wild_beehive"), "count": 1, "pos": at, "left": 1.0e9, "inst": {"tree_hive": [at.x, at.z]}}
+		items._zone_add(id)
+		items._next_id += 1
+		ids.append(id)
+
+	job.erase("bee_day")   # the field's idle steps tried the bees already today (no clay in this town)
+	job["stock"]["clay_pot"] = 1   # the pot from the town's clay (here in his stock)
+	job["stock"]["lumber"] = 2   # 2 held (left from a sawn log), 2 more from the town's stock: no endless take (review #1)
+	town.cfg["free_goods"] = (town.cfg.get("free_goods", []) as Array) + ["lumber"]   # this town has no yard: its lumber stands in for the yard's
+	var farmer: Dictionary = town.staff["town_9_npc9"]
+	check(town._farm_bees(t, job, f) and town.tools_of(farmer, "smoker") == 1, "he makes a Bee smoker (pot, bark, twine)")
+	check(town._farm_bees(t, job, f) and str(job.get("bee_go", "")) == "hive" and absf(float(job["spot"][0]) - hive_at.x) < 0.1, "he walks to the wild hive in reach, not the high one")
+	check(town._farm_bees(t, job, f) and int(job["stock"].get("wild_beehive", 0)) == 1 and not items._items.has(ids[0]) and items._items.has(ids[1]), "he smokes it calm and takes it")
+	town._farm_bees(t, job, f)   # to the field's edge
+	check(town._farm_bees(t, job, f) and (f.get("hives", []) as Array).size() == 1, "a Wooden beehive stands by the field (%s)" % str(t["log"].back()))
+	var hive: int = int(f["hives"][0])
+	check(items.crew_site_needs(hive).has("built") and int(job["stock"].get("wild_beehive", 0)) == 0 and int(job["stock"].get("lumber", 0)) == 0, "built from the wild hive and the town's lumber and twine")
+	items.peer_connected_hello(2, "farmcrew0000002")
+	items.report_position(2, items.crew_item_pos(hive))
+	check(items._chest_of(2, hive) == null, "a player cannot open the town's beehive")
+	check(Vector2(items.crew_item_pos(hive).x - float(r["x"]), items.crew_item_pos(hive).z - float(r["z"])).length() < 30.0, "within 30 m of the crops")
+	check(not town._farm_bees(t, job, f) and int(job.get("bee_day", -1)) == town._day(clock[0]), "no second wild hive in reach: the bees wait till tomorrow")
+	items.crew_hive_collect(hive, "town_9")   # the hive's clock starts
+	clock[0] += 2.0 * DAY
+	job["pack"] = {}
+	town._farm_bees(t, job, f)   # to the hive
+	check(town._farm_bees(t, job, f) and int(job["pack"].get(str(items.town_item_number("honey")), 0)) > 0, "two days on: honey for the yard (%s)" % str(t["log"].back()))
 
 
 func _end() -> void:
