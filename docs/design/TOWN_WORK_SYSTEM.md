@@ -146,7 +146,9 @@ Dave: "make sure things are built in the correct order from now on". The rule an
 | 453 | Smelter | Ingots from the town's ore. |
 | 460 (lot 455) | Pavilion | Unlocks nothing. |
 | 477, 478 | Improved smithy, Improved smelter | Money first (upgrade_days). |
+| 484 (lot 479) | Gatherer's shop (`works.gatherer_shop`, Shop (rustic) type B) | Food for the baker, the inn and the winter store. After the iron tier: the hall waits for its metal windows (rule 1). |
 | 485 (lot 480) | The farm's field, then the farm (trade stage T3a, `town.json` farm) | After the smithy (farm.after_works): the field's tools. The farmer works only the farm order; it is endless (till, thresh, carry, harvest, sow). |
+| 488 (lot 483) | Baker's shop (`works.baker_shop`, type C) | Bread and pottage for the inn. The farm (485) and the hunter's and butcher's shops (486, 487) come in later stages. |
 | 500 and up | Logging and the log haul of each piece | Endless: logging cycles. |
 | 590 and up | Drop-off sites before the wagon is planned | Until then nothing loads there. |
 
@@ -327,6 +329,21 @@ Dave approved the ore vein plan, stage 1, on 21 Dec 2026 (cmsg_01CXrz1MQazDDtx9a
 - Not built yet: the mine work (road, drop-off site, Mine shaft sections, dig, haul) is stage 2. Hidden veins and surface signs are stage 3. Deposits and pits are stage 4.
 - Numbers are the plan's picks, open to Dave.
 
+## The town's gatherer, his handcart and the larder
+
+Dave, 22 Dec 2026: "everything required to make the town run itself and grow and to build an economy must get built." And: "gatherers probably use hand wagons to walk around and gather up sticks, rocks, ores, reeds, grasses, fibers, seeds etc. everything on the ground that is useful." Before this, the town bought every meal from Marga.
+
+1. Once the yard is ready and the funds hold a day of wages, Tom hires the gatherer (staff role gatherer, worker pay). His order ("forage") stays on the board.
+2. Pax lays the Handcart blueprint in the yard (works.handcart). The workers build it like the wagon. It then follows the gatherer (no horse).
+3. On shift he walks out from the yard (food forage.gather_m 150 m, the rest loose_m 60 m) to the nearest thing of each kind in turn (forage.kinds): food plants in season, loose sticks and stones, fibre plants, straw plants (tall grass, heather, reeds).
+4. Food: a harvest plant whose row gives a food on forage.foods (berries, wild roots and greens, mushrooms). He picks it as a player does: it stays, bare until its season changes. No fruit trees. Sticks and stones: only the world's loose scatter, never a player's drop or pile.
+5. He picks on within near_m of him until the load is full: cart_kg (120) with the handcart, carry_kg (20) in his arms before it stands. Then he lays it all on the yard's goods piles. The food piles are the larder.
+6. Tom sells only the food over larder_keep (200) a pile. Other goods sell as before.
+7. At the wage pay each staff member eats meal_items (4) larder items for the day's two meals. The meal copper then goes to the town funds, all but buy_share (20%), which still goes to Marga. An empty larder: all to Marga, as before.
+8. Nothing near the yard: he works at the yard until the next day.
+9. Not yet: loose ore (ore lies in rocks: the miners' work) and seeds. Plants come from flora chunks already made near players; far from players he finds none.
+10. Thread picks, open to Dave: the kinds, the food list, the numbers, raw food as meals (no cook yet). The Gatherer trade of the trades design builds on this; the baker and the inn kitchen take from the same larder.
+
 ## Log piles and pickup
 
 Workers put the logs in long piles beside Mountain Rd. Anyone with a wagon and horse, or a sleigh, can pick them up later.
@@ -377,6 +394,9 @@ For the price chain, vendor coin floor and town works, see [Town economy](TOWN_E
 **Make before buy (Dave 20 Dec 2026, standing rule).** When the town has a station and its worker, that worker makes everything the town needs that the station can make. This applies to every station the town builds, now and later.
 
 - The smith makes the tools, nails, hinges and other metal parts for the town.
+- The trade shops (Dave 22 Dec 2026: each trade gets a shop, the 2-storey office/apartment) stand in the same trade quarter, after the smithy: each works row with `trade` (`_trade_works`, in prio order) is laid out once the one before it is laid out. Plan: Shop (rustic), `tools/make_shop_plan.py`: the office with a back door, the desk as the counter, 2 stock chests, 2 beds upstairs, and a work shed behind it (8 x 4 m, back wall, 3 pillars, 8 ceilings; open front and ends, so its fires vent). Type B has a 2 m open strip before the shed (plan 8 x 14 m), type C an 8 m open yard (8 x 20 m). No lot reaches over another road (`edge_clear_m` 5). Each trade's stage adds its stations and its worker (Town_Trades_Design.md section 10).
+- The tradespeople (Town_Trades_Design.md T2a, `src/stream/town_trades.gd`). Dave 22 Dec 2026: "the Beach vendors could move into town. also if we still need people when one is needed the server makes up a new npc for now". When a trade's shop stands and the funds hold `hire_days` (3) days of wages, the works row's `staff.vendor` moves in from the beach (Kesska, the gatherer's shop): the vendor keeps the NPC, its talk, trainer role and shop; the town's plan moves it. No such vendor: a new NPC. Tom no longer sells to a vendor who moved in. Each role in `trades.roles` has a purse that may go below zero with no limit (Dave: "unlimited overdraft limit until we can see how the town ledgers work out"), buys from the town's stock at W x `trades.markup` and sells to the town at W (Dave: "they can buy whatever they need from the town and sell whatever they have to the town"). The trades ledger: a row a tradesperson a day at the wage pay (Day, Name, Trade, Income, Costs, Net, Balance), the last `trades.ledger_days` (7) in the admin town report, every row in `town_ledger.csv` beside `town.json`.
+- The smithy stands in the trade quarter by the warehouse (Dave 22 Dec 2026: "the trades shops like the smithy should be close to the warehouse"; Town_Trades_Design.md section 5). Pax lays it beside the warehouse's own main road, either side, its lot edge `near_edge_m` (6 m) from the centre line and its front to the road, the spot nearest the warehouse front door first, within `near_max_m` (60 m, a straight line for now). It waits for the warehouse lot; if the warehouse finds no spot, it goes round the centre as before.
 - The smith smelts the copper and tin ore from the town mines into ingots at the town smelter. The Primitive smithy cannot smelt, so the town puts a Primitive smelter beside it.
 - The town makes its charcoal from town logs in a Primitive kiln (100 charcoal a log).
 - Tom buys only what the town cannot make, or what it makes too slowly for the open work.

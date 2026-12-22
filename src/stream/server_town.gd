@@ -14,6 +14,7 @@ extends RefCounted
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file: whole-file writes
 const TownGrowth := preload("res://src/stream/town_growth.gd")   # growth stages, side streets, house lots
+const TownTrades := preload("res://src/stream/town_trades.gd")   # the trades: vendors move in, purse with overdraft, ledger (Town_Trades_Design.md T2)
 const SurveyLine := preload("res://src/shared/survey_line.gd")   # the log section's planting grid: distance from the road
 const CFG_PATH := "res://data/npcs/town.json"
 const TALK_PATH := "res://data/npcs/town_talk.json"   # the staff's talk by role (Dave 21 Dec 2026: "Hello Friend", simple scripts for their roles)
@@ -120,7 +121,7 @@ func admin_act(key: String, pos: Vector3) -> String:
 		var hands: int = int(counts[kind]["workers"])
 		board.append("%s %s%s" % [kind, " ".join(parts), " (%d on it)" % hands if hands > 0 else ""])
 
-	return "%s: %s%d staff, funds %d copper. Stage %s, circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), growth.stage_said(t), int(t["radius_m"]), int(t["reserve_m"]), "; ".join(board) if not board.is_empty() else "none yet", _ledger(t) + _finds_said(t)]
+	return "%s: %s%d staff, funds %d copper. Stage %s, circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), growth.stage_said(t), int(t["radius_m"]), int(t["reserve_m"]), "; ".join(board) if not board.is_empty() else "none yet", _ledger(t) + TownTrades.said(self, t) + _finds_said(t)]
 
 
 # Tom's pay ledger (Dave 20 Dec 2026: he cannot see the NPCs' pay in play): in the town report (the admin press at the town), a row a
@@ -322,6 +323,13 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		if roster_changed.is_valid():
 			roster_changed.call()
 
+	if _yard_done(t) and cfg.has("forage") and not _has_role(t, "gatherer") and not _rows_of("gatherer").is_empty() and int(t.get("funds_copper", 0)) >= _wages_a_day(t):
+		_hire_gatherer(t)   # the town's food gatherer (Dave 22 Dec 2026: the town gathers its own resources), once the yard takes his goods
+
+	if _has_role(t, "gatherer") and t.has("yard") and not t.has("handcart") and cfg.get("works", {}).has("handcart"):
+		t["handcart"] = {"state": "site"}   # his handcart (Dave 22 Dec 2026: "gatherers probably use hand wagons"), built in the yard like the wagon
+		_dirty = true
+
 	if (t.get("works", []) as Array).has("sawmill") and not _has_role(t, "sawyer") and not _rows_of("sawyer").is_empty():
 		_hire_role(t, "sawyer")   # the town's sawyer, once the mill stands
 
@@ -343,10 +351,15 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		placed = true
 		_dirty = true
 
+	if not placed and str(t.get("handcart", {}).get("state", "")) == "site" and _day(_now()) >= int(t["handcart"].get("retry_day", 0)):
+		_place_in_yard(t, "handcart")   # the gatherer's handcart: one spot a tick
+		placed = true
+		_dirty = true
+
 	if (t.get("works", []) as Array).has("wagon") and int(t.get("horses", 0)) > 0 and not _has_role(t, "carter") and not _rows_of("carter").is_empty():
 		_start_carter(t)
 
-	if (t.get("works", []) as Array).has("sawmill") and t.has("yard") and not t.has("blacksmith"):
+	if (t.get("works", []) as Array).has("sawmill") and t.has("yard") and not t.has("blacksmith") and _near_lot_ready(t, "blacksmith"):
 		t["blacksmith"] = {"state": "site"}   # the town's own smithy (Dave 19 Dec 2026: the blacksmith and the sawmill), after the sawmill
 		_dirty = true
 
@@ -402,12 +415,57 @@ func _hire_next(t: Dictionary, now: float) -> void:
 
 		before = w
 
+	# The trade shops (Dave 22 Dec 2026: each trade gets a shop; Town_Trades_Design.md): the works rows with "trade", in prio order, each laid
+	# out once the smithy (then the shop before it) is laid out, beside the warehouse (near_lot). Built by the ladder.
+	before = "blacksmith"
+
+	for w in _trade_works():
+		if not t.has(w) and t.has(before) and str(t[before].get("state", "")) not in ["site", "placing"] and _near_lot_ready(t, w):
+			t[w] = {"state": "site"}
+			_dirty = true
+
+		if not placed and str(t.get(w, {}).get("state", "")) in ["site", "placing"] and _day(_now()) >= int(t[w].get("retry_day", 0)):
+			placed = _place_plan(t, w)
+
+		before = w
+
+	_trades_move_in(t)
 	_miners_switch(t)
 	growth.plan_streets(t)   # Pax: one more side street when the free house lots run low (town_growth.gd)
 
 	if not t.has("carting") and _yard_done(t) and t.get("jobs", []).any(func(j): return str(j.get("kind", "")) == "log"):
 		plan_carting(t)
 		_dirty = true
+
+
+# The trade's tradesperson, once its shop stands and the funds hold hire_days of wages (Town_Trades_Design.md 3.3 and 6): the works row's
+# "staff" vendor moves in from the beach (TownTrades.move_vendor_to_staff); no such vendor: the server makes a new NPC (Dave 22 Dec 2026).
+func _trades_move_in(t: Dictionary) -> void:
+	for w in _trade_works():
+		var row: Dictionary = cfg["works"][w].get("staff", {})
+
+		if row.is_empty() or str(t.get(w, {}).get("state", "")) != "built" or int(t.get("funds_copper", 0)) < _wages_a_day(t) * int(row.get("hire_days", 3)) \
+				or (t["staff"] as Array).any(func(id): return str(staff.get(str(id), {}).get("shop", "")) == w):
+			continue
+
+		var rec: Dictionary = TownTrades.move_vendor_to_staff(self, t, str(row.get("vendor", "")), str(row["role"]), row)
+
+		if rec.is_empty():
+			rec = _hire(t, row)
+
+		rec["shop"] = w
+		_dirty = true
+
+		if roster_changed.is_valid():
+			roster_changed.call()
+
+
+# The trade shop works (rows with "trade"), the lowest prio first.
+func _trade_works() -> Array:
+	var works: Dictionary = cfg.get("works", {})
+	var out: Array = works.keys().filter(func(w): return (works[w] as Dictionary).has("trade"))
+	out.sort_custom(func(a, b): return int(works[a].get("prio", 0)) < int(works[b].get("prio", 0)))
+	return out
 
 
 # The town's smith, once the smithy stands, and his one order.
@@ -485,6 +543,10 @@ func _add_to_npcs(rec: Dictionary) -> void:
 	if npcs == null:
 		return
 
+	if rec.has("vendor"):
+		npcs.make_town_npc(str(rec["id"]), stand_spot(rec))   # a vendor who moved in keeps the NPC, its talk and its shop (TownTrades)
+		return
+
 	npcs.add_town_npc(str(rec["id"]), str(rec["name"]), str(rec["role"]), str(rec["outfit"]), stand_spot(rec))
 	_add_talk(rec)
 
@@ -492,7 +554,8 @@ func _add_to_npcs(rec: Dictionary) -> void:
 # Every staff NPC's talk (after the dialogue server is set up; a hire adds its own).
 func add_talk_all() -> void:
 	for id in staff:
-		_add_talk(staff[id])
+		if not staff[id].has("vendor"):
+			_add_talk(staff[id])
 
 
 # The role's talk tree from town_talk.json, {name} and {town} filled in, given to the dialogue server under the NPC's id.
@@ -760,7 +823,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		if not sale.is_empty():
 			return sale   # Tom carries the tools to the vendors
 
-	var order: Dictionary = take_order(rec) if str(rec["role"]) in ["worker", "miner", "sawyer", "carter", "smith", "manager", "planner", "farmer"] and paid_today(str(rec["id"])) else {}
+	var order: Dictionary = take_order(rec) if str(rec["role"]) in ["worker", "miner", "sawyer", "carter", "smith", "manager", "planner", "farmer", "gatherer"] and paid_today(str(rec["id"])) else {}
 
 	npc["want_hold"] = _hold_for(rec, order) if not order.is_empty() else []
 
@@ -769,7 +832,13 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 
 	var home_t: Dictionary = town_of(str(rec["town"]))
 
-	if not order.is_empty() and home_t.has("centre") and items != null and items.has_method("crew_gather_find"):
+	if str(order.get("kind", "")) == "forage" and items != null and items.has_method("crew_forage_find"):
+		var food_plan: Dictionary = _forage_hand(home_t, rec, npc, order)   # out for food plants and back to the yard with them
+
+		if not food_plan.is_empty():
+			return food_plan
+
+	if not order.is_empty() and str(order.get("kind", "")) != "forage" and home_t.has("centre") and items != null and items.has_method("crew_gather_find"):
 		if str(order.get("kind", "")) == "tools":
 			return _tools_hand(home_t, rec, npc, order)   # out for stone, sticks and plant fibre, or at a bench making tools
 
@@ -1148,6 +1217,7 @@ func tick(_delta: float) -> void:
 			else:
 				unpaid.append(str(rec.get("name", id)))
 
+		TownTrades.ledger_day(self, t, today - 1)   # the trades ledger: a row a tradesperson for the day worked
 		_log(t, "day %d wages paid; funds %d copper%s" % [today, int(t["funds_copper"]), "; unpaid: " + ", ".join(unpaid) if not unpaid.is_empty() else ""])
 		_reopen_tools(t)
 		_routines(t)
@@ -1227,13 +1297,15 @@ func _pay_inn(t: Dictionary, rec: Dictionary) -> void:
 func _buy_meals(rec: Dictionary, wage: int) -> void:
 	var dc: Dictionary = cfg.get("day", {})
 	var meals: int = mini(int(dc.get("meals_copper", 16)), wage)
+	var from_town: int = _larder_meals(town_of(str(rec.get("town", ""))), meals)   # the town's own food first (forage), Marga the outside share
+	var outside: int = meals - from_town
 
-	if meals > 0 and trade != null and trade.has_shop(str(dc.get("meal_vendor", "marga"))):
-		trade.pay_in(str(dc.get("meal_vendor", "marga")), meals)
+	if outside > 0 and trade != null and trade.has_shop(str(dc.get("meal_vendor", "marga"))):
+		trade.pay_in(str(dc.get("meal_vendor", "marga")), outside)
 	else:
-		meals = 0   # no kitchen: the copper stays in the purse
+		outside = 0   # no kitchen: the copper stays in the purse
 
-	rec["purse"] = int(rec.get("purse", 0)) + wage - meals
+	rec["purse"] = int(rec.get("purse", 0)) + wage - from_town - outside
 
 
 
@@ -3086,7 +3158,7 @@ func _unload(t: Dictionary, job: Dictionary) -> void:
 # rest bought by Tom from the traders after the wages and tools), then a town sawyer saws yard logs into lumber on the yard's goods piles.
 
 static func _job_role(kind: String) -> String:
-	return str({"mine": "miner", "saw": "sawyer", "wagon": "carter", "smith": "smith", "farm": "farmer", "reap": "farmer"}.get(kind, "worker"))
+	return str({"mine": "miner", "saw": "sawyer", "wagon": "carter", "smith": "smith", "farm": "farmer", "reap": "farmer", "forage": "gatherer"}.get(kind, "worker"))
 
 
 func _fresh_road(t: Dictionary) -> Dictionary:
@@ -3838,6 +3910,8 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 		for back in wc.get("spots_m", [0.0, 6.0, 12.0]):
 			mids.append(hall + mdir * float(back))
 	else:
+		_near_spots(t, wc, mids, yaws)   # a trade beside the warehouse (Dave 22 Dec 2026): first
+
 		for deg in wc.get("spots_deg", [90.0, -90.0]):
 			var round_at: Vector2 = stone + mdir.rotated(deg_to_rad(float(deg))) * (float(t["centre"]["half_m"]) + float(wc.get("dist_m", 16.0)))
 
@@ -3867,13 +3941,97 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 	var rect: Dictionary = {"x": anchor.x + box.x, "z": anchor.y + box.z, "dir": Vector2(across.x, across.z).angle(),
 		"half_l": (hi.x - lo.x) * 0.5 + margin, "half_w": (hi.y - lo.y) * 0.5 + margin}
 
-	if w == "warehouse" and _lot_on_road(t, rect, float(wc.get("edge_clear_m", 3.0))):
+	if (w == "warehouse" or wc.has("edge_clear_m")) and _lot_on_road(t, rect, float(wc.get("edge_clear_m", 3.0))):   # a trade shop: none over another road
 		return {"anchor": anchor, "yaw": yaw, "rect": rect, "taken": true, "why": "its lot reaches the road"}   # a corner of the lot (on a quarter turn) reaches over the road
 
 	if not bool(wc.get("lot_free", false)) and _lot_taken(t, w, rect):
 		return {"anchor": anchor, "yaw": yaw, "rect": rect, "taken": true}   # another building's lot is there (Lane A #2724: two lots levelled 0.55 m apart overlapped)
 
 	return {"anchor": anchor, "yaw": yaw, "rect": rect}
+
+
+# A trade shop by the warehouse (Dave 22 Dec 2026: "the trades shops like the smithy should be close to the warehouse so they don't have to go
+# far to buy supplies from the town"; Town_Trades_Design.md section 5, the trade quarter; works near_lot): beside the warehouse's own main road,
+# both sides, the lot edge near_edge_m from the road's centre line and its front to the road, the nearest the warehouse's front door first;
+# those within near_max_m of the door, then the next ones along the road. Shortcut: the 60 m is a straight line, not along the road and path.
+# None while that lot is not laid.
+func _near_spots(t: Dictionary, wc: Dictionary, mids: Array, yaws: Array) -> void:
+	var near: String = str(wc.get("near_lot", ""))
+	var rect: Dictionary = _lot_rect(t, near)
+
+	if rect.is_empty() or not t.has(near) or not t[near].has("yaw"):
+		return
+
+	var c: Vector2 = Vector2(float(rect["x"]), float(rect["z"]))
+	var front: Vector3 = Vector3.BACK.rotated(Vector3.UP, deg_to_rad(float(t[near]["yaw"])))   # the plan's +z: its front
+	var door: Vector2 = c + Vector2(front.x, front.z) * float(rect["half_w"])
+	var road: Dictionary = {}
+	var best: float = INF
+
+	for r in t.get("roads", []):
+		for pt in r.get("points", []):
+			var d: float = c.distance_to(Vector2(float(pt[0]), float(pt[1])))
+
+			if d < best:
+				best = d
+				road = r
+
+	var lo_z: float = INF
+	var hi_z: float = -INF
+
+	for pc in _plan_pieces(str(wc.get("plan", ""))):
+		lo_z = minf(lo_z, float(pc["dz"]))
+		hi_z = maxf(hi_z, float(pc["dz"]))
+
+	var off: float = float(wc.get("near_edge_m", 6.0)) + (hi_z - lo_z) * 0.5 + float(cfg.get("lot_margin_m", 2.0))   # the lot's middle off the centre line
+	var pts: Array = road.get("points", [])
+	var found: Array = []
+
+	for k in range(1, pts.size()):
+		var a: Vector2 = Vector2(float(pts[k - 1][0]), float(pts[k - 1][1]))
+		var b: Vector2 = Vector2(float(pts[k][0]), float(pts[k][1]))
+		var along: Vector2 = (b - a).normalized()
+
+		for q in 4:   # four spots a road piece, each side
+			var on: Vector2 = a.lerp(b, (float(q) + 0.5) / 4.0)
+
+			for side in [1.0, -1.0]:
+				var mid: Vector2 = on + along.orthogonal() * side * off
+				var face: Vector2 = on - mid
+				var d: float = mid.distance_to(door)
+				found.append([d + (0.0 if d <= float(wc.get("near_max_m", 60.0)) else 1000.0), mid, posmod(int(round(rad_to_deg(atan2(face.x, face.y)) / 90.0)) * 90, 360)])
+
+	found.sort_custom(func(x, y): return float(x[0]) < float(y[0]))
+
+	for f in found:
+		mids.append(f[1])
+		yaws.append(f[2])
+
+
+# The lot rect of building w ({} when its lot is not laid): its newest lot order, the current try (Lane F #2812: a failed try leaves its
+# old lot order behind).
+func _lot_rect(t: Dictionary, w: String) -> Dictionary:
+	if w == "":
+		return {}
+
+	var rect: Dictionary = {}
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) == "lot" and job.has("rect") and str(job.get("id", "")).begins_with("%s_%s_lot" % [t["id"], w]):
+			rect = job["rect"]   # the orders are in the order they were made: the last is the newest try
+
+	return rect
+
+
+# Building w may be laid out: it has no near_lot, its near lot is laid, or that building found no spot (it looks again later: w goes round the
+# centre as before, not wait for ever).
+func _near_lot_ready(t: Dictionary, w: String) -> bool:
+	var near: String = str(cfg.get("works", {}).get(w, {}).get("near_lot", ""))
+
+	if near == "" or not cfg.get("works", {}).has(near) or not _lot_rect(t, near).is_empty():
+		return true
+
+	return t.has(near) and int(t[near].get("retry_day", -1)) > _day(_now())
 
 
 # The warehouse's spots (Dave 20 Dec 2026: Pax surveys for the best place: room for the town to grow to a city, on a main road for the
@@ -5749,6 +5907,253 @@ func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 	return {"work": true}
 
 
+# --- The town's food (Dave 22 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFpH8WQCpxKjB5TVWin2T6eNb: "everything required to make the town run itself and grow
+# and to build an economy must get built ... resource gathering"). Once the yard is ready and the funds hold a day of wages, Tom hires the
+# gatherer (staff role gatherer) and Pax lays his handcart in the yard. On shift he gathers (_forage_hand): food plants in season (picked as a
+# player picks them: the plant stays, bare this season), loose stones and sticks, fibre and straw plants, onto the yard's goods piles; the
+# food piles are the larder. At the wage pay each staff
+# member's two meals come first from the larder (forage.meal_items a day): the meal copper then goes to the town funds, all but the buy_share
+# that Marga's kitchen keeps (the outside share). Nothing in season: he waits at the yard till the next day. Thread picks, open to Dave. ---
+
+func _hire_gatherer(t: Dictionary) -> void:
+	var rec: Dictionary = _hire_role(t, "gatherer")
+
+	if rec.is_empty():
+		return
+
+	var y: Dictionary = t["yard"]
+	(t["jobs"] as Array).append({"id": "%s_forage" % t["id"], "kind": "forage", "name": "gathering food", "at": [float(y["x"]), float(y["z"])], "prio": 0, "after": []})
+	_order_ready((t["jobs"] as Array).back())
+	_dirty = true
+	_log(t, "Tom hired %s to gather the town's food" % str(rec.get("name", "")))
+
+	if roster_changed.is_valid():
+		roster_changed.call()
+
+
+# Food on the yard's piles (the larder).
+func _larder_count(t: Dictionary) -> int:
+	var n: int = 0
+
+	for item in cfg.get("forage", {}).get("foods", []):
+		n += _yard_count(t, str(item))
+
+	return n
+
+
+# The meal copper that stays in town for one staff member's day: when the larder holds forage.meal_items, they are eaten (the fullest pile
+# first) and all but buy_share of `meals` goes to the funds. 0: no larder food, all to the meal vendor as before.
+func _larder_meals(t: Dictionary, meals: int) -> int:
+	var need: int = int(cfg.get("forage", {}).get("meal_items", 0))
+
+	if t.is_empty() or meals <= 0 or need <= 0 or not t.has("yard") or _larder_count(t) < need:
+		return 0
+
+	while need > 0:
+		var best: String = ""
+
+		for item in cfg["forage"].get("foods", []):
+			if best == "" or _yard_count(t, str(item)) > _yard_count(t, best):
+				best = str(item)
+
+		var took: int = _yard_take(t, best, need)
+
+		if took <= 0:
+			break
+
+		need -= took
+
+	var home: int = meals - ceili(float(meals) * float(cfg.get("buy_share", 0.2)))
+	t["funds_copper"] = int(t["funds_copper"]) + home
+	t["larder_meals"] = int(t.get("larder_meals", 0)) + 1
+	_dirty = true
+	return home
+
+
+# The gatherer's plan on his forage order (Dave 22 Dec 2026: "gatherers probably use hand wagons to walk around and gather up sticks, rocks, ores,
+# reeds, grasses, fibers, seeds etc. everything on the ground that is useful"): a trip out from the yard, one search a frame (all towns), the
+# kinds of forage.kinds in turn ("food": harvest plants of forage.foods; else crew_gather_find's loose stones, sticks, fibre and straw plants),
+# picking on near him until his load is full (the town's handcart's cart_kg once it stands and follows him, else carry_kg in his arms) or
+# no kind is near, then back to the yard's goods piles. {} when there is nothing to pick today (he works at the yard).
+func _forage_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
+	var fc: Dictionary = cfg.get("forage", {})
+	var foods: Array = fc.get("foods", [])
+	var kinds: Array = fc.get("kinds", ["food"])
+	var id: String = str(rec["id"])
+	var trips: Dictionary = job.get("trips", {})
+	job["trips"] = trips
+	var trip: Dictionary = trips.get(id, {})
+	var bag: Dictionary = trip.get("bag", {})
+	var now_ms: int = Time.get_ticks_msec()
+
+	if not t.has("yard") or kinds.is_empty():
+		return {}
+
+	_cart_follow(t, npc)
+	var yard: Vector2 = Vector2(float(t["yard"]["x"]), float(t["yard"]["z"]))
+	var room: float = _forage_room(t, bag)
+
+	if bool(trip.get("home", false)):
+		var spot: Vector3 = _goods_spot(t["yard"], 0)
+
+		if Vector2(spot.x - npc["pos"].x, spot.z - npc["pos"].z).length() > 1.5:
+			return {"goal": _via_road(rec, npc, spot), "mps": 1.6}
+
+		var n: int = 0
+
+		for item in bag:
+			_yard_goods(t, str(items.town_item_number(str(item))), int(bag[item]))   # on the yard's goods piles: food on the larder piles
+			n += int(bag[item])
+
+		t["forage_gathered"] = int(t.get("forage_gathered", 0)) + n
+		trips.erase(id)
+		_dirty = true
+		return {"work": true}
+
+	if trip.has("pos"):
+		var at: Vector3 = Vector3(float(trip["pos"][0]), float(trip["pos"][1]), float(trip["pos"][2]))
+
+		if now_ms < int(trip.get("ms", 0)) or int(trip.get("day", -1)) != _day(_now()):
+			trip["ms"] = now_ms   # a restart, or a trip that slept over his time off: the clock starts again
+			trip["day"] = _day(_now())
+
+		if now_ms - int(trip["ms"]) > int(float(fc.get("trip_s", 180.0)) * 1000.0):
+			var bad: Array = job.get("bad", [])
+			bad.append(trip["key"] if trip.has("key") else int(trip.get("id", -1)))   # he cannot get to it (water, a cliff): never sent there again
+			job["bad"] = bad.slice(-200)
+			_forage_drop_target(trip)
+			return {"work": false}
+
+		if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > 1.2:
+			return {"goal": _via_road(rec, npc, at), "mps": 1.6}
+
+		var got: Array = _forage_take(trip, foods, room)
+		_forage_drop_target(trip)
+
+		if not got.is_empty() and int(got[1]) > 0:
+			bag[str(got[0])] = int(bag.get(str(got[0]), 0)) + int(got[1])
+			trip["bag"] = bag
+
+			if _forage_room(t, bag) <= 0.0:
+				trip["home"] = true
+
+		_dirty = true
+		return {"work": true}   # he bends and picks it up
+
+	if bag.is_empty() and int(job.get("none_day", -1)) == _day(_now()):
+		trips.erase(id)
+		return {}   # nothing near the town today
+
+	if _find_frame == Engine.get_process_frames():
+		return {"work": false}
+
+	_find_frame = Engine.get_process_frames()
+	var skip: Array = (job.get("bad", []) as Array).duplicate()
+
+	for other in trips.values():
+		if other.has("key"):
+			skip.append(str(other["key"]))
+		elif other.has("id"):
+			skip.append(int(other["id"]))
+
+	var k: int = int(trip.get("kind_i", 0))
+	var kind: String = str(kinds[k % kinds.size()])
+	var from: Vector3 = _v3(yard) if bag.is_empty() else npc["pos"]
+	var r: float = (float(fc.get("gather_m", 150.0)) if kind == "food" else float(fc.get("loose_m", 60.0))) if bag.is_empty() else float(fc.get("near_m", 30.0))   # loose things: fewer scatter cells laid out
+	var found: Dictionary = items.crew_forage_find(from, r, foods, skip) if kind == "food" else (items.crew_gather_find(from, r, kind, skip) if items.has_method("crew_gather_find") else {})
+
+	if found.has("wait"):
+		return {"work": false}   # the loose stones and sticks there are being laid out
+
+	if found.is_empty():
+		trip["kind_i"] = k + 1   # the next kind next frame
+		trip["misses"] = int(trip.get("misses", 0)) + 1
+
+		if int(trip["misses"]) < kinds.size():
+			trips[id] = trip
+			return {"work": false}
+
+		trip["misses"] = 0
+
+		if not bag.is_empty():
+			trip["home"] = true   # none near: back with what he has
+			trips[id] = trip
+			return {"work": false}
+
+		trips.erase(id)
+
+		if int(job.get("none_day", -1)) != _day(_now()):
+			job["none_day"] = _day(_now())
+			_log(t, "%s finds nothing to gather within %d m of the yard today" % [str(rec.get("name", "The gatherer")), int(fc.get("gather_m", 150.0))])
+
+		return {}
+
+	var p: Vector3 = found["pos"]
+	trip["misses"] = 0
+	trip["kind"] = kind
+	trip["pos"] = [p.x, p.y, p.z]
+	trip["ms"] = now_ms
+	trip["day"] = _day(_now())
+
+	if found.has("plant"):
+		trip["plant"] = [int(found["plant"][0].x), int(found["plant"][0].y), int(found["plant"][1])]
+		trip["name"] = str(found.get("name", ""))
+		trip["key"] = str(found["key"])
+	else:
+		trip["id"] = int(found["id"])
+
+	trips[id] = trip
+	_dirty = true
+	return {"work": false}
+
+
+static func _forage_drop_target(trip: Dictionary) -> void:
+	for key in ["pos", "plant", "name", "key", "id", "kind"]:
+		trip.erase(key)
+
+
+# What the gatherer picks at his target: [item id, count], [] when it is gone. Food: the harvest row (crew_forage_take); a loose stone or stick,
+# or a fibre or straw plant: crew_gather_take, at most what still fits (`room` kg).
+func _forage_take(trip: Dictionary, foods: Array, room: float) -> Array:
+	var kind: String = str(trip.get("kind", "food"))
+
+	if kind == "food":
+		return items.crew_forage_take({"plant": [Vector2i(int(trip["plant"][0]), int(trip["plant"][1])), int(trip["plant"][2])], "name": str(trip.get("name", "")),
+			"key": str(trip.get("key", ""))}, foods)
+
+	var what: Dictionary = {"plant": [Vector2i(int(trip["plant"][0]), int(trip["plant"][1])), int(trip["plant"][2])], "name": str(trip.get("name", "")), "kind": kind} if trip.has("plant") else {"id": int(trip.get("id", -1))}
+	var most: int = maxi(1, floori(room / maxf(_item_kg(kind), 0.01)))
+	return [kind, int(items.crew_gather_take(what, most))]
+
+
+func _item_kg(item: String) -> float:
+	return float(items.crew_item_kg(item)) if items.has_method("crew_item_kg") else 0.5
+
+
+# The kilograms the gatherer can still load: the town's handcart's forage.cart_kg once it stands, else forage.carry_kg in his arms.
+func _forage_room(t: Dictionary, bag: Dictionary) -> float:
+	var fc: Dictionary = cfg.get("forage", {})
+	var cap: float = float(fc.get("cart_kg", 120.0)) if (t.get("works", []) as Array).has("handcart") else float(fc.get("carry_kg", 20.0))
+
+	for item in bag:
+		cap -= _item_kg(str(item)) * float(bag[item])
+
+	return cap
+
+
+# The town's handcart (works.handcart, built in the yard like the wagon) follows the gatherer, a hitch behind him (crew_wagon_follow, no
+# horse). Gone (taken down): Pax plans a new one.
+func _cart_follow(t: Dictionary, npc: Dictionary) -> void:
+	if not (t.get("works", []) as Array).has("handcart") or not items.has_method("crew_wagon_follow"):
+		return
+
+	if not bool(items.crew_wagon_follow(int(t["handcart"].get("id", -1)), npc["pos"], -1, float(cfg.get("forage", {}).get("cart_step_m", 2.0)))):
+		(t["works"] as Array).erase("handcart")
+		t["handcart"] = {"state": "site"}
+		_dirty = true
+		_log(t, "the town's handcart is gone; Pax plans a new one")
+
+
 # The order ends with loads still carried: each is put on its pile by the fire (they are near it), none is lost.
 func _drop_loads(t: Dictionary, job: Dictionary) -> void:
 	for trip in (job.get("trips", {}) as Dictionary).values():
@@ -5825,6 +6230,9 @@ func _shop_walk(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		return {}
 
 	for seller in cfg.get("sell_to", []):
+		if staff.has(str(seller)):
+			continue   # a vendor who moved into the town is no outside seller (Town_Trades_Design.md 9)
+
 		var at: Vector3 = _stall_of(str(seller))
 
 		if at == Vector3.INF or Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > float(cfg.get("startup", {}).get("sell_reach_m", 1500.0)):
@@ -5875,6 +6283,8 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		for b in sc.get("buyers", []):
 			if not buyers.has(b):
 				buyers.append(b)
+
+		buyers = buyers.filter(func(b): return not staff.has(str(b)))   # a vendor who moved in is the town's own, no outside buyer
 
 		walk = {"left": buyers, "yard": lot_go, "buy": buy_go}
 		t["sell_round"] = walk
@@ -6381,7 +6791,7 @@ func work_spot(rec: Dictionary) -> Vector3:
 		var dd: Dictionary = _drop_of(t, int(job.get("deliver_to", 0)))
 		var g: Vector3 = _goods_spot(t["yard"], 0) if dd.is_empty() else _v3(_drop_pile_spot(dd, maxi((dd["slots"] as Array).size() - 1, 0)))
 		at = Vector2(g.x, g.z)
-	elif str(job["kind"]) in ["build", "saw", "smith", "fuel"]:
+	elif str(job["kind"]) in ["build", "saw", "smith", "fuel", "forage"]:
 		at = Vector2(float(job["at"][0]), float(job["at"][1]))
 	elif str(job["kind"]) == "farm":
 		var fa: Array = job.get("spot", job["at"])   # the field cell the farmer works now (_farm_step), else the field's middle
@@ -6533,8 +6943,8 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 	if str(job["kind"]) == "saw":
 		return _saw_step(t, job)
 
-	if str(job["kind"]) == "wagon":
-		return false   # the carter's work is his plan (_drive), not steps
+	if str(job["kind"]) in ["wagon", "forage"]:
+		return false   # the carter's and the gatherer's work is their plan (_drive, _forage_hand), not steps
 
 	if str(job["kind"]) == "smith":
 		return _smith_step(t, job)
@@ -6714,7 +7124,7 @@ func _sell_part(t: Dictionary) -> float:
 # The whole deal in one call (tests; Tom's own sale walks it: _sell_round): load the lot at the yard, sell it to `sell_to`, put the rest back.
 func _sell_kinds(t: Dictionary, manager: String, kinds: Array, goods: bool, left: int) -> void:
 	var lot: Array = _load_lot(t, kinds, goods, left)
-	var buyers: Array = (cfg.get("sell_to", trade.traders()) as Array).duplicate()
+	var buyers: Array = (cfg.get("sell_to", trade.traders()) as Array).filter(func(b): return not staff.has(str(b)))
 	buyers.sort_custom(func(a, b) -> bool: return trade.town_budget(str(a)) > trade.town_budget(str(b)))   # the most to spend on town goods first (E7)
 
 	for npc_id in buyers:
@@ -6797,6 +7207,9 @@ func _put_back(t: Dictionary, kind: String, number: int, n: int, goods: bool) ->
 # smelter stood, then iron ingots and glass panes the sites waited for): once the smithy stands, Tom sells only what a pile holds over keep_ore
 # of an ore a smelter uses, of what a smelter makes (ingots, glass), or of a part a smith makes. 0: not such a good.
 func _keep_ore(t: Dictionary, item: String) -> int:
+	if (cfg.get("forage", {}).get("foods", []) as Array).has(item):
+		return int(cfg["forage"].get("larder_keep", 200))   # the larder's food: Tom sells only what is over it
+
 	if not (t.get("works", []) as Array).has("blacksmith") or (cfg.get("free_goods", []) as Array).has(item):
 		return 0
 
@@ -7440,7 +7853,9 @@ func reset_all() -> int:
 	var n: int = towns.size()
 
 	for id in staff:
-		if npcs != null and (npcs.npcs as Dictionary).has(str(id)):
+		if npcs != null and staff[id].has("vendor"):
+			npcs.release_town_npc(str(id))   # a vendor who moved in goes back to the beach, with its shop and trainer
+		elif npcs != null and (npcs.npcs as Dictionary).has(str(id)):
 			(npcs.npcs as Dictionary).erase(str(id))
 
 	towns = []
