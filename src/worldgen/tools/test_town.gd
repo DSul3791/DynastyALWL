@@ -750,7 +750,7 @@ func _test_hunt() -> void:
 	rec["paid_day"] = town._day(town._now())
 	npc["pos"] = Vector3(20300.0, 10.0, 5100.0)
 	town.hunt.plan(t, rec, npc)
-	check(int(rec["hunt"]["pack"]["88"]) == 1, "next day the snare holds a catch: he takes it whole")
+	check(int(rec["hunt"]["pack"]["88"]) == 1 and is_equal_approx(float(rec["earned"]), 7.0), "next day the snare holds a catch: he takes it whole; paid by output, 1 a spot and 4 a catch (%s)" % str(rec.get("earned")))
 	npc["pos"] = Vector3(20000.0, 10.0, 5400.0)
 	town.hunt.plan(t, rec, npc)
 	p = town.hunt.plan(t, rec, npc)

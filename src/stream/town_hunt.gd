@@ -50,6 +50,9 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 # At a line spot: a set snare is checked (a catch goes in his pack); an empty spot gets a snare from his hands.
 func _at_spot(t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Vector3) -> void:
+	var hc: Dictionary = town.cfg.get("hunt", {})
+	rec["earned"] = float(rec.get("earned", 0.0)) + float(hc.get("spot_copper", 1.0))   # pay by output: each spot of the round worked
+
 	if int(spot[2]) > 0:
 		var got: int = town.items.crew_snare_check(int(spot[2]))
 
@@ -58,6 +61,7 @@ func _at_spot(t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Ve
 			pack[str(got)] = int(pack.get(str(got), 0)) + 1
 			h["pack"] = pack
 			h["caught"] = int(h.get("caught", 0)) + 1
+			rec["earned"] = float(rec.get("earned", 0.0)) + float(hc.get("catch_copper", 4.0))
 			town._log(t, "%s took a %s from a snare" % [str(rec.get("name", "")), str(town.items.town_item_id(got)).replace("_", " ")])
 
 		if got >= 0:

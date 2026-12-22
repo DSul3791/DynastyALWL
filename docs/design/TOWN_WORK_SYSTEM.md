@@ -424,6 +424,7 @@ The town brings in wood, stone, flint, iron, copper and tin, and sells them to t
 - The snare line: up to 6 of the most worn game trail cells, outside the town circle, within 600 m of the founding stone, 20 m clear of roads and paths, 15 m apart.
 - Each work day he walks the line in person. He checks each snare (the come-back roll), takes a catch whole, and sets a snare where one is missing.
 - After the round he carries the catch to the yard goods piles. The butcher (T4b) will cut it.
+- Pay by output: `pay.base_copper` a day, `hunt.spot_copper` (1) for each spot of his round, `hunt.catch_copper` (4) for each catch.
 - Code: `src/stream/town_hunt.gd`; server_items `crew_snare_set` / `crew_snare_check`; server_trails `worn_cells`.
 
 ## Founding stone and town management (later stage)
