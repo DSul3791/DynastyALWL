@@ -904,6 +904,10 @@
 							"goto": "talk"
 						},
 						{
+							"text": "Is anyone sick?",
+							"goto": "sick"
+						},
+						{
 							"text": "Give 5 copper to the temple.",
 							"goto": "give"
 						},
@@ -934,6 +938,24 @@
 					"effects": [
 						{
 							"temple": "meal"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"sick": {
+					"text": "Let me see.",
+					"effects": [
+						{
+							"temple": "sick"
 						}
 					],
 					"choices": [
