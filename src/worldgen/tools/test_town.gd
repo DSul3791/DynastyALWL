@@ -250,6 +250,45 @@ class FakeItems:
 
 
 # A trader who buys everything at half value.
+class PitItems extends FakeGather:   # the hunter's spiked pits (T4c): a deer run, the pit covers, the bodies that fall in
+	const IDS: Dictionary = {90: "raw_meat", 91: "hide", 92: "bone", 94: "sinew", 96: "animal_fat", 97: "antler", 98: "gut"}
+	var run_m: float = 2.0   # every point this far from a deer run
+	var covers: Dictionary = {}   # cover id -> [rim, the species in it or ""]
+	var cover_next: int = 900
+
+	func _init() -> void:
+		run_distance = func(_x, _z, _kind): return run_m
+
+	func crew_trap_set(item_id: String, at: Vector3, _town_id: String) -> Dictionary:
+		if item_id == "snare":
+			return crew_snare_set(at, _town_id)
+
+		cover_next += 1
+		covers[cover_next] = [at, ""]
+		return {"id": cover_next}
+
+	func crew_pit_check(id: int, _at: Vector3) -> Dictionary:
+		if not covers.has(id):
+			return {"cover": false, "species": ""}
+
+		var sp: String = str(covers[id][1])
+
+		if sp != "":
+			covers.erase(id)   # a deer breaks the cover as it falls in
+
+		return {"cover": covers.has(id), "species": sp}
+
+	func town_item_id(number: int) -> String:
+		return str(IDS.get(number, super.town_item_id(number)))
+
+	func town_item_number(item_id: String) -> int:
+		for n in IDS:
+			if IDS[n] == item_id:
+				return n
+
+		return super.town_item_number(item_id)
+
+
 class ButchItems extends FakeItems:   # the butcher's goods by name (the base fake knows the yard goods only)
 	const IDS: Dictionary = {1546: "whole_rabbit", 1547: "whole_fox", 90: "raw_meat", 91: "hide", 92: "bone", 93: "roast_meat", 94: "sinew", 95: "fur",
 		96: "animal_fat", 97: "tallow", 98: "candle", 99: "plant_fibre", 100: "sea_salt", 101: "jerky", 102: "smoked_meat", 103: "twine", 104: "gut"}
@@ -717,6 +756,12 @@ func _test_trade_quarter() -> void:
 	# The trade shops (Dave 22 Dec 2026: each trade gets a shop; Town_Trades_Design.md T1): the trade rows in prio order, the Shop (rustic)
 	# plans 8 x 14 m (type B) and 8 x 20 m (type C), their lot edge 6 m off the warehouse road.
 	check(town._trade_works() == ["gatherer_shop", "hunter_shop", "butcher_shop", "baker_shop"], "the trade shops in prio order (%s)" % str(town._trade_works()))
+	t["gatherer_shop"] = {"state": "site"}
+	var held: bool = town._shop_may_follow(t, "gatherer_shop")
+	t["gatherer_shop"] = {"state": "site", "retry_day": 999999}
+	check(not held and town._shop_may_follow(t, "gatherer_shop") and not town._shop_may_follow(t, "hunter_shop"),
+		"a shop still looking for a spot holds the next; one that found no spot (retry day) does not (Lane A #2830)")
+	t.erase("gatherer_shop")
 
 	for row in [["gatherer_shop", 14.0], ["baker_shop", 20.0]]:
 		var sc: Dictionary = town.cfg["works"][row[0]]
@@ -731,6 +776,32 @@ func _test_trade_quarter() -> void:
 		town._near_spots(t, sc, s_mids, s_yaws)
 		var edge: float = absf((s_mids[0] as Vector2).x) - float(row[1]) * 0.5 - float(town.cfg.get("lot_margin_m", 2.0)) if not s_mids.is_empty() else -1.0
 		check(is_equal_approx(edge, 6.0) and town._near_lot_ready(t, row[0]), "%s: its lot edge 6 m off the warehouse road (%.2f)" % [row[0], edge])
+
+	# A slant warehouse road (Lane A town run 22 Dec 2026: every gatherer's shop spot failed with "its lot reaches the road"): the lot keeps its
+	# quarter turn, and its nearest corner stays near_edge_m off the road's centre line.
+	for slant in [0.0, 20.0, 45.0, 70.0]:
+		var dir: Vector2 = Vector2.from_angle(deg_to_rad(90.0 + slant))
+		var pts: Array = []
+		for k in 6:
+			pts.append([dir.x * 25.0 * k, dir.y * 25.0 * k])
+		var wh: Vector2 = dir * 60.0 + dir.orthogonal() * 17.0
+		var st: Dictionary = {"id": "sl", "roads": [{"name": "Sea Lane", "points": pts}], "warehouse": {"state": "build", "yaw": 270},
+			"centre": {"stone": [-200.0, -200.0], "dir": 0.0, "half_m": 10.0}, "lots": [],
+			"jobs": [{"id": "sl_road", "kind": "road", "a": pts[0], "b": pts[5]}, {"id": "sl_warehouse_lot0", "kind": "lot", "rect": {"x": wh.x, "z": wh.y, "dir": dir.angle(), "half_l": 8.0, "half_w": 12.0}}]}
+		var spot: Dictionary = town._plan_spot(st, "gatherer_shop", 0)
+		var tries: int = 0
+		while bool(spot.get("taken", false)) and tries < 40:   # the spots by the warehouse's own lot are taken: the next one
+			tries += 1
+			spot = town._plan_spot(st, "gatherer_shop", tries)
+		var corner: float = INF
+		if spot.has("rect"):
+			var r: Dictionary = spot["rect"]
+			var l: Vector2 = Vector2.from_angle(float(r["dir"])) * float(r["half_l"])
+			var w: Vector2 = Vector2.from_angle(float(r["dir"])).orthogonal() * float(r["half_w"])
+			for p in [l + w, l - w, -l + w, -l - w]:
+				var at: Vector2 = Vector2(float(r["x"]), float(r["z"])) + p
+				corner = minf(corner, Geometry2D.get_closest_point_to_segment(at, Vector2(pts[0][0], pts[0][1]), Vector2(pts[5][0], pts[5][1])).distance_to(at))
+		check(not spot.is_empty() and not bool(spot.get("taken", false)) and absf(corner - 6.0) < 0.05, "a road %d degrees off the square's lines: the gatherer's shop finds a spot (try %d), its nearest lot corner 6 m off the road (%.2f m; %s)" % [int(slant), tries, corner, str(spot.get("why", ""))])
 
 
 # Town growth (town_growth.gd; Dave 22 Dec 2026, R-NPC-TOWN-GROWTH): Pax lays a side street with house lots once the inn stands, off Sea
@@ -1155,6 +1226,91 @@ func _test_hunt() -> void:
 	town.hunt.plan(t, rec, npc)
 	check(int(rec["hunt"]["i"]) == i0 + 1, "worked out: he checks the snare")
 	npcs.npcs.erase(id)
+
+
+# The hunter's spiked pits and tracking (Town trades design T4c): a pit spot on a deer run, the leaves picked by hand, the kit made from the town's
+# stock, the pit set; a deer killed in it dressed where it lies; a new cover set over the same hole; Tracking grows on a run.
+func _test_hunt_pits() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var fi: PitItems = PitItems.new()
+	town.items = fi
+	clock = 100.0 * DAY + 9.0 * 3600.0
+	var t: Dictionary = {"id": "hp", "name": "Pit Town", "x": 20000.0, "z": 5000.0, "radius_m": 200.0, "staff": ["hp_m"], "log": [], "funds_copper": 1000, "works": ["hunter_shop"], "hall": {"x": 20000.0, "z": 5010.0},
+		"centre": {"stone": [20000.0, 5000.0]}, "yard": {"x": 20050.0, "z": 5000.0, "dir": 0.0, "half_l": 15.0, "half_w": 10.0}, "kit": {"twine": 13}, "camp_piles": {"stick": 1, "stone": 2},
+		"founded_unix": 0, "jobs": []}
+	fi.piles[1] = 35   # sticks for one snare (2), one pit (32) and his knife (1)
+	fi.piles[2] = 3   # stones: 2 for his knife, 1 the shovel keeps
+	town.towns = [t]
+	town.staff = {"hp_m": {"id": "hp_m", "town": "hp", "role": "manager", "name": "Tom", "wage_copper": 27, "slot": 0}}
+	fi.trail_cells = func(_c, _r, _lo): return [[Vector2(20300.0, 5000.0), 0.9], [Vector2(20400.0, 5000.0), 0.8]]
+	fi.loose = {1: ["leaves", Vector3(20410.0, 10.0, 5000.0), 1500], 2: ["leaves", Vector3(20420.0, 10.0, 5000.0), 1500]}
+	town._hire_trade(t, "hunter", "hunt")
+	var id: String = str(t["staff"].back())
+	var rec: Dictionary = town.staff[id]
+	rec["paid_day"] = 100
+	town.cfg["hunt"]["snares"] = 1
+	var npc: Dictionary = {"id": id, "pos": town._bench_seat(t, rec)}
+	town.hunt.plan(t, rec, npc)
+	var h: Dictionary = rec["hunt"]
+	check(h["line"] == [[20300.0, 5000.0, 0]] and h["pits"] == [[20400.0, 5000.0, 0, 0.0]], "one snare spot, one pit spot on the deer run, 15 m apart (%s, %s)" % [str(h["line"]), str(h.get("pits"))])
+	clock += 1300.0
+	town.hunt.plan(t, rec, npc)
+	check(int(h.get("held", 0)) == 1, "the snare made first")
+	var p: Dictionary = town.hunt.plan(t, rec, npc)
+	check(p.has("goal") and int(t["kit"]["twine"]) == 10, "then to the forest floor by the pit for its leaves (%s)" % str(p))
+
+	for _i in 4:
+		npc["pos"] = (h["leaf_at"]["pos"] as Vector3) if h.has("leaf_at") else npc["pos"]
+		town.hunt.plan(t, rec, npc)
+
+	check(int(h.get("leaves", 0)) >= 2000 or h.has("pit_until"), "2000 leaves picked by hand (%s)" % str(h.get("leaves")))
+	npc["pos"] = town._bench_seat(t, rec)
+	town.hunt.plan(t, rec, npc)
+	check(h.has("pit_until") and int(t["kit"]["twine"]) == 0 and int(fi.piles[1]) == 0 and int(fi.piles[2]) == 1 and str(rec.get("knife", "")) == "stone_knife",
+		"the kit made at the bench: 10 twine, 32 sticks (30 and the shovel); his stone knife first (2 stones, 1 stick); the shovel's stone kept")
+	clock += 3700.0
+	town.hunt.plan(t, rec, npc)
+	check(int(h.get("pit_kits", 0)) == 1, "a spiked pit trap in his hands")
+	npc["pos"] = Vector3(20300.0, 10.0, 5000.0)
+	town.hunt.plan(t, rec, npc)
+	npc["pos"] = Vector3(20400.0, 10.0, 5000.0)
+	town.hunt.plan(t, rec, npc)
+	var cover: int = int(h["pits"][0][2])
+	check(cover > 0 and fi.covers.has(cover) and int(h["pit_kits"]) == 0 and int(h["round_day"]) == 100, "the pit set on the round (it digs its own hole)")
+	check(float(rec["skills"].get("tracking", 0.0)) > 0.0, "a round on a run trains his Tracking (%s)" % str(rec["skills"].get("tracking")))
+	fi.covers[cover][1] = "deer"
+	clock += DAY
+	rec["paid_day"] = 101
+	npc["pos"] = Vector3(20300.0, 10.0, 5000.0)
+	town.hunt.plan(t, rec, npc)
+	npc["pos"] = Vector3(20400.0, 10.0, 5000.0)
+	town.hunt.plan(t, rec, npc)
+	var pack: Dictionary = h["pack"]
+	check(int(pack.get("90", 0)) >= 8 and int(pack.get("96", 0)) >= 1 and int(h["pits"][0][2]) == 0, "a deer in the pit: dressed where it lies, the cover is gone (%s)" % str(pack))
+	npc["pos"] = Vector3(20050.0, 10.0, 5000.0)
+	town.hunt.plan(t, rec, npc)
+	check((h["pack"] as Dictionary).is_empty() and town._yard_count(t, "raw_meat") >= 8, "the meat, fat and hide to the yard")
+	town.hunt.pit_spots(t, [], 1)
+	fi.run_m = 9.0
+	check(town.hunt.pit_spots(t, [], 1).is_empty(), "no deer run near the worn trail: no pit spot")
+	# No player near (gate review #2815): the runs there are not worked out (INF). The spot is one to look at; no kit is made for it; at the
+	# spot, with the runs worked out round him, a deer run keeps it and none drops it.
+	fi.run_m = INF
+	var look: Array = town.hunt.pit_spots(t, [], 1)
+	check(look.size() == 1 and (look[0] as Array).size() == 5, "runs not worked out: the spot is one to look at (%s)" % str(look))
+	var h2: Dictionary = {"pits": look.duplicate(true)}
+	check(town.hunt._make_pit(t, rec, npc, h2, town.cfg["hunt"]).is_empty(), "no pit kit for a spot still to look at")
+	fi.run_m = 2.0
+	town.hunt._at_pit(t, rec, h2, h2["pits"][0], Vector3(20300.0, 10.0, 5000.0))
+	var kept: bool = (h2["pits"][0] as Array).size() == 4
+	var spot2: Array = [20300.0, 5000.0, 0, 0.0, 1]
+	fi.run_m = 9.0
+	town.hunt._at_pit(t, rec, h2, spot2, Vector3(20300.0, 10.0, 5000.0))
+	check(kept and int(spot2[4]) == 2 and int(h2["pits_day"]) == -1, "worked out round him: on a deer run the spot is kept; off one it is dropped (%s)" % str(spot2))
+	fi.run_m = INF
+	fi.trail_cells = func(_c, _r, _lo): return [[Vector2(20300.0, 5000.0), 0.9]]
+	check(town.hunt.pit_spots(t, h2["no_run"], 1).is_empty() and h2["no_run"] == [[20300.0, 5000.0]], "a spot found with no deer run is not picked again, though its runs read INF again (%s)" % str(h2.get("no_run")))
 
 
 
@@ -2310,24 +2466,31 @@ func _init() -> void:
 	var trip: Array = []
 	var follows_was: int = wet.follows
 
-	for _n in 7:
+	for _n in 120:   # the loops (one-way, round the ring) give the drive many goals on the way: one "goal" a leg in `trip`
+		if trip.size() >= 6:
+			break
+
 		var p: Dictionary = scan_town._drive(st, cnpc, wagon_job)
 
 		if p.has("goal"):
-			trip.append("goal")
+			if trip.is_empty() or str(trip.back()) != "goal":
+				trip.append("goal")
+
 			cnpc["pos"] = p["goal"]
 			wet.wagon_pos = p["goal"]   # the wagon came along behind him
 		else:
 			trip.append("work" if bool(p.get("work", false)) else "wait")
 
-		if trip.size() == 1:
+		if _n == 0:
 			check(wet.follows == follows_was and not wagon_job.has("hitched"), "far from the wagon the carter walks up to it; it does not come to him")
 
-		if trip.size() == 3:
+		if trip.size() == 2 and str(trip.back()) == "work" and not bool(wagon_job.get("checked_load", false)):
+			wagon_job["checked_load"] = true
 			check(int(wagon_job["cargo"].get("3", 0)) == 100 and int(wagon_job["cargo"].get("41", 0)) == 10 and bool(wagon_job.get("full", false)) and (site["res"] as Dictionary).is_empty(),
 				"one material a load: all 100 stones (200 kg) first, filled up with 10 copper ore to 300 kg; full, it leaves its spot (%s)" % str(wagon_job["cargo"]))
 
-	check(trip == ["goal", "goal", "work", "goal", "work", "goal", "wait"] and int(st.get("wagon_loads", 0)) == 1 and int(wet.piles[int(st["yard"]["piles"]["3"])]) == yard_stone + 100
+	wagon_job.erase("checked_load")
+	check(trip == ["goal", "work", "goal", "work", "goal", "wait"] and int(st.get("wagon_loads", 0)) == 1 and int(wet.piles[int(st["yard"]["piles"]["3"])]) == yard_stone + 100
 		and int(wagon_job["cargo"].get("41", 0)) == 10 and int(site["held"]["41"]) == 0 and (site["res"] as Dictionary).size() == 1,
 		"to the wagon, out to the site, load, back to the yard, unload; out again: copper first this time, and with only 100 kg there it waits at its spot until full (%s)" % str(trip))
 	if (st["yard"]["piles"] as Dictionary).has("41"):
@@ -2341,6 +2504,34 @@ func _init() -> void:
 	var away: bool = scan_town._wagon_yields(st, w2, 778, behind, Vector2(wet.wagon_pos.x - 50.0, wet.wagon_pos.z))
 	w2["full"] = true
 	check(yields and not away and not scan_town._wagon_yields(st, w2, 778, behind, on_way), "traffic: a wagon waits 5 m behind another on its way, not when going the other way; a full wagon has the right of way")
+	var ring: Array = [[Vector2(100.0, 100.0), 12.0]]   # one-way loops (Dave's staging design, 21 Dec 2026)
+	var spot_far: Vector2 = Vector2(100.0, 100.0) + Vector2.from_angle(PI) * 12.0
+	var in_at: Vector2 = TownScript._loop_way(ring, Vector2(100.0, 60.0), spot_far, 8.0)
+	check(in_at.distance_to(Vector2(100.0, 88.0)) < 0.01, "a wagon drives in at the loop's ring point nearest it, not across the loop (%s)" % str(in_at))
+	var next_at: Vector2 = TownScript._loop_way(ring, Vector2(100.0, 88.0), spot_far, 8.0)
+	check(absf(next_at.distance_to(Vector2(100.0, 100.0)) - 12.0 / cos(8.0 / 12.0)) < 0.01 and (next_at - Vector2(100.0, 100.0)).angle() > -PI / 2.0,
+		"on the ring it drives round one way, angle up (%s)" % str(next_at))
+	check(TownScript._loop_way(ring, Vector2(100.0, 100.0) + Vector2.from_angle(PI - 0.3) * 12.0, spot_far, 8.0) == spot_far, "near the spot on the ring: to the spot")
+	var out_at: Vector2 = TownScript._loop_way(ring, Vector2(100.0, 88.0), Vector2(100.0, 0.0), 8.0)
+	check(out_at == Vector2(100.0, 0.0), "facing its goal away from the loop: it leaves")
+	check(TownScript._loop_way(ring, Vector2(0.0, 0.0), Vector2(50.0, 0.0), 8.0) == Vector2(50.0, 0.0), "no loop on its way: straight on")
+	check(TownScript._loop_way(ring, Vector2(100.0, 115.0), Vector2(200.0, 115.0), 8.0) == Vector2(200.0, 115.0), "a wagon passing 15 m from the middle (the road's lane) is not pulled onto the ring (review #2795)")
+	for start_deg in [0.0, 90.0, 200.0, 300.0]:   # it walks round in 1 m steps and leaves within one lap, whichever side its goal is on (review #2795)
+		var at: Vector2 = Vector2(100.0, 100.0) + Vector2.from_angle(deg_to_rad(start_deg)) * 12.0
+		var goal: Vector2 = Vector2(100.0, 100.0) + Vector2.from_angle(deg_to_rad(start_deg + 45.0)) * 30.0
+		var steps: int = 0
+		while at.distance_to(goal) > 1.0 and steps < 400:
+			var aim: Vector2 = TownScript._loop_way(ring, at, goal, 8.0)
+			at += (aim - at).normalized() * minf(1.0, at.distance_to(aim))
+			steps += 1
+		check(steps < 120, "from %d deg on the ring it drives round and out to a goal 45 deg on, in %d 1 m steps (no endless laps)" % [int(start_deg), steps])
+	var lap_at: Vector2 = Vector2(112.0, 100.0)   # half a lap in 0.16 m steps (a 10 Hz tick): it keeps to the ring, not spiralling in (review #2795)
+	var lap_off: float = 0.0
+	for _i in range(240):
+		var aim2: Vector2 = TownScript._loop_way(ring, lap_at, Vector2(88.0, 100.0), 8.0)
+		lap_at += (aim2 - lap_at).normalized() * 0.16
+		lap_off = maxf(lap_off, absf(lap_at.distance_to(Vector2(100.0, 100.0)) - 12.0))
+	check(lap_off < 0.7, "round the ring in 0.16 m steps it keeps within 0.7 m of it, the last 8 m chord to the spot included (%.2f m off at most)" % lap_off)
 	var turn_cart: Dictionary = {"id": "c9", "kind": "cart", "at": [float(site["x"]) + 30.0, float(site["z"])], "a": [0.0, 0.0], "state": "working"}
 	scan_town._cart_off(st, turn_cart)
 	var turn_far: Dictionary = {"id": "c10", "kind": "cart", "at": [float(site["x"]) + 400.0, float(site["z"])], "a": [0.0, 0.0], "state": "working"}
@@ -2754,6 +2945,7 @@ func _init() -> void:
 	_test_veins()
 	_test_fisher()
 	_test_hunt()
+	_test_hunt_pits()
 	_test_butcher()
 	_test_inn_rows()
 	_test_tool_care()

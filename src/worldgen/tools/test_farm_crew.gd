@@ -1,0 +1,151 @@
+extends SceneTree
+
+# Trade stage T3a (Dave 22 Dec 2026: "farmers once told by pax where to build their farms ... grow large gardens planted and rotating crops from
+# each season appropriately ... when they harvest they should use the right tools"): the town's farmer on a real item server.
+#   1. Pax finds the field beside a main road and orders its lot (server_town _seek_farm);
+#   2. the farmer tills the field's two blocks (crew_till_block), owned by the town;
+#   3. out of season nothing is sown; in season he sows turnips on one block and wheat on the other from his start seed (crew_sow);
+#   4. they grow with rain; he harvests with his sickle (crew_harvest), threshes the sheaves by hand, keeps seed and grain for the next
+#      sowing and carries the rest to the yard (_to_yard);
+#   5. the empty blocks are sown again, each with another crop (rotation).
+#   godot --headless --path . --script res://src/worldgen/tools/test_farm_crew.gd
+
+const ItemsScript := preload("res://src/stream/server_items.gd")
+const ItemTableScript := preload("res://src/shared/item_table.gd")
+const TownScript := preload("res://src/stream/server_town.gd")
+
+const DIR := "user://test_farm_crew"
+const DAY := 86400.0
+
+var failures: int = 0
+var clock: Array = [100.0 * DAY + 9.0 * 3600.0]
+var season: Array = ["winter"]
+var rain: Array = [0.0]
+
+
+func check(ok: bool, what: String) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+
+	if not ok:
+		failures += 1
+
+
+func _init() -> void:
+	DirAccess.make_dir_recursive_absolute(DIR)
+
+	for f in ["town.json", "town.json.prev", "town.json.tmp"]:
+		DirAccess.remove_absolute(DIR + "/" + f)
+
+	var items = ItemsScript.new()
+	items.send_full = func(_p, _b): pass
+	items.send_slots = func(_p, _b): pass
+	items.send_world_items = func(_p, _a, _r): pass
+	items.send_vitals = func(_p, _h, _he, _w, _t, _l, _f): pass
+	items.send_notice = func(_p, _t): pass
+	items.ground_height = func(_x, _z): return 10.0
+	items.game_seconds = func(): return clock[0]
+	items.season_now = func(): return season[0]
+	items.rain_now = func(): return rain[0]
+	items.setup(ItemTableScript.load_default(), DIR)
+
+	var town = TownScript.new()
+	town.game_seconds = func(): return clock[0]
+	town.ground_height = func(_x, _z): return 10.0
+	town.setup(DIR)
+	town.items = items
+
+	# 1. Pax's field: beside River Rd, 120 to 250 m from the stone, its lot first.
+	var t: Dictionary = {"id": "town_9", "x": 0.0, "z": 0.0, "radius_m": 100.0, "log": [], "jobs": [], "staff": [], "works": ["blacksmith"],
+		"roads": [{"name": "River Rd", "to": "fresh", "points": [[0.0, 0.0], [100.0, 0.0], [200.0, 0.0], [300.0, 0.0]]}]}
+	t["farm_seek"] = {}
+	town._seek_farm(t, town.cfg["farm"])
+	var farms: Array = t.get("farms", [])
+	check(farms.size() == 1, "Pax laid out one field (%s)" % str(t["log"]))
+
+	if farms.is_empty():
+		_end()
+		return
+
+	var rect: Dictionary = farms[0]["rect"]
+	var d: float = Vector2(float(rect["x"]), float(rect["z"])).length()
+	check(d >= 120.0 and d <= 260.0 and absf(float(rect["z"])) >= 14.0, "beside the road in the belt, off the road (%d, %d)" % [int(rect["x"]), int(rect["z"])])
+	var lot: Dictionary = t["jobs"][0]
+	var job: Dictionary = t["jobs"][1]
+	check(str(lot["kind"]) == "lot" and int(lot["prio"]) == 480 and str(job["kind"]) == "farm" and (job["after"] as Array).has(str(lot["id"])), "the field's lot first (prio 480), the farm after it")
+	check(TownScript._job_role("farm") == "farmer" and town._role_classes("farmer").has("hoe") and town._role_classes("farmer").has("sickle"), "the farm is the farmer's; his tools are the hoe and the sickle")
+
+	# 2. Till: one block a step, the town's own.
+	town.staff["town_9_npc9"] = {"id": "town_9_npc9", "role": "farmer", "tools": [{"id": "copper_sickle", "class": "sickle", "uses": 1100.0}, {"id": "wooden_hoe", "class": "hoe", "uses": 2025.0}]}
+	job["workers"] = ["town_9_npc9"]
+	job["stock"] = {"turnip_seeds": 3000, "wheat": 6400}
+	town._farm_step(t, job)
+	town._farm_step(t, job)
+	var blocks: Array = farms[0]["blocks"]
+	check(blocks.size() == 2 and int(blocks[0]) != 0 and int(blocks[1]) != 0 and int(blocks[0]) != int(blocks[1]), "two blocks tilled (%s)" % str(blocks))
+	check(items.crew_cells(int(blocks[0]), "town_9").size() == 100 and items.crew_cells(int(blocks[0]), "town_10").is_empty(), "100 square metres each, owned by the town")
+
+	# 3. Winter: nothing sown; spring: turnips on one block, wheat on the other.
+	town._farm_step(t, job)
+	check(int(job.get("blocked_day", -1)) == town._day(clock[0]) and int(job.get("sown", 0)) == 0 and str(t["log"].back()).contains("season"), "winter: nothing sown, the farm waits (%s)" % str(t["log"].back()))
+	season[0] = "spring"
+	job.erase("blocked_day")
+
+	for _n in 30:
+		town._farm_step(t, job)
+
+	check(int(job.get("sown", 0)) == 200, "spring: all 200 square metres sown (%d)" % int(job.get("sown", 0)))
+	check(str(farms[0]["last"].get("0", "")) == "turnip" and str(farms[0]["last"].get("1", "")) == "wheat", "turnips on one block, wheat on the other (%s)" % str(farms[0]["last"]))
+	check(int(job["stock"].get("turnip_seeds", 0)) == 0 and int(job["stock"].get("wheat", 0)) == 0, "the start seed is used (%s)" % str(job["stock"]))
+
+	# 4. Grow with rain, then harvest, thresh, keep seed and carry.
+	rain[0] = 0.8
+	var grow: int = maxi(int(items._crop_table()["turnip"]["grow_days"]), int(items._crop_table()["wheat"]["grow_days"])) + 2
+
+	for _d in grow:
+		clock[0] += DAY
+		items._crops_tick()
+
+	# A player may not harvest the town's field (Dave 22 Dec 2026: players may not take from town stores).
+	var cell0: Vector3 = items.crew_cells(int(blocks[0]), "town_9")[0][2]
+	items.peer_connected_hello(1, "farmcrew0000001")
+	items.report_position(1, cell0)
+	check(not items.harvest(1, items.inventory_of(1), int(blocks[0]), cell0) and str(items.crew_cells(int(blocks[0]), "town_9")[0][0]) != "", "a player cannot harvest the town's field")
+	job.erase("blocked_day")
+	var carried: Dictionary = {}
+
+	for _n in 400:
+		town._farm_step(t, job)
+
+		if bool(job.get("deliver", false)):   # plan() walks it to the yard (_deliver)
+			for num in job["pack"]:
+				carried[items.town_item_id(int(num))] = int(carried.get(items.town_item_id(int(num)), 0)) + int(job["pack"][num])
+
+			job["pack"] = {}
+			job["deliver"] = false
+
+		if int(job.get("blocked_day", -1)) == town._day(clock[0]):
+			break
+
+	check(int(job.get("harvested", 0)) == 200, "all 200 square metres harvested (%d)" % int(job.get("harvested", 0)))
+	check(int(carried.get("turnip", 0)) > 0 and int(carried.get("straw", 0)) > 0, "turnips and straw carried to the yard (%s)" % str(carried))
+	check(int(carried.get("wheat_sheaf", 0)) == 0 and int(carried.get("wheat", 0)) > 0, "the sheaves are threshed by hand; the spare grain is carried (%d sheaves)" % int(carried.get("wheat_sheaf", 0)))
+	check(int(job["stock"].get("turnip_seeds", 0)) >= 3000 and int(job["stock"].get("wheat", 0)) >= 6400, "seed and grain kept for the next sowing (%s)" % str(job["stock"]))
+	check(int(job.get("sown", 0)) == 400, "the empty blocks sown again (%d)" % int(job.get("sown", 0)))
+	check(str(farms[0]["last"].get("0", "")) == "wheat" and str(farms[0]["last"].get("1", "")) == "turnip", "each block takes the other crop: rotation (%s)" % str(farms[0]["last"]))
+
+	# 5. The farmer's tools; the season picks the seed (autumn: no carrots, so wheat follows the turnips).
+	check(town._farmer_tools(job).has("sickle") and town._farmer_tools(job).has("hoe"), "the farmer's unbroken tools are used")
+	season[0] = "autumn"
+	job["stock"] = {"carrot_seeds": 3000, "wheat": 6400}
+	farms[0]["last"]["0"] = "turnip"
+	var pick: Array = town._farm_seed(job, farms[0], 0, true, Vector3(float(rect["x"]), 10.0, float(rect["z"])))
+	check(pick.size() == 2 and str(pick[0]) == "wheat", "autumn after turnips: wheat, not carrots out of season (%s)" % str(pick))
+	var fresh: Dictionary = {"id": "town_9_npc10", "role": "farmer"}
+	town._start_tools(fresh)
+	check(town.tools_of(fresh, "hoe") == 2 and town.tools_of(fresh, "sickle") == 0 and (fresh["tools"] as Array).size() == 2, "a new farmer brings two hoes; no stone sickle (retired): the smith makes his")
+	_end()
+
+
+func _end() -> void:
+	print("FAILURES: %d" % failures)
+	quit(1 if failures > 0 else 0)
