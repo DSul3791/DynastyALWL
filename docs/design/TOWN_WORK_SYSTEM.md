@@ -417,6 +417,15 @@ The town brings in wood, stone, flint, iron, copper and tin, and sells them to t
 - The retail price uses the current shop demand system (each unit sold changes the price of the next) and adds the stock level.
 - Assumption: the town worker price is halfway between wholesale and retail at the start of each game day.
 
+**Town hunter (Town trades design T4a, 22 Dec 2026; numbers in town.json "hunt" are thread picks, open to Dave):**
+
+- Tom hires the hunter when the works in `hunt.after_works` (the hunter shop) stand and the funds hold 3 days of wages.
+- The hunter makes snares at a camp bench from the town's stock: 3 twine and 2 sticks each (recipes.json snare). With no stock, the line goes on with the snares he has.
+- The snare line: up to 6 of the most worn game trail cells, outside the town circle, within 600 m of the founding stone, 20 m clear of roads and paths, 15 m apart.
+- Each work day he walks the line in person. He checks each snare (the come-back roll), takes a catch whole, and sets a snare where one is missing.
+- After the round he carries the catch to the yard goods piles. The butcher (T4b) will cut it.
+- Code: `src/stream/town_hunt.gd`; server_items `crew_snare_set` / `crew_snare_check`; server_trails `worn_cells`.
+
 ## Founding stone and town management (later stage)
 
 The town marker becomes a founding stone. The town founder uses it to see and adjust the town. (Dave, 19 Dec 2026.)

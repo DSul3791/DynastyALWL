@@ -122,6 +122,23 @@ class FakeItems:
 	func tree_seed_species(item_id: String) -> String:
 		return "oak" if item_id == "oak_seed" else ""
 
+	var trail_cells: Callable   # the worn trail cells (server_trails.worn_cells)
+	var snares: Dictionary = {}   # the hunter's snares: id -> the catch waiting in it (0 none)
+	var snare_next: int = 700
+
+	func crew_snare_set(_at: Vector3, _town_id: String) -> Dictionary:
+		snare_next += 1
+		snares[snare_next] = 0
+		return {"id": snare_next}
+
+	func crew_snare_check(id: int) -> int:
+		if not snares.has(id):
+			return -1
+
+		var got: int = int(snares[id])
+		snares[id] = 0
+		return got
+
 	func town_item_id(number: int) -> String:
 		return str({3: "stone", 27: "lumber", 41: "copper_ore", 42: "copper_ingot", 43: "charcoal", 44: "copper_nails", 45: "iron_ore", 46: "iron_ingot", 47: "glass_pane", 48: "hinges", 60: "stick", 61: "oak_seed"}.get(number, "log"))
 
@@ -683,6 +700,65 @@ func _test_veins() -> void:
 	check(town.mine_marks_near(Vector3(20100.0, 0.0, 5020.0), 60.0) == [["mine:copper", 20100.0, 5050.0, "Copper mine"]] and town.mine_marks_near(Vector3(20000.0, 0.0, 5000.0), 60.0).is_empty(),
 		"a player's map gets the mine mark only near the town mine")
 	check(town._finds_said(t).contains("copper vein 112 m") and town._finds_said(t).contains("to be mined: pit"), "the town report lists the find (%s)" % town._finds_said(t))
+
+
+# The town hunter (Town trades design T4a): hired once his shop stands; makes his snares at the bench from the town's twine and sticks; his
+# line on the worn trails outside the circle, clear of roads; the round sets and checks the snares; the whole catch goes to the yard.
+func _test_hunt() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var npcs = made[1]
+	var fi: FakeItems = FakeItems.new()
+	town.items = fi
+	clock = 100.0 * DAY + 9.0 * 3600.0
+	var t: Dictionary = {"id": "hu", "name": "Hunt Town", "x": 20000.0, "z": 5000.0, "radius_m": 200.0, "staff": ["hu_m"], "log": [], "funds_copper": 1000, "works": [], "hall": {"x": 20000.0, "z": 5010.0},
+		"centre": {"stone": [20000.0, 5000.0]}, "yard": {"x": 20050.0, "z": 5000.0, "dir": 0.0, "half_l": 15.0, "half_w": 10.0}, "kit": {"twine": 6}, "founded_unix": 0, "camp_piles": {"stick": 1},
+		"jobs": [{"kind": "road", "a": [20000.0, 5000.0], "b": [20600.0, 5000.0]}]}
+	fi.piles[1] = 4   # 4 sticks on the camp pile
+	town.towns = [t]
+	town.staff = {"hu_m": {"id": "hu_m", "town": "hu", "role": "manager", "name": "Tom", "wage_copper": 27, "slot": 0}}
+	fi.trail_cells = func(_c, _r, _lo): return [[Vector2(20100.0, 5100.0), 0.9], [Vector2(20300.0, 5010.0), 0.8], [Vector2(20300.0, 5100.0), 0.7], [Vector2(20305.0, 5100.0), 0.6], [Vector2(20000.0, 5400.0), 0.5]]
+	var line: Array = town.hunt.line_spots(t)
+	check(line == [[20300.0, 5100.0, 0], [20000.0, 5400.0, 0]], "the line: worn cells outside the circle, 20 m clear of the road, 15 m apart, in walking order (%s)" % str(line))
+	town._hire_hunter(t)
+	check(not town._has_role(t, "hunter"), "no hunter before his shop stands")
+	t["works"] = ["hunter_shop"]
+	town._hire_hunter(t)
+	check(town._has_role(t, "hunter"), "his shop stands and the funds hold 3 days of wages: Tom hires the hunter")
+	var id: String = str(t["staff"].back())
+	var rec: Dictionary = town.staff[id]
+	rec["paid_day"] = town._day(town._now())
+	var npc: Dictionary = {"id": id, "pos": town._bench_seat(t, rec)}
+	var p: Dictionary = town.hunt.plan(t, rec, npc)
+	check(p.get("work", false) and int(t["kit"]["twine"]) == 3 and fi.piles[1] == 2, "at the bench he makes a snare from 3 twine and 2 sticks (%s, %s)" % [str(p), str(t["kit"])])
+	clock += 1300.0
+	town.hunt.plan(t, rec, npc)
+	town.hunt.plan(t, rec, npc)
+	clock += 1300.0
+	town.hunt.plan(t, rec, npc)
+	check(int(rec["hunt"]["held"]) == 2 and int(t["kit"]["twine"]) == 0, "two snares made; no stock for more (%s)" % str(rec["hunt"]))
+	p = town.hunt.plan(t, rec, npc)
+	check(p.has("goal"), "then he walks his line")
+	npc["pos"] = Vector3(20300.0, 10.0, 5100.0)
+	town.hunt.plan(t, rec, npc)
+	npc["pos"] = Vector3(20000.0, 10.0, 5400.0)
+	town.hunt.plan(t, rec, npc)
+	check(fi.snares.size() == 2 and int(rec["hunt"]["held"]) == 0 and int(rec["hunt"]["round_day"]) == 100, "both snares set in person; the round is done for the day")
+	var first: int = int(rec["hunt"]["line"][0][2])
+	fi.snares[first] = 88
+	clock += DAY
+	rec["paid_day"] = town._day(town._now())
+	npc["pos"] = Vector3(20300.0, 10.0, 5100.0)
+	town.hunt.plan(t, rec, npc)
+	check(int(rec["hunt"]["pack"]["88"]) == 1, "next day the snare holds a catch: he takes it whole")
+	npc["pos"] = Vector3(20000.0, 10.0, 5400.0)
+	town.hunt.plan(t, rec, npc)
+	p = town.hunt.plan(t, rec, npc)
+	check(p.has("goal"), "the round done: to the yard with the catch")
+	npc["pos"] = Vector3(20050.0, 10.0, 5000.0)
+	town.hunt.plan(t, rec, npc)
+	check((rec["hunt"]["pack"] as Dictionary).is_empty() and (t["yard"]["goods"] as Array).has("88"), "the catch is on the yard's goods pile (%s)" % str(t["yard"]))
+	npcs.npcs.erase(id)
 
 
 func _make() -> Array:
@@ -1812,5 +1888,6 @@ func _init() -> void:
 	_test_reset()
 	_test_walk_round()
 	_test_veins()
+	_test_hunt()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
