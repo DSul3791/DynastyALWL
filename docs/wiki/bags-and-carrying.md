@@ -13,3 +13,8 @@ How much you can carry depends on weight, not on counting slots. A better bag le
 - [now] Picking up takes as much of a stack as you can carry, and tells you if it was too heavy for the rest.
 - [now] A live animal is carried in your hands: at most two, one in each hand, and you can't use tools or weapons while holding them.
 - [now] Heavy logs ride on your shoulder. For bigger loads see [Riding and hauling](riding-and-hauling).
+
+## Favourites
+- [now] Right click an item in your pack and mark it as a favourite. Store all and Sort leave a favourite alone.
+- [next] When a trader buys your extra stuff, a favourite stays in your pack.
+- [coming] Ctrl + left click an item to mark or unmark it as a favourite. A favourite has a blue box round it.

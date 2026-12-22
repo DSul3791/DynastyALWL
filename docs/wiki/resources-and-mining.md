@@ -24,6 +24,7 @@ The land holds everything you need, and it is generous: there is no holding back
 - [now] Leaves lie on every forest floor and beside fallen sticks, ready to pick up.
 - [now] Dropped stone and ore heap up into piles, each in its own colour.
 - [next] Natural rock piles look spilled and spread out, never like a neat pyramid.
+- [coming] Sand set down on the ground packs into a low heap of fine grains, like a stone pile.
 - [next] Logs set down beside a log of the same kind join it in a pile, lined up with the first log.
 - [next] Ground dug out so it is joined to nothing falls down.
 
@@ -32,3 +33,9 @@ The land holds everything you need, and it is generous: there is no holding back
 - [now] Copper, tin and iron show their colour in the walls of what you dig.
 - [next] Finished shafts get timber supports.
 - [now] There are no ladder shafts.
+
+## Ore veins
+- [next] Ore lies in veins under the ground. Town miners find veins as they break rocks, and the town chooses a vein to mine when it needs that metal.
+- [next] When you walk near a vein the town chose, your map shows it with two crossed picks.
+- [coming] The town digs its own mines: a tunnel into a hillside, or an open pit.
+- [coming] Not every vein is known. Look at the rocks on the surface: they can tell you what lies below.

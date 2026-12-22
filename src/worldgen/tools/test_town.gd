@@ -38,6 +38,9 @@ class FakeItems:
 		levels += 1
 		return 0
 
+	func _log_off_main(_line: String) -> void:
+		pass   # server_town's slow-tick lines (a loaded test machine can pass 40 ms)
+
 	func survey_blocked(_a: Vector3, _b: Vector3) -> bool:
 		return false
 
@@ -1291,12 +1294,36 @@ func _init() -> void:
 	check(str(st["wagon"]["state"]) == "build" and int(st["wagon"]["id"]) == 777 and wjobs.size() == 1, "Pax lays the wagon site in the yard; one build order (%s)" % str(st["wagon"]))
 	var hall_cfg: Dictionary = scan_town.cfg.get("works", {}).get("town_hall", {})
 	check(not wjobs.is_empty() and int(wjobs[0]["prio"]) < int(hall_cfg.get("prio", 430)) - 5, "the wagon's build order comes before the town hall's lot and sites, so the hall never starves it (Lane A 21 Dec 2026: the wagon was never built)")
+	var ladder: Dictionary = {}
+
+	for wk in ["wagon", "town_hall", "inn", "warehouse", "sawmill", "blacksmith", "kiln", "smelter", "pavilion"]:
+		ladder[wk] = int(scan_town.cfg.get("works", {}).get(wk, {}).get("prio", 0))
+
+	check(ladder["wagon"] < ladder["town_hall"] - 5 and ladder["inn"] < ladder["sawmill"] and ladder["sawmill"] < ladder["warehouse"] - 5 and ladder["warehouse"] < ladder["blacksmith"] - 5 and ladder["blacksmith"] and ladder["blacksmith"] < ladder["kiln"]
+		and ladder["kiln"] < ladder["smelter"] and ladder["smelter"] < ladder["pavilion"] - 5, "build order (R-NPC-TOWN-BUILD-ORDER): hall, inn, sawmill, warehouse, smithy, kiln, smelter, pavilion (%s)" % str(ladder))
+	var saved_mill: Dictionary = {"id": "%s_sawmill" % st["id"], "kind": "build", "name": "the sawmill", "state": "stopped", "prio": 450}
+	scan_town._works_prio(st, saved_mill)
+	check(int(saved_mill["prio"]) == ladder["sawmill"], "a saved town's sawmill order takes the new prio on load (%d)" % int(saved_mill["prio"]))
+	var saved_lot: Dictionary = {"id": "%s_pavilion_lot0" % st["id"], "kind": "lot", "state": "open", "prio": 435}
+	var saved_camp: Dictionary = {"id": "%s_camp" % st["id"], "kind": "build", "works": "camp", "state": "open", "prio": -20}
+	scan_town._works_prio(st, saved_lot)
+	scan_town._works_prio(st, saved_camp)
+	check(int(saved_lot["prio"]) == ladder["pavilion"] - 5 and int(saved_camp["prio"]) == -20, "a saved lot takes its works' prio minus 5; the camp keeps its own (%d, %d)" % [int(saved_lot["prio"]), int(saved_camp["prio"])])
 	var wj: Dictionary = wjobs[0] if not wjobs.is_empty() else {}
 	wet.site_need = {"wooden_cart_wheel": 1, "wooden_pin": 16}
 	mill_trade.item_offers = {"iron_ingot": [["durgrim", "iron_ingot", 12, 1]]}
 	st["funds_copper"] = 100
 	scan_town._buy_for_builds(st, 0)
 	check(int(st["funds_copper"]) == 88 and int(wj["stock"].get("iron_ingot", 0)) == 1, "nobody sells a wheel: Tom buys its iron, one ingot for two bands (funds %d)" % int(st["funds_copper"]))
+	var old_pav: Dictionary = {"id": "%s_pav_test" % st["id"], "kind": "build", "site": 777, "prio": ladder["pavilion"], "state": "open", "workers": [], "after": [], "stock": {}, "spare": {}}
+	(st["jobs"] as Array).push_front(old_pav)   # an older order with a higher prio, first in the list
+	wj["stock"]["iron_ingot"] = 0
+	st["funds_copper"] = 12
+	scan_town._buy_for_builds(st, 0)
+	check(int(wj["stock"].get("iron_ingot", 0)) == 1 and int(old_pav["stock"].get("iron_ingot", 0)) == 0,
+		"funds for one ingot: Tom buys for the lower prio order first, not the first in the list (build-order review)")
+	(st["jobs"] as Array).erase(old_pav)
+	st["funds_copper"] = 88
 	var lumber_pile: int = int(st["yard"]["piles"]["27"])
 	wj["state"] = "working"
 	var wsteps: int = 0

@@ -34,6 +34,7 @@ var _sound_scroll: ScrollContainer     # Settings > Sound, scrolls when the wind
 var _help_scroll: ScrollContainer      # Controls > help text, scrolls in what the window leaves
 var _admin_scroll: ScrollContainer     # the Admin page, taller than the canvas
 var _test_scroll: ScrollContainer      # Settings > Sound > Sound test list
+var _auto_map_scroll: ScrollContainer  # Settings > Auto-map switches: they scroll when the window is short (Lane A picture 22 Dec 2026: at UI 115/130 the page touched the screen edge)
 var _vsync_switch
 var _clear_day_switch
 var _fullscreen_switch
@@ -42,6 +43,7 @@ var _damage_switch
 var _motion_switch
 var _hints_switch
 var _dialogue_switch
+var _map_switches: Dictionary = {}   # Settings > Auto-map: landmark kind -> its switch
 var _tunnel_switch
 var _admin_mode_switch
 var _admin_buttons: Array = []   # the Admin buttons on the main and settings pages: shown only to an admin on this server (protocol 134)
@@ -97,6 +99,7 @@ func build(client) -> void:
 	_build_sound()
 	_build_gameplay()
 	_build_inner_voice()
+	_build_auto_map()
 	_build_sound_test()
 	_build_admin()
 	var reset: VBoxContainer = _page("reset_edits")
@@ -175,6 +178,9 @@ func show_page(page_name: String) -> void:
 	if _admin_scroll != null:
 		_admin_scroll.custom_minimum_size = Vector2(BUTTON_W + 30.0, room)
 
+	if _auto_map_scroll != null:   # the note and the back button stay under the list, outside the scroll
+		_auto_map_scroll.custom_minimum_size = Vector2(BUTTON_W + 30.0, maxf(160.0, room - 190.0))
+
 	if _help_scroll != null:
 		_help_scroll.custom_minimum_size = Vector2(1020.0, room)
 
@@ -202,6 +208,9 @@ func refresh() -> void:
 		_hints_switch.set_on(_c.items == null or _c.items.inner_settings.hints)
 		_dialogue_switch.set_on(_c.items == null or _c.items.inner_settings.dialogue)
 		_clear_day_switch.set_on(_c.weather_look.clear_day)
+
+	for kind in _map_switches:
+		_map_switches[kind].set_on(DisplaySettingsScript.map_shows(str(kind)))
 
 
 # ---- pages ----
@@ -293,6 +302,7 @@ func _build_settings() -> void:
 	_button(settings, "Sound", func(): show_page("sound"))
 	_button(settings, "Gameplay", func(): show_page("gameplay"))
 	_button(settings, "Inner voice", func(): show_page("inner_voice"))
+	_button(settings, "Auto-map", func(): show_page("auto_map"))
 	_button(settings, "Controls (change keys)", func():
 		_controls_from_settings = true
 		show_page("controls"))
@@ -452,6 +462,36 @@ func _build_inner_voice() -> void:
 	_button(page, "Back", func(): show_page("settings"))
 
 
+# Esc > Settings > Auto-map (Dave 23 Nov 2026, R-MAP-AUTO): one switch per landmark kind the map marks by itself (data/map.json auto_map).
+# Off: the Map page leaves that kind off; the survey still notes it, so on again shows what was passed. Saved at once.
+func _build_auto_map() -> void:
+	var page: VBoxContainer = _page("auto_map")
+	_heading(page, "Auto-map")
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/map.json"))
+	var radius: int = roundi(float((parsed as Dictionary).get("marks_radius_m", 60.0))) if parsed is Dictionary else 60
+
+	_auto_map_scroll = ScrollContainer.new()
+	_auto_map_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page.add_child(_auto_map_scroll)
+	var rows: VBoxContainer = VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation", 7)   # as the page itself
+	_auto_map_scroll.add_child(rows)
+
+	for row in (parsed as Dictionary).get("auto_map", []) if parsed is Dictionary else []:
+		var kind: String = str(row[0])
+		_map_switches[kind] = _switch_row(rows, str(row[1]), func(on: bool):
+			DisplaySettingsScript.set_map_shows(kind, on)
+			_c._save_display())
+
+	var hint: Label = Label.new()
+	hint.text = "Your map marks these by itself when you pass within %d m (a good fishing spot: where you caught fish). Turn one off to leave it off your map." % radius
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_font_size_override("font_size", 18)
+	page.add_child(hint)
+	_button(page, "Back", func(): show_page("settings"))
+
+
 # The sound test: a scrolling list, click a line to hear it (each line steps through its own variations; the note says which).
 func _build_sound_test() -> void:
 	var page: VBoxContainer = _page("sound_test")
@@ -591,6 +631,7 @@ func _button(parent: VBoxContainer, text: String, action: Callable) -> Button:
 func _switch_row(parent: VBoxContainer, text: String, changed: Callable):
 	var row: HBoxContainer = HBoxContainer.new()
 	row.custom_minimum_size = Vector2(BUTTON_W, 48.0)
+	row.add_theme_constant_override("separation", 16)   # a long label never touches its switch at extra large text (Lane A picture 22 Dec 2026)
 	var label: Label = Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", 20)
