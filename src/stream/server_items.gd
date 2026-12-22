@@ -3889,6 +3889,7 @@ func drop_world_made(number: int, count: int, position: Vector3, lifetime_s: flo
 # themselves). The ground is the server scene's part (reset_terrain_edits, after this). Written to disk before it returns, so a hard stop
 # cannot bring anything back. Returns how many player-made rows went.
 func reset_world() -> int:
+	_hoards.clear()   # the old mine chests go with the world's pieces; laid and filled anew
 	for peer in _carts.puller_of.keys():
 		_carts.release(int(peer), "")   # the client is told it holds no handle
 
@@ -15980,8 +15981,7 @@ func _lay_out_cave_items(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void
 # old_chest.hoard; the copper goes to the purse of whoever opens it first. refill_days game days after that first opening it is filled again.
 const HOARD_FIND_M := 2.5     # an old chest this near the pickaxe's spot is the mine's (laid before)
 const HOARD_OFF_M := 1.2      # the chest stands this far from the pickaxe, on cave floor
-var _hoards: Dictionary = {}  # hoard key (the pickaxe row's scatter key) -> {"coins": copper for the next opener, "fills", "opened": game s of the first opening since the last fill}; world_items.json "hoards"
-var _hoard_of: Dictionary = {}  # world id -> hoard key (made when the cell is laid out)
+var _hoards: Dictionary = {}  # str(the old chest's uid) -> {"coins": copper for the next opener, "fills", "opened": game s of the first opening since the last fill}; world_items.json "hoards"
 
 
 func _hoard_lay(hkey: String, pick: Vector3) -> void:
@@ -15994,8 +15994,7 @@ func _hoard_lay(hkey: String, pick: Vector3) -> void:
 		var it: Dictionary = _items.get(id, {})
 
 		if str(it.get("struct", {}).get("kind", "")) == "old_chest" and Vector2(it["pos"].x - pick.x, it["pos"].z - pick.z).length() <= HOARD_FIND_M:
-			_hoard_of[id] = hkey   # laid before (a saved piece)
-			return
+			return   # laid before (a saved piece)
 
 	var spot: Vector3 = _hoard_spot(pick)
 
@@ -16011,7 +16010,6 @@ func _hoard_lay(hkey: String, pick: Vector3) -> void:
 	_next_id += 1
 	_items[id] = entry
 	_grid_add(id, entry)
-	_hoard_of[id] = hkey
 	_hoard_fill(id)
 	save_soon([id])
 
@@ -16046,10 +16044,11 @@ func _hoard_spot(pick: Vector3) -> Vector3:
 
 # Fills hoard `id` anew from old_chest.hoard: what is left in it goes, the loot and copper of this fill (by the hoard key and fill count) come in.
 func _hoard_fill(id: int) -> void:
-	var hkey: String = str(_hoard_of.get(id, ""))
-	var box = _chests.get(int(_items.get(id, {}).get("struct", {}).get("uid", -1)))
+	var uid: int = int(_items.get(id, {}).get("struct", {}).get("uid", -1))
+	var hkey: String = str(uid)
+	var box = _chests.get(uid)
 
-	if hkey == "" or box == null:
+	if box == null:
 		return
 
 	var h: Dictionary = _structures.get("old_chest", {}).get("hoard", {})
@@ -16079,7 +16078,7 @@ func _hoard_fill(id: int) -> void:
 
 # On every opening of an old chest: filled again once refill_days have passed since its first opening.
 func _hoard_catch_up(id: int, box) -> void:
-	var rec: Dictionary = _hoards.get(str(_hoard_of.get(id, "")), {})
+	var rec: Dictionary = _hoards.get(str(_items[id]["struct"].get("uid", -1)), {})
 	var days: float = float(_structures.get("old_chest", {}).get("hoard", {}).get("refill_days", 7.0))
 	var now_s: float = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
 
@@ -16090,9 +16089,9 @@ func _hoard_catch_up(id: int, box) -> void:
 
 # The first opening since a fill: its copper to the opener's purse, and the refill clock starts.
 func _hoard_opened(peer: int, id: int) -> void:
-	var hkey: String = str(_hoard_of.get(id, ""))
+	var hkey: String = str(_items.get(id, {}).get("struct", {}).get("uid", -1))
 
-	if hkey == "" or not _hoards.has(hkey):
+	if not _hoards.has(hkey):
 		return
 
 	var rec: Dictionary = _hoards[hkey]

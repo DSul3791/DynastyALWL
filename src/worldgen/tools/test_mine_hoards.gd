@@ -30,6 +30,7 @@ func make():
 	items.send_notice = func(_p, _t): pass
 	items.game_seconds = func(): return game[0]
 	items.ground_height = func(_x, _z): return 10.0
+	items.cave_floor = func(p: Vector3) -> float: return 10.0 if absf(p.z - PICK.z) < 0.9 else NAN   # an adit 1.8 m wide along x
 	items.cave_scatter = func(cell: Vector2i, _m: float) -> PackedFloat32Array:
 		return PackedFloat32Array([PICK.x, PICK.y, PICK.z, 2.0, float(MineSites.LEFTOVERS.find("copper_pickaxe"))]) if cell == Vector2i(0, 0) else PackedFloat32Array()
 	items.setup(ItemTableScript.load_default(), dir)
@@ -70,7 +71,7 @@ func _init() -> void:
 	var id: int = int(ids[0])
 	var it: Dictionary = items._items[id]
 	var box = items._chests[int(it["struct"]["uid"])]
-	check(Vector2(it["pos"].x - PICK.x, it["pos"].z - PICK.z).length() > 1.0 and Vector2(it["pos"].x - PICK.x, it["pos"].z - PICK.z).length() <= 2.5, "it stands beside the pickaxe")
+	check(is_equal_approx(absf(it["pos"].x - PICK.x), 1.2) and is_equal_approx(it["pos"].z, PICK.z), "it stands 1.2 m from the pickaxe along the adit, not in its wall (%s)" % str(it["pos"]))
 	var ingots: int = count_in(items, box, "copper_ingot")
 	check(ingots >= 1 and ingots <= 3 and count_in(items, box, "copper_ore") >= 4 and count_in(items, box, "iron_ingot") == 0, "copper and tin loot, no iron (%d copper ingots)" % ingots)
 	items._lay_out_cave_items(Vector2i(0, 0), 64.0, {})
@@ -110,7 +111,7 @@ func _init() -> void:
 	var again = make()
 	ids = chests_of(again)
 	check(ids.size() == 1 and again._hoards.size() == 1 and int(again._hoards.values()[0].get("fills", 0)) == 2, "after a restart: one old chest, its record kept (%d chests)" % ids.size())
-	check(not ids.is_empty() and again._hoard_of.has(int(ids[0])), "its cell laid out again finds it")
+	check(not ids.is_empty() and again._hoards.has(str(again._items[int(ids[0])]["struct"]["uid"])), "its record is the saved chest's (by its uid)")
 
 	print("test_mine_hoards: %s" % ("PASS" if failures == 0 else "%d FAILED" % failures))
 	quit(1 if failures > 0 else 0)
