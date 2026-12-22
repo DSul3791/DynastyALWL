@@ -25742,7 +25742,8 @@ func _coal_rows() -> Array:
 # R-SURV-COLD-HUNGER (Dave 22 Dec 2026): "when the weather is cold your food should drop a little faster to help keep you warm unless you have
 # good quality winter protective clothing". Food burns up to warmth.json cold_hunger max_x faster, in line with how far the body's warmth has
 # fallen from 100 toward cold_at (the "getting cold" line); a fire, a shelter and clothes all show in that warmth. Good winter clothing (Claude's
-# pick, open to Dave's change): the outfit's dry insulation (insulation_worn) at winter_insulation or more: then no extra burn.
+# pick, open to Dave's change): the outfit's dry insulation (insulation_worn) at winter_insulation or more (a full wool or fur outfit; three hide
+# pieces reach about 0.57, a full hide set its 0.6 cap): then no extra burn.
 func cold_hunger_x(peer: int, v: Dictionary) -> float:
 	var cfg: Dictionary = _warmth_cfg.get("cold_hunger", {})
 	var top: float = float(cfg.get("max_x", 1.0))
@@ -25753,7 +25754,7 @@ func cold_hunger_x(peer: int, v: Dictionary) -> float:
 
 	var dressed: float = float(insulation_of.call(peer)) if insulation_of.is_valid() else insulation_worn(peer, 0.0, 0.0)
 
-	if dressed >= float(cfg.get("winter_insulation", 0.6)):
+	if dressed >= float(cfg.get("winter_insulation", 0.6)) - 0.001:   # a set capped at exactly the line (warmth_cap) counts
 		return 1.0
 
 	var cold: float = clampf((100.0 - warmth) / maxf(100.0 - float(_warmth_cfg.get("cold_at", 40.0)), 1.0), 0.0, 1.0)

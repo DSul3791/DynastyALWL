@@ -137,7 +137,7 @@ const LIE_STAY_H := 96.0         # bare from full at or below LIE_MELT_C
 const LIE_MELT_H := 6.0          # bare from full at LIE_MELT_FAST_C and above
 const LIE_MELT_C := 2.0
 const LIE_MELT_FAST_C := 10.0
-const LIE_LOOKBACK_H := 48
+const LIE_LOOKBACK_H := 96       # as long as full cover takes to melt in the cold (LIE_STAY_H): any older snow is gone
 const STORM_PEAK := 0.85                   # the storm level at neutral spirit
 # Sea waves (Dave 6 Dec 2026: "During storms there should be bigger waves"): 0 for the everyday swell, 1 for storm waves; the wind
 # alone gives up to WAVE_WIND_SHARE. The sea plane's swell grows to 1 + WAVE_STORM_X times (water_material.gd sea_waves).

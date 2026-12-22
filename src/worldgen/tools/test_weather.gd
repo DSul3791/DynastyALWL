@@ -444,7 +444,8 @@ func _lying_snow_checks() -> void:
 	var hours: int = 0
 	var covered: int = 0
 	var old_covered: int = 0
-	var at_s: float = 0.0
+	var at_s: float = -1.0
+	var at_lying: float = 0.0
 
 	for h in range(365 * 24):
 		var t: float = float(h) * 3600.0
@@ -460,10 +461,13 @@ func _lying_snow_checks() -> void:
 		hours += 1
 		covered += 1 if lying >= 0.5 else 0
 		old_covered += 1 if old_lying >= 0.5 else 0
-		at_s = t
+
+		if at_s < 0.0 and lying > 0.5 and h > Weather.LIE_LOOKBACK_H and Weather.season_of(t - float(Weather.LIE_LOOKBACK_H) * 3600.0) == "winter":
+			at_s = t   # an hour with snow lying, its whole lookback in winter (the walk above skips the other seasons)
+			at_lying = lying
 
 	print("weather: winter hours with snow lying %d of %d (old melt %d)" % [covered, hours, old_covered])
 	check(hours > 0 and covered > old_covered, "more winter hours with snow on the ground than before (%d against %d of %d)" % [covered, old_covered, hours])
-	var walked: float = Weather.lying_snow_at(777, at_s, "temperate", 0.0, NAN, 0, Vector2(NAN, NAN), 1.0)
-	check(walked >= 0.0 and walked <= 1.0, "a joining client's snow is worked out from the last game days (%.2f)" % walked)
+	var walked: float = Weather.lying_snow_at(777, at_s, "temperate", 0.0, NAN, 0, Vector2(NAN, NAN), 1.0) if at_s >= 0.0 else -1.0
+	check(at_s >= 0.0 and absf(walked - at_lying) < 0.01, "a joining client gets the snow a player there all along sees (%.2f against %.2f)" % [walked, at_lying])
 

@@ -87,10 +87,9 @@ const THUNDER_DB := -4.0
 const WET_RISE_SEC := 25.0              # rain from 0.25: dry to soaked in this long
 const WET_DRY_SEC := 240.0
 const HUSH_EASE_SEC := 4.0              # the snow hush follows the snow over this long
-const MELT_C := 1.0                     # ice on still water opens above it (lying snow: Weather.lying_step)
 const ICE_C := -2.0                     # air this cold freezes still water
 const ICE_RISE_SEC := 900.0             # freezing over (real seconds, at that cold)
-const ICE_MELT_SEC := 300.0             # open again above MELT_C
+const ICE_MELT_SEC := 300.0             # open again (real seconds)
 const COVER_EVERY_SEC := 0.4
 const DRY_UNDER_SEC := 4.0               # under a canopy the ground dries this fast
 const DRIP_DB := -22.0
@@ -355,11 +354,6 @@ func _ground(delta: float) -> void:
 
 	snow_hush = move_toward(snow_hush, minf(0.8 * ground_snow + falling, 1.0), delta / HUSH_EASE_SEC)
 
-
-# Real seconds for full lying snow to go at this snow air (C) (Weather.lying_melt_h). Before 16 Dec 2026 it read the plain air, which on the
-# start coast is about 5 C over the snow air, so new snow was gone in 2 minutes.
-static func snow_melt_sec(air_c: float) -> float:
-	return Weather.lying_melt_h(air_c) / GAME_HOURS_PER_SEC
 
 
 # Snow lies underfoot for the steps (sound_stage.step_ground): the ground's snow memory has reached `cover_from`, and, for the listener's
