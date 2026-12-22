@@ -78,7 +78,7 @@ func keeper_face(t: Dictionary, spot: Vector3) -> Vector3:
 	return base + Vector3(float(at[0]), 0.0, float(at[1])).rotated(Vector3.UP, deg_to_rad(float(b.get("yaw", 0.0))))
 
 
-# The keeper's floor height near the altar (inside the temple she walks on its floor, not the ground under it: server_npcs floor_y).
+# The keeper's floor height on the temple's foundations (inside the temple she walks on its floor, not the ground under it: server_npcs floor_y).
 # NAN elsewhere, and for every other NPC.
 func floor_y(t: Dictionary, rec: Dictionary, pos: Vector3) -> float:
 	if str(rec.get("role", "")) != "temple_keeper":
@@ -86,7 +86,14 @@ func floor_y(t: Dictionary, rec: Dictionary, pos: Vector3) -> float:
 
 	var spot: Vector3 = keeper_spot(t)
 
-	if spot == Vector3.INF or Vector2(pos.x - spot.x, pos.z - spot.z).length() > float(_wc().get("floor_reach_m", 6.0)):
+	if spot == Vector3.INF:
+		return NAN
+
+	var b: Dictionary = t["temple"]
+	var local: Vector3 = (pos - Vector3(float(b["anchor"][0]), pos.y, float(b["anchor"][2]))).rotated(Vector3.UP, -deg_to_rad(float(b.get("yaw", 0.0))))
+	var box: Array = _wc().get("floor_box", [-2.0, -10.0, 10.0, 2.0])   # the foundations in the plan's frame: [x0, z0, x1, z1], porch included
+
+	if local.x < float(box[0]) or local.x > float(box[2]) or local.z < float(box[1]) or local.z > float(box[3]):
 		return NAN
 
 	return spot.y

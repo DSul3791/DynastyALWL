@@ -974,11 +974,11 @@ func _test_temple() -> void:
 	check(tp.due(t), "a hamlet lays the temple")
 	tp.hire(t)
 	check(not town._has_role(t, "temple_keeper"), "no keeper before the temple stands")
-	t["temple"] = {"state": "built", "at": [10.0, 20.0], "anchor": [0.0, 5.0, 0.0], "yaw": 0}
+	t["temple"] = {"state": "built", "at": [4.0, -9.2], "anchor": [0.0, 5.0, 0.0], "yaw": 0}
 	tp.hire(t)
 	check(town._has_role(t, "temple_keeper"), "Tom hires the keeper once the temple stands")
 	var keeper: String = str(t["staff"][0])
-	check(tp.keeper_spot(t).is_equal_approx(Vector3(10.0, 5.0 + float(wc["floor_dy"]), 20.0)), "she stands behind the altar on the floor")
+	check(tp.keeper_spot(t).is_equal_approx(Vector3(4.0, 5.0 + float(wc["floor_dy"]), -9.2)), "she stands behind the altar on the floor")
 	tp.hire(t)
 	check(town._role_count(t, "temple_keeper") == 1, "one keeper")
 	var spot: Vector3 = tp.keeper_spot(t)
@@ -997,6 +997,7 @@ func _test_temple() -> void:
 			and tp.keeper_face(t, spot).is_equal_approx(Vector3(4.0, spot.y, 2.0)), "at the altar she stands on the floor and faces the door (%s)" % str(at_altar))
 	npc["pos"] = spot + Vector3(30.0, 0.0, 0.0)
 	check(is_nan(float(town.plan(npc).get("floor_y", NAN))), "away from the temple she walks on the ground")
+	check(is_equal_approx(tp.floor_y(t, town.staff[keeper], Vector3(1.0, 5.0, 1.5)), spot.y) and is_nan(tp.floor_y(t, town.staff[keeper], Vector3(1.0, 5.0, -11.0))), "on the porch she is on the floor; behind the back wall on the ground")
 	clock = 200.0 * DAY + 10.0 * 3600.0
 	tp.talk(7, keeper, "meal")
 	var again: String = tp.talk(7, keeper, "meal")
