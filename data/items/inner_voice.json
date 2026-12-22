@@ -254,7 +254,21 @@
 		"advanced_smithy": "An advanced smithy, for steel tools.",
 		"steel_tool": "Now a steel tool.",
 		"steel_tools": "I should make the whole steel set.",
-		"join_clan": "I shouldn't do all this alone. I could found a clan, or join one."
+		"join_clan": "I shouldn't do all this alone. I could found a clan, or join one.",
+		"mission_fell": "I've felled a few trees. Fifty would make me a real woodcutter.",
+		"mission_fish": "Thirty fish. Then I could call myself a fisher.",
+		"mission_fish_kinds": "Every water has its own fish. I want to know six of them.",
+		"mission_ore": "Ore makes metal, and metal makes everything better. A hundred good blows.",
+		"mission_harvest": "A real farmer harvests fifty crops. My garden can do that.",
+		"mission_roast": "Twenty five roasts off the fire. I'd be a fair cook then.",
+		"mission_carcass": "Twenty animals worked clean. That's a hunter's count.",
+		"mission_forage": "The land gives so much. I want to know fifteen of its plants.",
+		"mission_map": "There's so much land I haven't mapped. I should walk it.",
+		"mission_sleep": "Ten good nights of sleep. A rested body works harder.",
+		"mission_sell": "Twenty five sales. Then I'd be a trader too.",
+		"mission_ghosts": "Three ghosts wait for their lost things. I should look further out, at night.",
+		"mission_plant": "I've cut many trees. I should plant twenty back.",
+		"mission_path": "Two hundred path pieces would join all my places."
 	},
 	"missing": {
 		"acorns": "I'm missing the acorns for that recipe.",
