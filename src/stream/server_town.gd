@@ -6739,6 +6739,19 @@ func save() -> void:
 		ItemsScript._write_file(store_dir + "/" + FILE, JSON.stringify({"version": 1, "towns": towns, "staff": staff}, "\t"))
 
 
+# A town's build order for one of its works, saved before the build order ladder changed (Dave 22 Dec 2026, R-NPC-TOWN-BUILD-ORDER): it takes
+# its prio from works.<w>.prio again, so a saved town builds in the new order too. The sawmill's order has no "works" key: its id names it.
+func _works_prio(t: Dictionary, job: Dictionary) -> void:
+	if str(job.get("kind", "")) != "build" or str(job.get("state", "")) == "done":
+		return
+
+	var w: String = "sawmill" if str(job.get("id", "")) == "%s_sawmill" % t["id"] else str(job.get("works", ""))
+	var wc: Dictionary = cfg.get("works", {}).get(w, {})
+
+	if wc.has("prio"):
+		job["prio"] = int(wc["prio"])
+
+
 func _load() -> void:
 	towns = []
 	staff = {}
@@ -6769,6 +6782,7 @@ func _load() -> void:
 
 		for job in t.get("jobs", []):
 			_order_ready(job)
+			_works_prio(t, job)
 
 			if str(job["state"]) in ["claimed", "working"]:
 				job["state"] = "stopped"   # nobody holds an order across a restart: the workers take them again at their next step
