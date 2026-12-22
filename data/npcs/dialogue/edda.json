@@ -181,6 +181,24 @@
 				}
 			]
 		},
+		"named_beast": {
+			"text": "Beasts with a name? Listen.",
+			"effects": [
+				{
+					"named_beast": true
+				}
+			],
+			"choices": [
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
+		},
 		"bounty": {
 			"text": "Let me see what is wanted.",
 			"effects": [
@@ -189,6 +207,10 @@
 				}
 			],
 			"choices": [
+				{
+					"text": "Any named beasts?",
+					"goto": "named_beast"
+				},
 				{
 					"text": "Anything else?",
 					"goto": "post"
