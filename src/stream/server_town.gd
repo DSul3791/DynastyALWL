@@ -176,7 +176,7 @@ func plant(key: String, pos: Vector3) -> String:
 
 	var n: int = towns.size() + 1
 	var t: Dictionary = {"id": "town_%d" % n, "name": "Town %d" % n, "x": pos.x, "z": pos.z, "reserve_m": reserve, "radius_m": float(cfg.get("radius_m", 200.0)),
-		"founded_by": key, "founded_s": _now(), "founded_unix": int(Time.get_unix_time_from_system()), "funds_copper": int(cfg.get("start_funds_copper", 0)),
+		"founded_by": key, "founded_s": _now(), "founded_unix": int(Time.get_unix_time_from_system()), "funds_copper": start_funds(), "paydays": 0,
 		"hall": null, "staff": [], "paid_day": _day(_now()), "log": []}
 	towns.append(t)
 	_log(t, "flag planted by %s at %d, %d; funds %d copper" % [key, int(pos.x), int(pos.z), int(t["funds_copper"])])
@@ -215,7 +215,48 @@ func set_hall(t: Dictionary, pos: Vector3) -> String:
 	return "%s town hall set. %s" % [t["name"], plan_said]
 
 
+# The founding funds (coordinator 22 Dec 2026, cloud town sim: 390 copper fell to 251 at the first pay day with no income before the first
+# log sale, days away): start_funds.days of the wages of the crew hired before that sale (the staff rows of start_funds.roles; of the
+# guards only guards.min), times pay_margin for the output pay over wage_copper (the sim's first pay day: 139 paid for 110 listed).
+func start_funds() -> int:
+	var sf: Dictionary = cfg.get("start_funds", {})
+	var roles: Array = sf.get("roles", ["manager", "planner", "worker"])
+	var guards: int = int(cfg.get("guards", {}).get("min", 2))
+	var day: int = 0
+
+	for row in cfg.get("staff", []):
+		var role: String = str(row.get("role", "worker"))
+
+		if role == "guard":
+			if guards <= 0:
+				continue
+
+			guards -= 1
+
+		if roles.has(role):
+			day += int(row.get("wage_copper", 0))
+
+	return ceili(float(day) * float(sf.get("pay_margin", 1.0)) * float(sf.get("days", 6)))
+
+
+# What the town keeps back when Tom buys (tools, site goods, the horse, a guard's weapon): tools.tool_reserve_days of the staff's wages; but
+# until the first sale of yard goods (goods_sold), the pay days left of start_funds.days, times pay_margin, so the founding funds pay
+# the wages up to that sale (review of #2829: pay days, not calendar days, as a day off pays no wages). A town from before this
+# change (no "paydays") keeps the old reserve.
+func _buy_reserve(t: Dictionary) -> int:
+	var sf: Dictionary = cfg.get("start_funds", {})
+	var days: int = int(cfg.get("tools", {}).get("tool_reserve_days", 1))
+
+	if bool(t.get("goods_sold", false)) or not t.has("paydays"):
+		return _wages_a_day(t) * days
+
+	var left: int = maxi(days, int(sf.get("days", 6)) - int(t["paydays"]))
+	return ceili(float(_wages_a_day(t)) * float(sf.get("pay_margin", 1.0)) * float(left))
+
+
 # The staff rows of town.json with this role (in order).
+
+
 func _rows_of(role: String) -> Array:
 	return (cfg.get("staff", []) as Array).filter(func(row): return str(row.get("role", "worker")) == role)
 
@@ -441,7 +482,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	temple.hire(t)   # the temple keeper, once the temple stands
 
 	if not guard.is_empty():   # guards (Dave 20 Dec 2026: "guards to maintain the peace and patrol the roads")
-		_arm_guard(t, guard, _wages_a_day(t))   # armed on hire (Lane A #2730: a guard hired by day stood his first night unarmed)
+		_arm_new_guard(t, guard)
 		_log(t, "Tom: the town has %d guards for %d staff" % [_role_count(t, "guard"), (t["staff"] as Array).size()])
 
 		if roster_changed.is_valid():
@@ -1172,6 +1213,11 @@ func _guard_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 		return _camp_night(t, rec, npc)
 
+	var make: Dictionary = _guard_make_weapon(t, rec, npc)
+
+	if not make.is_empty():
+		return make
+
 	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
 	var stops: Array = _patrol_stops(t, stone) if day else []
 
@@ -1192,6 +1238,70 @@ func _guard_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 		at = _v3(stops[posmod(i + 1, stops.size())])
 
 	return {"goal": _via_road(rec, npc, at), "mps": float(cfg.get("guards", {}).get("patrol_mps", 1.3))}
+
+
+# A guard with no weapon before the town's first yard sale makes his own (coordinator 22 Dec 2026: the founding funds are kept back for the
+# wages then, so Tom buys none): on duty, when the piles by the fire hold the goods of guards.make (stone, stick above the tools' share,
+# twine made or its fibre), he walks to his bench seat, works there guards.make_s game seconds and takes the goods: he has the weapon. {} otherwise.
+func _guard_make_weapon(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
+	var gc: Dictionary = cfg.get("guards", {})
+	var item: String = str(gc.get("make", ""))
+
+	if item == "" or str(rec.get("weapon", "")) != "" or bool(t.get("goods_sold", false)) or items == null or not t.has("camp"):
+		rec.erase("make_s")
+		return {}
+
+	var needs: Array = items.crew_recipe(item).get("needs", [])
+	var fibre: int = 0
+
+	if needs.is_empty():
+		return {}   # no such recipe: no weapon out of the air
+
+	for need in needs:
+		var n: int = int(need[1])
+		var have: int = _tool_have(t, str(need[0]))
+
+		if str(need[0]) == "stick":
+			have -= _sticks_kept(t)
+
+		if str(need[0]) == "twine" and have < n:
+			fibre = (n - have) * _twine_fibre()   # twisted at the bench from the fibre on its pile
+			have = n if _camp_has(t, "plant_fibre") >= fibre else have
+
+		if have < n:
+			rec.erase("make_s")
+			return {}   # not enough by the fire: Tom buys one when the money allows (_arm_guard)
+
+	var seat: Vector3 = _bench_seat(t, rec)
+
+	if Vector2(seat.x - npc["pos"].x, seat.z - npc["pos"].z).length() > 0.8:
+		rec.erase("make_s")
+		return {"goal": _via_road(rec, npc, seat), "mps": 1.3}
+
+	if not rec.has("make_s"):
+		rec["make_s"] = _now()
+
+	if _now() - float(rec["make_s"]) < float(gc.get("make_s", 600.0)):
+		return {"face": _v3(Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))), "work": true}
+
+	rec.erase("make_s")
+
+	if fibre > 0:
+		_camp_take(t, "plant_fibre", fibre)
+		var kit: Dictionary = t.get("kit", {})
+		kit["twine"] = int(kit.get("twine", 0)) + floori(float(fibre) / float(_twine_fibre()))
+		t["kit"] = kit
+
+	for need in needs:
+		if RAW.has(str(need[0])):
+			_camp_take(t, str(need[0]), int(need[1]))
+		else:
+			t["kit"][str(need[0])] = int(t["kit"].get(str(need[0]), 0)) - int(need[1])
+
+	rec["weapon"] = item
+	_dirty = true
+	_log(t, "%s made himself a %s at the fire from the town's stock" % [str(rec.get("name", rec["id"])), item.replace("_", " ")])
+	return {"face": _v3(Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))), "work": false}
 
 
 func _guard_index(t: Dictionary, id: String) -> int:
@@ -1713,6 +1823,12 @@ func _patrol_stops(t: Dictionary, stone: Vector2) -> Array:
 # A guard's weapon (thread pick, open to Dave; Dave 20 Dec 2026 make before buy, and the 20% from outside sellers only): the best of
 # guards.weapons the town's smiths make (the Improved smithy's iron mace, the Primitive smithy's bronze mace), from the smith's weapon store; a
 # guard with none gets one bought from an outside seller (guards.buy, the best first), so nobody stands unarmed.
+# A guard just hired is armed at once (Lane A #2730: a guard hired by day stood his first night unarmed), from the funds above the same
+# reserve as every buy (review of #2829: it passed one day of wages and so let Tom spend the founding wages).
+func _arm_new_guard(t: Dictionary, rec: Dictionary) -> void:
+	_arm_guard(t, rec, _buy_reserve(t))
+
+
 func _arm_guard(t: Dictionary, rec: Dictionary, reserve: int) -> void:
 	if str(rec.get("role", "")) != "guard":
 		return
@@ -1848,6 +1964,8 @@ func tick(_delta: float) -> void:
 			else:
 				unpaid.append(str(rec.get("name", id)))
 
+		if t.has("paydays"):
+			t["paydays"] = int(t["paydays"]) + 1   # pay days since the founding (_buy_reserve); an old town has none
 		TownTrades.ledger_day(self, t, today - 1)
 		TownTrades.stock_shelves(self, t)   # the moved vendors' shelves: town-made goods only   # the trades ledger: a row a tradesperson for the day worked
 		_log(t, "day %d wages paid; funds %d copper%s" % [today, int(t["funds_copper"]), "; unpaid: " + ", ".join(unpaid) if not unpaid.is_empty() else ""])
@@ -1859,12 +1977,7 @@ func tick(_delta: float) -> void:
 		temple.day(t)   # a temple site with no spot left looks again (town_temple.gd)
 		board.day(t)   # the job board: old word jobs end, a new one every word_days
 		_dirty = true
-		var reserve: int = 0   # tools come after all the wages, and only from the funds above tools.tool_reserve_days of wages (coordinator 20 Dec 2026: 3 copper axes took the funds from 408 to 89)
-
-		for id in t["staff"]:
-			reserve += int(staff.get(str(id), {}).get("wage_copper", 0))
-
-		reserve *= int(cfg.get("tools", {}).get("tool_reserve_days", 1))
+		var reserve: int = _buy_reserve(t)   # tools come after all the wages, and only from the funds above the reserve (coordinator 20 Dec 2026: 3 copper axes took the funds from 408 to 89)
 
 		for id in t["staff"]:
 			if paid_today(str(id)):
@@ -4591,7 +4704,7 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 				job.erase("blocked_day")
 
 			if left > 0:
-				_log(t, "Tom: %d %s still to buy for %s (none for sale, or no money above a day of wages)" % [left, buy, str(job.get("name", "a site"))])
+				_log(t, "Tom: %d %s still to buy for %s (none for sale, or no money above the wages kept back)" % [left, buy, str(job.get("name", "a site"))])
 
 				if trade.town_item_offers(buy).is_empty():
 					short.append([buy, left, str(job.get("id", ""))])
@@ -4619,7 +4732,7 @@ func _buy_horse(t: Dictionary, reserve: int) -> void:
 		_log(t, "Tom bought a horse from %s for %d copper; funds %d copper" % [str(offer[0]).capitalize(), int(offer[2]), int(t["funds_copper"])])
 		return
 
-	_log(t, "Tom: no horse for sale, or no money for one above a day of wages")
+	_log(t, "Tom: no horse for sale, or no money for one above the wages kept back")
 
 
 # Pax lays a town work's blueprint site in the yard (works.<w>.yard_spots_m: across the yard from its middle, or [across, along]; one try a
@@ -6771,6 +6884,7 @@ func _tend_fire(t: Dictionary) -> void:
 				job["state"] = "open"
 				job["done"] = false
 				job["workers"] = []
+				job.erase("bad")   # sticks missed on a long trip last time may be reached now (as _reopen_tools)
 
 			return
 
@@ -6801,7 +6915,7 @@ func _fuel_step(t: Dictionary, job: Dictionary) -> bool:
 		if str(job.get("none", "")) == "stick":
 			job.erase("none")
 			t["fuel_wait_s"] = _now()   # not opened again for an hour (Lane A #2749: it opened, found nothing and ended 12 times)
-			return _finish(t, job, "no yard log and no loose stick within %d m of the fire; the fire waits an hour" % int(cfg.get("startup", {}).get("gather_m", 60.0)))
+			return _finish(t, job, "no yard log and no loose stick within %d m of the fire; the fire waits an hour" % int(_gather_reach(job)))
 
 		job["fetch"] = "stick"   # no yard log and no stick by the fire: he gathers sticks (_gather_hand), none out of the air
 		_dirty = true
@@ -7061,8 +7175,15 @@ func _tools_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictionar
 	return {"sit": true, "work": true, "face": Vector3(mid.x, seat.y, mid.y)}   # on the bench, making tools
 
 
+# How far from the centre a worker looks for what he gathers: startup.gather_m, but for the town fire's fuel startup.fuel_gather_m
+# (coordinator 22 Dec 2026, cloud town sim: the sticks within 60 m were gone by the first evening and the fire waited, unfed).
+func _gather_reach(job: Dictionary) -> float:
+	var sc: Dictionary = cfg.get("startup", {})
+	return float(sc.get("fuel_gather_m", 150.0)) if str(job.get("kind", "")) == "fuel" else float(sc.get("gather_m", 60.0))
+
+
 # One gathering trip of a worker on `job`: find the nearest `want` near the fire (one search a frame), walk to it, take it, carry it to its pile
-# by the fire and drop it there. {} when he has no trip and nothing is wanted; job "none" = want when there is none within startup.gather_m.
+# by the fire and drop it there. {} when he has no trip and nothing is wanted; job "none" = want when there is none within _gather_reach.
 func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictionary, want: String) -> Dictionary:
 	var id: String = str(rec["id"])
 	var sc: Dictionary = cfg.get("startup", {})
@@ -7085,7 +7206,7 @@ func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 			skip.append(other["key"] if other.has("key") else int(other.get("id", -1)))
 
 		var mid: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
-		var found: Dictionary = items.crew_gather_find(_v3(mid), float(sc.get("gather_m", 60.0)), want, skip)
+		var found: Dictionary = items.crew_gather_find(_v3(mid), _gather_reach(job), want, skip)
 
 		if found.has("wait"):
 			return {"work": false}
@@ -7115,7 +7236,7 @@ func _gather_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 		if now_ms < int(trip.get("ms", 0)):
 			trip["ms"] = now_ms   # a server restart: the clock starts again
 
-		if now_ms - int(trip.get("ms", now_ms)) > int(float(sc.get("trip_s", 120.0)) * 1000.0):
+		if now_ms - int(trip.get("ms", now_ms)) > int(float(sc.get("trip_s", 120.0)) * maxf(1.0, _gather_reach(job) / float(sc.get("gather_m", 60.0))) * 1000.0):   # a farther reach: more time
 			var bad: Array = job.get("bad", [])
 			bad.append(trip["key"] if trip.has("key") else int(trip.get("id", -1)))   # he cannot get to it (water, a cliff): never sent there again
 			job["bad"] = bad
@@ -8161,7 +8282,7 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 			job["tries"] = 0
 
 		if int(job["i"]) >= int(job["n"]) * lanes.size() and (seg.get("trees", []) as Array).is_empty():
-			return _finish(t, job, "%s built" % str(job.get("name", "road to the yard")))
+			return _finish(t, job, _built_said(t, job))
 
 		return false
 
@@ -8428,6 +8549,7 @@ func _sell_lot_to(t: Dictionary, lot: Array, npc_id: String, who: String) -> voi
 		if int(deal[0]) > 0:
 			row[2] = int(row[2]) - int(deal[0])
 			t["funds_copper"] = int(t["funds_copper"]) + int(deal[1])
+			t["goods_sold"] = true   # the first yard sale: Tom's buys keep back only tools.tool_reserve_days from now (_buy_reserve)
 			_dirty = true
 			_log(t, "%s sold %d %s to %s for %d copper; funds %d copper" % [who, int(deal[0]), item, npc_id, int(deal[1]), int(t["funds_copper"])])
 
@@ -8485,8 +8607,23 @@ func _finish(t: Dictionary, job: Dictionary, what: String) -> bool:
 	job["done"] = true
 	job["state"] = "done"
 	job["workers"] = []   # each takes the next order on its next step
-	_log(t, what)
+
+	if what != "":
+		_log(t, what)
+
 	return true
+
+
+# The town log line for a road or path order done: a road section is several straight pieces under one name, so it says "built" once, when
+# its last piece is done ("" for the others; the cloud town sim, 22 Dec 2026, logged each Sea Lane section two times).
+func _built_said(t: Dictionary, job: Dictionary) -> String:
+	var name: String = str(job.get("name", "road to the yard"))
+
+	for other in t.get("jobs", []):
+		if str(other.get("id", "")) != str(job.get("id", "")) and str(other.get("kind", "")) == str(job.get("kind", "")) and str(other.get("name", "")) == name and str(other.get("state", "")) != "done":
+			return ""
+
+	return "%s built" % name
 
 
 # --- The farm (trade stage T3a, Town_Trades_Design.md 3.4; Dave 22 Dec 2026: "farmers once told by pax where to build their farms and how
