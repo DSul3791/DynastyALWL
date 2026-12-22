@@ -23,6 +23,8 @@ var snowing: float = 0.0           # falling snow, 0..1 (weather_look.gd)
 var _vclock: float = NAN           # the prints' age clock, msec: real time off snow, slower on snow, faster while snow falls on it
 var _v_real: int = 0               # the real msec _vclock was last moved at
 var _walkers: Dictionary = {}      # walker key -> [Vector3 last boot print, msec]: one boot print every snow.boot_gap_m
+var _boots: int = 0                # boot prints among the marks (at most snow.boot_max, so walkers never crowd out the animals' lines)
+var _side_n: int = 0               # counts prints laid: the left and right foot alternate (marks.size() stops changing at the cap)
 var tracking: int = 0              # the player's Tracking (terrain_client sets it each frame with the trail signs)
 var player_at: Callable            # () -> the player's position: marks farther than draw_m are not laid
 var _recent: Array = []            # [kind, Vector3, msec, index of its print, followed] of the footfalls of the last 2 s, for the heading of the next
@@ -120,7 +122,8 @@ func on_step(kind: String, at: Vector3, now_msec: int = -1) -> void:
 			marks[int(last[3])][1] = yaw   # the first print of the walk learns its heading from the second
 
 	var side_yaw: float = 0.0 if is_nan(yaw) else yaw
-	var side: Vector2 = Vector2(cos(side_yaw), sin(side_yaw)).orthogonal() * float(cfg.get("side_m", 0.07)) * (1.0 if marks.size() % 2 == 0 else -1.0)
+	_side_n += 1
+	var side: Vector2 = Vector2(cos(side_yaw), sin(side_yaw)).orthogonal() * float(cfg.get("side_m", 0.07)) * (1.0 if _side_n % 2 == 0 else -1.0)
 	marks.append([Vector3(at.x + side.x, at.y, at.z + side.y), yaw, now, shape, kind, _vnow(now)])
 	_recent.append([kind, at, now, marks.size() - 1, false])
 
@@ -139,6 +142,11 @@ func on_walk(key: String, at: Vector3, now_msec: int = -1) -> void:
 		return
 
 	var now: int = Time.get_ticks_msec() if now_msec < 0 else now_msec
+
+	if player_at.is_valid() and (player_at.call() as Vector3).distance_to(at) > float(_snow().get("draw_m", 60.0)):
+		_walkers.erase(key)
+		return   # a walker drawn far off: no print out of the player's sight
+
 	var last: Array = _walkers.get(key, [])
 
 	if last.is_empty() or (last[0] as Vector3).distance_to(at) > float(_snow().get("boot_jump_m", 4.0)):
@@ -152,9 +160,14 @@ func on_walk(key: String, at: Vector3, now_msec: int = -1) -> void:
 		return
 
 	var yaw: float = step.angle()
-	var side: Vector2 = Vector2(cos(yaw), sin(yaw)).orthogonal() * float(_snow().get("boot_side_m", 0.1)) * (1.0 if marks.size() % 2 == 0 else -1.0)
+	_side_n += 1
+	var side: Vector2 = Vector2(cos(yaw), sin(yaw)).orthogonal() * float(_snow().get("boot_side_m", 0.1)) * (1.0 if _side_n % 2 == 0 else -1.0)
 	marks.append([Vector3(at.x + side.x, at.y, at.z + side.y), yaw, now, "boot", "person", _vnow(now)])
 	_walkers[key] = [at, now]
+	_boots += 1
+
+	if _boots > int(_snow().get("boot_max", 250)):
+		_drop_at(_first_boot())   # the oldest boot print goes, not an animal's line
 
 	if marks.size() > _max_prints():
 		_cut_front(marks.size() - _max_prints())
@@ -257,10 +270,36 @@ func _cut_front(n: int) -> void:
 	if n <= 0:
 		return
 
+	for m in marks.slice(0, n):
+		_boots -= 1 if str(m[3]) == "boot" else 0
+
 	marks = marks.slice(n)
 
 	for r in _recent:
 		r[3] = int(r[3]) - n
+
+
+# The index of the oldest boot print (-1 when none).
+func _first_boot() -> int:
+	for n in marks.size():
+		if str(marks[n][3]) == "boot":
+			return n
+
+	return -1
+
+
+# Drops one mark from the middle; the recent footfalls' print indexes past it move down, its own goes to -1 (gone).
+func _drop_at(index: int) -> void:
+	if index < 0 or index >= marks.size():
+		return
+
+	_boots -= 1 if str(marks[index][3]) == "boot" else 0
+	marks.remove_at(index)
+
+	for r in _recent:
+		r[3] = -1 if int(r[3]) == index else (int(r[3]) - 1 if int(r[3]) > index else int(r[3]))
+
+	_dirty = true
 
 
 func mark_at(index: int) -> Array:

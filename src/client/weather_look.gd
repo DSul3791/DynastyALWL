@@ -1286,11 +1286,12 @@ static func _graded(color: Color, g: float) -> Color:
 
 
 # Tracks in snow (winter life plan, 22 Dec 2026; fresh_tracks.json "snow"): the prints learn the lying and falling snow each frame, and four
-# times a second each walker drawn (this player and the other players) with feet within TRACK_FEET_M of the ground below leaves a boot
-# print on snow (fresh_tracks.on_walk). On a floor or a roof (feet higher than that over the ground) no print is laid.
+# times a second each walker drawn (this player and the other players) with feet within TRACK_FEET_M of the surface below leaves a boot
+# print on snow (fresh_tracks.on_walk). The surface is the first thing a ray down meets: under a roof that is the roof, so no print indoors;
+# an open floor or a bridge takes prints like the ground (shortcut: snow lies on the overlay of placed tops too, so prints there fit).
 const TRACK_FEET_M := 0.3
 const TRACK_WALK_MS := 250
-const TRACK_BODY_FEET_M := 0.9   # this player's body origin is the capsule's middle (sound_stage.gd FEET_M); other players are drawn from the feet
+const TRACK_BODY_FEET_M := 0.9   # the body's middle to the soles: this player's capsule (sound_stage.gd FEET_M) and the other players as drawn (player_view.gd FEET_M)
 var _track_next_msec: int = 0
 
 
@@ -1308,28 +1309,38 @@ func _feed_tracks(lying: float, falling: float) -> void:
 		return
 
 	_track_next_msec = now + TRACK_WALK_MS
+	feed_walkers(_client, now)
+
+
+# Each walker drawn (this player "me", other players "p<peer>"), feet on the surface below, gives fresh_tracks.on_walk its step. -> how many.
+static func feed_walkers(client: Object, now: int) -> int:
+	var tracks = client.get("fresh_tracks")
 	var walkers: Dictionary = {}
 
-	if _client.get("body") != null:
-		walkers["me"] = (_client.body as Node3D).global_position - Vector3(0.0, TRACK_BODY_FEET_M, 0.0)
+	if client.get("body") != null:
+		walkers["me"] = (client.get("body") as Node3D).global_position - Vector3(0.0, TRACK_BODY_FEET_M, 0.0)
 
-	var others = _client.get("_player_view")
+	var others = client.get("_player_view")
 
 	if others != null:
 		for peer in others._bodies:
 			var node: Variant = (others._bodies[peer] as Dictionary).get("node")
 
 			if node is Node3D and is_instance_valid(node):
-				walkers["p%d" % int(peer)] = (node as Node3D).global_position
+				walkers["p%d" % int(peer)] = (node as Node3D).global_position - Vector3(0.0, TRACK_BODY_FEET_M, 0.0)
 
-	var signs = _client.get("trail_signs")
+	var signs = client.get("trail_signs")
+	var fed: int = 0
 
 	for key in walkers:
 		var at: Vector3 = walkers[key]
 		var ground: float = float(signs.ground_height.call(at.x, at.z)) if signs != null and (signs.ground_height as Callable).is_valid() else NAN
 
-		if not is_nan(ground) and absf(at.y - ground) <= TRACK_FEET_M:
+		if tracks != null and not is_nan(ground) and absf(at.y - ground) <= TRACK_FEET_M:
 			tracks.on_walk(str(key), Vector3(at.x, ground, at.z), now)
+			fed += 1
+
+	return fed
 
 
 func _update_ground(rain: float, snow: float) -> void:
