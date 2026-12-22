@@ -779,6 +779,12 @@ func town_at(x: float, z: float) -> Dictionary:
 	return {}
 
 
+# The name of a town's reputation id "town:<town id>" (the job board's reputation): "the town of <name>".
+func rep_name(rep_id: String) -> String:
+	var t: Dictionary = town_of(rep_id.trim_prefix("town:"))
+	return "the town of %s" % str(t.get("name", "")) if not t.is_empty() and str(t.get("name", "")) != "" else "the town"
+
+
 func town_of(id: String) -> Dictionary:
 	for t in towns:
 		if str(t["id"]) == id:
@@ -4730,7 +4736,10 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 		mids.append(stone)   # right over the founding stone
 	elif w == "job_board":
 		for deg in wc.get("spots_deg", [45.0, -45.0]):
-			mids.append(stone + mdir.rotated(deg_to_rad(float(deg))) * float(wc.get("dist_m", 11.0)))   # beside the founding stone, clear of the pavilion
+			var by_stone: Vector2 = stone + mdir.rotated(deg_to_rad(float(deg))) * float(wc.get("dist_m", 11.0))   # beside the founding stone, clear of the pavilion
+
+			if not _near_road(t, by_stone, float(wc.get("road_clear_m", 4.0))):
+				mids.append(by_stone)
 	elif w == "town_hall":
 		var hall: Vector2 = Vector2(float(t["centre"]["hall_site"][0]), float(t["centre"]["hall_site"][1]))
 

@@ -15,6 +15,7 @@ extends RefCounted
 
 const PACE_MSEC := 250
 const FLAG := "board_word"
+const MAX_CHOICES := 9   # the client's talk window (dialogue_view.gd MAX_CHOICES)
 const TALK_PATH := "res://data/npcs/town_talk.json"   # as ServerTown.TALK_PATH
 
 var _host: WeakRef   # ServerTown holds this helper: a weak link back, so the two never keep each other alive
@@ -227,6 +228,10 @@ func _deliver(peer: int, t: Dictionary, npc_id: String) -> String:
 
 		var pay: int = floori(float(n) * each)
 
+		if pay <= 0:   # too few of a cheap good to be worth a copper: nothing is taken
+			said.append("Bring more %s: %d are worth less than a copper." % [item.replace("_", " "), n])
+			continue
+
 		if not town.items.take_from(peer, item, n, true):
 			continue
 
@@ -235,6 +240,7 @@ func _deliver(peer: int, t: Dictionary, npc_id: String) -> String:
 		order["stock"] = order.get("stock", {})
 		order["stock"][item] = int(order["stock"].get(item, 0)) + n
 		j["got"] = int(j["got"]) + n
+		order.erase("blocked_day")   # its goods came: the order may go on today (as a Tom buy)
 		said.append("%d %s: %d copper." % [n, item.replace("_", " "), pay])
 		town._log(t, "Board: a player handed in %d %s for %d copper" % [n, item, pay])
 
@@ -383,17 +389,22 @@ func _town_by_board(id: String) -> Dictionary:
 func _entries(t: Dictionary) -> Array:
 	var out: Array = []
 
-	for j in _book(t)["jobs"]:
-		if out.size() < int(_bc().get("page_jobs", 6)):
-			out.append({"kind": str(j["kind"]), "job": str(j["id"])})
+	var rest: Array = []
 
 	for row in _bc().get("listed", []):
-		out.append({"kind": "listed", "text": str(row.get("text", ""))})
+		rest.append({"kind": "listed", "text": str(row.get("text", ""))})
 
 	for w in ["temple", "inn"]:
 		if str(t.get(w, {}).get("state", "")) == "built" and _bc().get("posters", {}).has(w):
-			out.append({"kind": "poster", "text": str(_bc()["posters"][w]).replace("{town}", str(t.get("name", "the town")))})
+			rest.append({"kind": "poster", "text": str(_bc()["posters"][w]).replace("{town}", str(t.get("name", "the town")))})
 
+	var room: int = mini(int(_bc().get("page_jobs", 6)), MAX_CHOICES - 1 - rest.size())   # the talk window shows MAX_CHOICES (Leave is one)
+
+	for j in _book(t)["jobs"]:
+		if out.size() < room:
+			out.append({"kind": str(j["kind"]), "job": str(j["id"])})
+
+	out.append_array(rest.slice(0, MAX_CHOICES - 1 - out.size()))
 	return out
 
 
@@ -428,6 +439,12 @@ func _show_entry(peer: int, t: Dictionary, page: Dictionary) -> void:
 	var e: Dictionary = page["list"][int(page["at"])]
 	var kind: String = str(e["kind"])
 	var id: String = str(page["id"])
+
+	if kind in ["deliver", "word"] and _job(t, str(e["job"])).is_empty():   # the job ended while the page was open: the list again, as it is now
+		page["list"] = _entries(t)
+		page["at"] = -1
+		_show_list(peer, t, page)
+		return
 
 	if kind == "deliver":
 		var j: Dictionary = _job(t, str(e["job"]))
