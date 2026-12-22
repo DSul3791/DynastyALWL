@@ -149,6 +149,7 @@ Dave: "make sure things are built in the correct order from now on". The rule an
 | 484 (lot 479) | Gatherer's shop (`works.gatherer_shop`, Shop (rustic) type B) | Food for the baker, the inn and the winter store. After the iron tier: the hall waits for its metal windows (rule 1). |
 | 485 (lot 480) | The farm's field, then the farm (trade stage T3a, `town.json` farm) | After the smithy (farm.after_works): the field's tools. The farmer works only the farm order; it is endless (till, thresh, carry, harvest, sow). |
 | 488 (lot 483) | Baker's shop (`works.baker_shop`, type C) | Bread and pottage for the inn. The hunter's and butcher's shops (486, 487) come in later stages. |
+| 490 (lot 485), 492 | Farmhouse (`works.farmhouse`, Shop type B plan, beside the field), then the field's fence and the root cellar (trade stage T3c, `town.json` farm.farmstead) | After the farmer is hired. Their goods' W goes onto his lease. |
 | 500 and up | Logging and the log haul of each piece | Endless: logging cycles. |
 | 590 and up | Drop-off sites before the wagon is planned | Until then nothing loads there. |
 
