@@ -326,6 +326,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 
 	if (t.get("works", []) as Array).has("sawmill") and t.has("mining") and t.has("yard") and not t.has("wagon"):
 		t["wagon"] = {"state": "site"}   # the wagon hauler (Dave 20 Dec 2026), once the town saws its own lumber
+		_lift_drops(t)
 		_dirty = true
 
 	var placed: bool = false   # one site try a tick (Lane A #2720: the wagon's and the smithy's in one tick made a 32 ms tick)
@@ -2592,7 +2593,7 @@ func _drop_site(t: Dictionary, road: Dictionary, k: int, c: Vector2, along: Vect
 	var patches: Array = _loop_patches(c, r)
 	var job: Dictionary = {"id": "%s_drop%d" % [t["id"], id], "kind": "drop", "name": "the drop-off site %d" % id, "drop": id,
 		"rect": {"x": c.x, "z": c.y, "dir": along.angle(), "half_l": r + 2.5, "half_w": r + 2.5}, "rows": int(ceil(r + 2.5)) + 1, "row": 0,
-		"patches": patches, "i": 0, "tries": 0, "y": 0.0, "prio": int(cfg.get("mining", {}).get("prio", 600)) + k - 10,
+		"patches": patches, "i": 0, "tries": 0, "y": 0.0, "prio": _drop_prio(t, k),
 		"after": ["%s_%s_%d" % [t["id"], road["to"], k + 1], "%s_yard1" % t["id"]]}
 	(t["jobs"] as Array).append(job)
 	_order_ready(job)
@@ -2620,13 +2621,34 @@ func _loop_patches(c: Vector2, r: float) -> Array:
 	return patches
 
 
-# The drop-off site a mining order uses: its area's, else the nearest one (the miners carry or cart the goods down to it). {} none.
+# A drop-off site order's prio: with the wagon planned, right after the wagon's build order and before the town buildings; before that, among
+# the mining orders. Lane A #2761 seeded run: at prio 591 the logging (500s) and the town buildings always came first, no worker made a site in
+# over 100 game days, and the built wagon had nowhere to load.
+func _drop_prio(t: Dictionary, k: int) -> int:
+	if t.has("wagon"):
+		return int(cfg.get("works", {}).get("wagon", {}).get("prio", 420)) + 1
+
+	return int(cfg.get("mining", {}).get("prio", 600)) + k - 10
+
+
+# Once the wagon is planned, every drop-off site order not yet done comes right after the wagon's build order (_drop_prio).
+func _lift_drops(t: Dictionary) -> void:
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) == "drop" and str(job.get("state", "")) != "done":
+			job["prio"] = _drop_prio(t, 0)
+
+
+# The drop-off site a mining order uses: its area's, else the nearest one (the miners carry or cart the goods down to it). Only a site whose
+# loop the workers have made (the wagon fetches only from those: Lane A #2761, packs piled on an unmade site stayed there). {} none.
 func _drop_for(t: Dictionary, job: Dictionary) -> Dictionary:
 	var best: Dictionary = {}
 	var best_d: float = INF
 	var at: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
 
 	for d in t.get("drops", []):
+		if not _done(t, "%s_drop%d" % [t["id"], int(d["id"])]):
+			continue
+
 		if int(d["area"]) == int(job.get("area", -1)):
 			return d
 
@@ -6754,6 +6776,9 @@ func _load() -> void:
 
 		for job in t["jobs"]:
 			job["after"] = (job.get("after", []) as Array).filter(func(id): return not str(id).contains("_landing"))
+
+		if t.has("wagon"):
+			_lift_drops(t)   # a town saved before #2761's fix: its drop-off sites still wait behind the logging
 
 		for job in t.get("jobs", []):
 			_order_ready(job)

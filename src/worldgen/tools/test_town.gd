@@ -1332,10 +1332,15 @@ func _init() -> void:
 	scan_town._drop_site(st, scan_town._mountain_road(st), 1, dig_a + Vector2(0.0, 20.0), Vector2(1.0, 0.0), 1.0, 12.0, 99)
 	var site: Dictionary = st["drops"][-1]
 	dig_job["area"] = 99
-
-	for j in st["jobs"]:
-		if str(j["id"]) == "%s_drop%d" % [st["id"], int(site["id"])]:
-			j["state"] = "done"
+	var site_job: Dictionary = (st["jobs"] as Array).filter(func(j): return str(j["id"]) == "%s_drop%d" % [st["id"], int(site["id"])])[0]
+	check(int(site_job["prio"]) == int(scan_town.cfg["works"]["wagon"]["prio"]) + 1 and int(site_job["prio"]) < int(hall_cfg.get("prio", 430)) - 5,
+		"with the wagon planned, a drop-off site comes right after the wagon, before the town buildings and the logging (Lane A #2761: prio 591 was never taken)")
+	dig_job["pack"] = {"3": 5}
+	scan_town._pack_off(st, dig_job)
+	check(not dig_job.has("deliver_to"), "a site whose loop is not made yet gets no pack: the miner carries it to the yard (the wagon fetches only from made sites)")
+	dig_job["deliver"] = false
+	dig_job["pack"] = {}
+	site_job["state"] = "done"
 
 	dig_job["pack"] = {"3": 100, "41": 20}
 	scan_town._pack_off(st, dig_job)
