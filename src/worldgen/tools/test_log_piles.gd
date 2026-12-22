@@ -211,6 +211,13 @@ func _initialize() -> void:
 	var town_stones: int = town.crew_pile_goods(-1, Vector3(40.0, 10.0, 0.0), stone, 10, "town_1")
 	set_down(town, "stone", Vector3(40.2, 10.0, 0.2))
 	check(int(town._items[town_stones]["count"]) == 11 and town.crew_pile_count(town_stones, "town_1") == 11, "a player's stone dropped on the town's stone pile joins it and the pile stays the town's (by %s)" % str(town._items.get(town_stones, {}).get("by", "")))
+	# Dave 22 Dec 2026: "players may not take stuff from town stores" (they buy from the warehouse keeper, test_trade)
+	town.action(1, Net.ACT_PICKUP, town_stones, 0, 0, Vector3.ZERO)
+	check(int(town._items[town_stones]["count"]) == 11 and town.inventory_of(1).count_of(stone) == 0, "E on the town's stone pile takes nothing")
+	town.report_position(1, Vector3(0.0, 10.0, 2.0))
+	town.action(1, Net.ACT_PICKUP, town_logs, 0, 0, Vector3.ZERO)
+	check(int(town._items[town_logs]["count"]) == 4 and town.shoulder_count(1) == 0, "E on the town's log pile takes no log")
+	check(not town._may_access(1, {"struct": {"kind": "warehouse_crate", "owner": "town_1"}}) and town._may_access(1, {"struct": {"kind": "warehouse_crate", "owner": "logpiles01"}}), "a town's crate is closed to a player; a player's own crate is not")
 	town._logs.clear()
 	town._finish_writer()
 

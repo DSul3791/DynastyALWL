@@ -529,12 +529,34 @@
 					"text": "$greeting",
 					"choices": [
 						{
+							"text": "What do you have for sale?",
+							"goto": "sell"
+						},
+						{
 							"text": "What do you do here?",
 							"goto": "about"
 						},
 						{
 							"text": "Any advice?",
 							"goto": "advice"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"sell": {
+					"text": "Here is all we hold, with prices. The town keeps what it needs for its own work.",
+					"effects": [
+						{
+							"open_shop": true
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
 						},
 						{
 							"text": "Goodbye.",

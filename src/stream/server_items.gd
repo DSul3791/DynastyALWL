@@ -7979,9 +7979,17 @@ func crew_pile_logs(pile_id: int, at: Vector3, number: int, count: int, rot_y: f
 	return id
 
 
+const TOWN_STORE_SAY := "That belongs to the town. Ask the warehouse keeper if you want to buy it."
+
+
 # A town's own pile or drop ("by" is a town id, "town_<n>", server_town.gd). Player keys never begin "town_" (_valid_key refuses it).
 static func _town_owned(it: Dictionary) -> bool:
 	return str(it.get("by", "")).begins_with("town_")
+
+
+# A placed container a town built (its crate, chest or desk: struct owner a town id).
+static func _town_store(it: Dictionary) -> bool:
+	return it.has("struct") and str(it["struct"].get("owner", "")).begins_with("town_")
 
 
 # How many a town's pile holds (0: gone or not the town's).
@@ -11079,6 +11087,10 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 		return
 
 	if it.is_empty() or it.has("tree") or it.has("boulder") or not _peer_pos.has(peer):
+		return
+
+	if _town_owned(it) and str(it["by"]) != key_of(peer):
+		_say(peer, TOWN_STORE_SAY)   # Dave 22 Dec 2026: players may not take from town stores
 		return
 
 	if _peer_pos[peer].distance_to(_pile_nearest(id, it, _peer_pos[peer])) > Interact.server_reach_m():   # a log run: anywhere along it
@@ -21673,6 +21685,10 @@ func _chest_of(peer: int, id: int):
 
 	if str(it["struct"]["kind"]) == "remains" and not _may_open_remains(peer, it):
 		_say(peer, "These remains are not yours to open yet.")
+		return null
+
+	if _town_store(it) and str(it["struct"]["owner"]) != key_of(peer):
+		_say(peer, TOWN_STORE_SAY)   # a town's crate or chest: its own crew only (Dave 22 Dec 2026)
 		return null
 
 	if not _may_access(peer, it):
@@ -35265,6 +35281,9 @@ func _lock_of(it: Dictionary) -> Dictionary:
 func _may_access(peer: int, it: Dictionary) -> bool:
 	if stalls != null and stalls.is_stall(it):
 		return stalls.mine(peer, it)   # a sales stall's store is its owner's only; customers buy from its sale list (R-TRADE-SALES-STALL)
+
+	if _town_store(it):
+		return str(it["struct"]["owner"]) == str(_peer_key.get(peer, ""))   # a town's store: its own crew only; players buy from the keeper (Dave 22 Dec 2026)
 
 	var lock: Dictionary = _lock_of(it)
 

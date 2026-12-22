@@ -312,6 +312,7 @@ Three miners work up Mountain Rd with pickaxes. They mine every rock they find a
 7. Traffic: a wagon keeps `works.wagon.gap_m` (8 m) from any wagon ahead on its way. A full wagon has the right of way; between two alike, the lower id goes first.
 8. Logs: the loggers' roadside piles (Dave 19 Dec 2026) stay their drop-off. A loaded sleigh or wagon turns round at the nearest made drop-off site loop within `hauling.turn_m` (150 m), not on the road, then goes to the yard.
 - Not built yet: the yard closing (wagons move its stock into the warehouse), when the warehouse exists.
+- Town stores are the town's (Dave 22 Dec 2026: "players may not take stuff from town stores. they may talk to The warehouse manager if they want to buy stuff"; "he will have a complete list of whats in the warehouse with prices"). E on a town pile (its "by" a town id) takes nothing; a town's crate or chest opens only to its crew. A player's log or drop on a town pile leaves the pile the town's. The keeper's "What do you have for sale?" opens a shop window of every good in the crates and on the yard's goods piles (not logs), at the trader price with no supply factor; the coin goes into the funds. Thread pick, open to Dave: he sells only what is over the town's keep (`keep_ore`), so a buy never stops the town's own work.
 
 ## Ore veins: finds and the mine choice (stage 1)
 

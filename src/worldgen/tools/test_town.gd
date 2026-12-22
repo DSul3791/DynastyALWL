@@ -715,6 +715,26 @@ func _test_growth() -> void:
 	check(not g.day(t) and str(t["stage_short"]).contains("100 residents") and town.admin_act("admin", Vector3(5.0, 0.0, 5.0)).contains("Stage hamlet (village needs 100 residents"), "the report names the stage and what the next one needs")
 
 
+# The warehouse keeper sells (Dave 22 Dec 2026): every good the warehouse holds is on his list; he sells only what is over the town's own keep.
+func _test_keeper_sale() -> void:
+	var town = _make()[0]
+	var fake := FakeItems.new()
+	town.items = fake
+	fake.piles[501] = 250
+	fake.piles[502] = 30
+	var t: Dictionary = {"id": "kt", "staff": ["kt_keep"], "funds_copper": 100, "log": [], "jobs": [], "works": [], "yard": {"goods": ["42", "3"], "piles": {"42": 501, "3": 502}}}
+	town.towns = [t]
+	town.staff = {"kt_keep": {"id": "kt_keep", "town": "kt", "role": "keeper", "name": "Ula"}}
+	check(town.keeper_stock("kt_keep") == {"copper_ingot": 250, "stone": 30}, "no smithy yet: he lists and sells all the warehouse holds (%s)" % str(town.keeper_stock("kt_keep")))
+	t["works"] = ["blacksmith"]
+	var keep: int = int(town.cfg.get("keep_ore", 200))
+	check(town.keeper_stock("kt_keep") == {"copper_ingot": 250 - keep, "stone": 30}, "with the smithy he keeps %d copper ingots for the town's work (%s)" % [keep, str(town.keeper_stock("kt_keep"))])
+	check(town.keeper_take("kt_keep", "copper_ingot", 999) == 250 - keep and int(fake.piles[501]) == keep, "a buy never takes the town's keep")
+	town.keeper_paid("kt_keep", 40)
+	check(int(t["funds_copper"]) == 140 and str((t["log"] as Array)[-1][2]).contains("40 copper"), "the price goes into the town's funds, with a log line")
+	check(town.keeper_stock("nobody").is_empty() and town.keeper_take("nobody", "stone", 5) == 0, "no keeper: nothing to sell")
+
+
 # The admin reset (Dave 21 Dec 2026: "when I reset the terrain it did not reset the npcs"): the towns, their staff and the staff NPCs go.
 func _test_reset() -> void:
 	var made: Array = _make()
@@ -1938,6 +1958,7 @@ func _init() -> void:
 	_test_week()
 	_test_inn()
 	_test_growth()
+	_test_keeper_sale()
 	_test_reset()
 	_test_walk_round()
 	_test_veins()
