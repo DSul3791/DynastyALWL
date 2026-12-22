@@ -112,6 +112,7 @@ const COOKING_PATH := "res://data/items/cooking.json"
 const GatherRules := preload("res://src/shared/gather_rules.gd")
 const SkillRules := preload("res://src/shared/skill_rules.gd")
 const SkillWeb := preload("res://src/shared/skill_web.gd")
+const SkillTable := preload("res://src/client/ui/goals/skill_table.gd")   # the player's level (R-PLAYER-LEVEL): the same sum the Journal shows
 const PlacementRules := preload("res://src/shared/placement_rules.gd")
 const PileRules := preload("res://src/shared/pile_rules.gd")   # rock piles: size from the count (boulders PLAN.md 5b, R-RES-ROCK-PILES)
 const NpcCamp := preload("res://src/shared/npc_camp.gd")   # Edda and Hob's camp: its fire, its tree and the ground kept clear round it (data/npcs/camp.json)
@@ -3783,8 +3784,29 @@ func _sync_skills(peer: int, force: bool) -> void:
 	if retitle.is_valid():
 		retitle.call(peer)   # R-SKILLS-TITLES: the others see a changed trade title (server_players.gd retitle tells only on a change)
 
-	var records: Dictionary = _skill_records(peer)
 	var attrs: Dictionary = attributes_of(peer)
+	var rows: Array = _skill_rows(peer, true)
+	var sent_key: Array = [int(attrs["strength"]), int(attrs["memory"]), rows]
+
+	if not force and _skills_sent.get(peer, []) == sent_key:
+		return
+
+	_skills_sent[peer] = sent_key
+	_skills_send_in[peer] = now + int(float(_skills_cfg.get("system", {}).get("send_every_s", 5.0)) * 1000.0)
+	send_skills.call(peer, PackedInt32Array([int(attrs["strength"]), int(attrs["memory"])]), rows)
+
+
+# The player's level (R-PLAYER-LEVEL): every open skill's shown level added up, from the rows the client gets (skill_table.gd level_of).
+func player_level(peer: int) -> int:
+	if not _characters.has(_peer_key.get(peer, "")):
+		return 0
+
+	return SkillTable.level_of(SkillTable.rows(_skills_cfg, _skill_rows(peer, false)))
+
+
+# The skill rows sent to the client; `decay` lets unused skills rust first (only when they are sent).
+func _skill_rows(peer: int, decay: bool) -> Array:
+	var records: Dictionary = _skill_records(peer)
 	var now_s: float = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
 	var rows: Array = []
 	var index: int = 0
@@ -3793,7 +3815,7 @@ func _sync_skills(peer: int, force: bool) -> void:
 		var eff: float = SkillWeb.effective(_skills_cfg, str(id), records)
 
 		if records.has(id) or eff > 1.0:
-			if records.has(id):
+			if records.has(id) and decay:
 				SkillRules.decay(_skills_cfg, records[id], now_s)
 
 			var rec: Dictionary = records.get(id, {})
@@ -3805,14 +3827,7 @@ func _sync_skills(peer: int, force: bool) -> void:
 
 		index += 1
 
-	var sent_key: Array = [int(attrs["strength"]), int(attrs["memory"]), rows]
-
-	if not force and _skills_sent.get(peer, []) == sent_key:
-		return
-
-	_skills_sent[peer] = sent_key
-	_skills_send_in[peer] = now + int(float(_skills_cfg.get("system", {}).get("send_every_s", 5.0)) * 1000.0)
-	send_skills.call(peer, PackedInt32Array([int(attrs["strength"]), int(attrs["memory"])]), rows)
+	return rows
 
 
 func _reject(peer: int, reason: int) -> void:
@@ -24881,6 +24896,11 @@ func add_rep(peer: int, npc_id: String, points: int) -> void:
 	if typeof(_characters[key].get("rep", null)) != TYPE_DICTIONARY:
 		_characters[key]["rep"] = {}
 
+	points = _rep_weighted(peer, _rep_id(npc_id), points)
+
+	if points == 0:
+		return
+
 	var before: int = rep_points(peer, npc_id)
 	var own: int = _rep_own(peer, _rep_id(npc_id))
 	_characters[key]["rep"][_rep_id(npc_id)] = clampi(own + points, 0, int(_rep_cfg.get("max_points", 30)))
@@ -24903,6 +24923,26 @@ func add_rep(peer: int, npc_id: String, points: int) -> void:
 
 
 var npc_name: Callable   # (npc id) -> display name, wired by the server
+
+
+# R-PLAYER-LEVEL (TODO.md G20): a player's acts move reputation by a weight that grows with the level, the same for good and bad
+# acts: 1 + level / level_full, at most w_max (reputation.json). The part of a point left over is kept for that key (rep_frac, saved),
+# so 1.3 x 1 point is not lost. Returns the whole points to add now.
+func _rep_weighted(peer: int, rep_id: String, points: int) -> int:
+	var key: String = _peer_key.get(peer, "")
+	var w: float = minf(1.0 + float(player_level(peer)) / maxf(float(_rep_cfg.get("level_full", 200)), 1.0), float(_rep_cfg.get("w_max", 2.0)))
+	var fracs: Dictionary = _characters[key].get("rep_frac", {}) if typeof(_characters[key].get("rep_frac", {})) == TYPE_DICTIONARY else {}
+	var total: float = float(points) * w + float(fracs.get(rep_id, 0.0))
+	var whole: int = int(total)   # toward zero: a bad act's left-over part waits the same way
+	var left: float = total - float(whole)
+
+	if absf(left) < 0.001 or signf(left) != signf(float(points)):   # a left-over of the other sign is dropped: a good act does not pay off a bad one's part
+		fracs.erase(rep_id)
+	else:
+		fracs[rep_id] = snappedf(left, 0.001)
+
+	_characters[key]["rep_frac"] = fracs
+	return whole
 
 
 # Every character's town and temple standings go (an admin town reset: town ids are used again).
@@ -39141,6 +39181,7 @@ func _load_characters() -> void:
 			"skills": parsed["players"][key].get("skills", {}) if typeof(parsed["players"][key].get("skills", {})) == TYPE_DICTIONARY else {},
 			"purse": _clean_purse(parsed["players"][key]),
 			"rep": parsed["players"][key].get("rep", {}) if typeof(parsed["players"][key].get("rep", {})) == TYPE_DICTIONARY else {},
+			"rep_frac": parsed["players"][key].get("rep_frac", {}) if typeof(parsed["players"][key].get("rep_frac", {})) == TYPE_DICTIONARY else {},   # the part of a point each standing has still to come (G20)
 			"rep_heard": parsed["players"][key].get("rep_heard", {}) if typeof(parsed["players"][key].get("rep_heard", {})) == TYPE_DICTIONARY else {},   # the game day the town last heard of a deed with each NPC (G7)
 			"new_player": bool(parsed["players"][key].get("new_player", false)),
 			"tried": parsed["players"][key].get("tried", {}) if typeof(parsed["players"][key].get("tried", {})) == TYPE_DICTIONARY else {},

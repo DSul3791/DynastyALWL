@@ -9,6 +9,7 @@ const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const TradeScript := preload("res://src/stream/server_trade.gd")
 const TownScript := preload("res://src/stream/server_town.gd")
+const SkillTableScript := preload("res://src/client/ui/goals/skill_table.gd")
 
 
 class FakeNpcs:
@@ -49,6 +50,7 @@ func _init() -> void:
 		DirAccess.remove_absolute(dir + "/" + f)
 
 	var items = make(dir)
+	items._rep_cfg["w_max"] = 1.0   # whole points here; the level weight (G20) is checked at the end
 	var trade = TradeScript.new()
 	trade.items = items
 	var before: Dictionary = trade.multipliers(1, "tom")
@@ -97,6 +99,7 @@ func _init() -> void:
 	check(again._rep_own(1, "town:town_1") == 30 and again._characters["reptown1234"]["rep_heard"].has("hob"), "the once-a-day record is saved too")
 
 	_test_lookup(again)
+	_test_level_weight(again)
 	_done()
 
 
@@ -117,6 +120,34 @@ func _test_lookup(items) -> void:
 	check(town.rep_group_name("town:town_1") == "Town 1" and town.rep_group_name("temple:town_1") == "Town 1 temple" and town.rep_group_name("hob") == "", "standings are named for the town")
 	items.clear_group_rep()
 	check(items._rep_own(1, "town:town_1") == 0 and items._rep_own(1, "temple:town_1") == 0 and items._rep_own(1, "hob") == 30, "a town reset clears the town and temple standings, not own points")
+
+
+# R-PLAYER-LEVEL (G20): the level (every open skill's shown level added up, the same sum the Journal shows) weighs each act:
+# x(1 + level / level_full), at most w_max; good and bad acts the same; the part of a point left over is kept and saved.
+func _test_level_weight(items) -> void:
+	var level: int = items.player_level(1)
+	items._rep_cfg["w_max"] = 2.0
+	var seen: Array = []
+	items.send_skills = func(_p, _a, rows): seen.append(rows)
+	items._sync_skills(1, true)
+	check(level > 0 and not seen.is_empty() and level == SkillTableScript.level_of(SkillTableScript.rows(items._skills_cfg, seen.back())), "the server's level is the client's sum of the rows it gets (%d)" % level)
+	items._rep_cfg["level_full"] = float(level) * 2.0   # weight x1.5 for this character
+	items._characters["reptown1234"]["rep"].erase("edda")
+	items.add_rep(1, "edda", 1)
+	check(items._rep_own(1, "edda") == 1 and is_equal_approx(float(items._characters["reptown1234"]["rep_frac"]["edda"]), 0.5), "x1.5: one point now, half a point kept")
+	items.add_rep(1, "edda", 1)
+	check(items._rep_own(1, "edda") == 3 and not items._characters["reptown1234"]["rep_frac"].has("edda"), "the kept half makes the next act worth 2")
+	items.add_rep(1, "edda", -2)
+	check(items._rep_own(1, "edda") == 0, "a bad act weighs the same: -2 x1.5 = -3")
+	items._rep_cfg["level_full"] = 1.0
+	items.add_rep(1, "edda", 2)
+	check(items._rep_own(1, "edda") == 4, "a high level: the weight stops at w_max x2 (%d)" % items._rep_own(1, "edda"))
+	items._rep_cfg["level_full"] = float(level) * 2.0
+	items.add_rep(1, "edda", 1)
+	items.save()
+	items._finish_writer()
+	var again = make("user://test_reputation_town")
+	check(is_equal_approx(float(again._characters["reptown1234"].get("rep_frac", {}).get("edda", 0.0)), 0.5), "the kept part is saved")
 
 
 func _done() -> void:

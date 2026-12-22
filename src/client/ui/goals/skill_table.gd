@@ -63,7 +63,7 @@ static func rows(cfg: Dictionary, skill_rows: Array) -> Array:
 
 
 # The player's level (R-PLAYER-LEVEL, Dave 22 Dec 2026: "if you add up all the skill points you actually have that would be your level"):
-# every open skill's shown level added up, from rows(). A badge of honour only; the reputation weight waits for reputation (TODO.md G20).
+# every open skill's shown level added up, from rows(). It also weighs reputation changes (ServerItems.player_level, TODO.md G20); the server calls this same function.
 static func level_of(list: Array) -> int:
 	var total: int = 0
 
