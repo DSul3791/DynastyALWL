@@ -45,6 +45,20 @@ class FakeInv:
 	func maturing_at(i: int) -> bool:
 		return maturing.has(i)
 
+	func take_from_slot(slot: int, n: int) -> Dictionary:
+		if slot < 0 or slot >= numbers.size() or int(numbers[slot]) == 0:
+			return {"number": 0, "count": 0}
+
+		var take: int = mini(n, int(counts[slot]))
+		var number: int = int(numbers[slot])
+		counts[slot] = int(counts[slot]) - take
+
+		if int(counts[slot]) == 0:
+			numbers[slot] = 0
+			inst[slot] = {}
+
+		return {"number": number, "count": take}
+
 
 class FakeItems:
 	extends RefCounted
@@ -62,18 +76,13 @@ class FakeItems:
 	func inventory_of(_peer: int):
 		return inv
 
-	func take_fill_from(_peer: int, id: String, n: int) -> bool:
-		var k: int = inv.numbers.find(table.number_of(id))
+	var sent: int = 0   # _send_changes calls
 
-		if k < 0 or int(inv.counts[k]) < n:
-			return false
+	func _snapshot(_inv) -> Array:
+		return []
 
-		inv.counts[k] = int(inv.counts[k]) - n
-
-		if int(inv.counts[k]) == 0:
-			inv.numbers[k] = 0
-
-		return true
+	func _send_changes(_peer: int, _inv, _before: Array) -> void:
+		sent += 1
 
 	func give_to(_peer: int, id: String, n: int) -> void:
 		given.append([id, n])
@@ -151,11 +160,16 @@ func _init() -> void:
 	items.inv.counts = [2, 2, 0]
 	items.inv.maturing = [1]
 	check(str(feast.serve(dlg, 1, "ada", "inn_a")).contains("Here is your plate") and int(items.inv.counts[0]) == 1 and int(items.inv.counts[1]) == 2, "a Maturing stack (slot 1) is passed over; the hare in slot 0 is taken")
+	check(items.sent > 0, "the pack change is sent to the player")
 	items.inv.maturing = []
-	items.inv.inst = [{}, {"g": 640}, {}]
-	check(feast._first_food(items, 1) == "hare_roasted", "a unit with its own data (a caught fish) is passed over")
+	check(feast.food_slot(items, items.inv) == 1, "the pack's slots are asked in order past the hotbar")
+
+	items.day = 317
+	items.inv.numbers = [2, 3, 0]
+	items.inv.counts = [1, 1, 0]
+	items.inv.inst = [{}, {"cook": 10}, {}]
+	check(str(feast.serve(dlg, 1, "ada", "inn_a")).contains("Here is your plate") and int(items.inv.numbers[1]) == 0, "a good cook's dish (its own data) is taken as the dish")
 	items.inv.inst = [{}, {}, {}]
-	check(feast._first_food(items, 1) == "hearty_pottage", "the pack's slots are asked in order past the hotbar")
 
 	var hot: FakeInv = FakeInv.new()
 	hot.numbers.resize(12)
@@ -170,7 +184,7 @@ func _init() -> void:
 	hot.counts[11] = 1
 	var keep: FakeInv = items.inv
 	items.inv = hot
-	check(feast._first_food(items, 1) == "hare_roasted", "the pack past the hotbar is asked first")
+	check(feast.food_slot(items, hot) == 11, "the pack past the hotbar is asked first")
 	items.inv = keep
 	dlg.trade.shelf["hare_roasted"] = 3
 	items.day = 316

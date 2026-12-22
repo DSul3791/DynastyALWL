@@ -2,7 +2,7 @@ extends RefCounted
 
 # The Midwinter Feast at the inn (plan /mnt/project-files/design/MIDWINTER_FEAST_PLAN.md, 22 Dec 2026; coordinator picks, open to Dave).
 # On the feast days of the year (data/npcs/inn_feast.json start_day and days, counted from 0) the innkeeper's "I brought a dish for the feast."
-# takes one food (items.json kind "food") from the pack once a game day and gives the plate back (hearty pottage and herbal tea, both
+# takes one food (items.json kind "food", any unit: a good cook's dish too) from the pack once a game day and gives the plate back (hearty pottage and herbal tea, both
 # existing hot food). The dish goes on the inn kitchen's shelf when it stocks that item and has room (the town's food store), else it is
 # eaten at the table. Every player within hear_m hears who brought what. ServerDialogue owns this (effect inn_feast).
 # shortcut: who had a plate today is kept in memory; a restart can give one more plate that day.
@@ -42,9 +42,18 @@ func serve(dlg, peer: int, key: String, npc_id: String) -> String:
 	if int(_plates.get(key, -1)) == day:
 		return str(c.get("line_had", ""))
 
-	var dish: String = _first_food(items, peer)
+	var inv = items.inventory_of(peer)
+	var slot: int = food_slot(items, inv)
 
-	if dish == "" or not items.take_fill_from(peer, dish, 1):
+	if slot < 0:
+		return str(c.get("line_no_food", ""))
+
+	var before: Array = items._snapshot(inv)
+	var took: Dictionary = inv.take_from_slot(slot, 1)   # from that slot, whatever it carries (a good cook's bonus, a fish's weight)
+	items._send_changes(peer, inv, before)
+	var dish: String = items.table.id_of(int(took.get("number", 0)))
+
+	if int(took.get("count", 0)) < 1 or dish == "":
 		return str(c.get("line_no_food", ""))
 
 	_plates[key] = day
@@ -62,27 +71,22 @@ func serve(dlg, peer: int, key: String, npc_id: String) -> String:
 	return str(c.get("line_thanks", ""))
 
 
-# The first food (items.json kind "food") in the pack that can be handed over, "" for none. The pack's slots past the hotbar first, so
-# the food kept to hand goes last. A Maturing stack (sauerkraut in its crock) or a unit with its own data (a caught fish and its weight) is
-# never picked: take_fill_from takes plain units only.
-func _first_food(items, peer: int) -> String:
-	var inv = items.inventory_of(peer)
-
+# The pack slot of the first food (items.json kind "food") that can be handed over, -1 for none. The pack's slots past the hotbar first, so
+# the food kept to hand goes last. A Maturing stack (sauerkraut in its crock) is never taken.
+func food_slot(items, inv) -> int:
 	if inv == null:
-		return ""
+		return -1
 
 	var n: int = inv.numbers.size()
 
 	for k in n:
 		var i: int = (k + Inventory.HOTBAR_KEYS) % n
 
-		if int(inv.numbers[i]) != 0 and int(inv.counts[i]) > 0 and not inv.maturing_at(i) and (inv.inst[i] as Dictionary).is_empty():
-			var id: String = items.table.id_of(int(inv.numbers[i]))
+		if int(inv.numbers[i]) != 0 and int(inv.counts[i]) > 0 and not inv.maturing_at(i):
+			if str(items.table.entry(items.table.id_of(int(inv.numbers[i]))).get("kind", "")) == "food":
+				return i
 
-			if str(items.table.entry(id).get("kind", "")) == "food":
-				return id
-
-	return ""
+	return -1
 
 
 func _tell_near(items, peer: int, line: String) -> void:
