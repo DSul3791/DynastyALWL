@@ -1272,7 +1272,8 @@ func _start_tools(rec: Dictionary) -> void:
 
 	for cls in _role_classes(str(rec["role"])):
 		for _n in int(cfg.get("tools", {}).get("keep", 2)):
-			(rec["tools"] as Array).append({"id": str(start.get(cls, "")), "class": cls, "uses": float(start.get(cls + "_uses", 0))})
+			if str(start.get(cls, "")) != "":   # no start tool of a class (the farmer's sickle: the smith makes it)
+				(rec["tools"] as Array).append({"id": str(start.get(cls, "")), "class": cls, "uses": float(start.get(cls + "_uses", 0))})
 
 
 func tools_of(rec: Dictionary, cls: String) -> int:
@@ -7028,8 +7029,8 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 	var farms: Array = t.get("farms", [])
 	var k: int = int(job.get("farm", 0))
 
-	if items == null or k >= farms.size():
-		return false
+	if items == null or k >= farms.size() or bool(job.get("deliver", false)) or int(job.get("blocked_day", -1)) >= _day(_now()):
+		return false   # the pack is on its way to the yard, or nothing to do today (more steps of this tick wait)
 
 	var f: Dictionary = farms[k]
 	var fc: Dictionary = cfg.get("farm", {})
@@ -7044,8 +7045,8 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 
 		f["blocks"] = blocks
 
-		if int(blocks[i]) != 0 and not items.crew_cells(int(blocks[i]), tid).is_empty():
-			continue
+		if (int(blocks[i]) != 0 and not items.crew_cells(int(blocks[i]), tid).is_empty()) or int(job.get("till_day", -1)) >= _day(_now()):
+			continue   # tilled, or it could not be tilled today: the other block's work goes on
 
 		var c: Vector2 = centres[i]
 		job["spot"] = [c.x, c.y]
@@ -7056,7 +7057,7 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 				id = int(found)
 
 		if id == 0:
-			job["blocked_day"] = _day(_now())
+			job["till_day"] = _day(_now())
 			_log(t, "the farm's field block %d cannot be tilled (a bed or building in the way, or the ground); the farmer tries again tomorrow" % (i + 1))
 			return false
 
@@ -7095,35 +7096,40 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 		job["harvested"] = int(job.get("harvested", 0)) + did
 		return false
 
-	var season_shut: bool = true
+	var waits: String = "the crops grow"
 
 	for i in blocks.size():   # 5. sow
 		var cells: Array = items.crew_cells(int(blocks[i]), tid)
-		var pick: Array = _farm_seed(job, f, i, cells.all(func(cell): return str(cell[0]) == ""))
-		var seed: String = str(pick[1]) if not pick.is_empty() else ""
+		var empty: int = cells.filter(func(cell): return str(cell[0]) == "").size()
 
-		if seed == "":
-			season_shut = false   # no seed for this block: not the season's fault
+		if empty == 0:
 			continue
 
-		var need: int = maxi(int(items.crew_sow_count(seed)), 1)
+		var at: Vector3 = _v3(centres[mini(i, centres.size() - 1)])
+		var pick: Array = _farm_seed(job, f, i, empty == cells.size(), at)
+		var sow_id: String = str(pick[1]) if not pick.is_empty() else ""
+
+		if sow_id == "":
+			waits = "not the season to sow" if not _farm_seed(job, f, i, empty == cells.size(), Vector3.INF).is_empty() else "no seed for the empty ground"
+			continue
+
+		var need: int = maxi(int(items.crew_sow_count(sow_id)), 1)
 
 		for c in cells.size():
-			if did >= most or int(job["stock"].get(seed, 0)) < need:
+			if did >= most or int(job["stock"].get(sow_id, 0)) < need:
 				break
 
 			if str(cells[c][0]) != "":
 				continue
 
-			var why: String = items.crew_sow(int(blocks[i]), c, seed, tid)
+			var why: String = items.crew_sow(int(blocks[i]), c, sow_id, tid)
 
 			if why == "season":
+				waits = "not the season to sow"
 				break
 
-			season_shut = false
-
 			if why == "":
-				job["stock"][seed] = int(job["stock"][seed]) - need
+				job["stock"][sow_id] = int(job["stock"][sow_id]) - need
 				job["spot"] = [cells[c][2].x, cells[c][2].z]
 				f["last"][str(i)] = str(pick[0])   # the block's crop now (the next empty block turns to another)
 				did += 1
@@ -7139,7 +7145,7 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 
 	job["blocked_day"] = _day(_now())   # 7. nothing to do today: the crop grows, the season is wrong, or no seed
 	job.erase("spot")
-	_log(t, "the farm waits: %s" % ("not the season to sow" if season_shut else "the crops grow, or no seed for the empty ground"))
+	_log(t, "the farm waits: %s" % waits)
 	return false
 
 
@@ -7157,23 +7163,26 @@ func _farmer_tools(job: Dictionary) -> Array:
 	return out
 
 
-# The crop and seed the farmer sows on block i. A block with a crop on it: more of that crop. An empty block (rotation, for variety: the game
-# has no soil fertility): the first crop of farm.crops he holds seed for (enough for one square metre) that differs from the block's last
-# crop, else that same crop again. -> [crop, seed], [] for none.
-func _farm_seed(job: Dictionary, f: Dictionary, i: int, empty: bool) -> Array:
+# The crop and seed the farmer sows on block i, at `at` (Vector3.INF: in any season). A block with a crop on it: more of that crop. An empty
+# block (rotation, for variety: the game has no soil fertility): the first crop of farm.crops he holds seed for (enough for one square metre)
+# that can be sown there now and differs from the block's last crop, else that same crop again. -> [crop, seed], [] for none.
+func _farm_seed(job: Dictionary, f: Dictionary, i: int, empty: bool, at: Vector3) -> Array:
 	var last: String = str(f.get("last", {}).get(str(i), ""))
 	var again: Array = []
 
 	for crop in ([last] if not empty and last != "" else cfg.get("farm", {}).get("crops", [])):
-		for seed in items.crew_crop_seeds(str(crop)):
-			if int(job["stock"].get(str(seed), 0)) < maxi(int(items.crew_sow_count(str(seed))), 1):
+		for sow_id in items.crew_crop_seeds(str(crop)):
+			if int(job["stock"].get(str(sow_id), 0)) < maxi(int(items.crew_sow_count(str(sow_id))), 1):
 				continue
 
+			if at != Vector3.INF and not items.crew_sowable_now(str(sow_id), at):
+				continue   # out of season here (autumn: wheat or turnips, not carrots)
+
 			if str(crop) != last:
-				return [str(crop), str(seed)]
+				return [str(crop), str(sow_id)]
 
 			if again.is_empty():
-				again = [str(crop), str(seed)]
+				again = [str(crop), str(sow_id)]
 
 	return again
 

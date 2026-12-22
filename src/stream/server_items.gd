@@ -8319,6 +8319,12 @@ func crew_sow_count(seed_id: String) -> int:
 	return FarmRules.sow_count(_crop_table()[crop_id], seed_id) if crop_id != "" else 0
 
 
+# Whether seed_id can be sown at `at` now (its season there; as _sow_refusal, under glass a month earlier).
+func crew_sowable_now(seed_id: String, at: Vector3) -> bool:
+	return FarmRules.plantable_now(_crop_table(), seed_id, "seed", _season_of(at)) \
+		or (_under_glass(at) and FarmRules.plantable_now(_crop_table(), seed_id, "seed", _season_shifted(at, FarmRules.MONTH_S)))
+
+
 # Whether a structure not owned by `town_id` (a player's building, bed or station) stands within r of `at`: the town lays no field over it.
 func crew_built_near(at: Vector3, r: float, town_id: String) -> bool:
 	for id in _ids_near(at, r):

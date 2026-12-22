@@ -60,7 +60,7 @@ func _init() -> void:
 	t["farm_seek"] = {}
 	town._seek_farm(t, town.cfg["farm"])
 	var farms: Array = t.get("farms", [])
-	check(farms.size() == 1, "Pax laid out one field (%s)" % str(t["log"].back()))
+	check(farms.size() == 1, "Pax laid out one field (%s)" % str(t["log"]))
 
 	if farms.is_empty():
 		_end()
@@ -75,7 +75,7 @@ func _init() -> void:
 	check(town._job_role("farm") == "farmer" and town._role_classes("farmer").has("hoe") and town._role_classes("farmer").has("sickle"), "the farm is the farmer's; his tools are the hoe and the sickle")
 
 	# 2. Till: one block a step, the town's own.
-	town.staff["town_9_npc9"] = {"id": "town_9_npc9", "role": "farmer", "tools": [{"id": "sickle", "class": "sickle", "uses": 600.0}, {"id": "wooden_hoe", "class": "hoe", "uses": 2025.0}]}
+	town.staff["town_9_npc9"] = {"id": "town_9_npc9", "role": "farmer", "tools": [{"id": "copper_sickle", "class": "sickle", "uses": 1100.0}, {"id": "wooden_hoe", "class": "hoe", "uses": 2025.0}]}
 	job["workers"] = ["town_9_npc9"]
 	job["stock"] = {"turnip_seeds": 3000, "wheat": 6400}
 	town._farm_step(t, job)
@@ -128,8 +128,16 @@ func _init() -> void:
 	check(int(job.get("sown", 0)) == 400, "the empty blocks sown again (%d)" % int(job.get("sown", 0)))
 	check(str(farms[0]["last"].get("0", "")) == "wheat" and str(farms[0]["last"].get("1", "")) == "turnip", "each block takes the other crop: rotation (%s)" % str(farms[0]["last"]))
 
-	# 5. A hand crop needs no tool; grain without the sickle gives half (as for a player).
+	# 5. The farmer's tools; the season picks the seed (autumn: no carrots, so wheat follows the turnips).
 	check(town._farmer_tools(job).has("sickle") and town._farmer_tools(job).has("hoe"), "the farmer's unbroken tools are used")
+	season[0] = "autumn"
+	job["stock"] = {"carrot_seeds": 3000, "wheat": 6400}
+	farms[0]["last"]["0"] = "turnip"
+	var pick: Array = town._farm_seed(job, farms[0], 0, true, Vector3(float(rect["x"]), 10.0, float(rect["z"])))
+	check(pick.size() == 2 and str(pick[0]) == "wheat", "autumn after turnips: wheat, not carrots out of season (%s)" % str(pick))
+	var fresh: Dictionary = {"id": "town_9_npc10", "role": "farmer"}
+	town._start_tools(fresh)
+	check(town.tools_of(fresh, "hoe") == 2 and town.tools_of(fresh, "sickle") == 0 and (fresh["tools"] as Array).size() == 2, "a new farmer brings two hoes; no stone sickle (retired): the smith makes his")
 	_end()
 
 
