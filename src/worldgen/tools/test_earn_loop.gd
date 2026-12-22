@@ -32,6 +32,7 @@ func _init() -> void:
 	items.send_world_items = func(_p, _a, _r): pass
 	items.ground_height = func(_x, _z): return 10.0
 	items.setup(ItemTableScript.load_default(), dir)
+	items._goals_loaded = true   # no goals: the wage is what Hob pays (48 sales would also meet the Sell goal and the 25-sale mission, G19), as test_trade
 	items.peer_connected_hello(1, "earnloopkey01")
 	items.report_position(1, Vector3(0.0, 10.0, 0.0))
 	items._characters["earnloopkey01"]["luck"] = 50   # neutral (0 to 100)
