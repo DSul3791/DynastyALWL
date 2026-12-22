@@ -12,6 +12,8 @@ GODOT=${GODOT:-godot}
 # A fresh checkout has no import cache: class names are unknown and the client fails to parse. Import once.
 if [ ! -f .godot/global_script_class_cache.cfg ]; then echo "lag_run: importing once (about 1.5 min)"; $GODOT --headless --path . --import >/dev/null 2>&1; fi
 PORT=$((21000 + RANDOM % 18000)); D=$(mktemp -d /tmp/lagrun_XXXX); mkdir -p $D/store $D/cache
+# Own user folders on a PC (Git Bash): never the real game folder (R-TEAM-LANE-C-DRIVE).
+if command -v cygpath >/dev/null 2>&1; then mkdir -p "$D/appdata" "$D/localappdata"; export APPDATA="$(cygpath -w "$D/appdata")" LOCALAPPDATA="$(cygpath -w "$D/localappdata")"; fi
 $GODOT --headless --rendering-driver dummy --path . res://scenes/terrain_server/terrain_server.tscn -- --port=$PORT --store=$D/store --quit-after=900 --open-admin > $D/server.log 2>&1 &
 SP=$!
 sleep 40
