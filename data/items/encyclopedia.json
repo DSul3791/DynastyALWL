@@ -9853,7 +9853,7 @@
 		"sales_stall": {
 			"name": "Sales stall",
 			"kind": "structure",
-			"description": "A plank counter under a striped awning. Goods in it are for sale at your prices to players and town folk. Holds 60 stacks.",
+			"description": "A plank counter under an awning. Players and town folk buy its goods at your prices. Holds 60 stacks.",
 			"how_to_get": [
 				"Hold a hammer, right click and pick Sales stall: 8 Plank, 16 Copper nails, 4 Fiber cloth."
 			],
