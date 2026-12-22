@@ -58,6 +58,26 @@ def links(t: dict, staff: dict) -> list:
     ]
 
 
+def diagnose(t: dict, staff: dict, day: int) -> None:
+    """What the wagon waits on: the money, the carter's pay, the drop-off site orders and the roads before them."""
+    jobs = {j.get("id"): j for j in t.get("jobs", [])}
+    print(f"  why: funds {t.get('funds_copper')} copper, town paid_day {t.get('paid_day')}, game day {day}")
+    for s in staff.values():
+        if s.get("town") == t.get("id") and s.get("role") == "carter":
+            print(f"  why: carter {s.get('id')} {s.get('name')} paid_day {s.get('paid_day')} wage {s.get('wage_copper')}")
+    for j in jobs.values():
+        if j.get("kind") == "wagon":
+            print(f"  why: wagon order {j.get('id')} state {j.get('state')} workers {j.get('workers')} site {j.get('site')} full {j.get('full')} cargo {j.get('cargo')} hitched {j.get('hitched')}")
+    for d in t.get("drops", []):
+        j = jobs.get(f"{t.get('id')}_drop{d.get('id')}", {})
+        after = {a: jobs.get(a, {}).get("state", "gone") for a in j.get("after", [])}
+        print(f"  why: drop {d.get('id')} area {d.get('area')} order {j.get('state', 'none')} prio {j.get('prio')} workers {j.get('workers')} row {j.get('row')}/{j.get('rows')} i {j.get('i')} tries {j.get('tries')} blocked_day {j.get('blocked_day')} after {after} held {d.get('held')}")
+    roads = [j.get("id") for j in jobs.values() if j.get("kind") in ("road", "path") and j.get("state") != "done"]
+    print(f"  why: road and path orders not done {len(roads)} {roads[:6]}; roads_todo {'roads_todo' in t}; miners_build {t.get('miners_build')}")
+    for row in [r for r in t.get("log", []) if len(r) > 2 and any(w in str(r[2]) for w in ("wages paid", "stopped:", "drop"))][-12:]:
+        print(f"  why log day {r_day(row)}: {row[2]}")
+
+
 def check(path: pathlib.Path, town_id: str) -> int:
     data = json.loads(path.read_text(encoding="utf-8"))
     towns = [t for t in data.get("towns", []) if not town_id or t.get("id") == town_id]
@@ -77,6 +97,8 @@ def check(path: pathlib.Path, town_id: str) -> int:
                 first = name
         if held:
             print(f"  seed fault: {len(held)} held orders (run --unhold first): {held[:8]}")
+        if first:
+            diagnose(t, staff, day)
         for row in [r for r in t.get("log", []) if len(r) > 2 and any(w in str(r[2]).lower() for w in WORDS)][-15:]:
             print(f"  log day {r_day(row)}: {row[2]}")
         print(f"  result: {'PASS' if not first and not held else 'FAIL at ' + (first or 'held orders')}")
