@@ -150,6 +150,7 @@ Dave: "make sure things are built in the correct order from now on". The rule an
 | 486 (lot 481) | Hunter's shop (`works.hunter_shop`, type B) | Tom hires the hunter once it stands (snare line). |
 | 487 (lot 482) | Butcher's shop (`works.butcher_shop`, type C) | Tom hires the butcher once it stands; the hunter's catch waits for him. |
 | 488 (lot 483) | Baker's shop (`works.baker_shop`, type C) | Bread and pottage for the inn. The farm (485) comes in a later stage. |
+| 489-491 | Drying rack, Smoker, Campfire pot by the butcher's shop (`works.drying_rack`, `smoker`, `butcher_pot`) | Jerky, smoked meat, tallow, candles, sea salt (T4b slice 2). |
 | 500 and up | Logging and the log haul of each piece | Endless: logging cycles. |
 | 590 and up | Drop-off sites before the wagon is planned | Until then nothing loads there. |
 
@@ -331,6 +332,21 @@ Dave approved the ore vein plan, stage 1, on 21 Dec 2026 (cmsg_01CXrz1MQazDDtx9a
 - Not built yet: the mine work (road, drop-off site, Mine shaft sections, dig, haul) is stage 2. Hidden veins and surface signs are stage 3. Deposits and pits are stage 4.
 - Numbers are the plan's picks, open to Dave.
 
+## The town's gatherer, his handcart and the larder
+
+Dave, 22 Dec 2026: "everything required to make the town run itself and grow and to build an economy must get built." And: "gatherers probably use hand wagons to walk around and gather up sticks, rocks, ores, reeds, grasses, fibers, seeds etc. everything on the ground that is useful." Before this, the town bought every meal from Marga.
+
+1. Once the yard is ready and the funds hold a day of wages, Tom hires the gatherer (staff role gatherer, worker pay). His order ("forage") stays on the board.
+2. Pax lays the Handcart blueprint in the yard (works.handcart). The workers build it like the wagon. It then follows the gatherer (no horse).
+3. On shift he walks out from the yard (food forage.gather_m 150 m, the rest loose_m 60 m) to the nearest thing of each kind in turn (forage.kinds): food plants in season, loose sticks and stones, fibre plants, straw plants (tall grass, heather, reeds).
+4. Food: a plant that gives a food on forage.foods, picked as a player picks it. A harvest plant (berries, wild roots and greens, herbs, mushrooms) stays, bare until its season changes. A fruit tree (apples) gives its ripe fruit, per_pick (5) a pick, from the tree in person; it is never felled, and it is bare once its fruit is gone. A plant's own yield by hand (wild garlic leaves) pulls the plant up and gives the drops.json plant_yield count (the middle of the range, no skill). Sticks and stones: only the world's loose scatter, never a player's drop or pile.
+5. He picks on within near_m of him until the load is full: cart_kg (120) with the handcart, carry_kg (20) in his arms before it stands. Then he lays it all on the yard's goods piles. The food piles are the larder.
+6. Tom sells only the food over larder_keep (200) a pile. Other goods sell as before.
+7. At the wage pay each staff member eats meal_items (4) larder items for the day's two meals. The meal copper then goes to the town funds, all but buy_share (20%), which still goes to Marga. An empty larder: all to Marga, as before.
+8. Nothing near the yard: he works at the yard until the next day.
+9. Not yet: loose ore (ore lies in rocks: the miners' work) and seeds. Plants come from flora chunks already made near players; far from players he finds none.
+10. Thread picks, open to Dave: the kinds, the food list, the numbers, raw food as meals (no cook yet). The Gatherer trade of the trades design builds on this; the baker and the inn kitchen take from the same larder.
+
 ## Log piles and pickup
 
 Workers put the logs in long piles beside Mountain Rd. Anyone with a wagon and horse, or a sleigh, can pick them up later.
@@ -449,7 +465,14 @@ The town brings in wood, stone, flint, iron, copper and tin, and sells them to t
 - He dresses each catch there: 300 game seconds a carcass.json blow. The parts are the carcass.json rolls, as a player's knife gets them.
 - He roasts the raw meat at the town fire (cooking.json: raw meat into roast meat), 240 game seconds a piece. Raw meat does not keep. He also takes raw meat already on the yard (pit game the hunter dressed) to the fire. The fire is the town fire, which `_tend_fire` keeps fuelled from the yard logs. With no shop, he dresses what he holds by the town fire.
 - He carries the roast meat and the other parts (hide, bone, sinew, fur, feathers) to the yard goods piles.
-- Later slices: jerky, smoked meat, tallow, candles, sea salt. Code: `src/stream/town_butcher.gd`.
+- Slice 2 (T4b plan section 5): Pax lays stations on the ground beside the shop, built like the smelter: a Drying rack (bp 152), a Smoker (bp 153), a Campfire (bp 366), then a Campfire pot (bp 28) over that fire (the pot hangs over a fire). The smith makes the pot's Copper - Pot (`copper_pot` in the smithy's `makes`).
+- After the dressing he makes the first recipe of `butcher.recipes` he can: its station stands, its fuel and inputs are on the yard, and its product on the yard is under its keep. Order: jerky, smoked meat, tallow, candles, sea salt (the meat first). Recipes and times are the game's own (recipes.json, craft_s x `time_x`).
+- Raw meat that jerky and smoked meat can take now stays raw on the yard; the rest is roasted at the town fire.
+- The pot and the smoker burn 1 yard charcoal a batch (the kiln makes it). Raw meat is kept for them only while their fuel is on the yard.
+- Sea water: he fills it himself at the sea edge (from the scan's sea place back toward the centre to the first spot no deeper than `wade_m`), with his own Bucket, made once from 6 yard lumber and 2 twine.
+- Inputs: fat comes from the big game (deer, elk, moose from the pits, T4c); the small snare game gives none. Twine and plant fibre come from the town's kit and camp piles, as the hunter's.
+- A job that cannot finish (station or sea gone, recipe retired, past `job_most_s`) puts what he took back on the yard.
+- Code: `src/stream/town_butcher.gd`.
 
 ## Founding stone and town management (later stage)
 
@@ -574,7 +597,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 - Competing traits (Dave, cmsg_01CXrz1MQazDDtx9aw4upYFpHrxQLkyBQtohqsuMD1DpzL): a wish (for example "I want to farm") grows over time; an opposing trait (for example Fearful) holds it back. The traits balance each other; the worker changes direction only when one side wins out.
 - AI dialogue (Dave, cmsg_01CXrz1MQazDDtx9aw4upYFp8aMphnCjXWxohdzAi2ZEHG): a new NPC's traits are rolled at random. Later the traits go to an LLM once; it gives back phrases and topics the NPC talks about when a player talks to it. Each hired staff record already keeps its traits (staff "traits" in town.json), so this can plug in later.
 - Couples and houses (Dave 20 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFpAUrqBAyYtFp3yUrJ1ju1WL; starts after the inn is full):
-  1. Tom hires new workers as an even mix of men and women, so workers can pair up as couples and share a home.
+  1. Tom hires new workers as an even mix of men and women, so workers can pair up as couples and share a home. BUILT (from the first hire, not only after the inn is full): `server_town.gd` `_hire` hires the one the staff has fewer of; a woman has a name from `town.json` `worker_names_women`, Body B (`women_body`) and a hair from `women_hair`. Wynn the innkeeper is a woman. Thread picks, open to Dave: the names, the hair list, Wynn, and the start from the first hire (this list says after the inn is full).
   2. When the inn is full, the town starts to give houses. The worker with the most seniority gets the first right to buy a house.
   3. Pax places a house blueprint. The builders build it like other town buildings.
   4. The worker takes a mortgage with the town and pays it from the wages until the house is paid off.
