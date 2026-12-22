@@ -39,6 +39,12 @@ const PAY := Net.CLAN_PAY
 const DAY_S := 86400.0
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const LAPSE_CHECK_S := 60.0
+const BORDER_S := 1.0           # how often the border words are looked for (slice 4)
+const BORDER_EDGE_M := 5.0      # a player leaves land only this far past its edge, so walking along it says nothing again
+const BORDER_GAP_S := 300.0     # one border line per player per land in this many real seconds
+const ROOF_CHECK_S := 3600.0    # how often a hall's roof is checked (real seconds)
+const ROOF_NEAR_M := 150.0      # a hall is checked only with a player this near (a cave or tunnel roof is known only near players)
+const WARN_DAYS := 2.0          # members are told once when this many paid days are left
 
 var cfg: Dictionary = {"near_m": 50.0, "max_chars": 200, "gap_s": 0.5, "clan_name_min": 3, "clan_name_max": 24, "land_r_m": 30.0, "land_camp_m": 200.0, "land_gap_s": 300.0, "land_lapse_days": 30.0, "land_hall_r_m": 60.0, "land_upkeep": 2, "land_hall_upkeep": 6, "land_paid_days": 7, "land_most_days": 30}
 var store_dir: String = ""      # "" = not saved (tests)
@@ -55,6 +61,7 @@ var now_s: Callable = func() -> float: return Time.get_unix_time_from_system()  
 var town_near: Callable         # (x, z, reach_m) -> bool: a town's built circle comes within reach_m of x, z (server_town); unset: no towns
 var others_in: Callable         # (key, Vector3 centre, r) -> bool: something owned by a player outside key's clan stands within r (server_items)
 var take_coins: Callable       # (peer, copper) -> bool: takes copper out of the player's purse, all or nothing (server_items.take_coins)
+var cover_at: Callable         # (Vector3) -> float: 1.5 or more under a built roof or in a cave (terrain_server _cover_at); unset: halls are not checked
 var roofed: Callable           # (peer) -> bool: the player stands under a built roof (server_items cover_at); unset: never (no hall)
 var camp_near: Callable = func(at: Vector3, reach_m: float) -> bool: return Vector2(at.x, at.z).distance_to(NpcCamp.tree_spot()) <= reach_m or NpcCamp.within_keep(at)
 
@@ -70,6 +77,10 @@ var _acted_ms: Dictionary = {}  # peer -> ms of its last clan act
 var _dirty: bool = false
 var _save_in: float = SAVE_EVERY_S
 var _lapse_in: float = LAPSE_CHECK_S
+var _border_in: float = BORDER_S
+var _roof_in: float = ROOF_CHECK_S
+var _on_land: Dictionary = {}   # peer -> the clan id of the land it stands on (border words)
+var _border_said: Dictionary = {}   # peer -> {clan id: unix s of the last border line}
 var _unreadable: bool = false   # clans.json is there but could not be read: never written over
 
 
@@ -277,6 +288,10 @@ func act(peer: int, kind: int, who: String, text: String) -> void:
 
 			land["paid_to"] = maxf(float(land.get("paid_to", now)), now) + days * DAY_S
 			land.erase("unkept")
+
+			if float(land["paid_to"]) - now > WARN_DAYS * DAY_S:
+				land.erase("warned")
+
 			_dirty = true
 			_tell_clan(id, CLAN, "", "%s paid %d copper: the clan's land is kept %d more days." % [_name(peer), cost, days])
 		HALL:
@@ -392,6 +407,11 @@ func _lapse_land() -> void:
 	for id in clans:
 		var land: Dictionary = clans[id].get("land", {})
 
+		if not land.is_empty() and kept(land) and float(land.get("paid_to", 1.0e18)) - now <= WARN_DAYS * DAY_S and not land.has("warned"):   # said once, before it runs out
+			land["warned"] = true
+			_dirty = true
+			_tell_clan(id, CLAN, "", "The upkeep of the clan's land runs out in %d days. Pay upkeep on the Clan page to keep it." % int(ceil((float(land["paid_to"]) - now) / DAY_S)))
+
 		if not land.is_empty() and not kept(land) and not land.has("unkept"):   # the upkeep ran out: said once
 			land["unkept"] = true
 			_dirty = true
@@ -403,6 +423,87 @@ func _lapse_land() -> void:
 			_dirty = true
 			_tell_clan(id, CLAN, "", "No member came into the game for %d days, so the clan's land lapsed. Anyone may build there now." % int(cfg["land_lapse_days"]))
 			_pages(id)
+
+
+# Border words (slice 4): a player who walks onto kept land is told once whose it is. No pointer or distance (R-MAP-NO-GPS).
+func _borders() -> void:
+	if not position_of.is_valid():
+		return
+
+	var now: float = float(now_s.call())
+
+	for peer in _online():
+		var at: Variant = position_of.call(peer)
+
+		if at == null:
+			continue
+
+		var spot: Vector3 = at
+		var was: String = str(_on_land.get(peer, ""))
+		var here: String = was if was != "" and _on_kept_land(was, spot, BORDER_EDGE_M) else ""
+
+		if here == "":
+			for id in clans:
+				if _on_kept_land(id, spot, 0.0):
+					here = id
+					break
+
+		if here == was:
+			continue
+
+		if here == "":
+			_on_land.erase(peer)
+			continue
+
+		_on_land[peer] = here
+		var said: Dictionary = _border_said.get(peer, {})
+
+		if now - float(said.get(here, -1.0e12)) < BORDER_GAP_S:
+			continue
+
+		said[here] = now
+		_border_said[peer] = said
+		send_chat.call(peer, CLAN, "", "You enter your clan's land." if str(_member_of.get(_key(peer), "")) == here else "You enter the land of the clan %s." % clans[here]["name"])
+
+
+func _on_kept_land(id: String, spot: Vector3, edge_m: float) -> bool:
+	var land: Dictionary = clans.get(id, {}).get("land", {})
+	return not land.is_empty() and kept(land) and Vector2(spot.x - float(land["x"]), spot.z - float(land["z"])).length() <= float(land["r"]) + edge_m
+
+
+# Hall roof check (slice 4): a hall whose roof is gone at two checks in a row is lost; the land goes back to land_r_m. The elders hear of it
+# at the first check, so a roof piece swapped while rebuilding costs nothing. Only with a player near (a cave's roof is known only there).
+func _check_halls() -> void:
+	if not cover_at.is_valid():
+		return
+
+	for id in clans:
+		var land: Dictionary = clans[id].get("land", {})
+		var hall: Dictionary = land.get("hall", {})
+
+		if hall.is_empty() or not hall.has("y"):
+			continue   # a hall saved without its height is not checked until it is made again
+
+		var at: Vector3 = Vector3(float(hall["x"]), float(hall["y"]), float(hall["z"]))
+
+		if not _online().any(func(peer) -> bool: return position_of.call(peer) != null and (position_of.call(peer) as Vector3).distance_to(at) <= ROOF_NEAR_M):
+			continue
+
+		if float(cover_at.call(at)) >= 1.5:
+			hall.erase("no_roof")
+			continue
+
+		_dirty = true
+
+		if not hall.has("no_roof"):
+			hall["no_roof"] = true
+			_tell_clan_elders(id, "The clan's hall has no roof. Put a roof over it within the hour, or the hall is lost and the land gets smaller.")
+			continue
+
+		land.erase("hall")
+		land["r"] = float(cfg["land_r_m"])
+		_tell_clan(id, CLAN, "", "The clan's hall had no roof, so it is lost. The land is %d m again. An elder can make a new hall under a roof." % int(cfg["land_r_m"]))
+		_pages(id)
 
 
 func _refuse(peer: int, why: String) -> void:
@@ -671,6 +772,8 @@ func _pace(last: Dictionary, peer: int, gap_s: float) -> bool:
 
 
 func forget_peer(peer: int) -> void:
+	_on_land.erase(peer)
+	_border_said.erase(peer)
 	_said_ms.erase(peer)
 	_acted_ms.erase(peer)
 
@@ -684,6 +787,18 @@ func tick(real_dt: float) -> void:
 	if _lapse_in <= 0.0:
 		_lapse_in = LAPSE_CHECK_S
 		_lapse_land()
+
+	_border_in -= real_dt
+
+	if _border_in <= 0.0:
+		_border_in = BORDER_S
+		_borders()
+
+	_roof_in -= real_dt
+
+	if _roof_in <= 0.0:
+		_roof_in = ROOF_CHECK_S
+		_check_halls()
 
 	if _dirty and _save_in <= 0.0:
 		save()

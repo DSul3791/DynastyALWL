@@ -19,6 +19,7 @@ var clock: int = 0
 var unix: float = 1.0e9    # real seconds, for clan land
 var lone_thing: bool = false   # a non-member's thing stands on the land asked about
 var purse: int = 0             # the payer's copper (upkeep, G13 slice 3)
+var roof_cover: float = 2.0     # the cover at a hall (slice 4 roof check)
 var under_roof: bool = false   # the player stands under a built roof (a hall, G13 slice 2)
 
 
@@ -194,6 +195,7 @@ func _init() -> void:
 	land_tests()
 	hall_tests()
 	upkeep_tests()
+	slice4_tests()
 	print("test_clans: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -364,3 +366,71 @@ func upkeep_tests() -> void:
 	v.now_s = func() -> float: return unix
 	v.load_from(JSON.parse_string(JSON.stringify({"clans": u.clans})))
 	check(is_equal_approx(float(v.clans[elm]["land"]["paid_to"]), unix + 7.0 * 86400.0), "land saved before upkeep loads with 7 paid days")
+
+
+# Slice 4: border words (once, with an edge margin), the upkeep warning, and the hall roof check with one hour of grace.
+func slice4_tests() -> void:
+	var w = make()
+	playing = [1, 2, 3]
+	at = {1: Vector3(1000.0, 0.0, 0.0), 2: Vector3(1005.0, 0.0, 0.0), 3: Vector3(1100.0, 0.0, 0.0)}
+	w.now_s = func() -> float: return unix
+	w.others_in = func(_key: String, _centre: Vector3, _r: float) -> bool: return false
+	w.camp_near = func(_spot: Vector3, _reach: float) -> bool: return false
+	w.roofed = func(_peer: int) -> bool: return true
+	w.cover_at = func(_spot: Vector3) -> float: return roof_cover
+
+	for peer in playing:
+		w.joined(peer)
+
+	act(w, 1, Net.CLAN_FOUND, "", "Bay Hold")
+	var bay: String = w._member_of["ka"]
+	act(w, 1, Net.CLAN_CLAIM)
+	w.tick(1.0)
+	check(last_said(1) == "You enter your clan's land.", "a member on the land hears it is the clan's land")
+	heard.clear()
+	at[3] = Vector3(1020.0, 0.0, 0.0)
+	w.tick(1.0)
+	check(last_said(3) == "You enter the land of the clan Bay Hold.", "Cat walks onto Bay Hold's land and is told whose it is")
+	at[3] = Vector3(1032.0, 0.0, 0.0)
+	w.tick(1.0)
+	at[3] = Vector3(1029.0, 0.0, 0.0)
+	w.tick(1.0)
+	check(heard_by(3, ClansScript.CLAN).size() == 1, "walking along the edge says it once")
+	at[3] = Vector3(1100.0, 0.0, 0.0)
+	w.tick(1.0)
+	at[3] = Vector3(1020.0, 0.0, 0.0)
+	w.tick(1.0)
+	check(heard_by(3, ClansScript.CLAN).size() == 1, "out and back in within 5 minutes: said once")
+	unix += 301.0
+	at[3] = Vector3(1100.0, 0.0, 0.0)
+	w.tick(1.0)
+	at[3] = Vector3(1020.0, 0.0, 0.0)
+	w.tick(1.0)
+	check(heard_by(3, ClansScript.CLAN).size() == 2, "after 5 minutes it is said again")
+
+	# The upkeep warning: once, 2 days before it runs out.
+	unix += 5.1 * 86400.0
+	w._lapse_in = 0.0
+	w.tick(1.0)
+	w._lapse_in = 0.0
+	w.tick(1.0)
+	check(heard_by(1, ClansScript.CLAN).filter(func(h) -> bool: return str(h[3]).contains("runs out in 2 days")).size() == 1, "members are told once, 2 days before the upkeep runs out")
+
+	# The hall roof check: elders are told at the first check with no roof; the hall goes at the second.
+	act(w, 1, Net.CLAN_HALL)
+	check(int(w.clans[bay]["land"]["r"]) == 60, "the hall grows Bay Hold's land")
+	roof_cover = 0.0
+	w._roof_in = 0.0
+	w.tick(1.0)
+	check(w.clans[bay]["land"].has("hall") and last_said(1).contains("no roof"), "no roof at one check: the elder is told, the hall stays")
+	roof_cover = 2.0
+	w._roof_in = 0.0
+	w.tick(1.0)
+	roof_cover = 0.0
+	w._roof_in = 0.0
+	w.tick(1.0)
+	check(w.clans[bay]["land"].has("hall"), "the roof came back between checks: the grace starts again")
+	w._roof_in = 0.0
+	w.tick(1.0)
+	check(not w.clans[bay]["land"].has("hall") and int(w.clans[bay]["land"]["r"]) == 30, "no roof at two checks in a row: the hall is lost and the land is 30 m")
+	roof_cover = 2.0

@@ -45,7 +45,7 @@ TODO G13: "A clan claims land, builds a hall and pays upkeep. Exists: clans and 
 4. A new claim comes with 7 paid days (`land_paid_days`). Land claimed before upkeep gets the same 7 days when the world loads.
 5. Where the copper goes: nowhere yet (it leaves the game). A later step can pay it to a town.
 
-### Slice 4: plan only (22 Dec 2026, reviewed once, not built)
+### Slice 4 (22 Dec 2026, reviewed once; items 1 to 3 built, item 4 planned)
 
 Ranked by what a player feels most. Items 1 to 3 touch only `server_clans.gd` (and one wiring line for its owner). Each is one small PR after slices 1 to 3 merge.
 
