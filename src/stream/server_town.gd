@@ -4429,7 +4429,7 @@ func _shaft_step(t: Dictionary, job: Dictionary) -> bool:
 
 		return _mine_close(t, job, "%s: %s" % [str(job["name"]), str(dug["why"])])
 
-	var rows: int = maxi(int(items.crew_shaft_grid()) / 3, 1)
+	var rows: int = maxi(floori(float(items.crew_shaft_grid()) / 3.0), 1)
 	_tunnel_add(t, job, float(items.crew_shaft_size()[0]) * float(mini(int(job["k"]) + 1, rows)) / float(rows))   # the grid's first row runs the length
 	job["k"] = int(job["k"]) + 1
 	var face: Vector2 = _shaft_face(job)
@@ -4447,7 +4447,7 @@ func _shaft_step(t: Dictionary, job: Dictionary) -> bool:
 func _shaft_face(job: Dictionary) -> Vector2:
 	var o: Array = job["o"]
 	var size: Array = items.crew_shaft_size()
-	var rows: int = maxi(int(items.crew_shaft_grid()) / 3, 1)
+	var rows: int = maxi(floori(float(items.crew_shaft_grid()) / 3.0), 1)
 	var dug_m: float = float(size[0]) * float(int(job["k"]) % rows) / float(rows) * cos(deg_to_rad(float(job["pitch"])))
 	var fwd: Vector2 = Vector2(cos(deg_to_rad(float(job["yaw"]))), -sin(deg_to_rad(float(job["yaw"]))))
 	return Vector2(float(o[0]), float(o[2])) + fwd * maxf(dug_m - 1.0, 0.0)
