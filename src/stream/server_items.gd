@@ -22522,10 +22522,6 @@ func _chest_of(peer: int, id: int):
 	if not it.has("struct") or not it["struct"].has("uid") or it["struct"].has("site"):
 		return null   # a blueprint site's store opens once the piece stands (the client never offers it; test_build_action_fuzz)
 
-	if not _site_of(it).is_empty():
-		_say(peer, "Build it first.")   # a blueprint is no store yet: what went in was lost when it was taken down (audit 22 Dec 2026)
-		return null
-
 	if _peer_pos[peer].distance_to(_reach_point(it, _peer_pos[peer])) > CHEST_REACH_M:
 		return null
 
