@@ -711,6 +711,109 @@
 							"goto": "news"
 						},
 						{
+							"text": "A game of dice?",
+							"goto": "dice"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"dice": {
+					"text": "Two dice each, the high total wins. Name your stake.",
+					"choices": [
+						{
+							"text": "1 copper.",
+							"goto": "dice_1"
+						},
+						{
+							"text": "5 copper.",
+							"goto": "dice_5"
+						},
+						{
+							"text": "10 copper.",
+							"goto": "dice_10"
+						},
+						{
+							"text": "Not now.",
+							"goto": "post"
+						}
+					]
+				},
+				"dice_1": {
+					"text": "Come back with 1 copper for the stake, friend.",
+					"effects": [
+						{
+							"inn_dice": 1
+						}
+					],
+					"choices": [
+						{
+							"text": "Again.",
+							"goto": "dice_1"
+						},
+						{
+							"text": "Another stake.",
+							"goto": "dice"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"dice_5": {
+					"text": "Come back with 5 copper for the stake, friend.",
+					"effects": [
+						{
+							"inn_dice": 5
+						}
+					],
+					"choices": [
+						{
+							"text": "Again.",
+							"goto": "dice_5"
+						},
+						{
+							"text": "Another stake.",
+							"goto": "dice"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"dice_10": {
+					"text": "Come back with 10 copper for the stake, friend.",
+					"effects": [
+						{
+							"inn_dice": 10
+						}
+					],
+					"choices": [
+						{
+							"text": "Again.",
+							"goto": "dice_10"
+						},
+						{
+							"text": "Another stake.",
+							"goto": "dice"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
 							"text": "Goodbye.",
 							"goto": "bye"
 						}

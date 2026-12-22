@@ -672,6 +672,9 @@ func _save_plan_here() -> void:
 	if int(saved["skipped"]) > 0:
 		text += " (%d pieces a hammer does not place are left out)" % int(saved["skipped"])
 
+	if bool(saved.get("cut", false)):
+		text += ". The building is bigger than %d pieces: only the part nearest your aim is kept" % int(blueprints.plans.MAX_PIECES)
+
 	_inv._on_notice(text)
 
 

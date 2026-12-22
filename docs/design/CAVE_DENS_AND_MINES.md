@@ -53,3 +53,11 @@
 - Take only: nothing goes in, nobody owns it, it has no lock and it is never taken down.
 - `old_chest.hoard`: copper and tin ingots and ore (no higher tier, as the leftovers), and 40 to 120 copper that goes to the purse of whoever opens it first. It fills again `refill_days` (7) game days after that first opening. Records: world_items.json `hoards`.
 - **Test:** `src/worldgen/tools/test_mine_hoards.gd`.
+
+## Stage 4: mine guardians (built 22 Dec 2026, docs/TODO.md G5 slice 2, not yet played; picks open to Dave)
+- Each abandoned mine has a guardian: a bear at the place's top level + 5 (the named-beast rule), health by that level.
+- It dens at the hoard. Its den walk (`TileTerrainData._add_mine_guard_walk`, key `"mine"` in `animal_den_mouths` and `animal_den_paths`, server only) runs from the doorstep outside the mouth, along the mine floor, to the floor of the old chest's room (`mine_sites` `hoard_node`, `hoard_at`). It beds down there and defends its den by the stage 1 cave rules. When it is up, it ranges round the mouth.
+- It is made when a player comes within 150 m of the doorstep or the hoard. It is never made with a player within 60 m of either, and never where a player built at the mouth or in the room. It is taken off, with its young, when no player is within 300 m (`server_mine_guards.gd`).
+- Killed by a player: no guardian for the hoard's `refill_days` (7) game days, saved in trade_state.json `_jobs._mine_guards`. Lost another way: it comes back on the next approach. A bear a player tames is no guardian any more.
+- No protocol change: it looks like any bear. No new creature or item.
+- **Test:** `src/worldgen/tools/test_mine_guards.gd`, plus the walk in `test_mine_sites.gd`.

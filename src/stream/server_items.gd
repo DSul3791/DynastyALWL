@@ -8333,6 +8333,54 @@ func crew_place_site(bp_id: String, at: Vector3, yaw_deg: int, town_id: String) 
 	return _crew_place(row, Vector3(at.x, ground, at.z), yaw_deg, 0, town_id)
 
 
+# As crew_place_site, placed with snap off (FREE_PLACE_FLAG, a player's R-BUILD-SNAP-TOGGLE): the town wall's ring keeps its curve
+# (town_walls.gd; snapped, each piece turned to the 45 degree grid and the next joined to its end).
+func crew_place_free(bp_id: String, at: Vector3, yaw_deg: int, town_id: String) -> Dictionary:
+	var row: Dictionary = {}
+
+	for n in _blueprints:
+		if str(_blueprints[n].get("id", "")) == bp_id:
+			row = _blueprints[n]
+
+	if row.is_empty():
+		return {"why": "no blueprint %s" % bp_id}
+
+	var ground: float = _ground_top(at.x, at.z)
+
+	if is_nan(ground):
+		return {"why": "The ground there is not ready yet."}
+
+	return _crew_place(row, Vector3(at.x, ground, at.z), yaw_deg, PlacementRules.FREE_PLACE_FLAG, town_id)
+
+
+# A town's gate shut or opened by its guards (town_walls.gd), as E does (structures.json "toggle"), with no player pace. `shut` 1 shuts it,
+# 0 opens it, -1 only asks. Returns 1 shut, 0 open, -1 when there is no built gate or door with that id (gone, or still a blueprint site).
+func crew_gate(id: int, shut: int) -> int:
+	var it: Dictionary = _items.get(id, {})
+
+	if it.is_empty() or not it.has("struct") or it["struct"].has("site"):
+		return -1
+
+	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+
+	if str(def.get("use", "")) != "door" or not _structures.has(str(def.get("toggle", ""))):
+		return -1
+
+	var now: int = 1 if bool(def.get("blocks_walk", false)) else 0
+
+	if shut < 0 or shut == now:
+		return now
+
+	it["struct"]["kind"] = str(def["toggle"])
+	_grid_add(id, it)   # shut it stops animals again; the open one is forgotten by the grid (its kind changed), as _use_struct
+
+	if shut == 1:
+		_free_trapped(it["pos"])
+
+	_dirty = true
+	return shut
+
+
 # Lays one piece of a saved building plan (a town building: the town hall, the inn; Dave 20 Dec 2026: every town building is a blueprint) as a
 # blueprint site, as a player's plan places it (PLAN_PLACE_FLAG: the server snaps it to the pieces already down). `bp` is the blueprint number,
 # `at` the piece's place with its height (NAN: the ground's), `lift` the plan's lift steps. {"id": world id, "y": the site's height} or {"why": what refused it}.
