@@ -1066,7 +1066,7 @@ func _make(peer: int, at: Vector3, yaw: float) -> Dictionary:
 	label.no_depth_test = false
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM   # a title line grows the label up, never down over the head
-	label.position = Vector3(0.0, NAME_HEIGHT_M - 0.5 * 48 * 0.008 + rig.position.y, 0.0)   # over the head, from the feet as an NPC's name (the name line's middle stays at NAME_HEIGHT_M)
+	label.position = Vector3(0.0, NAME_HEIGHT_M - 0.5 * 48 * 0.008 + rig.position.y, 0.0)   # over the head, from the feet as an NPC's name (bottom-aligned, lowered about half a line: a lone name stays near where it was)
 	_name_label(label, peer)
 	label.modulate = Color(0.85, 0.95, 1.0)   # a little bluer than an NPC's name
 	label.outline_size = 8

@@ -306,6 +306,7 @@ func _init() -> void:
 	check(items.train_skill(1, "woodcutting") == "", "and trains it at 24")
 	check(absf(Web.effective(cfg, "woodcutting", items._characters["skill-key-0001"]["skills"]) - 25.0) < 0.01, "and it reads 25 after")
 	check(not retold.is_empty() and retold[-1] == [1, "Woodsman"], "a passed training sends the new title to the players list (%s)" % str(retold))
+	items.retitle = Callable()   # the lambda holds items: let it go
 	items._dirty = true
 	items.save()
 	var again = make(dir, clock)

@@ -394,5 +394,5 @@ func _tell(to: int, about: int) -> void:
 
 	var look: Array = _looks[about]
 	var numbers: PackedInt32Array = _worn_sent.get(about, PackedInt32Array(items.worn_of(about)) if items != null else PackedInt32Array())
-	var title: String = str(_title_sent.get(about, "")) if _title_sent.has(about) else _title(about)
+	var title: String = str(_title_sent.get(about, ""))   # set by _tell_all, which every told player went through first
 	send_look.call(to, about, str(look[0]) + ("\n" + title if title != "" else ""), str(look[1]), str(look[2]), numbers)   # the title as a second line (R-SKILLS-TITLES)
