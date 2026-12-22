@@ -9,11 +9,14 @@ const Router := preload("res://src/stream/dialogue_router.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file and restore_missing: whole-file saves (a hard stop never tears one)
 const SkillWeb := preload("res://src/shared/skill_web.gd")   # NOT_READY: a trainer's "not ready yet"
 const BanditsScript := preload("res://src/stream/server_bandits.gd")   # way_words: "about 1.5 km north" (inn_rumour)
+const InnGamesScript := preload("res://src/stream/inn_games.gd")   # dice between players at a table ("dice:<table id>" pages)
 
 const TALK_RANGE_M := 4.5
 const PACE_MSEC := 250
 const MAX_FLAGS := 64
 const MAX_GIVE := 5
+const MAX_STAKE := 10   # the most copper one dice game at the inn can win or lose (inn_dice)
+const DICE_PER_DAY := 20   # dice games one player may play a game day (inn_dice): luck tilts the throw, so the inn stops a lucky player
 
 var items                   # ServerItems: positions, keys and the pack
 var npcs                    # ServerNpcs
@@ -27,6 +30,9 @@ var board_talk: Callable     # (peer, "board:<sign id>", choice): the town job b
 var board_effect: Callable   # (peer, npc id, what) -> what a staff member says: {"board": "deliver" or "word"} (town_board.gd effect)
 var _line_over: String = ""  # an effect's own answer, said in place of the node's text (_apply)
 var _rumours: Dictionary = {}   # town.json inn_staff.rumours, read once (inn_rumour)
+var dice_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # the inn's dice (inn_dice); a test seeds it
+var inn_games = InnGamesScript.new()   # dice between players at a table: its own pages in the talk window (inn_games.gd)
+var _dice_games: Dictionary = {}   # player key -> [game day, games played that day] (inn_dice; not saved)
 var hour_now: Callable
 var send_say: Callable      # (peer, npc_id, name, text, voice_id, choices PackedStringArray, ends bool)
 var refuse: Callable        # (peer, npc id, strict) -> "" or what a goblin tribe member says instead of talking (server_tribes.gd refuse; may be invalid)
@@ -94,6 +100,7 @@ func clear_flag(key: String, npc_id: String, flag: String) -> void:
 func peer_left(peer: int) -> void:
 	_sessions.erase(peer)
 	_last_msec.erase(peer)
+	inn_games.peer_left(peer)
 
 
 # A talk request: choice -1 opens, otherwise the index of a choice in the line last shown. Anything out of range, too fast, for
@@ -105,6 +112,10 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 
 		return
 
+	if npc_id.begins_with("dice:"):   # a table, not a person: dice between players (inn_games.gd; distance and pace checked there)
+		inn_games.talk(self, peer, npc_id, choice)
+		return
+
 	var key: String = items.key_of(peer)
 	var at: Variant = items.position_of(peer)
 
@@ -114,7 +125,12 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 	var npc: Dictionary = npcs.npcs[npc_id]
 
 	if npc["dormant"] or not npc["placed"] or bool(npc.get("away", false)) or (npc.has("ghost") and bool(npc.get("hidden", false))) or Vector2(npc["pos"].x - at.x, npc["pos"].z - at.z).length() > float(npc.get("talk_m", TALK_RANGE_M)):   # a ghost by day is not there; a dragon is talked to from beside its great body
+		var was_talking: bool = choice >= 0 and str(_sessions.get(peer, {}).get("npc", "")) == npc_id
 		_sessions.erase(peer)
+
+		if was_talking:   # the NPC walked off (town staff keep their rounds) or the player was moved: say so and end the talk, never a dead window
+			_say(peer, npc, "%s is too far away to hear you." % str(npc["name"]), str(npc["voice"]), [], true)
+
 		return
 
 	var now: int = Time.get_ticks_msec()
@@ -272,6 +288,8 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 
 				if heard != "":
 					_line_over = heard   # else the node's own "No news today."
+		elif e.has("inn_dice"):   # G17 inn life slice 2: a game of dice with the innkeeper for a copper stake (inn_dice)
+			_line_over = inn_dice(peer, key, clampi(int(e["inn_dice"]), 1, MAX_STAKE))
 		elif e.has("wanted_order"):   # today's jobs (shops.json or bounties.json wanted_orders): fill those the pack holds, hear the rest
 			if trade != null:
 				for said in trade.wanted_order(peer, npc_id):
@@ -388,3 +406,40 @@ func _rumour_cfg() -> Dictionary:
 
 	return _rumours
 
+
+
+# G17 inn life, slice 2 (TODO.md G17 "dice or card games", 22 Dec 2026, coordinator pick under Dave's "start on the new fun stuff").
+# A game of dice with the innkeeper: each throws two dice, the higher total takes `stake` copper from the other, a tie gives no coin.
+# The player's throw is nudged by luck (R: every roll goes through luck); the innkeeper's is not. DICE_PER_DAY games a game day per player,
+# so a lucky player cannot farm the inn. The stake is paid first and paid back with the win. Nothing saved.
+func inn_dice(peer: int, key: String, stake: int) -> String:
+	var day: int = int(items._game_day()) if items != null else 0
+	var played: Array = _dice_games.get(key, [day, 0])
+
+	if int(played[0]) != day:
+		played = [day, 0]
+
+	if int(played[1]) >= DICE_PER_DAY:
+		return "That is enough dice for today, friend. Come back tomorrow."
+
+	if items == null or not items.take_coins(peer, stake):
+		return "Come back with %d copper for the stake, friend." % stake
+
+	_dice_games[key] = [day, int(played[1]) + 1]
+	var m1: int = items.roll_amount(peer, dice_rng, 1, 6)
+	var m2: int = items.roll_amount(peer, dice_rng, 1, 6)
+	var h1: int = dice_rng.randi_range(1, 6)   # luck-exempt: the innkeeper's own throw
+	var h2: int = dice_rng.randi_range(1, 6)   # luck-exempt: the innkeeper's own throw
+	var a: int = m1 + m2
+	var b: int = h1 + h2
+	var throws: String = "You throw %d and %d: %d. I throw %d and %d: %d." % [m1, m2, a, h1, h2, b]
+
+	if a > b:
+		items.add_coins(peer, stake * 2, "reward")
+		return throws + " You win %d copper. Well thrown!" % stake
+
+	if a == b:
+		items.add_coins(peer, stake, "reward")
+		return throws + " A tie. Keep your stake."
+
+	return throws + " I win %d copper. Better luck next time." % stake
