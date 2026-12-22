@@ -25,6 +25,11 @@ class FakeAnimals extends RefCounted:
 		return {"gold_dragon": {"name": "Gold dragon", "talker": {"name": "Aurathrax"}}}.get(sp, {"name": sp})
 
 
+class RowAnimals extends FakeAnimals:
+	var equator_row: int = 0
+	var row_of: Callable = func(pos: Vector3) -> int: return floori(pos.z / 15360.0)
+
+
 func _init() -> void:
 	var ev = EventsScript.new()
 	ev.setup()
@@ -112,5 +117,39 @@ func _init() -> void:
 	var axe: Dictionary = {"kind": "tool", "value": 40}
 	check(is_equal_approx(TradePricesScript.festival_mult(stew, (365.0 + 259.0) * day + 12.0 * 3600.0), 1.25) and is_equal_approx(TradePricesScript.festival_mult(stew, (365.0 + 260.0) * day), 1.0)
 		and is_equal_approx(TradePricesScript.festival_mult(axe, 259.0 * day), 1.0), "food trades at x1.25 on the festival day only; a tool never")
+	# G9 winter: a week before winter, and its first whole day, every player hears the season line once a game year; saved.
+	var wl = EventsScript.new()
+	wl.setup()
+	wl.animals = RowAnimals.new()
+	var heard3: Array = []
+	wl.game_seconds = func(): return clock[0]
+	var nobody: Array = [true]
+	wl.peer_positions = func(): return {} if nobody[0] else {1: Vector3(0.0, 10.0, 71364.0), 2: Vector3(4000.0, 10.0, 71364.0), 3: Vector3(0.0, 10.0, -71364.0)}
+	clock[0] = (365.0 + 266.0) * day
+	wl.tick()
+	check(heard3.is_empty() and not wl.told_lines.has("266"), "nobody online on the warning day: not yet told")
+	nobody[0] = false
+	wl.say = func(peer, text): heard3.append([int(peer), str(text)])
+	clock[0] = (365.0 + 265.0) * day + 23.0 * 3600.0
+	wl.tick()
+	check(heard3.is_empty(), "the day before the winter warning: nothing")
+	clock[0] = (365.0 + 266.0) * day + 1.0 * 3600.0
+	wl.tick()
+	clock[0] = (365.0 + 266.0) * day + 2.0 * 3600.0
+	wl.tick()
+	check(heard3.size() == 2 and str(heard3[0][1]).begins_with("The geese are flying south.") and int(wl.told_lines.get("266", -1)) == 1 and heard3.all(func(h): return int(h[0]) != 3), "a week before winter: every player in autumn hears it once, none across the equator (%s)" % str(heard3))
+	var wl2 = EventsScript.new()
+	wl2.setup()
+	wl2.animals = RowAnimals.new()
+	wl2.load_state(JSON.parse_string(JSON.stringify(wl.save_state())))
+	wl2.game_seconds = func(): return clock[0]
+	wl2.peer_positions = wl.peer_positions
+	wl2.say = wl.say
+	clock[0] = (365.0 + 266.0) * day + 3.0 * 3600.0
+	wl2.tick()
+	check(heard3.size() == 2, "the warning told is saved: a restart does not tell it again")
+	clock[0] = (365.0 + 274.0) * day + 1.0 * 3600.0
+	wl2.tick()
+	check(heard3.size() == 4 and str(heard3[2][1]).begins_with("Winter has come."), "the first whole day of winter: every player in winter hears it, none across the equator")
 	print("world events: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

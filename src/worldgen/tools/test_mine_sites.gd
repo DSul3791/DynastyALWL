@@ -197,7 +197,22 @@ func _init() -> void:
 
 	var any_props: bool = (mine["chambers"] + big["chambers"]).any(func(c): return float(c["height_m"]) >= MineSites.PROP_ROOM_M)
 	check(bone_kinds.has(6) and bone_kinds.has(7) == any_props and bone_kinds.all(func(k): return k >= 6 and k <= 8), "a mine's dressing is its timbers only (%s)" % str(bone_kinds))
-	check(data.goblin_dens.is_empty() and data.animal_den_mouths.is_empty(), "no goblins or animals in a mine")
+	check(data.goblin_dens.is_empty() and data.animal_den_mouths.keys() == ["mine"], "no goblins or den animals in a mine, only its guardian walk (%s)" % str(data.animal_den_mouths.keys()))
+
+	# The guardian walk (G5 slice 2): doorstep outside the mouth, the mouth, along the floor to the hoard's room, ending where the old chest stands.
+	var walks: Array = data.animal_den_paths.get("mine", [])
+	check(walks.size() == 2 and (data.animal_den_mouths["mine"] as PackedVector2Array).size() == 2, "one guardian walk per mine (%d)" % walks.size())
+
+	for k in walks.size():
+		var m: Dictionary = [mine, big][k]
+		var walk: PackedVector3Array = walks[k]
+		var hoard: Vector3 = Vector3(float(m["hoard_at"][0]), float(m["hoard_at"][1]), float(m["hoard_at"][2]))
+		var mouth_at: Vector2 = Vector2(float(m["mouth"][0]), float(m["mouth"][2]))
+		check(walk.size() >= 4 and walk[walk.size() - 1].distance_to(hoard) < 0.01, "%s: the walk ends at the hoard (%d points)" % [str(m["id"]), walk.size()])
+		check(Vector2(walk[0].x, walk[0].z).distance_to(mouth_at) >= 1.0 and not data.in_cave_opening(walk[0].x, walk[0].z), "%s: it starts on the doorstep outside the cut" % str(m["id"]))
+
+		for n in range(2, walk.size()):
+			check(Vector2(walk[n].x - walk[n - 1].x, walk[n].z - walk[n - 1].z).length() <= MineSites.OPEN_CUT_MAX_M + 0.5, "%s: no leg of the floor walk longer than the open cut or a passage step (%d)" % [str(m["id"]), n])
 	check(data.cave_mouths.size() == 2, "both mouths count as cave mouths (shelter, cave air)")
 	data.build_cave_scatter()
 	var scatter_left: int = 0
