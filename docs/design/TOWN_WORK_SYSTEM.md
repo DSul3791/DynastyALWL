@@ -153,9 +153,9 @@ Dave: "make sure things are built in the correct order from now on". The rule an
 | 487 (lot 482) | Butcher's shop (`works.butcher_shop`, type C) | Tom hires the butcher once it stands; the hunter's catch waits for him. |
 | 488 (lot 483) | Baker's shop (`works.baker_shop`, type C) | Bread and pottage for the inn. |
 | 489-491 | Drying rack, Smoker, Campfire pot by the butcher's shop (`works.drying_rack`, `smoker`, `butcher_pot`) | Jerky, smoked meat, tallow, candles, sea salt (T4b slice 2). |
+| 489 (lot 484) | Tanner's shop (`works.tanner_shop`, type C), then his stations at 490 (`tan_table`, `tan_rack`, `tan_dry`) | Hides pile up from the hunter and the butcher. Unlocks nothing that waits. |
 | 491 (lot 486), 495 | Farmhouse (`works.farmhouse`, Shop type B plan, beside the field), then the field's fence and the root cellar (trade stage T3c, `town.json` farm.farmstead) | After the farmer is hired. Their goods' W goes onto his lease. |
 | 492 (lot 487) | Barn (`works.barn`, Barn (rustic) 12 x 8 m, beside the field; trade stage T3e) | After the farmhouse stands. Its goods' W goes onto the lease. |
-| 494 (lot 489) | Tanner's shop (`works.tanner_shop`, type C), then his stations at 496 (`tan_table`, `tan_rack`, `tan_dry`) | Hides pile up from the hunter and the butcher. Unlocks nothing that waits. |
 | 498 (lot 493) | Temple (`works.temple`, G6) | Unlocks nothing. Pax lays it only from the hamlet stage (town_temple.gd). |
 | 500 and up | Logging and the log haul of each piece | Endless: logging cycles. |
 | 590 and up | Drop-off sites before the wagon is planned | Until then nothing loads there. |

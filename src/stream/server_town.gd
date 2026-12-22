@@ -1091,10 +1091,10 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 	_tools_now(rec)
 
 	if str(rec["role"]) == "tanner" and paid_today(str(rec["id"])):
-		var tan: Dictionary = _tanner_plan(town_of(str(rec["town"])), rec, npc)
+		var tan_step: Dictionary = _tanner_plan(town_of(str(rec["town"])), rec, npc)
 
-		if not tan.is_empty():
-			return tan   # at his racks, the water or the warehouse yard; nothing to do: at his stand spot
+		if not tan_step.is_empty():
+			return tan_step   # at his racks, the water or the warehouse yard; nothing to do: at his stand spot
 
 	if str(rec["role"]) in ["worker", "miner"] and rec.has("shop_due") and paid_today(str(rec["id"])):
 		var shop: Dictionary = _shop_walk(town_of(str(rec["town"])), rec, npc)
