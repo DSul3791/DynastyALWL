@@ -150,10 +150,10 @@ func _snow_checks(c: Dictionary) -> void:
 	client._player_view = StubPlayers.new()
 	var other := Node3D.new()
 	other.position = Vector3(3.0, 0.9, 0.0)
-	client._player_view._bodies[7] = {"node": other}
+	client._player_view.add(7, other)
 	var roofed := Node3D.new()
 	roofed.position = Vector3(-3.0, 0.9, 0.0)   # under a roof: the ray meets the roof at 3 m
-	client._player_view._bodies[8] = {"node": roofed}
+	client._player_view.add(8, roofed)
 	root.add_child(client.body)
 	root.add_child(other)
 	root.add_child(roofed)
@@ -177,7 +177,10 @@ class StubSigns extends RefCounted:
 
 
 class StubPlayers extends RefCounted:
-	var _bodies: Dictionary = {}
+	var _bodies: Dictionary = {}   # the name player_view.gd uses (weather_look.feed_walkers reads it)
+
+	func add(peer: int, node: Node3D) -> void:
+		_bodies[peer] = {"node": node}
 
 
 class StubClient extends RefCounted:
