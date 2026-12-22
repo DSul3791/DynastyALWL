@@ -958,6 +958,7 @@ func bark_checks() -> void:
 	m.survey(91, Vector3(3000.0, 0.0, 3000.0))     # far outside it
 	m.pin_act(91, Net.PIN_ADD, -1, 100.0, 100.0, "Camp")
 	m.pin_act(91, Net.PIN_ADD, -1, 3000.0, 3000.0, "Far")
+	m._add_mark(m._record(keys[91]), ["campfire", 150.0, 100.0, ""], true)   # seen 50 m off, past the surveyed cells (R-MAP-AUTO)
 	check(not m.pin_act(91, Net.MAP_DRAW, 0, -9000.0, -9000.0, "") and int(bark[91]) == 1, "a window over unmapped ground draws nothing and keeps the Bark")
 	bark[92] = 0
 	m._peer_key[92] = keys[92]
@@ -979,6 +980,12 @@ func bark_checks() -> void:
 			inside = inside and absf(at.x - 100.0) <= half and absf(at.y - 100.0) <= half
 
 	check(cells > 0 and inside, "only the square is drawn (%d cells)" % cells)
+	var drawn_kinds: Array = []
+
+	for block in m._record(MapScript.DRAWN + str(inst["map"]))["blocks"].values():
+		drawn_kinds.append_array(block.get("marks", {}).values().map(func(r): return str(r[0])))
+
+	check(drawn_kinds.has("campfire"), "a landmark inside the square but past the surveyed cells is drawn on the Bark too (%s)" % str(drawn_kinds))
 
 	# A second character reads it: its own page, sent to it only.
 	given.append([92, inst])

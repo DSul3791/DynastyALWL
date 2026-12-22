@@ -3,7 +3,8 @@ extends RefCounted
 # The character-discovered charcoal Map (docs/design/PLAYER_CARTOGRAPHY_MAP_DESIGN.md, WP-MAP; numbers in data/map.json, all provisional).
 # Server-owned and per character: a sparse record of the map cells a character has surveyed by walking near them, each with what was
 # seen there (ground height, water, trees) and q, the character's Mapping skill when it was seen. Only a character's own surveyed cells
-# ever leave the server, to that character's own connections; nothing about unvisited ground is sent, save the game trails of the 256 m
+# ever leave the server, to that character's own connections; nothing about unvisited ground is sent, save the landmarks seen within
+# marks_radius_m of a survey (R-MAP-AUTO: they may sit just past the surveyed cells, in a block on this map) and the game trails of the 256 m
 # trail blocks the character was near (protocol 152), which it was already sent for its grass and which the Map draws only on surveyed cells. A skill gain alone changes no
 # cell: a cell is redrawn at the new skill only when the character comes back to it (improve_min_levels). Mapping practice comes only
 # from cells never seen before. Saved per character in <store>/maps/, apart from characters.json (server_items owns that file).
@@ -754,9 +755,8 @@ func draw(peer: int, key: String, x: float, z: float) -> bool:
 
 		for mk in brow.get("marks", {}):
 			var mark: Array = brow["marks"][mk]
-			var at_cell: Vector2i = _cell_of(float(mark[1]), float(mark[2]))
 
-			if row["cells"].has(_index_of(at_cell, block)):
+			if area.has_point(Vector2(float(mark[1]), float(mark[2]))):   # by its spot, as the pins: a mark may sit in a cell not surveyed (R-MAP-AUTO)
 				row["marks"][mk] = mark.duplicate()
 
 		copy["blocks"][block] = row
