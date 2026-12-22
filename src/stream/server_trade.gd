@@ -14,6 +14,7 @@ const PURSE_EMPTY_SAY := "I've bought all I can for now. Come back in a little w
 
 var items                       # ServerItems
 var npcs                        # ServerNpcs
+var named_beasts                # ServerNamedBeasts: a guard's named beast bounties (server_named_beasts.gd; set by the server, tests may leave it null)
 var beasts                      # ServerBeasts: a beast master's pen animals (stock items with beast_of), handed over on a buy
 var send_shop: Callable         # (peer, npc id, title, stock ids, buy_milli, sell_milli, buys kinds, demand ids, demand_milli, stock counts, supply_milli, trader purse)
 var game_seconds: Callable      # () -> game clock seconds (restocking runs on game days); unset: the real clock x 24

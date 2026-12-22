@@ -448,7 +448,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	before = "blacksmith"
 
 	for w in _trade_works():
-		if not t.has(w) and t.has(before) and str(t[before].get("state", "")) not in ["site", "placing"] and _near_lot_ready(t, w):
+		if not t.has(w) and _shop_may_follow(t, before) and _near_lot_ready(t, w):
 			t[w] = {"state": "site"}
 			_dirty = true
 
@@ -4697,6 +4697,16 @@ func _lot_rect(t: Dictionary, w: String) -> Dictionary:
 
 # Building w may be laid out: it has no near_lot, its near lot is laid, or that building found no spot (it looks again later: w goes round the
 # centre as before, not wait for ever).
+# Whether the next trade shop may be ordered after works `before`: it is laid out, or no spot took it (it waits for its retry day; Lane A
+# #2830: the gatherer's shop found no spot for 7 days and held the butcher's shop).
+func _shop_may_follow(t: Dictionary, before: String) -> bool:
+	if not t.has(before):
+		return false
+
+	var state: String = str(t[before].get("state", ""))
+	return state not in ["site", "placing"] or (state == "site" and t[before].has("retry_day"))
+
+
 func _near_lot_ready(t: Dictionary, w: String) -> bool:
 	var near: String = str(cfg.get("works", {}).get(w, {}).get("near_lot", ""))
 
