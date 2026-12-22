@@ -20931,13 +20931,13 @@ func _out_room(it: Dictionary, number: int, item_inst: Dictionary = {}, item_wea
 		return 0
 
 	if _one_store(kind):
-		var each: int = table.stack_of(number) if item_inst.is_empty() else 1
+		var each: int = table.stack_of(number) if InventoryScript.stacks_inst(item_inst) else 1
 		var space: int = (InventoryScript.MAX_SLOTS - box.slot_count) * each
 
 		for i in box.slot_count:
 			if box.numbers[i] == 0:
 				space += each
-			elif item_inst.is_empty() and box.inst[i].is_empty() and box.numbers[i] == number and box._mergeable(number, box.wear[i], item_wear):
+			elif InventoryScript.same_inst(item_inst, box.inst[i]) and box.numbers[i] == number and box._mergeable(number, box.wear[i], item_wear):
 				space += maxi(table.stack_of(number) - box.counts[i], 0)
 
 		return space
@@ -20948,8 +20948,8 @@ func _out_room(it: Dictionary, number: int, item_inst: Dictionary = {}, item_wea
 
 	for i in range(first, mini(first + _out_slots(kind), box.slot_count)):
 		if box.numbers[i] == 0:
-			room += stack if item_inst.is_empty() else 1
-		elif item_inst.is_empty() and box.inst[i].is_empty() and box.numbers[i] == number and box._mergeable(number, box.wear[i], item_wear):
+			room += stack if InventoryScript.stacks_inst(item_inst) else 1
+		elif InventoryScript.same_inst(item_inst, box.inst[i]) and box.numbers[i] == number and box._mergeable(number, box.wear[i], item_wear):
 			room += maxi(stack - box.counts[i], 0)
 
 	return room
@@ -35612,7 +35612,7 @@ func _view_put(peer: int, inv, vid: int, slot: int, count: int) -> void:
 		for s in inv.slot_count:
 			var number: int = inv.numbers[s]
 
-			if number != 0 and not inv.is_fav(s) and inv.inst_of(s).is_empty() and not is_shoulder_item(number) and boxes.any(func(row): return row[1].count_of(number) > 0):
+			if number != 0 and not inv.is_fav(s) and InventoryScript.stacks_inst(inv.inst_of(s)) and not is_shoulder_item(number) and boxes.any(func(row): return row[1].count_of(number) > 0):
 				_view_put_slot(peer, inv, boxes, s, inv.counts[s], true)
 	elif slot >= 0 and slot < inv.slot_count and inv.numbers[slot] != 0:
 		_view_put_slot(peer, inv, boxes, slot, count, false)
@@ -36095,8 +36095,8 @@ func _bulk_stack_nearby(peer: int, inv) -> Array:
 	for slot in range(inv.hotbar_slots, inv.slot_count):
 		var number: int = inv.numbers[slot]
 
-		if number == 0 or inv.is_fav(slot) or is_shoulder_item(number) or not inv.inst_of(slot).is_empty():
-			continue   # an instance never stacks, so Stack to nearby leaves it
+		if number == 0 or inv.is_fav(slot) or is_shoulder_item(number) or not InventoryScript.stacks_inst(inv.inst_of(slot)):
+			continue   # an instance never stacks (a dish's cook bonus does), so Stack to nearby leaves it
 
 		var moved_here: bool = false
 
@@ -36117,7 +36117,7 @@ func _bulk_stack_nearby(peer: int, inv) -> Array:
 				elif _fuel_slot_kind(box_def):
 					put = amount - _smithy_add(box_def, box[1], number, amount, inv.wear[slot])
 				else:
-					put = amount - box[1].add(number, amount, inv.wear[slot])
+					put = amount - box[1].add(number, amount, inv.wear[slot], inv.inst_of(slot))   # a dish keeps its cook bonus
 
 			if put > 0:
 				inv.take_from_slot(slot, put)
@@ -36904,6 +36904,10 @@ func _craft_tick(spent: float) -> void:
 		# A station with a store keeps what its owner makes there (master s2.5): with no room in its output the finished craft waits.
 		var made_n: int = int(recipe["gives"][0])
 		var made_inst: Dictionary = SmithingRules.made_inst(table.entry(table.id_of(made_n)), variant)
+		var cook_bonus: int = _cook_bonus(peer, recipe) if made_inst.is_empty() else 0   # G2: a better cook's dish lasts longer (fixed before the room check)
+
+		if cook_bonus > 0:
+			made_inst = {"cook": cook_bonus}
 
 		var made_age: int = _made_age(made_n, head)
 		var made_count: int = int(recipe["gives"][1])
@@ -37540,6 +37544,7 @@ func _drink_from_container(peer: int, inv, slot: int, v: Dictionary) -> void:
 # `choice` (ACT_EAT b): the answer to the food-effect question (food_effects.gd plan): 0 none yet, a group index to replace, DECLINE to eat for calories only.
 func _eat(peer: int, inv, slot: int, choice: int = 0, platter: int = 0) -> void:
 	var v: Dictionary = vitals_of(peer)
+	_eat_cook = int(inv.inst_of(slot).get("cook", 0)) if slot >= 0 and slot < inv.slot_count else 0   # read before the last bite clears the slot
 	var ask_slot: int = -platter if platter > 0 else slot   # food_ask: a pack slot, or minus the world id of the platter eaten from
 
 	if v.is_empty() or slot < 0 or slot >= inv.slot_count or inv.numbers[slot] == 0:
@@ -37744,12 +37749,16 @@ func _food_asked(peer: int, slot: int, item_id: String, step: Dictionary) -> boo
 
 
 # The eaten food takes its slot; a Dessert newly filling its slot gives its energy at once (energy aids do that themselves: `instant` false).
+var _eat_cook: int = 0   # the cook bonus of the dish _eat is eating now (G2), 0 for plain food
+
 func _food_apply(peer: int, item_id: String, step: Dictionary, instant: bool = true) -> void:
 	if not step.has("group"):
+		_eat_cook = 0
 		return
 
 	var group: String = str(step["group"])
-	FoodEffects.apply(_food_of(peer), _now_game_s(), item_id, step, _food_cfg)
+	FoodEffects.apply(_food_of(peer), _now_game_s(), item_id, step, _food_cfg, _eat_cook)
+	_eat_cook = 0
 	_goal_event(peer, "meal_effect")   # ADD-22: a food gave a temporary effect (a declined question or a refusal never gets here)
 	var energy: float = float(FoodEffects.tier_row(group, int(FoodEffects.profile(item_id, _food_cfg)["tier"]), _food_cfg).get("energy", 0.0))
 
@@ -37760,6 +37769,23 @@ func _food_apply(peer: int, item_id: String, step: Dictionary, instant: bool = t
 
 	_dirty = true
 	_sync_food(peer, true)
+
+
+# A dish's cook bonus in percent (G2, food_effects.json quality): a dish with a food profile (not a Dessert, whose longer time is only a longer
+# penalty) made at a heat station gets band x floor(Cooking / per_skill), up to max. Fixed, no roll, so equal cooks' dishes stack.
+func _cook_bonus(peer: int, recipe: Dictionary) -> int:
+	var q: Dictionary = _food_cfg.get("quality", {})
+	var gives: Array = recipe.get("gives", [])
+
+	if q.is_empty() or gives.is_empty() or not _is_dish(recipe):
+		return 0
+
+	var prof: Dictionary = FoodEffects.profile(table.id_of(int(gives[0])), _food_cfg)
+
+	if prof.is_empty() or (q.get("not_groups", []) as Array).has(str(prof["group"])):
+		return 0
+
+	return mini(int(floor(working_level(peer, "cooking") / maxf(float(q.get("per_skill", 20.0)), 1.0))) * int(q.get("band", 10)), int(q.get("max", 50)))
 
 
 func fitness_xp_mult(peer: int) -> float:
