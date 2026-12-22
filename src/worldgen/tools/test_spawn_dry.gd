@@ -2,7 +2,7 @@ extends SceneTree
 
 # A new player starts dry and the town stands clear of trees (Sonny, 31 Oct 2026). Guide's pictures showed a dark water-like plane at the spawn and the NPC Edda inside a fir:
 # the spawn (x, z from terrain_server SPAWN_OVERRIDE) must lie on land at least 2 m above any settled water level within 12 cells (8 m each) and at least 5 m from a wet cell; no
-# tree or shrub (real flora placer) within 2 m of the spawn or 1.5 m of any NPC marker; and the NPC town within 50 m of Edda and Hob's camp tree (markers; the camp moved to the palm beach 19 Dec 2026, the spawn stays).
+# tree or shrub (real flora placer) within 2 m of the spawn or 1.5 m of any NPC marker; and the NPC town within 65 m of the camp (markers; the camp moved to the palm beach 19 Dec 2026, the spawn stays; since 21 Dec 2026 the vendors' wagon ring round one fire, which has no camp tree).
 #   godot --headless --path . --script res://src/worldgen/tools/test_spawn_dry.gd
 
 const GeneratorScript := preload("res://src/worldgen/runtime/terrain_generator.gd")
@@ -102,7 +102,7 @@ func _init() -> void:
 			_check(false, "marker %s stands %.1f m from a tree or shrub (a marker must not be inside a flora collider)" % [m["id"], d])
 
 	_check(worst >= 1.5, "every one of %d NPC markers is at least 1.5 m from a tree or shrub (nearest %.1f m)" % [markers.size(), worst])
-	_check(farthest <= 50.0, "the NPC town lies within 50 m of Edda and Hob's camp tree (farthest marker %.0f m)" % farthest)
+	_check(farthest <= 65.0, "the NPC town lies within 65 m of the vendors' camp fire (farthest marker %.0f m)" % farthest)   # 50 m round the old camp tree; the wagon ring round one fire (Dave 21 Dec 2026, #2741 moved it whole) reaches 62 m to the square
 	print("%d failures" % failures)
 	quit(1 if failures > 0 else 0)
 

@@ -167,10 +167,10 @@ func _keys() -> void:
 	var note: String = Bindings.shared_note()
 	check(note.contains("Auto pickup") and note.contains("Shield") and note.contains("Esc > Controls") and note.count("does both") == 1, "a key shared by two actions is named, with where to change it (got %s)" % note)
 	# Damaged entries are skipped, not a stopped start.
-	_write(KEYS_TEMP, JSON.stringify({"interact": {"key": [1], "ctrl": "yes", "shift": {}}, "open": "F", "jump": {"key": "space"}, "map": {"key": KEY_N, "ctrl": [true]}}))
+	_write(KEYS_TEMP, JSON.stringify({"interact": {"key": [1], "ctrl": "yes", "shift": {}}, "open": "F", "jump": {"key": "space"}, "map": {"key": KEY_U, "ctrl": [true]}}))
 	Bindings.use_path(KEYS_TEMP)
 	check(Bindings.label("interact") == "E" and Bindings.label("jump") == "Space", "a key that is not a number keeps the default")
-	check(Bindings.label("map") == "N", "a good key with a damaged modifier is read, the modifier off (got %s)" % Bindings.label("map"))
+	check(Bindings.label("map") == "U", "a good key with a damaged modifier is read, the modifier off (got %s)" % Bindings.label("map"))
 	check(Bindings.shared_note() == "", "the damaged file leaves no shared keys")
 	# The log and sleep lines show the bound keys.
 	_write(KEYS_TEMP, JSON.stringify({"put_down_log": {"key": KEY_V, "ctrl": false, "shift": false}, "jump": {"key": KEY_Y, "ctrl": false, "shift": false}}))

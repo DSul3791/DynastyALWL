@@ -695,6 +695,83 @@ func _test_inn() -> void:
 	check(town._inn_seat(town.staff["inn_w"]).is_empty() and bool(town._innkeeper_plan(town.staff["inn_a"], {"pos": counter}).get("away", false)), "no inn yet: no seat there, no keeper at a counter")
 
 
+# Town growth (town_growth.gd; Dave 22 Dec 2026, R-NPC-TOWN-GROWTH): Pax lays a side street with house lots once the inn stands, off Sea
+# Lane only (not the logging road), on the quarter lines; the lots never overlap; a street never holds the land orders; Tom moves the town
+# up a stage when it has the residents, buildings, works, funds and guards, and the circle grows.
+func _test_growth() -> void:
+	var town = _make()[0]
+	town.items = FakeItems.new()
+	var g = town.growth
+	var road_jobs: Array = []
+	var pts: Array = []
+
+	for k in 9:
+		pts.append([20.0 + 25.0 * k, 0.0])
+
+	for k in 8:
+		road_jobs.append({"id": "gr_sea_%d" % (k + 1), "kind": "road", "a": pts[k], "b": pts[k + 1], "state": "done", "prio": 100})
+		road_jobs.append({"id": "gr_mountain_%d" % (k + 1), "kind": "road", "a": [-pts[k][0], 0.0], "b": [-pts[k + 1][0], 0.0], "state": "done", "prio": 300})
+
+	var t: Dictionary = {"id": "gr", "name": "Growtown", "x": 0.0, "z": 0.0, "reserve_m": 1500.0, "radius_m": 200.0, "funds_copper": 5000, "log": [], "jobs": road_jobs, "staff": [],
+		"centre": {"stone": [0.0, 0.0], "half_m": 20.0, "dir": PI, "layout": "square", "well": [8.0, 0.0], "hall_site": [-34.0, 0.0]}, "places": {"mountain": [-900.0, 0.0, 900.0], "sea": [900.0, 0.0, 900.0]},
+		"roads": [{"name": "Sea Lane", "to": "sea", "heading": 0.0, "points": pts}, {"name": "Mountain Rd", "to": "mountain", "heading": PI, "points": pts.map(func(q): return [-float(q[0]), 0.0])}],
+		"inn": {"state": "build"}, "warehouse": {"state": "site", "retry_day": 999}, "hall": [0.0, 0.0]}
+	town.towns = [t]
+	g.plan_streets(t)
+	check(not t.has("lots"), "no street before the inn stands")
+	t["inn"]["state"] = "built"
+	g.plan_streets(t)
+	var lots: Array = t.get("lots", [])
+	var street: Dictionary = (t["jobs"] as Array).back()
+	check(lots.size() == 6 and str(street["kind"]) == "path" and bool(street.get("street", false)) and int(street["prio"]) == 468, "the inn stands: one street with 6 house lots (%d lots, %s)" % [lots.size(), str(street)])
+	check(is_zero_approx(float(street["a"][1])) and is_equal_approx(float(street["a"][0]), float(street["b"][0])) and absf(float(street["b"][1])) > 50.0, "the street leaves Sea Lane on a quarter line (%s)" % str(street))
+	check(float(street["a"][0]) > 0.0, "not off the logging road")
+	check(town._roads_done(t), "an open street does not hold the land orders (roads first)")
+	g.plan_streets(t)
+	check((t["lots"] as Array).size() == 6, "6 free lots: no second street")
+
+	for k in 5:
+		check(g.take_lot(t, {"x": lots[k]["mid"][0], "z": lots[k]["mid"][1]}, "house_%d" % (k + 1)), "lot %d taken" % k)
+
+	check(not g.take_lot(t, {"x": lots[0]["mid"][0], "z": lots[0]["mid"][1]}, "house_9") and not g.take_lot(t, {"x": 500.0, "z": 500.0}, "house_9"), "a taken lot or a roadside spot is not given")
+
+	for n in 4:
+		g.plan_streets(t)
+
+	lots = t["lots"]
+	var overlap: int = 0
+
+	for i in lots.size():
+		for j in range(i + 1, lots.size()):
+			if town._lot_box(lots[i]["rect"]).intersects(town._lot_box(lots[j]["rect"])):
+				overlap += 1
+
+	check(int(t.get("streets_n", 0)) == 2 and lots.size() == 12 and overlap == 0, "one free lot left: a second street, no lot overlaps (%d streets, %d lots, %d overlaps)" % [int(t.get("streets_n", 0)), lots.size(), overlap])
+	var mids: Array = []
+	var yaws: Array = []
+	g.house_spots(t, mids, yaws)
+	check(mids.size() == 12 and (mids[0] as Vector2).is_equal_approx(Vector2(float(lots[0]["mid"][0]), float(lots[0]["mid"][1]))) and int(t.get("house_try", -1)) == 0, "house spots: all 12 street lots in the order laid, the next house looks from the first")
+	var free: Dictionary = g.free_lots(t)[0]
+	var house: Dictionary = {"x": free["mid"][0], "z": free["mid"][1], "dir": 0.0, "half_l": 6.0, "half_w": 6.0}
+	check(not town._lot_taken(t, "house_6", house), "a house on its own street lot is not refused")
+	var smithy: Dictionary = {"x": free["mid"][0], "z": free["mid"][1], "dir": 0.0, "half_l": 15.0, "half_w": 15.0}
+	check(town._lot_taken(t, "blacksmith", smithy), "a big building over street lots is refused")
+	check(g.built_up(t, Vector2(float(free["mid"][0]), float(free["mid"][1]))) and not g.built_up(t, Vector2(100.0, 150.0)), "no tree is planted on a lot")
+
+	for k in 10:
+		town.staff["gr_s%d" % k] = {"id": "gr_s%d" % k, "town": "gr", "role": ["guard", "guard", "sawyer", "carter", "smith"][k] if k < 5 else "worker", "wage_copper": 20}
+		t["staff"].append("gr_s%d" % k)
+
+	t["works"] = ["town_hall", "inn", "pavilion", "sawmill", "wagon", "blacksmith", "smelter", "kiln", "warehouse", "house_1"]
+	check(not g.day(t) and str(t["stage_short"]).contains("10 buildings (9)"), "9 buildings (the wagon is not one): still a settlement (%s)" % str(t["stage_short"]))
+	t["works"].append("house_2")
+	t["funds_copper"] = 100
+	check(not g.day(t) and str(t["stage_short"]).contains("days of wages"), "funds short: no stage (%s)" % str(t["stage_short"]))
+	t["funds_copper"] = 5000
+	check(g.day(t) and g.stage_name(t) == "hamlet" and is_equal_approx(float(t["radius_m"]), 300.0) and str(t["log"].back()[2]).contains("now a hamlet"), "a hamlet: the circle grows to 300 m (%s; %s)" % [str(t.get("stage_short", "")), str(t["log"].back())])
+	check(not g.day(t) and str(t["stage_short"]).contains("100 residents") and town.admin_act("admin", Vector3(5.0, 0.0, 5.0)).contains("Stage hamlet (village needs 100 residents"), "the report names the stage and what the next one needs")
+
+
 # The admin reset (Dave 21 Dec 2026: "when I reset the terrain it did not reset the npcs"): the towns, their staff and the staff NPCs go.
 func _test_reset() -> void:
 	var made: Array = _make()
@@ -892,6 +969,53 @@ func _test_hunt_pits() -> void:
 	fi.run_m = 9.0
 	check(town.hunt.pit_spots(t, [], 1).is_empty(), "no deer run near the worn trail: no pit spot")
 
+class ToolItems extends FakeItems:
+	func town_tool(item: String) -> Dictionary:
+		var r: Array = {"copper_axe": ["axe", 1800, [["copper_ingot", 1], ["stick", 1]], "forge"], "iron_axe": ["axe", 3750, [["iron_ingot", 1], ["stick", 1]], "brick_forge"],
+			"stone_axe": ["axe", 900, [], ""]}.get(item, ["", 0, [], ""])
+		return {"class": r[0], "uses": r[1], "repair": r[2], "station": r[3]}
+
+	func crew_recipe(item: String) -> Dictionary:
+		return {"copper_axe": {"needs": [["copper_ingot", 2], ["stick", 1]], "gives": 1}, "iron_axe": {"needs": [["iron_ingot", 2], ["stick", 1]], "gives": 1}}.get(item, {})
+
+
+# T2 tool making (TODO.md "Town runs itself"): workers dig with shovels; a worn copper tool goes to the smith, who mends it from the
+# warehouse stock (Dave 5 Dec 2026: stone tools are never mended); with the Improved smithy he makes the iron tier when he has the ingots.
+func _test_tool_care() -> void:
+	var town = _make()[0]
+	var fi := ToolItems.new()
+	town.items = fi
+	fi.stores = {5: {"copper_ingot": 1}, 6: {"iron_ingot": 0}}
+	var t: Dictionary = {"id": "tc", "staff": ["tc_w"], "jobs": [], "log": [], "funds_copper": 0, "works": ["blacksmith"], "crates": {"copper_ingot": 5, "iron_ingot": 6}}
+	town.towns = [t]
+	var w: Dictionary = {"id": "tc_w", "town": "tc", "role": "worker", "name": "Ann"}
+	town.staff = {"tc_w": w}
+	check(town._role_classes("worker").has("shovel") and town.tools_of(w, "shovel") == 2 and town.has_tool(w, "lot")
+		and not town.has_tool({"tools": [{"id": "wooden_hoe", "class": "hoe", "uses": 9.0}]}, "lot"), "a hire brings 2 wooden shovels; a lot order needs a shovel, not a hoe")
+	w["tools"] = [{"id": "copper_axe", "class": "axe", "uses": 400.0}, {"id": "stone_axe", "class": "axe", "uses": 100.0}] \
+		+ (w["tools"] as Array).filter(func(tool): return str(tool["class"]) != "axe")
+	town._check_tools(t, w)
+	var bin: Array = t.get("tool_repair", [])
+	check(bin.size() == 1 and str(bin[0]["id"]) == "copper_axe" and town.tools_of(w, "axe") == 1, "the pay: the copper axe at 400 of 1800 uses goes to the smith; the stone axe, more worn, is never mended (%s)" % str(bin))
+	var lone: Dictionary = {"id": "tc_x", "role": "worker", "name": "Bo", "tools": [{"id": "copper_axe", "class": "axe", "uses": 10.0}]}
+	town._hand_in(t, lone, "axe")
+	check(bin.size() == 1 and town.tools_of(lone, "axe") == 1, "his only axe: he works on with it")
+	var job: Dictionary = {"id": "tc_smith", "kind": "smith", "stock": {}, "workers": []}
+	town._smith_step(t, job)
+	var store: Array = t.get("tool_store", [])
+	check(bin.is_empty() and store.size() == 1 and is_equal_approx(float(store[0]["uses"]), 1800.0) and int(fi.stores[5]["copper_ingot"]) == 0 and int(t.get("tools_mended", 0)) == 1,
+		"the smith mends it with the warehouse's copper ingot (the stick free): full uses, into the store (%s)" % str(store))
+	t["works"] = ["blacksmith", "blacksmithy"]
+	t["tool_store"] = []
+	w["tools"] = (w["tools"] as Array).filter(func(tool): return str(tool["class"]) != "axe")
+	fi.stores[5]["copper_ingot"] = 2
+	fi.stores[6]["iron_ingot"] = 2
+	town._smith_step(t, job)
+	town._smith_step(t, job)
+	var ids: Array = (t["tool_store"] as Array).map(func(tool): return str(tool["id"]))
+	check(ids == ["iron_axe", "copper_axe"] and int(fi.stores[6]["iron_ingot"]) == 0 and int(fi.stores[5]["copper_ingot"]) == 0,
+		"with the Improved smithy: an iron axe from the iron ingots, then a copper axe when the iron is gone (%s)" % str(ids))
+
 
 func _make() -> Array:
 	var npcs = NpcsScript.new()
@@ -984,7 +1108,10 @@ func _init() -> void:
 	check(town.plan(npc).has("face"), "at the fire: eats, facing the stone")
 	var purse0: int = int(town.staff["town_1_npc3"].get("purse", 0))
 	clock = day0 + 7.0 * 3600.0
+	town.towns[0]["ledger"] = [[town._day(clock) - 4, "Old", 1, 21, 0], [town._day(clock) - 3, "Kept", 1, 21, 0]] + (town.towns[0].get("ledger", []) as Array).filter(func(row): return int(row[0]) >= town._day(clock) - 3)   # a row too old for the ledger's 3 days and one just inside them
 	town.tick(1.0)
+	var ledger_names: Array = (town.towns[0]["ledger"] as Array).map(func(row): return str(row[1]))
+	check(not ledger_names.has("Old") and ledger_names.has("Kept"), "the pay day trims the ledger to its last 3 days, so town.json does not grow a row a worker a day (%s)" % str(ledger_names))
 	check(kitchen.paid_in == 16 * 5 and int(town.staff["town_1_npc3"]["purse"]) == purse0 + 5, "7 AM: each wage pays two meals (16) to the kitchen; no inn yet, so the worker keeps the bed money 5 (%d, purse %d)" % [kitchen.paid_in, int(town.staff["town_1_npc3"]["purse"])])
 
 	# The tool rule (plan stage 6): a hire brings two stone axes and two wooden hoes. A log step wears one axe; at 0 uses it breaks. At the wage
@@ -1665,10 +1792,10 @@ func _init() -> void:
 	var sold_was: int = mill_trade.tools_sold
 	scan_town._check_tools(st, hand, 0)
 	check(scan_town.tools_of(hand, "axe") == 2 and scan_town.tools_of(hand, "hoe") == 2 and (st["tool_store"] as Array).is_empty() and mill_trade.tools_sold == sold_was, "the worker takes his tools from the smithy; Tom buys none")
-	(hand["tools"] as Array).pop_back()
+	(hand["tools"] as Array).erase((hand["tools"] as Array).filter(func(tool): return str(tool["class"]) == "hoe").back())   # T2: shovels follow the hoes
 	scan_town._check_tools(st, hand, 0)
 	check(scan_town.tools_of(hand, "hoe") == 1 and mill_trade.tools_sold == sold_was, "one hoe left: he waits for the smith's next one")
-	(hand["tools"] as Array).pop_back()
+	(hand["tools"] as Array).erase((hand["tools"] as Array).filter(func(tool): return str(tool["class"]) == "hoe").back())
 	scan_town._check_tools(st, hand, 0)
 	check(scan_town.tools_of(hand, "hoe") == 1 and mill_trade.tools_sold == sold_was, "no hoe at all: he makes his own wooden hoe so that he can work; Tom buys none")
 	# Make before buy (Dave 20 Dec 2026): the smith smelts the mines' copper ore with the kiln's charcoal from yard logs and makes the nails the
@@ -2017,10 +2144,12 @@ func _init() -> void:
 	_test_gather()
 	_test_week()
 	_test_inn()
+	_test_growth()
 	_test_reset()
 	_test_walk_round()
 	_test_veins()
 	_test_hunt()
 	_test_hunt_pits()
+	_test_tool_care()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)

@@ -198,6 +198,7 @@ func _take(peer: int, id: int) -> void:
 	captain_of[id] = peer
 	raft_of[peer] = id
 	_live(id)
+	host._goal_event(peer, "raft_steered", str(it["struct"]["kind"]))   # the goal "Take the tiller of your boat"
 
 	if host.send_raft_captain.is_valid():
 		host.send_raft_captain.call(peer, id)
