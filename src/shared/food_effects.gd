@@ -138,7 +138,7 @@ static func skill_mult(effects: Dictionary, now_s: float, cfg: Dictionary, reste
 	return 1.0 + minf(xp_bonus(effects, now_s, cfg, true) + rested_mult - 1.0, float(cfg.get("caps", {}).get("skill", 0.25)))
 
 
-# The strongest food value of a multiplier (regen_mult, exhaustion_mult, hunger_thirst_mult), 1.0 when none: the one farthest
+# The strongest food value of a multiplier (regen_mult, exhaustion_mult, hunger_thirst_mult, cold_stress_mult), 1.0 when none: the one farthest
 # from 1. A hearty Main meal counts its hearty_regen as a regen_mult.
 static func strongest(effects: Dictionary, now_s: float, cfg: Dictionary, field: String) -> float:
 	var best: float = 1.0
@@ -150,6 +150,9 @@ static func strongest(effects: Dictionary, now_s: float, cfg: Dictionary, field:
 
 		if field == "regen_mult" and bool(profile(str(on[group].get("id", "")), cfg).get("hearty", false)):
 			value = float(row.get("hearty_regen", 1.0))
+
+		if field == "cold_stress_mult":   # a hot dish only (Dave G2 "better meals give warmth"): its tier's hot_cold
+			value = float(row.get("hot_cold", 1.0)) if bool(profile(str(on[group].get("id", "")), cfg).get("hot", false)) else 1.0
 
 		if absf(value - 1.0) > absf(best - 1.0):
 			best = value
@@ -230,6 +233,9 @@ static func describe(group: String, tier: int, item_id: String, cfg: Dictionary)
 
 	if row.has("regen_mult"):
 		parts.append("health regeneration +%d %%" % int(round((float(row["regen_mult"]) - 1.0) * 100.0)))
+
+	if bool(prof.get("hot", false)) and row.has("hot_cold"):
+		parts.append("cold -%d %%" % int(round((1.0 - float(row["hot_cold"])) * 100.0)))
 
 	if row.has("exhaustion_mult"):
 		parts.append("energy drain -%d %%" % int(round((1.0 - float(row["exhaustion_mult"])) * 100.0)))

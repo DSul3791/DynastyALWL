@@ -15,6 +15,7 @@ const ItemsScript := preload("res://src/stream/server_items.gd")
 const TrailCodec := preload("res://src/shared/trail_codec.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const InventoryScript := preload("res://src/shared/inventory.gd")
+const DisplayScript := preload("res://src/client/display_settings.gd")
 
 var failures: int = 0
 var observed: Array = []      # every (x, z) the server looked at
@@ -498,11 +499,12 @@ func _init() -> void:
 	landmark_checks()
 	pin_checks()
 	bark_checks()
+	auto_map_checks()
 	print("map: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
 
-# Landmarks (Dave 23 Nov 2026 play test, protocol 166): what is seen near goes on the map in surveyed cells only, one mark a kind within merge_m,
+# Landmarks (Dave 23 Nov 2026 play test, protocol 166): what is seen near goes on the map within marks_radius_m (R-MAP-AUTO), one mark a kind within merge_m,
 # gone when it is gone (but a good fishing spot stays), names grow with what is seen, paths and rivers, the save keeps them and an old save
 # loads, and the world items a person would mark come from server_items.
 func landmark_checks() -> void:
@@ -554,6 +556,17 @@ func landmark_checks() -> void:
 	kinds = rows.map(func(r): return str(r[0]))
 	var labels: Array = rows.map(func(r): return str(r[3]))
 	check(not kinds.has("campfire") and kinds.has("bog_iron") and labels.has("Apple orchard") and not labels.has("Apple trees") and kinds.has("fishing"), "a campfire gone leaves the map, the trees grow into an orchard, three catches mark good fishing (%s)" % str(labels))
+	# Auto-map (Dave 23 Nov 2026, R-MAP-AUTO: "within 50m-100m"): a campfire passed 55 m off on new ground is marked, past the 40 m survey.
+	var far_world: Array = [["campfire", 4000.0, 4055.0, ""], ["cave", 4000.0, 4075.0, "Cave"]]
+	var far_m = make("")
+	keys[73] = "map-key-far"
+	far_m.landmarks_near = func(_p, _r): return far_world
+
+	for k in 4:
+		far_m.note_position(73, Vector3(3990.0 + float(k) * 8.0, 10.0, 4000.0))
+
+	var far_kinds: Array = all_marks(far_m, "map-key-far").map(func(r): return str(r[0]))
+	check(far_kinds.has("campfire") and not far_kinds.has("cave"), "a campfire 55 m off on new ground is marked; a cave 75 m off is not (%s)" % str(far_kinds))
 	world[0] = []
 	m.note_position(70, Vector3(1040.0, 10.0, 1000.0))
 	kinds = all_marks(m, "map-key-marks").map(func(r): return str(r[0]))
@@ -945,12 +958,16 @@ func bark_checks() -> void:
 	m.survey(91, Vector3(3000.0, 0.0, 3000.0))     # far outside it
 	m.pin_act(91, Net.PIN_ADD, -1, 100.0, 100.0, "Camp")
 	m.pin_act(91, Net.PIN_ADD, -1, 3000.0, 3000.0, "Far")
+	m._add_mark(m._record(keys[91]), ["campfire", 150.0, 100.0, ""], true)   # seen 50 m off, past the surveyed cells (R-MAP-AUTO)
 	check(not m.pin_act(91, Net.MAP_DRAW, 0, -9000.0, -9000.0, "") and int(bark[91]) == 1, "a window over unmapped ground draws nothing and keeps the Bark")
 	bark[92] = 0
 	m._peer_key[92] = keys[92]
 	m.survey(92, Vector3(-100.0, 0.0, -100.0))
 	check(not m.pin_act(92, Net.MAP_DRAW, 0, -100.0, -100.0, ""), "no Bark, no Bark map")
+	var drawn_events: Array = []
+	m.goal_event = func(peer, name): drawn_events.append([peer, name])
 	check(m.pin_act(91, Net.MAP_DRAW, 0, 100.0, 100.0, "") and int(bark[91]) == 0 and given.size() == 1, "one Bark becomes one Bark map")
+	check(drawn_events.has([91, "bark_map_drawn"]), "drawing a Bark map counts for the goal \"Make a Bark map\" (%s)" % str(drawn_events))
 	var inst: Dictionary = given[0][1]
 	check(str(inst.get("map", "")).length() == 16 and str(inst.get("by", "")) == "Drawer", "the Bark map names its drawn copy and who drew it (%s)" % str(inst))
 	check(InventoryScript.clean_inst(inst).get("map", "") == inst["map"] and InventoryScript.clean_inst({"map": "zz"}).is_empty(), "the instance survives the inventory's clean and a bad id does not")
@@ -966,6 +983,12 @@ func bark_checks() -> void:
 			inside = inside and absf(at.x - 100.0) <= half and absf(at.y - 100.0) <= half
 
 	check(cells > 0 and inside, "only the square is drawn (%d cells)" % cells)
+	var drawn_kinds: Array = []
+
+	for block in m._record(MapScript.DRAWN + str(inst["map"]))["blocks"].values():
+		drawn_kinds.append_array(block.get("marks", {}).values().map(func(r): return str(r[0])))
+
+	check(drawn_kinds.has("campfire"), "a landmark inside the square but past the surveyed cells is drawn on the Bark too (%s)" % str(drawn_kinds))
 
 	# A second character reads it: its own page, sent to it only.
 	given.append([92, inst])
@@ -1009,3 +1032,31 @@ func bark_checks() -> void:
 	check(not page.is_empty() and k.is_empty(), "a page block goes to its page, never to your own map")
 	k.set_pages([])
 	check(k.pages.is_empty(), "a page taken out goes from the client")
+
+
+# Esc > Settings > Auto-map (Dave 23 Nov 2026, R-MAP-AUTO): one switch per landmark kind, all on at first, saved; off leaves that kind off the Map.
+func auto_map_checks() -> void:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/map.json"))
+	var rows: Array = (parsed as Dictionary).get("auto_map", []) if parsed is Dictionary else []
+	var kinds: Array = rows.map(func(r): return str(r[0]))
+	check(rows.size() >= 11 and kinds.has("campfire") and kinds.has("ore_rock") and kinds.has("goblin_camp") and kinds.has("ruin"), "the Auto-map page lists the landmark kinds (%s)" % ", ".join(kinds))
+	check(float((parsed as Dictionary).get("marks_radius_m", 0.0)) >= 50.0 and float((parsed as Dictionary)["marks_radius_m"]) <= 100.0, "the map marks them within 50 to 100 m (Dave)")
+	var settings = DisplayScript.new()
+	settings.reset()
+	check(kinds.all(func(k): return DisplayScript.map_shows(str(k))), "every kind is on at first")
+	DisplayScript.set_map_shows("ore_rock", false)
+	DisplayScript.set_map_shows("ore_rock", false)
+	check(not DisplayScript.map_shows("ore_rock:copper") and DisplayScript.map_shows("campfire") and DisplayScript.map_hidden.size() == 1, "ore rocks off: a copper rock is left off, a campfire still shows")
+	settings.path = "user://test_map_auto.cfg"
+	settings.save()
+	DisplayScript.map_hidden = PackedStringArray()
+	var back = DisplayScript.new()
+	back.path = settings.path
+	back.load_saved()
+	check(not DisplayScript.map_shows("ore_rock") and DisplayScript.map_shows("cave"), "the choice is saved")
+	DisplayScript.set_map_shows("ore_rock", true)
+	check(DisplayScript.map_hidden.is_empty(), "on again: nothing left off")
+	DisplayScript.set_map_shows("cave", false)
+	back.reset()
+	check(DisplayScript.map_hidden.is_empty(), "reset turns every kind back on")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(settings.path))

@@ -226,6 +226,7 @@ func _server() -> void:
 	items.report_position(1, tiller + Vector3(0.0, 0.9, 0.0))
 	items.action(1, Net.ACT_RAFT, id, OP_TAKE, 0, Vector3.ZERO)
 	check(int(items._rafts.raft_of.get(1, 0)) == id and captain_sent.has(id), "E at the tiller: the captain, and the client is told")
+	check(int(items._goal_state_of(1).get("goal_counts", {}).get("event:raft_steered", 0)) >= 1, "taking the tiller counts for the goal \"Take the tiller of your boat\"")
 
 	# W with the anchor down: refused; X lifts it; three W: full sail.
 	said.clear()

@@ -41,6 +41,7 @@ func make(dir: String):
 	items._characters[items._peer_key[1]]["grace_s"] = 0.0   # the first-hour protection has its own test
 	items.report_position(1, Vector3(10.0, 0.0, 10.0))
 	items._warmth_cfg["bare_comfort_c"] = items._warmth_cfg["comfort_c"]   # wet and wind checks for the base rules; the bare-skin rule is checked in test_warmth
+	items._warmth_cfg["winter_chill"] = {}   # these checks compare a bare body in hard cold; the winter chill would hold both sides at its floor (checked in test_warmth)
 	return items
 
 
