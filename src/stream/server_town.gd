@@ -705,6 +705,12 @@ func _add_talk(rec: Dictionary) -> void:
 	if str(rec.get("role", "")) == "innkeeper" and trade != null and trade.has_method("add_shop"):
 		trade.add_shop(str(rec["id"]), cfg.get("inn_staff", {}).get("shop", {}))   # the inn's kitchen: meals and drinks to buy
 
+	if str(rec.get("role", "")) == "keeper" and trade != null and trade.has_method("add_shop"):
+		trade.add_shop(str(rec["id"]), cfg.get("works", {}).get("warehouse", {}).get("shop", {}))   # the warehouse's goods to buy (keeper_stock)
+		trade.warehouse = keeper_stock
+		trade.warehouse_take = keeper_take
+		trade.warehouse_paid = keeper_paid
+
 	if dialogue == null:
 		return
 
@@ -5653,6 +5659,59 @@ func _crate_count(t: Dictionary, item: String) -> int:
 func _crate_take(t: Dictionary, item: String, n: int) -> int:
 	var id: int = _crate_of(t, item, false) if t.has("crates") and n > 0 else -1
 	return items.crew_store_take(id, item, n) if id >= 0 else 0
+
+
+# --- The keeper sells (Dave 22 Dec 2026: "players may not take stuff from town stores. they may talk to The warehouse manager if they want to buy
+# stuff"; "he will have a complete list of whats in the warehouse with prices"). His list is every good in the crates and on the yard's goods
+# piles; logs stay Tom's to sell. Thread pick, open to Dave: he sells only what is over the stock the town keeps for its own works (_keep_ore,
+# and at least works.warehouse.sell_keep of every good: stone, lumber, charcoal), so a player's buy never stops a build or the smith
+# (R-NPC-TOWN-GROWTH). Price: the trader rules at supply 1.0 (ServerTrade); the coin goes
+# into the town's funds.
+
+# {item id: units for sale} of the keeper's town; every good it holds is listed, at 0 when the town keeps all of it.
+func keeper_stock(npc_id: String) -> Dictionary:
+	var out: Dictionary = {}
+	var t: Dictionary = town_of(str(staff.get(npc_id, {}).get("town", "")))
+
+	if t.is_empty():
+		return out
+
+	var kinds: Array = (t.get("crates", {}) as Dictionary).keys()
+	var floor_keep: int = int(cfg.get("works", {}).get("warehouse", {}).get("sell_keep", 50))
+
+	for kind in t.get("yard", {}).get("goods", []):
+		kinds.append(items.town_item_id(int(kind)))
+
+	for item in kinds:
+		if str(item) != "" and not out.has(str(item)):
+			out[str(item)] = maxi(_yard_count(t, str(item)) - maxi(_keep_ore(t, str(item)), floor_keep), 0)
+
+	return out
+
+
+func keeper_take(npc_id: String, item: String, n: int) -> int:
+	var t: Dictionary = town_of(str(staff.get(npc_id, {}).get("town", "")))
+
+	if t.is_empty():
+		return 0
+
+	var got: int = _yard_take(t, item, mini(n, int(keeper_stock(npc_id).get(item, 0))))
+
+	if got > 0:
+		_dirty = true
+
+	return got
+
+
+func keeper_paid(npc_id: String, copper: int) -> void:
+	var t: Dictionary = town_of(str(staff.get(npc_id, {}).get("town", "")))
+
+	if t.is_empty() or copper <= 0:
+		return
+
+	t["funds_copper"] = int(t.get("funds_copper", 0)) + copper
+	_log(t, "%s sold town goods to a player for %d copper." % [str(staff[npc_id].get("name", "the keeper")), copper])
+	_dirty = true
 
 
 # One game hour of the keeper's sorting (on his shift, paid today).

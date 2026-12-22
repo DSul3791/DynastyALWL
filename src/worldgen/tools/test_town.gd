@@ -1026,6 +1026,27 @@ func _test_temple() -> void:
 	check(int(t["temple"]["try"]) == 0 and not town._spots.has("tp_temple_0"), "a temple site looks at every spot again each day")
 
 
+# The warehouse keeper sells (Dave 22 Dec 2026): every good the warehouse holds is on his list; he sells only what is over the town's own keep.
+func _test_keeper_sale() -> void:
+	var town = _make()[0]
+	var fake := FakeItems.new()
+	town.items = fake
+	fake.piles[501] = 250
+	fake.piles[502] = 30
+	var t: Dictionary = {"id": "kt", "staff": ["kt_keep"], "funds_copper": 100, "log": [], "jobs": [], "works": [], "yard": {"goods": ["42", "3"], "piles": {"42": 501, "3": 502}}}
+	town.towns = [t]
+	town.staff = {"kt_keep": {"id": "kt_keep", "town": "kt", "role": "keeper", "name": "Ula"}}
+	var floor_keep: int = int(town.cfg["works"]["warehouse"].get("sell_keep", 50))
+	check(town.keeper_stock("kt_keep") == {"copper_ingot": 250 - floor_keep, "stone": 0}, "no smithy yet: he lists every good and sells what is over the town's %d of each (%s)" % [floor_keep, str(town.keeper_stock("kt_keep"))])
+	t["works"] = ["blacksmith"]
+	var keep: int = int(town.cfg.get("keep_ore", 200))
+	check(town.keeper_stock("kt_keep") == {"copper_ingot": 250 - keep, "stone": 0}, "with the smithy he keeps %d copper ingots for the town's work (%s)" % [keep, str(town.keeper_stock("kt_keep"))])
+	check(town.keeper_take("kt_keep", "copper_ingot", 999) == 250 - keep and int(fake.piles[501]) == keep, "a buy never takes the town's keep")
+	town.keeper_paid("kt_keep", 40)
+	check(int(t["funds_copper"]) == 140 and str((t["log"] as Array)[-1][2]).contains("40 copper"), "the price goes into the town's funds, with a log line")
+	check(town.keeper_stock("nobody").is_empty() and town.keeper_take("nobody", "stone", 5) == 0, "no keeper: nothing to sell")
+
+
 # The admin reset (Dave 21 Dec 2026: "when I reset the terrain it did not reset the npcs"): the towns, their staff and the staff NPCs go.
 func _test_reset() -> void:
 	var made: Array = _make()
@@ -2990,6 +3011,7 @@ func _init() -> void:
 	_test_trade_quarter()
 	_test_trades()
 	_test_growth()
+	_test_keeper_sale()
 	_test_staff_growth()
 	_test_temple()
 	_test_reset()
