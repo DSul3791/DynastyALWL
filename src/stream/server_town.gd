@@ -1084,7 +1084,7 @@ func _guard_make_weapon(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dict
 	if fibre > 0:
 		_camp_take(t, "plant_fibre", fibre)
 		var kit: Dictionary = t.get("kit", {})
-		kit["twine"] = int(kit.get("twine", 0)) + fibre / _twine_fibre()
+		kit["twine"] = int(kit.get("twine", 0)) + floori(float(fibre) / float(_twine_fibre()))
 		t["kit"] = kit
 
 	for need in needs:
