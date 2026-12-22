@@ -80,7 +80,7 @@ func _init() -> void:
 	var lot: Dictionary = t["jobs"][0]
 	var job: Dictionary = t["jobs"][1]
 	check(str(lot["kind"]) == "lot" and int(lot["prio"]) == 480 and str(job["kind"]) == "farm" and (job["after"] as Array).has(str(lot["id"])), "the field's lot first (prio 480), the farm after it")
-	check(town._job_role("farm") == "farmer" and town._role_classes("farmer").has("hoe") and town._role_classes("farmer").has("sickle"), "the farm is the farmer's; his tools are the hoe and the sickle")
+	check(TownScript._job_role("farm") == "farmer" and town._role_classes("farmer").has("hoe") and town._role_classes("farmer").has("sickle"), "the farm is the farmer's; his tools are the hoe and the sickle")
 
 	# 2. Till: one block a step, the town's own.
 	town.staff["town_9_npc9"] = {"id": "town_9_npc9", "role": "farmer", "tools": [{"id": "copper_sickle", "class": "sickle", "uses": 1100.0}, {"id": "wooden_hoe", "class": "hoe", "uses": 2025.0}]}
@@ -136,7 +136,7 @@ func _init() -> void:
 
 	check(int(job.get("harvested", 0)) == 200, "all 200 square metres harvested (%d)" % int(job.get("harvested", 0)))
 	check(int(carried.get("turnip", 0)) > 0 and int(carried.get("straw", 0)) > 0, "turnips and straw carried to the yard (%s)" % str(carried))
-	check(int(carried.get("wheat_sheaf", 0)) < 10 and int(carried.get("wheat", 0)) > 0, "the sheaves are threshed by hand; the spare grain is carried (%d sheaves)" % int(carried.get("wheat_sheaf", 0)))
+	check(int(carried.get("wheat_sheaf", 0)) == 0 and int(carried.get("wheat", 0)) > 0, "the sheaves are threshed by hand; the spare grain is carried (%d sheaves)" % int(carried.get("wheat_sheaf", 0)))
 	check(int(job["stock"].get("turnip_seeds", 0)) >= 3000 and int(job["stock"].get("wheat", 0)) >= 6400, "seed and grain kept for the next sowing (%s)" % str(job["stock"]))
 	check(int(job.get("sown", 0)) == 400, "the empty blocks sown again (%d)" % int(job.get("sown", 0)))
 	check(str(farms[0]["last"].get("0", "")) == "wheat" and str(farms[0]["last"].get("1", "")) == "turnip", "each block takes the other crop: rotation (%s)" % str(farms[0]["last"]))
