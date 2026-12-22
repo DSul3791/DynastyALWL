@@ -81,7 +81,7 @@ func _den_blocked(home: Vector2) -> bool:
 
 
 # Admin and tests: a whole pack at once around (x, z). Returns the pack id or 0.
-func spawn_pack(x: float, z: float) -> int:
+func spawn_pack(x: float, z: float, over_cap: bool = false) -> int:   # over_cap: a named beast's pack (server_named_beasts.gd)
 	var size: Array = host.species_def("wolf").get("pack_size", [3, 5])
 	var count: int = host.rng.randi_range(int(size[0]), int(size[1]))   # luck-exempt: how many wolves in a pack
 	var pid: int = _next_pack
@@ -90,7 +90,7 @@ func spawn_pack(x: float, z: float) -> int:
 
 	for k in count:
 		var angle: float = TAU * float(k) / float(count)
-		var id: int = host.spawn("wolf", x + cos(angle) * 4.0, z + sin(angle) * 4.0)
+		var id: int = host.spawn("wolf", x + cos(angle) * 4.0, z + sin(angle) * 4.0, over_cap)
 
 		if id != 0:
 			host.animals[id]["pack"] = pid
