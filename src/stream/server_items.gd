@@ -4868,7 +4868,7 @@ func make_carcass(species: String, pos: Vector3, hunter: int = -1, body: Diction
 	var spot: Vector3 = Vector3(pos.x, ground if not is_nan(ground) else pos.y, pos.z)
 	var surface: float = float(water_level_at.call(spot)) if water_level_at.is_valid() else NAN
 
-	if not is_nan(surface) and surface > spot.y:
+	if not is_nan(surface) and surface > spot.y and not spot.y < _ground_top(spot.x, spot.z) - 0.05:   # not in a tunnel under the lake: the water above is not its
 		spot.y = surface   # killed in water (a duck on a lake, a swimming deer): it floats there, not on the bed out of reach
 
 	var id: int = _next_id
