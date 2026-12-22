@@ -311,6 +311,15 @@ var _clock_saved_msec: int = 0
 var _refused_start: bool = false   # a save file exists but could not be read: the server quits at once and saves nothing
 
 
+# An animal a camp fighter or a town guard strikes (npcs.threats): one that may attack, never a player's companion, stray or orphan pup
+# (server_companions handles), nor a bandit who gave up (a captive led in). Animal audit 2-1, 22 Dec 2026.
+static func npc_threat(animals, a: Dictionary) -> bool:
+	if a.has("gave_up") or a.has("companion_id") or (animals.companions != null and animals.companions.handles(a)):
+		return false
+
+	return bool(animals.may_attack(a))
+
+
 func _ready() -> void:
 	net = $TerrainNet
 	var port: int = 24600
@@ -883,7 +892,7 @@ func _ready() -> void:
 	animals.player_positions = npcs.player_positions
 	# Camp defence (R-NPC-CAMP-LIFE): the camp NPCs see every animal near that may attack (wild goblins, bandits, wolves, bears; never a tamed one) and strike it.
 	npcs.threats = func(point: Vector3, radius: float) -> Array:
-		return animals.list_near(point, radius).filter(func(t): return animals.animals.has(t["id"]) and not animals.animals[t["id"]].has("companion_id") and not animals.animals[t["id"]].has("gave_up") and animals.may_attack(animals.animals[t["id"]]))   # never a player's companion, nor a bandit who gave up (a captive led in)
+		return animals.list_near(point, radius).filter(func(t): return animals.animals.has(t["id"]) and npc_threat(animals, animals.animals[t["id"]]))
 	npcs.strike = func(id, amount: float) -> void: animals.damage(int(id), amount)
 	animals.wall_ms = Callable(Time, "get_ticks_msec")   # a step never runs more than the wall clock gave it (server_animals tick: no jump after a stall)
 	animals.player_stances = func(): return items.peer_stances()
