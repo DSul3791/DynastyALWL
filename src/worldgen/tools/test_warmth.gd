@@ -70,7 +70,7 @@ func _init() -> void:
 	check(bare_target < 60.0 and bare_target > 40.0, "undressed on a 9 C winter day the body heads for the cold side (%.0f)" % bare_target)
 	check(dressed_target > 90.0, "fully dressed it stays warm (%.0f)" % dressed_target)
 	items._warmth_cfg["bare_comfort_c"] = items._warmth_cfg["comfort_c"]
-	items._warmth_cfg["winter_chill"] = {}   # these checks compare a bare body in hard cold; the winter chill would pin both sides at 0 (checked in test_warmth)
+	items._warmth_cfg["winter_chill"] = {}   # these checks compare a bare body in hard cold; the winter chill would hold both sides at its floor (checked in test_warmth)
 	weather = {"temp_c": 20.0, "wind": 0.0, "rain": 0.0, "snow": 0.0}
 
 	weather = {"temp_c": -3.0, "wind": 0.6, "rain": 0.0, "snow": 0.0}
@@ -278,6 +278,11 @@ func _winter_chill_checks(items) -> void:
 	var bare_target: float = items.warmth_target(1)
 	items.insulation_of = Callable()
 	check(is_equal_approx(bare_target, float(cfg["floor_warmth"])), "bare there: the chill alone stops at its floor, not 0 (%.0f)" % bare_target)
+	weather = {"temp_c": -20.0, "wind": 0.0, "rain": 0.0, "snow": 0.0}
+	items.insulation_of = func(_p): return 0.0
+	var deep_target: float = items.warmth_target(1)
+	items.insulation_of = Callable()
+	check(deep_target < float(cfg["floor_warmth"]), "bare in deep cold the old rule still goes under the floor (%.0f)" % deep_target)
 	weather = {"temp_c": 20.0, "wind": 0.0, "rain": 0.0, "snow": 0.0}
 
 

@@ -74,7 +74,7 @@ func _init() -> void:
 	items._hints = []
 	items.peer_connected_hello(1, "caveair-key-01")
 	items.report_position(1, Vector3(10.0, 0.0, 10.0))   # sea level: the weather's air is the outside air
-	items._warmth_cfg["winter_chill"] = {}   # these checks compare a bare body in hard cold; the winter chill would pin both sides at 0 (checked in test_warmth)
+	items._warmth_cfg["winter_chill"] = {}   # these checks compare a bare body in hard cold; the winter chill would hold both sides at its floor (checked in test_warmth)
 	items.cover_at = func(_p): return 2.0
 	items.cave_mean_c = func(_p): return DEEP
 	items.cave_air = func(_p): return {"deep_c": DEEP, "depth_m": depth, "kind": CaveClimate.RISES, "day_part_c": 0.0}
