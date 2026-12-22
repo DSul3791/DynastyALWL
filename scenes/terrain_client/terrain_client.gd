@@ -56,6 +56,7 @@ const GroundWatchdogScript := preload("res://src/client/ground_watchdog.gd")
 const Probe := preload("res://src/debug/frame_probe.gd")
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 const ProcessEndMarkScript := preload("res://src/debug/process_end_mark.gd")
+const ProcessMarkScript := preload("res://src/debug/process_mark.gd")
 const NetPollScript := preload("res://src/debug/net_poll.gd")
 const DynastyArmsScript := preload("res://src/client/character/dynasty_arms.gd")
 var _freeze_watch = FreezeWatchScript.new()   # its own thread: names a main-thread stall while it lasts, and tells a whole-game stop apart (Dave 2 Nov 2026)
@@ -7701,6 +7702,12 @@ func _physics_process(_delta: float) -> void:
 	FreezeWatchScript.physics_mark()
 
 
+# Marks after each part of the scene (src/debug/process_mark.gd), added after the first draw, outside any node's _process.
+func _add_process_marks() -> void:
+	var made: int = ProcessMarkScript.add_marks([get_tree().root, self, sound])
+	FreezeWatchScript.printer.line("Terrain client: %d process marks for the freeze watch" % made)
+
+
 func _process(delta: float) -> void:
 	FreezeWatchScript.beat()
 	# Right after the beat, so the frame just ended is judged with its own timed pieces (they were all stopped since the last call), its wall
@@ -7714,6 +7721,7 @@ func _process(delta: float) -> void:
 		_telemetry.event("JOIN: first draw released %d s after the welcome" % int(float(Time.get_ticks_msec() - connected_msec) * 0.001))
 		DynastyBodyScript.queue_open = true
 		FeatureWarmScript.record(self)
+		_add_process_marks.call_deferred()   # FREEZE watch lines name the part of the scene a stuck frame was in
 
 		if is_instance_valid(_feature_warm):
 			_feature_warm.queue_free()   # its materials may go now: the world's own hold the shared shaders

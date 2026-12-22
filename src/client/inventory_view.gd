@@ -5229,6 +5229,8 @@ func _show_boulder(id: int, row: Array) -> void:
 
 		return
 
+	var t_look: int = FrameProbe.start()   # a new rock's pieces named on HITCH lines (Lane A #2780 Low run: "world items 100 ms ... slowest row: state 10")
+
 	if _boulder_mesh == null:
 		_boulder_mesh = load("res://src/client/grass_view.gd")._make_boulder()
 
@@ -5266,12 +5268,17 @@ uniform vec3 moss_color").replace("\tALBEDO = mix(stone * (0.85 + 0.3 * mottle),
 		"chunks": (extra.get("chunks", {}) as Dictionary).duplicate(true),   # its broken rock's worked chunks, {n: [left, total]} (RockSkirt.worked)
 		"drops": (extra.get("drops", {}) as Dictionary).duplicate(true)}   # how far each chunk came down onto dug ground (RockSkirt.drop_of)
 	_boulders[id] = entry
+	FrameProbe.stop("boulder: new rock's look", t_look)
+	var t_cell: int = FrameProbe.start()
 	_rock_cell_dirty(id)
+	FrameProbe.stop("boulder: cell", t_cell)
 
 	# Drawn in its cell's MultiMesh (_rock_refill); a body of its own only near the player (_rock_tick) or once worked. With no player (a test
 	# scene) every rock gets its body at once, as before.
 	if not _player_position.is_valid() or (left > 0 and left < int(entry["total"])) or ((row[3] as Vector3).distance_to(_player_position.call()) < ROCK_NEAR_M and _rock_added_frame < ROCK_SHAPES_PER_FRAME):
+		var t_body: int = FrameProbe.start()
 		_rock_body(id)
+		FrameProbe.stop("boulder: body", t_body)
 
 
 # Big rocks the way the Godot community draws many of them (PR #1988, boulders/PLAN_big_boulders.md, Dave 27 Nov 2026 "yes"): a server boulder
@@ -5375,7 +5382,9 @@ func _rock_body(id: int) -> void:
 	if entry["node"] != null:
 		return
 
+	var t_skirt: int = FrameProbe.start()
 	_rock_added_frame += 1 + ((_skirt_mesh(int(entry["variant"]))[1] as Array).size() if (entry["skirt"] as Array).size() >= 3 else 0)
+	FrameProbe.stop("boulder: skirt meshes", t_skirt)
 	var body: StaticBody3D = StaticBody3D.new()
 	body.set_meta("boulder", true)   # the look label names it (terrain_client _inspect_target: it showed the soil under it, TEST-013)
 	var shape: CollisionShape3D = CollisionShape3D.new()
@@ -5409,7 +5418,9 @@ func _rock_body(id: int) -> void:
 		var local: Transform3D = body.transform.affine_inverse() * skirt_xf
 		var r: float = snappedf(radius, 0.1)
 		var spheres: Array = _skirt_mesh(int(entry["variant"]))[3]
+		var t_hulls: int = FrameProbe.start()
 		var hulls: Array = _skirt_hulls(int(entry["variant"]), radius)
+		FrameProbe.stop("boulder: skirt hulls", t_hulls)
 
 		for n in hulls.size():
 			var share: float = _chunk_share(entry, n)
@@ -5438,10 +5449,14 @@ func _rock_body(id: int) -> void:
 	entry["shape"] = shape
 	entry["lump"] = lump
 	entry.erase("now")
+	var t_size: int = FrameProbe.start()
 	_size_boulder(entry)
+	FrameProbe.stop("boulder: size and hull", t_size)
+	var t_add: int = FrameProbe.start()
 	_root.add_child(body)
 	_rock_near[id] = true
 	_rock_chunk_cracks(id)
+	FrameProbe.stop("boulder: add and cracks", t_add)
 
 
 # Chunk `n`'s hull at `share` of its full size, shrunk round its own foot (_chunk_xf), at the rock's skirt scale: made for a worked chunk only.
