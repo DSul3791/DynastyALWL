@@ -1,0 +1,25 @@
+{
+	"note": "Town contests (NEW_LOOPS.md idea 2; /mnt/project-files/design/FAIR_CONTESTS_PLAN.md v2; src/stream/server_contests.gd). Claude's picks, open to Dave. All times are REAL seconds (a game hour is 2.5 real minutes). period_s: one contest each 7 real hours (one game week) for each town whose job board stands; start_after_s: posted this long before it starts; warn_s: a last call this long before. fee: copper an entry; purse: copper the town adds (no contest when the funds hold less than one day of wages); shares: 1st, 2nd, 3rd of the pot among players and town workers (a town worker's share and the rest go back to the funds). Road race: entrants within start_m of the board at the start; out to within turn_m of the farthest finished town road point between road_min_m and road_max_m from the board, and back; race_s at most; riding, a cart or a jump of more than jump_m in a quarter second puts a runner out. Fishing match: fish_s; the heaviest one fish caught within fish_m of the board. keep: results shown on the board. workers: the two town workers by the town's growth stage: race [name, pace in m/s over the whole course], fish [name, grams].",
+	"period_s": 25200.0,
+	"start_after_s": 3600.0,
+	"warn_s": 600.0,
+	"fee": 5,
+	"purse": 20,
+	"shares": [0.6, 0.3, 0.1],
+	"start_m": 15.0,
+	"turn_m": 6.0,
+	"road_min_m": 60.0,
+	"road_max_m": 300.0,
+	"race_s": 600.0,
+	"fish_s": 1800.0,
+	"fish_m": 1000.0,
+	"jump_m": 15.0,
+	"keep": 5,
+	"workers": {
+		"settlement": {"race": [["Brann", 3.0], ["Pell", 2.6]], "fish": [["Brann", 1200], ["Pell", 900]]},
+		"hamlet": {"race": [["Brann", 3.4], ["Pell", 3.0]], "fish": [["Brann", 1800], ["Pell", 1400]]},
+		"village": {"race": [["Brann", 3.8], ["Pell", 3.4]], "fish": [["Brann", 2500], ["Pell", 2000]]},
+		"town": {"race": [["Brann", 4.2], ["Pell", 3.8]], "fish": [["Brann", 3200], ["Pell", 2600]]},
+		"city": {"race": [["Brann", 4.5], ["Pell", 4.2]], "fish": [["Brann", 3800], ["Pell", 3200]]}
+	}
+}
