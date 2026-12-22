@@ -8848,7 +8848,7 @@ func _lay_farm_fence(t: Dictionary, sc: Dictionary) -> void:
 		var n: int = maxi(int(round(2.0 * hl / piece)), 1)
 
 		for i in n:
-			if s == gate and i == n / 2:
+			if s == gate and i == n >> 1:
 				continue   # the way in
 
 			var at: Vector2 = c + dir * (-hl + piece * (float(i) + 0.5)) + side * s * hw
