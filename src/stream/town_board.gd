@@ -136,27 +136,27 @@ func day(t: Dictionary) -> void:
 
 # Staff a word job may go to: those with a town talk tree (not guards; not the vendors who moved in: they keep their own talk).
 func _word_targets(t: Dictionary) -> Array:
-	var talk: Dictionary = town._talk
+	var roles: Dictionary = town._talk
 
-	if talk.is_empty() and FileAccess.file_exists(TALK_PATH):
+	if roles.is_empty() and FileAccess.file_exists(TALK_PATH):
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(TALK_PATH))
-		talk = parsed.get("roles", {}) if typeof(parsed) == TYPE_DICTIONARY else {}
+		roles = parsed.get("roles", {}) if typeof(parsed) == TYPE_DICTIONARY else {}
 
 	return (t.get("staff", []) as Array).filter(func(id):
 		var rec: Dictionary = town.staff.get(str(id), {})
-		return not rec.is_empty() and str(rec.get("role", "")) != "guard" and not rec.has("vendor") and talk.has(str(rec.get("role", ""))))
+		return not rec.is_empty() and str(rec.get("role", "")) != "guard" and not rec.has("vendor") and roles.has(str(rec.get("role", ""))))
 
 
 # --- The staff talk ---
 
 # Every staff tree gets "I bring word from the job board." (only with the flag); the keeper's also gets the hand-in.
 func add_choices(role: String, tree: Dictionary) -> void:
-	var post: Dictionary = tree.get("nodes", {}).get("post", {})
+	var node: Dictionary = tree.get("nodes", {}).get("post", {})
 
-	if post.is_empty():
+	if node.is_empty():
 		return
 
-	var choices: Array = post.get("choices", [])
+	var choices: Array = node.get("choices", [])
 	var at: int = maxi(choices.size() - 1, 0)   # before "Goodbye."
 	var after: Array = [{"text": "Anything else?", "goto": "post"}, {"text": "Goodbye.", "goto": "bye"}]
 	choices.insert(at, {"text": "I bring word from the job board.", "goto": "board_word", "if": {"flag": FLAG}})
@@ -166,7 +166,7 @@ func add_choices(role: String, tree: Dictionary) -> void:
 		choices.insert(at, {"text": "I have goods for a board job.", "goto": "board_deliver"})
 		tree["nodes"]["board_deliver"] = {"text": "Let me see.", "effects": [{"board": "deliver"}], "choices": after}
 
-	post["choices"] = choices
+	node["choices"] = choices
 
 
 # A staff member's board effect (ServerDialogue {"board": what}): what she or he says back.
@@ -187,7 +187,7 @@ func effect(peer: int, npc_id: String, what: String) -> String:
 
 
 # The hand-in at the keeper: every open delivery job the pack holds goods for, up to what it still wants and what the funds can pay.
-func _deliver(peer: int, t: Dictionary, npc_id: String) -> String:
+func _deliver(peer: int, t: Dictionary, _npc_id: String) -> String:
 	var book: Dictionary = _book(t)
 	var said: Array = []
 	var reserve: int = town._wages_a_day(t)

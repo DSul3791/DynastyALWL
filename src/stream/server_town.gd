@@ -110,7 +110,7 @@ func admin_act(key: String, pos: Vector3) -> String:
 		t.erase("survey_failed")   # a failed yard survey is tried again at the next step
 		_dirty = true
 
-	var board: Array = []
+	var lines: Array = []
 	var kinds: Array = []
 	var counts: Dictionary = {}   # kind -> state -> orders; the workers on it (Dave 21 Dec 2026: the list of every order filled the screen)
 
@@ -139,9 +139,9 @@ func admin_act(key: String, pos: Vector3) -> String:
 				parts.append("%d %s" % [int(counts[kind][state]), state])
 
 		var hands: int = int(counts[kind]["workers"])
-		board.append("%s %s%s" % [kind, " ".join(parts), " (%d on it)" % hands if hands > 0 else ""])
+		lines.append("%s %s%s" % [kind, " ".join(parts), " (%d on it)" % hands if hands > 0 else ""])
 
-	return "%s: %s%d staff, funds %d copper. Stage %s, circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), growth.stage_said(t), int(t["radius_m"]), int(t["reserve_m"]), "; ".join(board) if not board.is_empty() else "none yet", _ledger(t) + TownTrades.said(self, t) + _finds_said(t)]
+	return "%s: %s%d staff, funds %d copper. Stage %s, circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), growth.stage_said(t), int(t["radius_m"]), int(t["reserve_m"]), "; ".join(lines) if not lines.is_empty() else "none yet", _ledger(t) + TownTrades.said(self, t) + _finds_said(t)]
 
 
 # Tom's pay ledger (Dave 20 Dec 2026: he cannot see the NPCs' pay in play): in the town report (the admin press at the town), a row a
@@ -571,12 +571,12 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	var after: Dictionary = {"inn": "town_hall", "warehouse": "inn", "pavilion": "warehouse", "job_board": "pavilion", "temple": "pavilion"}   # each laid out after this one is
 
 	for w in ["town_hall", "inn", "warehouse", "pavilion", "job_board", "temple"]:   # built by the ladder (Dave 22 Dec 2026: hall, inn, sawmill, warehouse, smithy, kiln, smelter, pavilion)
-		var before: String = str(after.get(w, ""))
+		var prev: String = str(after.get(w, ""))
 
 		if w == "temple" and not temple.due(t):
 			continue   # the temple waits for its stage (town_temple.gd)
 
-		if not t.has(w) and t.has("centre") and _roads_done(t) and (before == "" or str(t.get(before, {}).get("state", "site")) not in ["site", "placing"]):
+		if not t.has(w) and t.has("centre") and _roads_done(t) and (prev == "" or str(t.get(prev, {}).get("state", "site")) not in ["site", "placing"]):
 			t[w] = {"state": "site"}
 			_dirty = true
 
