@@ -1073,6 +1073,18 @@ func _ride_act(peer: int, a: Dictionary, rec: Dictionary, who: String, text: Str
 	return ""
 
 
+# A Food bowl taken out of the world (server_items _remove_struct: taken down or fallen apart): the saddle and bridle of a saddled tame
+# one that is not about just now drop at the bowl; one about is untied by the next tick (_let_go) and drops its own.
+func bowl_gone(id: int, it: Dictionary) -> void:
+	var tame: Dictionary = it.get("struct", {}).get("taming", {}).get("tame", {})
+
+	for sp in tame:
+		var aid: int = int(kept.get(id, {}).get(sp, 0))
+
+		if bool(tame[sp].get("saddle", false)) and not (animals != null and animals.animals.has(aid)):
+			_drop_tack({"saddled": true, "pos": it["pos"]})
+
+
 # Tack is never lost (master items s3.10): the saddle and bridle of a tame one that goes wild, or whose bowl goes, drop beside it (untie).
 func _drop_tack(a: Dictionary) -> void:
 	if not bool(a.get("saddled", false)):
@@ -1080,8 +1092,8 @@ func _drop_tack(a: Dictionary) -> void:
 
 	var rc: Dictionary = cfg.get("ride", {})
 	a.erase("saddled")
-	host.drop_in_world(host.table.number_of(str(rc.get("saddle", "riding_saddle"))), 1, a["pos"] + Vector3(0.6, 0.0, 0.0))
-	host.drop_in_world(host.table.number_of(str(rc.get("bridle", "leather_bridle"))), 1, a["pos"] + Vector3(-0.6, 0.0, 0.0))
+	host.drop_in_world(host.table.number_of(str(rc.get("saddle", "riding_saddle"))), 1, a["pos"] + Vector3(0.6, 0.0, 0.0), 0, host.CLEARED_LIFETIME_S)   # never despawns
+	host.drop_in_world(host.table.number_of(str(rc.get("bridle", "leather_bridle"))), 1, a["pos"] + Vector3(-0.6, 0.0, 0.0), 0, host.CLEARED_LIFETIME_S)
 	host._dirty = true
 
 

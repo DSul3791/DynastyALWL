@@ -20648,6 +20648,9 @@ func _take_down(peer: int, inv, id: int) -> void:
 func _remove_struct(id: int, it: Dictionary, def: Dictionary) -> void:
 	_kiln_lit_by.erase(id)
 
+	if taming != null and it["struct"].has("taming"):
+		taming.bowl_gone(id, it)   # a Food bowl: the riding tack it kept is not lost (G1 riding)
+
 	if it["struct"].has("roof") and roof_remove.is_valid():
 		roof_remove.call(int(it["struct"]["roof"]))
 

@@ -465,6 +465,15 @@ func flinch(id: int) -> void:
 		_play_once(_bodies[id], "hit", HIT_MAX_S)
 
 
+# A tame horse wearing a riding saddle (protocol 194, server_animals rows_near): the row carries a bool true, its only bool field.
+static func saddled_row(row: Array) -> bool:
+	for i in range(6, row.size()):
+		if row[i] is bool:
+			return bool(row[i])
+
+	return false
+
+
 # The plan in an animal row (protocol 168, server_animals rows_near): where a moving animal is walking to on the ground, a Vector2 (x, z)
 # after the fixed six fields (for STOP_PLAN_MS after its step stopped it, where it stands: server_animals row_plan); null when it has none.
 static func plan_of(row: Array) -> Variant:
@@ -1163,7 +1172,7 @@ func on_rows(rows: Array, server_ms: int, part: int = 0, parts: int = 1) -> void
 		if int(_bodies[id].get("row_ms", -1)) == int(row[5]):
 			_bodies[id]["plan"] = plan_of(row)   # an older row out of order (dropped by push_row) leaves the newer plan
 		_bodies[id]["state"] = int(row[4])
-		_bodies[id]["saddle"] = row.has("saddle")   # protocol 194: a tame horse wearing a riding saddle
+		_bodies[id]["saddle"] = saddled_row(row)   # protocol 194: a tame horse wearing a riding saddle
 		FrameProbe.stop("animals: rows to plans", t_move)
 
 	if not bool(step["done"]):

@@ -6635,6 +6635,30 @@
 			"used_for": [],
 			"obtainable_now": true
 		},
+		"riding_saddle": {
+			"name": "Riding saddle",
+			"kind": "gear",
+			"description": "A leather saddle on a wooden tree. Seats a rider.",
+			"how_to_get": [
+				"Make at the Leatherworking table: 4 Leather, 4 Leather strap, 2 Wool cloth, 2 Stick. Keep 1 Knife in your pack (not used up)."
+			],
+			"used_for": [
+				"Put on a tame horse or donkey with a Leather - Bridle (hold E on it, Riding)."
+			],
+			"obtainable_now": true
+		},
+		"leather_bridle": {
+			"name": "Leather - Bridle",
+			"kind": "gear",
+			"description": "A leather bridle with reins and a bit, for riding.",
+			"how_to_get": [
+				"Make at the Leatherworking table: 1 Leather, 3 Leather strap, 1 Copper nails. Keep 1 Knife in your pack (not used up)."
+			],
+			"used_for": [
+				"Put on a tame horse or donkey with a Riding saddle (hold E on it, Riding)."
+			],
+			"obtainable_now": true
+		},
 		"rake": {
 			"name": "Wooden - Rake",
 			"kind": "tool",

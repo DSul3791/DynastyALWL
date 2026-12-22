@@ -450,6 +450,10 @@ func _init() -> void:
 			tack_found.append(int(items._items[tid]["number"]))
 
 	check(items._items.size() == tack_before + 2 and tack_found.has(saddle_n) and tack_found.has(rein_n) and not horse.has("saddled"), "a saddled horse gone wild drops its saddle and bridle beside it (%s)" % str(tack_found))
+	var bowl_before: int = items._items.size()
+	taming.bowl_gone(bowl, items._items[bowl])   # its record still says saddled, and no animal of it is about
+	check(items._items.size() == bowl_before + 2, "a Food bowl that goes drops the riding tack its record kept (%d new)" % (items._items.size() - bowl_before))
+	taming.state(bowl)["tame"]["horse"].erase("saddle")
 
 	for lid in logs:
 		items._items.erase(lid)

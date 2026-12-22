@@ -4027,7 +4027,7 @@ func rows_near(point: Vector3, radius_m: float = -1.0, cap: int = -1, far_too: b
 				row.append(planned)
 
 			if bool(a.get("saddled", false)):
-				row.append("saddle")   # protocol 194: a tame horse wearing a riding saddle (server_taming _ride_act), a String before the health share
+				row.append(true)   # protocol 194: a tame horse wearing a riding saddle (server_taming _ride_act): a bool, the row's only one, before the health share
 
 			if a.has("hp_max") and float(a["hp"]) < float(a["hp_max"]):
 				row.append(maxf(snappedf(float(a["hp"]) / maxf(float(a["hp_max"]), 0.01), 0.1), 0.1))   # hurt: its health share, always the last field and a float
