@@ -50,5 +50,5 @@
 	"heal_per_day": 1,
 	"amends_copper": 3,
 	"guard_warn_s": 30.0,
-	"slice3_note": "R-SOCIAL-REPUTATION (TODO.md G7 slice 3, fun-stuff/G7_SLICE3_PLAN.md; Claude's picks open to Dave): a negative standing heals heal_per_day toward 0 each game day; positive ones never fade. A Hated view: that town's people refuse trade and name the manager. Amends at the town manager: amends_copper for each point below -2, over the town standing and each own view in that town; paying lifts each to -2 and the copper goes to the town funds. A blow on a townsperson: on-duty guards within 25 m come and face it for guard_warn_s seconds; a guard never strikes a player."
+	"slice3_note": "R-SOCIAL-REPUTATION (TODO.md G7 slice 3, fun-stuff/G7_SLICE3_PLAN.md; Claude's picks open to Dave): a negative standing heals heal_per_day toward 0 each game day; positive ones never fade. A Hated view: that town's people refuse trade and name the manager. Amends at the town manager: amends_copper for each point below the mark, over the town standing (mark -1) and each own view in that town (mark -2); paying lifts each to its mark, so every view there is a Stranger again and the copper goes to the town funds. A blow on a townsperson: on-duty guards within 25 m come and face it for guard_warn_s seconds; a guard never strikes a player."
 }

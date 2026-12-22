@@ -2,7 +2,7 @@ extends SceneTree
 
 # The way back (R-SOCIAL-REPUTATION, TODO.md G7 slice 3), on the real ServerItems, ServerNpcs and StaticProvider: negative standings heal
 # one point a game day (positive ones never fade, tribes untouched); a Hated townsperson refuses trade and names the manager; amends cost
-# amends_copper a point below -2, lift each standing to -2 and fill the town funds; too little coin takes nothing; a blow brings the guards,
+# amends_copper a point below the mark (-2 own, -1 town), lift each to its mark (a Stranger again) and fill the town funds; too little coin takes nothing; a blow brings the guards,
 # who face it and never strike; the manager's choice shows only while amends are owed.
 #   godot --headless --path . --script res://src/worldgen/tools/test_reputation_amends.gd
 
@@ -47,7 +47,7 @@ func _init() -> void:
 	# Time heals: a negative standing rises a point a game day; a positive one stays.
 	items.add_rep(1, "tom", -10)
 	check(items._rep_own(1, "tom") == -10 and items._rep_own(1, "town:town_1") == -10, "a bad act: own and town -10")
-	items.add_rep(1, "ann", 4)
+	items.set_rep_own(1, "ann", 4)
 	game_s += DAY_S * 3.0
 	check(items._rep_own(1, "tom") == -7 and items._rep_own(1, "town:town_1") == -7, "three game days later: -7 (%d)" % items._rep_own(1, "tom"))
 	check(items._rep_own(1, "ann") == 4, "a good standing does not fade (%d)" % items._rep_own(1, "ann"))
@@ -70,14 +70,21 @@ func _init() -> void:
 	items.set_rep_own(1, "tom", -12)
 
 	# Amends: 3 copper a point below -2 over the town and each own view in it.
-	check(TownStanding.price(items, 1, "town_1") == (10 + 10) * 3, "price: (10 + 10) points x 3 copper (%d)" % TownStanding.price(items, 1, "town_1"))
+	check(TownStanding.price(items, 1, "town_1") == (10 + 11) * 3, "price: (10 own + 11 town) points x 3 copper (%d)" % TownStanding.price(items, 1, "town_1"))
+	check(TownStanding.amends(items, 1, {"id": "town_1"}, "quote") == "Amends cost 63 copper. Pay now?" and items._rep_own(1, "tom") == -12, "a quote names the price and changes nothing")
 	var town: Dictionary = {"id": "town_1", "funds_copper": 100}
 	check(TownStanding.amends(items, 1, town).contains("Come back") and items._rep_own(1, "tom") == -12 and int(town["funds_copper"]) == 100, "too little coin: nothing taken, nothing lifted")
 	items.add_coins(1, 70)
 	var said: String = TownStanding.amends(items, 1, town)
-	check(said.contains("60 copper") and items.coins_of(1) == 10, "amends paid: 60 copper (%s, purse %d)" % [said, items.coins_of(1)])
-	check(items._rep_own(1, "tom") == -2 and items._rep_own(1, "town:town_1") == -2 and items.rank_of(items.rep_points(1, "tom")) == "Stranger", "each lifted to -2: a Stranger again")
-	check(int(town["funds_copper"]) == 160, "the copper went into the town funds")
+	check(said.contains("63 copper") and items.coins_of(1) == 7, "amends paid: 63 copper (%s, purse %d)" % [said, items.coins_of(1)])
+	check(items._rep_own(1, "tom") == -2 and items._rep_own(1, "town:town_1") == -1 and items.rank_of(items.rep_points(1, "tom")) == "Stranger", "lifted to -2 own and -1 town: a Stranger again (%d)" % items.rep_points(1, "tom"))
+	check(int(town["funds_copper"]) == 163, "the copper went into the town funds")
+	items.set_rep_own(1, "tom", -2)
+	items.set_rep_own(1, "town:town_1", -2)
+	check(items.rank_of(items.rep_points(1, "tom")) == "Disliked" and TownStanding.price(items, 1, "town_1") == 3, "one blow (own -2, town -2) is Disliked, and amends are owed: 3 copper")
+	items.add_coins(1, 3)
+	TownStanding.amends(items, 1, town)
+	check(items.rank_of(items.rep_points(1, "tom")) == "Stranger", "and paying it makes a Stranger")
 	check(TownStanding.price(items, 1, "town_1") == 0 and TownStanding.amends(items, 1, town) == "You owe the town nothing.", "nothing owed after")
 	check(items._rep_own(1, "ann") >= 4, "a good view is not touched by amends")
 
