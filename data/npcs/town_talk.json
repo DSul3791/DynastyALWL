@@ -33,6 +33,13 @@
 							"goto": "advice"
 						},
 						{
+							"text": "I want to make amends.",
+							"goto": "amends",
+							"if": {
+								"amends_owed": true
+							}
+						},
+						{
 							"text": "Goodbye.",
 							"goto": "bye"
 						}
@@ -70,6 +77,33 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"amends": {
+					"text": "The town asks for amends in copper, for each wrong it holds against you. Pay now?",
+					"choices": [
+						{
+							"text": "Pay.",
+							"goto": "paid"
+						},
+						{
+							"text": "Not now.",
+							"goto": "post"
+						}
+					]
+				},
+				"paid": {
+					"text": "Paid.",
+					"effects": [
+						{
+							"amends": true
+						}
+					],
+					"choices": [
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
