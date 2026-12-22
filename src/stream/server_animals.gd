@@ -666,6 +666,22 @@ func nests_near(point: Vector3, reach: float) -> Array:
 	return out
 
 
+# The kept nest answers a ground edit at `centre` could change: each square's answer holds the nests within send_radius_m of its middle, and a
+# nest reads its ground up to NEST_SLOPE_LOOK_M from its spot. Only those squares are worked out again; the others stay (a town crew edits the
+# ground every few ticks, and clearing every square made each player's nests be worked out again 4 times a second).
+const NEST_SLOPE_LOOK_M := 3.0   # _nest_in_cell's slope look
+const NEST_KEEP_MS := 60000      # every kept answer is worked out again at least this often
+var _nest_cleared_ms: int = 0
+
+func _forget_nests_near(centre: Vector3, radius: float) -> void:
+	var step: float = float(cfg.get("nests", {}).get("send_cell_m", 24.0))
+	var reach: float = float(cfg.get("send_radius_m", 120.0)) + radius + NEST_SLOPE_LOOK_M + 0.5
+
+	for key in _nest_send_cache.keys():
+		if Vector2((float(key.x) + 0.5) * step - centre.x, (float(key.y) + 0.5) * step - centre.z).length() <= reach:
+			_nest_send_cache.erase(key)
+
+
 # Nest spots for the client (protocol 91, MikeW 4 Nov): every grouse and songbird nest within send_radius_m of a point, as
 # [PackedVector3Array positions, PackedByteArray kinds (0 grouse, 1 songbird)]. The answer only depends on the point's
 # nest_send_cell_m square, so it is worked out once per square and kept (the spots never move).
@@ -677,6 +693,10 @@ var _nest_pending: bool = false    # set by nests_near when some cell's tree cro
 func nest_spots_near(point: Vector3) -> Array:
 	var step: float = float(cfg.get("nests", {}).get("send_cell_m", 24.0))
 	var key: Vector2i = Vector2i(int(floor(point.x / step)), int(floor(point.z / step)))
+
+	if Time.get_ticks_msec() - _nest_cleared_ms > NEST_KEEP_MS:
+		_nest_send_cache.clear()   # water that moved in after an edit (a dug channel filling) is seen within a minute
+		_nest_cleared_ms = Time.get_ticks_msec()
 
 	if _nest_send_cache.has(key):
 		return _nest_send_cache[key]
@@ -730,9 +750,9 @@ func _nest_in_cell(kind: String, cx: int, cz: int, cell: float, ncfg: Dictionary
 
 	var steep: float = 0.0
 
-	for d in [Vector2(3.0, 0.0), Vector2(0.0, 3.0)]:
+	for d in [Vector2(NEST_SLOPE_LOOK_M, 0.0), Vector2(0.0, NEST_SLOPE_LOOK_M)]:
 		var other: float = float(ground_height.call(x + d.x, z + d.y))
-		steep = maxf(steep, absf(other - y) / 3.0 if not is_nan(other) else 9.0)
+		steep = maxf(steep, absf(other - y) / NEST_SLOPE_LOOK_M if not is_nan(other) else 9.0)
 
 	if steep > float(ncfg.get("slope_max", 0.5)):
 		return null
@@ -1408,7 +1428,7 @@ func ground_changed(centre: Vector3, radius: float) -> void:
 	if not ground_height.is_valid():
 		return
 
-	_nest_send_cache.clear()   # the nests are placed again on the ground as it is now: one dug under or filled over moves with it, or goes (a hole, water, a steep side)
+	_forget_nests_near(centre, radius)   # the nests round it are placed again on the ground as it is now: one dug under or filled over moves with it, or goes (a hole, water, a steep side)
 
 	for id in animals:
 		var a: Dictionary = animals[id]
