@@ -392,8 +392,8 @@ func _prey_near(c: Vector3, r: float) -> int:
 	for id in host.animals:
 		var a: Dictionary = host.animals[id]
 
-		if not (a["sp"] in ["deer", "moose"]) or a["state"] == host.HIDDEN:
-			continue
+		if not (a["sp"] in ["deer", "moose"]) or a["state"] == host.HIDDEN or a.has("held") or a.has("hob") or a.has("named"):
+			continue   # nor one in a player's pit or net (their catch), one tied to a place (a tame one: its bowl makes it again), or a named beast
 
 		var d: float = Vector2(a["pos"].x - c.x, a["pos"].z - c.z).length()
 
@@ -451,7 +451,27 @@ func _walk(m: Dictionary, goal: Vector3, speed: float, dt: float, infos: Array) 
 		if host.keep_off_players(m, was, infos) and m["pos"] == was:
 			m["moving"] = false   # up against the player: it stands there and bites, not running on the spot (Dave 23 Nov 2026)
 
+		_trap_pass(m, was)
+
 	return bool(r["arrived"])
+
+
+# A pack wolf's step past a player's set trap (traps.json lists the wolf in every pit): the main animal loop skips pack members, so the
+# pack brain asks the traps itself (server_traps.on_pass, as ServerAnimals' tick does for every other walker). A wolf the trap takes
+# leaves its pack: a pit's stakes killed it (its death left the pack already), or it is held, and then it is an ordinary held animal that
+# the main loop steps (_step_held: it paces in the hole, dies there at held_max_s), never walked out of the hole by the pack brain.
+func _trap_pass(m: Dictionary, was: Vector3) -> void:
+	var id: int = int(m.get("id", 0))
+
+	if not host.snare_pass.is_valid() or not host.animals.has(id) or m["pos"] == was:
+		return
+
+	host.snare_pass.call(id, str(m["sp"]), was, m["pos"])
+
+	if host.animals.has(id) and m.has("held") and m.has("pack"):
+		on_death(id, int(m["pack"]))   # gone from the pack (the pack backs off, an emptied den cell rests) as a killed wolf is
+		m.erase("pack")
+		m["moving"] = false
 
 
 func _prowl(pack: Dictionary, members: Array, c: Vector3, dt: float, infos: Array) -> void:
