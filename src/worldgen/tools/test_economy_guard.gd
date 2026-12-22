@@ -3,6 +3,8 @@ extends SceneTree
 # Economy regression guard (Sal, 2026-10-31): no craft may be worth much more or much less than what it uses, so the "cook stew and sell it" exploit and the
 # money-losing kits cannot come back through data. Value is the items.json/gathered.json `value` in copper (2 when a row has none, as the inventory sort treats it).
 #   Batch value = value of what the recipe gives x how many. Input value = sum of value x count of its needs.
+#   The caps count goods sold by the lot (sell_lot) at their share of a lot, both sides (audit 22 Dec 2026: 2 Clay at 1/20 copper each made
+#   30 Bricks worth 4 each; counted at 1 copper a clay, the cap let it pass):
 #   Foods:  batch <= 2.5 x inputs + craft_s / 4 + 4   (cooking is a small side income, never a profit engine)
 #   Others: batch <= 8 x inputs + craft_s / 4 + 8      (processing and tools may add value, cheap raw inputs most of all)
 #   All:    batch >= 0.4 x what the inputs sell for     (crafting should not lose money, kits least of all; cheap inputs by their sell_lot,
@@ -69,17 +71,16 @@ func _init() -> void:
 
 		var out_kind: String = String(items.get(out_id, gathered.get(out_id, {})).get("kind", ""))
 		var batch: float = value_of.call(out_id) * float(r["gives"][1])
-		var inputs: float = 0.0
+		var batch_sold: float = batch / lot_of.call(out_id)   # what selling the batch really brings
 		var inputs_sold: float = 0.0   # what selling the inputs would bring
 
 		for row in r["needs"]:
-			inputs += value_of.call(String(row[0])) * float(row[1])
 			inputs_sold += value_of.call(String(row[0])) * float(row[1]) / lot_of.call(String(row[0]))
 
 		var craft: float = float(r.get("craft_s", 0.0)) / 4.0
-		var cap: float = (2.5 * inputs + craft + 4.0) if out_kind == "food" else (8.0 * inputs + craft + 8.0)
+		var cap: float = (2.5 * inputs_sold + craft + 4.0) if out_kind == "food" else (8.0 * inputs_sold + craft + 8.0)
 		checked += 1
-		check(batch <= cap, "recipe %s makes %s worth %d for inputs worth %d (cap %d): a profit engine" % [rid, out_id, int(batch), int(inputs), int(cap)])
+		check(batch_sold <= cap, "recipe %s makes %s worth %d for inputs worth %d (cap %d): a profit engine" % [rid, out_id, int(batch_sold), int(inputs_sold), int(cap)])
 		check(batch >= 0.4 * inputs_sold, "recipe %s makes %s worth %d for inputs that sell for %d: it loses money" % [rid, out_id, int(batch), int(inputs_sold)])
 
 	print("economy guard: %d recipes checked, %d failures" % [checked, failures])
