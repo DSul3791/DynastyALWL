@@ -1025,6 +1025,19 @@ func _test_tanner() -> void:
 			break
 
 	check(int(rec["bag"].get("processed_hide", 0)) == 2 and town._yard_count(t, "leather") == 4, "no tanning rack yet: he scrapes the hides and keeps them till it stands (%s)" % str(rec["bag"]))
+	# The warehouse stands: he sells at the keeper's desk; no desk found yet, at the yard's goods piles.
+	(t["works"] as Array).append("warehouse")
+	t["warehouse"] = {"keep": {"235": [901]}}
+	fake.at[901] = Vector3(-20.0, 0.0, -20.0)
+	rec["bag"] = {"leather_strap": 2}
+	rec["busy_until"] = 0.0
+	npc["pos"] = Vector3(50.0, 0.0, 50.0)
+	var to_desk: Dictionary = town._tanner_plan(t, rec, npc)
+	check(Vector2(to_desk.get("goal", Vector3.INF).x, to_desk.get("goal", Vector3.INF).z).distance_to(Vector2(-20.0, -19.0)) < 0.1, "with straps to sell he walks to the warehouse desk (%s)" % str(to_desk))
+	fake.at.erase(901)
+	var to_yard: Dictionary = town._tanner_plan(t, rec, npc)
+	var pile_at: Vector3 = town._goods_spot(t["yard"], 0)
+	check(to_yard.has("goal") and Vector2(to_yard["goal"].x, to_yard["goal"].z).distance_to(Vector2(pile_at.x, pile_at.z)) < 0.1, "no desk found: he walks to the yard's goods piles (%s)" % str(to_yard))
 
 
 # The admin reset (Dave 21 Dec 2026: "when I reset the terrain it did not reset the npcs"): the towns, their staff and the staff NPCs go.
