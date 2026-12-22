@@ -648,16 +648,28 @@ func _test_staff_growth() -> void:
 	town._hire_role(t, "manager")
 	town._hire_role(t, "planner")
 	town._hire_role(t, "worker")
+	town._hire_role(t, "worker")
+	town._hire_role(t, "worker")
 	var before: int = (t["staff"] as Array).size()
+	var hands: Array = (t["staff"] as Array).filter(func(id): return str(town.staff[id].get("role", "")) == "worker")
 
-	for k in 4:
+	for k in 3:   # 3 workers, each on his order; the evening stop empties the holds (gate review #2798)
+		(t["jobs"] as Array).append({"id": "gr_b%d" % k, "kind": "build", "prio": 430 + k, "after": [], "state": "claimed", "workers": [hands[k]]})
+
+	town._stop_orders(t)
+	town._grow_staff(t)
+	town._grow_staff(t)
+	check(hands.size() == 3 and (t["staff"] as Array).size() == before, "3 orders for 3 workers, the holds emptied off shift: no backlog, no hire (%d hands)" % hands.size())
+
+	for k in range(3, 10):
 		(t["jobs"] as Array).append({"id": "gr_b%d" % k, "kind": "build", "prio": 430 + k, "after": []})
 
+	t.erase("free_orders")
 	town._grow_staff(t)
-	check((t["staff"] as Array).size() == before, "one pay day with free orders: no hire yet")
+	check((t["staff"] as Array).size() == before, "one pay day with orders beyond the hands: no hire yet")
 	town._grow_staff(t)
 	var hired: Dictionary = town.staff.get(str((t["staff"] as Array).back()), {})
-	check((t["staff"] as Array).size() == before + 1 and str(hired.get("role", "")) == "worker" and str(t["log"].back()).contains("waited for hands"),
+	check((t["staff"] as Array).size() == before + 1 and str(hired.get("role", "")) == "worker" and str(t["log"].back()).contains("waited for 3 hands"),
 		"the second pay day: Tom hires one more worker (%s)" % str(t["log"].back()))
 	t["funds_copper"] = 0
 	town._grow_staff(t)
