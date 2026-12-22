@@ -503,6 +503,7 @@ const CAVE_ITEMS_MAX := 256
 const BOULDER_STATE := 10            # world-item row state of a boulder          # boulder keys live apart from the loose stones' keys
 var _quality_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # luck-exempt: the crafting quality roll (R-ITEM-CRAFT-QUALITY); its own stream (the fate stream tests seed is not shifted), seeded once in setup so test runs repeat
 var _fate_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # luck-exempt: the server's own fate stream, the fate() hook below
+var _age_rng: RandomNumberGenerator = RandomNumberGenerator.new()    # luck-exempt: each new character's lifespan (_new_age), its own stream so seeded _fate_rng tests keep their draws
 var fate_counts: Dictionary = {}    # fate kind -> times rolled (what luck has touched)
 var _vitals: Dictionary = {}        # player key -> {hunger, health} floats
 var _vitals_sent: Dictionary = {}   # peer -> [hunger, health] last whole points sent
@@ -22143,6 +22144,7 @@ func _become_new_player(peer: int) -> void:
 	_admin_mode_on.erase(peer)
 	_known[peer] = {}
 	send_full.call(peer, _inventories[key].to_bytes())
+	_sync_skills(peer, true)   # the age shows 20 again at once (life-stages piece 1)
 	_send_favs(peer, _inventories[key])
 	_vitals_sent.erase(peer)
 	_sync_vitals(peer, true)
@@ -37660,7 +37662,7 @@ func _luck_strength() -> float:
 # Birth game-day and lifespan (Design_Ideas_Approved.md "Aging and lifespan"): start at 20; lifespan a bell curve around 62, spread 8, kept 45..85.
 func _new_age() -> Dictionary:
 	var today: int = int(floorf(_now_game_s() / GameClockScript.SECONDS_PER_DAY))
-	return {"born_day": today - 20 * GameClockScript.DAYS_PER_YEAR, "lifespan": snappedf(clampf(_fate_rng.randfn(62.0, 8.0), 45.0, 85.0), 0.01)}   # luck-exempt: genetics, not chance
+	return {"born_day": today - 20 * GameClockScript.DAYS_PER_YEAR, "lifespan": snappedf(clampf(_age_rng.randfn(62.0, 8.0), 45.0, 85.0), 0.01)}   # luck-exempt: genetics, not chance
 
 
 # Whole years of age by the server clock; 20 for a peer with no record.
