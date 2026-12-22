@@ -4,7 +4,7 @@ group: people
 order: 20
 blurb: Copper, bronze, silver and gold coins, trading with Hob and others, and bandits on the road.
 ---
-Money in this world is real metal coin, and the traders who camp by Hob's tree will buy and sell.
+Money in this world is real metal coin, and the traders at Hob's camp will buy and sell.
 
 ## Coins
 - [now] Four coins: copper, bronze worth 10 copper, silver worth 100 and gold worth 1,000.
@@ -15,7 +15,7 @@ Money in this world is real metal coin, and the traders who camp by Hob's tree w
 - [now] A trader sells for more than they pay. The better your standing with them, the better your prices.
 - [now] The goblins of the Ragtooth camp trade too, once you are calm and unarmed near them.
 - [next] Every trader keeps at least 4 of each thing they stock, and restocks through each game day.
-- [next] Each of the caravan's trainers sells the goods of their own trade: hunting gear, fishing gear, food, mining tools, forage, timber and travel gear. Edda sells starter weapons of wood and stone.
+- [next] Each of the caravan's trainers sells the goods of their own trade: hunting gear, fishing gear, food, mining tools, forage and timber. Wren sells and buys tame animals. Edda sells starter weapons of wood and stone.
 - [next] Hob also sells the Stone - Pickaxe, the Wooden - Hoe and clay. Durgrim sells nails and iron ingots, and Ithren sells the water wheel.
 - [coming] Barrels, so fruit can be sold by the bushel.
 

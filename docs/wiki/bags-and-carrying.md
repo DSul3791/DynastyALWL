@@ -15,5 +15,6 @@ How much you can carry depends on weight, not on counting slots. A better bag le
 - [now] Heavy logs ride on your shoulder. For bigger loads see [Riding and hauling](riding-and-hauling).
 
 ## Favourites
-- [next] Right click an item in your pack and mark it as a favourite. Store all, Sort and "Sell all but tools" at a trader never take a favourite.
+- [now] Right click an item in your pack and mark it as a favourite. Store all and Sort leave a favourite alone.
+- [next] When a trader buys your extra stuff, a favourite stays in your pack.
 - [coming] Ctrl + left click an item to mark or unmark it as a favourite. A favourite has a blue box round it.

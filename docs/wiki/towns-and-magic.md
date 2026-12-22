@@ -4,10 +4,10 @@ group: later
 order: 20
 blurb: Towns and their people, the temples and wizard towers to come, and magic, the one skill you must be taught.
 ---
-Beyond Hob's camp the world grows towns with their own people. Temples and wizards are still to come.
+Beyond Hob's camp the world grows towns with their own people. For now, an admin starts each town. Temples and wizards are still to come.
 
 ## Towns
-- [next] A town has a manager, Tom, and a planner, Pax. They hire the workers the town needs.
+- [next] A town has a manager, Tom, and a planner, Pax. Tom hires the workers, and Pax plans the work.
 - [coming] A town hires as many women as men.
 - [next] The workers fell trees, mine ore, make tools, and haul logs and goods by sleigh and wagon. They level the ground and build the roads and buildings: the town hall, a warehouse, a sawmill, a smithy and an inn.
 - [next] The workers keep regular hours and take days off. They walk on the roads and keep to the right.

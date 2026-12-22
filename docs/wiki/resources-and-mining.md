@@ -36,6 +36,6 @@ The land holds everything you need, and it is generous: there is no holding back
 
 ## Ore veins
 - [next] Ore lies in veins under the ground. Town miners find veins as they break rocks, and the town chooses a vein to mine when it needs that metal.
-- [next] When you survey the ground near a vein the town chose, your map shows it with two crossed picks.
+- [next] When you walk near a vein the town chose, your map shows it with two crossed picks.
 - [coming] The town digs its own mines: a tunnel into a hillside, or an open pit.
 - [coming] Not every vein is known. Look at the rocks on the surface: they can tell you what lies below.
