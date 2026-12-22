@@ -86,8 +86,20 @@ def entries(load, items):
 	uses_note = load("item_uses.json")["uses"]
 	cooking = load("cooking.json")
 	crops = load("crops.json")["crops"]
-	names = _station_names(items, structures)
 	tips = _goal_hints(load, structures)
+	made, used = made_and_used(load, items)
+	fish = {raw for raw, cooked in cooking["cooks_into"].items() if cooked == "roast_fish"}
+	return _rows(items, enc, made, used, uses_note, crops, fish, tips)
+
+
+def made_and_used(load, items):
+	"""item id -> the lines that say how to make it (recipes, cooking, blueprints), and item id -> the names of what spends it.
+	Also used by tools/sync_text_sources.py for encyclopedia.json, so the two never tell a player different things."""
+	recipes = load("recipes.json")["recipes"]
+	blueprints = load("blueprints.json")["blueprints"]
+	structures = load("structures.json")["structures"]
+	cooking = load("cooking.json")
+	names = _station_names(items, structures)
 	made, used = {}, {}
 	def gone(i):
 		return i not in items or (items[i].get("retired") and i != "water")
@@ -114,7 +126,6 @@ def entries(load, items):
 			raws.setdefault(cooked, []).append(items[raw]["name"])
 	for cooked, r in raws.items():
 		made.setdefault(cooked, []).append(f'Cook {" or ".join(sorted(r))} on a lit campfire.')
-	fish = {raw for raw, cooked in cooking["cooks_into"].items() if cooked == "roast_fish"}
 	for b in blueprints.values():
 		if b.get("retired") or b.get("locked") or b.get("removed") or any(gone(n[0]) for n in b["cost"]):
 			continue
@@ -126,6 +137,10 @@ def entries(load, items):
 		made.setdefault(iid, []).append(f'Hold a {tool}, right click and pick {b["name"]}: {_amounts(b["cost"], items)}.')
 		for need in b["cost"]:
 			used.setdefault(need[0], []).append(b["name"])
+	return made, used
+
+
+def _rows(items, enc, made, used, uses_note, crops, fish, tips):
 	rows, seen = [], set()
 	for key, it in sorted(items.items(), key=lambda kv: (len(kv[0]), kv[0])):   # a state of an item (a set trap) has a longer id
 		if it.get("retired") or it.get("future") or it["name"] in seen or key in SKIP:
@@ -136,7 +151,7 @@ def entries(load, items):
 		seen.add(it["name"])
 		twins = [k for k, v in items.items() if v["name"] == it["name"] and not v.get("retired")]   # a kit and its placed piece share a name
 		world = [h if h.endswith(".") else h + "." for h in e.get("how_to_get", [])
-			if not re.match(r"(Craft|Build with|No longer|Not yet)", h)]
+			if not re.match(r"(Craft|Build with|No longer|Not yet|Make |Cook |Hold a (hammer|knife), right click and pick )", h)]   # made lines come from the data below (tools/sync_text_sources.py copies them into encyclopedia.json)
 		if key in NO_TIP:   # no "where" for a rare thing: cut the place clause
 			world = [re.sub(r", which lies [^.]*", "", h) for h in world]
 		get = list(dict.fromkeys(sum((made.get(k, []) for k in twins), []) + world))
