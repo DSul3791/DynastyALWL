@@ -18,6 +18,7 @@ var goals: Array = []
 var clock: int = 0
 var unix: float = 1.0e9    # real seconds, for clan land
 var lone_thing: bool = false   # a non-member's thing stands on the land asked about
+var under_roof: bool = false   # the player stands under a built roof (a hall, G13 slice 2)
 
 
 func check(ok: bool, what: String) -> void:
@@ -190,6 +191,7 @@ func _init() -> void:
 	check(goals.has([2, "clan_joined"]), "joining counts Bob's clan goal")
 
 	land_tests()
+	hall_tests()
 	print("test_clans: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -224,7 +226,7 @@ func land_tests() -> void:
 	act(f, 1, Net.CLAN_CLAIM)
 	check(f.clans[oak].has("land") and int(pages[1]["land"][0]) == 30 and bool(pages[1]["land"][2]), "Ann claims 30 m round her and her page says she stands on it")
 	check((pages[2]["land"] as Array).size() == 3 and not bool(pages[2]["land"][2]) and str(pages[2]["land"][1]) == "Ann", "Bob's page shows the land and who claimed it")
-	check(not JSON.stringify(pages[1]["land"]).contains("1000"), "the page gives no place (R-MAP-NO-GPS)")
+	check(is_equal_approx(float(pages[1]["land"][3]), 1000.0) and not bool(pages[1]["land"][5]), "the page carries the land's centre for the map, and no hall yet")
 	check(f.land_why("kc", Vector3(1010.0, 5.0, 0.0)).contains("Oak Hall"), "Cat, of another clan, may not build on Oak Hall's land")
 	check(f.land_why("kb", Vector3(1010.0, 5.0, 0.0)) == "" and f.land_why("kc", Vector3(1040.0, 5.0, 0.0)) == "", "a member builds there; outside the circle is free")
 	check(f.land_why("loner", Vector3(1010.0, 5.0, 0.0)) != "", "a player in no clan may not build there either")
@@ -271,3 +273,41 @@ func land_tests() -> void:
 	act(f, 1, Net.CLAN_LEAVE)
 	act(f, 2, Net.CLAN_LEAVE)
 	check(not f.clans.has(oak) and f.land_why("kc", Vector3(1010.0, 5.0, 0.0)) == "", "a clan with no members left has no land")
+
+
+# The clan hall (G13 slice 2): an elder under a roof on the clan's land makes it; the land grows from 30 m to 60 m when the bigger circle is free.
+func hall_tests() -> void:
+	var h = make()
+	playing = [1, 2, 3]
+	at = {1: Vector3(1000.0, 0.0, 0.0), 2: Vector3(30.0, 0.0, 0.0), 3: Vector3(1070.0, 0.0, 0.0)}
+	h.now_s = func() -> float: return unix
+	h.others_in = func(_key: String, _centre: Vector3, _r: float) -> bool: return lone_thing
+	h.camp_near = func(_spot: Vector3, _reach: float) -> bool: return false
+	h.roofed = func(_peer: int) -> bool: return under_roof
+	lone_thing = false
+
+	for peer in playing:
+		h.joined(peer)
+
+	act(h, 1, Net.CLAN_FOUND, "", "Ash Row")
+	act(h, 3, Net.CLAN_FOUND, "", "Yew End")
+	var ash: String = h._member_of["ka"]
+	act(h, 1, Net.CLAN_HALL)
+	check(last_said(1).contains("elder makes the hall"), "no land: no hall")
+	act(h, 1, Net.CLAN_CLAIM)
+	under_roof = false
+	act(h, 1, Net.CLAN_HALL)
+	check(not h.clans[ash]["land"].has("hall") and last_said(1).contains("roof"), "a hall needs a roof over the elder")
+	under_roof = true
+	at[1] = Vector3(1031.0, 0.0, 0.0)
+	act(h, 1, Net.CLAN_HALL)
+	check(not h.clans[ash]["land"].has("hall"), "a hall off the clan's land is refused")
+	at[1] = Vector3(1010.0, 0.0, 0.0)
+	act(h, 3, Net.CLAN_CLAIM)   # Yew End claims 70 m away: Ash Row's land can no longer grow to 60 m
+	act(h, 1, Net.CLAN_HALL)
+	check(h.clans[ash]["land"].has("hall") and int(h.clans[ash]["land"]["r"]) == 30 and last_said(1).contains("cannot grow"), "the hall is made, but a neighbour's land stops the land growing")
+	act(h, 3, Net.CLAN_UNCLAIM)
+	act(h, 1, Net.CLAN_HALL)
+	check(int(h.clans[ash]["land"]["r"]) == 60 and bool(pages[1]["land"][5]) and int(pages[1]["land"][0]) == 60, "with the neighbour gone the hall grows the land to 60 m")
+	check(h.land_why("kc", Vector3(1050.0, 0.0, 0.0)).contains("Ash Row"), "the grown land keeps other players off")
+	under_roof = false

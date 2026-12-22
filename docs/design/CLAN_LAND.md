@@ -30,11 +30,12 @@ TODO G13: "A clan claims land, builds a hall and pays upkeep. Exists: clans and 
 9. The Clan page shows the land to every member: its size, who claimed it, and if the player stands on it now. It gives no place or direction (R-MAP-NO-GPS). Slice 2 puts the land on the map.
 10. One check serves every path: `server_items._others_near` asks `server_clans.land_why`. So placing (`_place`), mine shafts (mouth and middle) and bridges (every 5 m from ramp end to ramp end) all refuse the same way, and the ghost of a piece that asks the server (`_wheel_ask`) shows red. Mine shaft and bridge ghosts do not ask the server yet: they show the refusal on the click.
 
-### Slice 2: the clan hall (later PR)
+### Slice 2: the clan hall (second PR)
 
-1. An elder stands inside a building on the clan's land and presses **Make this our hall**. The server checks that the spot is sheltered (roof and walls: R-SURV-SHELTER-WARMTH).
-2. A hall makes the land bigger: 30 m to 60 m radius, if the bigger circle passes the same checks.
-3. The map shows the clan's land to its members.
+1. An elder stands under a built roof on the clan's land and presses **Make this our hall** on the Clan page. The server asks the cover (`cover_at` 1.5 or more: a built roof, or a cave). A later press moves the hall.
+2. A hall makes the land bigger: 30 m to 60 m radius (`land_hall_r_m`), round the same centre, if the bigger circle passes the claim checks. If not, the hall is made and the clan is told why the land cannot grow. A later press tries again.
+3. The map shows the clan's land to its members: a dashed circle with "Land of <clan>", on their own map page only. The Clan page sends the centre for this; no HUD pointer (R-MAP-NO-GPS).
+4. Shortcut: a hall is not checked again when its roof comes down. Slice 3 upkeep can ask the roof each game day.
 
 ### Slice 3: upkeep (later PR)
 

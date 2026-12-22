@@ -34,6 +34,7 @@ var bark_window: bool = false       # the Bark map window is out: a click on the
 var window_at: Vector2 = Vector2.ZERO   # the window's centre, world x/z
 var _centre_on_data: bool = false   # a Bark map page: the page centres on its own ground once its blocks come, not on the reader
 var turn_book: Callable             # (step) -> the left and right arrow keys turn the map book's pages (journal_view.gd)
+var clan_land: Callable             # () -> [the Clan page's "land" row, the clan's name] (journal_view.gd): the clan's land, drawn on your own map page (G13)
 var _trails_on: bool = false
 var player_at: Vector3 = Vector3.ZERO
 var zoom: float = 1.5               # screen pixels per sketch pixel
@@ -271,6 +272,25 @@ func _draw() -> void:
 
 			if page.has_point(a) or page.has_point(b):
 				draw_dashed_line(a, b, Color(Sketch.INK, 0.55), 1.2, 4.0)
+
+	# The clan's land (G13 clan land): a dashed charcoal circle with the clan's name, on your own map only (not on a Bark map's page).
+	if editable and clan_land.is_valid():
+		var got: Array = clan_land.call()
+		var land: Array = got[0]
+
+		if land.size() >= 5:
+			var mid: Vector2 = middle + (_world_to_sketch(Vector3(float(land[3]), 0.0, float(land[4]))) - centre) * zoom
+			var rim: Vector2 = middle + (_world_to_sketch(Vector3(float(land[3]) + float(land[0]), 0.0, float(land[4]))) - centre) * zoom
+			var r_px: float = mid.distance_to(rim)
+
+			if Rect2(Vector2.ZERO, size).grow(r_px).has_point(mid):
+				var steps: int = 48
+
+				for i in steps:
+					if i % 2 == 0:
+						draw_line(mid + Vector2.from_angle(TAU * i / steps) * r_px, mid + Vector2.from_angle(TAU * (i + 1) / steps) * r_px, Color(Sketch.INK, 0.6), 1.5, true)
+
+				_write_label("Land of %s" % str(got[1]), mid + Vector2(0.0, -r_px - 6.0), [])
 
 	# Landmarks this character has seen: a small inked picture each, with its name written under it once the page is close enough to read.
 	var taken: Array = []   # label rects already written: a label that would sit on another is left off

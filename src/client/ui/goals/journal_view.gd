@@ -531,6 +531,11 @@ func _show_clan() -> void:
 	if land.size() >= 3:
 		_right.add_child(_text("%s claimed a circle of %d m for the clan. Only clan members build there.%s" % [land[1], int(land[0]), " You stand on it now." if bool(land[2]) else ""], 22, ArtKit.CREAM))
 
+		_right.add_child(_text("The clan's hall is made." if land.size() >= 6 and bool(land[5]) else "No hall yet. An elder makes it from under a roof on the land; the land then grows.", 20, ArtKit.DIM))
+
+		if elder and bool(land[2]):
+			_right.add_child(_link("Make this our hall" if land.size() < 6 or not bool(land[5]) else "Move the hall here", func() -> void: _clan_do(Net.CLAN_HALL)))
+
 		if elder:
 			_right.add_child(_link("Give up the land", func() -> void: _clan_do(Net.CLAN_UNCLAIM)))
 	else:
@@ -679,6 +684,7 @@ func _show_map() -> void:
 			if map_pin_act.is_valid():
 				map_pin_act.call(kind, id, x, z, text)
 		_map_page.turn_book = turn_map
+		_map_page.clan_land = func() -> Array: return [clan.get("land", []), str(clan.get("clan", ""))]   # G13: the clan's land on the map
 
 		if map_knowledge != null:
 			map_knowledge.pages_changed.connect(func() -> void:
