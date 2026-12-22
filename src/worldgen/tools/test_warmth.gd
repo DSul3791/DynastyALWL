@@ -70,6 +70,7 @@ func _init() -> void:
 	check(bare_target < 60.0 and bare_target > 40.0, "undressed on a 9 C winter day the body heads for the cold side (%.0f)" % bare_target)
 	check(dressed_target > 90.0, "fully dressed it stays warm (%.0f)" % dressed_target)
 	items._warmth_cfg["bare_comfort_c"] = items._warmth_cfg["comfort_c"]
+	items._warmth_cfg["winter_chill"] = {}   # these checks compare a bare body in hard cold; the winter chill would pin both sides at 0 (checked in test_warmth)
 	weather = {"temp_c": 20.0, "wind": 0.0, "rain": 0.0, "snow": 0.0}
 
 	weather = {"temp_c": -3.0, "wind": 0.6, "rain": 0.0, "snow": 0.0}
