@@ -6653,7 +6653,7 @@ func _take_order(rec: Dictionary) -> Dictionary:
 		if _job_role(str(job.get("kind", ""))) != str(rec.get("role", "worker")) and not (miner_builds and str(job.get("kind", "")) == "build"):
 			continue   # the miners mine, the sawyer saws; the other workers do the rest
 
-		if miner_builds and str(job.get("kind", "")) == "mine" and not bool(job.get("deliver", false)):
+		if miner_builds and str(job.get("kind", "")) in ["mine", "shaft", "pit"] and not bool(job.get("deliver", false)):
 			if (job["workers"] as Array).has(id):
 				_put_down(t, job, id, "the digs are backed up")
 
