@@ -978,7 +978,7 @@ func _test_tanner() -> void:
 	var town = _make()[0]
 	var fake := TanItems.new()
 	town.items = fake
-	check(town._trade_stations().size() == 3 and town._trade_stations().has("tan_rack"), "the tanner's three stations stand beside his shop (%s)" % str(town._trade_stations()))
+	check(town._trade_stations().filter(func(w): return str(town.cfg["works"][w].get("near", "")) == "tanner_shop").size() == 3 and town._trade_stations().has("tan_rack"), "the tanner's three stations stand beside his shop (%s)" % str(town._trade_stations()))
 	fake.piles[701] = 6
 	fake.piles[702] = 20
 	var t: Dictionary = {"id": "tn", "x": 0.0, "z": 0.0, "founded_unix": 1, "hall": null, "staff": [], "funds_copper": 5000, "log": [], "jobs": [], "works": ["tanner_shop"],
