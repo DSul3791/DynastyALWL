@@ -4134,7 +4134,9 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 			logs_over.append(id)   # its middle off the edit, an end over it: it may tip in or roll
 
 	_settle_saplings(centre, radius, fill)
+	_crew_lap(4)
 	_logs.refresh_ground(centre, radius)   # the rolling world's ground copy there is built again from the ground as it is now
+	_crew_lap(5)
 
 	for id in logs_over:
 		_wake_or_rest(id, true)
@@ -6930,6 +6932,8 @@ func _level_ground(at: Vector3, spots: Array, target: float, edits: Array, targe
 				best_n = n_spot
 				sphere = radius
 
+		_crew_lap(1)
+
 		if best_excess <= 0.0:
 			break
 
@@ -6937,7 +6941,10 @@ func _level_ground(at: Vector3, spots: Array, target: float, edits: Array, targe
 
 		var centre: Vector3 = Vector3(best.x, best.y - depth + sphere, best.z) if best_off > 0.0 else Vector3(best.x, best.y + depth - sphere, best.z)
 
-		if _edit_blocker(centre, sphere, best_off < 0.0, false) != "":
+		var blocker: String = _edit_blocker(centre, sphere, best_off < 0.0, false)
+		_crew_lap(2)
+
+		if blocker != "":
 			skip[best_n] = true   # a chest, fire or station stands there: the stroke leaves its ground and levels the rest (coordinator 23 Nov 2026)
 			_level_skipped = true
 			continue
@@ -6948,6 +6955,7 @@ func _level_ground(at: Vector3, spots: Array, target: float, edits: Array, targe
 			continue
 
 		var done: Variant = dig_ground.call(centre, sphere) if best_off > 0.0 else fill_ground.call(centre, sphere, int(FILL_SOIL["soil"]))
+		_crew_lap(3)
 
 		if typeof(done) == TYPE_BOOL and not bool(done):
 			_level_refused = true
@@ -6967,6 +6975,7 @@ func _level_ground(at: Vector3, spots: Array, target: float, edits: Array, targe
 		edits.append([0 if best_off > 0.0 else 1, centre, sphere])
 		worked += 1
 		settle_loose_near(centre, sphere, best_off < 0.0)   # stacks, remains, patches and young plants follow the levelled ground (round 7)
+		_crew_lap(4)
 
 		if spots.size() > 64:
 			_bucket_add(grid, edits[-1])
@@ -8395,7 +8404,21 @@ func crew_log_hardwood(number: int) -> bool:
 # A crew's levelling step stops after its first edit once it has used CREW_LEVEL_BUDGET_MS (Lane A #2740: the landing steps took a median
 # 60 ms, max 316 ms, at 4 edits a step). The town takes its next step on a later tick.
 const CREW_LEVEL_BUDGET_MS := 20
+const CREW_LEVEL_LOG_MS := 40     # a crew step this long logs where its time went ("crew level slow"; the 277 ms "step landing" of #2758's Lane A run)
 var _level_until: int = 0
+var _crew_us: PackedInt64Array = PackedInt64Array()   # this crew step's parts in usec (CREW_PARTS order); empty outside crew_level
+var _crew_t: int = 0
+const CREW_PARTS := ["near edits", "heights", "blocker", "ground edit", "settle", "logs ground"]
+
+
+# Adds the time since the last lap to part `part` of the crew step being timed; nothing outside crew_level.
+func _crew_lap(part: int) -> void:
+	if _crew_us.is_empty():
+		return
+
+	var now: int = Time.get_ticks_usec()
+	_crew_us[part] += now - _crew_t
+	_crew_t = now
 
 
 func crew_level(at: Vector3, spots: Array, target: float, max_ops: int) -> int:
@@ -8407,12 +8430,27 @@ func crew_level(at: Vector3, spots: Array, target: float, max_ops: int) -> int:
 	for offset in spots:
 		reach = maxf(reach, (offset as Vector2).length())
 
+	var start: int = Time.get_ticks_usec()
+	_crew_us = PackedInt64Array([0, 0, 0, 0, 0, 0])
+	_crew_t = start
 	var near: Array = edits_near.call(at, reach + LEVEL_SPHERE_M + 1.0) if edits_near.is_valid() else []
+	_crew_lap(0)
 	_crew_quiet = true
-	_level_until = Time.get_ticks_usec() + CREW_LEVEL_BUDGET_MS * 1000
+	_level_until = start + CREW_LEVEL_BUDGET_MS * 1000
 	var done: int = maxi(_level_ground(at, spots, target, near.duplicate(), [], [], Callable(), max_ops), 0)
 	_level_until = 0
 	_crew_quiet = false
+	var took_ms: float = float(Time.get_ticks_usec() - start) / 1000.0
+
+	if took_ms >= CREW_LEVEL_LOG_MS:
+		var parts: PackedStringArray = PackedStringArray()
+
+		for n in CREW_PARTS.size():
+			parts.append("%s %.1f" % [CREW_PARTS[n], float(_crew_us[n]) / 1000.0])
+
+		_log_off_main("crew level slow: %.0f ms, %d edits made, %d edits near; %s" % [took_ms, done, near.size(), ", ".join(parts)])
+
+	_crew_us = PackedInt64Array()
 	return done
 
 
@@ -9557,7 +9595,16 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 	# The ground as the player left it (BugsList entry 2, Dave 18 Nov 2026): ground_height is the generated surface, so a site raised and levelled with the hoe
 	# read as the old ground and a foundation on it was "too far above or below the ground". Every height check below reads the saved digs and fills too.
 	var site_edits: Array = (edits_near.call(at, PLACE_EDITS_REACH_M) if edits_near.is_valid() else []) as Array
-	var surface := func(x: float, z: float) -> float: return _edited_height(x, z, site_edits)
+	var columns: Dictionary = {}   # each 4 m square's edits, filtered on its first read: a height reads those, not every edit of the 16 m round (a town's levelled lot holds hundreds)
+	var column_of := func(x: float, z: float) -> Array:
+		var key: Vector2i = Vector2i(floori(x / EDIT_BUCKET_M), floori(z / EDIT_BUCKET_M))
+
+		if not columns.has(key):
+			columns[key] = site_edits.filter(func(op): return floori((op[1].x - float(op[2])) / EDIT_BUCKET_M) <= key.x and key.x <= floori((op[1].x + float(op[2])) / EDIT_BUCKET_M) \
+					and floori((op[1].z - float(op[2])) / EDIT_BUCKET_M) <= key.y and key.y <= floori((op[1].z + float(op[2])) / EDIT_BUCKET_M))   # _bucket_add's squares, in order
+
+		return columns[key]
+	var surface := func(x: float, z: float) -> float: return _edited_height(x, z, column_of.call(x, z))
 
 	# In a cave the ground under the piece is the cave floor (physical world audit round 6, 23 Nov 2026: the generated surface is the hill over it, so
 	# every piece in a cave was refused as "too far above or below the ground" while the ghost showed it fits). A corner off the cave's air (in its
@@ -9568,7 +9615,8 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		var cave_y: float = at.y
 		surface = func(x: float, z: float) -> float:
 			var floor_y: float = float(cave_floor.call(Vector3(x, cave_y + CAVE_PROBE_UP_M, z)))
-			return _edited_height(x, z, site_edits) if is_nan(floor_y) else _edited_height(x, z, site_edits, floor_y)
+			var column: Array = column_of.call(x, z)
+			return _edited_height(x, z, column) if is_nan(floor_y) else _edited_height(x, z, column, floor_y)
 
 	var ground: float = float(surface.call(at.x, at.z)) if ground_height.is_valid() else at.y
 
@@ -31657,8 +31705,8 @@ func _hoe_verdict(peer: int, kind: int, code: int, at: Vector3, state: int, why:
 
 
 # Foundations level their ground (R-BUILD-FOUNDATION-LEVEL, Dave 19 Dec 2026): "an average height from where the foundation was set in the ground from
-# the grounds highest point to its lowes point. dead middle average, hard leveling with feathering level out 8 meters". Free and instant for now (Dave has
-# not picked a cost yet). Once a foundation (or its blueprint) is down, the ground under its footprint is cut and filled to its level and blends back to the
+# the grounds highest point to its lowes point. dead middle average, hard leveling with feathering level out 8 meters". Free (Dave 22 Dec
+# 2026: "leveling is free for this."). Once a foundation (or its blueprint) is down, the ground under its footprint is cut and filled to its level and blends back to the
 # land over FOUNDATION_FEATHER_M round it, a few edits each slow tick (each edit goes to every client and remeshes, as the garden's). Ground under or
 # near another building or a tree trunk in the blend is left as it is.
 const FOUNDATION_FEATHER_M := 8.0        # Dave: feathering out 8 m
@@ -33418,7 +33466,8 @@ func _dev_pending_tick(spent: float) -> void:
 
 
 # --- Testing only: place structures without a kit (for screenshots and rigs) -------------------------------------------------------------------------------------------
-# The server scene calls this for each `--dev-place=name@x,z,yaw[,lit]` argument (repeatable); nothing else calls it, so normal play never runs it. `name` is a structure
+# The server scene calls this for each `--dev-place=name@x,z,yaw[,lit]` argument (repeatable; `~12` for x or z: metres from the starter spawn; `plan:<name>`: a town
+# building plan, _dev_place_plan); nothing else calls it, so normal play never runs it. `name` is a structure
 # kind of structures.json (lean_to, rough_bed, fireplace, wall_torch, chandelier, chest, workbench ...), x and z world metres (the ground height is taken from the ground),
 # yaw degrees; the word `lit` lights a light or a fire, `coals` or `ash` lays a campfire burnt down to glowing coals or warm ash, and `firewood` or `log` makes a lit campfire
 # medium or large (its wood; weak wood, a small fire, without). A fire name (`campfire`) lays a campfire. Returns the world id, 0 when the name or the ground is unknown.
@@ -33434,8 +33483,8 @@ func dev_place(spec: String) -> int:
 	if nums.size() < 2:
 		return 0
 
-	var x: float = float(nums[0])
-	var z: float = float(nums[1])
+	var x: float = float(nums[0].trim_prefix("~")) + (respawn_point.x if nums[0].begins_with("~") else 0.0)   # ~ : metres from the starter spawn
+	var z: float = float(nums[1].trim_prefix("~")) + (respawn_point.z if nums[1].begins_with("~") else 0.0)
 	var yaw: float = float(nums[2]) if nums.size() > 2 and nums[2].is_valid_float() else 0.0
 	var lit: bool = nums.has("lit")
 	var y: float = float(ground_height.call(x, z))
@@ -33444,6 +33493,9 @@ func dev_place(spec: String) -> int:
 		return 0
 
 	var at: Vector3 = Vector3(x, y, z)
+
+	if name.begins_with("plan:"):
+		return _dev_place_plan(name.trim_prefix("plan:"), at, int(yaw))
 
 	if name == "campfire" and (nums.has("coals") or nums.has("ash")):   # a burnt-out bed: glowing coals (76) or warm ash (77), at the start of its time
 		var coals: bool = nums.has("coals")
@@ -33497,6 +33549,46 @@ func dev_place(spec: String) -> int:
 	_add_roof(entry)
 	_dirty = true
 	return _next_id - 1
+
+
+# Testing only (`--dev-place=plan:inn@x,z,yaw`): a whole town building plan (data/npcs/plans/<name>.json) laid as the town crew lays it and every
+# piece finished at once, for a grown town to measure the client's frame in (the GPU probe on Lane A). Returns the first piece's world id, 0 when
+# the plan is unknown or its first piece does not go there.
+func _dev_place_plan(plan_name: String, at: Vector3, yaw: int) -> int:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/plans/%s.json" % plan_name))
+	var pieces: Array = parsed.get("pieces", []) if typeof(parsed) == TYPE_DICTIONARY else []
+
+	if pieces.is_empty():
+		return 0
+
+	var first: Dictionary = pieces[0]
+	var got: Dictionary = crew_place_piece(int(first["bp"]), Vector3(at.x, NAN, at.z), (int(round(float(first["yaw"]))) + yaw) % 360, int(first.get("lift", 0)), "dev")
+
+	if not got.has("id"):
+		return 0
+
+	var sites: Array = [int(got["id"])]
+	var base: Vector3 = Vector3(at.x, float(got["y"]), at.z)
+	var turn: float = deg_to_rad(float(yaw))
+
+	for n in range(1, pieces.size()):
+		var piece: Dictionary = pieces[n]
+
+		if piece.has("len") or bool(piece.get("fit", false)):
+			continue   # a pipe run or a tap is laid from the hand, not by the crew
+
+		var spot: Vector3 = base + Vector3(float(piece["dx"]), float(piece["dy"]), float(piece["dz"])).rotated(Vector3.UP, turn)
+		var placed: Dictionary = crew_place_piece(int(piece["bp"]), spot, int(round(fposmod(float(piece["yaw"]) + float(yaw), 360.0))) % 360, int(piece.get("lift", 0)), "dev")
+
+		if placed.has("id"):
+			sites.append(int(placed["id"]))
+
+	for id in sites:
+		if _items.has(id) and _items[id].has("struct") and _items[id]["struct"].has("site"):
+			_finish_site(CREW_PEER, id)
+
+	print("server: dev-place plan %s: %d of %d pieces built" % [plan_name, sites.size(), pieces.size()])
+	return int(sites[0])
 
 
 # --- Hints (data/items/hints.json by Sal, HINTS_AND_CAMP_EVENTS_SPEC.md; Tyler 31 Oct 2026) ---

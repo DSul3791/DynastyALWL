@@ -11,6 +11,7 @@ extends Control
 
 const Sketch := preload("res://src/client/map_sketch.gd")
 const MapMarks := preload("res://src/client/map_marks.gd")
+const DisplaySettings := preload("res://src/client/display_settings.gd")   # the Auto-map switches (map_hidden)
 const LABELS_FROM_ZOOM := 1.0   # names are written from this zoom in; further out only the pictures
 
 const Net := preload("res://src/stream/terrain_net.gd")   # the map_pin_act kinds (protocol 173)
@@ -291,7 +292,7 @@ func _draw() -> void:
 		for mark in knowledge.marks[block]:
 			var spot: Vector2 = middle + (_world_to_sketch(Vector3(mark[1].x, 0.0, mark[1].y)) - centre) * zoom
 
-			if Rect2(Vector2.ZERO, size).grow(30.0).has_point(spot):
+			if Rect2(Vector2.ZERO, size).grow(30.0).has_point(spot) and DisplaySettings.map_shows(str(mark[0])):   # Esc > Settings > Auto-map (R-MAP-AUTO)
 				MapMarks.draw_mark(self, str(mark[0]), spot)
 
 				if zoom >= LABELS_FROM_ZOOM and str(mark[2]) != "":
