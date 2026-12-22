@@ -5,7 +5,7 @@ signal landed(at: Vector3, size: float)   # a felled tree reaches the ground: th
 # Tree felling sounds (client only). The Items thread makes a felled tree appear as its stump row (state 4, "fresh" while it
 # falls) and its logs, which swing down round the stump in 1.5 s (inventory_view._swing_down); this module hears the stump appear:
 #
-#   sound.trees.watch(items._world)           call about 4 times a second (terrain_client does)
+#   sound.trees.watch(items._world)           after a world row change (terrain_client, inventory_view world_serial)
 #   sound.trees.fall(at, length_m, radius_m)  the whole fall by hand: the crash at 1.5 s (Dave's recording; no generated creak or leaves since bug 198)
 #   sound.trees.chips(at, radius_m)           the stump spray (last blow)
 #
