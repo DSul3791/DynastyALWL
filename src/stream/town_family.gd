@@ -5,7 +5,7 @@ extends RefCounted
 #   key), so an old save gets the same values on every load and ServerTown._hire keeps its roll order.
 # - pay_day(t), once a pay day after the wage loop and before the tool and shop step: a house still owed whose owner (ids[0]) holds the
 #   owed sum in the purse is paid off on a roll of enterprising / 100. The town funds take the copper; the log and t.news say so.
-# - saving(t, rec): a worker or miner with enterprising save_from or more whose house is still owed keeps his copper (no shop walk),
+# - saving(t, rec): a worker or miner with enterprising save_from or more who owns (ids[0]) a house still owed keeps his copper (no shop walk),
 #   unless he lacks a main tool for his work.
 # - t.news: town news lines {day, text}, news_days game days each; the job board's Notices show the newest news_max (town_board.gd).
 # Data: data/npcs/family.json. Numbers are the thread's picks, open to Dave.
@@ -103,7 +103,7 @@ func saving(t: Dictionary, rec: Dictionary) -> bool:
 	for w in t.get("homes", {}):
 		var hh: Dictionary = t["homes"][w]
 
-		if int(hh.get("owed", 0)) > 0 and (hh.get("ids", []) as Array).has(str(rec.get("id", ""))):
+		if int(hh.get("owed", 0)) > 0 and not (hh.get("ids", []) as Array).is_empty() and str(hh["ids"][0]) == str(rec.get("id", "")):   # the owner only: pay_day takes the owner's purse (H1; couples pool in H2)
 			owes = true
 			break
 
@@ -115,6 +115,16 @@ func saving(t: Dictionary, rec: Dictionary) -> bool:
 			return false
 
 	return true
+
+
+# A house paid off by its daily mortgage (ServerTown._pay_inn) gets the same news line as one paid off early.
+func paid_by_days(t: Dictionary, hh: Dictionary) -> void:
+	var ids: Array = hh.get("ids", [])
+	var rec: Dictionary = town.staff.get(str(ids[0]), {}) if not ids.is_empty() else {}
+
+	if not rec.is_empty():
+		fill(t, rec)
+		add_news(t, "%s paid off %s house." % [full_name(rec), "her" if town._sex(rec) == "f" else "his"])
 
 
 func add_news(t: Dictionary, text: String) -> void:
