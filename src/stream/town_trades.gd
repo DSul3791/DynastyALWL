@@ -78,21 +78,23 @@ static func town_price(town, item: String) -> int:
 	return maxi(1, ceili(_value(town, item) * float(town.cfg.get("trades", {}).get("markup", 1.2))))
 
 
+# W for ONE item, in copper (a fraction for goods sold by the lot).
 static func _value(town, item: String) -> float:
 	if town.items == null or not ("table" in town.items) or town.items.table == null:
 		return 0.0
 
-	return float(town.items.table.entry(item).get("value", 0))
+	var row: Dictionary = town.items.table.entry(item)
+	return float(row.get("value", 0)) / maxf(float(row.get("sell_lot", 1)), 1.0)   # items.json value is the price of one sell_lot (wheat 1 for 1000)
 
 
-# rec sells n of item to the town at W: the goods onto the yard's piles, the copper from the funds to rec's purse (the funds may not go
-# below zero: the town pays what it has). The goods are handed over in person by the caller (at the warehouse). Returns the copper paid.
+# rec sells n of item to the town at W: the goods onto the yard's piles, the copper from the funds to rec's purse (the town pays only what it has
+# above one day's wages, so a big sale never leaves the next wage pay unpaid). The goods are handed over in person by the caller (at the warehouse). Returns the copper paid.
 static func town_sell(town, t: Dictionary, rec: Dictionary, item: String, n: int) -> int:
 	if n <= 0 or not t.has("yard"):
 		return 0
 
 	town._yard_goods(t, str(town.items.town_item_number(item)), n)
-	var pay: int = mini(floori(_value(town, item) * float(n)), int(t.get("funds_copper", 0)))
+	var pay: int = mini(floori(_value(town, item) * float(n)), maxi(int(t.get("funds_copper", 0)) - town._wages_a_day(t), 0))   # never the next day's wages
 	t["funds_copper"] = int(t.get("funds_copper", 0)) - pay
 	purse_add(rec, pay)
 	return pay
@@ -101,7 +103,7 @@ static func town_sell(town, t: Dictionary, rec: Dictionary, item: String, n: int
 # rec buys up to n of item from the town's stock at the town price, on the overdraft if need be (never refused for money). Returns how many.
 static func town_buy(town, t: Dictionary, rec: Dictionary, item: String, n: int) -> int:
 	var got: int = town._yard_take(t, item, n)
-	var cost: int = got * town_price(town, item)
+	var cost: int = ceili(_value(town, item) * float(got) * float(town.cfg.get("trades", {}).get("markup", 1.2))) if got > 0 else 0   # on the total: seeds sold by the thousand
 	t["funds_copper"] = int(t.get("funds_copper", 0)) + cost
 	purse_add(rec, -cost)
 	return got
@@ -166,8 +168,8 @@ static func said(town, t: Dictionary) -> String:
 	var sums: Dictionary = {}
 
 	for row in t.get("trades_ledger", []):
-		var s: Array = sums.get(str(row[1]), [str(row[2]), 0, 0, 0, 0])
-		sums[str(row[1])] = [s[0], int(s[1]) + int(row[3]), int(s[2]) + int(row[4]), int(s[3]) + int(row[5]), int(row[6])]
+		var s: Array = sums.get(str(row[1]), [str(row[2]), 0, 0, 0, 0, {}])
+		sums[str(row[1])] = [s[0], int(s[1]) + int(row[3]), int(s[2]) + int(row[4]), int(s[3]) + int(row[5]), int(row[6]), row[7] if row.size() > 7 else {}]   # the newest row's ledger_extra
 
 	if sums.is_empty():
 		return ""
@@ -175,6 +177,8 @@ static func said(town, t: Dictionary) -> String:
 	var out: Array = []
 
 	for n in sums:
-		out.append("%s (%s): income %d, costs %d, net %d, balance %d" % [n, sums[n][0], sums[n][1], sums[n][2], sums[n][3], sums[n][4]])
+		var ex: Dictionary = sums[n][5]
+		var lease: String = ", lease paid %d of %d" % [int(ex.get("lease_paid", 0)), int(ex.get("lease_price", 0))] if ex.has("lease_price") else ""   # the farmer's lease (T3b)
+		out.append("%s (%s): income %d, costs %d, net %d, balance %d%s" % [n, sums[n][0], sums[n][1], sums[n][2], sums[n][3], sums[n][4], lease])
 
 	return "\nTrades ledger, last %d days (Name (trade): income, costs, net, balance):\n%s" % [int(town.cfg.get("trades", {}).get("ledger_days", 7)), "\n".join(out)]
