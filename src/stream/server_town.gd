@@ -3338,7 +3338,8 @@ static func _next_site(job: Dictionary, r: Array) -> void:
 # A good the workers gather at no cost: free_goods, and for the camp (Lane A #2738: it waited on "16 stone still to buy") camp.gather, the
 # loose stone round the centre.
 func _gathered(job: Dictionary, item: String) -> bool:
-	return (cfg.get("free_goods", []) as Array).has(item) or (bool(job.get("camp", false)) and (cfg.get("camp", {}).get("gather", []) as Array).has(item))
+	return (cfg.get("free_goods", []) as Array).has(item) or (bool(job.get("camp", false)) and (cfg.get("camp", {}).get("gather", []) as Array).has(item)) \
+		or (str(job.get("kind", "")) == "farm" and (cfg.get("farm", {}).get("bees", {}).get("gather", []) as Array).has(item))   # the farmer's own bark and fibre (T3d)
 
 
 func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth: int = 0) -> int:
@@ -3405,7 +3406,9 @@ func _build_take(t: Dictionary, job: Dictionary, item: String, want: int, depth:
 # come from town stock (_build_take) onto the job's "bench" one at a time over the steps; all there: they are used up and it gives the
 # recipe's count. 0 until then.
 func _build_make(t: Dictionary, job: Dictionary, item: String, depth: int) -> int:
-	if depth > 3 or not (cfg.get("make_parts", []) as Array).has(item) or _smith_makes(t, item):
+	var own: bool = str(job.get("kind", "")) == "farm" and (cfg.get("farm", {}).get("bees", {}).get("make", []) as Array).has(item)   # the farmer's smoker and its pot (T3d)
+
+	if depth > 3 or not ((cfg.get("make_parts", []) as Array).has(item) or own) or _smith_makes(t, item):
 		return 0   # once the town has its smith, he makes the nails and hinges (Dave 20 Dec 2026): the site waits for his pile
 
 	var r: Dictionary = _part_recipe(item)
@@ -7138,15 +7141,168 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 		job["sown"] = int(job.get("sown", 0)) + did
 		return false
 
-	if not (job.get("pack", {}) as Dictionary).is_empty():   # 6. nothing else to do: the rest of the pack to the yard
+	if _farm_bees(t, job, f):   # 6. the bees: a smoker, wild hives, Wooden beehives at the field's edge, their honey (T3d)
+		return false
+
+	if not (job.get("pack", {}) as Dictionary).is_empty():   # 7. nothing else to do: the rest of the pack to the yard
 		job.erase("spot")
 		_to_yard(job)
 		return false
 
-	job["blocked_day"] = _day(_now())   # 7. nothing to do today: the crop grows, the season is wrong, or no seed
+	job["blocked_day"] = _day(_now())   # 8. nothing to do today: the crop grows, the season is wrong, or no seed
 	job.erase("spot")
 	_log(t, "the farm waits: %s" % waits)
 	return false
+
+
+# The farmer's bees (trade stage T3d; Dave 22 Dec 2026: "if they can find any be hives around they should gather them up using the smoker and
+# build some be hives around their gardens to improve yeilds"), when the field has no other work. In order: he makes his Bee smoker by hand
+# (its recipe: a clay pot from the town's clay, bark and twine he gathers); he looks for a wild hive within reach (bees.seek_m of the field),
+# walks there and takes it with the lit smoker (a plant fibre burnt); he builds a Wooden beehive at the field's edge (its blueprint: the wild
+# hive, lumber and twine from the town's stock) until bees.hives stand. Every bees.collect_days he takes their honey and wax to the yard.
+# Nothing of it to do today (no clay, no wild hive near): false, and bees wait till tomorrow. -> true when he did a bee step.
+func _farm_bees(t: Dictionary, job: Dictionary, f: Dictionary) -> bool:
+	var bc: Dictionary = cfg.get("farm", {}).get("bees", {})
+	var today: int = _day(_now())
+
+	if bc.is_empty() or not items.has_method("crew_find_wild_hive"):
+		return false
+
+	var hives: Array = (f.get("hives", []) as Array).filter(func(id): return items.crew_site_needs(int(id)).has("built"))
+	f["hives"] = hives
+
+	if not hives.is_empty() and today >= int(job.get("honey_day", 0)):   # the honey
+		if not _farm_go(job, "honey", items.crew_item_pos(int(hives[0])) if items.has_method("crew_item_pos") else _v3(_farm_hive_spot(f, 0))):
+			return true
+
+		var got: Array = []
+
+		for id in hives:
+			for row in items.crew_hive_collect(int(id), str(t["id"])):
+				job["pack"][str(items.town_item_number(str(row[0])))] = int(job["pack"].get(str(items.town_item_number(str(row[0]))), 0)) + int(row[1])
+				got.append("%d %s" % [int(row[1]), str(row[0])])
+
+		job["honey_day"] = today + int(bc.get("collect_days", 2))
+		_log(t, "the farmer took %s from the beehives" % (", ".join(got) if not got.is_empty() else "nothing (no honey yet)"))
+		return true
+
+	if hives.size() >= int(bc.get("hives", 2)) or int(job.get("bee_day", -1)) >= today:
+		return false
+
+	var farmer: Dictionary = staff.get(str((job.get("workers", []) as Array).front()) if not (job.get("workers", []) as Array).is_empty() else "", {})
+
+	if tools_of(farmer, "smoker") <= 0:   # 1. his smoker, made by hand
+		var was: int = _bench_size(job)
+		var made: int = _build_make(t, job, str(bc.get("smoker", "bee_smoker_dark")), 0)
+
+		if made > 0 and not farmer.is_empty():
+			(farmer["tools"] as Array).append({"id": str(bc.get("smoker", "bee_smoker_dark")), "class": "smoker", "uses": 1.0e6})
+			_log(t, "%s made a Bee smoker" % str(farmer.get("name", "the farmer")))
+			return true
+
+		if made <= 0 and _bench_size(job) == was:
+			job["bee_day"] = today
+			_log(t, "the farmer cannot make a Bee smoker yet (no clay pot or clay in the town's stock)")
+			return false
+
+		return true
+
+	if int(job["stock"].get("wild_beehive", 0)) <= 0:   # 2. a wild hive
+		if not job.has("bee_hive"):
+			var c: Dictionary = f["rect"]
+			var found: Array = items.crew_find_wild_hive(_v3(Vector2(float(c["x"]), float(c["z"]))), float(bc.get("seek_m", 250.0)), float(bc.get("reach_m", 2.5)))
+
+			if found.is_empty():
+				job["bee_day"] = today
+				_log(t, "the farmer found no wild hive within reach (%d m); he looks again tomorrow" % int(bc.get("seek_m", 250.0)))
+				return false
+
+			job["bee_hive"] = [int(found[0]), found[1].x, found[1].y, found[1].z]
+
+		var h: Array = job["bee_hive"]
+
+		if not _farm_go(job, "hive", Vector3(float(h[1]), float(h[2]), float(h[3]))):
+			return true
+
+		job.erase("bee_hive")
+
+		if _build_take(t, job, "plant_fibre", 1) > 0 and items.crew_take_hive(int(h[0])):   # the smoker's fill
+			job["stock"]["wild_beehive"] = int(job["stock"].get("wild_beehive", 0)) + 1
+			_log(t, "the farmer smoked a wild hive calm and took it")
+
+		return true
+
+	var spot: Vector2 = _farm_hive_spot(f, int(f.get("hive_try", 0)))   # 3. a Wooden beehive at the field's edge
+
+	if not _farm_go(job, "build", _v3(spot)):
+		return true
+
+	for row in bc.get("cost", [["lumber", 4], ["twine", 2]]):
+		while int(job["stock"].get(str(row[0]), 0)) < int(row[1]):
+			var got_n: int = _build_take(t, job, str(row[0]), int(row[1]) - int(job["stock"].get(str(row[0]), 0)))
+
+			if got_n <= 0:
+				job["bee_day"] = today
+				_log(t, "the farmer waits for %s to build a beehive" % str(row[0]))
+				return false
+
+			job["stock"][str(row[0])] = int(job["stock"].get(str(row[0]), 0)) + got_n
+
+	var placed: Dictionary = items.crew_place_site("wooden_beehive", _v3(spot), 0, str(t["id"]))
+
+	if not placed.has("id"):
+		f["hive_try"] = int(f.get("hive_try", 0)) + 1
+
+		if int(f["hive_try"]) >= 8:
+			f["hive_try"] = 0
+			job["bee_day"] = today
+
+		return true
+
+	for row in [["wild_beehive", 1]] + (bc.get("cost", [["lumber", 4], ["twine", 2]]) as Array):
+		var put: int = items.crew_site_add(int(placed["id"]), str(row[0]), int(row[1]))
+		job["stock"][str(row[0])] = int(job["stock"].get(str(row[0]), 0)) - put
+
+	if items.crew_site_needs(int(placed["id"])).has("built"):
+		hives.append(int(placed["id"]))
+		f["hives"] = hives
+		f["hive_try"] = int(f.get("hive_try", 0)) + 1
+		job["honey_day"] = today + int(bc.get("collect_days", 2))
+		_log(t, "the farmer built a Wooden beehive by the field (%d of %d)" % [hives.size(), int(bc.get("hives", 2))])
+
+	return true
+
+
+# Where a farm errand takes the farmer: the first step sets the spot and he walks there (steps add only at his work spot, _at_work); the next
+# step, with him there, does it. -> true when he is there.
+func _farm_go(job: Dictionary, what: String, at: Vector3) -> bool:
+	if str(job.get("bee_go", "")) == what and _farmer_at(job):
+		job.erase("bee_go")
+		return true
+
+	job["bee_go"] = what
+	job["spot"] = [at.x, at.z]
+	return false
+
+
+func _farmer_at(job: Dictionary) -> bool:
+	for id in job.get("workers", []):
+		if _at_work(staff.get(str(id), {}), job):
+			return true
+
+	return (job.get("workers", []) as Array).is_empty()
+
+
+# The beehive spots: outside the field's long sides (bees.edge_m out), at a quarter and three quarters of its length; n wraps round them.
+func _farm_hive_spot(f: Dictionary, n: int) -> Vector2:
+	var r: Dictionary = f["rect"]
+	var dir: Vector2 = Vector2.from_angle(float(r["dir"]))
+	var c: Vector2 = Vector2(float(r["x"]), float(r["z"]))
+	var edge: float = float(r["half_w"]) + float(cfg.get("farm", {}).get("bees", {}).get("edge_m", 2.0))
+	var k: int = posmod(n, 8)
+	var along: float = float(r["half_l"]) * [-0.5, 0.5, -0.5, 0.5, -0.25, 0.25, -0.75, 0.75][k]
+	var side: float = 1.0 if k % 4 < 2 else -1.0
+	return c + dir * along + dir.orthogonal() * side * edge
 
 
 # The farmer's tool classes that are not broken (a harvest without its tool gives half, as for a player).
