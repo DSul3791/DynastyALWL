@@ -104,7 +104,7 @@ Order of work: (1) the open mechanical work in the sections above, (2) T1 to T4,
 Design and state: [TOWN_WORK_SYSTEM.md](design/TOWN_WORK_SYSTEM.md) ("What exists now and build stages") and [TOWN_ECONOMY.md](design/TOWN_ECONOMY.md). Each item starts with a gap check against that state.
 
 T1. **Resource gathering.** Town workers log, mine, quarry and haul by themselves. Exists (not yet played): logging, the mine plan and ore veins stages 1 to 4, wagon hauling.
-T2. **Tool making.** The town makes its own tools (make before buy). Exists (not yet played): the town smithy and the tool rule (two of the main tool).
+T2. **Tool making.** The town makes its own tools (make before buy). Exists (not yet played): the town smithy and the tool rule (two of the main tool). Built 22 Dec (not yet played): shovels, the smith mends worn copper and iron tools, the iron tier with the Improved smithy (TOWN_WORK_SYSTEM.md "Built (T2 tool making").
 T3. **Worker housing.** Workers live at the inn or buy a house. Exists: the day cycle (home or inn), the "Inn (rustic)" plan. Not built: buying a house.
 T4. **Town expansion by the town planner.** Pax plans and lays the next roads, lots and buildings as the town grows (R-NPC-TOWN-GROWTH). Exists: the build order ladder and the upgrade gate (money, staff, guards).
 T5. **Town trades: shops, lots and yards.** Hunters, gatherers, bakers, butchers and the other trades each get a shop on a lot with a yard for its stations. Design v1.10: `/mnt/project-files/town-trades/Town_Trades_Design.md`. **Dave only**: approve the design before the build starts.
