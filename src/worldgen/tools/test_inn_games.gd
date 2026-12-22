@@ -36,7 +36,10 @@ class FakeItems:
 		return pos.get(peer, null)
 
 	func item_pos_of(id: int) -> Variant:
-		return Vector3.ZERO if id == 40 or id == 41 else null
+		if id == 40 or id == 41:   # TABLE, CHEST
+			return Vector3.ZERO
+
+		return null
 
 	func struct_kind_of(id: int) -> String:
 		return "table" if id == 40 else ("chest" if id == 41 else "")   # TABLE, CHEST
