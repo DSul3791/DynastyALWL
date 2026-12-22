@@ -13,11 +13,20 @@ extends SceneTree
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const TownScript := preload("res://src/stream/server_town.gd")
+const TownTrades := preload("res://src/stream/town_trades.gd")
 
 const DIR := "user://test_farm_crew"
 const DAY := 86400.0
 
 var failures: int = 0
+
+
+class Kitchen:
+	func has_shop(_id: String) -> bool:
+		return true
+
+	func pay_in(_id: String, _copper: int) -> void:
+		pass
 var clock: Array = [100.0 * DAY + 9.0 * 3600.0]
 var season: Array = ["winter"]
 var rain: Array = [0.0]
@@ -144,7 +153,42 @@ func _init() -> void:
 	town._start_tools(fresh)
 	check(town.tools_of(fresh, "hoe") == 2 and town.tools_of(fresh, "sickle") == 0 and (fresh["tools"] as Array).size() == 2, "a new farmer brings two hoes; no stone sickle (retired): the smith makes his")
 	_bees(town, items, t, job, farms[0])
+	_money(town, items, t, job)
 	_end()
+
+
+# 7. The farm's money (trade stage T3b): his harvest sold to the town at the yard, his winter store kept, a lease payment, seed bought back.
+func _money(town, items, t: Dictionary, job: Dictionary) -> void:
+	t["yard"] = {"x": 0.0, "z": -40.0, "dir": 0.0, "half_l": 12.0, "half_w": 8.0, "goods": [], "piles": {}}
+	t["funds_copper"] = 5000
+	var farmer: Dictionary = town.staff["town_9_npc9"]
+	farmer["purse"] = 0
+	farmer["ledger_extra"] = {"lease_price": 300, "lease_paid": 0, "lease_left": 300}
+	var turnip: String = str(items.town_item_number("turnip"))
+	job["pack"] = {turnip: 200}
+	job["deliver"] = true
+	town._deliver(t, job)
+	check(int(job["own"].get("turnip", 0)) == 60 and town._yard_count(t, "turnip") == 140 and not bool(job["deliver"]), "60 turnips kept for his winter, 140 sold onto the yard (%s)" % str(t["log"].back()))
+	check(int(farmer["ledger_extra"]["lease_paid"]) > 0 and int(farmer["ledger_extra"]["lease_left"]) == 300 - int(farmer["ledger_extra"]["lease_paid"]) and int(farmer["purse"]) >= 20, "a payment on the lease from his purse (%s)" % str(farmer["ledger_extra"]))
+	check(int(t["funds_copper"]) < 5000, "the town paid for the turnips (funds %d)" % int(t["funds_copper"]))
+	t["staff"] = ["town_9_npc9"]
+	TownTrades.ledger_day(town, t, town._day(clock[0]))
+	check(TownTrades.said(town, t).contains("lease paid %d of 300" % int(farmer["ledger_extra"]["lease_paid"])), "the admin town report shows his lease (%s)" % TownTrades.said(town, t))
+	town._yard_goods(t, str(items.town_item_number("turnip_seeds")), 3000)
+	job["stock"] = {}
+	var purse: int = int(farmer["purse"])
+	var at: Vector3 = Vector3(float(t["farms"][0]["rect"]["x"]), 10.0, float(t["farms"][0]["rect"]["z"]))
+	var f: Dictionary = t["farms"][0]
+	f["last"]["0"] = "wheat"
+	check(not town._farm_buy_seed(t, job, f, 0, 1, false, at) and int(job.get("seed_day", -1)) == town._day(clock[0]), "a wheat block with one empty square metre: no turnip seed bought for it")
+	job.erase("seed_day")
+	check(town._farm_buy_seed(t, job, f, 0, 100, true, at) and str(job.get("bee_go", "")) == "seed", "an empty block, no seed: he walks to the yard")
+	check(town._farm_buy_seed(t, job, f, 0, 100, true, at) and int(job["stock"].get("turnip_seeds", 0)) == 3000 and int(farmer["purse"]) < purse, "he buys the block's turnip seed from the town (%s)" % str(t["log"].back()))
+	var before: int = int(farmer["purse"])
+	town.trade = Kitchen.new()   # Marga's kitchen takes the meals' copper
+	town._buy_meals(farmer, 0)
+	town.trade = null
+	check(int(farmer["purse"]) < before, "no wage, but his meals come from his purse (%d -> %d)" % [before, int(farmer["purse"])])
 
 
 # 6. The bees (trade stage T3d): his smoker by hand, a wild hive in reach taken, a Wooden beehive at the field's edge, its honey to the yard.

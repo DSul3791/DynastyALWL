@@ -13,8 +13,8 @@ extends RefCounted
 
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file: whole-file writes
-const TownTrades := preload("res://src/stream/town_trades.gd")   # the trades: vendors move in, purse with overdraft, ledger (Town_Trades_Design.md T2)
 const TownGrowth := preload("res://src/stream/town_growth.gd")   # growth stages, side streets, house lots
+const TownTrades := preload("res://src/stream/town_trades.gd")   # the trades: vendors move in, purse with overdraft, ledger (Town_Trades_Design.md T2)
 const TownTemple := preload("res://src/stream/town_temple.gd")   # the town temple, its keeper and her talk (G6)
 const SurveyLine := preload("res://src/shared/survey_line.gd")   # the log section's planting grid: distance from the road
 const HuntScript := preload("res://src/stream/town_hunt.gd")   # the town hunter (Town trades design T4a)
@@ -2048,7 +2048,7 @@ func _pay_inn(t: Dictionary, rec: Dictionary) -> void:
 # (day.meal_vendor, Marga's kitchen) as coin into her purse; the rest is the worker's pocket money (rec "purse", kept for later stages).
 func _buy_meals(rec: Dictionary, wage: int) -> void:
 	var dc: Dictionary = cfg.get("day", {})
-	var meals: int = mini(int(dc.get("meals_copper", 16)), wage)
+	var meals: int = int(dc.get("meals_copper", 16)) if TownTrades.is_trade(self, rec) else mini(int(dc.get("meals_copper", 16)), wage)   # a tradesperson pays his meals from his purse, on the overdraft if need be (the farmer has no wage, T3b)
 	var from_town: int = _larder_meals(town_of(str(rec.get("town", ""))), meals)   # the town's own food first (forage), Marga the outside share
 	var outside: int = meals - from_town
 
@@ -5984,6 +5984,10 @@ func _deliver(t: Dictionary, job: Dictionary) -> void:
 		_unload(t, job)
 		return
 
+	if str(job.get("kind", "")) == "farm" and not _farm_holder(job).is_empty():
+		_farm_sell(t, job)   # the farmer sells his harvest to the town (T3b)
+		return
+
 	var said: Array = []
 	var d: Dictionary = _drop_of(t, int(job.get("deliver_to", 0)))
 
@@ -8781,6 +8785,9 @@ func _start_farmer(t: Dictionary, fc: Dictionary) -> void:
 
 	t["funds_copper"] = int(t.get("funds_copper", 0)) - cost
 	var job: Dictionary = _farm_job(t, 0)
+	var lc: Dictionary = fc.get("lease", {})
+	var price: int = int(lc.get("field_copper", 0)) + cost   # T3b (Dave 22 Dec 2026: "they get a lease for the land from the town"): the land and the start seed
+	rec["ledger_extra"] = {"lease_price": price, "lease_paid": 0, "lease_left": price}
 
 	for item in bag:
 		job["stock"][str(item)] = int(job["stock"].get(str(item), 0)) + int(bag[item])
@@ -8789,7 +8796,7 @@ func _start_farmer(t: Dictionary, fc: Dictionary) -> void:
 		roster_changed.call()
 
 	_dirty = true
-	_log(t, "%s brought his start seed (%s) for %d copper from the funds" % [str(rec["name"]), ", ".join(bag.keys().map(func(k): return "%d %s" % [int(bag[k]), str(k)])), cost])
+	_log(t, "%s brought his start seed (%s) for %d copper from the funds; his lease is %d copper" % [str(rec["name"]), ", ".join(bag.keys().map(func(k): return "%d %s" % [int(bag[k]), str(k)])), cost, price])
 
 
 # The value (W) of n of an item: items.json value is the price of one sell_lot.
@@ -8914,6 +8921,9 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 		var sow_id: String = str(pick[1]) if not pick.is_empty() else ""
 
 		if sow_id == "":
+			if _farm_buy_seed(t, job, f, i, empty, empty == cells.size(), at):
+				return false   # to the yard for seed, or bought it
+
 			waits = "not the season to sow" if not _farm_seed(job, f, i, empty == cells.size(), Vector3.INF).is_empty() else "no seed for the empty ground"
 			continue
 
@@ -9118,6 +9128,101 @@ func _farm_hive_spot(f: Dictionary, n: int) -> Vector2:
 	var along: float = float(r["half_l"]) * [-0.5, 0.5, -0.5, 0.5, -0.25, 0.25, -0.75, 0.75][k]
 	var side: float = 1.0 if k % 4 < 2 else -1.0
 	return c + dir * along + dir.orthogonal() * side * edge
+
+
+# --- The farm's money (trade stage T3b; Dave 22 Dec 2026: "they get a lease for the land from the town and after each harvest they can sell
+# what they will to the town and then they can make payments towards the lease"; "all trades people including hunters, farmers etc get an
+# unlimited overdraft limit"). His purse is a trades purse (town_trades.gd): his meals come out of it, below zero if need be. ---
+
+# The farmer who holds the farm order ({} when none).
+func _farm_holder(job: Dictionary) -> Dictionary:
+	for id in job.get("workers", []):
+		var rec: Dictionary = staff.get(str(id), {})
+
+		if str(rec.get("role", "")) == "farmer":
+			return rec
+
+	return {}
+
+
+# At the yard: first his own winter store (farm.lease.own_keep, kept in job.own; T3c moves it to his root cellar), then the rest sold to the
+# town at W (TownTrades.town_sell: onto the yard's piles, the copper from the funds), then a lease payment from his purse.
+func _farm_sell(t: Dictionary, job: Dictionary) -> void:
+	var rec: Dictionary = _farm_holder(job)
+	var lc: Dictionary = cfg.get("farm", {}).get("lease", {})
+	var own: Dictionary = job.get("own", {})
+	var said: Array = []
+	var paid_in: int = 0
+
+	for num in job.get("pack", {}):
+		var item: String = items.town_item_id(int(num))
+		var n: int = int(job["pack"][num])
+		var keep: int = clampi(int(lc.get("own_keep", {}).get(item, 0)) - int(own.get(item, 0)), 0, n)
+
+		if keep > 0:
+			own[item] = int(own.get(item, 0)) + keep
+			n -= keep
+
+		if n > 0:
+			paid_in += TownTrades.town_sell(self, t, rec, item, n)
+			said.append("%d %s" % [n, item])
+
+	job["own"] = own
+	job["pack"] = {}
+	job["deliver"] = false
+	job.erase("deliver_to")
+	_dirty = true
+	var ex: Dictionary = rec.get("ledger_extra", {})
+	var pay: int = 0
+
+	if int(ex.get("lease_left", 0)) > 0:
+		pay = mini(int(ex["lease_left"]), floori(float(maxi(int(rec.get("purse", 0)) - int(lc.get("purse_keep", 20)), 0)) * float(lc.get("pay_share", 0.5))))
+
+	if pay > 0:
+		TownTrades.purse_add(rec, -pay)
+		t["funds_copper"] = int(t.get("funds_copper", 0)) + pay
+		ex["lease_paid"] = int(ex.get("lease_paid", 0)) + pay
+		ex["lease_left"] = int(ex["lease_left"]) - pay
+
+	_log(t, "%s sold %s to the town for %d copper%s; purse %d copper" % [str(rec.get("name", "the farmer")), ", ".join(said) if not said.is_empty() else "nothing", paid_in,
+		"; %d paid on the lease (%d left)" % [pay, int(ex.get("lease_left", 0))] if pay > 0 else "", int(rec.get("purse", 0))])
+
+
+# No seed for block i's `empty` square metres in season: he walks to the yard and buys their sowing of a crop the block may take (_farm_seed's
+# list: a block with a crop on it, more of that crop; an empty one, farm.crops, its last crop last) that the town holds seed for
+# (TownTrades.town_buy, at the town price, on the overdraft if need be; Dave: "will buy seeds from the warehouse"). -> true when it is a step.
+func _farm_buy_seed(t: Dictionary, job: Dictionary, f: Dictionary, i: int, empty: int, all_empty: bool, at: Vector3) -> bool:
+	var rec: Dictionary = _farm_holder(job)
+
+	if rec.is_empty() or not t.has("yard") or int(job.get("seed_day", -1)) >= _day(_now()):
+		return false
+
+	var want: Array = []
+	var last: String = str(f.get("last", {}).get(str(i), ""))
+	var crops: Array = (cfg.get("farm", {}).get("crops", []) as Array).filter(func(c): return str(c) != last) + ([last] if last != "" else [])
+
+	for crop in ([last] if not all_empty and last != "" else crops):
+		for sow_id in items.crew_crop_seeds(str(crop)):
+			var need: int = maxi(int(items.crew_sow_count(str(sow_id))), 1)
+
+			if items.crew_sowable_now(str(sow_id), at) and _yard_count(t, str(sow_id)) >= need:
+				want = [str(sow_id), need * empty]
+				break
+
+		if not want.is_empty():
+			break
+
+	if want.is_empty():
+		job["seed_day"] = _day(_now())
+		return false
+
+	if not _farm_go(job, "seed", _goods_spot(t["yard"], 0)):
+		return true
+
+	var got: int = TownTrades.town_buy(self, t, rec, str(want[0]), int(want[1]))
+	job["stock"][str(want[0])] = int(job["stock"].get(str(want[0]), 0)) + got
+	_log(t, "%s bought %d %s from the town; purse %d copper" % [str(rec.get("name", "the farmer")), got, str(want[0]), int(rec.get("purse", 0))])
+	return true
 
 
 # The farmer's tool classes that are not broken (a harvest without its tool gives half, as for a player).
