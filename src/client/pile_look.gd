@@ -217,7 +217,7 @@ static func _cone_mesh(kind: Dictionary, count: int, seed_id: int, unit_kg: floa
 		var strays: int = clampi(int(shown / 12.0), 1, 24)
 		var body: int = shown - strays
 		var skin: float = PI * radius * sqrt(radius * radius + 1.44 * height * height)
-		var grown: float = maxf(piece_m, minf(max_piece, piece_m * pow(float(count) / float(maxi(flat_max, 1)), 1.0 / 3.0)))   # pieces grow from the spill's size, so the 13th stone does not swap them all for bigger ones (gate review #2237)
+		var grown: float = maxf(piece_m, minf(max_piece, piece_m * pow(float(count) / float(maxi(flat_max, FLAT_MAX)), 1.0 / 3.0)))   # pieces grow from the spill's size, so the 13th stone does not swap them all for bigger ones (gate review #2237); from FLAT_MAX even when flat_max is 0, so a small sand heap keeps its 5 cm pieces (review #2770)
 		var size_base: float = clampf(sqrt(skin * SKIN_COVER / float(body)), minf(piece_m * 0.7, max_piece), grown)
 		var spacing: float = sqrt(PI / float(body))   # between neighbours on the unit disc
 
