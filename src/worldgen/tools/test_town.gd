@@ -849,6 +849,7 @@ func _test_veins() -> void:
 	check(town._finds_said(t).contains("copper vein 112 m") and town._finds_said(t).contains("to be mined: pit"), "the town report lists the find (%s)" % town._finds_said(t))
 
 
+
 # The forage fake: a few harvest plants and the food item numbers (crew_forage_find / crew_forage_take), and FakeGather's loose stones.
 class ForageItems extends FakeGather:
 	var plants: Array = []   # [key, pos, item, count]; a picked plant leaves the list
@@ -1041,6 +1042,7 @@ func _test_hunt() -> void:
 	town.hunt.plan(t, rec, npc)
 	check(int(rec["hunt"]["i"]) == i0 + 1, "worked out: he checks the snare")
 	npcs.npcs.erase(id)
+
 
 
 # The town butcher (Town trades design T4b): hired once his shop stands; fetches the whole game from the yard, dresses it at his shop
