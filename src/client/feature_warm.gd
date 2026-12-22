@@ -15,6 +15,9 @@ extends Node3D
 #    features, before most of the list was drawn. A surface's pipeline is keyed by its mesh's vertex format and primitive as well as its
 #    shader, so a material on the box warmed the shader but not the world surface's pipeline. A material is now recorded with the format
 #    and primitive of each ArrayMesh surface it is drawn on (meta "shape"), and replayed on a small mesh made with that same format.
+# 4. #2791 (Lane A 5b26e5fb join 2: first draw frame 14 1106 ms, "inventory: world items 1073", first shown log_bench near the spawn): the
+#    last join's model files (MODEL_LIST) are read on a loader thread, one at a time, while the features and materials are drawn, and handed
+#    to ModelFiles, so a placed piece near the spawn reads no .glb on the main thread.
 
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 const LookSettings := preload("res://src/client/look_settings.gd")
@@ -24,6 +27,9 @@ const WindCueScript := preload("res://src/client/wind_cue.gd")
 const DIR := "user://shader_warm/"
 const SHIPPED_DIR := "res://assets/shader_warm/"   # a starting list made from a recorded join, so a first start replays too
 const MAX_FILES := 600
+const MODEL_LIST := DIR + "model_files.json"   # the model files the last joins read (ModelFiles.read_files), newest kept
+const MAX_MODELS := 80
+const ModelFiles := preload("res://src/client/model_files.gd")
 
 var _frames: int = 0
 var _last_msec: int = 0
@@ -35,7 +41,15 @@ var _pieces: Array[Node] = []          # the last batch's pieces, freed when the
 var _shape_meshes: Dictionary = {}     # "format primitive" -> ArrayMesh made with that vertex format (null: could not be made)
 var _shaped: int = 0                   # replayed materials drawn on their own vertex format
 var _kept: Array = []                  # the replayed materials, alive until the first world draw is done
-var _stopped: bool = false
+var _stopped: bool = false             # the welcome came (stop): nothing more is drawn or read
+var _materials_done: bool = false      # every feature step and every recorded material drawn
+var _model_files: PackedStringArray = PackedStringArray()
+var _next_model: int = 0
+var _model_file: String = ""           # the file a loader thread reads now
+var _model_path: String = ""
+var _models_read: int = 0
+var _models_done: bool = false
+var _models_msec: int = 0
 var _box: MeshInstance3D
 var _environment: Environment
 var _target: Environment               # the game's look; the stand-in's environment takes its features one a frame
@@ -78,6 +92,8 @@ func setup(quality: int) -> void:
 	add_child(camera)
 	camera.current = true
 	_files = _list()
+	_model_files = _model_list()
+	_models_msec = Time.get_ticks_msec()
 	FreezeWatchScript.printer.line("Terrain client: feature warm: %d recorded materials to draw" % _files.size())
 	_last_msec = Time.get_ticks_msec()
 	_counts()
@@ -86,7 +102,7 @@ func setup(quality: int) -> void:
 # True once every renderer feature (shadows, SSAO, glow, TAA, the look, the sky, the wind cue) is on and drawn and every recorded material
 # has been drawn once, or the warm has stopped (terrain_client _connect_after_warm).
 func warm_done() -> bool:
-	return _stopped
+	return _stopped or (_materials_done and _models_done)
 
 
 # The welcome came: nothing more is drawn; the replayed materials stay until done() (the welcome's own share their shaders).
@@ -106,6 +122,13 @@ func _process(_delta: float) -> void:
 	var took: int = now - _last_msec
 	FreezeWatchScript.printer.line("Terrain client: feature warm frame %d took %d ms after %s, pipelines built: %s" % [_frames, took, _last_what, _counts()])
 	_last_msec = now
+	_model_step()
+
+	if _materials_done:
+		if _models_done:
+			set_process(false)
+
+		return
 
 	if not _feature_steps.is_empty():
 		_last_what = _feature_steps.pop_front()
@@ -116,8 +139,7 @@ func _process(_delta: float) -> void:
 
 	if _next_file >= _files.size():
 		FreezeWatchScript.printer.line("Terrain client: feature warm: all %d recorded materials drawn (%d on their own mesh format)" % [_files.size(), _shaped])
-		_stopped = true
-		set_process(false)
+		_materials_done = true
 		visible = false
 		return
 
@@ -133,6 +155,43 @@ func _process(_delta: float) -> void:
 		_next_file += 1
 
 	_last_what = "recorded materials %d to %d of %d" % [first + 1, _next_file, _files.size()]
+
+
+# One loader-thread read at a time (no sub-threads: dynasty_body.gd, the join hang); a read file goes to ModelFiles.
+func _model_step() -> void:
+	if _models_done:
+		return
+
+	if _model_path != "":
+		var status: int = ResourceLoader.load_threaded_get_status(_model_path)
+
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return
+
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			var packed: PackedScene = ResourceLoader.load_threaded_get(_model_path) as PackedScene
+
+			if packed != null:
+				ModelFiles.remember(_model_file, packed)
+				_models_read += 1
+
+		_model_path = ""
+
+	while _next_model < _model_files.size():
+		var file: String = _model_files[_next_model]
+		_next_model += 1
+		var path: String = ModelFiles.path_of(file)
+
+		if ModelFiles.has_scene(file) or not ResourceLoader.exists(path):
+			continue
+
+		if ResourceLoader.load_threaded_request(path, "", false) == OK:
+			_model_file = file
+			_model_path = path
+			return
+
+	_models_done = true
+	FreezeWatchScript.printer.line("Terrain client: feature warm: %d of %d model files read in %d ms" % [_models_read, _model_files.size(), Time.get_ticks_msec() - _models_msec])
 
 
 func _free_pieces() -> void:
@@ -400,8 +459,40 @@ static func record(root: Node) -> int:
 		if copy != null and ResourceSaver.save(copy, DIR + file) == OK:
 			written += 1
 
-	FreezeWatchScript.printer.line("Terrain client: feature warm: recorded %d new materials (%d seen, %d on file before) in %d ms" % [written, found.size(), have.size(), Time.get_ticks_msec() - t0])
+	var models: int = _record_models()
+	FreezeWatchScript.printer.line("Terrain client: feature warm: recorded %d new materials (%d seen, %d on file before), %d model files, in %d ms" % [written, found.size(), have.size(), models, Time.get_ticks_msec() - t0])
 	return written
+
+
+# The model files read this run go first in MODEL_LIST, then the older ones, at most MAX_MODELS. Returns how many are listed.
+static func _record_models() -> int:
+	var files: PackedStringArray = ModelFiles.read_files()
+	files.sort()
+
+	for file in _model_list():
+		if not files.has(file):
+			files.append(file)
+
+	files = files.slice(0, MAX_MODELS)
+	var out: FileAccess = FileAccess.open(MODEL_LIST, FileAccess.WRITE)
+
+	if out == null:
+		return 0
+
+	out.store_string(JSON.stringify(Array(files)))
+	out.close()
+	return files.size()
+
+
+static func _model_list() -> PackedStringArray:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MODEL_LIST)) if FileAccess.file_exists(MODEL_LIST) else null
+	var out: PackedStringArray = PackedStringArray()
+
+	if parsed is Array:
+		for file in parsed:
+			out.append(str(file))
+
+	return out
 
 
 # [material, shape] pairs: shape is [format, primitive] of the ArrayMesh surface the material draws (_shape_of), or [] (replayed on the box).

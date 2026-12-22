@@ -39,6 +39,7 @@ func _init() -> void:
 
 	check(custom > 0, "the list has custom shaders")
 	_check_shapes()
+	_check_model_memory()
 	print("test_shader_pool: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -121,3 +122,15 @@ func _check_shapes() -> void:
 	check(plain.size() == 1 and (plain[0][1] as Array).is_empty(), "a primitive mesh's material is recorded without a shape (drawn on the box)")
 	box.free()
 	warm.free()
+
+
+# #2791: a model file the feature warm read is handed to ModelFiles and kept; one already looked up keeps what it has; read_files lists it.
+func _check_model_memory() -> void:
+	var ModelFiles = load("res://src/client/model_files.gd")
+	var packed: PackedScene = PackedScene.new()
+	check(not ModelFiles.has_scene("test_shader_pool_warm.glb"), "an unread file is not held")
+	ModelFiles.remember("test_shader_pool_warm.glb", packed)
+	check(ModelFiles.has_scene("test_shader_pool_warm.glb") and ModelFiles.scene("test_shader_pool_warm.glb") == packed, "a warm-read file is held and given back")
+	ModelFiles.remember("test_shader_pool_warm.glb", PackedScene.new())
+	check(ModelFiles.scene("test_shader_pool_warm.glb") == packed, "a file already held keeps what it has")
+	check(ModelFiles.read_files().has("test_shader_pool_warm.glb"), "read_files lists it for the next join")

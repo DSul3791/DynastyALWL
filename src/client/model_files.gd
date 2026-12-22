@@ -342,3 +342,26 @@ static func _strip(node: Node) -> void:
 				child.free()
 			else:
 				(child as MeshInstance3D).mesh = null
+
+
+# The feature warm (feature_warm.gd) reads the last join's model files on a loader thread while the client waits behind the Joining window, and
+# hands each one here: a row near the spawn then finds its file read (#2791, Lane A 22 Dec 2026: a first-draw frame of 1106 ms, "inventory:
+# world items 1073", first shown log_bench). A file already looked up keeps what it has.
+static func remember(file: String, packed: PackedScene) -> void:
+	if not _scenes.has(file):
+		_scenes[file] = packed
+
+
+static func has_scene(file: String) -> bool:
+	return _scenes.has(file)
+
+
+# The model files read in this run (for the next join's warm), in no set order.
+static func read_files() -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+
+	for file in _scenes:
+		if _scenes[file] != null:
+			out.append(str(file))
+
+	return out
