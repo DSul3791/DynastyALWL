@@ -8388,6 +8388,18 @@ func crew_wagon_follow(wagon_id: int, lead: Vector3, horse: int, step_m: float =
 	return true
 
 
+# The item ids that fill a recipe need for `item_id` in the town's stock (T5 inn rows): an ingredient group's members (wood_species.json
+# ingredient_groups: "fruit" is the berries and apples), else the item itself.
+func town_fills(item_id: String) -> Array:
+	var out: Array = []
+
+	for number in table.group_members(table.number_of(item_id)):
+		if table.id_of(int(number)) != "":
+			out.append(table.id_of(int(number)))
+
+	return out if not out.is_empty() else [item_id]
+
+
 # A tool's class and uses when new (items.json tool_class, durability): {"class", "uses"}, {} for no tool.
 func town_tool(item_id: String) -> Dictionary:   # "repair": items.json repair costs ([] = never mended), "station": where (T2 town tool care)
 	var row: Dictionary = table.entry(item_id)

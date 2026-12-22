@@ -906,10 +906,188 @@ func _innkeeper_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 		return {"away": true}
 
+	var cooking: Dictionary = _inn_cook_plan(t, rec, npc)   # a batch due: he cooks it in person in the inn's kitchen (T5)
+
+	if not cooking.is_empty():
+		return cooking
+
 	if Vector2(counter.x - npc["pos"].x, counter.z - npc["pos"].z).length() > 0.6:
 		return {"goal": _via_road(rec, npc, counter), "mps": 1.3}
 
 	return {"face": _inn_spot(t, ic.get("face_at", [0.0, 0.0])), "work": false}
+
+
+# T5 inn rows from the trades (Town_Trades_Design.md 7.2, Dave approved the build 22 Dec 2026). Once a game hour: an inn row
+# (inn_staff.rows) is town-made when the town has staff of its trade and the larder (the yard piles and the warehouse crates) holds a batch
+# (a "fire" row also needs fuel: _inn_fuel_ok). In an hour when an innkeeper is on shift in the inn, a town-made row stops refilling from
+# nothing on each innkeeper's shelf and gets rows_a_hour batches due; the others refill as before, so no shelf stands empty while a trade, its
+# goods or the cook are missing. The innkeeper cooks the due batches in person (Dave's rule: NPCs act in person; _inn_cook_plan): he walks to
+# the row's station in the inn's kitchen (the food preparation table or the fireplace with its cooking crane), takes the needs and the fuel
+# from the town's stock there, works the row's craft time (the player recipe's craft_s on the game clock) and puts the batch on his shelf.
+# Thread picks, open to Dave: the innkeeper cooks (the design names the trade; T2 and T4 can move that), the inn fireplace also bakes the bread
+# and the pie, water is free, the walk to the yard is not drawn, and no money moves (the larder and the inn are both the town's).
+var _inn_rows_hour: Dictionary = {}   # town id -> the game hour of its last feed_inn_rows
+
+
+func feed_inn_rows(t: Dictionary) -> void:
+	var ic: Dictionary = cfg.get("inn_staff", {})
+	var rows: Dictionary = ic.get("rows", {})
+	var hour: int = floori(_now() / 3600.0)
+
+	if rows.is_empty() or trade == null or not trade.has_method("shelf_add") or items == null or str(t.get("inn", {}).get("state", "")) != "built" \
+			or int(_inn_rows_hour.get(str(t["id"]), -1)) == hour:
+		return
+
+	_inn_rows_hour[str(t["id"])] = hour   # not saved: the shelves' switches (not saved either) are set again on the first tick after a restart
+	var keepers: Array = (t.get("staff", []) as Array).filter(func(id): return str(staff.get(str(id), {}).get("role", "")) == "innkeeper")
+	var cook: bool = false
+
+	for id in keepers:
+		if inn_shift_now(t, str(id), _now()) and (_at_counter(t, str(id)) or not (staff.get(str(id), {}).get("inn_cook", {}) as Dictionary).is_empty()):
+			cook = true   # an innkeeper on shift in the inn (at his counter or at a station in the kitchen)
+
+	var due: Dictionary = {}
+
+	for item in rows:
+		var made: bool = cook and _role_count(t, str(rows[item].get("trade", ""))) > 0 and _inn_batch_ok(t, rows[item]["needs"]) \
+				and (str(rows[item].get("station", "fire")) != "fire" or _inn_fuel_ok(t))
+
+		for id in keepers:
+			trade.set_refill(str(id), str(item), not made)   # refill stays on until a cook is there (no drained shelf)
+
+		if made:
+			due[str(item)] = int(ic.get("rows_a_hour", 2))
+
+	t["inn_due"] = due   # the batches the innkeeper cooks this hour (_inn_cook_plan)
+	_dirty = true
+
+
+# The innkeeper's cooking in person (T5): with a batch due and room on his shelf, he walks to the row's station in the inn's kitchen
+# (inn_staff.kitchen), takes the needs and the fuel from the town's stock there, works craft_s x game_s_a_craft_s game seconds, then puts the
+# batch on his shelf. {} when he has nothing to cook (he stands at his counter).
+func _inn_cook_plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
+	var ic: Dictionary = cfg.get("inn_staff", {})
+	var kc: Dictionary = ic.get("kitchen", {})
+	var rows: Dictionary = ic.get("rows", {})
+
+	if kc.is_empty() or trade == null or not trade.has_method("shelf_add") or items == null:
+		return {}
+
+	var ck: Dictionary = rec.get("inn_cook", {})
+
+	if ck.is_empty():
+		var due: Dictionary = t.get("inn_due", {})
+
+		for item in due:
+			var due_row: Dictionary = rows.get(item, {})
+
+			if int(due[item]) > 0 and not due_row.is_empty() and trade.shelf_room(str(rec["id"]), str(item)) >= int(due_row.get("gives", 1)) \
+					and _inn_batch_ok(t, due_row["needs"]) and (str(due_row.get("station", "fire")) != "fire" or _inn_fuel_ok(t)):
+				ck = {"item": str(item), "state": "walk"}
+				rec["inn_cook"] = ck
+				_dirty = true
+				break
+
+		if ck.is_empty():
+			return {}
+
+	var row: Dictionary = rows.get(str(ck["item"]), {})
+	var station: String = str(row.get("station", "fire"))
+	var at: Vector3 = _inn_spot(t, kc.get(station + "_at", [0.0, 0.0]))
+
+	if row.is_empty() or at == Vector3.INF:
+		rec.erase("inn_cook")
+		return {}
+
+	if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > 0.6:
+		return {"goal": _via_road(rec, npc, at), "mps": 1.3}
+
+	if str(ck["state"]) == "walk":
+		if not _inn_batch_ok(t, row["needs"]) or (station == "fire" and not _inn_fuel_take(t)):
+			rec.erase("inn_cook")   # the stock went while he walked: back to the counter
+			_dirty = true
+			return {}
+
+		for need in row["needs"]:
+			_inn_take(t, str(need[0]), int(need[1]))
+
+		ck["state"] = "cook"
+		ck["until"] = _now() + float(row.get("craft_s", 10.0)) * float(kc.get("game_s_a_craft_s", 24.0))
+		_dirty = true
+
+	if _now() >= float(ck.get("until", 0.0)):
+		var put: int = trade.shelf_add(str(rec["id"]), str(ck["item"]), int(row.get("gives", 1)))
+		var due: Dictionary = t.get("inn_due", {})
+		due[str(ck["item"])] = int(due.get(str(ck["item"]), 1)) - 1
+		rec.erase("inn_cook")
+		_dirty = true
+		_log(t, "%s cooked %d %s in the inn's kitchen from the town's larder" % [str(rec.get("name", rec["id"])), put, str(ck["item"])])
+		return {}
+
+	return {"face": _inn_spot(t, kc.get(station + "_face", [0.0, 0.0])), "work": true}
+
+
+# True when the inn's fire has fuel for one more batch: its fuel left (t.inn.fuel_batches), a yard log or a spare stick.
+func _inn_fuel_ok(t: Dictionary) -> bool:
+	return int(t.get("inn", {}).get("fuel_batches", 0)) > 0 or _inn_yard_log(t) != "" or _camp_has(t, "stick") > _sticks_kept(t)
+
+
+# Fuel for one batch at the inn's fire: from its fuel left, else one yard log (log_batches batches), else one spare stick (one batch).
+func _inn_fuel_take(t: Dictionary) -> bool:
+	var inn: Dictionary = t["inn"]
+
+	if int(inn.get("fuel_batches", 0)) > 0:
+		inn["fuel_batches"] = int(inn["fuel_batches"]) - 1
+		return true
+
+	var kind: String = _inn_yard_log(t)
+
+	if kind != "" and int((items.crew_pile_take(int(t["yard"]["piles"][kind]), str(t["id"]), 1) as Array)[1]) > 0:
+		inn["fuel_batches"] = int(cfg.get("inn_staff", {}).get("kitchen", {}).get("log_batches", 4)) - 1
+		return true
+
+	return _camp_has(t, "stick") > _sticks_kept(t) and _camp_take(t, "stick", 1) > 0
+
+
+# The first yard log pile kind with a log on it, or "".
+func _inn_yard_log(t: Dictionary) -> String:
+	for kind in t.get("yard", {}).get("pile_order", []):
+		var pile: int = int(t["yard"]["piles"].get(kind, -1))
+
+		if pile >= 0 and items.crew_pile_count(pile, str(t["id"])) > 0:
+			return str(kind)
+
+	return ""
+
+
+# True when the larder holds one batch of these needs (an ingredient group counts all its members).
+func _inn_batch_ok(t: Dictionary, needs: Array) -> bool:
+	for need in needs:
+		var have: int = 0
+
+		for id in items.town_fills(str(need[0])):
+			have += _yard_count(t, str(id))
+
+		if have < int(need[1]):
+			return false
+
+	return true
+
+
+# Takes n of a need from the larder, member by member of its group.
+func _inn_take(t: Dictionary, item: String, n: int) -> void:
+	for id in items.town_fills(item):
+		if n <= 0:
+			return
+
+		n -= _yard_take(t, str(id), n)
+
+
+# True when this staff NPC stands at the inn's counter.
+func _at_counter(t: Dictionary, id: String) -> bool:
+	var counter: Vector3 = _inn_spot(t, cfg.get("inn_staff", {}).get("work_at", [0.0, 0.0]))
+	var npc: Dictionary = npcs.npcs.get(id, {}) if npcs != null else {}
+	return counter != Vector3.INF and npc.has("pos") and Vector2(counter.x - npc["pos"].x, counter.z - npc["pos"].z).length() < 2.0
 
 
 # True when this inn staff member's shift is on at `seconds` (a shift past midnight wraps: [18, 6]).
@@ -1101,6 +1279,7 @@ func tick(_delta: float) -> void:
 
 	for t in towns:
 		_hire_next(t, now)
+		feed_inn_rows(t)   # the inn keeps no days off
 
 	var working: Array = []   # each town keeps its own week (_work_day)
 
