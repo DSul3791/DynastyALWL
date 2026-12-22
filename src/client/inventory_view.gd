@@ -9438,7 +9438,7 @@ func inst_label(number: int, item_inst: Dictionary) -> String:
 	var craft: int = int(item_inst.get("craft", 0))
 	var qual: int = int(item_inst.get("qual", 0))   # R-ITEM-CRAFT-QUALITY: shown in percent
 	var cook: int = int(item_inst.get("cook", 0))   # G2: a better cook's dish, its food effect lasts this much longer
-	return ("Tempered " if int(item_inst.get("temper", 0)) == 1 else "") + _item_label(number) + (" +%d" % craft if craft > 0 else "") + (" %+d%%" % qual if qual != 0 else "") + (" (lasts +%d%%)" % cook if cook > 0 else "")
+	return ("Superb " if SmithingRules.is_superb(item_inst) else "") + ("Tempered " if int(item_inst.get("temper", 0)) == 1 else "") + _item_label(number) + (" +%d" % craft if craft > 0 else "") + (" %+d%%" % qual if qual != 0 else "") + (" (lasts +%d%%)" % cook if cook > 0 else "")
 
 
 # The instance lines of a tooltip: the edge's sharpness, and each filled magical slot; empty slots stay hidden (master s2.9 item 1).
@@ -9544,7 +9544,8 @@ func _tooltip(number: int, count: int, fill_ml: int = 0, item_inst: Dictionary =
 		text += "\n%s (%d%% fresh). Spoils; keep it in a chest, in the cold or dry it." % [_freshness_word(f).capitalize(), int(f * 100.0)]
 
 	if int(entry.get("value", 0)) > 0 and str(entry.get("kind", "")) != "coin":
-		text += "\nWorth about %s" % coin_text(int(entry["value"]) * count) + (" (%s each)" % coin_text(int(entry["value"])) if count > 1 else "")
+		var each: int = int(round(float(entry["value"]) * SmithingRules.value_mult(item_inst)))   # a crafted piece's quality and craft level (G8)
+		text += "\nWorth about %s" % coin_text(each * count) + (" (%s each)" % coin_text(each) if count > 1 else "")
 
 	text += "\nKeys: Split (%s), Drop (%s, Shift+%s drops one), Use (%s)" % [KeyBindings.label("split_item"), KeyBindings.label("drop_item"), KeyBindings.label("drop_item"), KeyBindings.label("use_item")]   # QA #50: dropping one was there, unsaid
 

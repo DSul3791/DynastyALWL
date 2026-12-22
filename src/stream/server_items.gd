@@ -262,6 +262,7 @@ var cave_air: Callable         # (position) -> {"deep_c", "depth_m", "kind", "da
 var _dir: String = ""
 var _inventories: Dictionary = {}   # key String -> Inventory
 var _peer_key: Dictionary = {}      # peer -> key
+var _superb_day: Dictionary = {}   # peer key -> the game day the island last heard of their superb piece (G8)
 var _head_under: Dictionary = {}    # peer -> true while the server reads their head as under water
 var _breath: Dictionary = {}        # peer -> seconds of air left (only while the head is under water)
 var _suffocate: Dictionary = {}     # peer -> seconds since the air ran out with the head still under (BUG-029); gone the moment the head is above water
@@ -744,6 +745,8 @@ func setup(item_table, store_dir: String) -> void:
 	_apply_lit_rows(lights_parsed.get("lit", []) if lights_parsed != null and typeof(lights_parsed.get("lit", null)) == TYPE_ARRAY else [])
 	_load_kilns()
 	_smelters.load_rows(_read_json_version("smelters.json", 1))
+	trophies.load_state(_read_json_version("trophies.json", 1))   # island records (G10), saved with the world set
+	set_extras["trophies.json"] = func(): return trophies.save_state()
 	var smithies_parsed: Variant = _read_json_version("smithies.json", 1)
 	_smithies.load_rows(smithies_parsed)
 	_smithies.load_fuel_rows(smithies_parsed)
@@ -2498,6 +2501,7 @@ var _set_gen: int = 0              # while save() runs: the gen its files carry;
 # Files of other systems written in every save, in the same whole save as the packs (name -> Callable returning the file's Dictionary):
 # terrain_server registers trade_state.json, so a hard stop never keeps a trader's shelf from one save and the pack that paid from another.
 var set_extras: Dictionary = {}
+var trophies = preload("res://src/stream/server_trophies.gd").new()   # island fish and hunting records (TODO G10)
 # () -> int: how many ground edits (digs.dat records) the world holds now. Saved in the header as "digs", so a hard stop drops the digs
 # and fills after the last whole save along with the pack changes they made (server_block_store.gd setup, ground_ops.gd open).
 var ground_edits: Callable
@@ -6109,6 +6113,7 @@ func _thrown_spear_fish(peer: int, at: Vector3) -> void:
 	_goal_event(peer, "fish_caught")
 	_goal_event(peer, "fish_kind_caught", species, true)
 	_say(peer, str(cfg.get("say_hit", "Your spear strikes %s.")) % _fish_words(species, fish_inst))
+	_trophy_fish(peer, species, fish_inst)
 	_dirty = true
 
 
@@ -22458,8 +22463,8 @@ func _chest_of(peer: int, id: int):
 	if it.has("fire"):
 		return _fire_box(peer, it)
 
-	if it.has("struct") and (_structures.get(str(it["struct"].get("kind", "")), {}) as Dictionary).has("beehive") and _town_field(it):
-		_say(peer, "That beehive belongs to the town. The warehouse keeper sells the town's goods.")   # Dave 22 Dec 2026: players may not take from town stores
+	if it.has("struct") and _town_field(it) and ((_structures.get(str(it["struct"].get("kind", "")), {}) as Dictionary).has("beehive") or str(it["struct"].get("kind", "")) == "root_cellar"):
+		_say(peer, "That store belongs to the town. The warehouse keeper sells the town's goods.")   # Dave 22 Dec 2026: players may not take from town stores
 		return null
 
 	if not it.has("struct") or not it["struct"].has("uid"):
@@ -29276,6 +29281,7 @@ func _net_haul(peer: int, state: Dictionary) -> void:
 	var caught: Array = []
 	var before: Array = _snapshot(inv)   # a timed haul, outside any action: it sends its own changes (a catch can grow the pack, protocol 116)
 
+	var records: Array = []   # island records from this haul (G10)
 	for n in want:
 		if fish_stock(cell) <= 0:
 			break
@@ -29286,6 +29292,7 @@ func _net_haul(peer: int, state: Dictionary) -> void:
 			var fish_inst: Dictionary = _fish_inst(species, state.get("landed", state.get("spot", Vector3.INF)))
 			_take_in(peer, inv, table.number_of(species), 1, 0, Vector3.INF, fish_inst)
 			caught.append(_fish_words(species, fish_inst))
+			records.append(trophies.fish(str(_peer_key.get(peer, "")), _shown_name(peer), species, int(fish_inst.get("g", 0)), _game_day(), _fish_words(species, fish_inst)))   # told after the haul line, which would cover it
 			_goal_event(peer, "fish_kind_caught", species, true)   # ADD-25: first catch of this kind
 
 	var was_quiet: bool = _gain_quiet
@@ -29308,6 +29315,9 @@ func _net_haul(peer: int, state: Dictionary) -> void:
 		line += " " + str(_fishing_data().get("say_still", "The water is still."))
 
 	_say(peer, line)
+
+	for record in records:
+		_say_all(str(record))
 
 
 # A spear jab at water (the client sends ACT_FISH with the spear in hand and the point it stabs at): see fishing.json "spear". The Fishing
@@ -29379,6 +29389,7 @@ func _spear_fish(peer: int, inv, slot: int, at: Vector3, fishing: Dictionary, fi
 		_goal_event(peer, "fish_kind_caught", species, true)   # ADD-25
 		_map_catch(peer, _peer_pos.get(peer, null))
 		_say(peer, str(cfg.get("say_hit", "")) % _fish_words(species, fish_inst))
+		_trophy_fish(peer, species, fish_inst)
 		_dirty = true
 	else:
 		_say(peer, str(cfg.get("say_no_fish", "")) if no_school and cfg.has("say_no_fish") else str(cfg.get("say_miss", "")))
@@ -29929,7 +29940,43 @@ func _fish_land(peer: int, inv, _slot: int, state: Dictionary) -> void:
 		landed += " " + str(_fishing_data().get("say_still", "The water is still."))
 
 	_say(peer, landed)
+	_trophy_fish(peer, species, fish_inst)
 	_dirty = true
+
+
+# --- Island records (TODO G10 slice 1, data/items/trophies.json, server_trophies.gd) ---
+
+# A fish caught by hand (rod, net, spear jab or throw; never a trap, which takes any item): a new heaviest of its kind is told to everyone.
+func _trophy_fish(peer: int, species: String, fish_inst: Dictionary) -> void:
+	_say_all(trophies.fish(str(_peer_key.get(peer, "")), _shown_name(peer), species, int(fish_inst.get("g", 0)), _game_day(), _fish_words(species, fish_inst)))
+	_dirty = true
+
+
+# A kill by a player (animals.died with a peer): a new leader of its kind is told to everyone (trophies.json hunt_min, once a game day).
+func trophy_kill(peer: int, species: String) -> void:
+	if peer < 0 or not _carcass_cfg.get("species", {}).has(species):
+		return
+
+	_say_all(trophies.kill(str(_peer_key.get(peer, "")), _shown_name(peer), species, species.replace("_", " "), _game_day()))   # "the island's top wolf hunter": no plural needed
+	_dirty = true
+
+
+# What Tobin ("fish") or Cadoc ("hunt") says for the dialogue effect "records".
+func trophy_lines(kind: String) -> String:
+	return trophies.lines(kind, func(sp: String) -> String: return table.sentence_name(table.number_of(sp)) if table.number_of(sp) > 0 else sp.replace("_", " "))
+
+
+func _shown_name(peer: int) -> String:
+	var shown: String = str(maker_name.call(peer)) if maker_name.is_valid() else ""
+	return shown if shown.strip_edges() != "" else "A traveller"
+
+
+func _say_all(line: String) -> void:
+	if line == "":
+		return
+
+	for other in _peer_key.keys():
+		_say(int(other), line)
 
 
 func _fish_tick() -> void:
@@ -30516,6 +30563,21 @@ func _rekey_old_beds() -> void:
 
 			if to.has(str(key)) and not table_of.has(to[str(key)]):
 				table_of[to[str(key)]] = row
+
+
+# A Superb piece (G8 Master crafting, 22 Dec 2026): every player online hears who made it, each maker at most once a game day (kept in memory
+# only). No maker's name (none set): nobody else is told.
+func _superb_told(peer: int, maker: String, what: String, qual: int) -> void:
+	var key: String = str(_peer_key.get(peer, peer))
+
+	if maker == "" or int(_superb_day.get(key, -1)) == _game_day():
+		return
+
+	_superb_day[key] = _game_day()
+
+	for other in _peer_key.keys():
+		if int(other) != peer:
+			_say(int(other), "%s made a superb %s (+%d%%)." % [maker, what, qual])
 
 
 func _game_day() -> int:
@@ -37905,7 +37967,12 @@ func _craft_tick(spent: float) -> void:
 
 				if rolled != 0:
 					made_inst = SmithingRules.with_quality(made_entry, made_inst, rolled)
-					_say(peer, ("Fine work: your %s came out +%d%%." if rolled > 0 else "Rough work: your %s came out %d%%. Take it apart (right-click > Deconstruct) to try again.") % [str(made_entry.get("name", "item")), rolled])
+
+					if SmithingRules.is_superb(made_inst) and not free_entry:   # an admin-mode craft is not told to the island
+						_say(peer, "Superb work! Your %s came out +%d%%." % [str(made_entry.get("name", "item")), rolled])
+						_superb_told(peer, str(made_inst.get("maker", "")), str(made_entry.get("name", "item")), rolled)
+					else:
+						_say(peer, ("Fine work: your %s came out +%d%%." if rolled > 0 else "Rough work: your %s came out %d%%. Take it apart (right-click > Deconstruct) to try again.") % [str(made_entry.get("name", "item")), rolled])
 
 			_gain_source = SRC_CRAFT
 
