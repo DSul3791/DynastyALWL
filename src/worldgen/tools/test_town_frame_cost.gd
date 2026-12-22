@@ -110,6 +110,20 @@ func _initialize() -> void:
 	print("one pass of the checks: near rows %.2f ms (worst %.2f), every row %.2f ms" % [near_ms, float(worst_us) / 1000.0, full_ms])
 	check(near_ms <= full_ms * 0.5, "the near rows cost at most half of walking every row (%.2f against %.2f ms)" % [near_ms, full_ms])
 	check(float(worst_us) / 1000.0 <= CHECKS_MS, "a pass of every check takes at most %.1f ms (%.2f)" % [CHECKS_MS, float(worst_us) / 1000.0])
+	# world_serial: terrain_client walks the rows for its grass clearings and world sounds only after it moves (_cleared_rows, the sound rows).
+	# A row made or forgotten moves it; a station's store row sent again unchanged does not; its fire lit does.
+	var serial: int = view.world_serial
+	var store_id: int = next_id + 1
+	_add(view, store_id, states[0], 0, spot, false)
+	check(view.world_serial != serial, "a row made moves world_serial")
+	serial = view.world_serial
+	view._note_store(store_id, [store_id, 0, 1, spot, states[0], {"fill": 0}])
+	check(view.world_serial == serial, "a store row sent again with no change in its fire leaves world_serial")
+	view._note_store(store_id, [store_id, 0, 1, spot, states[0], {"fill": 2, "lit": true}])
+	check(view.world_serial != serial, "the store's fire lit moves world_serial")
+	serial = view.world_serial
+	view._forget(store_id)
+	check(view.world_serial != serial, "a row forgotten moves world_serial")
 	view.free()
 	town.queue_free()
 	print("test_town_frame_cost: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])

@@ -7,6 +7,7 @@ extends Node
 # Nothing runs until it is started.
 
 const FrameProbe := preload("res://src/debug/frame_probe.gd")
+const FreezeWatch := preload("res://src/debug/freeze_watch.gd")
 const WARMUP := 20
 const MEASURE := 40
 
@@ -256,10 +257,20 @@ func _show(done: bool) -> void:
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0,
 		int(Engine.get_frames_per_second())]
 
-	# Engine rows (averages per frame over the whole run): the idle step split into what the code times and the rest,
+	# Engine rows: the frame split into its parts (averages over the run), the worst frame each second and the slow frames,
 	# then the voxel terrain's own main-thread work in microseconds (average, worst) and its queues now.
 	var engine: Array = FrameProbe.window_engine()
-	text += "engine avg: idle step %.1f ms = timed pieces %.1f + untimed %.1f; physics %.1f ms\n" % [engine[0], engine[2], maxf(engine[0] - engine[2], 0.0), engine[1]]
+	# Godot's idle step (TIME_PROCESS) is the WORST frame of each second, draw included: read against the per-frame pieces it showed a large
+	# "untimed" share that was never there (Lane A 22 Dec 2026: 35.6 ms at 101 fps). The frame's own parts, averaged over every frame, say where
+	# the time goes; the slow frames line names what the frames over FrameProbe.SPIKE_MS spent theirs on.
+	var parts: PackedFloat64Array = FreezeWatch.win_parts
+	var drawn: float = maxf(parts[6], 1.0)
+	text += "frame avg %.1f ms = scripts %.1f + deferred and engine %.1f + draw %.1f + present %.1f + physics and poll %.1f\n" % [
+		parts[0] / drawn, parts[1] / drawn, parts[2] / drawn, parts[3] / drawn, parts[4] / drawn, parts[5] / drawn]
+	text += "worst frame each second %.1f ms (Godot idle step, draw included); physics worst %.1f ms\n" % [engine[0], engine[1]]
+	var spikes: Array = FrameProbe.window_spikes(4)
+	var spike_pieces: PackedStringArray = spikes[1]
+	text += "frames over %.0f ms: %d of %d; their timed pieces: %s\n" % [FrameProbe.SPIKE_MS, int(spikes[0]), int(parts[6]), ", ".join(spike_pieces) if not spike_pieces.is_empty() else "none"]
 	var frames: float = maxf(float(_vox_frames), 1.0)
 	text += "voxel main thread us (avg/worst): detect %d/%d, io %d/%d, mesh %d/%d, update %d/%d\n" % [
 		_vox_sum.get("time_detect_required_blocks", 0) / frames, _vox_worst.get("time_detect_required_blocks", 0),

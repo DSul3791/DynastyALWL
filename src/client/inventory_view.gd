@@ -355,6 +355,7 @@ var close_off: bool = false   # tests: walk every row, to compare
 var _close: Dictionary = {}   # id -> true
 var _close_at: Vector3 = Vector3.INF
 var _close_size: int = -1     # _world.size() when _close was last up to date
+var world_serial: int = 0     # counts the _world changes (a row added, drawn again, moved, forgotten, or a station's fire): terrain_client walks the rows for its grass clearings and world sounds only after a change
 var _lit_ids: Dictionary = {}   # id -> true: the rows with a light (fires, lanterns, forges), for _update_fire_lights
 var ladders: Dictionary = {}       # id -> {pos, yaw} of every placed ladder (state 31), for ladder_climb.gd
 var _prompt_next_msec: int = 0
@@ -3841,6 +3842,10 @@ func _note_saw(id: int, row: Array) -> void:
 func _note_store(id: int, row: Array) -> void:
 	if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY and (row[5] as Dictionary).has("fill"):
 		var lit_now: bool = bool(row[5].get("lit", false))
+
+		if bool(_world[id].get("lit", false)) != lit_now or int(_world[id].get("forge", -1)) != int(row[5].get("forge", -1)) or int(_world[id].get("bellows", 0)) != int(row[5].get("bellows", 0)):
+			world_serial += 1   # its fire lit, put out or worked: the fire sounds look again (fire_sounds.station_fire)
+
 		var redrawn: bool = _world[id].has("lit") and bool(_world[id]["lit"]) != lit_now   # lit or put out: this model goes and the new one takes the bellows
 		_world[id]["fill"] = int(row[5]["fill"])
 		_world[id]["lit"] = lit_now
@@ -6184,6 +6189,7 @@ static func _flat_m(a: Vector3, b: Vector3) -> float:
 
 # A row added, drawn again or moved: kept in the near rows when it is near, and in the lit rows when it has a light.
 func _close_note(id: int) -> void:
+	world_serial += 1
 	var entry: Dictionary = _world[id]
 
 	if entry.get("light") != null:
@@ -6202,6 +6208,7 @@ func _close_note(id: int) -> void:
 
 
 func _forget(id: int) -> void:
+	world_serial += 1
 	_rolling.erase(id)
 	_falling.erase(id)
 	_unsnapped.erase(id)
