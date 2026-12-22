@@ -118,7 +118,7 @@ func admin_act(key: String, pos: Vector3) -> String:
 		var hands: int = int(counts[kind]["workers"])
 		board.append("%s %s%s" % [kind, " ".join(parts), " (%d on it)" % hands if hands > 0 else ""])
 
-	return "%s: %s%d staff, funds %d copper. Circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), int(t["radius_m"]), int(t["reserve_m"]), "; ".join(board) if not board.is_empty() else "none yet", _ledger(t)]
+	return "%s: %s%d staff, funds %d copper. Circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), int(t["radius_m"]), int(t["reserve_m"]), "; ".join(board) if not board.is_empty() else "none yet", _ledger(t) + _finds_said(t)]
 
 
 # Tom's pay ledger (Dave 20 Dec 2026: he cannot see the NPCs' pay in play): in the town report (the admin press at the town), a row a
@@ -1142,6 +1142,7 @@ func tick(_delta: float) -> void:
 		_log(t, "day %d wages paid; funds %d copper%s" % [today, int(t["funds_copper"]), "; unpaid: " + ", ".join(unpaid) if not unpaid.is_empty() else ""])
 		_reopen_tools(t)
 		_routines(t)
+		_vein_day(t, _ore_need(t))   # Tom: mine a found vein or not (ore vein plan stage 1)
 		_dirty = true
 		var reserve: int = 0   # tools come after all the wages, and only from the funds above tools.tool_reserve_days of wages (coordinator 20 Dec 2026: 3 copper axes took the funds from 408 to 89)
 
@@ -3922,11 +3923,166 @@ func _mine_step(t: Dictionary, job: Dictionary) -> bool:
 
 	job["empty"] = 0
 	_mine_goods(job, got)
+	_note_vein(t, job, got)
 
 	if _pack_total(job) >= _pack_size(job):
 		_pack_off(t, job)
 
 	return false
+
+
+# Ore vein plan stage 1 (Dave 21 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFpPP4CwxPEE2ZRFWg4YJ6vePg "make it so"; plan
+# /mnt/project-files/mine-standards/Ore_Vein_Plan_v1.md sections 5 and 6). A miner who breaks a rock within veins.find_m of a mine vein's line
+# (resource_context metal_veins: the source veins of copper, tin and iron) finds that vein. The town keeps the find (t["finds"]: its metal,
+# the spot on the line nearest the rock, the distance from the flag, the day, the miner). Each ore rock broken is counted by its ore
+# (t["ore_rocks"]). One distance test per vein near the rock: no scan.
+func _note_vein(t: Dictionary, job: Dictionary, got: Dictionary) -> void:
+	var vc: Dictionary = cfg.get("veins", {})
+
+	if vc.is_empty() or not got.has("pos"):
+		return
+
+	var ore: String = str(got.get("ore", ""))
+
+	if ore != "":
+		var rocks: Dictionary = t.get("ore_rocks", {})
+		rocks[ore] = int(rocks.get(ore, 0)) + 1
+		t["ore_rocks"] = rocks
+
+	var pos: Vector3 = got["pos"]
+	var finds: Array = t.get("finds", [])
+
+	for v in items.crew_veins_near(pos, float(vc.get("find_m", 15.0))):
+		if finds.any(func(f): return int(f["id"]) == int(v["id"])):
+			continue   # found before
+
+		var head: Vector2 = Vector2(float(v["x"]), float(v["z"]))
+		var dir: Vector2 = v["dir"]
+		var spot: Vector2 = head + dir * clampf((Vector2(pos.x, pos.z) - head).dot(dir), 0.0, float(v["length"]))
+		var who: String = "a miner"
+
+		for id in job.get("workers", []):
+			who = str(staff.get(str(id), {}).get("name", who))
+			break
+
+		var dist: int = int(round(spot.distance_to(Vector2(float(t["x"]), float(t["z"])))))
+		finds.append({"id": int(v["id"]), "metal": str(v["metal"]), "kind": "vein", "x": snappedf(spot.x, 0.1), "z": snappedf(spot.y, 0.1),
+			"head": [snappedf(head.x, 0.1), snappedf(head.y, 0.1)], "dir": [snappedf(dir.x, 0.001), snappedf(dir.y, 0.001)], "length": snappedf(float(v["length"]), 0.1),
+			"dist_m": dist, "day": _day(_now()), "by": who, "state": "found"})
+		t["finds"] = finds
+		_dirty = true
+		_log(t, "%s found the signs of a %s vein %d m from the flag, at %d, %d; Tom puts it on the town map" % [who, str(v["metal"]), dist, int(spot.x), int(spot.y)])
+
+
+# What ore the town's smith still needs for the parts the sites wait for (_smith_ingot_demand, by works[w].smelt ore and per): ore -> count.
+# Empty before the smithy stands. A free good (sand) is not ore.
+func _ore_need(t: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+
+	if not (t.get("works", []) as Array).has("blacksmith"):
+		return out
+
+	var ingots: Dictionary = _smith_ingot_demand(t)
+
+	for ingot in ingots:
+		var sm: Dictionary = _smelt_cfg(t, str(ingot), false)
+		var ore: String = str(sm.get("ore", ""))
+
+		if ore != "" and not (cfg.get("free_goods", []) as Array).has(ore) and int(ingots[ingot]) > 0:
+			out[ore] = int(out.get(ore, 0)) + int(ingots[ingot]) * int(sm.get("per", 1))
+
+	return out
+
+
+# Tom's daily mine choice (plan section 6; Dave 21 Dec 2026: the Town Manager decides; game code now, the AI manager later). `need`: ore -> count
+# (_ore_need). A metal is short on a day when the yard and the ore Tom bought for the smith hold less than its need. Tom mines a found vein
+# only when all are true: its metal was short veins.short_days days in a row, the funds pay the miners veins.pay_days days, and no other mine
+# is being opened (t["mine"]). He takes the nearest such find. Kind: an adit when the ground rises more than veins.adit_rise_m over the first
+# veins.rise_look_m of the vein (it goes into a hill), else a small pit along its line. The mine itself (road, drop-off site, Mine shaft
+# sections) is stage 2: the choice waits in t["mine"] until then.
+func _vein_day(t: Dictionary, need: Dictionary) -> void:
+	var vc: Dictionary = cfg.get("veins", {})
+
+	if vc.is_empty():
+		return
+
+	var short: Dictionary = t.get("ore_short", {})
+	var stock: Dictionary = {}
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) == "smith":
+			stock = job.get("stock", {})
+
+	for metal in vc.get("metals", ["copper", "tin", "iron"]):
+		var ore: String = "%s_ore" % metal
+		var lacking: bool = int(need.get(ore, 0)) > _yard_count(t, ore) + int(stock.get(ore, 0))
+		short[metal] = int(short.get(metal, 0)) + 1 if lacking else 0
+
+	t["ore_short"] = short
+	_dirty = true
+
+	if t.has("mine") or (t.get("finds", []) as Array).is_empty():
+		return
+
+	var crew_day: int = 0
+
+	for id in t.get("staff", []):
+		if str(staff.get(str(id), {}).get("role", "")) == "miner":
+			crew_day += int(staff[str(id)].get("wage_copper", 0))
+
+	if crew_day <= 0 or int(t.get("funds_copper", 0)) < crew_day * int(vc.get("pay_days", 5)):
+		return
+
+	var best: Dictionary = {}
+
+	for f in t["finds"]:
+		if str(f.get("state", "")) == "found" and int(short.get(str(f["metal"]), 0)) >= int(vc.get("short_days", 3)) and (best.is_empty() or int(f["dist_m"]) < int(best["dist_m"])):
+			best = f
+
+	if best.is_empty():
+		return
+
+	best["state"] = "chosen"
+	best["mine"] = _mine_kind(best)
+	t["mine"] = {"find": int(best["id"]), "kind": str(best["mine"]), "day": _day(_now())}
+	_log(t, "Tom: the town will mine the %s vein %d m from the flag (%s); %s ore was short %d days" % [str(best["metal"]), int(best["dist_m"]),
+		"an adit into the hill" if str(best["mine"]) == "adit" else "a small pit along its line", str(best["metal"]), int(short[str(best["metal"])])])
+
+
+func _mine_kind(f: Dictionary) -> String:
+	var vc: Dictionary = cfg.get("veins", {})
+
+	if not ground_height.is_valid():
+		return "adit"
+
+	var head: Vector2 = Vector2(float(f["head"][0]), float(f["head"][1]))
+	var far: Vector2 = head + Vector2(float(f["dir"][0]), float(f["dir"][1])) * minf(float(f["length"]), float(vc.get("rise_look_m", 40.0)))
+	var rise: float = float(ground_height.call(far.x, far.y)) - float(ground_height.call(head.x, head.y))
+	return "adit" if rise > float(vc.get("adit_rise_m", 3.0)) else "pit"
+
+
+# The town mines round `point` as map marks (server_map look_round via terrain_server _map_landmarks): a vein shows on a player's map only after
+# the player visits the town mine at it (Dave 21 Dec 2026). [kind, x, z, label] rows, "mine:<metal>". A few finds a town: read straight through.
+func mine_marks_near(point: Vector3, radius: float) -> Array:
+	var out: Array = []
+
+	for t in towns:
+		for f in t.get("finds", []):
+			if str(f.get("state", "")) == "chosen" and Vector2(float(f["x"]) - point.x, float(f["z"]) - point.z).length() <= radius:
+				out.append(["mine:" + str(f["metal"]), float(f["x"]), float(f["z"]), "%s mine" % str(f["metal"]).capitalize()])
+
+	return out
+
+
+# The town's vein finds for the town report.
+func _finds_said(t: Dictionary) -> String:
+	var rows: Array = []
+
+	for f in t.get("finds", []):
+		rows.append("%s %s %d m (day %d, %s)%s" % [str(f["metal"]), str(f["kind"]), int(f["dist_m"]), int(f["day"]) + 1, str(f["by"]),
+			", to be mined: " + str(f.get("mine", "")) if str(f.get("state", "")) == "chosen" else ""])
+
+	return "\nVein finds: " + "; ".join(rows) if not rows.is_empty() else ""
 
 
 # The miners carry the pack to the yard: no more steps until they are back at the rock (plan() sets "working" again).

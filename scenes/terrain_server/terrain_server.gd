@@ -1654,6 +1654,9 @@ func _map_landmarks(point: Vector3, radius: float) -> Variant:
 	var here: Vector2 = Vector2(point.x, point.z)
 	var out: Array = items.map_marks_near(point, radius)
 
+	if town_work != null:
+		out.append_array(town_work.mine_marks_near(point, radius))   # a town mine at a found vein (ore vein plan stage 1, Dave 21 Dec 2026)
+
 	for tile_data in tiles:
 		if tile_data.placeholder:
 			continue

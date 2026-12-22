@@ -272,6 +272,19 @@ Three miners work up Mountain Rd with pickaxes. They mine every rock they find a
 8. Logs: the loggers' roadside piles (Dave 19 Dec 2026) stay their drop-off. A loaded sleigh or wagon turns round at the nearest made drop-off site loop within `hauling.turn_m` (150 m), not on the road, then goes to the yard.
 - Not built yet: the yard closing (wagons move its stock into the warehouse), when the warehouse exists.
 
+## Ore veins: finds and the mine choice (stage 1)
+
+Dave approved the ore vein plan, stage 1, on 21 Dec 2026 (cmsg_01CXrz1MQazDDtx9aw4upYFpP4CwxPEE2ZRFWg4YJ6vePg). Plan: `/mnt/project-files/mine-standards/Ore_Vein_Plan_v1.md`, sections 5 and 6. Not yet played.
+
+1. Miners clear boulders as before. Each ore rock that a miner breaks is counted by its ore (town data `ore_rocks`).
+2. A miner who breaks a rock within `veins.find_m` (15 m) of a source vein's line finds that vein. The town keeps the find: metal, the spot on the vein line, distance from the flag, day, miner. The town log and the town report (Ctrl+Shift+T) list it.
+3. Each pay day, Tom checks each metal. A metal is short on a day when the yard and the ore Tom bought for the smith hold less than the smith needs.
+4. Tom mines a find only when its metal was short `veins.short_days` (3) days in a row, the funds pay the miners `veins.pay_days` (5) days, and no other mine is being opened. He takes the nearest such find.
+5. Mine kind: an adit when the ground rises more than `veins.adit_rise_m` (3 m) over the vein's first `veins.rise_look_m` (40 m). Else a small pit along its line.
+6. A chosen vein shows on a player's map (a mine mark, two crossed picks) only when that player surveys within the map's `marks_radius_m` of it (Dave: "a vein shows on a player's map only after the player visits the town mine").
+- Not built yet: the mine work (road, drop-off site, Mine shaft sections, dig, haul) is stage 2. Hidden veins and surface signs are stage 3. Deposits and pits are stage 4.
+- Numbers are the plan's picks, open to Dave.
+
 ## Log piles and pickup
 
 Workers put the logs in long piles beside Mountain Rd. Anyone with a wagon and horse, or a sleigh, can pick them up later.
