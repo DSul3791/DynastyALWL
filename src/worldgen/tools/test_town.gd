@@ -1296,11 +1296,11 @@ func _init() -> void:
 	check(not wjobs.is_empty() and int(wjobs[0]["prio"]) < int(hall_cfg.get("prio", 430)) - 5, "the wagon's build order comes before the town hall's lot and sites, so the hall never starves it (Lane A 21 Dec 2026: the wagon was never built)")
 	var ladder: Dictionary = {}
 
-	for wk in ["wagon", "town_hall", "inn", "sawmill", "blacksmith", "kiln", "smelter", "pavilion"]:
+	for wk in ["wagon", "town_hall", "inn", "warehouse", "sawmill", "blacksmith", "kiln", "smelter", "pavilion"]:
 		ladder[wk] = int(scan_town.cfg.get("works", {}).get(wk, {}).get("prio", 0))
 
-	check(ladder["wagon"] < ladder["town_hall"] - 5 and ladder["inn"] < ladder["sawmill"] and ladder["sawmill"] < ladder["blacksmith"] and ladder["blacksmith"] < ladder["kiln"]
-		and ladder["kiln"] < ladder["smelter"] and ladder["smelter"] < ladder["pavilion"] - 5, "build order (R-NPC-TOWN-BUILD-ORDER): hall and inn, then the sawmill, smithy, kiln and smelter, then the pavilion (%s)" % str(ladder))
+	check(ladder["wagon"] < ladder["town_hall"] - 5 and ladder["inn"] < ladder["warehouse"] and ladder["warehouse"] < ladder["sawmill"] and ladder["sawmill"] < ladder["blacksmith"] and ladder["blacksmith"] < ladder["kiln"]
+		and ladder["kiln"] < ladder["smelter"] and ladder["smelter"] < ladder["pavilion"] - 5, "build order (R-NPC-TOWN-BUILD-ORDER): hall, inn, warehouse, then the sawmill, smithy, kiln and smelter, then the pavilion (%s)" % str(ladder))
 	var saved_mill: Dictionary = {"id": "%s_sawmill" % st["id"], "kind": "build", "name": "the sawmill", "state": "stopped", "prio": 450}
 	scan_town._works_prio(st, saved_mill)
 	check(int(saved_mill["prio"]) == ladder["sawmill"], "a saved town's sawmill order takes the new prio on load (%d)" % int(saved_mill["prio"]))
