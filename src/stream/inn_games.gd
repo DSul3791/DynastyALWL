@@ -28,10 +28,10 @@ func cfg() -> Dictionary:
 	return _cfg
 
 
-# True when world item `id` is a table (table, log table, stone table: structures.json comfort "table").
+# True when world item `id` is a table: every table kind's structures.json comfort ends with "table" (table, fine_table, crude_table, ...).
 func is_table(items, id: int) -> bool:
 	var kind: String = items.struct_kind_of(id)
-	return kind != "" and str(items._structures.get(kind, {}).get("comfort", "")) == "table"
+	return kind != "" and str(items._structures.get(kind, {}).get("comfort", "")).ends_with("table") and str(items._structures.get(kind, {}).get("use", "")) == ""
 
 
 func _near(items, peer: int, id: int) -> bool:
@@ -75,10 +75,11 @@ func talk(dlg, peer: int, talk_id: String, choice: int) -> void:
 	elif str(act[0]) == "take_back":
 		if str(_offers.get(id, {}).get("key", "")) == str(items.key_of(peer)):
 			_offers.erase(id)
-
-		_end(dlg, peer, id, "You take back your offer.")
+			_end(dlg, peer, id, "You take back your offer.")
+		else:
+			_end(dlg, peer, id, "That offer is gone.")   # someone joined and the game was played, or it ran out
 	elif str(act[0]) == "join":
-		_join(dlg, peer, id, int(act[1]))
+		_join(dlg, peer, id, int(act[1]), str(act[2]))
 	else:
 		_end(dlg, peer, id, "")
 
@@ -97,12 +98,12 @@ func _show(dlg, peer: int, id: int) -> void:
 			acts.append(["offer", int(stake)])
 			choices.append("Offer a game for %d copper" % int(stake))
 	elif str(offer["key"]) == key:
-		text = "You offer a game for %d copper. Wait here for a player to join." % int(offer["stake"])
+		text = "You offer a game for %d copper. Stay at the table: a player can join for %d s." % [int(offer["stake"]), int(cfg().get("offer_s", 60))]
 		acts.append(["take_back", 0])
 		choices.append("Take back my offer")
 	else:
 		text = "%s offers a game of dice for %d copper. Two dice each, the high total takes both stakes." % [str(offer["name"]), int(offer["stake"])]
-		acts.append(["join", int(offer["stake"])])
+		acts.append(["join", int(offer["stake"]), str(offer["key"])])
 		choices.append("Join %s's game for %d copper" % [str(offer["name"]), int(offer["stake"])])
 
 	acts.append(["bye", 0])
@@ -132,11 +133,11 @@ func _offer(dlg, peer: int, id: int, stake: int, now: int) -> void:
 	_show(dlg, peer, id)
 
 
-func _join(dlg, peer: int, id: int, stake: int) -> void:
+func _join(dlg, peer: int, id: int, stake: int, offer_key: String) -> void:
 	var items = dlg.items
 	var offer: Dictionary = _offers.get(id, {})
 
-	if offer.is_empty() or int(offer["stake"]) != stake or str(offer["key"]) == str(items.key_of(peer)):
+	if offer.is_empty() or int(offer["stake"]) != stake or str(offer["key"]) != offer_key or offer_key == str(items.key_of(peer)):
 		_end(dlg, peer, id, "That offer is gone.")
 		return
 
@@ -183,19 +184,19 @@ func _join(dlg, peer: int, id: int, stake: int) -> void:
 		items.add_coins(other, stake, "reward")
 		line += " A tie: each keeps the stake."
 
-	_tell_near(items, id, line, peer)
+	_tell_near(items, id, line)
 	_end(dlg, peer, id, line)
 
 
-# The result as a feed line to every player within hear_m of the table, except `skip` (the joiner reads it in the talk window).
-func _tell_near(items, id: int, line: String, skip: int) -> void:
+# The result as a feed line to every player within hear_m of the table (both players too: the offerer's window may be closed).
+func _tell_near(items, id: int, line: String) -> void:
 	var spot: Variant = items.item_pos_of(id)
 	var reach: float = float(cfg().get("hear_m", 15.0))
 
 	for p in items._peer_key.keys():
 		var at: Variant = items.position_of(int(p))
 
-		if int(p) != skip and spot != null and at != null and Vector2(at.x - spot.x, at.z - spot.z).length() <= reach:
+		if spot != null and at != null and Vector2(at.x - spot.x, at.z - spot.z).length() <= reach:
 			items._say(int(p), line)
 
 

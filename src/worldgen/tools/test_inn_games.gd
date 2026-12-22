@@ -102,7 +102,7 @@ func _init() -> void:
 	dlg.items = items
 	games = InnGamesScript.new()
 	games.rng.seed = 2212
-	check((games.cfg().get("stakes", []) as Array) == [1, 5, 10] and float(games.cfg().get("offer_s", 0)) > 0.0, "data/npcs/inn_games.json is read")
+	check((games.cfg().get("stakes", []) as Array).map(func(v): return int(v)) == [1, 5, 10] and float(games.cfg().get("offer_s", 0)) > 0.0, "data/npcs/inn_games.json is read")
 
 	var opened: Array = ask(1, -1)
 	check(not opened.is_empty() and (opened[3] as Array).size() == 4 and str(opened[3][1]).contains("5 copper"), "E on a table: offer 1, 5 or 10 copper, or Goodbye (%s)" % str(opened))
@@ -110,6 +110,7 @@ func _init() -> void:
 	ask(1, -1, CHEST)
 	check(dlg.said.size() == before, "a chest is no dice table: no page")
 
+	ask(1, -1)   # the chest probe closed the page
 	ask(1, 1)   # offer 5
 	check(items.purse[1] == 20 and games._offers.has(TABLE), "an offer takes no coin")
 	check(str(ask(1, -1)[3][0]).contains("Take back"), "the offerer sees \"Take back my offer\"")
@@ -152,6 +153,24 @@ func _init() -> void:
 	ask(1, 0)
 	games.peer_left(1)
 	check(not games._offers.has(TABLE), "a player who leaves the game takes the offer with them")
+
+	ask(2, -1)
+	ask(2, 0)   # Bran offers 1 at the table
+	ask(2, -1)
+	check(str(ask(2, 0)[2]).contains("take back") and not games._offers.has(TABLE), "the offerer takes the offer back")
+	ask(1, -1)
+	ask(1, 0)
+	var own: Array = ask(1, -1)
+	check(not str(own[3]).contains("Join"), "the offerer is never offered to join his own game")
+	ask(2, -1)
+	ask(2, 0)
+	var stale: Array = ask(1, 0)   # Ada's page still shows "Take back", but Bran has joined
+	check(str(stale[2]).contains("gone"), "take back after the game was played: \"That offer is gone.\" (%s)" % str(stale[2]))
+	items._structures["table"] = {"comfort": "fine_table"}   # an iron table's comfort
+	check(games.is_table(items, TABLE), "every table kind counts (comfort ends with \"table\")")
+	items._structures["table"] = {"comfort": "table", "use": "work"}
+	check(not games.is_table(items, TABLE), "a work table (a station with a use) is no dice table")
+	items._structures["table"] = {"comfort": "table"}
 
 	var real = DialogueScript.new()
 	real.items = items
