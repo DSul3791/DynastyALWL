@@ -4072,7 +4072,11 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		if _world.has(id):
 			_world[id]["count"] = row[2]
 			var t_a: int = Time.get_ticks_usec()
+			var was_pile: bool = bool(_world[id].get("pile", false))
 			_refresh_pile(id)
+
+			if bool(_world[id].get("pile", false)) != was_pile:
+				world_serial += 1   # a stone heap made or gone: terrain_client presses the grass round it
 			prof["pile"] = int(prof.get("pile", 0)) + Time.get_ticks_usec() - t_a
 
 			if _world[id].get("log", false) and state == 0 and not _falling.has(id) and ((row[3] as Vector3).distance_to(_world[id]["pos"]) > 0.05 or _row_pose(row) != _world[id].get("pose", Vector3.ZERO)):

@@ -2796,7 +2796,7 @@ func _sync_cleared() -> void:
 # about 1,500 pieces): this walk ran ten times a second over every row, with each piece's footprint patches laid out again, and it was the
 # biggest share of the "sound" piece (2.4 ms a frame) and of the worst frame each second. The rows change only when one is added, drawn again,
 # moved or forgotten (inventory_view world_serial), so the walk runs again then, while a log rolls or falls, when a switch changes, and at
-# least every CLEARED_ROWS_MAX_MSEC (a row field this misses, such as a log's node set down on newly loaded ground, is caught up then).
+# least every CLEARED_ROWS_MAX_MSEC (a row field this misses is caught up then).
 const CLEARED_ROWS_MAX_MSEC := 5000
 var _cleared_rows_cache: Array = []
 var _cleared_rows_serial: int = -1
@@ -2812,7 +2812,8 @@ func _cleared_rows() -> Array:
 			and items._gliding.is_empty() and items._falling.is_empty() and now - _cleared_rows_msec < CLEARED_ROWS_MAX_MSEC:
 		return _cleared_rows_cache
 
-	_cleared_rows_serial = items.world_serial
+	# A log still rolling or falling keeps its old segment (or none) in this walk: the next call walks again, so the grass follows it once it lies.
+	_cleared_rows_serial = items.world_serial if items._gliding.is_empty() and items._falling.is_empty() else -1
 	_cleared_rows_switches = switches
 	_cleared_rows_msec = now
 	var spots: Array = []
@@ -5440,6 +5441,7 @@ func _on_ground_reset(tiles_stamp: String, starter_stamp: String) -> void:
 
 	if sound != null:
 		sound.trees.forget()
+		_sound_rows_serial = -1   # the tree sounds start their settle time again at the next watch (they walk the rows only after a change)
 
 	if _cave_streams != null:
 		_cave_streams.clear()   # the server sends each tile's list again with the first water asked there
