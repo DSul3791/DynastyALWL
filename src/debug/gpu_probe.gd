@@ -7,6 +7,7 @@ extends Node
 # Nothing runs until it is started.
 
 const FrameProbe := preload("res://src/debug/frame_probe.gd")
+const FreezeWatch := preload("res://src/debug/freeze_watch.gd")
 const WARMUP := 20
 const MEASURE := 40
 
@@ -64,6 +65,10 @@ func toggle() -> void:
 		["3D at full window size", func(on): _scale(on, 1.0)],
 		["3D at half the pixels (0.71)", func(on): _scale(on, 0.71)],
 		["sky clouds at Low quality", func(on): _sky(on)],
+		["placed pieces off", func(on): _pieces(on, 0.0)],   # buildings, stations, fires and loose items: what a grown town costs
+		["placed pieces beyond 40 m off", func(on): _pieces(on, 40.0)],
+		["placed piece shadows off", func(on): _piece_shadows(on)],
+		["people off", func(on): if _client._npc_view != null: _client._npc_view.visible = on],
 	]
 	_results = []
 	FrameProbe.window_reset()
@@ -122,6 +127,47 @@ func _flora_shadows(on: bool) -> void:
 	for draw in _flora_draws():
 		if int(draw.get_meta("kind")) == 0:
 			draw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (on and bool(draw.get_meta("casts"))) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+# Every world row's node (inventory_view _world) farther than `metres` from the player (0: all of them) hidden, or shown again as it was.
+func _pieces(on: bool, metres: float) -> void:
+	if _client.items == null:
+		return
+
+	var here: Vector3 = _client.body.global_position
+
+	for id in _client.items._world:
+		var node: Node3D = _client.items._world[id].get("node") as Node3D
+
+		if node == null:
+			continue
+
+		if on and node.has_meta("probe_shown"):
+			node.visible = bool(node.get_meta("probe_shown"))
+			node.remove_meta("probe_shown")
+		elif not on and here.distance_to(node.global_position) > metres:
+			node.set_meta("probe_shown", node.visible)
+			node.visible = false
+
+
+# The shadows of every world row's meshes off, or back as they were.
+func _piece_shadows(on: bool) -> void:
+	if _client.items == null:
+		return
+
+	for id in _client.items._world:
+		var node: Node3D = _client.items._world[id].get("node") as Node3D
+
+		if node == null:
+			continue
+
+		for mesh in node.find_children("*", "GeometryInstance3D", true, false):
+			if on and mesh.has_meta("probe_shadow"):
+				(mesh as GeometryInstance3D).cast_shadow = int(mesh.get_meta("probe_shadow")) as GeometryInstance3D.ShadowCastingSetting
+				mesh.remove_meta("probe_shadow")
+			elif not on:
+				mesh.set_meta("probe_shadow", int((mesh as GeometryInstance3D).cast_shadow))
+				(mesh as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _scale(on: bool, value: float) -> void:
@@ -211,10 +257,20 @@ func _show(done: bool) -> void:
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0,
 		int(Engine.get_frames_per_second())]
 
-	# Engine rows (averages per frame over the whole run): the idle step split into what the code times and the rest,
+	# Engine rows: the frame split into its parts (averages over the run), the worst frame each second and the slow frames,
 	# then the voxel terrain's own main-thread work in microseconds (average, worst) and its queues now.
 	var engine: Array = FrameProbe.window_engine()
-	text += "engine avg: idle step %.1f ms = timed pieces %.1f + untimed %.1f; physics %.1f ms\n" % [engine[0], engine[2], maxf(engine[0] - engine[2], 0.0), engine[1]]
+	# Godot's idle step (TIME_PROCESS) is the WORST frame of each second, draw included: read against the per-frame pieces it showed a large
+	# "untimed" share that was never there (Lane A 22 Dec 2026: 35.6 ms at 101 fps). The frame's own parts, averaged over every frame, say where
+	# the time goes; the slow frames line names what the frames over FrameProbe.SPIKE_MS spent theirs on.
+	var parts: PackedFloat64Array = FreezeWatch.win_parts
+	var drawn: float = maxf(parts[6], 1.0)
+	text += "frame avg %.1f ms = scripts %.1f + deferred and engine %.1f + draw %.1f + present %.1f + physics and poll %.1f\n" % [
+		parts[0] / drawn, parts[1] / drawn, parts[2] / drawn, parts[3] / drawn, parts[4] / drawn, parts[5] / drawn]
+	text += "worst frame each second %.1f ms (Godot idle step, draw included); physics worst %.1f ms\n" % [engine[0], engine[1]]
+	var spikes: Array = FrameProbe.window_spikes(4)
+	var spike_pieces: PackedStringArray = spikes[1]
+	text += "frames over %.0f ms: %d of %d; their timed pieces: %s\n" % [FrameProbe.SPIKE_MS, int(spikes[0]), int(parts[6]), ", ".join(spike_pieces) if not spike_pieces.is_empty() else "none"]
 	var frames: float = maxf(float(_vox_frames), 1.0)
 	text += "voxel main thread us (avg/worst): detect %d/%d, io %d/%d, mesh %d/%d, update %d/%d\n" % [
 		_vox_sum.get("time_detect_required_blocks", 0) / frames, _vox_worst.get("time_detect_required_blocks", 0),

@@ -1,6 +1,8 @@
 # Dave's play-test: one page (refreshed 3 Nov early, on main; pull the current head of `main`)
 
-The old long version (31 Oct build) is archived at `docs/archive/2026-10/MORNING_PLAYTEST_CHECKLIST_FULL.md`; this page is the one to use. Tick as you go; anything wrong goes on a QA page card (the Comments box), or in chat. Numbers re-checked against data on main, 3 Nov.
+> **Historical record (22 Dec 2026).** This checklist was written for the early November 2026 builds and is out of date (the lean-to, the rough bed, the camp bench and many recipes have changed). Do not use it to play or to check the game. Current player text: the Game Wiki (`docs/wiki/`) and the goals (`data/items/starter_goals.json`, `data/items/camp_goals.json`).
+
+The old long version (31 Oct build) is archived at `docs/archive/2026-10/MORNING_PLAYTEST_CHECKLIST_FULL.md`; this page replaced it in November. Tick as you go; anything wrong goes on a QA page card (the Comments box), or in chat. Numbers re-checked against data on main, 3 Nov.
 
 ## Before you start
 1. **Pull** `main` (there is no daily branch any more, Dave 2 Nov) and open the project in Godot.

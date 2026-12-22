@@ -118,6 +118,39 @@ The planner keeps one job board per town. Workers take orders from the board. Th
 - The decisions are in one place: `_hire_next` (the hiring tick) calls them, and they only add orders to the board or buy. Pax: `survey`, `plan_centre`, `plan_next_road`, `plan_logging`, `plan_mining`, `plan_carting`, `_seek_sawmill`, `_place_in_yard`. Tom: the hires (`_hire_role`, `_start_carter`, `_start_smith`) and, at the wage pay, `_check_tools`, `_buy_for_builds`, `_buy_horse`, and the sales (`_sell`, `_sell_part`).
 - A new order-making rule goes into one of these, never into a step function. Then an AI can take over that decision without a change to the workers.
 
+### Build order (Dave 22 Dec 2026, R-NPC-TOWN-BUILD-ORDER)
+
+Dave: "make sure things are built in the correct order from now on". The rule and the ladder below are the thread's reading of his words (open to his change). A worker takes the free order with the lowest prio each morning. A low prio number is built first.
+
+**Rule:**
+1. An order that makes what another order or a works needs gets a lower prio than the order that needs it.
+2. An order that unlocks nothing (the pavilion) never stands in front of an order that unlocks other work.
+3. A long or endless order (logging cycles) never stands in front of an order that a built works waits for.
+4. A building's lot order is its prio minus 5. Rules 1 to 3 apply to the lot too.
+5. A new order kind or works gets its place in the ladder below in the same PR. `tools/check_dave_rules.py` and `test_town` check the ladder.
+
+**The ladder (worker orders; the miners, the sawyer, the smith and the carter each work only their own orders):**
+
+| Prio | Order | Why here |
+|---|---|---|
+| -30 to 2 | Town fire fuel, camp, tools, centre paths, centre clearing and its haul | The first days (Dave 21 Dec 2026). |
+| 100 to 399 | Main roads, then the miners' road pieces | Roads first (Dave 21 Dec 2026). Yard, lot, build, log, mine and drop orders wait until every road is done (`roads_first`). The town thread makes the miners' spur and extension pieces not count (ore-veins-4). |
+| 401 to 403 | Yard road, yard, the yard's log haul | The yard holds all town stock. |
+| 420 | The wagon | It carries the ore. Before the hall (Lane A 21 Dec 2026: the hall starved it). |
+| 421 | Drop-off sites, once the wagon is planned (PR #2785, not merged yet: until then 590 and up) | The wagon loads only at a made site. |
+| 425 to 435 | Town hall, inn (lots 5 before) | Dave 20 Dec 2026: the hall and the inn are the first two buildings. The first workers sleep in the camp beds round the fire until the inn stands (Dave 22 Dec 2026). |
+| 438 | Sawmill | Lumber; the warehouse (mostly planks), the wagon and the smithy wait for it. |
+| 445 (lot 440) | Warehouse | Up before the ore and ingots pile up. Until then the open yard holds the goods. |
+| 451 (lot 446) | Smithy | Tools, nails, hinges; the kiln and smelter wait for it. |
+| 452 | Kiln | Charcoal: the smelter's fuel. |
+| 453 | Smelter | Ingots from the town's ore. |
+| 460 (lot 455) | Pavilion | Unlocks nothing. |
+| 477, 478 | Improved smithy, Improved smelter | Money first (upgrade_days). |
+| 500 and up | Logging and the log haul of each piece | Endless: logging cycles. |
+| 590 and up | Drop-off sites before the wagon is planned | Until then nothing loads there. |
+
+A saved town takes the new prios for its open build and lot orders on load (`_works_prio`).
+
 ## Worker day cycle
 
 Each worker does this cycle each game day. A game day is 1 real hour.
@@ -147,6 +180,7 @@ A worker always has two of the main tool for the job. The hotbar counts as the i
 | --- | --- |
 | Logging | Axe |
 | Road and path | Hoe |
+| Building lot, storage yard, drop-off site (earth work) | Shovel (T2) |
 | Hauling | No tool. Uses a sleigh or a wagon when the town has one. |
 | Mining and quarry | Pickaxe |
 
@@ -168,7 +202,7 @@ A worker always has two of the main tool for the job. The hotbar counts as the i
 - At the wage pay the manager buys the missing tools: the highest tier on a trader's shelf that the funds pay for. The town log records each buy.
 - Workers make their own stone tools (Dave 20 Dec 2026). Tom never buys a stone tool. No better tool for sale, or not enough money: the worker takes the recipe's stone from the yard, gathers sticks and plant fibre for twine on the way to work, and makes a stone axe, wooden hoe or stone pickaxe. Thread pick, open to Dave: the plant picking is not drawn yet (no plant picked bare, no leftover thatch or straw dropped).
 - A worker with no tool for his job makes his own stone tool at once, not at the next dawn (Dave 21 Dec 2026).
-- Workers hold their tool in the right hand while they have an order (Dave 21 Dec 2026): a logger the axe, a miner the pickaxe, a yard or lot worker the hoe. On a road or path the first worker holds the wooden hoe and the others the axe (thread pick). The tool goes to clients in the NPC roster (row items 5 and 6).
+- Workers hold their tool in the right hand while they have an order (Dave 21 Dec 2026): a logger the axe, a miner the pickaxe, a yard or lot worker the shovel (T2). On a road or path the first worker holds the wooden hoe and the others the axe (thread pick). The tool goes to clients in the NPC roster (row items 5 and 6).
 - Storage yard site (Dave 21 Dec 2026 play test: the yard leveller dug "a giant hole" on a slope by the river). Dave's rule stays: at the town's edge, toward the mountains. Pax tries the mountain heading at the edge, then 22.5 and 45 degrees each way, then the same 20 m and 40 m further in. He takes the first spot with no patch in water and at most `yard.max_spread_m` (2 m) between its highest and lowest patch. If no spot is that flat, he takes the flattest dry spot. A levelled patch never goes more than `yard.max_cut_m` (1.5 m) above or below its ground.
 - Roads first (Dave 21 Dec 2026): "the roads keep us from getting lost and allow us to shape and design the town." While any road or path order is not done, the orders in `roads_first` wait: yard, lot, build, log and mine. Workers who hold one of them put it down and take a road.
 - Once the roads are done (Dave 21 Dec 2026): the loggers start cutting, the miners start a mine, and the builders set up the storage yard. Pax lays the building blueprints once the roads are done (before: once the yard was done). The builders work on a blueprint when the town has its material.
@@ -184,6 +218,13 @@ A worker always has two of the main tool for the job. The hotbar counts as the i
 - Thread picks, open to Dave (`town.json` `pay`): the rates, the 25% pace a tier, the cart price. Clothing gives no carry in the game's data, so workers do not buy it yet. The backpack and cart are not drawn on the worker.
 - Tom sells to the vendor with the most coin first. When that vendor is out of coin or at his day's limit, Tom sells the rest to the next vendor (Dave 20 Dec 2026).
 - Not yet: the walk to the vendors, player sales stands, tool skill.
+
+**Built (T2 tool making, 22 Dec 2026, not yet played):**
+- Shovels. Lot, yard and drop-off work wears the shovel (`tools.main`). A new hire brings two wooden shovels. A worker from an older save makes his own at the next job or pay.
+- The smith makes the axe, pickaxe, hoe and shovel (`works.blacksmith.tools`, copper). The sickle is set there too; he makes it once an order uses it. With the Improved smithy he makes the iron tier first (`works.blacksmithy.tools`). Tom buys the inputs for the best tier only. A lower tier is made from what is on hand.
+- His inputs come from his order's stock, then the warehouse crates, then the yard piles (`_yard_take`).
+- Mending (R-ITEM-COPPER-TOOLS). At the pay a worker hands in his most worn tool that has repair costs, at or under 25% of its durability (`tools.repair_at`). He keeps one to work with. The smith mends it before he makes new tools: the items.json repair cost (1 copper ingot; sticks are free), full uses, into the tool store. Iron tools need the Improved smithy (`tools.repair_works`). Stone and wooden tools are never mended.
+- No order uses the sickle yet. The town gatherer adds it ("forage").
 
 ## Logging on Mountain Rd
 
@@ -282,8 +323,24 @@ Dave approved the ore vein plan, stage 1, on 21 Dec 2026 (cmsg_01CXrz1MQazDDtx9a
 4. Tom mines a find only when its metal was short `veins.short_days` (3) days in a row, the funds pay the miners `veins.pay_days` (5) days, and no other mine is being opened. He takes the nearest such find.
 5. Mine kind: an adit when the ground rises more than `veins.adit_rise_m` (3 m) over the vein's first `veins.rise_look_m` (40 m). Else a small pit along its line.
 6. A chosen vein shows on a player's map (a mine mark, two crossed picks) only when that player surveys within the map's `marks_radius_m` of it (Dave: "a vein shows on a player's map only after the player visits the town mine").
-- Not built yet: the mine work (road, drop-off site, Mine shaft sections, dig, haul) is stage 2. Hidden veins and surface signs are stage 3. Deposits and pits are stage 4.
+- Stage 2 (below) builds the adit mine. Hidden veins and surface signs are stage 3. Deposits and pits are stage 4.
 - Numbers are the plan's picks, open to Dave.
+
+## Ore veins: the town's adit mine (stage 2)
+
+Plan: `/mnt/project-files/mine-standards/Ore_Vein_Stage2_Plan.md` (Dave's approval of stages 1 to 4, 21 Dec 2026). Not yet played. Numbers in `town.json` "mine" are the thread's picks, open to Dave.
+
+1. Tom chooses only a vein the town can work: an adit (`veins.kinds_built`; pits wait for stage 4), within `veins.day_mine_m` (800 m) of a finished road (a day mine), and a miner's pick takes its ore (iron needs bronze or better).
+2. Pax lays the mine out once:
+   - The entry is the first point along the vein with no water within `mine.water_clear_m` (12 m).
+   - The first Mine shaft section's floor is `mine.mouth_cut_m` (1 m) under the ground. Each next section aims its floor `mine.vein_floor_m` (1.2 m) under the vein line. The slope is at most `mine.ramp_deg` (25 degrees) and turns at most 5 degrees a section.
+   - The tunnel stops at `mine.air_m` (60 m: the air limit, no second adit yet), at the vein's end, at water near or under sea level.
+   - A road from the nearest finished road to `mine.road_off_m` before the mouth, and a drop-off site by that road.
+   - One "shaft" order a section, for the miners. Each waits for the road and the section before it.
+3. On a section the miner lays the Mine shaft blueprint, walks to the yard for its timbers (`mine.carry` a trip), puts them in, then digs the section's grid. Each dig gives copper, tin or iron ore where it cuts the vein and the pick takes it, else stone in rock. Full packs go to the drop-off site or the yard.
+4. The dug length joins the town's tunnel. NPCs walk on the tunnel floor (`tunnel_floor`). The mouth blends from the ground over `mine.mouth_ramp_m`.
+5. After the last section, or when a section is refused, the mine closes. The find is "mined". The miners go back to the boulders.
+- Shortcut: a walker on the hill above a tunnel walks round its strip (the floor goes by x and z only).
 
 ## Log piles and pickup
 
@@ -426,7 +483,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 | 5 | 3 miners on Mountain Rd. Yard piles for each good. Daily sales of all yard goods. Vendor coin floor rule. | Rocks and ore, shops |
 | 6 | Day cycle: 2 meals, home or inn, travel on roads. Wage formula. Tool rule: the town buys two of the best tool from vendors and sales stands. | Shops, NPC schedules |
 | 7 | Hauling from roadside piles to the work yard by sleigh or wagon. Then the warehouse. | Sleighs, wagons |
-| 8 | Town works (TOWN_ECONOMY.md "Town works"): the sawmill, then the smithy, then the warehouse from town stock. | Sawmill blueprint, saw_mill recipes |
+| 8 | Town works (TOWN_ECONOMY.md "Town works"): the sawmill, the warehouse, then the smithy (Dave 22 Dec 2026). | Sawmill blueprint, saw_mill recipes |
 
 - First milestone (Dave, 19 Dec 2026: "all of this starts with just getting the basic town building system working"): stages 1 to 3. A town that is founded, staffed, has its hall blueprint, its centre and its three main roads. Stages 4 to 7 start after it works. The current storage yard stays. Mountain Rd passes it.
 - The warehouse waits for stage 7. Town shops and their prices come after stage 7.
@@ -441,7 +498,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 - Not yet: the smithy. The warehouse.
 
 **Built (stage 8 part 2, the wagon hauler, not yet played; Dave 20 Dec 2026: "one worker who can drive a horse and waggon out to the dig site and then he can fill his waggon with a mix of resources to haul back to town"; horse: his card pick "Tom buys one"):**
-- When the sawmill stands and the miners work, Pax lays the Small wagon blueprint in the middle of the yard. The workers build it as the sawmill. Its build order comes before the town buildings (`works.wagon.prio` 420, the town hall 430), so a long building never starves it (Lane A 21 Dec 2026: the wagon was never built; thread pick, open to Dave).
+- When the sawmill stands and the miners work, Pax lays the Small wagon blueprint in the middle of the yard. The workers build it as the sawmill. Its build order comes before the town buildings (`works.wagon.prio` 420, the town hall 430), so a long building never starves it (Lane A 21 Dec 2026: the wagon was never built). See "Build order".
 - No trader sells wheels, axles, pins or iron bands. The workers make them at the site from town stock by their recipes. Tom buys the iron ingots for the bands.
 - When the wagon stands, Tom buys one horse from a trader who has one (the beast master, Wren), above the reserve. It stands hitched in front of the wagon. It is made again after a restart, as a pen animal.
 - Then Tom hires a carter (wage 30). From then the miners pile each full pack at their dig, 4 m off the road, one pile a kind.
@@ -479,7 +536,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 - The warehouse is drive-through: a horse and wagon drives in at the front and out at the back (barn doors). A warehouse manager sorts the goods into their crates (game code now, AI later).
 
 **Built (the warehouse building, part 1, not yet played):**
-- After the pavilion, and once the sawmill and the smithy stand, Pax lays out the Warehouse (rustic) plan. He looks beside each main road's points, 40 to 160 m from the founding stone, the nearest first, on both sides, 13, 17 or 21 m off the road (a diagonal road needs about 19 m for a quarter-turned lot, Lane A #2733).
+- After the inn, Pax lays out the Warehouse (rustic) plan; the workers build it after the sawmill (Dave 22 Dec 2026). The pavilion comes last. He looks beside each main road's points, 40 to 160 m from the founding stone, the nearest first, on both sides, 13, 17 or 21 m off the road (a diagonal road needs about 19 m for a quarter-turned lot, Lane A #2733).
 - The long side lies along the road, the front (the wagon doors) toward the town, on a quarter turn. A spot whose lot reaches within 3 m of a road, or overlaps another lot, is skipped.
 - The workers level the lot and build it like the other town buildings.
 - Thread picks, open to Dave: the distances.

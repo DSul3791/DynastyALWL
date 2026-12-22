@@ -31,12 +31,12 @@ Each system has a short status from a gap check on dev `71bf5fc0` (13 Dec 2026).
 | Trees | Fell with aim, whole-trunk logging axe, log runs and racks, saws, sawmill, planting and regrowth. | Logging goals in dev. |
 | Hunting and trapping | Bow, spears, tracking signs, carcasses, stick trap live catch, pit and big-game traps. | None left (H1 aim mark done, #2569). |
 | Farming | Till grid to 100 x 100, seeds, water, compost x1.2, big yields, perennial bushes, coops, rabbit breeding. Winter frost kills seedlings. | Compost bin, Cold frame and Trellis (peas) work since 13 Dec 2026. The Scarecrow stays decoration (coordinator, 13 Dec 2026). Farming list G1. |
-| Travel | Walk, run, swim, sleighs, carts, one tame horse or donkey hitched and led, bridges, roads, log raft, Outrigged Canoe. | No riding: Exploring E4. |
+| Travel | Walk, run, swim, sleighs, carts, one tame horse or donkey hitched and led, bridges, roads, log raft, Outrigged Canoe. | No riding: Gameplay loops G1. |
 | Fishing | Rod, trap and net tiers, river nets hauled by hand. | Fishing list F1-F3. |
 | Clothing | Fibre, hide, leather, fur, wool and linen sets; warmth by layers. | None left (a tame Sheep is shorn since 13 Dec 2026). |
 | Fibres and textiles | Plant fibre and flax are gathered or grown; thread by hand; loom makes fibre, linen and wool cloth; tanning rack makes leather. | None left (Spinning wheel spins wool and flax since 13 Dec 2026). |
 
-Riding (old W5) is now Exploring item E4. Hot ground (old W6) is Other work item 15.
+Riding (old W5) is now Gameplay loops item G1. Hot ground (old W6) is Other work item 15.
 
 ## Six activities: the basics lists
 
@@ -80,7 +80,7 @@ None open. H1 (QA #138, an aim mark outside Inspect) is done: `/` turns a small 
 ### Exploring
 E2. **Animals go inside caves** (Dave 15 Dec 2026, R-ANIMAL-CAVES). Bears and foxes walk in and out of their cave dens. In dev with this change; not yet played. Wolf packs still den at the mouth.
 E3. **Map sharing.** Built: maps are drawn on bark and given to another player (thread "Draw and share maps on bark"). No clan map sharing (Dave 15 Dec 2026). Not yet played.
-E4. **Riding.** A tame horse or donkey can be led and hitched. It cannot be ridden. Riding is only in the working-life vision ([WORKING_LIFE_VISION.md](design/WORKING_LIFE_VISION.md)), which is not approved for building. **Dave only**. (Old W5.)
+E4. **Riding.** Moved to Gameplay loops G1 (Dave 22 Dec 2026: taming and riding go to the front of that list). (Old W5.)
 
 ## Other work, in priority order
 
@@ -96,3 +96,48 @@ E4. **Riding.** A tame horse or donkey can be led and hitched. It cannot be ridd
 14. **Housekeeping.** Do not delete anything without permission.
     - Old Lane A clones `testlane_a4` and `testlane_a6` are on Dave's PC (`E:\Software\godotDev`). **Dave only**: delete them, or let Lane A delete them.
 15. **Hot ground.** Done (coordinator decision, 19 Dec 2026): on hot desert sand on a hot day thirst runs 1.25x faster, and a cactus within 1 m pricks for 2 health every 3 s, never below 10 (warmth.json hot_ground). Not yet played. (Old W6.)
+
+## Town runs itself (after the open mechanical work)
+
+Dave, 22 Dec 2026: "get the mechanical stuff done first. before the new stuff." "trades go before new stuff too." "everything required to make the town run itself and grow and to build an economy must get built. once resource gathering, tool building, workers living at the in or buying a house, and town expansion per town planner then make the Work Bulletin board for players to take on jobs."
+Order of work: (1) the open mechanical work in the sections above, (2) T1 to T4, (3) T5 the town trades, (4) T6 the Work Bulletin board, (5) the gameplay loops below.
+Design and state: [TOWN_WORK_SYSTEM.md](design/TOWN_WORK_SYSTEM.md) ("What exists now and build stages") and [TOWN_ECONOMY.md](design/TOWN_ECONOMY.md). Each item starts with a gap check against that state.
+
+T1. **Resource gathering.** Town workers log, mine, quarry and haul by themselves. Exists (not yet played): logging, the mine plan and ore veins stages 1 to 4, wagon hauling.
+T2. **Tool making.** The town makes its own tools (make before buy). Exists (not yet played): the town smithy and the tool rule (two of the main tool). Built 22 Dec (not yet played): shovels, the smith mends worn copper and iron tools, the iron tier with the Improved smithy (TOWN_WORK_SYSTEM.md "Built (T2 tool making").
+T3. **Worker housing.** Workers live at the inn or buy a house. Exists: the day cycle (home or inn), the "Inn (rustic)" plan. Not built: buying a house.
+T4. **Town expansion by the town planner.** Pax plans and lays the next roads, lots and buildings as the town grows (R-NPC-TOWN-GROWTH). Exists: the build order ladder and the upgrade gate (money, staff, guards).
+T5. **Town trades: shops, lots and yards.** Hunters, gatherers, bakers, butchers and the other trades each get a shop on a lot with a yard for its stations. Design v1.10: `/mnt/project-files/town-trades/Town_Trades_Design.md`. **Dave only**: approve the design before the build starts.
+T6. **Work Bulletin board.** Players take paid town jobs from it ("deliver 40 logs", "hunt 3 boar") and earn coin and town reputation (G7). It replaces the "town contracts board" idea. Exists: Hob's three daily orders and Edda's bounties (#2068); the town job board for NPC workers.
+
+## Gameplay loops (after the Work Bulletin board)
+
+Source: the coordinator's 20 gameplay loop ideas and Dave's answer (22 Dec 2026, R-CORE-ROADMAP). Dave: "I like these ideas. add them to the todo list".
+Dave moved taming and riding to the front and cooking to second. The other items keep the coordinator's order. The contracts board idea is now T6.
+Nothing here is approved to build yet. Each item gets a short plan for Dave before the build starts.
+Each item names what exists now, so that the work does not repeat it.
+
+G1. **Taming and riding.** Dave: "taming and riding we are already working on and should be move to the front of the list." Exists: taming by food only (R-ANIMAL-TAME-FEEDING, [TAMING_BY_BAIT.md](design/TAMING_BY_BAIT.md)), cages, coops and breeding, Wren the beast master (R-TRADE-BEAST-MASTER), a tame horse or donkey led and hitched to a cart, the logging bridle (R-ANIMAL-LOG-SKID). Not built: riding (old E4), breeding horses for better stats. Design: [RIDING_AND_HAULING.md](design/categories/RIDING_AND_HAULING.md), [WORKING_LIFE_VISION.md](design/WORKING_LIFE_VISION.md).
+G2. **Cooking recipes with buffs.** Dave: "cooking recipes are vital and should be 2 on the list." Better meals give warmth, stamina or speed. Exists: the Cooking skill (R-SKILLS), 12 cooking stations, `data/items/food_effects.json`, and the approved food effects design ([FOOD.md](design/categories/FOOD.md) s3.16, three effects from three food groups). First step: compare what the game has now with s3.16, then list the missing recipes and effects.
+G3. **Player shops in town.** A player rents a stall or shop lot and sets prices. NPCs and players buy from it. Exists: the Sales stall (R-TRADE-SALES-STALL). Do after T5 (town trades lots).
+G4. **Goblin raids on the town.** Raids scale with town wealth. Players and guards defend walls and gates; loot drops after a win. Exists: roving goblin raiders (R-ANIMAL-GOBLIN-RAIDERS), NPC defence (`npcs.on_raid`), town guards.
+G5. **Dungeons and caves with loot.** Each has a boss, rare ore and an heirloom item. Exists: cave dens and abandoned mines ([CAVE_DENS_AND_MINES.md](design/CAVE_DENS_AND_MINES.md)), ruin ghosts.
+G6. **Town growth you can see (R-NPC-TOWN-GROWTH).** The town grows by itself. Dave: "growth is not locked." Players can help it along (deliveries, work, contracts). Exists: the town upgrade gate (money, staff, guards) in [TOWN_WORK_SYSTEM.md](design/TOWN_WORK_SYSTEM.md). Also start the town temple as the design docs describe it: [DESIGN_IDEAS.md](../DESIGN_IDEAS.md) s8.11 "The temple" (help, food, shelter, donations raise reputation, adoption later) and [Design_Ideas_Unapproved.md](../Design_Ideas_Unapproved.md) (the temple costs the town money and lifts the base town spirit).
+G7. **Reputation (R-SOCIAL-REPUTATION).** Mostly with the town. Each NPC also has an own view of you, from love to strong dislike. The town and temple reputations also change each NPC's view. Player level (G20) sets how much each act moves reputation. Exists in design only: [DESIGN_IDEAS.md](../DESIGN_IDEAS.md) s13.3 ("Reputation is personal, not global"), s8.8 (NPC memory), and the town/temple reputation discount in [Design_Ideas_Unapproved.md](../Design_Ideas_Unapproved.md). Factions (vendors, goblins, the offering plate idea, QA #184) come later.
+G8. **Master crafting and signed items.** High-skill items carry the maker's name and better stats. Exists: craft quality by skill (R-ITEM-CRAFT-QUALITY). Maybe what QA #170 meant.
+G9. **Seasons that matter, and a real winter (R-WORLD-SNOW, R-SURV-COLD-HUNGER).** Stock up for winter, migrations, a harvest festival.
+    - Dave: "winter needs much more snow. many days had little or now snow on the ground and the cold wasn't bothering anyone." More snow lies on the ground on more winter days. The cold must matter.
+    - In cold weather, food drops a little faster to keep you warm, unless you wear good winter clothing.
+    - Assumption (Claude's pick, open to Dave's change): "good winter clothing" = a worn outfit with clothing insulation 0.6 or more (`warmth.json` layers), with wool, fur or hide on the body, legs and feet. Without it, hunger runs up to 1.25x faster as the cold stress rises.
+    - Exists: snow fall and blanket (#2618, #2621, #2622), warmth by layers and materials (R-CLOTH-WET-WARMTH), cold to 1 health (R-CORE-COLD), animals in winter (R-ANIMAL-WINTER).
+G10. **Fishing and hunting trophies.** Size and rarity records on a town board; mount them in your house. Exists: fish weights (R-FISH-WEIGHT).
+G11. **Treasure maps.** Found or bought; they lead to buried chests. Exists: bark maps (R-MAP-BARK-SHARE).
+G12. **Boat trade to other islands.** Ship goods to a vendor port for better prices, with risk at sea. Exists: log raft, Outrigged Canoe ([SEAFARING.md](design/categories/SEAFARING.md)).
+G13. **Clan land and keeps.** A clan claims land, builds a hall and pays upkeep. Exists: clans and chat (R-SOCIAL-CLANS).
+G14. **Hire your own NPC workers.** Pay an NPC to log or farm for you. Uses the town worker system ([TOWN_WORK_SYSTEM.md](design/TOWN_WORK_SYSTEM.md)).
+G15. **Weekly world events.** A dragon sighting, a meteor with rare ore, a travelling merchant. Exists: dragons (R-CREATURE-DRAGON-TALK), fallen stars.
+G16. **Named beast bounties.** Named bears and wolf pack leaders with big rewards, on top of Edda's bounties.
+G17. **Inn life.** Rest bonus, rumours with quest hints, dice or card games. Exists: the town inn plan ("Inn (rustic)").
+G18. **Player skill titles (R-SKILLS-TITLES).** A title such as "Master Smith" or "Huntsman" over your name. You earn the next title when you pass the training for each class (R-SKILLS: 25, 50, 75). The title comes from your highest trade skill.
+G19. **Missions (R-GOALS-MISSIONS).** Missions for self-improvement or accomplishment, each with a simple reward. Exists: the goal system (R-GOALS-PURPOSE). The missions add to it; they do not replace it.
+G20. **Player level (R-PLAYER-LEVEL).** Your level is the sum of all your skill points. It gives no reward now; it is a badge of honour. It sets the weight of your acts on reputation (G7): a good act by a high-level player impresses people more, and a bad act lets them down more.

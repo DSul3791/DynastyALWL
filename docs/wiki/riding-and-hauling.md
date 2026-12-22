@@ -10,7 +10,7 @@ Some loads are too much for your back. Sleighs and carts carry them, and later, 
 ## Hauling
 - [now] The **small sleigh** is a toboggan with a wooden box: it carries small things like rocks, sticks, ore and apples.
 - [next] Its new model, drawn as a toboggan with the box on it.
-- [next] The **log sleigh** carries 4 logs, shown loaded on it.
+- [next] The **log sleigh** carries 7 logs. You can see them on it.
 - [now] The handcart and the small wagon move goods on wheels.
 
 ## Horses
