@@ -139,6 +139,13 @@ func _test_level_weight(items) -> void:
 	check(items._rep_own(1, "edda") == 3 and not items._characters["reptown1234"]["rep_frac"].has("edda"), "the kept half makes the next act worth 2")
 	items.add_rep(1, "edda", -2)
 	check(items._rep_own(1, "edda") == 0, "a bad act weighs the same: -2 x1.5 = -3")
+	items._characters["reptown1234"]["rep"]["edda"] = 5
+	items._rep_cfg["level_full"] = float(level) / 0.16   # x1.16, a new character's weight
+	items.add_rep(1, "edda", -1)
+	items.add_rep(1, "edda", 1)
+	check(items._rep_own(1, "edda") == 5, "after a bad act, a good one still counts: its left-over part does not eat the next point (%d)" % items._rep_own(1, "edda"))
+	items._characters["reptown1234"]["rep"]["edda"] = 0
+	items._characters["reptown1234"]["rep_frac"].erase("edda")
 	items._rep_cfg["level_full"] = 1.0
 	items.add_rep(1, "edda", 2)
 	check(items._rep_own(1, "edda") == 4, "a high level: the weight stops at w_max x2 (%d)" % items._rep_own(1, "edda"))

@@ -24932,16 +24932,22 @@ func _rep_weighted(peer: int, rep_id: String, points: int) -> int:
 	var key: String = _peer_key.get(peer, "")
 	var w: float = minf(1.0 + float(player_level(peer)) / maxf(float(_rep_cfg.get("level_full", 200)), 1.0), float(_rep_cfg.get("w_max", 2.0)))
 	var fracs: Dictionary = _characters[key].get("rep_frac", {}) if typeof(_characters[key].get("rep_frac", {})) == TYPE_DICTIONARY else {}
-	var total: float = float(points) * w + float(fracs.get(rep_id, 0.0))
-	var whole: int = int(total)   # toward zero: a bad act's left-over part waits the same way
+	var carry: float = float(fracs.get(rep_id, 0.0))
+
+	if carry * float(points) < 0.0:   # a left-over of the other sign is dropped: a good act does not pay off a bad one's part
+		carry = 0.0
+
+	var total: float = float(points) * w + carry
+	var whole: int = int(total + 0.0005 * signf(float(points)))   # toward zero; the small step keeps 0.9999 from rounding down
 	var left: float = total - float(whole)
 
-	if absf(left) < 0.001 or signf(left) != signf(float(points)):   # a left-over of the other sign is dropped: a good act does not pay off a bad one's part
+	if absf(left) < 0.001:
 		fracs.erase(rep_id)
 	else:
 		fracs[rep_id] = snappedf(left, 0.001)
 
 	_characters[key]["rep_frac"] = fracs
+	_dirty = true
 	return whole
 
 
@@ -24969,6 +24975,7 @@ func add_group_rep(peer: int, group_key: String, points: int) -> void:
 	if typeof(_characters[key].get("rep", null)) != TYPE_DICTIONARY:
 		_characters[key]["rep"] = {}
 
+	points = _rep_weighted(peer, group_key, points)   # a temple gift is the player's act: weighed by the level (G20)
 	_characters[key]["rep"][group_key] = clampi(_rep_own(peer, group_key) + points, 0, int(_rep_cfg.get("max_points", 30)))
 	_dirty = true
 	sync_reputation(peer)
