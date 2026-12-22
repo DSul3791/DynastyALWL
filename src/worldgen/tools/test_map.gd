@@ -950,7 +950,10 @@ func bark_checks() -> void:
 	m._peer_key[92] = keys[92]
 	m.survey(92, Vector3(-100.0, 0.0, -100.0))
 	check(not m.pin_act(92, Net.MAP_DRAW, 0, -100.0, -100.0, ""), "no Bark, no Bark map")
+	var drawn_events: Array = []
+	m.goal_event = func(peer, name): drawn_events.append([peer, name])
 	check(m.pin_act(91, Net.MAP_DRAW, 0, 100.0, 100.0, "") and int(bark[91]) == 0 and given.size() == 1, "one Bark becomes one Bark map")
+	check(drawn_events.has([91, "bark_map_drawn"]), "drawing a Bark map counts for the goal \"Make a Bark map\" (%s)" % str(drawn_events))
 	var inst: Dictionary = given[0][1]
 	check(str(inst.get("map", "")).length() == 16 and str(inst.get("by", "")) == "Drawer", "the Bark map names its drawn copy and who drew it (%s)" % str(inst))
 	check(InventoryScript.clean_inst(inst).get("map", "") == inst["map"] and InventoryScript.clean_inst({"map": "zz"}).is_empty(), "the instance survives the inventory's clean and a bad id does not")

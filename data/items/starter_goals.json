@@ -1214,7 +1214,7 @@
 		{
 			"id": "bark_map",
 			"title": "Make a Bark map",
-			"hint": "Get a piece of Bark: some logs give it when you cut a felled tree. Press M. Click Make a Bark map, then click the map to move the window. Click Draw it on Bark. Give or sell the Bark map to a friend.",
+			"hint": "Get a piece of Bark. A big tree often drops it beside its logs when it falls. Birch, pine, spruce and fir give thatch instead. Press M. Click Make a Bark map, then click the map to move the window. Click Draw it on Bark.",
 			"after": [
 				"map_mark",
 				"fell"
@@ -1242,9 +1242,10 @@
 		{
 			"id": "bridge",
 			"title": "Build a bridge",
-			"hint": "Hold the hammer, right click and pick Crude - Log bridge. Point it across a stream and set it down. Each metre costs 1 log, 3 sticks and 4 twine. Hit it with the hammer to fill it.",
+			"hint": "Hold the hammer, right click and pick Crude - Log bridge. Point it across a stream and set it down. The 5 m deck takes 5 logs, 15 sticks and 20 twine, and the ramps add more. Hit it with the hammer to add the materials.",
 			"after": [
 				"map_survey",
+				"hammer",
 				"fell",
 				"twine"
 			],
@@ -1285,7 +1286,7 @@
 		{
 			"id": "raft_steer",
 			"title": "Take the tiller of your boat",
-			"hint": "Stand at the back of your raft. Press E to take the tiller. W and S sail, A and D steer, and X drops the anchor. Press E again to let go.",
+			"hint": "Stand at the back of your raft. Press E to take the tiller. A new raft is at anchor: press X to lift the anchor. W raises the sail and S lowers it. A and D steer. Press E again to let go.",
 			"after": [
 				"log_raft"
 			],
