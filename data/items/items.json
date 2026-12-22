@@ -7318,7 +7318,7 @@
 			"sales_stall": {
 				"number": 1813,
 				"name": "Sales stall",
-				"description": "A plank counter under a striped awning. Goods in it are for sale at your prices to players and town folk. Holds 60 stacks.",
+				"description": "A plank counter under an awning. Players and town folk buy its goods at your prices. Holds 60 stacks.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
