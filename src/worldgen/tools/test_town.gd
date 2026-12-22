@@ -728,31 +728,48 @@ func _test_reset() -> void:
 
 
 # Founding funds (coordinator 22 Dec 2026, cloud town sim: 390 copper paid about 3 days of wages and no log was sold by then): the flag's funds
-# pay start_funds.days of the hired crew's wages, so they follow the staff rows; the buys keep that many days of wages back until the first
-# yard sale, one day less each day; a road section says "built" once, when its last piece is done; the fire's worker looks for sticks
-# out to startup.fuel_gather_m.
+# pay start_funds.days of the wages of the crew hired before the first sale (guards: guards.min), so they follow the staff rows; Tom's buys
+# keep the pay days left back (times pay_margin) until the first yard sale; a town from before has the old reserve; a road section says
+# "built" once, when its last piece is done; the fire's worker looks for sticks out to startup.fuel_gather_m, with more trip time.
 func _test_start_funds() -> void:
 	var made: Array = _make()
 	var town = made[0]
 	var sf: Dictionary = town.cfg["start_funds"]
+	var guards: int = int(town.cfg["guards"].get("min", 2))
 	var day: int = 0
 
 	for row in town.cfg["staff"]:
-		if (sf["roles"] as Array).has(str(row.get("role", "worker"))):
+		var role: String = str(row.get("role", "worker"))
+
+		if role == "guard":
+			guards -= 1
+
+			if guards < 0:
+				continue
+
+		if (sf["roles"] as Array).has(role):
 			day += int(row.get("wage_copper", 0))
 
 	var want: int = ceili(float(day) * float(sf["pay_margin"]) * float(sf["days"]))
 	check(town.start_funds() == want and want >= day * int(sf["days"]), "the founding funds pay %d days of the crew's wages (%d copper)" % [int(sf["days"]), want])
 	town.cfg["staff"] = (town.cfg["staff"] as Array) + [{"role": "worker", "wage_copper": 10}]
-	check(town.start_funds() == ceili(float(day + 10) * float(sf["pay_margin"]) * float(sf["days"])) and town.start_funds() > want, "one more worker hired: more founding funds")
+	check(town.start_funds() == ceili(float(day + 10) * float(sf["pay_margin"]) * float(sf["days"])), "one more worker row: more founding funds")
 
 	var keep: int = int(town.cfg.get("tools", {}).get("tool_reserve_days", 1))
-	var t: Dictionary = {"id": "sf", "founded_s": clock}
-	check(town._reserve_days(t) == maxi(keep, int(sf["days"])), "founding day: the buys keep %d days of wages back" % int(sf["days"]))
-	t["founded_s"] = clock - 2.0 * town.DAY_S
-	check(town._reserve_days(t) == maxi(keep, int(sf["days"]) - 2), "two days on: two days fewer kept back")
+	town.staff = {"sf_a": {"id": "sf_a", "wage_copper": 20}, "sf_b": {"id": "sf_b", "wage_copper": 30}}
+	var t: Dictionary = {"id": "sf", "staff": ["sf_a", "sf_b"], "paydays": 0}
+	var margin: float = float(sf["pay_margin"])
+	check(town._buy_reserve(t) == ceili(50.0 * margin * float(sf["days"])), "founding day: the buys keep %d pay days of wages back, with the margin (%d)" % [int(sf["days"]), town._buy_reserve(t)])
+	t["paydays"] = 2
+	check(town._buy_reserve(t) == ceili(50.0 * margin * float(maxi(keep, int(sf["days"]) - 2))), "two pay days on: two fewer kept back")
+	t["paydays"] = 40
+	check(town._buy_reserve(t) == ceili(50.0 * margin * float(keep)), "past the pay days, no sale yet: tool_reserve_days, with the margin")
+	t["paydays"] = 0
 	t["goods_sold"] = true
-	check(town._reserve_days(t) == keep, "after the first yard sale: tool_reserve_days only")
+	check(town._buy_reserve(t) == 50 * keep, "after the first yard sale: tool_reserve_days of wages only")
+	t.erase("goods_sold")
+	t.erase("paydays")
+	check(town._buy_reserve(t) == 50 * keep, "a town from before this change: the old reserve")
 
 	var rt: Dictionary = {"id": "rd", "log": [], "jobs": []}
 	var a: Dictionary = {"id": "rd_sea_1", "kind": "road", "name": "Sea Lane section 1", "state": "open"}
@@ -910,6 +927,7 @@ func _init() -> void:
 	town.tick(1.0)
 	check(int(town.towns[0]["funds_copper"]) == funds - 113, "paid once a day")
 	check(town.paid_today("town_1_npc3"), "a worker is paid today")
+	check(funds == town.start_funds() and int(town.towns[0]["paydays"]) == 1, "the flag's funds are start_funds(); a pay day counted (%d paydays)" % int(town.towns[0].get("paydays", -1)))
 
 	town.towns[0]["funds_copper"] = 50
 	clock += DAY
