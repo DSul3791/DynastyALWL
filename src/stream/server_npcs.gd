@@ -946,6 +946,16 @@ func add_town_npc(id: String, name: String, role: String, outfit: String, home: 
 	npcs[id]["town"] = true
 
 
+# A beach vendor who moves into a town as its tradesperson (Town_Trades_Design.md 3.3, Dave 22 Dec 2026): it keeps its name, look, voice,
+# talk, trainer role and shop; from now on its town's plan moves it, not its camp schedule. false: no such NPC.
+func make_town_npc(id: String) -> bool:
+	if not npcs.has(id):
+		return false
+
+	npcs[id]["town"] = true
+	return true
+
+
 # A creature that talks (the dragons, Dave 11 Dec 2026, R-CREATURE-DRAGON-TALK; animals.json "talker"): an NPC with no schedule and no body of
 # its own, never sent (hidden: server_animals draws it as the animal), so the talk window, its tree and its voice work as for a person.
 # server_talkers.gd moves it with its animal (place_beast). Never saved: it is added again each run.
