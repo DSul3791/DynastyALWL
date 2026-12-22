@@ -11,6 +11,7 @@ const NpcsScript := preload("res://src/stream/server_npcs.gd")
 const LogPile := preload("res://src/shared/log_pile.gd")
 const SurveyLine := preload("res://src/shared/survey_line.gd")
 const TownTrades := preload("res://src/stream/town_trades.gd")
+const DialogueScript := preload("res://src/stream/server_dialogue.gd")   # the {"temple"} talk effect (_test_temple)
 const DIR := "user://test_town"
 const DAY := 86400.0
 
@@ -848,6 +849,16 @@ func _test_houses() -> void:
 	t["yard"] = {"x": 0.0, "z": 50.0, "dir": 0.0, "half_l": 25.0, "half_w": 25.0}
 	check(town._lot_taken(t, "house_3", {"x": 10.0, "z": 50.0, "dir": 0.0, "half_l": 5.0, "half_w": 5.0}) and not town._lot_taken(t, "house_3", {"x": 10.0, "z": 150.0, "dir": 0.0, "half_l": 5.0, "half_w": 5.0}),
 		"a roadside house lot on the yard is refused; one clear of it is not")
+	var lot_at: Callable = func(x: float, z: float) -> Dictionary: return {"x": x, "z": z, "dir": 0.0, "half_l": 5.0, "half_w": 5.0}
+	t["drops"] = [{"x": 10.0, "z": 150.0, "r": 10.0}]
+	check(town._lot_taken(t, "house_3", lot_at.call(10.0, 150.0)) and town._lot_taken(t, "house_3", lot_at.call(23.0, 150.0)) and not town._lot_taken(t, "house_3", lot_at.call(30.0, 150.0)),
+		"a roadside house lot on a drop-off site (or within its r) is refused; one clear of it is not")
+	check(not town._lot_taken(t, "inn", lot_at.call(10.0, 150.0)), "the yard, drop-off and wet checks are for houses only")
+	t.erase("drops")
+	town.water_depth = func(pos): return 0.5 if pos.x > 300.0 else 0.0
+	check(town._lot_taken(t, "house_3", lot_at.call(320.0, 150.0)) and town._lot_taken(t, "house_3", lot_at.call(297.0, 150.0)) and not town._lot_taken(t, "house_3", lot_at.call(290.0, 150.0)),
+		"a roadside house lot on wet ground (its middle or one corner) is refused; a dry one is not")
+	town.water_depth = Callable()
 	t["lots"] = [{"mid": [60.0, 60.0], "yaw": 90, "use": "house", "state": "free", "rect": {"x": 60.0, "z": 60.0, "dir": 0.0, "half_l": 6.0, "half_w": 6.0}}]
 	var hm: Array = []
 	var hy: Array = []
@@ -1103,6 +1114,18 @@ func _test_temple() -> void:
 	said = tp.talk(7, keeper, "give")
 	check(int(t["funds_copper"]) == 150 and fake.rep == 10 and said.contains("friend"), "gifts go to the funds and add reputation; at 50 copper a friend of the town (%d, %s)" % [int(t["funds_copper"]), said])
 	check(int(t["temple_book"]["char_7"]["given"]) == 50 and not t["temple"].has("given"), "the gifts are kept apart from the build state")
+	var dlg = DialogueScript.new()   # the talk effect {"temple": what} (server_dialogue.gd _apply; terrain_server wires dlg.temple = town.temple.talk)
+	dlg.temple = tp.talk
+	clock += DAY
+	dlg._line_over = ""
+	dlg._apply(7, "char_7", keeper, [{"temple": "meal"}])
+	check(fake.given.size() == 3 and str(dlg._line_over).contains("bread"), "the {\"temple\": \"meal\"} talk effect gives the bread and says her answer (%s)" % dlg._line_over)
+	dlg._apply(7, "char_7", keeper, [{"temple": "give"}])
+	check(int(t["funds_copper"]) == 155 and fake.rep == 11 and str(dlg._line_over).contains("Thank you"), "the {\"temple\": \"give\"} talk effect takes the gift (%s)" % dlg._line_over)
+	var talk: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/town_talk.json"))
+	var tn: Dictionary = talk["roles"]["temple_keeper"]["nodes"]
+	check((tn["meal"]["effects"] as Array).has({"temple": "meal"}) and (tn["give"]["effects"] as Array).has({"temple": "give"})
+			and (tn["post"]["choices"] as Array).any(func(c): return str(c.get("goto", "")) == "give"), "her talk has the meal and give choices with their effects")
 	t["temple"] = {"state": "site", "try": 3}
 	town._spots["tp_temple_0"] = {"taken": true}
 	t["jobs"] = [{"id": "tp_temple_lot3", "kind": "lot"}]
@@ -1111,6 +1134,33 @@ func _test_temple() -> void:
 	t["jobs"] = [{"id": "tp_temple_lot3", "kind": "lot", "state": "done"}]   # a lot that was levelled, then refused the plan
 	tp.day(t)
 	check(int(t["temple"]["try"]) == 0 and not town._spots.has("tp_temple_0"), "a temple site looks at every spot again each day")
+
+
+# The temple waits for its stage in Pax's lay-out loop (_hire_next: hall, inn, warehouse, pavilion, temple): with the pavilion laid, a
+# settlement gets no temple site; a hamlet does.
+func _test_temple_gate() -> void:
+	var town = _make()[0]
+	town.items = TempleItems.new()
+	var t: Dictionary = {"id": "tg", "name": "Gate", "x": 0.0, "z": 0.0, "staff": [], "jobs": [], "log": [], "funds_copper": 0, "works": [], "founded_unix": 1, "stage": 0,
+		"hall": {"x": 0.0, "z": 0.0}, "centre": {"stone": [0.0, 0.0], "dir": 0.0, "half_m": 10.0}, "roads": [], "yard": {"x": 0.0, "z": 60.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0}}
+	town.towns = [t]
+	town.staff = {}
+	town._hire_role(t, "manager")
+	town._hire_role(t, "planner")
+
+	for w in ["town_hall", "inn", "warehouse", "pavilion"]:
+		t[w] = {"state": "built"}
+
+	town._hire_next(t, clock)
+	check(not t.has("temple"), "a settlement with the pavilion laid gets no temple site")
+	t["stage"] = 1
+	town._hire_next(t, clock)
+	check(t.has("temple"), "a hamlet with the pavilion laid gets the temple site (%s)" % str(t.get("temple", {})))
+	t["stage"] = 1
+	t.erase("temple")
+	t["pavilion"] = {"state": "site"}
+	town._hire_next(t, clock)
+	check(not t.has("temple"), "the temple waits for the pavilion to be laid out")
 
 
 # The warehouse keeper sells (Dave 22 Dec 2026): every good the warehouse holds is on his list; he sells only what is over the town's own keep.
@@ -3293,6 +3343,7 @@ func _init() -> void:
 	_test_keeper_sale()
 	_test_staff_growth()
 	_test_temple()
+	_test_temple_gate()
 	_test_reset()
 	_test_walk_round()
 	_test_veins()
