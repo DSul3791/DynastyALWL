@@ -201,6 +201,7 @@ func _farmstead(town, items, t: Dictionary, job: Dictionary) -> void:
 	job["own"] = {"turnip": 60}
 	town._cellar_store(t)
 	check(items.crew_store_count(cellar, "turnip") == 60 and town._cellar_count(t, "turnip") == 60 and not job["own"].has("turnip"), "his winter turnips go into the root cellar")
+	items.report_position(2, items.crew_item_pos(cellar))   # in reach: only the town-store rule refuses him
 	check(items._chest_of(2, cellar) == null, "a player may not open the town's root cellar")
 	season[0] = "autumn"
 	check(town._keep_ore(t, "carrot") == 600 and town._keep_ore(t, "turnip") == 600, "autumn: the town keeps 600 of each food for the winter")
