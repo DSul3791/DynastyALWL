@@ -175,6 +175,7 @@ var cave_scatter: Callable     # (cell Vector2i, cell_m) -> PackedFloat32Array, 
 var world_seed: int = 0
 var rain_now: Callable         # () -> rain strength 0 to 1 over the world now; set by the server scene
 var send_notice: Callable      # (peer, text)
+var retitle: Callable          # (peer) server_players.gd retitle: told on each skills send, so a changed trade title reaches the others
 var yaw_of: Callable           # (peer) -> the body's facing, rotation.y radians (server_players.gd yaw_of); a raised shield guards the way it faces
 var send_marker_done: Callable # (peer, Vector3): a road marker is reached or dropped, the client takes its flag down
 var send_survey_refused: Callable # (peer, Vector3): a survey marker was refused; the client's line goes on from this, the survey's last kept marker
@@ -185,8 +186,11 @@ var placer_has_id: Callable    # (chunk Vector2i, id) -> true when the flora pla
 var shrub_info: Callable       # (chunk Vector2i, id) -> {name, position, height} of a standing bush or shrub (placer or planted), or {}; set by the server scene
 var tree_info: Callable        # (chunk Vector2i, id) -> {name, position, height, trunk} of a standing tree, or {}
 var cut_tree: Callable         # (chunk Vector2i, id) -> true when the standing tree was removed (and clients told)
+var fruit_plant: Callable      # (chunk Vector2i, id, taken): tell the clients how much fruit a town gatherer took off a tree (unset in tests)
+var strip_plant: Callable      # (chunk Vector2i, id): tell the clients a plant was picked bare this season (a town gatherer's pick; unset in tests)
 var _gather_plants: Dictionary = {}  # item id -> drops.json by_species names that give it (crew_gather_find), read once
-var plants_near: Callable      # (names, point, radius) -> Array of [chunk Vector2i, id int, position Vector3, species name]: standing plants of those flora names, from chunks already made; set by the server scene (unset: none)
+var crew_seeds: Array = []   # [[item id, count], ...]: the wild seeds the last crew pick gave beside it (drops.json seed_drops, as a player's pick of that plant); server_town.gd adds them to the gatherer's load
+var plants_near: Callable      # (names, point, radius) -> Array of [chunk Vector2i, id int, position Vector3, species name, height float]: standing plants of those flora names, from chunks already made; set by the server scene (unset: none)
 var fill_ground: Callable        # (centre, radius, material) -> bool: add ground (a fill) and tell everyone; false when it changed nothing
 var dig_refusal: Callable        # () -> String: why the last dig changed nothing, shown to the player; set by the server scene
 var dug_at: Callable             # (peer, Vector3) after a dig changed the ground: a ruin's ghost's buried thing found there (server_ruins.gd dug); unset: nothing
@@ -3758,6 +3762,11 @@ func admin_set_skill(peer: int, index: int, value: int) -> void:
 	_sync_skills(peer, true)
 
 
+# This player's trade title (R-SKILLS-TITLES, SkillWeb.title): "" for none or no character. server_players.gd sends it under the name.
+func title_of(peer: int) -> String:
+	return SkillWeb.title(_skills_cfg, _skill_records(peer)) if _characters.has(_peer_key.get(peer, "")) else ""
+
+
 func _sync_skills(peer: int, force: bool) -> void:
 	if not send_skills.is_valid() or not _characters.has(_peer_key.get(peer, "")):
 		return
@@ -3766,6 +3775,9 @@ func _sync_skills(peer: int, force: bool) -> void:
 
 	if not force and now < int(_skills_send_in.get(peer, 0)):
 		return
+
+	if retitle.is_valid():
+		retitle.call(peer)   # R-SKILLS-TITLES: the others see a changed trade title (server_players.gd retitle tells only on a change)
 
 	var records: Dictionary = _skill_records(peer)
 	var attrs: Dictionary = attributes_of(peer)
@@ -7895,11 +7907,17 @@ func _crew_plant_near(at: Vector3, r: float, kind: String, skip: Array) -> Dicti
 
 
 # A town worker takes what crew_gather_find found, at most `most`: the stones or sticks leave the ground; the plant is pulled up (gone from the
-# world, as a player's pick) and gives its plant fibre (the middle of its drops.json row). Returns how many he holds now; 0 when it is gone.
+# world, as a player's pick) and gives its plant fibre (the middle of its drops.json row), its wild seeds into crew_seeds. Returns how many he
+# holds now; 0 when it is gone.
 func crew_gather_take(found: Dictionary, most: int) -> int:
+	crew_seeds = []
+
 	if found.has("plant"):
 		if not cut_tree.is_valid() or not bool(cut_tree.call(found["plant"][0], int(found["plant"][1]))):
 			return 0
+
+		if found.has("key"):
+			_crew_seeds_of(str(found.get("name", "")), str(found["key"]))   # a pulled tall grass gives its grain seeds, as a player's pick
 
 		for row in _drops.get("by_species", {}).get(str(found.get("name", "")), []):
 			if str(row[0]) == str(found.get("kind", "plant_fibre")):
@@ -7917,6 +7935,190 @@ func crew_gather_take(found: Dictionary, most: int) -> int:
 	_take_from(id, n)
 	_road_near.append(pos)   # the players near it see it go
 	return n
+
+
+# A town gatherer's find (Dave 22 Dec 2026: the town gathers its own food): the nearest standing plant within r of `at` that gives one of
+# `foods` now, not in `skip` (keys other gatherers go for), from flora chunks already made. Three kinds, each picked as a player picks it
+# (_forage_row): a harvest plant (drops.json berry_yield or harvest_yield, by its season; it stays, bare this season), a fruit tree (drops.json
+# fruit_tree: ripe fruit picked from the tree in person, never felled; the tree's store shrinks as a player's pick shrinks it) and a plant's own
+# yield (flora.json yields with a drops.json plant_yield count, by hand, no tool: wild garlic leaves; the plant is pulled up as a player's pick
+# pulls it). {"pos", "plant": [chunk, id], "name", "key", "d"}, or {}.
+func crew_forage_find(at: Vector3, r: float, foods: Array, skip: Array = []) -> Dictionary:
+	if not plants_near.is_valid():
+		return {}
+
+	var names_key: String = "food:" + ",".join(PackedStringArray(foods))
+
+	if not _gather_plants.has(names_key):
+		var names: Array = []
+
+		for table_name in ["berry_yield", "harvest_yield"]:
+			for species in _drops.get(table_name, {}):
+				var row: Variant = _drops[table_name][species]
+
+				if not row is Dictionary:
+					continue
+
+				var gives: Array = [str(row.get("item", ""))] if row.has("item") else (row.get("by_season", {}) as Dictionary).values().map(func(v): return str(v.get("item", "")))
+
+				if gives.any(func(item): return foods.has(item)) and not names.has(str(species)):
+					names.append(str(species))   # fruit trees too (their harvest_yield row is the fruit)
+
+		for species in _flora_by_name:
+			if not names.has(str(species)) and not _forage_yield(str(species), foods).is_empty():
+				names.append(str(species))   # a plant's own yield by hand (wild garlic leaves)
+
+		_gather_plants[names_key] = names
+
+	if (_gather_plants[names_key] as Array).is_empty():
+		return {}
+
+	var best: Array = []
+	var best_d: float = INF
+
+	for plant in plants_near.call(_gather_plants[names_key], at, r):
+		var key: String = "%d,%d,%d" % [plant[0].x, plant[0].y, int(plant[1])]
+		var d: float = Vector2(plant[2].x - at.x, plant[2].z - at.z).length()
+
+		if d < best_d and not skip.has(key) and not _forage_row(str(plant[3]), key, foods, _plant_h(plant)).is_empty():
+			best = plant
+			best_d = d
+
+	return {} if best.is_empty() else {"pos": best[2], "plant": [best[0], int(best[1])], "name": str(best[3]), "d": best_d, "key": "%d,%d,%d" % [best[0].x, best[0].y, int(best[1])],
+		"h": _plant_h(best)}
+
+
+# A plants_near row's height (-1: the average tree, for an older row without one).
+static func _plant_h(plant: Array) -> float:
+	return float(plant[4]) if plant.size() > 4 else -1.0
+
+
+# What a gatherer may pick off plant `key` now, or {} when nothing: {"item", "how": "harvest" | "fruit" | "yield"} plus the harvest row's fields.
+# A harvest plant: in season, not bare this season, its row gives one of `foods`. A fruit tree: ripe (never the unripe pick), fruit left this
+# season. A plant's own yield: in season, not picked within REGROW_GAME_S, a yield in `foods` that needs no tool.
+func _forage_row(species: String, key: String, foods: Array, h: float = -1.0) -> Dictionary:
+	var entry: Dictionary = _flora_by_name.get(species, {})
+	var season: String = _plant_season(key) if season_now.is_valid() or season_at.is_valid() else "all"
+	var parts: PackedStringArray = key.rsplit(",", true, 1)
+
+	if (_drops.get("fruit_tree", {}) as Dictionary).has(species):
+		var fruit: Dictionary = GatherRules.harvest_row(_drops, species, season)
+
+		if not GatherRules.in_season(entry, season) or not foods.has(str(fruit.get("item", ""))) or fruit_left(species, key, int(parts[1]), h) <= 0:
+			return {}
+
+		var out: Dictionary = fruit.duplicate()
+		out["how"] = "fruit"
+		return out
+
+	var seasons: Array = entry.get("season", [])
+
+	if not (seasons.is_empty() or seasons.has("all") or seasons.has(season)):
+		return {}
+
+	var row: Dictionary = GatherRules.harvest_row(_drops, species, season)
+
+	if not row.is_empty():
+		if int((_stripped.get(parts[0], {}) as Dictionary).get(int(parts[1]), -1)) == _stamp_at(_chunk_middle(parts[0])) or not foods.has(str(row.get("item", ""))):
+			return {}
+
+		var out: Dictionary = row.duplicate()
+		out["how"] = "harvest"
+		return out
+
+	var now_s: float = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
+	var own: String = _forage_yield(species, foods)
+
+	if own == "" or now_s - float(_picked.get(key, -1.0e12)) < REGROW_GAME_S:
+		return {}
+
+	return {"item": own, "how": "yield"}
+
+
+# The first of a plant's own yields (flora.json yields) that is one of `foods` and is picked by hand (no tool), or "".
+func _forage_yield(species: String, foods: Array) -> String:
+	if GatherRules.harvest_row(_drops, species, "all").size() > 0 or (_drops.get("fruit_tree", {}) as Dictionary).has(species):
+		return ""   # a harvest plant or a tree gives its harvest row, not its yields
+
+	for item in _flora_by_name.get(species, {}).get("yields", []):
+		if foods.has(str(item)) and _tool_for(str(item)) == "" and table.number_of(str(item)) != 0:
+			return str(item)
+
+	return ""
+
+
+# The wild seeds a crew pick of plant `key` gives beside it, as a player's pick (drops.json seed_drops in its seasons; grain from tall grass,
+# carrot seed from wild carrot): each row the middle of its range, no skill. Kept in crew_seeds for the town to load.
+func _crew_seeds_of(species: String, key: String) -> void:
+	crew_seeds = []
+
+	for row in _seed_rows(species, key):
+		if table.number_of(str(row[0])) != 0:
+			crew_seeds.append([str(row[0]), maxi(1, int(round((float(row[1]) + float(row[2])) * 0.5)))])
+
+
+# A town gatherer picks what crew_forage_find found, as a player picks it: a harvest plant stays, bare until its season changes; a fruit tree
+# gives up to per_pick of its fruit left (a press of a player's E) and is bare once empty; a plant's own yield pulls the plant up (as a
+# player's pick) and gives the drops.json plant_yield count. No skill, no seeds. [item id, count], or [] when it is gone or bare.
+func crew_forage_take(found: Dictionary, foods: Array) -> Array:
+	var key: String = str(found.get("key", ""))
+	var species: String = str(found.get("name", ""))
+	var h: float = float(found.get("h", -1.0))   # the tree's height, as a player's pick (fruit_left)
+	var row: Dictionary = _forage_row(species, key, foods, h)
+	crew_seeds = []
+
+	if row.is_empty() or table.number_of(str(row["item"])) == 0:
+		return []
+
+	var parts: PackedStringArray = key.rsplit(",", true, 1)
+	var stamp: int = _stamp_at(_chunk_middle(parts[0]))
+
+	if str(row["how"]) == "yield":
+		if not cut_tree.is_valid() or not bool(cut_tree.call(found["plant"][0], int(found["plant"][1]))):
+			return []
+
+		_crew_seeds_of(species, key)
+
+		_picked[key] = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
+		_dirty = true
+		var span: Array = ((_drops.get("plant_yield", {}) as Dictionary).get("counts", {}) as Dictionary).get(str(row["item"]), [1, 3])
+		return [str(row["item"]), maxi(1, int(round((float(span[0]) + float(span[1])) * 0.5)))]
+
+	if str(row["how"]) == "fruit":
+		var left: int = fruit_left(species, key, int(parts[1]), h)
+		var n: int = mini(int((_drops["fruit_tree"][species] as Dictionary).get("per_pick", 5)), left)
+		var record: Array = (_fruit.get(parts[0], {}) as Dictionary).get(int(parts[1]), [])
+		var taken: int = int(record[1]) if record.size() == 2 and int(record[0]) == stamp else 0
+
+		if not _fruit.has(parts[0]):
+			_fruit[parts[0]] = {}
+
+		_fruit[parts[0]][int(parts[1])] = [stamp, taken + n]
+
+		if fruit_plant.is_valid():
+			fruit_plant.call(found["plant"][0], int(found["plant"][1]), taken + n)   # the players near it see less fruit, as after a player's pick
+
+		if left - n <= 0:
+			var bare_tree: Dictionary = _stripped.get(parts[0], {})
+			bare_tree[int(parts[1])] = stamp
+			_stripped[parts[0]] = bare_tree
+
+			if strip_plant.is_valid():
+				strip_plant.call(found["plant"][0], int(found["plant"][1]))   # the players near it see it bare
+
+		_dirty = true
+		return [str(row["item"]), n]
+
+	var bare: Dictionary = _stripped.get(parts[0], {})
+	bare[int(parts[1])] = stamp
+	_stripped[parts[0]] = bare
+	_dirty = true
+	_crew_seeds_of(species, key)   # a harvest plant's wild seeds beside the harvest (wild carrot), as a player's pick
+
+	if strip_plant.is_valid():
+		strip_plant.call(found["plant"][0], int(found["plant"][1]))   # the players near it see it bare
+
+	return [str(row["item"]), GatherRules.harvest_count(row, GatherRules.harvest_scale(_drops, -1.0, _flora_by_name.get(species, {})))]
 
 
 # A town's pile of goods (stone, flint, ore: server_town.gd's yard): `count` of item `number` on the town's pile `pile_id` when it is still one
@@ -8462,7 +8664,7 @@ func crew_wagon_follow(wagon_id: int, lead: Vector3, horse: int, step_m: float =
 		return false
 
 	var from: Vector3 = cart["pos"]
-	var hitch: float = float(v.get("animal_hitch_m", 4.8))
+	var hitch: float = float(v.get("animal_hitch_m", v.get("hitch_m", 4.8)))   # a cart with no animal hitch is pulled by hand (the town gatherer's handcart: hitch_m)
 	var away: Vector2 = Vector2(from.x - lead.x, from.z - lead.z) if lead != Vector3.INF else Vector2.ZERO
 
 	if away.length() > hitch + 0.05:
@@ -25916,6 +26118,23 @@ func cold_hunger_x(peer: int, v: Dictionary) -> float:
 	return 1.0 + (top - 1.0) * cold
 
 
+# Winter cold without winter clothing (coordinator 22 Dec 2026, follow-up to R-SURV-COLD-HUNGER; warmth.json winter_chill): an outfit under
+# cold_hunger winter_insulation multiplies the cold stress by up to max_x, by its share short of that line, as the felt air falls from
+# from_c to full_c. Good winter clothing, a fire or a closed heated room take it away. The existing cold stages do the rest: shivering,
+# no health regen, slower actions, health down to 1 and the pass-out rescue, never death. The insulation is the outfit as worn now (wet
+# and wind included). Alone the chill takes the target no lower than floor_warmth (warmth_target), so a bare new player in a cold spell
+# weakens over game hours and is not pinned at 0.
+func winter_chill_x(insulation: float, feels: float) -> float:
+	var cfg: Dictionary = _warmth_cfg.get("winter_chill", {})
+	var top: float = float(cfg.get("max_x", 1.0))
+	var line: float = float(_warmth_cfg.get("cold_hunger", {}).get("winter_insulation", 0.6))
+
+	if top <= 1.0 or line <= 0.0 or insulation >= line - 0.001:
+		return 1.0
+	var winter: float = 1.0 - smoothstep(float(cfg.get("full_c", 5.0)), float(cfg.get("from_c", 10.0)), feels)
+	return 1.0 + (top - 1.0) * clampf((line - insulation) / line, 0.0, 1.0) * winter
+
+
 # The warmth the body is heading for here and now: 100 on a mild day, less as the cold stress grows.
 func warmth_target(peer: int) -> float:
 	var cfg: Dictionary = _warmth_cfg
@@ -26006,6 +26225,7 @@ func warmth_target(peer: int) -> float:
 		rest_cut = 1.0 - float(_sleep_cfg.get("bedroll", {}).get("warmth_bonus", 0.0))   # rolled up in it: half a bed's warmth
 	rest_cut *= float(rested_tier(peer).get("cold_stress_mult", 1.0))   # Rested: the cold bites a little less
 	stress *= minf(rest_cut, food_mult(peer, "cold_stress_mult"))   # a hot dish (G2): the larger cut of it and the bed and Rested, never the product (s3.16)
+	var chill: float = winter_chill_x(insulation, feels)   # winter cold bites harder without winter clothing (warmth.json winter_chill), applied below
 
 	if soak > 0.0:
 		# Wet plus wind is what kills (docs/design/body_in_weather_design.md 3): the wind pumps through wet cloth.
@@ -26022,7 +26242,12 @@ func warmth_target(peer: int) -> float:
 			water_c = cave_c if not is_nan(cave_c) else float(cfg.get("cave_pool_c", 2.0))   # a cave pool is at the cave air's year mean (Jamie #664, CONTRADICTIONS.md), not the weather (BUG-008)
 		stress = maxf(float(cfg.get("water_comfort_c", 26.0)) - water_c, 0.0) * float(cfg.get("water_gain", 5.0)) / maxf(float(cfg.get("gain", 3.0)), 0.01)
 
-	return clampf(100.0 - stress * float(cfg.get("gain", 3.0)) * (1.0 - insulation), 0.0, 100.0)
+	var target: float = clampf(100.0 - stress * float(cfg.get("gain", 3.0)) * (1.0 - insulation), 0.0, 100.0)
+
+	if chill > 1.0 and not bool(_swimming.get(peer, false)):
+		var chilled: float = clampf(100.0 - stress * chill * float(cfg.get("gain", 3.0)) * (1.0 - insulation), 0.0, 100.0)
+		target = maxf(chilled, minf(target, float(cfg.get("winter_chill", {}).get("floor_warmth", 0.0))))   # the chill alone stops at its floor
+	return target
 
 
 # Roof over and walls all round the spot (QA #176, R-SURV-SHELTER-WARMTH): the room trace of the smoke check from the player's feet. The wall
