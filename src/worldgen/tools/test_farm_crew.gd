@@ -170,6 +170,9 @@ func _money(town, items, t: Dictionary, job: Dictionary) -> void:
 	check(int(job["own"].get("turnip", 0)) == 60 and town._yard_count(t, "turnip") == 140 and not bool(job["deliver"]), "60 turnips kept for his winter, 140 sold onto the yard (%s)" % str(t["log"].back()))
 	check(int(farmer["ledger_extra"]["lease_paid"]) > 0 and int(farmer["ledger_extra"]["lease_left"]) == 300 - int(farmer["ledger_extra"]["lease_paid"]) and int(farmer["purse"]) >= 20, "a payment on the lease from his purse (%s)" % str(farmer["ledger_extra"]))
 	check(int(t["funds_copper"]) < 5000, "the town paid for the turnips (funds %d)" % int(t["funds_copper"]))
+	t["staff"] = ["town_9_npc9"]
+	TownTrades.ledger_day(town, t, town._day(clock[0]))
+	check(TownTrades.said(town, t).contains("lease paid %d of 300" % int(farmer["ledger_extra"]["lease_paid"])), "the admin town report shows his lease (%s)" % TownTrades.said(town, t))
 	town._yard_goods(t, str(items.town_item_number("turnip_seeds")), 3000)
 	job["stock"] = {}
 	var purse: int = int(farmer["purse"])
