@@ -344,17 +344,20 @@ var _queue_box: VBoxContainer
 var _queue_head_button: Button
 var _queue_next_msec: int = 0
 var _world: Dictionary = {}        # id -> {node, number, count, pos}
-# The rows near the player, for the checks that run every frame or five times a second (the E prompt's probes, the held light, items rolled
-# aside by walking): each walked every world row, and a grown town has thousands. Built again when the player has moved CLOSE_MOVE_M from
-# where it was built or rows came or went unseen; a row added, moved or forgotten here keeps it up to date. Only used from CLOSE_MIN_ROWS rows.
-const CLOSE_CACHE_M := 56.0   # rows whose spot is this near the build point are kept
-const CLOSE_MOVE_M := 8.0     # the player this far from the build point: built again
-const CLOSE_LONG_M := 32.0    # a long thing's spot is at most this far from its nearest part (a pipe run of PipeRules.MAX_RUN_M, a felled trunk, a log run, a bridge)
+# The rows near a point, for the checks that run every frame or five times a second (the E prompt's probes, the held light, items rolled aside
+# by walking): each walked every world row, and a grown town has thousands. Every row is kept in the CLOSE_CELL_M ground cells its spot is in,
+# widened by how far its reached part can be from its spot (a pipe run, a felled trunk, a log pile, a roof panel: _close_pad), so a check walks
+# only the rows of the cells round its own reach. A row reached further than CLOSE_LONG_M from its spot (a log pile of hundreds of logs) is in
+# _close_long instead, which every check walks. A row added, moved, drawn again or forgotten here keeps the cells up to date;
+# any other change of the row count builds them again. Only used from CLOSE_MIN_ROWS rows.
+const CLOSE_CELL_M := 4.0     # ground cell side
+const CLOSE_LONG_M := 32.0    # widest filing in cells (a pipe run of PipeRules.MAX_RUN_M from its middle); a row reached further is in _close_long
 const CLOSE_MIN_ROWS := 400   # fewer rows: every check walks all of them, as before (a camp; the look tests)
 var close_off: bool = false   # tests: walk every row, to compare
-var _close: Dictionary = {}   # id -> true
-var _close_at: Vector3 = Vector3.INF
-var _close_size: int = -1     # _world.size() when _close was last up to date
+var _close: Dictionary = {}         # Vector2i cell -> {id: true}
+var _close_cells: Dictionary = {}   # id -> Array of the cells it is kept in
+var _close_long: Dictionary = {}    # id -> true: rows reached further than CLOSE_LONG_M from their spot, walked by every check
+var _close_size: int = -1     # _world.size() when the cells were last up to date
 var world_serial: int = 0     # counts the _world changes (a row added, drawn again, moved, forgotten, or a station's fire): terrain_client walks the rows for its grass clearings and world sounds only after a change
 var _lit_ids: Dictionary = {}   # id -> true: the rows with a light (fires, lanterns, forges), for _update_fire_lights
 var ladders: Dictionary = {}       # id -> {pos, yaw} of every placed ladder (state 31), for ladder_climb.gd
@@ -2494,7 +2497,7 @@ func loose_log_near(point: Vector3) -> int:
 
 # The id of a stump within reach of a point (the axe struck near it), 0 when none: the axe chops it up (server_items.gd _chop_stump).
 func stump_near(point: Vector3) -> int:
-	for id in _rows_near(point, 2.0):
+	for id in _rows_near(point, 6.0):   # a big tree's stump: radius + 0.9 m, up to about 5.3 m (an everember's butt is 4.4 m)
 		var entry: Dictionary = _world[id]
 
 		if int(entry["state"]) == 4 and is_instance_valid(entry["node"]):
@@ -4071,6 +4074,9 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 
 		if _world.has(id):
 			_world[id]["count"] = row[2]
+
+			if _world[id].get("log_pile", false):
+				_close_note(id)   # a longer or shorter run: filed again
 			var t_a: int = Time.get_ticks_usec()
 			var was_pile: bool = bool(_world[id].get("pile", false))
 			_refresh_pile(id)
@@ -4219,6 +4225,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			if row.size() > 5 and (row[5] as Dictionary).has("len"):
 				_world[id]["len"] = float(row[5]["len"])   # a pipe run (PLUMBING_DESIGN s9): its ends are PipeRules.ends(pos, yaw, pitch, len)
 				_world[id]["pitch"] = float(row[5].get("pitch", 0.0))
+				_close_note(id)   # filed again, widened along its run
 
 			if row.size() > 5 and (row[5] as Dictionary).has("left"):
 				_world[id]["pitch"] = float(row[5].get("pitch", 0.0))   # a mine shaft (server_mines.extra_of): its tilt, share left to dig, done
@@ -4336,6 +4343,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			_world[id]["trunk_m"] = float(row[5]["trunk_m"])   # a Felled trunk: item_spot finds the nearest point of it, a saw cut draws it again
 			_world[id]["trunk_yaw"] = float(row[5].get("rot_y", 0.0))
 			_world[id]["girth"] = float(row[5].get("girth", 1.0))
+			_close_note(id)   # filed again, widened along its length
 
 		if natural:
 			_world[id]["natural"] = true   # dressed by _dress_natural: _snap_loose keeps its own height over the ground
@@ -4348,6 +4356,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			_world[id]["log_pile"] = true   # a log pile (LogPile): lies still along its first log's turn, drawn by _refresh_pile
 			_world[id]["pile_yaw"] = _row_pose(row).x
 			_world[id]["girth"] = float(row[5].get("girth", 1.0)) if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else 1.0
+			_close_note(id)   # filed again, widened along the pile
 		elif state == 0 and _is_log(int(row[1])):
 			_world[id]["log"] = true
 			_world[id]["pose"] = _row_pose(row)
@@ -6165,33 +6174,70 @@ func _roll_tick(delta: float, now: int) -> void:
 # The world rows to walk for a check at `point` that reaches `reach` metres: the near rows when they hold every row that can be within reach,
 # else every row. Either way a Dictionary of id -> row or true, walked by its keys.
 func _rows_near(point: Vector3, reach: float) -> Dictionary:
-	if close_off or _world.size() < CLOSE_MIN_ROWS or not _player_position.is_valid():
+	if close_off or _world.size() < CLOSE_MIN_ROWS:
 		return _world
 
-	var here: Vector3 = _player_position.call()
+	if _close_size != _world.size():
+		_close_build()
 
-	if _close_size != _world.size() or _flat_m(here, _close_at) > CLOSE_MOVE_M:
-		_close.clear()
-		_lit_ids.clear()
-		_close_at = here
+	var lo: Vector2i = _close_cell(point.x - reach, point.z - reach)
+	var hi: Vector2i = _close_cell(point.x + reach, point.z + reach)
 
-		for id in _world:
-			if _flat_m(_world[id]["pos"], here) <= CLOSE_CACHE_M:   # across the ground: a trap on a rope is reached at any depth
-				_close[id] = true
+	if (hi.x - lo.x + 1) * (hi.y - lo.y + 1) > 400:
+		return _world   # a reach this wide: every row
 
-			if _world[id].get("light") != null:
-				_lit_ids[id] = true
+	var out: Dictionary = _close_long.duplicate()
 
-		_close_size = _world.size()
+	for x in range(lo.x, hi.x + 1):
+		for z in range(lo.y, hi.y + 1):
+			var cell: Variant = _close.get(Vector2i(x, z))
 
-	return _close if _flat_m(point, _close_at) + reach + CLOSE_LONG_M <= CLOSE_CACHE_M else _world
+			if cell != null:
+				out.merge(cell)
 
-
-static func _flat_m(a: Vector3, b: Vector3) -> float:
-	return Vector2(a.x - b.x, a.z - b.z).length()
+	return out
 
 
-# A row added, drawn again or moved: kept in the near rows when it is near, and in the lit rows when it has a light.
+static func _close_cell(x: float, z: float) -> Vector2i:
+	return Vector2i(floori(x / CLOSE_CELL_M), floori(z / CLOSE_CELL_M))
+
+
+# Every row into its cells again, and the lit rows noted (a row count changed without _close_note).
+func _close_build() -> void:
+	_close.clear()
+	_close_cells.clear()
+	_close_long.clear()
+	_lit_ids.clear()
+	_close_size = 0   # built: _close_note files each row
+
+	for id in _world:
+		_close_note(id)
+
+	_close_size = _world.size()
+
+
+# How far across the ground a row's reached part can be from its spot (reach_pos, item_spot).
+func _close_pad(entry: Dictionary) -> float:
+	if entry.get("log_pile", false):   # LogPile.nearest: anywhere along its run, which has no length limit
+		var r: float = LyingLogs.LOG_R * float(entry.get("girth", 1.0))
+		return LogPile.span(int(entry.get("count", 1)), r).y + r
+
+	if entry.has("trunk_m"):
+		return float(entry["trunk_m"]) * 0.5 + 0.5
+
+	if entry.has("len"):
+		return CLOSE_LONG_M   # a pipe run from its middle (PipeRules.MAX_RUN_M)
+
+	if int(entry.get("state", 0)) >= 5:
+		var def: Dictionary = _structure_by_state(int(entry["state"]))
+
+		if str(def.get("piece_kind", "")) in ["roof_panel", PlacementRules.ROOF_TRI_KIND]:   # PlacementRules.roof_panel_closest: up the slope and along the eave
+			return maxf(float(def.get("run_m", PlacementRules.ROOF_PANEL_WIDTH_M)) * 0.5 + float(def.get("half_x", 1.0)), float(def.get("footprint_x", 4.0))) + 0.5
+
+	return 0.0
+
+
+# A row added, drawn again or moved: filed in the cells round its spot, and in the lit rows when it has a light.
 func _close_note(id: int) -> void:
 	world_serial += 1
 	var entry: Dictionary = _world[id]
@@ -6204,11 +6250,47 @@ func _close_note(id: int) -> void:
 	if _close_size < 0:
 		return   # not built yet
 
-	if _flat_m(entry["pos"], _close_at) <= CLOSE_CACHE_M:
-		_close[id] = true
+	_close_unfile(id)
+	var pos: Vector3 = entry["pos"]
+	var pad: float = _close_pad(entry)
+
+	if pad > CLOSE_LONG_M:
+		_close_long[id] = true
+	else:
+		_close_file(id, pos, pad)
 
 	if _close_size == _world.size() - 1 or _close_size == _world.size():
 		_close_size = _world.size()   # this row was the only change (a row made in a test by hand leaves it behind: built again)
+
+
+func _close_file(id: int, pos: Vector3, pad: float) -> void:
+	var lo: Vector2i = _close_cell(pos.x - pad, pos.z - pad)
+	var hi: Vector2i = _close_cell(pos.x + pad, pos.z + pad)
+	var cells: Array = []
+
+	for x in range(lo.x, hi.x + 1):
+		for z in range(lo.y, hi.y + 1):
+			var key: Vector2i = Vector2i(x, z)
+
+			if not _close.has(key):
+				_close[key] = {}
+
+			_close[key][id] = true
+			cells.append(key)
+
+	_close_cells[id] = cells
+
+
+func _close_unfile(id: int) -> void:
+	for key in _close_cells.get(id, []):
+		var cell: Dictionary = _close.get(key, {})
+		cell.erase(id)
+
+		if cell.is_empty():
+			_close.erase(key)
+
+	_close_cells.erase(id)
+	_close_long.erase(id)
 
 
 func _forget(id: int) -> void:
@@ -6256,7 +6338,7 @@ func _forget(id: int) -> void:
 	entry["node"].queue_free()
 	var in_step: bool = _close_size == _world.size()
 	_world.erase(id)
-	_close.erase(id)
+	_close_unfile(id)
 	_lit_ids.erase(id)
 
 	if in_step:

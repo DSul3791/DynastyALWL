@@ -9,6 +9,8 @@ extends SceneTree
 
 const ViewScript := preload("res://src/client/inventory_view.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
+const LogPile := preload("res://src/shared/log_pile.gd")
+const LyingLogs := preload("res://src/shared/lying_logs.gd")
 
 const SIDE_M := 160.0       # the town is this wide, the player walks through its middle
 const PIECES := 5200
@@ -72,7 +74,7 @@ func _initialize() -> void:
 		var all_rows: Array = _pass(view)
 		full_us += Time.get_ticks_usec() - t0
 		view.close_off = false
-		_pass(view)   # builds the near rows when the walk has moved far enough (not timed: it runs once every 8 m)
+		_pass(view)   # files every row in its ground cells the first time (not timed: again only when the row count changes unseen)
 		t0 = Time.get_ticks_usec()
 		var near_rows: Array = _pass(view)
 		var took: int = Time.get_ticks_usec() - t0
@@ -91,6 +93,32 @@ func _initialize() -> void:
 	var gone: int = view._nearest_fire()
 	view.close_off = false
 	check(view._nearest_fire() == gone, "and once it is gone the near rows agree with all rows again")
+
+	# A big tree's stump (an everember's butt radius is about 4.4 m): struck on its far side, 4 m from its middle, as with every row.
+	var stump_id: int = next_id + 1
+	var stump_at: Vector3 = Vector3(SIDE_M * 0.6, 0.0, 0.0)
+	var stump_node: Node3D = Node3D.new()
+	view._root.add_child(stump_node)
+	view._world[stump_id] = {"node": stump_node, "number": 0, "count": 1, "pos": stump_at, "state": 4, "light": null, "extra": {"radius": 4.4}}
+	view._close_note(stump_id)
+	var struck: Vector3 = stump_at + Vector3(-4.0, 0.5, 0.0)
+	check(view.stump_near(struck) == stump_id, "a big stump is found when struck 4 m from its middle")
+
+	# A log pile of 400 logs: its far end is reached as with every row, though its spot is tens of metres away.
+	var pile_id: int = next_id + 2
+	var pile_at: Vector3 = Vector3(0.0, 0.0, SIDE_M * 0.6)
+	var pile_node: Node3D = Node3D.new()
+	view._root.add_child(pile_node)
+	view._world[pile_id] = {"node": pile_node, "number": view.table.number_of("log"), "count": 400, "pos": pile_at, "state": 0, "light": null, "log_pile": true, "pile_yaw": 0.0, "girth": 1.0}
+	view._close_note(pile_id)
+	var r: float = LyingLogs.LOG_R
+	var far_end: Vector3 = LogPile.nearest(pile_at, 0.0, 400, r, pile_at + Vector3(0.0, 0.0, 10000.0))
+	check(pile_at.distance_to(far_end) > view.CLOSE_LONG_M, "the pile runs %.0f m, past the widest filing" % pile_at.distance_to(far_end))
+	here[0] = far_end + Vector3(0.5, 0.0, 0.0)
+	view.close_off = true
+	var pile_all: Array = view._nearest()
+	view.close_off = false
+	check(view._nearest() == pile_all and int(pile_all[0]) == pile_id, "at the pile's far end the near rows find the pile as all rows do (%s)" % str(pile_all))
 
 	# The lit rows: every light switched on, then only the nearest MAX_FIRE_LIGHTS stay on.
 	for id in view._world:
@@ -113,7 +141,7 @@ func _initialize() -> void:
 	# world_serial: terrain_client walks the rows for its grass clearings and world sounds only after it moves (_cleared_rows, the sound rows).
 	# A row made or forgotten moves it; a station's store row sent again unchanged does not; its fire lit does.
 	var serial: int = view.world_serial
-	var store_id: int = next_id + 1
+	var store_id: int = next_id + 3   # past the stump and the log pile above
 	_add(view, store_id, states[0], 0, spot, false)
 	check(view.world_serial != serial, "a row made moves world_serial")
 	serial = view.world_serial
