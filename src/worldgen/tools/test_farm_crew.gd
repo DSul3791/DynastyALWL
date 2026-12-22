@@ -13,6 +13,7 @@ extends SceneTree
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const TownScript := preload("res://src/stream/server_town.gd")
+const TownTrades := preload("res://src/stream/town_trades.gd")
 
 const DIR := "user://test_farm_crew"
 const DAY := 86400.0
