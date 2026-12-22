@@ -656,7 +656,7 @@ func _test_growth() -> void:
 		road_jobs.append({"id": "gr_mountain_%d" % (k + 1), "kind": "road", "a": [-pts[k][0], 0.0], "b": [-pts[k + 1][0], 0.0], "state": "done", "prio": 300})
 
 	var t: Dictionary = {"id": "gr", "name": "Growtown", "x": 0.0, "z": 0.0, "reserve_m": 1500.0, "radius_m": 200.0, "funds_copper": 5000, "log": [], "jobs": road_jobs, "staff": [],
-		"centre": {"stone": [0.0, 0.0], "half_m": 20.0, "dir": PI}, "places": {"mountain": [-900.0, 0.0], "sea": [900.0, 0.0]},
+		"centre": {"stone": [0.0, 0.0], "half_m": 20.0, "dir": PI, "layout": "square", "well": [8.0, 0.0], "hall_site": [-34.0, 0.0]}, "places": {"mountain": [-900.0, 0.0, 900.0], "sea": [900.0, 0.0, 900.0]},
 		"roads": [{"name": "Sea Lane", "to": "sea", "heading": 0.0, "points": pts}, {"name": "Mountain Rd", "to": "mountain", "heading": PI, "points": pts.map(func(q): return [-float(q[0]), 0.0])}],
 		"inn": {"state": "build"}, "warehouse": {"state": "site", "retry_day": 999}, "hall": [0.0, 0.0]}
 	town.towns = [t]
@@ -674,9 +674,9 @@ func _test_growth() -> void:
 	check((t["lots"] as Array).size() == 6, "6 free lots: no second street")
 
 	for k in 5:
-		check(g.take_lot(t, str(lots[k]["id"]), "house_%d" % (k + 1)), "lot %d taken" % k)
+		check(g.take_lot(t, {"x": lots[k]["mid"][0], "z": lots[k]["mid"][1]}, "house_%d" % (k + 1)), "lot %d taken" % k)
 
-	check(not g.take_lot(t, str(lots[0]["id"]), "house_9"), "a taken lot is not given twice")
+	check(not g.take_lot(t, {"x": lots[0]["mid"][0], "z": lots[0]["mid"][1]}, "house_9") and not g.take_lot(t, {"x": 500.0, "z": 500.0}, "house_9"), "a taken lot or a roadside spot is not given")
 
 	for n in 4:
 		g.plan_streets(t)
@@ -692,9 +692,8 @@ func _test_growth() -> void:
 	check(int(t.get("streets_n", 0)) == 2 and lots.size() == 12 and overlap == 0, "one free lot left: a second street, no lot overlaps (%d streets, %d lots, %d overlaps)" % [int(t.get("streets_n", 0)), lots.size(), overlap])
 	var mids: Array = []
 	var yaws: Array = []
-	var ids: Array = []
-	g.house_spots(t, mids, yaws, ids)
-	check(mids.size() == 7 and ids.size() == 7 and (mids[0] as Vector2).length() <= (mids[6] as Vector2).length(), "house spots: the 7 free lots, the nearest first")
+	g.house_spots(t, mids, yaws)
+	check(mids.size() == 12 and (mids[0] as Vector2).is_equal_approx(Vector2(float(lots[0]["mid"][0]), float(lots[0]["mid"][1]))) and int(t.get("house_try", -1)) == 0, "house spots: all 12 street lots in the order laid, the next house looks from the first")
 	var free: Dictionary = g.free_lots(t)[0]
 	var house: Dictionary = {"x": free["mid"][0], "z": free["mid"][1], "dir": 0.0, "half_l": 6.0, "half_w": 6.0}
 	check(not town._lot_taken(t, "house_6", house), "a house on its own street lot is not refused")

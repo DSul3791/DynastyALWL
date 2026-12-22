@@ -7,7 +7,7 @@ extends RefCounted
 # 2. Pax's side streets: once the inn stands and the warehouse is laid out (the trade quarter is by the warehouse, Town_Trades_Design
 #    v1.11), Pax keeps expand.streets.min_free free house lots. With fewer, he lays one more side street off Sea Lane or River Rd (not
 #    the logging road), on the world's quarter lines so the lots and the houses lie square, with lots both sides (t.lots). The house
-#    code (_house_spots) takes its spots from house_spots and calls take_lot. A street path order carries "street": true, so
+#    code (_house_spots, the town thread's houses) puts house_spots first and calls take_lot when it makes a house's lot order. A street path order carries "street": true, so
 #    _roads_done leaves it out: a new street never holds the town's land orders (R-NPC-TOWN-BUILD-ORDER).
 # Read by src/stream/server_town.gd. Numbers are the thread's picks, open to Dave.
 
@@ -257,6 +257,7 @@ func _try_street(t: Dictionary, c: Array) -> bool:
 		all.append(l)
 
 	t["lots"] = all
+	t["house_try"] = 0   # the next house looks through the street lots from the first again (a taken one is skipped by its lot order)
 	var streets: Array = t.get("streets", [])
 	streets.append({"id": sid, "a": job["a"], "b": job["b"]})
 	t["streets"] = streets
@@ -316,28 +317,28 @@ func lot_fits(t: Dictionary, rect: Dictionary) -> bool:
 	return true
 
 
-# The house code's spots (_house_spots): the free street lots, the nearest the founding stone first, as mids, yaws and lot ids.
-func house_spots(t: Dictionary, mids: Array, yaws: Array, ids: Array) -> void:
-	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
-	var free: Array = free_lots(t)
-	free.sort_custom(func(a, b): return Vector2(float(a["mid"][0]), float(a["mid"][1])).distance_to(stone) < Vector2(float(b["mid"][0]), float(b["mid"][1])).distance_to(stone))
-
-	for l in free:
-		mids.append(Vector2(float(l["mid"][0]), float(l["mid"][1])))
-		yaws.append(int(l["yaw"]))
-		ids.append(str(l["id"]))
-
-
-# The house code takes lot `id` for works `owner` ("house_N"). False when it is not free.
-func take_lot(t: Dictionary, id: String, owner: String) -> bool:
+# The house code's spots (_house_spots): every street house lot in a fixed order (the order Pax laid them, the nearest streets first), free or
+# not, so a spot index (t.house_try) keeps its meaning; a taken lot is refused by its house's lot order (_lot_taken). The roadside spots
+# follow them.
+func house_spots(t: Dictionary, mids: Array, yaws: Array) -> void:
 	for l in t.get("lots", []):
-		if str(l["id"]) == id and str(l.get("state", "")) == "free":
-			l["state"] = "taken"
-			l["owner"] = owner
-			town._dirty = true
-			return true
+		if str(l.get("use", "")) == "house":
+			mids.append(Vector2(float(l["mid"][0]), float(l["mid"][1])))
+			yaws.append(int(l["yaw"]))
 
-	return false
+
+# The house code takes the street lot under its lot rect (when it makes the lot order) for works `owner` ("house_N"). False when the rect
+# is on no free street lot (a roadside spot).
+func take_lot(t: Dictionary, rect: Dictionary, owner: String) -> bool:
+	var l: Dictionary = lot_under(t, rect)
+
+	if l.is_empty() or str(l.get("state", "")) != "free":
+		return false
+
+	l["state"] = "taken"
+	l["owner"] = owner
+	town._dirty = true
+	return true
 
 
 # The street lot that a building's own lot rect sits on (its middle within 1 m): _lot_taken does not count it against that building.
