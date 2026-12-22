@@ -130,6 +130,7 @@ func _init() -> void:
 	check((opened["choices"] as Array).size() == 3 and str(opened["choices"][0]).contains("Willow bark tea"), "one choice for the tea in the pack, Something else and Goodbye")
 	check(healer.talk(1, who, 0)["text"] == str(healer.cfg["say_dose"]), "the first dose at low Cooking helps, one more is needed")
 	check(int(town.items.pack[1]["willow_bark_tea"]) == 2, "the dose came out of the pack")
+	check(town._dirty, "a dose marks the town for saving")
 	check(healer.give(2, who, "willow_bark_tea") == str(healer.cfg["say_wait"]), "a second dose too soon is refused, from anyone")
 	town.now_s += 1.3 * 3600.0
 	var said: String = healer.give(2, who, "willow_bark_tea")
