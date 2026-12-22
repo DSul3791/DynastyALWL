@@ -1623,6 +1623,7 @@ def craft_quality():
     server = (ROOT / "src/stream/server_items.gd").read_text(encoding="utf-8")
     check("R-ITEM-CRAFT-QUALITY", set(c.get("roll_kinds", [])) == {"tool", "weapon"} and c.get("roll_points") == [[0, -50, -50], [24, -10, 10], [100, 50, 100]] and 'entry.get("protect"' in rules, "tools, weapons and armour roll -50 % at skill 0, -10 to +10 % at 24, +50 to +100 % at 100 (Dave 11 Dec)")
     check("R-ITEM-CRAFT-QUALITY", server.count("SmithingRules.qual_mult(") >= 3 and "qual_mult(item_inst)))" in rules, "the bonus raises damage, armour and slower dulling")
+    check("R-ITEM-CRAFT-QUALITY", c.get("qual_value") == 0.75 and 'float(c.get("qual_value", 0.0)) * float(item_inst.get("qual", 0)) / 100.0' in rules, "people pay the bonus % x 0.75 (Dave 22 Dec)")
 
 
 def sawmill_wheel():
