@@ -1898,6 +1898,23 @@ func press_f(now_ms: int) -> void:
 			open_container()
 
 
+# N (Dave 22 Dec 2026, QA #146: "press E or F to open N to name only if you own it. or your clan"): with a container open the cursor goes to
+# its name box; else the storage beside you opens with the cursor there. The server's chest_info says if this player may name it.
+func name_key() -> void:
+	if chest_mode:
+		if not _container_part.focus_name():
+			_on_notice("Only the owner or their clan can name this.")
+		return
+
+	var best: int = _container_near()
+
+	if best == 0 or not _is_chest(int(_world[best]["state"])):
+		return
+
+	_ask_open(best)
+	_name_after_open = true
+
+
 func open_container() -> bool:
 	var best: int = _container_near()
 
@@ -3812,6 +3829,7 @@ func _eat_hold_tick(now: int) -> void:
 # Asks the server to open a container. The server also pushes fresh contents while it is open (a fire eating wood); a push that arrives when
 # no window is open and none was asked for in the last 2 s is ignored, so closing the window is not undone.
 var _open_asked_msec: int = -100000
+var _name_after_open: bool = false   # N opened it: the name box takes the cursor when the server's chest_info comes (name_key)
 var _craft_first: bool = false   # the window being asked for is a station's: it opens on the Craft tab, its store one tab away
 
 
@@ -3860,6 +3878,7 @@ func _fill_note(id: int) -> String:
 func _ask_open(id: int, craft_first: bool = false) -> void:
 	_open_asked_msec = Time.get_ticks_msec()
 	_craft_first = craft_first
+	_name_after_open = false
 	net.inventory_action.rpc_id(1, Net.ACT_CHEST_OPEN, id, 0, 0, Vector3.ZERO)
 
 
@@ -6299,6 +6318,12 @@ func _on_chest_info(id: int, keep_out: bool, may_set: bool) -> void:
 
 	if chest_mode:
 		_container_part.refresh()   # the lock on the plate and the tick follow the server's answer
+
+		if _name_after_open:
+			_name_after_open = false
+
+			if not _container_part.focus_name():
+				_on_notice("Only the owner or their clan can name this.")
 
 
 # The open container's "keep out" tick (the owner only; the server checks and answers with chest_info).
@@ -9136,6 +9161,10 @@ func quick_key(event: InputEventKey) -> bool:
 			_selected = slot
 			_split_selected()
 
+		return true
+
+	if KeyBindings.matches(event, "name_store") and chest_mode:
+		name_key()
 		return true
 
 	if KeyBindings.matches(event, "transfer_item"):
