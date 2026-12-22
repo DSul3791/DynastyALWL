@@ -654,6 +654,13 @@ func _test_week() -> void:
 		works.append(town._work_day(103.0 * DAY + float(d) * DAY + 9.0 * 3600.0, t))
 
 	check(works == [true, true, true, true, true, false, false, true, true], "day 1 is the flag's day: 5 work days, then 2 days off (%s)" % str(works))
+	town.cfg["work_sun_margin_h"] = 1.0   # the shift follows each town's own sun (survival audit F10): its z, not the starter's
+	town.sunrise_now = func(z: float) -> float: return 5.0 if not is_nan(z) and z > 0.0 else (7.0 if not is_nan(z) else 99.0)
+	var north: Array = town.shift_hours({"centre": {"stone": [0.0, 500.0]}})
+	var south: Array = town.shift_hours({"z": -500.0})
+	var polar: Array = town.shift_hours({})
+	town.sunrise_now = Callable()
+	check(north == [6.0, 18.0] and south == [8.0, 16.0] and polar == [9.0, 15.0], "each town works by its own sunrise; a sun past 8 h is held at 8 (%s / %s / %s)" % [str(north), str(south), str(polar)])
 	t["staff"] = ["wk_k", "wk_i", "wk_e", "wk_g"]   # Dave 22 Dec 2026: on days off only the inn, the temples and the guards work; the shops are closed
 	town.towns = [t]
 	town.staff = {"wk_k": {"id": "wk_k", "town": "wk", "role": "keeper"}, "wk_i": {"id": "wk_i", "town": "wk", "role": "innkeeper"},
