@@ -783,15 +783,28 @@ func _test_trades() -> void:
 	var t: Dictionary = {"id": "tr", "name": "Trade Town", "x": 30000.0, "z": 5000.0, "staff": [], "jobs": [], "log": [], "funds_copper": 1000, "works": [],
 		"founded_unix": 1, "hall": null, "gatherer_shop": {"state": "build"}}
 	town.towns = [t]
+	var stand_in: Dictionary = town._hire(t, {"role": "gatherer", "outfit": "woodsman", "wage_copper": 20})   # the yard's gatherer (#2806), before the shop
 	town._trades_move_in(t)
-	check((t["staff"] as Array).is_empty(), "the shop is not built yet: Kesska stays at the beach")
+	check((t["staff"] as Array).size() == 1, "the shop is not built yet: Kesska stays at the beach")
 	t["gatherer_shop"]["state"] = "built"
 	town._trades_move_in(t)
 	var rec: Dictionary = town.staff.get("kesska", {})
 	check(str(rec.get("role", "")) == "gatherer" and bool(rec.get("vendor", false)) and str(rec.get("shop", "")) == "gatherer_shop" and str(rec.get("name", "")) == "Kesska"
-		and bool(npcs.npcs.get("kesska", {}).get("town", false)) and (t["staff"] as Array) == ["kesska"], "the shop stands: Kesska moves in as the town's gatherer, her own NPC (%s)" % str(rec))
+		and bool(npcs.npcs.get("kesska", {}).get("town", false)) and (t["staff"] as Array).has("kesska"), "the shop stands: Kesska moves in as the town's gatherer, her own NPC (%s)" % str(rec))
+	check(npcs.npcs["kesska"]["home"] == town.stand_spot(rec), "her home is the town's stand spot: never placed at the world's origin (review #2824)")
+	check(str(stand_in["role"]) == "worker" and str(npcs.npcs[str(stand_in["id"])]["role"]) == "worker", "the yard's gatherer goes to the town's other work: one gatherer, one handcart driver (review #2824)")
 	town._trades_move_in(t)
-	check((t["staff"] as Array).size() == 1, "one tradesperson a shop")
+	check((t["staff"] as Array).size() == 2, "one tradesperson a shop")
+	var t2: Dictionary = {"id": "tr2", "name": "Second Town", "x": 40000.0, "z": 5000.0, "staff": [], "jobs": [], "log": [], "funds_copper": 1000, "works": [],
+		"founded_unix": 2, "hall": null, "gatherer_shop": {"state": "built"}}
+	town.towns = [t, t2]
+	town._trades_move_in(t2)
+	var other: Dictionary = town.staff.get(str((t2["staff"] as Array).back()) if not (t2["staff"] as Array).is_empty() else "", {})
+	check((t2["staff"] as Array).size() == 1 and not other.has("vendor") and str(other.get("shop", "")) == "gatherer_shop" and str(rec["town"]) == "tr",
+		"a second town's gatherer's shop: Kesska is taken, the server makes a new NPC (review #2824)")
+	town._trades_move_in(t2)
+	check((t2["staff"] as Array).size() == 1, "and only one")
+	town.towns = [t]
 	check(not town.staff.has("cadoc") and town.cfg["sell_to"].has("kesska") and town.cfg["sell_to"].filter(func(b): return not town.staff.has(str(b))).has("cadoc")
 		and not town.cfg["sell_to"].filter(func(b): return not town.staff.has(str(b))).has("kesska"), "Tom no longer sells to her: she is the town's own")
 	var day: int = town._day(town._now())
@@ -809,6 +822,8 @@ func _test_trades() -> void:
 	var csv: String = FileAccess.get_file_as_string(DIR + "/town_ledger.csv")
 	check(csv == "%s\n%d,Kesska,gatherer,30,50,-20,-20\n" % [TownTrades.CSV_HEAD, day], "town_ledger.csv holds the header and the row (%s)" % csv)
 	check(TownTrades.town_price(town, "raspberries") >= 1, "the town price is at least 1 copper")
+	town.reset_all()
+	check(npcs.npcs.has("kesska") and not npcs.npcs["kesska"].has("town") and not bool(npcs.npcs["kesska"]["placed"]), "the admin reset: Kesska goes back to the beach, her NPC kept (review #2824)")
 
 
 # The forage fake: a few harvest plants and the food item numbers (crew_forage_find / crew_forage_take), and FakeGather's loose stones.

@@ -540,7 +540,7 @@ func _add_to_npcs(rec: Dictionary) -> void:
 		return
 
 	if rec.has("vendor"):
-		npcs.make_town_npc(str(rec["id"]))   # a vendor who moved in keeps the NPC, its talk and its shop (TownTrades)
+		npcs.make_town_npc(str(rec["id"]), stand_spot(rec))   # a vendor who moved in keeps the NPC, its talk and its shop (TownTrades)
 		return
 
 	npcs.add_town_npc(str(rec["id"]), str(rec["name"]), str(rec["role"]), str(rec["outfit"]), stand_spot(rec))
@@ -7229,7 +7229,9 @@ func reset_all() -> int:
 	var n: int = towns.size()
 
 	for id in staff:
-		if npcs != null and (npcs.npcs as Dictionary).has(str(id)):
+		if npcs != null and staff[id].has("vendor"):
+			npcs.release_town_npc(str(id))   # a vendor who moved in goes back to the beach, with its shop and trainer
+		elif npcs != null and (npcs.npcs as Dictionary).has(str(id)):
 			(npcs.npcs as Dictionary).erase(str(id))
 
 	towns = []

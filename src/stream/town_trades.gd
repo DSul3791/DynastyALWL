@@ -24,11 +24,8 @@ static func is_trade(town, rec: Dictionary) -> bool:
 # Moves the beach vendor vendor_id into town t as its `role` (row: the works row's "staff": wage_copper, outfit). The NPC stays the vendor's
 # own; its staff record has "vendor". No such vendor: {} (the caller hires a new NPC instead).
 static func move_vendor_to_staff(town, t: Dictionary, vendor_id: String, role: String, row: Dictionary = {}) -> Dictionary:
-	if town.staff.has(vendor_id):
-		return town.staff[vendor_id]
-
-	if town.npcs == null or not town.npcs.make_town_npc(vendor_id):
-		return {}
+	if vendor_id == "" or town.staff.has(vendor_id) or town.npcs == null or not (town.npcs.npcs as Dictionary).has(vendor_id):
+		return {}   # gone, or already another town's: the caller hires a new NPC
 
 	var npc: Dictionary = town.npcs.npcs[vendor_id]
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -45,8 +42,26 @@ static func move_vendor_to_staff(town, t: Dictionary, vendor_id: String, role: S
 	town._start_tools(rec)
 	town.staff[vendor_id] = rec
 	(t["staff"] as Array).append(vendor_id)
+	town.npcs.make_town_npc(vendor_id, town.stand_spot(rec))
+	_retire_stand_in(town, t, rec)
 	town._log(t, "%s moves from the beach into the town as its %s" % [rec["name"], role])
 	return rec
+
+
+# The made-up NPC who worked the role before the vendor moved in (the gatherer hired at the yard, #2806) becomes a town worker: one person
+# a trade, one wage for it, one handcart driver (Town_Trades_Design.md 3.3: Kesska is the gatherer).
+static func _retire_stand_in(town, t: Dictionary, rec: Dictionary) -> void:
+	for id in t["staff"]:
+		var other: Dictionary = town.staff.get(str(id), {})
+
+		if str(id) != str(rec["id"]) and str(other.get("role", "")) == str(rec["role"]) and not other.has("vendor") and not other.has("shop"):
+			other["role"] = "worker"
+
+			if town.npcs != null and (town.npcs.npcs as Dictionary).has(str(id)):
+				town.npcs.npcs[str(id)]["role"] = "worker"
+
+			town._log(t, "%s moves from gathering to the town's other work" % str(other.get("name", id)))
+			return
 
 
 # A purse change for a tradesperson beside the wage, meals and inn (a sale, a supply buy, a lease payment): what > 0 is income, < 0 a cost.
