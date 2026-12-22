@@ -55,12 +55,13 @@ func _init() -> void:
 	# A blow on a townsperson: own and town standing fall, once a game hour for each NPC.
 	check(items.town_harm(1, "tom"), "the first blow costs standing")
 	check(items._rep_own(1, "tom") == -2 and items._rep_own(1, "town:town_1") == -2, "own -2 and town -2 (%d, %d)" % [items._rep_own(1, "tom"), items._rep_own(1, "town:town_1")])
-	check(not said.is_empty() and str(said.back()).contains("Word of this"), "the player is told (%s)" % str(said))
+	check(said.any(func(t): return str(t).contains("Word of this")), "the player is told (%s)" % str(said))
+	check(said.any(func(t): return str(t) == "Your standing with tom is now Disliked."), "and of the new rank in words that fit it (%s)" % str(said))
 	check(items.rep_points(1, "hob") == -1, "Hob heard of it: his view is half the town's -2 (%d)" % items.rep_points(1, "hob"))
 	check(not items.town_harm(1, "tom") and items._rep_own(1, "tom") == -2, "more blows within the hour cost nothing more")
 	game_s += 3700.0
 	check(items.town_harm(1, "tom") and items._rep_own(1, "tom") == -4 and items._rep_own(1, "town:town_1") == -4, "an hour later a blow costs again")
-	check(items.rank_of(items.rep_points(1, "tom")) == "Disliked", "Tom now dislikes the player (%d)" % items.rep_points(1, "tom"))
+	check(items.rank_of(items.rep_points(1, "tom")) == "Disliked", "Tom dislikes the player (%d)" % items.rep_points(1, "tom"))
 	check(not items.town_harm(1, "wren"), "an NPC with no town: no town harm")
 
 	# A disliked player pays more.
@@ -102,6 +103,9 @@ func _init() -> void:
 	check(npcs.npc_along(Vector3.ZERO, Vector3(1, 0, 0), 3.0, townsfolk) == "tom", "a blow along +x reaches Tom, not the goblin in front of him")
 	check(npcs.npc_along(Vector3.ZERO, Vector3(1, 0, 0), 1.0, townsfolk) == "", "out of reach: nobody")
 	check(npcs.npc_along(Vector3.ZERO, Vector3(-1, 0, 0), 3.0, townsfolk) == "", "behind the player: nobody")
+	npcs.npcs["tom"]["inside"] = true
+	check(npcs.npc_along(Vector3.ZERO, Vector3(1, 0, 0), 3.0, townsfolk) == "", "an NPC asleep in its wagon is not there")
+	npcs.npcs["tom"].erase("inside")
 	npcs.npcs["tom"]["away"] = true
 	check(npcs.npc_along(Vector3.ZERO, Vector3(1, 0, 0), 3.0, townsfolk) == "", "an NPC away is not there")
 

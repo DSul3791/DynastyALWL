@@ -358,6 +358,8 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 	if pkg.is_empty():
 		return
 
+	var defence: Dictionary = cfg.get("camp_defence", {})   # every NPC heals (a hit townsperson too, G7 slice 2), not only the camp's fighters
+	npc["hp"] = minf(float(npc.get("hp", 100.0)) + float(defence.get("heal_per_s", 0.03)) * dt, float(defence.get("hp", 100.0)))
 	var tribe: bool = str(npc.get("tribe", "")) != ""
 
 	if npc.has("town"):   # its town's plan, never the starter camp's defence (that would send it running to Hob's tree)
@@ -591,7 +593,7 @@ func hit_npc(id: String, amount: float) -> void:
 
 
 # The NPC a melee blow from `origin` along `dir` reaches first within `reach` (as ServerTribes.member_along), "" for none; only ids `accept`
-# answers true for (G7 slice 2: a townsperson). Dormant, unplaced, hidden and away NPCs are not there.
+# answers true for (G7 slice 2: a townsperson). Dormant, unplaced, hidden, away and inside (asleep in a wagon) NPCs are not there.
 func npc_along(origin: Vector3, dir: Vector3, reach: float, accept: Callable) -> String:
 	var flat: Vector2 = Vector2(dir.x, dir.z).normalized()
 	var best: String = ""
@@ -600,7 +602,7 @@ func npc_along(origin: Vector3, dir: Vector3, reach: float, accept: Callable) ->
 	for id in npcs:
 		var npc: Dictionary = npcs[id]
 
-		if bool(npc.get("dormant", false)) or not bool(npc.get("placed", true)) or bool(npc.get("hidden", false)) or bool(npc.get("away", false)):
+		if bool(npc.get("dormant", false)) or not bool(npc.get("placed", true)) or bool(npc.get("hidden", false)) or bool(npc.get("away", false)) or bool(npc.get("inside", false)):
 			continue
 
 		var to: Vector2 = Vector2(npc["pos"].x - origin.x, npc["pos"].z - origin.z)
@@ -636,7 +638,6 @@ func _defend(npc: Dictionary, dt: float) -> bool:
 	if d.is_empty():
 		return false
 
-	npc["hp"] = minf(float(npc.get("hp", 100.0)) + float(d.get("heal_per_s", 0.03)) * dt, float(d.get("hp", 100.0)))
 
 	if not threats.is_valid() and _t >= _alarm_until:
 		return false
@@ -717,7 +718,6 @@ func _guard_fight(npc: Dictionary, dt: float) -> bool:
 	if d.is_empty():
 		return false
 
-	npc["hp"] = minf(float(npc.get("hp", 100.0)) + float(d.get("heal_per_s", 0.03)) * dt, float(d.get("hp", 100.0)))
 	npc["look_t"] = float(npc.get("look_t", 0.0)) - dt
 
 	if float(npc["look_t"]) <= 0.0:
