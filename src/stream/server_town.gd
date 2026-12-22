@@ -6861,6 +6861,12 @@ func _farm_tick(t: Dictionary) -> void:
 		var job: Dictionary = _farm_job(t, k)
 
 		if job.has("bee_go") and _day(_now()) > int(job.get("bee_go_day", 0)) + 1:
+			if job.has("bee_hive"):
+				job["bee_skip"] = ((job.get("bee_skip", []) as Array) + [int(job["bee_hive"][0])]).slice(-8)   # not that hive again
+
+			if str(job["bee_go"]) == "honey":
+				job["honey_day"] = _day(_now()) + int(cfg.get("farm", {}).get("bees", {}).get("collect_days", 2))
+
 			for key in ["bee_go", "bee_go_day", "bee_hive", "spot"]:
 				job.erase(key)
 
@@ -7220,7 +7226,7 @@ func _farm_bees(t: Dictionary, job: Dictionary, f: Dictionary) -> bool:
 	if int(job["stock"].get("wild_beehive", 0)) <= 0:   # 2. a wild hive
 		if not job.has("bee_hive"):
 			var c: Dictionary = f["rect"]
-			var found: Array = items.crew_find_wild_hive(_v3(Vector2(float(c["x"]), float(c["z"]))), float(bc.get("seek_m", 250.0)), float(bc.get("reach_m", 2.5)))
+			var found: Array = items.crew_find_wild_hive(_v3(Vector2(float(c["x"]), float(c["z"]))), float(bc.get("seek_m", 250.0)), float(bc.get("reach_m", 2.5)), job.get("bee_skip", []))
 
 			if found.is_empty():
 				job["bee_day"] = today

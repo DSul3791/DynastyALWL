@@ -8333,15 +8333,15 @@ static func _town_field(bed: Dictionary) -> bool:
 
 # The nearest wild hive within r of `at` that hangs within reach (reach_m above its ground: a high one only comes down with its tree).
 # [world id, position], [] for none.
-func crew_find_wild_hive(at: Vector3, r: float, reach_m: float) -> Array:
+func crew_find_wild_hive(at: Vector3, r: float, reach_m: float, skip: Array = []) -> Array:
 	var best: Array = []
 	var best_d: float = r
 
 	for id in _ids_near(at, r):
 		var it: Dictionary = _items.get(id, {})
 
-		if not is_tree_hive(it):
-			continue
+		if not is_tree_hive(it) or skip.has(int(id)):
+			continue   # (skip: hives the farmer could not reach)
 
 		var pos: Vector3 = it["pos"]
 		var ground: float = float(ground_height.call(pos.x, pos.z)) if ground_height.is_valid() else pos.y
