@@ -2,7 +2,7 @@ extends SceneTree
 
 # A cornered animal that does not fight lashes out once and breaks away (docs/design/ANIMAL_SCENARIOS.md gap 3): a passive deer walled in
 # with the player on it winds up a close blow, lands a small hit (BREAK_SHARE of its damage) on a player still in reach, then runs, and
-# does not do it again for its cool-down; never at a player in a torch's light (fire keeps everything away, Dave 25 Nov 2026); never
+# does not do it again for its cool-down; cornered, it strikes at a torch bearer too (Dave 22 Dec 2026); never
 # from out of reach (it stands at bay); a kind that may fight does not break away (it warns, as before).
 #   godot --headless --path . --script res://src/worldgen/tools/test_break_away.gd
 
@@ -84,20 +84,20 @@ func _initialize() -> void:
 	deer = cornered(a, "deer", "passive", 5.0)
 	check(int(deer["state"]) == a.ALERT and not deer.has("break_away"), "out of reach it stands at bay (state %d)" % int(deer["state"]))
 
-	# 4. The player in a torch's light: no blow (fire keeps everything away).
+	# 4. The player in a torch's light: cornered, it strikes anyway (Dave 22 Dec 2026: a cornered animal can override its fear of the torch).
 	a = make()
 	a.fires = func(): return [Vector3(1.5, 10.0, 0.0)]
 	a.fire_radius = func(_at): return 8.0
 	a._fire_cache = [[Vector3(1.5, 10.0, 0.0), 8.0]]
 	deer = cornered(a, "deer", "passive", 1.5)
-	check(not deer.has("break_away"), "never at a player in a torch's light (state %d)" % int(deer["state"]))
+	check(bool(deer.get("break_away", false)) and deer.has("cornered"), "cornered, it strikes at a player in a torch's light too (state %d)" % int(deer["state"]))
 
 	# 5. A deer that may fight (defensive) does not break away: it warns, as before.
 	a = make()
 	deer = cornered(a, "deer", "defensive", 1.5)
 	check(not deer.has("break_away"), "a deer that may fight does not break away (state %d)" % int(deer["state"]))
 
-	# 6. A torch lit during the wind-up: the blow does not land.
+	# 6. A torch lit during the wind-up: cornered, the blow still lands.
 	a = make()
 	hurt_log = []
 	deer = cornered(a, "deer", "passive", 1.5)
@@ -106,7 +106,7 @@ func _initialize() -> void:
 	a.fire_radius = func(_at): return 8.0
 	a._fire_cache = [[Vector3(1.5, 10.0, 0.0), 8.0]]
 	run_big(a, deer, 2.0)
-	check(hurt_log.is_empty(), "a torch lit during the wind-up stops the blow (%d hits)" % hurt_log.size())
+	check(hurt_log.size() == 1, "cornered, a torch lit during the wind-up does not stop the blow (%d hits)" % hurt_log.size())
 
 	# 7. A passive goat kicks: it turns its back, and the kick lands small.
 	a = make()

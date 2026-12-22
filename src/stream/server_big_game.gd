@@ -91,6 +91,22 @@ func _foe(a: Dictionary) -> Dictionary:
 
 # Start a warning at a player (or a short one when provoked). Returns true when the animal took it. Its temperament decides
 # whether it attacks at all (host.may_attack: never the young, passive or friendly ones unless forced, as a mother for her young).
+# Cornered (Dave 22 Dec 2026: "if an animal is backed into a corner it will become more aggressive and this could override its fear of your
+# torch. it might attack the torch"): `act` (a warn or a break-away, -> bool) runs with a["cornered"] set, so fire does not stop it; the mark
+# stays while that fight lasts (_calm and a new flight clear it) and goes at once when `act` does nothing. Returns what `act` returned.
+func cornered(a: Dictionary, act: Callable) -> bool:
+	var was: bool = a.has("cornered")
+	a["cornered"] = true
+
+	if bool(act.call()):
+		return true
+
+	if not was:
+		a.erase("cornered")
+
+	return false
+
+
 func warn(a: Dictionary, at: Vector3, warn_s: float = -1.0, forced: bool = false) -> bool:
 	var def: Dictionary = host.species_def(a["sp"]).get("defend", {})
 
@@ -224,8 +240,9 @@ func step(a: Dictionary, dt: float) -> void:
 
 	# Fire keeps everything away (Dave 25 Nov 2026): a warning, a charge or a blow wound up ends when its foe is in a fire's or a torch's
 	# light, or it has come into one itself; it backs off as after any charge (_calm). A break-away blow judges the light as it lands.
-	# Bandits are people, not animals: they fight by their own camp fire (BANDIT_CAMPS stage 2, the toll's refusal).
-	if state != RECOVER and not bool(a.get("break_away", false)) and str(a["sp"]) != "bandit" and ((not near.is_empty() and host._fire_guard(near["pos"]) != Vector3.INF) or host._fire_guard(a["pos"]) != Vector3.INF):
+	# Bandits are people, not animals: they fight by their own camp fire (BANDIT_CAMPS stage 2, the toll's refusal). A cornered animal
+	# (cornered(): no way out) fights on through the light (Dave 22 Dec 2026).
+	if state != RECOVER and not bool(a.get("break_away", false)) and not a.has("cornered") and str(a["sp"]) != "bandit" and ((not near.is_empty() and host._fire_guard(near["pos"]) != Vector3.INF) or host._fire_guard(a["pos"]) != Vector3.INF):
 		_calm(a, def)
 		return
 
@@ -493,7 +510,7 @@ func break_away(a: Dictionary, at: Vector3) -> bool:
 		how = "strike"
 
 	# The cheap distance test first: the wall and fire checks run only for a player already on it.
-	if how == "" or host.wall_between(a["pos"], near["pos"]) or host._fire_guard(near["pos"]) != Vector3.INF:
+	if how == "" or host.wall_between(a["pos"], near["pos"]) or (host._fire_guard(near["pos"]) != Vector3.INF and not a.has("cornered")):
 		return false
 
 	a["state"] = KICK if how == "kick" else STRIKE
@@ -523,7 +540,7 @@ func _step_close(a: Dictionary, def: Dictionary, foe: Dictionary, dt: float) -> 
 		return   # the blow is judged once the player has seen it come and their step has come back (late_s; 0 without fair_dodge)
 
 	for info in ([foe] if not foe.is_empty() and not foe.has("dog") else []):
-		if breaking and host._fire_guard(info["pos"]) != Vector3.INF:
+		if breaking and host._fire_guard(info["pos"]) != Vector3.INF and not a.has("cornered"):
 			continue   # they reached a fire's or a torch's light during the wind-up: fire keeps everything away
 		if in_reach(a, row, info["pos"]) and hurt_player.is_valid():
 			a["hit"] = true
@@ -676,6 +693,7 @@ static func _off_path(p: Vector3, a0: Vector3, a1: Vector3) -> float:
 
 
 func _calm(a: Dictionary, def: Dictionary) -> void:
+	a.erase("cornered")   # the fight is over: fire keeps it off again
 	a.erase("walled")
 	a.erase("walled_start")
 	a.erase("round_to")
