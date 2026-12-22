@@ -2,7 +2,7 @@ extends SceneTree
 
 # Fish mount (TODO G10 slice 2, structures.json "trophy"): a wall board that holds one fish. One fish goes in (max_units 1), nothing else; the server
 # sends its fill (the look's Load fish); the fish never spoils, in a cellar too; it is no crafting stock and no Autoload store; it counts for comfort
-# only while full; on open the server tells the fish's weight and the island record mark; a save and load keep the fish.
+# only while full; only its owner (and clan) takes the fish down; on open the server tells the fish's weight and the island record mark; a save and load keep the fish.
 #   godot --headless --path . --script res://src/worldgen/tools/test_fish_mount.gd
 
 const ItemsScript := preload("res://src/stream/server_items.gd")
@@ -141,10 +141,15 @@ func _init() -> void:
 
 	check(kept == 2400, "6a. after a save and load the mount still holds the 2.40 kg pike (%d g)" % kept)
 	var slot: int = box(id).numbers.find(num("pike"))
+	items.peer_connected_hello(2, "fish-mount-key-02")
+	items.report_position(2, HERE + Vector3(0.6, 0.0, 1.0))
+	items.action(2, Net.ACT_CHEST_OPEN, id, 0, 0, Vector3.ZERO)
+	items.action(2, Net.ACT_CHEST_TAKE, slot, id, 1, Vector3.ZERO)
+	check(held(id) == 1 and items.inventory_of(2).count_of(num("pike")) == 0 and said.has("That trophy is not yours to take down."), "6b. another player cannot take the fish down")
 	items.action(1, Net.ACT_CHEST_OPEN, id, 0, 0, Vector3.ZERO)
 	items.action(1, Net.ACT_CHEST_TAKE, slot, id, 1, Vector3.ZERO)
-	check(held(id) == 0 and items._store_fill(items._items[id]) == 0, "6b. taken out, the mount is bare (fill 0)")
-	check(not kinds.call().has("fish_mount"), "6c. an empty mount is no comfort")
+	check(held(id) == 0 and items._store_fill(items._items[id]) == 0, "6c. its owner takes it out: the mount is bare (fill 0)")
+	check(not kinds.call().has("fish_mount"), "6d. an empty mount is no comfort")
 
 	print("fish mount: %d failure(s)" % failures)
 	quit(1 if failures > 0 else 0)

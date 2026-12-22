@@ -22597,6 +22597,9 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 		_box_move(peer, id, chest, a, target)
 	elif kind == Net.ACT_CHEST_PUT:
 		_box_put(peer, inv, id, chest, a, count, target)
+	elif kind == Net.ACT_CHEST_TAKE and _trophy_not_yours(peer, id):
+		_say(peer, "That trophy is not yours to take down.")   # coordinator for Dave, 22 Dec 2026: a trophy on your wall is yours (and your clan's)
+		_reject(peer, 3)
 	elif kind == Net.ACT_CHEST_TAKE:
 		var trap_fish: String = _trap_fish_at(id, chest, a)
 		var roast: String = _fire_roast_at(id, chest, a)
@@ -30074,6 +30077,13 @@ func _say_trophy(peer: int, id: int) -> void:
 			var record: bool = grams > 0 and int((trophies.fish_best.get(species, [0]) as Array)[0]) == grams
 			_say(peer, "On the board: %s%s." % [_fish_words(species, box.inst_of(a)), ", the island record" if record else ""])
 			return
+
+
+# Whether the fish on a trophy mount is another side's: only the mount's owner and their clan take it off (coordinator for Dave, 22 Dec 2026).
+func _trophy_not_yours(peer: int, id: int) -> bool:
+	var st: Dictionary = _items.get(id, {}).get("struct", {})
+	var owner: String = str(st.get("owner", ""))
+	return bool(_structures.get(str(st.get("kind", "")), {}).get("trophy", false)) and owner != "" and not _same_side(owner, str(_peer_key.get(peer, "")))
 
 
 # --- Island records (TODO G10 slice 1, data/items/trophies.json, server_trophies.gd) ---
