@@ -467,9 +467,9 @@ func _init() -> void:
 	taming.send_riding = func(p: int, id: int) -> void: sent.append([p, id])
 	check(taming.act(1, "ride", horse_id, "mount").begins_with("You ride") and int(horse.get("rider", 0)) == 1 and int(taming.rider_of.get(1, 0)) == horse_id and str(horse.get("order", "")) == "stay" and sent.back() == [1, horse_id], "a saddled tame horse of yours carries you (%s)" % str(sent))
 	check(taming.act(1, "order", horse_id, "follow") == "It has a rider." and taming.act(1, "ride", horse_id, "unsaddle") == "It has a rider.", "no orders and no unsaddling under a rider")
-	stand(items, Vector3(26.0, GROUND, 20.0))
+	stand(items, Vector3(26.0, GROUND + 0.9, 20.0))   # a reported position is the body's middle
 	taming.ridden_step(horse)
-	check(flat(horse["pos"], Vector3(26.0, GROUND, 20.0)) < 0.01 and bool(horse.get("moving", false)), "the horse goes where its rider goes (%s)" % str(horse["pos"]))
+	check(flat(horse["pos"], Vector3(26.0, GROUND, 20.0)) < 0.01 and absf(float(horse["pos"].y) - GROUND) < 0.01 and bool(horse.get("moving", false)), "the horse goes where its rider goes, at their feet (%s)" % str(horse["pos"]))
 	taming.act(1, "ride", horse_id, "dismount")
 	check(not horse.has("rider") and not taming.rider_of.has(1) and sent.back() == [1, 0] and str(horse.get("order", "")) == "stay" and flat(horse.get("hob", Vector3.INF), Vector3(26.0, 0.0, 20.0)) < 0.01, "getting off: it stays where you got off")
 	taming.act(1, "ride", horse_id, "mount")

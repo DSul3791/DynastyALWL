@@ -7188,7 +7188,7 @@ func _move_player(delta: float) -> void:
 		if not waiting_for_ground:
 			_ice_feel_shock(water, delta)
 
-		if not swimming and body.is_on_floor() and _move_held("jump") and strain_cap >= 0.0:
+		if not swimming and body.is_on_floor() and _move_held("jump") and strain_cap >= 0.0 and (items == null or items.riding_id == 0):   # no jumping in the saddle (G1 riding)
 			velocity.y = 7.0
 			feel.jump()
 			sound.footstep(body, 1, -3.0, "right")        # the push off the ground (job 61: a jump had no sound, only the landing)
