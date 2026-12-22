@@ -277,6 +277,16 @@ class PitItems extends FakeGather:   # the hunter's spiked pits (T4c): a deer ru
 
 		return {"cover": covers.has(id), "species": sp}
 
+	func town_item_id(number: int) -> String:
+		return str(IDS.get(number, super.town_item_id(number)))
+
+	func town_item_number(item_id: String) -> int:
+		for n in IDS:
+			if IDS[n] == item_id:
+				return n
+
+		return super.town_item_number(item_id)
+
 
 class ButchItems extends FakeItems:   # the butcher's goods by name (the base fake knows the yard goods only)
 	const IDS: Dictionary = {1546: "whole_rabbit", 1547: "whole_fox", 90: "raw_meat", 91: "hide", 92: "bone", 93: "roast_meat", 94: "sinew", 95: "fur",
@@ -1090,7 +1100,7 @@ func _test_hunt_pits() -> void:
 	town.staff = {"hp_m": {"id": "hp_m", "town": "hp", "role": "manager", "name": "Tom", "wage_copper": 27, "slot": 0}}
 	fi.trail_cells = func(_c, _r, _lo): return [[Vector2(20300.0, 5000.0), 0.9], [Vector2(20400.0, 5000.0), 0.8]]
 	fi.loose = {1: ["leaves", Vector3(20410.0, 10.0, 5000.0), 1500], 2: ["leaves", Vector3(20420.0, 10.0, 5000.0), 1500]}
-	town._hire_hunter(t)
+	town._hire_trade(t, "hunter", "hunt")
 	var id: String = str(t["staff"].back())
 	var rec: Dictionary = town.staff[id]
 	rec["paid_day"] = 100
