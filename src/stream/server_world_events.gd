@@ -6,6 +6,7 @@ extends RefCounted
 # alive now, else where one was last seen (review G15: a dragon met by nobody that evening is still "seen").
 
 const BanditsScript := preload("res://src/stream/server_bandits.gd")   # way_words: "about 1.5 km north"
+const Weather := preload("res://src/shared/weather.gd")   # season_of_row: a season line goes only where it is that season
 const FILE := "world_events.json"
 const VERSION := 1
 
@@ -133,7 +134,9 @@ func _harvest_festival(day: int) -> void:
 
 
 # G9 winter (world_events.json season_lines): on each line's day of the year, from the first hour the server sees, every player online hears
-# it, once a game year: a week before winter, stock up; the first day of winter, the cold and the snow have come.
+# it, once a game year: a week before winter, stock up; the first day of winter, the cold and the snow have come. A row's "season" keeps
+# the line to players whose own place has that season (Weather.season_of_row by animals.row_of), not across the equator.
+# shortcut: across the equator a player hears no winter line at all (one island-wide date); a line per row's own calendar waits for Dave.
 func _season_lines(day: int) -> void:
 	if not peer_positions.is_valid() or not say.is_valid():
 		return
@@ -154,13 +157,28 @@ func _season_lines(day: int) -> void:
 		if int(told_lines.get(key, -1)) == year:
 			continue
 
-		told_lines[key] = year
+		var positions: Dictionary = peer_positions.call()
 
-		for peer in peer_positions.call():
-			say.call(int(peer), str(row.get("line", "")))
+		if positions.is_empty():
+			continue   # nobody online yet: the first player on that day still hears it
+
+		told_lines[key] = year
+		var game_s: float = float(game_seconds.call())
+
+		for peer in positions:
+			if _season_here(game_s, positions[peer]) == str(row.get("season", "")) or not row.has("season"):
+				say.call(int(peer), str(row.get("line", "")))
 
 		if save_soon.is_valid():
 			save_soon.call()
+
+
+# The season at a player's place: their tile row's own (animals.row_of, animals.equator_row); the starter calendar's with no row reader.
+func _season_here(game_s: float, pos: Variant) -> String:
+	if animals != null and pos is Vector3 and animals.get("row_of") is Callable and (animals.row_of as Callable).is_valid():
+		return Weather.season_of_row(game_s, int(animals.row_of.call(pos)), int(animals.equator_row))
+
+	return Weather.season_of(game_s)   # starter-calendar: tests and a server with no animals
 
 
 func save_state() -> Dictionary:
