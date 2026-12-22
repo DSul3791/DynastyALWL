@@ -2599,7 +2599,7 @@ func _item_job() -> Dictionary:
 	_note_save_part("world item copy", t0)
 	_save_gen += 1
 	return {"dir": _dir, "items": copy, "areas": areas, "all": _area_ids.keys(), "kinds": _kind_info_now(), "tilt_y": tilt_y, "saplings": _sapling_rows(), "gen": _save_gen, "sums": _area_sums, "exact": exact, "failed_out": _save_failed, "kiln_lit_by": _kiln_lit_by.duplicate(),
-		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys().map(func(k): return str(k)), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "boulders": _boulder_left.duplicate(true), "skirts": _skirt_left.duplicate(true), "skirt_drops": _skirt_drops.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "fills": _shovel_fills.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "grain_grains": true, "roof_65_low": true, "roof_65_1m": true, "walls_4m": true, "walls_4m_notes": _walls_notes.duplicate(true), "wear_from_s": _wear_from_s,
+		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys().map(func(k): return str(k)), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "hoards": _hoards.duplicate(true), "boulders": _boulder_left.duplicate(true), "skirts": _skirt_left.duplicate(true), "skirt_drops": _skirt_drops.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "fills": _shovel_fills.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "grain_grains": true, "roof_65_low": true, "roof_65_1m": true, "walls_4m": true, "walls_4m_notes": _walls_notes.duplicate(true), "wear_from_s": _wear_from_s,
 			"digs": _digs_now()}}
 
 
@@ -12790,6 +12790,7 @@ func _load_world_items() -> void:
 		_stripped[str(chunk_key)] = ids
 
 	_fruit = {}
+	_hoards = parsed.get("hoards", {})
 
 	for chunk_key in (parsed.get("fruit", {}) if same_layout else {}):      # JSON gives the numbers back as floats
 		var trees: Dictionary = {}
@@ -15937,6 +15938,9 @@ func _lay_out_cave_items(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void
 	for n in range(mini(spots.size() / 5, CAVE_ITEMS_MAX)):
 		var key: int = CAVE_KEY | ((cell.x & 0xfffff) << 28) | ((cell.y & 0xfffff) << 8) | n
 
+		if int(spots[n * 5 + 3]) == 2 and int(spots[n * 5 + 4]) == MineSites.LEFTOVERS.find("copper_pickaxe"):
+			_hoard_lay(str(key), Vector3(spots[n * 5], spots[n * 5 + 1], spots[n * 5 + 2]))   # the mine's old chest beside its far end's pickaxe (G5), the pickaxe taken or not
+
 		if _taken.has(key):
 			continue
 
@@ -15968,6 +15972,142 @@ func _lay_out_cave_items(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void
 		var number: String = "flint" if flint > 0.0 and float(hash(key) % 1000) < 1000.0 * flint else "stone"
 		_items[_next_id] = {"number": table.number_of(number), "count": 1, "pos": spot, "left": 1.0e9, "scatter": key}
 		_next_id += 1
+
+
+# --- Old mine hoards (docs/TODO.md G5 slice 1: "Dungeons and caves with loot"; plan /mnt/project-files/fun-stuff/G5_DUNGEONS_PLAN.md v2) ---
+# Each abandoned mine holds an old chest (structures.json old_chest: take only, no owner, never taken down) beside the worn pickaxe at its far
+# end. It is laid once, as a saved piece, when the mine's cell is laid out; found again there after a restart. Its loot and copper come from
+# old_chest.hoard; the copper goes to the purse of whoever opens it first. refill_days game days after that first opening it is filled again.
+const HOARD_FIND_M := 2.5     # an old chest this near the pickaxe's spot is the mine's (laid before)
+const HOARD_OFF_M := 1.2      # the chest stands this far from the pickaxe, on cave floor
+var _hoards: Dictionary = {}  # hoard key (the pickaxe row's scatter key) -> {"coins": copper for the next opener, "fills", "opened": game s of the first opening since the last fill}; world_items.json "hoards"
+var _hoard_of: Dictionary = {}  # world id -> hoard key (made when the cell is laid out)
+
+
+func _hoard_lay(hkey: String, pick: Vector3) -> void:
+	var def: Dictionary = _structures.get("old_chest", {})
+
+	if def.is_empty():
+		return
+
+	for id in _ids_near(pick, HOARD_FIND_M + 1.0):
+		var it: Dictionary = _items.get(id, {})
+
+		if str(it.get("struct", {}).get("kind", "")) == "old_chest" and Vector2(it["pos"].x - pick.x, it["pos"].z - pick.z).length() <= HOARD_FIND_M:
+			_hoard_of[id] = hkey   # laid before (a saved piece)
+			return
+
+	var spot: Vector3 = _hoard_spot(pick)
+
+	if not spot.is_finite():
+		return
+
+	var uid: int = _next_uid
+	_next_uid += 1
+	_chests[uid] = _new_store("old_chest")
+	var entry: Dictionary = {"number": table.number_of(str(def.get("item", "chest"))), "count": 1, "pos": spot, "left": 1.0e9,
+		"struct": {"kind": "old_chest", "yaw": float(posmod(hash(hkey), 360)), "uid": uid}}
+	var id: int = _next_id
+	_next_id += 1
+	_items[id] = entry
+	_grid_add(id, entry)
+	_hoard_of[id] = hkey
+	_hoard_fill(id)
+	save_soon([id])
+
+
+# A cave floor spot HOARD_OFF_M from the pickaxe with room for the chest (its middle and 0.4 m to each side on the floor), INF when none.
+func _hoard_spot(pick: Vector3) -> Vector3:
+	if not cave_floor.is_valid():
+		return pick + Vector3(HOARD_OFF_M, 0.0, 0.0)   # tests: no caves
+
+	for k in 8:
+		var way: Vector2 = Vector2.RIGHT.rotated(float(k) * PI / 4.0)
+		var c: Vector2 = Vector2(pick.x, pick.z) + way * HOARD_OFF_M
+		var side: Vector2 = Vector2(-way.y, way.x) * 0.4
+		var floor_y: float = INF
+		var room: bool = true
+
+		for p in [c, c + side, c - side]:
+			var f: float = float(cave_floor.call(Vector3(p.x, pick.y + CAVE_PROBE_UP_M, p.y)))
+
+			if is_nan(f) or absf(f - pick.y) > 0.5:
+				room = false
+				break
+
+			if p == c:
+				floor_y = f
+
+		if room:
+			return Vector3(c.x, floor_y, c.y)
+
+	return Vector3.INF
+
+
+# Fills hoard `id` anew from old_chest.hoard: what is left in it goes, the loot and copper of this fill (by the hoard key and fill count) come in.
+func _hoard_fill(id: int) -> void:
+	var hkey: String = str(_hoard_of.get(id, ""))
+	var box = _chests.get(int(_items.get(id, {}).get("struct", {}).get("uid", -1)))
+
+	if hkey == "" or box == null:
+		return
+
+	var h: Dictionary = _structures.get("old_chest", {}).get("hoard", {})
+	var rec: Dictionary = _hoards.get(hkey, {})
+	var fills: int = int(rec.get("fills", 0))
+
+	for s in box.slot_count:
+		if box.numbers[s] != 0:
+			box.take_from_slot(s, box.counts[s])
+
+	var n: int = 0
+
+	for row in h.get("loot", []):
+		var count: int = int(row[1]) + posmod(hash("%s:%d:%d" % [hkey, fills, n]), int(row[2]) - int(row[1]) + 1)   # luck-exempt: a seeded world hoard, the same for every player
+		n += 1
+
+		if count > 0 and table.number_of(str(row[0])) > 0:
+			box.add(table.number_of(str(row[0])), count)
+
+	var coins: Array = h.get("coins", [0, 0])
+	rec["coins"] = int(coins[0]) + posmod(hash("%s:%d:coins" % [hkey, fills]), int(coins[1]) - int(coins[0]) + 1)   # luck-exempt: the same
+	rec["fills"] = fills + 1
+	rec.erase("opened")
+	_hoards[hkey] = rec
+	_dirty = true
+
+
+# On every opening of an old chest: filled again once refill_days have passed since its first opening.
+func _hoard_catch_up(id: int, box) -> void:
+	var rec: Dictionary = _hoards.get(str(_hoard_of.get(id, "")), {})
+	var days: float = float(_structures.get("old_chest", {}).get("hoard", {}).get("refill_days", 7.0))
+	var now_s: float = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
+
+	if rec.has("opened") and now_s >= float(rec["opened"]) + days * 86400.0:
+		_hoard_fill(id)
+		_push_box(id, box)
+
+
+# The first opening since a fill: its copper to the opener's purse, and the refill clock starts.
+func _hoard_opened(peer: int, id: int) -> void:
+	var hkey: String = str(_hoard_of.get(id, ""))
+
+	if hkey == "" or not _hoards.has(hkey):
+		return
+
+	var rec: Dictionary = _hoards[hkey]
+
+	if int(rec.get("coins", 0)) > 0:
+		for pair in purse_breakdown(int(rec["coins"])):
+			_add_coin(peer, str(pair[0]), int(pair[1]), "pickup")
+
+		_say(peer, "An old miner's hoard: %s in the chest." % _coin_words(int(rec["coins"])))
+		rec["coins"] = 0
+
+	if not rec.has("opened"):
+		rec["opened"] = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
+
+	_dirty = true
 
 
 # Stones along the water's edge (Dave 2026-10-21: any rock put down is pickable, so Art's drawn pebbles and boulders became
@@ -22265,6 +22405,9 @@ func _chest_of(peer: int, id: int):
 		if bool(def.get("feeder", false)):
 			taming.catch_up(id)   # a Food bowl: its tame ones' days, fed or not, when someone comes to look
 
+		if def.has("hoard"):
+			_hoard_catch_up(id, chest)   # an abandoned mine's old chest: filled again after its days
+
 	return chest
 
 
@@ -22288,7 +22431,7 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 		_chest_viewer[peer] = id
 		var opened: Dictionary = _items.get(id, {})
 
-		if _is_storage(opened) and str(opened["struct"].get("owner", "")) == "" and str(_peer_key.get(peer, "")) != "":
+		if _is_storage(opened) and str(opened["struct"].get("owner", "")) == "" and str(_peer_key.get(peer, "")) != "" and not bool(_structures.get(str(opened["struct"]["kind"]), {}).get("take_only", false)):   # a take-only store (an old mine chest) is nobody's
 			opened["struct"]["owner"] = str(_peer_key[peer])   # a container from before owners belongs to the first player who opens it (8 Nov 2026)
 			_dirty = true
 
@@ -22308,6 +22451,9 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 
 		rec_struct["coins"] = 0
 		_dirty = true
+
+	if kind != Net.ACT_CHEST_PUT and _structures.get(str(rec_struct.get("kind", "")), {}).has("hoard"):
+		_hoard_opened(peer, id)   # an old mine chest: its copper to the first opener's purse
 
 	if kind == Net.ACT_CHEST_PUT and a == -1:   # slot -1 was the log on the shoulder: it is now the pack slot that holds it
 		a = _shoulder_slot(peer)
