@@ -588,6 +588,7 @@ var animal_hold: Callable            # (animal id, at, trap numbers) -> bool: a 
 var animal_clear: Callable           # (animal id, at, half width) -> bool: an animal too big for a pit stumbles on out past its edge, not held (server_animals.stumble_out; set by the server)
 var crush_animal: Callable           # (animal id, share of its health taken): a falling boulder lands on it or strikes it (_boulder_fell; set by the server)
 var trail_strength: Callable         # (x, z) -> how worn the game trail is there, 0 to 1 (set by the server)
+var trail_cells: Callable           # (centre Vector2, r, min strength) -> [[Vector2, strength]], the most worn first (ServerTrails.worn_cells; set by the server)
 var run_distance: Callable           # (x, z, kind) -> metres to the nearest trail between animal places of that kind (-1 any), INF only when none is found and ground that could hold a nearer one is not worked out, 10 when no trail is nearer (server_ranges.gd route_distance)
 var fox_near: Callable              # (x, z, m) -> a fox earth lies within m, in worked-out ground (server_ranges.gd fox_near; stage 2b)
 var species_active: Callable         # (species) -> 0..1, how active that species is now (server_animals.activity_chance)
@@ -8215,6 +8216,69 @@ func _crew_place(row: Dictionary, spot: Vector3, yaw_deg: int, lift: int, town_i
 			return {"id": id, "y": float((_items[id]["pos"] as Vector3).y)}
 
 	return {"why": _crew_said if _crew_said != "" else "refused"}
+
+
+# --- The town hunter's snares (Town trades design T4a, Dave 22 Dec 2026: the hunter acts in person). The same paths as a player's: a snare
+# set by _place (owner the town), the come-back roll on a check (traps.json away_note), and the whole catch taken as collect takes it. ---
+
+# Sets one town snare (an item the hunter made from town stock) on the ground at `at`. {"id": world id} or {"why": what refused it}.
+func crew_snare_set(at: Vector3, town_id: String) -> Dictionary:
+	var number: int = table.number_of(str(_traps.cfg.get("item", "snare")))
+	var ground: float = _ground_top(at.x, at.z)
+
+	if number <= 0 or is_nan(ground):
+		return {"why": "no snare item" if number <= 0 else "The ground there is not ready yet."}
+
+	var inv = InventoryScript.new(table)
+	inv.hotbar_slots = 10
+	inv.add(number, 1)
+	var notice: Callable = send_notice
+	_crew_said = ""
+	send_notice = _crew_hear
+	_peer_pos[CREW_PEER] = Vector3(at.x, ground, at.z)
+	_peer_key[CREW_PEER] = "town:" + town_id
+	var first: int = _next_id
+	_place(CREW_PEER, inv, 0, Vector3(at.x, ground, at.z), 0, 0)
+	_peer_pos.erase(CREW_PEER)
+	_peer_key.erase(CREW_PEER)
+	send_notice = notice
+
+	if _items.has(first) and _traps.is_snare(_items[first]):
+		save_soon([first])
+		return {"id": first}
+
+	return {"why": _crew_said if _crew_said != "" else "refused"}
+
+
+# The hunter's check of a set town snare: the come-back roll for the time since the last look (as a player who comes back), then its whole
+# catch taken (the snare set again where it stands). The whole item's number, 0 for no catch, -1 when the snare is gone (taken or broken).
+func crew_snare_check(id: int) -> int:
+	var it: Dictionary = _items.get(id, {})
+
+	if not _traps.is_snare(it):
+		return -1
+
+	_traps._note_run(it)
+	_traps.check_away(id)
+
+	if not _items.has(id):
+		return -1   # broke on its catch
+
+	var st: Dictionary = it["struct"]
+	var body: Dictionary = _items.get(int(st.get("catch", 0)), {})
+
+	if str(body.get("struct", {}).get("kind", "")) != "carcass" or int(body["struct"].get("blows", 0)) > 0:
+		return 0   # nothing in it, or a player began to cut it: the knife's
+
+	var number: int = table.number_of(str((_traps.cfg.get("whole_items", {}) as Dictionary).get(str(body["struct"].get("species", "")), "")))
+
+	if number <= 0:
+		return 0
+
+	_items.erase(int(st["catch"]))   # shortcut: the whole item's age (whole_age) is not kept on the town's goods piles
+	st.erase("catch")
+	_dirty = true
+	return number
 
 
 # A cheap first look for a town site that needs running water (the sawmill): would its wheel turn at `at`, turned `yaw_deg`? The same rule as
@@ -20779,6 +20843,10 @@ func _use_struct(peer: int, inv, id: int, choice: int = 0, held_slot: int = -1) 
 	if Interact.body_distance(_peer_pos[peer], it["pos"]) > float(def.get("use_reach_m", 3.0)):   # from the feet up to the eyes, as the client offers it
 		return
 
+	if _traps != null and str(it["struct"].get("owner", "")).begins_with("town:") and _traps.is_snare(it):
+		_say(peer, "This is a town snare. The town hunter checks it.")   # the town's catch is the hunter's (Town trades T4a, coordinator pick)
+		return
+
 	if _traps != null and _traps.collect(peer, id):   # a snare or bird trap holding its catch: E takes the catch whole and sets the trap again (Dave 25 Nov 2026)
 		return
 
@@ -25930,6 +25998,23 @@ func cold_hunger_x(peer: int, v: Dictionary) -> float:
 	return 1.0 + (top - 1.0) * cold
 
 
+# Winter cold without winter clothing (coordinator 22 Dec 2026, follow-up to R-SURV-COLD-HUNGER; warmth.json winter_chill): an outfit under
+# cold_hunger winter_insulation multiplies the cold stress by up to max_x, by its share short of that line, as the felt air falls from
+# from_c to full_c. Good winter clothing, a fire or a closed heated room take it away. The existing cold stages do the rest: shivering,
+# no health regen, slower actions, health down to 1 and the pass-out rescue, never death. The insulation is the outfit as worn now (wet
+# and wind included). Alone the chill takes the target no lower than floor_warmth (warmth_target), so a bare new player in a cold spell
+# weakens over game hours and is not pinned at 0.
+func winter_chill_x(insulation: float, feels: float) -> float:
+	var cfg: Dictionary = _warmth_cfg.get("winter_chill", {})
+	var top: float = float(cfg.get("max_x", 1.0))
+	var line: float = float(_warmth_cfg.get("cold_hunger", {}).get("winter_insulation", 0.6))
+
+	if top <= 1.0 or line <= 0.0 or insulation >= line - 0.001:
+		return 1.0
+	var winter: float = 1.0 - smoothstep(float(cfg.get("full_c", 5.0)), float(cfg.get("from_c", 10.0)), feels)
+	return 1.0 + (top - 1.0) * clampf((line - insulation) / line, 0.0, 1.0) * winter
+
+
 # The warmth the body is heading for here and now: 100 on a mild day, less as the cold stress grows.
 func warmth_target(peer: int) -> float:
 	var cfg: Dictionary = _warmth_cfg
@@ -26020,6 +26105,7 @@ func warmth_target(peer: int) -> float:
 		rest_cut = 1.0 - float(_sleep_cfg.get("bedroll", {}).get("warmth_bonus", 0.0))   # rolled up in it: half a bed's warmth
 	rest_cut *= float(rested_tier(peer).get("cold_stress_mult", 1.0))   # Rested: the cold bites a little less
 	stress *= minf(rest_cut, food_mult(peer, "cold_stress_mult"))   # a hot dish (G2): the larger cut of it and the bed and Rested, never the product (s3.16)
+	var chill: float = winter_chill_x(insulation, feels)   # winter cold bites harder without winter clothing (warmth.json winter_chill), applied below
 
 	if soak > 0.0:
 		# Wet plus wind is what kills (docs/design/body_in_weather_design.md 3): the wind pumps through wet cloth.
@@ -26036,7 +26122,12 @@ func warmth_target(peer: int) -> float:
 			water_c = cave_c if not is_nan(cave_c) else float(cfg.get("cave_pool_c", 2.0))   # a cave pool is at the cave air's year mean (Jamie #664, CONTRADICTIONS.md), not the weather (BUG-008)
 		stress = maxf(float(cfg.get("water_comfort_c", 26.0)) - water_c, 0.0) * float(cfg.get("water_gain", 5.0)) / maxf(float(cfg.get("gain", 3.0)), 0.01)
 
-	return clampf(100.0 - stress * float(cfg.get("gain", 3.0)) * (1.0 - insulation), 0.0, 100.0)
+	var target: float = clampf(100.0 - stress * float(cfg.get("gain", 3.0)) * (1.0 - insulation), 0.0, 100.0)
+
+	if chill > 1.0 and not bool(_swimming.get(peer, false)):
+		var chilled: float = clampf(100.0 - stress * chill * float(cfg.get("gain", 3.0)) * (1.0 - insulation), 0.0, 100.0)
+		target = maxf(chilled, minf(target, float(cfg.get("winter_chill", {}).get("floor_warmth", 0.0))))   # the chill alone stops at its floor
+	return target
 
 
 # Roof over and walls all round the spot (QA #176, R-SURV-SHELTER-WARMTH): the room trace of the smoke check from the player's feet. The wall
