@@ -1734,6 +1734,23 @@ func _test_trades() -> void:
 	check(npcs.npcs.has("kesska") and not npcs.npcs["kesska"].has("town") and not bool(npcs.npcs["kesska"]["placed"]), "the admin reset: Kesska goes back to the beach, her NPC kept (review #2824)")
 
 
+class ShelfTrade extends RefCounted:
+	var _shops: Dictionary = {"marga": {"stock": ["flour", "trail_bread"]}}
+	var off: Dictionary = {}
+	var shelf: Dictionary = {}
+
+	func has_shop(id: String) -> bool:
+		return _shops.has(id)
+
+	func set_refill(_id: String, item: String, on: bool) -> void:
+		off[item] = not on
+
+	func shelf_add(_id: String, item: String, n: int) -> int:
+		var put: int = mini(n, 5 - int(shelf.get(item, 0)))
+		shelf[item] = int(shelf.get(item, 0)) + put
+		return put
+
+
 class BakeItems extends FakeItems:
 	func town_item_id(number: int) -> String:
 		return str({70: "seed_bundle", 71: "flour", 72: "unbaked_flatbread", 73: "flatbread"}.get(number, super.town_item_id(number)))
@@ -1788,6 +1805,21 @@ func _test_bake() -> void:
 	var funds: int = int(t["funds_copper"])
 	town._buy_meals(w, 21)
 	check(int(t["funds_copper"]) == funds + 16 and int(w["purse"]) == 5, "the meal copper goes to the town: Marga's kitchen is the town's now (funds +%d)" % (int(t["funds_copper"]) - funds))
+	check(town._outside_first([["marga", "flour", 3, 1], ["hob", "flour", 4, 1]]).map(func(o): return o[0]) == ["hob"] and town._outside_first([["marga", "flour", 3, 1]]).size() == 1,
+		"Tom buys from an outside seller first; from Marga's shop only when nobody else sells it (review #2832)")
+	# T2c: her shelf holds town-made goods only: no refill from nothing; the yard's flour above shelf_keep goes on it, up to its room.
+	var shelf: ShelfTrade = ShelfTrade.new()
+	town.trade = shelf
+	town._yard_goods(t, "71", 27)
+	TownTrades.stock_shelves(town, t)
+	check(bool(shelf.off.get("flour", false)) and not bool(shelf.off.get("trail_bread", true)) and int(shelf.shelf.get("flour", 0)) == 5 and town._yard_count(t, "flour") == 22,
+		"Marga's shelf: the flour the town holds stops refilling from nothing, 5 (its room) from the yard's 27, 20 kept; trail bread, which the town does not hold, refills as before (review #2832) (%s, %s, yard %d)" % [str(shelf.off), str(shelf.shelf), town._yard_count(t, "flour")])
+	shelf.off.clear()
+	town._shelves_set.clear()
+	town._shelves_first(t)
+	check(bool(shelf.off.get("flour", false)) and (town._shelves_set as Dictionary).has(str(t["id"])), "after a restart (switches not saved) the first tick sets her shelf again (review #2832) (%s)" % str(shelf.off))
+	town.reset_all()
+	check(not bool(shelf.off.get("flour", true)) and not bool(shelf.off.get("trail_bread", true)), "the admin reset: her shelves refill from nothing again (review #2832) (%s)" % str(shelf.off))
 
 
 func _make() -> Array:

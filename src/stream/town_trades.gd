@@ -270,3 +270,42 @@ static func bake_step(town, t: Dictionary, job: Dictionary) -> bool:
 
 	job["needs"] = wanted
 	return false
+
+
+# --- The shop shelves (Town_Trades_Design.md 3.3: "After the move the vendor's shop is a town shop: its shelf holds what the trade makes, with
+# no refill from nothing"). At each wage pay (and on the first tick after a start), for every vendor who moved into t: each shelf row of
+# goods the town holds stops restocking from nothing (ServerTrade set_refill, T5; goods it does not hold refill as before), and takes the town's goods of that kind above trades.shelf_keep off the yard, up to the row's room (shelf_add). No
+# ServerTrade with set_refill (before #2816): the shelves stay as they were. Shortcut: a player's coin for a shelf sale stays in the
+# shop's purse (the vendor purse rules), not the town funds; revisit with the shop-ownership step.
+# The vendor `id`'s shelves restock from nothing again (the admin reset sends her back to the beach).
+static func shelves_refill_on(town, id: String) -> void:
+	var trade = town.trade
+
+	if trade == null or not trade.has_method("set_refill") or not ("_shops" in trade) or not trade.has_shop(id):
+		return
+
+	for item in trade._shops[id].get("stock", []):
+		trade.set_refill(id, str(item), true)
+
+
+static func stock_shelves(town, t: Dictionary) -> void:
+	var trade = town.trade
+
+	if trade == null or not trade.has_method("set_refill") or not ("_shops" in trade):
+		return
+
+	for id in t["staff"]:
+		var rec: Dictionary = town.staff.get(str(id), {})
+
+		if not rec.has("vendor") or not trade.has_shop(str(id)):
+			continue
+
+		for item in trade._shops[str(id)].get("stock", []):
+			trade.set_refill(str(id), str(item), town._yard_count(t, str(item)) <= 0)   # only what the town holds stops restocking from nothing; the rest (goods nobody in town makes yet) refill as before (review #2832)
+			var spare: int = town._yard_count(t, str(item)) - int(town.cfg.get("trades", {}).get("shelf_keep", 20))
+
+			if spare > 0:
+				var put: int = trade.shelf_add(str(id), str(item), spare)
+
+				if put > 0:
+					town._yard_take(t, str(item), put)
