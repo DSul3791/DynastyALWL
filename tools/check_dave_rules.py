@@ -103,6 +103,7 @@ GODOT = {   # rulings checked by behaviour, not data: the test that guards each
     "R-HUNT-BIRD-BAIT": ["test_trap_catch_up"],
     "R-HUNT-PIT-KITS": ["test_pit_trap"],
     "R-RES-MINE-SHAFTS": ["test_mine_shaft"],
+    "R-NPC-TOWN-GATHERER": ["test_town"],
     "R-RES-LOG-PILES": ["test_log_piles"],
     "R-RES-COPPER-TIN": ["test_resource_landscape", "test_copper_rocks"],
     "R-PLAYER-CRAWL": ["test_crawl", "test_crawl_server", "test_animal_senses", "test_remote_players"],
@@ -2130,11 +2131,11 @@ def town_build_order():
     """R-NPC-TOWN-BUILD-ORDER (Dave 22 Dec 2026): what a town works needs is built before it; the build order ladder in town.json, and a saved
     town's build orders take the new prios on load."""
     works = data("data/npcs/town.json")["works"]
-    p = {w: int(works[w]["prio"]) for w in ("wagon", "town_hall", "inn", "sawmill", "blacksmith", "kiln", "smelter", "pavilion", "warehouse", "blacksmithy", "improved_smelter")}
+    p = {w: int(works[w]["prio"]) for w in ("wagon", "town_hall", "inn", "sawmill", "blacksmith", "kiln", "smelter", "pavilion", "warehouse", "blacksmithy", "improved_smelter", "gatherer_shop", "hunter_shop", "butcher_shop", "baker_shop")}
     ladder = p["wagon"] < p["town_hall"] - 5 and p["inn"] < p["sawmill"] < p["warehouse"] - 5 < p["warehouse"] < p["blacksmith"] - 5 < p["blacksmith"] < p["kiln"] < p["smelter"] < p["pavilion"] - 5 \
-        and p["pavilion"] < p["blacksmithy"] < p["improved_smelter"]
+        and p["pavilion"] < p["blacksmithy"] < p["improved_smelter"] < p["gatherer_shop"] - 5 < p["gatherer_shop"] < p["hunter_shop"] < p["butcher_shop"] < p["baker_shop"] < 500
     src = (ROOT / "src/stream/server_town.gd").read_text(encoding="utf-8")
-    check("R-NPC-TOWN-BUILD-ORDER", ladder and "_works_prio(t, job)" in src, f"wagon, hall, inn, sawmill, warehouse, smithy, kiln, smelter, pavilion ({p})")
+    check("R-NPC-TOWN-BUILD-ORDER", ladder and "_works_prio(t, job)" in src, f"wagon, hall, inn, sawmill, warehouse, smithy, kiln, smelter, pavilion, iron tier, trade shops ({p})")
 
 
 def main():
