@@ -5296,7 +5296,7 @@
 		"javelin": {
 			"name": "Javelin",
 			"kind": "weapon",
-			"description": "A light, balanced throwing spear. Hits harder than a plain spear when you throw it.",
+			"description": "A flint-tipped throwing spear. Hits harder than a wooden or stone spear when you throw it.",
 			"how_to_get": [
 				"Craft at a workbench: 2 Stick, 1 Flint"
 			],
@@ -6412,7 +6412,10 @@
 			"name": "Peas",
 			"kind": "material",
 			"description": "Green pods of garden peas. Cook them into soup.",
-			"how_to_get": [],
+			"how_to_get": [
+				"Picked from wild vetch",
+				"Grown from seed in a tilled bed"
+			],
 			"used_for": [
 				"Used in Pea soup"
 			],
