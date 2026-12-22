@@ -137,7 +137,9 @@ func _init() -> void:
 	walls.tick(t)
 	check(items.crew_gate(gid, -1) == 1, "the next night it is shut again")
 
-	# 4. A raid on the wall.
+	# 4. A raid on the wall (review #2896: a ring still building is no wall, though its gate stands).
+	check(str(t["wall_ring"]["state"]) != "built" and walls.raid_info(t).is_empty(), "the ring not built yet: no wall for a band")
+	t["wall_ring"]["state"] = "built"   # its build order done
 	var info: Dictionary = walls.raid_info(t)
 	check(not info.is_empty() and absf(float(info["r"]) - (r_mid - 0.7)) < 0.01 and (info["gates"] as Callable).call().size() == 1, "the raid info: the ring and its gate")
 	var forced: bool = false
