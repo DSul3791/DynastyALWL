@@ -744,7 +744,7 @@ func _test_inn_rows() -> void:
 	npcs.npcs["ir_k"]["pos"] = Vector3.ZERO
 	clock += 3600.0
 	town.feed_inn_rows(t)
-	check(not bool(inn_tr.refill["fruit_juice"]) and int(inn_tr.shelf["fruit_juice"]) == 2 and int(fi.stores[8]["raspberries"]) == 3, "away from his counter he cooks nothing")
+	check(bool(inn_tr.refill["fruit_juice"]) and int(inn_tr.shelf["fruit_juice"]) == 2 and int(fi.stores[8]["raspberries"]) == 3, "away from his counter he cooks nothing, and the juice row refills until he is back (no drained shelf)")
 
 
 func _make() -> Array:

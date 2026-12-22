@@ -905,7 +905,7 @@ func _innkeeper_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 # T5 inn rows from the trades (Town_Trades_Design.md 7.2, Dave approved the build 22 Dec 2026). Once a game hour: an inn row
 # (inn_staff.rows) is town-made when the town has staff of its trade and the larder (the yard piles and the warehouse crates) holds a batch.
-# A town-made row stops refilling from nothing on each innkeeper's shelf; the others refill as before, so no shelf stands empty while a trade
+# A town-made row stops refilling from nothing on each innkeeper's shelf in an hour when an innkeeper cooks at the counter; the others refill as before, so no shelf stands empty while a trade
 # or its goods are missing. The innkeeper on shift, at his counter, cooks up to rows_a_hour batches of each town-made row from the larder.
 # Thread picks, open to Dave: the innkeeper cooks (the design names the trade; T2 and T4 can move that and call trade.shelf_add), water is
 # free, the walk to the yard is not drawn, and no money moves (the larder and the inn are both the town's). Public: the trades' T2 calls it.
@@ -933,7 +933,7 @@ func feed_inn_rows(t: Dictionary) -> void:
 		var made: bool = _role_count(t, str(rows[item].get("trade", ""))) > 0 and _inn_batch_ok(t, rows[item]["needs"])
 
 		for id in keepers:
-			trade.set_refill(str(id), str(item), not made)
+			trade.set_refill(str(id), str(item), not (made and cook != ""))   # refill stays on until a cook stands at the counter (no drained shelf)
 
 		var batches: int = 0
 
