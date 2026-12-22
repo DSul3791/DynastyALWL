@@ -2006,6 +2006,16 @@ func _init() -> void:
 	var out_at: Vector2 = TownScript._loop_way(ring, Vector2(100.0, 88.0), Vector2(100.0, 0.0), 8.0)
 	check(out_at == Vector2(100.0, 0.0), "facing its goal away from the loop: it leaves")
 	check(TownScript._loop_way(ring, Vector2(0.0, 0.0), Vector2(50.0, 0.0), 8.0) == Vector2(50.0, 0.0), "no loop on its way: straight on")
+	check(TownScript._loop_way(ring, Vector2(100.0, 115.0), Vector2(200.0, 115.0), 8.0) == Vector2(200.0, 115.0), "a wagon passing 15 m from the middle (the road's lane) is not pulled onto the ring (review #2795)")
+	for start_deg in [0.0, 90.0, 200.0, 300.0]:   # it walks round in 1 m steps and leaves within one lap, whichever side its goal is on (review #2795)
+		var at: Vector2 = Vector2(100.0, 100.0) + Vector2.from_angle(deg_to_rad(start_deg)) * 12.0
+		var goal: Vector2 = Vector2(100.0, 100.0) + Vector2.from_angle(deg_to_rad(start_deg + 45.0)) * 30.0
+		var steps: int = 0
+		while at.distance_to(goal) > 1.0 and steps < 400:
+			var aim: Vector2 = TownScript._loop_way(ring, at, goal, 8.0)
+			at += (aim - at).normalized() * minf(1.0, at.distance_to(aim))
+			steps += 1
+		check(steps < 120, "from %d deg on the ring it drives round and out to a goal 45 deg on, in %d 1 m steps (no endless laps)" % [int(start_deg), steps])
 	var turn_cart: Dictionary = {"id": "c9", "kind": "cart", "at": [float(site["x"]) + 30.0, float(site["z"])], "a": [0.0, 0.0], "state": "working"}
 	scan_town._cart_off(st, turn_cart)
 	var turn_far: Dictionary = {"id": "c10", "kind": "cart", "at": [float(site["x"]) + 400.0, float(site["z"])], "a": [0.0, 0.0], "state": "working"}

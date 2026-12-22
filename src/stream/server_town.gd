@@ -4688,8 +4688,9 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 		if _wagon_yields(t, job, wid, cart, dest):
 			return {"work": false}   # another wagon close ahead, with the right of way: he holds the horse
 
-		var way: Vector2 = _loop_way(_wagon_loops(t), Vector2(me.x, me.z), dest, float(wc.get("loop_step_m", 8.0)))   # round the loop one way, never across it
-		return {"goal": _via_road(staff.get(str(npc["id"]), {}), npc, _v3(way)), "mps": float(wc.get("drive_mps", 1.6))}
+		var next: Vector3 = _via_road(staff.get(str(npc["id"]), {}), npc, _v3(dest))   # the road's next point first, so the loop faces where it really goes (review #2795)
+		var way: Vector2 = _loop_way(_wagon_loops(t), Vector2(me.x, me.z), Vector2(next.x, next.z), float(wc.get("loop_step_m", 8.0)))   # round the loop one way, never across it
+		return {"goal": _v3(way), "mps": float(wc.get("drive_mps", 1.6))}
 
 	if bool(job.get("full", false)):
 		_wagon_unload(t, job)
@@ -4730,7 +4731,7 @@ static func _loop_way(loops: Array, at: Vector2, dest: Vector2, ahead_m: float) 
 		var c: Vector2 = loop[0]
 		var r: float = float(loop[1])
 
-		if absf(at.distance_to(c) - r) > 3.0:
+		if absf(at.distance_to(c) - r) > 2.0:   # 2 m: a wagon passing in the road's right lane (r + 4 - 1 m) is not pulled in (review #2795)
 			continue
 
 		var left: float = fposmod((dest - c).angle() - (at - c).angle(), TAU)   # how far round to go, one way
@@ -4745,7 +4746,7 @@ static func _loop_way(loops: Array, at: Vector2, dest: Vector2, ahead_m: float) 
 		var c: Vector2 = loop[0]
 		var r: float = float(loop[1])
 
-		if dest.distance_to(c) <= r + 1.0 and at.distance_to(c) > r + 3.0:
+		if dest.distance_to(c) <= r + 1.0 and at.distance_to(c) > r + 2.0:
 			return c + (at - c).normalized() * r
 
 	return dest   # elsewhere, or inside a loop already (a site's piles, the yard's middle): straight on
