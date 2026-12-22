@@ -827,12 +827,6 @@ func town_at(x: float, z: float) -> Dictionary:
 	return {}
 
 
-# The name of a town's reputation id "town:<town id>" (the job board's reputation): "the town of <name>".
-func rep_name(rep_id: String) -> String:
-	var t: Dictionary = town_of(rep_id.trim_prefix("town:"))
-	return "the town of %s" % str(t.get("name", "")) if not t.is_empty() and str(t.get("name", "")) != "" else "the town"
-
-
 # Goblin raids on the town (TODO.md G4, server_raiders.gd _maybe_town_band): every town with a founding stone, where it stands, and its funds.
 func raid_targets() -> Array:
 	var out: Array = []
@@ -9602,6 +9596,10 @@ func reset_all() -> int:
 
 	towns = []
 	staff = {}
+
+	if items != null and items.has_method("clear_group_rep"):
+		items.clear_group_rep()   # G7: the next town planted reuses the ids
+
 	_shelves_set.clear()
 	_spots.clear()
 	_ways.clear()
@@ -9692,3 +9690,50 @@ func _load() -> void:
 			staff[id]["hair"] = str((cfg.get("women_hair", [""]) as Array)[0])
 
 		_add_to_npcs(staff[id])
+
+
+# The town an NPC belongs to for reputation (R-SOCIAL-REPUTATION, TODO.md G7): a staff member's town; else the town whose reserved
+# land holds the NPC's home or its own camp spot (Hob, Edda and the other vendors); else "". Ghosts and beasts belong to no town.
+func rep_town(npc_id: String) -> String:
+	if staff.has(npc_id):
+		return str(staff[npc_id].get("town", ""))
+
+	if npcs == null or not (npcs.npcs as Dictionary).has(npc_id):
+		return ""
+
+	var npc: Dictionary = npcs.npcs[npc_id]
+
+	if npc.has("ghost") or npc.has("beast"):
+		return ""
+
+	var at: Vector3 = npc.get("home", Vector3.INF)
+
+	if at == Vector3.INF:
+		for m in (npcs.markers as Dictionary).values():
+			if str(m.get("npc", "")) == npc_id:
+				at = Vector3(float(m["x"]), 0.0, float(m["z"]))
+				break
+
+	if at == Vector3.INF:
+		return ""
+
+	for t in towns:
+		if Vector2(at.x - float(t["x"]), at.z - float(t["z"])).length() <= float(t["reserve_m"]):
+			return str(t["id"])
+
+	return ""
+
+
+# "town:<id>" -> the town's name; "temple:<id>" -> "<name> temple"; else "".
+func rep_group_name(key: String) -> String:
+	var parts: PackedStringArray = key.split(":", true, 1)
+
+	if parts.size() != 2 or not parts[0] in ["town", "temple"]:
+		return ""
+
+	var t: Dictionary = town_of(parts[1])
+
+	if t.is_empty():
+		return ""
+
+	return str(t["name"]) if parts[0] == "town" else "%s temple" % str(t["name"])

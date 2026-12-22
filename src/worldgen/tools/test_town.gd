@@ -1047,6 +1047,11 @@ class TempleItems extends InnItems:
 	func add_rep(_peer: int, _npc_id: String, points: int) -> void:
 		rep += points
 
+	var temple_rep: int = 0
+
+	func add_group_rep(_peer: int, _key: String, points: int) -> void:
+		temple_rep += points   # the temple's standing (R-SOCIAL-REPUTATION): once a game day
+
 
 # The town temple (TODO G6, DESIGN_IDEAS.md 8.11): laid only from the hamlet stage, its lot after the trades; its keeper is hired once it
 # stands and stands behind the altar; a free bread once a day; gifts go to the town funds and add reputation with her.
@@ -1112,7 +1117,7 @@ func _test_temple() -> void:
 		tp.talk(7, keeper, "give")
 
 	said = tp.talk(7, keeper, "give")
-	check(int(t["funds_copper"]) == 150 and fake.rep == 10 and said.contains("friend"), "gifts go to the funds and add reputation; at 50 copper a friend of the town (%d, %s)" % [int(t["funds_copper"]), said])
+	check(int(t["funds_copper"]) == 150 and fake.rep == 10 and fake.temple_rep == 1 and said.contains("friend"), "gifts go to the funds and add reputation; at 50 copper a friend of the town (%d, %s)" % [int(t["funds_copper"]), said])
 	check(int(t["temple_book"]["char_7"]["given"]) == 50 and not t["temple"].has("given"), "the gifts are kept apart from the build state")
 	var dlg = DialogueScript.new()   # the talk effect {"temple": what} (server_dialogue.gd _apply; terrain_server wires dlg.temple = town.temple.talk)
 	dlg.temple = tp.talk
@@ -1287,7 +1292,7 @@ func _test_board() -> void:
 	fake.pack = {"iron_ore": 12}
 	var said: String = bd.effect(7, "bd_k", "deliver")
 	check(not t["jobs"][0].has("blocked_day"), "a hand-in unblocks the order")
-	check(town.rep_name("town:bd") == "the town of Ashby", "town reputation is named for the town")
+	check(town.rep_group_name("town:bd") == "Ashby", "town reputation is named for the town")
 	check(fake.coins == 25 and int(t["jobs"][0]["stock"]["iron_ore"]) == 12 and int(t["funds_copper"]) == 975 and int(fake.rep.get("town:bd", 0)) == 1 and said.contains("25 copper"),
 		"the keeper takes 12 ore at value +5%% (12 x 10 / 5 x 1.05 = 25 copper), into the hall's stock, +1 town reputation (%d, %s)" % [fake.coins, said])
 	fake.pack = {"iron_ore": 6}
