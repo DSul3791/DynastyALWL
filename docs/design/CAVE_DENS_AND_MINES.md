@@ -65,8 +65,8 @@
 ## Stage 5: cave guardians and heirlooms (built 22 Dec 2026, docs/TODO.md G5 slice 3, not yet played; picks open to Dave)
 - Plan: /mnt/project-files/fun-stuff/G5_SLICE3_PLAN.md (26 review passes).
 - **Cave guardian:** the bear that holds a natural bear cave's den is its guardian, by the stage 4 rules (top level + 5, wake 150 m, rest 7 game days after a kill). If no bear holds the den, a new bear is made. There is never a second bear. Key `"cave:<door>"` in `server_mine_guards.gd`.
-- **Fire:** a torch or lantern keeps a guardian off, also in its den room (R-ANIMAL-FIRE: no den exception). The torch burns out, so it is a cost, not a free pass.
+- **Cornered:** a mine or cave guardian in its own den room (within the den's `den_m`) ignores fire and defends the den (`server_goblins._step_cave`). R-ANIMAL-FIRE holds everywhere else, also for a plain den bear. Dave 22 Dec 2026: a cornered animal turns aggressive, and this can override its fear of the torch.
 - **Old remains:** each bear cave's den has old human remains (cave scatter kind 3, `TileTerrainData.cave_finds`, and a skull in `cave_bones` near the mouth as a warning). The server lays them as structures.json `old_remains`: take only, nobody owns them, never taken down. They hold 10 to 40 copper and one heirloom piece, filled once.
 - **Heirloom:** a real catalog tool, weapon or armour piece at quality 60 to 100 (`HeirloomRules`). The tier comes from the distance to the start point: copper under 2.5 km, bronze under 5.5 km, iron past that. A mine's old chest has a 20% chance of one heirloom per fill.
 - **Files of other owners:** the server_items.gd, structures.json and test_mine_hoards.gd parts are in /mnt/project-files/fun-stuff/g5_slice3_owner_parts.patch. Until that patch is in, a bear cave's den shows a plain stone where the remains go.
-- **Test:** `src/worldgen/tools/test_cave_finds.gd`, `test_mine_guards.gd` (cave door, fire in the den room), `test_mine_hoards.gd` (with the patch).
+- **Test:** `src/worldgen/tools/test_cave_finds.gd`, `test_mine_guards.gd` (cave door, cornered fire), `test_mine_hoards.gd` (with the patch).

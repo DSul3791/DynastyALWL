@@ -97,18 +97,32 @@ func _init() -> void:
 	check(bool(a.get("in_cave", false)) and (a["pos"] as Vector3).distance_to(HOARD) <= 3.1, "made at midday it lies at the hoard (%s)" % str(a.get("pos")))
 	var first: int = int(a.get("id", 0))
 
-	# Fire keeps a guardian off too, also in its den room (R-ANIMAL-FIRE: no den exception): a torch bearer beside it is not warned.
+	# G5 slice 3: in its den room a guardian ignores fire (a cornered bear); a plain den bear there leaves a torch bearer alone (R-ANIMAL-FIRE).
+	var hurts: Array = [0]
 	animals.big_game.player_info = func(): return [{"peer": 1, "pos": (a["pos"] as Vector3) + Vector3(1.0, 0.0, 0.0)}]
-	animals.big_game.hurt_player = func(_peer, _amount, _lethal, _cause, _from): return "hurt"
+	animals.big_game.hurt_player = func(_peer, _amount, _lethal, _cause, _from):
+		hurts[0] += 1
+		return "hurt"
 	animals._fire_cache = [[a["pos"], 50.0]]
-	a["cool"] = 0.0
 	var warned: bool = false
 
 	for _n in 40:
 		animals._step(a, 0.25, INF, Vector3.INF, INF, Vector3.INF)
 		warned = warned or int(a["state"]) == animals.WARN or int(a["state"]) == animals.big_game.CHARGE
 
-	check(not warned, "a torch bearer beside the guardian in its den room is left alone")
+	check(warned, "a torch bearer beside the guardian in its den room is warned and charged")
+	var plain_name: String = str(a["named"])
+	a.erase("named")
+	animals.goblins._calm(a, animals.species_def("bear"))
+	a["cool"] = 0.0   # _calm sets a 25 s cool-down; without this no warning could come, fire or not
+	warned = false
+
+	for _n in 40:
+		animals._step(a, 0.25, INF, Vector3.INF, INF, Vector3.INF)
+		warned = warned or int(a["state"]) == animals.WARN or int(a["state"]) == animals.big_game.CHARGE
+
+	check(not warned, "a plain den bear there leaves the torch bearer alone")
+	a["named"] = plain_name
 	animals._fire_cache = []
 	animals.big_game.player_info = func(): return []
 	guards.tick()

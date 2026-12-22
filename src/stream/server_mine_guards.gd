@@ -11,7 +11,7 @@
 # No protocol change: it looks like any bear.
 # G5 slice 3 (plan /mnt/project-files/fun-stuff/G5_SLICE3_PLAN.md): each bear cave whose den is joined to its mouth has a guardian too, on the
 # bear's own den walk (tile animal_den_paths["bear"]; door keys "cave:x,z"). An ordinary bear already holding that den becomes the guardian.
-# Fire keeps a guardian off like any animal, also in its den room (R-ANIMAL-FIRE: no den exception).
+# In its own den room a guardian is cornered and ignores fire (Dave 22 Dec 2026; server_goblins _step_cave).
 extends RefCounted
 
 const SP := "bear"
