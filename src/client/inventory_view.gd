@@ -2102,6 +2102,7 @@ func _process_body(_delta: float) -> void:
 	_window_stock_tick(_delta)
 	var t: int = FrameProbe.start()
 	_drain_world_backlog()
+	_feed_model_wait()
 	FrameProbe.stop("inventory: world items", t)   # the pieces of a 65 ms "inventory view" in the 5 Nov lag run's one HITCH
 	var now: int = Time.get_ticks_msec()
 	_hotbar_press_tick(now)
@@ -3959,6 +3960,41 @@ const WORLD_SLICE_MIN := 24
 const WORLD_SLICE_USEC := 4000
 var _world_backlog: Array = []        # rows to dress, and PackedInt32Array removals, in arrival order
 
+# A placed piece whose model file is not read yet (ModelFiles.files_ready: a loader thread reads it) waits here, undrawn, and is drawn in a
+# later frame (_feed_model_wait), as animal_view waits for an animal's files. A row within MODEL_WAIT_NEAR_M of the player is drawn at once
+# (the floor or wall where the player stands must be there and solid), as is every row with no player (tests, look rigs).
+const MODEL_WAIT_NEAR_M := 24.0
+const MODEL_WAIT_USEC := 4000
+var model_ready: Callable             # (state) -> bool in place of ModelFiles.files_ready (tests)
+var _model_wait: Dictionary = {}      # id -> its last row, waiting for its model file
+
+
+func _model_file_ready(state: int, at: Vector3) -> bool:
+	if not _player_position.is_valid() or at.distance_to(_player_position.call()) < MODEL_WAIT_NEAR_M:
+		return true
+
+	return bool(model_ready.call(state)) if model_ready.is_valid() else ModelFiles.files_ready(state)
+
+
+# The waiting rows whose files are read, drawn for up to MODEL_WAIT_USEC a frame (at least one). Not while queued rows wait: a removal among
+# them must come after the row it removes.
+func _feed_model_wait() -> void:
+	if _model_wait.is_empty() or not _world_backlog.is_empty():
+		return
+
+	var started: int = Time.get_ticks_usec()
+
+	for id in _model_wait.keys():
+		var row: Array = _model_wait[id]
+
+		if not _model_file_ready(int(row[4]), row[3]):
+			continue
+
+		_on_world_items([row], PackedInt32Array())
+
+		if Time.get_ticks_usec() - started >= MODEL_WAIT_USEC:
+			break
+
 
 func _queue_world_items(added: Array, removed: PackedInt32Array) -> void:
 	if added.size() <= WORLD_SLICE_MIN and _world_backlog.is_empty():
@@ -4016,6 +4052,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 	var pots_moved: bool = false   # a lit fire or a hung pot came or went: _fit_fires_to_pots after the rows
 
 	for id in removed:
+		_model_wait.erase(id)
 		pots_moved = pots_moved or (_world.has(id) and _fire_or_pot(int(_world[id]["state"])))
 		_forget(id)
 
@@ -4045,6 +4082,12 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 		if state == VEIN_STATE:
 			_note_vein(id, row)
 			continue
+
+		if state >= 5 and not _model_file_ready(state, row[3]):
+			_model_wait[id] = row   # its model file is read on a loader thread first (_feed_model_wait)
+			continue
+
+		_model_wait.erase(id)
 
 		if _world.has(id) and state == 0 and _is_log(int(row[1])) and (int(row[2]) >= 2) != bool(_world[id].get("log_pile", false)):
 			_gliding.erase(id)
