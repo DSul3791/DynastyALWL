@@ -47,6 +47,7 @@ var _roster_due: bool = false        # a worker's held tool changed (plan): the 
 var _roster_ms: int = -1000000       # Time.get_ticks_msec() of the last roster push for held tools
 var _saved_ms: int = -1000000   # Time.get_ticks_msec() of the last save (_save_soon)
 var _done_map: Dictionary = {}     # order id -> done, for one take_order call (_done)
+var dev_mine: bool = false     # testing only (--dev-town-mine): each town with a yard opens an adit at the nearest vein once the resources load
 var _find_frame: int = -1       # the process frame of the last gather search (one search a frame, all towns: _gather_hand)
 
 
@@ -1092,6 +1093,13 @@ func _weapon_wanted(t: Dictionary) -> String:
 func tick(_delta: float) -> void:
 	var now: float = _now()
 	var today: int = _day(now)
+
+	if dev_mine and items != null and items._resources_ready():
+		dev_mine = false
+
+		for t in towns:
+			if t.has("yard") and not t.has("mine"):
+				_dev_force_mine(t)
 
 	for t in towns:
 		_hire_next(t, now)
@@ -4103,6 +4111,33 @@ func _finds_said(t: Dictionary) -> String:
 # it cuts the vein and their pick takes it, stone in rock) and carry full packs to the site or the yard. The tunnel stops at mine.air_m
 # (the standards' air limit; no second adit yet), at the vein's end, near water or under sea level. Thread picks, open to Dave: the numbers
 # in town.json "mine". ---
+
+# Testing only (--dev-town-mine, Lane A): the nearest adit vein within 2 km of the flag is found and chosen at once (no shortage, funds, road
+# or pick check), and Pax lays the mine out. Normal play never passes the argument.
+func _dev_force_mine(t: Dictionary) -> void:
+	var flag: Vector2 = Vector2(float(t["x"]), float(t["z"]))
+	var best: Dictionary = {}
+
+	for v in items.crew_veins_near(Vector3(flag.x, 0.0, flag.y), 2000.0):
+		var head: Vector2 = Vector2(float(v["x"]), float(v["z"]))
+		var dir: Vector2 = v["dir"]
+		var f: Dictionary = {"id": int(v["id"]), "metal": str(v["metal"]), "kind": "vein", "x": head.x, "z": head.y, "head": [head.x, head.y], "dir": [dir.x, dir.y],
+			"length": float(v["length"]), "dist_m": int(head.distance_to(flag)), "day": _day(_now()), "by": "test", "state": "chosen", "mine": "adit"}
+
+		if _mine_kind(f) == "adit" and (best.is_empty() or int(f["dist_m"]) < int(best["dist_m"])):
+			best = f
+
+	if best.is_empty():
+		_log(t, "Test: no adit vein within 2 km of the flag")
+		return
+
+	var finds: Array = t.get("finds", [])
+	finds.append(best)
+	t["finds"] = finds
+	t["mine"] = {"find": int(best["id"]), "kind": "adit", "day": _day(_now())}
+	_log(t, "Test: the town mines the %s vein %d m from the flag (at %d, %d)" % [str(best["metal"]), int(best["dist_m"]), int(best["x"]), int(best["z"])])
+	_plan_mine(t, best)
+
 
 # Pax's layout. False (the find is "unminable", with the reason in the log) when no section fits.
 func _plan_mine(t: Dictionary, f: Dictionary) -> bool:
