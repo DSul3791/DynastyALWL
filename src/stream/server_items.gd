@@ -11398,6 +11398,15 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 		_reject_far(peer)
 		return
 
+	var ground_id: String = table.id_of(int(it["number"]))
+
+	if ground_id.begins_with("coin_"):   # coins on the ground (a beaten goblin band's loot, TODO.md G4) go into the purse, never the pack (coins.json)
+		var had: int = coins_of(peer)
+		_add_coin(peer, ground_id, int(it["count"]), SRC_PICKUP)
+		@warning_ignore("integer_division")
+		_take_from(id, (coins_of(peer) - had) / maxi(coin_copper(ground_id), 1))
+		return
+
 	if is_shoulder_item(int(it["number"])):
 		if _shoulder_full(peer):
 			_say(peer, CarryRules.logs_full_say(_carry_cfg))

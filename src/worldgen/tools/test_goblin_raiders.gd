@@ -240,6 +240,7 @@ func _town_raid_checks() -> void:
 	t.damage(int(left[0]["id"]), 100.0, 1)
 	t.damage(int(left[1]["id"]), 100.0, 1)
 	var per: Array = r["town"]["loot_copper"]
+	check(drops.size() == 1 and flat(drops[0][2], left[1]["pos"]) < 0.1, "by the fight, where the last one fell")
 	check(drops.size() == 1 and int(drops[0][0]) == 7 and int(drops[0][1]) >= size * int(per[0]) and int(drops[0][1]) <= size * int(per[1]), "a beaten town raid leaves copper coins (%s, band of %d)" % [str(drops), size])
 	run(t, 60.0)
 	check(drops.size() == 1, "only once, however the band ends")
@@ -250,3 +251,12 @@ func _town_raid_checks() -> void:
 	t.damage(int(them[0]["id"]), 100.0, 1)
 	t.damage(int(them[1]["id"]), 100.0, 1)
 	check(drops.is_empty(), "a band beaten away from a town leaves no coins")
+
+	# The real trigger: at night a player inside a rich town draws a band tagged for the town, bigger by extra_max.
+	var u = make()
+	player(0.0, 0.0)
+	u.cfg["raiders"]["raid_chance"] = 1.0
+	u.raiders.town_at = func(_x, _z): return {"id": "t1", "funds_copper": 1000000}
+	u.raiders._maybe_band(u.raiders._infos())
+	var tagged: Array = u.raiders.bands.values().filter(func(b): return str(b.get("town", "")) == "t1")
+	check(tagged.size() == 1 and int(tagged[0]["size"]) >= int(span[0]) + extra_max, "a player in a rich town draws a bigger town band (%s)" % str(tagged.map(func(b): return b["size"])))

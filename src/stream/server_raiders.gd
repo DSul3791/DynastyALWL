@@ -266,7 +266,7 @@ func spawn_band(x: float, z: float, target: int, count: int = 0, den_key: String
 	var n: int = count if count > 0 else host.rng.randi_range(int(span[0]), int(span[1]))   # luck-exempt: how many in a band
 	var bid: int = _next
 	_next -= 1
-	var band: Dictionary = {"id": bid, "ids": [], "target": target, "phase": "out", "timer": float(r.get("out_s", 600.0)), "kills": 0, "size": 0, "last": Vector3(x, _ground(x, z), z),
+	var band: Dictionary = {"id": bid, "ids": [], "target": target, "phase": "out", "timer": float(r.get("out_s", 600.0)), "kills": 0, "size": 0,
 		"lunge_t": 0.0, "steal_t": 0.0, "hop_t": 0.0, "angle": host.rng.randf() * TAU, "den": den_key}   # luck-exempt: which side they circle from
 	var den_at: Vector3 = dens[den_key]["pos"]
 
@@ -315,6 +315,7 @@ func on_death(_id: int, a: Dictionary) -> void:
 
 	var band: Dictionary = bands[bid]
 	band["kills"] = int(band["kills"]) + 1
+	band["fell"] = a.get("pos", Vector3.ZERO)   # where a beaten town raid leaves its loot (_quiet): by the fight, not at the den
 
 	if int(band["kills"]) >= int(cfgr().get("kill_break", 2)):
 		_rout(band)
@@ -330,7 +331,7 @@ func _rout(band: Dictionary) -> void:
 
 
 # A beaten band's den stays quiet for quiet_s (Dave 12 Dec 2026: kill a band, and that den stays quiet for some nights). A beaten raid on
-# a town (G4) with at least one of them killed drops its loot where the band was last: loot_copper copper coins for each goblin it came
+# a town (G4) with at least one of them killed drops its loot where the last of them fell: loot_copper copper coins for each goblin it came
 # with, once.
 func _quiet(band: Dictionary) -> void:
 	var key: String = str(band.get("den", ""))
@@ -345,7 +346,7 @@ func _quiet(band: Dictionary) -> void:
 			coins += host.rng.randi_range(int(per[0]), int(per[1]))   # luck-exempt: how much a beaten band leaves
 
 		if coins > 0:
-			host.drop_loot.call(coin_number, coins, band.get("last", Vector3.ZERO))
+			host.drop_loot.call(coin_number, coins, band.get("fell", Vector3.ZERO))
 
 	if dens.has(key):
 		dens[key]["quiet_until"] = _clock + float(cfgr().get("quiet_s", 10800.0))
@@ -384,9 +385,6 @@ func brave(band: Dictionary) -> bool:
 func _think(band: Dictionary, dt: float, infos: Array) -> void:
 	var members: Array = _members(band)
 	band["ids"] = members.map(func(m): return int(m["id"]))
-
-	if not members.is_empty():
-		band["last"] = _centre(members)   # where a beaten town raid leaves its loot (_quiet)
 
 	if members.is_empty():
 		if band["phase"] != "leave" or int(band["kills"]) > 0:
