@@ -21,6 +21,7 @@ var provider                # the Router (a DialogueProvider) in front of the st
 var router
 var trade                    # ServerTrade: {"open_shop": true} opens the NPC's shop
 var inn_room: Callable       # (peer, npc id) -> what the innkeeper says: {"inn_room": true} rents a bed at the town's inn (ServerTown.inn_room)
+var temple: Callable         # (peer, npc id, what) -> what the temple keeper says: {"temple": "meal" or "give"} (town_temple.gd talk)
 var _line_over: String = ""  # an effect's own answer, said in place of the node's text (_apply)
 var _rumours: Dictionary = {}   # town.json inn_staff.rumours, read once (inn_rumour)
 var hour_now: Callable
@@ -233,6 +234,9 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 		elif e.has("inn_room"):
 			if inn_room.is_valid():
 				_line_over = str(inn_room.call(peer, npc_id))   # the innkeeper says what came of it in place of the node's text
+		elif e.has("temple"):
+			if temple.is_valid():
+				_line_over = str(temple.call(peer, npc_id, str(e["temple"])))   # the temple keeper says what came of it
 		elif e.has("inn_rumour"):   # G17 inn life: the innkeeper's "Any news?" (inn_rumour)
 			if npcs.npcs.has(npc_id):
 				var heard: String = inn_rumour(key, npcs.npcs[npc_id]["pos"])
