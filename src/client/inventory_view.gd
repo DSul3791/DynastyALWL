@@ -3971,15 +3971,20 @@ var model_ready: Callable             # (state) -> bool in place of ModelFiles.f
 var _model_wait: Dictionary = {}      # id -> {"row": its last row, "since": msec it began to wait}
 
 
-# Whether a row is drawn now: near the player, no player, waited long enough, or its model files read.
+# Whether a row is drawn now: _model_wait_over, or its model files read.
 func _model_file_ready(id: int, state: int, at: Vector3) -> bool:
-	if not _player_position.is_valid() or at.distance_to(_player_position.call()) < MODEL_WAIT_NEAR_M:
-		return true
-
-	if _model_wait.has(id) and Time.get_ticks_msec() - int(_model_wait[id]["since"]) >= MODEL_WAIT_MAX_MSEC:
+	if _model_wait_over(id, at):
 		return true
 
 	return bool(model_ready.call(state)) if model_ready.is_valid() else ModelFiles.files_ready(state, DynastyBodyScript.queue_open)
+
+
+# A row is drawn whether or not its files are read: no player, near the player, or waited MODEL_WAIT_MAX_MSEC.
+func _model_wait_over(id: int, at: Vector3) -> bool:
+	if not _player_position.is_valid() or at.distance_to(_player_position.call()) < MODEL_WAIT_NEAR_M:
+		return true
+
+	return _model_wait.has(id) and Time.get_ticks_msec() - int(_model_wait[id]["since"]) >= MODEL_WAIT_MAX_MSEC
 
 
 # Puts a row in the wait, keeping the time its piece began to wait.
@@ -4000,7 +4005,7 @@ func _feed_model_wait() -> void:
 		var row: Array = _model_wait[id]["row"]
 		var state: int = int(row[4])
 
-		if unread.has(state) and Time.get_ticks_msec() - int(_model_wait[id]["since"]) < MODEL_WAIT_MAX_MSEC:
+		if unread.has(state) and not _model_wait_over(id, row[3]):
 			continue
 
 		if not _model_file_ready(id, state, row[3]):

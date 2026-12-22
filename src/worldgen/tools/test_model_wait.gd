@@ -25,7 +25,8 @@ func _init() -> void:
 	view.table = ItemTableScript.load_default()
 	view._root = scene_root
 	view._ground_below = func(_at: Vector3) -> float: return 0.0
-	view._player_position = func() -> Vector3: return Vector3.ZERO
+	var player_at: Array = [Vector3.ZERO]
+	view._player_position = func() -> Vector3: return player_at[0]
 	var files_read: Array = [false]
 	view.model_ready = func(_state: int) -> bool: return bool(files_read[0])
 	var structures: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/structures.json"))["structures"]
@@ -68,6 +69,14 @@ func _init() -> void:
 	view._model_wait[8004]["since"] = Time.get_ticks_msec() - view.MODEL_WAIT_MAX_MSEC
 	view._feed_model_wait()
 	check(view._world.has(8004) and view._model_wait.is_empty(), "a piece that waited too long is drawn anyway")
+
+	# Two waiting pieces of one kind: the player walks up to the second, which is drawn at once though the first still waits for the file.
+	view._on_world_items([[8005, number, 1, Vector3(0.0, 0.0, -60.0), state, extra], [8006, number, 1, Vector3(0.0, 0.0, -120.0), state, extra]], PackedInt32Array())
+	check(view._model_wait.has(8005) and view._model_wait.has(8006), "two far pieces of one kind wait")
+	player_at[0] = Vector3(0.0, 0.0, -115.0)
+	view._feed_model_wait()
+	check(view._world.has(8006) and view._model_wait.has(8005) and not view._world.has(8005), "the one the player came near is drawn; the far one still waits")
+	player_at[0] = Vector3.ZERO
 
 	print("test_model_wait: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	view.free()
