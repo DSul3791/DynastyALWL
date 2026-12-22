@@ -533,6 +533,14 @@ func _show_clan() -> void:
 
 		_right.add_child(_text("The clan's hall is made." if land.size() >= 6 and bool(land[5]) else "No hall yet. An elder makes it from under a roof on the land; the land then grows.", 20, ArtKit.DIM))
 
+		if land.size() >= 8:   # [6] days paid ahead, [7] copper a day (slice 3)
+			_right.add_child(_text("Upkeep: %d copper a day. Paid for %d more days." % [int(land[7]), int(land[6])] if int(land[6]) > 0 else "Upkeep: %d copper a day. It is not paid: others may build on the land." % int(land[7]), 20, ArtKit.CREAM if int(land[6]) > 0 else ArtKit.GOLD_BRIGHT))
+			var pay: HBoxContainer = HBoxContainer.new()
+			pay.add_theme_constant_override("separation", 30)
+			pay.add_child(_one_line(_link("Pay 1 day", func() -> void: _clan_do(Net.CLAN_PAY, "", "1"))))
+			pay.add_child(_one_line(_link("Pay 7 days", func() -> void: _clan_do(Net.CLAN_PAY, "", "7"))))
+			_right.add_child(pay)
+
 		if elder and bool(land[2]):
 			_right.add_child(_link("Make this our hall" if land.size() < 6 or not bool(land[5]) else "Move the hall here", func() -> void: _clan_do(Net.CLAN_HALL)))
 

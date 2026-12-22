@@ -37,12 +37,13 @@ TODO G13: "A clan claims land, builds a hall and pays upkeep. Exists: clans and 
 3. The map shows the clan's land to its members: a dashed circle with "Land of <clan>", on their own map page only. The Clan page sends the centre for this; no HUD pointer (R-MAP-NO-GPS).
 4. Shortcut: a hall is not checked again when its roof comes down. Slice 3 upkeep can ask the roof each game day.
 
-### Slice 3: upkeep (later PR)
+### Slice 3: upkeep (third PR)
 
-1. Land costs copper each game day: 2 copper a day for 30 m, 6 a day for 60 m.
-2. Any member pays upkeep at the Clan page from the copper in their pack: some game days ahead, 30 days at most.
-3. When the paid days run out, the land is "unkept": the protection stops, and every member is told. The buildings stay. Paying again keeps the land again. Unkept land is not open to a new claim by another clan while the old clan's buildings stand on it (the claim rule above refuses it), so the old clan can always pay again.
-4. A new claim comes with 7 paid days.
+1. Land costs copper each real day (a game day is one real hour, too short for a bill): 2 copper a day for 30 m (`land_upkeep`), 6 a day with a hall's 60 m (`land_hall_upkeep`). Two town meals cost 16 copper, for scale.
+2. Any member pays at the Clan page from their purse (**Pay 1 day**, **Pay 7 days**): at most 30 days ahead (`land_most_days`).
+3. When the paid days run out, the land is "unkept": the protection stops, and every member is told once. The buildings stay. Paying again keeps the land again. Unkept land still holds its place: another clan cannot claim over it, so the old clan can always pay again. Land with no member in the game for 30 days lapses (slice 1).
+4. A new claim comes with 7 paid days (`land_paid_days`). Land claimed before upkeep gets the same 7 days when the world loads.
+5. Where the copper goes: nowhere yet (it leaves the game). A later step can pay it to a town.
 
 ## Not in this plan
 

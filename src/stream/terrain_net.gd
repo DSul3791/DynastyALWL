@@ -1240,6 +1240,7 @@ const CLAN_VOTE_NO := 9
 const CLAN_CLAIM := 10       # an elder claims the land round where they stand (protocol 195, G13 clan land)
 const CLAN_UNCLAIM := 11     # an elder gives the clan's land up
 const CLAN_HALL := 12        # an elder makes the hall under a roof on the clan's land: the land grows to land_hall_r_m (G13 slice 2)
+const CLAN_PAY := 13         # any member pays the land's upkeep from their purse: text = the days (G13 slice 3)
 
 # A clan action from the Journal's Clan page (protocol 172, CLAN_* above): who is a character's tag or a clan id, text a new clan's name.
 @rpc("any_peer", "call_remote", "reliable")

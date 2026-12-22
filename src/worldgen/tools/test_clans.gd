@@ -18,6 +18,7 @@ var goals: Array = []
 var clock: int = 0
 var unix: float = 1.0e9    # real seconds, for clan land
 var lone_thing: bool = false   # a non-member's thing stands on the land asked about
+var purse: int = 0             # the payer's copper (upkeep, G13 slice 3)
 var under_roof: bool = false   # the player stands under a built roof (a hall, G13 slice 2)
 
 
@@ -192,6 +193,7 @@ func _init() -> void:
 
 	land_tests()
 	hall_tests()
+	upkeep_tests()
 	print("test_clans: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -211,6 +213,7 @@ func land_tests() -> void:
 	f.others_in = func(_key: String, _centre: Vector3, _r: float) -> bool: return lone_thing
 	f.camp_near = func(spot: Vector3, reach: float) -> bool: return Vector2(spot.x - 5000.0, spot.z).length() <= reach
 	f.town_near = func(x: float, z: float, reach: float) -> bool: return Vector2(x - 3000.0, z).length() <= 200.0 + reach
+	f.cfg["land_paid_days"] = 1000   # these tests are about claims, not upkeep (upkeep_tests)
 
 	for peer in playing:
 		f.joined(peer)
@@ -268,6 +271,7 @@ func land_tests() -> void:
 	check(f.clans[oak].has("land") and not f.clans[elm].has("land"), "land with no member in the game for 30 days lapses; land a member visited stays")
 	var saved: Dictionary = JSON.parse_string(JSON.stringify({"clans": f.clans, "names": f.names, "tags": f.tags, "next": f.next_n}))
 	var g = make()
+	g.now_s = func() -> float: return unix
 	g.load_from(saved)
 	check(g.land_why("kc", Vector3(1010.0, 5.0, 0.0)).contains("Oak Hall"), "the land is saved with the clan")
 	act(f, 1, Net.CLAN_LEAVE)
@@ -311,3 +315,52 @@ func hall_tests() -> void:
 	check(int(h.clans[ash]["land"]["r"]) == 60 and bool(pages[1]["land"][5]) and int(pages[1]["land"][0]) == 60, "with the neighbour gone the hall grows the land to 60 m")
 	check(h.land_why("kc", Vector3(1050.0, 0.0, 0.0)).contains("Ash Row"), "the grown land keeps other players off")
 	under_roof = false
+
+
+# Upkeep (G13 slice 3): a new claim comes with 7 paid days; any member pays from their purse, 30 days ahead at most; unpaid land no longer
+# keeps others off but keeps its place; old land from before upkeep gets the new-claim days on load.
+func upkeep_tests() -> void:
+	var u = make()
+	playing = [1, 2, 3]
+	at = {1: Vector3(1000.0, 0.0, 0.0), 2: Vector3(1005.0, 0.0, 0.0), 3: Vector3(1200.0, 0.0, 0.0)}
+	u.now_s = func() -> float: return unix
+	u.others_in = func(_key: String, _centre: Vector3, _r: float) -> bool: return false
+	u.camp_near = func(_spot: Vector3, _reach: float) -> bool: return false
+	u.take_coins = func(_peer: int, copper: int) -> bool:
+		if copper > purse:
+			return false
+
+		purse -= copper
+		return true
+
+	for peer in playing:
+		u.joined(peer)
+
+	act(u, 1, Net.CLAN_FOUND, "", "Elm Gate")
+	act(u, 1, Net.CLAN_INVITE, tag_of(u, 2))
+	act(u, 2, Net.CLAN_ACCEPT, str(u._member_of["ka"]))
+	var elm: String = u._member_of["ka"]
+	act(u, 1, Net.CLAN_CLAIM)
+	check(int(pages[1]["land"][6]) == 7 and int(pages[1]["land"][7]) == 2, "a new claim is paid 7 days; 30 m land costs 2 copper a day")
+	purse = 5
+	act(u, 2, Net.CLAN_PAY, "", "7")
+	check(purse == 5 and last_said(2).contains("14 copper"), "Bob cannot pay 7 days with 5 copper")
+	purse = 100
+	act(u, 2, Net.CLAN_PAY, "", "7")
+	check(purse == 86 and int(pages[2]["land"][6]) == 14, "a member who is not an elder pays 7 days for 14 copper")
+	act(u, 2, Net.CLAN_PAY, "", "30")
+	check(purse == 54 and int(pages[2]["land"][6]) == 30, "paid ahead 30 days at most: only 16 more days are taken")
+	unix += 31.0 * 86400.0
+	u.tick(61.0)
+	check(u.land_why("kc", Vector3(1010.0, 0.0, 0.0)) == "" and last_said(1).contains("ran out"), "unpaid land keeps nobody off, and the clan is told once")
+	act(u, 3, Net.CLAN_FOUND, "", "Oak Ring")
+	at[3] = Vector3(1030.0, 0.0, 0.0)
+	act(u, 3, Net.CLAN_CLAIM)
+	check(not u.clans[u._member_of["kc"]].has("land"), "unpaid land still holds its place against another clan's claim")
+	act(u, 2, Net.CLAN_PAY, "", "1")
+	check(u.land_why("kc", Vector3(1010.0, 0.0, 0.0)).contains("Elm Gate") and purse == 52, "paying again keeps the land again")
+	u.clans[elm]["land"].erase("paid_to")
+	var v = make()
+	v.now_s = func() -> float: return unix
+	v.load_from(JSON.parse_string(JSON.stringify({"clans": u.clans})))
+	check(is_equal_approx(float(v.clans[elm]["land"]["paid_to"]), unix + 7.0 * 86400.0), "land saved before upkeep loads with 7 paid days")

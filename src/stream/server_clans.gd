@@ -35,10 +35,12 @@ const VOTE_NO := Net.CLAN_VOTE_NO
 const CLAIM := Net.CLAN_CLAIM
 const UNCLAIM := Net.CLAN_UNCLAIM
 const HALL := Net.CLAN_HALL
+const PAY := Net.CLAN_PAY
+const DAY_S := 86400.0
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const LAPSE_CHECK_S := 60.0
 
-var cfg: Dictionary = {"near_m": 50.0, "max_chars": 200, "gap_s": 0.5, "clan_name_min": 3, "clan_name_max": 24, "land_r_m": 30.0, "land_camp_m": 200.0, "land_gap_s": 300.0, "land_lapse_days": 30.0, "land_hall_r_m": 60.0}
+var cfg: Dictionary = {"near_m": 50.0, "max_chars": 200, "gap_s": 0.5, "clan_name_min": 3, "clan_name_max": 24, "land_r_m": 30.0, "land_camp_m": 200.0, "land_gap_s": 300.0, "land_lapse_days": 30.0, "land_hall_r_m": 60.0, "land_upkeep": 2, "land_hall_upkeep": 6, "land_paid_days": 7, "land_most_days": 30}
 var store_dir: String = ""      # "" = not saved (tests)
 var key_of: Callable            # (peer) -> character key, "" none
 var name_of: Callable           # (peer) -> character name as its client shows it
@@ -52,11 +54,12 @@ var now_ms: Callable = func() -> int: return Time.get_ticks_msec()
 var now_s: Callable = func() -> float: return Time.get_unix_time_from_system()   # real time, for land: it is saved
 var town_near: Callable         # (x, z, reach_m) -> bool: a town's built circle comes within reach_m of x, z (server_town); unset: no towns
 var others_in: Callable         # (key, Vector3 centre, r) -> bool: something owned by a player outside key's clan stands within r (server_items)
+var take_coins: Callable       # (peer, copper) -> bool: takes copper out of the player's purse, all or nothing (server_items.take_coins)
 var roofed: Callable           # (peer) -> bool: the player stands under a built roof (server_items cover_at); unset: never (no hall)
 var camp_near: Callable = func(at: Vector3, reach_m: float) -> bool: return Vector2(at.x, at.z).distance_to(NpcCamp.tree_spot()) <= reach_m or NpcCamp.within_keep(at)
 
 var clans: Dictionary = {}      # clan id -> {"name", "members": {key: {"elder": bool, "n": join order}}, "invited": {key: inviter name}, "votes": {target key: {voter key: bool}},
-								#   "land": {"x", "z", "r", "by": claimer name, "seen": unix s a member was last in the game, "hall": {"x", "z"} once made} (none: no land), "land_t": unix s of the last claim or give-up}
+								#   "land": {"x", "z", "r", "by": claimer name, "seen": unix s a member was last in the game, "hall": {"x", "z"} once made, "paid_to": unix s the upkeep is paid to, "unkept": the clan was told it ran out} (none: no land), "land_t": unix s of the last claim or give-up}
 var names: Dictionary = {}      # key -> the character's last known name
 var tags: Dictionary = {}       # key -> its tag
 var next_n: int = 1
@@ -243,7 +246,8 @@ func act(peer: int, kind: int, who: String, text: String) -> void:
 				return
 
 			var spot: Vector3 = position_of.call(peer)
-			mine["land"] = {"x": snappedf(spot.x, 0.1), "z": snappedf(spot.z, 0.1), "r": float(cfg["land_r_m"]), "by": _name(peer), "seen": float(now_s.call())}
+			mine["land"] = {"x": snappedf(spot.x, 0.1), "z": snappedf(spot.z, 0.1), "r": float(cfg["land_r_m"]), "by": _name(peer), "seen": float(now_s.call()),
+				"paid_to": float(now_s.call()) + float(cfg["land_paid_days"]) * DAY_S}   # a new claim comes with some paid days (slice 3)
 			mine["land_t"] = float(now_s.call())
 			_dirty = true
 			_tell_clan(id, CLAN, "", "%s claimed land for the clan: a circle of %d m round where they stood. Only clan members build there." % [_name(peer), int(cfg["land_r_m"])])
@@ -256,6 +260,25 @@ func act(peer: int, kind: int, who: String, text: String) -> void:
 			mine["land_t"] = float(now_s.call())
 			_dirty = true
 			_tell_clan(id, CLAN, "", "%s gave up the clan's land. Anyone may build there now." % _name(peer))
+		PAY:
+			var land: Dictionary = mine.get("land", {})
+			var now: float = float(now_s.call())
+			var room: int = int(floor((now + float(cfg["land_most_days"]) * DAY_S - maxf(float(land.get("paid_to", now)), now)) / DAY_S)) if not land.is_empty() else 0
+			var days: int = mini(clampi(int(text), 1, int(cfg["land_most_days"])), room)
+			var cost: int = days * upkeep_of(land)
+
+			if land.is_empty() or days <= 0:
+				_refuse(peer, "Your clan has no land to pay for." if land.is_empty() else "The land is paid %d days ahead already, the most it can be." % int(cfg["land_most_days"]))
+				return
+
+			if not take_coins.is_valid() or not bool(take_coins.call(peer, cost)):
+				_refuse(peer, "You need %d copper in your purse to pay %d days of upkeep." % [cost, days])
+				return
+
+			land["paid_to"] = maxf(float(land.get("paid_to", now)), now) + days * DAY_S
+			land.erase("unkept")
+			_dirty = true
+			_tell_clan(id, CLAN, "", "%s paid %d copper: the clan's land is kept %d more days." % [_name(peer), cost, days])
 		HALL:
 			var at: Variant = position_of.call(peer)
 			var land: Dictionary = mine.get("land", {})
@@ -282,7 +305,7 @@ func act(peer: int, kind: int, who: String, text: String) -> void:
 			else:
 				_tell_clan(id, CLAN, "", "%s moved the clan's hall." % _name(peer))
 
-	if kind in [INVITE, MAKE_ELDER, VOTE_KICK, VOTE_YES, VOTE_NO, CLAIM, UNCLAIM, HALL]:
+	if kind in [INVITE, MAKE_ELDER, VOTE_KICK, VOTE_YES, VOTE_NO, CLAIM, UNCLAIM, HALL, PAY]:
 		_pages(id)   # every member's open Clan page shows the change (new elder, a vote's buttons and count)
 
 	_send_page(peer)
@@ -335,7 +358,7 @@ func land_why(key: String, spot: Vector3) -> String:
 	for id in clans:
 		var land: Dictionary = clans[id].get("land", {})
 
-		if id == own or land.is_empty() or Vector2(spot.x - float(land["x"]), spot.z - float(land["z"])).length() > float(land["r"]):
+		if id == own or land.is_empty() or Vector2(spot.x - float(land["x"]), spot.z - float(land["z"])).length() > float(land["r"]) or not kept(land):
 			continue
 
 		if town_near.is_valid() and bool(town_near.call(spot.x, spot.z, 0.0)):
@@ -344,6 +367,16 @@ func land_why(key: String, spot: Vector3) -> String:
 		return "This is the land of the clan %s. Only its members build here." % clans[id]["name"]
 
 	return ""
+
+
+# Copper a real day the land costs: more once the clan has a hall and the bigger land (slice 3).
+func upkeep_of(land: Dictionary) -> int:
+	return int(cfg["land_hall_upkeep"]) if float(land.get("r", 0.0)) > float(cfg["land_r_m"]) else int(cfg["land_upkeep"])
+
+
+# The land's upkeep is paid: unkept land keeps its place (no other clan claims over the clan's buildings) but no longer stops others building.
+func kept(land: Dictionary) -> bool:
+	return float(now_s.call()) <= float(land.get("paid_to", 1.0e18))
 
 
 # Land of a clan with no member in the game for land_lapse_days is given up (an abandoned claim never holds land for ever).
@@ -358,6 +391,12 @@ func _lapse_land() -> void:
 
 	for id in clans:
 		var land: Dictionary = clans[id].get("land", {})
+
+		if not land.is_empty() and not kept(land) and not land.has("unkept"):   # the upkeep ran out: said once
+			land["unkept"] = true
+			_dirty = true
+			_tell_clan(id, CLAN, "", "The upkeep of the clan's land ran out. Others may build there now. Pay upkeep on the Clan page to keep it again.")
+			_pages(id)
 
 		if not land.is_empty() and now - float(land.get("seen", now)) > float(cfg["land_lapse_days"]) * 86400.0:
 			clans[id].erase("land")
@@ -535,7 +574,7 @@ func page_of(peer: int) -> Dictionary:
 
 		if not land.is_empty():   # [radius m, who claimed it, this player stands on it, x, z, a hall is made]: x and z only draw the land on the map (no HUD pointer, R-MAP-NO-GPS)
 			page["land"] = [int(land["r"]), str(land["by"]), here != null and Vector2((here as Vector3).x - float(land["x"]), (here as Vector3).z - float(land["z"])).length() <= float(land["r"]),
-				float(land["x"]), float(land["z"]), land.has("hall")]
+				float(land["x"]), float(land["z"]), land.has("hall"), maxi(0, int(ceil((float(land.get("paid_to", 0.0)) - float(now_s.call())) / DAY_S))), upkeep_of(land)]
 
 		if page["elder"]:
 			for other_key in on:
@@ -696,6 +735,9 @@ func load_from(data: Dictionary) -> void:
 
 		for member in clans[id]["members"]:
 			_member_of[member] = id
+
+		if typeof(clans[id].get("land")) == TYPE_DICTIONARY and not clans[id]["land"].has("paid_to"):
+			clans[id]["land"]["paid_to"] = float(now_s.call()) + float(cfg["land_paid_days"]) * DAY_S   # land from before upkeep: the new-claim days
 
 	for key in tags:
 		_by_tag[str(tags[key])] = key
