@@ -31,7 +31,7 @@ static func festival_mult(entry: Dictionary, game_s: float) -> float:
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/world_events.json"))
 		_harvest = parsed.get("harvest", {"day_of_year": -1}) if parsed is Dictionary else {"day_of_year": -1}
 
-	if int(fposmod(game_s / 86400.0, 365.0)) != int(_harvest.get("day_of_year", -1)) or not (_harvest.get("kinds", []) as Array).has(str(entry.get("kind", ""))):
+	if int(fposmod(game_s / 86400.0, 365.0)) != int(_harvest.get("day_of_year", -1)) or not (_harvest.get("kinds", []) as Array).has(str(entry.get("kind", ""))):   # starter-calendar: the festival is one island-wide calendar date, not a season by place (open to Dave)
 		return 1.0
 
 	return float(_harvest.get("mult", 1.0))

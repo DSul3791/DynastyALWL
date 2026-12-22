@@ -118,7 +118,7 @@ func _harvest_festival(day: int) -> void:
 	var hv: Dictionary = cfg.get("harvest", {})
 	var year: int = floori(day / 365.0)
 
-	if hv.is_empty() or posmod(day, 365) != int(hv.get("day_of_year", -1)) or year == told_year or not peer_positions.is_valid() or not say.is_valid():
+	if hv.is_empty() or posmod(day, 365) != int(hv.get("day_of_year", -1)) or year == told_year or not peer_positions.is_valid() or not say.is_valid():   # starter-calendar: the festival is one island-wide calendar date, not a season by place (open to Dave)
 		return
 
 	told_year = year

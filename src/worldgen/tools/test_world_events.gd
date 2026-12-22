@@ -90,19 +90,19 @@ func _init() -> void:
 	clock[0] = 21.0 * day + 23.0 * 3600.0   # week 3, its last hour, no dragon ever seen on this server
 	fresh.tick()
 	check(heard.size() == 8 and fresh.told_week == 3, "no dragon ever seen: nothing told, and the week passes at 23:00")
-	# G9 the Harvest Festival: its day (260) tells everyone once a game year; food trades at x1.25 that day only, both ways.
+	# G9 the Harvest Festival: its day (259 from 0, the HUD's 260) tells everyone once a game year; food trades at x1.25 that day only, both ways.
 	var hv = EventsScript.new()
 	hv.setup()
 	var heard2: Array = []
 	hv.game_seconds = func(): return clock[0]
 	hv.peer_positions = ev.peer_positions
 	hv.say = func(peer, text): heard2.append([int(peer), str(text)])
-	clock[0] = (365.0 + 259.0) * day + 23.0 * 3600.0
+	clock[0] = (365.0 + 258.0) * day + 23.0 * 3600.0
 	hv.tick()
 	check(heard2.is_empty(), "the day before the festival: nothing")
-	clock[0] = (365.0 + 260.0) * day + 3.0 * 3600.0
+	clock[0] = (365.0 + 259.0) * day + 3.0 * 3600.0
 	hv.tick()
-	clock[0] = (365.0 + 260.0) * day + 4.0 * 3600.0
+	clock[0] = (365.0 + 259.0) * day + 4.0 * 3600.0
 	hv.tick()
 	check(heard2.size() == 2 and str(heard2[0][1]) == "Today is the Harvest Festival! Food fetches a quarter more at every trader until midnight." and hv.told_year == 1, "the festival day: every player hears it once (%s)" % str(heard2))
 	var hv2 = EventsScript.new()
@@ -110,7 +110,7 @@ func _init() -> void:
 	check(hv2.told_year == 1, "the festival year told is saved")
 	var stew: Dictionary = {"kind": "food", "value": 8}
 	var axe: Dictionary = {"kind": "tool", "value": 40}
-	check(is_equal_approx(TradePricesScript.festival_mult(stew, (365.0 + 260.0) * day + 12.0 * 3600.0), 1.25) and is_equal_approx(TradePricesScript.festival_mult(stew, (365.0 + 261.0) * day), 1.0)
-		and is_equal_approx(TradePricesScript.festival_mult(axe, 260.0 * day), 1.0), "food trades at x1.25 on the festival day only; a tool never")
+	check(is_equal_approx(TradePricesScript.festival_mult(stew, (365.0 + 259.0) * day + 12.0 * 3600.0), 1.25) and is_equal_approx(TradePricesScript.festival_mult(stew, (365.0 + 260.0) * day), 1.0)
+		and is_equal_approx(TradePricesScript.festival_mult(axe, 259.0 * day), 1.0), "food trades at x1.25 on the festival day only; a tool never")
 	print("world events: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
