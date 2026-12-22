@@ -327,10 +327,12 @@ func apply_range(buffer: VoxelBuffer, block: Vector3i, from_seq: int, to_seq: in
 		return
 
 	var list: PackedInt32Array = (_by_block[block] as PackedInt32Array).duplicate()
-	var kinds: PackedByteArray = _kinds
-	var materials: PackedInt32Array = _materials
-	var centres: PackedVector3Array = _centres
-	var radii: PackedFloat32Array = _radii
+	# Copies (shared until the log is written): a packed array is held by reference, so the main thread's _append could grow the
+	# arrays read below while this worker reads them after the lock is let go.
+	var kinds: PackedByteArray = _kinds.duplicate()
+	var materials: PackedInt32Array = _materials.duplicate()
+	var centres: PackedVector3Array = _centres.duplicate()
+	var radii: PackedFloat32Array = _radii.duplicate()
 	_mutex.unlock()
 	var origin: Vector3 = Vector3(block * BLOCK_SIZE)
 
