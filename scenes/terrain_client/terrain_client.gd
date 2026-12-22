@@ -1053,6 +1053,9 @@ func _connect_after_warm() -> void:
 	while is_instance_valid(_feature_warm) and not _feature_warm.features_on() and Time.get_ticks_msec() - since < FEATURE_WAIT_MS:
 		await get_tree().process_frame
 
+		if not is_inside_tree() or quitting:
+			return   # Cancel or Back to servers while waiting: this scene is gone, nothing connects
+
 	FreezeWatchScript.printer.line("Terrain client: connecting after the feature warm: %d ms" % (Time.get_ticks_msec() - since))
 	_connect()
 
