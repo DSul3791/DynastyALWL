@@ -36,8 +36,8 @@ extends Node
 #   --shot-flora-gap=M  metres between the plants of a --flora row (default 1.5; trees 15); a --flora row also hides the NPCs
 #   --shot-nograss      hide the grass; --shot-right puts the third-person camera on the body's right (look rig)
 #   --shot-ride=horse   (or donkey; the server needs --open-admin) G1 riding: once landed, one is spawned 2 m ahead, tamed, saddled and mounted by
-#                       the real taming code (ACT_ADMIN_RIDE), then ridden RIDE_WALK_M on at its walk; the pictures follow. Side view: --shot-right
-#                       --shot-dist=5
+#                       the real taming code (ACT_ADMIN_RIDE), then ridden RIDE_WALK_M on at its walk; the pictures follow. One spot per ride run. Side view:
+#                       look_rig.sh --cam right --dist 5. On a kept server each run leaves a tame animal and a Food bowl
 #   --shot-ready=held   a held-item picture (look rig --give/--item): no fixed waits. The first shot starts once the ground under the player is in
 #                       (--shot-wait is only the most it waits); the item is given as soon as the pack arrives and held as soon as it is in
 #                       it; the settle ends once the voxel engine has no work left and the
@@ -801,6 +801,10 @@ func _process(delta: float) -> void:
 			add_child(lamp)
 			lamp.global_position = mouth + flat * MINE_LEN_M * 0.5 + Vector3(0.0, 1.9, 0.0)
 			print("shot runner: mine shaft inside views at %s (along) and %s (side wall), a lamp at the middle" % [str(along_at), str(wall_at)])
+
+	if ride_kind != "" and not _ground_steady and not _ride.has("sent_msec") and not bool(_ride.get("done", false)) and now - client.connected_msec > 60000:
+		_ride["done"] = true
+		print("shot runner: WARN ride: no steady ground after 60 s, no ride asked for; pictures taken on foot")
 
 	if ride_kind != "" and _ground_steady and now - client.connected_msec > 10000 and not bool(_ride.get("done", false)):
 		var fwd: Vector3 = -client.body.global_transform.basis.z

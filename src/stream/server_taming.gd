@@ -1180,8 +1180,7 @@ func admin_ride(peer: int, at: Vector3, sp: String) -> String:
 	host._chests[uid] = host._new_store("food_bowl")
 	var entry: Dictionary = {"number": host.table.number_of("food_bowl"), "count": 1, "pos": at + Vector3(3.0, 0.0, 0.0), "left": 1.0e9, "struct": {"kind": "food_bowl", "yaw": 0.0, "owner": host.key_of(peer), "uid": uid}}
 	host._items[bowl] = entry
-	host._grid_add(bowl, entry)
-	note(bowl)
+	host._grid_add(bowl, entry)   # notes the feeder
 	var a: Dictionary = animals.animals[aid]
 	_tame(bowl, a, host.key_of(peer))
 	var rec: Dictionary = state(bowl)["tame"].get(sp, {})
