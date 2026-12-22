@@ -25,6 +25,8 @@ OWN_GET = {
 SKIP = {"vegetable", "path_patch", "net_trap_set"}   # a recipe group name, trodden ground and a set trap: not items you get
 NO_TIP = {"tin_ore"}   # the goal hint tells where a rare thing lies: keep the mystery (Dave 7 Dec 2026)
 GROUND = {"soil", "sand", "gravel"}
+# A how-to-get line that says how to make it, old ("Craft ...", "Build with ...") or as made_and_used writes it; any other line is a world source.
+MADE_LINE = re.compile(r"(Craft|Build with|Make |Cook |Hold a (hammer|knife), right click and pick )")
 TEAM_TEXT = re.compile(r"planned|retired|old saves|backlog|code|blueprint uses", re.I)   # item_uses lines meant for the team
 
 
@@ -79,15 +81,25 @@ def entries(load, items):
 	"""Returns a list of {key, name, desc, get: [..], use: [..], tip, retired_ids} sorted A-Z. load(name) reads data/items/<name>."""
 	items = dict(load("gathered.json")["items"], **items)   # plant yields live in their own table
 	items.setdefault("water", {"name": "Water", "retired": True})   # drawn from a river or lake, never a pack item of its own
-	recipes = load("recipes.json")["recipes"]
-	blueprints = load("blueprints.json")["blueprints"]
 	structures = load("structures.json")["structures"]
 	enc = load("encyclopedia.json")["items"]
 	uses_note = load("item_uses.json")["uses"]
 	cooking = load("cooking.json")
 	crops = load("crops.json")["crops"]
-	names = _station_names(items, structures)
 	tips = _goal_hints(load, structures)
+	made, used = made_and_used(load, items)
+	fish = {raw for raw, cooked in cooking["cooks_into"].items() if cooked == "roast_fish"}
+	return _rows(items, enc, made, used, uses_note, crops, fish, tips)
+
+
+def made_and_used(load, items):
+	"""item id -> the lines that say how to make it (recipes, cooking, blueprints), and item id -> the names of what spends it.
+	Also used by tools/sync_text_sources.py for encyclopedia.json, so the two never tell a player different things."""
+	recipes = load("recipes.json")["recipes"]
+	blueprints = load("blueprints.json")["blueprints"]
+	structures = load("structures.json")["structures"]
+	cooking = load("cooking.json")
+	names = _station_names(items, structures)
 	made, used = {}, {}
 	def gone(i):
 		return i not in items or (items[i].get("retired") and i != "water")
@@ -114,7 +126,6 @@ def entries(load, items):
 			raws.setdefault(cooked, []).append(items[raw]["name"])
 	for cooked, r in raws.items():
 		made.setdefault(cooked, []).append(f'Cook {" or ".join(sorted(r))} on a lit campfire.')
-	fish = {raw for raw, cooked in cooking["cooks_into"].items() if cooked == "roast_fish"}
 	for b in blueprints.values():
 		if b.get("retired") or b.get("locked") or b.get("removed") or any(gone(n[0]) for n in b["cost"]):
 			continue
@@ -126,6 +137,10 @@ def entries(load, items):
 		made.setdefault(iid, []).append(f'Hold a {tool}, right click and pick {b["name"]}: {_amounts(b["cost"], items)}.')
 		for need in b["cost"]:
 			used.setdefault(need[0], []).append(b["name"])
+	return made, used
+
+
+def _rows(items, enc, made, used, uses_note, crops, fish, tips):
 	rows, seen = [], set()
 	for key, it in sorted(items.items(), key=lambda kv: (len(kv[0]), kv[0])):   # a state of an item (a set trap) has a longer id
 		if it.get("retired") or it.get("future") or it["name"] in seen or key in SKIP:
@@ -136,7 +151,7 @@ def entries(load, items):
 		seen.add(it["name"])
 		twins = [k for k, v in items.items() if v["name"] == it["name"] and not v.get("retired")]   # a kit and its placed piece share a name
 		world = [h if h.endswith(".") else h + "." for h in e.get("how_to_get", [])
-			if not re.match(r"(Craft|Build with|No longer|Not yet)", h)]
+			if not MADE_LINE.match(h) and not re.match(r"(No longer|Not yet)", h)]   # made lines come from the data (made_and_used)
 		if key in NO_TIP:   # no "where" for a rare thing: cut the place clause
 			world = [re.sub(r", which lies [^.]*", "", h) for h in world]
 		get = list(dict.fromkeys(sum((made.get(k, []) for k in twins), []) + world))

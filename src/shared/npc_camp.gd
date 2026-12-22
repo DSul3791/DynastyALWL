@@ -174,6 +174,26 @@ static func is_camp_tree(foot: Vector3) -> bool:
 	return false
 
 
+# The ground the whole camp takes (camp.json "area", keep-world risk R1, 22 Dec 2026): [Vector3(x, z, radius m), ...]. tools/deploy_release.ps1
+# reads the same circles to refuse a kept-world deploy that would stand the camp on a player's build; test_npc_camp checks every camp spot is inside.
+static func area_circles() -> Array:
+	var out: Array = []
+
+	for c in cfg().get("area", {}).get("circles", []):
+		out.append(Vector3(float(c[0]), float(c[1]), float(c[2])))
+
+	return out
+
+
+# True when (x, z) lies within the camp's ground (area_circles), with `margin` metres more round each circle.
+static func within_area(at: Vector2, margin: float = 0.0) -> bool:
+	for c in area_circles():
+		if at.distance_to(Vector2(c.x, c.y)) <= c.z + margin:
+			return true
+
+	return false
+
+
 # True when nothing is put down here (a building piece, station, fire or torch): within keep_m of the camp tree, or of a goblin tribe's camp fire.
 static func within_keep(spot: Vector3) -> bool:
 	return keep_reason(spot) != ""

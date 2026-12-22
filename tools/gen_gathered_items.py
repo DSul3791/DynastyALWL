@@ -39,24 +39,16 @@ for entry in flora:
             item.update(inspect_fields(entry))
 
 # The materials a new player gathers in the first hour are always known by name and always explained (Dave 24 Oct: a stack read "Unknown").
-ALWAYS_KNOWN = {
-    "thatch": "Dried grass, reed or bark in bundles. Roofs and walls are made of it.",
-    "bedding": "Soft dry stuff to lie on. A bed is stuffed with it.",
-    "straw": "Dry grass stalks. Good for bedding and thatch.",
-    "reed_stems": "Long hollow stems of reed. Woven or bundled.",
-    "tinder": "Fine dry stuff that takes a spark.",
-    "stuffing": "Soft fluff for filling a bed or a pack.",
-    "fibre": "Tough plant strands. Twisted into twine.",
-}
+ALWAYS_KNOWN = {"thatch", "bedding", "straw", "reed_stems", "tinder", "stuffing", "fibre"}   # their texts are in data/items/gathered_text.json like every other (22 Dec 2026: the texts here had drifted from the game's)
 
-for name, text in ALWAYS_KNOWN.items():
+for name in ALWAYS_KNOWN:
     if name in known:
         known[name]["familiarity"] = 100
-        known[name]["description"] = text
 
-# Inspect texts written by hand (data/items/gathered_text.json); the always-known texts above win, and an edit here replaces an older text.
+# Inspect texts written by hand (data/items/gathered_text.json); an edit here replaces an older text. tools/sync_text_sources.py keeps
+# this file equal to gathered.json, so a hand edit made in gathered.json survives the next run.
 for name, text in json.load(open("data/items/gathered_text.json"))["descriptions"].items():
-    if name in known and name not in ALWAYS_KNOWN:
+    if name in known:
         known[name]["description"] = text
 
 table["next_number"] = next_number
