@@ -394,7 +394,7 @@ func _init() -> void:
 	nest_a.ground_height = func(_x, _z): return 7.0
 	nest_a.ground_changed(Vector3(1000.0, 0.0, 4.0), 2.5)
 	check(Array(nest_a.nest_spots_near(Vector3(3.0, 0.0, 4.0))[0]).all(func(p): return is_equal_approx((p as Vector3).y, 8.5)), "a dig 1 km off keeps the nests sent here")
-	nest_a.ground_changed(Vector3(130.0, 0.0, 4.0), 2.5)   # past 120 m from the square's middle, within reach of a nest at its edge
+	nest_a.ground_changed(Vector3(136.0, 0.0, 4.0), 2.5)   # 124 m from the square's middle (12, 12): past 120 m and the edit's radius, within reach of a nest's slope look
 	check(Array(nest_a.nest_spots_near(Vector3(3.0, 0.0, 4.0))[0]).all(func(p): return is_equal_approx((p as Vector3).y, 7.0)), "a dig within reach of a nest sent here works them out again")
 	nest_a.ground_height = func(_x, _z): return 8.5
 	nest_a.ground_changed(Vector3(3.0, 0.0, 4.0), 2.0)
