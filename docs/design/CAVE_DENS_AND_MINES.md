@@ -47,3 +47,9 @@
 - **Risk:** a mine is carved into ground that players may already have built on. Only the start area is kept clear (400 m). A build that stands over a new adit can end up over a hollow. Past its open cut a mine is narrow (1.8 m) and at least 2 m under the surface, so this is unlikely, but it is not checked. The open cut itself is a trench up to 20 m long at the mouth, cleared of flora like a cave entrance. A mine's mouth is kept 150 m from cave mouths, but a long adit is not checked against a cave's inner passages.
 - **Not changed:** the bake, ore bodies (mining an ore body still works as before), goblin and animal dens (a mine holds neither), bell pits (CD-7).
 - **Test:** `src/worldgen/tools/test_mine_sites.gd`, plus the timber looks in `test_cave_dressing.gd`.
+
+## Stage 3: old mine hoards (built 22 Dec 2026, docs/TODO.md G5 slice 1, not yet played)
+- Each mine holds an old chest (structures.json `old_chest`) 1.2 m from the worn pickaxe at its far end, on cave floor. It is laid once, with the mine's cave scatter, as a saved piece, and found again there after a restart (`server_items._hoard_lay`).
+- Take only: nothing goes in, nobody owns it, it has no lock and it is never taken down.
+- `old_chest.hoard`: copper and tin ingots and ore (no higher tier, as the leftovers), and 40 to 120 copper that goes to the purse of whoever opens it first. It fills again `refill_days` (7) game days after that first opening. Records: world_items.json `hoards`.
+- **Test:** `src/worldgen/tools/test_mine_hoards.gd`.

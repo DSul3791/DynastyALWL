@@ -499,6 +499,7 @@ func _init() -> void:
 	landmark_checks()
 	pin_checks()
 	bark_checks()
+	treasure_checks()
 	auto_map_checks()
 	print("map: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
@@ -964,7 +965,10 @@ func bark_checks() -> void:
 	m._peer_key[92] = keys[92]
 	m.survey(92, Vector3(-100.0, 0.0, -100.0))
 	check(not m.pin_act(92, Net.MAP_DRAW, 0, -100.0, -100.0, ""), "no Bark, no Bark map")
+	var drawn_events: Array = []
+	m.goal_event = func(peer, name): drawn_events.append([peer, name])
 	check(m.pin_act(91, Net.MAP_DRAW, 0, 100.0, 100.0, "") and int(bark[91]) == 0 and given.size() == 1, "one Bark becomes one Bark map")
+	check(drawn_events.has([91, "bark_map_drawn"]), "drawing a Bark map counts for the goal \"Make a Bark map\" (%s)" % str(drawn_events))
 	var inst: Dictionary = given[0][1]
 	check(str(inst.get("map", "")).length() == 16 and str(inst.get("by", "")) == "Drawer", "the Bark map names its drawn copy and who drew it (%s)" % str(inst))
 	check(InventoryScript.clean_inst(inst).get("map", "") == inst["map"] and InventoryScript.clean_inst({"map": "zz"}).is_empty(), "the instance survives the inventory's clean and a bad id does not")
@@ -1057,3 +1061,106 @@ func auto_map_checks() -> void:
 	back.reset()
 	check(DisplayScript.map_hidden.is_empty(), "reset turns every kind back on")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(settings.path))
+
+
+# Treasure maps (TODO.md G11 slice 1): a ruin pot's old map with an X; the first reader to dig at the X finds copper, once.
+func treasure_checks() -> void:
+	var dir: String = "user://test_map_treasure"
+	DirAccess.make_dir_recursive_absolute(dir.path_join("maps"))
+
+	for file in DirAccess.get_files_at(dir.path_join("maps")):
+		DirAccess.remove_absolute(dir.path_join("maps").path_join(file))
+
+	keys[95] = "treasure-key-95"
+	keys[96] = "treasure-key-96"
+	var given: Array = []
+	var paid: Array = []
+	var said: Array = []
+	var m = make(dir)
+	m._peer_key[95] = keys[95]
+	m._peer_key[96] = keys[96]
+	m.give_bark_map = func(peer: int, made: Dictionary) -> void: given.append([peer, made])
+	m.bark_map_inst = func(peer: int, slot: int) -> Dictionary:
+		for row in given:
+			if slot == 0 and int(row[0]) == peer:
+				return row[1]
+		return {}
+	m.tell = func(peer: int, text: String) -> void: said.append([peer, text])
+	m.observe_ground = func(x: float, z: float) -> Array: return [] if z > 400.0 else ground(x, z)   # north of z 400 not loaded
+	m.pay = func(peer: int, copper: int) -> void: paid.append([peer, copper])
+	m.amount = func(_peer: int, lo: int, _hi: int) -> int: return lo
+	var t: Dictionary = m.cfg.get("treasure", {})
+	check(float(t.get("map_chance", 0.0)) > 0.0 and float(t.get("find_m", 0.0)) > 0.0, "data/map.json has the treasure numbers")
+	m.chance = func(_peer: int, _p: float) -> bool: return false
+	check(not m.make_treasure(95, Vector3(0.0, 0.0, 0.0)) and given.is_empty(), "a lost roll: the pot has no map")
+	m.chance = func(_peer: int, _p: float) -> bool: return true
+	m.spot_ok = func(_x: float, _z: float) -> bool: return false
+	check(not m.make_treasure(95, Vector3(0.0, 0.0, 0.0)) and given.is_empty(), "no good spot: no map")
+	m.spot_ok = func(_x: float, _z: float) -> bool: return true
+	m.observe_ground = func(_x: float, _z: float) -> Array: return [5.0, Codec.WATER_INLAND]
+	check(not m.make_treasure(95, Vector3(0.0, 0.0, 0.0)) and given.is_empty(), "water all round: no map (the X lies on dry ground)")
+	m.observe_ground = func(x: float, z: float) -> Array: return [] if z > 400.0 else ground(x, z)
+	var pot: Vector3 = Vector3(400.0, 0.0, 0.0)   # the lake lies west of x -200: never reached from here
+	check(m.make_treasure(95, pot) and given.size() == 1 and said.size() == 1, "a won roll: an old Bark map in the pack, and a line")
+	var inst: Dictionary = given[0][1]
+	var page: Dictionary = m._record(MapScript.DRAWN + str(inst["map"]))
+	var chest: Array = page.get("treasure", [])
+	var x_at: Vector2 = Vector2(float(chest[0]), float(chest[1])) if chest.size() == 3 else Vector2.INF
+	var span: Array = t["from_m"]
+	check(chest.size() == 3 and not bool(chest[2]) and x_at.distance_to(Vector2(pot.x, pot.z)) >= float(span[0]) - 0.1 and x_at.distance_to(Vector2(pot.x, pot.z)) <= float(span[1]) + 0.1, "the X lies from_m from the pot (%s)" % str(chest))
+	var labels: Array = page.get("pins", []).map(func(p): return str(p[3]))
+	check(labels == ["Ruin", "X"], "the page marks the ruin and the X (%s)" % str(labels))
+	var coarse: bool = true
+	var north: bool = false
+
+	for block in page["blocks"]:
+		for idx in page["blocks"][block]["cells"]:
+			var cell: Array = page["blocks"][block]["cells"][idx]
+			coarse = coarse and int(cell[0]) == 1 and int(cell[3]) == 0
+			north = north or cell_centre(block, int(idx), m.cfg).y > 400.0
+
+	check(not page["blocks"].is_empty() and coarse and not north, "the page is drawn coarse, without trees, only where the ground is loaded")
+	m.dug(95, Vector3(x_at.x, 0.0, x_at.y))
+	check(paid.is_empty(), "the map not yet read: digging at the X finds nothing")
+	check(m.read(95, keys[95], 0) and (m._record(keys[95]).get("hunts", []) as Array).has(str(inst["map"])), "read: the hunt is on")
+	m.dug(95, Vector3(x_at.x + 10.0, 0.0, x_at.y))
+	check(paid.is_empty(), "10 m off the X: nothing")
+	# Merge the page into the own map (the page leaves the book): the hunt stays, and the own better drawing stays.
+	m.survey(95, Vector3(x_at.x, 0.0, x_at.y))
+	var own_trees: Dictionary = {}
+
+	for block in m._record(keys[95])["blocks"]:
+		for idx in m._record(keys[95])["blocks"][block]["cells"]:
+			own_trees["%s/%d" % [block, idx]] = (m._record(keys[95])["blocks"][block]["cells"][idx] as Array).duplicate()
+
+	check(m._page_act(95, keys[95], Net.MAP_MERGE, 1, 0.0, 0.0) and m.pages_of(95).is_empty(), "the page merged into the own map")
+	var kept: bool = true
+
+	for block in m._record(keys[95])["blocks"]:
+		for idx in m._record(keys[95])["blocks"][block]["cells"]:
+			var name: String = "%s/%d" % [block, idx]
+
+			if own_trees.has(name):
+				kept = kept and m._record(keys[95])["blocks"][block]["cells"][idx] == own_trees[name]
+
+	check(kept, "merging the old map keeps every cell the character drew itself")
+	given.append([96, inst])   # a copy handed on: a second reader
+	check(m.read(96, keys[96], 0), "a second character reads the same map")
+	m.save()
+	var again = make(dir)
+	again._peer_key[95] = keys[95]
+	again._peer_key[96] = keys[96]
+	again.tell = m.tell
+	again.pay = m.pay
+	again.amount = m.amount
+	check((again._record(keys[95]).get("hunts", []) as Array).has(str(inst["map"])), "the hunt is saved with the character")
+	again.dug(95, Vector3(x_at.x + 1.0, 0.0, x_at.y))
+	check(paid == [[95, int(t["copper"][0])]], "dug within find_m after a merge and a restart: the chest's copper (%s)" % str(paid))
+	again.dug(95, Vector3(x_at.x, 0.0, x_at.y))
+	check(paid.size() == 1, "dug again: nothing more")
+	var third = make(dir)
+	third._peer_key[96] = keys[96]
+	third.tell = m.tell
+	third.pay = m.pay
+	third.dug(96, Vector3(x_at.x, 0.0, x_at.y))
+	check(paid.size() == 1 and str(said[said.size() - 1][1]).contains("before you"), "the found chest is saved: the next reader finds an empty hole")

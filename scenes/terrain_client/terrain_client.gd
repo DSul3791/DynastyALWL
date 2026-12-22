@@ -1905,7 +1905,7 @@ func _welcome_body(info: Dictionary) -> void:
 	add_child(tame_tags)
 	tame_tags.drawn = func() -> Array: return _animal_view_node.call("drawn_positions")
 	tame_tags.on_name = func(id: int, text: String) -> void: net.animal_act.rpc_id(1, NetScript.ANIMAL_NAME, id, text)
-	tame_tags.on_act = func(id: int, kind: String, text: String) -> void: net.animal_act.rpc_id(1, {"order": NetScript.ANIMAL_ORDER, "posture": NetScript.ANIMAL_POSTURE, "feed": NetScript.ANIMAL_FEED, "attack": NetScript.ANIMAL_ATTACK, "hitch": NetScript.ANIMAL_HITCH, "skid": NetScript.ANIMAL_SKID}[kind], id, text)
+	tame_tags.on_act = func(id: int, kind: String, text: String) -> void: net.animal_act.rpc_id(1, {"order": NetScript.ANIMAL_ORDER, "posture": NetScript.ANIMAL_POSTURE, "feed": NetScript.ANIMAL_FEED, "attack": NetScript.ANIMAL_ATTACK, "hitch": NetScript.ANIMAL_HITCH, "skid": NetScript.ANIMAL_SKID, "ride": NetScript.ANIMAL_RIDE}[kind], id, text)
 	npc_view.goblin_called.connect(func(at: Vector3, mood: String, who: Node3D) -> void: sound.creatures.call_at("goblin", at, mood, who))   # a camp goblin squaring up to a weapon (Dave 20 Nov 2026: "make angry sounds")
 	npc_view.goblin_maker = animal_view.make_goblin   # goblin tribe members wear the wild goblin's model (data/creatures/goblin_tribes.json)
 	hob_wagon = HobWagonScript.new()   # Hob's wagon behind the camp tree (Dave 1 Dec 2026, data/npcs/camp.json "wagon")
@@ -2068,6 +2068,7 @@ func _welcome_body(info: Dictionary) -> void:
 	dialogue_view.setup(net, items, npc_view, layer, func(): return body.global_position)
 	dialogue_view.animal_view = _animal_view_node   # the dragons that talk (R-CREATURE-DRAGON-TALK)
 	dialogue_view.season_now = func(): return season_here()   # the season by the trader (the player stands within talking range) prices stored fruit
+	dialogue_view.game_seconds = func() -> float: return game_clock.seconds   # the Harvest Festival day prices food as the server does (G9)
 	Probe.stop("welcome: dialogue view", tq_dialogue)
 	var tq_voice: int = Probe.start()
 	var npc_voice: Node = NpcVoiceScript.new()
@@ -3377,6 +3378,8 @@ func _on_start_at(spot: Vector3) -> void:
 	_telemetry.event("JOIN: resuming at %s (from %s)" % [str(spot.round()), str(body.global_position.round())])
 	body.global_position = spot + Vector3(0.0, 1.0, 0.0)
 	body.velocity = Vector3.ZERO
+	_anchor = body.global_position   # the weather and the snow seed use the resumed spot at once, not the spawn
+	_snow_seeded = false   # the lying snow is worked out again for the spot resumed at (_update_weather)
 	_was_waiting = true   # set down like a first arrival once there is ground (_arrive_on_ground): a spot left in mid-air is not a fall
 	_resume_feet_y = spot.y - ArrivalScript.BODY_HALF_M   # QA #95: a low roof over the spot left is not its floor (ArrivalScript.floor_below)
 
@@ -3676,6 +3679,9 @@ func season_here() -> String:
 	return _drink_season if _drink_season != "" else game_clock.season()   # starter-calendar: only before the first weather step
 
 
+var _snow_seeded: bool = false   # lying snow worked out once at the join (_update_weather)
+
+
 func _update_weather() -> void:
 	var now: int = Time.get_ticks_msec()
 
@@ -3755,6 +3761,11 @@ func _update_weather() -> void:
 		weather_look.puddles.set_ice_from(game_clock.seconds, group, _anchor.y, _ice_row, _eq_row)      # puddles freeze by the same rule, shallow (every 10 s)
 
 	if sound_tests.weather_at < 0 and sound != null and sound.weather != null:
+		if not _snow_seeded and _anchor_set and not sound.weather.forced:   # the anchor is the player's spot, not the world origin
+			_snow_seeded = true   # a joining client starts with the snow the last LIE_LOOKBACK_H game hours left, not bare ground (R-WORLD-SNOW, 22 Dec 2026)
+			sound.weather.ground_snow = WeatherScript.lying_snow_at(int(world.get("master_seed", 0)), game_clock.seconds, group, _anchor.y, _row_f_here, _eq_row,
+				WeatherScript.weather_spot(_anchor.x, _anchor.z, tile_m), _wet_share)
+
 		sound.weather.apply_state(weather)
 
 	if sound != null and sound.occlusion != null and sound.occlusion.outdoors:     # --sound-outdoors (sound_outdoors_design.md)
