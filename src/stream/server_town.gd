@@ -4180,16 +4180,19 @@ func _near_spots(t: Dictionary, wc: Dictionary, mids: Array, yaws: Array) -> voi
 		yaws.append(f[2])
 
 
-# The lot rect of building w ({} when its lot is not laid).
+# The lot rect of building w ({} when its lot is not laid): its newest lot order, the current try (Lane F #2812: a failed try leaves its
+# old lot order behind).
 func _lot_rect(t: Dictionary, w: String) -> Dictionary:
 	if w == "":
 		return {}
 
+	var rect: Dictionary = {}
+
 	for job in t.get("jobs", []):
 		if str(job.get("kind", "")) == "lot" and job.has("rect") and str(job.get("id", "")).begins_with("%s_%s_lot" % [t["id"], w]):
-			return job["rect"]
+			rect = job["rect"]   # the orders are in the order they were made: the last is the newest try
 
-	return {}
+	return rect
 
 
 # Building w may be laid out: it has no near_lot, its near lot is laid, or that building found no spot (it looks again later: w goes round the
