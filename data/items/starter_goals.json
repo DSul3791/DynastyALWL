@@ -335,7 +335,7 @@
 		{
 			"id": "make_bow",
 			"title": "Make a bow",
-			"hint": "A bow kills from far off, before the animal runs. Make a Primitive bow by hand from 2 sticks and 2 plant fiber. Later, a Shortbow from a wooden block and twine at a carving station shoots harder. Hold right click to raise the bow and aim, then left click to shoot.",
+			"hint": "A bow lets you hunt from far off. Make a Primitive bow by hand from 2 sticks and 2 plant fiber. Later, make a Shortbow at a carving station from a wooden block and twine, with your knife. It shoots harder. Hold right click to raise the bow and aim, then left click to shoot.",
 			"after": [
 				"spear"
 			],
@@ -352,7 +352,7 @@
 		{
 			"id": "make_arrows",
 			"title": "Make arrows",
-			"hint": "Make arrows by hand: 2 sticks and 2 feathers give 4 Wooden arrows, or use 1 plant fiber instead of the feathers. Add 2 stones for Stone arrows, which hit harder. Birds give feathers. Drag arrows onto the bow on your hotbar to load that kind.",
+			"hint": "Make arrows by hand: 2 sticks and 2 feathers give 4 Wooden arrows, or use 1 plant fiber instead of the feathers. 2 sticks, 2 feathers and 2 stones give 4 Stone arrows, which hit harder. Birds give feathers. Drag arrows onto the bow on your hotbar to load that kind.",
 			"after": [
 				"make_bow"
 			],
@@ -362,7 +362,7 @@
 					"stone_arrow",
 					"bone_arrow"
 				],
-				"count": 4
+				"count": 1
 			},
 			"stage": "start"
 		},
