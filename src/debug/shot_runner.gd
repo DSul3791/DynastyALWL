@@ -802,6 +802,9 @@ func _process(delta: float) -> void:
 			lamp.global_position = mouth + flat * MINE_LEN_M * 0.5 + Vector3(0.0, 1.9, 0.0)
 			print("shot runner: mine shaft inside views at %s (along) and %s (side wall), a lamp at the middle" % [str(along_at), str(wall_at)])
 
+	if not admin_text and client.items != null and client.items.get("goal_placard") != null and (client.items.goal_placard as Control).visible:
+		(client.items.goal_placard as Control).visible = false   # a picture shows the scene, not a Goal Achieved placard (Lane A on #2842: it covered both ride shots)
+
 	if ride_kind != "" and not _ground_steady and not _ride.has("sent_msec") and not bool(_ride.get("done", false)) and now - client.connected_msec > 60000:
 		_ride["done"] = true
 		print("shot runner: WARN ride: no steady ground after 60 s, no ride asked for; pictures taken on foot")

@@ -1,6 +1,7 @@
 extends Node3D
 
 const FrameProbe := preload("res://src/debug/frame_probe.gd")
+const RideRules := preload("res://src/shared/ride_rules.gd")
 
 # Animals on the client (protocol 48): a simple rabbit until Art makes a real one (brown body, head, two ears, white
 # tail). The server sends rows about four times a second; the view draws each between the sent points (motion_buffer.gd), faces the way it goes and hops while moving
@@ -1486,7 +1487,7 @@ func _process_body(delta: float) -> void:
 			continue
 
 		if (state == TETHERED or bool(b.get("saddle", false))) != node.has_meta("saddled"):
-			_show_saddle(node, state == TETHERED or bool(b.get("saddle", false)))   # a camp horse, or a tame horse of a player's (protocol 194), wears its saddle
+			_show_saddle(node, state == TETHERED or bool(b.get("saddle", false)), str(b.get("kind", "")))   # a camp horse, or a tame horse of a player's (protocol 194), wears its saddle
 		if bool(b.get("model", false)):
 			var model_speed: float = spd
 			if node.has_meta("flock_birds"):
@@ -4427,12 +4428,25 @@ func _make_deer(id: int = 0, young: bool = false) -> Node3D:
 
 
 # Shows or hides again the surfaces a hide entry cuts away (the horse model's saddle): a saddle put on or taken off (protocol 194).
-func _show_saddle(node: Node3D, on: bool) -> void:
+func _show_saddle(node: Node3D, on: bool, kind: String = "") -> void:
 	if on:
 		_show_hidden(node)
+
+		if not _has_hidden(node) and not _add_tack(node, kind):
+			node.remove_meta("saddled")   # its model is not in yet: the tack is made on a later frame
+
 		return
 
 	node.remove_meta("saddled")
+
+	if node.has_node("RideTack"):
+		var tack: Node = node.get_node("RideTack")
+		node.remove_child(tack)
+		tack.queue_free()
+
+	for strap in node.find_children("RideBridle", "", true, false):
+		strap.get_parent().remove_child(strap)
+		strap.queue_free()
 
 	if not _body_mats.has("hide"):
 		return
@@ -4440,6 +4454,127 @@ func _show_saddle(node: Node3D, on: bool) -> void:
 	for mi in node.find_children("*", "MeshInstance3D", true, false):
 		for surface in (mi.get_meta("hidden_surfaces", []) as Array):
 			(mi as MeshInstance3D).set_surface_override_material(int(surface), _body_mats["hide"])
+
+
+# Whether the model has a saddle of its own (a hide entry cut its surfaces away: the horse).
+static func _has_hidden(node: Node3D) -> bool:
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		if not (mi.get_meta("hidden_surfaces", []) as Array).is_empty():
+			return true
+
+	return false
+
+
+const TACK_LEATHER := Color(0.36, 0.22, 0.12)
+const TACK_BLANKET := Color(0.55, 0.12, 0.1)
+const TACK_STRAP := Color(0.18, 0.11, 0.06)
+
+
+# A saddle and bridle for a model with none of its own (the donkey; Lane A on #2842: "It wears the saddle and bridle" but none was drawn).
+# The saddle sits on the back (RideRules.BACK_M, the node's own units, so a young one's scale carries it), a girth strap round the barrel and
+# a stirrup on each side; the bridle (a noseband and a strap over the poll) rides the head bone, so it follows the head. False while the
+# model has no meshes yet.
+func _add_tack(node: Node3D, kind: String) -> bool:
+	var box: AABB = AABB()
+	var any: bool = false
+	var to_node: Transform3D = node.global_transform.affine_inverse()
+
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		if (mi as MeshInstance3D).mesh == null:
+			continue
+
+		var b: AABB = to_node * (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+		box = b if not any else box.merge(b)
+		any = true
+
+	if not any:
+		return false
+
+	var back: float = float(RideRules.BACK_M.get(kind, box.end.y * 0.8))
+	var half_w: float = clampf(box.size.x * 0.5, 0.18, 0.4)   # the barrel's half width (legs and ears make it a little wide)
+	var mid_z: float = box.position.z + box.size.z * 0.5
+	var tack: Node3D = Node3D.new()
+	tack.name = "RideTack"
+	node.add_child(tack)
+	_tack_box(tack, Vector3(half_w * 1.5, 0.03, 0.62), Vector3(0.0, back - 0.02, mid_z), TACK_BLANKET)   # the blanket under it
+	_tack_box(tack, Vector3(half_w * 1.1, 0.1, 0.5), Vector3(0.0, back + 0.04, mid_z), TACK_LEATHER)      # the seat
+	_tack_box(tack, Vector3(0.14, 0.1, 0.08), Vector3(0.0, back + 0.12, mid_z - 0.22), TACK_LEATHER)      # the pommel (the front, -Z)
+	_tack_box(tack, Vector3(half_w * 1.1, 0.08, 0.06), Vector3(0.0, back + 0.11, mid_z + 0.22), TACK_LEATHER)   # the cantle
+
+	for s in [-1.0, 1.0]:
+		_tack_box(tack, Vector3(0.03, back * 0.42, 0.06), Vector3(s * (half_w + 0.01), back - back * 0.21, mid_z - 0.08), TACK_STRAP)   # the girth, down each side
+		_tack_box(tack, Vector3(0.1, 0.03, 0.06), Vector3(s * (half_w + 0.03), back * 0.5, mid_z - 0.02), TACK_STRAP)   # the stirrup
+
+	_tack_box(tack, Vector3(half_w * 2.0 + 0.02, 0.03, 0.06), Vector3(0.0, back * 0.58, mid_z - 0.08), TACK_STRAP)   # the girth under the belly
+	_add_bridle(node, box)
+	return true
+
+
+func _tack_box(parent: Node3D, size: Vector3, at: Vector3, color: Color) -> void:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var mesh: BoxMesh = BoxMesh.new()
+	mesh.size = size
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.85
+	mesh.material = mat
+	mi.mesh = mesh
+	mi.position = at
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+
+
+# The bridle on the head bone (the first bone named "head", not an end bone): a noseband round the muzzle, the point of the model furthest
+# forward, and a strap over the poll. Worked out once in the bone's own space, so it moves with the head. Nothing when there is no head bone.
+func _add_bridle(node: Node3D, box: AABB) -> void:
+	for skel in node.find_children("*", "Skeleton3D", true, false):
+		var sk: Skeleton3D = skel
+		var bone: int = -1
+
+		for i in sk.get_bone_count():
+			var n: String = sk.get_bone_name(i).to_lower()
+
+			if n.contains("head") and not n.contains("end") and not n.contains("nub"):
+				bone = i
+				break
+
+		if bone < 0:
+			continue
+
+		var att: BoneAttachment3D = BoneAttachment3D.new()
+		att.name = "RideBridle"
+		att.bone_idx = bone
+		sk.add_child(att)
+		var head_g: Transform3D = sk.global_transform * sk.get_bone_global_pose(bone)
+		var head_n: Vector3 = node.global_transform.affine_inverse() * head_g.origin
+		var nose_n: Vector3 = Vector3(0.0, head_n.y - 0.1, box.position.z)   # the front of the model (it faces -Z), a little under the head bone
+		var along_n: Vector3 = nose_n - head_n
+
+		if along_n.length() < 0.15:
+			along_n = Vector3(0.0, -0.3, -0.4)
+
+		var to_bone: Transform3D = head_g.affine_inverse() * node.global_transform
+		var muzzle: Vector3 = to_bone * (head_n + along_n * 0.65)
+		var poll: Vector3 = to_bone * (head_n + Vector3(0.0, 0.08, 0.0))
+		var axis: Vector3 = (to_bone.basis * along_n).normalized()
+		var k: float = to_bone.basis.get_scale().x   # node metres to the bone's units (an FBX rig may be in centimetres)
+		var r: float = clampf(along_n.length() * 0.22, 0.07, 0.14) * k
+
+		for spot in [[muzzle, r], [poll, r * 1.15]]:
+			var ring: MeshInstance3D = MeshInstance3D.new()
+			var torus: TorusMesh = TorusMesh.new()
+			torus.inner_radius = float(spot[1])
+			torus.outer_radius = float(spot[1]) + 0.025 * k
+			var mat: StandardMaterial3D = StandardMaterial3D.new()
+			mat.albedo_color = TACK_STRAP
+			torus.material = mat
+			ring.mesh = torus
+			ring.position = spot[0]
+			ring.basis = Basis(Quaternion(Vector3.UP, axis))   # the ring goes round the muzzle's line
+			ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			att.add_child(ring)
+
+		return
 
 
 # Puts back the surfaces a hide entry cut away (a tethered camp horse's saddle, docs/design/BANDIT_CAMPS.md), once per body.

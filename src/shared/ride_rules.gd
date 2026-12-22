@@ -9,7 +9,26 @@ const BACK_M := {"horse": 1.45, "donkey": 1.1}                # the saddle's top
 const BACK_SHARE := 0.4        # S walks it back at this share of its walk
 const TURN_RAD_S := 2.0        # A and D turn it this fast
 const CHAIR_SEAT_M := 0.45     # the sit_chair clip's seat height (terrain_client SEAT_TOP_M): the avatar is lifted by the back minus this
-const SIT_CLIP := "sit_chair"
+const SIT_CLIP := "ride"       # astride (dynasty_body.gd _ride_aim); a body without it uses CHAIR_CLIP
+const CHAIR_CLIP := "sit_chair"
+const EYE_DROP_M := 0.4        # a seated eye is this much lower over the seat than a standing one over the feet (standing eye 1.6 m, seated 0.75 m
+                               # over a 0.45 m seat): the first-person camera rises by lift() less this, so the animal's head and neck are in view
+
+
+# The clip a sitting rider plays on `player` (an AnimationPlayer): astride, else the chair sit; "" when it has neither.
+static func clip_for(player: AnimationPlayer) -> String:
+	if player == null:
+		return ""
+
+	if player.has_animation(SIT_CLIP):
+		return SIT_CLIP
+
+	return CHAIR_CLIP if player.has_animation(CHAIR_CLIP) else ""
+
+
+# How far the first-person camera rises in the saddle of kind `kind`.
+static func eye_lift(kind: String) -> float:
+	return lift(kind) - EYE_DROP_M
 
 
 # The pace for kind `kind`: forward (canter with Shift), back slowly, standing 0.

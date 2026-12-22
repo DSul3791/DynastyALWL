@@ -6079,8 +6079,8 @@ func _update_view(delta: float) -> void:
 		if not _seat.is_empty() and stance.stance == StanceScript.SIT and _avatar.animation_player != null and _avatar.animation_player.has_animation("sit_chair"):
 			clip = "sit_chair"   # on a seat, not the ground
 
-		if riding_now and _avatar.animation_player != null and _avatar.animation_player.has_animation(RideRules.SIT_CLIP):
-			clip = RideRules.SIT_CLIP   # in the saddle
+		if riding_now and RideRules.clip_for(_avatar.animation_player) != "":
+			clip = RideRules.clip_for(_avatar.animation_player)   # in the saddle, astride
 
 		if debug_clip != "":
 			clip = debug_clip
@@ -7698,9 +7698,9 @@ func _update_bob(delta: float) -> void:
 	_bob_amount = move_toward(_bob_amount, 1.0 if moving else 0.0, delta * 6.0)
 	var stride: int = 1 if pace > AvatarDriver.RUN_FROM else 0   # STEP_M, BOB_M, SWAY_M, SWAY_DEG: by the clip the pace plays (run above 5 m/s), so the steps follow the feet even when a runner is slowed
 	var gait: int = _gait()                  # the footstep tier
-	var ride_lift: float = RideRules.lift(_ride_kind()) if items != null and items.riding_id != 0 else 0.0
+	var ride_lift: float = RideRules.eye_lift(_ride_kind()) if items != null and items.riding_id != 0 else 0.0   # a seated eye over the saddle
 
-	if ride_lift > 0.0:
+	if items != null and items.riding_id != 0:
 		moving = false   # in the saddle: no footsteps and no walking bob (the animal's hooves are its own sounds)
 		_bob_amount = 0.0
 

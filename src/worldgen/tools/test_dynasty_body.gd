@@ -128,6 +128,25 @@ func _init() -> void:
 	_check(chair_foot.y < 0.2, "sit_chair: feet on the ground (%.2f m)" % chair_foot.y)
 	_check((chair_at[1] as Vector3).distance_to(chair_at[0]) < 0.03, "sit_chair: holds still through the loop")
 
+	# Astride in the saddle (G1 riding; Lane A on #2842: the chair clip sat side-saddle with one knee drawn up): skeleton space, centimetres, left +X,
+	# front +Z. Both knees out at the sides of a 0.5 m barrel and below the hips, mirrored; the feet hang under the knees; the hands in front, on the reins.
+	body.play("ride", 1.0, 0.0)
+	body.animation_player.seek(0.5, true)
+	await process_frame
+	await process_frame
+	var bone_cm: Callable = func(n: String) -> Vector3: return s.get_bone_global_pose(s.find_bone("mixamorig_" + n)).origin
+	var r_hips: Vector3 = bone_cm.call("Hips")
+	var r_kl: Vector3 = bone_cm.call("LeftLeg")
+	var r_kr: Vector3 = bone_cm.call("RightLeg")
+	var r_fl: Vector3 = bone_cm.call("LeftFoot")
+	var r_fr: Vector3 = bone_cm.call("RightFoot")
+	print("ride pose cm: hips %s knees %s %s feet %s %s hands %s %s" % [r_hips, r_kl, r_kr, r_fl, r_fr, bone_cm.call("LeftHand"), bone_cm.call("RightHand")])
+	_check(r_kl.x - r_hips.x > 22.0 and r_hips.x - r_kr.x > 22.0, "ride: each knee out at its side (%.0f, %.0f cm)" % [r_kl.x - r_hips.x, r_hips.x - r_kr.x])
+	_check(absf((r_kl.x - r_hips.x) - (r_hips.x - r_kr.x)) < 4.0 and absf(r_kl.y - r_kr.y) < 4.0 and absf(r_kl.z - r_kr.z) < 4.0, "ride: the two legs mirror each other (no knee drawn up)")
+	_check(r_hips.y - r_kl.y > 15.0 and r_hips.y - r_kr.y > 15.0, "ride: the knees below the hips (%.0f, %.0f cm)" % [r_hips.y - r_kl.y, r_hips.y - r_kr.y])
+	_check(r_kl.y - r_fl.y > 30.0 and r_kr.y - r_fr.y > 30.0 and absf(r_fl.x - r_kl.x) < 15.0, "ride: the feet hang under the knees")
+	_check((bone_cm.call("LeftHand") as Vector3).z - r_hips.z > 15.0 and (bone_cm.call("RightHand") as Vector3).z - r_hips.z > 15.0, "ride: the hands in front, on the reins")
+
 	# The torch carry (Dave's infographic, 6 Nov): walking with a torch in the left hand, the left hand is up in front (about 1.2 m, well forward of the hips) and
 	# holds still against the body, while the right arm keeps swinging.
 	var torch_rows: Array = []

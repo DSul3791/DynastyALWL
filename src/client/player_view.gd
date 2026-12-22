@@ -455,8 +455,8 @@ func _animate(b: Dictionary, velocity: Vector3, step: float) -> void:
 	var clip: String = AvatarDriver.clip_for(rig, stance, flat, node.global_transform.basis, true, pace, rig.current(), carrying, step)
 	rig.position.y = -float(StanceScript.SHAPE_HEIGHT[StanceScript.STAND]) * 0.5 + AvatarDriver.swim_lift(rig, swimming, step)   # head just above the water, any body size (R-PLAYER-SWIM-REST)
 
-	if str(b.get("ride_kind", "")) != "" and rig.get("animation_player") != null and (rig.get("animation_player") as AnimationPlayer).has_animation(RideRules.SIT_CLIP):
-		clip = RideRules.SIT_CLIP   # in the saddle (G1 riding)
+	if str(b.get("ride_kind", "")) != "" and RideRules.clip_for(rig.get("animation_player") as AnimationPlayer) != "":
+		clip = RideRules.clip_for(rig.get("animation_player") as AnimationPlayer)   # in the saddle, astride (G1 riding)
 		rig.position.y += RideRules.lift(str(b["ride_kind"]))
 
 	var hook: String = AvatarDriver.hook_clip(rig, {"swimming": swimming, "asleep": (state & ASLEEP) != 0, "stance": stance, "drink_stamp": 1 + (int(b.get("more", 0)) >> MORE_MEAL_SHIFT)}, pace, step)
