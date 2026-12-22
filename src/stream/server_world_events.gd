@@ -1,7 +1,9 @@
 extends RefCounted
 # G15 weekly world events, slice 1 (TODO.md Gameplay loops G15; data/creatures/world_events.json). Once a game week the week's event happens:
 # now the dragon sighting (a living Gold or Silver dragon, R-CREATURE-DRAGON-TALK, is named to every player online, with the way from each).
-# The last week told is saved through the items save set (world_events.json), so a restart never tells a week twice.
+# The last week told is saved through the items save set (world_events.json), so a restart never tells a week twice. Wild animals live only
+# near players and are not saved, so each game hour the spot of each living dragon is kept (last_seen, saved): the sighting names a dragon
+# alive now, else where one was last seen (review G15: a dragon met by nobody that evening is still "seen").
 
 const BanditsScript := preload("res://src/stream/server_bandits.gd")   # way_words: "about 1.5 km north"
 const FILE := "world_events.json"
@@ -13,6 +15,8 @@ var game_seconds: Callable        # () -> float, the game clock
 var peer_positions: Callable      # () -> {peer: Vector3}, the players online
 var say: Callable                 # (peer, text): a line to one player
 var told_week: int = -1           # the last game week whose event happened (or passed)
+var last_seen: Dictionary = {}    # dragon species -> [x, z]: where one lived at the last hourly look (saved)
+var save_soon: Callable           # () -> void: ask the items save set for a save soon (a week told is never told twice after a hard stop)
 var _tried_hour: int = -1         # the game hour of the last try (not saved: one try an hour)
 
 
@@ -32,6 +36,7 @@ func tick() -> void:
 		return
 
 	_tried_hour = hours
+	_look_for_dragons()
 	var week_days: int = maxi(int(cfg.get("week_days", 7)), 1)
 	var day: int = floori(hours / 24.0)
 	var week: int = floori(float(day) / float(week_days))
@@ -45,45 +50,66 @@ func tick() -> void:
 	if dragon_sighting() > 0 or posmod(hours, 24) == 23:
 		told_week = week   # told, or the day is over with no dragon: the week passes
 
+		if save_soon.is_valid():
+			save_soon.call()
 
-# The dragon sighting: the first living dragon of cfg.dragons, named to every player online with the way from each. -> the players told.
+
+# Each game hour: the spot of each living dragon (one walk over the animals an hour).
+func _look_for_dragons() -> void:
+	if animals == null:
+		return
+
+	var kinds: Array = cfg.get("dragons", [])
+
+	for id in animals.animals:
+		var a: Dictionary = animals.animals[id]
+
+		if kinds.has(str(a["sp"])) and not a.has("held"):
+			last_seen[str(a["sp"])] = [snappedf((a["pos"] as Vector3).x, 0.1), snappedf((a["pos"] as Vector3).z, 0.1)]
+
+
+# The dragon sighting: the first dragon of cfg.dragons alive now or, failing that, last seen (last_seen), named to every player online with the
+# way from each. -> the players told.
 func dragon_sighting() -> int:
 	if animals == null or not peer_positions.is_valid() or not say.is_valid():
 		return 0
 
-	var found: Dictionary = {}
+	_look_for_dragons()   # alive now: its spot now
+	var sp: String = ""
 
-	for sp in cfg.get("dragons", []):
-		for id in animals.animals:
-			var a: Dictionary = animals.animals[id]
-
-			if str(a["sp"]) == str(sp) and not a.has("held"):
-				found = a
-				break
-
-		if not found.is_empty():
+	for kind in cfg.get("dragons", []):
+		if last_seen.has(str(kind)):
+			sp = str(kind)
 			break
 
-	if found.is_empty():
-		return 0
+	if sp == "":
+		return 0   # no dragon seen yet on this server
 
-	var def: Dictionary = animals.species_def(str(found["sp"]))
+	var def: Dictionary = animals.species_def(sp)
 	var name: String = str(def.get("talker", {}).get("name", def.get("name", "a dragon")))
-	var at: Vector3 = found["pos"]
+	var at: Vector2 = Vector2(float(last_seen[sp][0]), float(last_seen[sp][1]))
 	var told: int = 0
 	var where: Dictionary = peer_positions.call()
 
 	for peer in where:
 		var p: Vector3 = where[peer]
-		say.call(int(peer), str(cfg.get("line", "Shepherds saw %s the %s in the sky, %s of you.")) % [name, str(def.get("name", "dragon")), BanditsScript.way_words(Vector2(p.x, p.z), Vector2(at.x, at.z))])
+		say.call(int(peer), str(cfg.get("line", "Shepherds saw %s the %s in the sky, %s of you.")) % [name, str(def.get("name", "dragon")), BanditsScript.way_words(Vector2(p.x, p.z), at)])
 		told += 1
 
 	return told
 
 
 func save_state() -> Dictionary:
-	return {"version": VERSION, "told_week": told_week}
+	return {"version": VERSION, "told_week": told_week, "last_seen": last_seen.duplicate(true)}
 
 
 func load_state(parsed: Variant) -> void:
 	told_week = int(parsed.get("told_week", -1)) if parsed is Dictionary else -1
+	last_seen = {}
+
+	if parsed is Dictionary and parsed.get("last_seen") is Dictionary:
+		for sp in parsed["last_seen"]:
+			var row: Variant = parsed["last_seen"][sp]
+
+			if row is Array and (row as Array).size() == 2:
+				last_seen[str(sp)] = [float(row[0]), float(row[1])]

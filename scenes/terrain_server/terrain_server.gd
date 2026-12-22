@@ -1264,6 +1264,7 @@ func _ready() -> void:
 	world_events.game_seconds = func(): return game_clock.seconds
 	world_events.peer_positions = func(): return items._peer_pos
 	world_events.say = func(peer, text): items._say(peer, text)
+	world_events.save_soon = func(): items.save_soon()
 	world_events.load_state(items.read_set_file(WorldEventsScript.FILE, WorldEventsScript.VERSION))
 	items.set_extras[WorldEventsScript.FILE] = world_events.save_state   # in the whole save set, so a restart never tells a week twice
 	hob_horses = HobHorsesScript.new()
