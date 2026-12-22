@@ -28022,8 +28022,10 @@ func others_in(key: String, centre: Vector3, r: float) -> bool:
 
 		var owner: String = str(it["struct"].get("owner", ""))
 
-		if owner != "" and not _same_side(owner, key):
-			return true
+		if owner == "" or owner.begins_with("town_") or owner.begins_with("town:") or _same_side(owner, key):
+			continue   # a town's own things (roadside log piles) do not stop a claim; the claim keeps clear of the town circle itself
+
+		return true
 
 	return false
 

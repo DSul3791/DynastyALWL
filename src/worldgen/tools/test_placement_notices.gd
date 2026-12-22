@@ -169,6 +169,9 @@ func _init() -> void:
 	items.others_near_m = keep_m
 	items.land_why = Callable()
 	check(land_far.contains("Oak") and crew_land == "" and land_off.contains("Oak"), "another clan's land refuses; a town crew is not refused; with the 10 m rule off it still refuses (%s / %s / %s)" % [land_far, crew_land, land_off])
+	items._items[items._next_id] = {"number": items.table.number_of("foundation_section"), "count": 1, "pos": theirs + Vector3(100.0, 0.0, 0.0), "left": 1.0e9, "wear": 0, "struct": {"kind": "foundation_section", "yaw": 0.0, "owner": "town_1"}}
+	items._next_id += 1
+	check(not items.others_in("placenotice01", theirs + Vector3(100.0, 0.0, 0.0), 8.0), "a town's own thing does not stop a claim")
 	check(items.others_in("placenotice01", theirs + Vector3(4.0, 0.0, 0.0), 8.0) and not items.others_in("placenotice01", theirs + Vector3(40.0, 0.0, 0.0), 8.0), "others_in finds another player's foundation within 8 m, not 40 m away")
 	print("placement notices: %d failures" % failures)
 	items._finish_writer()
