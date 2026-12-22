@@ -114,6 +114,7 @@ func _init() -> void:
 	var plain_name: String = str(a["named"])
 	a.erase("named")
 	animals.goblins._calm(a, animals.species_def("bear"))
+	a["cool"] = 0.0   # _calm sets a 25 s cool-down; without this no warning could come, fire or not
 	warned = false
 
 	for _n in 40:
@@ -205,6 +206,18 @@ func _init() -> void:
 	animals.animals.erase(plain)
 	trade2.named_beasts.died(1, {"named": "mine_guard:cave:900,0"})
 	check(said.has("You killed the bear that guarded this cave."), "its killer is told it guarded the cave")
+	players[0] = Vector3(820.0, 10.0, 0.0)
+	trade2.named_beasts.mine_guards.tick()
+	check(animals.animals.values().filter(func(b): return str(b.get("named", "")) == "mine_guard:cave:900,0").is_empty(), "killed: that cave rests")
+
+	# A bear cave with no bear in it: a new bear is made as its guardian; the first cave's rest does not stop it.
+	var door2 := Vector2(1200.0, 0.0)
+	var walk2 := PackedVector3Array([Vector3(door2.x, 10.0, door2.y), Vector3(1206.0, 9.5, 0.0), Vector3(1214.0, 9.0, 0.0)])
+	animals.cave_den_mouths = func(_x, _z, sp): return PackedVector2Array([door2]) if sp == "bear" else PackedVector2Array()
+	animals.cave_den_path = func(x, z, sp): return walk2 if sp == "bear" and Vector2(x, z).distance_to(door2) <= 1.0 else PackedVector3Array()
+	players[0] = Vector3(1100.0, 10.0, 0.0)
+	trade2.named_beasts.mine_guards.tick()
+	check(animals.animals.values().filter(func(b): return str(b.get("named", "")) == "mine_guard:cave:1200,0").size() == 1, "an empty bear cave gets a new guardian")
 
 	print("test_mine_guards: %s" % ("PASS" if failures == 0 else "%d FAILED" % failures))
 	quit(0 if failures == 0 else 1)

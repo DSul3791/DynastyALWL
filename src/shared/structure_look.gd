@@ -95,7 +95,7 @@ static func survey_foot(state: int) -> Vector2:
 
 	var row: Dictionary = table().get(state, {})
 
-	if not row.has("kind") or bool(row.get("walkover", false)) or str(row["kind"]) in ["remains", "carcass"]:
+	if not row.has("kind") or bool(row.get("walkover", false)) or str(row["kind"]) in ["remains", "carcass", "old_chest", "old_remains"]:
 		return Vector2.ZERO
 
 	return row["foot"]

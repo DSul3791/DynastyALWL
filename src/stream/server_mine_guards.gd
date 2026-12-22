@@ -86,6 +86,9 @@ func _try_wake(key: String, door: Vector2, walk: PackedVector3Array, players: Ar
 	if not (_near(players, door3, WAKE_M) or _near(players, hoard, WAKE_M)):
 		return
 
+	if _den_bear(door, true) != 0:
+		return   # the den's bear is in a player's trap: no guardian, and never a second bear
+
 	var holder: int = _den_bear(door)
 
 	if holder != 0:
@@ -121,6 +124,9 @@ func _make_guard(key: String, id: int, door: Vector2, walk: PackedVector3Array) 
 	a["level"] = animals.level_span(door.x, door.y).y + LEVEL_ADD
 	a["hp"] = float(def.get("health", 5.0)) * animals.level_x(a, "hp") * share
 
+	if a.has("hp_max"):
+		a["hp_max"] = float(def.get("health", 5.0)) * animals.level_x(a, "hp")   # a den bear wounded before: its health share stays right on clients
+
 	if not a.has("den_path"):
 		var den: PackedVector3Array = walk.duplicate()
 		den[0] = a.get("den", walk[0])   # the doorstep on the ground, where it was made (server_animals spawn sets a bear's den there)
@@ -130,11 +136,12 @@ func _make_guard(key: String, id: int, door: Vector2, walk: PackedVector3Array) 
 
 
 # An ordinary wild bear that holds the den at `door` (its den walk starts there, or it was made there), or 0.
-func _den_bear(door: Vector2) -> int:
+# held: find one that is in a player's trap instead.
+func _den_bear(door: Vector2, held: bool = false) -> int:
 	for id in animals.animals:
 		var a: Dictionary = animals.animals[id]
 
-		if str(a.get("sp", "")) != SP or a.has("named") or a.has("tamed_by") or a.has("held") or a.has("tame_bowl") or a.has("mother"):
+		if str(a.get("sp", "")) != SP or a.has("named") or a.has("tamed_by") or a.has("held") != held or a.has("tame_bowl") or a.has("mother"):
 			continue
 
 		var home: Vector3 = a["den_path"][0] if a.has("den_path") else a.get("den", Vector3.INF)

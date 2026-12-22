@@ -1326,7 +1326,7 @@ func _add_animal_den(cave: Dictionary, mouth_node: int) -> void:
 	# near the mouth tells a player from outside (cave_bones kind 1, the old human bones look).
 	if sp == "bear" and walk.size() >= 2:
 		cave_finds.append(walk[walk.size() - 1])
-		var skull_at: Vector3 = a.lerp(b, 0.95) - side
+		var skull_at: Vector3 = a.lerp(b, 0.4) - side   # nearer the mouth than the other bones (0.8): seen from the doorstep
 		cave_bones.append_array(PackedFloat32Array([skull_at.x, skull_at.y, skull_at.z, 1.0, yaw + 0.6]))
 
 	if den >= 0:
