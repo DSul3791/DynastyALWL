@@ -256,7 +256,7 @@ func _beds_free(t: Dictionary) -> int:
 	var beds: int = int(cfg.get("camp", {}).get("beds", 12))
 
 	if (t.get("works", []) as Array).has("inn"):
-		var bps: Array = cfg.get("growth", {}).get("bed_bps", [])
+		var bps: Array = (cfg.get("growth", {}).get("bed_bps", []) as Array).map(func(n): return int(n))   # JSON numbers are floats: has() takes no int for them
 		beds = _plan_pieces(str(cfg.get("works", {}).get("inn", {}).get("plan", ""))).filter(func(pc): return bps.has(int(pc.get("bp", -1)))).size()
 
 	return beds - (t.get("staff", []) as Array).size()

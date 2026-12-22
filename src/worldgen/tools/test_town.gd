@@ -661,6 +661,7 @@ func _test_inn() -> void:
 # The town grows with its work (Dave 22 Dec 2026): two pay days with growth.backlog free worker orders, a free bed and the funds: one more worker.
 func _test_growth() -> void:
 	var town = _make()[0]
+	town.cfg["growth"]["backlog"] = 3
 	var t: Dictionary = {"id": "gr", "name": "Grow", "x": 0.0, "z": 0.0, "staff": [], "jobs": [], "log": [], "funds_copper": 100000, "works": [], "founded_unix": 1, "hall": null}
 	town.towns = [t]
 	town.staff = {}
@@ -751,6 +752,7 @@ func _make() -> Array:
 	town.cfg["buy_in_person"] = false   # Tom's buys at wage time (the walk to the stalls: _test_startup)
 	startup_cfg = town.cfg.get("startup", {})
 	town.cfg.erase("startup")   # the first days' tool making has its own test (_test_startup); these check the later orders
+	town.cfg["growth"]["backlog"] = 1000000   # the hires as the work grows have their own test (_test_growth); these count the staff
 	town.cfg["week_from_founding"] = false   # these checks count days off on the world's days; _test_week checks the town's own week
 	return [town, npcs]
 
