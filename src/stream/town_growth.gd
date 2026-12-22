@@ -11,12 +11,15 @@ extends RefCounted
 #    _roads_done leaves it out: a new street never holds the town's land orders (R-NPC-TOWN-BUILD-ORDER).
 # Read by src/stream/server_town.gd. Numbers are the thread's picks, open to Dave.
 
-var town   # ServerTown
+var _host: WeakRef   # ServerTown holds this helper: a weak link back, so the two never keep each other alive
+var town:   # ServerTown
+	get:
+		return _host.get_ref()
 var _cands: Dictionary = {}   # town id -> {"r": radius it was made for, "list": [[road point, along, side]]} (not saved: made again)
 
 
 func _init(host) -> void:
-	town = host
+	_host = weakref(host)
 
 
 func _ec() -> Dictionary:
@@ -86,7 +89,7 @@ func day(t: Dictionary) -> bool:
 	var k: int = int(t.get("stage", 0)) + 1
 	var s: Dictionary = (_ec().get("stages", []) as Array)[k]
 	t["stage"] = k
-	t["radius_m"] = minf(float(s.get("radius_m", t["radius_m"])), float(t["reserve_m"]))
+	t["radius_m"] = minf(maxf(float(s.get("radius_m", t["radius_m"])), float(t["radius_m"])), float(t["reserve_m"]))   # never smaller than now
 	t.erase("streets_full")   # the wider circle has room for new streets
 	t["street_i"] = 0
 	town._log(t, "Tom: %s is now a %s; the circle grows to %d m" % [str(t["name"]), str(s.get("name", "")), int(t["radius_m"])])
