@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bqpxalrxspowp"
-valid=false
+path="res://.godot/imported/acacia_pods_Image_0.jpg-228c37f645963198506533f710260949.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "300c11064c43afb84951f6ebf6e88599"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/acacia_pods_Image_0.jpg"
+dest_files=["res://.godot/imported/acacia_pods_Image_0.jpg-228c37f645963198506533f710260949.ctex"]
 
 [params]
 

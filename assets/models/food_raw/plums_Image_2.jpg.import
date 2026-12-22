@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://7jd4c35sd7qa"
-valid=false
+path="res://.godot/imported/plums_Image_2.jpg-5d1f08b61c15dfd482157cbe47dcc9f1.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "54af31929ffbbf7638fab69f5aa51968"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/plums_Image_2.jpg"
+dest_files=["res://.godot/imported/plums_Image_2.jpg-5d1f08b61c15dfd482157cbe47dcc9f1.ctex"]
 
 [params]
 

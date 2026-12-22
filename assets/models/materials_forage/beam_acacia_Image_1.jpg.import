@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dxlehrmax10wx"
-valid=false
+path="res://.godot/imported/beam_acacia_Image_1.jpg-c587d736c471228c7dc044b855844cc2.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "851ba1db3173fb99d7e63d818e01b088"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_acacia_Image_1.jpg"
+dest_files=["res://.godot/imported/beam_acacia_Image_1.jpg-c587d736c471228c7dc044b855844cc2.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://oyqsnlk66xnv"
-valid=false
+path="res://.godot/imported/foxglove_seed_Image_0.jpg-d401cedfff750870ccc86155f4c1da2d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f26de31a2945ec1ca4987e947d62a02a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/foxglove_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/foxglove_seed_Image_0.jpg-d401cedfff750870ccc86155f4c1da2d.ctex"]
 
 [params]
 

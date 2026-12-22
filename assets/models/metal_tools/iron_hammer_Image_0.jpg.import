@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2iols7fefars"
-valid=false
+path="res://.godot/imported/iron_hammer_Image_0.jpg-aed8400be99998d8554166230966028c.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a29dc0a433c404822eb2a7b9de5d2614"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/metal_tools/iron_hammer_Image_0.jpg"
+dest_files=["res://.godot/imported/iron_hammer_Image_0.jpg-aed8400be99998d8554166230966028c.ctex"]
 
 [params]
 

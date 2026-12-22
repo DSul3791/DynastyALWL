@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://l2hefp00yxn"
-valid=false
+path="res://.godot/imported/wall_tent.glb-27ae719fc1a74b8a9c5ed1331b05c220.scn"
 
 [deps]
 
 source_file="res://assets/models/camp_items/wall_tent.glb"
+dest_files=["res://.godot/imported/wall_tent.glb-27ae719fc1a74b8a9c5ed1331b05c220.scn"]
 
 [params]
 

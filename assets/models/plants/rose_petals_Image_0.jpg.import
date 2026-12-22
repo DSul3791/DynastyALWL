@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://66jsx7kxgmdh"
-valid=false
+path="res://.godot/imported/rose_petals_Image_0.jpg-8a7d13010058b602adde82c0a9d378cb.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7a77e4bc82cdda4dda7347486968cfdb"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/rose_petals_Image_0.jpg"
+dest_files=["res://.godot/imported/rose_petals_Image_0.jpg-8a7d13010058b602adde82c0a9d378cb.ctex"]
 
 [params]
 

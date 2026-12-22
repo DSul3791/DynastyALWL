@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://chgt6bnernfnq"
-valid=false
+path="res://.godot/imported/cherries_Image_1.jpg-7ba57988d9c55fdde11a7122b5ff8bff.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "75b8543d103e2fd31cdc07dc58db7d0a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/cherries_Image_1.jpg"
+dest_files=["res://.godot/imported/cherries_Image_1.jpg-7ba57988d9c55fdde11a7122b5ff8bff.ctex"]
 
 [params]
 

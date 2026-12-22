@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://tw87xu21q205"
-valid=false
+path="res://.godot/imported/kesska_Image_2.jpg-1efb09b25f35f8ebee6fba11f6d60c71.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a3080d38667cf0902ad505228be6b66c"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Trainers/kesska_Image_2.jpg"
+dest_files=["res://.godot/imported/kesska_Image_2.jpg-1efb09b25f35f8ebee6fba11f6d60c71.ctex"]
 
 [params]
 

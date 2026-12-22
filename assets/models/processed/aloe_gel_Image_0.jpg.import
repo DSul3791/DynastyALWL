@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6tc10abpwyix"
-valid=false
+path="res://.godot/imported/aloe_gel_Image_0.jpg-d023b5621648d7cec44d117615e65e0d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "ce4fe2751997303108c24cf581e63b11"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/aloe_gel_Image_0.jpg"
+dest_files=["res://.godot/imported/aloe_gel_Image_0.jpg-d023b5621648d7cec44d117615e65e0d.ctex"]
 
 [params]
 

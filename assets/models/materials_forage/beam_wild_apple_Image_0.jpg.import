@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://deep1syoo8pp5"
-valid=false
+path="res://.godot/imported/beam_wild_apple_Image_0.jpg-f3f8885945a5684a4bbcbd1fd1d5a364.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f1f67f6d79608752d776b08809f795fd"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_wild_apple_Image_0.jpg"
+dest_files=["res://.godot/imported/beam_wild_apple_Image_0.jpg-f3f8885945a5684a4bbcbd1fd1d5a364.ctex"]
 
 [params]
 

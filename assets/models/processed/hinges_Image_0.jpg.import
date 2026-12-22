@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c7w567ijjp6uj"
-valid=false
+path="res://.godot/imported/hinges_Image_0.jpg-46ecefd67dc1e4d263a7e25e360fa750.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f82ebd815bcbf534b52b9875e05e13d5"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/hinges_Image_0.jpg"
+dest_files=["res://.godot/imported/hinges_Image_0.jpg-46ecefd67dc1e4d263a7e25e360fa750.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://0anquxh7pu4s"
-valid=false
+path="res://.godot/imported/horn.glb-3bb588649dae6bb7f02b3fb855e5f83a.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/horn.glb"
+dest_files=["res://.godot/imported/horn.glb-3bb588649dae6bb7f02b3fb855e5f83a.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d4srbjrwm2is"
-valid=false
+path="res://.godot/imported/steel_scythe_Image_1.jpg-f50bc768abc392bdec69b5b0d6d97400.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "024d2533659992aa91564923bf12b503"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/metal_tools/steel_scythe_Image_1.jpg"
+dest_files=["res://.godot/imported/steel_scythe_Image_1.jpg-f50bc768abc392bdec69b5b0d6d97400.ctex"]
 
 [params]
 

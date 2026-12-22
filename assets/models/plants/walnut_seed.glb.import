@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://5ggwfu131321"
-valid=false
+path="res://.godot/imported/walnut_seed.glb-0edf6383be0f54dc44d359a5d727f4e9.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/walnut_seed.glb"
+dest_files=["res://.godot/imported/walnut_seed.glb-0edf6383be0f54dc44d359a5d727f4e9.scn"]
 
 [params]
 

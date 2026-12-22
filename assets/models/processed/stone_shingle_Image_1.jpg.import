@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dkn2h2jx6qxi1"
-valid=false
+path="res://.godot/imported/stone_shingle_Image_1.jpg-4871ae0d94bb6fc699ea72be650203d9.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a3db24dad08eb46993bcd4fd698bf605"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/stone_shingle_Image_1.jpg"
+dest_files=["res://.godot/imported/stone_shingle_Image_1.jpg-4871ae0d94bb6fc699ea72be650203d9.ctex"]
 
 [params]
 

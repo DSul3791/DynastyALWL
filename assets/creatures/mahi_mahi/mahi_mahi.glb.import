@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cfh12rqhe1t0f"
-valid=false
+path="res://.godot/imported/mahi_mahi.glb-54a00ea8095c070da2eeac9b56e02e2a.scn"
 
 [deps]
 
 source_file="res://assets/creatures/mahi_mahi/mahi_mahi.glb"
+dest_files=["res://.godot/imported/mahi_mahi.glb-54a00ea8095c070da2eeac9b56e02e2a.scn"]
 
 [params]
 

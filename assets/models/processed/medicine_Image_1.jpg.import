@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cb3gjqpdor4xj"
-valid=false
+path="res://.godot/imported/medicine_Image_1.jpg-8c44326e402906c2b3d200f53daed8f1.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "8b192c56ea17b5924b68fe4e37d8dae8"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/medicine_Image_1.jpg"
+dest_files=["res://.godot/imported/medicine_Image_1.jpg-8c44326e402906c2b3d200f53daed8f1.ctex"]
 
 [params]
 

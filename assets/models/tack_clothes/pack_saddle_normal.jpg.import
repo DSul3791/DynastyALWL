@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dpdqt88n5xj1a"
-valid=false
+path="res://.godot/imported/pack_saddle_normal.jpg-3e1a87462e529725cca6ad80c143b449.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "e172e5f93d00b1c3dee79ba6a9e3e945"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/pack_saddle_normal.jpg"
+dest_files=["res://.godot/imported/pack_saddle_normal.jpg-3e1a87462e529725cca6ad80c143b449.ctex"]
 
 [params]
 

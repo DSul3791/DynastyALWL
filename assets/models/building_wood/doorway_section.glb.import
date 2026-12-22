@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b1xjxifbin7g2"
-valid=false
+path="res://.godot/imported/doorway_section.glb-a64ed398d7856018d2a04ba30b259427.scn"
 
 [deps]
 
 source_file="res://assets/models/building_wood/doorway_section.glb"
+dest_files=["res://.godot/imported/doorway_section.glb-a64ed398d7856018d2a04ba30b259427.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://boy1tkiypdxw7"
-valid=false
+path="res://.godot/imported/weapon_scabbard.glb-4bbcde5594dd2bdef353569b1dbf0adb.scn"
 
 [deps]
 
 source_file="res://assets/models/hand_gear/weapon_scabbard.glb"
+dest_files=["res://.godot/imported/weapon_scabbard.glb-4bbcde5594dd2bdef353569b1dbf0adb.scn"]
 
 [params]
 

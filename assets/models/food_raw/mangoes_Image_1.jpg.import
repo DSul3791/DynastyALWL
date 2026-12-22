@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bf187v16bh2x6"
-valid=false
+path="res://.godot/imported/mangoes_Image_1.jpg-0c6c39c766cdf5aa14185ee1d302d9d8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "5094b672b1e84d502d0e967dbb049e6c"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/mangoes_Image_1.jpg"
+dest_files=["res://.godot/imported/mangoes_Image_1.jpg-0c6c39c766cdf5aa14185ee1d302d9d8.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bieqg3rqipqgu"
-valid=false
+path="res://.godot/imported/hagwillow_seed.glb-69ce6695fa22b3fa0f1011033d7a237a.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/hagwillow_seed.glb"
+dest_files=["res://.godot/imported/hagwillow_seed.glb-69ce6695fa22b3fa0f1011033d7a237a.scn"]
 
 [params]
 

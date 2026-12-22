@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://u2oct4u0vfg8"
-valid=false
+path="res://.godot/imported/owlpetal_seed_Image_0.jpg-63c608e9f7d2bb4b21285d533e9e0006.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "629027f63982b293866903d38e3761bf"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/owlpetal_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/owlpetal_seed_Image_0.jpg-63c608e9f7d2bb4b21285d533e9e0006.ctex"]
 
 [params]
 

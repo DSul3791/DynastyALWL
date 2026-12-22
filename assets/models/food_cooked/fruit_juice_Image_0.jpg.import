@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bd0db7x1aqpv0"
-valid=false
+path="res://.godot/imported/fruit_juice_Image_0.jpg-2e7d4cf897c2053eecbd68ff8c0442b8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "6f75bf8c11141b536229d2ed38b4245a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/fruit_juice_Image_0.jpg"
+dest_files=["res://.godot/imported/fruit_juice_Image_0.jpg-2e7d4cf897c2053eecbd68ff8c0442b8.ctex"]
 
 [params]
 

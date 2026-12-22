@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cti3fuj4w8cds"
-valid=false
+path="res://.godot/imported/riding_boots_texture_0.jpg-cc6bcb007f052005f8a44014eb3cb8a3.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "83f57d54060789784ce7f5c41aacbe13"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/riding_boots_texture_0.jpg"
+dest_files=["res://.godot/imported/riding_boots_texture_0.jpg-cc6bcb007f052005f8a44014eb3cb8a3.ctex"]
 
 [params]
 

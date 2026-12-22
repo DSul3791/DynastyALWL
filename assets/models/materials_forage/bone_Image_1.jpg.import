@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1ew23ffh2872"
-valid=false
+path="res://.godot/imported/bone_Image_1.jpg-8f4862ca8555647f407d72f19fa90d8e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "08382c54f20c4d1604be615651450727"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/bone_Image_1.jpg"
+dest_files=["res://.godot/imported/bone_Image_1.jpg-8f4862ca8555647f407d72f19fa90d8e.ctex"]
 
 [params]
 

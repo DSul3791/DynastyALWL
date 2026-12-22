@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cumvk0p8w1gpx"
-valid=false
+path="res://.godot/imported/leather_gloves.glb-5e3b53400cf3080a0f61fd536136bf29.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/leather_gloves.glb"
+dest_files=["res://.godot/imported/leather_gloves.glb-5e3b53400cf3080a0f61fd536136bf29.scn"]
 
 [params]
 

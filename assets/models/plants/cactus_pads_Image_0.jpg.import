@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dhigkiknl31tm"
-valid=false
+path="res://.godot/imported/cactus_pads_Image_0.jpg-679e0d4a03e58787d29ac7e5b575144f.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "598f8e04ca9b1d9fd7f172e95fa78921"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/cactus_pads_Image_0.jpg"
+dest_files=["res://.godot/imported/cactus_pads_Image_0.jpg-679e0d4a03e58787d29ac7e5b575144f.ctex"]
 
 [params]
 

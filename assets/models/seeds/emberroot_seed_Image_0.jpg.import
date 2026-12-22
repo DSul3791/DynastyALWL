@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://yr12nk2q83b"
-valid=false
+path="res://.godot/imported/emberroot_seed_Image_0.jpg-d1d2aed33d2ca727e10dc67fdad1f82a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d543365b826477d0b26bae7db4582559"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/emberroot_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/emberroot_seed_Image_0.jpg-d1d2aed33d2ca727e10dc67fdad1f82a.ctex"]
 
 [params]
 

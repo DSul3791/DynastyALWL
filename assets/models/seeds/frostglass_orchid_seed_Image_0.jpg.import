@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dbcyssv2g0gvk"
-valid=false
+path="res://.godot/imported/frostglass_orchid_seed_Image_0.jpg-9eb1c36913f62159e2feb7f18fd1a63c.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f15ec659a0b3a6fd19ab042894e91063"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/frostglass_orchid_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/frostglass_orchid_seed_Image_0.jpg-9eb1c36913f62159e2feb7f18fd1a63c.ctex"]
 
 [params]
 

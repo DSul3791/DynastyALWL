@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://w1ol42d700fu"
-valid=false
+path="res://.godot/imported/kesska.glb-6f63f058dbd3f6b732eb5d50786f32cd.scn"
 
 [deps]
 
 source_file="res://assets/character/Trainers/kesska.glb"
+dest_files=["res://.godot/imported/kesska.glb-6f63f058dbd3f6b732eb5d50786f32cd.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bh2d0r18p3125"
-valid=false
+path="res://.godot/imported/rope.glb-bcff8d356c5dc118f30900ea8407ac55.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/rope.glb"
+dest_files=["res://.godot/imported/rope.glb-bcff8d356c5dc118f30900ea8407ac55.scn"]
 
 [params]
 

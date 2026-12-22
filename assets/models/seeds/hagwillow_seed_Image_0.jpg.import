@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://x1pawbgg8otq"
-valid=false
+path="res://.godot/imported/hagwillow_seed_Image_0.jpg-34d8b35ab333135fd2f933a6c04a1e35.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d3dcfbb290fd19630456c9a2c09262f6"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/hagwillow_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/hagwillow_seed_Image_0.jpg-34d8b35ab333135fd2f933a6c04a1e35.ctex"]
 
 [params]
 

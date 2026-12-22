@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bwg7yep47acg7"
-valid=false
+path="res://.godot/imported/echo_moss_seed.glb-6c8bb15c19ac38ee52573ed829bec2a9.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/echo_moss_seed.glb"
+dest_files=["res://.godot/imported/echo_moss_seed.glb-6c8bb15c19ac38ee52573ed829bec2a9.scn"]
 
 [params]
 

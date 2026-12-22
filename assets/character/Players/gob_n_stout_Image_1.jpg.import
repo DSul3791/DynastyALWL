@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://m8kpocfq8ehc"
-valid=false
+path="res://.godot/imported/gob_n_stout_Image_1.jpg-29f310569f37bd7a25be50fd2ca6b211.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c1123f753dea8e083a207c5e8f06c438"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Players/gob_n_stout_Image_1.jpg"
+dest_files=["res://.godot/imported/gob_n_stout_Image_1.jpg-29f310569f37bd7a25be50fd2ca6b211.ctex"]
 
 [params]
 

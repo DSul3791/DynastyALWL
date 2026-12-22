@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bws4oforcfbc"
-valid=false
+path="res://.godot/imported/wicker_shield_Image_2.jpg-1e7ea433ccd22111c9ef77cc0a575720.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "005a0420fb6ff46a9add018a749308bb"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons/wicker_shield_Image_2.jpg"
+dest_files=["res://.godot/imported/wicker_shield_Image_2.jpg-1e7ea433ccd22111c9ef77cc0a575720.ctex"]
 
 [params]
 

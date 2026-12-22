@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cl5hu66gu0juf"
-valid=false
+path="res://.godot/imported/light_draft_harness_normal.jpg-95b48d5958ba544668ed03579184946b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "21d5d00679d2ed171490ef40f045075d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/light_draft_harness_normal.jpg"
+dest_files=["res://.godot/imported/light_draft_harness_normal.jpg-95b48d5958ba544668ed03579184946b.ctex"]
 
 [params]
 

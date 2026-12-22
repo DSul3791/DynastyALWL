@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dsgbn17tso5ls"
-valid=false
+path="res://.godot/imported/sausage.glb-3252124b9ff751926649db2eaf2a4f26.scn"
 
 [deps]
 
 source_file="res://assets/models/food_raw/sausage.glb"
+dest_files=["res://.godot/imported/sausage.glb-3252124b9ff751926649db2eaf2a4f26.scn"]
 
 [params]
 

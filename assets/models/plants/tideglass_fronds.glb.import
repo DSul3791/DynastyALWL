@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://p1842x5uhc7g"
-valid=false
+path="res://.godot/imported/tideglass_fronds.glb-a1aaf190c62e09d11dc9a2546938b5c9.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/tideglass_fronds.glb"
+dest_files=["res://.godot/imported/tideglass_fronds.glb-a1aaf190c62e09d11dc9a2546938b5c9.scn"]
 
 [params]
 

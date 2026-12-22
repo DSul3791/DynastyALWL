@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://jdgh2jih2c72"
-valid=false
+path="res://.godot/imported/iron_band_Image_0.jpg-b69754acf69312e402144e81a0d069b5.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "dd31a4744a959bc02a350e4715c92230"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/iron_band_Image_0.jpg"
+dest_files=["res://.godot/imported/iron_band_Image_0.jpg-b69754acf69312e402144e81a0d069b5.ctex"]
 
 [params]
 

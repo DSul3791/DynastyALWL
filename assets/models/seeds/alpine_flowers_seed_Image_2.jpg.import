@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://7k4i1elswja1"
-valid=false
+path="res://.godot/imported/alpine_flowers_seed_Image_2.jpg-9b70b7584bdf16755fad3e97109925ef.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b761eb8a4db3d1feb7671444e931dc08"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/alpine_flowers_seed_Image_2.jpg"
+dest_files=["res://.godot/imported/alpine_flowers_seed_Image_2.jpg-9b70b7584bdf16755fad3e97109925ef.ctex"]
 
 [params]
 

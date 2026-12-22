@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bh0sc1xwooydk"
-valid=false
+path="res://.godot/imported/campfire_Image_1.jpg-fea1eaa622c703f2dab591775a7ad146.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "46761c5f9e922d2f091a4026af4ad4c8"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_first/campfire_Image_1.jpg"
+dest_files=["res://.godot/imported/campfire_Image_1.jpg-fea1eaa622c703f2dab591775a7ad146.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dgkd45hk3jlyo"
-valid=false
+path="res://.godot/imported/testudo_Image_2.jpg-82d39a18a536cacc4307efa140619e91.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a53440ab8170e0076b4786416f08ce52"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/testudo/testudo_Image_2.jpg"
+dest_files=["res://.godot/imported/testudo_Image_2.jpg-82d39a18a536cacc4307efa140619e91.ctex"]
 
 [params]
 

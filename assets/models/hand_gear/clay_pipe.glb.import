@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dx4dl378k3mlo"
-valid=false
+path="res://.godot/imported/clay_pipe.glb-a381fffc367a6d94aee6ef4275edd535.scn"
 
 [deps]
 
 source_file="res://assets/models/hand_gear/clay_pipe.glb"
+dest_files=["res://.godot/imported/clay_pipe.glb-a381fffc367a6d94aee6ef4275edd535.scn"]
 
 [params]
 

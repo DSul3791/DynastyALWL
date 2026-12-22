@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://72fi5yknx4xd"
-valid=false
+path="res://.godot/imported/SK_Goat.fbx-59b819ac93a21342cda8ffbc57bd17fb.scn"
 
 [deps]
 
 source_file="res://assets/animals/goat/SK_Goat.fbx"
+dest_files=["res://.godot/imported/SK_Goat.fbx-59b819ac93a21342cda8ffbc57bd17fb.scn"]
 
 [params]
 

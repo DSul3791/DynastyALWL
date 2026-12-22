@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cwqjxalje3mix"
-valid=false
+path="res://.godot/imported/red_snapper_Image_2.jpg-1df4eef20ddcfaa833dd63e17683558e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "73e6510d892dfa979974c5a5f752c746"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/red_snapper/red_snapper_Image_2.jpg"
+dest_files=["res://.godot/imported/red_snapper_Image_2.jpg-1df4eef20ddcfaa833dd63e17683558e.ctex"]
 
 [params]
 

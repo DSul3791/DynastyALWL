@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b38phea6v2dix"
-valid=false
+path="res://.godot/imported/stillwater_seeds.glb-e507a958f08072dde26c30306cd88333.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/stillwater_seeds.glb"
+dest_files=["res://.godot/imported/stillwater_seeds.glb-e507a958f08072dde26c30306cd88333.scn"]
 
 [params]
 

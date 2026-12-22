@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://nhj8hc3q05to"
-valid=false
+path="res://.godot/imported/bark_shingle_Image_1.jpg-3efa588561e8a839e4f37bb95489354e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "0be27a1c980a3d2b99e98432918b2c64"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/bark_shingle_Image_1.jpg"
+dest_files=["res://.godot/imported/bark_shingle_Image_1.jpg-3efa588561e8a839e4f37bb95489354e.ctex"]
 
 [params]
 

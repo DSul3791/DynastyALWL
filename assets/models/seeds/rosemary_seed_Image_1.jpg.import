@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://db1cjgfgvxt2p"
-valid=false
+path="res://.godot/imported/rosemary_seed_Image_1.jpg-af61c8fed4202f3c55cc1047f8bef37b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "754f917e0a762e938986117e5d5738c6"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/rosemary_seed_Image_1.jpg"
+dest_files=["res://.godot/imported/rosemary_seed_Image_1.jpg-af61c8fed4202f3c55cc1047f8bef37b.ctex"]
 
 [params]
 

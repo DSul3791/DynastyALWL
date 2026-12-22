@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6a2cw8ln0quf"
-valid=false
+path="res://.godot/imported/agate_Image_1.jpg-891ddd61458b4cd2d8fbe994ccd9a384.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "fff6aa902039f3aad591191b57788ec4"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/agate_Image_1.jpg"
+dest_files=["res://.godot/imported/agate_Image_1.jpg-891ddd61458b4cd2d8fbe994ccd9a384.ctex"]
 
 [params]
 

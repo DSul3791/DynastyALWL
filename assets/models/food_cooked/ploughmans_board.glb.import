@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cah268ysn5ncq"
-valid=false
+path="res://.godot/imported/ploughmans_board.glb-dd634cc69b38b7b43c4544644afcdae8.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/ploughmans_board.glb"
+dest_files=["res://.godot/imported/ploughmans_board.glb-dd634cc69b38b7b43c4544644afcdae8.scn"]
 
 [params]
 

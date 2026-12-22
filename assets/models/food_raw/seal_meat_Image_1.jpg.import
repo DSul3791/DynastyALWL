@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cifbovg5hjbbe"
-valid=false
+path="res://.godot/imported/seal_meat_Image_1.jpg-7e4da7ba88410bf59c4201defbe4370b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "315998bc69ca6a97da8c04c6b97db824"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/seal_meat_Image_1.jpg"
+dest_files=["res://.godot/imported/seal_meat_Image_1.jpg-7e4da7ba88410bf59c4201defbe4370b.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bdwsrdj5jj10w"
-valid=false
+path="res://.godot/imported/tree_roots_Image_2.jpg-7a94698c7d53fac987dda2faef639ac8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7fd676afc3b9a188ea9f924c36e17ddb"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/tree_roots_Image_2.jpg"
+dest_files=["res://.godot/imported/tree_roots_Image_2.jpg-7a94698c7d53fac987dda2faef639ac8.ctex"]
 
 [params]
 

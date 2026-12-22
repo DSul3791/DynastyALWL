@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b6lgqpwqlj5kg"
-valid=false
+path="res://.godot/imported/loligo_Image_2.jpg-c7a7b8b03eb4256616cf8677ce27f7c8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "0034f731867caf3e76a01031783ef96b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/loligo/loligo_Image_2.jpg"
+dest_files=["res://.godot/imported/loligo_Image_2.jpg-c7a7b8b03eb4256616cf8677ce27f7c8.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cihr7wgppuk8d"
-valid=false
+path="res://.godot/imported/dried_berries_Image_2.jpg-6f9099497d32f2a2266b671591b51f8e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "cd2f1fd1a9dd06ec5d1bb4364da0c38a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/dried_berries_Image_2.jpg"
+dest_files=["res://.godot/imported/dried_berries_Image_2.jpg-6f9099497d32f2a2266b671591b51f8e.ctex"]
 
 [params]
 

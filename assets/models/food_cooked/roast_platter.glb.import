@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dmri73g1e4pq5"
-valid=false
+path="res://.godot/imported/roast_platter.glb-a36a04cbd9272707e9df0564c4c5c20b.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/roast_platter.glb"
+dest_files=["res://.godot/imported/roast_platter.glb-a36a04cbd9272707e9df0564c4c5c20b.scn"]
 
 [params]
 

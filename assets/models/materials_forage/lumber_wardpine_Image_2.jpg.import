@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://qgpd2yyp8juf"
-valid=false
+path="res://.godot/imported/lumber_wardpine_Image_2.jpg-8fcaf715d70b58b2393e09942eaf8891.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7d3e1529f92f9831e2bd412ff8800b26"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_wardpine_Image_2.jpg"
+dest_files=["res://.godot/imported/lumber_wardpine_Image_2.jpg-8fcaf715d70b58b2393e09942eaf8891.ctex"]
 
 [params]
 

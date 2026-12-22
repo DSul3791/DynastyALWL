@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://o22ne6cjmvys"
-valid=false
+path="res://.godot/imported/hearthwood_seed_Image_0.jpg-a3d202932f1afea7a0d091243fa58978.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c9fc5f9eef5571ab239a375fdc699185"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/hearthwood_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/hearthwood_seed_Image_0.jpg-a3d202932f1afea7a0d091243fa58978.ctex"]
 
 [params]
 

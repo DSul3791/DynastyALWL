@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://y24gcl1454rq"
-valid=false
+path="res://.godot/imported/wardpine_seed_Image_0.jpg-f46596adf8a0d1478508d83424ef5562.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "bd81e31ce79ebc6b325737a06e3f3ceb"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/wardpine_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/wardpine_seed_Image_0.jpg-f46596adf8a0d1478508d83424ef5562.ctex"]
 
 [params]
 

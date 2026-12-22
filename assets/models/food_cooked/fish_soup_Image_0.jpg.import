@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bgguqyiclabi8"
-valid=false
+path="res://.godot/imported/fish_soup_Image_0.jpg-f48059ab2db411543944b4dc19b7f9bd.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "9b2535b3b10a7ab339e66c36bf681e37"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/fish_soup_Image_0.jpg"
+dest_files=["res://.godot/imported/fish_soup_Image_0.jpg-f48059ab2db411543944b4dc19b7f9bd.ctex"]
 
 [params]
 

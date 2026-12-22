@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b605kegtlne6p"
-valid=false
+path="res://.godot/imported/T_Guineafowl.png-6fe211f5a7c4a506e6276f106577e5ce.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/guineafowl/Textures/T_Guineafowl.png"
+dest_files=["res://.godot/imported/T_Guineafowl.png-6fe211f5a7c4a506e6276f106577e5ce.ctex"]
 
 [params]
 

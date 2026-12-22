@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ds17bvlgdmcvs"
-valid=false
+path="res://.godot/imported/clay_Image_2.jpg-d4d67685174b0bcd409cd0ba344b5682.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "18dc0d4d753679788736acd5e4d43b8c"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/resources_first/clay_Image_2.jpg"
+dest_files=["res://.godot/imported/clay_Image_2.jpg-d4d67685174b0bcd409cd0ba344b5682.ctex"]
 
 [params]
 

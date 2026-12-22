@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvunbp3a1fmxu"
-valid=false
+path="res://.godot/imported/pilgrims_cup_seed_Image_2.jpg-8198221bd601a981c265c99e11281e50.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "84992c0ad2ffb50ad0a6adfdd3c52e19"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/pilgrims_cup_seed_Image_2.jpg"
+dest_files=["res://.godot/imported/pilgrims_cup_seed_Image_2.jpg-8198221bd601a981c265c99e11281e50.ctex"]
 
 [params]
 

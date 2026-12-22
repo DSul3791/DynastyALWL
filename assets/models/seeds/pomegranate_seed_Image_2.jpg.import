@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dsr4lweg1nxv2"
-valid=false
+path="res://.godot/imported/pomegranate_seed_Image_2.jpg-5dea85aeb9869ed27f316aebf6750bb9.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f0abd9421720dd3e76692fb1795ed08b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/pomegranate_seed_Image_2.jpg"
+dest_files=["res://.godot/imported/pomegranate_seed_Image_2.jpg-5dea85aeb9869ed27f316aebf6750bb9.ctex"]
 
 [params]
 

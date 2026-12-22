@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c3mowoyo8vuoe"
-valid=false
+path="res://.godot/imported/elf_f_athletic_Image_0.jpg-a6588eb472868842fed1173b070c56a3.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "0ed3abf92cdd61c5a0d2d2cee9c4dc92"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Players/elf_f_athletic_Image_0.jpg"
+dest_files=["res://.godot/imported/elf_f_athletic_Image_0.jpg-a6588eb472868842fed1173b070c56a3.ctex"]
 
 [params]
 

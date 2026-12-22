@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cc1lvwqnvwoea"
-valid=false
+path="res://.godot/imported/lapidivorax.glb-12f56cea135236a58ba07da3f67c55d3.scn"
 
 [deps]
 
 source_file="res://assets/creatures/lapidivorax/lapidivorax.glb"
+dest_files=["res://.godot/imported/lapidivorax.glb-12f56cea135236a58ba07da3f67c55d3.scn"]
 
 [params]
 

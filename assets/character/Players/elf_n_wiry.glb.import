@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b7jqs6b53e5wg"
-valid=false
+path="res://.godot/imported/elf_n_wiry.glb-ebe777977e7768ded625d2138b443316.scn"
 
 [deps]
 
 source_file="res://assets/character/Players/elf_n_wiry.glb"
+dest_files=["res://.godot/imported/elf_n_wiry.glb-ebe777977e7768ded625d2138b443316.scn"]
 
 [params]
 

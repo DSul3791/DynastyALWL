@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bcbbuto3myx5c"
-valid=false
+path="res://.godot/imported/thread.glb-9c9bbe53633d94c490a81bc647f2c559.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/thread.glb"
+dest_files=["res://.godot/imported/thread.glb-9c9bbe53633d94c490a81bc647f2c559.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://57r2vjoag77t"
-valid=false
+path="res://.godot/imported/greens.glb-7725451e9b5af39cf7dbeb31eabea8cf.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/greens.glb"
+dest_files=["res://.godot/imported/greens.glb-7725451e9b5af39cf7dbeb31eabea8cf.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dqukunxqrrvra"
-valid=false
+path="res://.godot/imported/Hair_ShortCurly.glb-eba5dc5155a401e47004fc9b06060664.scn"
 
 [deps]
 
 source_file="res://assets/character/Hair/Hair_ShortCurly.glb"
+dest_files=["res://.godot/imported/Hair_ShortCurly.glb-eba5dc5155a401e47004fc9b06060664.scn"]
 
 [params]
 

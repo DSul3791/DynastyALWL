@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dvmdve3too7sa"
-valid=false
+path="res://.godot/imported/spyglass.glb-d17a05b30b3441fd317eb8881f483e88.scn"
 
 [deps]
 
 source_file="res://assets/models/hand_gear/spyglass.glb"
+dest_files=["res://.godot/imported/spyglass.glb-d17a05b30b3441fd317eb8881f483e88.scn"]
 
 [params]
 

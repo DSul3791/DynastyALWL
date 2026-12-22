@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cahwd8jxqa0fo"
-valid=false
+path="res://.godot/imported/linen.glb-6791b3bd8019183a29b89e06782b1ce4.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/linen.glb"
+dest_files=["res://.godot/imported/linen.glb-6791b3bd8019183a29b89e06782b1ce4.scn"]
 
 [params]
 

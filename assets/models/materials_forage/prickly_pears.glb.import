@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://raqxffphwvic"
-valid=false
+path="res://.godot/imported/prickly_pears.glb-fd06e8ae004ca3ce0b51afb24af45d47.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/prickly_pears.glb"
+dest_files=["res://.godot/imported/prickly_pears.glb-fd06e8ae004ca3ce0b51afb24af45d47.scn"]
 
 [params]
 

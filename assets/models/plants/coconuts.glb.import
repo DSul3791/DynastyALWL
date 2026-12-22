@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bxg0rcbiih03m"
-valid=false
+path="res://.godot/imported/coconuts.glb-436b385d2b2324fd38635cd92cd8d928.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/coconuts.glb"
+dest_files=["res://.godot/imported/coconuts.glb-436b385d2b2324fd38635cd92cd8d928.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cn3lryvvkd42e"
-valid=false
+path="res://.godot/imported/bellows.glb-58bbbdcbd41cbfb309392ac6f0f35a83.scn"
 
 [deps]
 
 source_file="res://assets/models/stations_more/bellows.glb"
+dest_files=["res://.godot/imported/bellows.glb-58bbbdcbd41cbfb309392ac6f0f35a83.scn"]
 
 [params]
 

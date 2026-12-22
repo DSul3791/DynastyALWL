@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://h0h2vggm5yi2"
-valid=false
+path="res://.godot/imported/orc_f_strong.glb-4ddbc7c015068de24e155c1e9803c43c.scn"
 
 [deps]
 
 source_file="res://assets/character/Players/orc_f_strong.glb"
+dest_files=["res://.godot/imported/orc_f_strong.glb-4ddbc7c015068de24e155c1e9803c43c.scn"]
 
 [params]
 

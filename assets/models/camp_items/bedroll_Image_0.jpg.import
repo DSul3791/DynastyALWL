@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dfxn70qoiurfo"
-valid=false
+path="res://.godot/imported/bedroll_Image_0.jpg-b722bc313a83f5238ebac9c3ce0d3f3e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "5b4cb90e543f2a84bcdb7364de6e4b5a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/camp_items/bedroll_Image_0.jpg"
+dest_files=["res://.godot/imported/bedroll_Image_0.jpg-b722bc313a83f5238ebac9c3ce0d3f3e.ctex"]
 
 [params]
 

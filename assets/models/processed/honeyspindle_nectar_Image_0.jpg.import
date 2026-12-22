@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4r0v6w04jda2"
-valid=false
+path="res://.godot/imported/honeyspindle_nectar_Image_0.jpg-5ce1290e5d20757507706498491641cf.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7833107c22d3662c00a9060f874ecfd8"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/honeyspindle_nectar_Image_0.jpg"
+dest_files=["res://.godot/imported/honeyspindle_nectar_Image_0.jpg-5ce1290e5d20757507706498491641cf.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dowc7eg44fd42"
-valid=false
+path="res://.godot/imported/whisperfern_seed_Image_0.jpg-3051cd2217cb17f7c8bb5cf54f39113d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "61e4e70f92bef2f20afd97f9c6f55402"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/whisperfern_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/whisperfern_seed_Image_0.jpg-3051cd2217cb17f7c8bb5cf54f39113d.ctex"]
 
 [params]
 

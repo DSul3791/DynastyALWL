@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dmeo4uaaavmkb"
-valid=false
+path="res://.godot/imported/linen_apron.glb-e77fad3df4c3712c32586c77abaf124b.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/linen_apron.glb"
+dest_files=["res://.godot/imported/linen_apron.glb-e77fad3df4c3712c32586c77abaf124b.scn"]
 
 [params]
 

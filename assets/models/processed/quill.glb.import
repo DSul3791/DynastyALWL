@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bc0enx1f7bl5m"
-valid=false
+path="res://.godot/imported/quill.glb-0b5fd9b12edb43f250219fff743c9e5a.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/quill.glb"
+dest_files=["res://.godot/imported/quill.glb-0b5fd9b12edb43f250219fff743c9e5a.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cvx0lttgqptpq"
-valid=false
+path="res://.godot/imported/pilgrims_cup_seed.glb-51b6841d21d18962205597ba596522b9.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/pilgrims_cup_seed.glb"
+dest_files=["res://.godot/imported/pilgrims_cup_seed.glb-51b6841d21d18962205597ba596522b9.scn"]
 
 [params]
 

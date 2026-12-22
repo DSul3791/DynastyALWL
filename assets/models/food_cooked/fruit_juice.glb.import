@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bvgtmp6opmjr0"
-valid=false
+path="res://.godot/imported/fruit_juice.glb-9d86fbe0bd5de4e4c4e6319d0380accc.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/fruit_juice.glb"
+dest_files=["res://.godot/imported/fruit_juice.glb-9d86fbe0bd5de4e4c4e6319d0380accc.scn"]
 
 [params]
 

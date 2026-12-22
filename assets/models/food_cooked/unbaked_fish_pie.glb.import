@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://thgeynt2cvym"
-valid=false
+path="res://.godot/imported/unbaked_fish_pie.glb-2dd5fbaa80ac58d287d3464f9ce699e8.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/unbaked_fish_pie.glb"
+dest_files=["res://.godot/imported/unbaked_fish_pie.glb-2dd5fbaa80ac58d287d3464f9ce699e8.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://v7l8o5uep5de"
-valid=false
+path="res://.godot/imported/antler_Image_1.jpg-6f30fae7980dbcfcfd90eddba0242893.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "376e52b9ffffc439b518a0a65a6ff096"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/antler_Image_1.jpg"
+dest_files=["res://.godot/imported/antler_Image_1.jpg-6f30fae7980dbcfcfd90eddba0242893.ctex"]
 
 [params]
 

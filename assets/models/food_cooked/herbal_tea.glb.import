@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bmkdblhqmuoco"
-valid=false
+path="res://.godot/imported/herbal_tea.glb-04c9326496712e20f34a98586689fa37.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/herbal_tea.glb"
+dest_files=["res://.godot/imported/herbal_tea.glb-04c9326496712e20f34a98586689fa37.scn"]
 
 [params]
 

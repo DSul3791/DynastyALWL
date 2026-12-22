@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dxlmopfakj5sq"
-valid=false
+path="res://.godot/imported/sleetberry_seed_Image_1.jpg-71b87ab8bfd0bbc543a4961d425e73d3.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "9e244f8e9b29ed3a12ed835d81a0e16d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/sleetberry_seed_Image_1.jpg"
+dest_files=["res://.godot/imported/sleetberry_seed_Image_1.jpg-71b87ab8bfd0bbc543a4961d425e73d3.ctex"]
 
 [params]
 

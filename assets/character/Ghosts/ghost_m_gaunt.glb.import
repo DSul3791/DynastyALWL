@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b3ntwxafqj4lu"
-valid=false
+path="res://.godot/imported/ghost_m_gaunt.glb-b0b487e5868bde72eed321c46e09cd43.scn"
 
 [deps]
 
 source_file="res://assets/character/Ghosts/ghost_m_gaunt.glb"
+dest_files=["res://.godot/imported/ghost_m_gaunt.glb-b0b487e5868bde72eed321c46e09cd43.scn"]
 
 [params]
 

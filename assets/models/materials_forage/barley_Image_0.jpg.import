@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bno2attpnpnh8"
-valid=false
+path="res://.godot/imported/barley_Image_0.jpg-ddb385af87a3b08d819236b114efa199.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a3d1bf7eb995507dca32a512df41c34c"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/barley_Image_0.jpg"
+dest_files=["res://.godot/imported/barley_Image_0.jpg-ddb385af87a3b08d819236b114efa199.ctex"]
 
 [params]
 

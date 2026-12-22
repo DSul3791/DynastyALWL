@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://drpwwmrctlc6t"
-valid=false
+path="res://.godot/imported/clay_pot_Image_2.jpg-74dfeff79790c26705ed41fac6df74c7.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "4f53ca674b25cc1579dd3db39c1d8cc4"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/clay_pot_Image_2.jpg"
+dest_files=["res://.godot/imported/clay_pot_Image_2.jpg-74dfeff79790c26705ed41fac6df74c7.ctex"]
 
 [params]
 

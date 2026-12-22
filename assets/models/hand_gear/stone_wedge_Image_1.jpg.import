@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bum51dw66xl2n"
-valid=false
+path="res://.godot/imported/stone_wedge_Image_1.jpg-b8a92c9dcbaa2fcc697333c9eac682cc.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b354962c54330e58c78a93cdce973ddd"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/stone_wedge_Image_1.jpg"
+dest_files=["res://.godot/imported/stone_wedge_Image_1.jpg-b8a92c9dcbaa2fcc697333c9eac682cc.ctex"]
 
 [params]
 

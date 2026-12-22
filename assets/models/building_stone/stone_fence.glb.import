@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c42emryvjsnh"
-valid=false
+path="res://.godot/imported/stone_fence.glb-5a3d4080413f2b77e160ea6089f8d48a.scn"
 
 [deps]
 
 source_file="res://assets/models/building_stone/stone_fence.glb"
+dest_files=["res://.godot/imported/stone_fence.glb-5a3d4080413f2b77e160ea6089f8d48a.scn"]
 
 [params]
 

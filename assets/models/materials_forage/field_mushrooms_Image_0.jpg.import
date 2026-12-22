@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dmwjipt5vmyy5"
-valid=false
+path="res://.godot/imported/field_mushrooms_Image_0.jpg-d9d996d1e4206e6edbff4671922fabb0.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "718168782d196a217a3643e3a0fd9895"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/field_mushrooms_Image_0.jpg"
+dest_files=["res://.godot/imported/field_mushrooms_Image_0.jpg-d9d996d1e4206e6edbff4671922fabb0.ctex"]
 
 [params]
 

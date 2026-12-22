@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bxrcdrauqjxct"
-valid=false
+path="res://.godot/imported/pickled_vegetables_Image_2.jpg-86c0db40811af6418a4aee75f0e3a10f.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "e85e2a140f7a93060b889902a68b9fd6"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/pickled_vegetables_Image_2.jpg"
+dest_files=["res://.godot/imported/pickled_vegetables_Image_2.jpg-86c0db40811af6418a4aee75f0e3a10f.ctex"]
 
 [params]
 

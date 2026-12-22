@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://fyadump1m60x"
-valid=false
+path="res://.godot/imported/hum_m_lean.glb-b91de6adb46cfbeadc974675d4bf2320.scn"
 
 [deps]
 
 source_file="res://assets/character/Players/hum_m_lean.glb"
+dest_files=["res://.godot/imported/hum_m_lean.glb-b91de6adb46cfbeadc974675d4bf2320.scn"]
 
 [params]
 

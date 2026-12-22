@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://df7lx7h3nm0lq"
-valid=false
+path="res://.godot/imported/iron_chest.glb-594419c0c922c4f48d3b472168696818.scn"
 
 [deps]
 
 source_file="res://assets/models/storage/iron_chest.glb"
+dest_files=["res://.godot/imported/iron_chest.glb-594419c0c922c4f48d3b472168696818.scn"]
 
 [params]
 

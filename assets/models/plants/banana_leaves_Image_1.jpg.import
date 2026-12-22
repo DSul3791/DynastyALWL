@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://csdrbqn0mrf2g"
-valid=false
+path="res://.godot/imported/banana_leaves_Image_1.jpg-7aabe387bd232eed6e388c59698e7604.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "bd7221a7a54e9ba5a3816d2a71d1dfb8"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/banana_leaves_Image_1.jpg"
+dest_files=["res://.godot/imported/banana_leaves_Image_1.jpg-7aabe387bd232eed6e388c59698e7604.ctex"]
 
 [params]
 

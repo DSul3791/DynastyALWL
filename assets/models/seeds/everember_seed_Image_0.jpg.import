@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://hp0qdgchyhuy"
-valid=false
+path="res://.godot/imported/everember_seed_Image_0.jpg-b0550743aba05c73e0031b8c8806cb71.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "3df119fb1fbcf7b8b06792492ff23652"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/everember_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/everember_seed_Image_0.jpg-b0550743aba05c73e0031b8c8806cb71.ctex"]
 
 [params]
 

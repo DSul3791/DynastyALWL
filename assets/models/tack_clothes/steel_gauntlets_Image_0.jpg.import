@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dfx3plykqu32q"
-valid=false
+path="res://.godot/imported/steel_gauntlets_Image_0.jpg-fdc08df0a4848734f140735065ae03fd.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "ad39fff4c8812af2f707a830535344ec"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/steel_gauntlets_Image_0.jpg"
+dest_files=["res://.godot/imported/steel_gauntlets_Image_0.jpg-fdc08df0a4848734f140735065ae03fd.ctex"]
 
 [params]
 

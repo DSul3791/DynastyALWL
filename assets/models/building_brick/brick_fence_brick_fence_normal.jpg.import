@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://io6ejlodfp8r"
-valid=false
+path="res://.godot/imported/brick_fence_brick_fence_normal.jpg-2540193193aff8f44eaee2ab2c83a367.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "408d060847b5245a742cd32329e90cfc"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_brick/brick_fence_brick_fence_normal.jpg"
+dest_files=["res://.godot/imported/brick_fence_brick_fence_normal.jpg-2540193193aff8f44eaee2ab2c83a367.ctex"]
 
 [params]
 

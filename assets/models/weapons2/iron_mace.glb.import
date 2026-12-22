@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://btul71lwsreai"
-valid=false
+path="res://.godot/imported/iron_mace.glb-54473018893d41738e5bb8d087850949.scn"
 
 [deps]
 
 source_file="res://assets/models/weapons2/iron_mace.glb"
+dest_files=["res://.godot/imported/iron_mace.glb-54473018893d41738e5bb8d087850949.scn"]
 
 [params]
 

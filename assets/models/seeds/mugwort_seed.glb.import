@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d0cl6ng36wea2"
-valid=false
+path="res://.godot/imported/mugwort_seed.glb-a708564d4d2068bfab0379ee1cb0136e.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/mugwort_seed.glb"
+dest_files=["res://.godot/imported/mugwort_seed.glb-a708564d4d2068bfab0379ee1cb0136e.scn"]
 
 [params]
 

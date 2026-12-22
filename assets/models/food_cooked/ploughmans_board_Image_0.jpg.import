@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d30hbrgw4c2ej"
-valid=false
+path="res://.godot/imported/ploughmans_board_Image_0.jpg-b6460cb255f67c94851aed0ec8eb9ccb.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "ff3ffdab44206ab99eaa380739a770cc"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/ploughmans_board_Image_0.jpg"
+dest_files=["res://.godot/imported/ploughmans_board_Image_0.jpg-b6460cb255f67c94851aed0ec8eb9ccb.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dcu6xbg12yb51"
-valid=false
+path="res://.godot/imported/tidecrown_pearls_Image_0.jpg-96d0aa29df49ae41698a017384264f5d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7e2aa0f5e931a03ed7d9bc035873a068"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/tidecrown_pearls_Image_0.jpg"
+dest_files=["res://.godot/imported/tidecrown_pearls_Image_0.jpg-96d0aa29df49ae41698a017384264f5d.ctex"]
 
 [params]
 

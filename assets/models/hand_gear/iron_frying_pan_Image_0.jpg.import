@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b01heo814mpur"
-valid=false
+path="res://.godot/imported/iron_frying_pan_Image_0.jpg-d406366fa9f6d190a0325818d5420268.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "3a59acc6fc273ed1deabeebc7f61d6c4"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/iron_frying_pan_Image_0.jpg"
+dest_files=["res://.godot/imported/iron_frying_pan_Image_0.jpg-d406366fa9f6d190a0325818d5420268.ctex"]
 
 [params]
 

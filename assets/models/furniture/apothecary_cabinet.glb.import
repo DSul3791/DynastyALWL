@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b2j403yihchrv"
-valid=false
+path="res://.godot/imported/apothecary_cabinet.glb-f444b4c507d412a81ec86c14fce6b04f.scn"
 
 [deps]
 
 source_file="res://assets/models/furniture/apothecary_cabinet.glb"
+dest_files=["res://.godot/imported/apothecary_cabinet.glb-f444b4c507d412a81ec86c14fce6b04f.scn"]
 
 [params]
 

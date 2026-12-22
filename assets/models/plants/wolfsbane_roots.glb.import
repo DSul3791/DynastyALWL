@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://o340mfs0unpa"
-valid=false
+path="res://.godot/imported/wolfsbane_roots.glb-b831879b57e59d4454fa4bfc1d4a9d1b.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/wolfsbane_roots.glb"
+dest_files=["res://.godot/imported/wolfsbane_roots.glb-b831879b57e59d4454fa4bfc1d4a9d1b.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c2ivm2sfmm42g"
-valid=false
+path="res://.godot/imported/potash.glb-d6bab0396386a31664c03347cb0c614a.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/potash.glb"
+dest_files=["res://.godot/imported/potash.glb-d6bab0396386a31664c03347cb0c614a.scn"]
 
 [params]
 

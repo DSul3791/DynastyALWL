@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://t53l63kmc3hg"
-valid=false
+path="res://.godot/imported/hum_m_lean_Image_2.jpg-0e4ff9fc3690418bb730fde2ebfe979a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "e018ceb070c1f7991018eefc916db7a3"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Players/hum_m_lean_Image_2.jpg"
+dest_files=["res://.godot/imported/hum_m_lean_Image_2.jpg-0e4ff9fc3690418bb730fde2ebfe979a.ctex"]
 
 [params]
 

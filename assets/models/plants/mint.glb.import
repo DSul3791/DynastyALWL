@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cfnn1jad6t2ff"
-valid=false
+path="res://.godot/imported/mint.glb-f1834a2b5768d355243599f01f5f0c06.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/mint.glb"
+dest_files=["res://.godot/imported/mint.glb-f1834a2b5768d355243599f01f5f0c06.scn"]
 
 [params]
 

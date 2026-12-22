@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bhy0qgt15urjh"
-valid=false
+path="res://.godot/imported/wheat_seeds_Image_2.jpg-84c1fc91974913c206ee8eb1fcd5cdca.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "1fa9902dc2a928ce5833bc53e74913f0"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/wheat_seeds_Image_2.jpg"
+dest_files=["res://.godot/imported/wheat_seeds_Image_2.jpg-84c1fc91974913c206ee8eb1fcd5cdca.ctex"]
 
 [params]
 

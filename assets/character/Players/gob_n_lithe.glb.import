@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://fgyfjfn22hjy"
-valid=false
+path="res://.godot/imported/gob_n_lithe.glb-5b629270c2ed7b00d3904a1588ddfd3b.scn"
 
 [deps]
 
 source_file="res://assets/character/Players/gob_n_lithe.glb"
+dest_files=["res://.godot/imported/gob_n_lithe.glb-5b629270c2ed7b00d3904a1588ddfd3b.scn"]
 
 [params]
 

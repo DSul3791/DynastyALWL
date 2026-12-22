@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://63nfajmobvae"
-valid=false
+path="res://.godot/imported/arnica_seed.glb-e4dad508d69d8fde973ac75308ba07b9.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/arnica_seed.glb"
+dest_files=["res://.godot/imported/arnica_seed.glb-e4dad508d69d8fde973ac75308ba07b9.scn"]
 
 [params]
 

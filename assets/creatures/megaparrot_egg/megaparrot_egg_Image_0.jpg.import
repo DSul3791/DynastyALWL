@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://tm6i4at7mn0l"
-valid=false
+path="res://.godot/imported/megaparrot_egg_Image_0.jpg-a8524dce37e0ed8e8f9440c2060bf7c9.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "02b230d08bb4d3b545f019055d34dce9"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/megaparrot_egg/megaparrot_egg_Image_0.jpg"
+dest_files=["res://.godot/imported/megaparrot_egg_Image_0.jpg-a8524dce37e0ed8e8f9440c2060bf7c9.ctex"]
 
 [params]
 

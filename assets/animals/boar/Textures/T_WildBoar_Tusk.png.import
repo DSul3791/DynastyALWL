@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d1inun6lq6bis"
-valid=false
+path="res://.godot/imported/T_WildBoar_Tusk.png-5de1901ec9e45b8858d474455a72ec23.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/boar/Textures/T_WildBoar_Tusk.png"
+dest_files=["res://.godot/imported/T_WildBoar_Tusk.png-5de1901ec9e45b8858d474455a72ec23.ctex"]
 
 [params]
 

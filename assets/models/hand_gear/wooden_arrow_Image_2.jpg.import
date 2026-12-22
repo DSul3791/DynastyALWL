@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cmeu01h8l0o2a"
-valid=false
+path="res://.godot/imported/wooden_arrow_Image_2.jpg-055ef4bb851ed355e83650ba096b3897.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "66cd019157fac98dfc5ff45e8eaafa2e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/wooden_arrow_Image_2.jpg"
+dest_files=["res://.godot/imported/wooden_arrow_Image_2.jpg-055ef4bb851ed355e83650ba096b3897.ctex"]
 
 [params]
 

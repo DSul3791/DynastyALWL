@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d3x6nuur3bwix"
-valid=false
+path="res://.godot/imported/wooden_club.glb-5a2c9d1a3fab5482393c3421bd6df3cd.scn"
 
 [deps]
 
 source_file="res://assets/models/weapons/wooden_club.glb"
+dest_files=["res://.godot/imported/wooden_club.glb-5a2c9d1a3fab5482393c3421bd6df3cd.scn"]
 
 [params]
 

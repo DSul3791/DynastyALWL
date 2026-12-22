@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bbpndckty0b6o"
-valid=false
+path="res://.godot/imported/oat_porridge_Image_0.jpg-c45f034e6d72990b208f04cb29ac6653.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "9ac62c602df25a575a33e414e973c6ef"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/oat_porridge_Image_0.jpg"
+dest_files=["res://.godot/imported/oat_porridge_Image_0.jpg-c45f034e6d72990b208f04cb29ac6653.ctex"]
 
 [params]
 

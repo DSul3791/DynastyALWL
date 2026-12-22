@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ktovl2305oec"
-valid=false
+path="res://.godot/imported/withies.glb-5695d2444ebf1490d97d53596939d019.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/withies.glb"
+dest_files=["res://.godot/imported/withies.glb-5695d2444ebf1490d97d53596939d019.scn"]
 
 [params]
 

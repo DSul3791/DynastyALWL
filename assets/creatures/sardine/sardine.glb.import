@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dd5roou5gw4pq"
-valid=false
+path="res://.godot/imported/sardine.glb-e4221073f6c2edb47abb6ef5979b0daf.scn"
 
 [deps]
 
 source_file="res://assets/creatures/sardine/sardine.glb"
+dest_files=["res://.godot/imported/sardine.glb-e4221073f6c2edb47abb6ef5979b0daf.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cg27h5ukv0n42"
-valid=false
+path="res://.godot/imported/lumber_scots_pine_Image_0.jpg-1955c6c08a5f00cba88aadc8be0fb538.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "1853a66ec594dc9b3dd94fff1384d318"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_scots_pine_Image_0.jpg"
+dest_files=["res://.godot/imported/lumber_scots_pine_Image_0.jpg-1955c6c08a5f00cba88aadc8be0fb538.ctex"]
 
 [params]
 

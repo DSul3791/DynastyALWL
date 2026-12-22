@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://n8hgie6ael41"
-valid=false
+path="res://.godot/imported/steel_plate_harness_Image_0.jpg-c30a49149a2b009d61fcd661bcd9c162.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "4b2208b493fcd6e4ee91da07ea256483"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/steel_plate_harness_Image_0.jpg"
+dest_files=["res://.godot/imported/steel_plate_harness_Image_0.jpg-c30a49149a2b009d61fcd661bcd9c162.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dcaiirtahdmk3"
-valid=false
+path="res://.godot/imported/crude_chair.glb-a5f3e141dc05da2af9a12015280b71de.scn"
 
 [deps]
 
 source_file="res://assets/models/furniture/crude_chair.glb"
+dest_files=["res://.godot/imported/crude_chair.glb-a5f3e141dc05da2af9a12015280b71de.scn"]
 
 [params]
 

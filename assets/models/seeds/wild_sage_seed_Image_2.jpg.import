@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dnp6uc1klxgm1"
-valid=false
+path="res://.godot/imported/wild_sage_seed_Image_2.jpg-66957660f56281c2615ba13a7642d3bd.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b761eb8a4db3d1feb7671444e931dc08"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/wild_sage_seed_Image_2.jpg"
+dest_files=["res://.godot/imported/wild_sage_seed_Image_2.jpg-66957660f56281c2615ba13a7642d3bd.ctex"]
 
 [params]
 

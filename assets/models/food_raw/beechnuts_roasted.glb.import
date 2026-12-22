@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dgm5lmqjh44xv"
-valid=false
+path="res://.godot/imported/beechnuts_roasted.glb-5efb8bd6a135cf7df5f894de014b03e9.scn"
 
 [deps]
 
 source_file="res://assets/models/food_raw/beechnuts_roasted.glb"
+dest_files=["res://.godot/imported/beechnuts_roasted.glb-5efb8bd6a135cf7df5f894de014b03e9.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cr13je4u5cgoj"
-valid=false
+path="res://.godot/imported/pea_soup_Image_1.jpg-9ec48ce7951a3a2aa6e1dab44b9794b8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "ccf4d1f33d1b89b81fb21e60e5c2b30c"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/pea_soup_Image_1.jpg"
+dest_files=["res://.godot/imported/pea_soup_Image_1.jpg-9ec48ce7951a3a2aa6e1dab44b9794b8.ctex"]
 
 [params]
 

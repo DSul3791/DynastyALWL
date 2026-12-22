@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bmaawl362h8yg"
-valid=false
+path="res://.godot/imported/oak_seed_Image_0.jpg-aa90dcb26a2ad034efeb03552b236a79.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "ba4a8bee1080e9ed078e6ddb42cc98d2"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/oak_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/oak_seed_Image_0.jpg-aa90dcb26a2ad034efeb03552b236a79.ctex"]
 
 [params]
 

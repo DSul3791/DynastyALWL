@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cy0cdocut3e3i"
-valid=false
+path="res://.godot/imported/linen_trousers_Image_0.jpg-b1297912d4776c1f15b1d8b4dcdd0bd0.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "2abad4f140f10629a1d88c57c86f386b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/linen_trousers_Image_0.jpg"
+dest_files=["res://.godot/imported/linen_trousers_Image_0.jpg-b1297912d4776c1f15b1d8b4dcdd0bd0.ctex"]
 
 [params]
 

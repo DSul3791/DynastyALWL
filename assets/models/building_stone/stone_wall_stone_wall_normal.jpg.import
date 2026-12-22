@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://scfebah11ymy"
-valid=false
+path="res://.godot/imported/stone_wall_stone_wall_normal.jpg-9832e8c98b37be8f1ff6eb55d8ad8779.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "fbad6a78cd85ec646193b2324049853a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_stone/stone_wall_stone_wall_normal.jpg"
+dest_files=["res://.godot/imported/stone_wall_stone_wall_normal.jpg-9832e8c98b37be8f1ff6eb55d8ad8779.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bnk1t1s3kod8b"
-valid=false
+path="res://.godot/imported/sinew.glb-3dbc689eb7a2b8207c8314e4da7847ff.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/sinew.glb"
+dest_files=["res://.godot/imported/sinew.glb-3dbc689eb7a2b8207c8314e4da7847ff.scn"]
 
 [params]
 

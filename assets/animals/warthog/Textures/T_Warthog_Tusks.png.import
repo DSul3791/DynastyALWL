@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cuguurukgoo2s"
-valid=false
+path="res://.godot/imported/T_Warthog_Tusks.png-ccff9685fb77f3e6ea0eb8e298850bf8.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/warthog/Textures/T_Warthog_Tusks.png"
+dest_files=["res://.godot/imported/T_Warthog_Tusks.png-ccff9685fb77f3e6ea0eb8e298850bf8.ctex"]
 
 [params]
 

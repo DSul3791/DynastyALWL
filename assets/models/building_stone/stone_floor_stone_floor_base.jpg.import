@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://jaa2avyonxpm"
-valid=false
+path="res://.godot/imported/stone_floor_stone_floor_base.jpg-38e0c9a7ddb16ced125853c0224350b4.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "4f0eaca4409edbef390ba27ce25ac7d9"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_stone/stone_floor_stone_floor_base.jpg"
+dest_files=["res://.godot/imported/stone_floor_stone_floor_base.jpg-38e0c9a7ddb16ced125853c0224350b4.ctex"]
 
 [params]
 

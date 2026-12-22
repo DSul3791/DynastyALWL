@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://5enetiiul3po"
-valid=false
+path="res://.godot/imported/steel_rapier.glb-a4b0c753556c3d0ade744a7d8254ae0a.scn"
 
 [deps]
 
 source_file="res://assets/models/weapons2/steel_rapier.glb"
+dest_files=["res://.godot/imported/steel_rapier.glb-a4b0c753556c3d0ade744a7d8254ae0a.scn"]
 
 [params]
 

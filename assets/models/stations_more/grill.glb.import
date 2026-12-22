@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c7rv75gq5yjj"
-valid=false
+path="res://.godot/imported/grill.glb-ed37d1ff217d4b844d1ee1eb0f9239f7.scn"
 
 [deps]
 
 source_file="res://assets/models/stations_more/grill.glb"
+dest_files=["res://.godot/imported/grill.glb-ed37d1ff217d4b844d1ee1eb0f9239f7.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cuuib5k4sdc0s"
-valid=false
+path="res://.godot/imported/hide_gloves_Image_0.jpg-dfe649c90d9b6a37c46317c14ca1443b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "68d2d9a15382dd2e1cd8e8388b900d79"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/hide_gloves_Image_0.jpg"
+dest_files=["res://.godot/imported/hide_gloves_Image_0.jpg-dfe649c90d9b6a37c46317c14ca1443b.ctex"]
 
 [params]
 

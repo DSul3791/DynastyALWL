@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://duduphyxtk07e"
-valid=false
+path="res://.godot/imported/unbaked_honey_loaf.glb-88cbfc0e2ce6d142e93f0d9325abe8a7.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/unbaked_honey_loaf.glb"
+dest_files=["res://.godot/imported/unbaked_honey_loaf.glb-88cbfc0e2ce6d142e93f0d9325abe8a7.scn"]
 
 [params]
 

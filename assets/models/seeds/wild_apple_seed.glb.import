@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://btkdmwlturfys"
-valid=false
+path="res://.godot/imported/wild_apple_seed.glb-98a42823ad1a7da83b2ad13f87916a11.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/wild_apple_seed.glb"
+dest_files=["res://.godot/imported/wild_apple_seed.glb-98a42823ad1a7da83b2ad13f87916a11.scn"]
 
 [params]
 

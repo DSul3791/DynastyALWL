@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://g41rjccp2rsr"
-valid=false
+path="res://.godot/imported/mullet_Image_1.jpg-c28342d3bf1174e33e403dd2c3ec7b51.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "ed20b9e63ddb980f8298e23b56b39bbb"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/mullet/mullet_Image_1.jpg"
+dest_files=["res://.godot/imported/mullet_Image_1.jpg-c28342d3bf1174e33e403dd2c3ec7b51.ctex"]
 
 [params]
 

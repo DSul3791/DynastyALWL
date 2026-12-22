@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cf5nvc8capmtm"
-valid=false
+path="res://.godot/imported/beam_wardpine.glb-9718c494a8d3b99f611fcf0cb58d295e.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_wardpine.glb"
+dest_files=["res://.godot/imported/beam_wardpine.glb-9718c494a8d3b99f611fcf0cb58d295e.scn"]
 
 [params]
 

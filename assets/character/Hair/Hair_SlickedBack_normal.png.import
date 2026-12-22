@@ -3,7 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cuatn21pm6pwt"
-valid=false
+path.s3tc="res://.godot/imported/Hair_SlickedBack_normal.png-1a6718adc1bf56e200610e2fd9d278c3.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 generator_parameters={
 "md5": "e04c870af048afd16bb6aae316c7c6f6"
 }
@@ -11,6 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Hair/Hair_SlickedBack_normal.png"
+dest_files=["res://.godot/imported/Hair_SlickedBack_normal.png-1a6718adc1bf56e200610e2fd9d278c3.s3tc.ctex"]
 
 [params]
 

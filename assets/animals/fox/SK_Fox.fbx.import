@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://btn7td2jc3l08"
-valid=false
+path="res://.godot/imported/SK_Fox.fbx-713a4d936b8f4d0b4de8270622e2acb6.scn"
 
 [deps]
 
 source_file="res://assets/animals/fox/SK_Fox.fbx"
+dest_files=["res://.godot/imported/SK_Fox.fbx-713a4d936b8f4d0b4de8270622e2acb6.scn"]
 
 [params]
 

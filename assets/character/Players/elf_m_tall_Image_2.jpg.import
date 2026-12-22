@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://2vv1fk65pe3f"
-valid=false
+path="res://.godot/imported/elf_m_tall_Image_2.jpg-930e089c5bbf23dc789baa6a454c112b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7bbd0fe33cf1f7e3206e6bfdfcaf41c2"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Players/elf_m_tall_Image_2.jpg"
+dest_files=["res://.godot/imported/elf_m_tall_Image_2.jpg-930e089c5bbf23dc789baa6a454c112b.ctex"]
 
 [params]
 

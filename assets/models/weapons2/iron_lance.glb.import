@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cgicyyrxlr8o6"
-valid=false
+path="res://.godot/imported/iron_lance.glb-691b769aef3c6254bfdee2a98ec10b5a.scn"
 
 [deps]
 
 source_file="res://assets/models/weapons2/iron_lance.glb"
+dest_files=["res://.godot/imported/iron_lance.glb-691b769aef3c6254bfdee2a98ec10b5a.scn"]
 
 [params]
 

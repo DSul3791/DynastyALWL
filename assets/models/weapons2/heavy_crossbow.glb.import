@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cohjgxiie3w6c"
-valid=false
+path="res://.godot/imported/heavy_crossbow.glb-4d7690e87453354c6fe7639e7db82f05.scn"
 
 [deps]
 
 source_file="res://assets/models/weapons2/heavy_crossbow.glb"
+dest_files=["res://.godot/imported/heavy_crossbow.glb-4d7690e87453354c6fe7639e7db82f05.scn"]
 
 [params]
 

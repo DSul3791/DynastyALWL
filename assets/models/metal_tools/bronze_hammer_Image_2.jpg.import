@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://qwpqhdgujyyq"
-valid=false
+path="res://.godot/imported/bronze_hammer_Image_2.jpg-d6f4bdc96aede44e02bf53ae55301837.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7551bd9709a86ffa46009a06601ef752"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/metal_tools/bronze_hammer_Image_2.jpg"
+dest_files=["res://.godot/imported/bronze_hammer_Image_2.jpg-d6f4bdc96aede44e02bf53ae55301837.ctex"]
 
 [params]
 

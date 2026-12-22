@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bn1w7gatcvjqh"
-valid=false
+path="res://.godot/imported/herb_fish.glb-2ddce5facca04d17b270ce669c1d5197.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/herb_fish.glb"
+dest_files=["res://.godot/imported/herb_fish.glb-2ddce5facca04d17b270ce669c1d5197.scn"]
 
 [params]
 

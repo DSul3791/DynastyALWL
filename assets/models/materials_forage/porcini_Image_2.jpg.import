@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://blufe0eepj14e"
-valid=false
+path="res://.godot/imported/porcini_Image_2.jpg-916a70aff0c54c557980cb8d9cafa70a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "402f9df19c5fb00fdd85f47b2d044051"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/porcini_Image_2.jpg"
+dest_files=["res://.godot/imported/porcini_Image_2.jpg-916a70aff0c54c557980cb8d9cafa70a.ctex"]
 
 [params]
 

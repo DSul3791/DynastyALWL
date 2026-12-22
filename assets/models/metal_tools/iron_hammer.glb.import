@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b6b62v2bb4uub"
-valid=false
+path="res://.godot/imported/iron_hammer.glb-5de16891050d9a0390f16269054dc16b.scn"
 
 [deps]
 
 source_file="res://assets/models/metal_tools/iron_hammer.glb"
+dest_files=["res://.godot/imported/iron_hammer.glb-5de16891050d9a0390f16269054dc16b.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dfj043dcf5ia0"
-valid=false
+path="res://.godot/imported/crab_meat_Image_1.jpg-e818f580c3fe1e80b348f17656b4b73e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "cb76c0d5c4745059731f35ad9d126c65"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/crab_meat_Image_1.jpg"
+dest_files=["res://.godot/imported/crab_meat_Image_1.jpg-e818f580c3fe1e80b348f17656b4b73e.ctex"]
 
 [params]
 

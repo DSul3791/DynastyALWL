@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dlimdobwfyp22"
-valid=false
+path="res://.godot/imported/wooden_cart_wheel.glb-ce15684543b0d1c08b033ac839af143b.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/wooden_cart_wheel.glb"
+dest_files=["res://.godot/imported/wooden_cart_wheel.glb-ce15684543b0d1c08b033ac839af143b.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d0r1rqivxx7jd"
-valid=false
+path="res://.godot/imported/fortified_roof_65.glb-d90893ef940d2865666c1db03e081fd2.scn"
 
 [deps]
 
 source_file="res://assets/models/building_concrete/fortified_roof_65.glb"
+dest_files=["res://.godot/imported/fortified_roof_65.glb-d90893ef940d2865666c1db03e081fd2.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3vkkkyhlymx8"
-valid=false
+path="res://.godot/imported/baked_apples_Image_1.jpg-6657e684763b34035824565d4403829a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "850ae471c303f57deeae701a2892ed4e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/baked_apples_Image_1.jpg"
+dest_files=["res://.godot/imported/baked_apples_Image_1.jpg-6657e684763b34035824565d4403829a.ctex"]
 
 [params]
 

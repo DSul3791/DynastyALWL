@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bibkoxmba7i23"
-valid=false
+path="res://.godot/imported/javelin.glb-eccfa6d12a1a4427017b776b9ccdc1d7.scn"
 
 [deps]
 
 source_file="res://assets/models/weapons/javelin.glb"
+dest_files=["res://.godot/imported/javelin.glb-eccfa6d12a1a4427017b776b9ccdc1d7.scn"]
 
 [params]
 

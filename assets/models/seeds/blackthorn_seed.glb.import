@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bdwtwiwb3jp7h"
-valid=false
+path="res://.godot/imported/blackthorn_seed.glb-576358ea77e700e509a67ef31a4cc02f.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/blackthorn_seed.glb"
+dest_files=["res://.godot/imported/blackthorn_seed.glb-576358ea77e700e509a67ef31a4cc02f.scn"]
 
 [params]
 

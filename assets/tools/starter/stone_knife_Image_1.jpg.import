@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dt41e6gyy4wwn"
-valid=false
+path="res://.godot/imported/stone_knife_Image_1.jpg-11841d8b84537d42f79b29eae39a5f3b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "760da0e40fe5dd9a4b0dabf369a8ef13"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/tools/starter/stone_knife_Image_1.jpg"
+dest_files=["res://.godot/imported/stone_knife_Image_1.jpg-11841d8b84537d42f79b29eae39a5f3b.ctex"]
 
 [params]
 

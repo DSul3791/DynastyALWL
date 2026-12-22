@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b46kt62fdabnp"
-valid=false
+path="res://.godot/imported/clay_hearth_Image_1.jpg-c2b8d436ca446900290c38609204297c.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "6fceaa117ea9b819fee184b78c77629f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_more/clay_hearth_Image_1.jpg"
+dest_files=["res://.godot/imported/clay_hearth_Image_1.jpg-c2b8d436ca446900290c38609204297c.ctex"]
 
 [params]
 

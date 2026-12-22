@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b217jipp8le1x"
-valid=false
+path="res://.godot/imported/burrs_Image_0.jpg-bafcf7d6570e2f03c0d81e733472209b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "57dd7394223ae23f1e86c6de0de35da5"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/burrs_Image_0.jpg"
+dest_files=["res://.godot/imported/burrs_Image_0.jpg-bafcf7d6570e2f03c0d81e733472209b.ctex"]
 
 [params]
 

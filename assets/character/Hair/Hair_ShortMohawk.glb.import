@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bnjxvv188gno0"
-valid=false
+path="res://.godot/imported/Hair_ShortMohawk.glb-898fddf590faf408008d2f8c2e45047e.scn"
 
 [deps]
 
 source_file="res://assets/character/Hair/Hair_ShortMohawk.glb"
+dest_files=["res://.godot/imported/Hair_ShortMohawk.glb-898fddf590faf408008d2f8c2e45047e.scn"]
 
 [params]
 

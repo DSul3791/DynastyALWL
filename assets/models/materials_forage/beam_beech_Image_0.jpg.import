@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://oylytm22wble"
-valid=false
+path="res://.godot/imported/beam_beech_Image_0.jpg-1e260e149a303bf074f21b8f278faee7.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "5d791c17bf6e92bfaa0f4e71c9dcb2d3"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_beech_Image_0.jpg"
+dest_files=["res://.godot/imported/beam_beech_Image_0.jpg-1e260e149a303bf074f21b8f278faee7.ctex"]
 
 [params]
 

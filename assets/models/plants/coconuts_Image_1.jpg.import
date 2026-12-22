@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://6dwh55uh4yt4"
-valid=false
+path="res://.godot/imported/coconuts_Image_1.jpg-f714d286e95593faefe39f57e9e62f56.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "e59173490cf53223374aaf3be2dc45f1"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/coconuts_Image_1.jpg"
+dest_files=["res://.godot/imported/coconuts_Image_1.jpg-f714d286e95593faefe39f57e9e62f56.ctex"]
 
 [params]
 

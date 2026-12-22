@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bs54ue2wdmba3"
-valid=false
+path="res://.godot/imported/fortified_doorway_fortified_doorway_normal.jpg-0fe070b5d239f5ff30f1dbd4ba6a9b4e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "2e5daf8784a84297d0274d6cc7a5ac61"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_concrete/fortified_doorway_fortified_doorway_normal.jpg"
+dest_files=["res://.godot/imported/fortified_doorway_fortified_doorway_normal.jpg-0fe070b5d239f5ff30f1dbd4ba6a9b4e.ctex"]
 
 [params]
 

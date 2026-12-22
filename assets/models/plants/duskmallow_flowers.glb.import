@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ck7el1u47q2sh"
-valid=false
+path="res://.godot/imported/duskmallow_flowers.glb-94b2417d9cc703ddea4872dc7280873f.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/duskmallow_flowers.glb"
+dest_files=["res://.godot/imported/duskmallow_flowers.glb-94b2417d9cc703ddea4872dc7280873f.scn"]
 
 [params]
 

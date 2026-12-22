@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b8f3a4byip85t"
-valid=false
+path="res://.godot/imported/parsnip_Image_0.jpg-4db8bb14df8e8245ef68433064909eda.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "8400622dd30ba69d56a422072729ad98"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/parsnip_Image_0.jpg"
+dest_files=["res://.godot/imported/parsnip_Image_0.jpg-4db8bb14df8e8245ef68433064909eda.ctex"]
 
 [params]
 

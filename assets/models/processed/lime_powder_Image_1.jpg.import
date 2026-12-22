@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bachn7opj32ql"
-valid=false
+path="res://.godot/imported/lime_powder_Image_1.jpg-bf1447925587c1ff4b972f2fb6bc2b91.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "9ead11acc32d5a6c2adcbe0730ef1c4b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/lime_powder_Image_1.jpg"
+dest_files=["res://.godot/imported/lime_powder_Image_1.jpg-bf1447925587c1ff4b972f2fb6bc2b91.ctex"]
 
 [params]
 

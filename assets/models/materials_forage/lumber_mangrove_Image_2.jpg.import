@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c8papoaoo8v8i"
-valid=false
+path="res://.godot/imported/lumber_mangrove_Image_2.jpg-40c06408583e9541827d4bed98bfa1bf.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7d3e1529f92f9831e2bd412ff8800b26"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_mangrove_Image_2.jpg"
+dest_files=["res://.godot/imported/lumber_mangrove_Image_2.jpg-40c06408583e9541827d4bed98bfa1bf.ctex"]
 
 [params]
 

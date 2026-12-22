@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dngbt2u5binyr"
-valid=false
+path="res://.godot/imported/thorny_wood_Image_0.jpg-d3f59641c6527885857f6475ae58ad28.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d97ce264f98502487021157d74132e31"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/thorny_wood_Image_0.jpg"
+dest_files=["res://.godot/imported/thorny_wood_Image_0.jpg-d3f59641c6527885857f6475ae58ad28.ctex"]
 
 [params]
 

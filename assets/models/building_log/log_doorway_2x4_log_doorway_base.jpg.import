@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bxgd1j5hjyh46"
-valid=false
+path="res://.godot/imported/log_doorway_2x4_log_doorway_base.jpg-6cf1aad583c58e256785830f843d4e16.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "43dce502a98dcf0516f784c91107f24a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_log/log_doorway_2x4_log_doorway_base.jpg"
+dest_files=["res://.godot/imported/log_doorway_2x4_log_doorway_base.jpg-6cf1aad583c58e256785830f843d4e16.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b4wfxamxf02wa"
-valid=false
+path="res://.godot/imported/fish_pie_Image_2.jpg-3be91220414ea7173f05b83733ba1fc8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "8effb919e87b96f18bb56b9212c71e72"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/fish_pie_Image_2.jpg"
+dest_files=["res://.godot/imported/fish_pie_Image_2.jpg-3be91220414ea7173f05b83733ba1fc8.ctex"]
 
 [params]
 

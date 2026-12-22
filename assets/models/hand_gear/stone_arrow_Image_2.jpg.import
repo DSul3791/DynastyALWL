@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ddthrcvjkkcoa"
-valid=false
+path="res://.godot/imported/stone_arrow_Image_2.jpg-acbf1a29beac9d327e0c96cbd7469c90.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "06742cce8f9411c4a6c7b985fedc01ba"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/stone_arrow_Image_2.jpg"
+dest_files=["res://.godot/imported/stone_arrow_Image_2.jpg-acbf1a29beac9d327e0c96cbd7469c90.ctex"]
 
 [params]
 

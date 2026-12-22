@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://qdynscbdlt4d"
-valid=false
+path="res://.godot/imported/log_palisade_log_palisade_normal.jpg-dae3fb043e7cda9efa8500a63ba59dee.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "bbda79b03cc18a0834954ac839fe3aba"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_log/log_palisade_log_palisade_normal.jpg"
+dest_files=["res://.godot/imported/log_palisade_log_palisade_normal.jpg-dae3fb043e7cda9efa8500a63ba59dee.ctex"]
 
 [params]
 

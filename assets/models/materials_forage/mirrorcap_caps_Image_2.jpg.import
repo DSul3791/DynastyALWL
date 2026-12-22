@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cg0yu7wd4pbhh"
-valid=false
+path="res://.godot/imported/mirrorcap_caps_Image_2.jpg-774faacb13507da02052daf1710ad901.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "95495f4643b7baa863d5c62790c44762"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/mirrorcap_caps_Image_2.jpg"
+dest_files=["res://.godot/imported/mirrorcap_caps_Image_2.jpg-774faacb13507da02052daf1710ad901.ctex"]
 
 [params]
 

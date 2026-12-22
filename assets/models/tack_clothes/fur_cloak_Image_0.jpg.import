@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ce64tj1ymhukq"
-valid=false
+path="res://.godot/imported/fur_cloak_Image_0.jpg-ea9883b763d7128e3f0dbddd819707e8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "e487b8ac1724b3c996d2ee4c3f51942d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/fur_cloak_Image_0.jpg"
+dest_files=["res://.godot/imported/fur_cloak_Image_0.jpg-ea9883b763d7128e3f0dbddd819707e8.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bkjk72si6p88x"
-valid=false
+path="res://.godot/imported/amethyst_Image_1.jpg-4b8026842bf813ae30345e26c6406e86.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a8714f69f1c40eb7899e04e4ce6ecd21"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/amethyst_Image_1.jpg"
+dest_files=["res://.godot/imported/amethyst_Image_1.jpg-4b8026842bf813ae30345e26c6406e86.ctex"]
 
 [params]
 

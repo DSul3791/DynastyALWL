@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cooyl7ut6qfug"
-valid=false
+path="res://.godot/imported/candle.glb-92cd16c46bafdc1e3f378ccfe9af89bc.scn"
 
 [deps]
 
 source_file="res://assets/models/lights/candle.glb"
+dest_files=["res://.godot/imported/candle.glb-92cd16c46bafdc1e3f378ccfe9af89bc.scn"]
 
 [params]
 

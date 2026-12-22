@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://5crt18vtgvbj"
-valid=false
+path="res://.godot/imported/hardwood_Image_0.jpg-3a6c0e4ca8f94b394093af0d4fac5d49.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b8d862eac673fe0cf6e0f9069fa01096"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/hardwood_Image_0.jpg"
+dest_files=["res://.godot/imported/hardwood_Image_0.jpg-3a6c0e4ca8f94b394093af0d4fac5d49.ctex"]
 
 [params]
 

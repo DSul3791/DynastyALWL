@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cv2v74kew82xo"
-valid=false
+path="res://.godot/imported/pollock_Image_2.jpg-e2ee2f515c04493fefd1115775913454.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "4f80631e1dac7a44cc1836e15147fade"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/pollock/pollock_Image_2.jpg"
+dest_files=["res://.godot/imported/pollock_Image_2.jpg-e2ee2f515c04493fefd1115775913454.ctex"]
 
 [params]
 

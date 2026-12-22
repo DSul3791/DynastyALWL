@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ccedfvoeb7k0w"
-valid=false
+path="res://.godot/imported/mullet.glb-1d158698638fb3a608090cda95937823.scn"
 
 [deps]
 
 source_file="res://assets/creatures/mullet/mullet.glb"
+dest_files=["res://.godot/imported/mullet.glb-1d158698638fb3a608090cda95937823.scn"]
 
 [params]
 

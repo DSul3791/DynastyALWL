@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cskuekare7nm2"
-valid=false
+path="res://.godot/imported/carrot_Image_2.jpg-c216bba0486b4bd486bf635a5ba9cef9.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c21d9a330b7f9feb5d6ec7b5493d2120"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/carrot_Image_2.jpg"
+dest_files=["res://.godot/imported/carrot_Image_2.jpg-c216bba0486b4bd486bf635a5ba9cef9.ctex"]
 
 [params]
 

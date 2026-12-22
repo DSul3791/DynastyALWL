@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://t1mqq8k6a7nq"
-valid=false
+path="res://.godot/imported/grooming_kit.glb-d06fe2a2d35f024fa6431dfc8ffde637.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/grooming_kit.glb"
+dest_files=["res://.godot/imported/grooming_kit.glb-d06fe2a2d35f024fa6431dfc8ffde637.scn"]
 
 [params]
 

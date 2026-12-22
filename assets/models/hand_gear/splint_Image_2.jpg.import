@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cbqvo8m6b83k1"
-valid=false
+path="res://.godot/imported/splint_Image_2.jpg-27537a6d4aff6e9f4857fb3fc9383520.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "48009ff1ddbe88ef1d251e17e8029528"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/splint_Image_2.jpg"
+dest_files=["res://.godot/imported/splint_Image_2.jpg-27537a6d4aff6e9f4857fb3fc9383520.ctex"]
 
 [params]
 

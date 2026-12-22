@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ykwasvod5mbj"
-valid=false
+path="res://.godot/imported/crowberry_seed_Image_2.jpg-2aef49f3cdb80c991fa02eb0b1a163cd.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b761eb8a4db3d1feb7671444e931dc08"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/crowberry_seed_Image_2.jpg"
+dest_files=["res://.godot/imported/crowberry_seed_Image_2.jpg-2aef49f3cdb80c991fa02eb0b1a163cd.ctex"]
 
 [params]
 

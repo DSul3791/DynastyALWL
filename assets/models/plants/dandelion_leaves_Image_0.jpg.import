@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b4sh7vme2oubu"
-valid=false
+path="res://.godot/imported/dandelion_leaves_Image_0.jpg-1cfc4a99f0f53753f7561e9bbd0c5dea.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f699565c53370a9ed4cd3b5009c75dd7"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/dandelion_leaves_Image_0.jpg"
+dest_files=["res://.godot/imported/dandelion_leaves_Image_0.jpg-1cfc4a99f0f53753f7561e9bbd0c5dea.ctex"]
 
 [params]
 

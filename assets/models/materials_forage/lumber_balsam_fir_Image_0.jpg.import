@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ir2h4g304ul2"
-valid=false
+path="res://.godot/imported/lumber_balsam_fir_Image_0.jpg-e32b2baf12d164c2d3e0fd7f77fc9eaa.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "0780ac4257b61ecb58f1fcab74fcf525"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_balsam_fir_Image_0.jpg"
+dest_files=["res://.godot/imported/lumber_balsam_fir_Image_0.jpg-e32b2baf12d164c2d3e0fd7f77fc9eaa.ctex"]
 
 [params]
 

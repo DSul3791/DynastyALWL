@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://beolwdmwurktl"
-valid=false
+path="res://.godot/imported/pike.glb-dc8de69b151f6db5e59f1ebd080bd4d2.scn"
 
 [deps]
 
 source_file="res://assets/models/food_raw/pike.glb"
+dest_files=["res://.godot/imported/pike.glb-dc8de69b151f6db5e59f1ebd080bd4d2.scn"]
 
 [params]
 

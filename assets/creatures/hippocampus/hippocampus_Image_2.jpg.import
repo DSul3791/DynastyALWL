@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ce1c2fe715dwj"
-valid=false
+path="res://.godot/imported/hippocampus_Image_2.jpg-0bda96e62a2fea6c7221de2ac783bbb9.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "37e718f52aa2c0ae2d232c7a98c95256"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/hippocampus/hippocampus_Image_2.jpg"
+dest_files=["res://.godot/imported/hippocampus_Image_2.jpg-0bda96e62a2fea6c7221de2ac783bbb9.ctex"]
 
 [params]
 

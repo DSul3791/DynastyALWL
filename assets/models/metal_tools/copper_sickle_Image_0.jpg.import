@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b3tnb72jcywo4"
-valid=false
+path="res://.godot/imported/copper_sickle_Image_0.jpg-a414eec1d23ac1f3f5857a55162b8019.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "eaff7867e1ae35599638f86764454d5e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/metal_tools/copper_sickle_Image_0.jpg"
+dest_files=["res://.godot/imported/copper_sickle_Image_0.jpg-a414eec1d23ac1f3f5857a55162b8019.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b6jbm848k4ufp"
-valid=false
+path="res://.godot/imported/mournbloom_seed.glb-2a3eabc81a302daa236fb4d6135dc4dd.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/mournbloom_seed.glb"
+dest_files=["res://.godot/imported/mournbloom_seed.glb-2a3eabc81a302daa236fb4d6135dc4dd.scn"]
 
 [params]
 

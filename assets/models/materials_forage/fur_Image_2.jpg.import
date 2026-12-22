@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://iomrsqkll3rf"
-valid=false
+path="res://.godot/imported/fur_Image_2.jpg-a44a2175af1c24c79cb603c7e3f43358.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "87313db1055e795d0686e43cd3bbfab9"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/fur_Image_2.jpg"
+dest_files=["res://.godot/imported/fur_Image_2.jpg-a44a2175af1c24c79cb603c7e3f43358.ctex"]
 
 [params]
 

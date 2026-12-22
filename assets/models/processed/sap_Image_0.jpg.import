@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ptuq5v64kn86"
-valid=false
+path="res://.godot/imported/sap_Image_0.jpg-f8d28b6c0f1dce5634b6f0bdfe04fe65.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "cf9d47f222b180e002152c14951e3df6"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/sap_Image_0.jpg"
+dest_files=["res://.godot/imported/sap_Image_0.jpg-f8d28b6c0f1dce5634b6f0bdfe04fe65.ctex"]
 
 [params]
 

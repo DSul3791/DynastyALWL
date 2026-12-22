@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dklirn116utr7"
-valid=false
+path="res://.godot/imported/steel_half_plate.glb-4e8facc776fecaf61bfb18a40a64a288.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/steel_half_plate.glb"
+dest_files=["res://.godot/imported/steel_half_plate.glb-4e8facc776fecaf61bfb18a40a64a288.scn"]
 
 [params]
 

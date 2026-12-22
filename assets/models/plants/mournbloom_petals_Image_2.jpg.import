@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b114cpd2r3siq"
-valid=false
+path="res://.godot/imported/mournbloom_petals_Image_2.jpg-384845388e62251656cbac5d8ad9831a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "e516e7ff45e6dae0efe85d986a8610a5"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/mournbloom_petals_Image_2.jpg"
+dest_files=["res://.godot/imported/mournbloom_petals_Image_2.jpg-384845388e62251656cbac5d8ad9831a.ctex"]
 
 [params]
 

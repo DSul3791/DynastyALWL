@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dnkr12xunfiko"
-valid=false
+path="res://.godot/imported/copper_axe.glb-17d52272cf5407f5a86cec503137f7d0.scn"
 
 [deps]
 
 source_file="res://assets/models/metal_tools/copper_axe.glb"
+dest_files=["res://.godot/imported/copper_axe.glb-17d52272cf5407f5a86cec503137f7d0.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b3e3g8ilh1jr0"
-valid=false
+path="res://.godot/imported/lumber_scots_pine.glb-176be7f1387a88042b69256697130a88.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_scots_pine.glb"
+dest_files=["res://.godot/imported/lumber_scots_pine.glb-176be7f1387a88042b69256697130a88.scn"]
 
 [params]
 

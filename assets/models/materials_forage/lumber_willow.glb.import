@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b48is2opxici5"
-valid=false
+path="res://.godot/imported/lumber_willow.glb-2d5e763ebd50fa655d20ddc2e29e71f9.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_willow.glb"
+dest_files=["res://.godot/imported/lumber_willow.glb-2d5e763ebd50fa655d20ddc2e29e71f9.scn"]
 
 [params]
 

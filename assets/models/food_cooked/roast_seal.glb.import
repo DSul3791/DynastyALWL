@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dmon58ewv84gt"
-valid=false
+path="res://.godot/imported/roast_seal.glb-76d7822bc29b2ad6d5b045cc7973b260.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/roast_seal.glb"
+dest_files=["res://.godot/imported/roast_seal.glb-76d7822bc29b2ad6d5b045cc7973b260.scn"]
 
 [params]
 

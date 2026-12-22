@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://1avbo7el8pan"
-valid=false
+path="res://.godot/imported/conger_eel.glb-4d4fef7eadb89374925b8c034fe8cd48.scn"
 
 [deps]
 
 source_file="res://assets/creatures/conger_eel/conger_eel.glb"
+dest_files=["res://.godot/imported/conger_eel.glb-4d4fef7eadb89374925b8c034fe8cd48.scn"]
 
 [params]
 

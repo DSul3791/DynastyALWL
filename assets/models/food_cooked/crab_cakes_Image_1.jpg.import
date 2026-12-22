@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dm73llckutyjy"
-valid=false
+path="res://.godot/imported/crab_cakes_Image_1.jpg-aea639d906d77b5e240c898aa0ff0df1.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "794379d953d0058ada91c3c724ba7fd0"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/crab_cakes_Image_1.jpg"
+dest_files=["res://.godot/imported/crab_cakes_Image_1.jpg-aea639d906d77b5e240c898aa0ff0df1.ctex"]
 
 [params]
 

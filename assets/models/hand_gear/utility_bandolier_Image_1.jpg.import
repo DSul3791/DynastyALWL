@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://5depdlcq4alm"
-valid=false
+path="res://.godot/imported/utility_bandolier_Image_1.jpg-dc0661031a7bc0d05455d82c1b90feb0.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "be37e84def7d8a285cd8a9af1cc79f78"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/utility_bandolier_Image_1.jpg"
+dest_files=["res://.godot/imported/utility_bandolier_Image_1.jpg-dc0661031a7bc0d05455d82c1b90feb0.ctex"]
 
 [params]
 

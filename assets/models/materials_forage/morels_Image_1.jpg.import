@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b8txatiwocmia"
-valid=false
+path="res://.godot/imported/morels_Image_1.jpg-91a197561d75b38e394def4cadbc74dd.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "0ffe544b01de397007e3503416da6e94"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/morels_Image_1.jpg"
+dest_files=["res://.godot/imported/morels_Image_1.jpg-91a197561d75b38e394def4cadbc74dd.ctex"]
 
 [params]
 

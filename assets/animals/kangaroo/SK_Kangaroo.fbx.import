@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://8he7ti5u5m54"
-valid=false
+path="res://.godot/imported/SK_Kangaroo.fbx-ff861b31e1cddd274a1d06aa76b32b8d.scn"
 
 [deps]
 
 source_file="res://assets/animals/kangaroo/SK_Kangaroo.fbx"
+dest_files=["res://.godot/imported/SK_Kangaroo.fbx-ff861b31e1cddd274a1d06aa76b32b8d.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bucuhj7c4fpkj"
-valid=false
+path="res://.godot/imported/chopping_block_Image_2.jpg-87154cb68d1309bd343b7f43455bcbeb.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f7c566442676d07723f486b560abb05d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_first/chopping_block_Image_2.jpg"
+dest_files=["res://.godot/imported/chopping_block_Image_2.jpg-87154cb68d1309bd343b7f43455bcbeb.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bb1tr6e7xax3r"
-valid=false
+path="res://.godot/imported/wardrobe_Image_1.jpg-6d2b7bd2c63d6a28bc816aabf9ea8b21.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "42faa12055678053dcf62d7921d9d237"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/furniture/wardrobe_Image_1.jpg"
+dest_files=["res://.godot/imported/wardrobe_Image_1.jpg-6d2b7bd2c63d6a28bc816aabf9ea8b21.ctex"]
 
 [params]
 

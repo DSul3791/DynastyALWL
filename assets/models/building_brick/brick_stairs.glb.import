@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://jsxyaroqsph6"
-valid=false
+path="res://.godot/imported/brick_stairs.glb-4c6d51b45148ed1e94c6b636d17f4876.scn"
 
 [deps]
 
 source_file="res://assets/models/building_brick/brick_stairs.glb"
+dest_files=["res://.godot/imported/brick_stairs.glb-4c6d51b45148ed1e94c6b636d17f4876.scn"]
 
 [params]
 

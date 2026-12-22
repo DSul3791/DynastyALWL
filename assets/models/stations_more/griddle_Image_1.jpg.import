@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dk06lbspvmudh"
-valid=false
+path="res://.godot/imported/griddle_Image_1.jpg-5f0519c0a6c330cc3cfc35f7697883b2.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b2efce3622be878c1972e97e35c64f6a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_more/griddle_Image_1.jpg"
+dest_files=["res://.godot/imported/griddle_Image_1.jpg-5f0519c0a6c330cc3cfc35f7697883b2.ctex"]
 
 [params]
 

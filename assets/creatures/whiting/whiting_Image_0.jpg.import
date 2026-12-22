@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bixivisgweo3r"
-valid=false
+path="res://.godot/imported/whiting_Image_0.jpg-60b39d031eb4f32561fbe600164b5522.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "94dcc0e62bc755b5647621808e4cbd85"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/whiting/whiting_Image_0.jpg"
+dest_files=["res://.godot/imported/whiting_Image_0.jpg-60b39d031eb4f32561fbe600164b5522.ctex"]
 
 [params]
 

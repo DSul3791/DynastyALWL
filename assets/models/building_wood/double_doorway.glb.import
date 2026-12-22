@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ctkudjcbp818a"
-valid=false
+path="res://.godot/imported/double_doorway.glb-a66f9de1492275f2417e0e353a4657ae.scn"
 
 [deps]
 
 source_file="res://assets/models/building_wood/double_doorway.glb"
+dest_files=["res://.godot/imported/double_doorway.glb-a66f9de1492275f2417e0e353a4657ae.scn"]
 
 [params]
 

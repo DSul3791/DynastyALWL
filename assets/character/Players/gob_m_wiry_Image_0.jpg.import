@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c1jltus1uxlfk"
-valid=false
+path="res://.godot/imported/gob_m_wiry_Image_0.jpg-d591ed4d5cf6e1e6ee5ac0aa738279e0.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "5368abd9f9a12202b4e524c078e0e090"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Players/gob_m_wiry_Image_0.jpg"
+dest_files=["res://.godot/imported/gob_m_wiry_Image_0.jpg-d591ed4d5cf6e1e6ee5ac0aa738279e0.ctex"]
 
 [params]
 

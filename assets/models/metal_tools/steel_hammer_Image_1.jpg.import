@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dbh2p2lmsopg8"
-valid=false
+path="res://.godot/imported/steel_hammer_Image_1.jpg-5618a81b7293927701818fad68c09dab.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "fec839089517b9d206f5f2209bba5c51"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/metal_tools/steel_hammer_Image_1.jpg"
+dest_files=["res://.godot/imported/steel_hammer_Image_1.jpg-5618a81b7293927701818fad68c09dab.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c43fo73jr5wq7"
-valid=false
+path="res://.godot/imported/bucket_Image_0.jpg-c6b75c93c77ae3afd5299ed3e1565963.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "8a416412e407e3e2122cea495136bdd0"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/bucket_Image_0.jpg"
+dest_files=["res://.godot/imported/bucket_Image_0.jpg-c6b75c93c77ae3afd5299ed3e1565963.ctex"]
 
 [params]
 

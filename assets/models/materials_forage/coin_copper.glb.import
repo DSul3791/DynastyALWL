@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cb7g3hud54vij"
-valid=false
+path="res://.godot/imported/coin_copper.glb-d0144fa19f57e4b95de82ec385a84cd1.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/coin_copper.glb"
+dest_files=["res://.godot/imported/coin_copper.glb-d0144fa19f57e4b95de82ec385a84cd1.scn"]
 
 [params]
 

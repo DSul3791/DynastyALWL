@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dd6eyf7sngmm"
-valid=false
+path="res://.godot/imported/compost_Image_2.jpg-f625b91b3e0012dd4678528106475c95.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "da58602ceb8e9af8ff4ecf3a96132d92"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/compost_Image_2.jpg"
+dest_files=["res://.godot/imported/compost_Image_2.jpg-f625b91b3e0012dd4678528106475c95.ctex"]
 
 [params]
 

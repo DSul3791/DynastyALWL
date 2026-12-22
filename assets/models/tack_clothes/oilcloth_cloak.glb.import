@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cn1pk0gbk5qtd"
-valid=false
+path="res://.godot/imported/oilcloth_cloak.glb-5eecc82bec7512ed2199eb7aa18de1fa.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/oilcloth_cloak.glb"
+dest_files=["res://.godot/imported/oilcloth_cloak.glb-5eecc82bec7512ed2199eb7aa18de1fa.scn"]
 
 [params]
 

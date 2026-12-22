@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cq4sr7ugba1cy"
-valid=false
+path="res://.godot/imported/brinebell_seed.glb-85ea5c68b6d8e1489eef91f6da2d4fc5.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/brinebell_seed.glb"
+dest_files=["res://.godot/imported/brinebell_seed.glb-85ea5c68b6d8e1489eef91f6da2d4fc5.scn"]
 
 [params]
 

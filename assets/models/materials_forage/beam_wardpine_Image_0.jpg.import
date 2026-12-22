@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dm82tp54078jf"
-valid=false
+path="res://.godot/imported/beam_wardpine_Image_0.jpg-0091f6543f4ce836c6a1298526375196.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "507058d34a6f12769ac307e0bdf9a22c"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_wardpine_Image_0.jpg"
+dest_files=["res://.godot/imported/beam_wardpine_Image_0.jpg-0091f6543f4ce836c6a1298526375196.ctex"]
 
 [params]
 

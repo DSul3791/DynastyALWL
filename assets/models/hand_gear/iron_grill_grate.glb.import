@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dincvt2ee3jof"
-valid=false
+path="res://.godot/imported/iron_grill_grate.glb-29b55d8769366d4ffda2ad9569933a7f.scn"
 
 [deps]
 
 source_file="res://assets/models/hand_gear/iron_grill_grate.glb"
+dest_files=["res://.godot/imported/iron_grill_grate.glb-29b55d8769366d4ffda2ad9569933a7f.scn"]
 
 [params]
 

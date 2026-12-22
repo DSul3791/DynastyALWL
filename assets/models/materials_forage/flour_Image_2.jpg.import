@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://5ualsim2ha7d"
-valid=false
+path="res://.godot/imported/flour_Image_2.jpg-5bbe8e2d3fd3ce58a6ea2d408b8650ab.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "139ed403fdee4de5d2b39d92f3efd947"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/flour_Image_2.jpg"
+dest_files=["res://.godot/imported/flour_Image_2.jpg-5bbe8e2d3fd3ce58a6ea2d408b8650ab.ctex"]
 
 [params]
 

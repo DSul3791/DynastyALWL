@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://fgxj4oym1gp5"
-valid=false
+path="res://.godot/imported/leather_jerkin.glb-d0d7fc14dab1aac11e24050a34f0d7f3.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/leather_jerkin.glb"
+dest_files=["res://.godot/imported/leather_jerkin.glb-d0d7fc14dab1aac11e24050a34f0d7f3.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c60pqempd0k5n"
-valid=false
+path="res://.godot/imported/tallow_Image_2.jpg-f24dd709e5a0ec90798e4de989790c8b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c218ddd9d3adf28a856d88aedcd6befe"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/tallow_Image_2.jpg"
+dest_files=["res://.godot/imported/tallow_Image_2.jpg-f24dd709e5a0ec90798e4de989790c8b.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b6bg0ytc3t2mk"
-valid=false
+path="res://.godot/imported/iron_chisel_Image_1.jpg-b57b811a3d7f9b42f21b0a7bc26d4739.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "8caf4f1089945f82ee4f7a95b50c08b9"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/metal_tools/iron_chisel_Image_1.jpg"
+dest_files=["res://.godot/imported/iron_chisel_Image_1.jpg-b57b811a3d7f9b42f21b0a7bc26d4739.ctex"]
 
 [params]
 

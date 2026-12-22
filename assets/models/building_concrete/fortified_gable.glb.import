@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ga3xdwdax3rw"
-valid=false
+path="res://.godot/imported/fortified_gable.glb-348bec89d3fa2e48b6028f471e5da878.scn"
 
 [deps]
 
 source_file="res://assets/models/building_concrete/fortified_gable.glb"
+dest_files=["res://.godot/imported/fortified_gable.glb-348bec89d3fa2e48b6028f471e5da878.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cyp75p7ethg13"
-valid=false
+path="res://.godot/imported/bananas_roasted.glb-725cbc847ed578b753d358eedc29b914.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/bananas_roasted.glb"
+dest_files=["res://.godot/imported/bananas_roasted.glb-725cbc847ed578b753d358eedc29b914.scn"]
 
 [params]
 

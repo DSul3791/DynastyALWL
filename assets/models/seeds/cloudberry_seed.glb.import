@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://doveboywcike"
-valid=false
+path="res://.godot/imported/cloudberry_seed.glb-3fe1566c912eb0c58548538c977da52a.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/cloudberry_seed.glb"
+dest_files=["res://.godot/imported/cloudberry_seed.glb-3fe1566c912eb0c58548538c977da52a.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bbqw0no0q0tim"
-valid=false
+path="res://.godot/imported/chestnuts_roasted.glb-17d8f25e384f8f01b1b62b53c0612b18.scn"
 
 [deps]
 
 source_file="res://assets/models/food_raw/chestnuts_roasted.glb"
+dest_files=["res://.godot/imported/chestnuts_roasted.glb-17d8f25e384f8f01b1b62b53c0612b18.scn"]
 
 [params]
 

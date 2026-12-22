@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c5gqu6x5uxjvc"
-valid=false
+path="res://.godot/imported/bronze_sickle_Image_0.jpg-c7a51828b047192ed258c291f4eb68f6.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "6d0d19adf62554a62dd0dfa10d90c3e7"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/metal_tools/bronze_sickle_Image_0.jpg"
+dest_files=["res://.godot/imported/bronze_sickle_Image_0.jpg-c7a51828b047192ed258c291f4eb68f6.ctex"]
 
 [params]
 

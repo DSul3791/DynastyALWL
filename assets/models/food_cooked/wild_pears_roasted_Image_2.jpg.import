@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c7sspuook3nhn"
-valid=false
+path="res://.godot/imported/wild_pears_roasted_Image_2.jpg-dabdd06966a0aa16b8355fbbaa26ebdf.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "cb547059a271efec692cbb2e1712ded9"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/wild_pears_roasted_Image_2.jpg"
+dest_files=["res://.godot/imported/wild_pears_roasted_Image_2.jpg-dabdd06966a0aa16b8355fbbaa26ebdf.ctex"]
 
 [params]
 

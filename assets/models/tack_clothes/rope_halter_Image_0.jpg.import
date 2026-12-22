@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d4i8ick1g3f6t"
-valid=false
+path="res://.godot/imported/rope_halter_Image_0.jpg-27a44cd6e78d74193e450055bab28507.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "8c1b5eeefe8a7527c0e2f0ea92373f79"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/rope_halter_Image_0.jpg"
+dest_files=["res://.godot/imported/rope_halter_Image_0.jpg-27a44cd6e78d74193e450055bab28507.ctex"]
 
 [params]
 

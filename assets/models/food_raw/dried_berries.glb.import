@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://beqrjlajaeb5i"
-valid=false
+path="res://.godot/imported/dried_berries.glb-ada544383ec01d4394f4ada5ea104405.scn"
 
 [deps]
 
 source_file="res://assets/models/food_raw/dried_berries.glb"
+dest_files=["res://.godot/imported/dried_berries.glb-ada544383ec01d4394f4ada5ea104405.scn"]
 
 [params]
 

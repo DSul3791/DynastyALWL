@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://goqiuoe6ufm5"
-valid=false
+path="res://.godot/imported/stone_arched_doorway_stone_arched_doorway_normal.jpg-43d5bfb13fd6272abed9f3fa49cd9df5.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "1bdff4b2e8d51ec3cf6722cba00780c9"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_stone/stone_arched_doorway_stone_arched_doorway_normal.jpg"
+dest_files=["res://.godot/imported/stone_arched_doorway_stone_arched_doorway_normal.jpg-43d5bfb13fd6272abed9f3fa49cd9df5.ctex"]
 
 [params]
 

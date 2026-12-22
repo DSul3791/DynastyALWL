@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://deo1lsble4fiq"
-valid=false
+path="res://.godot/imported/engineered_gable_65_2.glb-7c27f0f945149f1af86d0d346bbd40c3.scn"
 
 [deps]
 
 source_file="res://assets/models/building_concrete/engineered_gable_65_2.glb"
+dest_files=["res://.godot/imported/engineered_gable_65_2.glb-7c27f0f945149f1af86d0d346bbd40c3.scn"]
 
 [params]
 

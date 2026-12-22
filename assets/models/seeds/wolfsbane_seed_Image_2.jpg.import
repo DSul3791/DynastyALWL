@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b8boefoins8qq"
-valid=false
+path="res://.godot/imported/wolfsbane_seed_Image_2.jpg-6b44f607fdabab8e83d8745cd46e81f4.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b761eb8a4db3d1feb7671444e931dc08"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/wolfsbane_seed_Image_2.jpg"
+dest_files=["res://.godot/imported/wolfsbane_seed_Image_2.jpg-6b44f607fdabab8e83d8745cd46e81f4.ctex"]
 
 [params]
 

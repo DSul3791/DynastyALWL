@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://csg3l8neeyknf"
-valid=false
+path="res://.godot/imported/brick_double_arched_doorway.glb-321ca75a3ec1770b39da0efae5855f7f.scn"
 
 [deps]
 
 source_file="res://assets/models/building_brick/brick_double_arched_doorway.glb"
+dest_files=["res://.godot/imported/brick_double_arched_doorway.glb-321ca75a3ec1770b39da0efae5855f7f.scn"]
 
 [params]
 

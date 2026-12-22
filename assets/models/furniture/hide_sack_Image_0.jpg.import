@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://q7cjhe6besh3"
-valid=false
+path="res://.godot/imported/hide_sack_Image_0.jpg-c3faca7e4bc678b3618fd15e4d7dd842.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "380092836829f697951ece358d85c9f5"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/furniture/hide_sack_Image_0.jpg"
+dest_files=["res://.godot/imported/hide_sack_Image_0.jpg-c3faca7e4bc678b3618fd15e4d7dd842.ctex"]
 
 [params]
 

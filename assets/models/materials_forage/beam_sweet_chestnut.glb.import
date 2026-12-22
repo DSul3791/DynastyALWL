@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://r7ag14fvpr85"
-valid=false
+path="res://.godot/imported/beam_sweet_chestnut.glb-7264bfc8727d9d991bc99f2edf4f35e6.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_sweet_chestnut.glb"
+dest_files=["res://.godot/imported/beam_sweet_chestnut.glb-7264bfc8727d9d991bc99f2edf4f35e6.scn"]
 
 [params]
 

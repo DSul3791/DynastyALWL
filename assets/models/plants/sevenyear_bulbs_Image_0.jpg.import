@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cu77gkw1he1i4"
-valid=false
+path="res://.godot/imported/sevenyear_bulbs_Image_0.jpg-7d8a2e15a79656cbb244599cf1d43a5b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "fc315cd5795510f7133355196fab6a6b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/sevenyear_bulbs_Image_0.jpg"
+dest_files=["res://.godot/imported/sevenyear_bulbs_Image_0.jpg-7d8a2e15a79656cbb244599cf1d43a5b.ctex"]
 
 [params]
 

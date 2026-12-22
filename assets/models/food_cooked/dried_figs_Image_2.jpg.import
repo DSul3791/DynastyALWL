@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://4ux3i0vkt3wy"
-valid=false
+path="res://.godot/imported/dried_figs_Image_2.jpg-a2497a1d39c34594632b8215a367c018.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "19a9aff9092ee2c33680c061401ba342"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/dried_figs_Image_2.jpg"
+dest_files=["res://.godot/imported/dried_figs_Image_2.jpg-a2497a1d39c34594632b8215a367c018.ctex"]
 
 [params]
 

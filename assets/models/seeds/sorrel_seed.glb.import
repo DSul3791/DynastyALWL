@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ctsn6ungp2xuq"
-valid=false
+path="res://.godot/imported/sorrel_seed.glb-34fc946bbef015541d22914164af879c.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/sorrel_seed.glb"
+dest_files=["res://.godot/imported/sorrel_seed.glb-34fc946bbef015541d22914164af879c.scn"]
 
 [params]
 

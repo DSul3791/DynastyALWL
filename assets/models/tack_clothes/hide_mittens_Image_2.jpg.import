@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4jjm6qrph53w"
-valid=false
+path="res://.godot/imported/hide_mittens_Image_2.jpg-99606c28a33492969c9744f63502f8ab.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "e9017cd0979c0052cb452e2477a8ad49"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/hide_mittens_Image_2.jpg"
+dest_files=["res://.godot/imported/hide_mittens_Image_2.jpg-99606c28a33492969c9744f63502f8ab.ctex"]
 
 [params]
 

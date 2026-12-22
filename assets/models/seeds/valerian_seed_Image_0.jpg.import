@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ewfcjggmg71g"
-valid=false
+path="res://.godot/imported/valerian_seed_Image_0.jpg-b8157a474896383985df344e02d3bec9.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "9725dc53c4a46448bdd16049df59f545"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/valerian_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/valerian_seed_Image_0.jpg-b8157a474896383985df344e02d3bec9.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bnrhjy0xmbbv0"
-valid=false
+path="res://.godot/imported/crystal_lens.glb-912681ef124df60106852a74462ad919.scn"
 
 [deps]
 
 source_file="res://assets/models/hand_gear/crystal_lens.glb"
+dest_files=["res://.godot/imported/crystal_lens.glb-912681ef124df60106852a74462ad919.scn"]
 
 [params]
 

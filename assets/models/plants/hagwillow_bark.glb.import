@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dsakpntx3857b"
-valid=false
+path="res://.godot/imported/hagwillow_bark.glb-faa3749e0289ab0e66af7c7bfe7d4bba.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/hagwillow_bark.glb"
+dest_files=["res://.godot/imported/hagwillow_bark.glb-faa3749e0289ab0e66af7c7bfe7d4bba.scn"]
 
 [params]
 

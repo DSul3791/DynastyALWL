@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dv202j83l472x"
-valid=false
+path="res://.godot/imported/uncooked_crab_cakes.glb-6a920db1afa926bb432c641f7c5caa3f.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/uncooked_crab_cakes.glb"
+dest_files=["res://.godot/imported/uncooked_crab_cakes.glb-6a920db1afa926bb432c641f7c5caa3f.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b407mjtaj0gln"
-valid=false
+path="res://.godot/imported/wool_mittens_Image_0.jpg-eaf19f4af91eb29de4619fbb8fbe7181.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "267011a8ea53fd71577a7da56b0fd166"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/wool_mittens_Image_0.jpg"
+dest_files=["res://.godot/imported/wool_mittens_Image_0.jpg-eaf19f4af91eb29de4619fbb8fbe7181.ctex"]
 
 [params]
 

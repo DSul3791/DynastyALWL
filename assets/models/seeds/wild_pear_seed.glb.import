@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bf8eirifuxdai"
-valid=false
+path="res://.godot/imported/wild_pear_seed.glb-290b5eac8e8be88cb69704f9d367814a.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/wild_pear_seed.glb"
+dest_files=["res://.godot/imported/wild_pear_seed.glb-290b5eac8e8be88cb69704f9d367814a.scn"]
 
 [params]
 

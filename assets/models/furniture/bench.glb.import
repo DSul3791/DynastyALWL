@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bblivelm02mbk"
-valid=false
+path="res://.godot/imported/bench.glb-b9ff9aef87b92d64007d00c8f78d1ef0.scn"
 
 [deps]
 
 source_file="res://assets/models/furniture/bench.glb"
+dest_files=["res://.godot/imported/bench.glb-b9ff9aef87b92d64007d00c8f78d1ef0.scn"]
 
 [params]
 

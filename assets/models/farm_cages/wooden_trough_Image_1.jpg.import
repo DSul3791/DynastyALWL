@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bwj446m6c6xwj"
-valid=false
+path="res://.godot/imported/wooden_trough_Image_1.jpg-43831f33c8bc5fbb1729a38c2c118448.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b1a037578d32b0d3f3c110959f46b55a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/farm_cages/wooden_trough_Image_1.jpg"
+dest_files=["res://.godot/imported/wooden_trough_Image_1.jpg-43831f33c8bc5fbb1729a38c2c118448.ctex"]
 
 [params]
 

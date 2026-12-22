@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cl5wkuca7in85"
-valid=false
+path="res://.godot/imported/stewed_pears_Image_2.jpg-2cc8f3f37f817d855a42a56d6112c235.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "1a50d6988c6f643882c24c25cc593e75"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/stewed_pears_Image_2.jpg"
+dest_files=["res://.godot/imported/stewed_pears_Image_2.jpg-2cc8f3f37f817d855a42a56d6112c235.ctex"]
 
 [params]
 

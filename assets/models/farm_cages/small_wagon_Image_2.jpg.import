@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cb71hs5my0wt8"
-valid=false
+path="res://.godot/imported/small_wagon_Image_2.jpg-fc697fda36fd899ada8d66f511571ddf.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "50e5fc42d8134a1e0fd0a052c9170f84"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/farm_cages/small_wagon_Image_2.jpg"
+dest_files=["res://.godot/imported/small_wagon_Image_2.jpg-fc697fda36fd899ada8d66f511571ddf.ctex"]
 
 [params]
 

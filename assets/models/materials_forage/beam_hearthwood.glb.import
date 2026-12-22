@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bt0ltis13c1l5"
-valid=false
+path="res://.godot/imported/beam_hearthwood.glb-3f4b14fc6685ce568900233f27616f41.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_hearthwood.glb"
+dest_files=["res://.godot/imported/beam_hearthwood.glb-3f4b14fc6685ce568900233f27616f41.scn"]
 
 [params]
 

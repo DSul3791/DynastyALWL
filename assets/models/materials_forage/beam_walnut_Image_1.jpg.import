@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://brebubs2gg7p"
-valid=false
+path="res://.godot/imported/beam_walnut_Image_1.jpg-5b6596e72f65fea63d3aecc737a36f35.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "851ba1db3173fb99d7e63d818e01b088"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_walnut_Image_1.jpg"
+dest_files=["res://.godot/imported/beam_walnut_Image_1.jpg-5b6596e72f65fea63d3aecc737a36f35.ctex"]
 
 [params]
 

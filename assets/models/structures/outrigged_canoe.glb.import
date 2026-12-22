@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bicw6ec4t8px8"
-valid=false
+path="res://.godot/imported/outrigged_canoe.glb-6348368203ab8f7af544933d745ae312.scn"
 
 [deps]
 
 source_file="res://assets/models/structures/outrigged_canoe.glb"
+dest_files=["res://.godot/imported/outrigged_canoe.glb-6348368203ab8f7af544933d745ae312.scn"]
 
 [params]
 

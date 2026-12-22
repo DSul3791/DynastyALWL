@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://brfhqdgthpm7p"
-valid=false
+path="res://.godot/imported/copper_hammer_Image_2.jpg-82cefc3e4291b5cb45ab326aabb24c9b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "1a96bae3e7b4fb61823a24a319acfe96"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/metal_tools/copper_hammer_Image_2.jpg"
+dest_files=["res://.godot/imported/copper_hammer_Image_2.jpg-82cefc3e4291b5cb45ab326aabb24c9b.ctex"]
 
 [params]
 

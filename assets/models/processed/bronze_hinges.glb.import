@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://oi1mvnadelem"
-valid=false
+path="res://.godot/imported/bronze_hinges.glb-1426e99217bb785995d01c52e441e342.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/bronze_hinges.glb"
+dest_files=["res://.godot/imported/bronze_hinges.glb-1426e99217bb785995d01c52e441e342.scn"]
 
 [params]
 

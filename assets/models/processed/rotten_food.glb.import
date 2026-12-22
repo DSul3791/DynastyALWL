@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://benpwaawahd8x"
-valid=false
+path="res://.godot/imported/rotten_food.glb-a16ed25212bc62ce716d06786a7a6bb4.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/rotten_food.glb"
+dest_files=["res://.godot/imported/rotten_food.glb-a16ed25212bc62ce716d06786a7a6bb4.scn"]
 
 [params]
 

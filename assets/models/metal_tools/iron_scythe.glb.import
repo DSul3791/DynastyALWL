@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bwls4b3yordos"
-valid=false
+path="res://.godot/imported/iron_scythe.glb-036764a531ff97e54a65e0ad92ba56fd.scn"
 
 [deps]
 
 source_file="res://assets/models/metal_tools/iron_scythe.glb"
+dest_files=["res://.godot/imported/iron_scythe.glb-036764a531ff97e54a65e0ad92ba56fd.scn"]
 
 [params]
 

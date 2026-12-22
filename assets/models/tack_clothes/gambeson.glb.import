@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dj37fuas46ecj"
-valid=false
+path="res://.godot/imported/gambeson.glb-dd4ecb112bff3d546bc04c9a43a9e2d8.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/gambeson.glb"
+dest_files=["res://.godot/imported/gambeson.glb-dd4ecb112bff3d546bc04c9a43a9e2d8.scn"]
 
 [params]
 

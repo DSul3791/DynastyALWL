@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cqjfouy77ua0j"
-valid=false
+path="res://.godot/imported/butter.glb-fe69eeffc7c96fb7e3235bc6b600ab2d.scn"
 
 [deps]
 
 source_file="res://assets/models/food_raw/butter.glb"
+dest_files=["res://.godot/imported/butter.glb-fe69eeffc7c96fb7e3235bc6b600ab2d.scn"]
 
 [params]
 

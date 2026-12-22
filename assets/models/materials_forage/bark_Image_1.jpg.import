@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bm7w0e6e7ts4g"
-valid=false
+path="res://.godot/imported/bark_Image_1.jpg-59c0fcf016b15e4cf37363960403fcf0.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a4ae7204b1447cc918f0089267da76f4"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/bark_Image_1.jpg"
+dest_files=["res://.godot/imported/bark_Image_1.jpg-59c0fcf016b15e4cf37363960403fcf0.ctex"]
 
 [params]
 

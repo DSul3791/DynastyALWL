@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bipoup0bptnsv"
-valid=false
+path="res://.godot/imported/haddock.glb-e87467b28bfbfd62ade20a1401d27aef.scn"
 
 [deps]
 
 source_file="res://assets/creatures/haddock/haddock.glb"
+dest_files=["res://.godot/imported/haddock.glb-e87467b28bfbfd62ade20a1401d27aef.scn"]
 
 [params]
 

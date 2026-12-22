@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ddc5pbh3bvcph"
-valid=false
+path="res://.godot/imported/bark_shingle.glb-89b9d2eac619170946643d03dc57104f.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/bark_shingle.glb"
+dest_files=["res://.godot/imported/bark_shingle.glb-89b9d2eac619170946643d03dc57104f.scn"]
 
 [params]
 

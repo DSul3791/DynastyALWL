@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://udyykd5x8c6"
-valid=false
+path="res://.godot/imported/war_saddle_Image_2.jpg-98f8a3806fb628e1c2351793f1863ac7.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "1684832d63f1848aa800b4dcf30ea9ab"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/war_saddle_Image_2.jpg"
+dest_files=["res://.godot/imported/war_saddle_Image_2.jpg-98f8a3806fb628e1c2351793f1863ac7.ctex"]
 
 [params]
 

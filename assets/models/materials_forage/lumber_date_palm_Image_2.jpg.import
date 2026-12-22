@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://csm6yaiucuscc"
-valid=false
+path="res://.godot/imported/lumber_date_palm_Image_2.jpg-9d91de524ee410840145017303c8ea35.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7d3e1529f92f9831e2bd412ff8800b26"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_date_palm_Image_2.jpg"
+dest_files=["res://.godot/imported/lumber_date_palm_Image_2.jpg-9d91de524ee410840145017303c8ea35.ctex"]
 
 [params]
 

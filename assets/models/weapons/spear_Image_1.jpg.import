@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cegxcurh7muwb"
-valid=false
+path="res://.godot/imported/spear_Image_1.jpg-127896fbb3f59f32a3dc781050a1674a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "6929dbf638461bda7e95da0a728f0095"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons/spear_Image_1.jpg"
+dest_files=["res://.godot/imported/spear_Image_1.jpg-127896fbb3f59f32a3dc781050a1674a.ctex"]
 
 [params]
 

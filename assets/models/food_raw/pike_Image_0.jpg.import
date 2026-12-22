@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bb6vbtcym7hjo"
-valid=false
+path="res://.godot/imported/pike_Image_0.jpg-4e6346612ffe38d15ffdab5766e587d8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c2d063d097be6ed4536eefa2eaae1f26"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/pike_Image_0.jpg"
+dest_files=["res://.godot/imported/pike_Image_0.jpg-4e6346612ffe38d15ffdab5766e587d8.ctex"]
 
 [params]
 

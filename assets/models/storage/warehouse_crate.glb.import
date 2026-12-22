@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b06yjt6tbgp3v"
-valid=false
+path="res://.godot/imported/warehouse_crate.glb-c3171dab335dda231bf52ebf39273a0e.scn"
 
 [deps]
 
 source_file="res://assets/models/storage/warehouse_crate.glb"
+dest_files=["res://.godot/imported/warehouse_crate.glb-c3171dab335dda231bf52ebf39273a0e.scn"]
 
 [params]
 

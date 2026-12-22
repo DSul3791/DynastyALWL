@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cvy8h0xg8kurv"
-valid=false
+path="res://.godot/imported/burdock_roots.glb-ec2d7d7b215cd0eaeca77a80b71daf3c.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/burdock_roots.glb"
+dest_files=["res://.godot/imported/burdock_roots.glb-ec2d7d7b215cd0eaeca77a80b71daf3c.scn"]
 
 [params]
 

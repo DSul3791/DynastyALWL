@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://coa8j1w8gtiy5"
-valid=false
+path="res://.godot/imported/leather_Image_0.jpg-2f0201a29fe9f767de769af4827564e4.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "3b20df0eb37120b71c01b38025b36158"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/resources_first/leather_Image_0.jpg"
+dest_files=["res://.godot/imported/leather_Image_0.jpg-2f0201a29fe9f767de769af4827564e4.ctex"]
 
 [params]
 

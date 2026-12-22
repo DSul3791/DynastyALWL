@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://nlm2xh1dpvvg"
-valid=false
+path="res://.godot/imported/truthsage_seed_Image_2.jpg-d739ad224f68f18714698faa9dae4d71.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b761eb8a4db3d1feb7671444e931dc08"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/truthsage_seed_Image_2.jpg"
+dest_files=["res://.godot/imported/truthsage_seed_Image_2.jpg-d739ad224f68f18714698faa9dae4d71.ctex"]
 
 [params]
 

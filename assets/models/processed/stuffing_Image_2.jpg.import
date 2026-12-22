@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1ef80m87bmia"
-valid=false
+path="res://.godot/imported/stuffing_Image_2.jpg-e2437a42a99a21c70c6c9affbdcb111b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "34942ff183f472ea4a3d12ea1ed7b817"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/stuffing_Image_2.jpg"
+dest_files=["res://.godot/imported/stuffing_Image_2.jpg-e2437a42a99a21c70c6c9affbdcb111b.ctex"]
 
 [params]
 

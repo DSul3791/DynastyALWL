@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dhvdu7uu0epg0"
-valid=false
+path="res://.godot/imported/birch_bark.glb-536e3a38f77308c803e8cc03c3ab1e67.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/birch_bark.glb"
+dest_files=["res://.godot/imported/birch_bark.glb-536e3a38f77308c803e8cc03c3ab1e67.scn"]
 
 [params]
 

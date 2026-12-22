@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c81bwxvwjl4y5"
-valid=false
+path="res://.godot/imported/wool_Image_2.jpg-4f431e9861a19a445db654a34206d44d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "244d4f02fdbe4754ab89828b284cf8dc"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/wool_Image_2.jpg"
+dest_files=["res://.godot/imported/wool_Image_2.jpg-4f431e9861a19a445db654a34206d44d.ctex"]
 
 [params]
 

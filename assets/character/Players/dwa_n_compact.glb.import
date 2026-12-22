@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dfa1bc5gcfnyu"
-valid=false
+path="res://.godot/imported/dwa_n_compact.glb-a725e08c25da93c56af90bdd169e9688.scn"
 
 [deps]
 
 source_file="res://assets/character/Players/dwa_n_compact.glb"
+dest_files=["res://.godot/imported/dwa_n_compact.glb-a725e08c25da93c56af90bdd169e9688.scn"]
 
 [params]
 

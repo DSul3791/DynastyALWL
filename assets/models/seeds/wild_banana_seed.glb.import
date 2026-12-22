@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://7dop7n23fed5"
-valid=false
+path="res://.godot/imported/wild_banana_seed.glb-dd6a7ecf7308bd3687f660e93e897730.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/wild_banana_seed.glb"
+dest_files=["res://.godot/imported/wild_banana_seed.glb-dd6a7ecf7308bd3687f660e93e897730.scn"]
 
 [params]
 

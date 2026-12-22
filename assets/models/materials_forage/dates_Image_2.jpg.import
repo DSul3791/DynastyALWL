@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bhqco6l5yjxtw"
-valid=false
+path="res://.godot/imported/dates_Image_2.jpg-99f16f6e9d8dfd719b17dab45a489ed0.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "bab4b1363710c7ced9389e95607d4df2"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/dates_Image_2.jpg"
+dest_files=["res://.godot/imported/dates_Image_2.jpg-99f16f6e9d8dfd719b17dab45a489ed0.ctex"]
 
 [params]
 

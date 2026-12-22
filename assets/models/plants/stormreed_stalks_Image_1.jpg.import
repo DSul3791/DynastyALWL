@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bdfgcno2elfcc"
-valid=false
+path="res://.godot/imported/stormreed_stalks_Image_1.jpg-a92c5e33a91449f5e213d4b62ca77899.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "e4e1d79e8ac6a86f2d8bb9e0d702e1a2"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/stormreed_stalks_Image_1.jpg"
+dest_files=["res://.godot/imported/stormreed_stalks_Image_1.jpg-a92c5e33a91449f5e213d4b62ca77899.ctex"]
 
 [params]
 

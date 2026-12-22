@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b6sk1ovvhtmxg"
-valid=false
+path="res://.godot/imported/tussock_sedge_seed.glb-86afd6c27a0f253ab2746af1b41a153f.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/tussock_sedge_seed.glb"
+dest_files=["res://.godot/imported/tussock_sedge_seed.glb-86afd6c27a0f253ab2746af1b41a153f.scn"]
 
 [params]
 

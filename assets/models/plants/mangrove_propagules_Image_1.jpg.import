@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dy0gv30s6kf7d"
-valid=false
+path="res://.godot/imported/mangrove_propagules_Image_1.jpg-c452fef44bf9234a3ca02d89806ceaef.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "560ea9408851f9046e92c20941950bd0"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/mangrove_propagules_Image_1.jpg"
+dest_files=["res://.godot/imported/mangrove_propagules_Image_1.jpg-c452fef44bf9234a3ca02d89806ceaef.ctex"]
 
 [params]
 

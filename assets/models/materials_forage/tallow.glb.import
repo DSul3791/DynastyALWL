@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://6odhu7kjsx53"
-valid=false
+path="res://.godot/imported/tallow.glb-d0da549e4e3fa93a669a219c158af4f5.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/tallow.glb"
+dest_files=["res://.godot/imported/tallow.glb-d0da549e4e3fa93a669a219c158af4f5.scn"]
 
 [params]
 

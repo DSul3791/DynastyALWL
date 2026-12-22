@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cqu26eso2gfpn"
-valid=false
+path="res://.godot/imported/wicker_bird_cage.glb-945535348a50c11f7367001dc7f9e1e5.scn"
 
 [deps]
 
 source_file="res://assets/models/farm_cages/wicker_bird_cage.glb"
+dest_files=["res://.godot/imported/wicker_bird_cage.glb-945535348a50c11f7367001dc7f9e1e5.scn"]
 
 [params]
 

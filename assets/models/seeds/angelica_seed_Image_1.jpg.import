@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ctouqwdn1m1em"
-valid=false
+path="res://.godot/imported/angelica_seed_Image_1.jpg-a76134e1ecb7d017459ca86b52847504.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "754f917e0a762e938986117e5d5738c6"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/angelica_seed_Image_1.jpg"
+dest_files=["res://.godot/imported/angelica_seed_Image_1.jpg-a76134e1ecb7d017459ca86b52847504.ctex"]
 
 [params]
 

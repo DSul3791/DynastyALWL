@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://de5khnkmqsu6"
-valid=false
+path="res://.godot/imported/smoker_Image_0.jpg-7825bffbe41280665280513353b2ea2e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b7b3215d8a783898eed7b715ce2c89e2"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_more/smoker_Image_0.jpg"
+dest_files=["res://.godot/imported/smoker_Image_0.jpg-7825bffbe41280665280513353b2ea2e.ctex"]
 
 [params]
 

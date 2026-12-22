@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://38vyf74ksuo3"
-valid=false
+path="res://.godot/imported/stone_hoe_Image_2.jpg-c746a408b8b023731a649d42860594a8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "15abece622e38384bd860102f91d343c"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/stone_hoe_Image_2.jpg"
+dest_files=["res://.godot/imported/stone_hoe_Image_2.jpg-c746a408b8b023731a649d42860594a8.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bc3kf3g254ch8"
-valid=false
+path="res://.godot/imported/lumber_acacia.glb-4a4ae939f430fae3ab7cade0f69c97b9.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_acacia.glb"
+dest_files=["res://.godot/imported/lumber_acacia.glb-4a4ae939f430fae3ab7cade0f69c97b9.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dnj8jr3io5fxh"
-valid=false
+path="res://.godot/imported/pear_summer.glb-d9ce8eef2360cc7ca76c75acf619ea77.scn"
 
 [deps]
 
 source_file="res://assets/models/food_raw/pear_summer.glb"
+dest_files=["res://.godot/imported/pear_summer.glb-d9ce8eef2360cc7ca76c75acf619ea77.scn"]
 
 [params]
 

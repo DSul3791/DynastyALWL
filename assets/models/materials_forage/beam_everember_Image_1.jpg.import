@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cpclc2ue8ud5c"
-valid=false
+path="res://.godot/imported/beam_everember_Image_1.jpg-1a9fd5c6927917bb47db84bed81f7779.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "851ba1db3173fb99d7e63d818e01b088"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_everember_Image_1.jpg"
+dest_files=["res://.godot/imported/beam_everember_Image_1.jpg-1a9fd5c6927917bb47db84bed81f7779.ctex"]
 
 [params]
 

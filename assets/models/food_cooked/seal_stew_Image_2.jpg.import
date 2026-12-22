@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2pwe0h63euna"
-valid=false
+path="res://.godot/imported/seal_stew_Image_2.jpg-d6d6a325a038f7f646cfdfbc46cf68d0.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "ebf69408245a6032d7b99743aeed037b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/seal_stew_Image_2.jpg"
+dest_files=["res://.godot/imported/seal_stew_Image_2.jpg-d6d6a325a038f7f646cfdfbc46cf68d0.ctex"]
 
 [params]
 

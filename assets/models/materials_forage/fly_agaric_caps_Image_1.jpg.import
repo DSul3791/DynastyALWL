@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://4vclvu0fo0n2"
-valid=false
+path="res://.godot/imported/fly_agaric_caps_Image_1.jpg-3a3e485b5b111f39f43aca5218917824.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d1fbe1ec0cf8198370c1299f41d58f0d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/fly_agaric_caps_Image_1.jpg"
+dest_files=["res://.godot/imported/fly_agaric_caps_Image_1.jpg-3a3e485b5b111f39f43aca5218917824.ctex"]
 
 [params]
 

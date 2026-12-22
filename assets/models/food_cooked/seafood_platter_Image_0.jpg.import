@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://di2wgwtmkhllh"
-valid=false
+path="res://.godot/imported/seafood_platter_Image_0.jpg-2fb2bb9c5d17f4cf421f8ec5f6427610.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "0be7cab5ca22da7b00438b6ce93011cf"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/seafood_platter_Image_0.jpg"
+dest_files=["res://.godot/imported/seafood_platter_Image_0.jpg-2fb2bb9c5d17f4cf421f8ec5f6427610.ctex"]
 
 [params]
 

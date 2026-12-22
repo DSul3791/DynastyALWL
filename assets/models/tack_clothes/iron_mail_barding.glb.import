@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bdmf10xnnh3ji"
-valid=false
+path="res://.godot/imported/iron_mail_barding.glb-4f1bd99d2e6d0774d297002f0dfa3cec.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/iron_mail_barding.glb"
+dest_files=["res://.godot/imported/iron_mail_barding.glb-4f1bd99d2e6d0774d297002f0dfa3cec.scn"]
 
 [params]
 

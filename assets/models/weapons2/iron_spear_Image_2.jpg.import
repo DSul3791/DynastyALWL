@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bokdrvp8ltykv"
-valid=false
+path="res://.godot/imported/iron_spear_Image_2.jpg-953e1f865b4417e89a7a7f240b971ea3.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d9065eea56f7668823650f71e5f78bbc"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons2/iron_spear_Image_2.jpg"
+dest_files=["res://.godot/imported/iron_spear_Image_2.jpg-953e1f865b4417e89a7a7f240b971ea3.ctex"]
 
 [params]
 

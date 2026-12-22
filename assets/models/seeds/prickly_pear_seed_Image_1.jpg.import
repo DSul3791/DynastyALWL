@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://rdklf4y0aogs"
-valid=false
+path="res://.godot/imported/prickly_pear_seed_Image_1.jpg-f52ca6e95832cce9a5680d4adf84b3ba.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7be8f356d14e38413abec28c77e5c662"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/prickly_pear_seed_Image_1.jpg"
+dest_files=["res://.godot/imported/prickly_pear_seed_Image_1.jpg-f52ca6e95832cce9a5680d4adf84b3ba.ctex"]
 
 [params]
 

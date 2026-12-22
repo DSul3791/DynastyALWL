@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://s0lgprd0ku5m"
-valid=false
+path="res://.godot/imported/rope_halter.glb-4bd78503be67f8f13bfa4d45712ef08c.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/rope_halter.glb"
+dest_files=["res://.godot/imported/rope_halter.glb-4bd78503be67f8f13bfa4d45712ef08c.scn"]
 
 [params]
 

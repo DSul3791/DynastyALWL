@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://1d6jpwygkpj5"
-valid=false
+path="res://.godot/imported/fibre.glb-dbdd93d02091f72bcb50a665c8c1b559.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/fibre.glb"
+dest_files=["res://.godot/imported/fibre.glb-dbdd93d02091f72bcb50a665c8c1b559.scn"]
 
 [params]
 

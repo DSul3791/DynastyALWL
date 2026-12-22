@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cge7rgtm3dmoo"
-valid=false
+path="res://.godot/imported/rose_hips.glb-21e2b56dc0490ff5a89ef095f9688f36.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/rose_hips.glb"
+dest_files=["res://.godot/imported/rose_hips.glb-21e2b56dc0490ff5a89ef095f9688f36.scn"]
 
 [params]
 

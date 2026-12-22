@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dr55c40doagq5"
-valid=false
+path="res://.godot/imported/brick_window_brick_window_base.jpg-701ca7209ad538a48e1e207115612984.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a03c4e8bd5e7266e900c724766df533a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_brick/brick_window_brick_window_base.jpg"
+dest_files=["res://.godot/imported/brick_window_brick_window_base.jpg-701ca7209ad538a48e1e207115612984.ctex"]
 
 [params]
 

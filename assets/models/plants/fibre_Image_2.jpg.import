@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bh0qheij1d8pu"
-valid=false
+path="res://.godot/imported/fibre_Image_2.jpg-2d300af1423725d1b9997a98d679dea8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "4a03eb50c983ae051917175cc590edc8"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/fibre_Image_2.jpg"
+dest_files=["res://.godot/imported/fibre_Image_2.jpg-2d300af1423725d1b9997a98d679dea8.ctex"]
 
 [params]
 

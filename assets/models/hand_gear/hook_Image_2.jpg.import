@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://beed0ioinyt4d"
-valid=false
+path="res://.godot/imported/hook_Image_2.jpg-fc0529d56b2e45d2d5c692ed41fef194.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "ad939e2040faed729809d33f8429637d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/hook_Image_2.jpg"
+dest_files=["res://.godot/imported/hook_Image_2.jpg-fc0529d56b2e45d2d5c692ed41fef194.ctex"]
 
 [params]
 

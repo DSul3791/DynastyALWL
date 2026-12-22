@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://uea87d45tate"
-valid=false
+path="res://.godot/imported/rimecap_caps_Image_1.jpg-3d8e83974ec4c2d934bb7da78105c9a2.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "afc39c4d9553c51e7e3245f274e2deab"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/rimecap_caps_Image_1.jpg"
+dest_files=["res://.godot/imported/rimecap_caps_Image_1.jpg-3d8e83974ec4c2d934bb7da78105c9a2.ctex"]
 
 [params]
 

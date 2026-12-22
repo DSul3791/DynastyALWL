@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2ulildh506y3"
-valid=false
+path="res://.godot/imported/crab_apples_Image_2.jpg-a546a4039457d0317cb82ef4090eb13e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "fed2b649361110cc73ea74004875d9a6"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/crab_apples_Image_2.jpg"
+dest_files=["res://.godot/imported/crab_apples_Image_2.jpg-a546a4039457d0317cb82ef4090eb13e.ctex"]
 
 [params]
 

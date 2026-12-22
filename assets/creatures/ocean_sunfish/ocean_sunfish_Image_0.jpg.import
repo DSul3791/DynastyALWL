@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dikavv5u5nldy"
-valid=false
+path="res://.godot/imported/ocean_sunfish_Image_0.jpg-30f79ed5d6c6b8a57de76ac9d6a0c4f8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7513ff1985adcc37311a2dfda327afbd"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/ocean_sunfish/ocean_sunfish_Image_0.jpg"
+dest_files=["res://.godot/imported/ocean_sunfish_Image_0.jpg-30f79ed5d6c6b8a57de76ac9d6a0c4f8.ctex"]
 
 [params]
 

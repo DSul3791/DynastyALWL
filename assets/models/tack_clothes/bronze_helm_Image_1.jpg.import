@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cas514b0pkj0j"
-valid=false
+path="res://.godot/imported/bronze_helm_Image_1.jpg-3c45ee74c50f6811264e17f6a129e75b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "8fd12a0fd932f080a93267427b283ea3"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/bronze_helm_Image_1.jpg"
+dest_files=["res://.godot/imported/bronze_helm_Image_1.jpg-3c45ee74c50f6811264e17f6a129e75b.ctex"]
 
 [params]
 

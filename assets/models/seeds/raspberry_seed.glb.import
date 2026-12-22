@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b3dpms1ku8hmr"
-valid=false
+path="res://.godot/imported/raspberry_seed.glb-534f5e4aaac4ae129717eda62985bb89.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/raspberry_seed.glb"
+dest_files=["res://.godot/imported/raspberry_seed.glb-534f5e4aaac4ae129717eda62985bb89.scn"]
 
 [params]
 

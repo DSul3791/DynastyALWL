@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bcm72r37ts63"
-valid=false
+path="res://.godot/imported/jerky_Image_1.jpg-52e1f62891544f1e2eeb03dba1c865c4.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "ca4cfcae5a9a79abfd22e04f82e9bb59"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/jerky_Image_1.jpg"
+dest_files=["res://.godot/imported/jerky_Image_1.jpg-52e1f62891544f1e2eeb03dba1c865c4.ctex"]
 
 [params]
 

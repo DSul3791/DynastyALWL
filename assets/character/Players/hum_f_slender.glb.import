@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://fnd630dajdac"
-valid=false
+path="res://.godot/imported/hum_f_slender.glb-15b30d554dfe008efdc0b4854a3440a9.scn"
 
 [deps]
 
 source_file="res://assets/character/Players/hum_f_slender.glb"
+dest_files=["res://.godot/imported/hum_f_slender.glb-15b30d554dfe008efdc0b4854a3440a9.scn"]
 
 [params]
 

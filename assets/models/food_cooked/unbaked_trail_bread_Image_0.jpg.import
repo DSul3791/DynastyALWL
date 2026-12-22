@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bwq2o8xx7opsk"
-valid=false
+path="res://.godot/imported/unbaked_trail_bread_Image_0.jpg-d77966ebed042eb01000bbb9f93a63e1.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c0915f4c1e604c208f7a6bc07abb43a9"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/unbaked_trail_bread_Image_0.jpg"
+dest_files=["res://.godot/imported/unbaked_trail_bread_Image_0.jpg-d77966ebed042eb01000bbb9f93a63e1.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c1f3pnua2kyfp"
-valid=false
+path="res://.godot/imported/beam_maple.glb-c83340c7894e97770cab104c1d0c7e91.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_maple.glb"
+dest_files=["res://.godot/imported/beam_maple.glb-c83340c7894e97770cab104c1d0c7e91.scn"]
 
 [params]
 

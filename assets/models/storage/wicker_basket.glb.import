@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b2late40p4fvc"
-valid=false
+path="res://.godot/imported/wicker_basket.glb-8fefe0bdd67f295de48384627cd2b755.scn"
 
 [deps]
 
 source_file="res://assets/models/storage/wicker_basket.glb"
+dest_files=["res://.godot/imported/wicker_basket.glb-8fefe0bdd67f295de48384627cd2b755.scn"]
 
 [params]
 

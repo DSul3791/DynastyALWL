@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://r22vq4jnpogs"
-valid=false
+path="res://.godot/imported/comfrey_seed.glb-81074bee6e58bae78400c2bd48472935.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/comfrey_seed.glb"
+dest_files=["res://.godot/imported/comfrey_seed.glb-81074bee6e58bae78400c2bd48472935.scn"]
 
 [params]
 

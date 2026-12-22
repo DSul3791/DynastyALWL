@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cqfsl780f3f26"
-valid=false
+path="res://.godot/imported/venison_pie_Image_2.jpg-d6159f8e1a5c28548a8993a09cb395ca.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "44bfd1db01e85ca0e33075ed57b3fb62"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/venison_pie_Image_2.jpg"
+dest_files=["res://.godot/imported/venison_pie_Image_2.jpg-d6159f8e1a5c28548a8993a09cb395ca.ctex"]
 
 [params]
 

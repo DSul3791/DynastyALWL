@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b4c3bnkjvf4af"
-valid=false
+path="res://.godot/imported/mirrorbark_seed_Image_0.jpg-fd123323c9c7ff18c88a81871722d2ab.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "ab38c3aaea8044441bacefe71457978a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/mirrorbark_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/mirrorbark_seed_Image_0.jpg-fd123323c9c7ff18c88a81871722d2ab.ctex"]
 
 [params]
 

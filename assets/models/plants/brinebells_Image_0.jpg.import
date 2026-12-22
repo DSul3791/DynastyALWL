@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b3euh0qmgmov3"
-valid=false
+path="res://.godot/imported/brinebells_Image_0.jpg-a8596d0a5381bbd0a30f7bf163489195.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "5ae442428db965aac228b70afa17c82c"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/brinebells_Image_0.jpg"
+dest_files=["res://.godot/imported/brinebells_Image_0.jpg-a8596d0a5381bbd0a30f7bf163489195.ctex"]
 
 [params]
 

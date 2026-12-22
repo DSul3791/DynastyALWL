@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bgbke57k4v6dl"
-valid=false
+path="res://.godot/imported/wooden_lamp_post_Image_1.jpg-7a1f0cbe8690fb05809bd1b9f90f31d6.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "04057a68d53092e17fc622433463e9a1"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/lights/wooden_lamp_post_Image_1.jpg"
+dest_files=["res://.godot/imported/wooden_lamp_post_Image_1.jpg-7a1f0cbe8690fb05809bd1b9f90f31d6.ctex"]
 
 [params]
 

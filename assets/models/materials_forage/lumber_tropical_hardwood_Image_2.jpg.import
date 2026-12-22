@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dqyi55q7kwknv"
-valid=false
+path="res://.godot/imported/lumber_tropical_hardwood_Image_2.jpg-ab2b97e4b7040fd88be94d64e8f00991.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7d3e1529f92f9831e2bd412ff8800b26"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_tropical_hardwood_Image_2.jpg"
+dest_files=["res://.godot/imported/lumber_tropical_hardwood_Image_2.jpg-ab2b97e4b7040fd88be94d64e8f00991.ctex"]
 
 [params]
 

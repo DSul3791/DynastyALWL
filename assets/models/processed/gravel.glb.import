@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bfrk4hh7p3n1s"
-valid=false
+path="res://.godot/imported/gravel.glb-d0d75bfcd1c03bca63d18b91ee5abc0b.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/gravel.glb"
+dest_files=["res://.godot/imported/gravel.glb-d0d75bfcd1c03bca63d18b91ee5abc0b.scn"]
 
 [params]
 

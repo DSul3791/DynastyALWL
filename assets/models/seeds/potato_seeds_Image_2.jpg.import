@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://657wbiejkfxm"
-valid=false
+path="res://.godot/imported/potato_seeds_Image_2.jpg-0f7d5596799d11cab2f7b1679b29891f.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "84992c0ad2ffb50ad0a6adfdd3c52e19"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/potato_seeds_Image_2.jpg"
+dest_files=["res://.godot/imported/potato_seeds_Image_2.jpg-0f7d5596799d11cab2f7b1679b29891f.ctex"]
 
 [params]
 

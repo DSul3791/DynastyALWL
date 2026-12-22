@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4hovf87gp26p"
-valid=false
+path="res://.godot/imported/cabbage_stew_Image_2.jpg-8901a5c54ad69a5f5ef8be22ff563c33.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b07d20029d7696bfa599c3115bfba0e3"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/cabbage_stew_Image_2.jpg"
+dest_files=["res://.godot/imported/cabbage_stew_Image_2.jpg-8901a5c54ad69a5f5ef8be22ff563c33.ctex"]
 
 [params]
 

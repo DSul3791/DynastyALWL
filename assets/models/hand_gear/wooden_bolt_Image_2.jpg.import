@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ckhvlyrpw6opr"
-valid=false
+path="res://.godot/imported/wooden_bolt_Image_2.jpg-2c86498df6bdeeaf794ef32f7eec04ac.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "4c605e791f3fab30e62064a30c769f00"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/wooden_bolt_Image_2.jpg"
+dest_files=["res://.godot/imported/wooden_bolt_Image_2.jpg-2c86498df6bdeeaf794ef32f7eec04ac.ctex"]
 
 [params]
 

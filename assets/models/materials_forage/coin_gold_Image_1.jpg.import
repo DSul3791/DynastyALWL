@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b80utrncchjbo"
-valid=false
+path="res://.godot/imported/coin_gold_Image_1.jpg-85cfa52ee760a286949197fc53766938.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "54a2720550fb059725728b4efd822c68"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/coin_gold_Image_1.jpg"
+dest_files=["res://.godot/imported/coin_gold_Image_1.jpg-85cfa52ee760a286949197fc53766938.ctex"]
 
 [params]
 

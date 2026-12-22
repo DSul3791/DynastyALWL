@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cns5j24q7cfn3"
-valid=false
+path="res://.godot/imported/sea_bream_Image_0.jpg-d0535a99321c44d57737ff09527be8de.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "49b61bb887656e007b502244d4077539"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/sea_bream/sea_bream_Image_0.jpg"
+dest_files=["res://.godot/imported/sea_bream_Image_0.jpg-d0535a99321c44d57737ff09527be8de.ctex"]
 
 [params]
 

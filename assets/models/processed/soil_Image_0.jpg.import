@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://1wxqymtduw0p"
-valid=false
+path="res://.godot/imported/soil_Image_0.jpg-5745b29c2c5b7ce8f9c244387b190a1a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "84067505f0dcd8270f56f1b67485c3b1"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/soil_Image_0.jpg"
+dest_files=["res://.godot/imported/soil_Image_0.jpg-5745b29c2c5b7ce8f9c244387b190a1a.ctex"]
 
 [params]
 

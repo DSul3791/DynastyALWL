@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://deaduf6570pu0"
-valid=false
+path="res://.godot/imported/morels.glb-ffd2d5fcf7ff2dcbca4c35c8b343d5b6.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/morels.glb"
+dest_files=["res://.godot/imported/morels.glb-ffd2d5fcf7ff2dcbca4c35c8b343d5b6.scn"]
 
 [params]
 

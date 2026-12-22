@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c18jmfj61rglk"
-valid=false
+path="res://.godot/imported/fortified_single.glb-357dfd0a1c032559ce7425157485f539.scn"
 
 [deps]
 
 source_file="res://assets/models/doors/fortified_single.glb"
+dest_files=["res://.godot/imported/fortified_single.glb-357dfd0a1c032559ce7425157485f539.scn"]
 
 [params]
 

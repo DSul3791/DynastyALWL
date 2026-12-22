@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cfsfh8iggfg4u"
-valid=false
+path="res://.godot/imported/engineered_double_left.glb-b0f25ea465dc9940aaf6b05d934fa41d.scn"
 
 [deps]
 
 source_file="res://assets/models/doors/engineered_double_left.glb"
+dest_files=["res://.godot/imported/engineered_double_left.glb-b0f25ea465dc9940aaf6b05d934fa41d.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cwuayt5sv7rs1"
-valid=false
+path="res://.godot/imported/hide_leggings_Image_1.jpg-d496cf379c3f305bc83b55cf9c31de48.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "57a03c440322b28d5e58f6976481dc87"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/hide_leggings_Image_1.jpg"
+dest_files=["res://.godot/imported/hide_leggings_Image_1.jpg-d496cf379c3f305bc83b55cf9c31de48.ctex"]
 
 [params]
 

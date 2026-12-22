@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://crq0wqkjlauw1"
-valid=false
+path="res://.godot/imported/onion.glb-52ae798d65ec112cd7b5b3b676d78467.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/onion.glb"
+dest_files=["res://.godot/imported/onion.glb-52ae798d65ec112cd7b5b3b676d78467.scn"]
 
 [params]
 

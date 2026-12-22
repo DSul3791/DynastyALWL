@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cyivdihfs3w8v"
-valid=false
+path="res://.godot/imported/wooden_crate_Image_1.jpg-4246a210b4cd2a0164d398375c20e28d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "9aeb4ebd9a4a151b1324bfe75faca97c"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/storage/wooden_crate_Image_1.jpg"
+dest_files=["res://.godot/imported/wooden_crate_Image_1.jpg-4246a210b4cd2a0164d398375c20e28d.ctex"]
 
 [params]
 

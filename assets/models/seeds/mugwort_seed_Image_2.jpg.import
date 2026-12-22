@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://delrf8jj704u5"
-valid=false
+path="res://.godot/imported/mugwort_seed_Image_2.jpg-f8d1abf5a39e05d4471bdf0f5d3cf469.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b761eb8a4db3d1feb7671444e931dc08"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/mugwort_seed_Image_2.jpg"
+dest_files=["res://.godot/imported/mugwort_seed_Image_2.jpg-f8d1abf5a39e05d4471bdf0f5d3cf469.ctex"]
 
 [params]
 

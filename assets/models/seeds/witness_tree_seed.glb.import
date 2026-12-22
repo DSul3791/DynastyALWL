@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dwjeus2ydh6ef"
-valid=false
+path="res://.godot/imported/witness_tree_seed.glb-c333fe4db1743586c28ba6af48be48a0.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/witness_tree_seed.glb"
+dest_files=["res://.godot/imported/witness_tree_seed.glb-c333fe4db1743586c28ba6af48be48a0.scn"]
 
 [params]
 

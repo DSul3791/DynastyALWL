@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cr1lghir8upy7"
-valid=false
+path="res://.godot/imported/studded_leather_trousers_Image_2.jpg-62886989d240c07bb2f030f3eb6b0077.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "da8b8beaad2a5520e47759f276e0a6fa"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/studded_leather_trousers_Image_2.jpg"
+dest_files=["res://.godot/imported/studded_leather_trousers_Image_2.jpg-62886989d240c07bb2f030f3eb6b0077.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://0csby3d2c1xd"
-valid=false
+path="res://.godot/imported/wild_rose_seed_Image_0.jpg-6322b834bcd004d186d2233c737eacec.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "ce76cdd62db58eb58a1db889f894e9c1"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/wild_rose_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/wild_rose_seed_Image_0.jpg-6322b834bcd004d186d2233c737eacec.ctex"]
 
 [params]
 

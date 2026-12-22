@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bk7p3sham2h3v"
-valid=false
+path="res://.godot/imported/sunsilver_leaves_Image_2.jpg-3fb3eefcad09dff506c3bae38a4723bc.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "bd29889c203a01ab08a50ab954e0a56f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/sunsilver_leaves_Image_2.jpg"
+dest_files=["res://.godot/imported/sunsilver_leaves_Image_2.jpg-3fb3eefcad09dff506c3bae38a4723bc.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cgvi5xtk42j6x"
-valid=false
+path="res://.godot/imported/blackthorn_seed_Image_1.jpg-7e09dc2e45fd87f2eb2aec4c50fa56f2.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "9e244f8e9b29ed3a12ed835d81a0e16d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/blackthorn_seed_Image_1.jpg"
+dest_files=["res://.godot/imported/blackthorn_seed_Image_1.jpg-7e09dc2e45fd87f2eb2aec4c50fa56f2.ctex"]
 
 [params]
 

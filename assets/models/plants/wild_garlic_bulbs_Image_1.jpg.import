@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dk1ye5c63kw38"
-valid=false
+path="res://.godot/imported/wild_garlic_bulbs_Image_1.jpg-e2e2c2520385ccbe856518522cba2a02.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f96356805c453a5595ee4c5fa6e697d6"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/wild_garlic_bulbs_Image_1.jpg"
+dest_files=["res://.godot/imported/wild_garlic_bulbs_Image_1.jpg-e2e2c2520385ccbe856518522cba2a02.ctex"]
 
 [params]
 

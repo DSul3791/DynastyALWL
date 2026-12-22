@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b8wxw0hualgor"
-valid=false
+path="res://.godot/imported/coconut_palm_seed_Image_2.jpg-4778b837cb3192ba2438f6098b878e52.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "351aeca83b3912ad2436f4c791572223"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/coconut_palm_seed_Image_2.jpg"
+dest_files=["res://.godot/imported/coconut_palm_seed_Image_2.jpg-4778b837cb3192ba2438f6098b878e52.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b5ek0b0o0ecfr"
-valid=false
+path="res://.godot/imported/thatch_grass_seed.glb-02a6f5c3e111b59237a7377dd57d177b.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/thatch_grass_seed.glb"
+dest_files=["res://.godot/imported/thatch_grass_seed.glb-02a6f5c3e111b59237a7377dd57d177b.scn"]
 
 [params]
 

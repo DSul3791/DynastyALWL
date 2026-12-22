@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cn0ucykiack2"
-valid=false
+path="res://.godot/imported/garnet.glb-01c2d5aeae3a69ed71b5d57a8b04c10e.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/garnet.glb"
+dest_files=["res://.godot/imported/garnet.glb-01c2d5aeae3a69ed71b5d57a8b04c10e.scn"]
 
 [params]
 

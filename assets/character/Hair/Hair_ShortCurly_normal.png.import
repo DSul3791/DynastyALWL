@@ -3,7 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0cn1wlriq0b0"
-valid=false
+path.s3tc="res://.godot/imported/Hair_ShortCurly_normal.png-5b91705c698e2ff618eb39a1d840627d.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 generator_parameters={
 "md5": "e845db79ab6318a1879dc0bcb00c8bff"
 }
@@ -11,6 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Hair/Hair_ShortCurly_normal.png"
+dest_files=["res://.godot/imported/Hair_ShortCurly_normal.png-5b91705c698e2ff618eb39a1d840627d.s3tc.ctex"]
 
 [params]
 

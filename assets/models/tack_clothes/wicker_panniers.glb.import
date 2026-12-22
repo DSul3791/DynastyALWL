@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ddpcdmbri8mdv"
-valid=false
+path="res://.godot/imported/wicker_panniers.glb-b44edd49d77a152ee1fa27c60e9aee06.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/wicker_panniers.glb"
+dest_files=["res://.godot/imported/wicker_panniers.glb-b44edd49d77a152ee1fa27c60e9aee06.scn"]
 
 [params]
 

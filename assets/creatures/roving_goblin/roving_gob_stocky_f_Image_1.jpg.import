@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bnskdttjpy8f3"
-valid=false
+path="res://.godot/imported/roving_gob_stocky_f_Image_1.jpg-7d6ee240d3f200b4ea7ad8e708d21edf.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "ad7aa6a3cc65b4fcd286482d6c087185"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/roving_goblin/roving_gob_stocky_f_Image_1.jpg"
+dest_files=["res://.godot/imported/roving_gob_stocky_f_Image_1.jpg-7d6ee240d3f200b4ea7ad8e708d21edf.ctex"]
 
 [params]
 

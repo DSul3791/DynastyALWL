@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b34wn8so4jpxx"
-valid=false
+path="res://.godot/imported/iron_torch_stand_Image_0.jpg-0478c9bc7fe283b86a476edca89baea8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a656baddcf7e2b53ce17e8a1271f6b50"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/lights/iron_torch_stand_Image_0.jpg"
+dest_files=["res://.godot/imported/iron_torch_stand_Image_0.jpg-0478c9bc7fe283b86a476edca89baea8.ctex"]
 
 [params]
 

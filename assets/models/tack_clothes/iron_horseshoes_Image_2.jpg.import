@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://4rlty3e78by0"
-valid=false
+path="res://.godot/imported/iron_horseshoes_Image_2.jpg-9640bf5579b213a70b1f262fb205cc32.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "eca3d3718696d4175b010095d88f8b5b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/iron_horseshoes_Image_2.jpg"
+dest_files=["res://.godot/imported/iron_horseshoes_Image_2.jpg-9640bf5579b213a70b1f262fb205cc32.ctex"]
 
 [params]
 

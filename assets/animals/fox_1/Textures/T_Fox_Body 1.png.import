@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dga03agylqm7e"
-valid=false
+path="res://.godot/imported/T_Fox_Body 1.png-eaaaca83b0c02c9c7482759f17094316.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/fox_1/Textures/T_Fox_Body 1.png"
+dest_files=["res://.godot/imported/T_Fox_Body 1.png-eaaaca83b0c02c9c7482759f17094316.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c08frtlvy0ee"
-valid=false
+path="res://.godot/imported/iron_mail_barding_Image_0.jpg-6eb6bf0fd49c27b48cf23219bbd2e19c.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "bb56a2407822585589b4eb4d02296869"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/iron_mail_barding_Image_0.jpg"
+dest_files=["res://.godot/imported/iron_mail_barding_Image_0.jpg-6eb6bf0fd49c27b48cf23219bbd2e19c.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bnpdiiorv4sm0"
-valid=false
+path="res://.godot/imported/megaparrot_perched_Image_0.jpg-7ef35f7f24b10a230abcf7c9fb4e622d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "358a77e4e4e912266e9e70cfd0754a36"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/megaparrot/megaparrot_perched_Image_0.jpg"
+dest_files=["res://.godot/imported/megaparrot_perched_Image_0.jpg-7ef35f7f24b10a230abcf7c9fb4e622d.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cjlqysl4ose20"
-valid=false
+path="res://.godot/imported/raspberry_leaves.glb-3bd5532271d3f66eb838723ad8f1e20e.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/raspberry_leaves.glb"
+dest_files=["res://.godot/imported/raspberry_leaves.glb-3bd5532271d3f66eb838723ad8f1e20e.scn"]
 
 [params]
 

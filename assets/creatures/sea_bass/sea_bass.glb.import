@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://2ymmc3qrdqb1"
-valid=false
+path="res://.godot/imported/sea_bass.glb-b7de102d0d4ecdadfccc34a238f871d5.scn"
 
 [deps]
 
 source_file="res://assets/creatures/sea_bass/sea_bass.glb"
+dest_files=["res://.godot/imported/sea_bass.glb-b7de102d0d4ecdadfccc34a238f871d5.scn"]
 
 [params]
 

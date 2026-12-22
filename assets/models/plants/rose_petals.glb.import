@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dtnqu7py7bf4g"
-valid=false
+path="res://.godot/imported/rose_petals.glb-219a2c30616c44def4af131395b70311.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/rose_petals.glb"
+dest_files=["res://.godot/imported/rose_petals.glb-219a2c30616c44def4af131395b70311.scn"]
 
 [params]
 

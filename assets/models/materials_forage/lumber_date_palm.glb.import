@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://vsvkxgdw8a6e"
-valid=false
+path="res://.godot/imported/lumber_date_palm.glb-496dc0bb4f020bec24462d0bd0b21d0d.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_date_palm.glb"
+dest_files=["res://.godot/imported/lumber_date_palm.glb-496dc0bb4f020bec24462d0bd0b21d0d.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://djggm1yvjy77d"
-valid=false
+path="res://.godot/imported/lumber_alder_Image_0.jpg-f5047acc09a65995d959d08c6ac5c344.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c0ca61e719cb0f51db4b0dc3fbe6f38f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_alder_Image_0.jpg"
+dest_files=["res://.godot/imported/lumber_alder_Image_0.jpg-f5047acc09a65995d959d08c6ac5c344.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://pjet6mgmmww3"
-valid=false
+path="res://.godot/imported/copper_hoe.glb-0ee5574ec3246bfb65fec8b81b51a3f7.scn"
 
 [deps]
 
 source_file="res://assets/models/metal_tools/copper_hoe.glb"
+dest_files=["res://.godot/imported/copper_hoe.glb-0ee5574ec3246bfb65fec8b81b51a3f7.scn"]
 
 [params]
 

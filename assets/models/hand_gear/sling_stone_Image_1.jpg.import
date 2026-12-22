@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://w4724aakmvjm"
-valid=false
+path="res://.godot/imported/sling_stone_Image_1.jpg-311befa1ab64fbc12c1bfaf2ca06a64a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d87dd7417c8d8faff9e392c65abde4da"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/sling_stone_Image_1.jpg"
+dest_files=["res://.godot/imported/sling_stone_Image_1.jpg-311befa1ab64fbc12c1bfaf2ca06a64a.ctex"]
 
 [params]
 

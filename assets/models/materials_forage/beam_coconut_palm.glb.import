@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bfhkitaxt2otr"
-valid=false
+path="res://.godot/imported/beam_coconut_palm.glb-4f76710fa904d65070f787f36ffbf32d.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_coconut_palm.glb"
+dest_files=["res://.godot/imported/beam_coconut_palm.glb-4f76710fa904d65070f787f36ffbf32d.scn"]
 
 [params]
 

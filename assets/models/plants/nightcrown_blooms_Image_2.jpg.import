@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://clctk8tg4ip1q"
-valid=false
+path="res://.godot/imported/nightcrown_blooms_Image_2.jpg-29655bc615aa8d0f0891ac3a6a764faa.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c5412633ed0fa8b5e4bab883beee051b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/nightcrown_blooms_Image_2.jpg"
+dest_files=["res://.godot/imported/nightcrown_blooms_Image_2.jpg-29655bc615aa8d0f0891ac3a6a764faa.ctex"]
 
 [params]
 

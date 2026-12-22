@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dltphmcubiud0"
-valid=false
+path="res://.godot/imported/hinges.glb-1ace370235b1948095dca1caa3088c1f.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/hinges.glb"
+dest_files=["res://.godot/imported/hinges.glb-1ace370235b1948095dca1caa3088c1f.scn"]
 
 [params]
 

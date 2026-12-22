@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cfskimq83ltpc"
-valid=false
+path="res://.godot/imported/sloes.glb-26299334c35d0bb998a79f9bc61cefe4.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/sloes.glb"
+dest_files=["res://.godot/imported/sloes.glb-26299334c35d0bb998a79f9bc61cefe4.scn"]
 
 [params]
 

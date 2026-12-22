@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bhwmu16didjs7"
-valid=false
+path="res://.godot/imported/wooden_shovel_medium_Image_0.jpg-ddf391a13266e17c079cd0c793ee8912.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "8900cc4c39afeda57f02e2e8cd46bd71"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/wooden_shovel_medium_Image_0.jpg"
+dest_files=["res://.godot/imported/wooden_shovel_medium_Image_0.jpg-ddf391a13266e17c079cd0c793ee8912.ctex"]
 
 [params]
 

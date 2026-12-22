@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cxmdsolipgx2t"
-valid=false
+path="res://.godot/imported/mussel_stew_Image_2.jpg-80d03ad518790cf642a9a0ebc06d8981.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "8a2442e3cbcd79a255a360684a197860"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/mussel_stew_Image_2.jpg"
+dest_files=["res://.godot/imported/mussel_stew_Image_2.jpg-80d03ad518790cf642a9a0ebc06d8981.ctex"]
 
 [params]
 

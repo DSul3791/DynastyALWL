@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://10bclrl80xwu"
-valid=false
+path="res://.godot/imported/potato.glb-17a18cc612729df4568552b3f3de1e68.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/potato.glb"
+dest_files=["res://.godot/imported/potato.glb-17a18cc612729df4568552b3f3de1e68.scn"]
 
 [params]
 

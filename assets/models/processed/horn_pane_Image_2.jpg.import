@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://1vnmdbmv82ke"
-valid=false
+path="res://.godot/imported/horn_pane_Image_2.jpg-86f471721b9f006affc147a8c7a2de8e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "e19999de11f5bb92625f995448aa356d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/horn_pane_Image_2.jpg"
+dest_files=["res://.godot/imported/horn_pane_Image_2.jpg-86f471721b9f006affc147a8c7a2de8e.ctex"]
 
 [params]
 

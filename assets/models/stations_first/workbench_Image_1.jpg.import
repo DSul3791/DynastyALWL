@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://sy4qp6j3ap5j"
-valid=false
+path="res://.godot/imported/workbench_Image_1.jpg-9caeca2e9abdae49ac3eef823e79c77d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "40ac42067b2da7ac4510730f05ea8e4d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_first/workbench_Image_1.jpg"
+dest_files=["res://.godot/imported/workbench_Image_1.jpg-9caeca2e9abdae49ac3eef823e79c77d.ctex"]
 
 [params]
 

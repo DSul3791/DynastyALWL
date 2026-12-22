@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dqtciym6tgyno"
-valid=false
+path="res://.godot/imported/wooden_shelf.glb-0cbeef1eb89df2dfeebdf533ce7983f7.scn"
 
 [deps]
 
 source_file="res://assets/models/furniture/wooden_shelf.glb"
+dest_files=["res://.godot/imported/wooden_shelf.glb-0cbeef1eb89df2dfeebdf533ce7983f7.scn"]
 
 [params]
 

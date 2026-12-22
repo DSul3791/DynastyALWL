@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://psynsmdvv44p"
-valid=false
+path="res://.godot/imported/rye_flatbread.glb-2b0683266f8b777c0add14d5e332840d.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/rye_flatbread.glb"
+dest_files=["res://.godot/imported/rye_flatbread.glb-2b0683266f8b777c0add14d5e332840d.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cuhu56n1rbg4y"
-valid=false
+path="res://.godot/imported/withies_Image_0.jpg-53da526512abc73612af601d5951b90b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "60ad6b4a45c6df73c92b9163b40826eb"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/withies_Image_0.jpg"
+dest_files=["res://.godot/imported/withies_Image_0.jpg-53da526512abc73612af601d5951b90b.ctex"]
 
 [params]
 

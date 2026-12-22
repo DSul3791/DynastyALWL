@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cp1xcp20u7cnn"
-valid=false
+path="res://.godot/imported/rowan_seed_Image_2.jpg-e4a9e78b0749252969cd93c2d6b97a92.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "47673aee560a3e002055b544daf16e97"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/rowan_seed_Image_2.jpg"
+dest_files=["res://.godot/imported/rowan_seed_Image_2.jpg-e4a9e78b0749252969cd93c2d6b97a92.ctex"]
 
 [params]
 

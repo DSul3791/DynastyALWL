@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bwck7ttapeejy"
-valid=false
+path="res://.godot/imported/mixed_grill_platter.glb-fd5291a00ff5fe778060926b3870464b.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/mixed_grill_platter.glb"
+dest_files=["res://.godot/imported/mixed_grill_platter.glb-fd5291a00ff5fe778060926b3870464b.scn"]
 
 [params]
 

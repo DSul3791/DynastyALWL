@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://yb4kuu8qs75q"
-valid=false
+path="res://.godot/imported/cattail_seed.glb-0886ee944e5082fd555b3356403a15ff.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/cattail_seed.glb"
+dest_files=["res://.godot/imported/cattail_seed.glb-0886ee944e5082fd555b3356403a15ff.scn"]
 
 [params]
 

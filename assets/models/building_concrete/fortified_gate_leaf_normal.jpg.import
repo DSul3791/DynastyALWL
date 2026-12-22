@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bqniw6vpe6t2f"
-valid=false
+path="res://.godot/imported/fortified_gate_leaf_normal.jpg-b239b79b00edc04f719d2b074b78a67a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "5c188cd5b8974c8e1af1e53d11f62d4e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_concrete/fortified_gate_leaf_normal.jpg"
+dest_files=["res://.godot/imported/fortified_gate_leaf_normal.jpg-b239b79b00edc04f719d2b074b78a67a.ctex"]
 
 [params]
 

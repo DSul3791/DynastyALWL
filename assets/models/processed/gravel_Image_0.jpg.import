@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cy1wqnx1k2j1s"
-valid=false
+path="res://.godot/imported/gravel_Image_0.jpg-917add49cb2837a45d4f85ad86f5b9d0.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "05d35a40d6899129bbc98e161dae39d0"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/gravel_Image_0.jpg"
+dest_files=["res://.godot/imported/gravel_Image_0.jpg-917add49cb2837a45d4f85ad86f5b9d0.ctex"]
 
 [params]
 

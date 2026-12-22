@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://rl2nxamhfq1v"
-valid=false
+path="res://.godot/imported/ghost_m_gaunt_Image_1.jpg-1b8dd7c93fa1a5767acf42b772d457f1.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "30eead1d0b38f76a843a911dbbb19f71"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Ghosts/ghost_m_gaunt_Image_1.jpg"
+dest_files=["res://.godot/imported/ghost_m_gaunt_Image_1.jpg-1b8dd7c93fa1a5767acf42b772d457f1.ctex"]
 
 [params]
 

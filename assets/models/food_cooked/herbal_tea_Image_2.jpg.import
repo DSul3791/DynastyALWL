@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cke4y48kpmxqg"
-valid=false
+path="res://.godot/imported/herbal_tea_Image_2.jpg-f1ffd8215af4f039270805a7b5af4757.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "00e0a1a06e144361343308133669e24f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/herbal_tea_Image_2.jpg"
+dest_files=["res://.godot/imported/herbal_tea_Image_2.jpg-f1ffd8215af4f039270805a7b5af4757.ctex"]
 
 [params]
 
