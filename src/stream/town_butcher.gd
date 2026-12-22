@@ -185,7 +185,7 @@ func _sets(t: Dictionary, b: Dictionary, r: Dictionary, most: int) -> int:
 
 			continue   # filled at the sea, as many as the batch wants
 
-		sets = mini(sets, _count(t, item) / n)
+		sets = mini(sets, floori(float(_count(t, item)) / float(n)))
 
 	return sets
 
@@ -252,7 +252,7 @@ func meat_wanted(t: Dictionary) -> int:
 		if town._yard_count(t, str(r["gives"][0])) >= int(row.get("keep", 20)):
 			continue
 
-		var sets: int = int(row.get("batch", 4)) if salt == 0 else mini(int(row.get("batch", 4)), salt_left / salt)
+		var sets: int = int(row.get("batch", 4)) if salt == 0 else mini(int(row.get("batch", 4)), floori(float(salt_left) / float(salt)))
 		salt_left -= sets * salt
 		n += sets * meat
 
