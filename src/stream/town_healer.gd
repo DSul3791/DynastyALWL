@@ -18,6 +18,8 @@ var town:   # ServerTown
 		return _host.get_ref()
 var cfg: Dictionary = {}
 var roll: Callable = Callable()   # () -> 0..1; tests set it. Default randf
+var _offers: Dictionary = {}       # peer -> {"npc", "items"}: the cures shown when the talk opened (a choice reads this, never the pack now)
+var _pass: Dictionary = {}         # peer -> npc id: "Something else." chosen; their next talk opens the normal tree (board word, goods, crew help)
 
 
 func _init(host) -> void:
@@ -38,7 +40,14 @@ func sick_kind(npc_id: String) -> String:
 		return ""
 
 	var t: Dictionary = town.town_of(str(rec.get("town", "")))
-	return str(t.get("sick", {}).get(npc_id, {}).get("kind", ""))
+	var row: Dictionary = t.get("sick", {}).get(npc_id, {})
+
+	if not row.is_empty() and town._day(town._now()) - int(row.get("day", 0)) >= int(cfg.get("alone_days", 3)):
+		(t["sick"] as Dictionary).erase(npc_id)   # well alone on time, also when no wage day came between (days off)
+		town._dirty = true
+		return ""
+
+	return str(row.get("kind", ""))
 
 
 # Once a game day, at the wage pay: the long sick get well alone, then new sickness, up to the town's most.
@@ -112,26 +121,54 @@ func healer_greeting(peer: int, t: Dictionary) -> String:
 	return str(cfg.get("say_healer", ""))
 
 
-# Talk with a sick person (server_dialogue.gd sick_talk). choice < 0 opens: they say what they need, with a choice per cure in the pack and
-# Goodbye. A choice gives that cure. {} when this NPC is not sick (the normal talk goes on).
+# Talk with a sick person (server_dialogue.gd sick_talk). choice < 0 opens: they say what they need, with a choice per cure in the pack,
+# "Something else." and Goodbye. A choice reads the list shown when the talk opened. {} when this NPC is not sick, when the open talk is not
+# this list (a normal talk left open), or after "Something else." (the normal talk goes on: board word, goods, crew help).
 func talk(peer: int, npc_id: String, choice: int) -> Dictionary:
+	if choice < 0:
+		_offers.erase(peer)
+
+		if str(_pass.get(peer, "")) == npc_id:
+			_pass.erase(peer)
+			return {}
+
 	var kind_id: String = sick_kind(npc_id)
 
 	if kind_id == "" or town.items == null:
+		_offers.erase(peer)
 		return {}
 
 	var kind: Dictionary = cfg["kinds"][kind_id]
-	var have: Array = (kind.get("cures", []) as Array).filter(func(c): return town.items.count_fill_for(peer, str(c)) > 0)
-
-	if choice >= 0 and choice < have.size():
-		return {"text": give(peer, npc_id, str(have[choice])), "choices": [], "end": true}
 
 	if choice >= 0:
+		var offer: Dictionary = _offers.get(peer, {})
+		_offers.erase(peer)
+
+		if offer.is_empty() or str(offer["npc"]) != npc_id:
+			return {}
+
+		var shown: Array = offer["items"]
+
+		if choice < shown.size():
+			return {"text": give(peer, npc_id, str(shown[choice])), "choices": [], "end": true}
+
+		if choice == shown.size():
+			_pass[peer] = npc_id
+			return {"text": "Yes? Ask me, then.", "choices": [], "end": true}
+
 		return {"text": "", "choices": [], "end": true}
 
+	var have: Array = (kind.get("cures", []) as Array).filter(func(c): return town.items.count_fill_for(peer, str(c)) > 0)
+	_offers[peer] = {"npc": npc_id, "items": have}
 	var choices: Array = have.map(func(c): return (str(kind.get("give", "%s")) % town.items.table.name_of(town.items.table.number_of(str(c)))) if str(kind.get("give", "")).contains("%s") else str(kind.get("give", "")))
+	choices.append("Something else.")
 	choices.append("Goodbye.")
 	return {"text": str(kind.get("ask", "")) + ("" if not have.is_empty() else " " + str(cfg.get("say_none", ""))), "choices": choices, "end": false}
+
+
+func peer_left(peer: int) -> void:
+	_offers.erase(peer)
+	_pass.erase(peer)
 
 
 # One dose of `item_id` from the player's pack to the sick person. What the person says.

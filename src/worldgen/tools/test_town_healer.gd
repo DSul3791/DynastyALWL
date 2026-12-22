@@ -116,12 +116,18 @@ func _init() -> void:
 	var who: String = str((t["sick"] as Dictionary).keys()[0])
 	t["sick"][who]["kind"] = "fever"
 	check(healer.talk(1, who, -1)["text"].contains(str(healer.cfg["say_none"])), "with nothing that helps, the person says so")
+	town.items.pack[1] = {"willow_bark_tea": 1}
+	check(healer.talk(1, who, 1)["text"] == "" and int(town.items.pack[1]["willow_bark_tea"]) == 1, "a tea that came after the talk opened is not given by Goodbye (the list shown is kept)")
+	check(healer.talk(1, who, 0).is_empty(), "a choice with no sick list open goes to the normal talk")
+	healer.talk(1, who, -1)
+	check(healer.talk(1, who, 1)["end"] and healer.talk(1, who, -1).is_empty(), "Something else: the next talk opens the normal tree (board word, goods)")
+	check(not healer.talk(1, who, -1).is_empty(), "and the talk after that is the sick list again")
 	check(healer.give(1, who, "bandage") == str(healer.cfg["say_none"]), "a bandage does not cure a fever")
 
 	town.items.pack[1] = {"willow_bark_tea": 3}
 	town.items.pack[2] = {"willow_bark_tea": 1}
 	var opened: Dictionary = healer.talk(1, who, -1)
-	check((opened["choices"] as Array).size() == 2 and str(opened["choices"][0]).contains("Willow bark tea"), "one choice for the tea in the pack, and Goodbye")
+	check((opened["choices"] as Array).size() == 3 and str(opened["choices"][0]).contains("Willow bark tea"), "one choice for the tea in the pack, Something else and Goodbye")
 	check(healer.talk(1, who, 0)["text"] == str(healer.cfg["say_dose"]), "the first dose at low Cooking helps, one more is needed")
 	check(int(town.items.pack[1]["willow_bark_tea"]) == 2, "the dose came out of the pack")
 	check(healer.give(2, who, "willow_bark_tea") == str(healer.cfg["say_wait"]), "a second dose too soon is refused, from anyone")
@@ -143,7 +149,9 @@ func _init() -> void:
 
 	healer.roll = func() -> float: return 0.99   # nobody new falls sick
 	t["sick"]["npc5"] = {"kind": "stomach", "day": 0, "dose": {}, "last_s": -1.0e9}
+	t["sick"]["npc6"] = {"kind": "fever", "day": 0, "dose": {}, "last_s": -1.0e9}
 	town.now_s = 3.0 * 86400.0
+	check(healer.sick_kind("npc6") == "", "well alone on the third day with no wage day between (a day off)")
 	healer.day(t)
 	check(not (t["sick"] as Dictionary).has("npc5"), "after 3 game days a sick person is well alone")
 	check(healer.list_text(t) == str(healer.cfg["say_list_none"]), "with nobody sick, the keeper says so")
