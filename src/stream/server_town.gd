@@ -545,6 +545,41 @@ func town_at(x: float, z: float) -> Dictionary:
 	return {}
 
 
+# Goblin raids on the town (TODO.md G4, server_raiders.gd _maybe_town_band): every town with a founding stone, where it stands, and its funds.
+func raid_targets() -> Array:
+	var out: Array = []
+
+	for t in towns:
+		if t.has("centre"):
+			var x: float = float(t["centre"]["stone"][0])
+			var z: float = float(t["centre"]["stone"][1])
+			out.append({"id": str(t["id"]), "pos": Vector3(x, float(ground_height.call(x, z)) if ground_height.is_valid() else 0.0, z), "funds": int(t.get("funds_copper", 0))})
+
+	return out
+
+
+# A town raid is over: "won" (routed, or half the band killed or hurt) pays raids.loot_per_goblin copper a goblin as loot where the band
+# broke; "lost" takes raids.loss_share of the funds (at most loss_max) to the band's den, where a player who tracks them can take it back.
+# Returns the copper to drop (the caller lays it as coin_copper); the town log says what happened.
+func raid_end(id: String, result: String, n: int) -> int:
+	var t: Dictionary = town_of(id)
+	var rc: Dictionary = cfg.get("raids", {})
+
+	if t.is_empty():
+		return 0
+
+	_dirty = true
+
+	if result == "won":
+		_log(t, "the guards and the folk drove off a band of %d goblins; they left loot behind" % n)
+		return n * int(rc.get("loot_per_goblin", 5))
+
+	var lost: int = mini(floori(float(t.get("funds_copper", 0)) * float(rc.get("loss_share", 0.1))), int(rc.get("loss_max", 300)))
+	t["funds_copper"] = int(t.get("funds_copper", 0)) - lost
+	_log(t, "a band of %d goblins raided the town and got away with %d copper; funds %d copper" % [n, lost, int(t["funds_copper"])])
+	return lost
+
+
 func town_of(id: String) -> Dictionary:
 	for t in towns:
 		if str(t["id"]) == id:
