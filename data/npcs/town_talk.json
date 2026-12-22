@@ -685,6 +685,28 @@
 							"goto": "who"
 						},
 						{
+							"text": "Any news?",
+							"goto": "news"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"news": {
+					"text": "No news today.",
+					"effects": [
+						{
+							"inn_rumour": true
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
 							"text": "Goodbye.",
 							"goto": "bye"
 						}

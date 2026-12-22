@@ -121,6 +121,20 @@ func _server() -> void:
 	players.set_look(1, "Ann B", "body_1", "code1")
 	check(looks.is_empty(), "a second look within a second is ignored (no flood of reliable looks)")
 	check(PlayersScript.clean_name("a\nb\tc") == "a b c", "control characters in a name become spaces")
+	check(PlayersScript.clean_name("a" + String.chr(0x2028) + "b") == "a b", "a line separator in a name becomes a space (no fake title line)")
+	# R-SKILLS-TITLES: the trade title goes as a second name line, and a changed title is told again at once.
+	var titles: Dictionary = {}
+	players.title_of = func(p) -> String: return str(titles.get(p, ""))
+	looks.clear()
+	players.retitle(1)
+	check(looks.is_empty(), "no title change: nothing is sent")
+	titles[1] = "Master Woodsman"
+	players.retitle(1)
+	var ann: Array = looks.filter(func(l): return int(l[1]) == 1)
+	check(not ann.is_empty() and str(ann[0][2]) == "Ann\nMaster Woodsman", "a new title goes to the others under the name (%s)" % str(ann))
+	looks.clear()
+	players.retitle(1)
+	check(looks.is_empty(), "the same title again: nothing is sent")
 	clock[0] = 1200
 	players.tick(0.2)
 	var to_peer: Dictionary = {}
@@ -391,6 +405,9 @@ func _client() -> void:
 
 	var node: Node3D = body["node"]
 	check((node.get_node("Name") as Label3D).text == "Dana", "the name is over the head")
+	view.on_look(7, "Dana\nExpert Miner", "body_1", "", PackedInt32Array())
+	check(view._bodies.get(7, {}).get("node") == node and (node.get_node("Name") as Label3D).text == "Dana\nExpert Miner", "a new title rewrites the label on the same body (R-SKILLS-TITLES)")
+	check(str(view.drawn()[0]["name"]) == "Dana", "the name alone stays the player's name")
 	# R-PLAYER-NAME-HIDE: crouching or crawling hides the name; standing or asleep shows it.
 	for row in [[1, false, "crouching"], [3, false, "crawling"], [3 | PlayerViewScript.ASLEEP, true, "asleep"], [1 | PlayerViewScript.SWIM, true, "swimming"], [0, true, "standing"]]:
 		body["state"] = int(row[0])

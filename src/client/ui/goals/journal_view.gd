@@ -242,9 +242,9 @@ func _show() -> void:
 	_frame.queue_redraw()
 
 
-# The skills message arrived (inventory_view.gd _on_skills): a Skills page on show reads the new levels.
+# The skills message arrived (inventory_view.gd _on_skills): a Skills page or the Index (Best line, your level) on show reads the new levels.
 func refresh_skills() -> void:
-	if open and page == SKILLS:
+	if open and page in [SKILLS, INDEX]:
 		_show()
 
 
@@ -383,6 +383,7 @@ func _show_index() -> void:
 	_right.add_child(_section("Skills"))
 	var best: Array = SkillTable.sorted(_skill_cfg(), SkillTable.rows(_skill_cfg(), _items.skill_rows), SkillTable.LEVEL, true)
 	_right.add_child(_text("Best: %s %d, %s." % [best[0]["name"], int(best[0]["level"]), best[0]["class"]] if not best.is_empty() and int(best[0]["level"]) > 1 else "Nothing practised yet: you learn by doing.", 24, ArtKit.CREAM))
+	_right.add_child(_text("Your level: %d (all your skill levels added up)." % SkillTable.level_of(best), 24, ArtKit.CREAM))   # R-PLAYER-LEVEL
 	_right.add_child(_section("Map"))
 	_right.add_child(_text("Not drawn yet: see the Map page.", 24, ArtKit.CREAM))
 
