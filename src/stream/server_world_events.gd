@@ -115,7 +115,7 @@ func dragon_sighting() -> int:
 	return told
 
 
-# G9 the Harvest Festival (world_events.json harvest): on its day of the year, from the first hour the server sees, every player online hears
+# G9 the Harvest Festival (world_events.json harvest): on its day of the year, from the first hour with a player online, every player online hears
 # the line; once a game year. The prices are TradePrices.festival_mult.
 func _harvest_festival(day: int) -> void:
 	var hv: Dictionary = cfg.get("harvest", {})
