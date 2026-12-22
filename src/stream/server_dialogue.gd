@@ -260,6 +260,8 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 		elif e.has("ghost_lead"):   # the ghost glides to where its thing is buried, this player following
 			if ruins != null:
 				ruins.lead(peer, npc_id)
+		elif e.has("records"):   # Tobin or Cadoc tells the island records (G10) in place of the node's text
+			_line_over = str(items.trophy_lines(str(e["records"])))
 		elif e.has("add_rep"):
 			items.add_rep(peer, npc_id, clampi(int(e["add_rep"]), -5, 5))
 		elif e.has("give_item"):

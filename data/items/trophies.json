@@ -1,0 +1,11 @@
+{
+	"note": "Island records (TODO G10 slice 1, 22 Dec 2026; coordinator for Dave). Fish: the heaviest of each species a player caught by hand (rod, net, spear jab or throw; fish traps do not count: they take any item). Hunting: for each species the player with the most kills (animals.died with a player). A new leader is told to every player online: a fish at once, a hunt from hunt_min kills and once per species a game day. Tobin tells the fish records and Cadoc the hunting records (dialogue effect \"records\"), most_lines lines. Saved in trophies.json with the world save set. Thread picks, open to Dave.",
+	"hunt_min": 5,
+	"most_lines": 8,
+	"say_fish": "%s caught a %s, a new island record.",
+	"say_hunt": "%s has hunted %d %s, the most on the island.",
+	"none_fish": "Nobody has landed anything worth telling yet.",
+	"none_hunt": "Nobody has hunted enough to brag about yet.",
+	"head_fish": "The biggest fish on the island:",
+	"head_hunt": "The island's best hunters:"
+}

@@ -1081,6 +1081,7 @@ func _ready() -> void:
 			bandits.fallen(sp, pos)   # a camp's bandit leaves its site's row and drops its gear; a camp horse is one fewer (docs/design/BANDIT_CAMPS.md)
 
 		items.make_carcass(sp, pos, peer, animals.last_dead)   # the animal's own look lies there (server_animals dead_body_of)
+		items.trophy_kill(peer, sp)   # island hunting records (G10)
 		animals.last_dead = {}
 	@warning_ignore("confusable_local_declaration")
 	animals.send_hit = func(peer, id, zone, at): net.animal_hit.rpc_id(peer, id, zone, at)

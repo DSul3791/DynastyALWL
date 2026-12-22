@@ -140,7 +140,7 @@ G9. **Seasons that matter, and a real winter (R-WORLD-SNOW, R-SURV-COLD-HUNGER).
     - In PR (22 Dec 2026): lying snow lasts for days in the cold and a joining client starts with it; the cold hunger rule (`warmth.json` cold_hunger). Not yet played.
     - Follow-up (coordinator, 22 Dec 2026): in that PR the cold changes only food. A warmth or health effect of the cold, and a server model of lying snow, are not built.
     - Exists: snow fall and blanket (#2618, #2621, #2622), warmth by layers and materials (R-CLOTH-WET-WARMTH), cold to 1 health (R-CORE-COLD), animals in winter (R-ANIMAL-WINTER).
-G10. **Fishing and hunting trophies.** Size and rarity records on a town board; mount them in your house. Exists: fish weights (R-FISH-WEIGHT).
+G10. **Fishing and hunting trophies.** Size and rarity records on a town board; mount them in your house. Exists: fish weights (R-FISH-WEIGHT). Slice 1 (22 Dec 2026, coordinator for Dave): island records. The heaviest fish of each kind caught by hand, and the top hunter of each kind from 5 kills, are told to every player online; Tobin and Cadoc tell the lists (`data/items/trophies.json`). Not yet played. Later: the town board, wall mounts, animals with their own size.
 G11. **Treasure maps.** Found or bought; they lead to buried chests. Exists: bark maps (R-MAP-BARK-SHARE).
 G12. **Boat trade to other islands.** Ship goods to a vendor port for better prices, with risk at sea. Exists: log raft, Outrigged Canoe ([SEAFARING.md](design/categories/SEAFARING.md)).
 G13. **Clan land and keeps.** A clan claims land, builds a hall and pays upkeep. Exists: clans and chat (R-SOCIAL-CLANS).

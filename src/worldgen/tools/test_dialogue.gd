@@ -14,7 +14,7 @@ const Net := preload("res://src/stream/terrain_net.gd")
 const Trainers := preload("res://src/shared/trainers.gd")
 
 const COND_KEYS := ["flag", "flag_not", "hour_between", "has_item", "can_train", "not_ready", "trainer", "min_rep", "rank", "napping"]
-const EFFECT_KEYS := ["set_flag", "clear_flag", "give_item", "take_item", "train_skill", "add_rep", "open_shop", "wanted_order", "bandit_camp", "goblin_camp", "night_watch", "thief_reward", "beast_sell", "ruin_place", "ghost_met", "ghost_lead"]
+const EFFECT_KEYS := ["set_flag", "clear_flag", "give_item", "take_item", "train_skill", "add_rep", "open_shop", "wanted_order", "bandit_camp", "goblin_camp", "night_watch", "thief_reward", "beast_sell", "ruin_place", "ghost_met", "ghost_lead", "records"]
 const BARKS := ["greeting", "farewell", "idle", "complaint", "cooldown"]
 
 var failures: int = 0
