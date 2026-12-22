@@ -715,9 +715,9 @@ func _test_inn_rows() -> void:
 	var town = made[0]
 	var npcs = made[1]
 	var fi := RowItems.new()
-	var tr := InnTrade.new()
+	var inn_tr := InnTrade.new()
 	town.items = fi
-	town.trade = tr
+	town.trade = inn_tr
 	fi.stores = {8: {"raspberries": 4, "blueberries": 2}}
 	var t: Dictionary = {"id": "ir", "staff": ["ir_k"], "jobs": [], "log": [], "funds_copper": 0, "works": [], "crates": {"raspberries": 8, "blueberries": 8},
 		"inn": {"state": "built", "anchor": [100.0, 10.0, 200.0], "yaw": 90.0}}
@@ -725,26 +725,26 @@ func _test_inn_rows() -> void:
 	town.staff = {"ir_k": {"id": "ir_k", "town": "ir", "role": "innkeeper", "name": "Hal", "slot": 0}}
 	npcs.add_town_npc("ir_k", "Hal", "innkeeper", "", Vector3.ZERO)
 	npcs.npcs["ir_k"]["pos"] = town._inn_spot(t, town.cfg["inn_staff"]["work_at"])
-	tr.room = {"fruit_juice": 5, "herbal_tea": 5}
+	inn_tr.room = {"fruit_juice": 5, "herbal_tea": 5}
 	clock = 200.0 * DAY + 9.0 * 3600.0
 	town.feed_inn_rows(t)
-	check(bool(tr.refill.get("fruit_juice", false)) and tr.shelf.is_empty(), "no gatherer: the juice row refills from nothing; nothing cooked (%s)" % str(tr.refill))
+	check(bool(inn_tr.refill.get("fruit_juice", false)) and inn_tr.shelf.is_empty(), "no gatherer: the juice row refills from nothing; nothing cooked (%s)" % str(inn_tr.refill))
 	(t["staff"] as Array).append("ir_g")
 	town.staff["ir_g"] = {"id": "ir_g", "town": "ir", "role": "gatherer", "name": "Kess"}
 	town.feed_inn_rows(t)
-	check(tr.shelf.is_empty(), "the same game hour: no second look")
+	check(inn_tr.shelf.is_empty(), "the same game hour: no second look")
 	clock += 3600.0
 	town.feed_inn_rows(t)
-	check(not bool(tr.refill["fruit_juice"]) and bool(tr.refill["herbal_tea"]) and int(tr.shelf.get("fruit_juice", 0)) == 2
-		and int(fi.stores[8]["raspberries"]) + int(fi.stores[8]["blueberries"]) == 0, "a gatherer and 6 berries: refill off; Hal cooks 2 juice from the crates; no herbs, so the tea refills (%s, %s)" % [str(tr.refill), str(tr.shelf)])
+	check(not bool(inn_tr.refill["fruit_juice"]) and bool(inn_tr.refill["herbal_tea"]) and int(inn_tr.shelf.get("fruit_juice", 0)) == 2
+		and int(fi.stores[8]["raspberries"]) + int(fi.stores[8]["blueberries"]) == 0, "a gatherer and 6 berries: refill off; Hal cooks 2 juice from the crates; no herbs, so the tea refills (%s, %s)" % [str(inn_tr.refill), str(inn_tr.shelf)])
 	clock += 3600.0
 	town.feed_inn_rows(t)
-	check(bool(tr.refill["fruit_juice"]), "no fruit left: the juice refills from nothing again")
+	check(bool(inn_tr.refill["fruit_juice"]), "no fruit left: the juice refills from nothing again")
 	fi.stores[8]["raspberries"] = 3
 	npcs.npcs["ir_k"]["pos"] = Vector3.ZERO
 	clock += 3600.0
 	town.feed_inn_rows(t)
-	check(not bool(tr.refill["fruit_juice"]) and int(tr.shelf["fruit_juice"]) == 2 and int(fi.stores[8]["raspberries"]) == 3, "away from his counter he cooks nothing")
+	check(not bool(inn_tr.refill["fruit_juice"]) and int(inn_tr.shelf["fruit_juice"]) == 2 and int(fi.stores[8]["raspberries"]) == 3, "away from his counter he cooks nothing")
 
 
 func _make() -> Array:
