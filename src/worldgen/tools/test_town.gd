@@ -1335,6 +1335,9 @@ func _init() -> void:
 	var site_job: Dictionary = (st["jobs"] as Array).filter(func(j): return str(j["id"]) == "%s_drop%d" % [st["id"], int(site["id"])])[0]
 	check(int(site_job["prio"]) == int(scan_town.cfg["works"]["wagon"]["prio"]) + 1 and int(site_job["prio"]) < int(hall_cfg.get("prio", 430)) - 5,
 		"with the wagon planned, a drop-off site comes right after the wagon, before the town buildings and the logging (Lane A #2761: prio 591 was never taken)")
+	site_job["prio"] = 591   # a site order saved before the fix: the wagon's planning (and a load) lifts it
+	scan_town._lift_drops(st)
+	check(int(site_job["prio"]) == int(scan_town.cfg["works"]["wagon"]["prio"]) + 1, "an older site order is lifted to right after the wagon (%d)" % int(site_job["prio"]))
 	dig_job["pack"] = {"3": 5}
 	scan_town._pack_off(st, dig_job)
 	check(not dig_job.has("deliver_to"), "a site whose loop is not made yet gets no pack: the miner carries it to the yard (the wagon fetches only from made sites)")
