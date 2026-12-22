@@ -2093,7 +2093,31 @@ func _test_hunt_scout() -> void:
 
 		if h.has("scout_at"):
 			npc["pos"] = town._v3(Vector2(float(h["scout_at"][0]), float(h["scout_at"][1])))
-	check(int(h.get("scout_n", 0)) == 3 and int(h.get("scout_k", 0)) == 3, "no runs anywhere: 3 headings tried, then he goes home for the day (%s)" % str(h))
+	check(int(h.get("scout_n", 0)) == 3 and int(h.get("scout_k", 0)) == 3 and town.hunt.plan(t, rec, npc).get("goal", Vector3.ZERO) != Vector3.ZERO,
+		"no runs anywhere: 3 headings tried, then he goes home for the day (%s)" % str(h))
+	# A deer run only: the pit is kept and he scouts again for a line (gate review #2871), with no second pit.
+	clock += DAY
+	rec["paid_day"] = 101
+	fi.run_points = func(c: Vector2, _r, kind): return [] if kind == 0 else [c + Vector2(0.0, 40.0)]
+	rec["hunt"] = {}
+	h = rec["hunt"]
+	town.hunt.plan(t, rec, npc)
+	npc["pos"] = town._v3(Vector2(float(h["scout_at"][0]), float(h["scout_at"][1])))
+	town.hunt.plan(t, rec, npc)
+	var pits_then: int = (h["pits"] as Array).size()
+	town.hunt.plan(t, rec, npc)
+	check(pits_then == 1 and h.has("scout_at") and (h["pits"] as Array).size() == 1, "a deer run but no rabbit run: one pit, and he scouts on for his snare line (%s)" % str(h))
+	# A point not reached in scout_walk_s: the next heading.
+	clock += float(town.cfg["hunt"]["scout_walk_s"]) + 1.0
+	var n0: int = int(h["scout_n"])
+	npc["pos"] = town._v3(Vector2(20000.0, 5000.0))
+	town.hunt.plan(t, rec, npc)
+	check(int(h["scout_n"]) == n0 + 1 and not h.has("scout_at"), "a scout point not reached in time is passed over")
+	# A town circle as wide as a day's walk: no scouting past it.
+	t["radius_m"] = 700.0
+	rec["hunt"] = {}
+	check(not town.hunt.plan(t, rec, npc).has("goal") or not (rec["hunt"] as Dictionary).has("scout_at"), "the circle reaches day_m: he does not walk more than a day out (%s)" % str(rec["hunt"]))
+	t["radius_m"] = 200.0
 
 
 func _test_hunt_pits() -> void:
