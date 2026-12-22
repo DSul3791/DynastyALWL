@@ -5,9 +5,10 @@ extends SceneTree
 # random item requests. Two players near two chests send ACTIONS requests picked at random from the item moves a client can ask for (move,
 # split, drop, pick up, chest open/put/take/move/close, bulk, storage view, keep out, favourite), with good and bad arguments: slots and ids
 # that exist, negative ones, ones past the end, huge counts, a spot far off. Checked after every request:
-#   1. no item is made: for each item kind given, the total in both packs (bag contents too), both chests and on the ground never rises;
+#   1. no item is made or lost: for each item kind given, the total in both packs, both chests and on the ground stays what was given (no request
+#      here uses an item up);
 #   2. no slot is broken: no count of 0 or less under an item, no count under an empty slot.
-# Checked at the end: nothing was lost (the totals are what was given), and a save and restart keeps the totals.
+# Checked at the end: the storage view moved goods, and a save and restart keeps the totals.
 # A SCRIPT ERROR (a bad argument that crashes a handler) makes the run red in tools/run_one_test.sh.
 #   godot --headless --path . --script res://src/worldgen/tools/test_pack_action_fuzz.gd
 
@@ -28,7 +29,9 @@ var rng := RandomNumberGenerator.new()
 var numbers: Array = []     # item numbers of GIVES
 var given: Dictionary = {}  # number -> count given
 var chests: Array = []      # world ids of the two chests
+var sign_id: int = 0        # the Storage sign (storage view)
 var last: String = ""       # the last request, for a FAIL line
+var last_kind: int = -1
 
 
 func check(ok: bool, what: String) -> void:
@@ -176,8 +179,10 @@ func one(peer: int) -> void:
 			a = pick_slot(peer)
 		Net.ACT_PICKUP:
 			a = pick_id(true)
-		Net.ACT_CHEST_OPEN, Net.ACT_VIEW_OPEN:
+		Net.ACT_CHEST_OPEN:
 			a = pick_id()
+		Net.ACT_VIEW_OPEN:
+			a = sign_id if rng.randf() < 0.8 else pick_id()
 		Net.ACT_CHEST_PUT:
 			a = pick_slot(peer)   # the pack slot; b the store
 			b = pick_id()
@@ -195,12 +200,13 @@ func one(peer: int) -> void:
 			a = rng.randi_range(-1, 5)
 			b = rng.randi_range(-1, 4)
 		Net.ACT_VIEW_TAKE:
-			a = numbers[rng.randi_range(0, numbers.size() - 1)] if rng.randf() < 0.85 else rng.randi_range(-3, 100000)
-			b = pick_id()
+			a = sign_id if rng.randf() < 0.8 else pick_id()   # the view, then the item number
+			b = numbers[rng.randi_range(0, numbers.size() - 1)] if rng.randf() < 0.85 else rng.randi_range(-3, 100000)
 		Net.ACT_VIEW_PUT:
-			a = pick_slot(peer)
-			b = pick_id()
+			a = sign_id if rng.randf() < 0.8 else pick_id()   # the view, then the pack slot
+			b = pick_slot(peer)
 
+	last_kind = kind
 	last = "peer %d kind %d a %d b %d count %d at %s" % [peer, kind, a, b, count, str(at)]
 	items.action(peer, kind, a, b, count, at)
 
@@ -216,7 +222,8 @@ func _init() -> void:
 	join()
 	chests.append(items.dev_place("chest@0,0,0"))
 	chests.append(items.dev_place("chest@1,0,0"))
-	check(chests[0] != 0 and chests[1] != 0, "two chests are placed beside the players")
+	sign_id = items.dev_place("storage_sign@0,0,-1")
+	check(chests[0] != 0 and chests[1] != 0 and sign_id != 0, "two chests and a Storage sign are placed beside the players")
 	items._items[chests[1]]["struct"]["owner"] = KEYS[2]
 
 	for pair in GIVES:
@@ -234,14 +241,33 @@ func _init() -> void:
 	for number in given:
 		check(int(start[0].get(number, 0)) == int(given[number]), "%s: %d at the start" % [items.table.id_of(number), int(start[0].get(number, 0))])
 
+	# The storage view reaches the chests: a put through the sign and a take back (so the random view requests below can move goods).
+	var stone: int = numbers[0]
+	var inv1 = items.inventory_of(1)
+	items.action(1, Net.ACT_CHEST_OPEN, chests[0], 0, 0, Vector3.ZERO)   # the first opener owns it; the view only reaches the player's own chests
+	items.action(1, Net.ACT_CHEST_PUT, inv1.numbers.find(stone), chests[0], 5, Vector3.ZERO)
+	items.action(1, Net.ACT_CHEST_CLOSE, 0, 0, 0, Vector3.ZERO)
+	var had: int = inv1.count_of(stone)
+	items.action(1, Net.ACT_VIEW_PUT, sign_id, inv1.numbers.find(stone), 10, Vector3.ZERO)
+	var after_put: int = inv1.count_of(stone)
+	items.action(1, Net.ACT_VIEW_TAKE, sign_id, stone, 10, Vector3.ZERO)
+	check(after_put < had and inv1.count_of(stone) == had, "the Storage sign puts stone into a chest and takes it back (%d, %d, %d)" % [had, after_put, inv1.count_of(stone)])
+
 	var made: int = 0
 	var broken: int = 0
 	var on_ground: int = 0   # steps that ended with something on the ground
 	var in_store: int = 0    # steps that ended with something in a store
 
+	var view_moves: int = 0   # storage view takes and puts that moved goods
+
 	for step in ACTIONS:
+		var packs_was: Array = [items.inventory_of(1).to_json_array(), items.inventory_of(2).to_json_array()]
 		one(1 + (step % 2) if rng.randf() < 0.7 else rng.randi_range(1, 2))
 		var now: Array = totals()
+
+		if last_kind in [Net.ACT_VIEW_TAKE, Net.ACT_VIEW_PUT] and packs_was != [items.inventory_of(1).to_json_array(), items.inventory_of(2).to_json_array()]:
+			view_moves += 1
+
 		var stored: bool = false
 
 		for uid in items._chests:
@@ -256,14 +282,15 @@ func _init() -> void:
 			if broken <= 3:
 				print("  after: " + last)
 
-		for number in now[0]:
-			if int(now[0][number]) > int(given.get(number, 0)):
+		for number in given.keys() + (now[0] as Dictionary).keys():
+			if int(now[0].get(number, 0)) != int(given.get(number, 0)):
 				made += 1
 
 				if made <= 5:
-					print("  %s rose to %d (given %d) after: %s" % [items.table.id_of(int(number)), int(now[0][number]), int(given.get(number, 0)), last])
+					print("  %s is %d (given %d) after: %s" % [items.table.id_of(int(number)), int(now[0].get(number, 0)), int(given.get(number, 0)), last])
 
-	check(made == 0, "no request made an item (%d steps where a total rose)" % made)
+	check(view_moves >= 20, "the storage view took and put goods (%d times)" % view_moves)
+	check(made == 0, "no request made or lost an item (%d steps where a total changed)" % made)
 	check(broken == 0, "no request left a broken slot (%d steps)" % broken)
 
 	var end: Array = totals()
