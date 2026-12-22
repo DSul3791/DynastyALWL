@@ -219,8 +219,8 @@ func _try_street(t: Dictionary, c: Array) -> bool:
 	var u: float = clear
 
 	while u <= length:
-		if town._near_road(t, p + dir * u, float(sc.get("cross_m", 4.0))):
-			return false   # it would run into another road or path
+		if town._near_road(t, p + dir * u, float(sc.get("cross_m", 4.0))) or _on_lot(t, p + dir * u):
+			return false   # it would run into another road or path, or across a building's lot (a roadside house)
 
 		u += 4.0
 
@@ -266,6 +266,17 @@ func _try_street(t: Dictionary, c: Array) -> bool:
 	t["streets"] = streets
 	town._log(t, "Pax lays out street %d at %d, %d with %d house lots" % [street, int(p.x), int(p.y), lots.size()])
 	return true
+
+
+# Whether p lies on a building's lot or a drop-off site (a job rect, lot_gap_m round it) or the yard: no street runs across it.
+func _on_lot(t: Dictionary, p: Vector2) -> bool:
+	var gap: float = float(town.cfg.get("lot_gap_m", 1.0))
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) in ["lot", "drop"] and job.has("rect") and town._lot_box(job["rect"]).grow(gap).has_point(p):   # not the centre's clearing
+			return true
+
+	return t.has("yard") and town._lot_box(t["yard"]).grow(gap).has_point(p)
 
 
 # Whether a lot fits: dry, rise within lot_rise_m, clear of the roads, every other lot and the yard, works and drop sites, and outside the
@@ -338,10 +349,20 @@ func take_lot(t: Dictionary, rect: Dictionary, owner: String) -> bool:
 	if l.is_empty() or str(l.get("state", "")) != "free":
 		return false
 
+	free_lot(t, owner)   # a house holds one street lot: an older one (its spot dropped) is free again
 	l["state"] = "taken"
 	l["owner"] = owner
 	town._dirty = true
 	return true
+
+
+# The street lot of works `owner` is free again: its house order went to the next spot or was dropped (bug hunt #2807: the lot stayed taken).
+func free_lot(t: Dictionary, owner: String) -> void:
+	for l in t.get("lots", []):
+		if str(l.get("owner", "")) == owner and str(l.get("state", "")) == "taken":
+			l["state"] = "free"
+			l.erase("owner")
+			town._dirty = true
 
 
 # The street lot that a building's own lot rect sits on (its middle within 1 m): _lot_taken does not count it against that building.

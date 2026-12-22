@@ -14,12 +14,18 @@ const PURSE_EMPTY_SAY := "I've bought all I can for now. Come back in a little w
 
 var items                       # ServerItems
 var npcs                        # ServerNpcs
+var named_beasts                # ServerNamedBeasts: a guard's named beast bounties (server_named_beasts.gd; set by the server, tests may leave it null)
 var beasts                      # ServerBeasts: a beast master's pen animals (stock items with beast_of), handed over on a buy
 var send_shop: Callable         # (peer, npc id, title, stock ids, buy_milli, sell_milli, buys kinds, demand ids, demand_milli, stock counts, supply_milli, trader purse)
 var game_seconds: Callable      # () -> game clock seconds (restocking runs on game days); unset: the real clock x 24
 var now: Callable               # () -> seconds; tests set it
 var refuse: Callable            # (peer, npc id, strict) -> "" or what a goblin tribe member says instead of trading (server_tribes.gd refuse; may be invalid)
 var dealt: Callable             # (peer, npc id) after a completed purchase or sale (server_tribes.gd note_deal: standing with the tribe; may be invalid)
+# A town's warehouse keeper (shop row "warehouse": true, server_town.gd): his list is the warehouse itself (Dave 22 Dec 2026: "he will have a
+# complete list of whats in the warehouse with prices"; players buy town goods from him, never take them). All three are set by the town.
+var warehouse: Callable         # (npc id) -> {item id: units he sells now}
+var warehouse_take: Callable    # (npc id, item id, n) -> units taken out of the warehouse
+var warehouse_paid: Callable    # (npc id, copper) the price goes into the town's funds
 var _shops: Dictionary = {}
 var _bounties: Dictionary = {}  # data/npcs/bounties.json: daily jobs from NPCs who do not trade (Edda's bounties)
 var _sold: Dictionary = {}      # "npc|item" -> [sales (float), time] the trader's weariness of that item
@@ -76,7 +82,8 @@ func _game_s() -> float:
 
 # Out of season, stored fruit is dearer both ways (TradePrices.season_mult): the season at the trader's own place (Dave: nothing goes by spawn).
 func _season_mult(entry: Dictionary, npc_id: String) -> float:
-	return TradePrices.season_mult(entry, items._season_of(_post_of(npc_id)), float(_cfg().get("off_season", 1.0)))
+	return TradePrices.season_mult(entry, items._season_of(_post_of(npc_id)), float(_cfg().get("off_season", 1.0))) \
+			* TradePrices.festival_mult(entry, float(items.game_seconds.call()) if items.game_seconds.is_valid() else 0.0)   # G9 the Harvest Festival
 
 
 func _stock_cfg() -> Dictionary:
@@ -594,7 +601,7 @@ func town_buy(npc_id: String, item_id: String, copper: int, count: int = 1) -> b
 
 
 func traders() -> Array:
-	return _shops.keys().filter(func(id): return has_shop(str(id)))
+	return _shops.keys().filter(func(id): return has_shop(str(id)) and not _is_warehouse(str(id)))   # the town never buys from or sells to its own warehouse
 
 
 func stock_of(npc_id: String, item_id: String) -> int:
@@ -607,6 +614,9 @@ func purse_of(npc_id: String) -> int:
 
 # What the player pays moves with supply: a full shelf is cheaper, an empty one dearer.
 func supply(npc_id: String, item_id: String) -> float:
+	if _is_warehouse(npc_id):
+		return 1.0   # the town's own price: no cheap full shelf, so a buy from him never sells on at a profit
+
 	var c: Dictionary = _stock_cfg()
 	var rule: Array = _rule(npc_id, item_id)
 	var fill: float = float(_refresh(npc_id)["stock"].get(item_id, 0.0)) / maxf(rule[0], 1.0)
@@ -658,6 +668,32 @@ func shelf_add(npc_id: String, item_id: String, n: int) -> int:
 
 func has_shop(npc_id: String) -> bool:
 	return typeof(_shops.get(npc_id, null)) == TYPE_DICTIONARY
+
+
+func _is_warehouse(npc_id: String) -> bool:
+	return has_shop(npc_id) and bool(_shops[npc_id].get("warehouse", false))
+
+
+# A warehouse keeper's list and shelf from the warehouse now. A kind once listed stays on the list (at 0 when none is for sale), so the
+# window's row numbers never shift under an open window.
+func _sync_warehouse(npc_id: String) -> void:
+	if not _is_warehouse(npc_id) or not warehouse.is_valid():
+		return
+
+	var held: Dictionary = warehouse.call(npc_id)
+	var list: Array = _shops[npc_id].get("stock", [])
+	var add: Array = held.keys()
+	add.sort()
+
+	for id in add:
+		if not list.has(str(id)):
+			list.append(str(id))
+
+	_shops[npc_id]["stock"] = list
+	var st: Dictionary = _refresh(npc_id)
+
+	for id in list:
+		st["stock"][str(id)] = float(maxi(int(held.get(id, 0)), 0))
 
 
 func _cfg() -> Dictionary:
@@ -714,6 +750,8 @@ func price_to_get(value: int, mult: float, life: float = 1.0) -> int:
 func open(peer: int, npc_id: String) -> bool:
 	if not has_shop(npc_id) or not _near(peer, npc_id) or not send_shop.is_valid():
 		return false
+
+	_sync_warehouse(npc_id)
 
 	var no: String = str(refuse.call(peer, npc_id, true)) if refuse.is_valid() else ""
 
@@ -786,6 +824,14 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 	if inv == null:
 		return ""
 
+	var town_goods: bool = _is_warehouse(npc_id)
+
+	if town_goods:
+		if kind != 0:
+			return "He only sells the town's goods."
+
+		_sync_warehouse(npc_id)
+
 	var m: Dictionary = multipliers(peer, npc_id)
 	var shop: Dictionary = _shops[npc_id]
 
@@ -831,10 +877,24 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 		if items.coins_of(peer) < cost:
 			return "You cannot afford that."
 
+		if town_goods:   # the goods come out of the warehouse, in person at his desk; fewer there than his list said: only those
+			count = int(warehouse_take.call(npc_id, str(ids[a]), count)) if warehouse_take.is_valid() else 0
+
+			if count <= 0:
+				return "He has none left."
+
+			cost = TradePrices.total_to_pay(each, shelf_lot, count)
+
 		items.take_coins(peer, cost)
 		var st: Dictionary = _refresh(npc_id)
 		st["stock"][str(ids[a])] = float(st["stock"][str(ids[a])]) - float(count)
-		st["purse"] = float(st["purse"]) + float(cost)   # the coin goes into his till (no upper limit: the coin floor)
+
+		if town_goods:
+			if warehouse_paid.is_valid():
+				warehouse_paid.call(npc_id, cost)   # the town's coin, not a till
+		else:
+			st["purse"] = float(st["purse"]) + float(cost)   # the coin goes into his till (no upper limit: the coin floor)
+
 		save()
 		if beast:
 			beasts.give(peer, npc_id, str(ids[a]))

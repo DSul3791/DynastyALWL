@@ -88,16 +88,20 @@ var _clock: Dictionary = MotionBuffer.clock_new()   # the rows' clock (protocol 
 
 func on_look(peer: int, char_name: String, body: String, code: String, worn: PackedInt32Array) -> void:
 	var before: Dictionary = _looks.get(peer, {})
-	_looks[peer] = {"name": char_name, "body": body, "code": code, "worn": worn}
+	var split: int = char_name.find("\n")   # the server sends the trade title as a second line (R-SKILLS-TITLES)
+	var title: String = char_name.substr(split + 1).strip_edges() if split >= 0 else ""
+	char_name = char_name.left(split) if split >= 0 else char_name
+	_looks[peer] = {"name": char_name, "body": body, "code": code, "worn": worn, "title": title}
 	var genome: Dictionary = BodyGenerator.decode(code) if code != "" else {}
 	DynastyBodyScript.warm([body if BodyModels.pickable(body) else BodyModels.DEFAULT], [str(genome.get("hair_model", HairModels.NONE))])   # on loader threads, before the body is made
 
 	if not _bodies.has(peer):
 		return
 
-	if str(before.get("body", "")) != body or str(before.get("code", "")) != code or str(before.get("name", "")) != char_name:
+	if str(before.get("body", "")) != body or str(before.get("code", "")) != code:
 		_drop(peer)   # a new look: made again at the next rows
 	else:
+		_name_label(_bodies[peer]["label"] as Label3D, peer)   # a new name or title: the same body, the label written again
 		_dress(_bodies[peer])
 
 
@@ -1074,12 +1078,13 @@ func _make(peer: int, at: Vector3, yaw: float) -> Dictionary:
 	root.add_child(rig)
 	var label: Label3D = Label3D.new()
 	label.name = "Name"
-	label.text = _name_of(peer)
 	label.font_size = 48
 	label.pixel_size = 0.008
 	label.no_depth_test = false
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position = Vector3(0.0, NAME_HEIGHT_M + rig.position.y, 0.0)   # over the head, from the feet as an NPC's name
+	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM   # a title line grows the label up, never down over the head
+	label.position = Vector3(0.0, NAME_HEIGHT_M - 0.5 * 48 * 0.008 + rig.position.y, 0.0)   # over the head, from the feet as an NPC's name (bottom-aligned, lowered about half a line: a lone name stays near where it was)
+	_name_label(label, peer)
 	label.modulate = Color(0.85, 0.95, 1.0)   # a little bluer than an NPC's name
 	label.outline_size = 8
 	root.add_child(label)
@@ -1119,6 +1124,12 @@ func _drop(peer: int) -> void:
 	if _bodies.has(peer):
 		(_bodies[peer]["node"] as Node3D).queue_free()
 		_bodies.erase(peer)
+
+
+# The name, and under it the trade title when there is one (R-SKILLS-TITLES).
+func _name_label(label: Label3D, peer: int) -> void:
+	var title: String = str(_looks.get(peer, {}).get("title", ""))
+	label.text = _name_of(peer) + ("\n" + title if title != "" else "")
 
 
 func _name_of(peer: int) -> String:

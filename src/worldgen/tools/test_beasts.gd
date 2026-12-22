@@ -120,7 +120,9 @@ func _init() -> void:
 	said = trade.deal(1, "wren", 0, horse_at, 1)
 	check(said == "He has none left.", "a second horse: none left (%s)" % said)
 
-	# She buys it back: the horse by her, the bowl lets it go, it joins her pen.
+	# She buys it back: the horse by her, the bowl lets it go, it joins her pen. Her shelf has refilled part of a horse (0.34 a day): no whole
+	# horse in the pen, so there is room (the old check, a share + 1 over the shelf's 1, refused nearly always).
+	trade._refresh("wren")["stock"]["beast_horse"] = 0.4
 	coins = items.coins_of(1)
 	said = beasts.sell(1, "wren")
 	check(said.begins_with("Sold your horse") and items.coins_of(1) > coins, "she buys the horse led to her (%s)" % said)

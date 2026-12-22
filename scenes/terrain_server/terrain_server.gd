@@ -68,6 +68,7 @@ const FogGroundScript := preload("res://src/shared/fog_ground.gd")
 const TrailsScript := preload("res://src/stream/server_trails.gd")
 const RangesScript := preload("res://src/stream/server_ranges.gd")
 const BanditsScript := preload("res://src/stream/server_bandits.gd")
+const WorldEventsScript := preload("res://src/stream/server_world_events.gd")
 const ClansScript := preload("res://src/stream/server_clans.gd")   # clans and chat (Dave 2 Dec 2026, protocol 172)
 const HobHorsesScript := preload("res://src/stream/server_hob_horses.gd")   # Hob's two horses by the camp (Dave 1 Dec 2026)
 const BeastsScript := preload("res://src/stream/server_beasts.gd")   # the beast master's pen animals for sale (Dave 20 Dec 2026)
@@ -78,6 +79,7 @@ const AdminScript := preload("res://src/stream/server_admin.gd")
 const DialogueScript := preload("res://src/stream/server_dialogue.gd")
 const TalkersScript := preload("res://src/stream/server_talkers.gd")
 const TradeScript := preload("res://src/stream/server_trade.gd")
+const NamedBeastsScript := preload("res://src/stream/server_named_beasts.gd")
 const StoreScript := preload("res://src/stream/server_block_store.gd")
 const WorldSettingsScript := preload("res://src/worldgen/settings/world_settings.gd")
 const TileHeightScript := preload("res://src/worldgen/tile/tile_height.gd")
@@ -140,6 +142,7 @@ var flora
 var trails                             # ServerTrails: worn game trails the animals leave
 var ranges                             # ServerRanges: animal places and the trails between them (docs/design/ANIMAL_ROUTINES_TRAILS_TRAPPING.md)
 var bandits                            # ServerBandits: bandit camp sites woken by road traffic (docs/design/BANDIT_CAMPS.md)
+var world_events                       # ServerWorldEvents: the week's world event (docs/TODO.md G15)
 var clans                              # ServerClans: clans and the Public, Clan and Near chat (protocol 172), clans.json
 var hob_horses                         # ServerHobHorses: Hob's two horses, made while a player is near the camp
 var beast_master                       # ServerBeasts: the beast master's animals for sale, made while a player is near her pen
@@ -161,6 +164,7 @@ var admin                              # ServerAdmin: who may place markers and 
 var dialogue                           # ServerDialogue: talking to NPCs
 var talkers                            # ServerTalkers: the dragons that look at you, greet you, talk and scold
 var ruins                              # ServerRuins: seeded ruins and their night ghosts (docs/design/RUIN_GHOSTS.md)
+var _treasure_rng := RandomNumberGenerator.new()   # luck-exempt: the draw items.roll_chance/roll_amount nudge for treasure maps (G11)
 var trade                              # ServerTrade: shops (coins)
 var _npc_sent_ms: Dictionary = {}
 var _animal_sent_ms: Dictionary = {}
@@ -495,6 +499,8 @@ func _ready() -> void:
 	items.flora_changed = _flora_changed
 	flora.dynamic = func(home): return items.dynamic_items(home)
 	items.cut_tree = _cut_tree
+	items.strip_plant = func(chunk, id): net.flora_stripped.rpc(chunk, PackedInt32Array([id]))   # a town gatherer's pick: the plant stays, bare
+	items.fruit_plant = func(chunk, id, taken): net.flora_fruit.rpc(chunk, PackedInt32Array([id]), PackedInt32Array([taken]))   # a town gatherer's fruit pick: the tree shows less
 	items.camp_fire_on = true   # Edda and Hob's fire (data/npcs/camp.json) burns in every real world
 	@warning_ignore("confusable_local_declaration")
 	items.send_notice = func(peer, text): net.notice.rpc_id(peer, text)
@@ -530,6 +536,8 @@ func _ready() -> void:
 	items.send_flight = players.flight
 	items.send_taken = func(peer, kind, points, days): net.ground_taken.rpc_id(peer, kind, points, days)   # protocol 160
 	players.send_look = func(peer, about, char_name, body, code, worn_numbers): net.player_look.rpc_id(peer, about, char_name, body, code, worn_numbers)
+	players.title_of = items.title_of   # R-SKILLS-TITLES: the trade title goes under the name
+	items.retitle = players.retitle
 	net.position_reported.connect(players.note_move)   # before facing_reported (report_position emits both, position first): the row's time
 	net.facing_reported.connect(players.note_report)
 	cues = CuesScript.new()   # other players' blows, picks and crafts heard nearby (protocol 156)
@@ -1068,6 +1076,12 @@ func _ready() -> void:
 	animals.drop_loot = func(number, count, pos): items.drop_world_made(number, count, pos)
 	animals.drop_gear = func(number, count, pos, gear_wear, gear_inst): items.drop_world_made(number, count, pos, 0.0, "", gear_wear, gear_inst)
 	animals.raiders.on_raid = npcs.on_raid   # a roving goblin band breaking cover: the camp folk react (server_npcs.on_raid, NPC defence #2336)
+	animals.raiders.town_targets = func(): return town_work.raid_targets() if town_work != null else []   # goblin raids on the town (TODO.md G4)
+	animals.raiders.town_raid_end = func(id, result, n, at, den):
+		var copper: int = town_work.raid_end(id, result, n) if town_work != null else 0
+
+		if copper > 0:
+			items.drop_world_made(items.table.number_of("coin_copper"), copper, at if result == "won" else den)   # the loot where they broke, or the take at their den
 	@warning_ignore("confusable_local_declaration")
 	animals.big_game.hurt_player = func(peer, amount, lethal, cause, from): return items.hurt_player(peer, amount, lethal, cause, 10.0, "", 0.0, from)
 	items.knock.blocked = animals.blow_blocked   # a blow's push stops before a wall or structure (server_knock.gd)
@@ -1080,7 +1094,12 @@ func _ready() -> void:
 		if sp == "bandit" or sp == "horse":
 			bandits.fallen(sp, pos)   # a camp's bandit leaves its site's row and drops its gear; a camp horse is one fewer (docs/design/BANDIT_CAMPS.md)
 
+		if animals.last_dead.has("named") and trade != null and trade.named_beasts != null:
+			trade.named_beasts.died(peer, animals.last_dead)   # a named beast: its killer is owed Edda's pay (server_named_beasts.gd)
+			animals.last_dead.erase("named")
+
 		items.make_carcass(sp, pos, peer, animals.last_dead)   # the animal's own look lies there (server_animals dead_body_of)
+		items.trophy_kill(peer, sp)   # island hunting records (G10)
 		animals.last_dead = {}
 	@warning_ignore("confusable_local_declaration")
 	animals.send_hit = func(peer, id, zone, at): net.animal_hit.rpc_id(peer, id, zone, at)
@@ -1126,6 +1145,7 @@ func _ready() -> void:
 			animals.damage(id, maxf(float(animals.animals[id]["hp"]) * share, 0.01), -1, "boulder")
 	animals.snare_pass = func(id, sp, from, to): items.animal_passed(id, sp, from, to)
 	items.trail_strength = func(x, z): return trails.strength_at(x, z)
+	items.trail_cells = func(c, r, lo): return trails.worn_cells(c, r, lo)   # the town hunter's snare line (server_town T4a)
 	items.run_distance = func(x, z, kind): return ranges.route_distance(x, z, kind)
 	items.fox_near = func(x, z, m): return ranges.fox_near(x, z, m)
 	items.species_active = func(sp): return animals.activity_chance(animals.species_def(sp))
@@ -1187,6 +1207,9 @@ func _ready() -> void:
 	@warning_ignore("confusable_local_declaration")
 	trade.send_shop = func(peer, npc_id, title, ids, pay, got, buys, tired_ids, tired, stock, supply_milli, purse): net.shop.rpc_id(peer, npc_id, title, ids, pay, got, buys, tired_ids, tired, stock, supply_milli, purse)
 	dialogue.trade = trade
+	trade.named_beasts = NamedBeastsScript.new()   # named beast bounties (docs/TODO.md G16)
+	trade.named_beasts.trade = trade
+	trade.named_beasts.animals = animals
 	items.on_kill = trade.watch_kill   # the night watch pays for a wolf, bear or boar killed near the guard
 	animals.thief_stopped = trade.thief_stopped   # Hob pays for a goblin thief caught in the act
 	trade.refuse = tribes.refuse   # a goblin tribe member may refuse: angry, hidden, a weapon on show, rushed
@@ -1200,7 +1223,8 @@ func _ready() -> void:
 
 			if tribes.refuse(peer, npc_id, false) == "":   # a refused deal (an angry tribe) has said why once: no window again
 				trade.open(peer, npc_id))   # the window is sent again with the new demand
-	items.npc_name = func(id): return tribes.name_of_rep(id) if tribes.name_of_rep(id) != "" else str(npcs.npcs.get(id, {}).get("name", id))   # a tribe's standing is named for the tribe
+	items.npc_name = func(id): return town_work.rep_group_name(str(id)) if str(id).contains(":") and town_work.rep_group_name(str(id)) != "" else (tribes.name_of_rep(id) if tribes.name_of_rep(id) != "" else str(npcs.npcs.get(id, {}).get("name", id)))   # a tribe's standing is named for the tribe; a town's and its temple's for the town
+	items.rep_town = town_work.rep_town   # R-SOCIAL-REPUTATION: a townsperson's view of a player includes the player's standing with the town and its temple
 	dialogue.hour_now = func(): return game_clock.hour()
 	@warning_ignore("confusable_local_declaration")
 	dialogue.send_say = func(peer, id, npc_name, text, voice, choices, ends): net.npc_say.rpc_id(peer, id, npc_name, text, voice, choices, ends)
@@ -1208,6 +1232,7 @@ func _ready() -> void:
 	dialogue.setup(store_dir)
 	town_work.dialogue = dialogue
 	dialogue.inn_room = town_work.inn_room   # the innkeeper rents a bed at the inn (Dave 21 Dec 2026)
+	dialogue.temple = town_work.temple.talk   # the temple keeper's meal and gifts (town_temple.gd)
 	town_work.add_talk_all()   # the town staff's talk by role (Dave 21 Dec 2026)
 
 	for arg in OS.get_cmdline_user_args():
@@ -1240,6 +1265,15 @@ func _ready() -> void:
 	bandits.road_point = func(site_at, reach_m): return items.road_point(site_at, reach_m)
 	bandits.setup(store_dir)
 	bandits.animals = animals
+	world_events = WorldEventsScript.new()   # G15: once a game week, a dragon sighting
+	world_events.setup()
+	world_events.animals = animals
+	world_events.game_seconds = func(): return game_clock.seconds
+	world_events.peer_positions = func(): return items._peer_pos
+	world_events.say = func(peer, text): items._say(peer, text)
+	world_events.save_soon = func(): items.save_soon()
+	world_events.load_state(items.read_set_file(WorldEventsScript.FILE, WorldEventsScript.VERSION))
+	items.set_extras[WorldEventsScript.FILE] = world_events.save_state   # in the whole save set, so a restart never tells a week twice
 	hob_horses = HobHorsesScript.new()
 	hob_horses.animals = animals
 	hob_horses.ground_ready = func(x, z): return generator.tile_cached(x, z)   # never read a tile on the main thread for them
@@ -1348,7 +1382,17 @@ func _ready() -> void:
 	ruins.goal_event = func(ruin_peer, ruin_event): items._goal_event(ruin_peer, ruin_event)
 	ruins.setup(store_dir)
 	dialogue.ruins = ruins
-	items.dug_at = ruins.dug
+	ruins.treasure_map = map_knowledge.make_treasure
+	map_knowledge.spot_ok = func(tx: float, tz: float) -> bool:   # a chest's X (G11): ground readable, dry, no building or cave mouth near
+		return bool(ruins.ground_ready.call(tx, tz)) and not bool(ruins.in_water.call(tx, tz)) \
+				and not bool(ruins.building_near.call(Vector3(tx, 0.0, tz), 6.0)) and not _cave_mouth_near(tx, tz, 12.0)
+	map_knowledge.observe_ground = func(tx: float, tz: float) -> Array: return _map_observe(tx, tz, false)
+	map_knowledge.chance = func(tpeer: int, tp: float) -> bool: return items.roll_chance(tpeer, _treasure_rng, tp)
+	map_knowledge.amount = func(tpeer: int, tlo: int, thi: int) -> int: return items.roll_amount(tpeer, _treasure_rng, tlo, thi)
+	map_knowledge.pay = func(tpeer: int, tcopper: int) -> void: items.add_coins(tpeer, tcopper, "pickup")
+	items.dug_at = func(dpeer: int, dat: Vector3) -> void:   # a ghost's pot, then a treasure map's chest
+		ruins.dug(dpeer, dat)
+		map_knowledge.dug(dpeer, dat)
 
 	items.respawn_point = spawn
 	items.start_resources(world_dir + "/tiles", float(settings.tile_size_m), spawn, _resource_dangers())   # the island resource landscape, built on a worker thread before the first scatter
@@ -1591,11 +1635,11 @@ func _trunks_near(at: Vector2, reach: float) -> PackedVector2Array:
 # What a character surveying a point sees there for its Map (server_map.gd observe): [ground height m, water kind], or [] while that
 # tile or its flora chunk is not in memory yet (reading either here would stall the main thread, and a chunk not made yet would
 # record its trees as none for good): the next survey step after they are made records the cell.
-func _map_observe(x: float, z: float) -> Array:
+func _map_observe(x: float, z: float, need_flora: bool = true) -> Array:
 	if not generator.tile_cached(x, z):
 		return []
 
-	if flora != null and flora.items_cached(Vector2i(int(floor(x / flora.placer.chunk_m)), int(floor(z / flora.placer.chunk_m)))).is_empty():
+	if need_flora and flora != null and flora.items_cached(Vector2i(int(floor(x / flora.placer.chunk_m)), int(floor(z / flora.placer.chunk_m)))).is_empty():
 		return []
 
 	var tile_data = generator.get_tile(generator.tile_of(x, z))
@@ -1617,6 +1661,20 @@ func _map_observe(x: float, z: float) -> Array:
 				return [height, MapCodec.WATER_RIVER]
 
 	return [height, MapScript.water_kind(water_class)]
+
+
+# True when a cave, den or mine mouth lies within `reach` of x, z, or its tile is not loaded (a treasure's X stays off it, G11).
+func _cave_mouth_near(x: float, z: float, reach: float) -> bool:
+	var mouths: Variant = ruins.cave_mouths_at.call(x, z)
+
+	if mouths == null:
+		return true
+
+	for mouth in mouths:
+		if (mouth as Vector2).distance_to(Vector2(x, z)) < reach:
+			return true
+
+	return false
 
 
 # What a person would mark on their map round `point` (Dave 23 Nov 2026: "anything a human would find of interest should be marked"):
@@ -3167,7 +3225,7 @@ func _plants_near(names: Array, point: Vector3, radius: float) -> Array:
 				if absf(at.x - point.x) > radius or absf(at.z - point.z) > radius or Vector2(at.x - point.x, at.z - point.z).length() > radius or gone.has(ids[n]):
 					continue
 
-				found.append([chunk, int(ids[n]), at, str(flora.placer._by_id[ids[n] >> 16]["name"])])
+				found.append([chunk, int(ids[n]), at, str(flora.placer._by_id[ids[n] >> 16]["name"]), float(plants["heights"][n])])   # the height: a fruit tree's store (fruit_left)
 
 	return found
 
@@ -4222,6 +4280,7 @@ func _process(delta: float) -> void:
 	town_work.tick(delta)
 	npcs.tick(delta)
 	trade.watch_tick()
+	trade.named_beasts.tick()
 	_events.mark("animals")
 	_refresh_fire_spots()
 	animals.tick(delta)
@@ -4233,9 +4292,10 @@ func _process(delta: float) -> void:
 
 	trails.tick(delta)
 	_events.mark("ranges")   # its own step: a cold join's WATCHDOG named "trails" for 6 s (22 Nov), which also held these
-	ranges.tick(npcs.player_positions.call(), Time.get_ticks_msec())
+	ranges.tick(npcs.player_positions.call() + (town_work.run_watch.values() if town_work != null else []), Time.get_ticks_msec())   # the town hunter on his round too (T4a)
 	_events.mark("bandits")
 	bandits.tick()
+	world_events.tick()
 	bandits.camp_tick(delta, items.peer_positions())
 	hob_horses.tick(delta, items.peer_positions())
 	beast_master.tick(delta, items.peer_positions())
@@ -5093,3 +5153,4 @@ func _night_skip_frame() -> void:
 		_night_frames = 0
 		_night_cost_usec = 0
 		_night_worst_usec = 0
+

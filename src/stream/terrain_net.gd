@@ -803,7 +803,7 @@ func worn(numbers: PackedInt32Array, insts: PackedByteArray) -> void:
 	worn_received.emit(numbers, insts)
 
 
-# Classic NPCs (protocol 45, data/npcs): the roster [[id, name, role, outfit], ...] at hello, then the NPCs within 120 m as
+# Classic NPCs (protocol 45, data/npcs): the roster [[id, name, role, outfit, hold, hold class, body, hair], ...] at hello, then the NPCs within 120 m as
 # [[id, position, heading radians, state], ...] (state 0 stand, 1 walk, 2 sit, 3 sleep) about four times a second when something changed.
 @rpc("authority", "call_remote", "reliable")
 func npc_roster(rows: Array) -> void:

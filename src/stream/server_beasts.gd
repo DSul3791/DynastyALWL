@@ -228,7 +228,7 @@ func sell(peer: int, npc_id: String) -> String:
 	var item_id: String = kinds[str(best["sp"])]
 	var st: Dictionary = trade._refresh(npc_id)
 
-	if float(st["stock"].get(item_id, 0.0)) + 1.0 > float(trade._rule(npc_id, item_id)[0]) + 0.001:
+	if trade.stock_of(npc_id, item_id) >= int(trade._rule(npc_id, item_id)[0]):   # whole animals in the pen (the shelf refills a share a day: 0.3 of a horse is no horse)
 		return "My pen has no room for another one now."
 
 	var price: int = trade.price_to_get(int(items.table.entry(item_id).get("value", 0)), float(trade.multipliers(peer, npc_id)["get"]))
