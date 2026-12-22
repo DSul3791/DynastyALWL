@@ -13,6 +13,7 @@ const FIRST_TIME_MS := 1000.0   # R-CORE-FIRST-TIME (Dave 1 Dec 2026): a first-t
 const SLICE_MS := 25.0    # one frame's slice of the recipe pass: its 4 ms budget plus the one step that ran over it (David4 14 Nov before the split: 53 to 60 ms)
 
 const InventoryViewScript := preload("res://src/client/inventory_view.gd")
+const UiScale := preload("res://src/client/ui/ui_scale.gd")
 const InventoryScript := preload("res://src/shared/inventory.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const RecipeTableScript := preload("res://src/shared/recipe_table.gd")
@@ -69,6 +70,7 @@ func _initialize() -> void:
 		var open_ms: float = ms_since(t0)
 		line("toggle open, %s" % which, open_ms, "(the window is up)")
 		check(view.open and view._panel.visible, "the window is open")
+		check(UiScale.hotbar_cap == 1.0, "the window open (%s open): the hotbar group is held at its own size under the panels" % which)
 		check(view._recipe_part.running(), "the recipe list is still being worked out when the window is up (%s open)" % which)
 
 		if which != "first":
@@ -83,6 +85,7 @@ func _initialize() -> void:
 	check(view._recipe_part.running(), "a pass runs right after the open")
 	view.toggle()
 	check(not view.open and not view._recipe_part.running(), "shutting the window at once drops the running pass")
+	check(UiScale.hotbar_cap == INF, "the window shut: the hotbar group takes the full UI size again")
 	view.toggle()
 	await _catch_up(view, "settled", true)
 	t0 = Time.get_ticks_usec()
