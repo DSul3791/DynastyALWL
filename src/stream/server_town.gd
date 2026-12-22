@@ -1129,6 +1129,9 @@ func _arm_guard(t: Dictionary, rec: Dictionary, reserve: int) -> void:
 
 	for item in cfg.get("guards", {}).get("buy", []):
 		for offer in trade.town_item_offers(str(item)):
+			if staff.has(str(offer[0])):
+				continue   # a vendor who moved in is the town's own shop, no outside seller (Town_Trades_Design.md 3.3, the 20% share)
+
 			if int(offer[2]) > int(t["funds_copper"]) - reserve or not bool(trade.town_buy(str(offer[0]), str(offer[1]), int(offer[2]), int(offer[3]))):
 				continue
 
@@ -1224,7 +1227,8 @@ func tick(_delta: float) -> void:
 			else:
 				unpaid.append(str(rec.get("name", id)))
 
-		TownTrades.ledger_day(self, t, today - 1)   # the trades ledger: a row a tradesperson for the day worked
+		TownTrades.ledger_day(self, t, today - 1)
+		TownTrades.stock_shelves(self, t)   # the moved vendors' shelves: town-made goods only   # the trades ledger: a row a tradesperson for the day worked
 		_log(t, "day %d wages paid; funds %d copper%s" % [today, int(t["funds_copper"]), "; unpaid: " + ", ".join(unpaid) if not unpaid.is_empty() else ""])
 		_reopen_tools(t)
 		_routines(t)
@@ -3635,6 +3639,9 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 				var took: bool = false
 
 				for offer in trade.town_item_offers(buy):
+					if staff.has(str(offer[0])):
+						continue   # a vendor who moved in is the town's own shop, no outside seller (Town_Trades_Design.md 3.3, the 20% share)
+
 					if int(offer[2]) > int(t["funds_copper"]) - reserve or not bool(trade.town_buy(str(offer[0]), buy, int(offer[2]), int(offer[3]))):
 						continue
 
@@ -3675,6 +3682,9 @@ func _buy_horse(t: Dictionary, reserve: int) -> void:
 		return
 
 	for offer in trade.town_item_offers(str(wc.get("horse", "beast_horse"))):
+		if staff.has(str(offer[0])):
+			continue   # a vendor who moved in is the town's own shop, no outside seller (Town_Trades_Design.md 3.3, the 20% share)
+
 		if int(offer[2]) > int(t["funds_copper"]) - reserve or not bool(trade.town_buy(str(offer[0]), str(offer[1]), int(offer[2]), int(offer[3]))):
 			continue
 
