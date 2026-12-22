@@ -1,0 +1,8 @@
+{
+	"note": "G15 weekly world events, slice 1 (22 Dec 2026, coordinator pick under Dave's \"start on the new fun stuff\"; server_world_events.gd). Once a game week (week_days game days), on day `day` of the week from game hour `hour`, the week's event happens. Slice 1 has one event: the dragon sighting. If a dragon (species) lives on the server, every player online hears `line` with the dragon's name and the way from that player; with none alive it tries again each game hour that day, then the week passes. Claude's picks, open to Dave: a game week (7 real hours), the evening hour, the wording.",
+	"week_days": 7,
+	"day": 0,
+	"hour": 18,
+	"dragons": ["gold_dragon", "silver_dragon"],
+	"line": "Shepherds saw %s the %s in the sky, %s of you."
+}
