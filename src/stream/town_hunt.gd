@@ -56,6 +56,12 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 	var stops: Array = (h["line"] as Array) + pits   # the snares, then the pits
 
+	if stops.is_empty() and int(h.get("round_day", -1)) != town._day(town._now()):
+		var scouting: Dictionary = _scout(t, rec, npc, h, hc)   # no worn trail near the town: he goes out to find the game trails
+
+		if not scouting.is_empty():
+			return scouting
+
 	if int(h.get("round_day", -1)) == town._day(town._now()) or stops.is_empty():
 		return _home(t, rec, npc, h)   # the round is done today (or no trail to hunt): the catch to the yard, then by the town
 
@@ -135,6 +141,76 @@ func _runs_known(h: Dictionary, at: Vector3, hc: Dictionary, kind: int = -1) -> 
 
 
 # The round is done: to the yard with the pack (its catch on the goods piles), then by the town for the rest of the shift.
+# Scouting (Lane A #2815: no worn grass near the town, so no line and the hunter stood all day). No worn trail cell: he walks out to a scout
+# point (hunt.scout_m past the town circle, one of 8 headings in turn, kept off the roads), the animal runs round him worked out
+# (run_watch), and takes his snare spots from the rabbit runs (kind 0) and his pit spots from the deer runs (kind 1) within hunt.look_m.
+# Nothing there: the next heading; hunt.scout_tries a day, then home. {} when he is not scouting.
+func _scout(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary, hc: Dictionary) -> Dictionary:
+	if not t.has("centre") or town.items == null or not ("run_points" in town.items) or not (town.items.run_points as Callable).is_valid():
+		return {}
+
+	var today: int = town._day(town._now())
+
+	if int(h.get("scout_day", -1)) != today:
+		h["scout_day"] = today
+		h["scout_n"] = 0
+		h.erase("scout_at")
+
+	if int(h["scout_n"]) >= int(hc.get("scout_tries", 3)):
+		return {}
+
+	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+
+	if not h.has("scout_at"):
+		var k: int = int(h.get("scout_k", 0))
+		h["scout_k"] = k + 1
+		var p: Vector2 = stone + Vector2.from_angle(TAU * float(posmod(k, 8)) / 8.0) * (float(t.get("radius_m", town.cfg.get("radius_m", 200.0))) + float(hc.get("scout_m", 150.0)))
+		h["scout_at"] = [snappedf(p.x, 0.1), snappedf(p.y, 0.1)]
+		town._dirty = true
+
+	var at: Vector3 = town._v3(Vector2(float(h["scout_at"][0]), float(h["scout_at"][1])))
+	town.run_watch[str(rec["id"])] = npc["pos"]   # the runs round him worked out as he goes
+
+	if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > 3.0:
+		return {"goal": town._via_road(rec, npc, at), "mps": 1.6}
+
+	if not _runs_known(h, at, hc):
+		return {"work": true}   # he looks round for signs
+
+	var look: float = float(hc.get("look_m", 120.0))
+	var r_out: float = float(t.get("radius_m", town.cfg.get("radius_m", 200.0)))
+	var near: Vector2 = Vector2(at.x, at.z)
+	var keep: Callable = func(q: Vector2, taken: Array) -> bool:
+		return q.distance_to(stone) >= r_out and q.distance_to(stone) <= float(hc.get("day_m", 600.0)) and not town._near_road(t, q, float(hc.get("clear_m", 20.0))) \
+			and not taken.any(func(o): return Vector2(float(o[0]), float(o[1])).distance_to(q) < float(hc.get("apart_m", 15.0)))
+	var line: Array = []
+
+	for q in town.items.run_points.call(near, look, 0):
+		if line.size() < int(hc.get("snares", 6)) and keep.call(q, line):
+			line.append([snappedf(q.x, 0.1), snappedf(q.y, 0.1), 0])
+
+	var pits: Array = h.get("pits", [])
+	var want: int = int(hc.get("pits", 1)) - pits.size()
+
+	for q in town.items.run_points.call(near, look, 1):
+		if want > 0 and keep.call(q, line + pits + (h.get("no_run", []) as Array)):
+			pits.append([snappedf(q.x, 0.1), snappedf(q.y, 0.1), 0, 0.0])
+			want -= 1
+
+	_track(rec, at, hc)   # reading the runs trains Tracking
+	h["scout_n"] = int(h["scout_n"]) + 1
+	h.erase("scout_at")
+	h["pits"] = pits
+	town._dirty = true
+
+	if not line.is_empty():
+		h["line"] = line
+		h["i"] = 0
+		town._log(t, "%s found game trails %d m out: %d snare spots%s" % [str(rec.get("name", "")), int(near.distance_to(stone)), line.size(), ", a pit spot" if not pits.is_empty() else ""])
+
+	return {"work": true}
+
+
 func _home(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary) -> Dictionary:
 	town.run_watch.erase(str(rec["id"]))
 	if not (h.get("pack", {}) as Dictionary).is_empty() and t.has("yard"):

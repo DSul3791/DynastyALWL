@@ -467,6 +467,7 @@ The town brings in wood, stone, flint, iron, copper and tin, and sells them to t
 - Tom hires the hunter when the works in `hunt.after_works` (the hunter shop) stand and the funds hold 3 days of wages.
 - The hunter makes snares at a camp bench from the town's stock: 3 twine and 2 sticks each (recipes.json snare). With no stock, the line goes on with the snares he has.
 - The snare line: up to 6 of the most worn game trail cells, outside the town circle, within 600 m of the founding stone, 20 m clear of roads and paths, 15 m apart.
+- No worn trail cell (no player has walked there): he scouts. He walks `hunt.scout_m` (150 m) past the town circle on one of 8 headings in turn. The animal runs round him are worked out (`run_watch`). He takes his snare spots from the rabbit runs and a pit spot from the deer runs within `hunt.look_m` (120 m), with the same rules. Nothing there: the next heading, `hunt.scout_tries` (3) a day. Lane A #2815: without it the hunter stood all day.
 - Each work day he walks the line in person. He checks each snare (the come-back roll), takes a catch whole, and sets a snare where one is missing.
 - After the round he carries the catch to the yard goods piles. The butcher (T4b) will cut it.
 - Pay by output: `pay.base_copper` a day, `hunt.spot_copper` (1) for each spot of his round, `hunt.catch_copper` (4) for each catch.

@@ -126,6 +126,7 @@ class FakeItems:
 
 	var trail_cells: Callable   # the worn trail cells (server_trails.worn_cells)
 	var run_distance: Callable   # (x, z, kind) -> metres to the nearest animal run (unset: none known)
+	var run_points: Callable   # (centre, r, kind) -> [Vector2] on the animal runs (server_ranges.route_points; unset: none)
 	var snares: Dictionary = {}   # the hunter's snares: id -> the catch waiting in it (0 none)
 	var snare_next: int = 700
 
@@ -2057,6 +2058,44 @@ func _test_hunt() -> void:
 
 # The hunter's spiked pits and tracking (Town trades design T4c): a pit spot on a deer run, the leaves picked by hand, the kit made from the town's
 # stock, the pit set; a deer killed in it dressed where it lies; a new cover set over the same hole; Tracking grows on a run.
+# Scouting (Lane A #2815: no worn grass near the town, the hunter stood all day): with no worn trail he walks out past the circle, the runs
+# round him worked out, and takes his snare spots from the rabbit runs and a pit spot from the deer runs there.
+func _test_hunt_scout() -> void:
+	var town = _make()[0]
+	var fi: PitItems = PitItems.new()
+	town.items = fi
+	clock = 100.0 * DAY + 9.0 * 3600.0
+	var t: Dictionary = {"id": "hs", "name": "Scout Town", "x": 20000.0, "z": 5000.0, "radius_m": 200.0, "staff": [], "log": [], "funds_copper": 1000, "works": ["hunter_shop"], "hall": {"x": 20000.0, "z": 5010.0},
+		"centre": {"stone": [20000.0, 5000.0]}, "founded_unix": 0, "jobs": []}
+	town.towns = [t]
+	town.staff = {}
+	fi.trail_cells = func(_c, _r, _lo): return []
+	fi.run_points = func(c: Vector2, _r, kind): return [c + Vector2(10.0, 0.0), c + Vector2(30.0, 0.0), c + Vector2(50.0, 5.0)] if kind == 0 else [c + Vector2(0.0, 40.0)]
+	town._hire_trade(t, "hunter", "hunt")
+	var id: String = str(t["staff"].back())
+	var rec: Dictionary = town.staff[id]
+	rec["paid_day"] = 100
+	var npc: Dictionary = {"id": id, "pos": town._v3(Vector2(20000.0, 5000.0))}
+	var p: Dictionary = town.hunt.plan(t, rec, npc)
+	var h: Dictionary = rec["hunt"]
+	var to: Vector2 = Vector2(float(h["scout_at"][0]), float(h["scout_at"][1]))
+	check(p.has("goal") and is_equal_approx(to.distance_to(Vector2(20000.0, 5000.0)), 350.0) and town.run_watch.has(id), "no worn trail: he walks out 150 m past the circle to scout, the runs round him worked out (%s)" % str(to))
+	npc["pos"] = town._v3(to)
+	town.hunt.plan(t, rec, npc)
+	check((h["line"] as Array).size() == 3 and (h["pits"] as Array).size() == 1 and not h.has("scout_at"), "there: snare spots on the rabbit runs, a pit spot on a deer run (%s, %s)" % [str(h["line"]), str(h["pits"])])
+	p = town.hunt.plan(t, rec, npc)
+	check(p.has("goal") or p.get("work", false), "then he works his new line (%s)" % str(p))
+	fi.run_points = func(_c, _r, _kind): return []
+	rec["hunt"] = {}
+	h = rec["hunt"]
+	for _k in 8:
+		town.hunt.plan(t, rec, npc)
+
+		if h.has("scout_at"):
+			npc["pos"] = town._v3(Vector2(float(h["scout_at"][0]), float(h["scout_at"][1])))
+	check(int(h.get("scout_n", 0)) == 3 and int(h.get("scout_k", 0)) == 3, "no runs anywhere: 3 headings tried, then he goes home for the day (%s)" % str(h))
+
+
 func _test_hunt_pits() -> void:
 	var made: Array = _make()
 	var town = made[0]
@@ -3787,6 +3826,7 @@ func _init() -> void:
 	_test_fisher()
 	_test_hunt()
 	_test_hunt_pits()
+	_test_hunt_scout()
 	_test_butcher()
 	_test_inn_rows()
 	_test_tool_care()
