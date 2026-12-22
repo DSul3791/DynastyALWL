@@ -15,6 +15,7 @@ const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file: whole-file writes
 const TownTrades := preload("res://src/stream/town_trades.gd")   # the trades: vendors move in, purse with overdraft, ledger (Town_Trades_Design.md T2)
 const TownGrowth := preload("res://src/stream/town_growth.gd")   # growth stages, side streets, house lots
+const TownTemple := preload("res://src/stream/town_temple.gd")   # the town temple, its keeper and her talk (G6)
 const SurveyLine := preload("res://src/shared/survey_line.gd")   # the log section's planting grid: distance from the road
 const HuntScript := preload("res://src/stream/town_hunt.gd")   # the town hunter (Town trades design T4a)
 const ButcherScript := preload("res://src/stream/town_butcher.gd")   # the town butcher (Town trades design T4b)
@@ -26,6 +27,7 @@ const DAY_S := 86400.0
 
 var cfg: Dictionary = {}
 var growth = TownGrowth.new(self)   # Tom's stage check and Pax's side streets (town_growth.gd)
+var temple = TownTemple.new(self)   # the town temple (town_temple.gd)
 var store_dir: String = ""
 var towns: Array = []                # [{id, name, x, z, reserve_m, radius_m, founded_by, founded_s, founded_unix, funds_copper, hall, staff, paid_day, log}]
 var _at_stalls: bool = false          # Tom stands at the vendors' stalls on his round: _arm_guard buys there (buy_in_person)
@@ -469,6 +471,8 @@ func _hire_next(t: Dictionary, now: float) -> void:
 			if roster_changed.is_valid():
 				roster_changed.call()
 
+	temple.hire(t)   # the temple keeper, once the temple stands
+
 	if not guard.is_empty():   # guards (Dave 20 Dec 2026: "guards to maintain the peace and patrol the roads")
 		_arm_new_guard(t, guard)
 		_log(t, "Tom: the town has %d guards for %d staff" % [_role_count(t, "guard"), (t["staff"] as Array).size()])
@@ -558,7 +562,10 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	# for our buildings as he plans them": Pax lays the plans once the town's roads are done (no longer after the yard).
 	var before: String = ""   # each after the one before it is laid out: the town hall, the inn, the pavilion over the founding stone
 
-	for w in ["town_hall", "inn", "warehouse", "pavilion"]:   # laid in this order; built by the ladder (Dave 22 Dec 2026: hall, inn, sawmill, warehouse, smithy, kiln, smelter, pavilion)
+	for w in ["town_hall", "inn", "warehouse", "pavilion", "temple"]:   # laid in this order; built by the ladder (Dave 22 Dec 2026: hall, inn, sawmill, warehouse, smithy, kiln, smelter, pavilion)
+		if w == "temple" and not temple.due(t):
+			break   # the temple waits for its stage (town_temple.gd)
+
 		if not t.has(w) and t.has("centre") and _roads_done(t) and (before == "" or str(t.get(before, {}).get("state", "site")) not in ["site", "placing"]):
 			t[w] = {"state": "site"}
 			_dirty = true
@@ -809,6 +816,41 @@ func town_at(x: float, z: float) -> Dictionary:
 	return {}
 
 
+# Goblin raids on the town (TODO.md G4, server_raiders.gd _maybe_town_band): every town with a founding stone, where it stands, and its funds.
+func raid_targets() -> Array:
+	var out: Array = []
+
+	for t in towns:
+		if t.has("centre"):
+			var x: float = float(t["centre"]["stone"][0])
+			var z: float = float(t["centre"]["stone"][1])
+			out.append({"id": str(t["id"]), "pos": Vector3(x, float(ground_height.call(x, z)) if ground_height.is_valid() else 0.0, z), "funds": int(t.get("funds_copper", 0))})
+
+	return out
+
+
+# A town raid is over: "won" (routed, or half the band killed or hurt) pays raids.loot_per_goblin copper a goblin as loot where the band
+# broke; "lost" takes raids.loss_share of the funds (at most loss_max) to the band's den, where a player who tracks them can take it back.
+# Returns the copper to drop (the caller lays it as coin_copper); the town log says what happened.
+func raid_end(id: String, result: String, n: int) -> int:
+	var t: Dictionary = town_of(id)
+	var rc: Dictionary = cfg.get("raids", {})
+
+	if t.is_empty():
+		return 0
+
+	_dirty = true
+
+	if result == "won":
+		_log(t, "the guards and the folk drove off a band of %d goblins; they left loot behind" % n)
+		return n * int(rc.get("loot_per_goblin", 5))
+
+	var lost: int = mini(floori(float(t.get("funds_copper", 0)) * float(rc.get("loss_share", 0.1))), int(rc.get("loss_max", 300)))
+	t["funds_copper"] = int(t.get("funds_copper", 0)) - lost
+	_log(t, "a band of %d goblins raided the town and got away with %d copper; funds %d copper" % [n, lost, int(t["funds_copper"])])
+	return lost
+
+
 func town_of(id: String) -> Dictionary:
 	for t in towns:
 		if str(t["id"]) == id:
@@ -954,6 +996,9 @@ func plan(npc: Dictionary) -> Dictionary:
 
 	var fy: float = _floor_y(town_of(str(rec.get("town", ""))), rec, npc["pos"]) if not rec.is_empty() else NAN
 
+	if is_nan(fy) and not rec.is_empty():
+		fy = temple.floor_y(town_of(str(rec.get("town", ""))), rec, npc["pos"])   # the temple keeper on the temple's floor
+
 	if not is_nan(fy):
 		out["floor_y"] = fy   # inside the inn: he walks on its floor, not the ground under it (server_npcs)
 
@@ -1029,6 +1074,9 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 	if str(rec["role"]) == "keeper":
 		var desk: Vector3 = _desk_at(town_of(str(rec["town"])))
 		spot = desk if desk != Vector3.INF else spot   # behind his desk in the warehouse
+	elif str(rec["role"]) == "temple_keeper":
+		var altar: Vector3 = temple.keeper_spot(town_of(str(rec["town"])))
+		spot = altar if altar != Vector3.INF else spot   # behind the altar in the temple
 
 	if spot == Vector3.INF:
 		return {}
@@ -1094,6 +1142,10 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		return {"goal": _via_road(rec, npc, spot), "mps": 1.3}
 
 	var t: Dictionary = town_of(str(rec["town"]))
+
+	if str(rec["role"]) == "temple_keeper" and temple.keeper_spot(t) != Vector3.INF:
+		return {"face": temple.keeper_face(t, spot), "work": false}   # behind the altar, facing the door
+
 	var face: Vector2 = Vector2(float(t["hall"]["x"]), float(t["hall"]["z"])) if t["hall"] != null else Vector2(float(t["x"]), float(t["z"]))
 	return {"face": Vector3(face.x, spot.y, face.y), "work": false}
 
@@ -1844,6 +1896,7 @@ func tick(_delta: float) -> void:
 		_vein_day(t, _ore_need(t))   # Tom: mine a found vein or not (ore vein plan stage 1)
 		_grow_staff(t)   # Tom: one more worker or miner when the work waits for hands (Dave 22 Dec 2026: the town grows)
 		growth.day(t)   # Tom: the next growth stage when nothing is short; the circle grows (town_growth.gd)
+		temple.day(t)   # a temple site with no spot left looks again (town_temple.gd)
 		_dirty = true
 		var reserve: int = _buy_reserve(t)   # tools come after all the wages, and only from the funds above the reserve (coordinator 20 Dec 2026: 3 copper axes took the funds from 408 to 89)
 
