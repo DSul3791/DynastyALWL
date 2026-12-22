@@ -175,6 +175,7 @@ var cave_scatter: Callable     # (cell Vector2i, cell_m) -> PackedFloat32Array, 
 var world_seed: int = 0
 var rain_now: Callable         # () -> rain strength 0 to 1 over the world now; set by the server scene
 var send_notice: Callable      # (peer, text)
+var retitle: Callable          # (peer) server_players.gd retitle: told on each skills send, so a changed trade title reaches the others
 var yaw_of: Callable           # (peer) -> the body's facing, rotation.y radians (server_players.gd yaw_of); a raised shield guards the way it faces
 var send_marker_done: Callable # (peer, Vector3): a road marker is reached or dropped, the client takes its flag down
 var send_survey_refused: Callable # (peer, Vector3): a survey marker was refused; the client's line goes on from this, the survey's last kept marker
@@ -185,8 +186,11 @@ var placer_has_id: Callable    # (chunk Vector2i, id) -> true when the flora pla
 var shrub_info: Callable       # (chunk Vector2i, id) -> {name, position, height} of a standing bush or shrub (placer or planted), or {}; set by the server scene
 var tree_info: Callable        # (chunk Vector2i, id) -> {name, position, height, trunk} of a standing tree, or {}
 var cut_tree: Callable         # (chunk Vector2i, id) -> true when the standing tree was removed (and clients told)
+var fruit_plant: Callable      # (chunk Vector2i, id, taken): tell the clients how much fruit a town gatherer took off a tree (unset in tests)
+var strip_plant: Callable      # (chunk Vector2i, id): tell the clients a plant was picked bare this season (a town gatherer's pick; unset in tests)
 var _gather_plants: Dictionary = {}  # item id -> drops.json by_species names that give it (crew_gather_find), read once
-var plants_near: Callable      # (names, point, radius) -> Array of [chunk Vector2i, id int, position Vector3, species name]: standing plants of those flora names, from chunks already made; set by the server scene (unset: none)
+var crew_seeds: Array = []   # [[item id, count], ...]: the wild seeds the last crew pick gave beside it (drops.json seed_drops, as a player's pick of that plant); server_town.gd adds them to the gatherer's load
+var plants_near: Callable      # (names, point, radius) -> Array of [chunk Vector2i, id int, position Vector3, species name, height float]: standing plants of those flora names, from chunks already made; set by the server scene (unset: none)
 var fill_ground: Callable        # (centre, radius, material) -> bool: add ground (a fill) and tell everyone; false when it changed nothing
 var dig_refusal: Callable        # () -> String: why the last dig changed nothing, shown to the player; set by the server scene
 var dug_at: Callable             # (peer, Vector3) after a dig changed the ground: a ruin's ghost's buried thing found there (server_ruins.gd dug); unset: nothing
@@ -3761,6 +3765,11 @@ func admin_set_skill(peer: int, index: int, value: int) -> void:
 	_sync_skills(peer, true)
 
 
+# This player's trade title (R-SKILLS-TITLES, SkillWeb.title): "" for none or no character. server_players.gd sends it under the name.
+func title_of(peer: int) -> String:
+	return SkillWeb.title(_skills_cfg, _skill_records(peer)) if _characters.has(_peer_key.get(peer, "")) else ""
+
+
 func _sync_skills(peer: int, force: bool) -> void:
 	if not send_skills.is_valid() or not _characters.has(_peer_key.get(peer, "")):
 		return
@@ -3769,6 +3778,9 @@ func _sync_skills(peer: int, force: bool) -> void:
 
 	if not force and now < int(_skills_send_in.get(peer, 0)):
 		return
+
+	if retitle.is_valid():
+		retitle.call(peer)   # R-SKILLS-TITLES: the others see a changed trade title (server_players.gd retitle tells only on a change)
 
 	var records: Dictionary = _skill_records(peer)
 	var attrs: Dictionary = attributes_of(peer)
@@ -7901,11 +7913,17 @@ func _crew_plant_near(at: Vector3, r: float, kind: String, skip: Array) -> Dicti
 
 
 # A town worker takes what crew_gather_find found, at most `most`: the stones or sticks leave the ground; the plant is pulled up (gone from the
-# world, as a player's pick) and gives its plant fibre (the middle of its drops.json row). Returns how many he holds now; 0 when it is gone.
+# world, as a player's pick) and gives its plant fibre (the middle of its drops.json row), its wild seeds into crew_seeds. Returns how many he
+# holds now; 0 when it is gone.
 func crew_gather_take(found: Dictionary, most: int) -> int:
+	crew_seeds = []
+
 	if found.has("plant"):
 		if not cut_tree.is_valid() or not bool(cut_tree.call(found["plant"][0], int(found["plant"][1]))):
 			return 0
+
+		if found.has("key"):
+			_crew_seeds_of(str(found.get("name", "")), str(found["key"]))   # a pulled tall grass gives its grain seeds, as a player's pick
 
 		for row in _drops.get("by_species", {}).get(str(found.get("name", "")), []):
 			if str(row[0]) == str(found.get("kind", "plant_fibre")):
@@ -7923,6 +7941,190 @@ func crew_gather_take(found: Dictionary, most: int) -> int:
 	_take_from(id, n)
 	_road_near.append(pos)   # the players near it see it go
 	return n
+
+
+# A town gatherer's find (Dave 22 Dec 2026: the town gathers its own food): the nearest standing plant within r of `at` that gives one of
+# `foods` now, not in `skip` (keys other gatherers go for), from flora chunks already made. Three kinds, each picked as a player picks it
+# (_forage_row): a harvest plant (drops.json berry_yield or harvest_yield, by its season; it stays, bare this season), a fruit tree (drops.json
+# fruit_tree: ripe fruit picked from the tree in person, never felled; the tree's store shrinks as a player's pick shrinks it) and a plant's own
+# yield (flora.json yields with a drops.json plant_yield count, by hand, no tool: wild garlic leaves; the plant is pulled up as a player's pick
+# pulls it). {"pos", "plant": [chunk, id], "name", "key", "d"}, or {}.
+func crew_forage_find(at: Vector3, r: float, foods: Array, skip: Array = []) -> Dictionary:
+	if not plants_near.is_valid():
+		return {}
+
+	var names_key: String = "food:" + ",".join(PackedStringArray(foods))
+
+	if not _gather_plants.has(names_key):
+		var names: Array = []
+
+		for table_name in ["berry_yield", "harvest_yield"]:
+			for species in _drops.get(table_name, {}):
+				var row: Variant = _drops[table_name][species]
+
+				if not row is Dictionary:
+					continue
+
+				var gives: Array = [str(row.get("item", ""))] if row.has("item") else (row.get("by_season", {}) as Dictionary).values().map(func(v): return str(v.get("item", "")))
+
+				if gives.any(func(item): return foods.has(item)) and not names.has(str(species)):
+					names.append(str(species))   # fruit trees too (their harvest_yield row is the fruit)
+
+		for species in _flora_by_name:
+			if not names.has(str(species)) and not _forage_yield(str(species), foods).is_empty():
+				names.append(str(species))   # a plant's own yield by hand (wild garlic leaves)
+
+		_gather_plants[names_key] = names
+
+	if (_gather_plants[names_key] as Array).is_empty():
+		return {}
+
+	var best: Array = []
+	var best_d: float = INF
+
+	for plant in plants_near.call(_gather_plants[names_key], at, r):
+		var key: String = "%d,%d,%d" % [plant[0].x, plant[0].y, int(plant[1])]
+		var d: float = Vector2(plant[2].x - at.x, plant[2].z - at.z).length()
+
+		if d < best_d and not skip.has(key) and not _forage_row(str(plant[3]), key, foods, _plant_h(plant)).is_empty():
+			best = plant
+			best_d = d
+
+	return {} if best.is_empty() else {"pos": best[2], "plant": [best[0], int(best[1])], "name": str(best[3]), "d": best_d, "key": "%d,%d,%d" % [best[0].x, best[0].y, int(best[1])],
+		"h": _plant_h(best)}
+
+
+# A plants_near row's height (-1: the average tree, for an older row without one).
+static func _plant_h(plant: Array) -> float:
+	return float(plant[4]) if plant.size() > 4 else -1.0
+
+
+# What a gatherer may pick off plant `key` now, or {} when nothing: {"item", "how": "harvest" | "fruit" | "yield"} plus the harvest row's fields.
+# A harvest plant: in season, not bare this season, its row gives one of `foods`. A fruit tree: ripe (never the unripe pick), fruit left this
+# season. A plant's own yield: in season, not picked within REGROW_GAME_S, a yield in `foods` that needs no tool.
+func _forage_row(species: String, key: String, foods: Array, h: float = -1.0) -> Dictionary:
+	var entry: Dictionary = _flora_by_name.get(species, {})
+	var season: String = _plant_season(key) if season_now.is_valid() or season_at.is_valid() else "all"
+	var parts: PackedStringArray = key.rsplit(",", true, 1)
+
+	if (_drops.get("fruit_tree", {}) as Dictionary).has(species):
+		var fruit: Dictionary = GatherRules.harvest_row(_drops, species, season)
+
+		if not GatherRules.in_season(entry, season) or not foods.has(str(fruit.get("item", ""))) or fruit_left(species, key, int(parts[1]), h) <= 0:
+			return {}
+
+		var out: Dictionary = fruit.duplicate()
+		out["how"] = "fruit"
+		return out
+
+	var seasons: Array = entry.get("season", [])
+
+	if not (seasons.is_empty() or seasons.has("all") or seasons.has(season)):
+		return {}
+
+	var row: Dictionary = GatherRules.harvest_row(_drops, species, season)
+
+	if not row.is_empty():
+		if int((_stripped.get(parts[0], {}) as Dictionary).get(int(parts[1]), -1)) == _stamp_at(_chunk_middle(parts[0])) or not foods.has(str(row.get("item", ""))):
+			return {}
+
+		var out: Dictionary = row.duplicate()
+		out["how"] = "harvest"
+		return out
+
+	var now_s: float = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
+	var own: String = _forage_yield(species, foods)
+
+	if own == "" or now_s - float(_picked.get(key, -1.0e12)) < REGROW_GAME_S:
+		return {}
+
+	return {"item": own, "how": "yield"}
+
+
+# The first of a plant's own yields (flora.json yields) that is one of `foods` and is picked by hand (no tool), or "".
+func _forage_yield(species: String, foods: Array) -> String:
+	if GatherRules.harvest_row(_drops, species, "all").size() > 0 or (_drops.get("fruit_tree", {}) as Dictionary).has(species):
+		return ""   # a harvest plant or a tree gives its harvest row, not its yields
+
+	for item in _flora_by_name.get(species, {}).get("yields", []):
+		if foods.has(str(item)) and _tool_for(str(item)) == "" and table.number_of(str(item)) != 0:
+			return str(item)
+
+	return ""
+
+
+# The wild seeds a crew pick of plant `key` gives beside it, as a player's pick (drops.json seed_drops in its seasons; grain from tall grass,
+# carrot seed from wild carrot): each row the middle of its range, no skill. Kept in crew_seeds for the town to load.
+func _crew_seeds_of(species: String, key: String) -> void:
+	crew_seeds = []
+
+	for row in _seed_rows(species, key):
+		if table.number_of(str(row[0])) != 0:
+			crew_seeds.append([str(row[0]), maxi(1, int(round((float(row[1]) + float(row[2])) * 0.5)))])
+
+
+# A town gatherer picks what crew_forage_find found, as a player picks it: a harvest plant stays, bare until its season changes; a fruit tree
+# gives up to per_pick of its fruit left (a press of a player's E) and is bare once empty; a plant's own yield pulls the plant up (as a
+# player's pick) and gives the drops.json plant_yield count. No skill, no seeds. [item id, count], or [] when it is gone or bare.
+func crew_forage_take(found: Dictionary, foods: Array) -> Array:
+	var key: String = str(found.get("key", ""))
+	var species: String = str(found.get("name", ""))
+	var h: float = float(found.get("h", -1.0))   # the tree's height, as a player's pick (fruit_left)
+	var row: Dictionary = _forage_row(species, key, foods, h)
+	crew_seeds = []
+
+	if row.is_empty() or table.number_of(str(row["item"])) == 0:
+		return []
+
+	var parts: PackedStringArray = key.rsplit(",", true, 1)
+	var stamp: int = _stamp_at(_chunk_middle(parts[0]))
+
+	if str(row["how"]) == "yield":
+		if not cut_tree.is_valid() or not bool(cut_tree.call(found["plant"][0], int(found["plant"][1]))):
+			return []
+
+		_crew_seeds_of(species, key)
+
+		_picked[key] = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
+		_dirty = true
+		var span: Array = ((_drops.get("plant_yield", {}) as Dictionary).get("counts", {}) as Dictionary).get(str(row["item"]), [1, 3])
+		return [str(row["item"]), maxi(1, int(round((float(span[0]) + float(span[1])) * 0.5)))]
+
+	if str(row["how"]) == "fruit":
+		var left: int = fruit_left(species, key, int(parts[1]), h)
+		var n: int = mini(int((_drops["fruit_tree"][species] as Dictionary).get("per_pick", 5)), left)
+		var record: Array = (_fruit.get(parts[0], {}) as Dictionary).get(int(parts[1]), [])
+		var taken: int = int(record[1]) if record.size() == 2 and int(record[0]) == stamp else 0
+
+		if not _fruit.has(parts[0]):
+			_fruit[parts[0]] = {}
+
+		_fruit[parts[0]][int(parts[1])] = [stamp, taken + n]
+
+		if fruit_plant.is_valid():
+			fruit_plant.call(found["plant"][0], int(found["plant"][1]), taken + n)   # the players near it see less fruit, as after a player's pick
+
+		if left - n <= 0:
+			var bare_tree: Dictionary = _stripped.get(parts[0], {})
+			bare_tree[int(parts[1])] = stamp
+			_stripped[parts[0]] = bare_tree
+
+			if strip_plant.is_valid():
+				strip_plant.call(found["plant"][0], int(found["plant"][1]))   # the players near it see it bare
+
+		_dirty = true
+		return [str(row["item"]), n]
+
+	var bare: Dictionary = _stripped.get(parts[0], {})
+	bare[int(parts[1])] = stamp
+	_stripped[parts[0]] = bare
+	_dirty = true
+	_crew_seeds_of(species, key)   # a harvest plant's wild seeds beside the harvest (wild carrot), as a player's pick
+
+	if strip_plant.is_valid():
+		strip_plant.call(found["plant"][0], int(found["plant"][1]))   # the players near it see it bare
+
+	return [str(row["item"]), GatherRules.harvest_count(row, GatherRules.harvest_scale(_drops, -1.0, _flora_by_name.get(species, {})))]
 
 
 # A town's pile of goods (stone, flint, ore: server_town.gd's yard): `count` of item `number` on the town's pile `pile_id` when it is still one
@@ -8153,6 +8355,73 @@ func _crew_place(row: Dictionary, spot: Vector3, yaw_deg: int, lift: int, town_i
 			return {"id": id, "y": float((_items[id]["pos"] as Vector3).y)}
 
 	return {"why": _crew_said if _crew_said != "" else "refused"}
+
+
+# --- The town fisher's traps (Town_Trades_Design.md T6; server_town.gd _fisher_plan) ---
+
+# Places a fish trap from one `kit_id` (a Primitive fish trap) at `at`, as a player's placing does (its water rules: structures.json min_water_m),
+# for the town `town_id`. {"id": world id} or {"why": what refused it}.
+func crew_fish_trap_set(kit_id: String, at: Vector3, yaw_deg: int, town_id: String) -> Dictionary:
+	var number: int = table.number_of(kit_id)
+
+	if number == 0:
+		return {"why": "no item %s" % kit_id}
+
+	at.y = _ground_top(at.x, at.z)   # the bed under the water: _place seats it as for a player's aim
+
+	if is_nan(at.y):
+		return {"why": "The ground there is not ready yet."}
+
+	var inv = InventoryScript.new(table)
+	inv.hotbar_slots = 10
+	inv.add(number, 1)
+	var notice: Callable = send_notice
+	_crew_said = ""
+	send_notice = _crew_hear
+	_peer_pos[CREW_PEER] = at
+	_peer_key[CREW_PEER] = "town:" + town_id   # the town owner key form of the hunter's snares (#2811)
+	var first: int = _next_id
+	_place(CREW_PEER, inv, inv.numbers.find(number), at, yaw_deg, 0, {})
+	_peer_pos.erase(CREW_PEER)
+	_peer_key.erase(CREW_PEER)
+	send_notice = notice
+
+	for id in range(first, _next_id):
+		if _items.has(id) and _items[id].has("struct"):
+			_items[id]["struct"]["town"] = town_id
+			save_soon([id])
+			return {"id": id}
+
+	return {"why": _crew_said if _crew_said != "" else "refused"}
+
+
+# The fisher's look at trap `id`: its hours since the last look are rolled (_fish_trap_catch_up, as when a player opens it) and the whole catch
+# comes out. [[item id, count], ...]; [] for an empty trap or one that is gone.
+func crew_fish_trap_check(id: int) -> Array:
+	var box = _crew_box(id)
+
+	if box == null:
+		return []
+
+	_fish_trap_catch_up(id, _items[id], box)
+	var out: Array = []
+
+	for s in box.slot_count:
+		if box.numbers[s] != 0:
+			var took: Dictionary = box.take_from_slot(s, box.counts[s])
+			out.append([table.id_of(int(took["number"])), int(took["count"])])
+
+	if not out.is_empty():
+		_dirty = true
+		save_soon([id])
+		_push_box(id, box)
+
+	return out
+
+
+# True when `item_id` fills the ingredient group `group_id` (wood_species.json ingredient_groups: "fish" is every fish).
+func crew_in_group(group_id: String, item_id: String) -> bool:
+	return table.group_members(table.number_of(group_id)).has(table.number_of(item_id))
 
 
 # --- The town hunter's snares (Town trades design T4a, Dave 22 Dec 2026: the hunter acts in person). The same paths as a player's: a snare
@@ -8481,7 +8750,7 @@ func crew_wagon_follow(wagon_id: int, lead: Vector3, horse: int, step_m: float =
 		return false
 
 	var from: Vector3 = cart["pos"]
-	var hitch: float = float(v.get("animal_hitch_m", 4.8))
+	var hitch: float = float(v.get("animal_hitch_m", v.get("hitch_m", 4.8)))   # a cart with no animal hitch is pulled by hand (the town gatherer's handcart: hitch_m)
 	var away: Vector2 = Vector2(from.x - lead.x, from.z - lead.z) if lead != Vector3.INF else Vector2.ZERO
 
 	if away.length() > hitch + 0.05:
@@ -20735,6 +21004,9 @@ func _take_down(peer: int, inv, id: int) -> void:
 func _remove_struct(id: int, it: Dictionary, def: Dictionary) -> void:
 	_kiln_lit_by.erase(id)
 
+	if taming != null and it["struct"].has("taming"):
+		taming.bowl_gone(id, it)   # a Food bowl: the riding tack it kept is not lost (G1 riding)
+
 	if it["struct"].has("roof") and roof_remove.is_valid():
 		roof_remove.call(int(it["struct"]["roof"]))
 
@@ -21073,13 +21345,13 @@ func _out_room(it: Dictionary, number: int, item_inst: Dictionary = {}, item_wea
 		return 0
 
 	if _one_store(kind):
-		var each: int = table.stack_of(number) if item_inst.is_empty() else 1
+		var each: int = table.stack_of(number) if InventoryScript.stacks_inst(item_inst) else 1
 		var space: int = (InventoryScript.MAX_SLOTS - box.slot_count) * each
 
 		for i in box.slot_count:
 			if box.numbers[i] == 0:
 				space += each
-			elif item_inst.is_empty() and box.inst[i].is_empty() and box.numbers[i] == number and box._mergeable(number, box.wear[i], item_wear):
+			elif InventoryScript.same_inst(item_inst, box.inst[i]) and box.numbers[i] == number and box._mergeable(number, box.wear[i], item_wear):
 				space += maxi(table.stack_of(number) - box.counts[i], 0)
 
 		return space
@@ -21090,8 +21362,8 @@ func _out_room(it: Dictionary, number: int, item_inst: Dictionary = {}, item_wea
 
 	for i in range(first, mini(first + _out_slots(kind), box.slot_count)):
 		if box.numbers[i] == 0:
-			room += stack if item_inst.is_empty() else 1
-		elif item_inst.is_empty() and box.inst[i].is_empty() and box.numbers[i] == number and box._mergeable(number, box.wear[i], item_wear):
+			room += stack if InventoryScript.stacks_inst(item_inst) else 1
+		elif InventoryScript.same_inst(item_inst, box.inst[i]) and box.numbers[i] == number and box._mergeable(number, box.wear[i], item_wear):
 			room += maxi(stack - box.counts[i], 0)
 
 	return room
@@ -21815,6 +22087,10 @@ func _chest_of(peer: int, id: int):
 
 	if str(it["struct"]["kind"]) == "remains" and not _may_open_remains(peer, it):
 		_say(peer, "These remains are not yours to open yet.")
+		return null
+
+	if str(it["struct"].get("owner", "")).begins_with("town:") and bool(_structures.get(str(it["struct"]["kind"]), {}).get("fish_trap", false)):
+		_say(peer, "This is a town fish trap. The town fisher checks it.")   # the town's catch is the fisher's (as the town snares, #2811)
 		return null
 
 	if _town_store(it) and str(it["struct"]["owner"]) != key_of(peer):
@@ -35846,7 +36122,7 @@ func _view_put(peer: int, inv, vid: int, slot: int, count: int) -> void:
 		for s in inv.slot_count:
 			var number: int = inv.numbers[s]
 
-			if number != 0 and not inv.is_fav(s) and inv.inst_of(s).is_empty() and not is_shoulder_item(number) and boxes.any(func(row): return row[1].count_of(number) > 0):
+			if number != 0 and not inv.is_fav(s) and InventoryScript.stacks_inst(inv.inst_of(s)) and not is_shoulder_item(number) and boxes.any(func(row): return row[1].count_of(number) > 0):
 				_view_put_slot(peer, inv, boxes, s, inv.counts[s], true)
 	elif slot >= 0 and slot < inv.slot_count and inv.numbers[slot] != 0:
 		_view_put_slot(peer, inv, boxes, slot, count, false)
@@ -36329,8 +36605,8 @@ func _bulk_stack_nearby(peer: int, inv) -> Array:
 	for slot in range(inv.hotbar_slots, inv.slot_count):
 		var number: int = inv.numbers[slot]
 
-		if number == 0 or inv.is_fav(slot) or is_shoulder_item(number) or not inv.inst_of(slot).is_empty():
-			continue   # an instance never stacks, so Stack to nearby leaves it
+		if number == 0 or inv.is_fav(slot) or is_shoulder_item(number) or not InventoryScript.stacks_inst(inv.inst_of(slot)):
+			continue   # an instance never stacks (a dish's cook bonus does), so Stack to nearby leaves it
 
 		var moved_here: bool = false
 
@@ -36345,13 +36621,16 @@ func _bulk_stack_nearby(peer: int, inv) -> Array:
 			var box_def: Dictionary = _structures.get(str(_items[int(box[0])]["struct"]["kind"]), {})
 			var put: int = 0
 
+			if amount > 0 and not inv.inst_of(slot).is_empty() and (_smelters.is_smelter(box_def) or _fuel_slot_kind(box_def)):
+				amount = 0   # a dish with a cook bonus never goes into a smelter or a smithy (their adds keep no instance): it keeps its bonus in the pack
+
 			if amount > 0:
 				if _smelters.is_smelter(box_def):
 					put = amount - _smelters.put(box_def, box[1], number, amount, inv.wear[slot])
 				elif _fuel_slot_kind(box_def):
 					put = amount - _smithy_add(box_def, box[1], number, amount, inv.wear[slot])
 				else:
-					put = amount - box[1].add(number, amount, inv.wear[slot])
+					put = amount - box[1].add(number, amount, inv.wear[slot], inv.inst_of(slot))   # a dish keeps its cook bonus
 
 			if put > 0:
 				inv.take_from_slot(slot, put)
@@ -37138,6 +37417,10 @@ func _craft_tick(spent: float) -> void:
 		# A station with a store keeps what its owner makes there (master s2.5): with no room in its output the finished craft waits.
 		var made_n: int = int(recipe["gives"][0])
 		var made_inst: Dictionary = SmithingRules.made_inst(table.entry(table.id_of(made_n)), variant)
+		var cook_bonus: int = _cook_bonus(peer, recipe) if made_inst.is_empty() else 0   # G2: a better cook's dish lasts longer (fixed before the room check)
+
+		if cook_bonus > 0:
+			made_inst = {"cook": cook_bonus}
 
 		var made_age: int = _made_age(made_n, head)
 		var made_count: int = int(recipe["gives"][1])
@@ -37774,6 +38057,7 @@ func _drink_from_container(peer: int, inv, slot: int, v: Dictionary) -> void:
 # `choice` (ACT_EAT b): the answer to the food-effect question (food_effects.gd plan): 0 none yet, a group index to replace, DECLINE to eat for calories only.
 func _eat(peer: int, inv, slot: int, choice: int = 0, platter: int = 0) -> void:
 	var v: Dictionary = vitals_of(peer)
+	_eat_cook = int(inv.inst_of(slot).get("cook", 0)) if slot >= 0 and slot < inv.slot_count else 0   # read before the last bite clears the slot
 	var ask_slot: int = -platter if platter > 0 else slot   # food_ask: a pack slot, or minus the world id of the platter eaten from
 
 	if v.is_empty() or slot < 0 or slot >= inv.slot_count or inv.numbers[slot] == 0:
@@ -37978,12 +38262,16 @@ func _food_asked(peer: int, slot: int, item_id: String, step: Dictionary) -> boo
 
 
 # The eaten food takes its slot; a Dessert newly filling its slot gives its energy at once (energy aids do that themselves: `instant` false).
+var _eat_cook: int = 0   # the cook bonus of the dish _eat is eating now (G2), 0 for plain food
+
 func _food_apply(peer: int, item_id: String, step: Dictionary, instant: bool = true) -> void:
 	if not step.has("group"):
+		_eat_cook = 0
 		return
 
 	var group: String = str(step["group"])
-	FoodEffects.apply(_food_of(peer), _now_game_s(), item_id, step, _food_cfg)
+	FoodEffects.apply(_food_of(peer), _now_game_s(), item_id, step, _food_cfg, _eat_cook)
+	_eat_cook = 0
 	_goal_event(peer, "meal_effect")   # ADD-22: a food gave a temporary effect (a declined question or a refusal never gets here)
 	var energy: float = float(FoodEffects.tier_row(group, int(FoodEffects.profile(item_id, _food_cfg)["tier"]), _food_cfg).get("energy", 0.0))
 
@@ -37994,6 +38282,23 @@ func _food_apply(peer: int, item_id: String, step: Dictionary, instant: bool = t
 
 	_dirty = true
 	_sync_food(peer, true)
+
+
+# A dish's cook bonus in percent (G2, food_effects.json quality): a dish with a food profile (not a Dessert, whose longer time is only a longer
+# penalty) made at a heat station gets band x floor(Cooking / per_skill), up to max. Fixed, no roll, so equal cooks' dishes stack.
+func _cook_bonus(peer: int, recipe: Dictionary) -> int:
+	var q: Dictionary = _food_cfg.get("quality", {})
+	var gives: Array = recipe.get("gives", [])
+
+	if q.is_empty() or gives.is_empty() or not _is_dish(recipe):
+		return 0
+
+	var prof: Dictionary = FoodEffects.profile(table.id_of(int(gives[0])), _food_cfg)
+
+	if prof.is_empty() or (q.get("not_groups", []) as Array).has(str(prof["group"])):
+		return 0
+
+	return mini(int(floor(working_level(peer, "cooking") / maxf(float(q.get("per_skill", 20.0)), 1.0))) * int(q.get("band", 10)), int(q.get("max", 50)))
 
 
 func fitness_xp_mult(peer: int) -> float:
