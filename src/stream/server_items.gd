@@ -25916,6 +25916,23 @@ func cold_hunger_x(peer: int, v: Dictionary) -> float:
 	return 1.0 + (top - 1.0) * cold
 
 
+# Winter cold without winter clothing (coordinator 22 Dec 2026, follow-up to R-SURV-COLD-HUNGER; warmth.json winter_chill): an outfit under
+# cold_hunger winter_insulation multiplies the cold stress by up to max_x, by its share short of that line, as the felt air falls from
+# from_c to full_c. Good winter clothing, a fire or a closed heated room take it away. The existing cold stages do the rest: shivering,
+# no health regen, slower actions, health down to 1 and the pass-out rescue, never death. The insulation is the outfit as worn now (wet
+# and wind included). Alone the chill takes the target no lower than floor_warmth (warmth_target), so a bare new player in a cold spell
+# weakens over game hours and is not pinned at 0.
+func winter_chill_x(insulation: float, feels: float) -> float:
+	var cfg: Dictionary = _warmth_cfg.get("winter_chill", {})
+	var top: float = float(cfg.get("max_x", 1.0))
+	var line: float = float(_warmth_cfg.get("cold_hunger", {}).get("winter_insulation", 0.6))
+
+	if top <= 1.0 or line <= 0.0 or insulation >= line - 0.001:
+		return 1.0
+	var winter: float = 1.0 - smoothstep(float(cfg.get("full_c", 5.0)), float(cfg.get("from_c", 10.0)), feels)
+	return 1.0 + (top - 1.0) * clampf((line - insulation) / line, 0.0, 1.0) * winter
+
+
 # The warmth the body is heading for here and now: 100 on a mild day, less as the cold stress grows.
 func warmth_target(peer: int) -> float:
 	var cfg: Dictionary = _warmth_cfg
@@ -26006,6 +26023,7 @@ func warmth_target(peer: int) -> float:
 		rest_cut = 1.0 - float(_sleep_cfg.get("bedroll", {}).get("warmth_bonus", 0.0))   # rolled up in it: half a bed's warmth
 	rest_cut *= float(rested_tier(peer).get("cold_stress_mult", 1.0))   # Rested: the cold bites a little less
 	stress *= minf(rest_cut, food_mult(peer, "cold_stress_mult"))   # a hot dish (G2): the larger cut of it and the bed and Rested, never the product (s3.16)
+	var chill: float = winter_chill_x(insulation, feels)   # winter cold bites harder without winter clothing (warmth.json winter_chill), applied below
 
 	if soak > 0.0:
 		# Wet plus wind is what kills (docs/design/body_in_weather_design.md 3): the wind pumps through wet cloth.
@@ -26022,7 +26040,12 @@ func warmth_target(peer: int) -> float:
 			water_c = cave_c if not is_nan(cave_c) else float(cfg.get("cave_pool_c", 2.0))   # a cave pool is at the cave air's year mean (Jamie #664, CONTRADICTIONS.md), not the weather (BUG-008)
 		stress = maxf(float(cfg.get("water_comfort_c", 26.0)) - water_c, 0.0) * float(cfg.get("water_gain", 5.0)) / maxf(float(cfg.get("gain", 3.0)), 0.01)
 
-	return clampf(100.0 - stress * float(cfg.get("gain", 3.0)) * (1.0 - insulation), 0.0, 100.0)
+	var target: float = clampf(100.0 - stress * float(cfg.get("gain", 3.0)) * (1.0 - insulation), 0.0, 100.0)
+
+	if chill > 1.0 and not bool(_swimming.get(peer, false)):
+		var chilled: float = clampf(100.0 - stress * chill * float(cfg.get("gain", 3.0)) * (1.0 - insulation), 0.0, 100.0)
+		target = maxf(chilled, minf(target, float(cfg.get("winter_chill", {}).get("floor_warmth", 0.0))))   # the chill alone stops at its floor
+	return target
 
 
 # Roof over and walls all round the spot (QA #176, R-SURV-SHELTER-WARMTH): the room trace of the smoke check from the player's feet. The wall
