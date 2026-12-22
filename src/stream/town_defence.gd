@@ -9,6 +9,7 @@ extends RefCounted
 # Raid record in t.defence {pts {key: [points, peer]}, blows, hits, alarm [gate ids], said {gate id: count}, mend {key: game s}, start};
 # raids held by player key in t.defenders. Numbers: data/npcs/town_walls.json "defence". Held by TownWalls as `defence`.
 
+var name_of: Callable   # (peer) -> the player's shown name (server_players.name_of; terrain_server sets it); never the character key
 var _host: WeakRef   # ServerTown
 var _walls: WeakRef  # TownWalls (its numbers and the ring)
 var town:
@@ -61,15 +62,15 @@ func _inside(t: Dictionary) -> Array:
 	for peer in town.items.peer_ids():
 		var at: Variant = town.items.position_of(int(peer))
 
-		if at is Vector3 and Vector2(at.x, at.z).distance_to(c) < float(ring["r_mid"]) - 0.3:
-			out.append([int(peer), at])
+		if at is Vector3 and Vector2(at.x, at.z).distance_to(c) < float(ring["r_in"]) and not town.items.fainted_of(int(peer)) and not town.items.sleeping_of(int(peer)):
+			out.append([int(peer), at])   # inside as the goblins reckon it (r_in), awake
 
 	return out
 
 
 # A goblin blow on the shut gate `g` (gates() row): what it adds to the gate's count (bracing makes it less; mends take blows off: may be
 # below zero).
-func blow(t: Dictionary, g: Dictionary) -> float:
+func blow(t: Dictionary, g: Dictionary, have: float) -> float:
 	var dc: Dictionary = cfg()
 
 	if dc.is_empty():
@@ -96,17 +97,16 @@ func blow(t: Dictionary, g: Dictionary) -> float:
 	var now: float = town._now()
 
 	for p in near:
-		mended += _mend(rec, int(p[0]), now)
+		if have + counts - mended >= 1.0:   # a mend only where a blow's damage is there to mend
+			mended += minf(_mend(rec, int(p[0]), now), have + counts - mended)
 
 	var said: int = int(rec["said"].get(gid, 0)) + 1
 	rec["said"][gid] = said
 
 	if said % maxi(int(dc.get("say_every", 4)), 1) == 0:
 		var w = _walls.get_ref()
-		var have: float = float(t["wall_ring"].get("blows", {}).get(gid, 0.0)) + counts - mended
-
 		for p in near:
-			town.items._say(int(p[0]), "The gate holds: %d of %d." % [maxi(int(have), 0), int(w.cfg().get("gate_blows", 24)) if w != null else 24])
+			town.items._say(int(p[0]), "The gate holds: %d of %d." % [maxi(int(have + counts - mended), 0), int(w.cfg().get("gate_blows", 24)) if w != null else 24])
 
 	return counts - mended
 
@@ -180,7 +180,17 @@ func thank(t: Dictionary, n: int, won: bool) -> int:
 	for p in _inside(t):
 		_add(rec, int(p[0]), float(dc.get("present_pts", 1.0)))
 
-	var rows: Dictionary = rec["pts"]
+	var online: Dictionary = {}
+
+	for peer in town.items.peer_ids():
+		online[str(town.items.key_of(int(peer)))] = int(peer)
+
+	var rows: Dictionary = {}
+
+	for key in rec["pts"]:
+		if online.has(key):
+			rows[key] = [float(rec["pts"][key][0]), online[key]]   # on line now (a new peer after a rejoin); one who left is not paid
+
 	t.erase("defence")
 
 	if rows.is_empty():
@@ -225,7 +235,8 @@ func thank(t: Dictionary, n: int, won: bool) -> int:
 
 		town.items.add_rep(peer, "town:%s" % str(t["id"]), 2 if pts >= float(dc.get("star_pts", 5.0)) else 1)
 		town.items._say(peer, line)
-		names.append(key + (" (%s)" % title if title != "" else ""))
+		var shown: String = str(name_of.call(peer)) if name_of.is_valid() else ""
+		names.append((shown if shown != "" else "a defender") + (" (%s)" % title if title != "" else ""))
 
 	t["defenders"] = held
 	t["funds_copper"] = int(t["funds_copper"]) - paid

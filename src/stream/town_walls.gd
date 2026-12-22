@@ -338,7 +338,7 @@ func hit_gate(t: Dictionary, id: int) -> bool:
 
 	var blows: Dictionary = t["wall_ring"].get("blows", {})
 	var g: Array = gates(t).filter(func(row): return int(row["id"]) == id)
-	var add: float = defence.blow(t, g[0]) if not g.is_empty() else 1.0   # players bracing it count it less; a mend takes blows off
+	var add: float = defence.blow(t, g[0], float(blows.get(str(id), 0.0))) if not g.is_empty() else 1.0   # players bracing it count it less; a mend takes blows off
 	blows[str(id)] = maxf(float(blows.get(str(id), 0.0)) + add, 0.0)
 	t["wall_ring"]["blows"] = blows
 

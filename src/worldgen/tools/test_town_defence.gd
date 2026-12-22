@@ -64,6 +64,12 @@ class Items:
 	func _say(peer: int, text: String) -> void:
 		said.append([peer, text])
 
+	func fainted_of(_peer: int) -> bool:
+		return false
+
+	func sleeping_of(peer: int) -> bool:
+		return peer == 9
+
 	func crew_gate(_id: int, shut: int) -> int:
 		if shut >= 0:
 			gate_state = shut
@@ -91,6 +97,7 @@ func _init() -> void:
 	town.setup(DIR)
 	town.items = items
 	var walls = TownWalls.new(town)
+	walls.defence.name_of = func(peer): return "Name%d" % int(peer)
 	var dc: Dictionary = walls.cfg().get("defence", {})
 	check(not dc.is_empty() and int(dc["brace_max"]) == 3, "the defence numbers load")
 	var t: Dictionary = {"id": "town_7", "name": "Ashford", "x": 0.0, "z": 0.0, "log": [], "staff": [], "works": [], "funds_copper": 1000,
@@ -122,12 +129,16 @@ func _init() -> void:
 	walls.hit_gate(t, 101)
 	check(is_equal_approx(float(t["wall_ring"]["blows"]["101"]) - before, 0.25), "four bracers: three count, a blow counts 0.25")
 
-	# 4. A mend: hammer in hand and a log; then not again before mend_s; crafting 30 mends more.
+	# 4. A mend: hammer in hand and a log; none while there is under one blow to mend; then not again before mend_s; crafting 30 mends more.
 	items.hand[1] = hammer
 	items.logs[1] = 2
+	t["wall_ring"]["blows"]["101"] = 0.25
+	walls.hit_gate(t, 101)
+	check(int(items.logs[1]) == 2 and items.practised.is_empty(), "under one blow on the gate: no log spent")
+	t["wall_ring"]["blows"]["101"] = 3.0
 	before = float(t["wall_ring"]["blows"]["101"])
 	walls.hit_gate(t, 101)
-	check(is_equal_approx(float(t["wall_ring"]["blows"]["101"]), maxf(before + 0.25 - 2.0, 0.0)) and int(items.logs[1]) == 1 and items.practised == [[1, "tool_care"]], "a mend takes 2 blows off and one log, and is crafting practice")
+	check(is_equal_approx(float(t["wall_ring"]["blows"]["101"]), before + 0.25 - 2.0) and int(items.logs[1]) == 1 and items.practised == [[1, "tool_care"]], "a mend takes 2 blows off and one log, and is crafting practice")
 	before = float(t["wall_ring"]["blows"]["101"])
 	walls.hit_gate(t, 101)
 	check(is_equal_approx(float(t["wall_ring"]["blows"]["101"]) - before, 0.25) and int(items.logs[1]) == 1, "no second mend within mend_s")
@@ -142,7 +153,9 @@ func _init() -> void:
 
 	check(items.said.any(func(s): return str(s[1]).begins_with("The gate holds")), "the bracers hear the count every %d blows" % int(dc["say_every"]))
 
-	# 5. The raid held: Tom thanks the defenders inside, by points, from the funds.
+	# 5. The raid held: Tom thanks the defenders inside and on line, by points, from the funds; one asleep or gone is not thanked.
+	items.pos[9] = Vector3(5.0, 10.0, 5.0)
+	t["defence"]["pts"]["p8"] = [4.0, 8]   # braced, then left the game
 	var funds: int = int(t["funds_copper"])
 	walls.held(t, 5)
 	var pool: int = 5 * int(dc["thanks_per_goblin"])
@@ -153,10 +166,12 @@ func _init() -> void:
 
 	check(paid == pool and int(t["funds_copper"]) == funds - pool, "the pool, band x thanks_per_goblin, from the funds (%d of %d)" % [paid, pool])
 	check(not items.coins.has(2) and not items.coins.has(3), "players outside the ring are not thanked")
+	check(not items.coins.has(9) and not items.coins.has(8), "one asleep inside, or gone from the game, is not thanked (%s)" % str(items.coins))
 	check([1, 4, 5, 6].all(func(p): return int(items.coins.get(p, 0)) >= int(dc["thanks_min"])), "every defender gets at least thanks_min")
 	check(int(items.coins[1]) > int(items.coins[6]), "the mender gets more than a late bracer (%s)" % str(items.coins))
 	check(items.rep.any(func(r): return int(r[0]) == 1 and str(r[1]) == "town:town_7" and int(r[2]) == 2), "a star defender gets +2 town standing (%s)" % str(items.rep))
-	check(str(t["log"].back()).contains("p1") and str(t["log"].back()).contains("held the wall") and not t.has("defence"), "the news names them; the raid record ends")
+	check(str(t["log"].back()).contains("Name1") and not str(t["log"].back()).contains("p1") and str(t["log"].back()).contains("held the wall") and not t.has("defence"), "the news names them by shown name, never the key; the raid record ends")
+	items.pos.erase(9)
 	check(int(t["defenders"]["p1"]) == 1, "raids held are counted")
 
 	# 6. A raid with no blow and no hit: thanks_min each only. A poor town: an even split.
