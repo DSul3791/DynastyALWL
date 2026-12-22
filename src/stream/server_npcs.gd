@@ -910,7 +910,8 @@ func roster() -> Array:
 
 	for id in npcs:
 		var hold: Array = npcs[id].get("hold", [])   # a town worker's tool in hand (server_town.gd _hold_for): item id, tool class
-		rows.append([id, npcs[id]["name"], npcs[id]["role"], npcs[id]["outfit"], str(hold[0]) if hold.size() > 1 else "", str(hold[1]) if hold.size() > 1 else ""])
+		rows.append([id, npcs[id]["name"], npcs[id]["role"], npcs[id]["outfit"], str(hold[0]) if hold.size() > 1 else "", str(hold[1]) if hold.size() > 1 else "",
+			str(npcs[id].get("body", "")), str(npcs[id].get("hair", ""))])   # body and hair: a town NPC's own (npcs.json NPCs: "", the client reads npcs.json)
 
 	return rows
 
@@ -941,9 +942,11 @@ func add_ghost(id: String, name: String, home: Vector3, look: int = -1) -> void:
 
 
 # A hired town NPC (server_town.gd, Dave 19 Dec 2026): no schedule of its own; its town's plan moves it. Saved by the town, not here.
-func add_town_npc(id: String, name: String, role: String, outfit: String, home: Vector3) -> void:
+func add_town_npc(id: String, name: String, role: String, outfit: String, home: Vector3, body: String = "", hair: String = "") -> void:
 	_add_npc({"id": id, "name": name, "role": role, "voice": "", "outfit": outfit}, home)
 	npcs[id]["town"] = true
+	npcs[id]["body"] = body   # "" = Body A; a town woman's body and hair (server_town.gd _hire), sent in the roster (npc_view.gd on_roster)
+	npcs[id]["hair"] = hair
 
 
 # A beach vendor who moves into a town as its tradesperson (Town_Trades_Design.md 3.3, Dave 22 Dec 2026): it keeps its name, look, voice,
