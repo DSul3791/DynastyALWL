@@ -685,6 +685,103 @@ func _test_veins() -> void:
 	check(town._finds_said(t).contains("copper vein 112 m") and town._finds_said(t).contains("to be mined: pit"), "the town report lists the find (%s)" % town._finds_said(t))
 
 
+class FishItems extends FakeItems:
+	var traps: Dictionary = {}   # world id -> where (the traps set, and the smoker)
+	var catches: Array = [[["perch", 2], ["crab", 1]]]   # each look takes the next row
+	var refuse: bool = false   # true: the placing says the water is too shallow
+
+	func crew_trap_set(_kit: String, at: Vector3, _yaw: int, _town: String) -> Dictionary:
+		if refuse:
+			return {"why": "A Primitive fish trap needs water at least 0.3 m deep."}
+
+		var id: int = 500 + traps.size()
+		traps[id] = at
+		return {"id": id}
+
+	func crew_item_pos(id: int) -> Vector3:
+		return traps.get(id, Vector3.INF)
+
+	func crew_trap_check(_id: int) -> Array:
+		return catches.pop_front() if not catches.is_empty() else []
+
+	func crew_in_group(_group: String, item: String) -> bool:
+		return item in ["perch", "trout"]
+
+	func crew_recipe(item: String) -> Dictionary:
+		return {"needs": [["stick", 10], ["twine", 4]], "gives": 1} if item == "fish_trap" else {}
+
+	func town_item_id(number: int) -> String:
+		return str({60: "stick", 70: "perch", 71: "smoked_fish", 72: "crab"}.get(number, "log"))
+
+	func town_item_number(item_id: String) -> int:
+		return int({"stick": 60, "perch": 70, "smoked_fish": 71, "crab": 72}.get(item_id, 7))
+
+
+# T6 town fisher (Town_Trades_Design.md s8 "Fisher"): traps in River Rd's fresh water, spaced, each with a dry shore spot; he makes a trap
+# from the yard's sticks and fibre and sets it in person; he looks at each once a day, smokes fish with sea salt at the town smoker and
+# carries the rest to the yard's goods piles; a trap that is gone is set again.
+func _test_fisher() -> void:
+	var town = _make()[0]
+	var fi := FishItems.new()
+	town.items = fi
+	town.cfg["fisher"]["traps"] = 2
+	fi.water_kind_at = func(x: float, _z: float) -> Dictionary: return {"kind": "river", "depth": 1.0} if x >= 20100.0 and x < 20106.0 else {"kind": "", "depth": 0.0}
+	fi.stores = {9: {"stick": 20, "plant_fibre": 30, "sea_salt": 1}}
+	var t: Dictionary = {"id": "fs", "staff": ["fs_f"], "jobs": [], "log": [], "funds_copper": 0, "works": [], "places": {"fresh": [20103.0, 5000.0, 2.0]},
+		"crates": {"stick": 9, "plant_fibre": 9, "sea_salt": 9}, "yard": {"x": 20000.0, "z": 5000.0, "dir": 0.0, "half_l": 20.0, "half_w": 10.0, "piles": {}, "goods": []}}
+	town.towns = [t]
+	var rec: Dictionary = {"id": "fs_f", "town": "fs", "role": "fisher", "name": "Tobin"}
+	town.staff = {"fs_f": rec}
+	var spots: Array = town._trap_spots(t)
+	check(spots.size() == 2 and spots.all(func(sp): return float(sp[0]) >= 20100.0 and float(sp[0]) < 20106.0 and (float(sp[2]) < 20100.0 or float(sp[2]) >= 20106.0))
+		and Vector2(float(spots[0][0]), float(spots[0][1])).distance_to(Vector2(float(spots[1][0]), float(spots[1][1]))) >= 6.0, "2 trap spots in the river, 6 m apart, each with a dry shore spot (%s)" % str(spots))
+	clock = 200.0 * DAY + 9.0 * 3600.0
+	var npc: Dictionary = {"id": "fs_f", "pos": Vector3(20100.0, 10.0, 4900.0)}
+	var yard_at: Vector3 = town._goods_spot(t["yard"], 0)
+	check(town._fisher_plan(t, rec, npc).has("goal"), "no trap yet: he walks to the yard for its goods")
+
+	for k in 2:
+		npc["pos"] = yard_at
+		town._fisher_plan(t, rec, npc)
+		check(int(rec.get("kits", 0)) == 1 and town._fisher_plan(t, rec, npc).has("goal"), "at the yard he makes a trap, then walks to the shore")
+		npc["pos"] = Vector3(float(spots[k][2]), 10.0, float(spots[k][3]))
+		town._fisher_plan(t, rec, npc)
+
+	check((rec["traps"] as Array).size() == 2 and int(rec["kits"]) == 0 and int(fi.stores[9]["stick"]) == 0 and int(fi.stores[9]["plant_fibre"]) == 6, "2 traps of 10 sticks and 4 twine (12 fibre) each, set at their spots (%s)" % str(fi.stores[9]))
+	check(town._fisher_plan(t, rec, npc).is_empty(), "both set today: nothing more to do")
+	clock += DAY
+	var walk: Dictionary = town._fisher_plan(t, rec, npc)
+	npc["pos"] = Vector3(float(spots[0][2]), 10.0, float(spots[0][3]))
+	town._fisher_plan(t, rec, npc)
+	check(walk.has("goal") and int(rec["catch"].get("perch", 0)) == 2 and int(rec["catch"].get("crab", 0)) == 1, "the next morning he walks to the first trap and takes 2 perch and a crab (%s)" % str(rec.get("catch")))
+	npc["pos"] = Vector3(float(spots[1][2]), 10.0, float(spots[1][3]))
+	town._fisher_plan(t, rec, npc)
+	check((rec["traps"] as Array).all(func(trap): return int(trap["day"]) == town._day(clock)), "the second trap is looked at too (empty)")
+	t["fisher_smoker"] = 777
+	fi.traps[777] = Vector3(20090.0, 10.0, 5000.0)
+	npc["pos"] = yard_at
+	town._fisher_plan(t, rec, npc)
+	check(int(rec.get("salt", 0)) == 1 and int(rec["catch"].get("perch", 0)) == 2 and not rec["catch"].has("crab") and int(fi.stores[9]["sea_salt"]) == 0,
+		"at the yard: the crab goes on the piles; he keeps the perch and takes the one sea salt for the smoker (%s)" % str(rec["catch"]))
+	npc["pos"] = fi.traps[777]
+	town._fisher_plan(t, rec, npc)
+	check(int(rec["catch"].get("smoked_fish", 0)) == 1 and int(rec["catch"].get("perch", 0)) == 1 and int(rec["salt"]) == 0, "at the smoker one perch and the salt make smoked fish (%s)" % str(rec["catch"]))
+	npc["pos"] = yard_at
+	town._fisher_plan(t, rec, npc)
+	check((rec["catch"] as Dictionary).is_empty() and fi.goods_laid.size() == 3 and town._keep_ore(t, "smoked_fish") > 0, "no salt left: the rest goes onto the yard's goods piles, kept from Tom's sale (%s)" % str(fi.goods_laid))
+	fi.traps.erase(500)
+	town._fisher_plan(t, rec, npc)
+	check((rec["traps"] as Array).size() == 1 and int(rec.get("trap_fail_day", -1)) == town._day(clock), "a trap gone: he would make another, but the yard has no sticks left; he tries tomorrow")
+	fi.stores[9]["stick"] = 10
+	fi.stores[9]["plant_fibre"] = 12
+	rec.erase("trap_fail_day")
+	town._fisher_plan(t, rec, npc)
+	fi.refuse = true
+	npc["pos"] = Vector3(float(spots[0][2]), 10.0, float(spots[0][3]))
+	town._fisher_plan(t, rec, npc)
+	check((t["trap_spots"] as Array).size() == 1 and int(rec["kits"]) == 1, "the placing refuses the spot (too shallow): it is dropped and he keeps the trap (%s)" % str(t["trap_spots"]))
+
+
 func _make() -> Array:
 	var npcs = NpcsScript.new()
 	npcs.setup("")
@@ -1812,5 +1909,6 @@ func _init() -> void:
 	_test_reset()
 	_test_walk_round()
 	_test_veins()
+	_test_fisher()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)

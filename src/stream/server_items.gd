@@ -8088,6 +8088,73 @@ func _crew_place(row: Dictionary, spot: Vector3, yaw_deg: int, lift: int, town_i
 	return {"why": _crew_said if _crew_said != "" else "refused"}
 
 
+# --- The town fisher's traps (Town_Trades_Design.md T6; server_town.gd _fisher_plan) ---
+
+# Places a fish trap from one `kit_id` (a Primitive fish trap) at `at`, as a player's placing does (its water rules: structures.json min_water_m),
+# for the town `town_id`. {"id": world id} or {"why": what refused it}.
+func crew_trap_set(kit_id: String, at: Vector3, yaw_deg: int, town_id: String) -> Dictionary:
+	var number: int = table.number_of(kit_id)
+
+	if number == 0:
+		return {"why": "no item %s" % kit_id}
+
+	at.y = _ground_top(at.x, at.z)   # the bed under the water: _place seats it as for a player's aim
+
+	if is_nan(at.y):
+		return {"why": "The ground there is not ready yet."}
+
+	var inv = InventoryScript.new(table)
+	inv.hotbar_slots = 10
+	inv.add(number, 1)
+	var notice: Callable = send_notice
+	_crew_said = ""
+	send_notice = _crew_hear
+	_peer_pos[CREW_PEER] = at
+	_peer_key[CREW_PEER] = town_id
+	var first: int = _next_id
+	_place(CREW_PEER, inv, inv.numbers.find(number), at, yaw_deg, 0, {})
+	_peer_pos.erase(CREW_PEER)
+	_peer_key.erase(CREW_PEER)
+	send_notice = notice
+
+	for id in range(first, _next_id):
+		if _items.has(id) and _items[id].has("struct"):
+			_items[id]["struct"]["town"] = town_id
+			save_soon([id])
+			return {"id": id}
+
+	return {"why": _crew_said if _crew_said != "" else "refused"}
+
+
+# The fisher's look at trap `id`: its hours since the last look are rolled (_fish_trap_catch_up, as when a player opens it) and the whole catch
+# comes out. [[item id, count], ...]; [] for an empty trap or one that is gone.
+func crew_trap_check(id: int) -> Array:
+	var box = _crew_box(id)
+
+	if box == null:
+		return []
+
+	_fish_trap_catch_up(id, _items[id], box)
+	var out: Array = []
+
+	for s in box.slot_count:
+		if box.numbers[s] != 0:
+			var took: Dictionary = box.take_from_slot(s, box.counts[s])
+			out.append([table.id_of(int(took["number"])), int(took["count"])])
+
+	if not out.is_empty():
+		_dirty = true
+		save_soon([id])
+		_push_box(id, box)
+
+	return out
+
+
+# True when `item_id` fills the ingredient group `group_id` (wood_species.json ingredient_groups: "fish" is every fish).
+func crew_in_group(group_id: String, item_id: String) -> bool:
+	return table.group_members(table.number_of(group_id)).has(table.number_of(item_id))
+
+
 # A cheap first look for a town site that needs running water (the sawmill): would its wheel turn at `at`, turned `yaw_deg`? The same rule as
 # placing (_station_site: no "why", at least min_power_w), without the rest of _place (Lane A #2716: a full try is about 10 ms). True for a
 # kind without a wheel, or with no water-wheel reader.
