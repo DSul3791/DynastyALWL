@@ -1818,6 +1818,94 @@ func _test_trades() -> void:
 	check(npcs.npcs.has("kesska") and not npcs.npcs["kesska"].has("town") and not bool(npcs.npcs["kesska"]["placed"]), "the admin reset: Kesska goes back to the beach, her NPC kept (review #2824)")
 
 
+class ShelfTrade extends RefCounted:
+	var _shops: Dictionary = {"marga": {"stock": ["flour", "trail_bread"]}}
+	var off: Dictionary = {}
+	var shelf: Dictionary = {}
+
+	func has_shop(id: String) -> bool:
+		return _shops.has(id)
+
+	func set_refill(_id: String, item: String, on: bool) -> void:
+		off[item] = not on
+
+	func shelf_add(_id: String, item: String, n: int) -> int:
+		var put: int = mini(n, 5 - int(shelf.get(item, 0)))
+		shelf[item] = int(shelf.get(item, 0)) + put
+		return put
+
+
+class BakeItems extends FakeItems:
+	func town_item_id(number: int) -> String:
+		return str({70: "seed_bundle", 71: "flour", 72: "unbaked_flatbread", 73: "flatbread"}.get(number, super.town_item_id(number)))
+
+	func town_item_number(item_id: String) -> int:
+		return int({"seed_bundle": 70, "flour": 71, "unbaked_flatbread": 72, "flatbread": 73}.get(item_id, super.town_item_number(item_id)))
+
+
+# Town trades T2b (Town_Trades_Design.md 3.2 and 8 "Baker"): Marga moves in at the baker's shop with her "bake" order; with her quern, table
+# and hearth built she makes flour from seed bundles, the dough, then flatbread onto the larder piles; short of flour: Tom's buy list; the
+# staff's meal copper stays in the town now that her kitchen is the town's.
+func _test_bake() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var fi: BakeItems = BakeItems.new()
+	town.items = fi
+	town.trade = null
+	var t: Dictionary = {"id": "bk", "name": "Bread Town", "x": 50000.0, "z": 5000.0, "staff": [], "jobs": [], "log": [], "funds_copper": 1000, "works": ["baker_shop"],
+		"founded_unix": 3, "hall": null, "baker_shop": {"state": "built", "at": [50005.0, 5000.0], "yaw": 0, "anchor": [50000.0, 10.0, 5000.0]},
+		"yard": {"x": 49980.0, "z": 5000.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": [], "piles": {}}}
+	town.towns = [t]
+	town._trades_move_in(t)
+	var rec: Dictionary = town.staff.get("marga", {})
+	var jobs: Array = (t["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "bake")
+	check(str(rec.get("role", "")) == "baker" and rec.has("vendor") and jobs.size() == 1 and town._job_role("bake") == "baker", "Marga moves in as the town's baker with her baking order (%s)" % str(rec))
+
+	if jobs.is_empty():
+		return
+
+	var job: Dictionary = jobs[0]
+	check(town._trade_stations().has("baker_quern") and town._trade_stations().has("baker_oven"), "the baker's stations are works rows laid by her shop")
+	town._yard_goods(t, "70", 6)
+	town._step_job(t, job)
+	check(town._yard_count(t, "flour") == 0 and town._yard_count(t, "seed_bundle") == 6, "no station built yet: nothing made")
+	t["works"] = ["baker_shop", "baker_quern", "baker_table", "baker_hearth"]
+	town._step_job(t, job)
+	check(town._yard_count(t, "flour") == 1 and town._yard_count(t, "seed_bundle") == 3, "the quern: 3 seed bundles make 1 flour")
+	town._step_job(t, job)
+	check(town._yard_count(t, "unbaked_flatbread") == 2 and town._yard_count(t, "flour") == 0, "the table: the flour and well water make 2 dough (unbaked flatbread)")
+	town._step_job(t, job)
+	check(town._yard_count(t, "flatbread") == 0 and town._yard_count(t, "unbaked_flatbread") == 2, "no yard log, no spare stick: the hearth stays cold, the dough waits (review #2828)")
+	t["bake_fuel"] = 2   # the fire left from a log: two more batches
+	town._step_job(t, job)
+	check(town._yard_count(t, "flatbread") == 2 and town._yard_count(t, "unbaked_flatbread") == 0, "the clay hearth: 2 flatbread on the larder piles")
+	town._step_job(t, job)
+	town._step_job(t, job)
+	town._step_job(t, job)
+	town._step_job(t, job)
+	check(town._yard_count(t, "flatbread") == 4 and town._yard_count(t, "seed_bundle") == 0 and int(t["bake_fuel"]) == 0, "the last seeds baked too, each hearth batch burning one of the log's batches (%d flatbread)" % town._yard_count(t, "flatbread"))
+	check(str(job.get("needs", [])) == str([["flour", 1]]), "no seeds or flour left: flour on Tom's buy list, nothing she makes herself (%s)" % str(job.get("needs", [])))
+	var w: Dictionary = {"id": "bk_w", "town": "bk", "role": "worker", "purse": 0}
+	var funds: int = int(t["funds_copper"])
+	town._buy_meals(w, 21)
+	check(int(t["funds_copper"]) == funds + 16 and int(w["purse"]) == 5, "the meal copper goes to the town: Marga's kitchen is the town's now (funds +%d)" % (int(t["funds_copper"]) - funds))
+	check(town._outside_first([["marga", "flour", 3, 1], ["hob", "flour", 4, 1]]).map(func(o): return o[0]) == ["hob"] and town._outside_first([["marga", "flour", 3, 1]]).size() == 1,
+		"Tom buys from an outside seller first; from Marga's shop only when nobody else sells it (review #2832)")
+	# T2c: her shelf holds town-made goods only: no refill from nothing; the yard's flour above shelf_keep goes on it, up to its room.
+	var shelf: ShelfTrade = ShelfTrade.new()
+	town.trade = shelf
+	town._yard_goods(t, "71", 27)
+	TownTrades.stock_shelves(town, t)
+	check(bool(shelf.off.get("flour", false)) and not bool(shelf.off.get("trail_bread", true)) and int(shelf.shelf.get("flour", 0)) == 5 and town._yard_count(t, "flour") == 22,
+		"Marga's shelf: the flour the town holds stops refilling from nothing, 5 (its room) from the yard's 27, 20 kept; trail bread, which the town does not hold, refills as before (review #2832) (%s, %s, yard %d)" % [str(shelf.off), str(shelf.shelf), town._yard_count(t, "flour")])
+	shelf.off.clear()
+	town._shelves_set.clear()
+	town._shelves_first(t)
+	check(bool(shelf.off.get("flour", false)) and (town._shelves_set as Dictionary).has(str(t["id"])), "after a restart (switches not saved) the first tick sets her shelf again (review #2832) (%s)" % str(shelf.off))
+	town.reset_all()
+	check(not bool(shelf.off.get("flour", true)) and not bool(shelf.off.get("trail_bread", true)), "the admin reset: her shelves refill from nothing again (review #2832) (%s)" % str(shelf.off))
+
+
 func _make() -> Array:
 	var npcs = NpcsScript.new()
 	npcs.setup("")
@@ -3003,6 +3091,7 @@ func _init() -> void:
 	_test_forage()
 	_test_trade_quarter()
 	_test_trades()
+	_test_bake()
 	_test_growth()
 	_test_keeper_sale()
 	_test_staff_growth()
