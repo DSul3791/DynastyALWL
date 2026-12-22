@@ -15,7 +15,7 @@ var game_seconds: Callable        # () -> float, the game clock
 var peer_positions: Callable      # () -> {peer: Vector3}, the players online
 var say: Callable                 # (peer, text): a line to one player
 var told_week: int = -1           # the last game week whose event happened (or passed)
-var last_seen: Dictionary = {}    # dragon species -> [x, z]: where one lived at the last hourly look (saved)
+var last_seen: Dictionary = {}    # dragon species -> [x, z, game hour]: where and when one lived at an hourly look (saved)
 var save_soon: Callable           # () -> void: ask the items save set for a save soon (a week told is never told twice after a hard stop)
 var _tried_hour: int = -1         # the game hour of the last try (not saved: one try an hour)
 
@@ -54,33 +54,44 @@ func tick() -> void:
 			save_soon.call()
 
 
-# Each game hour: the spot of each living dragon (one walk over the animals an hour).
-func _look_for_dragons() -> void:
+# Each game hour: the spot and game hour of each living dragon (one walk over the animals an hour). -> the species alive now.
+func _look_for_dragons() -> Array:
+	var alive: Array = []
+
 	if animals == null:
-		return
+		return alive
 
 	var kinds: Array = cfg.get("dragons", [])
+	var hour: float = floorf(float(game_seconds.call()) / 3600.0) if game_seconds.is_valid() else 0.0
 
 	for id in animals.animals:
 		var a: Dictionary = animals.animals[id]
 
 		if kinds.has(str(a["sp"])) and not a.has("held"):
-			last_seen[str(a["sp"])] = [snappedf((a["pos"] as Vector3).x, 0.1), snappedf((a["pos"] as Vector3).z, 0.1)]
+			last_seen[str(a["sp"])] = [snappedf((a["pos"] as Vector3).x, 0.1), snappedf((a["pos"] as Vector3).z, 0.1), hour]
+			alive.append(str(a["sp"]))
+
+	return alive
 
 
-# The dragon sighting: the first dragon of cfg.dragons alive now or, failing that, last seen (last_seen), named to every player online with the
+# The dragon sighting: the first dragon of cfg.dragons alive now or, failing that, the one seen last (last_seen), named to every player online with the
 # way from each. -> the players told.
 func dragon_sighting() -> int:
 	if animals == null or not peer_positions.is_valid() or not say.is_valid():
 		return 0
 
-	_look_for_dragons()   # alive now: its spot now
+	var alive: Array = _look_for_dragons()   # alive now: its spot now
 	var sp: String = ""
 
 	for kind in cfg.get("dragons", []):
-		if last_seen.has(str(kind)):
-			sp = str(kind)
+		if alive.has(str(kind)):
+			sp = str(kind)   # a dragon alive now first (review G15)
 			break
+
+	if sp == "":
+		for kind in last_seen:
+			if sp == "" or float(last_seen[kind][2]) > float(last_seen[sp][2]):
+				sp = str(kind)   # else the one seen last
 
 	if sp == "":
 		return 0   # no dragon seen yet on this server
@@ -111,5 +122,5 @@ func load_state(parsed: Variant) -> void:
 		for sp in parsed["last_seen"]:
 			var row: Variant = parsed["last_seen"][sp]
 
-			if row is Array and (row as Array).size() == 2:
-				last_seen[str(sp)] = [float(row[0]), float(row[1])]
+			if row is Array and (row as Array).size() == 3 and (row as Array).all(func(v): return v is float or v is int):
+				last_seen[str(sp)] = [float(row[0]), float(row[1]), float(row[2])]

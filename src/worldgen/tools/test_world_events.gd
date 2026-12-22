@@ -60,7 +60,7 @@ func _init() -> void:
 	var copy = EventsScript.new()
 	copy.setup()
 	copy.load_state(JSON.parse_string(JSON.stringify(ev.save_state())))
-	check(copy.told_week == 1 and str(copy.last_seen) == str({"gold_dragon": [2000.0, 0.0]}), "the week told and where the dragon was last seen are saved and read back (%s)" % str(copy.last_seen))
+	check(copy.told_week == 1 and str(copy.last_seen) == str({"gold_dragon": [2000.0, 0.0, 236.0]}), "the week told and where the dragon was last seen are saved and read back (%s)" % str(copy.last_seen))
 	copy.load_state(null)
 	check(copy.told_week == -1, "no file: no week told")
 	fa.animals.clear()   # nobody near it any more: the wild dragon is gone from the server (animals live only near players)
@@ -68,6 +68,18 @@ func _init() -> void:
 	ev.tick()
 	check(heard.size() == 4 and str(heard[2][1]) == "Shepherds saw Aurathrax the Gold dragon in the sky, about 2 km east of you." and ev.told_week == 2 and saves[0] == 1,
 		"next week, no dragon near anyone: it is named where it was last seen, and a save is asked for (%s)" % str(heard.slice(2)))
+	ev.last_seen["silver_dragon"] = [0.0, 3000.0, float(14 * 24 + 20)]   # a Silver seen after the Gold
+	fa.animals[6] = {"id": 6, "sp": "silver_dragon", "pos": Vector3(0.0, 50.0, -1000.0)}
+	ev.told_week = 1
+	ev._tried_hour = -1
+	ev.tick()
+	check(heard.size() == 6 and str(heard[4][1]).ends_with("the silver_dragon in the sky, about 1 km north of you."), "a Silver alive now is named, though the Gold was seen before (%s)" % str(heard.slice(4)))
+	fa.animals.clear()
+	ev.last_seen["silver_dragon"] = [0.0, 3000.0, float(14 * 24 + 20)]
+	ev.told_week = 1
+	ev._tried_hour = -1
+	ev.tick()
+	check(heard.size() == 8 and str(heard[6][1]).ends_with("about 3 km south of you."), "none alive: the one seen last (the Silver), not the first in the list (%s)" % str(heard.slice(6)))
 	var fresh = EventsScript.new()
 	fresh.setup()
 	fresh.animals = FakeAnimals.new()
@@ -76,6 +88,6 @@ func _init() -> void:
 	fresh.say = ev.say
 	clock[0] = 21.0 * day + 23.0 * 3600.0   # week 3, its last hour, no dragon ever seen on this server
 	fresh.tick()
-	check(heard.size() == 4 and fresh.told_week == 3, "no dragon ever seen: nothing told, and the week passes at 23:00")
+	check(heard.size() == 8 and fresh.told_week == 3, "no dragon ever seen: nothing told, and the week passes at 23:00")
 	print("world events: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
