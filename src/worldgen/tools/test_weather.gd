@@ -474,7 +474,6 @@ func _lying_snow_checks() -> void:
 	check(at_s >= 0.0 and absf(walked - at_lying) < 0.01, "a joining client gets the snow a player there all along sees (%.2f against %.2f)" % [walked, at_lying])
 
 
-
 # Winter snow (Dave 22 Dec 2026, R-WORLD-SNOW: "winter needs much more snow"): the snow layer's air is colder in deep winter only, so the
 # start coast has snow lying on most winter days and no summer snow.
 func _winter_snow_checks() -> void:

@@ -125,7 +125,7 @@ const STORM_WARM_C := [4.5, 8.5]           # sea-level air (C) with the snow lay
 # Snowfall (Dave 16 Dec 2026 play test: "I am also surprised there is no snow for the winter"): rain falls as snow while the snow layer's
 # air (air plus snow_bias_c) is under SNOW_FALL_C. Was 0.5: on the start coast only about 1 winter front in 10 fell as snow. At 4.5
 # about half the winter fronts snow, and about 1 in 8 in autumn and spring (hourly walk of seeds 777, 12345, 4242 in a Python copy).
-# The plain air is then under about 9.7 C (snow_bias_c -5.16): the start island is warm by Dave's C2 pick, snow is the game's choice. Ice keeps 0 C.
+# The plain air is then under about 9.7 C (snow_bias_c -5.16; up to 13.7 C at midwinter with winter_snow_c below): the start island is warm by Dave's C2 pick, snow is the game's choice. Ice keeps 0 C.
 const SNOW_FALL_C := 4.5
 # Lying snow (Dave 22 Dec 2026, R-WORLD-SNOW: "winter needs much more snow. many days had little or no snow on the ground"): 0 bare .. 1 lies,
 # in game hours. It settles while snow falls and melts by the snow layer's air (snow_c): slowly up to LIE_MELT_C, faster up to LIE_MELT_FAST_C.
@@ -141,7 +141,7 @@ const LIE_LOOKBACK_H := 96       # as long as full cover takes to melt in the co
 # Winter snow (Dave 22 Dec 2026, R-WORLD-SNOW: "winter needs much more snow"): with the lying snow above, the start coast still had snow on
 # the ground on only about half its winter days, and about as many winter hours of rain as of snow. In winter the snow layer's air
 # (snowing, snow_c, the thunderstorm's warm line) is colder by winter_snow_c: WINTER_SNOW_C at midwinter, half of it at the start and
-# end of winter, nothing from mid autumn to mid spring, so summer and the shoulder seasons keep their snow. Ice on still water
+# end of winter, nothing from mid spring to mid autumn, so summer and the shoulder seasons keep their snow. Ice on still water
 # (snow_air_c) is not changed. Claude's pick, open to Dave's change.
 const WINTER_SNOW_C := 4.0
 const WINTER_SNOW_MID := 0.875   # midwinter as a year phase (winter is 0.75 to 1.0)
@@ -356,7 +356,7 @@ static func air_c(game_s: float, group: String, altitude_m: float = 0.0, seed_va
 
 
 # How much colder the snow layer's air is at this year phase (C): WINTER_SNOW_C at midwinter (phase 0.875), half that where winter
-# starts and ends, none from the middle of autumn to the middle of spring.
+# starts and ends, none from the middle of spring to the middle of autumn.
 static func winter_snow_c(phase: float) -> float:
 	var c: float = cos(TAU * (phase - WINTER_SNOW_MID))
 	return WINTER_SNOW_C * c * c if c > 0.0 else 0.0
