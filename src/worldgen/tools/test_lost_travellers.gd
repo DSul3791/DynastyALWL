@@ -8,6 +8,7 @@ extends SceneTree
 
 const LostScript := preload("res://src/stream/server_lost.gd")
 const NpcsScript := preload("res://src/stream/server_npcs.gd")
+const TrailSignsScript := preload("res://src/client/trail_signs.gd")
 
 
 class FakeTalk:
@@ -209,6 +210,17 @@ func _init() -> void:
 
 	check(said(2, "found his way back by himself"), "unled, the search ends at the time limit")
 	check(purse[2] == share, "nobody is paid when he finds his own way")
+
+	# The client (slice 1b): a mark's prints become boot signs, seen within the Tracking reach; gone with the mark.
+	var signs = TrailSignsScript.new()
+	signs.set_boots(7, [[Vector3(10.0, 0.0, 0.0), 0.0], [Vector3(40.0, 0.0, 0.0), 90.0]])
+	var near: Array = TrailSignsScript.boots_near(signs.boots, Vector2.ZERO, TrailSignsScript.reach_m(1, signs.cfg))
+	check(near.size() == 1 and str(near[0][0]) == "boot", "untrained, only the print within 15 m is a sign")
+	check(TrailSignsScript.boots_near(signs.boots, Vector2.ZERO, TrailSignsScript.reach_m(100, signs.cfg) + 15.0).size() == 2, "a master tracker sees farther")
+	check(absf(float(signs.boots[7][1][1])) < 0.01, "a print turned 90 degrees lies along +x")
+	signs.set_boots(7, [])
+	check(signs.boots.is_empty(), "the prints go with their mark")
+	signs.free()
 
 	if failures == 0:
 		print("test_lost_travellers: PASS")

@@ -65,6 +65,7 @@
 	"read_way_level": 10,
 	"read_habit_level": 25,
 	"read": {
+		"boot": {"what": "A man's boot prints, fresh today. Someone walked this way."},
 		"way": "The trail runs %s%s.",
 		"toward": {"grazing": "toward the grazing", "warren": "back to the warren", "feeding": "toward the feeding ground"},
 		"latrine": {"what": "A heap of small round pellets on scratched earth. Rabbits mark their run here.", "habit": "Rabbits come out along it from about sunset and are back underground after sunrise."},
