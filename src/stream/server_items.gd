@@ -22938,20 +22938,20 @@ func _bed_of(peer: int) -> int:
 
 
 var _inn_told: Dictionary = {}   # peer -> true: told this lie-down that the inn bed needs a room (cleared when they get up)
-var _inn_rent: Dictionary = {}   # character key -> [town id, game seconds the room is paid until] (not saved: a restart ends the night's rent; thread pick)
 
 
 # A room at a town's inn (Dave 21 Dec 2026: "buy a room to sleep"): its beds give their rest to this player until `until` game seconds.
 func rent_inn(peer: int, town_id: String, until: float) -> void:
 	var key: String = str(_peer_key.get(peer, ""))
 
-	if key != "":
-		_inn_rent[key] = [town_id, until]
+	if key != "" and _characters.has(key):
+		_characters[key]["inn_rent"] = [town_id, until]   # [town id, game seconds the room is paid until], saved with the character: a restart keeps the paid night
+		_dirty = true
 		_bed_cache.erase(peer)
 
 
 func inn_rented(peer: int, town_id: String) -> bool:
-	var row: Array = _inn_rent.get(str(_peer_key.get(peer, "")), [])
+	var row: Array = _characters.get(str(_peer_key.get(peer, "")), {}).get("inn_rent", [])
 	return row.size() == 2 and str(row[0]) == town_id and _now_game_s() < float(row[1])
 
 
@@ -38129,6 +38129,11 @@ func _load_characters() -> void:
 			"hints_seen": parsed["players"][key].get("hints_seen", {}) if typeof(parsed["players"][key].get("hints_seen", {})) == TYPE_DICTIONARY else {},   # events and crafts counted for the goals
 			"grace_s": maxf(float(parsed["players"][key].get("grace_s", 0.0)), 0.0),   # eat-once: an older save has none, so no first-hour protection
 		}
+
+		var rent: Variant = parsed["players"][key].get("inn_rent")
+
+		if typeof(rent) == TYPE_ARRAY and (rent as Array).size() == 2 and typeof(rent[1]) in [TYPE_INT, TYPE_FLOAT]:
+			_characters[str(key)]["inn_rent"] = [str(rent[0]), float(rent[1])]   # a paid inn room (rent_inn)
 
 		# The day's fitness XP so far and the season the season hint last saw (restart drill 22 Nov 2026: a restart dropped them).
 		if parsed["players"][key].has("xp_day"):
