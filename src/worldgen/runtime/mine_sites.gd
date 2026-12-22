@@ -308,9 +308,11 @@ static func build(data, ore: Dictionary, portal: Dictionary, index: int) -> Dict
 	var stopes: int = mini(rng.randi_range(int(rule["stopes"][0]), int(rule["stopes"][1])), drift_nodes.size())
 	var ore_item: int = LEFTOVERS.find(str(ORES[str(ore["resource"])]))
 	var stoped: int = 0
+	var hoard_node: int = end_node   # the passage node the hoard's room is off (G5 slice 2: the guardian's den walk ends there)
 
 	for n in stopes:
-		var host: Array = nodes[int(drift_nodes[floori(float(n * drift_nodes.size()) / float(maxi(stopes, 1)))])]
+		var host_node: int = int(drift_nodes[floori(float(n * drift_nodes.size()) / float(maxi(stopes, 1)))])
+		var host: Array = nodes[host_node]
 		var radius: float = rng.randf_range(2.5, 4.0)
 		var tall: float = rng.randf_range(3.2, 3.8)
 		var floor_y: float = float(host[1]) - mid
@@ -336,10 +338,12 @@ static func build(data, ore: Dictionary, portal: Dictionary, index: int) -> Dict
 			extra.append([piece.x, floor_y + dish(out, tall), piece.y, 2.0, float(ore_item)])
 
 		stoped += 1
+		hoard_node = host_node
 
 	# Left behind: a worn pick, and maybe a bucket, a rope or a burnt-out lantern, in the deepest stope or at the adit's end.
 	var left_at: Array = nodes[nodes.size() - 1] if stoped > 0 else nodes[end_node]
 	var left_floor: float = float(left_at[1]) - 0.5 * float(left_at[4])
+	var hoard_at: Array = [float(left_at[0]), left_floor, float(left_at[2])]   # the floor in the middle of the hoard's room (or at the adit's end)
 	var pick_at: Vector2 = Vector2(float(left_at[0]), float(left_at[2])) + side * 0.6
 	extra.append([pick_at.x, left_floor + dish(0.6 / (0.5 * float(left_at[3])), float(left_at[4])), pick_at.y, 2.0, float(LEFTOVERS.find("copper_pickaxe"))])
 
@@ -375,4 +379,5 @@ static func build(data, ore: Dictionary, portal: Dictionary, index: int) -> Dict
 		extra.append([at.x, ground, at.y, 1.0 if boulder else 0.0, rng.randf_range(0.3, 0.6) if boulder else 0.0])
 
 	return {"id": id, "cave_kind": "mine", "size": size, "ore": str(ore["id"]), "resource": str(ore["resource"]), "nodes": nodes, "segments": segments,
-		"chambers": chambers, "entrances": [0], "dens": [], "adit_end": end_node, "mouth": [mouth.x, floor0, mouth.y], "timbers": timbers, "extra": extra}
+		"chambers": chambers, "entrances": [0], "dens": [], "adit_end": end_node, "mouth": [mouth.x, floor0, mouth.y], "timbers": timbers, "extra": extra,
+		"hoard_node": hoard_node, "hoard_at": hoard_at}
