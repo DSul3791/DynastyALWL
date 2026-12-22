@@ -153,6 +153,7 @@ Dave: "make sure things are built in the correct order from now on". The rule an
 | 487 (lot 482) | Butcher's shop (`works.butcher_shop`, type C) | Tom hires the butcher once it stands; the hunter's catch waits for him. |
 | 488 (lot 483) | Baker's shop (`works.baker_shop`, type C) | Bread and pottage for the inn. |
 | 489-491 | Drying rack, Smoker, Campfire pot by the butcher's shop (`works.drying_rack`, `smoker`, `butcher_pot`) | Jerky, smoked meat, tallow, candles, sea salt (T4b slice 2). |
+| 498 (lot 493) | Temple (`works.temple`, G6) | Unlocks nothing. Pax lays it only from the hamlet stage (town_temple.gd). |
 | 500 and up | Logging and the log haul of each piece | Endless: logging cycles. |
 | 590 and up | Drop-off sites before the wagon is planned | Until then nothing loads there. |
 

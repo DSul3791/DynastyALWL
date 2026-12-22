@@ -935,6 +935,97 @@ func _test_growth() -> void:
 	check(not g.day(t) and str(t["stage_short"]).contains("100 residents") and town.admin_act("admin", Vector3(5.0, 0.0, 5.0)).contains("Stage hamlet (village needs 100 residents"), "the report names the stage and what the next one needs")
 
 
+# The temple keeper's talk calls (ServerItems key_of, take_coins, give_to, add_rep), with a purse of `coins` copper.
+class TempleItems extends InnItems:
+	var given: Array = []
+	var rep: int = 0
+
+	func key_of(peer: int) -> String:
+		return "char_%d" % peer
+
+	func give_to(_peer: int, id: String, count: int) -> void:
+		given.append([id, count])
+
+	func add_rep(_peer: int, _npc_id: String, points: int) -> void:
+		rep += points
+
+
+# The town temple (TODO G6, DESIGN_IDEAS.md 8.11): laid only from the hamlet stage, its lot after the trades; its keeper is hired once it
+# stands and stands behind the altar; a free bread once a day; gifts go to the town funds and add reputation with her.
+func _test_temple() -> void:
+	var town = _make()[0]
+	var fake := TempleItems.new()
+	town.items = fake
+	var tp = town.temple
+	var wc: Dictionary = town.cfg["works"]["temple"]
+	check(town._plan_pieces(str(wc["plan"])).size() > 50, "the temple plan loads (%d pieces)" % town._plan_pieces(str(wc["plan"])).size())
+	var last_works: int = 0   # the last works that unlocks something (the trades and their stations)
+
+	for w in town.cfg["works"]:
+		if w != "temple" and int(town.cfg["works"][w].get("prio", 0)) < 500:
+			last_works = maxi(last_works, int(town.cfg["works"][w]["prio"]))
+
+	check(int(wc["prio"]) - 5 > last_works and int(wc["prio"]) < 500, "the temple's lot comes after every other works, before logging (%d, %d)" % [int(wc["prio"]), last_works])
+	check(FileAccess.get_file_as_string("res://data/items/items.json").contains("\"%s\"" % str(wc["meal_item"])), "the meal item is a real item")
+	var t: Dictionary = {"id": "tp", "staff": [], "funds_copper": 100, "log": [], "jobs": [], "hall": null, "x": 0.0, "z": 0.0, "founded_unix": 1, "stage": 0}
+	town.towns = [t]
+	check(not tp.due(t), "a settlement lays no temple")
+	t["stage"] = 1
+	check(tp.due(t), "a hamlet lays the temple")
+	tp.hire(t)
+	check(not town._has_role(t, "temple_keeper"), "no keeper before the temple stands")
+	t["temple"] = {"state": "built", "at": [4.0, -9.2], "anchor": [0.0, 5.0, 0.0], "yaw": 0}
+	tp.hire(t)
+	check(town._has_role(t, "temple_keeper"), "Tom hires the keeper once the temple stands")
+	var keeper: String = str(t["staff"][0])
+	check(tp.keeper_spot(t).is_equal_approx(Vector3(4.0, 5.0 + float(wc["floor_dy"]), -9.2)), "she stands behind the altar on the floor")
+	tp.hire(t)
+	check(town._role_count(t, "temple_keeper") == 1, "one keeper")
+	var spot: Vector3 = tp.keeper_spot(t)
+	var npc: Dictionary = {"id": keeper, "pos": spot}
+	clock = 200.0 * DAY + 10.0 * 3600.0
+	var at_altar: Dictionary = {}
+
+	for d in 7:   # a work day of hers, mid-morning
+		clock = (200.0 + float(d)) * DAY + 10.0 * 3600.0
+		at_altar = town.plan(npc)
+
+		if at_altar.has("face"):
+			break
+
+	check(is_equal_approx(float(at_altar.get("floor_y", NAN)), spot.y) and at_altar.get("face", Vector3.ZERO).is_equal_approx(tp.keeper_face(t, spot))
+			and tp.keeper_face(t, spot).is_equal_approx(Vector3(4.0, spot.y, 2.0)), "at the altar she stands on the floor and faces the door (%s)" % str(at_altar))
+	npc["pos"] = spot + Vector3(30.0, 0.0, 0.0)
+	check(is_nan(float(town.plan(npc).get("floor_y", NAN))), "away from the temple she walks on the ground")
+	check(is_equal_approx(tp.floor_y(t, town.staff[keeper], Vector3(1.0, 5.0, 1.5)), spot.y) and is_nan(tp.floor_y(t, town.staff[keeper], Vector3(1.0, 5.0, -11.0))), "on the porch she is on the floor; behind the back wall on the ground")
+	clock = 200.0 * DAY + 10.0 * 3600.0
+	tp.talk(7, keeper, "meal")
+	var again: String = tp.talk(7, keeper, "meal")
+	check(fake.given.size() == 1 and str(fake.given[0][0]) == str(wc["meal_item"]) and again.contains("tomorrow"), "one free bread a day (%s)" % str(fake.given))
+	clock += DAY
+	tp.talk(7, keeper, "meal")
+	check(fake.given.size() == 2, "the next day: bread again")
+	fake.coins = 3
+	var said: String = tp.talk(7, keeper, "give")
+	check(int(t["funds_copper"]) == 100 and fake.rep == 0 and said.contains("Keep your coins"), "no coins: nothing taken")
+	fake.coins = 100
+
+	for _k in 9:
+		tp.talk(7, keeper, "give")
+
+	said = tp.talk(7, keeper, "give")
+	check(int(t["funds_copper"]) == 150 and fake.rep == 10 and said.contains("friend"), "gifts go to the funds and add reputation; at 50 copper a friend of the town (%d, %s)" % [int(t["funds_copper"]), said])
+	check(int(t["temple_book"]["char_7"]["given"]) == 50 and not t["temple"].has("given"), "the gifts are kept apart from the build state")
+	t["temple"] = {"state": "site", "try": 3}
+	town._spots["tp_temple_0"] = {"taken": true}
+	t["jobs"] = [{"id": "tp_temple_lot3", "kind": "lot"}]
+	tp.day(t)
+	check(int(t["temple"]["try"]) == 3 and town._spots.has("tp_temple_0"), "a lot being levelled keeps its spot")
+	t["jobs"] = [{"id": "tp_temple_lot3", "kind": "lot", "state": "done"}]   # a lot that was levelled, then refused the plan
+	tp.day(t)
+	check(int(t["temple"]["try"]) == 0 and not town._spots.has("tp_temple_0"), "a temple site looks at every spot again each day")
+
+
 # The warehouse keeper sells (Dave 22 Dec 2026): every good the warehouse holds is on his list; he sells only what is over the town's own keep.
 func _test_keeper_sale() -> void:
 	var town = _make()[0]
@@ -3011,6 +3102,7 @@ func _init() -> void:
 	_test_growth()
 	_test_keeper_sale()
 	_test_staff_growth()
+	_test_temple()
 	_test_reset()
 	_test_walk_round()
 	_test_veins()
