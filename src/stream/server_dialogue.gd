@@ -117,7 +117,12 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 	var npc: Dictionary = npcs.npcs[npc_id]
 
 	if npc["dormant"] or not npc["placed"] or bool(npc.get("away", false)) or (npc.has("ghost") and bool(npc.get("hidden", false))) or Vector2(npc["pos"].x - at.x, npc["pos"].z - at.z).length() > float(npc.get("talk_m", TALK_RANGE_M)):   # a ghost by day is not there; a dragon is talked to from beside its great body
+		var was_talking: bool = choice >= 0 and str(_sessions.get(peer, {}).get("npc", "")) == npc_id
 		_sessions.erase(peer)
+
+		if was_talking:   # the NPC walked off (town staff keep their rounds) or the player was moved: say so and end the talk, never a dead window
+			_say(peer, npc, "%s is too far away to hear you." % str(npc["name"]), str(npc["voice"]), [], true)
+
 		return
 
 	var now: int = Time.get_ticks_msec()
