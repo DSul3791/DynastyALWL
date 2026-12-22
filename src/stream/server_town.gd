@@ -3650,14 +3650,21 @@ func _place_plan(t: Dictionary, w: String) -> bool:   # true when it laid or tri
 
 	var base: Vector3 = Vector3(float(b["anchor"][0]), float(b["anchor"][1]), float(b["anchor"][2]))
 	var turn: float = deg_to_rad(float(b["yaw"]))
+	var start: int = Time.get_ticks_usec()
 	items.crew_batch(true, base, float(wc.get("rows_reach_m", 60.0)))   # the rows near the building, kept between ticks (read again now and then)
+	var rows_us: int = Time.get_ticks_usec() - start
 	var until: int = Time.get_ticks_usec() + int(float(wc.get("place_ms", 4.0)) * 1000.0)   # after the row read (Lane A #2724: a read over 4 ms laid nothing)
 	var laid: int = 0
+	var worst: Array = [0, 0]   # the slowest piece this tick: [usec, blueprint]
 
 	while int(b["i"]) < pieces.size() and (laid == 0 or Time.get_ticks_usec() < until):   # at least one piece a tick
 		var piece: Dictionary = pieces[int(b["i"])]
 		var at: Vector3 = base + Vector3(float(piece["dx"]), float(piece["dy"]), float(piece["dz"])).rotated(Vector3.UP, turn)
+		var piece_t: int = Time.get_ticks_usec()
 		var got: Dictionary = items.crew_place_piece(int(piece["bp"]), at, int(round(fposmod(float(piece["yaw"]) + float(b["yaw"]), 360.0))) % 360, int(piece.get("lift", 0)), str(t["id"]))
+
+		if Time.get_ticks_usec() - piece_t > int(worst[0]):
+			worst = [Time.get_ticks_usec() - piece_t, int(piece["bp"])]
 
 		if got.has("id"):
 			b["sites"].append([int(got["id"]), at.x, at.z, float(got["y"]), int(b["i"])])
@@ -3670,6 +3677,11 @@ func _place_plan(t: Dictionary, w: String) -> bool:   # true when it laid or tri
 
 	items.crew_batch(false)
 	_dirty = true
+	var took_ms: float = float(Time.get_ticks_usec() - start) / 1000.0
+
+	if took_ms >= float(cfg.get("slow_log_ms", 40.0)):   # where a slow placing tick went (Lane A, PR #2758: "place plan inn" up to 120 ms)
+		print("town place slow: %s %.0f ms: rows read %.1f ms, %d pieces, slowest %.1f ms (blueprint %d)" % [w, took_ms, float(rows_us) / 1000.0, laid,
+				float(worst[0]) / 1000.0, int(worst[1])])
 
 	if int(b["i"]) < pieces.size():
 		return true

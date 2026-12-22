@@ -4134,7 +4134,9 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 			logs_over.append(id)   # its middle off the edit, an end over it: it may tip in or roll
 
 	_settle_saplings(centre, radius, fill)
+	_crew_lap(4)
 	_logs.refresh_ground(centre, radius)   # the rolling world's ground copy there is built again from the ground as it is now
+	_crew_lap(5)
 
 	for id in logs_over:
 		_wake_or_rest(id, true)
@@ -6930,6 +6932,8 @@ func _level_ground(at: Vector3, spots: Array, target: float, edits: Array, targe
 				best_n = n_spot
 				sphere = radius
 
+		_crew_lap(1)
+
 		if best_excess <= 0.0:
 			break
 
@@ -6937,7 +6941,10 @@ func _level_ground(at: Vector3, spots: Array, target: float, edits: Array, targe
 
 		var centre: Vector3 = Vector3(best.x, best.y - depth + sphere, best.z) if best_off > 0.0 else Vector3(best.x, best.y + depth - sphere, best.z)
 
-		if _edit_blocker(centre, sphere, best_off < 0.0, false) != "":
+		var blocker: String = _edit_blocker(centre, sphere, best_off < 0.0, false)
+		_crew_lap(2)
+
+		if blocker != "":
 			skip[best_n] = true   # a chest, fire or station stands there: the stroke leaves its ground and levels the rest (coordinator 23 Nov 2026)
 			_level_skipped = true
 			continue
@@ -6948,6 +6955,7 @@ func _level_ground(at: Vector3, spots: Array, target: float, edits: Array, targe
 			continue
 
 		var done: Variant = dig_ground.call(centre, sphere) if best_off > 0.0 else fill_ground.call(centre, sphere, int(FILL_SOIL["soil"]))
+		_crew_lap(3)
 
 		if typeof(done) == TYPE_BOOL and not bool(done):
 			_level_refused = true
@@ -6967,6 +6975,7 @@ func _level_ground(at: Vector3, spots: Array, target: float, edits: Array, targe
 		edits.append([0 if best_off > 0.0 else 1, centre, sphere])
 		worked += 1
 		settle_loose_near(centre, sphere, best_off < 0.0)   # stacks, remains, patches and young plants follow the levelled ground (round 7)
+		_crew_lap(4)
 
 		if spots.size() > 64:
 			_bucket_add(grid, edits[-1])
@@ -8395,7 +8404,21 @@ func crew_log_hardwood(number: int) -> bool:
 # A crew's levelling step stops after its first edit once it has used CREW_LEVEL_BUDGET_MS (Lane A #2740: the landing steps took a median
 # 60 ms, max 316 ms, at 4 edits a step). The town takes its next step on a later tick.
 const CREW_LEVEL_BUDGET_MS := 20
+const CREW_LEVEL_LOG_MS := 40     # a crew step this long logs where its time went ("crew level slow"; the 277 ms "step landing" of #2758's Lane A run)
 var _level_until: int = 0
+var _crew_us: PackedInt64Array = PackedInt64Array()   # this crew step's parts in usec (CREW_PARTS order); empty outside crew_level
+var _crew_t: int = 0
+const CREW_PARTS := ["near edits", "heights", "blocker", "ground edit", "settle", "logs ground"]
+
+
+# Adds the time since the last lap to part `part` of the crew step being timed; nothing outside crew_level.
+func _crew_lap(part: int) -> void:
+	if _crew_us.is_empty():
+		return
+
+	var now: int = Time.get_ticks_usec()
+	_crew_us[part] += now - _crew_t
+	_crew_t = now
 
 
 func crew_level(at: Vector3, spots: Array, target: float, max_ops: int) -> int:
@@ -8407,13 +8430,32 @@ func crew_level(at: Vector3, spots: Array, target: float, max_ops: int) -> int:
 	for offset in spots:
 		reach = maxf(reach, (offset as Vector2).length())
 
+	var start: int = Time.get_ticks_usec()
+	_crew_us = PackedInt64Array([0, 0, 0, 0, 0, 0])
+	_crew_t = start
 	var near: Array = edits_near.call(at, reach + LEVEL_SPHERE_M + 1.0) if edits_near.is_valid() else []
+	_crew_lap(0)
 	_crew_quiet = true
-	_level_until = Time.get_ticks_usec() + CREW_LEVEL_BUDGET_MS * 1000
+	_level_until = start + CREW_LEVEL_BUDGET_MS * 1000
 	var done: int = maxi(_level_ground(at, spots, target, near.duplicate(), [], [], Callable(), max_ops), 0)
 	_level_until = 0
 	_crew_quiet = false
+	var took_ms: float = float(Time.get_ticks_usec() - start) / 1000.0
+	crew_level_last = [took_ms, near.size(), _crew_us]
+
+	if took_ms >= CREW_LEVEL_LOG_MS:
+		var parts: PackedStringArray = PackedStringArray()
+
+		for n in CREW_PARTS.size():
+			parts.append("%s %.1f" % [CREW_PARTS[n], float(_crew_us[n]) / 1000.0])
+
+		_log_off_main("crew level slow: %.0f ms, %d edits made, %d edits near; %s" % [took_ms, done, near.size(), ", ".join(parts)])
+
+	_crew_us = PackedInt64Array()
 	return done
+
+
+var crew_level_last: Array = []   # [ms, edits near, parts in usec] of the last crew_level (test_crew_level_cost)
 
 
 
@@ -9557,7 +9599,8 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 	# The ground as the player left it (BugsList entry 2, Dave 18 Nov 2026): ground_height is the generated surface, so a site raised and levelled with the hoe
 	# read as the old ground and a foundation on it was "too far above or below the ground". Every height check below reads the saved digs and fills too.
 	var site_edits: Array = (edits_near.call(at, PLACE_EDITS_REACH_M) if edits_near.is_valid() else []) as Array
-	var surface := func(x: float, z: float) -> float: return _edited_height(x, z, site_edits)
+	var site_grid: Dictionary = _edit_buckets(site_edits)   # each height reads only the edits over its 4 m square, not every edit of the 16 m round (a town's levelled lot holds hundreds)
+	var surface := func(x: float, z: float) -> float: return _bucket_height(x, z, site_grid)
 
 	# In a cave the ground under the piece is the cave floor (physical world audit round 6, 23 Nov 2026: the generated surface is the hill over it, so
 	# every piece in a cave was refused as "too far above or below the ground" while the ghost showed it fits). A corner off the cave's air (in its
@@ -9568,7 +9611,8 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		var cave_y: float = at.y
 		surface = func(x: float, z: float) -> float:
 			var floor_y: float = float(cave_floor.call(Vector3(x, cave_y + CAVE_PROBE_UP_M, z)))
-			return _edited_height(x, z, site_edits) if is_nan(floor_y) else _edited_height(x, z, site_edits, floor_y)
+			var column: Array = site_grid.get(Vector2i(floori(x / EDIT_BUCKET_M), floori(z / EDIT_BUCKET_M)), [])
+			return _edited_height(x, z, column) if is_nan(floor_y) else _edited_height(x, z, column, floor_y)
 
 	var ground: float = float(surface.call(at.x, at.z)) if ground_height.is_valid() else at.y
 
