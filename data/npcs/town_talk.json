@@ -33,6 +33,16 @@
 							"goto": "advice"
 						},
 						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
+						},
+						{
 							"text": "Goodbye.",
 							"goto": "bye"
 						}
@@ -70,6 +80,15 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -103,6 +122,16 @@
 						{
 							"text": "Any advice?",
 							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
 						},
 						{
 							"text": "Goodbye.",
@@ -142,6 +171,15 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -175,6 +213,16 @@
 						{
 							"text": "Any advice?",
 							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
 						},
 						{
 							"text": "Goodbye.",
@@ -214,6 +262,15 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -247,6 +304,16 @@
 						{
 							"text": "Any advice?",
 							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
 						},
 						{
 							"text": "Goodbye.",
@@ -286,6 +353,15 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -319,6 +395,16 @@
 						{
 							"text": "Any advice?",
 							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
 						},
 						{
 							"text": "Goodbye.",
@@ -358,6 +444,15 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -391,6 +486,16 @@
 						{
 							"text": "Any advice?",
 							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
 						},
 						{
 							"text": "Goodbye.",
@@ -430,6 +535,15 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -463,6 +577,16 @@
 						{
 							"text": "Any advice?",
 							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
 						},
 						{
 							"text": "Goodbye.",
@@ -502,6 +626,15 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
+					"end": true
 				}
 			}
 		},
@@ -539,6 +672,16 @@
 						{
 							"text": "Any advice?",
 							"goto": "advice"
+						},
+						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
 						},
 						{
 							"text": "Goodbye.",
@@ -595,6 +738,15 @@
 				},
 				"bye": {
 					"text": "$farewell",
+					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
 					"end": true
 				}
 			}
@@ -952,6 +1104,16 @@
 							"goto": "advice"
 						},
 						{
+							"text": "A game at the table?",
+							"if": {
+								"hour_between": [
+									16,
+									2
+								]
+							},
+							"goto": "table_game"
+						},
+						{
 							"text": "Goodbye.",
 							"goto": "bye"
 						}
@@ -989,6 +1151,15 @@
 				},
 				"bye": {
 					"text": "$farewell",
+					"end": true
+				},
+				"table_game": {
+					"text": "A game? Sit down, friend.",
+					"effects": [
+						{
+							"table_game": true
+						}
+					],
 					"end": true
 				}
 			}

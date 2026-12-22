@@ -1,0 +1,217 @@
+extends SceneTree
+
+# G17 inn life, slice 3b (22 Dec 2026): Twenty-one and dice with a townsman seated at the inn (src/stream/inn_cards.gd, effect
+# table_game in data/npcs/town_talk.json). Seat and purse checks, stakes moved both ways, a bust, a stand, a tie, a hand left open
+# played out as Stand, and the player's cards through luck.
+#   godot --headless --path . --script res://src/worldgen/tools/test_inn_cards.gd
+
+const InnCardsScript := preload("res://src/stream/inn_cards.gd")
+
+var failures: int = 0
+
+
+func check(ok: bool, what: String) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+
+	if not ok:
+		failures += 1
+
+
+class FakeItems:
+	extends RefCounted
+	var copper: int = 0
+	var force: int = 0   # > 0: every roll_amount of the player's gives this (clamped into lo..hi), stands in for luck's nudge
+	var chance: int = -1   # 0 or 1 forces roll_chance; -1 rolls
+	var lucky_calls: int = 0
+	var notices: Array = []
+
+	func roll_amount(_peer: int, rng: RandomNumberGenerator, lo: int, hi: int) -> int:
+		lucky_calls += 1
+		return clampi(force, lo, hi) if force > 0 else rng.randi_range(lo, hi)
+
+	func roll_chance(_peer: int, rng: RandomNumberGenerator, p: float) -> bool:
+		lucky_calls += 1
+		return chance == 1 if chance >= 0 else rng.randf() < p
+
+	func take_coins(_peer: int, n: int) -> bool:
+		if n < 0 or copper < n:
+			return false
+
+		copper -= n
+		return true
+
+	func add_coins(_peer: int, n: int, _source: String = "pickup") -> void:
+		copper += n
+
+	func _say(_peer: int, text: String) -> void:
+		notices.append(text)
+
+
+class FakeTown:
+	extends RefCounted
+	var evening_seats: Dictionary = {}
+	var staff: Dictionary = {}
+	var _dirty: bool = false
+
+
+class FakeNpcs:
+	extends RefCounted
+	var npcs: Dictionary = {"tomas": {"name": "Tomas", "voice": "tomas"}}
+
+
+class FakeDlg:
+	extends RefCounted
+	var items: FakeItems = FakeItems.new()
+	var town: FakeTown = FakeTown.new()
+	var npcs: FakeNpcs = FakeNpcs.new()
+	var said: Array = []   # [text, choices, ends]
+
+	func _say(_peer: int, _npc: Dictionary, text: String, _voice: String, choices: Array, ends: bool) -> void:
+		said.append([text, choices, ends])
+
+	func last() -> Array:
+		if said.is_empty():
+			return ["", [], true]
+
+		return said[-1]
+
+
+func choice_of(dlg: FakeDlg, text: String) -> int:
+	return (dlg.last()[1] as Array).find(text)
+
+
+func _init() -> void:
+	var cards = InnCardsScript.new()
+	var dlg: FakeDlg = FakeDlg.new()
+	cards.rng.seed = 2312
+	dlg.town.staff["tomas"] = {"purse": 30}
+
+	cards.open(dlg, 7, "p_a", "tomas")
+	check(str(dlg.last()[0]).contains("not at the table") and bool(dlg.last()[2]) and not cards.active(7, "tomas"), "not seated: he says where to find him and the talk ends")
+
+	dlg.town.evening_seats = {"t1": {0: "tomas"}}
+	cards.open(dlg, 7, "p_a", "tomas")
+	check(cards.active(7, "tomas") and choice_of(dlg, "Twenty-one.") == 0 and choice_of(dlg, "Dice.") == 1, "seated: the pick page offers Twenty-one and dice")
+
+	cards.pick(dlg, 7, "tomas", 0)
+	var stake_texts: Array = dlg.last()[1]
+	check(stake_texts.has("1 copper.") and stake_texts.has("5 copper.") and stake_texts.has("10 copper."), "the stake page offers 1, 5 and 10 copper")
+
+	dlg.items.copper = 2
+	cards.pick(dlg, 7, "tomas", choice_of(dlg, "5 copper."))
+	check(str(dlg.last()[0]).contains("Come back with 5 copper") and dlg.items.copper == 2 and int(dlg.town.staff["tomas"]["purse"]) == 30, "too few coins: no game, nothing moved")
+
+	# A bust: the player's cards forced to 10 (10 + 10, then a card that cannot keep the total at 21 or under).
+	dlg.items.copper = 20
+	dlg.items.force = 10
+	dlg.items.chance = 0
+	cards.open(dlg, 7, "p_a", "tomas")
+	cards.pick(dlg, 7, "tomas", 0)
+	cards.pick(dlg, 7, "tomas", choice_of(dlg, "5 copper."))
+	check(str(dlg.last()[0]).contains("Your cards: 10, 10 (20)") and dlg.items.copper == 15 and int(dlg.town.staff["tomas"]["purse"]) == 25, "the deal: both stakes on the table, two cards shown")
+	cards.pick(dlg, 7, "tomas", choice_of(dlg, "Take a card."))
+	check(str(dlg.last()[0]).contains("Over 21. I win 5") and dlg.items.copper == 15 and int(dlg.town.staff["tomas"]["purse"]) == 35 and dlg.town._dirty, "over 21: he takes both stakes into his purse")
+	check(choice_of(dlg, "Again, 5 copper.") == 0 and choice_of(dlg, "Dice instead.") == 1, "after a hand: again, the other game, or good night")
+
+	# Stand at 20 again and again: the player wins unless he draws to 20 or 21.
+	var bad: int = 0
+	var wins: int = 0
+	var ties: int = 0
+	var losses: int = 0
+
+	for _n in 200:
+		dlg.items.copper = 100
+		dlg.town.staff["tomas"]["purse"] = 100
+		cards.pick(dlg, 7, "tomas", choice_of(dlg, "Again, 5 copper."))
+		cards.pick(dlg, 7, "tomas", choice_of(dlg, "Stand."))
+		var t: String = str(dlg.last()[0])
+
+		if t.contains("You win 5"):
+			wins += 1
+			bad += 0 if dlg.items.copper == 105 and int(dlg.town.staff["tomas"]["purse"]) == 95 else 1
+		elif t.contains("A tie"):
+			ties += 1
+			bad += 0 if dlg.items.copper == 100 and int(dlg.town.staff["tomas"]["purse"]) == 100 else 1
+		elif t.contains("I win 5"):
+			losses += 1
+			bad += 0 if dlg.items.copper == 95 and int(dlg.town.staff["tomas"]["purse"]) == 105 else 1
+		else:
+			bad += 1
+
+	check(bad == 0, "standing at 20: each win, tie and loss moves the right copper (%d wrong)" % bad)
+	check(wins > ties and wins > losses and ties > 0 and losses > 0, "standing at 20, 200 hands: %d wins, %d ties, %d losses" % [wins, ties, losses])
+
+	# Every coin stays: what the player and the townsman hold together never changes.
+	dlg.items.force = 0
+	dlg.items.chance = -1
+	var lost: int = 0
+
+	for _n in 300:
+		dlg.items.copper = 50
+		dlg.town.staff["tomas"]["purse"] = 50
+		cards.pick(dlg, 7, "tomas", choice_of(dlg, "Again, 5 copper."))
+
+		while choice_of(dlg, "Take a card.") >= 0:
+			var mine: int = 0
+
+			for c in cards._games[7]["mine"]:
+				mine += int(c)
+
+			cards.pick(dlg, 7, "tomas", choice_of(dlg, "Take a card." if mine < 16 else "Stand."))
+
+		lost += absi(dlg.items.copper + int(dlg.town.staff["tomas"]["purse"]) - 100)
+
+	check(lost == 0, "300 hands played: no copper made or lost between the two (%d off)" % lost)
+
+	# The player's cards go through luck; the townsman's do not.
+	dlg.items.lucky_calls = 0
+	cards.pick(dlg, 7, "tomas", choice_of(dlg, "Again, 5 copper."))
+	check(dlg.items.lucky_calls == 2, "the player's two cards go through luck (%d calls)" % dlg.items.lucky_calls)
+
+	# A hand left open is played out as Stand when the player walks off; the result goes to the feed.
+	var before: int = dlg.items.copper + int(dlg.town.staff["tomas"]["purse"])
+	cards.walked_off(dlg, 7)
+	check(not cards.active(7, "tomas") and dlg.items.notices.size() == 1 and str(dlg.items.notices[0]).begins_with("You stand at"), "walked off: the open hand is played out as Stand and told")
+	check(dlg.items.copper + int(dlg.town.staff["tomas"]["purse"]) == before + 10, "walked off: both stakes paid out")
+
+	# A choice for another NPC settles the old hand first and lets the talk go on as usual.
+	cards.open(dlg, 7, "p_a", "tomas")
+	cards.pick(dlg, 7, "tomas", 0)
+	cards.pick(dlg, 7, "tomas", choice_of(dlg, "1 copper."))
+	check(cards.takes(dlg, 7, "tomas", 0), "a choice for the same townsman goes to the table page")
+	check(not cards.takes(dlg, 7, "marga", 0) and not cards.active(7, "tomas") and dlg.items.notices.size() == 2, "a choice for someone else: the old hand is settled first")
+
+	# Dice: both stakes, the high total takes them.
+	dlg.items.copper = 10
+	dlg.town.staff["tomas"]["purse"] = 10
+	dlg.items.force = 6
+	cards.open(dlg, 7, "p_a", "tomas")
+	cards.pick(dlg, 7, "tomas", 1)
+	cards.pick(dlg, 7, "tomas", choice_of(dlg, "1 copper."))
+	var dt: String = str(dlg.last()[0])
+	check(dt.begins_with("You throw 12.") and (dt.contains("You win 1") and dlg.items.copper == 11 or dt.contains("A tie") and dlg.items.copper == 10), "dice: a 12 wins or ties, and the copper moves to match")
+
+	# His purse runs dry: he says so.
+	dlg.town.staff["tomas"]["purse"] = 4
+	cards.open(dlg, 7, "p_a", "tomas")
+	cards.pick(dlg, 7, "tomas", 0)
+	cards.pick(dlg, 7, "tomas", choice_of(dlg, "5 copper."))
+	check(str(dlg.last()[0]).contains("short of coin") and bool(dlg.last()[2]) and int(dlg.town.staff["tomas"]["purse"]) == 4, "his purse short of the stake: he says so, no game")
+
+	# Good night ends the talk.
+	cards.open(dlg, 7, "p_a", "tomas")
+	cards.pick(dlg, 7, "tomas", 2)
+	check(str(dlg.last()[0]).contains("Good night") and bool(dlg.last()[2]) and not cards.active(7, "tomas"), "not now: good night, the talk ends")
+
+	# town_talk.json: the evening choice on the staff roles, not on the innkeeper, guard or temple keeper.
+	var talk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/town_talk.json"))
+	var roles_with: Array = []
+
+	for role in talk["roles"]:
+		if (talk["roles"][role]["nodes"] as Dictionary).has("table_game"):
+			roles_with.append(str(role))
+
+	check(roles_with.has("worker") and roles_with.has("smith") and not roles_with.has("innkeeper") and not roles_with.has("guard") and not roles_with.has("temple_keeper"), "town_talk: staff roles offer a game at the table (%s)" % ", ".join(roles_with))
+
+	print("test_inn_cards: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
+	quit(1 if failures > 0 else 0)
