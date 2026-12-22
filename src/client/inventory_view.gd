@@ -8654,9 +8654,7 @@ func _build_bars_row() -> VBoxContainer:
 		if stat == "Temperature":
 			_temp_label = value      # the body temperature reads here; the air is its tooltip
 		else:
-			var unit: String = " %" if stat in ["Exertion", "Food", "Water"] else ""
-			value.text = "0" + unit
-			bar.value_changed.connect(func(v: float) -> void: value.text = "%d%s" % [int(round(v)), unit])
+			value.text = "0" + (" %" if stat in ["Exertion", "Food", "Water"] else "")   # _set_stat writes it with the bar
 
 		row.add_child(cell)
 		_panel_bars[stat] = bar
@@ -9086,9 +9084,9 @@ func _update_panel_bars() -> void:
 		return
 
 	var threshold: float = maxf(float(_exertion_cfg.get("faint_at", 1.4)), 0.1)
-	_panel_bars["Health"].value = float(health)
-	_panel_bars["Exertion"].value = clampf(strain / threshold, 0.0, 1.0) * 100.0
-	_panel_bars["Energy"].value = float(energy)
+	_set_stat("Health", float(health))
+	_set_stat("Exertion", clampf(strain / threshold, 0.0, 1.0) * 100.0)
+	_set_stat("Energy", float(energy))
 	_panel_bars["Temperature"].value = float(warmth)
 	if _temp_label != null and is_instance_valid(_temp_label):
 		_temp_label.text = DisplaySettingsScript.temp_text(float(warmth))
@@ -9096,8 +9094,18 @@ func _update_panel_bars() -> void:
 
 	if _sick_label != null and is_instance_valid(_sick_label):
 		_sick_label.text = ("Health: ill, about %d h left" % sick_hours) if sick_hours > 0 else ""
-	_panel_bars["Food"].value = float(hunger)
-	_panel_bars["Water"].value = float(thirst)
+	_set_stat("Food", float(hunger))
+	_set_stat("Water", float(thirst))
+
+
+# A You column stat: its bar and its number together. The number was written from the bar's value_changed, but a Range sends that only
+# inside the tree, so a value set while the window was built (shut) left the number at 0 under a full bar (Lane A pictures, 22 Dec 2026).
+func _set_stat(stat: String, v: float) -> void:
+	(_panel_bars[stat] as ProgressBar).value = v
+	var value: Label = _panel_values[stat]
+
+	if is_instance_valid(value):
+		value.text = "%d%s" % [int(round(v)), " %" if stat in ["Exertion", "Food", "Water"] else ""]
 
 
 func _style(control: Control, size: int) -> void:
