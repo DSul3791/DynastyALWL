@@ -5957,6 +5957,7 @@ func _forage_hand(t: Dictionary, rec: Dictionary, npc: Dictionary, job: Dictiona
 		trip["plant"] = [int(found["plant"][0].x), int(found["plant"][0].y), int(found["plant"][1])]
 		trip["name"] = str(found.get("name", ""))
 		trip["key"] = str(found["key"])
+		trip["h"] = float(found.get("h", -1.0))   # a fruit tree's height: its store
 	else:
 		trip["id"] = int(found["id"])
 
@@ -5977,7 +5978,7 @@ func _forage_take(trip: Dictionary, foods: Array, room: float) -> Array:
 
 	if kind == "food":
 		return items.crew_forage_take({"plant": [Vector2i(int(trip["plant"][0]), int(trip["plant"][1])), int(trip["plant"][2])], "name": str(trip.get("name", "")),
-			"key": str(trip.get("key", ""))}, foods)
+			"key": str(trip.get("key", "")), "h": float(trip.get("h", -1.0))}, foods)
 
 	var what: Dictionary = {"plant": [Vector2i(int(trip["plant"][0]), int(trip["plant"][1])), int(trip["plant"][2])], "name": str(trip.get("name", "")), "kind": kind,
 		"key": str(trip.get("key", ""))} if trip.has("plant") else {"id": int(trip.get("id", -1))}

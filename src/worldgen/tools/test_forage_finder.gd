@@ -12,7 +12,8 @@ var failures: int = 0
 var season: String = "summer"
 var cut: Array = []   # [chunk, id] of each plant pulled up
 var stripped: Array = []   # [chunk, id] of each plant shown bare
-var plants: Array = []   # the standing plants plants_near sees: [chunk, id, position, species]
+var plants: Array = []   # the standing plants plants_near sees: [chunk, id, position, species, height (optional)]
+var shown: Array = []   # fruit_plant calls: [chunk, id, taken]
 
 
 func check(ok: bool, what: String) -> void:
@@ -40,7 +41,7 @@ func _init() -> void:
 	items.setup(ItemTableScript.load_default(), dir)
 	items.season_now = func(): return season
 	var c := Vector2i(0, 0)
-	plants = [[c, 1, Vector3(5.0, 10.0, 0.0), "raspberry"], [c, 2, Vector3(9.0, 10.0, 0.0), "wild_apple_sweet"], [c, 3, Vector3(12.0, 10.0, 0.0), "wild_garlic"], [c, 4, Vector3(40.0, 10.0, 0.0), "tall_grass"]]
+	plants = [[c, 1, Vector3(5.0, 10.0, 0.0), "raspberry"], [c, 2, Vector3(9.0, 10.0, 0.0), "wild_apple_sweet", 0.5], [c, 3, Vector3(12.0, 10.0, 0.0), "wild_garlic"], [c, 4, Vector3(40.0, 10.0, 0.0), "tall_grass"]]
 	items.plants_near = func(names: Array, point: Vector3, r: float) -> Array:
 		return plants.filter(func(p): return names.has(p[3]) and Vector2(p[2].x - point.x, p[2].z - point.z).length() <= r)
 	items.cut_tree = func(chunk: Vector2i, id: int) -> bool:
@@ -48,6 +49,7 @@ func _init() -> void:
 		plants = plants.filter(func(p): return int(p[1]) != id)
 		return true
 	items.strip_plant = func(chunk: Vector2i, id: int) -> void: stripped.append([chunk, id])
+	items.fruit_plant = func(chunk: Vector2i, id: int, taken: int) -> void: shown.append([chunk, id, taken])
 	var foods: Array = ["raspberries", "wild_apples", "wild_garlic_leaves", "wild_garlic_bulbs"]
 	var at := Vector3.ZERO
 
@@ -63,15 +65,17 @@ func _init() -> void:
 	found = items.crew_forage_find(at, 50.0, foods)
 	check(str(found.get("name", "")) == "wild_apple_sweet", "autumn: the apple tree (%s)" % str(found))
 	var key: String = str(found.get("key", ""))
-	var full: int = items.fruit_left("wild_apple_sweet", key, 2, -1.0)
+	var full: int = items.fruit_left("wild_apple_sweet", key, 2, 0.5)
+	check(float(found.get("h", -1.0)) == 0.5 and full < items.fruit_max("wild_apple_sweet", 2, -1.0), "a small tree (0.5 m): its store is the small tree's, as a player sees it (%d)" % full)
 	got = items.crew_forage_take(found, foods)
-	check(got == ["wild_apples", 5] and items.fruit_left("wild_apple_sweet", key, 2, -1.0) == full - 5 and cut.is_empty(), "5 apples a pick from the tree's store; the tree stands (%s, %d of %d left)" % [str(got), items.fruit_left("wild_apple_sweet", key, 2, -1.0), full])
+	check(shown == [[c, 2, 5]], "the players near it see 5 apples gone (%s)" % str(shown))
+	check(got == ["wild_apples", 5] and items.fruit_left("wild_apple_sweet", key, 2, 0.5) == full - 5 and cut.is_empty(), "5 apples a pick from the tree's store; the tree stands (%s, %d of %d left)" % [str(got), items.fruit_left("wild_apple_sweet", key, 2, 0.5), full])
 	var picks: int = 1
 
 	while not items.crew_forage_take(found, foods).is_empty() and picks < 100:
 		picks += 1
 
-	check(items.fruit_left("wild_apple_sweet", key, 2, -1.0) == 0 and cut.is_empty() and stripped.size() == 2 and items.crew_forage_find(at, 50.0, foods).is_empty(),
+	check(items.fruit_left("wild_apple_sweet", key, 2, 0.5) == 0 and cut.is_empty() and stripped.size() == 2 and items.crew_forage_find(at, 50.0, foods).is_empty(),
 		"picked to the last apple: the tree is bare, still standing, and not found again (%d picks)" % picks)
 
 	# Spring: the wild garlic's leaves by hand (its bulbs need a shovel); the plant is pulled up as a player's pick pulls it.
