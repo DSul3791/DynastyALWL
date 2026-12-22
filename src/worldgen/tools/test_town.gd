@@ -898,7 +898,7 @@ func _test_trade_quarter() -> void:
 
 	# The trade shops (Dave 22 Dec 2026: each trade gets a shop; Town_Trades_Design.md T1): the trade rows in prio order, the Shop (rustic)
 	# plans 8 x 14 m (type B) and 8 x 20 m (type C), their lot edge 6 m off the warehouse road.
-	check(town._trade_works() == ["gatherer_shop", "hunter_shop", "butcher_shop", "baker_shop"], "the trade shops in prio order (%s)" % str(town._trade_works()))
+	check(town._trade_works() == ["gatherer_shop", "hunter_shop", "butcher_shop", "baker_shop", "tanner_shop"], "the trade shops in prio order (%s)" % str(town._trade_works()))
 	t["gatherer_shop"] = {"state": "site"}
 	var held: bool = town._shop_may_follow(t, "gatherer_shop")
 	t["gatherer_shop"] = {"state": "site", "retry_day": 999999}
@@ -1368,6 +1368,89 @@ func _test_board() -> void:
 	check(texts.has("I bring word from the job board.") and texts.has("I have goods for a board job.") and texts.back() == "Goodbye." and tree["nodes"].has("board_deliver"), "the keeper's talk: word and hand-in choices (%s)" % str(texts))
 	for item in town.cfg["board"]["items"]:
 		check(FileAccess.get_file_as_string("res://data/items/items.json").contains("\"%s\": {" % str(item)), "board item %s is a real item" % str(item))
+
+class TanItems extends FakeItems:
+	var at: Dictionary = {}   # station world id -> where it stands
+
+	func town_item_id(number: int) -> String:
+		return str({70: "hide", 71: "processed_hide", 72: "tannin_bark", 73: "leather", 74: "leather_strap"}.get(number, super.town_item_id(number)))
+
+	func town_item_number(item_id: String) -> int:
+		return int({"hide": 70, "processed_hide": 71, "tannin_bark": 72, "leather": 73, "leather_strap": 74}.get(item_id, super.town_item_number(item_id)))
+
+	func crew_item_pos(id: int) -> Vector3:
+		return at.get(id, Vector3.INF)
+
+	func crew_recipe(item: String) -> Dictionary:
+		return {"leather_strap": {"needs": [["leather", 1]], "gives": 2}}.get(item, {})
+
+
+# The town tanner (Town_Trades_Design.md T6): hired when his shop stands; his stations stand beside it; in person he buys hides and bark at the
+# yard, scrapes, fetches water, tans, cuts one leather a batch into straps and sells the rest back to the town.
+func _test_tanner() -> void:
+	var town = _make()[0]
+	var fake := TanItems.new()
+	town.items = fake
+	check(town._trade_stations().filter(func(w): return str(town.cfg["works"][w].get("near", "")) == "tanner_shop").size() == 3 and town._trade_stations().has("tan_rack"), "the tanner's three stations stand beside his shop (%s)" % str(town._trade_stations()))
+	fake.piles[701] = 6
+	fake.piles[702] = 20
+	var t: Dictionary = {"id": "tn", "x": 0.0, "z": 0.0, "founded_unix": 1, "hall": null, "staff": [], "funds_copper": 5000, "log": [], "jobs": [], "works": ["tanner_shop"],
+		"centre": {"well": [60.0, 60.0]}, "yard": {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": ["70", "72"], "piles": {"70": 701, "72": 702}},
+		"tanner_shop": {"state": "built"}, "tan_dry": {"state": "built", "id": 11}, "tan_rack": {"state": "built", "id": 12}, "tan_table": {"state": "built", "id": 13}}
+	fake.at = {11: Vector3(30.0, 10.0, 0.0), 12: Vector3(32.0, 10.0, 0.0), 13: Vector3(30.0, 10.0, 6.0)}
+	town.towns = [t]
+	town._trades_move_in(t)
+	var tanners: Array = (t["staff"] as Array).filter(func(id): return str(town.staff[str(id)]["role"]) == "tanner")
+	check(tanners.size() == 1 and str(town.staff[str(tanners[0])].get("shop", "")) == "tanner_shop" and int(town.staff[str(tanners[0])]["wage_copper"]) == 60, "his shop stands: the town hires a new tanner at 60 copper")
+	check(town._keep_ore(t, "hide") > 0 and town._keep_ore(t, "tannin_bark") > 0 and town._keep_ore(t, "leather") == 0, "Tom keeps the hides and bark for him, not the leather")
+
+	if tanners.is_empty():
+		return
+
+	var rec: Dictionary = town.staff[str(tanners[0])]
+	var npc: Dictionary = {"pos": town._goods_spot(t["yard"], 0)}
+	var walks: Array = []
+
+	for i in 40:
+		clock += 2000.0
+		var p: Dictionary = town._tanner_plan(t, rec, npc)
+
+		if p.has("goal"):
+			npc["pos"] = p["goal"]
+			walks.append(Vector2(p["goal"].x, p["goal"].z).round())
+		elif p.is_empty():
+			break
+
+	check(town._yard_count(t, "leather") == 4 and town._yard_count(t, "leather_strap") == 4, "6 hides in 2 batches: 4 leather and 4 straps (one leather a batch) on the yard (%d, %d; %s)" % [town._yard_count(t, "leather"), town._yard_count(t, "leather_strap"), str(rec.get("bag", {}))])
+	check(town._yard_count(t, "hide") == 0 and town._yard_count(t, "tannin_bark") == 8 and (rec.get("bag", {}) as Dictionary).is_empty(), "he used 12 bark and holds nothing (%s)" % str(rec.get("bag", {})))
+	check(walks.has(Vector2(60.0, 60.0)) and walks.has(Vector2(30.0, 0.0)) and walks.has(Vector2(32.0, 0.0)) and walks.has(Vector2(30.0, 6.0)), "he walked to the well, the drying rack, the tanning rack and the table (%s)" % str(walks))
+	fake.piles[701] = 2
+	t["tan_rack"]["state"] = "build"
+	rec.erase("yard_hour")
+
+	for i in 10:
+		clock += 2000.0
+		var p2: Dictionary = town._tanner_plan(t, rec, npc)
+
+		if p2.has("goal"):
+			npc["pos"] = p2["goal"]
+		elif p2.is_empty():
+			break
+
+	check(int(rec["bag"].get("processed_hide", 0)) == 2 and town._yard_count(t, "leather") == 4, "no tanning rack yet: he scrapes the hides and keeps them till it stands (%s)" % str(rec["bag"]))
+	# The warehouse stands: he sells at the keeper's desk; no desk found yet, at the yard's goods piles.
+	(t["works"] as Array).append("warehouse")
+	t["warehouse"] = {"keep": {"235": [901]}}
+	fake.at[901] = Vector3(-20.0, 0.0, -20.0)
+	rec["bag"] = {"leather_strap": 2}
+	rec["busy_until"] = 0.0
+	npc["pos"] = Vector3(50.0, 0.0, 50.0)
+	var to_desk: Dictionary = town._tanner_plan(t, rec, npc)
+	check(Vector2(to_desk.get("goal", Vector3.INF).x, to_desk.get("goal", Vector3.INF).z).distance_to(Vector2(-20.0, -19.0)) < 0.1, "with straps to sell he walks to the warehouse desk (%s)" % str(to_desk))
+	fake.at.erase(901)
+	var to_yard: Dictionary = town._tanner_plan(t, rec, npc)
+	var pile_at: Vector3 = town._goods_spot(t["yard"], 0)
+	check(to_yard.has("goal") and Vector2(to_yard["goal"].x, to_yard["goal"].z).distance_to(Vector2(pile_at.x, pile_at.z)) < 0.1, "no desk found: he walks to the yard's goods piles (%s)" % str(to_yard))
 
 
 # The admin reset (Dave 21 Dec 2026: "when I reset the terrain it did not reset the npcs"): the towns, their staff and the staff NPCs go.
@@ -3543,6 +3626,7 @@ func _init() -> void:
 	_test_butcher()
 	_test_inn_rows()
 	_test_tool_care()
+	_test_tanner()
 	_test_start_funds()
 	_test_raids()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
