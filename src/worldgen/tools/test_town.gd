@@ -894,6 +894,8 @@ func _test_bake() -> void:
 	var funds: int = int(t["funds_copper"])
 	town._buy_meals(w, 21)
 	check(int(t["funds_copper"]) == funds + 16 and int(w["purse"]) == 5, "the meal copper goes to the town: Marga's kitchen is the town's now (funds +%d)" % (int(t["funds_copper"]) - funds))
+	check(town._outside_first([["marga", "flour", 3, 1], ["hob", "flour", 4, 1]]).map(func(o): return o[0]) == ["hob"] and town._outside_first([["marga", "flour", 3, 1]]).size() == 1,
+		"Tom buys from an outside seller first; from Marga's shop only when nobody else sells it (review #2832)")
 	# T2c: her shelf holds town-made goods only: no refill from nothing; the yard's flour above shelf_keep goes on it, up to its room.
 	var shelf: ShelfTrade = ShelfTrade.new()
 	town.trade = shelf

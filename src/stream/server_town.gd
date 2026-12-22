@@ -461,6 +461,13 @@ func _trades_move_in(t: Dictionary) -> void:
 			roster_changed.call()
 
 
+# Tom's offers with the moved vendors' shops (the town's own) left out while an outside seller offers the item (Town_Trades_Design.md 3.3;
+# Dave 20 Dec 2026: the 20% share from outside sellers). No outside seller (the flour only Marga stocked): hers stay, so the baker is not stuck.
+func _outside_first(offers: Array) -> Array:
+	var outside: Array = offers.filter(func(o): return not staff.has(str(o[0])))
+	return outside if not outside.is_empty() else offers
+
+
 # The trade shops' stations (works rows with "station", near their shop), placed and built like the smith's (_place_beside).
 func _trade_stations() -> Array:
 	var works: Dictionary = cfg.get("works", {})
@@ -1128,10 +1135,7 @@ func _arm_guard(t: Dictionary, rec: Dictionary, reserve: int) -> void:
 		return
 
 	for item in cfg.get("guards", {}).get("buy", []):
-		for offer in trade.town_item_offers(str(item)):
-			if staff.has(str(offer[0])):
-				continue   # a vendor who moved in is the town's own shop, no outside seller (Town_Trades_Design.md 3.3, the 20% share)
-
+		for offer in _outside_first(trade.town_item_offers(str(item))):
 			if int(offer[2]) > int(t["funds_copper"]) - reserve or not bool(trade.town_buy(str(offer[0]), str(offer[1]), int(offer[2]), int(offer[3]))):
 				continue
 
@@ -3638,10 +3642,7 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 
 				var took: bool = false
 
-				for offer in trade.town_item_offers(buy):
-					if staff.has(str(offer[0])):
-						continue   # a vendor who moved in is the town's own shop, no outside seller (Town_Trades_Design.md 3.3, the 20% share)
-
+				for offer in _outside_first(trade.town_item_offers(buy)):
 					if int(offer[2]) > int(t["funds_copper"]) - reserve or not bool(trade.town_buy(str(offer[0]), buy, int(offer[2]), int(offer[3]))):
 						continue
 
@@ -3681,10 +3682,7 @@ func _buy_horse(t: Dictionary, reserve: int) -> void:
 	if trade == null or not (t.get("works", []) as Array).has("wagon") or int(t.get("horses", 0)) >= int(wc.get("horses", 1)):
 		return
 
-	for offer in trade.town_item_offers(str(wc.get("horse", "beast_horse"))):
-		if staff.has(str(offer[0])):
-			continue   # a vendor who moved in is the town's own shop, no outside seller (Town_Trades_Design.md 3.3, the 20% share)
-
+	for offer in _outside_first(trade.town_item_offers(str(wc.get("horse", "beast_horse")))):
 		if int(offer[2]) > int(t["funds_copper"]) - reserve or not bool(trade.town_buy(str(offer[0]), str(offer[1]), int(offer[2]), int(offer[3]))):
 			continue
 
