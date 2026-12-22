@@ -1924,6 +1924,12 @@ func _test_streaming(generator, data) -> void:
 	reset_store.reset_edits()
 	reset_store.dig_sphere(center + Vector3(0.0, -6.0, 0.0), 2.0)
 	_check(bool(reset_store.edits_since(tile, before_reset)["whole"]), "a copy from before a ground reset is dropped whole")
+	var two_from: int = reset_store.revision_of(tile)
+	reset_store.dig_sphere(center + Vector3(0.0, -10.0, 0.0), 1.5)
+	reset_store.dig_sphere(center + Vector3(0.0, -14.0, 0.0), 2.5)
+	var two: PackedFloat32Array = reset_store.edits_since(tile, two_from)["spheres"]
+	_check(two.size() == 12 and is_equal_approx(two[3], 2.0) and is_equal_approx(two[7], 1.5) and is_equal_approx(two[11], 2.5),
+		"the edits since are read from the newest back and sent oldest first, with the spare edits before them")
 	reset_store.flush()
 	reset_store = null
 	# A re-bake throws the generated ground away; the saved dig replays over the new ground.
