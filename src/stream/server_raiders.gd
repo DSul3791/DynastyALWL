@@ -706,7 +706,7 @@ func _raid_step(band: Dictionary, m: Dictionary, k: int, n: int, info: Dictionar
 
 		if gap > float(r.get("strike_m", 14.0)):
 			m.erase("lunge")   # the player ran off: back to its place, another takes a turn
-		elif gap <= float(r.get("reach_m", 1.6)) and not host.blow_blocked(m["pos"], p):
+		elif gap <= float(r.get("reach_m", 1.6)) and (int(info.get("peer", 0)) == 0 or absf(m["pos"].y - p.y) <= float(r.get("reach_up_m", 2.0))) and not host.blow_blocked(m["pos"], p):   # a player on a deck or rock high over it is out of reach (animals audit 2-9)
 			m["linger"] = float(r.get("linger_s", 1.2))
 
 			if int(info.get("peer", 0)) == 0 and band.has("gate") and (band["wall"].get("hit") is Callable):
@@ -759,6 +759,10 @@ func _step_steal(m: Dictionary, dt: float, infos: Array) -> bool:
 	m["state"] = SNEAK
 
 	if _walk(m, job[1], float(cfgr().get("run_mps", 4.5)), dt, infos) or Vector2(job[1].x - m["pos"].x, job[1].z - m["pos"].z).length() <= 1.2:
+		if host.wall_between(m["pos"], job[1]):
+			m.erase("steal_at")   # stopped at a wall with the thing just behind it: never taken through the wall (animals audit 2-7)
+			return false
+
 		var got: Array = host.goblins.take_one.call(job[0])
 		m.erase("steal_at")
 

@@ -356,6 +356,9 @@ func _step_steal(a: Dictionary, def: Dictionary, dt: float) -> bool:
 	if not r["arrived"]:
 		return _give_up(a, def) if not r["moved"] else true
 
+	if host.wall_between(a["pos"], prize_at):
+		return _give_up(a, def)   # stopped at a wall with the thing just behind it: never taken through the wall (animals audit 2-7)
+
 	var taken: Array = take_one.call(int(a["prize"])) if take_one.is_valid() else []
 
 	if taken.is_empty():

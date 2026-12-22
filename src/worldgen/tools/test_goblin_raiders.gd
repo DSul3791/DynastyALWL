@@ -168,6 +168,40 @@ func _init() -> void:
 		e.damage(int(thief["id"]), 100.0, 1)
 		check(dropped == [[99, 1]], "killed, it drops what it stole (%s)" % str(dropped))
 
+	# 6b. A thing just behind a wall (animals audit 2-7): the thief reaches the wall and gives up; nothing is taken through it.
+	var ew = make()
+	player(0.0, 0.0)
+	var taken_w: Array = []
+	var prize: Vector3 = Vector3(6.0, GROUND, 6.0)
+	ew.walls = func(x0, z0, x1, z1, _m): return (Vector2(x0 - prize.x, z0 - prize.z).length() < 0.5) != (Vector2(x1 - prize.x, z1 - prize.z).length() < 0.5)   # a small walled box round the thing
+	ew.goblins.stealable = func(_c, _r): return [[7, prize]]
+	ew.goblins.take_one = func(id):
+		taken_w.append(id)
+		return [99, 1]
+	var bid5w: int = ew.raiders.spawn_band(40.0, 0.0, 1, 4)
+	var nearest: float = INF   # how close a thief on the job came
+
+	for _k in 400:
+		ew.raiders.tick(0.25)
+
+		for m in members(ew, bid5w):
+			if m.has("steal_at"):
+				nearest = minf(nearest, flat(m["pos"], prize))
+
+	check(nearest < 2.0 and taken_w.is_empty(), "a thing behind a wall is never taken through it (came to %.1f m, taken %s)" % [nearest, str(taken_w)])
+
+	# 6c. A player on a deck 3 m over the band (animals audit 2-9): the raid comes, but no blow reaches up.
+	blows.clear()
+	var eh = make()
+	player(0.0, 0.0)
+	players[0]["pos"].y = GROUND + 3.0
+	var bidh: int = eh.raiders.spawn_band(60.0, 0.0, 1, 5)
+	run(eh, 63.0)
+	check(eh.raiders.bands.has(bidh) and str(eh.raiders.bands[bidh]["phase"]) == "raid" and blows.is_empty(), "a player 3 m up: raided, but no blow lands (phase %s, %d blows)" % [str(eh.raiders.bands[bidh]["phase"]) if eh.raiders.bands.has(bidh) else "gone", blows.size()])
+	players[0]["pos"].y = GROUND
+	run(eh, 10.0)
+	check(blows.size() > 0, "back on the ground, the blows land (%d)" % blows.size())
+
 	# 7. Home dens: a band walks out from its den to the player, goes home with its loot to the den's pile; a routed band's den stays quiet.
 	var f = make()
 	player(0.0, 0.0)
