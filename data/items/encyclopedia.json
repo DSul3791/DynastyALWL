@@ -2988,7 +2988,8 @@
 				"Used in Superior - Window 2x4",
 				"Used in Tusk mount",
 				"Used in Water wheel",
-				"Used in Window shutters",
+				"Used in Window shutters 2x2",
+				"Used in Window shutters 2x4",
 				"Used in Wooden - Bird cage",
 				"Used in Wooden - Cart wheel",
 				"Used in Wooden - Channel",
@@ -16239,7 +16240,8 @@
 				"Used in Sturdy - Wall 2x4",
 				"Used in Sturdy - Window 2x2",
 				"Used in Sturdy - Window 2x4",
-				"Used in Window shutters"
+				"Used in Window shutters 2x2",
+				"Used in Window shutters 2x4"
 			],
 			"obtainable_now": true
 		}

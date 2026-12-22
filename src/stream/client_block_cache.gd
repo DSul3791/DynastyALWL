@@ -271,10 +271,20 @@ func apply_catch_up(tile: Vector2i, since: int, revision: int, spheres: PackedFl
 		_mutex.unlock()
 		return keys
 
+	# Each block once: up to 5,000 edits close together (a town's levelled ground) mark the same blocks many times over, and the
+	# stream drops each returned key under its lock (forget_blocks) while its loaders wait.
+	var marked: Dictionary = {}
+
 	for n in range(0, spheres.size() - 3, 4):
-		keys.append_array(forget_area(Vector3(spheres[n], spheres[n + 1], spheres[n + 2]), spheres[n + 3]))
+		_area_keys(Vector3(spheres[n], spheres[n + 1], spheres[n + 2]), spheres[n + 3], marked)
 
 	_mutex.lock()
+
+	for block in marked:
+		_stale[block] = true
+
+	_stale_dirty = _stale_dirty or not marked.is_empty()
+	keys = marked.keys()
 	_valid[key] = revision
 	var rows: Dictionary = _side_rows([key])
 	_held.erase(key)
@@ -369,9 +379,20 @@ func set_revision(tile: Vector2i, revision: int) -> void:
 # The marks are kept in the tile's .stale file (flush), and the next join asks for the edits since the join before (set_revisions).
 # Returns the marked keys (the stream drops its prefetched copies of the same blocks).
 func forget_area(center: Vector3, radius: float) -> Array:
-	var keys: Array = []
+	var marked: Dictionary = {}
+	_area_keys(center, radius, marked)
 	_mutex.lock()
 
+	for key in marked:
+		_stale[key] = true
+
+	_stale_dirty = true
+	_mutex.unlock()
+	return marked.keys()
+
+
+# The keys (Vector4i block + LOD) of the saved blocks a ground edit outdates, at every LOD, added to `into`.
+func _area_keys(center: Vector3, radius: float, into: Dictionary) -> void:
 	for lod in range(STALE_LODS):
 		var size: float = float(BLOCK_SIZE << lod)
 		var reach: float = radius + float(STALE_MARGIN_VOXELS << lod)
@@ -381,13 +402,7 @@ func forget_area(center: Vector3, radius: float) -> Array:
 		for x in range(lo.x, hi.x + 1):
 			for y in range(lo.y, hi.y + 1):
 				for z in range(lo.z, hi.z + 1):
-					var key: Vector4i = Vector4i(x, y, z, lod)
-					_stale[key] = true
-					keys.append(key)
-
-	_stale_dirty = true
-	_mutex.unlock()
-	return keys
+					into[Vector4i(x, y, z, lod)] = true
 
 
 func load_block(buffer: VoxelBuffer, block: Vector3i, lod: int) -> bool:

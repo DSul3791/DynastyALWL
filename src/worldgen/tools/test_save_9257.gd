@@ -197,7 +197,7 @@ func differences(a: Variant, b: Variant, path: String, out: Array) -> void:
 
 
 # Seeds are counted one by one since 23 Nov 2026 (#1628): a 9257 seed comes back as today's pinch (crops.json sow_seeds, old_seed_units),
-# once, so what 9257 read is put in today's units before it is compared (test_save_9257_life.gd checks the counting itself).
+# once, so what 9257 read is put in today's units before it is compared; old grain the same (crops.json old_grain_units) (test_save_9257_life.gd checks the counting itself).
 func in_todays_seeds(snap: Dictionary) -> void:
 	var crops: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/crops.json"))
 	var per: Dictionary = {}
@@ -209,6 +209,10 @@ func in_todays_seeds(snap: Dictionary) -> void:
 	for id in crops.get("old_seed_units", {}):
 		if not str(id).begins_with("_"):
 			per[str(id)] = int(crops["old_seed_units"][id])
+
+	for id in crops.get("old_grain_units", {}):   # and grain, grain by grain since the grain loop (keep-world risk R5, 22 Dec 2026)
+		if not str(id).begins_with("_"):
+			per[str(id)] = int(crops["old_grain_units"][id])
 
 	for k in snap["ground"]:
 		snap["ground"][k] = float(snap["ground"][k]) * float(per.get(str(k), 1))
