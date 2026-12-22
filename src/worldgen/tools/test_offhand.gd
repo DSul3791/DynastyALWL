@@ -132,7 +132,7 @@ func run() -> void:
 	held._process(0.1)
 	var lamp: OmniLight3D = held._off_model.get_node_or_null("Light") as OmniLight3D if held._off_model != null else null
 	_check(lamp != null and is_equal_approx(lamp.omni_range, 8.0), "the lantern gives one light of its light_m")
-	_check(held._off_model != null and held._off_model.is_inside_tree() and held._off_model.global_basis.y.dot(Vector3.UP) > 0.99, "it hangs upright from the fist")
+	_check(held._off_model != null and held._off_model.is_inside_tree() and held._off_model.global_basis.y.normalized().dot(Vector3.UP) > 0.99, "it hangs upright from the fist")
 	view.inventory.numbers[3] = 9997
 	held._process(0.1)
 	_check(held._off_model != null and held._off_model.get_node_or_null("Light") == null, "a dark lantern has no light")
