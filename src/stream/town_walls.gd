@@ -92,7 +92,7 @@ func tick(t: Dictionary) -> void:
 		ring = fresh
 		town._dirty = true
 
-	_gates_tick(t, ring)
+	_gates_tick(ring)
 
 
 # --- The ring ---
@@ -287,7 +287,7 @@ func _night() -> bool:
 
 # The guards shut the gates at the end of the shift and open them at its start: each built gate once a turn (a gate built during the turn
 # too); a player's E after that is left alone. Blows on a gate are forgotten at dawn.
-func _gates_tick(t: Dictionary, ring: Dictionary) -> void:
+func _gates_tick(ring: Dictionary) -> void:
 	if (ring.get("gates", []) as Array).is_empty():
 		return
 
