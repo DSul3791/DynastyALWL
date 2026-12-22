@@ -282,8 +282,24 @@ Dave approved the ore vein plan, stage 1, on 21 Dec 2026 (cmsg_01CXrz1MQazDDtx9a
 4. Tom mines a find only when its metal was short `veins.short_days` (3) days in a row, the funds pay the miners `veins.pay_days` (5) days, and no other mine is being opened. He takes the nearest such find.
 5. Mine kind: an adit when the ground rises more than `veins.adit_rise_m` (3 m) over the vein's first `veins.rise_look_m` (40 m). Else a small pit along its line.
 6. A chosen vein shows on a player's map (a mine mark, two crossed picks) only when that player surveys within the map's `marks_radius_m` of it (Dave: "a vein shows on a player's map only after the player visits the town mine").
-- Not built yet: the mine work (road, drop-off site, Mine shaft sections, dig, haul) is stage 2. Hidden veins and surface signs are stage 3. Deposits and pits are stage 4.
+- Stage 2 (below) builds the adit mine. Hidden veins and surface signs are stage 3. Deposits and pits are stage 4.
 - Numbers are the plan's picks, open to Dave.
+
+## Ore veins: the town's adit mine (stage 2)
+
+Plan: `/mnt/project-files/mine-standards/Ore_Vein_Stage2_Plan.md` (Dave's approval of stages 1 to 4, 21 Dec 2026). Not yet played. Numbers in `town.json` "mine" are the thread's picks, open to Dave.
+
+1. Tom chooses only a vein the town can work: an adit (`veins.kinds_built`; pits wait for stage 4), within `veins.day_mine_m` (800 m) of a finished road (a day mine), and a miner's pick takes its ore (iron needs bronze or better).
+2. Pax lays the mine out once:
+   - The entry is the first point along the vein with no water within `mine.water_clear_m` (12 m).
+   - The first Mine shaft section's floor is `mine.mouth_cut_m` (1 m) under the ground. Each next section aims its floor `mine.vein_floor_m` (1.2 m) under the vein line. The slope is at most `mine.ramp_deg` (25 degrees) and turns at most 5 degrees a section.
+   - The tunnel stops at `mine.air_m` (60 m: the air limit, no second adit yet), at the vein's end, at water near or under sea level.
+   - A road from the nearest finished road to `mine.road_off_m` before the mouth, and a drop-off site by that road.
+   - One "shaft" order a section, for the miners. Each waits for the road and the section before it.
+3. On a section the miner lays the Mine shaft blueprint, walks to the yard for its timbers (`mine.carry` a trip), puts them in, then digs the section's grid. Each dig gives copper, tin or iron ore where it cuts the vein and the pick takes it, else stone in rock. Full packs go to the drop-off site or the yard.
+4. The dug length joins the town's tunnel. NPCs walk on the tunnel floor (`tunnel_floor`). The mouth blends from the ground over `mine.mouth_ramp_m`.
+5. After the last section, or when a section is refused, the mine closes. The find is "mined". The miners go back to the boulders.
+- Shortcut: a walker on the hill above a tunnel walks round its strip (the floor goes by x and z only).
 
 ## Log piles and pickup
 

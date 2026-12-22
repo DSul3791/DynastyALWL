@@ -798,7 +798,7 @@ func _ready() -> void:
 
 	npcs = NpcsScript.new()
 	npcs.hour_now = func(): return game_clock.hour()
-	npcs.ground_height = func(x, z): return generator.surface_height(x, z)
+	npcs.ground_height = func(x, z): return town_work.tunnel_floor(x, z, generator.surface_height(x, z)) if town_work != null else generator.surface_height(x, z)   # town miners walk on their tunnel's floor (ore vein stage 2)
 	npcs.blocked = func(x, z):
 		var water: Array = _water_at(Vector3(x, 0.0, z))
 		return not is_nan(water[0]) and float(water[0]) - float(water[1]) > 0.7
