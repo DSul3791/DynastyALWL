@@ -1058,7 +1058,12 @@ func _connect_after_warm() -> void:
 		if not is_inside_tree() or quitting:
 			return   # Cancel or Back to servers while waiting: this scene is gone, nothing connects
 
-	FreezeWatchScript.printer.line("Terrain client: connecting after the feature warm: %d ms" % (Time.get_ticks_msec() - since))
+	var warmed: int = Time.get_ticks_msec() - since
+	FreezeWatchScript.printer.line("Terrain client: connecting after the feature warm: %d ms" % warmed)
+	started_msec += warmed   # the Joining window's wait and the retry window count from the connect, not from the warm (review of 8b53bd25)
+
+	if _wait_until_msec > 0:
+		_wait_until_msec += warmed
 	var t_flora: int = Time.get_ticks_msec()
 	FloraViewScript.warm_files()   # the flora files the welcome's flora setup reads (#2791: "flora setup" 2005 ms of the welcome)
 	FreezeWatchScript.printer.line("Terrain client: flora files read before the welcome: %d ms" % (Time.get_ticks_msec() - t_flora))
@@ -3378,8 +3383,8 @@ func _on_step_to(spot: Vector3, yaw: float) -> void:
 
 # Tells the server this quit is on purpose, then lets the packet go out before the game closes.
 func _say_logout() -> void:
-	if multiplayer.multiplayer_peer != null and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and net != null:
-		net.logout.rpc_id(1)
+	if multiplayer.multiplayer_peer != null and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer) and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and net != null:
+		net.logout.rpc_id(1)   # not before the connect: the offline peer says CONNECTED (a close during the feature warm)
 		multiplayer.poll()
 
 

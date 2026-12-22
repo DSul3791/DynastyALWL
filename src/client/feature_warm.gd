@@ -7,7 +7,7 @@ extends Node3D
 #    (Lane A: the first world frame went from 4.9 to 0.9 s warm, 11.8 to 2.3 s cold).
 # 2. EXP-48E: the shaders then moved into the welcome where each material is made (cold: the wind cue 3.7 s). The materials of the last
 #    join are recorded (user://shader_warm/, textures replaced by a 1x1 stand-in, which keeps the shader the same) and drawn on the stand-in
-#    one a frame before the welcome: a custom shader's compile lands in Godot's disk shader cache, and a standard or particle material's
+#    before the welcome (a batch a frame, point 3): a custom shader's compile lands in Godot's disk shader cache, and a standard or particle material's
 #    shader is the very one the welcome's same-featured materials share (BaseMaterial3D's shader map), kept alive here until the first
 #    world draw is done. Each frame's time and pipelines are printed.
 # 3. #2791 (Lane A 22 Dec 2026, 613134a8: "first draw frame 1" 1899 ms, empty frame, 36 surface pipelines): the client now connects only
@@ -462,7 +462,7 @@ static func _shape_of(mesh: Mesh, surface: int) -> Array:
 static func _add_mesh(out: Array, mesh: Mesh) -> void:
 	if mesh != null:
 		for s in range(mesh.get_surface_count()):
-			_add(out, mesh.surface_get_material(s))
+			_add(out, mesh.surface_get_material(s), _shape_of(mesh, s))
 
 
 static func _add(out: Array, material: Material, shape: Array = []) -> void:
