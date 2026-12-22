@@ -6536,6 +6536,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			items.lay_down_shoulder()
 		elif (KeyBindings.matches(event, "sit") or KeyBindings.matches(event, "crouch")) and items != null and items.riding_id != 0:
 			net.animal_act.rpc_id(1, NetScript.ANIMAL_RIDE, items.riding_id, "dismount")   # X gets off (G1 riding); no crouching in the saddle
+		elif KeyBindings.matches(event, "lie") and items != null and items.riding_id != 0:
+			pass   # no lying down in the saddle (G1 riding review: Z laid the rider down on the horse)
 		elif KeyBindings.matches(event, "crouch") and not flying:
 			_set_stance(StanceScript.CROUCH, true)
 		elif KeyBindings.matches(event, "sit") and not flying:
@@ -7426,6 +7428,9 @@ func _deck_raft() -> int:
 # the body steps 1 m to its left, off the animal.
 func _on_riding(id: int) -> void:
 	if id != 0:
+		if stance.stance != StanceScript.STAND:
+			_set_stance(StanceScript.STAND)   # a rider sits the saddle upright: mounting from a crouch does not keep the crouch (G1 riding review)
+
 		var pose: Array = _animal_view_node.pose_of(id) if _animal_view_node != null else []
 
 		if not pose.is_empty():
