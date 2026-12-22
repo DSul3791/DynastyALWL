@@ -58,6 +58,9 @@ var _roster_due: bool = false        # a worker's held tool changed (plan): the 
 var _roster_ms: int = -1000000       # Time.get_ticks_msec() of the last roster push for held tools
 var _saved_ms: int = -1000000   # Time.get_ticks_msec() of the last save (_save_soon)
 var _done_map: Dictionary = {}     # order id -> done, for one take_order call (_done)
+var _in_take: bool = false         # inside take_order: _roads_done and the carts out are read once a call (_board_memo)
+var _board_memo: Dictionary = {}   # "roads" / "carts" -> the answer, for one take_order call (a mature board: each land order scanned the whole board)
+var _holders: Dictionary = {}      # town id -> {worker id -> the order he holds}, for one _work pass (order_of; _at_work read the board per worker)
 var _find_frame: int = -1       # the process frame of the last gather search (one search a frame, all towns: _gather_hand)
 
 
@@ -913,7 +916,13 @@ func shift_hours() -> Array:
 # day 1 is the day the flag went in, days_off are the week's days counted from 0 there. No town: the world's own day count.
 func _work_day(seconds: float, t: Dictionary = {}) -> bool:
 	var day: int = _day(seconds) - (_day(float(t["founded_s"])) if t.has("founded_s") and bool(cfg.get("week_from_founding", true)) else 0)
-	return not (cfg.get("days_off", []) as Array).map(func(d): return int(d)).has(posmod(day, int(cfg.get("week_days", 7))))   # JSON numbers are floats: [5.0, 6.0].has(5) is false (Lane A #2709: the town had no days off)
+	var week_day: int = posmod(day, int(cfg.get("week_days", 7)))
+
+	for d in cfg.get("days_off", []):
+		if int(d) == week_day:
+			return false   # JSON numbers are floats: compared as ints (Lane A #2709: [5.0, 6.0].has(5) is false, the town had no days off)
+
+	return true
 
 
 # The worker day (design plan stage 6, "Worker day cycle"): on a work day the staff eat breakfast (day.breakfast hours) before the shift and
@@ -1013,7 +1022,7 @@ func plan(npc: Dictionary) -> Dictionary:
 	if not is_nan(fy):
 		out["floor_y"] = fy   # inside the inn: he walks on its floor, not the ground under it (server_npcs)
 
-	if str(npc.get("hold", [])) != str(npc["want_hold"]):
+	if npc.get("hold", []) != npc["want_hold"]:
 		npc["hold"] = npc["want_hold"]
 		_roster_due = true   # every client hears the roster again (tick, at most every roster_push_s)
 
@@ -6765,11 +6774,17 @@ func _claimable(t: Dictionary, job: Dictionary) -> bool:
 		if not (job["workers"] as Array).is_empty():
 			return false
 
+		if _in_take and _board_memo.has("carts"):
+			return int(_board_memo["carts"]) < int(t.get("sleighs", 0))
+
 		var out: int = 0
 
 		for j in t.get("jobs", []):
 			if str(j.get("kind", "")) == "cart" and not (j.get("workers", []) as Array).is_empty():
 				out += 1
+
+		if _in_take:
+			_board_memo["carts"] = out
 
 		return out < int(t.get("sleighs", 0))
 
@@ -7816,11 +7831,20 @@ func _roads_done(t: Dictionary) -> bool:
 	if t.has("roads_todo"):
 		return false   # Pax is still planning the main roads
 
+	if _in_take and _board_memo.has("roads"):
+		return bool(_board_memo["roads"])
+
+	var done: bool = true
+
 	for j in t.get("jobs", []):
 		if str(j.get("kind", "")) in ["road", "path"] and str(j.get("state", "")) != "done" and not bool(j.get("street", false)):
-			return false   # a side street (town_growth.gd) never holds the land orders (R-NPC-TOWN-BUILD-ORDER)
+			done = false   # a side street (town_growth.gd) never holds the land orders (R-NPC-TOWN-BUILD-ORDER)
+			break
 
-	return true
+	if _in_take:
+		_board_memo["roads"] = done
+
+	return done
 
 
 # The order this worker holds, or the one it takes now: the free order with the lowest prio (the one it held yesterday first), else it helps
@@ -7832,7 +7856,11 @@ func take_order(rec: Dictionary) -> Dictionary:
 	for job in tt.get("jobs", []):
 		_done_map[str(job.get("id", ""))] = str(job.get("state", "")) == "done"   # each NPC plans up to 10 times a second: the board's done list once a call
 
+	_in_take = true
+	_board_memo = {}
 	var got: Dictionary = _take_order(rec)
+	_in_take = false
+	_board_memo = {}
 	_done_map = {}
 	return got
 
@@ -7849,6 +7877,9 @@ func _take_order(rec: Dictionary) -> Dictionary:
 
 	for job in t.get("jobs", []):
 		_order_ready(job)
+
+		if str(job["state"]) == "done" and not (job["workers"] as Array).has(id):
+			continue   # a done order he is not on changes nothing below (a grown board is mostly done orders: Lane B #2765 3.3 ms a call)
 
 		var miner_builds: bool = bool(t.get("miners_build", false)) and str(rec.get("role", "")) == "miner"   # the digs are backed up (_miners_switch)
 
@@ -7925,6 +7956,7 @@ func _take_order(rec: Dictionary) -> Dictionary:
 func _put_down(t: Dictionary, job: Dictionary, id: String, why: String) -> void:
 	(job["workers"] as Array).erase(id)
 	_dirty = true
+	_board_memo.erase("carts")   # one hand fewer on a sleigh: counted again
 
 	if (job["workers"] as Array).is_empty() and str(job.get("state", "")) in ["claimed", "working"]:
 		job["state"] = "stopped"
@@ -7933,6 +7965,9 @@ func _put_down(t: Dictionary, job: Dictionary, id: String, why: String) -> void:
 
 # The order a worker holds now ({} with none).
 func order_of(rec: Dictionary) -> Dictionary:
+	if _holders.has(str(rec["town"])):
+		return (_holders[str(rec["town"])] as Dictionary).get(str(rec["id"]), {})
+
 	for job in town_of(str(rec["town"])).get("jobs", []):
 		if (job.get("workers", []) as Array).has(str(rec["id"])) and str(job.get("state", "")) != "done":
 			return job
@@ -8236,6 +8271,19 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 	if dt_h <= 0.0 or items == null:
 		return
 
+	_holders = {}
+
+	for t in (working if not working.is_empty() else towns):   # who holds which order, one board read a town (order_of, as it reads it)
+		var held: Dictionary = {}
+
+		for job in t.get("jobs", []):
+			if str(job.get("state", "")) != "done":
+				for id in job.get("workers", []):
+					if not held.has(str(id)):
+						held[str(id)] = job
+
+		_holders[str(t["id"])] = held
+
 	for t in (working if not working.is_empty() else towns):
 		for job in t.get("jobs", []):
 			if str(job.get("state", "")) != "working":
@@ -8249,6 +8297,8 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 
 			if hands > 0.0:
 				job["acc"] = minf(float(job.get("acc", 0.0)) + dt_h * float(hands) * float(cfg.get(str(job["kind"]) + "_steps_per_hour", 30.0)), 2.0 * float(cfg.get("steps_a_tick", 4)))   # no long backlog
+
+	_holders = {}   # the steps below change the board
 
 	# The steps due, until work_ms_per_tick is spent (at least one): the rest stay in "acc" for the next ticks (Lane A 19 Dec 2026: several
 	# road stations and logger steps in one tick stopped the server up to 0.1 s).
