@@ -17,11 +17,14 @@ var now_week: Callable   # () -> the week number; a test sets it
 func setup(dir: String) -> void:
 	_dir = dir
 
+	if _dir != "":
+		ItemsWriter.restore_missing(_dir + "/dice_week.json")   # a hard stop between _write_file's moves leaves the last save as .prev
+
 	if _dir != "" and FileAccess.file_exists(_dir + "/dice_week.json"):
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_dir + "/dice_week.json"))
 
-		if typeof(parsed) == TYPE_DICTIONARY:
-			_weeks = parsed.get("weeks", {})
+		if typeof(parsed) == TYPE_DICTIONARY and typeof(parsed.get("weeks")) == TYPE_DICTIONARY:
+			_weeks = parsed["weeks"]
 
 
 func week() -> int:
@@ -41,7 +44,8 @@ func note_win(items, peer: int, copper: int) -> void:
 	var w: String = str(week())
 	var rows: Dictionary = _weeks.get(w, {})
 	var row: Array = rows.get(key, ["", 0])
-	rows[key] = [str(items._shown_name(peer)), int(row[1]) + copper]
+	var name: String = str(row[0]) if str(row[0]) != "" else str(items._shown_name(peer))   # the week's first name stays (a win settled as the player leaves may find no name)
+	rows[key] = [name, int(row[1]) + copper]
 	_weeks[w] = rows
 
 	for old in _weeks.keys():   # only this week and last week are kept

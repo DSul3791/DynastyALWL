@@ -6,6 +6,7 @@ extends SceneTree
 #   godot --headless --path . --script res://src/worldgen/tools/test_inn_cards.gd
 
 const InnCardsScript := preload("res://src/stream/inn_cards.gd")
+const InnWeekScript := preload("res://src/stream/inn_week.gd")
 
 var failures: int = 0
 
@@ -28,6 +29,9 @@ class FakeItems:
 
 	func key_of(peer: int) -> String:
 		return str(_peer_key.get(peer, ""))
+
+	func _shown_name(_peer: int) -> String:
+		return "Ada"
 
 	func roll_amount(_peer: int, rng: RandomNumberGenerator, lo: int, hi: int) -> int:
 		lucky_calls += 1
@@ -75,6 +79,7 @@ class FakeDlg:
 	var items: FakeItems = FakeItems.new()
 	var town: FakeTown = FakeTown.new()
 	var npcs: FakeNpcs = FakeNpcs.new()
+	var inn_week = InnWeekScript.new()   # no folder: nothing saved
 	var said: Array = []   # [text, choices, ends]
 
 	func _say(_peer: int, _npc: Dictionary, text: String, _voice: String, choices: Array, ends: bool) -> void:
@@ -201,6 +206,8 @@ func _init() -> void:
 	cards.pick(dlg, 7, "tomas", choice_of(dlg, "1 copper."))
 	var dt: String = str(dlg.last()[0])
 	check(dt.begins_with("You throw 12.") and (dt.contains("You win 1") and dlg.items.copper == 11 or dt.contains("A tie") and dlg.items.copper == 10), "dice: a 12 wins or ties, and the copper moves to match")
+
+	check(dlg.inn_week.board_line().begins_with("This week at the tables: 1. Ada"), "wins at the table go to the week's winners: %s" % dlg.inn_week.board_line())
 
 	# His purse runs dry: he says so.
 	dlg.town.staff["tomas"]["purse"] = 4

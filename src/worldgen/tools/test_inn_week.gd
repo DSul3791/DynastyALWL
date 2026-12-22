@@ -63,7 +63,7 @@ func _init() -> void:
 
 	week_now = 103
 	w.note_win(items, 2, 3)
-	check(w.board_line() == "This week at the tables: 1. Bran, 3 copper.", "weeks before last are dropped")
+	check(w.board_line() == "This week at the tables: 1. Bran, 3 copper." and not w._weeks.has("100") and not w._weeks.has("101"), "weeks before last are dropped")
 
 	DirAccess.remove_absolute(dir + "/dice_week.json")
 	print("test_inn_week: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
