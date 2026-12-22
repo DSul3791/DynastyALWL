@@ -83,5 +83,12 @@ func _init() -> void:
 		check(batch_sold <= cap, "recipe %s makes %s worth %d for inputs worth %d (cap %d): a profit engine" % [rid, out_id, int(batch_sold), int(inputs_sold), int(cap)])
 		check(batch >= 0.4 * inputs_sold, "recipe %s makes %s worth %d for inputs that sell for %d: it loses money" % [rid, out_id, int(batch), int(inputs_sold)])
 
+	# A sale adds the lots' prices as fractions and rounds the deal once (audit 22 Dec 2026): 50 units worth 1 at half price pay 25, not 50,
+	# and one unit worth under half a copper is not bought.
+	var TradePrices = load("res://src/shared/trade_prices.gd")
+	check(TradePrices.sale(1, 1, 50, 0.5, 1.0, 0.0, 0.3, 1.0, 1000) == [50, 25], "50 units worth 1 at x0.5 pay 25: %s" % str(TradePrices.sale(1, 1, 50, 0.5, 1.0, 0.0, 0.3, 1.0, 1000)))
+	check(TradePrices.sale(1, 1, 1, 0.55, 1.0, 0.0, 0.3, 1.0, 1000) == [1, 1], "one unit worth 0.55 pays 1")
+	check(TradePrices.sale(1, 1, 1, 0.4, 1.0, 0.0, 0.3, 1.0, 1000) == [0, 0], "one unit worth 0.4 is not bought")
+
 	print("economy guard: %d recipes checked, %d failures" % [checked, failures])
 	quit(1 if failures > 0 else 0)

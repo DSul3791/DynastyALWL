@@ -20841,6 +20841,7 @@ func _take_down_site(peer: int, _inv, id: int, for_builder: bool = false) -> voi
 		_chests.erase(int(it["struct"]["uid"]))
 
 	_items.erase(id)
+	_save_forget(id)   # saved with the refund in the pack (audit 22 Dec 2026)
 	_dirty = true
 
 
@@ -38966,7 +38967,7 @@ func _eat(peer: int, inv, slot: int, choice: int = 0, platter: int = 0) -> void:
 	var cap: float = float(_vitals_cfg.get("stomach_cap_kcal", 2400))
 	var limit: float = cap * (1.0 + float(_vitals_cfg.get("overeat_allowance", 0.25)))
 
-	var over: float = float(v.get("over_kcal", 0.0)) if float(v["fed"]) >= cap - 1.0 else 0.0   # eaten past a full stomach since it was last under full
+	var over: float = maxf(float(v.get("over_kcal", 0.0)) - (cap - float(v["fed"])), 0.0)   # eaten past a full stomach, less what has burnt off since (review: a reset at fed < cap - 1 let a bite in every 2 s)
 
 	if kcal > 0 and heal <= 0 and float(v["fed"]) + over >= limit - 1.0:   # survival audit 22 Dec 2026: fed stops at cap, so a check on fed alone never refused a bite
 		_say(peer, "You cannot eat another bite.")

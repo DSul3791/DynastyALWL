@@ -81,7 +81,7 @@ static func lot_to_get(value: int, mult: float, life: float = 1.0) -> int:
 # (Dave 24 Nov 2026: the sell-all line said "about 9 silver" and the purse held far less). Each lot sold lowers the next one's price by
 # `drop` of the base, from `base_demand` down to `floor_d` (coins.json trade.demand); a lot's copper is paid with its last unit; and the trader
 # stops once the next price would take more than `till`, his purse. -> [units bought, copper paid]: units he cannot pay for stay with the seller.
-# The lots' prices are added as fractions and the deal is rounded down once, at least 1 copper (audit 22 Dec 2026: rounding each lot up to
+# The lots' prices are added as fractions and the deal is rounded down once; under a copper it is 1 from half a copper (audit 22 Dec 2026: rounding each lot up to
 # 1 copper paid 50 copper for 50 Rivets at any demand, so demand never fell for cheap goods sold one at a time).
 static func sale(value: int, lot: int, count: int, get_mult: float, base_demand: float, drop: float, floor_d: float, life: float, till: int) -> Array:
 	var total: float = 0.0
@@ -103,4 +103,9 @@ static func sale(value: int, lot: int, count: int, get_mult: float, base_demand:
 		paid_for += 1
 
 	var units: int = paid_for - paid_for % lot
-	return [units, maxi(floori(total + 0.0001), 1) if units > 0 else 0]
+	var copper: int = floori(total + 0.0001)
+
+	if units > 0 and copper == 0:   # a deal worth under a copper: 1 from half a copper up, else he does not buy (one Rivet a click is no loop)
+		return [units, 1] if total >= 0.5 else [0, 0]
+
+	return [units, copper]

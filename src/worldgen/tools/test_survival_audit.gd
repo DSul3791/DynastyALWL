@@ -53,6 +53,7 @@ func _init() -> void:
 	for _i in 20:
 		var before: int = items.inventory_of(1).count_of(stew)
 		items._last_eat.clear()
+		v["fed"] = float(v["fed"]) - 3.0   # a few seconds of resting burn between bites (review of #2887: the refusal must hold over time)
 		items.action(1, Net.ACT_EAT, items.inventory_of(1).numbers.find(stew), 0, 0, Vector3.ZERO)
 
 		if items.inventory_of(1).count_of(stew) < before:
