@@ -299,7 +299,7 @@
 		"coconuts": {
 			"name": "Coconuts",
 			"kind": "material",
-			"description": "A heavy husked nut with sweet water inside. Crack it open to drink.",
+			"description": "A heavy husked nut with white flesh inside. Eat it.",
 			"how_to_get": [
 				"From a felled coconut palm",
 				"Harvested from coconut palm"
@@ -350,7 +350,7 @@
 		"cranberries": {
 			"name": "Cranberries",
 			"kind": "material",
-			"description": "Tart red berries of the bog. They keep a long time.",
+			"description": "Tart red berries of the bog.",
 			"how_to_get": [
 				"Picked from cranberry in season"
 			],
@@ -885,7 +885,7 @@
 		"lingonberries": {
 			"name": "Lingonberries",
 			"kind": "material",
-			"description": "Small tart red berries. Keep well and cook well.",
+			"description": "Small tart red berries. They cook well.",
 			"how_to_get": [
 				"Picked from lingonberry in season"
 			],
@@ -1183,7 +1183,7 @@
 		"puffball": {
 			"name": "Puffball",
 			"kind": "material",
-			"description": "A round white mushroom the size of a head. Sliced and fried; spoils in a day.",
+			"description": "A round white mushroom the size of a head. Sliced and fried; it spoils in a few days.",
 			"how_to_get": [
 				"Harvested from puffball"
 			],
@@ -3002,7 +3002,7 @@
 		"chamomile_tea": {
 			"name": "Chamomile tea",
 			"kind": "food",
-			"description": "A folk remedy: chamomile flowers steeped in water. Calms the stomach and helps you sleep.",
+			"description": "A folk remedy: chamomile flowers steeped in water. Calms the stomach.",
 			"how_to_get": [
 				"Craft at a campfire pot: 3 Chamomile flowers, 1 Water"
 			],
@@ -3022,7 +3022,7 @@
 		"grass_skirt": {
 			"name": "Fiber - Skirt",
 			"kind": "clothing",
-			"description": "Woven grass hung from the waist. Barely warm, and it rots quickly.",
+			"description": "Woven grass hung from the waist. Barely warm.",
 			"how_to_get": [
 				"Craft: 8 Plant fiber"
 			],
@@ -4315,7 +4315,7 @@
 		"ladder_kit": {
 			"name": "Ladder",
 			"kind": "placeable",
-			"description": "A wooden ladder, 2.4 m tall. Set it against a wall or an edge and climb.",
+			"description": "A wooden ladder, one storey tall. Set it against a wall or an edge and climb.",
 			"how_to_get": [
 				"Build with a hammer (right click): 4 Plank, 2 Twine"
 			],
@@ -4325,7 +4325,7 @@
 		"ladder": {
 			"name": "Ladder",
 			"kind": "structure",
-			"description": "A wooden ladder, 2.4 m tall. Set it against a wall or an edge and climb.",
+			"description": "A wooden ladder, one storey tall. Set it against a wall or an edge and climb.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -4484,7 +4484,7 @@
 		"tar": {
 			"name": "Tar",
 			"kind": "material",
-			"description": "Thick black tar, boiled down. Seals a flat roof and soaks logs against rot.",
+			"description": "Thick black tar, boiled down. A water wheel needs it.",
 			"how_to_get": [
 				"Craft at a campfire: 5 Pine tar"
 			],
@@ -5296,7 +5296,7 @@
 		"javelin": {
 			"name": "Javelin",
 			"kind": "weapon",
-			"description": "A light, balanced throwing spear. Flies farther and straighter than a plain spear.",
+			"description": "A flint-tipped throwing spear. Hits harder than a wooden or stone spear when you throw it.",
 			"how_to_get": [
 				"Craft at a workbench: 2 Stick, 1 Flint"
 			],
@@ -5502,7 +5502,7 @@
 		"hide_tunic": {
 			"name": "Hide - Tunic",
 			"kind": "clothing",
-			"description": "A sewn hide shirt with sleeves. Warmer than a cloak.",
+			"description": "A sewn hide shirt with sleeves. Warm.",
 			"how_to_get": [
 				"Craft: 3 Hide, 2 Twine (keep Bone - Needle)"
 			],
@@ -6411,8 +6411,11 @@
 		"peas": {
 			"name": "Peas",
 			"kind": "material",
-			"description": "Green pods of sweet peas. Dry them for winter.",
-			"how_to_get": [],
+			"description": "Green pods of garden peas. Cook them into soup.",
+			"how_to_get": [
+				"Picked from wild vetch",
+				"Grown from seed in a tilled bed"
+			],
 			"used_for": [
 				"Used in Pea soup"
 			],
@@ -7034,7 +7037,8 @@
 			"kind": "material",
 			"description": "A peppery red root that grows fast in cool ground.",
 			"how_to_get": [
-				"Not yet obtainable"
+				"Grown from seed in a tilled bed",
+				"Picked from wild radish"
 			],
 			"used_for": [
 				"Used in Pickled vegetables"
@@ -7044,9 +7048,10 @@
 		"lettuce": {
 			"name": "Lettuce",
 			"kind": "material",
-			"description": "Soft green leaves that grow fast and spoil fast.",
+			"description": "Soft green leaves that grow fast.",
 			"how_to_get": [
-				"Not yet obtainable"
+				"Grown from seed in a tilled bed",
+				"Picked from prickly lettuce"
 			],
 			"used_for": [],
 			"obtainable_now": true
@@ -7272,7 +7277,7 @@
 		"olives": {
 			"name": "Olives",
 			"kind": "food",
-			"description": "Small bitter fruits of late autumn. Cured in salt they keep for months.",
+			"description": "Small bitter fruits of late autumn.",
 			"how_to_get": [
 				"Picked from olive"
 			],
@@ -7499,7 +7504,7 @@
 		"stairs_wood": {
 			"name": "Refined - Stairs",
 			"kind": "structure",
-			"description": "A wooden flight of stairs, 2.4 m long.",
+			"description": "A wooden flight of stairs up to the next ceiling.",
 			"how_to_get": [
 				"Found in the world"
 			],
@@ -9368,7 +9373,7 @@
 		"stone_torch_pillar_kit": {
 			"name": "Torch pillar",
 			"kind": "placeable",
-			"description": "A stone pillar with a hooded iron bowl. Keeps wolves off, rain or shine.",
+			"description": "A stone pillar with a hooded iron bowl. Keeps wolves off. Rain puts it out.",
 			"how_to_get": [
 				"Build with a hammer (right click): 8 Cobblestone, 2 Clay mortar, 1 Iron ingot, 2 Tallow"
 			],
@@ -9378,7 +9383,7 @@
 		"stone_torch_pillar": {
 			"name": "Torch pillar",
 			"kind": "structure",
-			"description": "A stone pillar with a hooded iron bowl. Keeps wolves off, rain or shine.",
+			"description": "A stone pillar with a hooded iron bowl. Keeps wolves off. Rain puts it out.",
 			"how_to_get": [],
 			"used_for": [],
 			"obtainable_now": true
@@ -10288,7 +10293,7 @@
 		"leather_quiver": {
 			"name": "Leather - Quiver",
 			"kind": "gear",
-			"description": "A stiff leather tube worn at the hip, beside a pack. Holds 60 arrows and keeps them dry.",
+			"description": "A stiff leather tube worn at the hip, beside a pack. Holds 60 arrows.",
 			"how_to_get": [
 				"Craft at a workbench: 2 Leather, 2 Leather strap (keep Bone - Needle)"
 			],
@@ -10318,7 +10323,7 @@
 		"leather_boots": {
 			"name": "Leather - Boots",
 			"kind": "clothing",
-			"description": "Leather boots with a strapped ankle. They keep the feet dry for longer.",
+			"description": "Leather boots with a strapped ankle.",
 			"how_to_get": [
 				"Craft at a workbench: 2 Leather, 2 Leather strap (keep Bone - Needle)"
 			],
@@ -10349,7 +10354,7 @@
 		"straw_hat": {
 			"name": "Straw - Hat",
 			"kind": "clothing",
-			"description": "A wide hat of plaited straw. Light, and it keeps sun and a little rain off.",
+			"description": "A wide hat of plaited straw. Light, and it keeps the sun off.",
 			"how_to_get": [
 				"Craft: 6 Straw, 2 Twine"
 			],
@@ -10687,7 +10692,7 @@
 		"bronze_chisel": {
 			"name": "Bronze - Chisel",
 			"kind": "tool",
-			"description": "A solid cast bronze chisel. Squares and carves stone at a stonecutter's bench.",
+			"description": "A solid cast bronze chisel. Carves wooden bowls and platters.",
 			"how_to_get": [
 				"Craft at a forge: 1 Bronze ingot"
 			],
@@ -10791,7 +10796,7 @@
 		"herb_antidote": {
 			"name": "Herb antidote",
 			"kind": "medicine",
-			"description": "Plantain and comfrey ground into water. A cure for poison and a sick stomach.",
+			"description": "Plantain and comfrey ground into water. Settles a sick stomach.",
 			"how_to_get": [
 				"Craft at a mortar and pestle: 2 Plantain leaves, 1 Comfrey leaves, 1 Water"
 			],
@@ -14183,7 +14188,7 @@
 		"clay_roof_tile": {
 			"name": "Clay roof tile",
 			"kind": "material",
-			"description": "A curved tile of fired clay. Roofs a brick or concrete house and does not burn.",
+			"description": "A curved tile of fired clay. Roofs a concrete house and does not burn.",
 			"how_to_get": [
 				"Craft at a kiln: 2 Clay"
 			],
