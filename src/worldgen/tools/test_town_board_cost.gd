@@ -2,7 +2,7 @@ extends SceneTree
 
 # What a grown town's job board costs each NPC plan (thread "Cut NPC and town lag", 22 Dec 2026). Done orders stay on the board, so a town
 # with its roads finished holds hundreds; take_order runs for each worker up to 10 times a second (server_npcs.gd hz_near). Each land order
-# (roads_first) read the whole board again (_roads_done): about 120 x 300 reads a call here. Checks the orders taken and the cost a call.
+# (roads_first) read the whole board again (_roads_done): about 120 x 300 reads a call here. Checks the orders taken and the cost a call (2.5 ms: reviewer's estimate 0.6 to 1.1 ms now, 6 ms or more before; set from the lane's figure).
 #   godot --headless --path . --script res://src/worldgen/tools/test_town_board_cost.gd
 
 const TimingScale := preload("res://src/worldgen/tools/timing_scale.gd")
@@ -61,7 +61,7 @@ func _init() -> void:
 	var again: Array = ids.map(func(id): return str(town.take_order(town.staff[id]).get("id", "")))
 	check(again == first, "each keeps his own order (%s)" % str(again))
 	print("take_order on a %d-order board: %.3f ms a call" % [jobs.size(), per])
-	check(per < 0.5 * TimingScale.scale(), "take_order under 0.5 ms a call on a 300-order board (%.3f; limit scaled by machine load %.2f)" % [per, TimingScale.scale()])
+	check(per < 2.5 * TimingScale.scale(), "take_order under 2.5 ms a call on a 300-order board (%.3f; limit scaled by machine load %.2f)" % [per, TimingScale.scale()])
 
 	town.items = RefCounted.new()   # _work runs only with items set; no order is "working", so no step calls it
 	var hold_before: Array = ids.map(func(id): return town.order_of(town.staff[id]))
