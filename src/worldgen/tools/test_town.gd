@@ -626,10 +626,26 @@ func _test_inn() -> void:
 	check(far.has("goal") and there.has("face") and not there.has("away") and off.has("goal") and bool(rested.get("away", false)), "on shift he walks to the counter and stays; off shift he walks to the stairs and is away there (%s / %s / %s / %s)" % [str(far), str(there), str(off), str(rested)])
 	t["staff"] = ["inn_a", "inn_w"]
 	check(town.inn_shift_now(t, "inn_a", 110.0 * DAY + 22.0 * 3600.0), "one keeper alone keeps the inn open at night too")
-	var stairs: Vector3 = town._inn_spot(t, [14.5, -8.5])
-	var walk_in: Dictionary = town._inn_night(t, town.staff["inn_w"], {"pos": Vector3(60.0, 10.0, 260.0)})
-	check(walk_in.has("goal") and not walk_in.has("away") and bool(town._inn_night(t, town.staff["inn_w"], {"pos": stairs}).get("away", false)),
-		"at night a worker walks to the inn's stairs, then is away there, asleep; never away at his work (%s)" % str(walk_in))
+	var w: Dictionary = town.staff["inn_w"]
+	var low: Vector3 = town._inn_spot(t, [14.5, -8.0])
+	var high: Vector3 = town._inn_spot(t, [14.5, -4.0])
+	var bed: Array = town._inn_bed(t, w)
+	var to_stairs: Dictionary = town._inn_night(t, w, {"pos": Vector3(60.0, 10.0, 260.0)})
+	var up_run: Dictionary = town._inn_night(t, w, {"pos": low})
+	var mid_y: float = town._floor_y(t, w, low.lerp(high, 0.5))
+	var at_top: Dictionary = town._inn_night(t, w, {"pos": high})
+	var to_bed: Dictionary = town._inn_night(t, w, {"pos": high})
+	var asleep: Dictionary = town._inn_night(t, w, {"pos": bed[0] if not bed.is_empty() else high})
+	check(bed.size() == 2 and int(bed[1]) == 1 and to_stairs.has("goal") and (to_stairs["goal"] as Vector3).distance_to(low) < 0.01 and (up_run["goal"] as Vector3).distance_to(high) < 0.01
+		and is_equal_approx(mid_y, 10.0 + (0.6 + 4.72) * 0.5) and int(w.get("storey", 0)) == 1 and bool(at_top.get("upstairs", false)) and (to_bed["goal"] as Vector3).distance_to(bed[0]) < 0.01
+		and bool(asleep.get("sleep", false)) and is_equal_approx(town._floor_y(t, w, bed[0]), 14.72),
+		"at night a worker walks to the stairs, up the run (the floor rises under him), to his bed upstairs and sleeps in it (%s / %s / %s / %s)" % [str(to_stairs), str(up_run), str(to_bed), str(asleep)])
+	var down: Dictionary = town._inn_climb(t, w, {"pos": bed[0] if not bed.is_empty() else high}, false)
+	var down_run: Dictionary = town._inn_climb(t, w, {"pos": high}, false)
+	var down_end: Dictionary = town._inn_climb(t, w, {"pos": low}, false)
+	check(down.has("goal") and (down["goal"] as Vector3).distance_to(high) < 0.01 and (down_run["goal"] as Vector3).distance_to(low) < 0.01 and not down_end.has("goal") and int(w.get("storey", 1)) == 0,
+		"in the morning he comes down: to the top of the stairs, down the run, then on the ground floor (%s / %s)" % [str(down), str(down_run)])
+	check(is_nan(town._floor_y(t, w, Vector3(60.0, 10.0, 260.0))) and is_equal_approx(town._floor_y(t, w, town._inn_spot(t, [4.0, -11.0])), 10.6), "outside the inn: the ground; inside on the ground floor: its floor")
 	t["staff"] = ["inn_a", "inn_b", "inn_w"]
 	var seat: Array = town._inn_seat(town.staff["inn_w"])
 	check(seat.size() == 2 and (seat[0] as Vector3).is_equal_approx(town._inn_spot(t, [3.7, -15.15])) and (seat[1] as Vector3).is_equal_approx(town._inn_spot(t, [4.0, -15.8])), "slot 5 sits at the second table, facing it (%s)" % str(seat))
