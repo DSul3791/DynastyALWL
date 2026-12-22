@@ -2393,14 +2393,15 @@ static func flower_pot() -> Node3D:
 
 # Window shutters (QA #173): two board leaves hung on the wall over a window (a Window 2x4's opening is 1 m wide, 1.125 to 2.125 m up, look_table.gd
 # WINDOW_HOLE).
-# Shut, they cover the opening; open, they lie flat against the wall either side of it. The origin is on the floor at the wall, as for the
-# other wall-hung pieces (antler_mount).
-static func window_shutters(open: bool = false) -> Node3D:
+# Shut, they cover the opening; open, they lie flat against the wall either side of it. The origin is on the floor at the wall's face, as for the
+# other wall-hung pieces (antler_mount); since 22 Dec 2026 the hammer hangs them there on the window (PlacementRules.doorway_fit, SHUTTERS_ATTACH).
+# hole_low, hole_high: the window's opening (look_table.gd: a Window 2x4's WINDOW_HOLE, or a Window 2x2's 0.75 to 1.417 m); the leaves reach 0.04 m past it.
+static func window_shutters(open: bool = false, hole_low: float = 1.125, hole_high: float = 2.125) -> Node3D:
 	_tier_materials()
 	var root: Node3D = Node3D.new()
 	var leaf_w: float = 0.56
-	var low: float = 1.085
-	var high: float = 2.165
+	var low: float = hole_low - 0.04
+	var high: float = hole_high + 0.04
 	var mid_y: float = (low + high) * 0.5
 
 	for side in [-1.0, 1.0]:
