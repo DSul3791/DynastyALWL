@@ -310,6 +310,7 @@ func _npcs() -> void:
 
 	# Standing is the tribe's.
 	check(tribes.rep_id("skritch") == tribes.rep_id("rukz") and tribes.rep_id("hob") == "hob", "one standing for the tribe, Hob keeps his own")
+	items._rep_cfg["w_max"] = 1.0   # this test counts whole standing points; the level weight (G20) is tested in test_reputation_town
 	items.add_rep(1, "skritch", 5)
 	check(items.rep_points(1, "rukz") == 5 and items.rank_of(items.rep_points(1, "snag")) == "Friend" and items.rep_points(1, "vrixa") == 5 and items.rep_points(1, "grikka") == 5, "standing earned with Skritch counts with Rukz, Snag, Vrixa and Grikka")
 	check(tribes.keep_from("skritch", near_p) <= float(att["trader_keep_m"]["Friend"]) + 0.01, "a friend of the tribe may come closer")

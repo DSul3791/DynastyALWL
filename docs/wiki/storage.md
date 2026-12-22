@@ -13,3 +13,4 @@ Storage keeps what you gather safe at home. Every kind holds a set number of sta
 - [now] The old wicker chest is no longer built. There is a chest for each tier of nails: copper nails make the smallest, then bronze, iron and steel.
 - [now] Autoload: a container can gather up loose items lying on the ground nearby (about 30 m) and load them in, once or every ten minutes. It never takes from your pack.
 - [now] Food kept somewhere cold, like a root cellar, goes off more slowly.
+- [next] The owner, or a clan mate, can name a storage container. Open it, type the name in the box at the top of its window, and press Enter. The name shows on the window and in the E prompt.

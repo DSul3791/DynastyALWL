@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1814,
+	"next_number": 1815,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -431,7 +431,7 @@
 			"look_alikes": [],
 			"value": 1,
 			"sell_lot": 20,
-			"pile": {"shape": "mound", "handful": 100, "color": [0.84, 0.76, 0.55], "rock": 0.45, "squash": 0.7}
+			"pile": {"shape": "cone", "handful": 100, "color": [0.84, 0.76, 0.55], "rock": 0.75, "squash": 0.7, "jitter": 0.25, "lumps": 0.1, "density_kg_m3": 1600, "flat_max": 0, "spill": {"rock_m": 0.05, "note": "Dave 18 Dec 2026: \"make the sand smaller and get rid of all the empty space between them squish them together the same way you did with rocks\". Sand is a rock pile (PileRules, PileLook._cone_mesh) of small 5 cm pieces packed so they overlap: a low rounded heap of its real volume (0.1 kg a handful at 1600 kg/m3; 200 handfuls about 0.65 m wide), never a 2 m column of fist-size balls. flat_max 0: no loose one-layer spill, a heap from the 6th handful."}}
 		},
 		"gravel": {
 			"number": 38,
@@ -669,7 +669,7 @@
 		"chamomile_tea": {
 			"number": 58,
 			"name": "Chamomile tea",
-			"description": "A folk remedy: chamomile flowers steeped in water. Calms the stomach and helps you sleep.",
+			"description": "A folk remedy: chamomile flowers steeped in water. Calms the stomach.",
 			"kind": "food",
 			"stack": 10000,
 			"value": 8,
@@ -689,7 +689,7 @@
 		"grass_skirt": {
 			"number": 60,
 			"name": "Fiber - Skirt",
-			"description": "Woven grass hung from the waist. Barely warm, and it rots quickly.",
+			"description": "Woven grass hung from the waist. Barely warm.",
 			"kind": "clothing",
 			"slot": "legs",
 			"wear_layer": "base",
@@ -2466,7 +2466,7 @@
 			"number": 211,
 			"retired": true,
 			"name": "Ladder",
-			"description": "A wooden ladder, 2.4 m tall. Set it against a wall or an edge and climb.",
+			"description": "A wooden ladder, one storey tall. Set it against a wall or an edge and climb.",
 			"kind": "placeable",
 			"stack": 1,
 			"unstackable": true,
@@ -2476,7 +2476,7 @@
 		"ladder": {
 			"number": 212,
 			"name": "Ladder",
-			"description": "A wooden ladder, 2.4 m tall. Set it against a wall or an edge and climb.",
+			"description": "A wooden ladder, one storey tall. Set it against a wall or an edge and climb.",
 			"kind": "structure",
 			"stack": 1,
 			"unstackable": true,
@@ -2900,7 +2900,7 @@
 		"tar": {
 			"number": 231,
 			"name": "Tar",
-			"description": "Thick black tar, boiled down. Seals a flat roof and soaks logs against rot.",
+			"description": "Thick black tar, boiled down. A water wheel needs it.",
 			"kind": "material",
 			"stack": 10000,
 			"look_alikes": [],
@@ -3460,7 +3460,7 @@
 			],
 			"value": 87
 		},
-		"javelin": {"number": 295, "name": "Javelin", "description": "A flint-tipped throwing spear. Flies farther and straighter than a wooden or stone spear.", "kind": "weapon", "weapon_class": "javelin", "tier": 2, "stack": 1, "unstackable": true, "damage": 4.0, "throw_damage": 9.0, "durability": 120, "look_alikes": [], "value": 2, "damage_mode": "piercing"},
+		"javelin": {"number": 295, "name": "Javelin", "description": "A flint-tipped throwing spear. Hits harder than a wooden or stone spear when you throw it.", "kind": "weapon", "weapon_class": "javelin", "tier": 2, "stack": 1, "unstackable": true, "damage": 4.0, "throw_damage": 9.0, "durability": 120, "look_alikes": [], "value": 2, "damage_mode": "piercing"},
 		"obsidian_knife": { "retired": true,
 			"number": 296,
 			"name": "Obsidian - Knife",
@@ -3657,7 +3657,7 @@
 			"value": 8,
 			"sell_lot": 2
 		},
-		"hide_tunic": {"number": 305, "name": "Hide - Tunic", "description": "A sewn hide shirt with sleeves. Warmer than a cloak.", "kind": "clothing", "slot": "body", "wear_layer": "base", "fabric": "hide", "warmth": 0.24, "stack": 1, "unstackable": true, "look_alikes": [], "value": 23, "protect": {"slashing": 0.1, "piercing": 0.06, "blunt": 0.08, "projectile": 0.08}, "cover": 0.9},
+		"hide_tunic": {"number": 305, "name": "Hide - Tunic", "description": "A sewn hide shirt with sleeves. Warm.", "kind": "clothing", "slot": "body", "wear_layer": "base", "fabric": "hide", "warmth": 0.24, "stack": 1, "unstackable": true, "look_alikes": [], "value": 23, "protect": {"slashing": 0.1, "piercing": 0.06, "blunt": 0.08, "projectile": 0.08}, "cover": 0.9},
 		"hide_trousers": {
 			"number": 306,
 			"name": "Hide - Trousers",
@@ -4441,7 +4441,7 @@
 		"peas": {
 			"number": 378,
 			"name": "Peas",
-			"description": "Green pods of sweet peas. Dry them for winter.",
+			"description": "Green pods of garden peas. Cook them into soup.",
 			"kind": "material",
 			"stack": 10000,
 			"look_alikes": [],
@@ -4908,7 +4908,7 @@
 		"lettuce": {
 			"number": 427,
 			"name": "Lettuce",
-			"description": "Soft green leaves that grow fast and spoil fast.",
+			"description": "Soft green leaves that grow fast.",
 			"kind": "material",
 			"stack": 10000,
 			"look_alikes": [],
@@ -5083,7 +5083,7 @@
 		"olives": {
 			"number": 445,
 			"name": "Olives",
-			"description": "Small bitter fruits of late autumn. Cured in salt they keep for months.",
+			"description": "Small bitter fruits of late autumn.",
 			"kind": "food",
 			"stack": 10000,
 			"value": 6,
@@ -5421,7 +5421,7 @@
 		"stairs_wood": {
 			"number": 463,
 			"name": "Refined - Stairs",
-			"description": "A wooden flight of stairs, 2.4 m long.",
+			"description": "A wooden flight of stairs up to the next ceiling.",
 			"kind": "structure",
 			"stack": 1,
 			"unstackable": true,
@@ -7318,7 +7318,7 @@
 			"sales_stall": {
 				"number": 1813,
 				"name": "Sales stall",
-				"description": "A plank counter under a striped awning. Goods in it are for sale at your prices to players and town folk. Holds 60 stacks.",
+				"description": "A plank counter under an awning. Players and town folk buy its goods at your prices. Holds 60 stacks.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -7739,7 +7739,7 @@
 				"number": 678,
 				"retired": true,
 				"name": "Torch pillar",
-				"description": "A stone pillar with a hooded iron bowl. Keeps wolves off, rain or shine.",
+				"description": "A stone pillar with a hooded iron bowl. Keeps wolves off. Rain puts it out.",
 				"kind": "placeable",
 				"stack": 1,
 				"unstackable": true,
@@ -7749,7 +7749,7 @@
 			"stone_torch_pillar": {
 				"number": 679,
 				"name": "Torch pillar",
-				"description": "A stone pillar with a hooded iron bowl. Keeps wolves off, rain or shine.",
+				"description": "A stone pillar with a hooded iron bowl. Keeps wolves off. Rain puts it out.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -8675,16 +8675,16 @@
 				"value": 6
 			},
 			"bone_club": {"number": 761, "name": "Bone - Club", "description": "A heavy leg bone bound with twine at the grip. Hits harder than wood and lasts longer.", "kind": "weapon", "weapon_class": "club", "tier": 1, "stack": 1, "unstackable": true, "damage": 8.0, "durability": 450, "look_alikes": ["Wooden - Club"], "repair": [["bone", 1]], "value": 16, "damage_mode": "blunt"},
-			"leather_quiver": {"number": 762, "name": "Leather - Quiver", "description": "A stiff leather tube worn at the hip, beside a pack. Holds 60 arrows and keeps them dry.", "kind": "gear", "slot": "waist", "ammo_class": "arrow", "ammo_capacity": 60, "stack": 1, "unstackable": true, "value": 67, "look_alikes": ["Hide - Quiver"], "wear_layer": "quiver", "bag_slots": 3, "bag_takes": "arrow"},
+			"leather_quiver": {"number": 762, "name": "Leather - Quiver", "description": "A stiff leather tube worn at the hip, beside a pack. Holds 60 arrows.", "kind": "gear", "slot": "waist", "ammo_class": "arrow", "ammo_capacity": 60, "stack": 1, "unstackable": true, "value": 67, "look_alikes": ["Hide - Quiver"], "wear_layer": "quiver", "bag_slots": 3, "bag_takes": "arrow"},
 			"wooden_longbow": {"number": 763, "name": "Longbow", "description": "A tall bow cut from a log and strung with twine. Needs arrows.", "kind": "weapon", "weapon_class": "bow", "tier": 2, "durability": 600, "repair": [["sinew", 1]], "stack": 1, "unstackable": true, "value": 18, "look_alikes": ["Shortbow"]},
 			"leather_trousers": {"number": 764, "name": "Leather - Trousers", "description": "Leather trousers laced with straps. Tougher than hide and better in the wet.", "kind": "clothing", "slot": "legs", "wear_layer": "base", "fabric": "leather", "warmth": 0.16, "stack": 1, "unstackable": true, "look_alikes": ["Hide - Trousers"], "value": 86, "protect": {"slashing": 0.14, "piercing": 0.08, "blunt": 0.06, "projectile": 0.1}, "cover": 0.9},
-			"leather_boots": {"number": 765, "name": "Leather - Boots", "description": "Leather boots with a strapped ankle. They keep the feet dry for longer.", "kind": "clothing", "slot": "feet", "wear_layer": "footwear", "fabric": "leather", "warmth": 0.13, "stack": 1, "unstackable": true, "look_alikes": ["Hide - Boots"], "value": 67, "protect": {"slashing": 0.15, "piercing": 0.1, "blunt": 0.08, "projectile": 0.1}, "cover": 1.0},
+			"leather_boots": {"number": 765, "name": "Leather - Boots", "description": "Leather boots with a strapped ankle.", "kind": "clothing", "slot": "feet", "wear_layer": "footwear", "fabric": "leather", "warmth": 0.13, "stack": 1, "unstackable": true, "look_alikes": ["Hide - Boots"], "value": 67, "protect": {"slashing": 0.15, "piercing": 0.1, "blunt": 0.08, "projectile": 0.1}, "cover": 1.0},
 			"leather_gloves": {"number": 766, "name": "Leather - Gloves", "description": "Leather gloves with fingers. For work, the bowstring and the cold.", "kind": "clothing", "slot": "hands", "wear_layer": "base", "fabric": "leather", "warmth": 0.09, "stack": 1, "unstackable": true, "look_alikes": ["Hide - Gloves"], "value": 48, "protect": {"slashing": 0.14, "piercing": 0.08, "blunt": 0.05, "projectile": 0.08}, "cover": 1.0},
 			"leather_backpack": {"number": 767, "name": "Leather - Backpack", "description": "A leather pack worn on the back. Lets you carry more weight than a hide pack, and sheds a little rain.", "kind": "gear", "stack": 1, "unstackable": true, "value": 90, "look_alikes": ["Hide - Backpack"], "retired": true, "note": "Retired 15 Nov 2026 (Dave: the four backpack tiers replace the old packs); the row stays for its number, renames.json loads a saved one as improved_backpack."},
 			"straw_hat": {
 				"number": 768,
 				"name": "Straw - Hat",
-				"description": "A wide hat of plaited straw. Light, and it keeps sun and a little rain off.",
+				"description": "A wide hat of plaited straw. Light, and it keeps the sun off.",
 				"kind": "clothing",
 				"slot": "head",
 				"wear_layer": "base",
@@ -8935,13 +8935,23 @@
 			},
 			"window_shutters": {
 				"number": 1738,
-				"name": "Window shutters",
-				"description": "Two board shutters on hinges. Hang them over a window; E shuts or opens them.",
+				"name": "Window shutters 2x4",
+				"description": "Board shutters on hinges for a Window 2x4. Hang them on the window; E shuts or opens them.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row states 590 (shut) and 591 (open) (QA #173), hung free on a wall with the hammer (blueprint 465). Take-down refunds its cost."
+				"note": "Placed piece: row states 590 (shut) and 591 (open) (QA #173), hung with the hammer (blueprint 465) on a Window 2x4, on the face aimed at (attach_to shutters, Dave 22 Dec 2026 \"working shutters\"); shut, they close the window for room smoke. Take-down refunds its cost."
+			},
+			"window_shutters_2x2": {
+				"number": 1814,
+				"name": "Window shutters 2x2",
+				"description": "Board shutters on hinges for a Window 2x2. Hang them on the window; E shuts or opens them.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 640 (shut) and 641 (open), as window_shutters for a Window 2x2 (blueprint 515). Take-down refunds its cost."
 			},
 			"tusk_mount_kit": {
 				"number": 792,
@@ -9000,7 +9010,7 @@
 			"bronze_chisel": {
 				"number": 798,
 				"name": "Bronze - Chisel",
-				"description": "A solid cast bronze chisel. Squares and carves stone at a stonecutter's bench.",
+				"description": "A solid cast bronze chisel. Carves wooden bowls and platters.",
 				"kind": "tool",
 				"stack": 1,
 				"unstackable": true,
@@ -9132,7 +9142,7 @@
 			"herb_antidote": {
 				"number": 808,
 				"name": "Herb antidote",
-				"description": "Plantain and comfrey ground into water. A cure for poison and a sick stomach.",
+				"description": "Plantain and comfrey ground into water. Settles a sick stomach.",
 				"kind": "medicine",
 				"stack": 10000,
 				"value": 8,
@@ -9256,7 +9266,7 @@
 			"knife": {
 				"number": 821,
 				"name": "Knife",
-				"description": "Any knife: stone, obsidian, bronze or better.",
+				"description": "Any knife: stone, copper, bronze or better.",
 				"kind": "material",
 				"stack": 10000,
 				"look_alikes": [],
@@ -9821,7 +9831,7 @@
 			"clay_roof_tile": {
 				"number": 855,
 				"name": "Clay roof tile",
-				"description": "A curved tile of fired clay. Roofs a brick or concrete house and does not burn.",
+				"description": "A curved tile of fired clay. Roofs a concrete house and does not burn.",
 				"kind": "material",
 				"stack": 10000,
 				"look_alikes": [],
@@ -10583,7 +10593,7 @@
 			"leather_apron": {"number": 974, "name": "Leather - Apron", "description": "A leather apron. Guards against sparks and scrapes at the forge and the bench.", "kind": "clothing", "slot": "body", "wear_layer": "over", "fabric": "leather", "stack": 1, "unstackable": true, "look_alikes": [], "value": 48, "warmth": 0.06, "protect": {"slashing": 0.15, "piercing": 0.08, "blunt": 0.05, "projectile": 0.08}, "cover": 0.5, "durability": 300, "repair": [["leather", 1]], "repair_station": "leatherworking_table"},
 			"tabard": {"number": 975, "name": "Tabard", "description": "A cloth tabard worn over other clothes. Dyed for a household or a banner.", "kind": "clothing", "slot": "body", "wear_layer": "over", "fabric": "linen", "stack": 1, "unstackable": true, "look_alikes": [], "value": 38, "warmth": 0.04},
 			"linen_headwrap": {"number": 976, "name": "Linen - Headwrap", "description": "A linen wrap for the head. Keeps off sun and dust.", "kind": "clothing", "slot": "head", "wear_layer": "base", "fabric": "linen", "stack": 1, "unstackable": true, "look_alikes": [], "value": 13, "warmth": 0.04},
-			"leather_broad_brim_hat": {"number": 977, "name": "Leather - Broad-brim hat", "description": "A tough leather hat with a wide brim. Shades the sun and sheds rain.", "kind": "clothing", "slot": "head", "wear_layer": "base", "fabric": "leather", "stack": 1, "unstackable": true, "look_alikes": [], "value": 35, "warmth": 0.06, "protect": {"slashing": 0.06, "piercing": 0.04, "blunt": 0.04, "projectile": 0.05}, "cover": 0.4, "durability": 250, "repair": [["leather", 1]], "repair_station": "leatherworking_table"},
+			"leather_broad_brim_hat": {"number": 977, "name": "Leather - Broad-brim hat", "description": "A tough leather hat with a wide brim. Shades the sun.", "kind": "clothing", "slot": "head", "wear_layer": "base", "fabric": "leather", "stack": 1, "unstackable": true, "look_alikes": [], "value": 35, "warmth": 0.06, "protect": {"slashing": 0.06, "piercing": 0.04, "blunt": 0.04, "projectile": 0.05}, "cover": 0.4, "durability": 250, "repair": [["leather", 1]], "repair_station": "leatherworking_table"},
 			"fur_mittens": {"number": 978, "name": "Fur - Mittens", "description": "Thick fur mittens. Very warm, but clumsy for fine work.", "kind": "clothing", "slot": "hands", "wear_layer": "base", "fabric": "fur", "stack": 1, "unstackable": true, "look_alikes": [], "value": 21, "warmth": 0.18},
 			"leather_shoes": {"number": 979, "name": "Leather - Shoes", "description": "Light leather shoes, quiet for everyday wear.", "kind": "clothing", "slot": "feet", "wear_layer": "footwear", "fabric": "leather", "stack": 1, "unstackable": true, "look_alikes": [], "value": 35, "warmth": 0.08, "protect": {"slashing": 0.08, "piercing": 0.05, "blunt": 0.04, "projectile": 0.05}, "cover": 0.8, "durability": 300, "repair": [["leather", 1]], "repair_station": "leatherworking_table"},
 			"wool_socks": {"number": 980, "name": "Wool - Socks", "description": "Wool socks worn under footwear for warmth.", "kind": "clothing", "slot": "feet", "wear_layer": "socks", "fabric": "wool", "stack": 1, "unstackable": true, "look_alikes": [], "value": 28, "warmth": 0.06},
@@ -10616,7 +10626,6 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"future": true,
 				"value": 40
 			},
 			"riding_saddle": {
@@ -10627,7 +10636,6 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"future": true,
 				"value": 120
 			},
 			"travellers_saddle": {
@@ -14373,7 +14381,7 @@
 		"bronze_shovel": {"number": 1503, "name": "Bronze - Shovel", "description": "A shovel with a bronze blade.", "kind": "tool", "tool_class": "shovel", "material": "bronze", "tier": 3, "stack": 1, "unstackable": true, "durability": 12000, "repair": [["bronze_ingot", 1], ["stick", 1]], "repair_station": "forge", "value": 58, "look_alikes": [], "shovel_size": "large", "note_provisional": "PROVISIONAL (TOOL-TIERS-1, Dave 18 Nov 2026: every tool Stone or Wooden, Copper, Bronze, Iron, Steel): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
 		"copper_sickle": {"number": 1504, "name": "Copper - Sickle", "description": "A curved copper blade on a short handle. Cuts grain and grass.", "kind": "tool", "tool_class": "sickle", "material": "copper", "tier": 2, "stack": 1, "unstackable": true, "durability": 1100, "repair": [["copper_ingot", 1]], "repair_station": "forge", "value": 24, "look_alikes": [], "edge": true, "note_provisional": "PROVISIONAL (TOOL-TIERS-2, Dave 18 Nov 2026: \"yes all tools get the same tiers\", sickle, scythe and chisel start at Copper): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
 		"copper_scythe": {"number": 1505, "name": "Copper - Scythe", "description": "A long copper blade on a snath. Mows grain and grass.", "kind": "tool", "tool_class": "scythe", "material": "copper", "tier": 2, "stack": 1, "unstackable": true, "durability": 4000, "repair": [["copper_ingot", 1], ["stick", 1]], "repair_station": "forge", "value": 42, "look_alikes": [], "edge": true, "note_provisional": "PROVISIONAL (TOOL-TIERS-2, Dave 18 Nov 2026: \"yes all tools get the same tiers\", sickle, scythe and chisel start at Copper): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
-		"copper_chisel": {"number": 1506, "name": "Copper - Chisel", "description": "A copper chisel. Carves stone.", "kind": "tool", "tool_class": "chisel", "material": "copper", "tier": 2, "stack": 1, "unstackable": true, "durability": 300, "repair": [["copper_ingot", 1]], "repair_station": "forge", "value": 24, "look_alikes": [], "edge": true, "note_provisional": "PROVISIONAL (TOOL-TIERS-2, Dave 18 Nov 2026: \"yes all tools get the same tiers\", sickle, scythe and chisel start at Copper): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
+		"copper_chisel": {"number": 1506, "name": "Copper - Chisel", "description": "A copper chisel. Carves wooden bowls and platters.", "kind": "tool", "tool_class": "chisel", "material": "copper", "tier": 2, "stack": 1, "unstackable": true, "durability": 300, "repair": [["copper_ingot", 1]], "repair_station": "forge", "value": 24, "look_alikes": [], "edge": true, "note_provisional": "PROVISIONAL (TOOL-TIERS-2, Dave 18 Nov 2026: \"yes all tools get the same tiers\", sickle, scythe and chisel start at Copper): cost and stats follow the neighbouring tiers of this tool; adjust after play."},
 		"copper_pipe": {"number": 1508, "name": "Copper - Pipe", "description": "A drawn copper pipe, three metres long. Lay it from the hand between water points; it never rots.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 24, "pipe_m": 3.0, "note": "Laid from the hand (PLUMBING_DESIGN s9): one piece covers 3 m of a run (Dave: one copper makes about 3 m); the laid run is structure kind copper_pipe (state 458). PROVISIONAL (PLUMBING_DESIGN s9, Dave 19 Nov 2026 pipe rework): values assumed for Dave to retune."},
 		"copper_tap": {"number": 1509, "name": "Copper - Tap", "description": "A copper tap for a pipe's end or joint. E drinks from it; F holds water containers to fill.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 24, "fitting": "copper_tap", "note": "Fitted from the hand on a pipe's open end (PLUMBING_DESIGN s9): structure copper_tap (state 459, 3 slots; E drinks, F fills water containers). PROVISIONAL (PLUMBING_DESIGN s9, Dave 19 Nov 2026 pipe rework): values assumed for Dave to retune."},
 		"copper_drip_head": {"number": 1510, "name": "Copper - Drip head", "description": "A copper drip head for a pipe's end or joint. It waters the soil within ten metres.", "kind": "material", "stack": 10000, "look_alikes": [], "value": 24, "fitting": "copper_drip_head", "note": "Fitted from the hand on a pipe's open end (PLUMBING_DESIGN s9): structure copper_drip_head (state 461). PROVISIONAL (PLUMBING_DESIGN s9, Dave 19 Nov 2026 pipe rework): values assumed for Dave to retune."},

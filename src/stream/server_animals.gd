@@ -616,10 +616,17 @@ func _drop_blood(a: Dictionary) -> void:
 func burrows_near(point: Vector3) -> PackedVector3Array:
 	var radius: float = float(cfg.get("send_radius_m", 120.0))
 	var found: Array = []
+	var spots: Array = []
 
-	for id in animals:
-		var b: Vector3 = animals[id].get("burrow", Vector3.INF)
+	if _in_pass:   # a send pass: the burrows filed by cell (begin_send_pass), in the cells round the point
+		for cx in range(floori((point.x - radius) / PASS_CELL_M), floori((point.x + radius) / PASS_CELL_M) + 1):
+			for cz in range(floori((point.z - radius) / PASS_CELL_M), floori((point.z + radius) / PASS_CELL_M) + 1):
+				spots.append_array(_pass_burrows.get(Vector2i(cx, cz), []))
+	else:
+		for id in animals:
+			spots.append(animals[id].get("burrow", Vector3.INF))
 
+	for b in spots:
 		if b == Vector3.INF:
 			continue
 
@@ -666,6 +673,22 @@ func nests_near(point: Vector3, reach: float) -> Array:
 	return out
 
 
+# The kept nest answers a ground edit at `centre` could change: each square's answer holds the nests within send_radius_m of its middle, and a
+# nest reads its ground up to NEST_SLOPE_LOOK_M from its spot. Only those squares are worked out again; the others stay (a town crew edits the
+# ground every few ticks, and clearing every square made each player's nests be worked out again 4 times a second).
+const NEST_SLOPE_LOOK_M := 3.0   # _nest_in_cell's slope look
+const NEST_KEEP_MS := 60000      # every kept answer is worked out again at least this often
+var _nest_cleared_ms: int = 0
+
+func _forget_nests_near(centre: Vector3, radius: float) -> void:
+	var step: float = float(cfg.get("nests", {}).get("send_cell_m", 24.0))
+	var reach: float = float(cfg.get("send_radius_m", 120.0)) + radius + NEST_SLOPE_LOOK_M + 0.5
+
+	for key in _nest_send_cache.keys():
+		if Vector2((float(key.x) + 0.5) * step - centre.x, (float(key.y) + 0.5) * step - centre.z).length() <= reach:
+			_nest_send_cache.erase(key)
+
+
 # Nest spots for the client (protocol 91, MikeW 4 Nov): every grouse and songbird nest within send_radius_m of a point, as
 # [PackedVector3Array positions, PackedByteArray kinds (0 grouse, 1 songbird)]. The answer only depends on the point's
 # nest_send_cell_m square, so it is worked out once per square and kept (the spots never move).
@@ -677,6 +700,10 @@ var _nest_pending: bool = false    # set by nests_near when some cell's tree cro
 func nest_spots_near(point: Vector3) -> Array:
 	var step: float = float(cfg.get("nests", {}).get("send_cell_m", 24.0))
 	var key: Vector2i = Vector2i(int(floor(point.x / step)), int(floor(point.z / step)))
+
+	if Time.get_ticks_msec() - _nest_cleared_ms > NEST_KEEP_MS:
+		_nest_send_cache.clear()   # water that moved in after an edit (a dug channel filling) is seen within a minute
+		_nest_cleared_ms = Time.get_ticks_msec()
 
 	if _nest_send_cache.has(key):
 		return _nest_send_cache[key]
@@ -730,9 +757,9 @@ func _nest_in_cell(kind: String, cx: int, cz: int, cell: float, ncfg: Dictionary
 
 	var steep: float = 0.0
 
-	for d in [Vector2(3.0, 0.0), Vector2(0.0, 3.0)]:
+	for d in [Vector2(NEST_SLOPE_LOOK_M, 0.0), Vector2(0.0, NEST_SLOPE_LOOK_M)]:
 		var other: float = float(ground_height.call(x + d.x, z + d.y))
-		steep = maxf(steep, absf(other - y) / 3.0 if not is_nan(other) else 9.0)
+		steep = maxf(steep, absf(other - y) / NEST_SLOPE_LOOK_M if not is_nan(other) else 9.0)
 
 	if steep > float(ncfg.get("slope_max", 0.5)):
 		return null
@@ -1408,7 +1435,7 @@ func ground_changed(centre: Vector3, radius: float) -> void:
 	if not ground_height.is_valid():
 		return
 
-	_nest_send_cache.clear()   # the nests are placed again on the ground as it is now: one dug under or filled over moves with it, or goes (a hole, water, a steep side)
+	_forget_nests_near(centre, radius)   # the nests round it are placed again on the ground as it is now: one dug under or filled over moves with it, or goes (a hole, water, a steep side)
 
 	for id in animals:
 		var a: Dictionary = animals[id]
@@ -1746,7 +1773,7 @@ func tick(delta: float) -> void:
 			seen_d = near_d
 			seen_p = near_p
 
-		if near_d > despawn_m and not a.has("held") and not a.has("hob") and not a.has("bowl_home") and not (bandit_camps != null and a.has("camp") and bandit_camps.is_held(a)):   # a captive waits for his parked captor; a trapped animal stays in its trap
+		if near_d > despawn_m and not a.has("named") and not a.has("held") and not a.has("hob") and not a.has("bowl_home") and not (bandit_camps != null and a.has("camp") and bandit_camps.is_held(a)):   # a captive waits for his parked captor; a trapped animal stays in its trap
 			gone.append(id)
 			continue
 
@@ -1757,7 +1784,7 @@ func tick(delta: float) -> void:
 
 		# An animal whose hours are over (a songbird at night, a boar at noon: its activity chance is at most off_hours_chance) leaves once no player is close to it,
 		# and only where no player can see it go (coordinator 3 Dec 2026: a horse or bear 50 m off in open ground no longer winks out at dusk; it beds down until out of view).
-		if not kept and not trapped and not a.has("bowl_home") and near_d > float(cfg.get("off_hours_despawn_m", 80.0)) and hour_now.is_valid() and activity_chance(def_s) <= float(cfg.get("off_hours_chance", 0.05)) and not (bool(a.get("in_cave", false)) and winter_sleeper(def_s) and winter_x(def_s) <= 0.0) and _out_of_view_now(a, players):   # a bear asleep in its cave den for the winter stays there
+		if not kept and not trapped and not a.has("bowl_home") and not a.has("named") and near_d > float(cfg.get("off_hours_despawn_m", 80.0)) and hour_now.is_valid() and activity_chance(def_s) <= float(cfg.get("off_hours_chance", 0.05)) and not (bool(a.get("in_cave", false)) and winter_sleeper(def_s) and winter_x(def_s) <= 0.0) and _out_of_view_now(a, players):   # a bear asleep in its cave den for the winter stays there
 			gone.append(id)
 			continue
 
@@ -2648,7 +2675,12 @@ func _runs_on_hurt(a: Dictionary, def: Dictionary, speed: float, dt: float, grou
 # the same model look the client drew it with (animal_view _make_model), its row number says whether it was young, and its heading which
 # way it lay. server_items.make_carcass keeps these on the dead body, so it is drawn as that animal every time it comes into view.
 static func dead_body_of(a: Dictionary) -> Dictionary:
-	return {"look": int(a.get("id", 0)), "num": int(a.get("num", 0)), "heading": float(a.get("heading", 0.0))}
+	var body: Dictionary = {"look": int(a.get("id", 0)), "num": int(a.get("num", 0)), "heading": float(a.get("heading", 0.0))}
+
+	if a.has("named"):
+		body["named"] = str(a["named"])   # a named beast (server_named_beasts.gd died); the server takes it off before the carcass
+
+	return body
 
 
 # A wounded animal bleeds: it runs, rests and finally dies where it stands, at the end of its trail. True when it died.
@@ -3896,12 +3928,14 @@ const PASS_CELL_M := 64.0
 var _in_pass: bool = false
 var _pass_rows: Dictionary = {}   # animal id -> its row, this pass
 var _pass_grid: Dictionary = {}   # Vector2i cell -> [animal ids], this pass
+var _pass_burrows: Dictionary = {}   # Vector2i cell -> [burrow positions], this pass (burrows_near: no walk of every animal per player)
 
 
 func begin_send_pass() -> void:
 	_in_pass = true
 	_pass_rows = {}
 	_pass_grid = {}
+	_pass_burrows = {}
 
 	for id in animals:
 		var pos: Vector3 = animals[id]["pos"]
@@ -3911,12 +3945,22 @@ func begin_send_pass() -> void:
 			_pass_grid[cell] = []
 
 		_pass_grid[cell].append(id)
+		var b: Vector3 = animals[id].get("burrow", Vector3.INF)
+
+		if b != Vector3.INF:
+			var b_cell: Vector2i = Vector2i(floori(b.x / PASS_CELL_M), floori(b.z / PASS_CELL_M))
+
+			if not _pass_burrows.has(b_cell):
+				_pass_burrows[b_cell] = []
+
+			_pass_burrows[b_cell].append(b)
 
 
 func end_send_pass() -> void:
 	_in_pass = false
 	_pass_rows = {}
 	_pass_grid = {}
+	_pass_burrows = {}
 
 
 # The ids in the grid cells that touch the square round `point` of half-side `radius` (rows_near still checks each distance).
@@ -3986,6 +4030,9 @@ func rows_near(point: Vector3, radius_m: float = -1.0, cap: int = -1, far_too: b
 
 			if planned != null:
 				row.append(planned)
+
+			if bool(a.get("saddled", false)):
+				row.append(true)   # protocol 194: a tame horse wearing a riding saddle (server_taming _ride_act): a bool, the row's only one, before the health share
 
 			if a.has("hp_max") and float(a["hp"]) < float(a["hp_max"]):
 				row.append(maxf(snappedf(float(a["hp"]) / maxf(float(a["hp_max"]), 0.01), 0.1), 0.1))   # hurt: its health share, always the last field and a float

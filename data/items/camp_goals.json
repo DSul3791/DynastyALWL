@@ -1,5 +1,5 @@
 {
-	"_about": "Sal, 2026-10-31; read by the server (server_items.gd _goals_data) and shown in the Journal. Camp-life and winter quests, same shape as data/items/starter_goals.json (see its _about for check kinds) with two additions: `needs_code` (true when a check kind or item chain does not exist yet: sea salt, new events worn_warmth, talked, moved_lit_night) and `after` may name goals from starter_goals.json. They teach the winter chain: render fat, smoke fish, dry berries, salt meat, keep a store, dress for the cold. The campfire pot, smoker and drying rack each have a build goal ahead of their first use (tools/goal_station_audit.py checks it); jerky and salted fish need sea salt (WATER_GATHER_SPEC.md). The metal path (charcoal through steel_tool, 21 Nov 2026, coordinator decision D-GOAL-1 under Dave's rule of 21 Nov) follows the camp and winter goals in the authored order, so the HUD still shows the winter chain first; it leads from the stone camp to copper, tin and bronze, iron, then steel, and its ore hints follow the ore layout and are reworded when that layout changes.",
+	"_about": "Sal, 2026-10-31; read by the server (server_items.gd _goals_data) and shown in the Journal. Camp-life and winter quests, same shape as data/items/starter_goals.json (see its _about for check kinds) with two additions: `needs_code` (true when a check kind or item chain does not exist yet: sea salt, new events worn_warmth, talked, moved_lit_night) and `after` may name goals from starter_goals.json. They teach the winter chain: render fat, smoke fish, dry berries, salt meat, keep a store, dress for the cold. The campfire pot, smoker and drying rack each have a build goal ahead of their first use (tools/goal_station_audit.py checks it); jerky and salted fish need sea salt (WATER_GATHER_SPEC.md). The metal path (charcoal through steel_tool, 21 Nov 2026, coordinator decision D-GOAL-1 under Dave's rule of 21 Nov) follows the camp and winter goals in the authored order, so the HUD still shows the winter chain first; it leads from the stone camp to copper, tin and bronze, iron, then steel, and its ore hints follow the ore layout and are reworded when that layout changes. Missions (R-GOALS-MISSIONS, TODO.md G19 slice 1, 22 Dec 2026, coordinator pick): the mission_ goals at the end, long counts of events the server already fires, stage \"mission\"; Claude's picks, open to Dave.",
 	"goals": [
 		{
 			"id": "campfire_pot",
@@ -98,7 +98,7 @@
 		{
 			"id": "food_basket",
 			"title": "Make a food store",
-			"hint": "Hold your knife, right click and pick Wicker basket: 8 sticks and 4 twine. A Hide - Sack (2 hides, 1 twine) or a Storage jar (8 clay), built with the hammer, does too, and food keeps longer in any of them than in your pack. For the whole winter you will want a Storage barrel (hammer, R: 4 hardwood boards, 2 twine, 8 bronze nails).",
+			"hint": "Hold your knife, right click and pick Wicker basket: 8 sticks and 4 twine. A Hide - Sack (2 hides, 1 twine) or a Storage jar (8 clay), built with the hammer, does too, and food keeps longer in any of them than in your pack. For the whole winter you will want a Storage barrel (build it with the hammer: 4 hardwood boards, 2 twine, 8 bronze nails).",
 			"after": [
 				"hammer",
 				"knife"
@@ -185,7 +185,7 @@
 		{
 			"id": "jerky",
 			"title": "Make jerky",
-			"hint": "Dry 2 raw meat with 1 Salt on the Drying rack. Salt is boiled from sea water at the Campfire pot.",
+			"hint": "Dry raw meat with Salt on the Drying rack two times: each time takes 2 raw meat and 1 Salt. Salt is boiled from sea water at the Campfire pot.",
 			"after": [
 				"hunt",
 				"drying_rack",
@@ -265,7 +265,7 @@
 		},
 		{
 			"id": "story",
-			"title": "Hear a story at the fire",
+			"title": "Talk with Edda in the evening",
 			"hint": "Talk with Edda at the camp in the evening, between 7 and 11 at night.",
 			"after": [
 				"fire"
@@ -284,7 +284,7 @@
 		{
 			"id": "night_walk",
 			"title": "Cross the camp at night with a torch",
-			"hint": "Walk 100 m with a lit torch after dark without stumbling.",
+			"hint": "Walk 100 m with a lit torch after dark.",
 			"after": [
 				"torch_night"
 			],
@@ -413,7 +413,7 @@
 		{
 			"id": "iron_tools",
 			"title": "Make every iron tool",
-			"hint": "At the Improved smithy make the whole iron set: a pickaxe (3 ingots), an axe (2 and a leather strap), a hammer (2), a knife (1), an Iron - Saw (2), a shovel (2), a hoe (2), a sickle (1), an Iron - Scythe (2) and a chisel (1). That is eighteen iron ingots in all.",
+			"hint": "At the Improved smithy make the whole iron set: a pickaxe (3 ingots), an axe (2), a hammer (2), a knife (1), an Iron - Saw (2), a shovel (2), a hoe (2), a sickle (1), an Iron - Scythe (2) and a chisel (1). That is eighteen iron ingots in all.",
 			"after": [
 				"iron_tool",
 				"leather_strap"
@@ -504,7 +504,7 @@
 		{
 			"id": "steel_tools",
 			"title": "Make every steel tool",
-			"hint": "At the Advanced smithy make the whole steel set: a pickaxe (3 ingots), an axe (2 and a leather strap), a hammer (2), a knife (1), a saw (2), a shovel (2), a hoe (2), a sickle (1), a scythe (2) and a chisel (1). That is eighteen steel ingots in all.",
+			"hint": "At the Advanced smithy make the whole steel set: a pickaxe (3 ingots), an axe (2), a hammer (2), a knife (1), a saw (2), a shovel (2), a hoe (2), a sickle (1), a scythe (2) and a chisel (1). That is eighteen steel ingots in all.",
 			"after": [
 				"steel_tool",
 				"leather_strap"
@@ -536,6 +536,198 @@
 				"count": 1
 			},
 			"stage": "start",
+			"needs_code": false
+		},
+		{
+			"id": "mission_fell",
+			"title": "Mission: Fell trees",
+			"hint": "Fell 50 trees with an axe. A big tree gives logs and often bark; a small one breaks into firewood. Your Woodcutting grows with every one. A sharp copper or better axe fells faster.",
+			"after": [
+				"fell"
+			],
+			"check": {
+				"event": "tree_felled",
+				"count": 50
+			},
+			"stage": "mission",
+			"needs_code": false
+		},
+		{
+			"id": "mission_fish",
+			"title": "Mission: Catch fish",
+			"hint": "Catch fish 30 times with a spear, a rod or a fish trap. Fish is good food that keeps when smoked, and your Fishing grows with each catch by spear or rod.",
+			"after": [
+				"fish"
+			],
+			"check": {
+				"event": "fish_caught",
+				"count": 30
+			},
+			"stage": "mission",
+			"needs_code": false
+		},
+		{
+			"id": "mission_fish_kinds",
+			"title": "Mission: Catch many kinds of fish",
+			"hint": "Catch 6 different kinds of fish. Each water has its own fish: try rivers, lakes and the sea shore, by day and at dusk.",
+			"after": [
+				"fish_kinds"
+			],
+			"check": {
+				"event": "fish_kind_caught",
+				"count": 6
+			},
+			"stage": "mission",
+			"needs_code": false
+		},
+		{
+			"id": "mission_ore",
+			"title": "Mission: Mine ore",
+			"hint": "Bring out ore with 100 blows of a pick or hammer. Only a blow that brings out ore counts. Ore makes the metal for better tools, so a good miner is never poor.",
+			"after": [],
+			"check": {
+				"event": "ore_mined",
+				"count": 100
+			},
+			"stage": "mission",
+			"needs_code": false
+		},
+		{
+			"id": "mission_harvest",
+			"title": "Mission: Harvest crops",
+			"hint": "Harvest 50 ripe crops from your garden beds. A garden feeds you through the winter and gives seed for next year.",
+			"after": [
+				"harvest_crop"
+			],
+			"check": {
+				"event": "crop_harvested",
+				"count": 50
+			},
+			"stage": "mission",
+			"needs_code": false
+		},
+		{
+			"id": "mission_roast",
+			"title": "Mission: Roast on the fire",
+			"hint": "Take roasts off a campfire 25 times: meat, fish, roots or nuts. Cooked food fills you more and keeps you healthy.",
+			"after": [
+				"roast_meat"
+			],
+			"check": {
+				"event": "cooked_on_fire",
+				"count": 25
+			},
+			"stage": "mission",
+			"needs_code": false
+		},
+		{
+			"id": "mission_carcass",
+			"title": "Mission: Work carcasses",
+			"hint": "Work 20 animal carcasses with a knife. Each gives meat, hide and more, and your Hunting skills grow.",
+			"after": [
+				"hunt"
+			],
+			"check": {
+				"event": "carcass_worked",
+				"count": 20
+			},
+			"stage": "mission",
+			"needs_code": false
+		},
+		{
+			"id": "mission_forage",
+			"title": "Mission: Know the wild plants",
+			"hint": "Pick 15 different kinds of wild plant material by hand: berries, roots, leaves, bark, resin and more. Each new kind teaches you what the land gives.",
+			"after": [],
+			"check": {
+				"event": "foraged_new",
+				"count": 15
+			},
+			"stage": "mission",
+			"needs_code": false
+		},
+		{
+			"id": "mission_map",
+			"title": "Mission: Map the land",
+			"hint": "Walk over ground your map has not drawn yet, until your map grows 300 times. Your Mapping skill grows, and a good map leads you home.",
+			"after": [
+				"map_survey"
+			],
+			"check": {
+				"event": "map_surveyed",
+				"count": 300
+			},
+			"stage": "mission",
+			"needs_code": false
+		},
+		{
+			"id": "mission_sleep",
+			"title": "Mission: Sleep well",
+			"hint": "Sleep 10 full nights in a bed or by a shelter. A rested body works harder and stays healthy.",
+			"after": [
+				"sleep_night"
+			],
+			"check": {
+				"event": "slept_night",
+				"count": 10
+			},
+			"stage": "mission",
+			"needs_code": false
+		},
+		{
+			"id": "mission_sell",
+			"title": "Mission: Trade with the traders",
+			"hint": "Sell to a trader 25 times. Coins buy what you cannot make yourself.",
+			"after": [
+				"sell"
+			],
+			"check": {
+				"event": "sold",
+				"count": 25
+			},
+			"stage": "mission",
+			"needs_code": false
+		},
+		{
+			"id": "mission_ghosts",
+			"title": "Mission: Lay ghosts to rest",
+			"hint": "Find what 3 ruin ghosts lost. Each ruin has one ghost, seen only at night. Edda names the nearest ruin; when you have finished it, look further out.",
+			"after": [
+				"ghost_dug"
+			],
+			"check": {
+				"event": "ghost_dug",
+				"count": 3
+			},
+			"stage": "mission",
+			"needs_code": false
+		},
+		{
+			"id": "mission_plant",
+			"title": "Mission: Plant trees",
+			"hint": "Plant 20 tree seeds. Trees you plant grow into wood and fruit for years to come.",
+			"after": [
+				"plant_tree"
+			],
+			"check": {
+				"event": "tree_planted",
+				"count": 20
+			},
+			"stage": "mission",
+			"needs_code": false
+		},
+		{
+			"id": "mission_path",
+			"title": "Mission: Lay paths",
+			"hint": "Lay 200 path pieces. Paths make the walk between your places quick and easy.",
+			"after": [
+				"path"
+			],
+			"check": {
+				"event": "path_laid",
+				"count": 200
+			},
+			"stage": "mission",
 			"needs_code": false
 		}
 	]

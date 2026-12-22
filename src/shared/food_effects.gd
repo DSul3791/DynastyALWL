@@ -138,7 +138,7 @@ static func skill_mult(effects: Dictionary, now_s: float, cfg: Dictionary, reste
 	return 1.0 + minf(xp_bonus(effects, now_s, cfg, true) + rested_mult - 1.0, float(cfg.get("caps", {}).get("skill", 0.25)))
 
 
-# The strongest food value of a multiplier (regen_mult, exhaustion_mult, hunger_thirst_mult), 1.0 when none: the one farthest
+# The strongest food value of a multiplier (regen_mult, exhaustion_mult, hunger_thirst_mult, cold_stress_mult), 1.0 when none: the one farthest
 # from 1. A hearty Main meal counts its hearty_regen as a regen_mult.
 static func strongest(effects: Dictionary, now_s: float, cfg: Dictionary, field: String) -> float:
 	var best: float = 1.0
@@ -150,6 +150,9 @@ static func strongest(effects: Dictionary, now_s: float, cfg: Dictionary, field:
 
 		if field == "regen_mult" and bool(profile(str(on[group].get("id", "")), cfg).get("hearty", false)):
 			value = float(row.get("hearty_regen", 1.0))
+
+		if field == "cold_stress_mult":   # a hot dish only (Dave G2 "better meals give warmth"): its tier's hot_cold
+			value = float(row.get("hot_cold", 1.0)) if bool(profile(str(on[group].get("id", "")), cfg).get("hot", false)) else 1.0
 
 		if absf(value - 1.0) > absf(best - 1.0):
 			best = value
@@ -195,7 +198,7 @@ static func plan(effects: Dictionary, now_s: float, item_id: String, choice: int
 
 
 # Fills the planned slot (replacing, never stacking), turns a replaced slot off (it runs to its end) and forgets run-out entries.
-static func apply(effects: Dictionary, now_s: float, item_id: String, step: Dictionary, cfg: Dictionary) -> void:
+static func apply(effects: Dictionary, now_s: float, item_id: String, step: Dictionary, cfg: Dictionary, cook: int = 0) -> void:
 	var on: Dictionary = running(effects, now_s)
 
 	for group in effects.keys():
@@ -206,7 +209,8 @@ static func apply(effects: Dictionary, now_s: float, item_id: String, step: Dict
 
 	var prof: Dictionary = profile(item_id, cfg)
 	var group: String = str(step["group"])
-	var entry: Dictionary = {"id": item_id, "t": int(prof["tier"]), "until": now_s + float(tier_row(group, int(prof["tier"]), cfg).get("h", 1.0)) * 3600.0}
+	var longer: float = 1.0 + float(cook) / 100.0 if not (cfg.get("quality", {}).get("not_groups", []) as Array).has(group) else 1.0   # G2: a better cook's dish lasts longer
+	var entry: Dictionary = {"id": item_id, "t": int(prof["tier"]), "until": now_s + float(tier_row(group, int(prof["tier"]), cfg).get("h", 1.0)) * 3600.0 * longer}
 
 	if on.has(group) and _end(on[group]) > float(entry["until"]):
 		entry["lock"] = _end(on[group])   # the group's instant energy stays locked until the earlier entry would have ended
@@ -230,6 +234,9 @@ static func describe(group: String, tier: int, item_id: String, cfg: Dictionary)
 
 	if row.has("regen_mult"):
 		parts.append("health regeneration +%d %%" % int(round((float(row["regen_mult"]) - 1.0) * 100.0)))
+
+	if bool(prof.get("hot", false)) and row.has("hot_cold"):
+		parts.append("cold -%d %%" % int(round((1.0 - float(row["hot_cold"])) * 100.0)))
 
 	if row.has("exhaustion_mult"):
 		parts.append("energy drain -%d %%" % int(round((1.0 - float(row["exhaustion_mult"])) * 100.0)))
