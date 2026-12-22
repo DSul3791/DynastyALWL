@@ -23,6 +23,7 @@ const WATCHED_BOX := &"ui_watched_box"  # meta: a child of a centring box; its c
 const SCALED := &"ui_scaled"           # meta: this file set its scale (taken off again when it stops being a piece)
 const FONT_KEYS := [&"font_size", &"normal_font_size", &"bold_font_size", &"italics_font_size", &"mono_font_size"]
 const HOTBAR_ANCHOR := Vector2(960.0, 1080.0)   # the hotbar group's ANCHOR: the canvas's bottom middle
+const HOTBAR_GROUP := &"ui_hotbar_group"         # its pieces, found by set_hotbar_cap without a tree walk
 const UI_SIZES := [0.9, 1.0, 1.15, 1.3]
 const UI_NAMES := ["90 %", "100 %", "115 %", "130 %"]
 const MIN_FONT_PX := 16               # Dave's readability floor on the 1920x1080 canvas (inventory_view FONT_FLOOR_PX); a smaller asked size stays as asked
@@ -57,7 +58,8 @@ static func set_hotbar_cap(cap: float) -> void:
 	hotbar_cap = cap
 
 	if _tree != null and minf(ui, cap) != was:   # at UI size 100 % or less opening the window changes nothing: no walk
-		_refresh_all()
+		for piece in _tree.get_nodes_in_group(HOTBAR_GROUP):   # only the hotbar group: no whole-tree walk, no text pass
+			_scale_piece(piece)
 
 
 static func set_text(value: float) -> void:
@@ -204,6 +206,10 @@ static func _scale_piece(node: Node) -> void:
 
 	if control.has_meta(ANCHOR):
 		var anchor: Vector2 = control.get_meta(ANCHOR)
+
+		if anchor == HOTBAR_ANCHOR and not control.is_in_group(HOTBAR_GROUP):
+			control.add_to_group(HOTBAR_GROUP)
+
 		control.pivot_offset = anchor - at
 		control.scale = Vector2.ONE * (minf(ui, hotbar_cap) if anchor == HOTBAR_ANCHOR else ui)
 	elif _full(control):
