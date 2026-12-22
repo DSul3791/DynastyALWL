@@ -126,7 +126,7 @@ func pick_count() -> int:
 	return rng.randi_range(1, 30) if rng.randf() < 0.75 else [0, -1, -999, 1000, 2147483647][rng.randi_range(0, 4)]
 
 
-func pick_slot(peer: int, wide: int) -> int:
+func pick_slot(_peer: int, wide: int) -> int:
 	return rng.randi_range(0, wide - 1) if rng.randf() < 0.85 else [-1, -2, -500, wide, wide + 40, 2147483647][rng.randi_range(0, 5)]
 
 
@@ -161,7 +161,7 @@ func _init() -> void:
 		items.add_coins(peer, 3000)
 
 		for pair in GIVES:
-			items.inventory_of(peer).add(items.table.number_of(str(pair[0])), int(pair[1]) / 2)
+			items.inventory_of(peer).add(items.table.number_of(str(pair[0])), floori(int(pair[1]) / 2.0))
 
 	var made_copper: int = 0
 	var made_goods: int = 0
@@ -183,7 +183,7 @@ func _init() -> void:
 		var before: Array = totals()
 		var coins_at_start: float = float(items.coins_of(1) + items.coins_of(2))
 
-		for step in ACTIONS / TRADERS.size():
+		for step in floori(float(ACTIONS) / float(TRADERS.size())):
 			var was: Array = totals()
 			one(npc_id)
 			var now: Array = totals()
