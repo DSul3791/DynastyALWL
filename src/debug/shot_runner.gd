@@ -819,7 +819,10 @@ func _process(delta: float) -> void:
 			if now - int(_ride["sent_msec"]) < 10000:
 				return   # the server spawns, tames, saddles and mounts it; the riding rpc comes back
 
-			print("shot runner: WARN ride: not mounted after 10 s (is the server --open-admin?); pictures taken on foot")
+			print("shot runner: WARN ride: not mounted (after 10 s, or thrown off on the way; is the server --open-admin?); pictures taken on foot")
+			client.shot_run = false
+			client._walk_dir = Vector3.ZERO
+			client.run_speed = 0.0
 			_ride["done"] = true
 		elif not _ride.has("from"):
 			_ride["from"] = client.body.global_position
@@ -2310,7 +2313,7 @@ func _side_view(walk: float) -> void:
 
 	# The rig's body flies (no floor), so the client's own pick was the air clip: legs mid-stride, "running on the spot" (Dave 17 Nov 2026). A body shot plays the
 	# clip a body on the ground would at that pace: standing still (walk 0) the idle, else the gait; a torch in the left hand keeps its carry pose.
-	if walk >= 0.0 and clip_name == "" and client._avatar != null:
+	if walk >= 0.0 and clip_name == "" and client._avatar != null and (client.items == null or client.items.riding_id == 0):   # a rider keeps the saddle clip (--shot-ride)
 		var carrying: bool = client.items != null and client.items.shoulder_id != ""
 		var clip: String = AvatarDriver.choose_clip(stance_index if stance_index >= 0 else StanceScript.STAND, walk, str(client._avatar.call("current")), carrying)
 		var player: AnimationPlayer = client._avatar.get("animation_player") as AnimationPlayer

@@ -1417,20 +1417,6 @@
 			"stage": "start"
 		},
 		{
-			"id": "ride_horse",
-			"title": "Ride your horse",
-			"hint": "Make a Riding saddle and a Leather - Bridle at the Leatherworking table. Hold E on your tame horse: under Riding, put on the saddle and bridle, then ride it. W walks, Shift canters, A and D turn, E gets off.",
-			"after": [
-				"tame_horse"
-			],
-			"check": {
-				"event": "animal_ridden",
-				"what": "horse",
-				"count": 1
-			},
-			"stage": "start"
-		},
-		{
 			"id": "big_pit_trap",
 			"title": "Catch a moose, elk or bigger game in a large pit trap",
 			"hint": "A Large pit trap (a wooden shovel, 40 sticks, 25 twine and 4000 leaves at your Workbench) digs a pit 3 m across: elk, moose, brown bears, horses and cattle fall in. For an elephant, a rhino or a mammoth make a Huge pit trap, 5.5 m across. Set it on a big animal's trail and kill the catch from the rim.",

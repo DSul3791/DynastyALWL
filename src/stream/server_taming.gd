@@ -1131,7 +1131,7 @@ func _mount(peer: int, a: Dictionary, rec: Dictionary, who: String) -> String:
 	rider_of[peer] = int(a["id"])
 	_order(a, "stay", peer)
 	_send_riding(peer, int(a["id"]))
-	host.goal_event_of_key(host.key_of(peer), "animal_ridden", str(a["sp"]))   # the goal "Ride your horse"
+	host.goal_event_of_key(host.key_of(peer), "animal_ridden", str(a["sp"]))   # for a riding goal (held back: a goal needs its inner voice guide line and audio first)
 	return "You ride %s." % ("it" if who == "It" else who)
 
 
@@ -1166,7 +1166,9 @@ func admin_ride(peer: int, at: Vector3, sp: String) -> String:
 	if animals == null:
 		return "admin ride: no animals"
 
+	animals._spawning_young = true   # one grown animal, no young along (as _keep)
 	var aid: int = int(animals.spawn(sp, at.x, at.z, true))
+	animals._spawning_young = false
 
 	if aid == 0 or not animals.animals.has(aid):
 		return "admin ride: no %s spawned at %s" % [sp, str(at)]

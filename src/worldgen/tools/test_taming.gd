@@ -466,7 +466,6 @@ func _init() -> void:
 	var sent: Array = []
 	taming.send_riding = func(p: int, id: int) -> void: sent.append([p, id])
 	check(taming.act(1, "ride", horse_id, "mount").begins_with("You ride") and int(horse.get("rider", 0)) == 1 and int(taming.rider_of.get(1, 0)) == horse_id and str(horse.get("order", "")) == "stay" and sent.back() == [1, horse_id], "a saddled tame horse of yours carries you (%s)" % str(sent))
-	check(int(items._goal_state_of(1)["goal_counts"].get(items._goal_count_key("animal_ridden", "horse"), 0)) >= 1, "it counts for the goal \"Ride your horse\"")
 	check(taming.act(1, "order", horse_id, "follow") == "It has a rider." and taming.act(1, "ride", horse_id, "unsaddle") == "It has a rider.", "no orders and no unsaddling under a rider")
 	stand(items, Vector3(26.0, GROUND + 0.9, 20.0))   # a reported position is the body's middle
 	taming.ridden_step(horse)
