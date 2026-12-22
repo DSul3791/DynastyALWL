@@ -8936,7 +8936,7 @@
 			"window_shutters": {
 				"number": 1738,
 				"name": "Window shutters 2x4",
-				"description": "Two board shutters on hinges for a Window 2x4. Hang them on the window. Shut, they close the window; E shuts or opens them.",
+				"description": "Board shutters on hinges for a Window 2x4. Hang them on the window; E shuts or opens them.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
@@ -8946,7 +8946,7 @@
 			"window_shutters_2x2": {
 				"number": 1814,
 				"name": "Window shutters 2x2",
-				"description": "Two board shutters on hinges for a Window 2x2. Hang them on the window. Shut, they close the window; E shuts or opens them.",
+				"description": "Board shutters on hinges for a Window 2x2. Hang them on the window; E shuts or opens them.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,

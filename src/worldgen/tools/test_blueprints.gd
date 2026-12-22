@@ -248,7 +248,7 @@ func _wall_4m_checks(live: Dictionary) -> void:
 		n += 1
 
 	check(grown == 7 * 3 + 28 + 6, "seven walls, windows and pillars, 28 doorway frames and six stairs grew to 4 m (%d)" % grown)
-	check(items_data.size() > 0 and int(JSON.parse_string(FileAccess.get_file_as_string("res://data/items/items.json"))["next_number"]) == 1814 and int(JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json"))["next_number"]) == 515, "next numbers: item 1814, blueprint 515")
+	check(items_data.size() > 0 and int(JSON.parse_string(FileAccess.get_file_as_string("res://data/items/items.json"))["next_number"]) == 1815 and int(JSON.parse_string(FileAccess.get_file_as_string("res://data/items/blueprints.json"))["next_number"]) == 516, "next numbers: item 1815, blueprint 516")
 
 
 func _init() -> void:
