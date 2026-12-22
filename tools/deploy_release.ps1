@@ -11,6 +11,8 @@
 #             install it: about 25 minutes when only the plants changed (the ground part is kept), about an hour from nothing. Refused
 #             while any Godot runs from C:\DynastyLane (the test lane) or from the release clone.
 #    Skip     no pack: the server makes the ground as players walk
+# -World Keep -DryRun also reads the world near Edda and Hob's camp (keep-world risk R1, 22 Dec 2026): the camp's ground is camp.json "area" in the
+#    release clone (-Release, default C:\DynastyBuild\release_<build>); a player's piece inside it stops the dry run, so the box's real run never starts.
 # -DryRun : only the harmless checks (files, hashes, server reachable, disk space, current server state) and the plan; changes nothing.
 # Order on the server: every file arrives and is checked, the new image is loaded and verified, and only then is the old server
 # stopped and (Fresh) the world deleted. It stops with a plain message at the first failed step.
@@ -24,6 +26,7 @@ param(
 	[string]$Export = "C:\DynastyBuild\dynasty_export",
 	[string]$GroundPack = "C:\DynastyBuild\ground_pack_3_4_p24",
 	[ValidateSet("Use", "Prebuild", "Skip")][string]$Ground = "Use",
+	[string]$Release = "",   # -World Keep: the release clone of this build (its data\npcs\camp.json gives the camp's ground); default C:\DynastyBuild\release_<build>
 	[string]$Godot = ""   # for -Ground Prebuild: a Godot console exe; default: the first Godot*console*.exe under C:\DynastyLane\godot
 )
 $ErrorActionPreference = "Stop"
@@ -53,6 +56,58 @@ $h = (Get-FileHash -Algorithm SHA256 -LiteralPath $tar).Hash.ToLower()
 if ($h -ne $ServerSha256.ToLower()) { Stop-Here "server file hash is $h, expected $ServerSha256" }
 Write-Host "server file hash ok"
 
+# The camp's ground in this build (camp.json "area" circles [x, z, radius m]) and the world_items area files (AREA_M 128 m squares,
+# src/stream/server_items.gd) that cover it. Kept world only: a fresh world has no player builds.
+$campCircles = @()
+$campFiles = @()
+if ($World -eq "Keep") {
+	if (-not $Release) { $Release = "C:\DynastyBuild\release_$Build" }
+	$campJson = Join-Path $Release "data\npcs\camp.json"
+	if (-not (Test-Path -LiteralPath $campJson)) { Stop-Here "no $campJson (the camp check reads the camp's ground from the release clone; pass -Release <clone>)" }
+	$camp = Get-Content -Raw -LiteralPath $campJson | ConvertFrom-Json
+	if ($camp.area -and $camp.area.circles) { $campCircles = @($camp.area.circles | ForEach-Object { , @([double]$_[0], [double]$_[1], [double]$_[2]) }) }
+	if ($campCircles.Count -eq 0) { Stop-Here "$campJson has no area circles: the camp check cannot run" }
+	foreach ($c in $campCircles) {
+		for ($ax = [math]::Floor(($c[0] - $c[2]) / 128.0); $ax -le [math]::Floor(($c[0] + $c[2]) / 128.0); $ax++) {
+			for ($az = [math]::Floor(($c[1] - $c[2]) / 128.0); $az -le [math]::Floor(($c[1] + $c[2]) / 128.0); $az++) {
+				$name = "{0}_{1}" -f [int]$ax, [int]$az
+				if ($campFiles -notcontains $name) { $campFiles += $name }
+			}
+		}
+	}
+	Write-Host "camp ground: $($campCircles.Count) circle(s) from $campJson, world areas $($campFiles -join ' ')"
+}
+
+# The player pieces (structure rows the server did not put down) of the area files the dry run read, that stand inside a camp circle.
+function Find-CampPieces($lines) {
+	Add-Type -AssemblyName System.Web.Extensions
+	$json = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+	$json.MaxJsonLength = [int]::MaxValue
+	$json.RecursionLimit = 1000
+	$hits = @()
+	for ($i = 0; $i -lt $lines.Count; $i++) {
+		if (-not ([string]$lines[$i]).StartsWith("CAMP_AREA=") -or $i + 1 -ge $lines.Count) { continue }
+		$text = ([string]$lines[$i + 1]).Trim()
+		if (-not $text.StartsWith("{")) { continue }   # no file: nothing was ever saved in that area
+		$area = $json.DeserializeObject($text)
+		$server = @{}
+		if ($area.ContainsKey("world_rows")) { foreach ($n in @($area["world_rows"])) { $server[[int]$n] = $true } }
+		$rows = @($area["items"])
+		for ($r = 0; $r -lt $rows.Count; $r++) {
+			$row = @($rows[$r])
+			if ($server.ContainsKey($r) -or $row.Count -lt 12 -or -not ($row[9] -is [string]) -or $row[9] -eq "") { continue }   # a structure row: [9] is its kind, [11] its owner
+			$x = [double]$row[2]; $z = [double]$row[4]
+			foreach ($c in $campCircles) {
+				if ([math]::Sqrt(($x - $c[0]) * ($x - $c[0]) + ($z - $c[1]) * ($z - $c[1])) -le $c[2]) {
+					$hits += ("{0} of {1} at x {2:N0} z {3:N0}" -f $row[9], $row[11], $x, $z)
+					break
+				}
+			}
+		}
+	}
+	return , $hits
+}
+
 if ($withGround -and $Ground -eq "Prebuild") {
 	$clone = "C:\DynastyBuild\release_$Build"
 	if (-not (Test-Path -LiteralPath (Join-Path $clone "project.godot"))) { Stop-Here "no release clone $clone (the pack must come from the same commit as the server)" }
@@ -80,9 +135,23 @@ $needGB += 2
 if ($DryRun) {
 	Step "2. DRY RUN: checking the server (asks for your password once). Nothing is changed."
 	$check = "echo FREE_GB=`$(df --output=avail -BG /home/dave/dynasty | tail -1 | tr -dc 0-9); docker ps -a --filter name=dynasty-server --format 'server: {{.Names}} {{.Image}} {{.Status}}'; docker volume ls -q --filter name=dynasty_dynasty-data | sed 's/^/world volume: /'; docker images dynasty-server --format 'image: {{.Repository}}:{{.Tag}}'; ls /home/dave/dynasty/compose.yaml /data/game-web/site/latest.json; command -v sha256sum >/dev/null && echo sha256sum ok"
-	$answer = & ssh $Server $check
-	if ($LASTEXITCODE -ne 0) { $answer; Stop-Here "the server check failed (unreachable, or a file above is missing)" }
-	$answer | ForEach-Object { Write-Host "  $_" }
+	if ($World -eq "Keep") {   # the camp check: the world's area files round the camp, read from the running server (read only), after the checks above. No double quotes: Windows PowerShell 5.1 mangles them in a native argument
+		$check += '; rc=$?; if docker exec dynasty-server test -d /data/store/world_items; then echo CAMP_STORE_OK; for f in ' + ($campFiles -join ' ') + '; do echo CAMP_AREA=$f; docker exec dynasty-server cat /data/store/world_items/$f.json 2>/dev/null; echo; done; fi; exit $rc'
+	}
+	$answer = @(& ssh $Server $check)
+	if ($LASTEXITCODE -ne 0) { $answer | Where-Object { -not ([string]$_).StartsWith("{") }; Stop-Here "the server check failed (unreachable, or a file above is missing)" }
+	$cut = -1
+	for ($i = 0; $i -lt $answer.Count; $i++) { if (([string]$answer[$i]).StartsWith("CAMP_")) { $cut = $i; break } }
+	$answer | Select-Object -First $(if ($cut -ge 0) { $cut } else { $answer.Count }) | ForEach-Object { Write-Host "  $_" }
+	if ($World -eq "Keep") {
+		if ($answer -notcontains "CAMP_STORE_OK") { Stop-Here "could not read the kept world (/data/store/world_items in the running dynasty-server) for the camp check" }
+		$campHits = Find-CampPieces $answer
+		if ($campHits.Count -gt 0) {
+			$campHits | Select-Object -First 20 | ForEach-Object { Write-Host "  $_" -ForegroundColor Yellow }
+			Stop-Here "$($campHits.Count) player piece(s) stand on the ground of Edda and Hob's camp in this build (camp.json area). The camp would stand on a player's build. Tell Claude; the camp must move first."
+		}
+		Write-Host "camp ground clear: no player piece inside the camp's $($campCircles.Count) circle(s)"
+	}
 	$free = [int](($answer | Where-Object { $_ -like "FREE_GB=*" }) -replace '\D', '')
 	if ($free -lt $needGB) { Stop-Here "the server has $free GB free in /home/dave/dynasty; this needs about $needGB GB" }
 	Write-Host "disk space ok ($free GB free, about $needGB GB needed)"
