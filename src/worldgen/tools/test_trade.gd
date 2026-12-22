@@ -52,6 +52,20 @@ func _init() -> void:
 	check(pay == 1200 and got == 550, "a plain stranger pays 120 percent and is paid 55 percent (%d, %d)" % [pay, got])
 	check(pay > got and got <= 900 and pay >= 1050, "buying always costs more than selling back")
 
+	# Coins on the ground (a beaten goblin band's loot, TODO.md G4): E puts them in the purse, never the pack, and the pile is gone.
+	var coin: int = items.table.number_of("coin_copper")
+	items.drop_in_world(coin, 40, Vector3(0.5, 10.0, 0.0))
+	var pile: int = -1
+
+	for gid in items._items:
+		if int(items._items[gid].get("number", 0)) == coin:
+			pile = int(gid)
+
+	var purse_before: int = items.coins_of(1)
+	items._pickup(1, items.inventory_of(1), pile)
+	check(pile != -1 and items.coins_of(1) == purse_before + 40 and items.inventory_of(1).count_of(coin) == 0 and not items._items.has(pile), "picked up, ground coins go into the purse (%d copper), not the pack" % items.coins_of(1))
+	items._characters["tradekey0001"]["purse"] = {}
+
 	# Buying and selling with coins.
 	var axe: int = items.table.number_of("stone_axe")
 	items.add_coins(1, 100)
