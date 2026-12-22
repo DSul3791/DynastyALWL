@@ -715,6 +715,28 @@
 							"goto": "dice"
 						},
 						{
+							"text": "I brought a dish for the feast.",
+							"goto": "feast"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"feast": {
+					"text": "Bring any food for the table, and take a hot plate.",
+					"effects": [
+						{
+							"inn_feast": true
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
 							"text": "Goodbye.",
 							"goto": "bye"
 						}
