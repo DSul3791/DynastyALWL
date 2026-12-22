@@ -1752,6 +1752,7 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 					near["by"] = by   # the last player to add to it (goblin gifts, a stray's food; saved, by_rows). A town's pile stays the town's.
 
 				_dirty = true
+				_save_note(id)   # written at the next save with the pack it left (audit 22 Dec 2026: a hard stop before the rolling check lost it)
 				count -= added
 
 				if count <= 0:
@@ -1795,6 +1796,7 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 	_wake_log(_next_id)   # a log dropped comes to rest the way physics says (_roll_tick)
 	_next_id += 1
 	_dirty = true
+	_save_note(_next_id - 1)   # written at the next save with the pack it left, not a sweep pass later (audit 22 Dec 2026)
 
 	if count > first and _rolls_item(number) and first > 1:   # a full log pile: the rest starts the next one beside it, lined up with it
 		var pile_turn: float = rot_y if not is_nan(rot_y) else fposmod(float(_next_id - 1) * GOLDEN_ANGLE, TAU)
@@ -5006,6 +5008,7 @@ func _pick_up_whole(peer: int, id: int) -> void:
 		return
 
 	_items.erase(id)
+	_save_forget(id)   # saved with the pack it goes into (audit 22 Dec 2026)
 	_dirty = true
 	give(peer, number, 1, {}, age)
 
@@ -11848,6 +11851,11 @@ func _take_from(id: int, n: int) -> void:
 
 	_dirty = true
 
+	if _items.has(id):   # the ground side of a pickup is saved with the pack side (audit 22 Dec 2026: a hard stop between them doubled the stack)
+		_save_note(id)
+	else:
+		_save_forget(id)
+
 
 # Sticks and leaves come up in batches (Dave 10 Nov 2026: "when you pick up the sticks and leaves by holding down the E key it picks them up in batches
 # of 10 or 20"): one E takes up to `batch` of the item, from the heap picked and then the nearest heaps of the same item within gather_m of it (and in
@@ -18324,6 +18332,7 @@ func _split(inv, slot: int, count: int, peer: int = -1) -> void:
 	inv.numbers[target] = inv.numbers[slot]
 	inv.inst[target] = inv.inst[slot].duplicate(true)   # each unit of an instance stack carries it, so both halves keep it
 	inv.counts[target] = count
+	inv.wear[target] = inv.wear[slot]   # the split-off half keeps its age (food rot, drying, maturing; audit 22 Dec 2026)
 	inv.counts[slot] -= count
 	inv.set_fav(target, inv.is_fav(slot))   # both halves of a favourite stay favourites
 
@@ -20965,8 +20974,6 @@ func register_roofs() -> void:
 
 # True when another placed piece stands on this foundation (on its top, inside its footprint).
 func _stands_on(base: Dictionary, def: Dictionary) -> bool:
-	var half_x: float = float(def.get("footprint_x", 4.0)) * 0.5 + 0.1
-	var half_z: float = float(def.get("footprint_z", 4.0)) * 0.5 + 0.1
 	var row: Dictionary = {"pos": base["pos"], "yaw": float(base["struct"].get("yaw", 0.0))}
 
 	for other in _items.values():
@@ -20975,7 +20982,7 @@ func _stands_on(base: Dictionary, def: Dictionary) -> bool:
 
 		var local: Vector2 = PlacementRules.local_of(row, other["pos"])   # along the foundation's own sides, at its turn
 
-		if other["pos"].y - base["pos"].y > 0.1 and absf(local.x) <= half_x and absf(local.y) <= half_z:
+		if other["pos"].y - base["pos"].y > 0.1 and PlacementRules.covers(def, local, 0.1):   # a triangle's own three sides, not its box (audit 22 Dec 2026)
 			return true
 
 	return false
@@ -21166,7 +21173,7 @@ func _base_owners_of(it: Dictionary, depth: int = 0, seen: Dictionary = {}) -> A
 		var top: float = float(base["pos"].y) + PlacementRules.anchor_top(def)
 		var local: Vector2 = PlacementRules.local_of({"pos": base["pos"], "yaw": float(base["struct"].get("yaw", 0.0))}, it["pos"])
 
-		if top > float(it["pos"].y) + 0.05 or absf(local.x) > float(def.get("footprint_x", 4.0)) * 0.5 + BASE_EDGE_M or absf(local.y) > float(def.get("footprint_z", 4.0)) * 0.5 + BASE_EDGE_M:
+		if top > float(it["pos"].y) + 0.05 or not PlacementRules.covers(def, local, BASE_EDGE_M):   # a triangle's own three sides, not its box (audit 22 Dec 2026)
 			continue
 
 		if top > best_top + 0.05:
@@ -21324,6 +21331,10 @@ func _take_down(peer: int, inv, id: int) -> void:
 	var for_builder: bool = str(it["struct"].get("owner", "")) != "" and not _same_side(str(it["struct"].get("owner", "")), key) and not (admin_mode_on.is_valid() and bool(admin_mode_on.call(peer))) and _base_owners_of(it).has(key)
 
 	if it["struct"].has("site"):
+		if (bool(def.get("foundation", false)) and _stands_on(it, def)) or _holds_station(it, def) or (bool(def.get("piece", false)) and _holds_up(it, id)):
+			_say(peer, "Take down what stands on it first.")   # as for a built piece: else the blueprints on it were hammered whole in the air (audit 22 Dec 2026)
+			return
+
 		_take_down_site(peer, inv, id, for_builder)
 		return
 
@@ -21415,6 +21426,7 @@ func _remove_struct(id: int, it: Dictionary, def: Dictionary) -> void:
 
 	_chests.erase(int(it["struct"].get("uid", 0)))
 	_items.erase(id)
+	_save_forget(id)   # its area row goes in the same save as its store and the refund (audit 22 Dec 2026: a hard stop between them doubled the piece)
 	_dirty = true
 
 	for viewer in _chest_viewer.keys():
@@ -22483,6 +22495,10 @@ func _chest_of(peer: int, id: int):
 		return null
 
 	if not it.has("struct") or not it["struct"].has("uid"):
+		return null
+
+	if not _site_of(it).is_empty():
+		_say(peer, "Build it first.")   # a blueprint is no store yet: what went in was lost when it was taken down (audit 22 Dec 2026)
 		return null
 
 	if _peer_pos[peer].distance_to(_reach_point(it, _peer_pos[peer])) > CHEST_REACH_M:
@@ -31944,6 +31960,7 @@ func _take_down_laid(peer: int, _inv, id: int, it: Dictionary, def: Dictionary) 
 	var count: int = maxi(int(it["struct"].get("paid", 1)), 0) if str(def.get("hand_laid", "")) == "pipe" else 1   # exactly what it took: a junction's half may hold none
 	_chests.erase(int(it["struct"].get("uid", 0)))
 	_items.erase(id)
+	_save_forget(id)   # its area row goes in the same save as its store and the refund (audit 22 Dec 2026: a hard stop between them doubled the piece)
 	_dirty = true
 
 	if count <= 0:
@@ -35752,6 +35769,7 @@ func _pull_logs_in(entry: Dictionary, reach_m: float) -> int:
 	if box == null:
 		return 0
 
+	box.usable = _store_usable(str(entry["struct"]["kind"]), box)   # its own 12/18/24, not a new store's 30 (audit 22 Dec 2026: logs past it were hidden)
 	var near: Array = []
 
 	for id in _ids_near(entry["pos"], reach_m):
@@ -36848,7 +36866,7 @@ func _bulk(peer: int, inv, kind: int, sort_key: int, at: Vector3 = Vector3.ZERO)
 	elif kind == BULK_SORT:
 		stacks = _sort_slots(inv, inv.hotbar_slots, inv.slot_count, sort_key, true)
 
-		if open_box != null and _is_storage(_items.get(open_id, {})):
+		if open_box != null and _is_storage(_items.get(open_id, {})) and not _smelters.is_smelter(_structures.get(str(_items[open_id]["struct"]["kind"]), {})):   # a smelter's slots have fixed jobs (fuel, ore): never sorted
 			var sort_from: int = FUEL_SLOT + 1 if _fuel_slot_kind(_structures.get(str(_items[open_id]["struct"]["kind"]), {})) else 0   # a smithy's fuel slot stays where it is
 			stacks += _sort_slots(open_box, sort_from, open_box.usable, sort_key, false)   # favourites are the pack's only
 			_push_box(open_id, open_box)
@@ -37637,10 +37655,13 @@ func _queue_with_parts(peer: int, inv, queue: Dictionary, recipe_number: int, co
 # when they are not there any more.
 # It runs from the craft tick, not from a player's action, so it sends the pack's changed slots after a take itself: before 23 Nov 2026 the twine an axe took
 # here stayed in the client's pack until a later full update, and the next recipe that needed twine showed as craftable (Dave's Stone hammer).
-func _start_deferred(peer: int, head: Array) -> bool:
+func _start_deferred(peer: int, head: Array, at_station: int = -1) -> bool:
 	var inv = inventory_of(peer)
 	var times: int = int(head[1])
 	var stock: Dictionary = _stock_of(peer)   # parts made at a station wait in its output (master s2.5): the craft stock reaches them there
+
+	if at_station >= 0 and _items.has(at_station) and not (stock["boxes"] as Array).any(func(b): return int(b[0]) == at_station):
+		_stock_note(stock, at_station, _items[at_station]["pos"], str(_peer_key.get(peer, "")))   # the station the chain is worked at, its owner away (QA #85): its own parts are there (audit 22 Dec 2026)
 	var before: Array = _snapshot(inv) if inv != null else []
 
 	for need in head[3]:
@@ -37981,7 +38002,7 @@ func _craft_tick(spent: float) -> void:
 
 			continue
 
-		if head.size() > 3 and not (head[3] as Array).is_empty() and not _start_deferred(peer, head):
+		if head.size() > 3 and not (head[3] as Array).is_empty() and not _start_deferred(peer, head, at_station):
 			continue
 
 		# A smithy burns its fuel only while the craft is being made, not while a finished one waits for room (need_s is set on its first tick).
@@ -38352,7 +38373,9 @@ func _load_craft_queues() -> void:
 			for need in entry[3] if entry.size() > 3 else []:
 				parts.append([table.current_number(int(need[0])), int(need[1]) * table.rename_count(int(need[0]))])   # renamed like the needs (a large block: 4 Wooden blocks)
 
-			var loaded: Array = [int(entry[0]), clampi(int(entry[1]), 1, CRAFT_QUEUE_MAX_COUNT), needs, parts, int(entry[4]) if entry.size() > 4 else 0]
+			# a chain's part step is queued up to CraftPlanner.MAX_CRAFTS (50): its held inputs are for that count, so a load never cuts it to the
+			# hand queue's 20 (audit 22 Dec 2026: a restart lost the inputs of the cut crafts and cancelled the chain)
+			var loaded: Array = [int(entry[0]), clampi(int(entry[1]), 1, CraftPlanner.MAX_CRAFTS), needs, parts, int(entry[4]) if entry.size() > 4 else 0]
 
 			if entry.size() > 5 and SmithingRules.valid(int(entry[5])) and int(entry[5]) != 0:
 				loaded.append(int(entry[5]))   # the variant (SmithingRules code)
