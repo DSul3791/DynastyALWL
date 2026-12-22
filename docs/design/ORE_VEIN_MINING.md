@@ -104,6 +104,15 @@ The surface gives enough copper for the first tools and a Copper pickaxe; the ve
 3. **Working mines.** Handcart in tunnels and up ramps; support cap (OV-10); tunnel wall look shows the vein; whole loop played from surface stones to a braced mine.
 4. **Later, separate design:** mine outposts and NPC miners with Handcarts (`DESIGN_IDEAS.md` 11.4), deep-mine air and heat, gold, silver, lead and zinc once they have items.
 
+## 11. Hidden veins and surface signs (ore vein plan stage 3, 22 Dec 2026)
+
+Plan: `/mnt/project-files/mine-standards/Ore_Vein_Stage3_Plan.md` (Dave approved stages 1-4, 21 Dec 2026). Not yet played. Numbers in `boulders.json` distribution `hidden_veins` and `vein_signs` are plan picks, open to Dave.
+
+1. Hidden veins (`resource_context._hidden_veins`): one try a 1 km square, chance by the rich layer (1 a km² there, none by the coast: Dave Q1). Metal by the metal areas there. Shape as a source vein. They come after the source veins, so no source vein moves.
+2. Mine shaft digs, the shaft's vein view and the town miners' finds read them like source veins.
+3. Surface signs (`server_items._lay_out_vein_signs`): 4-8 ore rocks at a hidden vein's head; on every vein a trail of ore rocks in stretches along its line, smaller and fewer as it runs deeper, none deeper than 30 m. They are ore rocks with ore lines. Nothing names them as a vein (keep the mystery).
+4. New rocks appear in areas players visited before; none within no_spawn_m of anything put down.
+
 ## For Dave (provisional, assumed on his behalf)
 | ID | Choice | Value | Why |
 |---|---|---|---|

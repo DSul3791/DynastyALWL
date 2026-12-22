@@ -13454,6 +13454,7 @@ func _lay_out_cell(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void:
 	_lay_out_sources(cell, cell_m, reads)
 	_lay_out_seams(cell, cell_m, reads)
 	_lay_out_pockets(cell, cell_m, reads)
+	_lay_out_vein_signs(cell, cell_m, reads)
 	part_usec = _cell_part("copper, tin and iron rocks and meteorites", part_usec)
 	_lay_out_rock_fields(cell, cell_m, reads)
 	_cell_part("rocky ground", part_usec)
@@ -14893,6 +14894,94 @@ func _lay_out_pockets(cell: Vector2i, cell_m: float, reads: Dictionary = {}) -> 
 
 			if not p.is_empty():
 				_place_pocket(int(id), p)
+
+
+# The surface signs of the mine veins (ore vein plan stage 3; Dave 17 Nov 2026: "a large group of stones where the vein comes out", "ores should
+# be often scattered along where the vein runs below", a bigger vein more stones, nearer the surface bigger stones; distribution vein_signs).
+# A hidden vein (resource_context._hidden_veins) shows outcrop_n ore rocks round its head (a source vein has its river rocks). Every vein shows
+# a trail: a point each trail_step_m along its line, moved up to its radius sideways, in stretches of stretch_m that are on with chance trail_on;
+# a point shows with a chance and a size that fall as the vein runs deeper under the ground there, none deeper than trail_max_depth_m. Each
+# sign is an ore boulder on the vein (the first vein_grades step, drawn with ore lines). Placed from the vein's own id, each by the cell that holds
+# it: the same rocks whichever cell lays them out. Not in water, not near anything put down (no_spawn_m). Keys SIGN_KEY | vein id << 8 | slot
+# (0-7 the outcrop, 8.. the trail).
+const SIGN_KEY := (1 << 48) | (1 << 51) | BOULDER_KEY   # bits 48 and 51 together are in no other key (HIVE 48+49, LEAF 49+51, FIELD 48 without 51)
+
+func _lay_out_vein_signs(cell: Vector2i, cell_m: float, reads: Dictionary) -> void:
+	var dc: Dictionary = _boulder_cfg.get("distribution", {})
+	var sc: Dictionary = dc.get("vein_signs", {})
+
+	if sc.is_empty() or resource_context == null or not reads.has("ground"):
+		return
+
+	var ground: Callable = reads["ground"]
+	var wet: Callable = reads.get("water_near", Callable())
+	var mid: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5)) * cell_m
+	var grades: Array = (_boulder_cfg.get("ore", {}) as Dictionary).get("vein_grades", [[0.0, 0.55]])
+	var max_depth: float = maxf(float(sc.get("trail_max_depth_m", 30.0)), 0.1)
+	var out_n: Array = sc.get("outcrop_n", [4, 8])
+	var out_r: Array = sc.get("outcrop_radius_m", [0.6, 2.0])
+	var trail_r: Array = sc.get("trail_radius_m", [0.3, 1.2])
+	var trail_c: Array = sc.get("trail_chance", [0.3, 0.8])
+	var step: float = maxf(float(sc.get("trail_step_m", 8.0)), 1.0)
+
+	for v in resource_context.call("metal_veins_near", mid.x, mid.y, cell_m * 0.75):
+		var vid: int = int(v["id"])
+		var head: Vector2 = Vector2(float(v["x"]), float(v["z"]))
+		var dir: Vector2 = v["dir"]
+		var spots: Array = []   # [slot, point, radius (-1: by depth), metres along]
+
+		if bool(v.get("hidden", false)):
+			for i in mini(int(round(lerpf(float(out_n[0]), float(out_n[1]), ResourceContextScript.unit(vid, 11)))), 8):
+				var off: Vector2 = Vector2.from_angle(ResourceContextScript.unit(vid, 20 + i) * TAU) * float(sc.get("outcrop_r_m", 6.0)) * sqrt(ResourceContextScript.unit(vid, 40 + i))
+				spots.append([i, head + off, lerpf(float(out_r[0]), float(out_r[1]), ResourceContextScript.unit(vid, 60 + i)), 0.0])
+
+		for i in mini(int(float(v["length"]) / step), 247):
+			var t: float = (float(i) + 0.5) * step
+
+			if ResourceContextScript.unit(vid, 100, int(t / float(sc.get("stretch_m", 40.0)))) >= float(sc.get("trail_on", 0.6)):
+				continue   # a gap in the trail
+
+			spots.append([8 + i, head + dir * t + dir.orthogonal() * (ResourceContextScript.unit(vid, 200 + i) * 2.0 - 1.0) * float(v["r"]), -1.0, t])
+
+		var line_y: float = NAN   # the vein line's height at its head, from the landscape grid (a rough height: signs are a hint)
+
+		for s in spots:
+			var p: Vector2 = s[1]
+
+			if floori(p.x / cell_m) != cell.x or floori(p.y / cell_m) != cell.y:
+				continue
+
+			var y: float = float(ground.call(p.x, p.y))
+
+			if is_nan(y) or y < 1.0 or (wet.is_valid() and bool(wet.call(Vector3(p.x, y, p.y), 0.0))) or spawn_blocked(p.x, p.y):
+				continue
+
+			var radius: float = float(s[2])
+			var slot: int = int(s[0])
+
+			if radius < 0.0:
+				if is_nan(line_y):
+					line_y = float(resource_context.call("ground_at", head.x, head.y)) - float(v.get("top", 1.0))   # no tile read, the same every load
+
+				var share: float = 1.0 - maxf(y - (line_y - float(v["dip"]) * float(s[3])), 0.0) / max_depth
+
+				if share <= 0.0 or ResourceContextScript.unit(vid, 300 + slot) >= lerpf(float(trail_c[0]), float(trail_c[1]), share):
+					continue
+
+				radius = lerpf(float(trail_r[0]), float(trail_r[1]), share)
+
+			var key: int = SIGN_KEY | ((vid & 0x3fffffff) << 8) | slot
+			var row: Dictionary = {"radius": radius, "yaw": ResourceContextScript.unit(vid, 400 + slot) * 360.0, "ang": _rock_shape(float(resource_context.call("journey_at", p.x, p.y)), false, key)}
+			_set_boulder_ore(row, str(v["metal"]), key)
+			row["grade"] = float(grades[0][1])
+			row["vein"] = 1
+			var left: int = _boulder_left_of(key, row)
+
+			if left <= 0:
+				continue
+
+			_items[_next_id] = {"number": 0, "count": left, "pos": _rock_settled(Vector3(p.x, y, p.y), BoulderWear.size_left(float(row["radius"]), left, int(row["total"]))), "left": 1.0e9, "scatter": key, "boulder": row}
+			_next_id += 1
 
 
 # A pocket's rock (distribution pocket_rock): small, its stones and the grade of its find; what is left of it keeps under its key.
