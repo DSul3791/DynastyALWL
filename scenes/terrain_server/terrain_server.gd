@@ -1223,7 +1223,8 @@ func _ready() -> void:
 
 			if tribes.refuse(peer, npc_id, false) == "":   # a refused deal (an angry tribe) has said why once: no window again
 				trade.open(peer, npc_id))   # the window is sent again with the new demand
-	items.npc_name = func(id): return tribes.name_of_rep(id) if tribes.name_of_rep(id) != "" else str(npcs.npcs.get(id, {}).get("name", id))   # a tribe's standing is named for the tribe
+	items.npc_name = func(id): return town_work.rep_group_name(str(id)) if str(id).contains(":") and town_work.rep_group_name(str(id)) != "" else (tribes.name_of_rep(id) if tribes.name_of_rep(id) != "" else str(npcs.npcs.get(id, {}).get("name", id)))   # a tribe's standing is named for the tribe; a town's and its temple's for the town
+	items.rep_town = town_work.rep_town   # R-SOCIAL-REPUTATION: a townsperson's view of a player includes the player's standing with the town and its temple
 	dialogue.hour_now = func(): return game_clock.hour()
 	@warning_ignore("confusable_local_declaration")
 	dialogue.send_say = func(peer, id, npc_name, text, voice, choices, ends): net.npc_say.rpc_id(peer, id, npc_name, text, voice, choices, ends)
@@ -5151,3 +5152,4 @@ func _night_skip_frame() -> void:
 		_night_frames = 0
 		_night_cost_usec = 0
 		_night_worst_usec = 0
+

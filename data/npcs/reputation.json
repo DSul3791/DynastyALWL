@@ -1,6 +1,9 @@
 {
 	"note": "Reputation (Dave 2026-10-21). Each NPC keeps a score for each player. A dialogue effect {\"add_rep\": n} adds points for THAT NPC (capped at max_points). Ranks come from the score: the highest rank whose `at` is not above it. Dialogue conditions: {\"min_rep\": points} or {\"rank\": \"Friend\"} (this rank or better) unlock choices and quests; a bark kind with the rank in lower case (greeting_friend) is preferred over the plain one; price_mult scales what an NPC charges (trainer lessons) by rank. Shown on the Tab character screen.",
 	"max_points": 30,
+	"town_share": 0.5,
+	"temple_share": 0.25,
+	"town_note": "R-SOCIAL-REPUTATION (TODO.md G7, slice 1): a townsperson's view = own points + floor(town standing x town_share) + floor(temple standing x temple_share), capped at max_points. A deed with a townsperson also adds its points to the town standing (key town:<id>), once a game day for each NPC. A temple gift adds to the temple standing (temple:<id>) once a game day. An NPC's town: its staff town, else the town whose reserved land holds its home or own spot. Goblin tribes are not in a town.",
 	"ranks": [
 		{"name": "Stranger", "at": 0},
 		{"name": "Known", "at": 2},
