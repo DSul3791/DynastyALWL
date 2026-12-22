@@ -805,6 +805,16 @@ func _step_wary(npc: Dictionary, w: Dictionary, dt: float) -> bool:
 func _step_chore(npc: Dictionary, plan: Dictionary, dt: float) -> void:
 	npc["away"] = bool(plan.get("away", false))
 
+	if plan.has("floor_y"):   # a town worker inside the inn: its floor, the stairs rising under him (server_town._floor_y)
+		npc["floor_y"] = float(plan["floor_y"])
+
+		if not npc.has("floor_gh"):
+			npc["floor_gh"] = func(_x, _z): return float(npc.get("floor_y", 0.0))
+
+		npc["pos"].y = float(plan["floor_y"])
+	elif npc.has("floor_y"):
+		npc.erase("floor_y")
+
 	if npc["away"]:
 		npc["speed"] = 0.0
 		npc["state"] = STAND
@@ -870,7 +880,7 @@ func _move(npc: Dictionary, goal: Vector3, top: float, dt: float, look: Vector3)
 	var left: float = Vector2(goal.x - npc["pos"].x, goal.z - npc["pos"].z).length()
 	var speed: float = move_toward(float(npc.get("speed", 0.0)), minf(top, left * 1.5 + 0.3), accel_mps2 * dt)
 	npc["speed"] = speed
-	var r: Dictionary = Steering.step(npc["pos"], goal, maxf(speed, 0.1), dt, ground_height, blocked, float(cfg.get("arrive_m", 0.4)), npc["heading"])
+	var r: Dictionary = Steering.step(npc["pos"], goal, maxf(speed, 0.1), dt, npc["floor_gh"] if npc.has("floor_y") else ground_height, blocked, float(cfg.get("arrive_m", 0.4)), npc["heading"])   # inside a town building: its floor (floor_y)
 
 	if r["moved"]:
 		npc["pos"] = r["pos"]
