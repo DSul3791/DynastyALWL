@@ -1,0 +1,104 @@
+extends SceneTree
+
+# Survival audit fixes (22 Dec 2026): a full stomach refuses food once the overeat allowance is used; the night skip refreshes only those
+# still asleep at its end, and not another character on a reused peer id; a fire restored at a start is not put out by rain before its cover is known.
+#   godot --headless --path . --script res://src/worldgen/tools/test_survival_audit.gd
+
+const ItemTableScript := preload("res://src/shared/item_table.gd")
+const ItemsScript := preload("res://src/stream/server_items.gd")
+const Net := preload("res://src/stream/terrain_net.gd")
+
+var failures: int = 0
+var said: Array = []
+var clock: Array = [22.0 * 3600.0 + 100.0 * 86400.0]
+
+
+func check(ok: bool, what: String) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+
+	if not ok:
+		failures += 1
+
+
+func make(dir: String):
+	DirAccess.make_dir_recursive_absolute(dir)
+
+	for file in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + "/" + file)
+
+	var items = ItemsScript.new()
+	items.send_full = func(_p, _b): pass
+	items.send_slots = func(_p, _b): pass
+	items.send_world_items = func(_p, _a, _r): pass
+	items.send_notice = func(_p, t): said.append(str(t))
+	items.ground_height = func(_x, _z): return 10.0
+	items.cover_at = func(_p): return 1.0
+	items.game_seconds = func(): return clock[0]
+	items.setup(ItemTableScript.load_default(), dir)
+	return items
+
+
+func _init() -> void:
+	# Overeating: the stomach stops at its cap, the surplus goes to the body, up to the allowance; then food is refused and kept.
+	var items = make("user://test_survival_audit")
+	items.peer_connected_hello(1, "survaudit0001")
+	items.report_position(1, Vector3(0.0, 10.0, 0.0))
+	var stew: int = items.table.number_of("hunters_stew")
+	items.action(1, Net.ACT_ADMIN_GIVE, stew, 0, 20, Vector3.ZERO)
+	var v: Dictionary = items.vitals_of(1)
+	var cap: float = float(items._vitals_cfg.get("stomach_cap_kcal", 2400))
+	v["fed"] = cap
+	var eaten: int = 0
+
+	for _i in 20:
+		var before: int = items.inventory_of(1).count_of(stew)
+		items._last_eat.clear()
+		items.action(1, Net.ACT_EAT, items.inventory_of(1).numbers.find(stew), 0, 0, Vector3.ZERO)
+
+		if items.inventory_of(1).count_of(stew) < before:
+			eaten += 1
+		else:
+			break
+
+	check(eaten > 0 and eaten < 20 and said.has("You cannot eat another bite."), "a full stomach takes the allowance, then refuses (%d eaten)" % eaten)
+	check(float(v["fed"]) <= cap and float(v.get("over_kcal", 0.0)) > 0.0, "the stomach stays at its cap; the surplus is counted")
+
+	# Night skip: a sleeper who woke during it, and a new character on a sleeper's peer id, are not refreshed.
+	items = make("user://test_survival_audit_night")
+	said.clear()
+	items.night_skip = func(_peers: Array) -> float: return 600.0
+	items.peer_connected_hello(1, "survaudit0011")
+	items.peer_connected_hello(2, "survaudit0012")
+	items.peer_connected_hello(3, "survaudit0013")
+	items.report_position(1, Vector3(0.0, 10.0, 0.0))
+	items.report_position(2, Vector3(3.0, 10.0, 0.0))
+	items.report_position(3, Vector3(6.0, 10.0, 0.0))
+
+	for p in [1, 2, 3]:
+		items._stance[p] = 3
+		items._asleep[p] = {"rested": 0.0, "t": 0.0}
+		items.vitals_of(p)["energy"] = 30.0
+
+	items._all_asleep = true
+	items._all_asleep_since = Time.get_ticks_msec() - 10000
+	items._night_skip_tried = -100000
+	items._night_skip_check()
+	check(items.night_skipping(), "the skip starts")
+	items._asleep.erase(2)   # player 2 woke during the skip
+	items.peer_left(3)
+	items.peer_connected_hello(3, "survaudit0099")   # peer 3 is now another character (a reused peer id), awake
+	items.report_position(3, Vector3(6.0, 10.0, 0.0))
+	items.vitals_of(3)["energy"] = 30.0
+
+	while items.night_skipping():
+		clock[0] += minf(items._night_left, items.NIGHT_SKIP_STEP_S) * 24.0
+		items.night_skip_step()
+
+	items.night_skip_finish()
+	check(float(items.vitals_of(1)["energy"]) == 100.0, "the one still asleep wakes refreshed")
+	check(float(items.vitals_of(2)["energy"]) < 100.0, "the one who woke during the skip is not refreshed")
+	check(float(items.vitals_of(3)["energy"]) < 100.0, "another character on a reused peer id is not refreshed")
+	check(said.count("The night passes. You wake at dawn, refreshed.") == 1, "only the sleeper is told (%d)" % said.count("The night passes. You wake at dawn, refreshed."))
+
+	print("survival audit: %d failures" % failures)
+	quit(1 if failures > 0 else 0)

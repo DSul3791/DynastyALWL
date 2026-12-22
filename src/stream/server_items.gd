@@ -993,8 +993,14 @@ func _in_drawn_solid(drawn: Array, at: Vector3) -> bool:
 
 # The server is closing with players still in (an admin stop, a reset, the window of a hosted game): their spots now, as a disconnect (DECISIONS collapse-offline 5).
 func note_spots_on_close() -> void:
+	var paused: Dictionary = {}
+
 	for peer in _peer_key.keys():
 		_note_spot(peer, "disconnect")
+
+		if not paused.has(str(_peer_key[peer])):   # survival audit 22 Dec 2026: the food effects stop over a server stop too, as at a logout (peer_left)
+			paused[str(_peer_key[peer])] = true
+			FoodEffects.pause(_food_of(peer), _now_game_s())
 
 
 func peer_left(peer: int) -> void:
@@ -1021,6 +1027,8 @@ func peer_left(peer: int) -> void:
 	_carts.peer_left(peer)   # a cart being pulled parks where it is
 	_rafts.peer_left(peer)   # a raft's tiller is let go: its sail furls
 	var key_left: String = str(_peer_key.get(peer, ""))
+	_cold_level.erase(peer)   # survival audit 22 Dec 2026: a new connection on this peer id starts with no cold message level
+	_symptom_in.erase(peer)
 
 	var still_in: bool = not _peer_key.keys().filter(func(p): return p != peer and str(_peer_key[p]) == key_left).is_empty()   # the same character back on a new connection (a rejoin before the old one timed out)
 
@@ -13169,7 +13177,7 @@ func _load_world_items() -> void:
 			if saved_state == 2:   # before protocol 19: an out fire is empty ashes, or loaded when it still has wood
 				saved_state = 9 if float(row[7]) > 0.0 else 8
 
-			entry["fire"] = {"state": saved_state, "burn_left": float(row[7]), "covered": false, "recheck": 0.0}
+			entry["fire"] = {"state": saved_state, "burn_left": float(row[7]), "covered": true, "recheck": COVER_RECHECK_S}   # survival audit 22 Dec 2026: at a start the cover is not known yet (no flora or cave tile near a player): taken as covered for the first recheck, so rain does not put out a cave or tree fire at once
 
 			if row.size() > 10 and typeof(row[10]) == TYPE_ARRAY and (row[10] as Array).size() == 3:   # before fire tiers the one counter is split by the fire's size
 				entry["fire"]["wood"] = {"log": float(row[10][0]), "firewood": float(row[10][1]), "weak": float(row[10][2])}
@@ -28677,6 +28685,9 @@ func _fire_burn_tick(peer: int, v: Dictionary, spent: float) -> void:
 		return
 
 	if was < BURN_AFTER_S:
+		if _asleep.has(peer) and not _forced_sleep(peer):
+			_wake(peer, "The heat wakes you.")   # survival audit 22 Dec 2026: a sleeper by the fire burned down to 1 health and slept on (a blow or smoke wakes)
+
 		_say(peer, "You are burning! Get out of the fire.")
 		if not _asleep.has(peer) and _guide_now() - float(_voice_at.get(peer, -1.0e9)) >= HELLO_GAP_S:
 			think(peer, "burn")   # "Ow, that's hot" (Dave 10 Dec 2026, R-HUD-INNER-VOICE-HINTS)
@@ -32805,7 +32816,8 @@ func _obstacle_buckets(seen: Dictionary, pad: float) -> Dictionary:
 
 # What stands round a hoe grid: {"pieces": [[flat position, half its footprint]], "boulders": [[flat position, radius now]], "trees": [[flat position, trunk radius]],
 # "stones": [[world id, flat position]] the small loose rocks (scatter stone, flint and ore) a confirming click picks up}.
-func _till_obstacles(centre: Vector3, reach: float) -> Dictionary:
+# `planting`: plant_grid skips greenhouse glass and Cold frames, which stand over the beds they keep warm.
+func _till_obstacles(centre: Vector3, reach: float, planting: bool = false) -> Dictionary:
 	var seen: Dictionary = {"pieces": [], "boulders": [], "trees": [], "stones": []}
 
 	for id in _items:
@@ -32821,6 +32833,9 @@ func _till_obstacles(centre: Vector3, reach: float) -> Dictionary:
 		elif it.has("struct"):
 			var kind: String = str(it["struct"]["kind"])
 			var def: Dictionary = _structures.get(kind, {})
+
+			if planting and (FarmRules.GLASS_KINDS.has(kind) or kind == "wooden_cold_frame"):
+				continue
 
 			if not _is_plot_kind(kind) and not bool(def.get("walkover", false)):
 				seen["pieces"].append([flat, Vector2(float(def.get("footprint_x", 1.0)), float(def.get("footprint_z", 1.0))) * 0.5, float(it["struct"].get("yaw", 0.0))])
@@ -33255,7 +33270,7 @@ func plant_grid(peer: int, inv, held_slot: int, number: int, code: int, at: Vect
 	var reach: float = Vector2(float(w), float(d)).length() * step * 0.5 + 2.0
 	var edits: Array = (edits_near.call(at, reach + 1.0) if edits_near.is_valid() else []) as Array
 	var grid: Dictionary = _edit_buckets(edits)
-	var seen: Dictionary = _till_obstacles(at, reach)
+	var seen: Dictionary = _till_obstacles(at, reach, true)
 	var beds: Array = []
 
 	for id in _items:
@@ -33675,8 +33690,8 @@ func _crops_tick() -> void:
 				_dirty = true
 
 			if winter:
-				if crop_stage(crop) == 0 and not bool(def.get("overwinters", false)) and not def.has("regrow_days") and not glass and not _cold_frame_over(_bed_key_pos(key)):   # a Cold frame over the square metre keeps the frost off (TODO W2, coordinator 13 Dec 2026)   # a young planted bush (regrow_days) sits out the winter too   # overwinters (data): winter wheat, rye and autumn onions sit out the frost as seedlings and grow on in spring
-					_crops.erase(key)   # frost kills a seedling
+				if crop_stage(crop) == 0 and not bool(def.get("overwinters", false)) and not bool(def.get("perennial", false)) and not def.has("regrow_days") and not glass and not _cold_frame_over(_bed_key_pos(key)):   # a Cold frame over the square metre keeps the frost off (TODO W2, coordinator 13 Dec 2026)   # a young planted bush (regrow_days) sits out the winter too   # overwinters (data): winter wheat, rye and autumn onions sit out the frost as seedlings and grow on in spring
+					_crops.erase(key)   # frost kills a seedling (survival audit 22 Dec 2026: not a perennial bush, sown in autumn and young at the first frost)
 					_dirty = true
 					break
 
@@ -34170,6 +34185,7 @@ var _all_asleep_since: int = 0          # msec when the last of them fell asleep
 var _night_skip_tried: int = -100000    # msec of the last ask (once a second while everyone sleeps)
 var _night_left: float = 0.0            # real seconds of the night still to pass; > 0 while skipping
 var _night_sleepers: Array = []
+var _night_keys: Dictionary = {}       # sleeper peer -> its character key when the skip began (a peer id can be reused by a new connection)
 var _night_aborted: bool = false       # the skip stopped short (no sleeper left asleep): nobody is told it is dawn
 
 
@@ -34232,6 +34248,10 @@ func _night_skip_check() -> void:
 	if real_s > 0.0:
 		_night_left = real_s
 		_night_sleepers = peers.duplicate()
+		_night_keys = {}
+
+		for p in peers:
+			_night_keys[p] = str(_peer_key.get(p, ""))
 		print("night skip: %d asleep, %.0f real s (%.1f game h) to pass" % [peers.size(), real_s, real_s * GAME_RATE / 3600.0])   # a server log line
 
 
@@ -34253,9 +34273,9 @@ func night_skip_step() -> float:
 		return 0.0
 
 	var step: float = minf(_night_left, NIGHT_SKIP_STEP_S)
-	_night_left -= step
 	_slow_tick(step, Time.get_ticks_usec(), false)
 	_vitals_tick(step, present)   # only the sleepers: a player who joined during the skip is not charged the night
+	_night_left -= step   # after the vitals (survival audit 22 Dec 2026): at 0 already, the last step woke a sleeper with a second wake line
 	return step
 
 
@@ -34266,8 +34286,8 @@ func night_skip_finish() -> void:
 	_traps.tick(float(_traps.cfg.get("check_s", 30.0)))   # the night's catches, rolled once now that the hours have passed
 
 	for peer in _night_sleepers:
-		if _night_aborted or not _peer_key.has(peer):
-			continue
+		if _night_aborted or not _peer_key.has(peer) or str(_peer_key[peer]) != str(_night_keys.get(peer, "")) or not (_asleep.has(peer) or _cold_out.has(peer)):
+			continue   # survival audit 22 Dec 2026: one who woke during the skip, or another character on a reused peer id, is not refreshed
 
 		var v: Dictionary = vitals_of(peer)
 
@@ -34289,6 +34309,7 @@ func night_skip_finish() -> void:
 		_sync_energy(peer, true)
 
 	_night_sleepers = []
+	_night_keys = {}
 	_night_aborted = false
 	save_soon()
 
@@ -38889,7 +38910,9 @@ func _eat(peer: int, inv, slot: int, choice: int = 0, platter: int = 0) -> void:
 	var cap: float = float(_vitals_cfg.get("stomach_cap_kcal", 2400))
 	var limit: float = cap * (1.0 + float(_vitals_cfg.get("overeat_allowance", 0.25)))
 
-	if kcal > 0 and heal <= 0 and float(v["fed"]) >= limit - 1.0:
+	var over: float = float(v.get("over_kcal", 0.0)) if float(v["fed"]) >= cap - 1.0 else 0.0   # eaten past a full stomach since it was last under full
+
+	if kcal > 0 and heal <= 0 and float(v["fed"]) + over >= limit - 1.0:   # survival audit 22 Dec 2026: fed stops at cap, so a check on fed alone never refused a bite
 		_say(peer, "You cannot eat another bite.")
 		return
 
@@ -38909,7 +38932,10 @@ func _eat(peer: int, inv, slot: int, choice: int = 0, platter: int = 0) -> void:
 	if total > cap:
 		# Beyond a full stomach the surplus goes to the body.
 		v["weight"] = clampf(float(v["weight"]) + (total - cap) * float(_vitals_cfg.get("gain_efficiency", 0.8)) / float(_vitals_cfg.get("kcal_per_kg", 7700)), float(_vitals_cfg.get("min_weight_kg", 40)), float(_vitals_cfg.get("max_weight_kg", 150)))
+		v["over_kcal"] = over + total - cap   # the overeat allowance in use
 		total = cap
+	else:
+		v.erase("over_kcal")
 
 	v["fed"] = total
 	_raw_sickness(peer, item_id)
