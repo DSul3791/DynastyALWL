@@ -1,6 +1,6 @@
 # Your first 30 minutes (tutorial script)
 
-> **Historical record (22 Dec 2026).** This guide describes the game of late October 2026 and is out of date: recipes, the torch, the campfire, the hammer, the workbench and the goals have all changed. Do not use it to play or to check the game. The current player guide is the Game Wiki (`docs/wiki/`, built into the tester site) and the goals with their hints (`data/items/starter_goals.json`, `data/items/camp_goals.json`). Kept, not deleted, under the 15 Nov 2026 protection list (`docs/retirements.json`).
+> **Historical record (22 Dec 2026).** This guide describes the game of late October 2026 and is out of date: recipes, the torch, the campfire, the hammer, the workbench and the goals have all changed. Do not use it to play or to check the game. The current player guide is the Game Wiki (`docs/wiki/`, built into the tester site) and the goals with their hints (`data/items/starter_goals.json`, `data/items/camp_goals.json`).
 
 Written to become the in-game tutorial text. Every line states only what the game really does today (data of 2026-10-31 and the server code; see `PLAYTHROUGH_GUIDE.md` and `PLAYTHROUGH_FINDINGS.md` for the evidence). Each step has a **trigger** (when to show it), the **line** (the text, second person, short), and a **check** (what the game must see for the step to be done). Numbers are the real recipe numbers; if a recipe changes, `art/playthrough/status_check.py` and `PLAYTHROUGH_CHAPTERS.md` show it.
 

@@ -168,6 +168,13 @@
 		"witness_leaves": "Dark leathery leaves of the old witness tree. Not for eating.",
 		"wolfsbane_roots": "Dark turnip-like roots of wolfsbane. Poisonous: do not eat. Nothing uses it yet.",
 		"wood": "Plain cut branches and trunk wood. Burns, or is worked into tools and frames.",
-		"yarrow": "Feathery leaves and flat white flower heads. Packed on a wound to slow bleeding."
+		"yarrow": "Feathery leaves and flat white flower heads. Packed on a wound to slow bleeding.",
+		"thatch": "Bundled dry grass and reed. Roofs, walls and beds are made of it.",
+		"bedding": "Soft dry stuff to lie on. A bed is stuffed with it.",
+		"straw": "Dry grass stalks. Good for bedding and thatch.",
+		"reed_stems": "Long hollow stems of reed. Woven or bundled.",
+		"tinder": "Fine dry stuff that takes a spark. Two thatch make two.",
+		"stuffing": "Soft fluff for filling a bed or a pack. Nothing uses it yet.",
+		"fibre": "Tough plant strands. Twisted into twine."
 	}
 }

@@ -18,7 +18,6 @@ Usage:
     python3 tools/sync_text_sources.py --write   # rewrite the two files
 tools/check_player_text.py calls drift() and fails on any line it returns.
 """
-import ast
 import json
 import pathlib
 import re
@@ -29,20 +28,13 @@ D = ROOT / "data" / "items"
 sys.path.insert(0, str(ROOT / "tools"))
 import wiki_howto  # noqa: E402
 
-MADE_LINE = re.compile(r"(Craft|Build with|Make |Cook |Hold a (hammer|knife), right click and pick )")
-USED_LINE = re.compile(r"Used in ")
+MADE_LINE = wiki_howto.MADE_LINE
+USED_LINE = re.compile(r"Used (in|to build) ")   # "Used to build X" is an older form of the same line
 
 
 def _load(name):
     with open(D / name, encoding="utf8") as f:
         return json.load(f)
-
-
-def _always_known():
-    """The first-hour texts gen_gathered_items.py writes over gathered_text.json (its ALWAYS_KNOWN dict, read without running it)."""
-    src = (ROOT / "tools" / "gen_gathered_items.py").read_text(encoding="utf8")
-    m = re.search(r"^ALWAYS_KNOWN = (\{.*?^\})", src, re.S | re.M)
-    return set(ast.literal_eval(m.group(1))) if m else set()
 
 
 def _synced():
@@ -53,10 +45,9 @@ def _synced():
     enc = _load("encyclopedia.json")
     diffs = []
 
-    keep_out = _always_known()
     for key, old in text["descriptions"].items():
         new = gathered.get(key, {}).get("description")
-        if new and key not in keep_out and new != old:
+        if new and new != old:
             diffs.append("gathered_text.json %s: %r is not the game's %r" % (key, old, new))
             text["descriptions"][key] = new
 
@@ -74,7 +65,7 @@ def _synced():
         lines = list(dict.fromkeys(sum((made.get(k, []) for k in twins), [])))
         world = [h for h in e.get("how_to_get", []) if not MADE_LINE.match(h) and not h.startswith("Not yet")]
         get = lines + world
-        if get and get != e.get("how_to_get", []):
+        if get != e.get("how_to_get", []):
             diffs.append("encyclopedia.json %s how_to_get: %s is not %s" % (key, e.get("how_to_get"), get))
             e["how_to_get"] = get
         spent = sorted(set(sum((used.get(k, []) for k in twins), [])) - {it.get("name")})

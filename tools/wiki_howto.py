@@ -25,6 +25,8 @@ OWN_GET = {
 SKIP = {"vegetable", "path_patch", "net_trap_set"}   # a recipe group name, trodden ground and a set trap: not items you get
 NO_TIP = {"tin_ore"}   # the goal hint tells where a rare thing lies: keep the mystery (Dave 7 Dec 2026)
 GROUND = {"soil", "sand", "gravel"}
+# A how-to-get line that says how to make it, old ("Craft ...", "Build with ...") or as made_and_used writes it; any other line is a world source.
+MADE_LINE = re.compile(r"(Craft|Build with|Make |Cook |Hold a (hammer|knife), right click and pick )")
 TEAM_TEXT = re.compile(r"planned|retired|old saves|backlog|code|blueprint uses", re.I)   # item_uses lines meant for the team
 
 
@@ -79,8 +81,6 @@ def entries(load, items):
 	"""Returns a list of {key, name, desc, get: [..], use: [..], tip, retired_ids} sorted A-Z. load(name) reads data/items/<name>."""
 	items = dict(load("gathered.json")["items"], **items)   # plant yields live in their own table
 	items.setdefault("water", {"name": "Water", "retired": True})   # drawn from a river or lake, never a pack item of its own
-	recipes = load("recipes.json")["recipes"]
-	blueprints = load("blueprints.json")["blueprints"]
 	structures = load("structures.json")["structures"]
 	enc = load("encyclopedia.json")["items"]
 	uses_note = load("item_uses.json")["uses"]
@@ -151,7 +151,7 @@ def _rows(items, enc, made, used, uses_note, crops, fish, tips):
 		seen.add(it["name"])
 		twins = [k for k, v in items.items() if v["name"] == it["name"] and not v.get("retired")]   # a kit and its placed piece share a name
 		world = [h if h.endswith(".") else h + "." for h in e.get("how_to_get", [])
-			if not re.match(r"(Craft|Build with|No longer|Not yet|Make |Cook |Hold a (hammer|knife), right click and pick )", h)]   # made lines come from the data below (tools/sync_text_sources.py copies them into encyclopedia.json)
+			if not MADE_LINE.match(h) and not re.match(r"(No longer|Not yet)", h)]   # made lines come from the data (made_and_used)
 		if key in NO_TIP:   # no "where" for a rare thing: cut the place clause
 			world = [re.sub(r", which lies [^.]*", "", h) for h in world]
 		get = list(dict.fromkeys(sum((made.get(k, []) for k in twins), []) + world))

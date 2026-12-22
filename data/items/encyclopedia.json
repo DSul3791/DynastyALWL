@@ -2033,8 +2033,7 @@
 				"Used in Superior - Triangle foundation",
 				"Used in Vice",
 				"Used in Whetstone",
-				"Used in Wooden - Workbench",
-				"Used to build Hand mill"
+				"Used in Wooden - Workbench"
 			],
 			"obtainable_now": true
 		},
@@ -3002,10 +3001,7 @@
 				"Used in Wooden - Trough",
 				"Used in Wooden beehive",
 				"Used in Wooden pin",
-				"Used in Wooden shingle",
-				"Used to build Large gardening plot",
-				"Used to build Medium gardening plot",
-				"Used to build Small gardening plot"
+				"Used in Wooden shingle"
 			],
 			"obtainable_now": true
 		},
@@ -3302,10 +3298,7 @@
 				"Used in Sturdy - Roof corner",
 				"Used in Sturdy - Triangle foundation",
 				"Used in Sturdy - Triangle roof 45",
-				"Used in Sturdy - Triangle roof 65",
-				"Used to build Stone - Forge",
-				"Used to build Oven",
-				"Used to build Clay hearth"
+				"Used in Sturdy - Triangle roof 65"
 			],
 			"obtainable_now": true
 		},
@@ -4743,8 +4736,6 @@
 				"Used in Superior - Wall 2x4",
 				"Used in Superior - Window 2x2",
 				"Used in Superior - Window 2x4",
-				"Used to build Oven",
-				"Used to build Clay hearth",
 				"Built into the Superior pieces (walls, foundations, doorways and more), the Brick - Forge, the Clay hearth and the Oven."
 			],
 			"obtainable_now": true
@@ -4966,12 +4957,7 @@
 				"Used in Sawmill",
 				"Used in Small resource bin",
 				"Used in Warehouse crate",
-				"Used in Water wheel",
-				"Used to build Large gardening plot",
-				"Used to build Medium gardening plot",
-				"Used to build Small gardening plot",
-				"Used to build Sawmill",
-				"Used to build Woodworking table"
+				"Used in Water wheel"
 			],
 			"obtainable_now": true
 		},
@@ -5162,8 +5148,7 @@
 				"Make at the Stone - Workbench: 20 Plank, 80 Iron nails, 4 Tar."
 			],
 			"used_for": [
-				"Used in Sawmill",
-				"Used to build Sawmill"
+				"Used in Sawmill"
 			],
 			"obtainable_now": true
 		},
@@ -15573,9 +15558,7 @@
 				"Used in Superior - Window 2x4",
 				"Used in Tool cabinet",
 				"Used in Wardrobe",
-				"Used in Warehouse desk",
-				"Used to build Sawmill",
-				"Used to build Woodworking table"
+				"Used in Warehouse desk"
 			],
 			"obtainable_now": true
 		},

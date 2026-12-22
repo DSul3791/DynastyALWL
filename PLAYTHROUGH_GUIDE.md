@@ -1,6 +1,6 @@
 # Dynasty: your first days, from nothing to a shelter, tools and weapons
 
-> **Historical record (22 Dec 2026).** This guide describes the game of late October 2026 and is out of date: recipes, the torch, the campfire, the hammer, the workbench and the goals have all changed. Do not use it to play or to check the game. The current player guide is the Game Wiki (`docs/wiki/`, built into the tester site) and the goals with their hints (`data/items/starter_goals.json`, `data/items/camp_goals.json`). Kept, not deleted, under the 15 Nov 2026 protection list (`docs/retirements.json`).
+> **Historical record (22 Dec 2026).** This guide describes the game of late October 2026 and is out of date: recipes, the torch, the campfire, the hammer, the workbench and the goals have all changed. Do not use it to play or to check the game. The current player guide is the Game Wiki (`docs/wiki/`, built into the tester site) and the goals with their hints (`data/items/starter_goals.json`, `data/items/camp_goals.json`).
 
 A walkthrough for a brand-new player, written second person, derived from the game's own data and server code (build of 2026-10-30, branch DailyDev_20261029). Every number below is read from `data/items/*.json` or the server code, not guessed. Step numbers match the pictures in `art/playthrough/` and the rows in `PLAYTHROUGH_FINDINGS.md`.
 
