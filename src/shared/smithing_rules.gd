@@ -173,9 +173,9 @@ static func value_mult(item_inst: Dictionary) -> float:
 	return (1.0 + float(c.get("value", 0.0)) * float(item_inst.get("craft", 0))) * (1.0 + float(c.get("qual_value", 0.0)) * float(item_inst.get("qual", 0)) / 100.0)
 
 
-# True for a Masterwork: a rolled quality of craft masterwork_qual (+75 %) or more (G8 Master crafting).
-static func is_masterwork(item_inst: Dictionary) -> bool:
-	return int(item_inst.get("qual", 0)) >= int(cfg().get("craft", {}).get("masterwork_qual", 75))
+# True for a Superb piece (not the Master smithy's masterwork +1/+2): a rolled quality of craft superb_qual (+75 %) or more (G8 Master crafting).
+static func is_superb(item_inst: Dictionary) -> bool:
+	return int(item_inst.get("qual", 0)) >= int(cfg().get("craft", {}).get("superb_qual", 75))
 
 
 # True for a row a craft rolls a quality bonus for and Deconstruct takes apart: one unstackable tool, weapon or armour piece with durability.

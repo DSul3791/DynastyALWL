@@ -278,19 +278,19 @@ func _init() -> void:
 	inv.add(c_axe, 1, 5, {"qual": -20})
 	items.action(1, Net.ACT_DECONSTRUCT, slot_with(inv, c_axe, {"qual": -20}), 0, 0, Vector3.ZERO)
 	check(inv.count_of(c_axe) == 0 and inv.count_of(c_ingot) == ingots_before + 2 and inv.count_of(c_stick) == sticks_before + 1, "Deconstruct: the axe is gone, 2 Copper ingots and a Stick are back")
-	# G8 Master crafting (22 Dec 2026): the sale value follows the rolled quality; +75 % or more is a Masterwork; the island hears of it once a game day.
+	# G8 Master crafting (22 Dec 2026): the sale value follows the rolled quality; +75 % or more is Superb; the island hears of it once a game day.
 	check(is_equal_approx(SmithingScript.value_mult({"qual": 100}), 1.5) and is_equal_approx(SmithingScript.value_mult({"qual": -50}), 0.75) and is_equal_approx(SmithingScript.value_mult({"craft": 1, "qual": 20}), 1.65)
 		and is_equal_approx(SmithingScript.value_mult({}), 1.0), "a +100 % piece sells for half again, a -50 % piece a quarter lower; a Master smithy +1 adds as before")
-	check(SmithingScript.is_masterwork({"qual": 75}) and not SmithingScript.is_masterwork({"qual": 74}) and not SmithingScript.is_masterwork({}), "+75 % or more is a Masterwork")
+	check(SmithingScript.is_superb({"qual": 75}) and not SmithingScript.is_superb({"qual": 74}) and not SmithingScript.is_superb({}), "+75 % or more is Superb")
 	var heard: Array = []
 	items.send_notice = func(p, t): heard.append([int(p), str(t)])
 	items._peer_key[2] = "g8_other"
-	items._masterwork_told(1, "Ada", "Copper - Axe", 82)
-	items._masterwork_told(1, "Ada", "Copper - Axe", 90)
-	items._masterwork_told(2, "", "Copper - Axe", 90)
+	items._superb_told(1, "Ada", "Copper - Axe", 82)
+	items._superb_told(1, "Ada", "Copper - Axe", 90)
+	items._superb_told(2, "", "Copper - Axe", 90)
 	items._peer_key.erase(2)
 	items.send_notice = func(_p, t): notices.append(str(t))
-	check(heard == [[2, "Ada made a Masterwork Copper - Axe (+82%)."]], "the other players hear of a Masterwork, once a game day a maker; no name, no word (%s)" % str(heard))
+	check(heard == [[2, "Ada made a superb Copper - Axe (+82%)."]], "the other players hear of a Superb piece, once a game day a maker; no name, no word (%s)" % str(heard))
 	var javelin: int = table.number_of("javelin")
 
 	if javelin > 0:
