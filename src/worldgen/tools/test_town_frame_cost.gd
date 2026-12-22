@@ -72,7 +72,7 @@ func _initialize() -> void:
 		var all_rows: Array = _pass(view)
 		full_us += Time.get_ticks_usec() - t0
 		view.close_off = false
-		_pass(view)   # builds the near rows when the walk has moved far enough (not timed: it runs once every 8 m)
+		_pass(view)   # files every row in its ground cells the first time (not timed: again only when the row count changes unseen)
 		t0 = Time.get_ticks_usec()
 		var near_rows: Array = _pass(view)
 		var took: int = Time.get_ticks_usec() - t0
