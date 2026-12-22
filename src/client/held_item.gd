@@ -1266,7 +1266,6 @@ signal blow_landing(id: int, at: Vector3)   # a blow this screen sees land on an
 var _paced_ms: int = -100000   # when the last blow went that the server takes (it keeps the same clock: a blow inside recover_ms is dropped and does not restart it)
 
 
-# One blow at the animal in front with whatever is in hand: the server checks the item, the reach and the pace, and answers a hit with hit_number.
 # True when a drawn person stands in front within the held item's reach (as _animal_aimed; the server judges whom it hits and what it
 # costs: ServerNpcs.npc_along, ServerItems.town_harm). No predicted hit: a person's blow shows nothing ahead of the server.
 func _person_aimed() -> bool:
@@ -1292,6 +1291,7 @@ func _person_aimed() -> bool:
 	return false
 
 
+# One blow at the animal in front with whatever is in hand: the server checks the item, the reach and the pace, and answers a hit with hit_number.
 func _melee_strike() -> void:
 	var seen: Array = seen_ms.call() if seen_ms.is_valid() else [0, 0]   # protocol 155: the blow is judged where this screen showed the animals
 
@@ -1606,7 +1606,7 @@ func mouse_button(button: int, pressed: bool) -> bool:
 
 	# A left click at an animal in reach strikes it with whatever is in hand (Dave 19 Nov 2026). The axe and pick strike at the impact of their
 	# swing (_strike); a spear jabs and a bow shoots as before; placing a piece or a blueprint, the hoe's list and the build screen keep their click.
-	if button == MOUSE_BUTTON_LEFT and pressed and not _is_axe() and not _is_spear() and not _is_bow() and not _blueprinting() and not _is_placeable() and not _pipe_hand() and not _hoe_menu_open and not blueprints.is_open and (not _animal_aimed().is_empty() or _person_aimed()):
+	if button == MOUSE_BUTTON_LEFT and pressed and not _is_axe() and not _is_spear() and not _is_bow() and not _blueprinting() and not _is_placeable() and not _pipe_hand() and not _hoe_menu_open and not blueprints.is_open and (not _animal_aimed().is_empty() or (_person_aimed() and not (_hammer_tier() > 0 and blueprints.mode in ["save", "repair", "clear"]))):   # a hammer repairing near a worker mends, it does not strike
 		_arm_play("use", 0.6)
 		_melee_strike()
 		return true

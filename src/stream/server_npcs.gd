@@ -638,7 +638,6 @@ func _defend(npc: Dictionary, dt: float) -> bool:
 	if d.is_empty():
 		return false
 
-
 	if not threats.is_valid() and _t >= _alarm_until:
 		return false
 
