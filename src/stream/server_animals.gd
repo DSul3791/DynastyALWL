@@ -1863,7 +1863,7 @@ func tick(delta: float) -> void:
 			trails.note(id, str(a["sp"]), a["pos"])
 
 		# Last, as it may take the animal out of the world: a set trap it walked up to (Dave 22 Nov 2026: traps cost nothing until an animal comes by).
-		if snare_pass.is_valid() and animals.has(id) and a["pos"] != was and not a.has("held") and int(a.get("state", 0)) != HIDDEN and not bool(a.get("in_cave", false)) and not a.has("fly") and not bool(a.get("perched", false)) and not a.has("soar_ang"):   # a circling flier or swimmer (soar) never walks into a trap
+		if snare_pass.is_valid() and animals.has(id) and a["pos"] != was and not a.has("held") and not a.has("hob") and not a.has("penned") and int(a.get("state", 0)) != HIDDEN and not bool(a.get("in_cave", false)) and not a.has("fly") and not bool(a.get("perched", false)) and not a.has("soar_ang"):   # a circling flier or swimmer (soar) never walks into a trap
 			snare_pass.call(id, str(a["sp"]), was, a["pos"])
 
 	sun_z = NAN   # the steps are done: what follows goes by the starter row's sun unless it says its own
@@ -1873,6 +1873,9 @@ func tick(delta: float) -> void:
 	_storm_ahead = storm_all
 
 	for id in gone:
+		if not animals.has(id):
+			continue   # taken out after it was marked (as in the step loop above)
+
 		if trails != null:
 			trails.forget(id)
 

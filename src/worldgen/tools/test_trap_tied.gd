@@ -74,5 +74,23 @@ func _init() -> void:
 
 	check(stepped and freed.size() == 1 and int(freed[0][0]) == 7 and not bool(freed[0][1]), "a net's catch that bleeds to death frees the net (%s)" % str(freed))
 	check(a.animals.has(late), "the tick goes on after others were taken out in it (without the guard the missing key is a script error, which the test runner fails)")
+
+	# A tied animal walking over a set trap does not spring it (a tame horse would break a pit cover or tear a net and be thrown out).
+	var passed: Array = []
+	a.snare_pass = func(id, _sp, _was, _now): passed.append(id)
+	a.trap_freed = Callable()
+	var tame: int = a.spawn("deer", AT.x + 20.0, AT.z, true)
+	a.animals[tame]["hob"] = Vector3(AT.x + 20.0, 10.0, AT.z)   # its home spot (a bowl, a pen)
+	var free_deer: int = a.spawn("deer", AT.x + 25.0, AT.z, true)
+
+	for n in 200:
+		for id in [tame, free_deer]:
+			if a.animals.has(id):
+				a.animals[id]["acc"] = 10.0   # step every tick
+
+		a.tick(0.1)
+
+	check(not passed.has(tame), "a tied animal's step does not roll the traps")
+	check(passed.has(free_deer) or not a.animals.has(free_deer), "a wild one's step still does (%d passes)" % passed.size())
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)
