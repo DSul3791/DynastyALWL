@@ -179,6 +179,12 @@ func _farmstead(town, items, t: Dictionary, job: Dictionary) -> void:
 	t["farmhouse"] = {"state": "build", "home": [c.x + 22.0, c.y]}
 	var sc: Dictionary = town.cfg["farm"]["farmstead"]
 	town._lay_farm_fence(t, sc)
+	check(str(t["farm_fence"].get("state", "")) == "laying" and (t["farm_fence"]["sites"] as Array).size() <= int(sc.get("fence_a_tick", 6)), "the fence is laid a few pieces a tick (%d)" % (t["farm_fence"]["sites"] as Array).size())
+
+	for i in 10:
+		if str(t["farm_fence"].get("state", "")) == "laying":
+			town._lay_farm_fence(t, sc)
+
 	var fjob: Dictionary = {}
 
 	for j in t["jobs"]:
@@ -195,6 +201,21 @@ func _farmstead(town, items, t: Dictionary, job: Dictionary) -> void:
 	farmer["ledger_extra"] = {"lease_price": 300, "lease_paid": 300, "lease_left": 0}
 	t["staff"] = ["town_9_npc9"]
 	t["centre"] = {"stone": [0.0, 0.0], "dir": 0.0, "half_m": 20.0}
+	var old_water: Callable = town.water_depth
+	town.water_depth = func(_p): return 1.0
+	var wet_spot: Dictionary = town._plan_spot(t, "farmhouse", 0)
+	town.water_depth = old_water
+	check(bool(wet_spot.get("taken", false)) and str(wet_spot.get("why", "")) == "its lot is in water", "a farmhouse spot in water is refused: Pax tries the next one (%s)" % str(wet_spot.get("why", "")))
+	town.water_depth = func(_p): return 1.0
+	var wet_barn: Dictionary = town._plan_spot(t, "barn", 0)
+	town.water_depth = old_water
+	check(bool(wet_barn.get("taken", false)) and str(wet_barn.get("why", "")) == "its lot is in water", "a barn spot in water is refused too (%s)" % str(wet_barn.get("why", "")))
+	var dry: Dictionary = town._plan_spot(t, "farmhouse", 0)
+	check(str(dry.get("why", "")) != "a player's building is near", "a dry farmhouse spot with no player building is not refused for one (%s)" % str(dry.get("why", "")))
+	items._items[990001] = {"pos": Vector3(float(dry["rect"]["x"]), 10.0, float(dry["rect"]["z"])), "struct": {"owner": "player_1"}}   # a player's building on the spot
+	var built_spot: Dictionary = town._plan_spot(t, "farmhouse", 0)
+	items._items.erase(990001)
+	check(bool(built_spot.get("taken", false)) and str(built_spot.get("why", "")) == "a player's building is near", "a farmhouse spot by a player's building is refused (%s)" % str(built_spot.get("why", "")))
 	t["works"] = ["blacksmith", "farm_fence"]
 	fjob["value_in"] = 120
 	town._farmstead_tick(t, town.cfg["farm"])
@@ -248,10 +269,9 @@ func _money(town, items, t: Dictionary, job: Dictionary) -> void:
 	var at: Vector3 = Vector3(float(t["farms"][0]["rect"]["x"]), 10.0, float(t["farms"][0]["rect"]["z"]))
 	var f: Dictionary = t["farms"][0]
 	f["last"]["0"] = "wheat"
-	check(not town._farm_buy_seed(t, job, f, 0, 1, false, at) and int(job.get("seed_day", -1)) == town._day(clock[0]), "a wheat block with one empty square metre: no turnip seed bought for it")
-	job.erase("seed_day")
-	check(town._farm_buy_seed(t, job, f, 0, 100, true, at) and str(job.get("bee_go", "")) == "seed", "an empty block, no seed: he walks to the yard")
-	check(town._farm_buy_seed(t, job, f, 0, 100, true, at) and int(job["stock"].get("turnip_seeds", 0)) == 3000 and int(farmer["purse"]) < purse, "he buys the block's turnip seed from the town (%s)" % str(t["log"].back()))
+	check(not town._farm_buy_seed(t, job, f, 0, 1, false, at) and int(job.get("seed_days", {}).get("0", -1)) == town._day(clock[0]), "a wheat block with one empty square metre: no turnip seed bought for it")
+	check(town._farm_buy_seed(t, job, f, 1, 100, true, at) and str(job.get("bee_go", "")) == "seed", "the other block, empty, no seed: he still walks to the yard (its own seed day)")
+	check(town._farm_buy_seed(t, job, f, 1, 100, true, at) and int(job["stock"].get("turnip_seeds", 0)) == 3000 and int(farmer["purse"]) < purse, "he buys the block's turnip seed from the town (%s)" % str(t["log"].back()))
 	var before: int = int(farmer["purse"])
 	town.trade = Kitchen.new()   # Marga's kitchen takes the meals' copper
 	town._buy_meals(farmer, 0)
