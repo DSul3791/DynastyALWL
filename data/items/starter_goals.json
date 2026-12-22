@@ -1109,14 +1109,15 @@
 			"stage": "start"
 		},
 		{
-			"id": "grind_flour",
-			"title": "Grind flour",
+			"id": "hand_mill",
+			"title": "Build a Hand mill",
 			"hint": "Hold the hammer, right click and pick Hand mill: 4 stones and 1 stick. At the Hand mill, grind grain into Flour: 5,500 grains of wheat or barley, 7,150 of oats or 8,350 of rye make 1 Flour. Flour makes bread and pottage.",
 			"after": [
 				"thresh_grain"
 			],
 			"check": {
-				"made_item": "flour",
+				"event": "placed",
+				"what": "quern",
 				"count": 1
 			},
 			"stage": "start"

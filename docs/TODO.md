@@ -74,7 +74,7 @@ F4. **Fish to the table goals.** Done 22 Dec 2026: "Cook a fish on the fire", "C
 
 ### Farming
 Farming goals are in dev (#2572). QA #136 (which plants give food) is in dev (#2576).
-G2. **Grain and bush goals.** Done 22 Dec 2026: "Thresh grain" and "Grind flour" teach the grain loop (R-FARM-GRAIN-LOOP); "Move a bush to your camp" teaches the pickaxe dig and replant. Not yet played.
+G2. **Grain and bush goals.** Done 22 Dec 2026: "Thresh grain" and "Build a Hand mill" teach the grain loop (R-FARM-GRAIN-LOOP); "Move a bush to your camp" teaches the pickaxe dig and replant. Not yet played.
 
 ### Logging
 Logging goals are in dev (#2572 and #2582: shoulder carry, log pile, Stone - Workbench, Sawmill).

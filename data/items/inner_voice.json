@@ -172,7 +172,7 @@
 		"sow_seed": "Seeds go in the bed. Grain has them in summer and autumn, and wild plants now and then.",
 		"harvest_crop": "Rain will water the crop. When it is ripe, I can take it.",
 		"thresh_grain": "Grain in the sheaf does me no good. I should beat it free.",
-		"grind_flour": "A hand mill would grind that grain into flour.",
+		"hand_mill": "A hand mill would grind that grain into flour.",
 		"replant_bush": "A berry bush dug up whole could grow again by my camp.",
 		"map_survey": "My map is still empty. I should walk out and see what is there.",
 		"map_mark": "I should mark the good places on my map, so I can find them again.",
