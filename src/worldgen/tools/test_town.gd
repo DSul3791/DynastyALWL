@@ -652,6 +652,17 @@ func _test_week() -> void:
 		works.append(town._work_day(103.0 * DAY + float(d) * DAY + 9.0 * 3600.0, t))
 
 	check(works == [true, true, true, true, true, false, false, true, true], "day 1 is the flag's day: 5 work days, then 2 days off (%s)" % str(works))
+	t["staff"] = ["wk_k", "wk_i", "wk_e", "wk_g"]   # Dave 22 Dec 2026: on days off only the inn, the temples and the guards work; the shops are closed
+	town.towns = [t]
+	town.staff = {"wk_k": {"id": "wk_k", "town": "wk", "role": "keeper"}, "wk_i": {"id": "wk_i", "town": "wk", "role": "innkeeper"},
+		"wk_e": {"id": "wk_e", "town": "wk", "role": "temple_keeper"}, "wk_g": {"id": "wk_g", "town": "wk", "role": "guard"}}
+	clock = 108.0 * DAY + 9.0 * 3600.0   # a day off, mid-morning
+	var off_day: Array = [town.trade_closed("wk_k") != "", town.trade_closed("wk_i"), town.trade_closed("wk_g"), town.trade_closed("hob"), town._day_off_shift(town.staff["wk_e"]), town._day_off_shift(town.staff["wk_k"])]
+	clock = 108.0 * DAY + 2.0 * 3600.0
+	var night_temple: bool = town._day_off_shift(town.staff["wk_e"])
+	clock = 107.0 * DAY + 9.0 * 3600.0   # a work day
+	check(off_day == [true, "", "", "", true, false] and not night_temple and town.trade_closed("wk_k") == "",
+		"on a day off the warehouse keeper's shop is closed, the inn trades, the temple keeper works her shift hours (%s, night %s)" % [str(off_day), str(night_temple)])
 
 
 # The crew calls the inn's room makes (ServerItems take_coins, inn_rented, rent_inn), with a purse of `coins` copper.
