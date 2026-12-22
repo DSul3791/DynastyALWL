@@ -9,6 +9,8 @@ const FrameProbe := preload("res://src/debug/frame_probe.gd")
 # to 15 m, every 2nd frame to 40 m, every 4th to 70 m, a held pose beyond. At most MAX_DRAWN are drawn (the nearest).
 
 const MAX_DRAWN := 20
+const MAKE_BUDGET_US := 8000   # on_rows makes new bodies for at most this long (at least 1 a call); the rest come with the next rows (4 Hz).
+                               # The camp's first rows made every body in one poll: a 657 ms join frame (camp_dusk, 22 Dec 2026).
 const STAND := 0
 const WALK := 1
 const SIT := 2
@@ -82,6 +84,7 @@ signal goblin_called(at: Vector3, mood: String, body: Node3D)   # a camp goblin 
 var goblin_maker: Callable       # (variant, look_seed) -> Node3D or null: a goblin tribe member's body (AnimalView.make_goblin), set by the client
 var _gap: float = 0.25           # recent seconds between rows, for MotionBuffer
 var _rows_at: float = -1.0       # when the last rows came
+var make_budget_us: int = MAKE_BUDGET_US   # 0 = no limit (tests that check every body after one call)
 
 
 func _exit_tree() -> void:
@@ -134,6 +137,8 @@ func on_rows(rows: Array) -> void:
 		_gap = lerpf(_gap, clampf(now_s - _rows_at, 0.05, 0.5), 0.2)
 
 	_rows_at = now_s
+	var make_from: int = Time.get_ticks_usec()
+	var made: int = 0
 
 	for row in rows:
 		var id: String = str(row[0])
@@ -147,6 +152,10 @@ func on_rows(rows: Array) -> void:
 			if _bodies.size() >= MAX_DRAWN or (not BodyModels.pickable(_body_model(id)) and not DynastyBodyScript.ready_to_make(_body_model(id))):
 				continue   # its own body still loading: it is drawn once its file is read, never by the main thread waiting for it
 
+			if made > 0 and make_budget_us > 0 and Time.get_ticks_usec() - make_from > make_budget_us:
+				continue   # this call's time to make bodies is used: it is made from a later call's rows
+
+			made += 1
 			var node: Node3D = _make_body(id)
 			node.position = row[1]
 			add_child(node)

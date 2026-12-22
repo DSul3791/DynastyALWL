@@ -160,6 +160,7 @@ func _init() -> void:
 		n += 1
 
 	view.on_roster(roster)
+	view.make_budget_us = 0   # every body in one call: the checks below count them at once
 	view.on_rows(rows)
 	check(view.roster.size() == roster.size(), "roster kept (%d of %d)" % [view.roster.size(), roster.size()])
 	check(view.drawn_count() == mini(rows.size(), view.MAX_DRAWN), "every listed NPC drawn: %d of %d" % [view.drawn_count(), rows.size()])
@@ -195,6 +196,7 @@ func _init() -> void:
 
 	var fresh: Node3D = NpcViewScript.new()
 	get_root().add_child(fresh)
+	fresh.make_budget_us = 0
 	fresh.on_rows(rows)
 	check(fresh.drawn_count() == mini(rows.size(), fresh.MAX_DRAWN), "rows before the roster still draw: %d" % fresh.drawn_count())
 
