@@ -138,13 +138,13 @@ Dave: "make sure things are built in the correct order from now on". The rule an
 | 401 to 403 | Yard road, yard, the yard's log haul | The yard holds all town stock. |
 | 420 | The wagon | It carries the ore. Before the hall (Lane A 21 Dec 2026: the hall starved it). |
 | 421 | Drop-off sites, once the wagon is planned (PR #2785, not merged yet: until then 590 and up) | The wagon loads only at a made site. |
-| 425 to 435 | Town hall, inn (lots 5 before) | Dave 20 Dec 2026: the hall and the inn are the first two buildings. |
-| 436 | Sawmill | Lumber; the wagon, the smithy and the warehouse wait for it. |
-| 437 (lot 432) | Smithy | Tools, nails, hinges; the kiln, smelter and warehouse wait for it. |
-| 438 | Kiln | Charcoal: the smelter's fuel. |
-| 439 | Smelter | Ingots from the town's ore. |
-| 445 (lot 440) | Pavilion | Unlocks nothing. |
-| 450 (lot 445) | Warehouse | After the sawmill and smithy stand. |
+| 425 to 435 | Town hall, inn (lots 5 before) | Dave 20 Dec 2026: the hall and the inn are the first two buildings. The first workers sleep in the camp beds round the fire until the inn stands (Dave 22 Dec 2026). |
+| 438 | Sawmill | Lumber; the warehouse (mostly planks), the wagon and the smithy wait for it. |
+| 445 (lot 440) | Warehouse | Up before the ore and ingots pile up. Until then the open yard holds the goods. |
+| 451 (lot 446) | Smithy | Tools, nails, hinges; the kiln and smelter wait for it. |
+| 452 | Kiln | Charcoal: the smelter's fuel. |
+| 453 | Smelter | Ingots from the town's ore. |
+| 460 (lot 455) | Pavilion | Unlocks nothing. |
 | 477, 478 | Improved smithy, Improved smelter | Money first (upgrade_days). |
 | 500 and up | Logging and the log haul of each piece | Endless: logging cycles. |
 | 590 and up | Drop-off sites before the wagon is planned | Until then nothing loads there. |
@@ -459,7 +459,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 | 5 | 3 miners on Mountain Rd. Yard piles for each good. Daily sales of all yard goods. Vendor coin floor rule. | Rocks and ore, shops |
 | 6 | Day cycle: 2 meals, home or inn, travel on roads. Wage formula. Tool rule: the town buys two of the best tool from vendors and sales stands. | Shops, NPC schedules |
 | 7 | Hauling from roadside piles to the work yard by sleigh or wagon. Then the warehouse. | Sleighs, wagons |
-| 8 | Town works (TOWN_ECONOMY.md "Town works"): the sawmill, then the smithy, then the warehouse from town stock. | Sawmill blueprint, saw_mill recipes |
+| 8 | Town works (TOWN_ECONOMY.md "Town works"): the sawmill, the warehouse, then the smithy (Dave 22 Dec 2026). | Sawmill blueprint, saw_mill recipes |
 
 - First milestone (Dave, 19 Dec 2026: "all of this starts with just getting the basic town building system working"): stages 1 to 3. A town that is founded, staffed, has its hall blueprint, its centre and its three main roads. Stages 4 to 7 start after it works. The current storage yard stays. Mountain Rd passes it.
 - The warehouse waits for stage 7. Town shops and their prices come after stage 7.
@@ -512,7 +512,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 - The warehouse is drive-through: a horse and wagon drives in at the front and out at the back (barn doors). A warehouse manager sorts the goods into their crates (game code now, AI later).
 
 **Built (the warehouse building, part 1, not yet played):**
-- After the pavilion, and once the sawmill and the smithy stand, Pax lays out the Warehouse (rustic) plan. He looks beside each main road's points, 40 to 160 m from the founding stone, the nearest first, on both sides, 13, 17 or 21 m off the road (a diagonal road needs about 19 m for a quarter-turned lot, Lane A #2733).
+- After the inn, Pax lays out the Warehouse (rustic) plan; the workers build it after the sawmill (Dave 22 Dec 2026). The pavilion comes last. He looks beside each main road's points, 40 to 160 m from the founding stone, the nearest first, on both sides, 13, 17 or 21 m off the road (a diagonal road needs about 19 m for a quarter-turned lot, Lane A #2733).
 - The long side lies along the road, the front (the wagon doors) toward the town, on a quarter turn. A spot whose lot reaches within 3 m of a road, or overlaps another lot, is skipped.
 - The workers level the lot and build it like the other town buildings.
 - Thread picks, open to Dave: the distances.
