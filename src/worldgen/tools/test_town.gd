@@ -685,6 +685,54 @@ func _test_veins() -> void:
 	check(town._finds_said(t).contains("copper vein 112 m") and town._finds_said(t).contains("to be mined: pit"), "the town report lists the find (%s)" % town._finds_said(t))
 
 
+class ToolItems extends FakeItems:
+	func town_tool(item: String) -> Dictionary:
+		var r: Array = {"copper_axe": ["axe", 1800, [["copper_ingot", 1], ["stick", 1]], "forge"], "iron_axe": ["axe", 3750, [["iron_ingot", 1], ["stick", 1]], "brick_forge"],
+			"stone_axe": ["axe", 900, [], ""]}.get(item, ["", 0, [], ""])
+		return {"class": r[0], "uses": r[1], "repair": r[2], "station": r[3]}
+
+	func crew_recipe(item: String) -> Dictionary:
+		return {"copper_axe": {"needs": [["copper_ingot", 2], ["stick", 1]], "gives": 1}, "iron_axe": {"needs": [["iron_ingot", 2], ["stick", 1]], "gives": 1}}.get(item, {})
+
+
+# T2 tool making (TODO.md "Town runs itself"): workers dig with shovels; a worn copper tool goes to the smith, who mends it from the
+# warehouse stock (Dave 5 Dec 2026: stone tools are never mended); with the Improved smithy he makes the iron tier when he has the ingots.
+func _test_tool_care() -> void:
+	var town = _make()[0]
+	var fi := ToolItems.new()
+	town.items = fi
+	fi.stores = {5: {"copper_ingot": 1}, 6: {"iron_ingot": 0}}
+	var t: Dictionary = {"id": "tc", "staff": ["tc_w"], "jobs": [], "log": [], "funds_copper": 0, "works": ["blacksmith"], "crates": {"copper_ingot": 5, "iron_ingot": 6}}
+	town.towns = [t]
+	var w: Dictionary = {"id": "tc_w", "town": "tc", "role": "worker", "name": "Ann"}
+	town.staff = {"tc_w": w}
+	check(town._role_classes("worker").has("shovel") and town.tools_of(w, "shovel") == 2 and town.has_tool(w, "lot")
+		and not town.has_tool({"tools": [{"id": "wooden_hoe", "class": "hoe", "uses": 9.0}]}, "lot"), "a hire brings 2 wooden shovels; a lot order needs a shovel, not a hoe")
+	w["tools"] = [{"id": "copper_axe", "class": "axe", "uses": 400.0}, {"id": "stone_axe", "class": "axe", "uses": 100.0}] \
+		+ (w["tools"] as Array).filter(func(tool): return str(tool["class"]) != "axe")
+	town._check_tools(t, w)
+	var bin: Array = t.get("tool_repair", [])
+	check(bin.size() == 1 and str(bin[0]["id"]) == "copper_axe" and town.tools_of(w, "axe") == 1, "the pay: the copper axe at 400 of 1800 uses goes to the smith; the stone axe, more worn, is never mended (%s)" % str(bin))
+	var lone: Dictionary = {"id": "tc_x", "role": "worker", "name": "Bo", "tools": [{"id": "copper_axe", "class": "axe", "uses": 10.0}]}
+	town._hand_in(t, lone, "axe")
+	check(bin.size() == 1 and town.tools_of(lone, "axe") == 1, "his only axe: he works on with it")
+	var job: Dictionary = {"id": "tc_smith", "kind": "smith", "stock": {}, "workers": []}
+	town._smith_step(t, job)
+	var store: Array = t.get("tool_store", [])
+	check(bin.is_empty() and store.size() == 1 and is_equal_approx(float(store[0]["uses"]), 1800.0) and int(fi.stores[5]["copper_ingot"]) == 0 and int(t.get("tools_mended", 0)) == 1,
+		"the smith mends it with the warehouse's copper ingot (the stick free): full uses, into the store (%s)" % str(store))
+	t["works"] = ["blacksmith", "blacksmithy"]
+	t["tool_store"] = []
+	w["tools"] = (w["tools"] as Array).filter(func(tool): return str(tool["class"]) != "axe")
+	fi.stores[5]["copper_ingot"] = 2
+	fi.stores[6]["iron_ingot"] = 2
+	town._smith_step(t, job)
+	town._smith_step(t, job)
+	var ids: Array = (t["tool_store"] as Array).map(func(tool): return str(tool["id"]))
+	check(ids == ["iron_axe", "copper_axe"] and int(fi.stores[6]["iron_ingot"]) == 0 and int(fi.stores[5]["copper_ingot"]) == 0,
+		"with the Improved smithy: an iron axe from the iron ingots, then a copper axe when the iron is gone (%s)" % str(ids))
+
+
 func _make() -> Array:
 	var npcs = NpcsScript.new()
 	npcs.setup("")
@@ -1460,10 +1508,10 @@ func _init() -> void:
 	var sold_was: int = mill_trade.tools_sold
 	scan_town._check_tools(st, hand, 0)
 	check(scan_town.tools_of(hand, "axe") == 2 and scan_town.tools_of(hand, "hoe") == 2 and (st["tool_store"] as Array).is_empty() and mill_trade.tools_sold == sold_was, "the worker takes his tools from the smithy; Tom buys none")
-	(hand["tools"] as Array).pop_back()
+	(hand["tools"] as Array).erase((hand["tools"] as Array).filter(func(tool): return str(tool["class"]) == "hoe").back())   # T2: shovels follow the hoes
 	scan_town._check_tools(st, hand, 0)
 	check(scan_town.tools_of(hand, "hoe") == 1 and mill_trade.tools_sold == sold_was, "one hoe left: he waits for the smith's next one")
-	(hand["tools"] as Array).pop_back()
+	(hand["tools"] as Array).erase((hand["tools"] as Array).filter(func(tool): return str(tool["class"]) == "hoe").back())
 	scan_town._check_tools(st, hand, 0)
 	check(scan_town.tools_of(hand, "hoe") == 1 and mill_trade.tools_sold == sold_was, "no hoe at all: he makes his own wooden hoe so that he can work; Tom buys none")
 	# Make before buy (Dave 20 Dec 2026): the smith smelts the mines' copper ore with the kiln's charcoal from yard logs and makes the nails the
@@ -1815,5 +1863,6 @@ func _init() -> void:
 	_test_reset()
 	_test_walk_round()
 	_test_veins()
+	_test_tool_care()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
