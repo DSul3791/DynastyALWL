@@ -9348,7 +9348,7 @@ func _foundation_rows() -> Array:
 
 
 func _foundation_row(it: Dictionary) -> Dictionary:
-	if it.has("struct") and (bool(_structures.get(str(it["struct"]["kind"]), {}).get("foundation", false)) or bool(_structures.get(str(it["struct"]["kind"]), {}).get("piece", false)) or _rafts.is_raft(it)):   # a finished raft's deck is a floor (LOG_RAFT.md 5.7)
+	if it.has("struct") and (bool(_structures.get(str(it["struct"]["kind"]), {}).get("foundation", false)) or bool(_structures.get(str(it["struct"]["kind"]), {}).get("piece", false)) or str(_structures.get(str(it["struct"]["kind"]), {}).get("attach_to", "")) == PlacementRules.SHUTTERS_ATTACH or _rafts.is_raft(it)):   # a finished raft's deck is a floor (LOG_RAFT.md 5.7); shutters (QA #173) so one set hangs a window and its frame stays up
 		return {"pos": it["pos"], "state": int(_structures[str(it["struct"]["kind"])]["state"]), "yaw": float(it["struct"]["yaw"])}
 
 	return {}
@@ -27615,11 +27615,16 @@ func _room_smoke(id: int, it: Dictionary, fire: Dictionary, delta: float) -> voi
 		fire["room_shown"] = shown   # the row is sent again (its signature counts it)
 
 
-# The wall pieces of a fire's storey near it, as RoomSmoke rows. A window is open unless a Metal window is in it; a doorway is open unless a closed door stands in it.
+const SHUTTERS_NEAR_M := 0.8   # shut shutters this near a window wall's middle, across the ground, close it (hung by the hammer: its half thickness)
+
+
+# The wall pieces of a fire's storey near it, as RoomSmoke rows. A window is open unless a Metal window is in it or shut Window shutters hang on it
+# (QA #173, Dave 22 Dec 2026 "working shutters"); a doorway is open unless a closed door stands in it.
 func _room_walls(at: Vector3) -> Array:
 	var rows: Array = []
 	var doors: Array = []   # closed doors near: their positions
 	var glazed: Array = []   # Metal windows near: their positions (their window walls are shut)
+	var shutters: Array = []   # shut Window shutters near: their positions (on the wall's face; older ones hung free near the window)
 	var walls: Array = []
 
 	for wid in _ids_near(at, RoomSmoke.REACH_M + 1.5):
@@ -27636,6 +27641,8 @@ func _room_walls(at: Vector3) -> Array:
 			doors.append(w["pos"])
 		elif str(def.get("attach_to", "")) == PlacementRules.WINDOW_ATTACH:
 			glazed.append(w["pos"])
+		elif str(def.get("attach_to", "")) == PlacementRules.SHUTTERS_ATTACH and not kind.ends_with("_open"):
+			shutters.append(w["pos"])
 		elif piece == "wall":
 			walls.append([w, def, kind])
 
@@ -27643,6 +27650,7 @@ func _room_walls(at: Vector3) -> Array:
 		var w: Dictionary = row[0]
 		var def: Dictionary = row[1]
 		var open: bool = str(row[2]).contains("window") and not glazed.any(func(p): return (p as Vector3).distance_to(w["pos"]) < PlacementRules.DOOR_TAKEN_M)
+		open = open and not shutters.any(func(p): return Vector2((p as Vector3).x - w["pos"].x, (p as Vector3).z - w["pos"].z).length() < SHUTTERS_NEAR_M and absf((p as Vector3).y - w["pos"].y) < 0.6)
 
 		if not open and def.has("opening"):
 			open = true
