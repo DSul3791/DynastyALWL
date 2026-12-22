@@ -123,6 +123,7 @@ class FakeItems:
 		return "oak" if item_id == "oak_seed" else ""
 
 	var trail_cells: Callable   # the worn trail cells (server_trails.worn_cells)
+	var run_distance: Callable   # (x, z, kind) -> metres to the nearest animal run (unset: none known)
 	var snares: Dictionary = {}   # the hunter's snares: id -> the catch waiting in it (0 none)
 	var snare_next: int = 700
 
@@ -771,6 +772,17 @@ func _test_hunt() -> void:
 	npc["pos"] = Vector3(20050.0, 10.0, 5000.0)
 	town.hunt.plan(t, rec, npc)
 	check((rec["hunt"]["pack"] as Dictionary).is_empty() and (t["yard"]["goods"] as Array).has("88"), "the catch is on the yard's goods pile (%s)" % str(t["yard"]))
+	check(not town.run_watch.has(id), "back by the town: the runs round him are no longer worked out for him")
+	fi.run_distance = func(_x, _z, _kind): return INF   # far from any player: the runs there not worked out yet
+	clock += DAY
+	rec["paid_day"] = town._day(town._now())
+	npc["pos"] = Vector3(20300.0, 10.0, 5100.0)
+	var i0: int = int(rec["hunt"]["i"])
+	town.hunt.plan(t, rec, npc)
+	check(int(rec["hunt"]["i"]) == i0 and town.run_watch.has(id), "the runs at the spot not worked out: he waits there, and they are worked out round him")
+	fi.run_distance = func(_x, _z, _kind): return 3.0
+	town.hunt.plan(t, rec, npc)
+	check(int(rec["hunt"]["i"]) == i0 + 1, "worked out: he checks the snare")
 	npcs.npcs.erase(id)
 
 

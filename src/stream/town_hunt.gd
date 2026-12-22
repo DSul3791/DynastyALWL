@@ -37,9 +37,13 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 	var spot: Array = h["line"][int(h["i"])]
 	var at: Vector3 = town._v3(Vector2(float(spot[0]), float(spot[1])))
+	town.run_watch[str(rec["id"])] = npc["pos"]   # out on his round: the animal runs round him are worked out as round a player (ServerRanges.tick)
 
 	if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > 1.5:
 		return {"goal": town._via_road(rec, npc, at), "mps": 1.6}
+
+	if not _runs_known(h, at, hc):
+		return {"work": true}   # he looks round for signs while the runs here are worked out
 
 	_at_spot(t, rec, h, spot, at)
 	h["i"] = int(h["i"]) + 1
@@ -83,8 +87,26 @@ func _at_spot(t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Ve
 		h["held"] = int(h["held"]) - 1
 
 
+# Whether the animal runs round `at` are worked out (ServerRanges: a trap's come-back roll needs its run; INF = not known yet). He waits at
+# the spot up to hunt.runs_wait_s game seconds, then works it as it is.
+func _runs_known(h: Dictionary, at: Vector3, hc: Dictionary) -> bool:
+	if town.items == null or not town.items.run_distance.is_valid() or float(town.items.run_distance.call(at.x, at.z, -1)) < INF:
+		h.erase("runs_wait")
+		return true
+
+	if not h.has("runs_wait"):
+		h["runs_wait"] = town._now() + float(hc.get("runs_wait_s", 600.0))
+
+	if town._now() < float(h["runs_wait"]):
+		return false
+
+	h.erase("runs_wait")
+	return true
+
+
 # The round is done: to the yard with the pack (its catch on the goods piles), then by the town for the rest of the shift.
 func _home(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary) -> Dictionary:
+	town.run_watch.erase(str(rec["id"]))
 	if not (h.get("pack", {}) as Dictionary).is_empty() and t.has("yard"):
 		var y: Vector3 = town._v3(Vector2(float(t["yard"]["x"]), float(t["yard"]["z"])))
 
