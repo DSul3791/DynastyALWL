@@ -39,7 +39,7 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var pits_want: int = int(hc.get("pits", 1)) + (1 if float(rec.get("skills", {}).get("tracking", 0.0)) >= float(hc.get("track_more_pit", 30.0)) else 0)
 
 	if pits.size() < pits_want and int(h.get("pits_day", -1)) != town._day(town._now()):
-		pits.append_array(pit_spots(t, (h["line"] as Array) + pits, pits_want - pits.size()))   # looked for once a game day until he has them
+		pits.append_array(pit_spots(t, (h["line"] as Array) + pits + (h.get("no_run", []) as Array), pits_want - pits.size()))   # looked for once a game day until he has them
 		h["pits"] = pits
 		h["pits_day"] = town._day(town._now())
 		town._dirty = true
@@ -66,7 +66,7 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > 1.5:
 		return {"goal": town._via_road(rec, npc, at), "mps": 1.6}
 
-	if not _runs_known(h, at, hc):
+	if not _runs_known(h, at, hc, 1 if spot.size() > 4 else -1):   # a spot to look at: its deer runs (kind 1)
 		return {"work": true}   # he looks round for signs while the runs here are worked out
 
 	if int(h["i"]) < (h["line"] as Array).size():
@@ -119,8 +119,8 @@ func _at_spot(t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Ve
 
 # Whether the animal runs round `at` are worked out (ServerRanges: a trap's come-back roll needs its run; INF = not known yet). He waits at
 # the spot up to hunt.runs_wait_s game seconds, then works it as it is.
-func _runs_known(h: Dictionary, at: Vector3, hc: Dictionary) -> bool:
-	if town.items == null or not town.items.run_distance.is_valid() or float(town.items.run_distance.call(at.x, at.z, -1)) < INF:
+func _runs_known(h: Dictionary, at: Vector3, hc: Dictionary, kind: int = -1) -> bool:
+	if town.items == null or not town.items.run_distance.is_valid() or float(town.items.run_distance.call(at.x, at.z, kind)) < INF:
 		h.erase("runs_wait")
 		return true
 
@@ -277,6 +277,9 @@ func _at_pit(_t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Ve
 			spot.resize(4)
 		elif run < INF:
 			spot[4] = 2   # no deer run here: dropped at the round's end, a new spot looked for
+			var no_run: Array = h.get("no_run", [])
+			no_run.append([spot[0], spot[1]])   # never looked for again (fix-check #2815: the runs are forgotten away from him and read INF again)
+			h["no_run"] = no_run.slice(-int(hc.get("no_run_keep", 20)))
 			h["pits_day"] = -1
 
 		return
