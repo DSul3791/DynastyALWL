@@ -1894,7 +1894,7 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 	elif kind == Net.ACT_STALL_PRICE:
 		stalls.set_price(peer, a, b, count)   # R-TRADE-SALES-STALL (protocol 193)
 	elif kind == Net.ACT_STALL_BUY:
-		stalls.buy(peer, inv, a, b, count)
+		stalls.buy(peer, inv, a, b, count, int(at.x))   # at.x: the price a lot the buyer saw (0: no check)
 	elif kind == Net.ACT_CLEAR_SITES:
 		_clear_sites(peer, inv, a)
 	elif kind == Net.ACT_PLAN_PIPE:
