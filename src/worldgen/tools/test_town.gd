@@ -1,5 +1,7 @@
 extends SceneTree
 
+const TownEvening := preload("res://src/stream/town_evening.gd")
+
 # Towns (Dave 19 Dec 2026; src/stream/server_town.gd): a flag reserves its land and hires the manager, a second flag too near is refused,
 # the manager hires the planner and then the workers an hour apart, the hall must stand inside the circle, saved traits survive a reload,
 # wages come out of the funds each dawn, staff nobody could pay are named, and staff are away off shift. The job board: each worker holds
@@ -723,7 +725,7 @@ func _test_inn() -> void:
 		"in the morning he comes down: to the top of the stairs, down the run, then on the ground floor (%s / %s)" % [str(down), str(down_run)])
 	check(is_nan(town._floor_y(t, w, Vector3(60.0, 10.0, 260.0))) and is_equal_approx(town._floor_y(t, w, town._inn_spot(t, [4.0, -11.0])), 10.6), "outside the inn: the ground; inside on the ground floor: its floor")
 	t["staff"] = ["inn_a", "inn_b", "inn_w"]
-	var seat: Array = town._inn_seat(town.staff["inn_w"])
+	var seat: Array = town.seat_spot(t, 5)
 	check(seat.size() == 2 and (seat[0] as Vector3).is_equal_approx(town._inn_spot(t, [3.7, -15.15])) and (seat[1] as Vector3).is_equal_approx(town._inn_spot(t, [4.0, -15.8])), "slot 5 sits at the second table, facing it (%s)" % str(seat))
 	check(town.inn_room(7, "inn_a").contains("5 copper") and fake.rented.is_empty() and int(t["funds_copper"]) == 100, "3 copper: no room")
 	fake.coins = 10
@@ -731,7 +733,97 @@ func _test_inn() -> void:
 	check(said.contains("Sleep well") and int(t["funds_copper"]) == 105 and fake.coins == 5 and is_equal_approx(float(fake.rented[7][1]), day0 + DAY + 10.0 * 3600.0), "a room: 5 copper to the funds, the bed till 10 the next morning (%s)" % said)
 	check(town.inn_room(7, "inn_a").contains("ready") and fake.coins == 5, "asked again the same night: no second charge")
 	t["inn"]["state"] = "build"
-	check(town._inn_seat(town.staff["inn_w"]).is_empty() and bool(town._innkeeper_plan(town.staff["inn_a"], {"pos": counter}).get("away", false)), "no inn yet: no seat there, no keeper at a counter")
+	check(town.seat_spot(t, 99).is_empty() and bool(town._innkeeper_plan(town.staff["inn_a"], {"pos": counter}).get("away", false)), "no inn yet: no seat there, no keeper at a counter")
+
+
+# The evening (G3 plan E1; Dave 22 Dec 2026: "people come out for an hour or two at night then home to bed so they can work tomorrow";
+# "for now they just find empty seats at the in and sit down"): from the shift's end each paid staff member walks to the nearest free inn
+# seat, stays the meal plus 0 to 2 hours by sociability, buys one drink, then goes home. A held seat is nobody else's.
+class BarTrade:
+	var stock: Dictionary = {"herbal_tea": 10, "fruit_juice": 4, "milk": 10}
+	var taken: Array = []
+
+	func stock_of(_npc_id: String, item_id: String) -> int:
+		return int(stock.get(item_id, 0))
+
+	func shelf_most(_npc_id: String, _item_id: String) -> int:
+		return 10
+
+	func shelf_take(_npc_id: String, item_id: String, n: int) -> int:
+		var k: int = mini(n, int(stock.get(item_id, 0)))
+		stock[item_id] = int(stock.get(item_id, 0)) - k
+		taken.append(item_id)
+		return k
+
+
+func _test_evening() -> void:
+	var town = _make()[0]
+	town.items = InnItems.new()
+	var bar := BarTrade.new()
+	town.trade = bar
+	var t: Dictionary = {"id": "eve", "staff": ["eve_k", "eve_a", "eve_b", "eve_c"], "funds_copper": 100, "log": [], "jobs": [], "inn": {"state": "built", "anchor": [100.0, 10.0, 200.0], "yaw": 90.0}}
+	town.towns = [t]
+	var day0: float = 105.0 * DAY
+
+	while not town._work_day(day0, t):
+		day0 += DAY
+
+	var d: int = town._day(day0)
+	town.staff = {"eve_k": {"id": "eve_k", "town": "eve", "role": "innkeeper", "slot": 0},
+		"eve_a": {"id": "eve_a", "town": "eve", "role": "worker", "slot": 1, "paid_day": d, "purse": 20, "traits": {"sociability": 25}},
+		"eve_b": {"id": "eve_b", "town": "eve", "role": "worker", "slot": 2, "paid_day": d, "purse": 20, "traits": {"sociability": 75}},
+		"eve_c": {"id": "eve_c", "town": "eve", "role": "worker", "slot": 3, "paid_day": d - 1, "purse": 20, "traits": {"sociability": 50}}}
+	var door: Vector3 = town._inn_spot(t, [4.0, -11.0])
+	clock = day0 + 18.2 * 3600.0
+	check(town.cfg.has("evening") and is_equal_approx(float(town.cfg["day"]["dinner_h"]), 1.0), "town.json has the evening and a 1-hour dinner")
+	var a: Dictionary = {"id": "eve_a", "pos": door}
+	var b: Dictionary = {"id": "eve_b", "pos": door}
+	var go_a: Dictionary = town._plan_of(a)
+	var go_b: Dictionary = town._plan_of(b)
+	check(go_a.has("goal") and go_b.has("goal") and (go_a["goal"] as Vector3).distance_to(go_b["goal"]) > 0.3, "after the shift both walk to the inn, each to a different free seat (%s / %s)" % [str(go_a), str(go_b)])
+	a["pos"] = go_a["goal"]
+	var sat: Dictionary = town._plan_of(a)
+	var rec_a: Dictionary = town.staff["eve_a"]
+	check(bool(sat.get("sit", false)) and int(rec_a.get("out_day", -1)) == d and float(rec_a["out_until"]) > clock and float(rec_a["out_until"]) <= day0 + 22.0 * 3600.0 + 0.1, "at the seat he sits; his stay is set, at most till the window's end (%s)" % str(rec_a))
+	check(bar.taken.size() == 1 and int(rec_a["purse"]) == 19 and int(t["funds_copper"]) == 101, "one drink off the inn shelf, paid into the town funds (%s, purse %d)" % [str(bar.taken), int(rec_a["purse"])])
+	check(not bar.taken.has("fruit_juice"), "a row at or under half its most is left for the players")
+	town._plan_of(a)
+	check(bar.taken.size() == 1, "one drink an evening")
+	bar.stock = {"herbal_tea": 5, "fruit_juice": 5, "milk": 5}   # every drink row at half its most: all left for the players
+	b["pos"] = go_b["goal"]
+	var sat_b: Dictionary = town._plan_of(b)
+	check(bool(sat_b.get("sit", false)) and bar.taken.size() == 1 and int(town.staff["eve_b"]["purse"]) == 20, "every row at half its most: he sits, no drink (%s)" % str(bar.taken))
+	var c: Dictionary = {"id": "eve_c", "pos": door}
+	var home_c: Dictionary = town._plan_of(c)
+	check(not bool(home_c.get("sit", false)) and (town.evening_seats.get("eve", {}) as Dictionary).values().count("eve_c") == 0, "unpaid today: no evening out, no seat, home (%s)" % str(home_c))
+	clock = float(rec_a["out_until"]) + 60.0
+	var later: Dictionary = town._plan_of(a)
+	check(not bool(later.get("sit", false)), "his stay is over: he leaves the seat for home (%s)" % str(later))
+	var counts: Array = [0, 0, 0]
+	var low: Dictionary = {"id": "x", "traits": {"sociability": 25}}
+	var high: Dictionary = {"id": "x", "traits": {"sociability": 75}}
+	var low_sum: int = 0
+	var high_sum: int = 0
+
+	for k in 200:
+		counts[TownEvening.extra_hours(town, low, k)] += 1
+		low_sum += TownEvening.extra_hours(town, low, k)
+		high_sum += TownEvening.extra_hours(town, high, k)
+
+	check(high_sum > low_sum and counts[0] > counts[2] and TownEvening.extra_hours(town, low, 7) == TownEvening.extra_hours(town, low, 7), "the sociable stay longer; the roll is fixed for a day (low %d, high %d, %s)" % [low_sum, high_sum, str(counts)])
+	clock = day0 + 23.5 * 3600.0
+	var bed_b: Dictionary = town._plan_of(b)
+	check(not bool(bed_b.get("sit", false)) and (town.evening_seats.get("eve", {}) as Dictionary).values().count("eve_b") == 0, "past the window everyone goes home to bed and the seat is free (%s)" % str(bed_b))
+	t["staff"] = ["eve_k", "eve_a", "eve_b", "eve_c"]
+	town.evening_seats = {"eve": {}}
+
+	for i in (town.cfg["inn_staff"]["tables"] as Array).size() * 4:
+		town.evening_seats["eve"][i] = "someone_%d" % i
+
+	town.staff["eve_b"].erase("out_day")
+	clock = day0 + 18.5 * 3600.0
+	var full: Dictionary = town._plan_of({"id": "eve_b", "pos": door})
+	check(not bool(full.get("sit", false)) and town.evening_seats["eve"].values().count("eve_b") == 0, "every seat held: home, no seat taken (%s)" % str(full))
 
 
 # The town grows with its work (Dave 22 Dec 2026): two pay days with growth.backlog free worker orders, a free bed and the funds: one more worker.
@@ -3769,6 +3861,7 @@ func _init() -> void:
 	_test_gather()
 	_test_week()
 	_test_inn()
+	_test_evening()
 	_test_forage()
 	_test_trade_quarter()
 	_test_trades()
