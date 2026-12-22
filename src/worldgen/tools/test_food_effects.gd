@@ -180,6 +180,33 @@ func _init() -> void:
 	check(t_cold < 100.0 and t_hot > 0.0 and absf((100.0 - t_hot) - (100.0 - t_cold) * 0.80 / rested_cold) < 0.01, "Rested (x%.2f) and the stew: the stew's x0.80 alone, never x%.2f (target %.1f -> %.1f)" % [rested_cold, rested_cold * 0.80, t_cold, t_hot])
 	items._characters[KEY]["comfort"] = 0.0
 
+	# Better cooks (G2): a dish's cook bonus makes its effect last longer, never a dessert's; same bonuses stack, other instances never.
+	var Inv = load("res://src/shared/inventory.gd")
+	check(Inv.same_inst({}, {}) and Inv.same_inst({"cook": 20}, {"cook": 20}) and not Inv.same_inst({"cook": 20}, {"cook": 30}) and not Inv.same_inst({"cook": 20}, {}) and not Inv.same_inst({"g": 900}, {"g": 900}), "dishes with the same cook bonus stack; other bonuses, plain food and fish never join")
+	check(Inv.clean_inst({"cook": 20}) == {"cook": 20} and Inv.clean_inst({"cook": 0}).is_empty(), "the cook bonus survives a save and the wire")
+	var cook_stew_n: int = items.table.number_of("hunters_stew")
+	var pack = items.inventory_of(1)
+	items._characters[KEY]["food"] = {}
+	for i in pack.slot_count:
+		if pack.numbers[i] == cook_stew_n:
+			pack.take_from_slot(i, pack.counts[i])
+	pack.add(cook_stew_n, 1, 0, {"cook": 20})
+	pack.add(cook_stew_n, 1, 0, {"cook": 20})
+	var cooked_slot: int = pack.numbers.find(cook_stew_n)
+	check(pack.counts[cooked_slot] == 2 and pack.inst_of(cooked_slot) == {"cook": 20}, "two +20 % stews share one stack")
+	items._last_eat.clear()
+	items.vitals_of(1)["fed"] = 0.0
+	items.action(1, Net.ACT_EAT, cooked_slot, 0, 0, Vector3.ZERO)
+	check(live().has("main") and absf(float(live()["main"]["until"]) - clock[0] - 6.0 * 3600.0 * 1.2) < 1.0, "a +20 %% stew's Main meal runs 7.2 game h, not 6 (%.2f h)" % ((float(live().get("main", {}).get("until", 0.0)) - clock[0]) / 3600.0))
+	var dessert_fx: Dictionary = {}
+	FoodEffects.apply(dessert_fx, 0.0, "berry_compote", {"group": "dessert"}, cfg, 50)
+	check(absf(float(dessert_fx["dessert"]["until"]) - 3600.0) < 1.0, "a cook bonus never makes a dessert's XP penalty longer")
+	var stew_recipe: Dictionary = items.recipes.recipe(434)
+	var level: float = items.working_level(1, "cooking")
+	check(items._cook_bonus(1, stew_recipe) == mini(int(floor(level / 20.0)) * 10, 50), "a Hunter's stew from the cooking pot: +10 %% per 20 Cooking (skill %.1f -> +%d %%)" % [level, items._cook_bonus(1, stew_recipe)])
+	check(items._cook_bonus(1, items.recipes.recipe(102)) == 0, "a Berry compote (a dessert) never gets a cook bonus")
+	items._characters[KEY]["food"] = {}
+
 	# Energy aids and teas (s3.16 [D17], s7 item 22).
 	items._characters[KEY]["food"] = {}
 	items._characters[KEY]["train"] = 0.0
