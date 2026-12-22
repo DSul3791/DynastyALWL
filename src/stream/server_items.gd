@@ -36111,6 +36111,9 @@ func _bulk_stack_nearby(peer: int, inv) -> Array:
 			var box_def: Dictionary = _structures.get(str(_items[int(box[0])]["struct"]["kind"]), {})
 			var put: int = 0
 
+			if amount > 0 and not inv.inst_of(slot).is_empty() and (_smelters.is_smelter(box_def) or _fuel_slot_kind(box_def)):
+				amount = 0   # a dish with a cook bonus never goes into a smelter or a smithy (their adds keep no instance): it keeps its bonus in the pack
+
 			if amount > 0:
 				if _smelters.is_smelter(box_def):
 					put = amount - _smelters.put(box_def, box[1], number, amount, inv.wear[slot])
