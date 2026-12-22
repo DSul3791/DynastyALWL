@@ -1,6 +1,6 @@
 extends RefCounted
 # The healer's rounds (design /mnt/project-files/design/HEALER_PLAN.md, 22 Dec 2026; numbers in data/npcs/healer.json, open to Dave).
-# - Once a game day (the wage pay, server_town.gd) each town staff member may fall sick: fever, stomach or wound. At most
+# - Once a game day (the wage pay, server_town.gd), once the town's temple stands, each town staff member may fall sick: fever, stomach or wound. At most
 #   most_base + staff / per_staff are sick at once. A sick person sits on their bed and does not work or trade.
 # - A player talks to a sick person (E): they say what they need. The player gives one dose of a cure from the pack. A dose counts 1,
 #   or 2 from Cooking 49; cure_points cure. Doses to one person are cup_gap_h game hours apart. Each dose practises Cooking and adds
@@ -55,6 +55,12 @@ func day(t: Dictionary) -> void:
 				town._log(t, "%s is well again" % str(town.staff[str(id)].get("name", id)))
 
 			sick.erase(id)
+
+	if str(t.get("temple", {}).get("state", "")) != "built":
+		if not sick.is_empty():
+			t["sick"] = sick
+
+		return   # sickness comes once the temple stands: its keeper hands out the list (a hamlet's town has none yet)
 
 	var people: Array = (t.get("staff", []) as Array).filter(func(id): return not str(town.staff.get(str(id), {}).get("role", "")) in cfg.get("exempt", []))
 	var most: int = int(cfg.get("most_base", 1)) + floori(float(people.size()) / float(maxi(int(cfg.get("per_staff", 6)), 1)))

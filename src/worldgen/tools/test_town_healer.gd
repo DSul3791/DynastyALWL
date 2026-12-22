@@ -94,7 +94,7 @@ class FakeTown:
 
 func _init() -> void:
 	var town := FakeTown.new()
-	var t: Dictionary = {"id": "t1", "staff": [], "funds_copper": 100}
+	var t: Dictionary = {"id": "t1", "staff": [], "funds_copper": 100, "temple": {"state": "built"}}
 	town.towns.append(t)
 
 	for i in 12:
@@ -105,6 +105,9 @@ func _init() -> void:
 	var healer := Healer.new(town)
 	check(not healer.cfg.is_empty(), "healer.json loads")
 	healer.roll = func() -> float: return 0.0   # everyone rolls sick
+	var no_temple: Dictionary = {"id": "t0", "staff": ["npc1", "npc2"]}
+	healer.day(no_temple)
+	check(no_temple.get("sick", {}).is_empty(), "before the temple stands nobody falls sick")
 	healer.day(t)
 	check((t["sick"] as Dictionary).size() == 2, "at most 1 + 11 / 6 = 2 sick at once (%d)" % (t["sick"] as Dictionary).size())
 	check(not (t["sick"] as Dictionary).has("npc0"), "the temple keeper never falls sick")
