@@ -21727,6 +21727,10 @@ func _chest_of(peer: int, id: int):
 		_say(peer, "These remains are not yours to open yet.")
 		return null
 
+	if str(it["struct"].get("owner", "")).begins_with("town:") and bool(_structures.get(str(it["struct"]["kind"]), {}).get("fish_trap", false)):
+		_say(peer, "This is a town fish trap. The town fisher checks it.")   # the town's catch is the fisher's (as the town snares, #2811)
+		return null
+
 	if not _may_access(peer, it):
 		_send_lock_info(peer, id)   # locked to this player: no contents, the client asks for the code (open, put, take, Take all and Store all all come here)
 		return null
