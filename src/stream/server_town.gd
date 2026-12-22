@@ -7386,6 +7386,10 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 	if items == null or k >= farms.size() or bool(job.get("deliver", false)) or int(job.get("blocked_day", -1)) >= _day(_now()):
 		return false   # the pack is on its way to the yard, or nothing to do today (more steps of this tick wait)
 
+	for num in job.get("held", {}):   # back from the yard: the sheaves he kept to thresh
+		job["pack"][num] = int(job["pack"].get(num, 0)) + int(job["held"][num])
+
+	job.erase("held")
 	var f: Dictionary = farms[k]
 	var fc: Dictionary = cfg.get("farm", {})
 	var tid: String = str(t["id"])
@@ -7424,9 +7428,8 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 		return false
 
 	if _farm_pack_kg(job) >= float(fc.get("carry_kg", 40.0)):   # 3. a full pack to the yard
-		job.erase("spot")
-		_to_yard(job)
-		return false
+		if _farm_to_yard(job):
+			return false
 
 	var did: int = 0
 	var tools: Array = _farmer_tools(job)
@@ -7496,9 +7499,8 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 		return false
 
 	if not (job.get("pack", {}) as Dictionary).is_empty():   # 7. nothing else to do: the rest of the pack to the yard
-		job.erase("spot")
-		_to_yard(job)
-		return false
+		if _farm_to_yard(job):
+			return false
 
 	job["blocked_day"] = _day(_now())   # 8. nothing to do today: the crop grows, the season is wrong, or no seed
 	job.erase("spot")
@@ -7744,6 +7746,26 @@ func _farm_thresh(t: Dictionary, job: Dictionary) -> bool:
 			did = true
 
 	return did
+
+
+# The pack to the yard. Sheaves short of a threshing lot stay with him (job.held, back in the pack when he returns): he threshes them by hand
+# later, never sells them (Lane C #2833: 11 sheaves carried in small rests).
+func _farm_to_yard(job: Dictionary) -> bool:
+	for sheaf in cfg.get("farm", {}).get("thresh", {}):
+		var num: String = str(items.town_item_number(str(sheaf)))
+
+		if job["pack"].has(num):
+			job["held"] = job.get("held", {})
+			job["held"][num] = int(job["held"].get(num, 0)) + int(job["pack"][num])
+			job["pack"].erase(num)
+
+	job.erase("spot")
+
+	if (job["pack"] as Dictionary).is_empty():
+		return false   # only sheaves: nothing to carry
+
+	_to_yard(job)
+	return true
 
 
 # The weight of the farmer's pack (kg).
