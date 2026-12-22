@@ -1305,7 +1305,7 @@ func _inn_climb(t: Dictionary, rec: Dictionary, npc: Dictionary, going_up: bool)
 		if not going_up:
 			return {"away": true}
 
-		if at.distance_to(Vector2(low.x, low.z)) > 0.4:
+		if at.distance_to(Vector2(low.x, low.z)) > 0.45:
 			return {"goal": _via_road(rec, npc, low), "mps": 1.1}
 
 		rec["storey"] = 2   # on the stairs
@@ -1315,7 +1315,7 @@ func _inn_climb(t: Dictionary, rec: Dictionary, npc: Dictionary, going_up: bool)
 		return {"upstairs": true}
 
 	if int(rec["storey"]) == 1:
-		if at.distance_to(Vector2(high.x, high.z)) > 0.4:
+		if at.distance_to(Vector2(high.x, high.z)) > 0.45:
 			return {"goal": high, "mps": 1.1, "upstairs": true}
 
 		rec["storey"] = 2
@@ -1323,7 +1323,7 @@ func _inn_climb(t: Dictionary, rec: Dictionary, npc: Dictionary, going_up: bool)
 
 	var end: Vector3 = high if going_up else low   # on the stairs: on to the end he is going to
 
-	if at.distance_to(Vector2(end.x, end.z)) > 0.3:
+	if at.distance_to(Vector2(end.x, end.z)) > 0.45:   # the walk stops at npcs arrive_m 0.4 (gate review #2799: 0.3 held him on the stairs)
 		return {"goal": end, "mps": 0.7, "upstairs": true}
 
 	rec["storey"] = 1 if going_up else 0
@@ -7460,4 +7460,5 @@ func _load() -> void:
 				job["workers"] = []
 
 	for id in staff:
+		(staff[id] as Dictionary).erase("storey")   # positions are not saved: everyone wakes on the ground (gate review #2799)
 		_add_to_npcs(staff[id])
