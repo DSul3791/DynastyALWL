@@ -322,6 +322,13 @@ func make_step(t: Dictionary, rec: Dictionary, b: Dictionary, npc: Dictionary) -
 		_cancel_job(t, b, "no such recipe")
 		return {}
 
+	var today: int = town._day(town._now())
+
+	if int(job.get("day", today)) != today:   # a job left at the shift's end (town audit 22 Dec 2026: the night is longer than job_most_s, so it ended every morning)
+		job["give_up"] = town._now() + float(bc.get("job_most_s", 14400.0))   # a new day's give-up time; a craft under way finished overnight
+
+	job["day"] = today
+
 	if town._now() >= float(job.get("give_up", INF)):
 		_cancel_job(t, b, "it took too long")
 		return {}
