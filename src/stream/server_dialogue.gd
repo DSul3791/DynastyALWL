@@ -11,6 +11,7 @@ const SkillWeb := preload("res://src/shared/skill_web.gd")   # NOT_READY: a trai
 const BanditsScript := preload("res://src/stream/server_bandits.gd")   # way_words: "about 1.5 km north" (inn_rumour)
 const InnGamesScript := preload("res://src/stream/inn_games.gd")   # dice between players at a table ("dice:<table id>" pages)
 const InnFeastScript := preload("res://src/stream/inn_feast.gd")   # the Midwinter Feast at the inn (effect inn_feast)
+const InnWeekScript := preload("res://src/stream/inn_week.gd")   # the week's winners at the inn's tables (effect inn_week)
 const InnCardsScript := preload("res://src/stream/inn_cards.gd")   # Twenty-one and dice with a townsman seated at the inn (effect table_game)
 
 const TALK_RANGE_M := 4.5
@@ -34,6 +35,7 @@ var _rumours: Dictionary = {}   # town.json inn_staff.rumours, read once (inn_ru
 var dice_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # the inn's dice (inn_dice); a test seeds it
 var inn_feast = InnFeastScript.new()   # the Midwinter Feast: a dish for the table, a hot plate back (inn_feast.gd)
 var inn_games = InnGamesScript.new()   # dice between players at a table: its own pages in the talk window (inn_games.gd)
+var inn_week = InnWeekScript.new()   # the week's winners at the tables, saved in dice_week.json (inn_week.gd)
 var inn_cards = InnCardsScript.new()   # table games with a seated townsman: its own pages in his talk window (inn_cards.gd)
 var town = null             # ServerTown (evening seats, staff purses) for inn_cards; terrain_server wires it, may be null
 var _own_page: bool = false   # an effect sent its own page (table_game): the node line is not sent
@@ -55,6 +57,7 @@ var _last_msec: Dictionary = {}
 
 func setup(store_dir: String) -> void:
 	_dir = store_dir
+	inn_week.setup(_dir)
 	static_provider = StaticProvider.new()
 	static_provider.load_dir()
 	router = Router.new()
@@ -300,6 +303,8 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 
 				if heard != "":
 					_line_over = heard   # else the node's own "No news today."
+		elif e.has("inn_week"):   # G17 slice 3c: the innkeeper names the week's winners at the tables (inn_week.gd)
+			_line_over = inn_week.board_line()
 		elif e.has("table_game"):   # G17 slice 3b: Twenty-one or dice with a townsman seated at the inn (inn_cards.gd)
 			inn_cards.open(self, peer, key, npc_id)
 			_own_page = true
@@ -453,6 +458,7 @@ func inn_dice(peer: int, key: String, stake: int) -> String:
 
 	if a > b:
 		items.add_coins(peer, stake * 2, "reward")
+		inn_week.note_win(items, peer, stake)
 		return throws + " You win %d copper. Well thrown!" % stake
 
 	if a == b:

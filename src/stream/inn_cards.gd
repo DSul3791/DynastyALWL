@@ -208,6 +208,10 @@ func _settle_pay(dlg, peer: int, npc_id: String, stake: int, mine: int, his: int
 
 	if mine > his:
 		dlg.items.add_coins(peer, stake * 2, "reward")
+
+		if dlg.get("inn_week") != null:   # the week's winners at the tables (inn_week.gd)
+			dlg.inn_week.note_win(dlg.items, peer, stake)
+
 		return "You win %d copper." % stake
 
 	if mine == his:

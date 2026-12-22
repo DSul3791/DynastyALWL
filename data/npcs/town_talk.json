@@ -910,6 +910,10 @@
 							"goto": "dice_10"
 						},
 						{
+							"text": "Who won at the tables this week?",
+							"goto": "week"
+						},
+						{
 							"text": "Not now.",
 							"goto": "post"
 						}
@@ -1069,6 +1073,28 @@
 				"bye": {
 					"text": "$farewell",
 					"end": true
+				},
+				"week": {
+					"text": "No one has won at the tables this week.",
+					"effects": [
+						{
+							"inn_week": true
+						}
+					],
+					"choices": [
+						{
+							"text": "A game, then.",
+							"goto": "dice"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},

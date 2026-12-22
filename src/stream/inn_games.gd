@@ -175,9 +175,11 @@ func _join(dlg, peer: int, id: int, stake: int, offer_key: String) -> void:
 
 	if mine > theirs:
 		items.add_coins(peer, stake * 2, "reward")
+		_note_win(dlg, peer, stake)
 		line += " %s wins %d copper." % [me, stake]
 	elif theirs > mine:
 		items.add_coins(other, stake * 2, "reward")
+		_note_win(dlg, other, stake)
 		line += " %s wins %d copper." % [str(offer["name"]), stake]
 	else:
 		items.add_coins(peer, stake, "reward")
@@ -186,6 +188,12 @@ func _join(dlg, peer: int, id: int, stake: int, offer_key: String) -> void:
 
 	_tell_near(items, id, line)
 	_end(dlg, peer, id, line)
+
+
+# A win for the week's winners at the tables (inn_week.gd; a test's stand-in dialogue may have none).
+func _note_win(dlg, peer: int, copper: int) -> void:
+	if dlg.get("inn_week") != null:
+		dlg.inn_week.note_win(dlg.items, peer, copper)
 
 
 # The result as a feed line to every player within hear_m of the table (both players too: the offerer's window may be closed).
