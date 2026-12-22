@@ -247,6 +247,10 @@ func _make_slot(index: int) -> Control:
 	slot.set_unit(SLOT_UNIT)
 	slot.clicked.connect(func(button: int, shift: bool) -> void: _on_look_click(index, button, shift))
 	slot.double_clicked.connect(func() -> void:
+		if Input.is_key_pressed(KEY_CTRL):
+			view.set_favourite(index, not view.inventory.is_fav(index))   # a quick second Ctrl+click unmarks it, never uses the item
+			return
+
 		view._selected = -1        # the first click of the two selected it; using it ends the selection
 		view.eat_slot(index)
 		view._refresh())

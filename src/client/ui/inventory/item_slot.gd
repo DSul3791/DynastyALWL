@@ -8,7 +8,7 @@ extends Control
 #   slot.set_item(icon, count)             null icon and count 0 is an empty slot
 #   slot.set_wear(fraction)                1.0 whole: no bar; below that a 3 px bar, green -> amber -> red
 #   slot.set_water(fraction)               a water container's level: a blue gauge up the left edge, filled from the bottom (-1 none; Dave 16 Dec 2026)
-#   slot.set_favourite(on)                 a blue box round the slot (Dave 22 Dec 2026, QA #174; not on the hotbar)
+#   slot.set_favourite(on)                 a blue box round the slot (Dave 22 Dec 2026, QA #174; the pack and the hotbar)
 #   slot.set_key_number(n)                 hotbar strip: its own key, small, top-left (-1 none)
 #   slot.set_greyed(on)                    icon 70 % desaturated at 60 % opacity (a recipe ingredient you lack)
 #   slot.flash_refused()                   a 150 ms heraldic-red flash for a drop that is refused
