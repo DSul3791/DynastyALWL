@@ -800,7 +800,7 @@ func _test_trade_quarter() -> void:
 	check(town._near_lot_ready(t, "blacksmith"), "the warehouse found no spot: the smithy goes round the centre as before")
 	# The trade shops (Dave 22 Dec 2026: each trade gets a shop; Town_Trades_Design.md T1): the trade rows in prio order, the Shop (rustic)
 	# plans 8 x 14 m (type B) and 8 x 20 m (type C), their lot edge 6 m off the warehouse road.
-	check(town._trade_works() == ["gatherer_shop", "hunter_shop", "butcher_shop", "baker_shop"], "the trade shops in prio order (%s)" % str(town._trade_works()))
+	check(town._trade_works() == ["gatherer_shop", "hunter_shop", "butcher_shop", "baker_shop", "tanner_shop"], "the trade shops in prio order (%s)" % str(town._trade_works()))
 	t["gatherer_shop"] = {"state": "site"}
 	var held: bool = town._shop_may_follow(t, "gatherer_shop")
 	t["gatherer_shop"] = {"state": "site", "retry_day": 999999}
@@ -979,10 +979,10 @@ func _test_tanner() -> void:
 	var fake := TanItems.new()
 	town.items = fake
 	check(town._trade_stations().size() == 3 and town._trade_stations().has("tan_rack"), "the tanner's three stations stand beside his shop (%s)" % str(town._trade_stations()))
-	fake.piles[801] = 6
-	fake.piles[802] = 20
-	var t: Dictionary = {"id": "tn", "staff": [], "funds_copper": 5000, "log": [], "jobs": [], "works": ["tanner_shop"], "places": {"fresh": [60.0, 60.0, 85.0]},
-		"yard": {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": ["70", "72"], "piles": {"70": 801, "72": 802}},
+	fake.piles[701] = 6
+	fake.piles[702] = 20
+	var t: Dictionary = {"id": "tn", "x": 0.0, "z": 0.0, "founded_unix": 1, "hall": null, "staff": [], "funds_copper": 5000, "log": [], "jobs": [], "works": ["tanner_shop"],
+		"centre": {"well": [60.0, 60.0]}, "yard": {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": ["70", "72"], "piles": {"70": 701, "72": 702}},
 		"tanner_shop": {"state": "built"}, "tan_dry": {"state": "built", "id": 11}, "tan_rack": {"state": "built", "id": 12}, "tan_table": {"state": "built", "id": 13}}
 	fake.at = {11: Vector3(30.0, 10.0, 0.0), 12: Vector3(32.0, 10.0, 0.0), 13: Vector3(30.0, 10.0, 6.0)}
 	town.towns = [t]
@@ -1010,8 +1010,8 @@ func _test_tanner() -> void:
 
 	check(town._yard_count(t, "leather") == 4 and town._yard_count(t, "leather_strap") == 4, "6 hides in 2 batches: 4 leather and 4 straps (one leather a batch) on the yard (%d, %d; %s)" % [town._yard_count(t, "leather"), town._yard_count(t, "leather_strap"), str(rec.get("bag", {}))])
 	check(town._yard_count(t, "hide") == 0 and town._yard_count(t, "tannin_bark") == 8 and (rec.get("bag", {}) as Dictionary).is_empty(), "he used 12 bark and holds nothing (%s)" % str(rec.get("bag", {})))
-	check(walks.has(Vector2(60.0, 60.0)) and walks.has(Vector2(30.0, 0.0)) and walks.has(Vector2(32.0, 0.0)) and walks.has(Vector2(30.0, 6.0)), "he walked to the water, the drying rack, the tanning rack and the table (%s)" % str(walks))
-	fake.piles[801] = 2
+	check(walks.has(Vector2(60.0, 60.0)) and walks.has(Vector2(30.0, 0.0)) and walks.has(Vector2(32.0, 0.0)) and walks.has(Vector2(30.0, 6.0)), "he walked to the well, the drying rack, the tanning rack and the table (%s)" % str(walks))
+	fake.piles[701] = 2
 	t["tan_rack"]["state"] = "build"
 	rec.erase("yard_hour")
 

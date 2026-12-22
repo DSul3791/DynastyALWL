@@ -8699,9 +8699,9 @@ func _load() -> void:
 
 # --- The town tanner (Town_Trades_Design.md 8 and T6; Dave 22 Dec 2026: "everything required to make the town run itself and grow and to build
 # an economy must get built"). Once his shop stands he is hired (works.tanner_shop.staff, a new NPC) and Pax lays his stations beside it
-# (tan_table, tan_rack, tan_dry). On shift, in person, in this order: at the warehouse yard he sells his leather and straps to the town and
+# (tan_table, tan_rack, tan_dry). On shift, in person, in this order: at the warehouse desk (the yard's goods piles before it stands) he sells his leather and straps to the town and
 # buys hides (scraped ones first) and tannin bark (TownTrades: his purse, the ledger); at the drying rack he scrapes the hides (recipe
-# processed_hide); at the town's fresh water (places.fresh) he draws a water for each hide he can tan; at the tanning rack a scraped hide, 2
+# processed_hide); at the town well (centre.well) he draws a water for each hide he can tan; at the tanning rack a scraped hide, 2
 # bark and a water become Leather; at the leatherworking table he cuts 1 leather a batch into 2 straps while the yard holds fewer than strap_keep.
 # A station not built yet: he keeps the goods until it stands. Each step takes tanner.craft_s (the recipes') x count x time_x of game time. Thread
 # picks, open to Dave: his own knife and hide scraper (no tool store draw yet); the nearest free lot in the trade quarter (the design's
@@ -8721,8 +8721,9 @@ func _tanner_plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary
 	var dry: Vector3 = _station_at(t, "tan_dry")
 	var rack: Vector3 = _station_at(t, "tan_rack")
 	var table: Vector3 = _station_at(t, "tan_table")
-	var fresh: Vector3 = _v3(Vector2(float(t["places"]["fresh"][0]), float(t["places"]["fresh"][1]))) if t.get("places", {}).has("fresh") else Vector3.INF
-	var yard_at: Vector3 = _goods_spot(t["yard"], 0) if t.has("yard") else Vector3.INF
+	var fresh: Vector3 = _v3(Vector2(float(t["centre"]["well"][0]), float(t["centre"]["well"][1]))) if t.get("centre", {}).has("well") else Vector3.INF   # the town well (design 8)
+	var yard_at: Vector3 = _desk_at(t) if t.has("warehouse") else Vector3.INF   # the warehouse is the counter (design 9): at the keeper's desk
+	yard_at = _goods_spot(t["yard"], 0) if yard_at == Vector3.INF and t.has("yard") else yard_at   # no warehouse yet: at the yard's goods piles
 	var tan_n: int = mini(scraped, floori(float(bag.get("tannin_bark", 0)) / float(bark_a)))
 
 	if hides > 0 and dry != Vector3.INF:
@@ -8742,7 +8743,9 @@ func _tanner_plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary
 		or (room > 0 and _yard_count(t, "processed_hide") + _yard_count(t, "hide") > 0) \
 		or (scraped > tan_n and _yard_count(t, "tannin_bark") > 0)
 
-	if yard_at != Vector3.INF and want and int(rec.get("yard_hour", -1)) != floori(_now() / 3600.0):
+	var goods: bool = int(bag.get("leather", 0)) + int(bag.get("leather_strap", 0)) > 0
+
+	if yard_at != Vector3.INF and want and (goods or int(rec.get("yard_hour", -1)) != floori(_now() / 3600.0)):
 		return _tanner_at(t, rec, npc, yard_at, "yard", 0)
 
 	return {}
