@@ -105,6 +105,11 @@ func _init() -> void:
 		clock[0] += DAY
 		items._crops_tick()
 
+	# A player may not harvest the town's field (Dave 22 Dec 2026: players may not take from town stores).
+	var cell0: Vector3 = items.crew_cells(int(blocks[0]), "town_9")[0][2]
+	items.peer_connected_hello(1, "farmcrew0000001")
+	items.report_position(1, cell0)
+	check(not items.harvest(1, items.inventory_of(1), int(blocks[0]), cell0) and str(items.crew_cells(int(blocks[0]), "town_9")[0][0]) != "", "a player cannot harvest the town's field")
 	job.erase("blocked_day")
 	var carried: Dictionary = {}
 

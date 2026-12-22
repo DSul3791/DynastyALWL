@@ -8319,6 +8319,14 @@ func crew_sow_count(seed_id: String) -> int:
 	return FarmRules.sow_count(_crop_table()[crop_id], seed_id) if crop_id != "" else 0
 
 
+const TOWN_FIELD_SAY := "That field belongs to the town. The warehouse keeper sells the town's goods."
+
+
+# A bed a town tilled (its owner a town id, "town_<n>": crew_till_block). Players may not harvest or sow it (Dave 22 Dec 2026, R-NPC-TOWN-STORES).
+static func _town_field(bed: Dictionary) -> bool:
+	return bed.has("struct") and str(bed["struct"].get("owner", "")).begins_with("town_")
+
+
 # Whether seed_id can be sown at `at` now (its season there; as _sow_refusal, under glass a month earlier).
 func crew_sowable_now(seed_id: String, at: Vector3) -> bool:
 	return FarmRules.plantable_now(_crop_table(), seed_id, "seed", _season_of(at)) \
@@ -32253,6 +32261,12 @@ func plant_grid(peer: int, inv, held_slot: int, number: int, code: int, at: Vect
 		elif first_why == "":
 			first_why = str(row[0])
 
+	if kind == "seed" and ok_spots.any(func(spot): return _town_field(spot[2])):
+		ok_spots = ok_spots.filter(func(spot): return not _town_field(spot[2]))   # Dave 22 Dec 2026: players may not take from (or sow) the town's own
+
+		if ok_spots.is_empty():
+			first_why = TOWN_FIELD_SAY
+
 	var feet: Vector3 = _peer_pos[peer]
 	ok_spots.sort_custom(func(p, q): return Vector2(p[1].x - feet.x, p[1].z - feet.z).length() < Vector2(q[1].x - feet.x, q[1].z - feet.z).length())   # the nearest are planted first when the supplies run short
 
@@ -32664,6 +32678,10 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 		_say(peer, "Too far from the bed to harvest it.")
 		return false
 
+	if _town_field(bed):
+		_say(peer, TOWN_FIELD_SAY)   # Dave 22 Dec 2026: players may not take from town stores
+		return false
+
 	var key: String = _cell_key(bed, at, "ripe")
 
 	if key == "":
@@ -32821,8 +32839,8 @@ func swath_swing(peer: int, held_slot: int) -> Dictionary:
 	for id in _ids_near(here, radius + DIG_REACH_M):
 		var bed: Dictionary = _bed_at(int(id))
 
-		if bed.is_empty():
-			continue
+		if bed.is_empty() or _town_field(bed):
+			continue   # the town's field is the town's (Dave 22 Dec 2026)
 
 		for cell in _bed_cells(bed):
 			var crop: Dictionary = _crops.get(_bed_key(cell), {})
