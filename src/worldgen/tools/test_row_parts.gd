@@ -81,7 +81,7 @@ func _initialize() -> void:
 
 	# The biggest row server_animals builds (rows_near): every field at its largest, so ROW_MAX is a measure, not a guess.
 	var worst: Array = [2147483647 * 4, 255, Vector3(-123456.7, 2345.6, -765432.1), snappedf(-3.14159, 0.01), 12, 9007199254740 * 100,
-		Vector3(-123456.7, 2345.6, -765432.1), Vector2(-123456.7, -765432.1), 0.7]   # id, species, pos, heading, state, row ms, dog foe, plan, health
+		Vector3(-123456.7, 2345.6, -765432.1), Vector2(-123456.7, -765432.1), true, 0.7]   # id, species, pos, heading, state, row ms, dog foe, plan, saddle (protocol 194), health
 	check(var_to_bytes(worst).size() <= RowParts.ROW_MAX, "the biggest animal row is %d bytes, within ROW_MAX %d" % [var_to_bytes(worst).size(), RowParts.ROW_MAX])
 	var worsts: Array = []
 

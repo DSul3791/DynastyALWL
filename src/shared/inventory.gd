@@ -150,7 +150,7 @@ func add(number: int, count: int, item_wear: int = 0, item_inst: Dictionary = {}
 	var left: int = count
 
 	for i in range(first, usable):
-		if left > 0 and item_inst.is_empty() and inst[i].is_empty() and numbers[i] == number and counts[i] < stack and _mergeable(number, wear[i], item_wear):
+		if left > 0 and same_inst(item_inst, inst[i]) and numbers[i] == number and counts[i] < stack and _mergeable(number, wear[i], item_wear):
 			var put: int = mini(left, stack - counts[i])
 			wear[i] = _joined_age(number, wear[i], counts[i], item_wear, put)
 			counts[i] += put
@@ -390,7 +390,7 @@ func move(from_slot: int, to_slot: int) -> void:
 	if from_slot == to_slot or from_slot < 0 or to_slot < 0 or from_slot >= slot_count or to_slot >= slot_count or numbers[from_slot] == 0:
 		return
 
-	if numbers[to_slot] == numbers[from_slot] and inst[to_slot].is_empty() and inst[from_slot].is_empty() and table != null and _mergeable(numbers[to_slot], wear[to_slot], wear[from_slot]):
+	if numbers[to_slot] == numbers[from_slot] and same_inst(inst[to_slot], inst[from_slot]) and table != null and _mergeable(numbers[to_slot], wear[to_slot], wear[from_slot]):
 		var room: int = table.stack_of(numbers[to_slot]) - counts[to_slot]
 		var put: int = mini(room, counts[from_slot])
 		wear[to_slot] = _joined_age(numbers[to_slot], wear[to_slot], counts[to_slot], wear[from_slot], put)
@@ -579,6 +579,9 @@ static func clean_inst(raw: Variant, in_bag: bool = false) -> Dictionary:
 
 	if craft == 1 or craft == 2:
 		out["craft"] = craft
+	var cook: int = _whole(raw, "cook", 0)
+	if cook > 0:
+		out["cook"] = mini(cook, 100)   # a dish's cook bonus: its food effect lasts this many percent longer (G2, food_effects.json quality)
 
 	if qual != 0:
 		out["qual"] = clampi(qual, -50, 100)   # a crafted piece's quality bonus in percent (R-ITEM-CRAFT-QUALITY, smithing_rules.gd qual_mult)
@@ -696,6 +699,16 @@ static func _clean_row(row: Variant) -> Array:
 static func _whole(raw: Dictionary, key: String, fallback: int) -> int:
 	var value: Variant = raw.get(key, fallback)
 	return int(value) if typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT else fallback
+
+
+# Two stacks of the same item may join: both plain, or both only a dish's equal cook bonus (G2). Any other instance (a tool, a fish) never joins.
+static func same_inst(a: Dictionary, b: Dictionary) -> bool:
+	return (a.is_empty() and b.is_empty()) or (stacks_inst(a) and a == b)
+
+
+# An instance that stacks like a plain item: nothing, or only a dish's cook bonus.
+static func stacks_inst(a: Dictionary) -> bool:
+	return a.is_empty() or (a.size() == 1 and a.has("cook"))
 
 
 # The instance data of a slot ({} for a plain or empty one).

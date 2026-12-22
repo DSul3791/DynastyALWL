@@ -41,6 +41,7 @@ var _spots: Dictionary = {}          # "<town>_<work>_<try>" -> _plan_spot's ans
 var trade                            # ServerTrade: the manager sells the town's goods to the traders (town_sell)
 var items                            # ServerItems: the crews' road stations, tree clearing and levelling (crew_road_station, crew_clear_trees, crew_level)
 var water_depth: Callable            # (Vector3) -> metres of water there (may be invalid)
+var _inn_bed_rows: Array = []      # the inn plan's beds [x, z, dy] (_inn_beds, read once)
 var _flora: Dictionary = {}          # flora species name -> its flora.json entry (read once, by _may_cut)
 var _ways: Dictionary = {}           # npc id -> {"to": Vector2, "pts": [Vector2]}: the road way to its goal (not saved: worked out again)
 var _graphs: Dictionary = {}         # town id -> the road graph (_road_graph), with the count of finished pieces it was made from
@@ -409,7 +410,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	# guards in the town yet).
 	for w in STATIONS:
 		var wc: Dictionary = cfg.get("works", {}).get(w, {})
-		var ready: bool = t.get("blacksmith", {}).has("yaw") and not t.has(w) and int(t.get("funds_copper", 0)) >= _wages_a_day(t) * int(wc.get("upgrade_days", 0)) \
+		var ready: bool = t.get(str(wc.get("near", "blacksmith")), {}).has("yaw") and not t.has(w) and int(t.get("funds_copper", 0)) >= _wages_a_day(t) * int(wc.get("upgrade_days", 0)) \
 			and (int(wc.get("upgrade_days", 0)) == 0 or _upgrade_ok(t))   # an upgrade stage: money, staff and guards first
 
 		for need in wc.get("after_works", ["blacksmith"]):
@@ -797,7 +798,16 @@ func fire_spot(rec: Dictionary) -> Vector3:
 # ServerNpcs.town_plan: where a hired NPC goes and what it does now ({} = stand; "away" = home, not drawn).
 func plan(npc: Dictionary) -> Dictionary:
 	npc["want_hold"] = []
+	var rec: Dictionary = staff.get(str(npc["id"]), {})
 	var out: Dictionary = _plan_of(npc)
+
+	if not rec.is_empty() and int(rec.get("storey", 0)) != 0 and not bool(out.get("upstairs", false)):
+		out = _inn_climb(town_of(str(rec["town"])), rec, npc, false)   # upstairs, and his plan is elsewhere: he comes down the stairs first
+
+	var fy: float = _floor_y(town_of(str(rec.get("town", ""))), rec, npc["pos"]) if not rec.is_empty() else NAN
+
+	if not is_nan(fy):
+		out["floor_y"] = fy   # inside the inn: he walks on its floor, not the ground under it (server_npcs)
 
 	if str(npc.get("hold", [])) != str(npc["want_hold"]):
 		npc["hold"] = npc["want_hold"]
@@ -850,6 +860,9 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		var tt: Dictionary = town_of(str(rec["town"]))
 		var mid: Vector2 = Vector2(float(tt["centre"]["stone"][0]), float(tt["centre"]["stone"][1])) if tt.has("centre") else Vector2(float(tt["x"]), float(tt["z"]))
 		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false}   # a meal at the fire, or a day off spent awake by it
+
+	if str(rec["role"]) == "fisher" and paid_today(str(rec["id"])):   # unpaid on a short-funds day: no trap round (as the order roles)
+		return _fisher_plan(town_of(str(rec["town"])), rec, npc)   # his trap round (T6), not the order board
 
 	var spot: Vector3 = stand_spot(rec)
 
@@ -1244,15 +1257,133 @@ func inn_shift_now(t: Dictionary, id: String, seconds: float) -> bool:
 	return (hour >= float(s[0]) and hour < float(s[1])) if float(s[0]) < float(s[1]) else (hour >= float(s[0]) or hour < float(s[1]))
 
 
-# A staff member's night once the inn stands: he walks to the inn's stairs (inn_staff.rest_at, up to the rooms), then is away there, asleep.
-# (Before, he was away where he stood, at his work: Dave, no vanishing NPCs.) No inn spot (a town with no inn plan): away where he is.
+# A staff member's night once the inn stands (Dave 22 Dec 2026: the NPCs act in person): he walks into the inn to his bed (inn_staff.beds: the
+# inn plan's beds, by slot; the ground floor's first), up the stairs for a bed upstairs, and sleeps in it. No inn spot: away where he is.
 func _inn_night(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
-	var stairs: Vector3 = _inn_spot(t, cfg.get("inn_staff", {}).get("rest_at", [0.0, 0.0]))
+	var bed: Array = _inn_bed(t, rec)
 
-	if stairs != Vector3.INF and Vector2(stairs.x - npc["pos"].x, stairs.z - npc["pos"].z).length() > 0.8:
-		return {"goal": _via_road(rec, npc, stairs), "mps": 1.3}
+	if bed.is_empty():
+		return {"away": true}
 
-	return {"away": true}
+	var spot: Vector3 = bed[0]
+	var up: bool = int(bed[1]) == 1
+
+	if up and int(rec.get("storey", 0)) != 1:
+		return _inn_climb(t, rec, npc, true)
+
+	if Vector2(spot.x - npc["pos"].x, spot.z - npc["pos"].z).length() > 0.4:
+		return {"goal": _via_road(rec, npc, spot) if not up else spot, "mps": 1.1, "upstairs": up}
+
+	return {"sleep": true, "upstairs": up}
+
+
+# The inn's stairs, as a walk (inn_staff.stairs: [bottom x, z], [top x, z] in the plan's frame; floors floor_dy and upper_dy over the plan's
+# first piece). Going up: to the bottom, then up the run (the floor rises with him, server_npcs floor_y), then rec storey 1. Down the same way.
+func _inn_climb(t: Dictionary, rec: Dictionary, npc: Dictionary, going_up: bool) -> Dictionary:
+	var ic: Dictionary = cfg.get("inn_staff", {})
+	var st: Array = ic.get("stairs", [])
+	var low: Vector3 = _inn_spot(t, st[0]) if st.size() == 2 else Vector3.INF
+	var high: Vector3 = _inn_spot(t, st[1]) if st.size() == 2 else Vector3.INF
+
+	if low == Vector3.INF:
+		rec["storey"] = 0
+		return {"away": true}
+
+	var at: Vector2 = Vector2(npc["pos"].x, npc["pos"].z)
+	var storey: int = int(rec.get("storey", 0))
+
+	if storey == 0:
+		if not going_up:
+			return {"away": true}
+
+		if at.distance_to(Vector2(low.x, low.z)) > 0.45:
+			return {"goal": _via_road(rec, npc, low), "mps": 1.1}
+
+		rec["storey"] = 2   # on the stairs
+		_dirty = true
+
+	if int(rec["storey"]) == 1 and going_up:
+		return {"upstairs": true}
+
+	if int(rec["storey"]) == 1:
+		if at.distance_to(Vector2(high.x, high.z)) > 0.45:
+			return {"goal": high, "mps": 1.1, "upstairs": true}
+
+		rec["storey"] = 2
+		_dirty = true
+
+	var end: Vector3 = high if going_up else low   # on the stairs: on to the end he is going to
+
+	if at.distance_to(Vector2(end.x, end.z)) > 0.45:   # the walk stops at npcs arrive_m 0.4 (gate review #2799: 0.3 held him on the stairs)
+		return {"goal": end, "mps": 0.7, "upstairs": true}
+
+	rec["storey"] = 1 if going_up else 0
+	_dirty = true
+	return {"upstairs": going_up}
+
+
+# Staff member rec's bed in the inn: [spot, storey 0 or 1], or [] before the inn stands. The beds by slot, the ground floor's first.
+func _inn_bed(t: Dictionary, rec: Dictionary) -> Array:
+	var beds: Array = _inn_beds()
+
+	if beds.is_empty() or _inn_spot(t, [0.0, 0.0]) == Vector3.INF:
+		return []
+
+	var b: Array = beds[posmod(int(rec.get("slot", 0)), beds.size())]
+	var spot: Vector3 = _inn_spot(t, [b[0], b[1]])
+	var up: int = 1 if float(b[2]) > 2.0 else 0
+	return [spot + Vector3(0.0, _upper_dy() - float(cfg.get("inn_staff", {}).get("floor_dy", 0.6)), 0.0) * float(up), up]
+
+
+# The inn plan's beds (growth.bed_bps) as [x, z, dy] in the plan's frame, the ground floor's first (read once).
+func _inn_beds() -> Array:
+	if _inn_bed_rows.is_empty():
+		var bps: Array = (cfg.get("growth", {}).get("bed_bps", [24, 46, 47, 48]) as Array).map(func(n): return int(n))   # JSON numbers are floats: has() takes no int for them
+
+		for pc in _plan_pieces(str(cfg.get("works", {}).get("inn", {}).get("plan", ""))):
+			if bps.has(int(pc.get("bp", -1))):
+				_inn_bed_rows.append([float(pc["dx"]), float(pc["dz"]), float(pc.get("dy", 0.0))])
+
+		_inn_bed_rows.sort_custom(func(x, y): return float(x[2]) < float(y[2]))
+
+	return _inn_bed_rows
+
+
+func _upper_dy() -> float:
+	return float(cfg.get("inn_staff", {}).get("upper_dy", 4.72))
+
+
+# The floor height where a staff member stands inside the built inn (its foundations' box): the ground floor, the upper floor (rec storey 1),
+# or on the stairs between them by how far up the run he is. NAN outside the inn.
+func _floor_y(t: Dictionary, rec: Dictionary, pos: Vector3) -> float:
+	var ic: Dictionary = cfg.get("inn_staff", {})
+	var b: Dictionary = t.get("inn", {})
+
+	if str(b.get("state", "")) != "built" or not b.has("anchor"):
+		return NAN
+
+	var base: Vector3 = Vector3(float(b["anchor"][0]), float(b["anchor"][1]), float(b["anchor"][2]))
+	var local: Vector3 = (pos - base).rotated(Vector3.UP, -deg_to_rad(float(b.get("yaw", 0.0))))
+	var box: Array = ic.get("box", [])
+	var storey: int = int(rec.get("storey", 0))
+
+	if box.size() == 4 and storey == 0 and (local.x < float(box[0]) or local.x > float(box[2]) or local.z < float(box[1]) or local.z > float(box[3])):
+		return NAN
+
+	var y0: float = base.y + float(ic.get("floor_dy", 0.6))
+	var y1: float = base.y + _upper_dy()
+
+	if storey == 1:
+		return y1
+
+	if storey == 2:
+		var st: Array = ic.get("stairs", [])
+		var lo: Vector2 = Vector2(float(st[0][0]), float(st[0][1]))
+		var hi: Vector2 = Vector2(float(st[1][0]), float(st[1][1]))
+		var k: float = clampf((Vector2(local.x, local.z) - lo).dot(hi - lo) / maxf((hi - lo).length_squared(), 0.01), 0.0, 1.0)
+		return lerpf(y0, y1, k)
+
+	return y0
 
 
 # A point of the built inn, given in the inn plan's frame [x, z] (on its ground floor, inn_staff.floor_dy over the plan's first piece);
@@ -2155,7 +2286,7 @@ func _smith_makes_list(t: Dictionary) -> Array:
 
 
 # The town's stations by the smithy, in the order Pax lays them (_place_beside).
-const STATIONS: Array = ["smelter", "kiln", "blacksmithy", "improved_smelter"]
+const STATIONS: Array = ["smelter", "kiln", "blacksmithy", "improved_smelter", "drying_rack", "smoker", "butcher_fire", "butcher_pot"]   # the last four by the butcher's shop (T4b slice 2)
 const SMELTERS: Array = ["smelter", "improved_smelter"]
 
 
@@ -3416,6 +3547,278 @@ static func _job_role(kind: String) -> String:
 	return str({"mine": "miner", "saw": "sawyer", "wagon": "carter", "smith": "smith", "farm": "farmer", "reap": "farmer", "forage": "gatherer"}.get(kind, "worker"))
 
 
+# --- The town fisher (Town_Trades_Design.md v1.21 T6, s8 "Fisher": "Makes fish traps at his workbench. Sets them in River Rd's water. Checks
+# them each morning. Smokes the catch."). Tobin moves in at the trades' T2 (move_vendor_to_staff); until then no staff row has the role.
+# On shift, the first he can do: (1) a trap short of fisher.traps: he makes a Primitive fish trap from the yard's sticks and twine (or fibre)
+# and sets it at the next trap spot; (2) a trap not looked at today: he walks to its shore spot and takes the catch out (the trap's hours
+# are rolled as when a player opens it); (3) at the town smoker (t.fisher_smoker, laid by the stage that builds the shop's shed), each fish
+# with one sea salt from the yard becomes smoked fish; (4) the rest to the yard's goods piles (the town larder). Thread picks, open to Dave:
+# the trap is made at the yard (no workbench walk yet), smoking takes no time, no bait. ---
+
+# Trap spots in the fresh water River Rd leads to (places.fresh): rings round it, fisher.depth_m deep at the spot itself (items.water_depth_at,
+# else the water kind's cell depth), fisher.spacing_m apart, each with a dry shore spot within fisher.shore_m where the fisher stands.
+# [[water x, z, shore x, z], ...], up to fisher.traps. Kept once found; none found: looked for again the next day.
+func _trap_spots(t: Dictionary) -> Array:
+	if t.has("trap_spots") and (not (t["trap_spots"] as Array).is_empty() or int(t.get("trap_spots_day", -1)) >= _day(_now())):
+		return t["trap_spots"]
+
+	var fc: Dictionary = cfg.get("fisher", {})
+	var kind_at: Callable = items.water_kind_at if items != null and "water_kind_at" in items else Callable()
+	var out: Array = []
+
+	if not kind_at.is_valid() or not t.get("places", {}).has("fresh"):
+		return out
+
+	var mid: Vector2 = Vector2(float(t["places"]["fresh"][0]), float(t["places"]["fresh"][1]))
+	var rings: Array = fc.get("rings_m", [0.0, 30.0, 3.0])
+	var depth: Array = fc.get("depth_m", [0.4, 2.5])
+	var r: float = float(rings[0])
+
+	while r <= float(rings[1]) and out.size() < int(fc.get("traps", 4)):
+		var n: int = 1 if r <= 0.0 else int(fc.get("angles", 16))
+
+		for k in n:
+			var at: Vector2 = (mid + Vector2.from_angle(TAU * float(k) / float(n)) * r).snapped(Vector2(0.1, 0.1))   # spaced as stored
+			var d: float = _water_m(kind_at, at, true)
+
+			if d < float(depth[0]) or d > float(depth[1]) or out.any(func(o): return at.distance_to(Vector2(float(o[0]), float(o[1]))) < float(fc.get("spacing_m", 6.0))):
+				continue
+
+			var shore: Vector2 = _dry_beside(kind_at, at, float(fc.get("shore_m", 4.0)))
+
+			if shore != Vector2.INF and out.size() < int(fc.get("traps", 4)):
+				out.append([at.x, at.y, snappedf(shore.x, 0.1), snappedf(shore.y, 0.1)])
+
+		r += float(rings[2])
+
+	t["trap_spots"] = out
+	t["trap_spots_day"] = _day(_now())
+	return out
+
+
+# Metres of water at `at`: the point's own depth when the items have water_depth_at, else the water kind's (fresh: river and lake only).
+func _water_m(kind_at: Callable, at: Vector2, fresh: bool) -> float:
+	var w: Dictionary = kind_at.call(at.x, at.y)
+
+	var kind: String = str(w.get("kind", ""))
+	var point: bool = "water_depth_at" in items and (items.water_depth_at as Callable).is_valid()
+
+	if not fresh and point:
+		return maxf(float(items.water_depth_at.call(_v3(at))), 0.0)   # the shore: any water at the point itself (a brook or pond too)
+
+	if not (kind in ["river", "lake"] or (not fresh and kind.begins_with("sea"))):
+		return 0.0
+
+	if point:
+		return maxf(float(items.water_depth_at.call(_v3(at))), 0.0)
+
+	return float(w.get("depth", 0.0))
+
+
+# The nearest dry point to `at` within `reach` (8 headings, 1 m steps), Vector2.INF when all is water.
+func _dry_beside(kind_at: Callable, at: Vector2, reach: float) -> Vector2:
+	var d: float = 1.0
+
+	while d <= reach:
+		for k in 8:
+			var p: Vector2 = at + Vector2.from_angle(TAU * float(k) / 8.0) * d
+
+			if _water_m(kind_at, p, false) <= 0.0:
+				return p
+
+		d += 1.0
+
+	return Vector2.INF
+
+
+# The fisher's shift, the first he can do, each in person: (1) a trap short: with no trap in hand he walks to the yard and makes one there from
+# its goods; with one he walks to the next free spot's shore and sets it; (2) a trap not looked at today: he walks to its shore and takes the
+# catch; (3) with fish and salt in hand, at the town smoker he smokes them; (4) with a catch, at the yard he takes salt for the fish (when the
+# town has a smoker) and puts down the rest.
+func _fisher_plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
+	var traps: Array = (rec.get("traps", []) as Array).filter(func(trap): return items.crew_item_pos(int(trap["id"])) != Vector3.INF)   # one a player took or broke is set again
+	rec["traps"] = traps
+	var spots: Array = _trap_spots(t)
+	var yard_at: Vector3 = _goods_spot(t["yard"], 0) if t.has("yard") else Vector3.INF
+
+	if traps.size() < spots.size() and int(rec.get("trap_fail_day", -1)) < _day(_now()):
+		if int(rec.get("kits", 0)) <= 0 and yard_at != Vector3.INF:
+			if _fisher_far(npc, yard_at):
+				return {"goal": _via_road(rec, npc, yard_at), "mps": 1.3}
+
+			_fisher_make(t, rec)
+			return {"face": yard_at, "work": true}
+
+		for sp in spots:
+			if int(rec.get("kits", 0)) <= 0 or traps.any(func(trap): return str(trap["spot"]) == str(sp)):
+				continue
+
+			var shore: Vector3 = _v3(Vector2(float(sp[2]), float(sp[3])))
+
+			if _fisher_far(npc, shore):
+				return {"goal": _via_road(rec, npc, shore), "mps": 1.3}
+
+			_fisher_set(t, rec, sp)
+			return {"face": _v3(Vector2(float(sp[0]), float(sp[1]))), "work": true}
+
+	for trap in traps:
+		if int(trap.get("day", -1)) >= _day(_now()):
+			continue
+
+		var sp: Array = trap["spot"]
+		var shore: Vector3 = _v3(Vector2(float(sp[2]), float(sp[3])))
+
+		if _fisher_far(npc, shore):
+			return {"goal": _via_road(rec, npc, shore), "mps": 1.3}
+
+		_fisher_check(t, rec, trap)
+		return {"face": _v3(Vector2(float(sp[0]), float(sp[1]))), "work": true}
+
+	var smoker: Vector3 = items.crew_item_pos(int(t.get("fisher_smoker", -1))) if t.has("fisher_smoker") else Vector3.INF
+
+	if smoker != Vector3.INF and _fisher_fish(rec) > 0 and int(rec.get("salt", 0)) > 0:
+		if _fisher_far(npc, smoker):
+			return {"goal": _via_road(rec, npc, smoker), "mps": 1.3}
+
+		_fisher_smoke(t, rec)
+		return {"face": smoker, "work": true}
+
+	if not (rec.get("catch", {}) as Dictionary).is_empty() and yard_at != Vector3.INF:
+		if _fisher_far(npc, yard_at):
+			return {"goal": _via_road(rec, npc, yard_at), "mps": 1.3}
+
+		_fisher_drop(t, rec, smoker != Vector3.INF)
+		return {"face": yard_at, "work": true}
+
+	return {}
+
+
+func _fisher_far(npc: Dictionary, at: Vector3) -> bool:
+	return Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > float(cfg.get("fisher", {}).get("stand_m", 2.0))
+
+
+# At the yard: one trap (fisher.trap_kit's recipe: its twine, else twisted from plant fibre) from the yard's goods, into his hands (rec.kits).
+# Short of the goods, he tries again the next day.
+func _fisher_make(t: Dictionary, rec: Dictionary) -> void:
+	var needs: Array = items.crew_recipe(str(cfg.get("fisher", {}).get("trap_kit", "fish_trap"))).get("needs", [])
+
+	for need in needs:
+		var have: int = _yard_count(t, str(need[0])) + (floori(float(_yard_count(t, "plant_fibre")) / float(_twine_fibre())) if str(need[0]) == "twine" else 0)
+
+		if have < int(need[1]):
+			rec["trap_fail_day"] = _day(_now())
+			_log(t, "%s cannot make a fish trap: the yard is short of %s" % [str(rec.get("name", "")), str(need[0])])
+			return
+
+	for need in needs:
+		var n: int = _yard_take(t, str(need[0]), int(need[1]))
+
+		if str(need[0]) == "twine" and n < int(need[1]):
+			_yard_take(t, "plant_fibre", (int(need[1]) - n) * _twine_fibre())   # he twists the rest from fibre
+
+	rec["kits"] = int(rec.get("kits", 0)) + 1
+	_dirty = true
+	_log(t, "%s made a fish trap at the yard" % str(rec.get("name", "")))
+
+
+# At the shore: the trap in his hands goes in at spot `sp` (the player's placing rules). Refused (the water there is too shallow, something
+# stands there): the spot is dropped from the town's list and he keeps the trap for the next one; the ground not ready: tried again later.
+func _fisher_set(t: Dictionary, rec: Dictionary, sp: Array) -> void:
+	var got: Dictionary = items.crew_fish_trap_set(str(cfg.get("fisher", {}).get("trap_kit", "fish_trap")), Vector3(float(sp[0]), NAN, float(sp[1])), 0, str(t["id"]))
+
+	if not got.has("id"):
+		if not str(got.get("why", "")).contains("not ready"):
+			(t["trap_spots"] as Array).erase(sp)   # shortcut: a dropped spot is replaced only when the list is empty and looked for again
+		else:
+			rec["trap_fail_day"] = _day(_now())
+
+		_log(t, "%s could not set a fish trap at %d, %d: %s" % [str(rec.get("name", "")), int(sp[0]), int(sp[1]), str(got.get("why", ""))])
+		return
+
+	rec["kits"] = int(rec.get("kits", 0)) - 1
+	var traps: Array = rec.get("traps", [])
+	traps.append({"id": int(got["id"]), "spot": sp, "day": _day(_now())})   # set today: first looked at tomorrow morning
+	rec["traps"] = traps
+	_dirty = true
+	_log(t, "%s set a fish trap at %d, %d" % [str(rec.get("name", "")), int(sp[0]), int(sp[1])])
+
+
+# The morning look at one trap: its catch goes into his basket (rec.catch: item id -> count). Shortcut: a fish's own weight is not kept in
+# the basket or on the yard's piles (counts only, as all yard goods).
+func _fisher_check(t: Dictionary, rec: Dictionary, trap: Dictionary) -> void:
+	trap["day"] = _day(_now())
+	var catch: Dictionary = rec.get("catch", {})
+	var n: int = 0
+
+	for row in items.crew_fish_trap_check(int(trap["id"])):
+		catch[str(row[0])] = int(catch.get(str(row[0]), 0)) + int(row[1])
+		n += int(row[1])
+
+	rec["catch"] = catch
+	_dirty = true
+
+	if n > 0:
+		_log(t, "%s took %d from a fish trap" % [str(rec.get("name", "")), n])
+
+
+# The fish in his basket (the ingredient group "fish"; a crab or lobster is not smoked).
+func _fisher_fish(rec: Dictionary) -> int:
+	var n: int = 0
+
+	for id in rec.get("catch", {}):
+		if items.crew_in_group("fish", str(id)):
+			n += int(rec["catch"][id])
+
+	return n
+
+
+# At the smoker: each fish with one sea salt he carries becomes fisher.smoke_item (recipes.json smoked_fish: 1 fish, 1 sea salt).
+func _fisher_smoke(t: Dictionary, rec: Dictionary) -> void:
+	var catch: Dictionary = rec["catch"]
+	var made: int = 0
+
+	for id in catch.keys():
+		if not items.crew_in_group("fish", str(id)):
+			continue
+
+		var n: int = mini(int(catch[id]), int(rec.get("salt", 0)) - made)
+		catch[id] = int(catch[id]) - n
+		made += n
+
+		if int(catch[id]) <= 0:
+			catch.erase(id)
+
+	rec["salt"] = int(rec.get("salt", 0)) - made
+
+	if made > 0:
+		var item: String = str(cfg.get("fisher", {}).get("smoke_item", "smoked_fish"))
+		catch[item] = int(catch.get(item, 0)) + made
+		_dirty = true
+		_log(t, "%s smoked %d fish" % [str(rec.get("name", "")), made])
+
+
+# At the yard: with a town smoker he keeps the fish and takes a sea salt for each that the yard has; the rest of the basket goes onto the
+# goods piles (all of it when there is no smoker or no salt).
+func _fisher_drop(t: Dictionary, rec: Dictionary, smoker: bool) -> void:
+	var salt_id: String = str(cfg.get("fisher", {}).get("salt", "sea_salt"))
+	var keep_fish: bool = smoker and int(rec.get("salt", 0)) == 0 and _fisher_fish(rec) > 0 and _yard_count(t, salt_id) > 0
+
+	if keep_fish:
+		rec["salt"] = _yard_take(t, salt_id, _fisher_fish(rec))
+
+	var catch: Dictionary = rec.get("catch", {})
+
+	for id in catch.keys():
+		if keep_fish and items.crew_in_group("fish", str(id)):
+			continue
+
+		_yard_goods(t, str(items.town_item_number(str(id))), int(catch[id]))
+		catch.erase(id)
+
+	rec["catch"] = catch
+	_dirty = true
+
+
 func _fresh_road(t: Dictionary) -> Dictionary:
 	for r in t.get("roads", []):
 		if str(r["to"]) == "fresh":
@@ -3563,6 +3966,12 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 			t[w]["left_out"] = job["left_out"]
 
 		return _finish(t, job, "%s: the left-out sites are done for now" % str(job.get("name", "the building")))
+
+	if need.is_empty() and bool(sc.get("fire", false)) and t.has(w) and items.has_method("crew_fire_near"):
+		var spot: Array = t[w].get("spot", [])
+
+		if spot.size() >= 2 and items.crew_fire_near(_v3(Vector2(float(spot[0]), float(spot[1]))), 2.0) >= 0:
+			need = {"built": true}   # a fire's site, once laid, is a fire, not a site (gate review #2830): it stands
 
 	if need.is_empty():
 		if w in ["sawmill", "farm_fence", "root_cellar"]:
@@ -4011,6 +4420,14 @@ func _place_beside(t: Dictionary, w: String) -> void:
 	var base: Vector3 = Vector3(float(near["anchor"][0]), float(near["anchor"][1]), float(near["anchor"][2]))
 	var off: Array = spots[k]
 	var at: Vector3 = base + Vector3(float(off[0]), float(off[1]), float(off[2])).rotated(Vector3.UP, deg_to_rad(float(near["yaw"])))
+
+	if bool(wc.get("on_ground", false)):
+		at.y = NAN   # beside the building, off its floor: on the ground there (crew_place_piece)
+
+	var on: Array = t.get(str(wc.get("on", "")), {}).get("spot", [])
+
+	if on.size() >= 2:
+		at = Vector3(float(on[0]), NAN, float(on[1]))   # on another station's spot (the butcher's pot over his fire): the server snaps it there
 	var got: Dictionary = items.crew_place_piece(int(wc.get("bp_n", 0)), at, int(near["yaw"]) % 360, 0, str(t["id"]))
 
 	if not got.has("id"):
@@ -4018,7 +4435,7 @@ func _place_beside(t: Dictionary, w: String) -> void:
 		_log(t, "Pax: %s does not go there (%s)" % [what, str(got.get("why", ""))])
 		return
 
-	t[w] = {"state": "build", "id": int(got["id"]), "at": near.get("at", [at.x, at.z])}
+	t[w] = {"state": "build", "id": int(got["id"]), "at": near.get("at", [at.x, at.z]), "spot": [at.x, at.z]}   # spot: where the station itself stands
 	t["jobs"].append({"id": "%s_%s_build" % [t["id"], w], "kind": "build", "works": w, "name": what, "site": int(got["id"]), "at": t[w]["at"],
 		"prio": int(wc.get("prio", 475)), "after": [], "stock": {}, "spare": {}})
 	_order_ready(t["jobs"].back())
@@ -7479,6 +7896,9 @@ func _put_back(t: Dictionary, kind: String, number: int, n: int, goods: bool) ->
 # smelter stood, then iron ingots and glass panes the sites waited for): once the smithy stands, Tom sells only what a pile holds over keep_ore
 # of an ore a smelter uses, of what a smelter makes (ingots, glass), or of a part a smith makes. 0: not such a good.
 func _keep_ore(t: Dictionary, item: String) -> int:
+	if (cfg.get("fisher", {}).get("keep", []) as Array).has(item):
+		return int(cfg.get("keep_ore", 200))   # the larder's fish and the tanner's bark stay in town (T6)
+
 	var store: Dictionary = cfg.get("farm", {}).get("food_store", {})
 
 	if (cfg.get("forage", {}).get("foods", []) as Array).has(item) or (store.get("foods", []) as Array).has(item):
@@ -8254,7 +8674,7 @@ func _lay_farm_fence(t: Dictionary, sc: Dictionary) -> void:
 	var first: Array = sites.pop_front()
 	t["farm_fence"] = {"state": "build", "id": int(first[0]), "home": [first[1], first[2]], "at": [first[1], first[2]]}
 	t["jobs"].append({"id": "%s_farm_fence_build" % t["id"], "kind": "build", "works": "farm_fence", "name": "the field's fence", "site": int(first[0]), "at": [first[1], first[2]],
-		"sites": sites, "y": float(first[3]), "built_n": 0, "prio": int(sc.get("prio", 492)), "after": [], "stock": {}, "spare": {}})
+		"sites": sites, "y": float(first[3]), "built_n": 0, "prio": int(sc.get("prio", 495)), "after": [], "stock": {}, "spare": {}})
 	_order_ready(t["jobs"].back())
 	_dirty = true
 	_log(t, "Pax: a fence round the field, %d pieces; the workers build it" % (sites.size() + 1))
@@ -8287,7 +8707,7 @@ func _lay_root_cellar(t: Dictionary, sc: Dictionary) -> void:
 	if got.has("id"):
 		t["root_cellar"] = {"state": "build", "id": int(got["id"]), "home": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "at": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)]}
 		t["jobs"].append({"id": "%s_root_cellar_build" % t["id"], "kind": "build", "works": "root_cellar", "name": "the farm's root cellar", "site": int(got["id"]),
-			"at": t["root_cellar"]["at"], "prio": int(sc.get("prio", 492)), "after": [], "stock": {}, "spare": {}})
+			"at": t["root_cellar"]["at"], "prio": int(sc.get("prio", 495)), "after": [], "stock": {}, "spare": {}})
 		_order_ready(t["jobs"].back())
 		_dirty = true
 		_log(t, "Pax: the root cellar by the farmhouse; the workers build it")
@@ -8536,6 +8956,7 @@ func _load() -> void:
 				job["workers"] = []
 
 	for id in staff:
+		(staff[id] as Dictionary).erase("storey")   # positions are not saved: everyone wakes on the ground (gate review #2799)
 		if str(staff[id].get("name", "")) == "Wynn" and not staff[id].has("body"):   # Wynn saved before she was a woman (Dave 20 Dec 2026: even men/women)
 			staff[id]["body"] = str(cfg.get("women_body", "body_2"))
 			staff[id]["hair"] = str((cfg.get("women_hair", [""]) as Array)[0])
