@@ -34,6 +34,7 @@ var _sound_scroll: ScrollContainer     # Settings > Sound, scrolls when the wind
 var _help_scroll: ScrollContainer      # Controls > help text, scrolls in what the window leaves
 var _admin_scroll: ScrollContainer     # the Admin page, taller than the canvas
 var _test_scroll: ScrollContainer      # Settings > Sound > Sound test list
+var _auto_map_scroll: ScrollContainer  # Settings > Auto-map switches: they scroll when the window is short (Lane A picture 22 Dec 2026: at UI 115/130 the page touched the screen edge)
 var _vsync_switch
 var _clear_day_switch
 var _fullscreen_switch
@@ -176,6 +177,9 @@ func show_page(page_name: String) -> void:
 
 	if _admin_scroll != null:
 		_admin_scroll.custom_minimum_size = Vector2(BUTTON_W + 30.0, room)
+
+	if _auto_map_scroll != null:   # the note and the back button stay under the list, outside the scroll
+		_auto_map_scroll.custom_minimum_size = Vector2(BUTTON_W + 30.0, maxf(160.0, room - 190.0))
 
 	if _help_scroll != null:
 		_help_scroll.custom_minimum_size = Vector2(1020.0, room)
@@ -466,9 +470,17 @@ func _build_auto_map() -> void:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/map.json"))
 	var radius: int = roundi(float((parsed as Dictionary).get("marks_radius_m", 60.0))) if parsed is Dictionary else 60
 
+	_auto_map_scroll = ScrollContainer.new()
+	_auto_map_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page.add_child(_auto_map_scroll)
+	var rows: VBoxContainer = VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation", 7)   # as the page itself
+	_auto_map_scroll.add_child(rows)
+
 	for row in (parsed as Dictionary).get("auto_map", []) if parsed is Dictionary else []:
 		var kind: String = str(row[0])
-		_map_switches[kind] = _switch_row(page, str(row[1]), func(on: bool):
+		_map_switches[kind] = _switch_row(rows, str(row[1]), func(on: bool):
 			DisplaySettingsScript.set_map_shows(kind, on)
 			_c._save_display())
 
@@ -619,6 +631,7 @@ func _button(parent: VBoxContainer, text: String, action: Callable) -> Button:
 func _switch_row(parent: VBoxContainer, text: String, changed: Callable):
 	var row: HBoxContainer = HBoxContainer.new()
 	row.custom_minimum_size = Vector2(BUTTON_W, 48.0)
+	row.add_theme_constant_override("separation", 16)   # a long label never touches its switch at extra large text (Lane A picture 22 Dec 2026)
 	var label: Label = Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", 20)
