@@ -49,7 +49,7 @@ Kathleen (art direction), 8 Nov 2026. This is a design doc only: no code and no 
   | Picked up / dragging | The slot dims to 50 %. The icon follows the pointer at 90 % size with a soft drop shadow. |
   | Valid drop target | That panel's frame glows softly while the drag is over it. |
   | Invalid drop | The slot flashes heraldic red for 150 ms with the error click. |
-  | Favourite | A small gold wax seal in the top-left. Sort and the bulk buttons skip it. Not shown on the hotbar, whose key number has the top-left. |
+  | Favourite | A blue box round the slot; Ctrl+left click or the right-click menu marks it (Dave 22 Dec 2026). Sort and the bulk buttons skip it. Not shown on the hotbar. |
   | Hotbar link | The pack slot of an item the hotbar points at shows its key number in gold at the bottom-left (the count has the bottom-right, the quality corner the top-right). |
   | New item | A soft gold shimmer that fades over 2 s the first time it appears. |
 

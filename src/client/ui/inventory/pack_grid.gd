@@ -286,6 +286,12 @@ func _on_look_click(index: int, button: int, shift: bool) -> void:
 	if button != MOUSE_BUTTON_LEFT:
 		return
 
+	if Input.is_key_pressed(KEY_CTRL):   # Ctrl+left click marks or unmarks a favourite (Dave 22 Dec 2026, QA #174)
+		if view.inventory.numbers[index] != 0:
+			view.set_favourite(index, not view.inventory.is_fav(index))
+
+		return
+
 	if shift:
 		if view.chest_mode:
 			if not view._container_part.put_from_pack(index):
@@ -322,7 +328,7 @@ func _slot_menu(index: int) -> void:
 	menu.set_item_disabled(menu.get_item_index(7), not dull)
 	menu.add_item("Repair (%s)" % KeyBindings.label("repair_item"), 4)
 	menu.set_item_disabled(menu.get_item_index(4), dull or not worn)
-	menu.add_item("Unfavourite" if view.inventory.is_fav(index) else "Favourite (Sort and the bulk buttons leave it)", 5)
+	menu.add_item("Unfavourite (Ctrl+click)" if view.inventory.is_fav(index) else "Favourite (Ctrl+click; Sort and the bulk buttons leave it)", 5)
 
 	if view.chest_mode:
 		menu.add_item("Move to the container (Shift+click)", 6)
