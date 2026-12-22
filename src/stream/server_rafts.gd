@@ -39,6 +39,7 @@ var _rode: Dictionary = {}      # raft world id -> the ids that rode on it last 
 var _look_in: Dictionary = {}   # raft world id -> steps until the cells near are read again for new riders
 const RIDER_LOOK_STEPS := 5     # every second at step_s 0.2 (what is set on a sailing deck is caught at once: _checked)
 var _wash_in: Dictionary = {}  # raft world id -> seconds of rough sea under way toward the next wash (G12 boat trade: storm cargo loss; not saved)
+var _warned: Dictionary = {}   # raft world id -> true once its people were told the sea is rough this trip (not saved)
 var _washes: Dictionary = {}    # raft world id -> waves that broke over it so far (turns which stack the next one takes; not saved)
 var _checked: Dictionary = {}   # raft world id -> the first world id made since it last looked for riders: new ids are checked every move
 
@@ -411,6 +412,7 @@ func tick(delta: float) -> void:
 			_look_in.erase(id)
 			_checked.erase(id)
 			_wash_in.erase(id)
+			_warned.erase(id)
 			_washes.erase(id)
 			continue
 
@@ -426,6 +428,7 @@ func tick(delta: float) -> void:
 			_look_in.erase(id)
 			_checked.erase(id)
 			_wash_in.erase(id)
+			_warned.erase(id)
 			_washes.erase(id)
 
 
@@ -448,7 +451,7 @@ func step(id: int, dt: float) -> void:
 
 	if bool(st["anchor"]):
 		rec["speed"] = 0.0
-		_wash_in.erase(id)   # at anchor the sea takes nothing; the next trip warns again
+		_warned.erase(id)   # at anchor the sea takes nothing (the wave timer only stands still); the next trip warns again
 		return
 
 	_rough(id, it, c, w, rec, dt)
@@ -550,6 +553,7 @@ func break_up(id: int, why: String) -> void:
 	_look_in.erase(id)
 	_checked.erase(id)
 	_wash_in.erase(id)
+	_warned.erase(id)
 	_washes.erase(id)
 	host._wear_ids.erase(id)
 	host._wear_told.erase(id)
@@ -605,15 +609,19 @@ func _rough(id: int, it: Dictionary, c: Dictionary, w: Dictionary, rec: Dictiona
 	var cfg: Dictionary = c.get("wash", {})
 	var pos: Vector3 = it["pos"]
 
-	if cfg.is_empty() or bool(rec.get("aground", false)) or Weather.wave_size(w) < float(cfg.get("from_waves", 0.5)) or not _on_sea(pos) or not _manned(id, it):
-		_wash_in.erase(id)
+	if cfg.is_empty() or Weather.wave_size(w) < float(cfg.get("from_waves", 0.5)):
+		_wash_in.erase(id)   # calm: the next storm starts a fresh minute
+		_warned.erase(id)
 		return
 
-	if not _wash_in.has(id):
-		_wash_in[id] = 0.0
+	if bool(rec.get("aground", false)) or not _on_sea(pos) or not _manned(id, it):
+		return   # the minute stands still (dropping the anchor and lifting it again never restarts it)
+
+	if not _warned.has(id):
+		_warned[id] = true
 		_tell_aboard(id, it, "The sea is rough. Waves are breaking over the deck. Drop the anchor (X) to ride it out.")
 
-	_wash_in[id] = float(_wash_in[id]) + dt
+	_wash_in[id] = float(_wash_in.get(id, 0.0)) + dt
 
 	if float(_wash_in[id]) >= float(cfg.get("every_s", 60.0)):
 		_wash_in[id] = 0.0
@@ -636,12 +644,16 @@ func _manned(id: int, it: Dictionary) -> bool:
 	return false
 
 
-# The captain, or else the owner if online, is told `text`.
+# The captain, everyone on the deck and the owner if online are told `text`.
 func _tell_aboard(id: int, it: Dictionary, text: String) -> void:
 	var told: Array = []
 
 	if captain_of.has(id):
 		told.append(int(captain_of[id]))
+
+	for peer in host._peer_pos:
+		if not told.has(int(peer)) and on_deck(int(peer), it):
+			told.append(int(peer))
 
 	for peer in host._peer_key:
 		if str(host._peer_key[peer]) == str(it["struct"].get("owner", "")) and not told.has(int(peer)):

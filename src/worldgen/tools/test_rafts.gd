@@ -455,6 +455,7 @@ func _damage() -> void:
 	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("chest_kit"), 0, 1, Vector3.ZERO)
 	var chest_id: int = items._next_id
 	items.place_item(1, items.table.number_of("chest_kit"), top + Vector3(1.3, 0.0, 0.0), 0, 0)
+	items.free_build = true   # place_piece turns free building off after each piece; the second raft below needs it
 	var rope: int = items.table.number_of("rope")
 	var chest_box = items._chests.get(int(items._items.get(chest_id, {}).get("struct", {}).get("uid", 0)))
 	check(chest_box != null, "a chest stands on the deck")

@@ -162,7 +162,6 @@ func _server() -> void:
 	items._rafts.action(1, 5, 0)         # X: anchor down
 	_run(items, 121.0)
 	check(items._chests[uid].count_of(stone) == 6, "at anchor the storm takes nothing (%d)" % items._chests[uid].count_of(stone))
-	items._rafts.action(1, 0, id)        # take the paddle again if the anchor let it go
 	items._rafts.action(1, 5, 0)         # X: anchor up
 	sea[0] = "river"
 	_run(items, 121.0)
