@@ -146,7 +146,7 @@ func _season_lines(day: int) -> void:
 
 		var row: Dictionary = row_v
 
-		if posmod(day, 365) != int(row.get("day_of_year", -1)):
+		if posmod(day, 365) != int(row.get("day_of_year", -1)):   # starter-calendar: one island-wide date, as the Harvest Festival (open to Dave)
 			continue
 
 		var key: String = str(int(row["day_of_year"]))
