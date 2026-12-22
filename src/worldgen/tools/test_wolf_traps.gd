@@ -76,6 +76,11 @@ func _init() -> void:
 	a.snare_pass = func(id, sp, from, to): items.animal_passed(id, sp, from, to)
 	a.trap_freed = func(trap_id, torn): traps.trap_freed(trap_id, torn)
 	a.walk_cover = func(x, z): return traps.cover_top(x, z)
+	a.ground_edited = func(x, z): return Vector2(x - PIT.x, z - PIT.z).length() < 3.0 or Vector2(x - PIT2.x, z - PIT2.z).length() < 3.0   # the dug holes: walk_step reads the covers there (as test_pit_trap)
+	var bites: Array = []
+	a.wolves.hurt_player = func(peer, amount, _lethal, _cause, _from) -> String:
+		bites.append([peer, amount])
+		return "hurt"
 
 	# A Small pit trap over the hole.
 	items._place_structure(1, inv, -1, Vector3(PIT.x, 8.0, PIT.z), 0, items._structure_of_kit("pit_cover"))
@@ -93,6 +98,23 @@ func _init() -> void:
 	check(a.wolves._prey_near(PIT + Vector3(20.0, 0.0, 0.0), 80.0) != tame, "nor a tame deer tied to its bowl")
 	var free: int = a.spawn("deer", PIT.x + 30.0, PIT.z, true)
 	check(a.wolves._prey_near(PIT + Vector3(30.0, 0.0, 0.0), 80.0) == free, "a free deer is still its prey")
+	# The pack picked a free deer as prey and it fell into a pit on the way: the pack lets it be (gate review of #2892, item 2).
+	var fpid: int = a.wolves.spawn_pack(PIT.x + 40.0, PIT.z + 40.0, true)
+	a.wolves.packs[fpid]["phase"] = "feed"
+	a.wolves.packs[fpid]["prey"] = deer
+	a.wolves.packs[fpid]["timer"] = 60.0
+
+	for wolf_id in a.wolves.packs[fpid]["ids"]:
+		a.animals[wolf_id]["pos"] = Vector3(PIT.x + 1.0, 10.0, PIT.z)   # already at it
+
+	var fm: Array = a.wolves._members(a.wolves.packs[fpid])
+	a.wolves._feed(a.wolves.packs[fpid], fm, a.wolves._centre(fm), 0.1, infos.call())
+	check(a.animals.has(deer) and a.animals[deer].has("held") and int(a.wolves.packs[fpid]["prey"]) == 0, "a pack whose prey is caught in a pit on the way lets it be")
+
+	for wolf_id in a.wolves.packs[fpid]["ids"]:
+		a.animals.erase(wolf_id)
+
+	a.wolves.packs.erase(fpid)
 	a.animals.erase(deer)
 	a.animals.erase(tame)
 	a.animals.erase(free)
@@ -130,6 +152,42 @@ func _init() -> void:
 		a.damage(wid, float(a.animals[wid]["hp"]) + 1.0, 1, "spear")
 
 	check(not a.animals.has(wid) and not dead.is_empty() and str(dead[-1][0]) == "wolf", "killed from the rim, it dies in the pit")
+
+	# A lunging wolf that falls into a pit does not bite the player standing beyond it in the same step (gate review of #2892, item 1).
+	items._place_structure(1, inv, -1, Vector3(PIT.x, 8.0, PIT.z), 0, items._structure_of_kit("pit_cover"))
+	check(_cover_at(items, PIT, "pit_trap_set") != 0, "a third Small pit trap is set over the hole")
+	player = PIT + Vector3(1.5, 0.0, 0.0)
+	items.report_position(1, player)
+	var rpid: int = a.wolves.spawn_pack(PIT.x - 60.0, PIT.z, true)
+	var rush: Dictionary = a.wolves.packs[rpid]
+	var lunger: int = int(rush["ids"][0])
+
+	for wolf_id in rush["ids"]:
+		a.animals[wolf_id]["pos"] = Vector3(PIT.x - 60.0, 10.0, PIT.z + 30.0)   # the rest far round the ring
+
+	a.animals[lunger]["pos"] = Vector3(PIT.x - 1.4, 10.0, PIT.z)
+	rush["phase"] = "rush"
+	rush["target"] = 1
+	rush["ring"] = {}
+	rush["ring_dir"] = 1.0
+	rush["turn"] = {lunger: {"step": "lunge", "t": 0.0}}
+	bites.clear()
+
+	for n in 5:
+		var rm: Array = a.wolves._members(rush)
+
+		if rm.is_empty():
+			break
+
+		a.wolves._rush(rush, rm, a.wolves._centre(rm), 0.1, infos.call())
+
+	check(a.animals.has(lunger) and a.animals[lunger].has("held"), "the lunging wolf falls into the pit")
+	check(bites.is_empty(), "and does not bite from the hole (%d bites)" % bites.size())
+
+	for wolf_id in rush["ids"]:
+		a.animals.erase(wolf_id)
+
+	a.animals.erase(lunger)
 
 	# A Spiked pit kills a pack wolf that falls in, a kill by the trap's owner.
 	var pit2: Vector3 = PIT2

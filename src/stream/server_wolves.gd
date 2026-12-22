@@ -689,8 +689,8 @@ func _rush(pack: Dictionary, members: Array, c: Vector3, dt: float, infos: Array
 		var id: int = int(m["id"])
 		pack["bite"][id] = float(pack["bite"].get(id, 0.0)) - dt
 
-		if not _ring_step(pack, m, p, speed, dt, infos):
-			continue   # circling, winding up or backing off: no bite this step
+		if not _ring_step(pack, m, p, speed, dt, infos) or not (pack["ids"] as Array).has(id):
+			continue   # circling, winding up or backing off: no bite this step; nor from one its lunge took into a pit trap (held or killed: on_death took it out of the pack)
 
 		if Vector2(m["pos"].x - p.x, m["pos"].z - p.z).length() <= float(w.get("lunge_reach_m", 2.0)) and absf(m["pos"].y - p.y) < 3.0 and float(pack["bite"][id]) <= 0.0 and hurt_player.is_valid() and not host.blow_blocked(m["pos"], p):   # a ring lunge comes right in (robots 23 Nov 2026: biting from 3 m it was drawn just outside a spear's 3 m), never through a wall
 			pack["bite"][id] = float(w.get("bite_every_s", 1.0))
@@ -917,11 +917,23 @@ func _feed(pack: Dictionary, members: Array, c: Vector3, dt: float, infos: Array
 		pack["let_go_until"] = _clock + float(cfgw().get("feed_s", 60.0))
 		return
 
+	if prey_id != 0 and host.animals.has(prey_id) and (host.animals[prey_id].has("held") or host.animals[prey_id].has("hob")):
+		pack["prey"] = 0   # its prey fell into a player's pit or net on the way (their catch), or was tied (tamed): the pack lets it be
+		pack["phase"] = "prowl"
+		pack["home"] = c
+		pack["timer"] = 0.0
+		return
+
 	if prey_id != 0 and host.animals.has(prey_id):
 		var prey: Dictionary = host.animals[prey_id]
 
 		for m in members:
 			_walk(m, prey["pos"], float(def.get("sprint_mps", 10.5)), dt, infos)
+
+		members = members.filter(func(m): return (pack["ids"] as Array).has(int(m["id"])))   # one taken by a pit trap on the way is no longer the pack's
+
+		if members.is_empty():
+			return
 
 		if Vector2(members[0]["pos"].x - prey["pos"].x, members[0]["pos"].z - prey["pos"].z).length() <= float(cfgw().get("reach_m", 3.0)) and not host.wall_between(members[0]["pos"], prey["pos"]):   # never through a wall or a shut gate (a dog in its pen)
 			if prey.has("companion_id"):
@@ -1218,6 +1230,8 @@ func _walk_den(m: Dictionary, goal: Vector3, speed: float, dt: float, infos: Arr
 		if host.keep_off_players(m, was, infos) and m["pos"] == was:
 			m["moving"] = false   # up against the player: it stands there and bites, not running on the spot (Dave 23 Nov 2026)
 
+		_trap_pass(m, was)   # a guard rushing at a player crosses a pit cover as any wolf does
+
 
 # The den guard: the pack stands between the den and the player for warn_s (circling, growling); a player who backs out past guard_m
 # ends it; one still within rush_m after the warning is rushed. A torch or a campfire by the player, and a second player, hold it (Dave 25 Nov 2026).
@@ -1292,6 +1306,10 @@ func _den_guard(pack: Dictionary, members: Array, c: Vector3, dt: float, infos: 
 	for m in members:
 		_walk_den(m, p, speed, dt, infos)
 		var id: int = int(m["id"])
+
+		if not (pack["ids"] as Array).has(id):
+			continue   # the rush took it into a pit trap (held or killed): no bite from the hole
+
 		pack["bite"][id] = float(pack["bite"].get(id, 0.0)) - dt
 
 		if _flat(m["pos"], p) <= float(w.get("reach_m", 3.0)) and absf(m["pos"].y - p.y) < 3.0 and float(pack["bite"][id]) <= 0.0 and hurt_player.is_valid() and not host.blow_blocked(m["pos"], p):   # never through a wall
