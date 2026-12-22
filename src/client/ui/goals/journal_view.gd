@@ -242,9 +242,9 @@ func _show() -> void:
 	_frame.queue_redraw()
 
 
-# The skills message arrived (inventory_view.gd _on_skills): a Skills page on show reads the new levels.
+# The skills message arrived (inventory_view.gd _on_skills): a Skills page or the Index (Best line, your level) on show reads the new levels.
 func refresh_skills() -> void:
-	if open and page == SKILLS:
+	if open and page in [SKILLS, INDEX]:
 		_show()
 
 
