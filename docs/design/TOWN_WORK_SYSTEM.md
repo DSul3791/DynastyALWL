@@ -378,7 +378,7 @@ The town funds pay for all town work. The manager keeps the funds.
 
 | Flow | Amount | Detail |
 | --- | --- | --- |
-| Start funds | 390 copper (now) | About 3 days of wages for the first 5 staff |
+| Start funds | `start_funds` in town.json (1794 copper now) | 6 days of wages of the crew hired before the first log sale, x 1.3; the buys keep the rest of the 6 pay days back until that sale |
 | Worker wage out | 2 meals + pocket money a day | Wage = breakfast price + dinner price + pocket money. Assumption: pocket money = 25% of the two meals. Paid at 7 AM on work days. |
 | Manager and planner wage out | Higher than a worker (now 40 and 30 copper) | Same formula, larger pocket money |
 | Tools out | Shop price | The manager pays from the town funds (Tool rule) |
@@ -536,7 +536,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 **Built (stage 8 part 1, the sawmill, not yet played; coordinator approval 20 Dec 2026 under Dave's sale rule):**
 - After the haul orders, Pax looks at spots round River Rd's end (rings 3 to 90 m, a spot every 3 m) and tries those over water at 8 turns, one try a tick. The game's own placement rules must take the Sawmill blueprint: its wheel over running water. No spot: the town log says so, and Pax looks again after 3 days. The builders and the sawyer stand on the nearest dry bank.
 - The site is a real hammer blueprint site. The workers build it: lumber sawn by hand from yard logs (6 a log, the "Planks by hand" rate), stone and other goods from the yard's goods piles.
-- Tom buys the rest after the wages and the tools, from the funds above one day of wages, the cheapest lot first. With nothing to build with, the order waits until Tom's next buy.
+- Tom buys the rest after the wages and the tools, from the funds above the wages kept back (one day; before the first yard sale, the pay days left of 6, x 1.3), the cheapest lot first. With nothing to build with, the order waits until Tom's next buy.
 - When the sawmill stands, the town hires a sawyer (wage 60). The sawyer saws one yard log a step into 6 lumber on the yard's goods piles. Tom sells it with the other goods.
 - Thread picks, open to Dave: no saw needed for the hand-sawn lumber; the sawyer's rate (10 logs a game hour).
 - Durgrim sells nails and iron ingots, Ithren the water wheel, Hob clay (#2715).
