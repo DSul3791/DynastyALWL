@@ -2519,29 +2519,29 @@ static func fish_mount() -> Node3D:
 	_box(root, Vector3(0.64, 0.03, 0.035), Vector3(0.0, 1.755, -0.05), _frame)
 	_box(root, Vector3(0.64, 0.03, 0.035), Vector3(0.0, 1.445, -0.05), _frame)
 	_rod(root, Vector3(0.0, 1.6, -0.04), Vector3(0.0, 1.6, 0.0), 0.012, _frame)   # the peg the fish hangs on
-	var load: Node3D = Node3D.new()
-	load.name = "Load"
-	root.add_child(load)
+	var held: Node3D = Node3D.new()
+	held.name = "Load"
+	root.add_child(held)
 	var fish: Node3D = Node3D.new()
 	fish.name = "Fish"
 	fish.visible = false
-	load.add_child(fish)
+	held.add_child(fish)
 	_oval(fish, Vector3(0.4, 0.12, 0.06), Vector3(0.02, 1.6, -0.005), scales)          # the body, head to the right
 	_oval(fish, Vector3(0.3, 0.06, 0.05), Vector3(0.03, 1.575, 0.0), belly)             # the pale belly
 	_box(fish, Vector3(0.08, 0.13, 0.01), Vector3(-0.21, 1.6, -0.01), scales)          # the tail
 	_box(fish, Vector3(0.1, 0.03, 0.01), Vector3(0.0, 1.665, -0.01), scales)           # the back fin
-	_oval(fish, Vector3(0.022, 0.022, 0.012), Vector3(0.17, 1.61, 0.022), _frame)      # the eye
+	_oval(fish, Vector3(0.022, 0.022, 0.012), Vector3(0.17, 1.61, 0.022), _frame, 4, 2)      # the eye
 	return root
 
 
-# A whole ellipsoid `size` across (x, y, z), centred at `at`.
-static func _oval(parent: Node3D, size: Vector3, at: Vector3, material: StandardMaterial3D) -> void:
+# A whole ellipsoid `size` across (x, y, z), centred at `at`. Few segments: the look's triangle cap (test_look_table, 300).
+static func _oval(parent: Node3D, size: Vector3, at: Vector3, material: StandardMaterial3D, segments: int = 8, rings: int = 3) -> void:
 	var mesh: MeshInstance3D = MeshInstance3D.new()
 	var shape: SphereMesh = SphereMesh.new()
 	shape.radius = 0.5
 	shape.height = 1.0
-	shape.radial_segments = 12
-	shape.rings = 6
+	shape.radial_segments = segments
+	shape.rings = rings
 	mesh.mesh = shape
 	mesh.scale = size
 	mesh.position = at

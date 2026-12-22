@@ -27281,8 +27281,8 @@ func cold_store_c(pos: Vector3) -> float:
 func _say_cold_store(peer: int, id: int) -> void:
 	var it: Dictionary = _items.get(id, {})
 
-	if it.is_empty() or not it.has("struct") or not _is_cold_store(str(it["struct"]["kind"]), it["pos"]):
-		return
+	if it.is_empty() or not it.has("struct") or not _is_cold_store(str(it["struct"]["kind"]), it["pos"]) or bool(_structures.get(str(it["struct"]["kind"]), {}).get("trophy", false)):
+		return   # a trophy mount's fish never spoils anywhere: no cellar line
 
 	var cold_c: float = cold_store_c(it["pos"])
 
