@@ -46,6 +46,7 @@ The manager and the planner work down this list. Each item starts only when the 
 11. Every day: the manager sells the work yard goods to the vendors, as much as each vendor buys.
 
 - Items 9, 10 and 11 run at the same time once they start.
+- The town grows (Dave 22 Dec 2026, `growth`): at the wage pay the manager counts the claimable worker and miner orders (not tools, fuel or cart). With `growth.backlog` (3) or more beyond that role's hands on two pay days in a row, a free bed (the inn plan's 25 beds once the inn stands, else the 12 camp beds) and the funds for `growth.hire_days` (5) days of wages, he hires one more of that role. One hire a day. No miner while the miners build. The funds check counts on-output pay as base plus about a day's pieces. Thread picks, open to Dave: growth hires share the beds with the staff rows not yet hired, and get the usual starter tools.
 - Item 10 starts when the funds can pay all 8 staff for 3 days.
 - The town hall blueprint is finished with the hammer by the founder or players, until workers can build.
 
@@ -316,10 +317,12 @@ Three miners work up Mountain Rd with pickaxes. They mine every rock they find a
 4. A site is a one-way wagon loop (`loop_r` 12 m), `off_road_m` (4 m) clear of the road, with 2 loading spots on its far side, the goods piles inside the loop by them (one pile a kind), and a waiting place on the road shoulder before the way in. The workers clear its trees and smooth only its track.
 5. Loading (Dave: "its ok to have 100% stone as long as the next is 100% copper then iron, then tin, etc. if there is not enough of one thing then they must fill it up with another. the wagon must always be empty when arriving and full when leaving"; "the driver doesn't know how much they will have so he would show up and wait"): the driver goes to the site with the most kilograms (else the site of the first open mine order). He loads one material a load in the order of `works.wagon.rotation` (stone, copper ore, iron ore, tin ore, misc), starting after the last load's first material, and fills up with the next ones. He leaves only when full (less than `full_share` of `load_kg` left), or when no open mine order feeds the site.
 6. Many wagons: a wagon holds a loading spot before it drives in; with both held, it waits on the shoulder.
+   One-way loops: at the yard and at each drop-off site, the wagon drives in at the ring point nearest it, round the loop counter-clockwise (`works.wagon.loop_step_m` a waypoint) to its spot, and on round until it faces its next goal. It never crosses a loop or its piles.
 - Thread picks (coordinator, open to Dave): loop radii, 2 spots, the material order, flat 1.5 m, area 8 pieces.
 7. Traffic: a wagon keeps `works.wagon.gap_m` (8 m) from any wagon ahead on its way. A full wagon has the right of way; between two alike, the lower id goes first.
 8. Logs: the loggers' roadside piles (Dave 19 Dec 2026) stay their drop-off. A loaded sleigh or wagon turns round at the nearest made drop-off site loop within `hauling.turn_m` (150 m), not on the road, then goes to the yard.
 - Not built yet: the yard closing (wagons move its stock into the warehouse), when the warehouse exists.
+- Town stores are the town's (Dave 22 Dec 2026: "players may not take stuff from town stores. they may talk to The warehouse manager if they want to buy stuff"; "he will have a complete list of whats in the warehouse with prices"). E on a town pile (its "by" a town id) takes nothing; a town's crate or chest opens only to its crew. A player's log or drop on a town pile leaves the pile the town's. The keeper's "What do you have for sale?" opens a shop window of every good in the crates and on the yard's goods piles (not logs), at the trader price with no supply factor; the coin goes into the funds. Thread pick, open to Dave: he sells only what is over the town's keep (`keep_ore`, and at least `works.warehouse.sell_keep` 50 of every good), so a buy never stops the town's own work. Crafting, building, repair, heap gathering, chopping, planting and tame-animal dragging never take a town pile.
 
 ## Ore veins: finds and the mine choice (stage 1)
 
@@ -460,6 +463,9 @@ The town brings in wood, stone, flint, iron, copper and tin, and sells them to t
 - After the round he carries the catch to the yard goods piles. The butcher (T4b) will cut it.
 - Pay by output: `pay.base_copper` a day, `hunt.spot_copper` (1) for each spot of his round, `hunt.catch_copper` (4) for each catch.
 - Code: `src/stream/town_hunt.gd`; server_items `crew_snare_set` / `crew_snare_check`; server_trails `worn_cells`.
+- Spiked pits (T4c): one pit (two at Tracking 30) on a worn trail cell within 4 m of a deer run. He picks the 2000 leaves by hand near the pit, then makes the Spiked small pit trap at a camp bench from 10 twine and 32 sticks (30, and 2 for the wooden shovel). The recipes keep a knife and a stone: he first makes his own stone knife (2 stones, 1 stick), and one stone stays on the pile. With no stock he makes no pit; the snares go on. A pit catches what walks the deer runs at night (traps.json pit away_species: deer, elk, moose; no boar runs exist). The stakes kill it; its body lies on the pit floor. Set, it digs its own hole (`crew_trap_set`).
+- On his round he looks at each pit (`crew_pit_check`: the come-back roll). He dresses a body on the floor where it lies (carcass.json parts) and sets a new cover over the same hole.
+- Tracking: each spot of his round within 6 m of an animal run adds 0.05 to his Tracking skill (staff `skills.tracking`, max 100).
 
 **Town butcher (Town trades design T4b, slice 1, 22 Dec 2026; numbers in town.json "butcher" are thread picks, open to Dave):**
 
