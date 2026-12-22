@@ -814,6 +814,7 @@ func _step_chore(npc: Dictionary, plan: Dictionary, dt: float) -> void:
 		npc["pos"].y = float(plan["floor_y"])
 	elif npc.has("floor_y"):
 		npc.erase("floor_y")
+		npc["pos"].y = float(ground_height.call(npc["pos"].x, npc["pos"].z))   # out of the door: back on the ground (gate review #2799: a 0.6 m drop was refused, he stood stuck)
 
 	if npc["away"]:
 		npc["speed"] = 0.0

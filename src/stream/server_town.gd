@@ -1222,7 +1222,7 @@ func _inn_climb(t: Dictionary, rec: Dictionary, npc: Dictionary, going_up: bool)
 		if not going_up:
 			return {"away": true}
 
-		if at.distance_to(Vector2(low.x, low.z)) > 0.4:
+		if at.distance_to(Vector2(low.x, low.z)) > 0.45:
 			return {"goal": _via_road(rec, npc, low), "mps": 1.1}
 
 		rec["storey"] = 2   # on the stairs
@@ -1232,7 +1232,7 @@ func _inn_climb(t: Dictionary, rec: Dictionary, npc: Dictionary, going_up: bool)
 		return {"upstairs": true}
 
 	if int(rec["storey"]) == 1:
-		if at.distance_to(Vector2(high.x, high.z)) > 0.4:
+		if at.distance_to(Vector2(high.x, high.z)) > 0.45:
 			return {"goal": high, "mps": 1.1, "upstairs": true}
 
 		rec["storey"] = 2
@@ -1240,7 +1240,7 @@ func _inn_climb(t: Dictionary, rec: Dictionary, npc: Dictionary, going_up: bool)
 
 	var end: Vector3 = high if going_up else low   # on the stairs: on to the end he is going to
 
-	if at.distance_to(Vector2(end.x, end.z)) > 0.3:
+	if at.distance_to(Vector2(end.x, end.z)) > 0.45:   # the walk stops at npcs arrive_m 0.4 (gate review #2799: 0.3 held him on the stairs)
 		return {"goal": end, "mps": 0.7, "upstairs": true}
 
 	rec["storey"] = 1 if going_up else 0
@@ -1264,7 +1264,7 @@ func _inn_bed(t: Dictionary, rec: Dictionary) -> Array:
 # The inn plan's beds (growth.bed_bps) as [x, z, dy] in the plan's frame, the ground floor's first (read once).
 func _inn_beds() -> Array:
 	if _inn_bed_rows.is_empty():
-		var bps: Array = cfg.get("growth", {}).get("bed_bps", [24, 46, 47, 48])
+		var bps: Array = (cfg.get("growth", {}).get("bed_bps", [24, 46, 47, 48]) as Array).map(func(n): return int(n))   # JSON numbers are floats: has() takes no int for them
 
 		for pc in _plan_pieces(str(cfg.get("works", {}).get("inn", {}).get("plan", ""))):
 			if bps.has(int(pc.get("bp", -1))):
@@ -7376,4 +7376,5 @@ func _load() -> void:
 				job["workers"] = []
 
 	for id in staff:
+		(staff[id] as Dictionary).erase("storey")   # positions are not saved: everyone wakes on the ground (gate review #2799)
 		_add_to_npcs(staff[id])
