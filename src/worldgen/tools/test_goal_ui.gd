@@ -209,6 +209,11 @@ func _initialize() -> void:   # nodes added to root enter the tree only after a 
 	text.clear()
 	_collect(layer, text)
 	check(text.has("Skills      O") and text.has("Best: Mining 80, Master."), "the Index lists Skills with its key and names the best skill with its class")
+	# R-PLAYER-LEVEL (Dave 22 Dec 2026): the level is every open skill's shown level added up (a locked one adds nothing).
+	var table_script: GDScript = load("res://src/client/ui/goals/skill_table.gd")
+	check(table_script.level_of([{"level": 30, "locked": ""}, {"level": 1, "locked": ""}, {"level": 9, "locked": "Fighting 15"}]) == 31, "the level adds up the open skills' levels")
+	var level: int = table_script.level_of(table_script.rows(journal._skill_cfg(), view.skill_rows))
+	check(level > 204 and text.has("Your level: %d (all your skill levels added up)." % level), "the Index shows the level (%d)" % level)
 	check(text.any(func(t): return str(t).begins_with("J  Index      G  Goals      O  Skills      M  Map")), "the Index's key line names the bound keys")
 	# The book's tabs (Dave 28 Nov 2026, R-HUD-JOURNAL-BOOK): one per page with its key, the open one marked; page-turn buttons at the ends.
 	var tab_row: Array = journal._tabs.get_children().map(func(b): return [str(b.text), b.disabled])
