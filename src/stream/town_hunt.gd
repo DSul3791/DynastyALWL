@@ -80,6 +80,7 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	if int(h["i"]) >= stops.size():
 		h["i"] = 0
 		h["round_day"] = town._day(town._now())
+		h["pits"] = pits.filter(func(p): return (p as Array).size() < 5 or int(p[4]) != 2)
 
 	town._dirty = true
 	return {"work": true}
@@ -269,6 +270,17 @@ func _at_pit(_t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Ve
 	var hc: Dictionary = town.cfg.get("hunt", {})
 	rec["earned"] = float(rec.get("earned", 0.0)) + float(hc.get("spot_copper", 1.0))
 
+	if spot.size() > 4:   # a spot to look at: the runs round him are worked out now (_runs_known); a deer run near it keeps it, else it goes
+		var run: float = float(town.items.run_distance.call(at.x, at.z, 1))
+
+		if run <= float(hc.get("pit_run_m", 4.0)):
+			spot.resize(4)
+		elif run < INF:
+			spot[4] = 2   # no deer run here: dropped at the round's end, a new spot looked for
+			h["pits_day"] = -1
+
+		return
+
 	if int(spot[2]) > 0:
 		var look: Dictionary = town.items.crew_pit_check(int(spot[2]), Vector3(at.x, float(spot[3]), at.z))
 
@@ -305,7 +317,7 @@ func _at_pit(_t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Ve
 # hunt.pit_make_s game seconds. {} when none is wanted now or the town lacks the stock.
 func _make_pit(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary, hc: Dictionary) -> Dictionary:
 	var pits: Array = h.get("pits", [])
-	var want: bool = pits.any(func(p): return int(p[2]) <= 0) and int(h.get("pit_kits", 0)) <= 0
+	var want: bool = pits.any(func(p): return int(p[2]) <= 0 and (p as Array).size() < 5) and int(h.get("pit_kits", 0)) <= 0   # not for a spot still to look at
 
 	if not want and not h.has("pit_until"):
 		return {}
@@ -354,7 +366,7 @@ func _make_pit(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary, h
 
 # The leaves for a pit trap, picked in person from the world's leaf litter within hunt.leaves_m of the pit with no cover. {} when none lies there.
 func _pick_leaves(rec: Dictionary, npc: Dictionary, h: Dictionary, pits: Array, hc: Dictionary) -> Dictionary:
-	var open: Array = pits.filter(func(p): return int(p[2]) <= 0)
+	var open: Array = pits.filter(func(p): return int(p[2]) <= 0 and (p as Array).size() < 5)
 	var near: Vector3 = town._v3(Vector2(float(open[0][0]), float(open[0][1])))
 	var found: Dictionary = h.get("leaf_at", {})
 
@@ -410,11 +422,16 @@ func pit_spots(t: Dictionary, avoid: Array, n: int) -> Array:
 		if p.distance_to(stone) < float(t.get("radius_m", town.cfg.get("radius_m", 200.0))) or town._near_road(t, p, float(hc.get("clear_m", 20.0))):
 			continue
 
-		if taken.any(func(q): return (q as Vector2).distance_to(p) < float(hc.get("apart_m", 15.0))) or float(town.items.run_distance.call(p.x, p.y, 1)) > float(hc.get("pit_run_m", 4.0)):
+		if taken.any(func(q): return (q as Vector2).distance_to(p) < float(hc.get("apart_m", 15.0))):
+			continue
+
+		var run: float = float(town.items.run_distance.call(p.x, p.y, 1))
+
+		if run > float(hc.get("pit_run_m", 4.0)) and run < INF:
 			continue
 
 		taken.append(p)
-		out.append([snappedf(p.x, 0.1), snappedf(p.y, 0.1), 0, 0.0])
+		out.append([snappedf(p.x, 0.1), snappedf(p.y, 0.1), 0, 0.0] + ([1] if run == INF else []))   # INF: the runs there not worked out yet (no player near): he goes to look first (gate review #2815)
 
 		if out.size() >= n:
 			break

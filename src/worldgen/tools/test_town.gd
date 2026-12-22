@@ -968,6 +968,20 @@ func _test_hunt_pits() -> void:
 	town.hunt.pit_spots(t, [], 1)
 	fi.run_m = 9.0
 	check(town.hunt.pit_spots(t, [], 1).is_empty(), "no deer run near the worn trail: no pit spot")
+	# No player near (gate review #2815): the runs there are not worked out (INF). The spot is one to look at; no kit is made for it; at the
+	# spot, with the runs worked out round him, a deer run keeps it and none drops it.
+	fi.run_m = INF
+	var look: Array = town.hunt.pit_spots(t, [], 1)
+	check(look.size() == 1 and (look[0] as Array).size() == 5, "runs not worked out: the spot is one to look at (%s)" % str(look))
+	var h2: Dictionary = {"pits": look.duplicate(true)}
+	check(town.hunt._make_pit(t, rec, npc, h2, town.cfg["hunt"]).is_empty(), "no pit kit for a spot still to look at")
+	fi.run_m = 2.0
+	town.hunt._at_pit(t, rec, h2, h2["pits"][0], Vector3(20300.0, 10.0, 5000.0))
+	var kept: bool = (h2["pits"][0] as Array).size() == 4
+	var spot2: Array = [20300.0, 5000.0, 0, 0.0, 1]
+	fi.run_m = 9.0
+	town.hunt._at_pit(t, rec, h2, spot2, Vector3(20300.0, 10.0, 5000.0))
+	check(kept and int(spot2[4]) == 2 and int(h2["pits_day"]) == -1, "worked out round him: on a deer run the spot is kept; off one it is dropped (%s)" % str(spot2))
 
 
 class ToolItems extends FakeItems:
