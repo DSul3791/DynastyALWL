@@ -28,8 +28,8 @@ static func add_marks(parents: Array) -> int:
 		var host: Node = parent as Node
 
 		for part in host.get_children():
-			if part.has_meta(MARK_META) or part.get_script() == null:
-				continue
+			if part.has_meta(MARK_META) or part.get_script() == null or part.process_priority != 0 or part.is_queued_for_deletion():
+				continue   # a part out of tree order (process_end_mark.gd runs last) or on its way out gets no mark
 
 			var at: int = part.get_index()
 

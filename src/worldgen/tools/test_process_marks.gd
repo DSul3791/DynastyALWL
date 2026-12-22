@@ -37,10 +37,17 @@ func _init() -> void:
 
 	check(made == 2, "two scripted parts get two marks (%d)" % made)
 	check(order.size() == 5 and order[0] == "A" and order[1] == "mark" and order[2] == "Thing" and order[4] == "mark", "each mark right after its part: %s" % str(order))
+	if order.size() != 5:
+		_finish(host)
+		return
+
 	check(str(host.get_child(1).get("_text")) == "end of Host/A", "a mark names its part (%s)" % str(host.get_child(1).get("_text")))
 	check(str(host.get_child(4).get("_text")) == "end of Host/process_end_mark", "an engine-named part is named by its script (%s)" % str(host.get_child(4).get("_text")))
 	check(MarkScript.add_marks([host]) == 0 and host.get_child_count() == 5, "a second call adds no marks")
+	_finish(host)
 
+
+func _finish(host: Node) -> void:
 	print("test_process_marks: %s (%d failures)" % ["PASS" if failures == 0 else "FAIL", failures])
 	host.free()
 	quit(1 if failures > 0 else 0)
