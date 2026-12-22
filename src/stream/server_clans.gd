@@ -500,8 +500,8 @@ func joined(peer: int) -> void:
 			send_chat.call(peer, CLAN, "", "%s invites you to the clan %s. Open your Journal's Clan page (L) and press Join." % [clans[other]["invited"][key], clans[other]["name"]])
 			asked = true
 
-	if asked:
-		_send_page(peer)   # an invite that waited while they were away is said on their screen too
+	if asked or (id != "" and clans[id].has("land")):
+		_send_page(peer)   # an invite that waited while they were away is said on their screen too; a member's map draws the clan's land from it
 
 
 # The Clan page as this player sees it (protocol 172): no character keys, only tags.
