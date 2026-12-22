@@ -9109,6 +9109,7 @@ func _build_panel() -> void:
 	_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_frame = InventoryFrameScript.new()
 	_panel.add_child(_frame)
+	_panel.visibility_changed.connect(func() -> void: UiScale.set_hotbar_cap(1.0 if _panel.is_visible_in_tree() else INF))   # the hotbar group fits under the panels
 
 	if not bulk_event.is_valid():
 		bulk_event = _bulk_look
