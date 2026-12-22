@@ -62,17 +62,23 @@ Assumptions (the "basic fun version" of each activity, coordinator's reading, op
 
 The check found the systems for all six activities in dev. The gaps are mostly in teaching (goals) and in a few tester reports.
 
+Round 2 (22 Dec 2026, Dave: "start working on our to-do list"): a second gap check of building, fishing, farming and logging on `NPCs_Useful_Branch` `41d91c01` (thread "Work the to-do list basics"). Round 1 had no open item left. The check found the systems complete; it found basics with no goal to teach them. Items B5, F4, G2 and L2 below. Nobody played it.
+
 ### Building
 B4. **Tier materials above Refined.** R-BUILD-TIER-MATERIALS. Done 15 Dec 2026 (Dave's list, thread's amounts): Sturdy, Superior, Engineered and Fortified pieces take their own nails, planks, boards and ingots. Not yet played.
+B5. **House life goals.** Done 22 Dec 2026: "Sleep through a night" and "Put things in your chest". No goal teaches the hammer repair. The hammer can repair a Crude piece only after about 44 real hours of play. The goal would hold the Goals box that long. Not yet played.
 
 ### Fishing
-None open. F3 (lobster and crab at sea): Dave 15 Dec 2026, the Quality fish trap catches them (R-FISH-TRAP-SHELLFISH).
+F3 (lobster and crab at sea): Dave 15 Dec 2026, the Quality fish trap catches them (R-FISH-TRAP-SHELLFISH).
+F4. **Fish to the table goals.** Done 22 Dec 2026: "Cook a fish on the fire", "Catch three kinds of fish" and "Catch a lobster or a crab". The fire's own store (F) now counts its roasts for the cook goal when the player takes them out. Before, only the direct cook action counted, and the game client sends it only in a self-test. No bait goal: any bait in the pack goes on the hook by itself. Not yet played.
 
 ### Farming
-None open. Farming goals are in dev (#2572). QA #136 (which plants give food) is in dev (#2576).
+Farming goals are in dev (#2572). QA #136 (which plants give food) is in dev (#2576).
+G2. **Grain and bush goals.** Done 22 Dec 2026: "Thresh grain" and "Build a Hand mill" teach the grain loop (R-FARM-GRAIN-LOOP); "Move a bush to your camp" teaches the pickaxe dig and replant. Not yet played.
 
 ### Logging
-None open. Logging goals are in dev (#2572 and this change: shoulder carry, log pile, Stone - Workbench, Sawmill).
+Logging goals are in dev (#2572 and #2582: shoulder carry, log pile, Stone - Workbench, Sawmill).
+L2. **Haul logs goal.** Done 22 Dec 2026: "Haul logs on your Log sleigh". New goal event `load_hauled` (the vehicle kind): once a grab, when a cart or sleigh moves with any load. No Log rack goal: the log pile goal already teaches log storage. Not yet played.
 
 ### Hunting
 None open. H1 (QA #138, an aim mark outside Inspect) is done: `/` turns a small + on and off, and `?` turns Inspect on and off (#2569, in build 13758).
