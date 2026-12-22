@@ -113,6 +113,14 @@ Plan: `/mnt/project-files/mine-standards/Ore_Vein_Stage3_Plan.md` (Dave approved
 3. Surface signs (`server_items._lay_out_vein_signs`): 4-8 ore rocks at a hidden vein's head; on every vein a trail of ore rocks in stretches along its line, smaller and fewer as it runs deeper, none deeper than 30 m. They are ore rocks with ore lines. Nothing names them as a vein (keep the mystery).
 4. New rocks appear in areas players visited before; none within no_spawn_m of anything put down.
 
+## 12. Deposits (ore vein plan stage 4, 22 Dec 2026)
+
+Plan: `/mnt/project-files/mine-standards/Ore_Vein_Stage4_Plan.md`. Not yet played.
+
+1. Each hidden vein's 1 km square draws one deposit with chance 0.25 (Dave: 1 for each 4 hidden veins). A flat oval 20-40 m long, top 1-4 m under the ground, 3-8 m thick, the vein's metal (`boulders.json` hidden_veins pods).
+2. A deposit follows every vein rule (`server_mines._vein_near`): a shovel leaves its ore standing, a pick that takes the ore digs it out, iron needs bronze or better, collapse keeps the ore.
+3. Signs: 4-8 ore rocks over its middle. The ground shader does not colour a deposit (known limit).
+
 ## For Dave (provisional, assumed on his behalf)
 | ID | Choice | Value | Why |
 |---|---|---|---|

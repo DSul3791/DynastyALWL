@@ -117,6 +117,12 @@ class FakeItems:
 		shaft_done.append(id)
 		return true
 
+	var pit_digs: Array = []   # centres of crew_pit_dig calls
+
+	func crew_pit_dig(centre: Vector3, _material: String) -> Dictionary:
+		pit_digs.append(centre)
+		return {"goods": {41: 1}}
+
 	func crew_tool_material(item_id: String) -> String:
 		return item_id.get_slice("_", 0)
 
@@ -682,7 +688,8 @@ func _test_veins() -> void:
 	var town = made[0]
 	var fi: FakeItems = FakeItems.new()
 	town.items = fi
-	town.cfg["veins"]["kinds_built"] = ["adit", "pit"]   # stage 1 checks the pit choice; stage 2 builds adits only (_test_shaft)
+	town.cfg["veins"]["kinds_built"] = ["adit", "pit"]   # stage 1 checks the pit choice of a vein under flat ground
+	town.cfg["veins"]["vein_pits"] = true
 	var t: Dictionary = {"id": "vn", "name": "Vein Town", "x": 20000.0, "z": 5000.0, "staff": ["vn_m1"], "jobs": [], "log": [], "funds_copper": 50, "works": []}
 	town.towns = [t]
 	town.staff = {"vn_m1": {"id": "vn_m1", "town": "vn", "role": "miner", "name": "Seth", "wage_copper": 20}}
@@ -779,6 +786,47 @@ func _test_shaft() -> void:
 		j["workers"] = ["sh_m1"]
 		town._shaft_step(t, j)
 	check(str(f["state"]) == "mined" and not t.has("mine") and (t["mines_done"] as Array).size() == 1, "after the last section the mine closes; the vein is mined")
+
+
+# Ore vein stage 4: Pax lays a pit over a deposit (layers, sloped walls, the ramp end), the miners dig a layer's grid and carry the pack off, and
+# the walkers' floor follows the layers dug.
+func _test_pit() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var fi: FakeItems = FakeItems.new()
+	town.items = fi
+	var f: Dictionary = {"id": 9, "metal": "tin", "kind": "deposit", "x": 20100.0, "z": 5000.0, "head": [20100.0, 5000.0], "dir": [1.0, 0.0], "length": 0.0,
+		"a": 6.0, "b": 4.0, "yaw": 0.0, "top": 1.0, "thick": 3.0, "dist_m": 100, "state": "chosen", "mine": "pit"}
+	var t: Dictionary = {"id": "pt", "name": "Pit Town", "x": 20000.0, "z": 5000.0, "staff": ["pt_m1"], "jobs": [], "log": [], "funds_copper": 500, "works": [],
+		"finds": [f], "mine": {"find": 9, "kind": "pit", "day": 100},
+		"yard": {"x": 19980.0, "z": 5000.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": [], "piles": {}}}
+	town.towns = [t]
+	town.staff = {"pt_m1": {"id": "pt_m1", "town": "pt", "role": "miner", "name": "Ada", "wage_copper": 20, "slot": 0}}
+	check(town._mine_kind(f) == "pit" and town._plan_pit(t, f), "a deposit is a pit: Pax lays it out (%s)" % str(t["log"].back()))
+	var layers: Array = t["jobs"].filter(func(j): return str(j["kind"]) == "pit")
+	check(layers.size() == 2 and int(layers[0]["nu"]) * int(layers[0]["nv"]) == 120 and int(layers[1]["nu"]) * int(layers[1]["nv"]) == 50,
+		"4 m deep: two layers of 2 m, the lower one cut back by the walls (%s)" % str(layers.map(func(j): return [j["nu"], j["nv"]])))
+	check(float(layers[0]["u0"]) < -15.0 and float(layers[1]["u0"]) > float(layers[0]["u0"]) + 6.0, "the ramp end reaches out and falls at 1 in 3")
+	check(town._job_role("pit") == "miner" and (layers[1]["after"] as Array).has(str(layers[0]["id"])), "the miners dig the layers one after another")
+	var l1: Dictionary = layers[0]
+	l1["workers"] = ["pt_m1"]
+	town._pit_step(t, l1)
+	check(fi.pit_digs.size() == 1 and is_equal_approx(fi.pit_digs[0].y, 9.0) and int(l1["k"]) == 1 and int(l1["pack"].get("41", 0)) == 1,
+		"a dig at the first grid point, mid-layer (1 m under the ground); its ore goes in the pack")
+	for _i in 119:
+		l1.erase("deliver")
+		town._pit_step(t, l1)
+	l1.erase("deliver")
+	l1["pack"] = {}
+	check(town._pit_step(t, l1) == true and str(l1["state"]) == "done" and fi.pit_digs.size() == 120, "120 digs and the layer is done")
+	var pit: Dictionary = t["pits"][0]
+	check(is_equal_approx(town.tunnel_floor(20100.0, 5000.0, 10.0), 8.0) and is_equal_approx(town.tunnel_floor(20107.0, 5000.0, 10.0), 9.2) and town.tunnel_floor(20200.0, 5000.0, 10.0) == 10.0,
+		"the walkers' floor: 2 m down in the middle, the wall's slope near the edge, the ground outside (%s)" % str(pit))
+	var l2: Dictionary = layers[1]
+	l2["k"] = 50
+	l2["workers"] = ["pt_m1"]
+	town._pit_step(t, l2)
+	check(is_equal_approx(town.tunnel_floor(20100.0, 5000.0, 10.0), 6.0) and str(f["state"]) == "mined" and not t.has("mine"), "the last layer: 4 m down in the middle; the pit closes, the deposit is mined")
 
 
 func _make() -> Array:
@@ -1885,5 +1933,6 @@ func _init() -> void:
 	_test_walk_round()
 	_test_veins()
 	_test_shaft()
+	_test_pit()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)

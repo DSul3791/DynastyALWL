@@ -445,6 +445,23 @@ func _hidden_veins(cfg: Dictionary, spawn: Vector3, context: RefCounted, items) 
 	lay.call()
 	check(str(signs.call().map(func(r): return [r[0], r[1]])) == str(first.map(func(r): return [r[0], r[1]])), "laid out again: the same rocks in the same places")
 
+	# Stage 4: deposits, 1 for each 4 hidden veins (Dave Q2), on dry land; a dig inside one is inside the ore (the vein rules hold).
+	var pods: Array = context.get("ore_pods")
+	print("deposits: %d for %d hidden veins" % [pods.size(), hidden.size()])
+	check(pods.size() <= hidden.size() and pods.all(func(p): return float(p["a"]) >= 10.0 and float(p["b"]) >= 7.0 and float(p["thick"]) >= 3.0), "deposits are fewer than the hidden veins, flat ovals 20-40 m long")
+	var rich_pods: Dictionary = cfg.duplicate(true)
+	rich_pods["hidden_veins"]["pods"]["share"] = 1.0
+	var every: Array = island(rich_pods, spawn).get("ore_pods")
+	check(every.size() > pods.size() and every.size() <= hidden.size(), "with share 1 nearly every hidden vein's square has one (%d)" % every.size())
+	var pod: Dictionary = every[0] if not every.is_empty() else {}
+
+	if not pod.is_empty():
+		var top: float = maxf(ground(float(pod["x"]), float(pod["z"])), 0.5) - float(pod["top"])
+		var inside: float = items._mines._pod_gap(pod, Vector3(float(pod["x"]), top - 1.0, float(pod["z"])))
+		var above: float = items._mines._pod_gap(pod, Vector3(float(pod["x"]), top + 3.0, float(pod["z"])))
+		var aside: float = items._mines._pod_gap(pod, Vector3(float(pod["x"]) + 60.0, top - 1.0, float(pod["z"])))
+		check(inside < 0.0 and absf(above - 3.0) < 0.01 and aside > 30.0, "a deposit's gap: inside below its top (%.2f), 3 m above it (%.2f), far off to the side (%.1f)" % [inside, above, aside])
+
 # A server on the made-up island with a character "resource01" at `at` holding `tool_id` ("" none); `context` is its landscape.
 func server(dir_name: String, context: RefCounted, at: Vector3, tool_id: String, clear: bool = true):
 	var dir: String = "user://" + dir_name

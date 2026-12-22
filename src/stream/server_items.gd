@@ -7775,7 +7775,16 @@ func crew_tool_material(item_id: String) -> String:
 
 # The mine veins (resource_context metal_veins rows) whose line passes within `reach` of `pos`: a town miner's find (server_town _note_vein).
 func crew_veins_near(pos: Vector3, reach: float) -> Array:
-	return resource_context.call("metal_veins_near", pos.x, pos.z, reach) if resource_context != null else []
+	if resource_context == null:
+		return []
+
+	var out: Array = resource_context.call("metal_veins_near", pos.x, pos.z, reach)
+	return out + (resource_context.call("pods_near", pos.x, pos.z, reach) as Array) if resource_context.has_method("pods_near") else out   # deposits: kind "deposit"
+
+
+# One pit dig of a town miner (ore vein stage 4): server_mines.crew_pit_dig.
+func crew_pit_dig(centre: Vector3, material: String) -> Dictionary:
+	return _mines.crew_pit_dig(centre, material)
 
 
 # The scatter cells lo..hi (cell coordinates) laid out for a town crew and kept while it uses them (_crew_cells). True while one is still being
@@ -14961,18 +14970,23 @@ func _lay_out_vein_signs(cell: Vector2i, cell_m: float, reads: Dictionary) -> vo
 	var trail_c: Array = sc.get("trail_chance", [0.3, 0.8])
 	var step: float = maxf(float(sc.get("trail_step_m", 8.0)), 1.0)
 
-	for v in resource_context.call("metal_veins_near", mid.x, mid.y, cell_m * 0.75):
+	var rows: Array = resource_context.call("metal_veins_near", mid.x, mid.y, cell_m * 0.75)
+
+	if resource_context.has_method("pods_near"):
+		rows += resource_context.call("pods_near", mid.x, mid.y, cell_m * 0.75)   # a deposit (stage 4): its outcrop group over its middle, no trail
+
+	for v in rows:
 		var vid: int = int(v["id"])
 		var head: Vector2 = Vector2(float(v["x"]), float(v["z"]))
-		var dir: Vector2 = v["dir"]
+		var dir: Vector2 = v.get("dir", Vector2.RIGHT)
 		var spots: Array = []   # [slot, point, radius (-1: by depth), metres along]
 
-		if bool(v.get("hidden", false)):
+		if bool(v.get("hidden", false)) or str(v.get("kind", "")) == "deposit":
 			for i in mini(int(round(lerpf(float(out_n[0]), float(out_n[1]), ResourceContextScript.unit(vid, 11)))), 8):
 				var off: Vector2 = Vector2.from_angle(ResourceContextScript.unit(vid, 20 + i) * TAU) * float(sc.get("outcrop_r_m", 6.0)) * sqrt(ResourceContextScript.unit(vid, 40 + i))
 				spots.append([i, head + off, lerpf(float(out_r[0]), float(out_r[1]), ResourceContextScript.unit(vid, 60 + i)), 0.0])
 
-		for i in mini(int(float(v["length"]) / step), 247):
+		for i in mini(int(float(v.get("length", 0.0)) / step), 247):
 			var t: float = (float(i) + 0.5) * step
 
 			if ResourceContextScript.unit(vid, 100, int(t / float(sc.get("stretch_m", 40.0)))) >= float(sc.get("trail_on", 0.6)):

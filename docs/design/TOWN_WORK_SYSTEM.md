@@ -301,6 +301,16 @@ Plan: `/mnt/project-files/mine-standards/Ore_Vein_Stage2_Plan.md` (Dave's approv
 5. After the last section, or when a section is refused, the mine closes. The find is "mined". The miners go back to the boulders.
 - Shortcut: a walker on the hill above a tunnel walks round its strip (the floor goes by x and z only).
 
+## Ore veins: the town's pit over a deposit (stage 4)
+
+Plan: `/mnt/project-files/mine-standards/Ore_Vein_Stage4_Plan.md`. Not yet played. Numbers in `town.json` "pit" are the thread's picks, open to Dave.
+
+1. Miners find deposits as they find veins (kind "deposit"). A deposit is mined as a pit. A vein under flat ground is not mined yet (`veins.vein_pits` false).
+2. Pax lays the pit out once: a rectangle `pit.margin_m` round the oval, down to the deposit's bottom (at most `pit.max_depth_m` 12 m). The walls slope at `pit.wall_slope` (0.8). One short end is the handcarts' ramp at `pit.ramp_slope` (1 in 3). A road to the ramp's top and a drop-off site by it.
+3. One "pit" order a layer of `pit.layer_m` (2 m). The miners dig the layer's grid. Ore comes from the deposit (the pick must take it), stone from rock, nothing from soil. Full packs go to the drop-off site or the yard.
+4. NPCs walk the pit's sloped walls and the dug layers (`tunnel_floor`).
+5. All deposit pits are small: no wagon road into the pit yet (thread pick, open to Dave).
+
 ## Log piles and pickup
 
 Workers put the logs in long piles beside Mountain Rd. Anyone with a wagon and horse, or a sleigh, can pick them up later.

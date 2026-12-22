@@ -413,7 +413,39 @@ func _vein_near(centre: Vector3) -> Array:
 	if host.resource_context == null:
 		return [INF, {}]
 
-	return MineShaft.vein_gap(host.resource_context.call("metal_veins_near", centre.x, centre.z, 6.0), centre, _vein_start)
+	var near: Array = MineShaft.vein_gap(host.resource_context.call("metal_veins_near", centre.x, centre.z, 6.0), centre, _vein_start)
+
+	if not host.resource_context.has_method("pods_near"):
+		return near
+
+	for p in host.resource_context.call("pods_near", centre.x, centre.z, 6.0):   # a deposit (ore vein stage 4): every vein rule holds in it
+		var gap: float = _pod_gap(p, centre)
+
+		if gap < float(near[0]):
+			near = [gap, p]
+
+	return near
+
+
+# How far `p` is from a deposit's surface (0 or less inside; INF when its middle's ground is not in memory): a flat oval slab, half-axes a and b
+# turned yaw, from top under the ground at its middle down thick metres.
+func _pod_gap(pod: Dictionary, p: Vector3) -> float:
+	var top: float = _vein_start({"id": int(pod["id"]), "x": pod["x"], "z": pod["z"], "top": pod["top"]})
+
+	if is_nan(top):
+		return INF
+
+	var rel: Vector2 = Vector2(p.x - float(pod["x"]), p.z - float(pod["z"])).rotated(-float(pod["yaw"]))
+	var a: float = float(pod["a"])
+	var b: float = float(pod["b"])
+	var across: float = (Vector2(rel.x / a, rel.y / b).length() - 1.0) * minf(a, b)   # about the metres to the oval's edge
+	var bottom: float = top - float(pod["thick"])
+	var up: float = p.y - top if p.y > top else (bottom - p.y if p.y < bottom else -minf(top - p.y, p.y - bottom))
+
+	if across > 0.0 and up > 0.0:
+		return Vector2(across, up).length()
+
+	return maxf(across, up)
 
 
 # True when a mine vein's ore reaches into the sphere at `centre` (ground that falls in leaves a vein standing for a pick: _collapse_floating).
@@ -612,7 +644,16 @@ func crew_dig(id: int, k: int, material: String) -> Dictionary:
 	var j: int = k / along
 	var local: Vector3 = Vector3(MineShaft.len_m(c) * (float(i) + 0.5) / float(along), MineShaft.h_m(c) * 0.5, (float(j) - 1.0) * (MineShaft.w_m(c) * 0.5 - r))
 	var centre: Vector3 = MineShaft.to_world(it["pos"], float(st["yaw"]), float(st.get("pitch", 0.0)), local)
+	return _crew_dig_at(centre, r, material, false)
 
+
+# A town miner's dig of a pit (ore vein stage 4, server_town _pit_step): one sphere of dig_r_m at `centre`, as a shaft's grid dig. Ground the dig does
+# not change (air over a hollow) gives nothing and is no refusal.
+func crew_pit_dig(centre: Vector3, material: String) -> Dictionary:
+	return _crew_dig_at(centre, float(cfg().get("dig_r_m", 1.2)), material, true)
+
+
+func _crew_dig_at(centre: Vector3, r: float, material: String, open: bool) -> Dictionary:
 	if (host.ground_ready.is_valid() and not bool(host.ground_ready.call(centre.x, centre.z))) or not host._resources_ready():
 		return {"wait": true}
 
@@ -632,6 +673,9 @@ func crew_dig(id: int, k: int, material: String) -> Dictionary:
 	var dug: Variant = host.dig_ground.call(centre, r)
 
 	if typeof(dug) == TYPE_BOOL and not bool(dug):
+		if open:
+			return {"goods": {}}   # nothing there to dig (open air over the pit's slope)
+
 		return {"why": str(host.dig_refusal.call()) if host.dig_refusal.is_valid() else "the ground there is kept"}
 
 	var vc: Dictionary = (host._boulder_cfg.get("distribution", {}) as Dictionary).get("mine_veins", {})

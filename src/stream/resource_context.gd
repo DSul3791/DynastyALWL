@@ -77,6 +77,8 @@ var _bins: Dictionary = {}        # Vector2i (bin_m squares) -> PackedInt32Array
 var _bin_m: float = 512.0
 var _seam_bins: Dictionary = {}   # the same squares -> seam indexes
 var _pocket_bins: Dictionary = {} # the same squares -> pocket indexes
+var ore_pods: Array = []          # {"id", "metal", "x", "z", "a", "b" (half-axes m), "yaw" (radians), "top" (m under the ground at its middle), "thick" m, "kind": "deposit"}: ore vein plan stage 4
+var _pod_bins: Dictionary = {}    # the same squares -> ore_pods indexes
 var _vein_bins: Dictionary = {}   # the same squares -> metal_veins indexes, by each vein's start (metal_veins_near)
 var _vein_reach: float = 0.0      # the longest vein plus its radius: how far from its start a vein's line can pass
 var _pocket_of: Dictionary = {}   # pocket id -> index in pockets
@@ -1444,6 +1446,8 @@ func _metal_veins() -> void:
 func _hidden_veins() -> void:
 	var cfg: Dictionary = _cfg.get("hidden_veins", {})
 	var mv: Dictionary = _cfg.get("mine_veins", {})
+	ore_pods = []
+	_pod_bins = {}
 
 	if cfg.is_empty() or mv.is_empty():
 		return
@@ -1484,8 +1488,47 @@ func _hidden_veins() -> void:
 				"length": lerpf(float(lengths[0]), float(lengths[1]), unit(salt, 6)), "dip": lerpf(float(dips[0]), float(dips[1]), unit(salt, 7)),
 				"r": float(mv.get("r_m", 1.5)), "top": float(mv.get("top_m", 1.0))})
 			hidden += 1
+			_add_pod(cfg.get("pods", {}), salt, gx, gz, grid_m, gap, METALS[m])
+
+	report.append("resources: %d deposits" % ore_pods.size())
 
 	report.append("resources: %d hidden veins" % hidden)
+
+
+# Deposits (ore vein plan stage 4, Dave 21 Dec 2026: "1 deposit for each 4 hidden veins"; hidden_veins pods): each hidden vein's square draws
+# one with chance share, at its own seeded point of the square, on dry land, not within the veins' gap of a vein's start. A flat oval: half-axes
+# a_m, turned a seeded yaw, top_m under the ground at its middle, thick_m deep; the hidden vein's metal.
+func _add_pod(pc: Dictionary, salt: int, gx: int, gz: int, grid_m: float, gap: float, metal: String) -> void:
+	if pc.is_empty() or unit(salt, 8) >= float(pc.get("share", 0.25)):
+		return
+
+	var x: float = (float(gx) + 0.15 + 0.7 * unit(salt, 9)) * grid_m
+	var z: float = (float(gz) + 0.15 + 0.7 * unit(salt, 10)) * grid_m
+	var k: int = cell_at(x, z)
+
+	if k < 0 or not _land(k) or water[k] == LAKE or water[k] == RIVER or metal_veins.any(func(v): return Vector2(float(v["x"]), float(v["z"])).distance_to(Vector2(x, z)) < gap):
+		return
+
+	var axes: Array = pc.get("a_m", [10.0, 20.0])
+	var tops: Array = pc.get("top_m", [1.0, 4.0])
+	var thicks: Array = pc.get("thick_m", [3.0, 8.0])
+	ore_pods.append({"id": (salt ^ 0x5a5a5a5) & 0x3fffffff, "metal": metal, "x": x, "z": z, "kind": "deposit", "yaw": unit(salt, 11) * PI,
+		"a": lerpf(float(axes[0]), float(axes[1]), unit(salt, 12)), "b": lerpf(float(axes[0]), float(axes[1]), unit(salt, 13)) * 0.7,
+		"top": lerpf(float(tops[0]), float(tops[1]), unit(salt, 14)), "thick": lerpf(float(thicks[0]), float(thicks[1]), unit(salt, 15))})
+	_bin_add(_pod_bins, x, z, ore_pods.size() - 1)
+
+
+# The deposits whose middle lies within `reach` plus their long half-axis of (x, z).
+func pods_near(x: float, z: float, reach: float) -> Array:
+	var out: Array = []
+
+	for n in _near(_pod_bins, ore_pods, x, z, reach + 20.0):
+		var p: Dictionary = ore_pods[n]
+
+		if Vector2(float(p["x"]) - x, float(p["z"]) - z).length() <= reach + float(p["a"]):
+			out.append(p)
+
+	return out
 
 
 # The veins' bins (by start) for metal_veins_near: a lay-out cell reads only the veins near it, not the whole list.

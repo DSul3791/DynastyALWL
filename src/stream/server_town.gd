@@ -2983,7 +2983,7 @@ func _unload(t: Dictionary, job: Dictionary) -> void:
 # rest bought by Tom from the traders after the wages and tools), then a town sawyer saws yard logs into lumber on the yard's goods piles.
 
 static func _job_role(kind: String) -> String:
-	return str({"mine": "miner", "shaft": "miner", "saw": "sawyer", "wagon": "carter", "smith": "smith"}.get(kind, "worker"))
+	return str({"mine": "miner", "shaft": "miner", "pit": "miner", "saw": "sawyer", "wagon": "carter", "smith": "smith"}.get(kind, "worker"))
 
 
 func _fresh_road(t: Dictionary) -> Dictionary:
@@ -3965,8 +3965,8 @@ func _note_vein(t: Dictionary, job: Dictionary, got: Dictionary) -> void:
 			continue   # found before
 
 		var head: Vector2 = Vector2(float(v["x"]), float(v["z"]))
-		var dir: Vector2 = v["dir"]
-		var spot: Vector2 = head + dir * clampf((Vector2(pos.x, pos.z) - head).dot(dir), 0.0, float(v["length"]))
+		var dir: Vector2 = v.get("dir", Vector2.RIGHT)
+		var spot: Vector2 = head + dir * clampf((Vector2(pos.x, pos.z) - head).dot(dir), 0.0, float(v.get("length", 0.0)))   # a deposit: its middle
 		var who: String = "a miner"
 
 		for id in job.get("workers", []):
@@ -3974,12 +3974,19 @@ func _note_vein(t: Dictionary, job: Dictionary, got: Dictionary) -> void:
 			break
 
 		var dist: int = int(round(spot.distance_to(Vector2(float(t["x"]), float(t["z"])))))
-		finds.append({"id": int(v["id"]), "metal": str(v["metal"]), "kind": "vein", "x": snappedf(spot.x, 0.1), "z": snappedf(spot.y, 0.1),
-			"head": [snappedf(head.x, 0.1), snappedf(head.y, 0.1)], "dir": [snappedf(dir.x, 0.001), snappedf(dir.y, 0.001)], "length": snappedf(float(v["length"]), 0.1),
-			"dist_m": dist, "day": _day(_now()), "by": who, "state": "found"})
+		var kind: String = str(v.get("kind", "vein"))
+		var f: Dictionary = {"id": int(v["id"]), "metal": str(v["metal"]), "kind": kind, "x": snappedf(spot.x, 0.1), "z": snappedf(spot.y, 0.1),
+			"head": [snappedf(head.x, 0.1), snappedf(head.y, 0.1)], "dir": [snappedf(dir.x, 0.001), snappedf(dir.y, 0.001)], "length": snappedf(float(v.get("length", 0.0)), 0.1),
+			"dist_m": dist, "day": _day(_now()), "by": who, "state": "found"}
+
+		for key in ["a", "b", "yaw", "top", "thick"]:   # a deposit's shape (Pax lays the pit over it)
+			if v.has(key):
+				f[key] = snappedf(float(v[key]), 0.001)
+
+		finds.append(f)
 		t["finds"] = finds
 		_dirty = true
-		_log(t, "%s found the signs of a %s vein %d m from the flag, at %d, %d; Tom puts it on the town map" % [who, str(v["metal"]), dist, int(spot.x), int(spot.y)])
+		_log(t, "%s found the signs of a %s %s %d m from the flag, at %d, %d; Tom puts it on the town map" % [who, str(v["metal"]), "deposit" if kind == "deposit" else "vein", dist, int(spot.x), int(spot.y)])
 
 
 # What ore the town's smith still needs for the parts the sites wait for (_smith_ingot_demand, by works[w].smelt ore and per): ore -> count.
@@ -4049,7 +4056,9 @@ func _vein_day(t: Dictionary, need: Dictionary) -> void:
 
 		var spot: Vector2 = Vector2(float(f["x"]), float(f["z"]))
 
-		if not (vc.get("kinds_built", ["adit", "pit"]) as Array).has(_mine_kind(f)) or spot.distance_to(_nearest_road_point(t, spot)) > float(vc.get("day_mine_m", 800.0)) \
+		var mk: String = _mine_kind(f)
+
+		if not (vc.get("kinds_built", ["adit", "pit"]) as Array).has(mk) or (mk == "pit" and str(f.get("kind", "vein")) != "deposit" and not bool(vc.get("vein_pits", false))) or spot.distance_to(_nearest_road_point(t, spot)) > float(vc.get("day_mine_m", 800.0)) \
 			or not _miners_take(t, str(f["metal"])):
 			continue
 
@@ -4066,10 +4075,15 @@ func _vein_day(t: Dictionary, need: Dictionary) -> void:
 
 	if str(best["mine"]) == "adit" and not cfg.get("mine", {}).is_empty():
 		_plan_mine(t, best)   # stage 2: Pax lays the tunnel out
+	elif str(best.get("kind", "")) == "deposit" and not cfg.get("pit", {}).is_empty():
+		_plan_pit(t, best)   # stage 4: Pax lays the pit out
 
 
 func _mine_kind(f: Dictionary) -> String:
 	var vc: Dictionary = cfg.get("veins", {})
+
+	if str(f.get("kind", "vein")) == "deposit":
+		return "pit"   # an ore pod under open ground (stage 4)
 
 	if not ground_height.is_valid():
 		return "adit"
@@ -4112,31 +4126,41 @@ func _finds_said(t: Dictionary) -> String:
 # (the standards' air limit; no second adit yet), at the vein's end, near water or under sea level. Thread picks, open to Dave: the numbers
 # in town.json "mine". ---
 
-# Testing only (--dev-town-mine, Lane A): the nearest adit vein within 2 km of the flag is found and chosen at once (no shortage, funds, road
-# or pick check), and Pax lays the mine out. Normal play never passes the argument.
+# Testing only (--dev-town-mine, Lane A): the nearest adit vein or deposit within 2 km of the flag is found and chosen at once (no shortage, funds,
+# road or pick check), and Pax lays the mine or pit out. Normal play never passes the argument.
 func _dev_force_mine(t: Dictionary) -> void:
 	var flag: Vector2 = Vector2(float(t["x"]), float(t["z"]))
 	var best: Dictionary = {}
 
 	for v in items.crew_veins_near(Vector3(flag.x, 0.0, flag.y), 2000.0):
 		var head: Vector2 = Vector2(float(v["x"]), float(v["z"]))
-		var dir: Vector2 = v["dir"]
-		var f: Dictionary = {"id": int(v["id"]), "metal": str(v["metal"]), "kind": "vein", "x": head.x, "z": head.y, "head": [head.x, head.y], "dir": [dir.x, dir.y],
-			"length": float(v["length"]), "dist_m": int(head.distance_to(flag)), "day": _day(_now()), "by": "test", "state": "chosen", "mine": "adit"}
+		var dir: Vector2 = v.get("dir", Vector2.RIGHT)
+		var f: Dictionary = {"id": int(v["id"]), "metal": str(v["metal"]), "kind": str(v.get("kind", "vein")), "x": head.x, "z": head.y, "head": [head.x, head.y], "dir": [dir.x, dir.y],
+			"length": float(v.get("length", 0.0)), "dist_m": int(head.distance_to(flag)), "day": _day(_now()), "by": "test", "state": "chosen"}
 
-		if _mine_kind(f) == "adit" and (best.is_empty() or int(f["dist_m"]) < int(best["dist_m"])):
+		for key in ["a", "b", "yaw", "top", "thick"]:
+			if v.has(key):
+				f[key] = float(v[key])
+
+		f["mine"] = _mine_kind(f)
+
+		if (str(f["mine"]) == "adit" or str(f["kind"]) == "deposit") and (best.is_empty() or int(f["dist_m"]) < int(best["dist_m"])):
 			best = f
 
 	if best.is_empty():
-		_log(t, "Test: no adit vein within 2 km of the flag")
+		_log(t, "Test: no adit vein or deposit within 2 km of the flag")
 		return
 
 	var finds: Array = t.get("finds", [])
 	finds.append(best)
 	t["finds"] = finds
-	t["mine"] = {"find": int(best["id"]), "kind": "adit", "day": _day(_now())}
-	_log(t, "Test: the town mines the %s vein %d m from the flag (at %d, %d)" % [str(best["metal"]), int(best["dist_m"]), int(best["x"]), int(best["z"])])
-	_plan_mine(t, best)
+	t["mine"] = {"find": int(best["id"]), "kind": str(best["mine"]), "day": _day(_now())}
+	_log(t, "Test: the town mines the %s %s %d m from the flag (at %d, %d)" % [str(best["metal"]), str(best["kind"]), int(best["dist_m"]), int(best["x"]), int(best["z"])])
+
+	if str(best["kind"]) == "deposit":
+		_plan_pit(t, best)
+	else:
+		_plan_mine(t, best)
 
 
 # Pax's layout. False (the find is "unminable", with the reason in the log) when no section fits.
@@ -4220,32 +4244,9 @@ func _plan_mine(t: Dictionary, f: Dictionary) -> bool:
 	var key: String = "mine%d" % n
 	var road_end: Vector2 = mouth - fwd * float(mc.get("road_off_m", 10.0))
 	var near: Vector2 = _nearest_road_point(t, road_end)
-	var step: float = float(cfg.get("roads", {}).get("step_m", 25.0))
-	var pts: Array = [near, road_end]
-
-	if near.distance_to(road_end) > step:
-		pts = _route(near, road_end, false)
-
-		if (pts.back() as Vector2).distance_to(road_end) > 1.0:
-			pts.append(road_end)
-
-	var road: Dictionary = {"name": "%s Mine Rd" % str(f["metal"]).capitalize(), "to": key, "points": pts.map(func(p): return [snappedf(p.x, 0.1), snappedf(p.y, 0.1)])}
-	var jobs: Array = t["jobs"]
-	var last_road: String = ""
-
-	if near.distance_to(road_end) > float(mc.get("road_min_m", 6.0)):
-		for k in pts.size() - 1:
-			var a: Vector2 = pts[k]
-			var b: Vector2 = pts[k + 1]
-			last_road = "%s_%s_%d" % [t["id"], key, k + 1]
-			jobs.append({"id": last_road, "kind": "road", "name": "%s piece %d" % [road["name"], k + 1], "a": [a.x, a.y], "b": [b.x, b.y],
-				"n": int(ceil(a.distance_to(b) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": int(mc.get("road_prio", 390)), "after": [],
-				"lanes": cfg.get("roads", {}).get("lanes_m", [0.0])})
-			_order_ready(jobs.back())
-
+	var last_road: String = _mine_road(t, f, key, near, road_end)
 	var area: int = 100 + n
-	var k_last: int = (road["points"] as Array).size() - 1
-	_plan_drop(t, road, maxi(k_last - 3, 0), k_last, area)
+	var jobs: Array = t["jobs"]
 
 	for i in secs.size():
 		var after: Array = [last_road] if last_road != "" else []
@@ -4264,8 +4265,8 @@ func _plan_mine(t: Dictionary, f: Dictionary) -> bool:
 	t["mine"]["sections"] = secs.size()
 	t["mine"]["mouth"] = [snappedf(mouth.x, 0.1), snappedf(mouth.y, 0.1)]
 	_dirty = true
-	_log(t, "Pax: the %s mine: %d sections (%d m, to %s) from %d, %d; %s %d m; the miners lay, timber and dig each section" % [str(f["metal"]), secs.size(),
-		int(float(secs.size()) * sec_l), stop, int(mouth.x), int(mouth.y), road["name"], int(near.distance_to(road_end))])
+	_log(t, "Pax: the %s mine: %d sections (%d m, to %s) from %d, %d; its road %d m; the miners lay, timber and dig each section" % [str(f["metal"]), secs.size(),
+		int(float(secs.size()) * sec_l), stop, int(mouth.x), int(mouth.y), int(near.distance_to(road_end))])
 	return true
 
 
@@ -4514,7 +4515,7 @@ func _mine_close(t: Dictionary, job: Dictionary, why: String) -> bool:
 			f["state"] = "mined"
 
 	for j in t.get("jobs", []):
-		if str(j.get("kind", "")) == "shaft" and str(j["id"]).begins_with("%s_%s_" % [t["id"], str(m.get("key", "-"))]) and str(j.get("state", "")) != "done":
+		if str(j.get("kind", "")) in ["shaft", "pit"] and str(j["id"]).begins_with("%s_%s_" % [t["id"], str(m.get("key", "-"))]) and str(j.get("state", "")) != "done":
 			if not (j.get("pack", {}) as Dictionary).is_empty() and j != job:
 				continue   # (a pack is carried off first: _shaft_step)
 
@@ -4531,6 +4532,203 @@ func _mine_close(t: Dictionary, job: Dictionary, why: String) -> bool:
 	return true
 
 
+# --- Ore vein plan stage 4: the town's pit over a deposit (Dave 21 Dec 2026, stages 1-4 approved; plan
+# /mnt/project-files/mine-standards/Ore_Vein_Stage4_Plan.md; Standards v1.4 section 6). Pax lays it out once: a rectangle over the oval, down to the
+# deposit's bottom, its walls sloped at pit.wall_slope (NPCs walk them: Steering takes 0.9) and one short end at pit.ramp_slope (the handcarts'
+# ramp), dug in layers of pit.layer_m; a road to the ramp's top and a drop-off site by it; one "pit" order a layer. All deposit pits are small
+# (12 m deep at most): no wagon road into the pit yet (thread pick, open to Dave). Numbers in town.json "pit" are the thread's picks. ---
+
+func _plan_pit(t: Dictionary, f: Dictionary) -> bool:
+	var pc: Dictionary = cfg.get("pit", {})
+	var c: Vector2 = Vector2(float(f["x"]), float(f["z"]))
+	var yaw: float = float(f.get("yaw", 0.0))
+	var axis: Vector2 = Vector2.from_angle(yaw)   # the long way (the oval's a)
+	var depth: float = minf(float(f.get("top", 2.0)) + float(f.get("thick", 4.0)), float(pc.get("max_depth_m", 12.0)))
+	var layer: float = float(pc.get("layer_m", 2.0))
+	var wall: float = float(pc.get("wall_slope", 0.8))
+	var ramp: float = float(pc.get("ramp_slope", 0.33))
+	var half_l: float = float(f.get("a", 10.0)) + float(pc.get("margin_m", 2.0))
+	var half_w: float = float(f.get("b", 7.0)) + float(pc.get("margin_m", 2.0))
+	var u0: float = -half_l - (depth / ramp - depth / wall)   # the ramp end reaches out so the floor keeps its size
+	var u1: float = half_l
+	var clear: float = float(cfg.get("mine", {}).get("water_clear_m", 12.0))
+
+	for q in [Vector2(u0, -half_w), Vector2(u0, half_w), Vector2(u1, -half_w), Vector2(u1, half_w), Vector2.ZERO]:
+		if not _dry_round(c + q.rotated(yaw), clear):
+			return _no_mine(t, f, "water near")
+
+	var n: int = int(t.get("mines_n", 0)) + 1
+	t["mines_n"] = n
+	var key: String = "mine%d" % n
+	var road_end: Vector2 = c + axis * (u0 - float(cfg.get("mine", {}).get("road_off_m", 10.0)))
+	var near: Vector2 = _nearest_road_point(t, road_end)
+	var last_road: String = _mine_road(t, f, key, near, road_end)
+	var area: int = 100 + n
+	var spacing: float = float(pc.get("dig_r_m", 1.2)) * 1.33
+	var layers: Array = []
+
+	for k in int(ceil(depth / layer)):
+		var d: float = float(k) * layer   # the layer's top: its wall is cut back from here (the sphere's edge rounds the rest)
+		var lu0: float = u0 + d / ramp
+		var lu1: float = u1 - d / wall
+		var lw: float = half_w - d / wall
+
+		if lu1 - lu0 < spacing or lw < spacing * 0.5:
+			break
+
+		layers.append({"u0": lu0, "u1": lu1, "w": lw, "nu": int(ceil((lu1 - lu0) / spacing)), "nv": int(ceil(2.0 * lw / spacing))})
+
+	if layers.is_empty():
+		return _no_mine(t, f, "too small to dig")
+
+	var jobs: Array = t["jobs"]
+
+	for i in layers.size():
+		var after: Array = [last_road] if last_road != "" else []
+
+		if i > 0:
+			after.append("%s_%s_p%d" % [t["id"], key, i])
+
+		var ly: Dictionary = layers[i]
+		jobs.append({"id": "%s_%s_p%d" % [t["id"], key, i + 1], "kind": "pit", "name": "the %s pit layer %d" % [str(f["metal"]), i + 1], "layer": i,
+			"c": [c.x, c.y], "yaw": yaw, "u0": ly["u0"], "u1": ly["u1"], "w": ly["w"], "nu": int(ly["nu"]), "nv": int(ly["nv"]), "k": 0, "pack": {}, "area": area,
+			"a": [c.x, c.y], "final": i == layers.size() - 1, "prio": int(cfg.get("mining", {}).get("prio", 600)) + int(pc.get("prio_off", -100)) + i, "after": after})
+		_order_ready(jobs.back())
+
+	var pits: Array = t.get("pits", [])
+	var reach: float = maxf(-u0, half_w) + 2.0
+	pits.append({"key": key, "c": [c.x, c.y], "yaw": yaw, "u0": u0, "u1": u1, "w": half_w, "wall": wall, "ramp": ramp, "layer": layer, "done": 0, "rows": 0,
+		"box": [c.x - reach, c.x + reach, c.y - reach, c.y + reach]})
+	t["pits"] = pits
+	t["mine"]["n"] = n
+	t["mine"]["key"] = key
+	t["mine"]["sections"] = layers.size()
+	_dirty = true
+	_log(t, "Pax: the %s pit at %d, %d: %d layers of %d m (%d m deep), %d x %d m at the top, the ramp at its %s end; the miners dig it layer by layer" % [str(f["metal"]),
+		int(c.x), int(c.y), layers.size(), int(layer), int(depth), int(u1 - u0), int(2.0 * half_w), "west" if axis.x < 0.0 else "east"])
+	return true
+
+
+# The mine's road (stage 2 and 4): from the nearest finished road point to `road_end`, one road order a piece, and a drop-off site by its last
+# pieces (mining area 100 + n). The id of its last piece, "" when the mine is next to a road.
+func _mine_road(t: Dictionary, f: Dictionary, key: String, near: Vector2, road_end: Vector2) -> String:
+	var mc: Dictionary = cfg.get("mine", {})
+	var step: float = float(cfg.get("roads", {}).get("step_m", 25.0))
+	var pts: Array = [near, road_end]
+
+	if near.distance_to(road_end) > step:
+		pts = _route(near, road_end, false)
+
+		if (pts.back() as Vector2).distance_to(road_end) > 1.0:
+			pts.append(road_end)
+
+	var road: Dictionary = {"name": "%s Mine Rd" % str(f["metal"]).capitalize(), "to": key, "points": pts.map(func(p): return [snappedf(p.x, 0.1), snappedf(p.y, 0.1)])}
+	var last_road: String = ""
+
+	if near.distance_to(road_end) > float(mc.get("road_min_m", 6.0)):
+		for k in pts.size() - 1:
+			var a: Vector2 = pts[k]
+			var b: Vector2 = pts[k + 1]
+			last_road = "%s_%s_%d" % [t["id"], key, k + 1]
+			(t["jobs"] as Array).append({"id": last_road, "kind": "road", "name": "%s piece %d" % [road["name"], k + 1], "a": [a.x, a.y], "b": [b.x, b.y],
+				"n": int(ceil(a.distance_to(b) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": int(mc.get("road_prio", 390)), "after": [],
+				"lanes": cfg.get("roads", {}).get("lanes_m", [0.0])})
+			_order_ready((t["jobs"] as Array).back())
+
+	var k_last: int = (road["points"] as Array).size() - 1
+	_plan_drop(t, road, maxi(k_last - 3, 0), k_last, 100 + int(key.trim_prefix("mine")))
+	return last_road
+
+
+# A layer's grid point k: [x, z] (row by row along the long way).
+static func _pit_point(job: Dictionary, k: int) -> Vector2:
+	var nu: int = maxi(int(job["nu"]), 1)
+	var nv: int = maxi(int(job["nv"]), 1)
+	var u: float = lerpf(float(job["u0"]), float(job["u1"]), (float(k % nu) + 0.5) / float(nu))
+	var v: float = lerpf(-float(job["w"]), float(job["w"]), (float(k / nu) + 0.5) / float(nv))
+	return Vector2(float(job["c"][0]), float(job["c"][1])) + Vector2(u, v).rotated(float(job["yaw"]))
+
+
+# One miner's step on a pit layer: dig its next grid point (ore in the deposit, stone in rock, nothing from soil), or carry the pack off, or
+# finish the layer. The floor the NPCs walk follows the rows dug (tunnel_floor).
+func _pit_step(t: Dictionary, job: Dictionary) -> bool:
+	if bool(job.get("deliver", false)):
+		return false
+
+	var grid: int = int(job["nu"]) * int(job["nv"])
+
+	if int(job["k"]) >= grid:
+		if not (job.get("pack", {}) as Dictionary).is_empty():
+			_pack_off(t, job)
+			return false
+
+		_pit_done(t, job, int(job["layer"]) + 1, 0)
+
+		if bool(job.get("final", false)):
+			_finish(t, job, "%s is dug" % str(job["name"]))
+			_mine_close(t, job, "the pit is dug to the deposit's bottom")
+			return true
+
+		return _finish(t, job, "%s is dug" % str(job["name"]))
+
+	var p: Vector2 = _pit_point(job, int(job["k"]))
+	var y: float = _ground_at(p) - float(job["layer"]) * float(cfg.get("pit", {}).get("layer_m", 2.0)) - float(cfg.get("pit", {}).get("layer_m", 2.0)) * 0.5
+	var dug: Dictionary = items.crew_pit_dig(Vector3(p.x, y, p.y), _pick_material(job))
+
+	if dug.has("wait"):
+		_ground_wait(t, job)
+		return false
+
+	job.erase("wait_ms")
+
+	if dug.has("why"):
+		if not (job.get("pack", {}) as Dictionary).is_empty():
+			_pack_off(t, job)
+			return false
+
+		return _mine_close(t, job, "%s: %s" % [str(job["name"]), str(dug["why"])])
+
+	job["k"] = int(job["k"]) + 1
+	_pit_done(t, job, int(job["layer"]), int(job["k"]) / maxi(int(job["nu"]), 1))
+	var goods: Dictionary = dug.get("goods", {})
+	_mine_goods(job, {"pos": Vector3(p.x, 0.0, p.y), "goods": goods.keys().map(func(kind): return [int(kind), int(goods[kind])])})
+	_dirty = true
+
+	if _pack_total(job) >= _pack_size(job):
+		_pack_off(t, job)
+
+	return false
+
+
+# The pit's floor for the walkers: `done` layers dug, and `rows` rows of the next.
+func _pit_done(t: Dictionary, job: Dictionary, done: int, rows: int) -> void:
+	for pit in t.get("pits", []):
+		if str(job["id"]).begins_with("%s_%s_p" % [t["id"], str(pit["key"])]):
+			pit["done"] = done
+			pit["rows"] = rows
+			pit["cur"] = {"u0": job["u0"], "u1": job["u1"], "w": job["w"], "nu": job["nu"], "nv": job["nv"]}
+
+
+# A pit's dug depth at (x, z) (0 outside it): the sloped walls from the top edge, the layers done, and the rows of the layer being dug.
+static func _pit_depth(pit: Dictionary, x: float, z: float) -> float:
+	var rel: Vector2 = (Vector2(x, z) - Vector2(float(pit["c"][0]), float(pit["c"][1]))).rotated(-float(pit["yaw"]))
+
+	if rel.x < float(pit["u0"]) or rel.x > float(pit["u1"]) or absf(rel.y) > float(pit["w"]):
+		return 0.0
+
+	var by_wall: float = minf(minf((rel.x - float(pit["u0"])) * float(pit["ramp"]), (float(pit["u1"]) - rel.x) * float(pit["wall"])), (float(pit["w"]) - absf(rel.y)) * float(pit["wall"]))
+	var done: float = float(pit["done"]) * float(pit["layer"])
+	var cur: Dictionary = pit.get("cur", {})
+
+	if int(pit.get("rows", 0)) > 0 and not cur.is_empty() and rel.x >= float(cur["u0"]) and rel.x <= float(cur["u1"]):
+		var row_w: float = 2.0 * float(cur["w"]) / float(maxi(int(cur["nv"]), 1))
+
+		if rel.y + float(cur["w"]) <= row_w * float(pit["rows"]):
+			done += float(pit["layer"])   # in a row of the layer already dug
+
+	return maxf(minf(by_wall, done), 0.0)
+
+
 # NPC feet in a town's finished tunnel: the floor of the section over (x, z), else `surface` (terrain_server wraps npcs.ground_height).
 # The first section's mouth blends from the ground to its floor over mine.mouth_ramp_m, so a walker steps down into it. A box round each
 # town's tunnel first: no cost elsewhere.
@@ -4538,6 +4736,15 @@ func _mine_close(t: Dictionary, job: Dictionary, why: String) -> bool:
 # too steep and he walks round the strip (6 m wide, mine.air_m long). Proper fix: the walker's own height (a 3-value ground) when one is in the way.
 func tunnel_floor(x: float, z: float, surface: float) -> float:
 	for t in towns:
+		for pit in t.get("pits", []):   # a town pit (stage 4): its sloped walls and dug layers
+			var pb: Array = pit["box"]
+
+			if x >= float(pb[0]) and x <= float(pb[1]) and z >= float(pb[2]) and z <= float(pb[3]):
+				var deep: float = _pit_depth(pit, x, z)
+
+				if deep > 0.0:
+					return surface - deep
+
 		var box: Array = t.get("tunnel_box", [])
 
 		if box.is_empty() or x < float(box[0]) or x > float(box[1]) or z < float(box[2]) or z > float(box[3]):
@@ -4768,7 +4975,7 @@ func _drop_to_fetch(t: Dictionary) -> Dictionary:
 		return best
 
 	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) in ["mine", "shaft"] and str(job.get("state", "")) != "done":
+		if str(job.get("kind", "")) in ["mine", "shaft", "pit"] and str(job.get("state", "")) != "done":
 			var d: Dictionary = _drop_for(t, job)
 
 			if not d.is_empty() and _done(t, "%s_drop%d" % [t["id"], int(d["id"])]):
@@ -4806,7 +5013,7 @@ static func _drop_release(d: Dictionary, wid: int) -> void:
 # A mine order still open puts goods on this site.
 func _drop_fed(t: Dictionary, d: Dictionary) -> bool:
 	for job in t.get("jobs", []):
-		if str(job.get("kind", "")) in ["mine", "shaft"] and str(job.get("state", "")) != "done" and int(_drop_for(t, job).get("id", -1)) == int(d["id"]):
+		if str(job.get("kind", "")) in ["mine", "shaft", "pit"] and str(job.get("state", "")) != "done" and int(_drop_for(t, job).get("id", -1)) == int(d["id"]):
 			return true
 
 	return false
@@ -6729,7 +6936,7 @@ func work_spot(rec: Dictionary) -> Vector3:
 		var a: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
 		var b: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
 		at = a.lerp(b, clampf(floorf(float(job["i"]) / float((job.get("lanes", [0.0]) as Array).size())) / float(maxi(int(job["n"]) - 1, 1)), 0.0, 1.0))
-	elif str(job["kind"]) in ["mine", "log", "shaft"] and bool(job.get("deliver", false)):
+	elif str(job["kind"]) in ["mine", "log", "shaft", "pit"] and bool(job.get("deliver", false)):
 		var dd: Dictionary = _drop_of(t, int(job.get("deliver_to", 0)))
 		var g: Vector3 = _goods_spot(t["yard"], 0) if dd.is_empty() else _v3(_drop_pile_spot(dd, maxi((dd["slots"] as Array).size() - 1, 0)))
 		at = Vector2(g.x, g.z)
@@ -6750,6 +6957,9 @@ func work_spot(rec: Dictionary) -> Vector3:
 	elif str(job["kind"]) == "shaft" and bool(job.get("fetching", false)):
 		var gy: Vector3 = _goods_spot(t["yard"], 0)   # for the section's timbers
 		at = Vector2(gy.x, gy.z)
+	elif str(job["kind"]) == "pit":
+		var pp: Array = job["at"] if job.has("at") else job["a"]   # by the grid point he digs
+		at = Vector2(float(pp[0]), float(pp[1]))
 	elif str(job["kind"]) == "shaft":
 		var ps: Array = job["at"] if job.has("at") else [job["o"][0], job["o"][2]]   # at the dig face (_shaft_face), else the section's open end
 		at = Vector2(float(ps[0]), float(ps[1]))
@@ -6878,6 +7088,9 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 
 	if str(job["kind"]) == "shaft":
 		return _shaft_step(t, job)
+
+	if str(job["kind"]) == "pit":
+		return _pit_step(t, job)
 
 	if str(job["kind"]) == "cart":
 		return _cart_step(t, job)
