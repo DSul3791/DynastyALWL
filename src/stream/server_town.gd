@@ -1220,7 +1220,15 @@ func _guard_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var day: bool = hour >= float(hours[0]) and hour < float(hours[1])
 	var k: int = _guard_index(t, str(rec["id"]))
 
-	var paid: bool = int(rec.get("paid_day", -1)) >= _day(_now()) - (1 if hour < float(hours[0]) else 0)   # the night after midnight belongs to the day he was paid (wages come at 7:00)
+	var pay_day: int = _day(_now()) - (1 if hour < float(hours[0]) else 0)   # the night after midnight belongs to the day he was paid (wages come at 7:00)
+
+	for _i in int(cfg.get("week_days", 7)):   # no wages on a day off, but the guards work it (Dave 22 Dec 2026): the last work day's pay holds
+		if _work_day((float(pay_day) + 0.5) * DAY_S, t):
+			break
+
+		pay_day -= 1
+
+	var paid: bool = int(rec.get("paid_day", -1)) >= pay_day
 
 	if t.is_empty() or not t.has("centre"):
 		return {"away": true}
