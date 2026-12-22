@@ -669,6 +669,39 @@ func _test_inn() -> void:
 	check(town._inn_seat(town.staff["inn_w"]).is_empty() and bool(town._innkeeper_plan(town.staff["inn_a"], {"pos": counter}).get("away", false)), "no inn yet: no seat there, no keeper at a counter")
 
 
+# The far-front camp (mine standards v1.4: camp mines travel only before and after the work week; Lane A #2768: the walk took the shift).
+func _test_front_camp() -> void:
+	var town = _make()[0]
+	var t: Dictionary = {"id": "fc", "name": "Front", "x": 0.0, "z": 0.0, "staff": ["fc_w"], "jobs": [], "log": [], "funds_copper": 100, "works": [], "founded_s": 0.0,
+		"centre": {"stone": [0.0, 0.0], "dir": 0.0, "half_m": 20.0}, "hall": null}
+	town.towns = [t]
+	town.staff = {"fc_w": {"id": "fc_w", "town": "fc", "role": "worker", "slot": 0, "paid_day": 1000}}
+	var road: Dictionary = {"id": "fc_r", "kind": "road", "a": [400.0, 0.0], "b": [420.0, 0.0], "n": 20, "i": 0, "state": "working", "workers": ["fc_w"], "prio": 390, "after": []}
+	t["jobs"].append(road)
+	clock = 100.0 * DAY + 18.5 * 3600.0   # day 100 (a work day: 100 % 7 = 2), after the shift
+	town._stop_orders(t)
+	var rec: Dictionary = town.staff["fc_w"]
+	var far: Dictionary = town._plan_of({"id": "fc_w", "pos": Vector3(0.0, 10.0, 0.0)})
+	var camp_at: Vector3 = Vector3(float(rec.get("camp_at", [0.0, 0.0])[0]), 10.0, float(rec.get("camp_at", [0.0, 0.0])[1]))
+	check(rec.has("camp_at") and camp_at.x > 390.0 and far.has("goal") and Vector2(far["goal"].x, far["goal"].z).distance_to(Vector2(camp_at.x, camp_at.z)) < 10.0,
+		"a front 400 m out: at the shift end he keeps a camp by it and walks there, not home (%s, %s)" % [str(rec.get("camp_at", [])), str(far)])
+	var spot: Vector3 = far.get("goal", Vector3.ZERO)
+	clock = 100.0 * DAY + 23.0 * 3600.0
+	var night: Dictionary = town._plan_of({"id": "fc_w", "pos": spot})
+	clock = 101.0 * DAY + 6.5 * 3600.0
+	var breakfast: Dictionary = town._plan_of({"id": "fc_w", "pos": spot})
+	check(bool(night.get("sleep", false)) and breakfast.has("face") and not breakfast.has("goal"), "the night and breakfast at the camp (%s / %s)" % [str(night), str(breakfast)])
+	clock = 102.0 * DAY + 23.0 * 3600.0   # day 102: tomorrow is a day off (103 % 7 = 5)
+	var home: Dictionary = town._plan_of({"id": "fc_w", "pos": spot})
+	check(not rec.has("camp_at") and not bool(home.get("sleep", false)), "the last evening of the week: the camp is left, he goes home (%s)" % str(home))
+	road["workers"] = ["fc_w"]
+	road["state"] = "working"
+	road["a"] = [100.0, 0.0]
+	road["b"] = [120.0, 0.0]
+	rec["camp_at"] = [400.0, 0.0]
+	town._stop_orders(t)
+	check(not rec.has("camp_at"), "a front near the town: no camp")
+
 # The admin reset (Dave 21 Dec 2026: "when I reset the terrain it did not reset the npcs"): the towns, their staff and the staff NPCs go.
 func _test_reset() -> void:
 	var made: Array = _make()
@@ -1940,5 +1973,6 @@ func _init() -> void:
 	_test_veins()
 	_test_shaft()
 	_test_pit()
+	_test_front_camp()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)

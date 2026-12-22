@@ -699,6 +699,11 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		return _innkeeper_plan(rec, npc)
 
 	if not on_shift(_now(), town_of(str(rec["town"]))):
+		var camp: Dictionary = _front_camp(town_of(str(rec["town"])), rec, npc)
+
+		if not camp.is_empty():
+			return camp   # a far front: the work week at its camp
+
 		var hour_now: float = fposmod(_now(), DAY_S) / 3600.0
 		var daylight: bool = hour_now >= float(shift_hours()[0]) and hour_now < float(shift_hours()[1])   # a day off (Dave 21 Dec 2026: they all slept on into the day)
 
@@ -6721,12 +6726,69 @@ func order_of(rec: Dictionary) -> Dictionary:
 func _stop_orders(t: Dictionary) -> void:
 	for job in t.get("jobs", []):
 		if str(job.get("state", "")) in ["claimed", "working"]:
+			_note_front(t, job)
 			job["last"] = str((job["workers"] as Array)[0]) if not (job["workers"] as Array).is_empty() else ""
 			job["state"] = "stopped"
 			job["workers"] = []
 			job.erase("hitched")   # the carter walks back up to the wagon next shift
 			_dirty = true
 
+
+# --- The far-front camp (Dave 21 Dec 2026, mine standards v1.4: "distance decides day mine vs camp (travel only before/after the work
+# week)"; Lane A #2768 pit run: a front 450 m out took longer to walk to than the shift lasted). At the shift's end each worker whose front
+# lies more than front_camp.far_m from the founding stone keeps that spot (rec camp_at). Off shift he stays there: his meals and his night
+# at the camp, a few metres off the front, when the next shift is on a work day. The last evening of the week he walks home; the first
+# morning he walks out. Thread picks, open to Dave: far_m 300 (about 1.3 game hours' walk each way), the meals from his pack (paid as now). ---
+
+# At the shift's end (_stop_orders): each worker on job notes its front when it is far, else forgets his camp.
+func _note_front(t: Dictionary, job: Dictionary) -> void:
+	var fc: Dictionary = cfg.get("front_camp", {})
+
+	if fc.is_empty() or not t.has("centre") or bool(job.get("deliver", false)):
+		return
+
+	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+
+	for id in job.get("workers", []):
+		var rec: Dictionary = staff.get(str(id), {})
+
+		if rec.is_empty() or not (fc.get("roles", ["worker", "miner"]) as Array).has(str(rec.get("role", ""))):
+			continue
+
+		var at: Vector3 = work_spot(rec)
+
+		if at != Vector3.INF and Vector2(at.x, at.z).distance_to(stone) > float(fc.get("far_m", 300.0)):
+			rec["camp_at"] = [snappedf(at.x, 0.1), snappedf(at.z, 0.1)]
+		else:
+			rec.erase("camp_at")
+
+		_dirty = true
+
+
+# Off shift at a far front: to his camp spot, then a meal there (sitting by it) or the night (asleep in the open). {} when he has no camp, or
+# the next shift is not on a work day (he goes home; the camp is forgotten).
+func _front_camp(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
+	if not rec.has("camp_at") or t.is_empty():
+		return {}
+
+	var hour: float = fposmod(_now(), DAY_S) / 3600.0
+	var next_shift: float = _now() + (DAY_S if hour >= float(shift_hours()[0]) else 0.0)   # after the shift: tomorrow's; before it: today's
+
+	if not _work_day(next_shift, t):
+		rec.erase("camp_at")   # the week is over: home
+		_dirty = true
+		return {}
+
+	var front: Vector2 = Vector2(float(rec["camp_at"][0]), float(rec["camp_at"][1]))
+	var spot: Vector3 = _v3(front + Vector2.from_angle(float(int(rec.get("slot", 0))) * 2.1) * float(cfg.get("front_camp", {}).get("ring_m", 4.0)))
+
+	if Vector2(spot.x - npc["pos"].x, spot.z - npc["pos"].z).length() > 0.6:
+		return {"goal": _via_road(rec, npc, spot), "mps": 1.3}
+
+	if _meal_now(rec, _now()) != "":
+		return {"face": _v3(front), "work": false}   # his meal by the camp
+
+	return {"sleep": true}
 
 # --- Walking on the roads (Dave 20 Dec 2026: "I do want them to follow the road"; "walk on the right side of the road like just slightly right
 # of centre so they can pass each other"). A walker whose goal is more than roads.walk_direct_m away goes to the nearest point of the town's
