@@ -33391,7 +33391,8 @@ func _dev_pending_tick(spent: float) -> void:
 
 
 # --- Testing only: place structures without a kit (for screenshots and rigs) -------------------------------------------------------------------------------------------
-# The server scene calls this for each `--dev-place=name@x,z,yaw[,lit]` argument (repeatable); nothing else calls it, so normal play never runs it. `name` is a structure
+# The server scene calls this for each `--dev-place=name@x,z,yaw[,lit]` argument (repeatable; `~12` for x or z: metres from the starter spawn; `plan:<name>`: a town
+# building plan, _dev_place_plan); nothing else calls it, so normal play never runs it. `name` is a structure
 # kind of structures.json (lean_to, rough_bed, fireplace, wall_torch, chandelier, chest, workbench ...), x and z world metres (the ground height is taken from the ground),
 # yaw degrees; the word `lit` lights a light or a fire, `coals` or `ash` lays a campfire burnt down to glowing coals or warm ash, and `firewood` or `log` makes a lit campfire
 # medium or large (its wood; weak wood, a small fire, without). A fire name (`campfire`) lays a campfire. Returns the world id, 0 when the name or the ground is unknown.
@@ -33407,8 +33408,8 @@ func dev_place(spec: String) -> int:
 	if nums.size() < 2:
 		return 0
 
-	var x: float = float(nums[0])
-	var z: float = float(nums[1])
+	var x: float = float(nums[0].trim_prefix("~")) + (respawn_point.x if nums[0].begins_with("~") else 0.0)   # ~ : metres from the starter spawn
+	var z: float = float(nums[1].trim_prefix("~")) + (respawn_point.z if nums[1].begins_with("~") else 0.0)
 	var yaw: float = float(nums[2]) if nums.size() > 2 and nums[2].is_valid_float() else 0.0
 	var lit: bool = nums.has("lit")
 	var y: float = float(ground_height.call(x, z))
@@ -33417,6 +33418,9 @@ func dev_place(spec: String) -> int:
 		return 0
 
 	var at: Vector3 = Vector3(x, y, z)
+
+	if name.begins_with("plan:"):
+		return _dev_place_plan(name.trim_prefix("plan:"), at, int(yaw))
 
 	if name == "campfire" and (nums.has("coals") or nums.has("ash")):   # a burnt-out bed: glowing coals (76) or warm ash (77), at the start of its time
 		var coals: bool = nums.has("coals")
@@ -33470,6 +33474,46 @@ func dev_place(spec: String) -> int:
 	_add_roof(entry)
 	_dirty = true
 	return _next_id - 1
+
+
+# Testing only (`--dev-place=plan:inn@x,z,yaw`): a whole town building plan (data/npcs/plans/<name>.json) laid as the town crew lays it and every
+# piece finished at once, for a grown town to measure the client's frame in (the GPU probe on Lane A). Returns the first piece's world id, 0 when
+# the plan is unknown or its first piece does not go there.
+func _dev_place_plan(plan_name: String, at: Vector3, yaw: int) -> int:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/plans/%s.json" % plan_name))
+	var pieces: Array = parsed.get("pieces", []) if typeof(parsed) == TYPE_DICTIONARY else []
+
+	if pieces.is_empty():
+		return 0
+
+	var first: Dictionary = pieces[0]
+	var got: Dictionary = crew_place_piece(int(first["bp"]), Vector3(at.x, NAN, at.z), (int(round(float(first["yaw"]))) + yaw) % 360, int(first.get("lift", 0)), "dev")
+
+	if not got.has("id"):
+		return 0
+
+	var sites: Array = [int(got["id"])]
+	var base: Vector3 = Vector3(at.x, float(got["y"]), at.z)
+	var turn: float = deg_to_rad(float(yaw))
+
+	for n in range(1, pieces.size()):
+		var piece: Dictionary = pieces[n]
+
+		if piece.has("len") or bool(piece.get("fit", false)):
+			continue   # a pipe run or a tap is laid from the hand, not by the crew
+
+		var spot: Vector3 = base + Vector3(float(piece["dx"]), float(piece["dy"]), float(piece["dz"])).rotated(Vector3.UP, turn)
+		var placed: Dictionary = crew_place_piece(int(piece["bp"]), spot, int(round(fposmod(float(piece["yaw"]) + float(yaw), 360.0))) % 360, int(piece.get("lift", 0)), "dev")
+
+		if placed.has("id"):
+			sites.append(int(placed["id"]))
+
+	for id in sites:
+		if _items.has(id) and _items[id].has("struct") and _items[id]["struct"].has("site"):
+			_finish_site(CREW_PEER, id)
+
+	print("server: dev-place plan %s: %d of %d pieces built" % [plan_name, sites.size(), pieces.size()])
+	return int(sites[0])
 
 
 # --- Hints (data/items/hints.json by Sal, HINTS_AND_CAMP_EVENTS_SPEC.md; Tyler 31 Oct 2026) ---
