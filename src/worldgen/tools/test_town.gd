@@ -1552,12 +1552,15 @@ func _test_bake() -> void:
 	town._step_job(t, job)
 	check(town._yard_count(t, "unbaked_flatbread") == 2 and town._yard_count(t, "flour") == 0, "the table: the flour and well water make 2 dough (unbaked flatbread)")
 	town._step_job(t, job)
+	check(town._yard_count(t, "flatbread") == 0 and town._yard_count(t, "unbaked_flatbread") == 2, "no yard log, no spare stick: the hearth stays cold, the dough waits (review #2828)")
+	t["bake_fuel"] = 2   # the fire left from a log: two more batches
+	town._step_job(t, job)
 	check(town._yard_count(t, "flatbread") == 2 and town._yard_count(t, "unbaked_flatbread") == 0, "the clay hearth: 2 flatbread on the larder piles")
 	town._step_job(t, job)
 	town._step_job(t, job)
 	town._step_job(t, job)
 	town._step_job(t, job)
-	check(town._yard_count(t, "flatbread") == 4 and town._yard_count(t, "seed_bundle") == 0, "the last seeds baked too (%d flatbread)" % town._yard_count(t, "flatbread"))
+	check(town._yard_count(t, "flatbread") == 4 and town._yard_count(t, "seed_bundle") == 0 and int(t["bake_fuel"]) == 0, "the last seeds baked too, each hearth batch burning one of the log's batches (%d flatbread)" % town._yard_count(t, "flatbread"))
 	check(str(job.get("needs", [])) == str([["flour", 1]]), "no seeds or flour left: flour on Tom's buy list, nothing she makes herself (%s)" % str(job.get("needs", [])))
 	var w: Dictionary = {"id": "bk_w", "town": "bk", "role": "worker", "purse": 0}
 	var funds: int = int(t["funds_copper"])

@@ -208,6 +208,22 @@ static func station_up(town, t: Dictionary, station: String) -> bool:
 	return false
 
 
+# Fuel for one fire bake (review #2828): the baker's fire left from its last log (t.bake_fuel batches), else one yard log
+# (trades.bake_log_batches batches), else one spare camp stick (one batch). False: no fuel, nothing taken.
+static func _bake_fuel_take(town, t: Dictionary) -> bool:
+	if int(t.get("bake_fuel", 0)) > 0:
+		t["bake_fuel"] = int(t["bake_fuel"]) - 1
+		return true
+
+	var kind: String = town._inn_yard_log(t)
+
+	if kind != "" and int((town.items.crew_pile_take(int(t["yard"]["piles"][kind]), str(t["id"]), 1) as Array)[1]) > 0:
+		t["bake_fuel"] = int(town.cfg.get("trades", {}).get("bake_log_batches", 4)) - 1
+		return true
+
+	return town._camp_has(t, "stick") > town._sticks_kept(t) and town._camp_take(t, "stick", 1) > 0
+
+
 static func bake_step(town, t: Dictionary, job: Dictionary) -> bool:
 	var tc: Dictionary = town.cfg.get("trades", {})
 	var free: Array = tc.get("free", ["water"])
@@ -237,6 +253,11 @@ static func bake_step(town, t: Dictionary, job: Dictionary) -> bool:
 
 		if short:
 			continue
+
+		var fire: bool = (tc.get("bake_fires", ["clay_hearth", "oven"]) as Array).has(str(r.get("station", "")))
+
+		if fire and not _bake_fuel_take(town, t):
+			continue   # the hearth and the oven burn yard logs (design 8: "All: the fires burn yard logs"); none: no fire bake
 
 		for need in r["needs"]:
 			if not free.has(str(need[0])):
