@@ -25821,11 +25821,14 @@ func warmth_target(peer: int) -> float:
 		feels = maxf(feels, comfort)   # R-SURV-SHELTER-WARMTH: a closed, heated building keeps you safe and comfortable in any cold
 	var stress: float = maxf(comfort - feels, 0.0)
 
+	var rest_cut: float = 1.0
+
 	if on_good_bed(peer):
-		stress *= 1.0 - float(_bed_cfg.get("warmth_bonus", 0.0))
+		rest_cut = 1.0 - float(_bed_cfg.get("warmth_bonus", 0.0))
 	elif (_asleep.has(peer) or int(_stance.get(peer, 0)) == 3) and _has_bedroll(peer):
-		stress *= 1.0 - float(_sleep_cfg.get("bedroll", {}).get("warmth_bonus", 0.0))   # rolled up in it: half a bed's warmth
-	stress *= float(rested_tier(peer).get("cold_stress_mult", 1.0))   # Rested: the cold bites a little less
+		rest_cut = 1.0 - float(_sleep_cfg.get("bedroll", {}).get("warmth_bonus", 0.0))   # rolled up in it: half a bed's warmth
+	rest_cut *= float(rested_tier(peer).get("cold_stress_mult", 1.0))   # Rested: the cold bites a little less
+	stress *= minf(rest_cut, food_mult(peer, "cold_stress_mult"))   # a hot dish (G2): the larger cut of it and the bed and Rested, never the product (s3.16)
 
 	if soak > 0.0:
 		# Wet plus wind is what kills (docs/design/body_in_weather_design.md 3): the wind pumps through wet cloth.
