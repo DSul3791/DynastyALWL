@@ -154,7 +154,60 @@ func _init() -> void:
 	check(town.tools_of(fresh, "hoe") == 2 and town.tools_of(fresh, "sickle") == 0 and (fresh["tools"] as Array).size() == 2, "a new farmer brings two hoes; no stone sickle (retired): the smith makes his")
 	_bees(town, items, t, job, farms[0])
 	_money(town, items, t, job)
+	_farmstead(town, items, t, job)
 	_end()
+
+
+# 8. The farmstead (trade stage T3c): the farmhouse spots face the field, the fence round it with a way in, the root cellar, their W on the
+# lease, his winter store into the cellar, and the town keeps more food in autumn.
+func _farmstead(town, items, t: Dictionary, job: Dictionary) -> void:
+	var f: Dictionary = t["farms"][0]
+	var r: Dictionary = f["rect"]
+	var c: Vector2 = Vector2(float(r["x"]), float(r["z"]))
+	var mids: Array = []
+	var yaws: Array = []
+	town._farm_house_spots(t, town.cfg["works"]["farmhouse"], mids, yaws)
+	check(mids.size() == 4 and (mids[0] as Vector2).distance_to(c) > 15.0 and yaws.size() == 4, "four farmhouse spots beside the field (%s)" % str(mids))
+	t["farmhouse"] = {"state": "build", "home": [c.x + 22.0, c.y]}
+	var sc: Dictionary = town.cfg["farm"]["farmstead"]
+	town._lay_farm_fence(t, sc)
+	var fjob: Dictionary = {}
+
+	for j in t["jobs"]:
+		if str(j["id"]) == "town_9_farm_fence_build":
+			fjob = j
+
+	check(not fjob.is_empty() and (fjob["sites"] as Array).size() + 1 >= 28 and (fjob["sites"] as Array).size() + 1 <= 33, "a fence of up to 33 pieces round the field, one left out for the way in (%d)" % ((fjob.get("sites", []) as Array).size() + 1))
+	for i in 3:
+		if not t.has("root_cellar"):
+			town._lay_root_cellar(t, sc)
+
+	check(t.has("root_cellar") and items.crew_site_needs(int(t["root_cellar"]["id"])).has("needs"), "the root cellar's site by the farmhouse")
+	var farmer: Dictionary = town.staff["town_9_npc9"]
+	farmer["ledger_extra"] = {"lease_price": 300, "lease_paid": 300, "lease_left": 0}
+	t["staff"] = ["town_9_npc9"]
+	t["centre"] = {"stone": [0.0, 0.0], "dir": 0.0, "half_m": 20.0}
+	t["works"] = ["blacksmith", "farm_fence"]
+	fjob["value_in"] = 120
+	town._farmstead_tick(t, town.cfg["farm"])
+	check(int(farmer["ledger_extra"]["lease_price"]) == 420 and int(farmer["ledger_extra"]["lease_left"]) == 120 and (f["leased"] as Array).has("farm_fence"), "the fence stands: its 120 copper go onto the lease (%s)" % str(farmer["ledger_extra"]))
+	town._farmstead_tick(t, town.cfg["farm"])
+	check(int(farmer["ledger_extra"]["lease_price"]) == 420, "once only")
+	var cellar: int = int(t["root_cellar"]["id"])
+
+	for need in items.crew_site_needs(cellar).get("needs", []):
+		items.crew_site_add(cellar, str(need[0]), int(need[1]))
+
+	t["works"].append("root_cellar")
+	job["own"] = {"turnip": 60}
+	town._cellar_store(t)
+	check(items.crew_store_count(cellar, "turnip") == 60 and town._cellar_count(t, "turnip") == 60 and not job["own"].has("turnip"), "his winter turnips go into the root cellar")
+	items.report_position(2, items.crew_item_pos(cellar))   # in reach: only the town-store rule refuses him
+	check(items._chest_of(2, cellar) == null, "a player may not open the town's root cellar")
+	season[0] = "autumn"
+	check(town._keep_ore(t, "carrot") == 600 and town._keep_ore(t, "turnip") == 600, "autumn: the town keeps 600 of each food for the winter")
+	season[0] = "summer"
+	check(town._keep_ore(t, "carrot") == int(town.cfg["forage"]["larder_keep"]), "summer: the usual larder keep")
 
 
 # 7. The farm's money (trade stage T3b): his harvest sold to the town at the yard, his winter store kept, a lease payment, seed bought back.
