@@ -676,8 +676,11 @@ func _step_cave(a: Dictionary, def: Dictionary, dt: float) -> void:
 	host.big_game.cool_down(a, dt)
 
 	# A bear or fox in its cave (R-ANIMAL-CAVES): fire keeps it off a player, as outside (R-ANIMAL-FIRE: no den exception). A player in a
-	# fire's or torch's light is left alone; a warning or lunge at them stops.
-	if not def.has("den_life") and not near.is_empty() and host._fire_guard(near["pos"]) != Vector3.INF:
+	# fire's or torch's light is left alone; a warning or lunge at them stops. One exception (G5 slice 3, coordinator for Dave 22 Dec 2026): a
+	# mine or cave guardian (server_mine_guards.gd) in its own den room, within den_m of the den, is cornered and defends it, light or not.
+	var cornered: bool = str(a.get("named", "")).begins_with("mine_guard:") and float(a["cave_at"]) >= length - float(def.get("den", {}).get("den_m", 12.0))
+
+	if not def.has("den_life") and not near.is_empty() and not cornered and host._fire_guard(near["pos"]) != Vector3.INF:
 		near = {}
 
 		if state == host.WARN or state == host.big_game.CHARGE:

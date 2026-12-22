@@ -9,6 +9,9 @@
 # despawn never takes it; this file takes it off, with its young, once no player is within GONE_M. Killed by a player's blow: no guardian for
 # the hoard's refill_days game days (saved in trade_state.json _jobs._mine_guards). Lost another way: it comes back on the next approach.
 # No protocol change: it looks like any bear.
+# G5 slice 3 (plan /mnt/project-files/fun-stuff/G5_SLICE3_PLAN.md): each bear cave whose den is joined to its mouth has a guardian too, on the
+# bear's own den walk (tile animal_den_paths["bear"]; door keys "cave:x,z"). An ordinary bear already holding that den becomes the guardian.
+# In its own den room a guardian ignores fire (server_goblins _step_cave).
 extends RefCounted
 
 const SP := "bear"
@@ -51,17 +54,18 @@ func tick() -> void:
 	var seen: Dictionary = {}
 
 	for p in players:
-		for door in animals.cave_den_mouths.call((p as Vector3).x, (p as Vector3).z, "mine"):
-			var key: String = key_of(door)
+		for kind in ["mine", "bear"]:
+			for door in animals.cave_den_mouths.call((p as Vector3).x, (p as Vector3).z, kind):
+				var key: String = key_of(door) if kind == "mine" else "cave:" + key_of(door)
 
-			if seen.has(key) or _live.has(key):
-				continue
+				if seen.has(key) or _live.has(key):
+					continue
 
-			seen[key] = true
-			var walk: PackedVector3Array = animals.cave_den_path.call(door.x, door.y, "mine")
+				seen[key] = true
+				var walk: PackedVector3Array = animals.cave_den_path.call(door.x, door.y, kind)
 
-			if walk.size() >= 2:
-				_try_wake(key, door, walk, players)
+				if walk.size() >= 2:
+					_try_wake(key, door, walk, players)
 
 
 func _near(players: Array, at: Vector3, metres: float) -> bool:
@@ -79,7 +83,16 @@ func _try_wake(key: String, door: Vector2, walk: PackedVector3Array, players: Ar
 	if trade._game_s() < float(_records().get(key, {}).get("rest_until", 0.0)):
 		return
 
-	if not (_near(players, door3, WAKE_M) or _near(players, hoard, WAKE_M)) or _near(players, door3, CLEAR_M) or _near(players, hoard, CLEAR_M):
+	if not (_near(players, door3, WAKE_M) or _near(players, hoard, WAKE_M)):
+		return
+
+	var holder: int = _den_bear(door)
+
+	if holder != 0:
+		_make_guard(key, holder, door, walk)   # an ordinary bear already holds this den: it becomes the guardian (no second bear)
+		return
+
+	if _near(players, door3, CLEAR_M) or _near(players, hoard, CLEAR_M):
 		return
 
 	if animals.no_spawn_at(door.x, door.y) or animals.no_spawn_at(hoard.x, hoard.z):
@@ -90,19 +103,46 @@ func _try_wake(key: String, door: Vector2, walk: PackedVector3Array, players: Ar
 	if id == 0 or not animals.animals.has(id):
 		return
 
+	_make_guard(key, id, door, walk)
 	var a: Dictionary = animals.animals[id]
 	var def: Dictionary = animals.species_def(SP)
-	a["named"] = "mine_guard:" + key
-	a.erase("starving")
-	a["level"] = animals.level_span(door.x, door.y).y + LEVEL_ADD
-	a["hp"] = float(def.get("health", 5.0)) * animals.level_x(a, "hp")
-	var den: PackedVector3Array = walk.duplicate()
-	den[0] = a["pos"]   # the doorstep, on the ground where it was made
-	a["den_path"] = den
-	_live[key] = id
 
 	if animals.goblins != null and animals.dens_now(a, def):
 		animals._go_in_den(a, true)   # bedding down now: made asleep at the hoard
+
+
+# Bear `id` becomes the guardian of `key`: strong (top level + LEVEL_ADD, its wounds kept as a share), named, on the den walk.
+func _make_guard(key: String, id: int, door: Vector2, walk: PackedVector3Array) -> void:
+	var a: Dictionary = animals.animals[id]
+	var def: Dictionary = animals.species_def(SP)
+	var share: float = clampf(float(a.get("hp", 1.0)) / maxf(float(def.get("health", 5.0)) * animals.level_x(a, "hp"), 0.001), 0.05, 1.0)
+	a["named"] = "mine_guard:" + key
+	a.erase("starving")
+	a["level"] = animals.level_span(door.x, door.y).y + LEVEL_ADD
+	a["hp"] = float(def.get("health", 5.0)) * animals.level_x(a, "hp") * share
+
+	if not a.has("den_path"):
+		var den: PackedVector3Array = walk.duplicate()
+		den[0] = a.get("den", walk[0])   # the doorstep on the ground, where it was made (server_animals spawn sets a bear's den there)
+		a["den_path"] = den
+
+	_live[key] = id
+
+
+# An ordinary wild bear that holds the den at `door` (its den walk starts there, or it was made there), or 0.
+func _den_bear(door: Vector2) -> int:
+	for id in animals.animals:
+		var a: Dictionary = animals.animals[id]
+
+		if str(a.get("sp", "")) != SP or a.has("named") or a.has("tamed_by") or a.has("held") or a.has("tame_bowl") or a.has("mother"):
+			continue
+
+		var home: Vector3 = a["den_path"][0] if a.has("den_path") else a.get("den", Vector3.INF)
+
+		if home.is_finite() and Vector2(home.x - door.x, home.z - door.y).length() <= 2.0:
+			return int(id)
+
+	return 0
 
 
 # A live guardian stays while a player is within GONE_M of its doorstep, its hoard or itself; else it goes with its young. One a player has
@@ -153,4 +193,4 @@ func died(peer: int, body: Dictionary) -> void:
 	rec["rest_until"] = trade._game_s() + _rest_days() * 86400.0
 	_records()[key] = rec
 	trade.save()
-	trade.items._say(peer, "You killed the bear that guarded this old mine.")
+	trade.items._say(peer, "You killed the bear that guarded this cave." if key.begins_with("cave:") else "You killed the bear that guarded this old mine.")
