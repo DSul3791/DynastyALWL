@@ -214,7 +214,7 @@ func _init() -> void:
 		want[n] = int(then[n]) * int(per.get(n, 1))
 
 	var out: Array = diff_counts(want, held_now(items), table)
-	check(int(want.get(table.number_of("wheat"), 0)) == int(then.get(table.number_of("wheat"), 0)) * 4444 and int(then.get(table.number_of("wheat"), 0)) > 0, "old wheat comes back grain by grain: %d old are %d grains (0.2 kg each, 45 mg a grain)" % [int(then.get(table.number_of("wheat"), 0)), int(want.get(table.number_of("wheat"), 0))])
+	check(int(want.get(table.number_of("wheat"), 0)) == int(then.get(table.number_of("wheat"), 0)) * 4444, "old wheat comes back grain by grain (the 9257 fixture may hold none; _overflow_and_crash proves 30 old wheat): %d old are %d grains (0.2 kg each, 45 mg a grain)" % [int(then.get(table.number_of("wheat"), 0)), int(want.get(table.number_of("wheat"), 0))])
 	check(out.is_empty() and then.size() > 15, "every stack in packs, bags, stores and on the ground comes back, seeds in today's units (%d kinds; %s)" % [then.size(), str(out.slice(0, 8))])
 	check(int(want.get(table.number_of("wheat_seeds"), 0)) == (7 + 12 + 3) * 50 and int(want.get(table.number_of("linseed"), 0)) == (9 + 30 + 5) * 100, "7 + 12 + 3 old wheat seeds are 22 sowing spots: %d seeds now; 44 old linseed are %d" % [int(want.get(table.number_of("wheat_seeds"), 0)), int(want.get(table.number_of("linseed"), 0))])
 	var bag_rows: Array = []
