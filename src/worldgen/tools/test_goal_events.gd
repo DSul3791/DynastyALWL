@@ -6,7 +6,7 @@ extends SceneTree
 # counter "event:<name>" is read here.
 # Part 1: cooked_on_fire, bed_tilled, seed_sown, crop_harvested, bush_replanted, snare_set, tool_sharpened, tool_repaired, building_repaired, slept_night, stored_item.
 # Part 2 (a fresh world): container_locked, handcart_hauled, tempered, masterwork_made, station_repaired, kiln_charcoal, bought, jar_matured, platter_served,
-#   meal_effect, torch_placed, foraged_new, fish_kind_caught, ore_mined, tool_work.
+#   meal_effect, torch_placed, foraged_new, fish_kind_caught, ore_mined, tool_work, load_hauled (docs/TODO.md L2).
 #   godot --headless --path . --script res://src/worldgen/tools/test_goal_events.gd
 
 const CarryRulesScript := preload("res://src/shared/carry_rules.gd")
@@ -148,6 +148,26 @@ func cook_checks() -> void:
 	check(ev("cooked_on_fire") == 0 and inv().count_of(n("blueberries")) == 2, "a plant on the campfire is not cooked (it goes in a pot): cooked_on_fire stays 0")
 	admin_then_real("cooked_on_fire", do_cook, "a roast on the campfire")
 	check(inv().count_of(n("roast_meat")) == 2, "both roasts were made (%d)" % inv().count_of(n("roast_meat")))
+	check(ev("cooked_on_fire:roast_meat") == 1, "the roast is named with the event, so a goal can ask for one kind (%d)" % ev("cooked_on_fire:roast_meat"))
+	# TODO F4: F puts raw food in the fire's own store and _tend_fire roasts it there; the cook's take of the roast counts it.
+	var store = items._fire_store(items._items[fire]["fire"])
+	store.add(n("stick"), 1)
+	do_fire_take(n("stick"))
+	check(ev("cooked_on_fire") == 1, "a stick taken back out of the fire is no roast: still 1")
+	admin_then_real("cooked_on_fire:roast_fish", do_fire_roast, "a Roast fish taken out of the fire's store")
+	check(ev("cooked_on_fire") == 2 and inv().count_of(n("roast_fish")) == 2, "the take counts once as a roast too (%d), and both fish are in the pack" % ev("cooked_on_fire"))
+
+
+func do_fire_take(number: int) -> void:
+	var store = items._fire_store(items._items[fire]["fire"])
+	items.action(1, Net.ACT_CHEST_OPEN, fire, 0, 0, Vector3.ZERO)
+	items.action(1, Net.ACT_CHEST_TAKE, store.numbers.find(number), fire, 1, Vector3.ZERO)
+	items.action(1, Net.ACT_CHEST_CLOSE, 0, 0, 0, Vector3.ZERO)
+
+
+func do_fire_roast(_i: int) -> void:
+	items._fire_store(items._items[fire]["fire"]).add(n("roast_fish"), 1)
+	do_fire_take(n("roast_fish"))
 
 
 # --- ADD-04 bed_tilled, ADD-05 seed_sown, ADD-06 crop_harvested ---
@@ -432,7 +452,14 @@ func haul_checks() -> void:
 	items.report_position(1, at + Vector3(0.0, 0.0, 1.0))
 	items.action(1, Net.ACT_CART, target, Carts.OP_LOAD, 0, Vector3.ZERO)
 	check(items._carts.riders_of(cart).size() == 1, "the crate is on the cart")
+	check(ev("load_hauled") == 0, "the empty handcart pulled above moved no load: load_hauled stays 0")
 	admin_then_real("handcart_hauled", do_haul, "a loaded handcart pulled (ten steps, one grab)")
+	check(ev("load_hauled:handcart") == 1, "the crate on the handcart is a load: load_hauled:handcart once (%d)" % ev("load_hauled:handcart"))
+	# TODO L2: logs in a Log sleigh's own store are a load too, named by the sleigh
+	cart = items.dev_place("log_sleigh@-6.0,0.0,0")
+	items._chests[int(items._items[cart]["struct"]["uid"])].add(n("log_oak"), 1)
+	do_haul(0)
+	check(ev("load_hauled:log_sleigh") == 1 and ev("load_hauled") == 2 and ev("handcart_hauled") == 1, "a Log sleigh pulled with a log in it fires load_hauled:log_sleigh once, not handcart_hauled (%d)" % ev("load_hauled:log_sleigh"))
 	items.report_position(1, HERE)
 
 
