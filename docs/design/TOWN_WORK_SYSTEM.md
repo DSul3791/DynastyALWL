@@ -184,6 +184,7 @@ A worker always has two of the main tool for the job. The hotbar counts as the i
 | --- | --- |
 | Logging | Axe |
 | Road and path | Hoe |
+| Building lot, storage yard, drop-off site (earth work) | Shovel (T2) |
 | Hauling | No tool. Uses a sleigh or a wagon when the town has one. |
 | Mining and quarry | Pickaxe |
 
@@ -205,7 +206,7 @@ A worker always has two of the main tool for the job. The hotbar counts as the i
 - At the wage pay the manager buys the missing tools: the highest tier on a trader's shelf that the funds pay for. The town log records each buy.
 - Workers make their own stone tools (Dave 20 Dec 2026). Tom never buys a stone tool. No better tool for sale, or not enough money: the worker takes the recipe's stone from the yard, gathers sticks and plant fibre for twine on the way to work, and makes a stone axe, wooden hoe or stone pickaxe. Thread pick, open to Dave: the plant picking is not drawn yet (no plant picked bare, no leftover thatch or straw dropped).
 - A worker with no tool for his job makes his own stone tool at once, not at the next dawn (Dave 21 Dec 2026).
-- Workers hold their tool in the right hand while they have an order (Dave 21 Dec 2026): a logger the axe, a miner the pickaxe, a yard or lot worker the hoe. On a road or path the first worker holds the wooden hoe and the others the axe (thread pick). The tool goes to clients in the NPC roster (row items 5 and 6).
+- Workers hold their tool in the right hand while they have an order (Dave 21 Dec 2026): a logger the axe, a miner the pickaxe, a yard or lot worker the shovel (T2). On a road or path the first worker holds the wooden hoe and the others the axe (thread pick). The tool goes to clients in the NPC roster (row items 5 and 6).
 - Storage yard site (Dave 21 Dec 2026 play test: the yard leveller dug "a giant hole" on a slope by the river). Dave's rule stays: at the town's edge, toward the mountains. Pax tries the mountain heading at the edge, then 22.5 and 45 degrees each way, then the same 20 m and 40 m further in. He takes the first spot with no patch in water and at most `yard.max_spread_m` (2 m) between its highest and lowest patch. If no spot is that flat, he takes the flattest dry spot. A levelled patch never goes more than `yard.max_cut_m` (1.5 m) above or below its ground.
 - Roads first (Dave 21 Dec 2026): "the roads keep us from getting lost and allow us to shape and design the town." While any road or path order is not done, the orders in `roads_first` wait: yard, lot, build, log and mine. Workers who hold one of them put it down and take a road.
 - Once the roads are done (Dave 21 Dec 2026): the loggers start cutting, the miners start a mine, and the builders set up the storage yard. Pax lays the building blueprints once the roads are done (before: once the yard was done). The builders work on a blueprint when the town has its material.
@@ -221,6 +222,13 @@ A worker always has two of the main tool for the job. The hotbar counts as the i
 - Thread picks, open to Dave (`town.json` `pay`): the rates, the 25% pace a tier, the cart price. Clothing gives no carry in the game's data, so workers do not buy it yet. The backpack and cart are not drawn on the worker.
 - Tom sells to the vendor with the most coin first. When that vendor is out of coin or at his day's limit, Tom sells the rest to the next vendor (Dave 20 Dec 2026).
 - Not yet: the walk to the vendors, player sales stands, tool skill.
+
+**Built (T2 tool making, 22 Dec 2026, not yet played):**
+- Shovels. Lot, yard and drop-off work wears the shovel (`tools.main`). A new hire brings two wooden shovels. A worker from an older save makes his own at the next job or pay.
+- The smith makes the axe, pickaxe, hoe and shovel (`works.blacksmith.tools`, copper). The sickle is set there too; he makes it once an order uses it. With the Improved smithy he makes the iron tier first (`works.blacksmithy.tools`). Tom buys the inputs for the best tier only. A lower tier is made from what is on hand.
+- His inputs come from his order's stock, then the warehouse crates, then the yard piles (`_yard_take`).
+- Mending (R-ITEM-COPPER-TOOLS). At the pay a worker hands in his most worn tool that has repair costs, at or under 25% of its durability (`tools.repair_at`). He keeps one to work with. The smith mends it before he makes new tools: the items.json repair cost (1 copper ingot; sticks are free), full uses, into the tool store. Iron tools need the Improved smithy (`tools.repair_works`). Stone and wooden tools are never mended.
+- No order uses the sickle yet. The town gatherer adds it ("forage").
 
 ## Logging on Mountain Rd
 
