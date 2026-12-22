@@ -31678,8 +31678,8 @@ func _hoe_verdict(peer: int, kind: int, code: int, at: Vector3, state: int, why:
 
 
 # Foundations level their ground (R-BUILD-FOUNDATION-LEVEL, Dave 19 Dec 2026): "an average height from where the foundation was set in the ground from
-# the grounds highest point to its lowes point. dead middle average, hard leveling with feathering level out 8 meters". Free and instant for now (Dave has
-# not picked a cost yet). Once a foundation (or its blueprint) is down, the ground under its footprint is cut and filled to its level and blends back to the
+# the grounds highest point to its lowes point. dead middle average, hard leveling with feathering level out 8 meters". Free (Dave 22 Dec
+# 2026: "leveling is free for this."). Once a foundation (or its blueprint) is down, the ground under its footprint is cut and filled to its level and blends back to the
 # land over FOUNDATION_FEATHER_M round it, a few edits each slow tick (each edit goes to every client and remeshes, as the garden's). Ground under or
 # near another building or a tree trunk in the blend is left as it is.
 const FOUNDATION_FEATHER_M := 8.0        # Dave: feathering out 8 m
