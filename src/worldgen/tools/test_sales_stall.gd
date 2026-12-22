@@ -130,7 +130,7 @@ func _init() -> void:
 	act(2, Net.ACT_STALL_BUY, stall, pick, 1)
 	check(items.inventory_of(2).count_of(pick) == 1 and box(stall).count_of(pick) == 1 and items.coins_of(2) == 85, "a buy moves one pickaxe and takes 15 copper (%d left)" % items.coins_of(2))
 	check(int(items._items[stall]["struct"]["stall"]["till"]) == 15, "the coin goes into the till")
-	act(2, Net.ACT_STALL_BUY, stall, stone, 1)
+	items.action(2, Net.ACT_STALL_BUY, stall, stone, 1, Vector3(float(items.stalls.trader_price("stone")), 0.0, 0.0))   # the price the list showed: the buy goes through
 	check(items.inventory_of(2).count_of(stone) == 60 and box(stall).count_of(stone) == 60 and items.coins_of(2) == 85 - items.stalls.trader_price("stone"), "one lot of stone is 60 stones at the lot price")
 	act(1, Net.ACT_STALL_BUY, stall, pick, 1)
 	check(box(stall).count_of(pick) == 1, "the owner does not buy from their own stall")
