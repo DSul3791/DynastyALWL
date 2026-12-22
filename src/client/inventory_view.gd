@@ -5269,9 +5269,7 @@ uniform vec3 moss_color").replace("\tALBEDO = mix(stone * (0.85 + 0.3 * mottle),
 		"drops": (extra.get("drops", {}) as Dictionary).duplicate(true)}   # how far each chunk came down onto dug ground (RockSkirt.drop_of)
 	_boulders[id] = entry
 	FrameProbe.stop("boulder: new rock's look", t_look)
-	var t_cell: int = FrameProbe.start()
 	_rock_cell_dirty(id)
-	FrameProbe.stop("boulder: cell", t_cell)
 
 	# Drawn in its cell's MultiMesh (_rock_refill); a body of its own only near the player (_rock_tick) or once worked. With no player (a test
 	# scene) every rock gets its body at once, as before.

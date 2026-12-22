@@ -7704,7 +7704,7 @@ func _physics_process(_delta: float) -> void:
 
 # Marks after each part of the scene (src/debug/process_mark.gd), added after the first draw, outside any node's _process.
 func _add_process_marks() -> void:
-	var made: int = ProcessMarkScript.add_marks([get_tree().root, self, sound])
+	var made: int = ProcessMarkScript.add_marks([self, sound.get_parent() if sound != null else null, sound])   # the client, the World node, the sound stage
 	FreezeWatchScript.printer.line("Terrain client: %d process marks for the freeze watch" % made)
 
 
