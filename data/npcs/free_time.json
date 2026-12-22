@@ -1,0 +1,10 @@
+{
+	"note": "Free time by traits, R0 (Dave 22 Dec 2026: \"for now they just find empty seats at the in and sit down. in the future this will be controlled more by ai\"; plan /mnt/project-files/design/NPC_AI_TALK_PLAN.md section 8, no model). Off shift (meals and day-off daylight) a town staff member picks a place once per block (a game day and a meal or the day off): score = base + sum of weight x (trait - 50) + a steady jitter of up to jitter points (from the NPC id, the block and the place, so a restart picks the same). At the inn he takes a free seat (four a table, inn_staff.tables in town.json): people x (sociability - 50) / 50 x per_person for each one seated at that table (a shy one keeps to an empty table), plus friend x (liking - liking_mid) / liking_span for each, liking = 100 - the mean gap over the shared traits. A seat stays his while he is stepped; a claim not refreshed for claim_ms is free again. All numbers are the thread's picks, open to Dave.",
+	"places": {
+		"inn": {"base": 10.0, "weights": {"sociability": 1.0, "generosity": 0.3}},
+		"fire": {"base": 0.0, "weights": {"sociability": -0.6, "civic_duty": 0.6, "compassion": 0.2}}
+	},
+	"jitter": 10.0,
+	"seat": {"per_person": 2.0, "friend": 3.0, "liking_mid": 80.0, "liking_span": 10.0},
+	"claim_ms": 10000
+}
