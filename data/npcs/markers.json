@@ -102,6 +102,40 @@
 			"yaw": 30.0
 		},
 		{
+			"id": "post_corwin",
+			"kind": "post",
+			"npc": "corwin",
+			"clear": false,
+			"port": true,
+			"x": 61280.0,
+			"z": 66448.0,
+			"slots": 1,
+			"yaw": -135.0,
+			"note": "G12 port (Claude's picks open to Dave): the landing on island 42, picked from the baked tile_3_4 (0.5 to 3 m over the sea, slope under 10 degrees, sea within 16 m). port: true marks a marker far from the camp on purpose (test_spawn_dry skips it); camp.json area holds it. A PC probe for a shelter tree is owed."
+		},
+		{
+			"id": "bed_corwin",
+			"kind": "bed",
+			"npc": "corwin",
+			"clear": false,
+			"port": true,
+			"x": 61288.0,
+			"z": 66440.0,
+			"slots": 1,
+			"yaw": 45.0
+		},
+		{
+			"id": "chair_corwin",
+			"kind": "chair",
+			"npc": "corwin",
+			"clear": false,
+			"port": true,
+			"x": 61283.0,
+			"z": 66443.0,
+			"slots": 1,
+			"yaw": -135.0
+		},
+		{
 			"id": "post_cadoc",
 			"kind": "post",
 			"npc": "cadoc",
