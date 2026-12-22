@@ -13,6 +13,7 @@ extends RefCounted
 
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file: whole-file writes
+const TownGrowth := preload("res://src/stream/town_growth.gd")   # growth stages, side streets, house lots
 const SurveyLine := preload("res://src/shared/survey_line.gd")   # the log section's planting grid: distance from the road
 const CFG_PATH := "res://data/npcs/town.json"
 const TALK_PATH := "res://data/npcs/town_talk.json"   # the staff's talk by role (Dave 21 Dec 2026: "Hello Friend", simple scripts for their roles)
@@ -21,6 +22,7 @@ const FILE := "town.json"
 const DAY_S := 86400.0
 
 var cfg: Dictionary = {}
+var growth = TownGrowth.new(self)   # Tom's stage check and Pax's side streets (town_growth.gd)
 var store_dir: String = ""
 var towns: Array = []                # [{id, name, x, z, reserve_m, radius_m, founded_by, founded_s, founded_unix, funds_copper, hall, staff, paid_day, log}]
 var _at_stalls: bool = false          # Tom stands at the vendors' stalls on his round: _arm_guard buys there (buy_in_person)
@@ -118,7 +120,7 @@ func admin_act(key: String, pos: Vector3) -> String:
 		var hands: int = int(counts[kind]["workers"])
 		board.append("%s %s%s" % [kind, " ".join(parts), " (%d on it)" % hands if hands > 0 else ""])
 
-	return "%s: %s%d staff, funds %d copper. Circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), int(t["radius_m"]), int(t["reserve_m"]), "; ".join(board) if not board.is_empty() else "none yet", _ledger(t) + _finds_said(t)]
+	return "%s: %s%d staff, funds %d copper. Stage %s, circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), growth.stage_said(t), int(t["radius_m"]), int(t["reserve_m"]), "; ".join(board) if not board.is_empty() else "none yet", _ledger(t) + _finds_said(t)]
 
 
 # Tom's pay ledger (Dave 20 Dec 2026: he cannot see the NPCs' pay in play): in the town report (the admin press at the town), a row a
@@ -397,6 +399,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		before = w
 
 	_miners_switch(t)
+	growth.plan_streets(t)   # Pax: one more side street when the free house lots run low (town_growth.gd)
 
 	if not t.has("carting") and _yard_done(t) and t.get("jobs", []).any(func(j): return str(j.get("kind", "")) == "log"):
 		plan_carting(t)
@@ -1143,6 +1146,7 @@ func tick(_delta: float) -> void:
 		_reopen_tools(t)
 		_routines(t)
 		_vein_day(t, _ore_need(t))   # Tom: mine a found vein or not (ore vein plan stage 1)
+		growth.day(t)   # Tom: the next growth stage when nothing is short; the circle grows (town_growth.gd)
 		_dirty = true
 		var reserve: int = 0   # tools come after all the wages, and only from the funds above tools.tool_reserve_days of wages (coordinator 20 Dec 2026: 3 copper axes took the funds from 408 to 89)
 
@@ -3823,6 +3827,12 @@ func _lot_taken(t: Dictionary, w: String, rect: Dictionary) -> bool:
 		if not bool(cfg.get("works", {}).get(other, {}).get("lot_free", false)) and mine.intersects(_lot_box(job["rect"])):
 			return true
 
+	var own: Dictionary = growth.lot_under(t, rect)   # a house on its street lot (town_growth.gd house_spots)
+
+	for l in t.get("lots", []):
+		if l != own and mine.intersects(_lot_box(l["rect"])):
+			return true   # a side street's house lot is kept for a house
+
 	return false
 
 
@@ -4756,7 +4766,7 @@ func _plant_step(t: Dictionary, job: Dictionary) -> bool:
 	var lc: Dictionary = cfg.get("logging", {})
 
 	if not job.has("grid"):
-		job["grid"] = _plant_grid(job)
+		job["grid"] = _plant_grid(t, job)
 
 	var grid: Array = job["grid"]
 	var seeds: Dictionary = job.get("seeds", {})
@@ -4809,7 +4819,7 @@ func _rest(t: Dictionary, job: Dictionary) -> bool:
 
 
 # The 4 m grid spots round the spots the trees stood (logging.plant_grid_m), outside the road's clear strip and on dry, non-sand ground.
-func _plant_grid(job: Dictionary) -> Array:
+func _plant_grid(t: Dictionary, job: Dictionary) -> Array:
 	var lc: Dictionary = cfg.get("logging", {})
 	var g: float = float(lc.get("plant_grid_m", 4.0))
 	var keep_off: float = float(lc.get("plant_off_road_m", 6.0))
@@ -4828,7 +4838,7 @@ func _plant_grid(job: Dictionary) -> Array:
 
 				seen[p] = true
 
-				if SurveyLine.offset(a, b, p).x >= keep_off and not _wet(p) and _in_strip(a, b, p):
+				if SurveyLine.offset(a, b, p).x >= keep_off and not _wet(p) and _in_strip(a, b, p) and not growth.built_up(t, p):   # never on a street, a lot or a building's lot
 					out.append([p.x, p.y])
 
 	return out
@@ -5898,8 +5908,8 @@ func _roads_done(t: Dictionary) -> bool:
 		return false   # Pax is still planning the main roads
 
 	for j in t.get("jobs", []):
-		if str(j.get("kind", "")) in ["road", "path"] and str(j.get("state", "")) != "done":
-			return false
+		if str(j.get("kind", "")) in ["road", "path"] and str(j.get("state", "")) != "done" and not bool(j.get("street", false)):
+			return false   # a side street (town_growth.gd) never holds the land orders (R-NPC-TOWN-BUILD-ORDER)
 
 	return true
 
