@@ -102,6 +102,11 @@ func clear_flag(key: String, npc_id: String, flag: String) -> void:
 		_save()
 
 
+# The server closes: open table-game hands are played out before the pack and the town are saved (terrain_server _exit_tree).
+func settle_tables() -> void:
+	inn_cards.settle_all(self)
+
+
 func peer_left(peer: int) -> void:
 	_sessions.erase(peer)
 	_last_msec.erase(peer)

@@ -8,8 +8,8 @@ extends RefCounted
 #   (items.roll_amount / roll_chance: a card that keeps the total at 21 or less comes with the true chance, nudged by luck).
 # - Dice: two dice each, the high total takes both stakes (as the innkeeper's dice), the player's throw through luck.
 # The townsman stakes from his own purse (town.staff[id].purse): short of the stake, he says so. No hand cap: his purse and his bedtime end
-# the games (coordinator 22 Dec 2026). A hand left open is played out as "Stand" when the player walks off, leaves the game or lets it sit
-# hand_s seconds. ServerDialogue owns this; `dlg.town` is the ServerTown (terrain_server wires it). Nothing saved.
+# the games (coordinator 22 Dec 2026). A hand left open is played out as "Stand" when the player walks off, leaves the game, the server
+# closes, or after hand_s seconds (no timer: settled on the next talk or when the player leaves). ServerDialogue owns this; `dlg.town` is the ServerTown (terrain_server wires it). Nothing saved.
 
 const PACE_MSEC := 250
 
@@ -96,9 +96,9 @@ func pick(dlg, peer: int, npc_id: String, choice: int) -> void:
 			_hit(dlg, peer, npc_id)
 		"stand":
 			_page_end(dlg, peer, npc_id, _stand(dlg, peer))
-		_:
-			_games.erase(peer)
-			_end(dlg, peer, npc_id, str(cfg().get("line_bye", "Good night, friend.")))
+		_:   # "Not now", "Good night" or a choice index not on this page: an open hand is played out as Stand first, never dropped
+			var said: String = _settle(dlg, peer, false)
+			_end(dlg, peer, npc_id, (said + " " if said != "" else "") + str(cfg().get("line_bye", "Good night, friend.")))
 
 
 func _deal(dlg, peer: int, npc_id: String, stake: int) -> void:
@@ -182,8 +182,8 @@ func _hit(dlg, peer: int, npc_id: String) -> void:
 	_show_hand(dlg, peer, "You draw %d. " % card)
 
 
-# The townsman draws to npc_stand and the hand is settled. What he says.
-func _stand(dlg, peer: int) -> String:
+# The townsman draws to npc_stand and the hand is settled; the player's coins go to `payee` (-1: peer). What he says.
+func _stand(dlg, peer: int, payee: int = -1) -> String:
 	var g: Dictionary = _games.get(peer, {})
 
 	if str(g.get("phase", "")) != "hand":
@@ -197,11 +197,15 @@ func _stand(dlg, peer: int) -> String:
 		his += rng.randi_range(1, 10)   # luck-exempt: the townsman's own cards
 
 	var line: String = "You stand at %d. I draw to %d. " % [_total(g["mine"]), his]
-	return line + _settle_pay(dlg, peer, str(g["npc"]), int(g["stake"]), _total(g["mine"]), his if his <= bust else -1)
+	return line + _settle_pay(dlg, peer if payee == -1 else payee, str(g["npc"]), int(g["stake"]), _total(g["mine"]), his if his <= bust else -1)
 
 
 # Both stakes are on the table: the higher score takes them, a tie gives each back. -1 = over 21.
 func _settle_pay(dlg, peer: int, npc_id: String, stake: int, mine: int, his: int) -> String:
+	if peer < 0:   # the player is gone (no connection holds the character): both stakes stay with the townsman, no coin lost
+		_pay_npc(dlg, npc_id, stake * 2)
+		return ""
+
 	if mine > his:
 		dlg.items.add_coins(peer, stake * 2, "reward")
 		return "You win %d copper." % stake
@@ -215,16 +219,18 @@ func _settle_pay(dlg, peer: int, npc_id: String, stake: int, mine: int, his: int
 	return "I win %d copper." % stake
 
 
-# A hand left open is played out as "Stand" (walked off, left the game, or sat hand_s seconds); the result goes to the feed.
+# A hand left open is played out as "Stand" (walked off, left the game, a choice not on the page, the server closing, or sat hand_s seconds
+# and then touched); with tell the result goes to the feed.
 func _settle(dlg, peer: int, tell: bool = true) -> String:
 	var g: Dictionary = _games.get(peer, {})
 	var said: String = ""
 
 	if str(g.get("phase", "")) == "hand":
-		said = _stand(dlg, peer)
+		var payee: int = _payee(dlg, peer, str(g.get("key", "")))
+		said = _stand(dlg, peer, payee)
 
-		if tell and said != "" and dlg.items != null:
-			dlg.items._say(peer, said)
+		if tell and said != "" and payee >= 0:
+			dlg.items._say(payee, said)
 
 	_games.erase(peer)
 	return said
@@ -250,6 +256,26 @@ func takes(dlg, peer: int, npc_id: String, choice: int) -> bool:
 
 func walked_off(dlg, peer: int) -> void:
 	_settle(dlg, peer)
+
+
+# The server closes: every open hand is played out as Stand before the pack and the town are saved (terrain_server _exit_tree).
+func settle_all(dlg) -> void:
+	for peer in _games.keys():
+		_settle(dlg, int(peer), false)
+
+
+# Who gets the player's coins: this connection while it still holds the character, else the connection that took it over (the same
+# character joined again: ServerItems.peer_connected_hello moves the key before the old connection is dropped). -2: no connection holds
+# it; both stakes go to the townsman's purse (_settle_pay), so no coin is made or lost.
+func _payee(dlg, peer: int, key: String) -> int:
+	if key == "" or dlg.items.key_of(peer) == key:
+		return peer
+
+	for other in dlg.items._peer_key.keys():
+		if str(dlg.items._peer_key[other]) == key:
+			return int(other)
+
+	return -2
 
 
 func _page(dlg, peer: int, text: String, acts: Array, choices: Array) -> void:

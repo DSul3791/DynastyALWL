@@ -24,6 +24,10 @@ class FakeItems:
 	var chance: int = -1   # 0 or 1 forces roll_chance; -1 rolls
 	var lucky_calls: int = 0
 	var notices: Array = []
+	var _peer_key: Dictionary = {7: "p_a"}
+
+	func key_of(peer: int) -> String:
+		return str(_peer_key.get(peer, ""))
 
 	func roll_amount(_peer: int, rng: RandomNumberGenerator, lo: int, hi: int) -> int:
 		lucky_calls += 1
@@ -197,6 +201,42 @@ func _init() -> void:
 	cards.pick(dlg, 7, "tomas", 0)
 	cards.pick(dlg, 7, "tomas", choice_of(dlg, "5 copper."))
 	check(str(dlg.last()[0]).contains("short of coin") and bool(dlg.last()[2]) and int(dlg.town.staff["tomas"]["purse"]) == 4, "his purse short of the stake: he says so, no game")
+
+	# A choice index not on the hand page: the hand is played out as Stand, never dropped.
+	dlg.town.staff["tomas"]["purse"] = 50
+	dlg.items.copper = 50
+	cards.open(dlg, 7, "p_a", "tomas")
+	cards.pick(dlg, 7, "tomas", 0)
+	cards.pick(dlg, 7, "tomas", choice_of(dlg, "1 copper."))
+	cards.pick(dlg, 7, "tomas", 5)
+	check(not cards.active(7, "tomas") and str(dlg.last()[0]).begins_with("You stand at") and bool(dlg.last()[2]) and dlg.items.copper + int(dlg.town.staff["tomas"]["purse"]) == 100, "a choice not on the page: the hand is played out, no copper lost")
+
+	# The same character joins again on a new connection (the key moves first): the old hand pays the new connection.
+	var notes_before: int = dlg.items.notices.size()
+	cards.open(dlg, 7, "p_a", "tomas")
+	cards.pick(dlg, 7, "tomas", 0)
+	cards.pick(dlg, 7, "tomas", choice_of(dlg, "1 copper."))
+	dlg.items._peer_key = {9: "p_a"}
+	cards.walked_off(dlg, 7)
+	check(dlg.items.copper + int(dlg.town.staff["tomas"]["purse"]) == 100 and dlg.items.notices.size() == notes_before + 1, "joined again: the old hand is paid to the new connection, no copper lost")
+
+	# Gone with no connection: both stakes go to the townsman, no coin made or lost.
+	dlg.items._peer_key = {7: "p_a"}
+	cards.open(dlg, 7, "p_a", "tomas")
+	cards.pick(dlg, 7, "tomas", 0)
+	cards.pick(dlg, 7, "tomas", choice_of(dlg, "1 copper."))
+	var held: int = dlg.items.copper
+	dlg.items._peer_key = {}
+	cards.walked_off(dlg, 7)
+	check(dlg.items.copper == held and dlg.items.copper + int(dlg.town.staff["tomas"]["purse"]) == 100, "gone with no connection: both stakes to the townsman")
+
+	# The server closes mid-hand: settle_all plays it out before the saves.
+	dlg.items._peer_key = {7: "p_a"}
+	cards.open(dlg, 7, "p_a", "tomas")
+	cards.pick(dlg, 7, "tomas", 0)
+	cards.pick(dlg, 7, "tomas", choice_of(dlg, "1 copper."))
+	cards.settle_all(dlg)
+	check(not cards.active(7, "tomas") and dlg.items.copper + int(dlg.town.staff["tomas"]["purse"]) == 100, "server close: the open hand is played out, no copper lost")
 
 	# Good night ends the talk.
 	cards.open(dlg, 7, "p_a", "tomas")
