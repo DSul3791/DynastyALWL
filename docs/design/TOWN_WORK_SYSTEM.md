@@ -148,7 +148,9 @@ Dave: "make sure things are built in the correct order from now on". The rule an
 | 477, 478 | Improved smithy, Improved smelter | Money first (upgrade_days). |
 | 484 (lot 479) | Gatherer's shop (`works.gatherer_shop`, Shop (rustic) type B) | Food for the baker, the inn and the winter store. After the iron tier: the hall waits for its metal windows (rule 1). |
 | 485 (lot 480) | The farm's field, then the farm (trade stage T3a, `town.json` farm) | After the smithy (farm.after_works): the field's tools. The farmer works only the farm order; it is endless (till, thresh, carry, harvest, sow). |
-| 488 (lot 483) | Baker's shop (`works.baker_shop`, type C) | Bread and pottage for the inn. The hunter's and butcher's shops (486, 487) come in later stages. |
+| 486 (lot 481) | Hunter's shop (`works.hunter_shop`, type B) | Tom hires the hunter once it stands (snare line). |
+| 487 (lot 482) | Butcher's shop (`works.butcher_shop`, type C) | Tom hires the butcher once it stands; the hunter's catch waits for him. |
+| 488 (lot 483) | Baker's shop (`works.baker_shop`, type C) | Bread and pottage for the inn. |
 | 500 and up | Logging and the log haul of each piece | Endless: logging cycles. |
 | 590 and up | Drop-off sites before the wagon is planned | Until then nothing loads there. |
 
@@ -212,7 +214,8 @@ A worker always has two of the main tool for the job. The hotbar counts as the i
 - First days (Dave 21 Dec 2026; thread plan posted to him). Every morning the "tools" order takes all hands, Tom and Pax too. The crew gathers sticks, plant fibre (twisted into twine) and loose stones at the founding stone, makes 3 stone pickaxes for itself, then makes stone axes and stone pickaxes. Tom sells each one at once to the tool vendors (`startup.buyers`). When no vendor buys either tool, the order is done for the day. Then the centre paths, the clearing of a 40 m circle round the founding stone (`startup.clear_m`) and the haul of its logs to the yard, then the main roads. Thread picks: the gathering is work at a spot 10 m from the stone; no plant or stone leaves the ground; the stock is a count ("kit").
 - Staff talk (Dave 21 Dec 2026: "Hello Friend", simple scripts for their roles): each staff NPC gets its role's talk from `data/npcs/town_talk.json` (a greeting, "What do you do here?", "Any advice?"). The words are the thread's, open to Dave.
 - Town camp (Dave 21 Dec 2026). Pax lays a campfire at the centre point and 4 Log benches round it. One build order fills them; it comes before the tools and does not wait for the roads. The camp gathers its stone (`camp.gather`). Beds (Dave 21 Dec 2026: "yes make a real bedroll item"): each staff member brings his own Bedroll (the game's item; thread pick). The first night he lays it out at his spot on the 12-spot ring and sleeps on it. Off-duty guards camp too. The workers keep the fire fed with yard logs (else sticks) for about two game days (`camp.keep_s`). The pavilion goes over the fire (it needs a tall roof). The founding stone goes beside the pavilion later. When the inn stands, each staff member rolls up his bedroll before he goes to the inn.
-- Nights before the inn stands (Dave 21 Dec 2026: "they just vanished"): the staff walk to their camp beds in a ring 8 m round the town fire (`day.camp_ring_m`) and sleep there. Once the inn stands they go to the inn.
+- Inn rows from the trades (T5, Town_Trades_Design.md 7.2; not yet played). Once a game hour each inn row (`inn_staff.rows`) checks its source: the town has staff of its trade and the larder (yard piles, warehouse crates) holds one batch; a fire row also needs fuel. In an hour when an innkeeper is on shift in the inn, the row stops refilling from nothing and gets 2 batches due (`feed_inn_rows`). He cooks them in person (Dave's rule: NPCs act in person; `_inn_cook_plan`): he walks to the row's station in the inn's kitchen (the food preparation table, or the fireplace with its cooking crane), takes the needs from the town's stock and, at the fire, the fuel (one yard log fuels 4 batches, else one spare stick a batch), works the player recipe's craft time on the game clock (craft_s x 24 game s) and puts the batch on his shelf. Without a source, fuel or a cook the row refills as before. Juice: gatherer, preparation table; tea: gatherer, fire; roast and stew: butcher; pottage, bread, pie: baker; fish stew: fisher (all fire). Thread picks, open to Dave: the innkeeper cooks (T2 and T4 can move the cooking to the trades), the inn fireplace also bakes the bread and the pie, the fuel numbers, water is free, the walk to the yard is not drawn, no money moves. These rows are an exception to R-TRADE-SHELF-MIN's daily refill, by the approved trades design.
+- Nights before the inn stands (Dave 21 Dec 2026: "they just vanished"): the staff walk to their camp beds in a ring 8 m round the town fire (`day.camp_ring_m`) and sleep there. Once the inn stands they go to the inn. They walk to the inn's stairs (`inn_staff.rest_at`, up to the rooms) and only then are away, asleep (off-duty guards too). Before, they were away where they stood.
 - Work shift (Dave 21 Dec 2026): from 1 hour after sunrise to 1 hour before sunset (`work_sun_margin_h`), so it follows the seasons. Breakfast is the hour before the shift; dinner is `day.dinner_h` (4) hours after it.
 - Pay by output (Dave 20 Dec 2026). Workers and miners get a base wage of 21 copper a day: the two meals (16) and a bed at the inn (5, TOWN_ECONOMY.md; Dave 20 Dec 2026: "enough to buy two meals a day, afford accommodations for the evening and put a little money in their pocket"). Once the inn stands the bed money goes back to the town funds. The output bonus is the pocket money. They also get 4 copper for a work day at stone-tool pace, more with better tools: each tool tier over 2 adds 25% pace. The average day stays near the 20 copper wage.
 - Workers buy their own tools from their savings; the town never buys them. The smithy store still comes first. With savings, one buy a pay: the best tool for sale in place of a stone tool, then (miners) the next backpack (`carry_bonus_kg`), then a handcart from the town (120 copper, +120 kg). A bigger load means fewer trips to the yard, so more output and more pay.
@@ -445,6 +448,25 @@ The town brings in wood, stone, flint, iron, copper and tin, and sells them to t
 
 - The retail price uses the current shop demand system (each unit sold changes the price of the next) and adds the stock level.
 - Assumption: the town worker price is halfway between wholesale and retail at the start of each game day.
+
+**Town hunter (Town trades design T4a, 22 Dec 2026; numbers in town.json "hunt" are thread picks, open to Dave):**
+
+- Tom hires the hunter when the works in `hunt.after_works` (the hunter shop) stand and the funds hold 3 days of wages.
+- The hunter makes snares at a camp bench from the town's stock: 3 twine and 2 sticks each (recipes.json snare). With no stock, the line goes on with the snares he has.
+- The snare line: up to 6 of the most worn game trail cells, outside the town circle, within 600 m of the founding stone, 20 m clear of roads and paths, 15 m apart.
+- Each work day he walks the line in person. He checks each snare (the come-back roll), takes a catch whole, and sets a snare where one is missing.
+- After the round he carries the catch to the yard goods piles. The butcher (T4b) will cut it.
+- Pay by output: `pay.base_copper` a day, `hunt.spot_copper` (1) for each spot of his round, `hunt.catch_copper` (4) for each catch.
+- Code: `src/stream/town_hunt.gd`; server_items `crew_snare_set` / `crew_snare_check`; server_trails `worn_cells`.
+
+**Town butcher (Town trades design T4b, slice 1, 22 Dec 2026; numbers in town.json "butcher" are thread picks, open to Dave):**
+
+- Tom hires the butcher when the butcher's shop (`works.butcher_shop`) stands and the funds hold 3 days of wages. The butcher gets the skilled wage (60).
+- On shift he takes up to 5 whole catches from the yard and carries them to his shop's work spot.
+- He dresses each catch there: 300 game seconds a carcass.json blow. The parts are the carcass.json rolls, as a player's knife gets them.
+- He roasts the raw meat at the town fire (cooking.json: raw meat into roast meat), 240 game seconds a piece. Raw meat does not keep. He also takes raw meat already on the yard (pit game the hunter dressed) to the fire. The fire is the town fire, which `_tend_fire` keeps fuelled from the yard logs. With no shop, he dresses what he holds by the town fire.
+- He carries the roast meat and the other parts (hide, bone, sinew, fur, feathers) to the yard goods piles.
+- Later slices: jerky, smoked meat, tallow, candles, sea salt. Code: `src/stream/town_butcher.gd`.
 
 ## Founding stone and town management (later stage)
 
