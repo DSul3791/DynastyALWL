@@ -2000,7 +2000,7 @@ func _init() -> void:
 	var in_at: Vector2 = TownScript._loop_way(ring, Vector2(100.0, 60.0), spot_far, 8.0)
 	check(in_at.distance_to(Vector2(100.0, 88.0)) < 0.01, "a wagon drives in at the loop's ring point nearest it, not across the loop (%s)" % str(in_at))
 	var next_at: Vector2 = TownScript._loop_way(ring, Vector2(100.0, 88.0), spot_far, 8.0)
-	check(next_at.distance_to(Vector2(100.0, 100.0)) > 11.9 and next_at.distance_to(Vector2(100.0, 100.0)) < 12.1 and (next_at - Vector2(100.0, 100.0)).angle() > -PI / 2.0,
+	check(absf(next_at.distance_to(Vector2(100.0, 100.0)) - 12.0 / cos(8.0 / 12.0)) < 0.01 and (next_at - Vector2(100.0, 100.0)).angle() > -PI / 2.0,
 		"on the ring it drives round one way, angle up (%s)" % str(next_at))
 	check(TownScript._loop_way(ring, Vector2(100.0, 100.0) + Vector2.from_angle(PI - 0.3) * 12.0, spot_far, 8.0) == spot_far, "near the spot on the ring: to the spot")
 	var out_at: Vector2 = TownScript._loop_way(ring, Vector2(100.0, 88.0), Vector2(100.0, 0.0), 8.0)
@@ -2016,6 +2016,13 @@ func _init() -> void:
 			at += (aim - at).normalized() * minf(1.0, at.distance_to(aim))
 			steps += 1
 		check(steps < 120, "from %d deg on the ring it drives round and out to a goal 45 deg on, in %d 1 m steps (no endless laps)" % [int(start_deg), steps])
+	var lap_at: Vector2 = Vector2(112.0, 100.0)   # half a lap in 0.16 m steps (a 10 Hz tick): it keeps to the ring, not spiralling in (review #2795)
+	var lap_off: float = 0.0
+	for _i in range(240):
+		var aim2: Vector2 = TownScript._loop_way(ring, lap_at, Vector2(88.0, 100.0), 8.0)
+		lap_at += (aim2 - lap_at).normalized() * 0.16
+		lap_off = maxf(lap_off, absf(lap_at.distance_to(Vector2(100.0, 100.0)) - 12.0))
+	check(lap_off < 0.7, "round the ring in 0.16 m steps it keeps within 0.7 m of it, the last 8 m chord to the spot included (%.2f m off at most)" % lap_off)
 	var turn_cart: Dictionary = {"id": "c9", "kind": "cart", "at": [float(site["x"]) + 30.0, float(site["z"])], "a": [0.0, 0.0], "state": "working"}
 	scan_town._cart_off(st, turn_cart)
 	var turn_far: Dictionary = {"id": "c10", "kind": "cart", "at": [float(site["x"]) + 400.0, float(site["z"])], "a": [0.0, 0.0], "state": "working"}

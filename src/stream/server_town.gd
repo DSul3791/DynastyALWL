@@ -4740,7 +4740,7 @@ static func _loop_way(loops: Array, at: Vector2, dest: Vector2, ahead_m: float) 
 		if left <= step or TAU - left <= 0.05:
 			return dest   # facing the goal: to it (on the ring), or out of the loop toward it
 
-		return c + Vector2.from_angle((at - c).angle() + step) * r
+		return c + Vector2.from_angle((at - c).angle() + step) * (r / cos(minf(step, 1.0)))   # on the ring's tangent: the wagon settles on r, never spirals in (review #2795)
 
 	for loop in loops:   # a goal on or in a loop: in at the ring point nearest the wagon
 		var c: Vector2 = loop[0]
