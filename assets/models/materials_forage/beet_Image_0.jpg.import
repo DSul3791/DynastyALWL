@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ctumcaw446wn6"
-valid=false
+path="res://.godot/imported/beet_Image_0.jpg-1570e4aa5aa90e5afb8609ec53133b7c.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "1475f3cf6bb100c373663123f136813e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/beet_Image_0.jpg"
+dest_files=["res://.godot/imported/beet_Image_0.jpg-1570e4aa5aa90e5afb8609ec53133b7c.ctex"]
 
 [params]
 

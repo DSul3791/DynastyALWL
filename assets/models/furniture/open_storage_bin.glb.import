@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ch2wxj5lrxleq"
-valid=false
+path="res://.godot/imported/open_storage_bin.glb-b21a82946937f936829d87cd4630efb8.scn"
 
 [deps]
 
 source_file="res://assets/models/furniture/open_storage_bin.glb"
+dest_files=["res://.godot/imported/open_storage_bin.glb-b21a82946937f936829d87cd4630efb8.scn"]
 
 [params]
 

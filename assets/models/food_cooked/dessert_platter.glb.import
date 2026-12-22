@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dq0y2cg7t6fx5"
-valid=false
+path="res://.godot/imported/dessert_platter.glb-5daa85fb29cd263db0fd4ae4c4bf609d.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/dessert_platter.glb"
+dest_files=["res://.godot/imported/dessert_platter.glb-5daa85fb29cd263db0fd4ae4c4bf609d.scn"]
 
 [params]
 

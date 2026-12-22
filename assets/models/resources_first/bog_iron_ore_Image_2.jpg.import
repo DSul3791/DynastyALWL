@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dvqn81mp0scld"
-valid=false
+path="res://.godot/imported/bog_iron_ore_Image_2.jpg-35ffd6d2ff8fb78a212cbc08499d4560.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c485d1912bd0001fcc336589a41b3cec"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/resources_first/bog_iron_ore_Image_2.jpg"
+dest_files=["res://.godot/imported/bog_iron_ore_Image_2.jpg-35ffd6d2ff8fb78a212cbc08499d4560.ctex"]
 
 [params]
 

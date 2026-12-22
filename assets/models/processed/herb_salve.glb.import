@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bvnckld74qrsq"
-valid=false
+path="res://.godot/imported/herb_salve.glb-e0150be8cc21d6622deee8bcc11e162f.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/herb_salve.glb"
+dest_files=["res://.godot/imported/herb_salve.glb-e0150be8cc21d6622deee8bcc11e162f.scn"]
 
 [params]
 

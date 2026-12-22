@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cg181jsxhuo28"
-valid=false
+path="res://.godot/imported/energy_bar.glb-672e21d46c534dbca2d2517f7c2a4bcf.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/energy_bar.glb"
+dest_files=["res://.godot/imported/energy_bar.glb-672e21d46c534dbca2d2517f7c2a4bcf.scn"]
 
 [params]
 

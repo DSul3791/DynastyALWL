@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://wqja581vt8d5"
-valid=false
+path="res://.godot/imported/mahi_mahi_Image_0.jpg-a878f2e758701e3136f6f6b273a2b615.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "5037579cf10a9ec7eb280b69b73a37ac"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/mahi_mahi/mahi_mahi_Image_0.jpg"
+dest_files=["res://.godot/imported/mahi_mahi_Image_0.jpg-a878f2e758701e3136f6f6b273a2b615.ctex"]
 
 [params]
 

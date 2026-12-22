@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://fqsuksodrcck"
-valid=false
+path="res://.godot/imported/chamomile_seed_Image_0.jpg-518d5a8ffb5c33b86d54ffe985509f06.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "92b5b65c3bfd41fc89b9c55bbc594cc4"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/chamomile_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/chamomile_seed_Image_0.jpg-518d5a8ffb5c33b86d54ffe985509f06.ctex"]
 
 [params]
 

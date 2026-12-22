@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6vqs147ocxh7"
-valid=false
+path="res://.godot/imported/saltbush_seed_Image_1.jpg-ddbba6ff3fbbc830990f5bc2eb7b0f34.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "754f917e0a762e938986117e5d5738c6"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/saltbush_seed_Image_1.jpg"
+dest_files=["res://.godot/imported/saltbush_seed_Image_1.jpg-ddbba6ff3fbbc830990f5bc2eb7b0f34.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cuopdar8s7xit"
-valid=false
+path="res://.godot/imported/raspberry_leaves_Image_1.jpg-19b821f9b7d6577ba4db9d7fffd02cd1.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a3132395ac4e187762179dfa34bb215b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/raspberry_leaves_Image_1.jpg"
+dest_files=["res://.godot/imported/raspberry_leaves_Image_1.jpg-19b821f9b7d6577ba4db9d7fffd02cd1.ctex"]
 
 [params]
 

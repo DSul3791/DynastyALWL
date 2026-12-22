@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://hf6u8t6btd0x"
-valid=false
+path="res://.godot/imported/wooden_railing.glb-ecb67afbaaf5fb7910e76729f45c6c1e.scn"
 
 [deps]
 
 source_file="res://assets/models/building_wood/wooden_railing.glb"
+dest_files=["res://.godot/imported/wooden_railing.glb-ecb67afbaaf5fb7910e76729f45c6c1e.scn"]
 
 [params]
 

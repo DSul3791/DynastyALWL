@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cpnnoj4q21xo3"
-valid=false
+path="res://.godot/imported/window_section_Image_2.jpg-ce32b91dc5aaff78b757612188096751.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b36589bb4b3e75f757de27819aba0cef"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_wood/window_section_Image_2.jpg"
+dest_files=["res://.godot/imported/window_section_Image_2.jpg-ce32b91dc5aaff78b757612188096751.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://borq3v537f3id"
-valid=false
+path="res://.godot/imported/fortified_roof_corner.glb-9a2b35dbc3da4174b155592df860990c.scn"
 
 [deps]
 
 source_file="res://assets/models/building_concrete/fortified_roof_corner.glb"
+dest_files=["res://.godot/imported/fortified_roof_corner.glb-9a2b35dbc3da4174b155592df860990c.scn"]
 
 [params]
 

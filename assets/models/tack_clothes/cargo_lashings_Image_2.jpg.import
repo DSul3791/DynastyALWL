@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://l546ydfsmld1"
-valid=false
+path="res://.godot/imported/cargo_lashings_Image_2.jpg-07f3f86d361f2e8773d98763e39e7e78.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "748d632e9b4d544684a7600a22692a11"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/cargo_lashings_Image_2.jpg"
+dest_files=["res://.godot/imported/cargo_lashings_Image_2.jpg-07f3f86d361f2e8773d98763e39e7e78.ctex"]
 
 [params]
 

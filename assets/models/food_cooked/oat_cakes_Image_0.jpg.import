@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bqwuihb70poaa"
-valid=false
+path="res://.godot/imported/oat_cakes_Image_0.jpg-e99d696dc27fb94dd3e2eb8defc67de8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "5fa03c379b4551015e0f40e759dee284"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/oat_cakes_Image_0.jpg"
+dest_files=["res://.godot/imported/oat_cakes_Image_0.jpg-e99d696dc27fb94dd3e2eb8defc67de8.ctex"]
 
 [params]
 

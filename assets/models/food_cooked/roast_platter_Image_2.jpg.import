@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://deb3ckcy08acr"
-valid=false
+path="res://.godot/imported/roast_platter_Image_2.jpg-28e6fdce64c446e263a855cf4b252088.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "2d4ab99dfa50e852187bcb4b0de774fe"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/roast_platter_Image_2.jpg"
+dest_files=["res://.godot/imported/roast_platter_Image_2.jpg-28e6fdce64c446e263a855cf4b252088.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4d8c6ij21p50"
-valid=false
+path="res://.godot/imported/fortified_wall_top_fortified_wall_top_base.jpg-51dc4df5fc65e38fac13f25368ad7b0a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "18e2f029f7f6c72e7bbb8f853c77a82f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_concrete/fortified_wall_top_fortified_wall_top_base.jpg"
+dest_files=["res://.godot/imported/fortified_wall_top_fortified_wall_top_base.jpg-51dc4df5fc65e38fac13f25368ad7b0a.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dvu6re5oy1jfv"
-valid=false
+path="res://.godot/imported/studded_leather_gloves_Image_1.jpg-10516d52b83dfcf563346bf70aff06e3.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "4d362cde69381d390308348d62f99297"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/studded_leather_gloves_Image_1.jpg"
+dest_files=["res://.godot/imported/studded_leather_gloves_Image_1.jpg-10516d52b83dfcf563346bf70aff06e3.ctex"]
 
 [params]
 

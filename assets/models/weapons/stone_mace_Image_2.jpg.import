@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://64xuhnauk4it"
-valid=false
+path="res://.godot/imported/stone_mace_Image_2.jpg-ed9444e5e867d7ae493fe26372ad4765.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "36bc8e18033ca2cffa436584acdb1110"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons/stone_mace_Image_2.jpg"
+dest_files=["res://.godot/imported/stone_mace_Image_2.jpg-ed9444e5e867d7ae493fe26372ad4765.ctex"]
 
 [params]
 

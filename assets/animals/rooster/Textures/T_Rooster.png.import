@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://chnk3i0furba8"
-valid=false
+path="res://.godot/imported/T_Rooster.png-e68ef66f57ba11e2a55d7269400ad60c.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/rooster/Textures/T_Rooster.png"
+dest_files=["res://.godot/imported/T_Rooster.png-e68ef66f57ba11e2a55d7269400ad60c.ctex"]
 
 [params]
 

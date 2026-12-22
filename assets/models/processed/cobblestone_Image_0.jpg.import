@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bios0dix6uv4c"
-valid=false
+path="res://.godot/imported/cobblestone_Image_0.jpg-6b1a3c89bdaa07ff8c0a55b845727295.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "769fbab539e6425e8d4e1b2b29847dbf"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/cobblestone_Image_0.jpg"
+dest_files=["res://.godot/imported/cobblestone_Image_0.jpg-6b1a3c89bdaa07ff8c0a55b845727295.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://t0t0itcueus6"
-valid=false
+path="res://.godot/imported/salt_Image_2.jpg-32576b392e719740db5c88d024f3582e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "9dfa7858bf7fb8b6216682608cd47c14"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/salt_Image_2.jpg"
+dest_files=["res://.godot/imported/salt_Image_2.jpg-32576b392e719740db5c88d024f3582e.ctex"]
 
 [params]
 

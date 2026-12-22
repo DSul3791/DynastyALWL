@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dki08c1dgulwb"
-valid=false
+path="res://.godot/imported/honeyspindle_pods.glb-366e4c73978a0679260392ff51999c8a.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/honeyspindle_pods.glb"
+dest_files=["res://.godot/imported/honeyspindle_pods.glb-366e4c73978a0679260392ff51999c8a.scn"]
 
 [params]
 

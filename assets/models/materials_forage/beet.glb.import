@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dpwfs8sld3q5e"
-valid=false
+path="res://.godot/imported/beet.glb-c8dd61a363e153536573ee8fc8c8c81b.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/beet.glb"
+dest_files=["res://.godot/imported/beet.glb-c8dd61a363e153536573ee8fc8c8c81b.scn"]
 
 [params]
 

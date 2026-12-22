@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://chgdsaba6okxf"
-valid=false
+path="res://.godot/imported/fiddleheads_roasted_Image_0.jpg-44840e79ff348262c48bae40f03846b3.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "cf4e7e09eea6142aa030f07a73795e5b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/fiddleheads_roasted_Image_0.jpg"
+dest_files=["res://.godot/imported/fiddleheads_roasted_Image_0.jpg-44840e79ff348262c48bae40f03846b3.ctex"]
 
 [params]
 

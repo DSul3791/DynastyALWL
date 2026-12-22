@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c2v1v7d6rkqco"
-valid=false
+path="res://.godot/imported/worm.glb-9ab9123821e94b8f7179ad98eb85ba1e.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/worm.glb"
+dest_files=["res://.godot/imported/worm.glb-9ab9123821e94b8f7179ad98eb85ba1e.scn"]
 
 [params]
 

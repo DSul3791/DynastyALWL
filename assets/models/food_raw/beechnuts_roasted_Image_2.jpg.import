@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bovb4njs68hsv"
-valid=false
+path="res://.godot/imported/beechnuts_roasted_Image_2.jpg-7ebba06d3bc0f3af2e5cd41d15e9fc41.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "37e4bcaf3e00cdffe55f70a4d469ca1b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/beechnuts_roasted_Image_2.jpg"
+dest_files=["res://.godot/imported/beechnuts_roasted_Image_2.jpg-7ebba06d3bc0f3af2e5cd41d15e9fc41.ctex"]
 
 [params]
 

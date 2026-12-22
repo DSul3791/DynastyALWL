@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://nwhxd705ceq"
-valid=false
+path="res://.godot/imported/gloomthistle_seed.glb-4b4cdaab1802691eef9d2a32bdeedada.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/gloomthistle_seed.glb"
+dest_files=["res://.godot/imported/gloomthistle_seed.glb-4b4cdaab1802691eef9d2a32bdeedada.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dw2yjbnr0tm2v"
-valid=false
+path="res://.godot/imported/saltbush_seed.glb-7cba446176ada39037518c294223433f.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/saltbush_seed.glb"
+dest_files=["res://.godot/imported/saltbush_seed.glb-7cba446176ada39037518c294223433f.scn"]
 
 [params]
 

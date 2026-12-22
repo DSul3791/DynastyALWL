@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c1ln8fpus0kk4"
-valid=false
+path="res://.godot/imported/carving_station_Image_2.jpg-4fb494f916af2d2ef4d01e9bb1263b76.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "49df9142e09f87ec4a809ee71fe34829"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_first/carving_station_Image_2.jpg"
+dest_files=["res://.godot/imported/carving_station_Image_2.jpg-4fb494f916af2d2ef4d01e9bb1263b76.ctex"]
 
 [params]
 

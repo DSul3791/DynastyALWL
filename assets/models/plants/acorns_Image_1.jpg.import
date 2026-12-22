@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b8wuqy0u62wke"
-valid=false
+path="res://.godot/imported/acorns_Image_1.jpg-0b001a0c1cce6293683a0cde789ad302.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "15ce692c501c47d53956de729204e75a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/acorns_Image_1.jpg"
+dest_files=["res://.godot/imported/acorns_Image_1.jpg-0b001a0c1cce6293683a0cde789ad302.ctex"]
 
 [params]
 

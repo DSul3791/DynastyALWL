@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://chjcr3lcesxup"
-valid=false
+path="res://.godot/imported/engineered_foundation.glb-c6c7db8c14da9b3a4a1fb16fc1f0f79c.scn"
 
 [deps]
 
 source_file="res://assets/models/building_concrete/engineered_foundation.glb"
+dest_files=["res://.godot/imported/engineered_foundation.glb-c6c7db8c14da9b3a4a1fb16fc1f0f79c.scn"]
 
 [params]
 

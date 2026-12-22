@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b4ywde6j5sidy"
-valid=false
+path="res://.godot/imported/skate.glb-7d9a0d8c821e5f780463233cd273c47c.scn"
 
 [deps]
 
 source_file="res://assets/creatures/skate/skate.glb"
+dest_files=["res://.godot/imported/skate.glb-7d9a0d8c821e5f780463233cd273c47c.scn"]
 
 [params]
 

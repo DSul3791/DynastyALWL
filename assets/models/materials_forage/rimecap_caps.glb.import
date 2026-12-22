@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bmoektuf2yhlo"
-valid=false
+path="res://.godot/imported/rimecap_caps.glb-302bd16b09791cacb45a02ec4a7245d5.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/rimecap_caps.glb"
+dest_files=["res://.godot/imported/rimecap_caps.glb-302bd16b09791cacb45a02ec4a7245d5.scn"]
 
 [params]
 

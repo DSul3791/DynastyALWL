@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dbr3yo0w1xa8k"
-valid=false
+path="res://.godot/imported/bone_club_Image_2.jpg-c4353f11d710040909f400562890655a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "713feb6c0b766ae77baca98a8c10fefa"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons/bone_club_Image_2.jpg"
+dest_files=["res://.godot/imported/bone_club_Image_2.jpg-c4353f11d710040909f400562890655a.ctex"]
 
 [params]
 

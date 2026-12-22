@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://csikaqaslufn"
-valid=false
+path="res://.godot/imported/heavy_collar_harness_Image_0.jpg-c310c9321e7ec2112fd231c4770a6787.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a96eaa243fde50898f53222eab66ef97"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/heavy_collar_harness_Image_0.jpg"
+dest_files=["res://.godot/imported/heavy_collar_harness_Image_0.jpg-c310c9321e7ec2112fd231c4770a6787.ctex"]
 
 [params]
 

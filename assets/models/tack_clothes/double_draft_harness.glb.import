@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://chql15wfsxwbd"
-valid=false
+path="res://.godot/imported/double_draft_harness.glb-d0a41ece8e645cbed9ffed5c4a3b7e55.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/double_draft_harness.glb"
+dest_files=["res://.godot/imported/double_draft_harness.glb-d0a41ece8e645cbed9ffed5c4a3b7e55.scn"]
 
 [params]
 

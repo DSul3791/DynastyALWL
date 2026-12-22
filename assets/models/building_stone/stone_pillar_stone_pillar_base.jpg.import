@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d8gwkltyp2os"
-valid=false
+path="res://.godot/imported/stone_pillar_stone_pillar_base.jpg-dd4f1b1821c81826a0161685e0fb8100.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f1b75ba675021577f1065e5db32f556d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_stone/stone_pillar_stone_pillar_base.jpg"
+dest_files=["res://.godot/imported/stone_pillar_stone_pillar_base.jpg-dd4f1b1821c81826a0161685e0fb8100.ctex"]
 
 [params]
 

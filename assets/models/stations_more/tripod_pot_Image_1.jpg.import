@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bj2bti0arv45q"
-valid=false
+path="res://.godot/imported/tripod_pot_Image_1.jpg-80ae3e234c66568657517fb391d5a9cd.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "3c835541b25f2e8d5cd7190ebde75eda"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_more/tripod_pot_Image_1.jpg"
+dest_files=["res://.godot/imported/tripod_pot_Image_1.jpg-80ae3e234c66568657517fb391d5a9cd.ctex"]
 
 [params]
 

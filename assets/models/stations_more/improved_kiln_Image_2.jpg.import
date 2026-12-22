@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dw8ov0vynbqb"
-valid=false
+path="res://.godot/imported/improved_kiln_Image_2.jpg-efaeb2845505075cf24246207f4dbf3b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "db8903b87f600af95072e784cdaf1d96"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_more/improved_kiln_Image_2.jpg"
+dest_files=["res://.godot/imported/improved_kiln_Image_2.jpg-efaeb2845505075cf24246207f4dbf3b.ctex"]
 
 [params]
 

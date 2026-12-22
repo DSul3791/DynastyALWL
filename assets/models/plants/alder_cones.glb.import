@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dac1oxv2i3boq"
-valid=false
+path="res://.godot/imported/alder_cones.glb-e10291fd4d8d849b93e5a07bdb9ea98f.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/alder_cones.glb"
+dest_files=["res://.godot/imported/alder_cones.glb-e10291fd4d8d849b93e5a07bdb9ea98f.scn"]
 
 [params]
 

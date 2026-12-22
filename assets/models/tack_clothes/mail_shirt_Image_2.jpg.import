@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cwjaywnyn52j3"
-valid=false
+path="res://.godot/imported/mail_shirt_Image_2.jpg-8e757aa3c53bf7367f5db457d3cd7ea4.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "81e8427bae81da75637a95396f433948"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/mail_shirt_Image_2.jpg"
+dest_files=["res://.godot/imported/mail_shirt_Image_2.jpg-8e757aa3c53bf7367f5db457d3cd7ea4.ctex"]
 
 [params]
 

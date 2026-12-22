@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c3i0n21ypmlvp"
-valid=false
+path="res://.godot/imported/sand_Image_0.jpg-e8c6c7d1e7fbe696064b1b8e394c5934.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "31c5daecf9408cbf3e4dc32e8475454f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/sand_Image_0.jpg"
+dest_files=["res://.godot/imported/sand_Image_0.jpg-e8c6c7d1e7fbe696064b1b8e394c5934.ctex"]
 
 [params]
 

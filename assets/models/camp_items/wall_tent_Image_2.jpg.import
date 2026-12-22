@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dpn2f7tmcyaae"
-valid=false
+path="res://.godot/imported/wall_tent_Image_2.jpg-380aca246511f7490977d492eea2716d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7b364a6e2cfda2d475c3768768342dbf"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/camp_items/wall_tent_Image_2.jpg"
+dest_files=["res://.godot/imported/wall_tent_Image_2.jpg-380aca246511f7490977d492eea2716d.ctex"]
 
 [params]
 

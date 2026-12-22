@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://davgej85dc2wj"
-valid=false
+path="res://.godot/imported/plantain_seed.glb-d7e8b126835240891d317bf39d8a2389.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/plantain_seed.glb"
+dest_files=["res://.godot/imported/plantain_seed.glb-d7e8b126835240891d317bf39d8a2389.scn"]
 
 [params]
 

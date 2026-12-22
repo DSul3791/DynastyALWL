@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b7m6cpqbl7m2t"
-valid=false
+path="res://.godot/imported/iron_shield.glb-49f23808497d2264b72c6e15a6a6c5fb.scn"
 
 [deps]
 
 source_file="res://assets/models/weapons2/iron_shield.glb"
+dest_files=["res://.godot/imported/iron_shield.glb-49f23808497d2264b72c6e15a6a6c5fb.scn"]
 
 [params]
 

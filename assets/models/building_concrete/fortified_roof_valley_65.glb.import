@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cdq8s5jrlytwt"
-valid=false
+path="res://.godot/imported/fortified_roof_valley_65.glb-77dbe4fb59bf33d55212efb000c4d452.scn"
 
 [deps]
 
 source_file="res://assets/models/building_concrete/fortified_roof_valley_65.glb"
+dest_files=["res://.godot/imported/fortified_roof_valley_65.glb-77dbe4fb59bf33d55212efb000c4d452.scn"]
 
 [params]
 

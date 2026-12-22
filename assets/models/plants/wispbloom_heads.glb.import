@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c7ddf3hcmx1wk"
-valid=false
+path="res://.godot/imported/wispbloom_heads.glb-110727caaceb29ee304b5cb8d288bc2e.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/wispbloom_heads.glb"
+dest_files=["res://.godot/imported/wispbloom_heads.glb-110727caaceb29ee304b5cb8d288bc2e.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://btp73rbdfk41k"
-valid=false
+path="res://.godot/imported/pear_winter_Image_1.jpg-2aca932be433d1b58b1425c1852ee7cc.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "6f823f7285b5bdd792eead87a0feb40d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/pear_winter_Image_1.jpg"
+dest_files=["res://.godot/imported/pear_winter_Image_1.jpg-2aca932be433d1b58b1425c1852ee7cc.ctex"]
 
 [params]
 

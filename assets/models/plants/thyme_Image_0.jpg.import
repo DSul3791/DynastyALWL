@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dyd5i1rcd7fpr"
-valid=false
+path="res://.godot/imported/thyme_Image_0.jpg-7c95975c007f704e7c953aaed4412f2e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "5d98accb29aadb93766597442737bca9"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/thyme_Image_0.jpg"
+dest_files=["res://.godot/imported/thyme_Image_0.jpg-7c95975c007f704e7c953aaed4412f2e.ctex"]
 
 [params]
 

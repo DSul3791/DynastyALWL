@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://0kodjctucp6i"
-valid=false
+path="res://.godot/imported/iron_bird_cage.glb-fb90912869b57bff1d8c131614b3bcc8.scn"
 
 [deps]
 
 source_file="res://assets/models/farm_cages/iron_bird_cage.glb"
+dest_files=["res://.godot/imported/iron_bird_cage.glb-fb90912869b57bff1d8c131614b3bcc8.scn"]
 
 [params]
 

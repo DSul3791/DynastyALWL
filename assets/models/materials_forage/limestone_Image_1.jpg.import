@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dg35a7ij28sk4"
-valid=false
+path="res://.godot/imported/limestone_Image_1.jpg-c0c8e914fcf757aec682513f71497187.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "443fb887f199e1dc54f6d60438af0b8a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/limestone_Image_1.jpg"
+dest_files=["res://.godot/imported/limestone_Image_1.jpg-c0c8e914fcf757aec682513f71497187.ctex"]
 
 [params]
 

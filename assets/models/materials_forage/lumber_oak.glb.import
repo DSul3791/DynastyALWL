@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cafy2kfk22gl5"
-valid=false
+path="res://.godot/imported/lumber_oak.glb-9d19207941d61e110c4b71eeb3b1d7d1.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_oak.glb"
+dest_files=["res://.godot/imported/lumber_oak.glb-9d19207941d61e110c4b71eeb3b1d7d1.scn"]
 
 [params]
 

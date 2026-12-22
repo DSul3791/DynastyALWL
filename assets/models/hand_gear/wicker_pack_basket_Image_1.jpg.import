@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bujl26e81d00h"
-valid=false
+path="res://.godot/imported/wicker_pack_basket_Image_1.jpg-6e44a16adf8859216576dd0377fc92d2.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "4f5f93db110d31392127cb0a873a3c2e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/wicker_pack_basket_Image_1.jpg"
+dest_files=["res://.godot/imported/wicker_pack_basket_Image_1.jpg-6e44a16adf8859216576dd0377fc92d2.ctex"]
 
 [params]
 

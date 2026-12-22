@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://y0ksor1lcdcg"
-valid=false
+path="res://.godot/imported/steel_sword_Image_1.jpg-3369e9f596f85151cfdff72769800da5.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "427a106d450315ebb86a09dd7b57fee0"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons2/steel_sword_Image_1.jpg"
+dest_files=["res://.godot/imported/steel_sword_Image_1.jpg-3369e9f596f85151cfdff72769800da5.ctex"]
 
 [params]
 

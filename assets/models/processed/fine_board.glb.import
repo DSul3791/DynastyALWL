@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cx77g8p5m3f4m"
-valid=false
+path="res://.godot/imported/fine_board.glb-3a2c322114c7ace1f8dd8d71ede032a8.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/fine_board.glb"
+dest_files=["res://.godot/imported/fine_board.glb-3a2c322114c7ace1f8dd8d71ede032a8.scn"]
 
 [params]
 

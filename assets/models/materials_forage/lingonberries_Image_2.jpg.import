@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bm30jtf2c4fsg"
-valid=false
+path="res://.godot/imported/lingonberries_Image_2.jpg-d29fea278b0c92399776042da04153b9.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "96dec8bbd76b9a062e5c3034df788ed2"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/lingonberries_Image_2.jpg"
+dest_files=["res://.godot/imported/lingonberries_Image_2.jpg-d29fea278b0c92399776042da04153b9.ctex"]
 
 [params]
 

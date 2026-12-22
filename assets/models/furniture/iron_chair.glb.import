@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dxh4hsdb0mm12"
-valid=false
+path="res://.godot/imported/iron_chair.glb-2591f5cbe06f543dd3296b085486c9c7.scn"
 
 [deps]
 
 source_file="res://assets/models/furniture/iron_chair.glb"
+dest_files=["res://.godot/imported/iron_chair.glb-2591f5cbe06f543dd3296b085486c9c7.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dr17vtwc0vk7q"
-valid=false
+path="res://.godot/imported/SK_Pronghorn.fbx-bfa2e87d5e4ffffc762e325af7cb8378.scn"
 
 [deps]
 
 source_file="res://assets/animals/pronghorn/SK_Pronghorn.fbx"
+dest_files=["res://.godot/imported/SK_Pronghorn.fbx-bfa2e87d5e4ffffc762e325af7cb8378.scn"]
 
 [params]
 

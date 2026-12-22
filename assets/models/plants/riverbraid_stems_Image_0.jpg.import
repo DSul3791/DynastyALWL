@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dbvt4tg5d4rbd"
-valid=false
+path="res://.godot/imported/riverbraid_stems_Image_0.jpg-e837068293eb88bc80c1184a598187aa.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a783e02b24aa82d77c80bb8acbb2d855"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/riverbraid_stems_Image_0.jpg"
+dest_files=["res://.godot/imported/riverbraid_stems_Image_0.jpg-e837068293eb88bc80c1184a598187aa.ctex"]
 
 [params]
 

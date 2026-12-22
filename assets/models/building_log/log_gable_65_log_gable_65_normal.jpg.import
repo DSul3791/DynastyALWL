@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dpml5whb7x75m"
-valid=false
+path="res://.godot/imported/log_gable_65_log_gable_65_normal.jpg-9b82cf9584eaddb4c4397991ef9a09cd.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "65eeaeb8d19e42660a63ff92527e6d84"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_log/log_gable_65_log_gable_65_normal.jpg"
+dest_files=["res://.godot/imported/log_gable_65_log_gable_65_normal.jpg-9b82cf9584eaddb4c4397991ef9a09cd.ctex"]
 
 [params]
 

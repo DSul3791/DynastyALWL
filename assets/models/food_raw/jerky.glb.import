@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b7xty1vm0ivak"
-valid=false
+path="res://.godot/imported/jerky.glb-13b6836fd10af2dcad517fc096b61ffb.scn"
 
 [deps]
 
 source_file="res://assets/models/food_raw/jerky.glb"
+dest_files=["res://.godot/imported/jerky.glb-13b6836fd10af2dcad517fc096b61ffb.scn"]
 
 [params]
 

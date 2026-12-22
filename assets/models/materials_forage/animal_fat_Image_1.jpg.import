@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://jr2ad1hhmaci"
-valid=false
+path="res://.godot/imported/animal_fat_Image_1.jpg-4fcabb5b813cefaad1aaae744a2af98e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "27b9ff91fa8be193e508018ae5d8e00a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/animal_fat_Image_1.jpg"
+dest_files=["res://.godot/imported/animal_fat_Image_1.jpg-4fcabb5b813cefaad1aaae744a2af98e.ctex"]
 
 [params]
 

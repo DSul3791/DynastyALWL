@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://la4jfkhoe8hu"
-valid=false
+path="res://.godot/imported/henbane_seeds.glb-d1c4888dde345a5264199b3c790c59c7.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/henbane_seeds.glb"
+dest_files=["res://.godot/imported/henbane_seeds.glb-d1c4888dde345a5264199b3c790c59c7.scn"]
 
 [params]
 

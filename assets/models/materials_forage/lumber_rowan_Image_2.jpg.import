@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1ejnqnxp44s6"
-valid=false
+path="res://.godot/imported/lumber_rowan_Image_2.jpg-afc9e80162cc3f3de490ac660ed7f07d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7d3e1529f92f9831e2bd412ff8800b26"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_rowan_Image_2.jpg"
+dest_files=["res://.godot/imported/lumber_rowan_Image_2.jpg-afc9e80162cc3f3de490ac660ed7f07d.ctex"]
 
 [params]
 

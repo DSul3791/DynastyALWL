@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://g5aamrj3abmb"
-valid=false
+path="res://.godot/imported/brick_Image_0.jpg-b88ad4416ec93ec128a54723ca859734.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d5897bdc92d9bbe5845145d7fa439789"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/brick_Image_0.jpg"
+dest_files=["res://.godot/imported/brick_Image_0.jpg-b88ad4416ec93ec128a54723ca859734.ctex"]
 
 [params]
 

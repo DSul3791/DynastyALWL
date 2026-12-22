@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://btnpk31a06na7"
-valid=false
+path="res://.godot/imported/wild_pears_roasted.glb-8a4ff915366f6120129e2b294bccb145.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/wild_pears_roasted.glb"
+dest_files=["res://.godot/imported/wild_pears_roasted.glb-8a4ff915366f6120129e2b294bccb145.scn"]
 
 [params]
 

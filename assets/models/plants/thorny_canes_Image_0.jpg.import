@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cxakyw1pxnq28"
-valid=false
+path="res://.godot/imported/thorny_canes_Image_0.jpg-73e36346607652d9dca4f57f9a5e144e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "6a03f094a1463bbf5c596243efd30744"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/thorny_canes_Image_0.jpg"
+dest_files=["res://.godot/imported/thorny_canes_Image_0.jpg-73e36346607652d9dca4f57f9a5e144e.ctex"]
 
 [params]
 

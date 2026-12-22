@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dlglojdicbdt"
-valid=false
+path="res://.godot/imported/sea_holly_seed.glb-53c644f6de4cc6afa5265f260c6af3ee.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/sea_holly_seed.glb"
+dest_files=["res://.godot/imported/sea_holly_seed.glb-53c644f6de4cc6afa5265f260c6af3ee.scn"]
 
 [params]
 

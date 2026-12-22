@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7yuxyui44vm1"
-valid=false
+path="res://.godot/imported/hushfern_seed_Image_0.jpg-39fd3040f53c19bafd7e5eac2097e8fd.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "db2bf81c43b2019d8481d337d0c8ae77"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/hushfern_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/hushfern_seed_Image_0.jpg-39fd3040f53c19bafd7e5eac2097e8fd.ctex"]
 
 [params]
 

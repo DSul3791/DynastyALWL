@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://1ep8fle1rtoo"
-valid=false
+path="res://.godot/imported/refined_single_arched.glb-90a05b7f91cbb7eb6f21f7ea51a5a72e.scn"
 
 [deps]
 
 source_file="res://assets/models/doors/refined_single_arched.glb"
+dest_files=["res://.godot/imported/refined_single_arched.glb-90a05b7f91cbb7eb6f21f7ea51a5a72e.scn"]
 
 [params]
 

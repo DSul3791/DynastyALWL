@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dw8nvarow6rwr"
-valid=false
+path="res://.godot/imported/log_wall_2x1_log_wall_base.jpg-c4ae533b1e36bc2f2eea54e73547c6e9.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "9f91734b086cfc0052bfc49f7c1e2891"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_log/log_wall_2x1_log_wall_base.jpg"
+dest_files=["res://.godot/imported/log_wall_2x1_log_wall_base.jpg-c4ae533b1e36bc2f2eea54e73547c6e9.ctex"]
 
 [params]
 

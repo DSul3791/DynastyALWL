@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1iun30mfqvxp"
-valid=false
+path="res://.godot/imported/belladonna_berries_Image_2.jpg-0f1fcfed1bd554b9a12420b0b618da09.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "25715d20346b5f801db0ed3391717b43"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/belladonna_berries_Image_2.jpg"
+dest_files=["res://.godot/imported/belladonna_berries_Image_2.jpg-0f1fcfed1bd554b9a12420b0b618da09.ctex"]
 
 [params]
 

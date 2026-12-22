@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://oeeejy4txt1k"
-valid=false
+path="res://.godot/imported/processed_hide_Image_2.jpg-b76772618d40cb3d5871e090d8531bbe.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "dd1e95073ba4c1a578cba876709f7f5e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/processed_hide_Image_2.jpg"
+dest_files=["res://.godot/imported/processed_hide_Image_2.jpg-b76772618d40cb3d5871e090d8531bbe.ctex"]
 
 [params]
 

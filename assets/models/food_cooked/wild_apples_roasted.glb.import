@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cu4pu04erj80l"
-valid=false
+path="res://.godot/imported/wild_apples_roasted.glb-76c89e1fc40d77d20570e56976749e88.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/wild_apples_roasted.glb"
+dest_files=["res://.godot/imported/wild_apples_roasted.glb-76c89e1fc40d77d20570e56976749e88.scn"]
 
 [params]
 

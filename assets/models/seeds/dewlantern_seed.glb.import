@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://csaixdopm1itk"
-valid=false
+path="res://.godot/imported/dewlantern_seed.glb-879e7a9326bb71ec855b3867bd0253f9.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/dewlantern_seed.glb"
+dest_files=["res://.godot/imported/dewlantern_seed.glb-879e7a9326bb71ec855b3867bd0253f9.scn"]
 
 [params]
 

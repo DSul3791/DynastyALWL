@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d24tlb05yy57l"
-valid=false
+path="res://.godot/imported/megaparrot_perched.glb-dff8c7b4c88e09e14f6c5963e746096c.scn"
 
 [deps]
 
 source_file="res://assets/creatures/megaparrot/megaparrot_perched.glb"
+dest_files=["res://.godot/imported/megaparrot_perched.glb-dff8c7b4c88e09e14f6c5963e746096c.scn"]
 
 [params]
 

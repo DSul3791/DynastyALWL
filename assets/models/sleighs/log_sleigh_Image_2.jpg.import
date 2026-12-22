@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://jqgfi5dn02jy"
-valid=false
+path="res://.godot/imported/log_sleigh_Image_2.jpg-b637bfa24b180f4120b4adb31f3c04de.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "6e573df6c73861e9b273bd32bfab8d6c"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/sleighs/log_sleigh_Image_2.jpg"
+dest_files=["res://.godot/imported/log_sleigh_Image_2.jpg-b637bfa24b180f4120b4adb31f3c04de.ctex"]
 
 [params]
 

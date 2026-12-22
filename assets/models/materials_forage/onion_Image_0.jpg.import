@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bhtfbflltiati"
-valid=false
+path="res://.godot/imported/onion_Image_0.jpg-a48d8e331c9e2e711c5e8310634a77d4.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "384602521aeaff9e48c875264ebfd327"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/onion_Image_0.jpg"
+dest_files=["res://.godot/imported/onion_Image_0.jpg-a48d8e331c9e2e711c5e8310634a77d4.ctex"]
 
 [params]
 

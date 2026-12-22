@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2ft5cwnana02"
-valid=false
+path="res://.godot/imported/shellfish_Image_1.jpg-609260f376116eabc78e7a63c08da97d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b3dc878b1509433931294a60de100dff"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/shellfish_Image_1.jpg"
+dest_files=["res://.godot/imported/shellfish_Image_1.jpg-609260f376116eabc78e7a63c08da97d.ctex"]
 
 [params]
 

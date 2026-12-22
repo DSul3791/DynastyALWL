@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0qshtdi3d82y"
-valid=false
+path="res://.godot/imported/humpback_whale_Image_0.jpg-81647606a105b7d33bb74b3852954a60.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "86f94489b06900084c0e920e05e6610d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/humpback_whale/humpback_whale_Image_0.jpg"
+dest_files=["res://.godot/imported/humpback_whale_Image_0.jpg-81647606a105b7d33bb74b3852954a60.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bt6s88327tf6u"
-valid=false
+path="res://.godot/imported/apple_cooking_seed_Image_2.jpg-39b40be29937d805b48ca655fe5afbca.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f0abd9421720dd3e76692fb1795ed08b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/apple_cooking_seed_Image_2.jpg"
+dest_files=["res://.godot/imported/apple_cooking_seed_Image_2.jpg-39b40be29937d805b48ca655fe5afbca.ctex"]
 
 [params]
 

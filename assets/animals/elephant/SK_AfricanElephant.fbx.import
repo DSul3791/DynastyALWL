@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c36puongc3ums"
-valid=false
+path="res://.godot/imported/SK_AfricanElephant.fbx-3f62efa4af0a4f13a0edf517e9c97a86.scn"
 
 [deps]
 
 source_file="res://assets/animals/elephant/SK_AfricanElephant.fbx"
+dest_files=["res://.godot/imported/SK_AfricanElephant.fbx-3f62efa4af0a4f13a0edf517e9c97a86.scn"]
 
 [params]
 

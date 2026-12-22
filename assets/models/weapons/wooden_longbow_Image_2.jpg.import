@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b83rbtv6fo6sj"
-valid=false
+path="res://.godot/imported/wooden_longbow_Image_2.jpg-0fcd4c5c8e28f6f15cff568b06375e44.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "869bdd66ccb54c1f60e412d88ff94294"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons/wooden_longbow_Image_2.jpg"
+dest_files=["res://.godot/imported/wooden_longbow_Image_2.jpg-0fcd4c5c8e28f6f15cff568b06375e44.ctex"]
 
 [params]
 

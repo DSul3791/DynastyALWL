@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bram3cohg73j3"
-valid=false
+path="res://.godot/imported/egg_nettle_fry.glb-fd07fc56f360f6af29050188631f6f7d.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/egg_nettle_fry.glb"
+dest_files=["res://.godot/imported/egg_nettle_fry.glb-fd07fc56f360f6af29050188631f6f7d.scn"]
 
 [params]
 

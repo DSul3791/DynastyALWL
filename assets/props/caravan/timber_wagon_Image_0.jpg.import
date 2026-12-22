@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dcf8jm1wb0yc0"
-valid=false
+path="res://.godot/imported/timber_wagon_Image_0.jpg-0f8939440a9a62e15dfc715c745c0772.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f5123a9a158feba15e12c58ce9cdab5b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props/caravan/timber_wagon_Image_0.jpg"
+dest_files=["res://.godot/imported/timber_wagon_Image_0.jpg-0f8939440a9a62e15dfc715c745c0772.ctex"]
 
 [params]
 

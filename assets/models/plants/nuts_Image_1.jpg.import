@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dxjccnyhc3772"
-valid=false
+path="res://.godot/imported/nuts_Image_1.jpg-6d02373edfc90fff929cf0182fd5a28d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "aa37296b89febcebd612dc0ff6ea9b5c"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/nuts_Image_1.jpg"
+dest_files=["res://.godot/imported/nuts_Image_1.jpg-6d02373edfc90fff929cf0182fd5a28d.ctex"]
 
 [params]
 

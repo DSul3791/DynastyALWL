@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cpnhv3o8t78la"
-valid=false
+path="res://.godot/imported/cheese.glb-fc60ed5437db91bc9182ef9dbcc80f1f.scn"
 
 [deps]
 
 source_file="res://assets/models/food_raw/cheese.glb"
+dest_files=["res://.godot/imported/cheese.glb-fc60ed5437db91bc9182ef9dbcc80f1f.scn"]
 
 [params]
 

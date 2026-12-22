@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0cvaqfwnix6f"
-valid=false
+path="res://.godot/imported/roving_gob_scrawny_m_Image_1.jpg-215aecabb2533439deab1c8cfd8a2767.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "714fcd003ba487b1036d619ad1cefb6a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/roving_goblin/roving_gob_scrawny_m_Image_1.jpg"
+dest_files=["res://.godot/imported/roving_gob_scrawny_m_Image_1.jpg-215aecabb2533439deab1c8cfd8a2767.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dgladolta2h77"
-valid=false
+path="res://.godot/imported/rabbit_cage.glb-421611def24c24569b18e5ccafdfb757.scn"
 
 [deps]
 
 source_file="res://assets/models/farm_cages/rabbit_cage.glb"
+dest_files=["res://.godot/imported/rabbit_cage.glb-421611def24c24569b18e5ccafdfb757.scn"]
 
 [params]
 

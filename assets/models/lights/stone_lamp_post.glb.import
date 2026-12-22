@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ch4mf23jb3ood"
-valid=false
+path="res://.godot/imported/stone_lamp_post.glb-68a03b697f9b3ff56257ab607b2f1b3a.scn"
 
 [deps]
 
 source_file="res://assets/models/lights/stone_lamp_post.glb"
+dest_files=["res://.godot/imported/stone_lamp_post.glb-68a03b697f9b3ff56257ab607b2f1b3a.scn"]
 
 [params]
 

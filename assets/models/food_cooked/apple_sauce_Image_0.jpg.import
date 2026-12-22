@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b37i2gplljmkv"
-valid=false
+path="res://.godot/imported/apple_sauce_Image_0.jpg-3c322be02acab59d964edef0b4f26f94.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "bf9faaf3f0031a108b66c03a410e5e9d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/apple_sauce_Image_0.jpg"
+dest_files=["res://.godot/imported/apple_sauce_Image_0.jpg-3c322be02acab59d964edef0b4f26f94.ctex"]
 
 [params]
 

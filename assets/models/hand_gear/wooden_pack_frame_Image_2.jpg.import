@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bub3abjiqwvcg"
-valid=false
+path="res://.godot/imported/wooden_pack_frame_Image_2.jpg-a9d310bbed0014eca31292c5c137ac5f.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "cc4d779a93179c98cc18bb7c00d4fb80"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/wooden_pack_frame_Image_2.jpg"
+dest_files=["res://.godot/imported/wooden_pack_frame_Image_2.jpg-a9d310bbed0014eca31292c5c137ac5f.ctex"]
 
 [params]
 

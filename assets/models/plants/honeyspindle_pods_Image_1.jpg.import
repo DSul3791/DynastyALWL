@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7hus5lkbo616"
-valid=false
+path="res://.godot/imported/honeyspindle_pods_Image_1.jpg-149861744a41dd33dd8a456bf80e78d2.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "2330a82b3878d4a804cad1008dd1471e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/honeyspindle_pods_Image_1.jpg"
+dest_files=["res://.godot/imported/honeyspindle_pods_Image_1.jpg-149861744a41dd33dd8a456bf80e78d2.ctex"]
 
 [params]
 

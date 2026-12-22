@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b3fuxaheg8myo"
-valid=false
+path="res://.godot/imported/preserved_damsons_Image_1.jpg-bca2d0bef1f3b7518cfc067e23d03d06.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "18cba10dea95751b5a94d9e44df0e7ee"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/preserved_damsons_Image_1.jpg"
+dest_files=["res://.godot/imported/preserved_damsons_Image_1.jpg-bca2d0bef1f3b7518cfc067e23d03d06.ctex"]
 
 [params]
 

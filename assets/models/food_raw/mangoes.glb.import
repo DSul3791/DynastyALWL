@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://2mlkgdq8kun4"
-valid=false
+path="res://.godot/imported/mangoes.glb-4244730fbbaaf15f8baad9c459a3a55d.scn"
 
 [deps]
 
 source_file="res://assets/models/food_raw/mangoes.glb"
+dest_files=["res://.godot/imported/mangoes.glb-4244730fbbaaf15f8baad9c459a3a55d.scn"]
 
 [params]
 

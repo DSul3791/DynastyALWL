@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://2pd8bj8aewx8"
-valid=false
+path="res://.godot/imported/carved_stone_shingle_Image_1.jpg-44c7252f8f8b9f4af7a7ead3f86bb7fe.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "883eea7c06f21c3f6f8c62ee0781723a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/carved_stone_shingle_Image_1.jpg"
+dest_files=["res://.godot/imported/carved_stone_shingle_Image_1.jpg-44c7252f8f8b9f4af7a7ead3f86bb7fe.ctex"]
 
 [params]
 

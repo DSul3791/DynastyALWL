@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dih0cp5b5gsqu"
-valid=false
+path="res://.godot/imported/chamomile_flowers.glb-58339c4d58c90f1ecf59fe12fe5dcd5e.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/chamomile_flowers.glb"
+dest_files=["res://.godot/imported/chamomile_flowers.glb-58339c4d58c90f1ecf59fe12fe5dcd5e.scn"]
 
 [params]
 

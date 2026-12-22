@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://f1gwnhmw7l0i"
-valid=false
+path="res://.godot/imported/hide_boots.glb-a61ac290a49eb78d5496c657f6f2482b.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/hide_boots.glb"
+dest_files=["res://.godot/imported/hide_boots.glb-a61ac290a49eb78d5496c657f6f2482b.scn"]
 
 [params]
 

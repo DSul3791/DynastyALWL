@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://clnxpy6kmpdut"
-valid=false
+path="res://.godot/imported/copper_pickaxe_Image_1.jpg-28a3d2f80b55819cd3e1d4af5d56a3af.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "29497887b609b4475683a68e28231804"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/metal_tools/copper_pickaxe_Image_1.jpg"
+dest_files=["res://.godot/imported/copper_pickaxe_Image_1.jpg-28a3d2f80b55819cd3e1d4af5d56a3af.ctex"]
 
 [params]
 

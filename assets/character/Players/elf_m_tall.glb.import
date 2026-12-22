@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d2tp2tvc3lkuv"
-valid=false
+path="res://.godot/imported/elf_m_tall.glb-8814a8dea48e1f66e1e90f2a3c8981ed.scn"
 
 [deps]
 
 source_file="res://assets/character/Players/elf_m_tall.glb"
+dest_files=["res://.godot/imported/elf_m_tall.glb-8814a8dea48e1f66e1e90f2a3c8981ed.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dv3e2lv3li53g"
-valid=false
+path="res://.godot/imported/yeast.glb-0b7dd32119d79f1f30d0bb4b5d8fec0a.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/yeast.glb"
+dest_files=["res://.godot/imported/yeast.glb-0b7dd32119d79f1f30d0bb4b5d8fec0a.scn"]
 
 [params]
 

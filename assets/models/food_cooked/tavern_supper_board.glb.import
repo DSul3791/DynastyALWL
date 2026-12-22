@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dywv1tqkqxb7v"
-valid=false
+path="res://.godot/imported/tavern_supper_board.glb-8c496c841e1bbaf368761ba75a735a8b.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/tavern_supper_board.glb"
+dest_files=["res://.godot/imported/tavern_supper_board.glb-8c496c841e1bbaf368761ba75a735a8b.scn"]
 
 [params]
 

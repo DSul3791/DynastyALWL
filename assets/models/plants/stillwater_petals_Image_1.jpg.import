@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://br0w62gk6dnfr"
-valid=false
+path="res://.godot/imported/stillwater_petals_Image_1.jpg-3dbe6b20155986370f1717996214d627.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "e3cc7993d27028528bc9f5830c07a438"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/stillwater_petals_Image_1.jpg"
+dest_files=["res://.godot/imported/stillwater_petals_Image_1.jpg-3dbe6b20155986370f1717996214d627.ctex"]
 
 [params]
 

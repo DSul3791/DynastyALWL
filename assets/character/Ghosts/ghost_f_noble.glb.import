@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bqlwg66paephu"
-valid=false
+path="res://.godot/imported/ghost_f_noble.glb-c80d0b074c58fbe704c773e7e448fe94.scn"
 
 [deps]
 
 source_file="res://assets/character/Ghosts/ghost_f_noble.glb"
+dest_files=["res://.godot/imported/ghost_f_noble.glb-c80d0b074c58fbe704c773e7e448fe94.scn"]
 
 [params]
 

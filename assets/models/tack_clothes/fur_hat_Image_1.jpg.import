@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b2yokmthmbo6l"
-valid=false
+path="res://.godot/imported/fur_hat_Image_1.jpg-52bbdf51d050e70bd35e462ab239930e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f481d038833f437735eb60f5f8a4827b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/fur_hat_Image_1.jpg"
+dest_files=["res://.godot/imported/fur_hat_Image_1.jpg-52bbdf51d050e70bd35e462ab239930e.ctex"]
 
 [params]
 

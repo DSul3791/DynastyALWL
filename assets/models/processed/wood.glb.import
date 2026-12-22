@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://waoa3rp8acju"
-valid=false
+path="res://.godot/imported/wood.glb-6418c70412fcc697ee89803d8696b8f4.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/wood.glb"
+dest_files=["res://.godot/imported/wood.glb-6418c70412fcc697ee89803d8696b8f4.scn"]
 
 [params]
 

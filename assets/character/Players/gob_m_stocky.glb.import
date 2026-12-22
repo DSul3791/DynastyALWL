@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cjs5tbvwny7u"
-valid=false
+path="res://.godot/imported/gob_m_stocky.glb-46814bf1a2b2b1039aa9c02dcd74fc78.scn"
 
 [deps]
 
 source_file="res://assets/character/Players/gob_m_stocky.glb"
+dest_files=["res://.godot/imported/gob_m_stocky.glb-46814bf1a2b2b1039aa9c02dcd74fc78.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cc65gogg51gy3"
-valid=false
+path="res://.godot/imported/lime_powder.glb-3ad9d2e63570b4db2aeec2bd63895e75.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/lime_powder.glb"
+dest_files=["res://.godot/imported/lime_powder.glb-3ad9d2e63570b4db2aeec2bd63895e75.scn"]
 
 [params]
 

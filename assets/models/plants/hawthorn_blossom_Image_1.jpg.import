@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://5vmxphmo180w"
-valid=false
+path="res://.godot/imported/hawthorn_blossom_Image_1.jpg-1bee4f343157e92ac810689063a42eb5.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a0cd77e29e5562e76ab17f9eec4ccfa2"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/hawthorn_blossom_Image_1.jpg"
+dest_files=["res://.godot/imported/hawthorn_blossom_Image_1.jpg-1bee4f343157e92ac810689063a42eb5.ctex"]
 
 [params]
 

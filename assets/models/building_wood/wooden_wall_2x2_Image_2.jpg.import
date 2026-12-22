@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cd5btxxywr4bs"
-valid=false
+path="res://.godot/imported/wooden_wall_2x2_Image_2.jpg-750708d6e738cd3bd951c7a6aa9b2807.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a86d30ab3dfa5b614a5c7ca2568ae70e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_wood/wooden_wall_2x2_Image_2.jpg"
+dest_files=["res://.godot/imported/wooden_wall_2x2_Image_2.jpg-750708d6e738cd3bd951c7a6aa9b2807.ctex"]
 
 [params]
 

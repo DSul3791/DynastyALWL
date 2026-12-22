@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bqnm31qhy3p5t"
-valid=false
+path="res://.godot/imported/egg_nettle_fry_Image_1.jpg-df46601a23bb44978f474225e08405cf.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b263e1904b1cb128523e4230b44ea06f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/egg_nettle_fry_Image_1.jpg"
+dest_files=["res://.godot/imported/egg_nettle_fry_Image_1.jpg-df46601a23bb44978f474225e08405cf.ctex"]
 
 [params]
 

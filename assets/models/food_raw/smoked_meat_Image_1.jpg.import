@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bcm8gywqrbjbd"
-valid=false
+path="res://.godot/imported/smoked_meat_Image_1.jpg-2b8d902218d9c0a1e79a2b75136e02fe.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c2d88811dda2ba611baa61f8572ddf1f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/smoked_meat_Image_1.jpg"
+dest_files=["res://.godot/imported/smoked_meat_Image_1.jpg-2b8d902218d9c0a1e79a2b75136e02fe.ctex"]
 
 [params]
 

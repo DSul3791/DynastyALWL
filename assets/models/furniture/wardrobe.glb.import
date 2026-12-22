@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://7bpfrda15r4p"
-valid=false
+path="res://.godot/imported/wardrobe.glb-1806c85ce28ba2bb7c5ed51eab7843b1.scn"
 
 [deps]
 
 source_file="res://assets/models/furniture/wardrobe.glb"
+dest_files=["res://.godot/imported/wardrobe.glb-1806c85ce28ba2bb7c5ed51eab7843b1.scn"]
 
 [params]
 

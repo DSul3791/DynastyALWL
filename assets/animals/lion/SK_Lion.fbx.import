@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c76l7ooxrq85i"
-valid=false
+path="res://.godot/imported/SK_Lion.fbx-c93842cce064d05f7742834a5d35d64a.scn"
 
 [deps]
 
 source_file="res://assets/animals/lion/SK_Lion.fbx"
+dest_files=["res://.godot/imported/SK_Lion.fbx-c93842cce064d05f7742834a5d35d64a.scn"]
 
 [params]
 

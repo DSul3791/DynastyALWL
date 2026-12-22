@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0a32j7f0g20j"
-valid=false
+path="res://.godot/imported/large_wooden_chest_Image_0.jpg-913ff4fea8b70f604c61b559cebb0f25.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "5dee9e989c1629e1b79c8c3a7175ee81"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/storage/large_wooden_chest_Image_0.jpg"
+dest_files=["res://.godot/imported/large_wooden_chest_Image_0.jpg-913ff4fea8b70f604c61b559cebb0f25.ctex"]
 
 [params]
 

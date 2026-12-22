@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://djl84lb21dy5w"
-valid=false
+path="res://.godot/imported/pear_winter_seed_Image_0.jpg-4d755edea73619031a0ca1cf8fc71fcf.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "181ef504b82a9b0f116ca7c6a3f47a74"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/pear_winter_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/pear_winter_seed_Image_0.jpg-4d755edea73619031a0ca1cf8fc71fcf.ctex"]
 
 [params]
 

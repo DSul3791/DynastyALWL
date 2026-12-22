@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvbnsb2uagw50"
-valid=false
+path="res://.godot/imported/beam_oak_Image_0.jpg-44768b34e7d90e24e2594f1561787400.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "07520045961d60d5a921efb0efc5a0f0"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_oak_Image_0.jpg"
+dest_files=["res://.godot/imported/beam_oak_Image_0.jpg-44768b34e7d90e24e2594f1561787400.ctex"]
 
 [params]
 

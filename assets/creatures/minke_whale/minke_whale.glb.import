@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b5txtglcgqbt0"
-valid=false
+path="res://.godot/imported/minke_whale.glb-df93de42c7aad5cc0333ba3adbe653a0.scn"
 
 [deps]
 
 source_file="res://assets/creatures/minke_whale/minke_whale.glb"
+dest_files=["res://.godot/imported/minke_whale.glb-df93de42c7aad5cc0333ba3adbe653a0.scn"]
 
 [params]
 

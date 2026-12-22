@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cll3s3q08gc08"
-valid=false
+path="res://.godot/imported/acorns.glb-5436d2e98490ffca321c5141ad17f6f4.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/acorns.glb"
+dest_files=["res://.godot/imported/acorns.glb-5436d2e98490ffca321c5141ad17f6f4.scn"]
 
 [params]
 

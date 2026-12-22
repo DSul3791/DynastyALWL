@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://wc4d5u6wo5mk"
-valid=false
+path="res://.godot/imported/sour_cherries.glb-0beb4150e625de6e985e9a5e6cbfb588.scn"
 
 [deps]
 
 source_file="res://assets/models/food_raw/sour_cherries.glb"
+dest_files=["res://.godot/imported/sour_cherries.glb-0beb4150e625de6e985e9a5e6cbfb588.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b473s5sku6idx"
-valid=false
+path="res://.godot/imported/marrowroot_seed_Image_0.jpg-eb28a6202e45c6829993847c8bf646ea.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "6c89836234cbefba6bb361fa9872fa11"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/marrowroot_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/marrowroot_seed_Image_0.jpg-eb28a6202e45c6829993847c8bf646ea.ctex"]
 
 [params]
 

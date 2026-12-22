@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dogbo11iteue4"
-valid=false
+path="res://.godot/imported/stone_pickaxe_Image_1.jpg-0ba622f3fbe86b1aa7dd162b4fcca3c6.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "9a9eb1b4e741fc0d628ca66ba3445d09"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/tools/starter/stone_pickaxe_Image_1.jpg"
+dest_files=["res://.godot/imported/stone_pickaxe_Image_1.jpg-0ba622f3fbe86b1aa7dd162b4fcca3c6.ctex"]
 
 [params]
 

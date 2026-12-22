@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ck0dxrygt6f7s"
-valid=false
+path="res://.godot/imported/cooking_pot_Image_2.jpg-f99022be30cbe9db6d9dbe6ae4773d74.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d673abfbfd78fdfb3f328b7e694b31a7"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_more/cooking_pot_Image_2.jpg"
+dest_files=["res://.godot/imported/cooking_pot_Image_2.jpg-f99022be30cbe9db6d9dbe6ae4773d74.ctex"]
 
 [params]
 

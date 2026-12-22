@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dm884sr6hd533"
-valid=false
+path="res://.godot/imported/steel_axe_Image_0.jpg-1bb9a8b001baf1344b2f4c37526d6430.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f61bf5de48648d14572dd3835ac92fd3"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/metal_tools/steel_axe_Image_0.jpg"
+dest_files=["res://.godot/imported/steel_axe_Image_0.jpg-1bb9a8b001baf1344b2f4c37526d6430.ctex"]
 
 [params]
 

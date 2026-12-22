@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://btmjruk0hhafi"
-valid=false
+path="res://.godot/imported/beet_roast_Image_1.jpg-9be43700984227f92822abcc962b49ef.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "840148f0c61e252feed4f3a4edc74318"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/beet_roast_Image_1.jpg"
+dest_files=["res://.godot/imported/beet_roast_Image_1.jpg-9be43700984227f92822abcc962b49ef.ctex"]
 
 [params]
 

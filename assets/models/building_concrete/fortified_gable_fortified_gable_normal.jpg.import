@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dej1yjs6dv5gh"
-valid=false
+path="res://.godot/imported/fortified_gable_fortified_gable_normal.jpg-cc0e3410db5c4e111c8fee2497472e91.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "ef33cece1bab878b303d31fcb5d48f93"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_concrete/fortified_gable_fortified_gable_normal.jpg"
+dest_files=["res://.godot/imported/fortified_gable_fortified_gable_normal.jpg-cc0e3410db5c4e111c8fee2497472e91.ctex"]
 
 [params]
 

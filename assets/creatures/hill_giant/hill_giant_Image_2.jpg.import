@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cnx7wpka7jgfh"
-valid=false
+path="res://.godot/imported/hill_giant_Image_2.jpg-07a52d59ab688d68fca31d31283b8d15.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d3bc9571c372331dc603d0bafad9cc68"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/hill_giant/hill_giant_Image_2.jpg"
+dest_files=["res://.godot/imported/hill_giant_Image_2.jpg-07a52d59ab688d68fca31d31283b8d15.ctex"]
 
 [params]
 

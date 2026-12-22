@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cfojnvskbvkty"
-valid=false
+path="res://.godot/imported/steel_halberd_Image_0.jpg-bbbbad369751044b6a80e35e87120a89.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "52e9d878cdef02d9e95d064b413beafc"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons2/steel_halberd_Image_0.jpg"
+dest_files=["res://.godot/imported/steel_halberd_Image_0.jpg-bbbbad369751044b6a80e35e87120a89.ctex"]
 
 [params]
 

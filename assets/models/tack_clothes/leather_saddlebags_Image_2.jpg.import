@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://23suoeutdi24"
-valid=false
+path="res://.godot/imported/leather_saddlebags_Image_2.jpg-9784d18e2d484e83cff1a48e515f67b8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "514f4fd8ad5be8e97a88118d66f403c3"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/leather_saddlebags_Image_2.jpg"
+dest_files=["res://.godot/imported/leather_saddlebags_Image_2.jpg-9784d18e2d484e83cff1a48e515f67b8.ctex"]
 
 [params]
 

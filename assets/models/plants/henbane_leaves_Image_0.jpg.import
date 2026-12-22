@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bej08uxsns8hm"
-valid=false
+path="res://.godot/imported/henbane_leaves_Image_0.jpg-859c360522ed5148bb1699588839213c.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "5d5337e31064cd1c3f0c50dfe17ec8fb"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/henbane_leaves_Image_0.jpg"
+dest_files=["res://.godot/imported/henbane_leaves_Image_0.jpg-859c360522ed5148bb1699588839213c.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://n8axlpwsfu4n"
-valid=false
+path="res://.godot/imported/iron_sickle.glb-2c486618fb9b7c9e5d55423f1fdb54bd.scn"
 
 [deps]
 
 source_file="res://assets/models/metal_tools/iron_sickle.glb"
+dest_files=["res://.godot/imported/iron_sickle.glb-2c486618fb9b7c9e5d55423f1fdb54bd.scn"]
 
 [params]
 

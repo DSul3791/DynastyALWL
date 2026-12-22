@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bw1wm4obcxbkw"
-valid=false
+path="res://.godot/imported/quenchbell_heads.glb-63500b490d315cfc489a1f4762a6f41b.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/quenchbell_heads.glb"
+dest_files=["res://.godot/imported/quenchbell_heads.glb-63500b490d315cfc489a1f4762a6f41b.scn"]
 
 [params]
 

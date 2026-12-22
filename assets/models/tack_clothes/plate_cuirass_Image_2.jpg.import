@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://2ihxv6k8coml"
-valid=false
+path="res://.godot/imported/plate_cuirass_Image_2.jpg-27656c49669b7e2fdbf7a23c0b048393.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b8e636b93254daa880b52bf7cedf9903"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/plate_cuirass_Image_2.jpg"
+dest_files=["res://.godot/imported/plate_cuirass_Image_2.jpg-27656c49669b7e2fdbf7a23c0b048393.ctex"]
 
 [params]
 

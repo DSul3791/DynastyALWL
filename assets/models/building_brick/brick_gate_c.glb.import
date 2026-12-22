@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dguj031uqrgra"
-valid=false
+path="res://.godot/imported/brick_gate_c.glb-58b96311f4e45f1ee812aab18522c77a.scn"
 
 [deps]
 
 source_file="res://assets/models/building_brick/brick_gate_c.glb"
+dest_files=["res://.godot/imported/brick_gate_c.glb-58b96311f4e45f1ee812aab18522c77a.scn"]
 
 [params]
 

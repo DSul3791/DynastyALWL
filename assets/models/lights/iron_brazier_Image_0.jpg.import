@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dqbtax1ix1gc8"
-valid=false
+path="res://.godot/imported/iron_brazier_Image_0.jpg-ed957fd48b202e47b8351e9cf637f3fb.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d990c297a53a1f1f49329a34a9273ed5"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/lights/iron_brazier_Image_0.jpg"
+dest_files=["res://.godot/imported/iron_brazier_Image_0.jpg-ed957fd48b202e47b8351e9cf637f3fb.ctex"]
 
 [params]
 

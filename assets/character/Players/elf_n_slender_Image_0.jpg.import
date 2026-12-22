@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://caadvfl5kdssw"
-valid=false
+path="res://.godot/imported/elf_n_slender_Image_0.jpg-560391a69cbd7017cc43db6209d0338f.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "75171f4e99981918de59adceb7d5a33d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Players/elf_n_slender_Image_0.jpg"
+dest_files=["res://.godot/imported/elf_n_slender_Image_0.jpg-560391a69cbd7017cc43db6209d0338f.ctex"]
 
 [params]
 

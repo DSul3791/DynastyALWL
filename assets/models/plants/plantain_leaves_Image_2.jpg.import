@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bsivl4dqnpcvo"
-valid=false
+path="res://.godot/imported/plantain_leaves_Image_2.jpg-feec168b6d9374300a761403c150258d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "2e029d767291e4dcd138bb7ac87c8b14"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/plantain_leaves_Image_2.jpg"
+dest_files=["res://.godot/imported/plantain_leaves_Image_2.jpg-feec168b6d9374300a761403c150258d.ctex"]
 
 [params]
 

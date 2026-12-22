@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://doglo37dsysij"
-valid=false
+path="res://.godot/imported/iron_buckler_Image_1.jpg-e271fbb12ff911433ac81c5ade6b19a7.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "5c90125d529c5df27fcc22ce5b911741"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons2/iron_buckler_Image_1.jpg"
+dest_files=["res://.godot/imported/iron_buckler_Image_1.jpg-e271fbb12ff911433ac81c5ade6b19a7.ctex"]
 
 [params]
 

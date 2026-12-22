@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bibyh82xwl7il"
-valid=false
+path="res://.godot/imported/quarterstaff_Image_2.jpg-82f9a9251f7262ccd5c58c13af13b5e4.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f1a6120206f33724a030741bc49ccd81"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons/quarterstaff_Image_2.jpg"
+dest_files=["res://.godot/imported/quarterstaff_Image_2.jpg-82f9a9251f7262ccd5c58c13af13b5e4.ctex"]
 
 [params]
 

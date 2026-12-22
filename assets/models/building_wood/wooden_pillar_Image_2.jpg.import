@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://m8lerp5wjfkc"
-valid=false
+path="res://.godot/imported/wooden_pillar_Image_2.jpg-e4520394dad5cafbac5f20970c62a3bb.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "4906d0fde6c963fd657d9a6d9c80245e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_wood/wooden_pillar_Image_2.jpg"
+dest_files=["res://.godot/imported/wooden_pillar_Image_2.jpg-e4520394dad5cafbac5f20970c62a3bb.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bh4c86tur1pwv"
-valid=false
+path="res://.godot/imported/honeyspindle_nectar.glb-d80098bd6ed66b10e95c05a4589b2431.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/honeyspindle_nectar.glb"
+dest_files=["res://.godot/imported/honeyspindle_nectar.glb-d80098bd6ed66b10e95c05a4589b2431.scn"]
 
 [params]
 

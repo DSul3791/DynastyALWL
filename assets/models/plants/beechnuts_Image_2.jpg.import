@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://uxp87x46gher"
-valid=false
+path="res://.godot/imported/beechnuts_Image_2.jpg-9bd723354f73abcd89a91f2e14169266.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "55bd18f8ff204378bdb1f46e145f2edc"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/beechnuts_Image_2.jpg"
+dest_files=["res://.godot/imported/beechnuts_Image_2.jpg-9bd723354f73abcd89a91f2e14169266.ctex"]
 
 [params]
 

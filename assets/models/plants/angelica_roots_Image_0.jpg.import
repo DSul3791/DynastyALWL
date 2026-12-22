@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crxardeo1xbsf"
-valid=false
+path="res://.godot/imported/angelica_roots_Image_0.jpg-cc33e9b8dee8a15359facf914fa83011.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "376a39da381a24d7db5b94604a888a56"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/angelica_roots_Image_0.jpg"
+dest_files=["res://.godot/imported/angelica_roots_Image_0.jpg-cc33e9b8dee8a15359facf914fa83011.ctex"]
 
 [params]
 

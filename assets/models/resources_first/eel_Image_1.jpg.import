@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://gtrucayk4n5l"
-valid=false
+path="res://.godot/imported/eel_Image_1.jpg-d12017a40c8fb0cddddd439d7683c59b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "95fe7226e308cea1c7822264b222191a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/resources_first/eel_Image_1.jpg"
+dest_files=["res://.godot/imported/eel_Image_1.jpg-d12017a40c8fb0cddddd439d7683c59b.ctex"]
 
 [params]
 

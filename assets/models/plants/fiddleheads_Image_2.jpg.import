@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvkxbhi1wjyff"
-valid=false
+path="res://.godot/imported/fiddleheads_Image_2.jpg-040e70037799949fc5aaa4d3106c9e69.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f155f74bcbeec39d8a33ec044be7721a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/fiddleheads_Image_2.jpg"
+dest_files=["res://.godot/imported/fiddleheads_Image_2.jpg-040e70037799949fc5aaa4d3106c9e69.ctex"]
 
 [params]
 

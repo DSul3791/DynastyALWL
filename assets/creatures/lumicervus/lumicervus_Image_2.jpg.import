@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cnpds5ci7u6j5"
-valid=false
+path="res://.godot/imported/lumicervus_Image_2.jpg-756eb570394eb36d0effd8e019229aac.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "6d92acb3a988f272d4626e9091615386"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/lumicervus/lumicervus_Image_2.jpg"
+dest_files=["res://.godot/imported/lumicervus_Image_2.jpg-756eb570394eb36d0effd8e019229aac.ctex"]
 
 [params]
 

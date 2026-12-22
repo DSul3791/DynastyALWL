@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cp4rvi3wn0lii"
-valid=false
+path="res://.godot/imported/meatballs_Image_1.jpg-5c6e1aa05b06e9719a750c8c2458af96.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7afd382240f99c0f9815d689f8b447aa"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/meatballs_Image_1.jpg"
+dest_files=["res://.godot/imported/meatballs_Image_1.jpg-5c6e1aa05b06e9719a750c8c2458af96.ctex"]
 
 [params]
 

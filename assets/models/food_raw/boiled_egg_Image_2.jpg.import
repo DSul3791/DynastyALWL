@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bbq6a0kl748w8"
-valid=false
+path="res://.godot/imported/boiled_egg_Image_2.jpg-39d33513ea27163402f8a1380a7df4a0.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "02a340246ad6d11ecb6c9c630b45e9c9"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/boiled_egg_Image_2.jpg"
+dest_files=["res://.godot/imported/boiled_egg_Image_2.jpg-39d33513ea27163402f8a1380a7df4a0.ctex"]
 
 [params]
 

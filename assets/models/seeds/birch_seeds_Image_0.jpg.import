@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://khfdrpk6bv11"
-valid=false
+path="res://.godot/imported/birch_seeds_Image_0.jpg-a5e5351640a116bd58408c62c2353d33.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "901aac274f3a723aed2ce47dd928b15d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/birch_seeds_Image_0.jpg"
+dest_files=["res://.godot/imported/birch_seeds_Image_0.jpg-a5e5351640a116bd58408c62c2353d33.ctex"]
 
 [params]
 

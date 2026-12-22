@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bdjk13tpigfsb"
-valid=false
+path="res://.godot/imported/cranberry_seed.glb-9cc86329ed2d6f3a09df8f6c4f587f61.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/cranberry_seed.glb"
+dest_files=["res://.godot/imported/cranberry_seed.glb-9cc86329ed2d6f3a09df8f6c4f587f61.scn"]
 
 [params]
 

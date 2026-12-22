@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bkfwdyyf4ie38"
-valid=false
+path="res://.godot/imported/wooden_club_Image_0.jpg-88d274317754742d6e562ec12411e862.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "824f20d4ce7339981c378048af8c679b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons/wooden_club_Image_0.jpg"
+dest_files=["res://.godot/imported/wooden_club_Image_0.jpg-88d274317754742d6e562ec12411e862.ctex"]
 
 [params]
 

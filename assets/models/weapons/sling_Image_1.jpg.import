@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cd6w2eyck8iut"
-valid=false
+path="res://.godot/imported/sling_Image_1.jpg-4faed590f67b46e411a5b4a00cb3a4b8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "130c9f9eb19da7bd045fa207325e8995"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons/sling_Image_1.jpg"
+dest_files=["res://.godot/imported/sling_Image_1.jpg-4faed590f67b46e411a5b4a00cb3a4b8.ctex"]
 
 [params]
 

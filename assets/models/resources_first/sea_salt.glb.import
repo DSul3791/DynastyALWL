@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://hkwjivoj1svp"
-valid=false
+path="res://.godot/imported/sea_salt.glb-4a236800dd4c8c2f603d99aef76e3939.scn"
 
 [deps]
 
 source_file="res://assets/models/resources_first/sea_salt.glb"
+dest_files=["res://.godot/imported/sea_salt.glb-4a236800dd4c8c2f603d99aef76e3939.scn"]
 
 [params]
 

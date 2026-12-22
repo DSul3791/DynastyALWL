@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://5wpuqkbltskc"
-valid=false
+path="res://.godot/imported/reed_stems.glb-154a9dfd80104d7f9ea1e5cd9c10a221.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/reed_stems.glb"
+dest_files=["res://.godot/imported/reed_stems.glb-154a9dfd80104d7f9ea1e5cd9c10a221.scn"]
 
 [params]
 

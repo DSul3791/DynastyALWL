@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ld4bft4a4re1"
-valid=false
+path="res://.godot/imported/tabard.glb-5f4434d29dd114c2e4dd100ad455f0ee.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/tabard.glb"
+dest_files=["res://.godot/imported/tabard.glb-5f4434d29dd114c2e4dd100ad455f0ee.scn"]
 
 [params]
 

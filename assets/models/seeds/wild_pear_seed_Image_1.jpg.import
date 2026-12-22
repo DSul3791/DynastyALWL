@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://mmma4xnx1qhf"
-valid=false
+path="res://.godot/imported/wild_pear_seed_Image_1.jpg-fd374ab7344f29cb59d12391a0443daf.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7be8f356d14e38413abec28c77e5c662"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/wild_pear_seed_Image_1.jpg"
+dest_files=["res://.godot/imported/wild_pear_seed_Image_1.jpg-fd374ab7344f29cb59d12391a0443daf.ctex"]
 
 [params]
 

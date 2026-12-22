@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bflgaudrj4hax"
-valid=false
+path="res://.godot/imported/log_double_arched_doorway_2x4_log_double_arched_doorway_normal.jpg-627f5a50bb577a42e069785c1c669ad9.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7fb0be37df61771b31ac82fd9702efde"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_log/log_double_arched_doorway_2x4_log_double_arched_doorway_normal.jpg"
+dest_files=["res://.godot/imported/log_double_arched_doorway_2x4_log_double_arched_doorway_normal.jpg-627f5a50bb577a42e069785c1c669ad9.ctex"]
 
 [params]
 

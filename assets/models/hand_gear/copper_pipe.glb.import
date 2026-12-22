@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bf42jn1aa02wa"
-valid=false
+path="res://.godot/imported/copper_pipe.glb-8d378a10ecaf427641249b5f35b4880f.scn"
 
 [deps]
 
 source_file="res://assets/models/hand_gear/copper_pipe.glb"
+dest_files=["res://.godot/imported/copper_pipe.glb-8d378a10ecaf427641249b5f35b4880f.scn"]
 
 [params]
 

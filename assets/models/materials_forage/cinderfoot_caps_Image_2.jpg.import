@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dy73v01yo2jls"
-valid=false
+path="res://.godot/imported/cinderfoot_caps_Image_2.jpg-14bc92cc3c0d33e4e234710f7c766718.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "2fe1fcc0bf3821007cefd9f4de828119"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/cinderfoot_caps_Image_2.jpg"
+dest_files=["res://.godot/imported/cinderfoot_caps_Image_2.jpg-14bc92cc3c0d33e4e234710f7c766718.ctex"]
 
 [params]
 

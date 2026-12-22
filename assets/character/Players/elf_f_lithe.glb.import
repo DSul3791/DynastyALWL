@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bmmek6cfu3twa"
-valid=false
+path="res://.godot/imported/elf_f_lithe.glb-19092632d1136c8b615bfbd98ac43e2a.scn"
 
 [deps]
 
 source_file="res://assets/character/Players/elf_f_lithe.glb"
+dest_files=["res://.godot/imported/elf_f_lithe.glb-19092632d1136c8b615bfbd98ac43e2a.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://xl7wtn7ditlf"
-valid=false
+path="res://.godot/imported/water_wheel.glb-63705a59f47194188629a5a3719265b4.scn"
 
 [deps]
 
 source_file="res://assets/models/sawmill/water_wheel.glb"
+dest_files=["res://.godot/imported/water_wheel.glb-63705a59f47194188629a5a3719265b4.scn"]
 
 [params]
 

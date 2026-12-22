@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b7emc1ffkfqa"
-valid=false
+path="res://.godot/imported/fishing_rod.glb-a5146baece7fe703996be906e28ed846.scn"
 
 [deps]
 
 source_file="res://assets/models/resources_first/fishing_rod.glb"
+dest_files=["res://.godot/imported/fishing_rod.glb-a5146baece7fe703996be906e28ed846.scn"]
 
 [params]
 

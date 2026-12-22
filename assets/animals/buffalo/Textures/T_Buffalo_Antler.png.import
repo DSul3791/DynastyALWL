@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://26mc6wwsi5l"
-valid=false
+path="res://.godot/imported/T_Buffalo_Antler.png-1c197c099aa7297a6a46642e8498305a.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/buffalo/Textures/T_Buffalo_Antler.png"
+dest_files=["res://.godot/imported/T_Buffalo_Antler.png-1c197c099aa7297a6a46642e8498305a.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ckffqqt4x2a11"
-valid=false
+path="res://.godot/imported/blue_shark_Image_1.jpg-317e315288ab5c57d50d737e1412c72c.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "68291bbd79d5960e271f8417fd401725"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/blue_shark/blue_shark_Image_1.jpg"
+dest_files=["res://.godot/imported/blue_shark_Image_1.jpg-317e315288ab5c57d50d737e1412c72c.ctex"]
 
 [params]
 

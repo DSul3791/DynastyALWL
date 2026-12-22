@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cxfgxiy4bb27d"
-valid=false
+path="res://.godot/imported/hide_tunic_Image_1.jpg-40e8c327e3bb746b4f86ea9102d0b9dc.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "adb186a292fbea5b89b51f63db30f7f2"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/hide_tunic_Image_1.jpg"
+dest_files=["res://.godot/imported/hide_tunic_Image_1.jpg-40e8c327e3bb746b4f86ea9102d0b9dc.ctex"]
 
 [params]
 

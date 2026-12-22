@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cc03sxqtamben"
-valid=false
+path="res://.godot/imported/nettles.glb-1a84264f8cd7634a0f147285dc37bbee.scn"
 
 [deps]
 
 source_file="res://assets/models/food_raw/nettles.glb"
+dest_files=["res://.godot/imported/nettles.glb-1a84264f8cd7634a0f147285dc37bbee.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://csw21lnno3px"
-valid=false
+path="res://.godot/imported/sturgeon_Image_2.jpg-3a6ecb5ab9f13704bb4fb9a0cddc50e6.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "704a2e8f7a9745c6438d31fad17a4a3c"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/sturgeon/sturgeon_Image_2.jpg"
+dest_files=["res://.godot/imported/sturgeon_Image_2.jpg-3a6ecb5ab9f13704bb4fb9a0cddc50e6.ctex"]
 
 [params]
 

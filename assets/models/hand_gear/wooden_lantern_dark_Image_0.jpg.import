@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://w6n8h78u6sog"
-valid=false
+path="res://.godot/imported/wooden_lantern_dark_Image_0.jpg-ee49c9884461cd9464fe11169a906a9b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7c77518180d8a4ec7420be5601678afa"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/wooden_lantern_dark_Image_0.jpg"
+dest_files=["res://.godot/imported/wooden_lantern_dark_Image_0.jpg-ee49c9884461cd9464fe11169a906a9b.ctex"]
 
 [params]
 

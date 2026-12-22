@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://decev37h3034i"
-valid=false
+path="res://.godot/imported/T_Pronghorn_Body.png-d7832fe2f2e76d0f4f69c9bb0364f202.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/pronghorn/Textures/T_Pronghorn_Body.png"
+dest_files=["res://.godot/imported/T_Pronghorn_Body.png-d7832fe2f2e76d0f4f69c9bb0364f202.ctex"]
 
 [params]
 

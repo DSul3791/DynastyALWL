@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://vkpg25105rkl"
-valid=false
+path="res://.godot/imported/quince_paste_Image_1.jpg-d6862f30c1adad67c3bd129eb8b97b39.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "815bf77dc3c6f6464655526becf05a54"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/quince_paste_Image_1.jpg"
+dest_files=["res://.godot/imported/quince_paste_Image_1.jpg-d6862f30c1adad67c3bd129eb8b97b39.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dtdjxi7sffuej"
-valid=false
+path="res://.godot/imported/sour_night_plums_Image_2.jpg-bf23ff197f8108da904a075c4a91d763.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "54af31929ffbbf7638fab69f5aa51968"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/sour_night_plums_Image_2.jpg"
+dest_files=["res://.godot/imported/sour_night_plums_Image_2.jpg-bf23ff197f8108da904a075c4a91d763.ctex"]
 
 [params]
 

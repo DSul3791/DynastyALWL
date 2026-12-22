@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://jfdh7sisocw3"
-valid=false
+path="res://.godot/imported/riverbraid_seed.glb-dd4fb15159b678fb393402b0d5045e11.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/riverbraid_seed.glb"
+dest_files=["res://.godot/imported/riverbraid_seed.glb-dd4fb15159b678fb393402b0d5045e11.scn"]
 
 [params]
 

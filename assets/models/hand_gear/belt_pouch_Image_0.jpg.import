@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://6838ggmhplaq"
-valid=false
+path="res://.godot/imported/belt_pouch_Image_0.jpg-a2be783601bc1130be10043bef37fc57.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b22edd84e9671201fc1e2373d21c279e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/belt_pouch_Image_0.jpg"
+dest_files=["res://.godot/imported/belt_pouch_Image_0.jpg-a2be783601bc1130be10043bef37fc57.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ixrs8ck75g23"
-valid=false
+path="res://.godot/imported/stone_fence_stone_fence_base.jpg-f7338eedf8856efad06c578078ce35f8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "3041646d1e6a168f71f123f4a1618a0e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_stone/stone_fence_stone_fence_base.jpg"
+dest_files=["res://.godot/imported/stone_fence_stone_fence_base.jpg-f7338eedf8856efad06c578078ce35f8.ctex"]
 
 [params]
 

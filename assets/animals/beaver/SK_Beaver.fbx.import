@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bpx4an58baujk"
-valid=false
+path="res://.godot/imported/SK_Beaver.fbx-09a201195e378cc03edf4cf53375c417.scn"
 
 [deps]
 
 source_file="res://assets/animals/beaver/SK_Beaver.fbx"
+dest_files=["res://.godot/imported/SK_Beaver.fbx-09a201195e378cc03edf4cf53375c417.scn"]
 
 [params]
 

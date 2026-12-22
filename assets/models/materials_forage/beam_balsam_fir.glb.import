@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bulcw4iivnsgn"
-valid=false
+path="res://.godot/imported/beam_balsam_fir.glb-6516587d87434910c9d950a2290272e2.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_balsam_fir.glb"
+dest_files=["res://.godot/imported/beam_balsam_fir.glb-6516587d87434910c9d950a2290272e2.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c8p2c6qjyox7y"
-valid=false
+path="res://.godot/imported/timber_wagon.glb-2d9da19f2ab517c98d199620d99814f8.scn"
 
 [deps]
 
 source_file="res://assets/props/caravan/timber_wagon.glb"
+dest_files=["res://.godot/imported/timber_wagon.glb-2d9da19f2ab517c98d199620d99814f8.scn"]
 
 [params]
 

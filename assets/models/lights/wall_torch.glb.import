@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bq7kh4i4mptwj"
-valid=false
+path="res://.godot/imported/wall_torch.glb-642ae1fcfe681e1d3040bc7d86e9245b.scn"
 
 [deps]
 
 source_file="res://assets/models/lights/wall_torch.glb"
+dest_files=["res://.godot/imported/wall_torch.glb-642ae1fcfe681e1d3040bc7d86e9245b.scn"]
 
 [params]
 

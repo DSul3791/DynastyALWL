@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c1n4cgy3lf3qg"
-valid=false
+path="res://.godot/imported/weapon_scabbard_Image_1.jpg-ab2cf325337560dd9f85cc049cacbe97.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "39fd5fa4c5058d73780e4363c2d239e2"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/weapon_scabbard_Image_1.jpg"
+dest_files=["res://.godot/imported/weapon_scabbard_Image_1.jpg-ab2cf325337560dd9f85cc049cacbe97.ctex"]
 
 [params]
 

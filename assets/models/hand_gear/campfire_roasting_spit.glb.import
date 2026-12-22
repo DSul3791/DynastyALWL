@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b02recblp4uhi"
-valid=false
+path="res://.godot/imported/campfire_roasting_spit.glb-951180a73f3bb0e5548cce21cd8621bf.scn"
 
 [deps]
 
 source_file="res://assets/models/hand_gear/campfire_roasting_spit.glb"
+dest_files=["res://.godot/imported/campfire_roasting_spit.glb-951180a73f3bb0e5548cce21cd8621bf.scn"]
 
 [params]
 

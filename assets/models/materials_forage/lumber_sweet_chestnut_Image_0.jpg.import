@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d0lmxhge7isyg"
-valid=false
+path="res://.godot/imported/lumber_sweet_chestnut_Image_0.jpg-e77908647ac56ecbd741353245e49b17.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "221ad7eae1a4d6646415442c0269b633"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_sweet_chestnut_Image_0.jpg"
+dest_files=["res://.godot/imported/lumber_sweet_chestnut_Image_0.jpg-e77908647ac56ecbd741353245e49b17.ctex"]
 
 [params]
 

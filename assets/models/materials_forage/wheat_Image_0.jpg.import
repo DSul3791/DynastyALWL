@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cqoxr18j5nkuv"
-valid=false
+path="res://.godot/imported/wheat_Image_0.jpg-05b020c16c2c4bcfccd7705317b1cdb8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b1a42aac6f806001de4120832650a807"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/wheat_Image_0.jpg"
+dest_files=["res://.godot/imported/wheat_Image_0.jpg-05b020c16c2c4bcfccd7705317b1cdb8.ctex"]
 
 [params]
 

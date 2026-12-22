@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c055m8wq5xgc5"
-valid=false
+path="res://.godot/imported/thatch_doorway_thatch_doorway_base.jpg-aaac4c0f75bd36ebfc50ef529fcadf7f.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b002c775b581d802cfa87d921184d8ab"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_thatch/thatch_doorway_thatch_doorway_base.jpg"
+dest_files=["res://.godot/imported/thatch_doorway_thatch_doorway_base.jpg-aaac4c0f75bd36ebfc50ef529fcadf7f.ctex"]
 
 [params]
 

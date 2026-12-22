@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://djyaageby8ytn"
-valid=false
+path="res://.godot/imported/fur_mittens_Image_1.jpg-ba24dede51147a916faa7764aa087808.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "0a049f561fade31f4f0bbd84055ff134"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/fur_mittens_Image_1.jpg"
+dest_files=["res://.godot/imported/fur_mittens_Image_1.jpg-ba24dede51147a916faa7764aa087808.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dl4u8qk4onjxu"
-valid=false
+path="res://.godot/imported/tanglewort_vines.glb-80a92c209fede0a3444a52118e270b56.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/tanglewort_vines.glb"
+dest_files=["res://.godot/imported/tanglewort_vines.glb-80a92c209fede0a3444a52118e270b56.scn"]
 
 [params]
 

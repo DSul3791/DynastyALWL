@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bw0st8pdrrx30"
-valid=false
+path="res://.godot/imported/stone_hoe.glb-541ac8b67977444f255b4e13b6fb1caf.scn"
 
 [deps]
 
 source_file="res://assets/models/hand_gear/stone_hoe.glb"
+dest_files=["res://.godot/imported/stone_hoe.glb-541ac8b67977444f255b4e13b6fb1caf.scn"]
 
 [params]
 

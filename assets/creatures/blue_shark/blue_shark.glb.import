@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bo02fmn6mmrjo"
-valid=false
+path="res://.godot/imported/blue_shark.glb-c638f00ce2da2d53a599d7f9633f17cf.scn"
 
 [deps]
 
 source_file="res://assets/creatures/blue_shark/blue_shark.glb"
+dest_files=["res://.godot/imported/blue_shark.glb-c638f00ce2da2d53a599d7f9633f17cf.scn"]
 
 [params]
 

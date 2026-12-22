@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://buo6j3xskt58j"
-valid=false
+path="res://.godot/imported/wooden_wall_2x2.glb-c77703e622aede67d57a10947e03d8a5.scn"
 
 [deps]
 
 source_file="res://assets/models/building_wood/wooden_wall_2x2.glb"
+dest_files=["res://.godot/imported/wooden_wall_2x2.glb-c77703e622aede67d57a10947e03d8a5.scn"]
 
 [params]
 

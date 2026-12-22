@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4m867df67ygx"
-valid=false
+path="res://.godot/imported/copper_nails_Image_2.jpg-787f0b1aaed71596c5362eace3c4cd73.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "10d3a91988f5cad58cf9239e001b8362"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/copper_nails_Image_2.jpg"
+dest_files=["res://.godot/imported/copper_nails_Image_2.jpg-787f0b1aaed71596c5362eace3c4cd73.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://clta0hnr3tph7"
-valid=false
+path="res://.godot/imported/linseed_Image_2.jpg-156b729100593cc872c704d76ca182ee.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "1fa9902dc2a928ce5833bc53e74913f0"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/linseed_Image_2.jpg"
+dest_files=["res://.godot/imported/linseed_Image_2.jpg-156b729100593cc872c704d76ca182ee.ctex"]
 
 [params]
 

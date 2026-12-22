@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://clqtd4t0tpi7e"
-valid=false
+path="res://.godot/imported/thatch_roof_thatch_roof_normal.jpg-394fd392e460ece5eb5fe0221bd568be.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "43b1b01ee9472ffa985b47a7798fe1d6"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_thatch/thatch_roof_thatch_roof_normal.jpg"
+dest_files=["res://.godot/imported/thatch_roof_thatch_roof_normal.jpg-394fd392e460ece5eb5fe0221bd568be.ctex"]
 
 [params]
 

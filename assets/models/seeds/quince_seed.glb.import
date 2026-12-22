@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://2csp6ujwvacb"
-valid=false
+path="res://.godot/imported/quince_seed.glb-6d40991c065017104c55d3f37712926b.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/quince_seed.glb"
+dest_files=["res://.godot/imported/quince_seed.glb-6d40991c065017104c55d3f37712926b.scn"]
 
 [params]
 

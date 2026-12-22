@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c1o218aff8v13"
-valid=false
+path="res://.godot/imported/bronze_scale_shirt.glb-b1ce735f6089aaded4da1854490e3618.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/bronze_scale_shirt.glb"
+dest_files=["res://.godot/imported/bronze_scale_shirt.glb-b1ce735f6089aaded4da1854490e3618.scn"]
 
 [params]
 

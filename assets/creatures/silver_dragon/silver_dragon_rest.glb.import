@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bv3fmxmsi0bvn"
-valid=false
+path="res://.godot/imported/silver_dragon_rest.glb-73f1ac6a8f21edfeb77a5009b1491aa6.scn"
 
 [deps]
 
 source_file="res://assets/creatures/silver_dragon/silver_dragon_rest.glb"
+dest_files=["res://.godot/imported/silver_dragon_rest.glb-73f1ac6a8f21edfeb77a5009b1491aa6.scn"]
 
 [params]
 

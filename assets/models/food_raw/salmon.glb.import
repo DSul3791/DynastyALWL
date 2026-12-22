@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cmopsaw2y4hrq"
-valid=false
+path="res://.godot/imported/salmon.glb-575f8394a35c17b52833a5e3ce752951.scn"
 
 [deps]
 
 source_file="res://assets/models/food_raw/salmon.glb"
+dest_files=["res://.godot/imported/salmon.glb-575f8394a35c17b52833a5e3ce752951.scn"]
 
 [params]
 

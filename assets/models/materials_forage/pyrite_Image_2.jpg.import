@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bkvruipt1v71j"
-valid=false
+path="res://.godot/imported/pyrite_Image_2.jpg-fa128cded129ebd715ecb3452fc70f8c.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d445e2e627caeed01006a099e3b89568"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/pyrite_Image_2.jpg"
+dest_files=["res://.godot/imported/pyrite_Image_2.jpg-fa128cded129ebd715ecb3452fc70f8c.ctex"]
 
 [params]
 

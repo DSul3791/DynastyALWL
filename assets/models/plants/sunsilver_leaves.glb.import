@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://tmi0xodiwkt8"
-valid=false
+path="res://.godot/imported/sunsilver_leaves.glb-fe378ffe83250b3f835d5a69cc4a6db4.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/sunsilver_leaves.glb"
+dest_files=["res://.godot/imported/sunsilver_leaves.glb-fe378ffe83250b3f835d5a69cc4a6db4.scn"]
 
 [params]
 

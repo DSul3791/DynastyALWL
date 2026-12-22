@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dgu0iueibw2ne"
-valid=false
+path="res://.godot/imported/beam_tropical_hardwood_Image_1.jpg-3cf3ace9d4c37f921c2d815efaf7e4e2.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "851ba1db3173fb99d7e63d818e01b088"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_tropical_hardwood_Image_1.jpg"
+dest_files=["res://.godot/imported/beam_tropical_hardwood_Image_1.jpg-3cf3ace9d4c37f921c2d815efaf7e4e2.ctex"]
 
 [params]
 

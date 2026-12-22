@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ck23phx13dpw8"
-valid=false
+path="res://.godot/imported/drying_rack.glb-143e835004f644b29640cd033bc0b5ce.scn"
 
 [deps]
 
 source_file="res://assets/models/stations_first/drying_rack.glb"
+dest_files=["res://.godot/imported/drying_rack.glb-143e835004f644b29640cd033bc0b5ce.scn"]
 
 [params]
 

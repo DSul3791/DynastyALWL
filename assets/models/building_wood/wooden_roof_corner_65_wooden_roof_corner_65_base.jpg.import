@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b36rbrmd2qpse"
-valid=false
+path="res://.godot/imported/wooden_roof_corner_65_wooden_roof_corner_65_base.jpg-a368264bef705d64b7636378a8ddc78a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "0277e4c2d53bb57ce3acf95bce3aa34b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_wood/wooden_roof_corner_65_wooden_roof_corner_65_base.jpg"
+dest_files=["res://.godot/imported/wooden_roof_corner_65_wooden_roof_corner_65_base.jpg-a368264bef705d64b7636378a8ddc78a.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dbb6rg46glsra"
-valid=false
+path="res://.godot/imported/hide_glue_Image_0.jpg-b636f79391e23b2595298bd55aebf0a3.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "ed2dbadf9a0a8d3a6154bd5ea849b5a8"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/hide_glue_Image_0.jpg"
+dest_files=["res://.godot/imported/hide_glue_Image_0.jpg-b636f79391e23b2595298bd55aebf0a3.ctex"]
 
 [params]
 

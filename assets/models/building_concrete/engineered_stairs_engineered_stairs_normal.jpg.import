@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://csii3iivy0dhp"
-valid=false
+path="res://.godot/imported/engineered_stairs_engineered_stairs_normal.jpg-2abdee9c17a2d6c431e3d9c436454984.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "371322ed43843c3b6826f65127071d45"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_concrete/engineered_stairs_engineered_stairs_normal.jpg"
+dest_files=["res://.godot/imported/engineered_stairs_engineered_stairs_normal.jpg-2abdee9c17a2d6c431e3d9c436454984.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://u802iccs8dpv"
-valid=false
+path="res://.godot/imported/log_roof_log_roof_normal.jpg-be6cd75fb2abc84fe3c4845e88a6193c.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "da50b5fc6b93497b45b376f6bb4f185a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_log/log_roof_log_roof_normal.jpg"
+dest_files=["res://.godot/imported/log_roof_log_roof_normal.jpg-be6cd75fb2abc84fe3c4845e88a6193c.ctex"]
 
 [params]
 

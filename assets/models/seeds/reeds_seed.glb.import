@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cvt1mrnqhedil"
-valid=false
+path="res://.godot/imported/reeds_seed.glb-37b62399d7bff22f14916d8c752563d8.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/reeds_seed.glb"
+dest_files=["res://.godot/imported/reeds_seed.glb-37b62399d7bff22f14916d8c752563d8.scn"]
 
 [params]
 

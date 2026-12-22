@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cur1sorn75ag"
-valid=false
+path="res://.godot/imported/foxglove_leaves.glb-bbfb47b9113820471b07e7535deb42ca.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/foxglove_leaves.glb"
+dest_files=["res://.godot/imported/foxglove_leaves.glb-bbfb47b9113820471b07e7535deb42ca.scn"]
 
 [params]
 

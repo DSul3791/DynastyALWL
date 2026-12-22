@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cd3hghhpr42c6"
-valid=false
+path="res://.godot/imported/fibre_arrow_Image_0.jpg-f980866dedda0907b68dae2683dcc665.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "776826ee042b1a7f9662a90e1f835687"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/fibre_arrow_Image_0.jpg"
+dest_files=["res://.godot/imported/fibre_arrow_Image_0.jpg-f980866dedda0907b68dae2683dcc665.ctex"]
 
 [params]
 

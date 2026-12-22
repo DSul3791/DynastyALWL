@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://btjq76fdl7ono"
-valid=false
+path="res://.godot/imported/yeast_Image_1.jpg-2ffe7cc455b762bf9ce15c578622495f.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "26e161f44d08f5e79975b363b2147d88"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/yeast_Image_1.jpg"
+dest_files=["res://.godot/imported/yeast_Image_1.jpg-2ffe7cc455b762bf9ce15c578622495f.ctex"]
 
 [params]
 

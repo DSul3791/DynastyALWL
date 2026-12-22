@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://2od1ij7iqar"
-valid=false
+path="res://.godot/imported/lean_to_Image_0.jpg-79d37621479ade7a73fe778fbb092880.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7e42ee8560d805fc65e88f8b57a88e3a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_first/lean_to_Image_0.jpg"
+dest_files=["res://.godot/imported/lean_to_Image_0.jpg-79d37621479ade7a73fe778fbb092880.ctex"]
 
 [params]
 

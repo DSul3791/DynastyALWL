@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cik5sudhp8gje"
-valid=false
+path="res://.godot/imported/seaweed_Image_1.jpg-f6e4a8fcd82e42ddcc100346203fb78a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a9281bbdd4816401c0caa05702133a2f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/seaweed_Image_1.jpg"
+dest_files=["res://.godot/imported/seaweed_Image_1.jpg-f6e4a8fcd82e42ddcc100346203fb78a.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d4khh2xsi7kom"
-valid=false
+path="res://.godot/imported/radish_seeds.glb-459d4c2e19383d9290465720574bb4ba.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/radish_seeds.glb"
+dest_files=["res://.godot/imported/radish_seeds.glb-459d4c2e19383d9290465720574bb4ba.scn"]
 
 [params]
 

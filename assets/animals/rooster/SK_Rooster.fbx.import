@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bnsgd137kcsev"
-valid=false
+path="res://.godot/imported/SK_Rooster.fbx-699aeb6c697982c4a4340a1cb808aa6c.scn"
 
 [deps]
 
 source_file="res://assets/animals/rooster/SK_Rooster.fbx"
+dest_files=["res://.godot/imported/SK_Rooster.fbx-699aeb6c697982c4a4340a1cb808aa6c.scn"]
 
 [params]
 

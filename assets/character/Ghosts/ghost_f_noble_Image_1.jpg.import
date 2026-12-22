@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cmr7mv2tv036v"
-valid=false
+path="res://.godot/imported/ghost_f_noble_Image_1.jpg-e3cc716e0c0aa58936671d1c148383cd.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "def4af58b9c6a15f5932155efa74cb85"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Ghosts/ghost_f_noble_Image_1.jpg"
+dest_files=["res://.godot/imported/ghost_f_noble_Image_1.jpg-e3cc716e0c0aa58936671d1c148383cd.ctex"]
 
 [params]
 

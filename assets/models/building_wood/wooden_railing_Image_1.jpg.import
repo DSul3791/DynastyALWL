@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c7asnrspfswlg"
-valid=false
+path="res://.godot/imported/wooden_railing_Image_1.jpg-2a2c748c70eae4aec00b27f819d884c8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c8f84055992068b35a67b0174c838f80"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_wood/wooden_railing_Image_1.jpg"
+dest_files=["res://.godot/imported/wooden_railing_Image_1.jpg-2a2c748c70eae4aec00b27f819d884c8.ctex"]
 
 [params]
 

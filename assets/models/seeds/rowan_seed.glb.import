@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ccars13h8couv"
-valid=false
+path="res://.godot/imported/rowan_seed.glb-c9a669b608e5768d22741e065698a25f.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/rowan_seed.glb"
+dest_files=["res://.godot/imported/rowan_seed.glb-c9a669b608e5768d22741e065698a25f.scn"]
 
 [params]
 

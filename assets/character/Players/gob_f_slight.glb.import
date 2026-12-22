@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://drdkvf4tfk5p2"
-valid=false
+path="res://.godot/imported/gob_f_slight.glb-7108e369eeebd3cd09d1b27e00bd6352.scn"
 
 [deps]
 
 source_file="res://assets/character/Players/gob_f_slight.glb"
+dest_files=["res://.godot/imported/gob_f_slight.glb-7108e369eeebd3cd09d1b27e00bd6352.scn"]
 
 [params]
 

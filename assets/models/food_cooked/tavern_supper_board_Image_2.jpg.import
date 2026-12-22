@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://coq3cwaqjsfqh"
-valid=false
+path="res://.godot/imported/tavern_supper_board_Image_2.jpg-51066a03601a26986ea4e990042e979d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "e6dcb6c4feb1b4bb1ede09f758bf010c"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/tavern_supper_board_Image_2.jpg"
+dest_files=["res://.godot/imported/tavern_supper_board_Image_2.jpg-51066a03601a26986ea4e990042e979d.ctex"]
 
 [params]
 

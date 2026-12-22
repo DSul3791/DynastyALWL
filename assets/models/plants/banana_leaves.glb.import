@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c5jb8y5rfoygx"
-valid=false
+path="res://.godot/imported/banana_leaves.glb-b988b50a28ba43b00d46f1029f92cf65.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/banana_leaves.glb"
+dest_files=["res://.godot/imported/banana_leaves.glb-b988b50a28ba43b00d46f1029f92cf65.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://co6ven2dlb4xg"
-valid=false
+path="res://.godot/imported/gloomthistle_heads_Image_1.jpg-02bfc03f7f01623e1991707fba0bd5d2.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "1e7255dad5356cb3cafc5597b8789e17"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/gloomthistle_heads_Image_1.jpg"
+dest_files=["res://.godot/imported/gloomthistle_heads_Image_1.jpg-02bfc03f7f01623e1991707fba0bd5d2.ctex"]
 
 [params]
 

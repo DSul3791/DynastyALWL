@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ggu8jcjm3ypu"
-valid=false
+path="res://.godot/imported/padded_barding_Image_2.jpg-58f18211f3b46a8b6eaf927393f67dd0.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "fc51988489fd1c937beab21b3e18c9b2"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/padded_barding_Image_2.jpg"
+dest_files=["res://.godot/imported/padded_barding_Image_2.jpg-58f18211f3b46a8b6eaf927393f67dd0.ctex"]
 
 [params]
 

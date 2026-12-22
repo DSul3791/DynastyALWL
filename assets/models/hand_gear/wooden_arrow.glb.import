@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dpiylnd3m8hpv"
-valid=false
+path="res://.godot/imported/wooden_arrow.glb-a5df60210bd62056724db66f57f50240.scn"
 
 [deps]
 
 source_file="res://assets/models/hand_gear/wooden_arrow.glb"
+dest_files=["res://.godot/imported/wooden_arrow.glb-a5df60210bd62056724db66f57f50240.scn"]
 
 [params]
 

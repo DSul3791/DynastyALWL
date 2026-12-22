@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://duh5mx8i768p6"
-valid=false
+path="res://.godot/imported/birch_seeds.glb-6a904808bd2be3fccd054254796bdb06.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/birch_seeds.glb"
+dest_files=["res://.godot/imported/birch_seeds.glb-6a904808bd2be3fccd054254796bdb06.scn"]
 
 [params]
 

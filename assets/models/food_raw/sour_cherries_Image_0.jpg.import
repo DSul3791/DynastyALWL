@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://btmv3odngdfev"
-valid=false
+path="res://.godot/imported/sour_cherries_Image_0.jpg-cc26ab30235c21eadfe2bcdb1594c65c.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "02a7a093ecb19c4567b5ad52d9e1ce0d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/sour_cherries_Image_0.jpg"
+dest_files=["res://.godot/imported/sour_cherries_Image_0.jpg-cc26ab30235c21eadfe2bcdb1594c65c.ctex"]
 
 [params]
 

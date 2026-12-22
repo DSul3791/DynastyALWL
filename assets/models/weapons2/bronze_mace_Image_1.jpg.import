@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dlxwagw8ta50d"
-valid=false
+path="res://.godot/imported/bronze_mace_Image_1.jpg-11bebaf6b81ec97d223653177258ae14.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "1f7adc06c31769e0e24fb731ec825bc1"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons2/bronze_mace_Image_1.jpg"
+dest_files=["res://.godot/imported/bronze_mace_Image_1.jpg-11bebaf6b81ec97d223653177258ae14.ctex"]
 
 [params]
 

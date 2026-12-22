@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b3dkjskdpkn2g"
-valid=false
+path="res://.godot/imported/wooden_shelf_Image_2.jpg-81f9bd9eb8cdb3e2f6ae8e946d4b3188.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c92794793954cbb900b8a70ad758aa1f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/furniture/wooden_shelf_Image_2.jpg"
+dest_files=["res://.godot/imported/wooden_shelf_Image_2.jpg-81f9bd9eb8cdb3e2f6ae8e946d4b3188.ctex"]
 
 [params]
 

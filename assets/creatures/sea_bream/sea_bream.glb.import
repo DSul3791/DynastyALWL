@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cra0ngdes2qtd"
-valid=false
+path="res://.godot/imported/sea_bream.glb-237ef552bae0f091436c99ef56f1e806.scn"
 
 [deps]
 
 source_file="res://assets/creatures/sea_bream/sea_bream.glb"
+dest_files=["res://.godot/imported/sea_bream.glb-237ef552bae0f091436c99ef56f1e806.scn"]
 
 [params]
 

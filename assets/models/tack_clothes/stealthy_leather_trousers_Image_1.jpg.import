@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6pplqwks01ge"
-valid=false
+path="res://.godot/imported/stealthy_leather_trousers_Image_1.jpg-78619b6771edecbb95ae4dfc571dc220.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "57a03c440322b28d5e58f6976481dc87"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/stealthy_leather_trousers_Image_1.jpg"
+dest_files=["res://.godot/imported/stealthy_leather_trousers_Image_1.jpg-78619b6771edecbb95ae4dfc571dc220.ctex"]
 
 [params]
 

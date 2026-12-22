@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://6iayn22l25re"
-valid=false
+path="res://.godot/imported/spines_Image_2.jpg-cac76703a006ae90d26e68d981a60d28.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "2ff2ad592ec89d5ed4bf1e6c521f2ae1"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/spines_Image_2.jpg"
+dest_files=["res://.godot/imported/spines_Image_2.jpg-cac76703a006ae90d26e68d981a60d28.ctex"]
 
 [params]
 

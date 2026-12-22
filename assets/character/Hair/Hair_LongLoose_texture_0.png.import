@@ -3,7 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cli6pfuauxkrd"
-valid=false
+path.s3tc="res://.godot/imported/Hair_LongLoose_texture_0.png-fdc1339ada704a91fc6a2b2e92ea69fa.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 generator_parameters={
 "md5": "f88fae5ad143d16e2c9d12419f066884"
 }
@@ -11,6 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Hair/Hair_LongLoose_texture_0.png"
+dest_files=["res://.godot/imported/Hair_LongLoose_texture_0.png-fdc1339ada704a91fc6a2b2e92ea69fa.s3tc.ctex"]
 
 [params]
 

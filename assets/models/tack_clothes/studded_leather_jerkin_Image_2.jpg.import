@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://di2bph40447il"
-valid=false
+path="res://.godot/imported/studded_leather_jerkin_Image_2.jpg-d499407a89e88450a2a1f44350764bd8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "dfbeeb05c3043542a81aa6be1bef54e6"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/studded_leather_jerkin_Image_2.jpg"
+dest_files=["res://.godot/imported/studded_leather_jerkin_Image_2.jpg-d499407a89e88450a2a1f44350764bd8.ctex"]
 
 [params]
 

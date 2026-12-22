@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bu21qtsfpgxpd"
-valid=false
+path="res://.godot/imported/medlar.glb-429caa136c3b83917390ab68d2b1ab10.scn"
 
 [deps]
 
 source_file="res://assets/models/food_raw/medlar.glb"
+dest_files=["res://.godot/imported/medlar.glb-429caa136c3b83917390ab68d2b1ab10.scn"]
 
 [params]
 

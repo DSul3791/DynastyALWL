@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ic4d2m4xyghu"
-valid=false
+path="res://.godot/imported/honey_flowers.glb-844b86d02876eb6ec2e40c032a5ad8bf.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/honey_flowers.glb"
+dest_files=["res://.godot/imported/honey_flowers.glb-844b86d02876eb6ec2e40c032a5ad8bf.scn"]
 
 [params]
 

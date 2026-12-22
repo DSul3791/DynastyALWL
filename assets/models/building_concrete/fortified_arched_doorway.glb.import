@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ch7lbbsoawh0j"
-valid=false
+path="res://.godot/imported/fortified_arched_doorway.glb-1e56e3258ac45967024e8343e1b03bcc.scn"
 
 [deps]
 
 source_file="res://assets/models/building_concrete/fortified_arched_doorway.glb"
+dest_files=["res://.godot/imported/fortified_arched_doorway.glb-1e56e3258ac45967024e8343e1b03bcc.scn"]
 
 [params]
 

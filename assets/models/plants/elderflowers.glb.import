@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cnws6slf5576"
-valid=false
+path="res://.godot/imported/elderflowers.glb-1f3ad28465d144e4c6bdd1fad90dd1a7.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/elderflowers.glb"
+dest_files=["res://.godot/imported/elderflowers.glb-1f3ad28465d144e4c6bdd1fad90dd1a7.scn"]
 
 [params]
 

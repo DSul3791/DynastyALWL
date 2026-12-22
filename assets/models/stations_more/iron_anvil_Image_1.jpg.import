@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cejili5jvj0hl"
-valid=false
+path="res://.godot/imported/iron_anvil_Image_1.jpg-9c5191fdd453dadda499f31bf0c7759b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "83032b0df53de718bd809d06628d9091"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_more/iron_anvil_Image_1.jpg"
+dest_files=["res://.godot/imported/iron_anvil_Image_1.jpg-9c5191fdd453dadda499f31bf0c7759b.ctex"]
 
 [params]
 

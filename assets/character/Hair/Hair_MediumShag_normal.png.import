@@ -3,7 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dceipcnk8okod"
-valid=false
+path.s3tc="res://.godot/imported/Hair_MediumShag_normal.png-2799939e84ad1ca32b7c3818bb851479.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 generator_parameters={
 "md5": "b7c73f10be27df0c06a2339d4e7d2441"
 }
@@ -11,6 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Hair/Hair_MediumShag_normal.png"
+dest_files=["res://.godot/imported/Hair_MediumShag_normal.png-2799939e84ad1ca32b7c3818bb851479.s3tc.ctex"]
 
 [params]
 

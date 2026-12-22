@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bkeuh52bcqwxy"
-valid=false
+path="res://.godot/imported/parsnip_seeds.glb-f27880def023cee12aa08dcdcee93179.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/parsnip_seeds.glb"
+dest_files=["res://.godot/imported/parsnip_seeds.glb-f27880def023cee12aa08dcdcee93179.scn"]
 
 [params]
 

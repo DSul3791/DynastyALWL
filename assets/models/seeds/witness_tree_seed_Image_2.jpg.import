@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b72owohngbpkm"
-valid=false
+path="res://.godot/imported/witness_tree_seed_Image_2.jpg-7313aa578af9d8bf7073ee0f8f88244c.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "0bc1dc7c7928dff3b94ca1dfdf28ce62"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/witness_tree_seed_Image_2.jpg"
+dest_files=["res://.godot/imported/witness_tree_seed_Image_2.jpg-7313aa578af9d8bf7073ee0f8f88244c.ctex"]
 
 [params]
 

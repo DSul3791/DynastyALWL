@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://fb5q68frk5pp"
-valid=false
+path="res://.godot/imported/sea_buckthorn_berries_Image_2.jpg-5b2504f0ee8119e3f37b94cc38a2ad8f.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "40db6186fe2161d6724864bc5fb0480f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/sea_buckthorn_berries_Image_2.jpg"
+dest_files=["res://.godot/imported/sea_buckthorn_berries_Image_2.jpg-5b2504f0ee8119e3f37b94cc38a2ad8f.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dtlufr7yrxohg"
-valid=false
+path="res://.godot/imported/heather_seed_Image_1.jpg-12bda6461616d734d589987b286b8dc9.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "754f917e0a762e938986117e5d5738c6"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/heather_seed_Image_1.jpg"
+dest_files=["res://.godot/imported/heather_seed_Image_1.jpg-12bda6461616d734d589987b286b8dc9.ctex"]
 
 [params]
 

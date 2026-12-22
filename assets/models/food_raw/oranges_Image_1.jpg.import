@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cu5kj6g6gpj1k"
-valid=false
+path="res://.godot/imported/oranges_Image_1.jpg-01dd4d7fd4129caeb60384028268a766.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "30d895ae5230dd8578b26b041291af1b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/oranges_Image_1.jpg"
+dest_files=["res://.godot/imported/oranges_Image_1.jpg-01dd4d7fd4129caeb60384028268a766.ctex"]
 
 [params]
 

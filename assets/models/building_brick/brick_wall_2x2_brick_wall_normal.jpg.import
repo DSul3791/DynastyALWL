@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cy4fwsknpej6y"
-valid=false
+path="res://.godot/imported/brick_wall_2x2_brick_wall_normal.jpg-be461d4f2cbaaa16fa86575f6fa5faf6.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f6aca3170f012b8d1665a15e70d10c3d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_brick/brick_wall_2x2_brick_wall_normal.jpg"
+dest_files=["res://.godot/imported/brick_wall_2x2_brick_wall_normal.jpg-be461d4f2cbaaa16fa86575f6fa5faf6.ctex"]
 
 [params]
 

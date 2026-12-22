@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cqfm6i6sam0dj"
-valid=false
+path="res://.godot/imported/marlin_Image_1.jpg-e1d456a527831ff5274815a871d558c0.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b10c5e6f455c97a6d528a7289a373287"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/marlin/marlin_Image_1.jpg"
+dest_files=["res://.godot/imported/marlin_Image_1.jpg-e1d456a527831ff5274815a871d558c0.ctex"]
 
 [params]
 

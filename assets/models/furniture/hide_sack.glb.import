@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://baow4f22letpb"
-valid=false
+path="res://.godot/imported/hide_sack.glb-d1517604690f5f35b8c75b73ee30cb78.scn"
 
 [deps]
 
 source_file="res://assets/models/furniture/hide_sack.glb"
+dest_files=["res://.godot/imported/hide_sack.glb-d1517604690f5f35b8c75b73ee30cb78.scn"]
 
 [params]
 

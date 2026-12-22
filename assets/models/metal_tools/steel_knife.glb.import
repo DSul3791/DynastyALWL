@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bngpb3e6lq8s7"
-valid=false
+path="res://.godot/imported/steel_knife.glb-dcd9a7ea79fda3051f878ef2ed3e4080.scn"
 
 [deps]
 
 source_file="res://assets/models/metal_tools/steel_knife.glb"
+dest_files=["res://.godot/imported/steel_knife.glb-dcd9a7ea79fda3051f878ef2ed3e4080.scn"]
 
 [params]
 

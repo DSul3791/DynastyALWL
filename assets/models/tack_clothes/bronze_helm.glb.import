@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ymjlio7i82dy"
-valid=false
+path="res://.godot/imported/bronze_helm.glb-ec84b7d048a7f79fcee44a52c02815e9.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/bronze_helm.glb"
+dest_files=["res://.godot/imported/bronze_helm.glb-ec84b7d048a7f79fcee44a52c02815e9.scn"]
 
 [params]
 

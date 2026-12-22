@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cot0f2scdo2tm"
-valid=false
+path="res://.godot/imported/fish.glb-50fe8c68f12ff430129a0ceefee52b9d.scn"
 
 [deps]
 
 source_file="res://assets/models/resources_first/fish.glb"
+dest_files=["res://.godot/imported/fish.glb-50fe8c68f12ff430129a0ceefee52b9d.scn"]
 
 [params]
 

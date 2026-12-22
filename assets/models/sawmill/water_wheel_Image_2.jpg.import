@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cgwybl58ky8dq"
-valid=false
+path="res://.godot/imported/water_wheel_Image_2.jpg-f47f22c0c2ac0eb3c9b315e1a8d194ef.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "0df19ce29527de318b043fc8d288fe34"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/sawmill/water_wheel_Image_2.jpg"
+dest_files=["res://.godot/imported/water_wheel_Image_2.jpg-f47f22c0c2ac0eb3c9b315e1a8d194ef.ctex"]
 
 [params]
 

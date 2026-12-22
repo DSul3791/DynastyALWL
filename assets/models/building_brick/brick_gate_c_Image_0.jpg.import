@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bijfj7c3hxshg"
-valid=false
+path="res://.godot/imported/brick_gate_c_Image_0.jpg-066e9d05e19d8d803fa2bfcc19e78080.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7dc78f30e824ae1ce2398833aa7611c8"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_brick/brick_gate_c_Image_0.jpg"
+dest_files=["res://.godot/imported/brick_gate_c_Image_0.jpg-066e9d05e19d8d803fa2bfcc19e78080.ctex"]
 
 [params]
 

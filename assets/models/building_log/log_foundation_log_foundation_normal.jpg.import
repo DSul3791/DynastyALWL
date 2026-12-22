@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dfsvfo0w0sjwh"
-valid=false
+path="res://.godot/imported/log_foundation_log_foundation_normal.jpg-899a4a59f32cac5b58c1a8d1846afcfc.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "1a413d6c8dee95c165e719aa1f0feb2f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_log/log_foundation_log_foundation_normal.jpg"
+dest_files=["res://.godot/imported/log_foundation_log_foundation_normal.jpg-899a4a59f32cac5b58c1a8d1846afcfc.ctex"]
 
 [params]
 

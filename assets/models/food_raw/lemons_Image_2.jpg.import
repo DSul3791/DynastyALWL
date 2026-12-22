@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d10tntnjc405j"
-valid=false
+path="res://.godot/imported/lemons_Image_2.jpg-1556f250ec223e53216876873afb0ce1.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "721bc5e63abb4c8d186b7f49fcede567"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/lemons_Image_2.jpg"
+dest_files=["res://.godot/imported/lemons_Image_2.jpg-1556f250ec223e53216876873afb0ce1.ctex"]
 
 [params]
 

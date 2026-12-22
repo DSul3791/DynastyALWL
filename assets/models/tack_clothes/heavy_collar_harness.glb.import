@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://doojifvr3vh37"
-valid=false
+path="res://.godot/imported/heavy_collar_harness.glb-acf06ba1648ba115cab3885445a2904d.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/heavy_collar_harness.glb"
+dest_files=["res://.godot/imported/heavy_collar_harness.glb-acf06ba1648ba115cab3885445a2904d.scn"]
 
 [params]
 

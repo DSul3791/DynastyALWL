@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://btfko06wmbk38"
-valid=false
+path="res://.godot/imported/lapidivorax_Image_2.jpg-e70032d776a057191387ae0afa6fd404.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "64f60774f47eaed67f0fef62295f2654"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/lapidivorax/lapidivorax_Image_2.jpg"
+dest_files=["res://.godot/imported/lapidivorax_Image_2.jpg-e70032d776a057191387ae0afa6fd404.ctex"]
 
 [params]
 

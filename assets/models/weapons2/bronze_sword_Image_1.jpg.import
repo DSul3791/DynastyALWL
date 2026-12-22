@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://i61jqxqesd7x"
-valid=false
+path="res://.godot/imported/bronze_sword_Image_1.jpg-e4f5e63dc421b76626091ec1a288ef34.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "427a106d450315ebb86a09dd7b57fee0"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons2/bronze_sword_Image_1.jpg"
+dest_files=["res://.godot/imported/bronze_sword_Image_1.jpg-e4f5e63dc421b76626091ec1a288ef34.ctex"]
 
 [params]
 

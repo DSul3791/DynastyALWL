@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cd41r4g7lqumk"
-valid=false
+path="res://.godot/imported/straw_hat_texture_0.jpg-571c3ead8615e4206b8d76466eed70d1.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "51552031b89bbb842fa6efd1e327020c"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/straw_hat_texture_0.jpg"
+dest_files=["res://.godot/imported/straw_hat_texture_0.jpg-571c3ead8615e4206b8d76466eed70d1.ctex"]
 
 [params]
 

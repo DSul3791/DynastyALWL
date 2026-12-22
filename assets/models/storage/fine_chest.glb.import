@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://be0aoct07lxav"
-valid=false
+path="res://.godot/imported/fine_chest.glb-b0d9981ffecd05212360c7982bfd63e3.scn"
 
 [deps]
 
 source_file="res://assets/models/storage/fine_chest.glb"
+dest_files=["res://.godot/imported/fine_chest.glb-b0d9981ffecd05212360c7982bfd63e3.scn"]
 
 [params]
 

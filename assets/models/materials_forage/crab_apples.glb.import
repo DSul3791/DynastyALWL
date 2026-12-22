@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://um18lwbms4l2"
-valid=false
+path="res://.godot/imported/crab_apples.glb-1d06f66773291e10eb4eb7aedc97a556.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/crab_apples.glb"
+dest_files=["res://.godot/imported/crab_apples.glb-1d06f66773291e10eb4eb7aedc97a556.scn"]
 
 [params]
 

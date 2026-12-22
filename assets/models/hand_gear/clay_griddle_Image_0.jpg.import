@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bdxx2cg1mk86"
-valid=false
+path="res://.godot/imported/clay_griddle_Image_0.jpg-13ba5f51621191462d6319b998671467.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "29b173100a9774cf7e14d651fdf8fc06"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/clay_griddle_Image_0.jpg"
+dest_files=["res://.godot/imported/clay_griddle_Image_0.jpg-13ba5f51621191462d6319b998671467.ctex"]
 
 [params]
 

@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dev60750ftnwa"
-valid=false
+path="res://.godot/imported/T_Lion_Body.png-eef37f139549b8b80ee0a8a8ce90886a.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/lion/Textures/T_Lion_Body.png"
+dest_files=["res://.godot/imported/T_Lion_Body.png-eef37f139549b8b80ee0a8a8ce90886a.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://fpqyrmrrj1wm"
-valid=false
+path="res://.godot/imported/barley_seeds.glb-33e87ab7a8cb8f1572c87f671697845c.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/barley_seeds.glb"
+dest_files=["res://.godot/imported/barley_seeds.glb-33e87ab7a8cb8f1572c87f671697845c.scn"]
 
 [params]
 

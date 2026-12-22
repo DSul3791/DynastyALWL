@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://lb1qwlfr4e7j"
-valid=false
+path="res://.godot/imported/rowan_berries.glb-db8fc648e4620c6bb01205c5c8074eaa.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/rowan_berries.glb"
+dest_files=["res://.godot/imported/rowan_berries.glb-db8fc648e4620c6bb01205c5c8074eaa.scn"]
 
 [params]
 

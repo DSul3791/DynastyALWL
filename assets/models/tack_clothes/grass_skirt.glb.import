@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b6uordppm5grs"
-valid=false
+path="res://.godot/imported/grass_skirt.glb-520d8e6da278ec8088f130a72e8b4e2e.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/grass_skirt.glb"
+dest_files=["res://.godot/imported/grass_skirt.glb-520d8e6da278ec8088f130a72e8b4e2e.scn"]
 
 [params]
 

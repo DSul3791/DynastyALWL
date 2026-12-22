@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvnpia856234b"
-valid=false
+path="res://.godot/imported/copper_ore_Image_2.jpg-0c27612f1a72c145a4e0593753077c8a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b1bf96bbbbf990517fc4c47e9816647e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/resources_first/copper_ore_Image_2.jpg"
+dest_files=["res://.godot/imported/copper_ore_Image_2.jpg-0c27612f1a72c145a4e0593753077c8a.ctex"]
 
 [params]
 

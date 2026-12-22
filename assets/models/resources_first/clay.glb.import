@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ddx8ppmykldm4"
-valid=false
+path="res://.godot/imported/clay.glb-8f824538fb70bda26576ac7d62a41bd5.scn"
 
 [deps]
 
 source_file="res://assets/models/resources_first/clay.glb"
+dest_files=["res://.godot/imported/clay.glb-8f824538fb70bda26576ac7d62a41bd5.scn"]
 
 [params]
 

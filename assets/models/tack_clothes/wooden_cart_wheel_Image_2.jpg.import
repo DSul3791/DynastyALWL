@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bimkooq48fqiq"
-valid=false
+path="res://.godot/imported/wooden_cart_wheel_Image_2.jpg-651d3ccddbce67dc13c9f06e2d8e0153.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "aca70ba2b9016130825b1ab9950945cd"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/wooden_cart_wheel_Image_2.jpg"
+dest_files=["res://.godot/imported/wooden_cart_wheel_Image_2.jpg-651d3ccddbce67dc13c9f06e2d8e0153.ctex"]
 
 [params]
 

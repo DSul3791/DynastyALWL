@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://tleohboggklc"
-valid=false
+path="res://.godot/imported/soap_Image_1.jpg-784f2a98bef1fe0855823b39c0093793.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "03d598721acd1bfd49872a3649850ff5"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/soap_Image_1.jpg"
+dest_files=["res://.godot/imported/soap_Image_1.jpg-784f2a98bef1fe0855823b39c0093793.ctex"]
 
 [params]
 

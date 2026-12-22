@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cyk0m7un5ilbu"
-valid=false
+path="res://.godot/imported/everember_seed.glb-5b7461f542092a6f6201b63813b3d2c2.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/everember_seed.glb"
+dest_files=["res://.godot/imported/everember_seed.glb-5b7461f542092a6f6201b63813b3d2c2.scn"]
 
 [params]
 

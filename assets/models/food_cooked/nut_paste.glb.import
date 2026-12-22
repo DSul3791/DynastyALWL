@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://be8kxv1xkgx37"
-valid=false
+path="res://.godot/imported/nut_paste.glb-dfea522b79a2cb559c138c57acbbd954.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/nut_paste.glb"
+dest_files=["res://.godot/imported/nut_paste.glb-dfea522b79a2cb559c138c57acbbd954.scn"]
 
 [params]
 

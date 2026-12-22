@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://pegjal7vipb3"
-valid=false
+path="res://.godot/imported/canopy_bed_Image_2.jpg-a67461664d4227d45e8b95b93fb0d25e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "64edb4d63d506e09edda7a4d91bb751e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/furniture/canopy_bed_Image_2.jpg"
+dest_files=["res://.godot/imported/canopy_bed_Image_2.jpg-a67461664d4227d45e8b95b93fb0d25e.ctex"]
 
 [params]
 

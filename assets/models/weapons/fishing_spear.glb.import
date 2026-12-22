@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b5rw8i3bwoalj"
-valid=false
+path="res://.godot/imported/fishing_spear.glb-eb29814e7e45ee7b58ed0fdc7ce4efcd.scn"
 
 [deps]
 
 source_file="res://assets/models/weapons/fishing_spear.glb"
+dest_files=["res://.godot/imported/fishing_spear.glb-eb29814e7e45ee7b58ed0fdc7ce4efcd.scn"]
 
 [params]
 

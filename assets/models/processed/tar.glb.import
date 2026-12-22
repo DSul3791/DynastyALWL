@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://qsbcdykechsr"
-valid=false
+path="res://.godot/imported/tar.glb-0bc3c35e1f04594ce60c72f41a2e7826.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/tar.glb"
+dest_files=["res://.godot/imported/tar.glb-0bc3c35e1f04594ce60c72f41a2e7826.scn"]
 
 [params]
 

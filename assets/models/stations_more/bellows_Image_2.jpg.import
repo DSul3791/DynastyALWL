@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dx5kn4ldj500o"
-valid=false
+path="res://.godot/imported/bellows_Image_2.jpg-3a36b9535a15c4e3bc790cef797bd420.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "703148625142ea1a6016b4867bf8a868"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_more/bellows_Image_2.jpg"
+dest_files=["res://.godot/imported/bellows_Image_2.jpg-3a36b9535a15c4e3bc790cef797bd420.ctex"]
 
 [params]
 

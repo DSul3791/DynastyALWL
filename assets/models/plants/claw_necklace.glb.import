@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d0u0lnmvbe87g"
-valid=false
+path="res://.godot/imported/claw_necklace.glb-9ad2a9108acceca392d778b6959c7dd3.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/claw_necklace.glb"
+dest_files=["res://.godot/imported/claw_necklace.glb-9ad2a9108acceca392d778b6959c7dd3.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3ddwkdpryxsf"
-valid=false
+path="res://.godot/imported/lumber_beech_Image_0.jpg-37cd6c391cc8981b3e75f4c486c0d9c9.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "49172f95c73c1fc2df6a840d9970f963"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_beech_Image_0.jpg"
+dest_files=["res://.godot/imported/lumber_beech_Image_0.jpg-37cd6c391cc8981b3e75f4c486c0d9c9.ctex"]
 
 [params]
 

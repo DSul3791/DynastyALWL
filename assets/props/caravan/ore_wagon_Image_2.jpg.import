@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bbdhmvxn1akq1"
-valid=false
+path="res://.godot/imported/ore_wagon_Image_2.jpg-9bf3ba7df3a0cb1324ec2cf346d55da1.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "2da4de92eb09f9aeb44fe153ef584b13"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props/caravan/ore_wagon_Image_2.jpg"
+dest_files=["res://.godot/imported/ore_wagon_Image_2.jpg-9bf3ba7df3a0cb1324ec2cf346d55da1.ctex"]
 
 [params]
 

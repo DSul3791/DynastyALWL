@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://v2jfan27p434"
-valid=false
+path="res://.godot/imported/wispbloom_seed.glb-5290f800ed1ade2b8ce0dae27efedac5.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/wispbloom_seed.glb"
+dest_files=["res://.godot/imported/wispbloom_seed.glb-5290f800ed1ade2b8ce0dae27efedac5.scn"]
 
 [params]
 

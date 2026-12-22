@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://57cxbiy60k0m"
-valid=false
+path="res://.godot/imported/lumber_maple_Image_0.jpg-6bfe532bf9feff96ad4a999f5f088e94.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "0a7219f3c108084475f4b51553702fd4"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_maple_Image_0.jpg"
+dest_files=["res://.godot/imported/lumber_maple_Image_0.jpg-6bfe532bf9feff96ad4a999f5f088e94.ctex"]
 
 [params]
 

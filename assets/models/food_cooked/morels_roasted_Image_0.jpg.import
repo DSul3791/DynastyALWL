@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bqahqkm5oki63"
-valid=false
+path="res://.godot/imported/morels_roasted_Image_0.jpg-a59923664f2b812a3a02eef53715d004.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "dc8ce77befd17adfe9897c98446d7bf9"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/morels_roasted_Image_0.jpg"
+dest_files=["res://.godot/imported/morels_roasted_Image_0.jpg-a59923664f2b812a3a02eef53715d004.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b6nhp7q788wou"
-valid=false
+path="res://.godot/imported/hawthorn_seed_Image_2.jpg-56f7ca0cc79e16ac9e719df576f2ffcd.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "47673aee560a3e002055b544daf16e97"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/hawthorn_seed_Image_2.jpg"
+dest_files=["res://.godot/imported/hawthorn_seed_Image_2.jpg-56f7ca0cc79e16ac9e719df576f2ffcd.ctex"]
 
 [params]
 

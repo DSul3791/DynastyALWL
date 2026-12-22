@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dt3k7gnhkat24"
-valid=false
+path="res://.godot/imported/quill_Image_1.jpg-045d23819603479cb8a8fd269bd64a50.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "2417c6c64d66aa3c32990f35bd5f0d64"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/quill_Image_1.jpg"
+dest_files=["res://.godot/imported/quill_Image_1.jpg-045d23819603479cb8a8fd269bd64a50.ctex"]
 
 [params]
 

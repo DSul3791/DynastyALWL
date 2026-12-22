@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cogyf6bdhgv56"
-valid=false
+path="res://.godot/imported/beam_witness_tree_Image_0.jpg-b709b7979557ca659441128bebb369c7.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "94ac0f5db95e7bd17722e53c576e8b3f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_witness_tree_Image_0.jpg"
+dest_files=["res://.godot/imported/beam_witness_tree_Image_0.jpg-b709b7979557ca659441128bebb369c7.ctex"]
 
 [params]
 

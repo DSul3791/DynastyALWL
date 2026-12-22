@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c25a1wxefyu40"
-valid=false
+path="res://.godot/imported/hardwood_seeds.glb-242c907e90b0db4e928395aa69a32c97.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/hardwood_seeds.glb"
+dest_files=["res://.godot/imported/hardwood_seeds.glb-242c907e90b0db4e928395aa69a32c97.scn"]
 
 [params]
 

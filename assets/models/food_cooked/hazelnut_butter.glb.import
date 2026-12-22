@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dci6rokba4xud"
-valid=false
+path="res://.godot/imported/hazelnut_butter.glb-84c757525e765ca5db6c517293a4d11d.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/hazelnut_butter.glb"
+dest_files=["res://.godot/imported/hazelnut_butter.glb-84c757525e765ca5db6c517293a4d11d.scn"]
 
 [params]
 

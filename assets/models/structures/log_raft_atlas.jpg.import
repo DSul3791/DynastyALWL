@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://brgo6w56witjf"
-valid=false
+path="res://.godot/imported/log_raft_atlas.jpg-bc06c7089d84ef49a0efc6b6a3659746.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "815366f3ef360b5ff8eb7958a943f66a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/structures/log_raft_atlas.jpg"
+dest_files=["res://.godot/imported/log_raft_atlas.jpg-bc06c7089d84ef49a0efc6b6a3659746.ctex"]
 
 [params]
 

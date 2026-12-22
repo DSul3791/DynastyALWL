@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://6s6w26c506wk"
-valid=false
+path="res://.godot/imported/padded_horse_blanket_Image_1.jpg-c043da7df274783124b041cb8abc5cb6.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "bbb7aec8ff0c192b2e73fb9bb4aa79aa"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/padded_horse_blanket_Image_1.jpg"
+dest_files=["res://.godot/imported/padded_horse_blanket_Image_1.jpg-c043da7df274783124b041cb8abc5cb6.ctex"]
 
 [params]
 

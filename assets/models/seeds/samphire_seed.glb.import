@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ckuxvqycwrf60"
-valid=false
+path="res://.godot/imported/samphire_seed.glb-e38a8f8cd9e4a96b834a891d7a81dd20.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/samphire_seed.glb"
+dest_files=["res://.godot/imported/samphire_seed.glb-e38a8f8cd9e4a96b834a891d7a81dd20.scn"]
 
 [params]
 

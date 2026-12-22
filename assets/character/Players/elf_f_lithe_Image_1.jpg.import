@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvhxnoltxx4n6"
-valid=false
+path="res://.godot/imported/elf_f_lithe_Image_1.jpg-6a39b23f1b7b0a21ddfc0870a0d8824e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a7ee9849e0a3ce7ba7324854c472592e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Players/elf_f_lithe_Image_1.jpg"
+dest_files=["res://.godot/imported/elf_f_lithe_Image_1.jpg-6a39b23f1b7b0a21ddfc0870a0d8824e.ctex"]
 
 [params]
 

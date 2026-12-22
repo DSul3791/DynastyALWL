@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bbtpvrrjant8i"
-valid=false
+path="res://.godot/imported/wooden_pin_Image_2.jpg-bba8c8056e3d6ba9568468ca0734464c.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "dc64decc10fed6b712dc10f0a5a0d368"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/wooden_pin_Image_2.jpg"
+dest_files=["res://.godot/imported/wooden_pin_Image_2.jpg-bba8c8056e3d6ba9568468ca0734464c.ctex"]
 
 [params]
 

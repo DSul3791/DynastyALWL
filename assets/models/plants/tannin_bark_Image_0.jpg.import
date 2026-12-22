@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bmlt6w3btoq8s"
-valid=false
+path="res://.godot/imported/tannin_bark_Image_0.jpg-b6544a3a2e4969d309a6e5658be55dd0.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "9fed260a80c70dc2bd43c67d75e24495"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/tannin_bark_Image_0.jpg"
+dest_files=["res://.godot/imported/tannin_bark_Image_0.jpg-b6544a3a2e4969d309a6e5658be55dd0.ctex"]
 
 [params]
 

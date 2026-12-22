@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d06l8ckmmllyi"
-valid=false
+path="res://.godot/imported/seeds_Image_0.jpg-f0a01e9dbe943f0cbb154ede47cefd67.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "330ae8dc89d2f87908226f01d62b059b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/seeds_Image_0.jpg"
+dest_files=["res://.godot/imported/seeds_Image_0.jpg-f0a01e9dbe943f0cbb154ede47cefd67.ctex"]
 
 [params]
 

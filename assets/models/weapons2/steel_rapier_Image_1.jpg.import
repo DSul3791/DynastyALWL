@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b2m2qgyf7odus"
-valid=false
+path="res://.godot/imported/steel_rapier_Image_1.jpg-8ffcf0d63c6808167a33fd6a6b0ec567.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "84af5887a4bc0b05f2034e017c69a0fa"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons2/steel_rapier_Image_1.jpg"
+dest_files=["res://.godot/imported/steel_rapier_Image_1.jpg-8ffcf0d63c6808167a33fd6a6b0ec567.ctex"]
 
 [params]
 

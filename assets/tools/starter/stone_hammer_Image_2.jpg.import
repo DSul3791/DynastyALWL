@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bdj3jytsrhwj1"
-valid=false
+path="res://.godot/imported/stone_hammer_Image_2.jpg-78a4992176fe2aa94da07ac3a1c5357e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "bdf90249fb21d58ee57c413f3b1fd418"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/tools/starter/stone_hammer_Image_2.jpg"
+dest_files=["res://.godot/imported/stone_hammer_Image_2.jpg-78a4992176fe2aa94da07ac3a1c5357e.ctex"]
 
 [params]
 

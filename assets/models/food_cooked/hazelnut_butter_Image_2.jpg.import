@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://e4a101n3yc6b"
-valid=false
+path="res://.godot/imported/hazelnut_butter_Image_2.jpg-ea1f24b9be5958c97052b427cf891808.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7429f84a22b303d69a3263a039fcea7d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/hazelnut_butter_Image_2.jpg"
+dest_files=["res://.godot/imported/hazelnut_butter_Image_2.jpg-ea1f24b9be5958c97052b427cf891808.ctex"]
 
 [params]
 

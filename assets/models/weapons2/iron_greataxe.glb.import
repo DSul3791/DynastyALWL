@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dx04b5aii85b8"
-valid=false
+path="res://.godot/imported/iron_greataxe.glb-252de03cd184324c88d96267b25d5c73.scn"
 
 [deps]
 
 source_file="res://assets/models/weapons2/iron_greataxe.glb"
+dest_files=["res://.godot/imported/iron_greataxe.glb-252de03cd184324c88d96267b25d5c73.scn"]
 
 [params]
 

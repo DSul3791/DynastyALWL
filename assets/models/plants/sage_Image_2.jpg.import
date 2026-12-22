@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://do6ty2r8o3nsv"
-valid=false
+path="res://.godot/imported/sage_Image_2.jpg-d61a8048b07d38b443d0078000ac2f13.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "15d987b16da880c6e4532eae18d46b79"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/sage_Image_2.jpg"
+dest_files=["res://.godot/imported/sage_Image_2.jpg-d61a8048b07d38b443d0078000ac2f13.ctex"]
 
 [params]
 

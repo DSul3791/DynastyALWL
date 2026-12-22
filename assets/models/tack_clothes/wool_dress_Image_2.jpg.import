@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cayymh0l6ninw"
-valid=false
+path="res://.godot/imported/wool_dress_Image_2.jpg-b0067001b4f1f9a0f1aa2899f4e1079b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c9e086fcc479f8ffd013d3c0e211e496"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/wool_dress_Image_2.jpg"
+dest_files=["res://.godot/imported/wool_dress_Image_2.jpg-b0067001b4f1f9a0f1aa2899f4e1079b.ctex"]
 
 [params]
 

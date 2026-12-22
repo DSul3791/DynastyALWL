@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bva5dx3u8kj6h"
-valid=false
+path="res://.godot/imported/gloaming_star_seed_Image_0.jpg-90931d58abea4d8dff50e5c69cd7336c.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "5c2ed7cfd31ac51a0bb734a9661fd3c8"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/gloaming_star_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/gloaming_star_seed_Image_0.jpg-90931d58abea4d8dff50e5c69cd7336c.ctex"]
 
 [params]
 

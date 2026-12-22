@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bcfdpmi70638g"
-valid=false
+path="res://.godot/imported/iron_greatsword_Image_0.jpg-d3dc02f3c1cebdc1af673c84fc126f45.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "290354ea8d9cc029e324ef41d908fcfd"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons2/iron_greatsword_Image_0.jpg"
+dest_files=["res://.godot/imported/iron_greatsword_Image_0.jpg-d3dc02f3c1cebdc1af673c84fc126f45.ctex"]
 
 [params]
 

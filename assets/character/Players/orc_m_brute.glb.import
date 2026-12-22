@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://i3jn1i43nnb4"
-valid=false
+path="res://.godot/imported/orc_m_brute.glb-e312ed9aac6d5343c4ad5b1b1da22f97.scn"
 
 [deps]
 
 source_file="res://assets/character/Players/orc_m_brute.glb"
+dest_files=["res://.godot/imported/orc_m_brute.glb-e312ed9aac6d5343c4ad5b1b1da22f97.scn"]
 
 [params]
 

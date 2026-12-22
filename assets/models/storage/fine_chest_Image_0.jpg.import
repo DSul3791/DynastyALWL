@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dha4arsvyoxh8"
-valid=false
+path="res://.godot/imported/fine_chest_Image_0.jpg-c926d8048786c401107aa82c9a6feab9.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "3466eddff306f061d9587d8a4713768f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/storage/fine_chest_Image_0.jpg"
+dest_files=["res://.godot/imported/fine_chest_Image_0.jpg-c926d8048786c401107aa82c9a6feab9.ctex"]
 
 [params]
 

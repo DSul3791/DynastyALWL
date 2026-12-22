@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dei7afrgwu8t5"
-valid=false
+path="res://.godot/imported/wooden_roof_valley_roof_section_base.jpg-def6a967c90f307142846e570b590c6c.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "ae69d23688e6d244569c11172c6fbb37"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_wood/wooden_roof_valley_roof_section_base.jpg"
+dest_files=["res://.godot/imported/wooden_roof_valley_roof_section_base.jpg-def6a967c90f307142846e570b590c6c.ctex"]
 
 [params]
 

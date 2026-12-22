@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ufm6gth60ws"
-valid=false
+path="res://.godot/imported/wispbloom_seed_Image_1.jpg-7ba741ed3102499a2a2e47c50c29fad6.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "754f917e0a762e938986117e5d5738c6"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/wispbloom_seed_Image_1.jpg"
+dest_files=["res://.godot/imported/wispbloom_seed_Image_1.jpg-7ba741ed3102499a2a2e47c50c29fad6.ctex"]
 
 [params]
 

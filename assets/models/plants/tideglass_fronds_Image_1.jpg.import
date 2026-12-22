@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://t3xfjvt1c5lv"
-valid=false
+path="res://.godot/imported/tideglass_fronds_Image_1.jpg-9b801705d33e3b02323ef7128348cc53.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "2f5d206c54fe1ba292bab26e93eaf1af"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/tideglass_fronds_Image_1.jpg"
+dest_files=["res://.godot/imported/tideglass_fronds_Image_1.jpg-9b801705d33e3b02323ef7128348cc53.ctex"]
 
 [params]
 

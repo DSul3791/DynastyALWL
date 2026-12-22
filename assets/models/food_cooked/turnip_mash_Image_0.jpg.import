@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ykbsw6rufb8c"
-valid=false
+path="res://.godot/imported/turnip_mash_Image_0.jpg-ce11eed445be04247dad48e05d15f457.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "4636697a79780bf63dcd2c15fcdd56ba"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/turnip_mash_Image_0.jpg"
+dest_files=["res://.godot/imported/turnip_mash_Image_0.jpg-ce11eed445be04247dad48e05d15f457.ctex"]
 
 [params]
 

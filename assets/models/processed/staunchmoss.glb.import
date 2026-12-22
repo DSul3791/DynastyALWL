@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://e0xrfll0kakj"
-valid=false
+path="res://.godot/imported/staunchmoss.glb-4e856b781095c3514f02af4c3dfd1625.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/staunchmoss.glb"
+dest_files=["res://.godot/imported/staunchmoss.glb-4e856b781095c3514f02af4c3dfd1625.scn"]
 
 [params]
 

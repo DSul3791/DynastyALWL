@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dwau7jk4x4kc2"
-valid=false
+path="res://.godot/imported/stone_lamp_post_Image_0.jpg-9ac24813b618abe8582553e102be3b5f.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "2f52e342c3e9bbdcf94eb5f419418408"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/lights/stone_lamp_post_Image_0.jpg"
+dest_files=["res://.godot/imported/stone_lamp_post_Image_0.jpg-9ac24813b618abe8582553e102be3b5f.ctex"]
 
 [params]
 

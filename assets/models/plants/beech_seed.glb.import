@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://vmvtx64tinu7"
-valid=false
+path="res://.godot/imported/beech_seed.glb-428858fe637f124e2b20292d8dcb14a3.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/beech_seed.glb"
+dest_files=["res://.godot/imported/beech_seed.glb-428858fe637f124e2b20292d8dcb14a3.scn"]
 
 [params]
 

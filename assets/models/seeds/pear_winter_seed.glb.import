@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bygln4spndd3r"
-valid=false
+path="res://.godot/imported/pear_winter_seed.glb-85d446bf567239a7c00b86dc28dacf0e.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/pear_winter_seed.glb"
+dest_files=["res://.godot/imported/pear_winter_seed.glb-85d446bf567239a7c00b86dc28dacf0e.scn"]
 
 [params]
 

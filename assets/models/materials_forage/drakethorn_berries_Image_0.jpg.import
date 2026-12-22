@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ches3rr3kl2vx"
-valid=false
+path="res://.godot/imported/drakethorn_berries_Image_0.jpg-bd59a05ea8205de7ef6aff4d0622325a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "32c263c106f09bb05815bcdf337fbda2"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/drakethorn_berries_Image_0.jpg"
+dest_files=["res://.godot/imported/drakethorn_berries_Image_0.jpg-bd59a05ea8205de7ef6aff4d0622325a.ctex"]
 
 [params]
 

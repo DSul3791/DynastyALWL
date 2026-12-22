@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://0kdrkjbo3goq"
-valid=false
+path="res://.godot/imported/iron_cauldron_Image_1.jpg-d80de80e3bf8b2589a3ecfe7ccd66a58.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "1cb6ade26a259c6c5dba09b4d17ec271"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/iron_cauldron_Image_1.jpg"
+dest_files=["res://.godot/imported/iron_cauldron_Image_1.jpg-d80de80e3bf8b2589a3ecfe7ccd66a58.ctex"]
 
 [params]
 

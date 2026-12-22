@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0fubj13qbmv6"
-valid=false
+path="res://.godot/imported/herb_antidote_Image_2.jpg-c7cdb455da6eecea8e8b799d856d554e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "5bac7cca5b068b6a2c36558df14ee2b6"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/herb_antidote_Image_2.jpg"
+dest_files=["res://.godot/imported/herb_antidote_Image_2.jpg-c7cdb455da6eecea8e8b799d856d554e.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c8f5t61iw3qfp"
-valid=false
+path="res://.godot/imported/beam_willow_Image_2.jpg-2d230183f9014790104b140480d46be0.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "af0ce53eff8581b9cc33a949879134d7"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_willow_Image_2.jpg"
+dest_files=["res://.godot/imported/beam_willow_Image_2.jpg-2d230183f9014790104b140480d46be0.ctex"]
 
 [params]
 

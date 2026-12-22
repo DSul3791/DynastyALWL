@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cr2328x2kidsb"
-valid=false
+path="res://.godot/imported/lumber_everember_Image_0.jpg-1ce4c8ea518902220a594910c6bce7a6.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "28cc73c580f5e88d23302341bb1a2552"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_everember_Image_0.jpg"
+dest_files=["res://.godot/imported/lumber_everember_Image_0.jpg-1ce4c8ea518902220a594910c6bce7a6.ctex"]
 
 [params]
 

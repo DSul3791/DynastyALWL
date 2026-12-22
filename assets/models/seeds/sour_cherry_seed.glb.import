@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bpkrg45x3mhof"
-valid=false
+path="res://.godot/imported/sour_cherry_seed.glb-c13acebba4b58049c4b082b20469fef5.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/sour_cherry_seed.glb"
+dest_files=["res://.godot/imported/sour_cherry_seed.glb-c13acebba4b58049c4b082b20469fef5.scn"]
 
 [params]
 

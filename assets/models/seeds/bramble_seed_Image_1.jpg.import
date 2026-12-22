@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d2qya7hue1scg"
-valid=false
+path="res://.godot/imported/bramble_seed_Image_1.jpg-623a4ab8fc339fdf9170334cf9d7fb1e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "754f917e0a762e938986117e5d5738c6"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/bramble_seed_Image_1.jpg"
+dest_files=["res://.godot/imported/bramble_seed_Image_1.jpg-623a4ab8fc339fdf9170334cf9d7fb1e.ctex"]
 
 [params]
 

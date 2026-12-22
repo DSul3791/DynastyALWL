@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cjx4y5gh7sg4i"
-valid=false
+path="res://.godot/imported/leather_satchel_Image_1.jpg-69441583fa04411a5aa1ba60298d9c03.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f10e44c13d2cacc72be5e204a8cb363a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/leather_satchel_Image_1.jpg"
+dest_files=["res://.godot/imported/leather_satchel_Image_1.jpg-69441583fa04411a5aa1ba60298d9c03.ctex"]
 
 [params]
 

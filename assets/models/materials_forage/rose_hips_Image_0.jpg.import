@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d1y4l5g6obpri"
-valid=false
+path="res://.godot/imported/rose_hips_Image_0.jpg-9b1eb28a5c97855b053b3d520bcb5642.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "48b9ec8a1d364109cdc57acfa196c9e4"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/rose_hips_Image_0.jpg"
+dest_files=["res://.godot/imported/rose_hips_Image_0.jpg-9b1eb28a5c97855b053b3d520bcb5642.ctex"]
 
 [params]
 

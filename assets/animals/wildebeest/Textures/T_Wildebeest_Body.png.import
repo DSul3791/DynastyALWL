@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cxcatag6extnt"
-valid=false
+path="res://.godot/imported/T_Wildebeest_Body.png-c74609623eecf01ca941d4ac7ae3b285.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/wildebeest/Textures/T_Wildebeest_Body.png"
+dest_files=["res://.godot/imported/T_Wildebeest_Body.png-c74609623eecf01ca941d4ac7ae3b285.ctex"]
 
 [params]
 

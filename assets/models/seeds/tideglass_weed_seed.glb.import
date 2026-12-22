@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://jvartjqj7h2l"
-valid=false
+path="res://.godot/imported/tideglass_weed_seed.glb-51f71206cde9a5a5140134ecfa2b00bd.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/tideglass_weed_seed.glb"
+dest_files=["res://.godot/imported/tideglass_weed_seed.glb-51f71206cde9a5a5140134ecfa2b00bd.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvcue308b2oxk"
-valid=false
+path="res://.godot/imported/gold_dragon_glide_Image_2.jpg-100dfab613f8a374724ca4edf76c5a07.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f933d930adb2f148ddc32429a21c1a2d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/gold_dragon/gold_dragon_glide_Image_2.jpg"
+dest_files=["res://.godot/imported/gold_dragon_glide_Image_2.jpg-100dfab613f8a374724ca4edf76c5a07.ctex"]
 
 [params]
 

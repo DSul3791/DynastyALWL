@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bjfvcnshhq0kw"
-valid=false
+path="res://.godot/imported/primitive_bow.glb-d9af5748afef5fa9769bd7a16a68c144.scn"
 
 [deps]
 
 source_file="res://assets/models/weapons/primitive_bow.glb"
+dest_files=["res://.godot/imported/primitive_bow.glb-d9af5748afef5fa9769bd7a16a68c144.scn"]
 
 [params]
 

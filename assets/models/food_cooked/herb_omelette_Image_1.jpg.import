@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://kvhcywoyuoau"
-valid=false
+path="res://.godot/imported/herb_omelette_Image_1.jpg-371482c9b70b8ca3b04576b9da9a45c9.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "df5a5435ceb4361f559e6a64506236f9"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/herb_omelette_Image_1.jpg"
+dest_files=["res://.godot/imported/herb_omelette_Image_1.jpg-371482c9b70b8ca3b04576b9da9a45c9.ctex"]
 
 [params]
 

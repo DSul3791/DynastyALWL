@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cbdvm2a4pkt13"
-valid=false
+path="res://.godot/imported/tinder_Image_2.jpg-a3cf4fc9e374bb5196977695188bbfd5.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "34942ff183f472ea4a3d12ea1ed7b817"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/tinder_Image_2.jpg"
+dest_files=["res://.godot/imported/tinder_Image_2.jpg-a3cf4fc9e374bb5196977695188bbfd5.ctex"]
 
 [params]
 

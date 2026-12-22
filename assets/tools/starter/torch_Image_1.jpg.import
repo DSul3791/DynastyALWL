@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cs0vnm0t1hoq1"
-valid=false
+path="res://.godot/imported/torch_Image_1.jpg-60196a4c534a858f3be9283e085af8fd.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a9d1d521d1dfeee02c3cc84e49b1bcc3"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/tools/starter/torch_Image_1.jpg"
+dest_files=["res://.godot/imported/torch_Image_1.jpg-60196a4c534a858f3be9283e085af8fd.ctex"]
 
 [params]
 

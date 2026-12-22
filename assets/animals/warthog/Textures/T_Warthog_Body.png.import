@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://rwd7hx0g60eo"
-valid=false
+path="res://.godot/imported/T_Warthog_Body.png-489f5b8efe964a1a178ed3bcd4dc5c9d.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/warthog/Textures/T_Warthog_Body.png"
+dest_files=["res://.godot/imported/T_Warthog_Body.png-489f5b8efe964a1a178ed3bcd4dc5c9d.ctex"]
 
 [params]
 

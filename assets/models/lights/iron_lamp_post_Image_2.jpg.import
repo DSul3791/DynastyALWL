@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dhvex6oohn0w7"
-valid=false
+path="res://.godot/imported/iron_lamp_post_Image_2.jpg-bfa434fb14429834075b1519b7b75875.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "53af52a22258bedad1ce59d72b265d2e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/lights/iron_lamp_post_Image_2.jpg"
+dest_files=["res://.godot/imported/iron_lamp_post_Image_2.jpg-bfa434fb14429834075b1519b7b75875.ctex"]
 
 [params]
 

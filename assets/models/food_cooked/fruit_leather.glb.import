@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://do4h3l4b501xw"
-valid=false
+path="res://.godot/imported/fruit_leather.glb-08f25a190048dec1ac5f73c1eeb47ea3.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/fruit_leather.glb"
+dest_files=["res://.godot/imported/fruit_leather.glb-08f25a190048dec1ac5f73c1eeb47ea3.scn"]
 
 [params]
 

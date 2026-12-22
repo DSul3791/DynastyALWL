@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d4ayw816uss2r"
-valid=false
+path="res://.godot/imported/perch.glb-064a4d530b0b125ec9b2bff3bd7e640c.scn"
 
 [deps]
 
 source_file="res://assets/models/food_raw/perch.glb"
+dest_files=["res://.godot/imported/perch.glb-064a4d530b0b125ec9b2bff3bd7e640c.scn"]
 
 [params]
 

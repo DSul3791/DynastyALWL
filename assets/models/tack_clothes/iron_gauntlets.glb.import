@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ctvkrdgv8ycna"
-valid=false
+path="res://.godot/imported/iron_gauntlets.glb-ed903932eb436b42e497393cb0d6f22f.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/iron_gauntlets.glb"
+dest_files=["res://.godot/imported/iron_gauntlets.glb-ed903932eb436b42e497393cb0d6f22f.scn"]
 
 [params]
 

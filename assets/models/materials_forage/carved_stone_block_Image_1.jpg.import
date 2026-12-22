@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://duntob3f5yamj"
-valid=false
+path="res://.godot/imported/carved_stone_block_Image_1.jpg-a8e8ce9d4c8e443f8ac2649f5442daa2.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f968464cf8ec56d47f9cbcada69b3dc8"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/carved_stone_block_Image_1.jpg"
+dest_files=["res://.godot/imported/carved_stone_block_Image_1.jpg-a8e8ce9d4c8e443f8ac2649f5442daa2.ctex"]
 
 [params]
 

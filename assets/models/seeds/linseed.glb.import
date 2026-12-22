@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cf1mfpo1fkjkr"
-valid=false
+path="res://.godot/imported/linseed.glb-270df54c660567f8c33f7c81a722681e.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/linseed.glb"
+dest_files=["res://.godot/imported/linseed.glb-270df54c660567f8c33f7c81a722681e.scn"]
 
 [params]
 

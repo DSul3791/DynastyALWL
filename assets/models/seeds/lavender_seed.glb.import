@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cvu2n47vgchm0"
-valid=false
+path="res://.godot/imported/lavender_seed.glb-baa7bff11573fd50bbfc57a8c9bcfba9.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/lavender_seed.glb"
+dest_files=["res://.godot/imported/lavender_seed.glb-baa7bff11573fd50bbfc57a8c9bcfba9.scn"]
 
 [params]
 

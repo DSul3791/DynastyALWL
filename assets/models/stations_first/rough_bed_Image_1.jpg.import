@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bopm1eefyo3va"
-valid=false
+path="res://.godot/imported/rough_bed_Image_1.jpg-358a19dbb6181328c0be9e2ea243aa22.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "bc4cdac4cc28a14819ba853ff654700b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_first/rough_bed_Image_1.jpg"
+dest_files=["res://.godot/imported/rough_bed_Image_1.jpg-358a19dbb6181328c0be9e2ea243aa22.ctex"]
 
 [params]
 

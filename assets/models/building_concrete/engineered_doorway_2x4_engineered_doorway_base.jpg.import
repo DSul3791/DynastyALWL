@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://648g04e1net6"
-valid=false
+path="res://.godot/imported/engineered_doorway_2x4_engineered_doorway_base.jpg-7e09055f888049e24b7e6b11d52852fb.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "81c45f3b21b5f3bf4e4bcb970c7d4e71"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_concrete/engineered_doorway_2x4_engineered_doorway_base.jpg"
+dest_files=["res://.godot/imported/engineered_doorway_2x4_engineered_doorway_base.jpg-7e09055f888049e24b7e6b11d52852fb.ctex"]
 
 [params]
 

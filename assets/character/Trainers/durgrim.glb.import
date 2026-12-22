@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cntjb4lfbcew4"
-valid=false
+path="res://.godot/imported/durgrim.glb-43cace31d2faf5d16e5f19fa5ca2be79.scn"
 
 [deps]
 
 source_file="res://assets/character/Trainers/durgrim.glb"
+dest_files=["res://.godot/imported/durgrim.glb-43cace31d2faf5d16e5f19fa5ca2be79.scn"]
 
 [params]
 

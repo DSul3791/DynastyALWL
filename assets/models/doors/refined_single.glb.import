@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c2oht50vw5oeq"
-valid=false
+path="res://.godot/imported/refined_single.glb-aa37a249c99ffb1070640eda71362f36.scn"
 
 [deps]
 
 source_file="res://assets/models/doors/refined_single.glb"
+dest_files=["res://.godot/imported/refined_single.glb-aa37a249c99ffb1070640eda71362f36.scn"]
 
 [params]
 
