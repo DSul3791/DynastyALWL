@@ -1054,6 +1054,9 @@ func _sell_extras(peer: int, npc_id: String, inv) -> String:
 	var kept: int = 0   # kinds he took only part of, or none, because his purse ran dry or he had his fill: the rest stays in the pack
 
 	for slot in range(inv.slot_count):
+		if slot >= inv.slot_count:
+			break   # a sale emptied the end of a grown pack and trim() gave those slots back (test_trade_action_fuzz)
+
 		if inv.numbers[slot] == 0 or inv.is_fav(slot):   # QA #174: a favourite is never swept
 			continue
 
@@ -1068,11 +1071,12 @@ func _sell_extras(peer: int, npc_id: String, inv) -> String:
 
 		var number_before: int = inv.counts[slot]
 		var said: String = deal(peer, npc_id, 1, slot, 65535)
+		var gone: bool = slot >= inv.slot_count or inv.numbers[slot] == 0   # sold out, the slot maybe given back by trim()
 
-		if said != "" and (inv.numbers[slot] == 0 or inv.counts[slot] < number_before):
+		if said != "" and (gone or inv.counts[slot] < number_before):
 			sold += 1
 
-			if inv.numbers[slot] != 0 and inv.counts[slot] >= int(TradePrices.sell_terms(entry, _buy_rule(npc_id, items.table.id_of(inv.numbers[slot])), SmithingRules.value_mult(inv.inst_of(slot)))[0]):
+			if not gone and inv.counts[slot] >= int(TradePrices.sell_terms(entry, _buy_rule(npc_id, items.table.id_of(inv.numbers[slot])), SmithingRules.value_mult(inv.inst_of(slot)))[0]):
 				kept += 1   # a whole lot or more is still there: he stopped short
 		elif said == PURSE_EMPTY_SAY or said.contains("Come back in a little while"):
 			refused = said
