@@ -15,6 +15,7 @@ const PACE_MSEC := 250
 const MAX_FLAGS := 64
 const MAX_GIVE := 5
 const MAX_STAKE := 10   # the most copper one dice game at the inn can win or lose (inn_dice)
+const DICE_PER_DAY := 20   # dice games one player may play a game day (inn_dice): luck tilts the throw, so the inn stops a lucky player
 
 var items                   # ServerItems: positions, keys and the pack
 var npcs                    # ServerNpcs
@@ -28,6 +29,7 @@ var board_effect: Callable   # (peer, npc id, what) -> what a staff member says:
 var _line_over: String = ""  # an effect's own answer, said in place of the node's text (_apply)
 var _rumours: Dictionary = {}   # town.json inn_staff.rumours, read once (inn_rumour)
 var dice_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # the inn's dice (inn_dice); a test seeds it
+var _dice_games: Dictionary = {}   # player key -> [game day, games played that day] (inn_dice; not saved)
 var hour_now: Callable
 var send_say: Callable      # (peer, npc_id, name, text, voice_id, choices PackedStringArray, ends bool)
 var refuse: Callable        # (peer, npc id, strict) -> "" or what a goblin tribe member says instead of talking (server_tribes.gd refuse; may be invalid)
@@ -263,7 +265,7 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 				if heard != "":
 					_line_over = heard   # else the node's own "No news today."
 		elif e.has("inn_dice"):   # G17 inn life slice 2: a game of dice with the innkeeper for a copper stake (inn_dice)
-			_line_over = inn_dice(peer, clampi(int(e["inn_dice"]), 1, MAX_STAKE))
+			_line_over = inn_dice(peer, key, clampi(int(e["inn_dice"]), 1, MAX_STAKE))
 		elif e.has("wanted_order"):   # today's jobs (shops.json or bounties.json wanted_orders): fill those the pack holds, hear the rest
 			if trade != null:
 				for said in trade.wanted_order(peer, npc_id):
@@ -384,15 +386,26 @@ func _rumour_cfg() -> Dictionary:
 
 # G17 inn life, slice 2 (TODO.md G17 "dice or card games", 22 Dec 2026, coordinator pick under Dave's "start on the new fun stuff").
 # A game of dice with the innkeeper: each throws two dice, the higher total takes `stake` copper from the other, a tie gives no coin.
-# Fair odds, so the inn neither makes nor loses copper over many games. The stake is paid first and paid back with the win. Nothing saved.
-func inn_dice(peer: int, stake: int) -> String:
+# The player's throw is nudged by luck (R: every roll goes through luck); the innkeeper's is not. DICE_PER_DAY games a game day per player,
+# so a lucky player cannot farm the inn. The stake is paid first and paid back with the win. Nothing saved.
+func inn_dice(peer: int, key: String, stake: int) -> String:
+	var day: int = int(items._game_day()) if items != null else 0
+	var played: Array = _dice_games.get(key, [day, 0])
+
+	if int(played[0]) != day:
+		played = [day, 0]
+
+	if int(played[1]) >= DICE_PER_DAY:
+		return "That is enough dice for today, friend. Come back tomorrow."
+
 	if items == null or not items.take_coins(peer, stake):
 		return "Come back with %d copper for the stake, friend." % stake
 
-	var m1: int = dice_rng.randi_range(1, 6)
-	var m2: int = dice_rng.randi_range(1, 6)
-	var h1: int = dice_rng.randi_range(1, 6)
-	var h2: int = dice_rng.randi_range(1, 6)
+	_dice_games[key] = [day, int(played[1]) + 1]
+	var m1: int = items.roll_amount(peer, dice_rng, 1, 6)
+	var m2: int = items.roll_amount(peer, dice_rng, 1, 6)
+	var h1: int = dice_rng.randi_range(1, 6)   # luck-exempt: the innkeeper's own throw
+	var h2: int = dice_rng.randi_range(1, 6)   # luck-exempt: the innkeeper's own throw
 	var a: int = m1 + m2
 	var b: int = h1 + h2
 	var throws: String = "You throw %d and %d: %d. I throw %d and %d: %d." % [m1, m2, a, h1, h2, b]

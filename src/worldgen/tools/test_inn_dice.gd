@@ -1,7 +1,8 @@
 extends SceneTree
 
 # G17 inn life, slice 2 (22 Dec 2026): a game of dice with the innkeeper (town_talk.json innkeeper nodes "dice", "dice_1/5/10",
-# effect inn_dice): two dice each, the higher total takes the stake, a tie gives the stake back (ServerDialogue.inn_dice).
+# effect inn_dice): two dice each, the higher total takes the stake, a tie gives the stake back, DICE_PER_DAY games a game day,
+# the player's throw through luck (ServerDialogue.inn_dice).
 #   godot --headless --path . --script res://src/worldgen/tools/test_inn_dice.gd
 
 const DialogueScript := preload("res://src/stream/server_dialogue.gd")
@@ -19,6 +20,14 @@ func check(ok: bool, what: String) -> void:
 class FakeItems:
 	extends RefCounted
 	var copper: int = 0
+	var day: int = 3
+	var lucky: bool = false   # true: every throw of the player's is a 6 (stands in for luck's nudge, server_items.gd roll_amount)
+
+	func _game_day() -> int:
+		return day
+
+	func roll_amount(_peer: int, rng: RandomNumberGenerator, lo: int, hi: int) -> int:
+		return hi if lucky else rng.randi_range(lo, hi)
 
 	func take_coins(_peer: int, n: int) -> bool:
 		if n < 0 or copper < n:
@@ -38,7 +47,7 @@ func _init() -> void:
 	dlg.dice_rng.seed = 2212
 
 	fake.copper = 3
-	check(dlg.inn_dice(7, 5).contains("Come back with 5 copper") and fake.copper == 3, "no stake in the purse: no game, no coin taken")
+	check(dlg.inn_dice(7, "p_poor", 5).contains("Come back with 5 copper") and fake.copper == 3, "no stake in the purse: no game, no coin taken")
 
 	var wins: int = 0
 	var losses: int = 0
@@ -47,7 +56,8 @@ func _init() -> void:
 
 	for _n in 400:
 		fake.copper = 50
-		var said: String = dlg.inn_dice(7, 5)
+		fake.day = _n   # a new game day each game: the daily limit is tested below
+		var said: String = dlg.inn_dice(7, "p_many", 5)
 
 		if said.contains("You win 5"):
 			wins += 1
@@ -64,6 +74,23 @@ func _init() -> void:
 	check(bad == 0, "each win, tie and loss moves the right copper, every answer has a result (%d wrong)" % bad)
 	check(wins + ties + losses == 400 and wins > 100 and losses > 100 and ties > 10, "400 games: %d wins, %d ties, %d losses" % [wins, ties, losses])
 	check(absi(wins - losses) < 80, "the odds are fair (wins %d, losses %d)" % [wins, losses])
+
+	fake.day = 1000
+	fake.copper = 1000
+	var stopped: int = 0
+
+	for _g in dlg.DICE_PER_DAY + 3:
+		stopped += 1 if dlg.inn_dice(7, "p_day", 1).contains("enough dice for today") else 0
+
+	check(stopped == 3, "DICE_PER_DAY games a game day, then the innkeeper stops (%d refused)" % stopped)
+	fake.day = 1001
+	check(dlg.inn_dice(7, "p_day", 1).begins_with("You throw"), "a new game day: dice again")
+
+	fake.lucky = true
+	fake.copper = 50
+	var lucky_said: String = dlg.inn_dice(7, "p_lucky", 5)
+	check(lucky_said.begins_with("You throw 6 and 6"), "the player's throw goes through roll_amount (luck): %s" % lucky_said)
+	fake.lucky = false
 
 	fake.copper = 100
 	dlg._line_over = ""
