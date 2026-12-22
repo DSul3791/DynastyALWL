@@ -273,7 +273,7 @@ func _on_lot(t: Dictionary, p: Vector2) -> bool:
 	var gap: float = float(town.cfg.get("lot_gap_m", 1.0))
 
 	for job in t.get("jobs", []):
-		if job.has("rect") and town._lot_box(job["rect"]).grow(gap).has_point(p):
+		if str(job.get("kind", "")) in ["lot", "drop"] and job.has("rect") and town._lot_box(job["rect"]).grow(gap).has_point(p):   # not the centre's clearing
 			return true
 
 	return t.has("yard") and town._lot_box(t["yard"]).grow(gap).has_point(p)

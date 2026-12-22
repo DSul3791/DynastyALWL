@@ -685,12 +685,13 @@ func _test_growth() -> void:
 	check(not t.has("lots"), "no street before the inn stands")
 	t["inn"]["state"] = "built"
 	for z in [-40.0, 40.0]:   # roadside houses across both streets at the first mouth (x 60)
-		t["jobs"].append({"id": "gr_house_%d_lot0" % int(z), "kind": "lot", "state": "done", "prio": 465, "rect": {"x": 60.0, "z": z, "dir": 0.0, "half_l": 6.0, "half_w": 6.0}})
+		t["jobs"].append({"id": "gr_house_%d_lot0" % int(z), "kind": "lot", "state": "done", "prio": 465, "rect": {"x": 60.0, "z": z, "dir": 0.0, "half_l": 1.0, "half_w": 6.0}})   # thin: only the street line meets it, not the street lots
 
+	t["jobs"].append({"id": "gr_clear", "kind": "clear", "state": "done", "prio": 5, "rect": {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 40.0, "half_w": 40.0}})   # the centre's clearing is no lot
 	g.plan_streets(t)
 	g.plan_streets(t)
 	check(not t.has("lots") and int(t.get("street_i", 0)) == 2, "a street never runs across a roadside house's lot")
-	t["jobs"] = (t["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) != "lot")
+	t["jobs"] = (t["jobs"] as Array).filter(func(j): return not str(j.get("kind", "")) in ["lot", "clear"])
 	g.plan_streets(t)
 	var lots: Array = t.get("lots", [])
 	var street: Dictionary = (t["jobs"] as Array).back()
