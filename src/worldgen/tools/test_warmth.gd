@@ -220,6 +220,7 @@ func _init() -> void:
 	check(float(again.vitals_of(1)["warmth"]) == 100.0, "an older save without warmth reads warm")
 
 	_hot_ground_checks(again)
+	_winter_chill_checks(again)
 	_cold_hunger_checks(again)
 	print("warmth tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
@@ -255,6 +256,27 @@ func _hot_ground_checks(items) -> void:
 
 
 # R-SURV-COLD-HUNGER (Dave 22 Dec 2026): food drops a little faster in the cold, unless the outfit is good winter clothing (warmth.json cold_hunger).
+func _winter_chill_checks(items) -> void:
+	var cfg: Dictionary = items._warmth_cfg["winter_chill"]
+	var line: float = float(items._warmth_cfg["cold_hunger"]["winter_insulation"])
+	check(items.winter_chill_x(0.3, float(cfg["from_c"]) + 1.0) == 1.0, "mild air: no winter chill")
+	check(items.winter_chill_x(line, -10.0) == 1.0, "good winter clothing: no winter chill")
+	check(is_equal_approx(items.winter_chill_x(0.0, float(cfg["full_c"]) - 1.0), float(cfg["max_x"])), "bare in winter cold: the whole chill")
+	var light: float = items.winter_chill_x(line * 0.5, float(cfg["full_c"]) - 1.0)
+	check(light > 1.0 and light < float(cfg["max_x"]), "half-dressed: part of it (x%.2f)" % light)
+
+	# Through the target: light clothes in still air at -3 C now reach the getting-cold line; winter clothes do not.
+	weather = {"temp_c": -3.0, "wind": 0.0, "rain": 0.0, "snow": 0.0}
+	items.insulation_of = func(_p): return 0.3
+	var light_target: float = items.warmth_target(1)
+	items.insulation_of = func(_p): return line
+	var winter_target: float = items.warmth_target(1)
+	items.insulation_of = Callable()
+	check(light_target < float(items._warmth_cfg["cold_at"]), "light clothes on a -3 C winter day head for the cold (%.0f)" % light_target)
+	check(winter_target > float(items._warmth_cfg["cold_clear"]), "winter clothes keep warm there (%.0f)" % winter_target)
+	weather = {"temp_c": 20.0, "wind": 0.0, "rain": 0.0, "snow": 0.0}
+
+
 func _cold_hunger_checks(items) -> void:
 	var cfg: Dictionary = items._warmth_cfg["cold_hunger"]
 	var top: float = float(cfg["max_x"])

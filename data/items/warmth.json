@@ -49,6 +49,7 @@
 	"cold_at": 40.0,
 	"cold_clear": 52.0,
 	"cold_hunger": {"note": "R-SURV-COLD-HUNGER (Dave 22 Dec 2026): in the cold, food drops a little faster to keep you warm, unless you wear good winter clothing. Food burns up to max_x faster as warmth falls from 100 to cold_at; none when the outfit's dry insulation is winter_insulation or more (a full wool or fur outfit, or a full hide set at its 0.6 cap; hide tunic, trousers and boots alone reach about 0.57). Claude's picks (TODO.md G9), open to Dave's change.", "max_x": 1.25, "winter_insulation": 0.6},
+	"winter_chill": {"note": "Winter cold without winter clothing (coordinator 22 Dec 2026, follow-up to R-SURV-COLD-HUNGER). An outfit under cold_hunger winter_insulation multiplies the cold stress by up to max_x, by its share short of that line, as the felt air falls from from_c to full_c. With insulation 0.3 in still air at 0 C the warmth heads for about 30 (was 49); at 5 C about 44 (was 60). With 0.6 or more nothing changes. A fire or a closed heated room still warms. The cold stages then weaken and slow (cold_at, hurt_at, body_703) and the pass-out rescues; nobody dies of it. Claude's picks, open to Dave's change.", "max_x": 1.8, "from_c": 10.0, "full_c": 5.0},
 	"hurt_at": 20.0,
 	"hurt_clear": 32.0,
 	"hurt_per_s": 0.15,
