@@ -147,9 +147,10 @@ Dave: "make sure things are built in the correct order from now on". The rule an
 | 460 (lot 455) | Pavilion | Unlocks nothing. |
 | 477, 478 | Improved smithy, Improved smelter | Money first (upgrade_days). |
 | 484 (lot 479) | Gatherer's shop (`works.gatherer_shop`, Shop (rustic) type B) | Food for the baker, the inn and the winter store. After the iron tier: the hall waits for its metal windows (rule 1). |
+| 485 (lot 480) | The farm's field, then the farm (trade stage T3a, `town.json` farm) | After the smithy (farm.after_works): the field's tools. The farmer works only the farm order; it is endless (till, thresh, carry, harvest, sow). |
 | 486 (lot 481) | Hunter's shop (`works.hunter_shop`, type B) | Tom hires the hunter once it stands (snare line). |
 | 487 (lot 482) | Butcher's shop (`works.butcher_shop`, type C) | Tom hires the butcher once it stands; the hunter's catch waits for him. |
-| 488 (lot 483) | Baker's shop (`works.baker_shop`, type C) | Bread and pottage for the inn. The farm (485) comes in a later stage. |
+| 488 (lot 483) | Baker's shop (`works.baker_shop`, type C) | Bread and pottage for the inn. |
 | 489-491 | Drying rack, Smoker, Campfire pot by the butcher's shop (`works.drying_rack`, `smoker`, `butcher_pot`) | Jerky, smoked meat, tallow, candles, sea salt (T4b slice 2). |
 | 500 and up | Logging and the log haul of each piece | Endless: logging cycles. |
 | 590 and up | Drop-off sites before the wagon is planned | Until then nothing loads there. |
@@ -315,6 +316,7 @@ Three miners work up Mountain Rd with pickaxes. They mine every rock they find a
 4. A site is a one-way wagon loop (`loop_r` 12 m), `off_road_m` (4 m) clear of the road, with 2 loading spots on its far side, the goods piles inside the loop by them (one pile a kind), and a waiting place on the road shoulder before the way in. The workers clear its trees and smooth only its track.
 5. Loading (Dave: "its ok to have 100% stone as long as the next is 100% copper then iron, then tin, etc. if there is not enough of one thing then they must fill it up with another. the wagon must always be empty when arriving and full when leaving"; "the driver doesn't know how much they will have so he would show up and wait"): the driver goes to the site with the most kilograms (else the site of the first open mine order). He loads one material a load in the order of `works.wagon.rotation` (stone, copper ore, iron ore, tin ore, misc), starting after the last load's first material, and fills up with the next ones. He leaves only when full (less than `full_share` of `load_kg` left), or when no open mine order feeds the site.
 6. Many wagons: a wagon holds a loading spot before it drives in; with both held, it waits on the shoulder.
+   One-way loops: at the yard and at each drop-off site, the wagon drives in at the ring point nearest it, round the loop counter-clockwise (`works.wagon.loop_step_m` a waypoint) to its spot, and on round until it faces its next goal. It never crosses a loop or its piles.
 - Thread picks (coordinator, open to Dave): loop radii, 2 spots, the material order, flat 1.5 m, area 8 pieces.
 7. Traffic: a wagon keeps `works.wagon.gap_m` (8 m) from any wagon ahead on its way. A full wagon has the right of way; between two alike, the lower id goes first.
 8. Logs: the loggers' roadside piles (Dave 19 Dec 2026) stay their drop-off. A loaded sleigh or wagon turns round at the nearest made drop-off site loop within `hauling.turn_m` (150 m), not on the road, then goes to the yard.
@@ -460,6 +462,9 @@ The town brings in wood, stone, flint, iron, copper and tin, and sells them to t
 - After the round he carries the catch to the yard goods piles. The butcher (T4b) will cut it.
 - Pay by output: `pay.base_copper` a day, `hunt.spot_copper` (1) for each spot of his round, `hunt.catch_copper` (4) for each catch.
 - Code: `src/stream/town_hunt.gd`; server_items `crew_snare_set` / `crew_snare_check`; server_trails `worn_cells`.
+- Spiked pits (T4c): one pit (two at Tracking 30) on a worn trail cell within 4 m of a deer run. He picks the 2000 leaves by hand near the pit, then makes the Spiked small pit trap at a camp bench from 10 twine and 32 sticks (30, and 2 for the wooden shovel). The recipes keep a knife and a stone: he first makes his own stone knife (2 stones, 1 stick), and one stone stays on the pile. With no stock he makes no pit; the snares go on. A pit catches what walks the deer runs at night (traps.json pit away_species: deer, elk, moose; no boar runs exist). The stakes kill it; its body lies on the pit floor. Set, it digs its own hole (`crew_trap_set`).
+- On his round he looks at each pit (`crew_pit_check`: the come-back roll). He dresses a body on the floor where it lies (carcass.json parts) and sets a new cover over the same hole.
+- Tracking: each spot of his round within 6 m of an animal run adds 0.05 to his Tracking skill (staff `skills.tracking`, max 100).
 
 **Town butcher (Town trades design T4b, slice 1, 22 Dec 2026; numbers in town.json "butcher" are thread picks, open to Dave):**
 
