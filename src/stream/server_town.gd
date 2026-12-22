@@ -508,6 +508,20 @@ func _hire_next(t: Dictionary, now: float) -> void:
 			placed = true
 			_dirty = true
 
+	# A trade's stations (Town_Trades_Design.md 3.2, "No stations: each trade's stage adds its own"): works rows whose "near" is a trade shop
+	# (the tanner's racks and table), laid by Pax at their spots in the shop plan's frame once the shop stands, built by the workers.
+	for w in _trade_stations():
+		var near_w: String = str(cfg["works"][w]["near"])
+
+		if not t.has(w) and str(t.get(near_w, {}).get("state", "")) == "built" and t[near_w].has("anchor"):
+			t[w] = {"state": "site"}
+			_dirty = true
+
+		if not placed and str(t.get(w, {}).get("state", "")) == "site" and _day(_now()) >= int(t[w].get("retry_day", 0)):
+			_place_beside(t, w)
+			placed = true
+			_dirty = true
+
 	_reopen_left_out(t)
 	_farm_tick(t)   # trade stage T3a: Pax's farm and its farmer
 
@@ -570,6 +584,14 @@ func _trades_move_in(t: Dictionary) -> void:
 
 		if roster_changed.is_valid():
 			roster_changed.call()
+
+
+# The works rows that stand beside a trade shop (their "near" is a row with "trade"), the lowest prio first.
+func _trade_stations() -> Array:
+	var works: Dictionary = cfg.get("works", {})
+	var out: Array = works.keys().filter(func(w): return (works[w] as Dictionary).has("bp_n") and (works.get(str(works[w].get("near", "")), {}) as Dictionary).has("trade"))
+	out.sort_custom(func(a, b): return int(works[a].get("prio", 0)) < int(works[b].get("prio", 0)))
+	return out
 
 
 # The trade shop works (rows with "trade"), the lowest prio first.
@@ -975,6 +997,12 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		return {}
 
 	_tools_now(rec)
+
+	if str(rec["role"]) == "tanner" and paid_today(str(rec["id"])):
+		var tan: Dictionary = _tanner_plan(town_of(str(rec["town"])), rec, npc)
+
+		if not tan.is_empty():
+			return tan   # at his racks, the water or the warehouse yard; nothing to do: at his stand spot
 
 	if str(rec["role"]) in ["worker", "miner"] and rec.has("shop_due") and paid_today(str(rec["id"])):
 		var shop: Dictionary = _shop_walk(town_of(str(rec["town"])), rec, npc)
@@ -4513,7 +4541,7 @@ func _place_beside(t: Dictionary, w: String) -> void:
 
 	if on.size() >= 2:
 		at = Vector3(float(on[0]), NAN, float(on[1]))   # on another station's spot (the butcher's pot over his fire): the server snaps it there
-	var got: Dictionary = items.crew_place_piece(int(wc.get("bp_n", 0)), at, int(near["yaw"]) % 360, 0, str(t["id"]))
+	var got: Dictionary = items.crew_place_piece(int(wc.get("bp_n", 0)), at, (int(near["yaw"]) + (int(off[3]) if off.size() > 3 else 0)) % 360, 0, str(t["id"]))
 
 	if not got.has("id"):
 		t[w]["try"] = k + 1
@@ -8085,6 +8113,9 @@ func _keep_ore(t: Dictionary, item: String) -> int:
 	if (cfg.get("fisher", {}).get("keep", []) as Array).has(item):
 		return int(cfg.get("keep_ore", 200))   # the larder's fish and the tanner's bark stay in town (T6)
 
+	if str(t.get("tanner_shop", {}).get("state", "")) == "built" and (cfg.get("tanner", {}).get("keep", []) as Array).has(item):
+		return int(cfg.get("keep_ore", 200))   # the tanner's hides and bark stay in town once his shop stands
+
 	if (cfg.get("forage", {}).get("foods", []) as Array).has(item):
 		return int(cfg["forage"].get("larder_keep", 200))   # the larder's food: Tom sells only what is over it
 
@@ -8664,3 +8695,129 @@ func _load() -> void:
 			staff[id]["hair"] = str((cfg.get("women_hair", [""]) as Array)[0])
 
 		_add_to_npcs(staff[id])
+
+
+# --- The town tanner (Town_Trades_Design.md 8 and T6; Dave 22 Dec 2026: "everything required to make the town run itself and grow and to build
+# an economy must get built"). Once his shop stands he is hired (works.tanner_shop.staff, a new NPC) and Pax lays his stations beside it
+# (tan_table, tan_rack, tan_dry). On shift, in person, in this order: at the warehouse yard he sells his leather and straps to the town and
+# buys hides (scraped ones first) and tannin bark (TownTrades: his purse, the ledger); at the drying rack he scrapes the hides (recipe
+# processed_hide); at the town's fresh water (places.fresh) he draws a water for each hide he can tan; at the tanning rack a scraped hide, 2
+# bark and a water become Leather; at the leatherworking table he cuts 1 leather a batch into 2 straps while the yard holds fewer than strap_keep.
+# A station not built yet: he keeps the goods until it stands. Each step takes tanner.craft_s (the recipes') x count x time_x of game time. Thread
+# picks, open to Dave: his own knife and hide scraper (no tool store draw yet); the nearest free lot in the trade quarter (the design's
+# farthest-lot rule waits); heavy leather and leather goods later. ---
+func _tanner_plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
+	var tc: Dictionary = cfg.get("tanner", {})
+
+	if float(rec.get("busy_until", 0.0)) > _now() and rec.has("busy_at"):
+		return {"face": _v3(Vector2(float(rec["busy_at"][0]), float(rec["busy_at"][1]))), "work": true}
+
+	var bag: Dictionary = rec.get("bag", {})
+	rec["bag"] = bag
+	var hides: int = int(bag.get("hide", 0))
+	var scraped: int = int(bag.get("processed_hide", 0))
+	var bark_a: int = int(tc.get("bark_a_leather", 2))
+	var water_a: int = int(tc.get("water_a_leather", 1))
+	var dry: Vector3 = _station_at(t, "tan_dry")
+	var rack: Vector3 = _station_at(t, "tan_rack")
+	var table: Vector3 = _station_at(t, "tan_table")
+	var fresh: Vector3 = _v3(Vector2(float(t["places"]["fresh"][0]), float(t["places"]["fresh"][1]))) if t.get("places", {}).has("fresh") else Vector3.INF
+	var yard_at: Vector3 = _goods_spot(t["yard"], 0) if t.has("yard") else Vector3.INF
+	var tan_n: int = mini(scraped, floori(float(bag.get("tannin_bark", 0)) / float(bark_a)))
+
+	if hides > 0 and dry != Vector3.INF:
+		return _tanner_at(t, rec, npc, dry, "processed_hide", hides)
+
+	if tan_n > 0 and rack != Vector3.INF and int(bag.get("water", 0)) < tan_n * water_a and fresh != Vector3.INF:
+		return _tanner_at(t, rec, npc, fresh, "water", tan_n * water_a - int(bag.get("water", 0)))
+
+	if tan_n > 0 and rack != Vector3.INF and int(bag.get("water", 0)) >= tan_n * water_a:
+		return _tanner_at(t, rec, npc, rack, "leather", tan_n)
+
+	if int(bag.get("leather", 0)) > 0 and table != Vector3.INF and not bool(rec.get("cut", false)) and _yard_count(t, "leather_strap") + int(bag.get("leather_strap", 0)) < int(tc.get("strap_keep", 10)):
+		return _tanner_at(t, rec, npc, table, "leather_strap", 1)
+
+	var room: int = int(tc.get("batch", 4)) - hides - scraped
+	var want: bool = int(bag.get("leather", 0)) + int(bag.get("leather_strap", 0)) > 0 \
+		or (room > 0 and _yard_count(t, "processed_hide") + _yard_count(t, "hide") > 0) \
+		or (scraped > tan_n and _yard_count(t, "tannin_bark") > 0)
+
+	if yard_at != Vector3.INF and want and int(rec.get("yard_hour", -1)) != floori(_now() / 3600.0):
+		return _tanner_at(t, rec, npc, yard_at, "yard", 0)
+
+	return {}
+
+
+# He walks to `at`; there he does `what` for n (a recipe, the water or the yard) and stays there its time.
+func _tanner_at(t: Dictionary, rec: Dictionary, npc: Dictionary, at: Vector3, what: String, n: int) -> Dictionary:
+	var tc: Dictionary = cfg.get("tanner", {})
+
+	if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > float(tc.get("water_m" if what == "water" else "stand_m", 2.0)):
+		return {"goal": _via_road(rec, npc, at), "mps": 1.3}
+
+	var bag: Dictionary = rec["bag"]
+	var name: String = str(rec.get("name", ""))
+	var secs: float = 0.0
+
+	if what == "yard":
+		rec["yard_hour"] = floori(_now() / 3600.0)   # once a game hour, so an empty yard is not walked to again and again
+		rec.erase("cut")
+		var paid: int = 0
+
+		for item in ["leather", "leather_strap"]:
+			paid += TownTrades.town_sell(self, t, rec, item, int(bag.get(item, 0)))
+			bag.erase(item)
+
+		var room: int = int(tc.get("batch", 4)) - int(bag.get("hide", 0)) - int(bag.get("processed_hide", 0))
+
+		for item in ["processed_hide", "hide"]:   # the scraped ones first: they wait for bark
+			var got: int = TownTrades.town_buy(self, t, rec, item, room)
+			bag[item] = int(bag.get(item, 0)) + got
+			room -= got
+
+		var bark_want: int = (int(bag.get("hide", 0)) + int(bag.get("processed_hide", 0))) * int(tc.get("bark_a_leather", 2)) - int(bag.get("tannin_bark", 0))
+		bag["tannin_bark"] = int(bag.get("tannin_bark", 0)) + (TownTrades.town_buy(self, t, rec, "tannin_bark", bark_want) if bark_want > 0 else 0)
+		_log(t, "%s at the warehouse yard: sold leather for %d copper; carries %d hides, %d scraped, %d bark" % [name, paid, int(bag.get("hide", 0)), int(bag.get("processed_hide", 0)), int(bag["tannin_bark"])])
+	elif what == "water":
+		bag["water"] = int(bag.get("water", 0)) + n
+		secs = float(tc.get("water_s", 30.0))
+	elif what == "processed_hide":
+		bag["hide"] = int(bag["hide"]) - n
+		bag["processed_hide"] = int(bag.get("processed_hide", 0)) + n
+		secs = _tan_secs("processed_hide", n)
+		_log(t, "%s scraped %d hides" % [name, n])
+	elif what == "leather":
+		bag["processed_hide"] = int(bag["processed_hide"]) - n
+		bag["tannin_bark"] = int(bag["tannin_bark"]) - n * int(tc.get("bark_a_leather", 2))
+		bag["water"] = int(bag["water"]) - n * int(tc.get("water_a_leather", 1))
+		bag["leather"] = int(bag.get("leather", 0)) + n
+		secs = _tan_secs("leather", n)
+		_log(t, "%s tanned %d leather" % [name, n])
+	elif what == "leather_strap":
+		bag["leather"] = int(bag["leather"]) - 1
+		rec["cut"] = true   # one leather a batch into straps; the rest is sold as leather
+		bag["leather_strap"] = int(bag.get("leather_strap", 0)) + int((items.crew_recipe("leather_strap") if items != null else {}).get("gives", 2))
+		secs = _tan_secs("leather_strap", 1)
+		_log(t, "%s cut leather straps" % name)
+
+	for item in bag.keys():
+		if int(bag[item]) <= 0:
+			bag.erase(item)
+
+	rec["busy_until"] = _now() + secs
+	rec["busy_at"] = [at.x, at.z]
+	_dirty = true
+	return {"face": at, "work": true}
+
+
+func _tan_secs(item: String, n: int) -> float:
+	var tc: Dictionary = cfg.get("tanner", {})
+	return float(tc.get("craft_s", {}).get(item, 20.0)) * float(n) * float(tc.get("time_x", 6.0))   # craft_s: the recipes' own (recipes.json)
+
+
+# Where a trade station stands once built (Vector3.INF before).
+func _station_at(t: Dictionary, w: String) -> Vector3:
+	if str(t.get(w, {}).get("state", "")) != "built" or items == null:
+		return Vector3.INF
+
+	return items.crew_item_pos(int(t[w].get("id", -1)))
