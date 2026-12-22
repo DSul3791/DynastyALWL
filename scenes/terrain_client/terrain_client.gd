@@ -1037,6 +1037,23 @@ func _ready() -> void:
 		if _remote and Engine.has_meta("continue_join"):
 			_connect_window.set_heading("Joining %s as %s" % [_server_label(), str(CharacterStoreScript.active().get("name", "your character"))])
 
+	_connect_after_warm()
+
+
+# The feature warm switches the renderer's features on one a frame (8 frames, behind the Joining window). A local server's welcome came at
+# frame 5, before TAA, the look, the sky and the wind cue were on; the game then switched them on in its first world frame, and every
+# surface's pipelines were built again in that frame (Lane A, #2772 picture join, 22 Dec 2026: "first draw frame 1 took 5338 ms",
+# 48 surface pipelines; feature warm stopped at frame 4). The connection now starts once the features are on, at most FEATURE_WAIT_MS later.
+const FEATURE_WAIT_MS := 8000
+
+
+func _connect_after_warm() -> void:
+	var since: int = Time.get_ticks_msec()
+
+	while is_instance_valid(_feature_warm) and not _feature_warm.features_on() and Time.get_ticks_msec() - since < FEATURE_WAIT_MS:
+		await get_tree().process_frame
+
+	FreezeWatchScript.printer.line("Terrain client: connecting after the feature warm: %d ms" % (Time.get_ticks_msec() - since))
 	_connect()
 
 

@@ -36,6 +36,7 @@ var _lamp: OmniLight3D
 var _quality: int = 0
 var _feature_steps: Array[String] = ["sun shadows", "lamp shadows", "ssao", "glow", "taa", "look", "sky", "wind cue"]
 var _last_what: String = "the first 3D frame"
+var _features_drawn: bool = false      # every feature step is on and has been drawn once (features_on)
 
 
 func setup(quality: int) -> void:
@@ -75,6 +76,11 @@ func setup(quality: int) -> void:
 	_counts()
 
 
+# True once every renderer feature (shadows, SSAO, glow, TAA, the look, the sky, the wind cue) is on and drawn, or the warm has stopped.
+func features_on() -> bool:
+	return _features_drawn or _stopped
+
+
 # The welcome came: nothing more is drawn; the replayed materials stay until done() (the welcome's own share their shaders).
 func stop() -> void:
 	if _stopped:
@@ -96,6 +102,8 @@ func _process(_delta: float) -> void:
 		_last_what = _feature_steps.pop_front()
 		_switch_on(_last_what)
 		return
+
+	_features_drawn = true   # the last step's frame is drawn: the welcome may come (terrain_client _connect_after_warm)
 
 	if _next_file >= _files.size():
 		FreezeWatchScript.printer.line("Terrain client: feature warm: all %d recorded materials drawn" % _files.size())
