@@ -211,5 +211,42 @@ func _init() -> void:
 		g.animals.erase(int(runner["id"]))
 		check(g.target_along(eye, Vector3(1.0, 0.0, 0.0), 2.5) == 0, "an ordinary goblin is judged as before")
 
+	_town_raid_checks()
 	print("test_goblin_raiders: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+# Goblin raids on the town (TODO.md G4; animals.json raiders.town): a richer town draws a bigger band; a beaten town raid leaves copper coins
+# where it was, once; a band beaten away from a town leaves none.
+func _town_raid_checks() -> void:
+	var t = make()
+	player(0.0, 0.0)
+	var r: Dictionary = t.cfg["raiders"]
+	var span: Array = r["band_size"]
+	var extra_max: int = int(r["town"]["extra_max"])
+	check(t.raiders.town_size({}) == 0, "outside a town: the usual random band")
+	var poor: int = t.raiders.town_size({"id": "t1", "funds_copper": 0})
+	var rich: int = t.raiders.town_size({"id": "t1", "funds_copper": 1000000})
+	check(poor >= int(span[0]) and poor <= int(span[1]), "a poor town: a usual band (%d)" % poor)
+	check(rich >= int(span[0]) + extra_max and rich <= int(span[1]) + extra_max, "a rich town: up to extra_max more goblins (%d)" % rich)
+
+	var drops: Array = []
+	t.drop_loot = func(number, count, pos): drops.append([number, count, pos])
+	t.raiders.coin_number = 7
+	var bid: int = t.raiders.spawn_band(60.0, 0.0, 1, 4)
+	t.raiders.bands[bid]["town"] = "t1"
+	var size: int = int(t.raiders.bands[bid]["size"])
+	var left: Array = members(t, bid)
+	t.damage(int(left[0]["id"]), 100.0, 1)
+	t.damage(int(left[1]["id"]), 100.0, 1)
+	var per: Array = r["town"]["loot_copper"]
+	check(drops.size() == 1 and int(drops[0][0]) == 7 and int(drops[0][1]) >= size * int(per[0]) and int(drops[0][1]) <= size * int(per[1]), "a beaten town raid leaves copper coins (%s, band of %d)" % [str(drops), size])
+	run(t, 60.0)
+	check(drops.size() == 1, "only once, however the band ends")
+
+	drops.clear()
+	var away: int = t.raiders.spawn_band(-60.0, 0.0, 1, 4)
+	var them: Array = members(t, away)
+	t.damage(int(them[0]["id"]), 100.0, 1)
+	t.damage(int(them[1]["id"]), 100.0, 1)
+	check(drops.is_empty(), "a band beaten away from a town leaves no coins")

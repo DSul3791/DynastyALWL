@@ -39,6 +39,8 @@ var _next: int = -1
 var _check_acc: float = 0.0
 var _clock: float = 0.0
 var _last_raid: Dictionary = {}   # peer -> _clock when a band last came for them
+var town_at: Callable              # (x, z) -> the town there (server_town.town_at: id, funds_copper), {} for none; unset: no town raids (TODO.md G4)
+var coin_number: int = 0           # the copper coin's item number: a beaten town raid drops its loot as coins (G4); 0: no loot
 
 
 func cfgr() -> Dictionary:
@@ -110,9 +112,28 @@ func _maybe_band(infos: Array) -> void:
 		if lit(at, infos) or host.in_any_view(at, "goblin", feet):
 			continue   # someone is at the den or watching it: not tonight from there
 
-		if spawn_band(at.x, at.z, peer, 0, key) != 0:
+		var town: Dictionary = town_at.call(info["pos"].x, info["pos"].z) if town_at.is_valid() else {}
+		var bid: int = spawn_band(at.x, at.z, peer, town_size(town), key)
+
+		if bid != 0:
+			if not town.is_empty():
+				bands[bid]["town"] = str(town.get("id", ""))   # a raid on the town (G4): beaten, it leaves loot (_quiet)
 			_last_raid[peer] = _clock
 			return
+
+
+# Goblin raids on the town (TODO.md G4, coordinator 22 Dec 2026 under Dave's "start on the new fun stuff"; raiders.town): a band that comes
+# for a player inside a town is bigger the richer the town: one more goblin for each wealth_per_goblin copper in its funds, at most
+# extra_max more. 0 (a random band_size) outside a town. The town guards and camp folk already answer the raid (server_npcs on_raid).
+func town_size(town: Dictionary) -> int:
+	var t: Dictionary = cfgr().get("town", {})
+
+	if town.is_empty() or t.is_empty():
+		return 0
+
+	var span: Array = cfgr().get("band_size", [3, 7])
+	var extra: int = mini(int(float(town.get("funds_copper", 0)) / maxf(float(t.get("wealth_per_goblin", 2000.0)), 1.0)), int(t.get("extra_max", 4)))
+	return host.rng.randi_range(int(span[0]), int(span[1])) + maxi(extra, 0)   # luck-exempt: how many in a band
 
 
 # The den a band comes out of for a player at `p`: a free den already known den_m from them, else the nearest free goblin cave mouth there
@@ -245,7 +266,7 @@ func spawn_band(x: float, z: float, target: int, count: int = 0, den_key: String
 	var n: int = count if count > 0 else host.rng.randi_range(int(span[0]), int(span[1]))   # luck-exempt: how many in a band
 	var bid: int = _next
 	_next -= 1
-	var band: Dictionary = {"id": bid, "ids": [], "target": target, "phase": "out", "timer": float(r.get("out_s", 600.0)), "kills": 0,
+	var band: Dictionary = {"id": bid, "ids": [], "target": target, "phase": "out", "timer": float(r.get("out_s", 600.0)), "kills": 0, "size": 0, "last": Vector3(x, _ground(x, z), z),
 		"lunge_t": 0.0, "steal_t": 0.0, "hop_t": 0.0, "angle": host.rng.randf() * TAU, "den": den_key}   # luck-exempt: which side they circle from
 	var den_at: Vector3 = dens[den_key]["pos"]
 
@@ -269,6 +290,7 @@ func spawn_band(x: float, z: float, target: int, count: int = 0, den_key: String
 	if band["ids"].is_empty():
 		return 0
 
+	band["size"] = band["ids"].size()
 	bands[bid] = band
 	dens[den_key]["band"] = bid
 	print("raiders: a band of %d roving goblins at %.0f,%.0f for player %d" % [band["ids"].size(), x, z, target])
@@ -307,9 +329,23 @@ func _rout(band: Dictionary) -> void:
 		m["state"] = FLEE
 
 
-# A beaten band's den stays quiet for quiet_s (Dave 12 Dec 2026: kill a band, and that den stays quiet for some nights).
+# A beaten band's den stays quiet for quiet_s (Dave 12 Dec 2026: kill a band, and that den stays quiet for some nights). A beaten raid on
+# a town (G4) with at least one of them killed drops its loot where the band was last: loot_copper copper coins for each goblin it came
+# with, once.
 func _quiet(band: Dictionary) -> void:
 	var key: String = str(band.get("den", ""))
+	var t: Dictionary = cfgr().get("town", {})
+
+	if band.has("town") and not band.has("looted") and int(band.get("kills", 0)) > 0 and coin_number > 0 and host.drop_loot.is_valid():   # won: at least one killed
+		band["looted"] = true
+		var per: Array = t.get("loot_copper", [3, 8])
+		var coins: int = 0
+
+		for k in int(band.get("size", 0)):
+			coins += host.rng.randi_range(int(per[0]), int(per[1]))   # luck-exempt: how much a beaten band leaves
+
+		if coins > 0:
+			host.drop_loot.call(coin_number, coins, band.get("last", Vector3.ZERO))
 
 	if dens.has(key):
 		dens[key]["quiet_until"] = _clock + float(cfgr().get("quiet_s", 10800.0))
@@ -348,6 +384,9 @@ func brave(band: Dictionary) -> bool:
 func _think(band: Dictionary, dt: float, infos: Array) -> void:
 	var members: Array = _members(band)
 	band["ids"] = members.map(func(m): return int(m["id"]))
+
+	if not members.is_empty():
+		band["last"] = _centre(members)   # where a beaten town raid leaves its loot (_quiet)
 
 	if members.is_empty():
 		if band["phase"] != "leave" or int(band["kills"]) > 0:
