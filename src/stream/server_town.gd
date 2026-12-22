@@ -17,6 +17,7 @@ const TownGrowth := preload("res://src/stream/town_growth.gd")   # growth stages
 const TownTrades := preload("res://src/stream/town_trades.gd")   # the trades: vendors move in, purse with overdraft, ledger (Town_Trades_Design.md T2)
 const TownTemple := preload("res://src/stream/town_temple.gd")   # the town temple, its keeper and her talk (G6)
 const TownBoard := preload("res://src/stream/town_board.gd")   # the Work Bulletin: the town's job board, its page and its jobs
+const TownWalls := preload("res://src/stream/town_walls.gd")   # the town wall and its gates (G4 slice 2)
 const SurveyLine := preload("res://src/shared/survey_line.gd")   # the log section's planting grid: distance from the road
 const HuntScript := preload("res://src/stream/town_hunt.gd")   # the town hunter (Town trades design T4a)
 const ButcherScript := preload("res://src/stream/town_butcher.gd")   # the town butcher (Town trades design T4b)
@@ -31,6 +32,7 @@ var cfg: Dictionary = {}
 var growth = TownGrowth.new(self)   # Tom's stage check and Pax's side streets (town_growth.gd)
 var temple = TownTemple.new(self)   # the town temple (town_temple.gd)
 var board = TownBoard.new(self)   # the town's job board (town_board.gd)
+var walls = TownWalls.new(self)   # the town wall and its gates (town_walls.gd)
 var store_dir: String = ""
 var towns: Array = []                # [{id, name, x, z, reserve_m, radius_m, founded_by, founded_s, founded_unix, funds_copper, hall, staff, paid_day, log}]
 var _at_stalls: bool = false          # Tom stands at the vendors' stalls on his round: _arm_guard buys there (buy_in_person)
@@ -589,6 +591,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 			placed = _place_plan(t, w)   # a lot that is still being levelled lets the next building's step run (Lane A #2724)
 
 	board.tick(t)   # the job board's sign carries its name (after a restart too)
+	walls.tick(t)   # the town wall: laid once the town is rich enough to draw a raid; its gates shut at night (town_walls.gd)
 	# The trade shops (Dave 22 Dec 2026: each trade gets a shop; Town_Trades_Design.md): the works rows with "trade", in prio order, each laid
 	# out once the smithy (then the shop before it) is laid out, beside the warehouse (near_lot). Built by the ladder.
 	var before: String = "blacksmith"
@@ -840,7 +843,7 @@ func raid_targets() -> Array:
 		if t.has("centre"):
 			var x: float = float(t["centre"]["stone"][0])
 			var z: float = float(t["centre"]["stone"][1])
-			out.append({"id": str(t["id"]), "pos": Vector3(x, float(ground_height.call(x, z)) if ground_height.is_valid() else 0.0, z), "funds": int(t.get("funds_copper", 0))})
+			out.append({"id": str(t["id"]), "pos": Vector3(x, float(ground_height.call(x, z)) if ground_height.is_valid() else 0.0, z), "funds": int(t.get("funds_copper", 0)), "wall": walls.raid_info(t)})
 
 	return out
 
@@ -856,6 +859,9 @@ func raid_end(id: String, result: String, n: int) -> int:
 		return 0
 
 	_dirty = true
+
+	if result == "held":
+		return walls.held(t, n)   # the town wall held: nothing lost, nothing left behind (town_walls.gd)
 
 	if result == "won":
 		_log(t, "the guards and the folk drove off a band of %d goblins; they left loot behind" % n)
