@@ -43,7 +43,8 @@ TODO G13: "A clan claims land, builds a hall and pays upkeep. Exists: clans and 
 2. Any member pays at the Clan page from their purse (**Pay 1 day**, **Pay 7 days**): at most 30 days ahead (`land_most_days`).
 3. When the paid days run out, the land is "unkept": the protection stops, and every member is told once. The buildings stay. Paying again keeps the land again. Unkept land still holds its place: another clan cannot claim over it, so the old clan can always pay again. Land with no member in the game for 30 days lapses (slice 1).
 4. A new claim comes with 7 paid days (`land_paid_days`). Land claimed before upkeep gets the same 7 days when the world loads.
-5. Where the copper goes: nowhere yet (it leaves the game). A later step can pay it to a town.
+5. When a hall grows the land, the days paid at 2 copper cover a third as many days at 6 copper. A member who comes into the game hears if the upkeep is unpaid or has 2 days or fewer left.
+6. Where the copper goes: nowhere yet (it leaves the game). A later step can pay it to a town.
 
 ### Slice 4 (22 Dec 2026, reviewed once; items 1 to 3 built, item 4 planned)
 

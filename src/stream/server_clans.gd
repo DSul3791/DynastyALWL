@@ -283,7 +283,7 @@ func act(peer: int, kind: int, who: String, text: String) -> void:
 				return
 
 			if not take_coins.is_valid() or not bool(take_coins.call(peer, cost)):
-				_refuse(peer, "You need %d copper in your purse to pay %d days of upkeep." % [cost, days])
+				_refuse(peer, "You need %d copper in your purse to pay %s of upkeep." % [cost, _days(days)])
 				return
 
 			land["paid_to"] = maxf(float(land.get("paid_to", now)), now) + days * DAY_S
@@ -293,7 +293,7 @@ func act(peer: int, kind: int, who: String, text: String) -> void:
 				land.erase("warned")
 
 			_dirty = true
-			_tell_clan(id, CLAN, "", "%s paid %d copper: the clan's land is kept %d more days." % [_name(peer), cost, days])
+			_tell_clan(id, CLAN, "", "%s paid %d copper: the clan's land is kept %s more." % [_name(peer), cost, _days(days)])
 		HALL:
 			var at: Variant = position_of.call(peer)
 			var land: Dictionary = mine.get("land", {})
@@ -313,7 +313,12 @@ func act(peer: int, kind: int, who: String, text: String) -> void:
 			var why: String = _circle_why(key, id, Vector3(float(land["x"]), 0.0, float(land["z"])), big) if float(land["r"]) < big else ""
 
 			if float(land["r"]) < big and why == "":
+				var small_rate: int = upkeep_of(land)
 				land["r"] = big
+				var now_paid: float = float(now_s.call())
+
+				if float(land.get("paid_to", now_paid)) > now_paid:   # days paid at the small land's rate cover fewer days of the big land
+					land["paid_to"] = now_paid + (float(land["paid_to"]) - now_paid) * float(small_rate) / float(maxi(upkeep_of(land), 1))
 				_tell_clan(id, CLAN, "", "%s made the clan's hall. The clan's land is now %d m round where it was claimed." % [_name(peer), int(big)])
 			elif why != "":
 				_tell_clan(id, CLAN, "", "%s made the clan's hall, but the land cannot grow to %d m: %s" % [_name(peer), int(big), why])
@@ -382,6 +387,10 @@ func land_why(key: String, spot: Vector3) -> String:
 		return "This is the land of the clan %s. Only its members build here." % clans[id]["name"]
 
 	return ""
+
+
+static func _days(n: int) -> String:
+	return "1 day" if n == 1 else "%d days" % n
 
 
 # Copper a real day the land costs: more once the clan has a hall and the bigger land (slice 3).
@@ -625,8 +634,15 @@ func joined(peer: int) -> void:
 	var id: String = str(_member_of.get(key, ""))
 
 	if id != "" and clans[id].has("land"):
-		clans[id]["land"]["seen"] = float(now_s.call())   # a member is in the game: the land is kept (_lapse_land)
+		var land: Dictionary = clans[id]["land"]
+		land["seen"] = float(now_s.call())   # a member is in the game: the land is kept (_lapse_land)
 		_dirty = true
+		var left: float = float(land.get("paid_to", 1.0e18)) - float(now_s.call())
+
+		if left <= 0.0:   # said again to each member who comes in: the word when it ran out may have reached nobody
+			send_chat.call(peer, CLAN, "", "The upkeep of the clan's land is not paid. Others may build there. Pay upkeep on the Clan page.")
+		elif left <= 2.0 * DAY_S:
+			send_chat.call(peer, CLAN, "", "The upkeep of the clan's land runs out in %s. Pay upkeep on the Clan page." % _days(int(ceil(left / DAY_S))))
 
 	if id != "" and bool(clans[id]["members"][key]["elder"]):
 		for target in clans[id]["votes"]:
@@ -640,8 +656,8 @@ func joined(peer: int) -> void:
 			send_chat.call(peer, CLAN, "", "%s invites you to the clan %s. Open your Journal's Clan page (L) and press Join." % [clans[other]["invited"][key], clans[other]["name"]])
 			asked = true
 
-	if asked:
-		_send_page(peer)   # an invite that waited while they were away is said on their screen too
+	if asked or (id != "" and clans[id].has("land")):
+		_send_page(peer)   # an invite that waited while they were away is said on their screen too; a member's map draws the clan's land from it
 
 
 # The Clan page as this player sees it (protocol 172): no character keys, only tags.
@@ -853,6 +869,7 @@ func load_from(data: Dictionary) -> void:
 
 		if typeof(clans[id].get("land")) == TYPE_DICTIONARY and not clans[id]["land"].has("paid_to"):
 			clans[id]["land"]["paid_to"] = float(now_s.call()) + float(cfg["land_paid_days"]) * DAY_S   # land from before upkeep: the new-claim days
+			_dirty = true   # saved, so a restart does not give them again
 
 	for key in tags:
 		_by_tag[str(tags[key])] = key
