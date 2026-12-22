@@ -920,7 +920,7 @@ func _guard_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 # A guard with no weapon before the town's first yard sale makes his own (coordinator 22 Dec 2026: the founding funds are kept back for the
 # wages then, so Tom buys none): on duty, when the piles by the fire hold the goods of guards.make (stone, stick above the tools' share,
-# twine made or its fibre), he walks to his bench seat, sits guards.make_s game seconds and takes the goods: he has the weapon. {} otherwise.
+# twine made or its fibre), he walks to his bench seat, works there guards.make_s game seconds and takes the goods: he has the weapon. {} otherwise.
 func _guard_make_weapon(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var gc: Dictionary = cfg.get("guards", {})
 	var item: String = str(gc.get("make", ""))
@@ -931,6 +931,9 @@ func _guard_make_weapon(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dict
 
 	var needs: Array = items.crew_recipe(item).get("needs", [])
 	var fibre: int = 0
+
+	if needs.is_empty():
+		return {}   # no such recipe: no weapon out of the air
 
 	for need in needs:
 		var n: int = int(need[1])
