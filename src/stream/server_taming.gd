@@ -40,6 +40,7 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var last_hit: Dictionary = {}     # peer -> [animal id, msec]: the animal that player last struck ("Attack my target")
 var rider_of: Dictionary = {}     # peer -> the animal id they ride (G1 riding slice 2; a["rider"] is the peer), never saved: a restart leaves them on foot
 var send_riding: Callable         # (peer, animal id or 0): the riding rpc (terrain_server), sent on mount and dismount
+var clock_ms: Callable           # () -> int msec for horse wind (tests drive it); unset: Time.get_ticks_msec
 var send_ride_wind: Callable      # (peer, may canter): the ride_wind rpc (protocol 197, G1 riding 2), sent on mount and when the animal is blown or has its wind back
 
 
@@ -1152,7 +1153,7 @@ func dismount(peer: int, why: String) -> bool:
 		a.erase("rider")
 		a.erase("rider_hp")
 		a.erase("wind_at")
-		a["wind_ms"] = Time.get_ticks_msec()   # it rests from here (_rest_wind at the next mount)
+		a["wind_ms"] = _ms()   # it rests from here (_rest_wind at the next mount)
 		a["moving"] = false
 
 		if a.has("tame_bowl"):
@@ -1202,12 +1203,15 @@ func admin_ride(peer: int, at: Vector3, sp: String) -> String:
 # second (_check_riders) the server measures the ground it covered: above canter_over x its walk pace it canters and loses 100 / canter_s
 # (/ the rider's Riding factor); standing it gains stand_gain, walking walk_gain. At 0 it is blown: ride_wind(false), and the client's pace
 # (RideRules) gives the walk until back_at. The client moves the rider, so a changed client could canter on: that is logged, as on foot.
-func _wind_step(peer: int, a: Dictionary, dt: float) -> void:
+func _wind_step(peer: int, a: Dictionary) -> void:
 	var wc: Dictionary = cfg.get("ride", {}).get("wind", {})
 	var sp: String = str(a["sp"])
 	var at: Vector3 = a["pos"]
+	var now: int = _ms()
 	var was: Vector3 = a.get("wind_at", at)
+	var dt: float = clampf(float(now - int(a.get("wind_t", now - 1000))) / 1000.0, 0.5, 3.0)   # the real time since the last check (a server hitch is not a canter)
 	a["wind_at"] = at
+	a["wind_t"] = now
 	var d: float = Vector2(at.x - was.x, at.z - was.z).length()
 	var pace: Array = RideRules.PACE.get(sp, RideRules.PACE["horse"])
 	var wind: float = float(a.get("wind", 100.0))
@@ -1225,7 +1229,7 @@ func _wind_step(peer: int, a: Dictionary, dt: float) -> void:
 	a["wind"] = wind
 	var noun: String = "donkey" if sp == "donkey" else "horse"
 
-	if wind > float(wc.get("back_at", 30.0)):
+	if wind >= float(wc.get("back_at", 30.0)):
 		a.erase("tired_said")
 	elif wind <= float(wc.get("tired_at", 20.0)) and wind > 0.0 and not a.has("tired_said") and not bool(a.get("blown", false)):
 		a["tired_said"] = true
@@ -1233,6 +1237,7 @@ func _wind_step(peer: int, a: Dictionary, dt: float) -> void:
 
 	if wind <= 0.0 and not bool(a.get("blown", false)):
 		a["blown"] = true
+		a["blown_ms"] = now   # the rider's client hears of it a moment later: no log in the first 2 s
 		a["tired_said"] = true
 		_send_wind(peer, false)
 		host._say(peer, str(wc.get("say_blown", "Your %s is blown. It can only walk.")) % noun)
@@ -1241,7 +1246,7 @@ func _wind_step(peer: int, a: Dictionary, dt: float) -> void:
 		a.erase("blown_logged")
 		_send_wind(peer, true)
 		host._say(peer, str(wc.get("say_back", "Your %s has its wind back.")) % noun)
-	elif bool(a.get("blown", false)) and cantering and not a.has("blown_logged"):
+	elif bool(a.get("blown", false)) and cantering and not a.has("blown_logged") and now - int(a.get("blown_ms", 0)) > 2000:
 		a["blown_logged"] = true
 		print("[ride] peer %d cantered a blown %s (%.1f m in %.1f s)" % [peer, sp, d, dt])   # log only (the client moves the rider; speed_watch logs above 13.5 m/s only)
 
@@ -1269,14 +1274,20 @@ func _rest_wind(a: Dictionary) -> void:
 	var wc: Dictionary = cfg.get("ride", {}).get("wind", {})
 
 	if a.has("wind_ms"):
-		var rested: float = float(Time.get_ticks_msec() - int(a["wind_ms"])) / 1000.0
+		var rested: float = float(_ms() - int(a["wind_ms"])) / 1000.0
 		a["wind"] = minf(float(a.get("wind", 100.0)) + rested * float(wc.get("stand_gain", 2.0)), 100.0)
 		a.erase("wind_ms")
 
 	if float(a.get("wind", 100.0)) >= float(wc.get("back_at", 30.0)):
 		a.erase("blown")
 
-	a.erase("wind_at")
+	a.erase("blown_logged")
+	a["wind_at"] = a["pos"]   # the first check measures from the mount, not from nothing
+	a["wind_t"] = _ms()
+
+
+func _ms() -> int:
+	return int(clock_ms.call()) if clock_ms.is_valid() else Time.get_ticks_msec()
 
 
 func _send_wind(peer: int, ok: bool) -> void:
@@ -1343,7 +1354,7 @@ func _check_riders() -> void:
 			continue
 
 		a["rider_hp"] = float(a.get("hp", 0.0))   # healed since: the next hit counts from here
-		_wind_step(peer, a, 1.0)
+		_wind_step(peer, a)
 
 		var deep: float = float(rc.get("deep_m", {}).get(str(a["sp"]), 1.0))
 		var depth: float = float(host.water_depth_at.call(a["pos"])) if host.water_depth_at.is_valid() else 0.0

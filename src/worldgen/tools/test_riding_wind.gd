@@ -19,6 +19,7 @@ var passes: int = 0
 var failures: int = 0
 var said: Array = []
 var wind_sent: Array = []
+var ms: Array = [1000000]
 
 
 func check(ok: bool, what: String) -> void:
@@ -57,6 +58,7 @@ func _init() -> void:
 	a.taming = items.taming
 	var taming = items.taming
 	taming.send_ride_wind = func(_p: int, ok: bool) -> void: wind_sent.append(ok)
+	taming.clock_ms = func() -> int: return int(ms[0])
 	var at: Vector3 = Vector3(100.0, GROUND, 100.0)
 	items.report_position(1, at + Vector3(0.0, 0.9, 0.0))
 	var result: String = taming.admin_ride(1, at, "horse")
@@ -81,7 +83,7 @@ func _init() -> void:
 	while not bool(horse.get("blown", false)) and seconds < 400:
 		x += 11.0
 		_move(items, horse, Vector3(x, GROUND, at.z))
-		taming._check_riders()
+		_tick(taming)
 		seconds += 1
 
 		if seconds == 19:
@@ -95,6 +97,7 @@ func _init() -> void:
 	check(tired == 1 and said.has("Your horse is blown. It can only walk."), "the rider is told once that it tires, then that it is blown (%s)" % str(said))
 	check(wind_sent.back() == false, "blown: ride_wind(false)")
 	check(taming.rider_of.has(1), "a blown horse does not throw its rider")
+	horse["moved_ms"] = Time.get_ticks_msec()
 	check(a._wire_state_now(horse) == a.GRAZE, "blown but walking: drawn walking")
 
 	# The client side: while blown, Shift gives the walk.
@@ -104,12 +107,12 @@ func _init() -> void:
 	check(is_equal_approx(RideRules.pace("horse", 1.0, true), 11.0), "RideRules: with its wind it canters")
 
 	# Standing: head low, its wind back at 30 (15 s at 2 a second).
-	horse["moving"] = false
+	horse["moved_ms"] = Time.get_ticks_msec() - 1000   # last moved a second ago (the wire reads real time)
 	check(a._wire_state_now(horse) == a.HUNCH, "blown and standing, it stands head low (HUNCH)")
 	var rest: int = 0
 
 	while bool(horse.get("blown", false)) and rest < 60:
-		taming._check_riders()
+		_tick(taming)
 		rest += 1
 
 	check(rest >= 14 and rest <= 16 and wind_sent.back() == true and said.has("Your horse has its wind back."), "standing, it has its wind back in about 15 s (%d s)" % rest)
@@ -124,26 +127,18 @@ func _init() -> void:
 		fed_box.numbers[i] = 0
 		fed_box.counts[i] = 0
 
-	taming._check_riders()
+	_tick(taming)
 	check(taming.hungry(horse) and float(horse["wind"]) <= 50.0, "a hungry horse has at most 50 wind (%.1f)" % float(horse["wind"]))
 	taming.state(bowl)["tame"]["horse"]["fed_day"] = taming._today()
 
 	# Not ridden, it rests: off at 10, back on after 20 s (2 a second) has 50.
 	horse["wind"] = 10.0
 	taming.dismount(1, "")
-	horse["wind_ms"] = int(horse["wind_ms"]) - 20000
+	ms[0] += 20000   # 20 s off the horse
 	_move(items, horse, horse["pos"])
 	taming._ride_act(1, horse, taming.state(bowl)["tame"]["horse"], "It", "mount")
 	check(absf(float(horse["wind"]) - 50.0) < 1.0, "not ridden, it rests (%.1f after 20 s)" % float(horse["wind"]))
 
-	# Riding practice: 20 s standing in the saddle is none (the ride_s count restarts, ride_m stays under min_m).
-	horse["ride_s"] = 0.0
-	horse["ride_m"] = 0.0
-
-	for i in 21:
-		taming._check_riders()
-
-	check(float(horse.get("ride_m", 1.0)) < 1.0 and float(horse.get("ride_s", 0.0)) < 2.0, "20 s standing in the saddle is no practice (the count restarts with no ground covered)")
 
 	# The skill factor lowers the cost: with factor 1.5 a canter second costs 2/3 as much.
 	items.skill_level = func(_p, _s): return 1.5
@@ -151,7 +146,7 @@ func _init() -> void:
 	horse.erase("blown")
 	x += 11.0
 	_move(items, horse, Vector3(x, GROUND, at.z))
-	taming._check_riders()
+	_tick(taming)
 	check(absf(float(horse["wind"]) - (100.0 - 100.0 / 180.0 / 1.5)) < 0.01, "a Riding factor of 1.5 makes a canter second cost 2/3 (%.4f)" % float(horse["wind"]))
 	items.skill_level = Callable()
 
@@ -159,20 +154,37 @@ func _init() -> void:
 	taming.dismount(1, "")
 	var dat: Vector3 = Vector3(400.0, GROUND, 400.0)
 	items.report_position(1, dat + Vector3(0.0, 0.9, 0.0))
-	taming.admin_ride(1, dat, "donkey")
-	var did: int = int(taming.rider_of.get(1, 0))
+	items.peer_connected_hello(2, "wind-key-00000002")
+	items.report_position(2, dat + Vector3(0.0, 0.9, 0.0))
+	taming.admin_ride(2, dat, "donkey")
+	var did: int = int(taming.rider_of.get(2, 0))
 	var donkey: Dictionary = a.animals.get(did, {})
 	var dx: float = dat.x
 	var dsec: int = 0
 
+	# Riding practice for a new rider: 21 s standing in the saddle gives none; riding on gives some.
+	for i in 21:
+		items._last_practice.clear()
+		_tick(taming)
+
+	check(_practice(items, "wind-key-00000002") == 0.0, "standing in the saddle is no Riding practice")
+
 	while not donkey.is_empty() and not bool(donkey.get("blown", false)) and dsec < 600:
 		dx += 7.0
-		_move(items, donkey, Vector3(dx, GROUND, dat.z))
-		taming._check_riders()
+		items.report_position(2, Vector3(dx, GROUND + 0.9, dat.z))
+		donkey["pos"] = Vector3(dx, GROUND, dat.z)
+		_tick(taming)
 		dsec += 1
 
+	check(_practice(items, "wind-key-00000002") > 0.0, "riding on is Riding practice (%.3f)" % _practice(items, "wind-key-00000002"))
 	check(dsec >= 355 and dsec <= 365 and said.has("Your donkey is blown. It can only walk."), "a cantering donkey is blown after about 360 s (%d s)" % dsec)
 	_done()
+
+
+# One rider check, a second on.
+func _tick(taming) -> void:
+	ms[0] += 1000
+	taming._check_riders()
 
 
 # The rider and the animal one second on: the player's reported spot (the body's middle) and the animal under it.
@@ -182,8 +194,8 @@ func _move(items, animal: Dictionary, to: Vector3) -> void:
 	animal["moving"] = true
 
 
-func _practice(items) -> float:
-	var rows: Dictionary = items._characters.get(KEY, {}).get("skills", {})
+func _practice(items, key: String = KEY) -> float:
+	var rows: Dictionary = items._characters.get(key, {}).get("skills", {})
 	var row = rows.get("riding", {})
 	return float(row.get("p", 0.0)) if row is Dictionary else 0.0
 
