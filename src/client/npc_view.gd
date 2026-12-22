@@ -214,7 +214,7 @@ func _make_waiting() -> void:
 
 	_add_body(pick, row)
 	_bodies[pick]["hurt"] = (int(row[3]) & HURT_BIT) != 0
-	MotionBuffer.push(_bodies[pick]["samples"], row[1], float(row[2]), float(Time.get_ticks_usec()) / 1.0e6, _gap)
+	MotionBuffer.push(_bodies[pick]["samples"], row[1], float(row[2]), _rows_at, _gap)   # stamped when its row came, as on_rows does
 
 
 # Every body within `reach` (flat) of `point`, nearest first, as nearest() gives one: [{"id", "name", "pos"}].

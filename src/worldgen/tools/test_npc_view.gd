@@ -214,6 +214,17 @@ func _init() -> void:
 
 	check(paced.drawn_count() == mini(rows.size(), paced.MAX_DRAWN), "the waiting bodies are made one a frame: %d of %d after %d frames" % [paced.drawn_count(), rows.size(), paced_frames])
 	paced.queue_free()
+	var dropped: Node3D = NpcViewScript.new()   # new rows replace the waiting ones: an id no longer sent is never made
+	get_root().add_child(dropped)
+	dropped.make_budget_us = 1
+	dropped.on_rows(rows)
+	dropped.on_rows([])
+
+	for i in range(3):
+		await process_frame
+
+	check(dropped.drawn_count() == 0, "waiting bodies not sent again are not made (%d)" % dropped.drawn_count())
+	dropped.queue_free()
 
 	await _check_chair_sit()
 	await _check_ghost()
