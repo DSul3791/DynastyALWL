@@ -18,9 +18,11 @@
 		"way": "It was heading %s.",
 		"warning": "A predator passed this way: keep your eyes open.",
 		"predators": ["wolf", "bear", "black_bear", "lynx", "puma", "lion", "leopard", "tiger", "hyena"],
-		"names": {"black_bear": "black bear", "mountain_goat": "mountain goat", "honey_badger": "honey badger", "deer": "deer", "elk": "elk", "moose": "moose", "giant_goat": "giant goat", "giant_sheep": "giant sheep", "caligofelis": "fog cat", "lapidivorax": "rock licker", "monoceros": "unicorn"}
+		"names": {"person": "boot", "black_bear": "black bear", "mountain_goat": "mountain goat", "honey_badger": "honey badger", "deer": "deer", "elk": "elk", "moose": "moose", "giant_goat": "giant goat", "giant_sheep": "giant sheep", "caligofelis": "fog cat", "lapidivorax": "rock licker", "monoceros": "unicorn"}
 	},
-	"size_m": {"hoof": [0.07, 0.09], "paw": [0.08, 0.09], "hop": [0.04, 0.08]},
+	"size_m": {"hoof": [0.07, 0.09], "paw": [0.08, 0.09], "hop": [0.04, 0.08], "boot": [0.1, 0.28]},
+	"snow_note": "Tracks in snow (winter life plan, 22 Dec 2026, /mnt/project-files/design/WINTER_LIFE_PLAN.md; coordinator for Dave, Claude's picks open to his change). On lying snow (the client's ground snow at or over from, where the grass is buried): a print lasts life_s real seconds (30 real min = 12 game hours; tracks in snow last until new snow or melt), times life_mult at Tracking 100 as off snow; it shows from draw_m (dark dents on white are seen far); it is drawn in color (a blue-grey shadow); while snow falls at fill_from or more it ages fill_x times faster (a steady fall covers prints in about 5 real minutes); at most max_prints. People walking on snow (the player and the other players drawn, feet within weather_look's 0.3 m of the ground) leave a boot print every boot_gap_m, boot_side_m off the line, alternating; a move longer than boot_jump_m (a respawn) starts a new line. A boot print reads 'Boot prints, ...' with no name.",
+	"snow": {"from": 0.5, "life_s": 1800.0, "draw_m": 60.0, "color": [0.4, 0.45, 0.55], "fill_from": 0.1, "fill_x": 6.0, "max_prints": 1500, "boot_gap_m": 0.75, "boot_side_m": 0.1, "boot_jump_m": 4.0},
 	"kinds": {
 		"hoof": ["deer", "moose", "elk", "boar", "horse", "bighorn", "mountain_goat", "chamois", "buffalo", "pronghorn", "warthog", "wildebeest", "camel", "rhino", "giant_goat", "giant_sheep", "sheep", "lumicervus", "monoceros"],
 		"paw": ["wolf", "fox", "bear", "black_bear", "lynx", "puma", "lion", "leopard", "tiger", "hyena", "raccoon", "badger", "honey_badger", "beaver", "caligofelis", "lapidivorax"],

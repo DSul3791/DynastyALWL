@@ -5,7 +5,11 @@ extends Node3D
 # so a hunter can follow the animal itself, not only its trail. Client only: each print comes from animal_view's `stepped` signal (a
 # footfall of a drawn animal, read only; the animals thread's hook), so there is no message, no server work and no protocol change. Every
 # client near the animal draws the same animal's steps. A higher Tracking keeps them in sight longer (life_s x up to life_mult at 100).
-# One MultiMesh per print shape (hoof, paw, hop), at most max_prints in all, rebuilt at most twice a second and only while marks change.
+# One MultiMesh per print shape (hoof, paw, hop, boot), at most max_prints in all, rebuilt at most twice a second and only while marks change.
+# Tracks in snow (winter life plan, 22 Dec 2026, /mnt/project-files/design/WINTER_LIFE_PLAN.md; fresh_tracks.json "snow"): on lying snow a
+# print lasts snow.life_s, shows from snow.draw_m, is drawn as a blue-grey dent, and falling snow fills it snow.fill_x times faster; people
+# walking on snow leave boot prints (on_walk). A print's age runs on its own clock (_vclock): real time off snow, slower on snow, faster in a
+# snowfall, so a print laid on bare ground and then snowed over still fades in order (the oldest first).
 
 const CONFIG := "res://data/look/fresh_tracks.json"
 const TrailSigns := preload("res://src/client/trail_signs.gd")   # compass words
@@ -13,7 +17,12 @@ const PRINT_COLOR := Color(0.17, 0.13, 0.09)
 
 var cfg: Dictionary = {}
 var shape_of: Dictionary = {}      # animal kind -> "hoof", "paw" or "hop" (data/look/fresh_tracks.json kinds)
-var marks: Array = []             # [Vector3 at, yaw, born msec, shape, kind], oldest first
+var marks: Array = []             # [Vector3 at, yaw, born msec, shape, kind, born on _vclock], oldest first
+var ground_snow: float = 0.0       # the lying snow at the player, 0..1 (weather_look.gd sets it each frame)
+var snowing: float = 0.0           # falling snow, 0..1 (weather_look.gd)
+var _vclock: float = NAN           # the prints' age clock, msec: real time off snow, slower on snow, faster while snow falls on it
+var _v_real: int = 0               # the real msec _vclock was last moved at
+var _walkers: Dictionary = {}      # walker key -> [Vector3 last boot print, msec]: one boot print every snow.boot_gap_m
 var tracking: int = 0              # the player's Tracking (terrain_client sets it each frame with the trail signs)
 var player_at: Callable            # () -> the player's position: marks farther than draw_m are not laid
 var _recent: Array = []            # [kind, Vector3, msec, index of its print, followed] of the footfalls of the last 2 s, for the heading of the next
@@ -36,6 +45,38 @@ static func life_s(level: int, c: Dictionary) -> float:
 	return float(c.get("life_s", 600.0)) * lerpf(1.0, float(c.get("life_mult", 2.0)), clampf(float(level) / 100.0, 0.0, 1.0))
 
 
+# Is the ground white enough here for snow prints (fresh_tracks.json snow.from)?
+func on_snow() -> bool:
+	return ground_snow >= float(_snow().get("from", 0.5))
+
+
+func _snow() -> Dictionary:
+	return cfg.get("snow", {})
+
+
+# The prints' age clock at `now`: moves at real speed off snow, life_s / snow.life_s on snow, and snow.fill_x times that while snow falls.
+func _vnow(now: int) -> float:
+	if is_nan(_vclock):
+		_vclock = float(now)
+	else:
+		var rate: float = 1.0
+
+		if on_snow():
+			rate = float(cfg.get("life_s", 600.0)) / maxf(float(_snow().get("life_s", 1800.0)), 1.0)
+
+			if snowing >= float(_snow().get("fill_from", 0.1)):
+				rate *= float(_snow().get("fill_x", 6.0))
+
+		_vclock += float(now - _v_real) * rate
+
+	_v_real = now
+	return _vclock
+
+
+func _max_prints() -> int:
+	return int(_snow().get("max_prints", 1500)) if on_snow() else int(cfg.get("max_prints", 480))
+
+
 # A footfall of a drawn animal (animal_view.stepped). Kinds with no print shape (birds, frogs) and steps far from the player leave nothing.
 func on_step(kind: String, at: Vector3, now_msec: int = -1) -> void:
 	var shape: String = str(shape_of.get(kind, ""))
@@ -44,8 +85,9 @@ func on_step(kind: String, at: Vector3, now_msec: int = -1) -> void:
 		return
 
 	var now: int = Time.get_ticks_msec() if now_msec < 0 else now_msec
+	var reach: float = float(_snow().get("draw_m", 60.0)) if on_snow() else float(cfg.get("draw_m", 30.0))
 
-	if player_at.is_valid() and (player_at.call() as Vector3).distance_to(at) > float(cfg.get("draw_m", 30.0)):
+	if player_at.is_valid() and (player_at.call() as Vector3).distance_to(at) > reach:
 		return
 
 	_recent = _recent.filter(func(r): return now - int(r[2]) < 2000)
@@ -79,11 +121,43 @@ func on_step(kind: String, at: Vector3, now_msec: int = -1) -> void:
 
 	var side_yaw: float = 0.0 if is_nan(yaw) else yaw
 	var side: Vector2 = Vector2(cos(side_yaw), sin(side_yaw)).orthogonal() * float(cfg.get("side_m", 0.07)) * (1.0 if marks.size() % 2 == 0 else -1.0)
-	marks.append([Vector3(at.x + side.x, at.y, at.z + side.y), yaw, now, shape, kind])
+	marks.append([Vector3(at.x + side.x, at.y, at.z + side.y), yaw, now, shape, kind, _vnow(now)])
 	_recent.append([kind, at, now, marks.size() - 1, false])
 
-	if marks.size() > int(cfg.get("max_prints", 480)):
-		_cut_front(marks.size() - int(cfg.get("max_prints", 480)))
+	if marks.size() > _max_prints():
+		_cut_front(marks.size() - _max_prints())
+
+	_dirty = true
+
+
+# A person walking (the player or another drawn player, weather_look.gd, feet on the ground): on snow only, one boot print every
+# snow.boot_gap_m, alternating sides, along the way they walk. `key` tells walkers apart. The reading names no one (a print says whose
+# kind, not whose name: no tracking a player down to rob them).
+func on_walk(key: String, at: Vector3, now_msec: int = -1) -> void:
+	if not on_snow():
+		_walkers.erase(key)
+		return
+
+	var now: int = Time.get_ticks_msec() if now_msec < 0 else now_msec
+	var last: Array = _walkers.get(key, [])
+
+	if last.is_empty() or (last[0] as Vector3).distance_to(at) > float(_snow().get("boot_jump_m", 4.0)):
+		_walkers[key] = [at, now]   # the first step seen, or a jump (a teleport, a respawn): no print until the next step
+		return
+
+	var from: Vector3 = last[0]
+	var step: Vector2 = Vector2(at.x - from.x, at.z - from.z)
+
+	if step.length() < float(_snow().get("boot_gap_m", 0.75)):
+		return
+
+	var yaw: float = step.angle()
+	var side: Vector2 = Vector2(cos(yaw), sin(yaw)).orthogonal() * float(_snow().get("boot_side_m", 0.1)) * (1.0 if marks.size() % 2 == 0 else -1.0)
+	marks.append([Vector3(at.x + side.x, at.y, at.z + side.y), yaw, now, "boot", "person", _vnow(now)])
+	_walkers[key] = [at, now]
+
+	if marks.size() > _max_prints():
+		_cut_front(marks.size() - _max_prints())
 
 	_dirty = true
 
@@ -101,9 +175,10 @@ func update(now_msec: int = -1) -> void:
 		return
 
 	var life: float = life_s(tracking, cfg) * 1000.0
+	var vnow: float = _vnow(now)
 	var gone: int = 0   # marks are oldest first, so the expired ones are at the front
 
-	while gone < marks.size() and float(now - int(marks[gone][2])) >= life:
+	while gone < marks.size() and vnow - float(marks[gone][5]) >= life:
 		gone += 1
 
 	_dirty = _dirty or not marks.is_empty()   # marks fade as they age
@@ -113,14 +188,20 @@ func update(now_msec: int = -1) -> void:
 		return
 
 	_dirty = false
-	var rows: Dictionary = {"hoof": [], "paw": [], "hop": []}
+	var rows: Dictionary = {"hoof": [], "paw": [], "hop": [], "boot": []}
 
 	for p in marks:
-		var age: float = float(now - int(p[2])) / life
+		var age: float = (vnow - float(p[5])) / life
 		(rows[str(p[3])] as Array).append([p[0], 0.0 if is_nan(float(p[1])) else float(p[1]), clampf(1.0 - age * age, 0.0, 1.0)])   # strong while fresh, fading out at the end
 
+	var tint: Color = PRINT_COLOR
+
+	if on_snow():
+		var c: Array = _snow().get("color", [0.4, 0.45, 0.55])
+		tint = Color(float(c[0]), float(c[1]), float(c[2]))   # a dent in snow is a blue-grey shadow, not a mud mark
+
 	for shape in rows:
-		_fill(shape, rows[shape])
+		_fill(shape, rows[shape], tint)
 
 
 # Reading a fresh print (hunting thread, 23 Nov 2026): the newest print of each animal kind within read_m, as [index, point] for the aim.
@@ -133,10 +214,12 @@ func readable(player: Vector3, now_msec: int = -1) -> Array:
 	if marks.is_empty():
 		return out
 
+	var vnow: float = _vnow(now)
+
 	for n in range(marks.size() - 1, -1, -1):
 		var m: Array = marks[n]
 
-		if float(now - int(m[2])) >= life * 0.9 or Vector2((m[0] as Vector3).x - player.x, (m[0] as Vector3).z - player.z).length() > float(cfg.get("read_m", 3.0)):
+		if vnow - float(m[5]) >= life * 0.9 or Vector2((m[0] as Vector3).x - player.x, (m[0] as Vector3).z - player.z).length() > float(cfg.get("read_m", 3.0)):
 			continue   # flat, as the trail signs; not the last tenth of its life, when it has faded out of sight
 
 		var tag: String = "%s %d %d" % [str(m[4]), roundi((m[0] as Vector3).x), roundi((m[0] as Vector3).z)]
@@ -188,7 +271,7 @@ func shown() -> int:
 	return marks.size()
 
 
-func _fill(shape: String, rows: Array) -> void:
+func _fill(shape: String, rows: Array, tint: Color = PRINT_COLOR) -> void:
 	if rows.is_empty() and not _nodes.has(shape):
 		return
 
@@ -210,7 +293,7 @@ func _fill(shape: String, rows: Array) -> void:
 	for n in rows.size():
 		var row: Array = rows[n]
 		mm.set_instance_transform(n, Transform3D(Basis(Vector3.UP, PI * 0.5 - float(row[1])), row[0] + Vector3(0.0, 0.012, 0.0)))   # the long side (z) along the heading
-		mm.set_instance_color(n, Color(PRINT_COLOR.r, PRINT_COLOR.g, PRINT_COLOR.b, float(cfg.get("alpha", 0.85)) * float(row[2])))
+		mm.set_instance_color(n, Color(tint.r, tint.g, tint.b, float(cfg.get("alpha", 0.85)) * float(row[2])))
 
 
 func _mesh(shape: String) -> Mesh:

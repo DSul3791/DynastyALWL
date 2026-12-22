@@ -1285,6 +1285,53 @@ static func _graded(color: Color, g: float) -> Color:
 	return color.lerp(Color(grey, grey, grey), 0.85 * g)
 
 
+# Tracks in snow (winter life plan, 22 Dec 2026; fresh_tracks.json "snow"): the prints learn the lying and falling snow each frame, and four
+# times a second each walker drawn (this player and the other players) with feet within TRACK_FEET_M of the ground below leaves a boot
+# print on snow (fresh_tracks.on_walk). On a floor or a roof (feet higher than that over the ground) no print is laid.
+const TRACK_FEET_M := 0.3
+const TRACK_WALK_MS := 250
+const TRACK_BODY_FEET_M := 0.9   # this player's body origin is the capsule's middle (sound_stage.gd FEET_M); other players are drawn from the feet
+var _track_next_msec: int = 0
+
+
+func _feed_tracks(lying: float, falling: float) -> void:
+	var tracks = _client.get("fresh_tracks")
+
+	if tracks == null:
+		return
+
+	tracks.ground_snow = lying
+	tracks.snowing = falling
+	var now: int = Time.get_ticks_msec()
+
+	if now < _track_next_msec or not tracks.on_snow():
+		return
+
+	_track_next_msec = now + TRACK_WALK_MS
+	var walkers: Dictionary = {}
+
+	if _client.get("body") != null:
+		walkers["me"] = (_client.body as Node3D).global_position - Vector3(0.0, TRACK_BODY_FEET_M, 0.0)
+
+	var others = _client.get("_player_view")
+
+	if others != null:
+		for peer in others._bodies:
+			var node: Variant = (others._bodies[peer] as Dictionary).get("node")
+
+			if node is Node3D and is_instance_valid(node):
+				walkers["p%d" % int(peer)] = (node as Node3D).global_position
+
+	var signs = _client.get("trail_signs")
+
+	for key in walkers:
+		var at: Vector3 = walkers[key]
+		var ground: float = float(signs.ground_height.call(at.x, at.z)) if signs != null and (signs.ground_height as Callable).is_valid() else NAN
+
+		if not is_nan(ground) and absf(at.y - ground) <= TRACK_FEET_M:
+			tracks.on_walk(str(key), Vector3(at.x, ground, at.z), now)
+
+
 func _update_ground(rain: float, snow: float) -> void:
 	var wet: float = rain
 	var lying: float = snow
@@ -1294,6 +1341,7 @@ func _update_ground(rain: float, snow: float) -> void:
 		wet = float(_client.sound.weather.ground_wet)
 		lying = float(_client.sound.weather.ground_snow)
 
+	_feed_tracks(lying, snow)
 	var material: ShaderMaterial = _client.terrain.material as ShaderMaterial
 
 	if material != null:

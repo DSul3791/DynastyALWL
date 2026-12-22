@@ -83,5 +83,44 @@ func _init() -> void:
 
 	check(t.shown() == int(c["max_prints"]), "never more than max_prints (%d)" % t.shown())
 	t.free()
+	_snow_checks(c)
 	print("test_fresh_tracks: ", "PASS" if failures == 0 else "FAIL %d" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+# Tracks in snow (winter life plan, 22 Dec 2026): on snow a print lasts snow.life_s, shows from snow.draw_m and a snowfall fills it;
+# people leave boot prints on snow only, one every boot_gap_m, read with no name.
+func _snow_checks(c: Dictionary) -> void:
+	var sn: Dictionary = c["snow"]
+	var s = TracksScript.new()
+	s.player_at = func() -> Vector3: return Vector3.ZERO
+	s.on_walk("me", Vector3(0.0, 0.0, 0.0), 1000)
+	s.on_walk("me", Vector3(2.0, 0.0, 0.0), 2000)
+	check(s.shown() == 0, "off snow a walker leaves no boot prints")
+	s.ground_snow = 1.0
+	s.on_step("deer", Vector3(float(c["draw_m"]) + 10.0, 0.0, 0.0), 3000)
+	check(s.shown() == 1, "on snow a deer shows from snow.draw_m (%.0f m), past the bare draw_m" % float(sn["draw_m"]))
+	s.on_walk("me", Vector3(0.0, 0.0, 0.0), 3000)
+	s.on_walk("me", Vector3(0.5, 0.0, 0.0), 3250)
+	s.on_walk("me", Vector3(1.0, 0.0, 0.0), 3500)
+	s.on_walk("me", Vector3(1.5, 0.0, 0.0), 3750)
+	s.on_walk("me", Vector3(2.0, 0.0, 0.0), 4000)
+	s.on_walk("tom", Vector3(10.0, 0.0, 0.0), 4000)
+	s.on_walk("tom", Vector3(10.0, 0.0, 9.0), 4250)   # a jump (respawn): a new line, no print
+	check(s.shown() == 3 and str(s.marks[1][3]) == "boot" and str(s.marks[2][3]) == "boot", "a walker on snow leaves a boot print every %.2f m; a jump starts a new line (%d)" % [float(sn["boot_gap_m"]), s.shown()])
+	check(absf(float(s.marks[1][1])) < 0.01, "a boot print points the way walked (east)")
+	var boot: String = TracksScript.read_text(s.marks[1], int(c["read_way_level"]), 4000, c)
+	check(boot.begins_with("Boot prints") and boot.contains("heading east") and not boot.contains(str(c["read"]["warning"])), "a boot print reads with no name and no warning (%s)" % boot)
+	var bare_life_ms: float = TracksScript.life_s(0, c) * 1000.0
+	s.update(4000 + int(bare_life_ms) + 1000)
+	check(s.shown() == 3, "on snow the prints outlast the bare life_s")
+	s.update(4000 + int(float(sn["life_s"]) * 1000.0) + 2000)
+	check(s.shown() == 0, "and are gone after snow.life_s")
+	s.on_step("deer", Vector3(2.0, 0.0, 2.0), 3000000)
+	s.update(3000100)
+	s.snowing = 1.0
+	s.update(3000100 + int(float(sn["life_s"]) * 1000.0 / float(sn["fill_x"])) + 1000)
+	check(s.shown() == 0, "a snowfall fills a print in snow.life_s / fill_x")
+	s.update(3000100 + int(float(sn["life_s"]) * 1000.0 / float(sn["fill_x"])) + 1600)
+	check(s._nodes.has("boot") and (s._nodes["boot"] as MultiMeshInstance3D).multimesh.mesh != null, "boot prints have their own mesh")
+	s.free()
