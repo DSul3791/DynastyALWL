@@ -3377,16 +3377,16 @@ func _no_source(t: Dictionary, rows: Array, job: Dictionary = {}) -> String:
 	return ""
 
 
-# Tom buys what the town's sites still need and cannot make (not lumber, not what the yard has), the cheapest lot first, from the funds above
-# the reserve (after the wages and the tools). Nobody sells it: the town log says so.
+# Tom buys what the town's sites still need and cannot make (not lumber, not what the yard has), order by order in prio order (the order
+# the workers build in), the cheapest lot first, from the funds above the reserve (after the wages and the tools). Nobody sells it: the town log says so.
 func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 	if trade == null or items == null:
 		return
 
-	for job in t.get("jobs", []):
-		if not str(job.get("kind", "")) in ["build", "smith"] or str(job.get("state", "")) == "done":
-			continue
+	var orders: Array = (t.get("jobs", []) as Array).filter(func(j): return str(j.get("kind", "")) in ["build", "smith"] and str(j.get("state", "")) != "done")
+	orders.sort_custom(func(x, y): return int(x.get("prio", 9)) < int(y.get("prio", 9)))   # low prio first, the order the workers build in (build-order review: not the list order)
 
+	for job in orders:
 		var need: Dictionary = items.crew_site_needs(int(job["site"])) if str(job["kind"]) == "build" else {"needs": job.get("needs", [])}   # the smith: the ingots for the tools he must make
 
 		if job.has("sites"):   # a building from a plan: the next look_ahead sites' needs too, so one buy covers a day's work
