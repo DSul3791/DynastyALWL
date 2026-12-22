@@ -1,0 +1,7 @@
+{
+	"note": "G17 inn life slice 3a (22 Dec 2026, plan fun-stuff/G17_INN_GAMES_2_PLAN.md): dice between players at a table (src/stream/inn_games.gd). Coordinator picks, open to Dave.",
+	"stakes": [1, 5, 10],
+	"offer_s": 60,
+	"table_m": 4.5,
+	"hear_m": 15
+}
