@@ -313,6 +313,7 @@ func hall_tests() -> void:
 	act(h, 3, Net.CLAN_UNCLAIM)
 	act(h, 1, Net.CLAN_HALL)
 	check(int(h.clans[ash]["land"]["r"]) == 60 and bool(pages[1]["land"][5]) and int(pages[1]["land"][0]) == 60, "with the neighbour gone the hall grows the land to 60 m")
+	check(is_equal_approx(float(h.clans[ash]["land"]["paid_to"]) - unix, 7.0 * 86400.0 / 3.0), "days paid at 2 copper cover a third as many days of 6-copper land")
 	check(h.land_why("kc", Vector3(1050.0, 0.0, 0.0)).contains("Ash Row"), "the grown land keeps other players off")
 	under_roof = false
 
@@ -359,6 +360,8 @@ func upkeep_tests() -> void:
 	check(not u.clans[u._member_of["kc"]].has("land"), "unpaid land still holds its place against another clan's claim")
 	act(u, 2, Net.CLAN_PAY, "", "1")
 	check(u.land_why("kc", Vector3(1010.0, 0.0, 0.0)).contains("Elm Gate") and purse == 52, "paying again keeps the land again")
+	u.joined(2)
+	check(last_said(2).contains("runs out in 1 day."), "a member who comes in with little upkeep left is told")
 	u.clans[elm]["land"].erase("paid_to")
 	var v = make()
 	v.now_s = func() -> float: return unix
