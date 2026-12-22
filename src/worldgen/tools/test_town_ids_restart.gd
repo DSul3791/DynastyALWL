@@ -90,6 +90,16 @@ func _init() -> void:
 	var c = make()
 	check(c._items.size() == b._items.size(), "an older area file still loads every row")
 	check(not c._area_recovered.is_empty(), "an older area file is marked to be written again with its town ids")
+	var c_pile: int = -1
+
+	for id in c._items:
+		if str(c._items[id].get("by", "")) == "town_1" and not c._items[id].has("struct"):
+			c_pile = int(id)
+
+	c._dirty = true
+	c.save()
+	var d = make()
+	check(c_pile > 0 and d._items.has(c_pile) and str(d._items[c_pile].get("by", "")) == "town_1", "after that first save the next restart keeps the pile's id again (%d)" % c_pile)
 
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)

@@ -290,7 +290,7 @@ func start_recipe(t: Dictionary, b: Dictionary) -> void:
 		took[str(row["fuel"])] = int(took.get(str(row["fuel"]), 0)) + town._yard_take(t, str(row["fuel"]), 1)
 
 	b["job"] = {"recipe": str(row["recipe"]), "work": str(row.get("work", "")), "sets": sets, "sea": sea, "filled": 0, "took": took,
-		"give_up": town._now() + float(town.cfg.get("butcher", {}).get("job_most_s", 14400.0))}
+		"give_up": town._now() + float(town.cfg.get("butcher", {}).get("job_most_s", 14400.0)), "day": town._day(town._now())}   # day: a job started at the shift's last tick gets a new give-up the next morning
 	town._dirty = true
 
 
@@ -324,7 +324,7 @@ func make_step(t: Dictionary, rec: Dictionary, b: Dictionary, npc: Dictionary) -
 
 	var today: int = town._day(town._now())
 
-	if int(job.get("day", today)) != today:   # a job left at the shift's end (town audit 22 Dec 2026: the night is longer than job_most_s, so it ended every morning)
+	if int(job.get("day", today)) == today - 1:   # only the night just past: a job stuck longer still ends; a job left at the shift's end (town audit 22 Dec 2026: the night is longer than job_most_s, so it ended every morning)
 		job["give_up"] = town._now() + float(bc.get("job_most_s", 14400.0))   # a new day's give-up time; a craft under way finished overnight
 
 	job["day"] = today
