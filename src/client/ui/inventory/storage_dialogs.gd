@@ -432,7 +432,7 @@ func _stall_buy(lots: int) -> void:
 	if lots <= 0:
 		lots = ceili(float(int(row[1])) / float(int(row[3])))   # all of it
 
-	view.net.inventory_action.rpc_id(1, Net.ACT_STALL_BUY, int(stall_state["id"]), int(row[0]), lots, Vector3.ZERO)
+	view.net.inventory_action.rpc_id(1, Net.ACT_STALL_BUY, int(stall_state["id"]), int(row[0]), lots, Vector3(float(row[2]), 0.0, 0.0))   # at.x: the price shown; the server refuses a changed one
 
 
 func _stall_set_price() -> void:
