@@ -92,7 +92,7 @@ func tick_one(npc_id: String) -> void:
 # The next kind (round robin) that is about this season, on a dry spot min_m..max_m from the guard.
 func _choose(_npc_id: String, rec: Dictionary, c: Dictionary, post: Vector3) -> void:
 	var beasts: Array = c.get("beasts", [])
-	var season: String = str(animals.season_now.call()) if animals.season_now.is_valid() else "summer"
+	var season: String = _season(post)
 
 	for k in beasts.size():
 		var n: int = posmod(int(rec.get("next", 0)) + k, beasts.size())
@@ -124,16 +124,33 @@ func _spot(post: Vector3, c: Dictionary) -> Vector3:
 	var hi: float = maxf(float(c.get("max_m", 2500.0)), lo)
 
 	for _try in SPOT_TRIES:
-		var angle: float = rng.randf() * TAU
-		var d: float = rng.randf_range(lo, hi)
+		var angle: float = rng.randf() * TAU   # luck-exempt: where a named beast's spot is (world layout, no player takes part)
+		var d: float = rng.randf_range(lo, hi)   # luck-exempt: the same
 		var x: float = post.x + cos(angle) * d
 		var z: float = post.z + sin(angle) * d
 		var wet: bool = animals.water_level.is_valid() and not is_nan(float(animals.water_level.call(x, z)))
 
-		if not wet and not (animals.ground_height.is_valid() and is_nan(float(animals.ground_height.call(x, z)))):
+		if not wet and not (animals.ground_height.is_valid() and is_nan(float(animals.ground_height.call(x, z)))) and not _blocked(x, z):
 			return Vector3(x, 0.0, z)
 
 	return Vector3.INF
+
+
+# The season at `at` (Weather.season_at: half a year on across the equator), else the game clock's.
+func _season(at: Vector3) -> String:
+	if animals.season_at.is_valid():
+		return str(animals.season_at.call(at))
+
+	return str(animals.season_now.call()) if animals.season_now.is_valid() else "summer"   # starter-calendar: tests and a server with no weather
+
+
+# No beast within no_spawn_m of anything a player put down (server_animals no_spawn_at); a wolf pack's ring too (4 m round its spot).
+func _blocked(x: float, z: float) -> bool:
+	for off in [Vector2.ZERO, Vector2(6.0, 0.0), Vector2(-6.0, 0.0), Vector2(0.0, 6.0), Vector2(0.0, -6.0)]:
+		if animals.no_spawn_at(x + off.x, z + off.y):
+			return true
+
+	return false
 
 
 # Make the beast at its spot: its level is its place's top level + level_add, its health from its kind's base health.
@@ -143,8 +160,30 @@ func _wake(rec: Dictionary, c: Dictionary) -> void:
 	var z: float = float(rec["z"])
 	var id: int = 0
 
+	if _season(Vector3(x, 0.0, z)) == "winter" and animals.species_def(sp).has("winter"):
+		return   # a bear sleeps in its den in winter, a black bear is away: it wakes in spring
+
+	if _blocked(x, z):   # a player built near its spot since: it moves to a free spot near by
+		var moved: bool = false
+
+		for _try in SPOT_TRIES:
+			var angle: float = rng.randf() * TAU   # luck-exempt: where a named beast's spot moves to
+			var nx: float = x + cos(angle) * 120.0
+			var nz: float = z + sin(angle) * 120.0
+
+			if not _blocked(nx, nz) and not (animals.water_level.is_valid() and not is_nan(float(animals.water_level.call(nx, nz)))):
+				x = nx
+				z = nz
+				rec["x"] = x
+				rec["z"] = z
+				moved = true
+				break
+
+		if not moved:
+			return
+
 	if sp == "wolf" and animals.wolves != null:
-		var pid: int = int(animals.wolves.spawn_pack(x, z))
+		var pid: int = int(animals.wolves.spawn_pack(x, z, true))
 		var ids: Array = animals.wolves.packs.get(pid, {}).get("ids", []) if pid != 0 else []
 		id = int(ids[0]) if not ids.is_empty() else 0   # the pack's first wolf leads it
 	else:

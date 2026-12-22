@@ -84,9 +84,15 @@ func _init() -> void:
 	check(hint.begins_with("Old Greyjaw") and hint.contains(" m ") and hint.contains(items._coin_words(150)), "asked, she says where and what it pays (%s)" % hint)
 	check(int(rec.get("id", 0)) == 0 and animals.animals.is_empty(), "nobody near its spot: it is not made yet")
 
-	# A player near its spot: it is made there, strong.
+	# A player near its spot, who built a camp on it: it is made 120 m off, clear of the camp, and strong.
 	players[0] = Vector3(spot.x + 100.0, 10.0, spot.y)
+	var camp: Vector2 = spot
+	animals.no_spawn = func(x, z): return Vector2(x - camp.x, z - camp.y).length() < 30.0
 	named.tick_one("edda")
+	var moved: float = Vector2(float(rec["x"]), float(rec["z"])).distance_to(camp)
+	check(moved > 100.0 and moved < 140.0, "a camp on its spot: it is made 120 m off (%d m)" % int(moved))
+	spot = Vector2(float(rec["x"]), float(rec["z"]))
+	animals.no_spawn = Callable()
 	var id: int = int(rec.get("id", 0))
 	var a: Dictionary = animals.animals.get(id, {})
 	var top: int = animals.level_span(spot.x, spot.y).y
@@ -143,6 +149,14 @@ func _init() -> void:
 	season = "summer"
 	trade2.named_beasts.tick_one("edda")
 	check(str(trade2.named_beasts.record("edda").get("name", "")) == "Ironhide", "summer: the next kind, Ironhide the bear")
+	var rec3: Dictionary = trade2.named_beasts.record("edda")
+	season = "winter"
+	players[0] = Vector3(float(rec3["x"]) + 20.0, 10.0, float(rec3["z"]))
+	trade2.named_beasts.tick_one("edda")
+	check(int(rec3.get("id", 0)) == 0, "winter: Ironhide sleeps in his den; a player near does not wake him")
+	season = "spring"
+	trade2.named_beasts.tick_one("edda")
+	check(int(rec3.get("id", 0)) != 0 and str(animals.animals.get(int(rec3["id"]), {}).get("named", "")) == "Ironhide", "spring: he wakes")
 
 	print("test_named_beasts: %s" % ("PASS" if failures == 0 else "%d FAILED" % failures))
 	quit(1 if failures > 0 else 0)
