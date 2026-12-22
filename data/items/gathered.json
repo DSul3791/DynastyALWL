@@ -521,7 +521,7 @@
 				"Deadly nightshade"
 			],
 			"familiarity": 75,
-			"description": "Tart red berries of the bog. They keep a long time.",
+			"description": "Tart red berries of the bog.",
 			"value": 5,
 			"sell_lot": 250,
 			"lot_name": "bowl",
@@ -1338,7 +1338,7 @@
 				"Deadly nightshade"
 			],
 			"familiarity": 65,
-			"description": "Small tart red berries. Keep well and cook well.",
+			"description": "Small tart red berries. They cook well.",
 			"value": 5,
 			"sell_lot": 250,
 			"lot_name": "bowl",
@@ -1739,7 +1739,7 @@
 				"Tinder fungus"
 			],
 			"familiarity": 60,
-			"description": "A round white mushroom the size of a head. Sliced and fried; spoils in a day.",
+			"description": "A round white mushroom the size of a head. Sliced and fried; it spoils in a few days.",
 			"value": 6
 		},
 		"quenchbell_heads": {
