@@ -658,6 +658,39 @@ func _test_inn() -> void:
 	check(town._inn_seat(town.staff["inn_w"]).is_empty() and bool(town._innkeeper_plan(town.staff["inn_a"], {"pos": counter}).get("away", false)), "no inn yet: no seat there, no keeper at a counter")
 
 
+# The town grows with its work (Dave 22 Dec 2026): two pay days with growth.backlog free worker orders, a free bed and the funds: one more worker.
+func _test_growth() -> void:
+	var town = _make()[0]
+	var t: Dictionary = {"id": "gr", "name": "Grow", "x": 0.0, "z": 0.0, "staff": [], "jobs": [], "log": [], "funds_copper": 100000, "works": [], "founded_unix": 1, "hall": null}
+	town.towns = [t]
+	town.staff = {}
+	town._hire_role(t, "manager")
+	town._hire_role(t, "planner")
+	town._hire_role(t, "worker")
+	var before: int = (t["staff"] as Array).size()
+
+	for k in 4:
+		(t["jobs"] as Array).append({"id": "gr_b%d" % k, "kind": "build", "prio": 430 + k, "after": []})
+
+	town._grow_staff(t)
+	check((t["staff"] as Array).size() == before, "one pay day with free orders: no hire yet")
+	town._grow_staff(t)
+	var hired: Dictionary = town.staff.get(str((t["staff"] as Array).back()), {})
+	check((t["staff"] as Array).size() == before + 1 and str(hired.get("role", "")) == "worker" and str(t["log"].back()).contains("waited for hands"),
+		"the second pay day: Tom hires one more worker (%s)" % str(t["log"].back()))
+	t["funds_copper"] = 0
+	town._grow_staff(t)
+	check((t["staff"] as Array).size() == before + 1, "no funds for hire_days of wages: no hire")
+	t["funds_copper"] = 100000
+	t["works"] = ["inn"]
+	var beds: int = (t["staff"] as Array).size() + town._beds_free(t)
+	check(beds == 25, "once the inn stands, its plan's 25 beds hold the staff (%d)" % beds)
+	town.cfg["camp"]["beds"] = (t["staff"] as Array).size()
+	t["works"] = []
+	town._grow_staff(t)
+	check((t["staff"] as Array).size() == before + 1, "no free bed: no hire")
+
+
 # The admin reset (Dave 21 Dec 2026: "when I reset the terrain it did not reset the npcs"): the towns, their staff and the staff NPCs go.
 func _test_reset() -> void:
 	var made: Array = _make()
@@ -1805,6 +1838,7 @@ func _init() -> void:
 	_test_gather()
 	_test_week()
 	_test_inn()
+	_test_growth()
 	_test_reset()
 	_test_walk_round()
 	_test_veins()
