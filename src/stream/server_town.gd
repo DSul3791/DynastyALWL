@@ -9800,8 +9800,12 @@ func _load() -> void:
 		# town.json joins the world save's file set (building audit finding 17, 22 Dec 2026): a hard stop never keeps a wagon load or a pile
 		# take from one save and the world piles from another. Read the way the set reads its files (a save that never finished: its .prev).
 		parsed = items.read_set_file(FILE, 1)
+
+		if parsed == null and FileAccess.file_exists(store_dir + "/" + FILE):
+			DirAccess.copy_absolute(store_dir + "/" + FILE, store_dir + "/" + FILE + ".bad")   # damaged or from a newer server: kept aside before the set writes over it
+
 		_in_set = true
-		items.set_extras[FILE] = func(): return {"version": 1, "towns": towns.duplicate(true), "staff": staff.duplicate(true)}
+		items.set_extras[FILE] = func(): return {"version": 1, "towns": towns, "staff": staff}   # the set copies it on the main thread (_write_atomic)
 	else:
 		var path: String = store_dir + "/" + FILE
 		ItemsScript.restore_missing(path)

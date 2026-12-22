@@ -4930,6 +4930,9 @@ func _exit_tree() -> void:
 	if map_knowledge != null:
 		map_knowledge.save()
 
+	if town_work != null:
+		town_work.save()   # towns and their staff (town.json): before the world's last save, which writes it in its file set (#2901)
+
 	if items != null:
 		items.note_spots_on_close()   # players still in: where they stand now, not the last 10 s note
 		items.save()
@@ -4957,9 +4960,6 @@ func _exit_tree() -> void:
 
 	if animals != null and animals.companions != null:
 		animals.companions.save()   # companions (companions.json)
-
-	if town_work != null:
-		town_work.save()   # towns and their staff (town.json)
 
 	if animals != null and animals.wolves != null:
 		animals.wolves.save_dens()   # wolf dens (wolf_dens.json)

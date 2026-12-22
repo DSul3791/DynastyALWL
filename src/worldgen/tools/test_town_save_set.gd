@@ -55,6 +55,7 @@ func _init() -> void:
 
 	# The town changes and saves: the world save writes it, in the set.
 	a[1].towns[0]["funds_copper"] = 450
+	a[0]._dirty = false
 	a[1].save()
 	check(a[0]._dirty, "a town save asks the world for its next save")
 	a[0].save()
@@ -81,6 +82,15 @@ func _init() -> void:
 	var c: Array = make()
 	check(c[1].towns.size() == 1 and int(c[1].towns[0]["funds_copper"]) == 999, "town.json from a save that never finished: the town of the last whole save (%d)" % (int(c[1].towns[0]["funds_copper"]) if c[1].towns.size() > 0 else -1))
 	c[0]._finish_writer()
+
+	# A damaged town.json with no good .prev: kept aside as .bad before the set writes over it.
+	var h: FileAccess = FileAccess.open(dir + "/" + TownScript.FILE, FileAccess.WRITE)
+	h.store_string("{not json")
+	h.close()
+	DirAccess.remove_absolute(dir + "/" + TownScript.FILE + ".prev")
+	var d: Array = make()
+	check(d[1].towns.is_empty() and FileAccess.file_exists(dir + "/" + TownScript.FILE + ".bad"), "a damaged town.json is kept as .bad")
+	d[0]._finish_writer()
 
 	print("Test done: %d pass, %d fail" % [passes, failures])
 	quit(1 if failures > 0 else 0)
