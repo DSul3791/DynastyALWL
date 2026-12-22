@@ -219,8 +219,8 @@ func _try_street(t: Dictionary, c: Array) -> bool:
 	var u: float = clear
 
 	while u <= length:
-		if town._near_road(t, p + dir * u, float(sc.get("cross_m", 4.0))):
-			return false   # it would run into another road or path
+		if town._near_road(t, p + dir * u, float(sc.get("cross_m", 4.0))) or _on_lot(t, p + dir * u):
+			return false   # it would run into another road or path, or across a building's lot (a roadside house)
 
 		u += 4.0
 
@@ -266,6 +266,17 @@ func _try_street(t: Dictionary, c: Array) -> bool:
 	t["streets"] = streets
 	town._log(t, "Pax lays out street %d at %d, %d with %d house lots" % [street, int(p.x), int(p.y), lots.size()])
 	return true
+
+
+# Whether p lies on a building's lot or a drop-off site (a job rect, lot_gap_m round it) or the yard: no street runs across it.
+func _on_lot(t: Dictionary, p: Vector2) -> bool:
+	var gap: float = float(town.cfg.get("lot_gap_m", 1.0))
+
+	for job in t.get("jobs", []):
+		if job.has("rect") and town._lot_box(job["rect"]).grow(gap).has_point(p):
+			return true
+
+	return t.has("yard") and town._lot_box(t["yard"]).grow(gap).has_point(p)
 
 
 # Whether a lot fits: dry, rise within lot_rise_m, clear of the roads, every other lot and the yard, works and drop sites, and outside the

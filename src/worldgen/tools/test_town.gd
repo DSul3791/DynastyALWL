@@ -684,6 +684,13 @@ func _test_growth() -> void:
 	g.plan_streets(t)
 	check(not t.has("lots"), "no street before the inn stands")
 	t["inn"]["state"] = "built"
+	for z in [-40.0, 40.0]:   # roadside houses across both streets at the first mouth (x 60)
+		t["jobs"].append({"id": "gr_house_%d_lot0" % int(z), "kind": "lot", "state": "done", "prio": 465, "rect": {"x": 60.0, "z": z, "dir": 0.0, "half_l": 6.0, "half_w": 6.0}})
+
+	g.plan_streets(t)
+	g.plan_streets(t)
+	check(not t.has("lots") and int(t.get("street_i", 0)) == 2, "a street never runs across a roadside house's lot")
+	t["jobs"] = (t["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) != "lot")
 	g.plan_streets(t)
 	var lots: Array = t.get("lots", [])
 	var street: Dictionary = (t["jobs"] as Array).back()
