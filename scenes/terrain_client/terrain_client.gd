@@ -3676,6 +3676,9 @@ func season_here() -> String:
 	return _drink_season if _drink_season != "" else game_clock.season()   # starter-calendar: only before the first weather step
 
 
+var _snow_seeded: bool = false   # lying snow worked out once at the join (_update_weather)
+
+
 func _update_weather() -> void:
 	var now: int = Time.get_ticks_msec()
 
@@ -3755,6 +3758,11 @@ func _update_weather() -> void:
 		weather_look.puddles.set_ice_from(game_clock.seconds, group, _anchor.y, _ice_row, _eq_row)      # puddles freeze by the same rule, shallow (every 10 s)
 
 	if sound_tests.weather_at < 0 and sound != null and sound.weather != null:
+		if not _snow_seeded and not sound.weather.forced:
+			_snow_seeded = true   # a joining client starts with the snow the last two game days left, not bare ground (R-WORLD-SNOW, 22 Dec 2026)
+			sound.weather.ground_snow = WeatherScript.lying_snow_at(int(world.get("master_seed", 0)), game_clock.seconds, group, _anchor.y, _row_f_here, _eq_row,
+				WeatherScript.weather_spot(_anchor.x, _anchor.z, tile_m), _wet_share)
+
 		sound.weather.apply_state(weather)
 
 	if sound != null and sound.occlusion != null and sound.occlusion.outdoors:     # --sound-outdoors (sound_outdoors_design.md)

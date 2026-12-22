@@ -59,6 +59,8 @@ const THUNDER_WIND_LOST_DB := 14.0       # at wind 1, past 10 km (Jamie: a faint
 const AirBands := preload("res://src/client/air_bands.gd")
 const OutdoorAir := preload("res://src/client/outdoor_air.gd")
 const GameClock := preload("res://src/shared/game_clock.gd")
+const Weather := preload("res://src/shared/weather.gd")
+const GAME_HOURS_PER_SEC := GameClock.RATIO / 3600.0   # game hours a real second
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 const SPEED_OF_SOUND := 343.0
 
@@ -84,12 +86,8 @@ const THUNDER_DB := -4.0
 # while it snows and melts above freezing. The footsteps read ground_wet and ground_snow.
 const WET_RISE_SEC := 25.0              # rain from 0.25: dry to soaked in this long
 const WET_DRY_SEC := 240.0
-const SNOW_RISE_SEC := 60.0
-const SNOW_MELT_SEC := 120.0            # at SNOW_MELT_FAST_C and above
-const SNOW_MELT_FAST_C := 8.0           # snow air (snow_c) from which lying snow melts in SNOW_MELT_SEC; between MELT_C and this it melts slower
 const HUSH_EASE_SEC := 4.0              # the snow hush follows the snow over this long
-const SNOW_STAY_SEC := 900.0            # below it, snow stays a long while
-const MELT_C := 1.0
+const MELT_C := 1.0                     # ice on still water opens above it (lying snow: Weather.lying_step)
 const ICE_C := -2.0                     # air this cold freezes still water
 const ICE_RISE_SEC := 900.0             # freezing over (real seconds, at that cold)
 const ICE_MELT_SEC := 300.0             # open again above MELT_C
@@ -345,10 +343,7 @@ func _ground(delta: float) -> void:
 	else:
 		ground_wet = move_toward(ground_wet, 0.0, delta / WET_DRY_SEC)
 
-	if kind == "snow" or kind == "blizzard":
-		ground_snow = move_toward(ground_snow, 1.0, delta / SNOW_RISE_SEC)
-	else:
-		ground_snow = move_toward(ground_snow, 0.0, delta / snow_melt_sec(snow_c))
+	ground_snow = Weather.lying_step(ground_snow, kind == "snow" or kind == "blizzard", snow_c, delta * GAME_HOURS_PER_SEC)   # one rule with lying_snow_at
 
 	# ice_cover is set by the client from Ice.cover (src/shared/ice.gd), the same number the walkable ice uses.
 	var falling: float = 0.2 if kind == "snow" or kind == "blizzard" else 0.0
@@ -361,10 +356,10 @@ func _ground(delta: float) -> void:
 	snow_hush = move_toward(snow_hush, minf(0.8 * ground_snow + falling, 1.0), delta / HUSH_EASE_SEC)
 
 
-# Seconds for lying snow to go at this snow air (C): SNOW_STAY_SEC up to MELT_C, then faster to SNOW_MELT_SEC at SNOW_MELT_FAST_C.
-# Before 16 Dec 2026 it read the plain air, which on the start coast is about 5 C over the snow air, so new snow was gone in 2 minutes.
+# Real seconds for full lying snow to go at this snow air (C) (Weather.lying_melt_h). Before 16 Dec 2026 it read the plain air, which on the
+# start coast is about 5 C over the snow air, so new snow was gone in 2 minutes.
 static func snow_melt_sec(air_c: float) -> float:
-	return lerpf(SNOW_STAY_SEC, SNOW_MELT_SEC, smoothstep(MELT_C, SNOW_MELT_FAST_C, air_c))
+	return Weather.lying_melt_h(air_c) / GAME_HOURS_PER_SEC
 
 
 # Snow lies underfoot for the steps (sound_stage.step_ground): the ground's snow memory has reached `cover_from`, and, for the listener's

@@ -48,6 +48,7 @@
 	"tau_warm_h": 0.5,
 	"cold_at": 40.0,
 	"cold_clear": 52.0,
+	"cold_hunger": {"note": "R-SURV-COLD-HUNGER (Dave 22 Dec 2026): in the cold, food drops a little faster to keep you warm, unless you wear good winter clothing. Food burns up to max_x faster as warmth falls from 100 to cold_at; none when the outfit's dry insulation is winter_insulation or more (wool, fur or hide on body, legs and feet). Claude's picks (TODO.md G9), open to Dave's change.", "max_x": 1.25, "winter_insulation": 0.6},
 	"hurt_at": 20.0,
 	"hurt_clear": 32.0,
 	"hurt_per_s": 0.15,

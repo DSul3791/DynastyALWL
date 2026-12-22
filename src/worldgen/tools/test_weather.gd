@@ -421,8 +421,49 @@ func _init() -> void:
 	check(sea_wet == 0, "no sea fog while rain or snow falls (%d hours)" % sea_wet)
 	check(sea_top_bad == 0, "sea fog top only with sea fog, within its range (%d bad)" % sea_top_bad)
 	check(spring_sea > 0.0 and spring_sea > 3.0 * autumn_sea, "late spring has far more sea fog than mid autumn (%.1f vs %.1f)" % [spring_sea, autumn_sea])
+	_lying_snow_checks()
 	print("weather: sea fog spring %.1f autumn %.1f" % [spring_sea, autumn_sea])
 	print("weather: desert %s temperate %s" % [str(desert), str(temperate)])
 	print("weather: high %s neutral %s low %s" % [str(high), str(neutral), str(low)])
 	print("weather: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+# Lying snow (Dave 22 Dec 2026, R-WORLD-SNOW: "winter needs much more snow. many days had little or no snow on the ground"): it settles while
+# snow falls, lies for days in the cold, melts fast only in a thaw; a joining client starts from the same rule (lying_snow_at).
+func _lying_snow_checks() -> void:
+	check(is_equal_approx(Weather.lying_step(0.0, true, -2.0, Weather.LIE_RISE_H), 1.0), "snow falling covers the ground in %.1f game hours" % Weather.LIE_RISE_H)
+	var cold_day: float = Weather.lying_step(1.0, false, -2.0, 24.0)
+	check(cold_day > 0.7, "in the cold a day without new snow leaves most of it (%.2f)" % cold_day)
+	check(Weather.lying_step(1.0, false, 12.0, Weather.LIE_MELT_H) == 0.0, "a warm thaw takes it in %.0f game hours" % Weather.LIE_MELT_H)
+
+	# A starter coast winter, an hour a step: the share of winter hours with snow lying (at least half cover), by the old melt (weather_sounds.gd
+	# before 22 Dec 2026: 6 game hours below 1 C, 0.8 above 8 C) and by the new.
+	var lying: float = 0.0
+	var old_lying: float = 0.0
+	var hours: int = 0
+	var covered: int = 0
+	var old_covered: int = 0
+	var at_s: float = 0.0
+
+	for h in range(365 * 24):
+		var t: float = float(h) * 3600.0
+
+		if Weather.season_of(t) != "winter":
+			continue
+
+		var w: Dictionary = Weather.state(777, t, "temperate")
+		var snowing: bool = float(w["snow"]) > 0.1
+		lying = Weather.lying_step(lying, snowing, float(w["snow_c"]), 1.0)
+		var old_melt_h: float = lerpf(6.0, 0.8, smoothstep(1.0, 8.0, float(w["snow_c"])))
+		old_lying = move_toward(old_lying, 1.0, 1.0 / 0.4) if snowing else move_toward(old_lying, 0.0, 1.0 / old_melt_h)
+		hours += 1
+		covered += 1 if lying >= 0.5 else 0
+		old_covered += 1 if old_lying >= 0.5 else 0
+		at_s = t
+
+	print("weather: winter hours with snow lying %d of %d (old melt %d)" % [covered, hours, old_covered])
+	check(hours > 0 and covered > old_covered, "more winter hours with snow on the ground than before (%d against %d of %d)" % [covered, old_covered, hours])
+	var walked: float = Weather.lying_snow_at(777, at_s, "temperate", 0.0, NAN, 0, Vector2(NAN, NAN), 1.0)
+	check(walked >= 0.0 and walked <= 1.0, "a joining client's snow is worked out from the last game days (%.2f)" % walked)
+
