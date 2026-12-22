@@ -225,7 +225,7 @@ func _init() -> void:
 	tw.cfg["raiders"]["town_raid"]["raid_chance"] = 1.0
 	tw.raiders.town_targets = func(): return [{"id": "tw", "pos": stone, "funds": town_funds[0]}]
 	tw.raiders.town_raid_end = func(id, result, n, _at, _den): ends.append([id, result, n])
-	tw.raiders.on_raid = func(c, _peer): alarms.append(c)
+	tw.raiders.on_raid = func(at, _peer): alarms.append(at)
 	town_funds[0] = 100
 	tw.raiders._maybe_town_band(players)
 	check(tw.raiders.bands.is_empty(), "a poor town: no band")
@@ -236,8 +236,8 @@ func _init() -> void:
 	player(0.0, 0.0)
 	tw.raiders._maybe_town_band(players)
 	var tb: int = tw.raiders.bands.keys()[0] if not tw.raiders.bands.is_empty() else 0
-	var tr: Dictionary = tw.cfg["raiders"]["town_raid"]
-	var want_n: int = mini(int(tw.cfg["raiders"]["band_size"][0]) + floori(2000.0 / float(tr["wealth_per_goblin"])), int(tr["band_max"]))
+	var trc: Dictionary = tw.cfg["raiders"]["town_raid"]
+	var want_n: int = mini(int(tw.cfg["raiders"]["band_size"][0]) + floori(2000.0 / float(trc["wealth_per_goblin"])), int(trc["band_max"]))
 	check(tb != 0 and str(tw.raiders.bands[tb].get("town", "")) == "tw" and members(tw, tb).size() == want_n, "a rich town: a band of %d for it (%d)" % [want_n, members(tw, tb).size()])
 	var phases: Dictionary = {}
 

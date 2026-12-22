@@ -125,9 +125,9 @@ func _maybe_band(infos: Array) -> void:
 # is band_size[0] + funds / wealth_per_goblin strong, at most band_max. It comes out of a den as for a player (den_for) and goes for an
 # unlit spot by the town (_town_info). Thread picks, open to Dave.
 func _maybe_town_band(infos: Array) -> void:
-	var tr: Dictionary = cfgr().get("town_raid", {})
+	var trc: Dictionary = cfgr().get("town_raid", {})
 
-	if tr.is_empty() or not town_targets.is_valid():
+	if trc.is_empty() or not town_targets.is_valid():
 		return
 
 	var feet: Array = infos.map(func(i): return i["pos"])
@@ -137,13 +137,13 @@ func _maybe_town_band(infos: Array) -> void:
 		var pos: Vector3 = town["pos"]
 		var funds: int = int(town.get("funds", 0))
 
-		if funds < int(tr.get("wealth_min", 600)) or _clock - float(_last_town_raid.get(id, -1.0e9)) < float(tr.get("raid_gap_s", 7200.0)):
+		if funds < int(trc.get("wealth_min", 600)) or _clock - float(_last_town_raid.get(id, -1.0e9)) < float(trc.get("raid_gap_s", 7200.0)):
 			continue
 
-		if not _player_near(pos, float(tr.get("near_m", 120.0)), infos) or _band_near(pos, float(cfgr().get("apart_m", 400.0))):
+		if not _player_near(pos, float(trc.get("near_m", 120.0)), infos) or _band_near(pos, float(cfgr().get("apart_m", 400.0))):
 			continue
 
-		if host.rng.randf() >= float(tr.get("raid_chance", 0.05)):   # luck-exempt: whether a band comes for the town tonight, not a player outcome
+		if host.rng.randf() >= float(trc.get("raid_chance", 0.05)):   # luck-exempt: whether a band comes for the town tonight, not a player outcome
 			continue
 
 		var key: String = den_for(pos)
@@ -157,7 +157,7 @@ func _maybe_town_band(infos: Array) -> void:
 			continue
 
 		var span: Array = cfgr().get("band_size", [3, 7])
-		var n: int = mini(int(span[0]) + floori(float(funds) / maxf(float(tr.get("wealth_per_goblin", 400.0)), 1.0)), int(tr.get("band_max", 10)))
+		var n: int = mini(int(span[0]) + floori(float(funds) / maxf(float(trc.get("wealth_per_goblin", 400.0)), 1.0)), int(trc.get("band_max", 10)))
 		var bid: int = spawn_band(at.x, at.z, 0, n, key)
 
 		if bid != 0:
@@ -181,14 +181,14 @@ func _player_near(p: Vector3, m: float, infos: Array) -> bool:
 # and a band never steps into a light), or an unlit player within take_player_m of that spot (so the blows land on a defender). {} when no
 # player is within near_m of the town any more: the band calls the raid off.
 func _town_info(band: Dictionary, infos: Array) -> Dictionary:
-	var tr: Dictionary = cfgr().get("town_raid", {})
+	var trc: Dictionary = cfgr().get("town_raid", {})
 	var stone: Vector3 = band["town_pos"]
 
-	if not _player_near(stone, float(tr.get("near_m", 120.0)), infos):
+	if not _player_near(stone, float(trc.get("near_m", 120.0)), infos):
 		return {}
 
 	if float(band.get("aim_t", 0.0)) <= _clock:   # the spot again every aim_s (a fire lit or put out)
-		band["aim_t"] = _clock + float(tr.get("aim_s", 5.0))
+		band["aim_t"] = _clock + float(trc.get("aim_s", 5.0))
 		var den: Vector3 = dens.get(str(band.get("den", "")), {}).get("pos", stone + Vector3(1.0, 0.0, 0.0))
 		var out: Vector2 = Vector2(den.x - stone.x, den.z - stone.z)
 		out = out.normalized() if out.length() > 0.1 else Vector2.RIGHT
@@ -208,7 +208,7 @@ func _town_info(band: Dictionary, infos: Array) -> Dictionary:
 	var best: Dictionary = {}
 
 	for info in infos:
-		if _flat(info["pos"], spot) <= float(tr.get("take_player_m", 25.0)) and not lit(info["pos"], infos) and (best.is_empty() or _flat(info["pos"], spot) < _flat(best["pos"], spot)):
+		if _flat(info["pos"], spot) <= float(trc.get("take_player_m", 25.0)) and not lit(info["pos"], infos) and (best.is_empty() or _flat(info["pos"], spot) < _flat(best["pos"], spot)):
 			best = info
 
 	return best if not best.is_empty() else {"peer": 0, "pos": spot}
