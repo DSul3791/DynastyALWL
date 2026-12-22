@@ -2436,7 +2436,7 @@ func save() -> void:
 	for key in _inventories:
 		invs[key] = _inventories[key].to_json_array()
 
-	_write_atomic("inventories.json", {"version": INVENTORY_VERSION, "inventories": invs, "seed_pinch": true})
+	_write_atomic("inventories.json", {"version": INVENTORY_VERSION, "inventories": invs, "seed_pinch": true, "grain_grains": true})
 	_save_chests()
 	_save_vitals()
 	_save_characters()
@@ -2594,7 +2594,7 @@ func _item_job() -> Dictionary:
 	_note_save_part("world item copy", t0)
 	_save_gen += 1
 	return {"dir": _dir, "items": copy, "areas": areas, "all": _area_ids.keys(), "kinds": _kind_info_now(), "tilt_y": tilt_y, "saplings": _sapling_rows(), "gen": _save_gen, "sums": _area_sums, "exact": exact, "failed_out": _save_failed, "kiln_lit_by": _kiln_lit_by.duplicate(),
-		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys().map(func(k): return str(k)), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "boulders": _boulder_left.duplicate(true), "skirts": _skirt_left.duplicate(true), "skirt_drops": _skirt_drops.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "fills": _shovel_fills.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "roof_65_low": true, "roof_65_1m": true, "walls_4m": true, "walls_4m_notes": _walls_notes.duplicate(true), "wear_from_s": _wear_from_s,
+		"world": {"version": VERSION, "next_id": _next_id, "taken": _taken.keys().map(func(k): return str(k)), "picked": _picked.duplicate(true), "stripped": _stripped_now().duplicate(true), "fruit": _fruit_now().duplicate(true), "boulders": _boulder_left.duplicate(true), "skirts": _skirt_left.duplicate(true), "skirt_drops": _skirt_drops.duplicate(true), "boulder_per_kg": _boulder_per_kg(), "ore_per_kg": _boulder_per_kg(true), "boulders_then": _boulder_pending.duplicate(true), "bog_iron": _bog_left.duplicate(true), "bog_holes": _bog_holes.duplicate(true), "fills": _shovel_fills.duplicate(true), "pockets": _pockets_saved(), "seams": _seams_saved(), "layout": FloraLayout.VERSION, "no_kits": true, "seed_pinch": true, "grain_grains": true, "roof_65_low": true, "roof_65_1m": true, "walls_4m": true, "walls_4m_notes": _walls_notes.duplicate(true), "wear_from_s": _wear_from_s,
 			"digs": _digs_now()}}
 
 
@@ -11992,6 +11992,7 @@ func _load_inventories() -> void:
 		return
 
 	_old_seed_files["packs"] = not bool(parsed.get("seed_pinch", false))   # each file carries its own mark: a crash between two files never counts one twice
+	_old_grain_files["packs"] = not bool(parsed.get("grain_grains", false))   # grain counted grain by grain (crops.json old_grain_units), its own mark
 
 	for key in parsed["inventories"]:
 		var inv = InventoryScript.pack(table)
@@ -12120,6 +12121,7 @@ func _load_world_items() -> void:
 		return
 
 	_old_seed_files["ground"] = not bool(parsed.get("seed_pinch", false))   # the header and the area files it names are read as one save (_read_area)
+	_old_grain_files["ground"] = not bool(parsed.get("grain_grains", false))   # grain counted grain by grain (crops.json old_grain_units), its own mark
 	_wear_from_s = float(parsed.get("wear_from_s", -1.0))   # saved before the tier ladder (R-BUILD-TIER-WEAR): its clock starts at the first sweep
 	var old_roofs: bool = not bool(parsed.get("roof_65_low", false))   # saved before Roof 65 became the lower slope (R-BUILD-ROOF-65): reshaped once below
 	var old_rise: bool = not old_roofs and not bool(parsed.get("roof_65_1m", false))   # saved at 25 degrees, before Roof 65 rose exactly 1.0 m a row (newWallPlan.md section 7 item 4)
@@ -21951,7 +21953,7 @@ func _save_chests() -> void:
 	for uid in _chests:
 		rows[str(uid)] = _chests[uid].to_json_array()
 
-	_write_atomic("chests.json", {"version": 1, "next_uid": _next_uid, "chests": rows, "seed_pinch": true})
+	_write_atomic("chests.json", {"version": 1, "next_uid": _next_uid, "chests": rows, "seed_pinch": true, "grain_grains": true})
 
 
 # A kit item that was dropped from the game: kits are gone, only the rough bed and the campfire are still made in the pack (Dave 4 Nov 2026).
@@ -21973,6 +21975,7 @@ func _load_chests() -> void:
 		return
 
 	_old_seed_files["stores"] = not bool(parsed.get("seed_pinch", false))
+	_old_grain_files["stores"] = not bool(parsed.get("grain_grains", false))   # grain counted grain by grain (crops.json old_grain_units), its own mark
 	_next_uid = int(parsed.get("next_uid", 1))
 
 	for key in parsed.get("chests", {}):
@@ -29234,6 +29237,7 @@ const TILLED_STATE := 47
 var _crops: Dictionary = {}              # _bed_key (the bed's position) -> {"crop": id, "sown": game day, "age": days grown, "wet": watered days, "day": last game day looked at, "compost": bool}; the bed's moisture is in _plot_water
 var _crops_cfg: Dictionary = {}
 var _crops_loaded: bool = false
+var _old_grain_files: Dictionary = {}   # the same parts -> true while that file counts grain the old way (no "grain_grains"; keep-world risk R5, 22 Dec 2026)
 var _old_seed_files: Dictionary = {}   # "packs", "worn", "stores", "queues", "ground" -> true while that file, as loaded, counts seeds the old way (no "seed_pinch")
 var _moisture_cfg: Dictionary = {}       # crops.json "moisture" (plot_water.gd)
 var _crops_file_extra: Dictionary = {}   # crops.json "worm": {"item", "chance"}: a ripe garden crop taken gives a worm this often
@@ -29256,30 +29260,39 @@ const PlotWater := preload("res://src/shared/plot_water.gd")
 # shortcut: a rest that leaves its own file (a full chest's rest on the ground, a worn bag's rest in the pack) is lost or doubled if the
 # server dies between those two files in the first save; it takes a slot of more than 1,310 old seeds (65,535 / 50) and that crash.
 # A dev store saved between #1628 and the mark is counted once too (test stores only; the live world never ran that code).
+# Grain the same way (keep-world risk R5, 22 Dec 2026): since the grain loop (#2661) Wheat, Barley, Oats and Rye are single grains at real
+# weight (weights.json: wheat 45 mg). A store saved before counted one 0.2 kg unit, so each old one is that weight in grains, once
+# (crops.json old_grain_units, its own "grain_grains" mark in the same files). Same counting, same rest handling.
 func _count_old_seeds() -> void:
-	if not _old_seed_files.values().has(true):
+	_count_old_units(_old_seed_files, old_seed_units(), "seeds were counted one by one: %d stacks of seeds counted again in today's units")
+	_count_old_units(_old_grain_files, old_grain_units(), "grain was counted grain by grain: %d stacks of grain counted again in grains")
+
+
+func _count_old_units(files: Dictionary, units: Dictionary, said: String) -> void:
+	if not files.values().has(true):
+		files.clear()
 		return
 
-	var per: Dictionary = {}   # item number -> today's units in one old seed
+	var per: Dictionary = {}   # item number -> today's units in one old unit
 
-	for id in old_seed_units():
+	for id in units:
 		if table.number_of(str(id)) > 0:
-			per[table.number_of(str(id))] = int(old_seed_units()[id])
+			per[table.number_of(str(id))] = int(units[id])
 
 	var later: Array = []   # [inventory or null, number, count, wear, where on the ground if it does not fit]: placed after every stack is counted
 	var moved: int = 0
 
-	if _old_seed_files.get("packs", false):
+	if files.get("packs", false):
 		for key in _inventories:
 			moved += _old_seeds_in(_inventories[key], per, later, _last_spot_of(str(key)))   # and the bags held in it (the pack's own file)
 
-	if _old_seed_files.get("worn", false):
+	if files.get("worn", false):
 		for key in _characters:
 			for w in _characters[key].get("worn", []):
 				if w is Array and (w as Array).size() > 3 and w[3] is Dictionary and (w[3] as Dictionary).has("bag"):
 					moved += _old_seeds_in_bag(w[3], per, later, _inventories.get(key, null), _last_spot_of(str(key)))
 
-	if _old_seed_files.get("stores", false):
+	if files.get("stores", false):
 		var where: Dictionary = {}   # uid -> the structure's spot
 
 		for id in _items:
@@ -29289,7 +29302,7 @@ func _count_old_seeds() -> void:
 		for uid in _chests:
 			moved += _old_seeds_in(_chests[uid], per, later, where.get(int(uid), Vector3.INF))
 
-	if _old_seed_files.get("queues", false):
+	if files.get("queues", false):
 		for key in _craft_queues:
 			for entry in _craft_queues[key]["entries"]:
 				for need in entry[2]:
@@ -29305,7 +29318,7 @@ func _count_old_seeds() -> void:
 					if per.has(int(part[0])):
 						part[1] = int(part[1]) * int(per[int(part[0])])
 
-	if _old_seed_files.get("ground", false):
+	if files.get("ground", false):
 		for id in _items.keys():
 			var it: Dictionary = _items[id]
 
@@ -29338,9 +29351,9 @@ func _count_old_seeds() -> void:
 		elif left > 0:
 			push_error("server items: %d of item %d had nowhere to go (a store with no structure)" % [left, int(row[1])])
 
-	_old_seed_files.clear()
+	files.clear()
 	_dirty = true
-	print("server items: a store from before seeds were counted one by one: %d stacks of seeds counted again in today's units" % moved)
+	print("server items: a store from before " + (said % moved))
 
 
 # Today's units in one seed of a store saved before 23 Nov 2026, by item id: each crop's seed its crops.json sow_seeds (a spot's pinch), and
@@ -29361,6 +29374,19 @@ static func old_seed_units() -> Dictionary:
 	for id in parsed.get("old_seed_units", {}):
 		if not str(id).begins_with("_"):
 			out[str(id)] = int(parsed["old_seed_units"][id])
+
+	return out
+
+
+# Grains in one old unit of a store saved before the grain loop (crops.json "old_grain_units": 0.2 kg over today's weight of one grain).
+static func old_grain_units() -> Dictionary:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/crops.json"))
+	var out: Dictionary = {}
+
+	if typeof(parsed) == TYPE_DICTIONARY:
+		for id in parsed.get("old_grain_units", {}):
+			if not str(id).begins_with("_"):
+				out[str(id)] = int(parsed["old_grain_units"][id])
 
 	return out
 
@@ -37032,7 +37058,7 @@ func _save_craft_queues() -> void:
 		if not _craft_queues[key]["entries"].is_empty():
 			rows[key] = _craft_queues[key]
 
-	_write_atomic("craft_queues.json", {"version": 1, "players": rows, "seed_pinch": true})
+	_write_atomic("craft_queues.json", {"version": 1, "players": rows, "seed_pinch": true, "grain_grains": true})
 
 
 func _load_craft_queues() -> void:
@@ -37042,6 +37068,7 @@ func _load_craft_queues() -> void:
 		return
 
 	_old_seed_files["queues"] = not bool(parsed.get("seed_pinch", false))
+	_old_grain_files["queues"] = not bool(parsed.get("grain_grains", false))   # grain counted grain by grain (crops.json old_grain_units), its own mark
 
 	for key in parsed.get("players", {}):
 		var row: Dictionary = parsed["players"][key]
@@ -37686,7 +37713,7 @@ func fate(peer: int, kind: String, p: float) -> bool:
 
 
 func _save_characters() -> void:
-	_write_atomic("characters.json", {"version": CHARACTERS_VERSION, "players": _characters, "seed_pinch": true})
+	_write_atomic("characters.json", {"version": CHARACTERS_VERSION, "players": _characters, "seed_pinch": true, "grain_grains": true})
 
 
 # Fitness (Dave 2026-10-21), see data/items/fitness.json: scales how fast exertion rises, a whole number min..max.
@@ -37925,6 +37952,7 @@ func _load_characters() -> void:
 		return
 
 	_old_seed_files["worn"] = not bool(parsed.get("seed_pinch", false))
+	_old_grain_files["worn"] = not bool(parsed.get("grain_grains", false))   # grain counted grain by grain (crops.json old_grain_units), its own mark
 	var old_scale: bool = int(parsed.get("version", 1)) < 2   # attributes saved on the -10 to +10 scale: converted once here, written back as version 2 on the next save
 
 	if old_scale:

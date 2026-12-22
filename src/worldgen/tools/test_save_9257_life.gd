@@ -89,6 +89,10 @@ func old_units(table) -> Dictionary:
 		if not str(id).begins_with("_"):
 			per[table.number_of(str(id))] = int(crops["old_seed_units"][id])
 
+	for id in crops.get("old_grain_units", {}):   # old grain: one 0.2 kg unit becomes that weight in grains (keep-world risk R5, 22 Dec 2026)
+		if not str(id).begins_with("_"):
+			per[table.number_of(str(id))] = int(crops["old_grain_units"][id])
+
 	return per
 
 
@@ -210,6 +214,7 @@ func _init() -> void:
 		want[n] = int(then[n]) * int(per.get(n, 1))
 
 	var out: Array = diff_counts(want, held_now(items), table)
+	check(int(want.get(table.number_of("wheat"), 0)) == int(then.get(table.number_of("wheat"), 0)) * 4444 and int(then.get(table.number_of("wheat"), 0)) > 0, "old wheat comes back grain by grain: %d old are %d grains (0.2 kg each, 45 mg a grain)" % [int(then.get(table.number_of("wheat"), 0)), int(want.get(table.number_of("wheat"), 0))])
 	check(out.is_empty() and then.size() > 15, "every stack in packs, bags, stores and on the ground comes back, seeds in today's units (%d kinds; %s)" % [then.size(), str(out.slice(0, 8))])
 	check(int(want.get(table.number_of("wheat_seeds"), 0)) == (7 + 12 + 3) * 50 and int(want.get(table.number_of("linseed"), 0)) == (9 + 30 + 5) * 100, "7 + 12 + 3 old wheat seeds are 22 sowing spots: %d seeds now; 44 old linseed are %d" % [int(want.get(table.number_of("wheat_seeds"), 0)), int(want.get(table.number_of("linseed"), 0))])
 	var bag_rows: Array = []
@@ -329,6 +334,7 @@ func _init() -> void:
 	items._finish_writer()
 	var header: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIR + "/world_items.json"))
 	check(header is Dictionary and bool(header.get("seed_pinch", false)), "the saved store is marked as counting seeds one by one")
+	check(header is Dictionary and bool(header.get("grain_grains", false)), "the saved store is marked as counting grain grain by grain")
 	var again = boot()
 	out = diff_counts(held, only(held_now(again), per), table)
 	check(out.is_empty(), "loaded again, every stack is the same: no seed multiplied twice (%s)" % str(out.slice(0, 6)))
