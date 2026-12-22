@@ -1011,6 +1011,9 @@ func peer_left(peer: int) -> void:
 	_wet_wind_told.erase(peer)
 	_carts.peer_left(peer)   # a cart being pulled parks where it is
 	_rafts.peer_left(peer)   # a raft's tiller is let go: its sail furls
+
+	if taming != null and taming.rider_of.has(peer):
+		taming.rider_left(peer)   # a rider who left: the animal stands where it is (no message to a gone peer)
 	var key_left: String = str(_peer_key.get(peer, ""))
 
 	var still_in: bool = not _peer_key.keys().filter(func(p): return p != peer and str(_peer_key[p]) == key_left).is_empty()   # the same character back on a new connection (a rejoin before the old one timed out)
@@ -26691,6 +26694,9 @@ func kill(peer: int, cause: String) -> bool:
 	_sync_food(peer, true)
 	_carts.release(peer, "")   # a cart in hand stays where they fell
 	_rafts.release(peer, "")   # and a raft's tiller is let go
+
+	if taming != null:
+		taming.dismount(peer, "")   # and a rider is off (G1 riding): the animal stands where they fell
 	var pos: Vector3 = _peer_pos[peer]
 	var ground: float = float(ground_height.call(pos.x, pos.z)) if ground_height.is_valid() else NAN
 	var cave: bool = not is_nan(ground) and pos.y < ground - 1.5   # underground: keep the spot, the surface above is not theirs

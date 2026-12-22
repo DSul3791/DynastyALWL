@@ -4108,6 +4108,8 @@ func _wire_state(a: Dictionary) -> int:
 
 
 func _wire_state_now(a: Dictionary) -> int:
+	if a.has("rider"):
+		return GRAZE   # under its rider: standing or walking, never lying down (G1 riding)
 	if a["state"] == GRAZE and bool(a.get("drinking", false)):
 		return DRINK
 

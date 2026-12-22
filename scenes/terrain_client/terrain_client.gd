@@ -6049,7 +6049,7 @@ func _update_view(delta: float) -> void:
 	if held != null:
 		held.set_avatar(_avatar)
 		held.set_first_person(_view_now <= 0.5)
-		held.carrying_log = items != null and (items.shoulder_id != "" or items.live_held() > 0)   # logs on the shoulder, or a live animal in hand: tools put away
+		held.carrying_log = items != null and (items.shoulder_id != "" or items.live_held() > 0 or items.riding_id != 0)   # logs on the shoulder, a live animal in hand, or the reins in hand (G1 riding): tools put away
 		held.set_shoulder(items != null and items.shoulder_id != "" and _view_now <= 0.5, CARRY_LOG_LENGTH_M, CARRY_LOG_RADIUS_M, LogLookScript.color_of(items.shoulder_id if items != null else ""), _second_log_color())
 	if _avatar.animation_player != null:
 		_avatar.animation_player.active = _avatar.visible      # no animation cost in first person
@@ -6547,7 +6547,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.keycode == KEY_0 and held != null:
 			held.press_slot(9)
 		elif KeyBindings.matches(event, "interact") and items != null:
-			if not _name_tame():
+			if items.riding_id != 0 or not _name_tame():   # in the saddle E only gets off (G1 riding)
 				items.press_e()
 		elif KeyBindings.matches(event, "starter_items") and items != null:
 			if items.admin_craft:   # free items only while Admin mode is on (Dave 11 Nov 2026)
@@ -7003,7 +7003,9 @@ func _tame_hold_check() -> void:
 	if Time.get_ticks_msec() - int(_tame_e[1]) >= int(InventoryViewScript.HOLD_E_S * 1000.0):
 		var id: int = int(_tame_e[0])
 		_tame_e = []
-		tame_tags.ask_commands(id)
+
+		if items == null or items.riding_id == 0:   # no command list from the saddle
+			tame_tags.ask_commands(id)
 
 
 func _move_player(delta: float) -> void:
@@ -7313,7 +7315,7 @@ func _show_tunnel_buttons() -> void:
 
 # On a placed ladder (ladder_climb.gd): W climbs, S descends, Space lets go. True while holding on (that frame does no walking).
 func _climb_ladder(delta: float, strain_cap: float) -> bool:
-	if items == null or strain_cap < 0.0 or (items.ladders.is_empty() and not ladder.climbing()) or (stance.stance == StanceScript.LIE and not ladder.climbing()):   # a crawler does not start up a ladder
+	if items == null or items.riding_id != 0 or strain_cap < 0.0 or (items.ladders.is_empty() and not ladder.climbing()) or (stance.stance == StanceScript.LIE and not ladder.climbing()):   # a crawler does not start up a ladder
 		ladder.let_go()
 		return false
 
@@ -7420,7 +7422,7 @@ func _on_riding(id: int) -> void:
 		body.velocity = Vector3.ZERO
 		return
 
-	body.global_position += -body.global_transform.basis.x * 1.0
+	body.move_and_collide(-body.global_transform.basis.x * 1.0)   # off its left side, stopped by a wall or a tree
 
 
 # The kind of the animal this player rides ("horse" when it is not drawn).

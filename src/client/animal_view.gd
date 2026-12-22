@@ -1472,6 +1472,9 @@ func _process_body(delta: float) -> void:
 			node.position = MotionBuffer.smooth(b, spot, minf(MotionBuffer.speed_at(b["samples"], t_drawn), float(b.get("draw_top_mps", MotionBuffer.CARRY_MPS))), clock_step)   # never drawn faster than its kind runs (draw_top_mps)
 		node.rotation.y = MotionBuffer.face(b, node.rotation.y, float(drawn[1]), float(b["turn_rad_s"]), clock_step)   # turned, never snapped
 
+		if int(b.get("rider", 0)) != 0 and not ride_pin.has(id):
+			node.rotation.y = lerp_angle(node.rotation.y, -float(drawn[1]) - PI * 0.5, clampf(clock_step * 10.0, 0.0, 1.0))   # a ridden one faces its rider's way, backing too (not its way of going)
+
 		if ride_pin.has(id):
 			node.position = ride_pin[id][0]   # the animal this player rides: under the body, this frame (G1 riding: no lag under the rider)
 			node.rotation.y = float(ride_pin[id][1])

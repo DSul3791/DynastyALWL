@@ -352,6 +352,9 @@ func _process(delta: float) -> void:
 
 # A step each stride of drawn ground travel, for a player on foot (not sitting or lying) within hearing; a swimmer's strokes instead (stroked).
 func _count_steps(b: Dictionary, velocity: Vector3, delta: float, distance: float) -> void:
+	if str(b.get("ride_kind", "")) != "":
+		return   # in the saddle: the animal's hooves are heard, not the rider's feet (G1 riding)
+
 	var state: int = int(b["state"])
 	var stance: int = state & 3
 	var pace: float = Vector2(velocity.x, velocity.z).length()

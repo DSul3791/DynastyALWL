@@ -482,7 +482,11 @@ func _init() -> void:
 	taming._check_riders()
 	check(not taming.rider_of.has(1), "a hurt horse throws its rider")
 	horse["hp"] = 10.0
-	taming.act(1, "ride", horse_id, "mount")
+	check(taming.act(1, "ride", horse_id, "mount").begins_with("You ride") and int(horse.get("state", -1)) == 0, "mounted: it stands under its rider (GRAZE, never lying)")
+	items.kill(1, "test")
+	check(not taming.rider_of.has(1) and not horse.has("rider"), "a rider who dies is off, even if they respawn near")
+	stand(items, Vector3(26.5, GROUND, 20.0))
+	check(taming.act(1, "ride", horse_id, "mount").begins_with("You ride"), "back in the saddle")
 	taming.untie(horse)
 	check(not taming.rider_of.has(1) and not horse.has("rider"), "a horse gone wild has no rider")
 

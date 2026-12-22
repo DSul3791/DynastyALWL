@@ -1120,8 +1120,14 @@ func _mount(peer: int, a: Dictionary, rec: Dictionary, who: String) -> String:
 	if rider_of.has(peer) or host._rafts.raft_of.has(peer) or int(host._carts.puller_of.get(peer, 0)) != 0 or host.shoulder_count(peer) > 0:
 		return "Your hands are full."
 
+	if Vector2(host._peer_pos.get(peer, Vector3.INF).x - a["pos"].x, host._peer_pos.get(peer, Vector3.INF).z - a["pos"].z).length() > float(cfg.get("ride", {}).get("mount_m", 2.5)) or absf(host._peer_pos.get(peer, Vector3.INF).y - 0.9 - float(a["pos"].y)) > 1.0:
+		return "Stand right beside %s." % ("it" if who == "It" else who)   # no long snap onto it (R-CORE: no teleporting or sliding)
+
 	a["rider"] = peer
 	a["rider_hp"] = float(a.get("hp", 0.0))
+	a["state"] = 0   # GRAZE: standing or walking under its rider, never lying, drinking or hunched
+	for k in ["drinking", "tame_drink", "bedded", "hunch", "sheltered", "greet_peer", "beg_peer", "attack_id"]:
+		a.erase(k)
 	rider_of[peer] = int(a["id"])
 	_order(a, "stay", peer)
 	_send_riding(peer, int(a["id"]))
@@ -1153,9 +1159,20 @@ func dismount(peer: int, why: String) -> bool:
 	return true
 
 
+# A rider who left the game: off, with nothing sent to them (server_items peer_left).
+func rider_left(peer: int) -> void:
+	var keep: Callable = send_riding
+	send_riding = Callable()
+	dismount(peer, "")
+	send_riding = keep
+
+
 func _send_riding(peer: int, aid: int) -> void:
 	if send_riding.is_valid():
 		send_riding.call(peer, aid)
+
+
+const FEET_BELOW_MIDDLE_M := 0.9   # a reported player position is the standing body's middle (stance.gd SHAPE_HEIGHT STAND / 2)
 
 
 # Each tick (server_animals): a ridden animal stands on the ground under its rider's reported spot and faces the way the rider's body faces
@@ -1170,8 +1187,7 @@ func ridden_step(a: Dictionary) -> void:
 		return
 
 	var was: Vector3 = a["pos"]
-	var gy: float = float(host.ground_height.call(p.x, p.z)) if host.ground_height.is_valid() else p.y
-	a["pos"] = Vector3(p.x, gy if not is_nan(gy) else was.y, p.z)
+	a["pos"] = Vector3(p.x, p.y - FEET_BELOW_MIDDLE_M, p.z)   # the rider's feet: on a floor or a bridge as on the ground
 	a["heading"] = -float(host.yaw_of.call(peer)) - PI * 0.5 if host.yaw_of.is_valid() else float(a["heading"])
 	var moved: bool = Vector2(p.x - was.x, p.z - was.z).length() > 0.01
 
@@ -1204,8 +1220,10 @@ func _check_riders() -> void:
 		a["rider_hp"] = float(a.get("hp", 0.0))   # healed since: the next hit counts from here
 
 		var deep: float = float(rc.get("deep_m", {}).get(str(a["sp"]), 1.0))
+		var depth: float = float(host.water_depth_at.call(a["pos"])) if host.water_depth_at.is_valid() else 0.0
+		var gy: float = float(host.ground_height.call(a["pos"].x, a["pos"].z)) if host.ground_height.is_valid() else NAN
 
-		if host.water_depth_at.is_valid() and float(host.water_depth_at.call(a["pos"])) > deep:
+		if depth > deep and (is_nan(gy) or float(a["pos"].y) < gy + depth - 0.2):   # in the water, not on a bridge or a deck over it
 			dismount(peer, "The water is too deep to ride.")
 
 
