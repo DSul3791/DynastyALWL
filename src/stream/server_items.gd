@@ -262,6 +262,7 @@ var cave_air: Callable         # (position) -> {"deep_c", "depth_m", "kind", "da
 var _dir: String = ""
 var _inventories: Dictionary = {}   # key String -> Inventory
 var _peer_key: Dictionary = {}      # peer -> key
+var _superb_day: Dictionary = {}   # peer key -> the game day the island last heard of their superb piece (G8)
 var _head_under: Dictionary = {}    # peer -> true while the server reads their head as under water
 var _breath: Dictionary = {}        # peer -> seconds of air left (only while the head is under water)
 var _suffocate: Dictionary = {}     # peer -> seconds since the air ran out with the head still under (BUG-029); gone the moment the head is above water
@@ -30518,6 +30519,21 @@ func _rekey_old_beds() -> void:
 				table_of[to[str(key)]] = row
 
 
+# A Superb piece (G8 Master crafting, 22 Dec 2026): every player online hears who made it, each maker at most once a game day (kept in memory
+# only). No maker's name (none set): nobody else is told.
+func _superb_told(peer: int, maker: String, what: String, qual: int) -> void:
+	var key: String = str(_peer_key.get(peer, peer))
+
+	if maker == "" or int(_superb_day.get(key, -1)) == _game_day():
+		return
+
+	_superb_day[key] = _game_day()
+
+	for other in _peer_key.keys():
+		if int(other) != peer:
+			_say(int(other), "%s made a superb %s (+%d%%)." % [maker, what, qual])
+
+
 func _game_day() -> int:
 	return int(floor((float(game_seconds.call()) if game_seconds.is_valid() else 0.0) / 86400.0))
 
@@ -37905,7 +37921,12 @@ func _craft_tick(spent: float) -> void:
 
 				if rolled != 0:
 					made_inst = SmithingRules.with_quality(made_entry, made_inst, rolled)
-					_say(peer, ("Fine work: your %s came out +%d%%." if rolled > 0 else "Rough work: your %s came out %d%%. Take it apart (right-click > Deconstruct) to try again.") % [str(made_entry.get("name", "item")), rolled])
+
+					if SmithingRules.is_superb(made_inst) and not free_entry:   # an admin-mode craft is not told to the island
+						_say(peer, "Superb work! Your %s came out +%d%%." % [str(made_entry.get("name", "item")), rolled])
+						_superb_told(peer, str(made_inst.get("maker", "")), str(made_entry.get("name", "item")), rolled)
+					else:
+						_say(peer, ("Fine work: your %s came out +%d%%." if rolled > 0 else "Rough work: your %s came out %d%%. Take it apart (right-click > Deconstruct) to try again.") % [str(made_entry.get("name", "item")), rolled])
 
 			_gain_source = SRC_CRAFT
 
