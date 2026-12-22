@@ -136,7 +136,9 @@ G8. **Master crafting and signed items.** High-skill items carry the maker's nam
 G9. **Seasons that matter, and a real winter (R-WORLD-SNOW, R-SURV-COLD-HUNGER).** Stock up for winter, migrations, a harvest festival.
     - Dave: "winter needs much more snow. many days had little or now snow on the ground and the cold wasn't bothering anyone." More snow lies on the ground on more winter days. The cold must matter.
     - In cold weather, food drops a little faster to keep you warm, unless you wear good winter clothing.
-    - Assumption (Claude's pick, open to Dave's change): "good winter clothing" = a worn outfit with clothing insulation 0.6 or more (`warmth.json` layers), with wool, fur or hide on the body, legs and feet. Without it, hunger runs up to 1.25x faster as the cold stress rises.
+    - Assumption (Claude's pick, open to Dave's change): "good winter clothing" = a worn outfit with clothing insulation 0.6 or more (`warmth.json` layers), for example a full wool or fur outfit, or a full hide set at its 0.6 cap (hide tunic, trousers and boots alone reach about 0.57). Without it, hunger runs up to 1.25x faster as the cold stress rises.
+    - In PR (22 Dec 2026): lying snow lasts for days in the cold and a joining client starts with it; the cold hunger rule (`warmth.json` cold_hunger). Not yet played.
+    - Follow-up (coordinator, 22 Dec 2026): in that PR the cold changes only food. In PR: winter chill (`warmth.json` winter_chill) makes the cold lower warmth, then health, without winter clothing. Not built: a server model of lying snow.
     - Exists: snow fall and blanket (#2618, #2621, #2622), warmth by layers and materials (R-CLOTH-WET-WARMTH), cold to 1 health (R-CORE-COLD), animals in winter (R-ANIMAL-WINTER).
 G10. **Fishing and hunting trophies.** Size and rarity records on a town board; mount them in your house. Exists: fish weights (R-FISH-WEIGHT).
 G11. **Treasure maps.** Found or bought; they lead to buried chests. Exists: bark maps (R-MAP-BARK-SHARE).

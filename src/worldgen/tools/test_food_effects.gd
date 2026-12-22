@@ -164,6 +164,22 @@ func _init() -> void:
 	check(absf(FoodEffects.skill_mult({"main": {"id": "feast_board_test", "t": 3, "until": 1.0e12}}, 0.0, {"caps": {"skill": 0.25}, "groups": cfg["groups"], "foods": {"feast_board_test": {"group": "main", "tier": 3, "xp": "all"}}}, 1.2) - 1.25) < 0.0001, "an all-skill +10 % with Rested +20 % is capped at +25 %")
 	items._characters[KEY]["comfort"] = 0.0
 
+	# A hot dish keeps you warm (G2): its tier's hot_cold while its slot runs; a cold food none; three live dishes do not multiply.
+	var hot_cfg: Dictionary = {"groups": cfg["groups"], "foods": {"stew_t": {"group": "main", "tier": 2, "hot": true}, "porridge_t": {"group": "bread", "tier": 3, "hot": true}, "jerky_t": {"group": "main", "tier": 2}}}
+	check(absf(FoodEffects.strongest({"main": {"id": "stew_t", "t": 2, "until": 1.0e12}}, 0.0, hot_cfg, "cold_stress_mult") - 0.80) < 0.0001, "a hot T2 stew: cold stress x0.80")
+	check(FoodEffects.strongest({"main": {"id": "jerky_t", "t": 2, "until": 1.0e12}}, 0.0, hot_cfg, "cold_stress_mult") == 1.0, "a cold T2 main: no cold cut")
+	check(absf(FoodEffects.strongest({"main": {"id": "stew_t", "t": 2, "until": 1.0e12}, "bread": {"id": "porridge_t", "t": 3, "until": 1.0e12}}, 0.0, hot_cfg, "cold_stress_mult") - 0.75) < 0.0001, "two hot dishes: the stronger (x0.75), never the product")
+	check(FoodEffects.describe("main", 2, "stew_t", hot_cfg).contains("cold -20 %"), "the stew's line reads 'cold -20 %'")
+	check(bool(FoodEffects.profile("hunters_stew", cfg).get("hot", false)) and not bool(FoodEffects.profile("jerky", cfg).get("hot", false)), "Hunter's stew is a hot dish, jerky is not")
+	items._characters[KEY]["food"] = {}
+	items._characters[KEY]["comfort"] = 10.0
+	var rested_cold: float = float(items.rested_tier(1).get("cold_stress_mult", 1.0))
+	var t_cold: float = items.warmth_target(1)
+	check(eat("hunters_stew"), "Hunter's stew eaten")
+	var t_hot: float = items.warmth_target(1)
+	check(t_cold < 100.0 and t_hot > 0.0 and absf((100.0 - t_hot) - (100.0 - t_cold) * 0.80 / rested_cold) < 0.01, "Rested (x%.2f) and the stew: the stew's x0.80 alone, never x%.2f (target %.1f -> %.1f)" % [rested_cold, rested_cold * 0.80, t_cold, t_hot])
+	items._characters[KEY]["comfort"] = 0.0
+
 	# Energy aids and teas (s3.16 [D17], s7 item 22).
 	items._characters[KEY]["food"] = {}
 	items._characters[KEY]["train"] = 0.0
