@@ -9394,6 +9394,10 @@ func _start_craft(number: int, count: int = 1, variant: int = 0) -> void:
 	if not _can_craft(number):
 		return
 
+	if riding_id != 0:   # both hands on the reins (G1 riding): get off first
+		_on_notice("You cannot craft in the saddle. Press E to get off first.")
+		return
+
 	for item in recipes.recipe(number).get("identify", []):
 		if knowledge != null and not knowledge.is_known("i%d" % item):
 			_on_notice("You are not sure what %s really is. Press %s for inspection mode and hover it before you use it." % [table.sentence_name(item), KeyBindings.shown_key("inspect")])

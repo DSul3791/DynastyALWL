@@ -322,8 +322,22 @@ func _process(delta: float) -> void:
 			var rest: bool = lie_rest(b, delta)
 			rig.set_meta("lie_rest", rest)
 			var pose: int = (int(b["state"]) & (3 | ASLEEP | SWIM)) | (FAR_REST if rest else 0)
+			var far_ride: String = str(b.get("ride_kind", ""))
 
-			if int(b.get("far_pose", -1)) != pose:   # far off the body is not animated, but it still lies, sits or swims when the player does (robots 23 Nov 2026: a far player lying down was drawn standing)
+			if far_ride != "":   # a far rider still sits astride on the animal (G1 riding: drawn standing beside it before)
+				pose = -2 - RideRules.PACE.keys().find(far_ride)
+				rig.position.y = -float(StanceScript.SHAPE_HEIGHT[StanceScript.STAND]) * 0.5 + RideRules.lift(far_ride)
+			elif int(b.get("far_pose", -1)) < -1:
+				rig.position.y = -float(StanceScript.SHAPE_HEIGHT[StanceScript.STAND]) * 0.5   # off the animal again, far off: back on the ground
+
+			if far_ride != "" and int(b.get("far_pose", -1)) != pose:
+				var ride_clip: String = RideRules.clip_for(player)
+
+				if ride_clip != "" and rig.has_method("play"):
+					b["far_pose"] = pose
+					rig.play(ride_clip, 1.0, 0.0)
+					player.advance(0.0)
+			elif int(b.get("far_pose", -1)) != pose:   # far off the body is not animated, but it still lies, sits or swims when the player does (robots 23 Nov 2026: a far player lying down was drawn standing)
 				var far_stance: int = pose & 3
 				var far_clip: String = "swim_idle" if (pose & SWIM) != 0 else AvatarDriver.far_lie_clip(rig, AvatarDriver.choose_clip(far_stance, 0.0, "", (int(b["state"]) & CARRY) != 0 and far_stance == StanceScript.STAND))
 
