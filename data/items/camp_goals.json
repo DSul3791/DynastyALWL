@@ -555,7 +555,7 @@
 		{
 			"id": "mission_fish",
 			"title": "Mission: Catch fish",
-			"hint": "Catch 30 fish with a spear, a rod or a fish trap. Fish is good food that keeps when smoked, and your Fishing grows with each catch.",
+			"hint": "Catch fish 30 times with a spear, a rod or a fish trap. Fish is good food that keeps when smoked, and your Fishing grows with each catch.",
 			"after": [
 				"fish"
 			],
