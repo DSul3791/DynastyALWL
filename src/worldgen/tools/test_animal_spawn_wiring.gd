@@ -390,6 +390,14 @@ func _init() -> void:
 	nest_a.ground_changed(Vector3(3.0, 0.0, 4.0), 2.0)
 	var dug: Array = nest_a.nest_spots_near(Vector3(3.0, 0.0, 4.0))
 	check((dug[0] as PackedVector3Array).size() > 0 and Array(dug[0]).all(func(p): return is_equal_approx((p as Vector3).y, 8.5)), "after a dig the nests sent lie on the new ground (8.5 m)")
+	# A dig far off (a town crew 1 km away) keeps this square's answer: only the squares whose nests it could reach are worked out again.
+	nest_a.ground_height = func(_x, _z): return 7.0
+	nest_a.ground_changed(Vector3(1000.0, 0.0, 4.0), 2.5)
+	check(Array(nest_a.nest_spots_near(Vector3(3.0, 0.0, 4.0))[0]).all(func(p): return is_equal_approx((p as Vector3).y, 8.5)), "a dig 1 km off keeps the nests sent here")
+	nest_a.ground_changed(Vector3(130.0, 0.0, 4.0), 2.5)   # past 120 m from the square's middle, within reach of a nest at its edge
+	check(Array(nest_a.nest_spots_near(Vector3(3.0, 0.0, 4.0))[0]).all(func(p): return is_equal_approx((p as Vector3).y, 7.0)), "a dig within reach of a nest sent here works them out again")
+	nest_a.ground_height = func(_x, _z): return 8.5
+	nest_a.ground_changed(Vector3(3.0, 0.0, 4.0), 2.0)
 	# Shallow water (under the 0.7 m the walkers wade, which `blocked` lets through) holds no nest: only dry ground does.
 	nest_a.water_level = func(_x, _z): return 8.8
 	nest_a.ground_changed(Vector3(3.0, 0.0, 4.0), 2.0)
