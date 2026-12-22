@@ -2230,6 +2230,7 @@ func _welcome_body(info: Dictionary) -> void:
 	held.glass_season_ahead = func(): return WeatherScript.season_at(game_clock.seconds + FarmRulesScript.MONTH_S, _anchor.z, float(world.get("tile_size_m", 15360)), int(world.get("equator_row", 0))) if items.under_glass(_anchor) else ""   # under glass a seed goes in a month early (Dave 19 Dec 2026)
 	held.season_now = func(): return season_here()   # the hoe's plant list greys out what is out of season: the season where the player stands, as the server sows by the bed's (season_at; the server's own clock, synced at the welcome)
 	held.animal_aim_rows = func() -> Array: return _animal_view_node.aim_rows(camera.global_position, 80.0) if _animal_view_node != null else []   # the bow's aim assist
+	held.npc_aim_rows = func() -> Array: return (_npc_view.get("_bodies") as Dictionary).values().map(func(b): return (b["node"] as Node3D).global_position) if _npc_view != null else []   # a blow at a person (G7 slice 2)
 	held.blow_landing.connect(func(id: int, at: Vector3) -> void:   # the player's own blow shows as it lands (animal_view.predict_hit)
 		if _animal_view_node != null and _animal_view_node.predict_hit(id) and sound != null:
 			sound.spear.hit("flesh", at, 1.0)
