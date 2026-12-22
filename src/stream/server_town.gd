@@ -4138,7 +4138,7 @@ func _finds_said(t: Dictionary) -> String:
 # out. Normal play never passes the argument.
 func _dev_force_mine(t: Dictionary, want: String = "any") -> void:
 	var flag: Vector2 = Vector2(float(t["x"]), float(t["z"]))
-	var best: Dictionary = {}
+	var picks: Array = []
 
 	for v in items.crew_veins_near(Vector3(flag.x, 0.0, flag.y), 2000.0):
 		var head: Vector2 = Vector2(float(v["x"]), float(v["z"]))
@@ -4157,23 +4157,21 @@ func _dev_force_mine(t: Dictionary, want: String = "any") -> void:
 		if not (str(f["mine"]) == "adit" or is_pit) or (want == "adit" and is_pit) or (want == "pit" and not is_pit):
 			continue
 
-		if best.is_empty() or int(f["dist_m"]) < int(best["dist_m"]):
-			best = f
+		picks.append(f)
 
-	if best.is_empty():
-		_log(t, "Test: no %s within 2 km of the flag" % {"adit": "adit vein", "pit": "deposit"}.get(want, "adit vein or deposit"))
-		return
+	picks.sort_custom(func(p, q): return int(p["dist_m"]) < int(q["dist_m"]))
 
-	var finds: Array = t.get("finds", [])
-	finds.append(best)
-	t["finds"] = finds
-	t["mine"] = {"find": int(best["id"]), "kind": str(best["mine"]), "day": _day(_now())}
-	_log(t, "Test: the town mines the %s %s %d m from the flag (at %d, %d)" % [str(best["metal"]), str(best["kind"]), int(best["dist_m"]), int(best["x"]), int(best["z"])])
+	for best in picks.slice(0, 8):   # the nearest that Pax can lay out (Lane A #2768 adit run: the nearest adit vein had no section above sea level)
+		var finds: Array = t.get("finds", [])
+		finds.append(best)
+		t["finds"] = finds
+		t["mine"] = {"find": int(best["id"]), "kind": str(best["mine"]), "day": _day(_now())}
+		_log(t, "Test: the town mines the %s %s %d m from the flag (at %d, %d)" % [str(best["metal"]), str(best["kind"]), int(best["dist_m"]), int(best["x"]), int(best["z"])])
 
-	if str(best["kind"]) == "deposit":
-		_plan_pit(t, best)
-	else:
-		_plan_mine(t, best)
+		if (_plan_pit(t, best) if str(best["kind"]) == "deposit" else _plan_mine(t, best)):
+			return
+
+	_log(t, "Test: no %s within 2 km of the flag that can be mined" % {"adit": "adit vein", "pit": "deposit"}.get(want, "adit vein or deposit"))
 
 
 # Pax's layout. False (the find is "unminable", with the reason in the log) when no section fits.

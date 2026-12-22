@@ -702,6 +702,21 @@ func _test_front_camp() -> void:
 	town._stop_orders(t)
 	check(not rec.has("camp_at"), "a front near the town: no camp")
 
+# The test mine (--dev-town-mine, Lane A #2768 adit run): the nearest find that Pax cannot lay out gives way to the next one.
+func _test_dev_mine_next() -> void:
+	var town = _make()[0]
+	var fi: FakeItems = FakeItems.new()
+	town.items = fi
+	town.water_depth = func(p: Vector3): return 2.0 if p.x < 20250.0 else 0.0   # the nearer deposit lies by water
+	fi.veins = [{"id": 1, "metal": "tin", "kind": "deposit", "x": 20100.0, "z": 5000.0, "a": 6.0, "b": 4.0, "yaw": 0.0, "top": 1.0, "thick": 3.0},
+		{"id": 2, "metal": "tin", "kind": "deposit", "x": 20500.0, "z": 5000.0, "a": 6.0, "b": 4.0, "yaw": 0.0, "top": 1.0, "thick": 3.0}]
+	var t: Dictionary = {"id": "dm", "name": "Dev Mine", "x": 20000.0, "z": 5000.0, "staff": [], "jobs": [], "log": [], "funds_copper": 500, "works": [],
+		"yard": {"x": 19980.0, "z": 5000.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": [], "piles": {}}}
+	town.towns = [t]
+	town._dev_force_mine(t, "pit")
+	check(int(t.get("mine", {}).get("find", 0)) == 2 and str(t["finds"][0]["state"]) == "unminable" and t["jobs"].any(func(j): return str(j["kind"]) == "pit"),
+		"the nearest deposit is by water: the test mine takes the next one (%s)" % str(t["log"].slice(-3)))
+
 # The admin reset (Dave 21 Dec 2026: "when I reset the terrain it did not reset the npcs"): the towns, their staff and the staff NPCs go.
 func _test_reset() -> void:
 	var made: Array = _make()
@@ -1973,6 +1988,7 @@ func _init() -> void:
 	_test_veins()
 	_test_shaft()
 	_test_pit()
+	_test_dev_mine_next()
 	_test_front_camp()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
