@@ -95,6 +95,9 @@ func _rule(npc_id: String, item_id: String) -> Array:
 	var c: Dictionary = _stock_cfg()
 	var r: Array = [float(rule[0]), float(rule[1])] if rule.size() == 2 else [float(c.get("default_max", 8)), float(c.get("default_per_day", 3))]
 
+	if (_shops.get(npc_id, {}).get("no_refill", {}) as Dictionary).has(item_id):
+		return [r[0], 0.0]   # a row the town makes (T5): no restock from nothing, only what shelf_add puts on it
+
 	if items != null and items.table.entry(item_id).has("beast_of"):
 		return r   # live animals in a pen: her own 2 or 3 (Dave 20 Dec 2026), no shelf_min floor
 	# Dave 5 Dec 2026 (R-TRADE-SHELF-MIN): "just give him like 4 of each item for now and he can replenish as he needs".
@@ -623,6 +626,42 @@ func supply(npc_id: String, item_id: String) -> float:
 func add_shop(npc_id: String, row: Dictionary) -> void:
 	if not row.is_empty():
 		_shops[npc_id] = row.duplicate(true)
+
+
+# T5 inn rows (Town_Trades_Design.md 7.2): the refill switch of one shelf row. Off: the row restocks only from goods made in town
+# (shelf_add). The shelf is brought up to date first, so the time before the switch restocks at the old rate.
+func set_refill(npc_id: String, item_id: String, on: bool) -> void:
+	if not has_shop(npc_id):
+		return
+
+	_refresh(npc_id)
+	var off: Dictionary = _shops[npc_id].get("no_refill", {})
+
+	if on:
+		off.erase(item_id)
+	else:
+		off[item_id] = true
+
+	_shops[npc_id]["no_refill"] = off
+
+
+# Whole units the shelf row still takes before it is full (0 for no shop or a row it does not stock).
+func shelf_room(npc_id: String, item_id: String) -> int:
+	if not has_shop(npc_id) or not (_shops[npc_id].get("stock", []) as Array).has(item_id):
+		return 0
+
+	return maxi(floori(_rule(npc_id, item_id)[0] - float(_refresh(npc_id)["stock"].get(item_id, 0.0))), 0)
+
+
+# Puts up to n made units on the shelf row, up to its most; returns how many went on.
+func shelf_add(npc_id: String, item_id: String, n: int) -> int:
+	var put: int = mini(n, shelf_room(npc_id, item_id))
+
+	if put > 0:
+		var st: Dictionary = _refresh(npc_id)
+		st["stock"][item_id] = float(st["stock"].get(item_id, 0.0)) + float(put)
+
+	return put
 
 
 func has_shop(npc_id: String) -> bool:

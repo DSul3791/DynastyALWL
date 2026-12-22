@@ -255,8 +255,20 @@ func _init() -> void:
 	trade.open(1, "keep1")
 	check(Array(opened[-1][1]) == ["copper_ingot", "flint", "tin_ingot"], "a new good joins the end of the list, so the rows never shift")
 
+	# T5 inn rows (Town_Trades_Design.md 7.2): a row the town makes stops refilling from nothing; made goods fill it up to its most.
+	trade.add_shop("inn_x", {"stock": ["fruit_juice"], "stock_rules": {"fruit_juice": [10, 6]}})
+	trade._refresh("inn_x")["stock"]["fruit_juice"] = 2.0
+	trade.set_refill("inn_x", "fruit_juice", false)
+	gclock[0] += 86400.0
+	check(trade.stock_of("inn_x", "fruit_juice") == 2 and trade.shelf_room("inn_x", "fruit_juice") == 8, "refill off: a game day adds nothing; room for 8")
+	check(trade.shelf_add("inn_x", "fruit_juice", 20) == 8 and trade.stock_of("inn_x", "fruit_juice") == 10 and trade.shelf_room("inn_x", "stone") == 0, "made goods fill the row to its most, no more")
+	trade._refresh("inn_x")["stock"]["fruit_juice"] = 2.0
+	trade.set_refill("inn_x", "fruit_juice", true)
+	gclock[0] += 86400.0
+	check(trade.stock_of("inn_x", "fruit_juice") == 8, "refill on again: 6 a game day (%d)" % trade.stock_of("inn_x", "fruit_juice"))
+
 	# Persistence: shelf and purse survive a restart.
-	trade._state["hob"]["stock"]["stone"] = 7.0
+	trade._refresh("hob")["stock"]["stone"] = 7.0   # brought up to date first: the T5 block above moved the game clock
 	trade.save()
 	var trade2 = TradeScript.new()
 	trade2.items = items
