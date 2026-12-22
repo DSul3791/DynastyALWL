@@ -747,6 +747,26 @@ func _test_houses() -> void:
 	t.erase("house_check_h")
 	town._houses_step(t, false)
 	check(t["homes"]["house_2"]["ids"] == [pax, str(bea["id"])] and not t["homes"].has("house_3") and town._home_of(t, str(bea["id"])) == "house_2", "a woman joins the single owner before a new house")
+	# Gate review #2807: a salaried owner pays; a junior woman joins a single man though a senior man is homeless; the yard is no house lot.
+	var tom_purse: int = int(town.staff[tom].get("purse", 0))
+	town._pay_inn(t, town.staff[tom])
+	check(int(town.staff[tom].get("purse", 0)) == tom_purse - 3 and int(t["homes"]["house_1"]["owed"]) == 594, "Tom, on a wage, pays his mortgage too")
+	t["homes"]["house_2"]["ids"] = [pax]
+	var cal: Dictionary = town._hire(t, {"role": "worker", "wage_copper": 20, "name": "Cal"})
+	cal["sex"] = "m"
+	cal["hired_s"] = 3.5
+	town.cfg["houses"]["max"] = 2
+	t.erase("house_check_h")
+	town._houses_step(t, false)
+	check(t["homes"]["house_2"]["ids"] == [pax, str(bea["id"])], "Cal, a man, is the senior homeless; Bea still joins Pax, at the house limit too (%s)" % str(t["homes"]["house_2"]))
+	t["yard"] = {"x": 0.0, "z": 50.0, "dir": 0.0, "half_l": 25.0, "half_w": 25.0}
+	check(town._lot_taken(t, "house_3", {"x": 10.0, "z": 50.0, "dir": 0.0, "half_l": 5.0, "half_w": 5.0}) and not town._lot_taken(t, "house_3", {"x": 10.0, "z": 150.0, "dir": 0.0, "half_l": 5.0, "half_w": 5.0}),
+		"a roadside house lot on the yard is refused; one clear of it is not")
+	t["lots"] = [{"mid": [60.0, 60.0], "yaw": 90, "use": "house", "state": "free", "rect": {"x": 60.0, "z": 60.0, "dir": 0.0, "half_l": 6.0, "half_w": 6.0}}]
+	var hm: Array = []
+	var hy: Array = []
+	town.growth.house_spots(t, hm, hy)
+	check(town.growth.take_lot(t, {"x": 60.0, "z": 60.0}, "house_3") and str(t["lots"][0]["state"]) == "taken" and hm.size() == 1, "a street lot is a house spot, and the house takes it")
 
 # The smithy by the warehouse (Dave 22 Dec 2026; Town_Trades_Design.md section 5): spots beside the warehouse's road, nearest its door first.
 func _test_trade_quarter() -> void:

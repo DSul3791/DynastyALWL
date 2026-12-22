@@ -1209,11 +1209,11 @@ func _night_in(t: Dictionary, rec: Dictionary, npc: Dictionary, w: String, bed: 
 	if bed.is_empty():
 		return {"away": true}
 
-	if int(rec.get("storey", 0)) != 0 and str(rec.get("indoor", "inn")) != w:
-		return _climb(t, rec, npc, false, str(rec.get("indoor", "inn")))   # upstairs in another building: down its stairs first
-
 	var spot: Vector3 = bed[0]
 	var up: bool = int(bed[1]) == 1
+
+	if int(rec.get("storey", 0)) != 0 and (str(rec.get("indoor", "inn")) != w or not up):
+		return _climb(t, rec, npc, false, str(rec.get("indoor", "inn")))   # upstairs in another building, or his bed is now downstairs: down the stairs first
 
 	if up and int(rec.get("storey", 0)) != 1:
 		return _climb(t, rec, npc, true, w)
@@ -1672,7 +1672,7 @@ func _pay_inn(t: Dictionary, rec: Dictionary) -> void:
 		var hh: Dictionary = t["homes"][home]
 		var due: int = mini(int(cfg.get("houses", {}).get("day_copper", 3)), int(hh.get("owed", 0)))
 
-		if _on_output(rec) and due > 0:
+		if due > 0:   # every resident pays (gate review #2807: Tom and Pax lived free); a wage covers it after meals
 			rec["purse"] = int(rec.get("purse", 0)) - due
 			t["funds_copper"] = int(t["funds_copper"]) + due
 			hh["owed"] = int(hh["owed"]) - due
@@ -4174,7 +4174,7 @@ func _place_plan(t: Dictionary, w: String) -> bool:   # true when it laid or tri
 		return false
 
 	if str(b["state"]) == "site":
-		var key: String = "%s_%s_%d" % [t["id"], w, int(b.get("try", 0))]
+		var key: String = "%s_%s_%d_%d" % [t["id"], w, int(b.get("try", 0)), (t.get("lots", []) as Array).size()]   # a new street adds lots: the spot list changed
 
 		if not _spots.has(key):
 			_spots[key] = _plan_spot(t, w, int(b.get("try", 0)))   # Lane A #2733: the search took 18.5 ms a tick while the lot was levelled
@@ -4183,6 +4183,10 @@ func _place_plan(t: Dictionary, w: String) -> bool:   # true when it laid or tri
 
 		if spot.is_empty():
 			t[w] = {"state": "site", "retry_day": _day(_now()) + int(wc.get("retry_days", 1))}
+
+			for k in _spots.keys().filter(func(k): return str(k).begins_with("%s_%s_" % [t["id"], w])):
+				_spots.erase(k)   # a fresh look at the next try (gate review #2807)
+
 			_log(t, "Pax: no spot takes %s; he tries again later" % what)
 			_dirty = true
 			return false
@@ -4200,6 +4204,9 @@ func _place_plan(t: Dictionary, w: String) -> bool:   # true when it laid or tri
 				lot = j
 
 		if lot.is_empty():
+			if w.begins_with("house_"):
+				growth.take_lot(t, spot["rect"], w)   # a street lot is this house's now (false for a roadside spot)
+
 			_level_lot(t, w, int(b.get("try", 0)), spot["rect"], what)
 			return false
 
@@ -4291,6 +4298,7 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 	if w == "warehouse":
 		_warehouse_spots(t, wc, stone, mids, yaws)
 	elif w.begins_with("house_"):
+		growth.house_spots(t, mids, yaws)   # the side streets' house lots first (town_growth.gd), then the roadside spots
 		_house_spots(t, cfg.get("houses", {}), stone, mids, yaws)
 	elif w == "pavilion":
 		mids.append(stone)   # right over the founding stone
@@ -4470,6 +4478,11 @@ func _houses_step(t: Dictionary, placed: bool) -> void:
 	var homes: Dictionary = t.get("homes", {})
 	var last: String = "house_%d" % homes.size()
 
+	for w in homes:   # the first house not yet standing (gate review #2807: an earlier one can lose its site and go back to "site")
+		if str(t.get(w, {}).get("state", "")) != "built":
+			last = w
+			break
+
 	if not homes.is_empty() and str(t.get(last, {}).get("state", "")) in ["site", "placing"]:
 		if str(t[last]["state"]) == "site":
 			t["house_try"] = int(t[last].get("try", 0))   # the next house starts at this one's spot (no walk past the taken ones)
@@ -4506,14 +4519,15 @@ func _houses_step(t: Dictionary, placed: bool) -> void:
 	homeless.sort_custom(func(a, b): return float(a.get("hired_s", 0.0)) < float(b.get("hired_s", 0.0)))
 	var first: Dictionary = homeless[0]
 
-	for w in homes:
-		var ids: Array = homes[w]["ids"]
+	for rec in homeless:   # the most senior homeless of the other sex joins a single owner (gate review #2807: not only the first)
+		for w in homes:
+			var ids: Array = homes[w]["ids"]
 
-		if ids.size() == 1 and _sex(staff.get(str(ids[0]), {})) != _sex(first):
-			ids.append(str(first["id"]))
-			_log(t, "%s moves in with %s" % [str(first.get("name", "")), str(staff.get(str(ids[0]), {}).get("name", ""))])
-			_dirty = true
-			return
+			if ids.size() == 1 and _sex(staff.get(str(ids[0]), {})) != _sex(rec):
+				ids.append(str(rec["id"]))
+				_log(t, "%s moves in with %s" % [str(rec.get("name", "")), str(staff.get(str(ids[0]), {}).get("name", ""))])
+				_dirty = true
+				return
 
 	if homes.size() >= int(hc.get("max", 0)) or int(t["funds_copper"]) < _wages_a_day(t) * int(hc.get("funds_days", 5)):
 		return
@@ -4622,6 +4636,24 @@ func _lot_taken(t: Dictionary, w: String, rect: Dictionary) -> bool:
 
 		if not bool(cfg.get("works", {}).get(other, {}).get("lot_free", false)) and mine.intersects(_lot_box(job["rect"])):
 			return true
+
+	if w.begins_with("house_"):   # a roadside house: not on the yard, a drop-off site or wet ground (gate review #2807; as town_growth.lot_fits)
+		if t.has("yard") and mine.intersects(_lot_box(t["yard"])):
+			return true
+
+		for d in t.get("drops", []):
+			var r: float = float(d.get("r", 10.0))
+
+			if mine.intersects(Rect2(float(d["x"]) - r, float(d["z"]) - r, r * 2.0, r * 2.0)):
+				return true
+
+		var c: Vector2 = Vector2(float(rect["x"]), float(rect["z"]))
+		var lv: Vector2 = Vector2.from_angle(float(rect["dir"])) * float(rect["half_l"])
+		var wv: Vector2 = Vector2.from_angle(float(rect["dir"])).orthogonal() * float(rect["half_w"])
+
+		for q in [c, c + lv + wv, c + lv - wv, c - lv + wv, c - lv - wv]:
+			if _wet(q):
+				return true
 
 	var own: Dictionary = growth.lot_under(t, rect)   # a house on its street lot (town_growth.gd house_spots)
 
@@ -7607,4 +7639,6 @@ func _load() -> void:
 				job["workers"] = []
 
 	for id in staff:
+		(staff[id] as Dictionary).erase("storey")   # positions are not saved: everyone wakes on the ground (gate review #2807)
+		(staff[id] as Dictionary).erase("indoor")
 		_add_to_npcs(staff[id])
