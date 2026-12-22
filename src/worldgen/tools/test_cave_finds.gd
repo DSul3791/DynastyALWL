@@ -8,7 +8,7 @@ extends SceneTree
 
 const TileTerrainData := preload("res://src/worldgen/runtime/tile_terrain_data.gd")
 const HeirloomRules := preload("res://src/shared/heirloom_rules.gd")
-const MineSites := preload("res://src/worldgen/runtime/mine_sites.gd")
+const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 
 var failures: int = 0
@@ -84,7 +84,8 @@ func _init() -> void:
 	check(lone.cave_finds.is_empty(), "a den not joined to its mouth: no find")
 
 	# HeirloomRules: tier by distance from the start area; the same key gives the same piece; every piece is a real item; quality 60 to 100.
-	var start: Vector2 = MineSites.start_point()
+	var start: Vector2 = NpcCamp.tree_spot()
+	check(start.is_finite(), "the start camp has a spot (camp.json tree or fire)")
 	check(HeirloomRules.tier_at(start.x + 1000.0, start.y) == 0 and HeirloomRules.tier_at(start.x + 4000.0, start.y) == 1 and HeirloomRules.tier_at(start.x, start.y + 9000.0) == 2, "copper near the start, bronze half way, iron far out")
 	check(str(HeirloomRules.pick("k1", 1)) == str(HeirloomRules.pick("k1", 1)), "the same find gives the same piece")
 	var table = ItemTableScript.load_default()
