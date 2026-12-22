@@ -1143,6 +1143,20 @@ func _test_reset() -> void:
 	check(town.reset_all() == 1 and town.towns.is_empty() and town.staff.is_empty() and not npcs.npcs.has("rs_w1"), "the reset: no town, no staff, no town NPC left")
 
 
+# Goblin raids on the town (TODO.md G4, 22 Dec 2026): the raiders see each town by its stone and funds; a won raid pays loot, a lost one
+# takes loss_share of the funds (at most loss_max); each is a town log line.
+func _test_raids() -> void:
+	var town = _make()[0]
+	var rc: Dictionary = town.cfg["raids"]
+	var t: Dictionary = {"id": "rz", "name": "Raid Town", "funds_copper": 1000, "log": [], "jobs": [], "staff": [], "centre": {"stone": [50.0, 60.0]}}
+	town.towns = [t, {"id": "rz2", "funds_copper": 5000, "log": []}]
+	var seen: Array = town.raid_targets()
+	check(seen.size() == 1 and str(seen[0]["id"]) == "rz" and int(seen[0]["funds"]) == 1000 and seen[0]["pos"] == Vector3(50.0, 10.0, 60.0), "the raiders see a town with a stone, where it stands and its funds (%s)" % str(seen))
+	check(town.raid_end("rz", "won", 6) == 6 * int(rc["loot_per_goblin"]) and int(t["funds_copper"]) == 1000 and str(t["log"].back()[2]).contains("drove off"), "a won raid: loot, no loss")
+	var take: int = mini(floori(1000.0 * float(rc["loss_share"])), int(rc["loss_max"]))
+	check(town.raid_end("rz", "lost", 6) == take and int(t["funds_copper"]) == 1000 - take and str(t["log"].back()[2]).contains("got away"), "a lost raid: the town loses %d copper" % take)
+
+
 # Ore vein plan stage 1 (Dave 21 Dec 2026): a miner finds a vein by a rock he breaks; Tom mines it only when its metal is short short_days days
 # in a row and the funds pay the miners pay_days days; a player's map shows it only near the town mine.
 func _test_veins() -> void:
@@ -3197,5 +3211,6 @@ func _init() -> void:
 	_test_inn_rows()
 	_test_tool_care()
 	_test_tanner()
+	_test_raids()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
