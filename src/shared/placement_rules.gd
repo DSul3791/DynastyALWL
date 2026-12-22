@@ -14,7 +14,7 @@ const POT_FIRE_STATES := [1, 8, 9, 40]   # the small fires a campfire pot goes o
 const POT_ATTACH_M := 2.0
 const STATION_HEIGHT_M := 1.6       # PROVISIONAL (PL-3): how tall a station or piece of furniture counts when checked against the walls round it (data height_m wins)
 const SUPPORT_REACH_M := 0.6        # a station aimed this near a floor's top (above or below) stands on that floor
-const LINE_FREE := ["wall_torch", "torch_sconce", "improved_torch_sconce", "iron_wall_lantern", "antler_mount", "tusk_mount", "sign", "storage_sign", "wooden_hanging_lantern", "iron_hanging_lantern", "chandelier", "hide_rug", "wool_rug", "window_shutters", "window_shutters_open"]   # hung on or set into a wall, hung from above, or flat on the floor (a mat in a doorway): free of _stands_in
+const LINE_FREE := ["wall_torch", "torch_sconce", "improved_torch_sconce", "iron_wall_lantern", "antler_mount", "tusk_mount", "sign", "storage_sign", "wooden_hanging_lantern", "iron_hanging_lantern", "chandelier", "hide_rug", "wool_rug"]   # hung on or set into a wall, hung from above, or flat on the floor (a mat in a doorway): free of _stands_in
 const LINE_KINDS := ["wall", "fence", "railing"]   # piece_kinds that stand along a line (_in_line)
 const OVERLAP_SLACK_M := 0.05       # boxes that only touch (a chest on a floor, a bench against a wall) do not clash
 const BED_GAP_M := 0.9              # PROVISIONAL: a bed's or plot's square metre stays this far from another's (1 m beds; a turned one may overlap its neighbour's corner a little)
@@ -49,7 +49,10 @@ const DOORWAY_HEIGHT_M := 2.0        # a doorway's clear height: the cursor is "
 const DOORWAY_ROW_REACH_M := 4.0     # frames are looked for only this near the cursor across the ground (half a 4 m double frame and the reach to its edge)
 const DOOR_TAKEN_M := 0.3            # a door this close to a frame's spot already hangs in it
 const WINDOW_ATTACH := "window"       # structures.json attach_to of a Metal window (Dave 18 Dec 2026): it sits in the opening of a window wall, whose row has "glazing" ("2x4" or "2x2")
+const SHUTTERS_ATTACH := "shutters"   # structures.json attach_to of Window shutters (QA #173, Dave 22 Dec 2026 "working shutters"): on a window wall of their "glazing", on the face the player aims at
+const SHUTTERS_TAKEN_M := 0.4   # one set of shutters a window: the two faces of the thickest window wall (0.3 m) are within it
 const GLAZING_NAMES := {"2x4": "a Metal window 2x4", "2x2": "a Metal window 2x2"}
+const SHUTTER_NAMES := {"2x4": "Window shutters 2x4", "2x2": "Window shutters 2x2"}
 const OPENING_DOORS := {"single": "a door", "double": "a double door", "single_arched": "an arched door", "double_arched": "a double arched door", "barn": "barn doors"}   # Dave 13 Nov 2026: "single" is never said, it is implied
 
 
@@ -2279,9 +2282,11 @@ static func over_table(table_def: Dictionary, at: Vector3, yaw_deg: float, spot:
 # "mismatch" (that frame is another shape) or "taken" (a door, shut or open, or a window is in it already)}. rows: [{pos, state, yaw degrees}]. The ghost and the server (_place) share it.
 static func doorway_fit(cfg: Dictionary, def: Dictionary, spot: Vector3, rows: Array) -> Dictionary:
 	var attach: String = str(def.get("attach_to", DOOR_ATTACH))
-	var key: String = "glazing" if attach == WINDOW_ATTACH else "opening"
+	var key: String = "glazing" if attach in [WINDOW_ATTACH, SHUTTERS_ATTACH] else "opening"
 	var out: Dictionary = {"spot": Vector3(spot.x, NAN, spot.z), "yaw": 0, "opening": "", "why": "nowindow" if key == "glazing" else "nodoorway"}
 	var best_d: float = ANCHOR_REACH_M
+	var best_up: float = INF   # a tie (a spot on the face at a window's foot, the same distance from the window below) goes to the frame nearest in height
+	var face: float = 0.0   # shutters: the wall's half thickness, + or - by the side the spot is on
 
 	for row in rows:
 		var at: Vector3 = row["pos"]
@@ -2300,16 +2305,29 @@ static func doorway_fit(cfg: Dictionary, def: Dictionary, spot: Vector3, rows: A
 		var up: float = maxf(maxf(at.y - spot.y, spot.y - at.y - span), 0.0)
 		var d: float = Vector3(along, local.y, up).length()
 
-		if d >= best_d:
+		var tie_up: float = absf(at.y - spot.y)
+
+		if d > best_d + 0.001 or (d > best_d - 0.001 and tie_up >= best_up):
 			continue
 
 		best_d = d
+		best_up = tie_up
 		out["spot"] = at
 		out["yaw"] = posmod(int(round(float(row.get("yaw", 0.0)))), 360)
 		out["opening"] = str(frame[key])
+		face = float(frame.get("footprint_z", 0.25)) * 0.5 * (1.0 if local.y >= 0.0 else -1.0)
+
+	if attach == SHUTTERS_ATTACH:   # shutters hang on the wall's face on the side aimed at, turned to face out from it (their look's origin is on that face)
+		if face != 0.0:
+			var w: Vector2 = Vector2(0.0, face).rotated(-deg_to_rad(float(out["yaw"])))
+			out["spot"] = (out["spot"] as Vector3) + Vector3(w.x, 0.0, w.y)
+			out["yaw"] = posmod(int(out["yaw"]) + (0 if face > 0.0 else 180), 360)
 
 	if str(out["opening"]) != "":
 		out["why"] = "mismatch" if str(out["opening"]) != str(def.get(key, "")) else ("taken" if door_at(cfg, out["spot"], rows, attach) else "")
+
+	if attach == SHUTTERS_ATTACH:
+		out["why"] = {"nowindow": "noshutters", "mismatch": "shutmismatch", "taken": "shuttaken"}.get(str(out["why"]), str(out["why"]))
 
 	return out
 
@@ -2318,7 +2336,7 @@ static func doorway_fit(cfg: Dictionary, def: Dictionary, spot: Vector3, rows: A
 # attach: WINDOW_ATTACH asks the same of a Metal window in a window frame.
 static func door_at(cfg: Dictionary, at: Vector3, rows: Array, attach: String = DOOR_ATTACH) -> bool:
 	for row in rows:
-		if (row["pos"] as Vector3).distance_to(at) < DOOR_TAKEN_M and str(structure_of_state(cfg, int(row["state"])).get("attach_to", "")) == attach:
+		if (row["pos"] as Vector3).distance_to(at) < (SHUTTERS_TAKEN_M if attach == SHUTTERS_ATTACH else DOOR_TAKEN_M) and str(structure_of_state(cfg, int(row["state"])).get("attach_to", "")) == attach:
 			return true
 
 	return false
@@ -2326,7 +2344,7 @@ static func door_at(cfg: Dictionary, at: Vector3, rows: Array, attach: String = 
 
 # A piece that goes into a frame's opening: a door (into a doorway) or a Metal window (into a window wall).
 static func in_frame(def: Dictionary) -> bool:
-	return str(def.get("attach_to", "")) in [DOOR_ATTACH, WINDOW_ATTACH]
+	return str(def.get("attach_to", "")) in [DOOR_ATTACH, WINDOW_ATTACH, SHUTTERS_ATTACH]
 
 
 # Whether a frame (a doorway or a window wall, built or a blueprint) holds a door or a Metal window: it may not come down or wear away before that is out.
@@ -2338,7 +2356,10 @@ static func frame_holds(cfg: Dictionary, def: Dictionary, at: Vector3, rows: Arr
 	if str(def.get("opening", "")) != "" and door_at(cfg, at, rows):
 		return "door"
 
-	return "window" if str(def.get("glazing", "")) != "" and door_at(cfg, at, rows, WINDOW_ATTACH) else ""
+	if str(def.get("glazing", "")) != "" and door_at(cfg, at, rows, WINDOW_ATTACH):
+		return "window"
+
+	return "shutters" if str(def.get("glazing", "")) != "" and door_at(cfg, at, rows, SHUTTERS_ATTACH) else ""
 
 
 # The structure states a table-top piece of `kit_id` may sit on (its attach_kinds), for the ghost's rows.
@@ -3015,6 +3036,12 @@ static func reason_text(state: String, opening: String = "") -> String:   # open
 			return "a door goes in a doorway: aim at the empty opening of one"
 		"nowindow":
 			return "a metal window goes in a window: aim at the empty opening of one"
+		"noshutters":
+			return "shutters hang on a window: aim at the window"
+		"shutmismatch":
+			return "this window takes %s" % str(SHUTTER_NAMES.get(opening, opening))
+		"shuttaken":
+			return "that window has shutters already"
 		"mismatch":
 			if GLAZING_NAMES.has(opening):
 				return "this window takes %s" % str(GLAZING_NAMES[opening])

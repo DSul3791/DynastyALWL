@@ -10,6 +10,7 @@ You need to eat and drink to keep going. The land is generous: berries, roots, n
 ## Finding food
 - [now] Berries, nuts, roots, mushrooms and greens grow wild. Most can be eaten as they are.
 - [now] Wild carrots grow in patches in meadows and grassland. A second-year wild carrot gives a lot of seed.
+- [next] Crab apples are too sour to eat raw: they upset your stomach.
 - [next] More wild plants are food, eaten raw like dandelion leaves: lettuce, dandelion flowers, hawthorn blossom, rose petals and the shore plants. Some flower heads hold a drink of water, and elderflowers, mugwort and truthsage brew into herbal tea.
 - [now] Meat comes from hunting and trapping, fish from fishing, eggs from nests and coops. See [Animals](animals).
 

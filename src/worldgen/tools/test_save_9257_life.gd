@@ -89,6 +89,10 @@ func old_units(table) -> Dictionary:
 		if not str(id).begins_with("_"):
 			per[table.number_of(str(id))] = int(crops["old_seed_units"][id])
 
+	for id in crops.get("old_grain_units", {}):   # old grain: one 0.2 kg unit becomes that weight in grains (keep-world risk R5, 22 Dec 2026)
+		if not str(id).begins_with("_"):
+			per[table.number_of(str(id))] = int(crops["old_grain_units"][id])
+
 	return per
 
 
@@ -210,6 +214,7 @@ func _init() -> void:
 		want[n] = int(then[n]) * int(per.get(n, 1))
 
 	var out: Array = diff_counts(want, held_now(items), table)
+	check(int(want.get(table.number_of("wheat"), 0)) == int(then.get(table.number_of("wheat"), 0)) * 4444, "old wheat comes back grain by grain (the 9257 fixture may hold none; _overflow_and_crash proves 30 old wheat): %d old are %d grains (0.2 kg each, 45 mg a grain)" % [int(then.get(table.number_of("wheat"), 0)), int(want.get(table.number_of("wheat"), 0))])
 	check(out.is_empty() and then.size() > 15, "every stack in packs, bags, stores and on the ground comes back, seeds in today's units (%d kinds; %s)" % [then.size(), str(out.slice(0, 8))])
 	check(int(want.get(table.number_of("wheat_seeds"), 0)) == (7 + 12 + 3) * 50 and int(want.get(table.number_of("linseed"), 0)) == (9 + 30 + 5) * 100, "7 + 12 + 3 old wheat seeds are 22 sowing spots: %d seeds now; 44 old linseed are %d" % [int(want.get(table.number_of("wheat_seeds"), 0)), int(want.get(table.number_of("linseed"), 0))])
 	var bag_rows: Array = []
@@ -329,6 +334,7 @@ func _init() -> void:
 	items._finish_writer()
 	var header: Variant = JSON.parse_string(FileAccess.get_file_as_string(DIR + "/world_items.json"))
 	check(header is Dictionary and bool(header.get("seed_pinch", false)), "the saved store is marked as counting seeds one by one")
+	check(header is Dictionary and bool(header.get("grain_grains", false)), "the saved store is marked as counting grain grain by grain")
 	var again = boot()
 	out = diff_counts(held, only(held_now(again), per), table)
 	check(out.is_empty(), "loaded again, every stack is the same: no seed multiplied twice (%s)" % str(out.slice(0, 6)))
@@ -367,6 +373,7 @@ func _overflow_and_crash() -> void:
 			chests["chests"]["1"][i] = [1, 5, 0]
 
 	chests["chests"]["1"][0] = [wheat, 2000, 0]
+	chests["chests"]["1"][1] = [332, 30, 0]   # 30 old Wheat (0.2 kg units, keep-world risk R5): 133,320 grains, past the slot
 	write_json("chests.json", chests)
 	var area: Dictionary = raw("world_items/455_557.json")
 
@@ -414,6 +421,16 @@ func _overflow_and_crash() -> void:
 			beside += int(items._items[id]["count"])
 
 	check(box(items, chest_id).count_of(wheat) == 65535 and beside == 100000 - 65535, "the full chest holds 65,535 and the other %d lie beside it" % beside)
+	var grain: int = 332
+	var grain_beside: int = 0
+	var lasts: bool = true
+
+	for id in items._items:
+		if int(items._items[id].get("number", 0)) == grain and not items._items[id].has("struct") and (items._items[id]["pos"] as Vector3).distance_to(items._items[chest_id]["pos"]) < 2.0:
+			grain_beside += int(items._items[id]["count"])
+			lasts = lasts and float(items._items[id]["left"]) >= 1.0e8
+
+	check(box(items, chest_id).count_of(grain) == 65535 and grain_beside == 30 * 4444 - 65535 and lasts, "30 old wheat are 133,320 grains: 65,535 in the chest, %d beside it that never despawn" % grain_beside)
 	var bandits = BanditsScript.new()
 	bandits.setup(DIR)
 	var stash: Array = bandits.sites.values()[0].get("stash", []) if not bandits.sites.is_empty() else []

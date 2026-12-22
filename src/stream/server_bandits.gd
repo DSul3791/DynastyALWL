@@ -585,7 +585,7 @@ func save() -> void:
 		left_over["%d,%d" % [cell.x, cell.y]] = stash_left[cell]
 
 	# Written whole to a .tmp and moved over the old file (server_items.gd _write_file): a crash mid-write never tears it, so a stash survives.
-	ItemsScript._write_file(_path, JSON.stringify({"version": 1, "stretches": rows, "sites": awake, "dormant": quiet, "sought": named, "stash_left": left_over, "seed_pinch": true}))
+	ItemsScript._write_file(_path, JSON.stringify({"version": 1, "stretches": rows, "sites": awake, "dormant": quiet, "sought": named, "stash_left": left_over, "seed_pinch": true, "grain_grains": true}))
 
 
 func load_file() -> void:
@@ -676,13 +676,15 @@ func load_file() -> void:
 			stash_left[key] = parsed["stash_left"][name]   # stolen pieces that could not be laid: kept
 
 	if not bool(parsed.get("seed_pinch", false)):
-		_count_old_seeds()
+		_count_old_seeds(ItemsScript.old_seed_units())
+
+	if not bool(parsed.get("grain_grains", false)):   # grain counted grain by grain since the grain loop (keep-world risk R5, 22 Dec 2026)
+		_count_old_seeds(ItemsScript.old_grain_units())
 
 
 # A bandits file from before seeds were counted one by one (23 Nov 2026, #1628): the seeds in every stolen stash, and in the bags in them,
-# counted once in today's units, as server_items.gd _count_old_seeds does for the stores (ItemsScript.old_seed_units).
-func _count_old_seeds() -> void:
-	var per: Dictionary = ItemsScript.old_seed_units()
+# counted once in today's units, as server_items.gd _count_old_seeds does for the stores (ItemsScript.old_seed_units; old_grain_units for grain).
+func _count_old_seeds(per: Dictionary) -> void:
 	var table = null
 	var rest: Array = []   # [the stash it came from, a piece]: added after the walk
 

@@ -338,12 +338,22 @@ func floor_below(from: Vector3, edits: Array) -> float:
 		ground = cave
 
 	var y: float = from.y + 0.05
+	var column: Array = []   # only the edits whose sphere reaches this column can touch a point on it (the same test below decides)
 
+	for op in edits:
+		var centre: Vector3 = op[1]
+		var r: float = float(op[2]) + 0.001
+
+		if (centre.x - from.x) * (centre.x - from.x) + (centre.z - from.z) * (centre.z - from.z) <= r * r:
+			column.append(op)
+
+	# Before, every edit of the 24 m column was read at each of the 480 steps. A dug-over spot has hundreds (a town's levelled landing), and a
+	# ground edit there asks this for each loose stone and talus chunk round it (Lane A, PR #2758: "step landing" median 41 ms, max 277).
 	for step in range(480):   # 0.05 m steps, 24 m
 		var p: Vector3 = Vector3(from.x, y, from.z)
 		var solid: bool = p.y < ground
 
-		for op in edits:
+		for op in column:
 			if p.distance_to(op[1]) <= float(op[2]):
 				solid = int(op[0]) == 1
 
