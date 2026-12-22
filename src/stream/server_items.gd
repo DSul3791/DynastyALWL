@@ -1736,8 +1736,8 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 				near["left"] = maxf(PILE_LIFETIME_S if int(near["count"]) >= PILE_MIN else WORLD_ITEM_LIFETIME_S, maxf(lifetime_s, float(near["left"]) if float(near["left"]) > 1.0e8 else 0.0))   # a never-expiring heap (crafted overflow, a cleared piece's leavings) stays so
 				_tick_ageing(id)   # a kept pile passes here too and stays kept (left over 1e8, so _expire_items skips it); the call only lists it
 
-				if by != "":
-					near["by"] = by   # the last player to add to it (goblin gifts, a stray's food; saved, by_rows)
+				if by != "" and not _town_owned(near):
+					near["by"] = by   # the last player to add to it (goblin gifts, a stray's food; saved, by_rows). A town's pile stays the town's.
 
 				_dirty = true
 				count -= added
@@ -1894,7 +1894,7 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 	elif kind == Net.ACT_STALL_PRICE:
 		stalls.set_price(peer, a, b, count)   # R-TRADE-SALES-STALL (protocol 193)
 	elif kind == Net.ACT_STALL_BUY:
-		stalls.buy(peer, inv, a, b, count)
+		stalls.buy(peer, inv, a, b, count, int(at.x))   # at.x: the price a lot the buyer saw (0: no check)
 	elif kind == Net.ACT_CLEAR_SITES:
 		_clear_sites(peer, inv, a)
 	elif kind == Net.ACT_PLAN_PIPE:
@@ -2581,7 +2581,7 @@ func _item_job() -> Dictionary:
 
 			for id in _area_ids[key]:
 				if _items.has(id):
-					copy[id] = _save_copy(id)
+					copy[id] = _save_copy(id) if exact else _area_copy(id)
 					ids.append(id)
 
 			areas[key] = ids
@@ -2742,6 +2742,39 @@ static func area_key_of(x: float, z: float) -> String:
 	return "%d_%d" % [int(floor(x / AREA_M)), int(floor(z / AREA_M))]
 
 
+# The copy of an area item for a periodic save: the last one again while the item's save hash (_save_sig_of) is unchanged. One changed
+# item in a busy area (a town: the #2768 live run, 318 ms) deep-copied every item in that area at every save. The hash rounds countdowns
+# to AREA_STEP_S, so a kept copy's countdowns are at most one step old: the same as an area not written at that save. Side items (lights,
+# kilns, trees: their side files read live fields) and structures whose saved state lives outside the item are always copied fresh.
+# The kept copies are never changed: the writer thread only reads them.
+var _copy_kept: Dictionary = {}   # world id -> [save hash, copy]
+
+
+func _area_copy(id: int) -> Dictionary:
+	var it: Dictionary = _items[id]
+
+	if _save_side.has(id) or (it.has("struct") and _state_elsewhere(it)):
+		_copy_kept.erase(id)
+		return _save_copy(id)
+
+	var sig: int = _save_sig_of(it)
+	var kept: Variant = _copy_kept.get(id)
+
+	if kept != null and int(kept[0]) == sig:
+		return kept[1]
+
+	var out: Dictionary = _save_copy(id)
+	_copy_kept[id] = [sig, out]
+	return out
+
+
+# A trap, mine shaft, bridge or raft: _save_copy asks its own code for the saved state, which the item's hash may not cover.
+# Keep in step with the branches of _save_copy that call other code.
+func _state_elsewhere(it: Dictionary) -> bool:
+	var kind: String = str(it["struct"].get("kind", ""))
+	return (_traps != null and _traps.is_kind(kind)) or _mines.is_mine(kind) or _bridges.is_bridge(it) or _rafts.is_raft(it)
+
+
 # A world item as the writer saves it: a set trap also carries what a restart keeps of its state (server_traps.saved_state: its run note,
 # away clock and the catch it holds), worked out here on the main thread since the writer cannot read the other items.
 func _save_copy(id: int) -> Dictionary:
@@ -2792,7 +2825,7 @@ static func _kept_transient(st: Dictionary) -> bool:
 # The hash of what a world item's saved row holds, its countdowns in AREA_STEP_S steps. The live record is changed only for the native hash and put
 # back at once, value for value, in place (its keys keep their order). Anything not named here is hashed as it is: a change there marks the area.
 # Written out field by field, with no arrays made, since it runs for every item once a pass. The hash is 32 bits: a change that hashes the
-# same as before (about one in four billion) waits for the next change in its area or the shutdown save, which writes every area exactly.
+# same as before (about one in four billion) waits for the next change of that item (its kept copy, _area_copy) or the shutdown save, which writes every area exactly.
 func _save_sig_of(it: Dictionary) -> int:
 	var has_left: bool = it.has("left")
 	var left: Variant = it.get("left")
@@ -2924,6 +2957,7 @@ func _save_forget(id) -> void:
 
 	_save_sig.erase(id)
 	_save_side.erase(id)
+	_copy_kept.erase(id)
 
 
 # One tick's slice of the rolling check: from where the pass is up to, at most `count` ids and no longer than `budget_us`.
@@ -3026,6 +3060,7 @@ func _index_after_load(loaded_next: int) -> void:
 # Every item looked at afresh: after a load, and before a save that writes every area.
 func _reindex_save() -> void:
 	_save_sig = {}
+	_copy_kept = {}
 	_area_ids = {}
 	_save_side = {}
 	save_check_now()
@@ -5446,7 +5481,9 @@ func _join_aimed_log(peer: int, number: int, count: int, aim: int, item_inst: Di
 	pile["wear"] = 0   # one wear per record: a pile is not worn
 	pile.erase("world")   # a player's logs on it: it is the players' pile now (the world reset takes it)
 	pile["left"] = maxf(float(pile["left"]), PILE_LIFETIME_S)   # a never-expiring record (over 1e8) stays so
-	pile["by"] = key_of(peer)
+	if not _town_owned(pile):
+		pile["by"] = key_of(peer)   # a town's pile stays the town's: a player's log on it is the town's now (else the town loses its yard pile)
+
 	_dirty = true
 	_goal_event(peer, "log_piled")
 	return added
@@ -7977,6 +8014,11 @@ func crew_pile_logs(pile_id: int, at: Vector3, number: int, count: int, rot_y: f
 	return id
 
 
+# A town's own pile or drop ("by" is a town id, "town_<n>", server_town.gd). Player keys never begin "town_" (_valid_key refuses it).
+static func _town_owned(it: Dictionary) -> bool:
+	return str(it.get("by", "")).begins_with("town_")
+
+
 # How many a town's pile holds (0: gone or not the town's).
 func crew_pile_count(pile_id: int, town_id: String) -> int:
 	if not _items.has(pile_id) or str(_items[pile_id].get("by", "")) != town_id:
@@ -8379,6 +8421,18 @@ func crew_wagon_follow(wagon_id: int, lead: Vector3, horse: int, step_m: float =
 		taming.animals.animals[horse]["hitch_at"] = Vector3(at.x, cart["pos"].y, at.z)
 
 	return true
+
+
+# The item ids that fill a recipe need for `item_id` in the town's stock (T5 inn rows): an ingredient group's members (wood_species.json
+# ingredient_groups: "fruit" is the berries and apples), else the item itself.
+func town_fills(item_id: String) -> Array:
+	var out: Array = []
+
+	for number in table.group_members(table.number_of(item_id)):
+		if table.id_of(int(number)) != "":
+			out.append(table.id_of(int(number)))
+
+	return out if not out.is_empty() else [item_id]
 
 
 # A tool's class and uses when new (items.json tool_class, durability): {"class", "uses"}, {} for no tool.
@@ -12016,8 +12070,8 @@ func _chunk_of(p: Vector3) -> Vector2i:
 
 
 func _valid_key(key: String) -> bool:
-	if key.length() < 8 or key.length() > 64:
-		return false
+	if key.length() < 8 or key.length() > 64 or key.begins_with("town_"):
+		return false   # "town_": a town's own id (server_town.gd), never a player's (_town_owned)
 
 	for ch in key:
 		if not (ch >= "0" and ch <= "9") and not (ch >= "a" and ch <= "z") and not (ch >= "A" and ch <= "Z") and ch != "-" and ch != "_" and ch != "'":
@@ -22919,20 +22973,20 @@ func _bed_of(peer: int) -> int:
 
 
 var _inn_told: Dictionary = {}   # peer -> true: told this lie-down that the inn bed needs a room (cleared when they get up)
-var _inn_rent: Dictionary = {}   # character key -> [town id, game seconds the room is paid until] (not saved: a restart ends the night's rent; thread pick)
 
 
 # A room at a town's inn (Dave 21 Dec 2026: "buy a room to sleep"): its beds give their rest to this player until `until` game seconds.
 func rent_inn(peer: int, town_id: String, until: float) -> void:
 	var key: String = str(_peer_key.get(peer, ""))
 
-	if key != "":
-		_inn_rent[key] = [town_id, until]
+	if key != "" and _characters.has(key):
+		_characters[key]["inn_rent"] = [town_id, until]   # [town id, game seconds the room is paid until], saved with the character: a restart keeps the paid night
+		_dirty = true
 		_bed_cache.erase(peer)
 
 
 func inn_rented(peer: int, town_id: String) -> bool:
-	var row: Array = _inn_rent.get(str(_peer_key.get(peer, "")), [])
+	var row: Array = _characters.get(str(_peer_key.get(peer, "")), {}).get("inn_rent", [])
 	return row.size() == 2 and str(row[0]) == town_id and _now_game_s() < float(row[1])
 
 
@@ -24543,6 +24597,18 @@ func _vitals_spread(delta: float) -> void:
 	_vitals_tick(SLOW_TICK_S, due, spent_of, lit_fresh, true)
 
 
+const VITALS_LOG_MS := 40.0   # a vitals look this long logs where its time went ("vitals slow"; #2768 live run: vitals 195 ms in one tick)
+var _vit_us: Dictionary = {}   # part -> usec in this _vitals_tick
+var _vit_t: int = 0
+
+
+# Adds the time since the last lap to `part` of the vitals look being timed.
+func _vit_lap(part: String) -> void:
+	var now: int = Time.get_ticks_usec()
+	_vit_us[part] = int(_vit_us.get(part, 0)) + now - _vit_t
+	_vit_t = now
+
+
 # `only` (with `spent_of`, peer -> its own seconds since its last vitals): those players only, each by its own elapsed time (_vitals_spread).
 # Empty: every player by `spent`, as before (tests call it so). `light_ok`: a player whose full look is not yet due (vitals_full_s) gets only
 # breath, strain and the death check this look (_vitals_spread); otherwise every look is a full one.
@@ -24551,6 +24617,9 @@ func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit
 	var base_spent: float = spent
 	var game_s: float = spent * GAME_RATE
 	_vitals_caches_clear()
+	_vit_t = Time.get_ticks_usec()
+	_vit_us = {}
+	var t_all: int = _vit_t
 
 	if lit_fresh:
 		_lit_valid = false
@@ -24559,6 +24628,8 @@ func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit
 
 	if weather_now.is_valid() and float((weather_now.call() as Dictionary).get("rain", 0.0)) > 0.05:   # starter-calendar: the fallback rain memory when no rain_hours_at is set (tests)
 		_last_rain_s = _now_game_s()
+
+	_vit_lap("weather")
 
 	for peer in (_peer_key.keys() if only.is_empty() else only):
 		if not _peer_key.has(peer):
@@ -24581,12 +24652,14 @@ func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit
 				var died_light: bool = kill(peer, str(_death_cause.get(peer, "drowning")))
 				_in_vitals = true
 				_vitals_forget(peer)
+				_vit_lap("death")
 
 				if died_light:
 					_vit_full.erase(peer)
 					continue
 
 			_strain_tick(peer, look_s)
+			_vit_lap("light look")
 			continue
 
 		_vit_full.erase(peer)
@@ -24612,13 +24685,18 @@ func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit
 		var dry_per_day: float = (float(thirst.get("rest_ml_day", 1000)) + float(thirst.get("work_ml_day", 1200)) * exertion_of(peer)) * _hot_sand_x(peer)
 		v["wet"] = maxf(float(v["wet"]) - dry_per_day * game_s / 86400.0 * drain_mult, 0.0)
 
+		_vit_lap("food water")
 		_warmth_tick(peer, v, spent, game_s)
+		_vit_lap("warmth")
 		_fire_burn_tick(peer, v, spent)
 		_cactus_tick(peer, v, spent)
+		_vit_lap("fire cactus")
 		_room_smoke_tick(peer, v, spent)
+		_vit_lap("room smoke")
 		_carry_notice(peer)
 		_sick_due_tick(peer, v, game_s)
 		_sick_tick(peer, v, spent, game_s)
+		_vit_lap("carry sick")
 
 		if float(v["fed"]) > 0.0 and float(v["wet"]) > 0.0 and float(v.get("warmth", 100.0)) >= float(_warmth_cfg.get("cold_at", 40.0)):
 			var regen: float = float(_vitals_cfg.get("health_regen_per_s", 0.05))
@@ -24638,9 +24716,13 @@ func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit
 
 			v["health"] = clampf(float(v["health"]) + regen * spent, 0.0, health_max)
 
+		_vit_lap("regen")
 		_energy_tick(peer, v, spent, game_s)
+		_vit_lap("energy")
 		_comfort_meter_tick(peer, v, spent)
+		_vit_lap("comfort")
 		_breath_tick(peer, v, look_s)
+		_vit_lap("breath")
 
 		if float(v["health"]) <= 0.0:
 			_in_vitals = false   # a death empties the pack and the comfort meter: kill reads everything live, and this player's kept readings go
@@ -24648,14 +24730,26 @@ func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit
 			_in_vitals = true
 			_vitals_forget(peer)
 
+			_vit_lap("death")
+
 			if died:
 				continue
 
 		_limp_tick(peer, v, spent)
 		_sync_vitals(peer, false)
 		_strain_tick(peer, look_s)
+		_vit_lap("limp sync strain")
 
 	_in_vitals = false
+	var took_ms: float = float(Time.get_ticks_usec() - t_all) / 1000.0
+
+	if took_ms >= VITALS_LOG_MS:
+		var parts: PackedStringArray = PackedStringArray()
+
+		for part in _vit_us:
+			parts.append("%s %.1f" % [part, float(_vit_us[part]) / 1000.0])
+
+		_log_off_main("vitals slow: %.0f ms, %d players; %s" % [took_ms, (_peer_key.size() if only.is_empty() else only.size()), ", ".join(parts)])
 
 
 # --- Sickness (Dave 2026-10-21; data/items/sickness.json) ---
@@ -38110,6 +38204,11 @@ func _load_characters() -> void:
 			"hints_seen": parsed["players"][key].get("hints_seen", {}) if typeof(parsed["players"][key].get("hints_seen", {})) == TYPE_DICTIONARY else {},   # events and crafts counted for the goals
 			"grace_s": maxf(float(parsed["players"][key].get("grace_s", 0.0)), 0.0),   # eat-once: an older save has none, so no first-hour protection
 		}
+
+		var rent: Variant = parsed["players"][key].get("inn_rent")
+
+		if typeof(rent) == TYPE_ARRAY and (rent as Array).size() == 2 and typeof(rent[1]) in [TYPE_INT, TYPE_FLOAT]:
+			_characters[str(key)]["inn_rent"] = [str(rent[0]), float(rent[1])]   # a paid inn room (rent_inn)
 
 		# The day's fitness XP so far and the season the season hint last saw (restart drill 22 Nov 2026: a restart dropped them).
 		if parsed["players"][key].has("xp_day"):
