@@ -727,6 +727,46 @@ func _test_reset() -> void:
 	check(town.reset_all() == 1 and town.towns.is_empty() and town.staff.is_empty() and not npcs.npcs.has("rs_w1"), "the reset: no town, no staff, no town NPC left")
 
 
+# Founding funds (coordinator 22 Dec 2026, cloud town sim: 390 copper paid about 3 days of wages and no log was sold by then): the flag's funds
+# pay start_funds.days of the hired crew's wages, so they follow the staff rows; the buys keep that many days of wages back until the first
+# yard sale, one day less each day; a road section says "built" once, when its last piece is done; the fire's worker looks for sticks
+# out to startup.fuel_gather_m.
+func _test_start_funds() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var sf: Dictionary = town.cfg["start_funds"]
+	var day: int = 0
+
+	for row in town.cfg["staff"]:
+		if (sf["roles"] as Array).has(str(row.get("role", "worker"))):
+			day += int(row.get("wage_copper", 0))
+
+	var want: int = ceili(float(day) * float(sf["pay_margin"]) * float(sf["days"]))
+	check(town.start_funds() == want and want >= day * int(sf["days"]), "the founding funds pay %d days of the crew's wages (%d copper)" % [int(sf["days"]), want])
+	town.cfg["staff"] = (town.cfg["staff"] as Array) + [{"role": "worker", "wage_copper": 10}]
+	check(town.start_funds() == ceili(float(day + 10) * float(sf["pay_margin"]) * float(sf["days"])) and town.start_funds() > want, "one more worker hired: more founding funds")
+
+	var keep: int = int(town.cfg.get("tools", {}).get("tool_reserve_days", 1))
+	var t: Dictionary = {"id": "sf", "founded_s": clock}
+	check(town._reserve_days(t) == maxi(keep, int(sf["days"])), "founding day: the buys keep %d days of wages back" % int(sf["days"]))
+	t["founded_s"] = clock - 2.0 * town.DAY_S
+	check(town._reserve_days(t) == maxi(keep, int(sf["days"]) - 2), "two days on: two days fewer kept back")
+	t["goods_sold"] = true
+	check(town._reserve_days(t) == keep, "after the first yard sale: tool_reserve_days only")
+
+	var rt: Dictionary = {"id": "rd", "log": [], "jobs": []}
+	var a: Dictionary = {"id": "rd_sea_1", "kind": "road", "name": "Sea Lane section 1", "state": "open"}
+	var b: Dictionary = {"id": "rd_sea_2", "kind": "road", "name": "Sea Lane section 1", "state": "open"}
+	rt["jobs"] = [a, b]
+	town._finish(rt, a, town._built_said(rt, a))
+	check((rt["log"] as Array).is_empty(), "the first piece of a section done: no log line")
+	town._finish(rt, b, town._built_said(rt, b))
+	check((rt["log"] as Array).size() == 1 and str(rt["log"][0][2]) == "Sea Lane section 1 built", "the last piece done: one \"section 1 built\" line")
+
+	town.cfg["startup"] = startup_cfg
+	check(town._gather_reach({"kind": "fuel"}) == float(startup_cfg.get("fuel_gather_m", 150.0)) and town._gather_reach({"kind": "fuel"}) > town._gather_reach({"kind": "tools"}), "the fire's worker looks farther for sticks than the tools order")
+
+
 # Ore vein plan stage 1 (Dave 21 Dec 2026): a miner finds a vein by a rock he breaks; Tom mines it only when its metal is short short_days days
 # in a row and the funds pay the miners pay_days days; a player's map shows it only near the town mine.
 func _test_veins() -> void:
@@ -1942,5 +1982,6 @@ func _init() -> void:
 	_test_walk_round()
 	_test_veins()
 	_test_tool_care()
+	_test_start_funds()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
