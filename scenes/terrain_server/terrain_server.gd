@@ -883,7 +883,7 @@ func _ready() -> void:
 	animals.player_positions = npcs.player_positions
 	# Camp defence (R-NPC-CAMP-LIFE): the camp NPCs see every animal near that may attack (wild goblins, bandits, wolves, bears; never a tamed one) and strike it.
 	npcs.threats = func(point: Vector3, radius: float) -> Array:
-		return animals.list_near(point, radius).filter(func(t): return animals.animals.has(t["id"]) and animals.may_attack(animals.animals[t["id"]]))
+		return animals.list_near(point, radius).filter(func(t): return animals.animals.has(t["id"]) and not animals.animals[t["id"]].has("companion_id") and not animals.animals[t["id"]].has("gave_up") and animals.may_attack(animals.animals[t["id"]]))   # never a player's companion, nor a bandit who gave up (a captive led in)
 	npcs.strike = func(id, amount: float) -> void: animals.damage(int(id), amount)
 	animals.wall_ms = Callable(Time, "get_ticks_msec")   # a step never runs more than the wall clock gave it (server_animals tick: no jump after a stall)
 	animals.player_stances = func(): return items.peer_stances()
