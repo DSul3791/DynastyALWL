@@ -7990,12 +7990,17 @@ const TOWN_STORE_SAY := "That belongs to the town. The warehouse keeper sells th
 
 # A town's own pile or drop ("by" is a town id, "town_<n>", server_town.gd). Player keys never begin "town_" (_valid_key refuses it).
 static func _town_owned(it: Dictionary) -> bool:
-	return str(it.get("by", "")).begins_with("town_")
+	return town_key(str(it.get("by", "")))
+
+
+# A town's own key: its id ("town_<n>", server_town.gd), or the "town:<id>" owner form of its snares and fish traps.
+static func town_key(key: String) -> bool:
+	return key.begins_with("town_") or key.begins_with("town:")
 
 
 # A placed container a town built (its crate, chest or desk: struct owner a town id).
 static func _town_store(it: Dictionary) -> bool:
-	return it.has("struct") and str(it["struct"].get("owner", "")).begins_with("town_")
+	return it.has("struct") and town_key(str(it["struct"].get("owner", "")))
 
 
 # How many a town's pile holds (0: gone or not the town's).
