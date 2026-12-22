@@ -20,6 +20,7 @@ const TownBoard := preload("res://src/stream/town_board.gd")   # the Work Bullet
 const SurveyLine := preload("res://src/shared/survey_line.gd")   # the log section's planting grid: distance from the road
 const HuntScript := preload("res://src/stream/town_hunt.gd")   # the town hunter (Town trades design T4a)
 const ButcherScript := preload("res://src/stream/town_butcher.gd")   # the town butcher (Town trades design T4b)
+const TownEvening := preload("res://src/stream/town_evening.gd")   # the evening out at the inn, free seats, a drink (G3 plan stage E1)
 const CFG_PATH := "res://data/npcs/town.json"
 const TALK_PATH := "res://data/npcs/town_talk.json"   # the staff's talk by role (Dave 21 Dec 2026: "Hello Friend", simple scripts for their roles)
 const FLORA_PATH := "res://data/tables/flora.json"   # the tree species: what the loggers may cut (_may_cut)
@@ -61,6 +62,7 @@ var _done_map: Dictionary = {}     # order id -> done, for one take_order call (
 var _in_take: bool = false         # inside take_order: _roads_done and the carts out are read once a call (_board_memo)
 var _board_memo: Dictionary = {}   # "roads" / "carts" -> the answer, for one take_order call (a mature board: each land order scanned the whole board)
 var _holders: Dictionary = {}      # town id -> {worker id -> the order he holds}, for one _work pass (order_of; _at_work read the board per worker)
+var evening_seats: Dictionary = {}   # town id -> {seat index: staff id}: the inn seats held this evening (TownEvening; not saved)
 var _find_frame: int = -1       # the process frame of the last gather search (one search a frame, all towns: _gather_hand)
 
 
@@ -1045,21 +1047,26 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		var hour_now: float = fposmod(_now(), DAY_S) / 3600.0
 		var daylight: bool = hour_now >= float(shift_hours()[0]) and hour_now < float(shift_hours()[1])   # a day off (Dave 21 Dec 2026: they all slept on into the day)
 
-		if _meal_now(rec, _now()) == "" and not daylight:
-			var t_home: Dictionary = town_of(str(rec["town"]))
+		var t_home: Dictionary = town_of(str(rec["town"]))
+		var meal: String = _meal_now(rec, _now())
+		var evening: bool = TownEvening.out_now(self, t_home, rec) if cfg.has("evening") else meal == "dinner"   # an hour or two out after work (Dave 22 Dec 2026)
+		var inn_built: bool = str(t_home.get("inn", {}).get("state", "")) == "built"
+		var inn_seat: Array = TownEvening.take_seat(self, t_home, rec, npc["pos"]) if (evening or daylight or meal == "breakfast") and inn_built else []
 
-			if str(t_home.get("inn", {}).get("state", "")) == "built" or not t_home.has("centre"):
+		if not (evening or daylight or meal == "breakfast") or (inn_built and inn_seat.is_empty()):   # bed time, or the inn has no free seat: home
+			TownEvening.leave_seat(self, t_home, str(rec["id"]))
+
+			if inn_built or not t_home.has("centre"):
 				var pack: Dictionary = _camp_pack_up(t_home, rec, npc) if t_home.has("centre") else {}
 				return pack if not pack.is_empty() else _night(t_home, rec, npc)   # off shift: asleep at home, else in the inn
 
 			return _camp_night(t_home, rec, npc)   # no inn yet: they camp round the founding stone
 
-		var inn_seat: Array = _inn_seat(rec)
-
-		if not inn_seat.is_empty():   # once the inn stands, meals and days off are spent at its tables, where players meet them (inn_staff.tables)
+		if not inn_seat.is_empty():   # once the inn stands, meals, evenings and days off are spent at its tables: the nearest free seat
 			if Vector2(inn_seat[0].x - npc["pos"].x, inn_seat[0].z - npc["pos"].z).length() > 0.6:
 				return {"goal": _via_road(rec, npc, inn_seat[0]), "mps": 1.3}
 
+			TownEvening.sat_down(self, t_home, rec)
 			return {"face": inn_seat[1], "sit": true}
 
 		var seat: Vector3 = fire_spot(rec)
@@ -1070,9 +1077,13 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		if Vector2(seat.x - npc["pos"].x, seat.z - npc["pos"].z).length() > 0.6:
 			return {"goal": _via_road(rec, npc, seat), "mps": 1.3}
 
+		TownEvening.sat_down(self, t_home, rec)   # no inn yet: the evening at the town fire
 		var tt: Dictionary = town_of(str(rec["town"]))
 		var mid: Vector2 = Vector2(float(tt["centre"]["stone"][0]), float(tt["centre"]["stone"][1])) if tt.has("centre") else Vector2(float(tt["x"]), float(tt["z"]))
 		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false}   # a meal at the fire, or a day off spent awake by it
+
+	if not evening_seats.is_empty():
+		TownEvening.leave_seat(self, town_of(str(rec["town"])), str(rec["id"]))   # on shift: the inn seat is free again
 
 	if str(rec["role"]) == "fisher" and paid_today(str(rec["id"])):   # unpaid on a short-funds day: no trap round (as the order roles)
 		return _fisher_plan(town_of(str(rec["town"])), rec, npc)   # his trap round (T6), not the order board
@@ -1765,7 +1776,16 @@ func _inn_seat(rec: Dictionary) -> Array:
 	if tables.is_empty() or str(t.get("inn", {}).get("state", "")) != "built":
 		return []
 
-	var slot: int = posmod(int(rec.get("slot", 0)), tables.size() * 4)
+	return seat_spot(t, posmod(int(rec.get("slot", 0)), tables.size() * 4))
+
+
+# Seat `slot` of the inn's tables (four a table, in table order): [seat, the table's middle to face], or [] (no such table, no inn site).
+func seat_spot(t: Dictionary, slot: int) -> Array:
+	var tables: Array = cfg.get("inn_staff", {}).get("tables", [])
+
+	if slot < 0 or (slot >> 2) >= tables.size():
+		return []
+
 	var table: Array = tables[slot >> 2]
 	var k: int = slot % 4
 	var seat: Vector3 = _inn_spot(t, [float(table[0]) + (0.3 if k % 2 == 0 else -0.3), float(table[1]) + (0.65 if k < 2 else -0.65)])
