@@ -333,6 +333,40 @@
 			"stage": "start"
 		},
 		{
+			"id": "make_bow",
+			"title": "Make a bow",
+			"hint": "A bow kills from far off, before the animal runs. Make a Primitive bow by hand from 2 sticks and 2 plant fiber. Later, a Shortbow from a wooden block and twine at a carving station shoots harder. Hold right click to raise the bow and aim, then left click to shoot.",
+			"after": [
+				"spear"
+			],
+			"check": {
+				"made_item_any": [
+					"primitive_bow",
+					"wooden_bow"
+				],
+				"count": 1,
+				"or_have": true
+			},
+			"stage": "start"
+		},
+		{
+			"id": "make_arrows",
+			"title": "Make arrows",
+			"hint": "Make arrows by hand: 2 sticks and 2 feathers give 4 Wooden arrows, or use 1 plant fiber instead of the feathers. Add 2 stones for Stone arrows, which hit harder. Birds give feathers. Drag arrows onto the bow on your hotbar to load that kind.",
+			"after": [
+				"make_bow"
+			],
+			"check": {
+				"made_item_any": [
+					"wooden_arrow",
+					"stone_arrow",
+					"bone_arrow"
+				],
+				"count": 4
+			},
+			"stage": "start"
+		},
+		{
 			"id": "pit_trap",
 			"title": "Catch big game in a pit trap",
 			"hint": "Deer, boar and bears are too fast or too strong to fight in the open. At your Workbench make a Small pit trap (a wooden shovel, which it uses up, 20 sticks, 10 twine and 2000 leaves; it can draw them from your chests by the bench) and set it down on a deer trail, the wide line of matted grass between their beds and feeding ground: it digs its own pit and covers it, and the dirt, stones and clay land in piles behind you. Deer walk their trails from dusk through the night, so set it in the evening and look at dawn. Food in the pit helps, and meat or fish draws a bear. An animal that falls in cannot get out: kill it from the rim with your spear or bow. Never climb down to a live one.",
@@ -380,6 +414,21 @@
 			},
 			"stage": "start",
 			"done": "You worked {what} with your knife"
+		},
+		{
+			"id": "roast_meat",
+			"title": "Roast meat on the fire",
+			"hint": "Raw meat can make you sick. Press F at a burning campfire and put the Raw meat in: it roasts there. When it is done, take the Roast meat out. Roast meat is safe to eat and fills you more.",
+			"after": [
+				"hunt",
+				"fire"
+			],
+			"check": {
+				"event": "cooked_on_fire",
+				"what": "roast_meat",
+				"count": 1
+			},
+			"stage": "start"
 		},
 		{
 			"id": "fish_trap",
