@@ -8103,13 +8103,15 @@ func _farm_buy_seed(t: Dictionary, job: Dictionary, f: Dictionary, i: int, empty
 # into the price of the lease"; "they can also keep enough for their own stores for the winter"). Once the farmer is hired, Pax lays out the
 # farmhouse (works.farmhouse, a plan, beside the field), then the field's fence (farm.farmstead.fence: one piece a fence_m round the field,
 # a gap for the way in on the road's side), then the root cellar by the farmhouse (farm.farmstead.cellar_bp). The workers build them as any
-# town building. Each one's goods' W, when it stands, goes onto the lease. The farmer's winter store goes into the root cellar. Shortcut: no
-# barn yet (no barn plan): a later stage. ---
+# town building. Once the farmhouse stands, the barn (works.barn, Barn (rustic), T3e) beside the field. Each one's goods' W, when it stands,
+# goes onto the lease. The farmer's winter store goes into the root cellar. ---
 func _farmstead_tick(t: Dictionary, fc: Dictionary) -> void:
 	var sc: Dictionary = fc.get("farmstead", {})
 
 	if sc.is_empty() or t.get("farms", []).is_empty() or not t.has("centre"):
 		return
+
+	_farmstead_lease(t, sc)   # first: placing below may end the tick
 
 	if not t.has("farmhouse"):
 		t["farmhouse"] = {"state": "site"}
@@ -8125,8 +8127,8 @@ func _farmstead_tick(t: Dictionary, fc: Dictionary) -> void:
 			_dirty = true
 
 		if str(t["barn"].get("state", "")) in ["site", "placing"] and _day(_now()) >= int(t["barn"].get("retry_day", 0)):
-			_place_plan(t, "barn")
-			return
+			if _place_plan(t, "barn"):   # a lot being levelled lets the fence and cellar be laid
+				return
 
 	if not t.has("farm_fence") and str(t["farmhouse"].get("state", "")) in ["build", "built"]:
 		_lay_farm_fence(t, sc)
@@ -8134,6 +8136,9 @@ func _farmstead_tick(t: Dictionary, fc: Dictionary) -> void:
 	if not t.has("root_cellar") and (t.get("works", []) as Array).has("farmhouse"):
 		_lay_root_cellar(t, sc)
 
+
+# Each farmstead building that stands puts its goods' W onto the farmer's lease (once); then his winter store into the root cellar.
+func _farmstead_lease(t: Dictionary, sc: Dictionary) -> void:
 	var f: Dictionary = t["farms"][0]
 	var leased: Array = f.get("leased", [])
 	var rec: Dictionary = _farm_holder(_farm_job(t, 0)) if not _farm_job(t, 0).is_empty() else {}
@@ -8165,7 +8170,7 @@ func _farmstead_tick(t: Dictionary, fc: Dictionary) -> void:
 	_cellar_store(t)
 
 
-# Spots for the farmhouse (works.farmhouse farm_off_m: [along, across] from the field's middle in the field's own axes; the plan's middle
+# Spots for the farmhouse or the barn (works.farmhouse / works.barn farm_off_m: [along, across] from the field's middle in the field's own axes; the plan's middle
 # there), its front to the field.
 func _farm_house_spots(t: Dictionary, wc: Dictionary, mids: Array, yaws: Array) -> void:
 	var farms: Array = t.get("farms", [])

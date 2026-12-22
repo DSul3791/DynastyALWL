@@ -204,6 +204,9 @@ func _farmstead(town, items, t: Dictionary, job: Dictionary) -> void:
 	t["jobs"].append({"id": "town_9_barn_build", "kind": "build", "works": "barn", "value_in": 250})
 	town._farmstead_tick(t, town.cfg["farm"])
 	check(int(farmer["ledger_extra"]["lease_price"]) == 670 and (f["leased"] as Array).has("barn"), "the barn stands: its 250 copper go onto the lease (%s)" % str(farmer["ledger_extra"]))
+	t["works"].append("farmhouse")
+	town._farmstead_tick(t, town.cfg["farm"])
+	check(t.has("barn") and (f["leased"] as Array).has("farmhouse"), "the farmhouse stands: Pax lays the barn, and the lease loop still runs (%s)" % str(t.get("barn", {})))
 	var cellar: int = int(t["root_cellar"]["id"])
 
 	for need in items.crew_site_needs(cellar).get("needs", []):
