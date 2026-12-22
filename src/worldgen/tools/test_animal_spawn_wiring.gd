@@ -440,6 +440,9 @@ func _init() -> void:
 
 	check(holes.size() == count(holes_a, "rabbit") and holes.size() > 0 and sorted_ok, "each rabbit's burrow is sent, nearest first (%d)" % holes.size())
 	check(holes_a.burrows_near(Vector3(5000.0, 0.0, 0.0)).is_empty(), "no burrows are sent from far away")
+	holes_a.begin_send_pass()   # in a send pass the burrows are read by grid cell, not by a walk of every animal: the same spots
+	check(holes_a.burrows_near(Vector3.ZERO) == holes and holes_a.burrows_near(Vector3(5000.0, 0.0, 0.0)).is_empty(), "a send pass sends the same burrows")
+	holes_a.end_send_pass()
 
 
 	# Frogs live by fresh water (MikeW, 3 Nov): a pond 20 m off is fine, a dry wood or a sea shore is not.

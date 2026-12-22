@@ -1339,7 +1339,7 @@ func _probe_structure_for(id: int) -> Dictionary:
 	if str(_structure_by_state(state).get("use", "")) == "door":   # a door in a doorway (BUGLIST-002) or a fence gate: a shut one has blocks_walk; the empty frame has no use and falls through to "take down"
 		var noun: String = "door" if str(_structure_by_state(state).get("piece_kind", "")) == "door" else "gate"   # a gate was offered only "take down" before (Dave 5 Dec 2026)
 
-		if str(_structure_by_state(state).get("item", "")) == "window_shutters":   # QA #173: hung on the wall, they never block the way; the open row's look ends in _open
+		if str(_structure_by_state(state).get("attach_to", "")) == PlacementRules.SHUTTERS_ATTACH:   # QA #173: hung on the wall, they never block the way; the open row's look ends in _open
 			return {"prompt": "Press E to %s the shutters (hold E to take them down)" % ("shut" if str(_structure_by_state(state).get("look", "")).ends_with("_open") else "open"), "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 		return {"prompt": ("Press E to close the %s" if not bool(_structure_by_state(state).get("blocks_walk", false)) else "Press E to open the %s") % noun, "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 
@@ -1912,6 +1912,30 @@ func press_f(now_ms: int) -> void:
 			_on_notice("F again to put the log down")
 		_:
 			open_container()
+
+
+# N (Dave 22 Dec 2026, QA #146: "press E or F to open N to name only if you own it. or your clan"): with a container open the cursor goes to
+# its name box; else the storage beside you opens with the cursor there. The server's chest_info says if this player may name it.
+func name_key() -> void:
+	if chest_mode:
+		chest_tab = true   # a station window on its Craft tab: the store's tab holds the name box
+		_show_tab()
+
+		if not _container_part.focus_name():
+			_on_notice(_no_name_note())
+		return
+
+	var best: int = _container_near()
+
+	if best == 0 or not _is_chest(int(_world[best]["state"])):
+		return
+
+	_ask_open(best)
+	_name_after_open = true
+
+
+func _no_name_note() -> String:
+	return "Only the owner or their clan can name this." if chest_id >= 0 and _world.has(chest_id) and _is_chest(int(_world[chest_id]["state"])) else "You can't name this one."   # a worn pack or a fire's store has no name
 
 
 func open_container() -> bool:
@@ -3830,6 +3854,7 @@ func _eat_hold_tick(now: int) -> void:
 # Asks the server to open a container. The server also pushes fresh contents while it is open (a fire eating wood); a push that arrives when
 # no window is open and none was asked for in the last 2 s is ignored, so closing the window is not undone.
 var _open_asked_msec: int = -100000
+var _name_after_open: bool = false   # N opened it: the name box takes the cursor when the server's chest_info comes (name_key)
 var _craft_first: bool = false   # the window being asked for is a station's: it opens on the Craft tab, its store one tab away
 
 
@@ -3882,6 +3907,7 @@ func _fill_note(id: int) -> String:
 func _ask_open(id: int, craft_first: bool = false) -> void:
 	_open_asked_msec = Time.get_ticks_msec()
 	_craft_first = craft_first
+	_name_after_open = false
 	net.inventory_action.rpc_id(1, Net.ACT_CHEST_OPEN, id, 0, 0, Vector3.ZERO)
 
 
@@ -4937,7 +4963,7 @@ func foundation_rows() -> Array:
 		# log, stone or brick piece, or anything on a thatch or wooden foundation, did not snap where the server put it).
 		var def: Dictionary = _structure_by_state(state)
 
-		if bool(def.get("foundation", false)) or bool(def.get("piece", false)) or (def.has("raft") and _world[id].get("site") == null):   # a raft's deck is a floor (server_items._foundation_rows)
+		if bool(def.get("foundation", false)) or bool(def.get("piece", false)) or str(def.get("attach_to", "")) == PlacementRules.SHUTTERS_ATTACH or (def.has("raft") and _world[id].get("site") == null):   # a raft's deck is a floor (server_items._foundation_rows)
 			rows.append({"pos": _world[id]["pos"], "state": state, "yaw": _world[id]["yaw"]})
 
 	return rows
@@ -6465,6 +6491,12 @@ func _on_chest_info(id: int, keep_out: bool, may_set: bool) -> void:
 
 	if chest_mode:
 		_container_part.refresh()   # the lock on the plate and the tick follow the server's answer
+
+		if _name_after_open:
+			_name_after_open = false
+
+			if not _container_part.focus_name():
+				_on_notice(_no_name_note())
 
 
 # The open container's "keep out" tick (the owner only; the server checks and answers with chest_info).
@@ -9077,6 +9109,7 @@ func _build_panel() -> void:
 	_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_frame = InventoryFrameScript.new()
 	_panel.add_child(_frame)
+	_panel.visibility_changed.connect(func() -> void: UiScale.set_hotbar_cap(1.0 if _panel.is_visible_in_tree() else INF))   # the hotbar group fits under the panels
 
 	if not bulk_event.is_valid():
 		bulk_event = _bulk_look
@@ -9133,6 +9166,7 @@ func _build_panel() -> void:
 	_frame.craft_column.add_child(_craft_root)
 	_panel.set_meta(&"ui_own_text", true)   # sizes its own text by the text size (ui_scale.gd)
 	_layer.add_child(_panel)
+	_panel.visibility_changed.emit()   # built shown: set_visible(true) on the first open is no change, so no signal would set the hotbar cap
 
 	# The hotbar strip stays on top of the window's backdrop, in its place, so it can be read and dropped on with the window up (section 9).
 	if hotbar_strip != null and hotbar_strip._row != null and is_instance_valid(hotbar_strip._row) and hotbar_strip._row.get_parent() == _layer:
@@ -9302,6 +9336,10 @@ func quick_key(event: InputEventKey) -> bool:
 			_selected = slot
 			_split_selected()
 
+		return true
+
+	if KeyBindings.matches(event, "name_store") and chest_mode:
+		name_key()
 		return true
 
 	if KeyBindings.matches(event, "transfer_item"):
@@ -10733,4 +10771,5 @@ func run_chop_test(client) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
+		UiScale.hotbar_cap = INF   # a scene reload with the window open: the next session's hotbar takes the full UI size
 		PieceLook.finish_prewarm()     # the pictures worker started by the prewarm never outlives the view

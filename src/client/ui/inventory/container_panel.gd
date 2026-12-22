@@ -470,6 +470,18 @@ func _refresh_look(capacity: int, fire: bool) -> void:
 	_fit_compact()
 
 
+# N: the cursor goes to the name box (QA #146). False when this player may not name it (not the owner or their clan) or it is a fire.
+func focus_name() -> bool:
+	refresh()
+
+	if not is_instance_valid(_name_box) or not _name_box.visible:
+		return false
+
+	_name_box.grab_focus()
+	_name_box.select_all()
+	return true
+
+
 # A Smelter's parts in words (structures.json "smelt"), "" for any other container: its first slots are the fuel hopper, the next the ore
 # input, the last the output rack; the Primitive smelter has no rack and drops its ingots in front (master s2.5, s2.7).
 func smelter_parts() -> String:

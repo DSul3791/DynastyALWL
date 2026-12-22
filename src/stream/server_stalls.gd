@@ -194,8 +194,9 @@ func set_price(peer: int, id: int, number: int, copper: int) -> void:
 	send(peer, id)
 
 
-# ACT_STALL_BUY: a customer buys `lots` lots of item `number` (whole stall stock at most). The coin goes into the till.
-func buy(peer: int, inv, id: int, number: int, lots: int) -> void:
+# ACT_STALL_BUY: a customer buys `lots` lots of item `number` (whole stall stock at most). The coin goes into the till. `seen`: the price a lot
+# on the buyer's list (0: none sent); a price changed since then refuses the buy, so the owner cannot raise it under a customer's click.
+func buy(peer: int, inv, id: int, number: int, lots: int, seen: int = 0) -> void:
 	var it: Dictionary = host._items.get(id, {})
 	var chest = _chest(it) if not it.is_empty() else null
 
@@ -214,6 +215,11 @@ func buy(peer: int, inv, id: int, number: int, lots: int) -> void:
 	var lot: int = TradePrices.shelf_lot(host.table.entry(item_id))
 	var each: int = price_of(it, item_id)
 	var want: int = mini(lots * lot, _count(chest, number))
+
+	if seen > 0 and seen != each:
+		host._say(peer, "The price changed. Check it and buy again.")
+		send(peer, id)
+		return
 
 	if want <= 0:
 		host._say(peer, "That is sold out.")

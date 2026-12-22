@@ -616,10 +616,17 @@ func _drop_blood(a: Dictionary) -> void:
 func burrows_near(point: Vector3) -> PackedVector3Array:
 	var radius: float = float(cfg.get("send_radius_m", 120.0))
 	var found: Array = []
+	var spots: Array = []
 
-	for id in animals:
-		var b: Vector3 = animals[id].get("burrow", Vector3.INF)
+	if _in_pass:   # a send pass: the burrows filed by cell (begin_send_pass), in the cells round the point
+		for cx in range(floori((point.x - radius) / PASS_CELL_M), floori((point.x + radius) / PASS_CELL_M) + 1):
+			for cz in range(floori((point.z - radius) / PASS_CELL_M), floori((point.z + radius) / PASS_CELL_M) + 1):
+				spots.append_array(_pass_burrows.get(Vector2i(cx, cz), []))
+	else:
+		for id in animals:
+			spots.append(animals[id].get("burrow", Vector3.INF))
 
+	for b in spots:
 		if b == Vector3.INF:
 			continue
 
@@ -3916,12 +3923,14 @@ const PASS_CELL_M := 64.0
 var _in_pass: bool = false
 var _pass_rows: Dictionary = {}   # animal id -> its row, this pass
 var _pass_grid: Dictionary = {}   # Vector2i cell -> [animal ids], this pass
+var _pass_burrows: Dictionary = {}   # Vector2i cell -> [burrow positions], this pass (burrows_near: no walk of every animal per player)
 
 
 func begin_send_pass() -> void:
 	_in_pass = true
 	_pass_rows = {}
 	_pass_grid = {}
+	_pass_burrows = {}
 
 	for id in animals:
 		var pos: Vector3 = animals[id]["pos"]
@@ -3931,12 +3940,22 @@ func begin_send_pass() -> void:
 			_pass_grid[cell] = []
 
 		_pass_grid[cell].append(id)
+		var b: Vector3 = animals[id].get("burrow", Vector3.INF)
+
+		if b != Vector3.INF:
+			var b_cell: Vector2i = Vector2i(floori(b.x / PASS_CELL_M), floori(b.z / PASS_CELL_M))
+
+			if not _pass_burrows.has(b_cell):
+				_pass_burrows[b_cell] = []
+
+			_pass_burrows[b_cell].append(b)
 
 
 func end_send_pass() -> void:
 	_in_pass = false
 	_pass_rows = {}
 	_pass_grid = {}
+	_pass_burrows = {}
 
 
 # The ids in the grid cells that touch the square round `point` of half-side `radius` (rows_near still checks each distance).
