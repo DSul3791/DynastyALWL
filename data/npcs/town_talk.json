@@ -882,7 +882,7 @@
 							"goto": "talk"
 						},
 						{
-							"text": "I want to give something.",
+							"text": "Give 5 copper to the temple.",
 							"goto": "give"
 						},
 						{

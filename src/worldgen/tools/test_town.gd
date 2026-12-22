@@ -981,6 +981,22 @@ func _test_temple() -> void:
 	check(tp.keeper_spot(t).is_equal_approx(Vector3(10.0, 5.0 + float(wc["floor_dy"]), 20.0)), "she stands behind the altar on the floor")
 	tp.hire(t)
 	check(town._role_count(t, "temple_keeper") == 1, "one keeper")
+	var spot: Vector3 = tp.keeper_spot(t)
+	var npc: Dictionary = {"id": keeper, "pos": spot}
+	clock = 200.0 * DAY + 10.0 * 3600.0
+	var at_altar: Dictionary = {}
+
+	for d in 7:   # a work day of hers, mid-morning
+		clock = (200.0 + float(d)) * DAY + 10.0 * 3600.0
+		at_altar = town.plan(npc)
+
+		if at_altar.has("face"):
+			break
+
+	check(is_equal_approx(float(at_altar.get("floor_y", NAN)), spot.y) and at_altar.get("face", Vector3.ZERO).is_equal_approx(tp.keeper_face(t, spot))
+			and tp.keeper_face(t, spot).is_equal_approx(Vector3(4.0, spot.y, 2.0)), "at the altar she stands on the floor and faces the door (%s)" % str(at_altar))
+	npc["pos"] = spot + Vector3(30.0, 0.0, 0.0)
+	check(is_nan(float(town.plan(npc).get("floor_y", NAN))), "away from the temple she walks on the ground")
 	clock = 200.0 * DAY + 10.0 * 3600.0
 	tp.talk(7, keeper, "meal")
 	var again: String = tp.talk(7, keeper, "meal")
@@ -1004,7 +1020,7 @@ func _test_temple() -> void:
 	t["jobs"] = [{"id": "tp_temple_lot3", "kind": "lot"}]
 	tp.day(t)
 	check(int(t["temple"]["try"]) == 3 and town._spots.has("tp_temple_0"), "a lot being levelled keeps its spot")
-	t["jobs"] = []
+	t["jobs"] = [{"id": "tp_temple_lot3", "kind": "lot", "state": "done"}]   # a lot that was levelled, then refused the plan
 	tp.day(t)
 	check(int(t["temple"]["try"]) == 0 and not town._spots.has("tp_temple_0"), "a temple site looks at every spot again each day")
 

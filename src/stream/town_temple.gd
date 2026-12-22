@@ -4,7 +4,7 @@ extends RefCounted
 # - Pax lays the temple's plan (cfg works.temple, data/npcs/plans/temple.json) once the town reaches works.temple.min_stage (1 = hamlet,
 #   town_growth.gd), after the pavilion. Prio 495 (TOWN_WORK_SYSTEM.md "Build order": it unlocks nothing).
 # - Tom hires the temple keeper (staff role temple_keeper) once it stands and the funds hold a day of wages. On shift she stands behind
-#   the altar (works.temple.work_at), facing the door.
+#   the altar (works.temple.work_at) on the floor, facing the door (works.temple.face_at).
 # - Her talk (town_talk.json temple_keeper, dialogue effect {"temple": what}): "meal" gives meal_item once a game day per character;
 #   "give" takes give_copper into the town funds and adds rep_a_gift with her (ServerItems.add_rep).
 # The meal days and the gifts live in t.temple_book (t.temple is the works' build state, replaced as it is built).
@@ -34,7 +34,7 @@ func due(t: Dictionary) -> bool:
 func day(t: Dictionary) -> void:
 	var b: Dictionary = t.get("temple", {})
 
-	if str(b.get("state", "")) != "site" or t.get("jobs", []).any(func(j): return str(j.get("id", "")).begins_with("%s_temple_lot" % t["id"])):
+	if str(b.get("state", "")) != "site" or t.get("jobs", []).any(func(j): return str(j.get("id", "")).begins_with("%s_temple_lot" % t["id"]) and str(j.get("state", "")) != "done"):
 		return   # laid, or its lot is being levelled
 
 	for key in town._spots.keys():
@@ -68,6 +68,28 @@ func keeper_spot(t: Dictionary) -> Vector3:
 		return Vector3.INF
 
 	return Vector3(float(b["at"][0]), float(b["anchor"][1]) + float(_wc().get("floor_dy", 0.3)), float(b["at"][1]))
+
+
+# Where she faces at the altar: the temple's door (works.temple.face_at in the plan's frame).
+func keeper_face(t: Dictionary, spot: Vector3) -> Vector3:
+	var b: Dictionary = t.get("temple", {})
+	var at: Array = _wc().get("face_at", [4.0, 2.0])
+	var base: Vector3 = Vector3(float(b["anchor"][0]), spot.y, float(b["anchor"][2]))
+	return base + Vector3(float(at[0]), 0.0, float(at[1])).rotated(Vector3.UP, deg_to_rad(float(b.get("yaw", 0.0))))
+
+
+# The keeper's floor height near the altar (inside the temple she walks on its floor, not the ground under it: server_npcs floor_y).
+# NAN elsewhere, and for every other NPC.
+func floor_y(t: Dictionary, rec: Dictionary, pos: Vector3) -> float:
+	if str(rec.get("role", "")) != "temple_keeper":
+		return NAN
+
+	var spot: Vector3 = keeper_spot(t)
+
+	if spot == Vector3.INF or Vector2(pos.x - spot.x, pos.z - spot.z).length() > float(_wc().get("floor_reach_m", 6.0)):
+		return NAN
+
+	return spot.y
 
 
 # Her talk effects: what = "meal" or "give". What she says back.

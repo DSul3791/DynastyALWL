@@ -896,6 +896,9 @@ func plan(npc: Dictionary) -> Dictionary:
 
 	var fy: float = _floor_y(town_of(str(rec.get("town", ""))), rec, npc["pos"]) if not rec.is_empty() else NAN
 
+	if is_nan(fy) and not rec.is_empty():
+		fy = temple.floor_y(town_of(str(rec.get("town", ""))), rec, npc["pos"])   # the temple keeper on the temple's floor
+
 	if not is_nan(fy):
 		out["floor_y"] = fy   # inside the inn: he walks on its floor, not the ground under it (server_npcs)
 
@@ -1039,6 +1042,10 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		return {"goal": _via_road(rec, npc, spot), "mps": 1.3}
 
 	var t: Dictionary = town_of(str(rec["town"]))
+
+	if str(rec["role"]) == "temple_keeper" and temple.keeper_spot(t) != Vector3.INF:
+		return {"face": temple.keeper_face(t, spot), "work": false}   # behind the altar, facing the door
+
 	var face: Vector2 = Vector2(float(t["hall"]["x"]), float(t["hall"]["z"])) if t["hall"] != null else Vector2(float(t["x"]), float(t["z"]))
 	return {"face": Vector3(face.x, spot.y, face.y), "work": false}
 
