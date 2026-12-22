@@ -198,7 +198,10 @@ func _init() -> void:
 	var bidh: int = eh.raiders.spawn_band(60.0, 0.0, 1, 5)
 	run(eh, 63.0)
 	check(eh.raiders.bands.has(bidh) and str(eh.raiders.bands[bidh]["phase"]) == "raid" and blows.is_empty(), "a player 3 m up: raided, but no blow lands (phase %s, %d blows)" % [str(eh.raiders.bands[bidh]["phase"]) if eh.raiders.bands.has(bidh) else "gone", blows.size()])
+	check(members(eh, bidh).filter(func(m): return m.has("lunge")).size() <= 1, "under the deck no pile of lunging goblins (%d lunging)" % members(eh, bidh).filter(func(m): return m.has("lunge")).size())
 	players[0]["pos"].y = GROUND
+	run(eh, 0.25)
+	check(blows.size() <= 1, "stepping down, no burst of blows at once (%d)" % blows.size())
 	run(eh, 10.0)
 	check(blows.size() > 0, "back on the ground, the blows land (%d)" % blows.size())
 

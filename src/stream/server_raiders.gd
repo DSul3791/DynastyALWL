@@ -706,7 +706,9 @@ func _raid_step(band: Dictionary, m: Dictionary, k: int, n: int, info: Dictionar
 
 		if gap > float(r.get("strike_m", 14.0)):
 			m.erase("lunge")   # the player ran off: back to its place, another takes a turn
-		elif gap <= float(r.get("reach_m", 1.6)) and (int(info.get("peer", 0)) == 0 or absf(m["pos"].y - p.y) <= float(r.get("reach_up_m", 2.0))) and not host.blow_blocked(m["pos"], p):   # a player on a deck or rock high over it is out of reach (animals audit 2-9)
+		elif gap <= float(r.get("reach_m", 1.6)) and ((int(info.get("peer", 0)) != 0 and absf(m["pos"].y - p.y) > float(r.get("reach_up_m", 2.0))) or host.blow_blocked(m["pos"], p)):
+			m.erase("lunge")   # in reach but the blow cannot land (a player on a deck or rock high over it, or a wall): it springs back, the next takes a turn (animals audit 2-9)
+		elif gap <= float(r.get("reach_m", 1.6)):
 			m["linger"] = float(r.get("linger_s", 1.2))
 
 			if int(info.get("peer", 0)) == 0 and band.has("gate") and (band["wall"].get("hit") is Callable):
