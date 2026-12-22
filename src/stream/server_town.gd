@@ -2806,7 +2806,8 @@ func _extend_road(t: Dictionary, road: Dictionary, n: int) -> int:
 		var k1: int = points.size()
 		points.append([snappedf(best.x, 0.1), snappedf(best.y, 0.1)])
 		jobs.append({"id": "%s_%s_%d" % [t["id"], road["to"], k1], "kind": "road", "name": "%s piece %d" % [road["name"], k1], "a": [at.x, at.y], "b": points[-1],
-			"n": int(ceil(at.distance_to(best) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": rank * 100 + 50 + k1, "after": [], "lanes": rc.get("lanes_m", [0.0])})
+			"n": int(ceil(at.distance_to(best) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": rank * 100 + 50 + k1, "after": [], "lanes": rc.get("lanes_m", [0.0]),
+			"spur": true})   # the town's other work goes on; the new area's mine and drop orders wait for their own piece ("after")
 		_order_ready(jobs.back())
 		heading = (best - at).angle()
 		at = best

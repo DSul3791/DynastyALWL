@@ -253,7 +253,7 @@ Three miners work up Mountain Rd with pickaxes. They mine every rock they find a
 
 1. An area is `mining.area_pieces` (8) road pieces, about 200 m (thread pick).
 2. The miners clear every boulder within 30 m of each road piece of the area. Each full pack goes to the area's drop-off site (below), or to the yard while the town has no wagon.
-3. When the whole area is cleared and it gave rock, the road goes on `mining.extend_pieces` (8) pieces toward the mountains. Each step takes the most uphill way that a wagon can climb (no steeper than 1 in `roads.max_slope_in`) and is dry. The new pieces get their road, logging, haul, drop-off site and mine orders. The workers build the road first (roads first).
+3. When the whole area is cleared and it gave rock, the road goes on `mining.extend_pieces` (8) pieces toward the mountains. Each step takes the most uphill way that a wagon can climb (no steeper than 1 in `roads.max_slope_in`) and is dry. The new pieces get their road, logging, haul, drop-off site and mine orders. The new pieces are spurs: the town's other orders do not wait for them (the miners keep to the old areas), and each new mine and drop order waits for its own piece. Their low prio still sends the workers to them first.
 4. The road ends when an area gave no rock, the ground is too steep or wet for a wagon, or after `mining.max_areas` (6) areas.
 
 - Rule: no digging (a mine shaft) starts in an area before all its boulders are cleared. Town digging is not built yet.
