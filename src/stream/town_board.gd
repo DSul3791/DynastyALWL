@@ -486,6 +486,9 @@ func talk(peer: int, id: String, choice: int) -> void:
 	var page: Dictionary = _pages.get(peer, {})
 
 	if choice < 0 or page.is_empty() or str(page.get("id", "")) != id:
+		if town.get("caravan") != null:   # the member comes with the town hooks (caravan-guard/town_hooks.patch)
+			town.caravan.claim(t, peer, str(town.items.key_of(peer)))   # kept wagon-guard pay (town_caravan.gd)
+
 		page = {"id": id, "t": str(t["id"]), "list": _entries(t), "at": -1}
 		_pages[peer] = page
 		_show_list(peer, t, page)
@@ -504,6 +507,11 @@ func talk(peer: int, id: String, choice: int) -> void:
 		return
 
 	var entry: Dictionary = list[int(page["at"])]
+
+	if choice == 0 and str(entry.get("kind", "")) == "guard" and not town.caravan.offer(t).is_empty() and int(town.caravan.offer(t)["left"]) > 0:
+		var gkey: String = str(town.items.key_of(peer))
+		_say(peer, id, town.caravan.take(t, peer, gkey, gkey), ["Back to the board"], false)
+		return
 
 	if choice == 0 and str(entry.get("kind", "")) == "crew" and not _taken(t, entry, peer):
 		var cj: Dictionary = _job(t, str(entry["job"]))
@@ -556,6 +564,9 @@ func _entries(t: Dictionary) -> Array:
 	jobs.sort_custom(func(a, b): return order.find(str(a["kind"])) < order.find(str(b["kind"])))
 
 	var today: int = town._day(town._now())
+
+	if town.get("caravan") != null and not town.caravan.offer(t).is_empty():
+		out.append({"kind": "guard"})   # Caravan guard (town_caravan.gd): the ore wagon's guard job, first
 
 	for j in jobs:
 		if out.size() < room and not _stale(j, today):
@@ -632,6 +643,9 @@ func _label(t: Dictionary, e: Dictionary) -> String:
 		var j: Dictionary = _job(t, str(e["job"]))
 		return "Wanted: %d %s" % [int(j.get("want", 0)) - int(j.get("got", 0)), str(j.get("item", "")).replace("_", " ")]
 
+	if kind == "guard":
+		return "Guard the ore wagon (%d copper)" % int(town.caravan.offer(t).get("pay", 0))
+
 	if kind == "word":
 		return "Take word to %s" % _who(_job(t, str(e["job"])))
 
@@ -646,7 +660,7 @@ func _show_entry(peer: int, t: Dictionary, page: Dictionary) -> void:
 	var kind: String = str(e["kind"])
 	var id: String = str(page["id"])
 
-	if kind in ["deliver", "word", "crew"] and _job(t, str(e["job"])).is_empty():   # the job ended while the page was open: the list again, as it is now
+	if (kind in ["deliver", "word", "crew"] and _job(t, str(e["job"])).is_empty()) or (kind == "guard" and town.caravan.offer(t).is_empty()):   # the job ended while the page was open: the list again, as it is now
 		page["list"] = _entries(t)
 		page["at"] = -1
 		_show_list(peer, t, page)
@@ -658,6 +672,11 @@ func _show_entry(peer: int, t: Dictionary, page: Dictionary) -> void:
 		var left: int = int(j.get("want", 0)) - int(j.get("got", 0))
 		_say(peer, id, "The town needs %d %s. Nobody sells it now. Pay: about %.1f copper each. Hand it in to the warehouse keeper." % [left, item.replace("_", " "),
 			unit_value(item) * float(_bc().get("pay_mult", 1.05))], ["Back to the board"], false)
+	elif kind == "guard":
+		var o: Dictionary = town.caravan.offer(t)
+		var text: String = "Bandits watch the road near %d, %d. Walk beside the ore wagon from the yard to the drop-off site and home. Pay: %d copper, at the yard. Guards: %s." % [
+			int(o["near"][0]), int(o["near"][1]), int(o["pay"]), ", ".join(o["names"]) if not (o["names"] as Array).is_empty() else "none yet"]
+		_say(peer, id, text, ["Take this job", "Back to the board"] if int(o["left"]) > 0 else ["Back to the board"], false)
 	elif kind == "word":
 		var j: Dictionary = _job(t, str(e["job"]))
 
