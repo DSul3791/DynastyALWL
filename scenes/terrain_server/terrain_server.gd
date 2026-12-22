@@ -78,6 +78,7 @@ const AdminScript := preload("res://src/stream/server_admin.gd")
 const DialogueScript := preload("res://src/stream/server_dialogue.gd")
 const TalkersScript := preload("res://src/stream/server_talkers.gd")
 const TradeScript := preload("res://src/stream/server_trade.gd")
+const NamedBeastsScript := preload("res://src/stream/server_named_beasts.gd")
 const StoreScript := preload("res://src/stream/server_block_store.gd")
 const WorldSettingsScript := preload("res://src/worldgen/settings/world_settings.gd")
 const TileHeightScript := preload("res://src/worldgen/tile/tile_height.gd")
@@ -495,6 +496,8 @@ func _ready() -> void:
 	items.flora_changed = _flora_changed
 	flora.dynamic = func(home): return items.dynamic_items(home)
 	items.cut_tree = _cut_tree
+	items.strip_plant = func(chunk, id): net.flora_stripped.rpc(chunk, PackedInt32Array([id]))   # a town gatherer's pick: the plant stays, bare
+	items.fruit_plant = func(chunk, id, taken): net.flora_fruit.rpc(chunk, PackedInt32Array([id]), PackedInt32Array([taken]))   # a town gatherer's fruit pick: the tree shows less
 	items.camp_fire_on = true   # Edda and Hob's fire (data/npcs/camp.json) burns in every real world
 	@warning_ignore("confusable_local_declaration")
 	items.send_notice = func(peer, text): net.notice.rpc_id(peer, text)
@@ -530,6 +533,8 @@ func _ready() -> void:
 	items.send_flight = players.flight
 	items.send_taken = func(peer, kind, points, days): net.ground_taken.rpc_id(peer, kind, points, days)   # protocol 160
 	players.send_look = func(peer, about, char_name, body, code, worn_numbers): net.player_look.rpc_id(peer, about, char_name, body, code, worn_numbers)
+	players.title_of = items.title_of   # R-SKILLS-TITLES: the trade title goes under the name
+	items.retitle = players.retitle
 	net.position_reported.connect(players.note_move)   # before facing_reported (report_position emits both, position first): the row's time
 	net.facing_reported.connect(players.note_report)
 	cues = CuesScript.new()   # other players' blows, picks and crafts heard nearby (protocol 156)
@@ -995,7 +1000,7 @@ func _ready() -> void:
 	map_knowledge.landmarks_near = _map_landmarks
 	map_knowledge.setup(store_dir)
 	net.animal_acted.connect(func(peer_id: int, kind: int, id: int, text: String) -> void:
-		var said: String = items.taming.name_animal(peer_id, id, text) if kind == NetScript.ANIMAL_NAME else items.taming.act(peer_id, {NetScript.ANIMAL_ORDER: "order", NetScript.ANIMAL_POSTURE: "posture", NetScript.ANIMAL_FEED: "feed", NetScript.ANIMAL_ATTACK: "attack", NetScript.ANIMAL_HITCH: "hitch", NetScript.ANIMAL_SKID: "skid"}.get(kind, ""), id, text)
+		var said: String = items.taming.name_animal(peer_id, id, text) if kind == NetScript.ANIMAL_NAME else items.taming.act(peer_id, {NetScript.ANIMAL_ORDER: "order", NetScript.ANIMAL_POSTURE: "posture", NetScript.ANIMAL_FEED: "feed", NetScript.ANIMAL_ATTACK: "attack", NetScript.ANIMAL_HITCH: "hitch", NetScript.ANIMAL_SKID: "skid", NetScript.ANIMAL_RIDE: "ride"}.get(kind, ""), id, text)
 
 		if said != "":
 			items._say(peer_id, said))   # bait taming: naming and commanding a tame animal (protocols 176, 177)
@@ -1068,6 +1073,8 @@ func _ready() -> void:
 	animals.drop_loot = func(number, count, pos): items.drop_world_made(number, count, pos)
 	animals.drop_gear = func(number, count, pos, gear_wear, gear_inst): items.drop_world_made(number, count, pos, 0.0, "", gear_wear, gear_inst)
 	animals.raiders.on_raid = npcs.on_raid   # a roving goblin band breaking cover: the camp folk react (server_npcs.on_raid, NPC defence #2336)
+	animals.raiders.town_at = func(x, z): return town_work.town_at(x, z) if town_work != null else {}   # goblin raids on the town (TODO.md G4)
+	animals.raiders.coin_number = items.table.number_of("coin_copper")
 	@warning_ignore("confusable_local_declaration")
 	animals.big_game.hurt_player = func(peer, amount, lethal, cause, from): return items.hurt_player(peer, amount, lethal, cause, 10.0, "", 0.0, from)
 	items.knock.blocked = animals.blow_blocked   # a blow's push stops before a wall or structure (server_knock.gd)
@@ -1079,6 +1086,10 @@ func _ready() -> void:
 	animals.died = func(sp, pos, peer):
 		if sp == "bandit" or sp == "horse":
 			bandits.fallen(sp, pos)   # a camp's bandit leaves its site's row and drops its gear; a camp horse is one fewer (docs/design/BANDIT_CAMPS.md)
+
+		if animals.last_dead.has("named") and trade != null and trade.named_beasts != null:
+			trade.named_beasts.died(peer, animals.last_dead)   # a named beast: its killer is owed Edda's pay (server_named_beasts.gd)
+			animals.last_dead.erase("named")
 
 		items.make_carcass(sp, pos, peer, animals.last_dead)   # the animal's own look lies there (server_animals dead_body_of)
 		animals.last_dead = {}
@@ -1188,6 +1199,9 @@ func _ready() -> void:
 	@warning_ignore("confusable_local_declaration")
 	trade.send_shop = func(peer, npc_id, title, ids, pay, got, buys, tired_ids, tired, stock, supply_milli, purse): net.shop.rpc_id(peer, npc_id, title, ids, pay, got, buys, tired_ids, tired, stock, supply_milli, purse)
 	dialogue.trade = trade
+	trade.named_beasts = NamedBeastsScript.new()   # named beast bounties (docs/TODO.md G16)
+	trade.named_beasts.trade = trade
+	trade.named_beasts.animals = animals
 	items.on_kill = trade.watch_kill   # the night watch pays for a wolf, bear or boar killed near the guard
 	animals.thief_stopped = trade.thief_stopped   # Hob pays for a goblin thief caught in the act
 	trade.refuse = tribes.refuse   # a goblin tribe member may refuse: angry, hidden, a weapon on show, rushed
@@ -3167,7 +3181,7 @@ func _plants_near(names: Array, point: Vector3, radius: float) -> Array:
 				if absf(at.x - point.x) > radius or absf(at.z - point.z) > radius or Vector2(at.x - point.x, at.z - point.z).length() > radius or gone.has(ids[n]):
 					continue
 
-				found.append([chunk, int(ids[n]), at, str(flora.placer._by_id[ids[n] >> 16]["name"])])
+				found.append([chunk, int(ids[n]), at, str(flora.placer._by_id[ids[n] >> 16]["name"]), float(plants["heights"][n])])   # the height: a fruit tree's store (fruit_left)
 
 	return found
 
@@ -4222,6 +4236,7 @@ func _process(delta: float) -> void:
 	town_work.tick(delta)
 	npcs.tick(delta)
 	trade.watch_tick()
+	trade.named_beasts.tick()
 	_events.mark("animals")
 	_refresh_fire_spots()
 	animals.tick(delta)
