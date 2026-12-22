@@ -24886,10 +24886,40 @@ func rep_points(peer: int, npc_id: String) -> int:
 	return clampi(own + shared, _rep_min(), int(_rep_cfg.get("max_points", 30)))
 
 
-# The points kept under one key: an NPC's own, a tribe's, or a group standing ("town:<id>", "temple:<id>").
+# The points kept under one key: an NPC's own, a tribe's, or a group standing ("town:<id>", "temple:<id>"). A negative one heals toward 0 by
+# reputation.json heal_per_day each game day since it last changed (rep_day; G7 slice 3: time heals a quarrel, a week away is not punished hard).
 func _rep_own(peer: int, key: String) -> int:
-	var rows: Dictionary = _characters.get(_peer_key.get(peer, ""), {}).get("rep", {})
-	return clampi(int(rows.get(key, 0)), _rep_min(), int(_rep_cfg.get("max_points", 30)))
+	var row: Dictionary = _characters.get(_peer_key.get(peer, ""), {})
+	var v: int = int(row.get("rep", {}).get(key, 0))
+
+	if v < 0:
+		var since: int = maxi(_game_day() - int(row.get("rep_day", {}).get(key, 0)), 0)   # no stamp (a standing from before slice 3): healed as if set on day 0
+		v = mini(v + since * int(_rep_cfg.get("heal_per_day", 1)), 0)
+
+	return clampi(v, _rep_min(), int(_rep_cfg.get("max_points", 30)))
+
+
+# Stores a standing as it is now (healed) and stamps the day, so healing counts from here. Every write goes through it.
+func set_rep_own(peer: int, key: String, points: int) -> void:
+	var ck: String = _peer_key.get(peer, "")
+
+	if not _characters.has(ck):
+		return
+
+	if typeof(_characters[ck].get("rep", null)) != TYPE_DICTIONARY:
+		_characters[ck]["rep"] = {}
+
+	if typeof(_characters[ck].get("rep_day", null)) != TYPE_DICTIONARY:
+		_characters[ck]["rep_day"] = {}
+
+	_characters[ck]["rep"][key] = points
+
+	if points < 0:
+		_characters[ck]["rep_day"][key] = _game_day()
+	else:
+		(_characters[ck]["rep_day"] as Dictionary).erase(key)
+
+	_dirty = true
 
 
 # The lowest standing (reputation.json min_points, G7 slice 2 dislike); 0 for a file without it.
@@ -24980,14 +25010,14 @@ func add_rep(peer: int, npc_id: String, points: int, town_always: bool = false) 
 	var before: int = rep_points(peer, npc_id)
 	var own: int = _rep_own(peer, _rep_id(npc_id))
 	var floor_points: int = 0 if _rep_id(npc_id) != npc_id else _rep_min()   # a goblin tribe's standing never goes below 0 (G7 slice 2: others may)
-	_characters[key]["rep"][_rep_id(npc_id)] = clampi(own + points, floor_points, int(_rep_cfg.get("max_points", 30)))
+	set_rep_own(peer, _rep_id(npc_id), clampi(own + points, floor_points, int(_rep_cfg.get("max_points", 30))))
 	var town_id: String = rep_town_of(npc_id)
 	var heard: Dictionary = _characters[key].get("rep_heard", {})   # "<npc id>" -> the game day the town last heard of a deed with that NPC
 
 	if town_id != "" and (town_always or int(heard.get(npc_id, -1)) != _game_day()):   # word gets round the town: once a game day for each NPC
 		heard[npc_id] = _game_day()
 		_characters[key]["rep_heard"] = heard
-		_characters[key]["rep"]["town:" + town_id] = clampi(_rep_own(peer, "town:" + town_id) + points, _rep_min(), int(_rep_cfg.get("max_points", 30)))
+		set_rep_own(peer, "town:" + town_id, clampi(_rep_own(peer, "town:" + town_id) + points, _rep_min(), int(_rep_cfg.get("max_points", 30))))
 
 	var after: int = rep_points(peer, npc_id)
 	_dirty = true
@@ -25000,6 +25030,7 @@ func add_rep(peer: int, npc_id: String, points: int, town_always: bool = false) 
 
 
 var npc_name: Callable   # (npc id) -> display name, wired by the server
+var harm_seen: Callable   # (where the player stands) when a blow on a townsperson cost standing: the town's guards come (ServerNpcs.warn); set by the server
 var _harm_last: Dictionary = {}   # "<character key>|<npc id>" -> game seconds of the last blow that cost standing (in memory: a restart forgives one)
 
 
@@ -25024,6 +25055,9 @@ func town_harm(peer: int, npc_id: String) -> bool:
 	var who: String = str(npc_name.call(npc_id)) if npc_name.is_valid() else npc_id
 	_say(peer, "%s cries out. Word of this will get round the town." % who)
 	add_rep(peer, npc_id, int(cfg.get("points", -2)), true)   # the same points off the NPC's own view and off the town standing
+
+	if harm_seen.is_valid() and _peer_pos.has(peer):
+		harm_seen.call(_peer_pos[peer])
 	return true
 
 
@@ -25078,7 +25112,7 @@ func add_group_rep(peer: int, group_key: String, points: int) -> void:
 		_characters[key]["rep"] = {}
 
 	points = _rep_weighted(peer, group_key, points)   # a temple gift is the player's act: weighed by the level (G20)
-	_characters[key]["rep"][group_key] = clampi(_rep_own(peer, group_key) + points, _rep_min(), int(_rep_cfg.get("max_points", 30)))
+	set_rep_own(peer, group_key, clampi(_rep_own(peer, group_key) + points, _rep_min(), int(_rep_cfg.get("max_points", 30))))
 	_dirty = true
 	sync_reputation(peer)
 
@@ -39346,6 +39380,7 @@ func _load_characters() -> void:
 			"rep": parsed["players"][key].get("rep", {}) if typeof(parsed["players"][key].get("rep", {})) == TYPE_DICTIONARY else {},
 			"rep_frac": parsed["players"][key].get("rep_frac", {}) if typeof(parsed["players"][key].get("rep_frac", {})) == TYPE_DICTIONARY else {},   # the part of a point each standing has still to come (G20)
 			"rep_heard": parsed["players"][key].get("rep_heard", {}) if typeof(parsed["players"][key].get("rep_heard", {})) == TYPE_DICTIONARY else {},   # the game day the town last heard of a deed with each NPC (G7)
+			"rep_day": parsed["players"][key].get("rep_day", {}) if typeof(parsed["players"][key].get("rep_day", {})) == TYPE_DICTIONARY else {},   # the game day each negative standing last changed: it heals from there (G7 slice 3)
 			"new_player": bool(parsed["players"][key].get("new_player", false)),
 			"tried": parsed["players"][key].get("tried", {}) if typeof(parsed["players"][key].get("tried", {})) == TYPE_DICTIONARY else {},
 			"learned": parsed["players"][key].get("learned", {}) if typeof(parsed["players"][key].get("learned", {})) == TYPE_DICTIONARY else {},   # recipe numbers learned (F-01)
