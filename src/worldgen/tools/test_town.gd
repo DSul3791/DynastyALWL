@@ -690,7 +690,7 @@ class FishItems extends FakeItems:
 	var catches: Array = [[["perch", 2], ["crab", 1]]]   # each look takes the next row
 	var refuse: bool = false   # true: the placing says the water is too shallow
 
-	func crew_trap_set(_kit: String, at: Vector3, _yaw: int, _town: String) -> Dictionary:
+	func crew_fish_trap_set(_kit: String, at: Vector3, _yaw: int, _town: String) -> Dictionary:
 		if refuse:
 			return {"why": "A Primitive fish trap needs water at least 0.3 m deep."}
 
@@ -701,7 +701,7 @@ class FishItems extends FakeItems:
 	func crew_item_pos(id: int) -> Vector3:
 		return traps.get(id, Vector3.INF)
 
-	func crew_trap_check(_id: int) -> Array:
+	func crew_fish_trap_check(_id: int) -> Array:
 		return catches.pop_front() if not catches.is_empty() else []
 
 	func crew_in_group(_group: String, item: String) -> bool:

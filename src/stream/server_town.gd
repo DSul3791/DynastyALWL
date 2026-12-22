@@ -727,7 +727,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		var mid: Vector2 = Vector2(float(tt["centre"]["stone"][0]), float(tt["centre"]["stone"][1])) if tt.has("centre") else Vector2(float(tt["x"]), float(tt["z"]))
 		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false}   # a meal at the fire, or a day off spent awake by it
 
-	if str(rec["role"]) == "fisher":
+	if str(rec["role"]) == "fisher" and paid_today(str(rec["id"])):   # unpaid on a short-funds day: no trap round (as the order roles)
 		return _fisher_plan(town_of(str(rec["town"])), rec, npc)   # his trap round (T6), not the order board
 
 	var spot: Vector3 = stand_spot(rec)
@@ -3155,7 +3155,7 @@ func _fisher_make(t: Dictionary, rec: Dictionary) -> void:
 # At the shore: the trap in his hands goes in at spot `sp` (the player's placing rules). Refused (the water there is too shallow, something
 # stands there): the spot is dropped from the town's list and he keeps the trap for the next one; the ground not ready: tried again later.
 func _fisher_set(t: Dictionary, rec: Dictionary, sp: Array) -> void:
-	var got: Dictionary = items.crew_trap_set(str(cfg.get("fisher", {}).get("trap_kit", "fish_trap")), Vector3(float(sp[0]), NAN, float(sp[1])), 0, str(t["id"]))
+	var got: Dictionary = items.crew_fish_trap_set(str(cfg.get("fisher", {}).get("trap_kit", "fish_trap")), Vector3(float(sp[0]), NAN, float(sp[1])), 0, str(t["id"]))
 
 	if not got.has("id"):
 		if not str(got.get("why", "")).contains("not ready"):
@@ -3181,7 +3181,7 @@ func _fisher_check(t: Dictionary, rec: Dictionary, trap: Dictionary) -> void:
 	var catch: Dictionary = rec.get("catch", {})
 	var n: int = 0
 
-	for row in items.crew_trap_check(int(trap["id"])):
+	for row in items.crew_fish_trap_check(int(trap["id"])):
 		catch[str(row[0])] = int(catch.get(str(row[0]), 0)) + int(row[1])
 		n += int(row[1])
 

@@ -8092,7 +8092,7 @@ func _crew_place(row: Dictionary, spot: Vector3, yaw_deg: int, lift: int, town_i
 
 # Places a fish trap from one `kit_id` (a Primitive fish trap) at `at`, as a player's placing does (its water rules: structures.json min_water_m),
 # for the town `town_id`. {"id": world id} or {"why": what refused it}.
-func crew_trap_set(kit_id: String, at: Vector3, yaw_deg: int, town_id: String) -> Dictionary:
+func crew_fish_trap_set(kit_id: String, at: Vector3, yaw_deg: int, town_id: String) -> Dictionary:
 	var number: int = table.number_of(kit_id)
 
 	if number == 0:
@@ -8110,7 +8110,7 @@ func crew_trap_set(kit_id: String, at: Vector3, yaw_deg: int, town_id: String) -
 	_crew_said = ""
 	send_notice = _crew_hear
 	_peer_pos[CREW_PEER] = at
-	_peer_key[CREW_PEER] = town_id
+	_peer_key[CREW_PEER] = "town:" + town_id   # the town owner key form of the hunter's snares (#2811)
 	var first: int = _next_id
 	_place(CREW_PEER, inv, inv.numbers.find(number), at, yaw_deg, 0, {})
 	_peer_pos.erase(CREW_PEER)
@@ -8128,7 +8128,7 @@ func crew_trap_set(kit_id: String, at: Vector3, yaw_deg: int, town_id: String) -
 
 # The fisher's look at trap `id`: its hours since the last look are rolled (_fish_trap_catch_up, as when a player opens it) and the whole catch
 # comes out. [[item id, count], ...]; [] for an empty trap or one that is gone.
-func crew_trap_check(id: int) -> Array:
+func crew_fish_trap_check(id: int) -> Array:
 	var box = _crew_box(id)
 
 	if box == null:
