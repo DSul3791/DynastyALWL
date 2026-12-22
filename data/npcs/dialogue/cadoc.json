@@ -73,6 +73,10 @@
 					"goto": "advice"
 				},
 				{
+					"text": "Who are the best hunters?",
+					"goto": "records"
+				},
+				{
 					"text": "Goodbye.",
 					"goto": "bye"
 				}
@@ -154,6 +158,24 @@
 		"bye": {
 			"text": "$farewell",
 			"end": true
+		},
+		"records": {
+			"text": "Let me think.",
+			"effects": [
+				{
+					"records": "hunt"
+				}
+			],
+			"choices": [
+				{
+					"text": "Anything else?",
+					"goto": "post"
+				},
+				{
+					"text": "Goodbye.",
+					"goto": "bye"
+				}
+			]
 		}
 	}
 }

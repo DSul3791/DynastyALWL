@@ -24,6 +24,25 @@
 			"say_dawn": "Dawn. The watch is over. Well kept.",
 			"say_kill": "Edda: Good. That one will not trouble the town tonight."
 		},
+		"named": {
+			"note": "Named beast bounties (docs/TODO.md G16, coordinator for Dave 22 Dec 2026; server_named_beasts.gd). One beast at a time, a saved spot min_m..max_m from the guard on dry ground; it is made there when a player comes within wake_m, at its place's top level + level_add. The player whose blow kills it is owed pay copper and rep, paid when he asks \"Any named beasts?\"; event is the goal event. rest_days game days after a kill the next kind is named (round robin; a kind with a winter row is skipped in winter). Bear and wolf are TODO G16's own; the black bear too. Pay and names are thread picks open to Dave.",
+			"min_m": 600.0,
+			"max_m": 2500.0,
+			"wake_m": 250.0,
+			"level_add": 5,
+			"rest_days": 2.0,
+			"rep": 3,
+			"event": "named_beast",
+			"beasts": [
+				{"sp": "wolf", "name": "Old Greyjaw", "what": "the grey wolf that leads the pack", "pay": 150},
+				{"sp": "bear", "name": "Ironhide", "what": "a great brown bear with an old spear wound", "pay": 220},
+				{"sp": "black_bear", "name": "Blackmaw", "what": "a black bear that raids camps", "pay": 180}
+			],
+			"say_hint": "%s, %s, was seen about %d m %s of here. %s for it. Kill it and come back to me.",
+			"say_none": "No beast worth a name out there now. Come back in a day or two.",
+			"say_killed": "%s is dead. Tell Edda the guard.",
+			"say_paid": "%s is dead? Good work. Here is %s."
+		},
 		"wanted_orders": {
 			"rep": 1,
 			"thanks": "Good work.",

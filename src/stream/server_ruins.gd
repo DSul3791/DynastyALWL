@@ -38,6 +38,7 @@ var tell: Callable             # (peer, text) -> a notice to one player
 var key_of: Callable           # (peer) -> character key
 var player_at: Callable        # (peer) -> Vector3, or null when not in the game
 var pay: Callable              # (peer, copper) -> the dug-up copper goes in the purse
+var treasure_map: Callable     # (peer, Vector3 pot) -> the pot may also hold an old treasure map (server_map.make_treasure, TODO.md G11); unset: never
 var goal_event: Callable       # (peer, name) -> the goals' event counter
 
 var placed: Dictionary = {}    # Vector2i cell -> {"x", "z", "yaw", "cx", "cz"} (its cache spot) or {NONE: true}: saved
@@ -474,6 +475,9 @@ func dug(peer: int, at: Vector3) -> void:
 
 		if goal_event.is_valid():
 			goal_event.call(peer, "ghost_dug")
+
+		if treasure_map.is_valid():
+			treasure_map.call(peer, Vector3(float(row["cx"]), at.y, float(row["cz"])))
 
 		return
 

@@ -274,6 +274,7 @@
 		},
 		"foraging": {
 			"name": "Foraging",
+			"title": "Forager",
 			"about": "Picking wild plants: berries, greens, roots, bark and seeds.",
 			"raise": "Pick any wild plant.",
 			"helps": "You get more greens, roots, bark and seeds from each plant you pick. Berry bushes and fruit trees give the same at any level.",
@@ -289,6 +290,7 @@
 		},
 		"woodcutting": {
 			"name": "Woodcutting",
+			"title": "Woodsman",
 			"about": "Felling trees and working the timber.",
 			"raise": "Fell trees (a thick trunk teaches more than a sapling), work trunks into logs and split logs.",
 			"helps": "Trees come down in fewer blows, and you work trunks and split logs faster.",
@@ -304,6 +306,7 @@
 		},
 		"mining": {
 			"name": "Mining",
+			"title": "Miner",
 			"about": "Breaking rock and ore with a pick.",
 			"raise": "Mine rock and break boulders.",
 			"helps": "You mine faster.",
@@ -319,6 +322,7 @@
 		},
 		"digging": {
 			"name": "Digging",
+			"title": "Digger",
 			"about": "Digging into the ground for what it holds.",
 			"raise": "Dig.",
 			"helps": "You get more from each dig.",
@@ -349,6 +353,7 @@
 		},
 		"crafting": {
 			"name": "Crafting",
+			"title": "Craftsman",
 			"about": "Making things by hand and at stations, and caring for your tools.",
 			"raise": "Finish any recipe (a long craft teaches more than a quick one), and repair or sharpen tools.",
 			"helps": "You craft faster and your tools wear more slowly.",
@@ -365,6 +370,7 @@
 		},
 		"fishing": {
 			"name": "Fishing",
+			"title": "Fisherman",
 			"about": "Catching fish.",
 			"raise": "Land a fish.",
 			"helps": "A better chance of a catch each time you fish.",
@@ -570,6 +576,7 @@
 		},
 		"hunting": {
 			"name": "Hunting",
+			"title": "Huntsman",
 			"about": "Hunting game: stalking, shooting and dressing the kill.",
 			"raise": "Kill game (harder animals teach more), hit an animal with an arrow and dress a carcass. Practising Tracking adds a little too.",
 			"helps": "You rustle less pushing through bushes and you get more from each carcass. (How well you shoot is Archery.)",
@@ -586,6 +593,7 @@
 		},
 		"tracking": {
 			"name": "Tracking",
+			"title": "Tracker",
 			"about": "Reading animal trails and the signs animals leave.",
 			"raise": "Follow animal trails, find signs such as droppings and prints, set snares on a trail, and kill game.",
 			"helps": "Trampled trails stay visible longer for you. From level 10 a sign tells you which way its trail runs; from 25, when its animal uses it.",
@@ -601,6 +609,7 @@
 		},
 		"mapping": {
 			"name": "Mapping",
+			"title": "Mapmaker",
 			"about": "Drawing the land you see on your map.",
 			"raise": "Walk over ground you have not mapped before.",
 			"helps": "Ground you map is drawn with finer heights, and from level 25 it shows how thick the trees are.",
@@ -615,6 +624,7 @@
 		},
 		"stealth": {
 			"name": "Stealth",
+			"title": "Scout",
 			"about": "Stealth is how well you move unseen and unheard, crouching and crawling past animals and people.",
 			"raise": "Crouch or crawl close to an animal or a bandit that would have noticed you standing; each time it does not, your Stealth grows.",
 			"helps": "Crouching and crawling hide you far better and you are quieter, so you get much closer to game and to people before they notice you.",
@@ -647,6 +657,7 @@
 		},
 		"cooking": {
 			"name": "Cooking",
+			"title": "Cook",
 			"about": "Cooking food on a fire and at the cooking stations.",
 			"raise": "Roast food on a fire, or make a dish at a heat station (a campfire, pot, hearth, griddle, oven, grill or smoker).",
 			"helps": "You roast and cook faster.",
