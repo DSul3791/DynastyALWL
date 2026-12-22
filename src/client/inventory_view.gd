@@ -1333,6 +1333,9 @@ func _probe_structure_for(id: int) -> Dictionary:
 		var stall_name: String = str(_world[id].get("label", ""))
 		return {"prompt": "Press E to see what %s sells (hold E to take it down)" % (stall_name if stall_name != "" else "the stall"), "tap": func(): _ask_open(id), "hold": take_down}
 
+	if _is_chest(state) and bool(_structure_by_state(state).get("take_only", false)) and str(_structure_by_state(state).get("kit", "x")) == "":   # an old mine chest (G5): opened, never taken down
+		return {"prompt": "Press E to open", "tap": func(): _ask_open(id)}
+
 	if _is_chest(state):
 		var label: String = str(_world[id].get("label", ""))   # QA #146: a named container says its name
 		return {"prompt": ("Press E to open %s (hold E to take it down)" % label) if label != "" else "Press E to open (hold E to take it down)", "tap": func(): _ask_open(id), "hold": take_down}

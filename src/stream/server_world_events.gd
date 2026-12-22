@@ -1,0 +1,126 @@
+extends RefCounted
+# G15 weekly world events, slice 1 (TODO.md Gameplay loops G15; data/creatures/world_events.json). Once a game week the week's event happens:
+# now the dragon sighting (a living Gold or Silver dragon, R-CREATURE-DRAGON-TALK, is named to every player online, with the way from each).
+# The last week told is saved through the items save set (world_events.json), so a restart never tells a week twice. Wild animals live only
+# near players and are not saved, so each game hour the spot of each living dragon is kept (last_seen, saved): the sighting names a dragon
+# alive now, else where one was last seen (review G15: a dragon met by nobody that evening is still "seen").
+
+const BanditsScript := preload("res://src/stream/server_bandits.gd")   # way_words: "about 1.5 km north"
+const FILE := "world_events.json"
+const VERSION := 1
+
+var cfg: Dictionary = {}
+var animals                       # ServerAnimals: .animals (id -> {sp, pos, ...}) and species_def(sp)
+var game_seconds: Callable        # () -> float, the game clock
+var peer_positions: Callable      # () -> {peer: Vector3}, the players online
+var say: Callable                 # (peer, text): a line to one player
+var told_week: int = -1           # the last game week whose event happened (or passed)
+var last_seen: Dictionary = {}    # dragon species -> [x, z, game hour]: where and when one lived at an hourly look (saved)
+var save_soon: Callable           # () -> void: ask the items save set for a save soon (a week told is never told twice after a hard stop)
+var _tried_hour: int = -1         # the game hour of the last try (not saved: one try an hour)
+
+
+func setup(path: String = "res://data/creatures/world_events.json") -> void:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	cfg = parsed if parsed is Dictionary else {}
+
+
+# Called on the server tick; the work is one compare until the week's day and hour come.
+func tick() -> void:
+	if not game_seconds.is_valid():
+		return
+
+	var hours: int = floori(float(game_seconds.call()) / 3600.0)
+
+	if hours == _tried_hour:
+		return
+
+	_tried_hour = hours
+	_look_for_dragons()
+	var week_days: int = maxi(int(cfg.get("week_days", 7)), 1)
+	var day: int = floori(hours / 24.0)
+	var week: int = floori(float(day) / float(week_days))
+
+	if week == told_week or posmod(day, week_days) != int(cfg.get("day", 0)):
+		return
+
+	if posmod(hours, 24) < int(cfg.get("hour", 18)):
+		return
+
+	if dragon_sighting() > 0 or posmod(hours, 24) == 23:
+		told_week = week   # told, or the day is over with no dragon: the week passes
+
+		if save_soon.is_valid():
+			save_soon.call()
+
+
+# Each game hour: the spot and game hour of each living dragon (one walk over the animals an hour). -> the species alive now.
+func _look_for_dragons() -> Array:
+	var alive: Array = []
+
+	if animals == null:
+		return alive
+
+	var kinds: Array = cfg.get("dragons", [])
+	var hour: float = floorf(float(game_seconds.call()) / 3600.0) if game_seconds.is_valid() else 0.0
+
+	for id in animals.animals:
+		var a: Dictionary = animals.animals[id]
+
+		if kinds.has(str(a["sp"])) and not a.has("held"):
+			last_seen[str(a["sp"])] = [snappedf((a["pos"] as Vector3).x, 0.1), snappedf((a["pos"] as Vector3).z, 0.1), hour]
+			alive.append(str(a["sp"]))
+
+	return alive
+
+
+# The dragon sighting: the first dragon of cfg.dragons alive now or, failing that, the one seen last (last_seen), named to every player online with the
+# way from each. -> the players told.
+func dragon_sighting() -> int:
+	if animals == null or not peer_positions.is_valid() or not say.is_valid():
+		return 0
+
+	var alive: Array = _look_for_dragons()   # alive now: its spot now
+	var sp: String = ""
+
+	for kind in cfg.get("dragons", []):
+		if alive.has(str(kind)):
+			sp = str(kind)   # a dragon alive now first (review G15)
+			break
+
+	if sp == "":
+		for kind in last_seen:
+			if sp == "" or float(last_seen[kind][2]) > float(last_seen[sp][2]):
+				sp = str(kind)   # else the one seen last
+
+	if sp == "":
+		return 0   # no dragon seen yet on this server
+
+	var def: Dictionary = animals.species_def(sp)
+	var name: String = str(def.get("talker", {}).get("name", def.get("name", "a dragon")))
+	var at: Vector2 = Vector2(float(last_seen[sp][0]), float(last_seen[sp][1]))
+	var told: int = 0
+	var where: Dictionary = peer_positions.call()
+
+	for peer in where:
+		var p: Vector3 = where[peer]
+		say.call(int(peer), str(cfg.get("line", "Shepherds saw %s the %s in the sky, %s of you.")) % [name, str(def.get("name", "dragon")), BanditsScript.way_words(Vector2(p.x, p.z), at)])
+		told += 1
+
+	return told
+
+
+func save_state() -> Dictionary:
+	return {"version": VERSION, "told_week": told_week, "last_seen": last_seen.duplicate(true)}
+
+
+func load_state(parsed: Variant) -> void:
+	told_week = int(parsed.get("told_week", -1)) if parsed is Dictionary else -1
+	last_seen = {}
+
+	if parsed is Dictionary and parsed.get("last_seen") is Dictionary:
+		for sp in parsed["last_seen"]:
+			var row: Variant = parsed["last_seen"][sp]
+
+			if row is Array and (row as Array).size() == 3 and (row as Array).all(func(v): return v is float or v is int):
+				last_seen[str(sp)] = [float(row[0]), float(row[1]), float(row[2])]

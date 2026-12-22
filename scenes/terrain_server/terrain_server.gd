@@ -68,6 +68,7 @@ const FogGroundScript := preload("res://src/shared/fog_ground.gd")
 const TrailsScript := preload("res://src/stream/server_trails.gd")
 const RangesScript := preload("res://src/stream/server_ranges.gd")
 const BanditsScript := preload("res://src/stream/server_bandits.gd")
+const WorldEventsScript := preload("res://src/stream/server_world_events.gd")
 const ClansScript := preload("res://src/stream/server_clans.gd")   # clans and chat (Dave 2 Dec 2026, protocol 172)
 const HobHorsesScript := preload("res://src/stream/server_hob_horses.gd")   # Hob's two horses by the camp (Dave 1 Dec 2026)
 const BeastsScript := preload("res://src/stream/server_beasts.gd")   # the beast master's pen animals for sale (Dave 20 Dec 2026)
@@ -141,6 +142,7 @@ var flora
 var trails                             # ServerTrails: worn game trails the animals leave
 var ranges                             # ServerRanges: animal places and the trails between them (docs/design/ANIMAL_ROUTINES_TRAILS_TRAPPING.md)
 var bandits                            # ServerBandits: bandit camp sites woken by road traffic (docs/design/BANDIT_CAMPS.md)
+var world_events                       # ServerWorldEvents: the week's world event (docs/TODO.md G15)
 var clans                              # ServerClans: clans and the Public, Clan and Near chat (protocol 172), clans.json
 var hob_horses                         # ServerHobHorses: Hob's two horses, made while a player is near the camp
 var beast_master                       # ServerBeasts: the beast master's animals for sale, made while a player is near her pen
@@ -1074,8 +1076,12 @@ func _ready() -> void:
 	animals.drop_loot = func(number, count, pos): items.drop_world_made(number, count, pos)
 	animals.drop_gear = func(number, count, pos, gear_wear, gear_inst): items.drop_world_made(number, count, pos, 0.0, "", gear_wear, gear_inst)
 	animals.raiders.on_raid = npcs.on_raid   # a roving goblin band breaking cover: the camp folk react (server_npcs.on_raid, NPC defence #2336)
-	animals.raiders.town_at = func(x, z): return town_work.town_at(x, z) if town_work != null else {}   # goblin raids on the town (TODO.md G4)
-	animals.raiders.coin_number = items.table.number_of("coin_copper")
+	animals.raiders.town_targets = func(): return town_work.raid_targets() if town_work != null else []   # goblin raids on the town (TODO.md G4)
+	animals.raiders.town_raid_end = func(id, result, n, at, den):
+		var copper: int = town_work.raid_end(id, result, n) if town_work != null else 0
+
+		if copper > 0:
+			items.drop_world_made(items.table.number_of("coin_copper"), copper, at if result == "won" else den)   # the loot where they broke, or the take at their den
 	@warning_ignore("confusable_local_declaration")
 	animals.big_game.hurt_player = func(peer, amount, lethal, cause, from): return items.hurt_player(peer, amount, lethal, cause, 10.0, "", 0.0, from)
 	items.knock.blocked = animals.blow_blocked   # a blow's push stops before a wall or structure (server_knock.gd)
@@ -1259,6 +1265,15 @@ func _ready() -> void:
 	bandits.road_point = func(site_at, reach_m): return items.road_point(site_at, reach_m)
 	bandits.setup(store_dir)
 	bandits.animals = animals
+	world_events = WorldEventsScript.new()   # G15: once a game week, a dragon sighting
+	world_events.setup()
+	world_events.animals = animals
+	world_events.game_seconds = func(): return game_clock.seconds
+	world_events.peer_positions = func(): return items._peer_pos
+	world_events.say = func(peer, text): items._say(peer, text)
+	world_events.save_soon = func(): items.save_soon()
+	world_events.load_state(items.read_set_file(WorldEventsScript.FILE, WorldEventsScript.VERSION))
+	items.set_extras[WorldEventsScript.FILE] = world_events.save_state   # in the whole save set, so a restart never tells a week twice
 	hob_horses = HobHorsesScript.new()
 	hob_horses.animals = animals
 	hob_horses.ground_ready = func(x, z): return generator.tile_cached(x, z)   # never read a tile on the main thread for them
@@ -4283,6 +4298,7 @@ func _process(delta: float) -> void:
 	ranges.tick(npcs.player_positions.call() + (town_work.run_watch.values() if town_work != null else []), Time.get_ticks_msec())   # the town hunter on his round too (T4a)
 	_events.mark("bandits")
 	bandits.tick()
+	world_events.tick()
 	bandits.camp_tick(delta, items.peer_positions())
 	hob_horses.tick(delta, items.peer_positions())
 	beast_master.tick(delta, items.peer_positions())

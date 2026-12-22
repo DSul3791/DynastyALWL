@@ -211,52 +211,91 @@ func _init() -> void:
 		g.animals.erase(int(runner["id"]))
 		check(g.target_along(eye, Vector3(1.0, 0.0, 0.0), 2.5) == 0, "an ordinary goblin is judged as before")
 
-	_town_raid_checks()
+	# 9. Goblin raids on the town (TODO.md G4, 22 Dec 2026): a rich town with a player near draws a band sized by its funds; the town fire
+	# lights its stone, so the band goes for an unlit spot by it, raids there and calls the alarm; driven off it is won once (loot), and a
+	# band that raided and went home strong is lost.
+	var ends: Array = []
+	var alarms: Array = []
+	var tw = make()
+	player(0.0, 0.0)
+	blows.clear()
+	var stone: Vector3 = Vector3(0.0, GROUND, 0.0)
+	tw.wolves._fire_cache = [stone]
+	var town_funds: Array = [2000]
+	tw.cfg["raiders"]["town_raid"]["raid_chance"] = 1.0
+	tw.raiders.town_targets = func(): return [{"id": "tw", "pos": stone, "funds": town_funds[0]}]
+	tw.raiders.town_raid_end = func(id, result, n, _at, _den): ends.append([id, result, n])
+	tw.raiders.on_raid = func(at, _peer): alarms.append(at)
+	town_funds[0] = 100
+	tw.raiders._maybe_town_band(players)
+	check(tw.raiders.bands.is_empty(), "a poor town: no band")
+	town_funds[0] = 2000
+	player(500.0, 0.0)
+	tw.raiders._maybe_town_band(players)
+	check(tw.raiders.bands.is_empty(), "nobody near the town: no band")
+	player(0.0, 0.0)
+	tw.raiders._maybe_town_band(players)
+	var tb: int = tw.raiders.bands.keys()[0] if not tw.raiders.bands.is_empty() else 0
+	var trc: Dictionary = tw.cfg["raiders"]["town_raid"]
+	var want_n: int = mini(int(tw.cfg["raiders"]["band_size"][0]) + floori(2000.0 / float(trc["wealth_per_goblin"])), int(trc["band_max"]))
+	check(tb != 0 and str(tw.raiders.bands[tb].get("town", "")) == "tw" and members(tw, tb).size() == want_n, "a rich town: a band of %d for it (%d)" % [want_n, members(tw, tb).size()])
+	var phases: Dictionary = {}
+
+	for _k in 2400:
+		tw.raiders.tick(0.25)
+
+		if tw.raiders.bands.has(tb):
+			phases[str(tw.raiders.bands[tb]["phase"])] = true
+
+		if phases.has("raid"):
+			break
+
+	run(tw, 15.0)   # a while in the raid: lunges, but no blow lands with no player at the spot
+	check(phases.has("raid") and not alarms.is_empty(), "the lit stone: the band raids at an unlit spot by the town and the alarm goes up (%s)" % str(phases.keys()))
+	check(blows.is_empty(), "no blow on the player by the fire")
+	check(tw.raiders.bands.has(tb) and not tw.wolves.lit(tw.raiders.bands[tb]["aim"].x, tw.raiders.bands[tb]["aim"].z, players), "the band's spot is out of the light")
+	var hurt_ms: Array = members(tw, tb)
+
+	for k in hurt_ms.size():
+		if k < ceili(float(hurt_ms.size()) * 0.5):
+			tw.raiders.on_hit(hurt_ms[k])   # the guards and the player hurt half of them
+
+	for k in 3:
+		if k < hurt_ms.size():
+			tw.raiders.on_death(int(hurt_ms[k]["id"]), hurt_ms[k])   # and kill three: one rout only
+			tw.animals.erase(int(hurt_ms[k]["id"]))
+
+	hour = 12.0
+	run(tw, 600.0)
+	check(not tw.raiders.bands.has(tb) and ends == [["tw", "won", want_n]], "driven off: the town raid is won, once (%s)" % str(ends))
+	hour = 0.0
+	ends.clear()
+	tw.raiders._last_town_raid.clear()
+	tw.raiders.dens.clear()   # the routed band's den is quiet now: a fresh one for the next band
+	tw.raiders._maybe_town_band(players)
+	var tb2: int = tw.raiders.bands.keys()[0] if not tw.raiders.bands.is_empty() else 0
+
+	for _k in 2400:
+		tw.raiders.tick(0.25)
+
+		if tw.raiders.bands.has(tb2) and bool(tw.raiders.bands[tb2].get("raided", false)):
+			break
+
+	hour = 12.0
+	run(tw, 600.0)
+	check(tb2 != 0 and not tw.raiders.bands.has(tb2) and ends.size() == 1 and str(ends[0][1]) == "lost", "a band that raided and went home strong: lost (%s)" % str(ends))
+	# Called off: the only player walks away before it breaks cover; and nothing is paid or taken.
+	ends.clear()
+	tw.raiders._last_town_raid.clear()
+	tw.raiders.dens.clear()
+	tw.raiders._maybe_town_band(players)
+	var tb3: int = tw.raiders.bands.keys()[0] if not tw.raiders.bands.is_empty() else 0
+	player(400.0, 0.0)
+	run(tw, 1.0)
+	check(tb3 != 0 and (not tw.raiders.bands.has(tb3) or str(tw.raiders.bands[tb3]["phase"]) == "leave"), "nobody near the town any more: the band calls it off")
+	run(tw, 900.0)
+	check(not tw.raiders.bands.has(tb3) and ends.is_empty(), "a band that never broke cover: no loot and no loss (%s)" % str(ends))
+	player(0.0, 0.0)
+
 	print("test_goblin_raiders: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)
-
-
-# Goblin raids on the town (TODO.md G4; animals.json raiders.town): a richer town draws a bigger band; a beaten town raid leaves copper coins
-# where it was, once; a band beaten away from a town leaves none.
-func _town_raid_checks() -> void:
-	var t = make()
-	player(0.0, 0.0)
-	var r: Dictionary = t.cfg["raiders"]
-	var span: Array = r["band_size"]
-	var extra_max: int = int(r["town"]["extra_max"])
-	check(t.raiders.town_size({}) == 0, "outside a town: the usual random band")
-	var poor: int = t.raiders.town_size({"id": "t1", "funds_copper": 0})
-	var rich: int = t.raiders.town_size({"id": "t1", "funds_copper": 1000000})
-	check(poor >= int(span[0]) and poor <= int(span[1]), "a poor town: a usual band (%d)" % poor)
-	check(rich >= int(span[0]) + extra_max and rich <= int(span[1]) + extra_max, "a rich town: up to extra_max more goblins (%d)" % rich)
-
-	var drops: Array = []
-	t.drop_loot = func(number, count, pos): drops.append([number, count, pos])
-	t.raiders.coin_number = 7
-	var bid: int = t.raiders.spawn_band(60.0, 0.0, 1, 4)
-	t.raiders.bands[bid]["town"] = "t1"
-	var size: int = int(t.raiders.bands[bid]["size"])
-	var left: Array = members(t, bid)
-	t.damage(int(left[0]["id"]), 100.0, 1)
-	t.damage(int(left[1]["id"]), 100.0, 1)
-	var per: Array = r["town"]["loot_copper"]
-	check(drops.size() == 1 and flat(drops[0][2], left[1]["pos"]) < 0.1, "by the fight, where the last one fell")
-	check(drops.size() == 1 and int(drops[0][0]) == 7 and int(drops[0][1]) >= size * int(per[0]) and int(drops[0][1]) <= size * int(per[1]), "a beaten town raid leaves copper coins (%s, band of %d)" % [str(drops), size])
-	run(t, 60.0)
-	check(drops.size() == 1, "only once, however the band ends")
-
-	drops.clear()
-	var away: int = t.raiders.spawn_band(-60.0, 0.0, 1, 4)
-	var them: Array = members(t, away)
-	t.damage(int(them[0]["id"]), 100.0, 1)
-	t.damage(int(them[1]["id"]), 100.0, 1)
-	check(drops.is_empty(), "a band beaten away from a town leaves no coins")
-
-	# The real trigger: at night a player inside a rich town draws a band tagged for the town, bigger by extra_max.
-	var u = make()
-	player(0.0, 0.0)
-	u.cfg["raiders"]["raid_chance"] = 1.0
-	u.raiders.town_at = func(_x, _z): return {"id": "t1", "funds_copper": 1000000}
-	u.raiders._maybe_band(u.raiders._infos())
-	var tagged: Array = u.raiders.bands.values().filter(func(b): return str(b.get("town", "")) == "t1")
-	check(tagged.size() == 1 and int(tagged[0]["size"]) >= int(span[0]) + extra_max, "a player in a rich town draws a bigger town band (%s)" % str(tagged.map(func(b): return b["size"])))
