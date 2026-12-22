@@ -1902,8 +1902,11 @@ func press_f(now_ms: int) -> void:
 # its name box; else the storage beside you opens with the cursor there. The server's chest_info says if this player may name it.
 func name_key() -> void:
 	if chest_mode:
+		chest_tab = true   # a station window on its Craft tab: the store's tab holds the name box
+		_show_tab()
+
 		if not _container_part.focus_name():
-			_on_notice("Only the owner or their clan can name this.")
+			_on_notice(_no_name_note())
 		return
 
 	var best: int = _container_near()
@@ -1913,6 +1916,10 @@ func name_key() -> void:
 
 	_ask_open(best)
 	_name_after_open = true
+
+
+func _no_name_note() -> String:
+	return "Only the owner or their clan can name this." if chest_id >= 0 and _world.has(chest_id) and _is_chest(int(_world[chest_id]["state"])) else "You can't name this one."   # a worn pack or a fire's store has no name
 
 
 func open_container() -> bool:
@@ -6323,7 +6330,7 @@ func _on_chest_info(id: int, keep_out: bool, may_set: bool) -> void:
 			_name_after_open = false
 
 			if not _container_part.focus_name():
-				_on_notice("Only the owner or their clan can name this.")
+				_on_notice(_no_name_note())
 
 
 # The open container's "keep out" tick (the owner only; the server checks and answers with chest_info).
