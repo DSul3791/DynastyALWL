@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c4r0u5rdo8t28"
-valid=false
+path="res://.godot/imported/hum_m_broad.glb-b63349dc12b5027b910acf799c5d0ff8.scn"
 
 [deps]
 
 source_file="res://assets/character/Players/hum_m_broad.glb"
+dest_files=["res://.godot/imported/hum_m_broad.glb-b63349dc12b5027b910acf799c5d0ff8.scn"]
 
 [params]
 

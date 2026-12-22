@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://27oa48dm6qfu"
-valid=false
+path="res://.godot/imported/advanced_backpack_Image_0.jpg-65d146b470188139ecb70e38a319a829.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "58f1a2fa4d2713d8ec525b5dea2856c4"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/advanced_backpack_Image_0.jpg"
+dest_files=["res://.godot/imported/advanced_backpack_Image_0.jpg-65d146b470188139ecb70e38a319a829.ctex"]
 
 [params]
 

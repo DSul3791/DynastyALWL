@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ba21bkqgqq7xh"
-valid=false
+path="res://.godot/imported/quenchbell_heads_Image_0.jpg-c95fe1a776dc6d1f2cfec4bd75f5e237.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "6e1f2f08ef5c5bdb19cb2c5cfb7c7915"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/quenchbell_heads_Image_0.jpg"
+dest_files=["res://.godot/imported/quenchbell_heads_Image_0.jpg-c95fe1a776dc6d1f2cfec4bd75f5e237.ctex"]
 
 [params]
 

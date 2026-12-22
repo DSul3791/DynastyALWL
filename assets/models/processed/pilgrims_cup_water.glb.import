@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d2tstlu4idauj"
-valid=false
+path="res://.godot/imported/pilgrims_cup_water.glb-6c954c7527ac4ed90a13ac0b71c66fb7.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/pilgrims_cup_water.glb"
+dest_files=["res://.godot/imported/pilgrims_cup_water.glb-6c954c7527ac4ed90a13ac0b71c66fb7.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bcrys547blaob"
-valid=false
+path="res://.godot/imported/strawberries_Image_0.jpg-65c6325202b9ae056ced2f7ea91c7eaa.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "e77244e50f834e6112fb3752bad37457"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/strawberries_Image_0.jpg"
+dest_files=["res://.godot/imported/strawberries_Image_0.jpg-65c6325202b9ae056ced2f7ea91c7eaa.ctex"]
 
 [params]
 

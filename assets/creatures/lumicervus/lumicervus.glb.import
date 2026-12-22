@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dsbi7x25dvjps"
-valid=false
+path="res://.godot/imported/lumicervus.glb-802cedce33cda452ca9ca1c2e4df007d.scn"
 
 [deps]
 
 source_file="res://assets/creatures/lumicervus/lumicervus.glb"
+dest_files=["res://.godot/imported/lumicervus.glb-802cedce33cda452ca9ca1c2e4df007d.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://hmsqhowslqem"
-valid=false
+path="res://.godot/imported/oven.glb-a63ff220d73ebbfa7ffc39c60b3992cd.scn"
 
 [deps]
 
 source_file="res://assets/models/stations_more/oven.glb"
+dest_files=["res://.godot/imported/oven.glb-a63ff220d73ebbfa7ffc39c60b3992cd.scn"]
 
 [params]
 

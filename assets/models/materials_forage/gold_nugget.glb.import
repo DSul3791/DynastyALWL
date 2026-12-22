@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dqrudgq2bpfes"
-valid=false
+path="res://.godot/imported/gold_nugget.glb-1706c21bda1d5f814b91e2c56effeb7b.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/gold_nugget.glb"
+dest_files=["res://.godot/imported/gold_nugget.glb-1706c21bda1d5f814b91e2c56effeb7b.scn"]
 
 [params]
 

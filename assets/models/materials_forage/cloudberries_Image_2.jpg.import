@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c1iqa7r80kvdv"
-valid=false
+path="res://.godot/imported/cloudberries_Image_2.jpg-2f961986215d2fc8076746f83633e8e0.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "2170cb44c2f68423a43492c4d1085c17"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/cloudberries_Image_2.jpg"
+dest_files=["res://.godot/imported/cloudberries_Image_2.jpg-2f961986215d2fc8076746f83633e8e0.ctex"]
 
 [params]
 

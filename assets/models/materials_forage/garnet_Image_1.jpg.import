@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://chntuv1n4mseb"
-valid=false
+path="res://.godot/imported/garnet_Image_1.jpg-0c597d63802cbbda8395528efa5663e6.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "2fc4a37410f0e7a947d632d57baabfe5"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/garnet_Image_1.jpg"
+dest_files=["res://.godot/imported/garnet_Image_1.jpg-0c597d63802cbbda8395528efa5663e6.ctex"]
 
 [params]
 

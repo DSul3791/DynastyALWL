@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://0gjp5bfpwlk6"
-valid=false
+path="res://.godot/imported/maple_keys_Image_1.jpg-6b5e1cb3e0276eca3f3c102e81942cd1.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "e5afac1af38651e5da3ead25681c61bd"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/maple_keys_Image_1.jpg"
+dest_files=["res://.godot/imported/maple_keys_Image_1.jpg-6b5e1cb3e0276eca3f3c102e81942cd1.ctex"]
 
 [params]
 

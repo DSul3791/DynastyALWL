@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b25d1rbam0fpn"
-valid=false
+path="res://.godot/imported/ornate_table_Image_2.jpg-d041b58b0f485ed8c69d9e2b2ba32527.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "34b58e0bf44ae2c29d18b3bb18333518"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/furniture/ornate_table_Image_2.jpg"
+dest_files=["res://.godot/imported/ornate_table_Image_2.jpg-d041b58b0f485ed8c69d9e2b2ba32527.ctex"]
 
 [params]
 

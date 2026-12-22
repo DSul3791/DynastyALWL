@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://nl13o65cnjvx"
-valid=false
+path="res://.godot/imported/wooden_lantern_dark.glb-672c3e6b7137b1f74c593eb7eb1bb67e.scn"
 
 [deps]
 
 source_file="res://assets/models/hand_gear/wooden_lantern_dark.glb"
+dest_files=["res://.godot/imported/wooden_lantern_dark.glb-672c3e6b7137b1f74c593eb7eb1bb67e.scn"]
 
 [params]
 

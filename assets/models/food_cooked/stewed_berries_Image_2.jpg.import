@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d3aw8b2qhyxt6"
-valid=false
+path="res://.godot/imported/stewed_berries_Image_2.jpg-7d0520090f4fabc8d38967236d2392bd.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "889bf0b3ea787e5fb61a874e65f0c95f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/stewed_berries_Image_2.jpg"
+dest_files=["res://.godot/imported/stewed_berries_Image_2.jpg-7d0520090f4fabc8d38967236d2392bd.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4b4d2f6bfrd3"
-valid=false
+path="res://.godot/imported/sea_water_Image_0.jpg-419c96fa34cab56149466773c2c560bc.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "5f41773a41159e0aaea834b26ab4ff25"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/sea_water_Image_0.jpg"
+dest_files=["res://.godot/imported/sea_water_Image_0.jpg-419c96fa34cab56149466773c2c560bc.ctex"]
 
 [params]
 

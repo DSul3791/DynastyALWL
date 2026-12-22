@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b7xoytughpat"
-valid=false
+path="res://.godot/imported/wild_carrot_roots_Image_0.jpg-214b92d1bff48ca2d7f29fd05aff992f.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "cfbc3a88c3182224ad4b02df558e12ff"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/wild_carrot_roots_Image_0.jpg"
+dest_files=["res://.godot/imported/wild_carrot_roots_Image_0.jpg-214b92d1bff48ca2d7f29fd05aff992f.ctex"]
 
 [params]
 

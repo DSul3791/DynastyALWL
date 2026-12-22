@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://6qwshshrs50o"
-valid=false
+path="res://.godot/imported/stomach_tea.glb-5d9a0594722fffe425351f76dd1f9135.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/stomach_tea.glb"
+dest_files=["res://.godot/imported/stomach_tea.glb-5d9a0594722fffe425351f76dd1f9135.scn"]
 
 [params]
 

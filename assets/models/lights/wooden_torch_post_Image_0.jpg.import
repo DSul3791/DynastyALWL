@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c7jpx5jqd5uxl"
-valid=false
+path="res://.godot/imported/wooden_torch_post_Image_0.jpg-c36db7d0d1b0ab0ba0ec9d2029f152ed.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b240d467ae9933be3d29527f677f5f9e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/lights/wooden_torch_post_Image_0.jpg"
+dest_files=["res://.godot/imported/wooden_torch_post_Image_0.jpg-c36db7d0d1b0ab0ba0ec9d2029f152ed.ctex"]
 
 [params]
 

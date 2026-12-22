@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://by3qu74jft8u"
-valid=false
+path="res://.godot/imported/lumber_hearthwood.glb-ff6d52590cd60a1728c2d8c3dfd0bfe4.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_hearthwood.glb"
+dest_files=["res://.godot/imported/lumber_hearthwood.glb-ff6d52590cd60a1728c2d8c3dfd0bfe4.scn"]
 
 [params]
 

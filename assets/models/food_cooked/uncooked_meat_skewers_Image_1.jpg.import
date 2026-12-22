@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cev6ldb70eo0h"
-valid=false
+path="res://.godot/imported/uncooked_meat_skewers_Image_1.jpg-13855be6a1fd284b658aa473e448ec76.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a133c9f75857e697fc5a43bbfa49dc45"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/uncooked_meat_skewers_Image_1.jpg"
+dest_files=["res://.godot/imported/uncooked_meat_skewers_Image_1.jpg-13855be6a1fd284b658aa473e448ec76.ctex"]
 
 [params]
 

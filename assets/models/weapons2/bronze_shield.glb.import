@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://7p5xlqpq86gl"
-valid=false
+path="res://.godot/imported/bronze_shield.glb-ac66ed5cd0bf7591fcfe268d48954fd2.scn"
 
 [deps]
 
 source_file="res://assets/models/weapons2/bronze_shield.glb"
+dest_files=["res://.godot/imported/bronze_shield.glb-ac66ed5cd0bf7591fcfe268d48954fd2.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bwpxlshlekyrl"
-valid=false
+path="res://.godot/imported/engineered_pillar.glb-176c2b7e38cdff0f86cdd7d2846adf4b.scn"
 
 [deps]
 
 source_file="res://assets/models/building_concrete/engineered_pillar.glb"
+dest_files=["res://.godot/imported/engineered_pillar.glb-176c2b7e38cdff0f86cdd7d2846adf4b.scn"]
 
 [params]
 

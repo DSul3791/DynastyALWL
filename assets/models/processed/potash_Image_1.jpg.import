@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://chd21j0t0jdy2"
-valid=false
+path="res://.godot/imported/potash_Image_1.jpg-b0baee2d35278d90d878d55607371251.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "9a346ff987aecb1d795351526918d252"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/potash_Image_1.jpg"
+dest_files=["res://.godot/imported/potash_Image_1.jpg-b0baee2d35278d90d878d55607371251.ctex"]
 
 [params]
 

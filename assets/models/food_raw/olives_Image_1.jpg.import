@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4ma1kmf07sw8"
-valid=false
+path="res://.godot/imported/olives_Image_1.jpg-d3c6bb469e72a506198e2771d8cce2f1.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "208e427231f3b1c85525093f6ae9c306"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/olives_Image_1.jpg"
+dest_files=["res://.godot/imported/olives_Image_1.jpg-d3c6bb469e72a506198e2771d8cce2f1.ctex"]
 
 [params]
 

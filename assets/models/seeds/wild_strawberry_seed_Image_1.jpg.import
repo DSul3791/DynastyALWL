@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://v0b5l55jsxb7"
-valid=false
+path="res://.godot/imported/wild_strawberry_seed_Image_1.jpg-1c124493d486381e8b3432f245b6b13a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "754f917e0a762e938986117e5d5738c6"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/wild_strawberry_seed_Image_1.jpg"
+dest_files=["res://.godot/imported/wild_strawberry_seed_Image_1.jpg-1c124493d486381e8b3432f245b6b13a.ctex"]
 
 [params]
 

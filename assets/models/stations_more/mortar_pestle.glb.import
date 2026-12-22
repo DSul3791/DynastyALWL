@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cxg61rhqmgff5"
-valid=false
+path="res://.godot/imported/mortar_pestle.glb-caebb459b2a54f86b7ab73e7e9ab6784.scn"
 
 [deps]
 
 source_file="res://assets/models/stations_more/mortar_pestle.glb"
+dest_files=["res://.godot/imported/mortar_pestle.glb-caebb459b2a54f86b7ab73e7e9ab6784.scn"]
 
 [params]
 

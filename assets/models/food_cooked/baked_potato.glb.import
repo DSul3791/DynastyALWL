@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d1w4xcce0txin"
-valid=false
+path="res://.godot/imported/baked_potato.glb-4cdd6b3b440c65aad1db69d54cab0a7e.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/baked_potato.glb"
+dest_files=["res://.godot/imported/baked_potato.glb-4cdd6b3b440c65aad1db69d54cab0a7e.scn"]
 
 [params]
 

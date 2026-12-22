@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dc7jk3anf3tut"
-valid=false
+path="res://.godot/imported/flint_Image_2.jpg-15b28ec83721cdc696db9466280fa3dd.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f103942c35293d424582196e6e4cbbf5"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/flint_Image_2.jpg"
+dest_files=["res://.godot/imported/flint_Image_2.jpg-15b28ec83721cdc696db9466280fa3dd.ctex"]
 
 [params]
 

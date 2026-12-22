@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://71j7wxdwwe5n"
-valid=false
+path="res://.godot/imported/SK_Mammoth_2.png-44e2d2b601f3c2da61edb52b86a8b985.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "6c581fd6bcdbd19cd351fbc14e2b7d63"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/animals/mammoth/SK_Mammoth_2.png"
+dest_files=["res://.godot/imported/SK_Mammoth_2.png-44e2d2b601f3c2da61edb52b86a8b985.ctex"]
 
 [params]
 

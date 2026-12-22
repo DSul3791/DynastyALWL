@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4ilpihowhy0y"
-valid=false
+path="res://.godot/imported/tanglewort_vines_Image_1.jpg-20b0bd3f2f42380f8bd9e6471d7321cb.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b222329397bb22e1f2d31ac60453543e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/tanglewort_vines_Image_1.jpg"
+dest_files=["res://.godot/imported/tanglewort_vines_Image_1.jpg-20b0bd3f2f42380f8bd9e6471d7321cb.ctex"]
 
 [params]
 

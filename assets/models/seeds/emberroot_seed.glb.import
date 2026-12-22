@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b02u17fjdw32"
-valid=false
+path="res://.godot/imported/emberroot_seed.glb-36e8a80a82f6f81e0fe13485bddf806a.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/emberroot_seed.glb"
+dest_files=["res://.godot/imported/emberroot_seed.glb-36e8a80a82f6f81e0fe13485bddf806a.scn"]
 
 [params]
 

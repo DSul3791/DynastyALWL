@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://7wtcejs80c48"
-valid=false
+path="res://.godot/imported/steel_shield_Image_0.jpg-b06a99f31b8bef9990a7f8a9f0ee7789.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f2217f3cb989bc6d8342a5fad721c721"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons2/steel_shield_Image_0.jpg"
+dest_files=["res://.godot/imported/steel_shield_Image_0.jpg-b06a99f31b8bef9990a7f8a9f0ee7789.ctex"]
 
 [params]
 

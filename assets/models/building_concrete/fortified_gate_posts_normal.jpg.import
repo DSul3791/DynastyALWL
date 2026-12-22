@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ddy7esdvdhllf"
-valid=false
+path="res://.godot/imported/fortified_gate_posts_normal.jpg-abb046b291b19fc27739ebb50576a288.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "861d78a07ee5de855b8210c2fea40f93"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_concrete/fortified_gate_posts_normal.jpg"
+dest_files=["res://.godot/imported/fortified_gate_posts_normal.jpg-abb046b291b19fc27739ebb50576a288.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c4s7amk6i47ir"
-valid=false
+path="res://.godot/imported/SK_Rabbit.fbx-1b9b3ccfac33d188006acc00938d1b28.scn"
 
 [deps]
 
 source_file="res://assets/animals/rabbit/SK_Rabbit.fbx"
+dest_files=["res://.godot/imported/SK_Rabbit.fbx-1b9b3ccfac33d188006acc00938d1b28.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://f3j8afceiwnc"
-valid=false
+path="res://.godot/imported/sardine_Image_0.jpg-e69aab87303a83a181b588b89a43926b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "87d86ed46becc6c7015dca2c54bb12a9"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/sardine/sardine_Image_0.jpg"
+dest_files=["res://.godot/imported/sardine_Image_0.jpg-e69aab87303a83a181b588b89a43926b.ctex"]
 
 [params]
 

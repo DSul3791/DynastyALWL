@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dqufpuu4u7sn8"
-valid=false
+path="res://.godot/imported/hushfern_seed.glb-35b125dc3348e58d8ee7f985acd09048.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/hushfern_seed.glb"
+dest_files=["res://.godot/imported/hushfern_seed.glb-35b125dc3348e58d8ee7f985acd09048.scn"]
 
 [params]
 

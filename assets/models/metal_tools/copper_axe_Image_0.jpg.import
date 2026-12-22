@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0qtsbsbr343r"
-valid=false
+path="res://.godot/imported/copper_axe_Image_0.jpg-0e4a62ecdb7b92d6b9b7fb379a54b609.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "e2dec230156700b966f91e7b42289c11"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/metal_tools/copper_axe_Image_0.jpg"
+dest_files=["res://.godot/imported/copper_axe_Image_0.jpg-0e4a62ecdb7b92d6b9b7fb379a54b609.ctex"]
 
 [params]
 

@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bmt2x4nqaje38"
-valid=false
+path="res://.godot/imported/T_Rabbit.png-079d5e89c2b08923d411ad12b9920ee1.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/rabbit/Textures/T_Rabbit.png"
+dest_files=["res://.godot/imported/T_Rabbit.png-079d5e89c2b08923d411ad12b9920ee1.ctex"]
 
 [params]
 

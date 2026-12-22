@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dauh7ydujj6n"
-valid=false
+path="res://.godot/imported/puffball_Image_1.jpg-db345895b59aa2a96dfbcc086a28c31a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "059b503bc788b340bf61fea69faaf94c"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/puffball_Image_1.jpg"
+dest_files=["res://.godot/imported/puffball_Image_1.jpg-db345895b59aa2a96dfbcc086a28c31a.ctex"]
 
 [params]
 

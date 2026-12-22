@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cdi6mtsynpy7"
-valid=false
+path="res://.godot/imported/brick_roof_65_brick_roof_65_normal.jpg-f4dde52240ad30ca04f6414a71609385.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "2d288efb05bd04fb168563f71b8ac157"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_brick/brick_roof_65_brick_roof_65_normal.jpg"
+dest_files=["res://.godot/imported/brick_roof_65_brick_roof_65_normal.jpg-f4dde52240ad30ca04f6414a71609385.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c1evely3tspqr"
-valid=false
+path="res://.godot/imported/lumber_oak_Image_2.jpg-fa8b3a17fbf4976e1d750dac15564af9.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7d3e1529f92f9831e2bd412ff8800b26"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_oak_Image_2.jpg"
+dest_files=["res://.godot/imported/lumber_oak_Image_2.jpg-fa8b3a17fbf4976e1d750dac15564af9.ctex"]
 
 [params]
 

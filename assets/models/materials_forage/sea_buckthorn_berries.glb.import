@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b7cueyi6tf8ve"
-valid=false
+path="res://.godot/imported/sea_buckthorn_berries.glb-4ff4d1a7a90a66872e2116af49c808bb.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/sea_buckthorn_berries.glb"
+dest_files=["res://.godot/imported/sea_buckthorn_berries.glb-4ff4d1a7a90a66872e2116af49c808bb.scn"]
 
 [params]
 

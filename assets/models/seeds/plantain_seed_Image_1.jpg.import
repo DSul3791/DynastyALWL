@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dxgndl7fb22qj"
-valid=false
+path="res://.godot/imported/plantain_seed_Image_1.jpg-e4904572788948443127dffdb51e4c31.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "754f917e0a762e938986117e5d5738c6"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/plantain_seed_Image_1.jpg"
+dest_files=["res://.godot/imported/plantain_seed_Image_1.jpg-e4904572788948443127dffdb51e4c31.ctex"]
 
 [params]
 

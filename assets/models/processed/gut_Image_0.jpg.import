@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dxf5umgx3tnjh"
-valid=false
+path="res://.godot/imported/gut_Image_0.jpg-ec0f5cbd401bfe9ab8930949dadb80c8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "1a948745a83600277d1e2d5d3d85c6d7"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/gut_Image_0.jpg"
+dest_files=["res://.godot/imported/gut_Image_0.jpg-ec0f5cbd401bfe9ab8930949dadb80c8.ctex"]
 
 [params]
 

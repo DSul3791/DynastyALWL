@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dgr5ba525lb1t"
-valid=false
+path="res://.godot/imported/haws_Image_2.jpg-b17588513968e38c7b9c46902e2494ba.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "70dfb16a7e0a61713d187e53ca64a6fa"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/haws_Image_2.jpg"
+dest_files=["res://.godot/imported/haws_Image_2.jpg-b17588513968e38c7b9c46902e2494ba.ctex"]
 
 [params]
 

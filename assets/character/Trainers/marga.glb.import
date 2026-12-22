@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://gbgjoc120vga"
-valid=false
+path="res://.godot/imported/marga.glb-76a976669f5af00be4c06961dabd08af.scn"
 
 [deps]
 
 source_file="res://assets/character/Trainers/marga.glb"
+dest_files=["res://.godot/imported/marga.glb-76a976669f5af00be4c06961dabd08af.scn"]
 
 [params]
 

@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bdxtir76rsgf4"
-valid=false
+path="res://.godot/imported/T_Donkey_1_Body.png-164d7ba009543e85f7bad8c362511e09.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/donkey_2/Textures/T_Donkey_1_Body.png"
+dest_files=["res://.godot/imported/T_Donkey_1_Body.png-164d7ba009543e85f7bad8c362511e09.ctex"]
 
 [params]
 

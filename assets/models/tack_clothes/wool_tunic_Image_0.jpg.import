@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dxl47yuevhcfo"
-valid=false
+path="res://.godot/imported/wool_tunic_Image_0.jpg-c69c2ade62bc05c0c749ad4477c00a98.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "fde730199eb871d02c2dbee54e8a87cf"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/wool_tunic_Image_0.jpg"
+dest_files=["res://.godot/imported/wool_tunic_Image_0.jpg-c69c2ade62bc05c0c749ad4477c00a98.ctex"]
 
 [params]
 

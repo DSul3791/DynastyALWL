@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b2enks0p714nx"
-valid=false
+path="res://.godot/imported/ore_wagon.glb-6f171d3fb61da826e51e5c377b58d59a.scn"
 
 [deps]
 
 source_file="res://assets/props/caravan/ore_wagon.glb"
+dest_files=["res://.godot/imported/ore_wagon.glb-6f171d3fb61da826e51e5c377b58d59a.scn"]
 
 [params]
 

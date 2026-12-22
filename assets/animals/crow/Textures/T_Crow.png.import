@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bcp76ebytq7yl"
-valid=false
+path="res://.godot/imported/T_Crow.png-487e798ecb19c493a92afa70625bfa3b.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/crow/Textures/T_Crow.png"
+dest_files=["res://.godot/imported/T_Crow.png-487e798ecb19c493a92afa70625bfa3b.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dtn51xxhdw2xp"
-valid=false
+path="res://.godot/imported/hook.glb-a6b9cbdd5fa50aa139bc02599bd5bc06.scn"
 
 [deps]
 
 source_file="res://assets/models/hand_gear/hook.glb"
+dest_files=["res://.godot/imported/hook.glb-a6b9cbdd5fa50aa139bc02599bd5bc06.scn"]
 
 [params]
 

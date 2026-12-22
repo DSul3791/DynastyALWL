@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cfy2snt8o0m1x"
-valid=false
+path="res://.godot/imported/caligofelis_Image_0.jpg-bc55022fb8f1f8f3465fcb1627199759.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "4df6c204095d5711427fcb0ab308cc82"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/caligofelis/caligofelis_Image_0.jpg"
+dest_files=["res://.godot/imported/caligofelis_Image_0.jpg-bc55022fb8f1f8f3465fcb1627199759.ctex"]
 
 [params]
 

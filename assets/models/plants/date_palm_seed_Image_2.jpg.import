@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bu6j4754ev4n4"
-valid=false
+path="res://.godot/imported/date_palm_seed_Image_2.jpg-799b69e38f9998833aee8ec3df2f9911.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "46dd939d9bf94dceb16c779ed1df929b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/date_palm_seed_Image_2.jpg"
+dest_files=["res://.godot/imported/date_palm_seed_Image_2.jpg-799b69e38f9998833aee8ec3df2f9911.ctex"]
 
 [params]
 

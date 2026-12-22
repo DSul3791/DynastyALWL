@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ccb1vlkkigx3p"
-valid=false
+path="res://.godot/imported/cactus_seed.glb-f3b75123235b230ffcf6aa47498a91f9.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/cactus_seed.glb"
+dest_files=["res://.godot/imported/cactus_seed.glb-f3b75123235b230ffcf6aa47498a91f9.scn"]
 
 [params]
 

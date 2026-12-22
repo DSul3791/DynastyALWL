@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c62cwa1h5me4a"
-valid=false
+path="res://.godot/imported/engineered_window.glb-186fb42778bdd31ec10ba4b200152292.scn"
 
 [deps]
 
 source_file="res://assets/models/building_concrete/engineered_window.glb"
+dest_files=["res://.godot/imported/engineered_window.glb-186fb42778bdd31ec10ba4b200152292.scn"]
 
 [params]
 

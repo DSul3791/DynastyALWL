@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c8wpenw4c2qly"
-valid=false
+path="res://.godot/imported/obsidian_Image_0.jpg-055ca23c681eb0cf5409fea07f48a1fb.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "558c172f1e065443264abf3d76e3f85a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/obsidian_Image_0.jpg"
+dest_files=["res://.godot/imported/obsidian_Image_0.jpg-055ca23c681eb0cf5409fea07f48a1fb.ctex"]
 
 [params]
 

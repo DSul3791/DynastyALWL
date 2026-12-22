@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://di8m8ebr6vumx"
-valid=false
+path="res://.godot/imported/charcuterie_board_Image_1.jpg-05abd8265667e2fa5408044cf2f9654d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a40191f6ae392cd2c76bd676df0a7ab4"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/charcuterie_board_Image_1.jpg"
+dest_files=["res://.godot/imported/charcuterie_board_Image_1.jpg-05abd8265667e2fa5408044cf2f9654d.ctex"]
 
 [params]
 

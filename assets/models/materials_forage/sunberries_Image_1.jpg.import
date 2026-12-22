@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crrudidsrdp65"
-valid=false
+path="res://.godot/imported/sunberries_Image_1.jpg-bdf585fbb0bd5b7e90f63d758bf190df.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "5523de1b055cb0a08ea2a108fbfdcc48"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/sunberries_Image_1.jpg"
+dest_files=["res://.godot/imported/sunberries_Image_1.jpg-bdf585fbb0bd5b7e90f63d758bf190df.ctex"]
 
 [params]
 

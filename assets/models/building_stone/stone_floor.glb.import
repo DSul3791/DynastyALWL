@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cwbltinalym7r"
-valid=false
+path="res://.godot/imported/stone_floor.glb-940083410bd3fec47749190f5a342fa6.scn"
 
 [deps]
 
 source_file="res://assets/models/building_stone/stone_floor.glb"
+dest_files=["res://.godot/imported/stone_floor.glb-940083410bd3fec47749190f5a342fa6.scn"]
 
 [params]
 

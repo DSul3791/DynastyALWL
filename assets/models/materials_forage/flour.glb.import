@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ilfubnjsnbdc"
-valid=false
+path="res://.godot/imported/flour.glb-1a59b47288477ae15568f68c28fe21eb.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/flour.glb"
+dest_files=["res://.godot/imported/flour.glb-1a59b47288477ae15568f68c28fe21eb.scn"]
 
 [params]
 

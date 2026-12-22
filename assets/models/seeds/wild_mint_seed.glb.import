@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bcj0tbruyod7w"
-valid=false
+path="res://.godot/imported/wild_mint_seed.glb-ba57ef17c5c273357fc0b4fb847a27f9.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/wild_mint_seed.glb"
+dest_files=["res://.godot/imported/wild_mint_seed.glb-ba57ef17c5c273357fc0b4fb847a27f9.scn"]
 
 [params]
 

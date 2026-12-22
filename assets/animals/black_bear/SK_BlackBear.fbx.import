@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b0pc1f3ev8sv5"
-valid=false
+path="res://.godot/imported/SK_BlackBear.fbx-09ad4fd8f8de6a9ecea0302355ca2d61.scn"
 
 [deps]
 
 source_file="res://assets/animals/black_bear/SK_BlackBear.fbx"
+dest_files=["res://.godot/imported/SK_BlackBear.fbx-09ad4fd8f8de6a9ecea0302355ca2d61.scn"]
 
 [params]
 

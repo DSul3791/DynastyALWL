@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://xf5bf1k3ehxj"
-valid=false
+path="res://.godot/imported/magic_tonic_Image_0.jpg-8137773681aba07b2a8a00ae9cdb7d7a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "6b1aa57a634be2900bc58e5bfe77a7ee"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/magic_tonic_Image_0.jpg"
+dest_files=["res://.godot/imported/magic_tonic_Image_0.jpg-8137773681aba07b2a8a00ae9cdb7d7a.ctex"]
 
 [params]
 

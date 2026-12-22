@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dj36ylo6eopsm"
-valid=false
+path="res://.godot/imported/thatch_fence_thatch_fence_base.jpg-c7c06c0aa0f3d9337ba139b2040cc09b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "e067c28d7c6e9dd0ab6a87620f25fdf4"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_thatch/thatch_fence_thatch_fence_base.jpg"
+dest_files=["res://.godot/imported/thatch_fence_thatch_fence_base.jpg-c7c06c0aa0f3d9337ba139b2040cc09b.ctex"]
 
 [params]
 

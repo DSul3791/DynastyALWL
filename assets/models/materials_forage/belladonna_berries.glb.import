@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ckdv0ykjg16rn"
-valid=false
+path="res://.godot/imported/belladonna_berries.glb-ce62eaf09669db97c1d73030798f3276.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/belladonna_berries.glb"
+dest_files=["res://.godot/imported/belladonna_berries.glb-ce62eaf09669db97c1d73030798f3276.scn"]
 
 [params]
 

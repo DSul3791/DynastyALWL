@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cquvcsr50cqby"
-valid=false
+path="res://.godot/imported/lumber_birch_Image_0.jpg-91736496743865eb8ef71d42ac186f59.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "82bc869978a16f19a9261f958621ff8e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_birch_Image_0.jpg"
+dest_files=["res://.godot/imported/lumber_birch_Image_0.jpg-91736496743865eb8ef71d42ac186f59.ctex"]
 
 [params]
 

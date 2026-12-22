@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://8o7cy21dqngb"
-valid=false
+path="res://.godot/imported/henbane_seeds_Image_0.jpg-22585829ea9d74818064c417b5cb03eb.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "db9e46b9138d57c496fc8909aa333c04"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/henbane_seeds_Image_0.jpg"
+dest_files=["res://.godot/imported/henbane_seeds_Image_0.jpg-22585829ea9d74818064c417b5cb03eb.ctex"]
 
 [params]
 

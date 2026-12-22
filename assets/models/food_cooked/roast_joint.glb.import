@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dse6dpdk5l5u8"
-valid=false
+path="res://.godot/imported/roast_joint.glb-ad9dce7d081af1a37990eb697e9d5f1b.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/roast_joint.glb"
+dest_files=["res://.godot/imported/roast_joint.glb-ad9dce7d081af1a37990eb697e9d5f1b.scn"]
 
 [params]
 

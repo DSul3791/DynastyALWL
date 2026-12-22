@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bold7acfk87xl"
-valid=false
+path="res://.godot/imported/sunsilver_vine_seed_Image_2.jpg-b04720db8b901b3c2c71f59ef63267cd.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b761eb8a4db3d1feb7671444e931dc08"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/sunsilver_vine_seed_Image_2.jpg"
+dest_files=["res://.godot/imported/sunsilver_vine_seed_Image_2.jpg-b04720db8b901b3c2c71f59ef63267cd.ctex"]
 
 [params]
 

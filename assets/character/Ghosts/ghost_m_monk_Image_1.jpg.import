@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://hwf63fpvhs6x"
-valid=false
+path="res://.godot/imported/ghost_m_monk_Image_1.jpg-fc2e89736939d7932527eedc47b971d1.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b93791b06d40f9d2de50c8bd6b70de6e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Ghosts/ghost_m_monk_Image_1.jpg"
+dest_files=["res://.godot/imported/ghost_m_monk_Image_1.jpg-fc2e89736939d7932527eedc47b971d1.ctex"]
 
 [params]
 

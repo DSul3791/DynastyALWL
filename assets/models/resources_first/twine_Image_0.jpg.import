@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c40eqxd0vng8v"
-valid=false
+path="res://.godot/imported/twine_Image_0.jpg-83c1b249e0ef23ad1f839eeb32526e09.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "adfe482535a98bfdaf8e1e39789cf237"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/resources_first/twine_Image_0.jpg"
+dest_files=["res://.godot/imported/twine_Image_0.jpg-83c1b249e0ef23ad1f839eeb32526e09.ctex"]
 
 [params]
 

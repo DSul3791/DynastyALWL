@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://diwp64paxwx24"
-valid=false
+path="res://.godot/imported/bramble_seed.glb-f9acf7ffa87a4689d8c9c6225def9457.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/bramble_seed.glb"
+dest_files=["res://.godot/imported/bramble_seed.glb-f9acf7ffa87a4689d8c9c6225def9457.scn"]
 
 [params]
 

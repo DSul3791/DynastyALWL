@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dajxuqpk8egv3"
-valid=false
+path="res://.godot/imported/hide_hood.glb-d3c00b7ced9d0801cfa4226f1529b464.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/hide_hood.glb"
+dest_files=["res://.godot/imported/hide_hood.glb-d3c00b7ced9d0801cfa4226f1529b464.scn"]
 
 [params]
 

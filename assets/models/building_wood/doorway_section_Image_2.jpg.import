@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cp8gwm1cfjfr7"
-valid=false
+path="res://.godot/imported/doorway_section_Image_2.jpg-38e04310b6e90584809f9c3190c4701c.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c4c39d4922bc0f1bf51940841705bab8"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_wood/doorway_section_Image_2.jpg"
+dest_files=["res://.godot/imported/doorway_section_Image_2.jpg-38e04310b6e90584809f9c3190c4701c.ctex"]
 
 [params]
 

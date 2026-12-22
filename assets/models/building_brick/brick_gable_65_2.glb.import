@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dd76h2ys46ynn"
-valid=false
+path="res://.godot/imported/brick_gable_65_2.glb-51bc624b410f2e00858d75af2b3cfccf.scn"
 
 [deps]
 
 source_file="res://assets/models/building_brick/brick_gable_65_2.glb"
+dest_files=["res://.godot/imported/brick_gable_65_2.glb-51bc624b410f2e00858d75af2b3cfccf.scn"]
 
 [params]
 

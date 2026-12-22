@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://0xyq0jdc7hsd"
-valid=false
+path="res://.godot/imported/herb_antidote.glb-e4dd0c30609022556cd5aa3dec572821.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/herb_antidote.glb"
+dest_files=["res://.godot/imported/herb_antidote.glb-e4dd0c30609022556cd5aa3dec572821.scn"]
 
 [params]
 

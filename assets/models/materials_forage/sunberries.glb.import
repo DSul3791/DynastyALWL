@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ds2buhgflvuxb"
-valid=false
+path="res://.godot/imported/sunberries.glb-15c19f8ecae010e9068743b2aa8fe496.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/sunberries.glb"
+dest_files=["res://.godot/imported/sunberries.glb-15c19f8ecae010e9068743b2aa8fe496.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://vfld40iiuogk"
-valid=false
+path="res://.godot/imported/loom.glb-1e37d322aa6ab4d155345074028448f3.scn"
 
 [deps]
 
 source_file="res://assets/models/stations_more/loom.glb"
+dest_files=["res://.godot/imported/loom.glb-1e37d322aa6ab4d155345074028448f3.scn"]
 
 [params]
 

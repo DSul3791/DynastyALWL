@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bi2pmp2aypmvp"
-valid=false
+path="res://.godot/imported/comfrey_leaves_Image_2.jpg-6e2d87051575d78b535c7014e655867f.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "8e6848878a29fd84ab7dcf1b066fdf4f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/comfrey_leaves_Image_2.jpg"
+dest_files=["res://.godot/imported/comfrey_leaves_Image_2.jpg-6e2d87051575d78b535c7014e655867f.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://btevlomqxhtg8"
-valid=false
+path="res://.godot/imported/beam_scots_pine.glb-daea4ad38d8ec2097f16eed8b05f20ad.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_scots_pine.glb"
+dest_files=["res://.godot/imported/beam_scots_pine.glb-daea4ad38d8ec2097f16eed8b05f20ad.scn"]
 
 [params]
 

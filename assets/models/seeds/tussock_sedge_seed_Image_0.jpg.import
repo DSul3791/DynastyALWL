@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cc5jh0vk70pnr"
-valid=false
+path="res://.godot/imported/tussock_sedge_seed_Image_0.jpg-091f552995218b3f63b934a1080e94f2.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "8a7ef3c871168885508f8ac38c710c3a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/tussock_sedge_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/tussock_sedge_seed_Image_0.jpg-091f552995218b3f63b934a1080e94f2.ctex"]
 
 [params]
 

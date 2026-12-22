@@ -3,7 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cfytdubng8duy"
-valid=false
+path.s3tc="res://.godot/imported/Hair_TopKnot_texture_0.png-5d65062c423426cc3d7825ef4e45adb8.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 generator_parameters={
 "md5": "7b4874e4addf308bc0fa4012c2efdb75"
 }
@@ -11,6 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Hair/Hair_TopKnot_texture_0.png"
+dest_files=["res://.godot/imported/Hair_TopKnot_texture_0.png-5d65062c423426cc3d7825ef4e45adb8.s3tc.ctex"]
 
 [params]
 

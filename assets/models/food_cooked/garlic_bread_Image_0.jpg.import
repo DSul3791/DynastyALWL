@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0repwcho8mle"
-valid=false
+path="res://.godot/imported/garlic_bread_Image_0.jpg-2b5c67dedbaf870033a1c57f7b7e1d3b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "313acf931ebce7f648d153f5ff771ba6"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/garlic_bread_Image_0.jpg"
+dest_files=["res://.godot/imported/garlic_bread_Image_0.jpg-2b5c67dedbaf870033a1c57f7b7e1d3b.ctex"]
 
 [params]
 

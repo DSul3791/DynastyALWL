@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://tkxm0ebiscob"
-valid=false
+path="res://.godot/imported/thorny_canes.glb-f912d6c1f3971b7fb89979c512803341.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/thorny_canes.glb"
+dest_files=["res://.godot/imported/thorny_canes.glb-f912d6c1f3971b7fb89979c512803341.scn"]
 
 [params]
 

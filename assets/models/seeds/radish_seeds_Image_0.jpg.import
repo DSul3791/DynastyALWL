@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cbw7jeevb82je"
-valid=false
+path="res://.godot/imported/radish_seeds_Image_0.jpg-0a085b5faa0fd96eedf1b68c14239d35.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "ef27eb9c38ae42b1a92f33d4a7ae1d27"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/radish_seeds_Image_0.jpg"
+dest_files=["res://.godot/imported/radish_seeds_Image_0.jpg-0a085b5faa0fd96eedf1b68c14239d35.ctex"]
 
 [params]
 

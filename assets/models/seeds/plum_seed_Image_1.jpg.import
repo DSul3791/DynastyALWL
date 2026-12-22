@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cqomvb6cjfnkm"
-valid=false
+path="res://.godot/imported/plum_seed_Image_1.jpg-110f983c8b1585aa88a327cbeb09c84d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "9e244f8e9b29ed3a12ed835d81a0e16d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/plum_seed_Image_1.jpg"
+dest_files=["res://.godot/imported/plum_seed_Image_1.jpg-110f983c8b1585aa88a327cbeb09c84d.ctex"]
 
 [params]
 

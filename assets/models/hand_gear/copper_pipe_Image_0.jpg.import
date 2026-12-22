@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://div66cp8x1yha"
-valid=false
+path="res://.godot/imported/copper_pipe_Image_0.jpg-c6da046cf770cd72ee5c01cc8de7f596.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "01b777dcebbfb24b6a7e9d0e06a2b33e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/copper_pipe_Image_0.jpg"
+dest_files=["res://.godot/imported/copper_pipe_Image_0.jpg-c6da046cf770cd72ee5c01cc8de7f596.ctex"]
 
 [params]
 

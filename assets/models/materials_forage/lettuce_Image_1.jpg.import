@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bjuk7ka7nghor"
-valid=false
+path="res://.godot/imported/lettuce_Image_1.jpg-7bea6bb2590974337863a3d616b0589a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "46661418b6f6e2f3630d0d9025077998"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/lettuce_Image_1.jpg"
+dest_files=["res://.godot/imported/lettuce_Image_1.jpg-7bea6bb2590974337863a3d616b0589a.ctex"]
 
 [params]
 

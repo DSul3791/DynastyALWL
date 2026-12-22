@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cycr838nktj5i"
-valid=false
+path="res://.godot/imported/fishing_rod_Image_2.jpg-535bffefe4a43bc3514923bb00e186c4.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c2d0a1a549801b4413f438d5edf38ff2"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/resources_first/fishing_rod_Image_2.jpg"
+dest_files=["res://.godot/imported/fishing_rod_Image_2.jpg-535bffefe4a43bc3514923bb00e186c4.ctex"]
 
 [params]
 

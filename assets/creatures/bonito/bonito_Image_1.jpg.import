@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dn7h5fsw3rmp7"
-valid=false
+path="res://.godot/imported/bonito_Image_1.jpg-71cd02673154add67e653f5ba456c30b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "69b2936b3c620b2147f291fb9c3aac9c"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/bonito/bonito_Image_1.jpg"
+dest_files=["res://.godot/imported/bonito_Image_1.jpg-71cd02673154add67e653f5ba456c30b.ctex"]
 
 [params]
 

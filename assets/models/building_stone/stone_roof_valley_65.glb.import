@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://svtotvwxa01e"
-valid=false
+path="res://.godot/imported/stone_roof_valley_65.glb-4b45568e0154dee98cfd120eb5bc024a.scn"
 
 [deps]
 
 source_file="res://assets/models/building_stone/stone_roof_valley_65.glb"
+dest_files=["res://.godot/imported/stone_roof_valley_65.glb-4b45568e0154dee98cfd120eb5bc024a.scn"]
 
 [params]
 

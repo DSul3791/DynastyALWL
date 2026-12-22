@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ck1coxghsuirx"
-valid=false
+path="res://.godot/imported/mango_seed.glb-ddce843eb51ff2c77427cf4fa3618567.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/mango_seed.glb"
+dest_files=["res://.godot/imported/mango_seed.glb-ddce843eb51ff2c77427cf4fa3618567.scn"]
 
 [params]
 

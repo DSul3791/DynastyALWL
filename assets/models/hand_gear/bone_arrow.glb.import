@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cyqgwgxd3afm2"
-valid=false
+path="res://.godot/imported/bone_arrow.glb-b1efb5e21f9411b82969fd34fc0d472a.scn"
 
 [deps]
 
 source_file="res://assets/models/hand_gear/bone_arrow.glb"
+dest_files=["res://.godot/imported/bone_arrow.glb-b1efb5e21f9411b82969fd34fc0d472a.scn"]
 
 [params]
 

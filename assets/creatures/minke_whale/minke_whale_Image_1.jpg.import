@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d3g52ak4r0x76"
-valid=false
+path="res://.godot/imported/minke_whale_Image_1.jpg-506ee8515ba102717871ac8856c31c5a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "830f4fdb5bb26b4275fd06b0d5842e95"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/minke_whale/minke_whale_Image_1.jpg"
+dest_files=["res://.godot/imported/minke_whale_Image_1.jpg-506ee8515ba102717871ac8856c31c5a.ctex"]
 
 [params]
 

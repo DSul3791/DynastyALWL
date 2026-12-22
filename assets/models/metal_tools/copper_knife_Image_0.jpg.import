@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ygkb812kvi86"
-valid=false
+path="res://.godot/imported/copper_knife_Image_0.jpg-77c1db908b8a3fff87d15ad15790fb89.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a5f6744d706756604962c81decfb408c"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/metal_tools/copper_knife_Image_0.jpg"
+dest_files=["res://.godot/imported/copper_knife_Image_0.jpg-77c1db908b8a3fff87d15ad15790fb89.ctex"]
 
 [params]
 

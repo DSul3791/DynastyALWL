@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cyjgbvx3modgs"
-valid=false
+path="res://.godot/imported/bluefin_tuna_Image_2.jpg-42303702e3cded4e096b80aef0db2c0c.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d39eb257942b3cc3cb3fd6c801beeaaa"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/bluefin_tuna/bluefin_tuna_Image_2.jpg"
+dest_files=["res://.godot/imported/bluefin_tuna_Image_2.jpg-42303702e3cded4e096b80aef0db2c0c.ctex"]
 
 [params]
 

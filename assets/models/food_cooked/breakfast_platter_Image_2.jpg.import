@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bffcsh32q78j5"
-valid=false
+path="res://.godot/imported/breakfast_platter_Image_2.jpg-6c4b1b21de93133f542fb9c5793fb7d4.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "fd3ebc7cd3044c95afa38712442c0158"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/breakfast_platter_Image_2.jpg"
+dest_files=["res://.godot/imported/breakfast_platter_Image_2.jpg-6c4b1b21de93133f542fb9c5793fb7d4.ctex"]
 
 [params]
 

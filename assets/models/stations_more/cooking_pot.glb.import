@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://181s77if30yb"
-valid=false
+path="res://.godot/imported/cooking_pot.glb-a86874f363891bfa1fb7780900c09cb9.scn"
 
 [deps]
 
 source_file="res://assets/models/stations_more/cooking_pot.glb"
+dest_files=["res://.godot/imported/cooking_pot.glb-a86874f363891bfa1fb7780900c09cb9.scn"]
 
 [params]
 

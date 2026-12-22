@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bmcvnuumx330b"
-valid=false
+path="res://.godot/imported/valerian_seed.glb-a7c1248dbfffec0ad819edd87696c3cb.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/valerian_seed.glb"
+dest_files=["res://.godot/imported/valerian_seed.glb-a7c1248dbfffec0ad819edd87696c3cb.scn"]
 
 [params]
 

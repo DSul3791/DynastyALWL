@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bt0s7cwb0b21e"
-valid=false
+path="res://.godot/imported/maple_keys.glb-91a2c3268e445416bd1eaef8184af81a.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/maple_keys.glb"
+dest_files=["res://.godot/imported/maple_keys.glb-91a2c3268e445416bd1eaef8184af81a.scn"]
 
 [params]
 

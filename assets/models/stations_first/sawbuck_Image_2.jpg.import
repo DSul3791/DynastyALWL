@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cpfvalrds3hde"
-valid=false
+path="res://.godot/imported/sawbuck_Image_2.jpg-4faeced4011ae84588557732c0de7e8f.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "fba71be87a0521d5d74152f6fc930efb"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_first/sawbuck_Image_2.jpg"
+dest_files=["res://.godot/imported/sawbuck_Image_2.jpg-4faeced4011ae84588557732c0de7e8f.ctex"]
 
 [params]
 

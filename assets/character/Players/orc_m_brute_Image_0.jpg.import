@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ckk3x10672a4y"
-valid=false
+path="res://.godot/imported/orc_m_brute_Image_0.jpg-4e64c2514f987be15902a9bd67e2c48d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "2d58f96cfbd293d7017b36550650262f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Players/orc_m_brute_Image_0.jpg"
+dest_files=["res://.godot/imported/orc_m_brute_Image_0.jpg-4e64c2514f987be15902a9bd67e2c48d.ctex"]
 
 [params]
 

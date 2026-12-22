@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://de5ak1lg4bm5b"
-valid=false
+path="res://.godot/imported/fodder.glb-cfc5be28fee2f5f50dfcb53945aa07bd.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/fodder.glb"
+dest_files=["res://.godot/imported/fodder.glb-cfc5be28fee2f5f50dfcb53945aa07bd.scn"]
 
 [params]
 

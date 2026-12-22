@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://3v1l7rgbi2v1"
-valid=false
+path="res://.godot/imported/angelica_seed.glb-a8ba9fc3307d2b56263ab25ae700e10e.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/angelica_seed.glb"
+dest_files=["res://.godot/imported/angelica_seed.glb-a8ba9fc3307d2b56263ab25ae700e10e.scn"]
 
 [params]
 

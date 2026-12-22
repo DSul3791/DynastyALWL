@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dyxsloqbh8qug"
-valid=false
+path="res://.godot/imported/axle_Image_0.jpg-1d8b1e955897062956a3b79b77b31984.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "9e83541165db6ddae313f8e20d250c3f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/axle_Image_0.jpg"
+dest_files=["res://.godot/imported/axle_Image_0.jpg-1d8b1e955897062956a3b79b77b31984.ctex"]
 
 [params]
 

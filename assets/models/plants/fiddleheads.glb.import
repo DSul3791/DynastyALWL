@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cd3oav5su0xfo"
-valid=false
+path="res://.godot/imported/fiddleheads.glb-25ee8a19c7aa233e50c47b9fd93dd0f5.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/fiddleheads.glb"
+dest_files=["res://.godot/imported/fiddleheads.glb-25ee8a19c7aa233e50c47b9fd93dd0f5.scn"]
 
 [params]
 

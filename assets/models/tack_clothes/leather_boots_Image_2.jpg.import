@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://85y8dxyp6vvc"
-valid=false
+path="res://.godot/imported/leather_boots_Image_2.jpg-790307a0c4faf93ebcc96fea10dc0e70.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d8a5e38c6a8c59807a3ea4c7e5308198"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/leather_boots_Image_2.jpg"
+dest_files=["res://.godot/imported/leather_boots_Image_2.jpg-790307a0c4faf93ebcc96fea10dc0e70.ctex"]
 
 [params]
 

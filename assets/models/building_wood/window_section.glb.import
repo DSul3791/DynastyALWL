@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cvxge2wsnwot6"
-valid=false
+path="res://.godot/imported/window_section.glb-239dbb459eacd7fdfc8fa28f5a1dd612.scn"
 
 [deps]
 
 source_file="res://assets/models/building_wood/window_section.glb"
+dest_files=["res://.godot/imported/window_section.glb-239dbb459eacd7fdfc8fa28f5a1dd612.scn"]
 
 [params]
 

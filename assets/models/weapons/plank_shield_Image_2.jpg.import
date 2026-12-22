@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dn6sxg0g4bn02"
-valid=false
+path="res://.godot/imported/plank_shield_Image_2.jpg-8b1017236240d18f4545362e4850828d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "383fc7e319e0bd88176da0b453742240"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons/plank_shield_Image_2.jpg"
+dest_files=["res://.godot/imported/plank_shield_Image_2.jpg-8b1017236240d18f4545362e4850828d.ctex"]
 
 [params]
 

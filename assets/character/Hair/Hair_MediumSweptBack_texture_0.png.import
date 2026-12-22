@@ -3,7 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://u36cs7j14uf5"
-valid=false
+path.s3tc="res://.godot/imported/Hair_MediumSweptBack_texture_0.png-81563bb171b86aa1512f84fcc754ead1.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 generator_parameters={
 "md5": "3c2e3a83aae835e9e098ad85b210ef0d"
 }
@@ -11,6 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Hair/Hair_MediumSweptBack_texture_0.png"
+dest_files=["res://.godot/imported/Hair_MediumSweptBack_texture_0.png-81563bb171b86aa1512f84fcc754ead1.s3tc.ctex"]
 
 [params]
 

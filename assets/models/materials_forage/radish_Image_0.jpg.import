@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://nianbfg566b4"
-valid=false
+path="res://.godot/imported/radish_Image_0.jpg-cf3101f99b978f9750b642ca2b91e1fe.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d34499935616c14f390c54501a8e6fd5"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/radish_Image_0.jpg"
+dest_files=["res://.godot/imported/radish_Image_0.jpg-cf3101f99b978f9750b642ca2b91e1fe.ctex"]
 
 [params]
 

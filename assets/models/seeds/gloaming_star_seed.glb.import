@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bbqwm7yy0jn7v"
-valid=false
+path="res://.godot/imported/gloaming_star_seed.glb-b81273e9bd6600569df8a52a31334145.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/gloaming_star_seed.glb"
+dest_files=["res://.godot/imported/gloaming_star_seed.glb-b81273e9bd6600569df8a52a31334145.scn"]
 
 [params]
 

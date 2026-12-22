@@ -3,7 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b2cw87smte7o6"
-valid=false
+path.s3tc="res://.godot/imported/Hair_Undercut_texture_0_metallic_roughness.png-3b8dd5f23bf8b8b6e183fd1dc1c71dfa.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 generator_parameters={
 "md5": "bd5192b21135ee4934f57b01ae8dd12f"
 }
@@ -11,6 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Hair/Hair_Undercut_texture_0_metallic_roughness.png"
+dest_files=["res://.godot/imported/Hair_Undercut_texture_0_metallic_roughness.png-3b8dd5f23bf8b8b6e183fd1dc1c71dfa.s3tc.ctex"]
 
 [params]
 

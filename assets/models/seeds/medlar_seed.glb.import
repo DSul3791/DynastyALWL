@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c2bhghu34hfmd"
-valid=false
+path="res://.godot/imported/medlar_seed.glb-80177e76ed259f34d7e9c0ae3c950f04.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/medlar_seed.glb"
+dest_files=["res://.godot/imported/medlar_seed.glb-80177e76ed259f34d7e9c0ae3c950f04.scn"]
 
 [params]
 

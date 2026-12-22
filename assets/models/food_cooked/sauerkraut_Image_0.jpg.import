@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dcf75rfyvynd1"
-valid=false
+path="res://.godot/imported/sauerkraut_Image_0.jpg-3794cac2fb2e334f32082bf693d5e717.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b15050951c632a8e849a06328dfec99f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/sauerkraut_Image_0.jpg"
+dest_files=["res://.godot/imported/sauerkraut_Image_0.jpg-3794cac2fb2e334f32082bf693d5e717.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c7g472cel3yt5"
-valid=false
+path="res://.godot/imported/echo_moss_seed_Image_0.jpg-fe14235bb4fc02b46af777bf618cca23.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "87292b48d987befa8b18d1b76fdaa825"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/echo_moss_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/echo_moss_seed_Image_0.jpg-fe14235bb4fc02b46af777bf618cca23.ctex"]
 
 [params]
 

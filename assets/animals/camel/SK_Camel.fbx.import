@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d3hylambhqd7k"
-valid=false
+path="res://.godot/imported/SK_Camel.fbx-69b71b53199cb04dd0b45ddd510809ec.scn"
 
 [deps]
 
 source_file="res://assets/animals/camel/SK_Camel.fbx"
+dest_files=["res://.godot/imported/SK_Camel.fbx-69b71b53199cb04dd0b45ddd510809ec.scn"]
 
 [params]
 

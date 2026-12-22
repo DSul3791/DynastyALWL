@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://exsle4yerk2d"
-valid=false
+path="res://.godot/imported/linen_headwrap_Image_0.jpg-fd23fd3a8d89cdbba16d39acc93bed0f.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "e2543848ef96f59cdb90afa4d0f1b83a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/linen_headwrap_Image_0.jpg"
+dest_files=["res://.godot/imported/linen_headwrap_Image_0.jpg-fd23fd3a8d89cdbba16d39acc93bed0f.ctex"]
 
 [params]
 

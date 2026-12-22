@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0mgyai7ecjqn"
-valid=false
+path="res://.godot/imported/Mammoth_Head.png-29783671c3295eef49bdcee7842db170.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/mammoth/Textures/Mammoth_Head.png"
+dest_files=["res://.godot/imported/Mammoth_Head.png-29783671c3295eef49bdcee7842db170.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ckcdbfh3hamd4"
-valid=false
+path="res://.godot/imported/handcart_Image_0.jpg-2091acbf07ce8cefe86cf0610aeb7ffc.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b4cceae9200768fc0ee4da2a8f82c34a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/farm_cages/handcart_Image_0.jpg"
+dest_files=["res://.godot/imported/handcart_Image_0.jpg-2091acbf07ce8cefe86cf0610aeb7ffc.ctex"]
 
 [params]
 

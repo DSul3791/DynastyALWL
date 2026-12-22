@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://do32fl1a4mhlh"
-valid=false
+path="res://.godot/imported/gold_dragon_rest.glb-b66f8c5563b5fc616c4d9faf798cebd4.scn"
 
 [deps]
 
 source_file="res://assets/creatures/gold_dragon/gold_dragon_rest.glb"
+dest_files=["res://.godot/imported/gold_dragon_rest.glb-b66f8c5563b5fc616c4d9faf798cebd4.scn"]
 
 [params]
 

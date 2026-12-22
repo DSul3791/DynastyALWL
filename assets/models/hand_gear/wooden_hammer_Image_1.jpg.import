@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ykceyt52ar1c"
-valid=false
+path="res://.godot/imported/wooden_hammer_Image_1.jpg-0019e27eaa9fe988dbda391fae399827.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7eabb8a81a2c0e415505a6b6194ee1f0"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/wooden_hammer_Image_1.jpg"
+dest_files=["res://.godot/imported/wooden_hammer_Image_1.jpg-0019e27eaa9fe988dbda391fae399827.ctex"]
 
 [params]
 

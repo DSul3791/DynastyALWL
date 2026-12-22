@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://do7kmowkub0hj"
-valid=false
+path="res://.godot/imported/baked_potato_Image_0.jpg-d531c522df1c5212774697423763b571.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "6f044f18362c7c0e039610797931d5bc"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/baked_potato_Image_0.jpg"
+dest_files=["res://.godot/imported/baked_potato_Image_0.jpg-d531c522df1c5212774697423763b571.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c0nu857bv1imf"
-valid=false
+path="res://.godot/imported/heavy_leather.glb-2cf28656e58caa54d1b1f0dbddf59f6a.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/heavy_leather.glb"
+dest_files=["res://.godot/imported/heavy_leather.glb-2cf28656e58caa54d1b1f0dbddf59f6a.scn"]
 
 [params]
 

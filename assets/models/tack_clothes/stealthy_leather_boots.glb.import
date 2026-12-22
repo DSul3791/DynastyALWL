@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://h1dppc71vnn5"
-valid=false
+path="res://.godot/imported/stealthy_leather_boots.glb-731de565829e2bafe10a747fec7e459c.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/stealthy_leather_boots.glb"
+dest_files=["res://.godot/imported/stealthy_leather_boots.glb-731de565829e2bafe10a747fec7e459c.scn"]
 
 [params]
 

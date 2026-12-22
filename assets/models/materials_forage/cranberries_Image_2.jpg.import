@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cwntb05qmdaxi"
-valid=false
+path="res://.godot/imported/cranberries_Image_2.jpg-4bac60003d483766db39d633fba92c1f.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "40db6186fe2161d6724864bc5fb0480f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/cranberries_Image_2.jpg"
+dest_files=["res://.godot/imported/cranberries_Image_2.jpg-4bac60003d483766db39d633fba92c1f.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://fsodwsn7oacq"
-valid=false
+path="res://.godot/imported/crude_chair_Image_0.jpg-c751940791994bd4941c4bb56b555634.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d38314b1a10e7d2db4566e9aeebba407"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/furniture/crude_chair_Image_0.jpg"
+dest_files=["res://.godot/imported/crude_chair_Image_0.jpg-c751940791994bd4941c4bb56b555634.ctex"]
 
 [params]
 

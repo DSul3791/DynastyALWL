@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cs0l3mpghyoeb"
-valid=false
+path="res://.godot/imported/wooden_crate.glb-2e0f5fc381982b722cdbb79da69805c8.scn"
 
 [deps]
 
 source_file="res://assets/models/storage/wooden_crate.glb"
+dest_files=["res://.godot/imported/wooden_crate.glb-2e0f5fc381982b722cdbb79da69805c8.scn"]
 
 [params]
 

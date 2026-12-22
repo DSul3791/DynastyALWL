@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://4fgwewlhi3y0"
-valid=false
+path="res://.godot/imported/T_Calf.png-515519ce5a0c13ed6766492bd72d29f5.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/calf/Textures/T_Calf.png"
+dest_files=["res://.godot/imported/T_Calf.png-515519ce5a0c13ed6766492bd72d29f5.ctex"]
 
 [params]
 

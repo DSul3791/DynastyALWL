@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dj81l8vw168kf"
-valid=false
+path="res://.godot/imported/fibre_sandals.glb-c15690f979b5df710645a99e3cb68389.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/fibre_sandals.glb"
+dest_files=["res://.godot/imported/fibre_sandals.glb-c15690f979b5df710645a99e3cb68389.scn"]
 
 [params]
 

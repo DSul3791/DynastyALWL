@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dkrerhc867cs2"
-valid=false
+path="res://.godot/imported/cabbage_Image_2.jpg-d70abd164d41460f414aa51acb3902c1.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "173298cf28af16a42c4f383349c16979"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/cabbage_Image_2.jpg"
+dest_files=["res://.godot/imported/cabbage_Image_2.jpg-d70abd164d41460f414aa51acb3902c1.ctex"]
 
 [params]
 

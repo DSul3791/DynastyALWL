@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://k6mo4oj543nk"
-valid=false
+path="res://.godot/imported/cadoc_Image_1.jpg-e1f73e2ee273e3066969f2fd1d4cd474.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "71fa39af3ffc5785751d4a029dbe5a2b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Trainers/cadoc_Image_1.jpg"
+dest_files=["res://.godot/imported/cadoc_Image_1.jpg-e1f73e2ee273e3066969f2fd1d4cd474.ctex"]
 
 [params]
 

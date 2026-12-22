@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bmssa0tt44kkq"
-valid=false
+path="res://.godot/imported/aquila_Image_2.jpg-439cf7519c12a1c23cb9981539600177.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "0e57dd4ee5c91a1fb64a21ec0ea8eb93"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/aquila/aquila_Image_2.jpg"
+dest_files=["res://.godot/imported/aquila_Image_2.jpg-439cf7519c12a1c23cb9981539600177.ctex"]
 
 [params]
 

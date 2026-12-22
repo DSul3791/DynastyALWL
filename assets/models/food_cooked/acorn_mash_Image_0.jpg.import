@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cpo52kkmo1ok"
-valid=false
+path="res://.godot/imported/acorn_mash_Image_0.jpg-e374eb8525176442e46d2d8b14a63a04.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "e8fac0ce41f99ac6644efb29e657cfea"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/acorn_mash_Image_0.jpg"
+dest_files=["res://.godot/imported/acorn_mash_Image_0.jpg-e374eb8525176442e46d2d8b14a63a04.ctex"]
 
 [params]
 

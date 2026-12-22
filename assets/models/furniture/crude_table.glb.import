@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dfn8g8bk66lam"
-valid=false
+path="res://.godot/imported/crude_table.glb-f390a8a2746eb45f2043431d0de49b9e.scn"
 
 [deps]
 
 source_file="res://assets/models/furniture/crude_table.glb"
+dest_files=["res://.godot/imported/crude_table.glb-f390a8a2746eb45f2043431d0de49b9e.scn"]
 
 [params]
 

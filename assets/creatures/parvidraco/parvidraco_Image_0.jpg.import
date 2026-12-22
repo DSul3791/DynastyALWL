@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bstua2w5w54cx"
-valid=false
+path="res://.godot/imported/parvidraco_Image_0.jpg-decc7085c91079d316b6d16c43ae3a60.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "3fa2cfabfc103f9448d176103b65d12a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/parvidraco/parvidraco_Image_0.jpg"
+dest_files=["res://.godot/imported/parvidraco_Image_0.jpg-decc7085c91079d316b6d16c43ae3a60.ctex"]
 
 [params]
 

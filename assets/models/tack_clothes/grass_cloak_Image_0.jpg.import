@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://m85dyx62eax2"
-valid=false
+path="res://.godot/imported/grass_cloak_Image_0.jpg-3dce57da34f4d9fd5e8bca2dc8b94144.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "3845ff18a0a9a654dface56d460335c0"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/grass_cloak_Image_0.jpg"
+dest_files=["res://.godot/imported/grass_cloak_Image_0.jpg-3dce57da34f4d9fd5e8bca2dc8b94144.ctex"]
 
 [params]
 

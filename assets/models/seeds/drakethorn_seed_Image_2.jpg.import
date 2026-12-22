@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bq6yjs5d87dti"
-valid=false
+path="res://.godot/imported/drakethorn_seed_Image_2.jpg-127f6945b8d38082ba80d83c50c39526.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "47673aee560a3e002055b544daf16e97"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/drakethorn_seed_Image_2.jpg"
+dest_files=["res://.godot/imported/drakethorn_seed_Image_2.jpg-127f6945b8d38082ba80d83c50c39526.ctex"]
 
 [params]
 

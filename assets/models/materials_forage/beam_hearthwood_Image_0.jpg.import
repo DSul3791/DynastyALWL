@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://br46wrs1e3ot6"
-valid=false
+path="res://.godot/imported/beam_hearthwood_Image_0.jpg-921e161ef20f62a7ae7c820e9c21dfad.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "59047004cc63d5ad1edbf148c5501901"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_hearthwood_Image_0.jpg"
+dest_files=["res://.godot/imported/beam_hearthwood_Image_0.jpg-921e161ef20f62a7ae7c820e9c21dfad.ctex"]
 
 [params]
 

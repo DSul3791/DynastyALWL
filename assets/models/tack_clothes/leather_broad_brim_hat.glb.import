@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b2ovcn7wj4oiv"
-valid=false
+path="res://.godot/imported/leather_broad_brim_hat.glb-2d39af59c8d63fd8741844423499822e.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/leather_broad_brim_hat.glb"
+dest_files=["res://.godot/imported/leather_broad_brim_hat.glb-2d39af59c8d63fd8741844423499822e.scn"]
 
 [params]
 

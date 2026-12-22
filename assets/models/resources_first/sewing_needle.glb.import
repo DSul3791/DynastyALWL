@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://h3xr5nu0et3e"
-valid=false
+path="res://.godot/imported/sewing_needle.glb-729e718d40ab6c4c9072903d7cd788ca.scn"
 
 [deps]
 
 source_file="res://assets/models/resources_first/sewing_needle.glb"
+dest_files=["res://.godot/imported/sewing_needle.glb-729e718d40ab6c4c9072903d7cd788ca.scn"]
 
 [params]
 

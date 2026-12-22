@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dq52ynhp5ly3i"
-valid=false
+path="res://.godot/imported/wooden_lamp_post.glb-d179b5d05a720e2826462c79db07b755.scn"
 
 [deps]
 
 source_file="res://assets/models/lights/wooden_lamp_post.glb"
+dest_files=["res://.godot/imported/wooden_lamp_post.glb-d179b5d05a720e2826462c79db07b755.scn"]
 
 [params]
 

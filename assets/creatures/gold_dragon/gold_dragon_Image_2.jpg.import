@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://h1cr4yo7b2uv"
-valid=false
+path="res://.godot/imported/gold_dragon_Image_2.jpg-ce3e1fef4d10b3532bf11f1922d3c7ba.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c8776d077ddbc443b1ac8209bab70dc1"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/gold_dragon/gold_dragon_Image_2.jpg"
+dest_files=["res://.godot/imported/gold_dragon_Image_2.jpg-ce3e1fef4d10b3532bf11f1922d3c7ba.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1b4l2mv1jrrf"
-valid=false
+path="res://.godot/imported/sevenyear_lily_seed_Image_1.jpg-7a80799260ec02dd8564924d878d8162.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "754f917e0a762e938986117e5d5738c6"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/sevenyear_lily_seed_Image_1.jpg"
+dest_files=["res://.godot/imported/sevenyear_lily_seed_Image_1.jpg-7a80799260ec02dd8564924d878d8162.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cd5ep8x5rngxx"
-valid=false
+path="res://.godot/imported/torch_doused_Image_1.jpg-a6a766525411640e7ee9f1f509fd05c7.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d4b3a7b038888bde35b7a2c1be43292e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/torch_doused_Image_1.jpg"
+dest_files=["res://.godot/imported/torch_doused_Image_1.jpg-a6a766525411640e7ee9f1f509fd05c7.ctex"]
 
 [params]
 

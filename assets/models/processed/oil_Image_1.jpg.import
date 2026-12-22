@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dv4lyxgy2lyfk"
-valid=false
+path="res://.godot/imported/oil_Image_1.jpg-32c93a5ede6db8d71bb55ca8db54d25e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "07160f0babdf914ac82d2b929eac6c2d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/oil_Image_1.jpg"
+dest_files=["res://.godot/imported/oil_Image_1.jpg-32c93a5ede6db8d71bb55ca8db54d25e.ctex"]
 
 [params]
 

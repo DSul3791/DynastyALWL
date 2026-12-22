@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bc0qqgxb5ouwn"
-valid=false
+path="res://.godot/imported/steel_half_plate_Image_0.jpg-e59f05c886cdab863dec630b070eb741.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "4b2208b493fcd6e4ee91da07ea256483"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/steel_half_plate_Image_0.jpg"
+dest_files=["res://.godot/imported/steel_half_plate_Image_0.jpg-e59f05c886cdab863dec630b070eb741.ctex"]
 
 [params]
 

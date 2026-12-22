@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://t60tl7x8kgyk"
-valid=false
+path="res://.godot/imported/hazelnuts_roasted_Image_2.jpg-fc3e11060cf42537de72ed5ef0c0e3ed.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "37e4bcaf3e00cdffe55f70a4d469ca1b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/hazelnuts_roasted_Image_2.jpg"
+dest_files=["res://.godot/imported/hazelnuts_roasted_Image_2.jpg-fc3e11060cf42537de72ed5ef0c0e3ed.ctex"]
 
 [params]
 

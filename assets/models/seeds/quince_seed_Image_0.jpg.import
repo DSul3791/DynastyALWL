@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://xxex0osx1ql5"
-valid=false
+path="res://.godot/imported/quince_seed_Image_0.jpg-eaa6ac9e29d6dda8f59ad9c66616e11b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "8bd64b32e2435c4645f215ffdf0e6518"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/quince_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/quince_seed_Image_0.jpg-eaa6ac9e29d6dda8f59ad9c66616e11b.ctex"]
 
 [params]
 

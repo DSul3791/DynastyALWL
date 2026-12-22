@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://0tj7aqle387e"
-valid=false
+path="res://.godot/imported/wooden_shovel_large.glb-d45c078af4ef7f257f4031cbc4a96adc.scn"
 
 [deps]
 
 source_file="res://assets/models/hand_gear/wooden_shovel_large.glb"
+dest_files=["res://.godot/imported/wooden_shovel_large.glb-d45c078af4ef7f257f4031cbc4a96adc.scn"]
 
 [params]
 

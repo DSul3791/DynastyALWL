@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cf887krektdy0"
-valid=false
+path="res://.godot/imported/chelonia.glb-f69fb1bc44c194a6bc4e33833c057cac.scn"
 
 [deps]
 
 source_file="res://assets/creatures/chelonia/chelonia.glb"
+dest_files=["res://.godot/imported/chelonia.glb-f69fb1bc44c194a6bc4e33833c057cac.scn"]
 
 [params]
 

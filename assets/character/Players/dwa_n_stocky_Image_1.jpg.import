@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bcvuticfqew7r"
-valid=false
+path="res://.godot/imported/dwa_n_stocky_Image_1.jpg-c21a2fe8852616740b027462072f44ab.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "22fd5b363487de851246cb735ffdb4ec"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Players/dwa_n_stocky_Image_1.jpg"
+dest_files=["res://.godot/imported/dwa_n_stocky_Image_1.jpg-c21a2fe8852616740b027462072f44ab.ctex"]
 
 [params]
 

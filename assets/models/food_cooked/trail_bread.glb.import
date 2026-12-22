@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://rta5wiam0o65"
-valid=false
+path="res://.godot/imported/trail_bread.glb-11ace20753f583df4a8f9099b336609f.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/trail_bread.glb"
+dest_files=["res://.godot/imported/trail_bread.glb-11ace20753f583df4a8f9099b336609f.scn"]
 
 [params]
 

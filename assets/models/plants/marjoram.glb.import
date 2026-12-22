@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b04ogl7hq3ffb"
-valid=false
+path="res://.godot/imported/marjoram.glb-8abf75d19cc6113fb1498c23129469c9.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/marjoram.glb"
+dest_files=["res://.godot/imported/marjoram.glb-8abf75d19cc6113fb1498c23129469c9.scn"]
 
 [params]
 

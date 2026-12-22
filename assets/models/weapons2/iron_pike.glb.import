@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c4da02wc0o3vt"
-valid=false
+path="res://.godot/imported/iron_pike.glb-2dacee3509e50e98a53df9528a906372.scn"
 
 [deps]
 
 source_file="res://assets/models/weapons2/iron_pike.glb"
+dest_files=["res://.godot/imported/iron_pike.glb-2dacee3509e50e98a53df9528a906372.scn"]
 
 [params]
 

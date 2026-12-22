@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dbvn7yx8xwedq"
-valid=false
+path="res://.godot/imported/great_white_shark_Image_1.jpg-d51ad65f19f9f985b72000b16815ec7d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "0f9fb73edb328ae131a80adf595170f1"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/great_white_shark/great_white_shark_Image_1.jpg"
+dest_files=["res://.godot/imported/great_white_shark_Image_1.jpg-d51ad65f19f9f985b72000b16815ec7d.ctex"]
 
 [params]
 

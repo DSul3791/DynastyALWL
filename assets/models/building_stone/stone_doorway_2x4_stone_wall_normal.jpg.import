@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bgcnf0ox6xu66"
-valid=false
+path="res://.godot/imported/stone_doorway_2x4_stone_wall_normal.jpg-f3269e4ea624578d9772cf64ce63dedc.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "fbad6a78cd85ec646193b2324049853a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_stone/stone_doorway_2x4_stone_wall_normal.jpg"
+dest_files=["res://.godot/imported/stone_doorway_2x4_stone_wall_normal.jpg-f3269e4ea624578d9772cf64ce63dedc.ctex"]
 
 [params]
 

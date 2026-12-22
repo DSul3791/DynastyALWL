@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bp3srj3v2mps7"
-valid=false
+path="res://.godot/imported/roving_gob_stocky_f.glb-437eea647338e723656b6214e95576ff.scn"
 
 [deps]
 
 source_file="res://assets/creatures/roving_goblin/roving_gob_stocky_f.glb"
+dest_files=["res://.godot/imported/roving_gob_stocky_f.glb-437eea647338e723656b6214e95576ff.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://beyq7gp402bqw"
-valid=false
+path="res://.godot/imported/mortar_pestle_Image_1.jpg-ee3ee7ee46e4e89555f6416c69fde832.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7bdfffa96dc7d8082b01638490c959f1"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_more/mortar_pestle_Image_1.jpg"
+dest_files=["res://.godot/imported/mortar_pestle_Image_1.jpg-ee3ee7ee46e4e89555f6416c69fde832.ctex"]
 
 [params]
 

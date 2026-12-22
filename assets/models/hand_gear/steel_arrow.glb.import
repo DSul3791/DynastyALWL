@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b073hlw1cb2l0"
-valid=false
+path="res://.godot/imported/steel_arrow.glb-7083f620ceb041b8a2f709321cd934e0.scn"
 
 [deps]
 
 source_file="res://assets/models/hand_gear/steel_arrow.glb"
+dest_files=["res://.godot/imported/steel_arrow.glb-7083f620ceb041b8a2f709321cd934e0.scn"]
 
 [params]
 

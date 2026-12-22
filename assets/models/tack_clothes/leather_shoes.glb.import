@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bvgj8hr35s053"
-valid=false
+path="res://.godot/imported/leather_shoes.glb-df56683e45608892cad4957f1ff9c552.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/leather_shoes.glb"
+dest_files=["res://.godot/imported/leather_shoes.glb-df56683e45608892cad4957f1ff9c552.scn"]
 
 [params]
 

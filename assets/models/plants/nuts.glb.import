@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://chmxprj2r56jg"
-valid=false
+path="res://.godot/imported/nuts.glb-b5860f2c86e6ec7506d14daaf991ab36.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/nuts.glb"
+dest_files=["res://.godot/imported/nuts.glb-b5860f2c86e6ec7506d14daaf991ab36.scn"]
 
 [params]
 

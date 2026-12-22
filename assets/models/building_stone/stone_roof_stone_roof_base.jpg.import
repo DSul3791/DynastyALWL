@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dlboce1q7vt3h"
-valid=false
+path="res://.godot/imported/stone_roof_stone_roof_base.jpg-c753e8d5721d80e9d7d563ebd5ce892a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f7d2265b5fce0e3fb29a5d2317669ffc"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_stone/stone_roof_stone_roof_base.jpg"
+dest_files=["res://.godot/imported/stone_roof_stone_roof_base.jpg-c753e8d5721d80e9d7d563ebd5ce892a.ctex"]
 
 [params]
 

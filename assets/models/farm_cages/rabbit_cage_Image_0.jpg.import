@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dj7u6sgl4rm44"
-valid=false
+path="res://.godot/imported/rabbit_cage_Image_0.jpg-dde1d8f007075c06eb21af2fd81df1eb.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "570f98b34e084df1785f24c3ad2450c2"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/farm_cages/rabbit_cage_Image_0.jpg"
+dest_files=["res://.godot/imported/rabbit_cage_Image_0.jpg-dde1d8f007075c06eb21af2fd81df1eb.ctex"]
 
 [params]
 

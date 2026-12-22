@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://be063k7ham0yv"
-valid=false
+path="res://.godot/imported/samphire_Image_1.jpg-2553baa64586fcdb1396b8c5c434dace.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "476ced4b6bd021a583edc9cff1ed36f4"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/samphire_Image_1.jpg"
+dest_files=["res://.godot/imported/samphire_Image_1.jpg-2553baa64586fcdb1396b8c5c434dace.ctex"]
 
 [params]
 

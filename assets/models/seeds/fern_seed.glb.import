@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dw5otkn7m3mlj"
-valid=false
+path="res://.godot/imported/fern_seed.glb-3cf20d62d2624d4c13649a1bbb652677.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/fern_seed.glb"
+dest_files=["res://.godot/imported/fern_seed.glb-3cf20d62d2624d4c13649a1bbb652677.scn"]
 
 [params]
 

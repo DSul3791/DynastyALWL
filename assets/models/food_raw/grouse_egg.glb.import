@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dp42s36pnkuyg"
-valid=false
+path="res://.godot/imported/grouse_egg.glb-f7d8a327ec23ab8622562482829fccde.scn"
 
 [deps]
 
 source_file="res://assets/models/food_raw/grouse_egg.glb"
+dest_files=["res://.godot/imported/grouse_egg.glb-f7d8a327ec23ab8622562482829fccde.scn"]
 
 [params]
 

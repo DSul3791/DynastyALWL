@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1dt566jyihy5"
-valid=false
+path="res://.godot/imported/sinew_Image_2.jpg-1d394f1a66faf66f4de7968218cab3dd.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f856e41707270b82aaa5707061226ee5"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/sinew_Image_2.jpg"
+dest_files=["res://.godot/imported/sinew_Image_2.jpg-1d394f1a66faf66f4de7968218cab3dd.ctex"]
 
 [params]
 

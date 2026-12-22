@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://m84xfs3nnq2v"
-valid=false
+path="res://.godot/imported/iron_lantern_Image_1.jpg-d9d95c4c3b61dcfa6884b0157add0378.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a69012c5c6097f796bd18f264d26248e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/lights/iron_lantern_Image_1.jpg"
+dest_files=["res://.godot/imported/iron_lantern_Image_1.jpg-d9d95c4c3b61dcfa6884b0157add0378.ctex"]
 
 [params]
 

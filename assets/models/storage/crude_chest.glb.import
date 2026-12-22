@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ccu11cytk85hc"
-valid=false
+path="res://.godot/imported/crude_chest.glb-aa3a2664e320839f384ad3349e56bdb2.scn"
 
 [deps]
 
 source_file="res://assets/models/storage/crude_chest.glb"
+dest_files=["res://.godot/imported/crude_chest.glb-aa3a2664e320839f384ad3349e56bdb2.scn"]
 
 [params]
 

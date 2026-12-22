@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b4sl740lea0cw"
-valid=false
+path="res://.godot/imported/chestnut_cakes_Image_0.jpg-831c585f36923057b15855d93a456bb8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "86639d62d6399bb734acfb8913cf4430"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/chestnut_cakes_Image_0.jpg"
+dest_files=["res://.godot/imported/chestnut_cakes_Image_0.jpg-831c585f36923057b15855d93a456bb8.ctex"]
 
 [params]
 

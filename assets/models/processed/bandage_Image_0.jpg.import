@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://xny4p4co3r54"
-valid=false
+path="res://.godot/imported/bandage_Image_0.jpg-4ee919102b1b31545f5fc7fbea42f07a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "fb10fbcf5d01711dcfd55c703df2839c"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/bandage_Image_0.jpg"
+dest_files=["res://.godot/imported/bandage_Image_0.jpg-4ee919102b1b31545f5fc7fbea42f07a.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://md54omejtous"
-valid=false
+path="res://.godot/imported/herring_Image_2.jpg-657613670c3c3a8dd1c1305d5abd7512.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "25d839120fa840e5ca65d679a0f46a99"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/herring_Image_2.jpg"
+dest_files=["res://.godot/imported/herring_Image_2.jpg-657613670c3c3a8dd1c1305d5abd7512.ctex"]
 
 [params]
 

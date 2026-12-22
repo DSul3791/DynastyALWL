@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://30elkk1b7koe"
-valid=false
+path="res://.godot/imported/SK_Donkey.fbx-7e8a79d5ab08b41d65e64fb92e603e83.scn"
 
 [deps]
 
 source_file="res://assets/animals/donkey/SK_Donkey.fbx"
+dest_files=["res://.godot/imported/SK_Donkey.fbx-7e8a79d5ab08b41d65e64fb92e603e83.scn"]
 
 [params]
 

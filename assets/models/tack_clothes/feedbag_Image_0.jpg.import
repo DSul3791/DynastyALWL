@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b388cncruv3si"
-valid=false
+path="res://.godot/imported/feedbag_Image_0.jpg-b085698bc5282d6b29c71ad7e56bc718.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f0a9d4f4de11099e98ca2c9702361aa6"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/feedbag_Image_0.jpg"
+dest_files=["res://.godot/imported/feedbag_Image_0.jpg-b085698bc5282d6b29c71ad7e56bc718.ctex"]
 
 [params]
 

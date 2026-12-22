@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://burhc0bjik4i8"
-valid=false
+path="res://.godot/imported/fortified_pillar.glb-b8831d8597eea78505d55c36cddd622f.scn"
 
 [deps]
 
 source_file="res://assets/models/building_concrete/fortified_pillar.glb"
+dest_files=["res://.godot/imported/fortified_pillar.glb-b8831d8597eea78505d55c36cddd622f.scn"]
 
 [params]
 

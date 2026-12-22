@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cmsrsbg7wlxml"
-valid=false
+path="res://.godot/imported/coconut_palm_seed.glb-0d38048d2fd7b9bb67dd0eef81c89b3c.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/coconut_palm_seed.glb"
+dest_files=["res://.godot/imported/coconut_palm_seed.glb-0d38048d2fd7b9bb67dd0eef81c89b3c.scn"]
 
 [params]
 

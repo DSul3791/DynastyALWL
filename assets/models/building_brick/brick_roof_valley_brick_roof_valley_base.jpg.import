@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3njaithvd067"
-valid=false
+path="res://.godot/imported/brick_roof_valley_brick_roof_valley_base.jpg-480d97cb10d1b4ad44cff1ae83c69ae8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a97d3dc3c5af3106e6ead0fc3d367a01"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_brick/brick_roof_valley_brick_roof_valley_base.jpg"
+dest_files=["res://.godot/imported/brick_roof_valley_brick_roof_valley_base.jpg-480d97cb10d1b4ad44cff1ae83c69ae8.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d088vaofx1e8m"
-valid=false
+path="res://.godot/imported/steel_mace_Image_2.jpg-af18bd19076e69cbdefcb17c3d469787.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "4cbff06e0ee1ff45df6c08a515b4fa30"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons2/steel_mace_Image_2.jpg"
+dest_files=["res://.godot/imported/steel_mace_Image_2.jpg-af18bd19076e69cbdefcb17c3d469787.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://jlo6ankoa5ul"
-valid=false
+path="res://.godot/imported/staunchmoss_Image_2.jpg-72f33960bd1093d13ad0c9e6aa5e9ba3.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c5959fbe998b05353ff776fd1bd4877f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/staunchmoss_Image_2.jpg"
+dest_files=["res://.godot/imported/staunchmoss_Image_2.jpg-72f33960bd1093d13ad0c9e6aa5e9ba3.ctex"]
 
 [params]
 

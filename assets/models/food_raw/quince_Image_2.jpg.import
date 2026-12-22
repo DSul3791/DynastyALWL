@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://carwyrkasaycv"
-valid=false
+path="res://.godot/imported/quince_Image_2.jpg-896d291d381a88f4f3193514fe66e67c.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "00fbfa7593b7a4dc3d7e34dac1659706"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/quince_Image_2.jpg"
+dest_files=["res://.godot/imported/quince_Image_2.jpg-896d291d381a88f4f3193514fe66e67c.ctex"]
 
 [params]
 

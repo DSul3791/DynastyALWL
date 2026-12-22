@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://w7chkfp0s73o"
-valid=false
+path="res://.godot/imported/flounder_Image_2.jpg-24913292d3545606838f9fe0037a169b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b5c8edf52eacae5e6f1d82a0ca459cce"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/flounder/flounder_Image_2.jpg"
+dest_files=["res://.godot/imported/flounder_Image_2.jpg-24913292d3545606838f9fe0037a169b.ctex"]
 
 [params]
 

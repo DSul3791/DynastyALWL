@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ecfuxt1x8esn"
-valid=false
+path="res://.godot/imported/dwa_f_sturdy_Image_0.jpg-ea8e2bf2e1b51b2385617cf0ef81728b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d2df998a0cd833a1d1a150bc0066d6f6"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Players/dwa_f_sturdy_Image_0.jpg"
+dest_files=["res://.godot/imported/dwa_f_sturdy_Image_0.jpg-ea8e2bf2e1b51b2385617cf0ef81728b.ctex"]
 
 [params]
 

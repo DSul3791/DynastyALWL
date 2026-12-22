@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://1y6dwl0q3plk"
-valid=false
+path="res://.godot/imported/gambeson_Image_1.jpg-e37725aad8d3db8f8ecc75d8f8166fcd.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c7adbb01d081506234bc87f37dae89c8"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/gambeson_Image_1.jpg"
+dest_files=["res://.godot/imported/gambeson_Image_1.jpg-e37725aad8d3db8f8ecc75d8f8166fcd.ctex"]
 
 [params]
 

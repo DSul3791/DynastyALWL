@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bba6didjyw5h7"
-valid=false
+path="res://.godot/imported/splint.glb-7e2f8a0e2b2023d22253a2886d84c2d1.scn"
 
 [deps]
 
 source_file="res://assets/models/hand_gear/splint.glb"
+dest_files=["res://.godot/imported/splint.glb-7e2f8a0e2b2023d22253a2886d84c2d1.scn"]
 
 [params]
 

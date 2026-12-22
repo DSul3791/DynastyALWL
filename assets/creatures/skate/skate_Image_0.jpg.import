@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bbfne0wavuh7n"
-valid=false
+path="res://.godot/imported/skate_Image_0.jpg-78696dfd55834ceea303d8dfe55c7cb8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "e7c5ac3c13060c57b1e85557881f4485"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/skate/skate_Image_0.jpg"
+dest_files=["res://.godot/imported/skate_Image_0.jpg-78696dfd55834ceea303d8dfe55c7cb8.ctex"]
 
 [params]
 

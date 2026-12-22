@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b65idqtsdk5ja"
-valid=false
+path="res://.godot/imported/pine_cones.glb-443f9fc6bbf11372cb704de1678410db.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/pine_cones.glb"
+dest_files=["res://.godot/imported/pine_cones.glb-443f9fc6bbf11372cb704de1678410db.scn"]
 
 [params]
 

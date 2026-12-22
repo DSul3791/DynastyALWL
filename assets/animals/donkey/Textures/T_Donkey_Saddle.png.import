@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bh1e5t4wo5kvb"
-valid=false
+path="res://.godot/imported/T_Donkey_Saddle.png-95c908b790159f5e83b69945bcb4cee2.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/donkey/Textures/T_Donkey_Saddle.png"
+dest_files=["res://.godot/imported/T_Donkey_Saddle.png-95c908b790159f5e83b69945bcb4cee2.ctex"]
 
 [params]
 

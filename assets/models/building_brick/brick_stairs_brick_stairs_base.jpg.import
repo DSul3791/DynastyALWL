@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dopfnk05paqo5"
-valid=false
+path="res://.godot/imported/brick_stairs_brick_stairs_base.jpg-9ff63fc6eb3c2f1eb385ec13ec49dcbc.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d0e7f8189e649dc4ecc3917318666ee9"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_brick/brick_stairs_brick_stairs_base.jpg"
+dest_files=["res://.godot/imported/brick_stairs_brick_stairs_base.jpg-9ff63fc6eb3c2f1eb385ec13ec49dcbc.ctex"]
 
 [params]
 

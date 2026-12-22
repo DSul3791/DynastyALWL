@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b372eglalx2m0"
-valid=false
+path="res://.godot/imported/gob_m_wiry.glb-48c7f253b0984f766be5facba886c90e.scn"
 
 [deps]
 
 source_file="res://assets/character/Players/gob_m_wiry.glb"
+dest_files=["res://.godot/imported/gob_m_wiry.glb-48c7f253b0984f766be5facba886c90e.scn"]
 
 [params]
 

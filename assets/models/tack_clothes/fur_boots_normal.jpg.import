@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cm2sphbppohe3"
-valid=false
+path="res://.godot/imported/fur_boots_normal.jpg-beb590888c4e8a49047985bfd3ec215d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7cb477639f74a6c7f0a8c5914e5ab746"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/fur_boots_normal.jpg"
+dest_files=["res://.godot/imported/fur_boots_normal.jpg-beb590888c4e8a49047985bfd3ec215d.ctex"]
 
 [params]
 

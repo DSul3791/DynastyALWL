@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://doe46iyb1wj0p"
-valid=false
+path="res://.godot/imported/turnip_seeds.glb-43310e89f3e80973f4b7405413d3cb1e.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/turnip_seeds.glb"
+dest_files=["res://.godot/imported/turnip_seeds.glb-43310e89f3e80973f4b7405413d3cb1e.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b8cajq1kdtfen"
-valid=false
+path="res://.godot/imported/mackerel.glb-a487b9f51b00d44d5aa347e4787ab6b6.scn"
 
 [deps]
 
 source_file="res://assets/models/food_raw/mackerel.glb"
+dest_files=["res://.godot/imported/mackerel.glb-a487b9f51b00d44d5aa347e4787ab6b6.scn"]
 
 [params]
 

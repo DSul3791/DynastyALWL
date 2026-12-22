@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://djb586v65kt5l"
-valid=false
+path="res://.godot/imported/stillwater_seeds_Image_0.jpg-5cf960393b2b1819fae71363df177ab5.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f0cc247fcba05d20339ab03991ba9302"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/stillwater_seeds_Image_0.jpg"
+dest_files=["res://.godot/imported/stillwater_seeds_Image_0.jpg-5cf960393b2b1819fae71363df177ab5.ctex"]
 
 [params]
 

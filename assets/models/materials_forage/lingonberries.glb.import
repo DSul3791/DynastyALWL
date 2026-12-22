@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://l0gfeumb5hyi"
-valid=false
+path="res://.godot/imported/lingonberries.glb-888d3df9a83cb89f375aedecce342efc.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/lingonberries.glb"
+dest_files=["res://.godot/imported/lingonberries.glb-888d3df9a83cb89f375aedecce342efc.scn"]
 
 [params]
 

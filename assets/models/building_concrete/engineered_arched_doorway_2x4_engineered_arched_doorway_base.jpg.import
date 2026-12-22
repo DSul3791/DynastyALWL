@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bahfs6i123mqb"
-valid=false
+path="res://.godot/imported/engineered_arched_doorway_2x4_engineered_arched_doorway_base.jpg-fc02c72f589742393c147bdb076baa50.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "1f2716461f04dec387e4821cc6cf8123"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_concrete/engineered_arched_doorway_2x4_engineered_arched_doorway_base.jpg"
+dest_files=["res://.godot/imported/engineered_arched_doorway_2x4_engineered_arched_doorway_base.jpg-fc02c72f589742393c147bdb076baa50.ctex"]
 
 [params]
 

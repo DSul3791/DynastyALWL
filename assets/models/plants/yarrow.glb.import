@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://rcrdvrap7bd7"
-valid=false
+path="res://.godot/imported/yarrow.glb-667184c09cb8b446690bd00999ec6049.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/yarrow.glb"
+dest_files=["res://.godot/imported/yarrow.glb-667184c09cb8b446690bd00999ec6049.scn"]
 
 [params]
 

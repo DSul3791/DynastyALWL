@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b33rcke23re2m"
-valid=false
+path="res://.godot/imported/haddock_Image_1.jpg-efc02889e250797fc2ee172e9896a285.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a9cd71f5954263baa6f9fb4578b15c39"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/haddock/haddock_Image_1.jpg"
+dest_files=["res://.godot/imported/haddock_Image_1.jpg-efc02889e250797fc2ee172e9896a285.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bnmuobea7u80i"
-valid=false
+path="res://.godot/imported/hagwillow_bark_Image_2.jpg-4cf2a781ad4e9416c9bc9b9b8bcad5f1.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "4d74e705459263b29eab133e35e51b8d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/hagwillow_bark_Image_2.jpg"
+dest_files=["res://.godot/imported/hagwillow_bark_Image_2.jpg-4cf2a781ad4e9416c9bc9b9b8bcad5f1.ctex"]
 
 [params]
 

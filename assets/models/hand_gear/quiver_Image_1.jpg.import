@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b2mfhgo4mjsyr"
-valid=false
+path="res://.godot/imported/quiver_Image_1.jpg-9506484c3304a8bee532e40bbf41e52e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "30e7c34f6bbe38726280857ce77e1647"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/quiver_Image_1.jpg"
+dest_files=["res://.godot/imported/quiver_Image_1.jpg-9506484c3304a8bee532e40bbf41e52e.ctex"]
 
 [params]
 

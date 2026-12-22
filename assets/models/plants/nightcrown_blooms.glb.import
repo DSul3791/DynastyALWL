@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cynwq7t22odne"
-valid=false
+path="res://.godot/imported/nightcrown_blooms.glb-c0a1fb70447985f107801fd8244d9fb5.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/nightcrown_blooms.glb"
+dest_files=["res://.godot/imported/nightcrown_blooms.glb-c0a1fb70447985f107801fd8244d9fb5.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cysgrmmbbgf5h"
-valid=false
+path="res://.godot/imported/torch_doused.glb-8a78f00589e9dd7bbc17a2c2a330c6ba.scn"
 
 [deps]
 
 source_file="res://assets/models/hand_gear/torch_doused.glb"
+dest_files=["res://.godot/imported/torch_doused.glb-8a78f00589e9dd7bbc17a2c2a330c6ba.scn"]
 
 [params]
 

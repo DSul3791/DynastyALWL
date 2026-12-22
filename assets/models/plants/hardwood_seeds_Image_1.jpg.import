@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://vvrdob1qntw5"
-valid=false
+path="res://.godot/imported/hardwood_seeds_Image_1.jpg-27114b811e6cee9591e1d829105289a8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "12a8036ad1bbac47e34c1b3c889dcb0b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/hardwood_seeds_Image_1.jpg"
+dest_files=["res://.godot/imported/hardwood_seeds_Image_1.jpg-27114b811e6cee9591e1d829105289a8.ctex"]
 
 [params]
 

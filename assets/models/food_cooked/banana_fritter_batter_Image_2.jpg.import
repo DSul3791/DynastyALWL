@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://hljxkhh34ype"
-valid=false
+path="res://.godot/imported/banana_fritter_batter_Image_2.jpg-add6aefc0c7f25d3320244dcd38973b6.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "edb6598c31756c20def8dfe1321f09b8"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/banana_fritter_batter_Image_2.jpg"
+dest_files=["res://.godot/imported/banana_fritter_batter_Image_2.jpg-add6aefc0c7f25d3320244dcd38973b6.ctex"]
 
 [params]
 

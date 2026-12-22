@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b33o2cw452d1w"
-valid=false
+path="res://.godot/imported/beam_wild_cherry.glb-a16d1ae359c3affed21c3be62be1eb42.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_wild_cherry.glb"
+dest_files=["res://.godot/imported/beam_wild_cherry.glb-a16d1ae359c3affed21c3be62be1eb42.scn"]
 
 [params]
 

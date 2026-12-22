@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dn8xth7s33ff2"
-valid=false
+path="res://.godot/imported/T_Wolf_Body 1.png-92d95d3b22b1c436cbbc1303231d123d.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/wolf_1/Textures/T_Wolf_Body 1.png"
+dest_files=["res://.godot/imported/T_Wolf_Body 1.png-92d95d3b22b1c436cbbc1303231d123d.ctex"]
 
 [params]
 

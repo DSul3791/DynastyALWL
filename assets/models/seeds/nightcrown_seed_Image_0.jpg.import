@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cw3088n4yu7kq"
-valid=false
+path="res://.godot/imported/nightcrown_seed_Image_0.jpg-e083328b0221771a103be0348a91fd7f.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "ebe182043f2e88f460b57d0a4454845b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/nightcrown_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/nightcrown_seed_Image_0.jpg-e083328b0221771a103be0348a91fd7f.ctex"]
 
 [params]
 

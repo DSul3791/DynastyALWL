@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bdy8b1k8twg7g"
-valid=false
+path="res://.godot/imported/dye_Image_0.jpg-32d25ee2367951475bf367495ddda349.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "93764353ddd29f6d166d8deb84a920f0"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/dye_Image_0.jpg"
+dest_files=["res://.godot/imported/dye_Image_0.jpg-32d25ee2367951475bf367495ddda349.ctex"]
 
 [params]
 

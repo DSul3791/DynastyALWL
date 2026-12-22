@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c5tw0l40ic54o"
-valid=false
+path="res://.godot/imported/plank_chest_Image_0.jpg-f9425f5fc546db1742e73c8e9c58e7c0.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "43ad80e92e0279fadd923cdc22e1a9f4"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/storage/plank_chest_Image_0.jpg"
+dest_files=["res://.godot/imported/plank_chest_Image_0.jpg-f9425f5fc546db1742e73c8e9c58e7c0.ctex"]
 
 [params]
 

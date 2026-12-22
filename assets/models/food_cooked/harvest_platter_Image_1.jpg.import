@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cf14kqltcwj0"
-valid=false
+path="res://.godot/imported/harvest_platter_Image_1.jpg-cb3d3b1fd24b894208743c4bc1476b02.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "3e67310e47430ffbbf3b77c72fafe678"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/harvest_platter_Image_1.jpg"
+dest_files=["res://.godot/imported/harvest_platter_Image_1.jpg-cb3d3b1fd24b894208743c4bc1476b02.ctex"]
 
 [params]
 

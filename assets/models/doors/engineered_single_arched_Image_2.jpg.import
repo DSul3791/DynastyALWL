@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cjcq6wnkbsghj"
-valid=false
+path="res://.godot/imported/engineered_single_arched_Image_2.jpg-6609262298342fd4c8298efffcc5b148.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "55b1aecfaf9c4c00f95751442eeeb271"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/doors/engineered_single_arched_Image_2.jpg"
+dest_files=["res://.godot/imported/engineered_single_arched_Image_2.jpg-6609262298342fd4c8298efffcc5b148.ctex"]
 
 [params]
 

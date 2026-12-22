@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ct6fhkmj57fij"
-valid=false
+path="res://.godot/imported/log_raft_sail.jpg-90ecd3a666d7d4cc3b450aa0f4f345b3.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "63b2663575fd698231e754af7461dc5d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/structures/log_raft_sail.jpg"
+dest_files=["res://.godot/imported/log_raft_sail.jpg-90ecd3a666d7d4cc3b450aa0f4f345b3.ctex"]
 
 [params]
 

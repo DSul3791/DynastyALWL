@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dk02vnxbuvrx5"
-valid=false
+path="res://.godot/imported/sturdy_double_left_Image_0.jpg-ba16cc6845bfc81552eb54542902f9b5.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "fe809f6e45e3c8caa7e447701365b188"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/doors/sturdy_double_left_Image_0.jpg"
+dest_files=["res://.godot/imported/sturdy_double_left_Image_0.jpg-ba16cc6845bfc81552eb54542902f9b5.ctex"]
 
 [params]
 

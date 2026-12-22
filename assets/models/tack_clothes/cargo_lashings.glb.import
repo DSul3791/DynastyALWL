@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://chhkgyjijgwer"
-valid=false
+path="res://.godot/imported/cargo_lashings.glb-d1fcd65b0e9426d32a2c5e2032a9580f.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/cargo_lashings.glb"
+dest_files=["res://.godot/imported/cargo_lashings.glb-d1fcd65b0e9426d32a2c5e2032a9580f.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ckrcp7j76jcbb"
-valid=false
+path="res://.godot/imported/bananas_Image_2.jpg-ca9a37852587e1f3d8d5cb81840d774f.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a7b3632fe83877d185171969a963bd73"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/bananas_Image_2.jpg"
+dest_files=["res://.godot/imported/bananas_Image_2.jpg-ca9a37852587e1f3d8d5cb81840d774f.ctex"]
 
 [params]
 

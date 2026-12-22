@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3n3x7eemgf3i"
-valid=false
+path="res://.godot/imported/steel_scimitar_Image_0.jpg-e07ed09d39ac1ac3ba5b3815a9e8eaa2.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "535943d8fd59fbe5bd84db83d6b41c5e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons2/steel_scimitar_Image_0.jpg"
+dest_files=["res://.godot/imported/steel_scimitar_Image_0.jpg-e07ed09d39ac1ac3ba5b3815a9e8eaa2.ctex"]
 
 [params]
 

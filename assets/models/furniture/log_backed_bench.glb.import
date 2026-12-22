@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://nfj0vhxstjn3"
-valid=false
+path="res://.godot/imported/log_backed_bench.glb-9f44476d16d7dfe878623142b30d365e.scn"
 
 [deps]
 
 source_file="res://assets/models/furniture/log_backed_bench.glb"
+dest_files=["res://.godot/imported/log_backed_bench.glb-9f44476d16d7dfe878623142b30d365e.scn"]
 
 [params]
 

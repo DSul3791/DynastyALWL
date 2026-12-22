@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dphuqqmh2t1dk"
-valid=false
+path="res://.godot/imported/apple_keeping_seed.glb-716d27a419e12ab966a7c3732fdf7fd5.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/apple_keeping_seed.glb"
+dest_files=["res://.godot/imported/apple_keeping_seed.glb-716d27a419e12ab966a7c3732fdf7fd5.scn"]
 
 [params]
 

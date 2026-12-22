@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://gh6nrj848lli"
-valid=false
+path="res://.godot/imported/lumber_coconut_palm.glb-f074476d6f0d31f2f1d67fe009911e34.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_coconut_palm.glb"
+dest_files=["res://.godot/imported/lumber_coconut_palm.glb-f074476d6f0d31f2f1d67fe009911e34.scn"]
 
 [params]
 

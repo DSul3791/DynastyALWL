@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bodygld5wtcty"
-valid=false
+path="res://.godot/imported/crude_double_left_Image_0.jpg-9e709f2a03bb7d95563e391518a7f1f0.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "5177b8385917d1f56e76c045df0360bc"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/doors/crude_double_left_Image_0.jpg"
+dest_files=["res://.godot/imported/crude_double_left_Image_0.jpg-9e709f2a03bb7d95563e391518a7f1f0.ctex"]
 
 [params]
 

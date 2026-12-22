@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bqifadr0nqj4"
-valid=false
+path="res://.godot/imported/duskmallow_flowers_Image_1.jpg-ee8eaa10fcdeb575eb3c3792210dee20.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "9a33d26a95d098a838a2fbfe50c18fa1"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/duskmallow_flowers_Image_1.jpg"
+dest_files=["res://.godot/imported/duskmallow_flowers_Image_1.jpg-ee8eaa10fcdeb575eb3c3792210dee20.ctex"]
 
 [params]
 

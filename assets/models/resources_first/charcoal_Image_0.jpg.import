@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3vo8thjeg3im"
-valid=false
+path="res://.godot/imported/charcoal_Image_0.jpg-42e2f419281929ab28028f1af1efec2f.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f3039a1ec14fd540cbf2df280d4b778c"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/resources_first/charcoal_Image_0.jpg"
+dest_files=["res://.godot/imported/charcoal_Image_0.jpg-42e2f419281929ab28028f1af1efec2f.ctex"]
 
 [params]
 

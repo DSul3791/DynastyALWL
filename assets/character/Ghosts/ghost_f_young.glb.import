@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c6v54kkpp3lef"
-valid=false
+path="res://.godot/imported/ghost_f_young.glb-abbe984372b3286fb8de322473d85cb3.scn"
 
 [deps]
 
 source_file="res://assets/character/Ghosts/ghost_f_young.glb"
+dest_files=["res://.godot/imported/ghost_f_young.glb-abbe984372b3286fb8de322473d85cb3.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bqk366x4x6sgj"
-valid=false
+path="res://.godot/imported/garfish_Image_1.jpg-17f3ec26732c98bff4b23adde5ad9540.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c493ce6f4f05ea8ca7929f0ad7541a2a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/garfish/garfish_Image_1.jpg"
+dest_files=["res://.godot/imported/garfish_Image_1.jpg-17f3ec26732c98bff4b23adde5ad9540.ctex"]
 
 [params]
 

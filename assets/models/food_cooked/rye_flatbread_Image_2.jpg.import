@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cr8pfnms7go8s"
-valid=false
+path="res://.godot/imported/rye_flatbread_Image_2.jpg-54d7b16d6da15ac98c53cba3503b3114.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "30f317c74f9ae351c0cd58d52b338d28"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/rye_flatbread_Image_2.jpg"
+dest_files=["res://.godot/imported/rye_flatbread_Image_2.jpg-54d7b16d6da15ac98c53cba3503b3114.ctex"]
 
 [params]
 

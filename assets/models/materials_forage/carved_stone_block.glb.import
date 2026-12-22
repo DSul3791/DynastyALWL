@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://djkoyr5cewmxi"
-valid=false
+path="res://.godot/imported/carved_stone_block.glb-e320e294fa5e027a7f2870954b910c0d.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/carved_stone_block.glb"
+dest_files=["res://.godot/imported/carved_stone_block.glb-e320e294fa5e027a7f2870954b910c0d.scn"]
 
 [params]
 

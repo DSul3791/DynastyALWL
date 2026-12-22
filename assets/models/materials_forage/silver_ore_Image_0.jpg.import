@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://clotry1kh3wrp"
-valid=false
+path="res://.godot/imported/silver_ore_Image_0.jpg-5288577e8d395b650b4c365ef722c9f5.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "fbedb02d52769587101546084c709d32"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/silver_ore_Image_0.jpg"
+dest_files=["res://.godot/imported/silver_ore_Image_0.jpg-5288577e8d395b650b4c365ef722c9f5.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dxx7xqgmr0nml"
-valid=false
+path="res://.godot/imported/iron_bird_cage_Image_0.jpg-e435cfc5bf13ca47060123ec5ca9cd2a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c3e54863047c7da3406817e28c5a477f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/farm_cages/iron_bird_cage_Image_0.jpg"
+dest_files=["res://.godot/imported/iron_bird_cage_Image_0.jpg-e435cfc5bf13ca47060123ec5ca9cd2a.ctex"]
 
 [params]
 

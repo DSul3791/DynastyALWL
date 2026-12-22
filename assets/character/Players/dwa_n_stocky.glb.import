@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://00r418itckre"
-valid=false
+path="res://.godot/imported/dwa_n_stocky.glb-41538991c4577576190b64b8a4ef004d.scn"
 
 [deps]
 
 source_file="res://assets/character/Players/dwa_n_stocky.glb"
+dest_files=["res://.godot/imported/dwa_n_stocky.glb-41538991c4577576190b64b8a4ef004d.scn"]
 
 [params]
 

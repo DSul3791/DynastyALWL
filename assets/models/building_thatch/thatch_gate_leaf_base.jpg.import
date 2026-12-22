@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://47p3sdxd2uyl"
-valid=false
+path="res://.godot/imported/thatch_gate_leaf_base.jpg-ef39a77fe754486863682ee5c4dfae3c.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "6ba98bcba6ee79e009c8bfead8dbbb4b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_thatch/thatch_gate_leaf_base.jpg"
+dest_files=["res://.godot/imported/thatch_gate_leaf_base.jpg-ef39a77fe754486863682ee5c4dfae3c.ctex"]
 
 [params]
 

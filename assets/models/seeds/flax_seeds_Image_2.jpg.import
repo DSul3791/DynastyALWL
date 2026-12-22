@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b17fdq2t7im5d"
-valid=false
+path="res://.godot/imported/flax_seeds_Image_2.jpg-24839b0aa137100dce07c58f0e761857.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "1fa9902dc2a928ce5833bc53e74913f0"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/flax_seeds_Image_2.jpg"
+dest_files=["res://.godot/imported/flax_seeds_Image_2.jpg-24839b0aa137100dce07c58f0e761857.ctex"]
 
 [params]
 

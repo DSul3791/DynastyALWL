@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cqt5w6jjmjbuk"
-valid=false
+path="res://.godot/imported/wooden_cupboard_Image_1.jpg-034396aa9c7a585d531189271774c3ba.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d87ae2e60707d05594d0821a8135068f"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/furniture/wooden_cupboard_Image_1.jpg"
+dest_files=["res://.godot/imported/wooden_cupboard_Image_1.jpg-034396aa9c7a585d531189271774c3ba.ctex"]
 
 [params]
 

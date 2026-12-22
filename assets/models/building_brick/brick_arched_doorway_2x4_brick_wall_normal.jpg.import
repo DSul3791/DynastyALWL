@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b6hp40asl1pmx"
-valid=false
+path="res://.godot/imported/brick_arched_doorway_2x4_brick_wall_normal.jpg-572c033189db6dc752398f9230c26ce2.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f6aca3170f012b8d1665a15e70d10c3d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_brick/brick_arched_doorway_2x4_brick_wall_normal.jpg"
+dest_files=["res://.godot/imported/brick_arched_doorway_2x4_brick_wall_normal.jpg-572c033189db6dc752398f9230c26ce2.ctex"]
 
 [params]
 

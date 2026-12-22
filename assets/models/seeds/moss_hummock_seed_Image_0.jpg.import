@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://diikwn1jt8ta2"
-valid=false
+path="res://.godot/imported/moss_hummock_seed_Image_0.jpg-d22f3ee0906817e73f6ed3692e6a59c8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "3ba9e9c6bda3b2a2ca8d07b4620d0d0d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/moss_hummock_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/moss_hummock_seed_Image_0.jpg-d22f3ee0906817e73f6ed3692e6a59c8.ctex"]
 
 [params]
 

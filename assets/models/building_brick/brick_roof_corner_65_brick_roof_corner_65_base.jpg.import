@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://0ftqmikmrjav"
-valid=false
+path="res://.godot/imported/brick_roof_corner_65_brick_roof_corner_65_base.jpg-7fd11ecb8663059a3cc5f24cce91f73b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "eff4658919b5c9bf4b8938c8ce688fc1"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_brick/brick_roof_corner_65_brick_roof_corner_65_base.jpg"
+dest_files=["res://.godot/imported/brick_roof_corner_65_brick_roof_corner_65_base.jpg-7fd11ecb8663059a3cc5f24cce91f73b.ctex"]
 
 [params]
 

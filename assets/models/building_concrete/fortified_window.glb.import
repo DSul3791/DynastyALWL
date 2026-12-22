@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bx0ug51qjcoqd"
-valid=false
+path="res://.godot/imported/fortified_window.glb-04144eabbe12ac59a7301070bd880a26.scn"
 
 [deps]
 
 source_file="res://assets/models/building_concrete/fortified_window.glb"
+dest_files=["res://.godot/imported/fortified_window.glb-04144eabbe12ac59a7301070bd880a26.scn"]
 
 [params]
 

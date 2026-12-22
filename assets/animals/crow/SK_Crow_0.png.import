@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cscrc4o2psn0h"
-valid=false
+path="res://.godot/imported/SK_Crow_0.png-b210679f29bba05829121244741d5113.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d2152b32463f282f9e02df55de3e5784"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/animals/crow/SK_Crow_0.png"
+dest_files=["res://.godot/imported/SK_Crow_0.png-b210679f29bba05829121244741d5113.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bwwgjxlnp6ck3"
-valid=false
+path="res://.godot/imported/lumber_willow_Image_0.jpg-9c37f4db4bd2eb2a6009e3aa9e25ed1d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b976aa8bec6444a81d6d9bc715c02845"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_willow_Image_0.jpg"
+dest_files=["res://.godot/imported/lumber_willow_Image_0.jpg-9c37f4db4bd2eb2a6009e3aa9e25ed1d.ctex"]
 
 [params]
 

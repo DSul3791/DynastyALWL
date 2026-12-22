@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c6iu2toljol1g"
-valid=false
+path="res://.godot/imported/bluefin_tuna.glb-1c8b0109f9e21f0b6c2a2670e9a2af11.scn"
 
 [deps]
 
 source_file="res://assets/creatures/bluefin_tuna/bluefin_tuna.glb"
+dest_files=["res://.godot/imported/bluefin_tuna.glb-1c8b0109f9e21f0b6c2a2670e9a2af11.scn"]
 
 [params]
 

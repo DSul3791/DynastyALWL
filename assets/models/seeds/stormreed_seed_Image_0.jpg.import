@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dg20t20utoepv"
-valid=false
+path="res://.godot/imported/stormreed_seed_Image_0.jpg-047b702285331b4dcaf7c72c3130d1c6.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "fdee9ddba1c735d3aad40f7d417c0695"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/stormreed_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/stormreed_seed_Image_0.jpg-047b702285331b4dcaf7c72c3130d1c6.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://csol0y2dm1e4u"
-valid=false
+path="res://.godot/imported/log_gable_2.glb-a39a48bd5067dd76372ec2662132f3b9.scn"
 
 [deps]
 
 source_file="res://assets/models/building_log/log_gable_2.glb"
+dest_files=["res://.godot/imported/log_gable_2.glb-a39a48bd5067dd76372ec2662132f3b9.scn"]
 
 [params]
 

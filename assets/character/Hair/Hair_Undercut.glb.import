@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d2dnsyvm15ocq"
-valid=false
+path="res://.godot/imported/Hair_Undercut.glb-8d296a904b2c47396af24f5dc41c6239.scn"
 
 [deps]
 
 source_file="res://assets/character/Hair/Hair_Undercut.glb"
+dest_files=["res://.godot/imported/Hair_Undercut.glb-8d296a904b2c47396af24f5dc41c6239.scn"]
 
 [params]
 

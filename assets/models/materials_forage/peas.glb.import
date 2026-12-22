@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dosri23aqnvf5"
-valid=false
+path="res://.godot/imported/peas.glb-39a925a36b89b9aa5f5db563f8f2937e.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/peas.glb"
+dest_files=["res://.godot/imported/peas.glb-39a925a36b89b9aa5f5db563f8f2937e.scn"]
 
 [params]
 

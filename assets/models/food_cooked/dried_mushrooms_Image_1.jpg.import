@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bd4j6n72eps2h"
-valid=false
+path="res://.godot/imported/dried_mushrooms_Image_1.jpg-7832a6c80230eea3a6ead326bab85a00.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "9193d8543dfb4ea9254167ccb3567aeb"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/dried_mushrooms_Image_1.jpg"
+dest_files=["res://.godot/imported/dried_mushrooms_Image_1.jpg-7832a6c80230eea3a6ead326bab85a00.ctex"]
 
 [params]
 

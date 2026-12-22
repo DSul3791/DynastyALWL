@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bl38a4pkbxbpq"
-valid=false
+path="res://.godot/imported/stone_stairs_stone_stairs_normal.jpg-4418b74f19a4ec32db7b88500db113ab.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "ef84249a74a8fa3893286d427d0d7043"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_stone/stone_stairs_stone_stairs_normal.jpg"
+dest_files=["res://.godot/imported/stone_stairs_stone_stairs_normal.jpg-4418b74f19a4ec32db7b88500db113ab.ctex"]
 
 [params]
 

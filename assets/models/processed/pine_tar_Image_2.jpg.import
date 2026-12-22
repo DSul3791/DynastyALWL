@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dm4nkid61sti1"
-valid=false
+path="res://.godot/imported/pine_tar_Image_2.jpg-792fc711461cba30a94aa170b60d62f3.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "6a27d2b8c899f96b7686583433de3c44"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/pine_tar_Image_2.jpg"
+dest_files=["res://.godot/imported/pine_tar_Image_2.jpg-792fc711461cba30a94aa170b60d62f3.ctex"]
 
 [params]
 

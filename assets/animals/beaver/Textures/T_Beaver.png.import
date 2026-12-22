@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dpk7vojvl2hm0"
-valid=false
+path="res://.godot/imported/T_Beaver.png-c8f154a4eb42cd85642c6b8589349352.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/beaver/Textures/T_Beaver.png"
+dest_files=["res://.godot/imported/T_Beaver.png-c8f154a4eb42cd85642c6b8589349352.ctex"]
 
 [params]
 

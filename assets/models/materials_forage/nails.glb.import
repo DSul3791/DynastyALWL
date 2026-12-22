@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cnvfx5stxfo5e"
-valid=false
+path="res://.godot/imported/nails.glb-6722ed90808a87c4c7ddb596e488ddbb.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/nails.glb"
+dest_files=["res://.godot/imported/nails.glb-6722ed90808a87c4c7ddb596e488ddbb.scn"]
 
 [params]
 

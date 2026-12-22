@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bm2hio2sh1tjs"
-valid=false
+path="res://.godot/imported/T_BlackBear.png-4d878324b19088c5a9a1c3a565e16145.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/black_bear/Textures/T_BlackBear.png"
+dest_files=["res://.godot/imported/T_BlackBear.png-4d878324b19088c5a9a1c3a565e16145.ctex"]
 
 [params]
 

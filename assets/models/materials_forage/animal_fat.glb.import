@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ldxg3nutqvba"
-valid=false
+path="res://.godot/imported/animal_fat.glb-d1b6fdf7dc2d33b2a4734d00d922e0b4.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/animal_fat.glb"
+dest_files=["res://.godot/imported/animal_fat.glb-d1b6fdf7dc2d33b2a4734d00d922e0b4.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ddf7xxp0pl060"
-valid=false
+path="res://.godot/imported/flatbread.glb-c089138330113024475f26ebfbe5bdf6.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/flatbread.glb"
+dest_files=["res://.godot/imported/flatbread.glb-c089138330113024475f26ebfbe5bdf6.scn"]
 
 [params]
 

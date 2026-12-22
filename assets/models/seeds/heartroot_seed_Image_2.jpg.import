@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://56l22ah3dity"
-valid=false
+path="res://.godot/imported/heartroot_seed_Image_2.jpg-9141dc76a44440d95881cd46bb06ef83.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b761eb8a4db3d1feb7671444e931dc08"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/heartroot_seed_Image_2.jpg"
+dest_files=["res://.godot/imported/heartroot_seed_Image_2.jpg-9141dc76a44440d95881cd46bb06ef83.ctex"]
 
 [params]
 

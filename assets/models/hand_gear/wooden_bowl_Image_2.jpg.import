@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bmulvpaip5n81"
-valid=false
+path="res://.godot/imported/wooden_bowl_Image_2.jpg-9320ccfca4f68486646398f0c5e2d2c8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f4dcc300044a1b643473a1cb0b23b67d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/wooden_bowl_Image_2.jpg"
+dest_files=["res://.godot/imported/wooden_bowl_Image_2.jpg-9320ccfca4f68486646398f0c5e2d2c8.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ccsrhqtodych4"
-valid=false
+path="res://.godot/imported/wolfsbane_roots_Image_1.jpg-450789149538dab88e2a8a5d10e6022c.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "30cc8d6b3da787b29d984f34b0175731"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/wolfsbane_roots_Image_1.jpg"
+dest_files=["res://.godot/imported/wolfsbane_roots_Image_1.jpg-450789149538dab88e2a8a5d10e6022c.ctex"]
 
 [params]
 

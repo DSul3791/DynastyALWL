@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b3n1rnvqh6nom"
-valid=false
+path="res://.godot/imported/SK_Wolf.fbx-1dd0e8f253b220b7bfff35e5f52cb094.scn"
 
 [deps]
 
 source_file="res://assets/animals/wolf/SK_Wolf.fbx"
+dest_files=["res://.godot/imported/SK_Wolf.fbx-1dd0e8f253b220b7bfff35e5f52cb094.scn"]
 
 [params]
 

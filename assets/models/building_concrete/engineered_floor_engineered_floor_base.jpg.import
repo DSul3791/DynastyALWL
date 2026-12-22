@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dsrmnks73rfx1"
-valid=false
+path="res://.godot/imported/engineered_floor_engineered_floor_base.jpg-720f28e75ce7db63dd62c3346995beb1.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "9ddc60f9a55b2449e2d2b282ed33f239"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_concrete/engineered_floor_engineered_floor_base.jpg"
+dest_files=["res://.godot/imported/engineered_floor_engineered_floor_base.jpg-720f28e75ce7db63dd62c3346995beb1.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c1ohluiihjv3x"
-valid=false
+path="res://.godot/imported/iron_chunk.glb-f1a55b87e1a59a7daf15fac8048f3670.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/iron_chunk.glb"
+dest_files=["res://.godot/imported/iron_chunk.glb-f1a55b87e1a59a7daf15fac8048f3670.scn"]
 
 [params]
 

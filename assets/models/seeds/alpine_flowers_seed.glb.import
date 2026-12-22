@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://xy4r3w5365sq"
-valid=false
+path="res://.godot/imported/alpine_flowers_seed.glb-a997c672908380a127cc180df31897e2.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/alpine_flowers_seed.glb"
+dest_files=["res://.godot/imported/alpine_flowers_seed.glb-a997c672908380a127cc180df31897e2.scn"]
 
 [params]
 

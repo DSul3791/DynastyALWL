@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://rs0d4g48rag6"
-valid=false
+path="res://.godot/imported/wild_apple_seed_Image_2.jpg-b75692c162293615869fcbd2f2986b68.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f0abd9421720dd3e76692fb1795ed08b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/wild_apple_seed_Image_2.jpg"
+dest_files=["res://.godot/imported/wild_apple_seed_Image_2.jpg-b75692c162293615869fcbd2f2986b68.ctex"]
 
 [params]
 

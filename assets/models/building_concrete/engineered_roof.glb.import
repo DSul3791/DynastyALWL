@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://6yv6a4cqd2bi"
-valid=false
+path="res://.godot/imported/engineered_roof.glb-420ad1553d11b001ca2001f5fda1dcba.scn"
 
 [deps]
 
 source_file="res://assets/models/building_concrete/engineered_roof.glb"
+dest_files=["res://.godot/imported/engineered_roof.glb-420ad1553d11b001ca2001f5fda1dcba.scn"]
 
 [params]
 

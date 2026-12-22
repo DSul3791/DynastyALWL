@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dtp010x3nw6vn"
-valid=false
+path="res://.godot/imported/stone_bench.glb-ac041a6643f6addb3abdab3ad1010f9b.scn"
 
 [deps]
 
 source_file="res://assets/models/furniture/stone_bench.glb"
+dest_files=["res://.godot/imported/stone_bench.glb-ac041a6643f6addb3abdab3ad1010f9b.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bymi4e4gx1rxh"
-valid=false
+path="res://.godot/imported/haws.glb-a484dfe97266a9473e157debea3bbf67.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/haws.glb"
+dest_files=["res://.godot/imported/haws.glb-a484dfe97266a9473e157debea3bbf67.scn"]
 
 [params]
 

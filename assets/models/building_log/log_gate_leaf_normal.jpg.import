@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://wtbdx585bpbo"
-valid=false
+path="res://.godot/imported/log_gate_leaf_normal.jpg-d9dc5fc24eef96157cabd67e2c0f70ca.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7f76e2f93ae7772f7670a5c17c941c8e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_log/log_gate_leaf_normal.jpg"
+dest_files=["res://.godot/imported/log_gate_leaf_normal.jpg-d9dc5fc24eef96157cabd67e2c0f70ca.ctex"]
 
 [params]
 

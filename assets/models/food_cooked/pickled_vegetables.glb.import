@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cx7jp5idisklo"
-valid=false
+path="res://.godot/imported/pickled_vegetables.glb-faba2979d62b21f7da2c344e46b0bc44.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/pickled_vegetables.glb"
+dest_files=["res://.godot/imported/pickled_vegetables.glb-faba2979d62b21f7da2c344e46b0bc44.scn"]
 
 [params]
 

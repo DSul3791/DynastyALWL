@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bjp6qw7vykkcl"
-valid=false
+path="res://.godot/imported/reed_stems_Image_2.jpg-5e30472a4e931f80929efcbd8d707c2d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d8940f759bfd3bb8bec64fa118fdc163"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/reed_stems_Image_2.jpg"
+dest_files=["res://.godot/imported/reed_stems_Image_2.jpg-5e30472a4e931f80929efcbd8d707c2d.ctex"]
 
 [params]
 

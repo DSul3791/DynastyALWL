@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dqq5o0x421d15"
-valid=false
+path="res://.godot/imported/sea_holly_seed_Image_2.jpg-726916a384a89ad503af0aa7b3ff4ba6.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b761eb8a4db3d1feb7671444e931dc08"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/sea_holly_seed_Image_2.jpg"
+dest_files=["res://.godot/imported/sea_holly_seed_Image_2.jpg-726916a384a89ad503af0aa7b3ff4ba6.ctex"]
 
 [params]
 

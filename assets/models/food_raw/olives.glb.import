@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d32ymwvnwefxh"
-valid=false
+path="res://.godot/imported/olives.glb-1624b41fc710ca1fb510c7d4d4b26a0c.scn"
 
 [deps]
 
 source_file="res://assets/models/food_raw/olives.glb"
+dest_files=["res://.godot/imported/olives.glb-1624b41fc710ca1fb510c7d4d4b26a0c.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b3xivdv7mvg0f"
-valid=false
+path="res://.godot/imported/salted_fish.glb-36e25209dfc3a12599809c8c8b8c0c66.scn"
 
 [deps]
 
 source_file="res://assets/models/food_raw/salted_fish.glb"
+dest_files=["res://.godot/imported/salted_fish.glb-36e25209dfc3a12599809c8c8b8c0c66.scn"]
 
 [params]
 

@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://carojgnqpkoxa"
-valid=false
+path="res://.godot/imported/T_AfricanElephant_Fur.png-4cf79604d9f4355653b0602582b6b744.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/elephant/Textures/T_AfricanElephant_Fur.png"
+dest_files=["res://.godot/imported/T_AfricanElephant_Fur.png-4cf79604d9f4355653b0602582b6b744.ctex"]
 
 [params]
 

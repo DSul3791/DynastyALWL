@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://5y1uy3vg363y"
-valid=false
+path="res://.godot/imported/hard_wood.glb-fd55aec14d334e1f89d34282095b7c19.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/hard_wood.glb"
+dest_files=["res://.godot/imported/hard_wood.glb-fd55aec14d334e1f89d34282095b7c19.scn"]
 
 [params]
 

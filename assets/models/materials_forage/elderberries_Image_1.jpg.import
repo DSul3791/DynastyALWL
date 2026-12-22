@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://btensnndwb0ok"
-valid=false
+path="res://.godot/imported/elderberries_Image_1.jpg-2d05c4fb596aa705f91f2206639593de.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b8de25ba62984a1e2c9b68b064f24640"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/elderberries_Image_1.jpg"
+dest_files=["res://.godot/imported/elderberries_Image_1.jpg-2d05c4fb596aa705f91f2206639593de.ctex"]
 
 [params]
 

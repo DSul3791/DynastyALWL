@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bd8o87mu8oiq0"
-valid=false
+path="res://.godot/imported/limestone.glb-f5ccf3312e228299ac49102297999abf.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/limestone.glb"
+dest_files=["res://.godot/imported/limestone.glb-f5ccf3312e228299ac49102297999abf.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dojppf0iwevnw"
-valid=false
+path="res://.godot/imported/wood_foundation_wood_foundation_normal.jpg-5387e30261db148d27412641269eaa44.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "1ef9b1a8cef2ac25d76ef54c8c1480f4"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_wood/wood_foundation_wood_foundation_normal.jpg"
+dest_files=["res://.godot/imported/wood_foundation_wood_foundation_normal.jpg-5387e30261db148d27412641269eaa44.ctex"]
 
 [params]
 

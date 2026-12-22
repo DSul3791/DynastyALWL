@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dv31u2c74ixla"
-valid=false
+path="res://.godot/imported/elf_n_wiry_Image_0.jpg-b59be21489b32f4f324ab03776930b5a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "78b28ea551b584b51aac6364936d0ffa"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Players/elf_n_wiry_Image_0.jpg"
+dest_files=["res://.godot/imported/elf_n_wiry_Image_0.jpg-b59be21489b32f4f324ab03776930b5a.ctex"]
 
 [params]
 

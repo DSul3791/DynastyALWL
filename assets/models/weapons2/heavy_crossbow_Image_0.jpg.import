@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dkkxgdq3prf2y"
-valid=false
+path="res://.godot/imported/heavy_crossbow_Image_0.jpg-0e0080e5424e57590bf2366665c5b555.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "52ba742003e57db16b417ddc5530a453"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons2/heavy_crossbow_Image_0.jpg"
+dest_files=["res://.godot/imported/heavy_crossbow_Image_0.jpg-0e0080e5424e57590bf2366665c5b555.ctex"]
 
 [params]
 

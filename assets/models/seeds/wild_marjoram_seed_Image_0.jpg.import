@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b021fmi3jdwyi"
-valid=false
+path="res://.godot/imported/wild_marjoram_seed_Image_0.jpg-57d2f1996f394550ce19bbd40a463b01.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "b39fba836d4f60c2a1c77e1f903c7897"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/wild_marjoram_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/wild_marjoram_seed_Image_0.jpg-57d2f1996f394550ce19bbd40a463b01.ctex"]
 
 [params]
 

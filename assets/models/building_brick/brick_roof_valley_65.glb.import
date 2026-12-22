@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b7w5ru05867y8"
-valid=false
+path="res://.godot/imported/brick_roof_valley_65.glb-899a9d8bfcf7d83e54ab657c2fd4ee8b.scn"
 
 [deps]
 
 source_file="res://assets/models/building_brick/brick_roof_valley_65.glb"
+dest_files=["res://.godot/imported/brick_roof_valley_65.glb-899a9d8bfcf7d83e54ab657c2fd4ee8b.scn"]
 
 [params]
 

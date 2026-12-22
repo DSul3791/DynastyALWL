@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d1y3s6ewt7e08"
-valid=false
+path="res://.godot/imported/fish_stew_Image_1.jpg-da86f9f8c5d9a7206a67365dc1510e65.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c21c22be919c87a1742c5546a25184ff"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/fish_stew_Image_1.jpg"
+dest_files=["res://.godot/imported/fish_stew_Image_1.jpg-da86f9f8c5d9a7206a67365dc1510e65.ctex"]
 
 [params]
 

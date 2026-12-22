@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bwgmq4l551vrv"
-valid=false
+path="res://.godot/imported/tree_roots.glb-892366de41372d2803cba7780f4b59cc.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/tree_roots.glb"
+dest_files=["res://.godot/imported/tree_roots.glb-892366de41372d2803cba7780f4b59cc.scn"]
 
 [params]
 

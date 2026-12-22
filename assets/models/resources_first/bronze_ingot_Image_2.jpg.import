@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ple0352h67bn"
-valid=false
+path="res://.godot/imported/bronze_ingot_Image_2.jpg-6d06894fb251d8d23c4d1687fdf5be62.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "fb0edaed406d28fb944fecefe0b60095"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/resources_first/bronze_ingot_Image_2.jpg"
+dest_files=["res://.godot/imported/bronze_ingot_Image_2.jpg-6d06894fb251d8d23c4d1687fdf5be62.ctex"]
 
 [params]
 

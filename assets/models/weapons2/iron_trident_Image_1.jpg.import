@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cw0o1u0tmaxwq"
-valid=false
+path="res://.godot/imported/iron_trident_Image_1.jpg-650ea35d40e0de95d9ae17569135915e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d141db04c99014ea14e0c99174ea73ed"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons2/iron_trident_Image_1.jpg"
+dest_files=["res://.godot/imported/iron_trident_Image_1.jpg-650ea35d40e0de95d9ae17569135915e.ctex"]
 
 [params]
 

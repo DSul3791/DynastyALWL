@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://8ne5tn14dtl4"
-valid=false
+path="res://.godot/imported/aloe_seed_Image_2.jpg-af13ea445be61e3b9e478a3577c6cbb2.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "f0abd9421720dd3e76692fb1795ed08b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/aloe_seed_Image_2.jpg"
+dest_files=["res://.godot/imported/aloe_seed_Image_2.jpg-af13ea445be61e3b9e478a3577c6cbb2.ctex"]
 
 [params]
 

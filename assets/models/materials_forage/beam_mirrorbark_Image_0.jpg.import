@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dm8s1fy8mon7r"
-valid=false
+path="res://.godot/imported/beam_mirrorbark_Image_0.jpg-dd88b48a99da1b79d5b43de03068b653.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "dea715a5776517941c22eea583ee9bcc"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_mirrorbark_Image_0.jpg"
+dest_files=["res://.godot/imported/beam_mirrorbark_Image_0.jpg-dd88b48a99da1b79d5b43de03068b653.ctex"]
 
 [params]
 

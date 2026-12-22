@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cs0rgprlfu8dv"
-valid=false
+path="res://.godot/imported/unbaked_honey_loaf_Image_0.jpg-4c1a64f5bf916055e9d7c871bdd23614.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "bfe427ce33f69bb0f2e9e71192ac54cd"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/unbaked_honey_loaf_Image_0.jpg"
+dest_files=["res://.godot/imported/unbaked_honey_loaf_Image_0.jpg-4c1a64f5bf916055e9d7c871bdd23614.ctex"]
 
 [params]
 

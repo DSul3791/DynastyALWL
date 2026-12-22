@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c647a4k4svw61"
-valid=false
+path="res://.godot/imported/stone_pillar.glb-1a78a1798f5c8fa94c726f10a0f5043f.scn"
 
 [deps]
 
 source_file="res://assets/models/building_stone/stone_pillar.glb"
+dest_files=["res://.godot/imported/stone_pillar.glb-1a78a1798f5c8fa94c726f10a0f5043f.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://crlxlnausfisd"
-valid=false
+path="res://.godot/imported/beam_beech.glb-87b6fc396a8ff6cd3333151d5bb74a17.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_beech.glb"
+dest_files=["res://.godot/imported/beam_beech.glb-87b6fc396a8ff6cd3333151d5bb74a17.scn"]
 
 [params]
 

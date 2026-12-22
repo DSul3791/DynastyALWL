@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dov21hb8oe72o"
-valid=false
+path="res://.godot/imported/iron_grill_grate_Image_1.jpg-04443ef43c5fad2477001f8cb3bcf564.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d6f773dfc5705dcf68e70dae1bfe5681"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/iron_grill_grate_Image_1.jpg"
+dest_files=["res://.godot/imported/iron_grill_grate_Image_1.jpg-04443ef43c5fad2477001f8cb3bcf564.ctex"]
 
 [params]
 

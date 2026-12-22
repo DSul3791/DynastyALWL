@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cm2g4203m16e0"
-valid=false
+path="res://.godot/imported/conger_eel_Image_2.jpg-253075015a975766e3489617a1f69ec8.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7f4565ac02748f4c3f33d71e2be3e56b"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/conger_eel/conger_eel_Image_2.jpg"
+dest_files=["res://.godot/imported/conger_eel_Image_2.jpg-253075015a975766e3489617a1f69ec8.ctex"]
 
 [params]
 

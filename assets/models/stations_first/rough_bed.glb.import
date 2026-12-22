@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d3uv1ipbr0c68"
-valid=false
+path="res://.godot/imported/rough_bed.glb-c2ba1d9804030888d1e5beeb029e7ff4.scn"
 
 [deps]
 
 source_file="res://assets/models/stations_first/rough_bed.glb"
+dest_files=["res://.godot/imported/rough_bed.glb-c2ba1d9804030888d1e5beeb029e7ff4.scn"]
 
 [params]
 

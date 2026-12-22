@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cbtohopua6l53"
-valid=false
+path="res://.godot/imported/kitchen_wagon.glb-0ecce18236496b8eac610e5712eefadc.scn"
 
 [deps]
 
 source_file="res://assets/props/caravan/kitchen_wagon.glb"
+dest_files=["res://.godot/imported/kitchen_wagon.glb-0ecce18236496b8eac610e5712eefadc.scn"]
 
 [params]
 

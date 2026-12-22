@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://k23pmnxe8kjl"
-valid=false
+path="res://.godot/imported/cactus_seed_Image_0.jpg-c27b7bb8c9460855eac1301b4eb8672b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "9089a42e2beccffca3bb81561bb86424"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/cactus_seed_Image_0.jpg"
+dest_files=["res://.godot/imported/cactus_seed_Image_0.jpg-c27b7bb8c9460855eac1301b4eb8672b.ctex"]
 
 [params]
 

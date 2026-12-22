@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crd5gbmw4wxid"
-valid=false
+path="res://.godot/imported/pony_cart_Image_2.jpg-92c8fed101d9fedc76ab70ce50427860.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "5310dbcb1f5d6145ffc5f75632d1f668"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props/caravan/pony_cart_Image_2.jpg"
+dest_files=["res://.godot/imported/pony_cart_Image_2.jpg-92c8fed101d9fedc76ab70ce50427860.ctex"]
 
 [params]
 

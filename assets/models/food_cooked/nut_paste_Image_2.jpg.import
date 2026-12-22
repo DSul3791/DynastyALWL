@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://btb32310bjw1j"
-valid=false
+path="res://.godot/imported/nut_paste_Image_2.jpg-f24aa33b0a781e593e8b907cbdd9c276.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "27e5a26f49098d598669056020fa0a9d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/nut_paste_Image_2.jpg"
+dest_files=["res://.godot/imported/nut_paste_Image_2.jpg-f24aa33b0a781e593e8b907cbdd9c276.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cl82gr578e2w"
-valid=false
+path="res://.godot/imported/straw_hat_texture_0_metallic_roughness.jpg-611c921110f96b6b212d5b2ad61f2766.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "77d4e597c476b8227e76e05fd5662f23"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/straw_hat_texture_0_metallic_roughness.jpg"
+dest_files=["res://.godot/imported/straw_hat_texture_0_metallic_roughness.jpg-611c921110f96b6b212d5b2ad61f2766.ctex"]
 
 [params]
 

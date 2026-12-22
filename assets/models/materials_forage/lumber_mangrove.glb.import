@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://m44dpvm8e3tk"
-valid=false
+path="res://.godot/imported/lumber_mangrove.glb-3dd28a1ebfd911425cd24f5c6f471eeb.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_mangrove.glb"
+dest_files=["res://.godot/imported/lumber_mangrove.glb-3dd28a1ebfd911425cd24f5c6f471eeb.scn"]
 
 [params]
 

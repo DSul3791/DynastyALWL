@@ -3,7 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://rk11sw8137jc"
-valid=false
+path.s3tc="res://.godot/imported/Hair_MediumBob_texture_0_metallic_roughness.png-404caf6d6390d84042fd624c9621d5ab.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
 generator_parameters={
 "md5": "4a4f174ee12703f1274b36aec2620fb9"
 }
@@ -11,6 +15,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Hair/Hair_MediumBob_texture_0_metallic_roughness.png"
+dest_files=["res://.godot/imported/Hair_MediumBob_texture_0_metallic_roughness.png-404caf6d6390d84042fd624c9621d5ab.s3tc.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://jxaa4wlfl5q1"
-valid=false
+path="res://.godot/imported/dwa_f_sturdy.glb-84b33ad9cddaf19208788aa7c9f86492.scn"
 
 [deps]
 
 source_file="res://assets/character/Players/dwa_f_sturdy.glb"
+dest_files=["res://.godot/imported/dwa_f_sturdy.glb-84b33ad9cddaf19208788aa7c9f86492.scn"]
 
 [params]
 

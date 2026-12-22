@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://chll6o0oyiqyt"
-valid=false
+path="res://.godot/imported/thyme.glb-4a4907993425dfda1dfa761dc4cac9c2.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/thyme.glb"
+dest_files=["res://.godot/imported/thyme.glb-4a4907993425dfda1dfa761dc4cac9c2.scn"]
 
 [params]
 

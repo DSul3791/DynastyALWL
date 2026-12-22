@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://disavoxyaewyd"
-valid=false
+path="res://.godot/imported/poles.glb-08d791a23bde532ce8cf02085a8b36b6.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/poles.glb"
+dest_files=["res://.godot/imported/poles.glb-08d791a23bde532ce8cf02085a8b36b6.scn"]
 
 [params]
 

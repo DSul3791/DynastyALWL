@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://er5l6lamngc0"
-valid=false
+path="res://.godot/imported/grooming_kit_Image_0.jpg-990a89aa8aa31521872da1b65409e8e7.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "177e00c5f98dc59b4db167e42f3e3006"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/grooming_kit_Image_0.jpg"
+dest_files=["res://.godot/imported/grooming_kit_Image_0.jpg-990a89aa8aa31521872da1b65409e8e7.ctex"]
 
 [params]
 

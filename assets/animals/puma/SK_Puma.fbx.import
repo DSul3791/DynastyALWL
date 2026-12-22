@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dwcskk0jeojnl"
-valid=false
+path="res://.godot/imported/SK_Puma.fbx-d3f8d8df67f1569a6ca59a2dc20b62cd.scn"
 
 [deps]
 
 source_file="res://assets/animals/puma/SK_Puma.fbx"
+dest_files=["res://.godot/imported/SK_Puma.fbx-d3f8d8df67f1569a6ca59a2dc20b62cd.scn"]
 
 [params]
 

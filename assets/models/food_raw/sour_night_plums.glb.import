@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://xtitaf8yick3"
-valid=false
+path="res://.godot/imported/sour_night_plums.glb-2fa8d1bf1b5887b1f0be8ee8e32e42a8.scn"
 
 [deps]
 
 source_file="res://assets/models/food_raw/sour_night_plums.glb"
+dest_files=["res://.godot/imported/sour_night_plums.glb-2fa8d1bf1b5887b1f0be8ee8e32e42a8.scn"]
 
 [params]
 

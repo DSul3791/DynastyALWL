@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://4d2dyrmxejp6"
-valid=false
+path="res://.godot/imported/fibre_pants_Image_1.jpg-b819d0dc3bcfa62b35ea3b98d71e4110.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "57a03c440322b28d5e58f6976481dc87"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/fibre_pants_Image_1.jpg"
+dest_files=["res://.godot/imported/fibre_pants_Image_1.jpg-b819d0dc3bcfa62b35ea3b98d71e4110.ctex"]
 
 [params]
 

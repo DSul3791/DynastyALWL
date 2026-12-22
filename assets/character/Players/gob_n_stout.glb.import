@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://f5gwj7xd1uvk"
-valid=false
+path="res://.godot/imported/gob_n_stout.glb-1f56e3a10b4c7ba48b8f0cd598860af2.scn"
 
 [deps]
 
 source_file="res://assets/character/Players/gob_n_stout.glb"
+dest_files=["res://.godot/imported/gob_n_stout.glb-1f56e3a10b4c7ba48b8f0cd598860af2.scn"]
 
 [params]
 

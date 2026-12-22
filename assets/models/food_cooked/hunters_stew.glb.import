@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://biu5pkrfidwmq"
-valid=false
+path="res://.godot/imported/hunters_stew.glb-d661e510d4f7805ceff21202cd1668a6.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/hunters_stew.glb"
+dest_files=["res://.godot/imported/hunters_stew.glb-d661e510d4f7805ceff21202cd1668a6.scn"]
 
 [params]
 

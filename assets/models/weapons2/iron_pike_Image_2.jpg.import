@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://br70tjgl058kd"
-valid=false
+path="res://.godot/imported/iron_pike_Image_2.jpg-cff394be058394e5ac3cc90fb46dfd17.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "7afbf4334406be1defa06c69caaded79"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons2/iron_pike_Image_2.jpg"
+dest_files=["res://.godot/imported/iron_pike_Image_2.jpg-cff394be058394e5ac3cc90fb46dfd17.ctex"]
 
 [params]
 

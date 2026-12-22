@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b8cui4yhhl8n2"
-valid=false
+path="res://.godot/imported/tideglass_weed_seed_Image_1.jpg-31e41ec365232d8efecd985deedb0321.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "754f917e0a762e938986117e5d5738c6"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/tideglass_weed_seed_Image_1.jpg"
+dest_files=["res://.godot/imported/tideglass_weed_seed_Image_1.jpg-31e41ec365232d8efecd985deedb0321.ctex"]
 
 [params]
 

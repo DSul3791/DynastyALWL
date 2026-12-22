@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3yjbyeyg2y7a"
-valid=false
+path="res://.godot/imported/clay_roof_tile_Image_0.jpg-4eb5ff6dfd37425686329e1cc41b606f.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "1757299e2a9888f769d9f3290c7f3f3a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/clay_roof_tile_Image_0.jpg"
+dest_files=["res://.godot/imported/clay_roof_tile_Image_0.jpg-4eb5ff6dfd37425686329e1cc41b606f.ctex"]
 
 [params]
 

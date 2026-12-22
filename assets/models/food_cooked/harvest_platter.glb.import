@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b7o7wcquysvwe"
-valid=false
+path="res://.godot/imported/harvest_platter.glb-4f7ccd4d230e8b1bd97da0c55dc6c652.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/harvest_platter.glb"
+dest_files=["res://.godot/imported/harvest_platter.glb-4f7ccd4d230e8b1bd97da0c55dc6c652.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bf1r67v0xfxjg"
-valid=false
+path="res://.godot/imported/kitchen_wagon_Image_1.jpg-4e7a517a9f8e3b11f608b5a947cad189.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "94bd73b724051012c044d3f72ec07930"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/props/caravan/kitchen_wagon_Image_1.jpg"
+dest_files=["res://.godot/imported/kitchen_wagon_Image_1.jpg-4e7a517a9f8e3b11f608b5a947cad189.ctex"]
 
 [params]
 

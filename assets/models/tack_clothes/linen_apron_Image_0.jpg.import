@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cbt2xvto1faj1"
-valid=false
+path="res://.godot/imported/linen_apron_Image_0.jpg-8a544e5a0568897c35d7cf49c7117c5a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "5109e6304cad5444614c3c120afc556e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/linen_apron_Image_0.jpg"
+dest_files=["res://.godot/imported/linen_apron_Image_0.jpg-8a544e5a0568897c35d7cf49c7117c5a.ctex"]
 
 [params]
 

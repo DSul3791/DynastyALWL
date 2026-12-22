@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bh4ava2tknkjr"
-valid=false
+path="res://.godot/imported/leather_quiver.glb-21ecf05cb6af1a214b88d11f5ad85644.scn"
 
 [deps]
 
 source_file="res://assets/models/hand_gear/leather_quiver.glb"
+dest_files=["res://.godot/imported/leather_quiver.glb-21ecf05cb6af1a214b88d11f5ad85644.scn"]
 
 [params]
 

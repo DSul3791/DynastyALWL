@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c5uy6pe0jf1mq"
-valid=false
+path="res://.godot/imported/water.glb-019b3615993ae92d4776b6b0ca15322a.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/water.glb"
+dest_files=["res://.godot/imported/water.glb-019b3615993ae92d4776b6b0ca15322a.scn"]
 
 [params]
 

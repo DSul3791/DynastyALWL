@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dlw3dcx5q1jkc"
-valid=false
+path="res://.godot/imported/wooden_pipe.glb-20f0897635edf2deecdca130c0d60995.scn"
 
 [deps]
 
 source_file="res://assets/models/hand_gear/wooden_pipe.glb"
+dest_files=["res://.godot/imported/wooden_pipe.glb-20f0897635edf2deecdca130c0d60995.scn"]
 
 [params]
 

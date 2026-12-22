@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bwiickpjmj4q5"
-valid=false
+path="res://.godot/imported/iron_shield_Image_2.jpg-33f0995bf154ad1b8bdf873528d76192.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d41c24d12e671fd96f34c19e4bf31607"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons2/iron_shield_Image_2.jpg"
+dest_files=["res://.godot/imported/iron_shield_Image_2.jpg-33f0995bf154ad1b8bdf873528d76192.ctex"]
 
 [params]
 

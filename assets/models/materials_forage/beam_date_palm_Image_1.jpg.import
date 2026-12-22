@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://byamdtqx70g1v"
-valid=false
+path="res://.godot/imported/beam_date_palm_Image_1.jpg-f4349c526865485c6fbdfd991bd6f11b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "851ba1db3173fb99d7e63d818e01b088"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_date_palm_Image_1.jpg"
+dest_files=["res://.godot/imported/beam_date_palm_Image_1.jpg-f4349c526865485c6fbdfd991bd6f11b.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c60auyt2bvugu"
-valid=false
+path="res://.godot/imported/bonito.glb-2a9cd410af315138c04a4b2f3c839399.scn"
 
 [deps]
 
 source_file="res://assets/creatures/bonito/bonito.glb"
+dest_files=["res://.godot/imported/bonito.glb-2a9cd410af315138c04a4b2f3c839399.scn"]
 
 [params]
 

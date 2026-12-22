@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://k4sg0vflm0qp"
-valid=false
+path="res://.godot/imported/sweet_chestnut_seed.glb-1cb0728a77260c5b134ac372bed1e553.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/sweet_chestnut_seed.glb"
+dest_files=["res://.godot/imported/sweet_chestnut_seed.glb-1cb0728a77260c5b134ac372bed1e553.scn"]
 
 [params]
 

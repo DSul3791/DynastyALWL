@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bxq8awivn65x2"
-valid=false
+path="res://.godot/imported/pitch.glb-2d0c294821dff9325ccd5214e7b71e43.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/pitch.glb"
+dest_files=["res://.godot/imported/pitch.glb-2d0c294821dff9325ccd5214e7b71e43.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://pdovko4x5iub"
-valid=false
+path="res://.godot/imported/bronze_scale_shirt_Image_0.jpg-5afcf671f052494ed39deb53c2efe30a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "ce1f4a44d296c8fa83b813e3834b880a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/bronze_scale_shirt_Image_0.jpg"
+dest_files=["res://.godot/imported/bronze_scale_shirt_Image_0.jpg-5afcf671f052494ed39deb53c2efe30a.ctex"]
 
 [params]
 

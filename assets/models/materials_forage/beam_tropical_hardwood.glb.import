@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ck3v47jeqwnlq"
-valid=false
+path="res://.godot/imported/beam_tropical_hardwood.glb-331ffa89cec4ca375e176ae92c6f4c3d.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_tropical_hardwood.glb"
+dest_files=["res://.godot/imported/beam_tropical_hardwood.glb-331ffa89cec4ca375e176ae92c6f4c3d.scn"]
 
 [params]
 

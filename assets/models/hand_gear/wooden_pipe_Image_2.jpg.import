@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://brrp46ujwln2r"
-valid=false
+path="res://.godot/imported/wooden_pipe_Image_2.jpg-f8197983eb072ab3a6e1f5e9d412929b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "dc64decc10fed6b712dc10f0a5a0d368"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/wooden_pipe_Image_2.jpg"
+dest_files=["res://.godot/imported/wooden_pipe_Image_2.jpg-f8197983eb072ab3a6e1f5e9d412929b.ctex"]
 
 [params]
 

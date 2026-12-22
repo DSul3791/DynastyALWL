@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://uqeu8b216mjf"
-valid=false
+path="res://.godot/imported/fern_seed_Image_2.jpg-fd6b4de6bbc454f6af54653bf42e4bfe.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "0bc1dc7c7928dff3b94ca1dfdf28ce62"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/fern_seed_Image_2.jpg"
+dest_files=["res://.godot/imported/fern_seed_Image_2.jpg-fd6b4de6bbc454f6af54653bf42e4bfe.ctex"]
 
 [params]
 

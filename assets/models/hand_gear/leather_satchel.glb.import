@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://4my4hw4hhibs"
-valid=false
+path="res://.godot/imported/leather_satchel.glb-30fe04e9a790b1e1dc6caff234ff2d39.scn"
 
 [deps]
 
 source_file="res://assets/models/hand_gear/leather_satchel.glb"
+dest_files=["res://.godot/imported/leather_satchel.glb-30fe04e9a790b1e1dc6caff234ff2d39.scn"]
 
 [params]
 

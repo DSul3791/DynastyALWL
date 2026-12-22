@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://drulkn60wava2"
-valid=false
+path="res://.godot/imported/giant_goat.glb-095558c49632bac69f9e92efb87cae0e.scn"
 
 [deps]
 
 source_file="res://assets/creatures/giant_goat/giant_goat.glb"
+dest_files=["res://.godot/imported/giant_goat.glb-095558c49632bac69f9e92efb87cae0e.scn"]
 
 [params]
 

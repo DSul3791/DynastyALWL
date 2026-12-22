@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dyxspxb0h2wnr"
-valid=false
+path="res://.godot/imported/soil.glb-bb8151f528ea60b1f96023c6b5c281b1.scn"
 
 [deps]
 
 source_file="res://assets/models/processed/soil.glb"
+dest_files=["res://.godot/imported/soil.glb-bb8151f528ea60b1f96023c6b5c281b1.scn"]
 
 [params]
 

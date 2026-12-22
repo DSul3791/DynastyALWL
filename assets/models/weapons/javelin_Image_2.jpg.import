@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cnn1omuykkbos"
-valid=false
+path="res://.godot/imported/javelin_Image_2.jpg-6af0951a02c3318e54b2e64767bcd781.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "fc56381a8c016f229241005c903a781e"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons/javelin_Image_2.jpg"
+dest_files=["res://.godot/imported/javelin_Image_2.jpg-6af0951a02c3318e54b2e64767bcd781.ctex"]
 
 [params]
 

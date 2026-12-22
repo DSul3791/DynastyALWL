@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ds5g3yhv5dgdq"
-valid=false
+path="res://.godot/imported/preserved_damsons.glb-4e791a1d66e4945ccf3e7ae4c803e806.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/preserved_damsons.glb"
+dest_files=["res://.godot/imported/preserved_damsons.glb-4e791a1d66e4945ccf3e7ae4c803e806.scn"]
 
 [params]
 

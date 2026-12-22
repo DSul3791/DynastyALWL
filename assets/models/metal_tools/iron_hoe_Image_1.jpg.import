@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dsdus857kvkg0"
-valid=false
+path="res://.godot/imported/iron_hoe_Image_1.jpg-e7fd2b73a1c029df0008505f6298b253.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "4f2445e7140eac848bb79f0b9178a112"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/metal_tools/iron_hoe_Image_1.jpg"
+dest_files=["res://.godot/imported/iron_hoe_Image_1.jpg-e7fd2b73a1c029df0008505f6298b253.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://djawsj4djl81c"
-valid=false
+path="res://.godot/imported/spruce_cones_Image_1.jpg-2402e635f70c96efbc40afa69f297697.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "9d3ec67d1dffd7b7b4ca4be6f3768008"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/spruce_cones_Image_1.jpg"
+dest_files=["res://.godot/imported/spruce_cones_Image_1.jpg-2402e635f70c96efbc40afa69f297697.ctex"]
 
 [params]
 

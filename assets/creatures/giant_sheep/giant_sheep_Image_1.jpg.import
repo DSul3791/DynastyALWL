@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dga82moxym64h"
-valid=false
+path="res://.godot/imported/giant_sheep_Image_1.jpg-414175c1986d84af33da28aafdede403.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "233dee07cbec65710ff7211d3f59139a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/giant_sheep/giant_sheep_Image_1.jpg"
+dest_files=["res://.godot/imported/giant_sheep_Image_1.jpg-414175c1986d84af33da28aafdede403.ctex"]
 
 [params]
 

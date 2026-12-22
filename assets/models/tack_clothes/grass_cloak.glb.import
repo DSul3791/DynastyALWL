@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://2gir6y1ho7fw"
-valid=false
+path="res://.godot/imported/grass_cloak.glb-6811f248dd9e67436eb6c346d049e4a3.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/grass_cloak.glb"
+dest_files=["res://.godot/imported/grass_cloak.glb-6811f248dd9e67436eb6c346d049e4a3.scn"]
 
 [params]
 

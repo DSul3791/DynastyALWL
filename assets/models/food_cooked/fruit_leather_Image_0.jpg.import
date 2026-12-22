@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://5vok004fmfxy"
-valid=false
+path="res://.godot/imported/fruit_leather_Image_0.jpg-45dc0225f21fd48e28627248da550e89.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "237749bc9842bac817c2173141aba335"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/fruit_leather_Image_0.jpg"
+dest_files=["res://.godot/imported/fruit_leather_Image_0.jpg-45dc0225f21fd48e28627248da550e89.ctex"]
 
 [params]
 

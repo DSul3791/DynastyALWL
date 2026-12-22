@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dlyywx7epyp2s"
-valid=false
+path="res://.godot/imported/lumber_wild_pear_Image_0.jpg-1fe88763f63322b9698ec6e7c885da5b.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a18e79b135b3eb3fa3be3334a43a9e90"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_wild_pear_Image_0.jpg"
+dest_files=["res://.godot/imported/lumber_wild_pear_Image_0.jpg-1fe88763f63322b9698ec6e7c885da5b.ctex"]
 
 [params]
 

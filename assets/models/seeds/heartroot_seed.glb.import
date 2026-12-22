@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b6ybmrprclq1r"
-valid=false
+path="res://.godot/imported/heartroot_seed.glb-1680d07c46bd5c7a7b0c3434fc5aeb69.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/heartroot_seed.glb"
+dest_files=["res://.godot/imported/heartroot_seed.glb-1680d07c46bd5c7a7b0c3434fc5aeb69.scn"]
 
 [params]
 

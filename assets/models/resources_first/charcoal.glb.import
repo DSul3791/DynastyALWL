@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cm0kcwsox5247"
-valid=false
+path="res://.godot/imported/charcoal.glb-98ef14b04ff2106206eeec9e7d2d3cbc.scn"
 
 [deps]
 
 source_file="res://assets/models/resources_first/charcoal.glb"
+dest_files=["res://.godot/imported/charcoal.glb-98ef14b04ff2106206eeec9e7d2d3cbc.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dk1cctm0sblx3"
-valid=false
+path="res://.godot/imported/ornate_chair_Image_0.jpg-03986e023d7e489ac9b1e62b3a029464.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "6ff6a3bfaa4869fef3f1c480b56d2a10"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/furniture/ornate_chair_Image_0.jpg"
+dest_files=["res://.godot/imported/ornate_chair_Image_0.jpg-03986e023d7e489ac9b1e62b3a029464.ctex"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cl4tm2l4t72q5"
-valid=false
+path="res://.godot/imported/steel_ingot.glb-7df3c961ed40cd732895cf472a389f7a.scn"
 
 [deps]
 
 source_file="res://assets/models/resources_first/steel_ingot.glb"
+dest_files=["res://.godot/imported/steel_ingot.glb-7df3c961ed40cd732895cf472a389f7a.scn"]
 
 [params]
 

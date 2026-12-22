@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c5h1eqme1fxbr"
-valid=false
+path="res://.godot/imported/grouse_egg_shell.jpg-a343ebf26958c7cd5258bae26f29810a.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "5913bce776e5cf98d028eac33905a198"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/grouse_egg_shell.jpg"
+dest_files=["res://.godot/imported/grouse_egg_shell.jpg-a343ebf26958c7cd5258bae26f29810a.ctex"]
 
 [params]
 

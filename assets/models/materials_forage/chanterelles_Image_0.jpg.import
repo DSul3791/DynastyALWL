@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dwf5gqj4lwimw"
-valid=false
+path="res://.godot/imported/chanterelles_Image_0.jpg-17c22d95e9fbdedfb1243496595a5d7d.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d045a6a50069f98bb238954ce1d21d6d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/chanterelles_Image_0.jpg"
+dest_files=["res://.godot/imported/chanterelles_Image_0.jpg-17c22d95e9fbdedfb1243496595a5d7d.ctex"]
 
 [params]
 

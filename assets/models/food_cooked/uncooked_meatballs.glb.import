@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b1hqu7hk4tpaf"
-valid=false
+path="res://.godot/imported/uncooked_meatballs.glb-f883c222cfebb961caed71ea66bd99da.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/uncooked_meatballs.glb"
+dest_files=["res://.godot/imported/uncooked_meatballs.glb-f883c222cfebb961caed71ea66bd99da.scn"]
 
 [params]
 

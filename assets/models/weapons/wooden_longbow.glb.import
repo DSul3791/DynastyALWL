@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://x0mpe1xvjt8i"
-valid=false
+path="res://.godot/imported/wooden_longbow.glb-5eeba49907952bc8905e19ba3f328c36.scn"
 
 [deps]
 
 source_file="res://assets/models/weapons/wooden_longbow.glb"
+dest_files=["res://.godot/imported/wooden_longbow.glb-5eeba49907952bc8905e19ba3f328c36.scn"]
 
 [params]
 

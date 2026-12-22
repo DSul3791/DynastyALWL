@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bx4rko0t08xlt"
-valid=false
+path="res://.godot/imported/blueberries_Image_2.jpg-ae3f5df8e416546ba1119907a570931f.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "25715d20346b5f801db0ed3391717b43"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/blueberries_Image_2.jpg"
+dest_files=["res://.godot/imported/blueberries_Image_2.jpg-ae3f5df8e416546ba1119907a570931f.ctex"]
 
 [params]
 

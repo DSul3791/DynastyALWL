@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://btbu2ssmct03a"
-valid=false
+path="res://.godot/imported/T_Lioness_Whiskers.png-eb6ca6f6a1bcf5676a2ad703bb7607ae.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/lioness_1/Textures/T_Lioness_Whiskers.png"
+dest_files=["res://.godot/imported/T_Lioness_Whiskers.png-eb6ca6f6a1bcf5676a2ad703bb7607ae.ctex"]
 
 [params]
 

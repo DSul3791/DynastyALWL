@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ditdnmeovrpdk"
-valid=false
+path="res://.godot/imported/bronze_chisel.glb-8077d32ef4c0ca8c128850c8d3feb16b.scn"
 
 [deps]
 
 source_file="res://assets/models/metal_tools/bronze_chisel.glb"
+dest_files=["res://.godot/imported/bronze_chisel.glb-8077d32ef4c0ca8c128850c8d3feb16b.scn"]
 
 [params]
 

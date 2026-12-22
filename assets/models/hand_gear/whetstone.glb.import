@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://rcumpcrk2671"
-valid=false
+path="res://.godot/imported/whetstone.glb-1c33bb8b3c793b913983aa11695f9bab.scn"
 
 [deps]
 
 source_file="res://assets/models/hand_gear/whetstone.glb"
+dest_files=["res://.godot/imported/whetstone.glb-1c33bb8b3c793b913983aa11695f9bab.scn"]
 
 [params]
 

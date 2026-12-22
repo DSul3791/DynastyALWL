@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b5npi13ywbjko"
-valid=false
+path="res://.godot/imported/chandelier_Image_2.jpg-ee5777ab893f5f798105bb8de2391ec5.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "c3febd3203f0e6ad907ddc604c3a0cbc"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/lights/chandelier_Image_2.jpg"
+dest_files=["res://.godot/imported/chandelier_Image_2.jpg-ee5777ab893f5f798105bb8de2391ec5.ctex"]
 
 [params]
 

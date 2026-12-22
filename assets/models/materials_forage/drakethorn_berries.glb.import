@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bwpr4ob8nu6ql"
-valid=false
+path="res://.godot/imported/drakethorn_berries.glb-60df98645a59798ef96a94e022f94a30.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/drakethorn_berries.glb"
+dest_files=["res://.godot/imported/drakethorn_berries.glb-60df98645a59798ef96a94e022f94a30.scn"]
 
 [params]
 

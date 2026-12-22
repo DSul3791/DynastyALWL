@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cbug1isdpij1a"
-valid=false
+path="res://.godot/imported/bookcase_Image_2.jpg-59c18054da14f9b30576a9dd49e36a47.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "6ce56b56ea2f85258cc05bf81c97ddc0"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/furniture/bookcase_Image_2.jpg"
+dest_files=["res://.godot/imported/bookcase_Image_2.jpg-59c18054da14f9b30576a9dd49e36a47.ctex"]
 
 [params]
 

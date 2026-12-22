@@ -3,11 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://612piselmers"
-valid=false
+path="res://.godot/imported/T_Donkey_Head.png-269bf3d07f5844d6e4fc4899c470ec7c.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/animals/donkey/Textures/T_Donkey_Head.png"
+dest_files=["res://.godot/imported/T_Donkey_Head.png-269bf3d07f5844d6e4fc4899c470ec7c.ctex"]
 
 [params]
 

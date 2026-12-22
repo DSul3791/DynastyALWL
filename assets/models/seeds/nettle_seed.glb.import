@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bced2853lfemd"
-valid=false
+path="res://.godot/imported/nettle_seed.glb-e6518cab0468a13d805a6f5e6da6dcee.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/nettle_seed.glb"
+dest_files=["res://.godot/imported/nettle_seed.glb-e6518cab0468a13d805a6f5e6da6dcee.scn"]
 
 [params]
 

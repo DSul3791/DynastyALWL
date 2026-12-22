@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ybucsx0yh7ae"
-valid=false
+path="res://.godot/imported/fortified_window_fortified_window_base.jpg-8ec6d445dc65f29bffe55b6646bd7d96.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "ea6993d33f42897f5dfa6534a225b12c"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_concrete/fortified_window_fortified_window_base.jpg"
+dest_files=["res://.godot/imported/fortified_window_fortified_window_base.jpg-8ec6d445dc65f29bffe55b6646bd7d96.ctex"]
 
 [params]
 

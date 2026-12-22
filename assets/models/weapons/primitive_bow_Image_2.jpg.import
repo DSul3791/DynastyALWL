@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://uik3rrfc52nj"
-valid=false
+path="res://.godot/imported/primitive_bow_Image_2.jpg-b0c219af8c3027bed3a7dbd4373e7a21.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "a5e046487e93459d8fee636d978f2332"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons/primitive_bow_Image_2.jpg"
+dest_files=["res://.godot/imported/primitive_bow_Image_2.jpg-b0c219af8c3027bed3a7dbd4373e7a21.ctex"]
 
 [params]
 

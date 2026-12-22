@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dlw6js1uyndad"
-valid=false
+path="res://.godot/imported/berry_compote.glb-e6f86528021900c5645034bd10cb76ff.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/berry_compote.glb"
+dest_files=["res://.godot/imported/berry_compote.glb-e6f86528021900c5645034bd10cb76ff.scn"]
 
 [params]
 

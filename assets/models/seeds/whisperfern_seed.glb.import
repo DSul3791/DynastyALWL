@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b5euotshuktnf"
-valid=false
+path="res://.godot/imported/whisperfern_seed.glb-1a30ce1036c245ce70e1d18e778bfec5.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/whisperfern_seed.glb"
+dest_files=["res://.godot/imported/whisperfern_seed.glb-1a30ce1036c245ce70e1d18e778bfec5.scn"]
 
 [params]
 

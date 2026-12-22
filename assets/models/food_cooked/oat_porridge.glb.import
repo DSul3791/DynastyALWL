@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bdw1o16tlwbq4"
-valid=false
+path="res://.godot/imported/oat_porridge.glb-4c1a5723f1704d6c614f27f1fc3f32e5.scn"
 
 [deps]
 
 source_file="res://assets/models/food_cooked/oat_porridge.glb"
+dest_files=["res://.godot/imported/oat_porridge.glb-4c1a5723f1704d6c614f27f1fc3f32e5.scn"]
 
 [params]
 

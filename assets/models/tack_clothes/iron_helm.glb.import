@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://x3fjxev3o1lc"
-valid=false
+path="res://.godot/imported/iron_helm.glb-8471735c734fdbf65e5930c76013ce00.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/iron_helm.glb"
+dest_files=["res://.godot/imported/iron_helm.glb-8471735c734fdbf65e5930c76013ce00.scn"]
 
 [params]
 

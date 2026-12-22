@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b01cajism7lnp"
-valid=false
+path="res://.godot/imported/bronze_knife_Image_1.jpg-3f147e936e2abebcb836187087eca471.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "36d18e80a9233b8e5bbb53c1527e1815"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/metal_tools/bronze_knife_Image_1.jpg"
+dest_files=["res://.godot/imported/bronze_knife_Image_1.jpg-3f147e936e2abebcb836187087eca471.ctex"]
 
 [params]
 

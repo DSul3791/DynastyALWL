@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ft3yafisq3ub"
-valid=false
+path="res://.godot/imported/iron_breastplate.glb-50ac8d099e840130de383e4a476a6422.scn"
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/iron_breastplate.glb"
+dest_files=["res://.godot/imported/iron_breastplate.glb-50ac8d099e840130de383e4a476a6422.scn"]
 
 [params]
 

@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bihnijvuoq8ql"
-valid=false
+path="res://.godot/imported/coin_bronze.glb-6daa2d57cb3af2f78503ba66fecb60b9.scn"
 
 [deps]
 
 source_file="res://assets/models/materials_forage/coin_bronze.glb"
+dest_files=["res://.godot/imported/coin_bronze.glb-6daa2d57cb3af2f78503ba66fecb60b9.scn"]
 
 [params]
 

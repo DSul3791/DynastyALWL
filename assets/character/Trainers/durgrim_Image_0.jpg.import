@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dbyk5xcvf3x6m"
-valid=false
+path="res://.godot/imported/durgrim_Image_0.jpg-109e1372c0806a277d53a317ff385014.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "d0ddd96b0832d3f19dcccd8852b47f63"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Trainers/durgrim_Image_0.jpg"
+dest_files=["res://.godot/imported/durgrim_Image_0.jpg-109e1372c0806a277d53a317ff385014.ctex"]
 
 [params]
 

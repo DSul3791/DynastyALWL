@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ceevqxp4v2pl0"
-valid=false
+path="res://.godot/imported/drying_rack_Image_0.jpg-33116396611de915c3707e9b214f6182.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "0d9c27fecadd0c8d9fbd7423f8812a7d"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_first/drying_rack_Image_0.jpg"
+dest_files=["res://.godot/imported/drying_rack_Image_0.jpg-33116396611de915c3707e9b214f6182.ctex"]
 
 [params]
 

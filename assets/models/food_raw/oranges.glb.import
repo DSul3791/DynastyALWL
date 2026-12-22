@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://7uygcat06tqe"
-valid=false
+path="res://.godot/imported/oranges.glb-2b4d60b981721cf906a85ce38b624051.scn"
 
 [deps]
 
 source_file="res://assets/models/food_raw/oranges.glb"
+dest_files=["res://.godot/imported/oranges.glb-2b4d60b981721cf906a85ce38b624051.scn"]
 
 [params]
 

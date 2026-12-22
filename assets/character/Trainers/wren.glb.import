@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://kk4qb2ji8po6"
-valid=false
+path="res://.godot/imported/wren.glb-a7f1cfe9165fc77f97ed4b986ae9df86.scn"
 
 [deps]
 
 source_file="res://assets/character/Trainers/wren.glb"
+dest_files=["res://.godot/imported/wren.glb-a7f1cfe9165fc77f97ed4b986ae9df86.scn"]
 
 [params]
 

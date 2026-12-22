@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://chd5vh1m2dw5n"
-valid=false
+path="res://.godot/imported/juniper_trout_Image_0.jpg-5c9287bc46b6156672e7da54d0901e7e.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "23bbc13b547fff79eb861a276c66ae84"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/juniper_trout_Image_0.jpg"
+dest_files=["res://.godot/imported/juniper_trout_Image_0.jpg-5c9287bc46b6156672e7da54d0901e7e.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://7616av828on1"
-valid=false
+path="res://.godot/imported/rowan_berries_Image_2.jpg-bfd7207ace90adbc6d94dee845a12810.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "dad272921e0b2c07d789ec1a1dca21e1"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/rowan_berries_Image_2.jpg"
+dest_files=["res://.godot/imported/rowan_berries_Image_2.jpg-bfd7207ace90adbc6d94dee845a12810.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://djqa1qxlfyoku"
-valid=false
+path="res://.godot/imported/leather_broad_brim_hat_texture_0_metallic_roughness.jpg-ab9dafc52f04afb54dbc73f30a49bdac.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "77d4e597c476b8227e76e05fd5662f23"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/leather_broad_brim_hat_texture_0_metallic_roughness.jpg"
+dest_files=["res://.godot/imported/leather_broad_brim_hat_texture_0_metallic_roughness.jpg-ab9dafc52f04afb54dbc73f30a49bdac.ctex"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dvxwr3apefh0w"
-valid=false
+path="res://.godot/imported/stone_gable_2_stone_gable_2_normal.jpg-74ad9281612b0d1ff9875a92221d8026.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "e3e192351337b9d8fcbc8c03a301951a"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_stone/stone_gable_2_stone_gable_2_normal.jpg"
+dest_files=["res://.godot/imported/stone_gable_2_stone_gable_2_normal.jpg-74ad9281612b0d1ff9875a92221d8026.ctex"]
 
 [params]
 

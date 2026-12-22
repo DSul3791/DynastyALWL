@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cg7xxfwbi0chm"
-valid=false
+path="res://.godot/imported/hearthwood_seed.glb-2962b9d7087847b1ea2091728f1a19b5.scn"
 
 [deps]
 
 source_file="res://assets/models/seeds/hearthwood_seed.glb"
+dest_files=["res://.godot/imported/hearthwood_seed.glb-2962b9d7087847b1ea2091728f1a19b5.scn"]
 
 [params]
 

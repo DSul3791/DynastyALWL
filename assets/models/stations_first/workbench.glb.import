@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dmveifphokohu"
-valid=false
+path="res://.godot/imported/workbench.glb-8fe3d21f9724c0e763f4b3eb78914777.scn"
 
 [deps]
 
 source_file="res://assets/models/stations_first/workbench.glb"
+dest_files=["res://.godot/imported/workbench.glb-8fe3d21f9724c0e763f4b3eb78914777.scn"]
 
 [params]
 

@@ -3,7 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cspgaldia1n2j"
-valid=false
+path="res://.godot/imported/mixed_grill_platter_Image_1.jpg-20cef56f8b8dced0d5e39b0bc78f2f5f.ctex"
+metadata={
+"vram_texture": false
+}
 generator_parameters={
 "md5": "6f60ae70fc2bef28074df05f8a1be7c2"
 }
@@ -11,6 +14,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/mixed_grill_platter_Image_1.jpg"
+dest_files=["res://.godot/imported/mixed_grill_platter_Image_1.jpg-20cef56f8b8dced0d5e39b0bc78f2f5f.ctex"]
 
 [params]
 

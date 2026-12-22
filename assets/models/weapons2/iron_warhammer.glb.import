@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ca2vx45nqrj5y"
-valid=false
+path="res://.godot/imported/iron_warhammer.glb-206759593b2bac442914f50c1de2ed24.scn"
 
 [deps]
 
 source_file="res://assets/models/weapons2/iron_warhammer.glb"
+dest_files=["res://.godot/imported/iron_warhammer.glb-206759593b2bac442914f50c1de2ed24.scn"]
 
 [params]
 

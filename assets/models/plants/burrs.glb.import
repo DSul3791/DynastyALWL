@@ -4,11 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ix0x75abnuf6"
-valid=false
+path="res://.godot/imported/burrs.glb-63dff1f4d1b32887c0f79fd2c8f4d257.scn"
 
 [deps]
 
 source_file="res://assets/models/plants/burrs.glb"
+dest_files=["res://.godot/imported/burrs.glb-63dff1f4d1b32887c0f79fd2c8f4d257.scn"]
 
 [params]
 
