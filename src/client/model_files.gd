@@ -20,6 +20,7 @@ static var _data: Dictionary = {}
 static var _kind_by_state: Dictionary = {}
 static var _scenes: Dictionary = {}   # file -> its PackedScene, or null when it is not in the project (looked up once a run)
 static var _held: Dictionary = {}     # item id -> the looks fields its model adds, {} when it has none here (looked up once a run)
+static var _used: Dictionary = {}     # file -> true: asked for by scene() in this run (read_files: the next join's warm list)
 static var _backing_meshes: Dictionary = {}   # a row's backing boxes and colour -> their one shared mesh
 
 
@@ -37,6 +38,8 @@ static func path_of(file: String) -> String:
 
 # The model file's scene, or null while it is not in the project. Held so the resource cache keeps it.
 static func scene(file: String) -> PackedScene:
+	_used[file] = true
+
 	if not _scenes.has(file):
 		var path: String = path_of(file)
 		_scenes[file] = load(path) as PackedScene if ResourceLoader.exists(path) else null
@@ -356,12 +359,13 @@ static func has_scene(file: String) -> bool:
 	return _scenes.has(file)
 
 
-# The model files read in this run (for the next join's warm), in no set order.
+# The model files drawn from in this run (scene() asked for them and they are in the project), for the next join's warm; a file the warm
+# read that nothing asked for is not listed, so the list ages out.
 static func read_files() -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
 
-	for file in _scenes:
-		if _scenes[file] != null:
+	for file in _used:
+		if _scenes.get(file) != null:
 			out.append(str(file))
 
 	return out

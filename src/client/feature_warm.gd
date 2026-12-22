@@ -99,8 +99,8 @@ func setup(quality: int) -> void:
 	_counts()
 
 
-# True once every renderer feature (shadows, SSAO, glow, TAA, the look, the sky, the wind cue) is on and drawn and every recorded material
-# has been drawn once, or the warm has stopped (terrain_client _connect_after_warm).
+# True once every renderer feature (shadows, SSAO, glow, TAA, the look, the sky, the wind cue) is on and drawn, every recorded material
+# has been drawn once and the listed model files are read, or the warm has stopped (terrain_client _connect_after_warm).
 func warm_done() -> bool:
 	return _stopped or (_materials_done and _models_done)
 
@@ -120,7 +120,10 @@ func _process(_delta: float) -> void:
 	_frames += 1
 	var now: int = Time.get_ticks_msec()
 	var took: int = now - _last_msec
-	FreezeWatchScript.printer.line("Terrain client: feature warm frame %d took %d ms after %s, pipelines built: %s" % [_frames, took, _last_what, _counts()])
+
+	if not _materials_done:   # once only the model files are read, no line a frame
+		FreezeWatchScript.printer.line("Terrain client: feature warm frame %d took %d ms after %s, pipelines built: %s" % [_frames, took, _last_what, _counts()])
+
 	_last_msec = now
 	_model_step()
 
@@ -162,14 +165,18 @@ func _model_step() -> void:
 	if _models_done:
 		return
 
+	if DisplayServer.get_name() == "headless":   # the dummy renderer's stores are not thread safe (test_worker_resources; setup is not called headless)
+		_models_done = true
+		return
+
 	if _model_path != "":
 		var status: int = ResourceLoader.load_threaded_get_status(_model_path)
 
 		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			return
 
-		if status == ResourceLoader.THREAD_LOAD_LOADED:
-			var packed: PackedScene = ResourceLoader.load_threaded_get(_model_path) as PackedScene
+		if status == ResourceLoader.THREAD_LOAD_LOADED or status == ResourceLoader.THREAD_LOAD_FAILED:
+			var packed: PackedScene = ResourceLoader.load_threaded_get(_model_path) as PackedScene   # a failed one is fetched too, so its request ends
 
 			if packed != null:
 				ModelFiles.remember(_model_file, packed)
@@ -464,10 +471,9 @@ static func record(root: Node) -> int:
 	return written
 
 
-# The model files read this run go first in MODEL_LIST, then the older ones, at most MAX_MODELS. Returns how many are listed.
+# The model files drawn from this run go first in MODEL_LIST, then the older ones, at most MAX_MODELS. Returns how many are listed.
 static func _record_models() -> int:
-	var files: PackedStringArray = ModelFiles.read_files()
-	files.sort()
+	var files: PackedStringArray = ModelFiles.read_files()   # in the order first asked for: the pieces near the spawn first
 
 	for file in _model_list():
 		if not files.has(file):
