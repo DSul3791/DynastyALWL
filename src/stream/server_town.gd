@@ -970,10 +970,10 @@ func _inn_cook_plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictiona
 		var due: Dictionary = t.get("inn_due", {})
 
 		for item in due:
-			var row: Dictionary = rows.get(item, {})
+			var due_row: Dictionary = rows.get(item, {})
 
-			if int(due[item]) > 0 and not row.is_empty() and trade.shelf_room(str(rec["id"]), str(item)) >= int(row.get("gives", 1)) \
-					and _inn_batch_ok(t, row["needs"]) and (str(row.get("station", "fire")) != "fire" or _inn_fuel_ok(t)):
+			if int(due[item]) > 0 and not due_row.is_empty() and trade.shelf_room(str(rec["id"]), str(item)) >= int(due_row.get("gives", 1)) \
+					and _inn_batch_ok(t, due_row["needs"]) and (str(due_row.get("station", "fire")) != "fire" or _inn_fuel_ok(t)):
 				ck = {"item": str(item), "state": "walk"}
 				rec["inn_cook"] = ck
 				_dirty = true
