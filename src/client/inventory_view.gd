@@ -1,4 +1,5 @@
 extends Node
+const RideRules := preload("res://src/shared/ride_rules.gd")
 const TOWN_BOARD_LABEL := "Town job board"   # the job board sign's name (town.json board.label)
 const PieceLook := preload("res://src/client/piece_look.gd")
 const BuildStamp := preload("res://src/shared/build_stamp.gd")
@@ -399,7 +400,11 @@ func setup(terrain_net, hud_layer: CanvasLayer, world_root: Node3D, player_posit
 	net.craft_stock_received.connect(_on_craft_stock)
 	net.cart_pull_received.connect(func(id: int, pace_dms: int): pulling_id = id; pull_pace_mps = float(pace_dms) / 10.0)
 	net.raft_captain_received.connect(func(id: int): captain_raft_id = id)
-	net.riding_received.connect(func(id: int): riding_id = id)   # G1 riding (protocol 195): terrain_client rides it
+	net.riding_received.connect(func(id: int):
+		riding_id = id
+		if id == 0:
+			RideRules.blown = false)   # G1 riding (protocol 195): terrain_client rides it; off the animal, nothing is blown
+	net.ride_wind_received.connect(func(ok: bool): RideRules.blown = not ok)   # G1 riding 2 (protocol 197): a blown animal only walks (RideRules.pace)
 	net.sharpening_received.connect(func(how: int, slot: int): sharpen_how = how; sharpen_slot = slot)
 	net.items_moved_received.connect(_on_items_moved)
 	net.logs_moved_received.connect(_on_logs_moved)

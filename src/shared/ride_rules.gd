@@ -31,12 +31,16 @@ static func eye_lift(kind: String) -> float:
 	return lift(kind) - EYE_DROP_M
 
 
-# The pace for kind `kind`: forward (canter with Shift), back slowly, standing 0.
+# This client's ridden animal is blown (G1 riding 2, protocol 197 ride_wind): it walks, Shift or not. inventory_view sets it from the server.
+static var blown: bool = false
+
+
+# The pace for kind `kind`: forward (canter with Shift, none while blown), back slowly, standing 0.
 static func pace(kind: String, forward: float, canter: bool) -> float:
 	var p: Array = PACE.get(kind, PACE["horse"])
 
 	if forward > 0.0:
-		return float(p[1]) if canter else float(p[0])
+		return float(p[1]) if canter and not blown else float(p[0])
 
 	if forward < 0.0:
 		return float(p[0]) * BACK_SHARE
