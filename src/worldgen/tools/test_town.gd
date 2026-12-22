@@ -1972,6 +1972,7 @@ func _test_forage() -> void:
 	town.cfg["forage"]["kinds"] = ["food", "stone"]
 	t["works"] = ["handcart"]
 	t["handcart"] = {"state": "built", "id": 777}
+	fi.wagon_pos = Vector3(19980.0, 10.0, 5000.0)   # the handcart stands (the fake's world id 777)
 	job.erase("none_day")
 	fi.loose = {901: ["stone", Vector3(19995.0, 10.0, 5000.0), 30]}
 	npc["pos"] = Vector3(19980.0, 10.0, 5000.0)
@@ -3316,9 +3317,11 @@ func _init() -> void:
 	check(not bool(dig_job["deliver"]) and int(site["held"]["3"]) == 100 and int(site["held"]["41"]) == 20 and int(wet.piles[int(site["piles"]["3"])]) == 100, "the pack lies on the site's piles, one a kind (%s)" % str(site["held"]))
 	var yard_stone: int = int(wet.piles[int(st["yard"]["piles"]["3"])])
 	wet.wagon_pos = scan_town._v3(Vector2(float(st["wagon"]["home"][0]), float(st["wagon"]["home"][1])))
+	site["res"] = {"0": 4242}   # a loading spot held under the wagon's old id
 	st["wagon"]["id"] = 4242   # a restart gave the wagon another world id (Lane A #2785: the town built a new wagon after each restart)
 	var found_id: int = scan_town._vehicle_live(st, "wagon")
 	check(found_id == 777 and int(st["wagon"]["id"]) == 777 and str((st["log"] as Array).back()[2]).contains("found again"), "after a restart the town finds its own wagon again near where it stood; it builds no new one")
+	check((site["res"] as Dictionary).is_empty(), "the loading spot held under the old id is free again")
 	var old_site: Dictionary = {"id": "rs", "kind": "build", "works": "wagon", "name": "the wagon", "site": 4242}   # a site laid before its kind was kept, then a restart
 	check(scan_town._site_live(st, old_site, "wagon") == 777 and str(old_site.get("site_kind", "")) == "small_wagon" and int(old_site["site"]) == 777,
 		"an older save's works site: its kind from the blueprint and its place where Pax laid it, never from the old id; found again (%s)" % str(old_site))

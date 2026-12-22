@@ -8941,11 +8941,11 @@ func crew_store_take(id: int, item_id: String, count: int) -> int:
 
 # Where world item `id` stands, Vector3.INF when it is gone.
 # A town's own piece after a restart (world ids are given again at load, in the saved rows' order; Lane A #2785: the town wagon's old id was
-# gone, so the town built a new wagon after each restart): `id` while it is still a `kind` piece of town `town_id`, else the town's `kind`
+# gone, so the town built a new wagon after each restart): `id` while it is still a `kind` piece of town `town_id` within r of `near`, else the town's `kind`
 # piece nearest `near` within r (the owner is saved: _crew_place lays it as the town's). -1 when it has none there.
 func crew_refind(id: int, kind: String, town_id: String, near: Vector3, r: float) -> int:
-	if _crew_owned(id, kind, town_id):
-		return id
+	if _crew_owned(id, kind, town_id) and Vector2(_items[id]["pos"].x - near.x, _items[id]["pos"].z - near.z).length() <= r:
+		return id   # (a stale id may name another piece of the same kind: it must also stand where this one was)
 
 	var best: int = -1
 	var best_d: float = r
