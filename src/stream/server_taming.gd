@@ -223,6 +223,7 @@ func _wagons_near(id: int, at: Vector3) -> Array:
 # Kind `sp` at bowl `id` is forgotten: its trust is gone and a tame one goes wild (untied, an ordinary animal again).
 func forget(id: int, sp: String) -> void:
 	var t: Dictionary = state(id)
+	var was: Dictionary = t["tame"].get(sp, {})
 	t["trust"].erase(sp)
 	t["tame"].erase(sp)
 	host._dirty = true
@@ -230,6 +231,8 @@ func forget(id: int, sp: String) -> void:
 
 	if animals != null and animals.animals.has(aid):
 		untie(animals.animals[aid])
+	elif bool(was.get("saddle", false)) and host._items.has(id):
+		_drop_tack({"saddled": true, "pos": host._items[id]["pos"]})   # not about just now: its saddle and bridle drop at the bowl
 
 	if kept.has(id):
 		kept[id].erase(sp)
@@ -468,6 +471,7 @@ func tether(a: Dictionary, id: int, at: Vector3, by: String) -> void:
 
 func untie(a: Dictionary) -> void:
 	unhook(a)   # gone wild or let go: its logs stay where they lie
+	_drop_tack(a)   # and its saddle and bridle drop beside it
 
 	if a.has("wild_temper"):
 		if str(a["wild_temper"]) == "":
@@ -512,6 +516,9 @@ func _keep(id: int, it: Dictionary) -> void:
 
 		if made != 0:
 			tether(animals.animals[made], id, c, str(t["tame"][sp].get("by", "")))
+
+			if bool(t["tame"][sp].get("saddle", false)):
+				animals.animals[made]["saddled"] = true   # made again (a restart, a visit): still saddled
 			have[sp] = made
 
 	kept[id] = have
@@ -913,6 +920,9 @@ func act(peer: int, kind: String, aid: int, text: String) -> String:
 	if kind == "skid":
 		return _skid_act(peer, a, rec, who, text)
 
+	if kind == "ride":
+		return _ride_act(peer, a, rec, who, text)
+
 	if kind == "feed":
 		var p: Vector3 = host._peer_pos.get(peer, Vector3.INF)
 
@@ -948,6 +958,9 @@ func _skid_act(peer: int, a: Dictionary, rec: Dictionary, who: String, text: Str
 		if bool(rec.get("bridle", false)):
 			return "%s already wears a logging bridle." % who
 
+		if bool(rec.get("saddle", false)):
+			return "Take the saddle off %s first." % ("it" if who == "It" else who)
+
 		var inv = host.inventory_of(peer)
 
 		if inv == null or inv.count_of(bridle) <= 0:
@@ -972,7 +985,7 @@ func _skid_act(peer: int, a: Dictionary, rec: Dictionary, who: String, text: Str
 		for id in host._items:
 			var it: Dictionary = host._items[id]
 
-			if host._free_log(it) and Vector2(it["pos"].x - a["pos"].x, it["pos"].z - a["pos"].z).length() <= float(sk.get("reach_m", 6.0)):
+			if host._free_log(it) and not host._town_owned(it) and Vector2(it["pos"].x - a["pos"].x, it["pos"].z - a["pos"].z).length() <= float(sk.get("reach_m", 6.0)):
 				found.append([Vector2(it["pos"].x - a["pos"].x, it["pos"].z - a["pos"].z).length(), int(id)])
 
 		if found.is_empty():
@@ -1006,6 +1019,82 @@ func _skid_act(peer: int, a: Dictionary, rec: Dictionary, who: String, text: Str
 		return "You take the logging bridle off %s." % ("it" if who == "It" else who)
 
 	return ""
+
+
+# Riding tack (G1 slice 1, 22 Dec 2026; data/animals/taming.json "ride"): a tame horse or donkey of yours takes a Riding saddle and a
+# Leather - Bridle from your pack as one set (master items s3.10: a saddle with a compatible bridle). text: saddle, unsaddle. The set is kept
+# with the bowl's record (rec.saddle), as the logging bridle is, and never goes on with a logging bridle.
+func _ride_act(peer: int, a: Dictionary, rec: Dictionary, who: String, text: String) -> String:
+	var rc: Dictionary = cfg.get("ride", {})
+	var it_name: String = "it" if who == "It" else who
+
+	if not (rc.get("kinds", ["horse", "donkey"]) as Array).has(str(a["sp"])):
+		return "Only a horse or a donkey takes a saddle."
+
+	var p: Vector3 = host._peer_pos.get(peer, Vector3.INF)
+
+	if p == Vector3.INF or Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() > float(cfg.get("name_reach_m", 5.0)):
+		return "Get closer to %s." % it_name
+
+	var saddle: int = host.table.number_of(str(rc.get("saddle", "riding_saddle")))
+	var bridle: int = host.table.number_of(str(rc.get("bridle", "leather_bridle")))
+	var inv = host.inventory_of(peer)
+
+	if text == "saddle":
+		if bool(rec.get("saddle", false)):
+			return "%s is saddled already." % who
+
+		if bool(rec.get("bridle", false)):
+			return "Take the logging bridle off %s first." % it_name
+
+		if inv == null or inv.count_of(saddle) <= 0 or inv.count_of(bridle) <= 0:
+			return "You need a Riding saddle and a Leather - Bridle in your pack."
+
+		var before: Array = host._snapshot(inv)
+		inv.remove(saddle, 1)
+		inv.remove(bridle, 1)
+		host._send_changes(peer, inv, before)
+		rec["saddle"] = true
+		a["saddled"] = true   # the row shows it (server_animals rows_near); the record keeps it over a restart (_keep)
+		host._dirty = true
+		return "%s wears the saddle and bridle." % who
+
+	if text == "unsaddle":
+		if not bool(rec.get("saddle", false)):
+			return "%s wears no saddle." % who
+
+		rec.erase("saddle")
+		a.erase("saddled")
+		host._dirty = true
+		host.give(peer, saddle, 1)
+		host.give(peer, bridle, 1)
+		return "You take the saddle and bridle off %s." % it_name
+
+	return ""
+
+
+# A Food bowl taken out of the world (server_items _remove_struct: taken down or fallen apart): the saddle and bridle of a saddled tame
+# one that is not about just now drop at the bowl; one about is untied by the next tick (_let_go) and drops its own.
+func bowl_gone(id: int, it: Dictionary) -> void:
+	var tame: Dictionary = it.get("struct", {}).get("taming", {}).get("tame", {})
+
+	for sp in tame:
+		var aid: int = int(kept.get(id, {}).get(sp, 0))
+
+		if bool(tame[sp].get("saddle", false)) and not (animals != null and animals.animals.has(aid)):
+			_drop_tack({"saddled": true, "pos": it["pos"]})
+
+
+# Tack is never lost (master items s3.10): the saddle and bridle of a tame one that goes wild, or whose bowl goes, drop beside it (untie).
+func _drop_tack(a: Dictionary) -> void:
+	if not bool(a.get("saddled", false)):
+		return
+
+	var rc: Dictionary = cfg.get("ride", {})
+	a.erase("saddled")
+	host.drop_in_world(host.table.number_of(str(rc.get("saddle", "riding_saddle"))), 1, a["pos"] + Vector3(0.6, 0.0, 0.0), 0, host.CLEARED_LIFETIME_S)   # never despawns
+	host.drop_in_world(host.table.number_of(str(rc.get("bridle", "leather_bridle"))), 1, a["pos"] + Vector3(-0.6, 0.0, 0.0), 0, host.CLEARED_LIFETIME_S)
+	host._dirty = true
 
 
 # The logs `a` pulls lie side by side, a tight bundle, skid_m behind it and along its way (a log is drawn along its x: rot_y = its yaw - 90 degrees).

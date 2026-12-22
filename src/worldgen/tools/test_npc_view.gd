@@ -99,7 +99,10 @@ func _check_ghost() -> void:
 	var story: Dictionary = NpcViewScript.ghost_of("ghost:5")
 	check(str(story.get("body", "")).begins_with("ghost_") and BodyModelsScript.has(str(story["body"])), "a story names a ghost body in body_models.gd (%s)" % str(story.get("body", "")))
 	check(NpcViewScript.ghost_of("ghost").is_empty() and NpcViewScript.ghost_of("ghost:99").is_empty(), "a plain or unknown ghost outfit has no story look")
+	view.on_roster([["town_1_npc3", "Ada", "worker", "woodsman", "", "", "body_2", "single_braid"], ["town_1_npc4", "Bram", "worker", "miner", "", "", "", ""]])
+	check(str(NpcViewScript.look_of("town_1_npc3").get("body", "")) == "body_2" and str(NpcViewScript.look_of("town_1_npc3").get("hair", "")) == "single_braid" and NpcViewScript.look_of("town_1_npc4").is_empty(), "a town woman's roster row gives her body and hair; a man's gives none")
 	view.on_roster([["ghost_1_2", "Pale figure", "ghost", "ghost:5"]])
+	check(NpcViewScript.look_of("town_1_npc3").is_empty(), "a new roster forgets the old town looks (a reset reuses the ids)")
 	var at: Vector3 = Vector3(53301.0, 29.9, 68427.0)
 	view.on_rows([["ghost_1_2", at, 0.0, NpcViewScript.STAND]])
 	var node: Node3D = view._bodies["ghost_1_2"]["node"]

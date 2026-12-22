@@ -1,4 +1,5 @@
 extends Node
+const TOWN_BOARD_LABEL := "Town job board"   # the job board sign's name (town.json board.label)
 const PieceLook := preload("res://src/client/piece_look.gd")
 const BuildStamp := preload("res://src/shared/build_stamp.gd")
 const RecipeFilter := preload("res://src/client/recipe_filter.gd")
@@ -1325,9 +1326,15 @@ func _probe_structure_for(id: int) -> Dictionary:
 	if _is_chest(state) and _world[id].has("rope"):   # a trap on a rope (R-FISH-TRAP-ROPE): E at its float hauls it up to check, empty and bait it
 		return {"prompt": "Press E to haul up the trap by its rope (hold E to take it up)", "tap": func(): _ask_open(id), "hold": take_down}
 
+	if str(_world[id].get("label", "")) == TOWN_BOARD_LABEL and not _is_chest(state):   # the town's job board (Work Bulletin, town_board.gd): E opens its page of jobs in the talk window
+		return {"prompt": "Press E to read the town's job board", "tap": func(): net.npc_talk.rpc_id(1, "board:%d" % id, -1)}
+
 	if _is_chest(state) and bool(_structure_by_state(state).get("stall", false)):   # R-TRADE-SALES-STALL: the server opens the store for its owner, the sale list for anyone else
 		var stall_name: String = str(_world[id].get("label", ""))
 		return {"prompt": "Press E to see what %s sells (hold E to take it down)" % (stall_name if stall_name != "" else "the stall"), "tap": func(): _ask_open(id), "hold": take_down}
+
+	if _is_chest(state) and bool(_structure_by_state(state).get("take_only", false)) and str(_structure_by_state(state).get("kit", "x")) == "":   # an old mine chest (G5): opened, never taken down
+		return {"prompt": "Press E to open", "tap": func(): _ask_open(id)}
 
 	if _is_chest(state):
 		var label: String = str(_world[id].get("label", ""))   # QA #146: a named container says its name
@@ -8647,9 +8654,7 @@ func _build_bars_row() -> VBoxContainer:
 		if stat == "Temperature":
 			_temp_label = value      # the body temperature reads here; the air is its tooltip
 		else:
-			var unit: String = " %" if stat in ["Exertion", "Food", "Water"] else ""
-			value.text = "0" + unit
-			bar.value_changed.connect(func(v: float) -> void: value.text = "%d%s" % [int(round(v)), unit])
+			value.text = "0" + (" %" if stat in ["Exertion", "Food", "Water"] else "")   # _set_stat writes it with the bar
 
 		row.add_child(cell)
 		_panel_bars[stat] = bar
@@ -9079,9 +9084,9 @@ func _update_panel_bars() -> void:
 		return
 
 	var threshold: float = maxf(float(_exertion_cfg.get("faint_at", 1.4)), 0.1)
-	_panel_bars["Health"].value = float(health)
-	_panel_bars["Exertion"].value = clampf(strain / threshold, 0.0, 1.0) * 100.0
-	_panel_bars["Energy"].value = float(energy)
+	_set_stat("Health", float(health))
+	_set_stat("Exertion", clampf(strain / threshold, 0.0, 1.0) * 100.0)
+	_set_stat("Energy", float(energy))
 	_panel_bars["Temperature"].value = float(warmth)
 	if _temp_label != null and is_instance_valid(_temp_label):
 		_temp_label.text = DisplaySettingsScript.temp_text(float(warmth))
@@ -9089,8 +9094,18 @@ func _update_panel_bars() -> void:
 
 	if _sick_label != null and is_instance_valid(_sick_label):
 		_sick_label.text = ("Health: ill, about %d h left" % sick_hours) if sick_hours > 0 else ""
-	_panel_bars["Food"].value = float(hunger)
-	_panel_bars["Water"].value = float(thirst)
+	_set_stat("Food", float(hunger))
+	_set_stat("Water", float(thirst))
+
+
+# A You column stat: its bar and its number together. The number was written from the bar's value_changed, but a Range sends that only
+# inside the tree, so a value set before the bars were in the tree left the number at 0 under a full bar (Lane A pictures, 22 Dec 2026).
+func _set_stat(stat: String, v: float) -> void:
+	(_panel_bars[stat] as ProgressBar).value = v
+	var value: Label = _panel_values[stat]
+
+	if is_instance_valid(value):
+		value.text = "%d%s" % [int(round(v)), " %" if stat in ["Exertion", "Food", "Water"] else ""]
 
 
 func _style(control: Control, size: int) -> void:
@@ -9434,7 +9449,8 @@ func _item_label(number: int) -> String:
 func inst_label(number: int, item_inst: Dictionary) -> String:
 	var craft: int = int(item_inst.get("craft", 0))
 	var qual: int = int(item_inst.get("qual", 0))   # R-ITEM-CRAFT-QUALITY: shown in percent
-	return ("Tempered " if int(item_inst.get("temper", 0)) == 1 else "") + _item_label(number) + (" +%d" % craft if craft > 0 else "") + (" %+d%%" % qual if qual != 0 else "")
+	var cook: int = int(item_inst.get("cook", 0))   # G2: a better cook's dish, its food effect lasts this much longer
+	return ("Superb " if SmithingRules.is_superb(item_inst) else "") + ("Tempered " if int(item_inst.get("temper", 0)) == 1 else "") + _item_label(number) + (" +%d" % craft if craft > 0 else "") + (" %+d%%" % qual if qual != 0 else "") + (" (lasts +%d%%)" % cook if cook > 0 else "")
 
 
 # The instance lines of a tooltip: the edge's sharpness, and each filled magical slot; empty slots stay hidden (master s2.9 item 1).
@@ -9540,7 +9556,8 @@ func _tooltip(number: int, count: int, fill_ml: int = 0, item_inst: Dictionary =
 		text += "\n%s (%d%% fresh). Spoils; keep it in a chest, in the cold or dry it." % [_freshness_word(f).capitalize(), int(f * 100.0)]
 
 	if int(entry.get("value", 0)) > 0 and str(entry.get("kind", "")) != "coin":
-		text += "\nWorth about %s" % coin_text(int(entry["value"]) * count) + (" (%s each)" % coin_text(int(entry["value"])) if count > 1 else "")
+		var each: int = int(round(float(entry["value"]) * SmithingRules.value_mult(item_inst)))   # a crafted piece's quality and craft level (G8)
+		text += "\nWorth about %s" % coin_text(each * count) + (" (%s each)" % coin_text(each) if count > 1 else "")
 
 	text += "\nKeys: Split (%s), Drop (%s, Shift+%s drops one), Use (%s)" % [KeyBindings.label("split_item"), KeyBindings.label("drop_item"), KeyBindings.label("drop_item"), KeyBindings.label("use_item")]   # QA #50: dropping one was there, unsaid
 

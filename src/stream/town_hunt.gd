@@ -1,0 +1,459 @@
+extends RefCounted
+
+# The town hunter (Town trades design T4a, Dave 22 Dec 2026 05:23Z: "hunters ... may hunt everywhere outside the town; daylight and sleep
+# limit him; he tracks and watches game; he goes no more than a day away"). All in person, on the server: he makes his snares at the town
+# bench from the town's twine and sticks, walks his snare line on the worn game trails outside the town circle, sets the snares, checks them
+# (the come-back roll, traps.json away_note), takes each whole catch and carries it to the yard's goods piles. Numbers: town.json "hunt",
+# the thread's picks, open to Dave. Plan: /mnt/project-files/town-trades/T4_Hunter_Butcher_Plan.md.
+
+const SNARE_NEEDS := {"twine": 3, "stick": 2}   # recipes.json snare (number 177): 3 twine, 2 sticks at the workbench
+const PIT_ITEM := "pit_spiked"   # recipes.json 766 Spiked small pit trap: a wooden shovel (2 sticks by hand), 30 sticks, 10 twine, 2000 leaves
+const PIT_NEEDS := {"twine": 10, "stick": 32}
+const KNIFE_NEEDS := {"stone": 2, "stick": 1}   # recipes.json stone_knife by hand: the pit trap and the shovel keep a knife and a stone; he dresses with it
+const PIT_LEAVES := 2000
+const CARCASS_PATH := "res://data/items/carcass.json"
+
+var town_ref: WeakRef   # the ServerTown (weak: no RefCounted cycle)
+var town:
+	get:
+		return town_ref.get_ref() if town_ref != null else null
+
+var _carcass: Dictionary = {}   # species -> carcass.json row, read once
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+# The hunter's plan on shift (paid): make the missing snares, then the round of his line, then the catch to the yard. Off shift: the town's
+# usual night (server_town _plan_of).
+func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
+	var hc: Dictionary = town.cfg.get("hunt", {})
+	var h: Dictionary = rec.get("hunt", {})
+	rec["hunt"] = h
+
+	if not h.has("line") or ((h["line"] as Array).is_empty() and int(h.get("line_day", -1)) != town._day(town._now())):
+		h["line"] = line_spots(t)   # [[x, z, snare id or 0], ...]; none yet (no worn trail): looked for again the next day
+		h["line_day"] = town._day(town._now())
+		h["i"] = 0
+		town._dirty = true
+
+	var pits: Array = h.get("pits", [])   # [[x, z, cover id or 0, rim y], ...] on deer runs (T4c)
+	var pits_want: int = int(hc.get("pits", 1)) + (1 if float(rec.get("skills", {}).get("tracking", 0.0)) >= float(hc.get("track_more_pit", 30.0)) else 0)
+
+	if pits.size() < pits_want and int(h.get("pits_day", -1)) != town._day(town._now()):
+		pits.append_array(pit_spots(t, (h["line"] as Array) + pits + (h.get("no_run", []) as Array), pits_want - pits.size()))   # looked for once a game day until he has them
+		h["pits"] = pits
+		h["pits_day"] = town._day(town._now())
+		town._dirty = true
+
+	var making: Dictionary = _make_snares(t, rec, npc, h, hc)
+
+	if not making.is_empty():
+		return making
+
+	var digging: Dictionary = _make_pit(t, rec, npc, h, hc)
+
+	if not digging.is_empty():
+		return digging
+
+	var stops: Array = (h["line"] as Array) + pits   # the snares, then the pits
+
+	if int(h.get("round_day", -1)) == town._day(town._now()) or stops.is_empty():
+		return _home(t, rec, npc, h)   # the round is done today (or no trail to hunt): the catch to the yard, then by the town
+
+	var spot: Array = stops[mini(int(h["i"]), stops.size() - 1)]
+	var at: Vector3 = town._v3(Vector2(float(spot[0]), float(spot[1])))
+	town.run_watch[str(rec["id"])] = npc["pos"]   # out on his round: the animal runs round him are worked out as round a player (ServerRanges.tick)
+
+	if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > 1.5:
+		return {"goal": town._via_road(rec, npc, at), "mps": 1.6}
+
+	if not _runs_known(h, at, hc, 1 if spot.size() > 4 else -1):   # a spot to look at: its deer runs (kind 1)
+		return {"work": true}   # he looks round for signs while the runs here are worked out
+
+	if int(h["i"]) < (h["line"] as Array).size():
+		_at_spot(t, rec, h, spot, at)
+	else:
+		_at_pit(t, rec, h, spot, at)
+
+	_track(rec, at, hc)
+	h["i"] = int(h["i"]) + 1
+
+	if int(h["i"]) >= stops.size():
+		h["i"] = 0
+		h["round_day"] = town._day(town._now())
+		h["pits"] = pits.filter(func(p): return (p as Array).size() < 5 or int(p[4]) != 2)
+
+	town._dirty = true
+	return {"work": true}
+
+
+# At a line spot: a set snare is checked (a catch goes in his pack); an empty spot gets a snare from his hands.
+func _at_spot(t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Vector3) -> void:
+	var hc: Dictionary = town.cfg.get("hunt", {})
+	rec["earned"] = float(rec.get("earned", 0.0)) + float(hc.get("spot_copper", 1.0))   # pay by output: each spot of the round worked
+
+	if int(spot[2]) > 0:
+		var got: int = town.items.crew_snare_check(int(spot[2]))
+
+		if got > 0:
+			var pack: Dictionary = h.get("pack", {})
+			pack[str(got)] = int(pack.get(str(got), 0)) + 1
+			h["pack"] = pack
+			h["caught"] = int(h.get("caught", 0)) + 1
+			rec["earned"] = float(rec.get("earned", 0.0)) + float(hc.get("catch_copper", 4.0))
+			town._log(t, "%s took a %s from a snare" % [str(rec.get("name", "")), str(town.items.town_item_id(got)).replace("_", " ")])
+
+		if got >= 0:
+			return
+
+		spot[2] = 0   # gone (broken on a catch, or taken): a new one from his hands
+
+	if int(h.get("held", 0)) <= 0:
+		return
+
+	var placed: Dictionary = town.items.crew_snare_set(at, str(t["id"]))
+
+	if placed.has("id"):
+		spot[2] = int(placed["id"])
+		h["held"] = int(h["held"]) - 1
+
+
+# Whether the animal runs round `at` are worked out (ServerRanges: a trap's come-back roll needs its run; INF = not known yet). He waits at
+# the spot up to hunt.runs_wait_s game seconds, then works it as it is.
+func _runs_known(h: Dictionary, at: Vector3, hc: Dictionary, kind: int = -1) -> bool:
+	if town.items == null or not town.items.run_distance.is_valid() or float(town.items.run_distance.call(at.x, at.z, kind)) < INF:
+		h.erase("runs_wait")
+		return true
+
+	if not h.has("runs_wait"):
+		h["runs_wait"] = town._now() + float(hc.get("runs_wait_s", 600.0))
+
+	if town._now() < float(h["runs_wait"]):
+		return false
+
+	h.erase("runs_wait")
+	return true
+
+
+# The round is done: to the yard with the pack (its catch on the goods piles), then by the town for the rest of the shift.
+func _home(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary) -> Dictionary:
+	town.run_watch.erase(str(rec["id"]))
+	if not (h.get("pack", {}) as Dictionary).is_empty() and t.has("yard"):
+		var y: Vector3 = town._v3(Vector2(float(t["yard"]["x"]), float(t["yard"]["z"])))
+
+		if Vector2(y.x - npc["pos"].x, y.z - npc["pos"].z).length() > 4.0:
+			return {"goal": town._via_road(rec, npc, y), "mps": 1.6}
+
+		for number in h["pack"]:
+			town._yard_goods(t, str(number), int(h["pack"][number]))
+
+		town._log(t, "%s brought in %s" % [str(rec.get("name", "")), ", ".join((h["pack"] as Dictionary).keys().map(func(n): return "%d %s" % [int(h["pack"][n]), str(town.items.town_item_id(int(n))).replace("_", " ")]))])
+		h["pack"] = {}
+		town._dirty = true
+		return {"work": true}
+
+	var spot: Vector3 = town.stand_spot(rec)
+
+	if spot == Vector3.INF:
+		return {}
+
+	if Vector2(spot.x - npc["pos"].x, spot.z - npc["pos"].z).length() > 0.6:
+		return {"goal": town._via_road(rec, npc, spot), "mps": 1.3}
+
+	return {"work": false}
+
+
+# Snares to make: the line's size less those set and in his hands. He makes them one at a time at a camp bench, hunt.make_s game seconds
+# each, from the town's twine (kit) and sticks (the camp's pile). {} when none is to be made now (enough, or no stock).
+func _make_snares(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary, hc: Dictionary) -> Dictionary:
+	var set_n: int = (h["line"] as Array).filter(func(s): return int(s[2]) > 0).size()
+	var want: int = mini(int(hc.get("snares", 6)), maxi((h["line"] as Array).size(), 0)) - set_n - int(h.get("held", 0))
+
+	if want <= 0 and not h.has("make_until"):
+		return {}
+
+	if not h.has("make_until"):
+		for item in SNARE_NEEDS:
+			if _have(t, item) < int(SNARE_NEEDS[item]):
+				return {}   # no stock: the line goes on with what he has
+
+		for item in SNARE_NEEDS:
+			_take(t, item, int(SNARE_NEEDS[item]))
+
+		h["make_until"] = town._now() + float(hc.get("make_s", 1200.0))
+		town._dirty = true
+
+	var bench: Vector3 = town._bench_seat(t, rec) if t.has("centre") else town.stand_spot(rec)
+
+	if Vector2(bench.x - npc["pos"].x, bench.z - npc["pos"].z).length() > 0.6:
+		return {"goal": town._via_road(rec, npc, bench), "mps": 1.3}
+
+	if town._now() >= float(h["make_until"]):
+		h.erase("make_until")
+		h["held"] = int(h.get("held", 0)) + 1
+		town._dirty = true
+
+	return {"work": true}
+
+
+# A raw good on its camp pile; twine from the town's kit, or twisted at the bench from the fibre pile (recipes.json twine: 3 plant fibre).
+func _have(t: Dictionary, item: String) -> int:
+	if town.RAW.has(item):
+		return town._camp_has(t, item)
+
+	var n: int = int(t.get("kit", {}).get(item, 0))
+	return n + floori(float(town._camp_has(t, "plant_fibre")) / float(town._twine_fibre())) if item == "twine" else n
+
+
+func _take(t: Dictionary, item: String, n: int) -> void:
+	if town.RAW.has(item):
+		town._camp_take(t, item, n)
+		return
+
+	var kit: Dictionary = t.get("kit", {})
+	var got: int = mini(int(kit.get(item, 0)), n)
+	kit[item] = int(kit.get(item, 0)) - got
+	t["kit"] = kit
+
+	if item == "twine" and got < n:
+		town._camp_take(t, "plant_fibre", (n - got) * town._twine_fibre())
+
+
+# The snare line: the most worn trail cells (hunt.trail_min and over, as traps.json on_trail_min) outside the town circle (radius_m) and within hunt.day_m of the
+# founding stone; none within hunt.clear_m of a road or path (Town trades design 8, Hunter rule 4), at least hunt.apart_m apart; up to
+# hunt.snares, in walking order (each the nearest to the one before, from the stone).
+func line_spots(t: Dictionary) -> Array:
+	var hc: Dictionary = town.cfg.get("hunt", {})
+
+	if not t.has("centre") or town.items == null or not town.items.trail_cells.is_valid():
+		return []
+
+	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+	var min_s: float = float(hc.get("trail_min", 0.3))
+	var picked: Array = []
+
+	for cell in town.items.trail_cells.call(stone, float(hc.get("day_m", 600.0)), min_s):
+		var p: Vector2 = cell[0]
+
+		if p.distance_to(stone) < float(t.get("radius_m", town.cfg.get("radius_m", 200.0))) or town._near_road(t, p, float(hc.get("clear_m", 20.0))):
+			continue
+
+		if picked.any(func(q): return (q as Vector2).distance_to(p) < float(hc.get("apart_m", 15.0))):
+			continue
+
+		picked.append(p)
+
+		if picked.size() >= int(hc.get("snares", 6)):
+			break
+
+	var out: Array = []
+	var from: Vector2 = stone
+
+	while not picked.is_empty():
+		var k: int = 0
+
+		for j in picked.size():
+			if (picked[j] as Vector2).distance_to(from) < (picked[k] as Vector2).distance_to(from):
+				k = j
+
+		from = picked[k]
+		out.append([snappedf(from.x, 0.1), snappedf(from.y, 0.1), 0])
+		picked.remove_at(k)
+
+	return out
+
+
+# --- Spiked pits and tracking (Town trades design T4c, Dave 22 Dec 2026 05:23Z: "they will probably take up tracking and monitoring game") ---
+
+# At a pit spot: a set pit is looked at (the come-back roll; a body on its floor dressed where it lies, its parts in his pack); a pit with no
+# cover gets a new spiked pit trap from his hands (set over the same hole, it digs nothing).
+func _at_pit(_t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Vector3) -> void:
+	var hc: Dictionary = town.cfg.get("hunt", {})
+	rec["earned"] = float(rec.get("earned", 0.0)) + float(hc.get("spot_copper", 1.0))
+
+	if spot.size() > 4:   # a spot to look at: the runs round him are worked out now (_runs_known); a deer run near it keeps it, else it goes
+		var run: float = float(town.items.run_distance.call(at.x, at.z, 1))
+
+		if run <= float(hc.get("pit_run_m", 4.0)):
+			spot.resize(4)
+		elif run < INF:
+			spot[4] = 2   # no deer run here: dropped at the round's end, a new spot looked for
+			var no_run: Array = h.get("no_run", [])
+			no_run.append([spot[0], spot[1]])   # never looked for again (fix-check #2815: the runs are forgotten away from him and read INF again)
+			h["no_run"] = no_run.slice(-int(hc.get("no_run_keep", 20)))
+			h["pits_day"] = -1
+
+		return
+
+	if int(spot[2]) > 0:
+		var look: Dictionary = town.items.crew_pit_check(int(spot[2]), Vector3(at.x, float(spot[3]), at.z))
+
+		if str(look.get("species", "")) != "":
+			var pack: Dictionary = h.get("pack", {})
+
+			for part in dress(str(look["species"])):
+				var n: String = str(town.items.town_item_number(str(part[0])))
+				pack[n] = int(pack.get(n, 0)) + int(part[1])
+
+			h["pack"] = pack
+			h["caught"] = int(h.get("caught", 0)) + 1
+			rec["earned"] = float(rec.get("earned", 0.0)) + float(hc.get("pit_copper", 12.0))
+			town._log(_t, "%s dressed a %s from a pit" % [str(rec.get("name", "")), str(look["species"]).replace("_", " ")])
+
+		if bool(look.get("cover", false)):
+			return
+
+		spot[2] = 0   # the cover broke as it fell in: a new one from his hands
+
+	if int(h.get("pit_kits", 0)) <= 0:
+		return
+
+	var placed: Dictionary = town.items.crew_trap_set(PIT_ITEM, at, str(_t["id"]))
+
+	if placed.has("id"):
+		spot[2] = int(placed["id"])
+		spot[3] = snappedf(at.y, 0.01)   # the rim: the ground before the dig
+		h["pit_kits"] = int(h["pit_kits"]) - 1
+
+
+# A spiked pit trap to make when a pit has no cover and none is in his hands: first the leaves, picked by hand off the forest floor near the
+# pit (2000; no town stock holds them), then the kit at a camp bench from the town's twine and sticks (the shovel too: 2 sticks by hand) in
+# hunt.pit_make_s game seconds. {} when none is wanted now or the town lacks the stock.
+func _make_pit(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary, hc: Dictionary) -> Dictionary:
+	var pits: Array = h.get("pits", [])
+	var want: bool = pits.any(func(p): return int(p[2]) <= 0 and (p as Array).size() < 5) and int(h.get("pit_kits", 0)) <= 0   # not for a spot still to look at
+
+	if not want and not h.has("pit_until"):
+		return {}
+
+	if not h.has("pit_until"):
+		var needs: Dictionary = PIT_NEEDS.duplicate()
+
+		if not rec.has("knife"):
+			for item in KNIFE_NEEDS:
+				needs[item] = int(needs.get(item, 0)) + int(KNIFE_NEEDS[item])
+
+		needs["stone"] = int(needs.get("stone", 0)) + 1   # the shovel recipe keeps a stone: one more on the pile, not taken
+
+		for item in needs:
+			if _have(t, item) < int(needs[item]):
+				return {}
+
+		if int(h.get("leaves", 0)) < PIT_LEAVES:
+			return _pick_leaves(rec, npc, h, pits, hc)
+
+		for item in PIT_NEEDS:
+			_take(t, item, int(PIT_NEEDS[item]))
+
+		if not rec.has("knife"):
+			for item in KNIFE_NEEDS:
+				_take(t, item, int(KNIFE_NEEDS[item]))
+
+			rec["knife"] = "stone_knife"   # his own, kept: the kit and the dressing need it
+
+		h["leaves"] = int(h["leaves"]) - PIT_LEAVES
+		h["pit_until"] = town._now() + float(hc.get("pit_make_s", 3600.0))
+		town._dirty = true
+
+	var bench: Vector3 = town._bench_seat(t, rec) if t.has("centre") else town.stand_spot(rec)
+
+	if Vector2(bench.x - npc["pos"].x, bench.z - npc["pos"].z).length() > 0.6:
+		return {"goal": town._via_road(rec, npc, bench), "mps": 1.3}
+
+	if town._now() >= float(h["pit_until"]):
+		h.erase("pit_until")
+		h["pit_kits"] = int(h.get("pit_kits", 0)) + 1
+		town._dirty = true
+
+	return {"work": true}
+
+
+# The leaves for a pit trap, picked in person from the world's leaf litter within hunt.leaves_m of the pit with no cover. {} when none lies there.
+func _pick_leaves(rec: Dictionary, npc: Dictionary, h: Dictionary, pits: Array, hc: Dictionary) -> Dictionary:
+	var open: Array = pits.filter(func(p): return int(p[2]) <= 0 and (p as Array).size() < 5)
+	var near: Vector3 = town._v3(Vector2(float(open[0][0]), float(open[0][1])))
+	var found: Dictionary = h.get("leaf_at", {})
+
+	if found.is_empty():
+		found = town.items.crew_gather_find(near, float(hc.get("leaves_m", 40.0)), "leaves", [])
+
+		if found.has("wait"):
+			return {"goal": town._via_road(rec, npc, near), "mps": 1.6}
+
+		if not found.has("pos"):
+			return {}   # no litter near the pit: the snares go on
+
+		h["leaf_at"] = found
+
+	var pos: Vector3 = found["pos"]
+
+	if Vector2(pos.x - npc["pos"].x, pos.z - npc["pos"].z).length() > 1.5:
+		return {"goal": town._via_road(rec, npc, pos), "mps": 1.6}
+
+	h["leaves"] = int(h.get("leaves", 0)) + town.items.crew_gather_take(found, PIT_LEAVES - int(h.get("leaves", 0)))
+	h.erase("leaf_at")
+	town._dirty = true
+	return {"work": true}
+
+
+# Tracking (Hunter rule 2): a spot of his round within hunt.track_m of an animal run trains it, hunt.track_xp a spot, up to 100 (the staff
+# skill, a number in town.json; no player XP code).
+func _track(rec: Dictionary, at: Vector3, hc: Dictionary) -> void:
+	if not town.items.run_distance.is_valid() or float(town.items.run_distance.call(at.x, at.z, -1)) > float(hc.get("track_m", 6.0)):
+		return
+
+	var skills: Dictionary = rec.get("skills", {})
+	skills["tracking"] = minf(float(skills.get("tracking", 0.0)) + float(hc.get("track_xp", 0.05)), 100.0)
+	rec["skills"] = skills
+
+
+# Up to n new pit spots: worn trail cells on a deer run (ranges.json deer kind 1: within hunt.pit_run_m), with the snare line's rules (outside
+# the circle, within day_m, clear_m of roads) and apart_m from every spot in `avoid` (the snares and the pits he has). He keeps hunt.pits
+# pits, one more at Tracking hunt.track_more_pit or over.
+func pit_spots(t: Dictionary, avoid: Array, n: int) -> Array:
+	var hc: Dictionary = town.cfg.get("hunt", {})
+
+	if n <= 0 or not t.has("centre") or town.items == null or not town.items.trail_cells.is_valid() or not town.items.run_distance.is_valid():
+		return []
+
+	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
+	var taken: Array = avoid.map(func(s): return Vector2(float(s[0]), float(s[1])))
+	var out: Array = []
+
+	for cell in town.items.trail_cells.call(stone, float(hc.get("day_m", 600.0)), float(hc.get("trail_min", 0.3))):
+		var p: Vector2 = cell[0]
+
+		if p.distance_to(stone) < float(t.get("radius_m", town.cfg.get("radius_m", 200.0))) or town._near_road(t, p, float(hc.get("clear_m", 20.0))):
+			continue
+
+		if taken.any(func(q): return (q as Vector2).distance_to(p) < float(hc.get("apart_m", 15.0))):
+			continue
+
+		var run: float = float(town.items.run_distance.call(p.x, p.y, 1))
+
+		if run > float(hc.get("pit_run_m", 4.0)) and run < INF:
+			continue
+
+		taken.append(p)
+		out.append([snappedf(p.x, 0.1), snappedf(p.y, 0.1), 0, 0.0] + ([1] if run == INF else []))   # INF: the runs there not worked out yet (no player near): he goes to look first (gate review #2815)
+
+		if out.size() >= n:
+			break
+
+	return out
+
+
+# The parts a carcass of `species` gives (carcass.json: each part a roll between its min and max, as a player's knife gets them).
+func dress(species: String) -> Array:
+	if _carcass.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CARCASS_PATH))
+		_carcass = parsed.get("species", {}) if typeof(parsed) == TYPE_DICTIONARY else {}
+
+	var out: Array = []
+
+	for part in _carcass.get(species, {}).get("parts", []):
+		var n: int = _rng.randi_range(int(part[1]), int(part[2]))
+
+		if n > 0:
+			out.append([str(part[0]), n])
+
+	return out

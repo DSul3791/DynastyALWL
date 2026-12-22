@@ -113,6 +113,36 @@ func _strength_in(store: Dictionary, x: float, z: float) -> float:
 	return float(store[key]["cells"].get((cell.x - key.x * per) + (cell.y - key.y * per) * per, 0.0))
 
 
+# The worn animal-trail cells within r of `centre` at or over min_strength, as [Vector2 cell middle, strength], the most worn first (the town
+# hunter's snare line, T4a). Reads only the sparse blocks that touch the circle: no scan of unworn ground.
+func worn_cells(centre: Vector2, r: float, min_strength: float) -> Array:
+	var size: float = float(cfg.get("cell_m", 4.0))
+	var per: int = int(cfg.get("block_cells", 64))
+	var span: float = size * float(per)
+	var out: Array = []
+
+	for bx in range(int(floor((centre.x - r) / span)), int(floor((centre.x + r) / span)) + 1):
+		for bz in range(int(floor((centre.y - r) / span)), int(floor((centre.y + r) / span)) + 1):
+			var key: Vector2i = Vector2i(bx, bz)
+
+			if not blocks.has(key):
+				continue
+
+			var cells: Dictionary = blocks[key]["cells"]
+
+			for idx in cells:
+				if float(cells[idx]) < min_strength:
+					continue
+
+				var mid: Vector2 = Vector2((float(bx * per + int(idx) % per) + 0.5) * size, (float(bz * per + floori(float(idx) / float(per))) + 0.5) * size)
+
+				if mid.distance_to(centre) <= r:
+					out.append([mid, float(cells[idx])])
+
+	out.sort_custom(func(a, b): return float(a[1]) > float(b[1]) or (float(a[1]) == float(b[1]) and (a[0].x < b[0].x or (a[0].x == b[0].x and a[0].y < b[0].y))))
+	return out
+
+
 func forget(animal_id: int) -> void:
 	_last_cell.erase(animal_id)
 
