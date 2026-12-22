@@ -41,6 +41,16 @@ static var split: String = ""            # "process N, draw N, present N, physic
                                           # from the draw's end to the last physics callback, "physics step and poll" from there to the next frame's
                                           # start (the physics engine's step, the network poll, any _process before the client's)
 
+# The GPU probe's frame rows (src/debug/gpu_probe.gd, Lane A 22 Dec 2026: "idle step 35.6 ms, 26.4 untimed" at 101 fps): Godot's TIME_PROCESS is
+# the worst frame of each second with the draw in it, not a frame's average, so the parts of every frame are summed here since window_reset:
+# [wall, scripts (to process_end_mark), deferred and engine, draw, present, physics step and poll, frames], in ms.
+static var win_parts: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+
+
+static func window_reset() -> void:
+	win_parts = PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+
+
 var _thread: Thread
 var _running: bool = false
 
@@ -59,6 +69,14 @@ static func beat() -> void:
 
 		split = "%s, draw %.0f, present %.0f, physics step and poll %.0f" % [process_part, float(_post_usec - _pre_usec) / 1000.0, float(after) / 1000.0, float(engine) / 1000.0]
 		wall_ms = float(now_usec - _beat_usec) / 1000.0
+		var scripts: int = _end_usec - _beat_usec if _end_usec > _beat_usec and _end_usec <= _pre_usec else _pre_usec - _beat_usec
+		win_parts[0] += wall_ms
+		win_parts[1] += float(scripts) / 1000.0
+		win_parts[2] += float(_pre_usec - _beat_usec - scripts) / 1000.0
+		win_parts[3] += float(_post_usec - _pre_usec) / 1000.0
+		win_parts[4] += float(after) / 1000.0
+		win_parts[5] += float(engine) / 1000.0
+		win_parts[6] += 1.0
 	else:
 		split = "no draw"   # no frame drawn since the last beat (minimised, headless): no split for it
 		wall_ms = 0.0
