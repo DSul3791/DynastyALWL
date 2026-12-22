@@ -495,6 +495,8 @@ func _ready() -> void:
 	items.flora_changed = _flora_changed
 	flora.dynamic = func(home): return items.dynamic_items(home)
 	items.cut_tree = _cut_tree
+	items.strip_plant = func(chunk, id): net.flora_stripped.rpc(chunk, PackedInt32Array([id]))   # a town gatherer's pick: the plant stays, bare
+	items.fruit_plant = func(chunk, id, taken): net.flora_fruit.rpc(chunk, PackedInt32Array([id]), PackedInt32Array([taken]))   # a town gatherer's fruit pick: the tree shows less
 	items.camp_fire_on = true   # Edda and Hob's fire (data/npcs/camp.json) burns in every real world
 	@warning_ignore("confusable_local_declaration")
 	items.send_notice = func(peer, text): net.notice.rpc_id(peer, text)
@@ -530,6 +532,8 @@ func _ready() -> void:
 	items.send_flight = players.flight
 	items.send_taken = func(peer, kind, points, days): net.ground_taken.rpc_id(peer, kind, points, days)   # protocol 160
 	players.send_look = func(peer, about, char_name, body, code, worn_numbers): net.player_look.rpc_id(peer, about, char_name, body, code, worn_numbers)
+	players.title_of = items.title_of   # R-SKILLS-TITLES: the trade title goes under the name
+	items.retitle = players.retitle
 	net.position_reported.connect(players.note_move)   # before facing_reported (report_position emits both, position first): the row's time
 	net.facing_reported.connect(players.note_report)
 	cues = CuesScript.new()   # other players' blows, picks and crafts heard nearby (protocol 156)
@@ -995,7 +999,7 @@ func _ready() -> void:
 	map_knowledge.landmarks_near = _map_landmarks
 	map_knowledge.setup(store_dir)
 	net.animal_acted.connect(func(peer_id: int, kind: int, id: int, text: String) -> void:
-		var said: String = items.taming.name_animal(peer_id, id, text) if kind == NetScript.ANIMAL_NAME else items.taming.act(peer_id, {NetScript.ANIMAL_ORDER: "order", NetScript.ANIMAL_POSTURE: "posture", NetScript.ANIMAL_FEED: "feed", NetScript.ANIMAL_ATTACK: "attack", NetScript.ANIMAL_HITCH: "hitch", NetScript.ANIMAL_SKID: "skid"}.get(kind, ""), id, text)
+		var said: String = items.taming.name_animal(peer_id, id, text) if kind == NetScript.ANIMAL_NAME else items.taming.act(peer_id, {NetScript.ANIMAL_ORDER: "order", NetScript.ANIMAL_POSTURE: "posture", NetScript.ANIMAL_FEED: "feed", NetScript.ANIMAL_ATTACK: "attack", NetScript.ANIMAL_HITCH: "hitch", NetScript.ANIMAL_SKID: "skid", NetScript.ANIMAL_RIDE: "ride"}.get(kind, ""), id, text)
 
 		if said != "":
 			items._say(peer_id, said))   # bait taming: naming and commanding a tame animal (protocols 176, 177)
@@ -3167,7 +3171,7 @@ func _plants_near(names: Array, point: Vector3, radius: float) -> Array:
 				if absf(at.x - point.x) > radius or absf(at.z - point.z) > radius or Vector2(at.x - point.x, at.z - point.z).length() > radius or gone.has(ids[n]):
 					continue
 
-				found.append([chunk, int(ids[n]), at, str(flora.placer._by_id[ids[n] >> 16]["name"])])
+				found.append([chunk, int(ids[n]), at, str(flora.placer._by_id[ids[n] >> 16]["name"]), float(plants["heights"][n])])   # the height: a fruit tree's store (fruit_left)
 
 	return found
 

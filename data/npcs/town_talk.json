@@ -685,6 +685,28 @@
 							"goto": "who"
 						},
 						{
+							"text": "Any news?",
+							"goto": "news"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"news": {
+					"text": "No news today.",
+					"effects": [
+						{
+							"inn_rumour": true
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
 							"text": "Goodbye.",
 							"goto": "bye"
 						}
@@ -733,6 +755,79 @@
 					"text": [
 						"The town folk eat here after work. Sit with them, they like to talk.",
 						"We take turns. One of us is always here, day and night."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				}
+			}
+		},
+		"farmer": {
+			"barks": {
+				"greeting": [
+					"Good day. Mind the rows.",
+					"Hello, friend."
+				],
+				"farewell": [
+					"Goodbye, friend.",
+					"Good harvest to you."
+				],
+				"cooldown": [
+					"Later, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What do you do here?",
+							"goto": "about"
+						},
+						{
+							"text": "Any advice?",
+							"goto": "advice"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": "I farm the town's field for {town}. Roots and grain go to the town's store.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"advice": {
+					"text": [
+						"Sow each crop in its season. Turnips grow in most of them.",
+						"Cut grain with a sickle. By hand you lose half.",
+						"Keep seed back from every harvest for the next sowing."
 					],
 					"choices": [
 						{

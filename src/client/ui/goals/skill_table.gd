@@ -62,6 +62,18 @@ static func rows(cfg: Dictionary, skill_rows: Array) -> Array:
 	return sorted(cfg, out, NAME, false)
 
 
+# The player's level (R-PLAYER-LEVEL, Dave 22 Dec 2026: "if you add up all the skill points you actually have that would be your level"):
+# every open skill's shown level added up, from rows(). A badge of honour only; the reputation weight waits for reputation (TODO.md G20).
+static func level_of(list: Array) -> int:
+	var total: int = 0
+
+	for entry in list:
+		if str(entry.get("locked", "")) == "":
+			total += maxi(int(entry.get("level", 0)), 0)
+
+	return total
+
+
 # A sorted copy: by name, level or class (Basic first), the other way when `descending`. Equal rows keep alphabetical order either way.
 static func sorted(cfg: Dictionary, list: Array, column: String, descending: bool) -> Array:
 	var out: Array = list.duplicate()

@@ -465,6 +465,15 @@ func flinch(id: int) -> void:
 		_play_once(_bodies[id], "hit", HIT_MAX_S)
 
 
+# A tame horse wearing a riding saddle (protocol 194, server_animals rows_near): the row carries a bool true, its only bool field.
+static func saddled_row(row: Array) -> bool:
+	for i in range(6, row.size()):
+		if row[i] is bool:
+			return bool(row[i])
+
+	return false
+
+
 # The plan in an animal row (protocol 168, server_animals rows_near): where a moving animal is walking to on the ground, a Vector2 (x, z)
 # after the fixed six fields (for STOP_PLAN_MS after its step stopped it, where it stands: server_animals row_plan); null when it has none.
 static func plan_of(row: Array) -> Variant:
@@ -1163,6 +1172,7 @@ func on_rows(rows: Array, server_ms: int, part: int = 0, parts: int = 1) -> void
 		if int(_bodies[id].get("row_ms", -1)) == int(row[5]):
 			_bodies[id]["plan"] = plan_of(row)   # an older row out of order (dropped by push_row) leaves the newer plan
 		_bodies[id]["state"] = int(row[4])
+		_bodies[id]["saddle"] = saddled_row(row)   # protocol 194: a tame horse wearing a riding saddle
 		FrameProbe.stop("animals: rows to plans", t_move)
 
 	if not bool(step["done"]):
@@ -1428,8 +1438,8 @@ func _process_body(delta: float) -> void:
 			BanditLook.animate(node, state, spd)
 			continue
 
-		if state == TETHERED and not node.has_meta("saddled"):
-			_show_hidden(node)   # a camp horse wears its saddle
+		if (state == TETHERED or bool(b.get("saddle", false))) != node.has_meta("saddled"):
+			_show_saddle(node, state == TETHERED or bool(b.get("saddle", false)))   # a camp horse, or a tame horse of a player's (protocol 194), wears its saddle
 		if bool(b.get("model", false)):
 			var model_speed: float = spd
 			if node.has_meta("flock_birds"):
@@ -4367,6 +4377,22 @@ func _make_moose(id: int, young: bool = false) -> Node3D:
 # a stag's branched antlers on every second one (by id).
 func _make_deer(id: int = 0, young: bool = false) -> Node3D:
 	return _make_quad({"leg_h": 0.62, "rb": 0.22, "len": 1.05, "neck": 0.42, "head": 0.32, "snout": 1.1, "pale_belly": false, "coat": Color(0.52, 0.38, 0.24), "dark": Color(0.32, 0.23, 0.15), "pale": Color(0.9, 0.85, 0.77), "rump": true, "tines": id % 2 == 0 and not young, "socks": false})
+
+
+# Shows or hides again the surfaces a hide entry cuts away (the horse model's saddle): a saddle put on or taken off (protocol 194).
+func _show_saddle(node: Node3D, on: bool) -> void:
+	if on:
+		_show_hidden(node)
+		return
+
+	node.remove_meta("saddled")
+
+	if not _body_mats.has("hide"):
+		return
+
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		for surface in (mi.get_meta("hidden_surfaces", []) as Array):
+			(mi as MeshInstance3D).set_surface_override_material(int(surface), _body_mats["hide"])
 
 
 # Puts back the surfaces a hide entry cut away (a tethered camp horse's saddle, docs/design/BANDIT_CAMPS.md), once per body.
