@@ -346,7 +346,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	if (t.get("works", []) as Array).has("wagon") and int(t.get("horses", 0)) > 0 and not _has_role(t, "carter") and not _rows_of("carter").is_empty():
 		_start_carter(t)
 
-	if (t.get("works", []) as Array).has("sawmill") and t.has("yard") and not t.has("blacksmith"):
+	if (t.get("works", []) as Array).has("sawmill") and t.has("yard") and not t.has("blacksmith") and _near_lot_ready(t, "blacksmith"):
 		t["blacksmith"] = {"state": "site"}   # the town's own smithy (Dave 19 Dec 2026: the blacksmith and the sawmill), after the sawmill
 		_dirty = true
 
@@ -4009,6 +4009,8 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 		for back in wc.get("spots_m", [0.0, 6.0, 12.0]):
 			mids.append(hall + mdir * float(back))
 	else:
+		_near_spots(t, wc, mids, yaws)   # a trade beside the warehouse (Dave 22 Dec 2026): first
+
 		for deg in wc.get("spots_deg", [90.0, -90.0]):
 			var round_at: Vector2 = stone + mdir.rotated(deg_to_rad(float(deg))) * (float(t["centre"]["half_m"]) + float(wc.get("dist_m", 16.0)))
 
@@ -4045,6 +4047,87 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 		return {"anchor": anchor, "yaw": yaw, "rect": rect, "taken": true}   # another building's lot is there (Lane A #2724: two lots levelled 0.55 m apart overlapped)
 
 	return {"anchor": anchor, "yaw": yaw, "rect": rect}
+
+
+# A trade shop by the warehouse (Dave 22 Dec 2026: "the trades shops like the smithy should be close to the warehouse so they don't have to go
+# far to buy supplies from the town"; Town_Trades_Design.md section 5, the trade quarter; works near_lot): beside the warehouse's own main road,
+# both sides, the lot edge near_edge_m from the road's centre line and its front to the road, the nearest the warehouse's front door first;
+# those within near_max_m of the door, then the next ones along the road. Shortcut: the 60 m is a straight line, not along the road and path.
+# None while that lot is not laid.
+func _near_spots(t: Dictionary, wc: Dictionary, mids: Array, yaws: Array) -> void:
+	var near: String = str(wc.get("near_lot", ""))
+	var rect: Dictionary = _lot_rect(t, near)
+
+	if rect.is_empty() or not t.has(near) or not t[near].has("yaw"):
+		return
+
+	var c: Vector2 = Vector2(float(rect["x"]), float(rect["z"]))
+	var front: Vector3 = Vector3.BACK.rotated(Vector3.UP, deg_to_rad(float(t[near]["yaw"])))   # the plan's +z: its front
+	var door: Vector2 = c + Vector2(front.x, front.z) * float(rect["half_w"])
+	var road: Dictionary = {}
+	var best: float = INF
+
+	for r in t.get("roads", []):
+		for pt in r.get("points", []):
+			var d: float = c.distance_to(Vector2(float(pt[0]), float(pt[1])))
+
+			if d < best:
+				best = d
+				road = r
+
+	var lo_z: float = INF
+	var hi_z: float = -INF
+
+	for pc in _plan_pieces(str(wc.get("plan", ""))):
+		lo_z = minf(lo_z, float(pc["dz"]))
+		hi_z = maxf(hi_z, float(pc["dz"]))
+
+	var off: float = float(wc.get("near_edge_m", 6.0)) + (hi_z - lo_z) * 0.5 + float(cfg.get("lot_margin_m", 2.0))   # the lot's middle off the centre line
+	var pts: Array = road.get("points", [])
+	var found: Array = []
+
+	for k in range(1, pts.size()):
+		var a: Vector2 = Vector2(float(pts[k - 1][0]), float(pts[k - 1][1]))
+		var b: Vector2 = Vector2(float(pts[k][0]), float(pts[k][1]))
+		var along: Vector2 = (b - a).normalized()
+
+		for q in 4:   # four spots a road piece, each side
+			var on: Vector2 = a.lerp(b, (float(q) + 0.5) / 4.0)
+
+			for side in [1.0, -1.0]:
+				var mid: Vector2 = on + along.orthogonal() * side * off
+				var face: Vector2 = on - mid
+				var d: float = mid.distance_to(door)
+				found.append([d + (0.0 if d <= float(wc.get("near_max_m", 60.0)) else 1000.0), mid, posmod(int(round(rad_to_deg(atan2(face.x, face.y)) / 90.0)) * 90, 360)])
+
+	found.sort_custom(func(x, y): return float(x[0]) < float(y[0]))
+
+	for f in found:
+		mids.append(f[1])
+		yaws.append(f[2])
+
+
+# The lot rect of building w ({} when its lot is not laid).
+func _lot_rect(t: Dictionary, w: String) -> Dictionary:
+	if w == "":
+		return {}
+
+	for job in t.get("jobs", []):
+		if str(job.get("kind", "")) == "lot" and job.has("rect") and str(job.get("id", "")).begins_with("%s_%s_lot" % [t["id"], w]):
+			return job["rect"]
+
+	return {}
+
+
+# Building w may be laid out: it has no near_lot, its near lot is laid, or that building found no spot (it looks again later: w goes round the
+# centre as before, not wait for ever).
+func _near_lot_ready(t: Dictionary, w: String) -> bool:
+	var near: String = str(cfg.get("works", {}).get(w, {}).get("near_lot", ""))
+
+	if near == "" or not cfg.get("works", {}).has(near) or not _lot_rect(t, near).is_empty():
+		return true
+
+	return t.has(near) and int(t[near].get("retry_day", -1)) > _day(_now())
 
 
 # The warehouse's spots (Dave 20 Dec 2026: Pax surveys for the best place: room for the town to grow to a city, on a main road for the

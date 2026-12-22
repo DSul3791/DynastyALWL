@@ -377,6 +377,7 @@ For the price chain, vendor coin floor and town works, see [Town economy](TOWN_E
 **Make before buy (Dave 20 Dec 2026, standing rule).** When the town has a station and its worker, that worker makes everything the town needs that the station can make. This applies to every station the town builds, now and later.
 
 - The smith makes the tools, nails, hinges and other metal parts for the town.
+- The smithy stands in the trade quarter by the warehouse (Dave 22 Dec 2026: "the trades shops like the smithy should be close to the warehouse"; Town_Trades_Design.md section 5). Pax lays it beside the warehouse's own main road, either side, its lot edge `near_edge_m` (6 m) from the centre line and its front to the road, the spot nearest the warehouse front door first, within `near_max_m` (60 m, a straight line for now). It waits for the warehouse lot; if the warehouse finds no spot, it goes round the centre as before.
 - The smith smelts the copper and tin ore from the town mines into ingots at the town smelter. The Primitive smithy cannot smelt, so the town puts a Primitive smelter beside it.
 - The town makes its charcoal from town logs in a Primitive kiln (100 charcoal a log).
 - Tom buys only what the town cannot make, or what it makes too slowly for the open work.
