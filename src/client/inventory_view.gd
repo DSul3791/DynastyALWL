@@ -9109,6 +9109,7 @@ func _build_panel() -> void:
 	_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_frame = InventoryFrameScript.new()
 	_panel.add_child(_frame)
+	_panel.visibility_changed.connect(func() -> void: UiScale.set_hotbar_cap(1.0 if _panel.is_visible_in_tree() else INF))   # the hotbar group fits under the panels
 
 	if not bulk_event.is_valid():
 		bulk_event = _bulk_look
@@ -9165,6 +9166,7 @@ func _build_panel() -> void:
 	_frame.craft_column.add_child(_craft_root)
 	_panel.set_meta(&"ui_own_text", true)   # sizes its own text by the text size (ui_scale.gd)
 	_layer.add_child(_panel)
+	_panel.visibility_changed.emit()   # built shown: set_visible(true) on the first open is no change, so no signal would set the hotbar cap
 
 	# The hotbar strip stays on top of the window's backdrop, in its place, so it can be read and dropped on with the window up (section 9).
 	if hotbar_strip != null and hotbar_strip._row != null and is_instance_valid(hotbar_strip._row) and hotbar_strip._row.get_parent() == _layer:
@@ -10769,4 +10771,5 @@ func run_chop_test(client) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
+		UiScale.hotbar_cap = INF   # a scene reload with the window open: the next session's hotbar takes the full UI size
 		PieceLook.finish_prewarm()     # the pictures worker started by the prewarm never outlives the view
