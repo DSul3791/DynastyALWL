@@ -16,6 +16,7 @@ var peer_positions: Callable      # () -> {peer: Vector3}, the players online
 var say: Callable                 # (peer, text): a line to one player
 var told_week: int = -1           # the last game week whose event happened (or passed)
 var told_year: int = -1           # the last game year whose Harvest Festival was told (G9)
+var told_lines: Dictionary = {}   # season line day_of_year (String) -> the last game year it was told (G9 winter warning)
 var last_seen: Dictionary = {}    # dragon species -> [x, z, game hour]: where and when one lived at an hourly look (saved)
 var save_soon: Callable           # () -> void: ask the items save set for a save soon (a week told is never told twice after a hard stop)
 var _tried_hour: int = -1         # the game hour of the last try (not saved: one try an hour)
@@ -39,6 +40,7 @@ func tick() -> void:
 	_tried_hour = hours
 	_look_for_dragons()
 	_harvest_festival(floori(hours / 24.0))
+	_season_lines(floori(hours / 24.0))
 	var week_days: int = maxi(int(cfg.get("week_days", 7)), 1)
 	var day: int = floori(hours / 24.0)
 	var week: int = floori(float(day) / float(week_days))
@@ -130,13 +132,49 @@ func _harvest_festival(day: int) -> void:
 		save_soon.call()
 
 
+# G9 winter (world_events.json season_lines): on each line's day of the year, from the first hour the server sees, every player online hears
+# it, once a game year: a week before winter, stock up; the first day of winter, the cold and the snow have come.
+func _season_lines(day: int) -> void:
+	if not peer_positions.is_valid() or not say.is_valid():
+		return
+
+	var year: int = floori(day / 365.0)
+
+	for row_v in cfg.get("season_lines", []):
+		if not row_v is Dictionary:
+			continue
+
+		var row: Dictionary = row_v
+
+		if posmod(day, 365) != int(row.get("day_of_year", -1)):
+			continue
+
+		var key: String = str(int(row["day_of_year"]))
+
+		if int(told_lines.get(key, -1)) == year:
+			continue
+
+		told_lines[key] = year
+
+		for peer in peer_positions.call():
+			say.call(int(peer), str(row.get("line", "")))
+
+		if save_soon.is_valid():
+			save_soon.call()
+
+
 func save_state() -> Dictionary:
-	return {"version": VERSION, "told_week": told_week, "told_year": told_year, "last_seen": last_seen.duplicate(true)}
+	return {"version": VERSION, "told_week": told_week, "told_year": told_year, "told_lines": told_lines.duplicate(), "last_seen": last_seen.duplicate(true)}
 
 
 func load_state(parsed: Variant) -> void:
 	told_week = int(parsed.get("told_week", -1)) if parsed is Dictionary else -1
 	told_year = int(parsed.get("told_year", -1)) if parsed is Dictionary else -1
+	told_lines = {}
+
+	if parsed is Dictionary and parsed.get("told_lines") is Dictionary:
+		for key in parsed["told_lines"]:
+			told_lines[str(key)] = int(parsed["told_lines"][key])
 	last_seen = {}
 
 	if parsed is Dictionary and parsed.get("last_seen") is Dictionary:
