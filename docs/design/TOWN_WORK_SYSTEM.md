@@ -328,6 +328,21 @@ Dave approved the ore vein plan, stage 1, on 21 Dec 2026 (cmsg_01CXrz1MQazDDtx9a
 - Not built yet: the mine work (road, drop-off site, Mine shaft sections, dig, haul) is stage 2. Hidden veins and surface signs are stage 3. Deposits and pits are stage 4.
 - Numbers are the plan's picks, open to Dave.
 
+## The town's gatherer, his handcart and the larder
+
+Dave, 22 Dec 2026: "everything required to make the town run itself and grow and to build an economy must get built." And: "gatherers probably use hand wagons to walk around and gather up sticks, rocks, ores, reeds, grasses, fibers, seeds etc. everything on the ground that is useful." Before this, the town bought every meal from Marga.
+
+1. Once the yard is ready and the funds hold a day of wages, Tom hires the gatherer (staff role gatherer, worker pay). His order ("forage") stays on the board.
+2. Pax lays the Handcart blueprint in the yard (works.handcart). The workers build it like the wagon. It then follows the gatherer (no horse).
+3. On shift he walks out from the yard (food forage.gather_m 150 m, the rest loose_m 60 m) to the nearest thing of each kind in turn (forage.kinds): food plants in season, loose sticks and stones, fibre plants, straw plants (tall grass, heather, reeds).
+4. Food: a harvest plant whose row gives a food on forage.foods (berries, wild roots and greens, mushrooms). He picks it as a player does: it stays, bare until its season changes. No fruit trees. Sticks and stones: only the world's loose scatter, never a player's drop or pile.
+5. He picks on within near_m of him until the load is full: cart_kg (120) with the handcart, carry_kg (20) in his arms before it stands. Then he lays it all on the yard's goods piles. The food piles are the larder.
+6. Tom sells only the food over larder_keep (200) a pile. Other goods sell as before.
+7. At the wage pay each staff member eats meal_items (4) larder items for the day's two meals. The meal copper then goes to the town funds, all but buy_share (20%), which still goes to Marga. An empty larder: all to Marga, as before.
+8. Nothing near the yard: he works at the yard until the next day.
+9. Not yet: loose ore (ore lies in rocks: the miners' work) and seeds. Plants come from flora chunks already made near players; far from players he finds none.
+10. Thread picks, open to Dave: the kinds, the food list, the numbers, raw food as meals (no cook yet). The Gatherer trade of the trades design builds on this; the baker and the inn kitchen take from the same larder.
+
 ## Log piles and pickup
 
 Workers put the logs in long piles beside Mountain Rd. Anyone with a wagon and horse, or a sleigh, can pick them up later.

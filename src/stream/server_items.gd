@@ -185,6 +185,7 @@ var placer_has_id: Callable    # (chunk Vector2i, id) -> true when the flora pla
 var shrub_info: Callable       # (chunk Vector2i, id) -> {name, position, height} of a standing bush or shrub (placer or planted), or {}; set by the server scene
 var tree_info: Callable        # (chunk Vector2i, id) -> {name, position, height, trunk} of a standing tree, or {}
 var cut_tree: Callable         # (chunk Vector2i, id) -> true when the standing tree was removed (and clients told)
+var strip_plant: Callable      # (chunk Vector2i, id): tell the clients a plant was picked bare this season (a town gatherer's pick; unset in tests)
 var _gather_plants: Dictionary = {}  # item id -> drops.json by_species names that give it (crew_gather_find), read once
 var plants_near: Callable      # (names, point, radius) -> Array of [chunk Vector2i, id int, position Vector3, species name]: standing plants of those flora names, from chunks already made; set by the server scene (unset: none)
 var fill_ground: Callable        # (centre, radius, material) -> bool: add ground (a fill) and tell everyone; false when it changed nothing
@@ -7881,6 +7882,87 @@ func crew_gather_take(found: Dictionary, most: int) -> int:
 	return n
 
 
+# A town gatherer's find (Dave 22 Dec 2026: the town gathers its own food): the nearest standing harvest plant within r of `at` whose harvest row
+# (drops.json berry_yield or harvest_yield, by the plant's season) gives one of `foods`, not picked bare this season, not in `skip` (keys other
+# gatherers go for). Fruit trees are not picked. From flora chunks already made. {"pos", "plant": [chunk, id], "name", "key", "d"}, or {}.
+func crew_forage_find(at: Vector3, r: float, foods: Array, skip: Array = []) -> Dictionary:
+	if not plants_near.is_valid():
+		return {}
+
+	var names_key: String = "food:" + ",".join(PackedStringArray(foods))
+
+	if not _gather_plants.has(names_key):
+		var names: Array = []
+
+		for table_name in ["berry_yield", "harvest_yield"]:
+			for species in _drops.get(table_name, {}):
+				var row: Variant = _drops[table_name][species]
+
+				if not row is Dictionary or (_drops.get("fruit_tree", {}) as Dictionary).has(species):
+					continue
+
+				var gives: Array = [str(row.get("item", ""))] if row.has("item") else (row.get("by_season", {}) as Dictionary).values().map(func(v): return str(v.get("item", "")))
+
+				if gives.any(func(item): return foods.has(item)) and not names.has(str(species)):
+					names.append(str(species))
+
+		_gather_plants[names_key] = names
+
+	if (_gather_plants[names_key] as Array).is_empty():
+		return {}
+
+	var best: Array = []
+	var best_d: float = INF
+
+	for plant in plants_near.call(_gather_plants[names_key], at, r):
+		var key: String = "%d,%d,%d" % [plant[0].x, plant[0].y, int(plant[1])]
+		var d: float = Vector2(plant[2].x - at.x, plant[2].z - at.z).length()
+
+		if d < best_d and not skip.has(key) and not _forage_row(str(plant[3]), key, foods).is_empty():
+			best = plant
+			best_d = d
+
+	return {} if best.is_empty() else {"pos": best[2], "plant": [best[0], int(best[1])], "name": str(best[3]), "d": best_d, "key": "%d,%d,%d" % [best[0].x, best[0].y, int(best[1])]}
+
+
+# The harvest row a gatherer may pick off plant `key` now: in season, not bare this season, giving one of `foods`; {} when not.
+func _forage_row(species: String, key: String, foods: Array) -> Dictionary:
+	var seasons: Array = _flora_by_name.get(species, {}).get("season", [])
+	var season: String = _plant_season(key) if season_now.is_valid() or season_at.is_valid() else "all"
+
+	if not (seasons.is_empty() or seasons.has("all") or seasons.has(season)):
+		return {}
+
+	var parts: PackedStringArray = key.rsplit(",", true, 1)
+
+	if int((_stripped.get(parts[0], {}) as Dictionary).get(int(parts[1]), -1)) == _stamp_at(_chunk_middle(parts[0])):
+		return {}
+
+	var row: Dictionary = GatherRules.harvest_row(_drops, species, season)
+	return row if foods.has(str(row.get("item", ""))) else {}
+
+
+# A town gatherer picks what crew_forage_find found, as a player's pick of a harvest plant (_gather_berries): the plant stays, bare until its
+# season changes; the count by the same rule (no skill, no seeds). [item id, count], or [] when it is gone or bare.
+func crew_forage_take(found: Dictionary, foods: Array) -> Array:
+	var key: String = str(found.get("key", ""))
+	var row: Dictionary = _forage_row(str(found.get("name", "")), key, foods)
+
+	if row.is_empty() or table.number_of(str(row["item"])) == 0:
+		return []
+
+	var parts: PackedStringArray = key.rsplit(",", true, 1)
+	var bare: Dictionary = _stripped.get(parts[0], {})
+	bare[int(parts[1])] = _stamp_at(_chunk_middle(parts[0]))
+	_stripped[parts[0]] = bare
+	_dirty = true
+
+	if strip_plant.is_valid():
+		strip_plant.call(found["plant"][0], int(found["plant"][1]))   # the players near it see it bare
+
+	return [str(row["item"]), GatherRules.harvest_count(row, GatherRules.harvest_scale(_drops, -1.0, _flora_by_name.get(str(found.get("name", "")), {})))]
+
+
 # A town's pile of goods (stone, flint, ore: server_town.gd's yard): `count` of item `number` on the town's pile `pile_id` when it is still one
 # of that item, else a new never-expiring pile "by" the town at `at`. Returns the pile's world id.
 func crew_pile_goods(pile_id: int, at: Vector3, number: int, count: int, town_id: String) -> int:
@@ -8356,7 +8438,7 @@ func crew_wagon_follow(wagon_id: int, lead: Vector3, horse: int, step_m: float =
 		return false
 
 	var from: Vector3 = cart["pos"]
-	var hitch: float = float(v.get("animal_hitch_m", 4.8))
+	var hitch: float = float(v.get("animal_hitch_m", v.get("hitch_m", 4.8)))   # a cart with no animal hitch is pulled by hand (the town gatherer's handcart: hitch_m)
 	var away: Vector2 = Vector2(from.x - lead.x, from.z - lead.z) if lead != Vector3.INF else Vector2.ZERO
 
 	if away.length() > hitch + 0.05:
