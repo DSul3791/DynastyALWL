@@ -1050,7 +1050,9 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		return {"away": true}
 
 	if healer.sick_kind(str(npc["id"])) != "":   # sick: on their bed, awake, so a healer can talk to them (town_healer.gd)
-		var rest: Dictionary = _night(town_of(str(rec["town"])), rec, npc)
+		var t_sick: Dictionary = town_of(str(rec["town"]))
+		TownEvening.leave_seat(self, t_sick, str(rec["id"]))   # an inn seat held this evening is let go
+		var rest: Dictionary = _night(t_sick, rec, npc) if str(t_sick.get("inn", {}).get("state", "")) == "built" or not t_sick.has("centre") else _camp_night(t_sick, rec, npc)   # no inn yet: their camp bed round the founding stone, never away
 
 		if bool(rest.get("sleep", false)):
 			rest.erase("sleep")
