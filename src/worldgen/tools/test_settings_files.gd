@@ -148,6 +148,13 @@ func _ui_size() -> void:
 	check(tall >= 1.0 and tall < 1.1, "a window nearly the canvas height grows only as far as it fits (%.2f)" % tall)
 	check(is_equal_approx(UiScale.piece_scale(Vector2.ZERO, view, view, 1.3), 1.0), "a full-canvas piece never grows")
 	check(is_equal_approx(UiScale.piece_scale(Vector2(760.0, 340.0), Vector2(400.0, 400.0), view, 0.9), 0.9), "90 % shrinks a window")
+	UiScale.set_hotbar_cap(1.0)
+	check(UiScale.hotbar_cap == 1.0, "the inventory window open: the hotbar group keeps its own size under the panels")
+	UiScale.set_hotbar_cap(INF)
+	check(UiScale.hotbar_cap == INF, "the window shut: the hotbar group takes the full UI size again")
+	var scale_src: String = FileAccess.get_file_as_string("res://src/client/ui/ui_scale.gd")
+	check(scale_src.find("minf(ui, hotbar_cap) if anchor == HOTBAR_ANCHOR else ui") >= 0, "only the bottom-middle group is capped (the chat box keeps the full size)")
+	check(FileAccess.get_file_as_string("res://src/client/inventory_view.gd").find("UiScale.set_hotbar_cap(1.0 if _panel.is_visible_in_tree() else INF)") >= 0, "the inventory window sets the cap when it opens and shuts")
 
 
 func _small_files() -> void:

@@ -62,25 +62,33 @@ Assumptions (the "basic fun version" of each activity, coordinator's reading, op
 
 The check found the systems for all six activities in dev. The gaps are mostly in teaching (goals) and in a few tester reports.
 
+Round 2 (22 Dec 2026, Dave: "start working on our to-do list"): a second gap check of building, fishing, farming and logging on `NPCs_Useful_Branch` `41d91c01` (thread "Work the to-do list basics"). Round 1 had no open item left. The check found the systems complete; it found basics with no goal to teach them. Items B5, F4, G2 and L2 below. Nobody played it.
+
 ### Building
 B4. **Tier materials above Refined.** R-BUILD-TIER-MATERIALS. Done 15 Dec 2026 (Dave's list, thread's amounts): Sturdy, Superior, Engineered and Fortified pieces take their own nails, planks, boards and ingots. Not yet played.
+B5. **House life goals.** Done 22 Dec 2026: "Sleep through a night" and "Put things in your chest". No goal teaches the hammer repair. The hammer can repair a Crude piece only after about 44 real hours of play. The goal would hold the Goals box that long. Not yet played.
 
 ### Fishing
-None open. F3 (lobster and crab at sea): Dave 15 Dec 2026, the Quality fish trap catches them (R-FISH-TRAP-SHELLFISH).
+F3 (lobster and crab at sea): Dave 15 Dec 2026, the Quality fish trap catches them (R-FISH-TRAP-SHELLFISH).
+F4. **Fish to the table goals.** Done 22 Dec 2026: "Cook a fish on the fire", "Catch three kinds of fish" and "Catch a lobster or a crab". The fire's own store (F) now counts its roasts for the cook goal when the player takes them out. Before, only the direct cook action counted, and the game client sends it only in a self-test. No bait goal: any bait in the pack goes on the hook by itself. Not yet played.
 
 ### Farming
-None open. Farming goals are in dev (#2572). QA #136 (which plants give food) is in dev (#2576).
+Farming goals are in dev (#2572). QA #136 (which plants give food) is in dev (#2576).
+G2. **Grain and bush goals.** Done 22 Dec 2026: "Thresh grain" and "Build a Hand mill" teach the grain loop (R-FARM-GRAIN-LOOP); "Move a bush to your camp" teaches the pickaxe dig and replant. Not yet played.
 
 ### Logging
-None open. Logging goals are in dev (#2572 and this change: shoulder carry, log pile, Stone - Workbench, Sawmill).
+Logging goals are in dev (#2572 and #2582: shoulder carry, log pile, Stone - Workbench, Sawmill).
+L2. **Haul logs goal.** Done 22 Dec 2026: "Haul logs on your Log sleigh". New goal event `load_hauled` (the vehicle kind): once a grab, when a cart or sleigh moves with any load. No Log rack goal: the log pile goal already teaches log storage. Not yet played.
 
 ### Hunting
-None open. H1 (QA #138, an aim mark outside Inspect) is done: `/` turns a small + on and off, and `?` turns Inspect on and off (#2569, in build 13758).
+H1 (QA #138, an aim mark outside Inspect) is done: `/` turns a small + on and off, and `?` turns Inspect on and off (#2569, in build 13758).
+H2. **Bow and meat goals.** Done 22 Dec 2026 (round 2, thread "Build approved work still not built"): "Make a bow", "Make arrows" and "Roast meat on the fire". The bow, the arrows and the roast were complete, but no goal taught them. No goal for animal signs: a player sees them only from Tracking 5 (`trail_signs.json` see_level), so the goal would hold the Goals box. Not yet played.
 
 ### Exploring
 E2. **Animals go inside caves** (Dave 15 Dec 2026, R-ANIMAL-CAVES). Bears and foxes walk in and out of their cave dens. In dev with this change; not yet played. Wolf packs still den at the mouth.
 E3. **Map sharing.** Built: maps are drawn on bark and given to another player (thread "Draw and share maps on bark"). No clan map sharing (Dave 15 Dec 2026). Not yet played.
 E4. **Riding.** Moved to Gameplay loops G1 (Dave 22 Dec 2026: taming and riding go to the front of that list). (Old W5.)
+E5. **Map, bridge and boat goals.** Done 22 Dec 2026 (round 2, thread "Build approved work still not built"): "Make a Bark map", "Build a bridge" and "Take the tiller of your boat". The Bark map, the bridges and the tiller were complete, but no goal taught them. Not yet played.
 
 ## Other work, in priority order
 
@@ -128,7 +136,9 @@ G8. **Master crafting and signed items.** High-skill items carry the maker's nam
 G9. **Seasons that matter, and a real winter (R-WORLD-SNOW, R-SURV-COLD-HUNGER).** Stock up for winter, migrations, a harvest festival.
     - Dave: "winter needs much more snow. many days had little or now snow on the ground and the cold wasn't bothering anyone." More snow lies on the ground on more winter days. The cold must matter.
     - In cold weather, food drops a little faster to keep you warm, unless you wear good winter clothing.
-    - Assumption (Claude's pick, open to Dave's change): "good winter clothing" = a worn outfit with clothing insulation 0.6 or more (`warmth.json` layers), with wool, fur or hide on the body, legs and feet. Without it, hunger runs up to 1.25x faster as the cold stress rises.
+    - Assumption (Claude's pick, open to Dave's change): "good winter clothing" = a worn outfit with clothing insulation 0.6 or more (`warmth.json` layers), for example a full wool or fur outfit, or a full hide set at its 0.6 cap (hide tunic, trousers and boots alone reach about 0.57). Without it, hunger runs up to 1.25x faster as the cold stress rises.
+    - In PR (22 Dec 2026): lying snow lasts for days in the cold and a joining client starts with it; the cold hunger rule (`warmth.json` cold_hunger). Not yet played.
+    - Follow-up (coordinator, 22 Dec 2026): in that PR the cold changes only food. In PR: winter chill (`warmth.json` winter_chill) makes the cold lower warmth, then health, without winter clothing. Not built: a server model of lying snow.
     - Exists: snow fall and blanket (#2618, #2621, #2622), warmth by layers and materials (R-CLOTH-WET-WARMTH), cold to 1 health (R-CORE-COLD), animals in winter (R-ANIMAL-WINTER).
 G10. **Fishing and hunting trophies.** Size and rarity records on a town board; mount them in your house. Exists: fish weights (R-FISH-WEIGHT).
 G11. **Treasure maps.** Found or bought; they lead to buried chests. Exists: bark maps (R-MAP-BARK-SHARE).
