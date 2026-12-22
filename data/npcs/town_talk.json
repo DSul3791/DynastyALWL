@@ -79,7 +79,7 @@
 					"end": true
 				},
 				"amends": {
-					"text": "The town asks for amends in copper, for each wrong it holds against you. Pay now?",
+					"text": "Amends, then.",
 					"choices": [
 						{
 							"text": "Pay.",
@@ -89,13 +89,18 @@
 							"text": "Not now.",
 							"goto": "post"
 						}
+					],
+					"effects": [
+						{
+							"amends": "quote"
+						}
 					]
 				},
 				"paid": {
 					"text": "Paid.",
 					"effects": [
 						{
-							"amends": true
+							"amends": "pay"
 						}
 					],
 					"choices": [

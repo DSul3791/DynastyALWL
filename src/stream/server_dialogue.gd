@@ -23,7 +23,7 @@ var npcs                    # ServerNpcs
 var provider                # the Router (a DialogueProvider) in front of the static provider and, later, an AI provider
 var router
 var trade                    # ServerTrade: {"open_shop": true} opens the NPC's shop
-var amends: Callable         # (peer, npc id) -> what the town manager says: {"amends": true} pays the town amends (TownStanding.amends, G7 slice 3)
+var amends: Callable         # (peer, npc id, what) -> what the town manager says: {"amends": "quote"} names the price, {"amends": "pay"} pays it (TownStanding.amends, G7 slice 3)
 var amends_owed: Callable    # (peer, npc id) -> true while the player owes this NPC's town amends (condition amends_owed)
 var inn_room: Callable       # (peer, npc id) -> what the innkeeper says: {"inn_room": true} rents a bed at the town's inn (ServerTown.inn_room)
 var temple: Callable         # (peer, npc id, what) -> what the temple keeper says: {"temple": "meal" or "give"} (town_temple.gd talk)
@@ -266,7 +266,7 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 				trade.open(peer, npc_id)
 		elif e.has("amends"):
 			if amends.is_valid():
-				_line_over = str(amends.call(peer, npc_id))   # the manager says what came of it in place of the node's text
+				_line_over = str(amends.call(peer, npc_id, str(e["amends"])))   # the manager says the price, or what came of it, in place of the node's text
 		elif e.has("inn_room"):
 			if inn_room.is_valid():
 				_line_over = str(inn_room.call(peer, npc_id))   # the innkeeper says what came of it in place of the node's text
