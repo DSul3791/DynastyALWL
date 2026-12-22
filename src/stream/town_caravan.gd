@@ -123,7 +123,7 @@ func hold(t: Dictionary, site: Vector2, yard: Vector2, cart: Vector3) -> bool:
 	c["with"] = _near(c, cart).map(func(g): return str(g["key"]))   # the guards who leave with it (only these are paid)
 
 	if mark.is_valid():
-		mark.call(_near(c, cart).map(func(g): return int(g["peer"])), true)
+		mark.call((c["guards"] as Array).map(func(g): return int(g["peer"])), true)
 	c["npc"] = (c["guards"] as Array).is_empty() and town._has_role(t, "guard")
 	town._dirty = true
 	var names: Array = (c["guards"] as Array).filter(func(g): return (c["with"] as Array).has(str(g["key"]))).map(func(g): return str(g["name"]))
@@ -194,7 +194,9 @@ func step(t: Dictionary, job: Dictionary, cart: Vector3) -> bool:
 	town._dirty = true
 	var still: Dictionary = watch.call(at, at, float(cc.get("reach_m", 150.0))) if watch.is_valid() else {}
 
-	if still.get("cell", []) != c["cell"]:
+	var cell: Array = still.get("cell", [])
+
+	if cell.size() < 2 or int(cell[0]) != int(c["cell"][0]) or int(cell[1]) != int(c["cell"][1]):
 		return false   # the camp was cleared (or sleeps) since the post: no ambush
 
 	var near: Array = _near(c, cart)
@@ -344,6 +346,11 @@ func home(t: Dictionary, _job: Dictionary) -> void:
 
 # Opening the job board: kept guard pay is paid (gone after pay_keep_days). The copper paid.
 func claim(t: Dictionary, peer: int, key: String) -> int:
+	for g in t.get("caravan", {}).get("guards", []):
+		if str(g["key"]) == key and int(g["peer"]) != peer:
+			g["peer"] = peer   # back on line with a new peer: still this trip's guard
+			town._dirty = true
+
 	var book: Dictionary = t.get("caravan_book", {})
 
 	if not book.has(key):

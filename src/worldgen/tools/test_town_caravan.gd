@@ -104,7 +104,7 @@ func _init() -> void:
 	at[7] = Vector3(yard.x + 5.0, 10.0, yard.y)
 	check(not cv.hold(t, site, yard, cart) and str(t["caravan"]["state"]) == "out", "the guard at the wagon: it leaves")
 	check(t["caravan"]["with"] == ["mara"], "only the guard at the wagon goes with it (Finn did not come)")
-	check(marks.back() == [[7], true], "the guard with the wagon is asked no toll of his own (%s)" % str(marks))
+	check(marks.back() == [[7, 8], true], "the job's guards are asked no toll of their own (%s)" % str(marks))
 
 	# 3a. The ambush, refused and won.
 	var job: Dictionary = {"cargo": {ore: 40}}
@@ -113,6 +113,7 @@ func _init() -> void:
 	check(not cv.step(t, job, cart) and tolls.is_empty(), "near the drop-off site: no ambush")
 	cart = Vector3(600.0, 10.0, 0.0)
 	at[7] = cart + Vector3(5.0, 0.0, 0.0)
+	t["caravan"]["cell"] = [3.0, 4.0]   # as reloaded from JSON
 	check(cv.step(t, job, cart) and tolls.size() == 1 and int(tolls[0][0]) == 7 and int(tolls[0][2]) == toll, "by the camp: its walkers stop the wagon and ask the guard")
 	check(cv.step(t, job, cart), "the wagon stands while the toll is open")
 	(tolls[0][3] as Callable).call("won")

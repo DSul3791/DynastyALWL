@@ -1588,6 +1588,16 @@ func _wagon_toll() -> void:
 	b.struck(first, 5, "maimed")
 	check(ends.back() == "lost", "the fight he started, lost (%s)" % str(ends))
 
+	# Refused, then he runs from the fight: left (not a win when the bandits are unmade behind him).
+	calm.call()
+	b.wagon_toll(5, [cell.x, cell.y], 40, done)
+	until_asked.call()
+	b.toll_answer(5, str(asked.filter(func(q): return str(q[2]) != "").back()[1]), 1)
+	players[0]["pos"] = guard + Vector3(0.0, 0.0, float(b.cfg["toll"]["fight_leave_m"]) + 20.0)
+	walk.call(2)
+	check(ends.back() == "left", "he ran from the fight: left (%s)" % str(ends))
+	players[0]["pos"] = guard
+
 	# A guard with the wagon is asked no toll of his own by the camp's road.
 	calm.call()
 	b.wagon_guards([5], true)

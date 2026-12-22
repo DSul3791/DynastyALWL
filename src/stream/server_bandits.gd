@@ -1222,7 +1222,7 @@ func _refuse(peer: int, why: String) -> void:
 	_tell(peer, why + " The bandits come at you.")
 
 	if wagon:
-		_wagon_fights[peer] = {"ids": walkers.map(func(w): return w["id"]), "done": pending["done"], "age_s": 0.0}
+		_wagon_fights[peer] = {"ids": walkers.map(func(w): return w["id"]), "done": pending["done"], "age_s": 0.0, "at": at}
 
 	for a in walkers:
 		if animals.big_game.warn(a, at, 0.8, true):
@@ -1234,6 +1234,8 @@ func _refuse(peer: int, why: String) -> void:
 func struck(a: Dictionary, peer: int, result: String) -> void:
 	if _wagon_fights.has(peer) and result == "maimed" and a.has("camp") and sites.has(a["camp"]):
 		_wagon_fight_end(peer, "lost")   # the wagon's guard at the floor: the fight is lost, his pack is not touched
+	elif _tolls.has(peer) and _tolls[peer].has("done") and result == "maimed" and a.has("camp") and sites.has(a["camp"]):
+		_end_toll(peer, true, "lost")   # he struck first and fell before the next look
 
 	if not a.has("robbing"):
 		return
@@ -1409,8 +1411,10 @@ func _wagon_fight_tick() -> void:
 		var at: Vector3 = _info_pos(infos, int(peer))
 		var up: Array = (f["ids"] as Array).filter(func(id): return animals.animals.has(id) and _standing(animals.animals[id]))
 
-		if at == Vector3.INF:
-			_wagon_fight_end(int(peer), "left")
+		var start: Vector3 = f["at"]
+
+		if at == Vector3.INF or Vector2(at.x - start.x, at.z - start.z).length() > float(_toll().get("fight_leave_m", 60.0)):
+			_wagon_fight_end(int(peer), "left")   # gone, or ran from the fight (before the bandits are left behind and unmade)
 		elif up.is_empty():
 			_wagon_fight_end(int(peer), "won")   # dead, fled or gave up: the road is clear
 		elif float(f["age_s"]) >= float(_toll().get("fight_s", 180.0)):
@@ -1440,7 +1444,7 @@ func _wagon_hit(peer: int, pending: Dictionary) -> bool:
 
 	var done: Callable = pending["done"]
 	_end_toll(peer, bool(pending["asked"]), "fight")
-	_wagon_fights[peer] = {"ids": ids, "done": done, "age_s": 0.0}
+	_wagon_fights[peer] = {"ids": ids, "done": done, "age_s": 0.0, "at": pending["now"]}
 
 	for id in ids:
 		animals.animals[id]["guard_fight"] = peer
