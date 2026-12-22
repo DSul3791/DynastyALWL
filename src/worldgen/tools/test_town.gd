@@ -11,6 +11,7 @@ const NpcsScript := preload("res://src/stream/server_npcs.gd")
 const LogPile := preload("res://src/shared/log_pile.gd")
 const SurveyLine := preload("res://src/shared/survey_line.gd")
 const TownTrades := preload("res://src/stream/town_trades.gd")
+const DialogueScript := preload("res://src/stream/server_dialogue.gd")   # the {"temple"} talk effect (_test_temple)
 const DIR := "user://test_town"
 const DAY := 86400.0
 
@@ -235,7 +236,7 @@ class FakeItems:
 		return {"wooden_cart_wheel": {"needs": [["lumber", 2], ["wooden_pin", 8], ["iron_band", 1]], "gives": 1}, "wooden_pin": {"needs": [["lumber", 1]], "gives": 20},
 			"iron_band": {"needs": [["iron_ingot", 1]], "gives": 2}, "copper_axe": {"needs": [["copper_ingot", 2], ["stick", 1]], "gives": 1},
 			"stone_axe": {"needs": [["stone", 1], ["stick", 1], ["twine", 2]], "gives": 1}, "stone_pickaxe": {"needs": [["stick", 2], ["stone", 3], ["twine", 2]], "gives": 1},
-			"copper_hoe": {"needs": [["copper_ingot", 2], ["stick", 2]], "gives": 1}, "copper_nails": {"needs": [["copper_ingot", 1]], "gives": 100}, "hinges": {"needs": [["iron_ingot", 1]], "gives": 20}}.get(item, {})
+			"copper_hoe": {"needs": [["copper_ingot", 2], ["stick", 2]], "gives": 1}, "stone_mace": {"needs": [["stone", 1], ["stick", 1], ["twine", 2]], "gives": 1}, "copper_nails": {"needs": [["copper_ingot", 1]], "gives": 100}, "hinges": {"needs": [["iron_ingot", 1]], "gives": 20}}.get(item, {})
 
 	func town_tool(item: String) -> Dictionary:
 		return {"class": "axe" if item.ends_with("axe") else "hoe", "uses": 1800}
@@ -700,23 +701,24 @@ func _test_inn() -> void:
 	check(far.has("goal") and there.has("face") and not there.has("away") and off.has("goal") and bool(rested.get("away", false)), "on shift he walks to the counter and stays; off shift he walks to the stairs and is away there (%s / %s / %s / %s)" % [str(far), str(there), str(off), str(rested)])
 	t["staff"] = ["inn_a", "inn_w"]
 	check(town.inn_shift_now(t, "inn_a", 110.0 * DAY + 22.0 * 3600.0), "one keeper alone keeps the inn open at night too")
+	t["staff"] = ["inn_a", "inn_x1", "inn_x2", "inn_x3", "inn_w"]   # the beds go in turn to the staff with no home: the fifth gets an upstairs bed
 	var w: Dictionary = town.staff["inn_w"]
 	var low: Vector3 = town._inn_spot(t, [14.5, -8.0])
 	var high: Vector3 = town._inn_spot(t, [14.5, -4.0])
 	var bed: Array = town._inn_bed(t, w)
-	var to_stairs: Dictionary = town._inn_night(t, w, {"pos": Vector3(60.0, 10.0, 260.0)})
-	var up_run: Dictionary = town._inn_night(t, w, {"pos": low})
+	var to_stairs: Dictionary = town._night(t, w, {"pos": Vector3(60.0, 10.0, 260.0)})
+	var up_run: Dictionary = town._night(t, w, {"pos": low})
 	var mid_y: float = town._floor_y(t, w, low.lerp(high, 0.5))
-	var at_top: Dictionary = town._inn_night(t, w, {"pos": high})
-	var to_bed: Dictionary = town._inn_night(t, w, {"pos": high})
-	var asleep: Dictionary = town._inn_night(t, w, {"pos": bed[0] if not bed.is_empty() else high})
+	var at_top: Dictionary = town._night(t, w, {"pos": high})
+	var to_bed: Dictionary = town._night(t, w, {"pos": high})
+	var asleep: Dictionary = town._night(t, w, {"pos": bed[0] if not bed.is_empty() else high})
 	check(bed.size() == 2 and int(bed[1]) == 1 and to_stairs.has("goal") and (to_stairs["goal"] as Vector3).distance_to(low) < 0.01 and (up_run["goal"] as Vector3).distance_to(high) < 0.01
 		and is_equal_approx(mid_y, 10.0 + (0.6 + 4.72) * 0.5) and int(w.get("storey", 0)) == 1 and bool(at_top.get("upstairs", false)) and (to_bed["goal"] as Vector3).distance_to(bed[0]) < 0.01
 		and bool(asleep.get("sleep", false)) and is_equal_approx(town._floor_y(t, w, bed[0]), 14.72),
 		"at night a worker walks to the stairs, up the run (the floor rises under him), to his bed upstairs and sleeps in it (%s / %s / %s / %s)" % [str(to_stairs), str(up_run), str(to_bed), str(asleep)])
-	var down: Dictionary = town._inn_climb(t, w, {"pos": bed[0] if not bed.is_empty() else high}, false)
-	var down_run: Dictionary = town._inn_climb(t, w, {"pos": high}, false)
-	var down_end: Dictionary = town._inn_climb(t, w, {"pos": low}, false)
+	var down: Dictionary = town._climb(t, w, {"pos": bed[0] if not bed.is_empty() else high}, false, "inn")
+	var down_run: Dictionary = town._climb(t, w, {"pos": high}, false, "inn")
+	var down_end: Dictionary = town._climb(t, w, {"pos": low}, false, "inn")
 	check(down.has("goal") and (down["goal"] as Vector3).distance_to(high) < 0.01 and (down_run["goal"] as Vector3).distance_to(low) < 0.01 and not down_end.has("goal") and int(w.get("storey", 1)) == 0,
 		"in the morning he comes down: to the top of the stairs, down the run, then on the ground floor (%s / %s)" % [str(down), str(down_run)])
 	check(is_nan(town._floor_y(t, w, Vector3(60.0, 10.0, 260.0))) and is_equal_approx(town._floor_y(t, w, town._inn_spot(t, [4.0, -11.0])), 10.6), "outside the inn: the ground; inside on the ground floor: its floor")
@@ -777,6 +779,99 @@ func _test_staff_growth() -> void:
 	town._grow_staff(t)
 	check((t["staff"] as Array).size() == before + 1, "no free bed: no hire")
 
+
+# Houses (Dave 20 Dec 2026: once the inn is full, houses by seniority; couples share a home; a town mortgage less a day than an inn night).
+func _test_houses() -> void:
+	var town = _make()[0]
+	var t: Dictionary = {"id": "hs", "name": "Homes", "x": 0.0, "z": 0.0, "staff": [], "jobs": [], "log": [], "funds_copper": 100000, "works": ["inn"], "founded_unix": 1, "hall": null,
+		"roads": [{"name": "Sea Lane", "points": [[0.0, 0.0], [0.0, 25.0], [0.0, 50.0], [0.0, 75.0]]}]}
+	town.towns = [t]
+	town.staff = {}
+	town._hire_role(t, "manager")
+	town._hire_role(t, "planner")
+	var ann: Dictionary = town._hire(t, {"role": "worker", "wage_copper": 20})
+	var bea: Dictionary = town._hire(t, {"role": "worker", "wage_copper": 20})
+	check(town._sex(town.staff[t["staff"][0]]) == "m" and town._sex(ann) == "f" and (town.cfg["worker_names_women"] as Array).has(str(ann["name"])) and town._sex(bea) == "f",
+		"named rows are men; new faces even out men and women (%s, %s)" % [str(ann["name"]), str(bea["name"])])
+	t["staff"] = (t["staff"] as Array).slice(0, 3)   # Tom, Pax, Ann (Bea comes later)
+	var tom: String = str(t["staff"][0])
+	var pax: String = str(t["staff"][1])
+	town.staff[tom]["hired_s"] = 1.0
+	town.staff[pax]["hired_s"] = 2.0
+	ann["hired_s"] = 3.0
+	bea["hired_s"] = 4.0
+	town._houses_step(t, false)
+	check(not t.has("homes"), "the inn has free beds: no house")
+	town.cfg["houses"]["start_free"] = 30
+	t.erase("house_check_h")
+	town._houses_step(t, false)
+	check(t.get("homes", {}).has("house_1") and t["homes"]["house_1"]["ids"] == [tom, str(ann["id"])] and str(t["house_1"]["state"]) == "site" and int(t["homes"]["house_1"]["owed"]) == 600
+		and str(t["log"].back()).contains("next house"), "the inn is full: the most senior gets the first house, the senior woman with him (%s)" % str(t.get("homes", {})))
+	var mids: Array = []
+	var yaws: Array = []
+	town._house_spots(t, town.cfg["houses"], Vector2.ZERO, mids, yaws)
+	var road_at: Vector2 = Vector2(0.0, 50.0)
+	var front: Vector3 = Vector3(0.0, 0.0, 1.0).rotated(Vector3.UP, deg_to_rad(float(yaws[0]))) if not yaws.is_empty() else Vector3.ZERO
+	check(mids.size() == 8 and is_equal_approx((mids[0] as Vector2).distance_to(road_at), 10.0) and Vector2(front.x, front.z).dot(road_at - (mids[0] as Vector2)) > 0.0,
+		"house lots beside the main road 30 m out and more, the nearest first, the front to the road (%s, %s)" % [str(mids.slice(0, 2)), str(yaws.slice(0, 2))])
+	var beds_before: int = town._beds_free(t)
+	t["house_1"] = {"state": "built", "anchor": [100.0, 10.0, 200.0], "yaw": 0.0}
+	var tom_bed: Array = town._home_bed(t, town.staff[tom], "house_1")
+	var ann_bed: Array = town._home_bed(t, ann, "house_1")
+	var far: Dictionary = town._night(t, town.staff[tom], {"pos": Vector3(60.0, 10.0, 260.0)})
+	check(town._home_of(t, tom) == "house_1" and town._beds_free(t) == beds_before + 2 and int(tom_bed[1]) == 1 and (tom_bed[0] as Vector3).is_equal_approx(Vector3(99.2, 14.42, 201.3))
+		and (ann_bed[0] as Vector3).is_equal_approx(Vector3(100.6, 14.42, 201.3)) and far.has("goal") and (far["goal"] as Vector3).distance_to(town._spot_in(t, "house_1", [4.0, -5.5])) < 0.01,
+		"the house stands: they sleep in its two beds upstairs; at night he walks to its stairs; two inn beds come free (%s / %s)" % [str(tom_bed), str(far)])
+	var funds: int = int(t["funds_copper"])
+	var purse: int = int(ann.get("purse", 0))
+	town._pay_inn(t, ann)
+	check(int(t["funds_copper"]) == funds + 3 and int(t["homes"]["house_1"]["owed"]) == 597 and int(ann.get("purse", 0)) == purse - 3, "at home she pays the mortgage, 3 copper a day, not the inn's 5")
+	t.erase("house_check_h")
+	town._houses_step(t, false)
+	check(t["homes"].has("house_2") and t["homes"]["house_2"]["ids"] == [pax], "the next most senior gets the next house, alone (%s)" % str(t["homes"]))
+	t["house_2"] = {"state": "built", "anchor": [140.0, 10.0, 200.0], "yaw": 0.0}
+	t["staff"].append(str(bea["id"]))
+	t.erase("house_check_h")
+	town._houses_step(t, false)
+	check(t["homes"]["house_2"]["ids"] == [pax, str(bea["id"])] and not t["homes"].has("house_3") and town._home_of(t, str(bea["id"])) == "house_2", "a woman joins the single owner before a new house")
+	# Gate review #2807: a salaried owner pays; a junior woman joins a single man though a senior man is homeless; the yard is no house lot.
+	var tom_purse: int = int(town.staff[tom].get("purse", 0))
+	town._pay_inn(t, town.staff[tom])
+	check(int(town.staff[tom].get("purse", 0)) == tom_purse - 3 and int(t["homes"]["house_1"]["owed"]) == 594, "Tom, on a wage, pays his mortgage too")
+	t["homes"]["house_2"]["ids"] = [pax]
+	var cal: Dictionary = town._hire(t, {"role": "worker", "wage_copper": 20, "name": "Cal"})
+	cal["sex"] = "m"
+	cal["hired_s"] = 3.5
+	town.cfg["houses"]["max"] = 2
+	t.erase("house_check_h")
+	town._houses_step(t, false)
+	check(t["homes"]["house_2"]["ids"] == [pax, str(bea["id"])], "Cal, a man, is the senior homeless; Bea still joins Pax, at the house limit too (%s)" % str(t["homes"]["house_2"]))
+	t["yard"] = {"x": 0.0, "z": 50.0, "dir": 0.0, "half_l": 25.0, "half_w": 25.0}
+	check(town._lot_taken(t, "house_3", {"x": 10.0, "z": 50.0, "dir": 0.0, "half_l": 5.0, "half_w": 5.0}) and not town._lot_taken(t, "house_3", {"x": 10.0, "z": 150.0, "dir": 0.0, "half_l": 5.0, "half_w": 5.0}),
+		"a roadside house lot on the yard is refused; one clear of it is not")
+	var lot_at: Callable = func(x: float, z: float) -> Dictionary: return {"x": x, "z": z, "dir": 0.0, "half_l": 5.0, "half_w": 5.0}
+	t["drops"] = [{"x": 10.0, "z": 150.0, "r": 10.0}]
+	check(town._lot_taken(t, "house_3", lot_at.call(10.0, 150.0)) and town._lot_taken(t, "house_3", lot_at.call(23.0, 150.0)) and not town._lot_taken(t, "house_3", lot_at.call(30.0, 150.0)),
+		"a roadside house lot on a drop-off site (or within its r) is refused; one clear of it is not")
+	check(not town._lot_taken(t, "inn", lot_at.call(10.0, 150.0)), "the yard, drop-off and wet checks are for houses only")
+	t.erase("drops")
+	town.water_depth = func(pos): return 0.5 if pos.x > 300.0 else 0.0
+	check(town._lot_taken(t, "house_3", lot_at.call(320.0, 150.0)) and town._lot_taken(t, "house_3", lot_at.call(297.0, 150.0)) and not town._lot_taken(t, "house_3", lot_at.call(290.0, 150.0)),
+		"a roadside house lot on wet ground (its middle or one corner) is refused; a dry one is not")
+	town.water_depth = Callable()
+	t["lots"] = [{"mid": [60.0, 60.0], "yaw": 90, "use": "house", "state": "free", "rect": {"x": 60.0, "z": 60.0, "dir": 0.0, "half_l": 6.0, "half_w": 6.0}}]
+	var hm: Array = []
+	var hy: Array = []
+	town.growth.house_spots(t, hm, hy)
+	check(town.growth.take_lot(t, {"x": 60.0, "z": 60.0}, "house_3") and str(t["lots"][0]["state"]) == "taken" and hm.size() == 1, "a street lot is a house spot, and the house takes it")
+	t["lots"].append({"mid": [80.0, 60.0], "yaw": 90, "use": "house", "state": "free", "rect": {"x": 80.0, "z": 60.0, "dir": 0.0, "half_l": 6.0, "half_w": 6.0}})
+	town.growth.take_lot(t, {"x": 80.0, "z": 60.0}, "house_3")
+	var held: String = str(t["lots"][0]["state"]) + "/" + str(t["lots"][1]["state"])
+	town.growth.free_lot(t, "house_3")
+	check(held == "free/taken" and str(t["lots"][1]["state"]) == "free" and not t["lots"][1].has("owner"),
+		"a house holds one street lot: its next spot frees the old lot, and a dropped spot frees its lot (%s)" % held)
+
+
 # The smithy by the warehouse (Dave 22 Dec 2026; Town_Trades_Design.md section 5): spots beside the warehouse's road, nearest its door first.
 func _test_trade_quarter() -> void:
 	var town = _make()[0]
@@ -798,6 +893,9 @@ func _test_trade_quarter() -> void:
 	check(not town._near_lot_ready(t, "blacksmith"), "no warehouse lot yet: the smithy waits for it")
 	t["warehouse"]["retry_day"] = 999999
 	check(town._near_lot_ready(t, "blacksmith"), "the warehouse found no spot: the smithy goes round the centre as before")
+
+
+
 	# The trade shops (Dave 22 Dec 2026: each trade gets a shop; Town_Trades_Design.md T1): the trade rows in prio order, the Shop (rustic)
 	# plans 8 x 14 m (type B) and 8 x 20 m (type C), their lot edge 6 m off the warehouse road.
 	check(town._trade_works() == ["gatherer_shop", "hunter_shop", "butcher_shop", "baker_shop", "tanner_shop"], "the trade shops in prio order (%s)" % str(town._trade_works()))
@@ -1016,6 +1114,18 @@ func _test_temple() -> void:
 	said = tp.talk(7, keeper, "give")
 	check(int(t["funds_copper"]) == 150 and fake.rep == 10 and said.contains("friend"), "gifts go to the funds and add reputation; at 50 copper a friend of the town (%d, %s)" % [int(t["funds_copper"]), said])
 	check(int(t["temple_book"]["char_7"]["given"]) == 50 and not t["temple"].has("given"), "the gifts are kept apart from the build state")
+	var dlg = DialogueScript.new()   # the talk effect {"temple": what} (server_dialogue.gd _apply; terrain_server wires dlg.temple = town.temple.talk)
+	dlg.temple = tp.talk
+	clock += DAY
+	dlg._line_over = ""
+	dlg._apply(7, "char_7", keeper, [{"temple": "meal"}])
+	check(fake.given.size() == 3 and str(dlg._line_over).contains("bread"), "the {\"temple\": \"meal\"} talk effect gives the bread and says her answer (%s)" % dlg._line_over)
+	dlg._apply(7, "char_7", keeper, [{"temple": "give"}])
+	check(int(t["funds_copper"]) == 155 and fake.rep == 11 and str(dlg._line_over).contains("Thank you"), "the {\"temple\": \"give\"} talk effect takes the gift (%s)" % dlg._line_over)
+	var talk: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/town_talk.json"))
+	var tn: Dictionary = talk["roles"]["temple_keeper"]["nodes"]
+	check((tn["meal"]["effects"] as Array).has({"temple": "meal"}) and (tn["give"]["effects"] as Array).has({"temple": "give"})
+			and (tn["post"]["choices"] as Array).any(func(c): return str(c.get("goto", "")) == "give"), "her talk has the meal and give choices with their effects")
 	t["temple"] = {"state": "site", "try": 3}
 	town._spots["tp_temple_0"] = {"taken": true}
 	t["jobs"] = [{"id": "tp_temple_lot3", "kind": "lot"}]
@@ -1024,6 +1134,33 @@ func _test_temple() -> void:
 	t["jobs"] = [{"id": "tp_temple_lot3", "kind": "lot", "state": "done"}]   # a lot that was levelled, then refused the plan
 	tp.day(t)
 	check(int(t["temple"]["try"]) == 0 and not town._spots.has("tp_temple_0"), "a temple site looks at every spot again each day")
+
+
+# The temple waits for its stage in Pax's lay-out loop (_hire_next: hall, inn, warehouse, pavilion, temple): with the pavilion laid, a
+# settlement gets no temple site; a hamlet does.
+func _test_temple_gate() -> void:
+	var town = _make()[0]
+	town.items = TempleItems.new()
+	var t: Dictionary = {"id": "tg", "name": "Gate", "x": 0.0, "z": 0.0, "staff": [], "jobs": [], "log": [], "funds_copper": 0, "works": [], "founded_unix": 1, "stage": 0,
+		"hall": {"x": 0.0, "z": 0.0}, "centre": {"stone": [0.0, 0.0], "dir": 0.0, "half_m": 10.0}, "roads": [], "yard": {"x": 0.0, "z": 60.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0}}
+	town.towns = [t]
+	town.staff = {}
+	town._hire_role(t, "manager")
+	town._hire_role(t, "planner")
+
+	for w in ["town_hall", "inn", "warehouse", "pavilion"]:
+		t[w] = {"state": "built"}
+
+	town._hire_next(t, clock)
+	check(not t.has("temple"), "a settlement with the pavilion laid gets no temple site")
+	t["stage"] = 1
+	town._hire_next(t, clock)
+	check(t.has("temple"), "a hamlet with the pavilion laid gets the temple site (%s)" % str(t.get("temple", {})))
+	t["stage"] = 1
+	t.erase("temple")
+	t["pavilion"] = {"state": "site"}
+	town._hire_next(t, clock)
+	check(not t.has("temple"), "the temple waits for the pavilion to be laid out")
 
 
 # The warehouse keeper sells (Dave 22 Dec 2026): every good the warehouse holds is on his list; he sells only what is over the town's own keep.
@@ -1141,6 +1278,93 @@ func _test_reset() -> void:
 	town.staff["rs_w1"] = {"id": "rs_w1", "town": "rs", "role": "worker"}
 	npcs.add_town_npc("rs_w1", "Ann", "worker", "", Vector3.ZERO)
 	check(town.reset_all() == 1 and town.towns.is_empty() and town.staff.is_empty() and not npcs.npcs.has("rs_w1"), "the reset: no town, no staff, no town NPC left")
+
+
+# Founding funds (coordinator 22 Dec 2026, cloud town sim: 390 copper paid about 3 days of wages and no log was sold by then): the flag's funds
+# pay start_funds.days of the wages of the crew hired before the first sale (guards: guards.min), so they follow the staff rows; Tom's buys
+# keep the pay days left back (times pay_margin) until the first yard sale; a town from before has the old reserve; a road section says
+# "built" once, when its last piece is done; the fire's worker looks for sticks out to startup.fuel_gather_m, with more trip time.
+func _test_start_funds() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var sf: Dictionary = town.cfg["start_funds"]
+	var guards: int = int(town.cfg["guards"].get("min", 2))
+	var day: int = 0
+
+	for row in town.cfg["staff"]:
+		var role: String = str(row.get("role", "worker"))
+
+		if role == "guard":
+			guards -= 1
+
+			if guards < 0:
+				continue
+
+		if (sf["roles"] as Array).has(role):
+			day += int(row.get("wage_copper", 0))
+
+	var want: int = ceili(float(day) * float(sf["pay_margin"]) * float(sf["days"]))
+	check(town.start_funds() == want and want >= day * int(sf["days"]), "the founding funds pay %d days of the crew's wages (%d copper)" % [int(sf["days"]), want])
+	town.cfg["staff"] = (town.cfg["staff"] as Array) + [{"role": "worker", "wage_copper": 10}]
+	check(town.start_funds() == ceili(float(day + 10) * float(sf["pay_margin"]) * float(sf["days"])), "one more worker row: more founding funds")
+
+	var keep: int = int(town.cfg.get("tools", {}).get("tool_reserve_days", 1))
+	town.staff = {"sf_a": {"id": "sf_a", "wage_copper": 20}, "sf_b": {"id": "sf_b", "wage_copper": 30}}
+	var t: Dictionary = {"id": "sf", "staff": ["sf_a", "sf_b"], "paydays": 0}
+	var margin: float = float(sf["pay_margin"])
+	check(town._buy_reserve(t) == ceili(50.0 * margin * float(sf["days"])), "founding day: the buys keep %d pay days of wages back, with the margin (%d)" % [int(sf["days"]), town._buy_reserve(t)])
+	t["paydays"] = 2
+	check(town._buy_reserve(t) == ceili(50.0 * margin * float(maxi(keep, int(sf["days"]) - 2))), "two pay days on: two fewer kept back")
+	t["paydays"] = 40
+	check(town._buy_reserve(t) == ceili(50.0 * margin * float(keep)), "past the pay days, no sale yet: tool_reserve_days, with the margin")
+	t["paydays"] = 0
+	t["goods_sold"] = true
+	check(town._buy_reserve(t) == 50 * keep, "after the first yard sale: tool_reserve_days of wages only")
+	t.erase("goods_sold")
+	t.erase("paydays")
+	check(town._buy_reserve(t) == 50 * keep, "a town from before this change: the old reserve")
+
+	# A guard hired before the first sale: Tom's buy for his weapon keeps the same reserve back (review of #2829: it kept one day only).
+	town.cfg["buy_in_person"] = true
+	town.trade = FakeTrade.new()
+	t["paydays"] = 1
+	t["log"] = []
+	t["jobs"] = []
+	town.staff["sf_g"] = {"id": "sf_g", "town": "sf", "role": "guard", "name": "Gil", "wage_copper": 30}
+	t["staff"].append("sf_g")
+	town._arm_new_guard(t, town.staff["sf_g"])
+	check(int(t.get("buy_reserve", -1)) == town._buy_reserve(t) and int(t["buy_reserve"]) > town._wages_a_day(t) * keep, "a new guard's weapon buy keeps the founding reserve back (%d)" % int(t.get("buy_reserve", -1)))
+	# ... and makes his own stone mace at his bench from the piles by the fire (coordinator 22 Dec 2026).
+	var gi: FakeItems = FakeItems.new()
+	town.items = gi
+	t["centre"] = {"stone": [100.0, 100.0]}
+	t["camp"] = {"state": "built"}
+	t["camp_piles"] = {"stone": 11, "stick": 12, "plant_fibre": 13}
+	gi.piles = {11: 1, 12: 1, 13: 6}
+	var g_npc: Dictionary = {"id": "sf_g", "pos": Vector3(150.0, 10.0, 150.0)}
+	var g_walk: Dictionary = town._guard_make_weapon(t, town.staff["sf_g"], g_npc)
+	check(g_walk.has("goal"), "the guard with no weapon walks to his bench (%s)" % str(g_walk))
+	g_npc["pos"] = town._bench_seat(t, town.staff["sf_g"])
+	town._guard_make_weapon(t, town.staff["sf_g"], g_npc)
+	check(str(town.staff["sf_g"].get("weapon", "")) == "", "at the bench: he works first")
+	clock += float(town.cfg["guards"].get("make_s", 600.0)) + 1.0
+	town._guard_make_weapon(t, town.staff["sf_g"], g_npc)
+	check(str(town.staff["sf_g"].get("weapon", "")) == "stone_mace" and int(gi.piles[11]) == 0 and int(gi.piles[12]) == 0 and int(gi.piles[13]) == 0 and int(t["kit"]["twine"]) == 0, "he made a stone mace from a stone, a stick and twine twisted from 6 fibre (%s)" % str(gi.piles))
+	check(town._guard_make_weapon(t, town.staff["sf_g"], g_npc).is_empty(), "armed: no more making")
+	town.staff["sf_g"]["weapon"] = ""
+	check(town._guard_make_weapon(t, town.staff["sf_g"], g_npc).is_empty(), "nothing left by the fire: he makes none")
+
+	var rt: Dictionary = {"id": "rd", "log": [], "jobs": []}
+	var a: Dictionary = {"id": "rd_sea_1", "kind": "road", "name": "Sea Lane section 1", "state": "open"}
+	var b: Dictionary = {"id": "rd_sea_2", "kind": "road", "name": "Sea Lane section 1", "state": "open"}
+	rt["jobs"] = [a, b]
+	town._finish(rt, a, town._built_said(rt, a))
+	check((rt["log"] as Array).is_empty(), "the first piece of a section done: no log line")
+	town._finish(rt, b, town._built_said(rt, b))
+	check((rt["log"] as Array).size() == 1 and str(rt["log"][0][2]) == "Sea Lane section 1 built", "the last piece done: one \"section 1 built\" line")
+
+	town.cfg["startup"] = startup_cfg
+	check(town._gather_reach({"kind": "fuel"}) == float(startup_cfg.get("fuel_gather_m", 150.0)) and town._gather_reach({"kind": "fuel"}) > town._gather_reach({"kind": "tools"}), "the fire's worker looks farther for sticks than the tools order")
 
 
 # Goblin raids on the town (TODO.md G4, 22 Dec 2026): the raiders see each town by its stone and funds; a won raid pays loot, a lost one
@@ -2081,6 +2305,7 @@ func _init() -> void:
 	town.tick(1.0)
 	check(int(town.towns[0]["funds_copper"]) == funds - 113, "paid once a day")
 	check(town.paid_today("town_1_npc3"), "a worker is paid today")
+	check(funds == town.start_funds() and int(town.towns[0]["paydays"]) == 1, "the flag's funds are start_funds(); a pay day counted (%d paydays)" % int(town.towns[0].get("paydays", -1)))
 
 	town.towns[0]["funds_copper"] = 50
 	clock += DAY
@@ -3198,9 +3423,11 @@ func _init() -> void:
 	_test_trades()
 	_test_bake()
 	_test_growth()
+	_test_houses()
 	_test_keeper_sale()
 	_test_staff_growth()
 	_test_temple()
+	_test_temple_gate()
 	_test_reset()
 	_test_walk_round()
 	_test_veins()
@@ -3211,6 +3438,7 @@ func _init() -> void:
 	_test_inn_rows()
 	_test_tool_care()
 	_test_tanner()
+	_test_start_funds()
 	_test_raids()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)

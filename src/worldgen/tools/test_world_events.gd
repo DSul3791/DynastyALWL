@@ -1,0 +1,93 @@
+extends SceneTree
+
+# G15 weekly world events, slice 1 (server_world_events.gd, data/creatures/world_events.json): once a game week, from the set hour of the set
+# day, a living dragon is named to every player online with the way from each; no dragon: it tries each hour that day, then the week passes;
+# the week told is saved, so a restart never tells it twice.
+#   godot --headless --path . --script res://src/worldgen/tools/test_world_events.gd
+
+const EventsScript := preload("res://src/stream/server_world_events.gd")
+
+var failures: int = 0
+
+
+func check(ok: bool, what: String) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+
+	if not ok:
+		failures += 1
+
+
+class FakeAnimals extends RefCounted:
+	var animals: Dictionary = {}
+
+	func species_def(sp: String) -> Dictionary:
+		return {"gold_dragon": {"name": "Gold dragon", "talker": {"name": "Aurathrax"}}}.get(sp, {"name": sp})
+
+
+func _init() -> void:
+	var ev = EventsScript.new()
+	ev.setup()
+	check(int(ev.cfg.get("week_days", 0)) == 7 and int(ev.cfg.get("hour", -1)) == 18 and (ev.cfg.get("dragons", []) as Array).has("gold_dragon"), "the data loads: a 7-day week, from hour 18, the dragons")
+	var fa: FakeAnimals = FakeAnimals.new()
+	ev.animals = fa
+	var clock: Array = [0.0]
+	var heard: Array = []
+	ev.game_seconds = func(): return clock[0]
+	ev.peer_positions = func(): return {1: Vector3(0.0, 10.0, 0.0), 2: Vector3(4000.0, 10.0, 0.0)}
+	ev.say = func(peer, text): heard.append([int(peer), str(text)])
+	var day: float = 86400.0
+	clock[0] = 7.0 * day + 17.0 * 3600.0   # week 1, day 0, 17:00
+	ev.tick()
+	check(heard.is_empty() and ev.told_week == -1, "before the hour: nothing")
+	clock[0] = 7.0 * day + 18.0 * 3600.0
+	ev.tick()
+	check(heard.is_empty() and ev.told_week == -1, "no dragon alive at 18:00: nothing told, the week stays open")
+	fa.animals[5] = {"id": 5, "sp": "gold_dragon", "pos": Vector3(2000.0, 50.0, 0.0)}
+	ev.tick()
+	check(heard.is_empty(), "the same hour: no second try")
+	clock[0] = 7.0 * day + 19.0 * 3600.0
+	ev.tick()
+	check(heard.size() == 2 and str(heard[0][1]) == "Shepherds saw Aurathrax the Gold dragon in the sky, about 2 km east of you."
+		and str(heard[1][1]) == "Shepherds saw Aurathrax the Gold dragon in the sky, about 2 km west of you." and ev.told_week == 1,
+		"the next hour, a dragon lives: each player hears its name and the way from them (%s)" % str(heard))
+	var saves: Array = [0]
+	ev.save_soon = func(): saves[0] += 1
+	clock[0] = 7.0 * day + 22.0 * 3600.0
+	ev.tick()
+	clock[0] = 9.0 * day + 20.0 * 3600.0
+	ev.tick()
+	check(heard.size() == 2, "once a week: not again that day, nor on another day of the week")
+	var copy = EventsScript.new()
+	copy.setup()
+	copy.load_state(JSON.parse_string(JSON.stringify(ev.save_state())))
+	check(copy.told_week == 1 and str(copy.last_seen) == str({"gold_dragon": [2000.0, 0.0, 236.0]}), "the week told and where the dragon was last seen are saved and read back (%s)" % str(copy.last_seen))
+	copy.load_state(null)
+	check(copy.told_week == -1, "no file: no week told")
+	fa.animals.clear()   # nobody near it any more: the wild dragon is gone from the server (animals live only near players)
+	clock[0] = 14.0 * day + 18.0 * 3600.0   # week 2
+	ev.tick()
+	check(heard.size() == 4 and str(heard[2][1]) == "Shepherds saw Aurathrax the Gold dragon in the sky, about 2 km east of you." and ev.told_week == 2 and saves[0] == 1,
+		"next week, no dragon near anyone: it is named where it was last seen, and a save is asked for (%s)" % str(heard.slice(2)))
+	ev.last_seen["silver_dragon"] = [0.0, 3000.0, float(14 * 24 + 20)]   # a Silver seen after the Gold
+	fa.animals[6] = {"id": 6, "sp": "silver_dragon", "pos": Vector3(0.0, 50.0, -1000.0)}
+	ev.told_week = 1
+	ev._tried_hour = -1
+	ev.tick()
+	check(heard.size() == 6 and str(heard[4][1]).ends_with("the silver_dragon in the sky, about 1 km north of you."), "a Silver alive now is named, though the Gold was seen before (%s)" % str(heard.slice(4)))
+	fa.animals.clear()
+	ev.last_seen["silver_dragon"] = [0.0, 3000.0, float(14 * 24 + 20)]
+	ev.told_week = 1
+	ev._tried_hour = -1
+	ev.tick()
+	check(heard.size() == 8 and str(heard[6][1]).ends_with("about 3 km south of you."), "none alive: the one seen last (the Silver), not the first in the list (%s)" % str(heard.slice(6)))
+	var fresh = EventsScript.new()
+	fresh.setup()
+	fresh.animals = FakeAnimals.new()
+	fresh.game_seconds = func(): return clock[0]
+	fresh.peer_positions = ev.peer_positions
+	fresh.say = ev.say
+	clock[0] = 21.0 * day + 23.0 * 3600.0   # week 3, its last hour, no dragon ever seen on this server
+	fresh.tick()
+	check(heard.size() == 8 and fresh.told_week == 3, "no dragon ever seen: nothing told, and the week passes at 23:00")
+	print("world events: %d failures" % failures)
+	quit(1 if failures > 0 else 0)
