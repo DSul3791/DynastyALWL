@@ -157,6 +157,7 @@ Dave: "make sure things are built in the correct order from now on". The rule an
 | 491 (lot 486), 495 | Farmhouse (`works.farmhouse`, Shop type B plan, beside the field), then the field's fence and the root cellar (trade stage T3c, `town.json` farm.farmstead) | After the farmer is hired. Their goods' W goes onto his lease. |
 | 492 (lot 487) | Barn (`works.barn`, Barn (rustic) 12 x 8 m, beside the field; trade stage T3e) | After the farmhouse stands. Its goods' W goes onto the lease. |
 | 498 (lot 493) | Temple (`works.temple`, G6) | Unlocks nothing. Pax lays it only from the hamlet stage (town_temple.gd). |
+| 499 (lot 494) | Job board (`works.job_board`, Work Bulletin) | Unlocks no town work (player jobs only). Pax lays it after the pavilion (town_board.gd). |
 | 500 and up | Logging and the log haul of each piece | Endless: logging cycles. |
 | 590 and up | Drop-off sites before the wagon is planned | Until then nothing loads there. |
 

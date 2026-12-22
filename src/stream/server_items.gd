@@ -36254,6 +36254,18 @@ func name_store(peer: int, id: int, text: String) -> void:
 	_dirty = true
 
 
+# A town piece's name, set by the town (the job board's sign: town_board.gd). It goes to the clients as the piece's label (extra and
+# signature). Not saved for a piece with no uid: the town sets it again after a restart.
+func name_town_piece(id: int, text: String) -> void:
+	var it: Dictionary = _items.get(id, {})
+
+	if it.is_empty() or not it.has("struct") or str(it["struct"].get("label", "")) == text:
+		return
+
+	it["struct"]["label"] = text
+	_dirty = true
+
+
 # ACT_CHEST_KEEP_OUT: the owner ticks (b = 1) or clears (b = 0) "keep out" on one of their containers within reach; crafting and blueprint
 # sites then leave it alone. Saved with the container (world_items.json row index 16).
 func _set_keep_out(peer: int, id: int, on: bool) -> void:

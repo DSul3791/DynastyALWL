@@ -1065,7 +1065,7 @@ func _test_temple() -> void:
 	var last_works: int = 0   # the last works that unlocks something (the trades and their stations)
 
 	for w in town.cfg["works"]:
-		if w != "temple" and int(town.cfg["works"][w].get("prio", 0)) < 500:
+		if not w in ["temple", "job_board"] and int(town.cfg["works"][w].get("prio", 0)) < 500:   # the job board unlocks no town work either
 			last_works = maxi(last_works, int(town.cfg["works"][w]["prio"]))
 
 	check(int(wc["prio"]) - 5 > last_works and int(wc["prio"]) < 500, "the temple's lot comes after every other works, before logging (%d, %d)" % [int(wc["prio"]), last_works])
@@ -1188,6 +1188,186 @@ func _test_keeper_sale() -> void:
 	check(int(t["funds_copper"]) == 140 and str((t["log"] as Array)[-1][2]).contains("40 copper"), "the price goes into the town's funds, with a log line")
 	check(town.keeper_stock("nobody").is_empty() and town.keeper_take("nobody", "stone", 5) == 0, "no keeper: nothing to sell")
 
+
+# The job board's calls on ServerItems (a pack of `pack` goods, a purse, reputation), its item table and the sign's name.
+class BoardItems:
+	var pack: Dictionary = {}
+	var coins: int = 0
+	var rep: Dictionary = {}
+	var named: Dictionary = {}
+	var at: Vector3 = Vector3(1.0, 0.0, 1.0)
+	var table := BoardTable.new()
+
+	func key_of(peer: int) -> String:
+		return "char_%d" % peer
+
+	func position_of(_peer: int) -> Variant:
+		return at
+
+	func count_for(_peer: int, id: String, _ready_only: bool = false) -> int:
+		return int(pack.get(id, 0))
+
+	func take_from(_peer: int, id: String, n: int, _ready_only: bool = false) -> bool:
+		if int(pack.get(id, 0)) < n:
+			return false
+
+		pack[id] = int(pack[id]) - n
+		return true
+
+	func add_coins(_peer: int, copper: int, _source: String = "") -> void:
+		coins += copper
+
+	func add_rep(_peer: int, npc_id: String, points: int) -> void:
+		rep[npc_id] = int(rep.get(npc_id, 0)) + points
+
+	func name_town_piece(id: int, text: String) -> void:
+		named[id] = text
+
+
+class BoardTable:
+	func entry(item: String) -> Dictionary:
+		return {"value": 10, "sell_lot": 5} if item == "iron_ore" else ({"value": 1, "sell_lot": 20} if item == "clay" else {"value": 4, "sell_lot": 1})
+
+
+class BoardDialogue:
+	var said: Array = []
+	var flags: Dictionary = {}
+	var send_say: Callable = func(peer, id, npc_name, text, _voice, choices, ends): said.append({"peer": peer, "id": id, "name": npc_name, "text": text, "choices": Array(choices), "ends": ends})
+
+	func set_flag(key: String, npc_id: String, flag: String) -> void:
+		flags["%s|%s|%s" % [key, npc_id, flag]] = true
+
+	func clear_flag(key: String, npc_id: String, flag: String) -> void:
+		flags.erase("%s|%s|%s" % [key, npc_id, flag])
+
+
+class BoardTrade:
+	var offers: Dictionary = {}
+
+	func town_item_offers(item: String) -> Array:
+		return offers.get(item, [])
+
+
+# The Work Bulletin board (TODO T6, DESIGN.md v0.4, slice 1): delivery jobs from what no trader sells, the keeper's hand-in at value
+# +5% (Dave 22 Dec 2026), reputation once a job a day, word jobs taken at the board, the page in the talk window, posters.
+func _test_board() -> void:
+	var town = _make()[0]
+	var fake := BoardItems.new()
+	var talk := BoardDialogue.new()
+	var shops := BoardTrade.new()
+	town.items = fake
+	town.dialogue = talk
+	town.trade = shops
+	var bd = town.board
+	var t: Dictionary = {"id": "bd", "name": "Ashby", "staff": ["bd_k", "bd_w"], "funds_copper": 1000, "log": [], "jobs": [{"id": "bd_hall_build", "kind": "build", "state": "open", "stock": {}}],
+		"hall": null, "x": 0.0, "z": 0.0}
+	town.towns = [t]
+	town.staff = {"bd_k": {"id": "bd_k", "town": "bd", "name": "Bren", "role": "keeper", "wage_copper": 30, "slot": 0}, "bd_w": {"id": "bd_w", "town": "bd", "name": "Ivo", "role": "worker", "wage_copper": 20, "slot": 1}}
+	var wc: Dictionary = town.cfg["works"]["job_board"]
+	check(int(wc["prio"]) - 5 > int(town.cfg["works"]["butcher_pot"]["prio"]) and int(wc["prio"]) < 500, "the board's lot comes after the trades' works, before logging")
+	check(int(town._plan_pieces(str(wc["plan"]))[0]["bp"]) == 160, "the board is a Sign")
+	t["store"] = {"iron_ore": 4}
+	bd.post(t, [["iron_ore", 30, "bd_hall_build"]])
+	check(t["board"]["jobs"].is_empty(), "no job for a good the town holds")
+	t["store"] = {}
+	bd.post(t, [["iron_ore", 30, "bd_hall_build"], ["stone", 10, "bd_hall_build"]])
+	check(t["board"]["jobs"].size() == 1 and int(t["board"]["jobs"][0]["want"]) == 30, "a job for a good no trader sells; none for a good off the list (%s)" % str(t["board"]["jobs"]))
+	t["job_board"] = {"state": "built", "home": [0.0, 0.0], "keep": {"160": [77]}}
+	bd.tick(t)
+	check(str(fake.named.get(77, "")) == "Town job board", "the board's sign carries its name")
+	bd._last.clear()
+	bd.talk(7, "board:77", -1)
+	var line: Dictionary = talk.said.back() if not talk.said.is_empty() else {}
+	check(str(line.get("text", "")).contains("Ashby") and (line.get("choices", []) as Array).has("Wanted: 30 iron ore") and (line.get("choices", []) as Array).back() == "Leave", "E on the board: its page of jobs (%s)" % str(line))
+	fake.at = Vector3(30.0, 0.0, 0.0)
+	var n_said: int = talk.said.size()
+	bd._last.clear()
+	bd.talk(7, "board:77", -1)
+	check(talk.said.size() == n_said, "too far from the board: no page")
+	fake.at = Vector3(1.0, 0.0, 1.0)
+	bd._last.clear()
+	bd.talk(7, "board:99", -1)
+	check(talk.said.size() == n_said, "a sign that is not a town board: no page")
+	t["jobs"][0]["blocked_day"] = 0
+	fake.pack = {"iron_ore": 12}
+	var said: String = bd.effect(7, "bd_k", "deliver")
+	check(not t["jobs"][0].has("blocked_day"), "a hand-in unblocks the order")
+	check(town.rep_group_name("town:bd") == "Ashby", "town reputation is named for the town")
+	check(fake.coins == 25 and int(t["jobs"][0]["stock"]["iron_ore"]) == 12 and int(t["funds_copper"]) == 975 and int(fake.rep.get("town:bd", 0)) == 1 and said.contains("25 copper"),
+		"the keeper takes 12 ore at value +5%% (12 x 10 / 5 x 1.05 = 25 copper), into the hall's stock, +1 town reputation (%d, %s)" % [fake.coins, said])
+	fake.pack = {"iron_ore": 6}
+	bd.effect(7, "bd_k", "deliver")
+	check(fake.coins == 37 and int(fake.rep.get("town:bd", 0)) == 1 and int(t["board"]["jobs"][0]["got"]) == 18, "the same job the same day: paid, no second reputation")
+	fake.pack = {"iron_ore": 50}
+	shops.offers = {"iron_ore": [["hob", "iron_ore", 3, 5]]}
+	said = bd.effect(7, "bd_k", "deliver")
+	var coins_now: int = fake.coins
+	check(fake.coins == 37 and t["board"]["jobs"].is_empty() and said.contains("nothing"), "a trader sells it now: the job ends, nothing is bought (%s)" % said)
+	shops.offers = {}
+	t["board"]["jobs"] = [{"id": "d_clay_bd_hall_build", "kind": "deliver", "item": "clay", "want": 30, "got": 0, "order": "bd_hall_build"}]
+	fake.pack = {"clay": 3}
+	coins_now = fake.coins
+	said = bd.effect(7, "bd_k", "deliver")
+	check(int(fake.pack["clay"]) == 3 and fake.coins == coins_now and said.contains("Bring more"), "too few of a cheap good for a copper: nothing taken (%s)" % said)
+	bd._last.clear()
+	bd.talk(7, "board:77", -1)
+	t["board"]["jobs"].clear()
+	bd._last.clear()
+	bd.talk(7, "board:77", 0)
+	check(not (talk.said.back()["choices"] as Array).has("Back to the board"), "a job gone while its page was open: the list again (%s)" % str(talk.said.back()))
+	t["temple"] = {"state": "built"}
+	t["inn"] = {"state": "built"}
+	for k in 8:
+		t["board"]["jobs"].append({"id": "d_x%d" % k, "kind": "deliver", "item": "clay", "want": 30, "got": 0, "order": "bd_hall_build"})
+	bd._last.clear()
+	bd.talk(7, "board:77", -1)
+	var full: Array = talk.said.back()["choices"]
+	check(full.size() <= 9 and full.back() == "Leave" and full.any(func(c): return str(c).begins_with("Notice: The temple")), "a full board fits the talk window, Leave and posters kept (%d)" % full.size())
+	t["board"]["jobs"].clear()
+	t.erase("temple")
+	t.erase("inn")
+	town.trade = shops
+	town.dialogue = talk
+	clock = 300.0 * DAY + 8.0 * 3600.0
+	bd.day(t)
+	var word: Dictionary = t["board"]["jobs"][0] if not t["board"]["jobs"].is_empty() else {}
+	check(str(word.get("kind", "")) == "word" and str(word.get("npc", "")) in ["bd_k", "bd_w"], "a word job for a staff member (%s)" % str(word))
+	bd._last.clear()
+	bd.talk(7, "board:77", -1)
+	bd._last.clear()
+	bd.talk(7, "board:77", 0)
+	check((talk.said.back()["choices"] as Array) == ["Take this job", "Back to the board"], "a word job's page: take it or go back")
+	bd._last.clear()
+	bd.talk(7, "board:77", 0)
+	check(talk.flags.has("char_7|%s|board_word" % str(word["npc"])), "taking it sets the word flag with that staff member")
+	var coins_before: int = fake.coins
+	coins_now = coins_before
+	said = bd.effect(7, str(word["npc"]), "word")
+	check(fake.coins == coins_before + int(town.cfg["board"]["word_copper"]) and not talk.flags.has("char_7|%s|board_word" % str(word["npc"])), "the word brought: paid, flag cleared (%s)" % said)
+	said = bd.effect(7, str(word["npc"]), "word")
+	check(fake.coins == coins_before + int(town.cfg["board"]["word_copper"]) and said.contains("no word"), "paid once")
+	t["temple"] = {"state": "built"}
+	bd._last.clear()
+	bd.talk(7, "board:77", -1)
+	var choices: Array = talk.said.back()["choices"]
+	check(choices.any(func(c): return str(c).begins_with("Notice: The temple of Ashby")) and choices.any(func(c): return str(c).begins_with("Hob at the beach camp")), "posters and the listed givers on the page (%s)" % str(choices))
+	bd._last.clear()
+	bd.talk(7, "board:77", choices.size() - 1)
+	check(str(talk.said.back()["text"]) == "" and bool(talk.said.back()["ends"]), "Leave closes the page")
+	clock += 2.0 * DAY
+	bd.day(t)
+	check(not t["board"]["jobs"].any(func(j): return str(j["id"]) == str(word["id"])), "an old word job ends")
+	var dlg = load("res://src/stream/server_dialogue.gd").new()
+	var opened: Array = []
+	dlg.board_talk = func(peer, id, choice): opened.append([peer, id, choice])
+	dlg.talk(7, "board:77", -1)
+	check(opened == [[7, "board:77", -1]], "the talk request for a board goes to the board's page (%s)" % str(opened))
+	var tree: Dictionary = {"nodes": {"post": {"choices": [{"text": "Hi.", "goto": "post"}, {"text": "Goodbye.", "goto": "bye"}]}}}
+	bd.add_choices("keeper", tree)
+	var texts: Array = tree["nodes"]["post"]["choices"].map(func(c): return str(c["text"]))
+	check(texts.has("I bring word from the job board.") and texts.has("I have goods for a board job.") and texts.back() == "Goodbye." and tree["nodes"].has("board_deliver"), "the keeper's talk: word and hand-in choices (%s)" % str(texts))
+	for item in town.cfg["board"]["items"]:
+		check(FileAccess.get_file_as_string("res://data/items/items.json").contains("\"%s\": {" % str(item)), "board item %s is a real item" % str(item))
 
 class TanItems extends FakeItems:
 	var at: Dictionary = {}   # station world id -> where it stands
@@ -2892,7 +3072,10 @@ func _init() -> void:
 	wet.site_need = {"wooden_cart_wheel": 1, "wooden_pin": 16}
 	mill_trade.item_offers = {"iron_ingot": [["durgrim", "iron_ingot", 12, 1]]}
 	st["funds_copper"] = 100
+	wet.site_need["clay"] = 5
 	scan_town._buy_for_builds(st, 0)
+	wet.site_need.erase("clay")
+	check(st.get("board", {}).get("jobs", []).any(func(j): return str(j["item"]) == "clay"), "Tom's buy posts a board job for a good no trader sells (%s)" % str((st["log"] as Array).slice(-4)))
 	check(int(st["funds_copper"]) == 88 and int(wj["stock"].get("iron_ingot", 0)) == 1, "nobody sells a wheel: Tom buys its iron, one ingot for two bands (funds %d)" % int(st["funds_copper"]))
 	var old_pav: Dictionary = {"id": "%s_pav_test" % st["id"], "kind": "build", "site": 777, "prio": ladder["pavilion"], "state": "open", "workers": [], "after": [], "stock": {}, "spare": {}}
 	(st["jobs"] as Array).push_front(old_pav)   # an older order with a higher prio, first in the list
@@ -3432,6 +3615,7 @@ func _init() -> void:
 	_test_keeper_sale()
 	_test_staff_growth()
 	_test_temple()
+	_test_board()
 	_test_temple_gate()
 	_test_reset()
 	_test_walk_round()

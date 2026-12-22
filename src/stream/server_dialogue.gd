@@ -22,6 +22,8 @@ var router
 var trade                    # ServerTrade: {"open_shop": true} opens the NPC's shop
 var inn_room: Callable       # (peer, npc id) -> what the innkeeper says: {"inn_room": true} rents a bed at the town's inn (ServerTown.inn_room)
 var temple: Callable         # (peer, npc id, what) -> what the temple keeper says: {"temple": "meal" or "give"} (town_temple.gd talk)
+var board_talk: Callable     # (peer, "board:<sign id>", choice): the town job board's page (town_board.gd talk); it sends its own lines
+var board_effect: Callable   # (peer, npc id, what) -> what a staff member says: {"board": "deliver" or "word"} (town_board.gd effect)
 var _line_over: String = ""  # an effect's own answer, said in place of the node's text (_apply)
 var _rumours: Dictionary = {}   # town.json inn_staff.rumours, read once (inn_rumour)
 var hour_now: Callable
@@ -82,6 +84,12 @@ func set_flag(key: String, npc_id: String, flag: String) -> void:
 	_save()
 
 
+# Clears a player's flag with an NPC (as a line's clear_flag effect does), for the server's own steps (a board word job that ended).
+func clear_flag(key: String, npc_id: String, flag: String) -> void:
+	if _flags.get(key, {}).get(npc_id, {}).erase(flag):
+		_save()
+
+
 func peer_left(peer: int) -> void:
 	_sessions.erase(peer)
 	_last_msec.erase(peer)
@@ -90,6 +98,12 @@ func peer_left(peer: int) -> void:
 # A talk request: choice -1 opens, otherwise the index of a choice in the line last shown. Anything out of range, too fast, for
 # an unknown NPC, or from someone not near is ignored.
 func talk(peer: int, npc_id: String, choice: int) -> void:
+	if npc_id.begins_with("board:"):   # a town's job board, not a person: its own page (key, distance and pace checked there)
+		if board_talk.is_valid():
+			board_talk.call(peer, npc_id, choice)
+
+		return
+
 	var key: String = items.key_of(peer)
 	var at: Variant = items.position_of(peer)
 
@@ -237,6 +251,9 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 		elif e.has("temple"):
 			if temple.is_valid():
 				_line_over = str(temple.call(peer, npc_id, str(e["temple"])))   # the temple keeper says what came of it
+		elif e.has("board"):
+			if board_effect.is_valid():
+				_line_over = str(board_effect.call(peer, npc_id, str(e["board"])))   # a board job handed in or a word brought
 		elif e.has("inn_rumour"):   # G17 inn life: the innkeeper's "Any news?" (inn_rumour)
 			if npcs.npcs.has(npc_id):
 				var heard: String = inn_rumour(key, npcs.npcs[npc_id]["pos"])
