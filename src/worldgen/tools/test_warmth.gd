@@ -256,7 +256,6 @@ func _hot_ground_checks(items) -> void:
 	items.flora_near = Callable()
 
 
-# R-SURV-COLD-HUNGER (Dave 22 Dec 2026): food drops a little faster in the cold, unless the outfit is good winter clothing (warmth.json cold_hunger).
 func _winter_chill_checks(items) -> void:
 	var cfg: Dictionary = items._warmth_cfg["winter_chill"]
 	var line: float = float(items._warmth_cfg["cold_hunger"]["winter_insulation"])
@@ -275,9 +274,14 @@ func _winter_chill_checks(items) -> void:
 	items.insulation_of = Callable()
 	check(light_target < float(items._warmth_cfg["cold_at"]), "light clothes on a -3 C winter day head for the cold (%.0f)" % light_target)
 	check(winter_target > float(items._warmth_cfg["cold_clear"]), "winter clothes keep warm there (%.0f)" % winter_target)
+	items.insulation_of = func(_p): return 0.0
+	var bare_target: float = items.warmth_target(1)
+	items.insulation_of = Callable()
+	check(is_equal_approx(bare_target, float(cfg["floor_warmth"])), "bare there: the chill alone stops at its floor, not 0 (%.0f)" % bare_target)
 	weather = {"temp_c": 20.0, "wind": 0.0, "rain": 0.0, "snow": 0.0}
 
 
+# R-SURV-COLD-HUNGER (Dave 22 Dec 2026): food drops a little faster in the cold, unless the outfit is good winter clothing (warmth.json cold_hunger).
 func _cold_hunger_checks(items) -> void:
 	var cfg: Dictionary = items._warmth_cfg["cold_hunger"]
 	var top: float = float(cfg["max_x"])
