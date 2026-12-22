@@ -3,7 +3,9 @@
 # r4 (the robot route at Low, 4 cores one thread each). The server runs on two other cores (a tester's server is remote).
 # Run from the lane's own clone, with Dave's Godot and installed game closed:
 #   powershell -ExecutionPolicy Bypass -File tools\low_measure.ps1 -Exe C:\DynastyLane\godot\godot_lane_a.exe
-# -Plays m8 runs only that play. A play that has not joined within -JoinLimit seconds, or runs past -PlayLimit, stops the WHOLE run at once. Every process
+# -Plays m8 runs only that play. -ServerExtra adds server arguments, e.g. a grown town round the spawn for the GPU probe:
+#   -ServerExtra "--dev-place=plan:inn@~45,~0,0;--dev-place=plan:town_hall@~0,~50,0" (";" between them; server_items.gd dev_place).
+# A play that has not joined within -JoinLimit seconds, or runs past -PlayLimit, stops the WHOLE run at once. Every process
 # this script started is closed on exit, also on an error or Ctrl+C. Logs: $Out\<play>.log, server.log, machine_run_<play>.txt.
 
 param(
@@ -12,12 +14,15 @@ param(
 	[int]$Port = 24710,
 	[int]$JoinLimit = 240,
 	[int]$PlayLimit = 900,
-	[string[]]$Plays = @("m8", "m4", "r4")
+	[string[]]$Plays = @("m8", "m4", "r4"),
+	[string[]]$ServerExtra = @()
 )
 
 $ErrorActionPreference = "Stop"
 # powershell -File passes "-Plays m8,m4" as one string: split it here.
 $Plays = @($Plays | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" })
+# The server arguments are split on ";" (a --dev-place spec has commas of its own).
+$ServerExtra = @($ServerExtra | ForEach-Object { $_ -split ";" } | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" })
 $known = @("m8", "m4", "r4")
 
 if (@($Plays | Where-Object { $known -notcontains $_ }).Count -gt 0 -or $Plays.Count -eq 0) {
@@ -46,7 +51,7 @@ try {
 	$cache = ($Out + "\cache") -replace "\\", "/"
 	$store = ($Out + "\store") -replace "\\", "/"
 
-	$srv = Start-Process $Exe -ArgumentList '--headless', '--path', '.', 'res://scenes/terrain_server/terrain_server.tscn', '--', "--port=$Port", "--store=$store", '--open-admin' -RedirectStandardOutput "$Out\server.log" -RedirectStandardError "$Out\server_err.log" -PassThru
+	$srv = Start-Process $Exe -ArgumentList (@('--headless', '--path', '.', 'res://scenes/terrain_server/terrain_server.tscn', '--', "--port=$Port", "--store=$store", '--open-admin') + $ServerExtra) -RedirectStandardOutput "$Out\server.log" -RedirectStandardError "$Out\server_err.log" -PassThru
 	$started += $srv
 	$srv.ProcessorAffinity = 0xF00
 	Start-Sleep 60

@@ -3,7 +3,8 @@ extends RefCounted
 # The character-discovered charcoal Map (docs/design/PLAYER_CARTOGRAPHY_MAP_DESIGN.md, WP-MAP; numbers in data/map.json, all provisional).
 # Server-owned and per character: a sparse record of the map cells a character has surveyed by walking near them, each with what was
 # seen there (ground height, water, trees) and q, the character's Mapping skill when it was seen. Only a character's own surveyed cells
-# ever leave the server, to that character's own connections; nothing about unvisited ground is sent, save the game trails of the 256 m
+# ever leave the server, to that character's own connections; nothing about unvisited ground is sent, save the landmarks seen within
+# marks_radius_m of a survey (R-MAP-AUTO: they may sit just past the surveyed cells, in a block on this map) and the game trails of the 256 m
 # trail blocks the character was near (protocol 152), which it was already sent for its grass and which the Map draws only on surveyed cells. A skill gain alone changes no
 # cell: a cell is redrawn at the new skill only when the character comes back to it (improve_min_levels). Mapping practice comes only
 # from cells never seen before. Saved per character in <store>/maps/, apart from characters.json (server_items owns that file).
@@ -248,7 +249,7 @@ func survey(peer: int, pos: Vector3) -> int:
 
 # What the character sees round `pos` goes on its map: every mark (but KEPT_KINDS) within `reach` and every path cell whose centre is within
 # `path_reach` is replaced by what is there now, so a campfire put out, a rock broken to its last stone or a path dug up leaves the map, and a
-# new one comes on. Only ground this character has surveyed carries marks. One mark stands for its kind and label within data/map.json
+# new one comes on. Only blocks this character has surveyed in carry marks (a mark may sit in a cell not yet surveyed, R-MAP-AUTO). One mark stands for its kind and label within data/map.json
 # merge_m (a bog iron field, a stand of apple trees): a mark already there is kept, not doubled. Nothing changes while the ground there is
 # not loaded (landmarks_near gives null).
 func look_round(peer: int, pos: Vector3, reach: float, path_reach: float = -1.0) -> void:
@@ -319,7 +320,7 @@ func look_round(peer: int, pos: Vector3, reach: float, path_reach: float = -1.0)
 				row["ver"] = int(row["ver"]) + 1
 				rec["dirty"] = true
 
-	# Marks: the ones within reach that nothing seen now stands for go; what is seen and not yet marked comes on, in a surveyed cell only.
+	# Marks: the ones within reach that nothing seen now stands for go; what is seen and not yet marked comes on, in any cell of a block on this map.
 	var lo_b: Vector2i = _block_of(_cell_of(pos.x - reach - merge, pos.z - reach - merge))
 	var hi_b: Vector2i = _block_of(_cell_of(pos.x + reach + merge, pos.z + reach + merge))
 	var existing: Array = []   # [block, mark key, row]
@@ -371,7 +372,7 @@ func look_round(peer: int, pos: Vector3, reach: float, path_reach: float = -1.0)
 				break
 
 		if not marked:
-			marked = not _add_mark(rec, row).is_empty()
+			marked = not _add_mark(rec, row, true).is_empty()
 
 			if marked:
 				existing.append([_block_of(_cell_of(at.x, at.y)), _mark_key(row), row])
@@ -391,13 +392,15 @@ static func _mark_key(row: Array) -> String:
 	return "%s@%d,%d" % [str(row[0]), int(round(float(row[1]))), int(round(float(row[2])))]
 
 
-# Puts a mark in the block of its spot when that cell is surveyed: [its block], or [] with nothing added.
-func _add_mark(rec: Dictionary, row: Array) -> Array:
+# Puts a mark in the block of its spot when that cell is surveyed: [its block], or [] with nothing added. any_cell (the look round, Dave 23 Nov
+# 2026 R-MAP-AUTO: "automap it for you as you run within 50m-100m of it"): a cell not surveyed yet takes it too, when its 512 m block is already
+# on this map (the survey reaches survey_radius_m 40 m, the marks marks_radius_m 60 m); no block is ever made for a mark alone.
+func _add_mark(rec: Dictionary, row: Array, any_cell: bool = false) -> Array:
 	var cell: Vector2i = _cell_of(float(row[1]), float(row[2]))
 	var block: Vector2i = _block_of(cell)
 	var brow: Dictionary = rec["blocks"].get(block, {})
 
-	if brow.is_empty() or not brow["cells"].has(_index_of(cell, block)):
+	if brow.is_empty() or (not any_cell and not brow["cells"].has(_index_of(cell, block))):
 		return []
 
 	if not brow.has("marks"):
@@ -752,9 +755,8 @@ func draw(peer: int, key: String, x: float, z: float) -> bool:
 
 		for mk in brow.get("marks", {}):
 			var mark: Array = brow["marks"][mk]
-			var at_cell: Vector2i = _cell_of(float(mark[1]), float(mark[2]))
 
-			if row["cells"].has(_index_of(at_cell, block)):
+			if area.has_point(Vector2(float(mark[1]), float(mark[2]))):   # by its spot, as the pins: a mark may sit in a cell not surveyed (R-MAP-AUTO)
 				row["marks"][mk] = mark.duplicate()
 
 		copy["blocks"][block] = row

@@ -8,7 +8,7 @@ extends Control
 #   slot.set_item(icon, count)             null icon and count 0 is an empty slot
 #   slot.set_wear(fraction)                1.0 whole: no bar; below that a 3 px bar, green -> amber -> red
 #   slot.set_water(fraction)               a water container's level: a blue gauge up the left edge, filled from the bottom (-1 none; Dave 16 Dec 2026)
-#   slot.set_favourite(on)                 a gold wax seal, top-left (not on the hotbar)
+#   slot.set_favourite(on)                 a blue box round the slot (Dave 22 Dec 2026, QA #174; the pack and the hotbar)
 #   slot.set_key_number(n)                 hotbar strip: its own key, small, top-left (-1 none)
 #   slot.set_greyed(on)                    icon 70 % desaturated at 60 % opacity (a recipe ingredient you lack)
 #   slot.flash_refused()                   a 150 ms heraldic-red flash for a drop that is refused
@@ -35,7 +35,7 @@ const WATER_PX := 4.0
 const WATER_COLOUR := Color(0.36, 0.64, 0.92)
 const COUNT_PX := 15            # 24 px in a 100 px pack slot
 const KEY_PX := 12
-const SEAL_PX := 10.0
+const FAV_BLUE := Color(0.25, 0.55, 1.0)   # the favourite box (Dave: "a blue box around it")
 const EASE_S := 0.08
 const REFUSED_S := 0.15
 const NEW_S := 2.0
@@ -364,13 +364,10 @@ func _draw_over() -> void:
 
 	if key_number >= 0:
 		_draw_key(Vector2(3.0, 2.0) * unit, DynastyTheme.CREAM_DIM)
-	elif favourite:
-		# A gold wax seal: a filled disc with a darker ring and a small bright mark.
-		var c: Vector2 = Vector2(SEAL_PX * 0.5 + 3.0, SEAL_PX * 0.5 + 3.0) * unit
-		var radius: float = SEAL_PX * 0.5 * unit
-		_over.draw_circle(c, radius + maxf(1.0, unit), DynastyTheme.GOLD_DIM.darkened(0.3))
-		_over.draw_circle(c, radius, DynastyTheme.GOLD)
-		_over.draw_circle(c + Vector2(-0.25, -0.25) * radius, radius * 0.3, DynastyTheme.GOLD_BRIGHT)
+
+	if favourite:   # a blue box round the slot (Dave 22 Dec 2026, QA #174)
+		var line: float = maxf(2.0, 3.0 * unit)
+		_over.draw_rect(Rect2(Vector2.ONE * line * 0.5, s - Vector2.ONE * line), FAV_BLUE, false, line)
 
 
 func _draw_key(top_left: Vector2, colour: Color) -> void:

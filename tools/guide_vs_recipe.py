@@ -9,7 +9,8 @@ Usage: python3 tools/guide_vs_recipe.py [file.md ...]
 import json, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-GUIDES = ["PLAYTHROUGH_GUIDE.md", "FIRST_DAY_GUIDE.md", "TUTORIAL_FIRST_30_MIN.md", "MORNING_PLAYTEST_CHECKLIST.md",
+# PLAYTHROUGH_GUIDE.md, TUTORIAL_FIRST_30_MIN.md and MORNING_PLAYTEST_CHECKLIST.md are historical records since 22 Dec 2026 (their banners): not checked.
+GUIDES = ["FIRST_DAY_GUIDE.md",
           "MORNING_PLAYTEST_CHECKLIST_FULL.md", "FIRST_HOUR_FOOD.md"]
 WORDS = {"stone": r"stones?", "stick": r"sticks?", "twine": r"twine", "plant_fibre": r"(?:plant )?fibre",
          "leaves": r"leaves", "thatch": r"thatch", "clay": r"clay", "log": r"logs?", "tallow": r"tallow"}
