@@ -7979,7 +7979,7 @@ func crew_pile_logs(pile_id: int, at: Vector3, number: int, count: int, rot_y: f
 	return id
 
 
-# A town's own pile or drop ("by" is a town id, "town_<n>", server_town.gd). Player keys are hex (character_keys.gd), never "town_".
+# A town's own pile or drop ("by" is a town id, "town_<n>", server_town.gd). Player keys never begin "town_" (_valid_key refuses it).
 static func _town_owned(it: Dictionary) -> bool:
 	return str(it.get("by", "")).begins_with("town_")
 
@@ -12023,8 +12023,8 @@ func _chunk_of(p: Vector3) -> Vector2i:
 
 
 func _valid_key(key: String) -> bool:
-	if key.length() < 8 or key.length() > 64:
-		return false
+	if key.length() < 8 or key.length() > 64 or key.begins_with("town_"):
+		return false   # "town_": a town's own id (server_town.gd), never a player's (_town_owned)
 
 	for ch in key:
 		if not (ch >= "0" and ch <= "9") and not (ch >= "a" and ch <= "z") and not (ch >= "A" and ch <= "Z") and ch != "-" and ch != "_" and ch != "'":
