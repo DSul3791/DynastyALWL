@@ -9,6 +9,7 @@ const Router := preload("res://src/stream/dialogue_router.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file and restore_missing: whole-file saves (a hard stop never tears one)
 const SkillWeb := preload("res://src/shared/skill_web.gd")   # NOT_READY: a trainer's "not ready yet"
 const BanditsScript := preload("res://src/stream/server_bandits.gd")   # way_words: "about 1.5 km north" (inn_rumour)
+const InnGamesScript := preload("res://src/stream/inn_games.gd")   # dice between players at a table ("dice:<table id>" pages)
 
 const TALK_RANGE_M := 4.5
 const PACE_MSEC := 250
@@ -29,6 +30,7 @@ var board_effect: Callable   # (peer, npc id, what) -> what a staff member says:
 var _line_over: String = ""  # an effect's own answer, said in place of the node's text (_apply)
 var _rumours: Dictionary = {}   # town.json inn_staff.rumours, read once (inn_rumour)
 var dice_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # the inn's dice (inn_dice); a test seeds it
+var inn_games = InnGamesScript.new()   # dice between players at a table: its own pages in the talk window (inn_games.gd)
 var _dice_games: Dictionary = {}   # player key -> [game day, games played that day] (inn_dice; not saved)
 var hour_now: Callable
 var send_say: Callable      # (peer, npc_id, name, text, voice_id, choices PackedStringArray, ends bool)
@@ -97,6 +99,7 @@ func clear_flag(key: String, npc_id: String, flag: String) -> void:
 func peer_left(peer: int) -> void:
 	_sessions.erase(peer)
 	_last_msec.erase(peer)
+	inn_games.peer_left(peer)
 
 
 # A talk request: choice -1 opens, otherwise the index of a choice in the line last shown. Anything out of range, too fast, for
@@ -106,6 +109,10 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 		if board_talk.is_valid():
 			board_talk.call(peer, npc_id, choice)
 
+		return
+
+	if npc_id.begins_with("dice:"):   # a table, not a person: dice between players (inn_games.gd; distance and pace checked there)
+		inn_games.talk(self, peer, npc_id, choice)
 		return
 
 	var key: String = items.key_of(peer)
