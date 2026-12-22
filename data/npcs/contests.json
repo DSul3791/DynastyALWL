@@ -20,6 +20,7 @@
 		"hamlet": {"race": [["Brann", 3.4], ["Pell", 3.0]], "fish": [["Brann", 1800], ["Pell", 1400]]},
 		"village": {"race": [["Brann", 3.8], ["Pell", 3.4]], "fish": [["Brann", 2500], ["Pell", 2000]]},
 		"town": {"race": [["Brann", 4.2], ["Pell", 3.8]], "fish": [["Brann", 3200], ["Pell", 2600]]},
-		"city": {"race": [["Brann", 4.5], ["Pell", 4.2]], "fish": [["Brann", 3800], ["Pell", 3200]]}
+		"city": {"race": [["Brann", 4.5], ["Pell", 4.2]], "fish": [["Brann", 3800], ["Pell", 3200]]},
+		"grand city": {"race": [["Brann", 4.8], ["Pell", 4.5]], "fish": [["Brann", 4400], ["Pell", 3800]]}
 	}
 }

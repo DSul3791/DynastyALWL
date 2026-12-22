@@ -100,7 +100,7 @@ func _state(t: Dictionary) -> Dictionary:
 func _post(t: Dictionary, st: Dictionary, spot: Vector3, now: float) -> void:
 	st["next"] = now + float(cfg["period_s"])
 
-	if day_wages.is_valid() and int(t.get("funds_copper", 0)) < int(day_wages.call(t)):
+	if day_wages.is_valid() and int(t.get("funds_copper", 0)) < maxi(int(day_wages.call(t)), int(cfg["purse"])):
 		return   # the town cannot put up the purse: no contest this time
 
 	var turn: Variant = road_turn(t, spot)
@@ -319,9 +319,6 @@ func _finish(t: Dictionary, st: Dictionary, _now: float) -> void:
 	rows.sort_custom(func(a, b) -> bool: return float(a[1]) < float(b[1]) if race else float(a[1]) > float(b[1]))
 	var pot: int = int(on["fees"]) + int(cfg["purse"])
 
-	if add_funds.is_valid():
-		add_funds.call(t, -int(cfg["purse"]))
-
 	var paid: int = 0
 	var lines: Array = []
 
@@ -330,14 +327,14 @@ func _finish(t: Dictionary, st: Dictionary, _now: float) -> void:
 		var row: Array = rows[i]
 		lines.append("%s %s (%s)" % [["1st", "2nd", "3rd"][mini(i, 2)], row[0], ("%d s" % roundi(float(row[1]))) if race else ("%.1f kg" % (float(row[1]) / 1000.0))])
 
-		if str(row[2]) == "":
-			continue   # a town worker's prize stays with the town
+		if str(row[2]) == "" or not rows.slice(i + 1).any(func(r) -> bool: return str(r[2]) == ""):
+			continue   # a town worker's prize, and a player's behind both town workers, stays with the town
 
 		paid += prize
 		_pay(str(row[2]), prize)
 
 	if add_funds.is_valid():
-		add_funds.call(t, pot - paid)   # the town workers' shares and what is left go back to the funds
+		add_funds.call(t, int(on["fees"]) - paid)   # the purse came from the funds: the town gets the fees less the players' prizes
 
 	_rep_beaters(t, rows)   # a player ahead of both town workers gets a reputation step
 	var said: String = "%s %s: %s." % [str(t.get("name", "town")), _kind_name(on), ", ".join(lines) if not lines.is_empty() else "nobody finished"]
@@ -382,6 +379,12 @@ func _pay(key: String, copper: int) -> void:
 # A character came into the game: copper owed to them (a prize while away, a fee a restart cut off).
 func joined(peer: int) -> void:
 	var key: String = str(key_of.call(peer)) if key_of.is_valid() else ""
+	var at: Variant = position_of.call(peer) if position_of.is_valid() else null
+
+	if at != null and towns.is_valid() and say.is_valid():   # a player who comes in inside a town's circle hears its open contest
+		for t in towns.call():
+			if open_for_entry(t) and Vector2((at as Vector3).x - float(t.get("x", 0.0)), (at as Vector3).z - float(t.get("z", 0.0))).length() <= float(t.get("radius_m", 200.0)):
+				say.call(peer, str(notice_lines(t)[0]))
 
 	if key == "" or not owed.has(key):
 		return
@@ -420,6 +423,16 @@ func _tell_circle(t: Dictionary, text: String) -> void:
 
 		if at != null and Vector2((at as Vector3).x - float(t.get("x", 0.0)), (at as Vector3).z - float(t.get("z", 0.0))).length() <= float(t.get("radius_m", 200.0)):
 			say.call(peer, text)
+
+
+# A world reset (the towns go): the contests go too; an open contest's fees are owed back.
+func reset() -> void:
+	for id in state:
+		for key in state[id].get("on", {}).get("entrants", {}):
+			owed[key] = int(owed.get(key, 0)) + int(cfg["fee"])
+
+	state.clear()
+	_save()
 
 
 # --- Saving ---

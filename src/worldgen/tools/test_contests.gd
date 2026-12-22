@@ -127,6 +127,18 @@ func _init() -> void:
 	check(int(purse[3]) == int(before[3]) + floori(pot * 0.1), "Cy is third and gets 10%")
 	check(not reps.has(3), "Cy did not beat both town workers: no reputation step")
 
+	# A player behind both town workers gets nothing (a fishing match: the kinds' turn is set so).
+	unix = float(c.state["town_1"]["next"])
+	c.state["town_1"]["n"] = 1
+	step(c, 0.0)
+	c.enter(1, town)
+	step(c, 3600.0)
+	c.fish_caught(1, 1, Vector3(10.0, 0.0, 0.0))
+	var ana_before: int = int(purse[1])
+	var funds_before: int = int(town["funds_copper"])
+	step(c, 1801.0)
+	check(int(purse[1]) == ana_before and int(town["funds_copper"]) == funds_before + 5, "a player behind both town workers is paid nothing; the town keeps the fee (%d)" % int(town["funds_copper"]))
+
 	# Low funds: nothing is posted.
 	town["funds_copper"] = 50
 	unix = float(c.state["town_1"]["next"])
