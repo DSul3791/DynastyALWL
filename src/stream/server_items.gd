@@ -22463,8 +22463,8 @@ func _chest_of(peer: int, id: int):
 	if it.has("fire"):
 		return _fire_box(peer, it)
 
-	if it.has("struct") and (_structures.get(str(it["struct"].get("kind", "")), {}) as Dictionary).has("beehive") and _town_field(it):
-		_say(peer, "That beehive belongs to the town. The warehouse keeper sells the town's goods.")   # Dave 22 Dec 2026: players may not take from town stores
+	if it.has("struct") and _town_field(it) and ((_structures.get(str(it["struct"].get("kind", "")), {}) as Dictionary).has("beehive") or str(it["struct"].get("kind", "")) == "root_cellar"):
+		_say(peer, "That store belongs to the town. The warehouse keeper sells the town's goods.")   # Dave 22 Dec 2026: players may not take from town stores
 		return null
 
 	if not it.has("struct") or not it["struct"].has("uid"):

@@ -153,6 +153,8 @@ Dave: "make sure things are built in the correct order from now on". The rule an
 | 487 (lot 482) | Butcher's shop (`works.butcher_shop`, type C) | Tom hires the butcher once it stands; the hunter's catch waits for him. |
 | 488 (lot 483) | Baker's shop (`works.baker_shop`, type C) | Bread and pottage for the inn. |
 | 489-491 | Drying rack, Smoker, Campfire pot by the butcher's shop (`works.drying_rack`, `smoker`, `butcher_pot`) | Jerky, smoked meat, tallow, candles, sea salt (T4b slice 2). |
+| 491 (lot 486), 495 | Farmhouse (`works.farmhouse`, Shop type B plan, beside the field), then the field's fence and the root cellar (trade stage T3c, `town.json` farm.farmstead) | After the farmer is hired. Their goods' W goes onto his lease. |
+| 492 (lot 487) | Barn (`works.barn`, Barn (rustic) 12 x 8 m, beside the field; trade stage T3e) | After the farmhouse stands. Its goods' W goes onto the lease. |
 | 498 (lot 493) | Temple (`works.temple`, G6) | Unlocks nothing. Pax lays it only from the hamlet stage (town_temple.gd). |
 | 499 (lot 494) | Job board (`works.job_board`, Work Bulletin) | Unlocks no town work (player jobs only). Pax lays it after the pavilion (town_board.gd). |
 | 500 and up | Logging and the log haul of each piece | Endless: logging cycles. |
@@ -235,7 +237,7 @@ A worker always has two of the main tool for the job. The hotbar counts as the i
 - The smith makes the axe, pickaxe, hoe and shovel (`works.blacksmith.tools`, copper). The sickle is set there too; he makes it once an order uses it. With the Improved smithy he makes the iron tier first (`works.blacksmithy.tools`). Tom buys the inputs for the best tier only. A lower tier is made from what is on hand.
 - His inputs come from his order's stock, then the warehouse crates, then the yard piles (`_yard_take`).
 - Mending (R-ITEM-COPPER-TOOLS). At the pay a worker hands in his most worn tool that has repair costs, at or under 25% of its durability (`tools.repair_at`). He keeps one to work with. The smith mends it before he makes new tools: the items.json repair cost (1 copper ingot; sticks are free), full uses, into the tool store. Iron tools need the Improved smithy (`tools.repair_works`). Stone and wooden tools are never mended.
-- No order uses the sickle yet. The town gatherer adds it ("forage").
+- The farmer's sickle reaps grain (tools.main "reap", trade stage T3a). The town gatherer uses it too ("forage").
 
 ## Logging on Mountain Rd
 

@@ -2137,6 +2137,8 @@ def town_build_order():
         and p["pavilion"] < p["blacksmithy"] < p["improved_smelter"] < p["gatherer_shop"] - 5 < p["gatherer_shop"] < p["hunter_shop"] < p["butcher_shop"] < p["baker_shop"] < p["temple"] - 5 < p["temple"] < 500 and p["baker_shop"] < p["job_board"] - 5 < p["job_board"] < 500   # the temple (G6) unlocks nothing: after the trades, before logging
     farm = data("data/npcs/town.json")["farm"]
     ladder = ladder and p["improved_smelter"] < int(farm["prio"]) - 5 and all(w in p for w in farm["after_works"])   # the farm's field after the works it needs (trade stage T3a)
+    if "farmhouse" in works:   # the farmstead (T3c, T3e): the farmhouse, its barn, then the fence and root cellar
+        ladder = ladder and int(farm["prio"]) < int(works["farmhouse"]["prio"]) < int(works["barn"]["prio"]) < int(farm["farmstead"]["prio"])
     src = (ROOT / "src/stream/server_town.gd").read_text(encoding="utf-8")
     check("R-NPC-TOWN-BUILD-ORDER", ladder and "_works_prio(t, job)" in src, f"wagon, hall, inn, sawmill, warehouse, smithy, kiln, smelter, pavilion, iron tier, trade shops, temple, job board ({p})")
 

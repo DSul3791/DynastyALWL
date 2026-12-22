@@ -168,8 +168,8 @@ static func said(town, t: Dictionary) -> String:
 	var sums: Dictionary = {}
 
 	for row in t.get("trades_ledger", []):
-		var s: Array = sums.get(str(row[1]), [str(row[2]), 0, 0, 0, 0])
-		sums[str(row[1])] = [s[0], int(s[1]) + int(row[3]), int(s[2]) + int(row[4]), int(s[3]) + int(row[5]), int(row[6])]
+		var s: Array = sums.get(str(row[1]), [str(row[2]), 0, 0, 0, 0, {}])
+		sums[str(row[1])] = [s[0], int(s[1]) + int(row[3]), int(s[2]) + int(row[4]), int(s[3]) + int(row[5]), int(row[6]), row[7] if row.size() > 7 else {}]   # the newest row's ledger_extra
 
 	if sums.is_empty():
 		return ""
@@ -177,7 +177,9 @@ static func said(town, t: Dictionary) -> String:
 	var out: Array = []
 
 	for n in sums:
-		out.append("%s (%s): income %d, costs %d, net %d, balance %d" % [n, sums[n][0], sums[n][1], sums[n][2], sums[n][3], sums[n][4]])
+		var ex: Dictionary = sums[n][5]
+		var lease: String = ", lease paid %d of %d" % [int(ex.get("lease_paid", 0)), int(ex.get("lease_price", 0))] if ex.has("lease_price") else ""   # the farmer's lease (T3b)
+		out.append("%s (%s): income %d, costs %d, net %d, balance %d%s" % [n, sums[n][0], sums[n][1], sums[n][2], sums[n][3], sums[n][4], lease])
 
 	return "\nTrades ledger, last %d days (Name (trade): income, costs, net, balance):\n%s" % [int(town.cfg.get("trades", {}).get("ledger_days", 7)), "\n".join(out)]
 
