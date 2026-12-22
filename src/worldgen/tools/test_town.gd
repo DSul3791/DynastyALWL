@@ -825,6 +825,11 @@ func _init() -> void:
 	check(absf(town._pace(town.towns[0], "log") - 66.0 * 0.25) < 0.01, "no measure yet: a quarter of the full day's steps")
 	var report: String = town.admin_act("admin", Vector3(1020.0, 0.0, 1010.0))
 	check(report.contains("Day | Worker | Value of resources | Salary | Bonus") and report.contains(" | 0 | 21 | 0"), "the town report shows the pay ledger, a row a worker a day: %s" % report)
+	var ledger_was: Array = (town.towns[0]["ledger"] as Array).duplicate(true)
+	town.towns[0]["ledger"] = [[0, "Old", 1, 21, 0], [town._day(clock) - 3, "Kept", 1, 21, 0], [town._day(clock), "Today", 1, 21, 0]]
+	town._trim_ledger(town.towns[0])
+	check((town.towns[0]["ledger"] as Array).map(func(row): return str(row[1])) == ["Kept", "Today"], "the pay day trims the ledger to its last 3 days, so town.json does not grow a row a worker a day (%s)" % str(town.towns[0]["ledger"]))
+	town.towns[0]["ledger"] = ledger_was
 	var kinds_n: int = (town.towns[0]["jobs"] as Array).map(func(j): return str(j["kind"])).reduce(func(acc, k): return acc if acc.has(k) else acc + [k], []).size()
 	check(report.split("Orders: ")[1].split(".")[0].split("; ").size() == kinds_n, "the report counts the orders by kind, one entry a kind (Dave 21 Dec 2026: the list filled the screen)")
 	var works_before: Array = (town.towns[0].get("works", []) as Array).duplicate()
