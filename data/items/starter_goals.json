@@ -279,6 +279,19 @@
 			"stage": "start"
 		},
 		{
+			"id": "sleep_night",
+			"title": "Sleep through a night",
+			"hint": "At night, press E on your bed under cover to lie down and sleep. Sleep until your energy is full. A full sleep on a bed or beside your lean-to counts. A nap does not.",
+			"after": [
+				"bed"
+			],
+			"check": {
+				"event": "slept_night",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
 			"id": "snare",
 			"title": "Snare small game",
 			"hint": "At your Workbench, make a Snare (3 twine and 2 sticks) and set it on a rabbit run: a thin line of matted grass leading out from a warren. Rabbits come out along their runs from dusk to dawn, so set it in the evening and look in the morning. Press E on the snare to collect the catch and set it again, then lay the catch on the ground and work it with a knife.",
@@ -315,6 +328,40 @@
 			],
 			"check": {
 				"made_item": "spear",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "make_bow",
+			"title": "Make a bow",
+			"hint": "A bow lets you hunt from far off. Make a Primitive bow by hand from 2 sticks and 2 plant fiber. Later, make a Shortbow at a carving station from a wooden block and twine, with your knife. It shoots harder. Hold right click to raise the bow and aim, then left click to shoot.",
+			"after": [
+				"spear"
+			],
+			"check": {
+				"made_item_any": [
+					"primitive_bow",
+					"wooden_bow"
+				],
+				"count": 1,
+				"or_have": true
+			},
+			"stage": "start"
+		},
+		{
+			"id": "make_arrows",
+			"title": "Make arrows",
+			"hint": "Make arrows by hand: 2 sticks and 2 feathers give 4 Wooden arrows, or use 1 plant fiber instead of the feathers. 2 sticks, 2 feathers and 2 stones give 4 Stone arrows, which hit harder. Birds give feathers. Drag arrows onto the bow on your hotbar to load that kind.",
+			"after": [
+				"make_bow"
+			],
+			"check": {
+				"made_item_any": [
+					"wooden_arrow",
+					"stone_arrow",
+					"bone_arrow"
+				],
 				"count": 1
 			},
 			"stage": "start"
@@ -367,6 +414,21 @@
 			},
 			"stage": "start",
 			"done": "You worked {what} with your knife"
+		},
+		{
+			"id": "roast_meat",
+			"title": "Roast meat on the fire",
+			"hint": "Raw meat can make you sick. Press F at a burning campfire and put the Raw meat in: it roasts there. When it is done, take the Roast meat out. Roast meat is safe to eat and fills you more.",
+			"after": [
+				"hunt",
+				"fire"
+			],
+			"check": {
+				"event": "cooked_on_fire",
+				"what": "roast_meat",
+				"count": 1
+			},
+			"stage": "start"
 		},
 		{
 			"id": "fish_trap",
@@ -442,6 +504,34 @@
 			"stage": "start"
 		},
 		{
+			"id": "cook_fish",
+			"title": "Cook a fish on the fire",
+			"hint": "Raw fish makes you sick. Press F at a burning campfire and put a raw fish in: it roasts there. When it is done, take the Roast fish out. A Roast fish is safe to eat.",
+			"after": [
+				"fish",
+				"fire"
+			],
+			"check": {
+				"event": "cooked_on_fire",
+				"what": "roast_fish",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "fish_kinds",
+			"title": "Catch three kinds of fish",
+			"hint": "Each kind of water holds its own fish. Fish a stream, a pond or lake, and the sea. Each new kind you catch counts once.",
+			"after": [
+				"fish"
+			],
+			"check": {
+				"event": "fish_kind_caught",
+				"count": 3
+			},
+			"stage": "start"
+		},
+		{
 			"id": "log_carry",
 			"title": "Carry a log on your shoulder",
 			"hint": "A big felled tree breaks into full logs. Press E on a log to lift it onto your shoulder: you can carry two. Press Q to put one down where you look.",
@@ -478,6 +568,23 @@
 			"check": {
 				"event": "placed",
 				"what": "log_sleigh",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "haul_logs",
+			"title": "Haul logs on your Log sleigh",
+			"hint": "Carry a log on your shoulder to your Log sleigh, look at the sleigh and press Q: the log goes on. Then press E to take the handle, walk to your camp and press E again to let go. Press F on the sleigh to open it.",
+			"after": [
+				"log_sleigh"
+			],
+			"check": {
+				"event": "load_hauled",
+				"what_any": [
+					"log_sleigh",
+					"horse_log_sleigh"
+				],
 				"count": 1
 			},
 			"stage": "start"
@@ -779,6 +886,19 @@
 			"stage": "copper_bronze"
 		},
 		{
+			"id": "store_in_chest",
+			"title": "Put things in your chest",
+			"hint": "Press E on your Small chest to open it. Click Store all, or drag things from your pack into it. Things in a chest stay at camp when you travel.",
+			"after": [
+				"small_chest"
+			],
+			"check": {
+				"event": "stored_item",
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
 			"id": "drying_rack",
 			"title": "Build a drying rack",
 			"hint": "Hold your hammer, right click and pick Drying rack: 8 sticks and 4 twine. Berries and jerky dry on it.",
@@ -1020,6 +1140,52 @@
 			"stage": "start"
 		},
 		{
+			"id": "thresh_grain",
+			"title": "Thresh grain",
+			"hint": "Grow wheat, barley, oats or rye. Harvest it when it is ripe: the grain comes as sheaves of 100 grains. In the inventory (I), craft Thresh wheat, barley, oats or rye from 10 sheaves. It frees 1,000 grains to sow or to grind.",
+			"after": [
+				"harvest_crop"
+			],
+			"check": {
+				"made_item_any": [
+					"wheat",
+					"barley",
+					"oats",
+					"rye"
+				],
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "hand_mill",
+			"title": "Build a Hand mill",
+			"hint": "Hold the hammer, right click and pick Hand mill: 4 stones and 1 stick. At the Hand mill, grind grain into Flour: 5,500 grains of wheat or barley, 7,150 of oats or 8,350 of rye make 1 Flour. Flour makes bread and pottage.",
+			"after": [
+				"thresh_grain"
+			],
+			"check": {
+				"event": "placed",
+				"what": "quern",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "replant_bush",
+			"title": "Move a bush to your camp",
+			"hint": "Hit a bush, such as a hazel or raspberry bush, with a pickaxe: two blows dig it up whole. Hold the bush and left click on open ground near your camp to plant it. It goes in at full size.",
+			"after": [
+				"rock_pick",
+				"till_bed"
+			],
+			"check": {
+				"event": "bush_replanted",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
 			"id": "map_survey",
 			"title": "Map new ground",
 			"hint": "Press M to open your map. It fills in as you walk over ground you have not seen. Walk away from camp until a new area shows on the map.",
@@ -1046,6 +1212,20 @@
 			"stage": "start"
 		},
 		{
+			"id": "bark_map",
+			"title": "Make a Bark map",
+			"hint": "Get a piece of Bark. A big tree often drops it beside its logs when it falls. Birch, pine, spruce and fir give thatch instead. Press M. Click Make a Bark map, then click the map to move the window. Click Draw it on Bark.",
+			"after": [
+				"map_mark",
+				"fell"
+			],
+			"check": {
+				"event": "bark_map_drawn",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
 			"id": "cave_entered",
 			"title": "Walk into a cave or an old mine",
 			"hint": "Caves open in hillsides and cliffs. Old mines are dug into hills where ore lies. Take a torch and walk about 10 m in, until there is rock over your head. Animals sometimes make their dens in caves.",
@@ -1055,6 +1235,34 @@
 			],
 			"check": {
 				"event": "cave_entered",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "bridge",
+			"title": "Build a bridge",
+			"hint": "Hold the hammer, right click and pick Crude - Log bridge. Point it across a stream and set it down. The 5 m deck takes 5 logs, 15 sticks and 20 twine, and the ramps add more. Hit it with the hammer to add the materials.",
+			"after": [
+				"map_survey",
+				"hammer",
+				"fell",
+				"twine"
+			],
+			"check": {
+				"event": "placed",
+				"what_any": [
+					"crude_log_bridge",
+					"rustic_log_bridge_5",
+					"rustic_log_bridge_10",
+					"rustic_log_bridge_20",
+					"refined_board_bridge_5",
+					"refined_board_bridge_10",
+					"refined_board_bridge_20",
+					"sturdy_stone_bridge_5",
+					"sturdy_stone_bridge_10",
+					"sturdy_stone_bridge_20"
+				],
 				"count": 1
 			},
 			"stage": "start"
@@ -1071,6 +1279,19 @@
 			"check": {
 				"event": "placed",
 				"what": "log_raft",
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "raft_steer",
+			"title": "Take the tiller of your boat",
+			"hint": "Stand at the back of your raft. Press E to take the tiller. A new raft is at anchor: press X to lift the anchor. W raises the sail and S lowers it. A and D steer. Press E again to let go.",
+			"after": [
+				"log_raft"
+			],
+			"check": {
+				"event": "raft_steered",
 				"count": 1
 			},
 			"stage": "copper_bronze"
@@ -1266,6 +1487,23 @@
 				"made_item_any": [
 					"quality_fishing_rod",
 					"quality_fish_trap"
+				],
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "shellfish",
+			"title": "Catch a lobster or a crab",
+			"hint": "Set a Quality fish trap in the sea, 30 cm deep or more. Some of its catches are a lobster or a crab. Open the trap with E to take them out. Cook them on a fire before you eat them.",
+			"after": [
+				"quality_fishing"
+			],
+			"check": {
+				"event": "fish_kind_caught",
+				"what_any": [
+					"lobster",
+					"crab"
 				],
 				"count": 1
 			},

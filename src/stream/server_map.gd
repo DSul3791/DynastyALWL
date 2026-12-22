@@ -786,6 +786,9 @@ func draw(peer: int, key: String, x: float, z: float) -> bool:
 	if give_bark_map.is_valid():
 		give_bark_map.call(peer, {"map": map_id, "by": by.left(32)})
 
+	if goal_event.is_valid():
+		goal_event.call(peer, "bark_map_drawn")   # the goal "Make a Bark map"
+
 	_say(peer, "You draw that part of your map on the bark in charcoal: a Bark map. Give it or sell it; whoever uses it gets it in their map book.")
 	return true
 

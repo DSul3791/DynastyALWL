@@ -113,5 +113,21 @@
 		"planner": [-3.0, 2.0],
 		"worker": [0.0, 5.0],
 		"miner": [0.0, 7.0]
+	},
+	"expand": {
+		"note": "Town growth in stages (Dave 22 Dec 2026: town expansion per town planner; R-NPC-TOWN-GROWTH). Read by src/stream/town_growth.gd. stages: the D-TODO-5 ladder (Design_Ideas_Unapproved.md, provisional): at the wage pay Tom moves the town up one stage when it has the stage's residents (staff), buildings (built works, houses too, not not_buildings) and works, upgrade_days of wages in the funds and his upgrade gate (each works its worker, enough guards); then radius_m becomes the stage's (at most reserve_m). A stage never goes down. streets: once the inn stands and the warehouse is laid out, Pax keeps min_free free house lots; with fewer he lays one side street (prio, a single hoe road line, street: true so it never holds the land orders) off the roads in roads (not the logging road), a mouth every every_m from start_m past the centre's edge, both sides, the nearest the founding stone first, on the world's quarter lines; length_m long, dry, no steeper than the roads' max slope, not crossing a road within cross_m. Lots: lots_a_side each side, lot_w_m along the street, lot_d_m deep, lot_off_m from the street line, the first road_clear_m from the main road; a lot rises at most lot_rise_m, keeps edge_clear_m from roads, lot_gap_m from every other lot, the yard and drop sites, works_clear_m from a works' spot, trade_clear_m from the warehouse (the trade quarter); a street needs min_lots lots. No tree is planted within street_keep_m of a street or on a lot. Thread picks, open to Dave.",
+		"upgrade_days": 3,
+		"not_buildings": ["wagon"],
+		"stages": [
+			{"name": "settlement", "radius_m": 200.0},
+			{"name": "hamlet", "radius_m": 300.0, "residents": 10, "buildings": 10, "works": ["town_hall", "inn"]},
+			{"name": "village", "radius_m": 450.0, "residents": 100, "buildings": 25, "works": ["blacksmith", "sawmill", "warehouse"]},
+			{"name": "town", "radius_m": 675.0, "residents": 400, "buildings": 60},
+			{"name": "city", "radius_m": 1000.0, "residents": 1500, "buildings": 150},
+			{"name": "grand city", "radius_m": 1500.0, "residents": 5000, "buildings": 400}
+		],
+		"streets": {"prio": 468, "roads": ["sea", "fresh"], "min_free": 2, "start_m": 30.0, "every_m": 40.0, "length_m": 56.0, "cross_m": 4.0, "road_clear_m": 8.0,
+			"lots_a_side": 3, "lot_w_m": 15.0, "lot_d_m": 16.0, "lot_off_m": 3.0, "lot_rise_m": 3.0, "edge_clear_m": 2.0, "works_clear_m": 20.0, "trade_clear_m": 60.0,
+			"min_lots": 3, "street_keep_m": 4.0}
 	}
 }

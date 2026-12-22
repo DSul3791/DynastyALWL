@@ -18247,7 +18247,7 @@ func _cook(peer: int, inv, id: int) -> void:
 			_take_in(peer, inv, cooked, _fish_portions(raw), age)
 			_gain_source = was_src
 			practice(peer, "cook")   # Cooking (R-SKILLS, Dave 5 Dec 2026)
-			_goal_event(peer, "cooked_on_fire")   # ADD-03: a roast made on the campfire (cooking.json cooks_into: meat, fish, food roots, potatoes, nuts; R-FOOD-FIRE-OR-POT)
+			_goal_event(peer, "cooked_on_fire", table.id_of(cooked))   # ADD-03: a roast made on the campfire (cooking.json cooks_into: meat, fish, food roots, potatoes, nuts; R-FOOD-FIRE-OR-POT); what = the roast, so the fishing goal (docs/TODO.md F4) counts a Roast fish
 
 			return
 
@@ -21897,6 +21897,7 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 		_box_put(peer, inv, id, chest, a, count, target)
 	elif kind == Net.ACT_CHEST_TAKE:
 		var trap_fish: String = _trap_fish_at(id, chest, a)
+		var roast: String = _fire_roast_at(id, chest, a)
 		var haul: Dictionary = _structures.get(str(_items.get(id, {}).get("struct", {}).get("kind", "")), {}).get("haul", {})
 
 		var hauled: bool = trap_fish != "" and not haul.is_empty()   # a river net (R-FISH-RIVER-NET): every fish is hauled in by hand, one pull at a time, and it tires you
@@ -21933,6 +21934,9 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 			if trap_fish != "":
 				_goal_event(peer, "fish_caught")   # a fish taken from a fish trap is a catch for the fish goals (Dave 1 Dec 2026, R-FISH-GOALS)
 				_goal_event(peer, "fish_kind_caught", trap_fish, true)
+
+			if roast != "":
+				_goal_event(peer, "cooked_on_fire", roast)   # ADD-03: a roast the fire's store cooked (F puts raw food in; _tend_fire), counted when its cook takes it out
 
 	# Wood moved in or out of a fire's store counts at once (Dave 5 Nov 2026), not only when the window closes: the burn time, the tier and the laid state follow.
 	# A burning fire waits for the window to close (its burn debt must not take wood put in meanwhile, test_fire_store); a fire that is not burning has no debt.
@@ -22082,9 +22086,22 @@ func _box_put(peer: int, inv, id: int, chest, a: int, count: int, target: int = 
 	return amount - left
 
 
-# The fish a fish trap's slot `a` holds (one it caught carries its weight, instance "g"), or "" for anything else or another container.
+# The roast in slot `a` of a fire's store (cooking.json cooks_into values: what the fire cooked), else "".
+func _fire_roast_at(id: int, chest, a: int) -> String:
+	if a < 0 or a >= chest.slot_count or chest.numbers[a] == 0 or not _items.get(id, {}).has("fire"):
+		return ""
+
+	var made: String = table.id_of(chest.numbers[a])
+	return made if (_cooking.get("cooks_into", {}) as Dictionary).values().has(made) else ""
+
+
+# The fish a fish trap's slot `a` holds (one it caught carries its weight, instance "g"; a lobster or crab carries none, fishing.json
+# trap.shellfish), or "" for anything else or another container.
 func _trap_fish_at(id: int, chest, a: int) -> String:
-	if a < 0 or a >= chest.slot_count or chest.numbers[a] == 0 or not chest.inst_of(a).has("g"):
+	if a < 0 or a >= chest.slot_count or chest.numbers[a] == 0:
+		return ""
+
+	if not chest.inst_of(a).has("g") and not (_fishing_data().get("trap", {}).get("shellfish", []) as Array).any(func(row): return str(row[0]) == table.id_of(chest.numbers[a])):
 		return ""
 
 	return table.id_of(chest.numbers[a]) if bool(_structures.get(str(_items.get(id, {}).get("struct", {}).get("kind", "")), {}).get("fish_trap", false)) else ""

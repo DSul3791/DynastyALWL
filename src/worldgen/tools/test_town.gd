@@ -720,6 +720,84 @@ func _test_dev_mine_next() -> void:
 	check(int(t.get("mine", {}).get("find", 0)) == 2 and str(t["finds"][0]["state"]) == "unminable" and t["jobs"].any(func(j): return str(j["kind"]) == "pit"),
 		"the nearest deposit is by water: the test mine takes the next one (%s)" % str(t["log"].slice(-3)))
 
+
+# Town growth (town_growth.gd; Dave 22 Dec 2026, R-NPC-TOWN-GROWTH): Pax lays a side street with house lots once the inn stands, off Sea
+# Lane only (not the logging road), on the quarter lines; the lots never overlap; a street never holds the land orders; Tom moves the town
+# up a stage when it has the residents, buildings, works, funds and guards, and the circle grows.
+func _test_growth() -> void:
+	var town = _make()[0]
+	town.items = FakeItems.new()
+	var g = town.growth
+	var road_jobs: Array = []
+	var pts: Array = []
+
+	for k in 9:
+		pts.append([20.0 + 25.0 * k, 0.0])
+
+	for k in 8:
+		road_jobs.append({"id": "gr_sea_%d" % (k + 1), "kind": "road", "a": pts[k], "b": pts[k + 1], "state": "done", "prio": 100})
+		road_jobs.append({"id": "gr_mountain_%d" % (k + 1), "kind": "road", "a": [-pts[k][0], 0.0], "b": [-pts[k + 1][0], 0.0], "state": "done", "prio": 300})
+
+	var t: Dictionary = {"id": "gr", "name": "Growtown", "x": 0.0, "z": 0.0, "reserve_m": 1500.0, "radius_m": 200.0, "funds_copper": 5000, "log": [], "jobs": road_jobs, "staff": [],
+		"centre": {"stone": [0.0, 0.0], "half_m": 20.0, "dir": PI, "layout": "square", "well": [8.0, 0.0], "hall_site": [-34.0, 0.0]}, "places": {"mountain": [-900.0, 0.0, 900.0], "sea": [900.0, 0.0, 900.0]},
+		"roads": [{"name": "Sea Lane", "to": "sea", "heading": 0.0, "points": pts}, {"name": "Mountain Rd", "to": "mountain", "heading": PI, "points": pts.map(func(q): return [-float(q[0]), 0.0])}],
+		"inn": {"state": "build"}, "warehouse": {"state": "site", "retry_day": 999}, "hall": [0.0, 0.0]}
+	town.towns = [t]
+	g.plan_streets(t)
+	check(not t.has("lots"), "no street before the inn stands")
+	t["inn"]["state"] = "built"
+	g.plan_streets(t)
+	var lots: Array = t.get("lots", [])
+	var street: Dictionary = (t["jobs"] as Array).back()
+	check(lots.size() == 6 and str(street["kind"]) == "path" and bool(street.get("street", false)) and int(street["prio"]) == 468, "the inn stands: one street with 6 house lots (%d lots, %s)" % [lots.size(), str(street)])
+	check(is_zero_approx(float(street["a"][1])) and is_equal_approx(float(street["a"][0]), float(street["b"][0])) and absf(float(street["b"][1])) > 50.0, "the street leaves Sea Lane on a quarter line (%s)" % str(street))
+	check(float(street["a"][0]) > 0.0, "not off the logging road")
+	check(town._roads_done(t), "an open street does not hold the land orders (roads first)")
+	g.plan_streets(t)
+	check((t["lots"] as Array).size() == 6, "6 free lots: no second street")
+
+	for k in 5:
+		check(g.take_lot(t, {"x": lots[k]["mid"][0], "z": lots[k]["mid"][1]}, "house_%d" % (k + 1)), "lot %d taken" % k)
+
+	check(not g.take_lot(t, {"x": lots[0]["mid"][0], "z": lots[0]["mid"][1]}, "house_9") and not g.take_lot(t, {"x": 500.0, "z": 500.0}, "house_9"), "a taken lot or a roadside spot is not given")
+
+	for n in 4:
+		g.plan_streets(t)
+
+	lots = t["lots"]
+	var overlap: int = 0
+
+	for i in lots.size():
+		for j in range(i + 1, lots.size()):
+			if town._lot_box(lots[i]["rect"]).intersects(town._lot_box(lots[j]["rect"])):
+				overlap += 1
+
+	check(int(t.get("streets_n", 0)) == 2 and lots.size() == 12 and overlap == 0, "one free lot left: a second street, no lot overlaps (%d streets, %d lots, %d overlaps)" % [int(t.get("streets_n", 0)), lots.size(), overlap])
+	var mids: Array = []
+	var yaws: Array = []
+	g.house_spots(t, mids, yaws)
+	check(mids.size() == 12 and (mids[0] as Vector2).is_equal_approx(Vector2(float(lots[0]["mid"][0]), float(lots[0]["mid"][1]))) and int(t.get("house_try", -1)) == 0, "house spots: all 12 street lots in the order laid, the next house looks from the first")
+	var free: Dictionary = g.free_lots(t)[0]
+	var house: Dictionary = {"x": free["mid"][0], "z": free["mid"][1], "dir": 0.0, "half_l": 6.0, "half_w": 6.0}
+	check(not town._lot_taken(t, "house_6", house), "a house on its own street lot is not refused")
+	var smithy: Dictionary = {"x": free["mid"][0], "z": free["mid"][1], "dir": 0.0, "half_l": 15.0, "half_w": 15.0}
+	check(town._lot_taken(t, "blacksmith", smithy), "a big building over street lots is refused")
+	check(g.built_up(t, Vector2(float(free["mid"][0]), float(free["mid"][1]))) and not g.built_up(t, Vector2(100.0, 150.0)), "no tree is planted on a lot")
+
+	for k in 10:
+		town.staff["gr_s%d" % k] = {"id": "gr_s%d" % k, "town": "gr", "role": ["guard", "guard", "sawyer", "carter", "smith"][k] if k < 5 else "worker", "wage_copper": 20}
+		t["staff"].append("gr_s%d" % k)
+
+	t["works"] = ["town_hall", "inn", "pavilion", "sawmill", "wagon", "blacksmith", "smelter", "kiln", "warehouse", "house_1"]
+	check(not g.day(t) and str(t["stage_short"]).contains("10 buildings (9)"), "9 buildings (the wagon is not one): still a settlement (%s)" % str(t["stage_short"]))
+	t["works"].append("house_2")
+	t["funds_copper"] = 100
+	check(not g.day(t) and str(t["stage_short"]).contains("days of wages"), "funds short: no stage (%s)" % str(t["stage_short"]))
+	t["funds_copper"] = 5000
+	check(g.day(t) and g.stage_name(t) == "hamlet" and is_equal_approx(float(t["radius_m"]), 300.0) and str(t["log"].back()[2]).contains("now a hamlet"), "a hamlet: the circle grows to 300 m (%s; %s)" % [str(t.get("stage_short", "")), str(t["log"].back())])
+	check(not g.day(t) and str(t["stage_short"]).contains("100 residents") and town.admin_act("admin", Vector3(5.0, 0.0, 5.0)).contains("Stage hamlet (village needs 100 residents"), "the report names the stage and what the next one needs")
+
+
 # The admin reset (Dave 21 Dec 2026: "when I reset the terrain it did not reset the npcs"): the towns, their staff and the staff NPCs go.
 func _test_reset() -> void:
 	var made: Array = _make()
@@ -2061,6 +2139,7 @@ func _init() -> void:
 	_test_gather()
 	_test_week()
 	_test_inn()
+	_test_growth()
 	_test_reset()
 	_test_walk_round()
 	_test_veins()
