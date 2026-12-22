@@ -46,7 +46,7 @@ func fish(key: String, shown: String, species: String, grams: int, day: int, wor
 
 
 # A kill by a player. Returns the line for every player when a new leader passes hunt_min (once per species a game day), else "".
-func kill(key: String, shown: String, species: String, plural: String, day: int) -> String:
+func kill(key: String, shown: String, species: String, kind: String, day: int) -> String:
 	if key == "" or species == "":
 		return ""
 
@@ -68,7 +68,7 @@ func kill(key: String, shown: String, species: String, plural: String, day: int)
 
 	hunt_lead[species][3] = day
 	told_day[species] = day
-	return str(cfg.get("say_hunt", "%s has hunted %d %s, the most on the island.")) % [shown, n, plural]
+	return str(cfg.get("say_hunt", "%s is the island's top %s hunter, with %d kills.")) % [shown, kind, n]
 
 
 # What Tobin ("fish") or Cadoc ("hunt") says: a head line and the records, biggest first. name_of: (species) -> its name in a sentence.

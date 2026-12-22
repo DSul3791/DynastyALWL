@@ -28489,6 +28489,7 @@ func _net_haul(peer: int, state: Dictionary) -> void:
 	var caught: Array = []
 	var before: Array = _snapshot(inv)   # a timed haul, outside any action: it sends its own changes (a catch can grow the pack, protocol 116)
 
+	var records: Array = []   # island records from this haul (G10)
 	for n in want:
 		if fish_stock(cell) <= 0:
 			break
@@ -28499,7 +28500,7 @@ func _net_haul(peer: int, state: Dictionary) -> void:
 			var fish_inst: Dictionary = _fish_inst(species, state.get("landed", state.get("spot", Vector3.INF)))
 			_take_in(peer, inv, table.number_of(species), 1, 0, Vector3.INF, fish_inst)
 			caught.append(_fish_words(species, fish_inst))
-			_trophy_fish(peer, species, fish_inst)
+			records.append(trophies.fish(str(_peer_key.get(peer, "")), _shown_name(peer), species, int(fish_inst.get("g", 0)), _game_day(), _fish_words(species, fish_inst)))   # told after the haul line, which would cover it
 			_goal_event(peer, "fish_kind_caught", species, true)   # ADD-25: first catch of this kind
 
 	var was_quiet: bool = _gain_quiet
@@ -28522,6 +28523,9 @@ func _net_haul(peer: int, state: Dictionary) -> void:
 		line += " " + str(_fishing_data().get("say_still", "The water is still."))
 
 	_say(peer, line)
+
+	for record in records:
+		_say_all(str(record))
 
 
 # A spear jab at water (the client sends ACT_FISH with the spear in hand and the point it stabs at): see fishing.json "spear". The Fishing
@@ -29161,7 +29165,7 @@ func trophy_kill(peer: int, species: String) -> void:
 	if peer < 0 or not _carcass_cfg.get("species", {}).has(species):
 		return
 
-	_say_all(trophies.kill(str(_peer_key.get(peer, "")), _shown_name(peer), species, species.replace("_", " "), _game_day()))
+	_say_all(trophies.kill(str(_peer_key.get(peer, "")), _shown_name(peer), species, species.replace("_", " "), _game_day()))   # "the island's top wolf hunter": no plural needed
 	_dirty = true
 
 

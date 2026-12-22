@@ -48,14 +48,17 @@ func _init() -> void:
 	for i in 6:
 		told.append(t.kill("k1", "Ann", "deer", "deer", 3))
 
-	check(told.slice(0, 4).all(func(s): return s == "") and told[4] == "Ann has hunted 5 deer, the most on the island." and told[5] == "", "a hunt leader is told once, at 5 kills (%s)" % str(told))
+	check(told.slice(0, 4).all(func(s): return s == "") and told[4] == "Ann is the island's top deer hunter, with 5 kills." and told[5] == "", "a hunt leader is told once, at 5 kills (%s)" % str(told))
 
 	for i in 7:
 		told.append(t.kill("k2", "Bo", "deer", "deer", 3))
 
 	check(told.slice(6).all(func(s): return s == ""), "Bo passes Ann the same game day: not told again that day")
-	check(t.kill("k2", "Bo", "deer", "deer", 4) == "Bo has hunted 8 deer, the most on the island.", "the next day Bo's lead is told")
+	check(t.kill("k2", "Bo", "deer", "deer", 4) == "Bo is the island's top deer hunter, with 8 kills.", "the next day Bo's lead is told")
 	check(t.kill("k1", "Ann", "rabbit", "rabbit", 4) == "", "one rabbit is not worth telling")
+	for i in 4:
+		t.kill("k3", "Cy", "wolf", "wolf", 5)
+	check(t.kill("k3", "Cy", "wolf", "wolf", 5) == "Cy is the island's top wolf hunter, with 5 kills.", "a wolf leader reads right (no plural)")
 	var back = Trophies.new()
 	back.load_state(JSON.parse_string(JSON.stringify(t.save_state())))
 	check(JSON.stringify(back.save_state()) == JSON.stringify(JSON.parse_string(JSON.stringify(t.save_state()))).replace("\"version\":1.0", "\"version\":1") and back.kill("k2", "Bo", "deer", "deer", 4) == "", "the records survive a save and load (Bo, told today, is not told again)")

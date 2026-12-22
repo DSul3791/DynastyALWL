@@ -3,7 +3,7 @@
 	"hunt_min": 5,
 	"most_lines": 8,
 	"say_fish": "%s caught a %s, a new island record.",
-	"say_hunt": "%s has hunted %d %s, the most on the island.",
+	"say_hunt": "%s is the island's top %s hunter, with %d kills.",
 	"none_fish": "Nobody has landed anything worth telling yet.",
 	"none_hunt": "Nobody has hunted enough to brag about yet.",
 	"head_fish": "The biggest fish on the island:",
