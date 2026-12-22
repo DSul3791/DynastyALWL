@@ -198,7 +198,7 @@ static func plan(effects: Dictionary, now_s: float, item_id: String, choice: int
 
 
 # Fills the planned slot (replacing, never stacking), turns a replaced slot off (it runs to its end) and forgets run-out entries.
-static func apply(effects: Dictionary, now_s: float, item_id: String, step: Dictionary, cfg: Dictionary) -> void:
+static func apply(effects: Dictionary, now_s: float, item_id: String, step: Dictionary, cfg: Dictionary, cook: int = 0) -> void:
 	var on: Dictionary = running(effects, now_s)
 
 	for group in effects.keys():
@@ -209,7 +209,8 @@ static func apply(effects: Dictionary, now_s: float, item_id: String, step: Dict
 
 	var prof: Dictionary = profile(item_id, cfg)
 	var group: String = str(step["group"])
-	var entry: Dictionary = {"id": item_id, "t": int(prof["tier"]), "until": now_s + float(tier_row(group, int(prof["tier"]), cfg).get("h", 1.0)) * 3600.0}
+	var longer: float = 1.0 + float(cook) / 100.0 if not (cfg.get("quality", {}).get("not_groups", []) as Array).has(group) else 1.0   # G2: a better cook's dish lasts longer
+	var entry: Dictionary = {"id": item_id, "t": int(prof["tier"]), "until": now_s + float(tier_row(group, int(prof["tier"]), cfg).get("h", 1.0)) * 3600.0 * longer}
 
 	if on.has(group) and _end(on[group]) > float(entry["until"]):
 		entry["lock"] = _end(on[group])   # the group's instant energy stays locked until the earlier entry would have ended

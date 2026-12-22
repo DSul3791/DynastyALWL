@@ -10626,7 +10626,6 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"future": true,
 				"value": 40
 			},
 			"riding_saddle": {
@@ -10637,7 +10636,6 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"future": true,
 				"value": 120
 			},
 			"travellers_saddle": {
