@@ -5493,6 +5493,11 @@ func _wake_log(id: int, undermined: bool = false) -> bool:
 var _crew_quiet: bool = false
 
 
+# True while a town crew's ground work runs (terrain_server leaves its edits out of the log).
+func crew_quiet() -> bool:
+	return _crew_quiet
+
+
 func _wake_or_rest(id: int, undermined: bool = false) -> void:
 	if not _crew_quiet or _logs.has(id) or _player_within(_items.get(id, {}).get("pos", Vector3.INF), float(_drops.get("rolling", {}).get("seen_m", 80.0)), 0):
 		_wake_log(id, undermined)
