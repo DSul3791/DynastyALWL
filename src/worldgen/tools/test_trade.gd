@@ -52,6 +52,20 @@ func _init() -> void:
 	check(pay == 1200 and got == 550, "a plain stranger pays 120 percent and is paid 55 percent (%d, %d)" % [pay, got])
 	check(pay > got and got <= 900 and pay >= 1050, "buying always costs more than selling back")
 
+	# Coins on the ground (a beaten goblin band's loot, TODO.md G4): E puts them in the purse, never the pack, and the pile is gone.
+	var coin: int = items.table.number_of("coin_copper")
+	items.drop_in_world(coin, 40, Vector3(0.5, 10.0, 0.0))
+	var pile: int = -1
+
+	for gid in items._items:
+		if int(items._items[gid].get("number", 0)) == coin:
+			pile = int(gid)
+
+	var purse_before: int = items.coins_of(1)
+	items._pickup(1, items.inventory_of(1), pile)
+	check(pile != -1 and items.coins_of(1) == purse_before + 40 and items.inventory_of(1).count_of(coin) == 0 and not items._items.has(pile), "picked up, ground coins go into the purse (%d copper), not the pack" % items.coins_of(1))
+	items._characters["tradekey0001"]["purse"] = {}
+
 	# Buying and selling with coins.
 	var axe: int = items.table.number_of("stone_axe")
 	items.add_coins(1, 100)
@@ -223,6 +237,37 @@ func _init() -> void:
 	var away_msg: String = trade.deal(1, "hob", 1, 0, 1)
 	check(away_msg.begins_with("You are too far from"), "out of talk range the deal says so instead of nothing (%s)" % away_msg)
 	npcs["npcs"]["hob"]["pos"] = Vector3(1.0, 10.0, 0.0)
+
+	# A town's warehouse keeper (Dave 22 Dec 2026): his list is the warehouse; a buy takes the goods out of it and pays the town, not a till.
+	var held: Dictionary = {"copper_ingot": 5, "flint": 0}
+	var town_paid: Array = [0]
+	trade.warehouse = func(_npc): return held.duplicate()
+	trade.warehouse_take = func(_npc, item, n):
+		var took: int = mini(n, int(held.get(item, 0)))
+		held[item] = int(held.get(item, 0)) - took
+		return took
+	trade.warehouse_paid = func(_npc, copper): town_paid[0] += copper
+	trade.add_shop("keep1", {"title": "The town's warehouse", "stock": [], "buys": [], "warehouse": true, "purse_cap": 0})
+	npcs["npcs"]["keep1"] = {"dormant": false, "placed": true, "pos": Vector3(1.0, 10.0, 0.0)}
+	opened.clear()
+	check(trade.open(1, "keep1") and opened.size() == 1 and Array(opened[0][1]) == ["copper_ingot", "flint"] and Array(opened[0][4]) == [5, 0], "the keeper's window lists every good the warehouse holds, with what he sells (%s)" % str(opened[0] if opened.size() > 0 else []))
+	check(not trade.traders().has("keep1") and trade.town_item_offers("copper_ingot").filter(func(o): return str(o[0]) == "keep1").is_empty(), "the town never buys from its own warehouse")
+	check(is_equal_approx(trade.supply("keep1", "copper_ingot"), 1.0), "his price has no supply factor")
+	items.add_coins(1, 500)
+	var ingot: int = items.table.number_of("copper_ingot")
+	var ingots_before: int = items.inventory_of(1).count_of(ingot)
+	var keep_coins: int = items.coins_of(1)
+	var bought_said: String = trade.deal(1, "keep1", 0, 0, 3)
+	check(items.inventory_of(1).count_of(ingot) == ingots_before + 3 and int(held["copper_ingot"]) == 2, "3 copper ingots go from the warehouse into the pack (%s)" % bought_said)
+	check(keep_coins - items.coins_of(1) == town_paid[0] and town_paid[0] > 0 and trade.purse_of("keep1") == 0, "the price goes into the town's funds, not a till (%d)" % town_paid[0])
+	held["copper_ingot"] = 1   # the town used some since the window opened
+	trade.deal(1, "keep1", 0, 0, 3)
+	check(items.inventory_of(1).count_of(ingot) == ingots_before + 4 and int(held["copper_ingot"]) == 0, "he sells only what the warehouse holds now")
+	check(trade.deal(1, "keep1", 0, 1, 1) == "He has none left.", "a good the town keeps all of is listed but not sold")
+	check(trade.deal(1, "keep1", 1, items.inventory_of(1).numbers.find(ingot), 1) == "He only sells the town's goods.", "he buys nothing")
+	held["tin_ingot"] = 2
+	trade.open(1, "keep1")
+	check(Array(opened[-1][1]) == ["copper_ingot", "flint", "tin_ingot"], "a new good joins the end of the list, so the rows never shift")
 
 	# T5 inn rows (Town_Trades_Design.md 7.2): a row the town makes stops refilling from nothing; made goods fill it up to its most.
 	trade.add_shop("inn_x", {"stock": ["fruit_juice"], "stock_rules": {"fruit_juice": [10, 6]}})
