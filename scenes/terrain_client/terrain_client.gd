@@ -3377,6 +3377,7 @@ func _on_start_at(spot: Vector3) -> void:
 	_telemetry.event("JOIN: resuming at %s (from %s)" % [str(spot.round()), str(body.global_position.round())])
 	body.global_position = spot + Vector3(0.0, 1.0, 0.0)
 	body.velocity = Vector3.ZERO
+	_anchor = body.global_position   # the weather and the snow seed use the resumed spot at once, not the spawn
 	_snow_seeded = false   # the lying snow is worked out again for the spot resumed at (_update_weather)
 	_was_waiting = true   # set down like a first arrival once there is ground (_arrive_on_ground): a spot left in mid-air is not a fall
 	_resume_feet_y = spot.y - ArrivalScript.BODY_HALF_M   # QA #95: a low roof over the spot left is not its floor (ArrivalScript.floor_below)
