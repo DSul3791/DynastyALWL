@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cl02cpdhowo7e"
-path="res://.godot/imported/sap.glb-603bd1f9e701ccb6c25abfb9b395aafc.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/processed/sap.glb"
-dest_files=["res://.godot/imported/sap.glb-603bd1f9e701ccb6c25abfb9b395aafc.scn"]
 
 [params]
 

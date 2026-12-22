@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ciclpdaouqiua"
-path="res://.godot/imported/small_sleigh.glb-63d9004f4e8250e29d6ee734be77316a.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/sleighs/small_sleigh.glb"
-dest_files=["res://.godot/imported/small_sleigh.glb-63d9004f4e8250e29d6ee734be77316a.scn"]
 
 [params]
 

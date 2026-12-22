@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://wr2jo7g2k40p"
-path="res://.godot/imported/SK_Warthog.fbx-68947a2a52c1019cb07fca7fbf80f142.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/warthog/SK_Warthog.fbx"
-dest_files=["res://.godot/imported/SK_Warthog.fbx-68947a2a52c1019cb07fca7fbf80f142.scn"]
 
 [params]
 

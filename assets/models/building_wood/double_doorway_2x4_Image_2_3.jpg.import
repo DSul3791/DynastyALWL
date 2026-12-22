@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cjia1uj4ugdim"
-path="res://.godot/imported/double_doorway_2x4_Image_2_3.jpg-59bddc365756450d9eedda906a017c71.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "a86d30ab3dfa5b614a5c7ca2568ae70e"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_wood/double_doorway_2x4_Image_2_3.jpg"
-dest_files=["res://.godot/imported/double_doorway_2x4_Image_2_3.jpg-59bddc365756450d9eedda906a017c71.ctex"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://6efksssfdb7x"
-path="res://.godot/imported/fish_soup.glb-4bca62852ff75e10de0e2f9d79e2e953.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/fish_soup.glb"
-dest_files=["res://.godot/imported/fish_soup.glb-4bca62852ff75e10de0e2f9d79e2e953.scn"]
 
 [params]
 

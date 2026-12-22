@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cwiw55iyqcehe"
-path="res://.godot/imported/copper_chisel.glb-0d1f13e3c2da8ee84c9f9430c016e14a.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/metal_tools/copper_chisel.glb"
-dest_files=["res://.godot/imported/copper_chisel.glb-0d1f13e3c2da8ee84c9f9430c016e14a.scn"]
 
 [params]
 

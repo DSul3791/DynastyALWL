@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dwacskimu6svb"
-path="res://.godot/imported/steel_chisel.glb-7096f70a1b0c7e315dbfaa0be805700b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/metal_tools/steel_chisel.glb"
-dest_files=["res://.godot/imported/steel_chisel.glb-7096f70a1b0c7e315dbfaa0be805700b.scn"]
 
 [params]
 

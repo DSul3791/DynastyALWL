@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bpvi8cik4jpby"
-path="res://.godot/imported/SK_Labrador.fbx-ab4d4950e0537be2b4bcebe417f63b4c.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/dog/SK_Labrador.fbx"
-dest_files=["res://.godot/imported/SK_Labrador.fbx-ab4d4950e0537be2b4bcebe417f63b4c.scn"]
 
 [params]
 

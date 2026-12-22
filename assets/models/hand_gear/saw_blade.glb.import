@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bdx5clnplm1gs"
-path="res://.godot/imported/saw_blade.glb-88f23c49d5d2e1c3654795390488bcc7.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/hand_gear/saw_blade.glb"
-dest_files=["res://.godot/imported/saw_blade.glb-88f23c49d5d2e1c3654795390488bcc7.scn"]
 
 [params]
 

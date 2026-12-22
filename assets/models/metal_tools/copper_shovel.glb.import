@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c1o24etrcfros"
-path="res://.godot/imported/copper_shovel.glb-f4a4a4e643ba5b2850687f8a85d58a7c.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/metal_tools/copper_shovel.glb"
-dest_files=["res://.godot/imported/copper_shovel.glb-f4a4a4e643ba5b2850687f8a85d58a7c.scn"]
 
 [params]
 

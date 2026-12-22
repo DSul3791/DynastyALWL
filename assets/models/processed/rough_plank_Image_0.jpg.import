@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0405kiuwpdou"
-path="res://.godot/imported/rough_plank_Image_0.jpg-606e32d87cd15e237990bf4b6288471a.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "fbaa1068a027d996024c074d8d6d9700"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/rough_plank_Image_0.jpg"
-dest_files=["res://.godot/imported/rough_plank_Image_0.jpg-606e32d87cd15e237990bf4b6288471a.ctex"]
 
 [params]
 

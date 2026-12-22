@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b16evi313s8fc"
-path="res://.godot/imported/SK_Wildebeest.fbx-c621e0748a53a3edfe5c953aba8ad7c3.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/wildebeest/SK_Wildebeest.fbx"
-dest_files=["res://.godot/imported/SK_Wildebeest.fbx-c621e0748a53a3edfe5c953aba8ad7c3.scn"]
 
 [params]
 

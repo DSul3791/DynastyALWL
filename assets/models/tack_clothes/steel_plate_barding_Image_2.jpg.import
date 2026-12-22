@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://by2oq6ih837cv"
-path="res://.godot/imported/steel_plate_barding_Image_2.jpg-7b935c3333426bd04c285923fb50ec81.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "1abdb40df75f6017d341f28188200841"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/steel_plate_barding_Image_2.jpg"
-dest_files=["res://.godot/imported/steel_plate_barding_Image_2.jpg-7b935c3333426bd04c285923fb50ec81.ctex"]
 
 [params]
 

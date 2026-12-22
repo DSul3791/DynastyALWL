@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bkb3dtedpluw"
-path="res://.godot/imported/warehouse_crate_Image_1.jpg-7d28b86358632e1fbaeeef19a3bd5eae.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "d2dd073c71b581b09352f4d06ddf1181"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/storage/warehouse_crate_Image_1.jpg"
-dest_files=["res://.godot/imported/warehouse_crate_Image_1.jpg-7d28b86358632e1fbaeeef19a3bd5eae.ctex"]
 
 [params]
 

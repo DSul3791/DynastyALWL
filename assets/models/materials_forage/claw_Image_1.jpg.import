@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bfugd7a5xsnwx"
-path="res://.godot/imported/claw_Image_1.jpg-b514a3bad3e68012cdf83814ae446f17.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "9d0f0fd42ed2d5f3e63492ff25750f67"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/claw_Image_1.jpg"
-dest_files=["res://.godot/imported/claw_Image_1.jpg-b514a3bad3e68012cdf83814ae446f17.ctex"]
 
 [params]
 

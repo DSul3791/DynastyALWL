@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://coyxnk8lhb6jj"
-path="res://.godot/imported/wild_thyme_seed.glb-f534edb2addd50d764c2246051a63253.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/wild_thyme_seed.glb"
-dest_files=["res://.godot/imported/wild_thyme_seed.glb-f534edb2addd50d764c2246051a63253.scn"]
 
 [params]
 

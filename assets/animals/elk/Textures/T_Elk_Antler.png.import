@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvl5mhx785au8"
-path="res://.godot/imported/T_Elk_Antler.png-16f3d8b521c09e6049e3f3a306478243.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/elk/Textures/T_Elk_Antler.png"
-dest_files=["res://.godot/imported/T_Elk_Antler.png-16f3d8b521c09e6049e3f3a306478243.ctex"]
 
 [params]
 

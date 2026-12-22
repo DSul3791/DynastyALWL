@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bje2cxa6tdy3t"
-path="res://.godot/imported/T_Buck_Antler.png-37217e75447a1b562d07bdb1d19bdda0.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/deer_buck/Textures/T_Buck_Antler.png"
-dest_files=["res://.godot/imported/T_Buck_Antler.png-37217e75447a1b562d07bdb1d19bdda0.ctex"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvp0myll407s3"
-path="res://.godot/imported/grindstone_Image_1.jpg-3cad1f4d0a89758b440b1e9c458e3b62.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "94be1cde1fd77cbf8ed6e3beb3160765"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_more/grindstone_Image_1.jpg"
-dest_files=["res://.godot/imported/grindstone_Image_1.jpg-3cad1f4d0a89758b440b1e9c458e3b62.ctex"]
 
 [params]
 

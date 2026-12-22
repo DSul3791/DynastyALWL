@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://beo7e1iv681j2"
-path="res://.godot/imported/lemons.glb-23e7ea0d56a58eb2d1c4d495e8722daa.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_raw/lemons.glb"
-dest_files=["res://.godot/imported/lemons.glb-23e7ea0d56a58eb2d1c4d495e8722daa.scn"]
 
 [params]
 

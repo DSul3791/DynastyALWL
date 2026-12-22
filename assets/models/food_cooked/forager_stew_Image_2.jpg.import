@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://7ryafx8ay6s8"
-path="res://.godot/imported/forager_stew_Image_2.jpg-85b73a0ea7cf2691711aa747f7d1fd06.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "a54d54464b49e24af9b26e32340048ae"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/forager_stew_Image_2.jpg"
-dest_files=["res://.godot/imported/forager_stew_Image_2.jpg-85b73a0ea7cf2691711aa747f7d1fd06.ctex"]
 
 [params]
 

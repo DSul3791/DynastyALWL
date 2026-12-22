@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c4dwr14xhyewo"
-path="res://.godot/imported/iron_lantern.glb-c84a69e17eed907ab0f253d6ec8d184b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/lights/iron_lantern.glb"
-dest_files=["res://.godot/imported/iron_lantern.glb-c84a69e17eed907ab0f253d6ec8d184b.scn"]
 
 [params]
 

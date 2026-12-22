@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bfgrije56r4o7"
-path="res://.godot/imported/amethyst.glb-ad30a4a3af7766e279ffa3953eeea49c.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/amethyst.glb"
-dest_files=["res://.godot/imported/amethyst.glb-ad30a4a3af7766e279ffa3953eeea49c.scn"]
 
 [params]
 

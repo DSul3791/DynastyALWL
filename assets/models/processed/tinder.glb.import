@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://wyny70o7qs2x"
-path="res://.godot/imported/tinder.glb-98f1548aa22ad1536b751b08e1a40ae4.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/processed/tinder.glb"
-dest_files=["res://.godot/imported/tinder.glb-98f1548aa22ad1536b751b08e1a40ae4.scn"]
 
 [params]
 

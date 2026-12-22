@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cbwy717d8ojv7"
-path="res://.godot/imported/sunberry_seed.glb-d49f7ee393b30e99c37f3959ae0545bb.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/sunberry_seed.glb"
-dest_files=["res://.godot/imported/sunberry_seed.glb-d49f7ee393b30e99c37f3959ae0545bb.scn"]
 
 [params]
 

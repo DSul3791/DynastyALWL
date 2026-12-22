@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://big2ik75olgli"
-path="res://.godot/imported/beam_alder.glb-97ce6c0373a6fc19d89dc6bc04d10f01.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_alder.glb"
-dest_files=["res://.godot/imported/beam_alder.glb-97ce6c0373a6fc19d89dc6bc04d10f01.scn"]
 
 [params]
 

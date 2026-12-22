@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cp40r801r8kfm"
-path="res://.godot/imported/iron_lamp_post.glb-b898aaab23c753c41d2ebf44132f7221.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/lights/iron_lamp_post.glb"
-dest_files=["res://.godot/imported/iron_lamp_post.glb-b898aaab23c753c41d2ebf44132f7221.scn"]
 
 [params]
 

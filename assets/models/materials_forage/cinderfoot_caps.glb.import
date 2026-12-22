@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://6hqm27at2u8s"
-path="res://.godot/imported/cinderfoot_caps.glb-8e3f38c8b742a1a1c43ef20ab4a51647.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/cinderfoot_caps.glb"
-dest_files=["res://.godot/imported/cinderfoot_caps.glb-8e3f38c8b742a1a1c43ef20ab4a51647.scn"]
 
 [params]
 

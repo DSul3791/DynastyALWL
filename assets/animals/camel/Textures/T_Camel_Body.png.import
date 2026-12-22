@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bwuersa867w5u"
-path="res://.godot/imported/T_Camel_Body.png-5ebb2ad3de3b73ceb5e29044f6a2859f.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/camel/Textures/T_Camel_Body.png"
-dest_files=["res://.godot/imported/T_Camel_Body.png-5ebb2ad3de3b73ceb5e29044f6a2859f.ctex"]
 
 [params]
 

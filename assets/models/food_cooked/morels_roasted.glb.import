@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cdy7jans5ed1m"
-path="res://.godot/imported/morels_roasted.glb-09df81b31cb391aa1736475d62b2fe6e.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/morels_roasted.glb"
-dest_files=["res://.godot/imported/morels_roasted.glb-09df81b31cb391aa1736475d62b2fe6e.scn"]
 
 [params]
 

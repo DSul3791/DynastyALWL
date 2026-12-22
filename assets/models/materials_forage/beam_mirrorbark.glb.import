@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b3vpcme6gwaa7"
-path="res://.godot/imported/beam_mirrorbark.glb-bd701dfc77a77ebc9b3dcaf2bc2be394.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_mirrorbark.glb"
-dest_files=["res://.godot/imported/beam_mirrorbark.glb-bd701dfc77a77ebc9b3dcaf2bc2be394.scn"]
 
 [params]
 

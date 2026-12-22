@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d2oc8pgi6mpui"
-path="res://.godot/imported/blueberries.glb-0b1b452fdf426a2bcefe89fbb182525e.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/blueberries.glb"
-dest_files=["res://.godot/imported/blueberries.glb-0b1b452fdf426a2bcefe89fbb182525e.scn"]
 
 [params]
 

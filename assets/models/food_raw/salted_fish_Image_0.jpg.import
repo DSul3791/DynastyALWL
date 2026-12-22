@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://6nkfkk24jutm"
-path="res://.godot/imported/salted_fish_Image_0.jpg-942b9cf7e05321cbef598968e518cdc4.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "fc4bce3813fd2cf94849f47ff61dc8ad"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/salted_fish_Image_0.jpg"
-dest_files=["res://.godot/imported/salted_fish_Image_0.jpg-942b9cf7e05321cbef598968e518cdc4.ctex"]
 
 [params]
 

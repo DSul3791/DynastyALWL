@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://de254x2pd0k36"
-path="res://.godot/imported/SK_WildBoar.fbx-688ea2cf8a1d1224f7bac247318ffb56.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/boar/SK_WildBoar.fbx"
-dest_files=["res://.godot/imported/SK_WildBoar.fbx-688ea2cf8a1d1224f7bac247318ffb56.scn"]
 
 [params]
 

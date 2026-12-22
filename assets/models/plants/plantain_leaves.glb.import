@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cj7trjqnqytpw"
-path="res://.godot/imported/plantain_leaves.glb-4574ed5dd8c39a0fc1d0d30bf61388e9.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/plantain_leaves.glb"
-dest_files=["res://.godot/imported/plantain_leaves.glb-4574ed5dd8c39a0fc1d0d30bf61388e9.scn"]
 
 [params]
 

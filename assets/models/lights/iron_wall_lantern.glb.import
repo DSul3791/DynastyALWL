@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ep3itmig718d"
-path="res://.godot/imported/iron_wall_lantern.glb-caf5b5c00d1c1a69ee8a36740a016c99.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/lights/iron_wall_lantern.glb"
-dest_files=["res://.godot/imported/iron_wall_lantern.glb-caf5b5c00d1c1a69ee8a36740a016c99.scn"]
 
 [params]
 

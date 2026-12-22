@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cx8uqo3s0owdq"
-path="res://.godot/imported/cabbage_stew.glb-71d24a009e799bfa6f63e87156f7a09a.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/cabbage_stew.glb"
-dest_files=["res://.godot/imported/cabbage_stew.glb-71d24a009e799bfa6f63e87156f7a09a.scn"]
 
 [params]
 

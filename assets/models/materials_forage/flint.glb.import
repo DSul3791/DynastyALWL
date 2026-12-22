@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cntwx7ofxp6qq"
-path="res://.godot/imported/flint.glb-5d36356fcd2caa0230628ae056767485.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/flint.glb"
-dest_files=["res://.godot/imported/flint.glb-5d36356fcd2caa0230628ae056767485.scn"]
 
 [params]
 

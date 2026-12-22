@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://hy633mshbems"
-path="res://.godot/imported/steel_hoe.glb-e89ffac934de07a9d10a67c9f12e8b54.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/metal_tools/steel_hoe.glb"
-dest_files=["res://.godot/imported/steel_hoe.glb-e89ffac934de07a9d10a67c9f12e8b54.scn"]
 
 [params]
 

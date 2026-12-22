@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bl06jixi4w813"
-path="res://.godot/imported/porcini.glb-378172d62d5d197c408580889b40f3ed.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/porcini.glb"
-dest_files=["res://.godot/imported/porcini.glb-378172d62d5d197c408580889b40f3ed.scn"]
 
 [params]
 

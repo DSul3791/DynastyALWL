@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://csylcyi4lpbed"
-path="res://.godot/imported/lumber_wild_pear.glb-5df6b2fabf15d43cb4bd2cf0fe05f331.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_wild_pear.glb"
-dest_files=["res://.godot/imported/lumber_wild_pear.glb-5df6b2fabf15d43cb4bd2cf0fe05f331.scn"]
 
 [params]
 

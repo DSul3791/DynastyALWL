@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b7w0b28a12ius"
-path="res://.godot/imported/boiled_egg.glb-0184e842b6c908de7a5d70601a0ece75.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_raw/boiled_egg.glb"
-dest_files=["res://.godot/imported/boiled_egg.glb-0184e842b6c908de7a5d70601a0ece75.scn"]
 
 [params]
 

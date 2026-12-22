@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dkrclvsgq244f"
-path="res://.godot/imported/testudo.glb-f680e17e64e1b32ea8cfc59da984d936.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/testudo/testudo.glb"
-dest_files=["res://.godot/imported/testudo.glb-f680e17e64e1b32ea8cfc59da984d936.scn"]
 
 [params]
 

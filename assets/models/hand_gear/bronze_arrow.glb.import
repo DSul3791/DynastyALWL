@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b7d1haweftp2w"
-path="res://.godot/imported/bronze_arrow.glb-52b921e6c5709530cbe2b484fde51115.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/hand_gear/bronze_arrow.glb"
-dest_files=["res://.godot/imported/bronze_arrow.glb-52b921e6c5709530cbe2b484fde51115.scn"]
 
 [params]
 

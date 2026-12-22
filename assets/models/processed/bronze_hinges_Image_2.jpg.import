@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b6kavt322circ"
-path="res://.godot/imported/bronze_hinges_Image_2.jpg-83fe768c36e556a536755fca822c911d.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "58854ea4f281c3242a861bee0c45328d"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/bronze_hinges_Image_2.jpg"
-dest_files=["res://.godot/imported/bronze_hinges_Image_2.jpg-83fe768c36e556a536755fca822c911d.ctex"]
 
 [params]
 

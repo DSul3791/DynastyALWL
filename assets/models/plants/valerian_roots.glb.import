@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c6rnqoiul4kl3"
-path="res://.godot/imported/valerian_roots.glb-a8ef1ced567f2ec9d60f8bae360018c4.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/valerian_roots.glb"
-dest_files=["res://.godot/imported/valerian_roots.glb-a8ef1ced567f2ec9d60f8bae360018c4.scn"]
 
 [params]
 

@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cy43n8rugoeo8"
-path="res://.godot/imported/T_AfricanElephant_Eye.png-c2ac7fc8dd4836fdd518db9b659957d7.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/elephant/Textures/T_AfricanElephant_Eye.png"
-dest_files=["res://.godot/imported/T_AfricanElephant_Eye.png-c2ac7fc8dd4836fdd518db9b659957d7.ctex"]
 
 [params]
 

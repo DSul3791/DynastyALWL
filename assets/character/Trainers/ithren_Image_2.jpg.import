@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ce4ubv0prflkw"
-path="res://.godot/imported/ithren_Image_2.jpg-0428711a7f655ae82c2eead28609687f.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "f8a4956a5b72dcfcbf348ffd2a263fc9"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Trainers/ithren_Image_2.jpg"
-dest_files=["res://.godot/imported/ithren_Image_2.jpg-0428711a7f655ae82c2eead28609687f.ctex"]
 
 [params]
 

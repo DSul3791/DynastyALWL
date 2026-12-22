@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://th374quovjes"
-path="res://.godot/imported/leather_backpack.glb-fbf727e8ef6033abb95773c317a48b9d.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/hand_gear/leather_backpack.glb"
-dest_files=["res://.godot/imported/leather_backpack.glb-fbf727e8ef6033abb95773c317a48b9d.scn"]
 
 [params]
 

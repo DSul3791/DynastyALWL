@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://h53tj3hjk063"
-path="res://.godot/imported/sturdy_double_left.glb-3eca654349c266cada52f5e5c9aac9ee.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/doors/sturdy_double_left.glb"
-dest_files=["res://.godot/imported/sturdy_double_left.glb-3eca654349c266cada52f5e5c9aac9ee.scn"]
 
 [params]
 

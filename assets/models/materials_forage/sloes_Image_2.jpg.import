@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crm8ltqrby30v"
-path="res://.godot/imported/sloes_Image_2.jpg-289d65003ba4f9aac4020e66c4aa5853.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "1b7d0d3678d1671bdc6f768a7d6bd4d7"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/sloes_Image_2.jpg"
-dest_files=["res://.godot/imported/sloes_Image_2.jpg-289d65003ba4f9aac4020e66c4aa5853.ctex"]
 
 [params]
 

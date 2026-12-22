@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://drdb6g35fnrtg"
-path="res://.godot/imported/mushroom_skewer.glb-b2cb5c5e5fd270a76b9fede8342c132a.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/mushroom_skewer.glb"
-dest_files=["res://.godot/imported/mushroom_skewer.glb-b2cb5c5e5fd270a76b9fede8342c132a.scn"]
 
 [params]
 

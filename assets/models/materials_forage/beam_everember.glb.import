@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bovd8fvdb06mr"
-path="res://.godot/imported/beam_everember.glb-4eeee8efa8cea665326e8eb0ff7262bf.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_everember.glb"
-dest_files=["res://.godot/imported/beam_everember.glb-4eeee8efa8cea665326e8eb0ff7262bf.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cdoio840onecm"
-path="res://.godot/imported/stone_pickaxe.glb-848652975e88871221ca5bed61dd13fb.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/tools/starter/stone_pickaxe.glb"
-dest_files=["res://.godot/imported/stone_pickaxe.glb-848652975e88871221ca5bed61dd13fb.scn"]
 
 [params]
 

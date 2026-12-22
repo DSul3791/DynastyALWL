@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bgk2e8wv62wdw"
-path="res://.godot/imported/fish_Image_1.jpg-ba2c0a10f882f18b91de3eea09742ddd.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "c1327af6a45598235ab0367fa9bee85b"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/resources_first/fish_Image_1.jpg"
-dest_files=["res://.godot/imported/fish_Image_1.jpg-ba2c0a10f882f18b91de3eea09742ddd.ctex"]
 
 [params]
 

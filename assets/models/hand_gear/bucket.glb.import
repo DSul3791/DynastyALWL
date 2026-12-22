@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://btlkibwm86p1v"
-path="res://.godot/imported/bucket.glb-96fc0614f84ce7f0b7de3defb53c025a.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/hand_gear/bucket.glb"
-dest_files=["res://.godot/imported/bucket.glb-96fc0614f84ce7f0b7de3defb53c025a.scn"]
 
 [params]
 

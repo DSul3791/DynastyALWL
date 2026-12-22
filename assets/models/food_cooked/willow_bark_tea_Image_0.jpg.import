@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dmmyhglb6yqxu"
-path="res://.godot/imported/willow_bark_tea_Image_0.jpg-4c74616da10260f5c9e308f17adc8558.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "8a00e9420d030ba33f6fc05f108de703"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/willow_bark_tea_Image_0.jpg"
-dest_files=["res://.godot/imported/willow_bark_tea_Image_0.jpg-4c74616da10260f5c9e308f17adc8558.ctex"]
 
 [params]
 

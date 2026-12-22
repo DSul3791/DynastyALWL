@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dx6vg6b0o0dho"
-path="res://.godot/imported/berries.glb-d4f851443792202d1b18567d11fdaad9.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/resources_first/berries.glb"
-dest_files=["res://.godot/imported/berries.glb-d4f851443792202d1b18567d11fdaad9.scn"]
 
 [params]
 

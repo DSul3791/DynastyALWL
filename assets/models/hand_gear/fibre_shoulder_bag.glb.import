@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://conotuq7nesll"
-path="res://.godot/imported/fibre_shoulder_bag.glb-522c24e37d89c3ef4284bb2019db90cf.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/hand_gear/fibre_shoulder_bag.glb"
-dest_files=["res://.godot/imported/fibre_shoulder_bag.glb-522c24e37d89c3ef4284bb2019db90cf.scn"]
 
 [params]
 

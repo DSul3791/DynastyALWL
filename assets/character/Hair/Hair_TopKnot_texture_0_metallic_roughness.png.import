@@ -3,11 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bjfuoufxxrhru"
-path.s3tc="res://.godot/imported/Hair_TopKnot_texture_0_metallic_roughness.png-ef3e9bedcccabe43561f85b661a07884.s3tc.ctex"
-metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
-}
+valid=false
 generator_parameters={
 "md5": "27e90e5cb162be0ee8bf9e5439063263"
 }
@@ -15,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Hair/Hair_TopKnot_texture_0_metallic_roughness.png"
-dest_files=["res://.godot/imported/Hair_TopKnot_texture_0_metallic_roughness.png-ef3e9bedcccabe43561f85b661a07884.s3tc.ctex"]
 
 [params]
 

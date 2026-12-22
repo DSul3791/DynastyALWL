@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c0o7bn65hwd48"
-path="res://.godot/imported/iron_ore.glb-6091f9a7a2e9fba5bb106f83badaf58c.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/resources_first/iron_ore.glb"
-dest_files=["res://.godot/imported/iron_ore.glb-6091f9a7a2e9fba5bb106f83badaf58c.scn"]
 
 [params]
 

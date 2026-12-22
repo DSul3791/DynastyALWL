@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://beetlxcw2xokn"
-path="res://.godot/imported/flax.glb-47f59c8ec1ff048e5a767718a4eaf629.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/flax.glb"
-dest_files=["res://.godot/imported/flax.glb-47f59c8ec1ff048e5a767718a4eaf629.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dp8p34femm5hy"
-path="res://.godot/imported/henbane_leaves.glb-b1ee6d3301ea8d2a10b02a8bf56e6ad9.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/henbane_leaves.glb"
-dest_files=["res://.godot/imported/henbane_leaves.glb-b1ee6d3301ea8d2a10b02a8bf56e6ad9.scn"]
 
 [params]
 

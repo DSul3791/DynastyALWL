@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bo5x8svps1i32"
-path="res://.godot/imported/straw_bed.glb-b58578e1fedc4c091433cf6a100e51d5.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/furniture/straw_bed.glb"
-dest_files=["res://.godot/imported/straw_bed.glb-b58578e1fedc4c091433cf6a100e51d5.scn"]
 
 [params]
 

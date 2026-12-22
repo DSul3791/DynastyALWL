@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://by4f0rjsgdfi7"
-path="res://.godot/imported/steel_shovel.glb-7b0479b3499e6100a476bad2ec1a325d.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/metal_tools/steel_shovel.glb"
-dest_files=["res://.godot/imported/steel_shovel.glb-7b0479b3499e6100a476bad2ec1a325d.scn"]
 
 [params]
 

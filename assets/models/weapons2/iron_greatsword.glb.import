@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://vjbm1sfe1581"
-path="res://.godot/imported/iron_greatsword.glb-90dfed3f408c9a680e60093269714f5f.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/weapons2/iron_greatsword.glb"
-dest_files=["res://.godot/imported/iron_greatsword.glb-90dfed3f408c9a680e60093269714f5f.scn"]
 
 [params]
 

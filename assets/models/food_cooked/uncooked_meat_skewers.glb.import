@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://lme48qm5iyt3"
-path="res://.godot/imported/uncooked_meat_skewers.glb-72d544f8d0b45f2564977c457a9940a4.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/uncooked_meat_skewers.glb"
-dest_files=["res://.godot/imported/uncooked_meat_skewers.glb-72d544f8d0b45f2564977c457a9940a4.scn"]
 
 [params]
 

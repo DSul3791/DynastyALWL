@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bj3rdx0r7yi6d"
-path="res://.godot/imported/linen_skirt_Image_0.jpg-fc922834ef792f9fc38197a8adfc0f7b.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "eeaabf0e43d1e5d80acfe6a80ad0c3d3"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/linen_skirt_Image_0.jpg"
-dest_files=["res://.godot/imported/linen_skirt_Image_0.jpg-fc922834ef792f9fc38197a8adfc0f7b.ctex"]
 
 [params]
 

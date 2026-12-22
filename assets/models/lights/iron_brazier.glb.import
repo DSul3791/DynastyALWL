@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ddav33jq4x1rv"
-path="res://.godot/imported/iron_brazier.glb-a6ea95e286f9d1a68b685fbdb72fd216.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/lights/iron_brazier.glb"
-dest_files=["res://.godot/imported/iron_brazier.glb-a6ea95e286f9d1a68b685fbdb72fd216.scn"]
 
 [params]
 

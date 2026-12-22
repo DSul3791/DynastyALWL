@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dffwpavsk2siq"
-path="res://.godot/imported/tripod_pot.glb-ff869f4931d097cb8ebc092499671d78.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/stations_more/tripod_pot.glb"
-dest_files=["res://.godot/imported/tripod_pot.glb-ff869f4931d097cb8ebc092499671d78.scn"]
 
 [params]
 

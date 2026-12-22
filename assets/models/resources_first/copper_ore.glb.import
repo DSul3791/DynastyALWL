@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dp10gct412ouy"
-path="res://.godot/imported/copper_ore.glb-a56919bb12920d14e650b34619569c7e.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/resources_first/copper_ore.glb"
-dest_files=["res://.godot/imported/copper_ore.glb-a56919bb12920d14e650b34619569c7e.scn"]
 
 [params]
 

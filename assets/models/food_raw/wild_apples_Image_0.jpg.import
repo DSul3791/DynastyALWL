@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dryn482g4eexv"
-path="res://.godot/imported/wild_apples_Image_0.jpg-c3df375fc91053b74982af7240dab3b5.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "836defd6a3bc8de0ed2973fe29308dbe"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/wild_apples_Image_0.jpg"
-dest_files=["res://.godot/imported/wild_apples_Image_0.jpg-c3df375fc91053b74982af7240dab3b5.ctex"]
 
 [params]
 

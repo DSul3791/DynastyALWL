@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b4m5f1q23olxh"
-path="res://.godot/imported/bronze_hammer.glb-46ac01c70a7b521b9104402473d5d253.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/metal_tools/bronze_hammer.glb"
-dest_files=["res://.godot/imported/bronze_hammer.glb-46ac01c70a7b521b9104402473d5d253.scn"]
 
 [params]
 

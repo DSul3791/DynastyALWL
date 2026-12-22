@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://h1asqqyh41u3"
-path="res://.godot/imported/nails_Image_0.jpg-eaec802ff45fe42ce3c1c03f9201c25e.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "a31a4b1785b940d7651d6504a436a5e3"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/nails_Image_0.jpg"
-dest_files=["res://.godot/imported/nails_Image_0.jpg-eaec802ff45fe42ce3c1c03f9201c25e.ctex"]
 
 [params]
 

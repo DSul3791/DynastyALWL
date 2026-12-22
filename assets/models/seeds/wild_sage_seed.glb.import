@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bua7mjwvc6mwm"
-path="res://.godot/imported/wild_sage_seed.glb-a8d1f4ca1f427ebc5a773d7ee76feec3.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/wild_sage_seed.glb"
-dest_files=["res://.godot/imported/wild_sage_seed.glb-a8d1f4ca1f427ebc5a773d7ee76feec3.scn"]
 
 [params]
 

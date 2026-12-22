@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dg5s5tt4vluii"
-path="res://.godot/imported/juniper_berries_Image_0.jpg-d7de04965d877ab927b63c94b37649ae.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "255270052a5a4744b1bbc8e483b338d3"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/juniper_berries_Image_0.jpg"
-dest_files=["res://.godot/imported/juniper_berries_Image_0.jpg-d7de04965d877ab927b63c94b37649ae.ctex"]
 
 [params]
 

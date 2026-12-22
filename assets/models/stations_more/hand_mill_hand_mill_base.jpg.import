@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cajmw1owhy8si"
-path="res://.godot/imported/hand_mill_hand_mill_base.jpg-dc7b99aba4123babc24bdb38118eb753.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "617a58878a649c669bd4049aea3a3291"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_more/hand_mill_hand_mill_base.jpg"
-dest_files=["res://.godot/imported/hand_mill_hand_mill_base.jpg-dc7b99aba4123babc24bdb38118eb753.ctex"]
 
 [params]
 

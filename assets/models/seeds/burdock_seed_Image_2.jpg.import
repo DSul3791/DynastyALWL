@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dywidcrrog5bw"
-path="res://.godot/imported/burdock_seed_Image_2.jpg-f50dc19833721c080440cb91c8dd9d20.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "b761eb8a4db3d1feb7671444e931dc08"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/burdock_seed_Image_2.jpg"
-dest_files=["res://.godot/imported/burdock_seed_Image_2.jpg-f50dc19833721c080440cb91c8dd9d20.ctex"]
 
 [params]
 

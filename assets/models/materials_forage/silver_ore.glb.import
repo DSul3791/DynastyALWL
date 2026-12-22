@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bcyoqx3s4ni5k"
-path="res://.godot/imported/silver_ore.glb-948fc0acd0f3be750d9a0d4ce34c4dfe.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/silver_ore.glb"
-dest_files=["res://.godot/imported/silver_ore.glb-948fc0acd0f3be750d9a0d4ce34c4dfe.scn"]
 
 [params]
 

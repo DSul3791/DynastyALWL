@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://h8fd2ys2u3ye"
-path="res://.godot/imported/T_Lioness_Body.png-1e0315ffbaa7ec0c8472914736365f86.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/lioness_1/Textures/T_Lioness_Body.png"
-dest_files=["res://.godot/imported/T_Lioness_Body.png-1e0315ffbaa7ec0c8472914736365f86.ctex"]
 
 [params]
 

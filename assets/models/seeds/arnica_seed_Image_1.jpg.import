@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dejef51yrc5ck"
-path="res://.godot/imported/arnica_seed_Image_1.jpg-78f5de9197b0f50dc9a8bbd35a7808af.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "754f917e0a762e938986117e5d5738c6"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/arnica_seed_Image_1.jpg"
-dest_files=["res://.godot/imported/arnica_seed_Image_1.jpg-78f5de9197b0f50dc9a8bbd35a7808af.ctex"]
 
 [params]
 

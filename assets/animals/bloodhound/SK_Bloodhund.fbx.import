@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bl062kaooyse3"
-path="res://.godot/imported/SK_Bloodhund.fbx-4b02a1a5e944e2eb6db4b4c61d03b7d6.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/bloodhound/SK_Bloodhund.fbx"
-dest_files=["res://.godot/imported/SK_Bloodhund.fbx-4b02a1a5e944e2eb6db4b4c61d03b7d6.scn"]
 
 [params]
 

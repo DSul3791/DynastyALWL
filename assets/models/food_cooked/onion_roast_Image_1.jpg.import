@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dqav4dx57b6vc"
-path="res://.godot/imported/onion_roast_Image_1.jpg-ff3bd214838a72a0d2d8a472c075b9ae.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "9b7301b4b3c66e2aed0e2e6f9408680f"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/onion_roast_Image_1.jpg"
-dest_files=["res://.godot/imported/onion_roast_Image_1.jpg-ff3bd214838a72a0d2d8a472c075b9ae.ctex"]
 
 [params]
 

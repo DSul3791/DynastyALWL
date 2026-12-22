@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://5y4akmy3hyb6"
-path="res://.godot/imported/stone_gate_c_Image_2.jpg-1a11c78f1e17b46abdc6d7a933ebb1cd.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "69d67c84c3c6a0d4a0828166452a7d63"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_stone/stone_gate_c_Image_2.jpg"
-dest_files=["res://.godot/imported/stone_gate_c_Image_2.jpg-1a11c78f1e17b46abdc6d7a933ebb1cd.ctex"]
 
 [params]
 

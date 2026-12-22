@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6mtppohov3ku"
-path="res://.godot/imported/lavender_flowers_Image_0.jpg-cf9a56d78fb7d1cbbc437338e20eb1f3.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "4323ced851166b3e5e87112d2faf1ddb"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/lavender_flowers_Image_0.jpg"
-dest_files=["res://.godot/imported/lavender_flowers_Image_0.jpg-cf9a56d78fb7d1cbbc437338e20eb1f3.ctex"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c3chpwffhn8g4"
-path="res://.godot/imported/tool_cabinet_Image_0.jpg-4c3db6428a6f5ad0c053e711006db59a.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "51e3807aee5386ddf1f85a3893cb1c62"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/furniture/tool_cabinet_Image_0.jpg"
-dest_files=["res://.godot/imported/tool_cabinet_Image_0.jpg-4c3db6428a6f5ad0c053e711006db59a.ctex"]
 
 [params]
 

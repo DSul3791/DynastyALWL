@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dtact06dn0fsg"
-path="res://.godot/imported/tobin.glb-68f94634c0bebf88fd2058615f84f5bc.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/character/Trainers/tobin.glb"
-dest_files=["res://.godot/imported/tobin.glb-68f94634c0bebf88fd2058615f84f5bc.scn"]
 
 [params]
 

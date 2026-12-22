@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dyu6egegbiud"
-path="res://.godot/imported/wild_garlic_seed.glb-0ab4bbf42117b9901f4f260535fca854.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/wild_garlic_seed.glb"
-dest_files=["res://.godot/imported/wild_garlic_seed.glb-0ab4bbf42117b9901f4f260535fca854.scn"]
 
 [params]
 

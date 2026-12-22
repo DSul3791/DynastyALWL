@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://de4xsftfnbj7c"
-path="res://.godot/imported/dune_grass_seed_Image_1.jpg-c6aee5c81a6590684a6ba2161a68e135.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "1ae5ba4372ecf1cd3b27623171d180e7"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/dune_grass_seed_Image_1.jpg"
-dest_files=["res://.godot/imported/dune_grass_seed_Image_1.jpg-c6aee5c81a6590684a6ba2161a68e135.ctex"]
 
 [params]
 

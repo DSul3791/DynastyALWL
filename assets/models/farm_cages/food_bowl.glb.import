@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dv06qdpn1ao5r"
-path="res://.godot/imported/food_bowl.glb-671271d600029dd5d93a5b2b0dfd38e6.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/farm_cages/food_bowl.glb"
-dest_files=["res://.godot/imported/food_bowl.glb-671271d600029dd5d93a5b2b0dfd38e6.scn"]
 
 [params]
 

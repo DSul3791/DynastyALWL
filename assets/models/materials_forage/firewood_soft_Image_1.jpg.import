@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bdeaauo7wmtu8"
-path="res://.godot/imported/firewood_soft_Image_1.jpg-5aa1c51f29942f88ea5852fc1d421952.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "19488faea793cf9cda0bce10ff17cb70"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/firewood_soft_Image_1.jpg"
-dest_files=["res://.godot/imported/firewood_soft_Image_1.jpg-5aa1c51f29942f88ea5852fc1d421952.ctex"]
 
 [params]
 

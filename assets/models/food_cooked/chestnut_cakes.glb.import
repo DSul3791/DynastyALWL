@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cyafgwx52n5ll"
-path="res://.godot/imported/chestnut_cakes.glb-f17c80c933d163943ab4611e0b5120ff.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/chestnut_cakes.glb"
-dest_files=["res://.godot/imported/chestnut_cakes.glb-f17c80c933d163943ab4611e0b5120ff.scn"]
 
 [params]
 

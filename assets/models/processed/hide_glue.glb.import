@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c5sfkhmicejiu"
-path="res://.godot/imported/hide_glue.glb-8f0682cbb7dde076d522da04765750ae.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/processed/hide_glue.glb"
-dest_files=["res://.godot/imported/hide_glue.glb-8f0682cbb7dde076d522da04765750ae.scn"]
 
 [params]
 

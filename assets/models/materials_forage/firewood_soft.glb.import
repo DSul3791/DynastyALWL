@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://jegych8p44m8"
-path="res://.godot/imported/firewood_soft.glb-d199098abdc4b1ce4254e6bf5392bafd.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/firewood_soft.glb"
-dest_files=["res://.godot/imported/firewood_soft.glb-d199098abdc4b1ce4254e6bf5392bafd.scn"]
 
 [params]
 

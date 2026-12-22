@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cfvtmw6nhydfr"
-path="res://.godot/imported/toggle.glb-ecb22464ac4099774286f8797decd083.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/hand_gear/toggle.glb"
-dest_files=["res://.godot/imported/toggle.glb-ecb22464ac4099774286f8797decd083.scn"]
 
 [params]
 

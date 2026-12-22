@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bw1ensi21i4co"
-path="res://.godot/imported/tanning_rack.glb-c70ca338e69784de3f9089483f0f88d5.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/stations_first/tanning_rack.glb"
-dest_files=["res://.godot/imported/tanning_rack.glb-c70ca338e69784de3f9089483f0f88d5.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dslj2642s6cf8"
-path="res://.godot/imported/floor_section.glb-cdad1aee7d18e8b7acdac22b14db47e6.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/building_wood/floor_section.glb"
-dest_files=["res://.godot/imported/floor_section.glb-cdad1aee7d18e8b7acdac22b14db47e6.scn"]
 
 [params]
 

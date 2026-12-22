@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://deu2v578bu2m7"
-path="res://.godot/imported/wooden_block_soft_large_Image_2.jpg-9178b99af67f086fbe8f4212cb5b9061.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "b473a8c2603682cc8269cf6d0f1c5cc5"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/wooden_block_soft_large_Image_2.jpg"
-dest_files=["res://.godot/imported/wooden_block_soft_large_Image_2.jpg-9178b99af67f086fbe8f4212cb5b9061.ctex"]
 
 [params]
 

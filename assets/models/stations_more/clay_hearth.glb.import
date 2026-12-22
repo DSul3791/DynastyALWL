@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://clgntu2g0snw6"
-path="res://.godot/imported/clay_hearth.glb-33e44bd03e1094f722a13eef950ab2fd.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/stations_more/clay_hearth.glb"
-dest_files=["res://.godot/imported/clay_hearth.glb-33e44bd03e1094f722a13eef950ab2fd.scn"]
 
 [params]
 

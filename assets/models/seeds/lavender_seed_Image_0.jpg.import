@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://beud5o7i8qxy5"
-path="res://.godot/imported/lavender_seed_Image_0.jpg-f61cf73c290430233852acfc9ab9d6a8.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "87942db96795a97d4b5ce955c8d04bb3"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/lavender_seed_Image_0.jpg"
-dest_files=["res://.godot/imported/lavender_seed_Image_0.jpg-f61cf73c290430233852acfc9ab9d6a8.ctex"]
 
 [params]
 

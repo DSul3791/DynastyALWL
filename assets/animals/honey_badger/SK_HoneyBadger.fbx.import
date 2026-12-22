@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://eohosrkt7kjd"
-path="res://.godot/imported/SK_HoneyBadger.fbx-8f6c6dfaff3765d55518a1db575ac5e9.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/honey_badger/SK_HoneyBadger.fbx"
-dest_files=["res://.godot/imported/SK_HoneyBadger.fbx-8f6c6dfaff3765d55518a1db575ac5e9.scn"]
 
 [params]
 

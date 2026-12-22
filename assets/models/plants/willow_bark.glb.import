@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dxbdjuy7djkyj"
-path="res://.godot/imported/willow_bark.glb-9910b47399b1d2d212429ed2dfe8dbea.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/willow_bark.glb"
-dest_files=["res://.godot/imported/willow_bark.glb-9910b47399b1d2d212429ed2dfe8dbea.scn"]
 
 [params]
 

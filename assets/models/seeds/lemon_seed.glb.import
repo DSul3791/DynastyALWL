@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://doudpq3esxk03"
-path="res://.godot/imported/lemon_seed.glb-590f43d20293c85fd1e25629b11c4678.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/lemon_seed.glb"
-dest_files=["res://.godot/imported/lemon_seed.glb-590f43d20293c85fd1e25629b11c4678.scn"]
 
 [params]
 

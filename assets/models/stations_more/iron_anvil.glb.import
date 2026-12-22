@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ctvn1naxbnctl"
-path="res://.godot/imported/iron_anvil.glb-00cfb71aa129933b6150e7b28f69e9f8.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/stations_more/iron_anvil.glb"
-dest_files=["res://.godot/imported/iron_anvil.glb-00cfb71aa129933b6150e7b28f69e9f8.scn"]
 
 [params]
 

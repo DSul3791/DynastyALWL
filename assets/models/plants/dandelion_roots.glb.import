@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://xvttbqruih0w"
-path="res://.godot/imported/dandelion_roots.glb-ba163adb65ee2905e465b738bda7ca3d.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/dandelion_roots.glb"
-dest_files=["res://.godot/imported/dandelion_roots.glb-ba163adb65ee2905e465b738bda7ca3d.scn"]
 
 [params]
 

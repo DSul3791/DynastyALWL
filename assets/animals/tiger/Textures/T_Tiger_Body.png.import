@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crxb2a5f62mll"
-path="res://.godot/imported/T_Tiger_Body.png-1c02a8edc2f29be5afc7a93c5586b8b5.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/tiger/Textures/T_Tiger_Body.png"
-dest_files=["res://.godot/imported/T_Tiger_Body.png-1c02a8edc2f29be5afc7a93c5586b8b5.ctex"]
 
 [params]
 

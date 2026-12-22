@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://drs5hjkfkucvy"
-path="res://.godot/imported/wicker_bird_cage_Image_2.jpg-85804a69429718f842c2edf8a1b08550.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "1bfaad74dcb7db6aa4afc2fcd7f4651a"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/farm_cages/wicker_bird_cage_Image_2.jpg"
-dest_files=["res://.godot/imported/wicker_bird_cage_Image_2.jpg-85804a69429718f842c2edf8a1b08550.ctex"]
 
 [params]
 

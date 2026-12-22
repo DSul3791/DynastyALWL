@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://twc0oef88slp"
-path="res://.godot/imported/sea_buckthorn_seed.glb-52dc2809d49cd4610281c9785346804e.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/sea_buckthorn_seed.glb"
-dest_files=["res://.godot/imported/sea_buckthorn_seed.glb-52dc2809d49cd4610281c9785346804e.scn"]
 
 [params]
 

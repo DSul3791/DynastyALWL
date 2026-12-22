@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://1h1redgfjcl6"
-path="res://.godot/imported/tin_ore.glb-934445bcd201bd4635b7921485af445d.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/resources_first/tin_ore.glb"
-dest_files=["res://.godot/imported/tin_ore.glb-934445bcd201bd4635b7921485af445d.scn"]
 
 [params]
 

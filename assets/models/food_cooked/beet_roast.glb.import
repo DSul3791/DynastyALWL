@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c0rsu4kgnjr8n"
-path="res://.godot/imported/beet_roast.glb-9cb147af8051683ef21768316c840d35.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/beet_roast.glb"
-dest_files=["res://.godot/imported/beet_roast.glb-9cb147af8051683ef21768316c840d35.scn"]
 
 [params]
 

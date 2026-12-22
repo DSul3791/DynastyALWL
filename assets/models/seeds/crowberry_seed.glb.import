@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b0wtsptpl5eb2"
-path="res://.godot/imported/crowberry_seed.glb-9b7c139b4026a8ca13b56dbcadb6bc0c.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/crowberry_seed.glb"
-dest_files=["res://.godot/imported/crowberry_seed.glb-9b7c139b4026a8ca13b56dbcadb6bc0c.scn"]
 
 [params]
 

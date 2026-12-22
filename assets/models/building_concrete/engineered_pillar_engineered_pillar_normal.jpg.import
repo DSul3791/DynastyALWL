@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://v86cj5unyg4b"
-path="res://.godot/imported/engineered_pillar_engineered_pillar_normal.jpg-cb3cd9fca62b36eedc8af3e9783e6a0d.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "584ed0253abc8c0f6bcde3f319d2059d"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_concrete/engineered_pillar_engineered_pillar_normal.jpg"
-dest_files=["res://.godot/imported/engineered_pillar_engineered_pillar_normal.jpg-cb3cd9fca62b36eedc8af3e9783e6a0d.ctex"]
 
 [params]
 

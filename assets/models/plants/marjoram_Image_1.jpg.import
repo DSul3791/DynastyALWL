@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://7yf46egv2nnw"
-path="res://.godot/imported/marjoram_Image_1.jpg-7c4201dfa5d1a761e8472c2eb72ed974.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "f2b1171e4318d027d1e2c12f87d78c13"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/marjoram_Image_1.jpg"
-dest_files=["res://.godot/imported/marjoram_Image_1.jpg-7c4201dfa5d1a761e8472c2eb72ed974.ctex"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bk82albpssh3q"
-path="res://.godot/imported/mint_Image_2.jpg-5a79628d7d694480f43c61edf120c72b.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "bd29889c203a01ab08a50ab954e0a56f"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/mint_Image_2.jpg"
-dest_files=["res://.godot/imported/mint_Image_2.jpg-5a79628d7d694480f43c61edf120c72b.ctex"]
 
 [params]
 

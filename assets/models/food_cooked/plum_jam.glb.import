@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://co66akyvrskvl"
-path="res://.godot/imported/plum_jam.glb-6b01b77f818b28a09cc35e2f46af5fe8.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/plum_jam.glb"
-dest_files=["res://.godot/imported/plum_jam.glb-6b01b77f818b28a09cc35e2f46af5fe8.scn"]
 
 [params]
 

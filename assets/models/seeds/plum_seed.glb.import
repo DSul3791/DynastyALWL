@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c16pu5ixhgygp"
-path="res://.godot/imported/plum_seed.glb-4ab4980d4263ff60d8c2f7b31938ff9d.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/plum_seed.glb"
-dest_files=["res://.godot/imported/plum_seed.glb-4ab4980d4263ff60d8c2f7b31938ff9d.scn"]
 
 [params]
 

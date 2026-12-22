@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ewelu0my8pjm"
-path="res://.godot/imported/chamomile_tea_Image_2.jpg-3b5b76cc5187f660f85e48818e8c14aa.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "4dc2d017ca0321d0b49554f6058c65e6"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/chamomile_tea_Image_2.jpg"
-dest_files=["res://.godot/imported/chamomile_tea_Image_2.jpg-3b5b76cc5187f660f85e48818e8c14aa.ctex"]
 
 [params]
 

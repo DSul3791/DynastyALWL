@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bsfvnjt1e6jgh"
-path="res://.godot/imported/fishing_spear_Image_1.jpg-2b658712226c90c6e33bb33a459744ae.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "884eafc329fb7d32faddbb017f7b25a4"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons/fishing_spear_Image_1.jpg"
-dest_files=["res://.godot/imported/fishing_spear_Image_1.jpg-2b658712226c90c6e33bb33a459744ae.ctex"]
 
 [params]
 

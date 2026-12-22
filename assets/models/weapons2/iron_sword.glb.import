@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b5n3reraec8xj"
-path="res://.godot/imported/iron_sword.glb-cf6dd25239934cabe61254551e46ff66.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/weapons2/iron_sword.glb"
-dest_files=["res://.godot/imported/iron_sword.glb-cf6dd25239934cabe61254551e46ff66.scn"]
 
 [params]
 

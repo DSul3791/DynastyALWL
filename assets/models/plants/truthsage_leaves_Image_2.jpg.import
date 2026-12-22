@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d036iekpb55fi"
-path="res://.godot/imported/truthsage_leaves_Image_2.jpg-fcd7e06cb19854fd70acf75f0425bf0e.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "15d987b16da880c6e4532eae18d46b79"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/truthsage_leaves_Image_2.jpg"
-dest_files=["res://.godot/imported/truthsage_leaves_Image_2.jpg-fcd7e06cb19854fd70acf75f0425bf0e.ctex"]
 
 [params]
 

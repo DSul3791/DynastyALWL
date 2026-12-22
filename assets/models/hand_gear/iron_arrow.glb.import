@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://vovsksg28rqd"
-path="res://.godot/imported/iron_arrow.glb-eeadf1826317c86884b0176cd917eaab.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/hand_gear/iron_arrow.glb"
-dest_files=["res://.godot/imported/iron_arrow.glb-eeadf1826317c86884b0176cd917eaab.scn"]
 
 [params]
 

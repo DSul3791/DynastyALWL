@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://68isg7v2f4im"
-path="res://.godot/imported/coal.glb-74443fed29be9483a962780343e92ad2.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/coal.glb"
-dest_files=["res://.godot/imported/coal.glb-74443fed29be9483a962780343e92ad2.scn"]
 
 [params]
 

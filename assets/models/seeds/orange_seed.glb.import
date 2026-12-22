@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dy8xcxvq1wiul"
-path="res://.godot/imported/orange_seed.glb-5c84fd631d01041b93bb90b8398c4d03.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/orange_seed.glb"
-dest_files=["res://.godot/imported/orange_seed.glb-5c84fd631d01041b93bb90b8398c4d03.scn"]
 
 [params]
 

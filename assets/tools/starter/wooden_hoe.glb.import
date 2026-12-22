@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bq4we3bhfcxw4"
-path="res://.godot/imported/wooden_hoe.glb-0cb2405d5ddfc6fbb84dfd1fb60ae4bc.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/tools/starter/wooden_hoe.glb"
-dest_files=["res://.godot/imported/wooden_hoe.glb-0cb2405d5ddfc6fbb84dfd1fb60ae4bc.scn"]
 
 [params]
 

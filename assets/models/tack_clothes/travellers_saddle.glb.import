@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c8amdadft6x6t"
-path="res://.godot/imported/travellers_saddle.glb-2fae98dde371427b7cdc82a4b244e112.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/travellers_saddle.glb"
-dest_files=["res://.godot/imported/travellers_saddle.glb-2fae98dde371427b7cdc82a4b244e112.scn"]
 
 [params]
 

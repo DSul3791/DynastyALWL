@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cxcow76mvt5v0"
-path="res://.godot/imported/sleetberry_seed.glb-b09dccb8c452ee09deca07cf86903075.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/sleetberry_seed.glb"
-dest_files=["res://.godot/imported/sleetberry_seed.glb-b09dccb8c452ee09deca07cf86903075.scn"]
 
 [params]
 

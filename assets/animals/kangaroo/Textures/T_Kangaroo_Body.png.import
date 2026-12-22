@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://deg0ok58j0gl4"
-path="res://.godot/imported/T_Kangaroo_Body.png-473a2099c7c931dc1aaba2f6875b3d76.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/kangaroo/Textures/T_Kangaroo_Body.png"
-dest_files=["res://.godot/imported/T_Kangaroo_Body.png-473a2099c7c931dc1aaba2f6875b3d76.ctex"]
 
 [params]
 

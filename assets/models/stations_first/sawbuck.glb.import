@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bb1seq8pkp3g1"
-path="res://.godot/imported/sawbuck.glb-5898bf0460a8cf22f4a349d5e1188e32.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/stations_first/sawbuck.glb"
-dest_files=["res://.godot/imported/sawbuck.glb-5898bf0460a8cf22f4a349d5e1188e32.scn"]
 
 [params]
 

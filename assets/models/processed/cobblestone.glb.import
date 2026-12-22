@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cxdvxv0gokt16"
-path="res://.godot/imported/cobblestone.glb-9c77c69fa5e511fa368cb3ea0db41562.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/processed/cobblestone.glb"
-dest_files=["res://.godot/imported/cobblestone.glb-9c77c69fa5e511fa368cb3ea0db41562.scn"]
 
 [params]
 

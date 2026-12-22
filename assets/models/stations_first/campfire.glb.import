@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cde1st2dnqbfp"
-path="res://.godot/imported/campfire.glb-517a5eda76344df7af49a41a3d7186da.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/stations_first/campfire.glb"
-dest_files=["res://.godot/imported/campfire.glb-517a5eda76344df7af49a41a3d7186da.scn"]
 
 [params]
 

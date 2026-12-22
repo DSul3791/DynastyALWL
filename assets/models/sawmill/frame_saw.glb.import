@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b42jqg3ymrq42"
-path="res://.godot/imported/frame_saw.glb-f662418d2ea20404ed87c8a1b2b396e8.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/sawmill/frame_saw.glb"
-dest_files=["res://.godot/imported/frame_saw.glb-f662418d2ea20404ed87c8a1b2b396e8.scn"]
 
 [params]
 

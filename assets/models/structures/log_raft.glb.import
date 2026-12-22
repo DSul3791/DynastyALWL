@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cnipnlh7q3uc0"
-path="res://.godot/imported/log_raft.glb-0a8c6a3a2925d671beb7aed53a907758.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/structures/log_raft.glb"
-dest_files=["res://.godot/imported/log_raft.glb-0a8c6a3a2925d671beb7aed53a907758.scn"]
 
 [params]
 

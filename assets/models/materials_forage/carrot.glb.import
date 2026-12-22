@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cjqx5apx0v7p8"
-path="res://.godot/imported/carrot.glb-c545624b6a3763a769d33347e58583db.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/carrot.glb"
-dest_files=["res://.godot/imported/carrot.glb-c545624b6a3763a769d33347e58583db.scn"]
 
 [params]
 

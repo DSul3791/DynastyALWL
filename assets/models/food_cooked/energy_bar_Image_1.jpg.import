@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dqqov7shite"
-path="res://.godot/imported/energy_bar_Image_1.jpg-753e1d2cc6914f070a6a78ac150cb1d0.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "3542fc98b3e20c6b4e2d8a4db2703979"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/energy_bar_Image_1.jpg"
-dest_files=["res://.godot/imported/energy_bar_Image_1.jpg-753e1d2cc6914f070a6a78ac150cb1d0.ctex"]
 
 [params]
 

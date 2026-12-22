@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bbpgj8xx8bmuw"
-path="res://.godot/imported/carved_stone_shingle.glb-8885acc00a46211fd0237fe7536af63a.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/processed/carved_stone_shingle.glb"
-dest_files=["res://.godot/imported/carved_stone_shingle.glb-8885acc00a46211fd0237fe7536af63a.scn"]
 
 [params]
 

@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cc8vaxbqo3ap"
-path="res://.godot/imported/T_Lion_Mane.png-281fab06c27a7154d7eb559787407b5e.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/lion/Textures/T_Lion_Mane.png"
-dest_files=["res://.godot/imported/T_Lion_Mane.png-281fab06c27a7154d7eb559787407b5e.ctex"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bwfpqs6owk1of"
-path="res://.godot/imported/obsidian.glb-6858bfc1067be8cb04864ff652c9131b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/obsidian.glb"
-dest_files=["res://.godot/imported/obsidian.glb-6858bfc1067be8cb04864ff652c9131b.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://1wscxmi6inhk"
-path="res://.godot/imported/log_roof_corner.glb-5427f75b5a3042f05883840b959179d5.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/building_log/log_roof_corner.glb"
-dest_files=["res://.godot/imported/log_roof_corner.glb-5427f75b5a3042f05883840b959179d5.scn"]
 
 [params]
 

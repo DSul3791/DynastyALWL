@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dsjb8p0o837w1"
-path="res://.godot/imported/wood_foundation.glb-7d8d0a1fdea612252106d10463d44fc5.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/building_wood/wood_foundation.glb"
-dest_files=["res://.godot/imported/wood_foundation.glb-7d8d0a1fdea612252106d10463d44fc5.scn"]
 
 [params]
 

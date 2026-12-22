@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dj5ed52pxo1x6"
-path="res://.godot/imported/stone_roof_corner_65.glb-50a1ecec60cc536ee557e86d509dd091.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/building_stone/stone_roof_corner_65.glb"
-dest_files=["res://.godot/imported/stone_roof_corner_65.glb-50a1ecec60cc536ee557e86d509dd091.scn"]
 
 [params]
 

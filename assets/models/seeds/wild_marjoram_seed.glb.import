@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://65d2wsg2g41w"
-path="res://.godot/imported/wild_marjoram_seed.glb-0ffbde85fc2d87d4ab73128528ec8ddb.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/wild_marjoram_seed.glb"
-dest_files=["res://.godot/imported/wild_marjoram_seed.glb-0ffbde85fc2d87d4ab73128528ec8ddb.scn"]
 
 [params]
 

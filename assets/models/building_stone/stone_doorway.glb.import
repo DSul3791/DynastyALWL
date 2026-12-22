@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cgubee1dc0y0d"
-path="res://.godot/imported/stone_doorway.glb-1bd03d7f1805eb6f445570b48bb93e7c.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/building_stone/stone_doorway.glb"
-dest_files=["res://.godot/imported/stone_doorway.glb-1bd03d7f1805eb6f445570b48bb93e7c.scn"]
 
 [params]
 

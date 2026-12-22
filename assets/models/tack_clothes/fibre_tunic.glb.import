@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cv2jty4n82vx4"
-path="res://.godot/imported/fibre_tunic.glb-869396dfcea722a99a0f3dcdd4f8279f.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/fibre_tunic.glb"
-dest_files=["res://.godot/imported/fibre_tunic.glb-869396dfcea722a99a0f3dcdd4f8279f.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://xix307nw7ov6"
-path="res://.godot/imported/roof_section_65_roof_section_65_normal.jpg-03bcb4b981ff948bff47756e02f7ef1c.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "6cb5937aa8b8f63501add517a4a5ffb7"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_wood/roof_section_65_roof_section_65_normal.jpg"
-dest_files=["res://.godot/imported/roof_section_65_roof_section_65_normal.jpg-03bcb4b981ff948bff47756e02f7ef1c.ctex"]
 
 [params]
 

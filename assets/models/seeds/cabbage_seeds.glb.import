@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b4id4cl18lptf"
-path="res://.godot/imported/cabbage_seeds.glb-f5fd3881f2e46e41a9a68c52c759823d.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/cabbage_seeds.glb"
-dest_files=["res://.godot/imported/cabbage_seeds.glb-f5fd3881f2e46e41a9a68c52c759823d.scn"]
 
 [params]
 

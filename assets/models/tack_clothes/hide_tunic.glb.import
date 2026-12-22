@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dc0tuosm5tq70"
-path="res://.godot/imported/hide_tunic.glb-ec3c261438f63b5d875e017f82c459d4.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/hide_tunic.glb"
-dest_files=["res://.godot/imported/hide_tunic.glb-ec3c261438f63b5d875e017f82c459d4.scn"]
 
 [params]
 

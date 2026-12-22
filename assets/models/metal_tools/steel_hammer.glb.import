@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b5ew37y1fvc43"
-path="res://.godot/imported/steel_hammer.glb-89a00fbffb7898a4d75c639cbc8e0106.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/metal_tools/steel_hammer.glb"
-dest_files=["res://.godot/imported/steel_hammer.glb-89a00fbffb7898a4d75c639cbc8e0106.scn"]
 
 [params]
 

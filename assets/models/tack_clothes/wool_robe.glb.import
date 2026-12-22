@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dv61hexiu1ou8"
-path="res://.godot/imported/wool_robe.glb-027e4b47d9ed0b6faef6f9b95ac5240e.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/wool_robe.glb"
-dest_files=["res://.godot/imported/wool_robe.glb-027e4b47d9ed0b6faef6f9b95ac5240e.scn"]
 
 [params]
 

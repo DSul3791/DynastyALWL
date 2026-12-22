@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://yuogqcbsiktt"
-path="res://.godot/imported/salt.glb-53733a9a68d272f54b860f80e84b2d46.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/salt.glb"
-dest_files=["res://.godot/imported/salt.glb-53733a9a68d272f54b860f80e84b2d46.scn"]
 
 [params]
 

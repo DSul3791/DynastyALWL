@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://xx0kwvnfsds1"
-path="res://.godot/imported/alder_cones_Image_1.jpg-433be6e47730de2835777910e5b2067b.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "8c757179ae94d1bae95ae28844c21a28"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/alder_cones_Image_1.jpg"
-dest_files=["res://.godot/imported/alder_cones_Image_1.jpg-433be6e47730de2835777910e5b2067b.ctex"]
 
 [params]
 

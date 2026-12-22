@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dcy4j0osmwsln"
-path="res://.godot/imported/mushrooms.glb-c8bbee815facbf14be89a74b2b142890.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/mushrooms.glb"
-dest_files=["res://.godot/imported/mushrooms.glb-c8bbee815facbf14be89a74b2b142890.scn"]
 
 [params]
 

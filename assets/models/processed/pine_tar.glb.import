@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c3d7382b3ggo"
-path="res://.godot/imported/pine_tar.glb-18d3952cc1a76d0360a19c4e9d9bbc52.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/processed/pine_tar.glb"
-dest_files=["res://.godot/imported/pine_tar.glb-18d3952cc1a76d0360a19c4e9d9bbc52.scn"]
 
 [params]
 

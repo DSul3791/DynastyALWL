@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dxgdh02m3qbj1"
-path="res://.godot/imported/brinebells.glb-4b2185a72e6040c33f51574cd06d57da.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/brinebells.glb"
-dest_files=["res://.godot/imported/brinebells.glb-4b2185a72e6040c33f51574cd06d57da.scn"]
 
 [params]
 

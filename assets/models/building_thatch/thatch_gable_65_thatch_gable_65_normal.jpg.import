@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://23jktmcx6rx7"
-path="res://.godot/imported/thatch_gable_65_thatch_gable_65_normal.jpg-262c6ecbec0e24c03d6a0ee352840d4e.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "e54d4d0641c68f75f3b0873382c535ef"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_thatch/thatch_gable_65_thatch_gable_65_normal.jpg"
-dest_files=["res://.godot/imported/thatch_gable_65_thatch_gable_65_normal.jpg-262c6ecbec0e24c03d6a0ee352840d4e.ctex"]
 
 [params]
 

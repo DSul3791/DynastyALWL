@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bjt6kqc3s4bsp"
-path="res://.godot/imported/apple_keeping_seed_Image_2.jpg-edb22f2b1a28f6ffe32184c66120b571.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "f0abd9421720dd3e76692fb1795ed08b"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/apple_keeping_seed_Image_2.jpg"
-dest_files=["res://.godot/imported/apple_keeping_seed_Image_2.jpg-edb22f2b1a28f6ffe32184c66120b571.ctex"]
 
 [params]
 

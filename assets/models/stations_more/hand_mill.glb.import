@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://7bn2svuewmeo"
-path="res://.godot/imported/hand_mill.glb-bd2a93f940bfc98a42360193ec8dd67c.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/stations_more/hand_mill.glb"
-dest_files=["res://.godot/imported/hand_mill.glb-bd2a93f940bfc98a42360193ec8dd67c.scn"]
 
 [params]
 

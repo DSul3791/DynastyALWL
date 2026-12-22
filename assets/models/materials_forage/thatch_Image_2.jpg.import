@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://coe4me600is2x"
-path="res://.godot/imported/thatch_Image_2.jpg-50bf2dc7b1f3a663d2639d56c15b0be4.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "c782914bdb285799e8d2a1fff73f992a"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/thatch_Image_2.jpg"
-dest_files=["res://.godot/imported/thatch_Image_2.jpg-50bf2dc7b1f3a663d2639d56c15b0be4.ctex"]
 
 [params]
 

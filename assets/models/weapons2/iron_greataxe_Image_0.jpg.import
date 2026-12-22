@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bnrigwfv63d1l"
-path="res://.godot/imported/iron_greataxe_Image_0.jpg-b1fd0a6ba7845f9b4f3cf87bb0c8c3f8.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "e48ce3f4ad14d6c3aac9e871cc061fc9"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons2/iron_greataxe_Image_0.jpg"
-dest_files=["res://.godot/imported/iron_greataxe_Image_0.jpg-b1fd0a6ba7845f9b4f3cf87bb0c8c3f8.ctex"]
 
 [params]
 

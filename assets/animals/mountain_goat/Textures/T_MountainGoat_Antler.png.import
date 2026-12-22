@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cxmo827y1xai1"
-path="res://.godot/imported/T_MountainGoat_Antler.png-ac16ec200696487c3021da8027d4c83d.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/mountain_goat/Textures/T_MountainGoat_Antler.png"
-dest_files=["res://.godot/imported/T_MountainGoat_Antler.png-ac16ec200696487c3021da8027d4c83d.ctex"]
 
 [params]
 

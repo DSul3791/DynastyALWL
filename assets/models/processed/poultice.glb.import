@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b64kbixouncl"
-path="res://.godot/imported/poultice.glb-79ebc8cf1e44b99f11f291975eab62ff.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/processed/poultice.glb"
-dest_files=["res://.godot/imported/poultice.glb-79ebc8cf1e44b99f11f291975eab62ff.scn"]
 
 [params]
 

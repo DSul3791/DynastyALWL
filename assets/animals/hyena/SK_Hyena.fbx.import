@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cojbjlviv7pnq"
-path="res://.godot/imported/SK_Hyena.fbx-9f9ecd6bd24c7d320950b04eb3356666.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/hyena/SK_Hyena.fbx"
-dest_files=["res://.godot/imported/SK_Hyena.fbx-9f9ecd6bd24c7d320950b04eb3356666.scn"]
 
 [params]
 

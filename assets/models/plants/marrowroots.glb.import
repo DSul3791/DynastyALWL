@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ci6wup0egwpul"
-path="res://.godot/imported/marrowroots.glb-25b2385373a840f3383326abd86d5f7a.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/marrowroots.glb"
-dest_files=["res://.godot/imported/marrowroots.glb-25b2385373a840f3383326abd86d5f7a.scn"]
 
 [params]
 

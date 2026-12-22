@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d1y7l12vf4hoj"
-path="res://.godot/imported/reinforced_wagon_wheel.glb-6865d69b75efbc2ef780e9fd3df41380.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/reinforced_wagon_wheel.glb"
-dest_files=["res://.godot/imported/reinforced_wagon_wheel.glb-6865d69b75efbc2ef780e9fd3df41380.scn"]
 
 [params]
 

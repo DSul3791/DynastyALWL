@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cjj1dwecmfyoa"
-path="res://.godot/imported/wool_mittens.glb-c7baf534819c544ebc9e1fab657cf336.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/wool_mittens.glb"
-dest_files=["res://.godot/imported/wool_mittens.glb-c7baf534819c544ebc9e1fab657cf336.scn"]
 
 [params]
 

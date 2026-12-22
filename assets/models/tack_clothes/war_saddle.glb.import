@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://eo7cdod851d1"
-path="res://.godot/imported/war_saddle.glb-42f70078cf933e6c2d61fa6ef307088c.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/war_saddle.glb"
-dest_files=["res://.godot/imported/war_saddle.glb-42f70078cf933e6c2d61fa6ef307088c.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ig720q2jcoy5"
-path="res://.godot/imported/acorn_mash.glb-41f16cc4cd36596360fbef42766026ba.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/acorn_mash.glb"
-dest_files=["res://.godot/imported/acorn_mash.glb-41f16cc4cd36596360fbef42766026ba.scn"]
 
 [params]
 

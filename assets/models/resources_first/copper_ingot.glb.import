@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bnajk8ll36lcp"
-path="res://.godot/imported/copper_ingot.glb-aa3a8b6dc4656907ae29009ab20c0622.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/resources_first/copper_ingot.glb"
-dest_files=["res://.godot/imported/copper_ingot.glb-aa3a8b6dc4656907ae29009ab20c0622.scn"]
 
 [params]
 

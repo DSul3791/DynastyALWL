@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cg5o35oqsj5pq"
-path="res://.godot/imported/onion_seeds.glb-686d21a1d0cc0c563221bce84b8492a5.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/onion_seeds.glb"
-dest_files=["res://.godot/imported/onion_seeds.glb-686d21a1d0cc0c563221bce84b8492a5.scn"]
 
 [params]
 

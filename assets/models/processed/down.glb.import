@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cnqked6t7j6p0"
-path="res://.godot/imported/down.glb-df76e526cd78df0c7e121e4483a4243b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/processed/down.glb"
-dest_files=["res://.godot/imported/down.glb-df76e526cd78df0c7e121e4483a4243b.scn"]
 
 [params]
 

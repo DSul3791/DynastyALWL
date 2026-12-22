@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dpxxexwx50hod"
-path="res://.godot/imported/bone_club.glb-0dfdd700483a664482f15e14b02e655f.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/weapons/bone_club.glb"
-dest_files=["res://.godot/imported/bone_club.glb-0dfdd700483a664482f15e14b02e655f.scn"]
 
 [params]
 

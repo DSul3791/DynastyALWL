@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bca8ug25onyi2"
-path="res://.godot/imported/SK_AmericanMink.fbx-ac986ac8f16b6a1fb5b363ee0c7b3966.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/mink/SK_AmericanMink.fbx"
-dest_files=["res://.godot/imported/SK_AmericanMink.fbx-ac986ac8f16b6a1fb5b363ee0c7b3966.scn"]
 
 [params]
 

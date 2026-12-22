@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cynfy66c3di72"
-path="res://.godot/imported/olive_seed_Image_0.jpg-677c4c4a60ca85ece94715e9d02d05c3.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "1b1bb0cbde1bf7750d182d314c756720"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/olive_seed_Image_0.jpg"
-dest_files=["res://.godot/imported/olive_seed_Image_0.jpg-677c4c4a60ca85ece94715e9d02d05c3.ctex"]
 
 [params]
 

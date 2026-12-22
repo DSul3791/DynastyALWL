@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cjrk4w0ywssd7"
-path="res://.godot/imported/apple_pie_Image_0.jpg-a1e222943996cac0ecfcdcaf038813df.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "24e478947425829e49be6fc0ceff2546"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/apple_pie_Image_0.jpg"
-dest_files=["res://.godot/imported/apple_pie_Image_0.jpg-a1e222943996cac0ecfcdcaf038813df.ctex"]
 
 [params]
 

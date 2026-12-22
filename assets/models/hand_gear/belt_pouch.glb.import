@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://rqduddihjdk"
-path="res://.godot/imported/belt_pouch.glb-d5fd41685508dee61406f6ec8adc4fee.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/hand_gear/belt_pouch.glb"
-dest_files=["res://.godot/imported/belt_pouch.glb-d5fd41685508dee61406f6ec8adc4fee.scn"]
 
 [params]
 

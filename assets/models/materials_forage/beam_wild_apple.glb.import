@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cx7e52e8n3ba4"
-path="res://.godot/imported/beam_wild_apple.glb-42e36598432dce9b2772616b2b4404a5.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_wild_apple.glb"
-dest_files=["res://.godot/imported/beam_wild_apple.glb-42e36598432dce9b2772616b2b4404a5.scn"]
 
 [params]
 

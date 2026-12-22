@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cokpnxqic6gpo"
-path="res://.godot/imported/saw_blade_Image_0.jpg-f8b0737ff31d1d66646e9d766ecab582.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "58e86129b40c14c26b80344df3725f95"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/saw_blade_Image_0.jpg"
-dest_files=["res://.godot/imported/saw_blade_Image_0.jpg-f8b0737ff31d1d66646e9d766ecab582.ctex"]
 
 [params]
 

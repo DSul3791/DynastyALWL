@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ci3jb7hnlrkvp"
-path="res://.godot/imported/brick_gable_brick_gable_normal.jpg-5c72619c532e852991c5c33fe551af51.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "36788e3411ddbbda7e442e9300382547"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_brick/brick_gable_brick_gable_normal.jpg"
-dest_files=["res://.godot/imported/brick_gable_brick_gable_normal.jpg-5c72619c532e852991c5c33fe551af51.ctex"]
 
 [params]
 

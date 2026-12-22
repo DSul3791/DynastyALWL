@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://27u611mgq6j0"
-path="res://.godot/imported/raspberries.glb-ee53282c1630715b778c7b1f844b1959.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/raspberries.glb"
-dest_files=["res://.godot/imported/raspberries.glb-ee53282c1630715b778c7b1f844b1959.scn"]
 
 [params]
 

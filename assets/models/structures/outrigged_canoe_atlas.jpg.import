@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cxhw1rrmg36ff"
-path="res://.godot/imported/outrigged_canoe_atlas.jpg-5d4f4d6ef47eb1afdf9f3252f2df9288.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "f539df4832d842becdc3f1901188a867"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/structures/outrigged_canoe_atlas.jpg"
-dest_files=["res://.godot/imported/outrigged_canoe_atlas.jpg-5d4f4d6ef47eb1afdf9f3252f2df9288.ctex"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bkrlrwkrpv5we"
-path="res://.godot/imported/stone_shovel_Image_1.png-c30c59356e250c5370bc5c9a2cf9f1c5.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "3be49eea83bdae3a3ed3655468232f05"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/stone_shovel_Image_1.png"
-dest_files=["res://.godot/imported/stone_shovel_Image_1.png-c30c59356e250c5370bc5c9a2cf9f1c5.ctex"]
 
 [params]
 

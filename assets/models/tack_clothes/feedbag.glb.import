@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c0mgrfalv1i4d"
-path="res://.godot/imported/feedbag.glb-14545d7839f813e68365488aced81ab9.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/feedbag.glb"
-dest_files=["res://.godot/imported/feedbag.glb-14545d7839f813e68365488aced81ab9.scn"]
 
 [params]
 

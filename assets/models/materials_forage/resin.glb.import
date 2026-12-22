@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://0tx8cixt51yb"
-path="res://.godot/imported/resin.glb-84731d680479ab7b4a1aff082c918fc6.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/resin.glb"
-dest_files=["res://.godot/imported/resin.glb-84731d680479ab7b4a1aff082c918fc6.scn"]
 
 [params]
 

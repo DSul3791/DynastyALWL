@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://brhhnfh3r4mkf"
-path="res://.godot/imported/frostglass_petals_Image_0.jpg-637c9701ac5f8615ad7733026a4a14c6.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "98c998090e9b3f0d0b4cc7a3e5984f63"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/frostglass_petals_Image_0.jpg"
-dest_files=["res://.godot/imported/frostglass_petals_Image_0.jpg-637c9701ac5f8615ad7733026a4a14c6.ctex"]
 
 [params]
 

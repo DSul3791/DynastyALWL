@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c1byjiai10c58"
-path="res://.godot/imported/steel_plate_barding.glb-2d5b8734300ef89f31f65f23d43756a5.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/steel_plate_barding.glb"
-dest_files=["res://.godot/imported/steel_plate_barding.glb-2d5b8734300ef89f31f65f23d43756a5.scn"]
 
 [params]
 

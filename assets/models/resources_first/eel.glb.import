@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ca6bf5hhu57f1"
-path="res://.godot/imported/eel.glb-699a9208fd8aaf95c7a4c7074aa810d6.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/resources_first/eel.glb"
-dest_files=["res://.godot/imported/eel.glb-699a9208fd8aaf95c7a4c7074aa810d6.scn"]
 
 [params]
 

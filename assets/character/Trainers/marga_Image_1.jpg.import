@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bl0fc88jipdd0"
-path="res://.godot/imported/marga_Image_1.jpg-ef4c89c85223c51eb41940a368592f39.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "eb205983b49839a80992cf04cdce841e"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Trainers/marga_Image_1.jpg"
-dest_files=["res://.godot/imported/marga_Image_1.jpg-ef4c89c85223c51eb41940a368592f39.ctex"]
 
 [params]
 

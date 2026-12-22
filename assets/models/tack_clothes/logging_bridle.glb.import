@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dwhoxsl3u2qby"
-path="res://.godot/imported/logging_bridle.glb-ff3dc998821ae8161f26f5a288e50cfb.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/logging_bridle.glb"
-dest_files=["res://.godot/imported/logging_bridle.glb-ff3dc998821ae8161f26f5a288e50cfb.scn"]
 
 [params]
 

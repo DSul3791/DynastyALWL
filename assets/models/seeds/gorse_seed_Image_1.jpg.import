@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ratrmatxa2yw"
-path="res://.godot/imported/gorse_seed_Image_1.jpg-8d636565b7114f4c91c929fcc808eb07.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "754f917e0a762e938986117e5d5738c6"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/gorse_seed_Image_1.jpg"
-dest_files=["res://.godot/imported/gorse_seed_Image_1.jpg-8d636565b7114f4c91c929fcc808eb07.ctex"]
 
 [params]
 

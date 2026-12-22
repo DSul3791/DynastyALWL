@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bw2s12k31tfm5"
-path="res://.godot/imported/sorrel_leaves.glb-edb73b7b29255022e7a9bef26d725930.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/sorrel_leaves.glb"
-dest_files=["res://.godot/imported/sorrel_leaves.glb-edb73b7b29255022e7a9bef26d725930.scn"]
 
 [params]
 

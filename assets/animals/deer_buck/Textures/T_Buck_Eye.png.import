@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bmgf5buhr68ev"
-path="res://.godot/imported/T_Buck_Eye.png-29818fe7fe8fd21cd961c1822db1e10f.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/deer_buck/Textures/T_Buck_Eye.png"
-dest_files=["res://.godot/imported/T_Buck_Eye.png-29818fe7fe8fd21cd961c1822db1e10f.ctex"]
 
 [params]
 

@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cwa8k04ulwi73"
-path="res://.godot/imported/T_Lynx_Cards.png-6ae85783b8af5f30d74d0258e4f77d70.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/lynx/Textures/T_Lynx_Cards.png"
-dest_files=["res://.godot/imported/T_Lynx_Cards.png-6ae85783b8af5f30d74d0258e4f77d70.ctex"]
 
 [params]
 

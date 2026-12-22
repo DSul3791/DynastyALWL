@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://qd5uerjgnobr"
-path="res://.godot/imported/anchovy_Image_1.jpg-75da5bbb8c4dcd46a623b231594cc488.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "82050ca677446c67cda57ec06f3d43e9"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/anchovy/anchovy_Image_1.jpg"
-dest_files=["res://.godot/imported/anchovy_Image_1.jpg-75da5bbb8c4dcd46a623b231594cc488.ctex"]
 
 [params]
 

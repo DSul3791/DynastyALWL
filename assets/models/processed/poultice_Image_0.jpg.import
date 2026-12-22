@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c660ibn31tnw1"
-path="res://.godot/imported/poultice_Image_0.jpg-689c37cc328b047636aedeba9f8bebb8.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "4a98755faedad2b58f32b9aed8c3d36d"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/poultice_Image_0.jpg"
-dest_files=["res://.godot/imported/poultice_Image_0.jpg-689c37cc328b047636aedeba9f8bebb8.ctex"]
 
 [params]
 

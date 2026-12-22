@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d2dakoolx6kpu"
-path="res://.godot/imported/humpback_whale.glb-ce5a8134f3669c61ff0ff3a9d2fd5ed2.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/humpback_whale/humpback_whale.glb"
-dest_files=["res://.godot/imported/humpback_whale.glb-ce5a8134f3669c61ff0ff3a9d2fd5ed2.scn"]
 
 [params]
 

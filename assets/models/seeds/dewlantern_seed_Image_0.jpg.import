@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://51ggv5h3mkka"
-path="res://.godot/imported/dewlantern_seed_Image_0.jpg-8989200b871e3fae4b498d81f1dd2c27.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "95ceb7b54b4f4125bade86c340a0c471"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/dewlantern_seed_Image_0.jpg"
-dest_files=["res://.godot/imported/dewlantern_seed_Image_0.jpg-8989200b871e3fae4b498d81f1dd2c27.ctex"]
 
 [params]
 

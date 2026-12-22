@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://baj3rro6xgq80"
-path="res://.godot/imported/SK_Racoon.fbx-b1696dab3ea8cafb0f7d4c885d90044f.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/raccoon/SK_Racoon.fbx"
-dest_files=["res://.godot/imported/SK_Racoon.fbx-b1696dab3ea8cafb0f7d4c885d90044f.scn"]
 
 [params]
 

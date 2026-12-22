@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bfk8gd0evwnhs"
-path="res://.godot/imported/vespertilio.glb-d45f2a48aa70ceb389dcdb2d320e3b00.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/vespertilio/vespertilio.glb"
-dest_files=["res://.godot/imported/vespertilio.glb-d45f2a48aa70ceb389dcdb2d320e3b00.scn"]
 
 [params]
 

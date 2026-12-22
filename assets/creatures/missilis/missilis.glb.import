@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bx5s3udkg8qnm"
-path="res://.godot/imported/missilis.glb-8c47729d55816380fd86ba76ed887547.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/missilis/missilis.glb"
-dest_files=["res://.godot/imported/missilis.glb-8c47729d55816380fd86ba76ed887547.scn"]
 
 [params]
 

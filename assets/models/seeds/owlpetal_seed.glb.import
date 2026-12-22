@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://1pgq5pjymdhu"
-path="res://.godot/imported/owlpetal_seed.glb-b497c68d863c596f556869ff54234c54.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/owlpetal_seed.glb"
-dest_files=["res://.godot/imported/owlpetal_seed.glb-b497c68d863c596f556869ff54234c54.scn"]
 
 [params]
 

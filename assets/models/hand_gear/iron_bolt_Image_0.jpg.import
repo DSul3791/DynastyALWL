@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c3p50871ef2bd"
-path="res://.godot/imported/iron_bolt_Image_0.jpg-e141a2e645f891f331dbadc80943edb4.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "d72fded2ac18346a2ea8fc3b01f5c129"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/iron_bolt_Image_0.jpg"
-dest_files=["res://.godot/imported/iron_bolt_Image_0.jpg-e141a2e645f891f331dbadc80943edb4.ctex"]
 
 [params]
 

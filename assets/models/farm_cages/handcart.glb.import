@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://com5o2bkyj7gt"
-path="res://.godot/imported/handcart.glb-cacbee6ed4da9637e74f6d562856f508.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/farm_cages/handcart.glb"
-dest_files=["res://.godot/imported/handcart.glb-cacbee6ed4da9637e74f6d562856f508.scn"]
 
 [params]
 

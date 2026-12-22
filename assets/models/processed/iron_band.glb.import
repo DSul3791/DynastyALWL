@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ow7mffl0d4a6"
-path="res://.godot/imported/iron_band.glb-549c4d0f123fe11af6db988d8487c8a2.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/processed/iron_band.glb"
-dest_files=["res://.godot/imported/iron_band.glb-549c4d0f123fe11af6db988d8487c8a2.scn"]
 
 [params]
 

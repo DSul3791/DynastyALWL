@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://2obfblnb7k8e"
-path="res://.godot/imported/bronze_axe.glb-87d8074ff20b1a2c7af608f4b21c261f.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/metal_tools/bronze_axe.glb"
-dest_files=["res://.godot/imported/bronze_axe.glb-87d8074ff20b1a2c7af608f4b21c261f.scn"]
 
 [params]
 

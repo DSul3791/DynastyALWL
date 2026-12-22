@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://pj5l30w3qyn5"
-path="res://.godot/imported/sevenyear_lily_seed.glb-38471188b6d149271998d116d40ee887.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/sevenyear_lily_seed.glb"
-dest_files=["res://.godot/imported/sevenyear_lily_seed.glb-38471188b6d149271998d116d40ee887.scn"]
 
 [params]
 

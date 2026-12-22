@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dxdr7buujcj7a"
-path="res://.godot/imported/tidecrown_seed_Image_2.jpg-0215e56ea5fa61f23914fc70e37d895f.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "84992c0ad2ffb50ad0a6adfdd3c52e19"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/tidecrown_seed_Image_2.jpg"
-dest_files=["res://.godot/imported/tidecrown_seed_Image_2.jpg-0215e56ea5fa61f23914fc70e37d895f.ctex"]
 
 [params]
 

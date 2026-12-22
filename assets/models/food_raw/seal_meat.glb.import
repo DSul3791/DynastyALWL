@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cefldshj01lxy"
-path="res://.godot/imported/seal_meat.glb-a449a1602fd3768a958dac5976d8b48d.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_raw/seal_meat.glb"
-dest_files=["res://.godot/imported/seal_meat.glb-a449a1602fd3768a958dac5976d8b48d.scn"]
 
 [params]
 

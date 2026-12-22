@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cni5hrhconh3o"
-path="res://.godot/imported/ornate_table.glb-6d03fc5e331867db8887735100653759.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/furniture/ornate_table.glb"
-dest_files=["res://.godot/imported/ornate_table.glb-6d03fc5e331867db8887735100653759.scn"]
 
 [params]
 

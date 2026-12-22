@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bweaaktdwg1j7"
-path="res://.godot/imported/fibre_shoulder_bag_Image_1.jpg-e91221aecd4c11913c4f6e26b782805b.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "5127a17f5b0f588027bc790940ff9158"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/fibre_shoulder_bag_Image_1.jpg"
-dest_files=["res://.godot/imported/fibre_shoulder_bag_Image_1.jpg-e91221aecd4c11913c4f6e26b782805b.ctex"]
 
 [params]
 

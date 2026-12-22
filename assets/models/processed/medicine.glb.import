@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://703b4cdm2qvi"
-path="res://.godot/imported/medicine.glb-5e8bc7f4c6ca199911468f67f29126ba.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/processed/medicine.glb"
-dest_files=["res://.godot/imported/medicine.glb-5e8bc7f4c6ca199911468f67f29126ba.scn"]
 
 [params]
 

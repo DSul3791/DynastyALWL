@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://h3t3n86lvhaa"
-path="res://.godot/imported/herbs_Image_0.jpg-04412d51773455f79f338710be590f16.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "71848601d544a8cb8f07083e4eadf9f5"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/herbs_Image_0.jpg"
-dest_files=["res://.godot/imported/herbs_Image_0.jpg-04412d51773455f79f338710be590f16.ctex"]
 
 [params]
 

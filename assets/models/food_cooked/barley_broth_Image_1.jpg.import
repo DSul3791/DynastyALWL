@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b21trlvhx080n"
-path="res://.godot/imported/barley_broth_Image_1.jpg-72681841b9231d1678ee8dfc8a49c75d.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "effc67b849a015ff4749c921e961cb87"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/barley_broth_Image_1.jpg"
-dest_files=["res://.godot/imported/barley_broth_Image_1.jpg-72681841b9231d1678ee8dfc8a49c75d.ctex"]
 
 [params]
 

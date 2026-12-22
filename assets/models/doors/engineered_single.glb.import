@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://lt53vut2rg7v"
-path="res://.godot/imported/engineered_single.glb-d28eebe32568d043b1e835812510a117.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/doors/engineered_single.glb"
-dest_files=["res://.godot/imported/engineered_single.glb-d28eebe32568d043b1e835812510a117.scn"]
 
 [params]
 

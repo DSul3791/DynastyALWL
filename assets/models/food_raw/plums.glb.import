@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c1x5rsun0emj"
-path="res://.godot/imported/plums.glb-df089afc67636f94aaf3dc454e227156.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_raw/plums.glb"
-dest_files=["res://.godot/imported/plums.glb-df089afc67636f94aaf3dc454e227156.scn"]
 
 [params]
 

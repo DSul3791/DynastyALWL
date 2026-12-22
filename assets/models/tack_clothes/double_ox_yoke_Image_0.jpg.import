@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://547lgdl03roa"
-path="res://.godot/imported/double_ox_yoke_Image_0.jpg-236c8d4401a77872f2736336846d1680.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "d1b9e3d98c843edff6a026ed471a4d36"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/double_ox_yoke_Image_0.jpg"
-dest_files=["res://.godot/imported/double_ox_yoke_Image_0.jpg-236c8d4401a77872f2736336846d1680.ctex"]
 
 [params]
 

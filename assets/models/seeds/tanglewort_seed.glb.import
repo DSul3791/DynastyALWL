@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d3ew13om23nrm"
-path="res://.godot/imported/tanglewort_seed.glb-0ea0e4e5f570e749aaa39cddd61969ae.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/tanglewort_seed.glb"
-dest_files=["res://.godot/imported/tanglewort_seed.glb-0ea0e4e5f570e749aaa39cddd61969ae.scn"]
 
 [params]
 

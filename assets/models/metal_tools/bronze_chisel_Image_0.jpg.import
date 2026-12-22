@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cr2p27t0sjahr"
-path="res://.godot/imported/bronze_chisel_Image_0.jpg-3c2a6d03ac4b4d997d4871d139a3efff.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "881cafda681e8f5f5cad57097efaad2d"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/metal_tools/bronze_chisel_Image_0.jpg"
-dest_files=["res://.godot/imported/bronze_chisel_Image_0.jpg-3c2a6d03ac4b4d997d4871d139a3efff.ctex"]
 
 [params]
 

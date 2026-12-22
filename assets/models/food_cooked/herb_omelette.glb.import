@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://y5cr2hfhf87"
-path="res://.godot/imported/herb_omelette.glb-8c81ba4be42920bd534ba56fc8ec6d36.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/herb_omelette.glb"
-dest_files=["res://.godot/imported/herb_omelette.glb-8c81ba4be42920bd534ba56fc8ec6d36.scn"]
 
 [params]
 

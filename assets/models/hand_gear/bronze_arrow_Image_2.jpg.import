@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://5dajr877b3n5"
-path="res://.godot/imported/bronze_arrow_Image_2.jpg-66bd3ee4cfdd839332c31871c78197e7.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "285aab6bc9896dd77702b2da851ce115"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/bronze_arrow_Image_2.jpg"
-dest_files=["res://.godot/imported/bronze_arrow_Image_2.jpg-66bd3ee4cfdd839332c31871c78197e7.ctex"]
 
 [params]
 

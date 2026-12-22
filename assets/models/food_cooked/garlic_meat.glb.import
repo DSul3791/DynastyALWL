@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dbj2kakxkt5j1"
-path="res://.godot/imported/garlic_meat.glb-6e9a58f19e09b2758d739c3ecd6a6002.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/garlic_meat.glb"
-dest_files=["res://.godot/imported/garlic_meat.glb-6e9a58f19e09b2758d739c3ecd6a6002.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cykg5kgdb1jnu"
-path="res://.godot/imported/iron_lantern_dark.glb-aad1f71efaa92ee94e5321972d2f0b47.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/hand_gear/iron_lantern_dark.glb"
-dest_files=["res://.godot/imported/iron_lantern_dark.glb-aad1f71efaa92ee94e5321972d2f0b47.scn"]
 
 [params]
 

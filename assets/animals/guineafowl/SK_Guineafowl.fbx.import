@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dy4pmj6dfueqa"
-path="res://.godot/imported/SK_Guineafowl.fbx-6126089e7fe2c40ae4c98a1d1707bf1d.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/guineafowl/SK_Guineafowl.fbx"
-dest_files=["res://.godot/imported/SK_Guineafowl.fbx-6126089e7fe2c40ae4c98a1d1707bf1d.scn"]
 
 [params]
 

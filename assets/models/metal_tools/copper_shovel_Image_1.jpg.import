@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cq708rg85why0"
-path="res://.godot/imported/copper_shovel_Image_1.jpg-8ad2ece7378dbcd9155e3b6733ad92d4.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "462d334d18867d4c3542f37173e923bb"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/metal_tools/copper_shovel_Image_1.jpg"
-dest_files=["res://.godot/imported/copper_shovel_Image_1.jpg-8ad2ece7378dbcd9155e3b6733ad92d4.ctex"]
 
 [params]
 

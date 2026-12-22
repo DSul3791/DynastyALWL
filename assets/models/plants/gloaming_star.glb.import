@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://2giqxk7yal2v"
-path="res://.godot/imported/gloaming_star.glb-75f19ddeb5bc6ea3869277a76e4ee5af.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/gloaming_star.glb"
-dest_files=["res://.godot/imported/gloaming_star.glb-75f19ddeb5bc6ea3869277a76e4ee5af.scn"]
 
 [params]
 

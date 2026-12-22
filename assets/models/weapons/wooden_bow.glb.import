@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://hv8t788axcmm"
-path="res://.godot/imported/wooden_bow.glb-a84f786c6f0bfdf5bddf771bb08dfb47.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/weapons/wooden_bow.glb"
-dest_files=["res://.godot/imported/wooden_bow.glb-a84f786c6f0bfdf5bddf771bb08dfb47.scn"]
 
 [params]
 

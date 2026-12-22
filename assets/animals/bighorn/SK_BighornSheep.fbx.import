@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b1e6o51qlqtwi"
-path="res://.godot/imported/SK_BighornSheep.fbx-99917c0031f7ce761676bafaf17c7746.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/bighorn/SK_BighornSheep.fbx"
-dest_files=["res://.godot/imported/SK_BighornSheep.fbx-99917c0031f7ce761676bafaf17c7746.scn"]
 
 [params]
 

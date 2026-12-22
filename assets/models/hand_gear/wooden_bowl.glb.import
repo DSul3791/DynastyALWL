@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://n6ovkvfcisqy"
-path="res://.godot/imported/wooden_bowl.glb-fbb3318bc1b6218866c31bc389f5a929.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/hand_gear/wooden_bowl.glb"
-dest_files=["res://.godot/imported/wooden_bowl.glb-fbb3318bc1b6218866c31bc389f5a929.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://busrdjf7q2gw0"
-path="res://.godot/imported/compost.glb-bd5468e12868a059d3466d7b0fc3d8ec.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/processed/compost.glb"
-dest_files=["res://.godot/imported/compost.glb-bd5468e12868a059d3466d7b0fc3d8ec.scn"]
 
 [params]
 

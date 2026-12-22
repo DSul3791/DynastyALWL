@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://6en433lm0y3n"
-path="res://.godot/imported/steel_scimitar.glb-3230430c42e366908f6e271a343070dc.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/weapons2/steel_scimitar.glb"
-dest_files=["res://.godot/imported/steel_scimitar.glb-3230430c42e366908f6e271a343070dc.scn"]
 
 [params]
 

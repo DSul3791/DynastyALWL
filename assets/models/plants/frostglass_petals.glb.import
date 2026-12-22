@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d14jbffweeuy7"
-path="res://.godot/imported/frostglass_petals.glb-1e5ebf7578aaef401abe7f9b1bfbff65.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/frostglass_petals.glb"
-dest_files=["res://.godot/imported/frostglass_petals.glb-1e5ebf7578aaef401abe7f9b1bfbff65.scn"]
 
 [params]
 

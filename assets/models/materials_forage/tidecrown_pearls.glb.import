@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bmp1ysj4i0opg"
-path="res://.godot/imported/tidecrown_pearls.glb-4016921c485a61e70cf9f4bacb86c033.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/tidecrown_pearls.glb"
-dest_files=["res://.godot/imported/tidecrown_pearls.glb-4016921c485a61e70cf9f4bacb86c033.scn"]
 
 [params]
 

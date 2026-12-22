@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://qegmob1s5vcj"
-path="res://.godot/imported/iron_cauldron.glb-1ee85e602e7d0afe20aa6b218a94de4f.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/hand_gear/iron_cauldron.glb"
-dest_files=["res://.godot/imported/iron_cauldron.glb-1ee85e602e7d0afe20aa6b218a94de4f.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bgmbj4chqad7f"
-path="res://.godot/imported/pear_summer_Image_2.jpg-caded3feb1c0a434e43ff5a30f6f82ad.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "c6d7dcc378a291ce33a8cff588e2ddd5"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/pear_summer_Image_2.jpg"
-dest_files=["res://.godot/imported/pear_summer_Image_2.jpg-caded3feb1c0a434e43ff5a30f6f82ad.ctex"]
 
 [params]
 

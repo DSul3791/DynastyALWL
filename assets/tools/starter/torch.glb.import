@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://hryrnxh881nk"
-path="res://.godot/imported/torch.glb-f166b0f035a729ec45bd5e4b422c2a74.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/tools/starter/torch.glb"
-dest_files=["res://.godot/imported/torch.glb-f166b0f035a729ec45bd5e4b422c2a74.scn"]
 
 [params]
 

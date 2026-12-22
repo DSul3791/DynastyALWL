@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b3s566rg37o43"
-path="res://.godot/imported/feather_bed_Image_2.jpg-8b92a42bda07295bc43db263600f6d46.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "e7e0de47c4ca09c17c9721a7be2f9f6e"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/furniture/feather_bed_Image_2.jpg"
-dest_files=["res://.godot/imported/feather_bed_Image_2.jpg-8b92a42bda07295bc43db263600f6d46.ctex"]
 
 [params]
 

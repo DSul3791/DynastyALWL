@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://m75prltxym2s"
-path="res://.godot/imported/stone_gable_2.glb-7a4d43edd3a0817cbe2b526e0c0d2682.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/building_stone/stone_gable_2.glb"
-dest_files=["res://.godot/imported/stone_gable_2.glb-7a4d43edd3a0817cbe2b526e0c0d2682.scn"]
 
 [params]
 

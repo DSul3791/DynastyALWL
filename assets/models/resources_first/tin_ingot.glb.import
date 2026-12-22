@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b1ltj1fhaacgo"
-path="res://.godot/imported/tin_ingot.glb-620900fc17d5babebaed2b6ad941d3d1.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/resources_first/tin_ingot.glb"
-dest_files=["res://.godot/imported/tin_ingot.glb-620900fc17d5babebaed2b6ad941d3d1.scn"]
 
 [params]
 

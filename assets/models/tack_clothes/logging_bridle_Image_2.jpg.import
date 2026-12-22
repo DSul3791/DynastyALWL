@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cstied4skbi7j"
-path="res://.godot/imported/logging_bridle_Image_2.jpg-3c447cfa69eff4775cb27842cdcfd3fb.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "8dafa3df60318897ef896983423f94e7"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/logging_bridle_Image_2.jpg"
-dest_files=["res://.godot/imported/logging_bridle_Image_2.jpg-3c447cfa69eff4775cb27842cdcfd3fb.ctex"]
 
 [params]
 

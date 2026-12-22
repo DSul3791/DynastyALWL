@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://xrxkw443ecku"
-path="res://.godot/imported/kindling.glb-3cbd27298a227431bf4f6d6aee90dc54.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/kindling.glb"
-dest_files=["res://.godot/imported/kindling.glb-3cbd27298a227431bf4f6d6aee90dc54.scn"]
 
 [params]
 

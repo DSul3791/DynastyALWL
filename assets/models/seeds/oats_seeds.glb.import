@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b5av3qo8ow0ju"
-path="res://.godot/imported/oats_seeds.glb-7ca3d1f9ad77837f27dc44e77d1838fb.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/oats_seeds.glb"
-dest_files=["res://.godot/imported/oats_seeds.glb-7ca3d1f9ad77837f27dc44e77d1838fb.scn"]
 
 [params]
 

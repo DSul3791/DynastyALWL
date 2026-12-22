@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d2trsdg64losl"
-path="res://.godot/imported/steel_plate_harness.glb-c40d25eeba19c88baa7ece597407563c.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/steel_plate_harness.glb"
-dest_files=["res://.godot/imported/steel_plate_harness.glb-c40d25eeba19c88baa7ece597407563c.scn"]
 
 [params]
 

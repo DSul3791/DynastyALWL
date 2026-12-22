@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cco3g1pbk7yc7"
-path="res://.godot/imported/fortified_pillar_fortified_pillar_normal.jpg-a6bc5b445ea1c3dc47edbc6df912e95e.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "ba03a86018a51783670993123b5d3825"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_concrete/fortified_pillar_fortified_pillar_normal.jpg"
-dest_files=["res://.godot/imported/fortified_pillar_fortified_pillar_normal.jpg-a6bc5b445ea1c3dc47edbc6df912e95e.ctex"]
 
 [params]
 

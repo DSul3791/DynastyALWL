@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bflyl7nifihw6"
-path="res://.godot/imported/padded_barding.glb-cddb0f1729ede4f4003b587404aa49ee.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/padded_barding.glb"
-dest_files=["res://.godot/imported/padded_barding.glb-cddb0f1729ede4f4003b587404aa49ee.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b5px3wxo4vsfb"
-path="res://.godot/imported/apple_summer_Image_1.jpg-5af8b602dbf221ab190625e5e7b01f33.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "009ef074a5e10cbba424ec1ed682d067"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/apple_summer_Image_1.jpg"
-dest_files=["res://.godot/imported/apple_summer_Image_1.jpg-5af8b602dbf221ab190625e5e7b01f33.ctex"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dfupcvt4sebuq"
-path="res://.godot/imported/sevenyear_blossoms.glb-c9ae5856f0ae47db3c95aec0b8a3b130.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/sevenyear_blossoms.glb"
-dest_files=["res://.godot/imported/sevenyear_blossoms.glb-c9ae5856f0ae47db3c95aec0b8a3b130.scn"]
 
 [params]
 

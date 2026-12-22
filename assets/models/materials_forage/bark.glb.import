@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://0olpsjvg5plp"
-path="res://.godot/imported/bark.glb-f1cadf1680b289f694e387a0330958f6.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/bark.glb"
-dest_files=["res://.godot/imported/bark.glb-f1cadf1680b289f694e387a0330958f6.scn"]
 
 [params]
 

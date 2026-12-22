@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://e0exc6mc712e"
-path="res://.godot/imported/wolfsbane_seed.glb-2d756f611486dfa9a213141743576598.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/wolfsbane_seed.glb"
-dest_files=["res://.godot/imported/wolfsbane_seed.glb-2d756f611486dfa9a213141743576598.scn"]
 
 [params]
 

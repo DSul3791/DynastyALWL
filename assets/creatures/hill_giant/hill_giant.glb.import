@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dpbbmcdqft8rw"
-path="res://.godot/imported/hill_giant.glb-736a4f721361ec36d14aa324bb89c8a8.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/hill_giant/hill_giant.glb"
-dest_files=["res://.godot/imported/hill_giant.glb-736a4f721361ec36d14aa324bb89c8a8.scn"]
 
 [params]
 

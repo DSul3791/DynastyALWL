@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dxlbgid2q1xfp"
-path="res://.godot/imported/T_Bear_Body.png-4bbb4819a62539178aae3914e07fbcdf.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/bear/Textures/T_Bear_Body.png"
-dest_files=["res://.godot/imported/T_Bear_Body.png-4bbb4819a62539178aae3914e07fbcdf.ctex"]
 
 [params]
 

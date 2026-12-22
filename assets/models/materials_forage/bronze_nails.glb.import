@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dc40gwpmocd81"
-path="res://.godot/imported/bronze_nails.glb-60bcbcb8a86e73080ba9d50460d89b18.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/bronze_nails.glb"
-dest_files=["res://.godot/imported/bronze_nails.glb-60bcbcb8a86e73080ba9d50460d89b18.scn"]
 
 [params]
 

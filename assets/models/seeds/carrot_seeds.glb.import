@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://tecvtulku80e"
-path="res://.godot/imported/carrot_seeds.glb-4fd51afb750bf4e8885ad4686d23ce6d.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/carrot_seeds.glb"
-dest_files=["res://.godot/imported/carrot_seeds.glb-4fd51afb750bf4e8885ad4686d23ce6d.scn"]
 
 [params]
 

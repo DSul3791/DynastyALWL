@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cj6re3u63j3al"
-path="res://.godot/imported/steel_greatsword.glb-a60f37972bb3a96a5a33f038bc7893c6.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/weapons2/steel_greatsword.glb"
-dest_files=["res://.godot/imported/steel_greatsword.glb-a60f37972bb3a96a5a33f038bc7893c6.scn"]
 
 [params]
 

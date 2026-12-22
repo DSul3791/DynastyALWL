@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2154p5pfh50a"
-path="res://.godot/imported/coal_t1.jpg-eb2aa682168bf217889e31ed5a53aeea.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "00c1754f73074333fb9c1ca2f5848d9d"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/coal_t1.jpg"
-dest_files=["res://.godot/imported/coal_t1.jpg-eb2aa682168bf217889e31ed5a53aeea.ctex"]
 
 [params]
 

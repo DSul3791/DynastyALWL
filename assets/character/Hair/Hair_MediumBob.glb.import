@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bikfkk765lv2n"
-path="res://.godot/imported/Hair_MediumBob.glb-1285e2bc976807c0a956c5b88aeda61b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/character/Hair/Hair_MediumBob.glb"
-dest_files=["res://.godot/imported/Hair_MediumBob.glb-1285e2bc976807c0a956c5b88aeda61b.scn"]
 
 [params]
 

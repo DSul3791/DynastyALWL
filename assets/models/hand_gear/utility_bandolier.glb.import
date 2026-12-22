@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bf4fyvt72uqkj"
-path="res://.godot/imported/utility_bandolier.glb-2f745bfd89abb2e473f8115879bd0a3d.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/hand_gear/utility_bandolier.glb"
-dest_files=["res://.godot/imported/utility_bandolier.glb-2f745bfd89abb2e473f8115879bd0a3d.scn"]
 
 [params]
 

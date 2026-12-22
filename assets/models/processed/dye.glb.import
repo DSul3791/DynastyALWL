@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cf7mig3bndixx"
-path="res://.godot/imported/dye.glb-763fba6766321b37535ba7d277aa1c9b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/processed/dye.glb"
-dest_files=["res://.godot/imported/dye.glb-763fba6766321b37535ba7d277aa1c9b.scn"]
 
 [params]
 

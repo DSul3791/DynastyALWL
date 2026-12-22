@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://7q5a1jvx8wa3"
-path="res://.godot/imported/SK_Crow.fbx-e73e64f5c1e95f1cbeef4b9c2303b890.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/crow/SK_Crow.fbx"
-dest_files=["res://.godot/imported/SK_Crow.fbx-e73e64f5c1e95f1cbeef4b9c2303b890.scn"]
 
 [params]
 

@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c246vbix4r73i"
-path="res://.godot/imported/T_Rat.png-9cc96282c1a3a31d80e4a17bdd1e86e9.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/rat/Textures/T_Rat.png"
-dest_files=["res://.godot/imported/T_Rat.png-9cc96282c1a3a31d80e4a17bdd1e86e9.ctex"]
 
 [params]
 

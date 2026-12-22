@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dhwyegy4sfqxx"
-path="res://.godot/imported/hazelnuts_roasted.glb-298e59c99dd1e0deccc37fb8098a3af2.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_raw/hazelnuts_roasted.glb"
-dest_files=["res://.godot/imported/hazelnuts_roasted.glb-298e59c99dd1e0deccc37fb8098a3af2.scn"]
 
 [params]
 

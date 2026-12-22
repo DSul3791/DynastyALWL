@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://chj8dkk2egrdi"
-path="res://.godot/imported/griddle.glb-0a98582a9cc8f08b93b2650fff588128.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/stations_more/griddle.glb"
-dest_files=["res://.godot/imported/griddle.glb-0a98582a9cc8f08b93b2650fff588128.scn"]
 
 [params]
 

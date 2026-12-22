@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b3dyg65nxafgi"
-path="res://.godot/imported/SK_Rhinoceros.fbx-6a1783f1a5859a3e6e582fb347687111.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/rhino/SK_Rhinoceros.fbx"
-dest_files=["res://.godot/imported/SK_Rhinoceros.fbx-6a1783f1a5859a3e6e582fb347687111.scn"]
 
 [params]
 

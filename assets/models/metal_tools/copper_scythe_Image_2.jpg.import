@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dwputorfvblrt"
-path="res://.godot/imported/copper_scythe_Image_2.jpg-af6f35d0314b200a5ed6e35350cfe1c7.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "bfb9974e5d7c914dfa48d1a055d7d1e5"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/metal_tools/copper_scythe_Image_2.jpg"
-dest_files=["res://.godot/imported/copper_scythe_Image_2.jpg-af6f35d0314b200a5ed6e35350cfe1c7.ctex"]
 
 [params]
 

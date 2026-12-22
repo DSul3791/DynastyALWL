@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cxcd2gdtq8dpl"
-path="res://.godot/imported/anchovy.glb-c5e1bc678c926da6fe6a4f3c010e79b8.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/anchovy/anchovy.glb"
-dest_files=["res://.godot/imported/anchovy.glb-c5e1bc678c926da6fe6a4f3c010e79b8.scn"]
 
 [params]
 

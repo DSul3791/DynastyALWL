@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d72bk762qqs0"
-path="res://.godot/imported/tool_roll.glb-0d4daf8e7a6b48512e40f365fdb3e771.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/hand_gear/tool_roll.glb"
-dest_files=["res://.godot/imported/tool_roll.glb-0d4daf8e7a6b48512e40f365fdb3e771.scn"]
 
 [params]
 

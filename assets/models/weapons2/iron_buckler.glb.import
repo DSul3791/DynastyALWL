@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://gwwvdtlno6ih"
-path="res://.godot/imported/iron_buckler.glb-670c926b26971b77ef8cb29170d37ceb.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/weapons2/iron_buckler.glb"
-dest_files=["res://.godot/imported/iron_buckler.glb-670c926b26971b77ef8cb29170d37ceb.scn"]
 
 [params]
 

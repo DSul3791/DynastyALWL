@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://jnialxls28ta"
-path="res://.godot/imported/lumber_wardpine.glb-e25460640abb1d42a7b15391774f2e30.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_wardpine.glb"
-dest_files=["res://.godot/imported/lumber_wardpine.glb-e25460640abb1d42a7b15391774f2e30.scn"]
 
 [params]
 

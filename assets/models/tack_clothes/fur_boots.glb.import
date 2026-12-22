@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bo62yaf35dg8e"
-path="res://.godot/imported/fur_boots.glb-4753399dcabb9a82f17475f44e9ddbfd.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/fur_boots.glb"
-dest_files=["res://.godot/imported/fur_boots.glb-4753399dcabb9a82f17475f44e9ddbfd.scn"]
 
 [params]
 

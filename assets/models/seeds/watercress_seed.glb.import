@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://crg7dbrsjuh7u"
-path="res://.godot/imported/watercress_seed.glb-17bd638df5e8f54ac6973d744cfd3d1c.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/watercress_seed.glb"
-dest_files=["res://.godot/imported/watercress_seed.glb-17bd638df5e8f54ac6973d744cfd3d1c.scn"]
 
 [params]
 

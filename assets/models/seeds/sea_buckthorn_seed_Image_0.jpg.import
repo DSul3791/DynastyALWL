@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c3t0j0cvmntwb"
-path="res://.godot/imported/sea_buckthorn_seed_Image_0.jpg-9292fa5ad15a1de4aa78230a3d2753a3.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "715bb43c2c068c7b84e75650d6ffb669"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/sea_buckthorn_seed_Image_0.jpg"
-dest_files=["res://.godot/imported/sea_buckthorn_seed_Image_0.jpg-9292fa5ad15a1de4aa78230a3d2753a3.ctex"]
 
 [params]
 

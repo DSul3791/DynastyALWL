@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bv3ry6p6w6sbt"
-path="res://.godot/imported/thatch_doorway.glb-195ec2c2ced4bf6f243de25c79f47abd.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/building_thatch/thatch_doorway.glb"
-dest_files=["res://.godot/imported/thatch_doorway.glb-195ec2c2ced4bf6f243de25c79f47abd.scn"]
 
 [params]
 

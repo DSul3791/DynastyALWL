@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://y6jf2ewovmdw"
-path="res://.godot/imported/steel_nails.glb-e0f90cd598336e11e1f2a2375c70db6b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/steel_nails.glb"
-dest_files=["res://.godot/imported/steel_nails.glb-e0f90cd598336e11e1f2a2375c70db6b.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dofr1qv7q8ea0"
-path="res://.godot/imported/charcuterie_board.glb-7659692ccf5c438cf1f122ed823cdf1e.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/charcuterie_board.glb"
-dest_files=["res://.godot/imported/charcuterie_board.glb-7659692ccf5c438cf1f122ed823cdf1e.scn"]
 
 [params]
 

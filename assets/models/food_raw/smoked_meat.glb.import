@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://btxa71pu5dng8"
-path="res://.godot/imported/smoked_meat.glb-2674c0c7c9c5157d52bb1cdaef03e76e.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_raw/smoked_meat.glb"
-dest_files=["res://.godot/imported/smoked_meat.glb-2674c0c7c9c5157d52bb1cdaef03e76e.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://68fc055ffc0c"
-path="res://.godot/imported/moss_hummock_seed.glb-896457dc6f2c1317055e64e65ab5a6fa.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/moss_hummock_seed.glb"
-dest_files=["res://.godot/imported/moss_hummock_seed.glb-896457dc6f2c1317055e64e65ab5a6fa.scn"]
 
 [params]
 

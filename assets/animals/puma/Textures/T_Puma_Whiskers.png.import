@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://gt7qvseisagw"
-path="res://.godot/imported/T_Puma_Whiskers.png-3da5b29fc46a5622d5c149b361df40e7.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/puma/Textures/T_Puma_Whiskers.png"
-dest_files=["res://.godot/imported/T_Puma_Whiskers.png-3da5b29fc46a5622d5c149b361df40e7.ctex"]
 
 [params]
 

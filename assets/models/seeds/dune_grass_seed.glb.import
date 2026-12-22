@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ifucji4t8rre"
-path="res://.godot/imported/dune_grass_seed.glb-824ae8196fe58d23646037772c8be905.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/dune_grass_seed.glb"
-dest_files=["res://.godot/imported/dune_grass_seed.glb-824ae8196fe58d23646037772c8be905.scn"]
 
 [params]
 

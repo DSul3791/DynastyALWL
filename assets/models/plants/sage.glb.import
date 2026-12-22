@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://lt78lqajkn2u"
-path="res://.godot/imported/sage.glb-358a47ec934cf8a8e8655c1ffca08d3a.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/sage.glb"
-dest_files=["res://.godot/imported/sage.glb-358a47ec934cf8a8e8655c1ffca08d3a.scn"]
 
 [params]
 

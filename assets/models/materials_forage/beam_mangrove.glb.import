@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bdokef4m7m61e"
-path="res://.godot/imported/beam_mangrove.glb-96e00ea84853a24dbc5879118c4c87c0.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_mangrove.glb"
-dest_files=["res://.godot/imported/beam_mangrove.glb-96e00ea84853a24dbc5879118c4c87c0.scn"]
 
 [params]
 

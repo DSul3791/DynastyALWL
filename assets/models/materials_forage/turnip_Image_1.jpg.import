@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ggeya68lhoa7"
-path="res://.godot/imported/turnip_Image_1.jpg-cd7bde207c7884e42c9eb43489daaf04.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "e4bfd74f887a1a0faeaa43beaa08f246"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/turnip_Image_1.jpg"
-dest_files=["res://.godot/imported/turnip_Image_1.jpg-cd7bde207c7884e42c9eb43489daaf04.ctex"]
 
 [params]
 

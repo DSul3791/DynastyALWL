@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c26r24m52fv85"
-path="res://.godot/imported/damson_seed.glb-b3dde162dfdd9b14b53249ce8f5d5004.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/damson_seed.glb"
-dest_files=["res://.godot/imported/damson_seed.glb-b3dde162dfdd9b14b53249ce8f5d5004.scn"]
 
 [params]
 

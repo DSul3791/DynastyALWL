@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bulhrn006nnih"
-path="res://.godot/imported/canopy_bed.glb-eba5ab935bf6b71061193d674b1fcb70.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/furniture/canopy_bed.glb"
-dest_files=["res://.godot/imported/canopy_bed.glb-eba5ab935bf6b71061193d674b1fcb70.scn"]
 
 [params]
 

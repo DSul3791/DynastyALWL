@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://pe655ndeafyo"
-path="res://.godot/imported/beam_mangrove_Image_0.jpg-f6904570cdaf02b612eeeb815cc0b530.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "2da9df69d7a1c61f9d2e31b0fe957ae4"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_mangrove_Image_0.jpg"
-dest_files=["res://.godot/imported/beam_mangrove_Image_0.jpg-f6904570cdaf02b612eeeb815cc0b530.ctex"]
 
 [params]
 

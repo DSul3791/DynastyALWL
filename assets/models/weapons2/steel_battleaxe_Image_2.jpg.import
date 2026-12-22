@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ce2nw235e00km"
-path="res://.godot/imported/steel_battleaxe_Image_2.jpg-1894eed75898a91838ebde09582cd0e4.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "842cb82687373f53aeca4d4c2aa5ed0a"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons2/steel_battleaxe_Image_2.jpg"
-dest_files=["res://.godot/imported/steel_battleaxe_Image_2.jpg-1894eed75898a91838ebde09582cd0e4.ctex"]
 
 [params]
 

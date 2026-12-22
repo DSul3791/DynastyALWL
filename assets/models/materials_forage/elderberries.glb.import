@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://8fc6h3bunafi"
-path="res://.godot/imported/elderberries.glb-572c4b85c2c038ce8ce1d9dc09132dcb.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/elderberries.glb"
-dest_files=["res://.godot/imported/elderberries.glb-572c4b85c2c038ce8ce1d9dc09132dcb.scn"]
 
 [params]
 

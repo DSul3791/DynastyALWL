@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://4w0gmm7uqtcp"
-path="res://.godot/imported/brick.glb-d58217c91f920e438f38f3d5c039faa4.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/brick.glb"
-dest_files=["res://.godot/imported/brick.glb-d58217c91f920e438f38f3d5c039faa4.scn"]
 
 [params]
 

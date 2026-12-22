@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cfo62i3clgi1i"
-path="res://.godot/imported/SK_Calf.fbx-225a2146550c276254ad0f680b54e84b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/calf/SK_Calf.fbx"
-dest_files=["res://.godot/imported/SK_Calf.fbx-225a2146550c276254ad0f680b54e84b.scn"]
 
 [params]
 

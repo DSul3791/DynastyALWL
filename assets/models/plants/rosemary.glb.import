@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bbwn8dykg01lb"
-path="res://.godot/imported/rosemary.glb-2c53e97b9c1ecf9e99815cd9e286c68b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/rosemary.glb"
-dest_files=["res://.godot/imported/rosemary.glb-2c53e97b9c1ecf9e99815cd9e286c68b.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dymrunkgcowrw"
-path="res://.godot/imported/copper_pot.glb-4394e107de3871e7c13b00eaa34bed8e.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/hand_gear/copper_pot.glb"
-dest_files=["res://.godot/imported/copper_pot.glb-4394e107de3871e7c13b00eaa34bed8e.scn"]
 
 [params]
 

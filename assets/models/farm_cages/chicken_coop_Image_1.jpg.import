@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://e5ur4gs67vo4"
-path="res://.godot/imported/chicken_coop_Image_1.jpg-b607ec07a7b246029cf024bec8becb9a.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "fbd1456ba61f9ef95dc0f83eaa6720a6"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/farm_cages/chicken_coop_Image_1.jpg"
-dest_files=["res://.godot/imported/chicken_coop_Image_1.jpg-b607ec07a7b246029cf024bec8becb9a.ctex"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://mug5h4rxxwwn"
-path="res://.godot/imported/sevenyear_blossoms_Image_1.jpg-4eb561a0f88737f1b7eaa0b1ee02c7f1.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "bcaf7b82b24122501167093b9e2b9541"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/sevenyear_blossoms_Image_1.jpg"
-dest_files=["res://.godot/imported/sevenyear_blossoms_Image_1.jpg-4eb561a0f88737f1b7eaa0b1ee02c7f1.ctex"]
 
 [params]
 

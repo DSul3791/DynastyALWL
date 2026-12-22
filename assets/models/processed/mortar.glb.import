@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cgdej6i7b00m1"
-path="res://.godot/imported/mortar.glb-eaf12fc20ac1644b66d21933612f7a88.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/processed/mortar.glb"
-dest_files=["res://.godot/imported/mortar.glb-eaf12fc20ac1644b66d21933612f7a88.scn"]
 
 [params]
 

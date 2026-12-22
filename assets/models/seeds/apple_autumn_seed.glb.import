@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dn0vi7phrkn2w"
-path="res://.godot/imported/apple_autumn_seed.glb-cc16d1b96a73b1b8caeaecd81a2ce88a.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/apple_autumn_seed.glb"
-dest_files=["res://.godot/imported/apple_autumn_seed.glb-cc16d1b96a73b1b8caeaecd81a2ce88a.scn"]
 
 [params]
 

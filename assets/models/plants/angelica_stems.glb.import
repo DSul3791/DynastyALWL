@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bay5aecnl2rph"
-path="res://.godot/imported/angelica_stems.glb-185d634d14cbd175519c9e928e1bc344.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/angelica_stems.glb"
-dest_files=["res://.godot/imported/angelica_stems.glb-185d634d14cbd175519c9e928e1bc344.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bpgqudwm5ignv"
-path="res://.godot/imported/seal_stew.glb-46b3a79644c02021b348a016d407027d.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/seal_stew.glb"
-dest_files=["res://.godot/imported/seal_stew.glb-46b3a79644c02021b348a016d407027d.scn"]
 
 [params]
 

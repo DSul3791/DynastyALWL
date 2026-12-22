@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c0w8dgbn35bj5"
-path="res://.godot/imported/garlic_bread.glb-eec6896e231fd6cf448a949fae826127.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/garlic_bread.glb"
-dest_files=["res://.godot/imported/garlic_bread.glb-eec6896e231fd6cf448a949fae826127.scn"]
 
 [params]
 

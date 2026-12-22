@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bohlu7qk0sfj1"
-path="res://.godot/imported/wardpine_seed.glb-21e3c7211c0deaaf3fe1d185359531a0.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/wardpine_seed.glb"
-dest_files=["res://.godot/imported/wardpine_seed.glb-21e3c7211c0deaaf3fe1d185359531a0.scn"]
 
 [params]
 

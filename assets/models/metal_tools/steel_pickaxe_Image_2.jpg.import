@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://xux56h5wived"
-path="res://.godot/imported/steel_pickaxe_Image_2.jpg-081934f39411868d7f2d05836f77a8fd.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "fe789cc741ecee53618e126f94383e94"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/metal_tools/steel_pickaxe_Image_2.jpg"
-dest_files=["res://.godot/imported/steel_pickaxe_Image_2.jpg-081934f39411868d7f2d05836f77a8fd.ctex"]
 
 [params]
 

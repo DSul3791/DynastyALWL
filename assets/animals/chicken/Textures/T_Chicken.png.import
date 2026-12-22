@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ib5abqxraeer"
-path="res://.godot/imported/T_Chicken.png-d2fe6c34953ced55f2703b92fbc578e0.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/chicken/Textures/T_Chicken.png"
-dest_files=["res://.godot/imported/T_Chicken.png-d2fe6c34953ced55f2703b92fbc578e0.ctex"]
 
 [params]
 

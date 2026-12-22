@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c8ylsf5i8xx2f"
-path="res://.godot/imported/log_floor_log_floor_normal.jpg-dca5f57adb13ca9e3521fd9a8af0ca19.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "b1ccfb5487fc4fe04cdc61ca8236a7a7"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_log/log_floor_log_floor_normal.jpg"
-dest_files=["res://.godot/imported/log_floor_log_floor_normal.jpg-dca5f57adb13ca9e3521fd9a8af0ca19.ctex"]
 
 [params]
 

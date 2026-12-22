@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b2looesejfsih"
-path="res://.godot/imported/fortified_roof_fortified_roof_base.jpg-34960638909dfd023e1b878e85453241.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "62cb2ffeb48a43c707b70051deaf9de8"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_concrete/fortified_roof_fortified_roof_base.jpg"
-dest_files=["res://.godot/imported/fortified_roof_fortified_roof_base.jpg-34960638909dfd023e1b878e85453241.ctex"]
 
 [params]
 

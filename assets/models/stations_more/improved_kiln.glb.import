@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c5lkmme1b0600"
-path="res://.godot/imported/improved_kiln.glb-11e15b90b8f0846af1954e2b4f8f6dde.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/stations_more/improved_kiln.glb"
-dest_files=["res://.godot/imported/improved_kiln.glb-11e15b90b8f0846af1954e2b4f8f6dde.scn"]
 
 [params]
 

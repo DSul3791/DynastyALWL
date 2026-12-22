@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b0iknhvbv5yhm"
-path="res://.godot/imported/truthsage_leaves.glb-806938548954013adbfb4fd699e703f1.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/truthsage_leaves.glb"
-dest_files=["res://.godot/imported/truthsage_leaves.glb-806938548954013adbfb4fd699e703f1.scn"]
 
 [params]
 

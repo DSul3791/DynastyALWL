@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://chvjajdngvlrp"
-path="res://.godot/imported/sling_stone.glb-030b095cc71ac9fb34d791bb132e0056.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/hand_gear/sling_stone.glb"
-dest_files=["res://.godot/imported/sling_stone.glb-030b095cc71ac9fb34d791bb132e0056.scn"]
 
 [params]
 

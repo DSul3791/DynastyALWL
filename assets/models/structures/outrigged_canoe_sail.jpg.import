@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c4cpdltya2ko2"
-path="res://.godot/imported/outrigged_canoe_sail.jpg-3e31a8ddf644715283f0405736f34495.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "4ff7a1a639ecd67577b4d7a333871c1a"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/structures/outrigged_canoe_sail.jpg"
-dest_files=["res://.godot/imported/outrigged_canoe_sail.jpg-3e31a8ddf644715283f0405736f34495.ctex"]
 
 [params]
 

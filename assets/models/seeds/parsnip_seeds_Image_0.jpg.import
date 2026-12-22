@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://klpt7pnw4c3m"
-path="res://.godot/imported/parsnip_seeds_Image_0.jpg-c99be27ec4b06b8f1359868b72bac257.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "836786345f3f3ff3dbc4456acfb6d7ea"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/parsnip_seeds_Image_0.jpg"
-dest_files=["res://.godot/imported/parsnip_seeds_Image_0.jpg-c99be27ec4b06b8f1359868b72bac257.ctex"]
 
 [params]
 

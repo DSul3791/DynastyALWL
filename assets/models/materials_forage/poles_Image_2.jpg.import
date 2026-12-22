@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://di4xcrjsne71v"
-path="res://.godot/imported/poles_Image_2.jpg-806ab264d2886bd26536b162cdea3670.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "5980daa2e7176bb73bbffef59b2f545a"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/poles_Image_2.jpg"
-dest_files=["res://.godot/imported/poles_Image_2.jpg-806ab264d2886bd26536b162cdea3670.ctex"]
 
 [params]
 

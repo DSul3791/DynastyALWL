@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://x1u1rwjdfmsj"
-path="res://.godot/imported/wild_apple_sweet_seed.glb-758025a893ac268f4913fb9b4c113ec0.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/wild_apple_sweet_seed.glb"
-dest_files=["res://.godot/imported/wild_apple_sweet_seed.glb-758025a893ac268f4913fb9b4c113ec0.scn"]
 
 [params]
 

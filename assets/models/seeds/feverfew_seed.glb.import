@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://byqcex4v3d2go"
-path="res://.godot/imported/feverfew_seed.glb-4876f322d56113bc09b1ed0f0643ce8b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/feverfew_seed.glb"
-dest_files=["res://.godot/imported/feverfew_seed.glb-4876f322d56113bc09b1ed0f0643ce8b.scn"]
 
 [params]
 

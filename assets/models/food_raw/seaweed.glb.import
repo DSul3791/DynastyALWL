@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://chx84tdf7qhbd"
-path="res://.godot/imported/seaweed.glb-0d9157b6a7ea55f3de28b315a811e583.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_raw/seaweed.glb"
-dest_files=["res://.godot/imported/seaweed.glb-0d9157b6a7ea55f3de28b315a811e583.scn"]
 
 [params]
 

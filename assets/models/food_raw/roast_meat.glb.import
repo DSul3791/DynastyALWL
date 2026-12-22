@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://clpmxrywo5gm3"
-path="res://.godot/imported/roast_meat.glb-60c6919dd2b7359477545b57a37a3c26.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_raw/roast_meat.glb"
-dest_files=["res://.godot/imported/roast_meat.glb-60c6919dd2b7359477545b57a37a3c26.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c7umupoitjoe4"
-path="res://.godot/imported/mackerel_Image_0.jpg-bcf246cc38b1414b097471e978cda878.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "06103a33dac945bf1e53b5b54e97eba1"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/mackerel_Image_0.jpg"
-dest_files=["res://.godot/imported/mackerel_Image_0.jpg-bcf246cc38b1414b097471e978cda878.ctex"]
 
 [params]
 

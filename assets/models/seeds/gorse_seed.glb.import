@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c7muc7aqnikod"
-path="res://.godot/imported/gorse_seed.glb-bcff77ee1d7a3164ec809b45428f8aed.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/gorse_seed.glb"
-dest_files=["res://.godot/imported/gorse_seed.glb-bcff77ee1d7a3164ec809b45428f8aed.scn"]
 
 [params]
 

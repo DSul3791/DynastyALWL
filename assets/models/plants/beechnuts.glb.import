@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ck6p8e7yyfcd0"
-path="res://.godot/imported/beechnuts.glb-ea739c967ca85f682c37c7d3845d1625.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/beechnuts.glb"
-dest_files=["res://.godot/imported/beechnuts.glb-ea739c967ca85f682c37c7d3845d1625.scn"]
 
 [params]
 

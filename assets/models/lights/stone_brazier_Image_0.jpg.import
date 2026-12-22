@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bxuoosreumrhf"
-path="res://.godot/imported/stone_brazier_Image_0.jpg-b6c0b65b866c0a5a8de295368e078793.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "6584e04596cbec114fd5cc84d78db00d"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/lights/stone_brazier_Image_0.jpg"
-dest_files=["res://.godot/imported/stone_brazier_Image_0.jpg-b6c0b65b866c0a5a8de295368e078793.ctex"]
 
 [params]
 

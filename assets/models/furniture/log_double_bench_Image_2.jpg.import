@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ce1ojoeqv54y8"
-path="res://.godot/imported/log_double_bench_Image_2.jpg-1b88378befcd9d2094a9bf2142622d82.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "9ca7ee06848c207ca0f2b72e8e3004bc"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/furniture/log_double_bench_Image_2.jpg"
-dest_files=["res://.godot/imported/log_double_bench_Image_2.jpg-1b88378befcd9d2094a9bf2142622d82.ctex"]
 
 [params]
 

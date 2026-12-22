@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0in7w4yf460p"
-path="res://.godot/imported/T_HoneyBadger.png-c8a3249ac5f0d936873b1ec3916ab064.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/honey_badger/Textures/T_HoneyBadger.png"
-dest_files=["res://.godot/imported/T_HoneyBadger.png-c8a3249ac5f0d936873b1ec3916ab064.ctex"]
 
 [params]
 

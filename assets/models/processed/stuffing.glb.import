@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://clggy58e2p2hc"
-path="res://.godot/imported/stuffing.glb-d8b8b14da3cdc4e3729501bb42943588.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/processed/stuffing.glb"
-dest_files=["res://.godot/imported/stuffing.glb-d8b8b14da3cdc4e3729501bb42943588.scn"]
 
 [params]
 

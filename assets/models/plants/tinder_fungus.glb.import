@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dag35uehiui4q"
-path="res://.godot/imported/tinder_fungus.glb-d21cdec2c948decb2286f7823c997f19.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/tinder_fungus.glb"
-dest_files=["res://.godot/imported/tinder_fungus.glb-d21cdec2c948decb2286f7823c997f19.scn"]
 
 [params]
 

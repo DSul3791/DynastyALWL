@@ -3,13 +3,12 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://gvefdryd6qbyx"
-path="res://.godot/imported/Hobbs_Wagon.glb-8387bc40567ff86f01b220f268864d9d.scn"
+uid="uid://c0yjrp14mjf76"
+valid=false
 
 [deps]
 
 source_file="res://assets/props/hobs_wagon/Hobbs_Wagon.glb"
-dest_files=["res://.godot/imported/Hobbs_Wagon.glb-8387bc40567ff86f01b220f268864d9d.scn"]
 
 [params]
 

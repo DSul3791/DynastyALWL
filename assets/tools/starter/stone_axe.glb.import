@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cjxsewgt1ii3g"
-path="res://.godot/imported/stone_axe.glb-61ebeceded74c8986250654d57dad735.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/tools/starter/stone_axe.glb"
-dest_files=["res://.godot/imported/stone_axe.glb-61ebeceded74c8986250654d57dad735.scn"]
 
 [params]
 

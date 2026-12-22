@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d0qkv6nrk0iu6"
-path="res://.godot/imported/linen_skirt.glb-aebb677993d7e913d23058b56f62b037.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/linen_skirt.glb"
-dest_files=["res://.godot/imported/linen_skirt.glb-aebb677993d7e913d23058b56f62b037.scn"]
 
 [params]
 

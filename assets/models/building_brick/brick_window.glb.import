@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://byim4ml1qqf35"
-path="res://.godot/imported/brick_window.glb-a03b2477537be66e49a99326ef476890.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/building_brick/brick_window.glb"
-dest_files=["res://.godot/imported/brick_window.glb-a03b2477537be66e49a99326ef476890.scn"]
 
 [params]
 

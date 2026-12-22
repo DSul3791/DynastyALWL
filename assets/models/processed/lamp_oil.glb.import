@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dw46ek62yndf2"
-path="res://.godot/imported/lamp_oil.glb-f84e0976dc208ba8ddf0e0e43890fa9b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/processed/lamp_oil.glb"
-dest_files=["res://.godot/imported/lamp_oil.glb-f84e0976dc208ba8ddf0e0e43890fa9b.scn"]
 
 [params]
 

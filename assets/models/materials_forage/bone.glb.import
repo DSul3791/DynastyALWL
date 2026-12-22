@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bwdcvk870pjc5"
-path="res://.godot/imported/bone.glb-3f7f0e0cc30e3cc3f9bc92b3468b5d27.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/bone.glb"
-dest_files=["res://.godot/imported/bone.glb-3f7f0e0cc30e3cc3f9bc92b3468b5d27.scn"]
 
 [params]
 

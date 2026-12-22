@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://6wacqbvvghwp"
-path="res://.godot/imported/tobin_Image_2.jpg-9822d5f87329d2aba74f94af4c2e40c0.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "16370e84e7b24d64616d69ca98956782"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Trainers/tobin_Image_2.jpg"
-dest_files=["res://.godot/imported/tobin_Image_2.jpg-9822d5f87329d2aba74f94af4c2e40c0.ctex"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cvvnuuxnmcsn5"
-path="res://.godot/imported/concrete_Image_0.jpg-35849e8698d9de6f13b0bb4f95ec542e.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "0e0c21aa7fe8e3635aec2492c7679ab4"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/concrete_Image_0.jpg"
-dest_files=["res://.godot/imported/concrete_Image_0.jpg-35849e8698d9de6f13b0bb4f95ec542e.ctex"]
 
 [params]
 

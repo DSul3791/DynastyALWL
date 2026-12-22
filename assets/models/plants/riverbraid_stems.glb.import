@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b0ort44pgf106"
-path="res://.godot/imported/riverbraid_stems.glb-e73ee51a71936d285feab4638896a006.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/riverbraid_stems.glb"
-dest_files=["res://.godot/imported/riverbraid_stems.glb-e73ee51a71936d285feab4638896a006.scn"]
 
 [params]
 

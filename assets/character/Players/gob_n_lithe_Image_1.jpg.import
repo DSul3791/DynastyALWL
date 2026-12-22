@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://8mubn6sx7cd6"
-path="res://.godot/imported/gob_n_lithe_Image_1.jpg-08c789e9678237d094b5818fb770468c.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "3922b53369b6742c3398e5ef91ab3882"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Players/gob_n_lithe_Image_1.jpg"
-dest_files=["res://.godot/imported/gob_n_lithe_Image_1.jpg-08c789e9678237d094b5818fb770468c.ctex"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://lt1va03q0uv1"
-path="res://.godot/imported/crab_cakes.glb-13c01a515b3cb3bf191f9b4bdee30221.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/crab_cakes.glb"
-dest_files=["res://.godot/imported/crab_cakes.glb-13c01a515b3cb3bf191f9b4bdee30221.scn"]
 
 [params]
 

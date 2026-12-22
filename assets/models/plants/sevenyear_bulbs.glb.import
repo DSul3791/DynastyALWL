@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bavq8uqad36jv"
-path="res://.godot/imported/sevenyear_bulbs.glb-853d4ad499b0419de6b812fc75033a20.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/sevenyear_bulbs.glb"
-dest_files=["res://.godot/imported/sevenyear_bulbs.glb-853d4ad499b0419de6b812fc75033a20.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://vlblxi6log30"
-path="res://.godot/imported/pilgrims_cup_water_Image_2.jpg-5e1910ebcfd1b233bca55e4675f5c159.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "5bac7cca5b068b6a2c36558df14ee2b6"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/pilgrims_cup_water_Image_2.jpg"
-dest_files=["res://.godot/imported/pilgrims_cup_water_Image_2.jpg-5e1910ebcfd1b233bca55e4675f5c159.ctex"]
 
 [params]
 

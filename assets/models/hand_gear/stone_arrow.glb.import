@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b81gf60njs5vr"
-path="res://.godot/imported/stone_arrow.glb-4131b47d3d26a04a2bd29b724a99f48e.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/hand_gear/stone_arrow.glb"
-dest_files=["res://.godot/imported/stone_arrow.glb-4131b47d3d26a04a2bd29b724a99f48e.scn"]
 
 [params]
 

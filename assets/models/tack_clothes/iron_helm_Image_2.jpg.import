@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://vowjdvwcl48q"
-path="res://.godot/imported/iron_helm_Image_2.jpg-1616db0b3a8983d49ed7b9f056ed14b9.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "5de91687afb98abb874617991a1f9b8d"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/iron_helm_Image_2.jpg"
-dest_files=["res://.godot/imported/iron_helm_Image_2.jpg-1616db0b3a8983d49ed7b9f056ed14b9.ctex"]
 
 [params]
 

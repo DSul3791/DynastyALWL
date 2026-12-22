@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c4uivucsxjaqc"
-path="res://.godot/imported/tannin_bark.glb-7d4a37510c11c740810e052b99b84e6b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/tannin_bark.glb"
-dest_files=["res://.godot/imported/tannin_bark.glb-7d4a37510c11c740810e052b99b84e6b.scn"]
 
 [params]
 

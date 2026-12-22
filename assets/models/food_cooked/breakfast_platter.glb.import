@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://4sstwvgsuj0r"
-path="res://.godot/imported/breakfast_platter.glb-5fa5341da2cb642eeb61eb5c469bc575.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/breakfast_platter.glb"
-dest_files=["res://.godot/imported/breakfast_platter.glb-5fa5341da2cb642eeb61eb5c469bc575.scn"]
 
 [params]
 

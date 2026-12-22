@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://npdu11mdorqe"
-path="res://.godot/imported/acacia_pods.glb-04d0171f176e223fcaaa448ba9cc99fe.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/acacia_pods.glb"
-dest_files=["res://.godot/imported/acacia_pods.glb-04d0171f176e223fcaaa448ba9cc99fe.scn"]
 
 [params]
 

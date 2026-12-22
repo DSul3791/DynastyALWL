@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dmcaxymt6uwnc"
-path="res://.godot/imported/sunsilver_vine_seed.glb-2241fbe1a525a19c54dc0a6f335d3ad6.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/sunsilver_vine_seed.glb"
-dest_files=["res://.godot/imported/sunsilver_vine_seed.glb-2241fbe1a525a19c54dc0a6f335d3ad6.scn"]
 
 [params]
 

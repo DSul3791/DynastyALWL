@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bvjyh1vtjh2bv"
-path="res://.godot/imported/tool_roll_Image_0.jpg-4980353de12a0ecdf38bdd9a52cde827.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "127c2c4552ffe9b9d12d925b0432a8ef"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/tool_roll_Image_0.jpg"
-dest_files=["res://.godot/imported/tool_roll_Image_0.jpg-4980353de12a0ecdf38bdd9a52cde827.ctex"]
 
 [params]
 

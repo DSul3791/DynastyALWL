@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://yucnaof8uip3"
-path="res://.godot/imported/wheat_seeds.glb-4aee00afa870175b9b13b099ca30905a.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/wheat_seeds.glb"
-dest_files=["res://.godot/imported/wheat_seeds.glb-4aee00afa870175b9b13b099ca30905a.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bwxf2r3din4pt"
-path="res://.godot/imported/wren_Image_1.jpg-b454cc3d1d99da8597a4656176c26cc7.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "62d44bf50424d173808131973b9141d7"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Trainers/wren_Image_1.jpg"
-dest_files=["res://.godot/imported/wren_Image_1.jpg-b454cc3d1d99da8597a4656176c26cc7.ctex"]
 
 [params]
 

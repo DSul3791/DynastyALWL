@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cnw664ni62wd2"
-path="res://.godot/imported/timber_Image_2.jpg-d3782750da48ec4950982b996a35567a.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "7a5305da1a5bb8637cd155b51b5bb658"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/timber_Image_2.jpg"
-dest_files=["res://.godot/imported/timber_Image_2.jpg-d3782750da48ec4950982b996a35567a.ctex"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dano1vrg7udj6"
-path="res://.godot/imported/chopping_block.glb-0211cf22064357dd27768470dfbbdf3b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/stations_first/chopping_block.glb"
-dest_files=["res://.godot/imported/chopping_block.glb-0211cf22064357dd27768470dfbbdf3b.scn"]
 
 [params]
 

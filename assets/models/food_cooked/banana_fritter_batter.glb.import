@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://qd1pe0ajh5ew"
-path="res://.godot/imported/banana_fritter_batter.glb-4444ff064dc34946532d7badea5016ea.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/banana_fritter_batter.glb"
-dest_files=["res://.godot/imported/banana_fritter_batter.glb-4444ff064dc34946532d7badea5016ea.scn"]
 
 [params]
 

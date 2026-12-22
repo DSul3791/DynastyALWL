@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://jvsf14xhucth"
-path="res://.godot/imported/pea_soup.glb-7f8092d67590bfa7aed058c0417b1ae6.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/pea_soup.glb"
-dest_files=["res://.godot/imported/pea_soup.glb-7f8092d67590bfa7aed058c0417b1ae6.scn"]
 
 [params]
 

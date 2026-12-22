@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ccw3s5tbt241s"
-path="res://.godot/imported/magic_tonic.glb-5e5a32a4a0556f0e6d66ed17844dd808.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/magic_tonic.glb"
-dest_files=["res://.godot/imported/magic_tonic.glb-5e5a32a4a0556f0e6d66ed17844dd808.scn"]
 
 [params]
 

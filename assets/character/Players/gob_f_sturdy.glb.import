@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cp1tqan7fvylj"
-path="res://.godot/imported/gob_f_sturdy.glb-643908dd9a3bf5ac5a30edc50f9267d2.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/character/Players/gob_f_sturdy.glb"
-dest_files=["res://.godot/imported/gob_f_sturdy.glb-643908dd9a3bf5ac5a30edc50f9267d2.scn"]
 
 [params]
 

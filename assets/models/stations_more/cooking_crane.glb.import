@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bxuk860ah1rog"
-path="res://.godot/imported/cooking_crane.glb-94028fc054270e7d1b6d6cdff92f9c33.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/stations_more/cooking_crane.glb"
-dest_files=["res://.godot/imported/cooking_crane.glb-94028fc054270e7d1b6d6cdff92f9c33.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://caoo2vnk1frso"
-path="res://.godot/imported/tidecrown_seed.glb-dc7b84678934f2b49d7a5b146d3f41da.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/tidecrown_seed.glb"
-dest_files=["res://.godot/imported/tidecrown_seed.glb-dc7b84678934f2b49d7a5b146d3f41da.scn"]
 
 [params]
 

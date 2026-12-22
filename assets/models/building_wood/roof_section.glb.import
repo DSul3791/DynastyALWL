@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bpdevvw35hwsk"
-path="res://.godot/imported/roof_section.glb-fb5690fb176735e4fd74eebbd930a7a3.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/building_wood/roof_section.glb"
-dest_files=["res://.godot/imported/roof_section.glb-fb5690fb176735e4fd74eebbd930a7a3.scn"]
 
 [params]
 

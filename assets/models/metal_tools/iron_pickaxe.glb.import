@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bnumrkfbfepsf"
-path="res://.godot/imported/iron_pickaxe.glb-231d88f18367366358f4349c3e883557.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/metal_tools/iron_pickaxe.glb"
-dest_files=["res://.godot/imported/iron_pickaxe.glb-231d88f18367366358f4349c3e883557.scn"]
 
 [params]
 

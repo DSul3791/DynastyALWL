@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dfw2j1lxgsf77"
-path="res://.godot/imported/lumber_spruce.glb-4d5dc408f8072183804a5c9db4fe7efb.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_spruce.glb"
-dest_files=["res://.godot/imported/lumber_spruce.glb-4d5dc408f8072183804a5c9db4fe7efb.scn"]
 
 [params]
 

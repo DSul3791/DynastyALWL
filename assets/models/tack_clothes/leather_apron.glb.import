@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c3r4xc54qr24"
-path="res://.godot/imported/leather_apron.glb-99dcf70c168087fd6d85d2df3b897481.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/leather_apron.glb"
-dest_files=["res://.godot/imported/leather_apron.glb-99dcf70c168087fd6d85d2df3b897481.scn"]
 
 [params]
 

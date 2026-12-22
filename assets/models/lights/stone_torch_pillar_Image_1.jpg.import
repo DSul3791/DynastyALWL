@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dde342c5oitpe"
-path="res://.godot/imported/stone_torch_pillar_Image_1.jpg-8c6df921fe7c01cda8dd7bcb45e13bad.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "d35359f3809816ad48a6d5fc4b845de1"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/lights/stone_torch_pillar_Image_1.jpg"
-dest_files=["res://.godot/imported/stone_torch_pillar_Image_1.jpg-8c6df921fe7c01cda8dd7bcb45e13bad.ctex"]
 
 [params]
 

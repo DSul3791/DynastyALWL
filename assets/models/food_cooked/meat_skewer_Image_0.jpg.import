@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://jprdeaxsxfmw"
-path="res://.godot/imported/meat_skewer_Image_0.jpg-2662d926ea159c3046e4ab58d3e3691d.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "6a52e9c29c692bd8cb7e824c5b9ce935"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/meat_skewer_Image_0.jpg"
-dest_files=["res://.godot/imported/meat_skewer_Image_0.jpg-2662d926ea159c3046e4ab58d3e3691d.ctex"]
 
 [params]
 

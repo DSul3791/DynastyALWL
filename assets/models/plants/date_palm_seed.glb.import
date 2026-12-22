@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://tlkbjogs1oh1"
-path="res://.godot/imported/date_palm_seed.glb-8a239bbdfa66d22d9f511b1ab1e39e40.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/date_palm_seed.glb"
-dest_files=["res://.godot/imported/date_palm_seed.glb-8a239bbdfa66d22d9f511b1ab1e39e40.scn"]
 
 [params]
 

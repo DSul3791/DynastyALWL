@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b1jj1c1qbqm8q"
-path="res://.godot/imported/crude_single_arched.glb-8e8fe988ed44827310e13f590203b4dc.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/doors/crude_single_arched.glb"
-dest_files=["res://.godot/imported/crude_single_arched.glb-8e8fe988ed44827310e13f590203b4dc.scn"]
 
 [params]
 

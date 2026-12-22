@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dnt85ddv4kqx8"
-path="res://.godot/imported/steel_maul.glb-4a4bb6fea950dc8c90a1523ca2ac1cb9.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/weapons2/steel_maul.glb"
-dest_files=["res://.godot/imported/steel_maul.glb-4a4bb6fea950dc8c90a1523ca2ac1cb9.scn"]
 
 [params]
 

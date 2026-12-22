@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d1msxdbabgvkl"
-path="res://.godot/imported/T_Doe_Eye.png-ae760df2c84c0d999861c9ac795f33eb.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/deer_doe/Textures/T_Doe_Eye.png"
-dest_files=["res://.godot/imported/T_Doe_Eye.png-ae760df2c84c0d999861c9ac795f33eb.ctex"]
 
 [params]
 

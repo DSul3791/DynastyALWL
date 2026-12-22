@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dpkkmj1vu6o16"
-path="res://.godot/imported/drakethorn_seed.glb-c7b61afc312c904ce05e8254240a0acb.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/drakethorn_seed.glb"
-dest_files=["res://.godot/imported/drakethorn_seed.glb-c7b61afc312c904ce05e8254240a0acb.scn"]
 
 [params]
 

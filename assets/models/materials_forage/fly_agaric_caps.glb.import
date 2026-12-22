@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://86xceqxdxvvn"
-path="res://.godot/imported/fly_agaric_caps.glb-3b78bd399cbcf197cc34b52666427f3b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/fly_agaric_caps.glb"
-dest_files=["res://.godot/imported/fly_agaric_caps.glb-3b78bd399cbcf197cc34b52666427f3b.scn"]
 
 [params]
 

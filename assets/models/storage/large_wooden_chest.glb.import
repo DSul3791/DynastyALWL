@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://63cfai0kljm2"
-path="res://.godot/imported/large_wooden_chest.glb-0ca950ec76fded14322e3ce504fc4c09.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/storage/large_wooden_chest.glb"
-dest_files=["res://.godot/imported/large_wooden_chest.glb-0ca950ec76fded14322e3ce504fc4c09.scn"]
 
 [params]
 

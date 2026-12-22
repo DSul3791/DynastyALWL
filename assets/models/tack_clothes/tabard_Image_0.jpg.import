@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dnwbhyi2ivkg8"
-path="res://.godot/imported/tabard_Image_0.jpg-00d4a3e122c04f504cdd52f2fe75917a.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "caa9cd2de5d9e123fd9ada5f47790433"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/tabard_Image_0.jpg"
-dest_files=["res://.godot/imported/tabard_Image_0.jpg-00d4a3e122c04f504cdd52f2fe75917a.ctex"]
 
 [params]
 

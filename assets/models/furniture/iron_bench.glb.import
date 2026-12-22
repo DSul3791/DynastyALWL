@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://couip4gr12emv"
-path="res://.godot/imported/iron_bench.glb-1480596bc784de06562b0e9952080d86.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/furniture/iron_bench.glb"
-dest_files=["res://.godot/imported/iron_bench.glb-1480596bc784de06562b0e9952080d86.scn"]
 
 [params]
 

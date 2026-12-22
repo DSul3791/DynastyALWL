@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://q6jj4e560rrj"
-path="res://.godot/imported/marlin.glb-1cadd842d5cd8900382b6645ab5d55df.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/marlin/marlin.glb"
-dest_files=["res://.godot/imported/marlin.glb-1cadd842d5cd8900382b6645ab5d55df.scn"]
 
 [params]
 

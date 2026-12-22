@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ch2yitwcwdq5u"
-path="res://.godot/imported/quince_paste.glb-1e56cdb636420c13fa66881f0aab552f.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/quince_paste.glb"
-dest_files=["res://.godot/imported/quince_paste.glb-1e56cdb636420c13fa66881f0aab552f.scn"]
 
 [params]
 

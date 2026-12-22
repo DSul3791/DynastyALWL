@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cr6gr04faw1vd"
-path="res://.godot/imported/wooden_trough.glb-40b32984784af35d45a80b904a0266a8.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/farm_cages/wooden_trough.glb"
-dest_files=["res://.godot/imported/wooden_trough.glb-40b32984784af35d45a80b904a0266a8.scn"]
 
 [params]
 

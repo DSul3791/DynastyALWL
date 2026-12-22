@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://2tl8xbd1ao8s"
-path="res://.godot/imported/sorrel_seed_Image_0.jpg-3dce355d3318113ec6814131ce12acb9.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "0c8f4ade2381c1a1acda6aa24c59ae86"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/sorrel_seed_Image_0.jpg"
-dest_files=["res://.godot/imported/sorrel_seed_Image_0.jpg-3dce355d3318113ec6814131ce12acb9.ctex"]
 
 [params]
 

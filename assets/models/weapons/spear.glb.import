@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://gf0uaptswqex"
-path="res://.godot/imported/spear.glb-cdd89e2eaec6369f5e9f52764c62e353.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/weapons/spear.glb"
-dest_files=["res://.godot/imported/spear.glb-cdd89e2eaec6369f5e9f52764c62e353.scn"]
 
 [params]
 

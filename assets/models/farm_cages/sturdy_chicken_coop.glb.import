@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://xfmrkh0li84m"
-path="res://.godot/imported/sturdy_chicken_coop.glb-0e6d9ffeafc6982e0f30277203f748e8.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/farm_cages/sturdy_chicken_coop.glb"
-dest_files=["res://.godot/imported/sturdy_chicken_coop.glb-0e6d9ffeafc6982e0f30277203f748e8.scn"]
 
 [params]
 

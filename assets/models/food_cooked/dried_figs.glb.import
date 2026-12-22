@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://kqow4kbn5ge8"
-path="res://.godot/imported/dried_figs.glb-fa6268468d5abe8d6a3517ffbef600db.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/dried_figs.glb"
-dest_files=["res://.godot/imported/dried_figs.glb-fa6268468d5abe8d6a3517ffbef600db.scn"]
 
 [params]
 

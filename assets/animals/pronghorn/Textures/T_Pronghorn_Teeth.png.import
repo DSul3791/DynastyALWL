@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://w10d4q2ttqim"
-path="res://.godot/imported/T_Pronghorn_Teeth.png-343d0b787f1882366d55783bdbcdf8a5.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/pronghorn/Textures/T_Pronghorn_Teeth.png"
-dest_files=["res://.godot/imported/T_Pronghorn_Teeth.png-343d0b787f1882366d55783bdbcdf8a5.ctex"]
 
 [params]
 

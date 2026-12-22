@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bqvy14em56ti"
-path="res://.godot/imported/nettle_tea.glb-db95e1ea2a297204400be9a10d7bae03.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/nettle_tea.glb"
-dest_files=["res://.godot/imported/nettle_tea.glb-db95e1ea2a297204400be9a10d7bae03.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://08lpsdfpcqpp"
-path="res://.godot/imported/damsons_Image_0.jpg-5216751e290cc3c0219c366698e3f71a.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "5bb328f28bab2a8320cda9cd5c8a1473"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/damsons_Image_0.jpg"
-dest_files=["res://.godot/imported/damsons_Image_0.jpg-5216751e290cc3c0219c366698e3f71a.ctex"]
 
 [params]
 

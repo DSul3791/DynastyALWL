@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cq3prbl3htgvi"
-path="res://.godot/imported/amadou.glb-7af9f5cd4b76400ff9a60b384a03dca5.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/amadou.glb"
-dest_files=["res://.godot/imported/amadou.glb-7af9f5cd4b76400ff9a60b384a03dca5.scn"]
 
 [params]
 

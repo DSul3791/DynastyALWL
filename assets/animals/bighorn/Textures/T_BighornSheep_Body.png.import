@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://vgqxnu4rkjds"
-path="res://.godot/imported/T_BighornSheep_Body.png-7db8d66297800a38bc4a65f8024ba83c.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/bighorn/Textures/T_BighornSheep_Body.png"
-dest_files=["res://.godot/imported/T_BighornSheep_Body.png-7db8d66297800a38bc4a65f8024ba83c.ctex"]
 
 [params]
 

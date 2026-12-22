@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cwl14240vcv5d"
-path="res://.godot/imported/hagwillow_withies.glb-aa0d98764e0cb4694c9786d66ef3939e.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/hagwillow_withies.glb"
-dest_files=["res://.godot/imported/hagwillow_withies.glb-aa0d98764e0cb4694c9786d66ef3939e.scn"]
 
 [params]
 

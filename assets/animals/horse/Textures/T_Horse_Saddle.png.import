@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://0rt87ruosgyg"
-path="res://.godot/imported/T_Horse_Saddle.png-0e6ff7c9985950b764e0142827adbd0c.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/horse/Textures/T_Horse_Saddle.png"
-dest_files=["res://.godot/imported/T_Horse_Saddle.png-0e6ff7c9985950b764e0142827adbd0c.ctex"]
 
 [params]
 

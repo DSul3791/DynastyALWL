@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://rbj0pqhv6vjy"
-path="res://.godot/imported/wild_strawberry_seed.glb-b12960bafbec92dfe5b39a41455a799d.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/wild_strawberry_seed.glb"
-dest_files=["res://.godot/imported/wild_strawberry_seed.glb-b12960bafbec92dfe5b39a41455a799d.scn"]
 
 [params]
 

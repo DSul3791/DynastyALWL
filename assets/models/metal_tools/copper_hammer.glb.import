@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://da2bql14akblu"
-path="res://.godot/imported/copper_hammer.glb-aa8dca9424f5c3dd8f071a788116773c.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/metal_tools/copper_hammer.glb"
-dest_files=["res://.godot/imported/copper_hammer.glb-aa8dca9424f5c3dd8f071a788116773c.scn"]
 
 [params]
 

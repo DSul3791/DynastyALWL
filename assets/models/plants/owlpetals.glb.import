@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://byp3pfvf6ge6h"
-path="res://.godot/imported/owlpetals.glb-b6dd9ea3df391aec7397b3b9c44f96e2.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/owlpetals.glb"
-dest_files=["res://.godot/imported/owlpetals.glb-b6dd9ea3df391aec7397b3b9c44f96e2.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://besls1g2ipl0c"
-path="res://.godot/imported/engineered_window_engineered_window_normal.jpg-3e2219a76856551afe4a3a6f4d5796d7.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "19fa916f80e2f2943149bc02e0cca01c"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_concrete/engineered_window_engineered_window_normal.jpg"
-dest_files=["res://.godot/imported/engineered_window_engineered_window_normal.jpg-3e2219a76856551afe4a3a6f4d5796d7.ctex"]
 
 [params]
 

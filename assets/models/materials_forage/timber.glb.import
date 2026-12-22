@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://5negsvcrvvf"
-path="res://.godot/imported/timber.glb-b3c633a0a8d312ef7b174c0fa677bd09.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/timber.glb"
-dest_files=["res://.godot/imported/timber.glb-b3c633a0a8d312ef7b174c0fa677bd09.scn"]
 
 [params]
 

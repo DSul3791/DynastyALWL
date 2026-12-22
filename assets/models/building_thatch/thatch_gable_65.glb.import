@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://yaw735gx777e"
-path="res://.godot/imported/thatch_gable_65.glb-5552f1b04c7bff66b0c4b6e027564f3f.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/building_thatch/thatch_gable_65.glb"
-dest_files=["res://.godot/imported/thatch_gable_65.glb-5552f1b04c7bff66b0c4b6e027564f3f.scn"]
 
 [params]
 

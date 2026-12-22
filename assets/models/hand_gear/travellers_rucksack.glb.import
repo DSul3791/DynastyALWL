@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b1vnyt7m5530"
-path="res://.godot/imported/travellers_rucksack.glb-29581e4927cefe0d26e09e97cbe1fbcc.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/hand_gear/travellers_rucksack.glb"
-dest_files=["res://.godot/imported/travellers_rucksack.glb-29581e4927cefe0d26e09e97cbe1fbcc.scn"]
 
 [params]
 

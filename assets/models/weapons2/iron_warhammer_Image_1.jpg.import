@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bogm2tda17csm"
-path="res://.godot/imported/iron_warhammer_Image_1.jpg-c70cf51b21827867a301de42aad899fd.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "bdfc831918ad1622bc530409ee962788"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons2/iron_warhammer_Image_1.jpg"
-dest_files=["res://.godot/imported/iron_warhammer_Image_1.jpg-c70cf51b21827867a301de42aad899fd.ctex"]
 
 [params]
 

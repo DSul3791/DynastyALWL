@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3kix65skqbbj"
-path="res://.godot/imported/herb_fish_Image_2.jpg-efd4fea61f1b3045f5796d086b879d0f.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "866f9e07bdfd2fa8f6c9a78dae5b0a8c"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/herb_fish_Image_2.jpg"
-dest_files=["res://.godot/imported/herb_fish_Image_2.jpg-efd4fea61f1b3045f5796d086b879d0f.ctex"]
 
 [params]
 

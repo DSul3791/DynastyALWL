@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dic27cphx8rav"
-path="res://.godot/imported/stewed_pears.glb-d7d781547708ee5aca6b63bccd7c5c04.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/stewed_pears.glb"
-dest_files=["res://.godot/imported/stewed_pears.glb-d7d781547708ee5aca6b63bccd7c5c04.scn"]
 
 [params]
 

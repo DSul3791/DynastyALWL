@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dbyrwkoewsucy"
-path="res://.godot/imported/steel_shovel_medium.glb-21c5fb337958942b17cd4eb3e57a2b6a.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/hand_gear/steel_shovel_medium.glb"
-dest_files=["res://.godot/imported/steel_shovel_medium.glb-21c5fb337958942b17cd4eb3e57a2b6a.scn"]
 
 [params]
 

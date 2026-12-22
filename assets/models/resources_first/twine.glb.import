@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://fhws7pwpoxnj"
-path="res://.godot/imported/twine.glb-280618bc764cc5e4dc952c92fc76510f.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/resources_first/twine.glb"
-dest_files=["res://.godot/imported/twine.glb-280618bc764cc5e4dc952c92fc76510f.scn"]
 
 [params]
 

@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://piv3nvaa1j74"
-path="res://.godot/imported/T_Pheasant.png-8afeb9b9b1a52f991e65e861cd999730.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/pheasant/Textures/T_Pheasant.png"
-dest_files=["res://.godot/imported/T_Pheasant.png-8afeb9b9b1a52f991e65e861cd999730.ctex"]
 
 [params]
 

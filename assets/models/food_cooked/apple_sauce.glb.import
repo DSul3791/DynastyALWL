@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://3ed6akp372ov"
-path="res://.godot/imported/apple_sauce.glb-e6ab6b11682521d7f3b9c2384e122805.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/apple_sauce.glb"
-dest_files=["res://.godot/imported/apple_sauce.glb-e6ab6b11682521d7f3b9c2384e122805.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c8i2bsi7frrdo"
-path="res://.godot/imported/iron_arrow_Image_0.jpg-a79957e32501676715ddc5dfdd4d9e9e.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "bf330d20473781ad142e643eee1dcb80"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/iron_arrow_Image_0.jpg"
-dest_files=["res://.godot/imported/iron_arrow_Image_0.jpg-a79957e32501676715ddc5dfdd4d9e9e.ctex"]
 
 [params]
 

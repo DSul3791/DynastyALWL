@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bedpshc2lmi0d"
-path="res://.godot/imported/raspberries_Image_0.jpg-772fb78ee0970812c828104755a4d842.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "d741a2d7b6372034a952d63e072298ee"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/raspberries_Image_0.jpg"
-dest_files=["res://.godot/imported/raspberries_Image_0.jpg-772fb78ee0970812c828104755a4d842.ctex"]
 
 [params]
 

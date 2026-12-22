@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d4f7xjf4bysvk"
-path="res://.godot/imported/SK_Horse.fbx-7498fbf62e3896cbf9c9f9dcab87c8b2.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/horse/SK_Horse.fbx"
-dest_files=["res://.godot/imported/SK_Horse.fbx-7498fbf62e3896cbf9c9f9dcab87c8b2.scn"]
 
 [params]
 

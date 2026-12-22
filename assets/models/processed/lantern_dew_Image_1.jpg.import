@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bufw3h5uxihll"
-path="res://.godot/imported/lantern_dew_Image_1.jpg-42751732b3fcad28e294b16a982797a2.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "8b192c56ea17b5924b68fe4e37d8dae8"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/lantern_dew_Image_1.jpg"
-dest_files=["res://.godot/imported/lantern_dew_Image_1.jpg-42751732b3fcad28e294b16a982797a2.ctex"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c2c14n3djmyy8"
-path="res://.godot/imported/berry_compote_Image_0.jpg-703038abd0fb674c2899590da20b4d76.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "b4d97d5bd44862c59365c4b721280e96"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/berry_compote_Image_0.jpg"
-dest_files=["res://.godot/imported/berry_compote_Image_0.jpg-703038abd0fb674c2899590da20b4d76.ctex"]
 
 [params]
 

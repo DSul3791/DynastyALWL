@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d0aaefw5uhc2s"
-path="res://.godot/imported/iron_mail_hauberk.glb-7cfd14cdfe8ce0fe0b65100cde70eb99.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/iron_mail_hauberk.glb"
-dest_files=["res://.godot/imported/iron_mail_hauberk.glb-7cfd14cdfe8ce0fe0b65100cde70eb99.scn"]
 
 [params]
 

@@ -3,11 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ciajbg14bucop"
-path.s3tc="res://.godot/imported/Hair_CrewCut_texture_0.png-f2daee7a3da340a0777a3b30454150b6.s3tc.ctex"
-metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
-}
+valid=false
 generator_parameters={
 "md5": "a124fcae6363fdadb4d321becb1dba01"
 }
@@ -15,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Hair/Hair_CrewCut_texture_0.png"
-dest_files=["res://.godot/imported/Hair_CrewCut_texture_0.png-f2daee7a3da340a0777a3b30454150b6.s3tc.ctex"]
 
 [params]
 

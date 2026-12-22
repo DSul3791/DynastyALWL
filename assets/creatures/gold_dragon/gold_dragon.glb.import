@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://niby6v1vbi6"
-path="res://.godot/imported/gold_dragon.glb-ae9370da42a81cdb3cf453444ef36400.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/gold_dragon/gold_dragon.glb"
-dest_files=["res://.godot/imported/gold_dragon.glb-ae9370da42a81cdb3cf453444ef36400.scn"]
 
 [params]
 

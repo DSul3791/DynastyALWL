@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b5qt5chubkyg0"
-path="res://.godot/imported/crowberries.glb-2d3419569c728e5949c41eb76f41fc9f.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/crowberries.glb"
-dest_files=["res://.godot/imported/crowberries.glb-2d3419569c728e5949c41eb76f41fc9f.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c7ugso2xmmyfe"
-path="res://.godot/imported/spyglass_Image_2.jpg-731dea695173002260db6d5b69123c7e.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "0d26fc482502f71a41924cfb74682b81"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/spyglass_Image_2.jpg"
-dest_files=["res://.godot/imported/spyglass_Image_2.jpg-731dea695173002260db6d5b69123c7e.ctex"]
 
 [params]
 

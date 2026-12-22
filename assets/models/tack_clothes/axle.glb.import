@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://clqtgw4sab0ve"
-path="res://.godot/imported/axle.glb-742e956cf0ddd54c58b6311663a56dc0.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/axle.glb"
-dest_files=["res://.godot/imported/axle.glb-742e956cf0ddd54c58b6311663a56dc0.scn"]
 
 [params]
 

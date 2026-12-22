@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dhhlce481r8fn"
-path="res://.godot/imported/uncooked_sausages.glb-e3233874d180ba288c6776a97af62738.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/uncooked_sausages.glb"
-dest_files=["res://.godot/imported/uncooked_sausages.glb-e3233874d180ba288c6776a97af62738.scn"]
 
 [params]
 

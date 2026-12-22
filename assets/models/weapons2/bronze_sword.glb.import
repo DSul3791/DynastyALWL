@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bdymu2yf7v2nu"
-path="res://.godot/imported/bronze_sword.glb-725dbfcfa31beadb3fab10803f39234c.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/weapons2/bronze_sword.glb"
-dest_files=["res://.godot/imported/bronze_sword.glb-725dbfcfa31beadb3fab10803f39234c.scn"]
 
 [params]
 

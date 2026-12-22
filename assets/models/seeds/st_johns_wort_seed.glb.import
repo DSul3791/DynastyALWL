@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c5udvfr1jun8s"
-path="res://.godot/imported/st_johns_wort_seed.glb-1688df8d77d531b7f7adc830801f14e6.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/st_johns_wort_seed.glb"
-dest_files=["res://.godot/imported/st_johns_wort_seed.glb-1688df8d77d531b7f7adc830801f14e6.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://euk4jcj8m4a7"
-path="res://.godot/imported/roast_seal_Image_1.jpg-66abba164636a998ed63031e347107f0.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "3aca07a25d36b73babed42941850ff54"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/roast_seal_Image_1.jpg"
-dest_files=["res://.godot/imported/roast_seal_Image_1.jpg-66abba164636a998ed63031e347107f0.ctex"]
 
 [params]
 

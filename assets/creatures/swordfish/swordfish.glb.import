@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ddecl51g3c01u"
-path="res://.godot/imported/swordfish.glb-00471f4853bf9ad0e7a2cf5f33d0efd9.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/swordfish/swordfish.glb"
-dest_files=["res://.godot/imported/swordfish.glb-00471f4853bf9ad0e7a2cf5f33d0efd9.scn"]
 
 [params]
 

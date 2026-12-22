@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ddvynv3qvs783"
-path="res://.godot/imported/iron_battleaxe.glb-1ff533fcb844eec545de65e1b77a050f.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/weapons2/iron_battleaxe.glb"
-dest_files=["res://.godot/imported/iron_battleaxe.glb-1ff533fcb844eec545de65e1b77a050f.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dgxvncboxbfge"
-path="res://.godot/imported/mushroom_skewer_Image_0.jpg-50c0d66dfc3df0ac5f3fbe9e2406b1d7.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "e969c3d5656120be2d93e2b27c1db7f0"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/mushroom_skewer_Image_0.jpg"
-dest_files=["res://.godot/imported/mushroom_skewer_Image_0.jpg-50c0d66dfc3df0ac5f3fbe9e2406b1d7.ctex"]
 
 [params]
 

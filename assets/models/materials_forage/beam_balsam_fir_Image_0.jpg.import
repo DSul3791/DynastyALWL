@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://tfrtly1817gx"
-path="res://.godot/imported/beam_balsam_fir_Image_0.jpg-a76ebe492a905d030049e5efcfefb61a.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "2216f0da79e180ec921e77a4a8e53cf6"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_balsam_fir_Image_0.jpg"
-dest_files=["res://.godot/imported/beam_balsam_fir_Image_0.jpg-a76ebe492a905d030049e5efcfefb61a.ctex"]
 
 [params]
 

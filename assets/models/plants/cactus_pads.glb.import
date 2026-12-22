@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b0beihpxt0dsh"
-path="res://.godot/imported/cactus_pads.glb-fbb04301c16068ee07f9401787116e40.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/cactus_pads.glb"
-dest_files=["res://.godot/imported/cactus_pads.glb-fbb04301c16068ee07f9401787116e40.scn"]
 
 [params]
 

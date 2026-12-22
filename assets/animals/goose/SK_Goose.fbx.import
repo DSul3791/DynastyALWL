@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bfcrmptcrd41j"
-path="res://.godot/imported/SK_Goose.fbx-02fdd78ca6a1138e8d10e43d7d62f4ad.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/goose/SK_Goose.fbx"
-dest_files=["res://.godot/imported/SK_Goose.fbx-02fdd78ca6a1138e8d10e43d7d62f4ad.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ch5klb57m2vex"
-path="res://.godot/imported/agate.glb-990cc35c1dd61f0087e0c426d6b175e9.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/agate.glb"
-dest_files=["res://.godot/imported/agate.glb-990cc35c1dd61f0087e0c426d6b175e9.scn"]
 
 [params]
 

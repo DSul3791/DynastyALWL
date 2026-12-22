@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c0c3ldgq53xyj"
-path="res://.godot/imported/tusk.glb-630bc81315ca54751390bd7f797c6527.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/tusk.glb"
-dest_files=["res://.godot/imported/tusk.glb-630bc81315ca54751390bd7f797c6527.scn"]
 
 [params]
 

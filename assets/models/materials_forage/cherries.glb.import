@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dkpd6mo3cjvl5"
-path="res://.godot/imported/cherries.glb-16cff863d1cbfee326f7a1cf34745732.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/cherries.glb"
-dest_files=["res://.godot/imported/cherries.glb-16cff863d1cbfee326f7a1cf34745732.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dls3uigujqv0j"
-path="res://.godot/imported/pear_winter.glb-852a48bbaa6ef80cfd31b95b89727b40.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_raw/pear_winter.glb"
-dest_files=["res://.godot/imported/pear_winter.glb-852a48bbaa6ef80cfd31b95b89727b40.scn"]
 
 [params]
 

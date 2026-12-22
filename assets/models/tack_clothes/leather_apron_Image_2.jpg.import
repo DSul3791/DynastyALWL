@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bjwje1hu3sbjx"
-path="res://.godot/imported/leather_apron_Image_2.jpg-c9d84d18a932a545ed82293e155fde15.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "747b89343fd5609e0737a28f12fdfd9f"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/leather_apron_Image_2.jpg"
-dest_files=["res://.godot/imported/leather_apron_Image_2.jpg-c9d84d18a932a545ed82293e155fde15.ctex"]
 
 [params]
 

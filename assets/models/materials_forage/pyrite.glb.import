@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://frd6g0g850wa"
-path="res://.godot/imported/pyrite.glb-fe86158c741be395d43e3452e6f4234c.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/pyrite.glb"
-dest_files=["res://.godot/imported/pyrite.glb-fe86158c741be395d43e3452e6f4234c.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bqd7r3dxnl8wa"
-path="res://.godot/imported/apple_cooking.glb-9321126336ef38d2e3a79a92d9467a44.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_raw/apple_cooking.glb"
-dest_files=["res://.godot/imported/apple_cooking.glb-9321126336ef38d2e3a79a92d9467a44.scn"]
 
 [params]
 

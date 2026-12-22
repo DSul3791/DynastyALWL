@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dvyr855mgpl80"
-path="res://.godot/imported/SK_Tiger.fbx-9d9ed71dbed1fddb17cb62012d3bef0f.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/tiger/SK_Tiger.fbx"
-dest_files=["res://.godot/imported/SK_Tiger.fbx-9d9ed71dbed1fddb17cb62012d3bef0f.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bu7mvo3k1jejc"
-path="res://.godot/imported/grass_skirt_Image_1.jpg-f01368170c440903af8e24f01bde4ef0.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "001b7d3e18b25980cb6eef90ab699e05"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/grass_skirt_Image_1.jpg"
-dest_files=["res://.godot/imported/grass_skirt_Image_1.jpg-f01368170c440903af8e24f01bde4ef0.ctex"]
 
 [params]
 

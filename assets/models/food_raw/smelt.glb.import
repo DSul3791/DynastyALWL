@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bfmws7pn240k8"
-path="res://.godot/imported/smelt.glb-a99368378ca713a3a205eea1fb5a7d7e.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_raw/smelt.glb"
-dest_files=["res://.godot/imported/smelt.glb-a99368378ca713a3a205eea1fb5a7d7e.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bysuj41fghnk8"
-path="res://.godot/imported/halibut_Image_1.jpg-a6305b75aa1238a87952b6ada18af849.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "0421933c999f66bc589253a9fbdcc564"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/halibut/halibut_Image_1.jpg"
-dest_files=["res://.godot/imported/halibut_Image_1.jpg-a6305b75aa1238a87952b6ada18af849.ctex"]
 
 [params]
 

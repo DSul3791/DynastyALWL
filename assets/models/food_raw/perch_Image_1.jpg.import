@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://chhrokm3vlqew"
-path="res://.godot/imported/perch_Image_1.jpg-b048e78fd87aa32339978fdb528e90c8.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "27ed0fa0e09f934acf8060b7b9b078f4"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/perch_Image_1.jpg"
-dest_files=["res://.godot/imported/perch_Image_1.jpg-b048e78fd87aa32339978fdb528e90c8.ctex"]
 
 [params]
 

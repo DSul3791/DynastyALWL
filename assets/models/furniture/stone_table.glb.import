@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c60kmtgbvman4"
-path="res://.godot/imported/stone_table.glb-92b6bcafb19341db343ca4c9659608f2.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/furniture/stone_table.glb"
-dest_files=["res://.godot/imported/stone_table.glb-92b6bcafb19341db343ca4c9659608f2.scn"]
 
 [params]
 

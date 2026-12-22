@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cop6brhxvysbs"
-path="res://.godot/imported/burdock_roots_Image_1.jpg-fe7342b842176c642722a1315d68998f.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "aec39eb42596a2d966238e77b3871b78"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/burdock_roots_Image_1.jpg"
-dest_files=["res://.godot/imported/burdock_roots_Image_1.jpg-fe7342b842176c642722a1315d68998f.ctex"]
 
 [params]
 

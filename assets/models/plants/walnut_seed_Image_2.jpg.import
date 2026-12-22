@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://obpj4kx2gh88"
-path="res://.godot/imported/walnut_seed_Image_2.jpg-3945de3df5fd9c0284b1d0be0079d7ef.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "2b67ecdc14843cb189cd47aa0836ab7f"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/walnut_seed_Image_2.jpg"
-dest_files=["res://.godot/imported/walnut_seed_Image_2.jpg-3945de3df5fd9c0284b1d0be0079d7ef.ctex"]
 
 [params]
 

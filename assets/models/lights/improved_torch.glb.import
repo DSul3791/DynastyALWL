@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ddj62uat1rsfe"
-path="res://.godot/imported/improved_torch.glb-7c3edb464d253b260601c5048945e262.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/lights/improved_torch.glb"
-dest_files=["res://.godot/imported/improved_torch.glb-7c3edb464d253b260601c5048945e262.scn"]
 
 [params]
 

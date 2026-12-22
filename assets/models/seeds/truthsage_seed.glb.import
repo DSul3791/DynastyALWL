@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c4710arrautoe"
-path="res://.godot/imported/truthsage_seed.glb-7811303451d6b1aa4ae073e7a7425ea6.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/truthsage_seed.glb"
-dest_files=["res://.godot/imported/truthsage_seed.glb-7811303451d6b1aa4ae073e7a7425ea6.scn"]
 
 [params]
 

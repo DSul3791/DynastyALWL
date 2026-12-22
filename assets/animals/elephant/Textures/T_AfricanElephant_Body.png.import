@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://kltgbfvrsi4o"
-path="res://.godot/imported/T_AfricanElephant_Body.png-508b9081495373795a05052dd30a3307.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/elephant/Textures/T_AfricanElephant_Body.png"
-dest_files=["res://.godot/imported/T_AfricanElephant_Body.png-508b9081495373795a05052dd30a3307.ctex"]
 
 [params]
 

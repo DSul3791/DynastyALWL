@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dugo78ksjv5c5"
-path="res://.godot/imported/Mammoth_Body.png-e3381831ae7a387807f8cfaae2567ee9.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/mammoth/Textures/Mammoth_Body.png"
-dest_files=["res://.godot/imported/Mammoth_Body.png-e3381831ae7a387807f8cfaae2567ee9.ctex"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://h14u4e6x2yct"
-path="res://.godot/imported/comfrey_leaves.glb-1a5f826b44eef392cf95da7f7980a24e.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/comfrey_leaves.glb"
-dest_files=["res://.godot/imported/comfrey_leaves.glb-1a5f826b44eef392cf95da7f7980a24e.scn"]
 
 [params]
 

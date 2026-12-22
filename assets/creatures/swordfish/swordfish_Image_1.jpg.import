@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bi7oojer7ihiv"
-path="res://.godot/imported/swordfish_Image_1.jpg-02a04499630580cdcf3de9ca61b150e4.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "beb88c0a02a726d4fcdc83f22767eba8"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/swordfish/swordfish_Image_1.jpg"
-dest_files=["res://.godot/imported/swordfish_Image_1.jpg-02a04499630580cdcf3de9ca61b150e4.ctex"]
 
 [params]
 

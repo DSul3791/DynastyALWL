@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bgif22w0wc4cu"
-path="res://.godot/imported/tool_cabinet.glb-741c1c63df77beca976715bf14b23dc8.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/furniture/tool_cabinet.glb"
-dest_files=["res://.godot/imported/tool_cabinet.glb-741c1c63df77beca976715bf14b23dc8.scn"]
 
 [params]
 

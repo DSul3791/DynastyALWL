@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bx61l7ccgvdkb"
-path="res://.godot/imported/wood_gate_Image_1.jpg-65e22e7fafc194fcb7cc4a055625bc14.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "71fcc9e09972a36e7df6c9722bfbb6fe"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_wood/wood_gate_Image_1.jpg"
-dest_files=["res://.godot/imported/wood_gate_Image_1.jpg-65e22e7fafc194fcb7cc4a055625bc14.ctex"]
 
 [params]
 

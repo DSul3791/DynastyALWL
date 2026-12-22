@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://brtglagenqkck"
-path="res://.godot/imported/feverfew_seed_Image_0.jpg-f733d836bf5f638310a2f89e46d271e8.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "869442eae9a96d8d69a7b8a855512959"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/feverfew_seed_Image_0.jpg"
-dest_files=["res://.godot/imported/feverfew_seed_Image_0.jpg-f733d836bf5f638310a2f89e46d271e8.ctex"]
 
 [params]
 

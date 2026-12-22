@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dcc2wx3to3jjd"
-path="res://.godot/imported/bronze_hoe.glb-9b3cdd7a292a156ab3f0c5e6a7307803.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/metal_tools/bronze_hoe.glb"
-dest_files=["res://.godot/imported/bronze_hoe.glb-9b3cdd7a292a156ab3f0c5e6a7307803.scn"]
 
 [params]
 

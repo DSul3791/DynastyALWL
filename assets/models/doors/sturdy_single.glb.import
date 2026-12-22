@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://btp11tl226fta"
-path="res://.godot/imported/sturdy_single.glb-1393d347fe6b0bd0796619697b898568.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/doors/sturdy_single.glb"
-dest_files=["res://.godot/imported/sturdy_single.glb-1393d347fe6b0bd0796619697b898568.scn"]
 
 [params]
 

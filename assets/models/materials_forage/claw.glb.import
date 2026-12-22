@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c72dc1vkl13rk"
-path="res://.godot/imported/claw.glb-49945ad5fa38d2a731c3c564b33737de.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/claw.glb"
-dest_files=["res://.godot/imported/claw.glb-49945ad5fa38d2a731c3c564b33737de.scn"]
 
 [params]
 

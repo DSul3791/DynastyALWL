@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://7pojwp74ckh8"
-path="res://.godot/imported/wild_rose_seed.glb-826c030edbed09e609e22354fa1cc106.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/wild_rose_seed.glb"
-dest_files=["res://.godot/imported/wild_rose_seed.glb-826c030edbed09e609e22354fa1cc106.scn"]
 
 [params]
 

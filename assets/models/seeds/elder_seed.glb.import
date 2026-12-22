@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d2ifaosbxwf0c"
-path="res://.godot/imported/elder_seed.glb-acf44acbe671ee8e69486d97a1b16f8e.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/elder_seed.glb"
-dest_files=["res://.godot/imported/elder_seed.glb-acf44acbe671ee8e69486d97a1b16f8e.scn"]
 
 [params]
 

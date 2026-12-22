@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://6jede7uqck4p"
-path="res://.godot/imported/feather_bed.glb-ce3ef274a27205d685222f60af6e58d2.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/furniture/feather_bed.glb"
-dest_files=["res://.godot/imported/feather_bed.glb-ce3ef274a27205d685222f60af6e58d2.scn"]
 
 [params]
 

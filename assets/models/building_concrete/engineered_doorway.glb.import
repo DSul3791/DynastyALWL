@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dt0j6ayemgvgh"
-path="res://.godot/imported/engineered_doorway.glb-02f7d7576f85d893a5e6958a23d73a5b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/building_concrete/engineered_doorway.glb"
-dest_files=["res://.godot/imported/engineered_doorway.glb-02f7d7576f85d893a5e6958a23d73a5b.scn"]
 
 [params]
 

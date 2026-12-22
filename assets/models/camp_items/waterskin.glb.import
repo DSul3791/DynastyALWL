@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dssv6d25val0m"
-path="res://.godot/imported/waterskin.glb-016041574d855f98dcf2f931167e1b6b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/camp_items/waterskin.glb"
-dest_files=["res://.godot/imported/waterskin.glb-016041574d855f98dcf2f931167e1b6b.scn"]
 
 [params]
 

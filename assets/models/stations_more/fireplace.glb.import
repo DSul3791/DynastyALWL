@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bj6i54hy3afx1"
-path="res://.godot/imported/fireplace.glb-34c8d75b64f8a0bb1dbe18201ccac41b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/stations_more/fireplace.glb"
-dest_files=["res://.godot/imported/fireplace.glb-34c8d75b64f8a0bb1dbe18201ccac41b.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dva4an306jmgs"
-path="res://.godot/imported/loom_Image_0.jpg-ade5b37afc44b288fde417becc83e797.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "ab4fb9918d3f2099a088b6ff7027684d"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_more/loom_Image_0.jpg"
-dest_files=["res://.godot/imported/loom_Image_0.jpg-ade5b37afc44b288fde417becc83e797.ctex"]
 
 [params]
 

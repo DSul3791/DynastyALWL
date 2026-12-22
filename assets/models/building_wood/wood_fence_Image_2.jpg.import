@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bl5s8q4ga4wl1"
-path="res://.godot/imported/wood_fence_Image_2.jpg-44e4f42fe28721fc18c651d205df6d88.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "7fd7daf3387a945210615df7c343ed5a"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_wood/wood_fence_Image_2.jpg"
-dest_files=["res://.godot/imported/wood_fence_Image_2.jpg-44e4f42fe28721fc18c651d205df6d88.ctex"]
 
 [params]
 

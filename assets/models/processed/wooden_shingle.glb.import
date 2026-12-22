@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://br4mp1mk1oop1"
-path="res://.godot/imported/wooden_shingle.glb-ca371df2f42f30edc67e848e7e7dfdac.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/processed/wooden_shingle.glb"
-dest_files=["res://.godot/imported/wooden_shingle.glb-ca371df2f42f30edc67e848e7e7dfdac.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cruom6w4rjhcx"
-path="res://.godot/imported/stone_torch_pillar.glb-533490598a70fb7fa9414a1c5000992a.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/lights/stone_torch_pillar.glb"
-dest_files=["res://.godot/imported/stone_torch_pillar.glb-533490598a70fb7fa9414a1c5000992a.scn"]
 
 [params]
 

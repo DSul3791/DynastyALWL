@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://begjnfpjkd74g"
-path="res://.godot/imported/fur.glb-d847e19c1d4b740e01d9f47f2aab6d8e.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/fur.glb"
-dest_files=["res://.godot/imported/fur.glb-d847e19c1d4b740e01d9f47f2aab6d8e.scn"]
 
 [params]
 

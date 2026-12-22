@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://hgp5owfqbiks"
-path="res://.godot/imported/fortified_wall_2x1_fortified_wall_normal.jpg-001da4a5fc218c528b19f29226710db0.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "6b52e376d05e535a8ae3d67e1a44edbe"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_concrete/fortified_wall_2x1_fortified_wall_normal.jpg"
-dest_files=["res://.godot/imported/fortified_wall_2x1_fortified_wall_normal.jpg-001da4a5fc218c528b19f29226710db0.ctex"]
 
 [params]
 

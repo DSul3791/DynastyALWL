@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dpkqttrl7ioog"
-path="res://.godot/imported/sauerkraut.glb-c9992c7f0e5101be453f08a801680b35.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/sauerkraut.glb"
-dest_files=["res://.godot/imported/sauerkraut.glb-c9992c7f0e5101be453f08a801680b35.scn"]
 
 [params]
 

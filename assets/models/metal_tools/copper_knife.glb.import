@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b157p2ps57ybf"
-path="res://.godot/imported/copper_knife.glb-98ca5808942728a16ca243a77b3f9635.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/metal_tools/copper_knife.glb"
-dest_files=["res://.godot/imported/copper_knife.glb-98ca5808942728a16ca243a77b3f9635.scn"]
 
 [params]
 

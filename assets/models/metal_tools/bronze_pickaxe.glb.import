@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://wmnr8e6vte6n"
-path="res://.godot/imported/bronze_pickaxe.glb-87265c03e721f9304a68dddd6d7fe184.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/metal_tools/bronze_pickaxe.glb"
-dest_files=["res://.godot/imported/bronze_pickaxe.glb-87265c03e721f9304a68dddd6d7fe184.scn"]
 
 [params]
 

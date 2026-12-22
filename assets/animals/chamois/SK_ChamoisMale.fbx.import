@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://waj0es18ygox"
-path="res://.godot/imported/SK_ChamoisMale.fbx-6424e6e076742a2966a71001a90588e9.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/chamois/SK_ChamoisMale.fbx"
-dest_files=["res://.godot/imported/SK_ChamoisMale.fbx-6424e6e076742a2966a71001a90588e9.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b4h55xn04hvw3"
-path="res://.godot/imported/clay_roof_tile.glb-e4e029a8ec50a5618326df848e1f5f1c.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/clay_roof_tile.glb"
-dest_files=["res://.godot/imported/clay_roof_tile.glb-e4e029a8ec50a5618326df848e1f5f1c.scn"]
 
 [params]
 

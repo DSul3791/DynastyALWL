@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://fc7f6ki8swuj"
-path="res://.godot/imported/smoker.glb-0bac062db3e5862e387e8e9d6b40adcb.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/stations_more/smoker.glb"
-dest_files=["res://.godot/imported/smoker.glb-0bac062db3e5862e387e8e9d6b40adcb.scn"]
 
 [params]
 

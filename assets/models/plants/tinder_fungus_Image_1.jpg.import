@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b8vb8ry356rsr"
-path="res://.godot/imported/tinder_fungus_Image_1.jpg-a4bd0cf9da742b47f4395e4adca04400.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "498f943a941e7551b55b8bf47b2a9f2a"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/tinder_fungus_Image_1.jpg"
-dest_files=["res://.godot/imported/tinder_fungus_Image_1.jpg-a4bd0cf9da742b47f4395e4adca04400.ctex"]
 
 [params]
 

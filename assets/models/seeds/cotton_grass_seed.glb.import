@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://1hqgbsx3rus"
-path="res://.godot/imported/cotton_grass_seed.glb-8a632a4d3b3872155f5438a0ca2fe490.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/cotton_grass_seed.glb"
-dest_files=["res://.godot/imported/cotton_grass_seed.glb-8a632a4d3b3872155f5438a0ca2fe490.scn"]
 
 [params]
 

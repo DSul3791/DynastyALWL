@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cy8d5ftdi0ahh"
-path="res://.godot/imported/straw.glb-9d2493dfe7775f8692f8c0a307cb1c25.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/straw.glb"
-dest_files=["res://.godot/imported/straw.glb-9d2493dfe7775f8692f8c0a307cb1c25.scn"]
 
 [params]
 

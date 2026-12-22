@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cl2gf5ja8p6lh"
-path="res://.godot/imported/iron_bolt.glb-3c915858de75b3014fa277ff485f7dae.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/hand_gear/iron_bolt.glb"
-dest_files=["res://.godot/imported/iron_bolt.glb-3c915858de75b3014fa277ff485f7dae.scn"]
 
 [params]
 

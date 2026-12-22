@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://beab5onptvavd"
-path="res://.godot/imported/T_Buffalo_Body.png-bc2d2ad282d69a0b81a4514bcec0b854.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/buffalo/Textures/T_Buffalo_Body.png"
-dest_files=["res://.godot/imported/T_Buffalo_Body.png-bc2d2ad282d69a0b81a4514bcec0b854.ctex"]
 
 [params]
 

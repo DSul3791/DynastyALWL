@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://durkn00t5k6gu"
-path="res://.godot/imported/linen_Image_0.jpg-dbf13603117e66c2cc0b6355fef2b6f4.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "ab63d0eee1db8d62fe23137c1ec52273"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/linen_Image_0.jpg"
-dest_files=["res://.godot/imported/linen_Image_0.jpg-dbf13603117e66c2cc0b6355fef2b6f4.ctex"]
 
 [params]
 

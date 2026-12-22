@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://lo0t00umplcl"
-path="res://.godot/imported/pomegranate_seed.glb-633b801607e1d8ddb92e1f43cdd5ce32.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/pomegranate_seed.glb"
-dest_files=["res://.godot/imported/pomegranate_seed.glb-633b801607e1d8ddb92e1f43cdd5ce32.scn"]
 
 [params]
 

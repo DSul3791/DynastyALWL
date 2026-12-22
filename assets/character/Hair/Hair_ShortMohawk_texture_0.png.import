@@ -3,11 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b72opvc4u84op"
-path.s3tc="res://.godot/imported/Hair_ShortMohawk_texture_0.png-22ff2a75bdcd79167d66f138209e5fbf.s3tc.ctex"
-metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
-}
+valid=false
 generator_parameters={
 "md5": "1b01e7c46c0f5e39b6e0e02c69ab5c0b"
 }
@@ -15,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/character/Hair/Hair_ShortMohawk_texture_0.png"
-dest_files=["res://.godot/imported/Hair_ShortMohawk_texture_0.png-22ff2a75bdcd79167d66f138209e5fbf.s3tc.ctex"]
 
 [params]
 

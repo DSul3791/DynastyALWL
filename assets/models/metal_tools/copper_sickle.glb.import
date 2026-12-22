@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://caglw8xlji01g"
-path="res://.godot/imported/copper_sickle.glb-467a60f9f9e1edeae1c8d600ab1a4c06.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/metal_tools/copper_sickle.glb"
-dest_files=["res://.godot/imported/copper_sickle.glb-467a60f9f9e1edeae1c8d600ab1a4c06.scn"]
 
 [params]
 

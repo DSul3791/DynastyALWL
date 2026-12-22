@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://doijlx5wqmjya"
-path="res://.godot/imported/roast_forage.glb-f63c89f0780e8a2a8df5753ae9f168e2.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/roast_forage.glb"
-dest_files=["res://.godot/imported/roast_forage.glb-f63c89f0780e8a2a8df5753ae9f168e2.scn"]
 
 [params]
 

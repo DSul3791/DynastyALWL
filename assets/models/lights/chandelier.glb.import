@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://uf5wips5fc4k"
-path="res://.godot/imported/chandelier.glb-215fe443e320844c6e9db39955a9bdc7.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/lights/chandelier.glb"
-dest_files=["res://.godot/imported/chandelier.glb-215fe443e320844c6e9db39955a9bdc7.scn"]
 
 [params]
 

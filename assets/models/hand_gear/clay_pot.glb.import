@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://lio0lnbju38"
-path="res://.godot/imported/clay_pot.glb-09e45a0aab321e65cfa684195c13e1fb.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/hand_gear/clay_pot.glb"
-dest_files=["res://.godot/imported/clay_pot.glb-09e45a0aab321e65cfa684195c13e1fb.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dujgyt5xxelm7"
-path="res://.godot/imported/engineered_wall.glb-3ff816cbaed55e62afe916efcb143f56.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/building_concrete/engineered_wall.glb"
-dest_files=["res://.godot/imported/engineered_wall.glb-3ff816cbaed55e62afe916efcb143f56.scn"]
 
 [params]
 

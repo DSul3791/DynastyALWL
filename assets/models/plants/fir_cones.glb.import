@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://muvnjo08vr6q"
-path="res://.godot/imported/fir_cones.glb-24552477695e27f30fd2e7f96b79c2ff.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/fir_cones.glb"
-dest_files=["res://.godot/imported/fir_cones.glb-24552477695e27f30fd2e7f96b79c2ff.scn"]
 
 [params]
 

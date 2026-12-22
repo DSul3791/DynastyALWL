@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bgi2qdtoafksd"
-path="res://.godot/imported/steel_bolt_Image_0.jpg-c13d00a25c75b00d85623754b1902226.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "aa1ad67a683c55bad38d0e15fa5bbc6d"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/steel_bolt_Image_0.jpg"
-dest_files=["res://.godot/imported/steel_bolt_Image_0.jpg-c13d00a25c75b00d85623754b1902226.ctex"]
 
 [params]
 

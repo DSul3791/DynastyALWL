@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c27abrrbw1xv6"
-path="res://.godot/imported/carving_station.glb-31d387ba3e720acab60cfcaf3514ef5c.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/stations_first/carving_station.glb"
-dest_files=["res://.godot/imported/carving_station.glb-31d387ba3e720acab60cfcaf3514ef5c.scn"]
 
 [params]
 

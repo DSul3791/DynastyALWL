@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ig5lmubrt6b5"
-path="res://.godot/imported/T_Cow.png-9e4dd8272076651f5dd034afd76b50cf.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/cow/Textures/T_Cow.png"
-dest_files=["res://.godot/imported/T_Cow.png-9e4dd8272076651f5dd034afd76b50cf.ctex"]
 
 [params]
 

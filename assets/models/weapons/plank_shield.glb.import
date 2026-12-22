@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cutmgri3op1sf"
-path="res://.godot/imported/plank_shield.glb-32c2f3be2113fe7457380620250d2d27.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/weapons/plank_shield.glb"
-dest_files=["res://.godot/imported/plank_shield.glb-32c2f3be2113fe7457380620250d2d27.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bs2pf0k6rbccl"
-path="res://.godot/imported/turnip_mash.glb-bdd6c4a182cf5db1d415ba01acdeff21.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/turnip_mash.glb"
-dest_files=["res://.godot/imported/turnip_mash.glb-bdd6c4a182cf5db1d415ba01acdeff21.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://krs5sa6f2wdd"
-path="res://.godot/imported/hearty_pottage_Image_2.jpg-5a45a32cf12bb359f8725f937096ff82.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "5074d79136299d790c8e4b583c869ace"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/hearty_pottage_Image_2.jpg"
-dest_files=["res://.godot/imported/hearty_pottage_Image_2.jpg-5a45a32cf12bb359f8725f937096ff82.ctex"]
 
 [params]
 

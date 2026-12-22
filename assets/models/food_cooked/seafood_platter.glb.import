@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ouu4ekvw7u5u"
-path="res://.godot/imported/seafood_platter.glb-60df60e0318a6d5d41310fdfd0c86155.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/seafood_platter.glb"
-dest_files=["res://.godot/imported/seafood_platter.glb-60df60e0318a6d5d41310fdfd0c86155.scn"]
 
 [params]
 

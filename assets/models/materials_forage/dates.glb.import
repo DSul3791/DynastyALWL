@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bfhs5pcx1410c"
-path="res://.godot/imported/dates.glb-c72dee98503de7c7297f88e475df65d8.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/dates.glb"
-dest_files=["res://.godot/imported/dates.glb-c72dee98503de7c7297f88e475df65d8.scn"]
 
 [params]
 

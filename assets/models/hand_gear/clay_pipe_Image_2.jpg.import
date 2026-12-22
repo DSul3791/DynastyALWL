@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://heoahhgq8f3h"
-path="res://.godot/imported/clay_pipe_Image_2.jpg-4304580038476800981cb8cec1f373ce.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "47ac273f97ef4b7b5b29a2f4737b08d4"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/clay_pipe_Image_2.jpg"
-dest_files=["res://.godot/imported/clay_pipe_Image_2.jpg-4304580038476800981cb8cec1f373ce.ctex"]
 
 [params]
 

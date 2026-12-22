@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b8l4sylymc3kj"
-path="res://.godot/imported/juniper_trout.glb-6d8a7093205c7f2b4b00b3d11af1cb6e.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/juniper_trout.glb"
-dest_files=["res://.godot/imported/juniper_trout.glb-6d8a7093205c7f2b4b00b3d11af1cb6e.scn"]
 
 [params]
 

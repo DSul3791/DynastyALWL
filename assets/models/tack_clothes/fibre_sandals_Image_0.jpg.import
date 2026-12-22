@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dqnismjhvkgrr"
-path="res://.godot/imported/fibre_sandals_Image_0.jpg-67a241973a74fe042bd3fa5509c8c8be.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "1d2332eac29f3fb7e7688a428a2687f0"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/fibre_sandals_Image_0.jpg"
-dest_files=["res://.godot/imported/fibre_sandals_Image_0.jpg-67a241973a74fe042bd3fa5509c8c8be.ctex"]
 
 [params]
 

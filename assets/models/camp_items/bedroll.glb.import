@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d21mwnk2yxsgr"
-path="res://.godot/imported/bedroll.glb-0217cba6d1485609ff51483e7bfa6635.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/camp_items/bedroll.glb"
-dest_files=["res://.godot/imported/bedroll.glb-0217cba6d1485609ff51483e7bfa6635.scn"]
 
 [params]
 

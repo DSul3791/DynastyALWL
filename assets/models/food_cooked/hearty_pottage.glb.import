@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bkkiby1rca68s"
-path="res://.godot/imported/hearty_pottage.glb-d0b61ea3663b819bc755cb0883550343.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/hearty_pottage.glb"
-dest_files=["res://.godot/imported/hearty_pottage.glb-d0b61ea3663b819bc755cb0883550343.scn"]
 
 [params]
 

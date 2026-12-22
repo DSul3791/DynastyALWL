@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://nblecrivc4sn"
-path="res://.godot/imported/wooden_gable_65_Image_1.png-c588b26e9c8632b0f6e94cfd2119fc06.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "deebafe43e1244077c15c6b0d1a3cb27"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_wood/wooden_gable_65_Image_1.png"
-dest_files=["res://.godot/imported/wooden_gable_65_Image_1.png-c588b26e9c8632b0f6e94cfd2119fc06.ctex"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3uvd57eagnmx"
-path="res://.godot/imported/iron_breastplate_Image_2.jpg-5797d172fec43425617537acf3927624.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "b8e636b93254daa880b52bf7cedf9903"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/iron_breastplate_Image_2.jpg"
-dest_files=["res://.godot/imported/iron_breastplate_Image_2.jpg-5797d172fec43425617537acf3927624.ctex"]
 
 [params]
 

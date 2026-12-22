@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ceb88033udcoh"
-path="res://.godot/imported/claw_necklace_Image_0.jpg-7062b6bab5947dc103219b0ffac302da.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "18998eea715544718fd80f3dae3c39f3"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/claw_necklace_Image_0.jpg"
-dest_files=["res://.godot/imported/claw_necklace_Image_0.jpg-7062b6bab5947dc103219b0ffac302da.ctex"]
 
 [params]
 

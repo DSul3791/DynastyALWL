@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dogmcfvh043kk"
-path="res://.godot/imported/SK_Buffalo.fbx-34940721098fd1897af2cd40c4ed27d6.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/buffalo/SK_Buffalo.fbx"
-dest_files=["res://.godot/imported/SK_Buffalo.fbx-34940721098fd1897af2cd40c4ed27d6.scn"]
 
 [params]
 

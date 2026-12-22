@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://6igv4ppvai37"
-path="res://.godot/imported/wicker_panniers_Image_2.jpg-2890e29458786bcbc2601f20d616c761.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "153129846466edac93f0c8d72b21c4d8"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/wicker_panniers_Image_2.jpg"
-dest_files=["res://.godot/imported/wicker_panniers_Image_2.jpg-2890e29458786bcbc2601f20d616c761.ctex"]
 
 [params]
 

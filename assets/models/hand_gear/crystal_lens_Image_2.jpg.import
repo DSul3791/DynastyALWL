@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ijah8r7isei8"
-path="res://.godot/imported/crystal_lens_Image_2.jpg-215681041ffc53f35e908d0ce7a89d56.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "b02531cc24504a98c2b7ff39225e488d"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/crystal_lens_Image_2.jpg"
-dest_files=["res://.godot/imported/crystal_lens_Image_2.jpg-215681041ffc53f35e908d0ce7a89d56.ctex"]
 
 [params]
 

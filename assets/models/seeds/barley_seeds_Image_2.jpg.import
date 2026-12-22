@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://wkqjcv873ckw"
-path="res://.godot/imported/barley_seeds_Image_2.jpg-597388e0e2d96648ea5d6b1ff9faaf51.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "1fa9902dc2a928ce5833bc53e74913f0"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/barley_seeds_Image_2.jpg"
-dest_files=["res://.godot/imported/barley_seeds_Image_2.jpg-597388e0e2d96648ea5d6b1ff9faaf51.ctex"]
 
 [params]
 

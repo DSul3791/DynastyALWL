@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://vqae7brrt8jy"
-path="res://.godot/imported/tanning_rack_Image_2.jpg-258fc62cba6110bcf9dd62b915c6ca1e.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "f1849f67283b02a5894ea8ad62362c84"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_first/tanning_rack_Image_2.jpg"
-dest_files=["res://.godot/imported/tanning_rack_Image_2.jpg-258fc62cba6110bcf9dd62b915c6ca1e.ctex"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://layx3fs436r0"
-path="res://.godot/imported/light_crossbow.glb-4e7edd002e1b44e3d0f1df41d34c7a92.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/weapons2/light_crossbow.glb"
-dest_files=["res://.godot/imported/light_crossbow.glb-4e7edd002e1b44e3d0f1df41d34c7a92.scn"]
 
 [params]
 

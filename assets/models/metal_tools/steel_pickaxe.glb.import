@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dytrma7hdu4ii"
-path="res://.godot/imported/steel_pickaxe.glb-f5e2147ff06e561384fcb2849c6c20aa.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/metal_tools/steel_pickaxe.glb"
-dest_files=["res://.godot/imported/steel_pickaxe.glb-f5e2147ff06e561384fcb2849c6c20aa.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://blrot2crob8m7"
-path="res://.godot/imported/stone_table_Image_0.jpg-d42356a66dccaa44a521afc7f225abed.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "11f433ff2e21589ca2b6449b715db958"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/furniture/stone_table_Image_0.jpg"
-dest_files=["res://.godot/imported/stone_table_Image_0.jpg-d42356a66dccaa44a521afc7f225abed.ctex"]
 
 [params]
 

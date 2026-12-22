@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cpsasob3ubtnm"
-path="res://.godot/imported/horn_pane.glb-b2e3af23aea335023e9a7bb8b20c82f0.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/processed/horn_pane.glb"
-dest_files=["res://.godot/imported/horn_pane.glb-b2e3af23aea335023e9a7bb8b20c82f0.scn"]
 
 [params]
 

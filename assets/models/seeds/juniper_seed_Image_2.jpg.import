@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cc0trxc178xcq"
-path="res://.godot/imported/juniper_seed_Image_2.jpg-4dd2874ece75d5f1d0566340c85f7712.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "47673aee560a3e002055b544daf16e97"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/juniper_seed_Image_2.jpg"
-dest_files=["res://.godot/imported/juniper_seed_Image_2.jpg-4dd2874ece75d5f1d0566340c85f7712.ctex"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dct5iqntsx8j8"
-path="res://.godot/imported/lumber_alder.glb-8f43f761eabfbdcb48c44fbf5d9e5f0c.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_alder.glb"
-dest_files=["res://.godot/imported/lumber_alder.glb-8f43f761eabfbdcb48c44fbf5d9e5f0c.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bu3nhnk2hx5uj"
-path="res://.godot/imported/log_fence_log_fence_normal.jpg-5eebe242b28711f415ee9ff3e4169f3c.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "c575f8b3a96aeb15f620d5b96f360b98"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_log/log_fence_log_fence_normal.jpg"
-dest_files=["res://.godot/imported/log_fence_log_fence_normal.jpg-5eebe242b28711f415ee9ff3e4169f3c.ctex"]
 
 [params]
 

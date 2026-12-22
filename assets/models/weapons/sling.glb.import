@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cml53st52nktb"
-path="res://.godot/imported/sling.glb-9386f147872cab06c08e69496d2ade46.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/weapons/sling.glb"
-dest_files=["res://.godot/imported/sling.glb-9386f147872cab06c08e69496d2ade46.scn"]
 
 [params]
 

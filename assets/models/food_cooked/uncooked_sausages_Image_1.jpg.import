@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bxm0p0cumc83o"
-path="res://.godot/imported/uncooked_sausages_Image_1.jpg-cb35ce28a6329b0c1b23c8fcf8fce622.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "e6de4e88609619fef3ae6f2b1040cf57"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/uncooked_sausages_Image_1.jpg"
-dest_files=["res://.godot/imported/uncooked_sausages_Image_1.jpg-cb35ce28a6329b0c1b23c8fcf8fce622.ctex"]
 
 [params]
 

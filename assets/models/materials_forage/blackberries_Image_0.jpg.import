@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cct8uq2xmydnv"
-path="res://.godot/imported/blackberries_Image_0.jpg-6857f8e29892121236368ecce69a0d63.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "da19acaf02d5b1eb2158dafa8be334cb"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/blackberries_Image_0.jpg"
-dest_files=["res://.godot/imported/blackberries_Image_0.jpg-6857f8e29892121236368ecce69a0d63.ctex"]
 
 [params]
 

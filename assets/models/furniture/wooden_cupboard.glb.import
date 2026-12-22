@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c2q27ft0fk1r3"
-path="res://.godot/imported/wooden_cupboard.glb-37ddb96672de31239823314682220f96.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/furniture/wooden_cupboard.glb"
-dest_files=["res://.godot/imported/wooden_cupboard.glb-37ddb96672de31239823314682220f96.scn"]
 
 [params]
 

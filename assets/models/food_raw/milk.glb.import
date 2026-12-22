@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://6vlbwuixsddv"
-path="res://.godot/imported/milk.glb-afca358bf81b42bc1afc9a6285486567.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_raw/milk.glb"
-dest_files=["res://.godot/imported/milk.glb-afca358bf81b42bc1afc9a6285486567.scn"]
 
 [params]
 

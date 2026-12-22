@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://djdm6q0tqdok4"
-path="res://.godot/imported/oilcloth_cloak_Image_1.jpg-144777ad380c51b5d77ee94d07edf134.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "67d4a968c706cfbaace3cb1a821f788a"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/oilcloth_cloak_Image_1.jpg"
-dest_files=["res://.godot/imported/oilcloth_cloak_Image_1.jpg-144777ad380c51b5d77ee94d07edf134.ctex"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dbt8xe64ugbdx"
-path="res://.godot/imported/steel_halberd.glb-54edd79e19ce9c75cbee23b23e92cbb9.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/weapons2/steel_halberd.glb"
-dest_files=["res://.godot/imported/steel_halberd.glb-54edd79e19ce9c75cbee23b23e92cbb9.scn"]
 
 [params]
 

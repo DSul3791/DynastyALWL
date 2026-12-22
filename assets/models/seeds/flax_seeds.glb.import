@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b60x3f467du7j"
-path="res://.godot/imported/flax_seeds.glb-6e3a09c9588d9e1a69e5da89bffe7efc.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/flax_seeds.glb"
-dest_files=["res://.godot/imported/flax_seeds.glb-6e3a09c9588d9e1a69e5da89bffe7efc.scn"]
 
 [params]
 

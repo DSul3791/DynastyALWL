@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c0bowgkamnea3"
-path="res://.godot/imported/stone_hammer.glb-606504d7d4af44ca31493e779116a517.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/tools/starter/stone_hammer.glb"
-dest_files=["res://.godot/imported/stone_hammer.glb-606504d7d4af44ca31493e779116a517.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cwpguxoqwsexx"
-path="res://.godot/imported/juniper_berries.glb-c0bc747010337e139d6430507c5567e5.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/juniper_berries.glb"
-dest_files=["res://.godot/imported/juniper_berries.glb-c0bc747010337e139d6430507c5567e5.scn"]
 
 [params]
 

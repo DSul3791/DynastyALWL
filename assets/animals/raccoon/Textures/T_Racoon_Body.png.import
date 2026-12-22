@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d32b5i2vt1bhg"
-path="res://.godot/imported/T_Racoon_Body.png-7ba4ac61c4891f080e968a3f2b78fb78.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/raccoon/Textures/T_Racoon_Body.png"
-dest_files=["res://.godot/imported/T_Racoon_Body.png-7ba4ac61c4891f080e968a3f2b78fb78.ctex"]
 
 [params]
 

@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://2e3mlaql6crt"
-path="res://.godot/imported/T_Puma_Body.png-9c704303e151a947369d6f5924fdaf80.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/puma/Textures/T_Puma_Body.png"
-dest_files=["res://.godot/imported/T_Puma_Body.png-9c704303e151a947369d6f5924fdaf80.ctex"]
 
 [params]
 

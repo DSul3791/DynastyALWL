@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ch5viiedwk364"
-path="res://.godot/imported/shellfish.glb-a44259fcad00d5190cfbfa128b03e6e7.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_raw/shellfish.glb"
-dest_files=["res://.godot/imported/shellfish.glb-a44259fcad00d5190cfbfa128b03e6e7.scn"]
 
 [params]
 

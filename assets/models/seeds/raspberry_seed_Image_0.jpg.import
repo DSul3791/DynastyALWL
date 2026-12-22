@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dw4tnmocpfu7u"
-path="res://.godot/imported/raspberry_seed_Image_0.jpg-11dafde1966d9133ffd0dd242dd21232.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "18cd1b0e5c019bfda0bd58770ed565f5"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/raspberry_seed_Image_0.jpg"
-dest_files=["res://.godot/imported/raspberry_seed_Image_0.jpg-11dafde1966d9133ffd0dd242dd21232.ctex"]
 
 [params]
 

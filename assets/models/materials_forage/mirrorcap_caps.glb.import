@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://brmu74mwdifxn"
-path="res://.godot/imported/mirrorcap_caps.glb-9b6d2c2529b21ae82a98443cc51bd9ba.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/mirrorcap_caps.glb"
-dest_files=["res://.godot/imported/mirrorcap_caps.glb-9b6d2c2529b21ae82a98443cc51bd9ba.scn"]
 
 [params]
 

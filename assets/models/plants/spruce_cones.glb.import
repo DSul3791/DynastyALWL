@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dyak3dl3uoays"
-path="res://.godot/imported/spruce_cones.glb-dd3ec2eba1c90c695492fe91101eeccb.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/spruce_cones.glb"
-dest_files=["res://.godot/imported/spruce_cones.glb-dd3ec2eba1c90c695492fe91101eeccb.scn"]
 
 [params]
 

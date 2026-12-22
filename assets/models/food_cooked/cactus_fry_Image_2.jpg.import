@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bfarpvh480xkg"
-path="res://.godot/imported/cactus_fry_Image_2.jpg-4a9cd5f6030689bb8d7d93163fecf956.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "3559e209292c08046f4dd2db24d92aa9"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/cactus_fry_Image_2.jpg"
-dest_files=["res://.godot/imported/cactus_fry_Image_2.jpg-4a9cd5f6030689bb8d7d93163fecf956.ctex"]
 
 [params]
 

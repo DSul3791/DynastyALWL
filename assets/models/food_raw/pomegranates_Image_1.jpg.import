@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d1py7qhrexj7"
-path="res://.godot/imported/pomegranates_Image_1.jpg-d158b534966cd5c0ab7a1b307d8c7c4f.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "d1579de058190ba8ed64cf61834d7382"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/pomegranates_Image_1.jpg"
-dest_files=["res://.godot/imported/pomegranates_Image_1.jpg-d158b534966cd5c0ab7a1b307d8c7c4f.ctex"]
 
 [params]
 

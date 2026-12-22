@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bomxmn4llykxi"
-path="res://.godot/imported/chamomile_tea.glb-c6a0f8cc6d46a046ccb1a0fa9f0cec5e.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/chamomile_tea.glb"
-dest_files=["res://.godot/imported/chamomile_tea.glb-c6a0f8cc6d46a046ccb1a0fa9f0cec5e.scn"]
 
 [params]
 

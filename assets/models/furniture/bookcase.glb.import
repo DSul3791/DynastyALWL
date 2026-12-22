@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://buvgw58h5y2t5"
-path="res://.godot/imported/bookcase.glb-15220e2094f5221df4e5f9411b3ed7d8.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/furniture/bookcase.glb"
-dest_files=["res://.godot/imported/bookcase.glb-15220e2094f5221df4e5f9411b3ed7d8.scn"]
 
 [params]
 

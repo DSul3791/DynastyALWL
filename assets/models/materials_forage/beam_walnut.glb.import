@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cshh04v14g2el"
-path="res://.godot/imported/beam_walnut.glb-2109f16a4b3b8114f9c447a673d77a2b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_walnut.glb"
-dest_files=["res://.godot/imported/beam_walnut.glb-2109f16a4b3b8114f9c447a673d77a2b.scn"]
 
 [params]
 

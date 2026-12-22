@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bdgy6uwe6h251"
-path="res://.godot/imported/iron_brigandine_Image_1.jpg-de6d6dc146cf204f4ad3a9ff4d96db6d.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "89c4b27d0e5c12e9354adcfba551919a"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/iron_brigandine_Image_1.jpg"
-dest_files=["res://.godot/imported/iron_brigandine_Image_1.jpg-de6d6dc146cf204f4ad3a9ff4d96db6d.ctex"]
 
 [params]
 

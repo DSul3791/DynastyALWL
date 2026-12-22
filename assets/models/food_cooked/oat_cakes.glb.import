@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://byk0034gktsj"
-path="res://.godot/imported/oat_cakes.glb-abfb1ec24ec60494560b5d40613c1453.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/oat_cakes.glb"
-dest_files=["res://.godot/imported/oat_cakes.glb-abfb1ec24ec60494560b5d40613c1453.scn"]
 
 [params]
 

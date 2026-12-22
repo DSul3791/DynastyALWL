@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dxt0bju8rvvhe"
-path="res://.godot/imported/steel_shortsword.glb-9f332518c7ce15944b7528b23585c6ac.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/weapons2/steel_shortsword.glb"
-dest_files=["res://.godot/imported/steel_shortsword.glb-9f332518c7ce15944b7528b23585c6ac.scn"]
 
 [params]
 

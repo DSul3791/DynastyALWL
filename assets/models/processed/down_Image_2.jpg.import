@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bndrkylrepq8d"
-path="res://.godot/imported/down_Image_2.jpg-beea628e72f7ab63255f6a544d6aec11.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "43a94ec4e67871d1adeb31eeff75ed8d"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/down_Image_2.jpg"
-dest_files=["res://.godot/imported/down_Image_2.jpg-beea628e72f7ab63255f6a544d6aec11.ctex"]
 
 [params]
 

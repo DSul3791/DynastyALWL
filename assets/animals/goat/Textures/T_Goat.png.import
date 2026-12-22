@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bc8436kue4ne5"
-path="res://.godot/imported/T_Goat.png-50ff8b7df749c9611e04663243fe4f7c.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/goat/Textures/T_Goat.png"
-dest_files=["res://.godot/imported/T_Goat.png-50ff8b7df749c9611e04663243fe4f7c.ctex"]
 
 [params]
 

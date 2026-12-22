@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b21yu1xdfvbks"
-path="res://.godot/imported/cod_Image_1.jpg-d5a5aa506783c1ae6010a3dfe3cd89bc.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "fabdf5cf606eb6a769ac7bb54f65b74d"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/cod_Image_1.jpg"
-dest_files=["res://.godot/imported/cod_Image_1.jpg-d5a5aa506783c1ae6010a3dfe3cd89bc.ctex"]
 
 [params]
 

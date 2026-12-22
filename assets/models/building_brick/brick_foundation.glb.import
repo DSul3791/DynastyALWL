@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b2y5fg6pv7tc6"
-path="res://.godot/imported/brick_foundation.glb-a92ec5157b29da31d8f7ee2044ba0292.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/building_brick/brick_foundation.glb"
-dest_files=["res://.godot/imported/brick_foundation.glb-a92ec5157b29da31d8f7ee2044ba0292.scn"]
 
 [params]
 

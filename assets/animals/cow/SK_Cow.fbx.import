@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bttimpxttjs0r"
-path="res://.godot/imported/SK_Cow.fbx-a915c3be3832ec71644111f1f1d2e6fe.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/cow/SK_Cow.fbx"
-dest_files=["res://.godot/imported/SK_Cow.fbx-a915c3be3832ec71644111f1f1d2e6fe.scn"]
 
 [params]
 

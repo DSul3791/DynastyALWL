@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://wfcehu6dahle"
-path="res://.godot/imported/iron_brigandine.glb-6dc8c88d517763978221bb8526f2c460.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/iron_brigandine.glb"
-dest_files=["res://.godot/imported/iron_brigandine.glb-6dc8c88d517763978221bb8526f2c460.scn"]
 
 [params]
 

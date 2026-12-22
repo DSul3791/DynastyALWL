@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cexm8hssyfhgb"
-path="res://.godot/imported/engineered_wall_2x2_engineered_wall_base.jpg-81c31334b0f6e470f665f7bbba916af9.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "4e1e7ad8ebd0d72c40dcba57f90b01ae"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_concrete/engineered_wall_2x2_engineered_wall_base.jpg"
-dest_files=["res://.godot/imported/engineered_wall_2x2_engineered_wall_base.jpg-81c31334b0f6e470f665f7bbba916af9.ctex"]
 
 [params]
 

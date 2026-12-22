@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bajtg06w8j3wq"
-path="res://.godot/imported/oats_Image_2.jpg-dfd8f1d2c15272a56dcf7245b48c6c98.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "e93be7d2d77e9524e8343acb99f78054"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/oats_Image_2.jpg"
-dest_files=["res://.godot/imported/oats_Image_2.jpg-dfd8f1d2c15272a56dcf7245b48c6c98.ctex"]
 
 [params]
 

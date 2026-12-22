@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bsfdhv5agc12s"
-path="res://.godot/imported/stone_window_stone_window_normal.jpg-7235b4962e43c143f7839e52bda701ba.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "bbf3da0682d62e92bcb87ea984282a27"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_stone/stone_window_stone_window_normal.jpg"
-dest_files=["res://.godot/imported/stone_window_stone_window_normal.jpg-7235b4962e43c143f7839e52bda701ba.ctex"]
 
 [params]
 

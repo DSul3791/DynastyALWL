@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://3rv74lcpi5ix"
-path="res://.godot/imported/copper_hoe_Image_0.jpg-c84b16c37c513667dacc4fc91341e115.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "a221c5586c6368a710e0c6b21f108ec8"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/metal_tools/copper_hoe_Image_0.jpg"
-dest_files=["res://.godot/imported/copper_hoe_Image_0.jpg-c84b16c37c513667dacc4fc91341e115.ctex"]
 
 [params]
 

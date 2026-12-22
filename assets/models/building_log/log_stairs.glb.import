@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cgohoyqgino6"
-path="res://.godot/imported/log_stairs.glb-5015f9a3ac73035881b6c05a4e56808c.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/building_log/log_stairs.glb"
-dest_files=["res://.godot/imported/log_stairs.glb-5015f9a3ac73035881b6c05a4e56808c.scn"]
 
 [params]
 

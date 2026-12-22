@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bl4c45n0dp8kn"
-path="res://.godot/imported/SK_Lynx.fbx-90be22218bda1d04facf1c66321a0d12.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/lynx/SK_Lynx.fbx"
-dest_files=["res://.godot/imported/SK_Lynx.fbx-90be22218bda1d04facf1c66321a0d12.scn"]
 
 [params]
 

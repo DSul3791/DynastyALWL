@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://onh2d7rrbfov"
-path="res://.godot/imported/crude_single.glb-cacba8110ca1a61ced8105c3f7de0d00.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/doors/crude_single.glb"
-dest_files=["res://.godot/imported/crude_single.glb-cacba8110ca1a61ced8105c3f7de0d00.scn"]
 
 [params]
 

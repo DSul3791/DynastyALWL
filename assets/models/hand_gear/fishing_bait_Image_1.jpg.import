@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ddcikee10pxee"
-path="res://.godot/imported/fishing_bait_Image_1.jpg-2d91245c6b112cf8dc6291e7ca66a82f.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "a146c3abadce50ecc63e58120b1e66c5"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/fishing_bait_Image_1.jpg"
-dest_files=["res://.godot/imported/fishing_bait_Image_1.jpg-2d91245c6b112cf8dc6291e7ca66a82f.ctex"]
 
 [params]
 

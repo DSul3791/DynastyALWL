@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cnnhy50nen48q"
-path="res://.godot/imported/bone_arrow_Image_1.jpg-a9b45a3d88fead505c4afb506d09c63f.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "bdca70b84feb7ae05863184f7df74ef6"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/hand_gear/bone_arrow_Image_1.jpg"
-dest_files=["res://.godot/imported/bone_arrow_Image_1.jpg-a9b45a3d88fead505c4afb506d09c63f.ctex"]
 
 [params]
 

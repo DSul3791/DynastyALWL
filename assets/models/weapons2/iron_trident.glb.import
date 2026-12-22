@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cqi3bllioevro"
-path="res://.godot/imported/iron_trident.glb-ffbd427d46a15268d224efde28741090.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/weapons2/iron_trident.glb"
-dest_files=["res://.godot/imported/iron_trident.glb-ffbd427d46a15268d224efde28741090.scn"]
 
 [params]
 

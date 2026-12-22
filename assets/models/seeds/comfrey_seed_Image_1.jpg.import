@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dopn2ixctp15s"
-path="res://.godot/imported/comfrey_seed_Image_1.jpg-2a73ecbebb361ff3ef6e6312581c1803.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "754f917e0a762e938986117e5d5738c6"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/comfrey_seed_Image_1.jpg"
-dest_files=["res://.godot/imported/comfrey_seed_Image_1.jpg-2a73ecbebb361ff3ef6e6312581c1803.ctex"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://7vsj32q7ww46"
-path="res://.godot/imported/walnuts_roasted.glb-a23d39a6fe97f52efefd93cf498fde09.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_raw/walnuts_roasted.glb"
-dest_files=["res://.godot/imported/walnuts_roasted.glb-a23d39a6fe97f52efefd93cf498fde09.scn"]
 
 [params]
 

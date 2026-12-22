@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c5au6fb5lsx23"
-path="res://.godot/imported/wooden_block_soft_large.glb-78aa936cb35f62989468a2f519874773.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/processed/wooden_block_soft_large.glb"
-dest_files=["res://.godot/imported/wooden_block_soft_large.glb-78aa936cb35f62989468a2f519874773.scn"]
 
 [params]
 

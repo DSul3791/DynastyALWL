@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://17cnqykjwhyq"
-path="res://.godot/imported/hunters_stew_Image_1.jpg-87708409fe2bca73aebb90255a52c4f5.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "2aeceec6b316d014532edeb8eaf57582"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/hunters_stew_Image_1.jpg"
-dest_files=["res://.godot/imported/hunters_stew_Image_1.jpg-87708409fe2bca73aebb90255a52c4f5.ctex"]
 
 [params]
 

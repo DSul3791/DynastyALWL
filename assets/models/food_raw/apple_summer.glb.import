@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c5wna5q5gk7j3"
-path="res://.godot/imported/apple_summer.glb-a1bdb8f9148ac8222a2eea9c8e18dd3d.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_raw/apple_summer.glb"
-dest_files=["res://.godot/imported/apple_summer.glb-a1bdb8f9148ac8222a2eea9c8e18dd3d.scn"]
 
 [params]
 

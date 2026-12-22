@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dd8ih3dsayf26"
-path="res://.godot/imported/T_Elk_Eye.png-7ff13ad9aaa60d1844f7545daf3fc918.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/elk/Textures/T_Elk_Eye.png"
-dest_files=["res://.godot/imported/T_Elk_Eye.png-7ff13ad9aaa60d1844f7545daf3fc918.ctex"]
 
 [params]
 

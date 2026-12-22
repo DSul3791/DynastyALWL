@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dkr8qddcl0ty1"
-path="res://.godot/imported/processed_hide.glb-44134d1b6d1d811dbe2219bd1d853347.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/processed/processed_hide.glb"
-dest_files=["res://.godot/imported/processed_hide.glb-44134d1b6d1d811dbe2219bd1d853347.scn"]
 
 [params]
 

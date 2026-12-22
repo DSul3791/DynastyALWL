@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cwfstqwjpfp38"
-path="res://.godot/imported/birch_bark_Image_0.jpg-0180dc089739303c93aec64868c58392.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "74e1565e382944afb7e1ee5d6bf28394"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/birch_bark_Image_0.jpg"
-dest_files=["res://.godot/imported/birch_bark_Image_0.jpg-0180dc089739303c93aec64868c58392.ctex"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://0jeihnny3k2a"
-path="res://.godot/imported/cadoc.glb-dc52a88f872c0d7b4d7f0a9419f924f1.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/character/Trainers/cadoc.glb"
-dest_files=["res://.godot/imported/cadoc.glb-dc52a88f872c0d7b4d7f0a9419f924f1.scn"]
 
 [params]
 

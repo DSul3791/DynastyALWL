@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d3wn4mn8angkm"
-path="res://.godot/imported/SK_Leopard.fbx-37863f0905365e5bd52dd21a567ae4b9.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/leopard/SK_Leopard.fbx"
-dest_files=["res://.godot/imported/SK_Leopard.fbx-37863f0905365e5bd52dd21a567ae4b9.scn"]
 
 [params]
 

@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bgg5xgwmelpcn"
-path="res://.godot/imported/T_AmericanMink.png-752cbb4ebc9e2f50402db4dcf2d3fbcf.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/mink/Textures/T_AmericanMink.png"
-dest_files=["res://.godot/imported/T_AmericanMink.png-752cbb4ebc9e2f50402db4dcf2d3fbcf.ctex"]
 
 [params]
 

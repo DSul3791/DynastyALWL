@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dnhoirlcjoryl"
-path="res://.godot/imported/orc_m_lean.glb-1b591ab4df380ed25fbd319c62afefdc.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/character/Players/orc_m_lean.glb"
-dest_files=["res://.godot/imported/orc_m_lean.glb-1b591ab4df380ed25fbd319c62afefdc.scn"]
 
 [params]
 

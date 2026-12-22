@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://betotuejp0wsb"
-path="res://.godot/imported/uncooked_mushroom_skewers.glb-df8985ecf479a0852f48ba3604bcdc00.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/uncooked_mushroom_skewers.glb"
-dest_files=["res://.godot/imported/uncooked_mushroom_skewers.glb-df8985ecf479a0852f48ba3604bcdc00.scn"]
 
 [params]
 

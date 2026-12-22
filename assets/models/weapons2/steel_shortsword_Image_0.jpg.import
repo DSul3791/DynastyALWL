@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0u2lvbtxgdg8"
-path="res://.godot/imported/steel_shortsword_Image_0.jpg-f661843f5901cb8492f815f4158ab75a.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "3c9ff5a099ba5e27dc73dc0d402b9cef"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/weapons2/steel_shortsword_Image_0.jpg"
-dest_files=["res://.godot/imported/steel_shortsword_Image_0.jpg-f661843f5901cb8492f815f4158ab75a.ctex"]
 
 [params]
 

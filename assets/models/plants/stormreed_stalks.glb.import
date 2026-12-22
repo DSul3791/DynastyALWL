@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cntqxmuvf3y0h"
-path="res://.godot/imported/stormreed_stalks.glb-ebfa28153791efeb53ef0abc5d2aac29.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/stormreed_stalks.glb"
-dest_files=["res://.godot/imported/stormreed_stalks.glb-ebfa28153791efeb53ef0abc5d2aac29.scn"]
 
 [params]
 

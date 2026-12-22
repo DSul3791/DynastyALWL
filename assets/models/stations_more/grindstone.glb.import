@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c7iqdryu8n663"
-path="res://.godot/imported/grindstone.glb-60c52c1b3135f27b9f06bb7d44850cc2.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/stations_more/grindstone.glb"
-dest_files=["res://.godot/imported/grindstone.glb-60c52c1b3135f27b9f06bb7d44850cc2.scn"]
 
 [params]
 

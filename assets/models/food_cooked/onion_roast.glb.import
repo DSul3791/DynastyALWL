@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://da531e74ma8eg"
-path="res://.godot/imported/onion_roast.glb-8b88a03970bd413cb9d553b5c294de3b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/onion_roast.glb"
-dest_files=["res://.godot/imported/onion_roast.glb-8b88a03970bd413cb9d553b5c294de3b.scn"]
 
 [params]
 

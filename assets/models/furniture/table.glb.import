@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cxs8jpedjxiok"
-path="res://.godot/imported/table.glb-0c6fa9a6e3e9bf2c8e8248b99dc8c10e.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/furniture/table.glb"
-dest_files=["res://.godot/imported/table.glb-0c6fa9a6e3e9bf2c8e8248b99dc8c10e.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://thrxwx0fsn21"
-path="res://.godot/imported/log_arched_doorway_2x4.glb-78a55700b8aef1ecc607c767e2cef25a.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/building_log/log_arched_doorway_2x4.glb"
-dest_files=["res://.godot/imported/log_arched_doorway_2x4.glb-78a55700b8aef1ecc607c767e2cef25a.scn"]
 
 [params]
 

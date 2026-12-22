@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dm8bgwlc7f06w"
-path="res://.godot/imported/mail_shirt.glb-5927cce64998510ff9b489e2461a642b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/mail_shirt.glb"
-dest_files=["res://.godot/imported/mail_shirt.glb-5927cce64998510ff9b489e2461a642b.scn"]
 
 [params]
 

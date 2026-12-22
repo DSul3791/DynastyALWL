@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dj4svg8du256e"
-path="res://.godot/imported/fireplace_Image_1.jpg-8510138fbd25addf217b65a417452c36.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "92413c39cdbd89287f1233ab57be5d02"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/stations_more/fireplace_Image_1.jpg"
-dest_files=["res://.godot/imported/fireplace_Image_1.jpg-8510138fbd25addf217b65a417452c36.ctex"]
 
 [params]
 

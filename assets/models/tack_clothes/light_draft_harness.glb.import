@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cx3cybbpgjdod"
-path="res://.godot/imported/light_draft_harness.glb-583c0ed208fb5c422829315854ee1796.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/light_draft_harness.glb"
-dest_files=["res://.godot/imported/light_draft_harness.glb-583c0ed208fb5c422829315854ee1796.scn"]
 
 [params]
 

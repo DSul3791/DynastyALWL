@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dvgcf5ign1bxu"
-path="res://.godot/imported/herring.glb-fccbe408d7e92149cffc73edf1f2489f.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_raw/herring.glb"
-dest_files=["res://.godot/imported/herring.glb-fccbe408d7e92149cffc73edf1f2489f.scn"]
 
 [params]
 

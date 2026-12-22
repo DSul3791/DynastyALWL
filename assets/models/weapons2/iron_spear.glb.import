@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cp1r8d71j304d"
-path="res://.godot/imported/iron_spear.glb-20a0461eef251ed77a5dfd617fe04c2b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/weapons2/iron_spear.glb"
-dest_files=["res://.godot/imported/iron_spear.glb-20a0461eef251ed77a5dfd617fe04c2b.scn"]
 
 [params]
 

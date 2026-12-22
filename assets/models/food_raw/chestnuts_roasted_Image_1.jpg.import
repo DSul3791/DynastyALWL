@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b8uphv2dkv0k5"
-path="res://.godot/imported/chestnuts_roasted_Image_1.jpg-1ff3aa2bbd45df206fa2f6e5c9c0d037.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "07e8226757f40867ea9fdd21afaaf64d"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_raw/chestnuts_roasted_Image_1.jpg"
-dest_files=["res://.godot/imported/chestnuts_roasted_Image_1.jpg-1ff3aa2bbd45df206fa2f6e5c9c0d037.ctex"]
 
 [params]
 

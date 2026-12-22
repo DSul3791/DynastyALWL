@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bl4xluafywwoe"
-path="res://.godot/imported/rye_seeds.glb-448ffd4c1ebd7b2f336fbf5b1c254c94.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/rye_seeds.glb"
-dest_files=["res://.godot/imported/rye_seeds.glb-448ffd4c1ebd7b2f336fbf5b1c254c94.scn"]
 
 [params]
 

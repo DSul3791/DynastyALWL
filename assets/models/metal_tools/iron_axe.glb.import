@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bfshw8k3fbcfn"
-path="res://.godot/imported/iron_axe.glb-d01ce87f076008b2dcf94d09cfc306a4.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/metal_tools/iron_axe.glb"
-dest_files=["res://.godot/imported/iron_axe.glb-d01ce87f076008b2dcf94d09cfc306a4.scn"]
 
 [params]
 

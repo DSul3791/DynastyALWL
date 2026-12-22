@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crkade3ubih6y"
-path="res://.godot/imported/resin_Image_0.jpg-d43f02a5fb8f6bdbaa905e3e1697218c.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "dac92213c7f90186cc2305380ddeb565"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/resin_Image_0.jpg"
-dest_files=["res://.godot/imported/resin_Image_0.jpg-d43f02a5fb8f6bdbaa905e3e1697218c.ctex"]
 
 [params]
 

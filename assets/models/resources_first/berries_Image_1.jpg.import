@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b2q4aehk8cd8l"
-path="res://.godot/imported/berries_Image_1.jpg-57d89d7aa26c2dd71a9fb4db28049f2c.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "9ff867c7083838be2f0fbb7fdec7b45e"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/resources_first/berries_Image_1.jpg"
-dest_files=["res://.godot/imported/berries_Image_1.jpg-57d89d7aa26c2dd71a9fb4db28049f2c.ctex"]
 
 [params]
 

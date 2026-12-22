@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c5iequyw3jh3g"
-path="res://.godot/imported/straw_hat.glb-32a36ed583b09c6af1a02e2a03b5271f.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/straw_hat.glb"
-dest_files=["res://.godot/imported/straw_hat.glb-32a36ed583b09c6af1a02e2a03b5271f.scn"]
 
 [params]
 

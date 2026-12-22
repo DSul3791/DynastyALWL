@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ege44jttrivd"
-path="res://.godot/imported/oak_seed.glb-2a92832e05409cc253887effe6ead55d.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/oak_seed.glb"
-dest_files=["res://.godot/imported/oak_seed.glb-2a92832e05409cc253887effe6ead55d.scn"]
 
 [params]
 

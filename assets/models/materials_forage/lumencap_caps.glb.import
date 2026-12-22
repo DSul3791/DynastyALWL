@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://civkqmogxcdki"
-path="res://.godot/imported/lumencap_caps.glb-2284514de4c4fc10285052f1729f600c.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/lumencap_caps.glb"
-dest_files=["res://.godot/imported/lumencap_caps.glb-2284514de4c4fc10285052f1729f600c.scn"]
 
 [params]
 

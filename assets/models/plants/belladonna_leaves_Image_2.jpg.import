@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ccnien1vnp3au"
-path="res://.godot/imported/belladonna_leaves_Image_2.jpg-77bc0c3182eb93d48213e5360c2ef941.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "8e6848878a29fd84ab7dcf1b066fdf4f"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/plants/belladonna_leaves_Image_2.jpg"
-dest_files=["res://.godot/imported/belladonna_leaves_Image_2.jpg-77bc0c3182eb93d48213e5360c2ef941.ctex"]
 
 [params]
 

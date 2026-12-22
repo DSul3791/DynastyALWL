@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bv50axi3la00u"
-path="res://.godot/imported/travellers_saddle_texture_0_metallic_roughness.jpg-d052a48c685819e478cfbe3d494c81fa.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "324406a7dcd12b50cd3ae67fa2f503eb"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/tack_clothes/travellers_saddle_texture_0_metallic_roughness.jpg"
-dest_files=["res://.godot/imported/travellers_saddle_texture_0_metallic_roughness.jpg-d052a48c685819e478cfbe3d494c81fa.ctex"]
 
 [params]
 

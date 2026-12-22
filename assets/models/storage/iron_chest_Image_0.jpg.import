@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://hnu1sckhis03"
-path="res://.godot/imported/iron_chest_Image_0.jpg-60e2e9b45bc7ad28aa8425af347c552b.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "fe228c7a292729cf5c2e7ca4dd3eab0c"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/storage/iron_chest_Image_0.jpg"
-dest_files=["res://.godot/imported/iron_chest_Image_0.jpg-60e2e9b45bc7ad28aa8425af347c552b.ctex"]
 
 [params]
 

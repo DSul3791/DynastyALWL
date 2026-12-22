@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c7ng8eid4gnsc"
-path="res://.godot/imported/engineered_gable_65_2_engineered_gable_65_2_normal.jpg-802089b5c8429b7ad9bd1a23ba2f9a51.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "2500238712cf11be2157ae2f2ad7d82e"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_concrete/engineered_gable_65_2_engineered_gable_65_2_normal.jpg"
-dest_files=["res://.godot/imported/engineered_gable_65_2_engineered_gable_65_2_normal.jpg-802089b5c8429b7ad9bd1a23ba2f9a51.ctex"]
 
 [params]
 

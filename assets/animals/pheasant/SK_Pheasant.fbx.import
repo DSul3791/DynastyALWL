@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://br6036jovons"
-path="res://.godot/imported/SK_Pheasant.fbx-21434c7982cf55bbfb90d0588ef5a4cd.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/pheasant/SK_Pheasant.fbx"
-dest_files=["res://.godot/imported/SK_Pheasant.fbx-21434c7982cf55bbfb90d0588ef5a4cd.scn"]
 
 [params]
 

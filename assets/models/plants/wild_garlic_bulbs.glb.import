@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://hesvlyvxxy1r"
-path="res://.godot/imported/wild_garlic_bulbs.glb-c133560235af3eab8967282adf43629c.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/wild_garlic_bulbs.glb"
-dest_files=["res://.godot/imported/wild_garlic_bulbs.glb-c133560235af3eab8967282adf43629c.scn"]
 
 [params]
 

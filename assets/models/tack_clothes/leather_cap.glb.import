@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dgq88miqr3ty"
-path="res://.godot/imported/leather_cap.glb-82b7822a36389de2add9034a14f52f8a.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/leather_cap.glb"
-dest_files=["res://.godot/imported/leather_cap.glb-82b7822a36389de2add9034a14f52f8a.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b8ogkojirvrxp"
-path="res://.godot/imported/feather.glb-8d37452ff2bbb3cf9878c11290dabb53.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/feather.glb"
-dest_files=["res://.godot/imported/feather.glb-8d37452ff2bbb3cf9878c11290dabb53.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dhp2oxthbyu3f"
-path="res://.godot/imported/kindling_Image_1.jpg-3f8fef0d1e25a536d09b891ac5033890.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "c2fd5502d33de7be6a791d8c0e41384c"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/kindling_Image_1.jpg"
-dest_files=["res://.godot/imported/kindling_Image_1.jpg-3f8fef0d1e25a536d09b891ac5033890.ctex"]
 
 [params]
 

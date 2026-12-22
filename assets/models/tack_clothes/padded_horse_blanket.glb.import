@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b67qknt0t6jtb"
-path="res://.godot/imported/padded_horse_blanket.glb-799d3135d4f7249424f5a41b97874053.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/padded_horse_blanket.glb"
-dest_files=["res://.godot/imported/padded_horse_blanket.glb-799d3135d4f7249424f5a41b97874053.scn"]
 
 [params]
 

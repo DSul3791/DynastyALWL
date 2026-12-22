@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://kqwyldsxlkgp"
-path="res://.godot/imported/medium_resource_bin.glb-28f776de43f02ce59e77d525f8595155.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/furniture/medium_resource_bin.glb"
-dest_files=["res://.godot/imported/medium_resource_bin.glb-28f776de43f02ce59e77d525f8595155.scn"]
 
 [params]
 

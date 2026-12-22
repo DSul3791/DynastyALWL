@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b5qu2la0cpo2o"
-path="res://.godot/imported/roving_gob_scrawny_m.glb-2ac7557ce9cd16c57ec7b11bd20c6be8.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/roving_goblin/roving_gob_scrawny_m.glb"
-dest_files=["res://.godot/imported/roving_gob_scrawny_m.glb-2ac7557ce9cd16c57ec7b11bd20c6be8.scn"]
 
 [params]
 

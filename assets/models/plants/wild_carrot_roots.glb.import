@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bhmr2tomhf1ba"
-path="res://.godot/imported/wild_carrot_roots.glb-fe195512b03491721d701f31642e539d.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/plants/wild_carrot_roots.glb"
-dest_files=["res://.godot/imported/wild_carrot_roots.glb-fe195512b03491721d701f31642e539d.scn"]
 
 [params]
 

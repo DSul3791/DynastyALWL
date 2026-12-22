@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://86ahujaqgmac"
-path="res://.godot/imported/T_Hyena.png-ea1d7dd7e14b019c26b802a52a2d1b60.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/hyena/Textures/T_Hyena.png"
-dest_files=["res://.godot/imported/T_Hyena.png-ea1d7dd7e14b019c26b802a52a2d1b60.ctex"]
 
 [params]
 

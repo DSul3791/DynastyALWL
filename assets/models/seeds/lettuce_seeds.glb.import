@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bxakbbcj245qw"
-path="res://.godot/imported/lettuce_seeds.glb-99c6e936b5d783ddb3cf6004ba374616.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/lettuce_seeds.glb"
-dest_files=["res://.godot/imported/lettuce_seeds.glb-99c6e936b5d783ddb3cf6004ba374616.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dljfumxpqo7f6"
-path="res://.godot/imported/juniper_seed.glb-7a1f24ab9ceee1424ea4ccff2e7a7daf.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/juniper_seed.glb"
-dest_files=["res://.godot/imported/juniper_seed.glb-7a1f24ab9ceee1424ea4ccff2e7a7daf.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://yge2xj630ud"
-path="res://.godot/imported/fine_board_Image_1.jpg-7b0648b8c1923006ca6b8baa1a84cea8.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "366f4786e77b2460499dcc899fdb611b"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/fine_board_Image_1.jpg"
-dest_files=["res://.godot/imported/fine_board_Image_1.jpg-7b0648b8c1923006ca6b8baa1a84cea8.ctex"]
 
 [params]
 

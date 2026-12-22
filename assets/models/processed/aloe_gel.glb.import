@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bkpqlgktahqx3"
-path="res://.godot/imported/aloe_gel.glb-86661bad652d81b6125e7db9fd409c00.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/processed/aloe_gel.glb"
-dest_files=["res://.godot/imported/aloe_gel.glb-86661bad652d81b6125e7db9fd409c00.scn"]
 
 [params]
 

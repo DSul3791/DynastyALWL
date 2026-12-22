@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cycxhkw4idu3h"
-path="res://.godot/imported/venison_pie.glb-4a9d658df6ba07a083d391fc76f76ac5.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/venison_pie.glb"
-dest_files=["res://.godot/imported/venison_pie.glb-4a9d658df6ba07a083d391fc76f76ac5.scn"]
 
 [params]
 

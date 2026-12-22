@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cvflntqoa0ngc"
-path="res://.godot/imported/quarterstaff.glb-ec4fa4ff8563c52741116827d307eccb.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/weapons/quarterstaff.glb"
-dest_files=["res://.godot/imported/quarterstaff.glb-ec4fa4ff8563c52741116827d307eccb.scn"]
 
 [params]
 

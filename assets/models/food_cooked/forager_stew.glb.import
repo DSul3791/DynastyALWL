@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://lbqnfe6qkrub"
-path="res://.godot/imported/forager_stew.glb-1c47c94c80a9a8a3fb9fe30d775b4f9d.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/forager_stew.glb"
-dest_files=["res://.godot/imported/forager_stew.glb-1c47c94c80a9a8a3fb9fe30d775b4f9d.scn"]
 
 [params]
 

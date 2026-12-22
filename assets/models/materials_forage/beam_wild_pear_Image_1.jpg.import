@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bm2lmx2r17awm"
-path="res://.godot/imported/beam_wild_pear_Image_1.jpg-8b4f074d4c5272ad8e4f8636cdbee881.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "851ba1db3173fb99d7e63d818e01b088"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/beam_wild_pear_Image_1.jpg"
-dest_files=["res://.godot/imported/beam_wild_pear_Image_1.jpg-8b4f074d4c5272ad8e4f8636cdbee881.ctex"]
 
 [params]
 

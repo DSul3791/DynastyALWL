@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ehnwjor7sqjp"
-path="res://.godot/imported/barley_broth.glb-0f4499827caef04f25c68b2f9565f06f.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_cooked/barley_broth.glb"
-dest_files=["res://.godot/imported/barley_broth.glb-0f4499827caef04f25c68b2f9565f06f.scn"]
 
 [params]
 

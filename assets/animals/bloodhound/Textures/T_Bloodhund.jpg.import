@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bqhiqjm0vgr15"
-path="res://.godot/imported/T_Bloodhund.jpg-96e0c5ca708281230adaf71a9a8dd860.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/bloodhound/Textures/T_Bloodhund.jpg"
-dest_files=["res://.godot/imported/T_Bloodhund.jpg-96e0c5ca708281230adaf71a9a8dd860.ctex"]
 
 [params]
 

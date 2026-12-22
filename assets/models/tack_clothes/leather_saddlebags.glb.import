@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bwa2xd6dghkbq"
-path="res://.godot/imported/leather_saddlebags.glb-9098a49e721066177b631d19c3c3a339.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/leather_saddlebags.glb"
-dest_files=["res://.godot/imported/leather_saddlebags.glb-9098a49e721066177b631d19c3c3a339.scn"]
 
 [params]
 

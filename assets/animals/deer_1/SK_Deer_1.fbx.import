@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cw0iix5ukkp8n"
-path="res://.godot/imported/SK_Deer_1.fbx-7f6c37f5bd7b1ccd20e45b0a98fe24c8.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/deer_1/SK_Deer_1.fbx"
-dest_files=["res://.godot/imported/SK_Deer_1.fbx-7f6c37f5bd7b1ccd20e45b0a98fe24c8.scn"]
 
 [params]
 

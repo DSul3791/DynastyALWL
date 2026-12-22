@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cn3f4xu8joecg"
-path="res://.godot/imported/pony_cart.glb-e9ecb1bf79f8e13aff174aca0487542d.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/props/caravan/pony_cart.glb"
-dest_files=["res://.godot/imported/pony_cart.glb-e9ecb1bf79f8e13aff174aca0487542d.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://58wqxvw7b6np"
-path="res://.godot/imported/rye_Image_0.jpg-5e6b0c58496ab8255bec6041d2c630db.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "f2496bb287028d23c99a15b4cc8cc576"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/materials_forage/rye_Image_0.jpg"
-dest_files=["res://.godot/imported/rye_Image_0.jpg-5e6b0c58496ab8255bec6041d2c630db.ctex"]
 
 [params]
 

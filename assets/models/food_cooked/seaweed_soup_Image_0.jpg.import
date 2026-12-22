@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://djxv11fo1cp57"
-path="res://.godot/imported/seaweed_soup_Image_0.jpg-b5b941e0953fde7f7620ef7e2a1511a4.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "88db02c0216d6f547c6e9951f29597cc"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/food_cooked/seaweed_soup_Image_0.jpg"
-dest_files=["res://.godot/imported/seaweed_soup_Image_0.jpg-b5b941e0953fde7f7620ef7e2a1511a4.ctex"]
 
 [params]
 

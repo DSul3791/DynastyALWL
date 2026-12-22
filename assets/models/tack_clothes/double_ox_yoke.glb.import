@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dh63wsbqxcpls"
-path="res://.godot/imported/double_ox_yoke.glb-7f8f4f0a6334c667475dd23b5a73b7af.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/tack_clothes/double_ox_yoke.glb"
-dest_files=["res://.godot/imported/double_ox_yoke.glb-7f8f4f0a6334c667475dd23b5a73b7af.scn"]
 
 [params]
 

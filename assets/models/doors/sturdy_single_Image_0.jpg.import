@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c0u0j2nrsn8fs"
-path="res://.godot/imported/sturdy_single_Image_0.jpg-9e931d875cc9b65fd6afed4eac9c830a.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "4fc6617cf540ec2be061b3bff8b7e7d6"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/doors/sturdy_single_Image_0.jpg"
-dest_files=["res://.godot/imported/sturdy_single_Image_0.jpg-9e931d875cc9b65fd6afed4eac9c830a.ctex"]
 
 [params]
 

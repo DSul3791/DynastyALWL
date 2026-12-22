@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://de2alvlcr8b3x"
-path="res://.godot/imported/rivets_Image_0.jpg-039c3937dae9d5652688279afecb1035.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "ad8edfb0572d0bceb232ad8f165b27ef"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/processed/rivets_Image_0.jpg"
-dest_files=["res://.godot/imported/rivets_Image_0.jpg-039c3937dae9d5652688279afecb1035.ctex"]
 
 [params]
 

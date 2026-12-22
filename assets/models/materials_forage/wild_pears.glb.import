@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://2ktltry8pwtk"
-path="res://.godot/imported/wild_pears.glb-01c6d9ae1718c8ab9db95867ac40a55a.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/wild_pears.glb"
-dest_files=["res://.godot/imported/wild_pears.glb-01c6d9ae1718c8ab9db95867ac40a55a.scn"]
 
 [params]
 

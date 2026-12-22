@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cjldgpcsfx8u5"
-path="res://.godot/imported/softwood.glb-eb0d1c5da645e080307dcb6f5b958f64.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/processed/softwood.glb"
-dest_files=["res://.godot/imported/softwood.glb-eb0d1c5da645e080307dcb6f5b958f64.scn"]
 
 [params]
 

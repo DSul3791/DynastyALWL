@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://divesvux55gjd"
-path="res://.godot/imported/T_Leopard_Body.png-20a945f1d5b9bbd018921885663c216d.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/leopard/Textures/T_Leopard_Body.png"
-dest_files=["res://.godot/imported/T_Leopard_Body.png-20a945f1d5b9bbd018921885663c216d.ctex"]
 
 [params]
 

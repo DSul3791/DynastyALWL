@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bnxwkgcg1d6yw"
-path="res://.godot/imported/belladonna_seed.glb-1a745f067acebb37828837e809cd7178.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/belladonna_seed.glb"
-dest_files=["res://.godot/imported/belladonna_seed.glb-1a745f067acebb37828837e809cd7178.scn"]
 
 [params]
 

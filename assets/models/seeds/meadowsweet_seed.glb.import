@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://6ageoaq80bt4"
-path="res://.godot/imported/meadowsweet_seed.glb-20875df9bd35895716928d68965b0e64.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/meadowsweet_seed.glb"
-dest_files=["res://.godot/imported/meadowsweet_seed.glb-20875df9bd35895716928d68965b0e64.scn"]
 
 [params]
 

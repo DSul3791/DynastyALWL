@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://nix3djshg6pu"
-path="res://.godot/imported/crab_meat.glb-75dc291a12dd389830e09246dc76725e.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/food_raw/crab_meat.glb"
-dest_files=["res://.godot/imported/crab_meat.glb-75dc291a12dd389830e09246dc76725e.scn"]
 
 [params]
 

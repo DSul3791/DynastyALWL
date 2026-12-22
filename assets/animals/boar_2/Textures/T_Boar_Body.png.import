@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b5vpuyptucfuf"
-path="res://.godot/imported/T_Boar_Body.png-855c145794ba96606153376580be121b.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/boar_2/Textures/T_Boar_Body.png"
-dest_files=["res://.godot/imported/T_Boar_Body.png-855c145794ba96606153376580be121b.ctex"]
 
 [params]
 

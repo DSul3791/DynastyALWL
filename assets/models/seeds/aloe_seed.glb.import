@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dte5cwiq1pdox"
-path="res://.godot/imported/aloe_seed.glb-993e90630b0146012d8b4ec146263cf5.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/seeds/aloe_seed.glb"
-dest_files=["res://.godot/imported/aloe_seed.glb-993e90630b0146012d8b4ec146263cf5.scn"]
 
 [params]
 

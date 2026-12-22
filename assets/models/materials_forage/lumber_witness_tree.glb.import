@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dljsophwly2k4"
-path="res://.godot/imported/lumber_witness_tree.glb-6a44108c3248c43ba6a68474a95eed84.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/models/materials_forage/lumber_witness_tree.glb"
-dest_files=["res://.godot/imported/lumber_witness_tree.glb-6a44108c3248c43ba6a68474a95eed84.scn"]
 
 [params]
 

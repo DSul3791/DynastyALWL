@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://crxltelytel7a"
-path="res://.godot/imported/watercress_seed_Image_0.jpg-e6f3e7b11a36f76ac3052835009587a3.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "333356302e8fde05f72887cb241108f6"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/seeds/watercress_seed_Image_0.jpg"
-dest_files=["res://.godot/imported/watercress_seed_Image_0.jpg-e6f3e7b11a36f76ac3052835009587a3.ctex"]
 
 [params]
 

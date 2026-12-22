@@ -3,15 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dhvcwl6ne6sg3"
-path="res://.godot/imported/T_Kangaroo_Eyelashes.png-f3e29083c4d0bfd8a488e0ebc3dc88d3.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 
 [deps]
 
 source_file="res://assets/animals/kangaroo/Textures/T_Kangaroo_Eyelashes.png"
-dest_files=["res://.godot/imported/T_Kangaroo_Eyelashes.png-f3e29083c4d0bfd8a488e0ebc3dc88d3.ctex"]
 
 [params]
 

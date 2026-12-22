@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c6q0vm22yu2pa"
-path="res://.godot/imported/crude_chicken_coop_thatch_roof_normal.jpg-b25b0e34f4268460bcd48c8070ae4c07.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "43b1b01ee9472ffa985b47a7798fe1d6"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/farm_cages/crude_chicken_coop_thatch_roof_normal.jpg"
-dest_files=["res://.godot/imported/crude_chicken_coop_thatch_roof_normal.jpg-b25b0e34f4268460bcd48c8070ae4c07.ctex"]
 
 [params]
 

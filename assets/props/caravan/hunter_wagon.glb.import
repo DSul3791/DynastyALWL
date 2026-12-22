@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://du8167kw0yxgy"
-path="res://.godot/imported/hunter_wagon.glb-ff69818dc0f3215838ff576f68f050b6.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/props/caravan/hunter_wagon.glb"
-dest_files=["res://.godot/imported/hunter_wagon.glb-ff69818dc0f3215838ff576f68f050b6.scn"]
 
 [params]
 

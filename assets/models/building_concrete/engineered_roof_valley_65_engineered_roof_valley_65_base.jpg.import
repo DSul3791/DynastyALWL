@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bk6bdougahw7o"
-path="res://.godot/imported/engineered_roof_valley_65_engineered_roof_valley_65_base.jpg-962fdf5a10f58d8631e055654bb27cd8.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "594ef7d62306b1b452f09d10650cfef8"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/building_concrete/engineered_roof_valley_65_engineered_roof_valley_65_base.jpg"
-dest_files=["res://.godot/imported/engineered_roof_valley_65_engineered_roof_valley_65_base.jpg-962fdf5a10f58d8631e055654bb27cd8.ctex"]
 
 [params]
 
