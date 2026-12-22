@@ -16,7 +16,14 @@ Money in this world is real metal coin, and the traders who camp by Hob's tree w
 - [now] The goblins of the Ragtooth camp trade too, once you are calm and unarmed near them.
 - [next] Every trader keeps at least 4 of each thing they stock, and restocks through each game day.
 - [next] Each of the caravan's trainers sells the goods of their own trade: hunting gear, fishing gear, food, mining tools, forage, timber and travel gear. Edda sells starter weapons of wood and stone.
+- [next] Hob also sells the Stone - Pickaxe, the Wooden - Hoe and clay. Durgrim sells nails and iron ingots, and Ithren sells the water wheel.
 - [coming] Barrels, so fruit can be sold by the bushel.
+
+## Your own stall
+- [next] Build a Sales stall with the hammer. Only you can open its store. Fill it with goods, then press Prices to set the price of each.
+- [next] Other players press E at your stall to see what is for sale, and buy one, 10 or all.
+- [next] The coin goes into the stall. You get it when you open the stall or take it down.
+- [next] Town folk buy from a stall in their town too.
 
 ## Jobs for coin
 - [now] Edda pays for keeping night watch with her, and pays more for each wolf, bear, boar, lynx, fox or goblin thief you deal with near the town.
