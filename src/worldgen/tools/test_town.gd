@@ -811,6 +811,17 @@ func _test_hunt() -> void:
 	npc["pos"] = Vector3(20050.0, 10.0, 5000.0)
 	town.hunt.plan(t, rec, npc)
 	check((rec["hunt"]["pack"] as Dictionary).is_empty() and (t["yard"]["goods"] as Array).has("88"), "the catch is on the yard's goods pile (%s)" % str(t["yard"]))
+	check(not town.run_watch.has(id), "back by the town: the runs round him are no longer worked out for him")
+	fi.run_distance = func(_x, _z, _kind): return INF   # far from any player: the runs there not worked out yet
+	clock += DAY
+	rec["paid_day"] = town._day(town._now())
+	npc["pos"] = Vector3(20300.0, 10.0, 5100.0)
+	var i0: int = int(rec["hunt"]["i"])
+	town.hunt.plan(t, rec, npc)
+	check(int(rec["hunt"]["i"]) == i0 and town.run_watch.has(id), "the runs at the spot not worked out: he waits there, and they are worked out round him")
+	fi.run_distance = func(_x, _z, _kind): return 3.0
+	town.hunt.plan(t, rec, npc)
+	check(int(rec["hunt"]["i"]) == i0 + 1, "worked out: he checks the snare")
 	npcs.npcs.erase(id)
 
 
@@ -823,9 +834,10 @@ func _test_hunt_pits() -> void:
 	town.items = fi
 	clock = 100.0 * DAY + 9.0 * 3600.0
 	var t: Dictionary = {"id": "hp", "name": "Pit Town", "x": 20000.0, "z": 5000.0, "radius_m": 200.0, "staff": ["hp_m"], "log": [], "funds_copper": 1000, "works": ["hunter_shop"], "hall": {"x": 20000.0, "z": 5010.0},
-		"centre": {"stone": [20000.0, 5000.0]}, "yard": {"x": 20050.0, "z": 5000.0, "dir": 0.0, "half_l": 15.0, "half_w": 10.0}, "kit": {"twine": 13}, "camp_piles": {"stick": 1},
+		"centre": {"stone": [20000.0, 5000.0]}, "yard": {"x": 20050.0, "z": 5000.0, "dir": 0.0, "half_l": 15.0, "half_w": 10.0}, "kit": {"twine": 13}, "camp_piles": {"stick": 1, "stone": 2},
 		"founded_unix": 0, "jobs": []}
-	fi.piles[1] = 34   # sticks for one snare (2) and one pit (32)
+	fi.piles[1] = 35   # sticks for one snare (2), one pit (32) and his knife (1)
+	fi.piles[2] = 3   # stones: 2 for his knife, 1 the shovel keeps
 	town.towns = [t]
 	town.staff = {"hp_m": {"id": "hp_m", "town": "hp", "role": "manager", "name": "Tom", "wage_copper": 27, "slot": 0}}
 	fi.trail_cells = func(_c, _r, _lo): return [[Vector2(20300.0, 5000.0), 0.9], [Vector2(20400.0, 5000.0), 0.8]]
@@ -852,7 +864,8 @@ func _test_hunt_pits() -> void:
 	check(int(h.get("leaves", 0)) >= 2000 or h.has("pit_until"), "2000 leaves picked by hand (%s)" % str(h.get("leaves")))
 	npc["pos"] = town._bench_seat(t, rec)
 	town.hunt.plan(t, rec, npc)
-	check(h.has("pit_until") and int(t["kit"]["twine"]) == 0 and int(fi.piles[1]) == 0, "the kit made at the bench: 10 twine, 32 sticks (30 and the shovel)")
+	check(h.has("pit_until") and int(t["kit"]["twine"]) == 0 and int(fi.piles[1]) == 0 and int(fi.piles[2]) == 1 and str(rec.get("knife", "")) == "stone_knife",
+		"the kit made at the bench: 10 twine, 32 sticks (30 and the shovel); his stone knife first (2 stones, 1 stick); the shovel's stone kept")
 	clock += 3700.0
 	town.hunt.plan(t, rec, npc)
 	check(int(h.get("pit_kits", 0)) == 1, "a spiked pit trap in his hands")

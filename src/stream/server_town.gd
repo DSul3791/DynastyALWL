@@ -52,6 +52,7 @@ var _find_frame: int = -1       # the process frame of the last gather search (o
 
 
 var hunt = HuntScript.new()
+var run_watch: Dictionary = {}   # hunter id -> where he is on his round: ServerRanges works the animal runs out round him (terrain_server)
 
 
 func setup(dir: String) -> void:

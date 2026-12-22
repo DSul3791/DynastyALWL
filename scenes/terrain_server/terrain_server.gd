@@ -4224,7 +4224,7 @@ func _process(delta: float) -> void:
 
 	trails.tick(delta)
 	_events.mark("ranges")   # its own step: a cold join's WATCHDOG named "trails" for 6 s (22 Nov), which also held these
-	ranges.tick(npcs.player_positions.call(), Time.get_ticks_msec())
+	ranges.tick(npcs.player_positions.call() + (town_work.run_watch.values() if town_work != null else []), Time.get_ticks_msec())   # the town hunter on his round too (T4a)
 	_events.mark("bandits")
 	bandits.tick()
 	bandits.camp_tick(delta, items.peer_positions())

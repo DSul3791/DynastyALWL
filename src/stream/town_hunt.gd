@@ -9,6 +9,7 @@ extends RefCounted
 const SNARE_NEEDS := {"twine": 3, "stick": 2}   # recipes.json snare (number 177): 3 twine, 2 sticks at the workbench
 const PIT_ITEM := "pit_spiked"   # recipes.json 766 Spiked small pit trap: a wooden shovel (2 sticks by hand), 30 sticks, 10 twine, 2000 leaves
 const PIT_NEEDS := {"twine": 10, "stick": 32}
+const KNIFE_NEEDS := {"stone": 2, "stick": 1}   # recipes.json stone_knife by hand: the pit trap and the shovel keep a knife and a stone; he dresses with it
 const PIT_LEAVES := 2000
 const CARCASS_PATH := "res://data/items/carcass.json"
 
@@ -60,9 +61,13 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 	var spot: Array = stops[mini(int(h["i"]), stops.size() - 1)]
 	var at: Vector3 = town._v3(Vector2(float(spot[0]), float(spot[1])))
+	town.run_watch[str(rec["id"])] = npc["pos"]   # out on his round: the animal runs round him are worked out as round a player (ServerRanges.tick)
 
 	if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > 1.5:
 		return {"goal": town._via_road(rec, npc, at), "mps": 1.6}
+
+	if not _runs_known(h, at, hc):
+		return {"work": true}   # he looks round for signs while the runs here are worked out
 
 	if int(h["i"]) < (h["line"] as Array).size():
 		_at_spot(t, rec, h, spot, at)
@@ -111,8 +116,26 @@ func _at_spot(t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Ve
 		h["held"] = int(h["held"]) - 1
 
 
+# Whether the animal runs round `at` are worked out (ServerRanges: a trap's come-back roll needs its run; INF = not known yet). He waits at
+# the spot up to hunt.runs_wait_s game seconds, then works it as it is.
+func _runs_known(h: Dictionary, at: Vector3, hc: Dictionary) -> bool:
+	if town.items == null or not town.items.run_distance.is_valid() or float(town.items.run_distance.call(at.x, at.z, -1)) < INF:
+		h.erase("runs_wait")
+		return true
+
+	if not h.has("runs_wait"):
+		h["runs_wait"] = town._now() + float(hc.get("runs_wait_s", 600.0))
+
+	if town._now() < float(h["runs_wait"]):
+		return false
+
+	h.erase("runs_wait")
+	return true
+
+
 # The round is done: to the yard with the pack (its catch on the goods piles), then by the town for the rest of the shift.
 func _home(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary) -> Dictionary:
+	town.run_watch.erase(str(rec["id"]))
 	if not (h.get("pack", {}) as Dictionary).is_empty() and t.has("yard"):
 		var y: Vector3 = town._v3(Vector2(float(t["yard"]["x"]), float(t["yard"]["z"])))
 
@@ -288,8 +311,16 @@ func _make_pit(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary, h
 		return {}
 
 	if not h.has("pit_until"):
-		for item in PIT_NEEDS:
-			if _have(t, item) < int(PIT_NEEDS[item]):
+		var needs: Dictionary = PIT_NEEDS.duplicate()
+
+		if not rec.has("knife"):
+			for item in KNIFE_NEEDS:
+				needs[item] = int(needs.get(item, 0)) + int(KNIFE_NEEDS[item])
+
+		needs["stone"] = int(needs.get("stone", 0)) + 1   # the shovel recipe keeps a stone: one more on the pile, not taken
+
+		for item in needs:
+			if _have(t, item) < int(needs[item]):
 				return {}
 
 		if int(h.get("leaves", 0)) < PIT_LEAVES:
@@ -297,6 +328,12 @@ func _make_pit(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary, h
 
 		for item in PIT_NEEDS:
 			_take(t, item, int(PIT_NEEDS[item]))
+
+		if not rec.has("knife"):
+			for item in KNIFE_NEEDS:
+				_take(t, item, int(KNIFE_NEEDS[item]))
+
+			rec["knife"] = "stone_knife"   # his own, kept: the kit and the dressing need it
 
 		h["leaves"] = int(h["leaves"]) - PIT_LEAVES
 		h["pit_until"] = town._now() + float(hc.get("pit_make_s", 3600.0))

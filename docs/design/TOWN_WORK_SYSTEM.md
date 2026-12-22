@@ -426,7 +426,7 @@ The town brings in wood, stone, flint, iron, copper and tin, and sells them to t
 - After the round he carries the catch to the yard goods piles. The butcher (T4b) will cut it.
 - Pay by output: `pay.base_copper` a day, `hunt.spot_copper` (1) for each spot of his round, `hunt.catch_copper` (4) for each catch.
 - Code: `src/stream/town_hunt.gd`; server_items `crew_snare_set` / `crew_snare_check`; server_trails `worn_cells`.
-- Spiked pits (T4c): one pit (two at Tracking 30) on a worn trail cell within 4 m of a deer run. He picks the 2000 leaves by hand near the pit, then makes the Spiked small pit trap at a camp bench from 10 twine and 32 sticks (30, and 2 for the wooden shovel). Set, it digs its own hole (`crew_trap_set`).
+- Spiked pits (T4c): one pit (two at Tracking 30) on a worn trail cell within 4 m of a deer run. He picks the 2000 leaves by hand near the pit, then makes the Spiked small pit trap at a camp bench from 10 twine and 32 sticks (30, and 2 for the wooden shovel). The recipes keep a knife and a stone: he first makes his own stone knife (2 stones, 1 stick), and one stone stays on the pile. With no stock he makes no pit; the snares go on. A pit catches what walks the deer runs at night (traps.json pit away_species: deer, elk, moose; no boar runs exist). The stakes kill it; its body lies on the pit floor. Set, it digs its own hole (`crew_trap_set`).
 - On his round he looks at each pit (`crew_pit_check`: the come-back roll). He dresses a body on the floor where it lies (carcass.json parts) and sets a new cover over the same hole.
 - Tracking: each spot of his round within 6 m of an animal run adds 0.05 to his Tracking skill (staff `skills.tracking`, max 100).
 
