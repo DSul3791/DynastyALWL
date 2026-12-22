@@ -15,6 +15,8 @@ const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file: whole-file writes
 const TownGrowth := preload("res://src/stream/town_growth.gd")   # growth stages, side streets, house lots
 const SurveyLine := preload("res://src/shared/survey_line.gd")   # the log section's planting grid: distance from the road
+const HuntScript := preload("res://src/stream/town_hunt.gd")   # the town hunter (Town trades design T4a)
+const ButcherScript := preload("res://src/stream/town_butcher.gd")   # the town butcher (Town trades design T4b)
 const CFG_PATH := "res://data/npcs/town.json"
 const TALK_PATH := "res://data/npcs/town_talk.json"   # the staff's talk by role (Dave 21 Dec 2026: "Hello Friend", simple scripts for their roles)
 const FLORA_PATH := "res://data/tables/flora.json"   # the tree species: what the loggers may cut (_may_cut)
@@ -54,7 +56,14 @@ var _done_map: Dictionary = {}     # order id -> done, for one take_order call (
 var _find_frame: int = -1       # the process frame of the last gather search (one search a frame, all towns: _gather_hand)
 
 
+var hunt = HuntScript.new()
+var butcher = ButcherScript.new()
+var run_watch: Dictionary = {}   # hunter id -> where he is on his round: ServerRanges works the animal runs out round him (terrain_server)
+
+
 func setup(dir: String) -> void:
+	butcher.town_ref = weakref(self)
+	hunt.town_ref = weakref(self)   # weak: the town and its hunt object do not hold each other
 	store_dir = dir
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CFG_PATH)) if FileAccess.file_exists(CFG_PATH) else null
 	cfg = parsed if parsed is Dictionary else {}
@@ -215,9 +224,10 @@ func _has_role(t: Dictionary, role: String) -> bool:
 
 
 # The town grows with its work (Dave 22 Dec 2026: "everything required to make the town run itself and grow"; thread picks, open to Dave): at
-# the wage pay Tom counts, for each role in growth.roles, the claimable orders nobody holds (not growth.skip_kinds). When there were at least
-# growth.backlog on two pay days in a row, a bed is free (_beds_free) and the funds hold growth.hire_days days of wages with the new one, he
-# hires one more of that role (its last staff row, a new name). One hire a day at most.
+# the wage pay Tom counts, for each role in growth.roles, the claimable orders (not growth.skip_kinds; the pay comes before the shift's claims,
+# so none is held then). When they were at least growth.backlog more than the role's hands on two pay days in a row, a bed is free (_beds_free)
+# and the funds hold growth.hire_days days of wages with the new one, he hires one more of that role (its last staff row, a new name). One hire
+# a day at most. No miner while the miners build (the wagon, not the hands, holds the digs back).
 func _grow_staff(t: Dictionary) -> void:
 	var gc: Dictionary = cfg.get("growth", {})
 
@@ -233,7 +243,7 @@ func _grow_staff(t: Dictionary) -> void:
 		_order_ready(job)
 		var job_role: String = _job_role(str(job.get("kind", "")))
 
-		if free.has(job_role) and (job["workers"] as Array).is_empty() and not (gc.get("skip_kinds", []) as Array).has(str(job.get("kind", ""))) \
+		if free.has(job_role) and not (gc.get("skip_kinds", []) as Array).has(str(job.get("kind", ""))) \
 				and _claimable(t, job) and not _waits_for_roads(t, job):
 			free[job_role] = int(free[job_role]) + 1
 
@@ -246,23 +256,43 @@ func _grow_staff(t: Dictionary) -> void:
 	for role in free:
 		var rows: Array = _rows_of(role)
 
-		if rows.is_empty() or not _has_role(t, role) or mini(int(free[role]), int(was.get(role, 0))) < int(gc.get("backlog", 3)):
-			continue   # (the first miners come with the mining stage: _hire_next)
+		if rows.is_empty() or not _has_role(t, role) or mini(int(free[role]), int(was.get(role, 0))) - _role_count(t, role) < int(gc.get("backlog", 3)):
+			continue   # orders beyond the hands (gate review #2798: off shift no order is held, so "nobody holds it" counted them all). The first miners come with the mining stage (_hire_next)
+
+		if role == "miner" and t.has("miners_build"):
+			continue   # the miners build while the digs wait for the wagon: more miners do not help
 
 		var row: Dictionary = (rows.back() as Dictionary).duplicate()
 		row.erase("name")   # a new face: a name from worker_names
 
-		if int(t["funds_copper"]) < (_wages_a_day(t) + int(row.get("wage_copper", 0))) * int(gc.get("hire_days", 5)):
+		if int(t["funds_copper"]) < (_wages_paid_a_day(t) + _day_wage(row)) * int(gc.get("hire_days", 5)):
 			return
 
 		var rec: Dictionary = _hire(t, row)
 		t["last_hire_s"] = _now()
-		_log(t, "Tom hired %s: %d %s orders waited for hands two days" % [str(rec.get("name", "")), int(free[role]), role])
+		_log(t, "Tom hired %s: %d %s orders waited for %d hands two days" % [str(rec.get("name", "")), int(free[role]), role, _role_count(t, role) - 1])
 
 		if roster_changed.is_valid():
 			roster_changed.call()
 
 		return
+
+
+# A day's pay of a staff row as paid (gate review #2798): on output, base_copper and about piece_day_copper of pieces; else its wage.
+func _day_wage(rec: Dictionary) -> int:
+	if _on_output(rec):
+		return int(cfg["pay"].get("base_copper", 16)) + int(cfg["pay"].get("piece_day_copper", 0))
+
+	return int(rec.get("wage_copper", 0))
+
+
+func _wages_paid_a_day(t: Dictionary) -> int:
+	var n: int = 0
+
+	for id in t.get("staff", []):
+		n += _day_wage(staff.get(str(id), {}))
+
+	return n
 
 
 # The beds the town has for its staff: the inn plan's beds (growth.bed_bps) once the inn stands, else the camp's (camp.beds); less the staff
@@ -274,6 +304,22 @@ func _beds_free(t: Dictionary) -> int:
 		beds = _plan_beds(str(cfg.get("works", {}).get("inn", {}).get("plan", ""))).size()
 
 	return beds - (t.get("staff", []) as Array).filter(func(sid): return _home_of(t, str(sid)) == "").size()
+
+
+# A tradesperson of the town (Town trades design T4: the hunter, the butcher): Tom hires one once the works in cfg[key].after_works stand
+# and the funds hold cfg[key].hire_days of wages.
+func _hire_trade(t: Dictionary, role: String, key: String) -> void:
+	var hc: Dictionary = cfg.get(key, {})
+	var ready: bool = not hc.is_empty() and not _has_role(t, role) and int(t.get("funds_copper", 0)) >= _wages_a_day(t) * int(hc.get("hire_days", 3))
+
+	for w in hc.get("after_works", []):
+		ready = ready and (t.get("works", []) as Array).has(str(w))
+
+	if not ready:
+		return
+
+	if not _hire_role(t, role).is_empty() and roster_changed.is_valid():
+		roster_changed.call()
 
 
 # Hires the first not yet hired row of this role ({} when all are hired).
@@ -365,6 +411,9 @@ func _hire_next(t: Dictionary, now: float) -> void:
 
 	var guard: Dictionary = _hire_role(t, "guard") if _yard_done(t) and _role_count(t, "guard") < _guards_needed(t) \
 			and int(t.get("funds_copper", 0)) >= _wages_a_day(t) * int(cfg.get("guards", {}).get("hire_days", 3)) else {}
+
+	_hire_trade(t, "hunter", "hunt")
+	_hire_trade(t, "butcher", "butcher")
 
 	if (t.get("works", []) as Array).has("warehouse") and not _has_role(t, "keeper") and int(t.get("funds_copper", 0)) >= _wages_a_day(t):
 		var keeper: Dictionary = _hire_role(t, "keeper")   # the warehouse keeper sorts the small goods into the crates
@@ -470,6 +519,20 @@ func _hire_next(t: Dictionary, now: float) -> void:
 
 		before = w
 
+	# The trade shops (Dave 22 Dec 2026: each trade gets a shop; Town_Trades_Design.md): the works rows with "trade", in prio order, each laid
+	# out once the smithy (then the shop before it) is laid out, beside the warehouse (near_lot). Built by the ladder.
+	before = "blacksmith"
+
+	for w in _trade_works():
+		if not t.has(w) and t.has(before) and str(t[before].get("state", "")) not in ["site", "placing"] and _near_lot_ready(t, w):
+			t[w] = {"state": "site"}
+			_dirty = true
+
+		if not placed and str(t.get(w, {}).get("state", "")) in ["site", "placing"] and _day(_now()) >= int(t[w].get("retry_day", 0)):
+			placed = _place_plan(t, w)
+
+		before = w
+
 	_houses_step(t, placed)
 	_miners_switch(t)
 	growth.plan_streets(t)   # Pax: one more side street when the free house lots run low (town_growth.gd)
@@ -477,6 +540,14 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	if not t.has("carting") and _yard_done(t) and t.get("jobs", []).any(func(j): return str(j.get("kind", "")) == "log"):
 		plan_carting(t)
 		_dirty = true
+
+
+# The trade shop works (rows with "trade"), the lowest prio first.
+func _trade_works() -> Array:
+	var works: Dictionary = cfg.get("works", {})
+	var out: Array = works.keys().filter(func(w): return (works[w] as Dictionary).has("trade"))
+	out.sort_custom(func(a, b): return int(works[a].get("prio", 0)) < int(works[b].get("prio", 0)))
+	return out
 
 
 # The town's smith, once the smithy stands, and his one order.
@@ -820,6 +891,18 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false}   # a meal at the fire, or a day off spent awake by it
 
 	var spot: Vector3 = stand_spot(rec)
+
+	if str(rec["role"]) == "hunter" and paid_today(str(rec["id"])):
+		var hunting: Dictionary = hunt.plan(town_of(str(rec["town"])), rec, npc)
+
+		if not hunting.is_empty():
+			return hunting   # his snare line (town_hunt.gd)
+
+	if str(rec["role"]) == "butcher" and paid_today(str(rec["id"])):
+		var cutting: Dictionary = butcher.plan(town_of(str(rec["town"])), rec, npc)
+
+		if not cutting.is_empty():
+			return cutting   # the hunter's game dressed and roasted (town_butcher.gd)
 
 	if str(rec["role"]) == "keeper":
 		var desk: Vector3 = _desk_at(town_of(str(rec["town"])))
@@ -4183,6 +4266,7 @@ func _place_plan(t: Dictionary, w: String) -> bool:   # true when it laid or tri
 
 		if spot.is_empty():
 			t[w] = {"state": "site", "retry_day": _day(_now()) + int(wc.get("retry_days", 1))}
+			growth.free_lot(t, w)   # the street lot of a dropped spot is free again
 
 			for k in _spots.keys().filter(func(k): return str(k).begins_with("%s_%s_" % [t["id"], w])):
 				_spots.erase(k)   # a fresh look at the next try (gate review #2807)
@@ -4220,6 +4304,7 @@ func _place_plan(t: Dictionary, w: String) -> bool:   # true when it laid or tri
 
 		if not got.has("id"):
 			b["try"] = int(b.get("try", 0)) + 1
+			growth.free_lot(t, w)   # the street lot of this spot is free again (bug hunt #2807)
 			_log(t, "Pax: %s does not go there (%s)" % [what, str(got.get("why", ""))])
 			_dirty = true
 			return true
@@ -4339,7 +4424,7 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 	var rect: Dictionary = {"x": anchor.x + box.x, "z": anchor.y + box.z, "dir": Vector2(across.x, across.z).angle(),
 		"half_l": (hi.x - lo.x) * 0.5 + margin, "half_w": (hi.y - lo.y) * 0.5 + margin}
 
-	if (w == "warehouse" or w.begins_with("house_")) and _lot_on_road(t, rect, float(wc.get("edge_clear_m", 3.0))):
+	if (w == "warehouse" or w.begins_with("house_") or wc.has("edge_clear_m")) and _lot_on_road(t, rect, float(wc.get("edge_clear_m", 3.0))):   # a house or a trade shop: none over another road
 		return {"anchor": anchor, "yaw": yaw, "rect": rect, "taken": true, "why": "its lot reaches the road"}   # a corner of the lot (on a quarter turn) reaches over the road
 
 	if not bool(wc.get("lot_free", false)) and _lot_taken(t, w, rect):
