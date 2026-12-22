@@ -109,6 +109,15 @@ func _init() -> void:
 	check(amounts.get("night_walk") == [100, 0], "the night walk counts whole metres, 100 (%s)" % str(amounts.get("night_walk")))
 
 	# Inspect mode (Dave 14 Dec 2026, R-GOALS-ORDER): the first goal; the client sends ACT_INSPECT when the player turns it on (the ? key).
+	var missions: Array = items._goals_data().filter(func(g): return str(g["id"]).begins_with("mission_"))
+	var all_ids: Dictionary = {}
+
+	for goal in items._goals_data():
+		all_ids[str(goal["id"])] = int(all_ids.get(str(goal["id"]), 0)) + 1
+
+	check(missions.size() >= 10 and all_ids.values().all(func(n): return n == 1), "the missions load (G19), and every goal id is used once (%d missions)" % missions.size())
+	check(str(items._goals_data()[items._goals_data().size() - 1]["id"]).begins_with("mission_") and missions.all(func(g): return str(g["stage"]) == "mission" and str(g["title"]).begins_with("Mission: ") and g["check"].has("event") and int(g["check"]["count"]) > 1), "missions come last, pay the mission stage and count an event many times")
+	check(int(stages.get("mission", 0)) == 25, "a mission pays 25 copper (%s)" % str(stages.get("mission")))
 	check(items._goals_data()[0]["id"] == "inspect", "Inspect mode is the very first goal (%s)" % str(items._goals_data()[0]["id"]))
 	items.action(1, Net.ACT_INSPECT, 0, 0, 0, Vector3.ZERO)
 	check(done("inspect") and done_sent == [["inspect", 5]], "turning Inspect mode on completes the first goal and announces it once (%s)" % str(done_sent))
@@ -652,5 +661,40 @@ func _init() -> void:
 	check(tile.fresh_water_spot(Vector3(1504.0, 10.0, 1600.0), 50.0).y == INF, "no fresh water in reach: INF")
 	tile.placeholder = true
 	check(tile.fresh_water_spot(Vector3(1504.0, 10.0, 1600.0), 1500.0).y == INF, "an ocean tile with no map: INF")
+	mission_checks()
 	print("goals: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+# Missions (G19): a long count completes the mission once and pays its 25 copper; a character who joins with the count already met is marked
+# done without copper, as every goal (_goals_settle: loading a save never changes coins).
+func mission_checks() -> void:
+	var dir: String = "user://test_goals_missions"
+	DirAccess.make_dir_recursive_absolute(dir)
+
+	for file in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + "/" + file)
+
+	var m = make(dir, {7: true}, [false])
+	m.admin_mode_on = func(_p): return false
+	m.peer_connected_hello(1, "mission00001")
+	m.report_position(1, Vector3(0.0, 10.0, 0.0))
+
+	for _i in 19:
+		m._goal_event(1, "tree_planted")
+
+	var st: Dictionary = m._goal_state_of(1)
+	check(st["goals_done"].has("plant_tree") and not st["goals_done"].has("mission_plant"), "19 trees planted: the starter goal is done, the mission is not")
+	var coins: int = m.coins_of(1)
+	m._goal_event(1, "tree_planted")
+	check(st["goals_done"].has("mission_plant") and m.coins_of(1) == coins + 25, "the 20th tree: the mission is done and pays 25 copper (%d)" % (m.coins_of(1) - coins))
+	m._goal_event(1, "tree_planted")
+	check(m.coins_of(1) == coins + 25, "it pays once")
+	var key: String = "mission00002"
+	var v = make(dir, {7: true}, [false])
+	v.admin_mode_on = func(_p): return false
+	v.peer_connected_hello(2, key)
+	v._characters[key]["goal_counts"] = {"event:tree_felled": 80}
+	var before: int = v.coins_of(2)
+	v._goals_settle(2)
+	check(v._goal_state_of(2)["goals_done"].has("mission_fell") and v.coins_of(2) == before, "a veteran's met mission is marked done at the join without copper")
