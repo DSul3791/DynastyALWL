@@ -626,6 +626,10 @@ func _test_inn() -> void:
 	check(far.has("goal") and there.has("face") and not there.has("away") and off.has("goal") and bool(rested.get("away", false)), "on shift he walks to the counter and stays; off shift he walks to the stairs and is away there (%s / %s / %s / %s)" % [str(far), str(there), str(off), str(rested)])
 	t["staff"] = ["inn_a", "inn_w"]
 	check(town.inn_shift_now(t, "inn_a", 110.0 * DAY + 22.0 * 3600.0), "one keeper alone keeps the inn open at night too")
+	var stairs: Vector3 = town._inn_spot(t, [14.5, -8.5])
+	var walk_in: Dictionary = town._inn_night(t, town.staff["inn_w"], {"pos": Vector3(60.0, 10.0, 260.0)})
+	check(walk_in.has("goal") and not walk_in.has("away") and bool(town._inn_night(t, town.staff["inn_w"], {"pos": stairs}).get("away", false)),
+		"at night a worker walks to the inn's stairs, then is away there, asleep; never away at his work (%s)" % str(walk_in))
 	t["staff"] = ["inn_a", "inn_b", "inn_w"]
 	var seat: Array = town._inn_seat(town.staff["inn_w"])
 	check(seat.size() == 2 and (seat[0] as Vector3).is_equal_approx(town._inn_spot(t, [3.7, -15.15])) and (seat[1] as Vector3).is_equal_approx(town._inn_spot(t, [4.0, -15.8])), "slot 5 sits at the second table, facing it (%s)" % str(seat))

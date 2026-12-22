@@ -712,7 +712,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 
 			if str(t_home.get("inn", {}).get("state", "")) == "built" or not t_home.has("centre"):
 				var pack: Dictionary = _camp_pack_up(t_home, rec, npc) if t_home.has("centre") else {}
-				return pack if not pack.is_empty() else {"away": true}   # off shift: at the inn (no houses yet)
+				return pack if not pack.is_empty() else _inn_night(t_home, rec, npc)   # off shift: asleep in the inn (no houses yet)
 
 			return _camp_night(t_home, rec, npc)   # no inn yet: they camp round the founding stone
 
@@ -846,7 +846,7 @@ func _guard_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 	if not paid or day != (k % 2 == 0):   # off duty (Lane A #2738: an off-duty guard went "away" 64 m out and vanished): the camp, as the others
 		if str(t.get("inn", {}).get("state", "")) == "built":
 			var pack: Dictionary = _camp_pack_up(t, rec, npc)
-			return pack if not pack.is_empty() else {"away": true}
+			return pack if not pack.is_empty() else _inn_night(t, rec, npc)
 
 		return _camp_night(t, rec, npc)
 
@@ -1109,6 +1109,17 @@ func inn_shift_now(t: Dictionary, id: String, seconds: float) -> bool:
 	var s: Array = shifts[k % shifts.size()]
 	var hour: float = fposmod(seconds, DAY_S) / 3600.0
 	return (hour >= float(s[0]) and hour < float(s[1])) if float(s[0]) < float(s[1]) else (hour >= float(s[0]) or hour < float(s[1]))
+
+
+# A staff member's night once the inn stands: he walks to the inn's stairs (inn_staff.rest_at, up to the rooms), then is away there, asleep.
+# (Before, he was away where he stood, at his work: Dave, no vanishing NPCs.) No inn spot (a town with no inn plan): away where he is.
+func _inn_night(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
+	var stairs: Vector3 = _inn_spot(t, cfg.get("inn_staff", {}).get("rest_at", [0.0, 0.0]))
+
+	if stairs != Vector3.INF and Vector2(stairs.x - npc["pos"].x, stairs.z - npc["pos"].z).length() > 0.8:
+		return {"goal": _via_road(rec, npc, stairs), "mps": 1.3}
+
+	return {"away": true}
 
 
 # A point of the built inn, given in the inn plan's frame [x, z] (on its ground floor, inn_staff.floor_dy over the plan's first piece);
