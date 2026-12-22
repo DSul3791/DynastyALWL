@@ -1347,7 +1347,7 @@ func _inn_bed(t: Dictionary, rec: Dictionary) -> Array:
 # The inn plan's beds (growth.bed_bps) as [x, z, dy] in the plan's frame, the ground floor's first (read once).
 func _inn_beds() -> Array:
 	if _inn_bed_rows.is_empty():
-		var bps: Array = cfg.get("growth", {}).get("bed_bps", [24, 46, 47, 48])
+		var bps: Array = (cfg.get("growth", {}).get("bed_bps", [24, 46, 47, 48]) as Array).map(func(n): return int(n))   # JSON numbers are floats: has() takes no int for them
 
 		for pc in _plan_pieces(str(cfg.get("works", {}).get("inn", {}).get("plan", ""))):
 			if bps.has(int(pc.get("bp", -1))):
