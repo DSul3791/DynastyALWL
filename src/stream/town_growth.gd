@@ -349,10 +349,20 @@ func take_lot(t: Dictionary, rect: Dictionary, owner: String) -> bool:
 	if l.is_empty() or str(l.get("state", "")) != "free":
 		return false
 
+	free_lot(t, owner)   # a house holds one street lot: an older one (its spot dropped) is free again
 	l["state"] = "taken"
 	l["owner"] = owner
 	town._dirty = true
 	return true
+
+
+# The street lot of works `owner` is free again: its house order went to the next spot or was dropped (bug hunt #2807: the lot stayed taken).
+func free_lot(t: Dictionary, owner: String) -> void:
+	for l in t.get("lots", []):
+		if str(l.get("owner", "")) == owner and str(l.get("state", "")) == "taken":
+			l["state"] = "free"
+			l.erase("owner")
+			town._dirty = true
 
 
 # The street lot that a building's own lot rect sits on (its middle within 1 m): _lot_taken does not count it against that building.

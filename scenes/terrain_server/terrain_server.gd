@@ -1076,8 +1076,12 @@ func _ready() -> void:
 	animals.drop_loot = func(number, count, pos): items.drop_world_made(number, count, pos)
 	animals.drop_gear = func(number, count, pos, gear_wear, gear_inst): items.drop_world_made(number, count, pos, 0.0, "", gear_wear, gear_inst)
 	animals.raiders.on_raid = npcs.on_raid   # a roving goblin band breaking cover: the camp folk react (server_npcs.on_raid, NPC defence #2336)
-	animals.raiders.town_at = func(x, z): return town_work.town_at(x, z) if town_work != null else {}   # goblin raids on the town (TODO.md G4)
-	animals.raiders.coin_number = items.table.number_of("coin_copper")
+	animals.raiders.town_targets = func(): return town_work.raid_targets() if town_work != null else []   # goblin raids on the town (TODO.md G4)
+	animals.raiders.town_raid_end = func(id, result, n, at, den):
+		var copper: int = town_work.raid_end(id, result, n) if town_work != null else 0
+
+		if copper > 0:
+			items.drop_world_made(items.table.number_of("coin_copper"), copper, at if result == "won" else den)   # the loot where they broke, or the take at their den
 	@warning_ignore("confusable_local_declaration")
 	animals.big_game.hurt_player = func(peer, amount, lethal, cause, from): return items.hurt_player(peer, amount, lethal, cause, 10.0, "", 0.0, from)
 	items.knock.blocked = animals.blow_blocked   # a blow's push stops before a wall or structure (server_knock.gd)

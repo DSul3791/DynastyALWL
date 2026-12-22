@@ -378,7 +378,7 @@ The town funds pay for all town work. The manager keeps the funds.
 
 | Flow | Amount | Detail |
 | --- | --- | --- |
-| Start funds | 390 copper (now) | About 3 days of wages for the first 5 staff |
+| Start funds | `start_funds` in town.json (1794 copper now) | 6 days of wages of the crew hired before the first log sale, x 1.3; the buys keep the rest of the 6 pay days back until that sale |
 | Worker wage out | 2 meals + pocket money a day | Wage = breakfast price + dinner price + pocket money. Assumption: pocket money = 25% of the two meals. Paid at 7 AM on work days. |
 | Manager and planner wage out | Higher than a worker (now 40 and 30 copper) | Same formula, larger pocket money |
 | Tools out | Shop price | The manager pays from the town funds (Tool rule) |
@@ -536,7 +536,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 **Built (stage 8 part 1, the sawmill, not yet played; coordinator approval 20 Dec 2026 under Dave's sale rule):**
 - After the haul orders, Pax looks at spots round River Rd's end (rings 3 to 90 m, a spot every 3 m) and tries those over water at 8 turns, one try a tick. The game's own placement rules must take the Sawmill blueprint: its wheel over running water. No spot: the town log says so, and Pax looks again after 3 days. The builders and the sawyer stand on the nearest dry bank.
 - The site is a real hammer blueprint site. The workers build it: lumber sawn by hand from yard logs (6 a log, the "Planks by hand" rate), stone and other goods from the yard's goods piles.
-- Tom buys the rest after the wages and the tools, from the funds above one day of wages, the cheapest lot first. With nothing to build with, the order waits until Tom's next buy.
+- Tom buys the rest after the wages and the tools, from the funds above the wages kept back (one day; before the first yard sale, the pay days left of 6, x 1.3), the cheapest lot first. With nothing to build with, the order waits until Tom's next buy.
 - When the sawmill stands, the town hires a sawyer (wage 60). The sawyer saws one yard log a step into 6 lumber on the yard's goods piles. Tom sells it with the other goods.
 - Thread picks, open to Dave: no saw needed for the hand-sawn lumber; the sawyer's rate (10 logs a game hour).
 - Durgrim sells nails and iron ingots, Ithren the water wheel, Hob clay (#2715).
@@ -614,6 +614,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
   3. Pax places a house blueprint. The builders build it like other town buildings.
   4. The worker takes a mortgage with the town and pays it from the wages until the house is paid off.
   5. The mortgage payment for each day is lower than the inn's cost for one night (Dave 20 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFp4dYyKv8a77VJxHEdDAj55J): about 3 copper a day, against the inn bed's 5 (Dave 20 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFpRdzJfd8bHWDWit4t17p8ng).
+  - Built (thread picks, open to Dave; town.json "houses"; women by the women's body, is_woman): the house plan is "House (rustic)" (`data/npcs/plans/house.json`: the "Office (rustic)" plan and a second straw bed upstairs). When the inn stands and has `start_free` (2) or fewer free beds, Tom gives the next house: the most senior staff with no home (innkeepers stay at the inn), with the most senior homeless staff of the other sex as partner. A staff member of the other sex joins a single owner before a new house is placed. One house at a time, up to 12, funds for 5 days of wages. Pax takes the side streets' house lots first (`growth.house_spots`, `growth.take_lot`), then lots beside the main roads, 30 to 200 m from the founding stone, front to the road (`_house_spots`), never on the yard, a drop-off site or wet ground. Price 600 copper; each resident pays 3 copper a day in place of the inn night until it is paid. Residents sleep in their house beds upstairs (stairs walk as in the inn; the stairs ends are an assumption until a Lane A look). New hires even out men and women (`women_names`); town women wear the default body until a client change.
 
 ## Questions for Dave
 
