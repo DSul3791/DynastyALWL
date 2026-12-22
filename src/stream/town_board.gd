@@ -509,8 +509,7 @@ func talk(peer: int, id: String, choice: int) -> void:
 	var entry: Dictionary = list[int(page["at"])]
 
 	if choice == 0 and str(entry.get("kind", "")) == "guard" and not town.caravan.offer(t).is_empty() and int(town.caravan.offer(t)["left"]) > 0:
-		var gkey: String = str(town.items.key_of(peer))
-		_say(peer, id, town.caravan.take(t, peer, gkey, gkey), ["Back to the board"], false)
+		_say(peer, id, town.caravan.take(t, peer, str(town.items.key_of(peer))), ["Back to the board"], false)   # the log shows his shown name, never the key
 		return
 
 	if choice == 0 and str(entry.get("kind", "")) == "crew" and not _taken(t, entry, peer):
