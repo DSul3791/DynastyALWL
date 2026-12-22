@@ -20,7 +20,7 @@ static func split(rows: Array, budget: int = BUDGET) -> Array:
 	if rows.size() * ROW_MAX + 8 <= budget or var_to_bytes(rows).size() <= budget:
 		return [rows]   # nearly always: no size check for a few rows, one for the whole batch
 
-	# Too big: parts of as many rows as always fit (9 at the 1200-byte budget), so no row is measured (the soak on Lane B, 26 Nov 2026:
+	# Too big: parts of as many rows as always fit (8 at the 1200-byte budget), so no row is measured (the soak on Lane B, 26 Nov 2026:
 	# measuring each row cost 17 us for 15 rows, 25 us for 30). A part or so more than packing them tight, a few dozen bytes each.
 	var per: int = maxi(int(float(budget - 8) / float(ROW_MAX)), 1)
 	var parts: Array = []
