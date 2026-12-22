@@ -703,14 +703,7 @@ func _cfg() -> Dictionary:
 # What the player pays per unit of value (>= min_sell) and what the trader pays per unit of value (<= max_buy), as multiples.
 func multipliers(peer: int, npc_id: String) -> Dictionary:
 	var c: Dictionary = _cfg()
-	var rank_index: int = 0
-	var ranks: Array = items._rep_cfg.get("ranks", [])
-	var word: String = items.rank_of(items.rep_points(peer, npc_id))
-
-	for i in ranks.size():
-		if str(ranks[i]["name"]) == word:
-			rank_index = i
-
+	var rank_index: int = items.rank_step(items.rep_points(peer, npc_id))   # ranks from Stranger: Trusted +3, Hated -2 (G7 slice 2: dislike costs at the counter)
 	var charisma: float = Attributes.offset(float(items.attributes_of(peer).get("charisma", Attributes.NEUTRAL)))   # attributes are 0 to 100, 50 average: the steps are per 5 points
 	var shift: float = float(rank_index) * float(c.get("rep_step", 0.04)) + charisma * float(c.get("charisma_step", 0.01)) + Attributes.offset(items.luck_of(peer)) * float(c.get("luck_strength", 0.04)) * float(c.get("luck_share", 0.25))
 	var sell: float = maxf(float(c.get("sell_markup", 1.3)) - shift, float(c.get("min_sell", 1.05)))
