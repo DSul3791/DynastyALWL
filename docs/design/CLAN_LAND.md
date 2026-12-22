@@ -1,6 +1,6 @@
 # Clan land and keeps (TODO G13)
 
-Status: slice 1 built (PR to NPCs_Useful_Branch), slices 2 and 3 planned. 22 Dec 2026. One independent review of this plan; its fixes are in. The coordinator gave the job and answers design questions for Dave (Dave, 22 Dec 2026: "I also told you to pick or answer for me last night"). Every number and pick below is Claude's pick, open to Dave's change.
+Status: slices 1 to 4 built (one PR each to NPCs_Useful_Branch, in order). 22 Dec 2026. One independent review of this plan; its fixes are in. The coordinator gave the job and answers design questions for Dave (Dave, 22 Dec 2026: "I also told you to pick or answer for me last night"). Every number and pick below is Claude's pick, open to Dave's change.
 
 TODO G13: "A clan claims land, builds a hall and pays upkeep. Exists: clans and chat (R-SOCIAL-CLANS)."
 
@@ -50,9 +50,9 @@ TODO G13: "A clan claims land, builds a hall and pays upkeep. Exists: clans and 
 
 Ranked by what a player feels most. Items 1 to 3 touch only `server_clans.gd` (and one wiring line for its owner). Each is one small PR after slices 1 to 3 merge.
 
-1. **Border words.** A player who walks onto kept land of another clan is told once: "You enter the land of the clan <name>." A member is told "You enter your clan's land." The server checks online players once a second (`tick`, a few clans: cheap). Enter at `r`, leave at `r` + 5 m, and one line per player per land in 5 minutes, so walking along the edge does not repeat it. The state clears in `forget_peer` and when land goes. Words only at the border: no HUD pointer (R-MAP-NO-GPS).
+1. **Border words.** A player who walks onto kept land of another clan is told once: "You enter the land of the clan <name>." A member is told "You enter your clan's land." The server checks online players once a second (`tick`, a few clans: cheap). Enter at `r`, leave at `r` + 5 m, and one line per player per land in 5 minutes, so walking along the edge does not repeat it. The state clears in `forget_peer`. Words only at the border: no HUD pointer (R-MAP-NO-GPS).
 2. **Upkeep warning.** Members are told once when 2 days of upkeep are left (a flag in `land`, as `unkept`). Today the first word comes after the protection stops.
-3. **Hall roof check.** Every real hour the server asks the cover at the hall's saved x, y, z (`cover_at`, 1.5 or more; roofs are in the cover index at load, so this works with no player near; a hall in a cave or tunnel is checked only with a player near). No roof: the elders are told. No roof on the next check too: the hall is lost, the land goes back to 30 m, upkeep back to 2 copper a day (no refund), and the clan is told. A hall saved without a height is not checked until it is made again. Closes the slice 2 shortcut.
+3. **Hall roof check.** Every real hour the server asks the cover at the hall's saved x, y, z (`cover_at`, 1.5 or more), only when a player is within 150 m (a cave or tunnel roof is known only near players; a roofless hall stays while everyone is away). An elder who comes into the game hears of a missing roof. No roof: the elders are told. No roof on the next check too: the hall is lost, the land goes back to 30 m, upkeep back to 2 copper a day (no refund), and the clan is told. A hall saved without a height is not checked until it is made again. Closes the slice 2 shortcut.
 4. **Upkeep to a town.** Land inside an admin town's reserved land (`reserve_m`) pays its upkeep into that town's funds. Needs a small public `pay_in(x, z, copper, line)` in `server_town.gd` (the town thread's file: a patch) and one wiring line. Few players will feel it, so it is last.
 
 Not picked:

@@ -419,7 +419,7 @@ func _lapse_land() -> void:
 		if not land.is_empty() and kept(land) and float(land.get("paid_to", 1.0e18)) - now <= WARN_DAYS * DAY_S and not land.has("warned"):   # said once, before it runs out
 			land["warned"] = true
 			_dirty = true
-			_tell_clan(id, CLAN, "", "The upkeep of the clan's land runs out in %d days. Pay upkeep on the Clan page to keep it." % int(ceil((float(land["paid_to"]) - now) / DAY_S)))
+			_tell_clan(id, CLAN, "", "The upkeep of the clan's land runs out in %s. Pay upkeep on the Clan page to keep it." % _days(int(ceil((float(land["paid_to"]) - now) / DAY_S))))
 
 		if not land.is_empty() and not kept(land) and not land.has("unkept"):   # the upkeep ran out: said once
 			land["unkept"] = true
@@ -643,6 +643,9 @@ func joined(peer: int) -> void:
 			send_chat.call(peer, CLAN, "", "The upkeep of the clan's land is not paid. Others may build there. Pay upkeep on the Clan page.")
 		elif left <= 2.0 * DAY_S:
 			send_chat.call(peer, CLAN, "", "The upkeep of the clan's land runs out in %s. Pay upkeep on the Clan page." % _days(int(ceil(left / DAY_S))))
+
+		if bool(clans[id]["members"][key]["elder"]) and bool(land.get("hall", {}).get("no_roof", false)):   # the roof word may have reached no elder
+			send_chat.call(peer, CLAN, "", "The clan's hall has no roof. Put a roof over it, or the hall is lost and the land gets smaller.")
 
 	if id != "" and bool(clans[id]["members"][key]["elder"]):
 		for target in clans[id]["votes"]:

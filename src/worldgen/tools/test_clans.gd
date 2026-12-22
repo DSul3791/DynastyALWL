@@ -410,6 +410,12 @@ func slice4_tests() -> void:
 	at[3] = Vector3(1020.0, 0.0, 0.0)
 	w.tick(1.0)
 	check(heard_by(3, ClansScript.CLAN).size() == 2, "after 5 minutes it is said again")
+	unix += 301.0
+	at[3] = Vector3(1032.0, 0.0, 0.0)
+	w.tick(1.0)
+	at[3] = Vector3(1029.0, 0.0, 0.0)
+	w.tick(1.0)
+	check(heard_by(3, ClansScript.CLAN).size() == 2, "a step past the edge and back is not leaving: nothing is said again")
 
 	# The upkeep warning: once, 2 days before it runs out.
 	unix += 5.1 * 86400.0
