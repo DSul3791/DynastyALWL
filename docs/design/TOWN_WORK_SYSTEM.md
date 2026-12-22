@@ -153,6 +153,7 @@ Dave: "make sure things are built in the correct order from now on". The rule an
 | 487 (lot 482) | Butcher's shop (`works.butcher_shop`, type C) | Tom hires the butcher once it stands; the hunter's catch waits for him. |
 | 488 (lot 483) | Baker's shop (`works.baker_shop`, type C) | Bread and pottage for the inn. |
 | 489-491 | Drying rack, Smoker, Campfire pot by the butcher's shop (`works.drying_rack`, `smoker`, `butcher_pot`) | Jerky, smoked meat, tallow, candles, sea salt (T4b slice 2). |
+| 498 (lot 493) | Temple (`works.temple`, G6) | Unlocks nothing. Pax lays it only from the hamlet stage (town_temple.gd). |
 | 500 and up | Logging and the log haul of each piece | Endless: logging cycles. |
 | 590 and up | Drop-off sites before the wagon is planned | Until then nothing loads there. |
 
@@ -613,6 +614,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
   3. Pax places a house blueprint. The builders build it like other town buildings.
   4. The worker takes a mortgage with the town and pays it from the wages until the house is paid off.
   5. The mortgage payment for each day is lower than the inn's cost for one night (Dave 20 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFp4dYyKv8a77VJxHEdDAj55J): about 3 copper a day, against the inn bed's 5 (Dave 20 Dec 2026, cmsg_01CXrz1MQazDDtx9aw4upYFpRdzJfd8bHWDWit4t17p8ng).
+  - Built (thread picks, open to Dave; town.json "houses"; women by the women's body, is_woman): the house plan is "House (rustic)" (`data/npcs/plans/house.json`: the "Office (rustic)" plan and a second straw bed upstairs). When the inn stands and has `start_free` (2) or fewer free beds, Tom gives the next house: the most senior staff with no home (innkeepers stay at the inn), with the most senior homeless staff of the other sex as partner. A staff member of the other sex joins a single owner before a new house is placed. One house at a time, up to 12, funds for 5 days of wages. Pax takes the side streets' house lots first (`growth.house_spots`, `growth.take_lot`), then lots beside the main roads, 30 to 200 m from the founding stone, front to the road (`_house_spots`), never on the yard, a drop-off site or wet ground. Price 600 copper; each resident pays 3 copper a day in place of the inn night until it is paid. Residents sleep in their house beds upstairs (stairs walk as in the inn; the stairs ends are an assumption until a Lane A look). New hires even out men and women (`women_names`); town women wear the default body until a client change.
 
 ## Questions for Dave
 
