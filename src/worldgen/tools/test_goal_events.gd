@@ -153,7 +153,7 @@ func cook_checks() -> void:
 	var store = items._fire_store(items._items[fire]["fire"])
 	store.add(n("stick"), 1)
 	do_fire_take(n("stick"))
-	check(ev("cooked_on_fire") == 1, "a stick taken back out of the fire is no roast: still 1")
+	check(ev("cooked_on_fire") == 1 and inv().count_of(n("stick")) >= 1, "a stick taken back out of the fire is no roast: still 1")
 	admin_then_real("cooked_on_fire:roast_fish", do_fire_roast, "a Roast fish taken out of the fire's store")
 	check(ev("cooked_on_fire") == 2 and inv().count_of(n("roast_fish")) == 2, "the take counts once as a roast too (%d), and both fish are in the pack" % ev("cooked_on_fire"))
 
@@ -694,6 +694,12 @@ func fish_checks() -> void:
 	items.game_seconds = night_clock   # midnight
 	land("eel")
 	check(int(items._goal_state_of(1)["goal_counts"].get(eel_key, 0)) == 1, "an eel at midnight is caught and counts for Catch an eel at night")
+	# TODO F4: a lobster or crab in a trap has no weight of its own (instance "g"); taking it out still counts for Catch a lobster or a crab.
+	var trap: int = items.dev_place("quality_fish_trap_set@1.5,0.0,0")
+	var trap_box = items._chests[int(items._items[trap]["struct"]["uid"])]
+	trap_box.add(items.table.number_of("lobster"), 1)
+	items._chest_action(1, inv(), Net.ACT_CHEST_TAKE, trap_box.numbers.find(items.table.number_of("lobster")), trap, 1)
+	check(ev("fish_kind_caught:lobster") == 1 and inv().count_of(items.table.number_of("lobster")) == 1, "a lobster taken from a fish trap counts as a lobster caught (%d)" % ev("fish_kind_caught:lobster"))
 
 
 # --- ADD-26 ore_mined: a pick takes ore from an outcrop (one event per ore piece); a plain boulder or an axe gives none ---

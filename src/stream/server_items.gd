@@ -21890,7 +21890,6 @@ func _box_put(peer: int, inv, id: int, chest, a: int, count: int, target: int = 
 	return amount - left
 
 
-# The fish a fish trap's slot `a` holds (one it caught carries its weight, instance "g"), or "" for anything else or another container.
 # The roast in slot `a` of a fire's store (cooking.json cooks_into values: what the fire cooked), else "".
 func _fire_roast_at(id: int, chest, a: int) -> String:
 	if a < 0 or a >= chest.slot_count or chest.numbers[a] == 0 or not _items.get(id, {}).has("fire"):
@@ -21900,8 +21899,13 @@ func _fire_roast_at(id: int, chest, a: int) -> String:
 	return made if (_cooking.get("cooks_into", {}) as Dictionary).values().has(made) else ""
 
 
+# The fish a fish trap's slot `a` holds (one it caught carries its weight, instance "g"; a lobster or crab carries none, fishing.json
+# trap.shellfish), or "" for anything else or another container.
 func _trap_fish_at(id: int, chest, a: int) -> String:
-	if a < 0 or a >= chest.slot_count or chest.numbers[a] == 0 or not chest.inst_of(a).has("g"):
+	if a < 0 or a >= chest.slot_count or chest.numbers[a] == 0:
+		return ""
+
+	if not chest.inst_of(a).has("g") and not (_fishing_data().get("trap", {}).get("shellfish", []) as Array).any(func(row): return str(row[0]) == table.id_of(chest.numbers[a])):
 		return ""
 
 	return table.id_of(chest.numbers[a]) if bool(_structures.get(str(_items.get(id, {}).get("struct", {}).get("kind", "")), {}).get("fish_trap", false)) else ""

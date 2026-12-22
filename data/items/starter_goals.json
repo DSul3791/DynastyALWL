@@ -281,7 +281,7 @@
 		{
 			"id": "sleep_night",
 			"title": "Sleep through a night",
-			"hint": "At night, lie down on your bed under cover and hold Z to sleep. Sleep until your energy is full. A full sleep on a bed or beside your lean-to counts. A nap does not.",
+			"hint": "At night, press E on your bed under cover to lie down and sleep. Sleep until your energy is full. A full sleep on a bed or beside your lean-to counts. A nap does not.",
 			"after": [
 				"bed"
 			],
