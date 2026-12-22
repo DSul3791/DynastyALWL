@@ -1307,8 +1307,11 @@ func _buy_meals(rec: Dictionary, wage: int) -> void:
 	var outside: int = meals - from_town
 
 	if outside > 0 and staff.has(str(dc.get("meal_vendor", "marga"))):
-		var home_t: Dictionary = town_of(str(rec.get("town", "")))   # the meal vendor moved into the town as its baker (Town_Trades_Design.md 9): her kitchen is the town's
-		home_t["funds_copper"] = int(home_t.get("funds_copper", 0)) + outside
+		if str(staff[str(dc.get("meal_vendor", "marga"))].get("town", "")) == str(rec.get("town", "")):
+			var home_t: Dictionary = town_of(str(rec.get("town", "")))   # the meal vendor moved into this town as its baker (Town_Trades_Design.md 9): her kitchen is the town's
+			home_t["funds_copper"] = int(home_t.get("funds_copper", 0)) + outside
+		else:
+			outside = 0   # she moved into another town: no kitchen here, the copper stays in the purse
 	elif outside > 0 and trade != null and trade.has_shop(str(dc.get("meal_vendor", "marga"))):
 		trade.pay_in(str(dc.get("meal_vendor", "marga")), outside)
 	else:
