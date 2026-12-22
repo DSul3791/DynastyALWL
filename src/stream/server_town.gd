@@ -7889,6 +7889,15 @@ func _farmstead_tick(t: Dictionary, fc: Dictionary) -> void:
 		_place_plan(t, "farmhouse")
 		return
 
+	if (t.get("works", []) as Array).has("farmhouse") and cfg.get("works", {}).has("barn"):
+		if not t.has("barn"):
+			t["barn"] = {"state": "site"}   # the barn once the farmhouse stands (T3e)
+			_dirty = true
+
+		if str(t["barn"].get("state", "")) in ["site", "placing"] and _day(_now()) >= int(t["barn"].get("retry_day", 0)):
+			_place_plan(t, "barn")
+			return
+
 	if not t.has("farm_fence") and str(t["farmhouse"].get("state", "")) in ["build", "built"]:
 		_lay_farm_fence(t, sc)
 
@@ -7903,7 +7912,7 @@ func _farmstead_tick(t: Dictionary, fc: Dictionary) -> void:
 		if rec.is_empty() and str(staff.get(str(id), {}).get("role", "")) == "farmer":
 			rec = staff[str(id)]
 
-	for w in ["farmhouse", "farm_fence", "root_cellar"]:
+	for w in ["farmhouse", "barn", "farm_fence", "root_cellar"]:
 		if leased.has(w) or not (t.get("works", []) as Array).has(w) or rec.is_empty():
 			continue
 
