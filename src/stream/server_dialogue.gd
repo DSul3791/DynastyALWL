@@ -287,25 +287,25 @@ func _save() -> void:
 
 
 # G17 inn life, slice 1 (TODO.md Gameplay loops G17, 22 Dec 2026; Dave 22 Dec 2026 "start on the new fun stuff ... you make all decisions
-# for me"; not the G-19 AI rumour rail, which waits for Dave). The innkeeper at `post` tells player `key` one rumour a game day: the slots
-# town.json inn_staff.rumours metals (the nearest source of that ore within ore_far_m, not nearer than ore_near_m) and the nearest ruin. The
-# day's slot is (game day + the key's hash) mod the slots; an empty slot steps on to the next. Only the slot reached is asked: no other
-# lookup runs, and nothing is saved (the bandit camp is left out: naming one claims its site, server_bandits.gd point_out). "" = no news.
+# for me"; not the G-19 AI rumour rail, which waits for Dave). The innkeeper at `post` tells player `key` one rumour a game day, from the
+# rumours known there: town.json inn_staff.rumours metals (the nearest source of that ore within ore_far_m, not nearer than ore_near_m) and
+# the nearest ruin. The day's one is (game day + the key's hash) mod how many are known, so each day moves on to the next. Nothing is saved
+# (the bandit camp is left out: naming one claims its site, server_bandits.gd point_out). "" = no news.
 func inn_rumour(key: String, post: Vector3) -> String:
 	var cfg: Dictionary = _rumour_cfg()
-	var metals: Array = cfg.get("metals", [])
-	var slots: int = metals.size() + 1   # the metals, then the ruin
+	var known: Array = []
+
+	for metal in cfg.get("metals", []):
+		known.append(_ore_rumour(cfg, str(metal), post))
+
+	known.append(_ruin_rumour(post))
+	known = known.filter(func(line): return line != "")
+
+	if known.is_empty():
+		return ""
+
 	var day: int = int(items._game_day()) if items != null else 0
-	var first: int = posmod(day + key.hash(), slots)
-
-	for n in slots:
-		var k: int = (first + n) % slots
-		var line: String = _ore_rumour(cfg, str(metals[k]), post) if k < metals.size() else _ruin_rumour(post)
-
-		if line != "":
-			return line
-
-	return ""
+	return str(known[posmod(day + key.hash(), known.size())])
 
 
 func _ore_rumour(cfg: Dictionary, metal: String, post: Vector3) -> String:

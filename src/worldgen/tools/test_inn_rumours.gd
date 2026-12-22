@@ -82,7 +82,7 @@ func _init() -> void:
 		check(said != "" and said == dlg.inn_rumour("player_x", Vector3.ZERO), "day %d: one rumour all day: %s" % [day, said])
 		heard[said] = true
 
-	check(heard.size() == 2, "empty slots are stepped past: only copper and the ruin are told (%d kinds)" % heard.size())
+	check(heard.size() == 2, "the known rumours take turns by day: copper and the ruin (%d kinds)" % heard.size())
 
 	dlg.ruins.line = "I know of no ruins within a day's walk."
 	rc.deposits = []
