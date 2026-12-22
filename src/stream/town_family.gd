@@ -82,7 +82,7 @@ func pay_day(t: Dictionary) -> void:
 
 		for rec in payers:
 			fill(t, rec)
-			purse += int(rec.get("purse", 0))
+			purse += maxi(int(rec.get("purse", 0)), 0)   # a purse in debt pays nothing
 			ent = maxi(ent, int(rec["enterprising"]))
 
 		if purse < owed:
@@ -95,7 +95,7 @@ func pay_day(t: Dictionary) -> void:
 		var left: int = owed
 
 		for rec in payers:
-			var take: int = mini(left, int(rec.get("purse", 0)))
+			var take: int = clampi(int(rec.get("purse", 0)), 0, left)   # gate review H2: a negative purse takes no copper
 			rec["purse"] = int(rec.get("purse", 0)) - take
 			left -= take
 
@@ -238,10 +238,15 @@ func score(t: Dictionary, a: Dictionary, b: Dictionary) -> int:
 	var sc: int = 100 - absi(int(ta.get("sociability", 50)) - int(tb.get("sociability", 50)))
 	sc += floori((int(ta.get("compassion", 50)) + int(tb.get("compassion", 50))) / 2.0) - 50
 
-	if house_of(t, str(a["id"])) == house_of(t, str(b["id"])) or str(a.get("role", "")) == str(b.get("role", "")):
-		sc += int(cfg.get("near_bonus", 20))   # "" == "": both live at the inn
+	if near(t, a, b):
+		sc += int(cfg.get("near_bonus", 20))
 
 	return sc
+
+
+# Plan 5.2: two who can match live together (one house, or both at the inn) or do the same work (the same role).
+func near(t: Dictionary, a: Dictionary, b: Dictionary) -> bool:
+	return house_of(t, str(a["id"])) == house_of(t, str(b["id"])) or str(a.get("role", "")) == str(b.get("role", ""))   # "" == "": both at the inn
 
 
 # Once a pay day: each single with stay_days in the town takes one best match; each pair rolls once (by the lower id).
@@ -251,13 +256,17 @@ func match_day(t: Dictionary, today: int) -> void:
 	for sid in t.get("staff", []):
 		var rec: Dictionary = town.staff.get(str(sid), {})
 
-		if rec.is_empty() or rec.has("vendor") or married(t, str(sid)):   # a moved-in vendor keeps the caravan rule: no marriage
+		if rec.is_empty():
+			continue
+
+		fill(t, rec)   # every record gets sex and the family fields, vendors and new hires too
+
+		if rec.has("vendor") or married(t, str(sid)):   # a moved-in vendor keeps the caravan rule: no marriage
 			continue
 
 		if town._now() - float(rec.get("hired_s", 0.0)) < float(cfg.get("stay_days", 7)) * 86400.0:
 			continue
 
-		fill(t, rec)
 		singles.append(rec)
 
 	var pairs: Dictionary = {}   # "lo|hi" -> score
@@ -268,7 +277,7 @@ func match_day(t: Dictionary, today: int) -> void:
 		var best_sc: int = -1
 
 		for b in singles:
-			if str(b["id"]) == str(a["id"]) or kin(a, b) or ((str(a["sex"]) == str(b["sex"])) and not same):
+			if str(b["id"]) == str(a["id"]) or kin(a, b) or not near(t, a, b) or ((str(a["sex"]) == str(b["sex"])) and not same):
 				continue
 
 			var sc: int = score(t, a, b)
@@ -337,6 +346,8 @@ func _wedding_move(t: Dictionary, a_id: String, b_id: String) -> void:
 		order = [b_id, a_id]
 
 	var host: String = ""
+	var built: Array = order.filter(func(id): return str(t.get(house_of(t, id), {}).get("state", "")) == "built")
+	order = built + order.filter(func(id): return not built.has(id))   # a standing house first (the junior's built house beats the senior's site)
 
 	for id in order:
 		var w: String = house_of(t, id)
@@ -349,7 +360,7 @@ func _wedding_move(t: Dictionary, a_id: String, b_id: String) -> void:
 		var mover: String = b_id if host == a_id else a_id
 		_leave(t, mover)
 		(t["homes"][house_of(t, host)]["ids"] as Array).append(mover)
-		town._log(t, "%s moves into %s" % [str(resident(t, mover).get("name", "")), house_of(t, host)])
+		town._log(t, "%s moves into %s's house" % [str(resident(t, mover).get("name", "")), str(resident(t, host).get("name", ""))])
 	else:
 		_leave(t, a_id)
 		_leave(t, b_id)
@@ -406,8 +417,9 @@ func take_empty(t: Dictionary, homeless: Array) -> bool:
 
 			t["homes"][w]["ids"] = hh
 			town._home_maps.erase(str(t.get("id", "")))
-			town._log(t, "%s %s into %s, on a town mortgage of %d copper" % [" and ".join(PackedStringArray(hh.map(func(i): return str(resident(t, i).get("name", ""))))), "move" if hh.size() > 1 else "moves", w,
-				int(t["homes"][w].get("owed", 0))])
+			var owed: int = int(t["homes"][w].get("owed", 0))
+			town._log(t, "%s %s into an empty house%s" % [" and ".join(PackedStringArray(hh.map(func(i): return str(resident(t, i).get("name", ""))))), "move" if hh.size() > 1 else "moves",
+				", on a town mortgage of %d copper" % owed if owed > 0 else ", paid off"])
 			town._dirty = true
 			return true
 

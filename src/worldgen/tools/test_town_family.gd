@@ -218,6 +218,11 @@ func _h2(town, fam) -> void:
 	check(u["homes"]["house_4"]["ids"] == ["fd_6"] and town._home_of(u, "fd_5") == "" and town._home_of(u, "fd_7") == "",
 		"the house is full (an old housemate): the couple goes to the inn; the housemate keeps it (%s)" % str(u["homes"]["house_4"]))
 
+	u["homes"]["house_4"]["ids"] = ["fd_5", "fd_6"]   # the move alone (fd_5 is wed already in this test)
+	fam._wedding_move(u, "fd_6", "fd_5")
+	check(u["homes"]["house_4"]["ids"] == ["fd_5", "fd_6"], "old housemates who marry stay in their house")
+	u["homes"]["house_4"]["ids"] = ["fd_6"]
+
 	# House order: the empty built house first, to the couple before a more senior single.
 	var homeless: Array = [s[4], s[5], s[7]]
 	check(fam.next_household(u, homeless) == ["fd_5", "fd_7"], "the couple goes before the senior single")
@@ -251,6 +256,25 @@ func _h2(town, fam) -> void:
 		s[1]["tools"].append({"id": "x_" + str(cls), "class": str(cls), "uses": 100.0})
 
 	check(fam.saving(u, s[1]), "the owner's spouse saves for the house too")
+
+	# Gate review H2: a spouse's debt is not wiped by a payoff; the other purse must hold it all.
+	s[0]["purse"] = 700
+	s[1]["purse"] = -100
+	u["homes"]["house_1"]["owed"] = 600
+	s[0]["enterprising"] = 100
+	var funds0: int = int(u["funds_copper"])
+	fam.pay_day(u)
+	check(int(s[0]["purse"]) == 100 and int(s[1]["purse"]) == -100 and int(u["funds_copper"]) == funds0 + 600, "a purse in debt keeps its debt (%d, %d)" % [int(s[0]["purse"]), int(s[1]["purse"])])
+
+	# Plan 5.2 gate: two who neither live together nor do the same work never match.
+	var v: Dictionary = {"id": "fg", "founded_unix": 3, "staff": ["fg_a", "fg_b"], "log": [], "funds_copper": 0, "homes": {"house_1": {"ids": ["fg_a"], "owed": 600}}, "house_1": {"state": "built"}}
+	_staff(town, "fg_a", "Far", {"role": "baker", "traits": {"sociability": 50, "compassion": 100}})
+	_staff(town, "fg_b", "Away", {"body": "b", "role": "worker", "traits": {"sociability": 50, "compassion": 100}})
+
+	for d in 300:
+		fam.match_day(v, d)
+
+	check(v.get("couples", {}).is_empty(), "a housed baker and a worker at the inn never marry")
 
 	# Cost: 50 singles match in well under a frame.
 	var big: Dictionary = {"id": "fe", "founded_unix": 9, "staff": [], "log": [], "funds_copper": 0, "homes": {}}
