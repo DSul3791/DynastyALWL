@@ -748,8 +748,8 @@ func _test_shaft() -> void:
 		"the mine road first: section 1 waits for its last piece")
 	check(shafts.size() > 1 and (shafts[1]["after"] as Array).has(str(s1["id"])), "each section waits for the one before it")
 	var step: float = float(town.cfg.get("roads", {}).get("step_m", 25.0))
-	check(roads.all(func(r): return bool(r.get("spur", false)) and (r["lanes"] as Array).size() == 1
-		and Vector2(float(r["a"][0]), float(r["a"][1])).distance_to(Vector2(float(r["b"][0]), float(r["b"][1]))) <= step + 0.01),
+	var spur_ok: Callable = func(r): return bool(r.get("spur", false)) and (r["lanes"] as Array).size() == 1 and Vector2(float(r["a"][0]), float(r["a"][1])).distance_to(Vector2(float(r["b"][0]), float(r["b"][1]))) <= step + 0.01
+	check(roads.all(spur_ok),
 		"the mine road is a one-lane spur in pieces of at most %.0f m (Lane A #2768: one 630 m piece)" % step)
 	check(roads.size() < 2 or (roads[1]["after"] as Array).has(str(roads[0]["id"])), "each spur piece waits for the one before it (one worker on the spur)")
 	check(not roads.is_empty() and town._roads_done(t), "an open spur does not hold the town's roads-first work (the town has no other road orders)")
