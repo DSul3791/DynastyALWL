@@ -1212,6 +1212,20 @@
 			"stage": "start"
 		},
 		{
+			"id": "bark_map",
+			"title": "Make a Bark map",
+			"hint": "Get a piece of Bark. A big tree often drops it beside its logs when it falls. Birch, pine, spruce and fir give thatch instead. Press M. Click Make a Bark map, then click the map to move the window. Click Draw it on Bark.",
+			"after": [
+				"map_mark",
+				"fell"
+			],
+			"check": {
+				"event": "bark_map_drawn",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
 			"id": "cave_entered",
 			"title": "Walk into a cave or an old mine",
 			"hint": "Caves open in hillsides and cliffs. Old mines are dug into hills where ore lies. Take a torch and walk about 10 m in, until there is rock over your head. Animals sometimes make their dens in caves.",
@@ -1221,6 +1235,34 @@
 			],
 			"check": {
 				"event": "cave_entered",
+				"count": 1
+			},
+			"stage": "start"
+		},
+		{
+			"id": "bridge",
+			"title": "Build a bridge",
+			"hint": "Hold the hammer, right click and pick Crude - Log bridge. Point it across a stream and set it down. The 5 m deck takes 5 logs, 15 sticks and 20 twine, and the ramps add more. Hit it with the hammer to add the materials.",
+			"after": [
+				"map_survey",
+				"hammer",
+				"fell",
+				"twine"
+			],
+			"check": {
+				"event": "placed",
+				"what_any": [
+					"crude_log_bridge",
+					"rustic_log_bridge_5",
+					"rustic_log_bridge_10",
+					"rustic_log_bridge_20",
+					"refined_board_bridge_5",
+					"refined_board_bridge_10",
+					"refined_board_bridge_20",
+					"sturdy_stone_bridge_5",
+					"sturdy_stone_bridge_10",
+					"sturdy_stone_bridge_20"
+				],
 				"count": 1
 			},
 			"stage": "start"
@@ -1237,6 +1279,19 @@
 			"check": {
 				"event": "placed",
 				"what": "log_raft",
+				"count": 1
+			},
+			"stage": "copper_bronze"
+		},
+		{
+			"id": "raft_steer",
+			"title": "Take the tiller of your boat",
+			"hint": "Stand at the back of your raft. Press E to take the tiller. A new raft is at anchor: press X to lift the anchor. W raises the sail and S lowers it. A and D steer. Press E again to let go.",
+			"after": [
+				"log_raft"
+			],
+			"check": {
+				"event": "raft_steered",
 				"count": 1
 			},
 			"stage": "copper_bronze"
