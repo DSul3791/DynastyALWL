@@ -42,6 +42,7 @@ var _damage_switch
 var _motion_switch
 var _hints_switch
 var _dialogue_switch
+var _map_switches: Dictionary = {}   # Settings > Auto-map: landmark kind -> its switch
 var _tunnel_switch
 var _admin_mode_switch
 var _admin_buttons: Array = []   # the Admin buttons on the main and settings pages: shown only to an admin on this server (protocol 134)
@@ -97,6 +98,7 @@ func build(client) -> void:
 	_build_sound()
 	_build_gameplay()
 	_build_inner_voice()
+	_build_auto_map()
 	_build_sound_test()
 	_build_admin()
 	var reset: VBoxContainer = _page("reset_edits")
@@ -203,6 +205,9 @@ func refresh() -> void:
 		_dialogue_switch.set_on(_c.items == null or _c.items.inner_settings.dialogue)
 		_clear_day_switch.set_on(_c.weather_look.clear_day)
 
+	for kind in _map_switches:
+		_map_switches[kind].set_on(DisplaySettingsScript.map_shows(str(kind)))
+
 
 # ---- pages ----
 
@@ -293,6 +298,7 @@ func _build_settings() -> void:
 	_button(settings, "Sound", func(): show_page("sound"))
 	_button(settings, "Gameplay", func(): show_page("gameplay"))
 	_button(settings, "Inner voice", func(): show_page("inner_voice"))
+	_button(settings, "Auto-map", func(): show_page("auto_map"))
 	_button(settings, "Controls (change keys)", func():
 		_controls_from_settings = true
 		show_page("controls"))
@@ -446,6 +452,28 @@ func _build_inner_voice() -> void:
 			_c.items.inner_settings.set_dialogue(on))
 	var hint: Label = Label.new()
 	hint.text = "Hints: your next goal, said in your own words, and a gentle nudge when you are stuck.\nInner dialogue: your own remarks, warnings and jokes."
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_font_size_override("font_size", 18)
+	page.add_child(hint)
+	_button(page, "Back", func(): show_page("settings"))
+
+
+# Esc > Settings > Auto-map (Dave 23 Nov 2026, R-MAP-AUTO): one switch per landmark kind the map marks by itself (data/map.json auto_map).
+# Off: the Map page leaves that kind off; the survey still notes it, so on again shows what was passed. Saved at once.
+func _build_auto_map() -> void:
+	var page: VBoxContainer = _page("auto_map")
+	_heading(page, "Auto-map")
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/map.json"))
+	var radius: int = roundi(float((parsed as Dictionary).get("marks_radius_m", 60.0))) if parsed is Dictionary else 60
+
+	for row in (parsed as Dictionary).get("auto_map", []) if parsed is Dictionary else []:
+		var kind: String = str(row[0])
+		_map_switches[kind] = _switch_row(page, str(row[1]), func(on: bool):
+			DisplaySettingsScript.set_map_shows(kind, on)
+			_c._save_display())
+
+	var hint: Label = Label.new()
+	hint.text = "Your map marks these by itself when you pass within %d m. Turn one off to leave it off your map." % radius
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 18)
 	page.add_child(hint)

@@ -15,6 +15,7 @@ const ItemsScript := preload("res://src/stream/server_items.gd")
 const TrailCodec := preload("res://src/shared/trail_codec.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const InventoryScript := preload("res://src/shared/inventory.gd")
+const DisplayScript := preload("res://src/client/display_settings.gd")
 
 var failures: int = 0
 var observed: Array = []      # every (x, z) the server looked at
@@ -498,6 +499,7 @@ func _init() -> void:
 	landmark_checks()
 	pin_checks()
 	bark_checks()
+	auto_map_checks()
 	print("map: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -1009,3 +1011,31 @@ func bark_checks() -> void:
 	check(not page.is_empty() and k.is_empty(), "a page block goes to its page, never to your own map")
 	k.set_pages([])
 	check(k.pages.is_empty(), "a page taken out goes from the client")
+
+
+# Esc > Settings > Auto-map (Dave 23 Nov 2026, R-MAP-AUTO): one switch per landmark kind, all on at first, saved; off leaves that kind off the Map.
+func auto_map_checks() -> void:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/map.json"))
+	var rows: Array = (parsed as Dictionary).get("auto_map", []) if parsed is Dictionary else []
+	var kinds: Array = rows.map(func(r): return str(r[0]))
+	check(rows.size() >= 11 and kinds.has("campfire") and kinds.has("ore_rock") and kinds.has("goblin_camp") and kinds.has("ruin"), "the Auto-map page lists the landmark kinds (%s)" % ", ".join(kinds))
+	check(float((parsed as Dictionary).get("marks_radius_m", 0.0)) >= 50.0 and float((parsed as Dictionary)["marks_radius_m"]) <= 100.0, "the map marks them within 50 to 100 m (Dave)")
+	var settings = DisplayScript.new()
+	settings.reset()
+	check(kinds.all(func(k): return DisplayScript.map_shows(str(k))), "every kind is on at first")
+	DisplayScript.set_map_shows("ore_rock", false)
+	DisplayScript.set_map_shows("ore_rock", false)
+	check(not DisplayScript.map_shows("ore_rock:copper") and DisplayScript.map_shows("campfire") and DisplayScript.map_hidden.size() == 1, "ore rocks off: a copper rock is left off, a campfire still shows")
+	settings.path = "user://test_map_auto.cfg"
+	settings.save()
+	DisplayScript.map_hidden = PackedStringArray()
+	var back = DisplayScript.new()
+	back.path = settings.path
+	back.load_saved()
+	check(not DisplayScript.map_shows("ore_rock") and DisplayScript.map_shows("cave"), "the choice is saved")
+	DisplayScript.set_map_shows("ore_rock", true)
+	check(DisplayScript.map_hidden.is_empty(), "on again: nothing left off")
+	DisplayScript.set_map_shows("cave", false)
+	back.reset()
+	check(DisplayScript.map_hidden.is_empty(), "reset turns every kind back on")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(settings.path))
