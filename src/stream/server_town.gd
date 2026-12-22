@@ -16,6 +16,7 @@ const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file
 const TownTrades := preload("res://src/stream/town_trades.gd")   # the trades: vendors move in, purse with overdraft, ledger (Town_Trades_Design.md T2)
 const TownGrowth := preload("res://src/stream/town_growth.gd")   # growth stages, side streets, house lots
 const TownTemple := preload("res://src/stream/town_temple.gd")   # the town temple, its keeper and her talk (G6)
+const TownBoard := preload("res://src/stream/town_board.gd")   # the Work Bulletin: the town's job board, its page and its jobs
 const SurveyLine := preload("res://src/shared/survey_line.gd")   # the log section's planting grid: distance from the road
 const HuntScript := preload("res://src/stream/town_hunt.gd")   # the town hunter (Town trades design T4a)
 const ButcherScript := preload("res://src/stream/town_butcher.gd")   # the town butcher (Town trades design T4b)
@@ -28,6 +29,7 @@ const DAY_S := 86400.0
 var cfg: Dictionary = {}
 var growth = TownGrowth.new(self)   # Tom's stage check and Pax's side streets (town_growth.gd)
 var temple = TownTemple.new(self)   # the town temple (town_temple.gd)
+var board = TownBoard.new(self)   # the town's job board (town_board.gd)
 var store_dir: String = ""
 var towns: Array = []                # [{id, name, x, z, reserve_m, radius_m, founded_by, founded_s, founded_unix, funds_copper, hall, staff, paid_day, log}]
 var _at_stalls: bool = false          # Tom stands at the vendors' stalls on his round: _arm_guard buys there (buy_in_person)
@@ -519,11 +521,13 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	# holds stock, Pax lays the town hall's plan at the hall site, then the inn's beside the centre, then the pavilion's over the founding stone
 	# (Dave 20 Dec 2026); the workers build them from the ground up. Dave 21 Dec 2026: "roads first then we need pax to place the Blue prints
 	# for our buildings as he plans them": Pax lays the plans once the town's roads are done (no longer after the yard).
-	var before: String = ""   # each after the one before it is laid out: the town hall, the inn, the pavilion over the founding stone
+	var after: Dictionary = {"inn": "town_hall", "warehouse": "inn", "pavilion": "warehouse", "job_board": "pavilion", "temple": "pavilion"}   # each laid out after this one is
 
-	for w in ["town_hall", "inn", "warehouse", "pavilion", "temple"]:   # laid in this order; built by the ladder (Dave 22 Dec 2026: hall, inn, sawmill, warehouse, smithy, kiln, smelter, pavilion)
+	for w in ["town_hall", "inn", "warehouse", "pavilion", "job_board", "temple"]:   # built by the ladder (Dave 22 Dec 2026: hall, inn, sawmill, warehouse, smithy, kiln, smelter, pavilion)
+		var before: String = str(after.get(w, ""))
+
 		if w == "temple" and not temple.due(t):
-			break   # the temple waits for its stage (town_temple.gd)
+			continue   # the temple waits for its stage (town_temple.gd)
 
 		if not t.has(w) and t.has("centre") and _roads_done(t) and (before == "" or str(t.get(before, {}).get("state", "site")) not in ["site", "placing"]):
 			t[w] = {"state": "site"}
@@ -532,11 +536,10 @@ func _hire_next(t: Dictionary, now: float) -> void:
 		if not placed and str(t.get(w, {}).get("state", "")) in ["site", "placing"] and _day(_now()) >= int(t[w].get("retry_day", 0)):
 			placed = _place_plan(t, w)   # a lot that is still being levelled lets the next building's step run (Lane A #2724)
 
-		before = w
-
+	board.tick(t)   # the job board's sign carries its name (after a restart too)
 	# The trade shops (Dave 22 Dec 2026: each trade gets a shop; Town_Trades_Design.md): the works rows with "trade", in prio order, each laid
 	# out once the smithy (then the shop before it) is laid out, beside the warehouse (near_lot). Built by the ladder.
-	before = "blacksmith"
+	var before: String = "blacksmith"
 
 	for w in _trade_works():
 		if not t.has(w) and _shop_may_follow(t, before) and _near_lot_ready(t, w):
@@ -744,6 +747,7 @@ func _add_talk(rec: Dictionary) -> void:
 	var t: Dictionary = town_of(str(rec.get("town", "")))
 	var filled: Dictionary = _fill_talk(tree, str(rec.get("name", "")), str(t.get("name", "the town")))
 	filled["npc"] = str(rec["id"])
+	board.add_choices(str(rec.get("role", "")), filled)   # "I bring word from the job board." (and the keeper's hand-in)
 	dialogue.add_tree(str(rec["id"]), filled)
 
 
@@ -1744,6 +1748,7 @@ func tick(_delta: float) -> void:
 		_grow_staff(t)   # Tom: one more worker or miner when the work waits for hands (Dave 22 Dec 2026: the town grows)
 		growth.day(t)   # Tom: the next growth stage when nothing is short; the circle grows (town_growth.gd)
 		temple.day(t)   # a temple site with no spot left looks again (town_temple.gd)
+		board.day(t)   # the job board: old word jobs end, a new one every word_days
 		_dirty = true
 		var reserve: int = 0   # tools come after all the wages, and only from the funds above tools.tool_reserve_days of wages (coordinator 20 Dec 2026: 3 copper axes took the funds from 408 to 89)
 
@@ -4376,6 +4381,7 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 
 	var orders: Array = (t.get("jobs", []) as Array).filter(func(j): return str(j.get("kind", "")) in ["build", "smith", "bake"] and str(j.get("state", "")) != "done")
 	orders.sort_custom(func(x, y): return int(x.get("prio", 9)) < int(y.get("prio", 9)))   # low prio first, the order the workers build in (build-order review: not the list order)
+	var short: Array = []   # [item, units, order id]: what no trader offers (the job board posts them)
 
 	for job in orders:
 		var need: Dictionary = items.crew_site_needs(int(job["site"])) if str(job["kind"]) == "build" else {"needs": job.get("needs", [])}   # the smith: the ingots for the tools he must make
@@ -4463,7 +4469,12 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 			if left > 0:
 				_log(t, "Tom: %d %s still to buy for %s (none for sale, or no money above a day of wages)" % [left, buy, str(job.get("name", "a site"))])
 
+				if trade.town_item_offers(buy).is_empty():
+					short.append([buy, left, str(job.get("id", ""))])
+
 		_dirty = true
+
+	board.post(t, short)   # the job board: a delivery job for each good no trader sells
 
 
 # Tom buys the wagon's horse (Dave 20 Dec 2026, his card pick "Tom buys one"): from a trader who has one on the shelf (works.wagon.horse: the
@@ -4717,6 +4728,9 @@ func _plan_spot(t: Dictionary, w: String, k: int) -> Dictionary:
 		_warehouse_spots(t, wc, stone, mids, yaws)
 	elif w == "pavilion":
 		mids.append(stone)   # right over the founding stone
+	elif w == "job_board":
+		for deg in wc.get("spots_deg", [45.0, -45.0]):
+			mids.append(stone + mdir.rotated(deg_to_rad(float(deg))) * float(wc.get("dist_m", 11.0)))   # beside the founding stone, clear of the pavilion
 	elif w == "town_hall":
 		var hall: Vector2 = Vector2(float(t["centre"]["hall_site"][0]), float(t["centre"]["hall_site"][1]))
 

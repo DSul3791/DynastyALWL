@@ -1225,6 +1225,8 @@ func _ready() -> void:
 	town_work.dialogue = dialogue
 	dialogue.inn_room = town_work.inn_room   # the innkeeper rents a bed at the inn (Dave 21 Dec 2026)
 	dialogue.temple = town_work.temple.talk   # the temple keeper's meal and gifts (town_temple.gd)
+	dialogue.board_talk = town_work.board.talk   # the town job board's page (town_board.gd)
+	dialogue.board_effect = town_work.board.effect   # board jobs handed in to staff
 	town_work.add_talk_all()   # the town staff's talk by role (Dave 21 Dec 2026)
 
 	for arg in OS.get_cmdline_user_args():
@@ -2130,6 +2132,10 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_holes_sent.erase(peer_id)
 	_far_fires_sent.erase(peer_id)
 	dialogue.peer_left(peer_id)
+
+	if town_work != null:
+		town_work.board.peer_left(peer_id)
+
 	if talkers != null:
 		talkers.peer_left(peer_id)
 	items.peer_left(peer_id)
