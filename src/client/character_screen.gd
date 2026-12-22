@@ -9,6 +9,7 @@ const HEART_REST_BPM := 55.0
 const BODY_PX := 30
 const TITLE_PX := 40
 const CarryRules := preload("res://src/shared/carry_rules.gd")
+const GameClockScript := preload("res://src/shared/game_clock.gd")
 const DisplaySettingsScript := preload("res://src/client/display_settings.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 const MyCharacter := preload("res://src/client/character/my_character.gd")
@@ -272,6 +273,7 @@ func refresh() -> void:
 		_rep_box.add_child(_label("%s: %s" % [_items.rep_names[i], _items.rank_word(int(_items.rep_points[i]))], BODY_PX - 4))
 
 	var rows: Array = [
+		["Age", "%d, %s" % [int(_items.age_years), GameClockScript.life_stage(int(_items.age_years))], "Everyone ages on the one game clock: a year is 365 game days."],
 		["Luck", "%d%%" % int(_items.luck), "Fixed when the character was made; nudges every roll of chance. 50% is average."],
 		["Fitness", "%d%%" % int(_items.fitness), "How slowly exertion builds when you run, climb or haul. Hard work makes you fitter; long idleness slowly loses it. 50% is an average adult."],
 		["Today's training", "%d%% of a point" % int(_items.training_today), "The hard work you have done today (walking, running, chopping, hauling). At midnight it turns into fitness."],

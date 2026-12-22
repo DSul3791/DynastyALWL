@@ -281,6 +281,7 @@ const DEATH_FADE_S := 4.0                   # black, then waking, after a death 
 var _death_msec: int = 0                    # when the last death arrived, 0 when none is being shown
 var strength: int = 50                      # attributes the server sends with the skills (protocol 37), 0 to 100, 50 average
 var memory: int = 50
+var age_years: int = 20                     # the third number in that list: whole years by the server clock (life-stages piece 1)
 var bow_arrow: int = 0                     # the arrow item the bow is loaded with (dragged onto the bow on the hotbar, Dave 10 Nov 2026); 0 = the first one in the pack
 var _skill_order: Array = []                # data/items/skills.json "skills" names, in the order the skill rows number them
 var _skill_defs: Dictionary = {}            # data/items/skills.json "skills", read with _skill_order
@@ -8480,6 +8481,7 @@ func _on_died(cause: String, _spawn: Vector3) -> void:
 func _on_skills(attributes: PackedInt32Array, rows: Array) -> void:
 	strength = attributes[0] if attributes.size() > 0 else 50
 	memory = attributes[1] if attributes.size() > 1 else 50
+	age_years = attributes[2] if attributes.size() > 2 else 20
 	# The first list after joining sets the levels; after it, a skill with no row yet stands at 1 (R-SKILLS-OPEN), so one that first shows
 	# above 1 (an admin set, a training, a parent fed past 1) is a rise too. Hello sends no rows for a new character, so an empty
 	# skill_rows cannot mean "not joined yet".
