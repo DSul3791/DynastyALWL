@@ -1,6 +1,7 @@
 extends Node3D
 
 const FrameProbe := preload("res://src/debug/frame_probe.gd")
+const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 
 # Classic NPCs on the client (protocol 45). Each is the player's rounded ragdoll (ragdoll_body.gd), dressed in a coat, trousers
 # and shoes by outfit with a small colour variation per NPC, a name above, and the clips idle / walk / jog / run / sit / lie chosen
@@ -188,7 +189,11 @@ func on_rows(rows: Array) -> void:
 
 # A new body for `id` at its row's place, drawn from the next frame.
 func _add_body(id: String, row: Array) -> void:
+	var t0: int = Time.get_ticks_msec()
 	var node: Node3D = _make_body(id)
+
+	if Time.get_ticks_msec() - t0 >= 100:   # the join's first NPC (#2791 Lane A: "npcs 941"): which body, so a slow one can be found
+		FreezeWatchScript.printer.line("NPC view: the body of %s (%s) took %d ms to make" % [id, _body_model(id), Time.get_ticks_msec() - t0])
 	node.position = row[1]
 	add_child(node)
 	_bodies[id] = {"node": node, "target": row[1], "heading": float(row[2]), "state": int(row[3]) & ~HURT_BIT, "samples": [], "fade": 0.0}

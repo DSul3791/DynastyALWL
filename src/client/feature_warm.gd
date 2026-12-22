@@ -18,6 +18,10 @@ extends Node3D
 # 4. #2791 (Lane A 5b26e5fb join 2: first draw frame 14 1106 ms, "inventory: world items 1073", first shown log_bench near the spawn): the
 #    last join's model files (MODEL_LIST) are read on a loader thread, one at a time, while the features and materials are drawn, and handed
 #    to ModelFiles, so a placed piece near the spawn reads no .glb on the main thread.
+# 5. #2791 (Lane A 36f2d5f1 join 2: first draw frame 4 1048 ms, "npcs 941"): the first NPC body of a run paid its first-time costs (the
+#    body scene, outfit, label, chair and bed, their materials, and a wait for a body or hair file the NPC view starts reading only at the
+#    welcome) in a world frame. A stand-in NPC view is made at setup (its _ready starts the NPCs' body and hair files on loader threads), and
+#    once they are read one NPC body is made and drawn here, so the world's first NPC finds that work done.
 
 const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 const LookSettings := preload("res://src/client/look_settings.gd")
@@ -30,6 +34,8 @@ const MAX_FILES := 600
 const MODEL_LIST := DIR + "model_files.json"   # the model files the last joins read (ModelFiles.read_files), newest kept
 const MAX_MODELS := 80
 const ModelFiles := preload("res://src/client/model_files.gd")
+const DynastyBodyScript := preload("res://src/client/character/dynasty_body.gd")
+const NpcViewScript := preload("res://src/client/npc_view.gd")
 
 var _frames: int = 0
 var _last_msec: int = 0
@@ -50,6 +56,8 @@ var _model_path: String = ""
 var _models_read: int = 0
 var _models_done: bool = false
 var _models_msec: int = 0
+var _npc_done: bool = false            # the stand-in NPC body is made (or cannot be: no body file, headless)
+var _npc_view: Node3D                  # a stand-in NPC view: its _ready starts the NPC body and hair files
 var _box: MeshInstance3D
 var _environment: Environment
 var _target: Environment               # the game's look; the stand-in's environment takes its features one a frame
@@ -93,6 +101,14 @@ func setup(quality: int) -> void:
 	camera.current = true
 	_files = _list()
 	_model_files = _model_list()
+
+	if not DynastyBodyScript.headless() and ResourceLoader.exists(DynastyBodyScript.GLB):
+		_npc_view = NpcViewScript.new()
+		_npc_view.name = "NpcWarm"
+		add_child(_npc_view)
+		_npc_view.set_process(false)   # its bodies are made by _npc_step only
+	else:
+		_npc_done = true
 	_models_msec = Time.get_ticks_msec()
 	FreezeWatchScript.printer.line("Terrain client: feature warm: %d recorded materials to draw" % _files.size())
 	_last_msec = Time.get_ticks_msec()
@@ -102,7 +118,7 @@ func setup(quality: int) -> void:
 # True once every renderer feature (shadows, SSAO, glow, TAA, the look, the sky, the wind cue) is on and drawn, every recorded material
 # has been drawn once and the listed model files are read, or the warm has stopped (terrain_client _connect_after_warm).
 func warm_done() -> bool:
-	return _stopped or (_materials_done and _models_done)
+	return _stopped or (_materials_done and _models_done and _npc_done)
 
 
 # The welcome came: nothing more is drawn; the replayed materials stay until done() (the welcome's own share their shaders).
@@ -128,7 +144,9 @@ func _process(_delta: float) -> void:
 	_model_step()
 
 	if _materials_done:
-		if _models_done:
+		_npc_step()
+
+		if _models_done and _npc_done:
 			set_process(false)
 
 		return
@@ -158,6 +176,27 @@ func _process(_delta: float) -> void:
 		_next_file += 1
 
 	_last_what = "recorded materials %d to %d of %d" % [first + 1, _next_file, _files.size()]
+
+
+# Once the NPC body and hair files are read: one NPC body as the world makes it (npc_view.gd _make_body), drawn in front of the camera for at
+# least one frame (warm_done waits for that) until the warm is freed. The world's NPCs then share its scene, clips, outfit models and materials.
+func _npc_step() -> void:
+	if _npc_done:
+		return
+
+	if _npc_view.get_child_count() > 0:
+		_npc_done = true   # the body was made last frame and has been drawn once
+		return
+
+	if DynastyBodyScript.warm_busy():
+		return   # a body or hair file is still read: making the body now would wait for it on this thread
+
+	var t0: int = Time.get_ticks_msec()
+	var body: Node3D = _npc_view.call("_make_body", "feature_warm")
+	body.position = Vector3(1.2, -0.5, -3.5)
+	_npc_view.add_child(body)
+	visible = true   # the body is drawn, so its materials' pipelines are built here too
+	FreezeWatchScript.printer.line("Terrain client: feature warm: an NPC body made in %d ms" % (Time.get_ticks_msec() - t0))
 
 
 # One loader-thread read at a time (no sub-threads: dynasty_body.gd, the join hang); a read file goes to ModelFiles.
