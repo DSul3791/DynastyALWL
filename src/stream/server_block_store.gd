@@ -411,34 +411,45 @@ func edits_since(tile: Vector2i, since: int) -> Dictionary:
 		out["whole"] = true
 		return out
 
-	var on_tile: Array = []   # [centre, radius] of the tile's edits, oldest first
+	# The newest edits on the tile, read from the end of the log back and only as many as are sent: the whole log was copied and read
+	# before (the server stopped for every player at each join, longer as the world aged and town crews levelled ground).
+	var newest: Array = []   # [centre, radius] of the tile's edits, newest first
+	var keep: int = wanted + CATCH_UP_SPARE
 	# An edit's blocks reach at most this far from its centre (GroundOps.blocks_of), so one farther from the tile cannot lie on it.
 	var margin: float = GroundOps.MAX_RADIUS_M + 2.0 + float(BLOCK_SIZE)
 	var lo: Vector2 = Vector2(float(tile.x), float(tile.y)) * generator.tile_size_m - Vector2.ONE * margin
 	var hi: Vector2 = Vector2(float(tile.x + 1), float(tile.y + 1)) * generator.tile_size_m + Vector2.ONE * margin
 	var seam_lo: float = generator.world_min_m + margin
 	var seam_hi: float = generator.world_min_m + generator.period_m - margin
+	var saved: Array = ops.spheres()
+	var centres: PackedVector3Array = saved[0]
+	var radii: PackedFloat32Array = saved[1]
 
-	for edit in ops.edits():
-		var wx: float = generator.wrap_x((edit[1] as Vector3).x)
-		var wz: float = generator.wrap_x((edit[1] as Vector3).z)
+	for n in range(centres.size() - 1, -1, -1):
+		var centre: Vector3 = centres[n]
+		var wx: float = generator.wrap_x(centre.x)
+		var wz: float = generator.wrap_x(centre.z)
 		var near_seam: bool = wx < seam_lo or wx > seam_hi or wz < seam_lo or wz > seam_hi   # checked in full: its blocks may wrap onto the tile
 
 		if not near_seam and (wx < lo.x or wx > hi.x or wz < lo.y or wz > hi.y):
 			continue
 
-		for block in GroundOps.blocks_of(edit[1], float(edit[2])):
+		for block in GroundOps.blocks_of(centre, radii[n]):
 			if generator.tile_of(float(block.x * BLOCK_SIZE), float(block.z * BLOCK_SIZE)) == tile:
-				on_tile.append([edit[1], edit[2]])
+				newest.append([centre, radii[n]])
 				break
 
-	if wanted > on_tile.size():
+		if newest.size() >= keep:
+			break
+
+	if wanted > newest.size():
 		out["whole"] = true
 		return out
 
 	var spheres: PackedFloat32Array = PackedFloat32Array()
+	newest.reverse()   # oldest first, as they were made
 
-	for edit in on_tile.slice(maxi(0, on_tile.size() - wanted - CATCH_UP_SPARE)):
+	for edit in newest:
 		spheres.append_array(PackedFloat32Array([edit[0].x, edit[0].y, edit[0].z, edit[1]]))
 
 	out["spheres"] = spheres

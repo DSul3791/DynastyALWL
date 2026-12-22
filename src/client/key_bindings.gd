@@ -32,6 +32,7 @@ const ACTIONS := [
 	["lie", "Lie down (toggle; hold to sleep)", "Stances", CONTEXT_WORLD, KEY_Z, false, false, true],
 	["interact", "Interact: gather, drink, talk, open (hold for the long action)", "Actions", CONTEXT_WORLD, KEY_E, false, false, true],
 	["open", "Open a chest, fire store or station", "Actions", CONTEXT_WORLD, KEY_F, false, false, false],
+	["name_store", "Name a container you or your clan own (look at it, or with it open)", "Actions", CONTEXT_WORLD, KEY_N, false, false, false],   # Dave 22 Dec 2026, QA #146
 	["put_down_log", "Put down a log from your shoulder", "Actions", CONTEXT_WORLD, KEY_Q, false, false, false],
 	["turn_piece", "Building: turn the piece you are placing", "Actions", CONTEXT_WORLD, KEY_R, false, false, false],
 	["snap_toggle", "Building: snap on / off (free placement)", "Actions", CONTEXT_WORLD, KEY_V, false, false, false],

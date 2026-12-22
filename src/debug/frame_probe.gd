@@ -22,6 +22,9 @@ static var _win: Dictionary = {}          # name -> us since window_reset (the G
 static var _win_frames: int = 0
 static var _win_process_ms: float = 0.0   # engine monitors summed per frame since window_reset (the GPU probe's engine rows)
 static var _win_physics_ms: float = 0.0
+const SPIKE_MS := 25.0                   # a frame this long counts as a slow frame in the GPU probe's window (window_spikes)
+static var _win_spike: Dictionary = {}    # name -> us spent in the window's slow frames
+static var _win_spikes: int = 0
 const FREEZE_MS := 500.0
 const JOIN_SLOW_MS := 250.0   # a join frame this long prints its pieces (the first 30 frames; FREEZE and HITCH lines start after them)
 const PHYSICS_SLOW_MS := 30.0           # a physics step this long prints a PHYSICS slow line (at most one every 5 s)
@@ -113,7 +116,7 @@ static func _top_text(count: int) -> String:
 
 
 # Call at the start of each frame with the previous frame's length (seconds), before any piece of the new frame is timed: the pieces in
-# _this_frame then all belong to the frame just ended. window_engine's "timed pieces" sum nested pieces twice ("grass: ..." inside "grass").
+# _this_frame then all belong to the frame just ended. window_engine's third value (the timed pieces) sums nested pieces twice ("grass: ..." inside "grass").
 static func frame(delta: float) -> void:
 	_frames += 1
 	_win_frames += 1
@@ -122,6 +125,12 @@ static func frame(delta: float) -> void:
 	# The main thread's own clock for the frame that just ended when it drew (freeze_watch.gd beat, called just before): Godot's delta is
 	# not the frame's wall time (Lane A 26 Nov 2026: HITCH 116 ms frames whose wall parts added up to 13 ms).
 	var ms: float = FreezeWatch.wall_ms if FreezeWatch.wall_ms > 0.0 else delta * 1000.0
+
+	if ms > SPIKE_MS:
+		_win_spikes += 1
+
+		for name in _this_frame:
+			_win_spike[name] = int(_win_spike.get(name, 0)) + int(_this_frame[name])
 
 	# Dave 2 Nov 2026: 4-10 s freezes when trees and grass spawn in. A freeze prints at once (not only in the exit report) with what this frame
 	# timed, the engine's script and physics times, draw calls and video memory, and the game's own state: "nothing measured" with a small
@@ -240,6 +249,21 @@ static func window_reset() -> void:
 	_win_frames = 0
 	_win_process_ms = 0.0
 	_win_physics_ms = 0.0
+	_win_spike = {}
+	_win_spikes = 0
+	FreezeWatch.window_reset()
+
+
+# The slow frames since window_reset (over SPIKE_MS): how many, and the pieces they spent their time on, as "name ms" (average per slow frame).
+static func window_spikes(count: int) -> Array:
+	var out: PackedStringArray = PackedStringArray()
+	var names: Array = _win_spike.keys()
+	names.sort_custom(func(a, b): return _win_spike[a] > _win_spike[b])
+
+	for name in names.slice(0, count):
+		out.append("%s %.1f" % [name, float(_win_spike[name]) / 1000.0 / maxf(float(_win_spikes), 1.0)])
+
+	return [_win_spikes, out]
 
 
 # The pieces that cost most per frame since window_reset, as "name ms" strings (average over the frames in the window).
