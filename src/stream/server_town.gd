@@ -3680,7 +3680,7 @@ func _place_plan(t: Dictionary, w: String) -> bool:   # true when it laid or tri
 	var took_ms: float = float(Time.get_ticks_usec() - start) / 1000.0
 
 	if took_ms >= float(cfg.get("slow_log_ms", 40.0)):   # where a slow placing tick went (Lane A, PR #2758: "place plan inn" up to 120 ms)
-		print("town place slow: %s %.0f ms: rows read %.1f ms, %d pieces, slowest %.1f ms (blueprint %d)" % [w, took_ms, float(rows_us) / 1000.0, laid,
+		items._log_off_main("town place slow: %s %.0f ms: rows read %.1f ms, %d pieces, slowest %.1f ms (blueprint %d)" % [w, took_ms, float(rows_us) / 1000.0, laid,
 				float(worst[0]) / 1000.0, int(worst[1])])
 
 	if int(b["i"]) < pieces.size():

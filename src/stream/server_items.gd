@@ -8441,7 +8441,6 @@ func crew_level(at: Vector3, spots: Array, target: float, max_ops: int) -> int:
 	_level_until = 0
 	_crew_quiet = false
 	var took_ms: float = float(Time.get_ticks_usec() - start) / 1000.0
-	crew_level_last = [took_ms, near.size(), _crew_us]
 
 	if took_ms >= CREW_LEVEL_LOG_MS:
 		var parts: PackedStringArray = PackedStringArray()
@@ -8453,9 +8452,6 @@ func crew_level(at: Vector3, spots: Array, target: float, max_ops: int) -> int:
 
 	_crew_us = PackedInt64Array()
 	return done
-
-
-var crew_level_last: Array = []   # [ms, edits near, parts in usec] of the last crew_level (test_crew_level_cost)
 
 
 
@@ -9599,8 +9595,16 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 	# The ground as the player left it (BugsList entry 2, Dave 18 Nov 2026): ground_height is the generated surface, so a site raised and levelled with the hoe
 	# read as the old ground and a foundation on it was "too far above or below the ground". Every height check below reads the saved digs and fills too.
 	var site_edits: Array = (edits_near.call(at, PLACE_EDITS_REACH_M) if edits_near.is_valid() else []) as Array
-	var site_grid: Dictionary = _edit_buckets(site_edits)   # each height reads only the edits over its 4 m square, not every edit of the 16 m round (a town's levelled lot holds hundreds)
-	var surface := func(x: float, z: float) -> float: return _bucket_height(x, z, site_grid)
+	var columns: Dictionary = {}   # each 4 m square's edits, filtered on its first read: a height reads those, not every edit of the 16 m round (a town's levelled lot holds hundreds)
+	var column_of := func(x: float, z: float) -> Array:
+		var key: Vector2i = Vector2i(floori(x / EDIT_BUCKET_M), floori(z / EDIT_BUCKET_M))
+
+		if not columns.has(key):
+			columns[key] = site_edits.filter(func(op): return floori((op[1].x - float(op[2])) / EDIT_BUCKET_M) <= key.x and key.x <= floori((op[1].x + float(op[2])) / EDIT_BUCKET_M) \
+					and floori((op[1].z - float(op[2])) / EDIT_BUCKET_M) <= key.y and key.y <= floori((op[1].z + float(op[2])) / EDIT_BUCKET_M))   # _bucket_add's squares, in order
+
+		return columns[key]
+	var surface := func(x: float, z: float) -> float: return _edited_height(x, z, column_of.call(x, z))
 
 	# In a cave the ground under the piece is the cave floor (physical world audit round 6, 23 Nov 2026: the generated surface is the hill over it, so
 	# every piece in a cave was refused as "too far above or below the ground" while the ghost showed it fits). A corner off the cave's air (in its
@@ -9611,7 +9615,7 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		var cave_y: float = at.y
 		surface = func(x: float, z: float) -> float:
 			var floor_y: float = float(cave_floor.call(Vector3(x, cave_y + CAVE_PROBE_UP_M, z)))
-			var column: Array = site_grid.get(Vector2i(floori(x / EDIT_BUCKET_M), floori(z / EDIT_BUCKET_M)), [])
+			var column: Array = column_of.call(x, z)
 			return _edited_height(x, z, column) if is_nan(floor_y) else _edited_height(x, z, column, floor_y)
 
 	var ground: float = float(surface.call(at.x, at.z)) if ground_height.is_valid() else at.y

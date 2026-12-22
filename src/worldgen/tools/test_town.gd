@@ -38,6 +38,9 @@ class FakeItems:
 		levels += 1
 		return 0
 
+	func _log_off_main(_line: String) -> void:
+		pass   # server_town's slow-tick lines (a loaded test machine can pass 40 ms)
+
 	func survey_blocked(_a: Vector3, _b: Vector3) -> bool:
 		return false
 
