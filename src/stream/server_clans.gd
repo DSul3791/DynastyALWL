@@ -290,7 +290,7 @@ func _claim_why(peer: int, key: String, id: String, elder: bool) -> String:
 		return "That is too close to a town. Clan land cannot reach into a town."
 
 	if camp_near.is_valid() and bool(camp_near.call(spot, float(cfg["land_camp_m"]))):
-		return "That is too close to the traders' camp. Claim land at least %d m from it, so new players have room to build." % int(cfg["land_camp_m"])
+		return "That is too close to a camp. Claim land at least %d m from the traders' camp and outside every camp's ground, so new players have room to build." % int(cfg["land_camp_m"])
 
 	if others_in.is_valid() and bool(others_in.call(key, spot, r)):
 		return "Someone outside the clan has things on this land. Claim land where only your clan's things stand."
@@ -321,12 +321,20 @@ func land_why(key: String, spot: Vector3) -> String:
 func _lapse_land() -> void:
 	var now: float = float(now_s.call())
 
+	for peer in _online():   # a member who stays in the game for days keeps the land too
+		var own: String = str(_member_of.get(_key(peer), ""))
+
+		if own != "" and clans[own].has("land"):
+			clans[own]["land"]["seen"] = now
+
 	for id in clans:
 		var land: Dictionary = clans[id].get("land", {})
 
 		if not land.is_empty() and now - float(land.get("seen", now)) > float(cfg["land_lapse_days"]) * 86400.0:
 			clans[id].erase("land")
 			_dirty = true
+			_tell_clan(id, CLAN, "", "No member came into the game for %d days, so the clan's land lapsed. Anyone may build there now." % int(cfg["land_lapse_days"]))
+			_pages(id)
 
 
 func _refuse(peer: int, why: String) -> void:

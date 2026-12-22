@@ -261,6 +261,7 @@ func land_tests() -> void:
 	unix += 20.0 * 86400.0
 	f.joined(1)   # Ann plays: Oak Hall's land is kept
 	unix += 20.0 * 86400.0
+	playing = [1, 2]   # Cat is away: only her land can lapse (an online member keeps the land)
 	f.tick(61.0)
 	check(f.clans[oak].has("land") and not f.clans[elm].has("land"), "land with no member in the game for 30 days lapses; land a member visited stays")
 	var saved: Dictionary = JSON.parse_string(JSON.stringify({"clans": f.clans, "names": f.names, "tags": f.tags, "next": f.next_n}))

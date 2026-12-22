@@ -90,7 +90,15 @@ func place(peer: int, at: Vector3, yaw_deg: int, lift: int, kind: String, bluepr
 		if NpcCamp.within_keep(p):
 			return _refuse(peer, _sentence(PlacementRules.reason_text(NpcCamp.keep_reason(p))))
 
-	for p in [at, s["pos"], far]:   # both ends and the middle: a bridge never reaches onto another clan's land (G13)
+	var ramp_a: Vector3 = at - BridgeRules.forward(float(yaw_deg)) * float(s["ra"])
+	var ramp_b: Vector3 = far + BridgeRules.forward(float(yaw_deg)) * float(s["rb"])
+	var steps: int = maxi(2, ceili(ramp_a.distance_to(ramp_b) / 5.0))
+	var along: Array = [s["pos"]]   # the middle first (R-BUILD-CLAN-OWN asked here before), then every 5 m from ramp end to ramp end
+
+	for i in steps + 1:
+		along.append(ramp_a.lerp(ramp_b, float(i) / float(steps)))
+
+	for p in along:   # no part of a bridge, ramps too, reaches onto another clan's land (G13 clan land)
 		var near: String = host._others_near(peer, kind, p)   # R-BUILD-CLAN-OWN
 
 		if near != "":
