@@ -146,6 +146,8 @@ Dave: "make sure things are built in the correct order from now on". The rule an
 | 453 | Smelter | Ingots from the town's ore. |
 | 460 (lot 455) | Pavilion | Unlocks nothing. |
 | 477, 478 | Improved smithy, Improved smelter | Money first (upgrade_days). |
+| 484 (lot 479) | Gatherer's shop (`works.gatherer_shop`, Shop (rustic) type B) | Food for the baker, the inn and the winter store. After the iron tier: the hall waits for its metal windows (rule 1). |
+| 488 (lot 483) | Baker's shop (`works.baker_shop`, type C) | Bread and pottage for the inn. The farm (485) and the hunter's and butcher's shops (486, 487) come in later stages. |
 | 500 and up | Logging and the log haul of each piece | Endless: logging cycles. |
 | 590 and up | Drop-off sites before the wagon is planned | Until then nothing loads there. |
 
@@ -368,6 +370,8 @@ For the price chain, vendor coin floor and town works, see [Town economy](TOWN_E
 **Make before buy (Dave 20 Dec 2026, standing rule).** When the town has a station and its worker, that worker makes everything the town needs that the station can make. This applies to every station the town builds, now and later.
 
 - The smith makes the tools, nails, hinges and other metal parts for the town.
+- The trade shops (Dave 22 Dec 2026: each trade gets a shop, the 2-storey office/apartment) stand in the same trade quarter, after the smithy: each works row with `trade` (`_trade_works`, in prio order) is laid out once the one before it is laid out. Plan: Shop (rustic), `tools/make_shop_plan.py`: the office with a back door, the desk as the counter, 2 stock chests, 2 beds upstairs, and a work shed behind it (8 x 4 m, back wall, 3 pillars, 8 ceilings; open front and ends, so its fires vent). Type B has a 2 m open strip before the shed (plan 8 x 14 m), type C an 8 m open yard (8 x 20 m). No lot reaches over another road (`edge_clear_m` 5). Each trade's stage adds its stations and its worker (Town_Trades_Design.md section 10).
+- The smithy stands in the trade quarter by the warehouse (Dave 22 Dec 2026: "the trades shops like the smithy should be close to the warehouse"; Town_Trades_Design.md section 5). Pax lays it beside the warehouse's own main road, either side, its lot edge `near_edge_m` (6 m) from the centre line and its front to the road, the spot nearest the warehouse front door first, within `near_max_m` (60 m, a straight line for now). It waits for the warehouse lot; if the warehouse finds no spot, it goes round the centre as before.
 - The smith smelts the copper and tin ore from the town mines into ingots at the town smelter. The Primitive smithy cannot smelt, so the town puts a Primitive smelter beside it.
 - The town makes its charcoal from town logs in a Primitive kiln (100 charcoal a log).
 - Tom buys only what the town cannot make, or what it makes too slowly for the open work.
