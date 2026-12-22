@@ -216,6 +216,13 @@ func _init() -> void:
 	cv.home(t, job)
 	check(paid == [[7, half]], "no ambush, home with the wagon: half pay (%s)" % str(paid))
 
+	# The log shows a guard's shown name, never his character key.
+	home_clear(cv, t, job)
+	cv.name_of = func(peer): return "Shown%d" % int(peer)
+	cv.hold(t, site, yard, Vector3(yard.x, 10.0, yard.y))
+	cv.take(t, 11, "secretkey")
+	check(t["log"].any(func(l): return str(l).contains("Shown11")) and not t["log"].any(func(l): return str(l).contains("secretkey")), "the log names the guard by shown name, never the key")
+
 	print("test_town_caravan: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -232,3 +239,10 @@ func _trip(cv, t: Dictionary, site: Vector2, yard: Vector2, peer: int) -> void:
 		clock[0] += 1.1 * HOUR
 
 	cv.hold(t, site, yard, cart)
+
+
+func home_clear(cv, t: Dictionary, job: Dictionary) -> void:
+	if t.has("caravan"):
+		clock[0] += 1.1 * HOUR
+		cv.hold(t, Vector2(1000.0, 0.0), Vector2(20.0, 0.0), Vector3(20.0, 10.0, 0.0))
+		cv.home(t, job)

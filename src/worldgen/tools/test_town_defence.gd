@@ -156,6 +156,8 @@ func _init() -> void:
 	# 5. The raid held: Tom thanks the defenders inside and on line, by points, from the funds; one asleep or gone is not thanked.
 	items.pos[9] = Vector3(5.0, 10.0, 5.0)
 	t["defence"]["pts"]["p8"] = [4.0, 8]   # braced, then left the game
+	items.pos[12] = Vector3(5.0, 10.0, -5.0)
+	t["defence"]["pts"]["p12"] = [3.0, 7]   # braced as peer 7, then rejoined as peer 12 (p12 is his key now)
 	var funds: int = int(t["funds_copper"])
 	walls.held(t, 5)
 	var pool: int = 5 * int(dc["thanks_per_goblin"])
@@ -166,12 +168,14 @@ func _init() -> void:
 
 	check(paid == pool and int(t["funds_copper"]) == funds - pool, "the pool, band x thanks_per_goblin, from the funds (%d of %d)" % [paid, pool])
 	check(not items.coins.has(2) and not items.coins.has(3), "players outside the ring are not thanked")
+	check(int(items.coins.get(12, 0)) > 0 and not items.coins.has(7), "one who rejoined is thanked on his new peer (%s)" % str(items.coins))
 	check(not items.coins.has(9) and not items.coins.has(8), "one asleep inside, or gone from the game, is not thanked (%s)" % str(items.coins))
 	check([1, 4, 5, 6].all(func(p): return int(items.coins.get(p, 0)) >= int(dc["thanks_min"])), "every defender gets at least thanks_min")
 	check(int(items.coins[1]) > int(items.coins[6]), "the mender gets more than a late bracer (%s)" % str(items.coins))
 	check(items.rep.any(func(r): return int(r[0]) == 1 and str(r[1]) == "town:town_7" and int(r[2]) == 2), "a star defender gets +2 town standing (%s)" % str(items.rep))
 	check(str(t["log"].back()).contains("Name1") and not str(t["log"].back()).contains("p1") and str(t["log"].back()).contains("held the wall") and not t.has("defence"), "the news names them by shown name, never the key; the raid record ends")
 	items.pos.erase(9)
+	items.pos.erase(12)
 	check(int(t["defenders"]["p1"]) == 1, "raids held are counted")
 
 	# 6. A raid with no blow and no hit: thanks_min each only. A poor town: an even split.
