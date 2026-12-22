@@ -8943,15 +8943,15 @@ func crew_store_take(id: int, item_id: String, count: int) -> int:
 # A town's own piece after a restart (world ids are given again at load, in the saved rows' order; Lane A #2785: the town wagon's old id was
 # gone, so the town built a new wagon after each restart): `id` while it is still a `kind` piece of town `town_id` within r of `near`, else the town's `kind`
 # piece nearest `near` within r (the owner is saved: _crew_place lays it as the town's). -1 when it has none there.
-func crew_refind(id: int, kind: String, town_id: String, near: Vector3, r: float) -> int:
-	if _crew_owned(id, kind, town_id) and Vector2(_items[id]["pos"].x - near.x, _items[id]["pos"].z - near.z).length() <= r:
+func crew_refind(id: int, kind: String, town_id: String, near: Vector3, r: float, built: int = -1) -> int:
+	if _crew_owned(id, kind, town_id, built) and Vector2(_items[id]["pos"].x - near.x, _items[id]["pos"].z - near.z).length() <= r:
 		return id   # (a stale id may name another piece of the same kind: it must also stand where this one was)
 
 	var best: int = -1
 	var best_d: float = r
 
 	for other in _ids_near(near, r):
-		if not _crew_owned(int(other), kind, town_id):
+		if not _crew_owned(int(other), kind, town_id, built):
 			continue
 
 		var d: float = Vector2(_items[other]["pos"].x - near.x, _items[other]["pos"].z - near.z).length()
@@ -8963,8 +8963,13 @@ func crew_refind(id: int, kind: String, town_id: String, near: Vector3, r: float
 	return best
 
 
-func _crew_owned(id: int, kind: String, town_id: String) -> bool:
-	return _items.has(id) and _items[id].has("struct") and str(_items[id]["struct"].get("kind", "")) == kind and str(_items[id]["struct"].get("owner", "")) == town_id
+# built: 1 a standing piece only, 0 a blueprint site only, -1 either (Lane A #2785: a left-over Small wagon site of the town stood at the wagon's
+# home; the town took it for its wagon, which stood loaded at the drop-off site, and the carter never drove).
+func _crew_owned(id: int, kind: String, town_id: String, built: int = -1) -> bool:
+	if not _items.has(id) or not _items[id].has("struct") or str(_items[id]["struct"].get("kind", "")) != kind or str(_items[id]["struct"].get("owner", "")) != town_id:
+		return false
+
+	return built < 0 or (built == 1) == _site_of(_items[id]).is_empty()
 
 
 # The structure kind a blueprint builds (`bp`: its blueprints.json id, or its number as text), "" for none.

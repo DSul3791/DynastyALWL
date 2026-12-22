@@ -209,7 +209,7 @@ class FakeItems:
 	func crew_item_pos(id: int) -> Vector3:
 		return wagon_pos if id == 777 else Vector3.INF
 
-	func crew_refind(id: int, _kind: String, _town: String, _near: Vector3, _r: float) -> int:
+	func crew_refind(id: int, _kind: String, _town: String, _near: Vector3, _r: float, _built: int = -1) -> int:
 		if crew_item_pos(id) != Vector3.INF:
 			return id
 
