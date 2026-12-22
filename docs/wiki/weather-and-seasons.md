@@ -11,6 +11,7 @@ The world runs on its own clock. A game day passes in one real hour, a year has 
 - [now] Night has its own animals and plants. Fire and torchlight keep wild animals away.
 - [next] A lit torch makes you much easier to see at night.
 - [now] A torch or lantern lights your way without a haze around it.
+- [next] There are two metal hand lanterns. The Tin - Candle lantern gives a dim light, and the Iron - Oil lantern a bright one. Rain puts neither out. You carry a lantern in your left hand.
 - [now] On a clear night the Southern Cross shows you which way is south.
 - [now] The night is never shortened, but if everyone on the server chooses to sleep through it, it passes to dawn.
 
