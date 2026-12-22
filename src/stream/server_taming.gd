@@ -1131,6 +1131,7 @@ func _mount(peer: int, a: Dictionary, rec: Dictionary, who: String) -> String:
 	rider_of[peer] = int(a["id"])
 	_order(a, "stay", peer)
 	_send_riding(peer, int(a["id"]))
+	host.goal_event_of_key(host.key_of(peer), "animal_ridden", str(a["sp"]))   # the goal "Ride your horse"
 	return "You ride %s." % ("it" if who == "It" else who)
 
 
