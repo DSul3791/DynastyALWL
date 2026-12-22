@@ -64,6 +64,10 @@ func toggle() -> void:
 		["3D at full window size", func(on): _scale(on, 1.0)],
 		["3D at half the pixels (0.71)", func(on): _scale(on, 0.71)],
 		["sky clouds at Low quality", func(on): _sky(on)],
+		["placed pieces off", func(on): _pieces(on, 0.0)],   # buildings, stations, fires and loose items: what a grown town costs
+		["placed pieces beyond 40 m off", func(on): _pieces(on, 40.0)],
+		["placed piece shadows off", func(on): _piece_shadows(on)],
+		["people off", func(on): if _client._npc_view != null: _client._npc_view.visible = on],
 	]
 	_results = []
 	FrameProbe.window_reset()
@@ -122,6 +126,47 @@ func _flora_shadows(on: bool) -> void:
 	for draw in _flora_draws():
 		if int(draw.get_meta("kind")) == 0:
 			draw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (on and bool(draw.get_meta("casts"))) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+# Every world row's node (inventory_view _world) farther than `metres` from the player (0: all of them) hidden, or shown again as it was.
+func _pieces(on: bool, metres: float) -> void:
+	if _client.items == null:
+		return
+
+	var here: Vector3 = _client.body.global_position
+
+	for id in _client.items._world:
+		var node: Node3D = _client.items._world[id].get("node") as Node3D
+
+		if node == null:
+			continue
+
+		if on and node.has_meta("probe_shown"):
+			node.visible = bool(node.get_meta("probe_shown"))
+			node.remove_meta("probe_shown")
+		elif not on and here.distance_to(node.global_position) > metres:
+			node.set_meta("probe_shown", node.visible)
+			node.visible = false
+
+
+# The shadows of every world row's meshes off, or back as they were.
+func _piece_shadows(on: bool) -> void:
+	if _client.items == null:
+		return
+
+	for id in _client.items._world:
+		var node: Node3D = _client.items._world[id].get("node") as Node3D
+
+		if node == null:
+			continue
+
+		for mesh in node.find_children("*", "GeometryInstance3D", true, false):
+			if on and mesh.has_meta("probe_shadow"):
+				(mesh as GeometryInstance3D).cast_shadow = int(mesh.get_meta("probe_shadow")) as GeometryInstance3D.ShadowCastingSetting
+				mesh.remove_meta("probe_shadow")
+			elif not on:
+				mesh.set_meta("probe_shadow", int((mesh as GeometryInstance3D).cast_shadow))
+				(mesh as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _scale(on: bool, value: float) -> void:
