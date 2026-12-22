@@ -7902,7 +7902,7 @@ func _keep_ore(t: Dictionary, item: String) -> int:
 	var store: Dictionary = cfg.get("farm", {}).get("food_store", {})
 
 	if (cfg.get("forage", {}).get("foods", []) as Array).has(item) or (store.get("foods", []) as Array).has(item):
-		var season: String = str(items.season_now.call()) if items != null and "season_now" in items and items.season_now is Callable and items.season_now.is_valid() else ""
+		var season: String = str(items._season_of(Vector3(float(t.get("x", 0.0)), 0.0, float(t.get("z", 0.0))))) if items != null and items.has_method("_season_of") else ""   # the town's own season (half a year off across the equator)
 		return int(store.get("winter_keep", 200)) if (store.get("seasons", []) as Array).has(season) else int(cfg.get("forage", {}).get("larder_keep", 200))   # the town's food store: Tom sells only what is over it, more kept for the winter (T3c)
 
 	if not (t.get("works", []) as Array).has("blacksmith") or (cfg.get("free_goods", []) as Array).has(item):
