@@ -346,6 +346,12 @@ func _init() -> void:
 
 		if case == "forced":
 			check(tw.raiders.bands.has(wb) and bool(tw.raiders.bands[wb].get("got_in", false)) and not bool(gate["shut"]), "forced: the gate gives and the band goes in through it")
+			gate["shut"] = true   # a player shuts it behind them: on their way out they batter it from inside, a blow a lunge's time
+			hits[0] = 0
+			force_at[0] = 6
+			hour = 12.0
+			run(tw, 5.0)
+			check(hits[0] <= 4 and bool(gate["shut"]), "shut in: their blows from inside are paced, the gate holds a while (%d blows in 5 s)" % hits[0])
 
 		hour = 12.0
 		run(tw, 900.0)

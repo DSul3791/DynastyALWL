@@ -223,13 +223,13 @@ func _lay(t: Dictionary, ring: Dictionary) -> void:
 		while left > 0 and not todo.is_empty():
 			var job: Array = todo.pop_front()
 
-			if bool(job[1]) and used.has(str(job[0])):
+			if bool(job[1]) and used.has(str(int(job[0]))):
 				continue   # a gate already stands there (a ring laid again)
 
 			var tries: Array = [int(job[0])] + (job[2] as Array)
 
 			for i in tries:
-				if used.has(str(i)):
+				if used.has(str(int(i))):   # str of an int: a reloaded save gives floats
 					continue
 
 				left -= 1
@@ -242,7 +242,7 @@ func _lay(t: Dictionary, ring: Dictionary) -> void:
 				var got: Dictionary = town.items.crew_place_free(str(c.get("gate_bp" if bool(job[1]) else "wall_bp", "log_palisade")), town._v3(at), int(sp[2]), str(t["id"]))
 
 				if got.has("id"):
-					used[str(i)] = true
+					used[str(int(i))] = true
 					sites.append([int(got["id"]), snappedf(at.x, 0.1), snappedf(at.y, 0.1), snappedf(float(got["y"]), 0.1)])
 
 					if bool(job[1]):
@@ -305,11 +305,11 @@ func _gates_tick(t: Dictionary, ring: Dictionary) -> void:
 	var done: Array = ring["set"]
 
 	for g in ring["gates"]:
-		if done.has(int(g[0])):
+		if done.has(str(int(g[0]))):   # kept as strings: a reloaded save gives floats
 			continue
 
 		if town.items.crew_gate(int(g[0]), 1 if night else 0) >= 0:
-			done.append(int(g[0]))
+			done.append(str(int(g[0])))
 			town._dirty = true
 
 

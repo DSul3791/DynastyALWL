@@ -224,28 +224,25 @@ func _town_info(band: Dictionary, infos: Array) -> Dictionary:
 	return best if not best.is_empty() else {"peer": 0, "pos": spot}
 
 
-# The town wall (TODO.md G4 slice 2, town_walls.gd): a band outside it goes for a gate. An open gate: through it, to the spot inside. All
-# shut: the outer face of the shut gate nearest its den, which it batters (_raid_step, band "gate"). No gate left standing: the spot inside.
+# The town wall (TODO.md G4 slice 2, town_walls.gd): a band outside it goes for the gate nearest its den. Open: through it, to the spot
+# inside. Shut: its outer face, which it batters (_raid_step, band "gate"). No gate left standing: the spot inside.
 func _gate_aim(band: Dictionary, inside_spot: Vector3) -> Vector3:
 	var wall: Dictionary = band["wall"]
 	var gs: Array = (wall["gates"] as Callable).call() if wall.get("gates") is Callable and (wall["gates"] as Callable).is_valid() else []
 	var den: Vector3 = dens.get(str(band.get("den", "")), {}).get("pos", band["town_pos"])
 	var best: Dictionary = {}
-	var open: Dictionary = {}
 
 	for g in gs:
-		if not bool(g["shut"]) and (open.is_empty() or _flat(g["pos"], den) < _flat(open["pos"], den)):
-			open = g
-		elif bool(g["shut"]) and (best.is_empty() or _flat(g["pos"], den) < _flat(best["pos"], den)):
+		if best.is_empty() or _flat(g["pos"], den) < _flat(best["pos"], den):
 			best = g
 
 	band.erase("gate")
 
-	if not open.is_empty():
-		return open["pos"] - Vector3(open["out"].x, 0.0, open["out"].y) * 2.5   # just inside it: through, then they are in (got_in)
-
 	if best.is_empty():
 		return inside_spot
+
+	if not bool(best["shut"]):
+		return best["pos"] - Vector3(best["out"].x, 0.0, best["out"].y) * 2.5   # open: just inside it, through, then they are in (got_in)
 
 	band["gate"] = int(best["id"])
 	return best["pos"] + Vector3(best["out"].x, 0.0, best["out"].y) * 1.0
@@ -286,7 +283,8 @@ func _out_gate(m: Dictionary, goal: Vector3) -> Vector3:
 
 	var out: Vector3 = Vector3(near["out"].x, 0.0, near["out"].y)
 
-	if bool(near["shut"]) and _flat(near["pos"], m["pos"]) <= 1.6 and wall.get("hit") is Callable:
+	if bool(near["shut"]) and _flat(near["pos"], m["pos"]) <= 1.6 and wall.get("hit") is Callable and _clock >= float(band.get("bash_t", 0.0)):
+		band["bash_t"] = _clock + float(cfgr().get("lunge_every_s", 1.6))   # one blow a lunge's time, as from outside
 		(wall["hit"] as Callable).call(int(near["id"]))
 
 	if _flat(near["pos"], m["pos"]) > 3.0:
