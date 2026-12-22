@@ -626,23 +626,24 @@ func _test_inn() -> void:
 	check(far.has("goal") and there.has("face") and not there.has("away") and off.has("goal") and bool(rested.get("away", false)), "on shift he walks to the counter and stays; off shift he walks to the stairs and is away there (%s / %s / %s / %s)" % [str(far), str(there), str(off), str(rested)])
 	t["staff"] = ["inn_a", "inn_w"]
 	check(town.inn_shift_now(t, "inn_a", 110.0 * DAY + 22.0 * 3600.0), "one keeper alone keeps the inn open at night too")
+	t["staff"] = ["inn_a", "inn_x1", "inn_x2", "inn_x3", "inn_w"]   # the beds go in turn to the staff with no home: the fifth gets an upstairs bed
 	var w: Dictionary = town.staff["inn_w"]
 	var low: Vector3 = town._inn_spot(t, [14.5, -8.0])
 	var high: Vector3 = town._inn_spot(t, [14.5, -4.0])
 	var bed: Array = town._inn_bed(t, w)
-	var to_stairs: Dictionary = town._inn_night(t, w, {"pos": Vector3(60.0, 10.0, 260.0)})
-	var up_run: Dictionary = town._inn_night(t, w, {"pos": low})
+	var to_stairs: Dictionary = town._night(t, w, {"pos": Vector3(60.0, 10.0, 260.0)})
+	var up_run: Dictionary = town._night(t, w, {"pos": low})
 	var mid_y: float = town._floor_y(t, w, low.lerp(high, 0.5))
-	var at_top: Dictionary = town._inn_night(t, w, {"pos": high})
-	var to_bed: Dictionary = town._inn_night(t, w, {"pos": high})
-	var asleep: Dictionary = town._inn_night(t, w, {"pos": bed[0] if not bed.is_empty() else high})
+	var at_top: Dictionary = town._night(t, w, {"pos": high})
+	var to_bed: Dictionary = town._night(t, w, {"pos": high})
+	var asleep: Dictionary = town._night(t, w, {"pos": bed[0] if not bed.is_empty() else high})
 	check(bed.size() == 2 and int(bed[1]) == 1 and to_stairs.has("goal") and (to_stairs["goal"] as Vector3).distance_to(low) < 0.01 and (up_run["goal"] as Vector3).distance_to(high) < 0.01
 		and is_equal_approx(mid_y, 10.0 + (0.6 + 4.72) * 0.5) and int(w.get("storey", 0)) == 1 and bool(at_top.get("upstairs", false)) and (to_bed["goal"] as Vector3).distance_to(bed[0]) < 0.01
 		and bool(asleep.get("sleep", false)) and is_equal_approx(town._floor_y(t, w, bed[0]), 14.72),
 		"at night a worker walks to the stairs, up the run (the floor rises under him), to his bed upstairs and sleeps in it (%s / %s / %s / %s)" % [str(to_stairs), str(up_run), str(to_bed), str(asleep)])
-	var down: Dictionary = town._inn_climb(t, w, {"pos": bed[0] if not bed.is_empty() else high}, false)
-	var down_run: Dictionary = town._inn_climb(t, w, {"pos": high}, false)
-	var down_end: Dictionary = town._inn_climb(t, w, {"pos": low}, false)
+	var down: Dictionary = town._climb(t, w, {"pos": bed[0] if not bed.is_empty() else high}, false, "inn")
+	var down_run: Dictionary = town._climb(t, w, {"pos": high}, false, "inn")
+	var down_end: Dictionary = town._climb(t, w, {"pos": low}, false, "inn")
 	check(down.has("goal") and (down["goal"] as Vector3).distance_to(high) < 0.01 and (down_run["goal"] as Vector3).distance_to(low) < 0.01 and not down_end.has("goal") and int(w.get("storey", 1)) == 0,
 		"in the morning he comes down: to the top of the stairs, down the run, then on the ground floor (%s / %s)" % [str(down), str(down_run)])
 	check(is_nan(town._floor_y(t, w, Vector3(60.0, 10.0, 260.0))) and is_equal_approx(town._floor_y(t, w, town._inn_spot(t, [4.0, -11.0])), 10.6), "outside the inn: the ground; inside on the ground floor: its floor")
@@ -691,6 +692,61 @@ func _test_growth() -> void:
 	town._grow_staff(t)
 	check((t["staff"] as Array).size() == before + 1, "no free bed: no hire")
 
+
+# Houses (Dave 20 Dec 2026: once the inn is full, houses by seniority; couples share a home; a town mortgage less a day than an inn night).
+func _test_houses() -> void:
+	var town = _make()[0]
+	var t: Dictionary = {"id": "hs", "name": "Homes", "x": 0.0, "z": 0.0, "staff": [], "jobs": [], "log": [], "funds_copper": 100000, "works": ["inn"], "founded_unix": 1, "hall": null,
+		"roads": [{"name": "Sea Lane", "points": [[0.0, 0.0], [0.0, 25.0], [0.0, 50.0], [0.0, 75.0]]}]}
+	town.towns = [t]
+	town.staff = {}
+	town._hire_role(t, "manager")
+	town._hire_role(t, "planner")
+	var ann: Dictionary = town._hire(t, {"role": "worker", "wage_copper": 20})
+	var bea: Dictionary = town._hire(t, {"role": "worker", "wage_copper": 20})
+	check(town._sex(town.staff[t["staff"][0]]) == "m" and town._sex(ann) == "f" and (town.cfg["women_names"] as Array).has(str(ann["name"])) and town._sex(bea) == "f",
+		"named rows are men; new faces even out men and women (%s, %s)" % [str(ann["name"]), str(bea["name"])])
+	t["staff"] = (t["staff"] as Array).slice(0, 3)   # Tom, Pax, Ann (Bea comes later)
+	var tom: String = str(t["staff"][0])
+	var pax: String = str(t["staff"][1])
+	town.staff[tom]["hired_s"] = 1.0
+	town.staff[pax]["hired_s"] = 2.0
+	ann["hired_s"] = 3.0
+	bea["hired_s"] = 4.0
+	town._houses_step(t, false)
+	check(not t.has("homes"), "the inn has free beds: no house")
+	town.cfg["houses"]["start_free"] = 30
+	t.erase("house_check_h")
+	town._houses_step(t, false)
+	check(t.get("homes", {}).has("house_1") and t["homes"]["house_1"]["ids"] == [tom, str(ann["id"])] and str(t["house_1"]["state"]) == "site" and int(t["homes"]["house_1"]["owed"]) == 600
+		and str(t["log"].back()).contains("next house"), "the inn is full: the most senior gets the first house, the senior woman with him (%s)" % str(t.get("homes", {})))
+	var mids: Array = []
+	var yaws: Array = []
+	town._house_spots(t, town.cfg["houses"], Vector2.ZERO, mids, yaws)
+	var road_at: Vector2 = Vector2(0.0, 50.0)
+	var front: Vector3 = Vector3(0.0, 0.0, 1.0).rotated(Vector3.UP, deg_to_rad(float(yaws[0]))) if not yaws.is_empty() else Vector3.ZERO
+	check(mids.size() == 8 and is_equal_approx((mids[0] as Vector2).distance_to(road_at), 10.0) and Vector2(front.x, front.z).dot(road_at - (mids[0] as Vector2)) > 0.0,
+		"house lots beside the main road 30 m out and more, the nearest first, the front to the road (%s, %s)" % [str(mids.slice(0, 2)), str(yaws.slice(0, 2))])
+	var beds_before: int = town._beds_free(t)
+	t["house_1"] = {"state": "built", "anchor": [100.0, 10.0, 200.0], "yaw": 0.0}
+	var tom_bed: Array = town._home_bed(t, town.staff[tom], "house_1")
+	var ann_bed: Array = town._home_bed(t, ann, "house_1")
+	var far: Dictionary = town._night(t, town.staff[tom], {"pos": Vector3(60.0, 10.0, 260.0)})
+	check(town._home_of(t, tom) == "house_1" and town._beds_free(t) == beds_before + 2 and int(tom_bed[1]) == 1 and (tom_bed[0] as Vector3).is_equal_approx(Vector3(99.2, 14.42, 201.3))
+		and (ann_bed[0] as Vector3).is_equal_approx(Vector3(100.6, 14.42, 201.3)) and far.has("goal") and (far["goal"] as Vector3).distance_to(town._spot_in(t, "house_1", [4.0, -5.5])) < 0.01,
+		"the house stands: they sleep in its two beds upstairs; at night he walks to its stairs; two inn beds come free (%s / %s)" % [str(tom_bed), str(far)])
+	var funds: int = int(t["funds_copper"])
+	var purse: int = int(ann.get("purse", 0))
+	town._pay_inn(t, ann)
+	check(int(t["funds_copper"]) == funds + 3 and int(t["homes"]["house_1"]["owed"]) == 597 and int(ann.get("purse", 0)) == purse - 3, "at home she pays the mortgage, 3 copper a day, not the inn's 5")
+	t.erase("house_check_h")
+	town._houses_step(t, false)
+	check(t["homes"].has("house_2") and t["homes"]["house_2"]["ids"] == [pax], "the next most senior gets the next house, alone (%s)" % str(t["homes"]))
+	t["house_2"] = {"state": "built", "anchor": [140.0, 10.0, 200.0], "yaw": 0.0}
+	t["staff"].append(str(bea["id"]))
+	t.erase("house_check_h")
+	town._houses_step(t, false)
+	check(t["homes"]["house_2"]["ids"] == [pax, str(bea["id"])] and not t["homes"].has("house_3") and town._home_of(t, str(bea["id"])) == "house_2", "a woman joins the single owner before a new house")
 
 # The admin reset (Dave 21 Dec 2026: "when I reset the terrain it did not reset the npcs"): the towns, their staff and the staff NPCs go.
 func _test_reset() -> void:
@@ -1841,6 +1897,7 @@ func _init() -> void:
 	_test_week()
 	_test_inn()
 	_test_growth()
+	_test_houses()
 	_test_reset()
 	_test_walk_round()
 	_test_veins()
