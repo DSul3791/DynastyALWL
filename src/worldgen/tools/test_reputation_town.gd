@@ -8,6 +8,12 @@ extends SceneTree
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const TradeScript := preload("res://src/stream/server_trade.gd")
+const TownScript := preload("res://src/stream/server_town.gd")
+
+
+class FakeNpcs:
+	var npcs: Dictionary = {}
+	var markers: Dictionary = {}
 
 var failures: int = 0
 var game_s: float = 100.0
@@ -87,6 +93,32 @@ func _init() -> void:
 	items._finish_writer()
 	var again = make(dir)
 	check(again._rep_own(1, "town:town_1") == 30 and again._rep_own(1, "temple:town_1") == 4, "town and temple standings are saved with the character")
+	again.add_rep(1, "hob", 1)
+	check(again._rep_own(1, "town:town_1") == 30 and again._characters["reptown1234"]["rep_heard"].has("hob"), "the once-a-day record is saved too")
 
+	_test_lookup(again)
+	_done()
+
+
+
+# The real lookup (ServerTown.rep_town): staff town; home inside a town's reserved land; a vendor's own camp spot; ghosts and
+# NPCs beyond every town's land have none; a town reset clears every town and temple standing.
+func _test_lookup(items) -> void:
+	var town = TownScript.new()
+	var fake: FakeNpcs = FakeNpcs.new()
+	town.npcs = fake
+	town.items = items
+	town.towns = [{"id": "town_1", "name": "Town 1", "x": 0.0, "z": 0.0, "reserve_m": 1500.0}]
+	town.staff = {"tom": {"town": "town_1"}}
+	fake.npcs = {"wren": {"home": Vector3(900.0, 0.0, 0.0)}, "far": {"home": Vector3(4000.0, 0.0, 0.0)}, "ghost1": {"home": Vector3(10.0, 0.0, 0.0), "ghost": true}, "hob": {"home": Vector3.INF}}
+	fake.markers = {"hob_spot": {"npc": "hob", "x": 300.0, "z": 50.0}}
+	check(town.rep_town("tom") == "town_1" and town.rep_town("wren") == "town_1" and town.rep_town("hob") == "town_1", "staff, a home on town land and a vendor's own camp spot belong to the town")
+	check(town.rep_town("far") == "" and town.rep_town("ghost1") == "" and town.rep_town("nobody") == "", "beyond every town's land, a ghost, an unknown id: no town")
+	check(town.rep_group_name("town:town_1") == "Town 1" and town.rep_group_name("temple:town_1") == "Town 1 temple" and town.rep_group_name("hob") == "", "standings are named for the town")
+	items.clear_group_rep()
+	check(items._rep_own(1, "town:town_1") == 0 and items._rep_own(1, "temple:town_1") == 0 and items._rep_own(1, "hob") == 30, "a town reset clears the town and temple standings, not own points")
+
+
+func _done() -> void:
 	print("test_reputation_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(0 if failures == 0 else 1)

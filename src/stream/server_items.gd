@@ -24759,6 +24759,20 @@ func add_rep(peer: int, npc_id: String, points: int) -> void:
 var npc_name: Callable   # (npc id) -> display name, wired by the server
 
 
+# Every character's town and temple standings go (an admin town reset: town ids are used again).
+func clear_group_rep() -> void:
+	for key in _characters:
+		var rows: Dictionary = _characters[key].get("rep", {}) if typeof(_characters[key].get("rep", {})) == TYPE_DICTIONARY else {}
+
+		for id in rows.keys():
+			if str(id).begins_with("town:") or str(id).begins_with("temple:"):
+				rows.erase(id)
+
+		_characters[key].erase("rep_heard")
+
+	_dirty = true
+
+
 # A group standing (key "town:<id>" or "temple:<id>"), capped like any other.
 func add_group_rep(peer: int, group_key: String, points: int) -> void:
 	var key: String = _peer_key.get(peer, "")
@@ -38961,6 +38975,7 @@ func _load_characters() -> void:
 			"skills": parsed["players"][key].get("skills", {}) if typeof(parsed["players"][key].get("skills", {})) == TYPE_DICTIONARY else {},
 			"purse": _clean_purse(parsed["players"][key]),
 			"rep": parsed["players"][key].get("rep", {}) if typeof(parsed["players"][key].get("rep", {})) == TYPE_DICTIONARY else {},
+			"rep_heard": parsed["players"][key].get("rep_heard", {}) if typeof(parsed["players"][key].get("rep_heard", {})) == TYPE_DICTIONARY else {},   # the game day the town last heard of a deed with each NPC (G7)
 			"new_player": bool(parsed["players"][key].get("new_player", false)),
 			"tried": parsed["players"][key].get("tried", {}) if typeof(parsed["players"][key].get("tried", {})) == TYPE_DICTIONARY else {},
 			"learned": parsed["players"][key].get("learned", {}) if typeof(parsed["players"][key].get("learned", {})) == TYPE_DICTIONARY else {},   # recipe numbers learned (F-01)
