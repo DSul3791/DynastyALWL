@@ -200,6 +200,21 @@ func _init() -> void:
 	fresh.on_rows(rows)
 	check(fresh.drawn_count() == mini(rows.size(), fresh.MAX_DRAWN), "rows before the roster still draw: %d" % fresh.drawn_count())
 
+	# The make budget (MAKE_BUDGET_US): one call over its time makes 1 body; the rest are made one a frame, without more rows.
+	var paced: Node3D = NpcViewScript.new()
+	get_root().add_child(paced)
+	paced.make_budget_us = 1
+	paced.on_rows(rows)
+	check(paced.drawn_count() == 1, "a call over its make budget draws 1 body (%d)" % paced.drawn_count())
+	var paced_frames: int = 0
+
+	while paced.drawn_count() < mini(rows.size(), paced.MAX_DRAWN) and paced_frames < rows.size() + 5:
+		await process_frame
+		paced_frames += 1
+
+	check(paced.drawn_count() == mini(rows.size(), paced.MAX_DRAWN), "the waiting bodies are made one a frame: %d of %d after %d frames" % [paced.drawn_count(), rows.size(), paced_frames])
+	paced.queue_free()
+
 	await _check_chair_sit()
 	await _check_ghost()
 	print("test_npc_view: ", "PASS" if failures == 0 else "%d failures" % failures)
