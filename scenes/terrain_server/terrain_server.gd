@@ -495,6 +495,8 @@ func _ready() -> void:
 	items.flora_changed = _flora_changed
 	flora.dynamic = func(home): return items.dynamic_items(home)
 	items.cut_tree = _cut_tree
+	items.strip_plant = func(chunk, id): net.flora_stripped.rpc(chunk, PackedInt32Array([id]))   # a town gatherer's pick: the plant stays, bare
+	items.fruit_plant = func(chunk, id, taken): net.flora_fruit.rpc(chunk, PackedInt32Array([id]), PackedInt32Array([taken]))   # a town gatherer's fruit pick: the tree shows less
 	items.camp_fire_on = true   # Edda and Hob's fire (data/npcs/camp.json) burns in every real world
 	@warning_ignore("confusable_local_declaration")
 	items.send_notice = func(peer, text): net.notice.rpc_id(peer, text)
@@ -2835,6 +2837,9 @@ func _trees_along(a: Vector3, b: Vector3, reach: float, near: Vector3, done: Dic
 			# far from every player still finds its trees (coordinator 19 Dec 2026: town workers work with no player near). Asked again at the next
 			# station, not marked done.
 			if Time.get_ticks_msec() - int(_crew_warm.get(chunk, -CREW_WARM_MS)) >= CREW_WARM_MS:
+				if _crew_warm.size() >= CACHE_KEEP_MAX:
+					_crew_warm.clear()   # a long run's crews pass many chunks: the oldest asks only cost an early re-ask
+
 				_crew_warm[chunk] = Time.get_ticks_msec()
 				_flora_job(["warm", chunk])
 
@@ -3106,6 +3111,7 @@ func _standing_near(species_name: String, point: Vector3, radius: float) -> Arra
 	return [] if best.is_empty() else [best[1]]
 
 
+const CACHE_KEEP_MAX := 4096        # _plant_index and _crew_warm are cleared at this many entries (they grew without end over a long server run)
 var _plant_index: Dictionary = {}   # [chunk, names] -> {"n": plants in the chunk list, "at": PackedInt32Array of the list rows of those species} (_plants_near)
 
 
@@ -3145,6 +3151,9 @@ func _plants_near(names: Array, point: Vector3, radius: float) -> Array:
 						rows.append(n)
 
 				index = {"n": ids.size(), "at": rows}
+				if _plant_index.size() >= CACHE_KEEP_MAX:
+					_plant_index.clear()   # bounded for a long run: a chunk dropped is indexed again on its next search
+
 				_plant_index[key] = index
 
 			var gone: Dictionary = {}
@@ -3160,7 +3169,7 @@ func _plants_near(names: Array, point: Vector3, radius: float) -> Array:
 				if absf(at.x - point.x) > radius or absf(at.z - point.z) > radius or Vector2(at.x - point.x, at.z - point.z).length() > radius or gone.has(ids[n]):
 					continue
 
-				found.append([chunk, int(ids[n]), at, str(flora.placer._by_id[ids[n] >> 16]["name"])])
+				found.append([chunk, int(ids[n]), at, str(flora.placer._by_id[ids[n] >> 16]["name"]), float(plants["heights"][n])])   # the height: a fruit tree's store (fruit_left)
 
 	return found
 

@@ -389,11 +389,16 @@ func _show_stall() -> void:
 	_stall_buy_row.visible = not mine
 	_stall_price_row.visible = mine
 	var picked: PackedInt32Array = _stall_list.get_selected_items()
-	var keep: int = picked[0] if not picked.is_empty() else 0
+	var keep_number: int = int(_stall_list.get_item_metadata(picked[0])) if not picked.is_empty() else 0   # the picked item, not its row: rows move when stock goes
+	var keep: int = 0
 	_stall_list.clear()
 
 	for row in stall_state.get("rows", []):
-		_stall_list.add_item("%s   x%d   %s" % [view.table.name_of(int(row[0])), int(row[1]), lot_words(int(row[2]), int(row[3]))])
+		var at: int = _stall_list.add_item("%s   x%d   %s" % [view.table.name_of(int(row[0])), int(row[1]), lot_words(int(row[2]), int(row[3]))])
+		_stall_list.set_item_metadata(at, int(row[0]))
+
+		if int(row[0]) == keep_number:
+			keep = at
 
 	if _stall_list.item_count > 0:
 		_stall_list.select(mini(keep, _stall_list.item_count - 1))
@@ -432,7 +437,7 @@ func _stall_buy(lots: int) -> void:
 	if lots <= 0:
 		lots = ceili(float(int(row[1])) / float(int(row[3])))   # all of it
 
-	view.net.inventory_action.rpc_id(1, Net.ACT_STALL_BUY, int(stall_state["id"]), int(row[0]), lots, Vector3.ZERO)
+	view.net.inventory_action.rpc_id(1, Net.ACT_STALL_BUY, int(stall_state["id"]), int(row[0]), lots, Vector3(float(row[2]), 0.0, 0.0))   # at.x: the price shown; the server refuses a changed one
 
 
 func _stall_set_price() -> void:

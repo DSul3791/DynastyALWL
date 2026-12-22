@@ -196,6 +196,24 @@ func _initialize() -> void:
 	var box = yard._chests.get(int(yard._items[pile_id]["struct"].get("uid", -1))) if pile_id > 0 else null
 	check(pulled == 2 and box != null and box.count_of(yard.table.number_of("log_oak")) + box.count_of(yard.table.number_of("log_spruce")) == 2, "a Log pile 12 pulls in the two logs near it, oak and spruce, and leaves the far one (%d)" % pulled)
 
+	# --- A town's pile stays the town's: a player's log or stone added to it never takes it over (Work Bulletin design B0, 22 Dec 2026) ---
+	var town = make("user://test_log_piles_town", func(_x, _z): return 10.0)
+	var oak: int = town.table.number_of("log_oak")
+	var town_logs: int = town.crew_pile_logs(-1, Vector3(0.0, 10.0, 0.0), oak, 3, 0.0, "town_1")
+	var onto: int = set_down(town, "log_oak", Vector3(1.0, 10.0, 1.0), town_logs)
+	check(onto == town_logs and int(town._items[town_logs]["count"]) == 4 and town.crew_pile_count(town_logs, "town_1") == 4, "a player's log aimed at the town's log pile joins it and the pile stays the town's (by %s)" % str(town._items.get(town_logs, {}).get("by", "")))
+	var own_log: int = first_log(town, "log_oak", Vector3(20.0, 10.0, 0.0), 0.0)
+	town.report_position(1, Vector3(20.0, 10.0, 2.0))
+	set_down(town, "log_oak", Vector3(21.0, 10.0, 1.0), own_log)
+	check(str(town._items[own_log].get("by", "")) == "logpiles01", "a log pile of no town's is still the last player's to add to it")
+	var stone: int = town.table.number_of("stone")
+	town.report_position(1, Vector3(40.0, 10.0, 2.0))
+	var town_stones: int = town.crew_pile_goods(-1, Vector3(40.0, 10.0, 0.0), stone, 10, "town_1")
+	set_down(town, "stone", Vector3(40.2, 10.0, 0.2))
+	check(int(town._items[town_stones]["count"]) == 11 and town.crew_pile_count(town_stones, "town_1") == 11, "a player's stone dropped on the town's stone pile joins it and the pile stays the town's (by %s)" % str(town._items.get(town_stones, {}).get("by", "")))
+	town._logs.clear()
+	town._finish_writer()
+
 	# --- Dave 15 Dec 2026: a log pile is solid; the player jumps on it, stands and walks on it (inventory_view._dress_log_pile) ---
 	var view: Node = View.new()
 	view.table = ItemTableScript.load_default()
