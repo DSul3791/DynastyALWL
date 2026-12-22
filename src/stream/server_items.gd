@@ -21003,6 +21003,8 @@ func _holds_up(base: Dictionary, base_id: int) -> bool:
 	var base_kind: String = str(_structures.get(str(base["struct"]["kind"]), {}).get("piece_kind", ""))
 	var hangs_from: bool = base_kind in [PlacementRules.ROOF_PANEL_KIND, PlacementRules.ROOF_GABLE_KIND]
 	var pillars_hang: bool = base_kind in ["floor", "wall", PlacementRules.PILLAR_KIND, PlacementRules.BEAM_KIND]   # a pillar hangs under a ceiling, a wall, a pillar (D12) or a flat beam's end
+	var base_def: Dictionary = _structures.get(str(base["struct"]["kind"]), {})
+	var floor_top: float = float(base["pos"].y) + PlacementRules.anchor_top(base_def) if base_kind == "floor" else NAN   # a ceiling's walking top
 
 	for id in _items:
 		var other: Dictionary = _items[id]
@@ -21047,6 +21049,9 @@ func _holds_up(base: Dictionary, base_id: int) -> bool:
 			var with_it: Array = PlacementRules.snap(_structures_cfg, kit, row["pos"], int(round(float(row["yaw"]))), others, mode)
 
 			if not bool(with_it[2]) or (with_it[0] as Vector3).distance_to(row["pos"]) > 0.05:
+				if not is_nan(floor_top) and absf(float(row["pos"].y) - floor_top) <= 0.05 and PlacementRules.covers(base_def, PlacementRules.local_of({"pos": base["pos"], "yaw": float(base["struct"].get("yaw", 0.0))}, row["pos"]), 0.05):
+					return true   # placed free (V, snap off) on this ceiling: no snap finds it, but it stands on it (audit 22 Dec 2026: it was left in the air)
+
 				continue
 
 			var alone: Array = PlacementRules.snap(_structures_cfg, kit, row["pos"], int(round(float(row["yaw"]))), without, mode)
