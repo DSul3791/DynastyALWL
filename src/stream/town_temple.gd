@@ -7,6 +7,7 @@ extends RefCounted
 #   the altar (works.temple.work_at) on the floor, facing the door (works.temple.face_at).
 # - Her talk (town_talk.json temple_keeper, dialogue effect {"temple": what}): "meal" gives meal_item once a game day per character;
 #   "give" takes give_copper into the town funds and adds rep_a_gift with her (ServerItems.add_rep).
+# - "sick" answers "Is anyone sick?" with the healer's rounds list (town_healer.gd list_text).
 # The meal days and the gifts live in t.temple_book (t.temple is the works' build state, replaced as it is built).
 # Read by src/stream/server_town.gd. Numbers are the thread's picks, open to Dave.
 
@@ -112,6 +113,9 @@ func talk(peer: int, npc_id: String, what: String) -> String:
 	var book: Dictionary = t.get("temple_book", {})
 	var row: Dictionary = book.get(who, {})
 	t["temple_book"] = book
+
+	if what == "sick":   # the healer's rounds (town_healer.gd): who is sick, where, and what they need
+		return town.healer.list_text(t) if town.get("healer") != null else "Nobody is sick today."
 
 	if what == "meal":
 		var today: int = town._day(town._now())

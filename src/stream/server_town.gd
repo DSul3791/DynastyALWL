@@ -16,6 +16,7 @@ const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file
 const TownGrowth := preload("res://src/stream/town_growth.gd")   # growth stages, side streets, house lots
 const TownTrades := preload("res://src/stream/town_trades.gd")   # the trades: vendors move in, purse with overdraft, ledger (Town_Trades_Design.md T2)
 const TownTemple := preload("res://src/stream/town_temple.gd")   # the town temple, its keeper and her talk (G6)
+const TownHealer := preload("res://src/stream/town_healer.gd")   # the healer's rounds: sick staff, their cures (HEALER_PLAN.md)
 const TownBoard := preload("res://src/stream/town_board.gd")   # the Work Bulletin: the town's job board, its page and its jobs
 const SurveyLine := preload("res://src/shared/survey_line.gd")   # the log section's planting grid: distance from the road
 const HuntScript := preload("res://src/stream/town_hunt.gd")   # the town hunter (Town trades design T4a)
@@ -30,6 +31,7 @@ const DAY_S := 86400.0
 var cfg: Dictionary = {}
 var growth = TownGrowth.new(self)   # Tom's stage check and Pax's side streets (town_growth.gd)
 var temple = TownTemple.new(self)   # the town temple (town_temple.gd)
+var healer = TownHealer.new(self)   # the healer's rounds (town_healer.gd)
 var board = TownBoard.new(self)   # the town's job board (town_board.gd)
 var store_dir: String = ""
 var towns: Array = []                # [{id, name, x, z, reserve_m, radius_m, founded_by, founded_s, founded_unix, funds_copper, hall, staff, paid_day, log}]
@@ -1047,6 +1049,15 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 	if rec.is_empty():
 		return {"away": true}
 
+	if healer.sick_kind(str(npc["id"])) != "":   # sick: on their bed, awake, so a healer can talk to them (town_healer.gd)
+		var rest: Dictionary = _night(town_of(str(rec["town"])), rec, npc)
+
+		if bool(rest.get("sleep", false)):
+			rest.erase("sleep")
+			rest["sit"] = true
+
+		return rest
+
 	if str(rec["role"]) == "guard":
 		return _guard_plan(rec, npc)
 
@@ -2010,6 +2021,7 @@ func tick(_delta: float) -> void:
 		_grow_staff(t)   # Tom: one more worker or miner when the work waits for hands (Dave 22 Dec 2026: the town grows)
 		growth.day(t)   # Tom: the next growth stage when nothing is short; the circle grows (town_growth.gd)
 		temple.day(t)   # a temple site with no spot left looks again (town_temple.gd)
+		healer.day(t)   # the long sick get well alone; new sickness up to the town's most (town_healer.gd)
 		board.day(t)   # the job board: old word jobs end, a new one every word_days
 		_dirty = true
 		var reserve: int = _buy_reserve(t)   # tools come after all the wages, and only from the funds above the reserve (coordinator 20 Dec 2026: 3 copper axes took the funds from 408 to 89)
@@ -3053,6 +3065,9 @@ func paid_today(id: String) -> bool:
 # day off its staff do not trade, except the roles in days_off_work. What the staff member says instead, or "" (open, or not town staff).
 func trade_closed(npc_id: String) -> String:
 	var rec: Dictionary = staff.get(npc_id, {})
+
+	if not rec.is_empty() and healer.sick_kind(npc_id) != "":
+		return "I am sick in bed. Come back when I am well."
 
 	if rec.is_empty() or str(rec.get("role", "")) in cfg.get("days_off_work", []) or _work_day(_now(), town_of(str(rec.get("town", "")))):
 		return ""
