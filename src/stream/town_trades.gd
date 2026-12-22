@@ -178,3 +178,72 @@ static func said(town, t: Dictionary) -> String:
 		out.append("%s (%s): income %d, costs %d, net %d, balance %d" % [n, sums[n][0], sums[n][1], sums[n][2], sums[n][3], sums[n][4]])
 
 	return "\nTrades ledger, last %d days (Name (trade): income, costs, net, balance):\n%s" % [int(town.cfg.get("trades", {}).get("ledger_days", 7)), "\n".join(out)]
+
+
+# --- The baker (Town_Trades_Design.md 3.2, 8 "Baker", T2b): Marga moves in at the baker's shop (works.baker_shop.staff); Pax lays her quern,
+# food preparation table, clay hearth and oven at the shop (works rows with "station": "near": "baker_shop"); her one order "bake" makes, a
+# step at a time, the first of trades.bake whose station stands and whose product the town holds under bake_keep, from the town's stock
+# (water free: the well). What she lacks of trades.bake_buy (flour) goes on the order's "needs" for Tom (_buy_for_builds). The bread
+# goes on the yard's piles: the larder (forage.foods), so the staff's meals come from it. Thread picks, open to Dave.
+
+static var _recipe_rows: Dictionary = {}
+
+
+static func recipe(id: String) -> Dictionary:
+	if _recipe_rows.is_empty() and FileAccess.file_exists("res://data/items/recipes.json"):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/items/recipes.json"))
+		_recipe_rows = parsed.get("recipes", {}) if parsed is Dictionary else {}
+
+	return _recipe_rows.get(id, {})
+
+
+# A trade station of this kind (structures.json station, e.g. "quern") stands in town t: a works row with that "station", built.
+static func station_up(town, t: Dictionary, station: String) -> bool:
+	for w in town._trade_stations():
+		if str(town.cfg["works"][w]["station"]) == station and (t.get("works", []) as Array).has(w):
+			return true
+
+	return false
+
+
+static func bake_step(town, t: Dictionary, job: Dictionary) -> bool:
+	var tc: Dictionary = town.cfg.get("trades", {})
+	var free: Array = tc.get("free", ["water"])
+	var wanted: Array = []
+
+	for rid in tc.get("bake", []):
+		var r: Dictionary = recipe(str(rid))
+
+		if r.is_empty() or not station_up(town, t, str(r.get("station", ""))):
+			continue
+
+		var item: String = str(r["gives"][0])
+
+		if town._yard_count(t, item) >= int(tc.get("bake_keep", 40)):
+			continue   # enough of it on the larder piles
+
+		var short: bool = false
+
+		for need in r["needs"]:
+			var nid: String = str(need[0])
+
+			if not free.has(nid) and int(job.get("stock", {}).get(nid, 0)) + town._yard_count(t, nid) < int(need[1]):
+				short = true
+
+				if (tc.get("bake_buy", []) as Array).has(nid) and not wanted.any(func(w): return str(w[0]) == nid):
+					wanted.append([nid, int(need[1])])   # Tom buys only bake_buy (flour, when no seeds are left); the rest she makes, or waits for the gatherer and the butcher
+
+		if short:
+			continue
+
+		for need in r["needs"]:
+			if not free.has(str(need[0])):
+				town._smith_take(t, job, str(need[0]), int(need[1]))
+
+		town._yard_goods(t, str(town.items.town_item_number(item)), int(r["gives"][1]))
+		t["baked"] = int(t.get("baked", 0)) + int(r["gives"][1])
+		job.erase("needs")
+		return false
+
+	job["needs"] = wanted
+	return false
