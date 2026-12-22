@@ -9099,7 +9099,7 @@ func _update_panel_bars() -> void:
 
 
 # A You column stat: its bar and its number together. The number was written from the bar's value_changed, but a Range sends that only
-# inside the tree, so a value set while the window was built (shut) left the number at 0 under a full bar (Lane A pictures, 22 Dec 2026).
+# inside the tree, so a value set before the bars were in the tree left the number at 0 under a full bar (Lane A pictures, 22 Dec 2026).
 func _set_stat(stat: String, v: float) -> void:
 	(_panel_bars[stat] as ProgressBar).value = v
 	var value: Label = _panel_values[stat]
