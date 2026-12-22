@@ -20780,6 +20780,18 @@ func _take_down_site(peer: int, _inv, id: int, for_builder: bool = false) -> voi
 
 			_gain_source = was_src
 
+	var store = _chests.get(int(it["struct"].get("uid", 0)))   # a store's site has its store from placement (_place): nothing may stay in it, nor the record
+
+	if store != null:
+		for s in store.slot_count:
+			if store.numbers[s] != 0:
+				if for_builder:
+					drop_in_world(store.numbers[s], store.counts[s], _floor_under(it["pos"]), store.wear[s], CLEARED_LIFETIME_S, NAN, NAN, "", store.inst_of(s))
+				else:
+					give(peer, store.numbers[s], store.counts[s], store.inst_of(s), store.wear[s])   # what the pack cannot take drops at the feet
+
+		_chests.erase(int(it["struct"]["uid"]))
+
 	_items.erase(id)
 	_dirty = true
 
@@ -22507,8 +22519,8 @@ func _chest_of(peer: int, id: int):
 		_say(peer, "That store belongs to the town. The warehouse keeper sells the town's goods.")   # Dave 22 Dec 2026: players may not take from town stores
 		return null
 
-	if not it.has("struct") or not it["struct"].has("uid"):
-		return null
+	if not it.has("struct") or not it["struct"].has("uid") or it["struct"].has("site"):
+		return null   # a blueprint site's store opens once the piece stands (the client never offers it; test_build_action_fuzz)
 
 	if not _site_of(it).is_empty():
 		_say(peer, "Build it first.")   # a blueprint is no store yet: what went in was lost when it was taken down (audit 22 Dec 2026)
