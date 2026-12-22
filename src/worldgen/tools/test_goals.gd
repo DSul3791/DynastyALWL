@@ -117,6 +117,9 @@ func _init() -> void:
 
 	check(missions.size() >= 10 and all_ids.values().all(func(n): return n == 1), "the missions load (G19), and every goal id is used once (%d missions)" % missions.size())
 	check(str(items._goals_data()[items._goals_data().size() - 1]["id"]).begins_with("mission_") and missions.all(func(g): return str(g["stage"]) == "mission" and str(g["title"]).begins_with("Mission: ") and g["check"].has("event") and int(g["check"]["count"]) > 1), "missions come last, pay the mission stage and count an event many times")
+	var fired: Array = ["tree_felled", "fish_caught", "fish_kind_caught", "ore_mined", "crop_harvested", "cooked_on_fire", "carcass_worked", "foraged_new",
+		"map_surveyed", "slept_night", "sold", "ghost_dug", "tree_planted", "path_laid"]   # events the server fires (server_items, server_map, server_ruins, server_trade)
+	check(missions.all(func(g): return fired.has(str(g["check"]["event"]))), "every mission counts an event the server fires")
 	check(int(stages.get("mission", 0)) == 25, "a mission pays 25 copper (%s)" % str(stages.get("mission")))
 	check(items._goals_data()[0]["id"] == "inspect", "Inspect mode is the very first goal (%s)" % str(items._goals_data()[0]["id"]))
 	items.action(1, Net.ACT_INSPECT, 0, 0, 0, Vector3.ZERO)

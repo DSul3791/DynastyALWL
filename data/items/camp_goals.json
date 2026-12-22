@@ -541,7 +541,7 @@
 		{
 			"id": "mission_fell",
 			"title": "Mission: Fell trees",
-			"hint": "Fell 50 trees with an axe. Each tree gives logs, firewood and bark, and your Woodcutting grows with every one. A sharp copper or better axe fells faster.",
+			"hint": "Fell 50 trees with an axe. A big tree gives logs and often bark; a small one breaks into firewood. Your Woodcutting grows with every one. A sharp copper or better axe fells faster.",
 			"after": [
 				"fell"
 			],
@@ -555,7 +555,7 @@
 		{
 			"id": "mission_fish",
 			"title": "Mission: Catch fish",
-			"hint": "Catch fish 30 times with a spear, a rod or a fish trap. Fish is good food that keeps when smoked, and your Fishing grows with each catch.",
+			"hint": "Catch fish 30 times with a spear, a rod or a fish trap. Fish is good food that keeps when smoked, and your Fishing grows with each catch by spear or rod.",
 			"after": [
 				"fish"
 			],
@@ -583,7 +583,7 @@
 		{
 			"id": "mission_ore",
 			"title": "Mission: Mine ore",
-			"hint": "Bring out ore with 100 pick blows. Only a blow that brings out ore counts. Ore makes the metal for better tools, so a good miner is never poor.",
+			"hint": "Bring out ore with 100 blows of a pick or hammer. Only a blow that brings out ore counts. Ore makes the metal for better tools, so a good miner is never poor.",
 			"after": [],
 			"check": {
 				"event": "ore_mined",
