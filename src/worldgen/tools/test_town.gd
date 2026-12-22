@@ -851,6 +851,7 @@ func _test_veins() -> void:
 # The forage fake: a few harvest plants and the food item numbers (crew_forage_find / crew_forage_take), and FakeGather's loose stones.
 class ForageItems extends FakeGather:
 	var plants: Array = []   # [key, pos, item, count]; a picked plant leaves the list
+	var crew_seeds: Array = []   # the wild seeds of the last pick (server_items.crew_seeds)
 
 	func town_item_id(number: int) -> String:
 		return str({53: "raspberries", 54: "potato"}.get(number, super.town_item_id(number)))
@@ -859,7 +860,7 @@ class ForageItems extends FakeGather:
 		return int({"raspberries": 53, "potato": 54}.get(item_id, super.town_item_number(item_id)))
 
 	func crew_item_kg(item: String) -> float:
-		return float({"raspberries": 0.1, "potato": 0.3}.get(item, super.crew_item_kg(item)))
+		return float({"raspberries": 0.1, "potato": 0.3, "raspberry_seed": 0.001}.get(item, super.crew_item_kg(item)))
 
 	func crew_forage_find(at: Vector3, r: float, _foods: Array, skip: Array = []) -> Dictionary:
 		var best: Array = []
@@ -910,7 +911,11 @@ func _test_forage() -> void:
 	check(not town._forage_hand(t, rec, npc, job).get("work", true) and str(job["trips"].get(id, {}).get("key", "")) == "0,0,1", "he picks the nearest food plant from the yard")
 	check(town._forage_hand(t, rec, npc, job).has("goal"), "and walks to it")
 	npc["pos"] = Vector3(20000.0, 10.0, 5000.0)
-	check(bool(town._forage_hand(t, rec, npc, job).get("work", false)) and int(job["trips"][id]["bag"].get("raspberries", 0)) == 12, "he picks it: 12 raspberries")
+	fi.crew_seeds = [["raspberry_seed", 17]]
+	check(bool(town._forage_hand(t, rec, npc, job).get("work", false)) and int(job["trips"][id]["bag"].get("raspberries", 0)) == 12
+		and int(job["trips"][id]["bag"].get("raspberry_seed", 0)) == 17, "he picks it: 12 raspberries, and its 17 seeds go in his load")
+	fi.crew_seeds = []
+	job["trips"][id]["bag"].erase("raspberry_seed")   # the rest of this test counts the food alone
 	town._find_frame = -1
 	town._forage_hand(t, rec, npc, job)
 	check(str(job["trips"][id].get("key", "")) == "0,0,2", "the next plant near him, not back to the yard with a light load")
