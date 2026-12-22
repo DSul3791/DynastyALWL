@@ -201,6 +201,11 @@ func _farmstead(town, items, t: Dictionary, job: Dictionary) -> void:
 	farmer["ledger_extra"] = {"lease_price": 300, "lease_paid": 300, "lease_left": 0}
 	t["staff"] = ["town_9_npc9"]
 	t["centre"] = {"stone": [0.0, 0.0], "dir": 0.0, "half_m": 20.0}
+	var old_water: Callable = town.water_depth
+	town.water_depth = func(_p): return 1.0
+	var wet_spot: Dictionary = town._plan_spot(t, "farmhouse", 0)
+	town.water_depth = old_water
+	check(bool(wet_spot.get("taken", false)) and str(wet_spot.get("why", "")) == "its lot is in water", "a farmhouse spot in water is refused: Pax tries the next one (%s)" % str(wet_spot.get("why", "")))
 	t["works"] = ["blacksmith", "farm_fence"]
 	fjob["value_in"] = 120
 	town._farmstead_tick(t, town.cfg["farm"])

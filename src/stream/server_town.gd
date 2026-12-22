@@ -9356,7 +9356,7 @@ func _lay_farm_fence(t: Dictionary, sc: Dictionary) -> void:
 	var ff: Dictionary = t["farm_fence"]
 	var todo: Array = ff["todo"]
 	var sites: Array = ff["sites"]
-	var n: int = mini(int(sc.get("fence_a_tick", 6)), todo.size())
+	var n: int = mini(maxi(int(sc.get("fence_a_tick", 6)), 1), todo.size())
 
 	if n > 0:
 		var r: Dictionary = t["farms"][0]["rect"]
