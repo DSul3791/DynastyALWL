@@ -903,6 +903,80 @@ func _innkeeper_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 	return {"face": _inn_spot(t, ic.get("face_at", [0.0, 0.0])), "work": false}
 
 
+# T5 inn rows from the trades (Town_Trades_Design.md 7.2, Dave approved the build 22 Dec 2026). Once a game hour: an inn row
+# (inn_staff.rows) is town-made when the town has staff of its trade and the larder (the yard piles and the warehouse crates) holds a batch.
+# A town-made row stops refilling from nothing on each innkeeper's shelf; the others refill as before, so no shelf stands empty while a trade
+# or its goods are missing. The innkeeper on shift, at his counter, cooks up to rows_a_hour batches of each town-made row from the larder.
+# Thread picks, open to Dave: the innkeeper cooks (the design names the trade; T2 and T4 can move that and call trade.shelf_add), water is
+# free, the walk to the yard is not drawn, and no money moves (the larder and the inn are both the town's). Public: the trades' T2 calls it.
+var _inn_rows_hour: Dictionary = {}   # town id -> the game hour of its last feed_inn_rows
+
+
+func feed_inn_rows(t: Dictionary) -> void:
+	var ic: Dictionary = cfg.get("inn_staff", {})
+	var rows: Dictionary = ic.get("rows", {})
+	var hour: int = floori(_now() / 3600.0)
+
+	if rows.is_empty() or trade == null or not trade.has_method("shelf_add") or items == null or str(t.get("inn", {}).get("state", "")) != "built" \
+			or int(_inn_rows_hour.get(str(t["id"]), -1)) == hour:
+		return
+
+	_inn_rows_hour[str(t["id"])] = hour   # not saved: the shelves' switches (not saved either) are set again on the first tick after a restart
+	var keepers: Array = (t.get("staff", []) as Array).filter(func(id): return str(staff.get(str(id), {}).get("role", "")) == "innkeeper")
+	var cook: String = ""
+
+	for id in keepers:
+		if inn_shift_now(t, str(id), _now()) and _at_counter(t, str(id)):
+			cook = str(id)
+
+	for item in rows:
+		var made: bool = _role_count(t, str(rows[item].get("trade", ""))) > 0 and _inn_batch_ok(t, rows[item]["needs"])
+
+		for id in keepers:
+			trade.set_refill(str(id), str(item), not made)
+
+		var batches: int = 0
+
+		while made and cook != "" and batches < int(ic.get("rows_a_hour", 2)) and trade.shelf_room(cook, str(item)) >= int(rows[item].get("gives", 1)) and _inn_batch_ok(t, rows[item]["needs"]):
+			for need in rows[item]["needs"]:
+				_inn_take(t, str(need[0]), int(need[1]))
+
+			var put: int = trade.shelf_add(cook, str(item), int(rows[item].get("gives", 1)))
+			batches += 1
+			_dirty = true
+			_log(t, "%s cooked %d %s from the town's larder" % [str(staff[cook].get("name", cook)), put, str(item)])
+
+
+# True when the larder holds one batch of these needs (an ingredient group counts all its members).
+func _inn_batch_ok(t: Dictionary, needs: Array) -> bool:
+	for need in needs:
+		var have: int = 0
+
+		for id in items.town_fills(str(need[0])):
+			have += _yard_count(t, str(id))
+
+		if have < int(need[1]):
+			return false
+
+	return true
+
+
+# Takes n of a need from the larder, member by member of its group.
+func _inn_take(t: Dictionary, item: String, n: int) -> void:
+	for id in items.town_fills(item):
+		if n <= 0:
+			return
+
+		n -= _yard_take(t, str(id), n)
+
+
+# True when this staff NPC stands at the inn's counter (in person: he cooks only there).
+func _at_counter(t: Dictionary, id: String) -> bool:
+	var counter: Vector3 = _inn_spot(t, cfg.get("inn_staff", {}).get("work_at", [0.0, 0.0]))
+	var npc: Dictionary = npcs.npcs.get(id, {}) if npcs != null else {}
+	return counter != Vector3.INF and npc.has("pos") and Vector2(counter.x - npc["pos"].x, counter.z - npc["pos"].z).length() < 2.0
+
+
 # True when this inn staff member's shift is on at `seconds` (a shift past midnight wraps: [18, 6]).
 func inn_shift_now(t: Dictionary, id: String, seconds: float) -> bool:
 	var shifts: Array = cfg.get("inn_staff", {}).get("shifts", [[6.0, 18.0], [18.0, 6.0]])
@@ -1092,6 +1166,7 @@ func tick(_delta: float) -> void:
 
 	for t in towns:
 		_hire_next(t, now)
+		feed_inn_rows(t)   # the inn keeps no days off
 
 	var working: Array = []   # each town keeps its own week (_work_day)
 

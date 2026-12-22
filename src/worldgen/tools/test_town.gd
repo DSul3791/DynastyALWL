@@ -685,6 +685,68 @@ func _test_veins() -> void:
 	check(town._finds_said(t).contains("copper vein 112 m") and town._finds_said(t).contains("to be mined: pit"), "the town report lists the find (%s)" % town._finds_said(t))
 
 
+class RowItems extends FakeItems:
+	func town_fills(item: String) -> Array:
+		return {"fruit": ["raspberries", "blueberries"]}.get(item, [item])
+
+
+class InnTrade:
+	var room: Dictionary = {}   # item -> units the shelf still takes
+	var shelf: Dictionary = {}   # item -> units cooked onto it
+	var refill: Dictionary = {}   # item -> the last switch
+
+	func set_refill(_npc_id: String, item: String, on: bool) -> void:
+		refill[item] = on
+
+	func shelf_room(_npc_id: String, item: String) -> int:
+		return int(room.get(item, 0))
+
+	func shelf_add(_npc_id: String, item: String, n: int) -> int:
+		var put: int = mini(n, int(room.get(item, 0)))
+		room[item] = int(room.get(item, 0)) - put
+		shelf[item] = int(shelf.get(item, 0)) + put
+		return put
+
+
+# T5 inn rows from the trades (Town_Trades_Design.md 7.2): with a gatherer and fruit in the larder the juice row stops refilling from nothing
+# and the innkeeper at his counter cooks it from the warehouse's berries; a row with no source keeps its refill.
+func _test_inn_rows() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	var npcs = made[1]
+	var fi := RowItems.new()
+	var tr := InnTrade.new()
+	town.items = fi
+	town.trade = tr
+	fi.stores = {8: {"raspberries": 4, "blueberries": 2}}
+	var t: Dictionary = {"id": "ir", "staff": ["ir_k"], "jobs": [], "log": [], "funds_copper": 0, "works": [], "crates": {"raspberries": 8, "blueberries": 8},
+		"inn": {"state": "built", "anchor": [100.0, 10.0, 200.0], "yaw": 90.0}}
+	town.towns = [t]
+	town.staff = {"ir_k": {"id": "ir_k", "town": "ir", "role": "innkeeper", "name": "Hal", "slot": 0}}
+	npcs.add_town_npc("ir_k", "Hal", "innkeeper", "", Vector3.ZERO)
+	npcs.npcs["ir_k"]["pos"] = town._inn_spot(t, town.cfg["inn_staff"]["work_at"])
+	tr.room = {"fruit_juice": 5, "herbal_tea": 5}
+	clock = 200.0 * DAY + 9.0 * 3600.0
+	town.feed_inn_rows(t)
+	check(bool(tr.refill.get("fruit_juice", false)) and tr.shelf.is_empty(), "no gatherer: the juice row refills from nothing; nothing cooked (%s)" % str(tr.refill))
+	(t["staff"] as Array).append("ir_g")
+	town.staff["ir_g"] = {"id": "ir_g", "town": "ir", "role": "gatherer", "name": "Kess"}
+	town.feed_inn_rows(t)
+	check(tr.shelf.is_empty(), "the same game hour: no second look")
+	clock += 3600.0
+	town.feed_inn_rows(t)
+	check(not bool(tr.refill["fruit_juice"]) and bool(tr.refill["herbal_tea"]) and int(tr.shelf.get("fruit_juice", 0)) == 2
+		and int(fi.stores[8]["raspberries"]) + int(fi.stores[8]["blueberries"]) == 0, "a gatherer and 6 berries: refill off; Hal cooks 2 juice from the crates; no herbs, so the tea refills (%s, %s)" % [str(tr.refill), str(tr.shelf)])
+	clock += 3600.0
+	town.feed_inn_rows(t)
+	check(bool(tr.refill["fruit_juice"]), "no fruit left: the juice refills from nothing again")
+	fi.stores[8]["raspberries"] = 3
+	npcs.npcs["ir_k"]["pos"] = Vector3.ZERO
+	clock += 3600.0
+	town.feed_inn_rows(t)
+	check(not bool(tr.refill["fruit_juice"]) and int(tr.shelf["fruit_juice"]) == 2 and int(fi.stores[8]["raspberries"]) == 3, "away from his counter he cooks nothing")
+
+
 func _make() -> Array:
 	var npcs = NpcsScript.new()
 	npcs.setup("")
@@ -1812,5 +1874,6 @@ func _init() -> void:
 	_test_reset()
 	_test_walk_round()
 	_test_veins()
+	_test_inn_rows()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
