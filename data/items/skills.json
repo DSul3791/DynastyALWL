@@ -79,7 +79,7 @@
 		"exert": {"skill": "athletics", "effect": "toughness", "difficulty": 0.25},
 		"build": {"skill": "athletics", "effect": "toughness", "difficulty": 0.25},
 		"swim": {"skill": "swimming", "effect": "speed", "difficulty": 0.5},
-		"ride": {"skill": "riding", "effect": "wind", "difficulty": 0.5},
+		"ride": {"skill": "riding", "effect": "toughness", "difficulty": 0.5},
 		"fall": {
 			"skill": "jumping",
 			"effect": "toughness"
