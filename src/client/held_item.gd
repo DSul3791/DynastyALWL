@@ -2769,11 +2769,11 @@ func _update_blueprint() -> void:
 	if bool(PlacementRules.structure_of_kit(_placement, kit).get("foundation", false)) and not bool(on_grid[2]):
 		_blueprint_at.y += float(lift_steps) * PlacementRules.LIFT_STEP_M
 	_blueprint.global_position = _blueprint_at
-	_blueprint.rotation.y = deg_to_rad(float(_blueprint_yaw)) if PlacementRules.structure_of_kit(_placement, kit).get("piece", false) or PlacementRules.structure_of_kit(_placement, kit).get("floor_grid", false) else _camera.global_rotation.y + deg_to_rad(float(build_turn))
+	_blueprint.rotation.y = deg_to_rad(float(_blueprint_yaw)) if PlacementRules.structure_of_kit(_placement, kit).get("piece", false) or PlacementRules.structure_of_kit(_placement, kit).get("floor_grid", false) or PlacementRules.in_frame(PlacementRules.structure_of_kit(_placement, kit)) else _camera.global_rotation.y + deg_to_rad(float(build_turn))   # Window shutters (not a piece) take the window's turn too
 	var on_base: bool = bool(on_grid[2])
 	_ghost_on_base = on_base
 	blueprint_state = PlacementRules.blocked(_placement, kit, _blueprint_at, _inv.placement_rows(), float(_blueprint_yaw))   # every fire and structure, at the turn it goes down at, as the server checks them
-	_door_shape = str(PlacementRules.doorway_fit(_placement, PlacementRules.structure_of_kit(_placement, kit), _blueprint_at, _inv.foundation_rows())["opening"]) if attach in [PlacementRules.DOOR_ATTACH, PlacementRules.WINDOW_ATTACH] else ""
+	_door_shape = str(PlacementRules.doorway_fit(_placement, PlacementRules.structure_of_kit(_placement, kit), _blueprint_at, _inv.foundation_rows())["opening"]) if attach in [PlacementRules.DOOR_ATTACH, PlacementRules.WINDOW_ATTACH, PlacementRules.SHUTTERS_ATTACH] else ""
 
 	if attach == "table" and not on_base:
 		blueprint_state = "notable"   # a Serving Platter only goes on a table top (catalog phase 8)
