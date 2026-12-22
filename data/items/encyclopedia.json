@@ -9260,7 +9260,7 @@
 			"kind": "tool",
 			"description": "A lantern gone out. Press its key to light it, with a candle in your pack if it burned out.",
 			"how_to_get": [
-				"A lit lantern goes dark under water, in the rain, when you put it out, or when its candle burns down (1 game day)"
+				"A lit lantern goes dark under water, when you put it out, or when its candle burns down (1 game day)"
 			],
 			"used_for": [
 				"Light it again with its key; a burned-out one takes a Candle from your pack"
