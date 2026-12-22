@@ -50,6 +50,8 @@
 		"copper_per_level": 5,
 		"answer_s": 30.0,
 		"refuse_walk_m": 20.0,
+		"fight_s": 180.0,
+		"fight_leave_m": 60.0,
 		"leash_m": 400.0
 	},
 	"clearing": {

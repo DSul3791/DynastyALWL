@@ -61,7 +61,7 @@ func tick(t: Dictionary) -> void:
 		return
 
 	if not t.has("wall_ring"):
-		if not due(t) or _today() < int(t.get("wall_day", 0)):
+		if not due(t):
 			return
 
 		t["wall_ring"] = plan(t)
@@ -348,8 +348,8 @@ func hit_gate(t: Dictionary, id: int) -> bool:
 # For a town band (ServerTown.raid_targets "wall"): {} with no built gate; else the ring (c, r: inside is nearer than r) and Callables for
 # its gates (gates()) and a blow on one (hit(id) -> true when it stands open).
 func raid_info(t: Dictionary) -> Dictionary:
-	if not t.has("wall_ring") or gates(t).is_empty():
-		return {}
+	if str(t.get("wall_ring", {}).get("state", "")) != "built" or gates(t).is_empty():
+		return {}   # a ring still building (its gates come first) is no wall yet
 
 	var id: String = str(t["id"])
 	var me = self
