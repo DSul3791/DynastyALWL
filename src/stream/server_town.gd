@@ -485,7 +485,7 @@ func _next_is_woman(t: Dictionary, rng: RandomNumberGenerator) -> bool:
 		women += 1 if is_woman(staff.get(str(sid), {})) else 0
 
 	var men: int = (t["staff"] as Array).size() - women
-	return rng.randf() < 0.5 if women == men else women < men
+	return rng.randf() < 0.5 if women == men else women < men   # luck-exempt: who the town hires, no player roll
 
 
 static func is_woman(rec: Dictionary) -> bool:
