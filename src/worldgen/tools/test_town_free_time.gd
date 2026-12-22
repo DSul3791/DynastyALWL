@@ -64,7 +64,7 @@ func _init() -> void:
 	var a: Dictionary = _person(town, "a", {"sociability": 80, "honesty": 60, "bravery": 70, "work_ethic": 60})
 	var a_friend: Dictionary = _person(town, "af", {"sociability": 78, "honesty": 62, "bravery": 68, "work_ethic": 58})
 	var stranger: Dictionary = _person(town, "st", {"sociability": 80, "honesty": 10, "bravery": 15, "work_ethic": 95})
-	var loner: Dictionary = _person(town, "lo", {"sociability": 5, "honesty": 60, "bravery": 70, "work_ethic": 60})
+	var loner: Dictionary = _person(town, "lo", {"sociability": 25, "honesty": 60, "bravery": 70, "work_ethic": 60})
 	var sa: int = ft.inn_seat("ta", a, 12)
 	check(sa == 0, "the first one in takes the first free seat (%d)" % sa)
 	check(ft.inn_seat("ta", a, 12) == sa, "he keeps his seat while he refreshes it")
@@ -74,6 +74,14 @@ func _init() -> void:
 	check(ss >= 0 and ss >> 2 != sa >> 2, "a stranger (far traits) takes another table (%d)" % ss)
 	var sl: int = ft.inn_seat("ta", loner, 12)
 	check(sl >= 0 and sl >> 2 != sa >> 2 and sl >> 2 != ss >> 2, "a shy one keeps to an empty table (%d)" % sl)
+
+	var ft2 = FreeTime.new(town)
+	ft2.now_ms = func() -> int: return 1000
+	var mate: Dictionary = _person(town, "mate", {"sociability": 50, "honesty": 60, "bravery": 60, "work_ethic": 60, "civic_duty": 60})
+	var quiet: Dictionary = _person(town, "quiet", {"sociability": 25, "honesty": 50, "bravery": 50, "work_ethic": 50, "civic_duty": 50})
+	var sm: int = ft2.inn_seat("ta", mate, 12)
+	var sq: int = ft2.inn_seat("ta", quiet, 12)
+	check(sm >= 0 and sq >= 0 and sq >> 2 != sm >> 2, "a shy one at the lowest hired sociability (25) does not join an ordinary colleague's table (%d, %d)" % [sm, sq])
 
 	var taken: Dictionary = {}
 	var unique: bool = true

@@ -5,6 +5,6 @@
 		"fire": {"base": 0.0, "weights": {"sociability": -0.6, "civic_duty": 0.6, "compassion": 0.2}}
 	},
 	"jitter": 10.0,
-	"seat": {"per_person": 2.0, "friend": 3.0, "liking_mid": 80.0, "liking_span": 10.0},
+	"seat": {"per_person": 2.0, "friend": 3.0, "liking_mid": 86.0, "liking_span": 10.0},
 	"claim_ms": 10000
 }
