@@ -69,10 +69,10 @@ static func files_of(row: Dictionary) -> Array:
 
 
 # True when every model file of the piece drawn for `state` is read (or not in the project), so dress() reads nothing on the main thread.
-# Else the files still to read are asked of a loader thread, one file at a time and only while `may_ask` (the caller passes
-# DynastyBody.queue_open, the world's first draw done: many reads at once held a cold join, basic_look.gd and dynasty_body.gd); a later call is true. The first sight of a kind read its .glb on the main
-# thread: Lane A #2780 Low run, "world items 112 ms for 1 added ... model 111 ms (slowest row: log_table)". Headless reads on the main thread
-# as before (the dummy renderer's stores are not thread safe, dynasty_body.gd warm).
+# Else the files still to read are asked of a loader thread, one file at a time and only while `may_ask`; a later call is true. The caller
+# passes DynastyBody.queue_open (the world's first draw done): many reads at once held a cold join (basic_look.gd, dynasty_body.gd).
+# The first sight of a kind read its .glb on the main thread: Lane A #2780 Low run, "world items 112 ms for 1 added ... model 111 ms
+# (slowest row: log_table)". Headless reads on the main thread as before (the dummy renderer's stores are not thread safe, dynasty_body.gd warm).
 static func files_ready(state: int, may_ask: bool = true) -> bool:
 	var row: Dictionary = placed_row(state)
 
