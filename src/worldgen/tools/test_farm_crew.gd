@@ -179,6 +179,12 @@ func _farmstead(town, items, t: Dictionary, job: Dictionary) -> void:
 	t["farmhouse"] = {"state": "build", "home": [c.x + 22.0, c.y]}
 	var sc: Dictionary = town.cfg["farm"]["farmstead"]
 	town._lay_farm_fence(t, sc)
+	check(str(t["farm_fence"].get("state", "")) == "laying" and (t["farm_fence"]["sites"] as Array).size() <= int(sc.get("fence_a_tick", 6)), "the fence is laid a few pieces a tick (%d)" % (t["farm_fence"]["sites"] as Array).size())
+
+	for i in 10:
+		if str(t["farm_fence"].get("state", "")) == "laying":
+			town._lay_farm_fence(t, sc)
+
 	var fjob: Dictionary = {}
 
 	for j in t["jobs"]:
@@ -248,10 +254,9 @@ func _money(town, items, t: Dictionary, job: Dictionary) -> void:
 	var at: Vector3 = Vector3(float(t["farms"][0]["rect"]["x"]), 10.0, float(t["farms"][0]["rect"]["z"]))
 	var f: Dictionary = t["farms"][0]
 	f["last"]["0"] = "wheat"
-	check(not town._farm_buy_seed(t, job, f, 0, 1, false, at) and int(job.get("seed_day", -1)) == town._day(clock[0]), "a wheat block with one empty square metre: no turnip seed bought for it")
-	job.erase("seed_day")
-	check(town._farm_buy_seed(t, job, f, 0, 100, true, at) and str(job.get("bee_go", "")) == "seed", "an empty block, no seed: he walks to the yard")
-	check(town._farm_buy_seed(t, job, f, 0, 100, true, at) and int(job["stock"].get("turnip_seeds", 0)) == 3000 and int(farmer["purse"]) < purse, "he buys the block's turnip seed from the town (%s)" % str(t["log"].back()))
+	check(not town._farm_buy_seed(t, job, f, 0, 1, false, at) and int(job.get("seed_days", {}).get("0", -1)) == town._day(clock[0]), "a wheat block with one empty square metre: no turnip seed bought for it")
+	check(town._farm_buy_seed(t, job, f, 1, 100, true, at) and str(job.get("bee_go", "")) == "seed", "the other block, empty, no seed: he still walks to the yard (its own seed day)")
+	check(town._farm_buy_seed(t, job, f, 1, 100, true, at) and int(job["stock"].get("turnip_seeds", 0)) == 3000 and int(farmer["purse"]) < purse, "he buys the block's turnip seed from the town (%s)" % str(t["log"].back()))
 	var before: int = int(farmer["purse"])
 	town.trade = Kitchen.new()   # Marga's kitchen takes the meals' copper
 	town._buy_meals(farmer, 0)
