@@ -294,7 +294,7 @@ Plan: `/mnt/project-files/mine-standards/Ore_Vein_Stage2_Plan.md` (Dave's approv
    - The entry is the first point along the vein with no water within `mine.water_clear_m` (12 m).
    - The first Mine shaft section's floor is `mine.mouth_cut_m` (1 m) under the ground. Each next section aims its floor `mine.vein_floor_m` (1.2 m) under the vein line. The slope is at most `mine.ramp_deg` (25 degrees) and turns at most 5 degrees a section.
    - The tunnel stops at `mine.air_m` (60 m: the air limit, no second adit yet), at the vein's end, at water near or under sea level.
-   - A road from the nearest finished road to `mine.road_off_m` before the mouth, and a drop-off site by that road.
+   - A road from the nearest finished road to `mine.road_off_m` before the mouth, and a drop-off site by that road. The road is a spur: one lane (`mine.road_lanes_m`), pieces of at most `roads.step_m`, each after the one before it. So one worker builds it, and the other work of the town does not wait for it (roads first counts no spur). Lane A #2768: one 630 m piece, two lanes, held all town work for about 36 game days.
    - One "shaft" order a section, for the miners. Each waits for the road and the section before it.
 3. On a section the miner lays the Mine shaft blueprint, walks to the yard for its timbers (`mine.carry` a trip), puts them in, then digs the section's grid. Each dig gives copper, tin or iron ore where it cuts the vein and the pick takes it, else stone in rock. Full packs go to the drop-off site or the yard.
 4. The dug length joins the town's tunnel. NPCs walk on the tunnel floor (`tunnel_floor`). The mouth blends from the ground over `mine.mouth_ramp_m`.

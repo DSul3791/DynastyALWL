@@ -4629,17 +4629,26 @@ func _mine_road(t: Dictionary, f: Dictionary, key: String, near: Vector2, road_e
 		if (pts.back() as Vector2).distance_to(road_end) > 1.0:
 			pts.append(road_end)
 
-	var road: Dictionary = {"name": "%s Mine Rd" % str(f["metal"]).capitalize(), "to": key, "points": pts.map(func(p): return [snappedf(p.x, 0.1), snappedf(p.y, 0.1)])}
+	var cuts: Array = [pts[0]]   # pieces of at most roads.step_m (Lane A #2768: one 630 m piece), each after the last: one worker on the spur
+
+	for k in pts.size() - 1:
+		var parts: int = maxi(ceili((pts[k] as Vector2).distance_to(pts[k + 1]) / step), 1)
+
+		for q in range(1, parts + 1):
+			cuts.append((pts[k] as Vector2).lerp(pts[k + 1], float(q) / float(parts)))
+
+	var road: Dictionary = {"name": "%s Mine Rd" % str(f["metal"]).capitalize(), "to": key, "points": cuts.map(func(p): return [snappedf(p.x, 0.1), snappedf(p.y, 0.1)])}
 	var last_road: String = ""
 
 	if near.distance_to(road_end) > float(mc.get("road_min_m", 6.0)):
-		for k in pts.size() - 1:
-			var a: Vector2 = pts[k]
-			var b: Vector2 = pts[k + 1]
-			last_road = "%s_%s_%d" % [t["id"], key, k + 1]
+		for k in cuts.size() - 1:
+			var a: Vector2 = cuts[k]
+			var b: Vector2 = cuts[k + 1]
+			var after: Array = [last_road] if last_road != "" else []
+			last_road = "%s_%s_%d" % [t["id"], key, k + 1]   # piece k + 1 ends at road point k + 1 (the drop site's "after", _plan_drop)
 			(t["jobs"] as Array).append({"id": last_road, "kind": "road", "name": "%s piece %d" % [road["name"], k + 1], "a": [a.x, a.y], "b": [b.x, b.y],
-				"n": int(ceil(a.distance_to(b) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": int(mc.get("road_prio", 390)), "after": [],
-				"lanes": cfg.get("roads", {}).get("lanes_m", [0.0])})
+				"n": int(ceil(a.distance_to(b) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": int(mc.get("road_prio", 390)), "after": after,
+				"lanes": mc.get("road_lanes_m", [0.0]), "spur": true})
 			_order_ready((t["jobs"] as Array).back())
 
 	var k_last: int = (road["points"] as Array).size() - 1
@@ -6578,14 +6587,14 @@ func _waits_for_roads(t: Dictionary, job: Dictionary) -> bool:
 	return (cfg.get("roads_first", []) as Array).has(str(job.get("kind", ""))) and not bool(job.get("camp", false)) and not _roads_done(t)
 
 
-# True when Pax has planned the main roads and every road and path order of the town is done.
+# True when Pax has planned the main roads and every road and path order of the town is done (spurs not counted).
 func _roads_done(t: Dictionary) -> bool:
 	if t.has("roads_todo"):
 		return false   # Pax is still planning the main roads
 
 	for j in t.get("jobs", []):
-		if str(j.get("kind", "")) in ["road", "path"] and str(j.get("state", "")) != "done":
-			return false
+		if str(j.get("kind", "")) in ["road", "path"] and str(j.get("state", "")) != "done" and not bool(j.get("spur", false)):
+			return false   # a spur (a mine's road) does not hold the town's work (Lane A #2768: 36 days of town work waited on it)
 
 	return true
 
