@@ -990,6 +990,14 @@ func _init() -> void:
 	town.save()
 	var again: Array = _make()
 	check(again[0].staff.size() == 5 and again[1].npcs.has("town_1_npc5"), "staff back after a reload")
+	var saved_path: String = town.store_dir + "/" + town.FILE
+	var saved_text: String = FileAccess.get_file_as_string(saved_path)
+	check(saved_text != "" and not saved_text.contains("\t") and not saved_text.contains("\n"), "town.json is written compact (%d bytes)" % saved_text.length())
+	var pretty: FileAccess = FileAccess.open(saved_path, FileAccess.WRITE)
+	pretty.store_string(JSON.stringify(JSON.parse_string(saved_text), "\t"))   # an older save, written with tabs
+	pretty.close()
+	var old_save: Array = _make()
+	check(old_save[0].staff.size() == 5 and old_save[1].npcs.has("town_1_npc5"), "an older tab-indented town.json still loads")
 	var kept: Dictionary = again[0].staff["town_1_npc1"]["traits"]
 
 	for trait_id in tom["traits"]:
