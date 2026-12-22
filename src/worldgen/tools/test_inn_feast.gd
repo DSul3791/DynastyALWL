@@ -40,6 +40,7 @@ class FakeInv:
 	var numbers: Array = [2, 1, 0]
 	var counts: Array = [5, 3, 0]
 	var maturing: Array = []   # slots holding a Maturing stack
+	var inst: Array = [{}, {}, {}]   # per-slot instance data (a caught fish carries {"g": grams})
 
 	func maturing_at(i: int) -> bool:
 		return maturing.has(i)
@@ -146,18 +147,23 @@ func _init() -> void:
 	check(str(feast.serve(dlg, 1, "ada", "inn_a")).contains("Bring any food") and items.given.is_empty(), "no food in the pack: nothing given")
 
 	items.day = 315
-	items.inv.numbers = [1, 1, 0]
+	items.inv.numbers = [1, 3, 0]
 	items.inv.counts = [2, 2, 0]
 	items.inv.maturing = [1]
-	check(str(feast.serve(dlg, 1, "ada", "inn_a")).contains("Here is your plate") and int(items.inv.counts[0]) == 1 and int(items.inv.counts[1]) == 2, "a Maturing stack is passed over; another food is taken")
+	check(str(feast.serve(dlg, 1, "ada", "inn_a")).contains("Here is your plate") and int(items.inv.counts[0]) == 1 and int(items.inv.counts[1]) == 2, "a Maturing stack (slot 1) is passed over; the hare in slot 0 is taken")
 	items.inv.maturing = []
-	check(feast._first_food(items, 1) == "hare_roasted", "the first food found")
+	items.inv.inst = [{}, {"g": 640}, {}]
+	check(feast._first_food(items, 1) == "hare_roasted", "a unit with its own data (a caught fish) is passed over")
+	items.inv.inst = [{}, {}, {}]
+	check(feast._first_food(items, 1) == "hearty_pottage", "the pack's slots are asked in order past the hotbar")
 
 	var hot: FakeInv = FakeInv.new()
 	hot.numbers.resize(12)
 	hot.counts.resize(12)
 	hot.numbers.fill(0)
 	hot.counts.fill(0)
+	hot.inst.resize(12)
+	hot.inst.fill({})
 	hot.numbers[0] = 3   # pottage on the hotbar
 	hot.counts[0] = 1
 	hot.numbers[11] = 1   # a hare in the pack

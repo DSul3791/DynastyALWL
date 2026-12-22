@@ -7,7 +7,7 @@ extends RefCounted
 # eaten at the table. Every player within hear_m hears who brought what. ServerDialogue owns this (effect inn_feast).
 # shortcut: who had a plate today is kept in memory; a restart can give one more plate that day.
 
-const HOTBAR := 10   # pack slots 0-9 are the hotbar (hotbar-real-slots)
+const Inventory := preload("res://src/shared/inventory.gd")   # HOTBAR_KEYS: pack slots 0-9 are the hotbar
 
 var _cfg: Dictionary = {}
 var _plates: Dictionary = {}   # player key -> the game day of their last plate
@@ -63,7 +63,8 @@ func serve(dlg, peer: int, key: String, npc_id: String) -> String:
 
 
 # The first food (items.json kind "food") in the pack that can be handed over, "" for none. The pack's slots past the hotbar first, so
-# the food kept to hand goes last; a Maturing stack (sauerkraut in its crock) is never taken (take_fill_from refuses it).
+# the food kept to hand goes last. A Maturing stack (sauerkraut in its crock) or a unit with its own data (a caught fish and its weight) is
+# never picked: take_fill_from takes plain units only.
 func _first_food(items, peer: int) -> String:
 	var inv = items.inventory_of(peer)
 
@@ -73,9 +74,9 @@ func _first_food(items, peer: int) -> String:
 	var n: int = inv.numbers.size()
 
 	for k in n:
-		var i: int = (k + HOTBAR) % n
+		var i: int = (k + Inventory.HOTBAR_KEYS) % n
 
-		if int(inv.numbers[i]) != 0 and int(inv.counts[i]) > 0 and not inv.maturing_at(i):
+		if int(inv.numbers[i]) != 0 and int(inv.counts[i]) > 0 and not inv.maturing_at(i) and (inv.inst[i] as Dictionary).is_empty():
 			var id: String = items.table.id_of(int(inv.numbers[i]))
 
 			if str(items.table.entry(id).get("kind", "")) == "food":
