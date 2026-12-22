@@ -449,10 +449,13 @@ The town brings in wood, stone, flint, iron, copper and tin, and sells them to t
 - He dresses each catch there: 300 game seconds a carcass.json blow. The parts are the carcass.json rolls, as a player's knife gets them.
 - He roasts the raw meat at the town fire (cooking.json: raw meat into roast meat), 240 game seconds a piece. Raw meat does not keep. He also takes raw meat already on the yard (pit game the hunter dressed) to the fire. The fire is the town fire, which `_tend_fire` keeps fuelled from the yard logs. With no shop, he dresses what he holds by the town fire.
 - He carries the roast meat and the other parts (hide, bone, sinew, fur, feathers) to the yard goods piles.
-- Slice 2 (T4b plan section 5): Pax lays three stations on the ground beside the shop, built like the smelter: a Drying rack (bp 152), a Smoker (bp 153) and a Campfire pot (bp 28; the smith makes its Copper - Pot, `copper_pot` in the smithy's `makes`).
+- Slice 2 (T4b plan section 5): Pax lays stations on the ground beside the shop, built like the smelter: a Drying rack (bp 152), a Smoker (bp 153), a Campfire (bp 366), then a Campfire pot (bp 28) over that fire (the pot hangs over a fire). The smith makes the pot's Copper - Pot (`copper_pot` in the smithy's `makes`).
 - After the dressing he makes the first recipe of `butcher.recipes` he can: its station stands, its fuel and inputs are on the yard, and its product on the yard is under its keep. Order: jerky, smoked meat, tallow, candles, sea salt (the meat first). Recipes and times are the game's own (recipes.json, craft_s x `time_x`).
 - Raw meat that jerky and smoked meat can take now stays raw on the yard; the rest is roasted at the town fire.
-- The pot and the smoker burn 1 yard charcoal a batch (the kiln makes it). Sea water: he fills it himself at the town's sea place with his own Bucket, made once from the yard (6 lumber, 2 twine).
+- The pot and the smoker burn 1 yard charcoal a batch (the kiln makes it). Raw meat is kept for them only while their fuel is on the yard.
+- Sea water: he fills it himself at the sea edge (from the scan's sea place back toward the centre to the first spot no deeper than `wade_m`), with his own Bucket, made once from 6 yard lumber and 2 twine.
+- Inputs: fat comes from the big game (deer, elk, moose from the pits, T4c); the small snare game gives none. Twine and plant fibre come from the town's kit and camp piles, as the hunter's.
+- A job that cannot finish (station or sea gone, recipe retired, past `job_most_s`) puts what he took back on the yard.
 - Code: `src/stream/town_butcher.gd`.
 
 ## Founding stone and town management (later stage)

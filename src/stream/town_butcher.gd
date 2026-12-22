@@ -60,9 +60,15 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	if not made.is_empty():
 		return made
 
-	var raw: int = int(pack.get("raw_meat", 0)) - mini(int(pack.get("raw_meat", 0)), meat_wanted(t))   # what jerky and smoked meat want goes to the yard raw
+	if not b.has("roast") and int(pack.get("raw_meat", 0)) > 0:   # what jerky and smoked meat want goes to the yard raw; the rest is roasted
+		var raw: int = int(pack["raw_meat"]) - mini(int(pack["raw_meat"]), meat_wanted(t))
 
-	if raw > 0:   # 2. the raw meat roasted at the town fire, roast_s a piece
+		if raw > 0:
+			b["roast"] = raw   # fixed for this roast: its time and its count match (gate review #2830)
+			town._dirty = true
+
+	if b.has("roast"):   # 2. the raw meat roasted at the town fire, roast_s a piece
+		var raw: int = int(b["roast"])
 		var fire: Vector3 = town.fire_spot(rec)
 
 		if _far(npc, fire, 0.8):
@@ -73,6 +79,7 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 			town._dirty = true
 
 		if town._now() >= float(b["until"]):
+			raw = mini(raw, int(pack.get("raw_meat", 0)))
 			pack["raw_meat"] = int(pack.get("raw_meat", 0)) - raw
 
 			if int(pack["raw_meat"]) <= 0:
@@ -80,6 +87,7 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 			pack["roast_meat"] = int(pack.get("roast_meat", 0)) + raw
 			b.erase("until")
+			b.erase("roast")
 			town._dirty = true
 
 		return {"work": true}
@@ -138,8 +146,8 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	return {"work": true}
 
 
-# The first recipe of butcher.recipes he can make now: its station stands (or it needs none), its fuel and inputs are on the yard (sea water:
-# he has his bucket, or the yard the bucket's goods, and the town knows the sea), and its product on the yard is under its keep. {} for none.
+# The first recipe of butcher.recipes he can make now: its station stands (or it needs none), its fuel and inputs are in stock (sea water:
+# he has his bucket, or the stock the bucket's goods, and the town knows the sea), and its product on the yard is under its keep. {} for none.
 func next_recipe(t: Dictionary, b: Dictionary) -> Dictionary:
 	for row in town.cfg.get("butcher", {}).get("recipes", []):
 		var r: Dictionary = _recipe(str(row.get("recipe", "")))
@@ -147,15 +155,7 @@ func next_recipe(t: Dictionary, b: Dictionary) -> Dictionary:
 		if r.is_empty() or (r.get("gives", []) as Array).size() < 2:
 			continue
 
-		var out: String = str(r["gives"][0])
-
-		if town._yard_count(t, out) >= int(row.get("keep", 20)):
-			continue
-
-		if station_spot(t, str(row.get("work", ""))) == Vector3.INF:
-			continue
-
-		if str(row.get("fuel", "")) != "" and town._yard_count(t, str(row["fuel"])) < 1:
+		if town._yard_count(t, str(r["gives"][0])) >= int(row.get("keep", 20)) or not _can_work(t, row):
 			continue
 
 		var sets: int = _sets(t, b, r, int(row.get("batch", 4)))
@@ -166,7 +166,12 @@ func next_recipe(t: Dictionary, b: Dictionary) -> Dictionary:
 	return {}
 
 
-# How many sets of r's needs the yard (and the sea) gives, up to `most`.
+# Its station stands and its fuel is on the yard.
+func _can_work(t: Dictionary, row: Dictionary) -> bool:
+	return station_spot(t, str(row.get("work", ""))) != Vector3.INF and (str(row.get("fuel", "")) == "" or town._yard_count(t, str(row["fuel"])) >= 1)
+
+
+# How many sets of r's needs the stock (and the sea) gives, up to `most`.
 func _sets(t: Dictionary, b: Dictionary, r: Dictionary, most: int) -> int:
 	var sets: int = most
 
@@ -175,27 +180,62 @@ func _sets(t: Dictionary, b: Dictionary, r: Dictionary, most: int) -> int:
 		var n: int = maxi(int(need[1]), 1)
 
 		if item == "sea_water":
-			if not t.get("places", {}).has("sea") or not (bool(b.get("bucket", false)) or _bucket_goods(t)):
+			if sea_spot(t) == Vector3.INF or not (bool(b.get("bucket", false)) or _bucket_goods(t)):
 				return 0
 
 			continue   # filled at the sea, as many as the batch wants
 
-		sets = mini(sets, town._yard_count(t, item) / n)
+		sets = mini(sets, _count(t, item) / n)
 
 	return sets
 
 
 func _bucket_goods(t: Dictionary) -> bool:
 	for need in _recipe(str(town.cfg.get("butcher", {}).get("bucket_recipe", "bucket"))).get("needs", []):
-		if town._yard_count(t, str(need[0])) < int(need[1]):
+		if _count(t, str(need[0])) < int(need[1]):
 			return false
 
 	return true
 
 
-# The raw meat jerky and smoked meat can take now (salt on the yard, a station, under the keep): it stays raw.
+# The town's stock of `item`: the yard's goods piles; a raw good (stone, stick, plant fibre) on its camp pile too; twine from the town's kit,
+# or twisted from the fibre pile (recipes.json twine), as the hunter's (gate review #2830: twine and fibre never reach the yard).
+func _count(t: Dictionary, item: String) -> int:
+	var n: int = town._yard_count(t, item)
+
+	if town.RAW.has(item):
+		n += town._camp_has(t, item)
+
+	if item == "twine":
+		n += int(t.get("kit", {}).get("twine", 0)) + floori(float(town._camp_has(t, "plant_fibre")) / float(town._twine_fibre()))
+
+	return n
+
+
+func _take(t: Dictionary, item: String, n: int) -> int:
+	var got: int = town._yard_take(t, item, n)
+
+	if got < n and town.RAW.has(item):
+		got += town._camp_take(t, item, n - got)
+
+	if got < n and item == "twine":
+		var kit: Dictionary = t.get("kit", {})
+		var k: int = mini(int(kit.get("twine", 0)), n - got)
+		kit["twine"] = int(kit.get("twine", 0)) - k
+		t["kit"] = kit
+		got += k
+
+		if got < n:
+			var twists: int = mini(n - got, floori(float(town._camp_has(t, "plant_fibre")) / float(town._twine_fibre())))
+			got += floori(float(town._camp_take(t, "plant_fibre", twists * town._twine_fibre())) / float(town._twine_fibre()))
+
+	return got
+
+
+# The raw meat jerky and smoked meat can take now (station, fuel, salt in stock, under the keep; the salt shared between them): it stays raw.
 func meat_wanted(t: Dictionary) -> int:
 	var n: int = 0
+	var salt_left: int = _count(t, "sea_salt")
 
 	for row in town.cfg.get("butcher", {}).get("recipes", []):
 		var r: Dictionary = _recipe(str(row.get("recipe", "")))
@@ -206,19 +246,20 @@ func meat_wanted(t: Dictionary) -> int:
 			meat += int(need[1]) if str(need[0]) == "raw_meat" else 0
 			salt += int(need[1]) if str(need[0]) == "sea_salt" else 0
 
-		if meat == 0 or station_spot(t, str(row.get("work", ""))) == Vector3.INF or (r.get("gives", []) as Array).size() < 2:
+		if meat == 0 or (r.get("gives", []) as Array).size() < 2 or not _can_work(t, row):
 			continue
 
 		if town._yard_count(t, str(r["gives"][0])) >= int(row.get("keep", 20)):
 			continue
 
-		var sets: int = int(row.get("batch", 4)) if salt == 0 else mini(int(row.get("batch", 4)), town._yard_count(t, "sea_salt") / salt)
+		var sets: int = int(row.get("batch", 4)) if salt == 0 else mini(int(row.get("batch", 4)), salt_left / salt)
+		salt_left -= sets * salt
 		n += sets * meat
 
 	return n
 
 
-# At the yard: the next recipe's inputs off the piles (the bucket made first when the salt wants it), into b.job.
+# At the yard: the next recipe's inputs out of stock (the bucket made first when the salt wants it), into b.job with what was taken.
 func start_recipe(t: Dictionary, b: Dictionary) -> void:
 	var nx: Dictionary = next_recipe(t, b)
 
@@ -229,29 +270,45 @@ func start_recipe(t: Dictionary, b: Dictionary) -> void:
 	var row: Dictionary = nx["row"]
 	var sets: int = int(nx["sets"])
 	var sea: int = 0
+	var took: Dictionary = {}
 
 	for need in r.get("needs", []):
 		if str(need[0]) == "sea_water":
 			sea = int(need[1]) * sets
 			continue
 
-		town._yard_take(t, str(need[0]), int(need[1]) * sets)
+		took[str(need[0])] = _take(t, str(need[0]), int(need[1]) * sets)
 
 	if sea > 0 and not bool(b.get("bucket", false)):
 		for need in _recipe(str(town.cfg.get("butcher", {}).get("bucket_recipe", "bucket"))).get("needs", []):
-			town._yard_take(t, str(need[0]), int(need[1]))
+			_take(t, str(need[0]), int(need[1]))
 
-		b["bucket"] = true   # his own bucket, made from the yard's goods (no goods out of the air)
+		b["bucket"] = true   # his own bucket, made from the town's goods (no goods out of the air)
 		town._log(t, "the butcher made his bucket")
 
 	if str(row.get("fuel", "")) != "":
-		town._yard_take(t, str(row["fuel"]), 1)
+		took[str(row["fuel"])] = int(took.get(str(row["fuel"]), 0)) + town._yard_take(t, str(row["fuel"]), 1)
 
-	b["job"] = {"recipe": str(row["recipe"]), "work": str(row.get("work", "")), "sets": sets, "sea": sea, "filled": 0}
+	b["job"] = {"recipe": str(row["recipe"]), "work": str(row.get("work", "")), "sets": sets, "sea": sea, "filled": 0, "took": took,
+		"give_up": town._now() + float(town.cfg.get("butcher", {}).get("job_most_s", 14400.0))}
 	town._dirty = true
 
 
-# A recipe under way: to the sea for the sea water first, then to its station, craft_s x time_x game seconds a set, then the products in his pack.
+# The job ends without its product (its station or the sea gone, its recipe retired, or past job_most_s): what he took goes back to the yard.
+func _cancel_job(t: Dictionary, b: Dictionary, why: String) -> void:
+	var took: Dictionary = b.get("job", {}).get("took", {})
+
+	for id in took:
+		if int(took[id]) > 0:
+			town._yard_goods(t, str(town.items.town_item_number(str(id))), int(took[id]))
+
+	town._log(t, "the butcher stopped his %s (%s)" % [str(b.get("job", {}).get("recipe", "")).replace("_", " "), why])
+	b.erase("job")
+	town._dirty = true
+
+
+# A recipe under way: to the sea for the sea water first (filled in one visit), then to its station, craft_s x time_x game seconds a set, then
+# the products in his pack.
 func make_step(t: Dictionary, rec: Dictionary, b: Dictionary, npc: Dictionary) -> Dictionary:
 	var job: Dictionary = b.get("job", {})
 
@@ -259,12 +316,21 @@ func make_step(t: Dictionary, rec: Dictionary, b: Dictionary, npc: Dictionary) -
 		return {}
 
 	var bc: Dictionary = town.cfg.get("butcher", {})
+	var r: Dictionary = _recipe(str(job.get("recipe", "")))
+
+	if r.is_empty() or (r.get("gives", []) as Array).size() < 2:
+		_cancel_job(t, b, "no such recipe")
+		return {}
+
+	if town._now() >= float(job.get("give_up", INF)):
+		_cancel_job(t, b, "it took too long")
+		return {}
 
 	if int(job.get("filled", 0)) < int(job.get("sea", 0)):
 		var sea: Vector3 = sea_spot(t)
 
 		if sea == Vector3.INF:
-			b.erase("job")   # the sea is not known any more (the salt recipe takes nothing off the yard but its fuel)
+			_cancel_job(t, b, "no sea edge he can wade to")
 			return {}
 
 		if _far(npc, sea, 1.5):
@@ -274,7 +340,7 @@ func make_step(t: Dictionary, rec: Dictionary, b: Dictionary, npc: Dictionary) -
 			job["until"] = town._now() + float(bc.get("fill_s", 20.0)) * float(job["sea"])
 
 		if town._now() >= float(job["until"]):
-			job["filled"] = int(job["sea"])   # the bucket filled at the sea edge, a trip at a time
+			job["filled"] = int(job["sea"])
 			job.erase("until")
 
 		town._dirty = true
@@ -283,16 +349,11 @@ func make_step(t: Dictionary, rec: Dictionary, b: Dictionary, npc: Dictionary) -
 	var at: Vector3 = station_spot(t, str(job.get("work", "")))
 
 	if at == Vector3.INF:
-		at = work_spot(t)
-
-	if at == Vector3.INF:
-		b.erase("job")
+		_cancel_job(t, b, "its station is gone")
 		return {}
 
 	if _far(npc, at, 1.2):
 		return {"goal": town._via_road(rec, npc, at), "mps": 1.3}
-
-	var r: Dictionary = _recipe(str(job["recipe"]))
 
 	if not job.has("until"):
 		job["until"] = town._now() + float(r.get("craft_s", 10.0)) * float(bc.get("time_x", 60.0)) * float(job["sets"])
@@ -323,8 +384,13 @@ func station_spot(t: Dictionary, w: String) -> Vector3:
 	return town._v3(Vector2(float(at[0]), float(at[1]))) if at.size() >= 2 else Vector3.INF
 
 
-# The sea edge he fills at: the town's sea place (the first sea cell the scan found), sea_back_m back toward the town's centre.
+# The sea edge he fills at: from the town's sea place (the first sea sample the scan found, maybe some way out) back toward the centre, 1 m
+# a look, to the first spot no deeper than wade_m (an NPC does not walk into deep water); found once and kept (t.butcher_sea). INF: none.
 func sea_spot(t: Dictionary) -> Vector3:
+	if t.has("butcher_sea"):
+		var k: Array = t["butcher_sea"]
+		return town._v3(Vector2(float(k[0]), float(k[1]))) if k.size() >= 2 else Vector3.INF
+
 	var p: Array = t.get("places", {}).get("sea", [])
 
 	if p.size() < 2:
@@ -332,8 +398,24 @@ func sea_spot(t: Dictionary) -> Vector3:
 
 	var sea: Vector2 = Vector2(float(p[0]), float(p[1]))
 	var mid: Vector2 = Vector2(float(t.get("x", sea.x)), float(t.get("z", sea.y)))
-	var back: Vector2 = (mid - sea).normalized() * float(town.cfg.get("butcher", {}).get("sea_back_m", 3.0)) if mid != sea else Vector2.ZERO
-	return town._v3(sea + back)
+	var dir: Vector2 = (mid - sea).normalized() if mid != sea else Vector2.ZERO
+	var bc: Dictionary = town.cfg.get("butcher", {})
+	var at: Vector2 = sea + dir * float(bc.get("sea_back_m", 3.0))
+	var found: Array = []
+
+	for _i in int(bc.get("sea_look_m", 40)):
+		var y: Vector3 = town._v3(at)
+
+		if not town.water_depth.is_valid() or float(town.water_depth.call(y)) <= float(bc.get("wade_m", 0.5)):
+			found = [at.x, at.y]
+			break
+
+		at += dir
+
+	t["butcher_sea"] = found
+	town._dirty = true
+	return Vector3.INF if found.is_empty() else town._v3(Vector2(float(found[0]), float(found[1])))
+
 
 
 # The work spot of the built butcher's shop (its lot's work spot), Vector3.INF before it stands.

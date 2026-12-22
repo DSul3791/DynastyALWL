@@ -987,8 +987,8 @@ func _test_butcher_make(town, t: Dictionary, rec: Dictionary, npc: Dictionary, f
 	town._place_beside(t, "drying_rack")
 	check(str(t["drying_rack"]["state"]) == "build" and is_nan((fi.piece_calls.back()[1] as Vector3).y) and int(fi.piece_calls.back()[0]) == 152, "the drying rack laid on the ground beside the butcher's shop (%s)" % str(fi.piece_calls.back()))
 	var u: int = town._yard_take(t, "raw_meat", 1000)   # the yard's raw meat out of the way (the slice 1 checks above left some)
-	town._yard_goods(t, "96", 8)   # fat
-	town._yard_goods(t, "99", 5)   # plant fibre
+	town._yard_goods(t, "96", 8)   # fat (a deer's, from the pits)
+	town._camp_put(t, "plant_fibre", 11)   # the fibre pile by the fire: 4 for the candles, 6 twisted into the bucket's 2 twine
 	check(town.butcher.next_recipe(t, b).is_empty(), "no pot built: no tallow; no tallow: no candles; nothing to make (%d)" % u)
 	t["butcher_pot"] = {"state": "built", "spot": [20039.5, 5026.0]}
 	check(town.butcher.next_recipe(t, b).is_empty(), "the pot stands, but no charcoal on the yard: the tallow waits")
@@ -1005,16 +1005,21 @@ func _test_butcher_make(town, t: Dictionary, rec: Dictionary, npc: Dictionary, f
 	check(not b.has("job") and int(b["pack"].get("tallow", 0)) == 4, "4 sets of 2 fat: 4 tallow (%s)" % str(b["pack"]))
 	npc["pos"] = yard
 	town.butcher.plan(t, rec, npc)
-	check(str(b.get("job", {}).get("recipe", "")) == "tallow_candle" and int(b["job"]["sets"]) == 4 and town._yard_count(t, "tallow") == 0 and town._yard_count(t, "plant_fibre") == 1, "the 4 tallow on the yard, then candles: 4 sets of 1 tallow and 1 plant fibre (%s)" % str(b.get("job", {})))
+	check(str(b.get("job", {}).get("recipe", "")) == "tallow_candle" and int(b["job"]["sets"]) == 4 and town._yard_count(t, "tallow") == 0 and town._camp_has(t, "plant_fibre") == 7, "the 4 tallow on the yard, then candles: 4 sets of 1 tallow and 1 plant fibre off the camp pile (%s)" % str(b.get("job", {})))
+	t["butcher_shop"]["state"] = "build"
+	town.butcher.plan(t, rec, npc)
+	t["butcher_shop"]["state"] = "built"
+	check(not b.has("job") and town._yard_count(t, "tallow") == 4 and town._camp_has(t, "plant_fibre") == 7, "the shop taken down mid-job: the tallow goes back to the yard (%d); the fibre with it, to the yard" % town._yard_count(t, "tallow"))
+	town._yard_take(t, "plant_fibre", 4)
+	town._camp_put(t, "plant_fibre", 4)
 	b.erase("job")
 	town._yard_goods(t, "98", 40)   # candles at their keep
 	town._yard_goods(t, "97", 20)   # tallow at its keep
 	town._yard_goods(t, "27", 6)   # lumber
-	town._yard_goods(t, "103", 2)   # twine
 	t["places"] = {"sea": [20300.0, 5000.0, 300.0]}
 	check(str(town.butcher.next_recipe(t, b).get("row", {}).get("recipe", "")) == "sea_salt", "tallow and candles at their keep: sea salt next")
 	town.butcher.plan(t, rec, npc)
-	check(bool(b.get("bucket", false)) and town._yard_count(t, "lumber") == 0 and town._yard_count(t, "twine") == 0 and int(b["job"]["sea"]) == 10, "his own bucket made from the yard's 6 lumber and 2 twine, then 5 sets: 10 sea water to fill (%s)" % str(b.get("job", {})))
+	check(bool(b.get("bucket", false)) and town._yard_count(t, "lumber") == 0 and town._camp_has(t, "plant_fibre") == 5 and int(b["job"]["sea"]) == 10, "his own bucket made from the yard's 6 lumber and 2 twine twisted from 6 fibre, then 5 sets: 10 sea water to fill (%s)" % str(b.get("job", {})))
 	p = town.butcher.plan(t, rec, npc)
 	check(p.has("goal") and absf((p["goal"] as Vector3).x - 20297.0) < 0.01, "to the sea edge, 3 m back from the sea place (%s)" % str(p))
 	npc["pos"] = p["goal"]
@@ -1035,7 +1040,26 @@ func _test_butcher_make(town, t: Dictionary, rec: Dictionary, npc: Dictionary, f
 	town.butcher.plan(t, rec, npc)
 	check(str(b.get("job", {}).get("recipe", "")) == "cook_jerky" and town._yard_count(t, "raw_meat") == 0 and town._yard_count(t, "sea_salt") == 2 and int(b["job"]["sets"]) == 3,
 		"the salt on the yard: the raw meat is kept for jerky, not roasted: 3 sets of 2 raw meat and 1 salt at the rack (%s)" % str(b.get("job", {})))
-	b.erase("job")
+	clock += 99999.0
+	town.butcher.make_step(t, rec, b, npc)
+	check(not b.has("job") and town._yard_count(t, "raw_meat") == 6 and town._yard_count(t, "sea_salt") == 5, "a job past job_most_s ends; its meat and salt go back to the yard")
+	t["drying_rack"]["state"] = "build"
+	t["smoker"] = {"state": "built", "spot": [20039.5, 5022.0]}
+	town._yard_take(t, "charcoal", 100)
+	check(town.butcher.meat_wanted(t) == 0, "the smoker stands but there is no charcoal: no raw meat is kept for it (it is roasted)")
+	t.erase("butcher_sea")
+	town.water_depth = func(pos): return 2.0 if pos.x > 20280.0 else 0.0
+	check(absf(town.butcher.sea_spot(t).x - 20280.0) < 1.01, "the sea place 20 m out in deep water: he fills at the first wadeable spot back toward town (%s)" % str(town.butcher.sea_spot(t)))
+	town.water_depth = Callable()
+	# The fire under the pot (gate review #2830: the pot hangs over a fire): the fire beside the shop, then the pot on its spot.
+	t["butcher_fire"] = {"state": "site"}
+	town._place_beside(t, "butcher_fire")
+	check(int(fi.piece_calls.back()[0]) == 366 and str(t["butcher_fire"]["state"]) == "build", "the butcher's fire laid beside his shop (%s)" % str(fi.piece_calls.back()))
+	var fire_spot: Array = t["butcher_fire"]["spot"]
+	t["butcher_pot"] = {"state": "site"}
+	town._place_beside(t, "butcher_pot")
+	var pc: Array = fi.piece_calls.back()
+	check(int(pc[0]) == 28 and is_equal_approx((pc[1] as Vector3).x, float(fire_spot[0])) and is_equal_approx((pc[1] as Vector3).z, float(fire_spot[1])), "the pot laid on the fire's spot (%s)" % str(pc))
 
 
 class ToolItems extends FakeItems:
