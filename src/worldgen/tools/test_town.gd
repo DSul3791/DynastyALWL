@@ -773,7 +773,10 @@ func _init() -> void:
 	check(town.plan(npc).has("face"), "at the fire: eats, facing the stone")
 	var purse0: int = int(town.staff["town_1_npc3"].get("purse", 0))
 	clock = day0 + 7.0 * 3600.0
+	town.towns[0]["ledger"] = [[town._day(clock) - 4, "Old", 1, 21, 0], [town._day(clock) - 3, "Kept", 1, 21, 0]] + (town.towns[0].get("ledger", []) as Array).filter(func(row): return int(row[0]) >= town._day(clock) - 3)   # a row too old for the ledger's 3 days and one just inside them
 	town.tick(1.0)
+	var ledger_names: Array = (town.towns[0]["ledger"] as Array).map(func(row): return str(row[1]))
+	check(not ledger_names.has("Old") and ledger_names.has("Kept"), "the pay day trims the ledger to its last 3 days, so town.json does not grow a row a worker a day (%s)" % str(ledger_names))
 	check(kitchen.paid_in == 16 * 5 and int(town.staff["town_1_npc3"]["purse"]) == purse0 + 5, "7 AM: each wage pays two meals (16) to the kitchen; no inn yet, so the worker keeps the bed money 5 (%d, purse %d)" % [kitchen.paid_in, int(town.staff["town_1_npc3"]["purse"])])
 
 	# The tool rule (plan stage 6): a hire brings two stone axes and two wooden hoes. A log step wears one axe; at 0 uses it breaks. At the wage
@@ -825,11 +828,6 @@ func _init() -> void:
 	check(absf(town._pace(town.towns[0], "log") - 66.0 * 0.25) < 0.01, "no measure yet: a quarter of the full day's steps")
 	var report: String = town.admin_act("admin", Vector3(1020.0, 0.0, 1010.0))
 	check(report.contains("Day | Worker | Value of resources | Salary | Bonus") and report.contains(" | 0 | 21 | 0"), "the town report shows the pay ledger, a row a worker a day: %s" % report)
-	var ledger_was: Array = (town.towns[0]["ledger"] as Array).duplicate(true)
-	town.towns[0]["ledger"] = [[0, "Old", 1, 21, 0], [town._day(clock) - 3, "Kept", 1, 21, 0], [town._day(clock), "Today", 1, 21, 0]]
-	town._trim_ledger(town.towns[0])
-	check((town.towns[0]["ledger"] as Array).map(func(row): return str(row[1])) == ["Kept", "Today"], "the pay day trims the ledger to its last 3 days, so town.json does not grow a row a worker a day (%s)" % str(town.towns[0]["ledger"]))
-	town.towns[0]["ledger"] = ledger_was
 	var kinds_n: int = (town.towns[0]["jobs"] as Array).map(func(j): return str(j["kind"])).reduce(func(acc, k): return acc if acc.has(k) else acc + [k], []).size()
 	check(report.split("Orders: ")[1].split(".")[0].split("; ").size() == kinds_n, "the report counts the orders by kind, one entry a kind (Dave 21 Dec 2026: the list filled the screen)")
 	var works_before: Array = (town.towns[0].get("works", []) as Array).duplicate()
