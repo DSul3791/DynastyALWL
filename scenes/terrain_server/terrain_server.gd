@@ -496,6 +496,7 @@ func _ready() -> void:
 	flora.dynamic = func(home): return items.dynamic_items(home)
 	items.cut_tree = _cut_tree
 	items.strip_plant = func(chunk, id): net.flora_stripped.rpc(chunk, PackedInt32Array([id]))   # a town gatherer's pick: the plant stays, bare
+	items.fruit_plant = func(chunk, id, taken): net.flora_fruit.rpc(chunk, PackedInt32Array([id]), PackedInt32Array([taken]))   # a town gatherer's fruit pick: the tree shows less
 	items.camp_fire_on = true   # Edda and Hob's fire (data/npcs/camp.json) burns in every real world
 	@warning_ignore("confusable_local_declaration")
 	items.send_notice = func(peer, text): net.notice.rpc_id(peer, text)
@@ -3168,7 +3169,7 @@ func _plants_near(names: Array, point: Vector3, radius: float) -> Array:
 				if absf(at.x - point.x) > radius or absf(at.z - point.z) > radius or Vector2(at.x - point.x, at.z - point.z).length() > radius or gone.has(ids[n]):
 					continue
 
-				found.append([chunk, int(ids[n]), at, str(flora.placer._by_id[ids[n] >> 16]["name"])])
+				found.append([chunk, int(ids[n]), at, str(flora.placer._by_id[ids[n] >> 16]["name"]), float(plants["heights"][n])])   # the height: a fruit tree's store (fruit_left)
 
 	return found
 
