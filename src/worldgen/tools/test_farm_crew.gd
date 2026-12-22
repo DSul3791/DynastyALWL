@@ -206,6 +206,16 @@ func _farmstead(town, items, t: Dictionary, job: Dictionary) -> void:
 	var wet_spot: Dictionary = town._plan_spot(t, "farmhouse", 0)
 	town.water_depth = old_water
 	check(bool(wet_spot.get("taken", false)) and str(wet_spot.get("why", "")) == "its lot is in water", "a farmhouse spot in water is refused: Pax tries the next one (%s)" % str(wet_spot.get("why", "")))
+	town.water_depth = func(_p): return 1.0
+	var wet_barn: Dictionary = town._plan_spot(t, "barn", 0)
+	town.water_depth = old_water
+	check(bool(wet_barn.get("taken", false)) and str(wet_barn.get("why", "")) == "its lot is in water", "a barn spot in water is refused too (%s)" % str(wet_barn.get("why", "")))
+	var dry: Dictionary = town._plan_spot(t, "farmhouse", 0)
+	check(str(dry.get("why", "")) != "a player's building is near", "a dry farmhouse spot with no player building is not refused for one (%s)" % str(dry.get("why", "")))
+	items._items[990001] = {"pos": Vector3(float(dry["rect"]["x"]), 10.0, float(dry["rect"]["z"])), "struct": {"owner": "player_1"}}   # a player's building on the spot
+	var built_spot: Dictionary = town._plan_spot(t, "farmhouse", 0)
+	items._items.erase(990001)
+	check(bool(built_spot.get("taken", false)) and str(built_spot.get("why", "")) == "a player's building is near", "a farmhouse spot by a player's building is refused (%s)" % str(built_spot.get("why", "")))
 	t["works"] = ["blacksmith", "farm_fence"]
 	fjob["value_in"] = 120
 	town._farmstead_tick(t, town.cfg["farm"])
