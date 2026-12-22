@@ -1323,7 +1323,7 @@ func _probe_structure_for(id: int) -> Dictionary:
 	if str(_structure_by_state(state).get("use", "")) == "door":   # a door in a doorway (BUGLIST-002) or a fence gate: a shut one has blocks_walk; the empty frame has no use and falls through to "take down"
 		var noun: String = "door" if str(_structure_by_state(state).get("piece_kind", "")) == "door" else "gate"   # a gate was offered only "take down" before (Dave 5 Dec 2026)
 
-		if str(_structure_by_state(state).get("item", "")) == "window_shutters":   # QA #173: hung on the wall, they never block the way; the open row's look ends in _open
+		if str(_structure_by_state(state).get("attach_to", "")) == PlacementRules.SHUTTERS_ATTACH:   # QA #173: hung on the wall, they never block the way; the open row's look ends in _open
 			return {"prompt": "Press E to %s the shutters (hold E to take them down)" % ("shut" if str(_structure_by_state(state).get("look", "")).ends_with("_open") else "open"), "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 		return {"prompt": ("Press E to close the %s" if not bool(_structure_by_state(state).get("blocks_walk", false)) else "Press E to open the %s") % noun, "tap": func(): net.inventory_action.rpc_id(1, Net.ACT_USE_STRUCT, id, 0, 0, Vector3.ZERO), "hold": take_down}
 
@@ -4900,7 +4900,7 @@ func foundation_rows() -> Array:
 		# log, stone or brick piece, or anything on a thatch or wooden foundation, did not snap where the server put it).
 		var def: Dictionary = _structure_by_state(state)
 
-		if bool(def.get("foundation", false)) or bool(def.get("piece", false)) or (def.has("raft") and _world[id].get("site") == null):   # a raft's deck is a floor (server_items._foundation_rows)
+		if bool(def.get("foundation", false)) or bool(def.get("piece", false)) or str(def.get("attach_to", "")) == PlacementRules.SHUTTERS_ATTACH or (def.has("raft") and _world[id].get("site") == null):   # a raft's deck is a floor (server_items._foundation_rows)
 			rows.append({"pos": _world[id]["pos"], "state": state, "yaw": _world[id]["yaw"]})
 
 	return rows

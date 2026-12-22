@@ -2,7 +2,7 @@
 	"table": "items",
 	"format_version": 1,
 	"note": "Numbers are append-only. Never renumber or reuse a number; retire an entry with \"retired\": true and take next_number for new entries. stack = most per inventory slot. kind: material, tool, weapon, placeable. Numbers in 'tool' and 'weapon' are placeholders until skills exist. look_alikes feed inspection mode. durability = uses a tool lasts; wear is kept per inventory slot (server-owned). repair = materials one repair spends; a repair wins back half the durability. value = price of one item in COPPER (data/items/coins.json: 10 copper = 1 bronze, 10 bronze = 1 silver, 10 silver = 1 gold) (inventory sort; items without one count as 2). description: one plain line shown in the tooltip (job 75).",
-	"next_number": 1814,
+	"next_number": 1815,
 	"items": {
 		"stone": {
 			"number": 1,
@@ -8935,13 +8935,23 @@
 			},
 			"window_shutters": {
 				"number": 1738,
-				"name": "Window shutters",
-				"description": "Two board shutters on hinges. Hang them over a window; E shuts or opens them.",
+				"name": "Window shutters 2x4",
+				"description": "Two board shutters on hinges for a Window 2x4. Hang them on the window. Shut, they close the window; E shuts or opens them.",
 				"kind": "structure",
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"note": "Placed piece: row states 590 (shut) and 591 (open) (QA #173), hung free on a wall with the hammer (blueprint 465). Take-down refunds its cost."
+				"note": "Placed piece: row states 590 (shut) and 591 (open) (QA #173), hung with the hammer (blueprint 465) on a Window 2x4, on the face aimed at (attach_to shutters, Dave 22 Dec 2026 \"working shutters\"); shut, they close the window for room smoke. Take-down refunds its cost."
+			},
+			"window_shutters_2x2": {
+				"number": 1814,
+				"name": "Window shutters 2x2",
+				"description": "Two board shutters on hinges for a Window 2x2. Hang them on the window. Shut, they close the window; E shuts or opens them.",
+				"kind": "structure",
+				"stack": 1,
+				"unstackable": true,
+				"look_alikes": [],
+				"note": "Placed piece: row states 640 (shut) and 641 (open), as window_shutters for a Window 2x2 (blueprint 515). Take-down refunds its cost."
 			},
 			"tusk_mount_kit": {
 				"number": 792,
