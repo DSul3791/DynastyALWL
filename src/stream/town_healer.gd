@@ -7,7 +7,7 @@ extends RefCounted
 #   rep_a_dose standing with that person (word reaches the town through add_rep).
 # - On the cure the town funds pay pay_copper, split by the doses each player gave; empty funds pay nothing. The curer gains temple standing
 #   once a game day. Nobody gets help: well after alone_days game days. Nobody dies of it.
-# - The temple keeper (town_temple.gd "sick") or, before the temple stands, the hall answers "Is anyone sick?" with list_text.
+# - The temple keeper (town_temple.gd "sick") answers "Is anyone sick?" with list_text. Sickness starts once the temple stands.
 # Saved in the town: t.sick = {npc id: {"kind", "day", "dose": {character key: points}, "last_s"}}, t.healer_book = {character key: cures}.
 
 const CFG_PATH := "res://data/npcs/healer.json"
