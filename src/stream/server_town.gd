@@ -383,10 +383,7 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	# for our buildings as he plans them": Pax lays the plans once the town's roads are done (no longer after the yard).
 	var before: String = ""   # each after the one before it is laid out: the town hall, the inn, the pavilion over the founding stone
 
-	for w in ["town_hall", "inn", "pavilion", "warehouse"]:
-		if w == "warehouse" and not ((t.get("works", []) as Array).has("sawmill") and (t.get("works", []) as Array).has("blacksmith")):
-			break   # the warehouse after the town's sawmill and smithy stand (coordinator 20 Dec 2026, Dave's card: built from town stock)
-
+	for w in ["town_hall", "inn", "warehouse", "pavilion"]:   # laid in this order; built by the ladder (Dave 22 Dec 2026: hall, inn, sawmill, warehouse, smithy, kiln, smelter, pavilion)
 		if not t.has(w) and t.has("centre") and _roads_done(t) and (before == "" or str(t.get(before, {}).get("state", "site")) not in ["site", "placing"]):
 			t[w] = {"state": "site"}
 			_dirty = true
@@ -3042,7 +3039,7 @@ func _seek_sawmill(t: Dictionary) -> void:
 				st["site"] = int(got["id"])
 				st["site_at"] = [snappedf(at.x, 0.1), snappedf(at.y, 0.1)]
 				st["at"] = [snappedf(bank.x, 0.1), snappedf(bank.y, 0.1)]   # the workers and the sawyer stand on the bank (Lane A: the site stood in 2.8 m of water)
-				t["jobs"].append({"id": "%s_sawmill" % t["id"], "kind": "build", "name": "the sawmill", "site": int(got["id"]), "at": st["at"], "prio": int(sc.get("prio", 450)), "after": [], "stock": {}, "spare": {}})
+				t["jobs"].append({"id": "%s_sawmill" % t["id"], "kind": "build", "name": "the sawmill", "site": int(got["id"]), "at": st["at"], "prio": int(sc.get("prio", 438)), "after": [], "stock": {}, "spare": {}})
 				_order_ready(t["jobs"].back())
 				_log(t, "Pax: the sawmill site at the water by %s" % str(road["name"]))
 				return
@@ -6739,6 +6736,29 @@ func save() -> void:
 		ItemsScript._write_file(store_dir + "/" + FILE, JSON.stringify({"version": 1, "towns": towns, "staff": staff}, "\t"))
 
 
+# A town's build or lot order for one of its works, saved before the build order ladder changed (Dave 22 Dec 2026, R-NPC-TOWN-BUILD-ORDER): it
+# takes its prio from works.<w>.prio again (a lot 5 less, as _level_lot), so a saved town builds in the new order too. The sawmill's order has
+# no "works" key and a lot none either: their ids name the works.
+func _works_prio(t: Dictionary, job: Dictionary) -> void:
+	var kind: String = str(job.get("kind", ""))
+
+	if not kind in ["build", "lot"] or str(job.get("state", "")) == "done":
+		return
+
+	var id: String = str(job.get("id", ""))
+	var w: String = str(job.get("works", ""))
+
+	if kind == "lot":
+		w = id.trim_prefix("%s_" % t["id"]).get_slice("_lot", 0)
+	elif id == "%s_sawmill" % t["id"]:
+		w = "sawmill"
+
+	var wc: Dictionary = cfg.get("works", {}).get(w, {})
+
+	if wc.has("prio"):
+		job["prio"] = int(wc["prio"]) - (5 if kind == "lot" else 0)
+
+
 func _load() -> void:
 	towns = []
 	staff = {}
@@ -6769,6 +6789,7 @@ func _load() -> void:
 
 		for job in t.get("jobs", []):
 			_order_ready(job)
+			_works_prio(t, job)
 
 			if str(job["state"]) in ["claimed", "working"]:
 				job["state"] = "stopped"   # nobody holds an order across a restart: the workers take them again at their next step
