@@ -126,16 +126,22 @@ func admin_act(key: String, pos: Vector3) -> String:
 # (copper, the items.json value of the logs and stone he brought in), Salary (the base day wage), Bonus (output pay). No total column.
 func _ledger(t: Dictionary) -> String:
 	var rows: Array = []
+	_trim_ledger(t)
+
+	for row in t.get("ledger", []):
+		rows.append("%d | %s | %d | %d | %d" % [int(row[0]) + 1, str(row[1]), int(row[2]), int(row[3]), int(row[4])])
+
+	return "\nPay ledger (Day | Worker | Value of resources | Salary | Bonus):\n" + "\n".join(rows) if not rows.is_empty() else "\nPay ledger: no pay day yet."
+
+
+# The ledger keeps only its last pay.ledger_days days. Trimmed at every pay day, not only when an admin reads the report: the ledger grew
+# by a row a worker a day in town.json (save growth check, 22 Dec 2026).
+func _trim_ledger(t: Dictionary) -> void:
 	var days: int = int(cfg.get("pay", {}).get("ledger_days", 3))
 	var book: Array = t.get("ledger", [])
 
 	while book.size() > 0 and int(book[0][0]) < _day(_now()) - days:
-		book.pop_front()   # older rows go (kept small in the save)
-
-	for row in book:
-		rows.append("%d | %s | %d | %d | %d" % [int(row[0]) + 1, str(row[1]), int(row[2]), int(row[3]), int(row[4])])
-
-	return "\nPay ledger (Day | Worker | Value of resources | Salary | Bonus):\n" + "\n".join(rows) if not rows.is_empty() else "\nPay ledger: no pay day yet."
+		book.pop_front()
 
 
 func plant(key: String, pos: Vector3) -> String:
@@ -1116,6 +1122,8 @@ func tick(_delta: float) -> void:
 
 		if not t.has("ledger"):
 			t["ledger"] = []
+
+		_trim_ledger(t)   # the rows older than pay.ledger_days go before today's are added
 
 		for id in t["staff"]:
 			var rec: Dictionary = staff.get(str(id), {})
