@@ -35129,7 +35129,7 @@ func name_store(peer: int, id: int, text: String) -> void:
 		return
 
 	if not _same_side(str(it["struct"].get("owner", "")), str(_peer_key.get(peer, ""))):
-		_say(peer, "Only the owner can name this.")
+		_say(peer, "Only the owner or their clan can name this.")
 		return
 
 	var clean: String = clean_store_name(text)
