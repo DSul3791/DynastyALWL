@@ -147,7 +147,9 @@ Dave: "make sure things are built in the correct order from now on". The rule an
 | 460 (lot 455) | Pavilion | Unlocks nothing. |
 | 477, 478 | Improved smithy, Improved smelter | Money first (upgrade_days). |
 | 484 (lot 479) | Gatherer's shop (`works.gatherer_shop`, Shop (rustic) type B) | Food for the baker, the inn and the winter store. After the iron tier: the hall waits for its metal windows (rule 1). |
-| 488 (lot 483) | Baker's shop (`works.baker_shop`, type C) | Bread and pottage for the inn. The farm (485) and the hunter's and butcher's shops (486, 487) come in later stages. |
+| 486 (lot 481) | Hunter's shop (`works.hunter_shop`, type B) | Tom hires the hunter once it stands (snare line). |
+| 487 (lot 482) | Butcher's shop (`works.butcher_shop`, type C) | Tom hires the butcher once it stands; the hunter's catch waits for him. |
+| 488 (lot 483) | Baker's shop (`works.baker_shop`, type C) | Bread and pottage for the inn. The farm (485) comes in a later stage. |
 | 500 and up | Logging and the log haul of each piece | Endless: logging cycles. |
 | 590 and up | Drop-off sites before the wagon is planned | Until then nothing loads there. |
 
@@ -430,6 +432,15 @@ The town brings in wood, stone, flint, iron, copper and tin, and sells them to t
 - After the round he carries the catch to the yard goods piles. The butcher (T4b) will cut it.
 - Pay by output: `pay.base_copper` a day, `hunt.spot_copper` (1) for each spot of his round, `hunt.catch_copper` (4) for each catch.
 - Code: `src/stream/town_hunt.gd`; server_items `crew_snare_set` / `crew_snare_check`; server_trails `worn_cells`.
+
+**Town butcher (Town trades design T4b, slice 1, 22 Dec 2026; numbers in town.json "butcher" are thread picks, open to Dave):**
+
+- Tom hires the butcher when the butcher's shop (`works.butcher_shop`) stands and the funds hold 3 days of wages. The butcher gets the skilled wage (60).
+- On shift he takes up to 5 whole catches from the yard and carries them to his shop's work spot.
+- He dresses each catch there: 300 game seconds a carcass.json blow. The parts are the carcass.json rolls, as a player's knife gets them.
+- He roasts the raw meat at the town fire (cooking.json: raw meat into roast meat), 240 game seconds a piece. Raw meat does not keep.
+- He carries the roast meat and the other parts (hide, bone, sinew, fur, feathers) to the yard goods piles.
+- Later slices: jerky, smoked meat, tallow, candles, sea salt. Code: `src/stream/town_butcher.gd`.
 
 ## Founding stone and town management (later stage)
 

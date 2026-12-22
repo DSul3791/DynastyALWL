@@ -15,6 +15,7 @@ const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file: whole-file writes
 const SurveyLine := preload("res://src/shared/survey_line.gd")   # the log section's planting grid: distance from the road
 const HuntScript := preload("res://src/stream/town_hunt.gd")   # the town hunter (Town trades design T4a)
+const ButcherScript := preload("res://src/stream/town_butcher.gd")   # the town butcher (Town trades design T4b)
 const CFG_PATH := "res://data/npcs/town.json"
 const TALK_PATH := "res://data/npcs/town_talk.json"   # the staff's talk by role (Dave 21 Dec 2026: "Hello Friend", simple scripts for their roles)
 const FLORA_PATH := "res://data/tables/flora.json"   # the tree species: what the loggers may cut (_may_cut)
@@ -52,9 +53,11 @@ var _find_frame: int = -1       # the process frame of the last gather search (o
 
 
 var hunt = HuntScript.new()
+var butcher = ButcherScript.new()
 
 
 func setup(dir: String) -> void:
+	butcher.town_ref = weakref(self)
 	hunt.town_ref = weakref(self)   # weak: the town and its hunt object do not hold each other
 	store_dir = dir
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CFG_PATH)) if FileAccess.file_exists(CFG_PATH) else null
@@ -204,18 +207,19 @@ func _has_role(t: Dictionary, role: String) -> bool:
 	return false
 
 
-# The town hunter (Town trades design T4a): Tom hires him once the works in hunt.after_works stand and the funds hold hunt.hire_days of wages.
-func _hire_hunter(t: Dictionary) -> void:
-	var hc: Dictionary = cfg.get("hunt", {})
-	var ready: bool = not hc.is_empty() and not _has_role(t, "hunter") and int(t.get("funds_copper", 0)) >= _wages_a_day(t) * int(hc.get("hire_days", 3))
+# A tradesperson of the town (Town trades design T4: the hunter, the butcher): Tom hires one once the works in cfg[key].after_works stand
+# and the funds hold cfg[key].hire_days of wages.
+func _hire_trade(t: Dictionary, role: String, key: String) -> void:
+	var hc: Dictionary = cfg.get(key, {})
+	var ready: bool = not hc.is_empty() and not _has_role(t, role) and int(t.get("funds_copper", 0)) >= _wages_a_day(t) * int(hc.get("hire_days", 3))
 
-	for w in hc.get("after_works", ["hunter_shop"]):
+	for w in hc.get("after_works", []):
 		ready = ready and (t.get("works", []) as Array).has(str(w))
 
 	if not ready:
 		return
 
-	if not _hire_role(t, "hunter").is_empty() and roster_changed.is_valid():
+	if not _hire_role(t, role).is_empty() and roster_changed.is_valid():
 		roster_changed.call()
 
 
@@ -309,7 +313,8 @@ func _hire_next(t: Dictionary, now: float) -> void:
 	var guard: Dictionary = _hire_role(t, "guard") if _yard_done(t) and _role_count(t, "guard") < _guards_needed(t) \
 			and int(t.get("funds_copper", 0)) >= _wages_a_day(t) * int(cfg.get("guards", {}).get("hire_days", 3)) else {}
 
-	_hire_hunter(t)
+	_hire_trade(t, "hunter", "hunt")
+	_hire_trade(t, "butcher", "butcher")
 
 	if (t.get("works", []) as Array).has("warehouse") and not _has_role(t, "keeper") and int(t.get("funds_copper", 0)) >= _wages_a_day(t):
 		var keeper: Dictionary = _hire_role(t, "keeper")   # the warehouse keeper sorts the small goods into the crates
@@ -778,6 +783,12 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 
 		if not hunting.is_empty():
 			return hunting   # his snare line (town_hunt.gd)
+
+	if str(rec["role"]) == "butcher" and paid_today(str(rec["id"])):
+		var cutting: Dictionary = butcher.plan(town_of(str(rec["town"])), rec, npc)
+
+		if not cutting.is_empty():
+			return cutting   # the hunter's game dressed and roasted (town_butcher.gd)
 
 	if str(rec["role"]) == "keeper":
 		var desk: Vector3 = _desk_at(town_of(str(rec["town"])))
