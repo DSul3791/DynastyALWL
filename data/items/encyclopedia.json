@@ -2150,6 +2150,7 @@
 				"Used in Primitive fish trap",
 				"Used in Primitive fishing rod",
 				"Used in Quill arrows",
+				"Used in Riding saddle",
 				"Used in River net",
 				"Used in Sap tap",
 				"Used in Scarecrow",
@@ -5722,6 +5723,7 @@
 				"Used in Leather - Apron",
 				"Used in Leather - Belt",
 				"Used in Leather - Boots",
+				"Used in Leather - Bridle",
 				"Used in Leather - Broad-brim hat",
 				"Used in Leather - Cap",
 				"Used in Leather - Gloves",
@@ -5737,6 +5739,7 @@
 				"Used in Logging bridle",
 				"Used in Ornate - Chair",
 				"Used in Quality - Backpack",
+				"Used in Riding saddle",
 				"Used in Stealthy leather - Boots",
 				"Used in Stealthy leather - Cap",
 				"Used in Stealthy leather - Gloves",
@@ -6630,6 +6633,30 @@
 				"Make at the Wooden - Workbench: 2 Rope, 1 Leather."
 			],
 			"used_for": [],
+			"obtainable_now": true
+		},
+		"riding_saddle": {
+			"name": "Riding saddle",
+			"kind": "gear",
+			"description": "A leather saddle on a wooden tree. Seats a rider.",
+			"how_to_get": [
+				"Make at the Leatherworking table: 4 Leather, 4 Leather strap, 2 Wool cloth, 2 Stick. Keep 1 Knife in your pack (not used up)."
+			],
+			"used_for": [
+				"Put on a tame horse or donkey with a Leather - Bridle (hold E on it, Riding)."
+			],
+			"obtainable_now": true
+		},
+		"leather_bridle": {
+			"name": "Leather - Bridle",
+			"kind": "gear",
+			"description": "A leather bridle with reins and a bit, for riding.",
+			"how_to_get": [
+				"Make at the Leatherworking table: 1 Leather, 3 Leather strap, 1 Copper nails. Keep 1 Knife in your pack (not used up)."
+			],
+			"used_for": [
+				"Put on a tame horse or donkey with a Riding saddle (hold E on it, Riding)."
+			],
 			"obtainable_now": true
 		},
 		"rake": {
@@ -7548,6 +7575,7 @@
 				"Used in Iron - Mail chausses",
 				"Used in Leather - Apron",
 				"Used in Leather - Boots",
+				"Used in Leather - Bridle",
 				"Used in Leather - Broad-brim hat",
 				"Used in Leather - Cap",
 				"Used in Leather - Gloves",
@@ -7557,6 +7585,7 @@
 				"Used in Leather - Shoes",
 				"Used in Leather - Trousers",
 				"Used in Leather tool roll",
+				"Used in Riding saddle",
 				"Used in Snowshoes",
 				"Used in Stealthy leather - Boots",
 				"Used in Stealthy leather - Cap",
@@ -8930,6 +8959,7 @@
 			"used_for": [
 				"Used in Leather - Soft boots",
 				"Used in Ornate - Chair",
+				"Used in Riding saddle",
 				"Used in Tabard (wool)",
 				"Used in Wool - Cap",
 				"Used in Wool - Cloak",
@@ -16136,6 +16166,7 @@
 				"Used in Good fish trap",
 				"Used in Good fishing rod",
 				"Used in Large gardening plot",
+				"Used in Leather - Bridle",
 				"Used in Medium gardening plot",
 				"Used in Quality - Backpack",
 				"Used in Raised cistern",

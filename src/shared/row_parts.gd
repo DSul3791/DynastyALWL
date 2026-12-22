@@ -13,14 +13,14 @@ extends RefCounted
 
 const BUDGET := 1200          # bytes of rows in one part: under ENet's 1392 with the RPC's own bytes (method, server ms, part, parts) on top
 const RESTART_MS := 10000     # a batch this far older than the newest is a restarted server's clock, not a late part
-const ROW_MAX := 132          # bytes of the biggest animal row today (six fields, a dog foe, a plan, a health share): up to 9 always fit
+const ROW_MAX := 140          # bytes of the biggest animal row today (six fields, a dog foe, a plan, a saddle flag, a health share): up to 8 always fit
 
 
 static func split(rows: Array, budget: int = BUDGET) -> Array:
 	if rows.size() * ROW_MAX + 8 <= budget or var_to_bytes(rows).size() <= budget:
 		return [rows]   # nearly always: no size check for a few rows, one for the whole batch
 
-	# Too big: parts of as many rows as always fit (9 at the 1200-byte budget), so no row is measured (the soak on Lane B, 26 Nov 2026:
+	# Too big: parts of as many rows as always fit (8 at the 1200-byte budget), so no row is measured (the soak on Lane B, 26 Nov 2026:
 	# measuring each row cost 17 us for 15 rows, 25 us for 30). A part or so more than packing them tight, a few dozen bytes each.
 	var per: int = maxi(int(float(budget - 8) / float(ROW_MAX)), 1)
 	var parts: Array = []

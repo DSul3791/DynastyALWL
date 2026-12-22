@@ -8,6 +8,7 @@ const StaticProvider := preload("res://src/stream/static_provider.gd")
 const Router := preload("res://src/stream/dialogue_router.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file and restore_missing: whole-file saves (a hard stop never tears one)
 const SkillWeb := preload("res://src/shared/skill_web.gd")   # NOT_READY: a trainer's "not ready yet"
+const BanditsScript := preload("res://src/stream/server_bandits.gd")   # way_words: "about 1.5 km north" (inn_rumour)
 
 const TALK_RANGE_M := 4.5
 const PACE_MSEC := 250
@@ -21,6 +22,7 @@ var router
 var trade                    # ServerTrade: {"open_shop": true} opens the NPC's shop
 var inn_room: Callable       # (peer, npc id) -> what the innkeeper says: {"inn_room": true} rents a bed at the town's inn (ServerTown.inn_room)
 var _line_over: String = ""  # an effect's own answer, said in place of the node's text (_apply)
+var _rumours: Dictionary = {}   # town.json inn_staff.rumours, read once (inn_rumour)
 var hour_now: Callable
 var send_say: Callable      # (peer, npc_id, name, text, voice_id, choices PackedStringArray, ends bool)
 var refuse: Callable        # (peer, npc id, strict) -> "" or what a goblin tribe member says instead of talking (server_tribes.gd refuse; may be invalid)
@@ -231,6 +233,12 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 		elif e.has("inn_room"):
 			if inn_room.is_valid():
 				_line_over = str(inn_room.call(peer, npc_id))   # the innkeeper says what came of it in place of the node's text
+		elif e.has("inn_rumour"):   # G17 inn life: the innkeeper's "Any news?" (inn_rumour)
+			if npcs.npcs.has(npc_id):
+				var heard: String = inn_rumour(key, npcs.npcs[npc_id]["pos"])
+
+				if heard != "":
+					_line_over = heard   # else the node's own "No news today."
 		elif e.has("wanted_order"):   # today's jobs (shops.json or bounties.json wanted_orders): fill those the pack holds, hear the rest
 			if trade != null:
 				for said in trade.wanted_order(peer, npc_id):
@@ -280,3 +288,68 @@ func _save() -> void:
 		return
 
 	ItemsScript._write_file(_dir + "/npc_flags.json", JSON.stringify({"version": 1, "players": _flags}), false)   # whole to a .tmp, then moved over
+
+
+# G17 inn life, slice 1 (TODO.md Gameplay loops G17, 22 Dec 2026; Dave 22 Dec 2026 "start on the new fun stuff ... you make all decisions
+# for me"; not the G-19 AI rumour rail, which waits for Dave). The innkeeper at `post` tells player `key` one rumour a game day, from the
+# rumours known there: town.json inn_staff.rumours metals (the nearest source of that ore within ore_far_m, not nearer than ore_near_m) and
+# the nearest ruin. The day's one is (game day + the key's hash) mod how many are known, so each day moves on to the next. Nothing is saved
+# (the bandit camp is left out: naming one claims its site, server_bandits.gd point_out). "" = no news.
+func inn_rumour(key: String, post: Vector3) -> String:
+	var cfg: Dictionary = _rumour_cfg()
+	var known: Array = []
+
+	for metal in cfg.get("metals", []):
+		known.append(_ore_rumour(cfg, str(metal), post))
+
+	known.append(_ruin_rumour(post))
+	known = known.filter(func(line): return line != "")
+
+	if known.is_empty():
+		return ""
+
+	var day: int = int(items._game_day()) if items != null else 0
+	return str(known[posmod(day + key.hash(), known.size())])
+
+
+func _ore_rumour(cfg: Dictionary, metal: String, post: Vector3) -> String:
+	var rc = items.resource_context if items != null else null
+
+	if rc == null:
+		return ""
+
+	var here: Vector2 = Vector2(post.x, post.z)
+	var near: float = float(cfg.get("ore_near_m", 150.0))
+	var deposits: Array = rc.get("deposits")
+	var best: Vector2 = Vector2(INF, INF)
+
+	for n in rc.call("deposits_near", post.x, post.z, float(cfg.get("ore_far_m", 3000.0))):
+		var d: Dictionary = deposits[n]
+		var at: Vector2 = Vector2(float(d["x"]), float(d["z"]))
+
+		if str(d["metal"]) == metal and here.distance_to(at) >= near and here.distance_to(at) < here.distance_to(best):
+			best = at
+
+	if best.x == INF:
+		return ""
+
+	return str(cfg.get("ore_line", "Miners at the bar say there is %s ore %s.")) % [metal, BanditsScript.way_words(here, best)]
+
+
+func _ruin_rumour(post: Vector3) -> String:
+	if ruins == null:
+		return ""
+
+	var line: String = str(ruins.where_line(post))
+	return "" if line.begins_with("I know of no") else line
+
+
+func _rumour_cfg() -> Dictionary:
+	if _rumours.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/town.json"))
+
+		if typeof(parsed) == TYPE_DICTIONARY:
+			_rumours = parsed.get("inn_staff", {}).get("rumours", {})
+
+	return _rumours
+
