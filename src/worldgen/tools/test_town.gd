@@ -1366,24 +1366,31 @@ func _init() -> void:
 	var trip: Array = []
 	var follows_was: int = wet.follows
 
-	for _n in 7:
+	for _n in 120:   # the loops (one-way, round the ring) give the drive many goals on the way: one "goal" a leg in `trip`
+		if trip.size() >= 6:
+			break
+
 		var p: Dictionary = scan_town._drive(st, cnpc, wagon_job)
 
 		if p.has("goal"):
-			trip.append("goal")
+			if trip.is_empty() or str(trip.back()) != "goal":
+				trip.append("goal")
+
 			cnpc["pos"] = p["goal"]
 			wet.wagon_pos = p["goal"]   # the wagon came along behind him
 		else:
 			trip.append("work" if bool(p.get("work", false)) else "wait")
 
-		if trip.size() == 1:
+		if _n == 0:
 			check(wet.follows == follows_was and not wagon_job.has("hitched"), "far from the wagon the carter walks up to it; it does not come to him")
 
-		if trip.size() == 3:
+		if trip.size() == 2 and str(trip.back()) == "work" and not bool(wagon_job.get("checked_load", false)):
+			wagon_job["checked_load"] = true
 			check(int(wagon_job["cargo"].get("3", 0)) == 100 and int(wagon_job["cargo"].get("41", 0)) == 10 and bool(wagon_job.get("full", false)) and (site["res"] as Dictionary).is_empty(),
 				"one material a load: all 100 stones (200 kg) first, filled up with 10 copper ore to 300 kg; full, it leaves its spot (%s)" % str(wagon_job["cargo"]))
 
-	check(trip == ["goal", "goal", "work", "goal", "work", "goal", "wait"] and int(st.get("wagon_loads", 0)) == 1 and int(wet.piles[int(st["yard"]["piles"]["3"])]) == yard_stone + 100
+	wagon_job.erase("checked_load")
+	check(trip == ["goal", "work", "goal", "work", "goal", "wait"] and int(st.get("wagon_loads", 0)) == 1 and int(wet.piles[int(st["yard"]["piles"]["3"])]) == yard_stone + 100
 		and int(wagon_job["cargo"].get("41", 0)) == 10 and int(site["held"]["41"]) == 0 and (site["res"] as Dictionary).size() == 1,
 		"to the wagon, out to the site, load, back to the yard, unload; out again: copper first this time, and with only 100 kg there it waits at its spot until full (%s)" % str(trip))
 	if (st["yard"]["piles"] as Dictionary).has("41"):
