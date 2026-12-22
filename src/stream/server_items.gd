@@ -1736,8 +1736,8 @@ func drop_in_world(number: int, count: int, position: Vector3, item_wear: int = 
 				near["left"] = maxf(PILE_LIFETIME_S if int(near["count"]) >= PILE_MIN else WORLD_ITEM_LIFETIME_S, maxf(lifetime_s, float(near["left"]) if float(near["left"]) > 1.0e8 else 0.0))   # a never-expiring heap (crafted overflow, a cleared piece's leavings) stays so
 				_tick_ageing(id)   # a kept pile passes here too and stays kept (left over 1e8, so _expire_items skips it); the call only lists it
 
-				if by != "":
-					near["by"] = by   # the last player to add to it (goblin gifts, a stray's food; saved, by_rows)
+				if by != "" and not _town_owned(near):
+					near["by"] = by   # the last player to add to it (goblin gifts, a stray's food; saved, by_rows). A town's pile stays the town's.
 
 				_dirty = true
 				count -= added
@@ -5446,7 +5446,9 @@ func _join_aimed_log(peer: int, number: int, count: int, aim: int, item_inst: Di
 	pile["wear"] = 0   # one wear per record: a pile is not worn
 	pile.erase("world")   # a player's logs on it: it is the players' pile now (the world reset takes it)
 	pile["left"] = maxf(float(pile["left"]), PILE_LIFETIME_S)   # a never-expiring record (over 1e8) stays so
-	pile["by"] = key_of(peer)
+	if not _town_owned(pile):
+		pile["by"] = key_of(peer)   # a town's pile stays the town's: a player's log on it is the town's now (else the town loses its yard pile)
+
 	_dirty = true
 	_goal_event(peer, "log_piled")
 	return added
@@ -7975,6 +7977,11 @@ func crew_pile_logs(pile_id: int, at: Vector3, number: int, count: int, rot_y: f
 	_road_fresh.append(id)
 	_road_near.append(_items[id]["pos"])
 	return id
+
+
+# A town's own pile or drop ("by" is a town id, "town_<n>", server_town.gd). Player keys are hex (character_keys.gd), never "town_".
+static func _town_owned(it: Dictionary) -> bool:
+	return str(it.get("by", "")).begins_with("town_")
 
 
 # How many a town's pile holds (0: gone or not the town's).
