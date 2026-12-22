@@ -1,5 +1,5 @@
 {
-	"note": "Inspect texts for the gathered items (data/items/gathered.json). tools/gen_gathered_items.py merges them in; the first-hour ALWAYS_KNOWN texts in the generator win. Add a line here when a new gathered item appears.",
+	"note": "Inspect texts for the gathered items (data/items/gathered.json). tools/gen_gathered_items.py merges them in. tools/sync_text_sources.py keeps them equal to gathered.json (a hand edit there is copied back here). Add a line here when a new gathered item appears.",
 	"descriptions": {
 		"acorns": "Oak nuts, bitter raw. Soaked and mashed they make a poor but filling food.",
 		"aloe_gel": "Cool clear gel from a split aloe leaf. Soothes burns and sun-reddened skin.",
