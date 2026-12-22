@@ -37,6 +37,19 @@ func _init() -> void:
 	var none: Dictionary = {}
 	check(int(cfg.get("version", 0)) == 2, "skills.json is version 2")
 	check(Web.validate(cfg).is_empty(), "the graph validates: %s" % str(Web.validate(cfg)))
+	# Player skill titles (R-SKILLS-TITLES, Dave 22 Dec 2026): the trade skill with the most trainings names you.
+	check(Web.title(cfg, {}) == "", "no training: no title")
+	check(Web.title(cfg, {"woodcutting": {"t": 1}}) == "Woodsman" and Web.title(cfg, {"woodcutting": {"t": 3}}) == "Master Woodsman", "one training = Woodsman, three = Master Woodsman")
+	check(Web.title(cfg, {"swordplay": {"t": 3}, "jumping": {"t": 2}}) == "", "weapons and athletics give no trade title")
+	check(Web.title(cfg, {"cooking": {"t": 1}, "mining": {"t": 2}}) == "Expert Miner", "the most trainings wins: Expert Miner over Cook")
+	check(Web.title(cfg, {"cooking": {"t": 1, "p": Web.units_for(cfg, "cooking", 40.0)}, "fishing": {"t": 1}}) == "Cook", "a tie goes to the higher skill")
+	var trade: Array = []
+
+	for id in cfg["skills"]:
+		if str(cfg["skills"][id].get("title", "")) != "":
+			trade.append(str(id))
+
+	check(trade.size() == 11 and not trade.has("swordplay") and not trade.has("jumping"), "11 trade skills carry a title noun (%s)" % str(trade))
 	var g: Dictionary = Web.graph(cfg)
 	check(int(g["depth"]["athletics"]) == 0 and int(g["depth"]["jumping"]) == 1 and int(g["depth"]["rapier"]) == 3 and int(g["depth"]["parry"]) == 4 and int(g["depth"]["rapier_master"]) == 4, "depth counts generations from the roots (rapier %d)" % int(g["depth"]["rapier"]))
 	check(g["order"].find("fighting") < g["order"].find("swordplay") and g["order"].find("swordplay") < g["order"].find("rapier"), "parents come before children")
@@ -285,10 +298,14 @@ func _init() -> void:
 
 	check(wood.size() == 9 and int(wood[5]) == 1 and int(wood[7]) >= 0 and int(wood[7]) <= 99, "a skill row carries the percent to the next level (%s)" % str(wood))
 	check(wood.size() == 9 and int(wood[8]) < 100 and int(wood[8]) > 0, "and what is left of today's gain after practising (%s)" % str(wood))
+	var retold: Array = []
+	items.retitle = func(p): retold.append([p, items.title_of(p)])
+	check(items.title_of(1) == "", "no training in a trade skill: no title (R-SKILLS-TITLES)")
 	check(items.train_skill(1, "woodcutting") == Web.NOT_READY, "the server refuses a training under 24 (Dave 3 Dec 2026)")
 	items._characters["skill-key-0001"]["skills"]["woodcutting"]["p"] = Web.units_for(cfg, "woodcutting", 24.0)
 	check(items.train_skill(1, "woodcutting") == "", "and trains it at 24")
 	check(absf(Web.effective(cfg, "woodcutting", items._characters["skill-key-0001"]["skills"]) - 25.0) < 0.01, "and it reads 25 after")
+	check(not retold.is_empty() and retold[-1] == [1, "Woodsman"], "a passed training sends the new title to the players list (%s)" % str(retold))
 	items._dirty = true
 	items.save()
 	var again = make(dir, clock)

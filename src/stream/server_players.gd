@@ -39,8 +39,9 @@ const SWING_ACTS := [Net.ACT_HIT, Net.ACT_MINE, Net.ACT_PROCESS, Net.ACT_DIG, Ne
 
 var items                          # ServerItems: peer_ids, position_of, stance_of, fainted_of, fishing_float, held_number, worn_of, is_swimming, carries_log, sleeping_of, left_hand_number, hand_flags, torch_burning
 var send_rows: Callable            # (peer, ids PackedInt32Array, positions PackedVector3Array, yaws PackedFloat32Array, states PackedByteArray, held PackedInt32Array, times PackedInt32Array, left PackedInt32Array, more PackedByteArray, cast PackedInt32Array)
-var send_look: Callable            # (to peer, about peer, name, body, code, worn PackedInt32Array)
+var send_look: Callable            # (to peer, about peer, name (+ "\n" + trade title when there is one), body, code, worn PackedInt32Array)
 var send_flight: Callable          # (to peer, item number, from, velocity, burning): flight_seen (159)
+var title_of: Callable             # (peer) -> the trade title (R-SKILLS-TITLES, SkillWeb.title), "" for none; sent as a second name line
 var now_ms: Callable = func() -> int: return Time.get_ticks_msec()
 
 var _looks: Dictionary = {}        # peer -> [name, body, code]
@@ -49,6 +50,7 @@ var _report_ms: Dictionary = {}    # peer -> server ms of its latest position re
 var _move: Dictionary = {}         # peer -> [last reported position, its send time on the client's own timeline (s), offset ms, arrival ms, stamp ms]
 var _worn_sent: Dictionary = {}    # peer -> the worn numbers last told to everyone
 var _look_ms: Dictionary = {}      # peer -> server ms of its last accepted look
+var _title_sent: Dictionary = {}   # peer -> the title last told to everyone
 var _sent: Dictionary = {}         # receiver -> [newest row ms sent, ids sent, ms sent]
 var _swings: Dictionary = {}       # peer -> [swing count mod 8, server ms of the latest]
 var _meals: Dictionary = {}        # peer -> eats and drinks mod 8
@@ -89,7 +91,7 @@ static func clean_name(raw: String) -> String:
 
 	for i in raw.length():
 		var c: int = raw.unicode_at(i)
-		out += " " if c < 32 or c == 127 else raw[i]
+		out += " " if c < 32 or c == 127 or c == 0x85 or c == 0x2028 or c == 0x2029 else raw[i]   # no second line: that line is the title's
 
 	return out.strip_edges().left(NAME_MAX)
 
@@ -186,6 +188,7 @@ func forget(peer: int) -> void:
 	_worn_sent.erase(peer)
 	_sent.erase(peer)
 	_look_ms.erase(peer)
+	_title_sent.erase(peer)
 
 
 func look_of(peer: int) -> Array:
@@ -365,9 +368,20 @@ static func _cell_of(pos: Vector3) -> Vector2i:
 	return Vector2i(floori(pos.x / NEAR_M), floori(pos.z / NEAR_M))
 
 
+# The trade title changed (a training, a practised skill overtaking another): everyone is told again, at once. Called on each skills send.
+func retitle(peer: int) -> void:
+	if _looks.has(peer) and _title(peer) != str(_title_sent.get(peer, "")):
+		_tell_all(peer)
+
+
+func _title(peer: int) -> String:
+	return str(title_of.call(peer)) if title_of.is_valid() else ""
+
+
 func _tell_all(about: int) -> void:
 	var numbers: PackedInt32Array = PackedInt32Array(items.worn_of(about)) if items != null else PackedInt32Array()
 	_worn_sent[about] = numbers
+	_title_sent[about] = _title(about)
 
 	for peer in _looks:
 		if peer != about:
@@ -380,4 +394,5 @@ func _tell(to: int, about: int) -> void:
 
 	var look: Array = _looks[about]
 	var numbers: PackedInt32Array = _worn_sent.get(about, PackedInt32Array(items.worn_of(about)) if items != null else PackedInt32Array())
-	send_look.call(to, about, str(look[0]), str(look[1]), str(look[2]), numbers)
+	var title: String = str(_title_sent.get(about, "")) if _title_sent.has(about) else _title(about)
+	send_look.call(to, about, str(look[0]) + ("\n" + title if title != "" else ""), str(look[1]), str(look[2]), numbers)   # the title as a second line (R-SKILLS-TITLES)

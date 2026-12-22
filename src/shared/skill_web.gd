@@ -294,6 +294,36 @@ static func _feed_up(cfg: Dictionary, skill: String, amount: float, attrs: Dicti
 		_feed_up(cfg, str(p), part * float(cfg["system"].get("feed_ratio", 0.4)), attrs, records, difficulty, now_s)
 
 
+# Player skill titles (R-SKILLS-TITLES, Dave 22 Dec 2026: "they can come when you pass training for each level. Based on whichever skill is
+# the highest of the trade skills"). The trade skills are the ones with a "title" noun in skills.json. The title skill is the one with the
+# most trainings passed ("t"), then the higher value, then the first in skills.json. 1 training = "Woodsman", 2 = "Expert Woodsman",
+# 3 = "Master Woodsman" (the trainer ranks' words). No training in a trade skill: "".
+const TITLE_RANKS := ["", "Expert ", "Master "]
+
+
+static func title(cfg: Dictionary, records: Dictionary) -> String:
+	var best: String = ""
+	var best_t: int = 0
+	var best_v: float = -1.0
+
+	for skill in cfg.get("skills", {}):
+		var noun: String = str((cfg["skills"][skill] as Dictionary).get("title", ""))
+		var record: Variant = records.get(skill, {})
+		var t: int = int((record as Dictionary).get("t", 0)) if typeof(record) == TYPE_DICTIONARY else 0
+
+		if noun == "" or t <= 0 or t < best_t:
+			continue
+
+		var v: float = effective(cfg, str(skill), records)
+
+		if t > best_t or v > best_v:
+			best = noun
+			best_t = t
+			best_v = v
+
+	return "" if best == "" else str(TITLE_RANKS[clampi(best_t, 1, TITLE_RANKS.size()) - 1]) + best
+
+
 # --- Training (a teacher or trainer calls this later; step A only provides it) ---
 
 # Why this skill cannot be trained to its next level now ("" when it can). `teacher` is the teacher's effective value, or -1

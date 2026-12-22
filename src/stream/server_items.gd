@@ -175,6 +175,7 @@ var cave_scatter: Callable     # (cell Vector2i, cell_m) -> PackedFloat32Array, 
 var world_seed: int = 0
 var rain_now: Callable         # () -> rain strength 0 to 1 over the world now; set by the server scene
 var send_notice: Callable      # (peer, text)
+var retitle: Callable          # (peer) server_players.gd retitle: told on each skills send, so a changed trade title reaches the others
 var yaw_of: Callable           # (peer) -> the body's facing, rotation.y radians (server_players.gd yaw_of); a raised shield guards the way it faces
 var send_marker_done: Callable # (peer, Vector3): a road marker is reached or dropped, the client takes its flag down
 var send_survey_refused: Callable # (peer, Vector3): a survey marker was refused; the client's line goes on from this, the survey's last kept marker
@@ -3757,6 +3758,11 @@ func admin_set_skill(peer: int, index: int, value: int) -> void:
 	_sync_skills(peer, true)
 
 
+# This player's trade title (R-SKILLS-TITLES, SkillWeb.title): "" for none or no character. server_players.gd sends it under the name.
+func title_of(peer: int) -> String:
+	return SkillWeb.title(_skills_cfg, _skill_records(peer)) if _characters.has(_peer_key.get(peer, "")) else ""
+
+
 func _sync_skills(peer: int, force: bool) -> void:
 	if not send_skills.is_valid() or not _characters.has(_peer_key.get(peer, "")):
 		return
@@ -3765,6 +3771,9 @@ func _sync_skills(peer: int, force: bool) -> void:
 
 	if not force and now < int(_skills_send_in.get(peer, 0)):
 		return
+
+	if retitle.is_valid():
+		retitle.call(peer)   # R-SKILLS-TITLES: the others see a changed trade title (server_players.gd retitle tells only on a change)
 
 	var records: Dictionary = _skill_records(peer)
 	var attrs: Dictionary = attributes_of(peer)
