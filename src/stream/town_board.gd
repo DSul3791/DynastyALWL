@@ -25,6 +25,7 @@ var town:   # ServerTown
 var _pages: Dictionary = {}   # peer -> {"id": board talk id, "t": town id, "list": [entries], "at": -1 (the list) or the entry shown}
 var _last: Dictionary = {}    # peer -> msec of the last request
 var _named: Dictionary = {}   # sign id -> true: named this run (the name is not saved for a sign, so it is set again after a restart)
+var _family = null   # the town's news lines (town_family.gd): ServerTown's own `family` when it has one, else this board's own reader
 
 
 func _init(host) -> void:
@@ -564,9 +565,10 @@ func _entries(t: Dictionary) -> Array:
 	return out
 
 
-# The notices, as one text: Hob's and Edda's work, the tame-horse buyer when her pen has room, the posters of built buildings.
+# The notices, as one text: the town's news (town_family.gd t.news: houses paid off, later weddings and births), newest first; Hob's and
+# Edda's work, the tame-horse buyer when her pen has room, the posters of built buildings.
 func notices(t: Dictionary, peer: int) -> Array:
-	var out: Array = []
+	var out: Array = _news(t)
 
 	for row in _bc().get("listed", []):
 		out.append(str(row.get("text", "")))
@@ -581,6 +583,13 @@ func notices(t: Dictionary, peer: int) -> Array:
 			out.append(str(_bc()["posters"][w]).replace("{town}", str(t.get("name", "the town"))))
 
 	return out
+
+
+func _news(t: Dictionary) -> Array:
+	if _family == null:
+		_family = town.get("family") if town.get("family") != null else preload("res://src/stream/town_family.gd").new(town)
+
+	return _family.news_lines(t)
 
 
 # Dave 22 Dec 2026: "tame a horse for such and such for x amount reward". The beast master buys a tame horse led to her (server_beasts.sell):
