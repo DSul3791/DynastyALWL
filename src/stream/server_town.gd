@@ -3042,7 +3042,7 @@ func _seek_sawmill(t: Dictionary) -> void:
 				st["site"] = int(got["id"])
 				st["site_at"] = [snappedf(at.x, 0.1), snappedf(at.y, 0.1)]
 				st["at"] = [snappedf(bank.x, 0.1), snappedf(bank.y, 0.1)]   # the workers and the sawyer stand on the bank (Lane A: the site stood in 2.8 m of water)
-				t["jobs"].append({"id": "%s_sawmill" % t["id"], "kind": "build", "name": "the sawmill", "site": int(got["id"]), "at": st["at"], "prio": int(sc.get("prio", 450)), "after": [], "stock": {}, "spare": {}})
+				t["jobs"].append({"id": "%s_sawmill" % t["id"], "kind": "build", "name": "the sawmill", "site": int(got["id"]), "at": st["at"], "prio": int(sc.get("prio", 436)), "after": [], "stock": {}, "spare": {}})
 				_order_ready(t["jobs"].back())
 				_log(t, "Pax: the sawmill site at the water by %s" % str(road["name"]))
 				return
@@ -6739,17 +6739,27 @@ func save() -> void:
 		ItemsScript._write_file(store_dir + "/" + FILE, JSON.stringify({"version": 1, "towns": towns, "staff": staff}, "\t"))
 
 
-# A town's build order for one of its works, saved before the build order ladder changed (Dave 22 Dec 2026, R-NPC-TOWN-BUILD-ORDER): it takes
-# its prio from works.<w>.prio again, so a saved town builds in the new order too. The sawmill's order has no "works" key: its id names it.
+# A town's build or lot order for one of its works, saved before the build order ladder changed (Dave 22 Dec 2026, R-NPC-TOWN-BUILD-ORDER): it
+# takes its prio from works.<w>.prio again (a lot 5 less, as _level_lot), so a saved town builds in the new order too. The sawmill's order has
+# no "works" key and a lot none either: their ids name the works.
 func _works_prio(t: Dictionary, job: Dictionary) -> void:
-	if str(job.get("kind", "")) != "build" or str(job.get("state", "")) == "done":
+	var kind: String = str(job.get("kind", ""))
+
+	if not kind in ["build", "lot"] or str(job.get("state", "")) == "done":
 		return
 
-	var w: String = "sawmill" if str(job.get("id", "")) == "%s_sawmill" % t["id"] else str(job.get("works", ""))
+	var id: String = str(job.get("id", ""))
+	var w: String = str(job.get("works", ""))
+
+	if kind == "lot":
+		w = id.trim_prefix("%s_" % t["id"]).get_slice("_lot", 0)
+	elif id == "%s_sawmill" % t["id"]:
+		w = "sawmill"
+
 	var wc: Dictionary = cfg.get("works", {}).get(w, {})
 
 	if wc.has("prio"):
-		job["prio"] = int(wc["prio"])
+		job["prio"] = int(wc["prio"]) - (5 if kind == "lot" else 0)
 
 
 func _load() -> void:

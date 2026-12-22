@@ -120,7 +120,7 @@ The planner keeps one job board per town. Workers take orders from the board. Th
 
 ### Build order (Dave 22 Dec 2026, R-NPC-TOWN-BUILD-ORDER)
 
-Dave: "make sure things are built in the correct order from now on". A worker takes the free order with the lowest prio each morning. A low prio number is built first.
+Dave: "make sure things are built in the correct order from now on". The rule and the ladder below are the thread's reading of his words (open to his change). A worker takes the free order with the lowest prio each morning. A low prio number is built first.
 
 **Rule:**
 1. An order that makes what another order or a works needs gets a lower prio than the order that needs it.
@@ -134,22 +134,22 @@ Dave: "make sure things are built in the correct order from now on". A worker ta
 | Prio | Order | Why here |
 |---|---|---|
 | -30 to 2 | Town fire fuel, camp, tools, centre paths, centre clearing and its haul | The first days (Dave 21 Dec 2026). |
-| 100 to 399 | Main roads, then the miners' road pieces | Roads first (Dave 21 Dec 2026). Other build, lot, log, mine and drop orders wait until every road is done. |
+| 100 to 399 | Main roads, then the miners' road pieces | Roads first (Dave 21 Dec 2026). Yard, lot, build, log, mine and drop orders wait until every road is done (`roads_first`). The town thread makes the miners' spur and extension pieces not count (ore-veins-4). |
 | 401 to 403 | Yard road, yard, the yard's log haul | The yard holds all town stock. |
 | 420 | The wagon | It carries the ore. Before the hall (Lane A 21 Dec 2026: the hall starved it). |
-| 421 | Drop-off sites, once the wagon is planned (#2785) | The wagon loads only at a made site. |
+| 421 | Drop-off sites, once the wagon is planned (PR #2785, not merged yet: until then 590 and up) | The wagon loads only at a made site. |
 | 425 to 435 | Town hall, inn (lots 5 before) | Dave 20 Dec 2026: the hall and the inn are the first two buildings. |
 | 436 | Sawmill | Lumber; the wagon, the smithy and the warehouse wait for it. |
 | 437 (lot 432) | Smithy | Tools, nails, hinges; the kiln, smelter and warehouse wait for it. |
 | 438 | Kiln | Charcoal: the smelter's fuel. |
 | 439 | Smelter | Ingots from the town's ore. |
 | 445 (lot 440) | Pavilion | Unlocks nothing. |
-| 450 | Warehouse | After the sawmill and smithy stand. |
+| 450 (lot 445) | Warehouse | After the sawmill and smithy stand. |
 | 477, 478 | Improved smithy, Improved smelter | Money first (upgrade_days). |
 | 500 and up | Logging and the log haul of each piece | Endless: logging cycles. |
-| 591 and up | Drop-off sites before the wagon is planned | Until then nothing loads there. |
+| 590 and up | Drop-off sites before the wagon is planned | Until then nothing loads there. |
 
-A saved town takes the new prios for its open build orders on load (`_works_prio`).
+A saved town takes the new prios for its open build and lot orders on load (`_works_prio`).
 
 ## Worker day cycle
 
