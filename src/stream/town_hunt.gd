@@ -8,7 +8,10 @@ extends RefCounted
 
 const SNARE_NEEDS := {"twine": 3, "stick": 2}   # recipes.json snare (number 177): 3 twine, 2 sticks at the workbench
 
-var town   # ServerTown
+var town_ref: WeakRef   # the ServerTown (weak: no RefCounted cycle)
+var town:
+	get:
+		return town_ref.get_ref() if town_ref != null else null
 
 
 # The hunter's plan on shift (paid): make the missing snares, then the round of his line, then the catch to the yard. Off shift: the town's
@@ -18,8 +21,9 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var h: Dictionary = rec.get("hunt", {})
 	rec["hunt"] = h
 
-	if not h.has("line"):
-		h["line"] = line_spots(t)   # [[x, z, snare id or 0], ...]
+	if not h.has("line") or ((h["line"] as Array).is_empty() and int(h.get("line_day", -1)) != town._day(town._now())):
+		h["line"] = line_spots(t)   # [[x, z, snare id or 0], ...]; none yet (no worn trail): looked for again the next day
+		h["line_day"] = town._day(town._now())
 		h["i"] = 0
 		town._dirty = true
 

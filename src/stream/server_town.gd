@@ -13,8 +13,8 @@ extends RefCounted
 
 const NpcCamp := preload("res://src/shared/npc_camp.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file: whole-file writes
-const SurveyLine := preload("res://src/shared/survey_line.gd")
-const HuntScript := preload("res://src/stream/town_hunt.gd")   # the town hunter (Town trades design T4a)   # the log section's planting grid: distance from the road
+const SurveyLine := preload("res://src/shared/survey_line.gd")   # the log section's planting grid: distance from the road
+const HuntScript := preload("res://src/stream/town_hunt.gd")   # the town hunter (Town trades design T4a)
 const CFG_PATH := "res://data/npcs/town.json"
 const TALK_PATH := "res://data/npcs/town_talk.json"   # the staff's talk by role (Dave 21 Dec 2026: "Hello Friend", simple scripts for their roles)
 const FLORA_PATH := "res://data/tables/flora.json"   # the tree species: what the loggers may cut (_may_cut)
@@ -55,7 +55,7 @@ var hunt = HuntScript.new()
 
 
 func setup(dir: String) -> void:
-	hunt.town = self
+	hunt.town_ref = weakref(self)   # weak: the town and its hunt object do not hold each other
 	store_dir = dir
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CFG_PATH)) if FileAccess.file_exists(CFG_PATH) else null
 	cfg = parsed if parsed is Dictionary else {}
@@ -204,7 +204,6 @@ func _has_role(t: Dictionary, role: String) -> bool:
 	return false
 
 
-# Hires the first not yet hired row of this role ({} when all are hired).
 # The town hunter (Town trades design T4a): Tom hires him once the works in hunt.after_works stand and the funds hold hunt.hire_days of wages.
 func _hire_hunter(t: Dictionary) -> void:
 	var hc: Dictionary = cfg.get("hunt", {})
@@ -220,6 +219,7 @@ func _hire_hunter(t: Dictionary) -> void:
 		roster_changed.call()
 
 
+# Hires the first not yet hired row of this role ({} when all are hired).
 func _hire_role(t: Dictionary, role: String) -> Dictionary:
 	var have: int = 0
 

@@ -717,6 +717,19 @@ func _test_hunt() -> void:
 	fi.piles[1] = 4   # 4 sticks on the camp pile
 	town.towns = [t]
 	town.staff = {"hu_m": {"id": "hu_m", "town": "hu", "role": "manager", "name": "Tom", "wage_copper": 27, "slot": 0}}
+	t["kit"] = {}   # no stock while the line is looked for (the snares made below)
+	fi.trail_cells = func(_c, _r, _lo): return []
+	var hrec: Dictionary = {"id": "hu_h", "town": "hu", "role": "hunter", "name": "Garr", "slot": 1}
+	town.hunt.plan(t, hrec, {"id": "hu_h", "pos": Vector3(20000.0, 10.0, 5000.0)})
+	check((hrec["hunt"]["line"] as Array).is_empty(), "no worn trail yet: no line")
+	fi.trail_cells = func(_c, _r, _lo): return [[Vector2(20300.0, 5100.0), 0.7]]
+	town.hunt.plan(t, hrec, {"id": "hu_h", "pos": Vector3(20000.0, 10.0, 5000.0)})
+	check((hrec["hunt"]["line"] as Array).is_empty(), "the same day: not looked for again")
+	clock += DAY
+	town.hunt.plan(t, hrec, {"id": "hu_h", "pos": Vector3(20000.0, 10.0, 5000.0)})
+	check((hrec["hunt"]["line"] as Array).size() == 1, "the next day the worn trail gives the line")
+	clock -= DAY
+	t["kit"] = {"twine": 6}
 	fi.trail_cells = func(_c, _r, _lo): return [[Vector2(20100.0, 5100.0), 0.9], [Vector2(20300.0, 5010.0), 0.8], [Vector2(20300.0, 5100.0), 0.7], [Vector2(20305.0, 5100.0), 0.6], [Vector2(20000.0, 5400.0), 0.5]]
 	var line: Array = town.hunt.line_spots(t)
 	check(line == [[20300.0, 5100.0, 0], [20000.0, 5400.0, 0]], "the line: worn cells outside the circle, 20 m clear of the road, 15 m apart, in walking order (%s)" % str(line))
