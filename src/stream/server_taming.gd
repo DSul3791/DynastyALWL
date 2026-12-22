@@ -972,7 +972,7 @@ func _skid_act(peer: int, a: Dictionary, rec: Dictionary, who: String, text: Str
 		for id in host._items:
 			var it: Dictionary = host._items[id]
 
-			if host._free_log(it) and Vector2(it["pos"].x - a["pos"].x, it["pos"].z - a["pos"].z).length() <= float(sk.get("reach_m", 6.0)):
+			if host._free_log(it) and not host._town_owned(it) and Vector2(it["pos"].x - a["pos"].x, it["pos"].z - a["pos"].z).length() <= float(sk.get("reach_m", 6.0)):
 				found.append([Vector2(it["pos"].x - a["pos"].x, it["pos"].z - a["pos"].z).length(), int(id)])
 
 		if found.is_empty():

@@ -4669,8 +4669,9 @@ func _crate_take(t: Dictionary, item: String, n: int) -> int:
 
 # --- The keeper sells (Dave 22 Dec 2026: "players may not take stuff from town stores. they may talk to The warehouse manager if they want to buy
 # stuff"; "he will have a complete list of whats in the warehouse with prices"). His list is every good in the crates and on the yard's goods
-# piles; logs stay Tom's to sell. Thread pick, open to Dave: he sells only what is over the stock the town keeps for its own works (_keep_ore),
-# so a player's buy never stops a build or the smith (R-NPC-TOWN-GROWTH). Price: the trader rules at supply 1.0 (ServerTrade); the coin goes
+# piles; logs stay Tom's to sell. Thread pick, open to Dave: he sells only what is over the stock the town keeps for its own works (_keep_ore,
+# and at least works.warehouse.sell_keep of every good: stone, lumber, charcoal), so a player's buy never stops a build or the smith
+# (R-NPC-TOWN-GROWTH). Price: the trader rules at supply 1.0 (ServerTrade); the coin goes
 # into the town's funds.
 
 # {item id: units for sale} of the keeper's town; every good it holds is listed, at 0 when the town keeps all of it.
@@ -4682,13 +4683,14 @@ func keeper_stock(npc_id: String) -> Dictionary:
 		return out
 
 	var kinds: Array = (t.get("crates", {}) as Dictionary).keys()
+	var floor_keep: int = int(cfg.get("works", {}).get("warehouse", {}).get("sell_keep", 50))
 
 	for kind in t.get("yard", {}).get("goods", []):
 		kinds.append(items.town_item_id(int(kind)))
 
 	for item in kinds:
 		if str(item) != "" and not out.has(str(item)):
-			out[str(item)] = maxi(_yard_count(t, str(item)) - _keep_ore(t, str(item)), 0)
+			out[str(item)] = maxi(_yard_count(t, str(item)) - maxi(_keep_ore(t, str(item)), floor_keep), 0)
 
 	return out
 

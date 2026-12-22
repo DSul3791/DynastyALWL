@@ -725,10 +725,11 @@ func _test_keeper_sale() -> void:
 	var t: Dictionary = {"id": "kt", "staff": ["kt_keep"], "funds_copper": 100, "log": [], "jobs": [], "works": [], "yard": {"goods": ["42", "3"], "piles": {"42": 501, "3": 502}}}
 	town.towns = [t]
 	town.staff = {"kt_keep": {"id": "kt_keep", "town": "kt", "role": "keeper", "name": "Ula"}}
-	check(town.keeper_stock("kt_keep") == {"copper_ingot": 250, "stone": 30}, "no smithy yet: he lists and sells all the warehouse holds (%s)" % str(town.keeper_stock("kt_keep")))
+	var floor_keep: int = int(town.cfg["works"]["warehouse"].get("sell_keep", 50))
+	check(town.keeper_stock("kt_keep") == {"copper_ingot": 250 - floor_keep, "stone": 0}, "no smithy yet: he lists every good and sells what is over the town's %d of each (%s)" % [floor_keep, str(town.keeper_stock("kt_keep"))])
 	t["works"] = ["blacksmith"]
 	var keep: int = int(town.cfg.get("keep_ore", 200))
-	check(town.keeper_stock("kt_keep") == {"copper_ingot": 250 - keep, "stone": 30}, "with the smithy he keeps %d copper ingots for the town's work (%s)" % [keep, str(town.keeper_stock("kt_keep"))])
+	check(town.keeper_stock("kt_keep") == {"copper_ingot": 250 - keep, "stone": 0}, "with the smithy he keeps %d copper ingots for the town's work (%s)" % [keep, str(town.keeper_stock("kt_keep"))])
 	check(town.keeper_take("kt_keep", "copper_ingot", 999) == 250 - keep and int(fake.piles[501]) == keep, "a buy never takes the town's keep")
 	town.keeper_paid("kt_keep", 40)
 	check(int(t["funds_copper"]) == 140 and str((t["log"] as Array)[-1][2]).contains("40 copper"), "the price goes into the town's funds, with a log line")
