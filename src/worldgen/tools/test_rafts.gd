@@ -449,8 +449,25 @@ func _damage() -> void:
 	items.action(1, Net.ACT_REPAIR_STRUCT, id, HeldTool.slot_of(items, "hammer") + 1, 0, Vector3.ZERO)
 	check(not it["struct"]["raft"].has("dmg") and is_equal_approx(items.piece_condition(id), 1.0), "the hammer in Repair mode mends the hits (%s)" % str(said))
 
-	# A hit to 0: it breaks apart, the captain lets go, half its materials wash up on the shore.
+	# G12 boat trade: a wave over the deck takes ceil(25 percent) of one stack from a chest standing on it; the raft takes no harm.
 	var top: Vector3 = (it["pos"] as Vector3) + Vector3(0.0, 0.36, 0.0)
+	items.report_position(1, top + Vector3(0.0, 0.9, 0.0))
+	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("chest_kit"), 0, 1, Vector3.ZERO)
+	var chest_id: int = items._next_id
+	items.place_item(1, items.table.number_of("chest_kit"), top + Vector3(1.3, 0.0, 0.0), 0, 0)
+	var rope: int = items.table.number_of("rope")
+	var chest_box = items._chests.get(int(items._items.get(chest_id, {}).get("struct", {}).get("uid", 0)))
+	check(chest_box != null, "a chest stands on the deck")
+
+	if chest_box != null:
+		chest_box.add(rope, 4)
+		said.clear()
+		var washed: Array = items._rafts.wash_over(id, it, 0.25)
+		check(chest_box.count_of(rope) == 3 and washed.size() == 1 and int(washed[0][1]) == 1, "a wave takes 1 of 4 rope from the deck chest (%d left, %s)" % [chest_box.count_of(rope), str(washed)])
+		check(not it["struct"]["raft"].has("dmg") and str(said).contains("washed overboard"), "the raft takes no harm and the owner is told (%s)" % str(said))
+		chest_box.remove(rope, 3)
+
+	# A hit to 0: it breaks apart, the captain lets go, half its materials wash up on the shore.
 	items.report_position(1, top + Vector3(0.0, 0.9, 0.0))
 	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("campfire_kit"), 0, 1, Vector3.ZERO)
 	var fire_id: int = items._next_id
