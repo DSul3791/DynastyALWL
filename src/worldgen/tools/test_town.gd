@@ -732,6 +732,51 @@ func _test_inn() -> void:
 	check(town._inn_seat(town.staff["inn_w"]).is_empty() and bool(town._innkeeper_plan(town.staff["inn_a"], {"pos": counter}).get("away", false)), "no inn yet: no seat there, no keeper at a counter")
 
 
+# The town grows with its work (Dave 22 Dec 2026): two pay days with growth.backlog free worker orders, a free bed and the funds: one more worker.
+func _test_staff_growth() -> void:
+	var town = _make()[0]
+	town.cfg["growth"]["backlog"] = 3
+	var t: Dictionary = {"id": "gr", "name": "Grow", "x": 0.0, "z": 0.0, "staff": [], "jobs": [], "log": [], "funds_copper": 100000, "works": [], "founded_unix": 1, "hall": null}
+	town.towns = [t]
+	town.staff = {}
+	town._hire_role(t, "manager")
+	town._hire_role(t, "planner")
+	town._hire_role(t, "worker")
+	town._hire_role(t, "worker")
+	town._hire_role(t, "worker")
+	var before: int = (t["staff"] as Array).size()
+	var hands: Array = (t["staff"] as Array).filter(func(id): return str(town.staff[id].get("role", "")) == "worker")
+
+	for k in 3:   # 3 workers, each on his order; the evening stop empties the holds (gate review #2798)
+		(t["jobs"] as Array).append({"id": "gr_b%d" % k, "kind": "build", "prio": 430 + k, "after": [], "state": "claimed", "workers": [hands[k]]})
+
+	town._stop_orders(t)
+	town._grow_staff(t)
+	town._grow_staff(t)
+	check(hands.size() == 3 and (t["staff"] as Array).size() == before, "3 orders for 3 workers, the holds emptied off shift: no backlog, no hire (%d hands)" % hands.size())
+
+	for k in range(3, 10):
+		(t["jobs"] as Array).append({"id": "gr_b%d" % k, "kind": "build", "prio": 430 + k, "after": []})
+
+	t.erase("free_orders")
+	town._grow_staff(t)
+	check((t["staff"] as Array).size() == before, "one pay day with orders beyond the hands: no hire yet")
+	town._grow_staff(t)
+	var hired: Dictionary = town.staff.get(str((t["staff"] as Array).back()), {})
+	check((t["staff"] as Array).size() == before + 1 and str(hired.get("role", "")) == "worker" and str(t["log"].back()).contains("waited for 3 hands"),
+		"the second pay day: Tom hires one more worker (%s)" % str(t["log"].back()))
+	t["funds_copper"] = 0
+	town._grow_staff(t)
+	check((t["staff"] as Array).size() == before + 1, "no funds for hire_days of wages: no hire")
+	t["funds_copper"] = 100000
+	t["works"] = ["inn"]
+	var beds: int = (t["staff"] as Array).size() + town._beds_free(t)
+	check(beds == 25, "once the inn stands, its plan's 25 beds hold the staff (%d)" % beds)
+	town.cfg["camp"]["beds"] = (t["staff"] as Array).size()
+	t["works"] = []
+	town._grow_staff(t)
+	check((t["staff"] as Array).size() == before + 1, "no free bed: no hire")
+
 # The smithy by the warehouse (Dave 22 Dec 2026; Town_Trades_Design.md section 5): spots beside the warehouse's road, nearest its door first.
 func _test_trade_quarter() -> void:
 	var town = _make()[0]
@@ -1681,6 +1726,9 @@ func _make() -> Array:
 	town.cfg["buy_in_person"] = false   # Tom's buys at wage time (the walk to the stalls: _test_startup)
 	startup_cfg = town.cfg.get("startup", {})
 	town.cfg.erase("startup")   # the first days' tool making has its own test (_test_startup); these check the later orders
+	town.cfg["growth"]["backlog"] = 1000000   # the hires as the work grows have their own test (_test_growth); these count the staff
+
+
 	forage_cfg = town.cfg.get("forage", {})
 	town.cfg.erase("forage")   # no food gatherer hired in the other checks (their staff and wage counts); _test_forage puts it back
 	town.cfg["week_from_founding"] = false   # these checks count days off on the world's days; _test_week checks the town's own week
@@ -2851,6 +2899,7 @@ func _init() -> void:
 	_test_trade_quarter()
 	_test_trades()
 	_test_growth()
+	_test_staff_growth()
 	_test_reset()
 	_test_walk_round()
 	_test_veins()

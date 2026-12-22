@@ -46,6 +46,7 @@ The manager and the planner work down this list. Each item starts only when the 
 11. Every day: the manager sells the work yard goods to the vendors, as much as each vendor buys.
 
 - Items 9, 10 and 11 run at the same time once they start.
+- The town grows (Dave 22 Dec 2026, `growth`): at the wage pay the manager counts the claimable worker and miner orders (not tools, fuel or cart). With `growth.backlog` (3) or more beyond that role's hands on two pay days in a row, a free bed (the inn plan's 25 beds once the inn stands, else the 12 camp beds) and the funds for `growth.hire_days` (5) days of wages, he hires one more of that role. One hire a day. No miner while the miners build. The funds check counts on-output pay as base plus about a day's pieces. Thread picks, open to Dave: growth hires share the beds with the staff rows not yet hired, and get the usual starter tools.
 - Item 10 starts when the funds can pay all 8 staff for 3 days.
 - The town hall blueprint is finished with the hammer by the founder or players, until workers can build.
 
