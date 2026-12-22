@@ -208,7 +208,7 @@ func join() -> void:
 
 # Every piece emptied (Take all) and taken down, and every loose item picked up, by player 1 standing beside it. Rounds until none is left.
 func clear_all() -> void:
-	for round in 6:
+	for pass_n in 6:
 		var left: Array = items._items.keys()
 
 		if left.is_empty():
@@ -220,7 +220,7 @@ func clear_all() -> void:
 
 			var it: Dictionary = items._items[id]
 			var by: int = 2 if str(it.get("struct", {}).get("owner", "")) == KEYS[2] or str(it.get("struct", {}).get("by", "")) == KEYS[2] else 1
-			by = by if round % 2 == 0 else 3 - by   # the builder takes it down; every other round the other player tries
+			by = by if pass_n % 2 == 0 else 3 - by   # the builder takes it down; every other round the other player tries
 			ensure_tools(by)
 			items.report_position(by, it["pos"] + Vector3(1.0, 0.0, 0.0))
 
@@ -255,7 +255,7 @@ func _init() -> void:
 	for pair in GIVES:
 		var number: int = items.table.number_of(str(pair[0]))
 		check(number > 0, "item %s exists" % pair[0])
-		var half: int = int(pair[1]) / 2
+		var half: int = floori(float(pair[1]) / 2.0)
 		items.inventory_of(1).add(number, int(pair[1]) - half)
 		items.inventory_of(2).add(number, half)
 		given[number] = int(pair[1])
@@ -289,7 +289,7 @@ func _init() -> void:
 					print("  %s rose to %d (given %d) after: %s" % [items.table.id_of(int(number)), int(now[number]), int(given[number]), last])
 
 	print("  pieces placed: %d; steps with a built piece standing: %d" % [placed, stood])
-	check(placed > ACTIONS / 40 and stood > ACTIONS / 10, "the requests placed and built pieces (the run did something)")
+	check(placed > floori(ACTIONS / 40.0) and stood > floori(ACTIONS / 10.0), "the requests placed and built pieces (the run did something)")
 	check(made == 0, "no request made a material (%d steps where a total rose)" % made)
 
 	clear_all()

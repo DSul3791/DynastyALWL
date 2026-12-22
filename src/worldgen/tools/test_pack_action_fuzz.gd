@@ -223,7 +223,7 @@ func _init() -> void:
 		var number: int = items.table.number_of(str(pair[0]))
 		check(number > 0, "item %s exists" % pair[0])
 		numbers.append(number)
-		var half: int = int(pair[1]) / 2
+		var half: int = floori(float(pair[1]) / 2.0)
 		items.inventory_of(1).add(number, int(pair[1]) - half)
 		items.inventory_of(2).add(number, half)
 		given[number] = int(pair[1])
@@ -268,7 +268,7 @@ func _init() -> void:
 
 	var end: Array = totals()
 	print("  steps with goods on the ground: %d, in a store: %d" % [on_ground, in_store])
-	check(on_ground > ACTIONS / 20 and in_store > ACTIONS / 20, "the requests moved goods to the ground and into the stores (the run did something)")
+	check(on_ground > floori(ACTIONS / 20.0) and in_store > floori(ACTIONS / 20.0), "the requests moved goods to the ground and into the stores (the run did something)")
 
 	for number in given:
 		check(int(end[0].get(number, 0)) == int(given[number]), "%s: nothing lost, %d of %d" % [items.table.id_of(number), int(end[0].get(number, 0)), int(given[number])])
