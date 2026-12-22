@@ -88,6 +88,7 @@ H2. **Bow and meat goals.** Done 22 Dec 2026 (round 2, thread "Build approved wo
 E2. **Animals go inside caves** (Dave 15 Dec 2026, R-ANIMAL-CAVES). Bears and foxes walk in and out of their cave dens. In dev with this change; not yet played. Wolf packs still den at the mouth.
 E3. **Map sharing.** Built: maps are drawn on bark and given to another player (thread "Draw and share maps on bark"). No clan map sharing (Dave 15 Dec 2026). Not yet played.
 E4. **Riding.** A tame horse or donkey can be led and hitched. It cannot be ridden. Riding is only in the working-life vision ([WORKING_LIFE_VISION.md](design/WORKING_LIFE_VISION.md)), which is not approved for building. **Dave only**. (Old W5.)
+E5. **Map, bridge and boat goals.** Done 22 Dec 2026 (round 2, thread "Build approved work still not built"): "Make a Bark map", "Build a bridge" and "Take the tiller of your boat". The Bark map, the bridges and the tiller were complete, but no goal taught them. Not yet played.
 
 ## Other work, in priority order
 
