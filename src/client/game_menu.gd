@@ -473,7 +473,7 @@ func _build_auto_map() -> void:
 			_c._save_display())
 
 	var hint: Label = Label.new()
-	hint.text = "Your map marks these by itself when you pass within %d m. Turn one off to leave it off your map." % radius
+	hint.text = "Your map marks these by itself when you pass within %d m (a good fishing spot: where you caught fish). Turn one off to leave it off your map." % radius
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 18)
 	page.add_child(hint)

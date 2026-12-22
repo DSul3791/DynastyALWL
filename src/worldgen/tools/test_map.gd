@@ -504,7 +504,7 @@ func _init() -> void:
 	quit(1 if failures > 0 else 0)
 
 
-# Landmarks (Dave 23 Nov 2026 play test, protocol 166): what is seen near goes on the map in surveyed cells only, one mark a kind within merge_m,
+# Landmarks (Dave 23 Nov 2026 play test, protocol 166): what is seen near goes on the map within marks_radius_m (R-MAP-AUTO), one mark a kind within merge_m,
 # gone when it is gone (but a good fishing spot stays), names grow with what is seen, paths and rivers, the save keeps them and an old save
 # loads, and the world items a person would mark come from server_items.
 func landmark_checks() -> void:
@@ -556,6 +556,17 @@ func landmark_checks() -> void:
 	kinds = rows.map(func(r): return str(r[0]))
 	var labels: Array = rows.map(func(r): return str(r[3]))
 	check(not kinds.has("campfire") and kinds.has("bog_iron") and labels.has("Apple orchard") and not labels.has("Apple trees") and kinds.has("fishing"), "a campfire gone leaves the map, the trees grow into an orchard, three catches mark good fishing (%s)" % str(labels))
+	# Auto-map (Dave 23 Nov 2026, R-MAP-AUTO: "within 50m-100m"): a campfire passed 55 m off on new ground is marked, past the 40 m survey.
+	var far_world: Array = [["campfire", 4000.0, 4055.0, ""], ["cave", 4000.0, 4075.0, "Cave"]]
+	var far_m = make("")
+	keys[73] = "map-key-far"
+	far_m.landmarks_near = func(_p, _r): return far_world
+
+	for k in 4:
+		far_m.note_position(73, Vector3(3990.0 + float(k) * 8.0, 10.0, 4000.0))
+
+	var far_kinds: Array = all_marks(far_m, "map-key-far").map(func(r): return str(r[0]))
+	check(far_kinds.has("campfire") and not far_kinds.has("cave"), "a campfire 55 m off on new ground is marked; a cave 75 m off is not (%s)" % str(far_kinds))
 	world[0] = []
 	m.note_position(70, Vector3(1040.0, 10.0, 1000.0))
 	kinds = all_marks(m, "map-key-marks").map(func(r): return str(r[0]))
