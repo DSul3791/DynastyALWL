@@ -29347,11 +29347,12 @@ func _count_old_units(files: Dictionary, units: Dictionary, said: String) -> voi
 			left = row[0].add(int(row[1]), left, int(row[3]))
 
 		if left > 0 and row[4] != Vector3.INF:
-			drop_in_world(int(row[1]), left, row[4], int(row[3]))
+			drop_in_world(int(row[1]), left, row[4], int(row[3]), 1.0e9)   # never despawns: it is the player's own (a slot's rest past the u16)
 		elif left > 0:
 			push_error("server items: %d of item %d had nowhere to go (a store with no structure)" % [left, int(row[1])])
 
 	files.clear()
+	_area_dirty.merge(_area_recovered)   # _index_after_load already took _area_recovered: the counted areas are written at the next save, with the mark
 	_dirty = true
 	print("server items: a store from before " + (said % moved))
 

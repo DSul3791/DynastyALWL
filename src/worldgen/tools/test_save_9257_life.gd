@@ -373,6 +373,7 @@ func _overflow_and_crash() -> void:
 			chests["chests"]["1"][i] = [1, 5, 0]
 
 	chests["chests"]["1"][0] = [wheat, 2000, 0]
+	chests["chests"]["1"][1] = [332, 30, 0]   # 30 old Wheat (0.2 kg units, keep-world risk R5): 133,320 grains, past the slot
 	write_json("chests.json", chests)
 	var area: Dictionary = raw("world_items/455_557.json")
 
@@ -420,6 +421,16 @@ func _overflow_and_crash() -> void:
 			beside += int(items._items[id]["count"])
 
 	check(box(items, chest_id).count_of(wheat) == 65535 and beside == 100000 - 65535, "the full chest holds 65,535 and the other %d lie beside it" % beside)
+	var grain: int = 332
+	var grain_beside: int = 0
+	var lasts: bool = true
+
+	for id in items._items:
+		if int(items._items[id].get("number", 0)) == grain and not items._items[id].has("struct") and (items._items[id]["pos"] as Vector3).distance_to(items._items[chest_id]["pos"]) < 2.0:
+			grain_beside += int(items._items[id]["count"])
+			lasts = lasts and float(items._items[id]["left"]) >= 1.0e8
+
+	check(box(items, chest_id).count_of(grain) == 65535 and grain_beside == 30 * 4444 - 65535 and lasts, "30 old wheat are 133,320 grains: 65,535 in the chest, %d beside it that never despawn" % grain_beside)
 	var bandits = BanditsScript.new()
 	bandits.setup(DIR)
 	var stash: Array = bandits.sites.values()[0].get("stash", []) if not bandits.sites.is_empty() else []
