@@ -587,6 +587,7 @@ var animal_hold: Callable            # (animal id, at, trap numbers) -> bool: a 
 var animal_clear: Callable           # (animal id, at, half width) -> bool: an animal too big for a pit stumbles on out past its edge, not held (server_animals.stumble_out; set by the server)
 var crush_animal: Callable           # (animal id, share of its health taken): a falling boulder lands on it or strikes it (_boulder_fell; set by the server)
 var trail_strength: Callable         # (x, z) -> how worn the game trail is there, 0 to 1 (set by the server)
+var trail_cells: Callable           # (centre Vector2, r, min strength) -> [[Vector2, strength]], the most worn first (ServerTrails.worn_cells; set by the server)
 var run_distance: Callable           # (x, z, kind) -> metres to the nearest trail between animal places of that kind (-1 any), INF only when none is found and ground that could hold a nearer one is not worked out, 10 when no trail is nearer (server_ranges.gd route_distance)
 var fox_near: Callable              # (x, z, m) -> a fox earth lies within m, in worked-out ground (server_ranges.gd fox_near; stage 2b)
 var species_active: Callable         # (species) -> 0..1, how active that species is now (server_animals.activity_chance)
@@ -8133,6 +8134,69 @@ func _crew_place(row: Dictionary, spot: Vector3, yaw_deg: int, lift: int, town_i
 			return {"id": id, "y": float((_items[id]["pos"] as Vector3).y)}
 
 	return {"why": _crew_said if _crew_said != "" else "refused"}
+
+
+# --- The town hunter's snares (Town trades design T4a, Dave 22 Dec 2026: the hunter acts in person). The same paths as a player's: a snare
+# set by _place (owner the town), the come-back roll on a check (traps.json away_note), and the whole catch taken as collect takes it. ---
+
+# Sets one town snare (an item the hunter made from town stock) on the ground at `at`. {"id": world id} or {"why": what refused it}.
+func crew_snare_set(at: Vector3, town_id: String) -> Dictionary:
+	var number: int = table.number_of(str(_traps.cfg.get("item", "snare")))
+	var ground: float = _ground_top(at.x, at.z)
+
+	if number <= 0 or is_nan(ground):
+		return {"why": "no snare item" if number <= 0 else "The ground there is not ready yet."}
+
+	var inv = InventoryScript.new(table)
+	inv.hotbar_slots = 10
+	inv.add(number, 1)
+	var notice: Callable = send_notice
+	_crew_said = ""
+	send_notice = _crew_hear
+	_peer_pos[CREW_PEER] = Vector3(at.x, ground, at.z)
+	_peer_key[CREW_PEER] = "town:" + town_id
+	var first: int = _next_id
+	_place(CREW_PEER, inv, 0, Vector3(at.x, ground, at.z), 0, 0)
+	_peer_pos.erase(CREW_PEER)
+	_peer_key.erase(CREW_PEER)
+	send_notice = notice
+
+	if _items.has(first) and _traps.is_snare(_items[first]):
+		save_soon([first])
+		return {"id": first}
+
+	return {"why": _crew_said if _crew_said != "" else "refused"}
+
+
+# The hunter's check of a set town snare: the come-back roll for the time since the last look (as a player who comes back), then its whole
+# catch taken (the snare set again where it stands). The whole item's number, 0 for no catch, -1 when the snare is gone (taken or broken).
+func crew_snare_check(id: int) -> int:
+	var it: Dictionary = _items.get(id, {})
+
+	if not _traps.is_snare(it):
+		return -1
+
+	_traps._note_run(it)
+	_traps.check_away(id)
+
+	if not _items.has(id):
+		return -1   # broke on its catch
+
+	var st: Dictionary = it["struct"]
+	var body: Dictionary = _items.get(int(st.get("catch", 0)), {})
+
+	if str(body.get("struct", {}).get("kind", "")) != "carcass" or int(body["struct"].get("blows", 0)) > 0:
+		return 0   # nothing in it, or a player began to cut it: the knife's
+
+	var number: int = table.number_of(str((_traps.cfg.get("whole_items", {}) as Dictionary).get(str(body["struct"].get("species", "")), "")))
+
+	if number <= 0:
+		return 0
+
+	_items.erase(int(st["catch"]))   # shortcut: the whole item's age (whole_age) is not kept on the town's goods piles
+	st.erase("catch")
+	_dirty = true
+	return number
 
 
 # A cheap first look for a town site that needs running water (the sawmill): would its wheel turn at `at`, turned `yaw_deg`? The same rule as
@@ -20697,6 +20761,10 @@ func _use_struct(peer: int, inv, id: int, choice: int = 0, held_slot: int = -1) 
 	if Interact.body_distance(_peer_pos[peer], it["pos"]) > float(def.get("use_reach_m", 3.0)):   # from the feet up to the eyes, as the client offers it
 		return
 
+	if _traps != null and str(it["struct"].get("owner", "")).begins_with("town:") and _traps.is_snare(it):
+		_say(peer, "This is a town snare. The town hunter checks it.")   # the town's catch is the hunter's (Town trades T4a, coordinator pick)
+		return
+
 	if _traps != null and _traps.collect(peer, id):   # a snare or bird trap holding its catch: E takes the catch whole and sets the trap again (Dave 25 Nov 2026)
 		return
 
@@ -24673,7 +24741,7 @@ func _vitals_tick(spent: float, only: Array = [], spent_of: Dictionary = {}, lit
 
 		var burn_per_day: float = float(_vitals_cfg.get("rest_kcal_per_kg_day", 22)) * float(v["weight"]) + float(_vitals_cfg.get("work_kcal_day", 1500)) * exertion_of(peer)
 		var drain_mult: float = _drain_mult(peer) * minf(float(rested_tier(peer).get("hunger_thirst_mult", 1.0)), food_mult(peer, "hunger_thirst_mult"))   # Rested or a Beverage, the larger, never both
-		var burn: float = burn_per_day * game_s / 86400.0 * drain_mult
+		var burn: float = burn_per_day * game_s / 86400.0 * drain_mult * cold_hunger_x(peer, v)   # R-SURV-COLD-HUNGER: food only, not water
 		v["fed"] = float(v["fed"]) - burn
 
 		if float(v["fed"]) < 0.0:
@@ -25826,6 +25894,28 @@ func _coal_rows() -> Array:
 	return _coal_cache_rows
 
 
+# R-SURV-COLD-HUNGER (Dave 22 Dec 2026): "when the weather is cold your food should drop a little faster to help keep you warm unless you have
+# good quality winter protective clothing". Food burns up to warmth.json cold_hunger max_x faster, in line with how far the body's warmth has
+# fallen from 100 toward cold_at (the "getting cold" line); a fire, a shelter and clothes all show in that warmth. Good winter clothing (Claude's
+# pick, open to Dave's change): the outfit's dry insulation (insulation_worn) at winter_insulation or more (a full wool or fur outfit; three hide
+# pieces reach about 0.57, a full hide set its 0.6 cap): then no extra burn.
+func cold_hunger_x(peer: int, v: Dictionary) -> float:
+	var cfg: Dictionary = _warmth_cfg.get("cold_hunger", {})
+	var top: float = float(cfg.get("max_x", 1.0))
+	var warmth: float = float(v.get("warmth", 100.0))
+
+	if top <= 1.0 or warmth >= 100.0:
+		return 1.0
+
+	var dressed: float = float(insulation_of.call(peer)) if insulation_of.is_valid() else insulation_worn(peer, 0.0, 0.0)
+
+	if dressed >= float(cfg.get("winter_insulation", 0.6)) - 0.001:   # a set capped at exactly the line (warmth_cap) counts
+		return 1.0
+
+	var cold: float = clampf((100.0 - warmth) / maxf(100.0 - float(_warmth_cfg.get("cold_at", 40.0)), 1.0), 0.0, 1.0)
+	return 1.0 + (top - 1.0) * cold
+
+
 # The warmth the body is heading for here and now: 100 on a mild day, less as the cold stress grows.
 func warmth_target(peer: int) -> float:
 	var cfg: Dictionary = _warmth_cfg
@@ -25908,11 +25998,14 @@ func warmth_target(peer: int) -> float:
 		feels = maxf(feels, comfort)   # R-SURV-SHELTER-WARMTH: a closed, heated building keeps you safe and comfortable in any cold
 	var stress: float = maxf(comfort - feels, 0.0)
 
+	var rest_cut: float = 1.0
+
 	if on_good_bed(peer):
-		stress *= 1.0 - float(_bed_cfg.get("warmth_bonus", 0.0))
+		rest_cut = 1.0 - float(_bed_cfg.get("warmth_bonus", 0.0))
 	elif (_asleep.has(peer) or int(_stance.get(peer, 0)) == 3) and _has_bedroll(peer):
-		stress *= 1.0 - float(_sleep_cfg.get("bedroll", {}).get("warmth_bonus", 0.0))   # rolled up in it: half a bed's warmth
-	stress *= float(rested_tier(peer).get("cold_stress_mult", 1.0))   # Rested: the cold bites a little less
+		rest_cut = 1.0 - float(_sleep_cfg.get("bedroll", {}).get("warmth_bonus", 0.0))   # rolled up in it: half a bed's warmth
+	rest_cut *= float(rested_tier(peer).get("cold_stress_mult", 1.0))   # Rested: the cold bites a little less
+	stress *= minf(rest_cut, food_mult(peer, "cold_stress_mult"))   # a hot dish (G2): the larger cut of it and the bed and Rested, never the product (s3.16)
 
 	if soak > 0.0:
 		# Wet plus wind is what kills (docs/design/body_in_weather_design.md 3): the wind pumps through wet cloth.

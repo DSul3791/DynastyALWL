@@ -189,6 +189,8 @@ Dave directed that meals have meaningful, temporary effects related to their ing
 | Dessert | +8 energy at once | +12 | +15 | XP −5 % for 1 h, on its own timer. |
 | Beverage | hunger and thirst drain −5 %, 2 h | −10 %, 4 h | — | `hunger_thirst_mult`. No XP. Medicinal teas also cure. |
 
+**Hot dishes (G2, 22 Dec 2026; Dave: "Better meals give warmth, stamina or speed"):** a food marked `hot` (17 stews, soups, porridges, the feast roast, venison pie, pea soup and turnip mash: `cooking.json warms` 18 or more) also cuts the cold stress while its slot runs, by its tier: x0.85 / x0.80 / x0.75 (`hot_cold` in the Main meal, Bread and Fruit and vegetables rows). The strongest hot dish counts; the cut is the larger of it and the bed x Rested cut, never the product. Stamina is Bread's energy drain. No speed effect: it needs Dave's yes. Values are thread picks, open to Dave's change.
+
 **Combination rules (DELEGATED defaults with the [D17] values):**
 - XP: the single best food XP bonus, minus any dessert penalty. Skill XP adds Rested (`skill_gain_mult − 1`), capped at +25 %. Fitness XP is food only, capped at +20 %. Both stay under the existing caps (Fitness `max_gain`, skill `day_cap_units`).
 - Other multipliers: the larger of the food effect and the Rested or bed effect, never multiplied.

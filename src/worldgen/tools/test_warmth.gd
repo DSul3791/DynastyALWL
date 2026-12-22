@@ -220,6 +220,7 @@ func _init() -> void:
 	check(float(again.vitals_of(1)["warmth"]) == 100.0, "an older save without warmth reads warm")
 
 	_hot_ground_checks(again)
+	_cold_hunger_checks(again)
 	print("warmth tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -251,3 +252,37 @@ func _hot_ground_checks(items) -> void:
 	items._cactus_tick(1, v, 10.0)
 	check(float(v["health"]) == 50.0, "no cactus near: no prick")
 	items.flora_near = Callable()
+
+
+# R-SURV-COLD-HUNGER (Dave 22 Dec 2026): food drops a little faster in the cold, unless the outfit is good winter clothing (warmth.json cold_hunger).
+func _cold_hunger_checks(items) -> void:
+	var cfg: Dictionary = items._warmth_cfg["cold_hunger"]
+	var top: float = float(cfg["max_x"])
+	var v: Dictionary = {"warmth": 100.0}
+	items.insulation_of = func(_p): return 0.3
+	check(items.cold_hunger_x(1, v) == 1.0, "warm: food at the usual rate")
+	v["warmth"] = float(items._warmth_cfg["cold_at"])
+	check(is_equal_approx(items.cold_hunger_x(1, v), top), "getting cold in light clothes: food x%.2f" % items.cold_hunger_x(1, v))
+	v["warmth"] = 70.0
+	var half: float = items.cold_hunger_x(1, v)
+	check(half > 1.0 and half < top, "a little cold: a little faster (x%.2f)" % half)
+	items.insulation_of = func(_p): return float(cfg["winter_insulation"])
+	v["warmth"] = float(items._warmth_cfg["cold_at"])
+	check(items.cold_hunger_x(1, v) == 1.0, "good winter clothing: food at the usual rate in the cold")
+	items.insulation_of = Callable()
+
+	# Through the vitals tick: the same game time in the cold burns more food than in the warm.
+	var vit: Dictionary = items._vitals["warm-key-00001"]
+	var fed_from: float = 1500.0
+	vit["fed"] = fed_from
+	vit["warmth"] = 100.0
+	items._vitals_tick(60.0, [1])
+	var warm_burn: float = fed_from - float(vit["fed"])
+	vit["fed"] = fed_from
+	vit["warmth"] = float(items._warmth_cfg["cold_at"])
+	items.insulation_of = func(_p): return 0.3
+	items._vitals_tick(60.0, [1])
+	items.insulation_of = Callable()
+	var cold_burn: float = fed_from - float(vit["fed"])
+	check(warm_burn > 0.0 and cold_burn > warm_burn * 1.1, "the cold burns more food in the same time (%.1f against %.1f kcal)" % [cold_burn, warm_burn])
+
