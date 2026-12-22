@@ -1,7 +1,7 @@
 extends RefCounted
 
 # G17 inn life, slice 3a (plan /mnt/project-files/fun-stuff/G17_INN_GAMES_2_PLAN.md section 3; coordinator picks 22 Dec 2026, open to Dave):
-# dice between players at any table (a structure whose comfort is "table"). E on the table opens page "dice:<table id>" in the talk window.
+# dice between players at any table (a structure whose comfort ends with "table" and has no use). E on the table opens page "dice:<table id>" in the talk window.
 # A player offers a game for a stake; the offer holds offer_s seconds and takes no coin. Another player joins: both stakes are taken, each
 # throws two dice through their own luck, the high total takes both stakes, a tie gives each back. The result goes to both players and to
 # every other player within hear_m. No tick: an old offer is dropped when someone next opens the page. No daily limit: the copper only moves
