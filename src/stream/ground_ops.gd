@@ -258,11 +258,12 @@ func ops_in_blocks(blocks: Array) -> Array:
 	return list
 
 
-# The log's centres and radii as they are now, oldest first: [PackedVector3Array, PackedFloat32Array]. Packed arrays are shared until one
-# is written, so this costs the same at any log size; edits() makes one Array per edit (a join's catch-up read the whole log with it).
+# The log's centres and radii as they are now, oldest first: [PackedVector3Array, PackedFloat32Array]. duplicate() shares the data until
+# the log is written (copy on write), so this costs the same at any log size; edits() makes one Array per edit (a join's catch-up read the
+# whole log with it).
 func spheres() -> Array:
 	_mutex.lock()
-	var out: Array = [_centres, _radii]
+	var out: Array = [_centres.duplicate(), _radii.duplicate()]
 	_mutex.unlock()
 	return out
 
