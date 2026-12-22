@@ -1773,7 +1773,7 @@ func tick(delta: float) -> void:
 			seen_d = near_d
 			seen_p = near_p
 
-		if near_d > despawn_m and not a.has("held") and not a.has("hob") and not a.has("bowl_home") and not (bandit_camps != null and a.has("camp") and bandit_camps.is_held(a)):   # a captive waits for his parked captor; a trapped animal stays in its trap
+		if near_d > despawn_m and not a.has("named") and not a.has("held") and not a.has("hob") and not a.has("bowl_home") and not (bandit_camps != null and a.has("camp") and bandit_camps.is_held(a)):   # a captive waits for his parked captor; a trapped animal stays in its trap
 			gone.append(id)
 			continue
 
@@ -1784,7 +1784,7 @@ func tick(delta: float) -> void:
 
 		# An animal whose hours are over (a songbird at night, a boar at noon: its activity chance is at most off_hours_chance) leaves once no player is close to it,
 		# and only where no player can see it go (coordinator 3 Dec 2026: a horse or bear 50 m off in open ground no longer winks out at dusk; it beds down until out of view).
-		if not kept and not trapped and not a.has("bowl_home") and near_d > float(cfg.get("off_hours_despawn_m", 80.0)) and hour_now.is_valid() and activity_chance(def_s) <= float(cfg.get("off_hours_chance", 0.05)) and not (bool(a.get("in_cave", false)) and winter_sleeper(def_s) and winter_x(def_s) <= 0.0) and _out_of_view_now(a, players):   # a bear asleep in its cave den for the winter stays there
+		if not kept and not trapped and not a.has("bowl_home") and not a.has("named") and near_d > float(cfg.get("off_hours_despawn_m", 80.0)) and hour_now.is_valid() and activity_chance(def_s) <= float(cfg.get("off_hours_chance", 0.05)) and not (bool(a.get("in_cave", false)) and winter_sleeper(def_s) and winter_x(def_s) <= 0.0) and _out_of_view_now(a, players):   # a bear asleep in its cave den for the winter stays there
 			gone.append(id)
 			continue
 
@@ -2675,7 +2675,12 @@ func _runs_on_hurt(a: Dictionary, def: Dictionary, speed: float, dt: float, grou
 # the same model look the client drew it with (animal_view _make_model), its row number says whether it was young, and its heading which
 # way it lay. server_items.make_carcass keeps these on the dead body, so it is drawn as that animal every time it comes into view.
 static func dead_body_of(a: Dictionary) -> Dictionary:
-	return {"look": int(a.get("id", 0)), "num": int(a.get("num", 0)), "heading": float(a.get("heading", 0.0))}
+	var body: Dictionary = {"look": int(a.get("id", 0)), "num": int(a.get("num", 0)), "heading": float(a.get("heading", 0.0))}
+
+	if a.has("named"):
+		body["named"] = str(a["named"])   # a named beast (server_named_beasts.gd died); the server takes it off before the carcass
+
+	return body
 
 
 # A wounded animal bleeds: it runs, rests and finally dies where it stands, at the end of its trail. True when it died.
@@ -4025,6 +4030,9 @@ func rows_near(point: Vector3, radius_m: float = -1.0, cap: int = -1, far_too: b
 
 			if planned != null:
 				row.append(planned)
+
+			if bool(a.get("saddled", false)):
+				row.append(true)   # protocol 194: a tame horse wearing a riding saddle (server_taming _ride_act): a bool, the row's only one, before the health share
 
 			if a.has("hp_max") and float(a["hp"]) < float(a["hp_max"]):
 				row.append(maxf(snappedf(float(a["hp"]) / maxf(float(a["hp_max"]), 0.01), 0.1), 0.1))   # hurt: its health share, always the last field and a float

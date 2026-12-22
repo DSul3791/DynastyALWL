@@ -241,6 +241,9 @@ func sell(peer: int, npc_id: String) -> String:
 	trade.save()
 	var aid2: int = int(best["id"])
 	var bridle: bool = bool(items.taming.state(int(best["tame_bowl"]))["tame"].get(str(best["sp"]), {}).get("bridle", false))   # kept with the bowl's record
+	var saddle: bool = bool(items.taming.state(int(best["tame_bowl"]))["tame"].get(str(best["sp"]), {}).get("saddle", false))
+	items.taming.state(int(best["tame_bowl"]))["tame"].get(str(best["sp"]), {}).erase("saddle")   # its riding tack goes back to the seller, not on the ground
+	best.erase("saddled")
 	items.taming.forget(int(best["tame_bowl"]), str(best["sp"]))   # its bowl lets it go (untied: an ordinary animal again)
 
 	if best.has("tame_bowl"):
@@ -253,4 +256,8 @@ func sell(peer: int, npc_id: String) -> String:
 
 	if bridle:
 		items.give(peer, items.table.number_of(str(items.taming.cfg.get("skid", {}).get("item", "logging_bridle"))), 1)   # its Logging bridle back to the seller
+
+	if saddle:
+		items.give(peer, items.table.number_of(str(items.taming.cfg.get("ride", {}).get("saddle", "riding_saddle"))), 1)   # its saddle and bridle too
+		items.give(peer, items.table.number_of(str(items.taming.cfg.get("ride", {}).get("bridle", "leather_bridle"))), 1)
 	return "Sold your %s for %s." % [items.table.sentence_name(items.table.number_of(item_id)), items._coin_words(price)]
