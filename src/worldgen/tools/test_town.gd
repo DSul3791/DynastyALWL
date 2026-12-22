@@ -798,6 +798,74 @@ func _test_growth() -> void:
 	check(not g.day(t) and str(t["stage_short"]).contains("100 residents") and town.admin_act("admin", Vector3(5.0, 0.0, 5.0)).contains("Stage hamlet (village needs 100 residents"), "the report names the stage and what the next one needs")
 
 
+# The temple keeper's talk calls (ServerItems key_of, take_coins, give_to, add_rep), with a purse of `coins` copper.
+class TempleItems extends InnItems:
+	var given: Array = []
+	var rep: int = 0
+
+	func key_of(peer: int) -> String:
+		return "char_%d" % peer
+
+	func give_to(_peer: int, id: String, count: int) -> void:
+		given.append([id, count])
+
+	func add_rep(_peer: int, _npc_id: String, points: int) -> void:
+		rep += points
+
+
+# The town temple (TODO G6, DESIGN_IDEAS.md 8.11): laid only from the hamlet stage, its lot after the trades; its keeper is hired once it
+# stands and stands behind the altar; a free bread once a day; gifts go to the town funds and add reputation with her.
+func _test_temple() -> void:
+	var town = _make()[0]
+	var fake := TempleItems.new()
+	town.items = fake
+	var tp = town.temple
+	var wc: Dictionary = town.cfg["works"]["temple"]
+	check(town._plan_pieces(str(wc["plan"])).size() > 50, "the temple plan loads (%d pieces)" % town._plan_pieces(str(wc["plan"])).size())
+	check(int(wc["prio"]) - 5 > int(town.cfg["works"]["baker_shop"]["prio"]) and int(wc["prio"]) < 500, "the temple's lot comes after the trades, before logging")
+	check(FileAccess.get_file_as_string("res://data/items/items.json").contains("\"%s\"" % str(wc["meal_item"])), "the meal item is a real item")
+	var t: Dictionary = {"id": "tp", "staff": [], "funds_copper": 100, "log": [], "jobs": [], "hall": null, "x": 0.0, "z": 0.0, "founded_unix": 1, "stage": 0}
+	town.towns = [t]
+	check(not tp.due(t), "a settlement lays no temple")
+	t["stage"] = 1
+	check(tp.due(t), "a hamlet lays the temple")
+	tp.hire(t)
+	check(not town._has_role(t, "temple_keeper"), "no keeper before the temple stands")
+	t["temple"] = {"state": "built", "at": [10.0, 20.0], "anchor": [0.0, 5.0, 0.0], "yaw": 0}
+	tp.hire(t)
+	check(town._has_role(t, "temple_keeper"), "Tom hires the keeper once the temple stands")
+	var keeper: String = str(t["staff"][0])
+	check(tp.keeper_spot(t).is_equal_approx(Vector3(10.0, 5.0 + float(wc["floor_dy"]), 20.0)), "she stands behind the altar on the floor")
+	tp.hire(t)
+	check(town._role_count(t, "temple_keeper") == 1, "one keeper")
+	clock = 200.0 * DAY + 10.0 * 3600.0
+	tp.talk(7, keeper, "meal")
+	var again: String = tp.talk(7, keeper, "meal")
+	check(fake.given.size() == 1 and str(fake.given[0][0]) == str(wc["meal_item"]) and again.contains("tomorrow"), "one free bread a day (%s)" % str(fake.given))
+	clock += DAY
+	tp.talk(7, keeper, "meal")
+	check(fake.given.size() == 2, "the next day: bread again")
+	fake.coins = 3
+	var said: String = tp.talk(7, keeper, "give")
+	check(int(t["funds_copper"]) == 100 and fake.rep == 0 and said.contains("Keep your coins"), "no coins: nothing taken")
+	fake.coins = 100
+
+	for _k in 9:
+		tp.talk(7, keeper, "give")
+
+	said = tp.talk(7, keeper, "give")
+	check(int(t["funds_copper"]) == 150 and fake.rep == 10 and said.contains("friend"), "gifts go to the funds and add reputation; at 50 copper a friend of the town (%d, %s)" % [int(t["funds_copper"]), said])
+	check(int(t["temple_book"]["char_7"]["given"]) == 50 and not t["temple"].has("given"), "the gifts are kept apart from the build state")
+	t["temple"] = {"state": "site", "try": 3}
+	town._spots["tp_temple_0"] = {"taken": true}
+	t["jobs"] = [{"id": "tp_temple_lot3", "kind": "lot"}]
+	tp.day(t)
+	check(int(t["temple"]["try"]) == 3 and town._spots.has("tp_temple_0"), "a lot being levelled keeps its spot")
+	t["jobs"] = []
+	tp.day(t)
+	check(int(t["temple"]["try"]) == 0 and not town._spots.has("tp_temple_0"), "a temple site looks at every spot again each day")
+
+
 # The admin reset (Dave 21 Dec 2026: "when I reset the terrain it did not reset the npcs"): the towns, their staff and the staff NPCs go.
 func _test_reset() -> void:
 	var made: Array = _make()
@@ -2276,6 +2344,7 @@ func _init() -> void:
 	_test_inn()
 	_test_trade_quarter()
 	_test_growth()
+	_test_temple()
 	_test_reset()
 	_test_walk_round()
 	_test_veins()

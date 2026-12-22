@@ -750,6 +750,181 @@
 					"end": true
 				}
 			}
+		},
+		"temple_keeper": {
+			"barks": {
+				"greeting": [
+					"Welcome, friend. Sit, if you like. Nobody asks anything of you here.",
+					"Hello, friend. Be safe, be kind, be generous."
+				],
+				"farewell": [
+					"Go well, friend.",
+					"Be safe out there, friend."
+				],
+				"cooldown": [
+					"Peace, friend."
+				]
+			},
+			"roots": [
+				{
+					"node": "post"
+				}
+			],
+			"nodes": {
+				"post": {
+					"text": "$greeting",
+					"choices": [
+						{
+							"text": "What is this place?",
+							"goto": "about"
+						},
+						{
+							"text": "I am hungry.",
+							"goto": "meal"
+						},
+						{
+							"text": "Can I talk to you about something?",
+							"goto": "talk"
+						},
+						{
+							"text": "I want to give something.",
+							"goto": "give"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"about": {
+					"text": [
+						"The temple of {town}. It belongs to no god and to everyone. We keep three rules: be safe, be kind, be generous.",
+						"A quiet place. We feed the hungry and listen to the troubled. We ask for nothing."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"meal": {
+					"text": "Then eat.",
+					"effects": [
+						{
+							"temple": "meal"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"give": {
+					"text": "Thank you.",
+					"effects": [
+						{
+							"temple": "give"
+						}
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"talk": {
+					"text": [
+						"Of course. Sit. What does your inner voice tell you?",
+						"I am here to listen, not to judge. Say it in your own words."
+					],
+					"choices": [
+						{
+							"text": "I feel I am not worth much.",
+							"goto": "worth"
+						},
+						{
+							"text": "I do not know what to do next.",
+							"goto": "next"
+						},
+						{
+							"text": "How can I help others?",
+							"goto": "help"
+						},
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						}
+					]
+				},
+				"worth": {
+					"text": [
+						"Every person has worth. Look at what you did today, not at what you did not do.",
+						"You came here and you asked. That takes courage. Be as kind to yourself as you are to a friend."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"next": {
+					"text": [
+						"Ask yourself: what is one small thing I can do today? Do that. Then ask again tomorrow.",
+						"Make yourself safe first. Then eat, then rest. A clear head finds the way."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"help": {
+					"text": [
+						"Help your neighbour. Share food, share a fire, share what you know.",
+						"Be generous with what you have. Even a kind word is a gift."
+					],
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"bye": {
+					"text": "$farewell",
+					"end": true
+				}
+			}
 		}
 	}
 }
