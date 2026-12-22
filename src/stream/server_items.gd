@@ -22595,11 +22595,11 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 		_reject(peer, 3)
 	elif kind == Net.ACT_CHEST_MOVE:
 		_box_move(peer, id, chest, a, target)
+	elif (kind == Net.ACT_CHEST_PUT or kind == Net.ACT_CHEST_TAKE) and _trophy_not_yours(peer, id):
+		_say(peer, "That trophy is not yours to take down." if kind == Net.ACT_CHEST_TAKE else "That trophy board is not yours.")   # coordinator for Dave, 22 Dec 2026: a trophy on your wall is yours (and your clan's)
+		_reject(peer, 3)
 	elif kind == Net.ACT_CHEST_PUT:
 		_box_put(peer, inv, id, chest, a, count, target)
-	elif kind == Net.ACT_CHEST_TAKE and _trophy_not_yours(peer, id):
-		_say(peer, "That trophy is not yours to take down.")   # coordinator for Dave, 22 Dec 2026: a trophy on your wall is yours (and your clan's)
-		_reject(peer, 3)
 	elif kind == Net.ACT_CHEST_TAKE:
 		var trap_fish: String = _trap_fish_at(id, chest, a)
 		var roast: String = _fire_roast_at(id, chest, a)
@@ -30083,7 +30083,8 @@ func _say_trophy(peer: int, id: int) -> void:
 func _trophy_not_yours(peer: int, id: int) -> bool:
 	var st: Dictionary = _items.get(id, {}).get("struct", {})
 	var owner: String = str(st.get("owner", ""))
-	return bool(_structures.get(str(st.get("kind", "")), {}).get("trophy", false)) and owner != "" and not _same_side(owner, str(_peer_key.get(peer, "")))
+	var admin: bool = admin_mode_on.is_valid() and bool(admin_mode_on.call(peer))   # an admin in admin mode may clear it
+	return bool(_structures.get(str(st.get("kind", "")), {}).get("trophy", false)) and owner != "" and not admin and not _same_side(owner, str(_peer_key.get(peer, "")))
 
 
 # --- Island records (TODO G10 slice 1, data/items/trophies.json, server_trophies.gd) ---
