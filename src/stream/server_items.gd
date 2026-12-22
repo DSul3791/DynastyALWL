@@ -29419,6 +29419,8 @@ func _net_haul(peer: int, state: Dictionary) -> void:
 			_take_in(peer, inv, table.number_of(species), 1, 0, Vector3.INF, fish_inst)
 			caught.append(_fish_words(species, fish_inst))
 			records.append(trophies.fish(str(_peer_key.get(peer, "")), _shown_name(peer), species, int(fish_inst.get("g", 0)), _game_day(), _fish_words(species, fish_inst)))   # told after the haul line, which would cover it
+			if contest_fish.is_valid():
+				contest_fish.call(peer, int(fish_inst.get("g", 0)), _peer_pos.get(peer, Vector3.INF))   # a town fishing match (server_contests)
 			_goal_event(peer, "fish_kind_caught", species, true)   # ADD-25: first catch of this kind
 
 	var was_quiet: bool = _gain_quiet
@@ -30070,11 +30072,18 @@ func _fish_land(peer: int, inv, _slot: int, state: Dictionary) -> void:
 	_dirty = true
 
 
+var contest_fish: Callable   # (peer, grams, Vector3): a fish caught by hand, for a town fishing match (server_contests.fish_caught)
+
+
 # --- Island records (TODO G10 slice 1, data/items/trophies.json, server_trophies.gd) ---
 
 # A fish caught by hand (rod, net, spear jab or throw; never a trap, which takes any item): a new heaviest of its kind is told to everyone.
 func _trophy_fish(peer: int, species: String, fish_inst: Dictionary) -> void:
 	_say_all(trophies.fish(str(_peer_key.get(peer, "")), _shown_name(peer), species, int(fish_inst.get("g", 0)), _game_day(), _fish_words(species, fish_inst)))
+
+	if contest_fish.is_valid():
+		contest_fish.call(peer, int(fish_inst.get("g", 0)), _peer_pos.get(peer, Vector3.INF))   # a town fishing match (server_contests)
+
 	_dirty = true
 
 
