@@ -180,7 +180,7 @@ Each worker does this cycle each game day. A game day is 1 real hour.
 | 6 PM to 10 PM | Free time | Dinner, paid from the wage. Sit at the inn or the fire. |
 | 10 PM | Sleep |  |
 
-- Days off: 2 in each 7-day week (as now). On a day off the worker does not work and gets no wage.
+- Days off: 2 in each 7-day week (as now). On a day off the worker does not work and gets no wage. Only the inn staff, the temple keeper and the guards work on a day off; every town shop is closed (R-NPC-TOWN-DAYS-OFF).
 - Rain does not stop road or logging work. A storm (thunder) stops it.
 - The worker never works at night.
 

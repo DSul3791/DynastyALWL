@@ -902,6 +902,16 @@ func on_shift(seconds: float, t: Dictionary = {}) -> bool:
 	return _work_day(seconds, t)
 
 
+# A day-off role (days_off_work: the temple keeper; the inn and the guards keep their own plans) works the usual shift hours on a day off too.
+func _day_off_shift(rec: Dictionary) -> bool:
+	if not str(rec.get("role", "")) in cfg.get("days_off_work", []):
+		return false
+
+	var hour: float = fposmod(_now(), DAY_S) / 3600.0
+	var hours: Array = shift_hours()
+	return hour >= float(hours[0]) and hour < float(hours[1])
+
+
 # The work shift, [start hour, end hour] (Dave 21 Dec 2026: "Workers only work from an hour after sun up until an hour before sundown"):
 # sunrise + work_sun_margin_h to sunset - work_sun_margin_h (sunset is as far after noon as sunrise is before it), so the shift follows the
 # seasons. No sun (tests): work_hours.
@@ -1043,7 +1053,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 	if str(rec["role"]) == "innkeeper":
 		return _innkeeper_plan(rec, npc)
 
-	if not on_shift(_now(), town_of(str(rec["town"]))):
+	if not on_shift(_now(), town_of(str(rec["town"]))) and not _day_off_shift(rec):
 		var hour_now: float = fposmod(_now(), DAY_S) / 3600.0
 		var daylight: bool = hour_now >= float(shift_hours()[0]) and hour_now < float(shift_hours()[1])   # a day off (Dave 21 Dec 2026: they all slept on into the day)
 
@@ -1221,7 +1231,15 @@ func _guard_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var day: bool = hour >= float(hours[0]) and hour < float(hours[1])
 	var k: int = _guard_index(t, str(rec["id"]))
 
-	var paid: bool = int(rec.get("paid_day", -1)) >= _day(_now()) - (1 if hour < float(hours[0]) else 0)   # the night after midnight belongs to the day he was paid (wages come at 7:00)
+	var pay_day: int = _day(_now()) - (1 if hour < float(hours[0]) else 0)   # the night after midnight belongs to the day he was paid (wages come at 7:00)
+
+	for _i in int(cfg.get("week_days", 7)):   # no wages on a day off, but the guards work it (Dave 22 Dec 2026): the last work day's pay holds
+		if _work_day((float(pay_day) + 0.5) * DAY_S, t):
+			break
+
+		pay_day -= 1
+
+	var paid: bool = int(rec.get("paid_day", -1)) >= pay_day
 
 	if t.is_empty() or not t.has("centre"):
 		return {"away": true}
@@ -3029,6 +3047,17 @@ func _wear(t: Dictionary, job: Dictionary) -> void:
 
 func paid_today(id: String) -> bool:
 	return int(staff.get(id, {}).get("paid_day", -1)) >= _day(_now())
+
+
+# Days off (Dave 22 Dec 2026: "on days off the stalls are closed", "only the inn, the temples and the guards work on days off"): on a town's
+# day off its staff do not trade, except the roles in days_off_work. What the staff member says instead, or "" (open, or not town staff).
+func trade_closed(npc_id: String) -> String:
+	var rec: Dictionary = staff.get(npc_id, {})
+
+	if rec.is_empty() or str(rec.get("role", "")) in cfg.get("days_off_work", []) or _work_day(_now(), town_of(str(rec.get("town", "")))):
+		return ""
+
+	return str(cfg.get("say_day_off", "The shop is closed today. Come back on a work day."))
 
 
 # --- Pax's plan: the storage yard and the road to it (Dave 19 Dec 2026: at the edge of the town, on the road toward the mountains) ---

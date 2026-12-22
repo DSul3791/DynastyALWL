@@ -654,6 +654,34 @@ func _test_week() -> void:
 		works.append(town._work_day(103.0 * DAY + float(d) * DAY + 9.0 * 3600.0, t))
 
 	check(works == [true, true, true, true, true, false, false, true, true], "day 1 is the flag's day: 5 work days, then 2 days off (%s)" % str(works))
+	t["staff"] = ["wk_k", "wk_i", "wk_e", "wk_g"]   # Dave 22 Dec 2026: on days off only the inn, the temples and the guards work; the shops are closed
+	town.towns = [t]
+	town.staff = {"wk_k": {"id": "wk_k", "town": "wk", "role": "keeper"}, "wk_i": {"id": "wk_i", "town": "wk", "role": "innkeeper"},
+		"wk_e": {"id": "wk_e", "town": "wk", "role": "temple_keeper"}, "wk_g": {"id": "wk_g", "town": "wk", "role": "guard"}}
+	clock = 108.0 * DAY + 9.0 * 3600.0   # a day off, mid-morning
+	var off_day: Array = [town.trade_closed("wk_k") != "", town.trade_closed("wk_i"), town.trade_closed("wk_g"), town.trade_closed("hob"), town._day_off_shift(town.staff["wk_e"]), town._day_off_shift(town.staff["wk_k"])]
+	clock = 108.0 * DAY + 2.0 * 3600.0
+	var night_temple: bool = town._day_off_shift(town.staff["wk_e"])
+	t["centre"] = {"stone": [0.0, 0.0]}
+	t["x"] = 0.0
+	t["z"] = 0.0
+	t["hall"] = {"x": 10.0, "z": 0.0}
+	clock = 108.0 * DAY + 9.0 * 3600.0
+	town.staff["wk_g"]["paid_day"] = 107   # paid on the last work day; no wages on the days off
+	var guard_on: Dictionary = town._guard_plan(town.staff["wk_g"], {"pos": Vector3(0.0, 0.0, 6.0)})
+	clock = 109.0 * DAY + 9.0 * 3600.0
+	var guard_on2: Dictionary = town._guard_plan(town.staff["wk_g"], {"pos": Vector3(0.0, 0.0, 6.0)})
+	town.staff["wk_g"]["paid_day"] = 106   # not paid on the last work day: off duty
+	var guard_off: Dictionary = town._guard_plan(town.staff["wk_g"], {"pos": Vector3(0.0, 0.0, 6.0)})
+	var temple_plan: Dictionary = town._plan_of({"id": "wk_e", "pos": Vector3(0.0, 0.0, 0.0)})
+	var post: Vector3 = guard_on.get("goal", Vector3.INF)
+	check(Vector2(post.x, post.z).is_equal_approx(Vector2(6.0, 0.0)) and str(guard_on2) == str(guard_on) and str(guard_off) != str(guard_on),
+		"the day guard keeps his post on both days off on the last work day's pay; unpaid he is off duty (%s / %s / %s)" % [str(guard_on), str(guard_on2), str(guard_off)])
+	check((temple_plan.get("goal", Vector3.INF) as Vector3).is_equal_approx(town.stand_spot(town.staff["wk_e"])),
+		"on a day off the temple keeper walks to her work spot, not to the fire (%s)" % str(temple_plan))
+	clock = 107.0 * DAY + 9.0 * 3600.0   # a work day
+	check(off_day == [true, "", "", "", true, false] and not night_temple and town.trade_closed("wk_k") == "",
+		"on a day off the warehouse keeper's shop is closed, the inn trades, the temple keeper works her shift hours (%s, night %s)" % [str(off_day), str(night_temple)])
 
 
 # The crew calls the inn's room makes (ServerItems take_coins, inn_rented, rent_inn), with a purse of `coins` copper.
