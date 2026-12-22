@@ -18,6 +18,14 @@ const DIR := "user://test_farm_crew"
 const DAY := 86400.0
 
 var failures: int = 0
+
+
+class Kitchen:
+	func has_shop(_id: String) -> bool:
+		return true
+
+	func pay_in(_id: String, _copper: int) -> void:
+		pass
 var clock: Array = [100.0 * DAY + 9.0 * 3600.0]
 var season: Array = ["winter"]
 var rain: Array = [0.0]
@@ -166,8 +174,17 @@ func _money(town, items, t: Dictionary, job: Dictionary) -> void:
 	job["stock"] = {}
 	var purse: int = int(farmer["purse"])
 	var at: Vector3 = Vector3(float(t["farms"][0]["rect"]["x"]), 10.0, float(t["farms"][0]["rect"]["z"]))
-	check(town._farm_buy_seed(t, job, at) and str(job.get("bee_go", "")) == "seed", "no seed: he walks to the yard")
-	check(town._farm_buy_seed(t, job, at) and int(job["stock"].get("turnip_seeds", 0)) == 3000 and int(farmer["purse"]) < purse, "he buys a block's turnip seed from the town (%s)" % str(t["log"].back()))
+	var f: Dictionary = t["farms"][0]
+	f["last"]["0"] = "wheat"
+	check(not town._farm_buy_seed(t, job, f, 0, 1, false, at) and int(job.get("seed_day", -1)) == town._day(clock[0]), "a wheat block with one empty square metre: no turnip seed bought for it")
+	job.erase("seed_day")
+	check(town._farm_buy_seed(t, job, f, 0, 100, true, at) and str(job.get("bee_go", "")) == "seed", "an empty block, no seed: he walks to the yard")
+	check(town._farm_buy_seed(t, job, f, 0, 100, true, at) and int(job["stock"].get("turnip_seeds", 0)) == 3000 and int(farmer["purse"]) < purse, "he buys the block's turnip seed from the town (%s)" % str(t["log"].back()))
+	var before: int = int(farmer["purse"])
+	town.trade = Kitchen.new()   # Marga's kitchen takes the meals' copper
+	town._buy_meals(farmer, 0)
+	town.trade = null
+	check(int(farmer["purse"]) < before, "no wage, but his meals come from his purse (%d -> %d)" % [before, int(farmer["purse"])])
 
 
 # 6. The bees (trade stage T3d): his smoker by hand, a wild hive in reach taken, a Wooden beehive at the field's edge, its honey to the yard.

@@ -1296,7 +1296,7 @@ func _pay_inn(t: Dictionary, rec: Dictionary) -> void:
 # (day.meal_vendor, Marga's kitchen) as coin into her purse; the rest is the worker's pocket money (rec "purse", kept for later stages).
 func _buy_meals(rec: Dictionary, wage: int) -> void:
 	var dc: Dictionary = cfg.get("day", {})
-	var meals: int = mini(int(dc.get("meals_copper", 16)), wage)
+	var meals: int = int(dc.get("meals_copper", 16)) if TownTrades.is_trade(self, rec) else mini(int(dc.get("meals_copper", 16)), wage)   # a tradesperson pays his meals from his purse, on the overdraft if need be (the farmer has no wage, T3b)
 	var from_town: int = _larder_meals(town_of(str(rec.get("town", ""))), meals)   # the town's own food first (forage), Marga the outside share
 	var outside: int = meals - from_town
 
@@ -7419,7 +7419,6 @@ func _start_farmer(t: Dictionary, fc: Dictionary) -> void:
 	var lc: Dictionary = fc.get("lease", {})
 	var price: int = int(lc.get("field_copper", 0)) + cost   # T3b (Dave 22 Dec 2026: "they get a lease for the land from the town"): the land and the start seed
 	rec["ledger_extra"] = {"lease_price": price, "lease_paid": 0, "lease_left": price}
-	rec["purse"] = int(rec.get("purse", 0))
 
 	for item in bag:
 		job["stock"][str(item)] = int(job["stock"].get(str(item), 0)) + int(bag[item])
@@ -7550,7 +7549,7 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 		var sow_id: String = str(pick[1]) if not pick.is_empty() else ""
 
 		if sow_id == "":
-			if _farm_buy_seed(t, job, at):
+			if _farm_buy_seed(t, job, f, i, empty, empty == cells.size(), at):
 				return false   # to the yard for seed, or bought it
 
 			waits = "not the season to sow" if not _farm_seed(job, f, i, empty == cells.size(), Vector3.INF).is_empty() else "no seed for the empty ground"
@@ -7818,20 +7817,25 @@ func _farm_sell(t: Dictionary, job: Dictionary) -> void:
 		"; %d paid on the lease (%d left)" % [pay, int(ex.get("lease_left", 0))] if pay > 0 else "", int(rec.get("purse", 0))])
 
 
-# No seed for an empty block in season: he walks to the yard and buys a block's sowing of the first crop of farm.crops the town holds seed for
+# No seed for block i's `empty` square metres in season: he walks to the yard and buys their sowing of a crop the block may take (_farm_seed's
+# list: a block with a crop on it, more of that crop; an empty one, farm.crops, its last crop last) that the town holds seed for
 # (TownTrades.town_buy, at the town price, on the overdraft if need be; Dave: "will buy seeds from the warehouse"). -> true when it is a step.
-func _farm_buy_seed(t: Dictionary, job: Dictionary, at: Vector3) -> bool:
+func _farm_buy_seed(t: Dictionary, job: Dictionary, f: Dictionary, i: int, empty: int, all_empty: bool, at: Vector3) -> bool:
 	var rec: Dictionary = _farm_holder(job)
 
 	if rec.is_empty() or not t.has("yard") or int(job.get("seed_day", -1)) >= _day(_now()):
 		return false
 
 	var want: Array = []
+	var last: String = str(f.get("last", {}).get(str(i), ""))
+	var crops: Array = (cfg.get("farm", {}).get("crops", []) as Array).filter(func(c): return str(c) != last) + ([last] if last != "" else [])
 
-	for crop in cfg.get("farm", {}).get("crops", []):
+	for crop in ([last] if not all_empty and last != "" else crops):
 		for sow_id in items.crew_crop_seeds(str(crop)):
-			if items.crew_sowable_now(str(sow_id), at) and _yard_count(t, str(sow_id)) >= maxi(int(items.crew_sow_count(str(sow_id))), 1):
-				want = [str(sow_id), maxi(int(items.crew_sow_count(str(sow_id))), 1) * 100]
+			var need: int = maxi(int(items.crew_sow_count(str(sow_id))), 1)
+
+			if items.crew_sowable_now(str(sow_id), at) and _yard_count(t, str(sow_id)) >= need:
+				want = [str(sow_id), need * empty]
 				break
 
 		if not want.is_empty():
