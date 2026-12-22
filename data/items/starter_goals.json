@@ -686,7 +686,7 @@
 		{
 			"id": "copper_tool",
 			"title": "Make a copper tool",
-			"hint": "At the Primitive smithy make a Copper - Pickaxe (3 copper ingots, 2 sticks) or another copper tool. Copper does the same work a blow as stone but is better made: it lasts twice as long, and the axe, pickaxe, knife, saw, sickle, scythe and chisel have an edge. An edge goes dull with use: a dull edge wears twice as fast, and a dull axe strikes an animal no harder than a hammer. A worn copper tool is mended, not lost: beside the lit Primitive smithy press R on it in the inventory, for 1 copper ingot (and 1 stick for a long-handled tool).",
+			"hint": "At the Primitive smithy make a Copper - Pickaxe (3 copper ingots, 2 sticks) or another copper tool. Copper does the same work a blow as stone but is better made: it lasts twice as long, and the axe, pickaxe, knife, saw, sickle, scythe and chisel have an edge. An edge goes dull with use: a dull edge wears twice as fast, and a dull axe strikes an animal no harder than a hammer. A worn copper tool is mended, not lost: beside the Primitive smithy, with fuel in its fuel slot, press R on it in the inventory, for 1 copper ingot (and 1 stick for a long-handled tool).",
 			"after": [
 				"smithy",
 				"copper_ingot"
@@ -711,7 +711,7 @@
 		{
 			"id": "sharpen",
 			"title": "Sharpen a dull copper tool",
-			"hint": "Craft a Whetstone in the inventory (I) from 1 stone. With the whetstone in your pack and water at hand (a filled water container, or stand by fresh water), open the inventory and press R on the dull tool: it comes back to a full edge. Each sharpening costs the tool a little durability. A Grindstone (hammer, R: 24 stones and 2 logs) sharpens faster and needs no water.",
+			"hint": "Craft a Whetstone in the inventory (I) from 1 stone. With the whetstone in your pack and water at hand (a filled water container, or stand by fresh water), open the inventory and press R on the dull tool: it comes back to a full edge. Each sharpening costs the tool a little durability. A Grindstone (build it with the hammer: 24 stones and 2 logs) sharpens faster and needs no water.",
 			"after": [
 				"copper_tool"
 			],
@@ -781,7 +781,7 @@
 		{
 			"id": "drying_rack",
 			"title": "Build a drying rack",
-			"hint": "Hold your knife, right click and pick Drying rack: 8 sticks and 4 twine. Berries and jerky dry on it.",
+			"hint": "Hold your hammer, right click and pick Drying rack: 8 sticks and 4 twine. Berries and jerky dry on it.",
 			"after": [
 				"hammer",
 				"knife"
@@ -797,7 +797,7 @@
 		{
 			"id": "tanning_rack",
 			"title": "Build a Tanning rack",
-			"hint": "Hold your knife, right click and pick Tanning rack: 6 logs and 4 twine. Hides are tanned into leather on it.",
+			"hint": "Hold your hammer, right click and pick Tanning rack: 6 logs and 4 twine. Hides are tanned into leather on it.",
 			"after": [
 				"hunt",
 				"hammer"
@@ -856,7 +856,7 @@
 		{
 			"id": "leather_strap",
 			"title": "Cut leather straps",
-			"hint": "At the Leatherworking table cut each Leather into 2 Leather straps. Every metal axe is bound with one, so cut both Leathers: 4 straps, one each for copper, bronze, iron and steel.",
+			"hint": "At the Leatherworking table cut Leather into Leather straps two times: each Leather gives 2 straps. Leather clothes, battleaxes and armour need them.",
 			"after": [
 				"leatherworking_table"
 			],
@@ -869,7 +869,7 @@
 		{
 			"id": "copper_tools",
 			"title": "Make every copper tool",
-			"hint": "At the Primitive smithy make the whole copper set: a pickaxe (3 ingots), an axe (2 and a leather strap), a hammer (2), a knife (1), a saw (2), a shovel (2), a hoe (2), a sickle (1), a scythe (2) and a chisel (1). That is eighteen copper ingots in all, one copper ore each, so find more copper ore. Each lasts twice as long as its stone one and is mended at the smithy.",
+			"hint": "At the Primitive smithy make the whole copper set: a pickaxe (3 ingots), an axe (2), a hammer (2), a knife (1), a saw (2), a shovel (2), a hoe (2), a sickle (1), a scythe (2) and a chisel (1). That is eighteen copper ingots in all, one copper ore each, so find more copper ore. Each lasts twice as long as its stone one and is mended at the smithy.",
 			"after": [
 				"copper_tool",
 				"leather_strap"
@@ -945,7 +945,7 @@
 		{
 			"id": "bronze_tools",
 			"title": "Make every bronze tool",
-			"hint": "At the Primitive smithy make the whole bronze set: a pickaxe (3 ingots), an axe (2 and a leather strap), a hammer (2), a knife (1), a saw (2), a shovel (2), a hoe (2), a sickle (1), a scythe (2) and a chisel (1). That is eighteen bronze ingots in all; each copper ore smelted with a tin ore makes two, so with the pickaxe made, find eight more of each.",
+			"hint": "At the Primitive smithy make the whole bronze set: a pickaxe (3 ingots), an axe (2), a hammer (2), a knife (1), a saw (2), a shovel (2), a hoe (2), a sickle (1), a scythe (2) and a chisel (1). That is eighteen bronze ingots in all; each copper ore smelted with a tin ore makes two, so with the pickaxe made, find eight more of each.",
 			"after": [
 				"bronze_tool",
 				"leather_strap"
@@ -970,7 +970,7 @@
 		{
 			"id": "path",
 			"title": "Tread a path from camp to the water",
-			"hint": "Hold the hoe and left click along the ground from your fire towards the water. Or hold Shift and right click at one end (point A), then at the other (point B): the ground between is levelled and the path laid by itself. Paths are faster to walk. Each stroke on fresh ground lays one patch; a stroke on ground already trodden adds none.",
+			"hint": "Hold the hoe, right click and choose Pathen in its list. Then left click along the ground from your fire towards the water. Or hold Shift and right click at one end (point A), then at the other (point B): the ground between is levelled and the path laid by itself. Paths are faster to walk. Each stroke on fresh ground lays one patch; a stroke on ground already trodden adds none.",
 			"after": [
 				"hoe"
 			],
@@ -1274,7 +1274,7 @@
 		{
 			"id": "sell",
 			"title": "Sell to Hob",
-			"hint": "Talk to Hob the trader at the camp with E, ask what he buys, and sell him something from your pack. Even stones sell.",
+			"hint": "Talk to Hob the trader at the camp with E. Ask him what he sells, then sell him something from your pack. Even stones sell.",
 			"after": [
 				"fibre"
 			],
@@ -1579,7 +1579,7 @@
 		{
 			"id": "clay_hearth",
 			"title": "Build a Clay hearth",
-			"hint": "Build a Clay hearth with the hammer from 10 bricks, 6 clay and 8 stones. Nuts, morels, fiddleheads and fruit roast on it.",
+			"hint": "Build a Clay hearth with the hammer from 10 bricks, 6 clay and 8 stones. Nuts and roots roast on it, and bread bakes on it.",
 			"after": [
 				"workbench",
 				"fire"

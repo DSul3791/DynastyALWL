@@ -7,6 +7,7 @@ extends SceneTree
 # - the server lays the large camp fire, keeps it lit in rain, never saves it, lays it again when it goes, and refuses every use of it;
 # - a world saved before the camp (admin markers and NPC homes at the old town, a saved fire) loads with Hob and Edda at the camp tree and the camp fire laid;
 # - nothing is put down within keep_m of the tree (the ghost and the server), and the server's tree hit refuses the camp tree;
+# - camp.json "area" holds every camp spot (keep-world risk R1: the deploy check reads it to keep the camp off a player's build);
 # - the camp's ground is trodden: no plant or shrub over knee height within camp.json trodden.radius_m of the fire, trees kept.
 #   godot --headless --path . --script res://src/worldgen/tools/test_npc_camp.gd
 
@@ -54,8 +55,37 @@ func _init() -> void:
 	_npcs(fire, own)
 	_server(tree, fire)
 	_old_world(fire, own)
+	_area(fire, markers)
 	print("npc camp: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+# camp.json "area" (keep-world risk R1, 22 Dec 2026): tools/deploy_release.ps1 -World Keep stops when a player piece stands inside these circles, so
+# they must hold the whole camp: the fire's keep_m, Hob's wagon with its clear_m, each caravan wagon with its half length and keep_m, every marker.
+func _area(fire: Vector2, markers: Array) -> void:
+	check(NpcCamp.area_circles().size() >= 1, "camp.json has the camp's area circles")
+	var cfg: Dictionary = NpcCamp.cfg()
+	var spots: Array = [[fire, float(cfg.get("keep_m", 0.0)), "the camp fire"]]
+	var hob: Dictionary = cfg.get("wagon", {})
+
+	if hob.has("x"):
+		spots.append([Vector2(float(hob["x"]), float(hob["z"])), float(hob.get("clear_m", 0.0)), "Hob's wagon"])
+
+	for w in NpcCamp.caravan_wagons():
+		spots.append([Vector2(float(w["x"]), float(w["z"])), float((w.get("size", [0.0]) as Array)[0]) * 0.5 + float(cfg.get("caravan", {}).get("keep_m", 0.0)), str(w["id"])])
+
+	for m in markers:
+		spots.append([Vector2(float(m["x"]), float(m["z"])), 2.0, str(m.get("id", "marker"))])
+
+	for s in spots:
+		var inside: bool = false
+
+		for c in NpcCamp.area_circles():
+			inside = inside or (s[0] as Vector2).distance_to(Vector2(c.x, c.y)) + float(s[1]) <= c.z + 0.01
+
+		check(inside, "the camp area holds %s with %.1f m round it (%s)" % [s[2], float(s[1]), str(s[0])])
+
+	check(NpcCamp.within_area(fire) and not NpcCamp.within_area(fire + Vector2(200.0, 0.0)), "within_area: the fire is in, 200 m east is out")
 
 
 # The real placer: the camp tree stands where camp.json says, shelters the fire, and the camp spots stand clear.

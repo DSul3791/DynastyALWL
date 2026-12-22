@@ -13,6 +13,9 @@ and other files nothing in the game reads are left out.
 3. Keeping. "<N> game days" in a food's description is how long it really keeps in a pack (spoilage.json shelf life times
    gentle_mult; summer ages it faster, so anything from the summer to the spring figure counts).
 
+4. Copies. gathered_text.json and encyclopedia.json hold copies of text the game reads elsewhere; tools/sync_text_sources.py lists
+   any copy that differs from the game's own (fix: python3 tools/sync_text_sources.py --write).
+
 Exit status 1 when anything is wrong. Usage: python3 tools/check_player_text.py
 """
 import json
@@ -247,6 +250,11 @@ def main():
         for p in problems:
             print("%s: %s" % (where, p))
             bad += 1
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import sync_text_sources
+    for d in sync_text_sources.drift():
+        print("copy out of step: %s (run python3 tools/sync_text_sources.py --write)" % d)
+        bad += 1
     print("player text: %d problem(s)" % bad)
     return 1 if bad else 0
 
