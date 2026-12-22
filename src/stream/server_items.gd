@@ -8410,11 +8410,17 @@ func crew_in_group(group_id: String, item_id: String) -> bool:
 
 # Sets one town snare (an item the hunter made from town stock) on the ground at `at`. {"id": world id} or {"why": what refused it}.
 func crew_snare_set(at: Vector3, town_id: String) -> Dictionary:
-	var number: int = table.number_of(str(_traps.cfg.get("item", "snare")))
+	return crew_trap_set(str(_traps.cfg.get("item", "snare")), at, town_id)
+
+
+# Sets one town trap of item `item_id` (a snare, or a spiked pit trap that digs its own hole: _dig_pit, the spoil in piles beside it) at
+# `at`, by the same _place path as a player's. {"id": world id} or {"why": what refused it}.
+func crew_trap_set(item_id: String, at: Vector3, town_id: String) -> Dictionary:
+	var number: int = table.number_of(item_id)
 	var ground: float = _ground_top(at.x, at.z)
 
 	if number <= 0 or is_nan(ground):
-		return {"why": "no snare item" if number <= 0 else "The ground there is not ready yet."}
+		return {"why": "no %s item" % item_id if number <= 0 else "The ground there is not ready yet."}
 
 	var inv = InventoryScript.new(table)
 	inv.hotbar_slots = 10
@@ -8466,6 +8472,36 @@ func crew_snare_check(id: int) -> int:
 	st.erase("catch")
 	_dirty = true
 	return number
+
+
+# The hunter's look at his spiked pit at `at` (Town trades T4c): the come-back roll for the time since the last look when its cover `id` is
+# still set (traps.json away_note), then a whole body on the pit floor is taken up, to be dressed where it lies. {"cover": still set,
+# "species": the body's species or ""}.
+func crew_pit_check(id: int, at: Vector3) -> Dictionary:
+	var it: Dictionary = _items.get(id, {})
+	var cover: bool = _traps.is_snare(it)
+
+	if cover:
+		_traps._note_run(it)
+		_traps.check_away(id)
+		cover = _items.has(id)   # a big one breaks the cover as it falls in
+
+	for bid in _ids_near(at, 2.0):
+		var body: Dictionary = _items.get(bid, {})
+
+		if str(body.get("struct", {}).get("kind", "")) != "carcass" or int(body["struct"].get("blows", 0)) > 0:
+			continue   # not a body, or a player began to cut it: the knife's
+
+		if Vector2(body["pos"].x - at.x, body["pos"].z - at.z).length() > 1.2 or float(body["pos"].y) > at.y - 0.5:
+			continue   # not down in this pit
+
+		var species: String = str(body["struct"].get("species", ""))
+		_items.erase(bid)
+		_road_near.append(at)   # the players near it see it go
+		_dirty = true
+		return {"cover": cover, "species": species}
+
+	return {"cover": cover, "species": ""}
 
 
 # A cheap first look for a town site that needs running water (the sawmill): would its wheel turn at `at`, turned `yaw_deg`? The same rule as
