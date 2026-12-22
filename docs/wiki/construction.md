@@ -11,7 +11,7 @@ Buildings are made piece by piece. Choose a piece from the hammer's build screen
 ## Building
 - [now] Blueprints never finish themselves; only a hammer builds them. Hitting a building also repairs it.
 - [now] Your first foundation goes down free where you aim. Everything after snaps to what is already built.
-- [next] A foundation set on the ground levels the ground under it. A new one on open ground stands halfway between the highest and the lowest ground under it. One that joins another keeps its height. The ground blends back to the land round it.
+- [next] A foundation set on the ground levels the ground under it. A new one on open ground stands halfway between the highest and the lowest ground under it. One that joins another takes its height. The ground blends back to the land round it.
 - [next] Every tier has triangle foundations and triangle roofs (45 and 65). Every tier but crude also has a triangle ceiling. A triangle side is as long as a square foundation side.
 - [next] The build screen opens and closes on a right click only. R turns the piece you are placing.
 - [next] When your crosshair is on a blueprint, that blueprint is the only thing you can target, and a hammer hit builds it.
