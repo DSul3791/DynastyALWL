@@ -297,5 +297,60 @@ func _init() -> void:
 	check(not tw.raiders.bands.has(tb3) and ends.is_empty(), "a band that never broke cover: no loot and no loss (%s)" % str(ends))
 	player(0.0, 0.0)
 
+	# 10. The town wall (TODO.md G4 slice 2, town_walls.gd; here a stand-in wall, no pieces: test_animal_gates has a shut gate stop animals):
+	# a band at a walled town goes for the outer face of the shut gate and batters it, not the player behind the wall; the gate held to
+	# the end: "held"; forced open, the band goes in through it and the raid is lost as at an open town.
+	var gate: Dictionary = {"id": 7, "pos": Vector3(29.0, GROUND, 0.0), "out": Vector2(1.0, 0.0), "shut": true}
+	tw.blocked = func(x, z):   # the stand-in wall: a ring 28 to 30 m out (thicker than a run step) that stops walkers, but at the gate while it stands open
+		var dw: float = Vector2(x, z).length()
+		return dw > 28.0 and dw < 30.0 and not (absf(z) < 1.2 and not bool(gate["shut"]))
+	var hits: Array = [0]
+	var force_at: Array = [1000000]
+	var wall: Dictionary = {"c": stone, "r": 27.9, "gates": func() -> Array: return [gate],
+		"hit": func(_g: int) -> bool:
+			hits[0] += 1
+
+			if hits[0] >= force_at[0]:
+				gate["shut"] = false
+
+			return not bool(gate["shut"])}
+	tw.raiders.town_targets = func(): return [{"id": "tw", "pos": stone, "funds": 2000, "wall": wall}]
+
+	for case in ["held", "forced"]:
+		ends.clear()
+		blows.clear()
+		hits[0] = 0
+		gate["shut"] = true
+		force_at[0] = 1000000 if case == "held" else 8
+		hour = 0.0
+		tw.raiders._last_town_raid.clear()
+		tw.raiders.dens.clear()
+		tw.raiders._maybe_town_band(players)
+		var wb: int = tw.raiders.bands.keys()[0] if not tw.raiders.bands.is_empty() else 0
+		var at_gate: bool = false
+
+		for _k in 4800:
+			tw.raiders.tick(0.25)
+
+			if not tw.raiders.bands.has(wb):
+				break
+
+			var bw: Dictionary = tw.raiders.bands[wb]
+			at_gate = at_gate or (int(bw.get("gate", 0)) == 7 and str(bw["phase"]) == "raid")
+
+			if (case == "held" and hits[0] >= 6) or (case == "forced" and bool(bw.get("got_in", false)) and not bool(gate["shut"])):
+				break
+
+		check(wb != 0 and at_gate and hits[0] > 0, "%s: the band raids at the shut gate and batters it (%d blows)" % [case, hits[0]])
+		check(blows.is_empty(), "%s: no blow on the player behind the wall" % case)
+
+		if case == "forced":
+			check(tw.raiders.bands.has(wb) and bool(tw.raiders.bands[wb].get("got_in", false)) and not bool(gate["shut"]), "forced: the gate gives and the band goes in through it")
+
+		hour = 12.0
+		run(tw, 900.0)
+		check(not tw.raiders.bands.has(wb) and ends.size() == 1 and str(ends[0][1]) == ("held" if case == "held" else "lost"), "%s: the end is %s (%s)" % [case, "held" if case == "held" else "lost", str(ends)])
+
+
 	print("test_goblin_raiders: ", "PASS" if failures == 0 else "%d FAILURES" % failures)
 	quit(1 if failures > 0 else 0)
