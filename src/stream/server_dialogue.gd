@@ -9,8 +9,8 @@ const Router := preload("res://src/stream/dialogue_router.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file and restore_missing: whole-file saves (a hard stop never tears one)
 const SkillWeb := preload("res://src/shared/skill_web.gd")   # NOT_READY: a trainer's "not ready yet"
 const BanditsScript := preload("res://src/stream/server_bandits.gd")   # way_words: "about 1.5 km north" (inn_rumour)
-const InnGamesScript := preload("res://src/stream/inn_games.gd")
-const InnFeastScript := preload("res://src/stream/inn_feast.gd")   # the Midwinter Feast at the inn (effect inn_feast)   # dice between players at a table ("dice:<table id>" pages)
+const InnGamesScript := preload("res://src/stream/inn_games.gd")   # dice between players at a table ("dice:<table id>" pages)
+const InnFeastScript := preload("res://src/stream/inn_feast.gd")   # the Midwinter Feast at the inn (effect inn_feast)
 
 const TALK_RANGE_M := 4.5
 const PACE_MSEC := 250

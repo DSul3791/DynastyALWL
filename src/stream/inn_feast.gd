@@ -7,6 +7,8 @@ extends RefCounted
 # eaten at the table. Every player within hear_m hears who brought what. ServerDialogue owns this (effect inn_feast).
 # shortcut: who had a plate today is kept in memory; a restart can give one more plate that day.
 
+const HOTBAR := 10   # pack slots 0-9 are the hotbar (hotbar-real-slots)
+
 var _cfg: Dictionary = {}
 var _plates: Dictionary = {}   # player key -> the game day of their last plate
 
@@ -23,7 +25,7 @@ func cfg() -> Dictionary:
 
 # True on a feast day: game day `day` (from 0) falls in start_day .. start_day + days - 1 of its 365-day year.
 func feast_day(day: int) -> bool:
-	var into: int = posmod(day, 365) - int(cfg().get("start_day", 312))
+	var into: int = posmod(day, 365) - int(cfg().get("start_day", 312))   # starter-calendar: one island-wide calendar date, as the Harvest Festival (open to Dave)
 	return into >= 0 and into < int(cfg().get("days", 24))
 
 
@@ -60,15 +62,20 @@ func serve(dlg, peer: int, key: String, npc_id: String) -> String:
 	return str(c.get("line_thanks", ""))
 
 
-# The first food (items.json kind "food") in the pack, "" for none.
+# The first food (items.json kind "food") in the pack that can be handed over, "" for none. The pack's slots past the hotbar first, so
+# the food kept to hand goes last; a Maturing stack (sauerkraut in its crock) is never taken (take_fill_from refuses it).
 func _first_food(items, peer: int) -> String:
 	var inv = items.inventory_of(peer)
 
 	if inv == null:
 		return ""
 
-	for i in inv.numbers.size():
-		if int(inv.numbers[i]) != 0 and int(inv.counts[i]) > 0:
+	var n: int = inv.numbers.size()
+
+	for k in n:
+		var i: int = (k + HOTBAR) % n
+
+		if int(inv.numbers[i]) != 0 and int(inv.counts[i]) > 0 and not inv.maturing_at(i):
 			var id: String = items.table.id_of(int(inv.numbers[i]))
 
 			if str(items.table.entry(id).get("kind", "")) == "food":

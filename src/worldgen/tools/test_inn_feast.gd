@@ -39,6 +39,10 @@ class FakeInv:
 	extends RefCounted
 	var numbers: Array = [2, 1, 0]
 	var counts: Array = [5, 3, 0]
+	var maturing: Array = []   # slots holding a Maturing stack
+
+	func maturing_at(i: int) -> bool:
+		return maturing.has(i)
 
 
 class FakeItems:
@@ -88,12 +92,15 @@ class FakeTrade:
 	var shelf: Dictionary = {"herbal_tea": 1}
 	var stocks: Array = ["hare_roasted", "hearty_pottage", "herbal_tea"]
 
+	var most: int = 3
+
 	func shelf_add(_npc: String, id: String, n: int) -> int:
 		if not stocks.has(id):
 			return 0
 
-		shelf[id] = int(shelf.get(id, 0)) + n
-		return n
+		var put: int = mini(n, most - int(shelf.get(id, 0)))
+		shelf[id] = int(shelf.get(id, 0)) + put
+		return put
 
 	func shelf_take(_npc: String, id: String, n: int) -> int:
 		var take: int = mini(n, int(shelf.get(id, 0)))
@@ -137,6 +144,34 @@ func _init() -> void:
 	items.inv.counts = [5, 0, 0]
 	items.given.clear()
 	check(str(feast.serve(dlg, 1, "ada", "inn_a")).contains("Bring any food") and items.given.is_empty(), "no food in the pack: nothing given")
+
+	items.day = 315
+	items.inv.numbers = [1, 1, 0]
+	items.inv.counts = [2, 2, 0]
+	items.inv.maturing = [1]
+	check(str(feast.serve(dlg, 1, "ada", "inn_a")).contains("Here is your plate") and int(items.inv.counts[0]) == 1 and int(items.inv.counts[1]) == 2, "a Maturing stack is passed over; another food is taken")
+	items.inv.maturing = []
+	check(feast._first_food(items, 1) == "hare_roasted", "the first food found")
+
+	var hot: FakeInv = FakeInv.new()
+	hot.numbers.resize(12)
+	hot.counts.resize(12)
+	hot.numbers.fill(0)
+	hot.counts.fill(0)
+	hot.numbers[0] = 3   # pottage on the hotbar
+	hot.counts[0] = 1
+	hot.numbers[11] = 1   # a hare in the pack
+	hot.counts[11] = 1
+	var keep: FakeInv = items.inv
+	items.inv = hot
+	check(feast._first_food(items, 1) == "hare_roasted", "the pack past the hotbar is asked first")
+	items.inv = keep
+	dlg.trade.shelf["hare_roasted"] = 3
+	items.day = 316
+	items.inv.numbers = [1, 0, 0]
+	items.inv.counts = [1, 0, 0]
+	feast.serve(dlg, 1, "ada", "inn_a")
+	check(int(dlg.trade.shelf["hare_roasted"]) == 3, "a full shelf row: the dish is eaten at the table, no overfill")
 
 	var real = DialogueScript.new()
 	real.items = items
