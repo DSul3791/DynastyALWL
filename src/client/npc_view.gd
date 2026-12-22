@@ -104,6 +104,11 @@ func _ready() -> void:
 
 			hairs.append(look.get("hair", ""))
 
+		var town_cfg: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/npcs/town.json"))   # the town women's hair (server_town.gd _hire)
+
+		if town_cfg is Dictionary:
+			hairs.append_array((town_cfg as Dictionary).get("women_hair", []))
+
 		ghost_of("")   # reads the ruin stories
 
 		for story in _ghost_rows:   # the ghosts' own bodies, so the first ghost seen does not wait for its file
@@ -124,6 +129,10 @@ func on_roster(rows: Array) -> void:
 
 	for row in rows:
 		roster[str(row[0])] = {"name": str(row[1]), "role": str(row[2]), "outfit": str(row[3]), "hold": str(row[4]) if row.size() > 5 else "", "hold_class": str(row[5]) if row.size() > 5 else ""}
+
+		if row.size() > 7 and str(row[6]) != "":   # a town woman (Dave 20 Dec 2026: "even men/women"): her body and hair, as npcs.json gives the camp's
+			look_of("")   # reads npcs.json first, so this row is not lost when the table loads
+			_looks[str(row[0])] = {"body": str(row[6]), "hair": str(row[7]), "busy": ["idle"]}
 
 
 func on_rows(rows: Array) -> void:

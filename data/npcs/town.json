@@ -78,8 +78,8 @@
 	"level_ops": 1,
 	"patch_tries": 48,
 	"staff": [
-		{"role": "manager", "name": "Tom", "outfit": "merchant", "wage_copper": 27},
-		{"role": "planner", "name": "Pax", "outfit": "runner", "wage_copper": 23},
+		{"role": "manager", "name": "Tom", "woman": false, "outfit": "merchant", "wage_copper": 27},
+		{"role": "planner", "name": "Pax", "woman": false, "outfit": "runner", "wage_copper": 23},
 		{"role": "worker", "outfit": "woodsman", "wage_copper": 20},
 		{"role": "worker", "outfit": "miner", "wage_copper": 20},
 		{"role": "worker", "outfit": "woodsman", "wage_copper": 20},
@@ -94,10 +94,10 @@
 		{"role": "guard", "outfit": "guard", "wage_copper": 30},
 		{"role": "guard", "outfit": "guard", "wage_copper": 30},
 		{"role": "guard", "outfit": "guard", "wage_copper": 30},
-		{"role": "innkeeper", "name": "Brom", "outfit": "cook", "wage_copper": 30},
-		{"role": "innkeeper", "name": "Wynn", "outfit": "cook", "wage_copper": 30}
+		{"role": "innkeeper", "name": "Brom", "woman": false, "outfit": "cook", "wage_copper": 30},
+		{"role": "innkeeper", "name": "Wynn", "woman": true, "outfit": "cook", "wage_copper": 30}
 	],
-	"worker_names": ["Aldo", "Bram", "Cole", "Dunn", "Ewan", "Finn", "Garr", "Hale", "Ivo", "Jory", "Kell", "Lusk", "Mott", "Nash", "Orrin", "Pell", "Rook", "Seth", "Tull", "Wade"],
+	"worker_names": ["Aldo", "Bram", "Cole", "Dunn", "Ewan", "Finn", "Garr", "Hale", "Ivo", "Jory", "Kell", "Lusk", "Mott", "Nash", "Orrin", "Pell", "Rook", "Seth", "Tull", "Wade"], "worker_names_women": ["Ada", "Bryn", "Cora", "Della", "Elsa", "Fern", "Gwen", "Hilde", "Ida", "Joan", "Kit", "Lena", "Maud", "Nell", "Orla", "Rose", "Sela", "Tilda", "Una", "Vela"], "women_body": "body_2", "women_hair": ["medium_bob", "long_loose", "single_braid", "top_knot", "medium_shag", "short_curly"], "men_and_women_note": "Dave 20 Dec 2026: even men/women in the town. server_town.gd _hire: a staff row with no \"woman\" key is hired as the one the staff has fewer of (a tie: the town's own coin); a woman takes a name from worker_names_women, women_body (Body B, as Edda) and a hair from women_hair. Thread picks, open to Dave: the names, the hair list, Wynn the innkeeper a woman (\"the inn keeper will need a wife or a helper\").",
 	"traits": ["honesty", "compassion", "bravery", "sociability", "civic_duty", "work_ethic", "generosity"],
 	"role_weights": {
 		"manager": {"traits": {"honesty": 15, "civic_duty": 15, "work_ethic": 10}, "skills": {"trading": 25, "charisma": 15}},
