@@ -209,6 +209,15 @@ class FakeItems:
 	func crew_item_pos(id: int) -> Vector3:
 		return wagon_pos if id == 777 else Vector3.INF
 
+	func crew_refind(id: int, _kind: String, _town: String, _near: Vector3, _r: float) -> int:
+		if crew_item_pos(id) != Vector3.INF:
+			return id
+
+		return 777 if _kind == "small_wagon" and wagon_pos != Vector3.INF else -1   # the town wagon under its new id after a "restart"
+
+	func crew_item_kind(_id: int) -> String:
+		return ""
+
 	func crew_item_kg(item: String) -> float:
 		return 2.0 if item == "stone" else 10.0
 
@@ -3304,6 +3313,9 @@ func _init() -> void:
 	check(not bool(dig_job["deliver"]) and int(site["held"]["3"]) == 100 and int(site["held"]["41"]) == 20 and int(wet.piles[int(site["piles"]["3"])]) == 100, "the pack lies on the site's piles, one a kind (%s)" % str(site["held"]))
 	var yard_stone: int = int(wet.piles[int(st["yard"]["piles"]["3"])])
 	wet.wagon_pos = scan_town._v3(Vector2(float(st["wagon"]["home"][0]), float(st["wagon"]["home"][1])))
+	st["wagon"]["id"] = 4242   # a restart gave the wagon another world id (Lane A #2785: the town built a new wagon after each restart)
+	var found_id: int = scan_town._wagon_live(st, st["wagon"], scan_town.cfg["works"]["wagon"])
+	check(found_id == 777 and int(st["wagon"]["id"]) == 777 and str((st["log"] as Array).back()[2]).contains("found again"), "after a restart the town finds its own wagon again near where it stood; it builds no new one")
 	var cnpc: Dictionary = {"id": carter["id"], "pos": scan_town._v3(Vector2(float(st["x"]), float(st["z"])))}
 	var trip: Array = []
 	var follows_was: int = wet.follows

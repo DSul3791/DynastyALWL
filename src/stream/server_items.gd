@@ -8940,6 +8940,38 @@ func crew_store_take(id: int, item_id: String, count: int) -> int:
 # then he can fill his waggon with a mix of resources to haul back to town") ---
 
 # Where world item `id` stands, Vector3.INF when it is gone.
+# A town's own piece after a restart (world ids are given again at load, in the saved rows' order; Lane A #2785: the town wagon's old id was
+# gone, so the town built a new wagon after each restart): `id` while it is still a `kind` piece of town `town_id`, else the town's `kind`
+# piece nearest `near` within r (the owner is saved: _crew_place lays it as the town's). -1 when it has none there.
+func crew_refind(id: int, kind: String, town_id: String, near: Vector3, r: float) -> int:
+	if _crew_owned(id, kind, town_id):
+		return id
+
+	var best: int = -1
+	var best_d: float = r
+
+	for other in _ids_near(near, r):
+		if not _crew_owned(int(other), kind, town_id):
+			continue
+
+		var d: float = Vector2(_items[other]["pos"].x - near.x, _items[other]["pos"].z - near.z).length()
+
+		if d <= best_d:
+			best = int(other)
+			best_d = d
+
+	return best
+
+
+func _crew_owned(id: int, kind: String, town_id: String) -> bool:
+	return _items.has(id) and _items[id].has("struct") and str(_items[id]["struct"].get("kind", "")) == kind and str(_items[id]["struct"].get("owner", "")) == town_id
+
+
+# The structure kind of world item `id`, "" for none.
+func crew_item_kind(id: int) -> String:
+	return str(_items[id]["struct"].get("kind", "")) if _items.has(id) and _items[id].has("struct") else ""
+
+
 func crew_item_pos(id: int) -> Vector3:
 	return _items[id]["pos"] if _items.has(id) else Vector3.INF
 

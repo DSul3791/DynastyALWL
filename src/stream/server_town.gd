@@ -4350,7 +4350,7 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 
 	var w: String = str(job.get("works", "sawmill"))   # the work the site is for: "sawmill", "wagon"
 	var sc: Dictionary = cfg.get("works", {}).get(w, {})
-	var site: int = int(job["site"])
+	var site: int = _site_live(t, job, w)
 	var need: Dictionary = items.crew_site_needs(site)
 
 	var skip: bool = int(job.get("skip", -1)) == site   # left out for a good with no source (below)
@@ -5730,8 +5730,8 @@ func _wagon_runs(t: Dictionary) -> bool:
 func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 	var wc: Dictionary = cfg.get("works", {}).get("wagon", {})
 	var w: Dictionary = t["wagon"]
-	var wid: int = int(w.get("id", 0))
-	var cart: Vector3 = items.crew_item_pos(wid)
+	var wid: int = _wagon_live(t, w, wc)
+	var cart: Vector3 = items.crew_item_pos(wid) if wid >= 0 else Vector3.INF
 	var me: Vector3 = npc["pos"]
 
 	if cart == Vector3.INF:
@@ -5760,6 +5760,10 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 		job["hitched"] = true
 
 	items.crew_wagon_follow(wid, me, horse, maxf(float(wc.get("follow_step_m", 4.0)), float(wc.get("drive_mps", 1.6)) * 2.5))   # up behind him, at most follow_step_m a step (Lane A #2718: with no player near he steps 3.2 m every 2 s)
+	var moved: Vector3 = items.crew_item_pos(wid)
+
+	if moved != Vector3.INF:
+		w["pos"] = [snappedf(moved.x, 0.1), snappedf(moved.y, 0.1), snappedf(moved.z, 0.1)]   # where to look for it after a restart (_wagon_live)
 	var cargo: Dictionary = job.get("cargo", {})
 	var dest: Vector2
 	var d: Dictionary = {}
@@ -5864,6 +5868,57 @@ static func _loop_way(loops: Array, at: Vector2, dest: Vector2, ahead_m: float) 
 			return c + (at - c).normalized() * r
 
 	return dest   # elsewhere, or inside a loop already (a site's piles, the yard's middle): straight on
+
+
+# The town wagon's world id now. World ids are given again at each server start (in the saved rows' order), so after a restart the saved id
+# names another item or none (Lane A #2785: "the wagon is gone" after each restart, and the town built a new one). The town's own
+# small wagon is found again near where it last stood (works.wagon.refind_m); -1: the town has none there.
+func _wagon_live(t: Dictionary, w: Dictionary, wc: Dictionary) -> int:
+	var wid: int = int(w.get("id", 0))
+	var last: Array = w.get("pos", [])
+	var near: Vector3 = Vector3(float(last[0]), float(last[1]), float(last[2])) if last.size() == 3 else _v3(Vector2(float(w["home"][0]), float(w["home"][1])))
+	var live: int = items.crew_refind(wid, str(wc.get("kind", "small_wagon")), str(t["id"]), near, float(wc.get("refind_m", 400.0)))
+
+	if live >= 0 and live != wid:
+		w["id"] = live
+		_dirty = true
+		_log(t, "the wagon found again after a restart (world id %d, was %d)" % [live, wid])
+
+	return live
+
+
+# A works site's world id now (as _wagon_live): the site's kind and place are kept at its first build step, and after a restart the town's
+# own piece of that kind within 1 m is the site. Shortcut: a plan building's sites (job "sites") are not found again; they carry no kind.
+func _site_live(t: Dictionary, job: Dictionary, w: String) -> int:
+	var site: int = int(job["site"])
+
+	if job.has("sites"):
+		return site
+
+	if not job.has("site_kind"):
+		var kind: String = items.crew_item_kind(site)
+
+		if kind != "":
+			var p: Vector3 = items.crew_item_pos(site)
+			job["site_kind"] = kind
+			job["site_pos"] = [snappedf(p.x, 0.1), snappedf(p.y, 0.1), snappedf(p.z, 0.1)]
+
+		return site
+
+	var sp: Array = job["site_pos"]
+	var live: int = items.crew_refind(site, str(job["site_kind"]), str(t["id"]), Vector3(float(sp[0]), float(sp[1]), float(sp[2])), 1.0)
+
+	if live < 0 or live == site:
+		return site
+
+	job["site"] = live
+
+	if t.has(w) and t[w] is Dictionary and int(t[w].get("id", -1)) == site:
+		t[w]["id"] = live
+
+	_dirty = true
+	_log(t, "%s: its site found again after a restart (world id %d, was %d)" % [str(job.get("name", w)), live, site])
+	return live
 
 
 # Traffic between the town's wagons (coordinator 21 Dec 2026, from Dave's many-wagons design): a wagon keeps works.wagon.gap_m from any other
