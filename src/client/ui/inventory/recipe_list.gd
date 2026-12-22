@@ -152,6 +152,8 @@ func refresh() -> void:
 
 	if view._recipe_list.get_child_count() == 0 and _waiting == null:
 		_waiting = _text("Looking over what you can make...", view.BODY_PX - 12, ArtKit.CREAM)
+		_waiting.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # at extra large text it wraps instead of losing its last word (Lane A, 22 Dec 2026)
+		_waiting.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		view._recipe_list.add_child(_waiting)
 
 	_refresh_detail()   # the card's have / need counts follow at once; the list catches up
