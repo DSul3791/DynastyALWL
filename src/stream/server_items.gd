@@ -24881,14 +24881,20 @@ func rep_points(peer: int, npc_id: String) -> int:
 	if town_id == "":
 		return own
 
-	var shared: int = int(floor(float(_rep_own(peer, "town:" + town_id)) * float(_rep_cfg.get("town_share", 0.5)))) + int(floor(float(_rep_own(peer, "temple:" + town_id)) * float(_rep_cfg.get("temple_share", 0.25))))
-	return mini(own + shared, int(_rep_cfg.get("max_points", 30)))
+	# int() rounds toward 0: one deed, good or bad, does not move every townsperson's view at once (G7 slice 2)
+	var shared: int = int(float(_rep_own(peer, "town:" + town_id)) * float(_rep_cfg.get("town_share", 0.5))) + int(float(_rep_own(peer, "temple:" + town_id)) * float(_rep_cfg.get("temple_share", 0.25)))
+	return clampi(own + shared, _rep_min(), int(_rep_cfg.get("max_points", 30)))
 
 
 # The points kept under one key: an NPC's own, a tribe's, or a group standing ("town:<id>", "temple:<id>").
 func _rep_own(peer: int, key: String) -> int:
 	var rows: Dictionary = _characters.get(_peer_key.get(peer, ""), {}).get("rep", {})
-	return maxi(int(rows.get(key, 0)), 0)
+	return clampi(int(rows.get(key, 0)), _rep_min(), int(_rep_cfg.get("max_points", 30)))
+
+
+# The lowest standing (reputation.json min_points, G7 slice 2 dislike); 0 for a file without it.
+func _rep_min() -> int:
+	return mini(int(_rep_cfg.get("min_points", 0)), 0)
 
 
 var rep_town: Callable   # (npc id) -> the id of the town the NPC belongs to, or ""; set by the server
@@ -24930,6 +24936,23 @@ func rank_reached(points: int, rank: String) -> bool:
 	return false
 
 
+# Ranks above (+) or below (-) Stranger for a score: Trusted is +3, Disliked -1 (trade price steps, server_trade multipliers).
+func rank_step(points: int) -> int:
+	var word: String = rank_of(points)
+	var ranks: Array = _rep_cfg.get("ranks", [])
+	var at: int = 0
+	var base: int = 0
+
+	for i in ranks.size():
+		if str(ranks[i]["name"]) == word:
+			at = i
+
+		if str(ranks[i]["name"]) == "Stranger":
+			base = i
+
+	return at - base
+
+
 # What an NPC charges this player: the base price scaled by the rank discount, never below 1 when it was above 0.
 func price_for(peer: int, npc_id: String, base: int) -> int:
 	if base <= 0:
@@ -24939,7 +24962,8 @@ func price_for(peer: int, npc_id: String, base: int) -> int:
 	return maxi(int(round(float(base) * mult)), 1)
 
 
-func add_rep(peer: int, npc_id: String, points: int) -> void:
+# town_always: the town hears of it even if it heard of a deed with that NPC today (a blow on a townsperson, town_harm).
+func add_rep(peer: int, npc_id: String, points: int, town_always: bool = false) -> void:
 	var key: String = _peer_key.get(peer, "")
 
 	if not _characters.has(key) or points == 0 or npc_id == "":
@@ -24955,14 +24979,15 @@ func add_rep(peer: int, npc_id: String, points: int) -> void:
 
 	var before: int = rep_points(peer, npc_id)
 	var own: int = _rep_own(peer, _rep_id(npc_id))
-	_characters[key]["rep"][_rep_id(npc_id)] = clampi(own + points, 0, int(_rep_cfg.get("max_points", 30)))
+	var floor_points: int = 0 if _rep_id(npc_id) != npc_id else _rep_min()   # a goblin tribe's standing never goes below 0 (G7 slice 2: others may)
+	_characters[key]["rep"][_rep_id(npc_id)] = clampi(own + points, floor_points, int(_rep_cfg.get("max_points", 30)))
 	var town_id: String = rep_town_of(npc_id)
 	var heard: Dictionary = _characters[key].get("rep_heard", {})   # "<npc id>" -> the game day the town last heard of a deed with that NPC
 
-	if town_id != "" and int(heard.get(npc_id, -1)) != _game_day():   # word gets round the town: once a game day for each NPC
+	if town_id != "" and (town_always or int(heard.get(npc_id, -1)) != _game_day()):   # word gets round the town: once a game day for each NPC
 		heard[npc_id] = _game_day()
 		_characters[key]["rep_heard"] = heard
-		_characters[key]["rep"]["town:" + town_id] = clampi(_rep_own(peer, "town:" + town_id) + points, 0, int(_rep_cfg.get("max_points", 30)))
+		_characters[key]["rep"]["town:" + town_id] = clampi(_rep_own(peer, "town:" + town_id) + points, _rep_min(), int(_rep_cfg.get("max_points", 30)))
 
 	var after: int = rep_points(peer, npc_id)
 	_dirty = true
@@ -24971,10 +24996,35 @@ func add_rep(peer: int, npc_id: String, points: int) -> void:
 	if rank_of(after) != rank_of(before) and _rep_id(npc_id) != npc_id:   # a goblin tribe member: the standing is the tribe's
 		_say(peer, "You are now a %s of %s." % [rank_of(after).to_lower(), npc_name.call(_rep_id(npc_id)) if npc_name.is_valid() else _rep_id(npc_id)])
 	elif rank_of(after) != rank_of(before):
-		_say(peer, "You are now a %s of that person: %s." % [rank_of(after).to_lower(), npc_name.call(npc_id) if npc_name.is_valid() else npc_id])
+		_say(peer, "Your standing with %s is now %s." % [npc_name.call(npc_id) if npc_name.is_valid() else npc_id, rank_of(after)])   # fits every rank, Hated to Trusted (G7 slice 2)
 
 
 var npc_name: Callable   # (npc id) -> display name, wired by the server
+var _harm_last: Dictionary = {}   # "<character key>|<npc id>" -> game seconds of the last blow that cost standing (in memory: a restart forgives one)
+
+
+# A player's melee blow or punch on a townsperson (R-SOCIAL-REPUTATION, TODO.md G7 slice 2): reputation.json harm points off the NPC's
+# own view and off the town standing, once every harm.every_game_h game hours for each NPC (a flurry of blows costs one step). The NPC itself
+# is hurt by the caller (ServerNpcs.hit_npc: never below 1 health). Returns true when the standing was lost now.
+func town_harm(peer: int, npc_id: String) -> bool:
+	var key: String = _peer_key.get(peer, "")
+	var town_id: String = rep_town_of(npc_id)
+
+	if not _characters.has(key) or town_id == "":
+		return false
+
+	var cfg: Dictionary = _rep_cfg.get("harm", {})
+	var now_s: float = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
+	var tag: String = "%s|%s" % [key, npc_id]
+
+	if _harm_last.has(tag) and now_s - float(_harm_last[tag]) < float(cfg.get("every_game_h", 1.0)) * 3600.0:
+		return false
+
+	_harm_last[tag] = now_s
+	var who: String = str(npc_name.call(npc_id)) if npc_name.is_valid() else npc_id
+	_say(peer, "%s cries out. Word of this will get round the town." % who)
+	add_rep(peer, npc_id, int(cfg.get("points", -2)), true)   # the same points off the NPC's own view and off the town standing
+	return true
 
 
 # R-PLAYER-LEVEL (TODO.md G20): a player's acts move reputation by a weight that grows with the level, the same for good and bad
@@ -25028,7 +25078,7 @@ func add_group_rep(peer: int, group_key: String, points: int) -> void:
 		_characters[key]["rep"] = {}
 
 	points = _rep_weighted(peer, group_key, points)   # a temple gift is the player's act: weighed by the level (G20)
-	_characters[key]["rep"][group_key] = clampi(_rep_own(peer, group_key) + points, 0, int(_rep_cfg.get("max_points", 30)))
+	_characters[key]["rep"][group_key] = clampi(_rep_own(peer, group_key) + points, _rep_min(), int(_rep_cfg.get("max_points", 30)))
 	_dirty = true
 	sync_reputation(peer)
 
