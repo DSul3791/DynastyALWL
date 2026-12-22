@@ -38051,12 +38051,12 @@ func _load_characters() -> void:
 			"grace_s": maxf(float(parsed["players"][key].get("grace_s", 0.0)), 0.0),   # eat-once: an older save has none, so no first-hour protection
 		}
 
-		# The day's fitness XP so far and the season the season hint last saw (restart drill 22 Nov 2026: a restart dropped them).
 		var rent: Variant = parsed["players"][key].get("inn_rent")
 
 		if typeof(rent) == TYPE_ARRAY and (rent as Array).size() == 2 and typeof(rent[1]) in [TYPE_INT, TYPE_FLOAT]:
 			_characters[str(key)]["inn_rent"] = [str(rent[0]), float(rent[1])]   # a paid inn room (rent_inn)
 
+		# The day's fitness XP so far and the season the season hint last saw (restart drill 22 Nov 2026: a restart dropped them).
 		if parsed["players"][key].has("xp_day"):
 			_characters[str(key)]["xp_day"] = int(parsed["players"][key]["xp_day"])
 
