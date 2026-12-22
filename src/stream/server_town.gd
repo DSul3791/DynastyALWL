@@ -520,21 +520,44 @@ func _hire(t: Dictionary, row: Dictionary) -> Dictionary:
 	for skill_id in weights.get("skills", {}):
 		skills[str(skill_id)] = _rolled(rng, int(weights["skills"][skill_id]))
 
+	var woman: bool = bool(row["woman"]) if row.has("woman") else _next_is_woman(t, rng)
+	var names_key: String = "worker_names_women" if woman else "worker_names"
 	var used: Array = (t["staff"] as Array).map(func(sid): return str(staff.get(str(sid), {}).get("name", "")))
-	var pool: Array = (cfg.get("worker_names", ["Worker"]) as Array).filter(func(n): return not used.has(str(n)))   # Lane A #2732: no two staff share a name
+	var pool: Array = (cfg.get(names_key, ["Worker"]) as Array).filter(func(n): return not used.has(str(n)))   # Lane A #2732: no two staff share a name
 
 	if pool.is_empty():
-		pool = cfg.get("worker_names", ["Worker"])
+		pool = cfg.get(names_key, ["Worker"])
 
 	var name: String = str(row["name"]) if row.has("name") else str(pool[rng.randi() % pool.size()])
 	var rec: Dictionary = {"id": id, "town": t["id"], "name": name, "role": role, "outfit": str(row.get("outfit", "")), "traits": traits, "skills": skills,
 		"wage_copper": int(row.get("wage_copper", 0)), "hired_s": _now(), "paid_day": _day(_now()), "slot": slot}
+
+	if woman:   # drawn on the women's body with a hair style from town.json women_hair (Dave 20 Dec 2026: "even men/women")
+		var hairs: Array = cfg.get("women_hair", [""])
+		rec["body"] = str(cfg.get("women_body", "body_2"))
+		rec["hair"] = str(hairs[rng.randi() % hairs.size()])   # luck-exempt: a look, no player roll
 	_start_tools(rec)
 	staff[id] = rec
 	(t["staff"] as Array).append(id)
 	_log(t, "hired %s (%s), wage %d copper a day" % [name, role, rec["wage_copper"]])
 	_add_to_npcs(rec)
 	return rec
+
+
+# Even men and women in each town (Dave 20 Dec 2026): a hire with no fixed row "woman" is the one the staff has fewer of; a tie is the town's
+# own coin (rng, so the record never rerolls). Older staff records with no "body" count as men.
+func _next_is_woman(t: Dictionary, rng: RandomNumberGenerator) -> bool:
+	var women: int = 0
+
+	for sid in t["staff"]:
+		women += 1 if is_woman(staff.get(str(sid), {})) else 0
+
+	var men: int = (t["staff"] as Array).size() - women
+	return rng.randf() < 0.5 if women == men else women < men   # luck-exempt: who the town hires, no player roll
+
+
+static func is_woman(rec: Dictionary) -> bool:
+	return rec.has("body")
 
 
 # 0..100 around 50, moved by the role's weight; two dice so most land near the middle and every worker still differs.
@@ -546,7 +569,7 @@ func _add_to_npcs(rec: Dictionary) -> void:
 	if npcs == null:
 		return
 
-	npcs.add_town_npc(str(rec["id"]), str(rec["name"]), str(rec["role"]), str(rec["outfit"]), stand_spot(rec))
+	npcs.add_town_npc(str(rec["id"]), str(rec["name"]), str(rec["role"]), str(rec["outfit"]), stand_spot(rec), str(rec.get("body", "")), str(rec.get("hair", "")))
 	_add_talk(rec)
 
 
@@ -1655,7 +1678,7 @@ func _make_own(t: Dictionary, rec: Dictionary, cls: String, tool_id: String) -> 
 			took.append("%d %s" % [n, str(need[0])])
 
 	(rec["tools"] as Array).append({"id": tool_id, "class": cls, "uses": float(cfg.get("tools", {}).get("start", {}).get(cls + "_uses", 0))})
-	_log(t, "%s made his own %s%s" % [str(rec["name"]), tool_id, (" (took %s from the yard)" % ", ".join(took)) if not took.is_empty() else ""])
+	_log(t, "%s made %s own %s%s" % [str(rec["name"]), "her" if is_woman(rec) else "his", tool_id, (" (took %s from the yard)" % ", ".join(took)) if not took.is_empty() else ""])
 
 
 # --- Pay by output (Dave 20 Dec 2026: paid for what they bring in, workers want the best tools; over time better clothing, a bigger backpack
@@ -7527,4 +7550,8 @@ func _load() -> void:
 				job["workers"] = []
 
 	for id in staff:
+		if str(staff[id].get("name", "")) == "Wynn" and not staff[id].has("body"):   # Wynn saved before she was a woman (Dave 20 Dec 2026: even men/women)
+			staff[id]["body"] = str(cfg.get("women_body", "body_2"))
+			staff[id]["hair"] = str((cfg.get("women_hair", [""]) as Array)[0])
+
 		_add_to_npcs(staff[id])
