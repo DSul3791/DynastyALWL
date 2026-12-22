@@ -33,6 +33,7 @@ const WaterAreas := preload("res://src/shared/water_areas.gd")
 const FineWaterSend := preload("res://src/shared/fine_water_send.gd")
 const RowParts := preload("res://src/shared/row_parts.gd")   # unreliable rows in parts that each fit one packet (protocol 171)
 const AnimalContact := preload("res://src/shared/animal_contact.gd")   # a blow reaches an animal's body, not its middle (hit_animal)
+const TownStanding := preload("res://src/stream/town_standing.gd")   # G7 slice 3: refuse a Hated player, amends at the manager
 const SelfTimeoutScript := preload("res://src/shared/self_timeout.gd")
 const EventLogScript := preload("res://src/shared/event_log.gd")
 const IceMoatScript := preload("res://src/shared/ice_moat.gd")
@@ -1223,6 +1224,7 @@ func _ready() -> void:
 	@warning_ignore("confusable_local_declaration")
 	trade.refuse = func(peer, npc_id, strict):   # a goblin tribe member may refuse (angry, hidden, a weapon on show, rushed); a town shop is closed on a day off
 		var no: String = str(tribes.refuse(peer, npc_id, strict))
+		no = no if no != "" else TownStanding.refuse_line(items, peer, str(npc_id))   # a Hated player: that town's people send them to the manager (G7 slice 3)
 		return no if no != "" else town_work.trade_closed(str(npc_id))
 	trade.dealt = tribes.note_deal   # a deal with a member earns standing with its tribe
 	@warning_ignore("confusable_local_declaration")
@@ -1242,6 +1244,9 @@ func _ready() -> void:
 	dialogue.refuse = tribes.refuse
 	dialogue.setup(store_dir)
 	town_work.dialogue = dialogue
+	dialogue.amends = func(peer, npc_id): return TownStanding.amends(items, peer, town_work.town_of(items.rep_town_of(str(npc_id))))   # G7 slice 3: amends at the town manager
+	dialogue.amends_owed = func(peer, npc_id): return TownStanding.price(items, peer, items.rep_town_of(str(npc_id))) > 0
+	items.harm_seen = func(at: Vector3): npcs.warn(at, float(items._rep_cfg.get("guard_warn_s", 30.0)))   # the town's guards come to a blow on a townsperson
 	dialogue.inn_room = town_work.inn_room   # the innkeeper rents a bed at the inn (Dave 21 Dec 2026)
 	dialogue.temple = town_work.temple.talk   # the temple keeper's meal and gifts (town_temple.gd)
 	town_work.add_talk_all()   # the town staff's talk by role (Dave 21 Dec 2026)
