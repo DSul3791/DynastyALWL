@@ -3312,8 +3312,8 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 		return _finish(t, job, "%s: the left-out sites are done for now" % str(job.get("name", "the building")))
 
 	if need.is_empty():
-		if w == "sawmill":
-			t.erase("sawmill")   # the site was taken down: Pax looks again
+		if w in ["sawmill", "farm_fence", "root_cellar"]:
+			t.erase(w)   # the site was taken down: Pax looks again (the farm's fence and root cellar are laid by _farmstead_tick, T3c)
 		else:
 			t[w] = {"state": "site"}
 
@@ -5943,10 +5943,15 @@ func _hire_gatherer(t: Dictionary) -> void:
 func _larder_count(t: Dictionary) -> int:
 	var n: int = 0
 
-	for item in cfg.get("forage", {}).get("foods", []):
+	for item in _larder_foods():
 		n += _yard_count(t, str(item))
 
 	return n
+
+
+# The foods the staff eat from the yard: forage.foods and the town food store's eat list (T3c).
+func _larder_foods() -> Array:
+	return (cfg.get("forage", {}).get("foods", []) as Array) + (cfg.get("farm", {}).get("food_store", {}).get("eat", []) as Array)
 
 
 # The meal copper that stays in town for one staff member's day: when the larder holds forage.meal_items, they are eaten (the fullest pile
@@ -5960,7 +5965,7 @@ func _larder_meals(t: Dictionary, meals: int) -> int:
 	while need > 0:
 		var best: String = ""
 
-		for item in cfg["forage"].get("foods", []):
+		for item in _larder_foods():
 			if best == "" or _yard_count(t, str(item)) > _yard_count(t, best):
 				best = str(item)
 
@@ -7796,7 +7801,7 @@ func _farm_sell(t: Dictionary, job: Dictionary) -> void:
 	for num in job.get("pack", {}):
 		var item: String = items.town_item_id(int(num))
 		var n: int = int(job["pack"][num])
-		var keep: int = clampi(int(lc.get("own_keep", {}).get(item, 0)) - int(own.get(item, 0)) - int(job.get("cellar", {}).get(item, 0)), 0, n)   # in his pack or his root cellar (T3c)
+		var keep: int = clampi(int(lc.get("own_keep", {}).get(item, 0)) - int(own.get(item, 0)) - _cellar_count(t, item), 0, n)   # in his pack or his root cellar (T3c)
 
 		if keep > 0:
 			own[item] = int(own.get(item, 0)) + keep
@@ -7918,7 +7923,7 @@ func _farmstead_tick(t: Dictionary, fc: Dictionary) -> void:
 		_dirty = true
 		_log(t, "%s stands; its %d copper of goods go onto %s's lease (now %d copper, %d left)" % [str(cfg.get("works", {}).get(w, {}).get("name", sc.get("names", {}).get(w, w))), add, str(rec.get("name", "the farmer")), int(ex["lease_price"]), int(ex["lease_left"])])
 
-	_cellar_store(t, sc)
+	_cellar_store(t)
 
 
 # Spots for the farmhouse (works.farmhouse farm_off_m: [along, across] from the field's middle in the field's own axes; the plan's middle
@@ -7954,6 +7959,7 @@ func _lay_farm_fence(t: Dictionary, sc: Dictionary) -> void:
 	var gate: float = 1.0 if _near_road_d(t, c + side * hw) < _near_road_d(t, c - side * hw) else -1.0   # the long side toward the road
 	var sites: Array = []
 	var yaw_l: int = posmod(int(round(rad_to_deg(atan2(dir.x, dir.y)))) - 90, 360)   # a piece's long side (its x) along the field's length
+	items.crew_batch(true, _v3(c), maxf(hl, hw) + 10.0)   # the rows near the field read once for all pieces (Lane A #2724: unbatched ~18 ms a piece)
 
 	for s in [1.0, -1.0]:
 		var n: int = maxi(int(round(2.0 * hl / piece)), 1)
@@ -7977,6 +7983,8 @@ func _lay_farm_fence(t: Dictionary, sc: Dictionary) -> void:
 			if got2.has("id"):
 				sites.append([int(got2["id"]), snappedf(at2.x, 0.1), snappedf(at2.y, 0.1), snappedf(_v3(at2).y, 0.1)])
 
+	items.crew_batch(false)
+
 	if sites.is_empty():
 		t["farm_fence"] = {"state": "built"}
 		_log(t, "Pax: no fence piece goes round the field")
@@ -7985,7 +7993,7 @@ func _lay_farm_fence(t: Dictionary, sc: Dictionary) -> void:
 	var first: Array = sites.pop_front()
 	t["farm_fence"] = {"state": "build", "id": int(first[0]), "home": [first[1], first[2]], "at": [first[1], first[2]]}
 	t["jobs"].append({"id": "%s_farm_fence_build" % t["id"], "kind": "build", "works": "farm_fence", "name": "the field's fence", "site": int(first[0]), "at": [first[1], first[2]],
-		"sites": sites, "y": 0.0, "built_n": 0, "prio": int(sc.get("prio", 492)), "after": [], "stock": {}, "spare": {}})
+		"sites": sites, "y": float(first[3]), "built_n": 0, "prio": int(sc.get("prio", 492)), "after": [], "stock": {}, "spare": {}})
 	_order_ready(t["jobs"].back())
 	_dirty = true
 	_log(t, "Pax: a fence round the field, %d pieces; the workers build it" % (sites.size() + 1))
@@ -8003,29 +8011,36 @@ func _near_road_d(t: Dictionary, p: Vector2) -> float:
 
 # The root cellar (cellar_bp) cellar_m beside the farmhouse, on its side away from the field; one site, built as any town works.
 func _lay_root_cellar(t: Dictionary, sc: Dictionary) -> void:
-	var home: Vector2 = Vector2(float(t["farmhouse"]["home"][0]), float(t["farmhouse"]["home"][1]))
+	if _day(_now()) < int(t.get("cellar_day", 0)):
+		return
+
+	var lot: Dictionary = _lot_rect(t, "farmhouse")
+	var home: Vector2 = Vector2(float(lot["x"]), float(lot["z"])) if not lot.is_empty() else Vector2(float(t["farmhouse"]["home"][0]), float(t["farmhouse"]["home"][1]))
 	var r: Dictionary = t["farms"][0]["rect"]
 	var away: Vector2 = (home - Vector2(float(r["x"]), float(r["z"]))).normalized()
 	var k: int = int(t.get("cellar_try", 0))
+	var a: float = [0.0, 90.0, -90.0][k % 3]   # behind the house or to a side, never toward the field
+	var at: Vector2 = home + away.rotated(deg_to_rad(a)) * float(sc.get("cellar_m", 14.0))
+	var got: Dictionary = items.crew_place_site(str(sc.get("cellar_bp", "root_cellar")), _v3(at), 0, str(t["id"]))   # one try a tick (about 10 ms, Lane A #2716)
 
-	for a in [0.0, 90.0, -90.0, 180.0].slice(k % 4) + [0.0, 90.0, -90.0, 180.0].slice(0, k % 4):
-		var at: Vector2 = home + away.rotated(deg_to_rad(float(a))) * float(sc.get("cellar_m", 10.0))
-		var got: Dictionary = items.crew_place_site(str(sc.get("cellar_bp", "root_cellar")), _v3(at), 0, str(t["id"]))
-
-		if got.has("id"):
-			t["root_cellar"] = {"state": "build", "id": int(got["id"]), "home": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "at": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)]}
-			t["jobs"].append({"id": "%s_root_cellar_build" % t["id"], "kind": "build", "works": "root_cellar", "name": "the farm's root cellar", "site": int(got["id"]),
-				"at": t["root_cellar"]["at"], "prio": int(sc.get("prio", 492)), "after": [], "stock": {}, "spare": {}})
-			_order_ready(t["jobs"].back())
-			_dirty = true
-			_log(t, "Pax: the root cellar by the farmhouse; the workers build it")
-			return
+	if got.has("id"):
+		t["root_cellar"] = {"state": "build", "id": int(got["id"]), "home": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)], "at": [snappedf(at.x, 0.1), snappedf(at.y, 0.1)]}
+		t["jobs"].append({"id": "%s_root_cellar_build" % t["id"], "kind": "build", "works": "root_cellar", "name": "the farm's root cellar", "site": int(got["id"]),
+			"at": t["root_cellar"]["at"], "prio": int(sc.get("prio", 492)), "after": [], "stock": {}, "spare": {}})
+		_order_ready(t["jobs"].back())
+		_dirty = true
+		_log(t, "Pax: the root cellar by the farmhouse; the workers build it")
+		return
 
 	t["cellar_try"] = k + 1
 
+	if (k + 1) % 3 == 0:
+		t["cellar_day"] = _day(_now()) + 1   # all spots refused: look again tomorrow
+		_dirty = true
+
 
 # The farmer's winter store (job.own, T3b) into the root cellar once it stands.
-func _cellar_store(t: Dictionary, _sc: Dictionary) -> void:
+func _cellar_store(t: Dictionary) -> void:
 	if not (t.get("works", []) as Array).has("root_cellar"):
 		return
 
@@ -8034,11 +8049,17 @@ func _cellar_store(t: Dictionary, _sc: Dictionary) -> void:
 	for item in (job.get("own", {}) as Dictionary).keys():
 		var put: int = items.crew_store_add(int(t["root_cellar"]["id"]), str(item), int(job["own"][item]))
 		job["own"][item] = int(job["own"][item]) - put
-		job["cellar"] = (job.get("cellar", {}) as Dictionary)
-		job["cellar"][item] = int(job["cellar"].get(item, 0)) + put
 
 		if int(job["own"][item]) <= 0:
 			job["own"].erase(item)
+
+
+# How many of item are in the farm's root cellar now (0 before it stands).
+func _cellar_count(t: Dictionary, item: String) -> int:
+	if not (t.get("works", []) as Array).has("root_cellar") or not t.has("root_cellar"):
+		return 0
+
+	return maxi(items.crew_store_count(int(t["root_cellar"]["id"]), item), 0)
 
 
 # The farmer's tool classes that are not broken (a harvest without its tool gives half, as for a player).

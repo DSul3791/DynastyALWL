@@ -177,7 +177,10 @@ func _farmstead(town, items, t: Dictionary, job: Dictionary) -> void:
 			fjob = j
 
 	check(not fjob.is_empty() and (fjob["sites"] as Array).size() + 1 >= 28 and (fjob["sites"] as Array).size() + 1 <= 33, "a fence of up to 33 pieces round the field, one left out for the way in (%d)" % ((fjob.get("sites", []) as Array).size() + 1))
-	town._lay_root_cellar(t, sc)
+	for i in 3:
+		if not t.has("root_cellar"):
+			town._lay_root_cellar(t, sc)
+
 	check(t.has("root_cellar") and items.crew_site_needs(int(t["root_cellar"]["id"])).has("needs"), "the root cellar's site by the farmhouse")
 	var farmer: Dictionary = town.staff["town_9_npc9"]
 	farmer["ledger_extra"] = {"lease_price": 300, "lease_paid": 300, "lease_left": 0}
@@ -196,8 +199,9 @@ func _farmstead(town, items, t: Dictionary, job: Dictionary) -> void:
 
 	t["works"].append("root_cellar")
 	job["own"] = {"turnip": 60}
-	town._cellar_store(t, sc)
-	check(items.crew_store_count(cellar, "turnip") == 60 and int(job["cellar"].get("turnip", 0)) == 60 and not job["own"].has("turnip"), "his winter turnips go into the root cellar")
+	town._cellar_store(t)
+	check(items.crew_store_count(cellar, "turnip") == 60 and town._cellar_count(t, "turnip") == 60 and not job["own"].has("turnip"), "his winter turnips go into the root cellar")
+	check(items._chest_of(2, cellar) == null, "a player may not open the town's root cellar")
 	season[0] = "autumn"
 	check(town._keep_ore(t, "carrot") == 600 and town._keep_ore(t, "turnip") == 600, "autumn: the town keeps 600 of each food for the winter")
 	season[0] = "summer"
