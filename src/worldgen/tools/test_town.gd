@@ -1590,8 +1590,14 @@ func _test_bake() -> void:
 	town.trade = shelf
 	town._yard_goods(t, "71", 27)
 	TownTrades.stock_shelves(town, t)
-	check(bool(shelf.off.get("flour", false)) and bool(shelf.off.get("trail_bread", false)) and int(shelf.shelf.get("flour", 0)) == 5 and town._yard_count(t, "flour") == 22,
-		"Marga's shelf: no refill from nothing; 5 flour (its room) from the yard's 27, 20 kept (%s, yard %d)" % [str(shelf.shelf), town._yard_count(t, "flour")])
+	check(bool(shelf.off.get("flour", false)) and not bool(shelf.off.get("trail_bread", true)) and int(shelf.shelf.get("flour", 0)) == 5 and town._yard_count(t, "flour") == 22,
+		"Marga's shelf: the flour the town holds stops refilling from nothing, 5 (its room) from the yard's 27, 20 kept; trail bread, which the town does not hold, refills as before (review #2832) (%s, %s, yard %d)" % [str(shelf.off), str(shelf.shelf), town._yard_count(t, "flour")])
+	shelf.off.clear()
+	town._shelves_set.clear()
+	town._shelves_first(t)
+	check(bool(shelf.off.get("flour", false)) and (town._shelves_set as Dictionary).has(str(t["id"])), "after a restart (switches not saved) the first tick sets her shelf again (review #2832) (%s)" % str(shelf.off))
+	town.reset_all()
+	check(not bool(shelf.off.get("flour", true)) and not bool(shelf.off.get("trail_bread", true)), "the admin reset: her shelves refill from nothing again (review #2832) (%s)" % str(shelf.off))
 
 
 func _make() -> Array:

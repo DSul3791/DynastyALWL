@@ -1090,6 +1090,7 @@ func _innkeeper_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 # Thread picks, open to Dave: the innkeeper cooks (the design names the trade; T2 and T4 can move that), the inn fireplace also bakes the bread
 # and the pie, water is free, the walk to the yard is not drawn, and no money moves (the larder and the inn are both the town's).
 var _inn_rows_hour: Dictionary = {}   # town id -> the game hour of its last feed_inn_rows
+var _shelves_set: Dictionary = {}   # town id -> true once its moved vendors' shelf switches are set since start (not saved; review #2832)
 
 
 func feed_inn_rows(t: Dictionary) -> void:
@@ -1564,6 +1565,13 @@ func _weapon_wanted(t: Dictionary) -> String:
 	return item if have < 0 else ""
 
 
+# The moved vendors' shelf switches (set_refill) are not saved: set them again on the first tick after a start (review #2832).
+func _shelves_first(t: Dictionary) -> void:
+	if not _shelves_set.has(str(t["id"])):
+		_shelves_set[str(t["id"])] = true
+		TownTrades.stock_shelves(self, t)
+
+
 # Pays the day's wages once per game day, at the start of the shift. Staff nobody could pay keep their old paid_day (they stay at the hall).
 func tick(_delta: float) -> void:
 	var now: float = _now()
@@ -1572,6 +1580,8 @@ func tick(_delta: float) -> void:
 	for t in towns:
 		_hire_next(t, now)
 		feed_inn_rows(t)   # the inn keeps no days off
+
+		_shelves_first(t)
 
 	var working: Array = []   # each town keeps its own week (_work_day)
 
@@ -7947,12 +7957,14 @@ func reset_all() -> int:
 
 	for id in staff:
 		if npcs != null and staff[id].has("vendor"):
+			TownTrades.shelves_refill_on(self, str(id))   # her shelves restock from nothing again, as before the move (review #2832)
 			npcs.release_town_npc(str(id))   # a vendor who moved in goes back to the beach, with its shop and trainer
 		elif npcs != null and (npcs.npcs as Dictionary).has(str(id)):
 			(npcs.npcs as Dictionary).erase(str(id))
 
 	towns = []
 	staff = {}
+	_shelves_set.clear()
 	_spots.clear()
 	_ways.clear()
 	_graphs.clear()
