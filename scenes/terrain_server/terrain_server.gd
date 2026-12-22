@@ -1212,7 +1212,10 @@ func _ready() -> void:
 	trade.named_beasts.animals = animals
 	items.on_kill = trade.watch_kill   # the night watch pays for a wolf, bear or boar killed near the guard
 	animals.thief_stopped = trade.thief_stopped   # Hob pays for a goblin thief caught in the act
-	trade.refuse = tribes.refuse   # a goblin tribe member may refuse: angry, hidden, a weapon on show, rushed
+	@warning_ignore("confusable_local_declaration")
+	trade.refuse = func(peer, npc_id, strict):   # a goblin tribe member may refuse (angry, hidden, a weapon on show, rushed); a town shop is closed on a day off
+		var no: String = str(tribes.refuse(peer, npc_id, strict))
+		return no if no != "" else town_work.trade_closed(str(npc_id))
 	trade.dealt = tribes.note_deal   # a deal with a member earns standing with its tribe
 	@warning_ignore("confusable_local_declaration")
 	net.trade_requested.connect(func(peer, npc_id, kind, a, count):
@@ -1221,7 +1224,7 @@ func _ready() -> void:
 		if said != "":
 			items._say(peer, said)
 
-			if tribes.refuse(peer, npc_id, false) == "":   # a refused deal (an angry tribe) has said why once: no window again
+			if str(trade.refuse.call(peer, npc_id, false)) == "":   # a refused deal (an angry tribe, a closed town shop) has said why once: no window again
 				trade.open(peer, npc_id))   # the window is sent again with the new demand
 	items.npc_name = func(id): return town_work.rep_group_name(str(id)) if str(id).contains(":") and town_work.rep_group_name(str(id)) != "" else (tribes.name_of_rep(id) if tribes.name_of_rep(id) != "" else str(npcs.npcs.get(id, {}).get("name", id)))   # a tribe's standing is named for the tribe; a town's and its temple's for the town
 	items.rep_town = town_work.rep_town   # R-SOCIAL-REPUTATION: a townsperson's view of a player includes the player's standing with the town and its temple
