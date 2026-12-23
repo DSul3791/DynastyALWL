@@ -2931,10 +2931,14 @@ func _test_tool_care() -> void:
 	gb_body["pos"] = Vector3(60.0, 10.0, 0.0)
 	var gb_walk: Dictionary = town._guard_fetch(t, gb, gb_body)
 	check(gb_walk.has("goal") and str(gb.get("weapon", "")) == "", "Hal far from the yard: he walks there, no mace from afar")
+	gb["weapon"] = "spear"   # he took a lesser one from the store meanwhile
+	t["weapon_store"] = []
 	gb_body["pos"] = town._goods_spot(t["yard"], 0)
 	var gb_take: Dictionary = town._guard_fetch(t, gb, gb_body)
 	check(bool(gb_take.get("work", false)) and str(gb.get("weapon", "")) == "bronze_mace" and (t.get("guard_buys", []) as Array).is_empty(),
 		"Hal at the yard's goods end takes the mace Tom bought him")
+	check((t["weapon_store"] as Array) == ["spear"], "his lesser spear goes into the weapon store, not lost (%s)" % str(t["weapon_store"]))
+	t["weapon_store"] = []
 	t.erase("yard")
 	for gid in ["tc_ga", "tc_gb"]:
 		town.npcs.npcs.erase(gid)

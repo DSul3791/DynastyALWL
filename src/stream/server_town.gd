@@ -2245,7 +2245,7 @@ func _arm_guard(t: Dictionary, rec: Dictionary, reserve: int, store_only: bool =
 			t["funds_copper"] = int(t["funds_copper"]) - int(offer[2])
 			_dirty = true
 
-			if _at_stalls and t.get("yard", {}).has("half_l"):   # NPC same rules (Dave 23 Dec 2026): Tom carries it back to the yard's goods end; the guard fetches it there
+			if _at_stalls and t.get("yard", {}).has("half_l"):   # NPC same rules (Dave 23 Dec 2026): it waits at the yard's goods end with Tom's other buys; the guard fetches it there. Shortcut: it is there as Tom buys it (as all his buys)
 				var waiting: Array = t.get("guard_buys", [])
 				waiting.append([str(rec["id"]), str(item)])
 				t["guard_buys"] = waiting
@@ -2269,18 +2269,35 @@ func _guard_buy_of(t: Dictionary, rec: Dictionary) -> String:
 
 
 # A guard whose bought weapon waits at the yard's goods end walks there on duty and takes it (NPC same rules, Dave 23 Dec 2026: nothing
-# handed over from afar). {} when none waits for him. A guard who left the staff: his weapon goes into the weapon store.
+# handed over from afar). {} when none waits for him, or he gave up the walk today (tools.store_walk_s, as _store_walk).
 func _guard_fetch(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var item: String = _guard_buy_of(t, rec)
 	var y: Dictionary = t.get("yard", {})
 
-	if item == "" or not y.has("half_l"):
+	if item == "" or not y.has("half_l") or int(rec.get("buy_skip", -1)) == _day(_now()):
 		return {}
 
 	var at: Vector3 = _goods_spot(y, 0)
 
 	if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > float(cfg.get("tools", {}).get("store_reach_m", 3.0)) - 0.5:
+		var since: float = float(rec.get("buy_from", _now()))
+
+		if _day(since) != _day(_now()):
+			since = _now()   # a walk cut off on an earlier day: the time starts again
+
+		rec["buy_from"] = since
+
+		if _now() - since > float(cfg.get("tools", {}).get("store_walk_s", 14400.0)):
+			_log(t, "%s could not reach the yard for the %s Tom bought him; he tries again tomorrow" % [str(rec.get("name", rec.get("id", ""))), item])
+			rec.erase("buy_from")
+			rec["buy_skip"] = _day(_now())
+			_dirty = true
+			return {}
+
 		return {"goal": _via_road(rec, npc, at), "mps": 1.6}
+
+	rec.erase("buy_from")
+	rec.erase("buy_skip")
 
 	var waiting: Array = t.get("guard_buys", [])
 
@@ -2290,6 +2307,11 @@ func _guard_fetch(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary
 			break
 
 	if _weapon_rank(item) > _weapon_rank(str(rec.get("weapon", ""))):
+		if str(rec.get("weapon", "")) != "":
+			var old: Array = t.get("weapon_store", [])
+			old.append(str(rec["weapon"]))   # the lesser one he took meanwhile goes into the store, as at the forge
+			t["weapon_store"] = old
+
 		rec["weapon"] = item
 	else:
 		var ws: Array = t.get("weapon_store", [])
@@ -2325,8 +2347,8 @@ func _weapon_wanted(t: Dictionary) -> String:
 	for id in t["staff"]:
 		var rec: Dictionary = staff.get(str(id), {})
 
-		if str(rec.get("role", "")) == "guard" and _weapon_rank(str(rec.get("weapon", ""))) < _weapon_rank(item):
-			have -= 1
+		if str(rec.get("role", "")) == "guard" and maxi(_weapon_rank(str(rec.get("weapon", ""))), _weapon_rank(_guard_buy_of(t, rec))) < _weapon_rank(item):
+			have -= 1   # a weapon Tom bought him that waits at the yard counts as his
 
 	return item if have < 0 else ""
 
@@ -9005,13 +9027,6 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 			walk["buy"] = false
 			_log(t, "Tom buys for the works at %s's stall, %d, %d" % [str(left[0]), int(at.x), int(at.z)])
 			_at_stalls = true   # an unarmed guard's weapon bought here, in person
-			var gone: Array = (t.get("guard_buys", []) as Array).filter(func(row): return not (t.get("staff", []) as Array).has(str(row[0])))
-
-			for row in gone:   # a guard who left before he fetched his weapon: it goes into the weapon store
-				(t["guard_buys"] as Array).erase(row)
-				var ws: Array = t.get("weapon_store", [])
-				ws.append(str(row[1]))
-				t["weapon_store"] = ws
 
 			for id in t.get("staff", []):
 				_arm_guard(t, staff.get(str(id), {}), int(t.get("buy_reserve", 0)))
