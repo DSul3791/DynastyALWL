@@ -24567,7 +24567,7 @@ func hurt_player(peer: int, amount: float, lethal: bool, cause: String, floor_hp
 		if parried.is_valid():
 			parried.call(peer, from)
 
-		return "hurt"   # parried: the blow turned aside whole, no harm and no knock
+		return "parried"   # the blow turned aside whole, no harm and no knock; not "hurt", so a parried wolf bite takes no meat (animals audit 4)
 
 	amount *= 1.0 - parry
 

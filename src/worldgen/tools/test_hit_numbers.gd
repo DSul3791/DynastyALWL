@@ -160,8 +160,9 @@ func _init() -> void:
 	var heard: Array = []
 	items.parried = func(peer, from): heard.append([peer, from])
 	var health: float = float(items.vitals_of(1).get("health", 0.0))
-	items.hurt_player(1, 10.0, false, "wolves", 25.0, "", 0.0, Vector3(10.0, 0.0, 12.0))
+	var parried_said: String = items.hurt_player(1, 10.0, false, "wolves", 25.0, "", 0.0, Vector3(10.0, 0.0, 12.0))
 	check(float(items.vitals_of(1).get("health", 0.0)) == health and heard.size() == 1, "a parried blow does no harm and the player hears the parry (%.1f -> %.1f, %s)" % [health, float(items.vitals_of(1).get("health", 0.0)), str(heard)])
+	check(parried_said == "parried", "a parried blow reports \"parried\", not \"hurt\": a wolf pack counts no meat bite from it (animals audit 4) (%s)" % parried_said)
 	items.parry_roll = func() -> float: return 0.99   # the chance missed: a plain block
 	var front: float = items._parry_share(1, Vector3(10.0, 0.0, 12.0))
 	check(front >= ItemsScript.PARRY_SHARE - 0.001 and front <= ItemsScript.PARRY_MAX, "a block whose parry roll fails still blocks its share (%.2f)" % front)
