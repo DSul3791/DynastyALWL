@@ -3482,10 +3482,11 @@ func _init() -> void:
 	check(int(wet.site_need["lumber"]) == 0 and int(wet.piles[int(st["yard"]["piles"]["7"])]) == 3, "two yard logs sawn by hand give the 12 lumber")
 	scan_town._step_job(st, bj)
 	check(int(wet.site_need["stone"]) == 0, "the yard's stone goes in")
-	check(is_equal_approx(float(scan_town.staff["bh_w"]["tools"][0]["uses"]), 97.0), "each hammer hit that put goods in wears the builder's hammer 1, as a player's (%s)" % str(scan_town.staff["bh_w"]["tools"]))
 	scan_town._step_job(st, bj)
 	check(int(wet.site_need["nails"]) == 10 and int(bj.get("blocked_day", -1)) >= 0 and not scan_town._claimable(st, bj), "no nails in town: the order waits for Tom's buy")
-	check(is_equal_approx(float(scan_town.staff["bh_w"]["tools"][0]["uses"]), 97.0), "a step that put nothing in wears nothing")
+	scan_town._wear(st, bj)
+	check(is_equal_approx(float(scan_town.staff["bh_w"]["tools"][0]["uses"]), 100.0) and is_equal_approx(scan_town._speed(scan_town.staff["bh_w"], "build"), 1.0),
+		"building does not wear the hammer and a hammer gives no speed, as a player's on a blueprint (%s)" % str(scan_town.staff["bh_w"]["tools"]))
 	bj["workers"] = []
 	scan_town.staff.erase("bh_w")
 	var mill_trade: FakeTrade = FakeTrade.new()

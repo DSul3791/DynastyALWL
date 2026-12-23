@@ -2634,8 +2634,8 @@ func _savings(rec: Dictionary) -> int:
 func _speed(rec: Dictionary, kind: String) -> float:
 	var cls: String = _tool_class(kind)
 
-	if cls == "" or items == null or not ("table" in items) or items.table == null:
-		return 1.0
+	if cls == "" or cls == "hammer" or items == null or not ("table" in items) or items.table == null:
+		return 1.0   # a player's better hammer gives reach and durability, not speed (server_items _hammer_x)
 
 	var tier: int = 2
 
@@ -4853,11 +4853,7 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 		if got <= 0:
 			continue
 
-		var put: int = items.crew_site_add(site, item, got)
-
-		if put > 0:
-			_wear(t, job, float(cfg.get("tools", {}).get("uses_a_hit", 1.0)))   # a hammer hit on the site, as a player's (NPC same rules, Dave 23 Dec 2026)
-
+		var put: int = items.crew_site_add(site, item, got)   # a hammer hit on the site: a player's hit does not wear the hammer (_gather_site), so neither does this
 		_credit_value(job, item, put)   # the ledger: a builder's value is the goods he builds in
 		var spare: Dictionary = job.get("spare", {})
 
