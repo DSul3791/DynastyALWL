@@ -9336,8 +9336,8 @@ func crew_log_hardwood(number: int) -> bool:
 	return not table.is_softwood_log(number)
 
 
-# A town crew levels a patch (server_town.gd): the hoe Level's stroke over `spots` (offsets from `at`) toward `target`, free (no hoe, no soil
-# to pay, as the foundation auto-level), at most `max_ops` edits. Returns the edits made: 0 when the patch is level or takes no more.
+# A town crew levels a patch (server_town.gd): the hoe Level's stroke over `spots` (offsets from `at`) toward `target`, at most `max_ops`
+# edits (the soil: see `soil` below; the town wears the crew's shovel). Returns the edits made: 0 when the patch is level or takes no more.
 # A crew's levelling step stops after its first edit once it has used CREW_LEVEL_BUDGET_MS (Lane A #2740: the landing steps took a median
 # 60 ms, max 316 ms, at 4 edits a step). The town takes its next step on a later tick.
 const CREW_LEVEL_BUDGET_MS := 20
@@ -9359,7 +9359,8 @@ func _crew_lap(part: int) -> void:
 
 
 # `soil` (NPC same rules, Dave 23 Dec 2026), when it has "have": the crew's soil, as a player's Level stroke: a fill takes its soil from it (a fill
-# it cannot pay for is left), a cut adds the soil dug out. Without it (an older caller) the fills cost nothing.
+# it cannot pay for is left, and soil["short"] is set true), a cut adds the soil dug out. Without it (an older caller) the fills cost nothing.
+# A cut gives Soil whatever the ground (a player's cut in sand or gravel gives that material, _level_cut_item): shortcut: the crew's bank is one kind.
 func crew_level(at: Vector3, spots: Array, target: float, max_ops: int, soil: Dictionary = {}) -> int:
 	if not dig_ground.is_valid() or not fill_ground.is_valid():
 		return 0
@@ -9392,6 +9393,9 @@ func crew_level(at: Vector3, spots: Array, target: float, max_ops: int, soil: Di
 	_level_until = start + CREW_LEVEL_BUDGET_MS * 1000
 	var done: int = maxi(_level_ground(at, spots, target, near.duplicate(), [], [], pay, max_ops, can_pay, gain), 0)
 	_level_until = 0
+
+	if soil.has("have"):
+		soil["short"] = _level_unpaid
 	_crew_quiet = false
 	var took_ms: float = float(Time.get_ticks_usec() - start) / 1000.0
 

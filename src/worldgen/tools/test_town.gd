@@ -40,12 +40,14 @@ class FakeItems:
 
 	var level_made: int = 0   # edits each crew_level call reports (0: the ground is level)
 	var level_soil: int = 0   # soil each call's cuts add to the crew's soil
+	var level_short: bool = false   # each call reports a fill it had no soil for
 
 	func crew_level(_at: Vector3, _spots: Array, _target: float, _max_ops: int, soil: Dictionary = {}) -> int:
 		levels += 1
 
 		if soil.has("have"):
 			soil["have"] = int(soil["have"]) + level_soil
+			soil["short"] = level_short
 
 		return level_made
 
@@ -2963,7 +2965,7 @@ func _init() -> void:
 
 	check(int(two_road["i"]) == 2 and is_equal_approx(hoe_uses.call(w), w_was - 0.25) and is_equal_approx(hoe_uses.call(town.staff["rw2"]), 99.75),
 		"two road stations with two workers: each one's hoe wears 0.25, in turn (%s)" % str(town.staff["rw2"]["tools"]))
-	# NPC same rules (Dave 23 Dec 2026): a levelling stroke wears the shovel 1 (a player's Level stroke), the cut soil is the crew's own and
+	# NPC same rules (Dave 23 Dec 2026): a levelling edit wears the shovel 0.25 (a player's Level stroke: 4 edits, 1 wear), the cut soil is the crew's own and
 	# pays the fills, and what is left over goes to the yard at the end.
 	var lv_items: FakeItems = town.items
 	lv_items.level_made = 3
@@ -2973,12 +2975,22 @@ func _init() -> void:
 	var lvt: Dictionary = {"id": "lvt", "jobs": [lv], "log": [], "staff": ["lv_w"], "yard": {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0}}
 	town._wear(lvt, lv)
 	town._step_job(lvt, lv)
-	check(is_equal_approx(float(town.staff["lv_w"]["tools"][0]["uses"]), 99.0) and int(lv.get("soil", 0)) == 5, "a levelling stroke: the shovel wears 1, the cut soil is the crew's (%s, %d)" % [str(town.staff["lv_w"]["tools"]), int(lv.get("soil", 0))])
+	check(is_equal_approx(float(town.staff["lv_w"]["tools"][0]["uses"]), 99.25) and int(lv.get("soil", 0)) == 5, "a levelling stroke of 3 edits: the shovel wears 0.75 (a player's 4 edits a wear), the cut soil is the crew's (%s, %d)" % [str(town.staff["lv_w"]["tools"]), int(lv.get("soil", 0))])
 	lv_items.level_made = 0
 	lv_items.level_soil = 0
 	town._step_job(lvt, lv)
 	var laid_was: int = lv_items.goods_laid.size()
 	check(town._step_job(lvt, lv) and lv_items.goods_laid.size() == laid_was + 1 and int(lv_items.goods_laid.back()[1]) == 5 and int(lv["soil"]) == 0, "levelled: the 5 soil left over go to the yard")
+	# A patch left low for want of soil goes once to the back of the list: the cuts of the patches after it may pay for it.
+	var lv2: Dictionary = {"id": "lv2", "kind": "lot", "rows": 0, "row": 0, "patches": [[0.0, 0.0], [4.0, 0.0]], "i": 0, "tries": 0.0, "workers": ["lv_w"], "y": 10.0}
+	lvt["jobs"] = [lv2]
+	lv_items.level_short = true
+	town._step_job(lvt, lv2)
+	check(int(lv2["i"]) == 1 and (lv2["patches"] as Array).size() == 3, "a patch short of soil goes to the back of the list (%s)" % str(lv2["patches"]))
+	lv_items.level_short = false
+	town._step_job(lvt, lv2)
+	town._step_job(lvt, lv2)
+	check(int(lv2["i"]) == 3 and (lv2["patches"] as Array).size() == 3 and town._step_job(lvt, lv2), "the job then ends (%s)" % str(lv2["patches"]))
 	town.staff.erase("lv_w")
 	town.items = road_items
 	town.staff.erase("rw2")

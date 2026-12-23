@@ -8992,10 +8992,21 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 	job["soil"] = int(soil["have"])
 
 	if made > 0 and _tool_class(str(job["kind"])) == "shovel":
-		_wear(t, job, float(cfg.get("tools", {}).get("uses_a_stroke", 1.0)))   # the shovel wears by the stroke, as a player's Level stroke (1 dig)
+		_wear(t, job, float(made) * float(cfg.get("tools", {}).get("uses_an_edit", 0.25)))   # a player's Level stroke: up to 4 edits (LEVEL_MAX_OPS) for 1 wear
 	job["tries"] = float(job["tries"]) + maxf(float(made), 1.0) / float(maxi(int(cfg.get("level_ops", 4)), 1))   # in full steps of level_ops edits: a step cut short by crew_level's time takes as many edits from the patch as before
 
+	if bool(soil.get("short", false)):
+		job["short"] = true   # this patch has low ground the crew had no soil for
+
 	if made == 0 or float(job["tries"]) >= float(cfg.get("patch_tries", 12)):
+		# A patch left low for want of soil goes to the back of the list once: the cuts of the patches after it may pay for it. Soil still
+		# short after that: the low ground stays (shortcut: no carry of yard soil yet).
+		if bool(job.get("short", false)) and int(job.get("again", 0)) < int(job.get("first", patches.size())):
+			job["first"] = int(job.get("first", patches.size()))
+			job["again"] = int(job.get("again", 0)) + 1
+			patches.append(p)
+
+		job.erase("short")
 		job["i"] = int(job["i"]) + 1   # level (or taking no more): the next patch
 		job["tries"] = 0
 
