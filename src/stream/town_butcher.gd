@@ -32,6 +32,25 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	b["pack"] = pack
 
 	if not hands.is_empty():   # 1. dress each whole catch at his shop
+		if not b.has("until"):
+			if not rec.has("knife") and not bool(rec.get("knife_kit", false)):
+				rec["knife"] = "stone_knife"   # his own stone knife, the kit a hire brings (as the workers' stone tools, _start_tools)
+				rec["knife_kit"] = true
+			elif not rec.has("knife") and _count(t, "stone") >= 2 and _count(t, "stick") >= 1:
+				_take(t, "stone", 2)   # shortcut: his next stone knife by hand from the town's stock (recipes.json stone_knife), from afar
+				_take(t, "stick", 1)
+				rec["knife"] = "stone_knife"
+
+			if not rec.has("knife"):   # no knife and nothing to make one from: the whole game waits in his hands
+				if not pack.is_empty() and t.has("yard"):   # what he dressed before goes to the yard, carried in person (it does not wait with him)
+					var yard: Vector3 = town._v3(Vector2(float(t["yard"]["x"]), float(t["yard"]["z"])))
+
+					if _far(npc, yard, 4.0):
+						return {"goal": town._via_road(rec, npc, yard), "mps": 1.3}
+
+					_unpack(t, rec, pack)
+					return {"work": true}
+
 		var shop: Vector3 = work_spot(t)
 
 		if shop == Vector3.INF:
@@ -42,21 +61,12 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 		var species: String = str(bc.get("whole", {}).get(str(hands[0]), ""))
 
+		if not b.has("until") and not rec.has("knife"):
+			return {"work": false}   # he waits at his shop with the game in hand
+
 		if not b.has("until"):
-			if not rec.has("knife") and not bool(rec.get("knife_kit", false)):
-				rec["knife"] = "stone_knife"   # his own stone knife, the kit a hire brings (as the workers' stone tools, _start_tools)
-				rec["knife_kit"] = true
-			elif not rec.has("knife") and _count(t, "stone") >= 2 and _count(t, "stick") >= 1:
-				_take(t, "stone", 2)   # shortcut: his next stone knife by hand from the town's stock (recipes.json stone_knife), from afar
-				_take(t, "stick", 1)
-				rec["knife"] = "stone_knife"
-
 			var blows: int = TownHunt.knife_blows(town, rec, int(_row(species).get("blows", 2)), _knife_speed)   # NPC same rules: a knife in hand, its speed and wear
-
-			if blows <= 0:
-				return {"work": false}   # no knife and nothing to make one from: the whole game waits in his hands
-
-			b["until"] = town._now() + float(bc.get("dress_s", 300.0)) * float(blows)
+			b["until"] = town._now() + float(bc.get("dress_s", 300.0)) * float(maxi(blows, 1))
 			town._dirty = true
 
 		if town._now() >= float(b["until"]):
@@ -129,11 +139,7 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		return {"goal": town._via_road(rec, npc, y), "mps": 1.3}
 
 	if not pack.is_empty():
-		for id in pack:
-			town._yard_goods(t, str(town.items.town_item_number(str(id))), int(pack[id]))
-
-		town._log(t, "%s brought in %s" % [str(rec.get("name", "")), ", ".join(pack.keys().map(func(id): return "%d %s" % [int(pack[id]), str(id).replace("_", " ")]))])
-		pack.clear()
+		_unpack(t, rec, pack)
 		raw_left = town._yard_count(t, "raw_meat") - meat_wanted(t)   # the salt he brought keeps more raw meat for jerky
 		whole_left = whole_left.filter(func(id): return str(id) != "raw_meat" or raw_left > 0)
 
@@ -159,6 +165,16 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 	town._dirty = true
 	return {"work": true}
+
+
+# At the yard: his pack onto the goods piles.
+func _unpack(t: Dictionary, rec: Dictionary, pack: Dictionary) -> void:
+	for id in pack:
+		town._yard_goods(t, str(town.items.town_item_number(str(id))), int(pack[id]))
+
+	town._log(t, "%s brought in %s" % [str(rec.get("name", "")), ", ".join(pack.keys().map(func(id): return "%d %s" % [int(pack[id]), str(id).replace("_", " ")]))])
+	pack.clear()
+	town._dirty = true
 
 
 # The first recipe of butcher.recipes he can make now: its station stands (or it needs none), its fuel and inputs are in stock (sea water:

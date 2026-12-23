@@ -2546,7 +2546,20 @@ func _test_butcher() -> void:
 	var no_stone: bool = town.butcher._count(t, "stone") < 2 or town.butcher._count(t, "stick") < 1
 
 	if no_stone:
+		var held: Dictionary = pack.duplicate()
+		pack.clear()
 		check(town.butcher.plan(t, rec, npc) == {"work": false} and not rec["butcher"].has("until") and (rec["butcher"]["hands"] as Array).size() == 1, "his knife worn out, no stone for another: he waits at his shop with the game in hand")
+		pack.merge(held)
+		check(town.butcher.plan(t, rec, npc).has("goal") and pack.size() == held.size(), "no knife, a dressed pack: he walks it to the yard; it does not wait with him")
+		npc["pos"] = Vector3(20050.0, 10.0, 5000.0)
+		town.butcher.plan(t, rec, npc)
+		check(pack.is_empty() and town._yard_count(t, "hide") == 3 and (rec["butcher"]["hands"] as Array).size() == 1, "at the yard: the pack on the goods piles, the game still in his hands")
+
+		for k in held:   # back as before, for the roast checks below
+			town._yard_take(t, str(k), int(held[k]))
+
+		pack.merge(held)
+		npc["pos"] = Vector3(20030.0, 10.0, 5030.0)
 
 	rec["knife"] = b_knife
 	(rec["butcher"]["hands"] as Array).clear()
