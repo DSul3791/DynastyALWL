@@ -220,7 +220,7 @@ func _crew_check(t: Dictionary, now: float) -> void:
 
 # The order's progress fields, as one number (S8 gap 1): a step that changes none of them did nothing. Left out: the step counters and the
 # waits (acc, tries, wait_ms, wait_said, step_s), who holds it, and long lists (their size only: a site list shrinks as sites stand).
-const SIG_SKIP := ["acc", "tries", "wait_ms", "wait_said", "step_s", "workers", "hitched", "last", "chk", "fails", "fails_day"]
+const SIG_SKIP := ["acc", "tries", "wait_ms", "wait_said", "step_s", "workers", "hitched", "last", "chk", "fails", "fails_day", "blow_tool"]
 
 
 func _job_sig(job: Dictionary) -> int:
@@ -2507,6 +2507,30 @@ func tools_of(rec: Dictionary, cls: String) -> int:
 	return n
 
 
+# The hand whose work this step is: the worker _wear wore a tool of last (the same turn order), {} for none.
+func _step_hand(job: Dictionary) -> Dictionary:
+	var ws: Array = job.get("workers", [])
+	return {} if ws.is_empty() else staff.get(str(ws[(int(job.get("wear_i", 1)) - 1 + ws.size()) % ws.size()]), {})
+
+
+# The item id of the tool this step's blow is struck with: the one _wear wore (blow_tool, even when it broke on it), else the worker's own.
+func _blow_tool_id(job: Dictionary) -> String:
+	var id: String = str(job.get("blow_tool", "")) if job.has("blow_tool") else _hand_tool(_step_hand(job), str(job["kind"]))
+	job.erase("blow_tool")
+	return id
+
+
+# The item id of the tool `rec` works an order of `kind` with: his first unbroken tool of its class (the one _wear wears), "" for none.
+func _hand_tool(rec: Dictionary, kind: String) -> String:
+	var cls: String = _tool_class(kind)
+
+	for tool in rec.get("tools", []):
+		if str(tool.get("class", "")) == cls and float(tool.get("uses", 0.0)) > 0.0:
+			return str(tool.get("id", ""))
+
+	return ""
+
+
 # True when the record can do an order of this kind: it needs no tool, or the worker has one that is not broken.
 func has_tool(rec: Dictionary, kind: String) -> bool:
 	var cls: String = _tool_class(kind)
@@ -3540,6 +3564,7 @@ func _pile_take(t: Dictionary, item: String, n: int) -> int:
 
 # One work step wears the main tool of one of the order's workers, in turn.
 func _wear(t: Dictionary, job: Dictionary, uses: float = -1.0, tool_cls: String = "") -> void:   # uses: this wear, else tools.uses_a_step of the job kind; tool_cls: another class than the kind's main tool (the farmer's sickle)
+	job.erase("blow_tool")   # only this step's wear names the blow's tool
 	var cls: String = tool_cls if tool_cls != "" else _tool_class(str(job["kind"]))
 	var ws: Array = job.get("workers", [])
 	var amount: float = uses if uses >= 0.0 else float(cfg.get("tools", {}).get("uses_a_step", {}).get(str(job["kind"]), 1.0))
@@ -3554,6 +3579,7 @@ func _wear(t: Dictionary, job: Dictionary, uses: float = -1.0, tool_cls: String 
 		if str(tool["class"]) != cls or float(tool["uses"]) <= 0.0:
 			continue
 
+		job["blow_tool"] = str(tool.get("id", ""))   # the tool this step's blow is struck with, even when it breaks on it (as a player's)
 		tool["uses"] = float(tool["uses"]) - amount
 
 		if float(tool["uses"]) <= 0.0:
@@ -6265,13 +6291,17 @@ func _mine_step(t: Dictionary, job: Dictionary) -> bool:
 
 	var mc: Dictionary = cfg.get("mining", {})
 	var pack: Dictionary = job.get("pack", {})
-	var got: Dictionary = items.crew_mine(_seg(job), float(mc.get("reach_m", 30.0)), int(mc.get("stones_a_step", 2)), float(mc.get("ore_share", 0.3)))
+	var tool_id: String = _blow_tool_id(job)
+	var got: Dictionary = items.crew_mine(_seg(job), float(mc.get("reach_m", 30.0)), tool_id)   # one blow with the miner's own pick, by the player's rules (Dave 23 Dec 2026)
 
 	if got.has("wait"):
 		_ground_wait(t, job)
 		return false   # no player near the piece: its rocks are not laid out
 
 	job.erase("wait_ms")
+
+	if got.has("no_tool"):
+		return false   # no tool that breaks rock (a hand counts only with a pick, so this is rare)
 
 	if got.is_empty():
 		if not pack.is_empty():
@@ -6286,6 +6316,10 @@ func _mine_step(t: Dictionary, job: Dictionary) -> bool:
 		return false
 
 	job["empty"] = 0
+
+	if (got.get("goods", []) as Array).is_empty():
+		return false   # the blow cracked the rock but broke nothing off yet (a soft pick: the fraction carries over)
+
 	_mine_goods(job, got)
 	_note_vein(t, job, got)
 
@@ -7220,10 +7254,16 @@ func _log_step(t: Dictionary, job: Dictionary) -> bool:
 	var a2: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
 	var b2: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
 	var may: Callable = func(info: Dictionary) -> bool: return _may_cut(info) and _in_strip(a2, b2, Vector2(info["position"].x, info["position"].z))
-	var tree: Dictionary = items.crew_log_fell(seg, float(lc.get("strip_m", 120.0)), may)
+	var tree: Dictionary = items.crew_log_fell(seg, float(lc.get("strip_m", 120.0)), may, _blow_tool_id(job), float(lc.get("blows_a_step", 3.0)))   # his own axe, by the player's chop (NPC same rules, Dave 23 Dec 2026)
 
-	if tree.has("listed"):
+	if tree.has("listed") or tree.has("no_tool"):
 		return false   # this step listed the trees round the piece, or looked at many it may not cut: the felling goes on next step
+
+	if tree.has("chopping"):
+		var at_tree: Vector3 = tree["pos"]
+		job["at"] = [snappedf(at_tree.x, 0.1), snappedf(at_tree.z, 0.1)]   # he stands at the tree he chops
+		job["chop"] = float(tree.get("work", 0.0))   # the work on it so far: each blow is progress for Tom's crew check (S8)
+		return false
 
 	if tree.is_empty():
 		if (seg.get("chunks", {}) as Dictionary).is_empty():
@@ -7242,6 +7282,7 @@ func _log_step(t: Dictionary, job: Dictionary) -> bool:
 		return false
 
 	job["empty"] = 0
+	job.erase("chop")
 	job["felled"] = int(job["felled"]) + 1
 	var at: Vector3 = tree["pos"]
 	job["at"] = [snappedf(at.x, 0.1), snappedf(at.z, 0.1)]

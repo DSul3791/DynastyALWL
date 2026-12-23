@@ -90,8 +90,16 @@ class FakeItems:
 	var trees_left: int = 0
 	var tree_spots: Array = []   # where the next trees stand (else one spot)   # the logger's trees: each felled one leaves the logs crew_take_logs hands out
 
-	func crew_log_fell(seg: Dictionary, _reach: float, _may_cut: Callable) -> Dictionary:
+	var last_log: Array = []   # [tool id, blows] of the last crew_log_fell call
+	var chop_first: int = 0   # calls that only chop (the tree still stands) before the next fell
+
+	func crew_log_fell(seg: Dictionary, _reach: float, _may_cut: Callable, tool_id: String = "", blows: float = 1.0) -> Dictionary:
 		seg["chunks"] = {"all": true}   # the flora round the piece is made
+		last_log = [tool_id, blows]
+
+		if chop_first > 0:
+			chop_first -= 1
+			return {"chopping": true, "pos": Vector3(20105.0, 30.0, 5025.0), "work": 3.0}
 
 		if trees_left <= 0:
 			return {}
@@ -102,11 +110,11 @@ class FakeItems:
 	var rock_stones: int = 0   # the stones in the rock by the road (the miners)
 	var goods_laid: Array = []   # [at, count] for each crew_pile_goods call
 
-	func crew_mine(_seg: Dictionary, _reach: float, most: int, _ore_share: float) -> Dictionary:
+	func crew_mine(_seg: Dictionary, _reach: float, _tool_id: String) -> Dictionary:
 		if rock_stones <= 0:
 			return {}
 
-		var n: int = mini(most, rock_stones)
+		var n: int = mini(2, rock_stones)   # two stones a blow (a bronze pick's rate)
 		rock_stones -= n
 		return {"pos": Vector3(20100.0, 30.0, 5005.0), "goods": [[3, n]]}
 
@@ -523,6 +531,23 @@ func _test_routines() -> void:
 		"a log section: 2 trees felled, the 5 sticks to the yard, the 4 seeds planted, then it rests (%d steps, %d planted)" % [steps, fi.planted.size()])
 	var grid_ok: bool = fi.planted.all(func(p): return is_equal_approx(fmod(absf((p[1] as Vector2).x), 4.0), 0.0) and absf((p[1] as Vector2).y) >= 6.0)
 	check(grid_ok, "the seeds go in on the 4 m grid, clear of the road (%s)" % str(fi.planted.map(func(p): return p[1])))
+	# NPC same rules (Dave 23 Dec 2026): the logger chops with the axe this step wore, logging.blows_a_step blows a step.
+	var lj2: Dictionary = t["jobs"][1]
+	town.staff["rt_w"] = {"id": "rt_w", "town": "rt", "role": "worker", "name": "Rolf", "tools": [{"id": "copper_axe", "class": "axe", "uses": 900.0}]}
+	lj2["workers"] = ["rt_w"]
+	lj2["state"] = "working"
+	fi.trees_left = 1
+	fi.chop_first = 1
+	var felled_was: int = int(lj2.get("felled", 0))
+	var sig_was: int = town._job_sig(lj2)
+	town._wear(t, lj2)
+	town._step_job(t, lj2)
+	check(fi.last_log == ["copper_axe", float(town.cfg["logging"]["blows_a_step"])], "the logger's step: his copper axe, 3 blows (%s)" % str(fi.last_log))
+	check(int(lj2.get("felled", 0)) == felled_was and lj2["at"] == [20105.0, 5025.0] and town._job_sig(lj2) != sig_was, "a chopping step: no tree down yet; he stands at the tree, and the blows count as progress (%s)" % str(lj2.get("at")))
+	town._wear(t, lj2)
+	town._step_job(t, lj2)
+	check(int(lj2.get("felled", 0)) == felled_was + 1 and not lj2.has("chop"), "the next step fells it")
+	town.staff.erase("rt_w")
 	t["jobs"][1]["state"] = "done"   # the second section done too
 	town._routines(t)
 	check(str(lj["state"]) == "done" and (t["jobs"] as Array).any(func(j): return str(j["id"]) == "rt_log_fresh1"), "no section left to cut: Pax gives the loggers River Rd")
@@ -4355,5 +4380,18 @@ func _init() -> void:
 	_test_tanner()
 	_test_start_funds()
 	_test_raids()
+	_test_mine_hand_tool()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
+
+
+# NPC same rules (Dave 23 Dec 2026): a miner's blow uses his own pick, the one _wear wears this step.
+func _test_mine_hand_tool() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	town.staff = {"m1": {"id": "m1", "role": "miner", "tools": [{"class": "pick", "id": "stone_pickaxe", "uses": 0.0}, {"class": "pick", "id": "bronze_pickaxe", "uses": 50.0}]},
+		"m2": {"id": "m2", "role": "miner", "tools": []}}
+	var job: Dictionary = {"kind": "mine", "workers": ["m1", "m2"], "wear_i": 1}
+	check(town._hand_tool(town._step_hand(job), "mine") == "bronze_pickaxe", "the step's hand is the one worn last; his first unbroken pick does the blow")
+	job["wear_i"] = 2
+	check(town._step_hand(job).get("id", "") == "m2" and town._hand_tool(town._step_hand(job), "mine") == "", "a hand with no pick has no tool for the blow")
