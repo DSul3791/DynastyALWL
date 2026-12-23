@@ -1,5 +1,7 @@
 extends SceneTree
 
+const TerrainServerScript := preload("res://scenes/terrain_server/terrain_server.gd")
+
 # Camp defence (Dave 6 Dec 2026, R-NPC-CAMP-LIFE; server_npcs.gd _defend): a goblin near the camp sends the fighters into a line facing it,
 # striking it through the strike hook, while the others go to the camp tree; a hurt NPC walks slower and its row carries the hurt bit; no
 # blow ever takes an NPC below 1 health.
@@ -73,9 +75,30 @@ func _init() -> void:
 
 	check(bool(edda.get("raid", false)) and _gap(edda["pos"], tree) < 12.0, "a called raid: Edda stands in the line by the camp tree (%.1f m)" % _gap(edda["pos"], tree))
 	check(blows.size() == struck, "and strikes at nothing yet")
+	# The real threat rule (terrain_server npc_threat, animal audit 2-1): a companion, a stray or orphan pup and a bandit who gave up are spared.
+	var fake := FakeAnimals.new()
+	fake.companions = FakeCompanions.new()
+	var picks: Array = []
+
+	for a in [{"sp": "wolf"}, {"sp": "wolf", "companion_id": "k1"}, {"sp": "wolf", "orphan": true}, {"sp": "bandit", "gave_up": true}, {"sp": "bandit"}]:
+		picks.append(TerrainServerScript.npc_threat(fake, a))
+
+	check(picks == [true, false, false, false, true], "fighters strike a wild wolf and a fighting bandit, never a companion, an orphan pup or a bandit who gave up (%s)" % str(picks))
 	print("npc defence: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
 
 func _gap(pos: Vector3, to: Vector2) -> float:
 	return Vector2(pos.x - to.x, pos.z - to.y).length()
+
+
+class FakeCompanions:
+	func handles(a: Dictionary) -> bool:
+		return a.has("companion_id") or a.has("stray_for") or a.has("orphan")
+
+
+class FakeAnimals:
+	var companions = null
+
+	func may_attack(_a: Dictionary) -> bool:
+		return true
