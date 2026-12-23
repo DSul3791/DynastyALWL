@@ -376,7 +376,7 @@ func spawn(sp: String, x: float, z: float, over_cap: bool = false) -> int:
 		if traits and def.has("young"):
 			share = float(def["young"].get("share", 0.0)) if _young_season(def) else 0.0
 
-		animals[id]["protective"] = share > 0.0 and not _spawning_young and rng.randf() < share   # luck-exempt: whether this animal has young with it
+		animals[id]["protective"] = share > 0.0 and not _spawning_young and rng.randf() < share and not (over_cap and def.has("young"))   # luck-exempt: whether this animal has young with it; one put down (a companion made again, Hob's horses, a trap's live catch) brings no wild young (animals audit 2-6); a kind with no young keeps its protective share
 		animals[id]["cool"] = 0.0
 
 		if traits and def.has("young") and bool(animals[id]["protective"]):
@@ -955,13 +955,14 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 
 
 # The animal a jab from `origin` along `dir` reaches: the nearest body (its middle less body_m) within reach and about 35 degrees of the aim; 0 for none.
-func target_along(origin: Vector3, dir: Vector3, reach: float, seen_ms: int = -1, present_ms: int = -1) -> int:
+# skip_peer: that player's own companions are passed over, so a blow past their dog reaches the wolf behind it (animals audit 2-4).
+func target_along(origin: Vector3, dir: Vector3, reach: float, seen_ms: int = -1, present_ms: int = -1, skip_peer: int = -1) -> int:
 	var flat: Vector2 = Vector2(dir.x, dir.z).normalized()
 	var best: int = 0
 	var best_d: float = reach
 
 	for id in animals:
-		if animals[id]["state"] == HIDDEN:
+		if animals[id]["state"] == HIDDEN or _own_companion(animals[id], skip_peer):
 			continue
 
 		var at: Vector3 = pos_at(animals[id], judged_ms(animals[id], seen_ms, present_ms))   # where the player saw it (protocol 155)
@@ -1063,14 +1064,14 @@ func moved_since(id: int, seen_ms: int, present_ms: int) -> Vector3:
 
 # The first animal whose chest sphere the segment from -> to passes through (a flying arrow): {"id", "at"} or {} when none. Hidden animals are skipped.
 # `seen_ms` and `present_ms` (judged_ms): each animal is taken where the shooter's screen showed it then; "point" is moved onto the body now.
-func target_on_segment(from: Vector3, to: Vector3, radius: float, chest_m: float, seen_ms: int = -1, present_ms: int = -1) -> Dictionary:
+func target_on_segment(from: Vector3, to: Vector3, radius: float, chest_m: float, seen_ms: int = -1, present_ms: int = -1, skip_peer: int = -1) -> Dictionary:
 	var best: Dictionary = {}
 	var best_t: float = INF
 	var seg: Vector3 = to - from
 	var len2: float = maxf(seg.length_squared(), 0.000001)
 
 	for id in animals:
-		if int(animals[id]["state"]) == HIDDEN:
+		if int(animals[id]["state"]) == HIDDEN or _own_companion(animals[id], skip_peer):
 			continue
 
 		var body: Vector3 = pos_at(animals[id], judged_ms(animals[id], seen_ms, present_ms))
@@ -1084,6 +1085,11 @@ func target_on_segment(from: Vector3, to: Vector3, radius: float, chest_m: float
 			best["zone"] = hit_zone(int(id), best["point"])
 
 	return best
+
+
+# True for a companion of player `peer` (-1: nobody's): their own blows and arrows pass it by.
+func _own_companion(a: Dictionary, peer: int) -> bool:
+	return peer >= 0 and companions != null and companions.owned_by(a, peer)
 
 
 # Where on the body a hit at `p` landed (hunt_feedback_server.md 3, MikeW's client rule): 1 head, 2 chest, 3 hip, 4 leg, 0 unknown. The body
@@ -6107,6 +6113,22 @@ func _thunder_tick(players: Array) -> void:
 
 
 # What a thief carried falls where it is: gear taken off remains keeps its wear and quality ([number, count, {"wear", "inst"}]).
+# On shutdown a thief's loot is in no save, so a restart never loses it (animals audit 2-5): a goblin's goes on its den pile
+# (hoard life, as when it gets home), any other's falls where it stands.
+func drop_all_loot() -> void:
+	for id in animals:
+		var a: Dictionary = animals[id]
+
+		if not a.has("loot"):
+			continue
+
+		if goblins != null and species_def(str(a["sp"])).has("den_life"):
+			goblins.stash(a)
+		else:
+			_drop_carried(a)
+			a.erase("loot")
+
+
 func _drop_carried(a: Dictionary) -> void:
 	var loot: Array = a["loot"]
 

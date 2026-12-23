@@ -781,6 +781,11 @@ func _test_inn() -> void:
 # The evening (G3 plan E1; Dave 22 Dec 2026: "people come out for an hour or two at night then home to bed so they can work tomorrow";
 # "for now they just find empty seats at the in and sit down"): from the shift's end each paid staff member walks to the nearest free inn
 # seat, stays the meal plus 0 to 2 hours by sociability, buys one drink, then goes home. A held seat is nobody else's.
+class FirePick:   # NPC free time R0: this staff member always keeps to the fire
+	func pick(_rec: Dictionary, _block: String, _places: Array) -> String:
+		return "fire"
+
+
 class BarTrade:
 	var stock: Dictionary = {"herbal_tea": 10, "fruit_juice": 4, "milk": 10}
 	var taken: Array = []
@@ -831,6 +836,9 @@ func _test_evening() -> void:
 	check(not bar.taken.has("fruit_juice"), "a row at or under half its most is left for the players")
 	town._plan_of(a)
 	check(bar.taken.size() == 1, "one drink an evening")
+	var by_fire: Dictionary = {"id": "eve_f", "town": "eve", "role": "worker", "purse": 20}
+	TownEvening.sat_down(town, t, by_fire, false)   # R0 fire pick with the inn built: his evening is set, no drink from the inn shelf
+	check(bar.taken.size() == 1 and int(by_fire["purse"]) == 20 and int(by_fire.get("out_day", -1)) == d, "a fire pick sits out the evening at the fire: no inn drink, no pay (%s)" % str(bar.taken))
 	bar.stock = {"herbal_tea": 5, "fruit_juice": 5, "milk": 5}   # every drink row at half its most: all left for the players
 	b["pos"] = go_b["goal"]
 	var sat_b: Dictionary = town._plan_of(b)
@@ -841,6 +849,26 @@ func _test_evening() -> void:
 	clock = float(rec_a["out_until"]) + 60.0
 	var later: Dictionary = town._plan_of(a)
 	check(not bool(later.get("sit", false)), "his stay is over: he leaves the seat for home (%s)" % str(later))
+	# NPC free time R0 through _plan_of: with the inn built, a fire pick walks to the town fire, holds no inn seat and takes no inn drink.
+	var real_free = town.free_time
+	town.free_time = FirePick.new()
+	t["centre"] = {"stone": [100.0, 230.0]}
+	town.staff["eve_d"] = {"id": "eve_d", "town": "eve", "role": "worker", "slot": 4, "paid_day": d, "purse": 20, "traits": {"sociability": 50}}
+	(t["staff"] as Array).append("eve_d")
+	clock = day0 + 18.3 * 3600.0
+	var dd: Dictionary = {"id": "eve_d", "pos": door}
+	var go_d: Dictionary = town._plan_of(dd)
+	var fire_d: Vector3 = town.fire_spot(town.staff["eve_d"])
+	check(go_d.has("goal") and Vector2(fire_d.x - 100.0, fire_d.z - 230.0).length() < 8.0 and (town.evening_seats.get("eve", {}) as Dictionary).values().count("eve_d") == 0, "a fire pick walks to the town fire and holds no inn seat (%s)" % str(go_d))
+	dd["pos"] = fire_d
+	bar.stock = {"herbal_tea": 10, "fruit_juice": 10, "milk": 10}   # full rows: an inn seat here would take a drink
+	var taken_before: int = bar.taken.size()
+	var at_fire: Dictionary = town._plan_of(dd)
+	check(not bool(at_fire.get("sit", false)) and at_fire.has("face") and bar.taken.size() == taken_before and int(town.staff["eve_d"]["purse"]) == 20 and int(town.staff["eve_d"].get("out_day", -1)) == d, "at the fire his evening is set; no inn drink, no pay (%s)" % str(at_fire))
+	var f13: Vector3 = town.fire_spot({"town": "eve", "slot": 13})
+	check(f13.distance_to(fire_d) > 0.5, "fire seats: slot 4 and slot 13 are different spots (second ring)")
+	town.free_time = real_free
+	t.erase("centre")
 	var counts: Array = [0, 0, 0]
 	var low: Dictionary = {"id": "x", "traits": {"sociability": 25}}
 	var high: Dictionary = {"id": "x", "traits": {"sociability": 75}}
@@ -934,13 +962,14 @@ func _test_houses() -> void:
 	town.staff[pax]["hired_s"] = 2.0
 	ann["hired_s"] = 3.0
 	bea["hired_s"] = 4.0
+	t["couples"] = {"c_tom_ann": {"ids": [tom, str(ann["id"])], "wed_day": 0, "wants": 0}}   # NPC families H2: a house is for one single or one couple
 	town._houses_step(t, false)
 	check(not t.has("homes"), "the inn has free beds: no house")
 	town.cfg["houses"]["start_free"] = 30
 	t.erase("house_check_h")
 	town._houses_step(t, false)
 	check(t.get("homes", {}).has("house_1") and t["homes"]["house_1"]["ids"] == [tom, str(ann["id"])] and str(t["house_1"]["state"]) == "site" and int(t["homes"]["house_1"]["owed"]) == 600
-		and str(t["log"].back()).contains("next house"), "the inn is full: the most senior gets the first house, the senior woman with him (%s)" % str(t.get("homes", {})))
+		and str(t["log"].back()).contains("next house"), "the inn is full: the most senior couple gets the first house (%s)" % str(t.get("homes", {})))
 	var mids: Array = []
 	var yaws: Array = []
 	town._house_spots(t, town.cfg["houses"], Vector2.ZERO, mids, yaws)
@@ -967,8 +996,11 @@ func _test_houses() -> void:
 	t["staff"].append(str(bea["id"]))
 	t.erase("house_check_h")
 	town._houses_step(t, false)
-	check(t["homes"]["house_2"]["ids"] == [pax, str(bea["id"])] and not t["homes"].has("house_3") and town._home_of(t, str(bea["id"])) == "house_2", "a woman joins the single owner before a new house")
-	# Gate review #2807: a salaried owner pays; a junior woman joins a single man though a senior man is homeless; the yard is no house lot.
+	check(t["homes"]["house_2"]["ids"] == [pax] and t["homes"].get("house_3", {}).get("ids", []) == [str(bea["id"])] and town._home_of(t, str(bea["id"])) == "",
+		"NPC families H2: no stranger joins a single owner; Bea, single, gets the next house (%s)" % str(t["homes"]))
+	t["homes"].erase("house_3")
+	t.erase("house_3")
+	# Gate review #2807: a salaried owner pays; the yard is no house lot.
 	var tom_purse: int = int(town.staff[tom].get("purse", 0))
 	town._pay_inn(t, town.staff[tom])
 	check(int(town.staff[tom].get("purse", 0)) == tom_purse - 3 and int(t["homes"]["house_1"]["owed"]) == 594, "Tom, on a wage, pays his mortgage too")
@@ -979,7 +1011,7 @@ func _test_houses() -> void:
 	town.cfg["houses"]["max"] = 2
 	t.erase("house_check_h")
 	town._houses_step(t, false)
-	check(t["homes"]["house_2"]["ids"] == [pax, str(bea["id"])], "Cal, a man, is the senior homeless; Bea still joins Pax, at the house limit too (%s)" % str(t["homes"]["house_2"]))
+	check(t["homes"]["house_2"]["ids"] == [pax] and not t["homes"].has("house_3"), "at the house limit no one joins Pax: a house is for one single or one couple (%s)" % str(t["homes"]))
 	t["yard"] = {"x": 0.0, "z": 50.0, "dir": 0.0, "half_l": 25.0, "half_w": 25.0}
 	check(town._lot_taken(t, "house_3", {"x": 10.0, "z": 50.0, "dir": 0.0, "half_l": 5.0, "half_w": 5.0}) and not town._lot_taken(t, "house_3", {"x": 10.0, "z": 150.0, "dir": 0.0, "half_l": 5.0, "half_w": 5.0}),
 		"a roadside house lot on the yard is refused; one clear of it is not")
