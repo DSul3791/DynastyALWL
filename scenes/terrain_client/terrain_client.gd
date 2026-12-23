@@ -1040,6 +1040,58 @@ func _ready() -> void:
 		if _remote and Engine.has_meta("continue_join"):
 			_connect_window.set_heading("Joining %s as %s" % [_server_label(), str(CharacterStoreScript.active().get("name", "your character"))])
 
+	_connect_after_warm()
+
+
+# The feature warm switches the renderer's features on one a frame (8 frames, behind the Joining window). A local server's welcome came at
+# frame 5, before TAA, the look, the sky and the wind cue were on; the game then switched them on in its first world frame, and every
+# surface's pipelines were built again in that frame (Lane A, #2772 picture join, 22 Dec 2026: "first draw frame 1 took 5338 ms",
+# 48 surface pipelines; feature warm stopped at frame 4). Waiting for the features only, the welcome still came before the recorded
+# materials were drawn (Lane A, #2791 613134a8: frame 1 1899 ms, 36 surface pipelines). The connection now starts once the features are on
+# and the recorded materials are drawn (feature_warm.gd warm_done), at most FEATURE_WAIT_MS later.
+const FEATURE_WAIT_MS := 15000
+
+
+func _connect_after_warm() -> void:
+	var since: int = Time.get_ticks_msec()
+
+	while is_instance_valid(_feature_warm) and not _feature_warm.warm_done() and Time.get_ticks_msec() - since < FEATURE_WAIT_MS:
+		await get_tree().process_frame
+
+		if not is_inside_tree() or quitting:
+			return   # Cancel or Back to servers while waiting: this scene is gone, nothing connects
+
+	var warmed: int = Time.get_ticks_msec() - since
+	FreezeWatchScript.printer.line("Terrain client: connecting after the feature warm: %d ms" % warmed)
+	started_msec += warmed   # the Joining window's wait and the retry window count from the connect, not from the warm (review of 8b53bd25)
+
+	if _wait_until_msec > 0:
+		_wait_until_msec += warmed
+	var t_flora: int = Time.get_ticks_msec()
+	FloraViewScript.warm_files()   # the flora files the welcome's flora setup reads (#2791: "flora setup" 2005 ms of the welcome)
+	FreezeWatchScript.printer.line("Terrain client: flora files read before the welcome: %d ms" % (Time.get_ticks_msec() - t_flora))
+	# _connect's early starts, one a frame and timed (#2791 Lane A febbeeb8 join 2: "FREEZE gap: 2420 ms" in the frame that ran them all and
+	# connected, the Joining window stopped). Each start is done once: _connect's own calls then do nothing.
+	for step in ["ground photos", "sound files"]:
+		await get_tree().process_frame
+
+		if not is_inside_tree() or quitting:
+			return
+
+		var t_step: int = Time.get_ticks_msec()
+
+		if step == "ground photos":
+			GroundMaterialScript.start_early(quality)
+		else:
+			SoundStageScript.prewarm()
+
+		FreezeWatchScript.printer.line("Terrain client: %s started before the connect: %d ms" % [step, Time.get_ticks_msec() - t_step])
+
+	await get_tree().process_frame
+
+	if not is_inside_tree() or quitting:
+		return
+
 	_connect()
 
 
@@ -3404,8 +3456,8 @@ func _on_step_to(spot: Vector3, yaw: float) -> void:
 
 # Tells the server this quit is on purpose, then lets the packet go out before the game closes.
 func _say_logout() -> void:
-	if multiplayer.multiplayer_peer != null and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and net != null:
-		net.logout.rpc_id(1)
+	if multiplayer.multiplayer_peer != null and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer) and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and net != null:
+		net.logout.rpc_id(1)   # not before the connect: the offline peer says CONNECTED (a close during the feature warm)
 		multiplayer.poll()
 
 

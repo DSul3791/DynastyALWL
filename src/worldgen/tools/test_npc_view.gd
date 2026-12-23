@@ -163,6 +163,7 @@ func _init() -> void:
 		n += 1
 
 	view.on_roster(roster)
+	view.make_budget_us = 0   # every body in one call: the checks below count them at once
 	view.on_rows(rows)
 	check(view.roster.size() == roster.size(), "roster kept (%d of %d)" % [view.roster.size(), roster.size()])
 	check(view.drawn_count() == mini(rows.size(), view.MAX_DRAWN), "every listed NPC drawn: %d of %d" % [view.drawn_count(), rows.size()])
@@ -198,8 +199,35 @@ func _init() -> void:
 
 	var fresh: Node3D = NpcViewScript.new()
 	get_root().add_child(fresh)
+	fresh.make_budget_us = 0
 	fresh.on_rows(rows)
 	check(fresh.drawn_count() == mini(rows.size(), fresh.MAX_DRAWN), "rows before the roster still draw: %d" % fresh.drawn_count())
+
+	# The make budget (MAKE_BUDGET_US): one call over its time makes 1 body; the rest are made one a frame, without more rows.
+	var paced: Node3D = NpcViewScript.new()
+	get_root().add_child(paced)
+	paced.make_budget_us = 1
+	paced.on_rows(rows)
+	check(paced.drawn_count() == 1, "a call over its make budget draws 1 body (%d)" % paced.drawn_count())
+	var paced_frames: int = 0
+
+	while paced.drawn_count() < mini(rows.size(), paced.MAX_DRAWN) and paced_frames < rows.size() + 5:
+		await process_frame
+		paced_frames += 1
+
+	check(paced.drawn_count() == mini(rows.size(), paced.MAX_DRAWN), "the waiting bodies are made one a frame: %d of %d after %d frames" % [paced.drawn_count(), rows.size(), paced_frames])
+	paced.queue_free()
+	var dropped: Node3D = NpcViewScript.new()   # new rows replace the waiting ones: an id no longer sent is never made
+	get_root().add_child(dropped)
+	dropped.make_budget_us = 1
+	dropped.on_rows(rows)
+	dropped.on_rows([])
+
+	for i in range(3):
+		await process_frame
+
+	check(dropped.drawn_count() == 0, "waiting bodies not sent again are not made (%d)" % dropped.drawn_count())
+	dropped.queue_free()
 
 	await _check_chair_sit()
 	await _check_ghost()

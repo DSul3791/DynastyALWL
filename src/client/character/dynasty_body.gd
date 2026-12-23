@@ -179,6 +179,21 @@ static func warm(models: Array = [], hairs: Array = []) -> void:
 		elif ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			ResourceLoader.load_threaded_request(path, "", false)   # one loader task per file (sub-threads: the join hang below)
 
+			if not _warmed.has(path):
+				_warmed.append(path)
+
+
+static var _warmed: Array[String] = []   # the files warm() asked loader threads for
+
+
+# True while a file warm() asked for is still being read (feature_warm.gd makes its stand-in NPC body after them, so it never waits on one).
+static func warm_busy() -> bool:
+	for path in _warmed:
+		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return true
+
+	return false
+
 
 # The NPCs' own bodies (the trainers', the ghosts') are not warmed with the rest: every one of them read at once on loader threads, with
 # sub-threads, right at the welcome froze every windowed join after an import (Lane A, 6 Dec 2026, dev 57443e74: the whole game stopped for
