@@ -774,6 +774,11 @@ func _test_inn() -> void:
 # The evening (G3 plan E1; Dave 22 Dec 2026: "people come out for an hour or two at night then home to bed so they can work tomorrow";
 # "for now they just find empty seats at the in and sit down"): from the shift's end each paid staff member walks to the nearest free inn
 # seat, stays the meal plus 0 to 2 hours by sociability, buys one drink, then goes home. A held seat is nobody else's.
+class FirePick:   # NPC free time R0: this staff member always keeps to the fire
+	func pick(_rec: Dictionary, _block: String, _places: Array) -> String:
+		return "fire"
+
+
 class BarTrade:
 	var stock: Dictionary = {"herbal_tea": 10, "fruit_juice": 4, "milk": 10}
 	var taken: Array = []
@@ -837,6 +842,26 @@ func _test_evening() -> void:
 	clock = float(rec_a["out_until"]) + 60.0
 	var later: Dictionary = town._plan_of(a)
 	check(not bool(later.get("sit", false)), "his stay is over: he leaves the seat for home (%s)" % str(later))
+	# NPC free time R0 through _plan_of: with the inn built, a fire pick walks to the town fire, holds no inn seat and takes no inn drink.
+	var real_free = town.free_time
+	town.free_time = FirePick.new()
+	t["centre"] = {"stone": [100.0, 230.0]}
+	town.staff["eve_d"] = {"id": "eve_d", "town": "eve", "role": "worker", "slot": 4, "paid_day": d, "purse": 20, "traits": {"sociability": 50}}
+	(t["staff"] as Array).append("eve_d")
+	clock = day0 + 18.3 * 3600.0
+	var dd: Dictionary = {"id": "eve_d", "pos": door}
+	var go_d: Dictionary = town._plan_of(dd)
+	var fire_d: Vector3 = town.fire_spot(town.staff["eve_d"])
+	check(go_d.has("goal") and Vector2(fire_d.x - 100.0, fire_d.z - 230.0).length() < 8.0 and (town.evening_seats.get("eve", {}) as Dictionary).values().count("eve_d") == 0, "a fire pick walks to the town fire and holds no inn seat (%s)" % str(go_d))
+	dd["pos"] = fire_d
+	bar.stock = {"herbal_tea": 10, "fruit_juice": 10, "milk": 10}   # full rows: an inn seat here would take a drink
+	var taken_before: int = bar.taken.size()
+	var at_fire: Dictionary = town._plan_of(dd)
+	check(not bool(at_fire.get("sit", false)) and at_fire.has("face") and bar.taken.size() == taken_before and int(town.staff["eve_d"]["purse"]) == 20 and int(town.staff["eve_d"].get("out_day", -1)) == d, "at the fire his evening is set; no inn drink, no pay (%s)" % str(at_fire))
+	var f13: Vector3 = town.fire_spot({"town": "eve", "slot": 13})
+	check(f13.distance_to(fire_d) > 0.5, "fire seats: slot 4 and slot 13 are different spots (second ring)")
+	town.free_time = real_free
+	t.erase("centre")
 	var counts: Array = [0, 0, 0]
 	var low: Dictionary = {"id": "x", "traits": {"sociability": 25}}
 	var high: Dictionary = {"id": "x", "traits": {"sociability": 75}}

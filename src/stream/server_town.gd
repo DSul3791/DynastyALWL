@@ -1021,7 +1021,8 @@ func fire_spot(rec: Dictionary) -> Vector3:
 		return stand_spot(rec)
 
 	var stone: Vector2 = Vector2(float(t["centre"]["stone"][0]), float(t["centre"]["stone"][1]))
-	var seat: Vector2 = stone + Vector2.from_angle(float(int(rec["slot"])) * TAU / 9.0) * float(cfg.get("day", {}).get("fire_ring_m", 4.0))
+	var slot: int = int(rec["slot"])
+	var seat: Vector2 = stone + Vector2.from_angle((float(slot % 9) + 0.5 * float(floori(slot / 9.0))) * TAU / 9.0) * (float(cfg.get("day", {}).get("fire_ring_m", 4.0)) + 1.2 * float(floori(slot / 9.0)))   # nine a ring; the next ring 1.2 m out, turned half a seat
 	return _v3(seat)
 
 
