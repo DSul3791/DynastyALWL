@@ -168,5 +168,15 @@ func _init() -> void:
 	var near_rows: Array = view.bed_rows(Vector3(0.0, 0.0, 0.0), 3.0)
 	check(near_rows.size() == 1 and int(near_rows[0][0]) == 10 and view.bed_rows().size() == 2, "bed_rows near a point keeps only the beds within reach (the site is never a bed)")
 	view._prompt.free()
+	# Survival audit N1 (23 Dec 2026): a 10 m tilled block is reached at its nearest square metre, so E works from its edge, as the server measures.
+	view._world[9] = {"node": null, "number": table.number_of("tilled_block"), "count": 1, "pos": Vector3(20.0, 0.0, 0.0), "state": 546, "light": null}
+	var edge: Vector3 = view.reach_pos(9, Vector3(25.5, 0.0, 0.0))
+	check(absf(edge.x - 24.5) < 0.01 and absf(edge.z) <= 0.5, "a tilled block is reached at the square metre nearest the player (%s)" % str(edge))
+	check(view._close_pad(view._world[9]) >= 7.0, "the block's reach pad covers its corners (%.1f)" % view._close_pad(view._world[9]))
+	view._world[10] = {"node": null, "number": table.number_of("tilled_bed"), "count": 1, "pos": Vector3(1.0, 0.0, 0.0), "state": 47, "light": null}
+	check(view.reach_pos(10, Vector3(5.0, 0.0, 0.0)) == Vector3(1.0, 0.0, 0.0), "a 1 m bed is still reached at its spot")
+	view._world.erase(9)
+	view._world.erase(10)
+
 	print("farm view: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

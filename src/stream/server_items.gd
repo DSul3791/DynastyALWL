@@ -31178,7 +31178,7 @@ func _bed_reach_m(peer: int, it: Dictionary) -> float:
 	for cell in _bed_cells(it):
 		best = minf(best, (_peer_pos[peer] as Vector3).distance_to(cell))
 
-	return best if best < INF else (_peer_pos[peer] as Vector3).distance_to(it["pos"])
+	return best
 
 
 # Which square metre of a bed a request is for: the one nearest `at` when the client names a point (not Vector3.ZERO), else the one that `wants`
@@ -34208,6 +34208,10 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 
 	if key == "":
 		key = _cell_key(bed, at, "crop", _peer_pos[peer])   # nothing ripe: say why for the nearest crop
+
+	if at != Vector3.ZERO and key.begins_with("b") and Vector2(_bed_key_pos(key).x - _peer_pos[peer].x, _bed_key_pos(key).z - _peer_pos[peer].z).length() > DIG_REACH_M:
+		_say(peer, "Too far from the bed to harvest it.")   # a named square metre is in reach itself, not only the bed's nearest one (review of N1)
+		return false
 
 	var crop: Dictionary = _crops.get(key, {})
 
