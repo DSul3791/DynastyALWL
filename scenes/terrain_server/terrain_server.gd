@@ -1122,7 +1122,7 @@ func _ready() -> void:
 		var now: int = Time.get_ticks_msec()   # lag (server_items.shot_lag): the animals are taken where the shooter sees them at this moment
 		var seen_at: int = now - int(lag[0]) if lag.size() == 2 else -1
 		var present_at: int = now - int(lag[1]) if lag.size() == 2 and int(lag[1]) >= 0 else -1
-		var found: Dictionary = animals.target_on_segment(from, to, 0.6, 0.5, seen_at, present_at)
+		var found: Dictionary = animals.target_on_segment(from, to, 0.6, 0.5, seen_at, present_at, int(shooter))
 
 		if found.is_empty():
 			return {}
@@ -1168,7 +1168,7 @@ func _ready() -> void:
 			member = ""   # a tribe member behind a wall is out of reach of the blow, as an animal is (server_animals.target_along)
 
 		var seen: Array = items.strike_seen.get(peer, [-1, -1])   # protocol 155: judged where the player saw the animals, at most rewind_max_ms back
-		var target: int = animals.target_along(origin, dir, reach, int(seen[0]), int(seen[1]))
+		var target: int = animals.target_along(origin, dir, reach, int(seen[0]), int(seen[1]), int(peer))
 		var member_d: float = Vector2(npcs.npcs[member]["pos"].x - origin.x, npcs.npcs[member]["pos"].z - origin.z).length() if member != "" else INF
 		var animal_d: float = Vector2(animals.animals[target]["pos"].x - origin.x, animals.animals[target]["pos"].z - origin.z).length() - AnimalContact.body_m(str(animals.animals[target]["sp"])) if target != 0 else INF   # to its body, as target_along
 
@@ -1199,7 +1199,7 @@ func _ready() -> void:
 		var points: Array = []
 
 		for way in ways:
-			var target: int = animals.target_along(origin, way, reach, int(seen[0]), int(seen[1]))
+			var target: int = animals.target_along(origin, way, reach, int(seen[0]), int(seen[1]), int(peer))
 
 			if target == 0 or struck.has(target) or not animals.animals.has(target):
 				continue
@@ -4967,8 +4967,14 @@ func _exit_tree() -> void:
 	if map_knowledge != null:
 		map_knowledge.save()
 
+	if items != null and animals != null:
+		animals.drop_all_loot()   # a thief's loot is in no save: a goblin's goes on its den pile, any other's falls where it stands (animals audit 2-5)
+
 	if dialogue != null:
 		dialogue.settle_tables()   # open table-game hands are played out before the pack and the town purses are saved (inn_cards.gd)
+
+	if town_work != null:
+		town_work.save()   # towns and their staff (town.json): before the world's last save, which writes it in its file set (#2901)
 
 	if items != null:
 		items.note_spots_on_close()   # players still in: where they stand now, not the last 10 s note
@@ -4997,9 +5003,6 @@ func _exit_tree() -> void:
 
 	if animals != null and animals.companions != null:
 		animals.companions.save()   # companions (companions.json)
-
-	if town_work != null:
-		town_work.save()   # towns and their staff (town.json)
 
 	if animals != null and animals.wolves != null:
 		animals.wolves.save_dens()   # wolf dens (wolf_dens.json)
