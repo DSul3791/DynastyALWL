@@ -15,5 +15,21 @@
 	"note3": "Slice F1 ages (plan /mnt/project-files/design/F1_NPC_AGES_PLAN.md): born_day = the hire day - age_at_hire years (a roll in the range) - a day in the year, from the record's own seed. stages: [limit, name], the first row whose limit is above the age (the life-stages names, PR #2777). A news line at a stage change, or at each age_news_every years. Moved-in vendors do not age. Thread picks, open to Dave.",
 	"age_at_hire": [20, 30],
 	"stages": [[18, "child"], [30, "young adult"], [50, "adult"], [999, "elder"]],
-	"age_news_every": 10
+	"age_news_every": 10,
+	"note4": "Slice F2 houses and births (plan /mnt/project-files/design/F2_HOUSES_AND_BIRTHS_PLAN.md): a house holds adult_beds adults, then its plan's other beds for children (house_family.json: 2 child beds; a house laid before F2 keeps the old plan and has none). A couple conceives when married, both in a built house with a free bed, fewer children than wants, the mother 18 to fertile_to (a roll in the range), no pregnancy, no birth in the last year, not in relief, and the household's surplus (last wages less meals and the mortgage) covers child_food_copper for each child and the new one. The month chance: month_top to age top_to, a straight line to month_low at low_at, then month_low; a father over father_half_from halves it; one roll a game day. carry_days to the birth; the mother is off shift leave_before days before and leave_after days after. A child eats one town yard food a day, else child_food_copper from the larger parent purse to the town kitchen. Relief: the household's purses below minus relief_days days of its costs. day_step catches up at most catch_days. Thread picks, open to Dave.",
+	"adult_beds": 2,
+	"fertile_to": [45, 55],
+	"month_top": 0.06,
+	"month_low": 0.01,
+	"top_to": 35,
+	"low_at": 45,
+	"father_half_from": 60,
+	"carry_days": 274,
+	"leave_before": 30,
+	"leave_after": 30,
+	"child_food_copper": 4,
+	"relief_days": 7,
+	"catch_days": 30,
+	"child_names_boys": ["Tam", "Will", "Ned", "Hal", "Rob", "Jory", "Pip", "Owen", "Davy", "Kit", "Ben", "Col", "Wat", "Hob", "Jem", "Rafe", "Tod", "Alec", "Simon", "Edric", "Garth", "Luke", "Martin", "Nick", "Piers", "Roger", "Toby", "Walter", "Adam", "Giles"],
+	"child_names_girls": ["Nell", "Mab", "Joan", "Alys", "Bess", "Kate", "Meg", "Rose", "Tilda", "Wenna", "Ada", "Beth", "Cora", "Elin", "Fen", "Gwen", "Hild", "Isa", "Lena", "Maud", "Nan", "Orla", "Pru", "Sib", "Tess", "Una", "Viv", "Wyn", "Agnes", "Edith"]
 }
