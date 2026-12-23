@@ -38,7 +38,7 @@ func _init() -> void:
 	clock = 200.0 * DAY + 8.0 * H
 	var day0: int = town._day(clock)
 	var inn: Dictionary = {"id": "cc_inn", "kind": "build", "name": "the inn", "state": "working", "workers": ["cc_w"], "after": [], "prio": 435, "at": [40.0, 50.0]}
-	var road: Dictionary = {"id": "cc_road1", "kind": "road", "name": "Sea Lane", "state": "open", "workers": [], "after": [], "prio": 100}
+	var road: Dictionary = {"id": "cc_road1", "kind": "road", "name": "Sea Lane", "state": "open", "workers": [], "after": [], "prio": 100, "a": [0.0, 0.0], "b": [40.0, 0.0], "i": 0, "n": 4}
 	var t: Dictionary = {"id": "cc", "name": "Ashby", "staff": ["cc_w", "cc_v"], "funds_copper": 1000, "log": [], "hall": null, "x": 0.0, "z": 0.0, "jobs": [inn, road]}
 	town.towns = [t]
 	town.staff = {"cc_w": {"id": "cc_w", "town": "cc", "name": "Bran", "role": "worker", "wage_copper": 20},

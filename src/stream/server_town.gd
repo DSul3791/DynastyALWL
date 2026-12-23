@@ -192,18 +192,20 @@ func _crew_check(t: Dictionary, now: float) -> void:
 
 		var job: Dictionary = order_of(rec)
 
-		if job.is_empty() or str(job.get("state", "")) == "done" or skip.has(str(job.get("kind", ""))) or bool(job.get("deliver", false)) or _meal_now(rec, now) != "":
+		if job.is_empty() or str(job.get("state", "")) == "done" or skip.has(str(job.get("kind", ""))) or bool(job.get("deliver", false)) or _meal_now(rec, now) != "" or (str(job.get("kind", "")) in ["saw", "smith", "bake"] and _at_work(rec, job)):   # a station hand at his station works or waits by rule (review: saw steps leave the order unchanged)
 			rec.erase("chk")
 			continue
 
 		var dist: float = _work_dist(rec)
 		var was: Dictionary = rec.get("chk", {})
-		rec["chk"] = {"job": str(job.get("id", "")), "s": now, "d": dist}
+		rec["chk"] = {"job": str(job.get("id", "")), "s": now, "d": dist if dist != INF else -1.0}   # -1: no work spot (INF does not save in JSON)
 
 		if str(was.get("job", "")) != str(job.get("id", "")) or now - float(was.get("s", now)) > 1.5 * float(cc.get("every_s", 3600.0)):
 			continue   # a new order, a new shift or an old save: this check only sets the baseline
 
-		if float(job.get("step_s", -1.0e12)) >= float(was.get("s", now)) or float(was.get("d", INF)) - dist >= float(cc.get("nearer_m", 10.0)):
+		var was_d: float = float(was.get("d", -1.0))
+
+		if (float(job.get("step_s", -1.0e12)) >= float(was.get("s", now)) and _at_work(rec, job)) or (was_d >= 0.0 and dist != INF and was_d - dist >= float(cc.get("nearer_m", 10.0))):   # his own work (a crewmate's step is not his), or walking to it
 			continue   # work done, or walking to it
 
 		_call_back(t, rec, job, today, now, float(cc.get("every_s", 3600.0)))
