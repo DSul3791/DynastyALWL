@@ -61,6 +61,7 @@ var _work_s: float = -1.0            # game seconds of the last work step
 var _dirty: bool = false
 var _roster_due: bool = false        # a worker's held tool changed (plan): the roster goes to every client at the next tick
 var _roster_ms: int = -1000000       # Time.get_ticks_msec() of the last roster push for held tools
+var _in_set: bool = false   # town.json is written by the world save's file set (_load; building audit finding 17)
 var _saved_ms: int = -1000000   # Time.get_ticks_msec() of the last save (_save_soon)
 var _done_map: Dictionary = {}     # order id -> done, for one take_order call (_done)
 var _in_take: bool = false         # inside take_order: _roads_done and the carts out are read once a call (_board_memo)
@@ -9778,6 +9779,10 @@ func save() -> void:
 	_dirty = false
 	_saved_ms = Time.get_ticks_msec()
 
+	if _in_set:
+		items._dirty = true   # written by the world's next save, in its file set (set_extras), with the piles it took from
+		return
+
 	if store_dir != "":
 		# Compact (no indent): a busy town's file was about 202 KB on disk for about 120 KB of data, all tabs and line breaks. A pretty older
 		# file loads the same (_load parses either).
@@ -9814,13 +9819,26 @@ func _load() -> void:
 	if store_dir == "":
 		return
 
-	var path: String = store_dir + "/" + FILE
-	ItemsScript.restore_missing(path)
+	var parsed: Variant = null
 
-	if not FileAccess.file_exists(path):
-		return
+	if items != null and typeof(items) == TYPE_OBJECT and items.has_method("read_set_file") and str(items.get("_dir")) == store_dir:
+		# town.json joins the world save's file set (building audit finding 17, 22 Dec 2026): a hard stop never keeps a wagon load or a pile
+		# take from one save and the world piles from another. Read the way the set reads its files (a save that never finished: its .prev).
+		parsed = items.read_set_file(FILE, 1)
 
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if parsed == null and FileAccess.file_exists(store_dir + "/" + FILE):
+			DirAccess.copy_absolute(store_dir + "/" + FILE, store_dir + "/" + FILE + ".bad")   # damaged or from a newer server: kept aside before the set writes over it
+
+		_in_set = true
+		items.set_extras[FILE] = func(): return {"version": 1, "towns": towns, "staff": staff}   # the set copies it on the main thread (_write_atomic)
+	else:
+		var path: String = store_dir + "/" + FILE
+		ItemsScript.restore_missing(path)
+
+		if not FileAccess.file_exists(path):
+			return
+
+		parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
 
 	if not parsed is Dictionary:
 		return
