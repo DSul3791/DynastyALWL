@@ -1260,5 +1260,9 @@ func _compost_checks() -> void:
 	items._crops.erase(bush_key)
 	items._items.erase(plot)
 	inv.remove(bone_no, inv.count_of(bone_no))
+
+	for got in ["hazelnuts", "hazel_seed", "worm"]:   # the bush's picking: out of the pack, so later harvests have room
+		if items.table.number_of(got) > 0:
+			inv.remove(items.table.number_of(got), inv.count_of(items.table.number_of(got)))
 	inv.remove(stick, 1)
 	items.report_position(1, was_at)
