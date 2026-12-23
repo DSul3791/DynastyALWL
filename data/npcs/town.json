@@ -27,7 +27,7 @@
 	"say_day_off": "The shop is closed today. Come back on a work day.",
 	"week_from_founding": true,
 	"log_keep": 500,
-	"yard": {"length_m": 50.0, "width_m": 50.0, "max_spread_m": 2.0, "max_cut_m": 1.5, "loop_r": 14.0},
+	"yard": {"length_m": 50.0, "width_m": 50.0, "max_spread_m": 2.0, "max_cut_m": 1.5, "loop_r": 14.0, "soil_carry": 20},
 	"drops": {"loop_r": 12.0, "off_road_m": 4.0, "flat_m": 1.5},
 	"yard_patch_m": 4.0,
 	"road_station_m": 0.7,

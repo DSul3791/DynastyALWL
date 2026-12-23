@@ -41,6 +41,7 @@ class FakeItems:
 	var level_made: int = 0   # edits each crew_level call reports (0: the ground is level)
 	var level_soil: int = 0   # soil each call's cuts add to the crew's soil
 	var level_short: bool = false   # each call reports a fill it had no soil for
+	var level_got: Array = []   # [item number, count]: what each call's cuts gave that is not soil
 
 	func crew_level(_at: Vector3, _spots: Array, _target: float, _max_ops: int, soil: Dictionary = {}) -> int:
 		levels += 1
@@ -48,6 +49,9 @@ class FakeItems:
 		if soil.has("have"):
 			soil["have"] = int(soil["have"]) + level_soil
 			soil["short"] = level_short
+
+			if not level_got.is_empty():
+				soil["got"] = level_got
 
 		return level_made
 
@@ -154,13 +158,13 @@ class FakeItems:
 		return got
 
 	func town_item_id(number: int) -> String:
-		return str({3: "stone", 27: "lumber", 41: "copper_ore", 42: "copper_ingot", 43: "charcoal", 44: "copper_nails", 45: "iron_ore", 46: "iron_ingot", 47: "glass_pane", 48: "hinges", 60: "stick", 61: "oak_seed"}.get(number, "log"))
+		return str({3: "stone", 27: "lumber", 41: "copper_ore", 42: "copper_ingot", 43: "charcoal", 44: "copper_nails", 45: "iron_ore", 46: "iron_ingot", 47: "glass_pane", 48: "hinges", 60: "stick", 61: "oak_seed", 62: "soil"}.get(number, "log"))
 
 	func crew_log_hardwood(_number: int) -> bool:
 		return false
 
 	func town_item_number(item_id: String) -> int:
-		return int({"stone": 3, "lumber": 27, "copper_ore": 41, "copper_ingot": 42, "charcoal": 43, "copper_nails": 44, "iron_ore": 45, "iron_ingot": 46, "glass_pane": 47, "hinges": 48, "stick": 60, "oak_seed": 61}.get(item_id, 7))
+		return int({"stone": 3, "lumber": 27, "copper_ore": 41, "copper_ingot": 42, "charcoal": 43, "copper_nails": 44, "iron_ore": 45, "iron_ingot": 46, "glass_pane": 47, "hinges": 48, "stick": 60, "oak_seed": 61, "soil": 62}.get(item_id, 7))
 
 	func crew_pile_count(pile_id: int, _town_id: String) -> int:
 		return int(piles.get(pile_id, 0))
@@ -2977,7 +2981,7 @@ func _init() -> void:
 	lv_items.level_soil = 5
 	town.staff["lv_w"] = {"id": "lv_w", "town": "lvt", "role": "worker", "name": "Lev", "tools": [{"id": "wooden_shovel", "class": "shovel", "uses": 100.0}]}
 	var lv: Dictionary = {"id": "lv", "kind": "lot", "rows": 0, "row": 0, "patches": [[0.0, 0.0]], "i": 0, "tries": 0.0, "workers": ["lv_w"], "y": 10.0}
-	var lvt: Dictionary = {"id": "lvt", "jobs": [lv], "log": [], "staff": ["lv_w"], "yard": {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0}}
+	var lvt: Dictionary = {"id": "lvt", "jobs": [lv], "log": [], "staff": ["lv_w"], "yard": {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0, "goods": ["62"], "piles": {"62": 900}}}
 	town._wear(lvt, lv)
 	town._step_job(lvt, lv)
 	check(is_equal_approx(float(town.staff["lv_w"]["tools"][0]["uses"]), 99.25) and int(lv.get("soil", 0)) == 5, "a levelling stroke of 3 edits: the shovel wears 0.75 (a player's 4 edits a wear), the cut soil is the crew's (%s, %d)" % [str(town.staff["lv_w"]["tools"]), int(lv.get("soil", 0))])
@@ -2998,6 +3002,30 @@ func _init() -> void:
 	town._step_job(lvt, lv2)
 	lv_items.level_short = false
 	check(int(lv2["i"]) == 3 and (lv2["patches"] as Array).size() == 3 and town._step_job(lvt, lv2), "short again at the back: it does not go back a second time, the job ends (%s)" % str(lv2["patches"]))
+	# No soil of its own and the yard has some: the crew walks to the yard's soil pile and carries a load back (NPC same rules, Dave 23 Dec 2026).
+	lv_items.piles[900] = 30
+	lv_items.item_pos[900] = Vector3(-12.0, 10.0, -8.0)
+	var lv3: Dictionary = {"id": "lv3", "kind": "lot", "rows": 0, "row": 0, "patches": [[0.0, 0.0]], "i": 0, "tries": 0.0, "workers": ["lv_w"], "y": 10.0}
+	lvt["jobs"] = [lv3]
+	town.towns.append(lvt)   # work_spot reads the board
+	lv_items.level_short = true
+	town._step_job(lvt, lv3)
+	check(lv3.has("go") and int(lv3["i"]) == 0 and int(lv_items.piles[900]) == 30 and town.work_spot(town.staff["lv_w"]) == lv_items.item_pos[900], "short of soil with none of its own: the crew walks to the yard's soil (%s)" % str(lv3.get("go", {})))
+	town._step_job(lvt, lv3)
+	check(not lv3.has("go") and int(lv3["soil"]) == 20 and int(lv_items.piles[900]) == 10, "at the pile they take a load of 20 soil and walk back to the patch (%d)" % int(lv3.get("soil", 0)))
+	lv_items.level_short = false
+	lv_items.item_pos.erase(900)
+	# A cut in sand gives sand, as a player's: it cannot fill, so it goes to the yard at the end.
+	lv_items.level_got = [3, 4]
+	lv_items.level_made = 1
+	town._step_job(lvt, lv3)
+	lv_items.level_got = []
+	lv_items.level_made = 0
+	check(int(lv3.get("dug", {}).get("3", 0)) == 4 and int(lv3["soil"]) == 20, "a cut that gave 4 of another material keeps it apart from the soil (%s)" % str(lv3.get("dug", {})))
+	town._step_job(lvt, lv3)
+	var laid_n: int = lv_items.goods_laid.size()
+	check(town._step_job(lvt, lv3) and lv_items.goods_laid.size() == laid_n + 2 and not lv3.has("dug"), "levelled: the soil and the 4 cut stones go to the yard")
+	town.towns.erase(lvt)
 	town.staff.erase("lv_w")
 	town.items = road_items
 	town.staff.erase("rw2")

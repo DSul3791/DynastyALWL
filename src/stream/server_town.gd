@@ -8871,6 +8871,8 @@ func work_spot(rec: Dictionary) -> Vector3:
 	elif int(job["row"]) < int(job["rows"]):
 		var row: Dictionary = _row_seg(t, job, int(job["row"]))
 		at = Vector2(row["a"].x, row["a"].z).lerp(Vector2(row["b"].x, row["b"].z), 0.5)
+	elif job.has("go") and not (job.get("patches", []) as Array).is_empty():
+		return Vector3(float(job["go"]["at"][0]), float(job["go"]["at"][1]), float(job["go"]["at"][2]))   # to the yard's soil for a load
 	elif not (job.get("patches", []) as Array).is_empty():
 		var p: Array = job["patches"][mini(int(job["i"]), (job["patches"] as Array).size() - 1)]
 		at = Vector2(float(p[0]), float(p[1]))
@@ -8944,7 +8946,7 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 				var went: bool = job.has("go")
 				var finished: bool = _step_job(t, job)
 
-				if str(job.get("kind", "")) == "build" and job.has("go") != went:
+				if str(job.get("kind", "")) in ["build", "yard", "lot", "drop"] and job.has("go") != went:
 					job["acc"] = 0.0   # the builders walk now (to the pile, or back to the site): no more steps until they stand there
 					break
 
@@ -9048,6 +9050,11 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 			_yard_goods(t, str(items.town_item_number("soil")), int(job["soil"]))   # the soil left over goes to the yard, not into the air
 			job["soil"] = 0
 
+		for kind in job.get("dug", {}):   # the sand, gravel or clay its cuts gave
+			if int(job["dug"][kind]) > 0 and t.has("yard"):
+				_yard_goods(t, str(kind), int(job["dug"][kind]))
+
+		job.erase("dug")
 		return _finish(t, job, "%s levelled" % str(job.get("name", "yard")))
 
 	var p: Array = patches[int(job["i"])]
@@ -9064,9 +9071,32 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 		var cut: float = float(cfg.get("yard", {}).get("max_cut_m", 1.5))
 		job["patch_y"] = clampf(want, g - cut, g + cut)   # never a pit or a mound more than max_cut_m from the ground (Dave 21 Dec 2026: "a giant hole")
 
+	if job.has("go"):   # the crew stands at the yard's soil (work_spot): a load, then back to the patch (NPC same rules, Dave 23 Dec 2026)
+		var go: Dictionary = job["go"]
+		job.erase("go")
+		var src_now: Vector3 = _fetch_spot(t, job, "soil")
+
+		if src_now != Vector3.INF and Vector2(src_now.x - float(go["at"][0]), src_now.z - float(go["at"][2])).length() <= 0.5:
+			job["soil"] = int(job.get("soil", 0)) + (_crate_take(t, "soil", int(go["n"])) if _crate_count(t, "soil") > 0 else _pile_take(t, "soil", int(go["n"])))   # from that place only
+
+		return false
+
 	var soil: Dictionary = {"have": int(job.get("soil", 0))}   # the soil his shovel cut, carried to the low spots (NPC same rules, Dave 23 Dec 2026)
 	var made: int = items.crew_level(Vector3(float(p[0]), float(job["patch_y"]), float(p[1])), spots, float(job["patch_y"]), int(cfg.get("level_ops", 4)), soil)
 	job["soil"] = int(soil["have"])
+
+	if soil.has("got"):   # cut sand, gravel or clay: not soil, kept to lay on the yard at the end
+		var dug: Dictionary = job.get("dug", {})
+		dug[str(soil["got"][0])] = int(dug.get(str(soil["got"][0]), 0)) + int(soil["got"][1])
+		job["dug"] = dug
+
+	if bool(soil.get("short", false)) and int(job["soil"]) <= 0 and t.has("yard"):
+		var src: Vector3 = _fetch_spot(t, job, "soil")
+
+		if src != Vector3.INF:   # no soil of its own: the crew walks to the yard's soil and carries a load back, as a player would
+			job["go"] = {"n": int(cfg.get("yard", {}).get("soil_carry", 20)), "at": [src.x, src.y, src.z]}
+			_dirty = true
+			return false
 
 	if made > 0 and _tool_class(str(job["kind"])) == "shovel":
 		_wear(t, job, float(made) * float(cfg.get("tools", {}).get("uses_an_edit", 0.25)))   # a player's Level stroke: up to 4 edits (LEVEL_MAX_OPS) for 1 wear

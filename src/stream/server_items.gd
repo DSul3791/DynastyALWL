@@ -9359,8 +9359,8 @@ func _crew_lap(part: int) -> void:
 
 
 # `soil` (NPC same rules, Dave 23 Dec 2026), when it has "have": the crew's soil, as a player's Level stroke: a fill takes its soil from it (a fill
-# it cannot pay for is left, and soil["short"] is set true), a cut adds the soil dug out. Without it (an older caller) the fills cost nothing.
-# A cut gives Soil whatever the ground (a player's cut in sand or gravel gives that material, _level_cut_item): shortcut: the crew's bank is one kind.
+# it cannot pay for is left, and soil["short"] is set true); the stroke's cuts give what a player's give (_level_cut_item): Soil goes into "have",
+# another material (sand, gravel, clay) comes back as soil["got"] = [item number, count]. Without it (an older caller) the fills cost nothing.
 func crew_level(at: Vector3, spots: Array, target: float, max_ops: int, soil: Dictionary = {}) -> int:
 	if not dig_ground.is_valid() or not fill_ground.is_valid():
 		return 0
@@ -9377,7 +9377,7 @@ func crew_level(at: Vector3, spots: Array, target: float, max_ops: int, soil: Di
 
 			soil["have"] = int(soil["have"]) - _level_soil_units(depth, sphere)
 			return true
-		gain = func(depth: float, sphere: float) -> void: soil["have"] = int(soil["have"]) + _level_soil_units(depth, sphere)
+		gain = func(depth: float, sphere: float) -> void: soil["cut"] = int(soil.get("cut", 0)) + _level_soil_units(depth, sphere)   # given once the stroke is done, as a player's
 
 	var reach: float = 0.0
 
@@ -9396,6 +9396,14 @@ func crew_level(at: Vector3, spots: Array, target: float, max_ops: int, soil: Di
 
 	if soil.has("have"):
 		soil["short"] = _level_unpaid
+		var dug: int = int(soil.get("cut", 0))
+		soil.erase("cut")
+		var cut_item: int = _level_cut_item(at, table.number_of("soil"))   # a player's cut: the ground's own material (sand on sand, gravel, clay), else Soil
+
+		if dug > 0 and cut_item == table.number_of("soil"):
+			soil["have"] = int(soil["have"]) + dug
+		elif dug > 0 and cut_item > 0:
+			soil["got"] = [cut_item, dug]   # not soil: it cannot fill; the town lays it on the yard's goods piles
 	_crew_quiet = false
 	var took_ms: float = float(Time.get_ticks_usec() - start) / 1000.0
 
