@@ -3596,6 +3596,23 @@ func _init() -> void:
 	check(scan_town._step_job(st, carry_job) and wet.goods_laid.size() == laid_cj + 1 and int(wet.goods_laid.back()[1]) == 3, "at the yard the 3 lumber go on the goods piles, and the order ends")
 	st.erase("carry_w")
 	st["works"] = carry_works_was
+	wet.piles[int(st["yard"]["piles"]["27"])] = int(wet.piles[int(st["yard"]["piles"]["27"])]) - 3   # the carried-back lumber: the checks below count the sawyer's
+	# A load that covers part of a site-made part's input: the rest is walked for too, never taken from afar.
+	st["carry_w"] = {"state": "build"}
+	var part_job: Dictionary = {"id": "pj", "kind": "build", "works": "carry_w", "site": 1, "sites": [], "at": [0.0, 0.0], "stock": {"iron_ingot": 1}, "spare": {}, "load": {"iron_ingot": 1}, "state": "working", "workers": []}
+	scan_town.cfg["part_recipes"]["iron_band"] = {"needs": [["iron_ingot", 2]], "gives": 2}
+	wet.site_need = {"iron_band": 2}
+	scan_town._step_job(st, part_job)
+	check(int(part_job["load"]["iron_ingot"]) == 0 and str(part_job.get("go", {}).get("item", "")) == "iron_ingot" and int(part_job["stock"]["iron_ingot"]) == 1, "1 ingot carried of 2: the other is walked for, not taken from afar (%s)" % str(part_job.get("go", {})))
+	scan_town.cfg["part_recipes"].erase("iron_band")
+	# Walking back with leftovers after the last site: a left-out site does not bring the order back.
+	var back_job: Dictionary = {"id": "bk", "kind": "build", "works": "carry_w", "site": 1, "sites": [], "built_n": 1, "at": [0.0, 0.0], "stock": {}, "spare": {"stone": 2}, "state": "working", "workers": [],
+		"go": {"back": true, "item": "", "n": 0, "at": [0.0, 0.0, 0.0]}}
+	wet.site_need = {"glass_pane": 3}   # the site asks again (a left-out site's needs)
+	check(scan_town._step_job(st, back_job) and str(st["carry_w"]["state"]) == "built", "at the yard with the leftovers: the order ends, though the last site asks again")
+	wet.site_need = {}
+	st.erase("carry_w")
+	(st["works"] as Array).erase("carry_w")
 	scan_town._saw_step(st, {})
 	check(int(st.get("lumber_sawn", 0)) == 6 and (st["yard"]["goods"] as Array).has("27") and int(wet.piles[int(st["yard"]["piles"]["7"])]) == 2, "the sawyer saws a yard log into 6 lumber on the yard's goods piles")
 	check(TownScript._job_role("saw") == "sawyer" and TownScript._job_role("mine") == "miner" and TownScript._job_role("build") == "worker", "the sawyer saws, the workers build")
@@ -3650,7 +3667,7 @@ func _init() -> void:
 	while not scan_town._step_job(st, wj) and wsteps < 10:
 		wsteps += 1
 
-	check(wsteps == 2 and (st["works"] as Array).has("wagon") and str(st["wagon"]["state"]) == "built" and int(wet.piles[lumber_pile]) == 2, "the workers make a wheel and pins from 4 yard lumber and the iron; the wagon stands (%d steps, %d lumber left)" % [wsteps, int(wet.piles[lumber_pile])])
+	check(wsteps >= 2 and wsteps <= 6 and (st["works"] as Array).has("wagon") and str(st["wagon"]["state"]) == "built" and int(wet.piles[lumber_pile]) == 2, "the workers make a wheel and pins from 4 yard lumber and the iron (walks for the ingot and back with the spare pins); the wagon stands (%d steps, %d lumber left)" % [wsteps, int(wet.piles[lumber_pile])])
 	mill_trade.item_offers = {"beast_horse": [["wren", "beast_horse", 700, 1]]}
 	scan_town._buy_horse(st, 0)
 	check(int(st.get("horses", 0)) == 0, "no money for the horse: none bought")
@@ -3807,7 +3824,7 @@ func _init() -> void:
 	while not scan_town._step_job(st, sj) and ssteps < 10:
 		ssteps += 1
 
-	check(ssteps == 3 and (st["works"] as Array).has("blacksmith") and str(st["blacksmith"]["state"]) == "built", "the smithy stands (%d steps)" % ssteps)
+	check(ssteps >= 3 and ssteps <= 6 and (st["works"] as Array).has("blacksmith") and str(st["blacksmith"]["state"]) == "built", "the smithy stands (%d steps)" % ssteps)
 	scan_town._start_smith(st)
 	var smith_job: Dictionary = (st["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "smith")[0]
 	var hand: Dictionary = scan_town._hire_role(st, "worker")

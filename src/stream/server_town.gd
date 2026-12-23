@@ -4781,8 +4781,12 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 
 	var skip: bool = int(job.get("skip", -1)) == site   # left out for a good with no source (below)
 	job.erase("skip")
+	var going_back: bool = bool(job.get("go", {}).get("back", false))
 
-	if job.has("sites") and (need.is_empty() or need.has("built") or skip):   # a building from a plan: the next site up
+	if going_back:
+		need = {"built": true}   # it stood when they set off with the leftovers: it stays done (a left-out last site would ask again)
+
+	if job.has("sites") and not going_back and (need.is_empty() or need.has("built") or skip):   # a building from a plan: the next site up
 		job["built_n"] = int(job.get("built_n", 0)) + (1 if need.has("built") else 0)
 
 		if not (job.get("waiting", []) as Array).is_empty():   # a site went in: those that waited for goods are tried again first
@@ -4803,6 +4807,12 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 		elif skip:
 			need = {}
 
+	if need.is_empty() and bool(sc.get("fire", false)) and t.has(w) and items.has_method("crew_fire_near"):
+		var spot: Array = t[w].get("spot", [])
+
+		if spot.size() >= 2 and items.crew_fire_near(_v3(Vector2(float(spot[0]), float(spot[1]))), 2.0) >= 0:
+			need = {"built": true}   # a fire's site, once laid, is a fire, not a site (gate review #2830): it stands
+
 	if need.is_empty() and t.has("yard"):
 		for item in job.get("load", {}):   # the goods the builders carried here go back to the yard (the site is gone or left out)
 			if int(job["load"][item]) > 0:
@@ -4815,12 +4825,6 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 			t[w]["left_out"] = job["left_out"]
 
 		return _finish(t, job, "%s: the left-out sites are done for now" % str(job.get("name", "the building")))
-
-	if need.is_empty() and bool(sc.get("fire", false)) and t.has(w) and items.has_method("crew_fire_near"):
-		var spot: Array = t[w].get("spot", [])
-
-		if spot.size() >= 2 and items.crew_fire_near(_v3(Vector2(float(spot[0]), float(spot[1]))), 2.0) >= 0:
-			need = {"built": true}   # a fire's site, once laid, is a fire, not a site (gate review #2830): it stands
 
 	if need.is_empty():
 		if w in ["sawmill", "farm_fence", "root_cellar"]:
@@ -4837,7 +4841,7 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 			for item in job.get(store, {}):
 				over += maxi(int(job[store][item]), 0)
 
-		if over > 0 and t.has("yard") and t["yard"].has("half_l") and not bool(job.get("go", {}).get("back", false)):
+		if over > 0 and t.has("yard") and t["yard"].has("half_l") and not going_back:
 			var back: Vector3 = _goods_spot(t["yard"], 0)   # what is left over at the site is carried back to the yard (carry limit c, 23 Dec 2026)
 			job["go"] = {"back": true, "item": "", "n": 0, "at": [back.x, back.y, back.z]}
 			_dirty = true
@@ -5102,7 +5106,8 @@ func _build_make(t: Dictionary, job: Dictionary, item: String, depth: int) -> in
 					carried[nid] = int(carried[nid]) - off
 					bench[nid] = int(bench.get(nid, 0)) + off
 					lack -= off
-				elif not job.has("go"):
+
+				if lack > 0 and not job.has("go"):
 					var src: Vector3 = _fetch_spot(t, job, nid)
 
 					if src != Vector3.INF:
