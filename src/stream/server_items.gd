@@ -11967,8 +11967,10 @@ func _pickup(peer: int, inv, id: int, wanted: int = 0) -> void:
 		if took > 0:
 			if int(it["count"]) > 1:
 				it["count"] = int(it["count"]) - 1
+				_save_note(id)   # its area saves with the pack it went into (multiplayer audit M5, 23 Dec 2026)
 			else:
 				_items.erase(id)
+				_save_forget(id)
 
 		return
 
@@ -36562,8 +36564,10 @@ func _stock_take(inv, number: int, want: int, stock: Dictionary, taken_inst: Arr
 
 		if int(it["count"]) > share:
 			it["count"] = int(it["count"]) - share
+			_save_note(int(ground[i][0]))   # the ground saves with the pack the craft filled (multiplayer audit M5)
 		else:
 			_items.erase(int(ground[i][0]))
+			_save_forget(int(ground[i][0]))
 
 		took += share
 		_dirty = true

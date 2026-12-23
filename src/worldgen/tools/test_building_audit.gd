@@ -69,5 +69,12 @@ func _init() -> void:
 	items._items.erase(900001)
 	items._items.erase(900002)
 
+	# Multiplayer audit M5: a log taken onto the shoulder marks its ground area, so the ground saves with the pack (no copy on both after a crash).
+	var log_n: int = items.table.number_of("log_oak")
+	var log_id: int = items.drop_in_world(log_n, 2, Vector3(1.0, 10.0, 1.0))
+	items._area_dirty.clear()
+	items.action(1, Net.ACT_PICKUP, log_id, 0, 0, Vector3.ZERO)
+	check(items.shoulder_count(1) >= 1 and not items._area_dirty.is_empty(), "a log onto the shoulder marks its area for the same save (%d on the shoulder)" % items.shoulder_count(1))
+
 	print("building audit: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
