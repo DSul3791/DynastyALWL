@@ -136,5 +136,40 @@ func _init() -> void:
 	check(float(items.vitals_of(3)["energy"]) < 100.0, "another character on a reused peer id is not refreshed")
 	check(said.count("The night passes. You wake at dawn, refreshed.") == 1, "only the sleeper is told (%d)" % said.count("The night passes. You wake at dawn, refreshed."))
 
+	_big_bed_reach(items)
+
 	print("survival audit: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+# Survival audit N1 (23 Dec 2026): a 10 m tilled block is reached from any of its square metres, not only from its middle; harvest and water
+# take the nearest crop to the player, not the first in the block.
+func _big_bed_reach(items) -> void:
+	items._items[930001] = {"number": items.table.number_of("tilled_block"), "count": 1, "pos": Vector3(20.0, 10.0, 0.0), "left": 1.0e9, "struct": {"kind": "tilled_block", "yaw": 0.0}}
+	var bed: Dictionary = items._items[930001]
+	var cells: Array = items._bed_cells(bed)
+	check(cells.size() == 100, "a tilled block has 100 square metres (%d)" % cells.size())
+	items.report_position(1, Vector3(25.5, 10.0, 0.0))   # on the block's east edge, 5.5 m from its middle
+	said.clear()
+	check(not items.harvest(1, items.inventory_of(1), 930001) and said.has("Nothing is growing there to harvest.") and not said.has("Too far from the bed to harvest it."), "harvest reaches the block's edge cells (%s)" % str(said))
+	said.clear()
+	check(not items.water_bed(1, items.inventory_of(1), 930001) and said.has("Nothing is growing there to water."), "water reaches the block's edge cells (%s)" % str(said))
+	var far_cell: Vector3 = cells[0]
+	var near_cell: Vector3 = cells[0]
+
+	for c in cells:
+		if (c as Vector3).distance_to(Vector3(25.5, 10.0, 0.0)) < near_cell.distance_to(Vector3(25.5, 10.0, 0.0)):
+			near_cell = c
+
+		if (c as Vector3).distance_to(Vector3(25.5, 10.0, 0.0)) > far_cell.distance_to(Vector3(25.5, 10.0, 0.0)):
+			far_cell = c
+
+	for c in [far_cell, near_cell]:
+		items._crops[items._bed_key(c)] = {"crop": "barley", "sown": 0, "age": 0.0, "wet": 0, "day": 0, "compost": false}
+
+	check(items._cell_key(bed, Vector3.ZERO, "crop", Vector3(25.5, 10.0, 0.0)) == items._bed_key(near_cell), "the nearest crop to the player is picked")
+	check(items._cell_key(bed, Vector3.ZERO, "crop") != "", "with no player spot the first crop is still picked")
+	items.report_position(1, Vector3(31.0, 10.0, 0.0))   # 5.5 m past the edge
+	said.clear()
+	items.harvest(1, items.inventory_of(1), 930001)
+	check(said.has("Too far from the bed to harvest it."), "5.5 m past the edge is too far (%s)" % str(said))
