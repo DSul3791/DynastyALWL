@@ -1416,7 +1416,7 @@ func give(peer: int, number: int, count: int, item_inst: Dictionary = {}, item_w
 		return _give_shoulder(peer, number, count)
 
 	var before: Array = _snapshot(inv)
-	var fits: int = _fit(peer, inv, number, count)
+	var fits: int = _fit(peer, inv, number, count, item_inst)
 	var left: int = inv.add(number, fits, item_wear, item_inst) + (count - fits)
 	var was_src: String = _gain_source
 	_gain_source = SRC_GATHER if was_src == SRC_PICKUP else was_src
@@ -2818,6 +2818,10 @@ func _save_copy(id: int) -> Dictionary:
 		if st.has("look"):
 			kept["look"] = int(st["look"])   # the animal's own look (make_carcass body): the same model after a restart
 			kept["num"] = int(st.get("num", 0))
+
+		for k in ["by", "day", "named"]:   # a trophy species' hunter, kill day and named-beast name (G10 slice 3)
+			if st.has(k):
+				kept[k] = st[k]
 
 		out["struct"]["state_json"] = JSON.stringify(kept)
 
@@ -4878,6 +4882,17 @@ func make_carcass(species: String, pos: Vector3, hunter: int = -1, body: Diction
 	_next_id += 1
 	_items[id] = {"number": table.number_of("carcass"), "count": 1, "pos": spot, "left": CARCASS_LIFE_S, "struct": {"kind": "carcass", "yaw": float(hash(id) % 360), "species": species, "blows": 0, "transient": true}}
 
+	if _head_row(species).size() > 0:   # a trophy species (G10 slice 3): who took it, when, and a named beast's name go on its head
+		var st: Dictionary = _items[id]["struct"]
+		st["day"] = _game_day()
+
+		if hunter >= 0 and str(_peer_key.get(hunter, "")) != "":
+			st["by"] = _shown_name(hunter)
+			var named: String = str(body.get("named", ""))
+
+			if named != "" and not named.contains(":"):
+				st["named"] = named   # a player's kill of a named beast (G16); a mine guardian ("mine_guard:...") is no named beast
+
 	if body.has("look"):
 		_items[id]["struct"]["look"] = int(body["look"])
 		_items[id]["struct"]["num"] = int(body.get("num", 0))
@@ -4900,6 +4915,12 @@ func _struct_extra(it: Dictionary) -> Dictionary:
 
 	if _whole_catch(it):
 		extra["whole"] = true
+
+	var mounted: Array = _mounted_head(it)
+
+	if not mounted.is_empty():
+		extra["sp"] = str(mounted[0])   # a Head mount (G10 slice 3): the head's animal, and a named beast's flag, for its look
+		extra["named"] = str(mounted[2]) != ""
 
 	var held: int = _trap_catch(it)
 
@@ -5067,6 +5088,7 @@ func _process_carcass(peer: int, inv, id: int, held_slot: int) -> void:   # held
 	st["blows"] = int(st["blows"]) + 1
 
 	if int(st["blows"]) >= blows_total:
+		_give_head(peer, inv, st, it["pos"])   # a trophy species' head (G10 slice 3)
 		_items.erase(id)
 		practice(peer, "dress_carcass")
 		_goal_what[peer] = str(st["species"]).replace("_", " ")   # the done line names the animal (QA #9: a bear was called a rabbit)
@@ -12629,6 +12651,11 @@ func _sync_record(id: int, it: Dictionary) -> Array:
 	if bin_box != null:
 		signature += 29 * int(round(BinRules.fill_share(bin_def, bin_box) * 50.0)) + 31 * BinRules.assigned(bin_box)   # a bin's surface moves by a fiftieth, or it holds another kind: sent again
 
+	var mounted: Array = _mounted_head(it)
+
+	if not mounted.is_empty():
+		signature += 137 * (1 + absi(hash(str(mounted[0]) + "|" + str(mounted[2]))) % 997)   # a Head mount's head changed (its animal or a named beast): sent again
+
 	if fill >= 0:
 		signature += 23 * (fill + 1)   # a station store that fills or empties by a quarter is sent again (master s2.5 fill levels)
 
@@ -13186,6 +13213,13 @@ func _load_world_items() -> void:
 				if body.has("look"):
 					entry["struct"]["look"] = int(body["look"])
 					entry["struct"]["num"] = int(body.get("num", 0))
+
+				for k in ["by", "named"]:   # a trophy species' hunter and named-beast name (G10 slice 3)
+					if typeof(body.get(k, null)) == TYPE_STRING and str(body[k]) != "":
+						entry["struct"][k] = str(body[k]).left(32)
+
+				if body.has("day"):
+					entry["struct"]["day"] = int(body["day"])
 
 			var cid: int = _load_id(id_rows, row_n, header_next)
 			_load_row_of[cid] = row_n
@@ -22997,6 +23031,7 @@ func _fit(peer: int, inv, number: int, count: int, item_inst: Dictionary = {}) -
 
 	var body: float = _carry_body(peer)
 	var carried: float = _pack_kg(inv) + _shoulder_kg(peer) + _worn_bags_kg(peer) + CarryRules.bag_kg(item_inst, table, _carry_cfg)
+	carried += CarryRules.fish_kg_delta(item_inst, CarryRules.weight_of(table.id_of(number), _carry_cfg), count)   # a weighed fish or trophy head ("g") weighs its own grams
 	return CarryRules.fit_count(table.id_of(number), count, carried, body, _carry_cfg)
 
 
@@ -23004,7 +23039,7 @@ func _fit(peer: int, inv, number: int, count: int, item_inst: Dictionary = {}) -
 # (protocol 116), so weight is what stops a gain: what a player gathers (litter, mining, boulders, fish, cooking) goes through here or give().
 # What the game hands back or awards (a piece taken down, a handcart taken apart, a goal reward) is given whatever the load, as before.
 func _take_in(peer: int, inv, number: int, count: int, item_wear: int = 0, at: Vector3 = Vector3.INF, item_inst: Dictionary = {}) -> int:
-	var fits: int = _fit(peer, inv, number, count)
+	var fits: int = _fit(peer, inv, number, count, item_inst)
 	var left: int = inv.add(number, fits, item_wear, item_inst) + (count - fits)
 
 	if left > 0:   # a cooked roast the pack cannot take never despawns, as give()'s crafted overflow
@@ -30262,11 +30297,56 @@ func _say_trophy(peer: int, id: int) -> void:
 
 	for a in (box.slot_count if box != null else 0):
 		if box.numbers[a] != 0:
+			if (box.inst_of(a).get("trophy", []) as Array).size() == 4:
+				_say(peer, InventoryScript.trophy_words(box.inst_of(a)) + ".")   # a hunting trophy (G10 slice 3): the animal and who took it, for every visitor
+				return
+
 			var species: String = table.id_of(box.numbers[a])
 			var grams: int = int(box.inst_of(a).get("g", 0))
 			var record: bool = grams > 0 and int((trophies.fish_best.get(species, [0]) as Array)[0]) == grams
 			_say(peer, "On the board: %s%s." % [_fish_words(species, box.inst_of(a)), ", the island record" if record else ""])
 			return
+
+
+# A trophy species' row (trophies.json "heads": look group and head kg), {} for any other animal.
+func _head_row(species: String) -> Dictionary:
+	return (trophies.cfg.get("heads", {}) as Dictionary).get(species, {})
+
+
+# The last knife blow on a trophy species' carcass (G10 slice 3): one Trophy head, carrying the animal, its hunter, the kill day and a named
+# beast's name, at the head's real weight. It goes to whoever makes the cut; a head the pack cannot take lies at the carcass and never despawns.
+func _give_head(peer: int, inv, st: Dictionary, at: Vector3) -> void:
+	var row: Dictionary = _head_row(str(st.get("species", "")))
+	var number: int = table.number_of("trophy_head")
+
+	if row.is_empty() or number <= 0:
+		return
+
+	var head_inst: Dictionary = {"trophy": [str(st["species"]), str(st.get("by", "")), str(st.get("named", "")), int(st.get("day", _game_day()))], "g": maxi(int(round(float(row.get("kg", 3.0)) * 1000.0)), 1)}
+	var before: Array = _snapshot(inv)
+
+	if _fit(peer, inv, number, 1, head_inst) >= 1 and inv.add(number, 1, 0, head_inst) == 0:
+		_send_changes(peer, inv, before)
+		_say(peer, "You keep the %s's head." % str(st["species"]).replace("_", " "))
+	else:
+		drop_in_world(number, 1, at, 0, CLEARED_LIFETIME_S, NAN, NAN, "", head_inst)
+		_say(peer, "The %s's head is too heavy to carry now. It lies by the carcass." % str(st["species"]).replace("_", " "))
+
+	_dirty = true
+
+
+# The trophy head on a trophy mount (its instance "trophy" array), [] for none or any other record.
+func _mounted_head(it: Dictionary) -> Array:
+	if not it.has("struct") or not bool(_structures.get(str(it["struct"].get("kind", "")), {}).get("trophy", false)):
+		return []
+
+	var box = _chests.get(int(it["struct"].get("uid", -1)))
+
+	for a in (box.slot_count if box != null else 0):
+		if box.numbers[a] != 0 and (box.inst_of(a).get("trophy", []) as Array).size() == 4:
+			return box.inst_of(a)["trophy"]
+
+	return []
 
 
 # Whether the fish on a trophy mount is another side's: only the mount's owner and their clan take it off (coordinator for Dave, 22 Dec 2026).

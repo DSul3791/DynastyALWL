@@ -4175,6 +4175,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 				_note_crop(id, row)
 				_note_bin(id, row, state)
 				_note_load(id, state)
+				_note_head(id, row, state)
 				var site_now: Variant = (row[5] as Dictionary).get("site") if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else null
 				var site_was: Variant = _world[id].get("site")
 
@@ -4292,6 +4293,7 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 			_note_crop(id, row)
 			_note_bin(id, row, state)
 			_note_load(id, state)
+			_note_head(id, row, state)
 
 			if site_extra != null:
 				pass   # a site is walked through and climbed by nobody until it is finished
@@ -4984,6 +4986,16 @@ func _note_platter(id: int, row: Array, state: int) -> void:
 	var extra: Dictionary = row[5] if row.size() > 5 and typeof(row[5]) == TYPE_DICTIONARY else {}
 	_world[id]["board"] = int(extra.get("board", 0))
 	_world[id]["portions"] = int(extra.get("portions", 0))
+
+
+# A Head mount's head (G10 slice 3): the row extras sp (its animal) and named draw it under the look's Load node; a changed head is drawn again.
+func _note_head(id: int, row: Array, state: int) -> void:
+	var node: Variant = _world.get(id, {}).get("node")
+
+	if not (node is Node3D) or not bool(_structure_by_state(state).get("trophy", false)) or row.size() <= 5 or typeof(row[5]) != TYPE_DICTIONARY:
+		return
+
+	PieceLook.show_head(node, str(row[5].get("sp", "")), bool(row[5].get("named", false)))
 
 
 # The Log sleigh's load (structures.json max_units, Dave 4 Dec 2026, R-HAUL-SLEIGHS): as many of its logs shown as the server's fill says it holds.
@@ -9470,6 +9482,9 @@ func inst_lines(item_inst: Dictionary, number: int = 0) -> PackedStringArray:
 
 	if str(item_inst.get("maker", "")) != "":
 		out.append("Made by %s" % str(item_inst["maker"]))   # QA #170
+
+	if InventoryScript.trophy_words(item_inst) != "":
+		out.append(InventoryScript.trophy_words(item_inst))   # a Trophy head: the animal and who took it (G10 slice 3)
 
 	return out
 
