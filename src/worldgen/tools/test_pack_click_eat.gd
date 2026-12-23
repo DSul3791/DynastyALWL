@@ -170,8 +170,30 @@ func _initialize() -> void:
 	await _key(KEY_E)
 	check(not net.inventory_action.calls.is_empty() and net.inventory_action.calls[0][0] == Net.ACT_MOVE and net.inventory_action.calls[0][1] == 3, "E on a hotbar box of stones moves them to the pack (%s)" % str(net.inventory_action.calls))
 	view.hotbar_hover = -1
+	_reset(view, net, router)
 
-	view.toggle()
+	# 6. E over a recipe in the crafting list crafts it while the window is open (client audit finding 2, BUG-025).
+	view.admin_craft = true   # free craft: the recipe can be made whatever the pack holds
+	view._selected = -1
+	view._hover = -1
+	view._hover_recipe = int(view.recipes.numbers()[0])
+	await _key(KEY_E)
+	check(not net.inventory_action.calls.is_empty() and net.inventory_action.calls[0][0] == Net.ACT_CRAFT_QUEUE and net.inventory_action.calls[0][1] == view._hover_recipe, "E over a recipe crafts it (%s)" % str(net.inventory_action.calls))
+	view._hover_recipe = 0
+	view.admin_craft = false
+	_reset(view, net, router)
+
+	# 7. Death moves the body: the open window closes (client audit, death).
+	if view._prompt == null:
+		view._prompt = Label.new()   # the HUD line the death message goes to (not built in this test)
+		layer.add_child(view._prompt)
+
+	view._on_died("fell", Vector3.ZERO)
+	check(not view.screen_open(), "after death no screen is left open")
+
+	if view.open:
+		view.toggle()
+
 	view.free()
 	print("pack click eat: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

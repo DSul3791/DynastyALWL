@@ -37,6 +37,7 @@
 		},
 		"log": {
 			"number": 4,
+			"winter_mult": 1.5,
 			"name": "Log",
 			"description": "A heavy length of trunk. Saw it into wooden blocks, planks or boards.",
 			"kind": "material",
@@ -302,7 +303,7 @@
 			"value": 6,
 			"sell_lot": 3
 		},
-		"firewood": {"number": 26, "name": "Firewood", "description": "Split wood, half a metre long. Small trees break into it, and an axe splits a wooden block into it.", "kind": "material", "pile": {"shape": "logs", "handful": 100, "color": [0.42, 0.28, 0.18], "len": 0.64, "radius": 0.104, "min": 2}, "stack": 10000, "look_alikes": [], "value": 6, "sell_lot": 3},
+		"firewood": {"number": 26, "winter_mult": 1.5, "name": "Firewood", "description": "Split wood, half a metre long. Small trees break into it, and an axe splits a wooden block into it.", "kind": "material", "pile": {"shape": "logs", "handful": 100, "color": [0.42, 0.28, 0.18], "len": 0.64, "radius": 0.104, "min": 2}, "stack": 10000, "look_alikes": [], "value": 6, "sell_lot": 3},
 		"lumber": {
 			"number": 27,
 			"name": "Plank",

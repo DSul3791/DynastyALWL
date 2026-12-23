@@ -797,6 +797,8 @@ func _ready() -> void:
 	items.reset_terrain_edits = _reset_terrain_edits
 	items.restore_flora = func() -> void: flora.restore_all()
 	items.floor_below = _floor_below
+	items.floor_ops_near = func(c: Vector3, r: float) -> Array: return store.ops.edits_near(c, r)   # settle_loose_near reads the edits round a dig once for all its loose items
+	items.floor_below_ops = func(p: Vector3, ops: Array) -> float: return generator.floor_below(p, ops)
 	items.cave_floor = generator.cave_floor_at
 	items.edits_near = func(point, radius): return store.ops.edits_near(point, radius)   # the hoe's levelling reads the ground through the saved digs and fills
 	items.water_flow_at = _water_flow_at
@@ -1204,7 +1206,7 @@ func _ready() -> void:
 		var points: Array = []
 
 		for way in ways:
-			var target: int = animals.target_along(origin, way, reach, int(seen[0]), int(seen[1]), int(peer))
+			var target: int = animals.target_along(origin, way, reach, int(seen[0]), int(seen[1]), int(peer), struck)   # one struck already is passed over: the next in the arc (animals audit 4)
 
 			if target == 0 or struck.has(target) or not animals.animals.has(target):
 				continue
@@ -1269,6 +1271,7 @@ func _ready() -> void:
 	dialogue.board_effect = town_work.board.effect   # board jobs handed in to staff
 	dialogue.sick_talk = town_work.healer.talk   # a sick town person and their cures (town_healer.gd)
 	town_work.add_talk_all()   # the town staff's talk by role (Dave 21 Dec 2026)
+	clans.town_name = func(peer: int, raw: String) -> String: return town_work.rename(str(items.key_of(peer)), items.position_of(peer), raw, admin.is_admin(items.key_of(peer)))   # "/townname" in chat (town founding review S6)
 
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--npc-ai="):
