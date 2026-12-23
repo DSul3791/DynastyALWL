@@ -1253,9 +1253,23 @@ func _ready() -> void:
 	dialogue.refuse = tribes.refuse
 	dialogue.setup(store_dir)
 	town_work.dialogue = dialogue
-	dialogue.amends = func(peer, npc_id, what): return TownStanding.amends(items, peer, town_work.town_of(items.rep_town_of(str(npc_id))), str(what))   # G7 slice 3: amends at the town manager
+	dialogue.amends = func(peer, npc_id, what):   # G7 slice 3: amends at the town manager
+		var said: String = TownStanding.amends(items, peer, town_work.town_of(items.rep_town_of(str(npc_id))), str(what))
+		town_work._dirty = true   # any amends talk: save the towns (no match on the reply text; town.json also saves with the world set)
+		return said
 	dialogue.amends_owed = func(peer, npc_id): return TownStanding.price(items, peer, items.rep_town_of(str(npc_id))) > 0
 	items.harm_seen = func(at: Vector3): npcs.warn(at, float(items._rep_cfg.get("guard_warn_s", 30.0)))   # the town's guards come to a blow on a townsperson
+	# G7 slice 4 (fun-stuff/G7_SLICE4_PLAN.md): a Friend's daily gift, guards for a Friend of the town, Trusted said aloud.
+	dialogue.friend_gift_ready = func(peer, npc_id): return TownStanding.gift_ready(items, peer, str(npc_id), town_work.town_of(items.rep_town_of(str(npc_id))), town_work._day(town_work._now()))
+	dialogue.friend_gift = func(peer, npc_id):
+		var t: Dictionary = town_work.town_of(items.rep_town_of(str(npc_id)))
+		var said: String = TownStanding.gift(items, peer, str(npc_id), t, town_work._day(town_work._now()), town_work._wages_a_day(t) if not t.is_empty() else 0)
+		town_work._dirty = true   # the gift book and the funds are in the town row
+		return said
+	items.player_attacked = func(peer, from: Vector3):
+		if TownStanding.defends(items, peer, town_work.town_at(from.x, from.z)):
+			npcs.warn(from, float(items._rep_cfg.get("defend_s", 15.0)), float(items._rep_cfg.get("defend_m", 60.0)))
+	items.town_rank_changed = func(peer, town_id, rank): TownStanding.trusted_say(items, peer, str(rank), str(town_work.town_of(str(town_id)).get("name", "the town")))
 	dialogue.inn_room = town_work.inn_room   # the innkeeper rents a bed at the inn (Dave 21 Dec 2026)
 	dialogue.town = town_work   # table games with a townsman seated at the inn: his seat and purse (inn_cards.gd, G17 slice 3b)
 	dialogue.temple = town_work.temple.talk   # the temple keeper's meal and gifts (town_temple.gd)
