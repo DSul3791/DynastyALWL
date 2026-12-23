@@ -8,6 +8,7 @@ extends RefCounted
 # candles from tallow, sea salt from sea water he fills himself at the sea, jerky and smoked meat from raw meat and salt.
 
 const CARCASS_PATH := "res://data/items/carcass.json"
+const TownHunt := preload("res://src/stream/town_hunt.gd")
 const RECIPES_PATH := "res://data/items/recipes.json"
 
 var town_ref: WeakRef   # the ServerTown (weak: no RefCounted cycle)
@@ -16,6 +17,7 @@ var town:
 		return town_ref.get_ref() if town_ref != null else null
 
 var _carcass: Dictionary = {}   # species -> carcass.json row (parts, blows), read once
+var _knife_speed: Dictionary = {}   # carcass.json knife_speed, read with _carcass
 var _recipes: Dictionary = {}   # recipe key -> recipes.json row, read once
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -41,7 +43,20 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 		var species: String = str(bc.get("whole", {}).get(str(hands[0]), ""))
 
 		if not b.has("until"):
-			b["until"] = town._now() + float(bc.get("dress_s", 300.0)) * float(maxi(int(_row(species).get("blows", 2)), 1))
+			if not rec.has("knife") and not bool(rec.get("knife_kit", false)):
+				rec["knife"] = "stone_knife"   # his own stone knife, the kit a hire brings (as the workers' stone tools, _start_tools)
+				rec["knife_kit"] = true
+			elif not rec.has("knife") and town._yard_count(t, "stone") >= 2 and town._yard_count(t, "stick") >= 1:
+				town._yard_take(t, "stone", 2)   # shortcut: his next stone knife by hand from the town's stock (recipes.json stone_knife), from afar
+				town._yard_take(t, "stick", 1)
+				rec["knife"] = "stone_knife"
+
+			var blows: int = TownHunt.knife_blows(town, rec, int(_row(species).get("blows", 2)), _knife_speed)   # NPC same rules: a knife in hand, its speed and wear
+
+			if blows <= 0:
+				return {}   # no knife and nothing to make one from: the whole game waits in his hands
+
+			b["until"] = town._now() + float(bc.get("dress_s", 300.0)) * float(blows)
 			town._dirty = true
 
 		if town._now() >= float(b["until"]):
@@ -453,6 +468,7 @@ func _row(species: String) -> Dictionary:
 	if _carcass.is_empty():
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CARCASS_PATH))
 		_carcass = parsed.get("species", {}) if typeof(parsed) == TYPE_DICTIONARY else {}
+		_knife_speed = parsed.get("knife_speed", {}) if typeof(parsed) == TYPE_DICTIONARY else {}
 
 	return _carcass.get(species, {})
 

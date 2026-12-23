@@ -2322,6 +2322,13 @@ func _test_hunt_pits() -> void:
 	town.hunt.plan(t, rec, npc)
 	var pack: Dictionary = h["pack"]
 	check(int(pack.get("90", 0)) >= 8 and int(pack.get("96", 0)) >= 1 and int(h["pits"][0][2]) == 0, "a deer in the pit: dressed where it lies, the cover is gone (%s)" % str(pack))
+	check(rec.has("knife_uses") and str(rec.get("knife", "")) == "stone_knife", "NPC same rules: dressed with his stone knife in hand, which wears (%s uses left)" % str(rec.get("knife_uses")))
+	var bronze: Dictionary = {"knife": "bronze_knife", "knife_uses": 10.0}
+	check(town.hunt.knife_blows(town, {}, 4, {"bronze": 1.5}) == 0 and town.hunt.knife_blows(town, bronze, 4, {"bronze": 1.5}) == 3 and is_equal_approx(float(bronze["knife_uses"]), 7.0),
+		"no knife: nothing dressed; a bronze knife: 4 blows / 1.5 = 3, 3 uses off, as a player's (carcass.json knife_speed)")
+	bronze["knife_uses"] = 2.0
+	town.hunt.knife_blows(town, bronze, 4, {"bronze": 1.5})
+	check(not bronze.has("knife"), "a worn-out knife is gone")
 	npc["pos"] = Vector3(20050.0, 10.0, 5000.0)
 	town.hunt.plan(t, rec, npc)
 	check((h["pack"] as Dictionary).is_empty() and town._yard_count(t, "raw_meat") >= 8, "the meat, fat and hide to the yard")
@@ -2387,6 +2394,7 @@ func _test_butcher() -> void:
 	var pack: Dictionary = rec["butcher"]["pack"]
 	check(int(rec["butcher"]["dressed"]) == 3 and int(pack.get("raw_meat", 0)) >= 4 and int(pack.get("raw_meat", 0)) <= 7 and int(pack.get("hide", 0)) == 3 and int(pack.get("fur", 0)) >= 1,
 		"each dressed at his shop, 2 blows each: the carcass.json parts (%s)" % str(pack))
+	check(str(rec.get("knife", "")) == "stone_knife" and bool(rec.get("knife_kit", false)), "NPC same rules: he dresses with a stone knife in hand (his hire kit)")
 	var raw: int = int(pack["raw_meat"])
 	check(town.butcher.plan(t, rec, npc).has("goal"), "to the town fire with the raw meat")
 	npc["pos"] = town.fire_spot(rec)

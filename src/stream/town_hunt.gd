@@ -19,6 +19,7 @@ var town:
 		return town_ref.get_ref() if town_ref != null else null
 
 var _carcass: Dictionary = {}   # species -> carcass.json row, read once
+var _knife_speed: Dictionary = {}   # carcass.json knife_speed: material -> speed, read with _carcass
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _leaf_at: Dictionary = {}   # hunter id -> the leaf litter he walks to (crew_gather_find's answer: a Vector3 and a Vector2i, so never saved in town.json)
 
@@ -267,7 +268,7 @@ func line_spots(t: Dictionary) -> Array:
 
 # At a pit spot: a set pit is looked at (the come-back roll; a body on its floor dressed where it lies, its parts in his pack); a pit with no
 # cover gets a new spiked pit trap from his hands (set over the same hole, it digs nothing).
-func _at_pit(_t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Vector3) -> void:
+func _at_pit(t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Vector3) -> void:
 	var hc: Dictionary = town.cfg.get("hunt", {})
 	rec["earned"] = float(rec.get("earned", 0.0)) + float(hc.get("spot_copper", 1.0))
 
@@ -285,11 +286,19 @@ func _at_pit(_t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Ve
 
 		return
 
-	if int(spot[2]) > 0:
+	if int(spot[2]) > 0 and not rec.has("knife") and _have(t, "stone") >= int(KNIFE_NEEDS["stone"]) and _have(t, "stick") >= int(KNIFE_NEEDS["stick"]):
+		for item in KNIFE_NEEDS:   # his worn-out knife: a new stone knife by hand before he takes a body out
+			_take(t, item, int(KNIFE_NEEDS[item]))
+
+		rec["knife"] = "stone_knife"
+
+	if int(spot[2]) > 0 and rec.has("knife"):   # NPC same rules: no knife in hand, the body stays in the pit
 		var look: Dictionary = town.items.crew_pit_check(int(spot[2]), Vector3(at.x, float(spot[3]), at.z))
 
 		if str(look.get("species", "")) != "":
 			var pack: Dictionary = h.get("pack", {})
+			dress(str(look["species"]))   # reads carcass.json once
+			knife_blows(town, rec, int(_carcass.get(str(look["species"]), {}).get("blows", 4)), _knife_speed)
 
 			for part in dress(str(look["species"])):
 				var n: String = str(town.items.town_item_number(str(part[0])))
@@ -298,7 +307,7 @@ func _at_pit(_t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Ve
 			h["pack"] = pack
 			h["caught"] = int(h.get("caught", 0)) + 1
 			rec["earned"] = float(rec.get("earned", 0.0)) + float(hc.get("pit_copper", 12.0))
-			town._log(_t, "%s dressed a %s from a pit" % [str(rec.get("name", "")), str(look["species"]).replace("_", " ")])
+			town._log(t, "%s dressed a %s from a pit" % [str(rec.get("name", "")), str(look["species"]).replace("_", " ")])
 
 		if bool(look.get("cover", false)):
 			return
@@ -308,7 +317,7 @@ func _at_pit(_t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Ve
 	if int(h.get("pit_kits", 0)) <= 0:
 		return
 
-	var placed: Dictionary = town.items.crew_trap_set(PIT_ITEM, at, str(_t["id"]))
+	var placed: Dictionary = town.items.crew_trap_set(PIT_ITEM, at, str(t["id"]))
 
 	if placed.has("id"):
 		spot[2] = int(placed["id"])
@@ -444,11 +453,36 @@ func pit_spots(t: Dictionary, avoid: Array, n: int) -> Array:
 	return out
 
 
+# NPC same rules (Dave 23 Dec 2026): a carcass is dressed with a knife in hand, as a player's (server_items _process_carcass): the species'
+# blows divided by the knife's speed (carcass.json knife_speed by the knife's material), each blow wears the knife one use (drops.json
+# tool_wear: knife "carcass" 1). -> the blows; 0 with no knife (nothing dressed). A worn-out knife is gone (rec.knife erased).
+# shortcut: no skill or luck on the parts (the town staff have no skills yet).
+static func knife_blows(town, rec: Dictionary, base_blows: int, speeds: Dictionary) -> int:
+	var knife: String = str(rec.get("knife", ""))
+
+	if knife == "":
+		return 0
+
+	if not rec.has("knife_uses"):
+		var uses: float = float(town.items.town_tool(knife).get("uses", 0)) if town.items != null and town.items.has_method("town_tool") else 0.0
+		rec["knife_uses"] = uses if uses > 0.0 else 1.0e9   # a knife with no durability row does not wear
+
+	var blows: int = maxi(ceili(float(maxi(base_blows, 1)) / maxf(float(speeds.get(knife.get_slice("_", 0), 1.0)), 0.1)), 1)
+	rec["knife_uses"] = float(rec["knife_uses"]) - float(blows)
+
+	if float(rec["knife_uses"]) <= 0.0:
+		rec.erase("knife")
+		rec.erase("knife_uses")
+
+	return blows
+
+
 # The parts a carcass of `species` gives (carcass.json: each part a roll between its min and max, as a player's knife gets them).
 func dress(species: String) -> Array:
 	if _carcass.is_empty():
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CARCASS_PATH))
 		_carcass = parsed.get("species", {}) if typeof(parsed) == TYPE_DICTIONARY else {}
+		_knife_speed = parsed.get("knife_speed", {}) if typeof(parsed) == TYPE_DICTIONARY else {}
 
 	var out: Array = []
 

@@ -635,3 +635,5 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 5. Inn and homes: workers eat at the town fire until an inn and homes exist. Is that correct?
 6. Vendor floor: is the current purse cap (300 copper default) the right floor?
 7. Stage 1 first: can I start stage 1 after you approve this plan?
+
+- NPC same rules for dressing (Dave 23 Dec 2026): the hunter and the butcher dress a carcass only with a knife in hand. The blows are the species' blows divided by the knife's speed (carcass.json knife_speed), and each blow wears the knife one use, as a player's. A worn-out knife is gone: the hunter makes a stone knife by hand before he takes the next body out of a pit; the butcher brings a stone knife as his hire kit, then makes the next from the town's stone and sticks. Open: no skill or luck on the parts.
