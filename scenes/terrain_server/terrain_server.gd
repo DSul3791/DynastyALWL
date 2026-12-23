@@ -1243,6 +1243,7 @@ func _ready() -> void:
 	dialogue.setup(store_dir)
 	town_work.dialogue = dialogue
 	dialogue.inn_room = town_work.inn_room   # the innkeeper rents a bed at the inn (Dave 21 Dec 2026)
+	dialogue.town = town_work   # table games with a townsman seated at the inn: his seat and purse (inn_cards.gd, G17 slice 3b)
 	dialogue.temple = town_work.temple.talk   # the temple keeper's meal and gifts (town_temple.gd)
 	town_work.add_talk_all()   # the town staff's talk by role (Dave 21 Dec 2026)
 
@@ -4937,6 +4938,9 @@ func _exit_tree() -> void:
 
 	if map_knowledge != null:
 		map_knowledge.save()
+
+	if dialogue != null:
+		dialogue.settle_tables()   # open table-game hands are played out before the pack and the town purses are saved (inn_cards.gd)
 
 	if items != null:
 		items.note_spots_on_close()   # players still in: where they stand now, not the last 10 s note
