@@ -803,6 +803,15 @@ class BarTrade:
 		return k
 
 
+# Perf audit 0004: on the server Tom and Pax plan once each plan_every_ms (50), not every frame; tests keep 0 (every tick).
+func _test_plan_gate() -> void:
+	var town = _make()[0]
+	check(town.plan_gate(0) and town.plan_gate(0), "plan_every_ms 0: every tick plans")
+	town.plan_every_ms = 50
+	var opens: Array = [town.plan_gate(1000), town.plan_gate(1010), town.plan_gate(1049), town.plan_gate(1050), town.plan_gate(1060), town.plan_gate(1101)]
+	check(opens == [true, false, false, true, false, true], "plan_every_ms 50: the gate opens once each 50 ms (%s)" % str(opens))
+
+
 func _test_evening() -> void:
 	var town = _make()[0]
 	town.items = InnItems.new()
@@ -3948,6 +3957,7 @@ func _init() -> void:
 	_test_week()
 	_test_inn()
 	_test_evening()
+	_test_plan_gate()
 	_test_forage()
 	_test_trade_quarter()
 	_test_trades()

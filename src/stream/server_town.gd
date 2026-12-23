@@ -1987,15 +1987,24 @@ func _shelves_first(t: Dictionary) -> void:
 		TownTrades.stock_shelves(self, t)
 
 
+# True when Tom and Pax plan this tick (at ms, Time.get_ticks_msec()): always with plan_every_ms 0, else once each plan_every_ms.
+func plan_gate(ms: int) -> bool:
+	if plan_every_ms <= 0:
+		return true
+
+	if ms < _plan_next_ms:
+		return false
+
+	_plan_next_ms = ms + plan_every_ms
+	return true
+
+
 # Pays the day's wages once per game day, at the start of the shift. Staff nobody could pay keep their old paid_day (they stay at the hall).
 func tick(_delta: float) -> void:
 	var now: float = _now()
 	var today: int = _day(now)
 
-	var plan_now: bool = plan_every_ms <= 0 or Time.get_ticks_msec() >= _plan_next_ms   # Tom's and Pax's decisions every plan_every_ms, not every frame
-
-	if plan_now:
-		_plan_next_ms = Time.get_ticks_msec() + plan_every_ms
+	var plan_now: bool = plan_gate(Time.get_ticks_msec())   # Tom's and Pax's decisions every plan_every_ms, not every frame
 
 	for t in towns:
 		if plan_now:
