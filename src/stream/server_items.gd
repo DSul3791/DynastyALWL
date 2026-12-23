@@ -4264,6 +4264,11 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 			logs_over.append(id)   # its middle off the edit, an end over it: it may tip in or roll
 
 	_settle_saplings(centre, radius, fill)
+
+	if not fill:
+		_fell_floating(centre, radius)
+		_break_undermined_stumps(centre)   # a stump left in the air by a levelling cut breaks up, as after a dig
+
 	_crew_lap(4)
 	_logs.refresh_ground(centre, radius)   # the rolling world's ground copy there is built again from the ground as it is now
 	_crew_lap(5)
@@ -9484,6 +9489,43 @@ func take_fill_item(peer: int, name: String) -> int:
 	inv.remove(number, 1)
 	_send_changes(peer, inv, before)
 	return 1
+
+
+# A cut (a dig, a hoe or crew levelling stroke) that leaves a standing tree's base more than dig_fell float_fall_m over the ground at its trunk and round it
+# (float_ring_m past the trunk on four sides: the highest of the five) brings
+# it down away from the cut (QA #197, Dave 23 Dec 2026: trees stood on the ground's first shape after levelling). A tree keeps the height the world
+# gave it; a shallow cut leaves too much support for _fell_undermined, so this is the check for a tree left in the air.
+const FLOAT_FELL_MIN_M := 2.0   # flora_placer SAPLING_M: shorter trees have no trunk
+
+
+func _fell_floating(centre: Vector3, radius: float) -> void:
+	var cfg: Dictionary = _drops.get("dig_fell", {})
+	var gap: float = float(cfg.get("float_fall_m", 0.0))
+
+	if gap <= 0.0 or not trees_near.is_valid() or not tree_info.is_valid() or not cut_tree.is_valid():
+		return
+
+	for found in trees_near.call(centre, radius + 1.0):
+		var chunk: Vector2i = found[0]
+		var info: Dictionary = tree_info.call(chunk, int(found[1]))
+
+		if info.is_empty() or float(info["height"]) < FLOAT_FELL_MIN_M:
+			continue   # a sapling has no trunk to fall: the dig or fill takes it as it takes a plant (terrain_server _bury_find)
+
+		var base: Vector3 = info["position"]
+		var ground: float = _ground_top(base.x, base.z)
+		var ring: float = maxf(float(info.get("trunk", 0.0)), 0.2) + float(cfg.get("float_ring_m", 0.9))
+
+		for off in [Vector2(ring, 0.0), Vector2(-ring, 0.0), Vector2(0.0, ring), Vector2(0.0, -ring)]:   # the ground round the roots too: one shovel stroke by the trunk never fells it (the support shares of _fell_undermined still rule there)
+			ground = maxf(ground, _ground_top(base.x + off.x, base.z + off.y))
+
+		if is_nan(ground) or base.y - ground <= gap:
+			continue
+
+		var stump_id: int = _fell(chunk, int(found[1]), info, Vector2(base.x - centre.x, base.z - centre.z))
+
+		if _falls.has(stump_id):
+			_falls[stump_id]["undermined"] = true   # no stump is left in the air: it breaks up when the tree lands, as a dug-out tree's does
 
 
 # Dig under trees (job 85, drops.json "dig_fell"): every standing tree near the new hole whose support is now thin enough falls
