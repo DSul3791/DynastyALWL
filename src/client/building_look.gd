@@ -1230,7 +1230,7 @@ static func lit_fixture(kind: String) -> Node3D:
 			energy = 1.6
 			var coals: MeshInstance3D = _instance(_coals())
 			coals.scale = Vector3(1.2, 1.0, 0.6)
-			coals.position = Vector3(0.0, 0.02, 0.28)
+			coals.position = Vector3(0.0, 0.12, 0.28)   # tops over the ash bed (0.14 m), review of #2925
 			root.add_child(coals)
 		_:
 			if PieceLookScript.LIGHT_SPOTS.has(kind):   # the buildables plan's B4 lights (lanterns, torch posts, lamp posts, braziers); range from structures.json light_m
