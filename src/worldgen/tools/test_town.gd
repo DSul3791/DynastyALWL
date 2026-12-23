@@ -3509,6 +3509,11 @@ func _init() -> void:
 	wet.piles[stone_pile] = 0   # someone took the stone while they walked
 	scan_town._step_job(st, bj)
 	check(not bj.has("go") and int(wet.site_need["stone"]) == 2 and int(bj["load"]["stone"]) == 0, "the pile emptied while they walked: nothing taken, nothing in from afar")
+	wet.piles[stone_pile] = 1
+	scan_town._step_job(st, bj)
+	scan_town._step_job(st, bj)
+	check(not bj.has("go") and int(wet.piles[stone_pile]) == 0 and int(bj["load"]["stone"]) == 1, "a pile of 1 for a need of 2: they carry the 1 it holds")
+	bj["load"]["stone"] = 0
 	wet.site_need["stone"] = 0
 	wet.item_pos.erase(stone_pile)
 	bj["blocked_day"] = scan_town._day(scan_town._now())   # no nails yet: the wait Tom's buy clears

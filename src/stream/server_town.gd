@@ -4803,6 +4803,13 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 		elif skip:
 			need = {}
 
+	if need.is_empty() and t.has("yard"):
+		for item in job.get("load", {}):   # the goods the builders carried here go back to the yard (the site is gone or left out)
+			if int(job["load"][item]) > 0:
+				_yard_goods(t, str(items.town_item_number(str(item))), int(job["load"][item]))
+
+		job["load"] = {}
+
 	if need.is_empty() and job.has("rest"):   # a reopened building's last sites: gone, or left out again
 		if not (job.get("left_out", []) as Array).is_empty():
 			t[w]["left_out"] = job["left_out"]
@@ -4850,14 +4857,14 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 
 	if not go.is_empty():   # the builders stand at the pile or crate now (_at_work, work_spot): they take a load and walk back
 		job.erase("go")
-		var src_now: Vector3 = _fetch_spot(t, job, str(go["item"]))
-
-		if src_now == Vector3.INF or Vector2(src_now.x - float(go["at"][0]), src_now.z - float(go["at"][2])).length() > 0.5:
-			return false   # someone took it first, or it is now somewhere else: the next step looks again (nothing from another store unwalked)
-
 		var took: int = 0
 
 		while took < int(go["n"]):   # a full load: several logs off the pile, as many goods as the carry allows
+			var src_now: Vector3 = _fetch_spot(t, job, str(go["item"]))
+
+			if src_now == Vector3.INF or Vector2(src_now.x - float(go["at"][0]), src_now.z - float(go["at"][2])).length() > 0.5:
+				break   # this place holds no more (someone took it first): nothing from another store unwalked; the next step looks again
+
 			var more: int = _build_take(t, job, str(go["item"]), int(go["n"]) - took)
 
 			if more <= 0:
