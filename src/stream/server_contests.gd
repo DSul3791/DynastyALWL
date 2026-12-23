@@ -194,7 +194,7 @@ func _kind_name(on: Dictionary) -> String:
 
 # --- Running ---
 
-func _start(t: Dictionary, st: Dictionary, spot: Vector3, now: float) -> void:
+func _start(_t: Dictionary, st: Dictionary, spot: Vector3, now: float) -> void:
 	var on: Dictionary = st["on"]
 
 	if (on["entrants"] as Dictionary).is_empty():
