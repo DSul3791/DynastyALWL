@@ -33,6 +33,10 @@
 							"goto": "advice"
 						},
 						{
+							"text": "What is the town working on?",
+							"goto": "notice"
+						},
+						{
 							"text": "I want to make amends.",
 							"goto": "amends",
 							"if": {
@@ -57,6 +61,20 @@
 				},
 				"about": {
 					"text": "I am {name}. I run {town}. I pay the workers and sell our goods to the traders.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"notice": {
+					"text": "Let me tell you.",
+					"effects": [{"notice": "say"}],
 					"choices": [
 						{
 							"text": "Anything else?",
@@ -163,6 +181,10 @@
 							"goto": "advice"
 						},
 						{
+							"text": "What is the town working on?",
+							"goto": "notice"
+						},
+						{
 							"text": "A game at the table?",
 							"if": {
 								"hour_between": [
@@ -180,6 +202,20 @@
 				},
 				"about": {
 					"text": "I am {name}, the planner. I pick where the roads, the yard and the buildings go.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
+				},
+				"notice": {
+					"text": "Let me tell you.",
+					"effects": [{"notice": "say"}],
 					"choices": [
 						{
 							"text": "Anything else?",

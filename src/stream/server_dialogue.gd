@@ -33,6 +33,8 @@ var temple: Callable         # (peer, npc id, what) -> what the temple keeper sa
 var sick_talk: Callable      # (peer, npc id, choice) -> {"text", "choices", "end"} while that town person is sick, else {} (town_healer.gd talk)
 var board_talk: Callable     # (peer, "board:<sign id>", choice): the town job board's page (town_board.gd talk); it sends its own lines
 var board_effect: Callable   # (peer, npc id, what) -> what a staff member says: {"board": "deliver" or "word"} (town_board.gd effect)
+var notice_talk: Callable    # (peer, "notice:<sign id>", choice): the town notice sign's page (town_notice.gd talk); it sends its own lines
+var notice_effect: Callable  # (peer, npc id) -> the town notice Tom or Pax says: {"notice": "say"} (town_notice.gd effect)
 var _line_over: String = ""  # an effect's own answer, said in place of the node's text (_apply)
 var _rumours: Dictionary = {}   # town.json inn_staff.rumours, read once (inn_rumour)
 var dice_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # the inn's dice (inn_dice); a test seeds it
@@ -126,6 +128,12 @@ func talk(peer: int, npc_id: String, choice: int) -> void:
 	if npc_id.begins_with("board:"):   # a town's job board, not a person: its own page (key, distance and pace checked there)
 		if board_talk.is_valid():
 			board_talk.call(peer, npc_id, choice)
+
+		return
+
+	if npc_id.begins_with("notice:"):   # a town's notice sign, not a person: its own page (distance and pace checked there)
+		if notice_talk.is_valid():
+			notice_talk.call(peer, npc_id, choice)
 
 		return
 
@@ -315,6 +323,9 @@ func _apply(peer: int, key: String, npc_id: String, effects: Array) -> void:
 		elif e.has("board"):
 			if board_effect.is_valid():
 				_line_over = str(board_effect.call(peer, npc_id, str(e["board"])))   # a board job handed in or a word brought
+		elif e.has("notice"):   # the town notice (TOWN_FOUNDING_AUTOBUILD_PLAN.md S3): Tom or Pax says the town's stage, work and needs
+			if notice_effect.is_valid():
+				_line_over = str(notice_effect.call(peer, npc_id))
 		elif e.has("inn_rumour"):   # G17 inn life: the innkeeper's "Any news?" (inn_rumour)
 			if npcs.npcs.has(npc_id):
 				var heard: String = inn_rumour(key, npcs.npcs[npc_id]["pos"])
