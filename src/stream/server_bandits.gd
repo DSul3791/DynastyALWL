@@ -480,11 +480,12 @@ func _advance(now: float) -> bool:
 		if int(site.get("stage", CAMP)) >= CAMP or now - float(site.get("staged", 0.0)) < due:
 			continue
 
+		if points_near(Vector2(float(site["x"]), float(site["z"])), now) < keep and not _captives_of(cell).is_empty():
+			continue   # a captive of this site is still held or led: it sleeps later, so he is not lost with the row (no save each hour)
+
 		changed = true
 
 		if points_near(Vector2(float(site["x"]), float(site["z"])), now) < keep:
-			if not _captives_of(cell).is_empty():
-				continue   # a captive of this site is still held or led: it sleeps later, so he is not lost with the row
 
 			_take_away(cell)
 			_drop_stash(cell)

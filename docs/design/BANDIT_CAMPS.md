@@ -81,7 +81,7 @@ A site that wakes does not show its camp at once (Dave agreed the plan's warning
 2. **Lookout**, after 2 game days if the road is still busy: one bandit (the camp's first level) stands 60 m off the road on the line to the camp, watching the road. When a player comes within 40 m he walks back to the pit, so following him finds the camp.
 3. **The camp** (stage 2), after 2 game days more.
 
-At each step the road near the site must still hold half the points that woke it; if it does not, the pit and its prints are taken away, the lookout goes, and the site sleeps (it can wake again later like any candidate). A site woken before stage 3 is already a camp. Nothing in stage 3 hurts or robs anyone.
+At each step the road near the site must still hold half the points that woke it; if it does not, the pit and its prints are taken away, the lookout goes, and the site sleeps (it can wake again later like any candidate). While one of its bandits who gave up is still held or led, the site does not sleep yet, so he is not lost. A site woken before stage 3 is already a camp. Nothing in stage 3 hurts or robs anyone.
 
 ### For Dave (provisional, adjust after play)
 
@@ -90,7 +90,7 @@ At each step the road near the site must still hold half the points that woke it
 | BANDIT-17 | Signs | a cold fire pit and boot prints: pairs 0.8 m apart for 25 m off the road (at most 32 prints) |
 | BANDIT-18 | Stage length | 2 game days for signs, 2 more for the lookout, then the camp |
 | BANDIT-19 | Lookout | 60 m off the road, walks back to camp when a player is within 40 m |
-| BANDIT-20 | Going back to sleep | road below half the wake points (15) before the camp |
+| BANDIT-20 | Going back to sleep | road below half the wake points (15) before the camp; not while a captive of the site is held or led |
 
 ### Known limits (stage 3)
 

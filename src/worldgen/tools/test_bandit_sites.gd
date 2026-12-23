@@ -663,6 +663,11 @@ func _warnings_stages() -> void:
 	quiet._members[q_cell] = {lookout_id: {"level": 1, "pos": Vector3(q_spot.x, 50.0, q_spot.y), "horse": false}}
 	cleared.clear()
 	clock[0] += days * 4.0
+	animals.animals[lookout_id]["gave_up"] = clock[0]   # the lookout gave up and is held: the site waits
+	quiet.tick()
+	check(quiet.sites.has(q_cell) and animals.animals.has(lookout_id), "a quiet road, a captive still held: the site does not sleep yet")
+	animals.animals[lookout_id].erase("gave_up")
+	clock[0] += float(quiet.cfg["check_s"])
 	quiet.tick()
 	check(not quiet.sites.has(q_cell) and cleared == [["%d,%d" % [q_cell.x, q_cell.y], [77]]] and not animals.animals.has(lookout_id), "a quiet road puts the site to sleep, its pit and lookout gone (%s)" % str(cleared))
 	check(quiet.refusal(q_cell, q_spot, clock[0]) == "quiet road", "it sleeps like any candidate (%s)" % quiet.refusal(q_cell, q_spot, clock[0]))
