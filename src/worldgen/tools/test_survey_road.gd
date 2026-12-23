@@ -26,6 +26,7 @@ func _init() -> void:
 	_server_road()
 	_dug_ground()
 	_crew_log()
+	_crew_clear()
 	_crew_mine()
 	print("survey road tests: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
@@ -310,6 +311,36 @@ func _crew_log() -> void:
 	check(c1.has("chopping") and c2.has("chopping") and standing.has(24), "3 blows a step with a stone axe: still standing after 6 (%s, %s)" % [str(c1), str(c2)])
 	var c3: Dictionary = m.crew_log_fell(seg2, 40.0, may, "stone_axe", 3.0)
 	check(c3.has("pos") and not standing.has(24) and m.crew_log_drop(seg2), "the third step (9 blows of 7 needed) fells it; its logs come down next (%s)" % str(c3))
+
+
+
+# A town clearing row (server_town.gd: the centre, yard, lot and drop-off rows): NPC same rules (Dave 23 Dec 2026), a tree in its way takes
+# the player's axe blows (a 0.3 m trunk: 7; a stone axe does 1 a blow), the work kept on the row until it comes down; a stick strikes none.
+func _crew_clear() -> void:
+	var dir: String = "user://test_survey_road_clear_%d" % Time.get_ticks_usec()
+	DirAccess.make_dir_recursive_absolute(dir)
+	var m = _make(dir)
+	var standing: Dictionary = {31: Vector3(20.0, 10.0, 0.4)}
+	m.tree_info = func(_c, id): return {"name": "oak", "position": standing[id], "height": 14.0, "trunk": 0.3, "id": id} if standing.has(id) else {}
+	m.cut_tree = func(_c, id): return standing.erase(id)
+	m.trees_along = func(_a, _b, _reach, _near, done):
+		if done.has("all"):
+			return []
+
+		done["all"] = true
+		return standing.keys().map(func(id): return [Vector2i.ZERO, id, standing[id].x / 100.0])
+	var seg: Dictionary = {"a": Vector3(0.0, 10.0, 0.0), "b": Vector3(100.0, 10.0, 0.0), "n": 2}
+	check(m.crew_clear_trees(seg, 1.0, "stick", 3.0) == -1 and standing.has(31) and not seg.has("chop"), "a stick strikes no blow at the tree")
+	var c1: int = m.crew_clear_trees(seg, 1.0, "stone_axe", 3.0)
+	var c2: int = m.crew_clear_trees(seg, 1.0, "stone_axe", 3.0)
+	check(c1 == 0 and c2 == 0 and standing.has(31) and is_equal_approx(float(seg["chop"][2]), 6.0), "3 blows a call with a stone axe: still standing after 6 (%s)" % str(seg.get("chop")))
+	check(m.crew_clear_trees(seg, 1.0, "stone_axe", 3.0) == 1 and not standing.has(31) and not seg.has("chop"), "the third call (9 blows of 7 needed) fells it")
+	standing[32] = Vector3(30.0, 10.0, -0.4)
+	var seg2: Dictionary = {"a": Vector3(0.0, 10.0, 0.0), "b": Vector3(100.0, 10.0, 0.0), "n": 2}
+	check(m.crew_clear_trees(seg2, 1.0, "stone_axe", 3.0) == 0 and seg2.has("chop"), "a new row: the first blows on its tree")
+	standing.erase(32)   # a player fells it first
+	check(m.crew_clear_trees(seg2, 1.0, "stone_axe", 3.0) == 0 and not seg2.has("chop") and (seg2["trees"] as Array).is_empty(), "the tree gone: its work goes, the row goes on")
+	check(m.crew_clear_trees(seg2, 1.0, "stick", 3.0) == 0, "no tree left: a crew with no axe goes on too")
 
 
 # The town's miners (server_town.gd stage 5): the rock nearest the road piece gives its stones, a river iron rock (ore_only) all iron, and a
