@@ -235,10 +235,10 @@ func _corner_case(cfg: Dictionary, kit: String, cursor: Vector3, rows: Array, mo
 	if str(got[2]) != want_kind:
 		return "shape %s, not %s" % [str(got[2]), want_kind]
 
-	var snapped: Array = Rules.snap(cfg, kit, cursor, 0, rows, mode)
+	var by_snap: Array = Rules.snap(cfg, kit, cursor, 0, rows, mode)
 
-	if not bool(snapped[2]) or (snapped[0] as Vector3).distance_to(got[0] as Vector3) > TOL_M or int(snapped[1]) != int(got[1]):
-		return "snap says %s, the pick %s" % [str(snapped), str(got)]
+	if not bool(by_snap[2]) or (by_snap[0] as Vector3).distance_to(got[0] as Vector3) > TOL_M or int(by_snap[1]) != int(got[1]):
+		return "snap says %s, the pick %s" % [str(by_snap), str(got)]
 
 	var again: Array = Rules.roof_hip_pick(cfg, def, got[0], mode, rows, int(got[1]))
 
