@@ -4020,7 +4020,8 @@ func _bury_find(center: Vector3, radius: float) -> Array:
 				var id: int = all["ids"][n]
 				var species: Dictionary = flora.placer._by_id.get(id >> 16, {})
 
-				if species.is_empty() or int(species["kind"]) == PlacerScript.KIND_TREE:
+				# A sapling (under SAPLING_M, no trunk) goes as a plant does in a dig or fill (QA #197); a taller tree left in the air by a cut falls (server_items _fell_floating).
+				if species.is_empty() or (int(species["kind"]) == PlacerScript.KIND_TREE and float(all["heights"][n]) >= PlacerScript.SAPLING_M):
 					continue
 
 				var at: Vector3 = all["positions"][n]
