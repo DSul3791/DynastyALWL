@@ -1886,6 +1886,12 @@ func _test_shaft() -> void:
 	check(not roads.is_empty() and town._roads_done(t), "an open spur does not hold the town's roads-first work (the town has no other road orders)")
 	check(town._job_role("shaft") == "miner", "the miners take the shaft orders")
 	var rec: Dictionary = town.staff["sh_m1"]
+	rec["tools"] = [{"class": "pick", "id": "stone_pickaxe", "uses": 100.0}]
+	var first: Dictionary = town.take_order(rec)
+	check(not roads.is_empty() and str(first.get("id", "")) == str(roads[0]["id"]) and town._tool_kind(rec, first) == "mine",
+		"a miner with only a pick lays his mine's road first (Lane A #2768 run 4: the road stood open, the miners idle) (%s)" % str(first.get("id", "")))
+	if not first.is_empty():
+		town._put_down(t, first, "sh_m1", "test")
 	s1["workers"] = ["sh_m1"]
 	town._shaft_step(t, s1)
 	check(str(s1["phase"]) == "timber" and fi.shaft_lays.size() == 1 and int(fi.shaft_lays[0][2]) == -12, "the miner lays section 1 out at its pitch")

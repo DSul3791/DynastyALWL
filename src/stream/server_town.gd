@@ -2146,6 +2146,12 @@ func tools_of(rec: Dictionary, cls: String) -> int:
 
 
 # True when the record can do an order of this kind: it needs no tool, or the worker has one that is not broken.
+# The tool kind a worker uses on `job`: a mine's own road (mine_road) is laid by the miners with their picks too (Lane A #2768 runs 3-4: the
+# 28 road pieces to the copper mine stood open all run, every worker held a longer order, the miners stood idle, no shaft step came).
+func _tool_kind(rec: Dictionary, job: Dictionary) -> String:
+	return "mine" if bool(job.get("mine_road", false)) and str(rec.get("role", "")) == "miner" else str(job.get("kind", ""))
+
+
 func has_tool(rec: Dictionary, kind: String) -> bool:
 	var cls: String = _tool_class(kind)
 	return cls == "" or rec.is_empty() or tools_of(rec, cls) > 0
@@ -3003,14 +3009,17 @@ func _pile_take(t: Dictionary, item: String, n: int) -> int:
 
 # One work step wears the main tool of one of the order's workers, in turn.
 func _wear(t: Dictionary, job: Dictionary) -> void:
-	var cls: String = _tool_class(str(job["kind"]))
 	var ws: Array = job.get("workers", [])
 
-	if cls == "" or ws.is_empty():
+	if ws.is_empty():
 		return
 
 	var rec: Dictionary = staff.get(str(ws[int(job.get("wear_i", 0)) % ws.size()]), {})
 	job["wear_i"] = int(job.get("wear_i", 0)) + 1
+	var cls: String = _tool_class(_tool_kind(rec, job))   # a miner on his mine's road wears his pick
+
+	if cls == "":
+		return
 
 	for tool in rec.get("tools", []):
 		if str(tool["class"]) != cls or float(tool["uses"]) <= 0.0:
@@ -6211,7 +6220,7 @@ func _mine_road(t: Dictionary, f: Dictionary, key: String, near: Vector2, road_e
 			last_road = "%s_%s_%d" % [t["id"], key, k + 1]   # piece k + 1 ends at road point k + 1 (the drop site's "after", _plan_drop)
 			(t["jobs"] as Array).append({"id": last_road, "kind": "road", "name": "%s piece %d" % [road["name"], k + 1], "a": [a.x, a.y], "b": [b.x, b.y],
 				"n": int(ceil(a.distance_to(b) / float(cfg.get("road_station_m", 0.7)))) + 1, "i": 0, "prio": int(mc.get("road_prio", 390)), "after": after,
-				"lanes": mc.get("road_lanes_m", [0.0]), "spur": true})
+				"lanes": mc.get("road_lanes_m", [0.0]), "spur": true, "mine_road": true})   # the mine's own miners may lay it (_tool_kind)
 			_order_ready((t["jobs"] as Array).back())
 
 	var k_last: int = (road["points"] as Array).size() - 1
@@ -8584,7 +8593,7 @@ func _take_order(rec: Dictionary) -> Dictionary:
 
 			continue
 
-		if _job_role(str(job.get("kind", ""))) != str(rec.get("role", "worker")) and not (miner_builds and str(job.get("kind", "")) == "build"):
+		if _job_role(str(job.get("kind", ""))) != str(rec.get("role", "worker")) and not (miner_builds and str(job.get("kind", "")) == "build") and _tool_kind(rec, job) != "mine":
 			continue   # the miners mine, the sawyer saws; the other workers do the rest
 
 		if miner_builds and str(job.get("kind", "")) in ["mine", "shaft", "pit"] and not bool(job.get("deliver", false)):
@@ -8593,7 +8602,7 @@ func _take_order(rec: Dictionary) -> Dictionary:
 
 			continue
 
-		if (not has_tool(rec, str(job.get("kind", ""))) and not bool(job.get("deliver", false))) or int(job.get("blocked_day", -1)) >= _day(_now()):
+		if (not has_tool(rec, _tool_kind(rec, job)) and not bool(job.get("deliver", false))) or int(job.get("blocked_day", -1)) >= _day(_now()):
 			if (job["workers"] as Array).has(id):   # both tools broke during the shift: the worker puts the order down
 				_put_down(t, job, id, "no goods for the site today" if int(job.get("blocked_day", -1)) >= _day(_now()) else "no main tool")
 
@@ -9021,7 +9030,7 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 			var hands: float = 0.0
 
 			for id in job["workers"]:
-				if paid_today(str(id)) and has_tool(staff.get(str(id), {}), str(job["kind"])) and _at_work(staff.get(str(id), {}), job):
+				if paid_today(str(id)) and has_tool(staff.get(str(id), {}), _tool_kind(staff.get(str(id), {}), job)) and _at_work(staff.get(str(id), {}), job):
 					hands += _speed(staff.get(str(id), {}), str(job["kind"]))
 
 			if hands > 0.0:
