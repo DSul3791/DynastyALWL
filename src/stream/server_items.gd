@@ -355,6 +355,12 @@ const QUEUE_ACT_GAP_MS := 100          # queue and cancel requests closer togeth
 var _last_queue_act: Dictionary = {}   # peer -> msec of its last accepted queue or cancel request
 const CRAFT_QUEUE_ENTRIES := 10
 const CRAFT_QUEUE_MAX_COUNT := 20
+# Why the head craft waits, sent to the client as a negative time left (_sync_craft_queue; client audit 23 Dec 2026 C5).
+const CRAFT_WAIT_AWAY := 1     # away from the station that makes it
+const CRAFT_WAIT_FUEL := 2     # the smithy has no fuel
+const CRAFT_WAIT_REPAIR := 3   # the station is worn out
+const CRAFT_WAIT_ROOM := 4     # the finished craft has no room (pack, chest or the station's store)
+const CRAFT_WAIT_FIRE := 5     # the fire is out
 var _stance: Dictionary = {}        # peer -> 0 stand, 1 crouch, 2 sit, 3 lie
 var _stance_set_msec: Dictionary = {}   # peer -> when the player last chose a stance (_set_stance): the walk-off rule waits STANCE_SETTLE_MS after it
 # E on a chair or a bed moves the body onto it in one frame (terrain_client _sit_on_seat, _lie_on_bed). The next position report reads that jump as a
@@ -37889,7 +37895,13 @@ func _queue_craft(peer: int, inv, recipe_number: int, count: int, variant: int =
 	# The server decides what may be made here; the client's choice is only a request (master s2.7 items 5-6, s4 item 15).
 	if variant != 0:
 		if not craft_variants(peer, recipe).has(variant):
-			_say(peer, "That cannot be made %s here" % (SmithingRules.label(variant) if SmithingRules.valid(variant) else "that way"))
+			var master_name: String = _station_name(station_name) if eligible else ""
+			if eligible and _broken_station_near(peer, station_name, station_level):   # client audit 23 Dec 2026 C7: the true reason, not "cannot be made here"
+				_say(peer, "The %s needs repair" % master_name)
+			elif eligible and _unfuelled_smithy_near(peer, station_name):
+				_say(peer, "The %s has no fuel: put Coal or Charcoal in its fuel slot" % master_name)
+			else:
+				_say(peer, "That cannot be made %s here" % (SmithingRules.label(variant) if SmithingRules.valid(variant) else "that way"))
 			return
 
 		recipe = _variant_recipe(recipe, variant)   # a copy, worked at the Master smithy
@@ -38456,6 +38468,21 @@ func _resume_held(peer: int, queue: Dictionary) -> void:
 func _restart_head(queue: Dictionary) -> void:
 	queue["elapsed"] = 0.0
 	queue.erase("need_s")
+	queue.erase("wait")
+
+
+# Why the head craft waits (CRAFT_WAIT_*; 0 = it runs). The client shows the reason in place of a countdown that would reach "0 s" and stop
+# (client audit 23 Dec 2026 C5). Re-sends the queue only when the reason changes.
+func _set_wait(peer: int, queue: Dictionary, why: int) -> void:
+	if int(queue.get("wait", 0)) == why:
+		return
+
+	if why == 0:
+		queue.erase("wait")
+	else:
+		queue["wait"] = why
+
+	_sync_craft_queue(peer)
 
 
 func _craft_tick(spent: float) -> void:
@@ -38502,20 +38529,28 @@ func _craft_tick(spent: float) -> void:
 			if _run_one_behind(peer, queue):
 				continue   # a craft that can be made here goes first; the waiting one keeps its place and its time
 
+			if not queue.has("wait"):
+				_set_wait(peer, queue, CRAFT_WAIT_AWAY)   # the reason below replaces it within 8 s
+
 			if Time.get_ticks_msec() - int(_station_said.get(peer, -100000)) > 8000:
 				_station_said[peer] = Time.get_ticks_msec()
 				if _broken_station_near(peer, str(recipe["station"]), int(recipe.get("station_level", 1))):
+					_set_wait(peer, queue, CRAFT_WAIT_REPAIR)
 					_say(peer, "Needs repair")   # the smithy wore out under the queue: the craft waits, nothing is lost
 				else:
 					var station_name: String = _station_name(str(recipe["station"]))
 					var waiting: int = _variant_of(head)
 					if _unfuelled_smithy_near(peer, str(recipe["station"])):
+						_set_wait(peer, queue, CRAFT_WAIT_FUEL)
 						_say(peer, "The %s has no fuel: put Coal or Charcoal in its fuel slot (its first slot)" % station_name)
 					elif str(recipe["station"]).begins_with("campfire") and _unlit_fire_near(peer, str(recipe["station"])):
+						_set_wait(peer, queue, CRAFT_WAIT_FIRE)
 						_say(peer, "The fire is out: light it again and the craft goes on")   # beside a cold fire, "go back to the fire" tells the player nothing
 					elif waiting != 0:
+						_set_wait(peer, queue, CRAFT_WAIT_AWAY)
 						_say(peer, "Your %s %s waits: go back to the %s" % [SmithingRules.label(waiting), str(recipe.get("name", "craft")), station_name])   # a Tempered or +1/+2 craft names the item it waits for
 					else:
+						_set_wait(peer, queue, CRAFT_WAIT_AWAY)
 						_say(peer, "Your craft waits: go back to the %s" % station_name)
 
 			continue
@@ -38528,6 +38563,7 @@ func _craft_tick(spent: float) -> void:
 				_station_said[peer] = Time.get_ticks_msec()
 				_say(peer, "Your %s %s waits: go back to the smithy that makes it" % [SmithingRules.label(variant), str(recipe.get("name", "craft"))])
 
+			_set_wait(peer, queue, CRAFT_WAIT_AWAY)
 			continue
 
 		if head.size() > 3 and not (head[3] as Array).is_empty() and not _start_deferred(peer, head, at_station):
@@ -38535,12 +38571,16 @@ func _craft_tick(spent: float) -> void:
 
 		# A smithy burns its fuel only while the craft is being made, not while a finished one waits for room (need_s is set on its first tick).
 		if at_station >= 0 and float(queue["elapsed"]) < float(queue.get("need_s", INF)) and not _smithy_burn(at_station, spent):
+			_set_wait(peer, queue, CRAFT_WAIT_FUEL)
 			continue   # its last fuel went this tick: the craft waits for more in the fuel slot (said on the next tick)
 
 		var worked_before: float = float(queue["elapsed"])
 		queue["elapsed"] = worked_before + spent
 
 		var starting: bool = not queue.has("need_s")
+
+		if worked_before < _head_need_s(peer, queue, recipe, variant):
+			_set_wait(peer, queue, 0)   # it is worked again: the countdown is re-sent from the time it has left (a finished craft waiting for room keeps its reason)
 
 		if craft_working.is_valid() and worked_before < _head_need_s(peer, queue, recipe, variant):   # not a finished batch waiting for room
 			craft_working.call(peer, int(head[0]))   # the others nearby hear the work while it goes on, as the crafter does (server_action_cues.gd, protocol 156)
@@ -38557,6 +38597,7 @@ func _craft_tick(spent: float) -> void:
 				_station_said[peer] = Time.get_ticks_msec()
 				_say(peer, "Your %s batch waits: make room in your pack or a chest nearby" % str(recipe.get("name", "")).to_lower())
 
+			_set_wait(peer, queue, CRAFT_WAIT_ROOM)
 			continue
 
 		# A station with a store keeps what its owner makes there (master s2.5): with no room in its output the finished craft waits.
@@ -38576,6 +38617,7 @@ func _craft_tick(spent: float) -> void:
 				_station_said[peer] = Time.get_ticks_msec()
 				_say(peer, "Your %s waits: the %s is full. Take something out of it." % [str(recipe.get("name", "craft")), table.sentence_name(int(_items[store_id]["number"]))])
 
+			_set_wait(peer, queue, CRAFT_WAIT_ROOM)
 			continue
 
 		_restart_head(queue)
@@ -38836,6 +38878,9 @@ func _sync_craft_queue(peer: int) -> void:
 		# so a head that waits for its station takes the station's pace from then, not from when it was queued).
 		var craft_s: float = float(queue["need_s"]) if queue.has("need_s") else _need_now(peer, head_recipe, _variant_of(entries[0]))
 		left_ms = int(maxf(craft_s - float(queue["elapsed"]), 0.0) * 1000.0)
+
+		if int(queue.get("wait", 0)) > 0:
+			left_ms = -int(queue["wait"])   # the head waits: a negative time names why (CRAFT_WAIT_*), the client shows it in place of the countdown
 
 	send_craft_queue.call(peer, _pairs(entries), left_ms)
 
