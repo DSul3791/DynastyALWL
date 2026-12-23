@@ -7437,6 +7437,8 @@ func _on_riding(id: int) -> void:
 			body.global_position = (pose[0] as Vector3) + Vector3(0.0, float(StanceScript.SHAPE_HEIGHT[StanceScript.STAND]) * 0.5 + 0.05, 0.0)
 			body.rotation.y = float(pose[1])
 
+		pitch = minf(pitch, RideRules.MOUNT_PITCH)   # look down over the mount's head and neck (Lane B on #2842: only its ear tips showed)
+		camera.rotation.x = pitch
 		body.velocity = Vector3.ZERO
 		return
 
