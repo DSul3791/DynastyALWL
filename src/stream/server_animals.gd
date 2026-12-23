@@ -863,6 +863,7 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 			thief_stopped.call(source_peer, str(a["sp"]), a["pos"])   # caught in the act: Hob pays for it (server_trade.gd thief_stopped)
 
 	if a["hp"] <= 0.0:
+		_young_hurt(a, source_peer)   # a young one killed in one blow rouses its mother too (animals audit 3-9)
 		animals.erase(id)
 
 		if a.has("held") and trap_freed.is_valid():
@@ -911,14 +912,7 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 	if bandit_camps != null and a.has("camp") and bandit_camps.hurt(a, source_peer):
 		return false   # a camp bandit beaten down gives up (BANDIT_CAMPS.md stage 5): he neither fights back nor runs
 
-	# Hurting a young one brings its mother at the hunter, if the hunter is near enough for her to reach.
-	if a.has("mother") and animals.has(a["mother"]):
-		var m: Dictionary = animals[a["mother"]]
-		var reach: float = float(species_def(m["sp"]).get("young", {}).get("between_m", 8.0)) * 2.0
-
-		for info in (big_game.player_info.call() if big_game.player_info.is_valid() else []):
-			if int(info["peer"]) == source_peer and Vector2(info["pos"].x - m["pos"].x, info["pos"].z - m["pos"].z).length() <= reach:
-				big_game.warn(m, info["pos"], float(species_def(m["sp"])["young"].get("warn_s", 0.6)), true)
+	_young_hurt(a, source_peer)
 
 	if a.has("raider") and raiders != null:
 		raiders.on_hit(a)   # a hurt band goblin flees into the night
@@ -927,6 +921,9 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 	if a.has("pack"):
 		wolves.on_hit(a)   # a wolf does not bolt: its pack decides
 		return false
+
+	if a.has("held"):
+		return false   # held in a pit or net it cannot run: it keeps any blow wound up and strikes from the hold (_step_held); no provoke (animals audit 3-7)
 
 	# Wounded big game with the hunter close stands and fights (after a short warning, or at once if it was already warning); a distant
 	# hunter it runs from (server_big_game.provoke).
@@ -956,13 +953,14 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 
 # The animal a jab from `origin` along `dir` reaches: the nearest body (its middle less body_m) within reach and about 35 degrees of the aim; 0 for none.
 # skip_peer: that player's own companions are passed over, so a blow past their dog reaches the wolf behind it (animals audit 2-4).
-func target_along(origin: Vector3, dir: Vector3, reach: float, seen_ms: int = -1, present_ms: int = -1, skip_peer: int = -1) -> int:
+# skip_ids: animals already struck by this blow (a sword's sweep), passed over, so each ray can reach the next one in the arc (animals audit 4).
+func target_along(origin: Vector3, dir: Vector3, reach: float, seen_ms: int = -1, present_ms: int = -1, skip_peer: int = -1, skip_ids: Dictionary = {}) -> int:
 	var flat: Vector2 = Vector2(dir.x, dir.z).normalized()
 	var best: int = 0
 	var best_d: float = reach
 
 	for id in animals:
-		if animals[id]["state"] == HIDDEN or _own_companion(animals[id], skip_peer):
+		if animals[id]["state"] == HIDDEN or _own_companion(animals[id], skip_peer) or skip_ids.has(id):
 			continue
 
 		var at: Vector3 = pos_at(animals[id], judged_ms(animals[id], seen_ms, present_ms))   # where the player saw it (protocol 155)
@@ -1090,6 +1088,25 @@ func target_on_segment(from: Vector3, to: Vector3, radius: float, chest_m: float
 # True for a companion of player `peer` (-1: nobody's): their own blows and arrows pass it by.
 func _own_companion(a: Dictionary, peer: int) -> bool:
 	return peer >= 0 and companions != null and companions.owned_by(a, peer)
+
+
+# Hurting (or killing) a young one brings its mother at the hunter, if the hunter is near enough for her to reach; a mother already bluffing
+# at that moment presses home (ANIMAL_SCENARIOS S13: a black bear that bluffs attacks for real once her cub is hurt).
+func _young_hurt(a: Dictionary, source_peer: int) -> void:
+	if not a.has("mother") or not animals.has(a["mother"]):
+		return
+
+	var m: Dictionary = animals[a["mother"]]
+	var reach: float = float(species_def(m["sp"]).get("young", {}).get("between_m", 8.0)) * 2.0
+
+	for info in (big_game.player_info.call() if big_game.player_info.is_valid() else []):
+		if int(info["peer"]) == source_peer and Vector2(info["pos"].x - m["pos"].x, info["pos"].z - m["pos"].z).length() <= reach:
+			if big_game.handles(m):
+				m["no_bluff"] = true
+				m["bluff"] = false   # a bluff charge already on presses home
+				m.erase("mother_bluff")
+			else:
+				big_game.warn(m, info["pos"], float(species_def(m["sp"])["young"].get("warn_s", 0.6)), true)
 
 
 # Where on the body a hit at `p` landed (hunt_feedback_server.md 3, MikeW's client rule): 1 head, 2 chest, 3 hip, 4 leg, 0 unknown. The body
@@ -1753,37 +1770,16 @@ func tick(delta: float) -> void:
 
 		_weather_for(a["pos"])   # its own sky: what it senses and does by (rain, snow, wind, fog, cold) is the weather where it stands
 
+		var def_s: Dictionary = species_def(a["sp"])
 		var near_d: float = INF
 		var near_p: Vector3 = Vector3.INF
-		var seen_d: float = INF   # the distance as the animal perceives it: wind, stance and cover stretch or shrink it
-		var seen_p: Vector3 = Vector3.INF
-		var def_s: Dictionary = species_def(a["sp"])
-		var reach_m: float = maxf(maxf(float(def_s.get("alert_m", 0.0)), float(def_s.get("spook_m", 14.0))), float(def_s.get("watch_m", 0.0))) * float(cfg.get("senses", {}).get("far_factor", 1.5))   # watch_m: a camp bandit's night watch
 
-		for pi in players.size():
-			var p: Vector3 = players[pi]
+		for p in players:
 			var d: float = Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length()
 
 			if d < near_d:
 				near_d = d
 				near_p = p
-
-			if d <= reach_m:
-				var stance_p: int = int(stances[pi]) if pi < stances.size() else 0
-				var noise_p: float = float(_noisy[pi]) if pi < _noisy.size() else 1.0
-				var heard_p: float = float(_heard[pi]) if pi < _heard.size() else 0.0
-				var sensed: float = d / _sense_factor(a, def_s, p, d, stance_p, noise_p, heard_p, pi)
-
-				if stance_p == 1 or stance_p == 3:
-					_sneak_check(a, def_s, p, d, sensed, noise_p, heard_p, pi)
-
-				if sensed < seen_d:
-					seen_d = sensed
-					seen_p = p
-
-		if seen_p == Vector3.INF:
-			seen_d = near_d
-			seen_p = near_p
 
 		if near_d > despawn_m and not a.has("named") and not a.has("held") and not a.has("hob") and not a.has("bowl_home") and not (bandit_camps != null and a.has("camp") and bandit_camps.is_held(a)):   # a captive waits for his parked captor; a trapped animal stays in its trap
 			gone.append(id)
@@ -1822,6 +1818,34 @@ func tick(delta: float) -> void:
 
 		if a["acc"] < 1.0 / hz:
 			continue
+
+		# The senses only for an animal that steps now: wind, stance, cover and sight cost ~0.3 ms a player, and most looked-at
+		# animals wait for their hz (perf audit 23 Dec 2026: ~25 sense passes a step with 8 players by a town).
+		var seen_d: float = INF   # the distance as the animal perceives it: wind, stance and cover stretch or shrink it
+		var seen_p: Vector3 = Vector3.INF
+		var reach_m: float = maxf(maxf(float(def_s.get("alert_m", 0.0)), float(def_s.get("spook_m", 14.0))), float(def_s.get("watch_m", 0.0))) * float(cfg.get("senses", {}).get("far_factor", 1.5))   # watch_m: a camp bandit's night watch
+
+		for pi in players.size():
+			var p: Vector3 = players[pi]
+			var d: float = Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length()
+
+			if d <= reach_m:
+				var stance_p: int = int(stances[pi]) if pi < stances.size() else 0
+				var noise_p: float = float(_noisy[pi]) if pi < _noisy.size() else 1.0
+				var heard_p: float = float(_heard[pi]) if pi < _heard.size() else 0.0
+				var sensed: float = d / _sense_factor(a, def_s, p, d, stance_p, noise_p, heard_p, pi)
+
+				if stance_p == 1 or stance_p == 3:
+					_sneak_check(a, def_s, p, d, sensed, noise_p, heard_p, pi)
+
+				if sensed < seen_d:
+					seen_d = sensed
+					seen_p = p
+
+		if seen_p == Vector3.INF:
+			seen_d = near_d
+			seen_p = near_p
+
 
 		var dt: float = minf(a["acc"], 1.0)
 		a["acc"] = 0.0
@@ -2207,6 +2231,9 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 			if a.has("fly"):
 				return   # alarmed into the air
 
+			if big_game.handles(a):
+				return   # cornered, it turned to fight (animals audit 3)
+
 	# A player who has come between a mother and her young (near one of them) is attacked at once, unless the player is in a fire's or a
 	# torch's light: fire keeps everything away from the players (Dave 25 Nov 2026; it was "torch or not").
 	if def.has("defend") and def.has("young") and seen_p != Vector3.INF and _fire_guard(seen_p) == Vector3.INF:
@@ -2290,6 +2317,9 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 
 		# The sentinel (the first to notice) alarms the herd: each mate follows after a short random moment.
 		_alarm_herd(a, def)
+
+		if big_game.handles(a):
+			return   # cornered, it turned to fight (warn or break away): its wind-up must not be walked off below (animals audit 3-6)
 
 		if bool(a.get("bay", false)):
 			return   # cornered: at bay from now (_at_bay), not bolted again below

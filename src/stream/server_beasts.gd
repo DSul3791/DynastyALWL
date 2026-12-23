@@ -243,6 +243,7 @@ func sell(peer: int, npc_id: String) -> String:
 	var bridle: bool = bool(items.taming.state(int(best["tame_bowl"]))["tame"].get(str(best["sp"]), {}).get("bridle", false))   # kept with the bowl's record
 	var saddle: bool = bool(items.taming.state(int(best["tame_bowl"]))["tame"].get(str(best["sp"]), {}).get("saddle", false))
 	items.taming.state(int(best["tame_bowl"]))["tame"].get(str(best["sp"]), {}).erase("saddle")   # its riding tack goes back to the seller, not on the ground
+	items.taming.state(int(best["tame_bowl"]))["tame"].get(str(best["sp"]), {}).erase("bridle")   # and its Logging bridle (given back below), not dropped too
 	best.erase("saddled")
 	items.taming.forget(int(best["tame_bowl"]), str(best["sp"]))   # its bowl lets it go (untied: an ordinary animal again)
 
