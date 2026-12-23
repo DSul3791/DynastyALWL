@@ -61,12 +61,12 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 
 		var species: String = str(bc.get("whole", {}).get(str(hands[0]), ""))
 
-		if not b.has("until") and not rec.has("knife"):
-			return {"work": false}   # he waits at his shop with the game in hand
-
 		if not b.has("until"):
+			if not rec.has("knife"):
+				return {"work": false}   # he waits at his shop with the game in hand
+
 			var blows: int = TownHunt.knife_blows(town, rec, int(_row(species).get("blows", 2)), _knife_speed)   # NPC same rules: a knife in hand, its speed and wear
-			b["until"] = town._now() + float(bc.get("dress_s", 300.0)) * float(maxi(blows, 1))
+			b["until"] = town._now() + float(bc.get("dress_s", 300.0)) * float(blows)
 			town._dirty = true
 
 		if town._now() >= float(b["until"]):
