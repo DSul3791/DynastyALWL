@@ -13,6 +13,10 @@ extends RefCounted
 # t.couples, the log and t.news, and the wedding move puts the couple in one house (or at the inn). The house rule (ServerTown._houses_step)
 # gives an empty built house first, then a new house to the senior couple, then the senior single; a married innkeeper gets a house too.
 # Couples pay a house off together (both purses, the higher enterprising).
+# Slice F1 (plan /mnt/project-files/design/F1_NPC_AGES_PLAN.md; coordinator yes 23 Dec 2026): ages. Each record (not a moved-in vendor)
+# gets `born_day` (game day) from its hire day, an age at hire of age_at_hire years and a day in the year, from its own seed, so an old save
+# gets the same age. stage() names it (family.json stages). tag() puts "Full Name, 27, young adult" in the NPC's said_name: the talk
+# window header (server_dialogue.gd _say). Each pay day refreshes it, and t.news tells a stage change or a round age (age_news_every).
 # Data: data/npcs/family.json. Numbers are the thread's picks, open to Dave.
 
 const DATA := "res://data/npcs/family.json"
@@ -55,6 +59,116 @@ func fill(t: Dictionary, rec: Dictionary) -> void:
 		var names: Array = cfg.get("family_names", ["Smith"])
 		rec["family_name"] = str(names[_rng(t, id, "family_name").randi() % names.size()])   # luck-exempt: an NPC's name, no player roll
 
+	if not rec.has("born_day") and not rec.has("vendor"):   # F1: a moved-in vendor keeps the caravan rule (no age)
+		var span: Array = cfg.get("age_at_hire", [20, 30])
+		var rng: RandomNumberGenerator = _rng(t, id, "age")
+		var years: int = rng.randi_range(int(span[0]), int(span[1]))   # luck-exempt: an NPC's age, no player roll
+		rec["born_day"] = town._day(float(rec.get("hired_s", town._now()))) - years * YEAR_DAYS - rng.randi_range(0, YEAR_DAYS - 1)   # luck-exempt: as above
+		rec["age_said"] = age(rec)   # a new hire or an old save: no news for the age it already has
+
+
+# --- Slice F1: ages (plan F1_NPC_AGES_PLAN.md). ---
+
+const YEAR_DAYS := 365   # 1 game year (Design_Ideas_Approved.md "Aging and lifespan")
+
+
+# Whole years today; -1 for a record with no age (a moved-in vendor).
+func age(rec: Dictionary) -> int:
+	if not rec.has("born_day"):
+		return -1
+
+	return maxi(floori(float(town._day(town._now()) - int(rec["born_day"])) / YEAR_DAYS), 0)
+
+
+# The stage name of an age: the first family.json stages row whose limit is above it.
+func stage(years: int) -> String:
+	for row in cfg.get("stages", [[18, "child"], [30, "young adult"], [50, "adult"], [999, "elder"]]):
+		if years < int(row[0]):
+			return str(row[1])
+
+	return "elder"
+
+
+# The talk window header: "Bryn Miller, 27, young adult" (a vendor: the full name only).
+func said_name(t: Dictionary, rec: Dictionary) -> String:
+	fill(t, rec)
+	var years: int = age(rec)
+	return full_name(rec) if years < 0 else "%s, %d, %s" % [full_name(rec), years, stage(years)]
+
+
+# Sets the NPC's said_name (server_dialogue.gd _say sends it as the speaker). ServerTown calls this as it adds the NPC; pay days refresh it.
+func tag(t: Dictionary, rec: Dictionary) -> void:
+	var npcs = town.npcs
+
+	if not t.is_empty() and npcs != null and npcs.npcs.has(str(rec.get("id", ""))):
+		npcs.npcs[str(rec["id"])]["said_name"] = said_name(t, rec)
+
+
+# Once a pay day: each resident's header, and a news line at a stage change or a round age (each age told once).
+func ages_day(t: Dictionary) -> void:
+	for id in _residents(t):
+		var rec: Dictionary = resident(t, str(id))
+
+		if rec.is_empty():
+			continue
+
+		tag(t, rec)
+		var years: int = age(rec)
+
+		if years <= int(rec.get("age_said", years)):
+			continue
+
+		var said: int = int(rec.get("age_said", years))
+		rec["age_said"] = years
+		var every: int = int(cfg.get("age_news_every", 10))
+
+		if stage(years) != stage(said):
+			add_news(t, "%s turns %d. %s is %s now." % [full_name(rec), years, "She" if town._sex(rec) == "f" else "He", _a(stage(years))])
+		elif every > 0 and years % every == 0:
+			add_news(t, "%s turns %d." % [full_name(rec), years])
+
+
+func _residents(t: Dictionary) -> Array:
+	return (t.get("staff", []) as Array) + (t.get("people", {}) as Dictionary).keys()
+
+
+static func _a(what: String) -> String:
+	return ("an " if "aeiou".contains(what.left(1)) else "a ") + what
+
+
+# The admin town report's line: how many residents at each stage, and the oldest.
+func ages_said(t: Dictionary) -> String:
+	var counts: Dictionary = {}
+	var oldest: Dictionary = {}
+
+	for id in _residents(t):
+		var rec: Dictionary = resident(t, str(id))
+
+		if rec.is_empty():
+			continue
+
+		fill(t, rec)
+		var years: int = age(rec)
+
+		if years < 0:
+			continue
+
+		counts[stage(years)] = int(counts.get(stage(years), 0)) + 1
+
+		if oldest.is_empty() or years > age(oldest):
+			oldest = rec
+
+	if counts.is_empty():
+		return ""
+
+	var parts: Array = []
+
+	for row in cfg.get("stages", []):
+		if counts.has(str(row[1])):
+			parts.append("%d %s" % [int(counts[str(row[1])]), str(row[1])])
+
+	return "\nAges: %s (oldest %s, %d)." % [", ".join(parts), full_name(oldest), age(oldest)]
+
 
 func full_name(rec: Dictionary) -> String:
 	var fam: String = str(rec.get("family_name", ""))
@@ -66,6 +180,7 @@ func full_name(rec: Dictionary) -> String:
 func pay_day(t: Dictionary) -> void:
 	var today: int = town._day(town._now())
 	_trim_news(t, today)
+	ages_day(t)
 	match_day(t, today)
 	var homes: Dictionary = t.get("homes", {})
 

@@ -5,7 +5,8 @@ extends SceneTree
 # missing; the town news lines reach the board's Notices and leave after news_days; the family fields roll the same on every load.
 # Slice H2: sex on every record (Marga reads as a woman), the match score and kin bar, weddings by the pay-day roll (no vendors, no new
 # hires), each wedding move case, the house order (an empty built house first, the couple first), a married innkeeper's house, couples
-# paying off together, and _home_of after each move. (The H1 staff are hired in the far future: no match in the H1 checks.)
+# paying off together, and _home_of after each move. Slice F1: ages from the hire day (the same on reload), stage names, the talk header,
+# vendors with no age, the news at a stage change or a round age (each once, none for an old save's first fill), the report line. (The H1 staff are hired in the far future: no match in the H1 checks.)
 #   godot --headless --path . --script res://src/worldgen/tools/test_town_family.gd
 
 const TownScript := preload("res://src/stream/server_town.gd")
@@ -136,6 +137,7 @@ func _init() -> void:
 	check(sum > 30 * 40 and sum < 70 * 40, "enterprising sits near the middle on average (%.1f)" % (sum / 40.0))
 
 	_h2(town, fam)
+	_f1(town, fam)
 	print("test_town_family: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -287,3 +289,59 @@ func _h2(town, fam) -> void:
 	fam.match_day(big, 999)
 	var us: int = Time.get_ticks_usec() - t0
 	check(us < 50000, "50 singles match in %d us" % us)
+
+
+func _f1(town, fam) -> void:
+	var t: Dictionary = {"id": "fh", "founded_unix": 55, "staff": ["fh_a", "fh_b", "fh_v"], "log": [], "funds_copper": 0, "homes": {}}
+	var a: Dictionary = _staff(town, "fh_a", "Bryn", {"hired_s": clock})
+	var b: Dictionary = _staff(town, "fh_b", "Sela", {"body": "b", "hired_s": clock - 40.0 * DAY})
+	var v: Dictionary = _staff(town, "fh_v", "Marga", {"vendor": true})
+	var today: int = int(floor(clock / DAY))
+
+	for r in [a, b, v]:
+		fam.fill(t, r)
+
+	var age_a: int = fam.age(a)
+	check(age_a >= 20 and age_a <= 30, "a new hire is 20 to 30 (%d)" % age_a)
+	check(int(a["born_day"]) <= today - 20 * 365 and int(a["born_day"]) > today - 31 * 365, "born_day lies 20 to 31 years back (%d)" % int(a["born_day"]))
+	check(fam.age(v) == -1 and not v.has("born_day"), "a moved-in vendor has no age")
+	var again: Dictionary = {"id": "fh_a", "hired_s": clock}
+	fam.fill(t, again)
+	check(int(again["born_day"]) == int(a["born_day"]), "an old save gets the same born_day on load")
+	check(int(a["age_said"]) == age_a, "the first fill tells no news (age_said %d)" % int(a["age_said"]))
+
+	check(fam.stage(0) == "child" and fam.stage(17) == "child" and fam.stage(18) == "young adult" and fam.stage(29) == "young adult", "stages to 29")
+	check(fam.stage(30) == "adult" and fam.stage(49) == "adult" and fam.stage(50) == "elder" and fam.stage(90) == "elder", "stages from 30")
+	check(fam.said_name(t, a) == "Bryn %s, %d, %s" % [a["family_name"], age_a, fam.stage(age_a)], "the talk header (%s)" % fam.said_name(t, a))
+	check(fam.said_name(t, v) == fam.full_name(v), "a vendor's header is the name only")
+
+	# The talk header lands on the NPC (ServerTown adds it; tag sets said_name).
+	town.npcs = load("res://src/stream/server_npcs.gd").new()
+	town.npcs.add_town_npc("fh_a", "Bryn", "worker", "worker", Vector3.ZERO)
+	fam.tag(t, a)
+	check(str(town.npcs.npcs["fh_a"].get("said_name", "")) == fam.said_name(t, a), "tag sets said_name on the NPC")
+
+	# News: 29 -> 30 is a stage change; 39 -> 40 a round age; 40 -> 41 nothing; each line once.
+	t["news"] = []
+	a["born_day"] = today - 30 * 365
+	a["age_said"] = 29
+	b["sex"] = "f"
+	b["born_day"] = today - 40 * 365
+	b["age_said"] = 39
+	fam.ages_day(t)
+	var lines: Array = (t["news"] as Array).map(func(n): return str(n["text"]))
+	check(lines.has("Bryn %s turns 30. He is an adult now." % a["family_name"]), "stage news (%s)" % str(lines))
+	check(lines.has("Sela %s turns 40." % b["family_name"]) and lines.size() == 2, "round-age news, nothing else (%s)" % str(lines))
+	fam.ages_day(t)
+	check((t["news"] as Array).size() == 2, "each age is told once")
+	b["born_day"] = today - 41 * 365
+	fam.ages_day(t)
+	check((t["news"] as Array).size() == 2 and int(b["age_said"]) == 41, "41 tells nothing")
+	a["born_day"] = today - 50 * 365
+	fam.ages_day(t)
+	check(str((t["news"] as Array).back()["text"]) == "Bryn %s turns 50. He is an elder now." % a["family_name"], "elder news says an elder")
+
+	# The admin report line.
+	var said: String = fam.ages_said(t)
+	check(said == "\nAges: 1 adult, 1 elder (oldest Bryn %s, 50)." % a["family_name"], "the report line (%s)" % said)
+	check(fam.ages_said({"staff": ["fh_v"]}) == "", "no line with no aged residents")
