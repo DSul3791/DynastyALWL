@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://1tqdwdfx77c4"
-path="res://.godot/imported/loligo.glb-c00b7695a970ae2398d3801b1261640c.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/loligo/loligo.glb"
-dest_files=["res://.godot/imported/loligo.glb-c00b7695a970ae2398d3801b1261640c.scn"]
 
 [params]
 

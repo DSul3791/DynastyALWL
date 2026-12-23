@@ -825,6 +825,7 @@ func _ready() -> void:
 	town_work.water_depth = func(pos): return items.water_depth_at.call(pos) if items.water_depth_at.is_valid() else 0.0
 	town_work.roster_changed = func(): net.npc_roster.rpc(npcs.roster())   # new staff: every client hears the roster again (rare: once per hiring)
 	npcs.town_plan = func(npc): return town_work.plan(npc)
+	town_work.plan_every_ms = 50   # Tom's and Pax's planning at 20 Hz, not every frame (perf audit 22 Dec 2026: ~1 ms a town a frame)
 	town_work.setup(store_dir)
 	tribes = TribesScript.new()
 	tribes.items = items

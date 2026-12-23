@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c3o7su6wjyi13"
-path="res://.godot/imported/monoceros.glb-e26b0ed7a0a1f08aa85f5be4895554a3.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/monoceros/monoceros.glb"
-dest_files=["res://.godot/imported/monoceros.glb-e26b0ed7a0a1f08aa85f5be4895554a3.scn"]
 
 [params]
 

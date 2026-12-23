@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b6dv8pykehpnj"
-path="res://.godot/imported/ocean_sunfish.glb-3808e6d25fa23b566be8e88a7ba52aca.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/ocean_sunfish/ocean_sunfish.glb"
-dest_files=["res://.godot/imported/ocean_sunfish.glb-3808e6d25fa23b566be8e88a7ba52aca.scn"]
 
 [params]
 

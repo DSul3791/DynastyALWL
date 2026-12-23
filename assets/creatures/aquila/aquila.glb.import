@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bhk1dhdmxq2m5"
-path="res://.godot/imported/aquila.glb-343b316eb8c99a7c837b456c6c97e763.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/aquila/aquila.glb"
-dest_files=["res://.godot/imported/aquila.glb-343b316eb8c99a7c837b456c6c97e763.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dww4vw7sss12y"
-path="res://.godot/imported/sea_bass_Image_1.jpg-e9ea034c30257a169b246be1e8b4c34a.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "069147bf59466d783733647a9da98e05"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/sea_bass/sea_bass_Image_1.jpg"
-dest_files=["res://.godot/imported/sea_bass_Image_1.jpg-e9ea034c30257a169b246be1e8b4c34a.ctex"]
 
 [params]
 

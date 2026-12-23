@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://crr6h3ntkl8vg"
-path="res://.godot/imported/red_snapper.glb-28c3aa8c9cbbe5be439583b9ede004e6.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/red_snapper/red_snapper.glb"
-dest_files=["res://.godot/imported/red_snapper.glb-28c3aa8c9cbbe5be439583b9ede004e6.scn"]
 
 [params]
 

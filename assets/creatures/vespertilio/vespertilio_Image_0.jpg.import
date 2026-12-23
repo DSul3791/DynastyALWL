@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1wpde5jwamuu"
-path="res://.godot/imported/vespertilio_Image_0.jpg-5b30ebec9ecc9692ed483c96f15002d0.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "30c2870fe7f4b6988d077c4fdcd82d4b"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/vespertilio/vespertilio_Image_0.jpg"
-dest_files=["res://.godot/imported/vespertilio_Image_0.jpg-5b30ebec9ecc9692ed483c96f15002d0.ctex"]
 
 [params]
 

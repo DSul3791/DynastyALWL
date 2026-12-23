@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bvy4syp3s5um"
-path="res://.godot/imported/Hair_SlickedBack.glb-c0e88ed0cc9396a9d283bb277eb750fd.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/character/Hair/Hair_SlickedBack.glb"
-dest_files=["res://.godot/imported/Hair_SlickedBack.glb-c0e88ed0cc9396a9d283bb277eb750fd.scn"]
 
 [params]
 

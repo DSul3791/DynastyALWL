@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bjy7rgpmw8552"
-path="res://.godot/imported/ghost_m_monk.glb-b6568f1cac3b3e2037670bb07ac857c3.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/character/Ghosts/ghost_m_monk.glb"
-dest_files=["res://.godot/imported/ghost_m_monk.glb-b6568f1cac3b3e2037670bb07ac857c3.scn"]
 
 [params]
 

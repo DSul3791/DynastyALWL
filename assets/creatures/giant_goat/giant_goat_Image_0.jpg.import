@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://5k3gvbu8t227"
-path="res://.godot/imported/giant_goat_Image_0.jpg-433a689479322d7c242b5604d1a547a6.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "7dce7049bdbb4dab642a608aa16c56b5"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/giant_goat/giant_goat_Image_0.jpg"
-dest_files=["res://.godot/imported/giant_goat_Image_0.jpg-433a689479322d7c242b5604d1a547a6.ctex"]
 
 [params]
 

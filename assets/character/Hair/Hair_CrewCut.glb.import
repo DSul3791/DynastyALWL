@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://wdhmritmccy0"
-path="res://.godot/imported/Hair_CrewCut.glb-cb0acc92f741afdbf2bdbfc9813ec9e1.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/character/Hair/Hair_CrewCut.glb"
-dest_files=["res://.godot/imported/Hair_CrewCut.glb-cb0acc92f741afdbf2bdbfc9813ec9e1.scn"]
 
 [params]
 

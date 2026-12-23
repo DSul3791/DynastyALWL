@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c5lxsij540ybs"
-path="res://.godot/imported/silver_dragon_rest_Image_1.jpg-17525e4966c00725e2dd7057dc6dc787.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "a72c18c5554a962b7ff60cb0abf49a2f"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/silver_dragon/silver_dragon_rest_Image_1.jpg"
-dest_files=["res://.godot/imported/silver_dragon_rest_Image_1.jpg-17525e4966c00725e2dd7057dc6dc787.ctex"]
 
 [params]
 

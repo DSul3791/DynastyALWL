@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://d11mn6wn5ap4i"
-path="res://.godot/imported/sheep.glb-271f6e52ba7905a49dcb9e4b9119a76e.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/sheep/sheep.glb"
-dest_files=["res://.godot/imported/sheep.glb-271f6e52ba7905a49dcb9e4b9119a76e.scn"]
 
 [params]
 

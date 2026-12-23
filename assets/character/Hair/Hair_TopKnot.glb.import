@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dhqprpvek4d1r"
-path="res://.godot/imported/Hair_TopKnot.glb-21bafdcfad163fe2fb14ea0289ac71f1.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/character/Hair/Hair_TopKnot.glb"
-dest_files=["res://.godot/imported/Hair_TopKnot.glb-21bafdcfad163fe2fb14ea0289ac71f1.scn"]
 
 [params]
 

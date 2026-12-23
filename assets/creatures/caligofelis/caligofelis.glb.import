@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dim8juneuw7lg"
-path="res://.godot/imported/caligofelis.glb-b05118eb1ec1a1c633b2a819fbabf6ea.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/caligofelis/caligofelis.glb"
-dest_files=["res://.godot/imported/caligofelis.glb-b05118eb1ec1a1c633b2a819fbabf6ea.scn"]
 
 [params]
 

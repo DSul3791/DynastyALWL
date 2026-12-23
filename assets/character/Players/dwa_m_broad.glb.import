@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dk1mohioxgp1k"
-path="res://.godot/imported/dwa_m_broad.glb-69d58fae043e47b01f704311af608842.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/character/Players/dwa_m_broad.glb"
-dest_files=["res://.godot/imported/dwa_m_broad.glb-69d58fae043e47b01f704311af608842.scn"]
 
 [params]
 

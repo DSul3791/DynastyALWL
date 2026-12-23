@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://mipylb2xqy5d"
-path="res://.godot/imported/cygnus.glb-b94221e7c7514edfaa8ba134bca7bbdd.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/cygnus/cygnus.glb"
-dest_files=["res://.godot/imported/cygnus.glb-b94221e7c7514edfaa8ba134bca7bbdd.scn"]
 
 [params]
 

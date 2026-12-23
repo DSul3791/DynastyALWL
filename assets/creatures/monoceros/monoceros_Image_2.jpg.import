@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c27g42jm14o6"
-path="res://.godot/imported/monoceros_Image_2.jpg-5785adb6bd38e8f6851292ff29cb9233.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "a419ac245a8b234762680ba199c49352"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/monoceros/monoceros_Image_2.jpg"
-dest_files=["res://.godot/imported/monoceros_Image_2.jpg-5785adb6bd38e8f6851292ff29cb9233.ctex"]
 
 [params]
 

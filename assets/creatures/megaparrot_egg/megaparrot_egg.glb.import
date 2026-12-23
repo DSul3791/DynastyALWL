@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cpg6ycgbjwwxg"
-path="res://.godot/imported/megaparrot_egg.glb-67fa57e1479d0e16564561a616216cab.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/megaparrot_egg/megaparrot_egg.glb"
-dest_files=["res://.godot/imported/megaparrot_egg.glb-67fa57e1479d0e16564561a616216cab.scn"]
 
 [params]
 

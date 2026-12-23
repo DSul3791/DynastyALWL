@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://baaqfx7we45lx"
-path="res://.godot/imported/anguilla.glb-e07cf38b6e7fb75bc0d3f279f3875a72.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/anguilla/anguilla.glb"
-dest_files=["res://.godot/imported/anguilla.glb-e07cf38b6e7fb75bc0d3f279f3875a72.scn"]
 
 [params]
 

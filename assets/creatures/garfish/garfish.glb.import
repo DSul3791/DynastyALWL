@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bl3vyhpwi8ovp"
-path="res://.godot/imported/garfish.glb-86534caa36c9dd77ccb1aecc3a4d7aea.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/garfish/garfish.glb"
-dest_files=["res://.godot/imported/garfish.glb-86534caa36c9dd77ccb1aecc3a4d7aea.scn"]
 
 [params]
 

@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cmlteq7fsmnbb"
-path="res://.godot/imported/lobster_Image_2.jpg-74953c1451fce5b8b02bf3ca11d5bd5c.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "fb204ce0e6353329dbba6c7e12e0c4a4"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/lobster/lobster_Image_2.jpg"
-dest_files=["res://.godot/imported/lobster_Image_2.jpg-74953c1451fce5b8b02bf3ca11d5bd5c.ctex"]
 
 [params]
 

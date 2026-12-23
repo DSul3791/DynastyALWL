@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://i1w75qo0fm8m"
-path="res://.godot/imported/Hair_SingleBraid.glb-52d491287e4778c6cd93b386991a589b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/character/Hair/Hair_SingleBraid.glb"
-dest_files=["res://.godot/imported/Hair_SingleBraid.glb-52d491287e4778c6cd93b386991a589b.scn"]
 
 [params]
 

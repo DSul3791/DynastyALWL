@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cetqaplhmwivw"
-path="res://.godot/imported/flounder.glb-1ef18370302ffc1cf4791dca1efd98ff.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/flounder/flounder.glb"
-dest_files=["res://.godot/imported/flounder.glb-1ef18370302ffc1cf4791dca1efd98ff.scn"]
 
 [params]
 

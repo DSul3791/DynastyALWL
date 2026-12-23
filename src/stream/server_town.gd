@@ -58,6 +58,12 @@ var _dirty: bool = false
 var _roster_due: bool = false        # a worker's held tool changed (plan): the roster goes to every client at the next tick
 var _roster_ms: int = -1000000       # Time.get_ticks_msec() of the last roster push for held tools
 var _saved_ms: int = -1000000   # Time.get_ticks_msec() of the last save (_save_soon)
+# Perf audit 22 Dec 2026 (cloud, the r2768a town of 16 staff, no players): _hire_next took about 1 ms every server frame (144 ms a second at
+# 145 fps, 70% of the town's tick); it holds the hires and Pax's planning ladder, which need no more than the NPCs' own 10 to 20 Hz. Its
+# "a tick" paces (one spot a tick, seek_every_ticks) are then paced by this rate, not by the server's frame rate. 0 (tests that call tick
+# in a loop): every tick plans, as before. The server sets 50 (20 Hz).
+var plan_every_ms: int = 0
+var _plan_next_ms: int = 0
 var _done_map: Dictionary = {}     # order id -> done, for one take_order call (_done)
 var _in_take: bool = false         # inside take_order: _roads_done and the carts out are read once a call (_board_memo)
 var _board_memo: Dictionary = {}   # "roads" / "carts" -> the answer, for one take_order call (a mature board: each land order scanned the whole board)
@@ -1948,8 +1954,14 @@ func tick(_delta: float) -> void:
 	var now: float = _now()
 	var today: int = _day(now)
 
+	var plan_now: bool = plan_every_ms <= 0 or Time.get_ticks_msec() >= _plan_next_ms   # on the server: Tom's and Pax's decisions every plan_every_ms, not every frame
+
+	if plan_now:
+		_plan_next_ms = Time.get_ticks_msec() + plan_every_ms
+
 	for t in towns:
-		_hire_next(t, now)
+		if plan_now:
+			_hire_next(t, now)
 		feed_inn_rows(t)   # the inn keeps no days off
 
 		_shelves_first(t)

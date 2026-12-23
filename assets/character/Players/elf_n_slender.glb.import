@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://b7qj3nxk5bmew"
-path="res://.godot/imported/elf_n_slender.glb-3cf32711a3e81fc23b47e14f12aa8c8b.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/character/Players/elf_n_slender.glb"
-dest_files=["res://.godot/imported/elf_n_slender.glb-3cf32711a3e81fc23b47e14f12aa8c8b.scn"]
 
 [params]
 

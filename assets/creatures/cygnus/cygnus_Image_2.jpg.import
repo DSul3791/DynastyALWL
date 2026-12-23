@@ -3,10 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d31i5l3k2bgqb"
-path="res://.godot/imported/cygnus_Image_2.jpg-218fd22d3716331772af41aa95f64552.ctex"
-metadata={
-"vram_texture": false
-}
+valid=false
 generator_parameters={
 "md5": "de6f4d6c054a8a3b1e5fc146bfb3bb65"
 }
@@ -14,7 +11,6 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/creatures/cygnus/cygnus_Image_2.jpg"
-dest_files=["res://.godot/imported/cygnus_Image_2.jpg-218fd22d3716331772af41aa95f64552.ctex"]
 
 [params]
 

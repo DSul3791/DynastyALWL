@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://bbw6rdwp4j0jp"
-path="res://.godot/imported/halibut.glb-7d4b9223bce6843928408cece9264498.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/halibut/halibut.glb"
-dest_files=["res://.godot/imported/halibut.glb-7d4b9223bce6843928408cece9264498.scn"]
 
 [params]
 

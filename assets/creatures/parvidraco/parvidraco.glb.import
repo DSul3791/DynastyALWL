@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://ccyeo0vkax0fg"
-path="res://.godot/imported/parvidraco.glb-6b07c26eb397a42c33e8c0ea1469af25.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/parvidraco/parvidraco.glb"
-dest_files=["res://.godot/imported/parvidraco.glb-6b07c26eb397a42c33e8c0ea1469af25.scn"]
 
 [params]
 

@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dsbo2ck00fgw"
-path="res://.godot/imported/lobster.glb-d282cb92d42ec135a4c9bf8b3891958a.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/lobster/lobster.glb"
-dest_files=["res://.godot/imported/lobster.glb-d282cb92d42ec135a4c9bf8b3891958a.scn"]
 
 [params]
 

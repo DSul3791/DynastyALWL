@@ -4,12 +4,11 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cahv1divixkmt"
-path="res://.godot/imported/hippocampus.glb-d9189b0a90b1eb7e9888f99cb4a9696d.scn"
+valid=false
 
 [deps]
 
 source_file="res://assets/creatures/hippocampus/hippocampus.glb"
-dest_files=["res://.godot/imported/hippocampus.glb-d9189b0a90b1eb7e9888f99cb4a9696d.scn"]
 
 [params]
 
