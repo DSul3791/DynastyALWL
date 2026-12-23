@@ -1571,7 +1571,7 @@ func lay_down_shoulder(peer: int, at: Vector3 = Vector3.ZERO, aim: int = 0) -> b
 	var number: int = inv.numbers[slot]
 
 	if _join_aimed_log(peer, number, 1, aim, inv.inst_of(slot)) == 0:   # the reticle on a log or pile of its kind: it goes onto it
-		drop_in_world(number, 1, spot, 0, 0.0, NAN, NAN, "", inv.inst_of(slot))
+		drop_in_world(number, 1, spot, 0, 0.0, NAN, NAN, key_of(peer), inv.inst_of(slot))   # by the player: a town crew never hauls it off (multiplayer audit 23 Dec 2026)
 
 	var before: Array = _snapshot(inv)
 	inv.take_from_slot(slot, 1)
@@ -17832,7 +17832,7 @@ func _saw_trunk(peer: int, inv, id: int, feet: int) -> void:
 		_refile(id)
 		_dirty = true
 
-	drop_in_world(int(it.get("of", table.number_of("log"))), 1, _settled_loose(piece_at), 0, 0.0, float(it.get("rot_y", 0.0)), float(it["girth"]) if it.has("girth") else NAN)
+	drop_in_world(int(it.get("of", table.number_of("log"))), 1, _settled_loose(piece_at), 0, 0.0, float(it.get("rot_y", 0.0)), float(it["girth"]) if it.has("girth") else NAN, key_of(peer))   # sawn by the player: theirs, not the town crew's
 	_say(peer, "You saw off a %d ft log." % (12 if feet == 12 else 8) if _items.has(id) else "You saw off the last log of the trunk.")
 	save_soon([id])
 
