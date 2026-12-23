@@ -6,6 +6,8 @@ extends RefCounted
 # throws two dice through their own luck, the high total takes both stakes, a tie gives each back. The result goes to both players and to
 # every other player within hear_m. No tick: an old offer is dropped when someone next opens the page. No daily limit: the copper only moves
 # between players. ServerDialogue owns this and routes the "dice:" ids here (talk, peer_left).
+# Slice 3b (plan section 12 row 2): while a player's offer is open, a townsman seated at the inn this evening (TownEvening) within npc_m of
+# the table and with the stake in his purse is shown: "Ask <name> to play". He stakes from his purse; his throw is luck-exempt.
 # shortcut: offers live in memory; a server stop forgets them (no coin is held by an offer, so nothing is lost).
 
 const LABEL := "Dice table"
@@ -80,6 +82,8 @@ func talk(dlg, peer: int, talk_id: String, choice: int) -> void:
 			_end(dlg, peer, id, "That offer is gone.")   # someone joined and the game was played, or it ran out
 	elif str(act[0]) == "join":
 		_join(dlg, peer, id, int(act[1]), str(act[2]))
+	elif str(act[0]) == "townsman":
+		_townsman_join(dlg, peer, id, int(act[1]), str(act[2]))
 	else:
 		_end(dlg, peer, id, "")
 
@@ -101,6 +105,11 @@ func _show(dlg, peer: int, id: int) -> void:
 		text = "You offer a game for %d copper. Stay at the table: a player can join for %d s." % [int(offer["stake"]), int(cfg().get("offer_s", 60))]
 		acts.append(["take_back", 0])
 		choices.append("Take back my offer")
+		var npc_id: String = _townsman(dlg, id, int(offer["stake"]))
+
+		if npc_id != "":
+			acts.append(["townsman", int(offer["stake"]), npc_id])
+			choices.append("Ask %s to play" % str(dlg.npcs.npcs[npc_id]["name"]))
 	else:
 		text = "%s offers a game of dice for %d copper. Two dice each, the high total takes both stakes." % [str(offer["name"]), int(offer["stake"])]
 		acts.append(["join", int(offer["stake"]), str(offer["key"])])
@@ -194,6 +203,71 @@ func _join(dlg, peer: int, id: int, stake: int, offer_key: String) -> void:
 func _note_win(dlg, peer: int, copper: int) -> void:
 	if dlg.get("inn_week") != null:
 		dlg.inn_week.note_win(dlg.items, peer, copper)
+
+
+# The nearest townsman seated at the inn this evening within npc_m of table `id`, with `stake` in his purse; "" = none.
+func _townsman(dlg, id: int, stake: int) -> String:
+	if dlg.get("town") == null or dlg.town == null or dlg.get("inn_cards") == null:
+		return ""
+
+	var spot: Variant = dlg.items.item_pos_of(id)
+
+	if spot == null:
+		return ""
+
+	var best: String = ""
+	var best_d: float = float(cfg().get("npc_m", 6.0))
+
+	for held in dlg.town.evening_seats.values():
+		for npc_id in (held as Dictionary).values():
+			var npc: Dictionary = dlg.npcs.npcs.get(str(npc_id), {})
+
+			if npc.is_empty() or int(dlg.inn_cards.purse(dlg, str(npc_id))) < stake:
+				continue
+
+			var d: float = Vector2(npc["pos"].x - spot.x, npc["pos"].z - spot.z).length()
+
+			if d <= best_d:
+				best_d = d
+				best = str(npc_id)
+
+	return best
+
+
+# The townsman takes the player's open offer: both stakes, both throw, the high total takes both. The player's throw goes through luck.
+func _townsman_join(dlg, peer: int, id: int, stake: int, npc_id: String) -> void:
+	var items = dlg.items
+	var offer: Dictionary = _offers.get(id, {})
+
+	if offer.is_empty() or str(offer["key"]) != str(items.key_of(peer)) or int(offer["stake"]) != stake or _townsman(dlg, id, stake) != npc_id:
+		_end(dlg, peer, id, "That offer is gone.")
+		return
+
+	if not items.take_coins(peer, stake):
+		_end(dlg, peer, id, "Come back with %d copper for the stake." % stake)
+		return
+
+	_offers.erase(id)
+	dlg.inn_cards._pay_npc(dlg, npc_id, -stake)
+	var name: String = str(dlg.npcs.npcs[npc_id]["name"])
+	var mine: int = int(items.roll_amount(peer, rng, 1, 6)) + int(items.roll_amount(peer, rng, 1, 6))
+	var his: int = rng.randi_range(1, 6) + rng.randi_range(1, 6)   # luck-exempt: a townsman's own throw
+	var line: String = "Dice: %s throws %d, %s throws %d." % [str(offer["name"]), mine, name, his]
+
+	if mine > his:
+		items.add_coins(peer, stake * 2, "reward")
+		_note_win(dlg, peer, stake)
+		line += " %s wins %d copper." % [str(offer["name"]), stake]
+	elif his > mine:
+		dlg.inn_cards._pay_npc(dlg, npc_id, stake * 2)
+		line += " %s wins %d copper." % [name, stake]
+	else:
+		items.add_coins(peer, stake, "reward")
+		dlg.inn_cards._pay_npc(dlg, npc_id, stake)
+		line += " A tie: each keeps the stake."
+
+	_tell_near(items, id, line)
+	_end(dlg, peer, id, line)
 
 
 # The result as a feed line to every player within hear_m of the table (both players too: the offerer's window may be closed).

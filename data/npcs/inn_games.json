@@ -4,6 +4,7 @@
 	"offer_s": 60,
 	"table_m": 4.5,
 	"hear_m": 15,
+	"npc_m": 6,
 	"cards": {
 		"note": "Slice 3b (src/stream/inn_cards.gd): Twenty-one and dice with a townsman seated at the inn in the evening (TownEvening). Cards 1 to 10; over bust loses at once; the townsman draws to npc_stand. His stake comes from his purse. A hand left hand_s seconds is played out as Stand. Coordinator picks, open to Dave.",
 		"stakes": [1, 5, 10],

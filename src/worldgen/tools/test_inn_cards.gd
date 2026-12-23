@@ -7,6 +7,7 @@ extends SceneTree
 
 const InnCardsScript := preload("res://src/stream/inn_cards.gd")
 const InnWeekScript := preload("res://src/stream/inn_week.gd")
+const InnGamesScript := preload("res://src/stream/inn_games.gd")
 
 var failures: int = 0
 
@@ -32,6 +33,12 @@ class FakeItems:
 
 	func _shown_name(_peer: int) -> String:
 		return "Ada"
+
+	func item_pos_of(_id: int) -> Variant:
+		return Vector3.ZERO
+
+	func position_of(_peer: int) -> Variant:
+		return Vector3.ZERO
 
 	func roll_amount(_peer: int, rng: RandomNumberGenerator, lo: int, hi: int) -> int:
 		lucky_calls += 1
@@ -71,7 +78,7 @@ class FakeTown:
 
 class FakeNpcs:
 	extends RefCounted
-	var npcs: Dictionary = {"tomas": {"name": "Tomas", "voice": "tomas"}}
+	var npcs: Dictionary = {"tomas": {"name": "Tomas", "voice": "tomas", "pos": Vector3(2, 0, 0)}}
 
 
 class FakeDlg:
@@ -80,6 +87,8 @@ class FakeDlg:
 	var town: FakeTown = FakeTown.new()
 	var npcs: FakeNpcs = FakeNpcs.new()
 	var inn_week = InnWeekScript.new()   # no folder: nothing saved
+	var inn_cards = null   # set by the test (inn_games.gd reads the townsman's purse through it)
+	var send_say: Callable   # not set: inn_games.gd pages go nowhere
 	var said: Array = []   # [text, choices, ends]
 
 	func _say(_peer: int, _npc: Dictionary, text: String, _voice: String, choices: Array, ends: bool) -> void:
@@ -256,6 +265,28 @@ func _init() -> void:
 	cards.pick(dlg, 7, "tomas", choice_of(dlg, "1 copper."))
 	cards.settle_all(dlg)
 	check(not cards.active(7, "tomas") and dlg.items.copper + int(dlg.town.staff["tomas"]["purse"]) == 100, "server close: the open hand is played out, no copper lost")
+
+	# A townsman seated near a table takes a player's open dice offer (inn_games.gd).
+	var games = InnGamesScript.new()
+	dlg.inn_cards = cards
+	dlg.town.staff["tomas"]["purse"] = 50
+	dlg.items.copper = 50
+	dlg.items._peer_key = {7: "p_a"}
+	games._offers[5] = {"key": "p_a", "peer": 7, "name": "Ada", "stake": 5, "until": Time.get_ticks_msec() + 60000}
+	check(games._townsman(dlg, 5, 5) == "tomas", "a seated townsman 2 m from the table with the stake in his purse is offered")
+	check(games._townsman(dlg, 5, 60) == "", "his purse short of the stake: not offered")
+	dlg.npcs.npcs["tomas"]["pos"] = Vector3(20, 0, 0)
+	check(games._townsman(dlg, 5, 5) == "", "too far from the table: not offered")
+	dlg.npcs.npcs["tomas"]["pos"] = Vector3(2, 0, 0)
+	var heard: int = dlg.items.notices.size()
+	games._townsman_join(dlg, 7, 5, 5, "tomas")
+	check(not games._offers.has(5) and dlg.items.copper + int(dlg.town.staff["tomas"]["purse"]) == 100 and dlg.items.notices.size() == heard + 1, "he joins: the game is played, no copper made or lost, the table hears it")
+	games._townsman_join(dlg, 7, 5, 5, "tomas")
+	check(dlg.items.copper + int(dlg.town.staff["tomas"]["purse"]) == 100, "the offer is gone: a second ask moves nothing")
+	dlg.town.evening_seats = {}
+	games._offers[5] = {"key": "p_a", "peer": 7, "name": "Ada", "stake": 5, "until": Time.get_ticks_msec() + 60000}
+	check(games._townsman(dlg, 5, 5) == "", "not seated this evening: not offered")
+	dlg.town.evening_seats = {"t1": {0: "tomas"}}
 
 	# Good night ends the talk.
 	cards.open(dlg, 7, "p_a", "tomas")
