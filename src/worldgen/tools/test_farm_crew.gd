@@ -104,7 +104,7 @@ func _init() -> void:
 
 	var stand0: Vector2 = town._farm_stand(job)
 
-	for _w in 3:   # from the last block he tilled he walks to the first empty square metre, then sows
+	for _w in 3:   # a walk first when no empty square metre is in reach, then the sowing
 		stand0 = town._farm_stand(job)
 		town._farm_step(t, job)
 
@@ -162,8 +162,7 @@ func _init() -> void:
 	check(int(job.get("harvested", 0)) == 200, "all 200 square metres harvested (%d)" % int(job.get("harvested", 0)))
 	var sickle_left: float = float((town.staff["town_9_npc9"]["tools"] as Array).filter(func(tool): return str(tool["class"]) == "sickle")[0]["uses"])
 
-	if items.has_method("crew_harvest_tool"):   # the server_items part (owner commit)
-		check(sickle_left < 1100.0 and sickle_left >= 1100.0 - 60.0 and int(carried.get("worm", 0)) > 0, "the sickle wears one swing a harvest step; worms from the field, as a player's (%.0f left, %d worms)" % [sickle_left, int(carried.get("worm", 0))])
+	check(items.has_method("crew_harvest_tool") and sickle_left < 1100.0 and sickle_left >= 1100.0 - 60.0 and int(carried.get("worm", 0)) > 0, "the sickle wears one swing a harvest step; worms from the field, as a player's (%.0f left, %d worms)" % [sickle_left, int(carried.get("worm", 0))])
 	check(int(carried.get("turnip", 0)) > 0 and int(carried.get("straw", 0)) > 0, "turnips and straw carried to the yard (%s)" % str(carried))
 	check(int(carried.get("wheat_sheaf", 0)) == 0 and int(carried.get("wheat", 0)) > 0, "the sheaves are threshed by hand; the spare grain is carried (%d sheaves)" % int(carried.get("wheat_sheaf", 0)))
 	check(int(job["stock"].get("turnip_seeds", 0)) >= 3000 and int(job["stock"].get("wheat", 0)) >= 6400, "seed and grain kept for the next sowing (%s)" % str(job["stock"]))
