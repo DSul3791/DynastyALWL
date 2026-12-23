@@ -108,8 +108,8 @@
 	},
 	"keep_m": 15.0,
 	"area": {
-		"circles": [[58400.0, 71225.0, 23.0], [58400.0, 71280.0, 10.0]],
-		"note": "The ground the camp takes, as circles [x, z, radius m] (keep-world risk R1, 22 Dec 2026: a camp moved in a kept world must never stand on a player's build). The first holds the fire's keep_m, Hob's wagon with its clear_m and every caravan wagon with its half length and caravan keep_m; the second holds the town markers block (markers.json beds, chairs, posts, table, square, shelters). test_npc_camp checks that every camp spot lies inside. tools/deploy_release.ps1 -World Keep -DryRun reads these circles from the release clone and stops the deploy when a player structure (not a carcass or remains) in the live world stands inside one. Move the circles with the camp."
+		"circles": [[58400.0, 71225.0, 23.0], [58400.0, 71280.0, 10.0], [61284.0, 66444.0, 12.0]],
+		"note": "The ground the camp takes, as circles [x, z, radius m] (keep-world risk R1, 22 Dec 2026: a camp moved in a kept world must never stand on a player's build). The first holds the fire's keep_m, Hob's wagon with its clear_m and every caravan wagon with its half length and caravan keep_m; the second holds the town markers block (markers.json beds, chairs, posts, table, square, shelters). test_npc_camp checks that every camp spot lies inside. tools/deploy_release.ps1 -World Keep -DryRun reads these circles from the release clone and stops the deploy when a player structure (not a carcass or remains) in the live world stands inside one. Move the circles with the camp. The third holds Corwin's port markers (G12 boat trade, markers with port true)."
 	},
 	"trodden": {
 		"radius_m": 18.0,

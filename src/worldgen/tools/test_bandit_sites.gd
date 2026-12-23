@@ -58,6 +58,7 @@ func _init() -> void:
 	_toll_switch()
 	_toll_at_fire()
 	_robbery()
+	_wagon_toll()
 	_guard_names()
 	print("bandit sites: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
@@ -1470,6 +1471,145 @@ func _toll_switch() -> void:
 	walk.call(2)
 	check(asked.size() == open_at + 1 and str(asked.back()[2]) == "", "the toll's bandits gone: his window closes")
 	check(b.toll_answer(3, late, 0) and taken.size() == 1, "a late answer takes nothing")
+
+
+# The town ore wagon (town_caravan.gd, Caravan guard): a camp near the wagon's line is found; its walkers ask the wagon's guard a toll the
+# town purse pays; refused, they charge him, and a blow to the floor loses the fight without robbing him; the charge over, he won.
+func _wagon_toll() -> void:
+	clock[0] = 1800000.0
+	var b: BanditsScript = _sites()
+	b.cfg["robbery"]["enabled"] = true
+	var animals = AnimalsScript.new()
+	animals.ground_height = func(_x, _z): return 50.0
+	animals.blocked = func(_x, _z): return false
+	animals.player_positions = func(): return []
+	animals.setup()
+	animals.traits = false
+	b.animals = animals
+	animals.bandit_camps = b
+	var cell: Vector2i = _cell_with_site(b, 300)
+	var spot: Vector2 = b.candidate(cell)
+	b.sites[cell] = {"x": spot.x, "z": spot.y, "woke": clock[0], "points": 40.0, "levels": [1, 2], "horses": 0, "road": [spot.x + 40.0, spot.y]}
+	b.lay_camp = func(_camp_key, _camp_fire, _camp_lean_tos, _camp_old, _camp_tracks, _camp_tracks_at): return [900]
+	b.laid_still = func(_ids): return true
+	var asked: Array = []
+	var said: Array = []
+	var taken: Array = []
+	var robbed: Array = []
+	var ends: Array = []
+	b.ask = func(peer, talk_id, _name, text, choices): asked.append([peer, talk_id, text, choices])
+	b.tell = func(_peer, text): said.append(str(text))
+	b.key_of = func(_peer): return "guard"
+	b.take_coins = func(payer, want):
+		taken.append([payer, want])
+		return true
+	b.rob_player = func(victim, stacks):
+		robbed.append([victim, stacks])
+		return []
+	var fire: Vector2 = b.layout(cell)["fire"]
+	var w: Dictionary = b.wagon_watch(fire + Vector2(-500.0, 100.0), fire + Vector2(500.0, 100.0), 150.0)
+	check(w.get("cell", []) == [cell.x, cell.y] and int(w.get("copper", 0)) == int(b.cfg["toll"]["copper_per_level"]) * 2, "wagon_watch: a camp by the wagon's line, its walker toll by the top level (%s)" % str(w))
+	check(b.wagon_watch(fire + Vector2(-500.0, 400.0), fire + Vector2(500.0, 400.0), 150.0).is_empty(), "wagon_watch: no camp near the line")
+	var guard: Vector3 = Vector3(fire.x, 50.0, fire.y + 100.0)   # off the camp's road point: no walker's toll of his own
+	var players: Array = [{"peer": 5, "pos": guard}]
+	animals.big_game.player_info = func(): return players
+	var walk: Callable = func(seconds: int) -> void:
+		for n in seconds:
+			b.camp_tick(1.0, [players[0]["pos"]])
+
+			for a in animals.animals.values():
+				for q in 4:
+					b.step(a, 0.25)
+
+	walk.call(5)
+	var bandits: Array = animals.animals.values().filter(func(m): return m["sp"] == "bandit")
+	check(bandits.size() == 2 and asked.is_empty(), "the camp's bandits are there; the guard off the road is asked nothing")
+	var done: Callable = func(result): ends.append(result)
+	var until_asked: Callable = func() -> void:
+		var n0: int = asked.size()
+
+		for k in 40:
+			if asked.size() > n0:
+				return
+
+			walk.call(1)
+	var calm: Callable = func() -> void:
+		for m in bandits:
+			m["state"] = AnimalsScript.GRAZE
+			m["cool"] = 0.0
+			m.erase("guard_fight")
+
+	# Paid from the town purse.
+	check(b.wagon_toll(5, [cell.x, cell.y], 40, done), "wagon_toll sends the walkers")
+	check(not b.wagon_toll(5, [cell.x, cell.y], 40, done), "not a second toll on the same guard")
+	walk.call(40)
+	check(asked.size() == 1 and str(asked[0][2]).contains("wagon") and str(asked[0][3][0]).contains("town purse"), "the guard is asked the wagon toll (%s)" % str(asked))
+	b.toll_answer(5, str(asked[0][1]), 0)
+	check(ends == ["paid"] and taken.is_empty(), "paid: the town's purse, not his (%s)" % str(ends))
+
+	# Refused and lost: no robbery.
+	b.wagon_toll(5, [cell.x, cell.y], 40, done)
+	until_asked.call()
+	b.toll_answer(5, str(asked.filter(func(q): return str(q[2]) != "").back()[1]), 1)
+	var fighters: Array = bandits.filter(func(m): return m.has("guard_fight"))
+	check(not fighters.is_empty() and bandits.all(func(m): return not m.has("robbing")), "refused: they charge the guard, not to rob him")
+	b.struck(fighters[0], 5, "maimed")
+	check(ends == ["paid", "lost"] and robbed.is_empty(), "the guard at the floor: the fight is lost, his pack untouched (%s)" % str(ends))
+
+	# Refused: a charge over with them still standing is no win; badly hurt, they flee: won.
+	calm.call()
+	b.wagon_toll(5, [cell.x, cell.y], 40, done)
+	until_asked.call()
+	b.toll_answer(5, str(asked.filter(func(q): return str(q[2]) != "").back()[1]), 1)
+	calm.call()
+	walk.call(3)
+	check(ends == ["paid", "lost"], "a charge over, the bandits still standing: the fight goes on (%s)" % str(ends))
+
+	for m in bandits:
+		m["hp_max"] = float(m.get("hp_max", m["hp"]))
+		m["wound"] = true
+		m["hp"] = 1.0
+
+	walk.call(2)
+	check(ends == ["paid", "lost", "won"], "badly hurt, they flee: won (%s)" % str(ends))
+
+	# The guard strikes first, after the ask: the fight is on (not a free win); the guard at the floor loses it.
+	for m in bandits:
+		m["wound"] = false
+		m["hp"] = float(m["hp_max"])
+
+	calm.call()
+	b.wagon_toll(5, [cell.x, cell.y], 40, done)
+	until_asked.call()
+	var first: Dictionary = bandits.filter(func(m): return m.has("toll_peer"))[0]
+	animals.big_game.warn(first, guard, 0.8, true)
+	walk.call(1)
+	check(ends.size() == 3, "struck first: no free win (%s)" % str(ends))
+	b.struck(first, 5, "maimed")
+	check(ends.back() == "lost", "the fight he started, lost (%s)" % str(ends))
+
+	# Refused, then he runs from the fight: left (not a win when the bandits are unmade behind him).
+	calm.call()
+	b.wagon_toll(5, [cell.x, cell.y], 40, done)
+	until_asked.call()
+	b.toll_answer(5, str(asked.filter(func(q): return str(q[2]) != "").back()[1]), 1)
+	players[0]["pos"] = guard + Vector3(0.0, 0.0, float(b.cfg["toll"]["fight_leave_m"]) + 20.0)
+	walk.call(2)
+	check(ends.back() == "left", "he ran from the fight: left (%s)" % str(ends))
+	players[0]["pos"] = guard
+
+	# A guard with the wagon is asked no toll of his own by the camp's road.
+	calm.call()
+	b.wagon_guards([5], true)
+	var asked_n: int = asked.size()
+	players[0]["pos"] = Vector3(spot.x + 40.0, 50.0, spot.y)
+	walk.call(20)
+	check(asked.size() == asked_n, "a wagon guard by the camp road: no toll of his own")
+	b.wagon_guards([5], false)
+
+	# The lost cargo into the stash.
+	b.wagon_stash([cell.x, cell.y], [{"id": "copper_ore", "count": 10}])
+	check((b.sites[cell]["stash"] as Array).any(func(p): return str(p["id"]) == "copper_ore" and int(p["count"]) == 10), "wagon_stash: the cargo goes into the camp stash")
 
 
 # A camp with no player road near (one Edda names): the toll is asked of a player within camp_watch_m of its fire, by day only.

@@ -1,0 +1,7 @@
+{
+	"note": "NPC families, slice H1 (plan /mnt/project-files/design/NPC_FAMILIES_PLAN.md v5; Dave 20 Dec 2026: workers save pocket money, and with enough savings a worker can buy a house; a birth trait, Enterprising, sets how likely). Read by src/stream/town_family.gd. Once a pay day, after the wages and before the tool and shop step, each house still owed is checked: when its owner's purse holds the owed sum, the owner pays it off on a roll of enterprising / 100. A worker or miner with enterprising save_from or more whose house is still owed keeps his copper (no shop walk), unless he lacks a main tool. Town news lines (t.news: weddings, births, houses paid off) stay news_days game days (168 = 7 real days, so a weekly player still reads them); the board's Notices show the newest news_max. enterprising and family_name roll from their own seed (hash of id, founding time and key), so old saves get the same values on every load and _hire's roll order does not change. Numbers and names are the thread's picks, open to Dave.",
+	"save_from": 70,
+	"news_days": 168,
+	"news_max": 8,
+	"family_names": ["Miller", "Cole", "Thatcher", "Fletcher", "Cooper", "Wright", "Mason", "Fisher", "Baker", "Carter", "Tanner", "Weaver", "Hayward", "Brook", "Ashby", "Hollin", "Marsh", "Rowan", "Underhill", "Fenwick", "Holt", "Ford", "Hartley", "Wren", "Stone", "Barrow", "Kettle", "Moss", "Ridley", "Thorne"]
+}

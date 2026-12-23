@@ -61,6 +61,14 @@
 			"speed": 1.1,
 			"pitch": 1.25
 		},
+		"corwin": {
+			"note": "Corwin, port factor (G12 boat trade). PROVISIONAL, Claude's pick: every Kokoro v1.0 male voice is taken (inner voices keep their own, R-HUD-INNER-VOICE-HELLO), so a blend of two NPC voices, a lower pitch, on another island. Clips are rendered on Dave's PC with tools/gen_npc_voice.py (not yet rendered).",
+			"voice": "bm_george",
+			"blend": [["bm_george", 0.6], ["am_fenrir", 0.4]],
+			"lang": "en-gb",
+			"speed": 1.0,
+			"pitch": 0.95
+		},
 		"cadoc": {
 			"note": "Cadoc, hunter trainer of the caravan (Dave 5 Dec 2026, /mnt/project-files/trainers/CAST.md). Clips rendered 5 Dec 2026 with tools/gen_npc_voice.py (Kokoro v1.0).",
 			"voice": "am_onyx",

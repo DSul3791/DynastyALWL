@@ -1,0 +1,21 @@
+{
+	"npc": "corwin",
+	"note": "Corwin, port factor on the island north of the camp (G12 boat trade, fun-stuff/G12_BOAT_TRADE_PLAN.md). He buys goods brought over the sea at x port_mult (shops.json) and sells nothing. See hob.json for the format. Claude's lines, open to Dave.",
+	"barks": {
+		"greeting": ["Boats come, boats go. What have you brought?", "Ah, a sail. Come up the beach.", "You crossed in that? Show me the cargo."],
+		"farewell": ["Fair winds.", "Mind the weather on the way back.", "Come again with a full hold."],
+		"idle": ["The tide turns soon.", "Gulls know a storm before I do.", "Quiet day on the water."],
+		"complaint": ["Salt in every cut today. Not now.", "My back aches from the crates. Later.", "Too much sun on the sand. Come back soon.", "Bad sleep. The surf was loud.", "No haggling today. I am not well.", "Fever. Keep your distance.", "My head pounds like the surf.", "Not now. I ate a bad fish."],
+		"cooldown": ["One thing at a time.", "Slow down. I am still counting."],
+		"info": ["Goods are dear over here. I pay well for them.", "Anchor in a storm. The sea takes what is loose."]
+	},
+	"roots": [{"if": {"flag": "met"}, "node": "again"}, {"node": "first"}],
+	"nodes": {
+		"first": {"text": ["Corwin, factor of this landing. Goods are dear here, so I pay well for what boats bring. Anchor in a storm: the sea takes what is loose."], "effects": [{"set_flag": "met"}], "choices": [{"text": "What do you buy?", "goto": "wares"}, {"text": "Why pay more than Hob?", "goto": "why"}, {"text": "Goodbye.", "goto": "bye"}]},
+		"again": {"text": "$greeting", "choices": [{"text": "What do you buy?", "goto": "wares"}, {"text": "Why pay more than Hob?", "goto": "why"}, {"text": "Any advice for the crossing?", "goto": "sea"}, {"text": "Goodbye.", "goto": "bye"}]},
+		"wares": {"text": ["Almost anything that survives the crossing. Show me.", "Lay it out. I pay better than the camp."], "effects": [{"open_shop": true}], "choices": [{"text": "Anything else?", "goto": "again"}, {"text": "Goodbye.", "goto": "bye"}]},
+		"why": {"text": ["Nothing is made over here. Every good comes by boat, so every good is dear.", "Few sail this far. Those who do earn more for it."], "choices": [{"text": "Anything else?", "goto": "again"}, {"text": "Goodbye.", "goto": "bye"}]},
+		"sea": {"text": ["Drop the anchor when the waves break white. Under way in a storm, the sea takes cargo. At anchor, it takes nothing.", "A raft only runs before the wind. The canoe sails across it. Pick your day to go home."], "choices": [{"text": "Anything else?", "goto": "again"}, {"text": "Goodbye.", "goto": "bye"}]},
+		"bye": {"text": "$farewell", "end": true}
+	}
+}
