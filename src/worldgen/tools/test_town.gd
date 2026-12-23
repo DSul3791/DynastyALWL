@@ -2496,6 +2496,8 @@ func _test_hunt_pits() -> void:
 	fi.piles[1] = int(fi.piles[1]) + 1
 	npc["pos"] = town._bench_seat(t, rec)
 	(h["pits"] as Array).append([20500.0, 5000.0, 0, 0.0])   # a second pit with no cover: the knife still comes first (no kit stock, no leaves)
+	h["pit_kits"] = 0   # no kit in hand, so the open pit wants one
+	kits_was = 0
 	var kp: Dictionary = town.hunt._make_pit(t, rec, npc, h, town.cfg["hunt"])
 	check(kp.has("goal") and town.hunt._fetch_for(h) == "knife" and not rec.has("knife"), "a body in his pit, no knife: to the piles by the fire for a stone knife's goods (%s)" % str(kp))
 	npc["pos"] = town._camp_pile_spot(t, "stone")
