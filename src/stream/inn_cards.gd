@@ -55,15 +55,15 @@ func in_save_set(items) -> void:
 
 
 func save_state() -> Dictionary:
-	var open: Array = []
+	var rows: Array = []
 
 	for peer in _games:
 		var g: Dictionary = _games[peer]
 
 		if str(g.get("phase", "")) == "hand":
-			open.append([str(g.get("key", "")), str(g["npc"]), int(g.get("stake", 0))])
+			rows.append([str(g.get("key", "")), str(g["npc"]), int(g.get("stake", 0))])
 
-	return {"version": 1, "open": open, "owed": _owed.duplicate(), "owed_npc": _owed_npc.duplicate()}
+	return {"version": 1, "open": rows, "owed": _owed.duplicate(), "owed_npc": _owed_npc.duplicate()}
 
 
 # Pays what hands called off at load hold: this player's stakes (by character key) and the townsmen's, once the town is there.
@@ -73,7 +73,6 @@ func pay_owed(dlg, peer: int, key: String) -> void:
 		_owed.erase(key)
 		dlg.items.add_coins(peer, copper, "reward")
 		dlg.items._say(peer, "The inn kept %d copper for you from a game left open. Here it is." % copper)
-		dlg.items._dirty = true
 
 	if not _owed_npc.is_empty() and dlg.town != null:
 		for npc_id in _owed_npc.keys():
