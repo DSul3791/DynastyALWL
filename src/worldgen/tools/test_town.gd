@@ -78,10 +78,15 @@ class FakeItems:
 	var tree_spots: Array = []   # where the next trees stand (else one spot)   # the logger's trees: each felled one leaves the logs crew_take_logs hands out
 
 	var last_log: Array = []   # [tool id, blows] of the last crew_log_fell call
+	var chop_first: int = 0   # calls that only chop (the tree still stands) before the next fell
 
 	func crew_log_fell(seg: Dictionary, _reach: float, _may_cut: Callable, tool_id: String = "", blows: float = 1.0) -> Dictionary:
 		seg["chunks"] = {"all": true}   # the flora round the piece is made
 		last_log = [tool_id, blows]
+
+		if chop_first > 0:
+			chop_first -= 1
+			return {"chopping": true, "pos": Vector3(20105.0, 30.0, 5025.0), "work": 3.0}
 
 		if trees_left <= 0:
 			return {}
@@ -517,9 +522,16 @@ func _test_routines() -> void:
 	lj2["workers"] = ["rt_w"]
 	lj2["state"] = "working"
 	fi.trees_left = 1
+	fi.chop_first = 1
+	var felled_was: int = int(lj2.get("felled", 0))
+	var sig_was: int = town._job_sig(lj2)
 	town._wear(t, lj2)
 	town._step_job(t, lj2)
 	check(fi.last_log == ["copper_axe", float(town.cfg["logging"]["blows_a_step"])], "the logger's step: his copper axe, 3 blows (%s)" % str(fi.last_log))
+	check(int(lj2.get("felled", 0)) == felled_was and lj2["at"] == [20105.0, 5025.0] and town._job_sig(lj2) != sig_was, "a chopping step: no tree down yet; he stands at the tree, and the blows count as progress (%s)" % str(lj2.get("at")))
+	town._wear(t, lj2)
+	town._step_job(t, lj2)
+	check(int(lj2.get("felled", 0)) == felled_was + 1 and not lj2.has("chop"), "the next step fells it")
 	town.staff.erase("rt_w")
 	t["jobs"][1]["state"] = "done"   # the second section done too
 	town._routines(t)

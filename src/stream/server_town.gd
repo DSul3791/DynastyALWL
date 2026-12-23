@@ -3388,6 +3388,7 @@ func _pile_take(t: Dictionary, item: String, n: int) -> int:
 
 # One work step wears the main tool of one of the order's workers, in turn.
 func _wear(t: Dictionary, job: Dictionary) -> void:
+	job.erase("blow_tool")   # only this step's wear names the blow's tool
 	var cls: String = _tool_class(str(job["kind"]))
 	var ws: Array = job.get("workers", [])
 
@@ -6902,6 +6903,7 @@ func _log_step(t: Dictionary, job: Dictionary) -> bool:
 	if tree.has("chopping"):
 		var at_tree: Vector3 = tree["pos"]
 		job["at"] = [snappedf(at_tree.x, 0.1), snappedf(at_tree.z, 0.1)]   # he stands at the tree he chops
+		job["chop"] = float(tree.get("work", 0.0))   # the work on it so far: each blow is progress for Tom's crew check (S8)
 		return false
 
 	if tree.is_empty():
@@ -6921,6 +6923,7 @@ func _log_step(t: Dictionary, job: Dictionary) -> bool:
 		return false
 
 	job["empty"] = 0
+	job.erase("chop")
 	job["felled"] = int(job["felled"]) + 1
 	var at: Vector3 = tree["pos"]
 	job["at"] = [snappedf(at.x, 0.1), snappedf(at.z, 0.1)]

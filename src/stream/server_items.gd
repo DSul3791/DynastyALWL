@@ -7762,14 +7762,14 @@ func crew_clear_trees(seg: Dictionary, t: float) -> int:
 # or {} when no tree is left in the chunks listed so far.
 const CREW_LOG_LOOKS := 20   # trees a logger step looks at, at most: each costs a tree_info and the town's strip check
 
-func crew_log_fell(seg: Dictionary, reach: float, may_cut: Callable, tool_id: String = "", blows: float = 1.0) -> Dictionary:
+func crew_log_fell(seg: Dictionary, reach: float, may_cut: Callable, tool_id: String, blows: float = 1.0) -> Dictionary:
 	if not trees_along.is_valid() or not tree_info.is_valid() or not cut_tree.is_valid():
 		return {}
 
-	var rate: float = _wood_rate(tool_id) * maxf(blows, 0.0) if tool_id != "" else -1.0   # -1: no tool given (an older caller): the tree falls at once
+	var rate: float = _wood_rate(tool_id) * maxf(blows, 0.0)
 
-	if rate == 0.0:
-		return {"no_tool": true}   # his tool does not cut wood
+	if rate <= 0.0:
+		return {"no_tool": true}   # no tool, or one that does not cut wood: no blow
 
 	if seg.has("chop"):   # the tree he is at: `blows` more blows with his own axe, by the player's rules (NPC same rules, Dave 23 Dec 2026)
 		var ch: Array = seg["chop"]
@@ -7782,10 +7782,11 @@ func crew_log_fell(seg: Dictionary, reach: float, may_cut: Callable, tool_id: St
 		ch[2] = float(ch[2]) + rate
 
 		if float(ch[2]) < float(_chop_needed(cinfo, -1)) - 0.001:
-			return {"chopping": true, "pos": cinfo["position"]}
+			return {"chopping": true, "pos": cinfo["position"], "work": float(ch[2])}
 
 		seg.erase("chop")
-		return _crew_log_down(seg, ch[0], int(ch[1]), cinfo)
+		var felled: Dictionary = _crew_log_down(seg, ch[0], int(ch[1]), cinfo)
+		return felled if not felled.is_empty() else {"listed": true}   # it would not come down: the next tree, next step
 
 	if not seg.has("trees"):
 		seg["trees"] = []
@@ -7828,9 +7829,9 @@ func crew_log_fell(seg: Dictionary, reach: float, may_cut: Callable, tool_id: St
 		if info.is_empty() or NpcCamp.is_camp_tree(info.get("position", Vector3.INF)) or not bool(may_cut.call(info)):
 			continue   # the camp tree never comes down; a food, fruit, nut or magical tree stays
 
-		if rate > 0.0 and rate < float(_chop_needed(info, -1)) - 0.001:
+		if rate < float(_chop_needed(info, -1)) - 0.001:
 			seg["chop"] = [tree[0], int(tree[1]), rate]   # the first blows; the next steps go on with this tree
-			return {"chopping": true, "pos": info["position"]}
+			return {"chopping": true, "pos": info["position"], "work": rate}
 
 		var down: Dictionary = _crew_log_down(seg, tree[0], int(tree[1]), info)
 
