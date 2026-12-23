@@ -1224,13 +1224,13 @@ static func lit_fixture(kind: String) -> Node3D:
 			range_m = 5.5
 			energy = 1.8
 		"fireplace":
-			spots = [[Vector3(0.0, 0.3, 0.28), Vector3.ONE * 1.1], [Vector3(0.3, 0.3, 0.22), Vector3.ONE * 0.7]]
+			spots = [[Vector3(0.0, 0.14, 0.28), Vector3(1.0, 1.0, 0.6)]]   # one fire on the log, inside the shallow firebox (QA #198: a second card set 0.3 m to the side hung in the air)
 			light_at = Vector3(0.0, 0.55, 0.35)
 			range_m = 7.0
 			energy = 1.6
 			var coals: MeshInstance3D = _instance(_coals())
-			coals.scale = Vector3(0.3, 1.0, 0.2)
-			coals.position = Vector3(0.0, 0.1, 0.28)
+			coals.scale = Vector3(1.2, 1.0, 0.6)
+			coals.position = Vector3(0.0, 0.02, 0.28)
 			root.add_child(coals)
 		_:
 			if PieceLookScript.LIGHT_SPOTS.has(kind):   # the buildables plan's B4 lights (lanterns, torch posts, lamp posts, braziers); range from structures.json light_m
@@ -1240,13 +1240,18 @@ static func lit_fixture(kind: String) -> Node3D:
 				energy = 1.6
 
 	for spot in spots:
-		var flame: MeshInstance3D = _instance(_flame_cards(1))      # the card flames, dimmer (Kathreen 3 Nov 2026; the cone flames read as cones)
+		var hearth: bool = kind == "fireplace"   # the campfire's own flames: tier 2 cards at full strength (QA #198)
+		var flame: MeshInstance3D = _instance(_flame_cards(2 if hearth else 1))      # the card flames, dimmer (Kathreen 3 Nov 2026; the cone flames read as cones)
 		flame.position = spot[0]
 		flame.scale = spot[1]
-		flame.material_override = _fixture_flame_card_material()
+		flame.material_override = _flame_card_material() if hearth else _fixture_flame_card_material()
 		root.add_child(flame)
 
 	if kind == "fireplace":
+		var sparks: GPUParticles3D = _ember_sparks(2)
+		sparks.position = Vector3(0.0, 0.5, 0.28)
+		root.add_child(sparks)
+
 		# Light cannot pass the bricks: a spot cone out of the opening (toward +z), shadows on so the jambs and breast shade the sides. Dave 9 Dec 2026:
 		# "the same light with the same light settings as the campfire but only forward. it should not glow back through the fireplace": the campfire's
 		# (medium fire, FIRE_LIGHT[2]) colour, reach, strength and falloff, in a near half-sphere cone facing the room, and no glow light behind it.
