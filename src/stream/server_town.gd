@@ -3060,7 +3060,7 @@ func _smith_work(t: Dictionary, job: Dictionary) -> void:
 
 		return
 
-	for item in _smith_parts_wanted(t):
+	for item in _smith_parts_wanted(t, job.get("hold", {})):
 		var r: Dictionary = _part_recipe(item)
 
 		if r.is_empty() or not _smith_craft(t, job, r, needs, 1):
@@ -3335,7 +3335,7 @@ func _smith_take(t: Dictionary, job: Dictionary, item: String, n: int) -> void:
 
 # The smith's parts the building sites wait for, a part he makes from (the bronze for bronze nails) before it: each order's site, its waiting
 # sites and the next look_ahead, less what the yard's piles hold.
-func _smith_parts_wanted(t: Dictionary) -> Array:
+func _smith_parts_wanted(t: Dictionary, hold: Dictionary = {}) -> Array:   # hold: what the smith carries (counts as his)
 	var makes: Array = _smith_makes_list(t)
 	var demand: Dictionary = _smith_parts_demand(t)
 	var out: Array = []
@@ -3345,7 +3345,7 @@ func _smith_parts_wanted(t: Dictionary) -> Array:
 			continue
 
 		for need in _part_recipe(item).get("needs", []):   # its bronze first
-			if makes.has(str(need[0])) and _yard_count(t, str(need[0])) < int(need[1]) and not out.has(str(need[0])):
+			if makes.has(str(need[0])) and _yard_count(t, str(need[0])) + int(hold.get(str(need[0]), 0)) < int(need[1]) and not out.has(str(need[0])):
 				out.append(str(need[0]))
 
 		if not out.has(item):
