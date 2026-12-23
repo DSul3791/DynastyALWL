@@ -97,6 +97,9 @@ func tick(t: Dictionary) -> void:
 		ring = fresh
 		town._dirty = true
 
+	if str(ring.get("state", "")) == "built":
+		_ladders(t, ring)
+
 	_gates_tick(t, ring)
 
 
@@ -280,6 +283,96 @@ func _lay(t: Dictionary, ring: Dictionary) -> void:
 	town._order_ready(t["jobs"].back())
 	town._dirty = true
 	town._log(t, "Pax: a wall round the town, %d pieces and %d gates; the workers build it" % [sites.size() + 1, (ring["gates"] as Array).size()])
+
+
+# --- The ladders (Defend the town slice 2) ---
+
+# Once the ring is built and the town has a sawmill (the Ladder needs lumber), Pax lays a Ladder inside the ring against the wall piece on
+# each side of each gate: a player on it shoots over the Palisade. lay_a_tick spots a tick, then one build order (works "town_ladders").
+# State: ring.ladders {state "laying"/"build"/"wait", todo [[x, z, yaw]], sites, day}; the order's state in t.town_ladders.
+func _ladders(t: Dictionary, ring: Dictionary) -> void:
+	var lc: Dictionary = cfg().get("ladders", {})
+
+	if lc.is_empty() or not (t.get("works", []) as Array).has(str(lc.get("needs_works", "sawmill"))):
+		return
+
+	var lad: Dictionary = ring.get("ladders", {})
+	var state: String = str(t.get("town_ladders", {}).get("state", ""))
+
+	if lad.is_empty():
+		ring["ladders"] = {"state": "laying", "todo": ladder_spots(t, ring), "sites": []}
+		town._dirty = true
+		return
+
+	if str(lad["state"]) == "laying":
+		_lay_ladders(t, ring, lad, lc)
+	elif str(lad["state"]) == "build" and state == "built":
+		lad["state"] = "built"
+		town._dirty = true
+	elif str(lad["state"]) == "build" and state == "site":   # the order's sites were taken down: laid again later
+		t.erase("town_ladders")
+		ring["ladders"] = {"state": "wait", "day": _today() + int(cfg().get("retry_days", 2))}
+		town._dirty = true
+	elif str(lad["state"]) == "wait" and _today() >= int(lad.get("day", 0)):
+		ring["ladders"] = {"state": "laying", "todo": ladder_spots(t, ring), "sites": []}   # shortcut: a ladder site left from the last try refuses its spot; revisit if ladders go missing
+		town._dirty = true
+
+
+# [x, z, yaw] for each Ladder: in_m inside the ring at the wall spots on each side of each gate (a spot in a lot has no wall piece: none).
+func ladder_spots(t: Dictionary, ring: Dictionary) -> Array:
+	var lc: Dictionary = cfg().get("ladders", {})
+	var c: Vector2 = Vector2(float(ring["c"][0]), float(ring["c"][1]))
+	var n: int = int(ring["n"])
+	var r_mid: float = float(ring["r_mid"])
+	var out: Array = []
+
+	for g in ring.get("gates", []):
+		var i: int = posmod(floori(fposmod((Vector2(float(g[1]), float(g[2])) - c).angle(), TAU) / TAU * float(n)), n)
+
+		for side in [-1, 1]:
+			var wall: Array = spot(c, r_mid, n, posmod(i + side, n))
+
+			if _in_a_lot(t, Vector2(float(wall[0]), float(wall[1]))):
+				continue
+
+			var sp: Array = spot(c, r_mid - float(lc.get("in_m", 0.4)), n, posmod(i + side, n))
+			out.append([float(sp[0]), float(sp[1]), int(sp[2])])
+
+	return out
+
+
+func _lay_ladders(t: Dictionary, ring: Dictionary, lad: Dictionary, lc: Dictionary) -> void:
+	var todo: Array = lad["todo"]
+	var sites: Array = lad["sites"]
+	var left: int = maxi(int(cfg().get("lay_a_tick", 6)), 1)
+
+	while left > 0 and not todo.is_empty():
+		var sp: Array = todo.pop_front()
+		left -= 1
+		var got: Dictionary = town.items.crew_place_free(str(lc.get("bp", "ladder")), town._v3(Vector2(float(sp[0]), float(sp[1]))), int(sp[2]), str(t["id"]))
+
+		if got.has("id"):
+			sites.append([int(got["id"]), snappedf(float(sp[0]), 0.1), snappedf(float(sp[1]), 0.1), snappedf(float(got["y"]), 0.1)])
+
+	town._dirty = true
+
+	if not todo.is_empty():
+		return
+
+	lad.erase("todo")
+
+	if sites.is_empty():
+		ring["ladders"] = {"state": "wait", "day": _today() + int(cfg().get("retry_days", 2))}
+		return
+
+	var first: Array = sites.pop_front()
+	lad["sites"] = []
+	lad["state"] = "build"
+	t["town_ladders"] = {"state": "build", "id": int(first[0]), "home": [first[1], first[2]], "at": [first[1], first[2]]}
+	t["jobs"].append({"id": "%s_town_ladders_build" % t["id"], "kind": "build", "works": "town_ladders", "name": "the wall ladders", "site": int(first[0]), "at": [first[1], first[2]],
+		"sites": sites, "y": float(first[3]), "built_n": 0, "prio": int(lc.get("prio", 498)), "after": [], "stock": {}, "spare": {}})
+	town._order_ready(t["jobs"].back())
+	town._log(t, "Pax: %d ladders inside the wall by the gates, to shoot over it; the workers build them" % (sites.size() + 1))
 
 
 # --- The gates ---
