@@ -440,6 +440,8 @@ static func state(seed_value: int, game_s: float, group: String, altitude_m: flo
 	var phase: float = year_phase_at(game_s, row, equator_row)
 	snow_bias -= winter_snow_c(phase)   # deep winter: the snow layer's air is colder (WINTER_SNOW_C)
 	var latitude_deg: float = Climate.latitude_of_row(row, equator_row)
+	# shortcut: the wind steps at the equator row (across flips there) where real trades meet in a calm belt; a raft crossing it turns at once.
+	var across: bool = latitude_deg != 0.0 and signf(latitude_deg) != Climate.calendar_sign()   # survival audit N7: the mirrored wind (_from_deg_unwrapped)
 	var temp: float = air_c(game_s, group, altitude_m, seed_value, row, equator_row)
 	# Wetter in autumn and winter, a little drier in high summer; the latitude's wetness times the ground's (wet_scale).
 	var wet: float = Climate.WorldSettingsScript.sample_curve(WET_BY_ABS_LAT, absf(latitude_deg) / 90.0) * wet_scale * (1.0 + 0.2 * cos(TAU * (phase - 0.75)))
@@ -489,8 +491,8 @@ static func state(seed_value: int, game_s: float, group: String, altitude_m: flo
 		"cloud": cloud,
 		"sun": clampf(1.0 - cloud * 1.1, 0.0, 1.0),
 		"wind": wind,
-		"wind_dir": _wind_heading(seed_value, game_s, group, latitude_deg != 0.0 and signf(latitude_deg) != Climate.calendar_sign()) + 0.8 * storm * (_noise(seed_value, 5, game_s / (2.0 * 3600.0)) - 0.5),
-		"wind_squall": front_squall(seed_value, game_s, group),
+		"wind_dir": _wind_heading(seed_value, game_s, group, across) + 0.8 * storm * (_noise(seed_value, 5, game_s / (2.0 * 3600.0)) - 0.5),
+		"wind_squall": front_squall(seed_value, game_s, group, game_s + (HALF_YEAR_S if across else 0.0)),
 		"temp_c": temp - RAIN_COOL_C * (0.0 if snowing else precip),
 		"snow_c": temp + snow_bias,   # the snow layer's air: lying snow melts by it (weather_sounds.gd), not by temp_c
 		"season": GameClockScript.SEASON_NAMES[int(phase * 4.0) % 4],
@@ -661,10 +663,13 @@ static func prevailing_from_deg(seed_value: int, game_s: float, group: String, a
 # `across`: a place across the equator from the starter island (survival audit N7, 23 Dec 2026). The zone rows are the starter's
 # hemisphere's winds; across the equator the wind is their mirror image north for south (from bearing B -> 180 - B: the south-easter
 # is a north-easter, the westerlies come from the south-west, a front turns the other way), with the spells of its own season (half a year on).
+const HALF_YEAR_S := 0.5 * float(GameClockScript.DAYS_PER_YEAR) * GameClockScript.SECONDS_PER_DAY
+
+
 static func _from_deg_unwrapped(seed_value: int, game_s: float, group: String, across: bool = false) -> float:
 	var zone: Dictionary = WIND_BY_ZONE.get(group, WIND_BY_ZONE["temperate"])
 	var wander: float = float(zone["spread_deg"]) * (2.0 * _noise(seed_value, 4, game_s / (WIND_WANDER_H * 3600.0)) - 1.0)
-	var spell_s: float = game_s + (0.5 * float(GameClockScript.DAYS_PER_YEAR) * GameClockScript.SECONDS_PER_DAY if across else 0.0)
+	var spell_s: float = game_s + (HALF_YEAR_S if across else 0.0)
 	var west: float = westerly_spell(seed_value, spell_s, group)
 	var mean: float = float(zone["from_deg"])
 
@@ -717,9 +722,9 @@ static func front_turn_deg(seed_value: int, game_s: float, group: String, spell_
 
 
 # The cold front's squall, 0..1: how sharply the wind is backing behind a front now (the gust factor rises with it, local_wind).
-static func front_squall(seed_value: int, game_s: float, group: String) -> float:
+static func front_squall(seed_value: int, game_s: float, group: String, spell_s: float = NAN) -> float:
 	var zone: Dictionary = WIND_BY_ZONE.get(group, WIND_BY_ZONE["temperate"])
-	var turn: float = front_turn_deg(seed_value, game_s, group) * (1.0 if bool(zone["south"]) else -1.0)
+	var turn: float = front_turn_deg(seed_value, game_s, group, spell_s) * (1.0 if bool(zone["south"]) else -1.0)
 	return clampf(-turn / maxf(float(zone["back_deg"]), 1.0), 0.0, 1.0)
 
 

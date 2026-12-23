@@ -488,7 +488,9 @@ func _lying_snow_checks() -> void:
 	check(mean_s > 100.0 and mean_s < 190.0 and mean_n > 200.0 and mean_n < 300.0, "calendar summer: the starter's wind is from the south-east (%.0f), across the equator from the south-west (%.0f)" % [mean_s, mean_n])
 	var north_row: Dictionary = Weather.state(777, t7, "temperate", 0.0, 0.0, -4.0, 0)
 	var south_row: Dictionary = Weather.state(777, t7, "temperate", 0.0, 0.0, 4.0, 0)
-	check(float(north_row["wind_dir"]) != float(south_row["wind_dir"]), "a row across the equator reads the mirrored wind")
+	check(absf(float(north_row["wind_dir"]) - float(south_row["wind_dir"])) > 0.001 and is_equal_approx(float(north_row["wind_squall"]), Weather.front_squall(777, t7, "temperate", t7 + Weather.HALF_YEAR_S)), "a row across the equator reads the mirrored wind, its squall in its own season")
+	var calm_storm: float = 0.0 if float(north_row["storm"]) <= 0.0 else 1.0
+	check(calm_storm > 0.0 or absf(fposmod(float(north_row["wind_dir"]) - deg_to_rad(90.0 + Weather.prevailing_from_deg(777, t7, "temperate", true)) + PI, TAU) - PI) < 0.001, "with no storm the row's heading is the mirrored bearing's")
 	# Survival audit N4 (23 Dec 2026): a night skip jumps the clock; the client then works the lying snow out again by the same rule.
 	check(not Weather.clock_jumped(NAN, 1000.0) and not Weather.clock_jumped(1000.0, 1010.0) and Weather.clock_jumped(1000.0, 1000.0 + 8.0 * 3600.0) and Weather.clock_jumped(30000.0, 1000.0), "a night skip (8 game hours at once) is a clock jump; a normal update is not")
 
