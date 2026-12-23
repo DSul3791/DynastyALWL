@@ -6,6 +6,7 @@ extends SceneTree
 #   godot --headless --path . --script res://src/worldgen/tools/test_world_events.gd
 
 const EventsScript := preload("res://src/stream/server_world_events.gd")
+const BanditsScript := preload("res://src/stream/server_bandits.gd")
 const TradePricesScript := preload("res://src/shared/trade_prices.gd")
 
 var failures: int = 0
@@ -56,7 +57,7 @@ class FakeItems extends RefCounted:
 		water_asks += 1
 		return 1.5 if lake else 0.0
 
-	func drop_in_world(number: int, count: int, position: Vector3, _wear: int = 0, lifetime_s: float = 0.0) -> bool:
+	func drop_world_made(number: int, count: int, position: Vector3, lifetime_s: float = 0.0) -> bool:
 		dropped.append([number, count, position, lifetime_s])
 		return true
 
@@ -242,9 +243,14 @@ func _init() -> void:
 	var online: Dictionary = {1: Vector3(1000.0, 10.0, 1000.0), 2: Vector3(3000.0, 10.0, 1000.0)}
 	st.peer_positions = func(): return online
 	st.say = func(peer, text): heard5.append([int(peer), str(text)])
-	clock[0] = 33.0 * day + 12.0 * 3600.0   # week 4, day 5, noon
-	st.tick()
-	check(fi.dropped.is_empty() and heard5.is_empty(), "day time on its day: no star")
+	fi.dry = true
+
+	for at in [[32.0, 21.0], [33.0, 5.0], [33.0, 12.0], [33.0, 19.0]]:   # day 4 night; day 5 at 05:00, noon, 19:00
+		clock[0] = float(at[0]) * day + float(at[1]) * 3600.0
+		st.tick()
+
+	check(fi.dropped.is_empty() and heard5.is_empty(), "never on another day of the week, nor by day on its day (05:00, noon, 19:00)")
+	fi.dry = false
 	clock[0] = 33.0 * day + 20.0 * 3600.0
 	st.tick()
 	check(fi.dropped.is_empty() and heard5.is_empty() and st.told_star != 4, "20:00 but only sea round the player: no star, the week stays open")
@@ -271,7 +277,13 @@ func _init() -> void:
 	check(fi.dropped.size() == 3 and total >= 6 and total <= 10 and fi.dropped.all(func(d): return int(d[0]) == 1517 and is_equal_approx(float(d[3]), 25200.0) and Vector2(d[2].x - centre.x, d[2].z - centre.z).length() <= 6.01 and is_equal_approx(d[2].y, 12.0)), "22:00 on dry land: 6..10 Iron chunks in 3 piles up to 6 m apart, on the ground, 7 game days (%s)" % str(fi.dropped))
 	check(near_one, "the star falls 400..900 m from one player online")
 	var star_line: String = str(st.cfg.get("star", {}).get("line", ""))
-	check(heard5.size() == 2 and heard5.all(func(h): return str(h[1]).begins_with(star_line.split("%")[0]) and str(h[1]).contains(" km ")), "every player online hears it with the way from each (%s)" % str(heard5))
+	var ways_ok: bool = heard5.size() == 2
+
+	for h in heard5:
+		var at: Vector3 = online[int(h[0])]
+		ways_ok = ways_ok and str(h[1]) == star_line % BanditsScript.way_words(Vector2(at.x, at.z), Vector2(centre.x, centre.z))
+
+	check(ways_ok and str(heard5[0][1]) != str(heard5[1][1]), "every player online hears it with the way from that player (%s)" % str(heard5))
 	check(st.told_star == 4 and st.star.size() == 3, "the week is told and the spot kept")
 	var st2 = EventsScript.new()
 	st2.setup()

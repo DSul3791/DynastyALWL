@@ -237,7 +237,7 @@ func _pedlar_arrives(hours: int) -> void:
 # G15 slice 3 the falling star (world_events.json star; fun-stuff/G15_S3_FALLING_STAR_PLAN.md): once a game week, at the first night hour of
 # star.days with a player online, a star falls star.min_m..star.max_m from one player online (picked at random) on dry land. Every player online
 # hears star.line with the way from each. The server lays star.chunks_min..chunks_max of star.item (meteorite iron, an Iron chunk works as an
-# Iron ingot) in star.piles piles up to star.spread_m apart; they lie star.lifetime_s. No dry spot in star.tries tries: try again next hour.
+# Iron ingot) in star.piles piles up to star.spread_m apart (a piece over water lies with the first); they lie star.lifetime_s as world content. No dry spot in star.tries tries: try again next hour.
 # Nobody online all night: the week passes. -> true when a star fell this hour.
 func _falling_star(hours: int) -> bool:
 	var c: Dictionary = cfg.get("star", {})
@@ -295,7 +295,12 @@ func _falling_star(hours: int) -> bool:
 		var n: int = left if i == piles - 1 else ceili(float(left) / float(piles - i))
 		var off := Vector2.ZERO if i == 0 else Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.5, float(c.get("spread_m", 6.0)))
 		var y: float = float(items.ground_height.call(spot.x + off.x, spot.z + off.y)) if items.ground_height.is_valid() else spot.y
-		items.drop_in_world(number, n, Vector3(spot.x + off.x, y, spot.z + off.y), 0, float(c.get("lifetime_s", 25200.0)))
+
+		if y < float(c.get("land_m", 0.5)) or (items.water_depth_at.is_valid() and float(items.water_depth_at.call(Vector3(spot.x + off.x, y, spot.z + off.y))) > 0.05):
+			off = Vector2.ZERO   # this piece would land in water: it lies with the first pile
+			y = spot.y
+
+		items.drop_world_made(number, n, Vector3(spot.x + off.x, y, spot.z + off.y), float(c.get("lifetime_s", 25200.0)))   # world content: never merged into a player's pile, kept by a world reset
 		left -= n
 
 	told_star = floori(float(day) / float(week_days))
@@ -304,7 +309,7 @@ func _falling_star(hours: int) -> bool:
 	if say.is_valid():
 		for peer in where:
 			var at: Vector3 = where[peer]
-			say.call(int(peer), str(c.get("line", "A falling star lit up the sky. It came down %s of you.")) % BanditsScript.way_words(Vector2(at.x, at.z), Vector2(spot.x, spot.z)))
+			say.call(int(peer), str(c.get("line", "A falling star lit the sky. It fell %s of you.")) % BanditsScript.way_words(Vector2(at.x, at.z), Vector2(spot.x, spot.z)))
 
 	if save_soon.is_valid():
 		save_soon.call()
