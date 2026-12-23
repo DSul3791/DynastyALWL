@@ -4950,12 +4950,7 @@ func _exit_tree() -> void:
 		map_knowledge.save()
 
 	if items != null and animals != null:
-		for id in animals.animals:   # a thief's loot is in no save: it falls where the thief stands, so a restart never loses it (animals audit 2-5)
-			var thief: Dictionary = animals.animals[id]
-
-			if thief.has("loot"):
-				animals._drop_carried(thief)
-				thief.erase("loot")
+		animals.drop_all_loot()   # a thief's loot is in no save: a goblin's goes on its den pile, any other's falls where it stands (animals audit 2-5)
 
 	if dialogue != null:
 		dialogue.settle_tables()   # open table-game hands are played out before the pack and the town purses are saved (inn_cards.gd)
