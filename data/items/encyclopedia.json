@@ -5733,6 +5733,7 @@
 				"Used in Leather - Gloves",
 				"Used in Leather - Jerkin",
 				"Used in Leather - Quiver",
+				"Used in Leather - Saddlebags",
 				"Used in Leather - Satchel",
 				"Used in Leather - Shoes",
 				"Used in Leather - Soft boots",
@@ -6677,6 +6678,18 @@
 			],
 			"obtainable_now": true
 		},
+		"leather_saddlebags": {
+			"name": "Leather - Saddlebags",
+			"kind": "gear",
+			"description": "A matched pair of leather bags that hang from a riding saddle.",
+			"how_to_get": [
+				"Make at the Leatherworking table: 3 Leather, 2 Leather strap. Keep 1 Knife in your pack (not used up)."
+			],
+			"used_for": [
+				"Hang on a tame horse or donkey wearing a Riding saddle or a Traveller's saddle (hold E on it, Riding). 12 slots, at most 40 kg."
+			],
+			"obtainable_now": true
+		},
 		"leather_bridle": {
 			"name": "Leather - Bridle",
 			"kind": "gear",
@@ -7611,6 +7624,7 @@
 				"Used in Leather - Gloves",
 				"Used in Leather - Jerkin",
 				"Used in Leather - Quiver",
+				"Used in Leather - Saddlebags",
 				"Used in Leather - Satchel",
 				"Used in Leather - Shoes",
 				"Used in Leather - Trousers",

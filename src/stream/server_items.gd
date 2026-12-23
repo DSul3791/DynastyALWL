@@ -556,6 +556,7 @@ const VitalsRules := preload("res://src/shared/vitals_rules.gd")
 const FoodEffects := preload("res://src/shared/food_effects.gd")   # temporary food effects in three group slots (catalog Phase 7)
 const CarryRules := preload("res://src/shared/carry_rules.gd")
 const BagRules := preload("res://src/shared/bag_rules.gd")   # bags hold their contents in their instance data (catalog Phase 5)
+const RideRules := preload("res://src/shared/ride_rules.gd")   # SADDLEBAG_ID (G1 riding 2 S3)
 const GAME_RATE := 24.0                 # game seconds per real second
 var _slow_in: float = 0.0
 const SLOW_TICK_S := 0.25
@@ -22987,7 +22988,7 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 			if why != "" and not same_press:
 				_say(peer, why)
 
-		if count > 0 and _box_take(peer, inv, chest, a, count, id < 0) > 0:
+		if count > 0 and _box_take(peer, inv, chest, a, count, id < 0 and id != RideRules.SADDLEBAG_ID) > 0:   # a worn bag's load is carried already; a horse's saddlebags are not
 			if hauled:   # the pull is paid only when a fish came out (a full pack takes nothing)
 				var v: Dictionary = vitals_of(peer)
 				v["energy"] = float(v.get("energy", 100.0)) - float(haul.get("energy", 3.0))
@@ -23110,6 +23111,13 @@ func _box_put(peer: int, inv, id: int, chest, a: int, count: int, target: int = 
 
 	if id < 0:
 		amount = mini(amount, BagRules.room(table, _bag_number(peer, id), chest))   # a quiver holds its ammo_capacity of arrows
+		var kg_fits: int = BagRules.kg_room(table, _carry_cfg, _bag_number(peer, id), chest, number, held_inst)   # saddlebags hold at most bag_max_kg
+
+		if kg_fits <= 0 and amount > 0:
+			_reject_said(peer, 2, "The %s are full: they hold %d kg." % [table.in_sentence(table.name_of(_bag_number(peer, id))), int(table.entry(table.id_of(_bag_number(peer, id))).get("bag_max_kg", 0))])   # once, not per stack of a Store all
+			return 0
+
+		amount = mini(amount, kg_fits)
 
 	# A storage container has no weight limit, only its slots (Dave 19 Nov 2026: "chests ... shouldn't" have one). Only a vehicle's store, or a crate
 	# riding on one, stays within the vehicle's payload (its structures.json max_kg, server_carts.room_kg): put what fits, keep the rest. A bag weighs with what it holds.
@@ -26938,6 +26946,15 @@ func _worn_bag(peer: int, place: int):
 	if _bag_edit.has(peer) and int(_bag_edit[peer][0]) == place:
 		return _bag_edit[peer][1]
 
+	if place == SADDLEBAG_PLACE:   # G1 riding 2 S3: the saddlebags of the animal this player opened (server_taming checks reach, owner, one viewer)
+		_end_bag_edit(peer)
+		var bags = taming.saddlebag_box(peer) if taming != null else null
+
+		if bags != null:
+			_bag_edit[peer] = [place, bags]
+
+		return bags
+
 	var worn: Array = worn_slots_of(peer)
 
 	if place < 0 or place >= worn.size() or BagRules.slots_of(table, int(worn[place][0])) <= 0:
@@ -26956,6 +26973,10 @@ func _end_bag_edit(peer: int) -> void:
 	var place: int = int(_bag_edit[peer][0])
 	var bag = _bag_edit[peer][1]
 	_bag_edit.erase(peer)
+
+	if place == SADDLEBAG_PLACE:
+		taming.saddlebag_store(peer, bag)
+		return
 	var worn: Array = worn_slots_of(peer)
 
 	if place >= worn.size() or BagRules.slots_of(table, int(worn[place][0])) <= 0:
@@ -26970,8 +26991,27 @@ func _end_bag_edit(peer: int) -> void:
 		_sync_worn(peer, false)
 
 
+const SADDLEBAG_PLACE := -1 - RideRules.SADDLEBAG_ID   # the "worn position" container SADDLEBAG_ID names (999; no one wears that many)
+
+
+# True when a player other than `except_peer` has animal `aid`'s saddlebags open and stands within their reach (rule 15: one viewer; the lock
+# is read from open windows, so a close, a leave or a death frees it).
+func chest_viewer_of_bags(aid: int, except_peer: int) -> bool:
+	var reach: float = float(taming.cfg.get("ride", {}).get("saddlebags", {}).get("reach_m", 2.5)) if taming != null else 2.5
+	var a: Dictionary = taming.animals.animals.get(aid, {}) if taming != null and taming.animals != null else {}
+
+	for other in _chest_viewer:
+		if int(other) != except_peer and int(_chest_viewer[other]) == RideRules.SADDLEBAG_ID and int(taming.bag_animal.get(other, 0)) == aid and not a.is_empty() and _peer_pos.has(other) and Vector2(_peer_pos[other].x - a["pos"].x, _peer_pos[other].z - a["pos"].z).length() <= reach:
+			return true
+
+	return false
+
+
 # The item number of the bag a container id names (-1 - worn position), 0 for none.
 func _bag_number(peer: int, id: int) -> int:
+	if id == RideRules.SADDLEBAG_ID:
+		return taming.saddlebags_number() if taming != null else 0
+
 	var worn: Array = worn_of(peer)
 	return int(worn[-1 - id]) if id < 0 and -1 - id < worn.size() else 0
 
@@ -27888,6 +27928,9 @@ func _spoil_tick(spent: float) -> void:
 
 				if peer != 0:
 					_sync_worn(peer, false)
+
+	if taming != null and taming.spoil_saddlebags(units_at):   # G1 riding 2 S3: food in saddlebags spoils as in a pack
+		_dirty = true
 
 	_slow_mark("spoil-packs", 0)
 	var kind_of_uid: Dictionary = {}

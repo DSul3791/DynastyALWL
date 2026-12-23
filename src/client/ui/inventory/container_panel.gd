@@ -11,6 +11,7 @@ const ItemSlot := preload("res://src/client/ui/inventory/item_slot.gd")
 const ArtKit := preload("res://src/client/ui/art_kit.gd")
 const KeyBindings := preload("res://src/client/key_bindings.gd")
 const BagRules := preload("res://src/shared/bag_rules.gd")
+const RideRules := preload("res://src/shared/ride_rules.gd")
 const CarryRules := preload("res://src/shared/carry_rules.gd")
 const StoreRules := preload("res://src/shared/store_rules.gd")   # what a store takes, the server's own rule
 const LOOK_COLUMNS := 6     # slots across the container: the Craft column's 650 px, the same 100 px wells as the pack (redesign 4.4)
@@ -528,6 +529,9 @@ func title() -> String:
 
 # The item the open container is: the world item, or for a worn bag (chest_id -1 - its worn position, protocol 109) the bag worn there.
 func container_number() -> int:
+	if view.chest_id == RideRules.SADDLEBAG_ID:
+		return view.table.number_of("leather_saddlebags")   # G1 riding 2 S3: a horse's saddlebags, not a worn bag
+
 	if view.chest_id < 0:
 		return int(view.worn[-1 - view.chest_id]) if -1 - view.chest_id < view.worn.size() else 0
 

@@ -39,6 +39,8 @@ static func eye_lift(kind: String) -> float:
 # This client's ridden animal is blown (G1 riding 2, protocol 200 ride_wind): it walks, Shift or not. inventory_view sets it from the server.
 static var blown: bool = false
 
+const SADDLEBAG_ID := -1000     # G1 riding 2 S3: the container id of the saddlebags a player opened (worn bags are -1 - position, at most ~20)
+
 
 # The pace for kind `kind`: forward (canter with Shift, none while blown), back slowly, standing 0.
 static func pace(kind: String, forward: float, canter: bool) -> float:
