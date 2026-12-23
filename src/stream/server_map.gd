@@ -882,6 +882,16 @@ func merge_into(rec: Dictionary, map_id: String) -> void:
 		if pins.size() >= int(cfg.get("pins_max", 50)):
 			break
 
+		var same: bool = false
+
+		for mine in pins:   # client audit 23 Dec 2026: a mark already on the map (own marks drawn onto the bark, or a second merge) is not added twice
+			if str(mine[3]) == str(pin[3]) and Vector2(float(mine[1]) - float(pin[1]), float(mine[2]) - float(pin[2])).length() <= 1.0:
+				same = true
+				break
+
+		if same:
+			continue
+
 		var next_id: int = int(rec.get("pin_next", 1))
 		pins.append([next_id, float(pin[1]), float(pin[2]), str(pin[3])])
 		rec["pin_next"] = next_id + 1
