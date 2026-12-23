@@ -1377,7 +1377,7 @@ func _mount(peer: int, a: Dictionary, rec: Dictionary, who: String) -> String:
 	_send_riding(peer, int(a["id"]))
 	_rest_wind(a)
 	_send_wind(peer, not bool(a.get("blown", false)))   # every mount: a client that rejoined with a stale flag is put right
-	host.goal_event_of_key(host.key_of(peer), "animal_ridden", str(a["sp"]))   # for a riding goal (held back: a goal needs its inner voice guide line and audio first)
+	host.goal_event_of_key(host.key_of(peer), "animal_ridden", str(a["sp"]))   # the goal "Ride a horse or donkey" (G1 riding 2 S4)
 	return "You ride %s." % ("it" if who == "It" else who)
 
 
@@ -1502,6 +1502,7 @@ func _ride_practice(peer: int, a: Dictionary, d: float, dt: float) -> void:
 	var rs: Dictionary = host._skills_cfg.get("system", {}).get("riding", {}) if "_skills_cfg" in host else {}
 	a["ride_s"] = float(a.get("ride_s", 0.0)) + dt
 	a["ride_m"] = float(a.get("ride_m", 0.0)) + d
+	_ride_km(peer, a, d)
 
 	if float(a["ride_s"]) < float(rs.get("every_s", 20.0)):
 		return
@@ -1511,6 +1512,18 @@ func _ride_practice(peer: int, a: Dictionary, d: float, dt: float) -> void:
 
 	a["ride_s"] = 0.0
 	a["ride_m"] = 0.0
+
+
+# G1 riding 2 S4: the goal event ride_km once for each whole km ridden (the Mission "Ride far"). `d` is capped already (km_cap x canter
+# pace a second), so an admin move or a lag catch-up never counts. The part km stays on the animal for the next ride.
+func _ride_km(peer: int, a: Dictionary, d: float) -> void:
+	a["km_m"] = float(a.get("km_m", 0.0)) + d
+
+	while float(a["km_m"]) >= 1000.0:
+		a["km_m"] = float(a["km_m"]) - 1000.0
+
+		if host.has_method("_goal_event"):
+			host._goal_event(peer, "ride_km", str(a.get("sp", "")))
 
 
 # At mount: an animal nobody rode rested at stand_gain a second since it was got off (no tick runs for animals nobody rides).
