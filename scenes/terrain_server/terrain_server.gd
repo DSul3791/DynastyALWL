@@ -1259,6 +1259,8 @@ func _ready() -> void:
 	dialogue.inn_room = town_work.inn_room   # the innkeeper rents a bed at the inn (Dave 21 Dec 2026)
 	dialogue.town = town_work   # table games with a townsman seated at the inn: his seat and purse (inn_cards.gd, G17 slice 3b)
 	dialogue.temple = town_work.temple.talk   # the temple keeper's meal and gifts (town_temple.gd)
+	dialogue.board_talk = town_work.board.talk   # the town job board's page (town_board.gd; town audit 23 Dec 2026: lost in merge a36407023)
+	dialogue.board_effect = town_work.board.effect   # board jobs handed in to staff
 	dialogue.sick_talk = town_work.healer.talk   # a sick town person and their cures (town_healer.gd)
 	town_work.add_talk_all()   # the town staff's talk by role (Dave 21 Dec 2026)
 
@@ -2187,8 +2189,9 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_holes_sent.erase(peer_id)
 	_far_fires_sent.erase(peer_id)
 	dialogue.peer_left(peer_id)
-	if town_work != null and town_work.get("healer") != null:
-		town_work.healer.peer_left(peer_id)   # the healer's rounds: the cures shown and "Something else." go with the player
+	if town_work != null:
+		town_work.board.peer_left(peer_id)   # its page state for this peer
+		town_work.healer.peer_left(peer_id)   # its open cure offers for this peer (restart audit 23 Dec 2026: never called)
 	if talkers != null:
 		talkers.peer_left(peer_id)
 	items.peer_left(peer_id)
