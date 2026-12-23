@@ -2023,6 +2023,8 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 		till(peer, inv, at, a, b)   # b: the hoe grid's turn in whole degrees (0: the bed snaps to the world's metre cells)
 	elif kind == Net.ACT_HARVEST:
 		harvest(peer, inv, a, at)
+	elif kind == Net.ACT_COMPOST_BED:
+		compost_bed(peer, inv, a, b)   # b: the pack slot of the compost or bonemeal in hand (survival audit N2)
 	elif kind == Net.ACT_WATER_BED:
 		water_bed(peer, inv, a, b)   # b: the pack slot of the filled container in hand (WP-R1B), -1 for none; a slot with no water in it is refused
 	elif kind == Net.ACT_HOE_PATH:
@@ -34008,27 +34010,73 @@ func water_bed(peer: int, inv, bed_id: int, held: int = -1) -> bool:
 # any of its members does; the pack's has/remove follow the group.
 const TRELLIS_YIELD := 1.5   # a climbing crop (crops.json "climbs": peas) with a Trellis within TRELLIS_REACH_M gives half again. Claude's pick.
 const TRELLIS_REACH_M := 1.5
+const COMPOST_ITEMS := FarmRules.FEED_ITEMS   # what feeds a bed (N2 plan Q2: both exist; bonemeal is the bone route)
 const COMPOST_YIELD := 1.2   # QA #118 (approved idea): a composted crop gives a fifth more. Claude's pick.
 
 
-func compost_bed(_peer: int, inv, bed_id: int) -> bool:
+func compost_bed(peer: int, inv, bed_id: int, held: int = -1) -> bool:
 	var bed: Dictionary = _bed_at(bed_id)
-	var crop: Dictionary = {}
 
-	for cell in (_bed_cells(bed) if not bed.is_empty() else []):
-		var here: Dictionary = _crops.get(_bed_key(cell), {})
-
-		if not here.is_empty() and not bool(here["compost"]):
-			crop = here   # the first crop of the bed not composted yet
-			break
-
-	var compost: int = table.number_of("fertiliser") if table.number_of("fertiliser") > 0 else table.number_of("compost")
-
-	if crop.is_empty() or bool(crop["compost"]) or compost <= 0 or not inv.has(compost, 1):
+	if bed.is_empty() or not _peer_pos.has(peer):
 		return false
 
-	inv.remove(compost, 1)
-	crop["compost"] = true
+	if _bed_reach_m(peer, bed) > DIG_REACH_M:
+		_say(peer, "Too far from the bed to feed it.")
+		return false
+
+	if _town_field(bed):
+		_say(peer, TOWN_FIELD_SAY)   # Dave 22 Dec 2026: players may not work town stores
+		return false
+
+	var feed: int = inv.numbers[held] if held >= 0 and held < inv.slot_count else 0   # never trust the slot the client names (N2 plan, pass 2)
+
+	if held >= 0 and not (feed != 0 and str(table.id_of(feed)) in COMPOST_ITEMS):
+		_say(peer, "That does not feed a bed. Hold compost or bonemeal.")
+		return false
+
+	if held < 0:   # no slot named (a test, an older caller): the first feed in the pack
+		for id in COMPOST_ITEMS:
+			if table.number_of(id) > 0 and inv.count_of(table.number_of(id)) > 0:
+				feed = table.number_of(id)
+				break
+
+	# Survival audit N2 (23 Dec 2026, plan fun-stuff/N2_COMPOST_BED_PLAN.md): one press feeds every growing crop of the bed in reach, nearest first,
+	# one item a square metre, up to what the pack holds. Ripe crops are skipped (nothing left to gain).
+	var cells: Array = []
+	var grown: int = 0
+
+	for cell in _bed_cells(bed):
+		var crop: Dictionary = _crops.get(_bed_key(cell), {})
+
+		if crop.is_empty():
+			continue
+
+		grown += 1
+
+		if not bool(crop.get("compost", false)) and crop_stage(crop) < 3 and (_peer_pos[peer] as Vector3).distance_to(cell) <= DIG_REACH_M:
+			cells.append(cell)
+
+	if grown == 0:
+		_say(peer, "Nothing is growing there to feed.")
+		return false
+
+	if cells.is_empty():
+		_say(peer, "Every crop here in reach is fed already or ripe.")
+		return false
+
+	if feed == 0 or inv.count_of(feed) <= 0:
+		_say(peer, "You have no compost or bonemeal.")
+		return false
+
+	cells.sort_custom(func(x, y): return (_peer_pos[peer] as Vector3).distance_to(x) < (_peer_pos[peer] as Vector3).distance_to(y))
+	var fed: int = mini(cells.size(), inv.count_of(feed))
+
+	for n in fed:
+		_crops[_bed_key(cells[n])]["compost"] = true
+
+	inv.remove(feed, fed)
+	var what: String = table.name_of(feed).to_lower()
+	_say(peer, ("You feed %d crops with %s. They grow faster and give more." % [fed, what]) if fed > 1 else "You feed the crop with %s. It grows faster and gives more." % what)
 	_dirty = true
 	return true
 

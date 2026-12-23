@@ -86,7 +86,8 @@ static func best_results_hint(crop: Dictionary) -> String:
 # crop_id/stage: the bed's crop ("" for an empty bed); water_slot: the held container that holds water, the one E uses to drink and fill (-1 when none).
 # moist: the bed's soil moisture percent from its row (server_items.crop_row_extra "moist", -1 when the row has none); moist_cfg: crops.json "moisture".
 # E never sows (Dave play test 19 Nov 2026: seeds went in without the hoe in hand): sowing is the hoe's Plant grid only (ACT_PLANT_GRID), so an empty bed only says how.
-static func bed_action(crops: Dictionary, crop_id: String, stage: int, water_slot: int, moist: int = -1, moist_cfg: Dictionary = {}) -> Dictionary:
+# `feed_slot`/`feed_name`: compost or bonemeal in hand (survival audit N2): E on a growing crop feeds the bed with it; the server says when all is fed.
+static func bed_action(crops: Dictionary, crop_id: String, stage: int, water_slot: int, moist: int = -1, moist_cfg: Dictionary = {}, feed_slot: int = -1, feed_name: String = "") -> Dictionary:
 	var soil: String = soil_words(moist, moist_cfg)
 
 	if crop_id == "":
@@ -98,6 +99,9 @@ static func bed_action(crops: Dictionary, crop_id: String, stage: int, water_slo
 	if stage >= RIPE:
 		var tool_class: String = str(def.get("tool_to_harvest", "hand"))
 		return {"act": "harvest", "prompt": "Press E to harvest the %s%s" % [name, "" if tool_class == "hand" else " (a %s gives the full yield)" % tool_class], "b": 0}
+
+	if feed_slot >= 0:
+		return {"act": "feed", "prompt": "Press E to feed the %s with %s (%s%s)" % [name, feed_name.to_lower(), STAGE_NAMES[clampi(stage, 0, RIPE)], ", " + soil if soil != "" else ""], "b": feed_slot}
 
 	# PROVISIONAL (GOALS-REPAIR A-7): to water, hold a filled freshwater container and tap E on the growing crop; the server draws from that slot (REPAIR_DECISIONS.md section 4).
 	if water_slot >= 0:
@@ -144,6 +148,7 @@ static func plantables(crops: Dictionary, ids: Array, bush_suffix: String = "_bu
 # mechanism", with "the spacing ... adjusted according to the plant that you picked". One grid, width by length, turned by the wheel. PROVISIONAL limits.
 const GRID_MAX_SIDE := 100     # Dave 10 Dec 2026: the hoe grid grows to 100 by 100 (sides 1 to 10 a metre at a time, then 20 to 100 ten at a time, GRID_SIDES)
 const GRID_SIDES := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+const FEED_ITEMS := ["compost", "bonemeal"]   # held, they feed a bed's growing crops (survival audit N2; server_items COMPOST_ITEMS)
 const BLOCK_SIDE := 10         # a garden wider than this is tilled as 10 m by 10 m tilled blocks (structures.json tilled_block), not 1 m beds
 const GRID_TURN_DEG := 5       # PROVISIONAL: one wheel notch turns the grid this far
 const SEED_SPACING_M := 1.0    # seeds go one to a tilled metre bed (the server's beds are 1 m)
