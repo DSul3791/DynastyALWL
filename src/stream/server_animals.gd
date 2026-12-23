@@ -4230,6 +4230,9 @@ func _flee_target(a: Dictionary, from: Vector3, away: Vector2, def: Dictionary, 
 			var fights: bool = bool(trap.get("trapped_fights", false))
 			var foe: Dictionary = big_game._nearest(a["pos"]) if not trap.is_empty() and not a.has("hob") else {}
 
+			if foe.is_empty() and fights and not a.has("hob"):
+				foe = {"pos": from}   # no player list (tests, a tool): a bear still turns on what it fled, as before
+
 			if not foe.is_empty() and (fights or may_attack(a)) and Vector2(foe["pos"].x - a["pos"].x, foe["pos"].z - a["pos"].z).length() <= float(trap.get("corner_m", 7.0)) and big_game.cornered(a, func(): return big_game.warn(a, foe["pos"], float(trap.get("corner_warn_s", 1.2)), fights)):
 				return
 
