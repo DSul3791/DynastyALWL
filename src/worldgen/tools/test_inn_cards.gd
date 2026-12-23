@@ -344,6 +344,14 @@ func _init() -> void:
 		conserved += absi(dlg.items.copper + int(dlg.town.staff["tomas"]["purse"]) - 200)
 
 	check(conserved == 0 and not str(dlg.last()[0]).contains("arm is done"), "a new game day: he wrestles again, no copper made or lost")
+	cards.cfg()["pull_die"] = 1   # both pulls are 1: the same arm gives a tie
+	dlg.items.strength = arm
+	dlg.items.force = 0
+	cards.open(dlg, 7, "p_a", "tomas")
+	cards.pick(dlg, 7, "tomas", choice_of(dlg, "Arm wrestling."))
+	cards.pick(dlg, 7, "tomas", choice_of(dlg, "5 copper."))
+	check(str(dlg.last()[0]).contains("Neither arm moves") and dlg.items.copper + int(dlg.town.staff["tomas"]["purse"]) == 200, "equal pulls: neither arm moves, each stake back: %s" % str(dlg.last()[0]))
+	cards.cfg()["pull_die"] = 40
 
 	# Good night ends the talk.
 	cards.open(dlg, 7, "p_a", "tomas")

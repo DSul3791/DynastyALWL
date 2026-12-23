@@ -2,7 +2,7 @@ extends RefCounted
 
 # G17 inn life, slice 3b (plan /mnt/project-files/fun-stuff/G17_INN_GAMES_2_PLAN.md section 4 and 12 row 2; coordinator picks, open to Dave):
 # table games with a townsman who sits at the inn in the evening (TownEvening holds his seat: town.evening_seats). His talk offers
-# "A game at the table?" in the evening; the effect {"table_game": true} opens this page in his talk window. Two games:
+# "A game at the table?" in the evening; the effect {"table_game": true} opens this page in his talk window. Three games:
 # - Twenty-one: cards 1 to 10. The player gets two, then takes cards or stands; over 21 loses at once. The townsman then draws to
 #   npc_stand (16). Nearer 21 wins both stakes; a tie gives each stake back. Every card the player gets goes through the player's luck
 #   (items.roll_amount / roll_chance: a card that keeps the total at 21 or less comes with the true chance, nudged by luck).
@@ -66,7 +66,7 @@ func open(dlg, peer: int, key: String, npc_id: String) -> void:
 		return
 
 	_games[peer] = {"npc": npc_id, "key": key, "phase": "pick", "at": Time.get_ticks_msec()}
-	_page(dlg, peer, str(cfg().get("line_pick", "A game? Twenty-one with the cards, or dice?")), [["cards", 0], ["dice", 0], ["arm", 0], ["bye", 0]], ["Twenty-one.", "Dice.", "Arm wrestling.", "Not now."])
+	_page(dlg, peer, str(cfg().get("line_pick", "A game? Twenty-one with the cards, dice, or arm wrestling?")), [["cards", 0], ["dice", 0], ["arm", 0], ["bye", 0]], ["Twenty-one.", "Dice.", "Arm wrestling.", "Not now."])
 
 
 # A choice on this page: the index of a choice last shown.
@@ -139,10 +139,7 @@ func _deal(dlg, peer: int, npc_id: String, stake: int) -> void:
 		var die: int = int(cfg().get("pull_die", 40))
 		var mine: int = int(items.attributes_of(peer).get("strength", 50)) + int(items.roll_amount(peer, rng, 1, die))
 		var his: int = arm_strength(dlg, npc_id) + rng.randi_range(1, die)   # luck-exempt: the townsman's own pull
-		var said: String = "You pull %d. I pull %d. " % [mine, his]
-
-		if mine == his:
-			said = "You pull %d. I pull %d. Neither arm moves. " % [mine, his]
+		var said: String = "You pull %d. I pull %d. " % [mine, his] + ("Neither arm moves. " if mine == his else "")
 
 		_page_end(dlg, peer, npc_id, said + _settle_pay(dlg, peer, npc_id, stake, mine, his))
 		return

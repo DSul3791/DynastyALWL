@@ -11,7 +11,7 @@
 		"bust": 21,
 		"npc_stand": 16,
 		"hand_s": 60,
-		"line_pick": "A game? Twenty-one with the cards, or dice?",
+		"line_pick": "A game? Twenty-one with the cards, dice, or arm wrestling?",
 		"line_cards": "Twenty-one. Cards 1 to 10. Nearest 21 wins; over 21 loses. Your stake?",
 		"line_dice": "Two dice each. High total takes both stakes. Your stake?",
 		"line_not_seated": "I am not at the table now. Find me at the inn in the evening.",
