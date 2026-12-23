@@ -8,7 +8,7 @@ extends SceneTree
 # paying off together, and _home_of after each move. Slice F1: ages from the hire day (the same on reload), stage names, the talk header,
 # vendors with no age, the news at a stage change or a round age (each once, none for an old save's first fill), the report line.
 # Slice F2: old houses keep 2 beds and family houses get child beds; each conception gate blocks; the month chance by age; a birth (record,
-# bed, name, news, residents count); child food from the yard, else the purse; relief pauses births and nobody is charged into ruin; a
+# bed, name, news); child food from the purse (the yard path is test_town's); relief pauses births, no copper moves, one short line; a
 # 3-game-year run keeps the funds whole. (The H1 staff are hired in the far future: no match in the H1 checks.)
 #   godot --headless --path . --script res://src/worldgen/tools/test_town_family.gd
 
@@ -387,6 +387,9 @@ func _f2(town, fam) -> void:
 	check(int(wom["fertile_to"]) >= 45 and int(wom["fertile_to"]) <= 55 and not men.has("fertile_to"), "a woman's fertile_to is 45 to 55 (%d)" % int(wom["fertile_to"]))
 	fam.homes_fill(t)
 	check(str(t["homes"]["house_1"]["plan"]) == "family" and str(t["homes"]["house_2"]["plan"]) == "old", "a house laid before F2 keeps the old plan")
+	var t2: Dictionary = {"id": "fq", "family_day": 5, "homes": {"house_9": {"ids": []}}, "house_9": {"state": "built"}}
+	fam.homes_fill(t2)
+	check(str(t2["homes"]["house_9"]["plan"]) == "family", "a house laid and built after the first F2 day is a family house")
 	check(fam.house_beds(t, "house_1") == 4 and fam.house_beds(t, "house_2") == 2, "family house 4 beds, old house 2 (%d, %d)" % [fam.house_beds(t, "house_1"), fam.house_beds(t, "house_2")])
 	check(fam.adults_in(t, "house_1") == 2, "two adults in house_1")
 
@@ -459,15 +462,26 @@ func _f2(town, fam) -> void:
 	purse0 = int(men["purse"]) + int(wom["purse"])
 	funds0 = int(t["funds_copper"])
 	fam.day_step(t, day0 + 276)
-	check(int(men["purse"]) + int(wom["purse"]) == purse0 and int(t["funds_copper"]) == funds0 - 4, "relief: the town feeds the child (%d)" % (int(t["funds_copper"]) - funds0))
+	check(int(men["purse"]) + int(wom["purse"]) == purse0 and int(t["funds_copper"]) == funds0, "relief: the town kitchen feeds the child, no copper moves (%d)" % (int(t["funds_copper"]) - funds0))
 	t["funds_copper"] = 0
+	t["paydays"] = 0
+	var logs0: int = (t["log"] as Array).size()
 	fam.day_step(t, day0 + 277)
-	check(int(t["funds_copper"]) == 0 and str(t["log"]).contains("short of food"), "relief with no funds: nobody is charged, a log line")
+	t["paydays"] = 50
+	check(str(t["log"]).contains("short of food"), "relief below the reserve: nobody is charged, a log line")
+	var shorts: int = (t["log"] as Array).slice(logs0).filter(func(l): return str(l).contains("short of food")).size()
+	check(shorts == 1, "the short line comes once (%d)" % shorts)
 	men["purse"] = 50
 	t["funds_copper"] = 1000
 
 	# Catch-up: at most catch_days a call; family_day set.
 	check(int(t["family_day"]) == day0 + 277, "family_day kept")
+	var far: Dictionary = {"id": "fz", "family_day": 10, "homes": {}, "couples": {}}
+	fam.day_step(far, 1000)
+	check(int(far["family_day"]) == 1000, "a long gap catches up at most catch_days and ends on today")
+	# A save and load (JSON floats) keeps the F2 state working.
+	var back: Dictionary = JSON.parse_string(JSON.stringify(t))
+	check(fam.children_of(back, "c1").size() == 1 and str(back["homes"]["house_1"]["plan"]) == "family" and int(back["family_day"]) == day0 + 277, "the F2 state reloads")
 	check(fam.homes_said(t).contains("1 children"), "report line (%s)" % fam.homes_said(t))
 
 	# 3 game years at the real chance: purses earn their wages, the funds never go below their start less relief; births stay within wants.

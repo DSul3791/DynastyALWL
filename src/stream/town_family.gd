@@ -569,13 +569,16 @@ func adults_in(t: Dictionary, w: String) -> int:
 	return (t.get("homes", {}).get(w, {}).get("ids", []) as Array).filter(func(id): return town.staff.has(str(id))).size()
 
 
-# Each house's plan, once: a house already laid when F2 came keeps the old plan (2 beds); a new house is a family house.
+# Each house's plan, once: at the town's first F2 day a house already laid keeps the old plan (2 beds); every other house, and every house
+# made later, is a family house (gate review F2: a house laid and levelled between two pay days is new, not old).
 func homes_fill(t: Dictionary) -> void:
+	var first: bool = not t.has("family_day")
+
 	for w in t.get("homes", {}):
 		var hh: Dictionary = t["homes"][w]
 
 		if not hh.has("plan"):
-			hh["plan"] = "old" if not str(t.get(w, {}).get("state", "site")) in ["", "site"] else "family"
+			hh["plan"] = "old" if first and not str(t.get(w, {}).get("state", "site")) in ["", "site"] else "family"
 
 
 # The plan file of house w (ServerTown._home_bed reads its beds).
@@ -710,7 +713,7 @@ func relief(t: Dictionary, w: String) -> bool:
 
 
 func _conceive(t: Dictionary, d: int) -> void:
-	for cid in t.get("couples", {}):
+	for cid in _sorted(t.get("couples", {})):
 		if conceive_block(t, str(cid), d) != "":
 			continue
 
@@ -735,7 +738,7 @@ func on_leave(rec: Dictionary) -> bool:
 
 
 func _births(t: Dictionary, d: int) -> void:
-	for cid in t.get("couples", {}):
+	for cid in _sorted(t.get("couples", {})):
 		var mf: Array = _mother_father(t, t["couples"][cid])
 
 		if mf.is_empty() or int(mf[0].get("due_day", 0)) <= 0 or d < int(mf[0]["due_day"]):
@@ -760,7 +763,7 @@ func birth(t: Dictionary, cid: String, d: int) -> Dictionary:
 	var name: String = str((free if not free.is_empty() else names)[rng.randi() % (free if not free.is_empty() else names).size()])   # luck-exempt: as above
 	var traits: Dictionary = {}
 
-	for k in mother.get("traits", {}):
+	for k in _sorted(mother.get("traits", {})):
 		var mid: float = (float(mother["traits"].get(k, 50)) + float(father.get("traits", {}).get(k, 50))) * 0.5
 		traits[k] = clampi(int(round(mid + rng.randf_range(-15.0, 15.0))), 0, 100)   # luck-exempt: as above
 
@@ -788,7 +791,8 @@ func birth(t: Dictionary, cid: String, d: int) -> Dictionary:
 
 
 # Each child eats once a day: a town yard food item, else child_food_copper from the parent with the larger purse into the town kitchen
-# (the funds, as the larder meals). A household in relief: the funds above the buy reserve pay; with none, nothing is charged (a log line).
+# (the funds, as the larder meals). A household in relief eats at the town kitchen at no charge while the funds stand above the buy reserve
+# (no copper made or lost); below it, nothing is charged and the log says so once until the household is fed again.
 func _child_food(t: Dictionary) -> void:
 	var copper: int = int(cfg.get("child_food_copper", 4))
 
@@ -800,9 +804,12 @@ func _child_food(t: Dictionary) -> void:
 			continue
 
 		if w != "" and relief(t, w):
+			var hh: Dictionary = t["homes"][w]
+
 			if int(t.get("funds_copper", 0)) - copper >= town._buy_reserve(t):
-				t["funds_copper"] = int(t["funds_copper"]) - copper   # the town feeds the child: copper leaves the funds for food bought outside
-			else:
+				hh.erase("short")   # the town kitchen feeds the child: no charge, no copper moves
+			elif not hh.has("short"):
+				hh["short"] = true
 				town._log(t, "the %s household is short of food" % str(kid.get("family_name", "")))
 			continue
 
@@ -814,6 +821,12 @@ func _child_food(t: Dictionary) -> void:
 		payers.sort_custom(func(a, b): return int(a.get("purse", 0)) > int(b.get("purse", 0)))
 		payers[0]["purse"] = int(payers[0].get("purse", 0)) - copper
 		t["funds_copper"] = int(t.get("funds_copper", 0)) + copper   # the town kitchen
+
+
+static func _sorted(d: Dictionary) -> Array:   # a fixed order after a save reload (gate review F2)
+	var keys: Array = d.keys()
+	keys.sort()
+	return keys
 
 
 func _eat_yard(t: Dictionary) -> bool:
