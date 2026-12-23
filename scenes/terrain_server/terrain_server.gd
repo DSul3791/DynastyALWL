@@ -1255,8 +1255,7 @@ func _ready() -> void:
 	town_work.dialogue = dialogue
 	dialogue.amends = func(peer, npc_id, what):   # G7 slice 3: amends at the town manager
 		var said: String = TownStanding.amends(items, peer, town_work.town_of(items.rep_town_of(str(npc_id))), str(what))
-		if said.begins_with("The town accepts"):
-			town_work._dirty = true   # the paid copper is in the town funds: save the towns
+		town_work._dirty = true   # paid copper may now be in the town funds: save the towns (a talk line, rare; no reply text match)
 		return said
 	dialogue.amends_owed = func(peer, npc_id): return TownStanding.price(items, peer, items.rep_town_of(str(npc_id))) > 0
 	items.harm_seen = func(at: Vector3): npcs.warn(at, float(items._rep_cfg.get("guard_warn_s", 30.0)))   # the town's guards come to a blow on a townsperson
