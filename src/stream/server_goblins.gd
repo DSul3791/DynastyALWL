@@ -356,6 +356,10 @@ func _step_steal(a: Dictionary, def: Dictionary, dt: float) -> bool:
 	if not r["arrived"]:
 		return _give_up(a, def) if not r["moved"] else true
 
+	if host.wall_between(a["pos"], prize_at):
+		a["steal_wait"] = float(_cfg(def).get("steal_again_s", 120.0))   # not straight back to the same thing
+		return _give_up(a, def)   # stopped at a wall with the thing just behind it: never taken through the wall (animals audit 2-7)
+
 	var taken: Array = take_one.call(int(a["prize"])) if take_one.is_valid() else []
 
 	if taken.is_empty():
@@ -675,9 +679,13 @@ func _step_cave(a: Dictionary, def: Dictionary, dt: float) -> void:
 	var state: int = int(a["state"])
 	host.big_game.cool_down(a, dt)
 
-	# A bear or fox in its cave (R-ANIMAL-CAVES): fire keeps it off a player, as outside (R-ANIMAL-FIRE: no den exception). A player in a
-	# fire's or torch's light is left alone; a warning or lunge at them stops.
-	if not def.has("den_life") and not near.is_empty() and host._fire_guard(near["pos"]) != Vector3.INF:
+	# A bear or fox in its cave (R-ANIMAL-CAVES): fire keeps it off a player, as outside (R-ANIMAL-FIRE). A player in a fire's or torch's
+	# light is left alone; a warning or lunge at them stops. Cornered (Dave 22 Dec 2026: "if an animal is backed into a corner it will become
+	# more aggressive and this could override its fear of your torch"): a mine or cave guardian (server_mine_guards.gd) in its own den room,
+	# within den_m of the den, defends it, light or not. Other cornered animals: a follow-up.
+	var cornered: bool = str(a.get("named", "")).begins_with("mine_guard:") and float(a["cave_at"]) >= length - float(def.get("den", {}).get("den_m", 12.0))
+
+	if not def.has("den_life") and not near.is_empty() and not cornered and host._fire_guard(near["pos"]) != Vector3.INF:
 		near = {}
 
 		if state == host.WARN or state == host.big_game.CHARGE:
