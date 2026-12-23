@@ -2181,6 +2181,9 @@ var cave_floor: Callable                # set by the server: (Vector3) -> the fl
 var edits_near: Callable                # set by the server: (point, radius) -> [[kind 0 dig / 1 fill, centre, radius]], the saved ground edits near a point, oldest first (ground_ops.gd); ground_height does not know them
 var ground_now: Callable               # set by the server: (x, z) -> the ground as dug and filled (edited_ground.height; the top of the highest solid span); unset: ground_height
 var floor_below: Callable               # set by the server: (Vector3) -> float, the height a loose item let go there comes to rest at (NAN if none)
+var floor_ops_near: Callable            # set by the server: (centre Vector3, reach m) -> the ground edits round there, oldest first (unset: floor_below reads them itself)
+var floor_below_ops: Callable           # set by the server: (Vector3, edits) -> float, floor_below with the edits already read (a list that holds every edit near the column)
+var _floor_ops: Variant = null          # while settle_loose_near rests its loose items: the edits round the dig, read once for all of them
 var land_types: Callable                # set by the server: (x, z) -> String, classifies the land near a point from the live water and writes a text file
 var dump_water: Callable                # set by the server: (x, z) -> String, writes the live water cells near a point to a text file
 var reset_terrain_edits: Callable       # set by the server: () -> void, wipes every saved dig and fill
@@ -4072,7 +4075,7 @@ func _settled(position: Vector3) -> Vector3:
 	if not floor_below.is_valid():
 		return position
 
-	var rest: float = float(floor_below.call(position))
+	var rest: float = float(floor_below.call(position)) if _floor_ops == null else float(floor_below_ops.call(position, _floor_ops))
 	return Vector3(position.x, rest, position.z) if not is_nan(rest) and rest < position.y - 0.05 else position
 
 
@@ -4156,6 +4159,20 @@ func _floor_top_below(at: Vector3, near: Array = [], rocks: bool = true) -> floa
 	return best
 
 
+# Whether the record can hold a stack up in _floor_top_below: a boulder, or a foundation or floor piece that is not a blueprint site.
+func _floor_or_rock(id: int) -> bool:
+	var it: Dictionary = _items.get(id, {})
+
+	if it.has("boulder"):
+		return true
+
+	if not it.has("struct") or it["struct"].has("site"):
+		return false
+
+	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+	return bool(def.get("foundation", false)) or str(def.get("piece_kind", "")) == "floor"
+
+
 # The height a dropped stack lands at, from the server's own ground (main gate 21 Nov 2026: the client sends the ground it has under the player,
 # or the feet less 1 m when it has none yet; with a coarse or missing client ground a drop landed under the surface, and _settled only lowers
 # an item, so it stayed buried). The search starts DROP_LOOK_ABOVE_M over the higher of the player's reported feet and the sent height (that
@@ -4188,6 +4205,9 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 			continue
 
 		var it: Dictionary = _items[id]
+
+		if not it.has("boulder") and Vector2(it["pos"].x - centre.x, it["pos"].z - centre.z).length() > radius + 1.5 + _log_half():
+			continue   # the wide reach is for boulders' skirts only: anything else this far off is neither loose here nor a log over the edit (perf audit 22 Dec 2026)
 
 		if it.has("boulder") and (int(it["scatter"]) & CAVE_KEY) == 0:
 			_settle_skirt(int(id), centre, radius)   # its broken rock round it comes down too, chunk by chunk (also round a rock already broken up)
@@ -4247,10 +4267,20 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 	if loose.is_empty():
 		return
 
-	var near: Array = _ids_near(centre, radius + 1.5 + FLOOR_ROWS_REACH_M)   # the floors and boulders round the dig, looked up once
+	var near: Array = _ids_near(centre, radius + 1.5 + FLOOR_ROWS_REACH_M).filter(_floor_or_rock)   # the floors and boulders round the dig, looked up once (only what _floor_top_below reads: perf audit 22 Dec 2026, it read ~450 records for each loose item near a camp)
+
+	if near.is_empty():
+		near = [-1]   # never an empty list, which would make _floor_top_below look the records up again for each item
+
+	# The ground edits are read once for all the loose items (perf audit 22 Dec 2026: each item's ground look read the edits of its own 24 m column, ~1.7 ms
+	# a look on dug-over ground). floor_below looks down 24 m from at most radius + EDIT_LIFT_M over the edit; every edit that reaches any of those
+	# columns reaches this sphere, so the list holds all of them, oldest first, and the result is the same.
+	var ops: Variant = floor_ops_near.call(Vector3(centre.x, centre.y - 12.0, centre.z), 14.0 + 2.0 * (radius + 1.5) + EDIT_LIFT_M) if floor_ops_near.is_valid() and floor_below_ops.is_valid() and loose.size() > 1 else null
 
 	for id in loose:
+		_floor_ops = ops   # only for this item's own rest: other looks (a woken log's neighbours) read their own edits
 		_items[id]["pos"] = _edit_rest(_items[id]["pos"], centre, radius, near, fill)
+		_floor_ops = null
 		_refile(id)
 		_wake_or_rest(id, true)   # a log on ground that was dug or filled under it may roll, or fall
 		_dirty = true
@@ -7088,6 +7118,13 @@ var _level_skipped: bool = false   # the last _level_ground left a spot under a 
 
 # `targets` and `radii` (a garden: till_garden), when given, are each spot's own height and sphere size.
 func _level_ground(at: Vector3, spots: Array, target: float, edits: Array, targets: Array = [], radii: Array = [], pay: Callable = Callable(), max_ops: int = LEVEL_MAX_OPS, can_pay: Callable = Callable(), gain: Callable = Callable()) -> int:
+	_logs.hold_refresh()   # the log ground is built again once for the whole stroke, not once an edit (perf audit 22 Dec 2026)
+	var worked: int = _level_stroke(at, spots, target, edits, targets, radii, pay, max_ops, can_pay, gain)
+	_logs.release_refresh()
+	return worked
+
+
+func _level_stroke(at: Vector3, spots: Array, target: float, edits: Array, targets: Array, radii: Array, pay: Callable, max_ops: int, can_pay: Callable, gain: Callable) -> int:
 	var worked: int = 0
 	var refused: int = 0
 	var skip: Dictionary = {}   # spots whose fill was not paid for, this stroke
@@ -7095,6 +7132,17 @@ func _level_ground(at: Vector3, spots: Array, target: float, edits: Array, targe
 	_level_refused = false
 	_level_unpaid = false
 	_level_skipped = false
+	# Each spot's height through the edits, read once a stroke and again only where an edit of this stroke reaches (perf audit 22 Dec 2026:
+	# a foundation's ~160 spots were all read again before every edit, each read a generated surface height and the edits over it).
+	var heights: PackedFloat64Array = PackedFloat64Array()
+	heights.resize(spots.size())
+
+	for n_spot in spots.size():
+		var offset: Vector2 = spots[n_spot]
+		heights[n_spot] = _bucket_height(at.x + offset.x, at.z + offset.y, grid) if spots.size() > 64 else _edited_height(at.x + offset.x, at.z + offset.y, edits)
+
+		if is_nan(heights[n_spot]):
+			return -1
 
 	while worked < max_ops:
 		if worked > 0 and _level_until > 0 and Time.get_ticks_usec() > _level_until:
@@ -7111,11 +7159,7 @@ func _level_ground(at: Vector3, spots: Array, target: float, edits: Array, targe
 				continue
 
 			var offset: Vector2 = spots[n_spot]
-			var h: float = _bucket_height(at.x + offset.x, at.z + offset.y, grid) if spots.size() > 64 else _edited_height(at.x + offset.x, at.z + offset.y, edits)
-
-			if is_nan(h):
-				return -1
-
+			var h: float = heights[n_spot]
 			var want: float = float(targets[n_spot]) if not targets.is_empty() else target
 			var radius: float = float(radii[n_spot]) if not radii.is_empty() else LEVEL_SPHERE_M
 			var slack: float = LEVEL_MIN_M if radius >= LEVEL_SPHERE_M else GARDEN_FEATHER_SLACK_M   # smaller spheres (a garden's blend) are near enough sooner
@@ -7174,6 +7218,12 @@ func _level_ground(at: Vector3, spots: Array, target: float, edits: Array, targe
 
 		if spots.size() > 64:
 			_bucket_add(grid, edits[-1])
+
+		for n_spot in spots.size():   # only the columns under this edit's sphere changed
+			var offset: Vector2 = spots[n_spot]
+
+			if Vector2(at.x + offset.x - centre.x, at.z + offset.y - centre.z).length_squared() < sphere * sphere:
+				heights[n_spot] = _bucket_height(at.x + offset.x, at.z + offset.y, grid) if spots.size() > 64 else _edited_height(at.x + offset.x, at.z + offset.y, edits)
 
 	return worked
 
@@ -24559,6 +24609,9 @@ func hurt_player(peer: int, amount: float, lethal: bool, cause: String, floor_hp
 	if _cold_out.has(peer) or bool(_strain.get(peer, {}).get("rescued", false)) or respawn_safe(peer):
 		return "hurt"   # just back (respawn_safe), or passed out from cold or water: nothing hurts them until they are up again, the wake after the rescue included (coordinator 27 Nov 2026)
 
+	if from != NO_FROM and cause != "bees" and player_attacked.is_valid():
+		player_attacked.call(peer, from)   # G7 slice 4: a Friend of the town calls its guards (TownStanding.defends)
+
 	var guard: float = shield_share(peer, from)   # a raised shield takes its share of a blow from the front first, and wears by it
 
 	if guard > 0.0:
@@ -25172,12 +25225,16 @@ func set_rep_own(peer: int, key: String, points: int) -> void:
 	if typeof(_characters[ck].get("rep_day", null)) != TYPE_DICTIONARY:
 		_characters[ck]["rep_day"] = {}
 
+	var rank_before: String = rank_of(_rep_own(peer, key))   # the healed value, as the player sees it (review of #2937)
 	_characters[ck]["rep"][key] = points
 
 	if points < 0:
 		_characters[ck]["rep_day"][key] = _game_day()
 	else:
 		(_characters[ck]["rep_day"] as Dictionary).erase(key)
+
+	if key.begins_with("town:") and town_rank_changed.is_valid() and rank_of(points) != rank_before:
+		town_rank_changed.call(peer, key.substr(5), rank_of(points))   # G7 slice 4: every way the town standing moves (deeds, board jobs, defence, amends); after the day stamp, so a listener reads it right
 
 	_dirty = true
 
@@ -25290,6 +25347,8 @@ func add_rep(peer: int, npc_id: String, points: int, town_always: bool = false) 
 
 
 var npc_name: Callable   # (npc id) -> display name, wired by the server
+var player_attacked: Callable   # (peer, where the blow came from) when something hurts a player with a known origin (hurt_player; G7 slice 4 guards)
+var town_rank_changed: Callable   # (peer, town id, new rank) when a deed moves the player's town standing to another rank (G7 slice 4)
 var harm_seen: Callable   # (where the player stands) when a blow on a townsperson cost standing: the town's guards come (ServerNpcs.warn); set by the server
 var _harm_last: Dictionary = {}   # "<character key>|<npc id>" -> game seconds of the last blow that cost standing (in memory: a restart forgives one)
 
@@ -28836,6 +28895,7 @@ func _craft_station(peer: int, queue: Dictionary, recipe: Dictionary) -> int:
 
 
 var _step_cfg: Dictionary = {}   # data/items/station_step.json, read on the first step
+const STEP_OUT_M := 0.4   # a step spot stands this far outside the station's footprint (review of #2937: a Saw mill's spots were inside it, and the wall check refused them)
 
 
 # Dave 10 Nov 2026: a station recipe crafted from the pack with its station in the crafting reach but not beside you moves you to the station.
@@ -28849,21 +28909,28 @@ func _step_to_station(peer: int, station_id: int) -> Vector3:
 	var it: Dictionary = _items[station_id]
 	var centre: Vector3 = it["pos"]
 	var front: Vector3
+	var side_reach: float = float(_step_cfg.get("side_m", 1.4))
 
 	if it.has("struct") and not it.has("fire"):
 		var yaw: float = deg_to_rad(float(it["struct"].get("yaw", 0.0)))
-		front = Vector3(sin(yaw), 0.0, cos(yaw)) * float(_step_cfg.get("front_m", 1.3))   # the model's front: Godot's +Z (Vector3.MODEL_FRONT) turned by the yaw
+		var station_def: Dictionary = _structures.get(str(it["struct"].get("kind", "")), {})
+		front = Vector3(sin(yaw), 0.0, cos(yaw)) * maxf(float(_step_cfg.get("front_m", 1.3)), float(station_def.get("footprint_z", 0.0)) * 0.5 + STEP_OUT_M)   # the model's front: Godot's +Z (Vector3.MODEL_FRONT) turned by the yaw; outside a big station (a Saw mill)
+		side_reach = maxf(float(_step_cfg.get("side_m", 1.4)), float(station_def.get("footprint_x", 0.0)) * 0.5 + STEP_OUT_M)
 	else:
 		var from: Vector3 = Vector3(_peer_pos[peer].x - centre.x, 0.0, _peer_pos[peer].z - centre.z)
 		front = (from.normalized() if from.length() > 0.01 else Vector3.BACK) * float(_step_cfg.get("fire_m", 1.5))
 
-	var side: Vector3 = front.normalized().cross(Vector3.UP) * float(_step_cfg.get("side_m", 1.4))
-	var spot: Vector3 = centre + front
+	var side: Vector3 = front.normalized().cross(Vector3.UP) * side_reach
+	var spot: Vector3 = Vector3.INF
+	var here: Vector3 = _peer_pos[peer]
 
 	for candidate in [centre + front, centre + front.normalized() * front.length() + side, centre + front.normalized() * front.length() - side, centre - front]:
-		if not _player_within(candidate, float(_step_cfg.get("clear_m", 0.9)), peer):
-			spot = candidate
+		if not _player_within(candidate, float(_step_cfg.get("clear_m", 0.9)), peer) and not structure_blocks_step(here.x, here.z, candidate.x, candidate.z):
+			spot = candidate   # survival audit 23 Dec 2026: only a spot the player could walk to; the step went through walls into a locked house
 			break
+
+	if spot == Vector3.INF:
+		return spot   # no clear way to it: the player stays, and the craft says the station is not near
 
 	if ground_height.is_valid() or ground_now.is_valid():
 		var stand: float = _ground_under(spot + Vector3(0.0, 0.5, 0.0))   # a station on a fill or in a dug floor: stood on that ground, not inside it
@@ -36446,7 +36513,7 @@ func _stock_note(stock: Dictionary, sid: int, here: Vector3, key: String, reach_
 		(stock["kitchens"] as Array).append(sid)   # a plumbed cooking station the player stands at (its own reach, as station_near); its store still counts below
 
 	if _is_loose(s):
-		if d <= CraftStock.LOOSE_STOCK_M * reach_x:
+		if d <= CraftStock.LOOSE_STOCK_M * reach_x and (d <= PICKUP_M or not structure_blocks_step(here.x, here.z, s["pos"].x, s["pos"].z)):   # survival audit 23 Dec 2026: not through a wall (another player's floor; a cancel put it in the pack)
 			(stock["near"] as Array).append([sid, d])
 	elif _is_storage(s) and not _smelters.is_smelter(_structures.get(str(s["struct"]["kind"]), {})) and not bool(s["struct"].get("keep_out", false)) and _same_side(str(s["struct"].get("owner", "")), key) and d <= CraftStock.CRAFT_REACH_M * reach_x:
 		(stock["boxes"] as Array).append([sid, _chests[int(s["struct"]["uid"])], d, 1 if _keeps_products(str(s["struct"]["kind"])) else 0, _fuel_slot_kind(_structures.get(str(s["struct"]["kind"]), {}))])

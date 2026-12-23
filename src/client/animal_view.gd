@@ -467,7 +467,7 @@ func flinch(id: int) -> void:
 		_play_once(_bodies[id], "hit", HIT_MAX_S)
 
 
-# The peer riding this animal (protocol 195, server_animals rows_near): a Vector2i(peer, 0), the row's only one; 0 none.
+# The peer riding this animal (protocol 199, server_animals rows_near): a Vector2i(peer, 0), the row's only one; 0 none.
 static func rider_of_row(row: Array) -> int:
 	for i in range(6, row.size()):
 		if row[i] is Vector2i:
@@ -1213,7 +1213,7 @@ func on_rows(rows: Array, server_ms: int, part: int = 0, parts: int = 1) -> void
 			_bodies[id]["plan"] = plan_of(row)   # an older row out of order (dropped by push_row) leaves the newer plan
 		_bodies[id]["state"] = int(row[4])
 		_bodies[id]["saddle"] = saddled_row(row)   # protocol 194: a tame horse wearing a riding saddle
-		_bodies[id]["rider"] = rider_of_row(row)   # protocol 195: its rider's peer id, 0 none
+		_bodies[id]["rider"] = rider_of_row(row)   # protocol 199: its rider's peer id, 0 none
 		FrameProbe.stop("animals: rows to plans", t_move)
 
 	if not bool(step["done"]):

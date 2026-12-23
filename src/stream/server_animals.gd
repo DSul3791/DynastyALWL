@@ -4055,7 +4055,7 @@ func rows_near(point: Vector3, radius_m: float = -1.0, cap: int = -1, far_too: b
 				row.append(planned)
 
 			if a.has("rider"):
-				row.append(Vector2i(int(a["rider"]), 0))   # protocol 195: its rider's peer id (a Vector2i, the row's only one), before the saddle flag
+				row.append(Vector2i(int(a["rider"]), 0))   # protocol 199: its rider's peer id (a Vector2i, the row's only one), before the saddle flag
 
 			if bool(a.get("saddled", false)):
 				row.append(true)   # protocol 194: a tame horse wearing a riding saddle (server_taming _ride_act): a bool, the row's only one, before the health share
