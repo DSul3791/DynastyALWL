@@ -1320,6 +1320,7 @@ func _ready() -> void:
 	items.coops.ground_ready = func(x, z): return generator.tile_cached(x, z)
 	items.taming.animals = animals   # Food bowls (Dave 2 Dec 2026): taming by feeding
 	items.taming.send_riding = func(peer, id): net.riding.rpc_id(peer, id)   # G1 riding (protocol 195)
+	items.taming.send_ride_wind = func(peer, ok): net.ride_wind.rpc_id(peer, ok)   # G1 riding 2 (protocol 197): blown / wind back
 	items.taming.ground_ready = func(x, z): return generator.tile_cached(x, z)
 	animals.taming = items.taming
 	talkers = TalkersScript.new()   # the dragons that talk (R-CREATURE-DRAGON-TALK)
