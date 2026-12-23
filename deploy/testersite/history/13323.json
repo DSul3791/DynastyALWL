@@ -1,0 +1,48 @@
+{
+  "build": 13323,
+  "date": "2026-12-13",
+  "new_features": [
+    "Blueprints: a blueprint snaps onto other blueprints, and you build them in order from the foundation up.",
+    "Gathering: holding E picks up from where you look on the ground, out to 2 m, or from your feet.",
+    "Swords: hold B with a sword and no shield to parry; right click with a sword to sweep.",
+    "Dragons: a dragon roars when it first sees you walk up.",
+    "Remains: after the first day, goblins may carry gear off a body to their den. On bare rock, remains fade.",
+    "Compost bin: build one and make compost faster at it.",
+    "Cold frame: seedlings under a Cold frame live through winter frost.",
+    "Spinning wheel: spin wool or flax into thread. Shear a tame sheep for its wool.",
+    "Sap tap: set one against a birch or maple and it fills with sap, most in spring."
+  ],
+  "fixes": [
+    {
+      "by": "*Dev",
+      "what": "After a server restart, houses gave no shelter, so you could not get dry, warm by the fire or rest in comfort.",
+      "how": "Roofs give shelter again after a restart."
+    },
+    {
+      "by": "*Dev",
+      "what": "Beds and chairs bounced you in and straight out again.",
+      "how": "You stay on a bed or seat until you get up."
+    },
+    {
+      "by": "*Dev",
+      "what": "The pickup message showed twice the meat you got.",
+      "how": "Each gain shows once."
+    },
+    {
+      "by": "*Dev",
+      "what": "The upper row of a wide roof could not be reached from the floor.",
+      "how": "You reach a roof panel at its nearest edge."
+    },
+    {
+      "by": "*Dev",
+      "what": "Column cactus had no arms, the wrong colour, and you walked through it.",
+      "how": "Its arms show, it is cactus green, and it blocks you."
+    },
+    {
+      "by": "*Dev",
+      "what": "Light hair colours from the character creator showed dark.",
+      "how": "Light hair colours show as you picked them."
+    }
+  ],
+  "ideas": []
+}
