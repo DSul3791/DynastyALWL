@@ -2467,15 +2467,15 @@ func _tool_class(kind: String) -> String:
 	return str(cfg.get("tools", {}).get("main", {}).get(kind, ""))
 
 
-# The tool classes a role works with: the miners the pickaxe (class pick), the other workers the axe, the hoe (roads) and the shovel (lots,
-# the yard, the drop-off sites; T2).
+# The tool classes a role works with: the miners the pickaxe (class pick) and the hammer, the other workers the axe, the hoe (roads), the
+# shovel (lots, the yard, the drop-off sites; T2) and the hammer (building sites; NPC same rules, Dave 23 Dec 2026).
 func _role_classes(role: String) -> Array:
 	var out: Array = []
 	var main: Dictionary = cfg.get("tools", {}).get("main", {})
 
 	for kind in main:
-		if _job_role(str(kind)) == role and not out.has(str(main[kind])):
-			out.append(str(main[kind]))
+		if (_job_role(str(kind)) == role or (role == "miner" and str(kind) == "build")) and not out.has(str(main[kind])):
+			out.append(str(main[kind]))   # the miners build too when the digs are backed up (Dave 20 Dec 2026, _miners_switch): their own hammer
 
 	return out
 
@@ -4854,6 +4854,10 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 			continue
 
 		var put: int = items.crew_site_add(site, item, got)
+
+		if put > 0:
+			_wear(t, job, float(cfg.get("tools", {}).get("uses_a_hit", 1.0)))   # a hammer hit on the site, as a player's (NPC same rules, Dave 23 Dec 2026)
+
 		_credit_value(job, item, put)   # the ledger: a builder's value is the goods he builds in
 		var spare: Dictionary = job.get("spare", {})
 

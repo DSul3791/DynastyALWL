@@ -2625,6 +2625,9 @@ func _test_tool_care() -> void:
 	town.staff = {"tc_w": w}
 	check(town._role_classes("worker").has("shovel") and town.tools_of(w, "shovel") == 2 and town.has_tool(w, "lot")
 		and not town.has_tool({"tools": [{"id": "wooden_hoe", "class": "hoe", "uses": 9.0}]}, "lot"), "a hire brings 2 wooden shovels; a lot order needs a shovel, not a hoe")
+	# NPC same rules (Dave 23 Dec 2026): a builder needs a hammer in hand, as a player does; the miners keep one too (they build when the digs back up).
+	check(town.tools_of(w, "hammer") == 2 and town.has_tool(w, "build") and not town.has_tool({"tools": [{"id": "stone_axe", "class": "axe", "uses": 9.0}]}, "build")
+		and town._role_classes("miner").has("hammer") and town._role_classes("miner").has("pick"), "a hire brings 2 stone hammers; a build order needs a hammer; a miner keeps a hammer too")
 	w["tools"] = [{"id": "copper_axe", "class": "axe", "uses": 400.0}, {"id": "stone_axe", "class": "axe", "uses": 100.0}] \
 		+ (w["tools"] as Array).filter(func(tool): return str(tool["class"]) != "axe")
 	town._check_tools(t, w)
@@ -3472,13 +3475,19 @@ func _init() -> void:
 	wet.site_need = {"lumber": 12, "stone": 4, "nails": 10}
 	wet.piles[int(st["yard"]["piles"]["7"])] = 5   # yard logs
 	bj["state"] = "working"
+	scan_town.staff["bh_w"] = {"id": "bh_w", "town": st["id"], "role": "worker", "name": "Hal", "tools": [{"id": "stone_hammer", "class": "hammer", "uses": 100.0}]}
+	bj["workers"] = ["bh_w"]
 	scan_town._step_job(st, bj)
 	scan_town._step_job(st, bj)
 	check(int(wet.site_need["lumber"]) == 0 and int(wet.piles[int(st["yard"]["piles"]["7"])]) == 3, "two yard logs sawn by hand give the 12 lumber")
 	scan_town._step_job(st, bj)
 	check(int(wet.site_need["stone"]) == 0, "the yard's stone goes in")
+	check(is_equal_approx(float(scan_town.staff["bh_w"]["tools"][0]["uses"]), 97.0), "each hammer hit that put goods in wears the builder's hammer 1, as a player's (%s)" % str(scan_town.staff["bh_w"]["tools"]))
 	scan_town._step_job(st, bj)
 	check(int(wet.site_need["nails"]) == 10 and int(bj.get("blocked_day", -1)) >= 0 and not scan_town._claimable(st, bj), "no nails in town: the order waits for Tom's buy")
+	check(is_equal_approx(float(scan_town.staff["bh_w"]["tools"][0]["uses"]), 97.0), "a step that put nothing in wears nothing")
+	bj["workers"] = []
+	scan_town.staff.erase("bh_w")
 	var mill_trade: FakeTrade = FakeTrade.new()
 	mill_trade.item_offers = {"nails": [["durgrim", "nails", 5, 10]]}
 	scan_town.trade = mill_trade
@@ -4033,7 +4042,7 @@ func _init() -> void:
 	ht["drops"] = [{"id": 1, "area": 1, "held": {"3": 1600}}]   # 3,200 kg of stone at a drop-off site: 3.2 days
 	scan_town._miners_switch(ht)
 	ht["id"] = "ht_test"   # its own town for take_order (town_of)
-	var digger: Dictionary = {"id": "m9", "town": ht["id"], "role": "miner", "tools": [{"id": "stone_pickaxe", "class": "pick", "uses": 99}]}
+	var digger: Dictionary = {"id": "m9", "town": ht["id"], "role": "miner", "tools": [{"id": "stone_pickaxe", "class": "pick", "uses": 99}, {"id": "stone_hammer", "class": "hammer", "uses": 99}]}
 	scan_town.towns.append(ht)
 	scan_town.cfg["roads_first"] = []   # the wagon switch, not the road rule
 	var digger_order: Dictionary = scan_town.take_order(digger)
