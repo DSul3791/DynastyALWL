@@ -1255,12 +1255,15 @@ func _ready() -> void:
 	dialogue.refuse = tribes.refuse
 	dialogue.setup(store_dir)
 	town_work.dialogue = dialogue
+	town_work.plan_every_ms = 50   # Tom's and Pax's planning at 20 Hz, not every frame (perf audit 22 Dec 2026: ~1 ms a town a frame)
 	dialogue.amends = func(peer, npc_id, what): return TownStanding.amends(items, peer, town_work.town_of(items.rep_town_of(str(npc_id))), str(what))   # G7 slice 3: amends at the town manager
 	dialogue.amends_owed = func(peer, npc_id): return TownStanding.price(items, peer, items.rep_town_of(str(npc_id))) > 0
 	items.harm_seen = func(at: Vector3): npcs.warn(at, float(items._rep_cfg.get("guard_warn_s", 30.0)))   # the town's guards come to a blow on a townsperson
 	dialogue.inn_room = town_work.inn_room   # the innkeeper rents a bed at the inn (Dave 21 Dec 2026)
 	dialogue.town = town_work   # table games with a townsman seated at the inn: his seat and purse (inn_cards.gd, G17 slice 3b)
 	dialogue.temple = town_work.temple.talk   # the temple keeper's meal and gifts (town_temple.gd)
+	dialogue.board_talk = town_work.board.talk   # the town job board's page (town_board.gd; town audit 23 Dec 2026: lost in merge a36407023)
+	dialogue.board_effect = town_work.board.effect   # board jobs handed in to staff
 	dialogue.sick_talk = town_work.healer.talk   # a sick town person and their cures (town_healer.gd)
 	town_work.add_talk_all()   # the town staff's talk by role (Dave 21 Dec 2026)
 
@@ -2189,6 +2192,9 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_holes_sent.erase(peer_id)
 	_far_fires_sent.erase(peer_id)
 	dialogue.peer_left(peer_id)
+	if town_work != null:
+		town_work.board.peer_left(peer_id)   # its page state for this peer
+		town_work.healer.peer_left(peer_id)   # its open cure offers for this peer (restart audit 23 Dec 2026: never called)
 	if talkers != null:
 		talkers.peer_left(peer_id)
 	items.peer_left(peer_id)

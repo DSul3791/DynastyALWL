@@ -11,6 +11,7 @@ extends RefCounted
 const FlameRules := preload("res://src/shared/flame_rules.gd")
 const RoomSmoke := preload("res://src/shared/room_smoke.gd")   # smoke fills a closed room (QA #172)
 const MineSites := preload("res://src/worldgen/runtime/mine_sites.gd")   # what an abandoned mine left behind (cave scatter kind 2)
+const Mentors := preload("res://src/stream/server_mentors.gd")   # mentor and apprentice: faster practice beside a much better player
 const HeirloomRules := preload("res://src/shared/heirloom_rules.gd")   # G5 slice 3: the heirloom piece an old hoard or old remains can hold
 const WaterFlowScript := preload("res://src/stream/water_flow.gd")
 const ShoreRules := preload("res://src/shared/shore_rules.gd")
@@ -407,6 +408,7 @@ var send_skills: Callable           # (peer, attributes PackedInt32Array [streng
 var _skills_sent: Dictionary = {}   # peer -> the rows last sent
 var _skills_send_in: Dictionary = {}   # peer -> msec before which no skills message goes out
 var _last_practice: Dictionary = {}   # peer -> {skill: msec of its last counted success}
+var _mentor_told: Dictionary = {}     # "mentor key>apprentice key" -> game s of the last mentor notice (server_mentors.gd)
 var _warmth_cfg: Dictionary = {}    # data/items/warmth.json
 var _protection_cfg: Dictionary = {}   # data/items/protection.json: armour by damage mode (catalog Phase 4b)
 var send_zone: Callable = Callable()        # (peer, biome id): tells the client which biome it stands in (protocol 76; ambience slots read it)
@@ -3714,11 +3716,15 @@ func practice(peer: int, action_name: String, difficulty: float = 1.0, own_coold
 	if base >= float(system.get("trivial_below", 0.2)):
 		d = maxf(d, float(system.get("trivial_below", 0.2)))   # a dessert penalty never turns real work into trivial work (no XP at all)
 
-	var gained: float = SkillWeb.practice(_skills_cfg, skill, attributes_of(peer), records, d, now_s)
+	var mentor: int = Mentors.mentor_of(self, peer, skill)   # a much better player working the same skill near: x1.5, 2/3 toward the day cap
+	var gained: float = SkillWeb.practice(_skills_cfg, skill, attributes_of(peer), records, d * (Mentors.BOOST if mentor >= 0 else 1.0), now_s, Mentors.CAP_SHARE if mentor >= 0 else 1.0)
 
 	if gained > 0.0:
 		_dirty = true
 		_sync_skills(peer, false)
+
+		if mentor >= 0:
+			Mentors.credit(self, mentor, peer, skill, base, now_s, _mentor_told)   # the work's own difficulty: the mentor's food and rest apply, not the apprentice's
 
 	return gained
 
@@ -9138,6 +9144,52 @@ func crew_store_take(id: int, item_id: String, count: int) -> int:
 # then he can fill his waggon with a mix of resources to haul back to town") ---
 
 # Where world item `id` stands, Vector3.INF when it is gone.
+# A town's own piece after a restart (world ids are given again at load, in the saved rows' order; Lane A #2785: the town wagon's old id was
+# gone, so the town built a new wagon after each restart): `id` while it is still a `kind` piece of town `town_id` within r of `near`, else the town's `kind`
+# piece nearest `near` within r (the owner is saved: _crew_place lays it as the town's). -1 when it has none there.
+func crew_refind(id: int, kind: String, town_id: String, near: Vector3, r: float, built: int = -1) -> int:
+	if _crew_owned(id, kind, town_id, built) and Vector2(_items[id]["pos"].x - near.x, _items[id]["pos"].z - near.z).length() <= r:
+		return id   # (a stale id may name another piece of the same kind: it must also stand where this one was)
+
+	var best: int = -1
+	var best_d: float = r
+
+	for other in _ids_near(near, r):
+		if not _crew_owned(int(other), kind, town_id, built):
+			continue
+
+		var d: float = Vector2(_items[other]["pos"].x - near.x, _items[other]["pos"].z - near.z).length()
+
+		if d <= best_d:
+			best = int(other)
+			best_d = d
+
+	return best
+
+
+# built: 1 a standing piece only, 0 a blueprint site only, -1 either (Lane A #2785: a left-over Small wagon site of the town stood at the wagon's
+# home; the town took it for its wagon, which stood loaded at the drop-off site, and the carter never drove).
+func _crew_owned(id: int, kind: String, town_id: String, built: int = -1) -> bool:
+	if not _items.has(id) or not _items[id].has("struct") or str(_items[id]["struct"].get("kind", "")) != kind or str(_items[id]["struct"].get("owner", "")) != town_id:
+		return false
+
+	return built < 0 or (built == 1) == _site_of(_items[id]).is_empty()
+
+
+# The structure kind a blueprint builds (`bp`: its blueprints.json id, or its number as text), "" for none.
+func crew_bp_kind(bp: String) -> String:
+	for n in _blueprints:
+		if str(_blueprints[n].get("id", "")) == bp or str(n) == bp:
+			return str(_blueprints[n].get("structure", ""))
+
+	return ""
+
+
+# The structure kind of world item `id`, "" for none.
+func crew_item_kind(id: int) -> String:
+	return str(_items[id]["struct"].get("kind", "")) if _items.has(id) and _items[id].has("struct") else ""
+
+
 func crew_item_pos(id: int) -> Vector3:
 	return _items[id]["pos"] if _items.has(id) else Vector3.INF
 

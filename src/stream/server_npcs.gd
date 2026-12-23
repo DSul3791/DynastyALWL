@@ -971,7 +971,8 @@ func roster() -> Array:
 	for id in npcs:
 		var hold: Array = npcs[id].get("hold", [])   # a town worker's tool in hand (server_town.gd _hold_for): item id, tool class
 		rows.append([id, npcs[id]["name"], npcs[id]["role"], npcs[id]["outfit"], str(hold[0]) if hold.size() > 1 else "", str(hold[1]) if hold.size() > 1 else "",
-			str(npcs[id].get("body", "")), str(npcs[id].get("hair", ""))])   # body and hair: a town NPC's own (npcs.json NPCs: "", the client reads npcs.json)
+			str(npcs[id].get("body", "")), str(npcs[id].get("hair", "")),   # body and hair: a town NPC's own (npcs.json NPCs: "", the client reads npcs.json)
+			str(npcs[id].get("sick", ""))])   # "tag|cures" while sick, for Inspect (town_healer.gd sync_tags; client npc_inspect.gd)
 
 	return rows
 

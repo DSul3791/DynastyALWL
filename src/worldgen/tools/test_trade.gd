@@ -313,5 +313,7 @@ func _init() -> void:
 	trade2.game_seconds = trade.game_seconds
 	trade2.setup(dir)
 	check(trade2.stock_of("hob", "stone") == 7, "the shelf is kept across a restart")
+	(trade2._state["hob"]["stock"] as Dictionary).erase("wooden_shovel")   # a world saved before shops.json listed it (town audit 23 Dec 2026)
+	check(trade2.stock_of("hob", "wooden_shovel") >= 4, "an item added to his list after the world began fills his shelf (%d)" % trade2.stock_of("hob", "wooden_shovel"))
 	print("trade: %d failures" % failures)
 	quit(failures)
