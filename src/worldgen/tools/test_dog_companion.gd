@@ -254,6 +254,36 @@ func _init() -> void:
 	var back: int = int(a.companions.live.get(rid, 0))
 	check(back != 0 and a.animals.has(back) and flat(a.animals[back]["pos"], infos[0]["pos"]) <= 4.0, "it is made again beside its owner when they come back")
 
+	# 12b. The owner's own blow or arrow passes their dog by and reaches the wolf behind it (animals audit 2-4); anyone else's stops on the dog.
+	if back != 0 and a.animals.has(back):
+		var me: Vector3 = infos[0]["pos"]
+		a.animals[back]["pos"] = me + Vector3(1.5, 0.0, 0.0)
+		a.animals[back]["state"] = a.ALERT
+		var behind: int = a.spawn("deer", me.x + 3.0, me.z, true)
+		check(behind != 0 and a.companions.owned_by(a.animals[back], 3), "the dog is the returning owner's, and a deer stands behind it")
+		check(a.target_along(me, Vector3(1.0, 0.0, 0.0), 4.0, -1, -1, 3) == behind, "the owner's blow passes their dog and reaches the deer behind it")
+		check(a.target_along(me, Vector3(1.0, 0.0, 0.0), 4.0, -1, -1, 2) == back, "another player's blow stops on the dog")
+		check(int(a.target_on_segment(me + Vector3(0.0, 0.5, 0.0), me + Vector3(5.0, 0.5, 0.0), 0.6, 0.5, -1, -1, 3).get("id", 0)) == behind, "the owner's arrow passes their dog too")
+		a.animals.erase(behind)
+
+	# 12c. An animal put down (a companion made again, a trap's live catch: spawn over_cap) brings no wild young with it (animals audit 2-6).
+	var traits_was: bool = a.traits
+	a.traits = true
+	var horse_def: Dictionary = a.cfg["species"]["horse"]
+	var young_was: Variant = horse_def.get("young", null)
+	horse_def["young"] = {"share": 1.0, "seasons": ["spring", "summer", "autumn", "winter"]} if young_was == null else (young_was as Dictionary).merged({"share": 1.0, "seasons": ["spring", "summer", "autumn", "winter"]}, true)
+	var count_before: int = a.animals.size()
+	var put: int = a.spawn("horse", infos[0]["pos"].x + 30.0, infos[0]["pos"].z, true)
+	check(put != 0 and not bool(a.animals[put].get("protective", false)) and a.animals.size() == count_before + 1, "a horse put down brings no foal (%d new)" % (a.animals.size() - count_before))
+	a.animals.erase(put)
+
+	if young_was == null:
+		horse_def.erase("young")
+	else:
+		horse_def["young"] = young_was
+
+	a.traits = traits_was
+
 	# 13. Bond at 0: it leaves its owner and the record says so.
 	r["bond"] = 0.05
 	r["near_day"] = a.companions._today()
