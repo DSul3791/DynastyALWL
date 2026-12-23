@@ -1158,10 +1158,12 @@ func _saddle_in_pack(peer: int, inv) -> String:
 	return ""
 
 
-# Tack is never lost (rule 16): one piece to the player's pack; with no room it lies at their feet and never despawns.
+# Tack is never lost (rule 16): one piece to the player's pack; with no room give() drops it at their feet, and _keep_drops makes it stay.
 func give_tack(peer: int, number: int) -> void:
-	if int(host.give(peer, number, 1)) > 0 and host._peer_pos.has(peer):
-		host.drop_in_world(number, 1, host._peer_pos[peer], 0, host.CLEARED_LIFETIME_S)
+	var was: bool = host._keep_drops
+	host._keep_drops = true
+	host.give(peer, number, 1)
+	host._keep_drops = was
 
 
 # A rule of the saddle `a` wears (ride.saddles[kind][key]), `default` when it has none.

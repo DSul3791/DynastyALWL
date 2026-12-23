@@ -459,7 +459,22 @@ func _init() -> void:
 	items.inventory_of(1).add(war_n, 1)
 	items._held[1] = war_n
 	check(taming.act(1, "ride", horse_id, "saddle") == "It wears the saddle and bridle." and str(taming.state(bowl)["tame"]["horse"].get("saddle_kind", "")) == "war_saddle" and str(horse.get("saddle_kind", "")) == "war_saddle" and items.inventory_of(1).count_of(war_n) == 0 and items.inventory_of(1).count_of(saddle_n) == 1, "the War saddle in hand goes on")
+	var off_before: int = items._items.size()
 	check(taming.act(1, "ride", horse_id, "unsaddle").begins_with("You take the saddle") and items.inventory_of(1).count_of(war_n) == 1 and not taming.state(bowl)["tame"]["horse"].has("saddle_kind") and not horse.has("saddle_kind"), "the War saddle comes off as itself")
+	check(items._items.size() == off_before, "unsaddled into the pack: nothing drops (no copy at the feet)")
+	var full_n: int = items.table.number_of("stone")
+	var full_inv = items.inventory_of(1)
+	var full_saved: Array = [Array(full_inv.numbers), Array(full_inv.counts)]
+	items.give(1, full_n, 100000)   # a full pack (what does not fit drops: cleared below)
+	var full_before: Array = items._items.keys()
+	taming.give_tack(1, war_n)
+	var full_new: Array = items._items.keys().filter(func(k): return not full_before.has(k))
+	check(full_new.size() == 1 and int(items._items[full_new[0]]["number"]) == war_n and float(items._items[full_new[0]].get("left", 0.0)) >= float(items.CLEARED_LIFETIME_S) - 1.0, "a full pack: the tack lies at the feet, one copy, and never despawns")
+	for k in full_new:
+		items._items.erase(k)
+	for i in full_inv.numbers.size():
+		full_inv.numbers[i] = int(full_saved[0][i]) if i < full_saved[0].size() else 0
+		full_inv.counts[i] = int(full_saved[1][i]) if i < full_saved[1].size() else 0
 	items._held.erase(1)
 	taming.act(1, "ride", horse_id, "saddle")
 	check(str(taming.state(bowl)["tame"]["horse"].get("saddle_kind", "")) == "riding_saddle" and items.inventory_of(1).count_of(saddle_n) == 0, "nothing in hand: the first saddle in order (Riding saddle) goes on")
@@ -473,8 +488,9 @@ func _init() -> void:
 	check(items.inventory_of(1).count_of(saddle_n) == 1 and items.inventory_of(1).count_of(trav_n) == 0, "an old record with no saddle kind gives back a Riding saddle")
 	items.inventory_of(1).add(trav_n, 1)   # the Traveller's saddle the old record "lost" in this test
 	var war_drop: int = items._items.size()
+	var war_count: int = items._items.values().filter(func(it): return int(it.get("number", 0)) == war_n).size()
 	taming._drop_tack({"saddled": true, "saddle_kind": "war_saddle", "pos": Vector3(5.0, GROUND, 5.0)})
-	check(items._items.size() == war_drop + 2 and items._items.values().any(func(it): return int(it.get("number", 0)) == war_n), "dropped tack is its own saddle (War saddle)")
+	check(items._items.size() == war_drop + 2 and items._items.values().filter(func(it): return int(it.get("number", 0)) == war_n).size() == war_count + 1, "dropped tack is its own saddle (War saddle)")
 	items.inventory_of(1).remove(trav_n, 1)
 	items.inventory_of(1).remove(war_n, 1)
 	taming.act(1, "ride", horse_id, "saddle")
