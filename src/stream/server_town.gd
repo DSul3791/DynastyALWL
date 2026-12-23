@@ -75,6 +75,11 @@ var _holders: Dictionary = {}      # town id -> {worker id -> the order he holds
 var evening_seats: Dictionary = {}   # town id -> {seat index: staff id}: the inn seats held this evening (TownEvening; not saved)
 var free_time = FreeTime.new(self)   # R0: which place an off-shift staff member picks (data/npcs/free_time.json)
 var _find_frame: int = -1       # the process frame of the last gather search (one search a frame, all towns: _gather_hand)
+# Perf audit 22 Dec 2026 (cloud, a town of 16 staff, no players): _hire_next took about 1 ms every server frame (144 ms a second at 145 fps,
+# 70% of the town's tick); it holds the hires and Pax's planning ladder, which need no more than the NPCs' own 10 to 20 Hz. Its "a tick"
+# paces (one spot a tick, seek_every_ticks) are then paced by this rate. 0 (tests that call tick in a loop): every tick plans. The server sets 50.
+var plan_every_ms: int = 0
+var _plan_next_ms: int = 0
 
 
 var hunt = HuntScript.new()
@@ -1982,13 +1987,28 @@ func _shelves_first(t: Dictionary) -> void:
 		TownTrades.stock_shelves(self, t)
 
 
+# True when Tom and Pax plan this tick (at ms, Time.get_ticks_msec()): always with plan_every_ms 0, else once each plan_every_ms.
+func plan_gate(ms: int) -> bool:
+	if plan_every_ms <= 0:
+		return true
+
+	if ms < _plan_next_ms:
+		return false
+
+	_plan_next_ms = ms + plan_every_ms
+	return true
+
+
 # Pays the day's wages once per game day, at the start of the shift. Staff nobody could pay keep their old paid_day (they stay at the hall).
 func tick(_delta: float) -> void:
 	var now: float = _now()
 	var today: int = _day(now)
 
+	var plan_now: bool = plan_gate(Time.get_ticks_msec())   # Tom's and Pax's decisions every plan_every_ms, not every frame
+
 	for t in towns:
-		_hire_next(t, now)
+		if plan_now:
+			_hire_next(t, now)
 		feed_inn_rows(t)   # the inn keeps no days off
 
 		_shelves_first(t)
