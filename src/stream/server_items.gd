@@ -28844,12 +28844,16 @@ func _step_to_station(peer: int, station_id: int) -> Vector3:
 		front = (from.normalized() if from.length() > 0.01 else Vector3.BACK) * float(_step_cfg.get("fire_m", 1.5))
 
 	var side: Vector3 = front.normalized().cross(Vector3.UP) * float(_step_cfg.get("side_m", 1.4))
-	var spot: Vector3 = centre + front
+	var spot: Vector3 = Vector3.INF
+	var here: Vector3 = _peer_pos[peer]
 
 	for candidate in [centre + front, centre + front.normalized() * front.length() + side, centre + front.normalized() * front.length() - side, centre - front]:
-		if not _player_within(candidate, float(_step_cfg.get("clear_m", 0.9)), peer):
-			spot = candidate
+		if not _player_within(candidate, float(_step_cfg.get("clear_m", 0.9)), peer) and not structure_blocks_step(here.x, here.z, candidate.x, candidate.z):
+			spot = candidate   # survival audit 23 Dec 2026: only a spot the player could walk to; the step went through walls into a locked house
 			break
+
+	if spot == Vector3.INF:
+		return spot   # no clear way to it: the player stays, and the craft says the station is not near
 
 	if ground_height.is_valid() or ground_now.is_valid():
 		var stand: float = _ground_under(spot + Vector3(0.0, 0.5, 0.0))   # a station on a fill or in a dug floor: stood on that ground, not inside it
@@ -36432,7 +36436,7 @@ func _stock_note(stock: Dictionary, sid: int, here: Vector3, key: String, reach_
 		(stock["kitchens"] as Array).append(sid)   # a plumbed cooking station the player stands at (its own reach, as station_near); its store still counts below
 
 	if _is_loose(s):
-		if d <= CraftStock.LOOSE_STOCK_M * reach_x:
+		if d <= CraftStock.LOOSE_STOCK_M * reach_x and (d <= PICKUP_M or not structure_blocks_step(here.x, here.z, s["pos"].x, s["pos"].z)):   # survival audit 23 Dec 2026: not through a wall (another player's floor; a cancel put it in the pack)
 			(stock["near"] as Array).append([sid, d])
 	elif _is_storage(s) and not _smelters.is_smelter(_structures.get(str(s["struct"]["kind"]), {})) and not bool(s["struct"].get("keep_out", false)) and _same_side(str(s["struct"].get("owner", "")), key) and d <= CraftStock.CRAFT_REACH_M * reach_x:
 		(stock["boxes"] as Array).append([sid, _chests[int(s["struct"]["uid"])], d, 1 if _keeps_products(str(s["struct"]["kind"])) else 0, _fuel_slot_kind(_structures.get(str(s["struct"]["kind"]), {}))])

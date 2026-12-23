@@ -4,7 +4,8 @@ extends SceneTree
 #   1. a smithy burns fuel that lies past its fuel slot (Charcoal put in after Coal), and counts as fuelled;
 #   2. Deconstruct of a Master smithy +1 piece gives back the scaled needs it was made of;
 #   3. a worn smithy taken down keeps back what its repair would cost (no free repair by rebuilding);
-#   4. a sharpening job is credited when the player quits.
+#   4. a sharpening job is credited when the player quits;
+#   5. a craft never steps the player through a wall to a station, and loose stacks behind a wall are not craft stock.
 #   godot --headless --path . --script res://src/worldgen/tools/test_craft_audit.gd
 
 const ItemsScript := preload("res://src/stream/server_items.gd")
@@ -99,6 +100,33 @@ func _init() -> void:
 	var cost: Array = [["iron_ingot", 10], ["stone", 20], ["log", 4]]
 	var less: Array = items._less_repair(cost, [["iron_ingot", 3], ["log", 9]])
 	check(str(less) == str([["iron_ingot", 7], ["stone", 20]]), "the repair owed comes off the refund, never below 0 (%s)" % str(less))
+
+	# 5. Walls: no step through them, no stock through them.
+	for wid in items._items.keys():
+		if items._items[wid].has("struct"):
+			items._chests.erase(int(items._items[wid]["struct"].get("uid", -1)))
+		items._items.erase(wid)
+
+	items._grid = items._grid.get_script().new()
+	items.report_position(1, HERE)
+
+	for x in [3.0, 5.0, 7.0]:
+		var wall: int = items.dev_place("stone_wall@%f,4.0,0" % x)
+		check(wall > 0 and items.structure_blocks(x, 4.0), "a stone wall stands at x %.0f" % x)
+
+	var far_smithy: int = items.dev_place("blacksmithy@5.0,8.0,0,lit")
+	var before_step: Vector3 = items._peer_pos[1]
+	var stepped: Vector3 = items._step_to_station(1, far_smithy)
+	check(stepped == Vector3.INF and items._peer_pos[1] == before_step, "no step to a smithy behind a wall (player at %s)" % str(items._peer_pos[1]))
+	items.drop_in_world(n("stick"), 5, Vector3(5.0, 10.0, 7.0))
+	items.drop_in_world(n("stone"), 5, Vector3(5.0, 10.0, -6.0))
+	var stock: Dictionary = items._stock_of(1)
+	var near_kinds: Array = []
+
+	for row in stock.get("near", []):
+		near_kinds.append(items.table.id_of(int(items._items[int(row[0])].get("number", 0))))
+
+	check(near_kinds.has("stone") and not near_kinds.has("stick"), "loose stacks behind a wall are not stock; in the open they are (%s)" % str(near_kinds))
 
 	# 4. Sharpening credited on quit.
 	var job: Dictionary = {"slot": 0, "number": axe, "how": "whetstone", "applied": 5}
