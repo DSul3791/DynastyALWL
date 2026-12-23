@@ -157,7 +157,211 @@ func admin_act(key: String, pos: Vector3) -> String:
 		var hands: int = int(counts[kind]["workers"])
 		lines.append("%s %s%s" % [kind, " ".join(parts), " (%d on it)" % hands if hands > 0 else ""])
 
-	return "%s: %s%d staff, funds %d copper. Stage %s, circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), growth.stage_said(t), int(t["radius_m"]), int(t["reserve_m"]), "; ".join(lines) if not lines.is_empty() else "none yet", _ledger(t) + TownTrades.said(self, t) + _finds_said(t)]
+	return "%s: %s%d staff, funds %d copper. Stage %s, circle %d m, land reserved %d m. Orders: %s.%s" % [t["name"], _centre_said(t) + " " if t.has("centre") else "town hall set, ", (t["staff"] as Array).size(), int(t["funds_copper"]), growth.stage_said(t), int(t["radius_m"]), int(t["reserve_m"]), "; ".join(lines) if not lines.is_empty() else "none yet", _ledger(t) + TownTrades.said(self, t) + _finds_said(t) + _checks_said(t)]
+
+
+# --- Tom checks the crew (town founding review S8; Dave 23 Dec 2026: "maybe once every game hour he checks to see if they are doing whatever
+# command they have. if they are not he can call them back for another job and try that one again next"; "then we can see what jobs don't
+# get done"). Plan /mnt/project-files/design/TOWN_FOUNDING_AUTOBUILD_PLAN.md section 11. Once a game hour on shift, for each staff member who
+# holds an order: progress is a step of that order since the last check (the step loop's work mark job.step_s), or the worker 10 m or more
+# nearer his work spot. Known waits are no failure (crew_check.skip_kinds; a carried delivery). No progress: Tom calls him back (he puts the
+# order down and keeps off it till the next check; others may take it). check_fails failed checks of one order in a day: held for all till
+# tomorrow; park_days held days in a row: parked (Pax logs it; a parked road piece counts as done for roads_first). Each failed check is a
+# row in t.checks (kept pay.ledger_days days); the admin report lists them. Thread picks, open to Dave: 1 game hour, 10 m, 3 fails, 3 days.
+# Known gap: a step that runs but changes nothing counts as progress (a per-kind mark is a later slice). ---
+
+func _crew_check(t: Dictionary, now: float) -> void:
+	var cc: Dictionary = cfg.get("crew_check", {})
+
+	if bool(cc.get("off", false)) or not on_shift(now, t):
+		return
+
+	if now - float(t.get("check_s", -1.0e12)) < float(cc.get("every_s", 3600.0)):
+		return
+
+	t["check_s"] = now
+	var today: int = _day(now)
+	_unpark(t, today)
+	var skip: Array = cc.get("skip_kinds", ["tools", "wagon", "fuel", "forage", "farm", "hunt", "fish"])
+
+	for id in t.get("staff", []):
+		var rec: Dictionary = staff.get(str(id), {})
+
+		if rec.is_empty():
+			continue
+
+		var job: Dictionary = order_of(rec)
+
+		if job.is_empty() or str(job.get("state", "")) == "done" or skip.has(str(job.get("kind", ""))) or bool(job.get("deliver", false)) or _meal_now(rec, now) != "":
+			rec.erase("chk")
+			continue
+
+		var dist: float = _work_dist(rec)
+		var was: Dictionary = rec.get("chk", {})
+		rec["chk"] = {"job": str(job.get("id", "")), "s": now, "d": dist}
+
+		if str(was.get("job", "")) != str(job.get("id", "")) or now - float(was.get("s", now)) > 1.5 * float(cc.get("every_s", 3600.0)):
+			continue   # a new order, a new shift or an old save: this check only sets the baseline
+
+		if float(job.get("step_s", -1.0e12)) >= float(was.get("s", now)) or float(was.get("d", INF)) - dist >= float(cc.get("nearer_m", 10.0)):
+			continue   # work done, or walking to it
+
+		_call_back(t, rec, job, today, now, float(cc.get("every_s", 3600.0)))
+
+	_dirty = true
+
+
+# The order's progress fields, as one number (S8 gap 1): a step that changes none of them did nothing. Left out: the step counters and the
+# waits (acc, tries, wait_ms, wait_said, step_s), who holds it, and long lists (their size only: a site list shrinks as sites stand).
+const SIG_SKIP := ["acc", "tries", "wait_ms", "wait_said", "step_s", "workers", "hitched", "last", "chk", "fails", "fails_day"]
+
+
+func _job_sig(job: Dictionary) -> int:
+	var parts: Array = []
+
+	for k in job:
+		if SIG_SKIP.has(k):
+			continue
+
+		var v: Variant = job[k]
+		parts.append([k, (v as Array).size() if v is Array and (v as Array).size() > 8 else v])
+
+	return hash(parts)
+
+
+# S8 gap 2: a parked order is tried again after crew_check.unpark_days days, or at once when the staff count changed since it was parked
+# (a new hand may get through). Its hold run starts again: three more held days park it again.
+func _unpark(t: Dictionary, today: int) -> void:
+	var days: int = int(cfg.get("crew_check", {}).get("unpark_days", 3))
+	var crew: int = (t.get("staff", []) as Array).size()
+
+	for job in t.get("jobs", []):
+		if not bool(job.get("parked", false)):
+			continue
+
+		if today - int(job.get("parked_day", today)) < days and int(job.get("parked_crew", crew)) == crew:
+			continue
+
+		var why: String = "the crew changed" if int(job.get("parked_crew", crew)) != crew else "%d days parked" % days
+		job.erase("parked")
+		job.erase("parked_day")
+		job.erase("parked_crew")
+		job["hold_run"] = 0
+		job["fails"] = 0
+		_log(t, "Pax tries %s again (%s)" % [str(job.get("name", job.get("id", ""))), why])
+		_dirty = true
+
+
+func _work_dist(rec: Dictionary) -> float:
+	if npcs == null or not (npcs.npcs as Dictionary).has(str(rec.get("id", ""))):
+		return INF   # no body to measure (tests): the step mark alone decides
+
+	var spot: Vector3 = work_spot(rec)
+
+	if spot == Vector3.INF:
+		return INF
+
+	var pos: Vector3 = npcs.npcs[str(rec["id"])]["pos"]
+	return Vector2(spot.x - pos.x, spot.z - pos.z).length()
+
+
+func _call_back(t: Dictionary, rec: Dictionary, job: Dictionary, today: int, now: float, every_s: float) -> void:
+	var cc: Dictionary = cfg.get("crew_check", {})
+	var jid: String = str(job.get("id", ""))
+	var name: String = str(rec.get("name", rec.get("id", "")))
+	var hold: Dictionary = rec.get("chk_hold", {})
+
+	for k in hold.keys():
+		if float(hold[k]) <= now:
+			hold.erase(k)   # only the live holds are kept
+
+	hold[jid] = now + every_s
+	rec["chk_hold"] = hold
+	rec.erase("chk")
+	_put_down(t, job, str(rec["id"]), "Tom called %s back: no progress" % name)
+	var spot: Vector3 = _job_point(job)
+	var rows: Array = t.get("checks", [])
+	rows.append([today, floori(fposmod(now, DAY_S) / 3600.0), jid, str(job.get("kind", "")), name, snappedf(spot.x, 1.0), snappedf(spot.z, 1.0), "no progress in an hour"])
+	t["checks"] = rows
+	_trim_checks(t)
+	_log(t, "Tom called %s back from %s: no progress in an hour" % [name, str(job.get("name", jid))])
+	var fails: int = 1
+
+	if int(job.get("fails_day", -1)) == today:
+		fails = int(job.get("fails", 0)) + 1
+	job["fails"] = fails
+	job["fails_day"] = today
+
+	if fails < int(cc.get("check_fails", 3)) or int(job.get("day_hold", -1)) >= today:
+		return
+
+	job["hold_run"] = int(job.get("hold_run", 0)) + 1 if int(job.get("day_hold", -10)) == today - 1 else 1
+	job["day_hold"] = today
+
+	for wid in (job.get("workers", []) as Array).duplicate():
+		_put_down(t, job, str(wid), "held for today: %d failed checks" % fails)
+
+	if int(job["hold_run"]) >= int(cc.get("park_days", 3)):
+		job["parked"] = true
+		job["parked_day"] = today
+		job["parked_crew"] = (t.get("staff", []) as Array).size()
+		_log(t, "Pax parked %s: no progress for %d days; it stays on the board for a later plan" % [str(job.get("name", jid)), int(job["hold_run"])])
+	else:
+		_log(t, "Tom held %s for today: %d failed checks" % [str(job.get("name", jid)), fails])
+
+
+# Where an order's work is (for the check rows): its front point, else its first stop or the site's spot; INF when none.
+func _job_point(job: Dictionary) -> Vector3:
+	for key in ["at", "a"]:
+		if job.has(key) and typeof(job[key]) == TYPE_ARRAY and (job[key] as Array).size() >= 2:
+			return Vector3(float(job[key][0]), 0.0, float(job[key][1]))
+
+	if job.has("rect"):
+		return Vector3(float(job["rect"].get("x", 0.0)), 0.0, float(job["rect"].get("z", 0.0)))
+
+	return Vector3.ZERO
+
+
+func _trim_checks(t: Dictionary) -> void:
+	var days: int = int(cfg.get("pay", {}).get("ledger_days", 3))
+	var rows: Array = t.get("checks", [])
+
+	while rows.size() > 0 and int(rows[0][0]) < _day(_now()) - days:
+		rows.pop_front()
+
+
+# The admin report's "Jobs not getting done": each order with failed checks in the kept days, its count, its last reason, held or parked.
+func _checks_said(t: Dictionary) -> String:
+	_trim_checks(t)
+	var by: Dictionary = {}
+	var order: Array = []
+
+	for row in t.get("checks", []):
+		var jid: String = str(row[2])
+
+		if not by.has(jid):
+			by[jid] = {"n": 0, "row": row}
+			order.append(jid)
+
+		by[jid]["n"] = int(by[jid]["n"]) + 1
+		by[jid]["row"] = row
+
+	if order.is_empty():
+		return ""
+
+	var lines: Array = []
+	var jobs: Dictionary = {}
+
+	for job in t.get("jobs", []):
+		jobs[str(job.get("id", ""))] = job
+
+	for jid in order:
+		var j: Dictionary = jobs.get(jid, {})
+		var row: Array = by[jid]["row"]
+		var state: String = "parked" if bool(j.get("parked", false)) else ("held today" if int(j.get("day_hold", -1)) >= _day(_now()) else "open")
+		lines.append("%s (%s) | %d | %s, last %s at %d, %d, day %d %d:00 | %s" % [str(j.get("name", jid)), str(row[3]), int(by[jid]["n"]), str(row[7]), str(row[4]), int(row[5]), int(row[6]), int(row[0]) + 1, int(row[1]), state])
+
+	return "\nJobs not getting done (Order | Failed checks | Last | State):\n" + "\n".join(lines)
 
 
 # Tom's pay ledger (Dave 20 Dec 2026: he cannot see the NPCs' pay in play): in the town report (the admin press at the town), a row a
@@ -406,6 +610,7 @@ func _hire_role(t: Dictionary, role: String) -> Dictionary:
 # The town's decisions, Tom's and Pax's (TOWN_WORK_SYSTEM.md "Who makes the orders", Dave 20 Dec 2026): the hires and the orders on the board.
 # Rules now; later an AI Tom and Pax replace them one decision at a time. The workers' side (take_order, plan, the step functions) only carries orders out.
 func _hire_next(t: Dictionary, now: float) -> void:
+	_crew_check(t, now)   # Tom's hourly look at the crew (S8)
 	var gaps: Dictionary = cfg.get("hire_after_h", {})
 	var since_h: float = (now - float(t.get("last_hire_s", t.get("founded_s", 0.0)))) / 3600.0
 	var hired: Dictionary = {}
@@ -6876,6 +7081,9 @@ func _claimable(t: Dictionary, job: Dictionary) -> bool:
 	if int(job.get("blocked_day", -1)) >= _day(_now()):
 		return false   # a site with nothing to build with until Tom's next buy
 
+	if bool(job.get("parked", false)) or int(job.get("day_hold", -1)) >= _day(_now()):
+		return false   # Tom's crew check (S8): held for today after check_fails failed checks, or parked after park_days held days
+
 	if str(job.get("kind", "")) == "haul" and not t.has("yard"):
 		return false   # the logs go to the yard: none set yet
 
@@ -7946,7 +8154,7 @@ func _roads_done(t: Dictionary) -> bool:
 	var done: bool = true
 
 	for j in t.get("jobs", []):
-		if str(j.get("kind", "")) in ["road", "path"] and str(j.get("state", "")) != "done" and not bool(j.get("street", false)):
+		if str(j.get("kind", "")) in ["road", "path"] and str(j.get("state", "")) != "done" and not bool(j.get("street", false)) and not bool(j.get("parked", false)):
 			done = false   # a side street (town_growth.gd) never holds the land orders (R-NPC-TOWN-BUILD-ORDER)
 			break
 
@@ -7986,6 +8194,9 @@ func _take_order(rec: Dictionary) -> Dictionary:
 
 	for job in t.get("jobs", []):
 		_order_ready(job)
+
+		if float((rec.get("chk_hold", {}) as Dictionary).get(str(job.get("id", "")), -1.0)) > _now():
+			continue   # Tom called him back from it (S8): another order until the next check
 
 		if str(job["state"]) == "done" and not (job["workers"] as Array).has(id):
 			continue   # a done order he is not on changes nothing below (a grown board is mostly done orders: Lane B #2765 3.3 ms a call)
@@ -8431,8 +8642,13 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 				job["acc"] = float(job["acc"]) - 1.0
 				_wear(t, job)
 				_credit(t, job)
+				var sig: int = _job_sig(job)
+				var finished: bool = _step_job(t, job)
 
-				if _step_job(t, job):
+				if finished or _job_sig(job) != sig:
+					job["step_s"] = _now()   # the work mark Tom's crew check reads (S8): only a step that changed the order (and so the world)
+
+				if finished:
 					break
 
 
