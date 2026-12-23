@@ -2201,6 +2201,7 @@
 				"Used in Thatch - Bed (bedding)",
 				"Used in Thatch - Bed (thatch)",
 				"Used in Tool rack",
+				"Used in Traveller's saddle",
 				"Used in Trellis",
 				"Used in Uncooked meat skewers",
 				"Used in Vice",
@@ -3171,6 +3172,7 @@
 				"Used in Torch pillar",
 				"Used in Torch stand",
 				"Used in Wall lantern",
+				"Used in War saddle",
 				"Used in Water barrel"
 			],
 			"obtainable_now": true
@@ -5759,7 +5761,9 @@
 				"Used in Studded leather - Gloves",
 				"Used in Studded leather - Jerkin",
 				"Used in Studded leather - Trousers",
+				"Used in Traveller's saddle",
 				"Used in Utility bandolier",
+				"Used in War saddle",
 				"Used in Weapon scabbard"
 			],
 			"obtainable_now": true
@@ -7627,7 +7631,9 @@
 				"Used in Studded leather - Jerkin",
 				"Used in Studded leather - Trousers",
 				"Used in Tool roll",
+				"Used in Traveller's saddle",
 				"Used in Utility bandolier",
+				"Used in War saddle",
 				"Used in Weapon scabbard",
 				"Used in Wooden - Spyglass"
 			],
@@ -8987,6 +8993,8 @@
 				"Used in Ornate - Chair",
 				"Used in Riding saddle",
 				"Used in Tabard (wool)",
+				"Used in Traveller's saddle",
+				"Used in War saddle",
 				"Used in Wool - Cap",
 				"Used in Wool - Cloak",
 				"Used in Wool - Coat",
