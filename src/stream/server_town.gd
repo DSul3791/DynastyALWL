@@ -9217,10 +9217,10 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 				_wear(t, job)
 				_credit(t, job)
 				var sig: int = _job_sig(job)
-				var went: String = str(job.get("go", ""))
+				var went: String = str(job.get("go", "")) + str(job.get("spot", ""))
 				var finished: bool = _step_job(t, job)
 
-				if str(job.get("kind", "")) in ["build", "yard", "lot", "drop", "saw", "smith"] and str(job.get("go", "")) != went:
+				if str(job.get("kind", "")) in ["build", "yard", "lot", "drop", "saw", "smith", "farm"] and str(job.get("go", "")) + str(job.get("spot", "")) != went:
 					job["acc"] = 0.0   # the builders walk now (to the pile, or back to the site): no more steps until they stand there
 					job["step_s"] = _now()   # a trip is work: Tom's crew check does not call them back for it
 					break
@@ -9925,6 +9925,9 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 		job["spot"] = [c.x, c.y]
 		var id: int = items.crew_till_block(c, float(ground_height.call(c.x, c.y)) if ground_height.is_valid() else 0.0, 0, tid)
 
+		if id != 0:
+			_wear(t, job, float(fc.get("till_wear", 1.0)))   # NPC same rules: a player's block till wears the hoe once (_till_block, "dig")
+
 		for found in (items.crew_find_kind(_v3(c), 1.0, "tilled_block") if id == 0 else []):   # tilled before a restart that lost the town's record
 			if not items.crew_cells(int(found), tid).is_empty():
 				id = int(found)
@@ -9936,7 +9939,6 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 
 		blocks[i] = id
 		_dirty = true
-		_wear(t, job, float(fc.get("till_wear", 1.0)))   # NPC same rules: a player's block till wears the hoe once (_till_block, "dig")
 		_log(t, "the farmer tilled the farm's field block %d" % (i + 1))
 		return false
 
@@ -10012,6 +10014,7 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 			continue
 
 		var need: int = maxi(int(items.crew_sow_count(sow_id)), 1)
+		var walk_here: bool = false
 
 		for c in cells.size():
 			if did >= most or int(job["stock"].get(sow_id, 0)) < need:
@@ -10023,6 +10026,7 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 			if Vector2(cells[c][2].x, cells[c][2].z).distance_to(stand) > reach:
 				if walk_to.is_empty():
 					walk_to = [cells[c][2].x, cells[c][2].z]
+					walk_here = true
 
 				continue
 
@@ -10030,6 +10034,10 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 
 			if why == "season":
 				waits = "not the season to sow"
+
+				if walk_here:
+					walk_to = []   # this block cannot be sown now: no walk for it
+
 				break
 
 			if why == "":
@@ -10037,11 +10045,15 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 				f["last"][str(i)] = str(pick[0])   # the block's crop now (the next empty block turns to another)
 				did += 1
 
+		if did > 0 or not walk_to.is_empty():
+			break   # one block at a time: its own crop on all of it before the next block takes its turn
+
 	if did > 0:
 		job["sown"] = int(job.get("sown", 0)) + did
+		_wear(t, job, 1.0)   # NPC same rules: a player's Plant grid click wears the hoe once (plant_grid)
 		return false
 
-	if not walk_to.is_empty() and waits != "not the season to sow":
+	if not walk_to.is_empty():
 		job["spot"] = walk_to   # he walks to the next empty square metre
 		_dirty = true
 		return false
@@ -10152,7 +10164,7 @@ func _farm_bees(t: Dictionary, job: Dictionary, f: Dictionary) -> bool:
 			job["stock"][item] = int(row[1])   # a free good (row 19 of the same-rules audit, its own fix)
 			continue
 
-		var sp: Dictionary = _smith_spot(t, {}, item)   # NPC same rules: fetched in person from its place (crate, goods pile, log pile)
+		var sp: Dictionary = _smith_spot(t, {}, item)   # NPC same rules: fetched in person from its place (a crate or a goods pile)
 
 		if sp.is_empty():
 			job["bee_day"] = today
@@ -10218,6 +10230,11 @@ func _farm_go(job: Dictionary, what: String, at: Vector3) -> bool:
 func _farm_stand(job: Dictionary) -> Vector2:
 	if not _farmer_at(job):
 		return Vector2(INF, INF)
+
+	for id in job.get("workers", []):   # his body where it is (work_spot puts him a little off the spot)
+		if npcs != null and (npcs.npcs as Dictionary).has(str(id)):
+			var pos: Vector3 = npcs.npcs[str(id)]["pos"]
+			return Vector2(pos.x, pos.z)
 
 	var at: Array = job.get("spot", job.get("at", [0.0, 0.0]))
 	return Vector2(float(at[0]), float(at[1]))
