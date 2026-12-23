@@ -2156,6 +2156,9 @@ var cave_floor: Callable                # set by the server: (Vector3) -> the fl
 var edits_near: Callable                # set by the server: (point, radius) -> [[kind 0 dig / 1 fill, centre, radius]], the saved ground edits near a point, oldest first (ground_ops.gd); ground_height does not know them
 var ground_now: Callable               # set by the server: (x, z) -> the ground as dug and filled (edited_ground.height; the top of the highest solid span); unset: ground_height
 var floor_below: Callable               # set by the server: (Vector3) -> float, the height a loose item let go there comes to rest at (NAN if none)
+var floor_ops_near: Callable            # set by the server: (centre Vector3, reach m) -> the ground edits round there, oldest first (unset: floor_below reads them itself)
+var floor_below_ops: Callable           # set by the server: (Vector3, edits) -> float, floor_below with the edits already read (a list that holds every edit near the column)
+var _floor_ops: Variant = null          # while settle_loose_near rests its loose items: the edits round the dig, read once for all of them
 var land_types: Callable                # set by the server: (x, z) -> String, classifies the land near a point from the live water and writes a text file
 var dump_water: Callable                # set by the server: (x, z) -> String, writes the live water cells near a point to a text file
 var reset_terrain_edits: Callable       # set by the server: () -> void, wipes every saved dig and fill
@@ -4040,7 +4043,7 @@ func _settled(position: Vector3) -> Vector3:
 	if not floor_below.is_valid():
 		return position
 
-	var rest: float = float(floor_below.call(position))
+	var rest: float = float(floor_below.call(position)) if _floor_ops == null else float(floor_below_ops.call(position, _floor_ops))
 	return Vector3(position.x, rest, position.z) if not is_nan(rest) and rest < position.y - 0.05 else position
 
 
@@ -4237,8 +4240,15 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 	if near.is_empty():
 		near = [-1]   # never an empty list, which would make _floor_top_below look the records up again for each item
 
+	# The ground edits are read once for all the loose items (perf audit 22 Dec 2026: each item's ground look read the edits of its own 24 m column, ~1.7 ms
+	# a look on dug-over ground). floor_below looks down 24 m from at most radius + EDIT_LIFT_M over the edit; every edit that reaches any of those
+	# columns reaches this sphere, so the list holds all of them, oldest first, and the result is the same.
+	var ops: Variant = floor_ops_near.call(Vector3(centre.x, centre.y - 12.0, centre.z), 14.0 + 2.0 * (radius + 1.5) + EDIT_LIFT_M) if floor_ops_near.is_valid() and floor_below_ops.is_valid() and loose.size() > 1 else null
+
 	for id in loose:
+		_floor_ops = ops   # only for this item's own rest: other looks (a woken log's neighbours) read their own edits
 		_items[id]["pos"] = _edit_rest(_items[id]["pos"], centre, radius, near, fill)
+		_floor_ops = null
 		_refile(id)
 		_wake_or_rest(id, true)   # a log on ground that was dug or filled under it may roll, or fall
 		_dirty = true
