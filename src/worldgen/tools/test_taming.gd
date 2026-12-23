@@ -466,6 +466,12 @@ func _init() -> void:
 	taming.bowl_gone(bowl, items._items[bowl])   # its record still says saddled, and no animal of it is about
 	check(items._items.size() == bowl_before + 2, "a Food bowl that goes drops the riding tack its record kept (%d new)" % (items._items.size() - bowl_before))
 	taming.state(bowl)["tame"]["horse"].erase("saddle")
+	taming.state(bowl)["tame"]["horse"]["bridle"] = true   # a Logging bridle on (animals audit 3-3): kept only with the bowl's record
+	var skid_before: int = items._items.size()
+	taming.bowl_gone(bowl, items._items[bowl])
+	var logging_n: int = items.table.number_of("logging_bridle")
+	check(items._items.size() == skid_before + 1 and items._items.values().any(func(it): return int(it.get("number", 0)) == logging_n), "a Food bowl that goes drops the Logging bridle its record kept")
+	taming.state(bowl)["tame"]["horse"].erase("bridle")
 
 	for lid in logs:
 		items._items.erase(lid)

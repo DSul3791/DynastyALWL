@@ -863,6 +863,7 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 			thief_stopped.call(source_peer, str(a["sp"]), a["pos"])   # caught in the act: Hob pays for it (server_trade.gd thief_stopped)
 
 	if a["hp"] <= 0.0:
+		_young_hurt(a, source_peer)   # a young one killed in one blow rouses its mother too (animals audit 3-9)
 		animals.erase(id)
 
 		if a.has("held") and trap_freed.is_valid():
@@ -911,14 +912,7 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 	if bandit_camps != null and a.has("camp") and bandit_camps.hurt(a, source_peer):
 		return false   # a camp bandit beaten down gives up (BANDIT_CAMPS.md stage 5): he neither fights back nor runs
 
-	# Hurting a young one brings its mother at the hunter, if the hunter is near enough for her to reach.
-	if a.has("mother") and animals.has(a["mother"]):
-		var m: Dictionary = animals[a["mother"]]
-		var reach: float = float(species_def(m["sp"]).get("young", {}).get("between_m", 8.0)) * 2.0
-
-		for info in (big_game.player_info.call() if big_game.player_info.is_valid() else []):
-			if int(info["peer"]) == source_peer and Vector2(info["pos"].x - m["pos"].x, info["pos"].z - m["pos"].z).length() <= reach:
-				big_game.warn(m, info["pos"], float(species_def(m["sp"])["young"].get("warn_s", 0.6)), true)
+	_young_hurt(a, source_peer)
 
 	if a.has("raider") and raiders != null:
 		raiders.on_hit(a)   # a hurt band goblin flees into the night
@@ -1090,6 +1084,24 @@ func target_on_segment(from: Vector3, to: Vector3, radius: float, chest_m: float
 # True for a companion of player `peer` (-1: nobody's): their own blows and arrows pass it by.
 func _own_companion(a: Dictionary, peer: int) -> bool:
 	return peer >= 0 and companions != null and companions.owned_by(a, peer)
+
+
+# Hurting (or killing) a young one brings its mother at the hunter, if the hunter is near enough for her to reach; a mother already bluffing
+# at that moment presses home (ANIMAL_SCENARIOS S13: a black bear that bluffs attacks for real once her cub is hurt).
+func _young_hurt(a: Dictionary, source_peer: int) -> void:
+	if not a.has("mother") or not animals.has(a["mother"]):
+		return
+
+	var m: Dictionary = animals[a["mother"]]
+	var reach: float = float(species_def(m["sp"]).get("young", {}).get("between_m", 8.0)) * 2.0
+
+	for info in (big_game.player_info.call() if big_game.player_info.is_valid() else []):
+		if int(info["peer"]) == source_peer and Vector2(info["pos"].x - m["pos"].x, info["pos"].z - m["pos"].z).length() <= reach:
+			if big_game.handles(m):
+				m["no_bluff"] = true
+				m.erase("mother_bluff")
+			else:
+				big_game.warn(m, info["pos"], float(species_def(m["sp"])["young"].get("warn_s", 0.6)), true)
 
 
 # Where on the body a hit at `p` landed (hunt_feedback_server.md 3, MikeW's client rule): 1 head, 2 chest, 3 hip, 4 leg, 0 unknown. The body
@@ -1753,37 +1765,16 @@ func tick(delta: float) -> void:
 
 		_weather_for(a["pos"])   # its own sky: what it senses and does by (rain, snow, wind, fog, cold) is the weather where it stands
 
+		var def_s: Dictionary = species_def(a["sp"])
 		var near_d: float = INF
 		var near_p: Vector3 = Vector3.INF
-		var seen_d: float = INF   # the distance as the animal perceives it: wind, stance and cover stretch or shrink it
-		var seen_p: Vector3 = Vector3.INF
-		var def_s: Dictionary = species_def(a["sp"])
-		var reach_m: float = maxf(maxf(float(def_s.get("alert_m", 0.0)), float(def_s.get("spook_m", 14.0))), float(def_s.get("watch_m", 0.0))) * float(cfg.get("senses", {}).get("far_factor", 1.5))   # watch_m: a camp bandit's night watch
 
-		for pi in players.size():
-			var p: Vector3 = players[pi]
+		for p in players:
 			var d: float = Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length()
 
 			if d < near_d:
 				near_d = d
 				near_p = p
-
-			if d <= reach_m:
-				var stance_p: int = int(stances[pi]) if pi < stances.size() else 0
-				var noise_p: float = float(_noisy[pi]) if pi < _noisy.size() else 1.0
-				var heard_p: float = float(_heard[pi]) if pi < _heard.size() else 0.0
-				var sensed: float = d / _sense_factor(a, def_s, p, d, stance_p, noise_p, heard_p, pi)
-
-				if stance_p == 1 or stance_p == 3:
-					_sneak_check(a, def_s, p, d, sensed, noise_p, heard_p, pi)
-
-				if sensed < seen_d:
-					seen_d = sensed
-					seen_p = p
-
-		if seen_p == Vector3.INF:
-			seen_d = near_d
-			seen_p = near_p
 
 		if near_d > despawn_m and not a.has("named") and not a.has("held") and not a.has("hob") and not a.has("bowl_home") and not (bandit_camps != null and a.has("camp") and bandit_camps.is_held(a)):   # a captive waits for his parked captor; a trapped animal stays in its trap
 			gone.append(id)
@@ -1822,6 +1813,34 @@ func tick(delta: float) -> void:
 
 		if a["acc"] < 1.0 / hz:
 			continue
+
+		# The senses only for an animal that steps now: wind, stance, cover and sight cost ~0.3 ms a player, and most looked-at
+		# animals wait for their hz (perf audit 23 Dec 2026: ~25 sense passes a step with 8 players by a town).
+		var seen_d: float = INF   # the distance as the animal perceives it: wind, stance and cover stretch or shrink it
+		var seen_p: Vector3 = Vector3.INF
+		var reach_m: float = maxf(maxf(float(def_s.get("alert_m", 0.0)), float(def_s.get("spook_m", 14.0))), float(def_s.get("watch_m", 0.0))) * float(cfg.get("senses", {}).get("far_factor", 1.5))   # watch_m: a camp bandit's night watch
+
+		for pi in players.size():
+			var p: Vector3 = players[pi]
+			var d: float = Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length()
+
+			if d <= reach_m:
+				var stance_p: int = int(stances[pi]) if pi < stances.size() else 0
+				var noise_p: float = float(_noisy[pi]) if pi < _noisy.size() else 1.0
+				var heard_p: float = float(_heard[pi]) if pi < _heard.size() else 0.0
+				var sensed: float = d / _sense_factor(a, def_s, p, d, stance_p, noise_p, heard_p, pi)
+
+				if stance_p == 1 or stance_p == 3:
+					_sneak_check(a, def_s, p, d, sensed, noise_p, heard_p, pi)
+
+				if sensed < seen_d:
+					seen_d = sensed
+					seen_p = p
+
+		if seen_p == Vector3.INF:
+			seen_d = near_d
+			seen_p = near_p
+
 
 		var dt: float = minf(a["acc"], 1.0)
 		a["acc"] = 0.0

@@ -230,6 +230,9 @@ func forget(id: int, sp: String) -> void:
 	host._dirty = true
 	var aid: int = int(kept.get(id, {}).get(sp, 0))
 
+	if bool(was.get("bridle", false)):   # its Logging bridle is kept only with this record: it drops beside it, or at the bowl (animals audit 3-3)
+		_drop_logging_bridle(animals.animals[aid]["pos"] if animals != null and animals.animals.has(aid) else (host._items[id]["pos"] if host._items.has(id) else Vector3.INF))
+
 	if animals != null and animals.animals.has(aid):
 		untie(animals.animals[aid])
 	elif bool(was.get("saddle", false)) and host._items.has(id):
@@ -1090,9 +1093,22 @@ func bowl_gone(id: int, it: Dictionary) -> void:
 
 	for sp in tame:
 		var aid: int = int(kept.get(id, {}).get(sp, 0))
+		var about: bool = animals != null and animals.animals.has(aid)
 
-		if bool(tame[sp].get("saddle", false)) and not (animals != null and animals.animals.has(aid)):
+		if bool(tame[sp].get("bridle", false)):
+			_drop_logging_bridle(animals.animals[aid]["pos"] if about else it["pos"])   # the record goes with the bowl (animals audit 3-3)
+
+		if bool(tame[sp].get("saddle", false)) and not about:
 			_drop_tack({"saddled": true, "pos": it["pos"]})
+
+
+# A Logging bridle drops at `at` and never despawns (Vector3.INF: nowhere known, nothing drops).
+func _drop_logging_bridle(at: Vector3) -> void:
+	if at == Vector3.INF:
+		return
+
+	host.drop_in_world(host.table.number_of(str(cfg.get("skid", {}).get("item", "logging_bridle"))), 1, at + Vector3(0.0, 0.0, 0.6), 0, host.CLEARED_LIFETIME_S)
+	host._dirty = true
 
 
 # Tack is never lost (master items s3.10): the saddle and bridle of a tame one that goes wild, or whose bowl goes, drop beside it (untie).
