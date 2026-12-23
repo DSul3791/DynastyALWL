@@ -311,6 +311,15 @@ var _clock_saved_msec: int = 0
 var _refused_start: bool = false   # a save file exists but could not be read: the server quits at once and saves nothing
 
 
+# An animal a camp fighter or a town guard strikes (npcs.threats): one that may attack, never a player's companion, stray or orphan pup
+# (server_companions handles), nor a bandit who gave up (a captive led in). Animal audit 2-1, 22 Dec 2026.
+static func npc_threat(herd, a: Dictionary) -> bool:
+	if a.has("gave_up") or a.has("companion_id") or (herd.companions != null and herd.companions.handles(a)):
+		return false
+
+	return bool(herd.may_attack(a))
+
+
 func _ready() -> void:
 	net = $TerrainNet
 	var port: int = 24600
@@ -883,7 +892,7 @@ func _ready() -> void:
 	animals.player_positions = npcs.player_positions
 	# Camp defence (R-NPC-CAMP-LIFE): the camp NPCs see every animal near that may attack (wild goblins, bandits, wolves, bears; never a tamed one) and strike it.
 	npcs.threats = func(point: Vector3, radius: float) -> Array:
-		return animals.list_near(point, radius).filter(func(t): return animals.animals.has(t["id"]) and animals.may_attack(animals.animals[t["id"]]))
+		return animals.list_near(point, radius).filter(func(t): return animals.animals.has(t["id"]) and npc_threat(animals, animals.animals[t["id"]]))
 	npcs.strike = func(id, amount: float) -> void: animals.damage(int(id), amount)
 	animals.wall_ms = Callable(Time, "get_ticks_msec")   # a step never runs more than the wall clock gave it (server_animals tick: no jump after a stall)
 	animals.player_stances = func(): return items.peer_stances()
@@ -1166,6 +1175,14 @@ func _ready() -> void:
 			tribes.harm(peer, member)
 			return {}
 
+		var towner: String = npcs.npc_along(origin, dir, reach, func(id: String) -> bool: return items.rep_town_of(id) != "" and not animals.wall_between(origin, npcs.npcs[id]["pos"]))   # a tribe member, ghost or beast has no town; one behind a wall is out of reach
+		var towner_d: float = Vector2(npcs.npcs[towner]["pos"].x - origin.x, npcs.npcs[towner]["pos"].z - origin.z).length() if towner != "" else INF
+
+		if towner_d < INF and towner_d <= animal_d:   # a blow at a townsperson (G7 slice 2, R-SOCIAL-REPUTATION): hurt (limps, never killed) and the player's standing falls
+			npcs.hit_npc(towner, amount)
+			items.town_harm(peer, towner)
+			return {}
+
 		if target == 0:
 			return {}
 
@@ -1235,7 +1252,9 @@ func _ready() -> void:
 	dialogue.setup(store_dir)
 	town_work.dialogue = dialogue
 	dialogue.inn_room = town_work.inn_room   # the innkeeper rents a bed at the inn (Dave 21 Dec 2026)
+	dialogue.town = town_work   # table games with a townsman seated at the inn: his seat and purse (inn_cards.gd, G17 slice 3b)
 	dialogue.temple = town_work.temple.talk   # the temple keeper's meal and gifts (town_temple.gd)
+	dialogue.sick_talk = town_work.healer.talk   # a sick town person and their cures (town_healer.gd)
 	town_work.add_talk_all()   # the town staff's talk by role (Dave 21 Dec 2026)
 
 	for arg in OS.get_cmdline_user_args():
@@ -4929,6 +4948,9 @@ func _exit_tree() -> void:
 
 	if map_knowledge != null:
 		map_knowledge.save()
+
+	if dialogue != null:
+		dialogue.settle_tables()   # open table-game hands are played out before the pack and the town purses are saved (inn_cards.gd)
 
 	if items != null:
 		items.note_spots_on_close()   # players still in: where they stand now, not the last 10 s note

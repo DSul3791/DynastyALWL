@@ -950,6 +950,7 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 	a["flee_mark"] = a["pos"]   # its progress is checked from here (a line behind it across water is given a way out after FLEE_CHECK_M)
 	a["flee_path"] = 0.0
 	a.erase("bay")
+	a.erase("cornered")   # hurt, it runs: no longer cornered, fire keeps it off again
 	return false
 
 
@@ -1497,8 +1498,8 @@ func snare(id: int) -> bool:
 
 	var a: Dictionary = animals[id]
 
-	if a.has("companion_id") or a.has("pup_of") or a.has("orphan"):
-		return false   # a companion or a pup at a den steps over snares
+	if a.has("companion_id") or a.has("pup_of") or a.has("orphan") or a.has("hob") or a.has("penned"):
+		return false   # a companion or a pup at a den steps over snares; so does one tied to a place (a tame one at its Food bowl, a coop's or cage's animal, Hob's horses): the bowl or pen makes it again at once, so a catch would be a free one every time
 
 	if species_def(str(a["sp"])).has("flock"):
 		a["birds"] = int(a.get("birds", 8)) - 1
@@ -1524,8 +1525,8 @@ func hold(id: int, at: Vector3, c: Dictionary) -> bool:
 
 	var a: Dictionary = animals[id]
 
-	if a.has("companion_id") or a.has("pup_of") or a.has("orphan") or a.has("held") or species_def(str(a["sp"])).has("flock") or a.has("fly") or a.has("soar_ang"):
-		return false
+	if a.has("companion_id") or a.has("pup_of") or a.has("orphan") or a.has("held") or a.has("hob") or a.has("penned") or species_def(str(a["sp"])).has("flock") or a.has("fly") or a.has("soar_ang"):
+		return false   # hob: tied to a place (tame, coop, Hob's horses): no blow hurts it (damage), so held it could never die or leave the pit
 
 	a["held"] = {"at": Vector2(at.x, at.z), "m": float(c.get("hold_m", 0.35)), "lift": float(c.get("lift_m", 0.0)), "level": float(c.get("level_m", 1.2)),
 		"since": float(game_seconds.call()) if game_seconds.is_valid() else 0.0, "max": float(c.get("held_max_s", 86400.0)),
@@ -1612,6 +1613,7 @@ func _step_held(a: Dictionary, def: Dictionary, dt: float, near_d: float) -> voi
 		var st: int = int(a["state"])
 
 		if st == big_game.STRIKE or st == big_game.KICK or st == big_game.RECOVER:
+			a["cornered"] = true   # in a pit it has no way out: a torch does not stop its blow (Dave 22 Dec 2026); _calm clears it
 			big_game.step(a, dt)   # a blow wound up lands or misses; its recovery ends calm
 		else:
 			big_game._calm(a, defend)   # no warning or charge from a hole: it cannot get at anyone
@@ -1725,6 +1727,10 @@ func tick(delta: float) -> void:
 	# tick's AI budget runs out the rest wait for the next one (the rotating start keeps that fair).
 	for k in count:
 		var id: int = int(ids[(k + _tick_no * 7) % count])
+
+		if not animals.has(id):
+			continue   # taken out this tick by another's step (a tame animal's bite, a charge at a dog, an alligator's prey): no "Invalid access to key" that ends the whole tick
+
 		var a: Dictionary = animals[id]
 		a["acc"] += delta
 		sun_z = float(a["pos"].z)   # its periods by the sun of its own row
@@ -1859,7 +1865,7 @@ func tick(delta: float) -> void:
 			trails.note(id, str(a["sp"]), a["pos"])
 
 		# Last, as it may take the animal out of the world: a set trap it walked up to (Dave 22 Nov 2026: traps cost nothing until an animal comes by).
-		if snare_pass.is_valid() and animals.has(id) and a["pos"] != was and not a.has("held") and int(a.get("state", 0)) != HIDDEN and not bool(a.get("in_cave", false)) and not a.has("fly") and not bool(a.get("perched", false)) and not a.has("soar_ang"):   # a circling flier or swimmer (soar) never walks into a trap
+		if snare_pass.is_valid() and animals.has(id) and a["pos"] != was and not a.has("held") and not a.has("hob") and not a.has("penned") and int(a.get("state", 0)) != HIDDEN and not bool(a.get("in_cave", false)) and not a.has("fly") and not bool(a.get("perched", false)) and not a.has("soar_ang"):   # a circling flier or swimmer (soar) never walks into a trap
 			snare_pass.call(id, str(a["sp"]), was, a["pos"])
 
 	sun_z = NAN   # the steps are done: what follows goes by the starter row's sun unless it says its own
@@ -1869,6 +1875,9 @@ func tick(delta: float) -> void:
 	_storm_ahead = storm_all
 
 	for id in gone:
+		if not animals.has(id):
+			continue   # taken out after it was marked (as in the step loop above)
+
 		if trails != null:
 			trails.forget(id)
 
@@ -2495,7 +2504,8 @@ func _step(a: Dictionary, dt: float, near_d: float, near_p: Vector3, seen_d: flo
 			# corner_m, turned at bay (Dave 25 Nov 2026: he chased a bear down on foot; the test's black bear ran 10 m/s where it runs 13).
 			var pinned: bool = not r["moved"] and not r["arrived"]
 
-			# Big game cornered (it cannot get away and the player is right there) stands and fights: warn first, always.
+			# Big game cornered (it cannot get away and the player is right there) stands and fights: warn first, always. One blocked step
+			# (a tree in open ground) is not a corner, so fire still stops this one; a real corner (no way out) is _flee_target's.
 			if def.has("defend") and pinned and not a.has("hob") and near_d <= float(def["defend"].get("corner_m", 7.0)) and big_game.warn(a, near_p, float(def["defend"].get("corner_warn_s", 1.2)), bool(def["defend"].get("trapped_fights", false))):
 				return
 
@@ -2695,6 +2705,9 @@ func bleed(a: Dictionary, dt: float) -> bool:
 		return false
 
 	animals.erase(a["id"])
+
+	if a.has("held") and trap_freed.is_valid():
+		trap_freed.call(int(a["held"]["trap"]), false)   # as a killing blow (damage): a net it bled to death in hangs empty, E lowers and sets it
 
 	if a.has("loot"):
 		_drop_carried(a)   # what it carried falls where it died
@@ -4149,6 +4162,7 @@ func _bolt(a: Dictionary, from: Vector3, def: Dictionary) -> void:
 	a.erase("come_in")   # scared off, it does not walk back in to the player it ran from
 	a.erase("startle")   # whatever sent it off (the stare's end, an alarm, a wound), the stare is over
 	a.erase("bay")
+	a.erase("cornered")   # running again: it has a way out
 	a.erase("bedded")   # pushed from its bed it runs on (gap 8)
 
 	if def.has("flight") and flight != null:
@@ -4211,12 +4225,20 @@ func _flee_target(a: Dictionary, from: Vector3, away: Vector2, def: Dictionary, 
 			# (Dave 25 Nov 2026: a bear "should have run away unless it was starving or trapped").
 			var trap: Dictionary = def.get("defend", {})
 
-			if bool(trap.get("trapped_fights", false)) and Vector2(from.x - a["pos"].x, from.z - a["pos"].z).length() <= float(trap.get("corner_m", 7.0)) and big_game.warn(a, from, float(trap.get("corner_warn_s", 1.2)), true):
+			# Any animal that may fight does too (Dave 22 Dec 2026: backed into a corner it turns aggressive, a torch or not). The corner is
+			# measured to the nearest player (`from` can be a fire). Hob's horses never turn on anyone.
+			var fights: bool = bool(trap.get("trapped_fights", false))
+			var foe: Dictionary = big_game._nearest(a["pos"]) if not trap.is_empty() and not a.has("hob") else {}
+
+			if foe.is_empty() and fights and not a.has("hob"):
+				foe = {"pos": from}   # no player list (tests, a tool): a bear still turns on what it fled, as before
+
+			if not foe.is_empty() and (fights or may_attack(a)) and Vector2(foe["pos"].x - a["pos"].x, foe["pos"].z - a["pos"].z).length() <= float(trap.get("corner_m", 7.0)) and big_game.cornered(a, func(): return big_game.warn(a, foe["pos"], float(trap.get("corner_warn_s", 1.2)), fights)):
 				return
 
 			# Any other kind with nowhere to go and the player on it lashes out once to get free, then runs (gap 3: a cornered deer strikes
-			# with its fore hooves, a kangaroo kicks); one that may fight warns first, as it always has.
-			if not trap.is_empty() and big_game.break_away(a, from):
+			# with its fore hooves, a kangaroo kicks); one that may fight warns first, as it always has. Cornered: a torch does not stop it.
+			if not trap.is_empty() and not a.has("hob") and big_game.cornered(a, func(): return big_game.break_away(a, from)):
 				return
 
 			a["state"] = ALERT   # cornered: it stands at bay facing the threat, not spinning (_at_bay), then tries again
