@@ -287,7 +287,7 @@ func _init() -> void:
 	# 12d. On shutdown a thief's loot falls where it stands, once (animals audit 2-5).
 	var fallen: Array = []
 	var drop_was: Callable = a.drop_loot
-	a.drop_loot = func(item: int, count: int, at: Vector3) -> void: fallen.append([item, count, at])
+	a.drop_loot = func(item: int, n: int, at: Vector3) -> void: fallen.append([item, n, at])
 	var thief_id: int = a.spawn("horse", infos[0]["pos"].x + 40.0, infos[0]["pos"].z, true)
 	a.animals[thief_id]["loot"] = [7, 2]
 	a.drop_all_loot()
