@@ -286,13 +286,16 @@ func _call_back(t: Dictionary, rec: Dictionary, job: Dictionary, today: int, now
 	hold[jid] = now + every_s
 	rec["chk_hold"] = hold
 	rec.erase("chk")
+	var pos: Vector3 = npcs.npcs[str(rec["id"])]["pos"] if npcs != null and (npcs.npcs as Dictionary).has(str(rec["id"])) else Vector3.INF
+	var ws: Vector3 = work_spot(rec)   # before he puts it down
 	_put_down(t, job, str(rec["id"]), "Tom called %s back: no progress" % name)
 	var spot: Vector3 = _job_point(job)
 	var rows: Array = t.get("checks", [])
 	rows.append([today, floori(fposmod(now, DAY_S) / 3600.0), jid, str(job.get("kind", "")), name, snappedf(spot.x, 1.0), snappedf(spot.z, 1.0), "no progress in an hour"])
 	t["checks"] = rows
 	_trim_checks(t)
-	_log(t, "Tom called %s back from %s: no progress in an hour" % [name, str(job.get("name", jid))])
+	_log(t, "Tom called %s back from %s: no progress in an hour (he stood at %d, %d; the work spot %d, %d)" % [name, str(job.get("name", jid)),   # where he got stuck (Lane A #2768 run 5)
+		int(pos.x) if pos != Vector3.INF else -1, int(pos.z) if pos != Vector3.INF else -1, int(ws.x) if ws != Vector3.INF else -1, int(ws.z) if ws != Vector3.INF else -1])
 	var fails: int = 1
 
 	if int(job.get("fails_day", -1)) == today:
