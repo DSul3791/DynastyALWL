@@ -1069,6 +1069,28 @@ func _connect_after_warm() -> void:
 	var t_flora: int = Time.get_ticks_msec()
 	FloraViewScript.warm_files()   # the flora files the welcome's flora setup reads (#2791: "flora setup" 2005 ms of the welcome)
 	FreezeWatchScript.printer.line("Terrain client: flora files read before the welcome: %d ms" % (Time.get_ticks_msec() - t_flora))
+	# _connect's early starts, one a frame and timed (#2791 Lane A febbeeb8 join 2: "FREEZE gap: 2420 ms" in the frame that ran them all and
+	# connected, the Joining window stopped). Each start is done once: _connect's own calls then do nothing.
+	for step in ["ground photos", "sound files"]:
+		await get_tree().process_frame
+
+		if not is_inside_tree() or quitting:
+			return
+
+		var t_step: int = Time.get_ticks_msec()
+
+		if step == "ground photos":
+			GroundMaterialScript.start_early(quality)
+		else:
+			SoundStageScript.prewarm()
+
+		FreezeWatchScript.printer.line("Terrain client: %s started before the connect: %d ms" % [step, Time.get_ticks_msec() - t_step])
+
+	await get_tree().process_frame
+
+	if not is_inside_tree() or quitting:
+		return
+
 	_connect()
 
 
