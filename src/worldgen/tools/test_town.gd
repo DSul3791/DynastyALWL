@@ -930,13 +930,14 @@ func _test_houses() -> void:
 	town.staff[pax]["hired_s"] = 2.0
 	ann["hired_s"] = 3.0
 	bea["hired_s"] = 4.0
+	t["couples"] = {"c_tom_ann": {"ids": [tom, str(ann["id"])], "wed_day": 0, "wants": 0}}   # NPC families H2: a house is for one single or one couple
 	town._houses_step(t, false)
 	check(not t.has("homes"), "the inn has free beds: no house")
 	town.cfg["houses"]["start_free"] = 30
 	t.erase("house_check_h")
 	town._houses_step(t, false)
 	check(t.get("homes", {}).has("house_1") and t["homes"]["house_1"]["ids"] == [tom, str(ann["id"])] and str(t["house_1"]["state"]) == "site" and int(t["homes"]["house_1"]["owed"]) == 600
-		and str(t["log"].back()).contains("next house"), "the inn is full: the most senior gets the first house, the senior woman with him (%s)" % str(t.get("homes", {})))
+		and str(t["log"].back()).contains("next house"), "the inn is full: the most senior couple gets the first house (%s)" % str(t.get("homes", {})))
 	var mids: Array = []
 	var yaws: Array = []
 	town._house_spots(t, town.cfg["houses"], Vector2.ZERO, mids, yaws)
@@ -963,8 +964,11 @@ func _test_houses() -> void:
 	t["staff"].append(str(bea["id"]))
 	t.erase("house_check_h")
 	town._houses_step(t, false)
-	check(t["homes"]["house_2"]["ids"] == [pax, str(bea["id"])] and not t["homes"].has("house_3") and town._home_of(t, str(bea["id"])) == "house_2", "a woman joins the single owner before a new house")
-	# Gate review #2807: a salaried owner pays; a junior woman joins a single man though a senior man is homeless; the yard is no house lot.
+	check(t["homes"]["house_2"]["ids"] == [pax] and t["homes"].get("house_3", {}).get("ids", []) == [str(bea["id"])] and town._home_of(t, str(bea["id"])) == "",
+		"NPC families H2: no stranger joins a single owner; Bea, single, gets the next house (%s)" % str(t["homes"]))
+	t["homes"].erase("house_3")
+	t.erase("house_3")
+	# Gate review #2807: a salaried owner pays; the yard is no house lot.
 	var tom_purse: int = int(town.staff[tom].get("purse", 0))
 	town._pay_inn(t, town.staff[tom])
 	check(int(town.staff[tom].get("purse", 0)) == tom_purse - 3 and int(t["homes"]["house_1"]["owed"]) == 594, "Tom, on a wage, pays his mortgage too")
@@ -975,7 +979,7 @@ func _test_houses() -> void:
 	town.cfg["houses"]["max"] = 2
 	t.erase("house_check_h")
 	town._houses_step(t, false)
-	check(t["homes"]["house_2"]["ids"] == [pax, str(bea["id"])], "Cal, a man, is the senior homeless; Bea still joins Pax, at the house limit too (%s)" % str(t["homes"]["house_2"]))
+	check(t["homes"]["house_2"]["ids"] == [pax] and not t["homes"].has("house_3"), "at the house limit no one joins Pax: a house is for one single or one couple (%s)" % str(t["homes"]))
 	t["yard"] = {"x": 0.0, "z": 50.0, "dir": 0.0, "half_l": 25.0, "half_w": 25.0}
 	check(town._lot_taken(t, "house_3", {"x": 10.0, "z": 50.0, "dir": 0.0, "half_l": 5.0, "half_w": 5.0}) and not town._lot_taken(t, "house_3", {"x": 10.0, "z": 150.0, "dir": 0.0, "half_l": 5.0, "half_w": 5.0}),
 		"a roadside house lot on the yard is refused; one clear of it is not")

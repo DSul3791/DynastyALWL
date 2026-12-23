@@ -1393,6 +1393,9 @@ func _innkeeper_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 		return {"away": true}
 
 	if not inn_shift_now(t, str(rec["id"]), _now()):
+		if _home_of(t, str(rec["id"])) != "":
+			return _night(t, rec, npc)   # NPC families H2: a married innkeeper sleeps at home and walks to the inn for the shift
+
 		var rest: Vector3 = _inn_spot(t, ic.get("rest_at", [0.0, 0.0]))   # off shift he walks off to the stairs (the rooms upstairs), then is away there
 
 		if Vector2(rest.x - npc["pos"].x, rest.z - npc["pos"].z).length() > 0.8 and Vector2(counter.x - npc["pos"].x, counter.z - npc["pos"].z).length() < 20.0:
@@ -5252,8 +5255,8 @@ func _warehouse_spots(t: Dictionary, wc: Dictionary, stone: Vector2, mids: Array
 # Pax places the house blueprint, the builders build it; the worker pays a town mortgage from the wages, less a day than an inn night) ---
 
 # Once a tick, after the town's buildings: the open house's plan (one site try, not in a tick that tried another), else the next house when
-# the inn is near full (houses.start_free beds or fewer). The most senior staff with no home gets it (hired first; not houses.skip_roles),
-# with the most senior homeless staff of the other sex as partner; a staff of the other sex joins a single owner first. Funds first.
+# the inn is near full (houses.start_free beds or fewer). NPC families H2 (town_family.gd): an empty built house goes first; then a new house
+# goes to the most senior couple with no home, else the most senior single (hired first; not houses.skip_roles unless married). Funds first.
 func _houses_step(t: Dictionary, placed: bool) -> void:
 	var hc: Dictionary = cfg.get("houses", {})
 
@@ -5295,35 +5298,23 @@ func _houses_step(t: Dictionary, placed: bool) -> void:
 	for sid in t.get("staff", []):
 		var rec: Dictionary = staff.get(str(sid), {})
 
-		if not rec.is_empty() and not (hc.get("skip_roles", []) as Array).has(str(rec.get("role", ""))) and not homes.values().any(func(h): return (h["ids"] as Array).has(str(sid))):
+		if not rec.is_empty() and not family.skips_house(t, rec) and not homes.values().any(func(h): return (h["ids"] as Array).has(str(sid))):   # a married innkeeper gets a house
 			homeless.append(rec)
 
 	if homeless.is_empty():
 		return
 
 	homeless.sort_custom(func(a, b): return float(a.get("hired_s", 0.0)) < float(b.get("hired_s", 0.0)))
-	var first: Dictionary = homeless[0]
 
-	for rec in homeless:   # the most senior homeless of the other sex joins a single owner (gate review #2807: not only the first)
-		for w in homes:
-			var ids: Array = homes[w]["ids"]
-
-			if ids.size() == 1 and _sex(staff.get(str(ids[0]), {})) != _sex(rec):
-				ids.append(str(rec["id"]))
-				_log(t, "%s moves in with %s" % [str(rec.get("name", "")), str(staff.get(str(ids[0]), {}).get("name", ""))])
-				_dirty = true
-				return
-
-	if homes.size() >= int(hc.get("max", 0)) or int(t["funds_copper"]) < _wages_a_day(t) * int(hc.get("funds_days", 5)):
+	if family.take_empty(t, homeless):   # NPC families H2: an empty built house goes first
 		return
 
-	var pair: Array = [str(first["id"])]
+	var pair: Array = family.next_household(t, homeless)   # the senior couple with no house, else the senior single (no strangers paired)
 
-	for rec in homeless:
-		if _sex(rec) != _sex(first):
-			pair.append(str(rec["id"]))
-			break
+	if pair.is_empty() or homes.size() >= int(hc.get("max", 0)) or int(t["funds_copper"]) < _wages_a_day(t) * int(hc.get("funds_days", 5)):
+		return
 
+	var first: Dictionary = staff.get(pair[0], {})
 	var w: String = "house_%d" % (homes.size() + 1)
 	homes[w] = {"ids": pair, "owed": int(hc.get("price_copper", 600))}
 	t["homes"] = homes
@@ -5393,7 +5384,7 @@ func _home_of(t: Dictionary, id: String) -> String:
 
 
 func _sex(rec: Dictionary) -> String:
-	return str(rec.get("sex", "f" if is_woman(rec) else "m"))   # the women's body (town men and women, is_woman); "sex" set only by tests
+	return str(rec.get("sex", "f" if is_woman(rec) else "m"))   # "sex": set by family.fill (NPC families H2; a moved-in vendor from family.json); else the women's body (is_woman)
 
 # Whether a corner or an edge middle of the lot comes within r of a road or path piece.
 func _lot_on_road(t: Dictionary, rect: Dictionary, r: float) -> bool:
