@@ -2474,8 +2474,8 @@ func _role_classes(role: String) -> Array:
 	var main: Dictionary = cfg.get("tools", {}).get("main", {})
 
 	for kind in main:
-		if (_job_role(str(kind)) == role or (role == "miner" and str(kind) == "build")) and not out.has(str(main[kind])):
-			out.append(str(main[kind]))   # the miners build too when the digs are backed up (Dave 20 Dec 2026, _miners_switch): their own hammer
+		if (_job_role(str(kind)) == role or (role in ["miner", "farmer"] and str(kind) == "build")) and not out.has(str(main[kind])):
+			out.append(str(main[kind]))   # the miners build too when the digs are backed up (Dave 20 Dec 2026, _miners_switch): their own hammer; the farmer builds his beehives (NPC same rules: a hammer in hand)
 
 	return out
 
@@ -3551,8 +3551,8 @@ func _pile_take(t: Dictionary, item: String, n: int) -> int:
 
 
 # One work step wears the main tool of one of the order's workers, in turn.
-func _wear(t: Dictionary, job: Dictionary, uses: float = -1.0) -> void:   # uses: this wear, else tools.uses_a_step of the job kind
-	var cls: String = _tool_class(str(job["kind"]))
+func _wear(t: Dictionary, job: Dictionary, uses: float = -1.0, tool_cls: String = "") -> void:   # uses: this wear, else tools.uses_a_step of the job kind; tool_cls: another class than the kind's main tool (the farmer's sickle)
+	var cls: String = tool_cls if tool_cls != "" else _tool_class(str(job["kind"]))
 	var ws: Array = job.get("workers", [])
 	var amount: float = uses if uses >= 0.0 else float(cfg.get("tools", {}).get("uses_a_step", {}).get(str(job["kind"]), 1.0))
 
@@ -9936,6 +9936,7 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 
 		blocks[i] = id
 		_dirty = true
+		_wear(t, job, float(fc.get("till_wear", 1.0)))   # NPC same rules: a player's block till wears the hoe once (_till_block, "dig")
 		_log(t, "the farmer tilled the farm's field block %d" % (i + 1))
 		return false
 
@@ -9948,6 +9949,10 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 
 	var did: int = 0
 	var tools: Array = _farmer_tools(job)
+	var stand: Vector2 = _farm_stand(job)   # NPC same rules: he works only the square metres within a player's reach (farm.reach_m) of where he stands
+	var reach: float = float(fc.get("reach_m", 4.5))
+	var walk_to: Array = []
+	var swung: String = ""
 
 	for i in blocks.size():   # 4. harvest
 		var cells: Array = items.crew_cells(int(blocks[i]), tid)
@@ -9957,15 +9962,33 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 				break
 
 			if str(cells[c][0]) != "" and int(cells[c][1]) >= 3:
-				job["spot"] = [cells[c][2].x, cells[c][2].z]
+				if Vector2(cells[c][2].x, cells[c][2].z).distance_to(stand) > reach:
+					if walk_to.is_empty():
+						walk_to = [cells[c][2].x, cells[c][2].z]
+
+					continue
+
+				var tool_cls: String = str(items.crew_harvest_tool(str(cells[c][0]))) if items.has_method("crew_harvest_tool") else "hand"
 
 				for got in items.crew_harvest(int(blocks[i]), c, tools, tid):
 					_farm_keep(t, job, str(got[0]), int(got[1]))
+
+				if tool_cls != "hand" and swung == "":
+					swung = tool_cls if tools.has(tool_cls) else ("scythe" if tool_cls == "sickle" and tools.has("scythe") else "")
 
 				did += 1
 
 	if did > 0:
 		job["harvested"] = int(job.get("harvested", 0)) + did
+
+		if swung != "":
+			_wear(t, job, 1.0, swung)   # one sickle or scythe swing for the step's square metres, as a player's swath swing (harvest: once for the circle)
+
+		return false
+
+	if not walk_to.is_empty():
+		job["spot"] = walk_to   # he walks to the next ripe square metre
+		_dirty = true
 		return false
 
 	var waits: String = "the crops grow"
@@ -9997,6 +10020,12 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 			if str(cells[c][0]) != "":
 				continue
 
+			if Vector2(cells[c][2].x, cells[c][2].z).distance_to(stand) > reach:
+				if walk_to.is_empty():
+					walk_to = [cells[c][2].x, cells[c][2].z]
+
+				continue
+
 			var why: String = items.crew_sow(int(blocks[i]), c, sow_id, tid)
 
 			if why == "season":
@@ -10005,12 +10034,16 @@ func _farm_step(t: Dictionary, job: Dictionary) -> bool:
 
 			if why == "":
 				job["stock"][sow_id] = int(job["stock"][sow_id]) - need
-				job["spot"] = [cells[c][2].x, cells[c][2].z]
 				f["last"][str(i)] = str(pick[0])   # the block's crop now (the next empty block turns to another)
 				did += 1
 
 	if did > 0:
 		job["sown"] = int(job.get("sown", 0)) + did
+		return false
+
+	if not walk_to.is_empty() and waits != "not the season to sow":
+		job["spot"] = walk_to   # he walks to the next empty square metre
+		_dirty = true
 		return false
 
 	if _farm_bees(t, job, f):   # 6. the bees: a smoker, wild hives, Wooden beehives at the field's edge, their honey (T3d)
@@ -10103,30 +10136,39 @@ func _farm_bees(t: Dictionary, job: Dictionary, f: Dictionary) -> bool:
 
 		return true
 
-	var spot: Vector2 = _farm_hive_spot(f, int(f.get("hive_try", 0)))   # 3. a Wooden beehive at the field's edge
+	if tools_of(farmer, "hammer") <= 0 and not farmer.is_empty():   # NPC same rules: a blueprint is built with a hammer in hand
+		job["bee_day"] = today
+		_log(t, "the farmer has no hammer to build a beehive")
+		return false
 
-	if not _farm_go(job, "build", _v3(spot)):
-		return true
-
-	for row in bc.get("cost", [["lumber", 4], ["twine", 2]]):
+	for row in bc.get("cost", [["lumber", 4], ["twine", 2]]):   # 3. the beehive's goods: in his hands before he goes to its spot
 		var item: String = str(row[0])
 		var have: int = int(job["stock"].get(item, 0))
-		job["stock"][item] = 0   # _build_take reads the stock first: held apart while the rest is fetched
 
-		while have < int(row[1]):
-			var got_n: int = _build_take(t, job, item, int(row[1]) - have)
+		if have >= int(row[1]):
+			continue
 
-			if got_n <= 0:
-				break
+		if (cfg.get("free_goods", []) as Array).has(item):
+			job["stock"][item] = int(row[1])   # a free good (row 19 of the same-rules audit, its own fix)
+			continue
 
-			have += got_n
+		var sp: Dictionary = _smith_spot(t, {}, item)   # NPC same rules: fetched in person from its place (crate, goods pile, log pile)
 
-		job["stock"][item] = have
-
-		if have < int(row[1]):
+		if sp.is_empty():
 			job["bee_day"] = today
 			_log(t, "the farmer waits for %s to build a beehive" % item)
 			return false
+
+		if sp["at"] != Vector3.INF and not _farm_go(job, "get_" + item, sp["at"]):
+			return true
+
+		job["stock"][item] = have + _smith_take_at(t, {}, item, int(row[1]) - have, str(sp["from"]), str(sp["kind"]))
+		return true
+
+	var spot: Vector2 = _farm_hive_spot(f, int(f.get("hive_try", 0)))   # 4. a Wooden beehive at the field's edge
+
+	if not _farm_go(job, "build", _v3(spot)):
+		return true
 
 	var placed: Dictionary = items.crew_place_site("wooden_beehive", _v3(spot), 0, str(t["id"]))
 
@@ -10169,6 +10211,16 @@ func _farm_go(job: Dictionary, what: String, at: Vector3) -> bool:
 	job["bee_go"] = what
 	job["spot"] = [at.x, at.z]
 	return false
+
+
+# Where the farmer stands for his field work: his work spot (job.spot, where work_spot sends him), else the field's middle. Not there yet
+# (a walk under way): a spot no square metre is near.
+func _farm_stand(job: Dictionary) -> Vector2:
+	if not _farmer_at(job):
+		return Vector2(INF, INF)
+
+	var at: Array = job.get("spot", job.get("at", [0.0, 0.0]))
+	return Vector2(float(at[0]), float(at[1]))
 
 
 func _farmer_at(job: Dictionary) -> bool:

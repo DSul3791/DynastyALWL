@@ -240,6 +240,7 @@ A worker always has two of the main tool for the job. The hotbar counts as the i
 - His inputs come from his order's stock, then the warehouse crates, then the yard piles (`_yard_take`).
 - Mending (R-ITEM-COPPER-TOOLS). At the pay a worker hands in his most worn tool that has repair costs, at or under 25% of its durability (`tools.repair_at`). He keeps one to work with. The smith mends it before he makes new tools: the items.json repair cost (1 copper ingot; sticks are free), full uses, into the tool store. Iron tools need the Improved smithy (`tools.repair_works`). Stone and wooden tools are never mended.
 - The farmer's sickle reaps grain (tools.main "reap", trade stage T3a). The town gatherer uses it too ("forage").
+- NPC same rules for the farm (Dave 23 Dec 2026): the farmer sows and harvests only within a player's dig reach (`farm.reach_m` 4.5 m) of where he stands, then walks on. A block till wears the hoe once and a harvest step wears the sickle or scythe once (a player's till and swath swing); `uses_a_step.farm` is 0. The harvest gives worms as a player's does. He builds his beehives with a hammer in hand and fetches their lumber in person. Open: the smoker's plant fibre and the smoker's make still take from the town's stock from afar.
 
 ## Logging on Mountain Rd
 
