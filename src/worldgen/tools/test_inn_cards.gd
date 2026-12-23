@@ -34,6 +34,15 @@ class FakeItems:
 	func _shown_name(_peer: int) -> String:
 		return "Ada"
 
+	var day: int = 1
+	var strength: int = 50
+
+	func _game_day() -> int:
+		return day
+
+	func attributes_of(_peer: int) -> Dictionary:
+		return {"strength": float(strength)}
+
 	func item_pos_of(_id: int) -> Variant:
 		return Vector3.ZERO
 
@@ -296,9 +305,49 @@ func _init() -> void:
 	check(games._townsman(dlg, 5, 5) == "", "not seated this evening: not offered")
 	dlg.town.evening_seats = {"t1": {0: "tomas"}}
 
+	# Arm wrestling (slice 4): strength plus a pull; 3 bouts a townsman a game day.
+	dlg.town.staff["tomas"]["role"] = "miner"
+	dlg.town.staff["tomas"]["purse"] = 100
+	dlg.items.copper = 100
+	dlg.items.force = 0
+	var arm: int = cards.arm_strength(dlg, "tomas")
+	check(arm >= 52 and arm <= 72 and arm == cards.arm_strength(dlg, "tomas"), "a miner's arm: 62 +- 10, the same each time (%d)" % arm)
+	dlg.town.staff["clerk"] = {"role": "manager", "purse": 0}
+	check(cards.arm_strength(dlg, "clerk") <= 54, "a manager's arm is weaker (%d)" % cards.arm_strength(dlg, "clerk"))
+	cards.open(dlg, 7, "p_a", "tomas")
+	check(choice_of(dlg, "Arm wrestling.") == 2 and choice_of(dlg, "Not now.") == 3, "the pick page offers arm wrestling")
+	dlg.items.strength = 100
+	dlg.items.force = 40   # the strongest arm and the best pull: 140 beats any townsman (at most 72 + 40)
+	dlg.items.lucky_calls = 0
+	cards.pick(dlg, 7, "tomas", choice_of(dlg, "Arm wrestling."))
+	cards.pick(dlg, 7, "tomas", choice_of(dlg, "5 copper."))
+	check(str(dlg.last()[0]).begins_with("You pull 140.") and str(dlg.last()[0]).contains("You win 5") and dlg.items.copper == 105 and int(dlg.town.staff["tomas"]["purse"]) == 95, "a strong pull wins both stakes: %s" % str(dlg.last()[0]))
+	check(dlg.items.lucky_calls == 1, "the player's pull goes through luck")
+	check(choice_of(dlg, "Again, 5 copper.") == 0 and choice_of(dlg, "Twenty-one instead.") == 1, "after a bout: again, Twenty-one, or good night")
+	dlg.items.strength = 0
+	dlg.items.force = 1   # the weakest arm and the worst pull: 1 loses to any townsman (at least 52 + 1)
+	cards.pick(dlg, 7, "tomas", choice_of(dlg, "Again, 5 copper."))
+	check(str(dlg.last()[0]).contains("I win 5") and dlg.items.copper == 100 and int(dlg.town.staff["tomas"]["purse"]) == 100, "a weak pull loses both stakes: %s" % str(dlg.last()[0]))
+	cards.pick(dlg, 7, "tomas", choice_of(dlg, "Again, 5 copper."))
+	check(dlg.items.copper == 95, "third bout played")
+	cards.pick(dlg, 7, "tomas", choice_of(dlg, "Again, 5 copper."))
+	check(str(dlg.last()[0]).contains("arm is done") and bool(dlg.last()[2]) and dlg.items.copper == 95 and int(dlg.town.staff["tomas"]["purse"]) == 105, "the fourth bout in a game day: his arm is done, no coin taken")
+	dlg.items.day = 2
+	dlg.items.strength = 50
+	dlg.items.force = 0
+	var conserved: int = 0
+
+	for _n in 2:
+		cards.open(dlg, 7, "p_a", "tomas")
+		cards.pick(dlg, 7, "tomas", choice_of(dlg, "Arm wrestling."))
+		cards.pick(dlg, 7, "tomas", choice_of(dlg, "1 copper."))
+		conserved += absi(dlg.items.copper + int(dlg.town.staff["tomas"]["purse"]) - 200)
+
+	check(conserved == 0 and not str(dlg.last()[0]).contains("arm is done"), "a new game day: he wrestles again, no copper made or lost")
+
 	# Good night ends the talk.
 	cards.open(dlg, 7, "p_a", "tomas")
-	cards.pick(dlg, 7, "tomas", 2)
+	cards.pick(dlg, 7, "tomas", choice_of(dlg, "Not now."))
 	check(str(dlg.last()[0]).contains("Good night") and bool(dlg.last()[2]) and not cards.active(7, "tomas"), "not now: good night, the talk ends")
 
 	# town_talk.json: the evening choice on the staff roles, not on the innkeeper, guard or temple keeper.
