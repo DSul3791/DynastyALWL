@@ -5090,7 +5090,7 @@ func _throw(peer: int, inv, slot: int, direction: Vector3) -> void:
 	if now - int(_last_throw.get(peer, -100000)) < THROW_COOLDOWN_MS:
 		return
 
-	if str(table.entry(table.id_of(inv.numbers[slot])).get("kind", "")) != "weapon":
+	if str(table.entry(table.id_of(inv.numbers[slot])).get("kind", "")) != "weapon" and not _is_snowball(inv.numbers[slot]):
 		return
 
 	var throw_entry: Dictionary = table.entry(table.id_of(inv.numbers[slot]))
@@ -30435,7 +30435,7 @@ var _snow_melt_next: int = 0
 
 
 func _is_snowball(number: int) -> bool:
-	return str(table.entry(table.id_of(number)).get("weapon_class", "")) == "snowball"
+	return bool(table.entry(table.id_of(number)).get("snowball", false))
 
 
 func pack_snowball(peer: int, inv) -> bool:
@@ -30514,7 +30514,13 @@ func _melt_snowballs() -> void:
 
 		var held: int = inv.count_of(ball)
 
-		if held > 0 and inv.remove(ball, held):
+		if held <= 0:
+			continue
+
+		var before: Array = _snapshot(inv)
+
+		if inv.remove(ball, held):
+			_send_changes(int(peer), inv, before)
 			_say(int(peer), "Your snowballs melted.")
 			_dirty = true
 
