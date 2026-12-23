@@ -4124,6 +4124,20 @@ func _floor_top_below(at: Vector3, near: Array = [], rocks: bool = true) -> floa
 	return best
 
 
+# Whether the record can hold a stack up in _floor_top_below: a boulder, or a foundation or floor piece that is not a blueprint site.
+func _floor_or_rock(id: int) -> bool:
+	var it: Dictionary = _items.get(id, {})
+
+	if it.has("boulder"):
+		return true
+
+	if not it.has("struct") or it["struct"].has("site"):
+		return false
+
+	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+	return bool(def.get("foundation", false)) or str(def.get("piece_kind", "")) == "floor"
+
+
 # The height a dropped stack lands at, from the server's own ground (main gate 21 Nov 2026: the client sends the ground it has under the player,
 # or the feet less 1 m when it has none yet; with a coarse or missing client ground a drop landed under the surface, and _settled only lowers
 # an item, so it stayed buried). The search starts DROP_LOOK_ABOVE_M over the higher of the player's reported feet and the sent height (that
@@ -4218,7 +4232,10 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 	if loose.is_empty():
 		return
 
-	var near: Array = _ids_near(centre, radius + 1.5 + FLOOR_ROWS_REACH_M)   # the floors and boulders round the dig, looked up once
+	var near: Array = _ids_near(centre, radius + 1.5 + FLOOR_ROWS_REACH_M).filter(_floor_or_rock)   # the floors and boulders round the dig, looked up once (only what _floor_top_below reads: perf audit 22 Dec 2026, it read ~450 records for each loose item near a camp)
+
+	if near.is_empty():
+		near = [-1]   # never an empty list, which would make _floor_top_below look the records up again for each item
 
 	for id in loose:
 		_items[id]["pos"] = _edit_rest(_items[id]["pos"], centre, radius, near, fill)
@@ -6992,6 +7009,17 @@ func _level_stroke(at: Vector3, spots: Array, target: float, edits: Array, targe
 	_level_refused = false
 	_level_unpaid = false
 	_level_skipped = false
+	# Each spot's height through the edits, read once a stroke and again only where an edit of this stroke reaches (perf audit 22 Dec 2026:
+	# a foundation's ~160 spots were all read again before every edit, each read a generated surface height and the edits over it).
+	var heights: PackedFloat64Array = PackedFloat64Array()
+	heights.resize(spots.size())
+
+	for n_spot in spots.size():
+		var offset: Vector2 = spots[n_spot]
+		heights[n_spot] = _bucket_height(at.x + offset.x, at.z + offset.y, grid) if spots.size() > 64 else _edited_height(at.x + offset.x, at.z + offset.y, edits)
+
+		if is_nan(heights[n_spot]):
+			return -1
 
 	while worked < max_ops:
 		if worked > 0 and _level_until > 0 and Time.get_ticks_usec() > _level_until:
@@ -7008,11 +7036,7 @@ func _level_stroke(at: Vector3, spots: Array, target: float, edits: Array, targe
 				continue
 
 			var offset: Vector2 = spots[n_spot]
-			var h: float = _bucket_height(at.x + offset.x, at.z + offset.y, grid) if spots.size() > 64 else _edited_height(at.x + offset.x, at.z + offset.y, edits)
-
-			if is_nan(h):
-				return -1
-
+			var h: float = heights[n_spot]
 			var want: float = float(targets[n_spot]) if not targets.is_empty() else target
 			var radius: float = float(radii[n_spot]) if not radii.is_empty() else LEVEL_SPHERE_M
 			var slack: float = LEVEL_MIN_M if radius >= LEVEL_SPHERE_M else GARDEN_FEATHER_SLACK_M   # smaller spheres (a garden's blend) are near enough sooner
@@ -7071,6 +7095,12 @@ func _level_stroke(at: Vector3, spots: Array, target: float, edits: Array, targe
 
 		if spots.size() > 64:
 			_bucket_add(grid, edits[-1])
+
+		for n_spot in spots.size():   # only the columns under this edit's sphere changed
+			var offset: Vector2 = spots[n_spot]
+
+			if Vector2(at.x + offset.x - centre.x, at.z + offset.y - centre.z).length_squared() < sphere * sphere:
+				heights[n_spot] = _bucket_height(at.x + offset.x, at.z + offset.y, grid) if spots.size() > 64 else _edited_height(at.x + offset.x, at.z + offset.y, edits)
 
 	return worked
 
