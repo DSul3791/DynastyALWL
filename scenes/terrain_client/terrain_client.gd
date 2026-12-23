@@ -3743,6 +3743,7 @@ func season_here() -> String:
 
 
 var _snow_seeded: bool = false   # lying snow worked out once at the join (_update_weather)
+var _snow_clock_s: float = NAN   # the game clock at the last weather update: a jump (a night skip) works the lying snow out again (survival audit N4)
 
 
 func _update_weather() -> void:
@@ -3824,6 +3825,11 @@ func _update_weather() -> void:
 		weather_look.puddles.set_ice_from(game_clock.seconds, group, _anchor.y, _ice_row, _eq_row)      # puddles freeze by the same rule, shallow (every 10 s)
 
 	if sound_tests.weather_at < 0 and sound != null and sound.weather != null:
+		if WeatherScript.clock_jumped(_snow_clock_s, game_clock.seconds):
+			_snow_seeded = false   # survival audit N4 (23 Dec 2026): after a night skip the snow is what the skipped hours left, not what lay at dusk
+
+		_snow_clock_s = game_clock.seconds
+
 		if not _snow_seeded and _anchor_set and not sound.weather.forced:   # the anchor is the player's spot, not the world origin
 			_snow_seeded = true   # a joining client starts with the snow the last LIE_LOOKBACK_H game hours left, not bare ground (R-WORLD-SNOW, 22 Dec 2026)
 			sound.weather.ground_snow = WeatherScript.lying_snow_at(int(world.get("master_seed", 0)), game_clock.seconds, group, _anchor.y, _row_f_here, _eq_row,
