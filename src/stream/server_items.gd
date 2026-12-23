@@ -4259,6 +4259,7 @@ func settle_loose_near(centre: Vector3, radius: float, fill: bool = false) -> vo
 
 	if not fill:
 		_fell_floating(centre, radius)
+		_break_undermined_stumps(centre)   # a stump left in the air by a levelling cut breaks up, as after a dig
 
 	_crew_lap(4)
 	_logs.refresh_ground(centre, radius)   # the rolling world's ground copy there is built again from the ground as it is now
@@ -9482,7 +9483,8 @@ func take_fill_item(peer: int, name: String) -> int:
 	return 1
 
 
-# A cut (a dig, a hoe or crew levelling stroke) that leaves a standing tree's base more than dig_fell float_fall_m over the ground at its trunk brings
+# A cut (a dig, a hoe or crew levelling stroke) that leaves a standing tree's base more than dig_fell float_fall_m over the ground at its trunk and round it
+# (float_ring_m past the trunk on four sides: the highest of the five) brings
 # it down away from the cut (QA #197, Dave 23 Dec 2026: trees stood on the ground's first shape after levelling). A tree keeps the height the world
 # gave it; a shallow cut leaves too much support for _fell_undermined, so this is the check for a tree left in the air.
 const FLOAT_FELL_MIN_M := 2.0   # flora_placer SAPLING_M: shorter trees have no trunk
@@ -9504,6 +9506,10 @@ func _fell_floating(centre: Vector3, radius: float) -> void:
 
 		var base: Vector3 = info["position"]
 		var ground: float = _ground_top(base.x, base.z)
+		var ring: float = maxf(float(info.get("trunk", 0.0)), 0.2) + float(cfg.get("float_ring_m", 0.9))
+
+		for off in [Vector2(ring, 0.0), Vector2(-ring, 0.0), Vector2(0.0, ring), Vector2(0.0, -ring)]:   # the ground round the roots too: one shovel stroke by the trunk never fells it (the support shares of _fell_undermined still rule there)
+			ground = maxf(ground, _ground_top(base.x + off.x, base.z + off.y))
 
 		if is_nan(ground) or base.y - ground <= gap:
 			continue
