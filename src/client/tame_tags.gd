@@ -14,7 +14,7 @@ const COMMANDS := [
 	["Posture", [["Passive", "posture", "passive"], ["Defensive (defends me)", "posture", "defensive"], ["Aggressive (goes for threats)", "posture", "aggressive"]]],
 	["Hitching", [["Hitch to the sleigh or wagon I hold", "hitch", ""]]],
 	["Logging", [["Put on the logging bridle", "skid", "bridle"], ["Hook the nearest two logs", "skid", "attach"], ["Drop the logs", "skid", "drop"], ["Take off the logging bridle", "skid", "unbridle"]]],
-	["Riding", [["Put on the saddle and bridle", "ride", "saddle"], ["Take off the saddle and bridle", "ride", "unsaddle"]]],   # G1 riding slice 1 (server_taming _ride_act)
+	["Riding", [["Ride it", "ride", "mount"], ["Put on the saddle and bridle", "ride", "saddle"], ["Take off the saddle and bridle", "ride", "unsaddle"]]],   # G1 riding (server_taming _ride_act)
 	["Food", [["Feed it the food in my hand", "feed", ""]]],
 	["Wool", [["Shear it (a sheep, with a knife in hand)", "feed", "shear"]]],   # TODO W4: server_taming.gd _shear, sent as a feed with "shear"
 ]
@@ -29,7 +29,7 @@ const YELLOW := Color(1.0, 0.92, 0.1)
 const GREEN := Color(0.25, 1.0, 0.2)   # neon green: tame
 
 var tags: Dictionary = {}         # animal id -> [share, name, kind name, sex, level, mine]
-var drawn: Callable               # () -> [[id, position], ...] of the animals drawn (animal_view.drawn_positions)
+var drawn: Callable               # () -> [[id, position, rider], ...] of the animals drawn (animal_view.drawn_positions)
 var on_name: Callable             # (animal id, name): the Submit button
 var on_act: Callable              # (animal id, kind "order" / "posture" / "feed", text): a pick in the command list
 var _labels: Dictionary = {}      # animal id -> Label3D
@@ -79,7 +79,8 @@ func _process(_delta: float) -> void:
 
 	if drawn.is_valid():
 		for row in drawn.call():
-			at[int(row[0])] = row[1]
+			if (row as Array).size() < 3 or int(row[2]) == 0:   # a ridden animal shows no number: it would float at its rider's hip (Lane B pictures on #2842)
+				at[int(row[0])] = row[1]
 
 	for id in _labels.keys():
 		if not tags.has(id) or not at.has(id) or not _shows(tags[id]):

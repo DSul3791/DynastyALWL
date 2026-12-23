@@ -1037,6 +1037,9 @@ func peer_left(peer: int) -> void:
 	_carts.peer_left(peer)   # a cart being pulled parks where it is
 	_rafts.peer_left(peer)   # a raft's tiller is let go: its sail furls
 
+	if taming != null and taming.rider_of.has(peer):
+		taming.rider_left(peer)   # a rider who left: the animal stands where it is (no message to a gone peer)
+
 	if _sharpening.has(peer) and inventory_of(peer) != null:
 		_credit_sharpen(peer, inventory_of(peer), _sharpening[peer])   # survival audit 22 Dec 2026: the edge is applied step by step, so a quit near the end kept it without the whetstone use
 
@@ -2125,6 +2128,10 @@ func _action(peer: int, kind: int, a: int, b: int, count: int, at: Vector3) -> v
 	elif kind == Net.ACT_ADMIN_MINE:
 		if admin_ok.is_valid() and admin_ok.call(peer):
 			_mines.admin_lay(peer, at, count, b == 1)
+
+	elif kind == Net.ACT_ADMIN_RIDE:
+		if admin_ok.is_valid() and admin_ok.call(peer) and taming != null:
+			print(taming.admin_ride(peer, at, "donkey" if a == 1 else "horse"))
 
 	elif kind == Net.ACT_NEW_PLAYER:
 		if admin_ok.is_valid() and admin_ok.call(peer):
@@ -25842,7 +25849,9 @@ func _note_motion(peer: int, position: Vector3) -> void:
 
 		target *= SnowWalk.effort_mult(_on_snow(peer, position), SnowWalk.shod(worn_of(peer), table))   # snow is heavy going, snowshoes ease it (Part C plan 7)
 
-		if bool(_swimming.get(peer, false)):
+		if taming != null and taming.rider_of.has(peer):
+			target = _effort_at_speed(0.0)   # riding (G1): the animal does the work, the rider sits (PLAN.md rule 3)
+		elif bool(_swimming.get(peer, false)):
 			target = SwimRules.effort(maxf(speed, float(_speed3.get(peer, 0.0))), float(_swim_skill.get(peer, 1.0)), _waves_here(position))   # calm water floats at rest; strokes tire like walking; storm waves add a little (R-PLAYER-SWIM-REST)
 
 		# Crawling (lying and moving, Dave QA #10, 25 Nov 2026) is work like walking (exertion.json crawl_effort), and not resting (crawling_of). A crawler's pace is
@@ -28073,6 +28082,9 @@ func kill(peer: int, cause: String) -> bool:
 	_sync_food(peer, true)
 	_carts.release(peer, "")   # a cart in hand stays where they fell
 	_rafts.release(peer, "")   # and a raft's tiller is let go
+
+	if taming != null:
+		taming.dismount(peer, "")   # and a rider is off (G1 riding): the animal stands where they fell
 	var pos: Vector3 = _peer_pos[peer]
 	var ground: float = float(ground_height.call(pos.x, pos.z)) if ground_height.is_valid() else NAN
 	var cave: bool = not is_nan(ground) and pos.y < ground - 1.5   # underground: keep the spot, the surface above is not theirs
