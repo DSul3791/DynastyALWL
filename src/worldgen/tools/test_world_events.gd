@@ -57,6 +57,34 @@ class FakeItems extends RefCounted:
 		water_asks += 1
 		return 1.5 if lake else 0.0
 
+	var fires: Dictionary = {}   # world id -> position
+	var next_fire: int = 900
+	var left_near: int = -1      # count_near answer; -1: the sum of what was dropped
+
+	func lay_star_glow(at: Vector3) -> int:
+		next_fire += 1
+		fires[next_fire] = at
+		return next_fire
+
+	func star_glow_there(id: int) -> bool:
+		return fires.has(id)
+
+	func clear_bandit_camp(key: String, ids: Array) -> void:
+		if key == "star":
+			for id in ids:
+				fires.erase(id)
+
+	func count_near(number: int, _at: Vector3, _r: float) -> int:
+		if left_near >= 0:
+			return left_near
+
+		var n: int = 0
+
+		for d in dropped:
+			n += int(d[1]) if int(d[0]) == number else 0
+
+		return n
+
 	func drop_world_made(number: int, count: int, position: Vector3, lifetime_s: float = 0.0) -> bool:
 		dropped.append([number, count, position, lifetime_s])
 		return true
@@ -285,6 +313,7 @@ func _init() -> void:
 
 	check(ways_ok and str(heard5[0][1]) != str(heard5[1][1]), "every player online hears it with the way from that player (%s)" % str(heard5))
 	check(st.told_star == 4 and st.star.size() == 3, "the week is told and the spot kept")
+	check(fi.fires.size() == 1 and Vector2(fi.fires.values()[0].x - centre.x, fi.fires.values()[0].z - centre.z).length() < 0.2, "a fire burns at the impact (seen from far at night)")
 	var st2 = EventsScript.new()
 	st2.setup()
 	st2.load_state(JSON.parse_string(JSON.stringify(st.save_state())))
@@ -295,6 +324,36 @@ func _init() -> void:
 	clock[0] = 34.0 * day + 21.0 * 3600.0   # week 4, day 6, night
 	st2.tick()
 	check(fi.dropped.size() == 3 and heard5.size() == 2 and st2.told_star == 4 and st2.star.size() == 3 and is_equal_approx(float(st2.star[0]), float(st.star[0])) and is_equal_approx(float(st2.star[2]), float(st.star[2])), "once a week, also after a restart (%d %d %d %s %s)" % [fi.dropped.size(), heard5.size(), st2.told_star, str(st2.star), str(st.star)])
+	check(fi.fires.size() == 2 and st2.star_fire > 0 and fi.fires.has(st2.star_fire), "after a restart the fire is laid again (the old one was not saved)")
+	fi.fires.erase(st.star_fire)
+	var old_online: Dictionary = online.duplicate()
+	online.clear()
+	online[1] = Vector3(centre.x + 100.0, 10.0, centre.z)
+	clock[0] = 34.0 * day + 22.0 * 3600.0
+	st2.tick()
+	check(fi.fires.size() == 1 and st2.star.size() == 3, "a player 100 m off, pieces left: the fire burns on")
+	fi.left_near = 0
+	online[1] = Vector3(centre.x + 400.0, 10.0, centre.z)
+	clock[0] = 34.0 * day + 23.0 * 3600.0
+	st2.tick()
+	check(fi.fires.size() == 1, "nobody near: no look at the ground, the fire burns on")
+	online[1] = Vector3(centre.x + 100.0, 10.0, centre.z)
+	clock[0] = 35.0 * day + 0.0 * 3600.0
+	st2.tick()
+	check(fi.fires.is_empty() and st2.star.is_empty() and st2.star_fire == -1, "the last piece taken: the fire goes out, the fall is over")
+	online.clear()   # nobody online: no new fall in week 5 from st3
+	var st3 = EventsScript.new()
+	st3.setup()
+	st3.load_state(JSON.parse_string(JSON.stringify(st.save_state())))
+	st3.items = fi
+	st3.game_seconds = st.game_seconds
+	st3.peer_positions = st.peer_positions
+	clock[0] = st3.star[2] * 3600.0 + 168.0 * 3600.0
+	st3.tick()
+	check(fi.fires.is_empty() and st3.star.is_empty(), "7 game days on (the pieces age out): no fire, the fall is over")
+	fi.left_near = -1
+	for k in old_online:
+		online[k] = old_online[k]
 	online.clear()
 	clock[0] = 40.0 * day + 21.0 * 3600.0   # week 5, day 5, night: nobody online
 	st2.tick()

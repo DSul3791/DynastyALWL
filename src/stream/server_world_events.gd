@@ -20,6 +20,7 @@ var told_year: int = -1           # the last game year whose Harvest Festival wa
 var items                         # ServerItems (G15 slice 3 falling star): ground_height, water_depth_at, table, drop_in_world; unset: no star falls
 var told_star: int = -1           # G15 slice 3: the last game week whose star fell (saved: never twice after a restart)
 var star: Array = []              # G15 slice 3: [x, z, game hour] of the last fall (saved; for a later map mark or tests)
+var star_fire: int = -1           # G15 slice 3: the world id of the fire at the last fall (not saved: a camp fire record is never saved; laid again)
 var rng := RandomNumberGenerator.new()   # the star's spot and pieces (tests seed it)
 var told_pedlar: int = -1        # G15 slice 2: the last game week whose pedlar arrival line was told (saved: never twice after a restart)
 var told_lines: Dictionary = {}   # season line day_of_year (String) -> the last game year it was told (G9 winter warning)
@@ -48,7 +49,8 @@ func tick() -> void:
 	_harvest_festival(floori(hours / 24.0))
 	_season_lines(floori(hours / 24.0))
 	_pedlar_arrives(hours)
-	_falling_star(hours)
+	if not _falling_star(hours):
+		_star_glow(hours)
 	var week_days: int = maxi(int(cfg.get("week_days", 7)), 1)
 	var day: int = floori(hours / 24.0)
 	var week: int = floori(float(day) / float(week_days))
@@ -237,7 +239,7 @@ func _pedlar_arrives(hours: int) -> void:
 # G15 slice 3 the falling star (world_events.json star; fun-stuff/G15_S3_FALLING_STAR_PLAN.md): once a game week, at the first night hour of
 # star.days with a player online, a star falls star.min_m..star.max_m from one player online (picked at random) on dry land. Every player online
 # hears star.line with the way from each. The server lays star.chunks_min..chunks_max of star.item (meteorite iron, an Iron chunk works as an
-# Iron ingot) in star.piles piles up to star.spread_m apart (a piece over water lies with the first); they lie star.lifetime_s as world content. No dry spot in star.tries tries: try again next hour.
+# Iron ingot) in star.piles piles up to star.spread_m apart (a piece over water lies with the first); they lie star.lifetime_s as world content. A fire burns at the spot while a piece lies there (_star_glow). No dry spot in star.tries tries: try again next hour.
 # Nobody online all night: the week passes. -> true when a star fell this hour.
 func _falling_star(hours: int) -> bool:
 	var c: Dictionary = cfg.get("star", {})
@@ -311,10 +313,48 @@ func _falling_star(hours: int) -> bool:
 			var at: Vector3 = where[peer]
 			say.call(int(peer), str(c.get("line", "A falling star lit the sky. It fell %s of you.")) % BanditsScript.way_words(Vector2(at.x, at.z), Vector2(spot.x, spot.z)))
 
+	_star_glow(hours)
+
 	if save_soon.is_valid():
 		save_soon.call()
 
 	return true
+
+
+# Each game hour after a fall: the impact burns and smokes (seen from far at night) while a piece of the star lies there (coordinator pick
+# 23 Dec 2026 for the find risk). A player within star.check_m sees the ground there loaded: no piece left, the fire goes out and the fall
+# is over. The pieces age out after star.lifetime_s (real seconds, 150 a game hour): the fire goes out then too. Needs ServerItems
+# lay_star_glow / star_glow_there / count_near (else: no fire).
+func _star_glow(hours: int) -> void:
+	if star.size() != 3 or items == null or not items.has_method("lay_star_glow"):
+		return
+
+	var c: Dictionary = cfg.get("star", {})
+	var at := Vector3(float(star[0]), 0.0, float(star[1]))
+	at.y = float(items.ground_height.call(at.x, at.z)) if items.ground_height.is_valid() else 0.0
+	var over: bool = float(hours) - float(star[2]) >= float(c.get("lifetime_s", 25200.0)) / 150.0
+
+	if not over and peer_positions.is_valid():
+		var where: Dictionary = peer_positions.call()
+
+		for peer in where:
+			if Vector2(where[peer].x - at.x, where[peer].z - at.z).length() <= float(c.get("check_m", 150.0)):
+				over = int(items.count_near(int(items.table.number_of(str(c.get("item", "iron_chunk")))), at, float(c.get("spread_m", 6.0)) + 2.0)) <= 0
+				break
+
+	var there: bool = star_fire >= 0 and bool(items.star_glow_there(star_fire))
+
+	if over:
+		if there:
+			items.clear_bandit_camp("star", [star_fire])
+
+		star_fire = -1
+		star = []   # the fall is over: no more looks
+
+		if save_soon.is_valid():
+			save_soon.call()
+	elif not there:
+		star_fire = int(items.lay_star_glow(at))
 
 
 func save_state() -> Dictionary:
