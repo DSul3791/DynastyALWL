@@ -20,6 +20,7 @@ var town:
 
 var _carcass: Dictionary = {}   # species -> carcass.json row, read once
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _leaf_at: Dictionary = {}   # hunter id -> the leaf litter he walks to (crew_gather_find's answer: a Vector3 and a Vector2i, so never saved in town.json)
 
 
 # The hunter's plan on shift (paid): make the missing snares, then the round of his line, then the catch to the yard. Off shift: the town's
@@ -371,7 +372,8 @@ func _make_pit(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary, h
 func _pick_leaves(rec: Dictionary, npc: Dictionary, h: Dictionary, pits: Array, hc: Dictionary) -> Dictionary:
 	var open: Array = pits.filter(func(p): return int(p[2]) <= 0 and (p as Array).size() < 5)
 	var near: Vector3 = town._v3(Vector2(float(open[0][0]), float(open[0][1])))
-	var found: Dictionary = h.get("leaf_at", {})
+	var found: Dictionary = _leaf_at.get(str(rec["id"]), {})
+	h.erase("leaf_at")   # a town saved before (town audit 22 Dec 2026): JSON made its Vector3 a String, and the plan stopped at it after each restart
 
 	if found.is_empty():
 		found = town.items.crew_gather_find(near, float(hc.get("leaves_m", 40.0)), "leaves", [])
@@ -382,7 +384,7 @@ func _pick_leaves(rec: Dictionary, npc: Dictionary, h: Dictionary, pits: Array, 
 		if not found.has("pos"):
 			return {}   # no litter near the pit: the snares go on
 
-		h["leaf_at"] = found
+		_leaf_at[str(rec["id"])] = found
 
 	var pos: Vector3 = found["pos"]
 
@@ -390,7 +392,7 @@ func _pick_leaves(rec: Dictionary, npc: Dictionary, h: Dictionary, pits: Array, 
 		return {"goal": town._via_road(rec, npc, pos), "mps": 1.6}
 
 	h["leaves"] = int(h.get("leaves", 0)) + town.items.crew_gather_take(found, PIT_LEAVES - int(h.get("leaves", 0)))
-	h.erase("leaf_at")
+	_leaf_at.erase(str(rec["id"]))
 	town._dirty = true
 	return {"work": true}
 

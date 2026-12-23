@@ -166,8 +166,8 @@ static func time_mult(variant: int) -> float:
 	return mult * (float(c.get("temper", {}).get("time", 1.0)) if tempered_in(variant) else 1.0)
 
 
-# What a craftsmanship level adds to a sale value (x1.5 at +1, x2 at +2 with value 0.5), times the rolled quality's share (G8: craft
-# qual_value 0.5, so a +100 % piece sells x1.5 and a -50 % piece x0.75).
+# What a craftsmanship level adds to a sale value (x1.5 at +1, x2 at +2 with value 0.5), times the rolled quality's share (Dave 22 Dec 2026,
+# R-ITEM-CRAFT-QUALITY: "people should pay whatever the bonus % is time 0.75"; craft qual_value 0.75, so +40 % sells x1.3, +100 % x1.75, -50 % x0.625).
 static func value_mult(item_inst: Dictionary) -> float:
 	var c: Dictionary = cfg().get("craft", {})
 	return (1.0 + float(c.get("value", 0.0)) * float(item_inst.get("craft", 0))) * (1.0 + float(c.get("qual_value", 0.0)) * float(item_inst.get("qual", 0)) / 100.0)

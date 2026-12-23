@@ -93,6 +93,9 @@ func _init() -> void:
 	var farthest: float = 0.0
 
 	for m in markers:
+		if bool(m.get("port", false)):
+			continue   # a port's markers stand far from the camp on purpose (G12 boat trade: Corwin's landing); island_checks --markers checks their ground
+
 		var at: Vector2 = Vector2(float(m["x"]), float(m["z"]))
 		var d: float = _nearest(blockers, at)
 		worst = minf(worst, d)

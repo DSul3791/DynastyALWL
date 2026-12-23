@@ -164,7 +164,8 @@ func _init() -> void:
 
 		check(bool(bear.get("in_cave", false)) and Vector2(bear["pos"].x, bear["pos"].z).distance_to(Vector2(300.0, 0.0)) <= 1.5, "at midday it walks home to the doorstep and goes in (%s)" % str(bear["pos"]))
 
-		# Fire keeps it off a player in the cave too (R-ANIMAL-FIRE): a torch bearer beside it is left alone; without the light it warns.
+		# Fire keeps it off a player in the cave passage too (R-ANIMAL-FIRE): a torch bearer beside it is left alone there. In its den room
+		# (within den_m of the den, the dead end) it is cornered and comes on through the light (Dave 22 Dec 2026).
 		var hurts: Array = [0]
 		a.big_game.player_info = func(): return [{"peer": 1, "pos": (bear["pos"] as Vector3) + Vector3(1.0, 0.0, 0.0)}]
 		a.big_game.hurt_player = func(_peer, _amount, _lethal, _cause, _from):
@@ -172,12 +173,28 @@ func _init() -> void:
 			return "hurt"
 		a._fire_cache = [[Vector3(310.0, 10.0, 0.0), 50.0]]
 		var warned: bool = false
+		var den_room_at: float = a.goblins.path_length(bear["cave_path"]) - float(a.species_def("bear")["den"]["den_m"])
+
+		for _n in 40:
+			if float(bear["cave_at"]) >= den_room_at:
+				break
+
+			a._step(bear, 0.25, INF, Vector3.INF, INF, Vector3.INF)
+			warned = warned or int(bear["state"]) == a.WARN or int(bear["state"]) == a.big_game.CHARGE
+
+		check(not warned and hurts[0] == 0, "in the passage, a player in a torch's light is left alone")
+		bear["cave_at"] = den_room_at + 1.0
+		bear["pos"] = a.goblins.point_at(bear["cave_path"], float(bear["cave_at"]))
+		a.big_game.player_info = func(): return [{"peer": 1, "pos": (bear["pos"] as Vector3) + Vector3(1.0, 0.0, 0.0)}]
 
 		for _n in 40:
 			a._step(bear, 0.25, INF, Vector3.INF, INF, Vector3.INF)
 			warned = warned or int(bear["state"]) == a.WARN or int(bear["state"]) == a.big_game.CHARGE
 
-		check(not warned and hurts[0] == 0, "a player in a torch's light in its cave is left alone")
+		check(warned, "in its den room it is cornered: it warns a torch bearer anyway")
+		a.goblins._calm(bear, a.species_def("bear"))
+		bear["cool"] = 0.0
+		warned = false
 		a._fire_cache = []
 
 		for _n in 40:
