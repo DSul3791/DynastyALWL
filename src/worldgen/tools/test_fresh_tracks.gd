@@ -5,6 +5,7 @@ extends SceneTree
 #   godot --headless --path . --script res://src/worldgen/tools/test_fresh_tracks.gd
 
 const TracksScript := preload("res://src/client/fresh_tracks.gd")
+const WeatherLook := preload("res://src/client/weather_look.gd")   # feed_walkers: the boot prints' walkers
 
 var failures: int = 0
 
@@ -83,5 +84,124 @@ func _init() -> void:
 
 	check(t.shown() == int(c["max_prints"]), "never more than max_prints (%d)" % t.shown())
 	t.free()
+	_snow_checks(c)
+	process_frame.connect(_walker_checks, CONNECT_ONE_SHOT)   # nodes added to root join the tree on the first frame (global_position)
+
+
+func _finish() -> void:
 	print("test_fresh_tracks: ", "PASS" if failures == 0 else "FAIL %d" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+# Tracks in snow (winter life plan, 22 Dec 2026): on snow a print lasts snow.life_s, shows from snow.draw_m and a snowfall fills it;
+# people leave boot prints on snow only, one every boot_gap_m, read with no name.
+func _snow_checks(c: Dictionary) -> void:
+	var sn: Dictionary = c["snow"]
+	var s = TracksScript.new()
+	s.player_at = func() -> Vector3: return Vector3.ZERO
+	s.on_walk("me", Vector3(0.0, 0.0, 0.0), 1000)
+	s.on_walk("me", Vector3(2.0, 0.0, 0.0), 2000)
+	check(s.shown() == 0, "off snow a walker leaves no boot prints")
+	s.ground_snow = 1.0
+	s.on_step("deer", Vector3(float(c["draw_m"]) + 10.0, 0.0, 0.0), 3000)
+	check(s.shown() == 1, "on snow a deer shows from snow.draw_m (%.0f m), past the bare draw_m" % float(sn["draw_m"]))
+	s.on_walk("me", Vector3(0.0, 0.0, 0.0), 3000)
+	s.on_walk("me", Vector3(0.5, 0.0, 0.0), 3250)
+	s.on_walk("me", Vector3(1.0, 0.0, 0.0), 3500)
+	s.on_walk("me", Vector3(1.5, 0.0, 0.0), 3750)
+	s.on_walk("me", Vector3(2.0, 0.0, 0.0), 4000)
+	s.on_walk("tom", Vector3(10.0, 0.0, 0.0), 4000)
+	s.on_walk("tom", Vector3(10.0, 0.0, 9.0), 4250)   # a jump (respawn): a new line, no print
+	check(s.shown() == 3 and str(s.marks[1][3]) == "boot" and str(s.marks[2][3]) == "boot", "a walker on snow leaves a boot print every %.2f m; a jump starts a new line (%d)" % [float(sn["boot_gap_m"]), s.shown()])
+	check(absf(float(s.marks[1][1])) < 0.01, "a boot print points the way walked (east)")
+	var boot: String = TracksScript.read_text(s.marks[1], int(c["read_way_level"]), 4000, c)
+	check(boot.begins_with("Boot prints") and boot.contains("heading east") and not boot.contains(str(c["read"]["warning"])), "a boot print reads with no name and no warning (%s)" % boot)
+	var bare_life_ms: float = TracksScript.life_s(0, c) * 1000.0
+	s.update(4000 + int(bare_life_ms) + 1000)
+	check(s.shown() == 3, "on snow the prints outlast the bare life_s")
+	s.update(4000 + int(float(sn["life_s"]) * 1000.0) + 2000)
+	check(s.shown() == 0, "and are gone after snow.life_s")
+	s.on_step("deer", Vector3(2.0, 0.0, 2.0), 3000000)
+	s.update(3000100)
+	s.snowing = 1.0
+	s.update(3000100 + int(float(sn["life_s"]) * 1000.0 / float(sn["fill_x"])) + 1000)
+	check(s.shown() == 0, "a snowfall fills a print in snow.life_s / fill_x")
+	check(s._nodes.has("boot") and (s._nodes["boot"] as MultiMeshInstance3D).multimesh.mesh != null, "boot prints have their own mesh")
+	s.on_walk("far", Vector3(float(sn["draw_m"]) + 5.0, 0.0, 0.0), 3400000)
+	s.on_walk("far", Vector3(float(sn["draw_m"]) + 6.0, 0.0, 0.0), 3400250)
+	check(s.shown() == 0, "a walker past snow.draw_m leaves no boot print")
+	# Lane B 23 Dec: a run (9 m/s) seen at a slow frame (0.5 s) is no jump; the prints fill each 4.5 m step, one every boot_gap_m.
+	var run = TracksScript.new()
+	run.player_at = func() -> Vector3: return Vector3.ZERO
+	run.ground_snow = 1.0
+
+	for n in 4:
+		run.on_walk("me", Vector3(4.5 * float(n), 0.0, 0.0), 1000 + n * 500)
+
+	check(run._boots == floori(13.5 / float(sn["boot_gap_m"])), "a run at a slow frame leaves a full line of boot prints (%d)" % run._boots)
+	var stood: int = run._boots
+
+	for n in 40:
+		run.on_walk("me", Vector3(13.5, 0.0, 0.0), 3000 + n * 250)
+
+	run.on_walk("me", Vector3(-30.0, 0.0, 0.0), 13250)   # stood 10 s, then a respawn 43.5 m away (within draw_m)
+	check(run._boots == stood, "standing still, then a respawn far off, lays no prints (%d)" % (run._boots - stood))
+	run.free()
+	# Boot prints never crowd out an animal's line: at most boot_max of them, the oldest boot print goes first.
+	s.on_step("deer", Vector3(1.0, 0.0, 5.0), 3500000)
+	s.on_walk("me", Vector3(0.0, 0.0, 0.0), 3500000)
+
+	for n in int(sn["boot_max"]) + 20:
+		s.on_walk("me", Vector3(0.0, 0.0, float(n + 1) * 0.8 - 30.0 * floorf(float(n + 1) * 0.8 / 30.0)), 3500000 + (n + 1) * 250)
+
+	check(s._boots == int(sn["boot_max"]) and str(s.marks[0][4]) == "deer", "at most boot_max boot prints; the deer's print stays (%d boots)" % s._boots)
+	s.free()
+	_client_stub = StubClient.new()
+	var tracks = TracksScript.new()
+	tracks.ground_snow = 1.0
+	var client: StubClient = _client_stub
+	client.fresh_tracks = tracks
+	client.body = Node3D.new()
+	client.body.position = Vector3(0.0, 0.9, 0.0)
+	client.trail_signs = StubSigns.new()
+	client._player_view = StubPlayers.new()
+	var other := Node3D.new()
+	other.position = Vector3(3.0, 0.9, 0.0)
+	client._player_view.add(7, other)
+	var roofed := Node3D.new()
+	roofed.position = Vector3(-3.0, 0.9, 0.0)   # under a roof: the ray meets the roof at 3 m
+	client._player_view.add(8, roofed)
+	root.add_child(client.body)
+	root.add_child(other)
+	root.add_child(roofed)
+
+
+var _client_stub: StubClient = null
+
+
+# The walkers weather_look feeds (first frame, nodes in the tree): this player (body middle) and another drawn player (drawn from the body's
+# middle too), feet on the ground; none under a roof.
+func _walker_checks() -> void:
+	var client: StubClient = _client_stub
+	var tracks = client.fresh_tracks
+	check(WeatherLook.feed_walkers(client, 1000) == 2 and tracks._walkers.has("me") and tracks._walkers.has("p7") and not tracks._walkers.has("p8"), "this player and another player on the ground walk; none under a roof")
+	tracks.free()
+	_finish()
+
+
+class StubSigns extends RefCounted:
+	var ground_height: Callable = func(x: float, _z: float) -> float: return 3.0 if x < -1.0 else 0.0
+
+
+class StubPlayers extends RefCounted:
+	var _bodies: Dictionary = {}   # the name player_view.gd uses (weather_look.feed_walkers reads it)
+
+	func add(peer: int, node: Node3D) -> void:
+		_bodies[peer] = {"node": node}
+
+
+class StubClient extends RefCounted:
+	var fresh_tracks
+	var body: Node3D
+	var trail_signs
+	var _player_view

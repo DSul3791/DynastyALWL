@@ -161,6 +161,30 @@ func _init() -> void:
 	check(str(g2.get("task", "")) != "steal", "a player 4 m from the stack makes it give up")
 	infos = []
 
+	# 4b. A thing just behind a wall (animals audit 2-7): the goblin creeps up, stops at the wall, gives up and waits; nothing is taken through it.
+	var w = make()
+	var wgs: Array = band(w)
+	var wg: Dictionary = wgs[0]
+	var prize: Vector3 = Vector3(30.0, GROUND, 40.0)
+	w.walls = func(x0, z0, x1, z1, _m): return (Vector2(x0 - prize.x, z0 - prize.z).length() < 0.5) != (Vector2(x1 - prize.x, z1 - prize.z).length() < 0.5)   # a small walled box round the thing
+	loose = {1: {"pos": prize, "count": 5, "number": 2, "by": "dave"}}
+	wg["state"] = w.GRAZE
+	wg["timer"] = 0.01
+	wg["steal_wait"] = 0.0
+	steps(w, wg, 0.25)
+	check(str(wg.get("task", "")) == "steal", "a goblin goes for the walled-in thing")
+	var closest: float = INF
+
+	for _n in 240:
+		steps(w, wg, 0.25)
+
+		if str(wg.get("task", "")) == "steal":
+			closest = minf(closest, Vector2(wg["pos"].x - prize.x, wg["pos"].z - prize.z).length())
+
+	check(closest < 1.0 and int(loose[1]["count"]) == 5 and not wg.has("loot"), "it comes to the wall and takes nothing through it (came to %.2f m, %d left)" % [closest, int(loose[1]["count"])])
+	check(float(wg.get("steal_wait", 0.0)) > 0.0, "and it waits before it tries again")
+	loose = {1: {"pos": Vector3(30.0, GROUND, 40.0), "count": 4, "number": 2, "by": "dave"}, 2: {"pos": Vector3(62.0, GROUND, 0.0), "count": 3, "number": 1}}
+
 	# 5. Killed while carrying, it drops the piece; bled out, the same.
 	dropped = []
 	var stopped: Array = []   # night jobs (30 Nov 2026): Hob pays for a thief caught in the act (server_trade.gd thief_stopped)

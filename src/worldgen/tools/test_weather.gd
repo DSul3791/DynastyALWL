@@ -422,6 +422,7 @@ func _init() -> void:
 	check(sea_top_bad == 0, "sea fog top only with sea fog, within its range (%d bad)" % sea_top_bad)
 	check(spring_sea > 0.0 and spring_sea > 3.0 * autumn_sea, "late spring has far more sea fog than mid autumn (%.1f vs %.1f)" % [spring_sea, autumn_sea])
 	_lying_snow_checks()
+	_winter_snow_checks()
 	print("weather: sea fog spring %.1f autumn %.1f" % [spring_sea, autumn_sea])
 	print("weather: desert %s temperate %s" % [str(desert), str(temperate)])
 	print("weather: high %s neutral %s low %s" % [str(high), str(neutral), str(low)])
@@ -472,3 +473,40 @@ func _lying_snow_checks() -> void:
 	check(Weather.LIE_LOOKBACK_H >= Weather.LIE_STAY_H, "the join lookback is as long as snow lies in the cold")
 	check(at_s >= 0.0 and absf(walked - at_lying) < 0.01, "a joining client gets the snow a player there all along sees (%.2f against %.2f)" % [walked, at_lying])
 
+
+# Winter snow (Dave 22 Dec 2026, R-WORLD-SNOW: "winter needs much more snow"): the snow layer's air is colder in deep winter only, so the
+# start coast has snow lying on most winter days and no summer snow.
+func _winter_snow_checks() -> void:
+	check(is_equal_approx(Weather.winter_snow_c(Weather.WINTER_SNOW_MID), Weather.WINTER_SNOW_C), "midwinter's snow layer is %.1f C colder" % Weather.WINTER_SNOW_C)
+	check(is_equal_approx(Weather.winter_snow_c(0.75), 0.5 * Weather.WINTER_SNOW_C), "the first day of winter gets half of it")
+	check(Weather.winter_snow_c(0.375) == 0.0 and Weather.winter_snow_c(0.6) == 0.0 and Weather.winter_snow_c(0.15) == 0.0, "spring, summer and mid autumn get none")
+	var lying: float = 0.0
+	var days: int = 0
+	var covered: int = 0
+	var day_cov: bool = false
+	var summer_snow: int = 0
+
+	for h in range(365 * 24 * 2):
+		var t: float = float(h) * 3600.0
+		var w: Dictionary = Weather.state(777, t, "temperate")
+		lying = Weather.lying_step(lying, float(w["snow"]) > 0.1, float(w["snow_c"]), 1.0)
+
+		if h < 365 * 24:
+			continue
+
+		var season: String = Weather.season_of(t)
+		summer_snow += 1 if season == "summer" and float(w["snow"]) > 0.0 else 0
+
+		if season != "winter":
+			continue
+
+		day_cov = day_cov or lying >= 0.5
+
+		if h % 24 == 23:
+			days += 1
+			covered += 1 if day_cov else 0
+			day_cov = false
+
+	print("weather: winter days with snow lying %d of %d, summer snow hours %d" % [covered, days, summer_snow])
+	check(days > 0 and covered * 10 >= days * 7, "snow lies on at least 7 winter days in 10 on the start coast (%d of %d)" % [covered, days])
+	check(summer_snow == 0, "no snow in summer on the start coast (%d hours)" % summer_snow)

@@ -146,8 +146,39 @@ func _server() -> void:
 	var moved: Vector3 = (items._items[id]["pos"] as Vector3) - start
 	check(moved.x > 1.0 and absf(moved.z) < 0.5, "it sails across the wind, where the raft could not (%s)" % str(moved))
 
-	# Broken up (a hard grounding or wear), its store washes up whole on the shore.
+	# G12 boat trade: storm waves under way on the sea wash cargo overboard, once a minute ceil(25 percent) of one stack (structures.json wash).
 	var stone: int = items.table.number_of("stone")
+	var sea: Array = ["sea_mid"]
+	items.water_kind_at = func(_x, _z): return {"kind": sea[0], "depth": 3.0}
+	items._rafts.action(1, 3, 0)
+	items._rafts.action(1, 3, 0)
+	items._rafts.action(1, 3, 0)         # S three times: sail furled, anchor up, it drifts slowly downwind (+Z, deep water all along)
+	items._chests[uid].add(stone, 8)
+	weather = {"wind": 0.6, "wind_dir": PI * 0.5, "storm": 0.8}
+	said.clear()
+	_run(items, 61.0)
+	check(items._chests[uid].count_of(stone) == 6, "a storm under way: one wave in a minute takes 2 of 8 stone (%d left)" % items._chests[uid].count_of(stone))
+	check(str(said).count("The sea is rough") == 1 and str(said).contains("washed overboard"), "the captain is warned once and told what went over (%s)" % str(said))
+	items._rafts.action(1, 5, 0)         # X: anchor down
+	_run(items, 121.0)
+	check(items._chests[uid].count_of(stone) == 6, "at anchor the storm takes nothing (%d)" % items._chests[uid].count_of(stone))
+	items._rafts.action(1, 5, 0)         # X: anchor up
+	sea[0] = "river"
+	_run(items, 121.0)
+	check(items._chests[uid].count_of(stone) == 6, "on a river the waves take nothing (%d)" % items._chests[uid].count_of(stone))
+	sea[0] = "sea_mid"
+	weather = {"wind": 0.6, "wind_dir": PI * 0.5, "storm": 0.3}
+	_run(items, 121.0)
+	check(items._chests[uid].count_of(stone) == 6, "wind without a storm (waves under 0.5) takes nothing (%d)" % items._chests[uid].count_of(stone))
+	weather = {"wind": 0.6, "wind_dir": PI * 0.5, "storm": 0.8}
+	items._rafts.release(1, "")
+	items.report_position(1, Vector3(-500.0, 0.5, 0.0))   # off the boat, far away: nobody aboard
+	_run(items, 121.0)
+	check(items._chests[uid].count_of(stone) == 6 and items._items.has(id), "with nobody aboard the drifting canoe loses nothing (%d)" % items._chests[uid].count_of(stone))
+	weather = {"wind": 0.0, "wind_dir": PI * 0.5}
+	items._chests[uid].remove(stone, items._chests[uid].count_of(stone))
+
+	# Broken up (a hard grounding or wear), its store washes up whole on the shore.
 	items._chests[uid].add(stone, 7)
 	check(items._rafts.hit(id, 9999.0, "test") and not items._items.has(id) and not items._chests.has(uid), "a canoe that breaks apart is gone, store and all")
 	var ashore: int = 0
@@ -159,3 +190,11 @@ func _server() -> void:
 			ashore += int(w["count"])
 
 	check(ashore == 7, "its store washed up whole on the shore (%d of 7 stones)" % ashore)
+
+
+func _run(items, seconds: float) -> void:
+	var t: float = 0.0
+
+	while t < seconds:
+		items._rafts.tick(0.2)
+		t += 0.2
