@@ -4866,6 +4866,11 @@ func make_carcass(species: String, pos: Vector3, hunter: int = -1, body: Diction
 
 	var ground: float = _ground_under(pos + Vector3(0.0, 0.3, 0.0))   # the ground the animal fell on, a pit's floor or a fill's top too
 	var spot: Vector3 = Vector3(pos.x, ground if not is_nan(ground) else pos.y, pos.z)
+	var surface: float = float(water_level_at.call(spot)) if water_level_at.is_valid() else NAN
+
+	if not is_nan(surface) and surface > spot.y and not spot.y < _ground_top(spot.x, spot.z) - 0.05:   # not in a tunnel under the lake: the water above is not its
+		spot.y = surface   # killed in water (a duck on a lake, a swimming deer): it floats there, not on the bed out of reach
+
 	var id: int = _next_id
 	_next_id += 1
 	_items[id] = {"number": table.number_of("carcass"), "count": 1, "pos": spot, "left": CARCASS_LIFE_S, "struct": {"kind": "carcass", "yaw": float(hash(id) % 360), "species": species, "blows": 0, "transient": true}}
@@ -8328,6 +8333,54 @@ func crew_place_site(bp_id: String, at: Vector3, yaw_deg: int, town_id: String) 
 	return _crew_place(row, Vector3(at.x, ground, at.z), yaw_deg, 0, town_id)
 
 
+# As crew_place_site, placed with snap off (FREE_PLACE_FLAG, a player's R-BUILD-SNAP-TOGGLE): the town wall's ring keeps its curve
+# (town_walls.gd; snapped, each piece turned to the 45 degree grid and the next joined to its end).
+func crew_place_free(bp_id: String, at: Vector3, yaw_deg: int, town_id: String) -> Dictionary:
+	var row: Dictionary = {}
+
+	for n in _blueprints:
+		if str(_blueprints[n].get("id", "")) == bp_id:
+			row = _blueprints[n]
+
+	if row.is_empty():
+		return {"why": "no blueprint %s" % bp_id}
+
+	var ground: float = _ground_top(at.x, at.z)
+
+	if is_nan(ground):
+		return {"why": "The ground there is not ready yet."}
+
+	return _crew_place(row, Vector3(at.x, ground, at.z), yaw_deg, PlacementRules.FREE_PLACE_FLAG, town_id)
+
+
+# A town's gate shut or opened by its guards (town_walls.gd), as E does (structures.json "toggle"), with no player pace. `shut` 1 shuts it,
+# 0 opens it, -1 only asks. Returns 1 shut, 0 open, -1 when there is no built gate or door with that id (gone, or still a blueprint site).
+func crew_gate(id: int, shut: int) -> int:
+	var it: Dictionary = _items.get(id, {})
+
+	if it.is_empty() or not it.has("struct") or it["struct"].has("site"):
+		return -1
+
+	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
+
+	if str(def.get("use", "")) != "door" or not _structures.has(str(def.get("toggle", ""))):
+		return -1
+
+	var now: int = 1 if bool(def.get("blocks_walk", false)) else 0
+
+	if shut < 0 or shut == now:
+		return now
+
+	it["struct"]["kind"] = str(def["toggle"])
+	_grid_add(id, it)   # shut it stops animals again; the open one is forgotten by the grid (its kind changed), as _use_struct
+
+	if shut == 1:
+		_free_trapped(it["pos"])
+
+	_dirty = true
+	return shut
+
+
 # Lays one piece of a saved building plan (a town building: the town hall, the inn; Dave 20 Dec 2026: every town building is a blueprint) as a
 # blueprint site, as a player's plan places it (PLAN_PLACE_FLAG: the server snaps it to the pieces already down). `bp` is the blueprint number,
 # `at` the piece's place with its height (NAN: the ground's), `lift` the plan's lift steps. {"id": world id, "y": the site's height} or {"why": what refused it}.
@@ -10214,8 +10267,10 @@ func _place(peer: int, inv, slot: int, at: Vector3, yaw_deg: int = 0, lift_steps
 		_say(peer, PlacementRules.reason_text(NpcCamp.keep_reason(at)).left(1).to_upper() + PlacementRules.reason_text(NpcCamp.keep_reason(at)).substr(1) + ".")   # the ghost's own rule (PlacementRules.blocked)
 		return
 
-	if _others_near(peer, str(_structure_of_kit(kit_id).get("kind", "")), at) != "":
-		_say(peer, OTHERS_NEAR_SAY)   # R-BUILD-CLAN-OWN; the ghost asks the same (_wheel_ask)
+	var near_why: String = _others_near(peer, str(_structure_of_kit(kit_id).get("kind", "")), at)
+
+	if near_why != "":
+		_say(peer, near_why)   # R-BUILD-CLAN-OWN, or another clan's land (G13); the ghost asks the same (_wheel_ask)
 		return
 
 	var on_grid: Array = PlacementRules.snap(_structures_cfg, kit_id, at, yaw_deg, _foundation_rows(), clampi(lift_steps, 0, 1), free)   # lift_steps is also a roof panel's rise (0) or fall (1) from where it rests
@@ -22595,6 +22650,9 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 		_reject(peer, 3)
 	elif kind == Net.ACT_CHEST_MOVE:
 		_box_move(peer, id, chest, a, target)
+	elif (kind == Net.ACT_CHEST_PUT or kind == Net.ACT_CHEST_TAKE) and _trophy_not_yours(peer, id):
+		_say(peer, "That trophy is not yours to take down." if kind == Net.ACT_CHEST_TAKE else "That trophy board is not yours.")   # coordinator for Dave, 22 Dec 2026: a trophy on your wall is yours (and your clan's)
+		_reject(peer, 3)
 	elif kind == Net.ACT_CHEST_PUT:
 		_box_put(peer, inv, id, chest, a, count, target)
 	elif kind == Net.ACT_CHEST_TAKE:
@@ -22656,6 +22714,7 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 		_send_autoload_info(peer, id)
 		_send_lock_info(peer, id)   # a lockable container: its lock as this player sees it (the owner's lock controls)
 		_say_cold_store(peer, id)
+		_say_trophy(peer, id)
 
 		if id >= 0 and stalls.is_stall(_items.get(id, {})):
 			stalls.send(peer, id)   # the owner's price list (R-TRADE-SALES-STALL)
@@ -24833,14 +24892,20 @@ func rep_points(peer: int, npc_id: String) -> int:
 	if town_id == "":
 		return own
 
-	var shared: int = int(floor(float(_rep_own(peer, "town:" + town_id)) * float(_rep_cfg.get("town_share", 0.5)))) + int(floor(float(_rep_own(peer, "temple:" + town_id)) * float(_rep_cfg.get("temple_share", 0.25))))
-	return mini(own + shared, int(_rep_cfg.get("max_points", 30)))
+	# int() rounds toward 0: one deed, good or bad, does not move every townsperson's view at once (G7 slice 2)
+	var shared: int = int(float(_rep_own(peer, "town:" + town_id)) * float(_rep_cfg.get("town_share", 0.5))) + int(float(_rep_own(peer, "temple:" + town_id)) * float(_rep_cfg.get("temple_share", 0.25)))
+	return clampi(own + shared, _rep_min(), int(_rep_cfg.get("max_points", 30)))
 
 
 # The points kept under one key: an NPC's own, a tribe's, or a group standing ("town:<id>", "temple:<id>").
 func _rep_own(peer: int, key: String) -> int:
 	var rows: Dictionary = _characters.get(_peer_key.get(peer, ""), {}).get("rep", {})
-	return maxi(int(rows.get(key, 0)), 0)
+	return clampi(int(rows.get(key, 0)), _rep_min(), int(_rep_cfg.get("max_points", 30)))
+
+
+# The lowest standing (reputation.json min_points, G7 slice 2 dislike); 0 for a file without it.
+func _rep_min() -> int:
+	return mini(int(_rep_cfg.get("min_points", 0)), 0)
 
 
 var rep_town: Callable   # (npc id) -> the id of the town the NPC belongs to, or ""; set by the server
@@ -24882,6 +24947,23 @@ func rank_reached(points: int, rank: String) -> bool:
 	return false
 
 
+# Ranks above (+) or below (-) Stranger for a score: Trusted is +3, Disliked -1 (trade price steps, server_trade multipliers).
+func rank_step(points: int) -> int:
+	var word: String = rank_of(points)
+	var ranks: Array = _rep_cfg.get("ranks", [])
+	var at: int = 0
+	var base: int = 0
+
+	for i in ranks.size():
+		if str(ranks[i]["name"]) == word:
+			at = i
+
+		if str(ranks[i]["name"]) == "Stranger":
+			base = i
+
+	return at - base
+
+
 # What an NPC charges this player: the base price scaled by the rank discount, never below 1 when it was above 0.
 func price_for(peer: int, npc_id: String, base: int) -> int:
 	if base <= 0:
@@ -24891,7 +24973,8 @@ func price_for(peer: int, npc_id: String, base: int) -> int:
 	return maxi(int(round(float(base) * mult)), 1)
 
 
-func add_rep(peer: int, npc_id: String, points: int) -> void:
+# town_always: the town hears of it even if it heard of a deed with that NPC today (a blow on a townsperson, town_harm).
+func add_rep(peer: int, npc_id: String, points: int, town_always: bool = false) -> void:
 	var key: String = _peer_key.get(peer, "")
 
 	if not _characters.has(key) or points == 0 or npc_id == "":
@@ -24907,14 +24990,15 @@ func add_rep(peer: int, npc_id: String, points: int) -> void:
 
 	var before: int = rep_points(peer, npc_id)
 	var own: int = _rep_own(peer, _rep_id(npc_id))
-	_characters[key]["rep"][_rep_id(npc_id)] = clampi(own + points, 0, int(_rep_cfg.get("max_points", 30)))
+	var floor_points: int = 0 if _rep_id(npc_id) != npc_id else _rep_min()   # a goblin tribe's standing never goes below 0 (G7 slice 2: others may)
+	_characters[key]["rep"][_rep_id(npc_id)] = clampi(own + points, floor_points, int(_rep_cfg.get("max_points", 30)))
 	var town_id: String = rep_town_of(npc_id)
 	var heard: Dictionary = _characters[key].get("rep_heard", {})   # "<npc id>" -> the game day the town last heard of a deed with that NPC
 
-	if town_id != "" and int(heard.get(npc_id, -1)) != _game_day():   # word gets round the town: once a game day for each NPC
+	if town_id != "" and (town_always or int(heard.get(npc_id, -1)) != _game_day()):   # word gets round the town: once a game day for each NPC
 		heard[npc_id] = _game_day()
 		_characters[key]["rep_heard"] = heard
-		_characters[key]["rep"]["town:" + town_id] = clampi(_rep_own(peer, "town:" + town_id) + points, 0, int(_rep_cfg.get("max_points", 30)))
+		_characters[key]["rep"]["town:" + town_id] = clampi(_rep_own(peer, "town:" + town_id) + points, _rep_min(), int(_rep_cfg.get("max_points", 30)))
 
 	var after: int = rep_points(peer, npc_id)
 	_dirty = true
@@ -24923,10 +25007,35 @@ func add_rep(peer: int, npc_id: String, points: int) -> void:
 	if rank_of(after) != rank_of(before) and _rep_id(npc_id) != npc_id:   # a goblin tribe member: the standing is the tribe's
 		_say(peer, "You are now a %s of %s." % [rank_of(after).to_lower(), npc_name.call(_rep_id(npc_id)) if npc_name.is_valid() else _rep_id(npc_id)])
 	elif rank_of(after) != rank_of(before):
-		_say(peer, "You are now a %s of that person: %s." % [rank_of(after).to_lower(), npc_name.call(npc_id) if npc_name.is_valid() else npc_id])
+		_say(peer, "Your standing with %s is now %s." % [npc_name.call(npc_id) if npc_name.is_valid() else npc_id, rank_of(after)])   # fits every rank, Hated to Trusted (G7 slice 2)
 
 
 var npc_name: Callable   # (npc id) -> display name, wired by the server
+var _harm_last: Dictionary = {}   # "<character key>|<npc id>" -> game seconds of the last blow that cost standing (in memory: a restart forgives one)
+
+
+# A player's melee blow or punch on a townsperson (R-SOCIAL-REPUTATION, TODO.md G7 slice 2): reputation.json harm points off the NPC's
+# own view and off the town standing, once every harm.every_game_h game hours for each NPC (a flurry of blows costs one step). The NPC itself
+# is hurt by the caller (ServerNpcs.hit_npc: never below 1 health). Returns true when the standing was lost now.
+func town_harm(peer: int, npc_id: String) -> bool:
+	var key: String = _peer_key.get(peer, "")
+	var town_id: String = rep_town_of(npc_id)
+
+	if not _characters.has(key) or town_id == "":
+		return false
+
+	var cfg: Dictionary = _rep_cfg.get("harm", {})
+	var now_s: float = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
+	var tag: String = "%s|%s" % [key, npc_id]
+
+	if _harm_last.has(tag) and now_s - float(_harm_last[tag]) < float(cfg.get("every_game_h", 1.0)) * 3600.0:
+		return false
+
+	_harm_last[tag] = now_s
+	var who: String = str(npc_name.call(npc_id)) if npc_name.is_valid() else npc_id
+	_say(peer, "%s cries out. Word of this will get round the town." % who)
+	add_rep(peer, npc_id, int(cfg.get("points", -2)), true)   # the same points off the NPC's own view and off the town standing
+	return true
 
 
 # R-PLAYER-LEVEL (TODO.md G20): a player's acts move reputation by a weight that grows with the level, the same for good and bad
@@ -24980,7 +25089,7 @@ func add_group_rep(peer: int, group_key: String, points: int) -> void:
 		_characters[key]["rep"] = {}
 
 	points = _rep_weighted(peer, group_key, points)   # a temple gift is the player's act: weighed by the level (G20)
-	_characters[key]["rep"][group_key] = clampi(_rep_own(peer, group_key) + points, 0, int(_rep_cfg.get("max_points", 30)))
+	_characters[key]["rep"][group_key] = clampi(_rep_own(peer, group_key) + points, _rep_min(), int(_rep_cfg.get("max_points", 30)))
 	_dirty = true
 	sync_reputation(peer)
 
@@ -27280,8 +27389,8 @@ func cold_store_c(pos: Vector3) -> float:
 func _say_cold_store(peer: int, id: int) -> void:
 	var it: Dictionary = _items.get(id, {})
 
-	if it.is_empty() or not it.has("struct") or not _is_cold_store(str(it["struct"]["kind"]), it["pos"]):
-		return
+	if it.is_empty() or not it.has("struct") or not _is_cold_store(str(it["struct"]["kind"]), it["pos"]) or bool(_structures.get(str(it["struct"]["kind"]), {}).get("trophy", false)):
+		return   # a trophy mount's fish never spoils anywhere: no cellar line
 
 	var cold_c: float = cold_store_c(it["pos"])
 
@@ -27450,6 +27559,9 @@ func _spoil_tick(spent: float) -> void:
 
 	for uid in _chests:
 		var kind: String = str(kind_of_uid.get(uid, "chest"))
+
+		if bool(_structures.get(kind, {}).get("trophy", false)):
+			continue   # a trophy mount (Fish mount, G10 slice 2): its fish never spoils, in a cellar too
 
 		# A cold store (root cellar, item_system.md D1) keeps the ground's year-round temperature, so the season does not reach it: its rate
 		# follows that temperature alone. Cellars at the same temperature share one running fraction.
@@ -28002,6 +28114,25 @@ func _same_side(owner: String, key: String) -> bool:
 # same (_wheel_ask), so it is red where this refuses. Thread's pick, open to Dave: 10 m.
 var others_near_m: float = 10.0   # tests of worlds saved before the rule set 0
 const OTHERS_NEAR_SAY := "That is too close to another player's building. Build farther away, or join their clan."
+var land_why: Callable   # (key, Vector3) -> String: why another clan's land refuses a permanent thing here (server_clans.land_why, G13); unset: no land
+
+
+# True when something owned by a player outside key's clan stands within r of centre (a clan claims land only where nobody else's things stand, G13).
+func others_in(key: String, centre: Vector3, r: float) -> bool:
+	for id in _ids_near(centre, r):
+		var it: Dictionary = _items.get(id, {})
+
+		if it.is_empty() or not it.has("struct") or Vector2((it["pos"] as Vector3).x - centre.x, (it["pos"] as Vector3).z - centre.z).length() > r:
+			continue
+
+		var owner: String = str(it["struct"].get("owner", ""))
+
+		if owner == "" or owner.begins_with("town_") or owner.begins_with("town:") or _same_side(owner, key):
+			continue   # a town's own things (roadside log piles) do not stop a claim; the claim keeps clear of the town circle itself
+
+		return true
+
+	return false
 
 
 func _is_permanent(kind: String) -> bool:
@@ -28010,10 +28141,14 @@ func _is_permanent(kind: String) -> bool:
 
 
 func _others_near(peer: int, kind: String, spot: Vector3) -> String:
-	if kind == "" or others_near_m <= 0.0 or not _is_permanent(kind) or (admin_mode_on.is_valid() and bool(admin_mode_on.call(peer))):
+	if kind == "" or not _is_permanent(kind) or (admin_mode_on.is_valid() and bool(admin_mode_on.call(peer))):
 		return ""
 
 	var key: String = str(_peer_key.get(peer, ""))
+	var land: String = str(land_why.call(key, spot)) if land_why.is_valid() and peer != CREW_PEER else ""   # another clan's land (G13); a town crew builds the town
+
+	if land != "" or others_near_m <= 0.0:
+		return land
 
 	for id in _ids_near(spot, others_near_m):
 		var it: Dictionary = _items.get(id, {})
@@ -30052,6 +30187,32 @@ func _fish_land(peer: int, inv, _slot: int, state: Dictionary) -> void:
 	_say(peer, landed)
 	_trophy_fish(peer, species, fish_inst)
 	_dirty = true
+
+
+# On opening a trophy mount (structures.json "trophy", G10 slice 2): the fish in it and its weight, and the island record mark when it is the record.
+func _say_trophy(peer: int, id: int) -> void:
+	var it: Dictionary = _items.get(id, {})
+
+	if not bool(_structures.get(str(it.get("struct", {}).get("kind", "")), {}).get("trophy", false)):
+		return
+
+	var box = _chests.get(int(it["struct"].get("uid", -1)))
+
+	for a in (box.slot_count if box != null else 0):
+		if box.numbers[a] != 0:
+			var species: String = table.id_of(box.numbers[a])
+			var grams: int = int(box.inst_of(a).get("g", 0))
+			var record: bool = grams > 0 and int((trophies.fish_best.get(species, [0]) as Array)[0]) == grams
+			_say(peer, "On the board: %s%s." % [_fish_words(species, box.inst_of(a)), ", the island record" if record else ""])
+			return
+
+
+# Whether the fish on a trophy mount is another side's: only the mount's owner and their clan take it off (coordinator for Dave, 22 Dec 2026).
+func _trophy_not_yours(peer: int, id: int) -> bool:
+	var st: Dictionary = _items.get(id, {}).get("struct", {})
+	var owner: String = str(st.get("owner", ""))
+	var admin: bool = admin_mode_on.is_valid() and bool(admin_mode_on.call(peer))   # an admin in admin mode may clear it
+	return bool(_structures.get(str(st.get("kind", "")), {}).get("trophy", false)) and owner != "" and not admin and not _same_side(owner, str(_peer_key.get(peer, "")))
 
 
 # --- Island records (TODO G10 slice 1, data/items/trophies.json, server_trophies.gd) ---
@@ -33973,7 +34134,7 @@ func comfort_at(peer: int, force: bool = false) -> Dictionary:
 		elif it.has("struct"):
 			var skind: String = str(it["struct"].get("kind", ""))
 			var row: Dictionary = _structures.get(skind, {})
-			kind_id = str(row.get("comfort", skind))
+			kind_id = str(row.get("comfort", skind)) if not (bool(row.get("trophy", false)) and _struct_empty(id)) else ""   # an empty trophy mount is no decoration
 
 			if not _comfort_kind(kind_id).is_empty() and bool(_comfort_kind(kind_id).get("needs_lit", false)):
 				if kind_id == "clay_hearth":
@@ -35901,7 +36062,7 @@ func _is_storage(it: Dictionary) -> bool:
 		return false   # a worn-out smithy's store is shut to crafting stock, storage views, sites and stacking until it is repaired (master s2.2 item 9)
 
 	var def: Dictionary = _structures.get(str(it["struct"]["kind"]), {})
-	return int(def.get("slots", 0)) > 0 and not bool(def.get("take_only", false)) and str(def.get("use", "")) != "serve"   # a Serving Platter is a table display: no crafting stock, no storage views
+	return int(def.get("slots", 0)) > 0 and not bool(def.get("take_only", false)) and str(def.get("use", "")) != "serve" and not bool(def.get("trophy", false))   # a trophy mount (G10) keeps its fish; a Serving Platter is a table display: no crafting stock, no storage views
 
 
 # The containers a craft or a blueprint site may use: [[world id, inventory, distance, a station's store], ...], containers nearest first, then

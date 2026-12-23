@@ -1166,6 +1166,14 @@ func _ready() -> void:
 			tribes.harm(peer, member)
 			return {}
 
+		var towner: String = npcs.npc_along(origin, dir, reach, func(id: String) -> bool: return items.rep_town_of(id) != "" and not animals.wall_between(origin, npcs.npcs[id]["pos"]))   # a tribe member, ghost or beast has no town; one behind a wall is out of reach
+		var towner_d: float = Vector2(npcs.npcs[towner]["pos"].x - origin.x, npcs.npcs[towner]["pos"].z - origin.z).length() if towner != "" else INF
+
+		if towner_d < INF and towner_d <= animal_d:   # a blow at a townsperson (G7 slice 2, R-SOCIAL-REPUTATION): hurt (limps, never killed) and the player's standing falls
+			npcs.hit_npc(towner, amount)
+			items.town_harm(peer, towner)
+			return {}
+
 		if target == 0:
 			return {}
 
