@@ -2989,8 +2989,10 @@ func _init() -> void:
 	check(int(lv2["i"]) == 1 and (lv2["patches"] as Array).size() == 3, "a patch short of soil goes to the back of the list (%s)" % str(lv2["patches"]))
 	lv_items.level_short = false
 	town._step_job(lvt, lv2)
+	lv_items.level_short = true
 	town._step_job(lvt, lv2)
-	check(int(lv2["i"]) == 3 and (lv2["patches"] as Array).size() == 3 and town._step_job(lvt, lv2), "the job then ends (%s)" % str(lv2["patches"]))
+	lv_items.level_short = false
+	check(int(lv2["i"]) == 3 and (lv2["patches"] as Array).size() == 3 and town._step_job(lvt, lv2), "short again at the back: it does not go back a second time, the job ends (%s)" % str(lv2["patches"]))
 	town.staff.erase("lv_w")
 	town.items = road_items
 	town.staff.erase("rw2")
