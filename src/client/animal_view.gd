@@ -1019,7 +1019,7 @@ func drawn_positions() -> Array:
 	var out: Array = []
 
 	for id in _bodies:
-		out.append([int(id), (_bodies[id]["node"] as Node3D).global_position])
+		out.append([int(id), (_bodies[id]["node"] as Node3D).global_position, int(_bodies[id].get("rider", 0))])   # [id, where, its rider's peer id or 0]
 
 	return out
 

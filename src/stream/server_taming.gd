@@ -1195,8 +1195,8 @@ func admin_ride(peer: int, at: Vector3, sp: String) -> String:
 	var uid: int = host._next_uid
 	host._next_uid += 1
 	host._chests[uid] = host._new_store("food_bowl")
-	var entry: Dictionary = {"number": host.table.number_of("food_bowl"), "count": 1, "pos": at + Vector3(3.0, 0.0, 0.0), "left": 1.0e9, "struct": {"kind": "food_bowl", "yaw": 0.0, "owner": host.key_of(peer), "uid": uid}}
-	host._items[bowl] = entry
+	var entry: Dictionary = {"number": host.table.number_of("food_bowl"), "count": 1, "pos": at + Vector3(28.0, 0.0, 0.0), "left": 1.0e9, "struct": {"kind": "food_bowl", "yaw": 0.0, "owner": host.key_of(peer), "uid": uid}}
+	host._items[bowl] = entry   # 28 m off: out of the riding pictures (Lane B on #2842 took the bowl at 3 m for a loose saddle), inside its 30 m roam
 	host._grid_add(bowl, entry)   # notes the feeder
 	var a: Dictionary = animals.animals[aid]
 	_tame(bowl, a, host.key_of(peer))
