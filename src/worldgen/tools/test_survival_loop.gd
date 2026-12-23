@@ -204,10 +204,13 @@ func _init() -> void:
 	v()["wet"] = wet_cap - 1000.0
 	drink()
 	check(items.inventory_of(1).wear[jug] == 0 and float(v()["wet"]) > wet_cap - 1000.0, "thirsty, E at the water drinks; the jug in the pack stays empty")
-	v()["wet"] = wet_cap
+	v()["wet"] = wet_cap - 10.0   # the client shows 100 (ceil): no drink is offered, the fill is
 	notes.clear()
 	drink()
 	check(items.inventory_of(1).wear[jug] > 0 and notes.any(func(t): return str(t).begins_with("You fill your clay jug") or str(t).begins_with("You filled your clay jug")), "drunk to the full, E at the water fills the Clay jug in the pack (%d ml, %s)" % [items.inventory_of(1).wear[jug], str(notes)])
+	var jug_mid: int = items.inventory_of(1).wear[jug]
+	drink(slot_of("waterskin"))   # a full waterskin in hand passes the fill to the jug in the pack
+	check(items.inventory_of(1).wear[jug] > jug_mid, "a full waterskin in hand: the jug in the pack fills (%d to %d ml)" % [jug_mid, items.inventory_of(1).wear[jug]])
 	water[0] = false
 	var jug_ml: int = items.inventory_of(1).wear[jug]
 	drink()

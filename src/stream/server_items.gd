@@ -39943,15 +39943,18 @@ func _drink_water(peer: int, slot: int = -1, inv = null) -> void:
 
 		held_full = _container_cap(inv.numbers[slot]) > 0
 
-		if held_full:
-			_say_already_full(peer, inv, slot, now)
-
 	var cap: float = float(thirst.get("cap_ml", 2400))
 
+	# QA #187: shown 100 (the client's ceil of wet / cap, _vitals_points), a water container in the pack with room fills, as at a well. The
+	# client offers E at water only below 100 or with a container to fill, so this matches what the player sees.
+	if float(v["wet"]) > cap * 0.99 and _fill_pack_container(peer, inv, thirst):
+		_last_drink[peer] = now
+		return
+
+	if held_full:
+		_say_already_full(peer, inv, slot, now)
+
 	if float(v["wet"]) >= cap - 1.0:
-		if not held_full and _fill_pack_container(peer, inv, thirst):   # QA #187: not thirsty, a jug in the pack fills, as at a well
-			_last_drink[peer] = now
-			return
 
 		if not held_full:
 			_say(peer, "You have had enough water.")
@@ -39964,7 +39967,8 @@ func _drink_water(peer: int, slot: int = -1, inv = null) -> void:
 
 
 # E at fresh open water (a brook, a river, a lake) when the player has drunk their fill (QA #187, 23 Dec 2026): the first water container in the
-# pack with room (hotbar first, as a well pours) takes one fill_ml. True when one filled. A container in hand still fills first (_drink_water).
+# pack with room (the first hotbar slot first, then the first pack slot) takes one fill_ml. True when one filled. A container in hand with room
+# still fills first (_drink_water); a full one in hand passes the fill to the pack.
 func _fill_pack_container(peer: int, inv, thirst: Dictionary) -> bool:
 	if inv == null:
 		inv = inventory_of(peer)
