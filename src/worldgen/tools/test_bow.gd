@@ -320,6 +320,28 @@ func wall_checks() -> void:
 			items._fly(0.05)
 
 		check(hits.size() == 1, "with no wall the same throw hits the deer (%d hits)" % hits.size())
+
+		# Review 5 of #2887: a spear thrown at a wall from a foundation drops on the foundation, not on the ground under it.
+		var slab: int = items.dev_place("wood_foundation@0,-2,0")
+		var top: float = items._floor_top_below(Vector3(0.0, 20.0, -2.0), [], false)
+		items._items[900004] = {"number": 0, "count": 1, "pos": Vector3(0.0, top, -3.0), "struct": {"kind": "wall_section", "yaw": 0.0}}
+		items._grid.add(900004, "wall_section", 0.0, -3.0, 0.0, 4.0, 0.25)
+		items.report_position(1, Vector3(0.0, top, -1.0))
+
+		for k in items._items.keys().filter(func(k): return int(items._items[k].get("number", 0)) == spear):
+			items._items.erase(k)
+
+		items.action(1, Net.ACT_ADMIN_GIVE, spear, 0, 1, Vector3.ZERO)
+		items._last_throw.clear()
+		items.action(1, Net.ACT_THROW, items.inventory_of(1).numbers.find(spear), 0, 0, Vector3(0.0, -0.15, -1.0))
+
+		for n in 60:
+			items._fly(0.05)
+
+		var on_floor: Array = items._items.values().filter(func(it): return int(it.get("number", 0)) == spear)
+		check(slab != 0 and top > 10.05 and on_floor.size() == 1 and absf(float(on_floor[0]["pos"].y) - top) < 0.05, "a spear thrown at a wall from a foundation lies on it (top %.2f, at %s)" % [top, str(on_floor[0]["pos"]) if on_floor.size() == 1 else "none"])
+		items._items.erase(900004)
+		items.report_position(1, Vector3(0.0, 10.0, 0.0))
 		deer_at = Vector3(0.0, -500.0, 0.0)
 
 
