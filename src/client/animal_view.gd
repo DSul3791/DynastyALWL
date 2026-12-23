@@ -4466,14 +4466,16 @@ static func _has_hidden(node: Node3D) -> bool:
 
 
 const TACK_LEATHER := Color(0.36, 0.22, 0.12)
-const TACK_BLANKET := Color(0.55, 0.12, 0.1)
+const TACK_BLANKET := Color(0.42, 0.14, 0.1)
 const TACK_STRAP := Color(0.18, 0.11, 0.06)
+const TACK_BRIDLE := Color(0.58, 0.38, 0.2)
 
 
 # A saddle and bridle for a model with none of its own (the donkey; Lane A on #2842: "It wears the saddle and bridle" but none was drawn).
-# The saddle sits on the back (RideRules.BACK_M, the node's own units, so a young one's scale carries it), a girth strap round the barrel and
-# a stirrup on each side; the bridle (a noseband and a strap over the poll) rides the head bone, so it follows the head. False while the
-# model has no meshes yet.
+# The saddle sits on the model's own back: the highest point of its mesh over the barrel (_back_top), so a model of any size or level scale
+# wears it on its back, not in the air (Lane B on #2842: the donkey's tack stood above it on a post). A girth strap goes round the barrel and a
+# stirrup hangs on each side; the bridle (a noseband and a strap over the poll) rides the head bone, so it follows the head. The saddle's top
+# is kept in RideRules.saddle_top, so the rider sits on it (RideRules.lift). False while the model has no meshes yet.
 func _add_tack(node: Node3D, kind: String) -> bool:
 	var box: AABB = AABB()
 	var any: bool = false
@@ -4490,24 +4492,77 @@ func _add_tack(node: Node3D, kind: String) -> bool:
 	if not any:
 		return false
 
-	var back: float = float(RideRules.BACK_M.get(kind, box.end.y * 0.8))
+	var up: float = maxf(node.global_transform.basis.get_scale().y, 0.001)   # node units to world metres
+	var found: Vector2 = _back_top(node, to_node, box)
+	var top: float = found.x if is_finite(found.x) else float(RideRules.BACK_M.get(kind, box.end.y * up * 0.8)) / up - TACK_SEAT_H
+	var mid_z: float = found.y
 	var half_w: float = clampf(box.size.x * 0.5, 0.18, 0.4)   # the barrel's half width (legs and ears make it a little wide)
-	var mid_z: float = box.position.z + box.size.z * 0.5
 	var tack: Node3D = Node3D.new()
 	tack.name = "RideTack"
 	node.add_child(tack)
-	_tack_box(tack, Vector3(half_w * 1.5, 0.03, 0.62), Vector3(0.0, back - 0.02, mid_z), TACK_BLANKET)   # the blanket under it
-	_tack_box(tack, Vector3(half_w * 1.1, 0.1, 0.5), Vector3(0.0, back + 0.04, mid_z), TACK_LEATHER)      # the seat
-	_tack_box(tack, Vector3(0.14, 0.1, 0.08), Vector3(0.0, back + 0.12, mid_z - 0.22), TACK_LEATHER)      # the pommel (the front, -Z)
-	_tack_box(tack, Vector3(half_w * 1.1, 0.08, 0.06), Vector3(0.0, back + 0.11, mid_z + 0.22), TACK_LEATHER)   # the cantle
+	_tack_box(tack, Vector3(half_w * 1.4, 0.03, 0.6), Vector3(0.0, top + 0.015, mid_z), TACK_BLANKET)   # the blanket on the back
+	_tack_seat(tack, Vector3(half_w * 1.05, 0.09, 0.5), Vector3(0.0, top + 0.06, mid_z))                  # the seat, rounded
+	_tack_box(tack, Vector3(0.14, 0.09, 0.08), Vector3(0.0, top + 0.13, mid_z - 0.22), TACK_LEATHER)    # the pommel (the front, -Z)
+	_tack_box(tack, Vector3(half_w * 1.0, 0.07, 0.06), Vector3(0.0, top + 0.12, mid_z + 0.22), TACK_LEATHER)   # the cantle
 
 	for s in [-1.0, 1.0]:
-		_tack_box(tack, Vector3(0.03, back * 0.42, 0.06), Vector3(s * (half_w + 0.01), back - back * 0.21, mid_z - 0.08), TACK_STRAP)   # the girth, down each side
-		_tack_box(tack, Vector3(0.1, 0.03, 0.06), Vector3(s * (half_w + 0.03), back * 0.5, mid_z - 0.02), TACK_STRAP)   # the stirrup
+		_tack_box(tack, Vector3(0.025, top * 0.38, 0.05), Vector3(s * (half_w * 0.75 + 0.01), top - top * 0.19, mid_z - 0.08), TACK_STRAP)   # the girth, down each side
+		_tack_box(tack, Vector3(0.1, 0.025, 0.06), Vector3(s * (half_w * 0.75 + 0.04), top * 0.55, mid_z - 0.02), TACK_STRAP)   # the stirrup
 
-	_tack_box(tack, Vector3(half_w * 2.0 + 0.02, 0.03, 0.06), Vector3(0.0, back * 0.58, mid_z - 0.08), TACK_STRAP)   # the girth under the belly
+	RideRules.saddle_top[kind] = (top + TACK_SEAT_H) * up
 	_add_bridle(node, box)
 	return true
+
+
+const TACK_SEAT_H := 0.105   # the seat's top over the back it lies on (node units)
+
+
+# The top of the model's back over its barrel, in the node's units, and where along it (Vector2(top, z)); top is INF with no mesh points there.
+# The barrel is taken as the part just behind the middle of the model's length (it faces -Z, so the head and neck reach the front), and
+# only points near the middle line count (not a leg, an ear or the tail). Mesh points as imported (the rest pose), at most ~6000 a mesh.
+func _back_top(node: Node3D, to_node: Transform3D, box: AABB) -> Vector2:
+	var length: float = box.size.z
+	var lo: float = box.position.z + length * 0.45
+	var hi: float = box.position.z + length * 0.7
+	var side: float = box.size.x * 0.2
+	var best: float = -INF
+
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+
+		if mesh == null or mi.get_parent() is BoneAttachment3D:
+			continue
+
+		var xf: Transform3D = to_node * (mi as MeshInstance3D).global_transform
+
+		for surface in mesh.get_surface_count():
+			var verts: PackedVector3Array = mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+			var step: int = maxi(1, int(verts.size() / 6000.0))
+
+			for i in range(0, verts.size(), step):
+				var p: Vector3 = xf * verts[i]
+
+				if p.z >= lo and p.z <= hi and absf(p.x - box.get_center().x) <= side and p.y > best:
+					best = p.y
+
+	return Vector2(best if best > -INF else INF, (lo + hi) * 0.5)
+
+
+# The seat: a capsule along the back, pressed flat, in saddle leather.
+func _tack_seat(parent: Node3D, size: Vector3, at: Vector3) -> void:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var mesh: CapsuleMesh = CapsuleMesh.new()
+	mesh.radius = size.x * 0.5
+	mesh.height = size.z
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = TACK_LEATHER
+	mat.roughness = 0.7
+	mesh.material = mat
+	mi.mesh = mesh
+	mi.basis = Basis(Vector3.RIGHT, PI * 0.5).scaled(Vector3(1.0, size.y / size.x, 1.0))   # lying along Z, pressed flat
+	mi.position = at
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
 
 
 func _tack_box(parent: Node3D, size: Vector3, at: Vector3, color: Color) -> void:
@@ -4564,9 +4619,9 @@ func _add_bridle(node: Node3D, box: AABB) -> void:
 			var ring: MeshInstance3D = MeshInstance3D.new()
 			var torus: TorusMesh = TorusMesh.new()
 			torus.inner_radius = float(spot[1])
-			torus.outer_radius = float(spot[1]) + 0.025 * k
+			torus.outer_radius = float(spot[1]) + 0.04 * k
 			var mat: StandardMaterial3D = StandardMaterial3D.new()
-			mat.albedo_color = TACK_STRAP
+			mat.albedo_color = TACK_BRIDLE   # lighter than the strap: a dark strap did not show on the dark donkey (Lane B on #2842)
 			torus.material = mat
 			ring.mesh = torus
 			ring.position = spot[0]
