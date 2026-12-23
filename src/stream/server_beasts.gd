@@ -247,6 +247,7 @@ func sell(peer: int, npc_id: String) -> String:
 	items.taming.state(int(best["tame_bowl"]))["tame"].get(str(best["sp"]), {}).erase("saddle_kind")
 	var bags: Variant = items.taming.state(int(best["tame_bowl"]))["tame"].get(str(best["sp"]), {}).get("bags", null)   # G1 riding 2 S3: its saddlebags, with what they hold
 	items.taming.state(int(best["tame_bowl"]))["tame"].get(str(best["sp"]), {}).erase("bags")
+	items.taming._note_bowl(int(best["tame_bowl"]))   # the bags leave the bowl's record with the next save, never in two places
 	items.taming.state(int(best["tame_bowl"]))["tame"].get(str(best["sp"]), {}).erase("bridle")   # and its Logging bridle (given back below), not dropped too
 	best.erase("saddled")
 	best.erase("saddle_kind")

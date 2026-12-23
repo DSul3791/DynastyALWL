@@ -39,7 +39,7 @@ func _init() -> void:
 	for file in DirAccess.get_files_at(DIR):
 		DirAccess.remove_absolute(DIR + "/" + file)
 
-	var items = _server(true)
+	var items = _server()
 	var an = AnimalsScript.new()
 	an.ground_height = func(_x, _z): return GROUND
 	an.blocked = func(_x, _z): return false
@@ -150,7 +150,7 @@ func _init() -> void:
 	items._dirty = true
 	items.save()
 	items._finish_writer()
-	var again = _server(false)
+	var again = _server()
 	var bowl_again: Dictionary = {}
 
 	for id in again._items:
@@ -208,7 +208,7 @@ func _init() -> void:
 	_done()
 
 
-func _server(_fresh: bool):
+func _server():
 	var items = ItemsScript.new()
 	items.send_full = func(_p, _b): pass
 	items.send_slots = func(_p, _b): pass

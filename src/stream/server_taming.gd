@@ -912,13 +912,13 @@ func name_animal(peer: int, aid: int, text: String) -> String:
 
 # animal_act ORDER / POSTURE / FEED (protocol 177) from `peer` on tame animal `aid`. Returns what the player is told ("" nothing).
 func act(peer: int, kind: String, aid: int, text: String) -> String:
+	if kind == "ride" and text == "open_bags":
+		bag_animal.erase(peer)   # a refused open never leaves an older animal's saddlebags to open in its place (the client asks right after)
+
 	if animals == null or not animals.animals.has(aid):
 		return ""
 
 	var a: Dictionary = animals.animals[aid]
-
-	if kind == "ride" and text == "open_bags":
-		bag_animal.erase(peer)   # a refused open never leaves an older animal's saddlebags to open in its place (the client asks right after)
 
 	if not a.has("tame_bowl") or not is_owner(a, host.key_of(peer)):
 		return "It does not answer to you."
