@@ -24,7 +24,6 @@ var items
 var rng := RandomNumberGenerator.new()
 var given: Dictionary = {}   # number -> count
 var last: String = ""
-var ways: Dictionary = {}    # request name -> times it changed something tracked or a bag
 
 
 func check(ok: bool, what: String) -> void:

@@ -6,7 +6,8 @@ extends SceneTree
 # ACTIONS requests by the stranger, picked at random with good and bad arguments: open, take, move, put, the bulk buttons (Take all, Store all,
 # Stack, Sort, Drop all), the storage views, take-down, the cart (grab, lift a crate on, pull it away, set it down), autoload, keep-out, every lock
 # operation with wrong codes, drop and pick up. The clock runs, so the wrong-code wait ends now and then.
-# Checked after every request: every ingot is still in a locked store, none in the stranger's pack or on the ground, and each lock is unchanged.
+# Checked after every request: each locked store is exactly as the owner left it (place, record, lock and contents), and the stranger has no
+# ingot. The stranger must pull the cart at least once, so the cart requests reach something.
 #   godot --headless --path . --script res://src/worldgen/tools/test_lock_fuzz.gd
 
 const ItemsScript := preload("res://src/stream/server_items.gd")
@@ -26,7 +27,7 @@ var rng := RandomNumberGenerator.new()
 var clock: Array = [1.8e9]
 var ingot: int = 0
 var locked: Array = []     # the locked stores' uids
-var hashes: Dictionary = {}   # uid -> the lock hash at the start
+var snaps: Dictionary = {}    # uid -> the locked store as the owner left it (snap)
 var last: String = ""
 var ways: Dictionary = {}  # request name -> how many times sent
 
@@ -94,6 +95,18 @@ func where() -> Array:
 	return [in_locked, thief.count_of(ingot), on_ground]
 
 
+# A locked store as it stands: place, record (without the stranger's wrong-code waits, which a try may change) and contents.
+func snap(uid: int) -> Array:
+	var id: int = id_of_uid(uid)
+
+	if id == 0:
+		return []
+
+	var record: Dictionary = (items._items[id]["struct"] as Dictionary).duplicate(true)
+	(record.get("lock", {}) as Dictionary).erase("tries")
+	return [items._items[id]["pos"], record, items._chests[uid].to_json_array() if items._chests.has(uid) else []]
+
+
 func any_id() -> int:
 	var ids: Array = items._items.keys()
 	return int(ids[rng.randi_range(0, ids.size() - 1)]) if not ids.is_empty() and rng.randf() < 0.9 else [0, -1, 999999][rng.randi_range(0, 2)]
@@ -140,6 +153,9 @@ func one() -> void:
 			items.action(THIEF, Net.ACT_VIEW_OPEN, id, 0, 0, Vector3.ZERO)
 			send("view put", Net.ACT_VIEW_PUT, id, slot, count)
 		8:
+			if items._items.get(id, {}).get("struct", {}).get("kind", "") == "handcart":
+				id = 0   # the cart has no owner: anyone may take it down, and then no cart request reaches anything
+
 			send("take down / pick up", Net.ACT_PICKUP, id, 0, count)
 		9:
 			send("cart grab", Net.ACT_CART, id, Carts.OP_GRAB, 0)
@@ -159,6 +175,7 @@ func one() -> void:
 			var code: int = rng.randi_range(-2, 10001)
 			send("lock op", Net.ACT_CHEST_LOCK, id, rng.randi_range(-1, 5), code if code != CODE else 4321)
 		14:
+			items._autoload_pressed.clear()   # presses are answered at most every 250 ms of real time
 			send("autoload", Net.ACT_AUTOLOAD, id, ingot if rng.randf() < 0.7 else 0, rng.randi_range(0, 1))
 		15:
 			send("keep out", Net.ACT_CHEST_KEEP_OUT, id, rng.randi_range(0, 1), 0)
@@ -187,7 +204,7 @@ func _init() -> void:
 	ingot = items.table.number_of("iron_ingot")
 	check(ingot > 0, "the Iron ingot exists")
 	var stores: Array = [place("chest@0,0", 1), place("plank_chest@2,0", 1), place("warehouse_crate@0,2", 1), place("warehouse_crate@3,3", 1)]
-	var others: Array = [place("handcart@5,0", 0), place("warehouse_desk@1,-2", 1), place("storage_sign@-2,1", 2), place("chest@-2,-2", 2)]
+	var others: Array = [place("handcart@2,3", 0), place("warehouse_desk@1,-2", 1), place("storage_sign@-2,1", 2), place("chest@-2,-2", 2)]
 	check(not stores.has(0) and not others.has(0), "four locked stores, a Handcart, a desk, a sign and the stranger's own chest stand")
 
 	for id in stores:
@@ -195,33 +212,38 @@ func _init() -> void:
 		var uid: int = int(items._items[id]["struct"]["uid"])
 		items._chests[uid].add(ingot, 25)
 		locked.append(uid)
-		hashes[uid] = str(items._items[id]["struct"].get("lock", {}).get("hash", ""))
-		check(hashes[uid] != "", "store %d is locked" % uid)
+		check(str(items._items[id]["struct"].get("lock", {}).get("hash", "")) != "", "store %d is locked" % uid)
 
 	items.inventory_of(THIEF).add(items.table.number_of("stone"), 40)
 	items.inventory_of(THIEF).add(items.table.number_of("stick"), 20)
 	items.report_position(1, Vector3(-15.0, 10.0, -15.0))   # the owner walks away: no grant is near
 	check(where() == [100, 0, 0], "100 ingots in the locked stores, none with the stranger")
+
+	for uid in locked:
+		snaps[uid] = snap(uid)
+
 	var bad: int = 0
+	var pulled: int = 0   # walks that moved the cart while the stranger held it
+
+	var cart: int = others[0]
 
 	for step in ACTIONS:
+		var cart_was: Vector3 = items._items[cart]["pos"] if items._items.has(cart) else Vector3.ZERO
 		one()
+		pulled += 1 if last == "walk" and items._items.has(cart) and (items._items[cart]["pos"] as Vector3).distance_to(cart_was) > 0.3 else 0
 		var now: Array = where()
-		var lock_ok: bool = true
+		var changed: Array = locked.filter(func(uid): return snap(uid) != snaps[uid])
 
-		for uid in locked:
-			var id: int = id_of_uid(uid)
-			lock_ok = lock_ok and id != 0 and str(items._items[id]["struct"].get("lock", {}).get("hash", "")) == hashes[uid] and not (items._items[id]["struct"]["lock"]["ok"] as Array).has(KEYS[THIEF]) and not (items._items[id]["struct"]["lock"]["allow"] as Array).has(KEYS[THIEF])
-
-		if now != [100, 0, 0] or not lock_ok:
+		if now != [100, 0, 0] or not changed.is_empty():
 			bad += 1
 
 			if bad <= 5:
-				print("  ingots [locked, stranger, ground] %s, locks kept %s, after: %s" % [str(now), str(lock_ok), last])
+				print("  ingots [locked, stranger, ground] %s, stores changed %s, after: %s" % [str(now), str(changed), last])
 
 	print("  requests sent: %s" % str(ways))
-	check(ways.size() >= 17, "every kind of request was sent")
-	check(bad == 0, "the stranger never got an ingot and no lock changed (%d steps off)" % bad)
+	print("  walks that pulled the cart: %d" % pulled)
+	check(ways.size() >= 17 and pulled > 0, "every kind of request was sent and the stranger pulled the cart")
+	check(bad == 0, "the stranger never got an ingot and no locked store changed (%d steps off)" % bad)
 	items._dirty = true
 	items.save()
 	items = make_server()

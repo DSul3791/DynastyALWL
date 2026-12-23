@@ -3,7 +3,7 @@ extends SceneTree
 # Random hauling by two players (test audit, 22 Dec 2026, thread "Write tests for untested systems"). test_handcart and
 # test_carts_two_players prove each step of a trip in order; nothing mixed the steps at random. Two players, a Handcart and three loaded
 # Warehouse crates: ACTIONS requests picked at random: take and let go of the handle, lift a crate on and set it down, walk (the cart
-# follows its puller), put into and take from a crate or the cart's own store, drop and pick up, take a crate or the cart down, place a
+# follows its puller), put into and take from a crate or the cart's own store, drop and pick up, take a crate down, place a
 # crate again from the pack. Bad ids and counts are mixed in.
 # Checked after every request: for each cargo kind, the total in both packs, every store (crates, the cart) and on the ground is what
 # was given (a crate or cart taken down gives back its cargo or keeps it). Checked at the end: a save and restart keeps the totals.
@@ -72,7 +72,10 @@ func of_kind(kinds: Array) -> Array:
 func totals() -> Dictionary:
 	var out: Dictionary = {}
 
-	for inv in [items.inventory_of(1), items.inventory_of(2)] + items._chests.values():
+	var live: Array = items._items.values().filter(func(it): return it.has("struct") and it["struct"].has("uid")).map(func(it): return int(it["struct"]["uid"]))
+	var stores: Array = items._chests.keys().filter(func(uid): return live.has(int(uid))).map(func(uid): return items._chests[uid])   # a store with no world record is lost goods
+
+	for inv in [items.inventory_of(1), items.inventory_of(2)] + stores:
 		for slot in inv.slot_count:
 			if given.has(inv.numbers[slot]):
 				out[inv.numbers[slot]] = int(out.get(inv.numbers[slot], 0)) + inv.counts[slot]
@@ -84,6 +87,17 @@ func totals() -> Dictionary:
 			out[int(it["number"])] = int(out.get(int(it["number"]), 0)) + int(it.get("count", 1))
 
 	return out
+
+
+# Cargo items in both packs.
+func pack_total() -> int:
+	var n: int = 0
+
+	for peer in [1, 2]:
+		for number in given:
+			n += items.inventory_of(peer).count_of(number)
+
+	return n
 
 
 func pick(kinds: Array) -> int:
@@ -139,6 +153,8 @@ func one(peer: int) -> void:
 	elif r < 0.65:
 		var store: int = pick(["warehouse_crate", "handcart"])
 		stand_by(peer, store)
+		var full: Array = range(inv.slot_count).filter(func(k): return given.has(inv.numbers[k]))
+		slot = int(full[rng.randi_range(0, full.size() - 1)]) if not full.is_empty() and rng.randf() < 0.8 else slot   # mostly a cargo stack
 		last = "peer %d put slot %d into %d" % [peer, slot, store]
 		items.action(peer, Net.ACT_CHEST_OPEN, store, 0, 0, Vector3.ZERO)
 		items.action(peer, Net.ACT_CHEST_PUT, slot, store, count, Vector3.ZERO)
@@ -147,7 +163,14 @@ func one(peer: int) -> void:
 		stand_by(peer, store)
 		last = "peer %d take from %d" % [peer, store]
 		items.action(peer, Net.ACT_CHEST_OPEN, store, 0, 0, Vector3.ZERO)
-		items.action(peer, Net.ACT_CHEST_TAKE, rng.randi_range(-1, 30), store, count, Vector3.ZERO)
+		var box = items._chests.get(int(items._items.get(store, {}).get("struct", {}).get("uid", -1)))
+		var from: int = rng.randi_range(-1, 30)
+
+		if box != null and rng.randf() < 0.8:   # mostly a stack that is there
+			var full: Array = range(box.slot_count).filter(func(k): return box.numbers[k] != 0)
+			from = int(full[rng.randi_range(0, full.size() - 1)]) if not full.is_empty() else from
+
+		items.action(peer, Net.ACT_CHEST_TAKE, from, store, count, Vector3.ZERO)
 	elif r < 0.81:
 		last = "peer %d drop slot %d" % [peer, slot]
 		items.action(peer, Net.ACT_DROP, slot, 0, count, items._peer_pos[peer] + Vector3(0.5, 0.0, 0.5))
@@ -191,8 +214,12 @@ func _init() -> void:
 		items.inventory_of(1 + k % 2).add(number, 20)
 		given[number] = 40
 
+	for peer in [1, 2]:
+		items.inventory_of(peer).add(items.table.number_of("warehouse_crate"), 1)   # a spare crate to set down (not cargo)
+
 	check(totals() == given, "the cargo is in the crates and the packs")
 	var off: int = 0
+	var done: Dictionary = {"put": 0, "take": 0, "crate down": 0, "crate set": 0}   # requests that changed something
 	var loaded: int = 0   # steps that ended with a crate on the cart
 	var moved: int = 0    # walks while pulling that moved the cart
 	var travel: float = 0.0   # metres the cart rolled in all
@@ -201,7 +228,16 @@ func _init() -> void:
 		var standing: Array = of_kind(["handcart"])   # a cart taken down and set again is a new world id
 		cart = int(standing[0]) if not standing.is_empty() else 0
 		var cart_was: Vector3 = items._items[cart]["pos"] if items._items.has(cart) else Vector3.ZERO
+		var packs_before: int = pack_total()
+		var crates_before: int = of_kind(["warehouse_crate"]).size()
 		one(1 + (step % 2) if rng.randf() < 0.7 else rng.randi_range(1, 2))
+		var crates_now: int = of_kind(["warehouse_crate"]).size()
+
+		for what in ["put", "take"]:
+			done[what] += 1 if last.contains(" %s " % what) and pack_total() != packs_before else 0
+
+		done["crate down"] += 1 if crates_now < crates_before else 0
+		done["crate set"] += 1 if crates_now > crates_before else 0
 
 		if items._items.has(cart):
 			loaded += 1 if of_kind(["warehouse_crate"]).any(func(id): return int(items._items[id]["struct"].get("on", 0)) == int(items._items[cart]["struct"].get("uid", -1))) else 0
@@ -218,7 +254,8 @@ func _init() -> void:
 				print("  totals %s (given %s) after: %s" % [str(now), str(given), last])
 
 	print("  steps with a crate on the cart: %d; walks that pulled the cart: %d; the cart rolled %.1f m" % [loaded, moved, travel])
-	check(loaded > floori(ACTIONS / 20.0) and moved >= 10, "crates rode the cart and the cart was pulled about (the run did something)")
+	print("  requests that did something: %s" % str(done))
+	check(loaded > floori(ACTIONS / 20.0) and moved >= 10 and done["put"] >= 20 and done["take"] >= 20 and done["crate set"] > 0, "crates rode the cart, the cart was pulled, goods went in and out, a spare crate was set down")
 	check(off == 0, "no request made or lost cargo (%d steps off)" % off)
 
 	var carts: Array = of_kind(["handcart"])
@@ -227,11 +264,12 @@ func _init() -> void:
 	if carts.size() == 1:   # take the cart down, loaded or not: crates on it are set down whole, its own store comes back
 		items.action(1, Net.ACT_CART, 0, Carts.OP_RELEASE, 0, Vector3.ZERO)
 		items.action(2, Net.ACT_CART, 0, Carts.OP_RELEASE, 0, Vector3.ZERO)
-		items.inventory_of(1).trim()
-		items.report_position(1, items._items[carts[0]]["pos"] + Vector3(1.0, 0.0, 0.5))
-		items.action(1, Net.ACT_PICKUP, int(carts[0]), 0, 1, Vector3.ZERO)
-		print("  cart taken down: %s; totals %s" % [str(not items._items.has(carts[0])), str(totals())])
-		check(totals() == given, "taking the cart down keeps the cargo")
+		var owner: int = 2 if str(items._items[carts[0]]["struct"].get("owner", "")) == KEYS[2] else 1   # the first to use an unowned cart owns it
+		items.inventory_of(owner).trim()
+		items.report_position(owner, items._items[carts[0]]["pos"] + Vector3(1.0, 0.0, 0.5))
+		items.action(owner, Net.ACT_PICKUP, int(carts[0]), 0, 1, Vector3.ZERO)
+		check(not items._items.has(carts[0]), "the cart's owner takes it down")
+		check(totals() == given, "taking the cart down keeps the cargo (%s)" % str(totals()))
 
 	var end: Dictionary = totals()
 	items._dirty = true

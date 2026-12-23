@@ -67,7 +67,10 @@ func totals() -> Array:
 	var copper: int = items.coins_of(1) + items.coins_of(2)
 	var goods: Dictionary = {}
 
-	for inv in [items.inventory_of(1), items.inventory_of(2)] + items._chests.values():
+	var live: Array = items._items.values().filter(func(it): return it.has("struct") and it["struct"].has("uid")).map(func(it): return int(it["struct"]["uid"]))
+	var stores: Array = items._chests.keys().filter(func(uid): return live.has(int(uid))).map(func(uid): return items._chests[uid])   # a store with no world record is lost goods
+
+	for inv in [items.inventory_of(1), items.inventory_of(2)] + stores:
 		for slot in inv.slot_count:
 			if inv.numbers[slot] != 0:
 				goods[inv.numbers[slot]] = int(goods.get(inv.numbers[slot], 0)) + inv.counts[slot]
