@@ -113,6 +113,19 @@ func _init() -> void:
 	var hv2 = EventsScript.new()
 	hv2.load_state(JSON.parse_string(JSON.stringify(hv.save_state())))
 	check(hv2.told_year == 1, "the festival year told is saved")
+	var hq = EventsScript.new()   # survival audit 22 Dec 2026: nobody online_q at the day's first hour must not use up the year's line
+	hq.setup()
+	var heard_q: Array = []
+	var online_q: Array = [{}]
+	hq.game_seconds = func(): return clock[0]
+	hq.peer_positions = func(): return online_q[0]
+	hq.say = func(peer, text): heard_q.append([int(peer), str(text)])
+	clock[0] = (365.0 + 259.0) * day + 3.0 * 3600.0
+	hq.tick()
+	online_q[0] = {1: Vector3.ZERO}
+	clock[0] = (365.0 + 259.0) * day + 9.0 * 3600.0
+	hq.tick()
+	check(heard_q.size() == 1 and hq.told_year == 1, "the festival day with nobody online at first: the first player on later that day hears it (%s)" % str(heard_q))
 	var stew: Dictionary = {"kind": "food", "value": 8}
 	var axe: Dictionary = {"kind": "tool", "value": 40}
 	check(is_equal_approx(TradePricesScript.festival_mult(stew, (365.0 + 259.0) * day + 12.0 * 3600.0), 1.25) and is_equal_approx(TradePricesScript.festival_mult(stew, (365.0 + 260.0) * day), 1.0)
