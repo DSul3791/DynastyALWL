@@ -135,3 +135,4 @@ func _check_model_memory() -> void:
 	check(not ModelFiles.read_files().has("test_shader_pool_warm.glb"), "a warm-read file nothing drew from is not listed for the next join (the list ages out)")
 	check(ModelFiles.scene("test_shader_pool_warm.glb") == packed, "it is given back, and a second remember kept the first")
 	check(ModelFiles.read_files().has("test_shader_pool_warm.glb"), "a file drawn from is listed for the next join")
+	check(FeatureWarm._model_list().has("furniture/log_bench.glb"), "the shipped model list is read: a first start warms the camp's log bench")

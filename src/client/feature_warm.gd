@@ -567,13 +567,18 @@ static func _record_models() -> int:
 	return files.size()
 
 
+# The last joins' list, then the shipped one's files not in it (#2791 Lane A deb798a2: a first start after an import had no list, and the
+# camp's log_bench was read on the main thread in a world frame, 16966 ms).
 static func _model_list() -> PackedStringArray:
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(MODEL_LIST)) if FileAccess.file_exists(MODEL_LIST) else null
 	var out: PackedStringArray = PackedStringArray()
 
-	if parsed is Array:
-		for file in parsed:
-			out.append(str(file))
+	for list in [MODEL_LIST, SHIPPED_DIR + "model_files.json"]:
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(list)) if FileAccess.file_exists(list) else null
+
+		if parsed is Array:
+			for file in parsed:
+				if not out.has(str(file)):
+					out.append(str(file))
 
 	return out
 
