@@ -309,6 +309,17 @@ func _f1(town, fam) -> void:
 	fam.fill(t, again)
 	check(int(again["born_day"]) == int(a["born_day"]), "an old save gets the same born_day on load")
 	check(int(a["age_said"]) == age_a, "the first fill tells no news (age_said %d)" % int(a["age_said"]))
+	var keep: float = clock
+	clock += 400.0 * DAY   # an old save loaded more than a game year later: the age comes from the hire day, so it is a year more
+	var late: Dictionary = {"id": "fh_a", "hired_s": keep}
+	fam.fill(t, late)
+	check(int(late["born_day"]) == int(a["born_day"]) and fam.age(late) == age_a + 1, "a later load keeps born_day (%d) and the age grows" % fam.age(late))
+	var back: Dictionary = JSON.parse_string(JSON.stringify(late))   # a save turns ints into floats
+	var news0: int = (t.get("news", []) as Array).size()
+	fam.fill(t, back)
+	check(fam.age(back) == age_a + 1 and str(fam.said_name(t, back)).contains(", %d, " % (age_a + 1)), "a saved record reads the same age (%s)" % fam.said_name(t, back))
+	clock = keep
+	check((t.get("news", []) as Array).size() == news0, "a load tells no news")
 
 	check(fam.stage(0) == "child" and fam.stage(17) == "child" and fam.stage(18) == "young adult" and fam.stage(29) == "young adult", "stages to 29")
 	check(fam.stage(30) == "adult" and fam.stage(49) == "adult" and fam.stage(50) == "elder" and fam.stage(90) == "elder", "stages from 30")
@@ -320,6 +331,9 @@ func _f1(town, fam) -> void:
 	town.npcs.add_town_npc("fh_a", "Bryn", "worker", "worker", Vector3.ZERO)
 	fam.tag(t, a)
 	check(str(town.npcs.npcs["fh_a"].get("said_name", "")) == fam.said_name(t, a), "tag sets said_name on the NPC")
+	town.npcs.add_town_npc("fh_v", "Marga", "vendor", "vendor", Vector3.ZERO)
+	fam.tag(t, v)
+	check(not town.npcs.npcs["fh_v"].has("said_name"), "a moved-in vendor keeps its own name")
 
 	# News: 29 -> 30 is a stage change; 39 -> 40 a round age; 40 -> 41 nothing; each line once.
 	t["news"] = []
@@ -340,6 +354,14 @@ func _f1(town, fam) -> void:
 	a["born_day"] = today - 50 * 365
 	fam.ages_day(t)
 	check(str((t["news"] as Array).back()["text"]) == "Bryn %s turns 50. He is an elder now." % a["family_name"], "elder news says an elder")
+
+	# A record with its own born_day and no age_said (F2 births) starts telling from its next age.
+	var kid: Dictionary = _staff(town, "fh_k", "Tam", {"born_day": today - 18 * 365})
+	t["staff"].append("fh_k")
+	var n0: int = (t["news"] as Array).size()
+	fam.ages_day(t)
+	check(int(kid.get("age_said", -1)) == 18 and (t["news"] as Array).size() == n0, "no news for the age it came with")
+	t["staff"].erase("fh_k")
 
 	# The admin report line.
 	var said: String = fam.ages_said(t)
