@@ -205,7 +205,8 @@ static func _catch_up(cfg: Dictionary, skill: String, records: Dictionary, recor
 
 # Practice units for one verified success, added to the skill and (as a share) up the parents. Returns the units the skill got.
 # Nothing for trivial work or a locked skill; slows to zero near the cap; a per-skill soft cap per game day; x regain below the peak.
-static func gain(cfg: Dictionary, skill: String, attrs: Dictionary, records: Dictionary, difficulty: float, now_s: float, share: float = 1.0) -> float:
+# cap_share: how much of this gain counts toward the day cap (1 = all; a mentored gain counts less, server_mentors.gd).
+static func gain(cfg: Dictionary, skill: String, attrs: Dictionary, records: Dictionary, difficulty: float, now_s: float, share: float = 1.0, cap_share: float = 1.0) -> float:
 	var system: Dictionary = cfg["system"]
 	var def: Dictionary = cfg.get("skills", {}).get(skill, {})
 
@@ -237,7 +238,7 @@ static func gain(cfg: Dictionary, skill: String, attrs: Dictionary, records: Dic
 	g *= maxf(1.0 - float(record.get("dgain", 0.0)) / maxf(float(system.get("day_cap_units", 300.0)), 1.0), 0.0)
 	record["p"] = float(record.get("p", 0.0)) + g
 	record["peak"] = maxf(float(record.get("peak", 0.0)), float(record["p"]))
-	record["dgain"] = float(record.get("dgain", 0.0)) + g
+	record["dgain"] = float(record.get("dgain", 0.0)) + g * cap_share
 	record["last"] = now_s
 	return g
 
@@ -270,10 +271,10 @@ static func trainable(cfg: Dictionary, skill: String, records: Dictionary, seen:
 	return ""
 
 
-static func practice(cfg: Dictionary, skill: String, attrs: Dictionary, records: Dictionary, difficulty: float, now_s: float) -> float:
+static func practice(cfg: Dictionary, skill: String, attrs: Dictionary, records: Dictionary, difficulty: float, now_s: float, cap_share: float = 1.0) -> float:
 	var system: Dictionary = cfg["system"]
 	var share: float = float(system.get("specific_share", 0.8))
-	var gained: float = gain(cfg, skill, attrs, records, difficulty, now_s, share)
+	var gained: float = gain(cfg, skill, attrs, records, difficulty, now_s, share, cap_share)
 
 	if gained > 0.0:
 		_feed_up(cfg, skill, 1.0 - share, attrs, records, difficulty, now_s)

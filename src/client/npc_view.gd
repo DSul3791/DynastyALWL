@@ -129,7 +129,8 @@ func on_roster(rows: Array) -> void:
 	_town_looks.clear()   # a town id comes again after a reset or on another server: never keep an old row's body
 
 	for row in rows:
-		roster[str(row[0])] = {"name": str(row[1]), "role": str(row[2]), "outfit": str(row[3]), "hold": str(row[4]) if row.size() > 5 else "", "hold_class": str(row[5]) if row.size() > 5 else ""}
+		roster[str(row[0])] = {"name": str(row[1]), "role": str(row[2]), "outfit": str(row[3]), "hold": str(row[4]) if row.size() > 5 else "", "hold_class": str(row[5]) if row.size() > 5 else "",
+			"sick": str(row[8]) if row.size() > 8 else ""}   # "tag|cures" while sick (the healer's rounds; npc_inspect.gd)
 
 		if row.size() > 7 and str(row[6]) != "":   # a town woman (Dave 20 Dec 2026: "even men/women"): her body and hair, as npcs.json gives the camp's
 			_town_looks[str(row[0])] = {"body": str(row[6]), "hair": str(row[7]), "busy": ["idle"]}

@@ -340,6 +340,14 @@
 			"source": "flower_pot_kit"
 		},
 		{
+			"id": "fish_mount",
+			"class": "decor",
+			"points": 1,
+			"needs_lit": false,
+			"status": "live",
+			"source": "fish_mount (structure live, counts only with a fish in it)"
+		},
+		{
 			"id": "antler_mount",
 			"class": "decor",
 			"points": 1,

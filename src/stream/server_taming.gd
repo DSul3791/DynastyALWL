@@ -147,6 +147,7 @@ func catch_up(id: int) -> void:
 			for d in range(maxi(last + 1, today - int(cfg.get("catch_up_days", 60))), today + 1):
 				if _eat(id, sp):
 					rec[0] = minf(float(rec[0]) + 1.0, float(row(sp).get("days", 1)))
+					t["tame"][sp]["fed_day"] = d   # it ate from its bowl: fed, so it listens (animals audit 3: one carrot left it "too hungry" all day)
 				elif _fend(id, str(sp), wagons):
 					t["tame"][sp]["fed_day"] = d   # it found its own meal near: fed, so it listens again
 				elif rng.randf() >= float(cfg.get("fend_return", 0.75)):   # luck-exempt: Dave's odds
@@ -231,6 +232,9 @@ func forget(id: int, sp: String) -> void:
 	host._dirty = true
 	var aid: int = int(kept.get(id, {}).get(sp, 0))
 
+	if bool(was.get("bridle", false)):   # its Logging bridle is kept only with this record: it drops beside it, or at the bowl (animals audit 3-3)
+		_drop_logging_bridle(animals.animals[aid]["pos"] if animals != null and animals.animals.has(aid) else (host._items[id]["pos"] if host._items.has(id) else Vector3.INF))
+
 	if animals != null and animals.animals.has(aid):
 		untie(animals.animals[aid])
 	elif bool(was.get("saddle", false)) and host._items.has(id):
@@ -276,7 +280,16 @@ func tick(delta: float, players: Array) -> void:
 		for p in players:
 			nearest = minf(nearest, Vector2(p.x - it["pos"].x, p.z - it["pos"].z).length())
 
-		if nearest > float(cfg.get("wake_m", 150.0)) and not _hitched_here(id):   # one pulling a Horse log sleigh far off keeps its bowl's animals
+		var awake: float = nearest   # a player near the bowl or near one of its tame ones (a horse let go from a sleigh far off walks home in sight)
+
+		for aid in kept.get(id, {}).values():
+			if animals != null and animals.animals.has(int(aid)):
+				var q: Vector3 = animals.animals[int(aid)]["pos"]
+
+				for p in players:
+					awake = minf(awake, Vector2(p.x - q.x, p.z - q.z).length())
+
+		if awake > float(cfg.get("wake_m", 150.0)) and not _hitched_here(id):   # one pulling a Horse log sleigh far off keeps its bowl's animals
 			_let_go(id, false)
 			continue
 
@@ -1099,8 +1112,12 @@ func bowl_gone(id: int, it: Dictionary) -> void:
 
 	for sp in tame:
 		var aid: int = int(kept.get(id, {}).get(sp, 0))
+		var about: bool = animals != null and animals.animals.has(aid)
 
-		if bool(tame[sp].get("saddle", false)) and not (animals != null and animals.animals.has(aid)):
+		if bool(tame[sp].get("bridle", false)):
+			_drop_logging_bridle(animals.animals[aid]["pos"] if about else it["pos"])   # the record goes with the bowl (animals audit 3-3)
+
+		if bool(tame[sp].get("saddle", false)) and not about:
 			_drop_tack({"saddled": true, "pos": it["pos"]})
 
 
@@ -1258,6 +1275,14 @@ func _check_riders() -> void:
 
 		if depth > deep and (is_nan(gy) or float(a["pos"].y) < gy + depth - 0.2):   # in the water, not on a bridge or a deck over it
 			dismount(peer, "The water is too deep to ride.")
+
+# A Logging bridle drops at `at` and never despawns (Vector3.INF: nowhere known, nothing drops).
+func _drop_logging_bridle(at: Vector3) -> void:
+	if at == Vector3.INF:
+		return
+
+	host.drop_in_world(host.table.number_of(str(cfg.get("skid", {}).get("item", "logging_bridle"))), 1, at + Vector3(0.0, 0.0, 0.6), 0, host.CLEARED_LIFETIME_S)
+	host._dirty = true
 
 
 # Tack is never lost (master items s3.10): the saddle and bridle of a tame one that goes wild, or whose bowl goes, drop beside it (untie).

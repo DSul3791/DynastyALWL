@@ -189,6 +189,7 @@ var _bow_cfg: Dictionary = {}               # data/items/bow.json, read on the f
 var _draw_t: float = -1.0                 # the bow up and drawing (Dave 10 Nov 2026: right mouse held): seconds since it went up, -1 when it is down
 var _aim_dir: Vector3 = Vector3.ZERO      # where the drawn bow points now: the middle of the view, which the sway and the pull turn (bow_view_turn)
 var _reticle = null                       # BowReticle: the cross while the bow is up
+var npc_aim_rows: Callable = Callable()      # () -> [position, ...] of the people drawn near (npc_view); set by the client scene (G7 slice 2: a blow at a townsperson)
 var animal_aim_rows: Callable = Callable()   # () -> [[position, heading, body_m], ...] of the animals drawn near; set by the client scene (aim assist)
 var rig_drawing: bool = false              # the shot runner's --shot-draw (look rig only): the bow is held up and drawing as if right were held, so the crosshair, sway and loosed arrows can be pictured
 var rig_keep_dark: bool = false            # the shot runner (look rig only), given a dark torch or lantern without --shot-lit: selecting it does not light it
@@ -671,6 +672,9 @@ func _save_plan_here() -> void:
 
 	if int(saved["skipped"]) > 0:
 		text += " (%d pieces a hammer does not place are left out)" % int(saved["skipped"])
+
+	if bool(saved.get("cut", false)):
+		text += ". The building is bigger than %d pieces: only the part nearest your aim is kept" % int(blueprints.plans.MAX_PIECES)
 
 	_inv._on_notice(text)
 
@@ -1265,6 +1269,31 @@ signal blow_landing(id: int, at: Vector3)   # a blow this screen sees land on an
 var _paced_ms: int = -100000   # when the last blow went that the server takes (it keeps the same clock: a blow inside recover_ms is dropped and does not restart it)
 
 
+# True when a drawn person stands in front within the held item's reach (as _animal_aimed; the server judges whom it hits and what it
+# costs: ServerNpcs.npc_along, ServerItems.town_harm). No predicted hit: a person's blow shows nothing ahead of the server.
+func _person_aimed() -> bool:
+	var bare: bool = held_number() == 0
+
+	if not npc_aim_rows.is_valid() or _camera == null or carrying_log or (not bare and _inv.is_broken(held_slot)):
+		return false
+
+	if _melee_cfg.is_empty():
+		_melee_cfg = MeleeRules.load_config()
+
+	var reach: float = float((_melee_cfg.get("bare_hand", {}) as Dictionary).get("reach_m", 1.8)) if bare else float(MeleeRules.blow(_inv.table.entry(held_id()), _melee_cfg)["reach_m"])
+	var eye: Vector3 = _camera.global_position
+	var look: Vector3 = -_camera.global_transform.basis.z
+	var flat: Vector2 = Vector2(look.x, look.z).normalized()
+
+	for at in npc_aim_rows.call():
+		var to: Vector2 = Vector2((at as Vector3).x - eye.x, (at as Vector3).z - eye.z)
+
+		if to.length() <= reach and (to.length() < 0.6 or to.normalized().dot(flat) > 0.82) and absf((at as Vector3).y - eye.y) < 3.5:
+			return true
+
+	return false
+
+
 # One blow at the animal in front with whatever is in hand: the server checks the item, the reach and the pace, and answers a hit with hit_number.
 func _melee_strike() -> void:
 	var seen: Array = seen_ms.call() if seen_ms.is_valid() else [0, 0]   # protocol 155: the blow is judged where this screen showed the animals
@@ -1580,7 +1609,7 @@ func mouse_button(button: int, pressed: bool) -> bool:
 
 	# A left click at an animal in reach strikes it with whatever is in hand (Dave 19 Nov 2026). The axe and pick strike at the impact of their
 	# swing (_strike); a spear jabs and a bow shoots as before; placing a piece or a blueprint, the hoe's list and the build screen keep their click.
-	if button == MOUSE_BUTTON_LEFT and pressed and not _is_axe() and not _is_spear() and not _is_bow() and not _blueprinting() and not _is_placeable() and not _pipe_hand() and not _hoe_menu_open and not blueprints.is_open and not _animal_aimed().is_empty():
+	if button == MOUSE_BUTTON_LEFT and pressed and not _is_axe() and not _is_spear() and not _is_bow() and not _blueprinting() and not _is_placeable() and not _pipe_hand() and not _hoe_menu_open and not blueprints.is_open and (not _animal_aimed().is_empty() or (_person_aimed() and not (_hammer_tier() > 0 and blueprints.mode in ["save", "repair", "clear"]))):   # a hammer repairing near a worker mends, it does not strike
 		_arm_play("use", 0.6)
 		_melee_strike()
 		return true
@@ -3116,7 +3145,7 @@ func _water_piece_state(kit: String) -> String:
 # The blow lands: what is in reach decides the sound. (Chopping trees and digging stone come with
 # tree-fall and the harvest of ground; for now the axe only swings and sounds.)
 func _strike() -> void:
-	if not _animal_aimed().is_empty():   # an animal in front takes the blow (Dave 19 Nov 2026: the axe did nothing to a pig)
+	if not _animal_aimed().is_empty() or _person_aimed():   # an animal (Dave 19 Nov 2026: the axe did nothing to a pig) or a person in front takes the blow
 		_melee_strike()
 		return
 

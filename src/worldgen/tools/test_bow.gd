@@ -121,7 +121,7 @@ func _init() -> void:
 	# A short draw falls short and lands on the ground, and can be picked up again.
 	hits.clear()
 	deer_at = Vector3(0.0, 10.0, -60.0)
-	shoot(items, slot, 100, Vector3(0.0, 0.05, -1.0))
+	shoot(items, slot, 100, Vector3(0.0, -0.15, -1.0))
 	check(said.has(items._bow.cfg["say_weak"]), "a weak draw is told")
 	fly(items, 6.0)
 	check(items._arrows.is_empty() and hits.is_empty(), "a weak shot does not reach a deer 60 m away")
@@ -195,6 +195,7 @@ func _init() -> void:
 	loaded_checks()
 	tree_checks()
 	fire_checks()
+	wall_checks()
 	# A player who leaves takes their seen times with them (protocol 155 and ACT_SEEN).
 	items.action(1, Net.ACT_SEEN, 0, Time.get_ticks_msec(), 0, Vector3.ZERO)
 	items.strike_seen[1] = [Time.get_ticks_msec(), 0]
@@ -250,6 +251,98 @@ func aim_checks() -> void:
 	check(widest <= BowAim.spread_deg(cfg, 0.0) + 0.001 and widest > BowAim.spread_deg(cfg, 0.0) * 0.8, "no skill: shots turn at random up to spread_deg (%.2f)" % widest)
 	check(BowAim.spread_deg(cfg, 100.0) < BowAim.spread_deg(cfg, 0.0) * 0.2, "skill narrows the spread")
 	check(BowAim.spread(forward, 0.0, 1.0, 0.5).is_equal_approx(forward), "no spread: the shot goes where it was aimed")
+
+
+# A built wall on the way stops the arrow at its foot and no deer behind it is hit; a low fence does not stop it (animals audit 2-3).
+func wall_checks() -> void:
+	var items = make("user://test_bow_wall")
+	var bow_no: int = items.table.number_of("wooden_bow")
+	items.action(1, Net.ACT_ADMIN_GIVE, bow_no, 0, 1, Vector3.ZERO)
+	var slot: int = items.inventory_of(1).numbers.find(bow_no)
+	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("stone_arrow"), 0, 3, Vector3.ZERO)
+	deer_at = Vector3(0.0, 10.0, -20.0)
+	hits.clear()
+	items._items[900001] = {"number": 0, "count": 1, "pos": Vector3(0.0, 10.0, -10.0), "struct": {"kind": "wall_section", "yaw": 0.0}}
+	items._grid.add(900001, "wall_section", 0.0, -10.0, 0.0, 4.0, 0.25)
+	shoot(items, slot, 1200, Vector3(0.0, 0.0, -1.0))
+	fly(items, 2.0)
+	var lying: Array = items._items.values().filter(func(it): return int(it.get("number", 0)) == items.table.number_of("stone_arrow"))
+	check(items._arrows.is_empty() and hits.is_empty(), "a wall between: the deer behind it is not hit (%d hits)" % hits.size())
+	check(lying.all(func(it): return float(it["pos"].z) > -10.0 and absf(float(it["pos"].y) - 10.0) < 0.01), "the arrow (if not broken) lies at the wall's foot on the shooter's side")
+	items._items.erase(900001)
+	items._items[900002] = {"number": 0, "count": 1, "pos": Vector3(0.0, 10.0, -10.0), "struct": {"kind": "wood_fence", "yaw": 0.0}}
+	items._grid.add(900002, "wood_fence", 0.0, -10.0, 0.0, 4.0, 0.25)
+	shoot(items, slot, 1200, Vector3(0.0, 0.0, -1.0))
+	fly(items, 2.0)
+	check(hits.size() == 1, "a low fence: the arrow flies over it onto the deer (%d hits)" % hits.size())
+	items._items.erase(900002)
+	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("stone_arrow"), 0, 4, Vector3.ZERO)
+	var fresh_id: int = 900010
+
+	for row in [["rustic_door", 1.2, 0.1, "a shut door (0.1 m deep)", 10.0], ["log_palisade", 4.0, 0.4, "a palisade", 10.0], ["rustic_barn_door", 4.0, 0.1, "a shut barn door, shot about 3 m over its base", 8.5]]:   # reviews 3-4 of #2887: no height_m on these rows
+		hits.clear()
+		fresh_id += 1
+		items._items[fresh_id] = {"number": 0, "count": 1, "pos": Vector3(0.0, row[4], -10.0), "struct": {"kind": row[0], "yaw": 0.0}}
+		items._grid.add(fresh_id, row[0], 0.0, -10.0, 0.0, row[1], row[2])
+		shoot(items, slot, 1200, Vector3(0.0, 0.0, -1.0))
+		fly(items, 2.0)
+		check(items._arrows.is_empty() and hits.is_empty(), "%s stops the arrow (%d hits)" % [row[3], hits.size()])
+		items._items.erase(fresh_id)
+
+	var spear: int = items.table.number_of("wooden_spear")
+
+	if spear != 0 and float(items.table.entry("wooden_spear").get("throw_damage", 0.0)) > 0.0:
+		hits.clear()
+		deer_at = Vector3(0.0, 10.0, -6.0)   # a throw's range
+		items._items.erase(900002)
+		items._items[900003] = {"number": 0, "count": 1, "pos": Vector3(0.0, 10.0, -3.0), "struct": {"kind": "wall_section", "yaw": 0.0}}
+		items._grid.add(900003, "wall_section", 0.0, -3.0, 0.0, 4.0, 0.25)
+		items.action(1, Net.ACT_ADMIN_GIVE, spear, 0, 1, Vector3.ZERO)
+		items._last_throw.clear()
+		items.action(1, Net.ACT_THROW, items.inventory_of(1).numbers.find(spear), 0, 0, Vector3(0.0, -0.15, -1.0))
+		var thrown: bool = not items._flights.is_empty()
+
+		for n in 60:
+			items._fly(0.05)
+
+		check(thrown and hits.is_empty() and items._flights.is_empty(), "a thrown spear stops at the wall too (thrown %s, %d hits)" % [str(thrown), hits.size()])
+		items._items.erase(900003)
+		var lying_spear: Array = items._items.keys().filter(func(k): return int(items._items[k].get("number", 0)) == spear)
+
+		for k in lying_spear:
+			items._items.erase(k)
+
+		items.action(1, Net.ACT_ADMIN_GIVE, spear, 0, 1, Vector3.ZERO)
+		items._last_throw.clear()
+		items.action(1, Net.ACT_THROW, items.inventory_of(1).numbers.find(spear), 0, 0, Vector3(0.0, -0.15, -1.0))
+
+		for n in 60:
+			items._fly(0.05)
+
+		check(hits.size() == 1, "with no wall the same throw hits the deer (%d hits)" % hits.size())
+
+		# Review 5 of #2887: a spear thrown at a wall from a foundation drops on the foundation, not on the ground under it.
+		var slab: int = items.dev_place("wood_foundation@0,-2,0")
+		var top: float = items._floor_top_below(Vector3(0.0, 20.0, -2.0), [], false)
+		items._items[900004] = {"number": 0, "count": 1, "pos": Vector3(0.0, top, -3.0), "struct": {"kind": "wall_section", "yaw": 0.0}}
+		items._grid.add(900004, "wall_section", 0.0, -3.0, 0.0, 4.0, 0.25)
+		items.report_position(1, Vector3(0.0, top, -1.0))
+
+		for k in items._items.keys().filter(func(k): return int(items._items[k].get("number", 0)) == spear):
+			items._items.erase(k)
+
+		items.action(1, Net.ACT_ADMIN_GIVE, spear, 0, 1, Vector3.ZERO)
+		items._last_throw.clear()
+		items.action(1, Net.ACT_THROW, items.inventory_of(1).numbers.find(spear), 0, 0, Vector3(0.0, -0.15, -1.0))
+
+		for n in 60:
+			items._fly(0.05)
+
+		var on_floor: Array = items._items.values().filter(func(it): return int(it.get("number", 0)) == spear)
+		check(slab != 0 and top > 10.05 and on_floor.size() == 1 and absf(float(on_floor[0]["pos"].y) - top) < 0.05, "a spear thrown at a wall from a foundation lies on it (top %.2f, at %s)" % [top, str(on_floor[0]["pos"]) if on_floor.size() == 1 else "none"])
+		items._items.erase(900004)
+		items.report_position(1, Vector3(0.0, 10.0, 0.0))
+		deer_at = Vector3(0.0, -500.0, 0.0)
 
 
 # The loaded arrow is shot first; fibre arrows (the only arrow made without feathers) are ammo.

@@ -206,6 +206,43 @@ func refresh_ground(at: Vector3, reach: float) -> int:
 			if _cells.has(Vector2i(cx, cz)):
 				stale.append(Vector2i(cx, cz))
 
+	if _holds > 0:
+		for key in stale:
+			_held_stale[key] = true   # built again once, when the last hold ends (release_refresh)
+
+		return 0
+
+	return _rebuild(stale)
+
+
+# A run of ground edits in one call (a levelling step: up to 8 edits on the same cells, perf audit 22 Dec 2026: each edit built its
+# cells again, about 10 ms an edit): hold_refresh before the edits, release_refresh after. The cells the edits touched are built again
+# once, from the ground as the last edit left it. No physics step runs between the two calls, so no body is ever over an old cell.
+var _holds: int = 0
+var _held_stale: Dictionary = {}   # Vector2i -> true: cells to build again when the hold ends
+
+
+func hold_refresh() -> void:
+	_holds += 1
+
+
+func release_refresh() -> int:
+	_holds = maxi(_holds - 1, 0)
+
+	if _holds > 0 or _held_stale.is_empty():
+		return 0
+
+	var stale: Array = []
+
+	for key in _held_stale:
+		if _cells.has(key):
+			stale.append(key)
+
+	_held_stale.clear()
+	return _rebuild(stale)
+
+
+func _rebuild(stale: Array) -> int:
 	if stale.is_empty():
 		return 0
 

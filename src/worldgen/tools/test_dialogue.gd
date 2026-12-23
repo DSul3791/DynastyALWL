@@ -290,6 +290,16 @@ func _init() -> void:
 	talk.talk(1, "hob", 0)
 	check(said.size() == before, "a choice with no open talk is ignored")
 
+	# The NPC walked off (or the player was moved) during a talk: the pick ends the talk with "too far away", never a dead window.
+	talk._last_msec.clear()
+	talk.talk(1, "hob", -1)
+	items.report_position(1, Vector3(0.0, 10.0, 0.0))
+	before = said.size()
+	talk._last_msec.clear()
+	talk.talk(1, "hob", 0)
+	check(said.size() == before + 1 and str(said.back()["text"]).contains("too far away") and bool(said.back()["ends"]) and not talk._sessions.has(1), "out of range mid-talk: one \"too far away\" line ends the talk")
+	items.report_position(1, Vector3(npcs.markers["chair_1"]["x"] + 1.0, 10.0, npcs.markers["chair_1"]["z"]))
+
 	# Barks are not repeated within the last five.
 	var provider = talk.provider
 	var ctx: Dictionary = {"recent": []}

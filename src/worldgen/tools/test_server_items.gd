@@ -740,6 +740,9 @@ func _init() -> void:
 	var made: int = f.inventory_of(1).count_of(f.table.number_of("roast_meat")) - roast_before
 	check(made == 1, "a lit fire roasts one raw meat (%d roast)" % made)
 	f._last_eat.clear()
+	f.vitals_of(1)["fed"] = 1000.0   # room in the stomach: the meals above used the overeat allowance (survival audit 22 Dec 2026)
+	f.vitals_of(1).erase("over_kcal")
+	f.vitals_of(1).erase("over_fed")
 
 	for sl in range(ck_inv.slot_count):
 		if ck_inv.numbers[sl] == meat_n:
