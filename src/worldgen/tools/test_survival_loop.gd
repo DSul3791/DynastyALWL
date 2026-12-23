@@ -197,6 +197,23 @@ func _init() -> void:
 	items._full_said.clear()
 	drink(slot_of("waterskin"))
 	check(notes.has("Your waterskin is already full."), "E at the water with a full waterskin: already full (%s)" % str(notes))
+	# QA #187: E at open water with an empty Clay jug in the pack (not in hand). Thirsty: a drink first. Drunk to the full: the jug fills.
+	give("clay_jug", 1)
+	var jug: int = slot_of("clay_jug")
+	var wet_before_jug: float = float(v()["wet"])
+	v()["wet"] = wet_cap - 1000.0
+	drink()
+	check(items.inventory_of(1).wear[jug] == 0 and float(v()["wet"]) > wet_cap - 1000.0, "thirsty, E at the water drinks; the jug in the pack stays empty")
+	v()["wet"] = wet_cap
+	notes.clear()
+	drink()
+	check(items.inventory_of(1).wear[jug] > 0 and notes.any(func(t): return str(t).begins_with("You fill your clay jug") or str(t).begins_with("You filled your clay jug")), "drunk to the full, E at the water fills the Clay jug in the pack (%d ml, %s)" % [items.inventory_of(1).wear[jug], str(notes)])
+	water[0] = false
+	var jug_ml: int = items.inventory_of(1).wear[jug]
+	drink()
+	check(items.inventory_of(1).wear[jug] == jug_ml, "away from water, no fill")
+	water[0] = true
+	v()["wet"] = wet_before_jug
 	held = items.inventory_of(1).wear[slot_of("waterskin")]
 	restart("waterskin filled")
 	water[0] = false

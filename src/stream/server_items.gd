@@ -39949,6 +39949,10 @@ func _drink_water(peer: int, slot: int = -1, inv = null) -> void:
 	var cap: float = float(thirst.get("cap_ml", 2400))
 
 	if float(v["wet"]) >= cap - 1.0:
+		if not held_full and _fill_pack_container(peer, inv, thirst):   # QA #187: not thirsty, a jug in the pack fills, as at a well
+			_last_drink[peer] = now
+			return
+
 		if not held_full:
 			_say(peer, "You have had enough water.")
 
@@ -39957,6 +39961,37 @@ func _drink_water(peer: int, slot: int = -1, inv = null) -> void:
 	_last_drink[peer] = now
 	v["wet"] = minf(float(v["wet"]) + float(thirst.get("drink_ml", 300)), cap)
 	_sync_vitals(peer, true)
+
+
+# E at fresh open water (a brook, a river, a lake) when the player has drunk their fill (QA #187, 23 Dec 2026): the first water container in the
+# pack with room (hotbar first, as a well pours) takes one fill_ml. True when one filled. A container in hand still fills first (_drink_water).
+func _fill_pack_container(peer: int, inv, thirst: Dictionary) -> bool:
+	if inv == null:
+		inv = inventory_of(peer)
+
+	if inv == null:
+		return false
+
+	var best: int = -1
+
+	for slot in range(inv.slot_count):
+		if inv.numbers[slot] != 0 and _container_cap(inv.numbers[slot]) > inv.wear[slot]:
+			if inv.on_hotbar(slot):
+				best = slot
+				break
+
+			if best < 0:
+				best = slot
+
+	if best < 0:
+		return false
+
+	var before: Array = _snapshot(inv)
+	inv.wear[best] += mini(int(thirst.get("fill_ml", 500)), _container_cap(inv.numbers[best]) - inv.wear[best])
+	_send_changes(peer, inv, before)
+	_dirty = true
+	_say_filled(peer, inv, best)
+	return true
 
 
 # After a fill (Dave 16 Dec 2026: "a sound or something saying you filled your water skin. or its already full"): the level, or that it is full.
