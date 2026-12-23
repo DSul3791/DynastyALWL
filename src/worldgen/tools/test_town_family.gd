@@ -484,6 +484,15 @@ func _f2(town, fam) -> void:
 	check(fam.children_of(back, "c1").size() == 1 and str(back["homes"]["house_1"]["plan"]) == "family" and int(back["family_day"]) == day0 + 277, "the F2 state reloads")
 	check(fam.homes_said(t).contains("1 children"), "report line (%s)" % fam.homes_said(t))
 
+	# F2c: a child beds order that stands makes a family house; one refused frees the house for a retry later.
+	var u: Dictionary = {"id": "fb", "homes": {"house_1": {"ids": ["fk_m"], "plan": "old", "beds_order": "beds_house_1"}}, "beds_house_1": {"state": "built"}, "works": ["beds_house_1"], "log": []}
+	fam.child_beds_step(u, 10)
+	check(str(u["homes"]["house_1"]["plan"]) == "family" and not u.has("beds_house_1") and (u["works"] as Array).is_empty() and str((u["news"] as Array).back()["text"]).contains("has child beds now"), "a standing order makes a family house")
+	u["homes"]["house_1"] = {"ids": ["fk_m"], "plan": "old", "beds_order": "beds_house_1"}
+	u["beds_house_1"] = {"state": "site"}
+	fam.child_beds_step(u, 10)
+	check(str(u["homes"]["house_1"]["plan"]) == "old" and not u["homes"]["house_1"].has("beds_order") and int(u["homes"]["house_1"]["beds_retry"]) == 17, "a refused order: retry in 7 days")
+
 	# 3 game years at the real chance: purses earn their wages, the funds never go below their start less relief; births stay within wants.
 	fam.cfg["month_top"] = 0.06
 	var start: int = day0 + 278

@@ -30,6 +30,7 @@
 	"child_food_copper": 4,
 	"relief_days": 7,
 	"catch_days": 30,
+	"beds_retry_days": 7,
 	"child_names_boys": ["Tam", "Will", "Ned", "Hal", "Rob", "Jory", "Pip", "Owen", "Davy", "Kit", "Ben", "Col", "Wat", "Hob", "Jem", "Rafe", "Tod", "Alec", "Simon", "Edric", "Garth", "Luke", "Martin", "Nick", "Piers", "Roger", "Toby", "Walter", "Adam", "Giles"],
 	"child_names_girls": ["Nell", "Mab", "Joan", "Alys", "Bess", "Kate", "Meg", "Rose", "Tilda", "Wenna", "Ada", "Beth", "Cora", "Elin", "Fen", "Gwen", "Hild", "Isa", "Lena", "Maud", "Nan", "Orla", "Pru", "Sib", "Tess", "Una", "Viv", "Wyn", "Agnes", "Edith"]
 }

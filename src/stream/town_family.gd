@@ -612,6 +612,7 @@ func day_step(t: Dictionary, today: int) -> void:
 		_child_food(t)
 
 	t["family_day"] = today
+	child_beds_step(t, today)
 
 
 func _mother_father(t: Dictionary, c: Dictionary) -> Array:
@@ -853,3 +854,73 @@ func homes_said(t: Dictionary) -> String:
 			due += 1
 
 	return "\nHouseholds: %d houses, %d couples, %d children, %d expecting." % [homes.size(), couples, kids, due]
+
+
+# --- Slice F2c: child beds for a house laid before F2 (plan F2 rule 3). ---
+
+# The pieces the family plan adds to the old plan (the child beds), in the house's frame.
+func extra_pieces() -> Array:
+	var hc: Dictionary = town.cfg.get("houses", {})
+	var old: Array = town._plan_pieces(str(hc.get("plan_old", "")))
+	var fam: Array = town._plan_pieces(str(hc.get("works", {}).get("plan", "")))
+	return fam.slice(old.size()) if not old.is_empty() and fam.size() > old.size() else []
+
+
+# One child beds order at a time: an old built house whose couple lives there and wants more children than it has gets the family plan's
+# extra beds, laid by Pax and built by the workers from the yard (ServerTown.lay_extra). When the order stands the house is a family house.
+func child_beds_step(t: Dictionary, today: int) -> void:
+	for w in _sorted(t.get("homes", {})):
+		var hh: Dictionary = t["homes"][w]
+		var key: String = str(hh.get("beds_order", ""))
+
+		if key == "":
+			continue
+
+		var state: String = str(t.get(key, {}).get("state", ""))
+
+		if state == "built":
+			hh["plan"] = "family"
+			hh.erase("beds_order")
+			(t.get("works", []) as Array).erase(key)   # an order, not a building of the town (the growth gate counts works)
+			t.erase(key)
+			add_news(t, "The %s house has child beds now." % _house_family_name(t, hh))
+			town._dirty = true
+		elif state in ["", "site"]:
+			hh.erase("beds_order")   # refused or gone: try again later
+			hh["beds_retry"] = today + int(cfg.get("beds_retry_days", 7))
+			(t.get("works", []) as Array).erase(key)
+			t.erase(key)
+			town._dirty = true
+
+		return   # one order at a time
+
+	if not town.has_method("lay_extra") or extra_pieces().is_empty():
+		return
+
+	for cid in _sorted(t.get("couples", {})):
+		var c: Dictionary = t["couples"][cid]
+		var w: String = house_of(t, str(c["ids"][0]))
+
+		if w == "" or house_of(t, str(c["ids"][1])) != w or _mother_father(t, c).is_empty():
+			continue
+
+		var hh: Dictionary = t["homes"][w]
+
+		if str(hh.get("plan", "")) != "old" or str(t.get(w, {}).get("state", "")) != "built" or not t.get(w, {}).has("anchor"):
+			continue
+
+		if children_of(t, str(cid)).size() >= int(c.get("wants", 0)) or today < int(hh.get("beds_retry", 0)):
+			continue
+
+		var key: String = "beds_" + w
+
+		if town.lay_extra(t, key, w, extra_pieces(), "child beds for %s" % w):
+			hh["beds_order"] = key
+			town._dirty = true
+
+		return
+
+
+func _house_family_name(t: Dictionary, hh: Dictionary) -> String:
+	var ids: Array = hh.get("ids", [])
+	return str(resident(t, str(ids[0])).get("family_name", "")) if not ids.is_empty() else ""
