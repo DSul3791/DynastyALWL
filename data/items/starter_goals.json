@@ -1419,7 +1419,7 @@
 		{
 			"id": "ride_horse",
 			"title": "Ride a horse or donkey",
-			"hint": "Make a Riding saddle and a Leather - Bridle at a Leatherworking table. With both in your pack, choose Put on the saddle and bridle on your tame horse or donkey, then Ride it. A rested horse canters fast; let it walk now and then to get its wind back.",
+			"hint": "Make a Riding saddle (leather, straps, wool cloth, sticks) and a Leather - Bridle (leather, straps, copper nails) at a Leatherworking table. With both in your pack, choose Put on the saddle and bridle on your tame horse or donkey, then Ride it. Hold the run key to canter. A rested horse canters fast; let it walk now and then to get its wind back.",
 			"after": [
 				"tame_by_feeding"
 			],
@@ -1427,7 +1427,7 @@
 				"event": "animal_ridden",
 				"count": 1
 			},
-			"stage": "start"
+			"stage": "copper_bronze"
 		},
 		{
 			"id": "big_pit_trap",

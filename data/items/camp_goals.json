@@ -733,7 +733,7 @@
 		{
 			"id": "mission_ride",
 			"title": "Mission: Ride far",
-			"hint": "Ride 20 km on a horse or donkey. Each whole kilometre in the saddle counts. Your Riding grows as you go, and a well-ridden horse takes you to far towns and back in one day.",
+			"hint": "Ride 20 km on a horse or donkey. Each whole kilometre in the saddle counts. Your Riding grows as you go, and a better rider tires the horse less.",
 			"after": [
 				"ride_horse"
 			],
