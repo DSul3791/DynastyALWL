@@ -1923,8 +1923,9 @@ func add_seen_flight(number: int, from: Vector3, velocity: Vector3, fire: bool) 
 		return
 
 	var id: String = _inv.table.id_of(number)
-	var arrow: bool = str(_inv.table.entry(id).get("kind", "")) != "weapon"
-	var node: Node3D = _make_snowball_model() if bool(_inv.table.entry(id).get("snowball", false)) else _make_arrow_model(number) if arrow else (look_tool_node(id) if BasicLook.has_look(id) and HELD_LOOK_TURN.has(str(BasicLook.entry(id).get("shape", ""))) else _make_arrow_model(number))
+	var snowball: bool = bool(_inv.table.entry(id).get("snowball", false))
+	var arrow: bool = str(_inv.table.entry(id).get("kind", "")) != "weapon" and not snowball
+	var node: Node3D = _make_snowball_model() if snowball else _make_arrow_model(number) if arrow else (look_tool_node(id) if BasicLook.has_look(id) and HELD_LOOK_TURN.has(str(BasicLook.entry(id).get("shape", ""))) else _make_arrow_model(number))
 	_root.add_child(node)
 	node.global_position = from + velocity.normalized() * 0.8
 
@@ -1940,12 +1941,12 @@ func add_seen_flight(number: int, from: Vector3, velocity: Vector3, fire: bool) 
 		glow.shadow_enabled = false
 		node.add_child(glow)
 
-	_flights.append({"node": node, "vel": velocity, "age": 0.0, "arrow": true})
+	_flights.append({"node": node, "vel": velocity, "age": 0.0, "arrow": not snowball})   # a snowball does not stick where it hits
 
 	# Heard as well as seen (23 Nov 2026, the coordinator's silent-sounds pass: another player's shot or throw made no sound): the bow's
 	# twang where it was loosed and the thunk where it comes down, or a thrown weapon's heave, its flight and its landing, as this
 	# player's own. A hit on an animal thuds through animal_hit for everyone already.
-	if _sound != null:
+	if _sound != null and not snowball:   # shortcut: a snowball flies silent until a soft throw clip exists
 		if arrow:
 			_sound.slots.play("bow_loose", from)
 			var landed: Array = _arrow_landing(node.global_position, velocity, SEEN_ARROW_RANGE_M)

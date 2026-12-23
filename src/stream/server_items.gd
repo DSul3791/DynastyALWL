@@ -30674,7 +30674,7 @@ func _snowball_struck(thrower: int, from: Vector3, to: Vector3) -> int:
 
 func _snowball_hit(thrower: int, target: int) -> void:
 	var soak: float = float(_soak.get(target, 0.0))
-	_soak[target] = maxf(soak, minf(soak + SNOWBALL_SOAK, SNOWBALL_SOAK_CAP))   # a pile-on never makes anyone dangerously cold
+	_soak[target] = maxf(soak, minf(soak + SNOWBALL_SOAK * (1.0 - rain_shed(target)), SNOWBALL_SOAK_CAP))   # a cloak keeps it off as rain; a pile-on never makes anyone dangerously cold
 	_say(target, "Hit by a snowball from %s." % _snowball_name(thrower))
 	_say(thrower, "You hit %s with a snowball." % _snowball_name(target))
 
@@ -37313,7 +37313,7 @@ func _view_put_slot(peer: int, inv, boxes: Array, slot: int, count: int, holding
 
 # Whether an item goes into a free hotbar slot by itself when it comes into the pack: tools and weapons (torch included), not food, clothing or materials.
 func _autofills(number: int) -> bool:
-	return number > 0 and str(table.entry(table.id_of(number)).get("kind", "")) in ["tool", "weapon"]
+	return number > 0 and (str(table.entry(table.id_of(number)).get("kind", "")) in ["tool", "weapon"] or bool(table.entry(table.id_of(number)).get("snowball", false)))   # a packed snowball goes to the hand, ready to throw
 
 
 # A character saved under the pointer hotbar (8 Nov to 12 Nov 2026) kept its keys as item numbers in characters.json "hotbar": each key's item
