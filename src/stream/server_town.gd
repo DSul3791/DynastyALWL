@@ -2506,6 +2506,23 @@ func tools_of(rec: Dictionary, cls: String) -> int:
 	return n
 
 
+# The hand whose work this step is: the worker _wear wore a tool of last (the same turn order), {} for none.
+func _step_hand(job: Dictionary) -> Dictionary:
+	var ws: Array = job.get("workers", [])
+	return {} if ws.is_empty() else staff.get(str(ws[(int(job.get("wear_i", 1)) - 1 + ws.size()) % ws.size()]), {})
+
+
+# The item id of the tool `rec` works an order of `kind` with: his first unbroken tool of its class (the one _wear wears), "" for none.
+func _hand_tool(rec: Dictionary, kind: String) -> String:
+	var cls: String = _tool_class(kind)
+
+	for tool in rec.get("tools", []):
+		if str(tool.get("class", "")) == cls and float(tool.get("uses", 0.0)) > 0.0:
+			return str(tool.get("id", ""))
+
+	return ""
+
+
 # True when the record can do an order of this kind: it needs no tool, or the worker has one that is not broken.
 func has_tool(rec: Dictionary, kind: String) -> bool:
 	var cls: String = _tool_class(kind)
@@ -5905,13 +5922,16 @@ func _mine_step(t: Dictionary, job: Dictionary) -> bool:
 
 	var mc: Dictionary = cfg.get("mining", {})
 	var pack: Dictionary = job.get("pack", {})
-	var got: Dictionary = items.crew_mine(_seg(job), float(mc.get("reach_m", 30.0)), int(mc.get("stones_a_step", 2)), float(mc.get("ore_share", 0.3)))
+	var got: Dictionary = items.crew_mine(_seg(job), float(mc.get("reach_m", 30.0)), _hand_tool(_step_hand(job), str(job["kind"])))   # one blow with the miner's own pick, by the player's rules (Dave 23 Dec 2026)
 
 	if got.has("wait"):
 		_ground_wait(t, job)
 		return false   # no player near the piece: its rocks are not laid out
 
 	job.erase("wait_ms")
+
+	if got.has("no_tool"):
+		return false   # his tool does not break rock (the hands count needs a pick: not met in play)
 
 	if got.is_empty():
 		if not pack.is_empty():
@@ -5926,6 +5946,10 @@ func _mine_step(t: Dictionary, job: Dictionary) -> bool:
 		return false
 
 	job["empty"] = 0
+
+	if (got.get("goods", []) as Array).is_empty():
+		return false   # the blow cracked the rock but broke nothing off yet (a soft pick: the fraction carries over)
+
 	_mine_goods(job, got)
 	_note_vein(t, job, got)
 

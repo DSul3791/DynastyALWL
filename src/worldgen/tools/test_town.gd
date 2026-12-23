@@ -89,11 +89,11 @@ class FakeItems:
 	var rock_stones: int = 0   # the stones in the rock by the road (the miners)
 	var goods_laid: Array = []   # [at, count] for each crew_pile_goods call
 
-	func crew_mine(_seg: Dictionary, _reach: float, most: int, _ore_share: float) -> Dictionary:
+	func crew_mine(_seg: Dictionary, _reach: float, _tool_id: String) -> Dictionary:
 		if rock_stones <= 0:
 			return {}
 
-		var n: int = mini(most, rock_stones)
+		var n: int = mini(2, rock_stones)   # two stones a blow (a bronze pick's rate)
 		rock_stones -= n
 		return {"pos": Vector3(20100.0, 30.0, 5005.0), "goods": [[3, n]]}
 
@@ -4041,5 +4041,18 @@ func _init() -> void:
 	_test_tanner()
 	_test_start_funds()
 	_test_raids()
+	_test_mine_hand_tool()
 	print("test_town: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(1 if failures > 0 else 0)
+
+
+# NPC same rules (Dave 23 Dec 2026): a miner's blow uses his own pick, the one _wear wears this step.
+func _test_mine_hand_tool() -> void:
+	var made: Array = _make()
+	var town = made[0]
+	town.staff = {"m1": {"id": "m1", "role": "miner", "tools": [{"class": "pick", "id": "stone_pickaxe", "uses": 0.0}, {"class": "pick", "id": "bronze_pickaxe", "uses": 50.0}]},
+		"m2": {"id": "m2", "role": "miner", "tools": []}}
+	var job: Dictionary = {"kind": "mine", "workers": ["m1", "m2"], "wear_i": 1}
+	check(town._hand_tool(town._step_hand(job), "mine") == "bronze_pickaxe", "the step's hand is the one worn last; his first unbroken pick does the blow")
+	job["wear_i"] = 2
+	check(town._step_hand(job).get("id", "") == "m2" and town._hand_tool(town._step_hand(job), "mine") == "", "a hand with no pick has no tool for the blow")
