@@ -3173,6 +3173,29 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			_torus(parts, 0.1, 0.003, Vector3(0.0, 0.003, 0.0), color.lightened(0.18))
 			_sph(parts, 0.028, Vector3(1.3, 0.3, 1.0), Vector3(0.025, 0.006, 0.01), Color(0.56, 0.4, 0.23))
 			_root_seg(parts, 0.007, 0.009, Vector3(0.055, 0.008, 0.015), Vector3(0.19, 0.06, 0.05), Color(0.56, 0.4, 0.23))
+		"comb_hive":
+			# A wild honey bee nest on a trunk (Dave 23 Dec 2026, his photos of real open-air hives; it was a bowl of mash): six wax combs hang side
+			# by side like long tongues, about 4 cm apart, the middle ones longest. The back (-x) touches the bark (the server hangs the row 0.12 m
+			# off the trunk; 0.067 here at the 1.8 drop scale). Old inner combs are amber-brown, the new outer ones pale; each lower edge is fresh
+			# white wax. A dark propolis band holds the tops to the bark, and a lumpy bee cluster covers the upper outer comb.
+			var combs: Array = [Color.html("#8a5220"), Color.html("#a8682a"), Color.html("#c98e34"), Color.html("#dcae4c"), Color.html("#e8c66a"), Color.html("#efdca0")]
+			var drop: Array = [0.13, 0.16, 0.17, 0.16, 0.14, 0.11]   # the half length of each comb, inner to outer
+			for k in 6:
+				var x: float = -0.055 + 0.021 * float(k)
+				var half: float = drop[k]
+				var wide: float = 0.06 + 0.012 * float(k % 3)
+				var shift_z: float = 0.012 * sin(float(k) * 2.1)
+				var wax: Color = combs[k].srgb_to_linear()
+				_sph(parts, 1.0, Vector3(0.0075, half, wide), Vector3(x, 0.06 - half, shift_z), wax)
+				_sph(parts, 1.0, Vector3(0.0065, half * 0.35, wide * 0.6), Vector3(x, 0.06 - half * 1.6, shift_z), Color.html("#f3e8c4").srgb_to_linear(), true)   # the fresh white edge the bees still build
+				_sph(parts, 1.0, Vector3(0.0082, half * 0.45, wide * 0.7), Vector3(x, 0.06 - half * 0.75, shift_z), wax.darkened(0.25), true)   # the capped honey store
+			_sph(parts, 1.0, Vector3(0.065, 0.018, 0.075), Vector3(-0.005, 0.058, 0.0), Color.html("#4a3018").srgb_to_linear(), true)   # the propolis band on the bark
+			for k in 20:
+				var a: float = float(k) * 2.39996
+				var r: float = sqrt((float(k) + 0.5) / 20.0)
+				var at: Vector3 = Vector3(0.061 + 0.005 * float(k % 2), 0.02 - 0.13 * r * (0.6 + 0.4 * absf(sin(a))), 0.06 * r * cos(a))
+				var bee: Color = Color.html("#3a2610") if k % 3 != 0 else Color.html("#7a5418")
+				_sph(parts, 1.0, Vector3(0.009, 0.02 + 0.006 * float(k % 3), 0.018), at, bee.srgb_to_linear(), true)   # the bee cluster: many small lumps
 		"mound":
 			_bowl(parts, Color(0.5, 0.34, 0.19))
 			_fill(parts, color, bits, true)
