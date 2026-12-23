@@ -97,6 +97,14 @@ func _init() -> void:
 	check(tired == 1 and said.has("Your horse is blown. It can only walk."), "the rider is told once that it tires, then that it is blown (%s)" % str(said))
 	check(wind_sent.back() == false, "blown: ride_wind(false)")
 	check(taming.rider_of.has(1), "a blown horse does not throw its rider")
+	var km: int = _km(items)
+	check(km == int(float(seconds) * 11.0 / 1000.0), "ride_km fires once a whole km (%d for %.0f m)" % [km, float(seconds) * 11.0])
+	var ridden_m: float = float(km) * 1000.0 + float(horse.get("km_m", 0.0))
+	x += 5000.0   # an admin move or a lag catch-up: a jump never counts as km ridden
+	_move(items, horse, Vector3(x, GROUND, at.z))
+	_tick(taming)
+	var jump_m: float = float(_km(items)) * 1000.0 + float(horse.get("km_m", 0.0)) - ridden_m
+	check(jump_m <= 11.0 * 1.5 + 0.1, "a 5 km jump in one second counts at most 1.5 x canter pace (%.1f m)" % jump_m)
 	horse["moved_ms"] = Time.get_ticks_msec()
 	check(a._wire_state_now(horse) == a.GRAZE, "blown but walking: drawn walking")
 
@@ -209,6 +217,10 @@ func _practice(items, key: String = KEY) -> float:
 	var rows: Dictionary = items._characters.get(key, {}).get("skills", {})
 	var row = rows.get("riding", {})
 	return float(row.get("p", 0.0)) if row is Dictionary else 0.0
+
+
+func _km(items) -> int:
+	return int(items._characters.get(KEY, {}).get("goal_counts", {}).get("event:ride_km", 0))
 
 
 func _done() -> void:
