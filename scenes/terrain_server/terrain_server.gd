@@ -313,11 +313,11 @@ var _refused_start: bool = false   # a save file exists but could not be read: t
 
 # An animal a camp fighter or a town guard strikes (npcs.threats): one that may attack, never a player's companion, stray or orphan pup
 # (server_companions handles), nor a bandit who gave up (a captive led in). Animal audit 2-1, 22 Dec 2026.
-static func npc_threat(animals, a: Dictionary) -> bool:
-	if a.has("gave_up") or a.has("companion_id") or (animals.companions != null and animals.companions.handles(a)):
+static func npc_threat(herd, a: Dictionary) -> bool:
+	if a.has("gave_up") or a.has("companion_id") or (herd.companions != null and herd.companions.handles(a)):
 		return false
 
-	return bool(animals.may_attack(a))
+	return bool(herd.may_attack(a))
 
 
 func _ready() -> void:
