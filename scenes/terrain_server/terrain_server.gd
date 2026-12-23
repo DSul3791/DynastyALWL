@@ -1266,6 +1266,7 @@ func _ready() -> void:
 	dialogue.board_effect = town_work.board.effect   # board jobs handed in to staff
 	dialogue.sick_talk = town_work.healer.talk   # a sick town person and their cures (town_healer.gd)
 	town_work.add_talk_all()   # the town staff's talk by role (Dave 21 Dec 2026)
+	clans.town_name = func(peer: int, raw: String) -> String: return town_work.rename(str(items.key_of(peer)), items.position_of(peer), raw, admin.is_admin(items.key_of(peer)))   # "/townname" in chat (town founding review S6)
 
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--npc-ai="):
