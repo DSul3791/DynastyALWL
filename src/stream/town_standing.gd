@@ -132,7 +132,7 @@ static func trusted_say(items, peer: int, rank: String, town_name: String) -> vo
 
 
 # --- G7 slice 5: word gets round (plan fun-stuff/G7_SLICE5_PLAN.md) ---
-# The town keeps one news row for each player (t.news: character key -> {who, good, day, told}): the latest deed, bad news of a day
+# The town keeps one news row for each player (t.word: character key -> {who, good, day, told}): the latest deed, bad news of a day
 # kept over good news of that day. The next townsperson the player talks to (not the one the deed was with) tells it once a game day,
 # while it is at most reputation.json news_days old. Words only: nothing here changes a number.
 
@@ -146,14 +146,14 @@ static func note_deed(town: Dictionary, ck: String, who: String, good: bool, day
 	if town.is_empty() or ck == "" or (who == "town" and not good):
 		return
 
-	var book: Dictionary = town.get("news", {})
+	var book: Dictionary = town.get("word", {})
 	var row: Dictionary = book.get(ck, {})
 
 	if not row.is_empty() and int(row.get("day", -1)) == day and not bool(row.get("good", true)) and good:
 		return   # bad news travels faster: a good deed the same day does not replace it
 
 	book[ck] = {"who": who, "good": good, "day": day, "told": int(row.get("told", -1))}
-	town["news"] = book
+	town["word"] = book
 
 
 # The news line `npc_id` adds after its greeting today, "" for none (and the row is marked told).
@@ -161,7 +161,7 @@ static func news_line(items, town: Dictionary, peer: int, npc_id: String, day: i
 	if town.is_empty():
 		return ""
 
-	var row: Dictionary = town.get("news", {}).get(items.key_of(peer), {})
+	var row: Dictionary = town.get("word", {}).get(items.key_of(peer), {})
 
 	if row.is_empty() or str(row["who"]) == npc_id or int(row.get("told", -1)) == day or day - int(row["day"]) > int(items._rep_cfg.get("news_days", 2)):
 		return ""

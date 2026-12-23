@@ -36,7 +36,7 @@ func _init() -> void:
 	items.setup(ItemTableScript.load_default(), dir)
 	items.peer_connected_hello(1, "news1234")
 	var ck: String = items.key_of(1)
-	var town: Dictionary = {"id": "town_1"}
+	var town: Dictionary = {"id": "town_1", "news": [{"day": 1, "text": "A wedding."}]}   # the job board's family notices (town_family.gd) share the town row
 
 	# The hook: every deed through add_rep.
 	var deeds: Array = []
@@ -64,8 +64,11 @@ func _init() -> void:
 	TownStanding.note_deed(town, ck, "town", true, 12)
 	check(TownStanding.news_line(items, town, 1, "tom", 12) == TownStanding.NEWS_TOWN, "the job board line")
 	TownStanding.note_deed(town, ck, "town", false, 13)
-	check(str(town["news"][ck]["who"]) == "town" and bool(town["news"][ck]["good"]), "a town standing loss is not news by itself")
+	check(str(town["word"][ck]["who"]) == "town" and bool(town["word"][ck]["good"]), "a town standing loss is not news by itself")
 	check(TownStanding.news_line(items, {}, 1, "tom", 12) == "", "no town: no news")
+	check(typeof(town["news"]) == TYPE_ARRAY and (town["news"] as Array).size() == 1, "the family notices are untouched")
+	TownStanding.note_deed(town, ck, "tom", true, 20)
+	check(TownStanding.news_line(items, town, 1, "ann", 22) != "", "two game days old: still told")
 
 	print("test_reputation_news: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
 	quit(0 if failures == 0 else 1)
