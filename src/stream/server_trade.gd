@@ -857,6 +857,10 @@ func open(peer: int, npc_id: String) -> bool:
 	for i in tired_ids.size():
 		shown_demand[tired_ids[i]] = float(tired[i]) / 1000.0
 
+	for p in _shown.keys():
+		if not items._peer_pos.has(p):
+			_shown.erase(p)   # left the game
+
 	_shown[peer] = {"npc": npc_id, "pay": float(m["pay"]), "get": float(m["get"]), "supply": shown_supply, "demand": shown_demand}
 	return true
 
@@ -1131,6 +1135,7 @@ func _sell_extras(peer: int, npc_id: String, inv) -> String:
 	var before_coins: int = items.coins_of(peer)
 	var sold: int = 0
 	var refused: String = ""
+	var moved: bool = false
 	var kept: int = 0   # kinds he took only part of, or none, because his purse ran dry or he had his fill: the rest stays in the pack
 
 	for slot in range(inv.slot_count):
@@ -1150,7 +1155,7 @@ func _sell_extras(peer: int, npc_id: String, inv) -> String:
 			continue
 
 		var number_before: int = inv.counts[slot]
-		var said: String = deal(peer, npc_id, 1, slot, 65535)
+		var said: String = _deal(peer, npc_id, 1, slot, 65535)   # not deal(): the window seen still holds for the next stacks
 		var gone: bool = slot >= inv.slot_count or inv.numbers[slot] == 0   # sold out, the slot maybe given back by trim()
 
 		if said != "" and (gone or inv.counts[slot] < number_before):
@@ -1161,11 +1166,14 @@ func _sell_extras(peer: int, npc_id: String, inv) -> String:
 		elif said == PURSE_EMPTY_SAY or said.contains("Come back in a little while"):
 			refused = said
 			kept += 1
+		elif said == PRICE_MOVED_SAY:   # M3: that stack's price fell since the window; it stays
+			moved = true
 
 	if sold == 0:   # a spent purse or a day's limit is said as itself, not as "nothing to sell" (TEST-003)
-		return refused if refused != "" else "You have no extra stuff he will buy."
+		return PRICE_MOVED_SAY if moved else (refused if refused != "" else "You have no extra stuff he will buy.")
 
 	var rest: String = "" if kept == 0 else " He could not take it all (his purse, or he has his fill), so the rest stays in your pack."
+	rest += " Some prices changed, so those stay in your pack." if moved else ""
 	return "Sold %d kinds of extra stuff for %s.%s" % [sold, items._coin_words(items.coins_of(peer) - before_coins), rest]
 
 

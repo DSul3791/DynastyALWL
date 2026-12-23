@@ -126,6 +126,18 @@ func _init() -> void:
 	check(out != trade.PRICE_MOVED_SAY, "a small move does not stop the sale (%s)" % out)
 	check(inv.count_of(number) < before, "the small-move sale sold")
 
+	# M3 "Sell extras" (kind 3): one kind's price fell since the window, so that kind stays; the other kind sells.
+	var stick: int = items.table.number_of("stick")
+	inv.add(number, 120)
+	inv.add(stick, 240)
+	trade._sold.clear()
+	trade.open(1, "hob")
+	trade._note_sale("hob", "stick", 40)
+	var stones: int = inv.count_of(number)
+	var sticks: int = inv.count_of(stick)
+	out = trade.deal(1, "hob", 3, 0, 1)
+	check(inv.count_of(number) < stones and inv.count_of(stick) == sticks and out.contains("prices changed"), "sell extras: stone sells, the stick price fell so sticks stay (%s)" % out)
+
 	# M4: a rejoin keeps the watch.
 	var key: String = "seenkey00001"
 	items.report_position(1, Vector3(20.0, 10.0, 0.0))
@@ -142,7 +154,7 @@ func _init() -> void:
 	check(trade._watch.has(2) and not trade._watch.has(1), "after a rejoin the watch goes on for the new connection")
 	run_to(1, 6.5)
 	check(not trade._watch.has(2) and items.coins_of(2) - start == 9 * int(cfg["pay_per_h"]), "dawn pays all 9 hours after the rejoin (got %d)" % (items.coins_of(2) - start))
-	check(trade.start_watch(2, "edda").contains("already") or trade.start_watch(2, "edda").contains("dusk"), "still once a night")
+	check(int(trade._watched.get("edda|" + key, -1)) == int(day0 / 86400.0), "the night stays taken for that character after the rejoin")
 
 	# M4: out of the game over dawn, paid when the key is back.
 	game_s = day0 + 86400.0 + 21.0 * 3600.0
