@@ -21,16 +21,16 @@ static func _cfg(town) -> Dictionary:
 
 
 # Game hours since the shift's end, or -1 outside the evening (before the shift's end, or evening.out_max_h after it).
-static func since_end(town) -> float:
+static func since_end(town, t: Dictionary = {}) -> float:
 	var hour: float = fposmod(town._now(), DAY_S) / 3600.0
-	var since: float = hour - float(town.shift_hours()[1])
+	var since: float = hour - float(town.shift_hours(t)[1])   # the town's own sun
 	return since if since >= 0.0 and since < float(_cfg(town).get("out_max_h", 4.0)) else -1.0
 
 
 # True while this staff member is out for the evening: in the window, paid today on a work day (the unpaid stay home, as before), and not
 # yet past the end of the stay that began when they sat down.
 static func out_now(town, t: Dictionary, rec: Dictionary) -> bool:
-	if since_end(town) < 0.0:
+	if since_end(town, t) < 0.0:
 		return false
 
 	if town._work_day(town._now(), t) and not town.paid_today(str(rec["id"])):
@@ -68,7 +68,7 @@ static func extra_hours(town, rec: Dictionary, day: int) -> int:
 
 # First seat of the evening: the stay is set (the meal plus the extra hours, never past the window's end) and the drink bought.
 static func sat_down(town, t: Dictionary, rec: Dictionary) -> void:
-	var since: float = since_end(town)
+	var since: float = since_end(town, t)
 	var day: int = town._day(town._now())
 
 	if since < 0.0 or int(rec.get("out_day", -1)) == day:
