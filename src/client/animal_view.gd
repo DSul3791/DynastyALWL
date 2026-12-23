@@ -1014,12 +1014,12 @@ func walker_stop(before: Vector3, after: Vector3) -> Vector3:
 	return Vector3.ZERO if bool(held[2]) else stop   # held so long they go through: a walker is never shut in
 
 
-# [[id, drawn position], ...] of every animal drawn: the admin spyglass picks the one nearest its centre.
+# [[id, drawn position, rider peer id or 0], ...] of every animal drawn: the admin spyglass picks the one nearest its centre.
 func drawn_positions() -> Array:
 	var out: Array = []
 
 	for id in _bodies:
-		out.append([int(id), (_bodies[id]["node"] as Node3D).global_position])
+		out.append([int(id), (_bodies[id]["node"] as Node3D).global_position, int(_bodies[id].get("rider", 0))])   # [id, where, its rider's peer id or 0]
 
 	return out
 

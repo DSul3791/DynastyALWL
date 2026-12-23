@@ -1055,11 +1055,12 @@ static func _sit_aim(anim: Animation, skel: Skeleton3D) -> void:
 		_aim_bone(anim, skel, chain + [side + "ForeArm"], side + "Hand", (shoulder + along * reach - elbow).normalized())
 
 
-# Astride (G1 riding): each thigh down, out and forward round the animal's barrel, each shin straight down and a little back, the feet under
-# the knees; the two sides mirror each other. Skeleton space: left +X, up +Y, front +Z (as _sit_aim). The thigh puts the knee about 0.27 m out
-# from the middle and 0.2 m under the hips on an adult (thigh 0.45 m), around a barrel about 0.5 m across.
-const RIDE_THIGH_DIR := Vector3(0.6, -0.5, 0.62)
-const RIDE_SHIN_DIR := Vector3(0.08, -0.97, -0.22)
+# Astride (G1 riding): each thigh out, a little down and forward round the animal's barrel, each shin down, a little out and back, the feet
+# under the knees; the two sides mirror each other. Skeleton space: left +X, up +Y, front +Z (as _sit_aim). The thigh puts the knee about
+# 0.29 m out from the middle and 0.12 m under the hips (Lane B pictures on #2842, 23 Dec: at 0.22 m out and 0.17 m down the thighs sank into
+# a donkey's back and the knees did not show out), clear of a barrel about 0.55 m across.
+const RIDE_THIGH_DIR := Vector3(0.9, -0.3, 0.4)
+const RIDE_SHIN_DIR := Vector3(0.1, -0.95, -0.28)
 const RIDE_FOOT_DIR := Vector3(0.05, -0.35, 0.94)    # the foot level and forward, as in a stirrup
 const RIDE_HAND_AT := Vector3(0.12, 0.22, 0.32)      # each hand on the reins: metres from the hips joint (x out, mirrored), over the pommel
 const RIDE_ELBOW_POLE := Vector3(0.6, -0.4, -1.0)    # elbows down and back by the body (x mirrored)

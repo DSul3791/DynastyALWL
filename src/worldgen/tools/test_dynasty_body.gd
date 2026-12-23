@@ -141,9 +141,9 @@ func _init() -> void:
 	var r_fl: Vector3 = bone_cm.call("LeftFoot")
 	var r_fr: Vector3 = bone_cm.call("RightFoot")
 	print("ride pose cm: hips %s knees %s %s feet %s %s hands %s %s" % [r_hips, r_kl, r_kr, r_fl, r_fr, bone_cm.call("LeftHand"), bone_cm.call("RightHand")])
-	_check(r_kl.x - r_hips.x > 22.0 and r_hips.x - r_kr.x > 22.0, "ride: each knee out at its side (%.0f, %.0f cm)" % [r_kl.x - r_hips.x, r_hips.x - r_kr.x])
+	_check(r_kl.x - r_hips.x > 27.0 and r_hips.x - r_kr.x > 27.0, "ride: each knee out at its side (%.0f, %.0f cm)" % [r_kl.x - r_hips.x, r_hips.x - r_kr.x])
 	_check(absf((r_kl.x - r_hips.x) - (r_hips.x - r_kr.x)) < 4.0 and absf(r_kl.y - r_kr.y) < 4.0 and absf(r_kl.z - r_kr.z) < 4.0, "ride: the two legs mirror each other (no knee drawn up)")
-	_check(r_hips.y - r_kl.y > 15.0 and r_hips.y - r_kr.y > 15.0, "ride: the knees below the hips (%.0f, %.0f cm)" % [r_hips.y - r_kl.y, r_hips.y - r_kr.y])
+	_check(r_hips.y - r_kl.y > 8.0 and r_hips.y - r_kr.y > 8.0, "ride: the knees below the hips (%.0f, %.0f cm)" % [r_hips.y - r_kl.y, r_hips.y - r_kr.y])
 	_check(r_kl.y - r_fl.y > 30.0 and r_kr.y - r_fr.y > 30.0 and absf(r_fl.x - r_kl.x) < 15.0, "ride: the feet hang under the knees")
 	_check((bone_cm.call("LeftHand") as Vector3).z - r_hips.z > 15.0 and (bone_cm.call("RightHand") as Vector3).z - r_hips.z > 15.0, "ride: the hands in front, on the reins")
 
