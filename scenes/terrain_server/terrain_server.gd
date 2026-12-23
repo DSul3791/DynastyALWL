@@ -3704,7 +3704,7 @@ func _water_wheel(a: Vector3, b: Vector3) -> Dictionary:
 
 # Where a loose item let go at `from` comes to rest (terrain_generator.floor_below: the generated ground, a cave's floor, the saved digs and fills).
 func _floor_below(from: Vector3) -> float:
-	return generator.floor_below(from, store.ops.edits_near(Vector3(from.x, from.y - 12.0, from.z), 12.0))   # every edit touching the 24 m column, oldest first
+	return generator.floor_below(from, store.ops.edits_column(from, 24.0))   # every edit touching the 24 m column, oldest first: the same list as edits_near(from - 12 m, 12 m) kept, read along the column only (audit perf #2)
 
 
 # Admin "Reset all terrain edits": every saved dig and fill (rubble included) is deleted, the ground and water are made again from the
