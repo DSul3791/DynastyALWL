@@ -1155,6 +1155,20 @@ func _ready() -> void:
 	items.crush_animal = func(id: int, share: float) -> void:   # a falling boulder (server_items _boulder_fell): share 1 kills
 		if animals.animals.has(id):
 			animals.damage(id, maxf(float(animals.animals[id]["hp"]) * share, 0.01), -1, "boulder")
+	items.npcs_near = func(point: Vector3, radius: float) -> Array:   # a falling tree or boulder (server_items _land_fall, _boulder_fell): NPC same rules (Dave 23 Dec 2026)
+		var found: Array = []
+
+		for id in npcs.npcs:
+			var npc: Dictionary = npcs.npcs[id]
+
+			if bool(npc.get("dormant", false)) or not bool(npc.get("placed", true)) or bool(npc.get("hidden", false)) or bool(npc.get("away", false)) or bool(npc.get("inside", false)):
+				continue   # as ServerNpcs.rows_near: not standing in the world
+
+			if Vector2(npc["pos"].x - point.x, npc["pos"].z - point.z).length() <= radius:
+				found.append([str(id), npc["pos"], float(npc.get("hp", 100.0))])
+
+		return found
+	items.hurt_npc = func(id: String, amount: float) -> void: npcs.hit_npc(id, amount)
 	animals.snare_pass = func(id, sp, from, to): items.animal_passed(id, sp, from, to)
 	items.trail_strength = func(x, z): return trails.strength_at(x, z)
 	items.trail_cells = func(c, r, lo): return trails.worn_cells(c, r, lo)   # the town hunter's snare line (server_town T4a)

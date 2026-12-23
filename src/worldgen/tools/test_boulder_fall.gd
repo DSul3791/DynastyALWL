@@ -54,6 +54,10 @@ func _init() -> void:
 	items.animals_near = func(_point: Vector3, _r: float) -> Array:
 		return [{"id": 7, "sp": "deer", "pos": Vector3(30.2, 10.0, 30.0)}, {"id": 8, "sp": "deer", "pos": Vector3(34.0, 11.5, 30.0)}]
 	items.crush_animal = func(id: int, share: float) -> void: crushed.append([id, share])
+	var npc_hurt: Array = []   # [npc id, amount] for each hurt_npc call
+	items.npcs_near = func(_point: Vector3, _r: float) -> Array:   # NPC same rules (Dave 23 Dec 2026): NPCs are hurt as players
+		return [["n_under", Vector3(30.2, 10.1, 30.0), 100.0], ["n_edge", Vector3(31.15, 11.5, 30.0), 100.0], ["n_clear", Vector3(35.0, 11.5, 30.0), 100.0]]
+	items.hurt_npc = func(id: String, amount: float) -> void: npc_hurt.append([id, amount])
 
 	for peer in [1, 2, 3, 4]:
 		items.peer_connected_hello(peer, "boulder-key-%04d" % peer)
@@ -75,6 +79,8 @@ func _init() -> void:
 	check(float(items.vitals_of(2)["health"]) <= BoulderFall.GLANCE_HP and bool(items._strain.get(2, {}).get("going", false)), "the one at its edge is left at low health and knocked out (%.0f)" % float(items.vitals_of(2)["health"]))
 	check(not died.any(func(d): return int(d[0]) != 1), "nobody else dies")
 	check(float(items.vitals_of(3)["health"]) > 90.0 and float(items.vitals_of(4)["health"]) > 90.0, "the one clear of it and the one on top are unhurt")
+	check(npc_hurt.size() == 2 and npc_hurt[0] == ["n_under", 99.0] and npc_hurt[1][0] == "n_edge" and is_equal_approx(float(npc_hurt[1][1]), 100.0 - BoulderFall.GLANCE_HP),
+		"an NPC under it is left at 1 health, one at its edge at low health, one clear of it unhurt (%s)" % str(npc_hurt))
 	check(crushed.size() == 1 and int(crushed[0][0]) == 7 and is_equal_approx(float(crushed[0][1]), 1.0), "the deer under it is killed, the one off to the side left alone (%s)" % str(crushed))
 
 	# A small settle (20 cm) hurts nobody.
@@ -98,6 +104,15 @@ func _init() -> void:
 	check(not (items._items[900002]["boulder"] as Dictionary).has("skirt") and items._plain_sig(items._items[900002]) != near_sig, "a building inside a talus takes the talus off, and the players are sent it")
 	check((items._items[900003]["boulder"] as Dictionary).has("skirt"), "a talus far from the building stays")
 	check(not items._skirt_clear(Vector3(100.0, 11.5, 100.0), 11.0, [Vector3(108.0, 11.5, 100.0)]) and items._skirt_clear(Vector3(160.0, 11.5, 100.0), 11.0, [Vector3(108.0, 11.5, 100.0)]), "laid again, no talus goes under a building")
+
+	# A felled tree lands (_land_fall): an NPC under its trunk is hurt as a player (drops.json felling.crush health); one beside it or past its tip is not.
+	npc_hurt.clear()
+	items.npcs_near = func(_point: Vector3, _r: float) -> Array:
+		return [["t_under", Vector3(205.0, 11.5, 200.4), 100.0], ["t_beside", Vector3(205.0, 11.5, 203.0), 100.0], ["t_past", Vector3(215.0, 11.5, 200.0), 100.0]]
+	items._land_fall(-1, {"pieces": [], "hinge": Vector3(200.0, 11.5, 200.0), "along": Vector3(1.0, 0.0, 0.0), "length": 10.0, "radius": 0.3, "small": false, "peer": null})
+	var tree_hurt: float = float(items._drops["felling"]["crush"]["health"])
+	check(npc_hurt.size() == 1 and npc_hurt[0][0] == "t_under" and is_equal_approx(float(npc_hurt[0][1]), tree_hurt), "a falling tree hurts the NPC under its trunk only (%s)" % str(npc_hurt))
+	items.npcs_near = Callable()
 
 	print("boulder_fall: %s" % ("PASS" if failures == 0 else "FAIL %d" % failures))
 	quit(1 if failures > 0 else 0)
