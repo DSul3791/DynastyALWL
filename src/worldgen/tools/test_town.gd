@@ -77,8 +77,11 @@ class FakeItems:
 	var trees_left: int = 0
 	var tree_spots: Array = []   # where the next trees stand (else one spot)   # the logger's trees: each felled one leaves the logs crew_take_logs hands out
 
-	func crew_log_fell(seg: Dictionary, _reach: float, _may_cut: Callable) -> Dictionary:
+	var last_log: Array = []   # [tool id, blows] of the last crew_log_fell call
+
+	func crew_log_fell(seg: Dictionary, _reach: float, _may_cut: Callable, tool_id: String = "", blows: float = 1.0) -> Dictionary:
 		seg["chunks"] = {"all": true}   # the flora round the piece is made
+		last_log = [tool_id, blows]
 
 		if trees_left <= 0:
 			return {}
@@ -508,6 +511,16 @@ func _test_routines() -> void:
 		"a log section: 2 trees felled, the 5 sticks to the yard, the 4 seeds planted, then it rests (%d steps, %d planted)" % [steps, fi.planted.size()])
 	var grid_ok: bool = fi.planted.all(func(p): return is_equal_approx(fmod(absf((p[1] as Vector2).x), 4.0), 0.0) and absf((p[1] as Vector2).y) >= 6.0)
 	check(grid_ok, "the seeds go in on the 4 m grid, clear of the road (%s)" % str(fi.planted.map(func(p): return p[1])))
+	# NPC same rules (Dave 23 Dec 2026): the logger chops with the axe this step wore, logging.blows_a_step blows a step.
+	var lj2: Dictionary = t["jobs"][1]
+	town.staff["rt_w"] = {"id": "rt_w", "town": "rt", "role": "worker", "name": "Rolf", "tools": [{"id": "copper_axe", "class": "axe", "uses": 900.0}]}
+	lj2["workers"] = ["rt_w"]
+	lj2["state"] = "working"
+	fi.trees_left = 1
+	town._wear(t, lj2)
+	town._step_job(t, lj2)
+	check(fi.last_log == ["copper_axe", float(town.cfg["logging"]["blows_a_step"])], "the logger's step: his copper axe, 3 blows (%s)" % str(fi.last_log))
+	town.staff.erase("rt_w")
 	t["jobs"][1]["state"] = "done"   # the second section done too
 	town._routines(t)
 	check(str(lj["state"]) == "done" and (t["jobs"] as Array).any(func(j): return str(j["id"]) == "rt_log_fresh1"), "no section left to cut: Pax gives the loggers River Rd")

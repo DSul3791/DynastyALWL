@@ -2512,6 +2512,13 @@ func _step_hand(job: Dictionary) -> Dictionary:
 	return {} if ws.is_empty() else staff.get(str(ws[(int(job.get("wear_i", 1)) - 1 + ws.size()) % ws.size()]), {})
 
 
+# The item id of the tool this step's blow is struck with: the one _wear wore (blow_tool, even when it broke on it), else the worker's own.
+func _blow_tool_id(job: Dictionary) -> String:
+	var id: String = str(job.get("blow_tool", "")) if job.has("blow_tool") else _hand_tool(_step_hand(job), str(job["kind"]))
+	job.erase("blow_tool")
+	return id
+
+
 # The item id of the tool `rec` works an order of `kind` with: his first unbroken tool of its class (the one _wear wears), "" for none.
 func _hand_tool(rec: Dictionary, kind: String) -> String:
 	var cls: String = _tool_class(kind)
@@ -5924,8 +5931,7 @@ func _mine_step(t: Dictionary, job: Dictionary) -> bool:
 
 	var mc: Dictionary = cfg.get("mining", {})
 	var pack: Dictionary = job.get("pack", {})
-	var tool_id: String = str(job.get("blow_tool", "")) if job.has("blow_tool") else _hand_tool(_step_hand(job), str(job["kind"]))
-	job.erase("blow_tool")
+	var tool_id: String = _blow_tool_id(job)
 	var got: Dictionary = items.crew_mine(_seg(job), float(mc.get("reach_m", 30.0)), tool_id)   # one blow with the miner's own pick, by the player's rules (Dave 23 Dec 2026)
 
 	if got.has("wait"):
@@ -6888,10 +6894,15 @@ func _log_step(t: Dictionary, job: Dictionary) -> bool:
 	var a2: Vector2 = Vector2(float(job["a"][0]), float(job["a"][1]))
 	var b2: Vector2 = Vector2(float(job["b"][0]), float(job["b"][1]))
 	var may: Callable = func(info: Dictionary) -> bool: return _may_cut(info) and _in_strip(a2, b2, Vector2(info["position"].x, info["position"].z))
-	var tree: Dictionary = items.crew_log_fell(seg, float(lc.get("strip_m", 120.0)), may)
+	var tree: Dictionary = items.crew_log_fell(seg, float(lc.get("strip_m", 120.0)), may, _blow_tool_id(job), float(lc.get("blows_a_step", 3.0)))   # his own axe, by the player's chop (NPC same rules, Dave 23 Dec 2026)
 
-	if tree.has("listed"):
+	if tree.has("listed") or tree.has("no_tool"):
 		return false   # this step listed the trees round the piece, or looked at many it may not cut: the felling goes on next step
+
+	if tree.has("chopping"):
+		var at_tree: Vector3 = tree["pos"]
+		job["at"] = [snappedf(at_tree.x, 0.1), snappedf(at_tree.z, 0.1)]   # he stands at the tree he chops
+		return false
 
 	if tree.is_empty():
 		if (seg.get("chunks", {}) as Dictionary).is_empty():

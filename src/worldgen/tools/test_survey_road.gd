@@ -296,6 +296,17 @@ func _crew_log() -> void:
 	var second: Dictionary = m.crew_log_fell(seg, 40.0, may)
 	check(not second.is_empty() and is_equal_approx(second["pos"].z, 12.0), "then the next nearest")
 	check(m.crew_log_fell(seg, 40.0, may).is_empty() and standing.has(23), "the food tree stays; no tree left")
+	# NPC same rules (Dave 23 Dec 2026): the logger chops with his own axe by the player's blows (a 0.3 m trunk: 7; a stone axe does 1 a blow).
+	standing[24] = Vector3(30.0, 10.0, 5.0)
+	names[24] = "oak"
+	var seg2: Dictionary = {"a": Vector3(0.0, 10.0, 0.0), "b": Vector3(100.0, 10.0, 0.0)}
+	check(m.crew_log_fell(seg2, 40.0, may, "stick", 3.0).has("no_tool"), "a stick cuts no tree")
+	check(m.crew_log_fell(seg2, 40.0, may, "stone_axe", 3.0).has("listed") and m._chop_needed(m.tree_info.call(Vector2i.ZERO, 24), -1) == 7, "7 blows fell a 0.3 m trunk")
+	var c1: Dictionary = m.crew_log_fell(seg2, 40.0, may, "stone_axe", 3.0)
+	var c2: Dictionary = m.crew_log_fell(seg2, 40.0, may, "stone_axe", 3.0)
+	check(c1.has("chopping") and c2.has("chopping") and standing.has(24), "3 blows a step with a stone axe: still standing after 6 (%s, %s)" % [str(c1), str(c2)])
+	var c3: Dictionary = m.crew_log_fell(seg2, 40.0, may, "stone_axe", 3.0)
+	check(c3.has("pos") and not standing.has(24) and m.crew_log_drop(seg2), "the ninth blow fells it; its logs come down next (%s)" % str(c3))
 
 
 # The town's miners (server_town.gd stage 5): the rock nearest the road piece gives its stones, a river iron rock (ore_only) all iron, and a

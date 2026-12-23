@@ -7762,9 +7762,30 @@ func crew_clear_trees(seg: Dictionary, t: float) -> int:
 # or {} when no tree is left in the chunks listed so far.
 const CREW_LOG_LOOKS := 20   # trees a logger step looks at, at most: each costs a tree_info and the town's strip check
 
-func crew_log_fell(seg: Dictionary, reach: float, may_cut: Callable) -> Dictionary:
+func crew_log_fell(seg: Dictionary, reach: float, may_cut: Callable, tool_id: String = "", blows: float = 1.0) -> Dictionary:
 	if not trees_along.is_valid() or not tree_info.is_valid() or not cut_tree.is_valid():
 		return {}
+
+	var rate: float = _wood_rate(tool_id) * maxf(blows, 0.0) if tool_id != "" else -1.0   # -1: no tool given (an older caller): the tree falls at once
+
+	if rate == 0.0:
+		return {"no_tool": true}   # his tool does not cut wood
+
+	if seg.has("chop"):   # the tree he is at: `blows` more blows with his own axe, by the player's rules (NPC same rules, Dave 23 Dec 2026)
+		var ch: Array = seg["chop"]
+		var cinfo: Dictionary = tree_info.call(ch[0], int(ch[1]))
+
+		if cinfo.is_empty():
+			seg.erase("chop")   # someone else felled it
+			return {"listed": true}
+
+		ch[2] = float(ch[2]) + rate
+
+		if float(ch[2]) < float(_chop_needed(cinfo, -1)) - 0.001:
+			return {"chopping": true, "pos": cinfo["position"]}
+
+		seg.erase("chop")
+		return _crew_log_down(seg, ch[0], int(ch[1]), cinfo)
 
 	if not seg.has("trees"):
 		seg["trees"] = []
@@ -7807,19 +7828,34 @@ func crew_log_fell(seg: Dictionary, reach: float, may_cut: Callable) -> Dictiona
 		if info.is_empty() or NpcCamp.is_camp_tree(info.get("position", Vector3.INF)) or not bool(may_cut.call(info)):
 			continue   # the camp tree never comes down; a food, fruit, nut or magical tree stays
 
-		if not bool(cut_tree.call(tree[0], int(tree[1]))):
-			continue
+		if rate > 0.0 and rate < float(_chop_needed(info, -1)) - 0.001:
+			seg["chop"] = [tree[0], int(tree[1]), rate]   # the first blows; the next steps go on with this tree
+			return {"chopping": true, "pos": info["position"]}
 
-		var at: Vector2 = Vector2(info["position"].x, info["position"].z)
-		var side: Vector2 = Vector2(a.y - b.y, b.x - a.x).normalized()
+		var down: Dictionary = _crew_log_down(seg, tree[0], int(tree[1]), info)
 
-		if side.dot(at - a) < 0.0:
-			side = -side   # it falls away from the road
-
-		seg["drop"] = [info, side, side.dot(at - a)]   # its logs are laid by the next step (crew_log_drop): fell and lay in one step took up to 103 ms (Lane A #2706)
-		return {"pos": info["position"], "height": float(info["height"])}
+		if not down.is_empty():
+			return down
 
 	return {}
+
+
+# The last blow on a town logger's tree: it is cut, and its logs come down away from the road on the next step (crew_log_drop). {} when the
+# tree could not be cut.
+func _crew_log_down(seg: Dictionary, chunk, tree_id: int, info: Dictionary) -> Dictionary:
+	if not bool(cut_tree.call(chunk, tree_id)):
+		return {}
+
+	var a: Vector2 = Vector2(seg["a"].x, seg["a"].z)
+	var b: Vector2 = Vector2(seg["b"].x, seg["b"].z)
+	var at: Vector2 = Vector2(info["position"].x, info["position"].z)
+	var side: Vector2 = Vector2(a.y - b.y, b.x - a.x).normalized()
+
+	if side.dot(at - a) < 0.0:
+		side = -side   # it falls away from the road
+
+	seg["drop"] = [info, side, side.dot(at - a)]   # its logs are laid by the next step (crew_log_drop): fell and lay in one step took up to 103 ms (Lane A #2706)
+	return {"pos": info["position"], "height": float(info["height"])}
 
 
 # The logs of the tree a logger felled last (crew_log_fell) come down, away from the road. False when no tree waits for it. While the ground
@@ -16816,13 +16852,7 @@ func _hit(peer: int, inv, tree_id: int, chunk: Vector2i, held_slot: int) -> void
 
 	chop["msec"] = now
 	_chops[key] = chop
-	var fell: Dictionary = _drops.get("felling", {})   # data/items/drops.json "felling": the blow counts follow the swing time (balance, Dave tunes)
-	var hit_radius: float = float(info["trunk"])
-
-	if bool(fell.get("size_scaled", false)):   # off until Dave says yes (QA card tree-hits-follow-size): the blows follow this tree's own drawn trunk, so a sapling falls in fewer than a giant
-		hit_radius = FellPose.standing_radius(float(info["trunk"]), float(info.get("ref_height", 0.0)), float(info["height"]), bool(info.get("broadleaf", false)))
-
-	var needed: int = maxi(1, int(ceil(float(clampi(int(round(float(fell.get("tree_base", 4.0)) + hit_radius * float(fell.get("tree_per_trunk_m", 30.0)))), int(fell.get("tree_min", 4)), int(fell.get("tree_max", 40)))) / skill_factor(peer, "fell_tree"))))
+	var needed: int = _chop_needed(info, peer)
 
 	hit_number(peer, spot + Vector3(0.0, 1.2, 0.0), HIT_POINTS * float(tool[2]) / float(needed))
 
@@ -17320,14 +17350,37 @@ func _say_hands_full(peer: int, inv) -> bool:
 # The wood tool in hand as [slot, tool class, speed]: an axe, or a pick (the wrong tool: very slow, tears loose sticks and kindling), with
 # drops.json wood_tools speed by its class and material; [] when the held slot is neither (TEST-013).
 func _wood_tool(inv, slot: int) -> Array:
-	var speeds: Dictionary = (_drops.get("wood_tools", {}) as Dictionary).get("speed", {})
-
 	for tool_class in ["axe", "pick"]:
 		if _held_tool(inv, slot, tool_class) >= 0:
-			var speed: float = float((speeds.get(tool_class, {}) as Dictionary).get(str(table.entry(table.id_of(inv.numbers[slot])).get("material", "")), 0.0))
+			var speed: float = _wood_rate(table.id_of(inv.numbers[slot]))
 			return [slot, tool_class, speed] if speed > 0.0 else []
 
 	return []
+
+
+# The work one blow of tool `item_id` does on wood (drops.json wood_tools speed by class and material): a stone axe 1, a better axe more, a
+# pick a little, 0 for anything else. Shared by the player's chop and a town logger's (NPC same rules, Dave 23 Dec 2026).
+func _wood_rate(item_id: String) -> float:
+	var entry: Dictionary = table.entry(item_id)
+	var cls: String = str(entry.get("tool_class", ""))
+
+	if not cls in ["axe", "pick"]:
+		return 0.0
+
+	return float(((_drops.get("wood_tools", {}) as Dictionary).get("speed", {}).get(cls, {}) as Dictionary).get(str(entry.get("material", "")), 0.0))
+
+
+# The blows (wood work) standing tree `info` takes to fall (drops.json felling, by its trunk), for feller `peer` (-1: a town worker, no skill
+# factor yet). Shared by the player's chop and a town logger's.
+func _chop_needed(info: Dictionary, peer: int) -> int:
+	var fell: Dictionary = _drops.get("felling", {})   # data/items/drops.json "felling": the blow counts follow the swing time (balance, Dave tunes)
+	var hit_radius: float = float(info["trunk"])
+
+	if bool(fell.get("size_scaled", false)):   # off until Dave says yes (QA card tree-hits-follow-size): the blows follow this tree's own drawn trunk, so a sapling falls in fewer than a giant
+		hit_radius = FellPose.standing_radius(float(info["trunk"]), float(info.get("ref_height", 0.0)), float(info["height"]), bool(info.get("broadleaf", false)))
+
+	var base: int = clampi(int(round(float(fell.get("tree_base", 4.0)) + hit_radius * float(fell.get("tree_per_trunk_m", 30.0)))), int(fell.get("tree_min", 4)), int(fell.get("tree_max", 40)))
+	return maxi(1, int(ceil(float(base) / (skill_factor(peer, "fell_tree") if peer >= 0 else 1.0))))
 
 
 # What a pick tears loose from wood with every blow (drops.json wood_tools pick_splinters): kindling and thatch, never sticks or wood (Dave 12 Nov 2026).
