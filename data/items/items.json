@@ -10688,8 +10688,10 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"future": true,
-				"value": 80
+				"value": 80,
+				"bag_slots": 12,
+				"bag_takes": "any",
+				"bag_max_kg": 40.0
 			},
 			"wicker_panniers": {
 				"number": 998,

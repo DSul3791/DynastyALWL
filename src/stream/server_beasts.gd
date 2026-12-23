@@ -245,6 +245,8 @@ func sell(peer: int, npc_id: String) -> String:
 	var saddle_kind: String = items.taming.saddle_kind_of(items.taming.state(int(best["tame_bowl"]))["tame"].get(str(best["sp"]), {}))   # G1 riding 2 S2: its own saddle back
 	items.taming.state(int(best["tame_bowl"]))["tame"].get(str(best["sp"]), {}).erase("saddle")   # its riding tack goes back to the seller, not on the ground
 	items.taming.state(int(best["tame_bowl"]))["tame"].get(str(best["sp"]), {}).erase("saddle_kind")
+	var bags: Variant = items.taming.state(int(best["tame_bowl"]))["tame"].get(str(best["sp"]), {}).get("bags", null)   # G1 riding 2 S3: its saddlebags, with what they hold
+	items.taming.state(int(best["tame_bowl"]))["tame"].get(str(best["sp"]), {}).erase("bags")
 	items.taming.state(int(best["tame_bowl"]))["tame"].get(str(best["sp"]), {}).erase("bridle")   # and its Logging bridle (given back below), not dropped too
 	best.erase("saddled")
 	best.erase("saddle_kind")
@@ -264,4 +266,7 @@ func sell(peer: int, npc_id: String) -> String:
 	if saddle:
 		items.taming.give_tack(peer, items.table.number_of(saddle_kind))   # its saddle and bridle too (no room: at the seller's feet)
 		items.taming.give_tack(peer, items.table.number_of(str(items.taming.cfg.get("ride", {}).get("bridle", "leather_bridle"))))
+
+	if bags is Dictionary:
+		items.taming.give_tack(peer, items.taming.saddlebags_number(), bags)   # back to the seller with what they hold (no room: at the feet)
 	return "Sold your %s for %s." % [items.table.sentence_name(items.table.number_of(item_id)), items._coin_words(price)]

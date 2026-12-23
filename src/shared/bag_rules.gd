@@ -79,3 +79,21 @@ static func refusal(table, carry_cfg: Dictionary, rules: Dictionary, bag_number:
 		return "Only small food and medicine go in the bandolier."
 
 	return ""
+
+
+# How many more of `number` (with `item_inst`, a bag's contents counted) fit under the bag's items.json bag_max_kg (G1 riding 2 S3
+# saddlebags: 40 kg, so 12 stacks of ingots are no free wagon). Any number for a bag without one.
+static func kg_room(table, carry_cfg: Dictionary, bag_number: int, inv, number: int, item_inst: Dictionary = {}) -> int:
+	var cap: float = float(table.entry(table.id_of(bag_number)).get("bag_max_kg", 0.0))
+
+	if cap <= 0.0:
+		return 1 << 30
+
+	var held: float = 0.0
+
+	for i in inv.usable:
+		if inv.numbers[i] != 0:
+			held += CarryRules.weight_of(table.id_of(inv.numbers[i]), carry_cfg) * float(inv.counts[i]) + CarryRules.bag_kg(inv.inst_of(i), table, carry_cfg)
+
+	var each: float = maxf(CarryRules.weight_of(table.id_of(number), carry_cfg) + CarryRules.bag_kg(item_inst, table, carry_cfg), 0.001)
+	return maxi(int(floor((cap - held) / each + 0.0001)), 0)
