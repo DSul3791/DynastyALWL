@@ -1248,6 +1248,7 @@ func _ready() -> void:
 	dialogue.amends_owed = func(peer, npc_id): return TownStanding.price(items, peer, items.rep_town_of(str(npc_id))) > 0
 	items.harm_seen = func(at: Vector3): npcs.warn(at, float(items._rep_cfg.get("guard_warn_s", 30.0)))   # the town's guards come to a blow on a townsperson
 	dialogue.inn_room = town_work.inn_room   # the innkeeper rents a bed at the inn (Dave 21 Dec 2026)
+	dialogue.town = town_work   # table games with a townsman seated at the inn: his seat and purse (inn_cards.gd, G17 slice 3b)
 	dialogue.temple = town_work.temple.talk   # the temple keeper's meal and gifts (town_temple.gd)
 	dialogue.sick_talk = town_work.healer.talk   # a sick town person and their cures (town_healer.gd)
 	town_work.add_talk_all()   # the town staff's talk by role (Dave 21 Dec 2026)
@@ -4943,6 +4944,9 @@ func _exit_tree() -> void:
 
 	if map_knowledge != null:
 		map_knowledge.save()
+
+	if dialogue != null:
+		dialogue.settle_tables()   # open table-game hands are played out before the pack and the town purses are saved (inn_cards.gd)
 
 	if items != null:
 		items.note_spots_on_close()   # players still in: where they stand now, not the last 10 s note
