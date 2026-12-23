@@ -2853,7 +2853,9 @@ func _tools_wanted(t: Dictionary) -> Dictionary:
 # needs"). In this order, the first he can do:
 # 0. mend one tool a worker handed in (_mend_step), into the tool store;
 # 1. one tool a worker misses, by its recipe (works.blacksmithy.tools, the iron tier, once the Improved smithy stands and he has its inputs;
-#    else works.blacksmith.tools: class -> item); it goes into the town's tool store (_check_tools);
+#    else works.blacksmith.tools_better, then works.blacksmith.tools: class -> item); it goes into the town's tool store (_check_tools). Tools
+#    and mends use only the town's own metal (Dave 23 Dec 2026: the miners' copper and tin ore, smelted here); Tom buys none for them, and
+#    until there is enough the workers make their own stone tools (_make_own);
 # 2. one batch of a part the building sites wait for (works.blacksmith.makes: nails, hinges, the bronze for them), onto the yard's goods piles;
 # 3. with the smelter: smelt_a_step ore off the yard's piles into ingots (works.smelter.smelt: 1 ore and 1 fuel an ingot, as the smelter's jobs)
 #    while the yard holds fewer than keep_ingots of them;
@@ -2864,7 +2866,7 @@ func _smith_step(t: Dictionary, job: Dictionary) -> bool:
 	var want: Dictionary = _tools_wanted(t)
 	var needs: Array = []
 
-	if _mend_step(t, job, needs):
+	if _mend_step(t, job, []):   # tools: from the town's own ore only, nothing on Tom's buy list (Dave 23 Dec 2026)
 		job.erase("needs")
 		return false
 
@@ -2878,12 +2880,12 @@ func _smith_step(t: Dictionary, job: Dictionary) -> bool:
 			if r.is_empty():
 				continue
 
-			if _smith_part_first(t, job, r, needs if k == 0 else [], int(want[cls])):
+			if _smith_part_first(t, job, r, []):
 				job.erase("needs")
 				return false   # this step made the bronze for it; the tool is the next step
 
-			if not _smith_craft(t, job, r, needs if k == 0 else [], int(want[cls])):
-				continue   # Tom buys for the best tier only; a lower tier is made from what is on hand
+			if not _smith_craft(t, job, r, [], 1):
+				continue   # the best tier he has the town's own metal for (Dave 23 Dec 2026: the miners' copper and tin, smelted here; Tom buys none)
 
 			var tool: Dictionary = items.town_tool(item)
 			var store: Array = t.get("tool_store", [])
@@ -2891,10 +2893,7 @@ func _smith_step(t: Dictionary, job: Dictionary) -> bool:
 			t["tool_store"] = store
 			t["tools_made"] = int(t.get("tools_made", 0)) + 1
 
-			if k == 0 or needs.is_empty():
-				job.erase("needs")
-			else:
-				job["needs"] = needs   # a lower tier made from what is on hand: Tom still buys for the best one (the tin for bronze)
+			job.erase("needs")
 
 			_log(t, "the smith made a %s (%d in the store)" % [item, store.size()])
 			return false

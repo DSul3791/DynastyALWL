@@ -2667,11 +2667,12 @@ func _test_tool_care() -> void:
 	town._smith_step(t, pj)
 	check((t["tool_repair"] as Array).is_empty() and int(t.get("tools_mended", 0)) == 2 and int(pj["stock"]["bronze_ingot"]) == 3,
 		"a worn bronze pick: the smith makes bronze, then mends it with one (%s)" % str(pj["stock"]))
-	var pick_needs: Array = []
+	t["tool_repair"] = []
+	t["tool_store"] = []
 	var none_job: Dictionary = {"id": "tc_smith3", "kind": "smith", "stock": {}, "workers": []}
-	check(not town._smith_part_first(t, none_job, {"needs": [["bronze_ingot", 3], ["stick", 2]], "gives": 1}, pick_needs, 2)
-		and pick_needs.any(func(n): return str(n[0]) == "copper_ingot" and int(n[1]) == 6),
-		"no copper or tin: no bronze; Tom's list gets the copper for 2 picks (%s)" % str(pick_needs))
+	town._smith_step(t, none_job)
+	check(not str(none_job.get("needs", [])).contains("copper_ingot") and not str(none_job.get("needs", [])).contains("tin_ingot") and int(t.get("tools_made", 0)) == 3,
+		"no copper or tin in town: no pick, and Tom buys none for it (Dave 23 Dec 2026: the miners' ore only) (%s)" % str(none_job.get("needs", [])))
 
 # Town trades T2a (Town_Trades_Design.md; Dave 22 Dec 2026: the beach vendors move into town; unlimited overdraft; a trades ledger): Kesska
 # moves in once the gatherer's shop stands, keeps her NPC; her purse goes below zero; the ledger row, the report and town_ledger.csv.
@@ -3682,11 +3683,11 @@ func _init() -> void:
 	var hand: Dictionary = scan_town._hire_role(st, "worker")
 	hand["tools"] = []
 	scan_town._step_job(st, smith_job)
-	check(int(smith_job.get("blocked_day", -1)) >= 0 and not (smith_job.get("needs", []) as Array).is_empty(), "no ingots: the smith lists them for Tom and waits (%s)" % str(smith_job.get("needs")))
-	mill_trade.item_offers = {"copper_ingot": [["durgrim", "copper_ingot", 15, 1]]}
-	st["funds_copper"] = 200
-	scan_town._buy_for_builds(st, 0)
-	check(int(st["funds_copper"]) == 80 and int(smith_job["stock"]["copper_ingot"]) == 8 and not smith_job.has("blocked_day"), "Tom buys 8 copper ingots for 2 axes and 2 hoes (funds %d)" % int(st["funds_copper"]))
+	check(not str(smith_job.get("needs", [])).contains("copper_ingot") and int(st.get("tools_made", 0)) == 0,
+		"no ingots: no tool, and nothing on Tom's list for it (Dave 23 Dec 2026: tools from the miners' ore only) (%s)" % str(smith_job.get("needs")))
+	var stock_now: Dictionary = smith_job.get("stock", {})
+	stock_now["copper_ingot"] = 8   # the town smelter's ingots from the miners' ore
+	smith_job["stock"] = stock_now
 
 	for _n in 5:
 		scan_town._step_job(st, smith_job)
