@@ -165,6 +165,7 @@ const SRC_PICKUP := "pickup"
 const SRC_GATHER := "harvest"
 const SRC_CRAFT := "craft"
 const SRC_REWARD := "quest"
+var _keep_drops: bool = false   # give(): what the pack cannot take never despawns (a cancelled craft's refund; survival audit 22 Dec 2026)
 const SRC_RETURN := "returned"   # handed back, not gathered: a refund, a site taken down, a rock pile unpiled, shovelfuls the ground refused (no goal got: count)
 var _gain_source: String = SRC_PICKUP   # who is adding right now; callers set it around give()
 var _gain_quiet: bool = false        # wearing and taking off gear moves items without gaining any
@@ -1026,6 +1027,10 @@ func peer_left(peer: int) -> void:
 	_wet_wind_told.erase(peer)
 	_carts.peer_left(peer)   # a cart being pulled parks where it is
 	_rafts.peer_left(peer)   # a raft's tiller is let go: its sail furls
+
+	if _sharpening.has(peer) and inventory_of(peer) != null:
+		_credit_sharpen(peer, inventory_of(peer), _sharpening[peer])   # survival audit 22 Dec 2026: the edge is applied step by step, so a quit near the end kept it without the whetstone use
+
 	var key_left: String = str(_peer_key.get(peer, ""))
 	_cold_level.erase(peer)   # survival audit 22 Dec 2026: a new connection on this peer id starts with no cold message level
 	_symptom_in.erase(peer)
@@ -1438,7 +1443,7 @@ func give(peer: int, number: int, count: int, item_inst: Dictionary = {}, item_w
 	if left > 0:
 		# What a craft made and the pack could not take (a 60 kg Water wheel on a bare back) never despawns: the work is never lost (coordinator
 		# 23 Nov 2026, under Dave's "never a ground-item cap"). Other overflow ages as any dropped item.
-		drop_in_world(number, left, _peer_pos.get(peer, Vector3.ZERO), item_wear, CLEARED_LIFETIME_S if was_src == SRC_CRAFT else 0.0, NAN, NAN, "", item_inst)
+		drop_in_world(number, left, _peer_pos.get(peer, Vector3.ZERO), item_wear, CLEARED_LIFETIME_S if was_src == SRC_CRAFT or _keep_drops else 0.0, NAN, NAN, "", item_inst)
 		_say(peer, "%s: %d %s dropped at your feet" % ["Too heavy to carry" if fits < count else "Your pack is full", left, table.in_sentence(table.name_of(number))])
 
 	return count - left
@@ -17316,6 +17321,11 @@ func _deconstruct(peer: int, inv, slot: int) -> void:
 		_credit_sharpen(peer, inv, _sharpening[peer])   # the steps so far did real work
 		_end_sharpen(peer)   # the edge being sharpened is gone
 
+	var craft: int = int((inv.inst[slot] as Dictionary).get("craft", 0))
+
+	if craft > 0:   # a Master smithy +1/+2 piece was made of the scaled needs: they come back (survival audit 22 Dec 2026)
+		recipe = recipe.merged({"needs": SmithingRules.scaled_needs(recipe.get("needs", []), SmithingRules.code(false, craft))}, true)
+
 	var parts: Array = SmithingRules.take_apart(recipe, func(num: int) -> String: return table.id_of(num))
 	var before: Array = _snapshot(inv)
 	inv.clear_slot(slot)
@@ -17473,7 +17483,7 @@ func _sharpen_tick(spent: float) -> void:
 
 		var slot: int = int(job["slot"])
 
-		if inv.numbers[slot] != int(job["number"]) or _is_broken(inv, slot):   # the tool left the slot or broke: on to the next one
+		if slot >= inv.slot_count or inv.numbers[slot] != int(job["number"]) or _is_broken(inv, slot):   # the tool left the slot or broke: on to the next one
 			_credit_sharpen(peer, inv, job)   # the steps so far did real work: no free sharpness by moving the tool
 			_next_sharpen(peer, inv, job)
 			continue
@@ -17510,7 +17520,7 @@ func _sharpen_tick(spent: float) -> void:
 func _sharpen_step(peer: int, inv, job: Dictionary) -> void:
 	var slot: int = int(job["slot"])
 
-	if inv.numbers[slot] != int(job["number"]):
+	if slot >= inv.slot_count or inv.numbers[slot] != int(job["number"]):
 		return
 
 	var share: float = clampf(float(job["done"]) / float(job["need"]), 0.0, 1.0) if float(job["need"]) > 0.0 else 1.0
@@ -20886,6 +20896,25 @@ func _refund_cost(row: Dictionary, it: Dictionary) -> Array:
 	return row.get("cost_was", row["cost"])
 
 
+# A blueprint cost with a repair's needs taken off (each row at least 0).
+func _less_repair(cost: Array, repair: Array) -> Array:
+	var owed: Dictionary = {}
+
+	for need in repair:
+		owed[str(need[0])] = int(owed.get(str(need[0]), 0)) + int(need[1])
+
+	var out: Array = []
+
+	for need in cost:
+		var left: int = maxi(int(need[1]) - int(owed.get(str(need[0]), 0)), 0)
+		owed.erase(str(need[0]))
+
+		if left > 0:
+			out.append([need[0], left])
+
+	return out
+
+
 # Taking a site down gives back everything deposited (100 percent, like any blueprint).
 # The floor under a spot: the foundation top there, else the spot (what another player's piece gives back lands there, not in the air).
 func _floor_under(at: Vector3) -> Vector3:
@@ -21554,7 +21583,12 @@ func _take_down(peer: int, inv, id: int) -> void:
 	elif _blueprint_of_kit.has(str(def["kit"])):   # a blueprint piece gives its materials back, all of them
 		var bp_row: Dictionary = _blueprints[int(_blueprint_of_kit[str(def["kit"])])]
 
-		if not _refund_blueprint(peer, into, bp_row.merged({"cost": _refund_cost(bp_row, it)}, true), true, it["struct"].get("kinds", {})):   # a bridge gives back what its length cost, any other piece what was paid
+		var back: Array = _refund_cost(bp_row, it)
+
+		if _smithies.condition(id) < float(_wear_cfg.get("good_condition", 0.98)):   # survival audit 22 Dec 2026: a worn smithy taken down and set up again came back new; the repair it owes stays behind
+			back = _less_repair(back, BuildingWear.repair_needs(_smithies.repair_cost(back), _smithies.condition(id), float(_wear_cfg.get("repair_share", 0.5))))
+
+		if not _refund_blueprint(peer, into, bp_row.merged({"cost": back}, true), true, it["struct"].get("kinds", {})):   # a bridge gives back what its length cost, any other piece what was paid
 			return
 	elif into.add(table.number_of(str(def["kit"])), 1, int(it.get("wear", 0))) > 0:
 		_say(peer, "Make room in your pack first.")
@@ -29124,8 +29158,20 @@ func _smithy_fuelled(it: Dictionary, def: Dictionary) -> bool:
 	if float(it["struct"].get("fuel_left", 0.0)) > 0.0:
 		return true
 
-	var box = _smithy_box(it)
-	return box != null and box.slot_count > FUEL_SLOT and _is_smithy_fuel(def, box.numbers[FUEL_SLOT]) and box.counts[FUEL_SLOT] > 0 and box.inst[FUEL_SLOT].is_empty()
+	return _smithy_fuel_slot(def, _smithy_box(it)) >= 0
+
+
+# The store slot that holds the next plain fuel unit, -1 when none: the fuel slot first, else any other slot (survival audit 22 Dec 2026: a
+# second fuel kind, Charcoal after Coal, goes past the fuel slot, and the fuel slot refuses a drag, so the smithy stopped with fuel in its store).
+func _smithy_fuel_slot(def: Dictionary, box) -> int:
+	if box == null:
+		return -1
+
+	for i in range(FUEL_SLOT, box.slot_count):
+		if _is_smithy_fuel(def, box.numbers[i]) and box.counts[i] > 0 and box.inst[i].is_empty():
+			return i
+
+	return -1
 
 
 # Puts `amount` of `number` into a smithy's store: its fuel into the fuel slot first (one stack) and the rest after it, anything else never
@@ -29178,8 +29224,9 @@ func _smithy_burn(id: int, spent: float) -> bool:
 
 	while left <= 0.0:
 		var box = _smithy_box(it)
+		var slot: int = _smithy_fuel_slot(def, box)
 
-		if box == null or not _is_smithy_fuel(def, box.numbers[FUEL_SLOT]) or box.counts[FUEL_SLOT] <= 0:
+		if slot < 0:
 			it["struct"].erase("fuel_left")
 			_smithies.burning.erase(id)
 
@@ -29188,7 +29235,7 @@ func _smithy_burn(id: int, spent: float) -> bool:
 
 			return false
 
-		box.take_from_slot(FUEL_SLOT, 1)
+		box.take_from_slot(slot, 1)
 		_push_box(id, box)
 		left += float(def.get("fuel_craft_s", 1800.0))
 
@@ -38033,6 +38080,7 @@ func _refund_entry(peer: int, entry: Array) -> void:
 	# The entry keeps its own ingredient list, so a refund works even if the recipe is later removed or renumbered.
 	var was_src: String = _gain_source
 	_gain_source = SRC_RETURN   # given back, not gathered (goal got: counter)
+	_keep_drops = true   # materials taken from chests and the ground come back to the pack: what does not fit lies at the feet and stays
 
 	for need in entry[2]:
 		var left: int = int(need[1]) * int(entry[1])
@@ -38055,6 +38103,7 @@ func _refund_entry(peer: int, entry: Array) -> void:
 
 		give(peer, _refund_number(int(need[0])), left)   # a group ingredient gives back its lowest member, as a taken-down piece does
 
+	_keep_drops = false
 	_gain_source = was_src
 
 
@@ -38451,9 +38500,10 @@ func _craft_tick(spent: float) -> void:
 			if wears_tool != "" and not free_entry:
 				_wear_slot(peer, inv, _craft_tool_slot(inv, wears_tool), "craft")
 
-			practice(peer, "craft", clampf(float(recipe.get("craft_s", 3.0)) / 3.0, 0.3, 2.0))   # a long craft teaches more than a quick one
+			if not free_entry:   # an admin-mode craft teaches nothing either (survival audit 22 Dec 2026)
+				practice(peer, "craft", clampf(float(recipe.get("craft_s", 3.0)) / 3.0, 0.3, 2.0))   # a long craft teaches more than a quick one
 
-			if _is_dish(recipe):
+			if _is_dish(recipe) and not free_entry:
 				practice(peer, "cook", clampf(float(recipe.get("craft_s", 3.0)) / 3.0, 0.3, 2.0))   # and a dish teaches Cooking (R-SKILLS)
 			head[1] = int(head[1]) - times
 
