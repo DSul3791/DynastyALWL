@@ -1,0 +1,89 @@
+{
+	"files": {
+		"scenes/terrain_client/terrain_client.gd": {
+			"free": 1
+		},
+		"src/client/building_look.gd": {
+			"seed": 1
+		},
+		"src/client/character/body_generator.gd": {
+			"len": 1
+		},
+		"src/client/character/motion_proto.gd": {
+			"tr": 1
+		},
+		"src/client/held_item.gd": {
+			"free": 1
+		},
+		"src/client/inventory_view.gd": {
+			"free": 1
+		},
+		"src/client/robot_goals.gd": {
+			"free": 1
+		},
+		"src/client/water_sounds.gd": {
+			"free": 1
+		},
+		"src/flora/tree_builder.gd": {
+			"len": 1,
+			"remap": 2
+		},
+		"src/server/robot_audit.gd": {
+			"free": 1
+		},
+		"src/shared/carry_rules.gd": {
+			"free": 1
+		},
+		"src/shared/inventory.gd": {
+			"free": 1
+		},
+		"src/stream/server_items.gd": {
+			"free": 3
+		},
+		"src/stream/server_town.gd": {
+			"free": 4
+		},
+		"src/stream/town_trades.gd": {
+			"free": 1
+		},
+		"src/stream/tunnel_stability.gd": {
+			"free": 1,
+			"sign": 1
+		},
+		"src/stream/tunnel_watch.gd": {
+			"seed": 1
+		},
+		"src/worldgen/tools/test_animal_walls.gd": {
+			"free": 1
+		},
+		"src/worldgen/tools/test_fire_fuel_tiers.gd": {
+			"round": 1
+		},
+		"src/worldgen/tools/test_fire_store.gd": {
+			"round": 1
+		},
+		"src/worldgen/tools/test_persistence_drills.gd": {
+			"log": 1
+		},
+		"src/worldgen/tools/test_playability_bot.gd": {
+			"round": 1
+		},
+		"src/worldgen/tools/test_server_items.gd": {
+			"load": 1,
+			"tr": 1
+		},
+		"src/worldgen/tools/test_smithy_repair.gd": {
+			"free": 1
+		},
+		"src/worldgen/tools/test_town.gd": {
+			"free": 1
+		},
+		"src/worldgen/tools/test_wolf_traps.gd": {
+			"free": 1
+		},
+		"src/worldgen/tools/test_wolves.gd": {
+			"round": 1
+		}
+	},
+	"note": "check_lessons L3 (lessons loop 23 Dec 2026): local names in GDScript that shadow a built-in function or Object method, as they stood on NPCs_Useful_Branch b03a769c. They stood in the base while the Godot warnings baseline was 355. A count may fall (rename one, then lower it here); it may never rise."
+}

@@ -63,6 +63,34 @@ for rel, shared in tables:
     if isinstance(nxt, int) and top > 0 and nxt <= top:
         fail("L2", "%s next_number is %s but the highest number is %d (set it to %d)" % (rel, nxt, top, top + 1))
 
+# L3. a local name (var, const, for) that shadows a built-in function or an Object method: Godot adds a warning (SHADOWED_GLOBAL_IDENTIFIER and
+# like it) and the count goes over the baseline. Seen in 10 PRs in the week to 23 Dec 2026 (tr, ease, tan, round, snapped...). Counted per file
+# and name against tools/lessons_shadow_baseline.json: a count may fall, never rise.
+import re
+SHADOW_NAMES = set("""abs absf absi acos acosh angle_difference asin asinh atan atan2 atanh bezier_derivative bezier_interpolate bytes_to_var ceil ceilf ceili clamp clampf clampi cos cosh cubic_interpolate db_to_linear deg_to_rad ease error_string exp floor floorf floori fmod fposmod hash instance_from_id inverse_lerp is_equal_approx is_finite is_inf is_instance_valid is_nan is_same is_zero_approx lerp lerp_angle lerpf linear_to_db log max maxf maxi min minf mini move_toward nearest_po2 pingpong posmod pow print randf randi range remap rotate_toward round roundf roundi seed sign signf signi sin sinh smoothstep snapped sqrt step_decimals str tan tanh type_convert typeof weakref wrap wrapf wrapi char len load preload print_debug convert""".split()) | {"tr", "tr_n", "get", "set", "call", "emit_signal", "connect", "free", "notification"}
+shadow_pat = re.compile(r"^\s+(?:var|const)\s+([A-Za-z_]\w*)|^\s+for\s+([A-Za-z_]\w*)\s+in\b")
+shadow_base = json.load(open(ROOT / "tools" / "lessons_shadow_baseline.json", encoding="utf-8"))["files"]
+for top in ("src", "scenes"):
+    for gd in sorted((ROOT / top).rglob("*.gd")):
+        counts = {}
+        for line in gd.read_text(encoding="utf-8", errors="ignore").splitlines():
+            m = shadow_pat.match(line)
+            if m and (m.group(1) or m.group(2)) in SHADOW_NAMES:
+                n = m.group(1) or m.group(2)
+                counts[n] = counts.get(n, 0) + 1
+        rel = gd.relative_to(ROOT).as_posix()
+        for n, c in counts.items():
+            if c > shadow_base.get(rel, {}).get(n, 0):
+                fail("L3", "%s: a local named \"%s\" shadows a built-in (Godot warns); rename it" % (rel, n))
+
+
+# L4. a new server-only script not listed in the export filter (the client pack would carry it, export_check red on the base): #2857 after
+# #2848, #2889 after #2877, and two more in the week to 23 Dec 2026. export_check ran only in the CI merge-check; now also before the push.
+exp = subprocess.run([sys.executable, "-I", str(ROOT / "tools" / "export_check.py")], cwd=ROOT, capture_output=True, text=True)
+if exp.returncode != 0:
+    fail("L4", "tools/export_check.py fails (fix with: python3 tools/export_check.py --write):\n" + exp.stdout.strip()[-1500:])
+
+
 if fails:
     print("\n".join(fails))
     print("check_lessons: %d known mistake(s); see docs/ai-team/LESSONS.md" % len(fails))
