@@ -114,7 +114,7 @@ The rebuild makes these places real: marsh, swamp, fen and bog by cause, tarns, 
 
 | Dweller | Where | Verbs | Notes |
 |---|---|---|---|
-| Bear | Spring cave den | A, H | Hibernates. Fire or a torch keeps it off a player even at its den, unless it is cornered there (`RULINGS.md` R-ANIMAL-FIRE; the cornered exception is not yet built). |
+| Bear | Spring cave den | A, H | Hibernates. Fire or a torch keeps it off a player even at its den, unless it is cornered there (`RULINGS.md` R-ANIMAL-FIRE; the cornered exception was built 22 Dec 2026, #2917). |
 | Goblins | Dry offshoot den | A, Study | [Existing] groups of 2-5, nocturnal, skittish, steal from the dark. |
 | Bats | Any deep dry cave, out at dusk | D, Ally | [Proposal G-08] A dusk emergence: a free spectacle and a clue that the cave is deep and has a second opening. |
 | Glowworm ceilings | Wet chambers | D | [Proposal] Real; the one light in a truly dark cave. |

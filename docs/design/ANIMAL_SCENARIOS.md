@@ -26,7 +26,7 @@ Earlier work this builds on, not replaced: the temperament table and hunters (`A
 
 ## Rules every animal keeps (standing rulings)
 
-1. **Fire keeps everything away from players** (Dave, 25 Nov 2026). See "Fire" below. It beats hunger, young and dens, but not cornering (Dave 22 Dec 2026: a cornered animal may attack the torch; not yet built): by
+1. **Fire keeps everything away from players** (Dave, 25 Nov 2026). See "Fire" below. It beats hunger, young and dens, but not cornering (Dave 22 Dec 2026: a cornered animal may attack the torch; built 22 Dec 2026, #2917): by
    Dave's standing rule "newer rules override older ideas" (23 Nov 2026) it replaces the older den rulings of 6 and 8 Nov (see "Fire").
 2. Animals **stare before fleeing** and **warn before attacking** (growl, huff, stamp; Dave 23 Nov 2026).
 3. No teleporting, sliding or passing through players; every animal can be hit; each model uses **its own** moves and attacks (Dave's
@@ -53,10 +53,10 @@ them. An animal inside one bolts away; none wanders in; none charges or stalks a
 | Torch or lantern carried, lit | 9 m | `server_items.gd` TORCH_PROTECT_M |
 | Standing torch, torch post, pillar, iron stand (lit) | 8 m | `data/items/structures.json` protect_m |
 
-One exception (Dave 22 Dec 2026, `RULINGS.md` R-ANIMAL-FIRE): a cornered animal, backed into a corner with no way out but past the player (a den, a cave's dead end), turns aggressive; that can override its fear of the torch, and it may attack the torch. Otherwise no den, mother or pup den lets an animal into a fire's or torch's light. The cornered exception is not yet built in the code.
+One exception (Dave 22 Dec 2026, `RULINGS.md` R-ANIMAL-FIRE): a cornered animal, backed into a corner with no way out but past the player (a den, a cave's dead end), turns aggressive; that can override its fear of the torch, and it may attack the torch. Otherwise no den, mother or pup den lets an animal into a fire's or torch's light. Built 22 Dec 2026 (#2917): `server_big_game.cornered()` (no way out in `_flee_target`, a pit-held blow) and the den room in `server_goblins._step_cave`. One blocked step in open ground, or a chase, is not a corner.
 
 Real animals: most wild mammals avoid fire and smoke, and people at a camp. Food-conditioned bears and wolves do walk into camps for
-food (NPS, bear.org), and fire alone does not stop a determined predator. Dave's rule wins: in our game a lit fire holds, except against a cornered animal (22 Dec 2026, not yet built).
+food (NPS, bear.org), and fire alone does not stop a determined predator. Dave's rule wins: in our game a lit fire holds, except against a cornered animal (22 Dec 2026, built 22 Dec 2026, #2917).
 
 In our game (recommended):
 - Keep today's radii. They scale with the fire's size, which is easy to learn.
