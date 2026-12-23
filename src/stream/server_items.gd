@@ -11,6 +11,7 @@ extends RefCounted
 const FlameRules := preload("res://src/shared/flame_rules.gd")
 const RoomSmoke := preload("res://src/shared/room_smoke.gd")   # smoke fills a closed room (QA #172)
 const MineSites := preload("res://src/worldgen/runtime/mine_sites.gd")   # what an abandoned mine left behind (cave scatter kind 2)
+const HeirloomRules := preload("res://src/shared/heirloom_rules.gd")   # G5 slice 3: the heirloom piece an old hoard or old remains can hold
 const WaterFlowScript := preload("res://src/stream/water_flow.gd")
 const ShoreRules := preload("res://src/shared/shore_rules.gd")
 const BoulderWear := preload("res://src/shared/boulder_wear.gd")
@@ -16240,6 +16241,10 @@ func _lay_out_cave_items(cell: Vector2i, cell_m: float, cfg: Dictionary) -> void
 		if int(spots[n * 5 + 3]) == 2 and int(spots[n * 5 + 4]) == MineSites.LEFTOVERS.find("copper_pickaxe"):
 			_hoard_lay(str(key), Vector3(spots[n * 5], spots[n * 5 + 1], spots[n * 5 + 2]))   # the mine's old chest beside its far end's pickaxe (G5), the pickaxe taken or not
 
+		if int(spots[n * 5 + 3]) == 3:
+			_hoard_lay(str(key), Vector3(spots[n * 5], spots[n * 5 + 1], spots[n * 5 + 2]), "old_remains")   # a bear cave's old remains at its den (G5 slice 3)
+			continue
+
 		if _taken.has(key):
 			continue
 
@@ -16282,8 +16287,9 @@ const HOARD_OFF_M := 1.2      # the chest stands this far from the pickaxe, on c
 var _hoards: Dictionary = {}  # str(the old chest's uid) -> {"coins": copper for the next opener, "fills", "opened": game s of the first opening since the last fill}; world_items.json "hoards"
 
 
-func _hoard_lay(hkey: String, pick: Vector3) -> void:
-	var def: Dictionary = _structures.get("old_chest", {})
+# kind "old_remains" (G5 slice 3): a bear cave's old remains, laid at the den spot itself (`pick`), filled once (refill_days 0).
+func _hoard_lay(hkey: String, pick: Vector3, kind: String = "old_chest") -> void:
+	var def: Dictionary = _structures.get(kind, {})
 
 	if def.is_empty():
 		return
@@ -16291,19 +16297,19 @@ func _hoard_lay(hkey: String, pick: Vector3) -> void:
 	for id in _ids_near(pick, HOARD_FIND_M + 1.0):
 		var it: Dictionary = _items.get(id, {})
 
-		if str(it.get("struct", {}).get("kind", "")) == "old_chest" and Vector2(it["pos"].x - pick.x, it["pos"].z - pick.z).length() <= HOARD_FIND_M:
+		if str(it.get("struct", {}).get("kind", "")) == kind and Vector2(it["pos"].x - pick.x, it["pos"].z - pick.z).length() <= HOARD_FIND_M:
 			return   # laid before (a saved piece)
 
-	var spot: Vector3 = _hoard_spot(pick)
+	var spot: Vector3 = _hoard_spot(pick) if kind == "old_chest" else pick
 
 	if not spot.is_finite():
 		return
 
 	var uid: int = _next_uid
 	_next_uid += 1
-	_chests[uid] = _new_store("old_chest")
+	_chests[uid] = _new_store(kind)
 	var entry: Dictionary = {"number": table.number_of(str(def.get("item", "chest"))), "count": 1, "pos": spot, "left": 1.0e9,
-		"struct": {"kind": "old_chest", "yaw": float(posmod(hash(hkey), 360)), "uid": uid}}
+		"struct": {"kind": kind, "yaw": float(posmod(hash(hkey), 360)), "uid": uid}}
 	var id: int = _next_id
 	_next_id += 1
 	_items[id] = entry
@@ -16340,7 +16346,8 @@ func _hoard_spot(pick: Vector3) -> Vector3:
 	return Vector3.INF
 
 
-# Fills hoard `id` anew from old_chest.hoard: what is left in it goes, the loot and copper of this fill (by the hoard key and fill count) come in.
+# Fills hoard `id` anew from its structure row's hoard (old_chest, old_remains): what is left in it goes, the loot and copper of this fill (by
+# the hoard key and fill count) come in, and at the row's heirloom chance one heirloom piece (HeirloomRules: tier by the place, G5 slice 3).
 func _hoard_fill(id: int) -> void:
 	var uid: int = int(_items.get(id, {}).get("struct", {}).get("uid", -1))
 	var hkey: String = str(uid)
@@ -16349,7 +16356,7 @@ func _hoard_fill(id: int) -> void:
 	if box == null:
 		return
 
-	var h: Dictionary = _structures.get("old_chest", {}).get("hoard", {})
+	var h: Dictionary = _structures.get(str(_items[id]["struct"].get("kind", "old_chest")), {}).get("hoard", {})
 	var rec: Dictionary = _hoards.get(hkey, {})
 	var fills: int = int(rec.get("fills", 0))
 
@@ -16366,6 +16373,14 @@ func _hoard_fill(id: int) -> void:
 		if count > 0 and table.number_of(str(row[0])) > 0:
 			box.add(table.number_of(str(row[0])), count)
 
+	if float(posmod(hash("%s:%d:heirloom" % [hkey, fills]), 1000)) < 1000.0 * float(h.get("heirloom", 0.0)):   # luck-exempt: the same
+		var at: Vector3 = _items[id]["pos"]
+		var heir: Array = HeirloomRules.pick("%s:%d" % [hkey, fills], HeirloomRules.tier_at(at.x, at.z))
+		var heir_number: int = table.number_of(str(heir[0]))
+
+		if heir_number > 0:
+			box.add(heir_number, 1, 0, SmithingRules.with_quality(table.entry(str(heir[0])), {}, int(heir[1])))
+
 	var coins: Array = h.get("coins", [0, 0])
 	rec["coins"] = int(coins[0]) + posmod(hash("%s:%d:coins" % [hkey, fills]), int(coins[1]) - int(coins[0]) + 1)   # luck-exempt: the same
 	rec["fills"] = fills + 1
@@ -16377,10 +16392,10 @@ func _hoard_fill(id: int) -> void:
 # On every opening of an old chest: filled again once refill_days have passed since its first opening.
 func _hoard_catch_up(id: int, box) -> void:
 	var rec: Dictionary = _hoards.get(str(_items[id]["struct"].get("uid", -1)), {})
-	var days: float = float(_structures.get("old_chest", {}).get("hoard", {}).get("refill_days", 7.0))
+	var days: float = float(_structures.get(str(_items[id]["struct"].get("kind", "old_chest")), {}).get("hoard", {}).get("refill_days", 7.0))
 	var now_s: float = float(game_seconds.call()) if game_seconds.is_valid() else 0.0
 
-	if rec.has("opened") and now_s >= float(rec["opened"]) + days * 86400.0:
+	if days > 0.0 and rec.has("opened") and now_s >= float(rec["opened"]) + days * 86400.0:
 		_hoard_fill(id)
 		_push_box(id, box)
 
@@ -16398,7 +16413,7 @@ func _hoard_opened(peer: int, id: int) -> void:
 		for pair in purse_breakdown(int(rec["coins"])):
 			_add_coin(peer, str(pair[0]), int(pair[1]), "pickup")
 
-		_say(peer, "An old miner's hoard: %s in the chest." % _coin_words(int(rec["coins"])))
+		_say(peer, str(_structures.get(str(_items[id]["struct"].get("kind", "old_chest")), {}).get("hoard", {}).get("say", "An old miner's hoard: %s in the chest.")) % _coin_words(int(rec["coins"])))
 		rec["coins"] = 0
 
 	if not rec.has("opened"):
@@ -27807,6 +27822,9 @@ func _unix() -> float:
 
 
 func _remains_age(it: Dictionary) -> float:
+	if str(it["struct"]["kind"]) == "old_remains":
+		return 1.0   # a bear cave's old remains (G5 slice 3): long dead, drawn as the oldest bones
+
 	if str(it["struct"]["kind"]) != "remains":
 		return 0.0
 
