@@ -66,7 +66,8 @@ func residents_needed(t: Dictionary) -> int:
 
 
 # Plan rule 7, the settler hire: True on the pay day when a worker should be hired for room alone. A bed was free on settler_days pay days
-# in a row (this one too), the town is a hamlet or more, and the next stage still needs residents. The caller checks the funds, hires and calls settled().
+# in a row (this one too), the town is a hamlet or more, and the next stage still needs residents. The caller checks the funds, hires and calls
+# settled(); while the funds are short the wait keeps counting, so the hire comes on the first pay day with funds. No free bed: it starts again.
 func settler_due(t: Dictionary, bed_free: bool) -> bool:
 	if int(t.get("stage", 0)) < 1 or not bed_free or residents(t) >= residents_needed(t):   # from the hamlet on: the early crew grows by its work
 		t.erase("settler_wait")
