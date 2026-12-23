@@ -730,8 +730,6 @@ func _test_gather() -> void:
 	town.towns.erase(t)
 	clock = was_clock
 
-
-# A town walker in a pocket open away from its goal walks out and round it (Lane A #2738: the sawyer stood all night at the sawmill), never jumps.
 	# NPC same rules (Dave 23 Dec 2026: no free materials): a worker with no stone axe and no goods for one gathers a stone, a stick and plant
 	# fibre by hand onto the piles by the fire, makes his two stone axes (1 stone, 1 stick, 2 twine of 3 fibre each), then gathers no more.
 	var own_town = _make()[0]
@@ -767,7 +765,17 @@ func _test_gather() -> void:
 	var left_n: int = own_items.loose.size()
 	check(own_town.tools_of(orec, "axe") == 2 and not orec.has("own_fetch"), "he gathered by hand and made his two stone axes (%d axes, %d passes)" % [own_town.tools_of(orec, "axe"), trips_n])
 	check(own_town._own_gather(ot, orec, onpc).is_empty() and own_items.loose.size() == left_n, "with his axes made he gathers no more")
+	check(own_items.taken == 16, "every good came off the ground by hand: 2 stone, 2 sticks, 12 fibre (%d taken)" % own_items.taken)
+	orec["tools"] = (orec["tools"] as Array).filter(func(tool): return str(tool["class"]) != "axe")
+	own_items.loose.clear()
+	own_town._tools_now(orec)
+	own_town._find_frame = -1
+	own_town._own_gather(ot, orec, onpc)
+	check(not orec.has("own_fetch") and int(orec.get("own_none_day", -1)) == own_town._day(own_town._now()) and own_town.tools_of(orec, "axe") == 0,
+		"no stone within reach: he stops for the day and makes no axe (%s)" % str(orec.get("own_fetch", "")))
 
+
+# A town walker in a pocket open away from its goal walks out and round it (Lane A #2738: the sawyer stood all night at the sawmill), never jumps.
 func _test_walk_round() -> void:
 	var npcs = NpcsScript.new()
 	npcs.setup("")

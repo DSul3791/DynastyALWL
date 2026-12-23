@@ -2702,12 +2702,15 @@ func _own_short(t: Dictionary, rec: Dictionary) -> String:
 	var start: Dictionary = cfg.get("tools", {}).get("start", {})
 	var short: String = ""
 
+	var smithy: bool = (t.get("works", []) as Array).has("blacksmith")
+
 	for cls in _role_classes(str(rec["role"])):
-		while short == "" and tools_of(rec, cls) < int(cfg.get("tools", {}).get("keep", 2)) and str(start.get(cls, "")) != "":
+		while tools_of(rec, cls) < int(cfg.get("tools", {}).get("keep", 2)) and str(start.get(cls, "")) != "" and not (smithy and tools_of(rec, cls) > 0):   # with a smithy the second comes from the smith (_check_tools)
 			var lack: String = _make_own(t, rec, cls, str(start[cls]))
 
 			if lack != "":
-				short = lack
+				short = lack if short == "" else short
+				break   # this class waits for the goods; the next class may be made now
 
 	return short
 
@@ -2737,16 +2740,18 @@ func _own_gather(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var want: String = ""
 
 	if not on_trip:
-		var was: String = str(rec.get("own_fetch", ""))
+		var was: String = str(kit.get("logged", ""))
 		rec.erase("own_fetch")
 		_own_want(t, rec, _own_short(t, rec))
 
 		if not rec.has("own_fetch"):
+			kit.erase("logged")
 			return {}   # made, or nothing he can gather: on to work
 
 		want = str(rec["own_fetch"])
 
 		if want != was:
+			kit["logged"] = want
 			_log(t, "%s goes to gather %s for %s stone tools" % [str(rec["name"]), want, "her" if is_woman(rec) else "his"])
 
 	var trip: Dictionary = _gather_hand(t, rec, npc, kit, want)
