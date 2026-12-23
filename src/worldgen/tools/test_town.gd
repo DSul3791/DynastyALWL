@@ -3277,6 +3277,19 @@ func _init() -> void:
 	town.staff.erase("rw2")
 	kitchen.offers = {"axe": [["ithren", "copper_axe", 55, 1800, 42], ["hob", "stone_axe", 14, 900, 11]]}
 	var funds_was: int = int(town.towns[0]["funds_copper"])
+	# NPC same rules (Dave 23 Dec 2026: no free materials): a stone axe takes its stone, stick and twine off the town's stock.
+	var kit_items: FakeItems = FakeItems.new()   # its recipes: a stone axe of 1 stone, 1 stick, 2 twine; its crates hold the stock
+	town.items = kit_items
+	var crates_was: Dictionary = town.towns[0].get("crates", {})
+	town.towns[0]["crates"] = {"stone": 91, "stick": 92, "twine": 93}
+	kit_items.stores[91] = {"stone": 0}
+	kit_items.stores[92] = {"stick": 0}
+	kit_items.stores[93] = {"twine": 0}
+	var axes_was: int = town.tools_of(w, "axe")
+	check(not town._make_own(town.towns[0], w, "axe", "stone_axe") and town.tools_of(w, "axe") == axes_was, "no stone, stick or twine in stock: he makes no stone axe")
+	kit_items.stores[91] = {"stone": 9}
+	kit_items.stores[92] = {"stick": 9}
+	kit_items.stores[93] = {"twine": 18}
 	w["purse"] = 60
 	town._check_tools(town.towns[0], w)
 	check(town.tools_of(w, "axe") == 2 and int(w["purse"]) == 5 and kitchen.tools_sold == 1 and int(town.towns[0]["funds_copper"]) == funds_was, "purse 60: he buys one copper axe (55, the highest tier) himself, then makes his own stone axe; the town pays nothing (%d axes, purse %d)" % [town.tools_of(w, "axe"), int(w["purse"])])
@@ -3287,6 +3300,12 @@ func _init() -> void:
 	w["purse"] = 0
 	town._check_tools(town.towns[0], w)
 	check(town.tools_of(w, "axe") == 2 and kitchen.tools_sold == 1, "no savings: he makes two stone axes; nobody buys one")
+	var used_stone: int = 9 - int(kit_items.stores[91]["stone"])
+	check(used_stone >= 2 and 9 - int(kit_items.stores[92]["stick"]) == used_stone and 18 - int(kit_items.stores[93]["twine"]) == 2 * used_stone,
+		"each stone axe took 1 stone, 1 stick and 2 twine off the stock (%s)" % str([kit_items.stores[91], kit_items.stores[92], kit_items.stores[93]]))
+	town.towns[0]["crates"] = crates_was
+	town.items = road_items
+	w.erase("own_fetch")
 	w["purse"] = 70
 	town._spend_savings(town.towns[0], w)
 	var ids: Array = (w["tools"] as Array).filter(func(tool): return float(tool["uses"]) > 0.0).map(func(tool): return str(tool["id"]))
