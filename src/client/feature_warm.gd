@@ -56,6 +56,7 @@ var _model_path: String = ""
 var _models_read: int = 0
 var _models_done: bool = false
 var _models_msec: int = 0
+var _model_since: int = 0              # when the file now read was asked for
 var _npc_done: bool = false            # the stand-in NPC body is made (or cannot be: no body file, headless)
 var _npc_view: Node3D                  # a stand-in NPC view: its _ready starts the NPC body and hair files
 var _box: MeshInstance3D
@@ -234,6 +235,21 @@ func _model_step() -> void:
 			if packed != null:
 				ModelFiles.remember(_model_file, packed)
 				_models_read += 1
+				# One copy made and drawn here (#2791 Lane A febbeeb8: with the file read, the first log_bench still took "model 1246 ms",
+				# pipelines built: mesh 9, in a world frame): its first copy's work and its meshes' pipelines are done behind the Joining window.
+				var t_copy: int = Time.get_ticks_msec()
+				var copy: Node = packed.instantiate()
+
+				if copy is Node3D:
+					(copy as Node3D).position = Vector3(-1.5 + 1.5 * float(_models_read % 3), -0.5, -5.0)
+					add_child(copy)
+					visible = true   # drawn at least once: the next file is asked for next frame
+				elif copy != null:
+					copy.free()
+
+				FreezeWatchScript.printer.line("Terrain client: feature warm: model %s read in %d ms, first copy made in %d ms" % [_model_file, t_copy - _model_since, Time.get_ticks_msec() - t_copy])
+				_model_path = ""
+				return
 
 		_model_path = ""
 
@@ -248,6 +264,7 @@ func _model_step() -> void:
 		if ResourceLoader.load_threaded_request(path, "", false) == OK:
 			_model_file = file
 			_model_path = path
+			_model_since = Time.get_ticks_msec()
 			return
 
 	_models_done = true
