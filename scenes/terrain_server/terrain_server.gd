@@ -1124,7 +1124,7 @@ func _ready() -> void:
 		var now: int = Time.get_ticks_msec()   # lag (server_items.shot_lag): the animals are taken where the shooter sees them at this moment
 		var seen_at: int = now - int(lag[0]) if lag.size() == 2 else -1
 		var present_at: int = now - int(lag[1]) if lag.size() == 2 and int(lag[1]) >= 0 else -1
-		var found: Dictionary = animals.target_on_segment(from, to, 0.6, 0.5, seen_at, present_at)
+		var found: Dictionary = animals.target_on_segment(from, to, 0.6, 0.5, seen_at, present_at, int(shooter))
 
 		if found.is_empty():
 			return {}
@@ -1170,7 +1170,7 @@ func _ready() -> void:
 			member = ""   # a tribe member behind a wall is out of reach of the blow, as an animal is (server_animals.target_along)
 
 		var seen: Array = items.strike_seen.get(peer, [-1, -1])   # protocol 155: judged where the player saw the animals, at most rewind_max_ms back
-		var target: int = animals.target_along(origin, dir, reach, int(seen[0]), int(seen[1]))
+		var target: int = animals.target_along(origin, dir, reach, int(seen[0]), int(seen[1]), int(peer))
 		var member_d: float = Vector2(npcs.npcs[member]["pos"].x - origin.x, npcs.npcs[member]["pos"].z - origin.z).length() if member != "" else INF
 		var animal_d: float = Vector2(animals.animals[target]["pos"].x - origin.x, animals.animals[target]["pos"].z - origin.z).length() - AnimalContact.body_m(str(animals.animals[target]["sp"])) if target != 0 else INF   # to its body, as target_along
 
@@ -1201,7 +1201,7 @@ func _ready() -> void:
 		var points: Array = []
 
 		for way in ways:
-			var target: int = animals.target_along(origin, way, reach, int(seen[0]), int(seen[1]))
+			var target: int = animals.target_along(origin, way, reach, int(seen[0]), int(seen[1]), int(peer))
 
 			if target == 0 or struck.has(target) or not animals.animals.has(target):
 				continue
@@ -1352,6 +1352,19 @@ func _ready() -> void:
 	bandits.flush_world = func(): items.save()
 	animals.big_game.struck = func(struck_animal, struck_peer, struck_result): bandits.struck(struck_animal, struck_peer, struck_result)   # a landed charge (it changes nothing about the blow)
 	bandits.goal_event = func(bandit_peer, bandit_event): items._goal_event(bandit_peer, bandit_event)   # the goals "Take a bandit from his camp at night" and "Pay a bandit's toll"
+	town_work.caravan.watch = func(cv_a, cv_b, cv_reach): return bandits.wagon_watch(cv_a, cv_b, cv_reach)   # Caravan guard (town_caravan.gd)
+	town_work.caravan.toll = func(cv_peer, cv_cell, cv_copper, cv_done): return bandits.wagon_toll(cv_peer, cv_cell, cv_copper, cv_done)
+	town_work.caravan.stash = func(cv_cell, cv_pieces): bandits.wagon_stash(cv_cell, cv_pieces)
+	town_work.caravan.pos_of = func(cv_peer):
+		var cv_at: Variant = items.position_of(cv_peer)
+		return cv_at if cv_at is Vector3 else Vector3.INF
+	town_work.caravan.pay = func(cv_peer, cv_copper):
+		items.add_coins(cv_peer, cv_copper, "trade")
+		return true
+	town_work.caravan.tell = func(cv_peer, cv_text): items._say(cv_peer, cv_text)
+	town_work.caravan.mark = func(cv_peers, cv_on): bandits.wagon_guards(cv_peers, cv_on)
+	town_work.caravan.name_of = players.name_of
+	town_work.walls.defence.name_of = players.name_of   # Defend the town: the news names defenders by shown name (town_defence.gd)
 	bandits.pay_bounty = func(bandit_peer, bandit_copper):   # the guard pays for a tied bandit (stage 5); the goal "Bring a bandit to Edda"
 		items.add_coins(bandit_peer, bandit_copper, "trade")
 		items._goal_event(bandit_peer, "bandit_bounty")
@@ -4956,8 +4969,14 @@ func _exit_tree() -> void:
 	if map_knowledge != null:
 		map_knowledge.save()
 
+	if items != null and animals != null:
+		animals.drop_all_loot()   # a thief's loot is in no save: a goblin's goes on its den pile, any other's falls where it stands (animals audit 2-5)
+
 	if dialogue != null:
 		dialogue.settle_tables()   # open table-game hands are played out before the pack and the town purses are saved (inn_cards.gd)
+
+	if town_work != null:
+		town_work.save()   # towns and their staff (town.json): before the world's last save, which writes it in its file set (#2901)
 
 	if items != null:
 		items.note_spots_on_close()   # players still in: where they stand now, not the last 10 s note
@@ -4986,9 +5005,6 @@ func _exit_tree() -> void:
 
 	if animals != null and animals.companions != null:
 		animals.companions.save()   # companions (companions.json)
-
-	if town_work != null:
-		town_work.save()   # towns and their staff (town.json)
 
 	if animals != null and animals.wolves != null:
 		animals.wolves.save_dens()   # wolf dens (wolf_dens.json)

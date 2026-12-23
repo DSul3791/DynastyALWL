@@ -14,6 +14,9 @@ extends RefCounted
 
 const TownTrades := preload("res://src/stream/town_trades.gd")
 const DAY_S := 86400.0
+const InnFeast := preload("res://src/stream/inn_feast.gd")   # the Midwinter Feast days: everyone stays out late (MIDWINTER_FEAST_PLAN.md 3.4)
+
+static var _feast = null   # one InnFeast for the feast dates: its file is read once, not on each call
 
 
 static func _cfg(town) -> Dictionary:
@@ -44,6 +47,12 @@ static func out_now(town, t: Dictionary, rec: Dictionary) -> bool:
 
 # The extra hours after the meal this game day: 0, 1 or 2 by the sociability trait (20 to 80 from _rolled). evening.odds: [[below, [p0, p1, p2]], ...].
 static func extra_hours(town, rec: Dictionary, day: int) -> int:
+	if _feast == null:
+		_feast = InnFeast.new()
+
+	if _feast.feast_day(day):
+		return 2   # the Midwinter Feast: the inn is full; the stay still ends at the window's end (sat_down)
+
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash([str(rec.get("id", "")), day])
 	var social: int = int(rec.get("traits", {}).get("sociability", 50))
@@ -67,7 +76,7 @@ static func extra_hours(town, rec: Dictionary, day: int) -> int:
 
 
 # First seat of the evening: the stay is set (the meal plus the extra hours, never past the window's end) and the drink bought.
-static func sat_down(town, t: Dictionary, rec: Dictionary) -> void:
+static func sat_down(town, t: Dictionary, rec: Dictionary, at_inn: bool = true) -> void:   # at_inn false: at the town fire (no inn drink)
 	var since: float = since_end(town, t)
 	var day: int = town._day(town._now())
 
@@ -80,7 +89,7 @@ static func sat_down(town, t: Dictionary, rec: Dictionary) -> void:
 	rec["out_until"] = minf(town._now() + hours * 3600.0, latest)
 	town._dirty = true
 
-	if str(t.get("inn", {}).get("state", "")) == "built":
+	if at_inn and str(t.get("inn", {}).get("state", "")) == "built":
 		drink(town, t, rec)
 
 
