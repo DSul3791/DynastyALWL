@@ -39,19 +39,7 @@ func _init() -> void:
 	for file in DirAccess.get_files_at(DIR):
 		DirAccess.remove_absolute(DIR + "/" + file)
 
-	var items = ItemsScript.new()
-	items.send_full = func(_p, _b): pass
-	items.send_slots = func(_p, _b): pass
-	items.send_world_items = func(_p, _a, _r): pass
-	items.send_chest = func(_p, _id, _b): pass
-	items.send_notice = func(_p, t): said.append(str(t))
-	items.ground_height = func(_x, _z): return GROUND
-	items.game_seconds = func(): return 10.0 * 3600.0 + 50.0 * 86400.0
-	items.rain_now = func(): return 0.0
-	items.same_clan = func(a: String, b: String) -> bool: return clans.has(a) and clans.get(a) == clans.get(b)
-	items.setup(ItemTableScript.load_default(), DIR)
-	items.peer_connected_hello(1, KEY)
-	items.peer_connected_hello(2, KEY2)
+	var items = _server(true)
 	var an = AnimalsScript.new()
 	an.ground_height = func(_x, _z): return GROUND
 	an.blocked = func(_x, _z): return false
@@ -125,11 +113,52 @@ func _init() -> void:
 	said.clear()
 	items.action(2, Net.ACT_CHEST_OPEN, BAGS, 0, 0, Vector3.ZERO)
 	check(int(items._chest_viewer.get(2, 0)) != BAGS and said.has("Someone is in the saddlebags."), "a clan mate waits while the owner has them open (%s)" % str(said))
+	check(taming.act(2, "ride", aid, "take_bags") == "Someone is in the saddlebags.", "no taking them off while another player is in them")
+	_stand(items, 1, horse["pos"] + Vector3(6.0, 0.0, 0.0))
+	items.action(2, Net.ACT_CHEST_OPEN, BAGS, 0, 0, Vector3.ZERO)
+	check(int(items._chest_viewer.get(2, 0)) == BAGS, "a viewer who walked off holds no lock: the clan mate opens them")
+	items.action(2, Net.ACT_CHEST_CLOSE, 0, 0, 0, Vector3.ZERO)
+	_stand(items, 1, horse["pos"] + Vector3(1.0, 0.0, 0.0))
 	items.action(1, Net.ACT_CHEST_CLOSE, 0, 0, 0, Vector3.ZERO)
 	items.action(2, Net.ACT_CHEST_OPEN, BAGS, 0, 0, Vector3.ZERO)
 	check(int(items._chest_viewer.get(2, 0)) == BAGS, "closed: the clan mate opens them")
+	clans.clear()   # player 2 leaves the clan with the window still open: the next put is refused
+	var stone: int = items.table.number_of("stone")
+	items.give(2, stone, 1)
+	var held_stone: int = _held(items, rec, stone)
+	items.action(2, Net.ACT_CHEST_PUT, Array(items.inventory_of(2).numbers).find(stone), BAGS, 1, Vector3.ZERO)
+	check(_held(items, rec, stone) == held_stone and items.inventory_of(2).count_of(stone) == 1, "out of the clan: a put is refused, checked on every put")
 	items.action(2, Net.ACT_CHEST_CLOSE, 0, 0, 0, Vector3.ZERO)
-	clans.clear()
+
+	# The carry limit holds when taking out: a horse's saddlebags are not a load already carried.
+	items.action(1, Net.ACT_CHEST_OPEN, BAGS, 0, 0, Vector3.ZERO)
+	items.vitals_of(1)["weight"] = 1.0   # a tiny body: nothing more fits
+	var ingots_in: int = _held(items, rec, ingot)
+	var ingot_slot: int = -1
+	var rows: Array = rec["bags"].get("bag", [])
+
+	for r in rows.size():
+		if int(rows[r][0]) == ingot:
+			ingot_slot = r
+
+	items.action(1, Net.ACT_CHEST_TAKE, ingot_slot, BAGS, ingots_in, Vector3.ZERO)
+	check(_held(items, rec, ingot) == ingots_in, "taking out obeys the carry limit (%d of %d left in)" % [_held(items, rec, ingot), ingots_in])
+	items.vitals_of(1)["weight"] = 5000.0
+	items.action(1, Net.ACT_CHEST_CLOSE, 0, 0, 0, Vector3.ZERO)
+
+	# Kept over a restart.
+	items._dirty = true
+	items.save()
+	items._finish_writer()
+	var again = _server(false)
+	var bowl_again: Dictionary = {}
+
+	for id in again._items:
+		if str(again._items[id].get("struct", {}).get("kind", "")) == "food_bowl":
+			bowl_again = again._items[id]
+
+	var rec_again: Dictionary = bowl_again.get("struct", {}).get("taming", {}).get("tame", {}).get("horse", {})
+	check(_held(again, rec_again, ingot) == ingots_in and _held(again, rec_again, bread) == _held(items, rec, bread), "the saddlebags and what they hold survive a restart (%d/%d ingots, bowl %s)" % [_held(again, rec_again, ingot), ingots_in, str(bowl_again.get("struct", {}).get("kind", "none"))])
 
 	# 5. Take them off: the contents come along; a full pack refuses.
 	items.vitals_of(1)["weight"] = 1.0   # a tiny body: nothing more fits
@@ -139,14 +168,37 @@ func _init() -> void:
 	var slot: int = Array(inv.numbers).find(bag_n)
 	check(slot >= 0 and (inv.inst_of(slot).get("bag", []) as Array).size() > 0, "they keep what they hold in the pack")
 
-	# 6. The tack drop keeps the contents.
+	# 6. Never lost, never doubled: forget (starved, struck) and a bowl that goes drop exactly one.
 	taming.act(1, "ride", aid, "hang_bags")
+	var before_forget: Array = items._items.keys()
+	taming.forget(bowl, "horse")
+	var forgot: Array = items._items.keys().filter(func(k): return not before_forget.has(k) and int(items._items[k]["number"]) == bag_n)
+	check(forgot.size() == 1, "forgotten by its bowl: one copy of the saddlebags drops (%d)" % forgot.size())
+	if forgot.size() > 0:
+		items._items.erase(forgot[0])
+
+	items.give(1, bag_n, 1)
+	var it_bowl: Dictionary = items._items[bowl]
+	it_bowl["struct"]["taming"]["tame"]["donkey_test"] = {"saddle": true, "bags": {"bag": [[stone, 1, 0]]}}
+	var before_gone: Array = items._items.keys()
+	taming.bowl_gone(bowl, it_bowl)
+	var gone: Array = items._items.keys().filter(func(k): return not before_gone.has(k) and int(items._items[k]["number"]) == bag_n)
+	check(gone.size() == 1 and (items._items[gone[0]].get("inst", {}).get("bag", []) as Array).size() == 1, "a bowl that goes: one copy drops, with what it holds (%d)" % gone.size())
+	it_bowl["struct"]["taming"]["tame"].erase("donkey_test")
+
+	# 7. The tack drop keeps the contents.
+	taming.tether(horse, bowl, items._items[bowl]["pos"], KEY)
+	taming.state(bowl)["tame"]["horse"] = {"saddle": true, "by": KEY, "fed_day": taming._today()}   # forgotten above: a fresh record, saddled
+	rec = taming.state(bowl)["tame"]["horse"]
+	horse["saddled"] = true
+	taming.act(1, "ride", aid, "hang_bags")
+	rec["bags"] = {"bag": [[stone, 1, 0]]}   # the fresh bags hold a stone
 	var before_drop: Array = items._items.keys()
 	taming.untie(horse)
 	var dropped: Array = items._items.keys().filter(func(k): return not before_drop.has(k) and int(items._items[k]["number"]) == bag_n)
-	check(dropped.size() == 1 and (items._items[dropped[0]].get("inst", {}).get("bag", []) as Array).size() > 0 and float(items._items[dropped[0]].get("left", 0.0)) >= float(items.CLEARED_LIFETIME_S) - 1.0, "gone wild: the saddlebags drop with what they hold and never despawn")
+	check(dropped.size() == 1 and (items._items[dropped[0]].get("inst", {}).get("bag", []) as Array).size() > 0 and float(items._items[dropped[0]].get("left", 0.0)) >= float(items.CLEARED_LIFETIME_S) - 1.0, "gone wild: the saddlebags drop with what they hold and never despawn (%d dropped, hung %s)" % [dropped.size(), str(rec.has("bags"))])
 
-	# 7. Food in them ages.
+	# 8. Food in them ages.
 	var spoil_rec: Dictionary = {"bags": {"bag": [[bread, 2, 0]]}}
 	var spoil_bowl: int = bowl
 	taming.state(spoil_bowl)["tame"]["mule_test"] = spoil_rec
@@ -156,11 +208,28 @@ func _init() -> void:
 	_done()
 
 
+func _server(_fresh: bool):
+	var items = ItemsScript.new()
+	items.send_full = func(_p, _b): pass
+	items.send_slots = func(_p, _b): pass
+	items.send_world_items = func(_p, _a, _r): pass
+	items.send_chest = func(_p, _id, _b): pass
+	items.send_notice = func(_p, t): said.append(str(t))
+	items.ground_height = func(_x, _z): return GROUND
+	items.game_seconds = func(): return 10.0 * 3600.0 + 50.0 * 86400.0
+	items.rain_now = func(): return 0.0
+	items.same_clan = func(a: String, b: String) -> bool: return clans.has(a) and clans.get(a) == clans.get(b)
+	items.setup(ItemTableScript.load_default(), DIR)
+	items.peer_connected_hello(1, KEY)
+	items.peer_connected_hello(2, KEY2)
+	return items
+
+
 func _stand(items, peer: int, at: Vector3) -> void:
 	items.report_position(peer, Vector3(at.x, GROUND + 0.9, at.z))
 
 
-func _held(items, rec: Dictionary, number: int) -> int:
+func _held(_items, rec: Dictionary, number: int) -> int:
 	var n: int = 0
 
 	for row in rec.get("bags", {}).get("bag", []):

@@ -22982,7 +22982,7 @@ func _chest_action(peer: int, inv, kind: int, a: int, id: int, count: int, targe
 			if why != "" and not same_press:
 				_say(peer, why)
 
-		if count > 0 and _box_take(peer, inv, chest, a, count, id < 0) > 0:
+		if count > 0 and _box_take(peer, inv, chest, a, count, id < 0 and id != RideRules.SADDLEBAG_ID) > 0:   # a worn bag's load is carried already; a horse's saddlebags are not
 			if hauled:   # the pull is paid only when a fish came out (a full pack takes nothing)
 				var v: Dictionary = vitals_of(peer)
 				v["energy"] = float(v.get("energy", 100.0)) - float(haul.get("energy", 3.0))
@@ -23108,8 +23108,7 @@ func _box_put(peer: int, inv, id: int, chest, a: int, count: int, target: int = 
 		var kg_fits: int = BagRules.kg_room(table, _carry_cfg, _bag_number(peer, id), chest, number, held_inst)   # saddlebags hold at most bag_max_kg
 
 		if kg_fits <= 0 and amount > 0:
-			_say(peer, "The %s are full: they hold %d kg." % [table.in_sentence(table.name_of(_bag_number(peer, id))), int(table.entry(table.id_of(_bag_number(peer, id))).get("bag_max_kg", 0))])
-			_reject(peer, 2)
+			_reject_said(peer, 2, "The %s are full: they hold %d kg." % [table.in_sentence(table.name_of(_bag_number(peer, id))), int(table.entry(table.id_of(_bag_number(peer, id))).get("bag_max_kg", 0))])   # once, not per stack of a Store all
 			return 0
 
 		amount = mini(amount, kg_fits)

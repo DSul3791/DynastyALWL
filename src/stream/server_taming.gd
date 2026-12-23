@@ -233,7 +233,7 @@ func forget(id: int, sp: String) -> void:
 	var t: Dictionary = state(id)
 	var was: Dictionary = t["tame"].get(sp, {})
 	var gone_aid: int = int(kept.get(id, {}).get(sp, 0))
-	_drop_bags(was, animals.animals[gone_aid]["pos"] if animals != null and animals.animals.has(gone_aid) else (host._items[id]["pos"] if host._items.has(id) else Vector3.INF))   # G1 riding 2 S3: never lost
+	_drop_bags(was, animals.animals[gone_aid]["pos"] if animals != null and animals.animals.has(gone_aid) else (host._items[id]["pos"] if host._items.has(id) else Vector3.INF), id)   # G1 riding 2 S3: never lost
 	t["trust"].erase(sp)
 	t["tame"].erase(sp)
 	host._dirty = true
@@ -499,7 +499,7 @@ func untie(a: Dictionary) -> void:
 	if a.has("rider"):
 		dismount(int(a["rider"]), "")
 	if a.has("tame_bowl"):
-		_drop_bags(state(int(a["tame_bowl"]))["tame"].get(str(a["sp"]), {}), a["pos"])   # its saddlebags too, with what they hold
+		_drop_bags(state(int(a["tame_bowl"]))["tame"].get(str(a["sp"]), {}), a["pos"], int(a["tame_bowl"]))   # its saddlebags too, with what they hold
 	_drop_tack(a)   # and its saddle and bridle drop beside it
 
 	if a.has("wild_temper"):
@@ -917,6 +917,9 @@ func act(peer: int, kind: String, aid: int, text: String) -> String:
 
 	var a: Dictionary = animals.animals[aid]
 
+	if kind == "ride" and text == "open_bags":
+		bag_animal.erase(peer)   # a refused open never leaves an older animal's saddlebags to open in its place (the client asks right after)
+
 	if not a.has("tame_bowl") or not is_owner(a, host.key_of(peer)):
 		return "It does not answer to you."
 
@@ -1216,7 +1219,7 @@ func _bags_act(peer: int, a: Dictionary, rec: Dictionary, who: String, text: Str
 		inv.clear_slot(slot)
 		host._send_changes(peer, inv, before)
 		rec["bags"] = bag_inst
-		host._dirty = true
+		_note_bowl(int(a["tame_bowl"]))
 		return "The saddlebags hang on %s." % it_name
 
 	if not rec.has("bags"):
@@ -1233,7 +1236,7 @@ func _bags_act(peer: int, a: Dictionary, rec: Dictionary, who: String, text: Str
 			return "No room in your pack."
 
 		rec.erase("bags")
-		host._dirty = true
+		_note_bowl(int(a["tame_bowl"]))
 		give_tack(peer, number, bag_inst2)
 		return "You take the saddlebags off %s." % it_name
 
@@ -1277,7 +1280,7 @@ func saddlebag_store(peer: int, bag) -> void:
 
 		if stored != rec["bags"]:
 			rec["bags"] = stored
-			host._dirty = true
+			_note_bowl(int(a["tame_bowl"]))
 
 
 func saddlebags_number() -> int:
@@ -1285,14 +1288,23 @@ func saddlebags_number() -> int:
 
 
 # The saddlebags on a record drop at `at` with what they hold, and never despawn (tack is never lost). Vector3.INF: nowhere known, kept.
-func _drop_bags(rec: Dictionary, at: Vector3) -> void:
+func _drop_bags(rec: Dictionary, at: Vector3, bowl: int = 0) -> void:
 	if not rec.has("bags") or at == Vector3.INF:
 		return
 
 	var inst: Dictionary = rec["bags"]
 	rec.erase("bags")
 	host.drop_in_world(saddlebags_number(), 1, at + Vector3(0.0, 0.0, -0.6), 0, host.CLEARED_LIFETIME_S, NAN, NAN, "", inst)
+	_note_bowl(bowl)
+
+
+# A bowl's record changed (saddlebags hung, taken, edited, dropped or aged): its area is written with the next save, as the pack is, so a hard
+# stop never keeps the bags in two places or in none.
+func _note_bowl(bowl: int) -> void:
 	host._dirty = true
+
+	if host._items.has(bowl):
+		host._save_note(bowl)
 
 
 # Every record's saddlebags age their food as a pack does at the bowl (rule 18; server_items spoil pass). units_at: (place, at) -> units.
@@ -1312,6 +1324,7 @@ func spoil_saddlebags(units_at: Callable) -> bool:
 
 				if units > 0 and host._spoil_bag(saddlebags_number(), tame[sp]["bags"], units, holder):
 					tame[sp]["bags"] = holder[0]
+					_note_bowl(int(id))
 					any = true
 
 	return any
