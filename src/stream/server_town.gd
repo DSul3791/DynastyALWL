@@ -1431,6 +1431,12 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 	if spot == Vector3.INF:
 		return {}
 
+	if str(rec["role"]) in TOOL_ROLES and rec.has("store_due") and paid_today(str(rec["id"])):
+		var fetch: Dictionary = _store_walk(town_of(str(rec["town"])), rec, npc)
+
+		if not fetch.is_empty():
+			return fetch   # to the smithy's store for a tool, or to hand in a worn one, before work
+
 	_tools_now(rec)
 
 	if str(rec["role"]) == "tanner" and paid_today(str(rec["id"])):
@@ -1438,12 +1444,6 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 
 		if not tan_step.is_empty():
 			return tan_step   # at his racks, the water or the warehouse yard; nothing to do: at his stand spot
-
-	if str(rec["role"]) in TOOL_ROLES and rec.has("store_due") and paid_today(str(rec["id"])):
-		var fetch: Dictionary = _store_walk(town_of(str(rec["town"])), rec, npc)
-
-		if not fetch.is_empty():
-			return fetch   # to the smithy's store for a tool, or to hand in a worn one, before work
 
 	if str(rec["role"]) in ["worker", "miner"] and rec.has("shop_due") and paid_today(str(rec["id"])):
 		var shop: Dictionary = _shop_walk(town_of(str(rec["town"])), rec, npc)
@@ -2188,18 +2188,22 @@ func _arm_new_guard(t: Dictionary, rec: Dictionary) -> void:
 	_arm_guard(t, rec, _buy_reserve(t))
 
 
-func _arm_guard(t: Dictionary, rec: Dictionary, reserve: int) -> void:
+func _arm_guard(t: Dictionary, rec: Dictionary, reserve: int, store_only: bool = false) -> void:   # store_only: from the store, never a buy
 	if str(rec.get("role", "")) != "guard":
 		return
 
 	var store: Array = t.get("weapon_store", [])
 	var best: int = _weapon_rank(str(rec.get("weapon", "")))
+	var better: int = store.filter(func(x): return _weapon_rank(str(x)) > best).size()
+
+	if better > 0 and not _at_store(t, rec) and _store_claims(t, rec, "") < better:
+		rec["store_due"] = _day(_now())   # NPC same rules (Dave 23 Dec 2026): he fetches it at the smithy in person (_store_walk)
+		_dirty = true
+		return
 
 	for n in store.size():
-		if _weapon_rank(str(store[n])) > best and not _at_store(t, rec):
-			rec["store_due"] = _day(_now())   # NPC same rules (Dave 23 Dec 2026): he fetches it at the smithy in person (_store_walk)
-			_dirty = true
-			return
+		if not _at_store(t, rec):
+			break   # the store's weapons are for the guards already on their way
 
 		if _weapon_rank(str(store[n])) > best:
 			if str(rec.get("weapon", "")) != "":
@@ -2212,7 +2216,7 @@ func _arm_guard(t: Dictionary, rec: Dictionary, reserve: int) -> void:
 			_dirty = true
 			return
 
-	if str(rec.get("weapon", "")) != "" or trade == null:
+	if str(rec.get("weapon", "")) != "" or trade == null or store_only:
 		return
 
 	if bool(cfg.get("buy_in_person", false)) and not _at_stalls:
@@ -2570,8 +2574,8 @@ func _check_tools(t: Dictionary, rec: Dictionary, _reserve: int = 0) -> void:   
 			rec["store_due"] = _day(_now())   # a worn tool to hand in: he walks to the smithy before work (_store_walk)
 
 		while tools_of(rec, cls) < int(cfg.get("tools", {}).get("keep", 2)):
-			if not near and _store_has(t, cls):
-				rec["store_due"] = _day(_now())   # one for him in the store: he fetches it before work (_store_walk)
+			if not near and _store_count(t, cls) > _store_claims(t, rec, cls):
+				rec["store_due"] = _day(_now())   # one for him in the store (not one another worker walks for): he fetches it before work (_store_walk)
 				break
 
 			var made: Dictionary = _from_smithy(t, cls)
@@ -2896,9 +2900,27 @@ func _at_store(t: Dictionary, rec: Dictionary) -> bool:
 	return Vector2(at.x - pos.x, at.z - pos.z).length() <= float(cfg.get("tools", {}).get("store_reach_m", 3.0))
 
 
-# Whether the tool store holds a tool of class `cls`.
-func _store_has(t: Dictionary, cls: String) -> bool:
-	return (t.get("tool_store", []) as Array).any(func(x): return str(x.get("class", "")) == cls)
+# The tools of class `cls` in the tool store.
+func _store_count(t: Dictionary, cls: String) -> int:
+	return (t.get("tool_store", []) as Array).filter(func(x): return str(x.get("class", "")) == cls).size()
+
+
+# How many others of the town already walk to the store for a tool of class `cls` (short of tools.keep), or ("") for a weapon (the guards).
+func _store_claims(t: Dictionary, rec: Dictionary, cls: String) -> int:
+	var n: int = 0
+
+	for id in t.get("staff", []):
+		var other: Dictionary = staff.get(str(id), {})
+
+		if str(id) == str(rec.get("id", "")) or int(other.get("store_due", -1)) < (0 if str(other.get("role", "")) == "guard" else _day(_now())):
+			continue   # a worker's errand from an earlier day has lapsed (_store_walk); a guard's holds
+
+		if cls == "":
+			n += 1 if str(other.get("role", "")) == "guard" else 0
+		elif str(other.get("role", "")) in TOOL_ROLES and tools_of(other, cls) < int(cfg.get("tools", {}).get("keep", 2)):
+			n += 1
+
+	return n
 
 
 # A worker or guard with store_due today walks to the store (the smithy's forge) before work and there hands in his worn tools and takes
@@ -2906,18 +2928,30 @@ func _store_has(t: Dictionary, cls: String) -> bool:
 # (NPC same rules, Dave 23 Dec 2026). {} when he has nothing to fetch. Shortcut: what he carries is not drawn.
 func _store_walk(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 	var at: Vector3 = _store_at(t)
+	var is_guard: bool = str(rec.get("role", "")) == "guard"   # a guard keeps his errand over days off (no pay sets it again)
 
-	if int(rec.get("store_due", -1)) < _day(_now()) or at == Vector3.INF:
+	if (int(rec.get("store_due", -1)) < _day(_now()) and not is_guard) or at == Vector3.INF:
 		rec.erase("store_due")
+		rec.erase("store_from")
 		return {}
 
 	if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > float(cfg.get("tools", {}).get("store_reach_m", 3.0)) - 0.5:
+		var since: float = float(rec.get("store_from", _now()))
+		rec["store_from"] = since
+
+		if _now() - since > float(cfg.get("tools", {}).get("store_walk_s", 1800.0)):
+			_log(t, "%s could not reach the smithy's store; he works on with what he has" % str(rec.get("name", rec.get("id", ""))))
+			rec.erase("store_due")   # the forge out of reach: he gives up for today, as Tom's round (walk_s)
+			rec.erase("store_from")
+			return {}
+
 		return {"goal": _via_road(rec, npc, at), "mps": 1.6}
 
 	rec.erase("store_due")
+	rec.erase("store_from")
 
-	if str(rec.get("role", "")) == "guard":
-		_arm_guard(t, rec, int(t.get("funds_copper", 0)) + 1)   # from the store only: no buy
+	if is_guard:
+		_arm_guard(t, rec, 0, true)   # from the store only: no buy
 	else:
 		_check_tools(t, rec)
 
@@ -3154,7 +3188,7 @@ func _smith_work(t: Dictionary, job: Dictionary) -> void:
 
 		for id in t["staff"]:   # straight to a guard who has none, not at the next pay
 			if str(staff.get(str(id), {}).get("role", "")) == "guard" and str(staff[str(id)].get("weapon", "")) == "":
-				_arm_guard(t, staff[str(id)], int(t["funds_copper"]) + 1)   # from the store only: no buy
+				_arm_guard(t, staff[str(id)], 0, true)   # from the store only: no buy
 				break
 
 		return

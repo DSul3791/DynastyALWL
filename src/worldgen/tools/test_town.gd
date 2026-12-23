@@ -2828,6 +2828,40 @@ func _test_tool_care() -> void:
 	go = town._store_walk(t, w, body)
 	check(bool(go.get("work", false)) and not w.has("store_due") and town.tools_of(w, "axe") == 2 and (t["tool_store"] as Array).is_empty(), "at the forge he takes the smith's copper axe")
 	town.npcs.npcs.erase("tc_w")
+	# Two unarmed guards, one mace in the store: one walks for it; the other is no claim on it and Tom buys his at the stalls. The one who finds
+	# the store empty on arrival does not ask Tom for a buy.
+	var trade_was = town.trade
+	town.trade = FakeTrade.new()
+	town.cfg["buy_in_person"] = true
+	var ga: Dictionary = {"id": "tc_ga", "town": "tc", "role": "guard", "name": "Gil"}
+	var gb: Dictionary = {"id": "tc_gb", "town": "tc", "role": "guard", "name": "Hal"}
+	town.staff["tc_ga"] = ga
+	town.staff["tc_gb"] = gb
+	(t["staff"] as Array).append_array(["tc_ga", "tc_gb"])
+	var ga_body: Dictionary = {"id": "tc_ga", "pos": Vector3(0.0, 10.0, 0.0)}
+	var gb_body: Dictionary = {"id": "tc_gb", "pos": Vector3(0.0, 10.0, 4.0)}
+	town.npcs.npcs["tc_ga"] = ga_body
+	town.npcs.npcs["tc_gb"] = gb_body
+	t["weapon_store"] = ["bronze_mace"]
+	t["funds_copper"] = 500
+	t.erase("buy_due")
+	town._arm_guard(t, ga, 0)
+	town._arm_guard(t, gb, 0)
+	check(ga.has("store_due") and not gb.has("store_due") and int(t.get("buy_due", -1)) == town._day(town._now()) and (t["weapon_store"] as Array).size() == 1,
+		"one mace: Gil walks to the forge for it; Hal, no claim on it, waits for Tom's buy at the stalls (%s)" % str(t.get("buy_due")))
+	t.erase("buy_due")
+	t.erase("buy_reserve")
+	gb["store_due"] = town._day(town._now())   # Hal set out for it too, as if before Gil's claim
+	t["weapon_store"] = []   # Gil got there first
+	gb_body["pos"] = Vector3(50.0, 10.0, 0.5)
+	var gb_go: Dictionary = town._store_walk(t, gb, gb_body)
+	check(bool(gb_go.get("work", false)) and str(gb.get("weapon", "")) == "" and not t.has("buy_due") and not t.has("buy_reserve"), "the store empty on arrival: from the store only, no buy asked of Tom")
+	for gid in ["tc_ga", "tc_gb"]:
+		town.npcs.npcs.erase(gid)
+		town.staff.erase(gid)
+		(t["staff"] as Array).erase(gid)
+	town.trade = trade_was
+	town.cfg["buy_in_person"] = false
 
 # Town trades T2a (Town_Trades_Design.md; Dave 22 Dec 2026: the beach vendors move into town; unlimited overdraft; a trades ledger): Kesska
 # moves in once the gatherer's shop stands, keeps her NPC; her purse goes below zero; the ledger row, the report and town_ledger.csv.
