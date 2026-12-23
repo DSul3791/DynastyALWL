@@ -217,8 +217,10 @@ class FakeItems:
 	var horse_calls: int = 0
 	var follows: int = 0
 
+	var item_pos: Dictionary = {}   # world id -> where it stands (piles, crates), for the builders' carry trips
+
 	func crew_item_pos(id: int) -> Vector3:
-		return wagon_pos if id == 777 else Vector3.INF
+		return wagon_pos if id == 777 else item_pos.get(id, Vector3.INF)
 
 	func crew_refind(id: int, _kind: String, _town: String, _near: Vector3, _r: float, _built: int = -1) -> int:
 		if crew_item_pos(id) != Vector3.INF:
@@ -3487,6 +3489,22 @@ func _init() -> void:
 	scan_town._wear(st, bj)
 	check(is_equal_approx(float(scan_town.staff["bh_w"]["tools"][0]["uses"]), 100.0) and is_equal_approx(scan_town._speed(scan_town.staff["bh_w"], "build"), 1.0),
 		"building does not wear the hammer and a hammer gives no speed, as a player's on a blueprint (%s)" % str(scan_town.staff["bh_w"]["tools"]))
+	# The goods are carried in person (NPC same rules, Dave 23 Dec 2026): the builders walk to the yard's stone pile, take a load, walk back.
+	var stone_pile: int = int(st["yard"]["piles"]["3"])
+	wet.piles[stone_pile] = 10
+	wet.item_pos[stone_pile] = Vector3(float(st["yard"]["x"]), 10.0, float(st["yard"]["z"]))
+	wet.site_need = {"stone": 4}
+	bj.erase("blocked_day")
+	scan_town._step_job(st, bj)
+	check(bj.has("go") and int(wet.site_need["stone"]) == 4 and int(wet.piles[stone_pile]) == 10 and scan_town.work_spot(scan_town.staff["bh_w"]) == wet.item_pos[stone_pile],
+		"a good on a yard pile: the builders walk to the pile first, nothing goes in from afar (%s)" % str(bj.get("go", {})))
+	scan_town._step_job(st, bj)
+	check(not bj.has("go") and int(wet.piles[stone_pile]) == 6 and int(bj.get("load", {}).get("stone", 0)) == 4 and int(wet.site_need["stone"]) == 4
+		and Vector2(scan_town.work_spot(scan_town.staff["bh_w"]).x, scan_town.work_spot(scan_town.staff["bh_w"]).z).distance_to(Vector2(float(bj["at"][0]), float(bj["at"][1]))) < 3.0,
+		"at the pile they take a load of 4 stone and walk back to the site")
+	scan_town._step_job(st, bj)
+	check(int(wet.site_need["stone"]) == 0 and int(bj["load"]["stone"]) == 0, "at the site the load goes in")
+	wet.item_pos.erase(stone_pile)
 	bj["workers"] = []
 	scan_town.staff.erase("bh_w")
 	var mill_trade: FakeTrade = FakeTrade.new()

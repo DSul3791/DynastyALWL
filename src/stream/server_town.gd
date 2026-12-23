@@ -4835,7 +4835,7 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 		if not (job.get("left_out", []) as Array).is_empty():
 			t[w]["left_out"] = job["left_out"]   # sites still to fill when the town can get their goods (a later stage)
 
-		for store in ["stock", "spare"]:   # what is left over (a lot of 20 clay for a need of 10) goes on the yard's goods piles, for the next order
+		for store in ["stock", "spare", "load"]:   # what is left over (a lot of 20 clay for a need of 10) goes on the yard's goods piles, for the next order
 			for item in job.get(store, {}):
 				if int(job[store][item]) > 0 and t.has("yard"):
 					_yard_goods(t, str(items.town_item_number(str(item))), int(job[store][item]))
@@ -4845,10 +4845,36 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 		return _finish(t, job, "%s stands" % str(job.get("name", "the sawmill")))
 
 	var bench_was: int = _bench_size(job)
+	var load: Dictionary = job.get("load", {})   # what the builders carried here from the yard or the warehouse (NPC same rules, Dave 23 Dec 2026)
+	var go: Dictionary = job.get("go", {})
+
+	if not go.is_empty():   # the builders stand at the pile or crate now (_at_work, work_spot): they take a load and walk back
+		job.erase("go")
+		var took: int = _build_take(t, job, str(go["item"]), int(go["n"]))
+
+		if took > 0:
+			load[str(go["item"])] = int(load.get(str(go["item"]), 0)) + took
+			job["load"] = load
+
+		return false
 
 	for row in need["needs"]:
 		var item: String = str(row[0])
-		var got: int = _build_take(t, job, item, mini(int(row[1]), int(sc.get("carry", 20))))
+		var want: int = mini(int(row[1]), int(sc.get("carry", 20)))
+		var got: int = 0
+
+		if int(load.get(item, 0)) > 0:
+			got = mini(int(load[item]), want)   # off the load they carried here
+			load[item] = int(load[item]) - got
+		else:
+			var src: Vector3 = _fetch_spot(t, job, item)
+
+			if src != Vector3.INF:
+				job["go"] = {"item": item, "n": want, "at": [src.x, src.y, src.z]}   # in person, as a player: walk to it, carry it back
+				_dirty = true
+				return false
+
+			got = _build_take(t, job, item, want)
 
 		if got <= 0:
 			continue
@@ -4902,6 +4928,30 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 	job["blocked_day"] = _day(_now())
 	_log(t, "%s waits for %s" % [str(job.get("name", "the sawmill")), ", ".join((need["needs"] as Array).map(func(r): return "%d %s" % [int(r[1]), str(r[0])]))])
 	return false
+
+
+# Where the builders must walk for `item` (NPC same rules, Dave 23 Dec 2026: no goods out of the air): the warehouse crate that holds it, else
+# the yard's goods pile of it, else (logs, lumber sawn by hand) a yard log pile. INF: no such place holds it (the job's own stock, bought and
+# delivered to the site, or a good made or gathered by hand: _build_take as before).
+func _fetch_spot(t: Dictionary, job: Dictionary, item: String) -> Vector3:
+	if int(job.get("stock", {}).get(item, 0)) > 0 or int(job.get("spare", {}).get(item, 0)) > 0 or not items.has_method("crew_item_pos"):
+		return Vector3.INF
+
+	if _crate_count(t, item) > 0:
+		return items.crew_item_pos(_crate_of(t, item, false))
+
+	var y: Dictionary = t.get("yard", {})
+
+	for kind in y.get("goods", []):
+		if items.town_item_id(int(kind)) == item and int(items.crew_pile_count(int(y["piles"].get(kind, -1)), str(t["id"]))) > 0:
+			return items.crew_item_pos(int(y["piles"][kind]))
+
+	if item in ["lumber", "log"] or item.begins_with("log_"):
+		for kind in y.get("pile_order", []):
+			if (item in ["lumber", "log"] or items.town_item_id(int(kind)) == item) and int(items.crew_pile_count(int(y["piles"].get(kind, -1)), str(t["id"]))) > 0:
+				return items.crew_item_pos(int(y["piles"][kind]))
+
+	return Vector3.INF
 
 
 # A plan building's order moves to site row r ([id, x, z, height]).
@@ -8763,6 +8813,8 @@ func work_spot(rec: Dictionary) -> Vector3:
 		var dd: Dictionary = _drop_of(t, int(job.get("deliver_to", 0)))
 		var g: Vector3 = _goods_spot(t["yard"], 0) if dd.is_empty() else _v3(_drop_pile_spot(dd, maxi((dd["slots"] as Array).size() - 1, 0)))
 		at = Vector2(g.x, g.z)
+	elif str(job["kind"]) == "build" and job.has("go"):
+		return Vector3(float(job["go"]["at"][0]), float(job["go"]["at"][1]), float(job["go"]["at"][2]))   # out to the pile or crate for the next load
 	elif str(job["kind"]) in ["build", "saw", "smith", "fuel", "forage", "bake"]:
 		at = Vector2(float(job["at"][0]), float(job["at"][1]))
 	elif str(job["kind"]) == "farm":
