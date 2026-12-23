@@ -16477,8 +16477,8 @@ func _hoard_fill(id: int) -> void:
 	for row in h.get("loot", []):
 		var count: int = int(row[1]) + posmod(hash("%s:%d:%d" % [hkey, fills, n]), int(row[2]) - int(row[1]) + 1)   # luck-exempt: a seeded world hoard, the same for every player
 
-		if row.size() > 3 and float(posmod(hash("%s:%d:%d:chance" % [hkey, fills, n]), 1000)) >= 1000.0 * float(row[3]):
-			count = 0   # G5 slice 4: a rare find (4th value = its chance this fill; luck-exempt, the same for every player)
+		if row.size() > 3 and float(posmod(hash([hkey, fills, n, "chance"]), 1000)) >= 1000.0 * float(row[3]):
+			count = 0   # G5 slice 4: a rare find (4th value = its chance this fill; luck-exempt, the same for every player; an Array hash, so the rows roll apart: a String hash of near keys is not)
 
 		n += 1
 
