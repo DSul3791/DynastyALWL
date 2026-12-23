@@ -346,6 +346,10 @@ func _init() -> void:
 	st3.items = fi
 	st3.game_seconds = st.game_seconds
 	st3.peer_positions = st.peer_positions
+	fi.left_near = -1   # pieces still lie there: only the age ends the fall
+	clock[0] = st3.star[2] * 3600.0 + 1.0 * 3600.0
+	st3.tick()
+	check(fi.fires.size() == 1 and fi.fires.has(st3.star_fire), "an hour after the fall, pieces left: the fire burns")
 	clock[0] = st3.star[2] * 3600.0 + 168.0 * 3600.0
 	st3.tick()
 	check(fi.fires.is_empty() and st3.star.is_empty(), "7 game days on (the pieces age out): no fire, the fall is over")
