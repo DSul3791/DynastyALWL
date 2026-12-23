@@ -7538,7 +7538,7 @@ func _stump_pieces(seed_id: int, at: Vector3, radius: float, direct: bool = fals
 # A flora chunk's trees on the stretch are listed once, when the road comes within reach of it (trees_along), and taken in order along the line as the
 # stations reach them, at most ROAD_FELLS a station (the rest wait for the next one).
 # shortcut: a sapling the world regrew into a tree (dynamic_tree_info) is not on the list, as with dig_fell; the road goes under it.
-func _road_fell(seg: Dictionary, t: float, most: int = ROAD_FELLS) -> int:
+func _road_fell(seg: Dictionary, t: float, most: int = ROAD_FELLS, rate: float = 0.0) -> int:   # rate > 0: a town crew's axe blows' wood work this call; < 0: no wood tool (crew_clear_trees)
 	if not trees_along.is_valid() or not tree_info.is_valid() or not cut_tree.is_valid():
 		return 0
 
@@ -7563,6 +7563,9 @@ func _road_fell(seg: Dictionary, t: float, most: int = ROAD_FELLS) -> int:
 		var info: Dictionary = tree_info.call(found[0], int(found[1]))
 
 		if info.is_empty():
+			if seg.has("chop") and str(seg["chop"][0]) == str(found[0]) and int(seg["chop"][1]) == int(found[1]):
+				seg.erase("chop")   # the tree being chopped is gone (a player, a dig): its work goes with it
+
 			continue
 
 		var at: Vector2 = Vector2(info["position"].x, info["position"].z)
@@ -7577,7 +7580,25 @@ func _road_fell(seg: Dictionary, t: float, most: int = ROAD_FELLS) -> int:
 		if side.dot(at - a) < 0.0 or (absf(side.dot(at - a)) < 0.01 and int(found[1]) % 2 == 0):
 			side = -side
 
-		if NpcCamp.is_camp_tree(info.get("position", Vector3.INF)) or not bool(cut_tree.call(found[0], int(found[1]))):   # the camp tree never comes down
+		if NpcCamp.is_camp_tree(info.get("position", Vector3.INF)):
+			continue   # the camp tree never comes down
+
+		if rate < 0.0:
+			seg["trees"].push_front(found)   # a tree to cut and no axe: no blow, the tree waits
+			return -1
+
+		if rate > 0.0:   # NPC same rules (Dave 23 Dec 2026): a crew's tree takes a player's axe blows (_chop_needed by its trunk, _wood_rate by the axe)
+			var chop: Array = seg.get("chop", [])
+			var work: float = (float(chop[2]) if chop.size() > 2 and str(chop[0]) == str(found[0]) and int(chop[1]) == int(found[1]) else 0.0) + rate
+
+			if work < float(_chop_needed(info, -1)) - 0.001:
+				seg["chop"] = [found[0], int(found[1]), work]
+				seg["trees"].push_front(found)   # the same tree on the next call
+				return felled
+
+			seg.erase("chop")
+
+		if not bool(cut_tree.call(found[0], int(found[1]))):
 			continue
 
 		_road_drop(info, side, side.dot(at - a))
@@ -7746,10 +7767,17 @@ func crew_road_station(seg: Dictionary, i: int) -> bool:
 
 
 # Trees along a crew's line cleared up to `t` (0..1), the road's way, with no road laid: the town's yard rows (server_town.gd).
-# One tree a call at most; returns the trees felled (0 or 1).
-func crew_clear_trees(seg: Dictionary, t: float) -> int:
+# One tree a call at most; returns the trees felled (0 or 1), -1 at a tree with no wood tool (no blow). NPC same rules (Dave 23 Dec 2026): the tree takes
+# the player's axe blows: `blows` blows with tool `tool_id` (his own axe) a call, the work kept in seg["chop"] until it comes down.
+# shortcut: a felled tree still lies down at once beside the line (_road_drop), with no fall and no crush (the crush row).
+func crew_clear_trees(seg: Dictionary, t: float, tool_id: String = "", blows: float = 0.0) -> int:
+	var rate: float = _wood_rate(tool_id) * maxf(blows, 0.0) if tool_id != "" else 0.0
+
+	if tool_id != "" and rate <= 0.0:
+		rate = -1.0   # no wood tool: a row with no tree still goes on
+
 	var first_new: int = _next_id
-	var felled: int = _road_fell(seg, t, 1)
+	var felled: int = _road_fell(seg, t, 1, rate)
 	_road_fresh.append_array(range(first_new, _next_id))
 	_road_near.append((seg["a"] as Vector3).lerp(seg["b"], clampf(t, 0.0, 1.0)))
 	return felled
