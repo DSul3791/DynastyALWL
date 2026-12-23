@@ -27,7 +27,7 @@ const YELLOW := Color(1.0, 0.92, 0.1)
 const GREEN := Color(0.25, 1.0, 0.2)   # neon green: tame
 
 var tags: Dictionary = {}         # animal id -> [share, name, kind name, sex, level, mine]
-var drawn: Callable               # () -> [[id, position], ...] of the animals drawn (animal_view.drawn_positions)
+var drawn: Callable               # () -> [[id, position, rider], ...] of the animals drawn (animal_view.drawn_positions)
 var on_name: Callable             # (animal id, name): the Submit button
 var on_act: Callable              # (animal id, kind "order" / "posture" / "feed", text): a pick in the command list
 var _labels: Dictionary = {}      # animal id -> Label3D
@@ -77,7 +77,8 @@ func _process(_delta: float) -> void:
 
 	if drawn.is_valid():
 		for row in drawn.call():
-			at[int(row[0])] = row[1]
+			if (row as Array).size() < 3 or int(row[2]) == 0:   # a ridden animal shows no number: it would float at its rider's hip (Lane B pictures on #2842)
+				at[int(row[0])] = row[1]
 
 	for id in _labels.keys():
 		if not tags.has(id) or not at.has(id) or int(tags[id][0]) <= 0:
