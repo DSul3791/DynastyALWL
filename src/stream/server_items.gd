@@ -39993,12 +39993,19 @@ func _drink_water(peer: int, slot: int = -1, inv = null) -> void:
 
 		held_full = _container_cap(inv.numbers[slot]) > 0
 
-		if held_full:
-			_say_already_full(peer, inv, slot, now)
-
 	var cap: float = float(thirst.get("cap_ml", 2400))
 
+	# QA #187: shown 100 (the client's ceil of wet / cap, _vitals_points), a water container in the pack with room fills, as at a well. The
+	# client offers E at water only below 100 or with a container to fill, so this matches what the player sees.
+	if float(v["wet"]) > cap * 0.99 and _fill_pack_container(peer, inv, thirst):
+		_last_drink[peer] = now
+		return
+
+	if held_full:
+		_say_already_full(peer, inv, slot, now)
+
 	if float(v["wet"]) >= cap - 1.0:
+
 		if not held_full:
 			_say(peer, "You have had enough water.")
 
@@ -40007,6 +40014,38 @@ func _drink_water(peer: int, slot: int = -1, inv = null) -> void:
 	_last_drink[peer] = now
 	v["wet"] = minf(float(v["wet"]) + float(thirst.get("drink_ml", 300)), cap)
 	_sync_vitals(peer, true)
+
+
+# E at fresh open water (a brook, a river, a lake) when the player has drunk their fill (QA #187, 23 Dec 2026): the first water container in the
+# pack with room (the first hotbar slot first, then the first pack slot) takes one fill_ml. True when one filled. A container in hand with room
+# still fills first (_drink_water); a full one in hand passes the fill to the pack.
+func _fill_pack_container(peer: int, inv, thirst: Dictionary) -> bool:
+	if inv == null:
+		inv = inventory_of(peer)
+
+	if inv == null:
+		return false
+
+	var best: int = -1
+
+	for slot in range(inv.slot_count):
+		if inv.numbers[slot] != 0 and _container_cap(inv.numbers[slot]) > inv.wear[slot]:
+			if inv.on_hotbar(slot):
+				best = slot
+				break
+
+			if best < 0:
+				best = slot
+
+	if best < 0:
+		return false
+
+	var before: Array = _snapshot(inv)
+	inv.wear[best] += mini(int(thirst.get("fill_ml", 500)), _container_cap(inv.numbers[best]) - inv.wear[best])
+	_send_changes(peer, inv, before)
+	_dirty = true
+	_say_filled(peer, inv, best)
+	return true
 
 
 # After a fill (Dave 16 Dec 2026: "a sound or something saying you filled your water skin. or its already full"): the level, or that it is full.

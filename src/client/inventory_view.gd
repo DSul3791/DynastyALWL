@@ -3581,6 +3581,15 @@ func held_container_has_room() -> bool:
 	return slot >= 0 and inventory.wear[slot] < container_cap(slot)
 
 
+# A water container anywhere in the pack with room (QA #187: at open water, once you have drunk your fill, the server fills it).
+func pack_container_has_room() -> bool:
+	for slot in inventory.slot_count:
+		if container_cap(slot) > inventory.wear[slot]:
+			return true
+
+	return false
+
+
 func held_container_has_water() -> bool:
 	var slot: int = held_container_slot()
 	return slot >= 0 and inventory.wear[slot] > 0
