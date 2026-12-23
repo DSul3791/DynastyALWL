@@ -16,6 +16,7 @@ const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file
 const TownGrowth := preload("res://src/stream/town_growth.gd")   # growth stages, side streets, house lots
 const TownTrades := preload("res://src/stream/town_trades.gd")   # the trades: vendors move in, purse with overdraft, ledger (Town_Trades_Design.md T2)
 const TownTemple := preload("res://src/stream/town_temple.gd")   # the town temple, its keeper and her talk (G6)
+const TownCaravan := preload("res://src/stream/town_caravan.gd")   # Caravan guard: the ore wagon watched by bandits
 const TownBoard := preload("res://src/stream/town_board.gd")   # the Work Bulletin: the town's job board, its page and its jobs
 const SurveyLine := preload("res://src/shared/survey_line.gd")   # the log section's planting grid: distance from the road
 const HuntScript := preload("res://src/stream/town_hunt.gd")   # the town hunter (Town trades design T4a)
@@ -31,6 +32,7 @@ var cfg: Dictionary = {}
 var growth = TownGrowth.new(self)   # Tom's stage check and Pax's side streets (town_growth.gd)
 var temple = TownTemple.new(self)   # the town temple (town_temple.gd)
 var board = TownBoard.new(self)   # the town's job board (town_board.gd)
+var caravan = TownCaravan.new(self)   # the ore wagon's guard job and its bandit toll (town_caravan.gd)
 var store_dir: String = ""
 var towns: Array = []                # [{id, name, x, z, reserve_m, radius_m, founded_by, founded_s, founded_unix, funds_copper, hall, staff, paid_day, log}]
 var _at_stalls: bool = false          # Tom stands at the vendors' stalls on his round: _arm_guard buys there (buy_in_person)
@@ -5782,6 +5784,9 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 
 	if bool(job.get("full", false)):
 		dest = _yard_unload_spot(t["yard"])
+
+		if caravan.step(t, job, cart):
+			return {"work": false}   # bandits stop the wagon on its way home (town_caravan.gd)
 	else:
 		d = _drop_of(t, int(job.get("site", 0)))
 
@@ -5807,6 +5812,11 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 			else:
 				dest = Vector2(float(d["spots"][k][0]), float(d["spots"][k][1]))
 
+			var home: Vector2 = Vector2(float(w["home"][0]), float(w["home"][1]))
+
+			if cargo.is_empty() and Vector2(cart.x, cart.z).distance_to(home) <= 30.0 and caravan.hold(t, Vector2(float(d["lane"][0]), float(d["lane"][1])), home, cart):
+				return {"work": false}   # a watched trip: the carter waits at the yard for a guard (town_caravan.gd)
+
 	if Vector2(dest.x - me.x, dest.y - me.z).length() > float(wc.get("reach_m", 2.5)):
 		if _wagon_yields(t, job, wid, cart, dest):
 			return {"work": false}   # another wagon close ahead, with the right of way: he holds the horse
@@ -5816,6 +5826,7 @@ func _drive(t: Dictionary, npc: Dictionary, job: Dictionary) -> Dictionary:
 		return {"goal": _v3(way), "mps": float(wc.get("drive_mps", 1.6))}
 
 	if bool(job.get("full", false)):
+		caravan.home(t, job)   # the guards are paid by the trip's end, before the load is counted
 		_wagon_unload(t, job)
 		job.erase("full")
 		job.erase("site")
