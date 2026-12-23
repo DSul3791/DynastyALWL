@@ -10657,7 +10657,6 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"future": true,
 				"value": 170
 			},
 			"war_saddle": {
@@ -10668,7 +10667,6 @@
 				"stack": 1,
 				"unstackable": true,
 				"look_alikes": [],
-				"future": true,
 				"value": 200
 			},
 			"pack_saddle": {

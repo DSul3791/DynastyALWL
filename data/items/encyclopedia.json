@@ -6649,6 +6649,30 @@
 			],
 			"obtainable_now": true
 		},
+		"travellers_saddle": {
+			"name": "Traveller's saddle",
+			"kind": "gear",
+			"description": "A well-padded saddle for long journeys, with places to hang gear.",
+			"how_to_get": [
+				"Make at the Leatherworking table: 5 Leather, 6 Leather strap, 4 Wool cloth, 2 Stick. Keep 1 Knife in your pack (not used up)."
+			],
+			"used_for": [
+				"Put on a tame horse or donkey with a Leather - Bridle (hold it in your hand, hold E on the animal, Riding). The animal tires less at a canter."
+			],
+			"obtainable_now": true
+		},
+		"war_saddle": {
+			"name": "War saddle",
+			"kind": "gear",
+			"description": "A heavy reinforced saddle that holds a rider fast in a fight.",
+			"how_to_get": [
+				"Make at the Leatherworking table: 6 Leather, 6 Leather strap, 2 Wool cloth, 2 Hardwood board, 1 Iron ingot. Keep 1 Knife in your pack (not used up)."
+			],
+			"used_for": [
+				"Put on a tame horse or donkey with a Leather - Bridle (hold it in your hand, hold E on the animal, Riding). A hit on the animal does not throw you off. It tires a little faster at a canter."
+			],
+			"obtainable_now": true
+		},
 		"leather_bridle": {
 			"name": "Leather - Bridle",
 			"kind": "gear",
@@ -6657,7 +6681,7 @@
 				"Make at the Leatherworking table: 1 Leather, 3 Leather strap, 1 Copper nails. Keep 1 Knife in your pack (not used up)."
 			],
 			"used_for": [
-				"Put on a tame horse or donkey with a Riding saddle (hold E on it, Riding)."
+				"Put on a tame horse or donkey with a Riding saddle, a Traveller's saddle or a War saddle (hold E on it, Riding)."
 			],
 			"obtainable_now": true
 		},
