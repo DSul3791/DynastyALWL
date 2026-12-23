@@ -37,6 +37,7 @@ func _initialize() -> void:
 	_valley_checks(cfg)
 	_gable_checks(cfg)
 	_triangle_checks(cfg)
+	_pillar_ceiling_checks(cfg)
 	print("test_roof_snap_rotations: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -392,3 +393,22 @@ func _triangle_checks(cfg: Dictionary) -> void:
 						bad.append(label + ": its eave at %.3f, not %.3f" % [(answer[0] as Vector3).y, eave])
 
 		_report(bad, "%s: on every side of a triangle foundation, at every building turn" % kind)
+
+
+# The flat roof on posts: a ceiling cell on the top of a post at a foundation's corner turns with the building (its corner offsets were on world axes).
+func _pillar_ceiling_checks(cfg: Dictionary) -> void:
+	var bad: Array = []
+
+	for yaw in YAWS:
+		var frame: Transform3D = _frame(yaw, Vector3(300.0, 10.0, 300.0))
+
+		for sx in [-1, 1]:
+			for sz in [-1, 1]:
+				var rows: Array = [_row(cfg, "log_foundation", frame, Vector3.ZERO, yaw), _row(cfg, "stone_pillar", frame, Vector3(2.0 * sx, 0.3, 2.0 * sz), yaw)]
+				var want: Vector3 = frame * Vector3(sx, 0.3 + WALL_M, sz)
+				var got: Array = Rules.snap(cfg, "floor_section_kit", want, posmod(yaw, 360), rows)
+
+				if not bool(got[2]) or (got[0] as Vector3).distance_to(want) > TOL_M or posmod(int(got[1]) - yaw, 90) != 0:
+					bad.append("building %d, corner %d %d: %s, not %s" % [yaw, sx, sz, str(got), str(want)])
+
+	_report(bad, "a ceiling on a corner post's top lies over the building, at every building turn")
