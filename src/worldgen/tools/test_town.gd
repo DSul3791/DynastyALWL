@@ -3764,8 +3764,15 @@ func _init() -> void:
 	check(not scan_town._claimable(st, cj), "no sleigh yet: nobody hauls")
 	var roadside: int = int(wet.piles.get(900, 0)) + int(wet.piles.get(901, 0))
 	var stones: int = int(wet.piles.get(800, 0))
+	# NPC same rules (Dave 23 Dec 2026: no free materials): the sleigh's sticks too (this fake has no twine: the sticks stand for the goods).
+	scan_town.cfg["hauling"]["sleigh_goods"] = [["stick", 12]]
 	scan_town._make_sleigh(st)
-	check(int(st.get("sleighs", 0)) == 1 and int(wet.piles.get(900, 0)) + int(wet.piles.get(901, 0)) == roadside - 4 and int(wet.piles.get(800, 0)) == stones, "the workers make a sleigh from 4 roadside logs, no stones (%d sleigh)" % int(st.get("sleighs", 0)))
+	check(int(st.get("sleighs", 0)) == 0 and int(wet.piles.get(900, 0)) + int(wet.piles.get(901, 0)) == roadside, "no sticks in the yard: no sleigh yet, no log moved")
+	st.erase("sleigh_day")   # another day
+	scan_town._yard_goods(st, "60", 12)
+	scan_town._make_sleigh(st)
+	check(scan_town._yard_count(st, "stick") == 0, "the sleigh took the yard's 12 sticks (%d left)" % scan_town._yard_count(st, "stick"))
+	check(int(st.get("sleighs", 0)) == 1 and int(wet.piles.get(900, 0)) + int(wet.piles.get(901, 0)) == roadside - 4 and int(wet.piles.get(800, 0)) == stones, "the workers make a sleigh from 4 town logs, no stones (%d sleigh)" % int(st.get("sleighs", 0)))
 	check(scan_town._claimable(st, cj), "with the sleigh the haul order is open")
 	cj["workers"] = ["w1"]
 	var other_cart: Dictionary = cart_jobs[0]

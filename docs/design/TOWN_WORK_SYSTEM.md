@@ -370,7 +370,7 @@ Workers put the logs in long piles beside Mountain Rd. Anyone with a wagon and h
 - A pile grows along the road (the current log run: 5, 4, 3, 2, 1, then columns of 5).
 - A pile keeps one log type. A second type starts a second pile beside it.
 - The piles belong to the town. Open question: a player takes logs from a town pile free, or pays the town the vendor price.
-- The town's haulers move logs from the roadside piles to the storage yard when the town has a wagon or sleigh.
+- The town's haulers move logs from the roadside piles to the storage yard when the town has a wagon or sleigh. The workers make the log sleigh from the player's cost: 4 town logs plus `hauling.sleigh_goods` (12 sticks, 8 twine) off the yard and the piles by the fire, twine twisted from plant fibre. Short of a good, it waits (NPC same rules, Dave 23 Dec 2026).
 
 **Built (stage 7 hauling, not yet played):**
 - Once the yard is ready, Pax puts one haul order on each logging piece. It starts after that piece's logging.

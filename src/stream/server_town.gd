@@ -2663,30 +2663,14 @@ func _make_own(t: Dictionary, rec: Dictionary, cls: String, tool_id: String) -> 
 		return ""
 
 	var needs: Array = items.crew_recipe(tool_id).get("needs", []) if items != null else []
-	var camp: bool = t.has("centre")
+
+	for need in needs:
+		if _town_has(t, str(need[0])) < int(need[1]):
+			return "plant_fibre" if str(need[0]) == "twine" else str(need[0])
 
 	for need in needs:
 		var item: String = str(need[0])
-		var have: int = _yard_count(t, item) + (_camp_has(t, item) if camp and RAW.has(item) else 0)
-
-		if item == "twine":
-			have += floori(float(_yard_count(t, "plant_fibre") + (_camp_has(t, "plant_fibre") if camp else 0)) / float(_twine_fibre()))
-
-		if have < int(need[1]):
-			return "plant_fibre" if item == "twine" else item
-
-	for need in needs:
-		var item: String = str(need[0])
-		var n: int = _yard_take(t, item, int(need[1]))
-
-		if n < int(need[1]) and camp and RAW.has(item):
-			n += _camp_take(t, item, int(need[1]) - n)   # the gathered piles by the fire
-
-		if item == "twine" and n < int(need[1]):
-			var fibre: int = (int(need[1]) - n) * _twine_fibre()
-			var got: int = _yard_take(t, "plant_fibre", fibre)
-			got += _camp_take(t, "plant_fibre", fibre - got) if camp else 0
-			n += floori(float(got) / float(_twine_fibre()))   # twisted from the fibre
+		var n: int = _town_take(t, item, int(need[1]))   # the yard, the fire piles, twine twisted from fibre
 
 		if n > 0:
 			took.append("%d %s" % [n, item])
@@ -2695,6 +2679,35 @@ func _make_own(t: Dictionary, rec: Dictionary, cls: String, tool_id: String) -> 
 	_dirty = true
 	_log(t, "%s made %s own %s%s" % [str(rec["name"]), "her" if is_woman(rec) else "his", tool_id, (" (took %s)" % ", ".join(took)) if not took.is_empty() else ""])
 	return ""
+
+
+# How many of `item` the town has to hand: the yard (piles, crates) and, for a raw good, the gathered piles by the fire; twine also counts
+# what the plant fibre there twists into (recipes.json: 3 fibre a twine).
+func _town_has(t: Dictionary, item: String) -> int:
+	var camp: bool = t.has("centre")
+	var n: int = _yard_count(t, item) + (_camp_has(t, item) if camp and RAW.has(item) else 0)
+
+	if item == "twine":
+		n += floori(float(_yard_count(t, "plant_fibre") + (_camp_has(t, "plant_fibre") if camp else 0)) / float(_twine_fibre()))
+
+	return n
+
+
+# Takes `n` of `item` as _town_has counts it: the yard first, then the fire piles, the rest of a twine twisted from fibre. How many it took.
+func _town_take(t: Dictionary, item: String, n: int) -> int:
+	var camp: bool = t.has("centre")
+	var got: int = _yard_take(t, item, n)
+
+	if got < n and camp and RAW.has(item):
+		got += _camp_take(t, item, n - got)
+
+	if item == "twine" and got < n:
+		var fibre: int = (n - got) * _twine_fibre()
+		var f: int = _yard_take(t, "plant_fibre", fibre)
+		f += _camp_take(t, "plant_fibre", fibre - f) if camp else 0
+		got += floori(float(f) / float(_twine_fibre()))
+
+	return got
 
 
 # The first good worker `rec` is short of for a stone tool below tools.keep (each class he can, he makes now): "" when none is short.
@@ -4640,7 +4653,9 @@ func _extend_road(t: Dictionary, road: Dictionary, n: int) -> int:
 # Stage 7 (design plan "Hauling"): once the yard is ready, one haul order a logging piece, after that piece's logging: a worker drags the town's
 # log sleigh to the piece's roadside piles, loads hauling.load logs (a log sleigh holds 7, structures.json max_units) and lays them on the
 # yard's piles. No tool. The town's sleigh: the workers make one from hauling.sleigh_logs of the town's own logs (log sleigh: 4 logs; thread
-# pick, open to Dave: the sticks and twine are gathered, no cost; no trader sells a sleigh). Not drawn yet: the logs move with the hauler.
+# pick, open to Dave: no trader sells a sleigh) and hauling.sleigh_goods (the player's 12 sticks and 8 twine, items.json log_sleigh) off the
+# yard and the piles by the fire, twine twisted from plant fibre (NPC same rules, Dave 23 Dec 2026: no free materials).
+# shortcut: the logs and goods are taken off their piles from afar; the sleigh is not drawn: the logs move with the hauler.
 func plan_carting(t: Dictionary) -> void:
 	t["carting"] = true
 	_add_carts(t, t["jobs"])
@@ -4676,6 +4691,13 @@ func _make_sleigh(t: Dictionary) -> void:
 		return   # one try a game day
 
 	t["sleigh_day"] = _day(_now())
+	var goods: Array = hc.get("sleigh_goods", [])   # NPC same rules (Dave 23 Dec 2026): the player's sticks and twine too, off the yard and the fire piles
+
+	for g in goods:
+		if _town_has(t, str(g[0])) < int(g[1]):
+			_log(t, "the log sleigh waits for %s" % str(g[0]))
+			return   # checked before any log is moved
+
 	var need: int = int(hc.get("sleigh_logs", 4))
 	var have: Array = []   # [[pile id, logs on it]] the town's piles, the yard's first
 	var ids: Array = []
@@ -4704,6 +4726,9 @@ func _make_sleigh(t: Dictionary) -> void:
 				_yard_logs(t, int(got[0]), int(got[1]))   # not enough logs yet: they go to the yard and wait there
 
 		return
+
+	for g in goods:
+		_town_take(t, str(g[0]), int(g[1]))
 
 	t["sleighs"] = int(t.get("sleighs", 0)) + 1
 	_dirty = true
