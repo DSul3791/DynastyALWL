@@ -14,6 +14,7 @@ extends Node3D
 const CONFIG := "res://data/look/fresh_tracks.json"
 const TrailSigns := preload("res://src/client/trail_signs.gd")   # compass words
 const PRINT_COLOR := Color(0.17, 0.13, 0.09)
+const BOOT_FILL_MAX := 16   # boot prints laid for one long step at most (a run at a slow frame); past it the line skips
 
 var cfg: Dictionary = {}
 var shape_of: Dictionary = {}      # animal kind -> "hoof", "paw" or "hop" (data/look/fresh_tracks.json kinds)
@@ -148,26 +149,36 @@ func on_walk(key: String, at: Vector3, now_msec: int = -1) -> void:
 		return   # a walker drawn far off: no print out of the player's sight
 
 	var last: Array = _walkers.get(key, [])
+	# A jump (a teleport, a respawn) is a step faster than boot_jump_mps, and at least boot_jump_m: a slow frame at a run is no jump.
+	var since_s: float = float(now - int(last[1])) / 1000.0 if not last.is_empty() else 0.0
+	var jump_m: float = maxf(float(_snow().get("boot_jump_m", 4.0)), float(_snow().get("boot_jump_mps", 20.0)) * since_s)
 
-	if last.is_empty() or (last[0] as Vector3).distance_to(at) > float(_snow().get("boot_jump_m", 4.0)):
-		_walkers[key] = [at, now]   # the first step seen, or a jump (a teleport, a respawn): no print until the next step
+	if last.is_empty() or (last[0] as Vector3).distance_to(at) > jump_m:
+		_walkers[key] = [at, now]   # the first step seen, or a jump: no print until the next step
 		return
 
 	var from: Vector3 = last[0]
 	var step: Vector2 = Vector2(at.x - from.x, at.z - from.z)
+	var gap: float = float(_snow().get("boot_gap_m", 0.75))
 
-	if step.length() < float(_snow().get("boot_gap_m", 0.75)):
+	if step.length() < gap:
 		return
 
+	# Lane B 23 Dec: at a run with a slow frame the samples are metres apart; the prints fill the step, one every gap, so the line has no holes.
 	var yaw: float = step.angle()
-	_side_n += 1
-	var side: Vector2 = Vector2(cos(yaw), sin(yaw)).orthogonal() * float(_snow().get("boot_side_m", 0.1)) * (1.0 if _side_n % 2 == 0 else -1.0)
-	marks.append([Vector3(at.x + side.x, at.y, at.z + side.y), yaw, now, "boot", "person", _vnow(now)])
-	_walkers[key] = [at, now]
-	_boots += 1
+	var count: int = mini(floori(step.length() / gap), BOOT_FILL_MAX)
 
-	if _boots > int(_snow().get("boot_max", 250)):
-		_drop_at(_first_boot())   # the oldest boot print goes, not an animal's line
+	for n in count:
+		var spot: Vector3 = from.lerp(at, float(n + 1) * gap / step.length())
+		_side_n += 1
+		var side: Vector2 = Vector2(cos(yaw), sin(yaw)).orthogonal() * float(_snow().get("boot_side_m", 0.1)) * (1.0 if _side_n % 2 == 0 else -1.0)
+		marks.append([Vector3(spot.x + side.x, spot.y, spot.z + side.y), yaw, now, "boot", "person", _vnow(now)])
+		_boots += 1
+
+	_walkers[key] = [from.lerp(at, float(count) * gap / step.length()) if count < BOOT_FILL_MAX else at, now]   # the rest of the step counts to the next print
+
+	while _boots > int(_snow().get("boot_max", 250)) and _first_boot() >= 0:
+		_drop_at(_first_boot())   # the oldest boot prints go, not an animal's line
 
 	if marks.size() > _max_prints():
 		_cut_front(marks.size() - _max_prints())

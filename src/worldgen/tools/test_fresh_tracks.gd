@@ -130,6 +130,16 @@ func _snow_checks(c: Dictionary) -> void:
 	s.on_walk("far", Vector3(float(sn["draw_m"]) + 5.0, 0.0, 0.0), 3400000)
 	s.on_walk("far", Vector3(float(sn["draw_m"]) + 6.0, 0.0, 0.0), 3400250)
 	check(s.shown() == 0, "a walker past snow.draw_m leaves no boot print")
+	# Lane B 23 Dec: a run (9 m/s) seen at a slow frame (0.5 s) is no jump; the prints fill each 4.5 m step, one every boot_gap_m.
+	var run = TracksScript.new()
+	run.player_at = func() -> Vector3: return Vector3.ZERO
+	run.ground_snow = 1.0
+
+	for n in 4:
+		run.on_walk("me", Vector3(4.5 * float(n), 0.0, 0.0), 1000 + n * 500)
+
+	check(run._boots == floori(13.5 / float(sn["boot_gap_m"])), "a run at a slow frame leaves a full line of boot prints (%d)" % run._boots)
+	run.free()
 	# Boot prints never crowd out an animal's line: at most boot_max of them, the oldest boot print goes first.
 	s.on_step("deer", Vector3(1.0, 0.0, 5.0), 3500000)
 	s.on_walk("me", Vector3(0.0, 0.0, 0.0), 3500000)
