@@ -189,6 +189,15 @@
 		"purse_cap": 120,
 		"purse_regen_per_day": 40
 	},
+	"odran": {
+		"note": "G15 slice 2 travelling merchant (fun-stuff/G15_S2_PEDLAR_PLAN.md, Claude's picks open to Dave): Odran comes to the camp one day a game week (world_events.json pedlar) and sells goods no camp trader sells: garden seeds, honey, linen, glass panes. He buys nothing (no buy-low, sell-high loop with Hob). Restock per game day is sized so one week fills the shelf. Prices are items.json values.",
+		"title": "Odran's cart",
+		"stock": ["cabbage_seeds", "potato_seeds", "peas_seeds", "lettuce_seeds", "parsnip_seeds", "beet_seeds", "flax_seeds", "barley_seeds", "oats_seeds", "honey", "linen", "glass_pane"],
+		"buys": [],
+		"stock_rules": {"cabbage_seeds": [20, 3], "potato_seeds": [20, 3], "peas_seeds": [20, 3], "lettuce_seeds": [20, 3], "parsnip_seeds": [20, 3], "beet_seeds": [20, 3], "flax_seeds": [20, 3], "barley_seeds": [20, 3], "oats_seeds": [20, 3], "honey": [4, 0.6], "linen": [6, 0.9], "glass_pane": [4, 0.6]},
+		"purse_cap": 0,
+		"purse_regen_per_day": 0
+	},
 	"corwin": {
 		"note": "G12 boat trade (fun-stuff/G12_BOAT_TRADE_PLAN.md, Claude's picks open to Dave): Corwin, port factor on the island north of the camp. He sells nothing and buys every kind Hob buys, under Hob's daily caps. port_mult raises what he pays (server_trade.gd multipliers), never to or above the cheapest any shelf charges (min_sell x supply_min), so nothing bought at Hob sells here at a gain at top standing. Purse twice Hob's.",
 		"title": "Corwin's landing",

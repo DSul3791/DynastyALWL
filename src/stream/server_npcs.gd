@@ -31,6 +31,7 @@ var rain_at: Callable           # (pos) -> rain strength 0..1 over that spot (te
 var wary: Callable              # (npc record) -> ServerTribes.avoid's answer for a tribe member: back off, hide, hold or watch (may be invalid)
 var back_off_mps: float = 2.4   # how fast a tribe member backs away (goblin_tribes.json back_off_mps)
 var chores: Callable            # (npc record, now seconds) -> ServerTribes.chore_plan's answer: where a tribe member goes or what it does (may be invalid)
+var visiting: Callable          # (npc id) -> bool: a `visitor` NPC (npcs.json) is here now (server_world_events.visiting, G15 slice 2); not set: never here
 var town_plan: Callable         # (npc record) -> ServerTown.plan's answer for a hired town NPC, in the same shape as chores (may be invalid)
 var flee_mps: float = 4.0       # how fast a tribe member runs for the cave mouth from a character who struck one (goblin_tribes.json flee_mps)
 var calm_s: float = 30.0        # how long members wait in the mouth after the angry character has gone before they come out (calm_s)
@@ -136,6 +137,9 @@ func _add_npc(row: Dictionary, home: Vector3) -> void:
 	npcs[id] = {"id": id, "name": str(row.get("name", id)), "role": str(row.get("role", "")), "voice": str(row.get("voice", id)), "outfit": str(row.get("outfit", "")),
 		"schedule": row.get("schedule", []), "jitter_h": jitter / 60.0, "pos": Vector3.ZERO, "heading": 0.0, "state": STAND, "package": "", "claims": {},
 		"dormant": true, "placed": false, "home": home, "acc": 0.0, "stuck": 0, "hp": float(cfg.get("camp_defence", {}).get("hp", 100.0))}
+
+	if bool(row.get("visitor", false)):
+		npcs[id]["visitor"] = true   # G15 slice 2: the travelling merchant, away but on his visit (_step)
 
 
 # The goblin tribes' members (data/creatures/goblin_tribes.json, Dave 19 Nov 2026): each an NPC with its own spot (a marker of kind OWN only it
@@ -357,6 +361,23 @@ func _step(npc: Dictionary, hour: float, dt: float) -> void:
 
 	if pkg.is_empty():
 		return
+
+	if bool(npc.get("visitor", false)):   # G15 slice 2: off on his road (not drawn, no talk) but on his visit; he comes and goes at his post
+		var here: bool = visiting.is_valid() and bool(visiting.call(str(npc["id"])))
+
+		if not here:
+			npc["away"] = true
+			npc["speed"] = 0.0
+			npc["state"] = STAND
+			return
+
+		if bool(npc.get("away", false)):
+			npc["away"] = false
+			var post: String = _claim(npc, str(pkg.get("marker", "")))
+
+			if post != "":
+				npc["pos"] = _marker_pos(markers[post])   # his cart is at his post when he is seen: no walk in from the road
+				npc["heading"] = deg_to_rad(markers[post]["yaw"])
 
 	var defence: Dictionary = cfg.get("camp_defence", {})   # every NPC heals (a hit townsperson too, G7 slice 2), not only the camp's fighters
 	npc["hp"] = minf(float(npc.get("hp", 100.0)) + float(defence.get("heal_per_s", 0.03)) * dt, float(defence.get("hp", 100.0)))
