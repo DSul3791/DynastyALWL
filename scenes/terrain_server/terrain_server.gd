@@ -2187,6 +2187,8 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	_holes_sent.erase(peer_id)
 	_far_fires_sent.erase(peer_id)
 	dialogue.peer_left(peer_id)
+	if town_work != null and town_work.get("healer") != null:
+		town_work.healer.peer_left(peer_id)   # the healer's rounds: the cures shown and "Something else." go with the player
 	if talkers != null:
 		talkers.peer_left(peer_id)
 	items.peer_left(peer_id)
