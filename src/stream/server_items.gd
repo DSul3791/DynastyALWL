@@ -25166,16 +25166,16 @@ func set_rep_own(peer: int, key: String, points: int) -> void:
 	if typeof(_characters[ck].get("rep_day", null)) != TYPE_DICTIONARY:
 		_characters[ck]["rep_day"] = {}
 
-	var rank_before: String = rank_of(int(_characters[ck]["rep"].get(key, 0)))
+	var rank_before: String = rank_of(_rep_own(peer, key))   # the healed value, as the player sees it (review of #2937)
 	_characters[ck]["rep"][key] = points
-
-	if key.begins_with("town:") and town_rank_changed.is_valid() and rank_of(points) != rank_before:
-		town_rank_changed.call(peer, key.substr(5), rank_of(points))   # G7 slice 4: every way the town standing moves (deeds, board jobs, defence, amends)
 
 	if points < 0:
 		_characters[ck]["rep_day"][key] = _game_day()
 	else:
 		(_characters[ck]["rep_day"] as Dictionary).erase(key)
+
+	if key.begins_with("town:") and town_rank_changed.is_valid() and rank_of(points) != rank_before:
+		town_rank_changed.call(peer, key.substr(5), rank_of(points))   # G7 slice 4: every way the town standing moves (deeds, board jobs, defence, amends); after the day stamp, so a listener reads it right
 
 	_dirty = true
 
@@ -28831,6 +28831,7 @@ func _craft_station(peer: int, queue: Dictionary, recipe: Dictionary) -> int:
 
 
 var _step_cfg: Dictionary = {}   # data/items/station_step.json, read on the first step
+const STEP_OUT_M := 0.4   # a step spot stands this far outside the station's footprint (review of #2937: a Saw mill's spots were inside it, and the wall check refused them)
 
 
 # Dave 10 Nov 2026: a station recipe crafted from the pack with its station in the crafting reach but not beside you moves you to the station.
@@ -28844,15 +28845,18 @@ func _step_to_station(peer: int, station_id: int) -> Vector3:
 	var it: Dictionary = _items[station_id]
 	var centre: Vector3 = it["pos"]
 	var front: Vector3
+	var side_reach: float = float(_step_cfg.get("side_m", 1.4))
 
 	if it.has("struct") and not it.has("fire"):
 		var yaw: float = deg_to_rad(float(it["struct"].get("yaw", 0.0)))
-		front = Vector3(sin(yaw), 0.0, cos(yaw)) * float(_step_cfg.get("front_m", 1.3))   # the model's front: Godot's +Z (Vector3.MODEL_FRONT) turned by the yaw
+		var station_def: Dictionary = _structures.get(str(it["struct"].get("kind", "")), {})
+		front = Vector3(sin(yaw), 0.0, cos(yaw)) * maxf(float(_step_cfg.get("front_m", 1.3)), float(station_def.get("footprint_z", 0.0)) * 0.5 + STEP_OUT_M)   # the model's front: Godot's +Z (Vector3.MODEL_FRONT) turned by the yaw; outside a big station (a Saw mill)
+		side_reach = maxf(float(_step_cfg.get("side_m", 1.4)), float(station_def.get("footprint_x", 0.0)) * 0.5 + STEP_OUT_M)
 	else:
 		var from: Vector3 = Vector3(_peer_pos[peer].x - centre.x, 0.0, _peer_pos[peer].z - centre.z)
 		front = (from.normalized() if from.length() > 0.01 else Vector3.BACK) * float(_step_cfg.get("fire_m", 1.5))
 
-	var side: Vector3 = front.normalized().cross(Vector3.UP) * float(_step_cfg.get("side_m", 1.4))
+	var side: Vector3 = front.normalized().cross(Vector3.UP) * side_reach
 	var spot: Vector3 = Vector3.INF
 	var here: Vector3 = _peer_pos[peer]
 

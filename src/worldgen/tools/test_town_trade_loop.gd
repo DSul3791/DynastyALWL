@@ -253,7 +253,7 @@ func no_gain_part() -> void:
 
 	check(checked > 100 and gains.is_empty(), "no stack of any stocked good sells back for more than it cost (%d stacks; gains: %s)" % [checked, str(gains.slice(0, 5))])
 
-	# Winter fuel (winter life plan, 22 Dec 2026): Firewood, Log and Charcoal pay half again in winter, but a trader asks the winter price
+	# Winter fuel (winter life plan, 22 Dec 2026): Firewood and Log pay half again in winter (not Charcoal), but a trader asks the winter price
 	# all year, so wood bought off any shelf out of winter never sells back in winter for more (coordinator: no buy-summer, sell-winter loop).
 	var fuel_checked: int = 0
 	var fuel_gains: Array = []

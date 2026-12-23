@@ -128,6 +128,17 @@ func _init() -> void:
 
 	check(near_kinds.has("stone") and not near_kinds.has("stick"), "loose stacks behind a wall are not stock; in the open they are (%s)" % str(near_kinds))
 
+	# Review of #2937: a big station in the open is still stepped to, from a spot outside its footprint.
+	for kind in ["saw_mill", "stone_forge"]:
+		var big: int = items.dev_place("%s@-12.0,-12.0,0" % kind)
+		items.report_position(1, Vector3(-12.0, 10.0, -20.0))
+		var to: Vector3 = items._step_to_station(1, big) if big > 0 else Vector3.INF
+		var big_def: Dictionary = items._structures.get(kind, {})
+		var outside: bool = to != Vector3.INF and (absf(to.x + 12.0) > float(big_def.get("footprint_x", 0.0)) * 0.5 or absf(to.z + 12.0) > float(big_def.get("footprint_z", 0.0)) * 0.5)
+		check(big > 0 and outside, "a %s in the open is stepped to, outside it (%s)" % [kind, str(to)])
+		items._items.erase(big)
+		items._grid = items._grid.get_script().new()
+
 	# 4. Sharpening credited on quit.
 	var job: Dictionary = {"slot": 0, "number": axe, "how": "whetstone", "applied": 5}
 	items._sharpening[1] = job
