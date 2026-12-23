@@ -34006,8 +34006,7 @@ func water_bed(peer: int, inv, bed_id: int, held: int = -1) -> bool:
 	return true
 
 
-# Compost on the bed: +20 percent growth for this crop. When the "fertiliser" ingredient group exists (Jamie, Part C: compost or bonemeal),
-# any of its members does; the pack's has/remove follow the group.
+# Compost or bonemeal on the bed (compost_bed): +20 percent growth and COMPOST_YIELD for each crop fed, until its harvest.
 const TRELLIS_YIELD := 1.5   # a climbing crop (crops.json "climbs": peas) with a Trellis within TRELLIS_REACH_M gives half again. Claude's pick.
 const TRELLIS_REACH_M := 1.5
 const COMPOST_ITEMS := FarmRules.FEED_ITEMS   # what feeds a bed (N2 plan Q2: both exist; bonemeal is the bone route)
@@ -34041,7 +34040,7 @@ func compost_bed(peer: int, inv, bed_id: int, held: int = -1) -> bool:
 				break
 
 	# Survival audit N2 (23 Dec 2026, plan fun-stuff/N2_COMPOST_BED_PLAN.md): one press feeds every growing crop of the bed in reach, nearest first,
-	# one item a square metre, up to what the pack holds. Ripe crops are skipped (nothing left to gain).
+	# one item a square metre, up to what the pack holds of the item in hand (not only that stack). Ripe crops are skipped (nothing left to gain).
 	var cells: Array = []
 	var grown: int = 0
 
@@ -34310,6 +34309,7 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 	if bool(def.get("perennial", false)):   # a bush keeps its plant: only the berries are taken, more grow by next year (Dave 10 Dec 2026)
 		crop["picked_at"] = float(crop["age"])
 		crop["wet"] = 0
+		crop["compost"] = false   # fed for this picking only: feed it again for the next (survival audit N2)
 		_dirty = true
 		_goal_event(peer, "crop_harvested")
 		return true

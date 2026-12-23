@@ -1237,10 +1237,28 @@ func _compost_checks() -> void:
 	notes.clear()
 	check(not items.compost_bed(1, inv, plot, inv.numbers.find(bone_no)) and inv.count_of(bone_no) == 7 and notes.has("Every crop here in reach is fed already or ripe."), "all fed: nothing taken (%s)" % str(notes))
 
+	# A town field is refused; a fed bush is fed for one picking only.
+	items._items[plot]["struct"]["owner"] = "town_1"
+
+	for c in cells:
+		items._crops[items._bed_key(c)]["compost"] = false
+
+	notes.clear()
+	check(not items.compost_bed(1, inv, plot, inv.numbers.find(bone_no)) and inv.count_of(bone_no) == 7 and notes.has(items.TOWN_FIELD_SAY), "a town field is not fed (%s)" % str(notes))
+	items._items[plot]["struct"].erase("owner")
+
 	for c in cells:
 		items._crops.erase(items._bed_key(c))
 
+	var bush_key: String = items._bed_key(cells[0])
+	items._crops[bush_key] = {"crop": "hazel", "sown": 0, "age": 1.0, "wet": 0, "day": 0, "compost": false}
+	check(items.compost_bed(1, inv, plot, inv.numbers.find(bone_no)) and bool(items._crops[bush_key]["compost"]), "a hazel bush is fed")
+	items._crops[bush_key]["age"] = 5000.0
+	items._crops[bush_key]["wet"] = 5000
+	items.harvest(1, inv, plot)
+	check(items._crops.has(bush_key) and not bool(items._crops[bush_key]["compost"]), "picked, the bush is no longer fed: it can be fed for the next picking")
+	items._crops.erase(bush_key)
 	items._items.erase(plot)
-	inv.remove(bone_no, 7)
+	inv.remove(bone_no, inv.count_of(bone_no))
 	inv.remove(stick, 1)
 	items.report_position(1, was_at)

@@ -1593,9 +1593,9 @@ func _bed_tap(id: int, plan: Dictionary) -> void:
 		"harvest":
 			net.inventory_action.rpc_id(1, Net.ACT_HARVEST, id, 0, 0, Vector3.ZERO)
 		"water":
-			net.inventory_action.rpc_id(1, Net.ACT_WATER_BED, id, int(plan["b"]), 0, Vector3.ZERO)
+			net.inventory_action.rpc_id(1, Net.ACT_WATER_BED, id, int(plan["b"]), 0, Vector3.ZERO)   # b: the container in hand, which the server draws the water from
 		"feed":
-			net.inventory_action.rpc_id(1, Net.ACT_COMPOST_BED, id, int(plan["b"]), 0, Vector3.ZERO)   # b: the compost or bonemeal in hand (survival audit N2)   # b: the container in hand, which the server draws the water from
+			net.inventory_action.rpc_id(1, Net.ACT_COMPOST_BED, id, int(plan["b"]), 0, Vector3.ZERO)   # b: the compost or bonemeal in hand (survival audit N2)
 		_:
 			show_notice(str(plan["prompt"]))
 
