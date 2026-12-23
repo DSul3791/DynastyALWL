@@ -52,7 +52,7 @@ func _init() -> void:
 	items.action(1, Net.ACT_FISH, slot, 0, 0, Vector3.ZERO)
 	check(items._fishing.has(1) and str(items._fishing[1]["phase"]) == "wait", "a cast waits for a bite")
 	check(items.fishing_float(1).is_finite(), "the line is in: the others see its float (162)")
-	check(items.inventory_of(1).wear[slot] >= 1, "a cast wears the rod")
+	check(items.inventory_of(1).wear[slot] == 0, "the cast wears the rod only once it is over (animals audit 3-10)")
 
 	# The bite opens a window; the second click lands the fish and uses up stock.
 	items._fishing[1]["bites"] = true
@@ -69,6 +69,35 @@ func _init() -> void:
 		caught += items.inventory_of(1).count_of(items.table.number_of(fish))
 
 	check(caught == 1 and items.fish_stock(cell) == stock - 1, "the click lands one fish and the stock drops")
+	check(items.inventory_of(1).wear[slot] >= 1, "the landed cast wears the rod")
+
+	# A rod on its last use still reels in the fish that bites (animals audit 3-10: "Bite!", a click, and nothing).
+	var inv_last = items.inventory_of(1)
+	var wear_was: int = inv_last.wear[slot]
+	inv_last.wear[slot] = inv_last.max_durability(slot) - 1
+	items._last_fish.clear()
+	items.action(1, Net.ACT_FISH, slot, 0, 0, Vector3.ZERO)
+	items._fishing[1]["bites"] = true
+	items._fishing[1]["at"] = Time.get_ticks_msec() - 1
+	items._fish_tick()
+	items._fishing[1]["species"] = "trout"
+	var caught_last: int = 0
+
+	for fish in ["trout", "perch", "carp", "pike"]:
+		caught_last -= inv_last.count_of(items.table.number_of(fish))
+
+	items.action(1, Net.ACT_FISH, slot, 0, 0, Vector3.ZERO)
+
+	for fish in ["trout", "perch", "carp", "pike"]:
+		caught_last += inv_last.count_of(items.table.number_of(fish))
+
+	check(caught_last == 1 and not items._fishing.has(1), "a rod on its last cast still lands its fish (%d)" % caught_last)
+
+	if inv_last.numbers[slot] == rod:
+		inv_last.wear[slot] = wear_was   # a rod that only wore out (not gone): ready again for the rest
+	else:
+		items.action(1, Net.ACT_ADMIN_GIVE, rod, 0, 1, Vector3.ZERO)
+		slot = inv_last.numbers.find(rod)
 
 	# Too slow: the fish gets away.
 	items._last_fish.clear()

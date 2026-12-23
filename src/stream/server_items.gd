@@ -29717,6 +29717,7 @@ func _fish(peer: int, inv, slot: int, at: Vector3 = Vector3.ZERO) -> void:
 			_fishing.erase(peer)
 			_say(peer, str(cfg.get("say_early", "")) if str(state["phase"]) == "wait" else str(cfg.get("say_away", "")))
 
+		_wear_cast(peer, state)
 		return
 
 	if now - int(_last_fish.get(peer, -100000)) < int(float(cfg.get("cooldown_s", 2.0)) * 1000.0):
@@ -29744,11 +29745,10 @@ func _fish(peer: int, inv, slot: int, at: Vector3 = Vector3.ZERO) -> void:
 	if bait_slot >= 0:
 		inv.take_from_slot(bait_slot, 1)
 
-	_wear_slot(peer, inv, slot, "fish")
 	var bites: bool = fish_stock(cell) > 0 and fate(peer, "fish", chance)
 	var wait_s: Array = cfg.get("wait_s", [6.0, 22.0])
 	var wait_ms: int = int(lerpf(float(wait_s[0]), float(wait_s[1]), _fate_rng.randf()) * 1000.0)   # luck-exempt: the length of a wait
-	_fishing[peer] = {"phase": "wait", "at": now + wait_ms, "spot": _peer_pos[peer], "cell": cell, "bites": bites, "species": str(hit.get("species", "")), "rod": rod_id, "float": _float_spot(_peer_pos[peer], at, float(cfg.get("reach_m", 8.0)))}
+	_fishing[peer] = {"phase": "wait", "at": now + wait_ms, "spot": _peer_pos[peer], "cell": cell, "bites": bites, "species": str(hit.get("species", "")), "rod": rod_id, "rod_slot": slot, "float": _float_spot(_peer_pos[peer], at, float(cfg.get("reach_m", 8.0)))}
 	_say(peer, str(cfg.get("say_cast", "")))
 
 
@@ -30587,6 +30587,8 @@ func _fish_tick() -> void:
 
 			if net_phase:
 				_say(peer, str(cfg.get("net", {}).get("say_cancel", "")))
+			else:
+				_wear_cast(peer, state)
 
 			continue
 
@@ -30604,10 +30606,22 @@ func _fish_tick() -> void:
 				_say(peer, str(cfg.get("say_bite", "")))
 			else:
 				_fishing.erase(peer)
+				_wear_cast(peer, state)
 				_say(peer, str(cfg.get("say_nothing", "")))
 		else:
 			_fishing.erase(peer)
+			_wear_cast(peer, state)
 			_say(peer, str(cfg.get("say_away", "")))
+
+
+# A rod cast is over (landed, missed, nothing came, or walked off): it wears the rod now, not at the cast, so a rod on its last use still
+# reels its fish in (animals audit 3-10: "Bite!", a click, and nothing). Only when that slot still holds the rod that was cast.
+func _wear_cast(peer: int, state: Dictionary) -> void:
+	var inv = inventory_of(peer)
+	var slot: int = int(state.get("rod_slot", -1))
+
+	if inv != null and slot >= 0 and slot < inv.slot_count and inv.numbers[slot] != 0 and table.id_of(inv.numbers[slot]) == str(state.get("rod", "")):
+		_wear_slot(peer, inv, slot, "fish")
 
 
 func _station_name(station: String) -> String:
