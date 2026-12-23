@@ -1074,6 +1074,10 @@ func _add_talk(rec: Dictionary) -> void:
 	var filled: Dictionary = _fill_talk(tree, str(rec.get("name", "")), str(t.get("name", "the town")))
 	filled["npc"] = str(rec["id"])
 	board.add_choices(str(rec.get("role", "")), filled)   # "I bring word from the job board." (and the keeper's hand-in)
+	var post: Dictionary = filled.get("nodes", {}).get("post", {})
+
+	if bool(t.get("in_debt", false)) and filled.get("nodes", {}).has("funds") and post.has("choices"):   # a town in debt: Tom and the keeper say so (S5)
+		(post["choices"] as Array).insert(maxi((post["choices"] as Array).size() - 1, 0), {"text": "How is %s doing?" % str(t.get("name", "the town")), "goto": "funds"})
 	dialogue.add_tree(str(rec["id"]), filled)
 
 
@@ -2309,8 +2313,12 @@ func tick(_delta: float) -> void:
 		healer.day(t)   # the long sick get well alone; new sickness up to the town's most (town_healer.gd), before the day's wage line
 		_log(t, "day %d wages paid; funds %d copper%s" % [today, int(t["funds_copper"]), "; unpaid: " + ", ".join(unpaid) if not unpaid.is_empty() else ""])
 
-		if (t["staff"] as Array).any(func(sid): return _broke_crew(staff.get(str(sid), {}))):
+		var broke: bool = (t["staff"] as Array).any(func(sid): return _broke_crew(staff.get(str(sid), {})))
+
+		if broke:
 			_log(t, "Tom: no coin for wages; the founding crew makes stone tools to sell this morning, unpaid")
+
+		_debt_notice(t, broke)
 		family.pay_day(t)   # a house paid off from savings, before the tool and shop step (town_family.gd)
 		_reopen_tools(t)
 		_routines(t)
@@ -3361,6 +3369,26 @@ func paid_today(id: String) -> bool:
 # Town founding review S5 (23 Dec 2026, F5: "a broke town has no way back"; plan /mnt/project-files/design/TOWN_BROKE_CREW_PLAN.md): on a pay
 # day with no coin for his wage, a staff member of startup.roles (Tom, Pax, the workers) works the morning's stone tools order unpaid, and Tom
 # sells them, so the funds come back. Only that order; when it ends for the day he goes home as the unpaid do. Thread pick, open to Dave.
+# The town in debt is told (S5): on the first pay day the crew works unpaid, a line in the job board's Notices (town news) and a "How is
+# the town doing?" choice for Tom and the warehouse keeper (town_talk.json "funds" node); on the first pay day with no unpaid crew again, a
+# news line and the choice goes. t.in_debt holds the state between pay days. Thread pick: the debt is shown, never its sum.
+func _debt_notice(t: Dictionary, in_debt: bool) -> void:
+	if in_debt == bool(t.get("in_debt", false)):
+		return
+
+	t["in_debt"] = in_debt
+	var name: String = str(t.get("name", "the town"))
+	family.add_news(t, ("%s cannot pay wages. The crew works unpaid and sells stone tools." if in_debt else "%s pays its wages again.") % name)
+
+	for id in t.get("staff", []):
+		var rec: Dictionary = staff.get(str(id), {})
+
+		if str(rec.get("role", "")) in ["manager", "keeper"] and not rec.has("vendor"):
+			_add_talk(rec)   # the "funds" choice in or out
+
+	_dirty = true
+
+
 func _crew_can_go_unpaid(t: Dictionary, rec: Dictionary) -> bool:
 	if not bool(cfg.get("startup", {}).get("broke_crew", true)) or not t.has("startup"):
 		return false
