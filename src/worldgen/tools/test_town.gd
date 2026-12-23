@@ -3667,7 +3667,7 @@ func _init() -> void:
 	while not scan_town._step_job(st, wj) and wsteps < 10:
 		wsteps += 1
 
-	check(wsteps >= 2 and wsteps <= 6 and (st["works"] as Array).has("wagon") and str(st["wagon"]["state"]) == "built" and int(wet.piles[lumber_pile]) == 2, "the workers make a wheel and pins from 4 yard lumber and the iron (walks for the ingot and back with the spare pins); the wagon stands (%d steps, %d lumber left)" % [wsteps, int(wet.piles[lumber_pile])])
+	check(wsteps == 5 and (st["works"] as Array).has("wagon") and str(st["wagon"]["state"]) == "built" and int(wet.piles[lumber_pile]) == 2, "the workers make a wheel and pins from 4 yard lumber and the iron (walks for the ingot and back with the spare pins); the wagon stands (%d steps, %d lumber left)" % [wsteps, int(wet.piles[lumber_pile])])
 	mill_trade.item_offers = {"beast_horse": [["wren", "beast_horse", 700, 1]]}
 	scan_town._buy_horse(st, 0)
 	check(int(st.get("horses", 0)) == 0, "no money for the horse: none bought")
@@ -3824,7 +3824,7 @@ func _init() -> void:
 	while not scan_town._step_job(st, sj) and ssteps < 10:
 		ssteps += 1
 
-	check(ssteps >= 3 and ssteps <= 6 and (st["works"] as Array).has("blacksmith") and str(st["blacksmith"]["state"]) == "built", "the smithy stands (%d steps)" % ssteps)
+	check(ssteps == 5 and (st["works"] as Array).has("blacksmith") and str(st["blacksmith"]["state"]) == "built", "the smithy stands (%d steps)" % ssteps)
 	scan_town._start_smith(st)
 	var smith_job: Dictionary = (st["jobs"] as Array).filter(func(j): return str(j.get("kind", "")) == "smith")[0]
 	var hand: Dictionary = scan_town._hire_role(st, "worker")
