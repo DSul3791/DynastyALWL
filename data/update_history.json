@@ -9,13 +9,14 @@
    "ideas": []
   },
   {
-   "build": 15023,
+   "build": 15208,
    "date": "2026-12-23",
    "new_features": [
+    "New world for this build: a fresh island with the new ore veins, mines and towns.",
     "Towns grow on their own: staff farm, hunt, fish, bake, smith and trade; buy from the warehouse keeper.",
     "Work Bulletin board in town: delivery, word, logging and mining jobs for coin.",
     "Sales stall: fill it, set your prices; other players and town folk buy from it.",
-    "Wren the beast master sells and buys tame animals. Make a saddle and bridle (riding comes later).",
+    "Ride a saddled tame horse or donkey: saddlebags, war and traveller saddles, Riding skill and goals.",
     "Town reputation: how townsfolk greet you, and their prices, follow what you do.",
     "Inn life: dice with the innkeeper and other players, rumours, rooms and evenings.",
     "Winter: snow lies for days, cold weakens you without winter clothes, hot dishes warm you.",
@@ -56,13 +57,28 @@
     },
     {
      "by": "*Dev",
-     "what": "New trader goods did not show on kept worlds.",
-     "how": "Hob sells the pickaxe and hoe on every world."
+     "what": "The server paused when players joined.",
+     "how": "These pauses are gone."
     },
     {
      "by": "*Dev",
-     "what": "The server paused when players joined.",
-     "how": "These pauses are gone."
+     "what": "Levelling left felled trees in the air.",
+     "how": "Trees and saplings move with digs and fills."
+    },
+    {
+     "by": "*Dev",
+     "what": "A fireplace showed a second ghost flame.",
+     "how": "One campfire-size flame."
+    },
+    {
+     "by": "*Dev",
+     "what": "A sleigh horse could vanish; cornered animals did not fight back.",
+     "how": "Both fixed."
+    },
+    {
+     "by": "*Dev",
+     "what": "Open water did not fill a jug in the pack.",
+     "how": "It fills once you have drunk your fill."
     }
    ],
    "ideas": [

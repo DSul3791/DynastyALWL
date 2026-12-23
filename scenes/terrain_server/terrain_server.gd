@@ -797,6 +797,8 @@ func _ready() -> void:
 	items.reset_terrain_edits = _reset_terrain_edits
 	items.restore_flora = func() -> void: flora.restore_all()
 	items.floor_below = _floor_below
+	items.floor_ops_near = func(c: Vector3, r: float) -> Array: return store.ops.edits_near(c, r)   # settle_loose_near reads the edits round a dig once for all its loose items
+	items.floor_below_ops = func(p: Vector3, ops: Array) -> float: return generator.floor_below(p, ops)
 	items.cave_floor = generator.cave_floor_at
 	items.edits_near = func(point, radius): return store.ops.edits_near(point, radius)   # the hoe's levelling reads the ground through the saved digs and fills
 	items.water_flow_at = _water_flow_at
@@ -1199,7 +1201,7 @@ func _ready() -> void:
 		var points: Array = []
 
 		for way in ways:
-			var target: int = animals.target_along(origin, way, reach, int(seen[0]), int(seen[1]), int(peer))
+			var target: int = animals.target_along(origin, way, reach, int(seen[0]), int(seen[1]), int(peer), struck)   # one struck already is passed over: the next in the arc (animals audit 4)
 
 			if target == 0 or struck.has(target) or not animals.animals.has(target):
 				continue
@@ -1253,6 +1255,7 @@ func _ready() -> void:
 	dialogue.refuse = tribes.refuse
 	dialogue.setup(store_dir)
 	town_work.dialogue = dialogue
+	town_work.plan_every_ms = 50   # Tom's and Pax's planning at 20 Hz, not every frame (perf audit 22 Dec 2026: ~1 ms a town a frame)
 	dialogue.amends = func(peer, npc_id, what): return TownStanding.amends(items, peer, town_work.town_of(items.rep_town_of(str(npc_id))), str(what))   # G7 slice 3: amends at the town manager
 	dialogue.amends_owed = func(peer, npc_id): return TownStanding.price(items, peer, items.rep_town_of(str(npc_id))) > 0
 	items.harm_seen = func(at: Vector3): npcs.warn(at, float(items._rep_cfg.get("guard_warn_s", 30.0)))   # the town's guards come to a blow on a townsperson
@@ -1263,6 +1266,7 @@ func _ready() -> void:
 	dialogue.board_effect = town_work.board.effect   # board jobs handed in to staff
 	dialogue.sick_talk = town_work.healer.talk   # a sick town person and their cures (town_healer.gd)
 	town_work.add_talk_all()   # the town staff's talk by role (Dave 21 Dec 2026)
+	clans.town_name = func(peer: int, raw: String) -> String: return town_work.rename(str(items.key_of(peer)), items.position_of(peer), raw, admin.is_admin(items.key_of(peer)))   # "/townname" in chat (town founding review S6)
 
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--npc-ai="):
@@ -1315,6 +1319,8 @@ func _ready() -> void:
 	items.coops.animals = animals   # chicken coops (Dave 2 Dec 2026): their hens walk about them as chickens
 	items.coops.ground_ready = func(x, z): return generator.tile_cached(x, z)
 	items.taming.animals = animals   # Food bowls (Dave 2 Dec 2026): taming by feeding
+	items.taming.send_riding = func(peer, id): net.riding.rpc_id(peer, id)   # G1 riding (protocol 195)
+	items.taming.send_ride_wind = func(peer, ok): net.ride_wind.rpc_id(peer, ok)   # G1 riding 2 (protocol 197): blown / wind back
 	items.taming.ground_ready = func(x, z): return generator.tile_cached(x, z)
 	animals.taming = items.taming
 	talkers = TalkersScript.new()   # the dragons that talk (R-CREATURE-DRAGON-TALK)
@@ -4016,7 +4022,8 @@ func _bury_find(center: Vector3, radius: float) -> Array:
 				var id: int = all["ids"][n]
 				var species: Dictionary = flora.placer._by_id.get(id >> 16, {})
 
-				if species.is_empty() or int(species["kind"]) == PlacerScript.KIND_TREE:
+				# A sapling (under SAPLING_M, no trunk) goes as a plant does in a dig or fill (QA #197); a taller tree left in the air by a cut falls (server_items _fell_floating).
+				if species.is_empty() or (int(species["kind"]) == PlacerScript.KIND_TREE and float(all["heights"][n]) >= PlacerScript.SAPLING_M):
 					continue
 
 				var at: Vector3 = all["positions"][n]

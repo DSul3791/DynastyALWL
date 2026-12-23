@@ -264,6 +264,10 @@ func _init() -> void:
 		check(a.target_along(me, Vector3(1.0, 0.0, 0.0), 4.0, -1, -1, 3) == behind, "the owner's blow passes their dog and reaches the deer behind it")
 		check(a.target_along(me, Vector3(1.0, 0.0, 0.0), 4.0, -1, -1, 2) == back, "another player's blow stops on the dog")
 		check(int(a.target_on_segment(me + Vector3(0.0, 0.5, 0.0), me + Vector3(5.0, 0.5, 0.0), 0.6, 0.5, -1, -1, 3).get("id", 0)) == behind, "the owner's arrow passes their dog too")
+		var beside: int = a.spawn("deer", me.x + 3.5 * cos(deg_to_rad(25.0)), me.z + 3.5 * sin(deg_to_rad(25.0)), true)   # a sword sweep's ray 30 degrees over sees both
+		var ray: Vector3 = Vector3(cos(deg_to_rad(30.0)), 0.0, sin(deg_to_rad(30.0)))
+		check(a.target_along(me, ray, 4.0, -1, -1, 3, {behind: true}) == beside, "a sweep ray passes the deer it already struck and reaches the one beside it (animals audit 4)")
+		a.animals.erase(beside)
 		a.animals.erase(behind)
 
 	# 12c. An animal put down (a companion made again, a trap's live catch: spawn over_cap) brings no wild young with it (animals audit 2-6).

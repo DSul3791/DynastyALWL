@@ -1,5 +1,5 @@
 {
-	"note": "The healer's rounds (design /mnt/project-files/design/HEALER_PLAN.md, 22 Dec 2026; idea 3 of NEW_LOOPS.md). Town staff fall sick (fever, stomach, wound) at the wage pay; a player gives the right medicine (E on the person, sitting on their bed); the person gets well, goes back to work, and the town pays. src/stream/town_healer.gd reads this. All numbers are the thread's picks, open to Dave. chance: each staff member's odds a game day. most: 1 + staff / per_staff sick at once. alone_days: game days until a sick person is well with no help. cup_gap_h: game hours between two doses to one person (sickness.json dose_cooldown_s 180 real s = 1.2 game h). strength: what one dose counts for, by the giver's Cooking (2 doses make a cure). pay_copper: from the town funds on the cure, split by the doses given. title: the keeper calls a player healer from this Cooking and this many cures in the town. exempt: roles that keep their own plans (guards, the innkeeper) or hand out the list (the temple keeper).",
+	"note": "The healer's rounds (design /mnt/project-files/design/HEALER_PLAN.md, 22 Dec 2026; idea 3 of NEW_LOOPS.md). Town staff fall sick (fever, stomach, wound) at the wage pay; a player gives the right medicine (E on the person, sitting on their bed); the person gets well, goes back to work, and the town pays. src/stream/town_healer.gd reads this. All numbers are the thread's picks, open to Dave. chance: each staff member's odds a game day. most: 1 + staff / per_staff sick at once. alone_days: game days until a sick person is well with no help. cup_gap_h: game hours between two doses to one person (sickness.json dose_cooldown_s 180 real s = 1.2 game h). strength: what one dose counts for, by the giver's Cooking (2 doses make a cure). pay_copper: from the town funds on the cure, split by the doses given. title: the keeper calls a player healer from this Cooking and this many cures in the town. tag: what Inspect shows, (sick: tag); from inspect_cure_cooking Cooking it also names the cure. news_*: the job board Notices. exempt: roles that keep their own plans (guards, the innkeeper) or hand out the list (the temple keeper).",
 	"chance": 0.08,
 	"most_base": 1,
 	"per_staff": 6,
@@ -13,9 +13,9 @@
 	"title": {"cooking": 74, "cures": 10},
 	"exempt": ["guard", "innkeeper", "temple_keeper"],
 	"kinds": {
-		"fever": {"name": "a fever", "cures": ["willow_bark_tea"], "ask": "My head burns. Willow bark tea would bring the fever down.", "give": "Drink this Willow bark tea."},
-		"stomach": {"name": "a bad stomach", "cures": ["stomach_tea", "chamomile_tea"], "ask": "My stomach turns. A Stomach tea or Chamomile tea would settle it.", "give": "Drink this %s."},
-		"wound": {"name": "a wound", "cures": ["bandage", "poultice", "herb_salve"], "ask": "I cut myself at work. A bandage, a poultice or a salve would close it.", "give": "Let me dress it with this %s."}
+		"fever": {"name": "a fever", "tag": "fever", "cures": ["willow_bark_tea"], "ask": "My head burns. Willow bark tea would bring the fever down.", "give": "Drink this Willow bark tea."},
+		"stomach": {"name": "a bad stomach", "tag": "bad stomach", "cures": ["stomach_tea", "chamomile_tea"], "ask": "My stomach turns. A Stomach tea or Chamomile tea would settle it.", "give": "Drink this %s."},
+		"wound": {"name": "a wound", "tag": "wound", "cures": ["bandage", "poultice", "herb_salve"], "ask": "I cut myself at work. A bandage, a poultice or a salve would close it.", "give": "Let me dress it with this %s."}
 	},
 	"say_dose": "That helps. One more, a little later, and I can work again.",
 	"say_wait": "Not so soon. Let the last one work first.",
@@ -24,5 +24,9 @@
 	"say_none": "You have nothing that helps with this.",
 	"say_list_none": "Nobody is sick today, thank the stars.",
 	"say_list_head": "These people are sick:",
-	"say_healer": "Welcome, healer. The town is glad of you."
+	"say_healer": "Welcome, healer. The town is glad of you.",
+	"news_sick": "%s is sick with %s.",
+	"news_tended": "%s tended %s.",
+	"news_healer": "%s is the town healer.",
+	"inspect_cure_cooking": 24
 }

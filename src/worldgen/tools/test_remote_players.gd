@@ -7,6 +7,8 @@ extends SceneTree
 # body leaves when its row does.
 #   godot --headless --path . --script res://src/worldgen/tools/test_remote_players.gd
 
+const StanceScript := preload("res://src/client/stance.gd")
+const RideRules := preload("res://src/shared/ride_rules.gd")
 const PlayersScript := preload("res://src/stream/server_players.gd")
 const PlayerViewScript := preload("res://src/client/player_view.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
@@ -1180,6 +1182,29 @@ func _check_far_pose() -> void:
 		clips.append(str(b["rig"].call("current")) if not b.is_empty() else "")
 
 	check(clips == ["idle", "lie", "sit", "idle", "prone", "idle", "lie"], "a far player asleep, sitting, up, crawling, up, then lying on a bed, is drawn so (%s)" % ", ".join(clips))
+
+	# G1 riding: a far rider sits astride, lifted onto the saddle (drawn standing beside the animal before); off the animal, back on the ground.
+	var seat: Dictionary = {9: [at, 0.0, "horse"]}
+	view.seats = func() -> Dictionary: return seat
+	var rider_y: Array = []
+	var rider_clip: Array = []
+
+	for riding in [true, false]:
+		if not riding:
+			seat.clear()   # the lambda holds this same dictionary (a new one would not reach it)
+
+		for i in range(12):
+			ms += 125
+			view.on_rows(PackedInt32Array([9]), PackedVector3Array([at]), PackedFloat32Array([0.0]), PackedByteArray([0]), PackedInt32Array([0]), PackedInt32Array([ms]))
+			await process_frame
+
+		var rb: Dictionary = view._bodies.get(9, {})
+		rider_clip.append(str(rb["rig"].call("current")) if not rb.is_empty() else "")
+		rider_y.append((rb["rig"] as Node3D).position.y if not rb.is_empty() else 0.0)
+
+	var ground_y: float = -float(StanceScript.SHAPE_HEIGHT[StanceScript.STAND]) * 0.5
+	check(rider_clip[0] == RideRules.SIT_CLIP and is_equal_approx(float(rider_y[0]), ground_y + RideRules.lift("horse")), "a far rider sits astride on the saddle (%s, %.2f)" % [rider_clip[0], float(rider_y[0])])
+	check(rider_clip[1] == "idle" and is_equal_approx(float(rider_y[1]), ground_y), "off the animal far off, back on the ground (%s, %.2f)" % [rider_clip[1], float(rider_y[1])])
 	view.queue_free()
 	camera.queue_free()
 

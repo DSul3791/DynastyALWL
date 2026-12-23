@@ -48,7 +48,8 @@ The manager and the planner work down this list. Each item starts only when the 
 - Items 9, 10 and 11 run at the same time once they start.
 - The town grows (Dave 22 Dec 2026, `growth`): at the wage pay the manager counts the claimable worker and miner orders (not tools, fuel or cart). With `growth.backlog` (3) or more beyond that role's hands on two pay days in a row, a free bed (the inn plan's 25 beds once the inn stands, else the 12 camp beds) and the funds for `growth.hire_days` (5) days of wages, he hires one more of that role. One hire a day. No miner while the miners build. The funds check counts on-output pay as base plus about a day's pieces. Thread picks, open to Dave: growth hires share the beds with the staff rows not yet hired, and get the usual starter tools.
 - Item 10 starts when the funds can pay all 8 staff for 3 days.
-- The town hall blueprint is finished with the hammer by the founder or players, until workers can build.
+- The workers build the town hall from town stock, at its place on the build-order ladder (prio 430). The founder or players may also hit its sites with the hammer.
+- The admin's second Ctrl+Shift+T at Pax's hall site sets the hall (`set_hall`); the yard survey waits for it (review F1; slice S2 lets Pax set it himself).
 
 ## Town centre layouts
 
@@ -320,6 +321,7 @@ Three miners work up Mountain Rd with pickaxes. They mine every rock they find a
 2. Yard areas: the log piles along the far end, one pile for each log kind; hardwood from one side, softwood from the other. The goods piles (stone, ore, flint, other goods) along the near end. The wagon unloads on its loop at the goods side.
 3. Drop-off sites (`drops`): one for each mining area, on the first level, dry spot beside the road (town end first, either side). Level: no more than `flat_m` (1.5 m) between the highest and lowest ground over the loop. A slope gets no site; its miners carry their packs (on foot, or with their hand cart) to the nearest site.
 4. A site is a one-way wagon loop (`loop_r` 12 m), `off_road_m` (4 m) clear of the road, with 2 loading spots on its far side, the goods piles inside the loop by them (one pile a kind), and a waiting place on the road shoulder before the way in. The workers clear its trees and smooth only its track.
+   - Order (Lane A #2761 seeded run, thread pick): once the wagon is planned, each site's order comes right after the wagon's build order and before the town buildings and the logging. The miners pile only at a site whose loop is made: their area's, else the nearest made one, else the yard.
 5. Loading (Dave: "its ok to have 100% stone as long as the next is 100% copper then iron, then tin, etc. if there is not enough of one thing then they must fill it up with another. the wagon must always be empty when arriving and full when leaving"; "the driver doesn't know how much they will have so he would show up and wait"): the driver goes to the site with the most kilograms (else the site of the first open mine order). He loads one material a load in the order of `works.wagon.rotation` (stone, copper ore, iron ore, tin ore, misc), starting after the last load's first material, and fills up with the next ones. He leaves only when full (less than `full_share` of `load_kg` left), or when no open mine order feeds the site.
 6. Many wagons: a wagon holds a loading spot before it drives in; with both held, it waits on the shoulder.
    One-way loops: at the yard and at each drop-off site, the wagon drives in at the ring point nearest it, round the loop counter-clockwise (`works.wagon.loop_step_m` a waypoint) to its spot, and on round until it faces its next goal. It never crosses a loop or its piles.
@@ -520,7 +522,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 
 ## What exists now and build stages
 
-**In NPCs_Useful_Branch now (not yet played):** town marker and hall (Ctrl+Shift+T), all 5 staff hired in one step, wages, Pax picks a storage yard at the 200 m edge toward the highest ground, workers build a road from the hall to the yard and clear and level the yard, haul logs to piles in the yard, Tom sells logs to vendors. Vendors moved to the beach.
+**In NPCs_Useful_Branch now (not yet played):** town marker and hall (Ctrl+Shift+T), staff hired in stages (`hire_after_h`: Pax 1 game hour after Tom, the workers 1 hour after Pax, the miners 1 hour after the yard and Mountain Rd), wages, Pax picks a storage yard at the 200 m edge toward the highest ground, workers build a road from the hall to the yard and clear and level the yard, haul logs to piles in the yard, Tom sells logs to vendors. Vendors moved to the beach.
 
 **Build stages after approval.** Each stage is one PR, tested on Dave's PC before the next.
 
@@ -554,6 +556,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 - Then Tom hires a carter (wage 30). From then the miners pile each full pack at their dig, 4 m off the road, one pile a kind.
 - The carter walks to the wagon and leads it to the dig with the most goods (at least 100 kg). He loads a mix, a few of each kind in turn, up to 300 kg, and lays it on the yard's goods piles.
 - Players cannot take the town wagon's handle.
+- After a server restart (world ids are given again at load) the town finds its own wagon again near where it last stood, and a works site (sawmill, wagon, smithy) at its place (Lane A #2785: the town built a new wagon after each restart). Not yet: the sites of a plan building.
 - One wagon (Dave 20 Dec 2026: "If they get say three days worth of material backed up they should switch to building town buildings"): when the digs hold more than 3 days of the wagon's hauling (its last day's kilograms) and a town building waits, the miners build it. Below 1 day they mine again (thread pick).
 - Thread picks, open to Dave: parts made by hand without a workbench or forge; the carter's wage; the load rides with the order, not in the wagon's own store; the horse does not walk over from the beast master; it needs no food yet.
 

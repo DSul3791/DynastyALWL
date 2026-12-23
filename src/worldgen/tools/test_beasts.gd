@@ -124,8 +124,17 @@ func _init() -> void:
 	# horse in the pen, so there is room (the old check, a share + 1 over the shelf's 1, refused nearly always).
 	trade._refresh("wren")["stock"]["beast_horse"] = 0.4
 	coins = items.coins_of(1)
+	items.taming.state(bowl)["tame"]["horse"]["saddle"] = true   # G1 riding 2 S2: saddled with a War saddle
+	items.taming.state(bowl)["tame"]["horse"]["saddle_kind"] = "war_saddle"
+	items.taming.state(bowl)["tame"]["horse"]["bags"] = {"bag": [[items.table.number_of("stone"), 3, 0]]}   # G1 riding 2 S3: saddlebags holding 3 stones
+	horse["saddled"] = true
+	var sale_items: int = items._items.size()
 	said = beasts.sell(1, "wren")
 	check(said.begins_with("Sold your horse") and items.coins_of(1) > coins, "she buys the horse led to her (%s)" % said)
+	check(items.inventory_of(1).count_of(items.table.number_of("war_saddle")) == 1 and items.inventory_of(1).count_of(items.table.number_of("riding_saddle")) == 0 and items.inventory_of(1).count_of(items.table.number_of("leather_bridle")) == 1, "its own War saddle and the bridle go back to the seller")
+	check(items._items.size() == sale_items, "the tack goes into the pack: no copy on the ground")
+	var bags_slot: int = Array(items.inventory_of(1).numbers).find(items.table.number_of("leather_saddlebags"))
+	check(bags_slot >= 0 and str(items.inventory_of(1).inst_of(bags_slot).get("bag", [])).contains(str(items.table.number_of("stone"))), "its saddlebags go back to the seller with what they hold")
 	check(not items.taming.state(bowl)["tame"].has("horse") and horse.has("beast_pen") and not horse.has("tame_bowl"), "the bowl lets it go and it grazes her pen")
 	check(trade.stock_of("wren", "beast_horse") == 1, "one horse on her shelf again")
 	said = beasts.sell(1, "wren")

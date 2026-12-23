@@ -128,6 +128,19 @@
 						}
 					],
 					"end": true
+				},
+				"funds": {
+					"text": "The chest is empty, friend. No wages today. The crew works unpaid, and I sell our stone tools to the traders. A few good days and we pay again.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
@@ -787,6 +800,19 @@
 						}
 					],
 					"end": true
+				},
+				"funds": {
+					"text": "Thin, friend. The town cannot pay wages. The crew works unpaid. Buy from my crates or bring the job board's wants: every copper goes to the town.",
+					"choices": [
+						{
+							"text": "Anything else?",
+							"goto": "post"
+						},
+						{
+							"text": "Goodbye.",
+							"goto": "bye"
+						}
+					]
 				}
 			}
 		},
