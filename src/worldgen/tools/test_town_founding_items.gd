@@ -38,7 +38,7 @@ func scatter(items) -> Dictionary:
 	for id in items._items:
 		var it: Dictionary = items._items[id]
 
-		if it.has("scatter") and not it.has("struct"):
+		if not it.has("by") and not it.has("struct"):   # the world's own loose goods (a part-taken scatter heap loses its scatter key)
 			out[int(it["number"])] = int(out.get(int(it["number"]), 0)) + int(it.get("count", 1))
 
 	return out
@@ -65,11 +65,13 @@ func _init() -> void:
 
 	# Fibre plants: a ring of them 20 to 40 m from the stone; pulling one removes it.
 	var species: String = ""
+	var per_plant: int = 0   # the fibre one plant gives (crew_gather_take: the middle of its drops row)
 
 	for name in items._drops.get("by_species", {}):
 		for row in items._drops["by_species"][name]:
 			if str(row[0]) == "plant_fibre" and species == "":
 				species = str(name)
+				per_plant = maxi(1, int(round((float(row[1]) + float(row[2])) * 0.5)))
 
 	for k in 40:
 		var at: Vector3 = Vector3(cos(float(k)) * (20.0 + float(k % 5) * 4.0), 10.0, sin(float(k)) * (20.0 + float(k % 5) * 4.0))
@@ -160,11 +162,24 @@ func _init() -> void:
 	check(int(piled["stone"]) > 0 and int(piled["stick"]) > 0 and int(piled["plant_fibre"]) > 0, "the crew filled a pile of each by the fire")
 	check(int(piled["stone"]) + int(held.get("stone", 0)) == stones_taken, "every stone on the pile left the ground first")
 	check(int(piled["stick"]) + int(held.get("stick", 0)) == sticks_taken, "every stick on the pile left the ground first")
-	check(pulled > 0 and int(piled["plant_fibre"]) + int(held.get("plant_fibre", 0)) > 0, "the fibre came from plants pulled up (%d)" % pulled)
+	check(pulled > 0 and int(piled["plant_fibre"]) + int(held.get("plant_fibre", 0)) == pulled * per_plant, "all the fibre came from the %d plants pulled up, %d each" % [pulled, per_plant])
+	check(sat >= 3, "with a batch piled, the crew sat down at the benches")
 
 	# 2. Tools: a stone pickaxe takes its recipe off the piles.
 	var recipe: Dictionary = items.crew_recipe("stone_pickaxe")
-	var piles_before: int = int(piled["stone"]) + int(piled["stick"]) + int(piled["plant_fibre"]) + int(t["kit"].get("twine", 0))
+	var twine_recipe: Dictionary = items.crew_recipe("twine")
+	var need: Dictionary = {}
+
+	for row in recipe.get("needs", []):
+		need[str(row[0])] = int(row[1])
+
+	var fibre_per_twine: int = 0
+
+	for row in twine_recipe.get("needs", []):
+		fibre_per_twine += int(row[1]) if str(row[0]) == "plant_fibre" else 0
+
+	fibre_per_twine = ceili(float(fibre_per_twine) / float(maxi(int(twine_recipe.get("gives", 1)), 1)))
+	var have: Dictionary = {"stone": town._camp_has(t, "stone"), "stick": town._camp_has(t, "stick"), "plant_fibre": town._camp_has(t, "plant_fibre"), "twine": int(t["kit"].get("twine", 0))}
 	tools["state"] = "working"
 	tools["phase"] = "make"
 	var steps: int = 0
@@ -173,9 +188,11 @@ func _init() -> void:
 		town._tools_step(t, tools)
 		steps += 1
 
-	var piles_after: int = town._camp_has(t, "stone") + town._camp_has(t, "stick") + town._camp_has(t, "plant_fibre") + int(t["kit"].get("twine", 0))
-	check(int(tools.get("picks_made", 0)) >= 1, "the crew made a stone pickaxe at the benches (%d steps, recipe %s)" % [steps, str(recipe)])
-	check(piles_after < piles_before, "the pickaxe used goods off the piles (%d -> %d)" % [piles_before, piles_after])
+	var now: Dictionary = {"stone": town._camp_has(t, "stone"), "stick": town._camp_has(t, "stick"), "plant_fibre": town._camp_has(t, "plant_fibre"), "twine": int(t["kit"].get("twine", 0))}
+	var twined: int = int(need.get("twine", 0)) - int(have["twine"]) + int(now["twine"])   # twine twisted for it
+	check(int(tools.get("picks_made", 0)) == 1, "the crew made one stone pickaxe at the benches (%d steps, recipe %s)" % [steps, str(recipe)])
+	check(int(have["stone"]) - int(now["stone"]) == int(need.get("stone", 0)) and int(have["stick"]) - int(now["stick"]) == int(need.get("stick", 0)) and int(have["plant_fibre"]) - int(now["plant_fibre"]) == twined * fibre_per_twine,
+		"the pickaxe took exactly its recipe off the piles, its twine twisted from %d fibre each (before %s, after %s)" % [fibre_per_twine, str(have), str(now)])
 
 	# 3. Camp: the sites fill from the piles and felled logs, and stand as built pieces. A player cannot take a camp pile.
 	var log_n: int = items.table.number_of("log")
@@ -192,11 +209,15 @@ func _init() -> void:
 	items.report_position(1, items._items[pile_id]["pos"] + Vector3(0.5, 0.0, 0.0))
 	items.action(1, Net.ACT_PICKUP, pile_id, 0, 99, Vector3.ZERO)
 	check(town._camp_has(t, "stone") == stones_on_pile and items.inventory_of(1).count_of(stone_n) == 0, "a player cannot take the town's stone pile (Dave 22 Dec 2026: players never take town stores)")
+	items.drop_in_world(stone_n, 2, items._peer_pos[1] + Vector3(0.3, 0.0, 0.0), 0, 0.0, NAN, NAN, "foundingplayer01")
+	var own: int = int(items._items.keys().filter(func(i): return str(items._items[i].get("by", "")) == "foundingplayer01").back())
+	items.action(1, Net.ACT_PICKUP, own, 0, 99, Vector3.ZERO)
+	check(items.inventory_of(1).count_of(stone_n) == 2, "the same player picks up his own stones there (the refusal is the town's, not the spot's)")
 	var needs: Dictionary = {}   # what the camp's sites still need, by item
 
 	for id in sites:
-		for need in items.crew_site_needs(id).get("needs", []):
-			needs[str(need[0])] = int(needs.get(str(need[0]), 0)) + int(need[1])
+		for site_need in items.crew_site_needs(id).get("needs", []):
+			needs[str(site_need[0])] = int(needs.get(str(site_need[0]), 0)) + int(site_need[1])
 
 	var loose_logs: Callable = func() -> int:
 		return items._items.values().filter(func(it): return not it.has("struct") and int(it.get("number", 0)) == log_n).map(func(it): return int(it.get("count", 1))).reduce(func(x, y): return x + y, 0)
@@ -224,7 +245,8 @@ func _init() -> void:
 
 	print("  camp after %d steps: %s; built %s; log %s" % [steps, str(camp_job.get("state", "")), str(built), str(t["log"].slice(maxi(0, t["log"].size() - 3)))])
 	check(str(camp_job.get("state", "")) == "done" and built.count("campfire") == 1 and built.count("log_bench") == sites.size() - 1, "the campfire (a real fire at the stone) and every bench stand built, the benches owned by the town")
-	check(fire >= 0 and items.crew_fire_tend(fire, "stick", 1, "town_1") >= 0 and items.crew_fire_left(fire) >= 0.0, "the town can tend its camp fire")
+	var fuel_before: float = items.crew_fire_left(fire)
+	check(fire >= 0 and items.crew_fire_tend(fire, "stick", 1, "town_1") > 0 and items.crew_fire_left(fire) > fuel_before, "the town puts a stick on its camp fire and the fire holds more fuel (%.0f s -> %.0f s)" % [fuel_before, items.crew_fire_left(fire)])
 	check(sites.all(func(id): return not items._items.has(id) or not items._items[id]["struct"].has("site")), "no camp site is left half built")
 	var used: Dictionary = {"stone": int(stock_before["stone"]) - town._camp_has(t, "stone"), "stick": int(stock_before["stick"]) - town._camp_has(t, "stick"), "log": int(stock_before["log"]) - loose_logs.call()}
 	var match_all: bool = true
@@ -250,7 +272,15 @@ func _init() -> void:
 	var reach_a: bool = patches.any(func(it): return Vector2(it["pos"].x - 10.0, it["pos"].z).length() < 2.0)
 	var reach_b: bool = patches.any(func(it): return Vector2(it["pos"].x - 40.0, it["pos"].z).length() < 2.0)
 	print("  road after %d steps: %s; %d road patches" % [steps, str(road.get("state", "")), patches.size() - patches_before])
-	check(str(road.get("state", "")) == "done" and patches.size() > patches_before and reach_a and reach_b, "the road order laid real road patches from its start to its end")
+	var gaps: Array = []
+
+	for k in 16:   # a patch within 2 m of every point 2 m apart along the road
+		var x: float = 10.0 + float(k) * 2.0
+
+		if not patches.any(func(it): return Vector2(it["pos"].x - x, it["pos"].z).length() < 2.0):
+			gaps.append(x)
+
+	check(str(road.get("state", "")) == "done" and reach_a and reach_b and gaps.is_empty(), "the road order laid real road patches from its start to its end with no gap (gaps at %s)" % str(gaps))
 
 	print("town founding on real items: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
