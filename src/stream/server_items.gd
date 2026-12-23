@@ -9358,9 +9358,25 @@ func _crew_lap(part: int) -> void:
 	_crew_t = now
 
 
-func crew_level(at: Vector3, spots: Array, target: float, max_ops: int) -> int:
+# `soil` (NPC same rules, Dave 23 Dec 2026), when it has "have": the crew's soil, as a player's Level stroke: a fill takes its soil from it (a fill
+# it cannot pay for is left), a cut adds the soil dug out. Without it (an older caller) the fills cost nothing.
+func crew_level(at: Vector3, spots: Array, target: float, max_ops: int, soil: Dictionary = {}) -> int:
 	if not dig_ground.is_valid() or not fill_ground.is_valid():
 		return 0
+
+	var pay: Callable = Callable()
+	var can_pay: Callable = Callable()
+	var gain: Callable = Callable()
+
+	if soil.has("have"):
+		can_pay = func(depth: float, sphere: float) -> bool: return int(soil["have"]) >= _level_soil_units(depth, sphere)
+		pay = func(depth: float, sphere: float) -> bool:
+			if int(soil["have"]) < _level_soil_units(depth, sphere):
+				return false
+
+			soil["have"] = int(soil["have"]) - _level_soil_units(depth, sphere)
+			return true
+		gain = func(depth: float, sphere: float) -> void: soil["have"] = int(soil["have"]) + _level_soil_units(depth, sphere)
 
 	var reach: float = 0.0
 
@@ -9374,7 +9390,7 @@ func crew_level(at: Vector3, spots: Array, target: float, max_ops: int) -> int:
 	_crew_lap(0)
 	_crew_quiet = true
 	_level_until = start + CREW_LEVEL_BUDGET_MS * 1000
-	var done: int = maxi(_level_ground(at, spots, target, near.duplicate(), [], [], Callable(), max_ops), 0)
+	var done: int = maxi(_level_ground(at, spots, target, near.duplicate(), [], [], pay, max_ops, can_pay, gain), 0)
 	_level_until = 0
 	_crew_quiet = false
 	var took_ms: float = float(Time.get_ticks_usec() - start) / 1000.0

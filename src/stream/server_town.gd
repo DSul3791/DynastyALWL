@@ -8967,6 +8967,10 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 	var patches: Array = job["patches"]
 
 	if int(job["i"]) >= patches.size():
+		if int(job.get("soil", 0)) > 0 and t.has("yard") and items.town_item_number("soil") > 0:
+			_yard_goods(t, str(items.town_item_number("soil")), int(job["soil"]))   # the soil left over goes to the yard, not into the air
+			job["soil"] = 0
+
 		return _finish(t, job, "%s levelled" % str(job.get("name", "yard")))
 
 	var p: Array = patches[int(job["i"])]
@@ -8983,7 +8987,12 @@ func _step_job(t: Dictionary, job: Dictionary) -> bool:
 		var cut: float = float(cfg.get("yard", {}).get("max_cut_m", 1.5))
 		job["patch_y"] = clampf(want, g - cut, g + cut)   # never a pit or a mound more than max_cut_m from the ground (Dave 21 Dec 2026: "a giant hole")
 
-	var made: int = items.crew_level(Vector3(float(p[0]), float(job["patch_y"]), float(p[1])), spots, float(job["patch_y"]), int(cfg.get("level_ops", 4)))
+	var soil: Dictionary = {"have": int(job.get("soil", 0))}   # the soil his shovel cut, carried to the low spots (NPC same rules, Dave 23 Dec 2026)
+	var made: int = items.crew_level(Vector3(float(p[0]), float(job["patch_y"]), float(p[1])), spots, float(job["patch_y"]), int(cfg.get("level_ops", 4)), soil)
+	job["soil"] = int(soil["have"])
+
+	if made > 0 and _tool_class(str(job["kind"])) == "shovel":
+		_wear(t, job, float(cfg.get("tools", {}).get("uses_a_stroke", 1.0)))   # the shovel wears by the stroke, as a player's Level stroke (1 dig)
 	job["tries"] = float(job["tries"]) + maxf(float(made), 1.0) / float(maxi(int(cfg.get("level_ops", 4)), 1))   # in full steps of level_ops edits: a step cut short by crew_level's time takes as many edits from the patch as before
 
 	if made == 0 or float(job["tries"]) >= float(cfg.get("patch_tries", 12)):
