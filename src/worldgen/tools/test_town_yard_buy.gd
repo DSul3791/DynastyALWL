@@ -159,7 +159,7 @@ func _test_yard() -> void:
 		"40 logs onto their kinds' piles at 2.55 = 102 copper; 10 oak logs stay (%s, %s)" % [said, str(fake.piles)])
 	fake.pack["log"] = 5
 	said = yb.effect(7, t, "yard_give")
-	check(int(fake.pack["log"]) == 5 and said.contains("full"), "the yard holds 40 logs: no more taken (%s)" % said)
+	check(int(fake.pack["log"]) == 5 and said.contains("nothing the yard needs") and said.contains("200 stone"), "the yard holds 40 logs: no more taken; Tom names what it still needs (%s)" % said)
 	town.items.piles[4] = 20   # the crews built with 20 of them
 	clock += DAY
 	t["funds_copper"] = 10 + town._buy_reserve(t)
