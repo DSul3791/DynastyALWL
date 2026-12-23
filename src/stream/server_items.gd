@@ -7927,12 +7927,21 @@ func crew_plant_tree(item_id: String, at: Vector2) -> bool:
 	return true
 
 
-# A town miner (server_town.gd, design plan "Mining on Mountain Rd"): the rock or boulder with stone left nearest the line seg["a"] to
-# seg["b"], within `reach` of it, gives up to `most` stones as a pick takes them: from an ore rock a share `ore_share` is its ore (all of a
-# river iron stone), now and then flint (boulders.json flint). The rock shrinks and goes as a mined one does (_hit_boulder). No tool, no
-# skill and no goal: the town's tools come in a later stage. Returns {"pos", "goods": [[item number, count], ...]}, {"wait": true} while the
-# ground round the piece is not laid out, or {} with no rock near.
-func crew_mine(seg: Dictionary, reach: float, most: int, ore_share: float) -> Dictionary:
+# A town miner's blow (server_town _mine_step) on the rock nearest the road piece (seg["a"] to seg["b"], within `reach` of it), with his own
+# tool `tool_id` (items.json id): the player's rules (Dave 23 Dec 2026: "NPCs are subject to the same rules and physics ... using the same
+# tools"; "pick type and quality effects as well"). Stones per blow by the tool's class and material (_rock_rate, a fraction carried over
+# in the rock's "progress"), ore by the rock's grade and weight or by its metal's field in plain rock, the tool's ore rules (iron wants a
+# bronze or better pick), flint (more near water), now and then two stones (_blow_rules, _blow_piece). A river iron rock his tool cannot take
+# is passed over. The rock shrinks and goes as a mined one does. The town wears his tool a blow (server_town _wear, tools.uses_a_step).
+# Returns {"pos", "goods": [[item number, count], ...], "ore"} ("goods" empty while the blow has not broken a piece off), {"wait": true}
+# while the ground round the piece is not laid out, {"no_tool": true} for a tool that does not break rock, or {} with no rock near.
+func crew_mine(seg: Dictionary, reach: float, tool_id: String) -> Dictionary:
+	var held: Dictionary = table.entry(tool_id) if tool_id != "" else {}
+	var rate: float = _rock_rate(held)
+
+	if rate <= 0.0:
+		return {"no_tool": true}
+
 	var a: Vector2 = Vector2(seg["a"].x, seg["a"].z)
 	var b: Vector2 = Vector2(seg["b"].x, seg["b"].z)
 	var cell_m: float = float(_drops.get("ground_scatter", {}).get("cell_m", 32.0))
@@ -7952,6 +7961,9 @@ func crew_mine(seg: Dictionary, reach: float, most: int, ore_share: float) -> Di
 		if not _items.has(id) or not _items[id].has("boulder") or int(_items[id]["count"]) <= 0:
 			continue
 
+		if bool(_items[id]["boulder"].get("ore_only", false)) and not _takes_ore_rock(_items[id]["boulder"], held):
+			continue   # a river iron rock his pick cannot take (a player's blow is refused there too)
+
 		var off: float = SurveyLine.offset(a, b, Vector2(_items[id]["pos"].x, _items[id]["pos"].z)).x
 
 		if off <= reach and off < best_off:
@@ -7963,34 +7975,40 @@ func crew_mine(seg: Dictionary, reach: float, most: int, ore_share: float) -> Di
 
 	var it: Dictionary = _items[best]
 	var info: Dictionary = it["boulder"]
-	var n: int = mini(most, int(it["count"]))
-	var ore_id: String = _ore_item_of(str(info.get("ore", ""))) if info.has("ore") else ""
-	var ore_n: int = table.number_of(ore_id) if ore_id != "" else 0
-	var flint_cfg: Dictionary = _boulder_cfg.get("flint", {})
-	var flint_n: int = table.number_of(str(flint_cfg.get("item", "flint"))) if not flint_cfg.is_empty() else 0
+	var pos: Vector3 = it["pos"]
+	var progress: float = float(info.get("progress", 0.0)) + rate
+	var pieces: int = mini(int(floor(progress + 0.001)), int(it["count"]))
+	info["progress"] = progress - float(pieces)
+	_dirty = true
+
+	if pieces == 0:
+		return {"pos": pos, "goods": [], "ore": str(info.get("ore", ""))}   # a soft tool: the blow only cracks it this time
+
+	var rules: Dictionary = _blow_rules(info, pos, pos, held)
+	var roll: Callable = func(_kind, p): return randf() < p   # a town miner has no luck of his own: the plain chance
 	var goods: Dictionary = {}
+	var taken: int = 0
+	var count_now: int = int(it["count"])
 
-	for _k in n:
-		var got: int = table.number_of("stone")
+	for _n in pieces:
+		var left: int = count_now - taken
 
-		if ore_n > 0 and (bool(info.get("ore_only", false)) or randf() < float(info.get("grade", ore_share))):
-			got = ore_n
-		elif flint_n > 0 and randf() < float(flint_cfg.get("chance", 0.0)):
-			got = flint_n
+		if left <= 0:
+			break
 
-		goods[got] = int(goods.get(got, 0)) + 1
+		var got: Array = _blow_piece(rules, info, left, roll)
+		var count: int = int(got[1]) if str(got[2]) == "stone" else 1
+		goods[int(got[0])] = int(goods.get(int(got[0]), 0)) + count
+		taken += int(got[1])
 
-	var size_was: float = BoulderWear.radius_now(float(info["radius"]), int(it["count"]), int(info["total"]))
-	it["count"] = int(it["count"]) - n
+	var size_was: float = BoulderWear.radius_now(float(info["radius"]), count_now, int(info["total"]))
+	it["count"] = maxi(count_now - taken, 0)
 
 	if it.has("scatter"):
 		_boulder_left[it["scatter"]] = int(it["count"])
 
 		if int(it["count"]) <= 0 and RockSkirt.variant_of(info) >= 0 and not RockSkirt.all_spent(info):
 			_skirt_left[int(it["scatter"])] = _skirt_left.get(int(it["scatter"]), {})   # its broken rock outlives it, as a mined rock's does
-
-	var pos: Vector3 = it["pos"]
-	_dirty = true
 
 	if int(it["count"]) <= 0 and (RockSkirt.variant_of(info) < 0 or RockSkirt.all_spent(info)):
 		_items.erase(best)
@@ -16089,9 +16107,22 @@ func _boulder_tool(inv, slot: int) -> Array:
 	if slot < 0 or slot >= inv.slot_count or not inv.on_hotbar(slot) or _is_broken(inv, slot) or _hands_full(inv):
 		return []
 
-	var entry: Dictionary = table.entry(table.id_of(inv.numbers[slot]))
-	var rate: float = float((_boulder_cfg.get("tools", {}) as Dictionary).get(str(entry.get("tool_class", "")), {}).get(str(entry.get("material", "")), 0.0))
+	var rate: float = _rock_rate(table.entry(table.id_of(inv.numbers[slot])))
 	return [slot, rate] if rate > 0.0 else []
+
+
+# Stones per blow on a rock for a tool's items.json entry (boulders.json tools by its class and material; 0: it does not break rock). The
+# player's (_boulder_tool) and the town miner's (crew_mine) alike: a better pick takes more a blow (Dave 23 Dec 2026: "pick type and quality").
+func _rock_rate(entry: Dictionary) -> float:
+	return float((_boulder_cfg.get("tools", {}) as Dictionary).get(str(entry.get("tool_class", "")), {}).get(str(entry.get("material", "")), 0.0))
+
+
+# A river iron stone (ore_only: all ore) takes only a tool that may take its ore (ore tool_classes, pick_only, needs_material); any other is refused.
+func _takes_ore_rock(info: Dictionary, held: Dictionary) -> bool:
+	var oc: Dictionary = _boulder_cfg.get("ore", {})
+	var cls: String = str(held.get("tool_class", ""))
+	var mats: Array = (oc.get("needs_material", {}) as Dictionary).get(str(info.get("ore", "")), [])
+	return not (((oc.get("pick_only", []) as Array).has(str(info.get("ore", ""))) and cls != "pick") or not (oc.get("tool_classes", [oc.get("tool_class", "pick")]) as Array).has(cls) or (not mats.is_empty() and not mats.has(str(held.get("material", "")))))
 
 
 # One blow on a boulder (ACT_HIT with the boulder marker; `held_slot` is the pack slot in hand). The held tool wears once a blow (drops.json
@@ -16149,7 +16180,6 @@ func _hit_boulder(peer: int, inv, id: int, held_slot: int, chunk: int = -1) -> v
 	var rate: float = float(tool[1])
 	var progress: float = float(info.get("progress", 0.0)) + rate
 	var pieces: int = mini(int(floor(progress + 0.001)), count_now)
-	var stone: int = table.number_of("stone")
 
 	# Dave 19 Nov 2026 (boulders PLAN.md 5): never refused for weight. What fits goes in the pack; the rest drops behind the miner, away from
 	# the rock, at one spot kept for this miner and this rock so the job makes one pile (_overflow_spot: "just drop it right behind them").
@@ -16159,10 +16189,8 @@ func _hit_boulder(peer: int, inv, id: int, held_slot: int, chunk: int = -1) -> v
 	# normal rock with a pick bronze or better"): all ore, so a tool that cannot take its ore does not grind it to stone; it is refused, unworn.
 	if bool(info.get("ore_only", false)):
 		var oc: Dictionary = _boulder_cfg.get("ore", {})
-		var cls: String = str(held.get("tool_class", ""))
-		var mats: Array = (oc.get("needs_material", {}) as Dictionary).get(str(info.get("ore", "")), [])
 
-		if ((oc.get("pick_only", []) as Array).has(str(info.get("ore", ""))) and cls != "pick") or not (oc.get("tool_classes", [oc.get("tool_class", "pick")]) as Array).has(cls) or (not mats.is_empty() and not mats.has(str(held.get("material", "")))):
+		if not _takes_ore_rock(info, held):
 			_say(peer, "%s needs a bronze or better pick." % table.name_of(table.number_of(str((oc.get("items", {}) as Dictionary).get(str(info.get("ore", "")), "")))))
 			return
 
@@ -16174,30 +16202,16 @@ func _hit_boulder(peer: int, inv, id: int, held_slot: int, chunk: int = -1) -> v
 	if pieces == 0:
 		return
 
-	var ore_cfg: Dictionary = _boulder_cfg.get("ore", {})
-	# tool_classes (boulders.json ore): a pick or, since the Stone Pickaxe retired (TREE_WOOD_TOOLS_DESIGN.md W-12), a hammer takes ore; pick_only ores (iron) want a pick.
 	var held_class: String = str(held.get("tool_class", ""))
-	var pick_only: bool = info.has("ore") and (ore_cfg.get("pick_only", []) as Array).has(str(info["ore"])) and held_class != "pick"
-	var a_pick: bool = (ore_cfg.get("tool_classes", [ore_cfg.get("tool_class", "pick")]) as Array).has(held_class) and not pick_only
-	# needs_material (boulders.json ore): the tool materials that may take each ore; no entry = any (iron ore needs a bronze, iron or steel pick: the ladder).
-	var material_ok: bool = not info.has("ore") or ((ore_cfg.get("needs_material", {}) as Dictionary).get(str(info["ore"]), []) as Array).is_empty() or ((ore_cfg.get("needs_material", {}) as Dictionary).get(str(info["ore"]), []) as Array).has(str(held.get("material", "")))
+	var rules: Dictionary = _blow_rules(info, it["pos"], struck_at, held)
 
-	if info.has("ore") and not ore_cfg.is_empty() and pick_only and held_class == "hammer":
+	if bool(rules["iron_soft"]):
 		_say(peer, "Iron ore needs a bronze or better pick.")
-	elif info.has("ore") and not ore_cfg.is_empty() and a_pick and not material_ok:
+	elif bool(rules["too_soft"]):
 		_say(peer, "This pick is too soft for that ore.")   # said once per blow that breaks stone off
 
-	var trace: Array = _trace_ore(info, struck_at, held, stone_kg_of())   # [[ore item number, its cost in stones, chance a piece], ...] for a plain rock
-
-	var flint_cfg: Dictionary = _boulder_cfg.get("flint", {})
-	var flint_n: int = table.number_of(str(flint_cfg.get("item", "flint"))) if not flint_cfg.is_empty() else 0
-	var flint_p: float = float(flint_cfg.get("chance", 0.0))
-
-	if flint_n > 0 and water_near.is_valid() and bool(water_near.call(it["pos"], float(flint_cfg.get("water_reach_m", 6.0)))):
-		flint_p = float(flint_cfg.get("near_water_chance", flint_p))
-
+	var roll: Callable = func(kind, p): return fate(peer, kind, p)
 	var taken: int = 0
-	var stone_kg: float = maxf(CarryRules.weight_of("stone", _carry_cfg) if not _carry_cfg.is_empty() else 1.0, 0.05)
 
 	for n in range(pieces):
 		var left: int = count_now - taken
@@ -16205,49 +16219,15 @@ func _hit_boulder(peer: int, inv, id: int, held_slot: int, chunk: int = -1) -> v
 		if left <= 0:
 			break
 
-		var out: int = 1
+		var got: Array = _blow_piece(rules, info, left, roll)   # [item number, stones it takes out of the rock, "stone" | "ore" | "rock" | "flint"]
 
-		# Luck (TD condition): a rough stone now and then comes away as two (boulders.json luck_extra, nudged by the peer's luck).
-		if left > 1 and fate(peer, "boulder_extra", float(_boulder_cfg.get("luck_extra", 0.05))):
-			out = 2
+		if str(got[2]) == "ore":
+			_goal_event_act(peer, "ore_mined")   # ADD-26: a pick took ore (limestone is a rock piece, not ore)
 
-		# Ore (F-23): a pick on an outcrop takes ore out of it now and then, else stone.
-		var ore_item: int = 0
-
-		if info.has("ore") and not ore_cfg.is_empty() and a_pick and material_ok:
-			var rock_piece: bool = (ore_cfg.get("rocks", {}) as Dictionary).has(str(info["ore"])) and _ore_item_of(str(info["ore"])) == ""
-			var share: float = float(ore_cfg.get("rock_piece_share", 0.5)) if rock_piece else float(info.get("grade", ore_cfg.get("piece_share", 0.5)))   # a copper rock's own grade
-			var piece_id: String = str((ore_cfg.get("rocks", {}) as Dictionary).get(str(info["ore"]), "")) if rock_piece else _ore_item_of(str(info["ore"]))
-			# Ore by weight (boulders PLAN.md 3c, answered for Dave 19 Nov 2026, PROVISIONAL): the share is of the rock's weight, and an ore piece
-			# takes its own weight out of the rock in stones (a 1.5 kg ore piece is 3 stones of 0.5 kg), so a 30% copper rock gives about 30% of its
-			# kg as ore, not 35 times more pieces than before the 0.5 kg stones. A piece costs c stones (its weight in stones, at least 1), and the
-			# chance p per piece meets p c / (p c + 1 - p) = share, the share of the rock taken out as ore; at c = 1 (salt, coal) p is the share.
-			var ore_cost: int = _ore_cost(piece_id, stone_kg)
-			var chance: float = clampf(share, 0.0, 1.0) / maxf(float(ore_cost) * (1.0 - clampf(share, 0.0, 1.0)) + clampf(share, 0.0, 1.0), 0.0001)
-
-			if left >= ore_cost and fate(peer, "boulder_ore", chance):
-				ore_item = table.number_of(piece_id)
-
-				if ore_item > 0 and not rock_piece:
-					_goal_event_act(peer, "ore_mined")   # ADD-26: once per blow, however many pieces; a pick took ore from an outcrop (the piece goes into the pack just below); limestone is a rock piece, not ore
-
-		# Ore in plain rock (Dave 5 Dec 2026, R-RES-BOULDER-ORE): iron, copper and some tin come away from any stone rock where that metal's area is.
-		for t in trace:
-			if ore_item == 0 and left >= int(t[1]) and fate(peer, "boulder_ore", float(t[2])):
-				ore_item = int(t[0])
-				_goal_event_act(peer, "ore_mined")
-
-		# Flint (F-02): now and then the piece that comes away is a flint nodule (more near water). A nodule or an ore is one piece, never a double.
-		if ore_item > 0:
-			_take_in(peer, inv, ore_item, 1, 0, _overflow_spot(peer, inv, ore_item, 1, target, size_now, 1.5))   # ore and flint make their own piles beside the stone one
-			out = _ore_cost(table.id_of(ore_item), stone_kg)   # the rock gives up the ore's own weight in stones
-		elif flint_n > 0 and flint_p > 0.0 and fate(peer, "boulder_flint", flint_p):
-			_take_in(peer, inv, flint_n, 1, 0, _overflow_spot(peer, inv, flint_n, 1, target, size_now, -1.5))
-			out = 1
-		else:
-			_take_in(peer, inv, stone, out, 0, _overflow_spot(peer, inv, stone, out, target, size_now, 0.0))   # past the carry limit the stones lie in the pile behind the miner
-
-		taken += out
+		var side: float = 1.5 if str(got[2]) in ["ore", "rock"] else (-1.5 if str(got[2]) == "flint" else 0.0)   # ore and flint make their own piles beside the stone one
+		var count: int = int(got[1]) if str(got[2]) == "stone" else 1
+		_take_in(peer, inv, int(got[0]), count, 0, _overflow_spot(peer, inv, int(got[0]), count, target, size_now, side))   # past the carry limit the pieces lie in the pile behind the miner
+		taken += int(got[1])
 
 	practice(peer, "mine_rock")   # breaking a boulder is Mining too
 
@@ -16276,6 +16256,74 @@ func _hit_boulder(peer: int, inv, id: int, held_slot: int, chunk: int = -1) -> v
 
 	if taken > 0:
 		_resettle_on(struck_at, size_now)   # a stack on the rock comes down as it shrinks or goes
+
+
+# The rules of one blow on a boulder, for a player (_hit_boulder) and a town miner (crew_mine) alike (Dave 23 Dec 2026: "NPCs are subject to
+# the same rules and physics ... using the same tools"; mining: "pick type and quality effects as well"). `held` is the tool's items.json entry;
+# `rock_at` the rock's place (flint near water), `struck_at` the spot struck (ore in plain rock by its metal's field).
+func _blow_rules(info: Dictionary, rock_at: Vector3, struck_at: Vector3, held: Dictionary) -> Dictionary:
+	var ore_cfg: Dictionary = _boulder_cfg.get("ore", {})
+	# tool_classes (boulders.json ore): a pick or, since the Stone Pickaxe retired (TREE_WOOD_TOOLS_DESIGN.md W-12), a hammer takes ore; pick_only ores (iron) want a pick.
+	var held_class: String = str(held.get("tool_class", ""))
+	var pick_only: bool = info.has("ore") and (ore_cfg.get("pick_only", []) as Array).has(str(info["ore"])) and held_class != "pick"
+	var a_pick: bool = (ore_cfg.get("tool_classes", [ore_cfg.get("tool_class", "pick")]) as Array).has(held_class) and not pick_only
+	# needs_material (boulders.json ore): the tool materials that may take each ore; no entry = any (iron ore needs a bronze, iron or steel pick: the ladder).
+	var mats: Array = (ore_cfg.get("needs_material", {}) as Dictionary).get(str(info.get("ore", "")), [])
+	var material_ok: bool = not info.has("ore") or mats.is_empty() or mats.has(str(held.get("material", "")))
+	var flint_cfg: Dictionary = _boulder_cfg.get("flint", {})
+	var flint_n: int = table.number_of(str(flint_cfg.get("item", "flint"))) if not flint_cfg.is_empty() else 0
+	var flint_p: float = float(flint_cfg.get("chance", 0.0))
+
+	if flint_n > 0 and water_near.is_valid() and bool(water_near.call(rock_at, float(flint_cfg.get("water_reach_m", 6.0)))):
+		flint_p = float(flint_cfg.get("near_water_chance", flint_p))
+
+	var stone_kg: float = stone_kg_of()
+	return {"ore_cfg": ore_cfg, "ore_ok": info.has("ore") and not ore_cfg.is_empty() and a_pick and material_ok,
+		"iron_soft": info.has("ore") and not ore_cfg.is_empty() and pick_only and held_class == "hammer",
+		"too_soft": info.has("ore") and not ore_cfg.is_empty() and a_pick and not material_ok,
+		"trace": _trace_ore(info, struck_at, held, stone_kg),   # [[ore item number, its cost in stones, chance a piece], ...] for a plain rock
+		"flint_n": flint_n, "flint_p": flint_p, "stone": table.number_of("stone"), "stone_kg": stone_kg}
+
+
+# One piece off a boulder with `left` stones in it, by the rules of _blow_rules; `roll` (kind, chance) -> bool is the luck roll (a player's
+# fate; a town miner's plain chance). [item number, stones it takes out of the rock, "stone" | "ore" | "rock" | "flint"].
+func _blow_piece(rules: Dictionary, info: Dictionary, left: int, roll: Callable) -> Array:
+	var out: int = 1
+
+	# Luck (TD condition): a rough stone now and then comes away as two (boulders.json luck_extra, nudged by the peer's luck).
+	if left > 1 and bool(roll.call("boulder_extra", float(_boulder_cfg.get("luck_extra", 0.05)))):
+		out = 2
+
+	# Ore (F-23): a pick on an outcrop takes ore out of it now and then, else stone.
+	var ore_cfg: Dictionary = rules["ore_cfg"]
+	var stone_kg: float = float(rules["stone_kg"])
+
+	if bool(rules["ore_ok"]):
+		var rock_piece: bool = (ore_cfg.get("rocks", {}) as Dictionary).has(str(info["ore"])) and _ore_item_of(str(info["ore"])) == ""
+		var share: float = float(ore_cfg.get("rock_piece_share", 0.5)) if rock_piece else float(info.get("grade", ore_cfg.get("piece_share", 0.5)))   # a copper rock's own grade
+		var piece_id: String = str((ore_cfg.get("rocks", {}) as Dictionary).get(str(info["ore"]), "")) if rock_piece else _ore_item_of(str(info["ore"]))
+		# Ore by weight (boulders PLAN.md 3c, answered for Dave 19 Nov 2026, PROVISIONAL): the share is of the rock's weight, and an ore piece
+		# takes its own weight out of the rock in stones (a 1.5 kg ore piece is 3 stones of 0.5 kg), so a 30% copper rock gives about 30% of its
+		# kg as ore. A piece costs c stones (its weight in stones, at least 1), and the chance p per piece meets p c / (p c + 1 - p) = share.
+		var ore_cost: int = _ore_cost(piece_id, stone_kg)
+		var chance: float = clampf(share, 0.0, 1.0) / maxf(float(ore_cost) * (1.0 - clampf(share, 0.0, 1.0)) + clampf(share, 0.0, 1.0), 0.0001)
+
+		if left >= ore_cost and bool(roll.call("boulder_ore", chance)):
+			var ore_item: int = table.number_of(piece_id)
+
+			if ore_item > 0:
+				return [ore_item, _ore_cost(table.id_of(ore_item), stone_kg), "rock" if rock_piece else "ore"]   # the rock gives up the ore's own weight in stones
+
+	# Ore in plain rock (Dave 5 Dec 2026, R-RES-BOULDER-ORE): iron, copper and some tin come away from any stone rock where that metal's area is.
+	for t in rules["trace"]:
+		if left >= int(t[1]) and bool(roll.call("boulder_ore", float(t[2]))):
+			return [int(t[0]), _ore_cost(table.id_of(int(t[0])), stone_kg), "ore"]
+
+	# Flint (F-02): now and then the piece that comes away is a flint nodule (more near water). A nodule or an ore is one piece, never a double.
+	if int(rules["flint_n"]) > 0 and float(rules["flint_p"]) > 0.0 and bool(roll.call("boulder_flint", float(rules["flint_p"]))):
+		return [int(rules["flint_n"]), 1, "flint"]
+
+	return [int(rules["stone"]), out, "stone"]
 
 
 # One stone's weight in kg (weights.json, 0.5 kg).

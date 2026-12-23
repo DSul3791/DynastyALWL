@@ -311,9 +311,9 @@ func _crew_mine() -> void:
 	m._next_id += 2
 	m._cells_done.clear()
 	m.ground_ready = func(_x, _z): return false
-	check(m.crew_mine(seg, 30.0, 2, 0.3).has("wait") and int(m._items[near_id]["count"]) == 3 and m._cells_done.is_empty(), "ground tiles not in memory: the miner waits")
+	check(m.crew_mine(seg, 30.0, "bronze_pickaxe").has("wait") and int(m._items[near_id]["count"]) == 3 and m._cells_done.is_empty(), "ground tiles not in memory: the miner waits")
 	m.ground_ready = func(_x, _z): return true
-	check(m.crew_mine(seg, 30.0, 2, 0.3).has("wait") and m._cells_done.size() == 1, "with no player near, the miner lays out one cell round the piece a call")
+	check(m.crew_mine(seg, 30.0, "bronze_pickaxe").has("wait") and m._cells_done.size() == 1, "with no player near, the miner lays out one cell round the piece a call")
 	m._peer_pos.clear()
 	m._scatter_around_players()
 	check(m._cells_done.size() == 1, "and that cell is kept with no player near (a miner uses it)")
@@ -328,20 +328,40 @@ func _crew_mine() -> void:
 
 	var stone: int = m.table.number_of("stone")
 	var flint: int = m.table.number_of("flint")
-	var first: Dictionary = m.crew_mine(seg, 30.0, 2, 0.3)
+	check(m.crew_mine(seg, 30.0, "").has("no_tool") and m.crew_mine(seg, 30.0, "stone_axe").get("goods", [1]).size() <= 1, "no tool: no blow; an axe breaks rock at its own rate")
+	m._items[near_id]["count"] = 3
+	m._items[near_id]["boulder"].erase("progress")
+	var first: Dictionary = m.crew_mine(seg, 30.0, "bronze_pickaxe")   # the player's rules (Dave 23 Dec 2026): a bronze pick takes 2 stones a blow
 	var got: int = 0
 
 	for row in first.get("goods", []):
 		if int(row[0]) == stone or int(row[0]) == flint:
 			got += int(row[1])
 
-	check(got == 2 and int(m._items[near_id]["count"]) == 1, "the nearest rock gives two stones (%s)" % str(first))
-	m.crew_mine(seg, 30.0, 2, 0.3)
+	check(got >= 2 and got <= 3 and int(m._items[near_id]["count"]) == 3 - got, "the nearest rock gives a bronze pick's two stones a blow (a lucky third now and then) (%s)" % str(first))
+
+	for _i in 3:
+		if m._items.has(near_id):
+			m.crew_mine(seg, 30.0, "bronze_pickaxe")
+
 	check(not m._items.has(near_id) and int(m._boulder_left[990001]) == 0, "the last stone out: the rock is gone")
-	var iron: Dictionary = m.crew_mine(seg, 30.0, 4, 0.3)
 	var iron_n: int = m.table.number_of(str(m._ore_item_of("iron")))
-	check(iron_n > 0 and iron.get("goods", []) == [[iron_n, 4]], "a river iron rock gives iron only (%s)" % str(iron))
-	check(m.crew_mine(seg, 30.0, 2, 0.3).is_empty(), "no rock left within reach")
+	var cost: int = m._ore_cost(str(m._ore_item_of("iron")), m.stone_kg_of())
+	var ore_rock: Dictionary = m._items[near_id + 1]
+	ore_rock["boulder"]["grade"] = 1.0   # a river iron rock as laid out (_lay_out_cell: grade 1, its stones = its ore pieces' weight)
+	ore_rock["count"] = 2 * cost
+	ore_rock["boulder"]["total"] = 2 * cost
+	check(m.crew_mine(seg, 30.0, "stone_pickaxe").is_empty(), "a stone pick cannot take river iron: the rock is passed over (iron wants a bronze or better pick)")
+	var iron: Dictionary = {}
+
+	for _i in 8:
+		var blow: Dictionary = m.crew_mine(seg, 30.0, "bronze_pickaxe")
+
+		for row in blow.get("goods", []):
+			iron[int(row[0])] = int(iron.get(int(row[0]), 0)) + int(row[1])
+
+	check(iron_n > 0 and iron.keys() == [iron_n] and int(iron[iron_n]) == 2, "a river iron rock gives iron only, its own two pieces (%s)" % str(iron))
+	check(m.crew_mine(seg, 30.0, "bronze_pickaxe").is_empty(), "no rock left within reach")
 
 
 func _make(dir: String):
