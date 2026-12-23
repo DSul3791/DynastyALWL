@@ -9078,8 +9078,14 @@ func crew_built_near(at: Vector3, r: float, town_id: String) -> bool:
 	return false
 
 
+# The tool class crop `crop_id` is harvested with (crops.json tool_to_harvest): "hand" when none. The town wears that tool (NPC same rules).
+func crew_harvest_tool(crop_id: String) -> String:
+	return str(_crop_table().get(crop_id, {}).get("tool_to_harvest", "hand"))
+
+
 # Harvests square metre `cell` of a town block when ripe, with the town's tool classes `tools` (no tool: half, as for a player). -> what it gave,
-# [[item id, count], ...] for the town to carry ([] when not ripe). No worm, no tool wear: the town wears its tools by the work done.
+# [[item id, count], ...] for the town to carry ([] when not ripe). A worm as often as for a player (NPC same rules, Dave 23 Dec 2026); the town
+# wears the harvest tool itself (crew_harvest_tool), once a step as a player's swath swing.
 func crew_harvest(block_id: int, cell: int, tools: Array, town_id: String) -> Array:
 	var bed: Dictionary = _crew_block(block_id, town_id)
 	var cells: Array = _bed_cells(bed) if not bed.is_empty() else []
@@ -9107,6 +9113,9 @@ func crew_harvest(block_id: int, cell: int, tools: Array, town_id: String) -> Ar
 		out.append([str(def["seed"]), maxi(plants, 1) * int((def["second_year"] as Dictionary).get("seeds_per_plant", 200))])
 	else:
 		out = _harvest_rows(CREW_PEER, key, crop, def, full)
+
+		if fate(CREW_PEER, "garden_worm", float((_crops_file_extra.get("worm", {}) as Dictionary).get("chance", 0.0))):
+			out.append([str(_crops_file_extra["worm"].get("item", "worm")), 1])   # gardens breed worms, as harvest()
 
 	if bool(def.get("perennial", false)) and not seed_crop(crop):
 		crop["picked_at"] = float(crop["age"])
