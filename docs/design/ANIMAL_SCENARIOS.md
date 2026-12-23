@@ -26,7 +26,7 @@ Earlier work this builds on, not replaced: the temperament table and hunters (`A
 
 ## Rules every animal keeps (standing rulings)
 
-1. **Fire keeps everything away from players** (Dave, 25 Nov 2026). See "Fire" below. It beats hunger, cornering, young and dens: by
+1. **Fire keeps everything away from players** (Dave, 25 Nov 2026). See "Fire" below. It beats hunger, young and dens, but not cornering (Dave 22 Dec 2026: a cornered animal may attack the torch; built 22 Dec 2026, #2917): by
    Dave's standing rule "newer rules override older ideas" (23 Nov 2026) it replaces the older den rulings of 6 and 8 Nov (see "Fire").
 2. Animals **stare before fleeing** and **warn before attacking** (growl, huff, stamp; Dave 23 Nov 2026).
 3. No teleporting, sliding or passing through players; every animal can be hit; each model uses **its own** moves and attacks (Dave's
@@ -53,16 +53,16 @@ them. An animal inside one bolts away; none wanders in; none charges or stalks a
 | Torch or lantern carried, lit | 9 m | `server_items.gd` TORCH_PROTECT_M |
 | Standing torch, torch post, pillar, iron stand (lit) | 8 m | `data/items/structures.json` protect_m |
 
-There are no exceptions: no den, mother or pup den lets an animal into a fire's or torch's light (`RULINGS.md` R-ANIMAL-FIRE, PR #1906).
+One exception (Dave 22 Dec 2026, `RULINGS.md` R-ANIMAL-FIRE): a cornered animal, backed into a corner with no way out but past the player (a den, a cave's dead end), turns aggressive; that can override its fear of the torch, and it may attack the torch. Otherwise no den, mother or pup den lets an animal into a fire's or torch's light. Built 22 Dec 2026 (#2917): `server_big_game.cornered()` (no way out in `_flee_target`, a pit-held blow) and the den room in `server_goblins._step_cave`. One blocked step in open ground, or a chase, is not a corner.
 
 Real animals: most wild mammals avoid fire and smoke, and people at a camp. Food-conditioned bears and wolves do walk into camps for
-food (NPS, bear.org), and fire alone does not stop a determined predator. Dave's rule wins: in our game a lit fire always holds.
+food (NPS, bear.org), and fire alone does not stop a determined predator. Dave's rule wins: in our game a lit fire holds, except against a cornered animal (22 Dec 2026, built 22 Dec 2026, #2917).
 
 In our game (recommended):
 - Keep today's radii. They scale with the fire's size, which is easy to learn.
-- **No exceptions** (the den, mother and pup-den exceptions are removed under the 25 Nov ruling). A starving animal circles at the edge of the light and waits, it does not come in. A cornered animal next to a fire
-  breaks away along the edge, never through the light and never at the player in it. A mother whose young is near a player standing in
-  firelight calls the young away instead of charging. A den guard holds at the edge.
+- **Cornered is the one exception** (Dave 22 Dec 2026). A starving animal circles at the edge of the light and waits, it does not come in. An animal with a way out next to a fire
+  breaks away along the edge, never through the light and never at the player in it; one backed into a corner turns aggressive and may come at the torch. A mother whose young is near a player standing in
+  firelight calls the young away instead of charging. A den guard with a way out holds at the edge.
 - The player should see where safe is. Today the glow is smaller than the keep-off ring for the small and medium fires (light 3.5 and
   7 m against 5 and 10 m, `cooking.json`), so the glow edge is not the safe edge; align them or keep the ring larger than the glow.
 - A trapped animal (in a snare or trap) does not move; fire near it changes nothing.
@@ -185,7 +185,7 @@ A roar is not a black bear sound. Keep `bear_roar` only, if at all, for a brown 
 | S17 Group | Solitary. | Single; mothers with 1 to 3 cubs (share 0.3 today). |
 | S18 Day and night | Day and dusk; naps by day; mostly beds at night. | Today: day 1.0, dusk 1.0, night 0.05. Keep, add the midday rest. |
 | S19 Weather, seasons | Dens up to 7 months in the north; spring hungry; autumn eats heavily (hyperphagia). Heat makes them rest. | Winter: in dens, not out (or very few). Spring: hungrier, bolder (threat x1.5 today). Autumn: busy feeding, warier of people (x0.7 today). Rain: little change. |
-| S20 Fire | Avoids people and fire unless food-conditioned. | Fire rule above (no den exception, 25 Nov ruling). |
+| S20 Fire | Avoids people and fire unless food-conditioned. | Fire rule above (cornered animals excepted, 22 Dec 2026 ruling). |
 | S21 Sounds | See the sound table. | See the sound table. |
 
 ### Brown bear: what differs

@@ -40,6 +40,9 @@ func _init() -> void:
 	for cave in data._cave_sources:
 		data._scatter_cave(cave)
 
+	for find in data.cave_finds:   # a bear cave's old remains, appended after all caves' rows (G5 slice 3)
+		data.cave_scatter.append_array(PackedFloat32Array([find.x, find.y, find.z, 3.0, 0.0]))
+
 	var raw: PackedFloat32Array = data.cave_scatter
 	check(raw.size() == seated.size() and raw.size() > 500, "same entries in the same order (%d)" % int(float(seated.size()) / 5.0))
 	var same: bool = true
