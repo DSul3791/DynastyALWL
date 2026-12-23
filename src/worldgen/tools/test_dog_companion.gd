@@ -284,6 +284,18 @@ func _init() -> void:
 
 	a.traits = traits_was
 
+	# 12d. On shutdown a thief's loot falls where it stands, once (animals audit 2-5).
+	var fallen: Array = []
+	var drop_was: Callable = a.drop_loot
+	a.drop_loot = func(item: int, count: int, at: Vector3) -> void: fallen.append([item, count, at])
+	var thief_id: int = a.spawn("horse", infos[0]["pos"].x + 40.0, infos[0]["pos"].z, true)
+	a.animals[thief_id]["loot"] = [7, 2]
+	a.drop_all_loot()
+	a.drop_all_loot()
+	check(fallen.size() == 1 and int(fallen[0][1]) == 2 and not a.animals[thief_id].has("loot"), "a thief's loot falls once on shutdown (%d drops)" % fallen.size())
+	a.animals.erase(thief_id)
+	a.drop_loot = drop_was
+
 	# 13. Bond at 0: it leaves its owner and the record says so.
 	r["bond"] = 0.05
 	r["near_day"] = a.companions._today()

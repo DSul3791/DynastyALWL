@@ -6101,6 +6101,22 @@ func _thunder_tick(players: Array) -> void:
 
 
 # What a thief carried falls where it is: gear taken off remains keeps its wear and quality ([number, count, {"wear", "inst"}]).
+# On shutdown a thief's loot is in no save, so a restart never loses it (animals audit 2-5): a goblin's goes on its den pile
+# (hoard life, as when it gets home), any other's falls where it stands.
+func drop_all_loot() -> void:
+	for id in animals:
+		var a: Dictionary = animals[id]
+
+		if not a.has("loot"):
+			continue
+
+		if goblins != null and species_def(str(a["sp"])).has("den_life"):
+			goblins.stash(a)
+		else:
+			_drop_carried(a)
+			a.erase("loot")
+
+
 func _drop_carried(a: Dictionary) -> void:
 	var loot: Array = a["loot"]
 
