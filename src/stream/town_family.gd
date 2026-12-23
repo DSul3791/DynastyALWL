@@ -878,7 +878,7 @@ func child_beds_step(t: Dictionary, today: int) -> void:
 
 		var state: String = str(t.get(key, {}).get("state", ""))
 
-		if state == "built":
+		if state == "built":   # shortcut: a bed piece refused at laying still counts as built (one child then sleeps on the floor spot); re-order later if seen
 			hh["plan"] = "family"
 			hh.erase("beds_order")
 			(t.get("works", []) as Array).erase(key)   # an order, not a building of the town (the growth gate counts works)
@@ -916,8 +916,10 @@ func child_beds_step(t: Dictionary, today: int) -> void:
 
 		if town.lay_extra(t, key, w, extra_pieces(), "child beds for %s" % w):
 			hh["beds_order"] = key
-			town._dirty = true
+		else:
+			hh["beds_retry"] = today + int(cfg.get("beds_retry_days", 7))   # gate review F2c: a refused house waits; the next one gets its turn
 
+		town._dirty = true
 		return
 
 
