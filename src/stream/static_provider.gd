@@ -102,6 +102,11 @@ func test(cond: Dictionary, ctx: Dictionary) -> bool:
 
 			if (owes.is_valid() and bool(owes.call())) != bool(want):
 				return false
+		elif key == "friend_gift_ready":   # true: this Friend has a gift for the player today (G7 slice 4, town_standing.gd gift_ready)
+			var ready: Callable = ctx.get("friend_gift_ready", Callable())
+
+			if (ready.is_valid() and bool(ready.call())) != bool(want):
+				return false
 		elif key == "rank":
 			var reached: Callable = ctx.get("rank_reached", Callable())
 
