@@ -202,10 +202,23 @@ func market_cost(item_id: String, count: int) -> Array:
 	var best: Array = [-1, ""]
 
 	for npc_id in _shops:
-		if not has_shop(str(npc_id)) or not (_shops[npc_id].get("stock", []) as Array).has(item_id):
+		if not has_shop(str(npc_id)):
 			continue   # a note line in shops.json is not a shop
 
-		var cost: int = TradePrices.total_to_pay(price_to_pay(TradePrices.shelf_value(row, _season_mult(row, str(npc_id))), cheapest), TradePrices.shelf_lot(row), count)
+		var mult: float = cheapest
+
+		if _is_warehouse(str(npc_id)):   # the town's keeper lists all it holds, at 0 while it keeps them: a shelf only when he has them to sell, at the town's price
+			_sync_warehouse(str(npc_id))
+
+			if stock_of(str(npc_id), item_id) < count:
+				continue
+
+			mult = float(_cfg().get("min_sell", 1.05))
+
+		if not (_shops[npc_id].get("stock", []) as Array).has(item_id):
+			continue
+
+		var cost: int = TradePrices.total_to_pay(price_to_pay(TradePrices.shelf_value(row, _season_mult(row, str(npc_id))), mult), TradePrices.shelf_lot(row), count)
 
 		if int(best[0]) < 0 or cost < int(best[0]):
 			best = [cost, str(npc_id)]
@@ -237,7 +250,7 @@ func _order_why(seller: String) -> String:
 		return ""
 
 	var name: String = str(npcs.npcs[seller].get("name", seller)) if npcs != null and npcs.npcs.has(seller) else "A trader"
-	return "%s sells those, so I pay what the shelf asks." % name
+	return "%s sells those, so I pay no more than the cheapest shelf price." % name
 
 
 # Asked for today's jobs: every offered order the pack holds is taken and paid (once a day each); the rest are said with how to get them.

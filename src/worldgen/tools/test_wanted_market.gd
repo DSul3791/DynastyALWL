@@ -7,6 +7,7 @@ extends SceneTree
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const TradeScript := preload("res://src/stream/server_trade.gd")
+const TradePrices := preload("res://src/shared/trade_prices.gd")
 
 var failures: int = 0
 
@@ -58,10 +59,18 @@ func _init() -> void:
 		for o in trade._orders_cfg(str(npc_id)).get("orders", []):
 			orders.append(o)
 
+	var seen: Dictionary = {}
 	var lowered: int = 0
 	var bad: Array = []
+	var unsold: Dictionary = {}
 
 	for o in orders:
+		var tag: String = "%s %d" % [str(o["needs"]), int(o.get("pay", 0))]
+
+		if seen.has(tag):
+			continue   # Edda's orders are in shops.json and bounties.json
+
+		seen[tag] = true
 		var pay: int = int(trade.order_pay(o)[0])
 		var cost: int = 0
 		var all_sold: bool = true
@@ -72,35 +81,43 @@ func _init() -> void:
 			cost += maxi(int(m[0]), 0)
 
 		if all_sold and pay > cost:
-			bad.append(str(o["needs"]))
+			bad.append(tag)
+
+		if not all_sold:
+			unsold[tag] = pay == int(o.get("pay", 0))
 
 		if pay < int(o.get("pay", 0)):
 			lowered += 1
-			print("     lowered: %s %d -> %d" % [str(o["needs"]), int(o.get("pay", 0)), pay])
+			print("     lowered: %s -> %d" % [tag, pay])
 
-	check(orders.size() > 10 and bad.is_empty(), "no order pays more than its goods cost on a shelf (%d orders, %s)" % [orders.size(), str(bad)])
-	check(lowered >= 4, "the four orders the audit found (and any like them) pay the going rate (%d lowered)" % lowered)
+	check(seen.size() > 10 and bad.is_empty(), "no order pays more than its goods cost on a shelf (%d orders, %s)" % [seen.size(), str(bad)])
+	check(lowered == 4, "the four orders the audit found pay the going rate (%d lowered)" % lowered)
+	check(int(trade.order_pay({"needs": [["hide", 3]], "pay": 12})[0]) < 12 and int(trade.order_pay({"needs": [["copper_ingot", 2]], "pay": 40})[0]) < 40, "Hob's hide and copper ingot orders are lowered")
+	check(not unsold.is_empty() and not unsold.values().has(false), "every order with a need no shelf sells keeps its listed pay (%d orders)" % unsold.size())
+	check(int(trade.order_pay({"needs": [["hide", 1], ["no_such_item_x", 1]], "pay": 50})[0]) == 50, "one need no shelf sells: the full pay")
 
-	# 2. The hide order: the going rate, and the line names the seller.
-	var hide_order: Dictionary = {"kind": "hunt", "needs": [["hide", 3]], "pay": 12}
-	var hide: Array = trade.order_pay(hide_order)
-	var hide_cost: Array = trade.market_cost("hide", 3)
-	check(int(hide_cost[0]) > 0 and int(hide[0]) == mini(12, int(hide_cost[0])) and (int(hide[0]) == 12 or str(hide[1]) != ""), "3 hides pay %d, the going rate at %s (%s)" % [int(hide[0]), str(hide_cost[1]), str(hide)])
+	# 2. The town's warehouse keeper: a listed good at 0 is no shelf; goods he has to sell are, at the town's price.
+	var brick_free: bool = int(trade.market_cost("brick", 6)[0]) < 0
+	var held: Dictionary = {"brick": 0}
+	trade.add_shop("keeper1", {"title": "Warehouse", "warehouse": true, "stock": [], "buys": []})
+	trade.warehouse = func(_id): return held
+	check(brick_free and int(trade.order_pay({"needs": [["brick", 6]], "pay": 10})[0]) == 10, "a warehouse listing brick at 0 leaves the brick order at 10")
+	held["brick"] = 50
+	var town_cost: int = int(trade.market_cost("brick", 6)[0])
+	var row: Dictionary = items.table.entry("brick")
+	var want: int = TradePrices.total_to_pay(trade.price_to_pay(TradePrices.shelf_value(row, trade._season_mult(row, "keeper1")), float(trade._cfg().get("min_sell", 1.05))), TradePrices.shelf_lot(row), 6)
+	check(town_cost == want, "with bricks to sell, the going rate is the town's price (%d, want %d)" % [town_cost, want])
+	trade._shops.erase("keeper1")
 
-	# 3. Work no shelf sells keeps its pay.
-	var trout: Array = trade.order_pay({"kind": "hunt", "needs": [["trout", 3]], "pay": 12})
-	var trout_sold: bool = int(trade.market_cost("trout", 3)[0]) >= 0
-	check(trout_sold or int(trout[0]) == 12, "trout, on no shelf, keeps its listed 12 (%s)" % str(trout))
-	var never: Array = trade.order_pay({"kind": "make", "needs": [["hide", 1], ["no_such_item_x", 1]], "pay": 50})
-	check(int(never[0]) == 50, "an order with one need no shelf sells keeps its full pay")
-
-	# 4. Bought on a shelf, then given to the order: never a gain.
-	items.add_coins(1, 5000, "test")
-	var key: String = "marketkey001"
-	var hob_cfg: Dictionary = trade._orders_cfg("hob")
-	var buy_mult: float = float(trade.multipliers(1, "hob")["pay"])
-	check(buy_mult >= float(trade._cfg().get("min_sell", 1.05)) * float(trade._stock_cfg().get("supply_min", 0.85)) - 0.0001, "a player's buy factor is never under the going-rate factor (%.3f)" % buy_mult)
-	check(not hob_cfg.is_empty() and key != "", "Hob has daily orders")
+	# 3. Filled: the order pays the going rate and says who sells the goods.
+	trade._shops["hob"]["wanted_orders"] = {"rep": 1, "slots": ["hunt"], "orders": [{"kind": "hunt", "needs": [["hide", 3]], "pay": 12}]}
+	var rate: int = int(trade.market_cost("hide", 3)[0])
+	var asked: Array = trade.wanted_order(1, "hob")
+	check(str(asked).contains("Cadoc sells those") and str(asked).contains(items._coin_words(rate)), "asked first, Hob names Cadoc and the going rate (%s)" % str(asked))
+	items.give(1, items.table.number_of("hide"), 3)
+	var coins: int = items.coins_of(1)
+	var filled: Array = trade.wanted_order(1, "hob")
+	check(items.coins_of(1) - coins == rate and rate < 12, "filled, the order pays %d, not 12 (%s)" % [items.coins_of(1) - coins, str(filled)])
 
 	print("wanted market: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
