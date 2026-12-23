@@ -245,7 +245,7 @@ A worker always has two of the main tool for the job. The hotbar counts as the i
 
 Logging starts nearest to town and moves toward the mountains. Workers clear strips on both sides of Mountain Rd.
 
-**Felling (NPC same rules, Dave 23 Dec 2026):** the logger chops with his own axe by the player's rules: the same blows for the trunk (drops.json `felling`), and the same work per blow by axe material (`wood_tools.speed`: stone and copper 1, bronze 1.5, iron 2, steel 2.5). One town step is `logging.blows_a_step` (3) blows.
+**Felling (NPC same rules, Dave 23 Dec 2026):** the logger chops with his own axe by the player's rules: the same blows for the trunk (drops.json `felling`), and the same work per blow by axe material (`wood_tools.speed`: stone and copper 1, bronze 1.5, iron 2, steel 2.5). One town step is `logging.blows_a_step` (3) blows. The tree then falls as a player's does: its stump stays (the section's cleanup takes it out), it falls the way the logger aims it (away from the road, off by his skill, pushed by the wind; thread pick: a journeyman's skill 0.5), and it comes down in logs that hurt what they land on and roll. The crew takes the logs once they have landed.
 
 **Trees that workers cut:** all trees that do not give fruit or food and are not magical. Workers never cut a fruit tree, a nut tree, a magical tree, a camp tree or a player's tree.
 

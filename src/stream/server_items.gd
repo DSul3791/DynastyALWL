@@ -7760,6 +7760,7 @@ func crew_clear_trees(seg: Dictionary, t: float) -> int:
 # from the line in its logs, as a road fells a tree. Planted trees are not placer trees, so a player's tree is never cut. A flora chunk not
 # made yet is listed on a later call. Returns {"pos", "height"} of the tree, {"listed": true} when this call listed new trees or looked at CREW_LOG_LOOKS trees and felled none,
 # or {} when no tree is left in the chunks listed so far.
+const CREW_FELL_SKILL := 0.5   # a town logger's woodcutting share for the fall's aim (thread pick, open to Dave: a journeyman; town staff have no skills yet)
 const CREW_LOG_LOOKS := 20   # trees a logger step looks at, at most: each costs a tree_info and the town's strip check
 
 func crew_log_fell(seg: Dictionary, reach: float, may_cut: Callable, tool_id: String, blows: float = 1.0) -> Dictionary:
@@ -7855,14 +7856,21 @@ func _crew_log_down(seg: Dictionary, chunk, tree_id: int, info: Dictionary) -> D
 	if side.dot(at - a) < 0.0:
 		side = -side   # it falls away from the road
 
-	seg["drop"] = [info, side, side.dot(at - a)]   # its logs are laid by the next step (crew_log_drop): fell and lay in one step took up to 103 ms (Lane A #2706)
+	seg["drop"] = [info, side, side.dot(at - a), chunk]   # it comes down on the next step (crew_log_drop): fell and lay in one step took up to 103 ms (Lane A #2706)
 	return {"pos": info["position"], "height": float(info["height"])}
 
 
-# The logs of the tree a logger felled last (crew_log_fell) come down, away from the road. False when no tree waits for it. While the ground
+# The tree a logger felled last (crew_log_fell) comes down as a player's does (_fell_record: its stump stays; aimed away from the road). False when no tree waits for it. While the ground
 # under the tree's length is not in memory (far from every player), it is asked for on a worker thread and this step waits (true, the logs
 # still to come): Lane A #2709, laying logs far from players took up to 79 ms, read from disk on the main thread.
 func crew_log_drop(seg: Dictionary) -> bool:
+	if seg.has("falling"):
+		if _falls.has(int(seg["falling"])):
+			return true   # still coming down (FALL_S): the crew waits for it to land before it takes the logs
+
+		seg.erase("falling")
+		return false
+
 	if not seg.has("drop"):
 		return false
 
@@ -7878,7 +7886,12 @@ func crew_log_drop(seg: Dictionary) -> bool:
 
 	seg.erase("drop")
 	var first_new: int = _next_id
-	_road_drop(drop[0], drop[1], float(drop[2]))
+
+	if drop.size() > 3:   # as a player's tree (NPC same rules, Dave 23 Dec 2026): its stump stays, it falls the way he aims it (away from the road,
+		# off by his skill, pushed by the wind) and comes down in logs that hurt what they land on and roll (_fell_record, _land_fall)
+		seg["falling"] = _fell_record(drop[3], drop[0], _fell_aim_skill(drop[0]["position"], drop[1], CREW_FELL_SKILL, hash([drop[0]["position"], Time.get_ticks_usec()])))
+	else:
+		_road_drop(drop[0], drop[1], float(drop[2]))
 	_road_fresh.append_array(range(first_new, _next_id))
 	var litter: Array = seg.get("litter", [])   # the crown's and the stump's pieces, for the cleanup (crew_pick_litter)
 	seg["litter"] = litter
@@ -16872,10 +16885,14 @@ func _hit(peer: int, inv, tree_id: int, chunk: Vector2i, held_slot: int) -> void
 
 # Where the feller's aim sends the tree (QA #105, FellPose.aim): off by their woodcutting skill, pushed by the wind here.
 func _fell_aim(peer: int, spot: Vector3, away: Vector2) -> Vector2:
-	var skill: float = (working_level(peer, "woodcutting") - 1.0) / 99.0   # SkillWeb.working: 1 a new hand to max_value 100
+	return _fell_aim_skill(spot, away, (working_level(peer, "woodcutting") - 1.0) / 99.0, hash([peer, spot, Time.get_ticks_usec()]))   # SkillWeb.working: 1 a new hand to max_value 100
+
+
+# FellPose.aim for a feller of woodcutting share `skill` (0 a new hand, 1 a master): the player's and a town logger's (NPC same rules).
+func _fell_aim_skill(spot: Vector3, away: Vector2, skill: float, seed_n: int) -> Vector2:
 	var weather: Dictionary = _weather_here(spot)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = hash([peer, spot, Time.get_ticks_usec()])
+	rng.seed = seed_n
 	return FellPose.aim(away, skill, float(weather.get("wind", 0.0)), float(weather.get("wind_dir", 0.0)), (_drops.get("felling", {}) as Dictionary).get("aim", {}), rng)
 
 
