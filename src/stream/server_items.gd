@@ -5389,13 +5389,10 @@ func _arrow_piece(from: Vector3, to: Vector3) -> float:
 	return -1.0
 
 
-# The height span over its base where a built piece stops a flight. Rows without height_m (review 3 of #2887): a shut door stands DOORWAY_HEIGHT_M,
-# a palisade and its gate 2.6 m, a fortified gate 2.4 m; a doorway frame stops only above its opening; the rest (fences, gates, open leaves) 1 m.
+# The height span over its base where a built piece stops a flight. Rows without height_m (review 3 of #2887): a shut door stands to the wall top (4 m),
+# a palisade and its gate 2.6 m, a fortified gate 2.4 m; the rest (fences, gates, open leaves) 1 m. Doorways have no grid row (no blocks_walk).
 func _arrow_span(kind: String) -> Vector2:
 	var def: Dictionary = _structures.get(kind, {})
-
-	if kind.contains("doorway"):
-		return Vector2(PlacementRules.DOORWAY_HEIGHT_M, float(def.get("height_m", 4.0)))
 
 	if def.has("height_m"):
 		return Vector2(-0.5, float(def["height_m"]))
@@ -5410,7 +5407,7 @@ func _arrow_span(kind: String) -> Vector2:
 		return Vector2(-0.5, 2.4)
 
 	if kind.ends_with("_door"):
-		return Vector2(-0.5, PlacementRules.DOORWAY_HEIGHT_M)
+		return Vector2(-0.5, 4.0)   # a shut door's grid row covers its whole frame, solid to the wall top (a barn door is solid to 3.4 m)
 
 	return Vector2(-0.5, 1.0)
 
@@ -5481,6 +5478,8 @@ func _fly(delta: float) -> void:
 
 			if down.x == INF and knows:   # out of time in the air: not under the ground; stopped by a wall: down at its foot
 				var ground: float = _ground_under(spot)
+				var floor_top: float = _floor_top_below(spot, [], false) if wall_t >= 0.0 else NAN   # thrown at a wall from a floor: it drops on the floor (review 4 of #2887)
+				ground = floor_top if not is_nan(floor_top) and (is_nan(ground) or floor_top > ground) else ground
 				spot.y = (ground if wall_t >= 0.0 else maxf(ground, spot.y)) if not is_nan(ground) else spot.y
 
 			if animal_alarm.is_valid():

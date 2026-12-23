@@ -279,10 +279,10 @@ func wall_checks() -> void:
 	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("stone_arrow"), 0, 4, Vector3.ZERO)
 	var fresh_id: int = 900010
 
-	for row in [["rustic_door", 1.2, 0.1, "a shut door (0.1 m deep)"], ["log_palisade", 4.0, 0.4, "a palisade"]]:   # review 3 of #2887: no height_m on these rows
+	for row in [["rustic_door", 1.2, 0.1, "a shut door (0.1 m deep)", 10.0], ["log_palisade", 4.0, 0.4, "a palisade", 10.0], ["rustic_barn_door", 4.0, 0.1, "a shut barn door, shot about 3 m over its base", 8.5]]:   # reviews 3-4 of #2887: no height_m on these rows
 		hits.clear()
 		fresh_id += 1
-		items._items[fresh_id] = {"number": 0, "count": 1, "pos": Vector3(0.0, 10.0, -10.0), "struct": {"kind": row[0], "yaw": 0.0}}
+		items._items[fresh_id] = {"number": 0, "count": 1, "pos": Vector3(0.0, row[4], -10.0), "struct": {"kind": row[0], "yaw": 0.0}}
 		items._grid.add(fresh_id, row[0], 0.0, -10.0, 0.0, row[1], row[2])
 		shoot(items, slot, 1200, Vector3(0.0, 0.0, -1.0))
 		fly(items, 2.0)
