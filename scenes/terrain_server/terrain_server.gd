@@ -1199,7 +1199,7 @@ func _ready() -> void:
 		var points: Array = []
 
 		for way in ways:
-			var target: int = animals.target_along(origin, way, reach, int(seen[0]), int(seen[1]), int(peer))
+			var target: int = animals.target_along(origin, way, reach, int(seen[0]), int(seen[1]), int(peer), struck)   # one struck already is passed over: the next in the arc (animals audit 4)
 
 			if target == 0 or struck.has(target) or not animals.animals.has(target):
 				continue

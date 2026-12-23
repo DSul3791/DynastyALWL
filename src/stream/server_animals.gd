@@ -950,13 +950,14 @@ func damage(id: int, amount: float, source_peer: int = -1, _kind: String = "spea
 
 # The animal a jab from `origin` along `dir` reaches: the nearest body (its middle less body_m) within reach and about 35 degrees of the aim; 0 for none.
 # skip_peer: that player's own companions are passed over, so a blow past their dog reaches the wolf behind it (animals audit 2-4).
-func target_along(origin: Vector3, dir: Vector3, reach: float, seen_ms: int = -1, present_ms: int = -1, skip_peer: int = -1) -> int:
+# skip_ids: animals already struck by this blow (a sword's sweep), passed over, so each ray can reach the next one in the arc (animals audit 4).
+func target_along(origin: Vector3, dir: Vector3, reach: float, seen_ms: int = -1, present_ms: int = -1, skip_peer: int = -1, skip_ids: Dictionary = {}) -> int:
 	var flat: Vector2 = Vector2(dir.x, dir.z).normalized()
 	var best: int = 0
 	var best_d: float = reach
 
 	for id in animals:
-		if animals[id]["state"] == HIDDEN or _own_companion(animals[id], skip_peer):
+		if animals[id]["state"] == HIDDEN or _own_companion(animals[id], skip_peer) or skip_ids.has(id):
 			continue
 
 		var at: Vector3 = pos_at(animals[id], judged_ms(animals[id], seen_ms, present_ms))   # where the player saw it (protocol 155)
