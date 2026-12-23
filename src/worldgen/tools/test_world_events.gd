@@ -7,6 +7,8 @@ extends SceneTree
 
 const EventsScript := preload("res://src/stream/server_world_events.gd")
 const BanditsScript := preload("res://src/stream/server_bandits.gd")
+const ItemsScript := preload("res://src/stream/server_items.gd")
+const ItemTableScript := preload("res://src/shared/item_table.gd")
 const TradePricesScript := preload("res://src/shared/trade_prices.gd")
 
 var failures: int = 0
@@ -292,7 +294,7 @@ func _init() -> void:
 	clock[0] = 33.0 * day + 22.0 * 3600.0
 	st.tick()
 	var total: int = 0
-	var centre: Vector3 = fi.dropped[0][2] if fi.dropped.size() > 0 else Vector3.ZERO
+	var centre: Vector3 = Vector3(float(st.star[0]), 12.0, float(st.star[1])) if st.star.size() == 3 else Vector3.ZERO   # the spot (the fire); the pieces lie round it
 	var near_one: bool = false
 
 	for d in fi.dropped:
@@ -333,14 +335,10 @@ func _init() -> void:
 	st2.tick()
 	check(fi.fires.size() == 1 and st2.star.size() == 3, "a player 100 m off, pieces left: the fire burns on")
 	fi.left_near = 0
-	online[1] = Vector3(centre.x + 400.0, 10.0, centre.z)
+	online[1] = Vector3(centre.x + 900.0, 10.0, centre.z)
 	clock[0] = 34.0 * day + 23.0 * 3600.0
 	st2.tick()
-	check(fi.fires.size() == 1, "nobody near: no look at the ground, the fire burns on")
-	online[1] = Vector3(centre.x + 100.0, 10.0, centre.z)
-	clock[0] = 35.0 * day + 0.0 * 3600.0
-	st2.tick()
-	check(fi.fires.is_empty() and st2.star.is_empty() and st2.star_fire == -1, "the last piece taken: the fire goes out, the fall is over")
+	check(fi.fires.is_empty() and st2.star.is_empty() and st2.star_fire == -1, "the last piece taken (the player gone again): the fire goes out, the fall is over")
 	online.clear()   # nobody online: no new fall in week 5 from st3
 	var st3 = EventsScript.new()
 	st3.setup()
@@ -362,5 +360,36 @@ func _init() -> void:
 	clock[0] = 41.0 * day + 3.0 * 3600.0   # week 5, day 6, 03:00: still the night
 	st2.tick()
 	check(fi.dropped.size() == 6 and heard5.size() == 3 and st2.told_star == 5, "the first night hour with a player online: the star falls")
+	check(fi.dropped.slice(3).all(func(d): return Vector2(d[2].x - st2.star[0], d[2].z - st2.star[1]).length() >= 1.49), "no piece lies in the fire (1.5 m or more from the spot)")
+	# A new fall while the last one still burns: the old fire goes out, the new one is lit.
+	var old_fire: int = st2.star_fire
+	fi.left_near = -1
+	clock[0] = 47.0 * day + 21.0 * 3600.0   # week 6, day 5
+	st2.tick()
+	check(fi.dropped.size() == 9 and not fi.fires.has(old_fire) and fi.fires.size() == 1 and fi.fires.has(st2.star_fire), "a new fall: the last fire goes out, the new one burns (%s)" % str(fi.fires))
+
+	# The ServerItems side (owner patch G15_S3_server_items_glow.patch): checked only once it is in.
+	var real = ItemsScript.new()
+
+	if real.has_method("lay_star_glow"):
+		DirAccess.make_dir_recursive_absolute("user://world_events_star")
+		real.send_full = func(_p, _b): pass
+		real.send_slots = func(_p, _b): pass
+		real.send_world_items = func(_p, _a, _r): pass
+		real.send_vitals = func(_p, _h, _he, _w, _t, _l, _f): pass
+		real.send_notice = func(_p, _t): pass
+		real.send_reject = func(_p, _r): pass
+		real.ground_height = func(_x, _z): return 10.0
+		real.setup(ItemTableScript.load_default(), "user://world_events_star")
+		var chunk: int = real.table.number_of("iron_chunk")
+		var spot := Vector3(500.0, 10.0, 500.0)
+		var fire_id: int = real.lay_star_glow(spot)
+		real.drop_world_made(chunk, 4, spot + Vector3(2.0, 0.0, 0.0), 25200.0)
+		real.drop_world_made(chunk, 3, spot + Vector3(-4.0, 0.0, 1.0), 25200.0)
+		check(real.star_glow_there(fire_id) and int(real._fire_extra(real._items[fire_id]).get("camp", 0)) == 3, "the star's fire: a camp fire row with camp 3")
+		check(real.count_near(chunk, spot, 8.0) == 7 and real.count_near(chunk, spot + Vector3(100.0, 0.0, 0.0), 8.0) == 0, "count_near counts the pieces round the spot only")
+		check(not real.campfires().any(func(f): return (f[0] as Vector3).distance_to(spot) < 0.5), "the cave rescue never names the star's fire a camp")
+		real.clear_bandit_camp("star", [fire_id])
+		check(not real.star_glow_there(fire_id), "clear_bandit_camp takes the star's fire away")
 	print("world events: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

@@ -295,16 +295,20 @@ func _falling_star(hours: int) -> bool:
 
 	for i in piles:
 		var n: int = left if i == piles - 1 else ceili(float(left) / float(piles - i))
-		var off := Vector2.ZERO if i == 0 else Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.5, float(c.get("spread_m", 6.0)))
+		var off: Vector2 = Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.5, float(c.get("spread_m", 6.0)))   # never in the fire at the spot
 		var y: float = float(items.ground_height.call(spot.x + off.x, spot.z + off.y)) if items.ground_height.is_valid() else spot.y
 
 		if y < float(c.get("land_m", 0.5)) or (items.water_depth_at.is_valid() and float(items.water_depth_at.call(Vector3(spot.x + off.x, y, spot.z + off.y))) > 0.05):
-			off = Vector2.ZERO   # this piece would land in water: it lies with the first pile
+			off = Vector2(1.5, 0.0)   # this piece would land in water: it lies 1.5 m east of the fire
 			y = spot.y
 
 		items.drop_world_made(number, n, Vector3(spot.x + off.x, y, spot.z + off.y), float(c.get("lifetime_s", 25200.0)))   # world content: never merged into a player's pile, kept by a world reset
 		left -= n
 
+	if star_fire >= 0 and items.has_method("clear_bandit_camp"):
+		items.clear_bandit_camp("star", [star_fire])   # the last fall's fire still burns: the new fall takes over (review G15 S3)
+
+	star_fire = -1
 	told_star = floori(float(day) / float(week_days))
 	star = [snappedf(spot.x, 0.1), snappedf(spot.z, 0.1), float(hours)]
 
@@ -322,8 +326,7 @@ func _falling_star(hours: int) -> bool:
 
 
 # Each game hour after a fall: the impact burns and smokes (seen from far at night) while a piece of the star lies there (coordinator pick
-# 23 Dec 2026 for the find risk). A player within star.check_m sees the ground there loaded: no piece left, the fire goes out and the fall
-# is over. The pieces age out after star.lifetime_s (real seconds, 150 a game hour): the fire goes out then too. Needs ServerItems
+# 23 Dec 2026 for the find risk). No piece left there: the fire goes out and the fall is over. The pieces age out after star.lifetime_s (real seconds, 150 a game hour): the fire goes out then too. Needs ServerItems
 # lay_star_glow / star_glow_there / count_near (else: no fire).
 func _star_glow(hours: int) -> void:
 	if star.size() != 3 or items == null or not items.has_method("lay_star_glow"):
@@ -331,17 +334,13 @@ func _star_glow(hours: int) -> void:
 
 	var c: Dictionary = cfg.get("star", {})
 	var at := Vector3(float(star[0]), 0.0, float(star[1]))
+
+	if items.get("ground_ready") is Callable and (items.ground_ready as Callable).is_valid() and not bool(items.ground_ready.call(at.x, at.z)):
+		return   # the ground there is read in the background: look again next hour (never a read on the main thread)
+
 	at.y = float(items.ground_height.call(at.x, at.z)) if items.ground_height.is_valid() else 0.0
-	var over: bool = float(hours) - float(star[2]) >= float(c.get("lifetime_s", 25200.0)) / 150.0
-
-	if not over and peer_positions.is_valid():
-		var where: Dictionary = peer_positions.call()
-
-		for peer in where:
-			if Vector2(where[peer].x - at.x, where[peer].z - at.z).length() <= float(c.get("check_m", 150.0)):
-				over = int(items.count_near(int(items.table.number_of(str(c.get("item", "iron_chunk")))), at, float(c.get("spread_m", 6.0)) + 2.0)) <= 0
-				break
-
+	var over: bool = float(hours) - float(star[2]) >= float(c.get("lifetime_s", 25200.0)) / 150.0   # the pieces aged out
+	over = over or int(items.count_near(int(items.table.number_of(str(c.get("item", "iron_chunk")))), at, float(c.get("spread_m", 6.0)) + 2.0)) <= 0   # all world items are in memory: the last piece taken
 	var there: bool = star_fire >= 0 and bool(items.star_glow_there(star_fire))
 
 	if over:
