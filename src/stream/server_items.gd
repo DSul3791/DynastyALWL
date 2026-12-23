@@ -34209,7 +34209,7 @@ func harvest(peer: int, inv, bed_id: int, at: Vector3 = Vector3.ZERO) -> bool:
 	if key == "":
 		key = _cell_key(bed, at, "crop", _peer_pos[peer])   # nothing ripe: say why for the nearest crop
 
-	if at != Vector3.ZERO and key.begins_with("b") and Vector2(_bed_key_pos(key).x - _peer_pos[peer].x, _bed_key_pos(key).z - _peer_pos[peer].z).length() > DIG_REACH_M:
+	if at != Vector3.ZERO and key != "" and Vector2(_bed_key_pos(key).x - _peer_pos[peer].x, _bed_key_pos(key).z - _peer_pos[peer].z).length() > DIG_REACH_M:
 		_say(peer, "Too far from the bed to harvest it.")   # a named square metre is in reach itself, not only the bed's nearest one (review of N1)
 		return false
 

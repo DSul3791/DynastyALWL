@@ -169,6 +169,8 @@ func _big_bed_reach(items) -> void:
 
 	check(items._cell_key(bed, Vector3.ZERO, "crop", Vector3(25.5, 10.0, 0.0)) == items._bed_key(near_cell), "the nearest crop to the player is picked")
 	check(items._cell_key(bed, Vector3.ZERO, "crop") != "", "with no player spot the first crop is still picked")
+	said.clear()
+	check(not items.harvest(1, items.inventory_of(1), 930001, far_cell) and said.has("Too far from the bed to harvest it."), "a named square metre across the block is out of reach (%s)" % str(said))
 	items.report_position(1, Vector3(31.0, 10.0, 0.0))   # 5.5 m past the edge
 	said.clear()
 	items.harvest(1, items.inventory_of(1), 930001)

@@ -10,6 +10,9 @@ const ItemTableScript := preload("res://src/shared/item_table.gd")
 const ViewScript := preload("res://src/client/inventory_view.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
 
+const FarmRules := preload("res://src/shared/farm_rules.gd")
+const PlacementRules := preload("res://src/shared/placement_rules.gd")
+
 var failures: int = 0
 
 
@@ -173,10 +176,23 @@ func _init() -> void:
 	var edge: Vector3 = view.reach_pos(9, Vector3(25.5, 0.0, 0.0))
 	check(absf(edge.x - 24.5) < 0.01 and absf(edge.z) <= 0.5, "a tilled block is reached at the square metre nearest the player (%s)" % str(edge))
 	check(view._close_pad(view._world[9]) >= 7.0, "the block's reach pad covers its corners (%.1f)" % view._close_pad(view._world[9]))
+	view._world[9]["yaw"] = 90.0
+	var turned: Vector3 = view.reach_pos(9, Vector3(20.3, 0.0, 9.0))
+	check(Vector2(turned.x, turned.z).distance_to(Vector2(20.5, 4.5)) < 0.01, "a turned block is reached at its nearest square metre too (%s)" % str(turned))
+	var walked: Vector2 = Vector2(INF, INF)
+
+	for cell in PlacementRules.plot_cells(view._structure_by_state(546), Vector3(20.0, 0.0, 0.0), 37.0):
+		if Vector2(cell.x - 26.0, cell.z - 3.0).length() < (walked - Vector2(26.0, 3.0)).length():
+			walked = Vector2(cell.x, cell.z)
+
+	check(FarmRules.nearest_grid_point(10, Vector2(20.0, 0.0), 37, Vector2(26.0, 3.0)).distance_to(walked) < 0.01, "the one-sum nearest square metre is the walked one at 37 degrees")
 	view._world[10] = {"node": null, "number": table.number_of("tilled_bed"), "count": 1, "pos": Vector3(1.0, 0.0, 0.0), "state": 47, "light": null}
 	check(view.reach_pos(10, Vector3(5.0, 0.0, 0.0)) == Vector3(1.0, 0.0, 0.0), "a 1 m bed is still reached at its spot")
 	view._world.erase(9)
 	view._world.erase(10)
+	view._world[11] = {"node": null, "number": table.number_of("wooden_garden_plot"), "count": 1, "pos": Vector3(0.0, 0.0, 1.0), "state": 157, "light": null}
+	check(view.reach_pos(11, Vector3(3.9, 0.0, 1.0)) == Vector3(0.0, 0.0, 1.0), "a 2 m garden plot is still reached at its spot (take-down and repair measure there)")
+	view._world.erase(11)
 
 	print("farm view: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

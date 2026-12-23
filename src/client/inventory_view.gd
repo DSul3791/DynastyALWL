@@ -2330,16 +2330,11 @@ func reach_pos(id: int, here: Vector3) -> Vector3:
 		var def: Dictionary = _structure_by_state(int(row["state"]))
 
 		if bool(def.get("fish_trap", false)):
-			return Interact.trap_reach_point(row["pos"], here, Interact.rope_of(def))
+			return Interact.trap_reach_point(row["pos"], here, Interact.rope_of(def))   # worked by its rope from a boat over it (TODO F1); a trap on a rope at any depth
 
-		if bool(def.get("plot", false)) and FarmRules.bed_side(def) > 1:   # a big bed: its nearest square metre, as the server measures (survival audit N1)
-			var best: Vector3 = row["pos"]
-
-			for cell in PlacementRules.plot_cells(def, row["pos"], float(row.get("yaw", 0.0))):
-				if Vector2(cell.x - here.x, cell.z - here.z).length() < Vector2(best.x - here.x, best.z - here.z).length():
-					best = cell
-
-			return best   # worked by its rope from a boat over it (TODO F1); a trap on a rope at any depth
+		if bool(def.get("plot", false)) and FarmRules.bed_side(def) >= FarmRules.BLOCK_SIDE:   # a 10 m tilled block: its nearest square metre, as the server measures (survival audit N1)
+			var near: Vector2 = FarmRules.nearest_grid_point(FarmRules.bed_side(def), Vector2(row["pos"].x, row["pos"].z), int(round(float(row.get("yaw", 0.0)))), Vector2(here.x, here.z))
+			return Vector3(near.x, row["pos"].y, near.y)
 
 		return PlacementRules.roof_panel_closest(def, row["pos"], float(row.get("yaw", 0.0)), here + Vector3(0.0, Interact.EYE_UP_M, 0.0)) if str(def.get("piece_kind", "")) in ["roof_panel", PlacementRules.ROOF_TRI_KIND] else row["pos"]
 
@@ -6297,7 +6292,7 @@ func _close_pad(entry: Dictionary) -> float:
 	if int(entry.get("state", 0)) >= 5:
 		var def: Dictionary = _structure_by_state(int(entry["state"]))
 
-		if bool(def.get("plot", false)) and FarmRules.bed_side(def) > 1:   # reach_pos: a big bed's nearest square metre, up to its corner
+		if bool(def.get("plot", false)) and FarmRules.bed_side(def) >= FarmRules.BLOCK_SIDE:   # reach_pos: a tilled block's nearest square metre, up to its corner
 			return float(FarmRules.bed_side(def)) * 0.5 * sqrt(2.0)
 
 		if str(def.get("piece_kind", "")) in ["roof_panel", PlacementRules.ROOF_TRI_KIND]:   # PlacementRules.roof_panel_closest: up the slope and along the eave
