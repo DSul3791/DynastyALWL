@@ -136,6 +136,8 @@ var cover_index                        # the client's Cover.Index: lean-to roofs
 var tool_event: Callable               # ("broke" | "repaired") when a tool in the pack wears out or is mended (sounds)
 var fill_event: Callable               # () when E at water put water into a container in the pack (the fill sound)
 var _block_next_msec: int = 0
+var boot_marks: Callable               # (mark id, [[Vector3, yaw degrees], ...]; [] when it goes): a lost traveller's boot prints to trail_signs
+var _world_lost: Dictionary = {}       # mark ids whose prints went to boot_marks
 var chest_event: Callable              # ("open" | "close" | "put" | "take", position) for the chest sounds
 var chest_mode: bool = false           # the panel on screen is a chest, not the pack and recipes
 var chest_inv                          # contents of the open chest (Inventory), from the server
@@ -1371,6 +1373,9 @@ func _probe_structure_for(id: int) -> Dictionary:
 				request_sleep(1)   # E on a bed lies down and sleeps, no Z hold (Dave 7 Dec 2026, QA #64); the server's own checks (rain, wet, rested) still say no
 
 		return bed
+
+	if str(station_def.get("comfort", "")).ends_with("table") and str(station_def.get("use", "")) == "":   # a table: E opens dice between players (inn_games.gd, G17 slice 3a), hold E takes it down
+		return {"prompt": "Press E for dice at this table (hold E to take it down)", "tap": func(): net.npc_talk.rpc_id(1, "dice:%d" % id, -1), "hold": take_down}
 
 	if str(station_def.get("use", "")) == "sit":   # a seat (docs/COMFORT_DESIGN.md 10.3; Dave 5 Nov 2026 "we need a sitting on a chair action"): E sits on it, hold E takes it down
 		if on_seat.is_valid() and bool(on_seat.call()):   # sitting already: E gets up (Dave 12 Dec 2026: "sit in the chair and stay there until I press E again")
@@ -4360,7 +4365,11 @@ func _on_world_items(added: Array, removed: PackedInt32Array) -> void:
 
 			node.position = row[3]
 
-			if fire_extra.get("tracks") is Array:
+			if fire_extra.get("tracks") is Array and bool(fire_extra.get("lost", false)) and boot_marks.is_valid():   # a lost traveller's prints: trail_signs draws them, seen by Tracking (LOST_TRAVELLERS_PLAN.md)
+				var at: Vector3 = row[3]
+				boot_marks.call(id, (fire_extra["tracks"] as Array).filter(func(t): return t is Array and (t as Array).size() == 4).map(func(t): return [at + Vector3(float(t[0]), float(t[1]), float(t[2])), float(t[3])]))
+				_world_lost[id] = true
+			elif fire_extra.get("tracks") is Array:
 				node.add_child(TrackLook.make(fire_extra["tracks"]))
 			light = node.get_node_or_null("Light")
 
@@ -6369,6 +6378,10 @@ func _forget(id: int) -> void:
 		_queue_chimney_refit()
 
 	entry["node"].queue_free()
+
+	if _world_lost.erase(id) and boot_marks.is_valid():
+		boot_marks.call(id, [])   # a lost traveller's prints go with their mark
+
 	var in_step: bool = _close_size == _world.size()
 	_world.erase(id)
 	_close_unfile(id)
@@ -6623,6 +6636,7 @@ func _on_favourites(flags: PackedByteArray) -> void:
 		inventory.set_fav(i, flags[i] == 1)
 
 	_queue_refresh()   # the blue box shows at once: a toggle changes no slot, so nothing else redraws
+	refresh_hotbar()   # ... on the hotbar too (client audit 23 Dec 2026: the queued refresh redraws the hotbar only after a slot message)
 
 
 # A bulk button's answer as a parchment toast, and each container that took something glows warm a moment (look doc section 9).
@@ -8673,6 +8687,12 @@ func _on_died(cause: String, _spawn: Vector3) -> void:
 	if cause == "cave-in survived":
 		return   # dug out alive: the cave-in sequence plays and the server says what happened (death.json stop_at_1)
 
+	for _i in 4:   # the body moved: a chest, trade or other screen left open would show what is far away now and keep the keys from walking
+		if not screen_open():
+			break
+
+		close()
+
 	# The cave-in has its own long sequence (cavein_death.gd). Passed out from cold or water: the server's waking stage brings the sight
 	# back (strain state 3, R-CORE-PASS-OUT), so no fade of its own here.
 	if cause != "cave-in" and cause != "passed out":
@@ -8852,7 +8872,7 @@ func world_item_name_near(point: Vector3, r: float) -> String:
 			if int(_world[id]["state"]) == CARCASS_STATE:   # named for the animal it was (Dave 25 Nov 2026: "it should say Dead WhateverAnimalItwas")
 				label = CarcassLook.dead_name(str(_world[id].get("sp", "")))
 			else:
-				label = "Your remains" if StructureLook.look_of(int(_world[id]["state"])) == "remains" else _fire_label(_world[id], number)
+				label = "Your remains" if int(_world[id]["state"]) in [11, 12] else _fire_label(_world[id], number)   # a player's own remains only (states 11, 12); a bear cave's old remains (644) show their item name
 
 	var crop: String = bed_crop(best_id, point) if best_id >= 0 else ""
 
@@ -9312,6 +9332,10 @@ func quick_key(event: InputEventKey) -> bool:
 	# QA #43: "E wont eat if you are in an inventory. it should work anywhere"; R-INV-E-EATS-ANYWHERE). Where E means something else (a hotbar
 	# box goes to the pack; with a container open nothing else), food wins. E eats only what you carry, never out of a container's own slots.
 	if KeyBindings.matches(event, "use_item"):
+		if open and not chest_mode and _hover_recipe != 0 and _hover < 0 and hotbar_hover < 0:
+			press_e()   # E over a recipe crafts it (Dave 23 Oct 2026, BUG-025): with a screen open only this function sees the key, never press_e itself
+			return true
+
 		if hotbar_hover >= 0 and _hover < 0 and not e_eats(key_slot(hotbar_hover)):
 			hotbar_to_pack(hotbar_hover)
 			return true
