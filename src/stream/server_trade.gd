@@ -1155,11 +1155,15 @@ func _sell_extras(peer: int, npc_id: String, inv) -> String:
 			continue
 
 		var number_before: int = inv.counts[slot]
+		var swept_id: String = items.table.id_of(inv.numbers[slot])
 		var said: String = _deal(peer, npc_id, 1, slot, 65535)   # not deal(): the window seen still holds for the next stacks
 		var gone: bool = slot >= inv.slot_count or inv.numbers[slot] == 0   # sold out, the slot maybe given back by trim()
 
 		if said != "" and (gone or inv.counts[slot] < number_before):
 			sold += 1
+
+			if str(_shown.get(peer, {}).get("npc", "")) == npc_id:
+				_shown[peer]["demand"][swept_id] = demand(npc_id, swept_id)   # this sweep's own sale is not a price change for the next stack of that item
 
 			if not gone and inv.counts[slot] >= int(TradePrices.sell_terms(entry, _buy_rule(npc_id, items.table.id_of(inv.numbers[slot])), SmithingRules.value_mult(inv.inst_of(slot)))[0]):
 				kept += 1   # a whole lot or more is still there: he stopped short

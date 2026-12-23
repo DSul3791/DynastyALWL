@@ -138,6 +138,28 @@ func _init() -> void:
 	out = trade.deal(1, "hob", 3, 0, 1)
 	check(inv.count_of(number) < stones and inv.count_of(stick) == sticks and out.contains("prices changed"), "sell extras: stone sells, the stick price fell so sticks stay (%s)" % out)
 
+	# Sell extras: two stacks of one item. The first stack's own sale is not a price change for the second.
+	for s2 in inv.slot_count:
+		if inv.numbers[s2] == number or inv.numbers[s2] == stick:
+			inv.numbers[s2] = 0
+			inv.counts[s2] = 0
+
+	inv.add(number, 300)
+	var spare: int = -1
+
+	for s2 in inv.slot_count:
+		if inv.numbers[s2] == 0:
+			spare = s2
+			break
+
+	inv.numbers[spare] = number   # a second stack, as the pack's Split makes
+	inv.counts[spare] = 300
+	trade._sold.clear()
+	trade._refresh("hob")["purse"] = 100000.0
+	trade.open(1, "hob")
+	out = trade.deal(1, "hob", 3, 0, 1)
+	check(inv.count_of(number) == 0 and not out.contains("prices changed"), "sell extras sells both stacks of one item (%s, %d left)" % [out, inv.count_of(number)])
+
 	# M4: a rejoin keeps the watch.
 	var key: String = "seenkey00001"
 	items.report_position(1, Vector3(20.0, 10.0, 0.0))
