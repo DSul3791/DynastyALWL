@@ -127,10 +127,10 @@ func _init() -> void:
 	master_it["struct"]["owner"] = key
 	master_it["struct"]["fuel_left"] = 0.0
 	var tempered: int = SmithingRules.code(true, 0)
-	var knife: Dictionary = items.recipes.recipe(items.recipes.number_of("steel_knife")) if items.recipes.has_method("number_of") else {}
+	var knife: Dictionary = {}
 
 	for number in items.recipes.numbers():
-		if str(items.recipes.recipe(int(number)).get("gives", ["", 0])[0]) == str(items.table.number_of("steel_knife")) or int(items.recipes.recipe(int(number)).get("gives", [0, 0])[0]) == items.table.number_of("steel_knife"):
+		if int(items.recipes.recipe(int(number)).get("gives", [0, 0])[0]) == items.table.number_of("steel_knife"):
 			knife = items.recipes.recipe(int(number))
 
 	for need in SmithingRules.scaled_needs(knife["needs"], tempered):
