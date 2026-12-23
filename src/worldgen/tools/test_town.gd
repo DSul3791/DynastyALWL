@@ -817,6 +817,9 @@ func _test_evening() -> void:
 	check(not bar.taken.has("fruit_juice"), "a row at or under half its most is left for the players")
 	town._plan_of(a)
 	check(bar.taken.size() == 1, "one drink an evening")
+	var by_fire: Dictionary = {"id": "eve_f", "town": "eve", "role": "worker", "purse": 20}
+	TownEvening.sat_down(town, t, by_fire, false)   # R0 fire pick with the inn built: his evening is set, no drink from the inn shelf
+	check(bar.taken.size() == 1 and int(by_fire["purse"]) == 20 and int(by_fire.get("out_day", -1)) == d, "a fire pick sits out the evening at the fire: no inn drink, no pay (%s)" % str(bar.taken))
 	bar.stock = {"herbal_tea": 5, "fruit_juice": 5, "milk": 5}   # every drink row at half its most: all left for the players
 	b["pos"] = go_b["goal"]
 	var sat_b: Dictionary = town._plan_of(b)

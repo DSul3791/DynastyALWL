@@ -1098,7 +1098,7 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		if Vector2(seat.x - npc["pos"].x, seat.z - npc["pos"].z).length() > 0.6:
 			return {"goal": _via_road(rec, npc, seat), "mps": 1.3}
 
-		TownEvening.sat_down(self, t_home, rec)   # no inn yet: the evening at the town fire
+		TownEvening.sat_down(self, t_home, rec, false)   # no inn yet, or a fire pick (R0): the evening at the town fire, no drink from the inn shelf
 		var tt: Dictionary = town_of(str(rec["town"]))
 		var mid: Vector2 = Vector2(float(tt["centre"]["stone"][0]), float(tt["centre"]["stone"][1])) if tt.has("centre") else Vector2(float(tt["x"]), float(tt["z"]))
 		return {"face": Vector3(mid.x, seat.y, mid.y), "work": false}   # a meal at the fire, or a day off spent awake by it
