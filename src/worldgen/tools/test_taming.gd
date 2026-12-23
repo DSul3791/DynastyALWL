@@ -465,7 +465,7 @@ func _init() -> void:
 	var full_n: int = items.table.number_of("stone")
 	var full_inv = items.inventory_of(1)
 	var full_saved: Array = [Array(full_inv.numbers), Array(full_inv.counts)]
-	items.give(1, full_n, 100000)   # a full pack (what does not fit drops: cleared below)
+	items.give(1, full_n, 100000)   # a full pack (what does not fit lies at the feet and stays; no later check counts stone)
 	var full_before: Array = items._items.keys()
 	taming.give_tack(1, war_n)
 	var full_new: Array = items._items.keys().filter(func(k): return not full_before.has(k))

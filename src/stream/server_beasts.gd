@@ -259,7 +259,7 @@ func sell(peer: int, npc_id: String) -> String:
 	items.add_coins(peer, price, "trade")
 
 	if bridle:
-		items.give(peer, items.table.number_of(str(items.taming.cfg.get("skid", {}).get("item", "logging_bridle"))), 1)   # its Logging bridle back to the seller
+		items.taming.give_tack(peer, items.table.number_of(str(items.taming.cfg.get("skid", {}).get("item", "logging_bridle"))))   # its Logging bridle back to the seller (no room: at the feet, never despawns)
 
 	if saddle:
 		items.taming.give_tack(peer, items.table.number_of(saddle_kind))   # its saddle and bridle too (no room: at the seller's feet)
