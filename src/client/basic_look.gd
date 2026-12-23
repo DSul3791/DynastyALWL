@@ -3179,21 +3179,22 @@ static func mesh(shape: String, color: Color, size: float = 1.0, bits: Array = [
 			# off the trunk; 0.067 here at the 1.8 drop scale). Old inner combs are amber-brown, the new outer ones pale; each lower edge is fresh
 			# white wax. A dark propolis band holds the tops to the bark, and a lumpy bee cluster covers the upper outer comb.
 			var combs: Array = [Color.html("#8a5220"), Color.html("#a8682a"), Color.html("#c98e34"), Color.html("#dcae4c"), Color.html("#e8c66a"), Color.html("#efdca0")]
-			var drop: Array = [0.13, 0.16, 0.17, 0.16, 0.14, 0.11]   # the half length of each comb, inner to outer
+			var drop: Array = [0.15, 0.19, 0.17, 0.2, 0.14, 0.12]   # the half length of each comb, inner to outer: uneven, so each tongue's tip shows
+			var side: Array = [-0.03, 0.02, -0.01, 0.035, -0.025, 0.01]   # each comb a little to one side, so their round lower ends stand apart (Lane B icon 23 Dec: one fused shell)
 			for k in 6:
 				var x: float = -0.055 + 0.021 * float(k)
 				var half: float = drop[k]
-				var wide: float = 0.06 + 0.012 * float(k % 3)
-				var shift_z: float = 0.012 * sin(float(k) * 2.1)
+				var wide: float = 0.045 + 0.008 * float(k % 3)
+				var shift_z: float = side[k]
 				var wax: Color = combs[k].srgb_to_linear()
 				_sph(parts, 1.0, Vector3(0.0075, half, wide), Vector3(x, 0.06 - half, shift_z), wax)
 				_sph(parts, 1.0, Vector3(0.0065, half * 0.35, wide * 0.6), Vector3(x, 0.06 - half * 1.6, shift_z), Color.html("#f3e8c4").srgb_to_linear(), true)   # the fresh white edge the bees still build
 				_sph(parts, 1.0, Vector3(0.0082, half * 0.45, wide * 0.7), Vector3(x, 0.06 - half * 0.75, shift_z), wax.darkened(0.25), true)   # the capped honey store
-			_sph(parts, 1.0, Vector3(0.065, 0.018, 0.075), Vector3(-0.005, 0.058, 0.0), Color.html("#4a3018").srgb_to_linear(), true)   # the propolis band on the bark
+			_sph(parts, 1.0, Vector3(0.06, 0.01, 0.05), Vector3(-0.01, 0.062, 0.0), Color.html("#5a3a1a").srgb_to_linear(), true)   # the propolis band on the bark, thin (a wide dark one read as a pot lid)
 			for k in 20:
 				var a: float = float(k) * 2.39996
 				var r: float = sqrt((float(k) + 0.5) / 20.0)
-				var at: Vector3 = Vector3(0.061 + 0.005 * float(k % 2), 0.02 - 0.13 * r * (0.6 + 0.4 * absf(sin(a))), 0.06 * r * cos(a))
+				var at: Vector3 = Vector3(0.061 + 0.005 * float(k % 2), 0.02 - 0.13 * r * (0.6 + 0.4 * absf(sin(a))), 0.01 + 0.045 * r * cos(a))   # on the outer comb (side 0.01)
 				var bee: Color = Color.html("#3a2610") if k % 3 != 0 else Color.html("#7a5418")
 				_sph(parts, 1.0, Vector3(0.009, 0.02 + 0.006 * float(k % 3), 0.018), at, bee.srgb_to_linear(), true)   # the bee cluster: many small lumps
 		"mound":
