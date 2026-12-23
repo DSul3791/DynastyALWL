@@ -16455,7 +16455,7 @@ func _hoard_spot(pick: Vector3) -> Vector3:
 
 
 # Fills hoard `id` anew from its structure row's hoard (old_chest, old_remains): what is left in it goes, the loot and copper of this fill (by
-# the hoard key and fill count) come in, and at the row's heirloom chance one heirloom piece (HeirloomRules: tier by the place, G5 slice 3).
+# the hoard key and fill count; a row with a 4th value is in the fill only at that chance) come in, and at the row's heirloom chance one heirloom piece (HeirloomRules: tier by the place, G5 slice 3).
 func _hoard_fill(id: int) -> void:
 	var uid: int = int(_items.get(id, {}).get("struct", {}).get("uid", -1))
 	var hkey: String = str(uid)
@@ -16476,6 +16476,10 @@ func _hoard_fill(id: int) -> void:
 
 	for row in h.get("loot", []):
 		var count: int = int(row[1]) + posmod(hash("%s:%d:%d" % [hkey, fills, n]), int(row[2]) - int(row[1]) + 1)   # luck-exempt: a seeded world hoard, the same for every player
+
+		if row.size() > 3 and float(posmod(hash("%s:%d:%d:chance" % [hkey, fills, n]), 1000)) >= 1000.0 * float(row[3]):
+			count = 0   # G5 slice 4: a rare find (4th value = its chance this fill; luck-exempt, the same for every player)
+
 		n += 1
 
 		if count > 0 and table.number_of(str(row[0])) > 0:

@@ -134,9 +134,21 @@ func _init() -> void:
 	var with_heir: int = 0
 	var tier_kinds: Array = HeirloomRules.KINDS[HeirloomRules.tier_at(again._items[hid]["pos"].x, again._items[hid]["pos"].z)]
 	var wrong: Array = []
+	var rare: Dictionary = {"silver_ore": 0, "garnet": 0, "amethyst": 0, "gold_nugget": 0}   # G5 slice 4: fills that hold each rare find
+	var rare_bad: Array = []
+	var base_ok: bool = true
 
 	for _n in 200:
 		again._hoard_fill(hid)
+
+		for rid in rare:
+			var c: int = count_in(again, hbox, rid)
+			rare[rid] += 1 if c > 0 else 0
+
+			if c > (2 if rid == "silver_ore" else 1):
+				rare_bad.append([rid, c])
+
+		base_ok = base_ok and count_in(again, hbox, "copper_ingot") >= 1 and count_in(again, hbox, "copper_ore") >= 4   # rows with no chance: every fill
 		var found: Array = heirlooms_in(again, hbox)
 		with_heir += 1 if not found.is_empty() else 0
 
@@ -144,6 +156,8 @@ func _init() -> void:
 			if not tier_kinds.has(str(heir[0])) or int(heir[1]) < 60 or int(heir[1]) > 100:
 				wrong.append(heir)
 
+	check(rare_bad.is_empty() and base_ok, "200 fills: rare finds never over their count; copper in every fill (%s)" % str(rare_bad))
+	check(rare["silver_ore"] >= 45 and rare["silver_ore"] <= 95 and rare["garnet"] >= 15 and rare["garnet"] <= 48 and rare["amethyst"] >= 8 and rare["amethyst"] <= 34 and rare["gold_nugget"] >= 5 and rare["gold_nugget"] <= 30, "200 fills: silver ore ~35 %%, garnet ~15 %%, amethyst ~10 %%, gold nugget ~8 %% (%s)" % str(rare))
 	check(with_heir >= 25 and with_heir <= 55 and wrong.is_empty(), "200 fills: %d with an heirloom, all of the place's tier and quality (%s)" % [with_heir, str(wrong)])
 
 	# A bear cave's old remains: laid once at the den, one heirloom and 10 to 40 copper, nobody's, never taken down, never filled again.
