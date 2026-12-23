@@ -2214,14 +2214,13 @@ func _welcome_body(info: Dictionary) -> void:
 		var water: Vector3 = _water_ahead_point()   # its point lets it compete for the reticle with a reed or plant beside it (current_interaction)
 
 		# QA #187: drunk your fill (shown 100), a jug in the pack with room fills too (server_items _drink_water), at a record brook as well.
-		var fill: bool = items.held_container_has_room() or (items.thirst >= 100 and items.pack_container_has_room())
+		var room: bool = items.held_container_has_room() or (items.thirst >= 100 and items.pack_container_has_room())
 
-		if not is_nan(water.x) and fill:
+		if not is_nan(water.x) and room:
 			return {"kind": "water", "point": water, "prompt": "Press E to fill", "tap": items.drink}
 
-		if items.thirst >= 100:
-			var full_source: String = _record_drink_here() if fill else ""
-			return {"prompt": "%s — Press E to fill" % full_source, "tap": items.drink} if full_source != "" else {}
+		if items.thirst >= 100 and not room:
+			return {}
 
 		if not is_nan(water.x):
 			return {"kind": "water", "point": water, "prompt": "Press E to drink", "tap": items.drink}
@@ -2230,7 +2229,10 @@ func _welcome_body(info: Dictionary) -> void:
 		var source: String = _record_drink_here()
 
 		if source != "":
-			return {"prompt": "%s — Press E to drink" % source, "tap": items.drink}
+			return {"prompt": "%s — Press E to %s" % [source, "fill" if room else "drink"], "tap": items.drink}
+
+		if items.thirst >= 100:
+			return {}
 
 		# The sea (Dave 24 Nov 2026: "when you try to drink water from the ocean it should tell you that is too salty"): E asks, and the server
 		# answers that it is too salty (server_items _drink_water); there was no prompt and E did nothing.

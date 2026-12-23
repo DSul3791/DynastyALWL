@@ -3392,7 +3392,13 @@ func _plan(items: Dictionary, level: int, masks: Dictionary = {}) -> Dictionary:
 		if season != "" and info["kind"] == KIND_PLANT and GatherRules.hidden_out_of_season(info["season_row"], season, fruiting.has(str(_slugs.get(species_id, "")))):
 			continue
 
-		var bare: bool = (items.get("stripped", {}) as Dictionary).has(int(ids[n])) and fruiting.has(str(_slugs.get(species_id, "")))
+		var picked: bool = (items.get("stripped", {}) as Dictionary).has(int(ids[n]))
+
+		# A picked mushroom is gone until its next season (#195): it has no bare build to draw.
+		if picked and info["kind"] == KIND_PLANT and str(info["season_row"]["shape"]) == "mushroom":
+			continue
+
+		var bare: bool = picked and fruiting.has(str(_slugs.get(species_id, "")))
 		var key: Array = [species_id, int(floor(p.x / part_size)), int(floor(p.z / part_size)), variant, is_near, bare]
 
 		# Trees only for now: a tree chunk is re-planned whenever one of its 64 m cells changes model tier, so the distance stays close enough;

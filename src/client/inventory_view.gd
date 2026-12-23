@@ -343,6 +343,7 @@ var plant_hint: String = ""            # set by the harvest prompt (harvest.gd)
 var _crafting: int = 0                # recipe at the head of the server's queue (0 none); the work sounds follow it
 var craft_entries: Array = []          # the server's crafting queue: [[recipe, crafts left], ...], head first
 var _craft_head_end_msec: int = 0      # when the head craft finishes (from the server's time left)
+var _craft_wait: int = 0               # why the head craft waits (server_items CRAFT_WAIT_*; 0 = it runs): craft_queue.gd shows it in place of the countdown
 var _queue_box: VBoxContainer
 var _queue_head_button: Button
 var _queue_next_msec: int = 0
@@ -9445,7 +9446,8 @@ func report_fall(drop_m: float, _severity: float = 0.0) -> void:
 func _on_craft_queue(entries: Array, left_ms: int) -> void:
 	craft_entries = entries
 	_crafting = int(entries[0][0]) if not entries.is_empty() else 0
-	_craft_head_end_msec = Time.get_ticks_msec() + left_ms
+	_craft_wait = -left_ms if left_ms < 0 else 0   # a negative time names why the head waits (client audit 23 Dec 2026 C5)
+	_craft_head_end_msec = Time.get_ticks_msec() + maxi(left_ms, 0)
 	_queue_part.rebuild()
 
 
