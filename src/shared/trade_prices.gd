@@ -40,8 +40,8 @@ static func festival_mult(entry: Dictionary, game_s: float) -> float:
 # The value multiple of `entry` in `season`: out of its own season (the row's "seasons", berries) stored fruit is worth `off_mult` times
 # its value, both what the trader pays and what he asks (Dave 2 Dec 2026: "if someone has stored fruit and will sell it off season he might
 # pay a little more but he will sell it for more also"; coins.json trade.off_season). 1.0 for anything without seasons.
-# Winter fuel (winter life plan, 22 Dec 2026, /mnt/project-files/design/WINTER_LIFE_PLAN.md): a row's "winter_mult" (Firewood, Log,
-# Charcoal: 1.5) is its multiple in winter at the trader's place, both what he pays and what he asks.
+# Winter fuel (winter life plan, 22 Dec 2026, /mnt/project-files/design/WINTER_LIFE_PLAN.md): a row's "winter_mult" (Firewood and Log:
+# 1.5; not Charcoal, whose lot of 8 at value 1 cannot pay more) is its multiple in winter at the trader's place, both what he pays and what he asks.
 static func season_mult(entry: Dictionary, season: String, off_mult: float) -> float:
 	if season == "winter" and entry.has("winter_mult"):
 		return float(entry["winter_mult"])

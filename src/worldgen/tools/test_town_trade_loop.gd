@@ -284,6 +284,28 @@ func no_gain_part() -> void:
 	check(fuel_checked > 0 and fuel_gains.is_empty(), "winter fuel bought in any season never sells in winter for more (%d checks; %s)" % [fuel_checked, str(fuel_gains)])
 	check(is_equal_approx(TradePrices.season_mult(entry("firewood"), "winter", 1.0), 1.5) and is_equal_approx(TradePrices.season_mult(entry("firewood"), "summer", 1.0), 1.0), "firewood pays 1.5x in winter, 1x in summer")
 
+	# Review of the follow-up to #2887: a winter fuel row must pay more copper in winter, not only a larger multiple (a lot of 8 Charcoal at
+	# value 1 rounded to 2 and still paid 1 copper a lot). Stranger standing (get 0.55) and the best (0.9).
+	var flat: Array = []
+
+	for id in ["firewood", "log", "charcoal"]:
+		var row: Dictionary = entry(id)
+
+		if not row.has("winter_mult"):
+			continue
+
+		for get_m in [0.55, 0.9]:
+			var paid: Array = []
+
+			for season in ["summer", "winter"]:
+				var t: Array = TradePrices.sell_terms(row, {}, TradePrices.season_mult(row, season, 1.0))
+				paid.append(int(TradePrices.sale(int(t[1]), int(t[0]), int(t[0]) * 10, get_m, 1.0, 0.0, 0.3, 1.0, 100000)[1]))
+
+			if paid[1] <= paid[0]:
+				flat.append("%s at get %.2f: summer %d, winter %d" % [id, get_m, paid[0], paid[1]])
+
+	check(flat.is_empty(), "every winter fuel row pays more copper in winter (%s)" % str(flat))
+
 	# And for real at Hob, at the top standing: a lot of sticks (60, so the shelf is topped up past its 40 first) and a rope, bought from a
 	# full shelf and sold straight back.
 	near(1, "hob")
