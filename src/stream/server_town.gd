@@ -4850,7 +4850,20 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 
 	if not go.is_empty():   # the builders stand at the pile or crate now (_at_work, work_spot): they take a load and walk back
 		job.erase("go")
-		var took: int = _build_take(t, job, str(go["item"]), int(go["n"]))
+		var src_now: Vector3 = _fetch_spot(t, job, str(go["item"]))
+
+		if src_now == Vector3.INF or Vector2(src_now.x - float(go["at"][0]), src_now.z - float(go["at"][2])).length() > 0.5:
+			return false   # someone took it first, or it is now somewhere else: the next step looks again (nothing from another store unwalked)
+
+		var took: int = 0
+
+		while took < int(go["n"]):   # a full load: several logs off the pile, as many goods as the carry allows
+			var more: int = _build_take(t, job, str(go["item"]), int(go["n"]) - took)
+
+			if more <= 0:
+				break
+
+			took += more
 
 		if took > 0:
 			carried[str(go["item"])] = int(carried.get(str(go["item"]), 0)) + took
@@ -8921,7 +8934,12 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 				_wear(t, job)
 				_credit(t, job)
 				var sig: int = _job_sig(job)
+				var went: bool = job.has("go")
 				var finished: bool = _step_job(t, job)
+
+				if str(job.get("kind", "")) == "build" and job.has("go") != went:
+					job["acc"] = 0.0   # the builders walk now (to the pile, or back to the site): no more steps until they stand there
+					break
 
 				if finished or _job_sig(job) != sig:
 					job["step_s"] = _now()   # the work mark Tom's crew check reads (S8): only a step that changed the order (and so the world)

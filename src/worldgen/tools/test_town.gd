@@ -3477,7 +3477,7 @@ func _init() -> void:
 	wet.site_need = {"lumber": 12, "stone": 4, "nails": 10}
 	wet.piles[int(st["yard"]["piles"]["7"])] = 5   # yard logs
 	bj["state"] = "working"
-	scan_town.staff["bh_w"] = {"id": "bh_w", "town": st["id"], "role": "worker", "name": "Hal", "tools": [{"id": "stone_hammer", "class": "hammer", "uses": 100.0}]}
+	scan_town.staff["bh_w"] = {"id": "bh_w", "town": st["id"], "role": "worker", "name": "Hal", "slot": 0, "tools": [{"id": "stone_hammer", "class": "hammer", "uses": 100.0}]}
 	bj["workers"] = ["bh_w"]
 	scan_town._step_job(st, bj)
 	scan_town._step_job(st, bj)
@@ -3493,7 +3493,7 @@ func _init() -> void:
 	var stone_pile: int = int(st["yard"]["piles"]["3"])
 	wet.piles[stone_pile] = 10
 	wet.item_pos[stone_pile] = Vector3(float(st["yard"]["x"]), 10.0, float(st["yard"]["z"]))
-	wet.site_need = {"stone": 4}
+	wet.site_need = {"stone": 4, "nails": 10}
 	bj.erase("blocked_day")
 	scan_town._step_job(st, bj)
 	check(bj.has("go") and int(wet.site_need["stone"]) == 4 and int(wet.piles[stone_pile]) == 10 and scan_town.work_spot(scan_town.staff["bh_w"]) == wet.item_pos[stone_pile],
@@ -3504,7 +3504,14 @@ func _init() -> void:
 		"at the pile they take a load of 4 stone and walk back to the site")
 	scan_town._step_job(st, bj)
 	check(int(wet.site_need["stone"]) == 0 and int(bj["load"]["stone"]) == 0, "at the site the load goes in")
+	wet.site_need["stone"] = 2
+	scan_town._step_job(st, bj)
+	wet.piles[stone_pile] = 0   # someone took the stone while they walked
+	scan_town._step_job(st, bj)
+	check(not bj.has("go") and int(wet.site_need["stone"]) == 2 and int(bj["load"]["stone"]) == 0, "the pile emptied while they walked: nothing taken, nothing in from afar")
+	wet.site_need["stone"] = 0
 	wet.item_pos.erase(stone_pile)
+	bj["blocked_day"] = scan_town._day(scan_town._now())   # no nails yet: the wait Tom's buy clears
 	bj["workers"] = []
 	scan_town.staff.erase("bh_w")
 	var mill_trade: FakeTrade = FakeTrade.new()
