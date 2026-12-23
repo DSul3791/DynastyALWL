@@ -23,6 +23,7 @@ const SurveyLine := preload("res://src/shared/survey_line.gd")   # the log secti
 const HuntScript := preload("res://src/stream/town_hunt.gd")   # the town hunter (Town trades design T4a)
 const ButcherScript := preload("res://src/stream/town_butcher.gd")   # the town butcher (Town trades design T4b)
 const TownEvening := preload("res://src/stream/town_evening.gd")   # the evening out at the inn, free seats, a drink (G3 plan stage E1)
+const FreeTime := preload("res://src/stream/town_free_time.gd")   # off-shift inn or fire, by traits (R0, NPC_AI_TALK_PLAN)
 const CFG_PATH := "res://data/npcs/town.json"
 const TALK_PATH := "res://data/npcs/town_talk.json"   # the staff's talk by role (Dave 21 Dec 2026: "Hello Friend", simple scripts for their roles)
 const FLORA_PATH := "res://data/tables/flora.json"   # the tree species: what the loggers may cut (_may_cut)
@@ -67,6 +68,7 @@ var _in_take: bool = false         # inside take_order: _roads_done and the cart
 var _board_memo: Dictionary = {}   # "roads" / "carts" -> the answer, for one take_order call (a mature board: each land order scanned the whole board)
 var _holders: Dictionary = {}      # town id -> {worker id -> the order he holds}, for one _work pass (order_of; _at_work read the board per worker)
 var evening_seats: Dictionary = {}   # town id -> {seat index: staff id}: the inn seats held this evening (TownEvening; not saved)
+var free_time = FreeTime.new(self)   # R0: which place an off-shift staff member picks (data/npcs/free_time.json)
 var _find_frame: int = -1       # the process frame of the last gather search (one search a frame, all towns: _gather_hand)
 
 
@@ -1065,9 +1067,14 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		var meal: String = _meal_now(rec, _now())
 		var evening: bool = TownEvening.out_now(self, t_home, rec) if cfg.has("evening") else meal == "dinner"   # an hour or two out after work (Dave 22 Dec 2026)
 		var inn_built: bool = str(t_home.get("inn", {}).get("state", "")) == "built"
-		var inn_seat: Array = TownEvening.take_seat(self, t_home, rec, npc["pos"]) if (evening or daylight or meal == "breakfast") and inn_built else []
+		var block: String = "%d:%s" % [_day(_now()), "evening" if evening else ("day" if daylight else meal)]
+		var to_fire: bool = inn_built and t_home.has("centre") and (evening or daylight) and meal != "breakfast" and free_time.pick(rec, block, ["inn", "fire"]) == "fire"   # R0: shy or civic staff may keep to the fire
+		var inn_seat: Array = TownEvening.take_seat(self, t_home, rec, npc["pos"]) if (evening or daylight or meal == "breakfast") and inn_built and not to_fire else []
 
-		if not (evening or daylight or meal == "breakfast") or (inn_built and inn_seat.is_empty()):   # bed time, or the inn has no free seat: home
+		if to_fire:
+			TownEvening.leave_seat(self, t_home, str(rec["id"]))
+
+		if not (evening or daylight or meal == "breakfast") or (inn_built and inn_seat.is_empty() and not to_fire):   # bed time, or the inn has no free seat: home
 			TownEvening.leave_seat(self, t_home, str(rec["id"]))
 
 			if inn_built or not t_home.has("centre"):
