@@ -1,0 +1,21 @@
+{
+	"note": "G17 inn life slice 3a (22 Dec 2026, plan fun-stuff/G17_INN_GAMES_2_PLAN.md): dice between players at a table (src/stream/inn_games.gd). Coordinator picks, open to Dave.",
+	"stakes": [1, 5, 10],
+	"offer_s": 60,
+	"table_m": 4.5,
+	"hear_m": 15,
+	"npc_m": 6,
+	"cards": {
+		"note": "Slice 3b (src/stream/inn_cards.gd): Twenty-one and dice with a townsman seated at the inn in the evening (TownEvening). Cards 1 to 10; over bust loses at once; the townsman draws to npc_stand. His stake comes from his purse. A hand left hand_s seconds is played out as Stand. Coordinator picks, open to Dave.",
+		"stakes": [1, 5, 10],
+		"bust": 21,
+		"npc_stand": 16,
+		"hand_s": 60,
+		"line_pick": "A game? Twenty-one with the cards, or dice?",
+		"line_cards": "Twenty-one. Cards 1 to 10. Nearest 21 wins; over 21 loses. Your stake?",
+		"line_dice": "Two dice each. High total takes both stakes. Your stake?",
+		"line_not_seated": "I am not at the table now. Find me at the inn in the evening.",
+		"line_short": "I am short of coin tonight, friend.",
+		"line_bye": "Good night, friend."
+	}
+}
