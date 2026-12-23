@@ -46,15 +46,15 @@ func plan(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 			if not rec.has("knife") and not bool(rec.get("knife_kit", false)):
 				rec["knife"] = "stone_knife"   # his own stone knife, the kit a hire brings (as the workers' stone tools, _start_tools)
 				rec["knife_kit"] = true
-			elif not rec.has("knife") and town._yard_count(t, "stone") >= 2 and town._yard_count(t, "stick") >= 1:
-				town._yard_take(t, "stone", 2)   # shortcut: his next stone knife by hand from the town's stock (recipes.json stone_knife), from afar
-				town._yard_take(t, "stick", 1)
+			elif not rec.has("knife") and _count(t, "stone") >= 2 and _count(t, "stick") >= 1:
+				_take(t, "stone", 2)   # shortcut: his next stone knife by hand from the town's stock (recipes.json stone_knife), from afar
+				_take(t, "stick", 1)
 				rec["knife"] = "stone_knife"
 
 			var blows: int = TownHunt.knife_blows(town, rec, int(_row(species).get("blows", 2)), _knife_speed)   # NPC same rules: a knife in hand, its speed and wear
 
 			if blows <= 0:
-				return {}   # no knife and nothing to make one from: the whole game waits in his hands
+				return {"work": false}   # no knife and nothing to make one from: the whole game waits in his hands
 
 			b["until"] = town._now() + float(bc.get("dress_s", 300.0)) * float(blows)
 			town._dirty = true

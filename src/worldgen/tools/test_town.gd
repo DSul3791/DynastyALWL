@@ -2329,6 +2329,19 @@ func _test_hunt_pits() -> void:
 	bronze["knife_uses"] = 2.0
 	town.hunt.knife_blows(town, bronze, 4, {"bronze": 1.5})
 	check(not bronze.has("knife"), "a worn-out knife is gone")
+	var knife_was: String = str(rec["knife"])
+	rec.erase("knife")
+	h["pit_kits"] = 1
+	h["pits"][0][2] = cover
+	var kits_was: int = int(h["pit_kits"])
+	var stones: int = town.hunt._have(t, "stone")
+
+	if stones < 2:
+		town.hunt._at_pit(t, rec, h, h["pits"][0], Vector3(20400.0, 10.0, 5000.0))
+		check(int(h["pits"][0][2]) == cover and int(h["pit_kits"]) == kits_was and not rec.has("knife"), "no knife and no stone for one: the body stays in the pit; no second cover over it")
+
+	rec["knife"] = knife_was
+	h["pit_kits"] = 0
 	npc["pos"] = Vector3(20050.0, 10.0, 5000.0)
 	town.hunt.plan(t, rec, npc)
 	check((h["pack"] as Dictionary).is_empty() and town._yard_count(t, "raw_meat") >= 8, "the meat, fat and hide to the yard")
@@ -2395,6 +2408,17 @@ func _test_butcher() -> void:
 	check(int(rec["butcher"]["dressed"]) == 3 and int(pack.get("raw_meat", 0)) >= 4 and int(pack.get("raw_meat", 0)) <= 7 and int(pack.get("hide", 0)) == 3 and int(pack.get("fur", 0)) >= 1,
 		"each dressed at his shop, 2 blows each: the carcass.json parts (%s)" % str(pack))
 	check(str(rec.get("knife", "")) == "stone_knife" and bool(rec.get("knife_kit", false)), "NPC same rules: he dresses with a stone knife in hand (his hire kit)")
+	var b_knife: String = str(rec["knife"])
+	rec.erase("knife")
+	(rec["butcher"]["hands"] as Array).append("1546")
+	rec["butcher"].erase("until")
+	var no_stone: bool = town.butcher._count(t, "stone") < 2 or town.butcher._count(t, "stick") < 1
+
+	if no_stone:
+		check(town.butcher.plan(t, rec, npc) == {"work": false} and not rec["butcher"].has("until") and (rec["butcher"]["hands"] as Array).size() == 1, "his knife worn out, no stone for another: he waits at his shop with the game in hand")
+
+	rec["knife"] = b_knife
+	(rec["butcher"]["hands"] as Array).clear()
 	var raw: int = int(pack["raw_meat"])
 	check(town.butcher.plan(t, rec, npc).has("goal"), "to the town fire with the raw meat")
 	npc["pos"] = town.fire_spot(rec)

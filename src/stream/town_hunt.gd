@@ -292,13 +292,15 @@ func _at_pit(t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Vec
 
 		rec["knife"] = "stone_knife"
 
-	if int(spot[2]) > 0 and rec.has("knife"):   # NPC same rules: no knife in hand, the body stays in the pit
+	if int(spot[2]) > 0 and not rec.has("knife"):
+		return   # NPC same rules: no knife in hand, the body stays in the pit (and no second cover over a set one)
+
+	if int(spot[2]) > 0:
 		var look: Dictionary = town.items.crew_pit_check(int(spot[2]), Vector3(at.x, float(spot[3]), at.z))
 
 		if str(look.get("species", "")) != "":
 			var pack: Dictionary = h.get("pack", {})
-			dress(str(look["species"]))   # reads carcass.json once
-			knife_blows(town, rec, int(_carcass.get(str(look["species"]), {}).get("blows", 4)), _knife_speed)
+			knife_blows(town, rec, int(_row(str(look["species"])).get("blows", 4)), _knife_speed)
 
 			for part in dress(str(look["species"])):
 				var n: String = str(town.items.town_item_number(str(part[0])))
@@ -453,18 +455,27 @@ func pit_spots(t: Dictionary, avoid: Array, n: int) -> Array:
 	return out
 
 
+func _row(species: String) -> Dictionary:   # carcass.json, read once
+	if _carcass.is_empty():
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CARCASS_PATH))
+		_carcass = parsed.get("species", {}) if typeof(parsed) == TYPE_DICTIONARY else {}
+		_knife_speed = parsed.get("knife_speed", {}) if typeof(parsed) == TYPE_DICTIONARY else {}
+
+	return _carcass.get(species, {})
+
+
 # NPC same rules (Dave 23 Dec 2026): a carcass is dressed with a knife in hand, as a player's (server_items _process_carcass): the species'
 # blows divided by the knife's speed (carcass.json knife_speed by the knife's material), each blow wears the knife one use (drops.json
 # tool_wear: knife "carcass" 1). -> the blows; 0 with no knife (nothing dressed). A worn-out knife is gone (rec.knife erased).
-# shortcut: no skill or luck on the parts (the town staff have no skills yet).
-static func knife_blows(town, rec: Dictionary, base_blows: int, speeds: Dictionary) -> int:
+# shortcut: no skill or luck on the parts (the town staff have no skills yet); the knife does not dull (a player's dulls, then wears twice as fast).
+static func knife_blows(of_town, rec: Dictionary, base_blows: int, speeds: Dictionary) -> int:
 	var knife: String = str(rec.get("knife", ""))
 
 	if knife == "":
 		return 0
 
 	if not rec.has("knife_uses"):
-		var uses: float = float(town.items.town_tool(knife).get("uses", 0)) if town.items != null and town.items.has_method("town_tool") else 0.0
+		var uses: float = float(of_town.items.town_tool(knife).get("uses", 0)) if of_town.items != null and of_town.items.has_method("town_tool") else 0.0
 		rec["knife_uses"] = uses if uses > 0.0 else 1.0e9   # a knife with no durability row does not wear
 
 	var blows: int = maxi(ceili(float(maxi(base_blows, 1)) / maxf(float(speeds.get(knife.get_slice("_", 0), 1.0)), 0.1)), 1)
@@ -479,14 +490,9 @@ static func knife_blows(town, rec: Dictionary, base_blows: int, speeds: Dictiona
 
 # The parts a carcass of `species` gives (carcass.json: each part a roll between its min and max, as a player's knife gets them).
 func dress(species: String) -> Array:
-	if _carcass.is_empty():
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(CARCASS_PATH))
-		_carcass = parsed.get("species", {}) if typeof(parsed) == TYPE_DICTIONARY else {}
-		_knife_speed = parsed.get("knife_speed", {}) if typeof(parsed) == TYPE_DICTIONARY else {}
-
 	var out: Array = []
 
-	for part in _carcass.get(species, {}).get("parts", []):
+	for part in _row(species).get("parts", []):
 		var n: int = _rng.randi_range(int(part[1]), int(part[2]))
 
 		if n > 0:
