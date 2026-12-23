@@ -435,6 +435,62 @@ func set_hall(t: Dictionary, pos: Vector3) -> String:
 	return "%s town hall set. %s" % [t["name"], plan_said]
 
 
+# Town names (town founding review S6, 23 Dec 2026; plan /mnt/project-files/design/TOWN_NAME_PLAN.md): every town was "Town N". In chat,
+# "/townname <name>" inside a town's circle: the founder names it once; an admin may rename any town. 3 to 24 letters (as a clan name),
+# letters, digits, spaces, ' and - only; no two towns share a name. The staff's talk ({town}) is made again. What the player is told.
+const TOWN_NAME_MIN := 3
+const TOWN_NAME_MAX := 24
+
+
+func rename(key: String, pos: Variant, raw: String, is_admin: bool) -> String:
+	if pos == null:
+		return ""
+
+	var t: Dictionary = town_at((pos as Vector3).x, (pos as Vector3).z)
+
+	if t.is_empty():
+		return "Stand inside a town's circle to name it."
+
+	if not is_admin and str(t.get("founded_by", "")) != key:
+		return "Only the founder of %s can name it." % str(t["name"])
+
+	if not is_admin and bool(t.get("named", false)):
+		return "%s already has its name." % str(t["name"])
+
+	var name: String = clean_town_name(raw)
+
+	if name.length() < TOWN_NAME_MIN:
+		return "A town's name needs %d to %d letters: letters, digits, spaces, ' and -. Say: /townname Riverholt" % [TOWN_NAME_MIN, TOWN_NAME_MAX]
+
+	for other in towns:
+		if other != t and str(other["name"]).to_lower() == name.to_lower():
+			return "There is already a town called %s." % name
+
+	var was: String = str(t["name"])
+	t["name"] = name
+	t["named"] = true
+	add_talk_all()   # the staff say the new name ({town})
+	_log(t, "the town is named %s (was %s)" % [name, was])
+	_dirty = true
+	return "%s is now called %s." % [was, name]
+
+
+# The kept characters of a town name, spaces made single, at most TOWN_NAME_MAX.
+static func clean_town_name(raw: String) -> String:
+	var out: String = ""
+
+	for i in raw.length():
+		var c: int = raw.unicode_at(i)
+		var ok: bool = (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or (c >= 48 and c <= 57) or c == 39 or c == 45 or (c >= 192 and c != 215 and c != 247 and c < 0x2000)
+
+		if c == 32 and not out.ends_with(" ") and out != "":
+			out += " "
+		elif ok:
+			out += raw[i]
+
+	return out.strip_edges().left(TOWN_NAME_MAX).strip_edges()
+
+
 # The founding funds (coordinator 22 Dec 2026, cloud town sim: 390 copper fell to 251 at the first pay day with no income before the first
 # log sale, days away): start_funds.days of the wages of the crew hired before that sale (the staff rows of start_funds.roles; of the
 # guards only guards.min), times pay_margin for the output pay over wage_copper (the sim's first pay day: 139 paid for 110 listed).
