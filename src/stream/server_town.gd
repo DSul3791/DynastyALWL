@@ -4831,6 +4831,19 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 		return _finish(t, job, "%s site is gone" % str(job.get("name", "the sawmill")))
 
 	if need.has("built"):
+		var over: int = 0
+
+		for store in ["spare", "load"]:
+			for item in job.get(store, {}):
+				over += maxi(int(job[store][item]), 0)
+
+		if over > 0 and t.has("yard") and t["yard"].has("half_l") and not bool(job.get("go", {}).get("back", false)):
+			var back: Vector3 = _goods_spot(t["yard"], 0)   # what is left over at the site is carried back to the yard (carry limit c, 23 Dec 2026)
+			job["go"] = {"back": true, "item": "", "n": 0, "at": [back.x, back.y, back.z]}
+			_dirty = true
+			return false
+
+		job.erase("go")   # at the yard with it (or nothing to carry back)
 		var works: Array = t.get("works", [])
 
 		if not works.has(w):
@@ -4896,6 +4909,9 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 
 			got = _build_take(t, job, item, want)
 
+			if job.has("go"):
+				return false   # a part made here wants an input from the yard: they walk for it first (_build_make)
+
 		if got <= 0:
 			continue
 
@@ -4954,8 +4970,11 @@ func _build_step(t: Dictionary, job: Dictionary) -> bool:
 # the yard's goods pile of it, else (logs, lumber sawn by hand) a yard log pile. INF: no such place holds it (the job's own stock, bought and
 # delivered to the site, or a good made or gathered by hand: _build_take as before).
 func _fetch_spot(t: Dictionary, job: Dictionary, item: String) -> Vector3:
-	if int(job.get("stock", {}).get(item, 0)) > 0 or int(job.get("spare", {}).get(item, 0)) > 0 or not items.has_method("crew_item_pos"):
-		return Vector3.INF
+	if int(job.get("spare", {}).get(item, 0)) > 0 or not items.has_method("crew_item_pos"):
+		return Vector3.INF   # left over at the site already
+
+	if int(job.get("stock", {}).get(item, 0)) > 0:   # what Tom bought for the order waits at the yard's goods end (carry limit a, 23 Dec 2026)
+		return _goods_spot(t["yard"], 0) if t.has("yard") and t["yard"].has("half_l") else Vector3.INF   # no yard yet (the camp): delivered to the site
 
 	if _crate_count(t, item) > 0:
 		return items.crew_item_pos(_crate_of(t, item, false))
@@ -5073,7 +5092,26 @@ func _build_make(t: Dictionary, job: Dictionary, item: String, depth: int) -> in
 		var nid: String = str(need[0])
 
 		if int(bench.get(nid, 0)) < int(need[1]):
-			bench[nid] = int(bench.get(nid, 0)) + _build_take(t, job, nid, int(need[1]) - int(bench.get(nid, 0)), depth + 1)
+			var lack: int = int(need[1]) - int(bench.get(nid, 0))
+
+			if str(job.get("kind", "")) == "build":   # an input carried in person (carry limit b, 23 Dec 2026): off the load, else a walk for it
+				var carried: Dictionary = job.get("load", {})
+				var off: int = mini(int(carried.get(nid, 0)), lack)
+
+				if off > 0:
+					carried[nid] = int(carried[nid]) - off
+					bench[nid] = int(bench.get(nid, 0)) + off
+					lack -= off
+				elif not job.has("go"):
+					var src: Vector3 = _fetch_spot(t, job, nid)
+
+					if src != Vector3.INF:
+						job["go"] = {"item": nid, "n": mini(lack, int(cfg.get("works", {}).get(str(job.get("works", "sawmill")), {}).get("carry", 20))), "at": [src.x, src.y, src.z]}
+						_dirty = true
+						return 0
+
+			if lack > 0 and not job.has("go"):
+				bench[nid] = int(bench.get(nid, 0)) + _build_take(t, job, nid, lack, depth + 1)
 
 			if int(bench[nid]) < int(need[1]):
 				return 0
@@ -5172,7 +5210,7 @@ func _buy_for_builds(t: Dictionary, reserve: int) -> void:
 
 		for item in raw:
 			var stock: Dictionary = job.get("stock", {})
-			var left: int = int(raw[item]) - int(stock.get(item, 0)) - int(job.get("spare", {}).get(item, 0)) - _bench_size(job, item)
+			var left: int = int(raw[item]) - int(stock.get(item, 0)) - int(job.get("spare", {}).get(item, 0)) - int(job.get("load", {}).get(item, 0)) - _bench_size(job, item)   # load: carried, not yet put in
 
 			if item in ["lumber", "log"] or item.begins_with("log_") or _gathered(job, item) or left <= 0 or (str(job["kind"]) == "build" and _yard_has(t, item)):
 				continue   # the smith's ingots and fuel: bought even when the yard has a pile of that kind (it may be empty: ore ran short)
