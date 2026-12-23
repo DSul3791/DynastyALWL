@@ -12,6 +12,8 @@ const PIT_NEEDS := {"twine": 10, "stick": 32}
 const KNIFE_NEEDS := {"stone": 2, "stick": 1}   # recipes.json stone_knife by hand: the pit trap and the shovel keep a knife and a stone; he dresses with it
 const PIT_LEAVES := 2000
 const CARCASS_PATH := "res://data/items/carcass.json"
+const CarryRules := preload("res://src/shared/carry_rules.gd")
+const LEFT_OFF_M := 2.0   # the pile of parts he could not carry lies this far off the pit's middle (not on its floor, under the new cover)
 
 var town_ref: WeakRef   # the ServerTown (weak: no RefCounted cycle)
 var town:
@@ -362,9 +364,10 @@ func _at_pit(t: Dictionary, rec: Dictionary, h: Dictionary, spot: Array, at: Vec
 					pack[n] = int(pack.get(n, 0)) + fit
 
 				if fit < int(part[1]):   # the rest laid on a pile by the pit (a player's drops at his feet); he takes it on a later visit
-					var pile: int = int(town.items.crew_pile_goods(-1, at, int(n), int(part[1]) - fit, str(t["id"])))
+					var by: Vector3 = at + Vector3(LEFT_OFF_M, 0.0, 0.0)
+					var pile: int = int(town.items.crew_pile_goods(-1, by, int(n), int(part[1]) - fit, str(t["id"])))
 					var left: Array = h.get("left", [])
-					left.append([pile, int(n), snappedf(at.x, 0.1), snappedf(at.z, 0.1)])
+					left.append([pile, int(n), snappedf(by.x, 0.1), snappedf(by.z, 0.1)])
 					h["left"] = left
 
 			h["pack"] = pack
@@ -426,17 +429,25 @@ func _pick_left(t: Dictionary, rec: Dictionary, h: Dictionary, at: Vector3) -> v
 	var pack: Dictionary = h.get("pack", {})
 
 	for row in left.duplicate():
-		if Vector2(float(row[2]) - at.x, float(row[3]) - at.z).length() > 2.0:
+		var by: Vector3 = Vector3(float(row[2]), at.y, float(row[3]))
+
+		if Vector2(by.x - at.x, by.z - at.z).length() > LEFT_OFF_M + 1.0:
+			continue
+
+		var pile: int = int(town.items.crew_pile_find(int(row[0]), by, int(row[1]), str(t["id"])))   # -1 when gone or turned to another item (rotted)
+
+		if pile < 0:
+			left.erase(row)
 			continue
 
 		var id: String = str(town.items.town_item_id(int(row[1])))
-		var fit: int = CarryRules.fit_count(id, int(town.items.crew_pile_count(int(row[0]), str(t["id"]))), _pack_kg(pack, cc), _body_kg(rec), cc)
-		var got: int = int(town.items.crew_pile_take(int(row[0]), str(t["id"]), fit)[1]) if fit > 0 else 0
+		var fit: int = CarryRules.fit_count(id, int(town.items.crew_pile_count(pile, str(t["id"]))), _pack_kg(pack, cc), _body_kg(rec), cc)
+		var got: int = int(town.items.crew_pile_take(pile, str(t["id"]), fit)[1]) if fit > 0 else 0
 
 		if got > 0:
 			pack[str(int(row[1]))] = int(pack.get(str(int(row[1])), 0)) + got
 
-		if int(town.items.crew_pile_count(int(row[0]), str(t["id"]))) <= 0:
+		if int(town.items.crew_pile_count(pile, str(t["id"]))) <= 0:
 			left.erase(row)
 
 	h["pack"] = pack

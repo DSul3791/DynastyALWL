@@ -9,6 +9,7 @@ const TownEvening := preload("res://src/stream/town_evening.gd")
 #   godot --headless --path . --script res://src/worldgen/tools/test_town.gd
 
 const TownScript := preload("res://src/stream/server_town.gd")
+const CarryRules := preload("res://src/shared/carry_rules.gd")
 const NpcsScript := preload("res://src/stream/server_npcs.gd")
 const LogPile := preload("res://src/shared/log_pile.gd")
 const SurveyLine := preload("res://src/shared/survey_line.gd")
@@ -99,8 +100,10 @@ class FakeItems:
 		piles[id] = int(piles.get(id, 0)) + count
 		return id
 
-	func crew_pile_find(pile_id: int, _at: Vector3, _number: int, _town_id: String) -> int:
-		return pile_id if piles.has(pile_id) else -1
+	var pile_was: Dictionary = {}   # pile id -> the item number it holds now, when it changed (rotted)
+
+	func crew_pile_find(pile_id: int, _at: Vector3, number: int, _town_id: String) -> int:
+		return pile_id if piles.has(pile_id) and int(pile_was.get(pile_id, number)) == number else -1
 
 	func crew_pile_take(pile_id: int, _town_id: String, most: int) -> Array:
 		var n: int = mini(int(piles.get(pile_id, 0)), most)
@@ -2485,7 +2488,13 @@ func _test_hunt_pits() -> void:
 	var cc: Dictionary = CarryRules.load_config()
 	check(not (h.get("left", []) as Array).is_empty() and town.hunt._pack_kg(h["pack"], cc) <= 3.5 + 0.001,
 		"a deer too heavy for his pack: %.2f kg in it, the rest on a pile by the pit (%s)" % [town.hunt._pack_kg(h["pack"], cc), str(h.get("left"))])
+	var rot_row: Array = (h["left"] as Array)[0]
+	fi.pile_was[int(rot_row[0])] = 1   # one leftover pile rotted into another item
 	rec["weight"] = 75.0
+	town.hunt._pick_left(t, rec, h, pit_at)
+	check(not (h.get("left", []) as Array).has(rot_row) and int(fi.piles[int(rot_row[0])]) > 0, "a rotted pile: not taken as its old item; off his list")
+	fi.pile_was.erase(int(rot_row[0]))
+	(h["left"] as Array).append(rot_row)   # back for the pick-up check below
 	town.hunt._pick_left(t, rec, h, pit_at)
 	check((h.get("left", []) as Array).is_empty() and int(h["pack"].get("90", 0)) >= 8, "the next visit: the rest from the pile into his pack (%s)" % str(h["pack"]))
 	pack = h["pack"]
