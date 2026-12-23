@@ -2813,6 +2813,21 @@ func _test_tool_care() -> void:
 	var ids: Array = (t["tool_store"] as Array).map(func(tool): return str(tool["id"]))
 	check(ids == ["iron_axe", "copper_axe"] and int(fi.stores[6]["iron_ingot"]) == 0 and int(fi.stores[5]["copper_ingot"]) == 0,
 		"with the Improved smithy: an iron axe from the iron ingots, then a copper axe when the iron is gone (%s)" % str(ids))
+	# NPC same rules (Dave 23 Dec 2026): the store lies at the smith's forge; a worker takes from it there, in person, never from afar.
+	t["blacksmith"] = {"at": [50.0, 0.0]}
+	t["tool_store"] = [{"id": "copper_axe", "class": "axe", "uses": 1800.0}]
+	w["tools"] = (w["tools"] as Array).filter(func(tool): return str(tool["class"]) != "axe") + [{"id": "stone_axe", "class": "axe", "uses": 900.0}]
+	var body: Dictionary = {"id": "tc_w", "pos": Vector3(0.0, 10.0, 0.0)}
+	town.npcs.npcs["tc_w"] = body
+	town._check_tools(t, w)
+	check(int(w.get("store_due", -1)) == town._day(town._now()) and town.tools_of(w, "axe") == 1 and (t["tool_store"] as Array).size() == 1,
+		"away from the forge: nothing from afar; he walks to the store before work (%s)" % str(w.get("store_due")))
+	var go: Dictionary = town._store_walk(t, w, body)
+	check(go.has("goal") and w.has("store_due"), "his walk goes to the forge (%s)" % str(go))
+	body["pos"] = Vector3(50.0, 10.0, 0.5)
+	go = town._store_walk(t, w, body)
+	check(bool(go.get("work", false)) and not w.has("store_due") and town.tools_of(w, "axe") == 2 and (t["tool_store"] as Array).is_empty(), "at the forge he takes the smith's copper axe")
+	town.npcs.npcs.erase("tc_w")
 
 # Town trades T2a (Town_Trades_Design.md; Dave 22 Dec 2026: the beach vendors move into town; unlimited overdraft; a trades ledger): Kesska
 # moves in once the gatherer's shop stands, keeps her NPC; her purse goes below zero; the ledger row, the report and town_ledger.csv.

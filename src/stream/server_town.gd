@@ -1439,6 +1439,12 @@ func _plan_of(npc: Dictionary) -> Dictionary:
 		if not tan_step.is_empty():
 			return tan_step   # at his racks, the water or the warehouse yard; nothing to do: at his stand spot
 
+	if str(rec["role"]) in TOOL_ROLES and rec.has("store_due") and paid_today(str(rec["id"])):
+		var fetch: Dictionary = _store_walk(town_of(str(rec["town"])), rec, npc)
+
+		if not fetch.is_empty():
+			return fetch   # to the smithy's store for a tool, or to hand in a worn one, before work
+
 	if str(rec["role"]) in ["worker", "miner"] and rec.has("shop_due") and paid_today(str(rec["id"])):
 		var shop: Dictionary = _shop_walk(town_of(str(rec["town"])), rec, npc)
 
@@ -1559,6 +1565,12 @@ func _guard_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 			return pack if not pack.is_empty() else _night(t, rec, npc)
 
 		return _camp_night(t, rec, npc)
+
+	if rec.has("store_due"):
+		var fetch: Dictionary = _store_walk(t, rec, npc)
+
+		if not fetch.is_empty():
+			return fetch   # on duty: to the smithy's store for the weapon the smith made him first
 
 	var make: Dictionary = _guard_make_weapon(t, rec, npc)
 
@@ -2184,6 +2196,11 @@ func _arm_guard(t: Dictionary, rec: Dictionary, reserve: int) -> void:
 	var best: int = _weapon_rank(str(rec.get("weapon", "")))
 
 	for n in store.size():
+		if _weapon_rank(str(store[n])) > best and not _at_store(t, rec):
+			rec["store_due"] = _day(_now())   # NPC same rules (Dave 23 Dec 2026): he fetches it at the smithy in person (_store_walk)
+			_dirty = true
+			return
+
 		if _weapon_rank(str(store[n])) > best:
 			if str(rec.get("weapon", "")) != "":
 				store.append(str(rec["weapon"]))   # the old one back in the store for the next guard
@@ -2544,10 +2561,19 @@ func _check_tools(t: Dictionary, rec: Dictionary, _reserve: int = 0) -> void:   
 	if not str(rec.get("role", "")) in TOOL_ROLES:
 		return
 
+	var near: bool = _at_store(t, rec)   # NPC same rules (Dave 23 Dec 2026): the store lies at the smithy; he hands in and takes there, in person
+
 	for cls in _role_classes(str(rec["role"])):
-		_hand_in(t, rec, cls)
+		if near:
+			_hand_in(t, rec, cls)
+		elif _hand_in(t, rec, cls, true):
+			rec["store_due"] = _day(_now())   # a worn tool to hand in: he walks to the smithy before work (_store_walk)
 
 		while tools_of(rec, cls) < int(cfg.get("tools", {}).get("keep", 2)):
+			if not near and _store_has(t, cls):
+				rec["store_due"] = _day(_now())   # one for him in the store: he fetches it before work (_store_walk)
+				break
+
 			var made: Dictionary = _from_smithy(t, cls)
 
 			if not made.is_empty():
@@ -2850,6 +2876,55 @@ func _from_smithy(t: Dictionary, cls: String) -> Dictionary:
 	return tool
 
 
+# Where the town's tool and weapon store lies: by the smith's forge (t.blacksmith.at), where he lays what he makes and mends. INF before the
+# smithy stands (the store is empty then: only the smith fills it).
+func _store_at(t: Dictionary) -> Vector3:
+	if not (t.get("works", []) as Array).has("blacksmith") or not t.get("blacksmith", {}).has("at"):
+		return Vector3.INF
+
+	return _v3(Vector2(float(t["blacksmith"]["at"][0]), float(t["blacksmith"]["at"][1])))
+
+
+# Whether worker `rec` stands at the store (tools.store_reach_m of it); true with no store place (nothing to fetch) or no body.
+func _at_store(t: Dictionary, rec: Dictionary) -> bool:
+	var at: Vector3 = _store_at(t)
+
+	if at == Vector3.INF or npcs == null or not npcs.npcs.has(str(rec.get("id", ""))):
+		return true
+
+	var pos: Vector3 = npcs.npcs[str(rec["id"])]["pos"]
+	return Vector2(at.x - pos.x, at.z - pos.z).length() <= float(cfg.get("tools", {}).get("store_reach_m", 3.0))
+
+
+# Whether the tool store holds a tool of class `cls`.
+func _store_has(t: Dictionary, cls: String) -> bool:
+	return (t.get("tool_store", []) as Array).any(func(x): return str(x.get("class", "")) == cls)
+
+
+# A worker or guard with store_due today walks to the store (the smithy's forge) before work and there hands in his worn tools and takes
+# what the store holds for him (_check_tools), or a guard his weapon (_arm_guard, from the store only). Nothing is handed over from afar
+# (NPC same rules, Dave 23 Dec 2026). {} when he has nothing to fetch. Shortcut: what he carries is not drawn.
+func _store_walk(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
+	var at: Vector3 = _store_at(t)
+
+	if int(rec.get("store_due", -1)) < _day(_now()) or at == Vector3.INF:
+		rec.erase("store_due")
+		return {}
+
+	if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > float(cfg.get("tools", {}).get("store_reach_m", 3.0)) - 0.5:
+		return {"goal": _via_road(rec, npc, at), "mps": 1.6}
+
+	rec.erase("store_due")
+
+	if str(rec.get("role", "")) == "guard":
+		_arm_guard(t, rec, int(t.get("funds_copper", 0)) + 1)   # from the store only: no buy
+	else:
+		_check_tools(t, rec)
+
+	_dirty = true
+	return {"work": true, "face": at}
+
+
 # The tools the town's workers still miss (class -> count): each worker's and miner's tools.keep of each main tool, less what the smithy store holds.
 func _tools_wanted(t: Dictionary) -> Dictionary:
 	var want: Dictionary = {}
@@ -3130,7 +3205,7 @@ func _smith_tool_ids(t: Dictionary, cls: String) -> Array:
 # breaks and is made anew). At the pay a worker hands in his most worn tool of `cls` that has items.json repair costs, at or under
 # tools.repair_at of its durability, when the town has a works for its repair_station (tools.repair_works). He keeps one to work with: only
 # when he has another working one of the class or the tool store has one for him. The smith mends it (_mend_step).
-func _hand_in(t: Dictionary, rec: Dictionary, cls: String) -> void:
+func _hand_in(t: Dictionary, rec: Dictionary, cls: String, look_only: bool = false) -> bool:   # look_only: only whether he has one to hand in (true), nothing moves
 	var tools: Array = rec.get("tools", [])
 	var worst: int = -1
 
@@ -3147,7 +3222,7 @@ func _hand_in(t: Dictionary, rec: Dictionary, cls: String) -> void:
 			worst = k
 
 	if worst < 0:
-		return
+		return false
 
 	var spare: bool = tools_of(rec, cls) > 1
 
@@ -3155,7 +3230,10 @@ func _hand_in(t: Dictionary, rec: Dictionary, cls: String) -> void:
 		spare = spare or str(s["class"]) == cls
 
 	if not spare:
-		return   # his only working tool of the class: he works on with it
+		return false   # his only working tool of the class: he works on with it
+
+	if look_only:
+		return true
 
 	var bin: Array = t.get("tool_repair", [])
 	bin.append(tools[worst])
@@ -3163,6 +3241,7 @@ func _hand_in(t: Dictionary, rec: Dictionary, cls: String) -> void:
 	tools.remove_at(worst)
 	_dirty = true
 	_log(t, "%s handed in a worn %s for mending (%d at the smith)" % [str(rec.get("name", rec.get("id", ""))), str(bin.back()["id"]), bin.size()])
+	return true
 
 
 # Whether the town has a works that mends at `station` (tools.repair_works: items.json repair_station -> the works with that station).
