@@ -150,6 +150,9 @@ func _init() -> void:
 	check(not forced and items.crew_gate(gid, -1) == 1, "%d blows: the gate holds" % (int(wc["gate_blows"]) - 1))
 	forced = bool((info["hit"] as Callable).call(gid))
 	check(forced and items.crew_gate(gid, -1) == 0 and str(t["log"].back()).contains("forced"), "one more: the gate is forced open")
+	t.erase("defence")
+	(info["credit"] as Callable).call(1, true)
+	check(int(t.get("defence", {}).get("hits", 0)) == 1, "a goblin of the band hurt or killed by a player: it counts for the thanks (%s)" % str(t.get("defence", {})))
 	check(walls.held(t, 6) == 0 and str(t["log"].back()).contains("held"), "a held raid: no loss, and the town log says so")
 
 	# 5. The build order's end.

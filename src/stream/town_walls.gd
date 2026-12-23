@@ -451,7 +451,7 @@ func hit_gate(t: Dictionary, id: int) -> bool:
 
 
 # For a town band (ServerTown.raid_targets "wall"): {} with no built gate; else the ring (c, r: inside is nearer than r) and Callables for
-# its gates (gates()) and a blow on one (hit(id) -> true when it stands open).
+# its gates (gates()), a blow on one (hit(id) -> true when it stands open) and a player's hit on a band goblin (credit(peer, kill)).
 func raid_info(t: Dictionary) -> Dictionary:
 	if str(t.get("wall_ring", {}).get("state", "")) != "built" or gates(t).is_empty():
 		return {}   # a ring still building (its gates come first) is no wall yet
@@ -461,7 +461,16 @@ func raid_info(t: Dictionary) -> Dictionary:
 	var ring: Dictionary = t["wall_ring"]
 	return {"c": town._v3(Vector2(float(ring["c"][0]), float(ring["c"][1]))), "r": float(ring["r_in"]),
 		"gates": func() -> Array: return me.gates(me.town.town_of(id)),
-		"hit": func(g: int) -> bool: return me.hit_gate(me.town.town_of(id), g)}
+		"hit": func(g: int) -> bool: return me.hit_gate(me.town.town_of(id), g),
+		"credit": func(peer: int, kill: bool) -> void: me._credit(id, peer, kill)}
+
+
+# A player hurt (or killed) a goblin of the band at this town: points for the thanks (town_defence.gd hit; server_raiders.gd _credit).
+func _credit(id: String, peer: int, kill: bool) -> void:
+	var t: Dictionary = town.town_of(id)
+
+	if not t.is_empty() and town.items != null:
+		defence.hit(t, peer, kill)
 
 
 # A town raid ended with no goblin inside the ring and the band not driven off (ServerTown.raid_end "held"): no loss, no loot.

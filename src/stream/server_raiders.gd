@@ -491,13 +491,14 @@ func on_hit(a: Dictionary) -> void:
 
 	if bands.has(bid) and not bool(a.get("fleeing", false)):
 		bands[bid]["hurt"] = int(bands[bid].get("hurt", 0)) + 1   # a town raid's outcome counts them (_town_end)
+		_credit(bands[bid], int(a.get("hurt_by", -1)), false)
 
 	a["fleeing"] = true
 	a["state"] = FLEE
 
 
-# A killed band goblin: kill_break of them and the rest lose heart and run.
-func on_death(_id: int, a: Dictionary) -> void:
+# A killed band goblin: kill_break of them and the rest lose heart and run. `peer` killed it (-1: the one who hurt it before, if any).
+func on_death(_id: int, a: Dictionary, peer: int = -1) -> void:
 	var bid: int = int(a.get("pack", 0))
 
 	if not bands.has(bid):
@@ -505,12 +506,21 @@ func on_death(_id: int, a: Dictionary) -> void:
 
 	var band: Dictionary = bands[bid]
 	band["kills"] = int(band["kills"]) + 1
+	_credit(band, peer if peer >= 0 else int(a.get("hurt_by", -1)), true)
 
 	if bool(a.get("fleeing", false)):
 		band["hurt"] = maxi(int(band.get("hurt", 0)) - 1, 0)   # hurt, then killed: counted once (_town_end)
 
 	if int(band["kills"]) >= int(cfgr().get("kill_break", 2)) and str(band["phase"]) != "rout":
 		_rout(band)
+
+
+# Defend the town (town_walls.gd raid_info "credit"): a player who hurt or killed a goblin of a band at a walled town gets the points.
+func _credit(band: Dictionary, peer: int, kill: bool) -> void:
+	var wall: Dictionary = band.get("wall", {})
+
+	if peer >= 0 and wall.get("credit") is Callable and (wall["credit"] as Callable).is_valid():
+		(wall["credit"] as Callable).call(peer, kill)
 
 
 func _rout(band: Dictionary) -> void:
