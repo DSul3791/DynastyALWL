@@ -229,7 +229,8 @@ static func _bake_fuel_take(town, t: Dictionary, job: Dictionary) -> bool:
 
 # NPC same rules (Dave 23 Dec 2026: no goods out of the air): the baker works only from what she holds (job "hold"). Her inputs, and a yard
 # log for a cold hearth or oven, are fetched in person (job "smith_fetch", the smith's carry: server_town _smith_go, _smith_arrive); what she
-# makes she carries to its goods pile on the yard. shortcut: a spare camp stick for the fire is still taken from the camp from afar.
+# makes she carries to its goods pile on the yard. shortcut: a spare camp stick for the fire is still taken from the camp from afar;
+# inputs she fetched for a bake no longer wanted stay in her hands until a bake uses them.
 static func bake_step(town, t: Dictionary, job: Dictionary) -> bool:
 	if job.has("go"):   # at the spot she walked to
 		town._smith_arrive(t, job)

@@ -2821,6 +2821,16 @@ func _test_bake() -> void:
 	_bake_round(town, t, job)
 	check(town._yard_count(t, "flatbread") == 4 and town._yard_count(t, "seed_bundle") == 0 and int(t["bake_fuel"]) == 0, "the last seeds baked too, each hearth batch burning one of the log's batches (%d flatbread)" % town._yard_count(t, "flatbread"))
 	check(str(job.get("needs", [])) == str([["flour", 1]]), "no seeds or flour left: flour on Tom's buy list, nothing she makes herself (%s)" % str(job.get("needs", [])))
+	town._yard_goods(t, "72", 2)   # 2 more dough; the hearth is cold, a log on a yard pile
+	var log_pile: int = fi.crew_pile_goods(-1, Vector3(49975.0, 10.0, 5000.0), 7, 1, "bk")
+	t["yard"]["piles"]["7"] = log_pile
+	t["yard"]["pile_order"] = ["7"]
+	fi.item_pos[log_pile] = Vector3(49975.0, 10.0, 5000.0)
+	town._step_job(t, job)
+	check(str(job.get("go", {}).get("item", "")) == "log" and int(fi.piles[log_pile]) == 1, "NPC same rules: a cold hearth: she walks to the yard's log pile for a log; it stays there until she stands at it (%s)" % str(job.get("go", {})))
+	fi.item_pos.erase(log_pile)
+	_bake_round(town, t, job)
+	check(town._yard_count(t, "flatbread") == 6 and int(fi.piles[log_pile]) == 0 and int(t["bake_fuel"]) == 3, "she lights the hearth with the carried log: 2 more flatbread, 3 batches of fire left (%d, fuel %d)" % [town._yard_count(t, "flatbread"), int(t.get("bake_fuel", 0))])
 	var w: Dictionary = {"id": "bk_w", "town": "bk", "role": "worker", "purse": 0}
 	var funds: int = int(t["funds_copper"])
 	town._buy_meals(w, 21)

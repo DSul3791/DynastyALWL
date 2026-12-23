@@ -3321,18 +3321,6 @@ func _smith_craft(t: Dictionary, job: Dictionary, r: Dictionary, needs: Array, t
 	return true
 
 
-# Takes n of item for the order (the baker, town_trades.gd): its stock first, then the yard's pile.
-func _smith_take(t: Dictionary, job: Dictionary, item: String, n: int) -> void:
-	var stock: Dictionary = job.get("stock", {})
-	var from_stock: int = mini(int(stock.get(item, 0)), n)
-
-	if from_stock > 0:
-		stock[item] = int(stock[item]) - from_stock
-
-	job["stock"] = stock
-	_yard_take(t, item, n - from_stock)
-
-
 # The smith's parts the building sites wait for, a part he makes from (the bronze for bronze nails) before it: each order's site, its waiting
 # sites and the next look_ahead, less what the yard's piles hold.
 func _smith_parts_wanted(t: Dictionary, hold: Dictionary = {}) -> Array:   # hold: what the smith carries (counts as his)
