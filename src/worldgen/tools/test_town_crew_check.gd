@@ -50,6 +50,7 @@ func _init() -> void:
 	town._crew_check(t, clock)
 	check((inn["workers"] as Array).has("cc_w"), "not an hour yet: no check")
 	inn["step_s"] = clock
+	w["at_s"] = clock   # he worked at the spot (set by _work when he counts as a hand)
 	clock += 0.5 * H
 	town._crew_check(t, clock)
 	check((inn["workers"] as Array).has("cc_w") and not t.has("checks"), "a step of his order since the last check: no callback")
@@ -100,5 +101,17 @@ func _init() -> void:
 	clock += H
 	town._crew_check(t, clock)
 	check(not inn.has("parked"), "a new hand on the crew: a parked order is tried again at once")
+	var shed: Dictionary = {"id": "cc_shed", "kind": "build", "name": "the shed", "state": "working", "workers": ["cc_y", "cc_z"], "after": [], "prio": 400, "at": [60.0, 50.0]}
+	t["jobs"].append(shed)
+	t["staff"].append_array(["cc_y", "cc_z"])
+	town.staff["cc_y"] = {"id": "cc_y", "town": "cc", "name": "Wat", "role": "worker", "wage_copper": 20}
+	town.staff["cc_z"] = {"id": "cc_z", "town": "cc", "name": "Hal", "role": "worker", "wage_copper": 20}
+	clock += H
+	town._crew_check(t, clock)   # baseline for Wat and Hal
+	shed["step_s"] = clock + 1.0
+	town.staff["cc_z"]["at_s"] = clock + 1.0   # only Hal worked at the spot
+	clock += H
+	town._crew_check(t, clock)
+	check((shed["workers"] as Array).has("cc_z") and not (shed["workers"] as Array).has("cc_y"), "a crewmate's step is not his work: Wat is called back, Hal stays (%s)" % str(shed["workers"]))
 	print("test_town_crew_check: %d failures" % failures)
 	quit(1 if failures > 0 else 0)

@@ -205,7 +205,7 @@ func _crew_check(t: Dictionary, now: float) -> void:
 
 		var was_d: float = float(was.get("d", -1.0))
 
-		if (float(job.get("step_s", -1.0e12)) >= float(was.get("s", now)) and _at_work(rec, job)) or (was_d >= 0.0 and dist != INF and was_d - dist >= float(cc.get("nearer_m", 10.0))):   # his own work (a crewmate's step is not his), or walking to it
+		if (float(job.get("step_s", -1.0e12)) >= float(was.get("s", now)) and float(rec.get("at_s", -1.0e12)) >= float(was.get("s", now))) or (was_d >= 0.0 and dist != INF and was_d - dist >= float(cc.get("nearer_m", 10.0))):   # his own work (a crewmate's step is not his), or walking to it
 			continue   # work done, or walking to it
 
 		_call_back(t, rec, job, today, now, float(cc.get("every_s", 3600.0)))
@@ -8703,6 +8703,7 @@ func _work(now: float, working: Array = []) -> void:   # working: the towns on s
 			for id in job["workers"]:
 				if _counts_as_hand(staff.get(str(id), {}), job) and has_tool(staff.get(str(id), {}), str(job["kind"])) and _at_work(staff.get(str(id), {}), job):
 					hands += _speed(staff.get(str(id), {}), str(job["kind"]))
+					staff[str(id)]["at_s"] = now   # he worked at the spot this hour (crew check: the spot moves on delivery trips)
 
 			if hands > 0.0:
 				job["acc"] = minf(float(job.get("acc", 0.0)) + dt_h * float(hands) * float(cfg.get(str(job["kind"]) + "_steps_per_hour", 30.0)), 2.0 * float(cfg.get("steps_a_tick", 4)))   # no long backlog
