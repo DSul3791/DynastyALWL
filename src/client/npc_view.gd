@@ -1,6 +1,7 @@
 extends Node3D
 
 const FrameProbe := preload("res://src/debug/frame_probe.gd")
+const FreezeWatchScript := preload("res://src/debug/freeze_watch.gd")
 
 # Classic NPCs on the client (protocol 45). Each is the player's rounded ragdoll (ragdoll_body.gd), dressed in a coat, trousers
 # and shoes by outfit with a small colour variation per NPC, a name above, and the clips idle / walk / jog / run / sit / lie chosen
@@ -9,6 +10,8 @@ const FrameProbe := preload("res://src/debug/frame_probe.gd")
 # to 15 m, every 2nd frame to 40 m, every 4th to 70 m, a held pose beyond. At most MAX_DRAWN are drawn (the nearest).
 
 const MAX_DRAWN := 20
+const MAKE_BUDGET_US := 8000   # on_rows makes new bodies for at most this long (at least 1 a call); the rest wait in _waiting, one a frame.
+                               # The camp's first rows made every body in one poll: a 657 ms join frame (camp_dusk, 22 Dec 2026).
 const STAND := 0
 const WALK := 1
 const SIT := 2
@@ -82,6 +85,8 @@ signal goblin_called(at: Vector3, mood: String, body: Node3D)   # a camp goblin 
 var goblin_maker: Callable       # (variant, look_seed) -> Node3D or null: a goblin tribe member's body (AnimalView.make_goblin), set by the client
 var _gap: float = 0.25           # recent seconds between rows, for MotionBuffer
 var _rows_at: float = -1.0       # when the last rows came
+var make_budget_us: int = MAKE_BUDGET_US   # 0 = no limit (tests that check every body after one call)
+var _waiting: Dictionary = {}    # id -> its last row: over this call's make budget, made one a frame in _process (nearest the camera first)
 
 
 func _exit_tree() -> void:
@@ -144,6 +149,9 @@ func on_rows(rows: Array) -> void:
 		_gap = lerpf(_gap, clampf(now_s - _rows_at, 0.05, 0.5), 0.2)
 
 	_rows_at = now_s
+	var make_from: int = Time.get_ticks_usec()
+	var made: int = 0
+	_waiting.clear()   # these rows replace the last ones: an id no longer sent is not made
 
 	for row in rows:
 		var id: String = str(row[0])
@@ -157,10 +165,12 @@ func on_rows(rows: Array) -> void:
 			if _bodies.size() >= MAX_DRAWN or (not BodyModels.pickable(_body_model(id)) and not DynastyBodyScript.ready_to_make(_body_model(id))):
 				continue   # its own body still loading: it is drawn once its file is read, never by the main thread waiting for it
 
-			var node: Node3D = _make_body(id)
-			node.position = row[1]
-			add_child(node)
-			_bodies[id] = {"node": node, "target": row[1], "heading": float(row[2]), "state": int(row[3]) & ~HURT_BIT, "samples": [], "fade": 0.0}
+			if made > 0 and make_budget_us > 0 and Time.get_ticks_usec() - make_from > make_budget_us:
+				_waiting[id] = row   # this call's time to make bodies is used: _process makes it in a later frame
+				continue
+
+			made += 1
+			_add_body(id, row)
 
 		_bodies[id]["target"] = row[1]
 		_bodies[id]["heading"] = float(row[2])
@@ -176,6 +186,50 @@ func on_rows(rows: Array) -> void:
 				_bodies[id]["node"].queue_free()
 
 			_bodies.erase(id)
+
+
+# A new body for `id` at its row's place, drawn from the next frame.
+func _add_body(id: String, row: Array) -> void:
+	var t0: int = Time.get_ticks_msec()
+	var node: Node3D = _make_body(id)
+
+	if Time.get_ticks_msec() - t0 >= 100:   # the join's first NPC (#2791 Lane A: "npcs 941"): which body, so a slow one can be found
+		FreezeWatchScript.printer.line("NPC view: the body of %s (%s) took %d ms to make" % [id, _body_model(id), Time.get_ticks_msec() - t0])
+	node.position = row[1]
+	add_child(node)
+	_bodies[id] = {"node": node, "target": row[1], "heading": float(row[2]), "state": int(row[3]) & ~HURT_BIT, "samples": [], "fade": 0.0}
+
+
+# One waiting body a frame (see MAKE_BUDGET_US), the one nearest the camera first.
+func _make_waiting() -> void:
+	if _waiting.is_empty():
+		return
+
+	if _bodies.size() >= MAX_DRAWN:
+		_waiting.clear()
+		return
+
+	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	var eye: Vector3 = camera.global_position if camera != null else Vector3.ZERO
+	var pick: String = ""
+	var pick_d: float = INF
+
+	for id in _waiting:
+		var d: float = eye.distance_squared_to(_waiting[id][1])
+
+		if d < pick_d:
+			pick_d = d
+			pick = id
+
+	var row: Array = _waiting[pick]
+	_waiting.erase(pick)
+
+	if _bodies.has(pick):
+		return
+
+	_add_body(pick, row)
+	_bodies[pick]["hurt"] = (int(row[3]) & HURT_BIT) != 0
+	MotionBuffer.push(_bodies[pick]["samples"], row[1], float(row[2]), _rows_at, _gap)   # stamped when its row came, as on_rows does
 
 
 # Every body within `reach` (flat) of `point`, nearest first, as nearest() gives one: [{"id", "name", "pos"}].
@@ -235,6 +289,7 @@ func drawn_count() -> int:
 func _process(delta: float) -> void:
 	var t: int = FrameProbe.start()
 	DynastyBodyScript.pump()
+	_make_waiting()
 	_process_body(delta)
 	FrameProbe.stop("npcs", t)
 
