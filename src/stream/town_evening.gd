@@ -14,6 +14,7 @@ extends RefCounted
 
 const TownTrades := preload("res://src/stream/town_trades.gd")
 const DAY_S := 86400.0
+const InnFeast := preload("res://src/stream/inn_feast.gd")   # the Midwinter Feast days: everyone stays out late (MIDWINTER_FEAST_PLAN.md 3.4)
 
 
 static func _cfg(town) -> Dictionary:
@@ -44,6 +45,9 @@ static func out_now(town, t: Dictionary, rec: Dictionary) -> bool:
 
 # The extra hours after the meal this game day: 0, 1 or 2 by the sociability trait (20 to 80 from _rolled). evening.odds: [[below, [p0, p1, p2]], ...].
 static func extra_hours(town, rec: Dictionary, day: int) -> int:
+	if InnFeast.new().feast_day(day):
+		return 2   # the Midwinter Feast: the inn is full; the stay still ends at the window's end (sat_down)
+
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash([str(rec.get("id", "")), day])
 	var social: int = int(rec.get("traits", {}).get("sociability", 50))
