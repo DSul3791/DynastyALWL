@@ -289,7 +289,7 @@ func save_plan_near(structure_rows: Array, near: Vector3) -> Dictionary:
 		return {"ok": false, "why": "full"}
 
 	plans.save_file(_plans_path)
-	return {"ok": true, "name": str(plans.plans[index]["name"]), "pieces": plans.plans[index]["pieces"].size(), "skipped": int(found["skipped"])}
+	return {"ok": true, "name": str(plans.plans[index]["name"]), "pieces": plans.plans[index]["pieces"].size(), "skipped": int(found["skipped"]), "cut": bool(found.get("cut", false))}
 
 
 # The fixed lines above the list: what the tool does with no blueprint picked, and for the hammer "Save building plan".

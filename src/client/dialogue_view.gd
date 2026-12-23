@@ -581,5 +581,5 @@ func _shop_row(parent: VBoxContainer, text: String, tip: String, index: int, kin
 	more.text = "x10" if kind == 0 else "All"
 	more.add_theme_font_size_override("font_size", SHOP_PX - 4)
 	more.disabled = not enabled
-	more.pressed.connect(_shop_press.bind(kind, index, mini(10 * step, 999) if kind == 0 else 999))
+	more.pressed.connect(_shop_press.bind(kind, index, mini(10 * step, 999) if kind == 0 else 65535))   # All: the whole stack (the server caps a sale at 65535, a slot's most)
 	row.add_child(more)

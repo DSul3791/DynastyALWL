@@ -97,6 +97,11 @@ func test(cond: Dictionary, ctx: Dictionary) -> bool:
 		elif key == "min_rep":
 			if int(ctx.get("rep", 0)) < int(want):
 				return false
+		elif key == "amends_owed":   # true: the player owes this NPC's town amends (G7 slice 3, town_standing.gd); false: owes none
+			var owes: Callable = ctx.get("amends_owed", Callable())
+
+			if (owes.is_valid() and bool(owes.call())) != bool(want):
+				return false
 		elif key == "rank":
 			var reached: Callable = ctx.get("rank_reached", Callable())
 
@@ -146,17 +151,19 @@ func _pick(options: Array, ctx: Dictionary) -> String:
 
 
 func bark(npc_id: String, kind: String, ctx: Dictionary) -> String:
-	# A rank-specific bark (greeting_friend) is preferred once the player has earned the rank.
-	var ranked: Array = trees.get(npc_id, {}).get("barks", {}).get("%s_%s" % [kind, str(ctx.get("rank", "")).to_lower()], [])
-	var options: Array = ranked if not ranked.is_empty() else trees.get(npc_id, {}).get("barks", {}).get(kind, [])
+	# A rank-specific bark (greeting_friend) is preferred once the player has earned the rank: from the NPC's own file, its role pool or the
+	# default pool, before any plain kind (G7 slice 2: a Disliked or Hated player gets the default pool's cold greeting from everyone).
+	var pools: Array = [trees.get(npc_id, {}).get("barks", {}), role_pools.get(str(roles.get(npc_id, "")), {}), role_pools.get("default", {})]
+	var rank_kind: String = "%s_%s" % [kind, str(ctx.get("rank", "")).to_lower()]
 
-	if options.is_empty():
-		options = role_pools.get(str(roles.get(npc_id, "")), {}).get(kind, [])
+	for want in [rank_kind, kind]:
+		for pool in pools:
+			var options: Array = (pool as Dictionary).get(want, [])
 
-	if options.is_empty():
-		options = role_pools.get("default", {}).get(kind, [])
+			if not options.is_empty():
+				return _pick(options, ctx)
 
-	return _pick(options, ctx) if not options.is_empty() else ""
+	return ""
 
 
 func _line(npc_id: String, node_id: String, ctx: Dictionary) -> Dictionary:
