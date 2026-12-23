@@ -2213,10 +2213,12 @@ func _welcome_body(info: Dictionary) -> void:
 	items.register_interactable("drink", 35, func():
 		var water: Vector3 = _water_ahead_point()   # its point lets it compete for the reticle with a reed or plant beside it (current_interaction)
 
-		if not is_nan(water.x) and items.held_container_has_room():
+		var room: bool = items.held_container_has_room()
+
+		if not is_nan(water.x) and room:
 			return {"kind": "water", "point": water, "prompt": "Press E to fill", "tap": items.drink}
 
-		if items.thirst >= 100:
+		if items.thirst >= 100 and not room:
 			return {}
 
 		if not is_nan(water.x):
@@ -2226,7 +2228,10 @@ func _welcome_body(info: Dictionary) -> void:
 		var source: String = _record_drink_here()
 
 		if source != "":
-			return {"prompt": "%s — Press E to drink" % source, "tap": items.drink}
+			return {"prompt": "%s — Press E to %s" % [source, "fill" if room else "drink"], "tap": items.drink}
+
+		if items.thirst >= 100:
+			return {}
 
 		# The sea (Dave 24 Nov 2026: "when you try to drink water from the ocean it should tell you that is too salty"): E asks, and the server
 		# answers that it is too salty (server_items _drink_water); there was no prompt and E did nothing.
