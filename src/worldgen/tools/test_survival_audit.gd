@@ -7,6 +7,7 @@ extends SceneTree
 const ItemTableScript := preload("res://src/shared/item_table.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")
 const Net := preload("res://src/stream/terrain_net.gd")
+const VitalsRules := preload("res://src/shared/vitals_rules.gd")
 
 var failures: int = 0
 var said: Array = []
@@ -63,6 +64,32 @@ func _init() -> void:
 
 	check(eaten > 0 and eaten < 20 and said.has("You cannot eat another bite."), "a full stomach takes the allowance, then refuses (%d eaten)" % eaten)
 	check(float(v["fed"]) <= cap and float(v.get("over_kcal", 0.0)) > 0.0, "the stomach stays at its cap; the surplus is counted")
+
+	# Review of #2887: the allowance burns down only as fed falls; a small bite under a full stomach does not reset it.
+	var limit: float = cap * (1.0 + float(items._vitals_cfg.get("overeat_allowance", 0.25)))
+	var nuts: int = items.table.number_of("hazelnuts")
+	items.action(1, Net.ACT_ADMIN_GIVE, nuts, 0, 5, Vector3.ZERO)
+	check(VitalsRules.food_value("hazelnuts", items._vitals_cfg) > 0, "hazelnuts are food")
+	v["over_kcal"] = limit - cap
+	v["over_fed"] = cap
+	v["fed"] = cap - 3.0
+	said.clear()
+	var stews: int = items.inventory_of(1).count_of(stew)
+	items._last_eat.clear()
+	items.action(1, Net.ACT_EAT, items.inventory_of(1).numbers.find(stew), 0, 0, Vector3.ZERO)
+	check(items.inventory_of(1).count_of(stew) == stews and said.has("You cannot eat another bite."), "a used allowance, 3 kcal burnt: the stew is refused")
+
+	v["over_kcal"] = 400.0   # 250 kcal of the allowance left in use after 150 kcal burnt
+	v["over_fed"] = cap
+	v["fed"] = cap - 150.0
+	var nuts_had: int = items.inventory_of(1).count_of(nuts)
+	items._last_eat.clear()
+	items.action(1, Net.ACT_EAT, items.inventory_of(1).numbers.find(nuts), 0, 0, Vector3.ZERO)
+	check(items.inventory_of(1).count_of(nuts) < nuts_had and float(v.get("over_kcal", 0.0)) > 0.0, "a small bite after 150 kcal burnt is eaten and keeps the allowance in use")
+	said.clear()
+	items._last_eat.clear()
+	items.action(1, Net.ACT_EAT, items.inventory_of(1).numbers.find(stew), 0, 0, Vector3.ZERO)
+	check(items.inventory_of(1).count_of(stew) == stews and said.has("You cannot eat another bite."), "then the stew is refused")
 
 	# Night skip: a sleeper who woke during it, and a new character on a sleeper's peer id, are not refreshed.
 	items = make("user://test_survival_audit_night")

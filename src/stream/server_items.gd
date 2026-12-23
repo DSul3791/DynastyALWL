@@ -38967,9 +38967,11 @@ func _eat(peer: int, inv, slot: int, choice: int = 0, platter: int = 0) -> void:
 	var cap: float = float(_vitals_cfg.get("stomach_cap_kcal", 2400))
 	var limit: float = cap * (1.0 + float(_vitals_cfg.get("overeat_allowance", 0.25)))
 
-	var over: float = maxf(float(v.get("over_kcal", 0.0)) - (cap - float(v["fed"])), 0.0)   # eaten past a full stomach, less what has burnt off since (review: a reset at fed < cap - 1 let a bite in every 2 s)
+	# The allowance in use: eaten past a full stomach, less what has burnt off since (fed has fallen from over_fed, where it stood then).
+	var over: float = maxf(float(v.get("over_kcal", 0.0)) - maxf(float(v.get("over_fed", cap)) - float(v["fed"]), 0.0), 0.0)
 
-	if kcal > 0 and heal <= 0 and float(v["fed"]) + over >= limit - 1.0:   # survival audit 22 Dec 2026: fed stops at cap, so a check on fed alone never refused a bite
+	# Survival audit 22 Dec 2026: fed stops at cap, so a check on fed alone never refused a bite. Once the allowance is in use, a bite must fit in what is left of it.
+	if kcal > 0 and heal <= 0 and ((over > 0.0 and cap + over + float(kcal) > limit) or (cap + over if over > 0.0 else float(v["fed"])) >= limit - 1.0):
 		_say(peer, "You cannot eat another bite.")
 		return
 
@@ -38989,10 +38991,16 @@ func _eat(peer: int, inv, slot: int, choice: int = 0, platter: int = 0) -> void:
 	if total > cap:
 		# Beyond a full stomach the surplus goes to the body.
 		v["weight"] = clampf(float(v["weight"]) + (total - cap) * float(_vitals_cfg.get("gain_efficiency", 0.8)) / float(_vitals_cfg.get("kcal_per_kg", 7700)), float(_vitals_cfg.get("min_weight_kg", 40)), float(_vitals_cfg.get("max_weight_kg", 150)))
-		v["over_kcal"] = over + total - cap   # the overeat allowance in use
 		total = cap
+
+	var over_now: float = over + maxf(float(v["fed"]) + float(kcal) - cap, 0.0)   # a bite under a full stomach keeps what is left of the allowance in use (review of #2887)
+
+	if over_now > 0.5:
+		v["over_kcal"] = over_now
+		v["over_fed"] = total
 	else:
 		v.erase("over_kcal")
+		v.erase("over_fed")
 
 	v["fed"] = total
 	_raw_sickness(peer, item_id)

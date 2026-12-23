@@ -58,5 +58,16 @@ func _init() -> void:
 	check(PlacementRules.covers(tri, Vector2(0.0, PlacementRules.inradius(tri)), 0.1), "its own +z side is covered")
 	check(not PlacementRules.covers(tri, Vector2(2.0, -2.309), 0.1), "a neighbour's outer side is not covered (the box would)")
 
+	# The caller: _stands_on reads the triangle's sides, not its box (review of #2887: test the server path, not only PlacementRules).
+	var base: Dictionary = {"pos": Vector3(0.0, 10.0, 0.0), "struct": {"kind": "wood_triangle_foundation", "yaw": 0.0}}
+	var wall: Dictionary = {"pos": Vector3(0.0, 10.5, PlacementRules.inradius(tri)), "struct": {"kind": "log_wall", "yaw": 0.0}}
+	items._items[900001] = base
+	items._items[900002] = wall
+	check(items._stands_on(base, tri), "a wall on the triangle's own side stands on it")
+	wall["pos"] = Vector3(2.0, 10.5, -2.309)
+	check(not items._stands_on(base, tri), "a wall on a neighbour's outer side (inside the box) does not stand on it")
+	items._items.erase(900001)
+	items._items.erase(900002)
+
 	print("building audit: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
