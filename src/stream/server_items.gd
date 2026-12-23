@@ -5306,6 +5306,8 @@ func _arrow_fly(delta: float) -> void:
 
 			if at_foot and knows:
 				var foot: float = _ground_under(at)
+				var floor_top: float = _floor_top_below(at, [], false)   # shot at a wall from a floor: it drops on the floor, not under it (review 3 of #2887)
+				foot = floor_top if not is_nan(floor_top) and (is_nan(foot) or floor_top > foot) else foot
 				at.y = foot if not is_nan(foot) else at.y
 
 			if not landed and (down.x != INF or float(ar["flown"]) >= float(ar.get("range", _bow.range_m())) or float(ar["age"]) >= THROW_MAX_S * 2.0):
@@ -5350,7 +5352,7 @@ func _arrow_fly(delta: float) -> void:
 # The share 0..1 along from -> to where a flight first meets a solid built piece (a wall, a shut door, a fence, a station) below its top, or -1
 # (animals audit 2-3: arrows and thrown spears flew through walls). A piece's top is its height_m over its base (1.0 when the row has none), so an
 # arrow shot over a fence or a workbench flies on; a wall stops it. The pieces are the walkers' footprints (structure_grid.gd).
-const ARROW_PIECE_STEP_M := 0.2   # finer than the thinnest wall (structure_grid STEP_M)
+const ARROW_PIECE_STEP_M := 0.08   # finer than the thinnest piece (a door or an iron fence is 0.1 m deep; review 3 of #2887)
 
 
 func _arrow_piece(from: Vector3, to: Vector3) -> float:
@@ -5374,11 +5376,38 @@ func _arrow_piece(from: Vector3, to: Vector3) -> float:
 				continue
 
 			var base: float = float(_items[int(rect["id"])]["pos"].y)
+			var span: Vector2 = _arrow_span(str(rect["kind"]))
 
-			if p.y >= base - 0.5 and p.y <= base + float(_structures.get(str(rect["kind"]), {}).get("height_m", 1.0)):
+			if p.y >= base + span.x and p.y <= base + span.y:
 				return t
 
 	return -1.0
+
+
+# The height span over its base where a built piece stops a flight. Rows without height_m (review 3 of #2887): a shut door stands DOORWAY_HEIGHT_M,
+# a palisade and its gate 2.6 m, a fortified gate 2.4 m; a doorway frame stops only above its opening; the rest (fences, gates, open leaves) 1 m.
+func _arrow_span(kind: String) -> Vector2:
+	var def: Dictionary = _structures.get(kind, {})
+
+	if kind.contains("doorway"):
+		return Vector2(PlacementRules.DOORWAY_HEIGHT_M, float(def.get("height_m", 4.0)))
+
+	if def.has("height_m"):
+		return Vector2(-0.5, float(def["height_m"]))
+
+	if kind.ends_with("_open"):
+		return Vector2(-0.5, 1.0)
+
+	if kind.contains("palisade"):
+		return Vector2(-0.5, 2.6)
+
+	if kind == "fortified_gate":
+		return Vector2(-0.5, 2.4)
+
+	if kind.ends_with("_door"):
+		return Vector2(-0.5, PlacementRules.DOORWAY_HEIGHT_M)
+
+	return Vector2(-0.5, 1.0)
 
 
 # The share 0..1 along from -> to where the flight first meets a standing trunk, or -1 (BowAim.segment_trunk on each trunk near the segment).
@@ -39081,7 +39110,10 @@ func _eat(peer: int, inv, slot: int, choice: int = 0, platter: int = 0) -> void:
 	var over: float = maxf(float(v.get("over_kcal", 0.0)) - maxf(float(v.get("over_fed", cap)) - float(v["fed"]), 0.0), 0.0)
 
 	# Survival audit 22 Dec 2026: fed stops at cap, so a check on fed alone never refused a bite. Once the allowance is in use, a bite must fit in what is left of it.
-	if kcal > 0 and heal <= 0 and ((over > 0.0 and cap + over + float(kcal) > limit) or (cap + over if over > 0.0 else float(v["fed"])) >= limit - 1.0):
+	# The bite counts at what it will feed (stale food feeds less); the room left in the stomach is free (review 3 of #2887).
+	var bite: float = float(VitalsRules.eaten_kcal(kcal, table.freshness(inv.numbers[slot], inv.wear[slot]))) if kcal > 0 else 0.0
+
+	if kcal > 0 and heal <= 0 and over > 0.0 and float(v["fed"]) + bite > cap and over + float(v["fed"]) + bite > limit:
 		_say(peer, "You cannot eat another bite.")
 		return
 
@@ -39805,6 +39837,10 @@ func _load_vitals() -> void:
 
 		if float(row.get("soak", 0.0)) > 0.0:
 			_vitals[str(key)]["soak"] = clampf(float(row["soak"]), 0.0, 1.0)   # wet clothes (_update_soak)
+
+		if float(row.get("over_kcal", 0.0)) > 0.0:   # the overeat allowance in use survives a restart (review 3 of #2887)
+			_vitals[str(key)]["over_kcal"] = float(row["over_kcal"])
+			_vitals[str(key)]["over_fed"] = float(row.get("over_fed", row.get("fed", 0.0)))
 
 		if typeof(row.get("sick_due", null)) == TYPE_ARRAY and not (row["sick_due"] as Array).is_empty():
 			_vitals[str(key)]["sick_due"] = row["sick_due"]   # pending sickness from raw food (docs/design/body_in_weather_design.md 5)

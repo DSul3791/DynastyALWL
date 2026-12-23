@@ -91,6 +91,14 @@ func _init() -> void:
 	items.action(1, Net.ACT_EAT, items.inventory_of(1).numbers.find(stew), 0, 0, Vector3.ZERO)
 	check(items.inventory_of(1).count_of(stew) == stews and said.has("You cannot eat another bite."), "then the stew is refused")
 
+	v["over_kcal"] = 897.0   # one stew past full, then 400 kcal burnt: the empty room takes a small bite
+	v["over_fed"] = cap
+	v["fed"] = cap - 400.0
+	nuts_had = items.inventory_of(1).count_of(nuts)
+	items._last_eat.clear()
+	items.action(1, Net.ACT_EAT, items.inventory_of(1).numbers.find(nuts), 0, 0, Vector3.ZERO)
+	check(items.inventory_of(1).count_of(nuts) < nuts_had, "with 400 kcal of room, hazelnuts are eaten")
+
 	# Night skip: a sleeper who woke during it, and a new character on a sleeper's peer id, are not refreshed.
 	items = make("user://test_survival_audit_night")
 	said.clear()

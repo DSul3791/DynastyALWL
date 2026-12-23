@@ -275,6 +275,20 @@ func wall_checks() -> void:
 	shoot(items, slot, 1200, Vector3(0.0, 0.0, -1.0))
 	fly(items, 2.0)
 	check(hits.size() == 1, "a low fence: the arrow flies over it onto the deer (%d hits)" % hits.size())
+	items._items.erase(900002)
+	items.action(1, Net.ACT_ADMIN_GIVE, items.table.number_of("stone_arrow"), 0, 4, Vector3.ZERO)
+	var fresh_id: int = 900010
+
+	for row in [["rustic_door", 1.2, 0.1, "a shut door (0.1 m deep)"], ["log_palisade", 4.0, 0.4, "a palisade"]]:   # review 3 of #2887: no height_m on these rows
+		hits.clear()
+		fresh_id += 1
+		items._items[fresh_id] = {"number": 0, "count": 1, "pos": Vector3(0.0, 10.0, -10.0), "struct": {"kind": row[0], "yaw": 0.0}}
+		items._grid.add(fresh_id, row[0], 0.0, -10.0, 0.0, row[1], row[2])
+		shoot(items, slot, 1200, Vector3(0.0, 0.0, -1.0))
+		fly(items, 2.0)
+		check(items._arrows.is_empty() and hits.is_empty(), "%s stops the arrow (%d hits)" % [row[3], hits.size()])
+		items._items.erase(fresh_id)
+
 	var spear: int = items.table.number_of("wooden_spear")
 
 	if spear != 0 and float(items.table.entry("wooden_spear").get("throw_damage", 0.0)) > 0.0:
