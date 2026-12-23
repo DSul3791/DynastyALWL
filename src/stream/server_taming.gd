@@ -242,7 +242,7 @@ func forget(id: int, sp: String) -> void:
 	if animals != null and animals.animals.has(aid):
 		untie(animals.animals[aid])
 	elif bool(was.get("saddle", false)) and host._items.has(id):
-		_drop_tack({"saddled": true, "pos": host._items[id]["pos"]})   # not about just now: its saddle and bridle drop at the bowl
+		_drop_tack({"saddled": true, "saddle_kind": saddle_kind_of(was), "pos": host._items[id]["pos"]})   # not about just now: its saddle and bridle drop at the bowl
 
 	if kept.has(id):
 		kept[id].erase(sp)
@@ -543,6 +543,7 @@ func _keep(id: int, it: Dictionary) -> void:
 
 			if bool(t["tame"][sp].get("saddle", false)):
 				animals.animals[made]["saddled"] = true   # made again (a restart, a visit): still saddled
+				animals.animals[made]["saddle_kind"] = saddle_kind_of(t["tame"][sp])
 			have[sp] = made
 
 	kept[id] = have
@@ -1075,7 +1076,6 @@ func _ride_act(peer: int, a: Dictionary, rec: Dictionary, who: String, text: Str
 	if p == Vector3.INF or Vector2(p.x - a["pos"].x, p.z - a["pos"].z).length() > float(cfg.get("name_reach_m", 5.0)):
 		return "Get closer to %s." % it_name
 
-	var saddle: int = host.table.number_of(str(rc.get("saddle", "riding_saddle")))
 	var bridle: int = host.table.number_of(str(rc.get("bridle", "leather_bridle")))
 	var inv = host.inventory_of(peer)
 
@@ -1086,15 +1086,21 @@ func _ride_act(peer: int, a: Dictionary, rec: Dictionary, who: String, text: Str
 		if bool(rec.get("bridle", false)):
 			return "Take the logging bridle off %s first." % it_name
 
-		if inv == null or inv.count_of(saddle) <= 0 or inv.count_of(bridle) <= 0:
-			return "You need a Riding saddle and a Leather - Bridle in your pack."
+		var kind: String = _saddle_in_pack(peer, inv)
+
+		if kind == "" or inv.count_of(bridle) <= 0:
+			return "You need a saddle and a Leather - Bridle in your pack."
+
+		var saddle: int = host.table.number_of(kind)
 
 		var before: Array = host._snapshot(inv)
 		inv.remove(saddle, 1)
 		inv.remove(bridle, 1)
 		host._send_changes(peer, inv, before)
-		rec["saddle"] = true
+		rec["saddle"] = true   # stays a bool: many places read it with bool()
+		rec["saddle_kind"] = kind   # G1 riding 2 S2: which saddle (missing in old saves = the Riding saddle)
 		a["saddled"] = true   # the row shows it (server_animals rows_near); the record keeps it over a restart (_keep)
+		a["saddle_kind"] = kind
 		host._dirty = true
 		return "%s wears the saddle and bridle." % who
 
@@ -1111,11 +1117,14 @@ func _ride_act(peer: int, a: Dictionary, rec: Dictionary, who: String, text: Str
 		if not bool(rec.get("saddle", false)):
 			return "%s wears no saddle." % who
 
+		var off: String = saddle_kind_of(rec)
 		rec.erase("saddle")
+		rec.erase("saddle_kind")
 		a.erase("saddled")
+		a.erase("saddle_kind")
 		host._dirty = true
-		host.give(peer, saddle, 1)
-		host.give(peer, bridle, 1)
+		give_tack(peer, host.table.number_of(off))
+		give_tack(peer, bridle)
 		return "You take the saddle and bridle off %s." % it_name
 
 	return ""
@@ -1134,7 +1143,45 @@ func bowl_gone(id: int, it: Dictionary) -> void:
 			_drop_logging_bridle(animals.animals[aid]["pos"] if about else it["pos"])   # the record goes with the bowl (animals audit 3-3)
 
 		if bool(tame[sp].get("saddle", false)) and not about:
-			_drop_tack({"saddled": true, "pos": it["pos"]})
+			_drop_tack({"saddled": true, "saddle_kind": saddle_kind_of(tame[sp]), "pos": it["pos"]})
+
+
+# G1 riding 2 S2 (fun-stuff/G1_RIDING_2_PLAN.md rules 7-12; taming.json ride.saddles): the saddle a bowl record or a live animal wears,
+# by item id. A record saved before S2 has no saddle_kind: it wears a Riding saddle.
+func saddle_kind_of(rec: Dictionary) -> String:
+	return str(rec.get("saddle_kind", cfg.get("ride", {}).get("saddle", "riding_saddle")))
+
+
+# The saddle that goes on: the one in the player's hand if it is a saddle, else the first in ride.saddles order that the pack holds. "" none.
+func _saddle_in_pack(peer: int, inv) -> String:
+	if inv == null:
+		return ""
+
+	var kinds: Array = (cfg.get("ride", {}).get("saddles", {"riding_saddle": {}}) as Dictionary).keys().filter(func(k): return str(k) != "note")
+	var held: int = int(host.held_number(peer)) if host.has_method("held_number") else 0
+
+	for k in kinds:
+		if held != 0 and host.table.number_of(str(k)) == held:
+			return str(k)
+
+	for k in kinds:
+		if inv.count_of(host.table.number_of(str(k))) > 0:
+			return str(k)
+
+	return ""
+
+
+# Tack is never lost (rule 16): one piece to the player's pack; with no room give() drops it at their feet, and _keep_drops makes it stay.
+func give_tack(peer: int, number: int) -> void:
+	var was: bool = host._keep_drops
+	host._keep_drops = true
+	host.give(peer, number, 1)
+	host._keep_drops = was
+
+
+# A rule of the saddle `a` wears (ride.saddles[kind][key]), `default` when it has none.
+func saddle_rule(a: Dictionary, key: String, default: Variant) -> Variant:
+	return (cfg.get("ride", {}).get("saddles", {}) as Dictionary).get(saddle_kind_of(a), {}).get(key, default)
 
 
 # Riding (G1 slice 2; PLAN.md rules 1, 4, 6): a saddled tame horse or donkey of yours carries you. Its order becomes "stay", so it never walks
@@ -1252,7 +1299,7 @@ func _wind_step(peer: int, a: Dictionary) -> void:
 
 	if cantering:
 		var skill: float = maxf(float(host.skill_factor(peer, "ride")), 1.0) if host.has_method("skill_factor") else 1.0
-		wind -= 100.0 / maxf(float(wc.get("canter_s", {}).get(sp, 180.0)), 1.0) * dt / skill
+		wind -= 100.0 / maxf(float(wc.get("canter_s", {}).get(sp, 180.0)), 1.0) * dt / skill * float(saddle_rule(a, "wind_cost", 1.0))   # Traveller's x0.75, War x1.15
 	elif d < float(wc.get("stand_m", 0.5)) * dt:
 		wind += float(wc.get("stand_gain", 2.0)) * dt
 	else:
@@ -1382,8 +1429,8 @@ func _check_riders() -> void:
 			dismount(peer, "You fall off.")
 			continue
 
-		if float(a.get("hp", 0.0)) < float(a.get("rider_hp", 0.0)) - 0.01:
-			dismount(peer, "It shies and throws you off.")
+		if float(a.get("hp", 0.0)) < float(a.get("rider_hp", 0.0)) - 0.01 and not bool(saddle_rule(a, "keeps_on_hit", false)):
+			dismount(peer, "It shies and throws you off.")   # a War saddle holds its rider fast
 			continue
 
 		a["rider_hp"] = float(a.get("hp", 0.0))   # healed since: the next hit counts from here
@@ -1411,8 +1458,10 @@ func _drop_tack(a: Dictionary) -> void:
 		return
 
 	var rc: Dictionary = cfg.get("ride", {})
+	var kind: String = saddle_kind_of(a)
 	a.erase("saddled")
-	host.drop_in_world(host.table.number_of(str(rc.get("saddle", "riding_saddle"))), 1, a["pos"] + Vector3(0.6, 0.0, 0.0), 0, host.CLEARED_LIFETIME_S)   # never despawns
+	a.erase("saddle_kind")
+	host.drop_in_world(host.table.number_of(kind), 1, a["pos"] + Vector3(0.6, 0.0, 0.0), 0, host.CLEARED_LIFETIME_S)   # never despawns
 	host.drop_in_world(host.table.number_of(str(rc.get("bridle", "leather_bridle"))), 1, a["pos"] + Vector3(-0.6, 0.0, 0.0), 0, host.CLEARED_LIFETIME_S)
 	host._dirty = true
 

@@ -150,6 +150,17 @@ func _init() -> void:
 	check(absf(float(horse["wind"]) - (100.0 - 100.0 / 180.0 / 1.5)) < 0.01, "a Riding factor of 1.5 makes a canter second cost 2/3 (%.4f)" % float(horse["wind"]))
 	items.skill_level = Callable()
 
+	# G1 riding 2 S2: the saddle changes the canter's cost: a Traveller's saddle x0.75, a War saddle x1.15.
+	for row in [["travellers_saddle", 0.75], ["war_saddle", 1.15]]:
+		horse["saddle_kind"] = row[0]
+		horse["wind"] = 100.0
+		x += 11.0
+		_move(items, horse, Vector3(x, GROUND, at.z))
+		_tick(taming)
+		check(absf(float(horse["wind"]) - (100.0 - 100.0 / 180.0 * float(row[1]))) < 0.01, "a %s makes a canter second cost x%.2f (%.4f)" % [row[0], float(row[1]), float(horse["wind"])])
+
+	horse.erase("saddle_kind")
+
 	# A donkey lasts 360 s.
 	taming.dismount(1, "")
 	var dat: Vector3 = Vector3(400.0, GROUND, 400.0)
