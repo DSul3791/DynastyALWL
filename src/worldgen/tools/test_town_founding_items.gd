@@ -8,6 +8,8 @@ extends SceneTree
 #   3. Camp: Pax lays the campfire and the log benches as real building sites owned by the town; the camp's build order fills them from the
 #      piles and the felled logs, and they stand as the built pieces. A player cannot take a camp pile.
 #   4. Road: a road order puts real road patches from its start to its end.
+#   5. Yard survey: the yard goes to the circle's edge toward the high ground and never into water; the road to it, the yard's clearing and
+#      the haul are ordered; a building by the hall moves the road's start past it (the real survey_blocked).
 #   godot --headless --path . --script res://src/worldgen/tools/test_town_founding_items.gd
 
 const ItemsScript := preload("res://src/stream/server_items.gd")
@@ -281,6 +283,35 @@ func _init() -> void:
 			gaps.append(x)
 
 	check(str(road.get("state", "")) == "done" and reach_a and reach_b and gaps.is_empty(), "the road order laid real road patches from its start to its end with no gap (gaps at %s)" % str(gaps))
+
+	# 5. Yard survey: Pax puts the yard at the circle's edge toward the high ground, never in water, and orders the road from the hall to it,
+	# the yard's clearing and the haul after both. A building beside the hall moves the road's start past it.
+	town.ground_height = func(x: float, _z: float) -> float: return 10.0 + (x - 3000.0) * 0.02   # the ground rises to the east
+	town.water_depth = Callable()
+	var t2: Dictionary = {"id": "town_2", "name": "Town 2", "x": 3000.0, "z": 0.0, "radius_m": 200.0, "reserve_m": 1500.0, "jobs": [], "log": [], "staff": [], "hall": {"x": 3010.0, "z": 0.0}}
+	town.towns.append(t2)
+	var said: String = town.survey(t2)
+	var yard: Dictionary = t2.get("yard", {})
+	var yard_at: Vector2 = Vector2(float(yard.get("x", 0.0)), float(yard.get("z", 0.0)))
+	var kinds: Array = t2["jobs"].map(func(j): return str(j["kind"]))
+	check(not yard.is_empty() and yard_at.x > 3100.0 and absf(yard_at.y) < 60.0 and yard_at.distance_to(Vector2(3000.0, 0.0)) <= 200.0, "the yard lies at the circle's edge toward the high ground (east) (%s: %s)" % [str(yard_at), said])
+	check(kinds == ["road", "yard", "haul"] and (t2["jobs"][2]["after"] as Array).size() == 2, "Pax orders the road to the yard, the yard's clearing, and the haul after both (%s)" % str(kinds))
+
+	town.water_depth = func(at: Vector3) -> float: return 1.0 if at.x > 3050.0 else 0.0   # a lake fills the east side
+	var t3: Dictionary = {"id": "town_3", "name": "Town 3", "x": 3000.0, "z": 0.0, "radius_m": 200.0, "reserve_m": 1500.0, "jobs": [], "log": [], "staff": [], "hall": {"x": 3010.0, "z": 0.0}}
+	town.towns.append(t3)
+	town.survey(t3)
+	var wet_yard: Vector2 = Vector2(float(t3.get("yard", {}).get("x", 99999.0)), float(t3.get("yard", {}).get("z", 0.0)))
+	check(t3.has("yard") and wet_yard.x <= 3050.0, "with a lake to the east, the yard goes to dry ground (%s)" % str(wet_yard))
+
+	town.water_depth = Callable()
+	var wall: int = items.dev_place("log_wall_2x2@3014,0,90")   # a building just east of the hall, in the road's way
+	var t4: Dictionary = {"id": "town_4", "name": "Town 4", "x": 3000.0, "z": 0.0, "radius_m": 200.0, "reserve_m": 1500.0, "jobs": [], "log": [], "staff": [], "hall": {"x": 3010.0, "z": 0.0}}
+	town.towns.append(t4)
+	town.survey(t4)
+	var road4: Dictionary = t4["jobs"][0] if not (t4["jobs"] as Array).is_empty() else {}
+	var start4: Vector2 = Vector2(float(road4.get("a", [0.0, 0.0])[0]), float(road4.get("a", [0.0, 0.0])[1]))
+	check(wall != 0 and str(road4.get("kind", "")) == "road" and start4.x > 3014.0, "with a building east of the hall, the road starts past it (wall %d, road from %s)" % [wall, str(start4)])
 
 	print("town founding on real items: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
