@@ -150,7 +150,7 @@ func on_walk(key: String, at: Vector3, now_msec: int = -1) -> void:
 
 	var last: Array = _walkers.get(key, [])
 	# A jump (a teleport, a respawn) is a step faster than boot_jump_mps, and at least boot_jump_m: a slow frame at a run is no jump.
-	var since_s: float = float(now - int(last[1])) / 1000.0 if not last.is_empty() else 0.0
+	var since_s: float = minf(float(now - int(last[1])) / 1000.0, 1.0) if not last.is_empty() else 0.0   # a walker not seen for a while: no long fill
 	var jump_m: float = maxf(float(_snow().get("boot_jump_m", 4.0)), float(_snow().get("boot_jump_mps", 20.0)) * since_s)
 
 	if last.is_empty() or (last[0] as Vector3).distance_to(at) > jump_m:
@@ -162,6 +162,7 @@ func on_walk(key: String, at: Vector3, now_msec: int = -1) -> void:
 	var gap: float = float(_snow().get("boot_gap_m", 0.75))
 
 	if step.length() < gap:
+		last[1] = now   # the sample time, so standing still does not stretch the next jump limit
 		return
 
 	# Lane B 23 Dec: at a run with a slow frame the samples are metres apart; the prints fill the step, one every gap, so the line has no holes.

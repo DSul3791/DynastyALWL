@@ -139,6 +139,13 @@ func _snow_checks(c: Dictionary) -> void:
 		run.on_walk("me", Vector3(4.5 * float(n), 0.0, 0.0), 1000 + n * 500)
 
 	check(run._boots == floori(13.5 / float(sn["boot_gap_m"])), "a run at a slow frame leaves a full line of boot prints (%d)" % run._boots)
+	var stood: int = run._boots
+
+	for n in 40:
+		run.on_walk("me", Vector3(13.5, 0.0, 0.0), 3000 + n * 250)
+
+	run.on_walk("me", Vector3(-30.0, 0.0, 0.0), 13250)   # stood 10 s, then a respawn 43.5 m away (within draw_m)
+	check(run._boots == stood, "standing still, then a respawn far off, lays no prints (%d)" % (run._boots - stood))
 	run.free()
 	# Boot prints never crowd out an animal's line: at most boot_max of them, the oldest boot print goes first.
 	s.on_step("deer", Vector3(1.0, 0.0, 5.0), 3500000)
