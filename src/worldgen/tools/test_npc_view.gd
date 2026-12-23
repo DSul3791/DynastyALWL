@@ -229,6 +229,56 @@ func _init() -> void:
 	check(dropped.drawn_count() == 0, "waiting bodies not sent again are not made (%d)" % dropped.drawn_count())
 	dropped.queue_free()
 
+	# A busy town (audit 23 Dec 2026): more rows than MAX_DRAWN, unsorted. The nearest are drawn, and a far body gives up its slot to a near one.
+	var eye: Camera3D = Camera3D.new()
+	get_root().add_child(eye)
+	eye.global_position = spawn
+	eye.current = true
+	var busy: Node3D = NpcViewScript.new()
+	get_root().add_child(busy)
+	busy.make_budget_us = 0
+	var far_rows: Array = []
+	var near_ids: Array = []
+
+	for i in busy.MAX_DRAWN:
+		far_rows.append(["busy_far_%d" % i, spawn + Vector3(100.0, 0.0, 2.0 * float(i)), 0.0, 0])
+
+	busy.on_rows(far_rows)
+	check(busy.drawn_count() == busy.MAX_DRAWN, "a busy town: %d far bodies drawn" % busy.drawn_count())
+	var mixed: Array = far_rows.duplicate()
+
+	for i in 6:
+		near_ids.append("busy_near_%d" % i)
+		mixed.append([near_ids[i], spawn + Vector3(2.0 * float(i), 0.0, 3.0), 0.0, 0])   # sent last, as the server's unsorted rows can be
+
+	busy.on_rows(mixed)
+	var near_drawn: int = 0
+
+	for id in near_ids:
+		near_drawn += 1 if busy._bodies.has(id) else 0
+
+	check(near_drawn == near_ids.size(), "a busy town: the NPCs next to the player are drawn (%d of %d)" % [near_drawn, near_ids.size()])
+	check(busy.drawn_count() <= busy.MAX_DRAWN, "a busy town: never more than MAX_DRAWN bodies (%d)" % busy.drawn_count())
+	busy.on_rows(mixed)
+	check(busy.drawn_count() == busy.MAX_DRAWN, "a busy town: a resend changes nothing (%d)" % busy.drawn_count())
+	busy.queue_free()
+	# A crowded square: all 20 drawn bodies within 36 m (inside HALF_M), and one more NPC comes 2 m from the player. It still gets a slot.
+	var crowd: Node3D = NpcViewScript.new()
+	get_root().add_child(crowd)
+	crowd.make_budget_us = 0
+	var crowd_rows: Array = []
+
+	for i in crowd.MAX_DRAWN:
+		crowd_rows.append(["crowd_%d" % i, spawn + Vector3(15.0 + float(i), 0.0, 10.0), 0.0, 0])
+
+	crowd.on_rows(crowd_rows)
+	var close_row: Array = ["crowd_close", spawn + Vector3(2.0, 0.0, 0.0), 0.0, 0]
+	crowd.on_rows(crowd_rows + [close_row])
+	check(crowd._bodies.has("crowd_close"), "a crowded square: an NPC 2 m away is drawn (%d bodies)" % crowd.drawn_count())
+	check(crowd.drawn_count() == crowd.MAX_DRAWN, "a crowded square: still MAX_DRAWN bodies (%d)" % crowd.drawn_count())
+	crowd.queue_free()
+	eye.queue_free()
+
 	await _check_chair_sit()
 	await _check_ghost()
 	print("test_npc_view: ", "PASS" if failures == 0 else "%d failures" % failures)
