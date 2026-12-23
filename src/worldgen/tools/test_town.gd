@@ -2917,6 +2917,25 @@ func _test_tool_care() -> void:
 	gb_body["pos"] = Vector3(50.0, 10.0, 0.5)
 	var gb_go: Dictionary = town._store_walk(t, gb, gb_body)
 	check(bool(gb_go.get("work", false)) and str(gb.get("weapon", "")) == "" and not t.has("buy_due") and not t.has("buy_reserve"), "the store empty on arrival: from the store only, no buy asked of Tom")
+	# NPC same rules (Dave 23 Dec 2026): the mace Tom buys Hal at the stalls waits at the yard's goods end; Hal walks there and takes it.
+	gb.erase("store_due")
+	t["yard"] = {"x": 0.0, "z": 0.0, "dir": 0.0, "half_l": 20.0, "half_w": 15.0}
+	(town.trade as FakeTrade).item_offers["bronze_mace"] = [["hob", "bronze_mace", 40, 1]]
+	town._at_stalls = true
+	town._arm_guard(t, gb, 0)
+	town._at_stalls = false
+	check(str(gb.get("weapon", "")) == "" and town._guard_buy_of(t, gb) == "bronze_mace" and int(t["funds_copper"]) == 460,
+		"Tom bought Hal a mace at the stalls: it waits at the yard, not in Hal's hands (%s)" % str(t.get("guard_buys")))
+	town._arm_guard(t, gb, 0)
+	check(int(t["funds_copper"]) == 460, "no second buy while his mace waits at the yard")
+	gb_body["pos"] = Vector3(60.0, 10.0, 0.0)
+	var gb_walk: Dictionary = town._guard_fetch(t, gb, gb_body)
+	check(gb_walk.has("goal") and str(gb.get("weapon", "")) == "", "Hal far from the yard: he walks there, no mace from afar")
+	gb_body["pos"] = town._goods_spot(t["yard"], 0)
+	var gb_take: Dictionary = town._guard_fetch(t, gb, gb_body)
+	check(bool(gb_take.get("work", false)) and str(gb.get("weapon", "")) == "bronze_mace" and (t.get("guard_buys", []) as Array).is_empty(),
+		"Hal at the yard's goods end takes the mace Tom bought him")
+	t.erase("yard")
 	for gid in ["tc_ga", "tc_gb"]:
 		town.npcs.npcs.erase(gid)
 		town.staff.erase(gid)

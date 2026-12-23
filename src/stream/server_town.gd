@@ -1579,6 +1579,11 @@ func _guard_plan(rec: Dictionary, npc: Dictionary) -> Dictionary:
 		if not fetch.is_empty():
 			return fetch   # on duty: to the smithy's store for the weapon the smith made him first
 
+	var bought: Dictionary = _guard_fetch(t, rec, npc)
+
+	if not bought.is_empty():
+		return bought   # on duty: to the yard's goods end for the weapon Tom bought him
+
 	var make: Dictionary = _guard_make_weapon(t, rec, npc)
 
 	if not make.is_empty():
@@ -2223,8 +2228,8 @@ func _arm_guard(t: Dictionary, rec: Dictionary, reserve: int, store_only: bool =
 			_dirty = true
 			return
 
-	if str(rec.get("weapon", "")) != "" or trade == null or store_only:
-		return
+	if str(rec.get("weapon", "")) != "" or trade == null or store_only or _guard_buy_of(t, rec) != "":
+		return   # armed, no trade, from the store only, or one Tom bought him waits at the yard's goods end (_guard_fetch)
 
 	if bool(cfg.get("buy_in_person", false)) and not _at_stalls:
 		t["buy_due"] = _day(_now())   # Tom buys it at the vendors' stalls on his round (Lane A #2750: spears were bought from afar)
@@ -2238,12 +2243,62 @@ func _arm_guard(t: Dictionary, rec: Dictionary, reserve: int, store_only: bool =
 				continue
 
 			t["funds_copper"] = int(t["funds_copper"]) - int(offer[2])
-			rec["weapon"] = str(item)
 			_dirty = true
+
+			if _at_stalls and t.get("yard", {}).has("half_l"):   # NPC same rules (Dave 23 Dec 2026): Tom carries it back to the yard's goods end; the guard fetches it there
+				var waiting: Array = t.get("guard_buys", [])
+				waiting.append([str(rec["id"]), str(item)])
+				t["guard_buys"] = waiting
+				_log(t, "Tom bought %s a %s from %s at the stalls for %d copper; it waits at the yard; funds %d copper" % [str(rec["name"]), str(item), str(offer[0]).capitalize(), int(offer[2]), int(t["funds_copper"])])
+				return
+
+			rec["weapon"] = str(item)   # shortcut: no yard yet (or buy_in_person off): straight into his hands
 			_log(t, "bought %s a %s from %s%s for %d copper; funds %d copper" % [str(rec["name"]), str(item), str(offer[0]).capitalize(), " at the stalls" if _at_stalls else "", int(offer[2]), int(t["funds_copper"])])
 			return
 
 	_log(t, "%s has no weapon: none for sale or no money" % str(rec["name"]))
+
+
+# The weapon Tom bought guard `rec` that waits for him at the yard's goods end, "" none.
+func _guard_buy_of(t: Dictionary, rec: Dictionary) -> String:
+	for row in t.get("guard_buys", []):
+		if str(row[0]) == str(rec.get("id", "")):
+			return str(row[1])
+
+	return ""
+
+
+# A guard whose bought weapon waits at the yard's goods end walks there on duty and takes it (NPC same rules, Dave 23 Dec 2026: nothing
+# handed over from afar). {} when none waits for him. A guard who left the staff: his weapon goes into the weapon store.
+func _guard_fetch(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
+	var item: String = _guard_buy_of(t, rec)
+	var y: Dictionary = t.get("yard", {})
+
+	if item == "" or not y.has("half_l"):
+		return {}
+
+	var at: Vector3 = _goods_spot(y, 0)
+
+	if Vector2(at.x - npc["pos"].x, at.z - npc["pos"].z).length() > float(cfg.get("tools", {}).get("store_reach_m", 3.0)) - 0.5:
+		return {"goal": _via_road(rec, npc, at), "mps": 1.6}
+
+	var waiting: Array = t.get("guard_buys", [])
+
+	for k in waiting.size():
+		if str(waiting[k][0]) == str(rec["id"]):
+			waiting.remove_at(k)
+			break
+
+	if _weapon_rank(item) > _weapon_rank(str(rec.get("weapon", ""))):
+		rec["weapon"] = item
+	else:
+		var ws: Array = t.get("weapon_store", [])
+		ws.append(item)   # he got a better one meanwhile: this one into the store
+		t["weapon_store"] = ws
+
+	_log(t, "%s took the %s Tom bought him at the yard" % [str(rec["name"]), item])
+	_dirty = true
+	return {"work": true, "face": at}
 
 
 # The weapon's place in guards.buy (the best first): higher is better; -1 none.
@@ -8950,6 +9005,13 @@ func _sell_round(t: Dictionary, rec: Dictionary, npc: Dictionary) -> Dictionary:
 			walk["buy"] = false
 			_log(t, "Tom buys for the works at %s's stall, %d, %d" % [str(left[0]), int(at.x), int(at.z)])
 			_at_stalls = true   # an unarmed guard's weapon bought here, in person
+			var gone: Array = (t.get("guard_buys", []) as Array).filter(func(row): return not (t.get("staff", []) as Array).has(str(row[0])))
+
+			for row in gone:   # a guard who left before he fetched his weapon: it goes into the weapon store
+				(t["guard_buys"] as Array).erase(row)
+				var ws: Array = t.get("weapon_store", [])
+				ws.append(str(row[1]))
+				t["weapon_store"] = ws
 
 			for id in t.get("staff", []):
 				_arm_guard(t, staff.get(str(id), {}), int(t.get("buy_reserve", 0)))
