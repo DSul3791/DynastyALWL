@@ -11,6 +11,7 @@ const Attributes := preload("res://src/shared/attributes.gd")
 const ItemsScript := preload("res://src/stream/server_items.gd")   # _write_file and restore_missing: whole-file saves (a hard stop never tears one)
 const TALK_RANGE_M := 4.5
 const PURSE_EMPTY_SAY := "I've bought all I can for now. Come back in a little while."   # Dave's words, playtest 12 Nov 2026 (TEST-003)
+const PRICE_MOVED_SAY := "The prices changed. Look at the new prices."   # multiplayer audit M3: the window is sent again (terrain_server trade_requested)
 
 var items                       # ServerItems
 var npcs                        # ServerNpcs
@@ -259,6 +260,7 @@ const WATCH_TICK_S := 2.0
 var _watch: Dictionary = {}       # peer -> {"npc", "key", "night", "last": game s, "kept": game s on post, "away": _clock() first seen off post (0 on post), "kills"}
 var _watched: Dictionary = {}     # "npc|character key" -> the night (game day of its dusk) of the last watch taken
 var _watch_next_s: float = 0.0
+var _watch_off: Dictionary = {}   # character key -> its watch, kept while the player is out of the game (multiplayer audit M4, 23 Dec 2026): it goes on, or is paid, when the key is back
 
 
 func _watch_cfg(npc_id: String) -> Dictionary:
@@ -308,7 +310,7 @@ func start_watch(peer: int, npc_id: String) -> String:
 func watch_tick() -> void:
 	var now_s: float = _clock()
 
-	if _watch.is_empty() or now_s < _watch_next_s:
+	if (_watch.is_empty() and _watch_off.is_empty()) or now_s < _watch_next_s:
 		return
 
 	_watch_next_s = now_s + WATCH_TICK_S
@@ -318,7 +320,8 @@ func watch_tick() -> void:
 		var cfg: Dictionary = _watch_cfg(str(w["npc"]))
 
 		if not items._peer_pos.has(peer) or str(items._peer_key.get(peer, "")) != str(w["key"]):
-			_watch.erase(peer)   # left the game: the watch is dropped
+			_watch.erase(peer)   # left the game, or the character came back on a new connection: the watch waits by key (below)
+			_watch_off[str(w["key"])] = w
 			continue
 
 		var g: float = _game_s()
@@ -344,6 +347,36 @@ func watch_tick() -> void:
 
 		if _night_of(cfg) != int(w["night"]):   # dawn
 			_watch_end(peer, str(cfg.get("say_dawn", "Dawn. The watch is over.")), true)
+
+	_watch_back()
+
+
+# A watcher back in the game (a rejoin moves the key to a new peer): the watch goes on from now, the time away not kept;
+# if dawn came while they were away, the hours kept are paid and it ends.
+func _watch_back() -> void:
+	for key in _watch_off.keys():
+		var peer: int = -1
+
+		for p in items._peer_key:
+			if str(items._peer_key[p]) == str(key) and items._peer_pos.has(p):
+				peer = int(p)
+				break
+
+		if peer < 0 or _watch.has(peer):
+			continue
+
+		var w: Dictionary = _watch_off[key]
+		_watch_off.erase(key)
+		var cfg: Dictionary = _watch_cfg(str(w["npc"]))
+		w["last"] = _game_s()
+		w["away"] = 0.0
+		_watch[peer] = w
+
+		if _night_of(cfg) != int(w["night"]):
+			_watch_end(peer, str(cfg.get("say_dawn_away", "Dawn came while you were away.")), false)
+		else:
+			var name: String = str(npcs.npcs[str(w["npc"])]["name"]) if npcs != null and npcs.npcs.has(str(w["npc"])) else "The guard"
+			items._say(peer, "%s: %s" % [name, str(cfg.get("say_back_on", "You are back on watch. Stay near me until dawn."))])
 
 
 func _watch_end(peer: int, said: String, dawn: bool) -> void:
@@ -815,7 +848,38 @@ func open(peer: int, npc_id: String) -> bool:
 		supply_milli.append(int(round(supply(npc_id, id) * 1000.0)))
 
 	send_shop.call(peer, npc_id, str(shop.get("title", "Trade")), ids, int(round(float(m["pay"]) * 1000.0)), int(round(float(m["get"]) * 1000.0)), kinds, tired_ids, tired, counts, supply_milli, purse_of(npc_id))
+	var shown_supply: Dictionary = {}
+	var shown_demand: Dictionary = {}
+
+	for i in ids.size():
+		shown_supply[ids[i]] = float(supply_milli[i]) / 1000.0
+
+	for i in tired_ids.size():
+		shown_demand[tired_ids[i]] = float(tired[i]) / 1000.0
+
+	_shown[peer] = {"npc": npc_id, "pay": float(m["pay"]), "get": float(m["get"]), "supply": shown_supply, "demand": shown_demand}
 	return true
+
+
+# Multiplayer audit M3 (23 Dec 2026): another player's deal can move the price after this window was sent. A deal goes on at
+# today's price, unless that price is worse for the player than the window showed by more than PRICE_MOVED (then the window is sent again).
+const PRICE_MOVED := 0.10
+var _shown: Dictionary = {}   # peer -> {"npc", "pay", "get", "supply": {id: shown supply}, "demand": {id: shown demand, 1.0 when not listed}}
+
+
+func _price_moved(peer: int, npc_id: String, item_id: String, mult_now: float, buy: bool) -> bool:
+	var s: Dictionary = _shown.get(peer, {})
+
+	if str(s.get("npc", "")) != npc_id:
+		return false   # no window seen for this trader (a test, or a deal from the server itself)
+
+	if buy:
+		if not (s["supply"] as Dictionary).has(item_id):
+			return false
+
+		return mult_now > float(s["pay"]) * float(s["supply"][item_id]) * (1.0 + PRICE_MOVED)
+
+	return mult_now < float(s["get"]) * float((s["demand"] as Dictionary).get(item_id, 1.0)) * (1.0 - PRICE_MOVED)
 
 
 func _near(peer: int, npc_id: String) -> bool:
@@ -829,7 +893,18 @@ func _near(peer: int, npc_id: String) -> bool:
 
 
 # kind 0 buy: a = index into the shop's stock list as opened; kind 1 sell: a = pack slot. Returns a short text for the player.
+# After a deal of the player's own the window they saw is out of date by that deal: the check waits for the window sent after it.
 func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
+	var coins: int = items.coins_of(peer) if items != null else 0
+	var said: String = _deal(peer, npc_id, kind, a, count)
+
+	if items != null and items.coins_of(peer) != coins:
+		_shown.erase(peer)
+
+	return said
+
+
+func _deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 	if not has_shop(npc_id):
 		return ""
 
@@ -874,6 +949,9 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 		var number: int = items.table.number_of(str(ids[a]))
 		var row: Dictionary = items.table.entry(str(ids[a]))
 		var each: int = price_to_pay(TradePrices.shelf_value(row, _season_mult(row, npc_id)), float(m["pay"]) * supply(npc_id, str(ids[a])))   # a lot's price (one unit for most goods)
+		if _price_moved(peer, npc_id, str(ids[a]), float(m["pay"]) * supply(npc_id, str(ids[a])), true):
+			return PRICE_MOVED_SAY
+
 		var shelf_lot: int = TradePrices.shelf_lot(row)   # cheap goods are sold by the lot, as he buys them (coordinator ruling for Dave, 23 Nov 2026)
 		var shelf: int = stock_of(npc_id, str(ids[a]))
 
@@ -982,6 +1060,10 @@ func deal(peer: int, npc_id: String, kind: int, a: int, count: int) -> String:
 		if count <= 0:
 			return _lot_say(entry, number2, lot, brule.is_empty())
 	var base_demand: float = demand(npc_id, item_id)
+
+	if _price_moved(peer, npc_id, item_id, float(m["get"]) * base_demand, false):
+		return PRICE_MOVED_SAY
+
 	var drop: float = float(_cfg().get("demand", {}).get("drop_per_sale", 0.03))
 	var floor_d: float = float(_cfg().get("demand", {}).get("floor", 0.3))
 
