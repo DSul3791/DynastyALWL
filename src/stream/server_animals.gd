@@ -2718,7 +2718,9 @@ func bleed(a: Dictionary, dt: float) -> bool:
 	if a.has("loot"):
 		_drop_carried(a)   # what it carried falls where it died
 
-	if a.has("pack") and wolves != null:
+	if a.has("raider") and raiders != null:
+		raiders.on_death(int(a["id"]), a)   # a band goblin that bled out: its band counts it, the one who hurt it gets the kill (as damage does)
+	elif a.has("pack") and wolves != null:
 		wolves.on_death(int(a["id"]), a["pack"])
 
 	if died.is_valid():
