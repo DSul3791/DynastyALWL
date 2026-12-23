@@ -123,6 +123,11 @@ func _refresh(npc_id: String) -> Dictionary:
 		_state[npc_id] = {"stock": stock, "purse": _purse_cap(npc_id), "t": now_s}
 
 	var st: Dictionary = _state[npc_id]
+
+	for id in _shops[npc_id].get("stock", []):   # town audit 23 Dec 2026: an item added to shops.json after the world began had no shelf row, so it showed 0 for ever
+		if not (st["stock"] as Dictionary).has(str(id)):
+			st["stock"][str(id)] = float(_shops[npc_id].get("start", {}).get(str(id), _rule(npc_id, str(id))[0]))
+
 	var days: float = maxf((now_s - float(st["t"])) / 86400.0, 0.0)
 
 	if days > 0.0:
