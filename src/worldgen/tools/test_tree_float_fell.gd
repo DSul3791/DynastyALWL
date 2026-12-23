@@ -23,7 +23,8 @@ func make(dir: String, ground: Array, standing: Dictionary):
 	w.send_slots = func(_p, _b): pass
 	w.send_world_items = func(_p, _a, _r): pass
 	w.setup(ItemTableScript.load_default(), dir)
-	w.ground_height = func(_x, _z): return ground[0]
+	# ground: [height, height within ground[2] m of the trunk at (10, 0) when ground[2] > 0]
+	w.ground_height = func(x, z): return ground[1] if Vector2(x - 10.0, z).length() <= float(ground[2]) else ground[0]
 	w.floor_below = func(_at): return ground[0]
 	w.game_seconds = func(): return 5000.0
 	w.trees_near = func(_p, _r): return [[Vector2i.ZERO, 7]] if standing.has(7) else []
@@ -35,7 +36,7 @@ func make(dir: String, ground: Array, standing: Dictionary):
 func _init() -> void:
 	var dir: String = "user://test_tree_float_fell_%d" % Time.get_ticks_usec()
 	DirAccess.make_dir_recursive_absolute(dir)
-	var ground: Array = [10.0]
+	var ground: Array = [10.0, 10.0, 0.0]
 	var standing: Dictionary = {7: true}
 	var w = make(dir, ground, standing)
 	var cut_at: Vector3 = Vector3(9.0, 10.0, 0.0)
@@ -58,6 +59,15 @@ func _init() -> void:
 	w.settle_loose_near(cut_at, 2.0, false)
 	check(standing.has(7), "float_fall_m 0 switches the check off")
 	cfg["float_fall_m"] = keep
+
+	# 3b. One shovel stroke by the trunk (only the ground within 0.5 m of it 1 m lower) leaves it standing: the ground round the roots holds it.
+	ground[0] = 10.0
+	ground[1] = 9.0
+	ground[2] = 0.5
+	w.settle_loose_near(cut_at, 2.0, false)
+	check(standing.has(7), "a cut by the trunk only (the ground round it still there) leaves the tree standing")
+	ground[0] = 9.0
+	ground[2] = 0.0
 
 	# 4. A sapling (under 2 m, no trunk) is not felled: the dig takes it as a plant.
 	w.tree_info = func(_c, id): return {"name": "oak", "position": Vector3(10.0, 10.0, 0.0), "height": 1.5, "trunk": 0.3} if standing.has(id) else {}
