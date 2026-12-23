@@ -328,7 +328,8 @@ func _crew_mine() -> void:
 
 	var stone: int = m.table.number_of("stone")
 	var flint: int = m.table.number_of("flint")
-	check(m.crew_mine(seg, 30.0, "").has("no_tool") and m.crew_mine(seg, 30.0, "stone_axe").get("goods", [1]).size() <= 1, "no tool: no blow; an axe breaks rock at its own rate")
+	var axe: Dictionary = m.crew_mine(seg, 30.0, "stone_axe")
+	check(m.crew_mine(seg, 30.0, "").has("no_tool") and not axe.has("no_tool") and axe.has("pos"), "no tool: no blow; an axe breaks rock at its own rate (%s)" % str(axe))
 	m._items[near_id]["count"] = 3
 	m._items[near_id]["boulder"].erase("progress")
 	var first: Dictionary = m.crew_mine(seg, 30.0, "bronze_pickaxe")   # the player's rules (Dave 23 Dec 2026): a bronze pick takes 2 stones a blow

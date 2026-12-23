@@ -7985,7 +7985,7 @@ func crew_mine(seg: Dictionary, reach: float, tool_id: String) -> Dictionary:
 		return {"pos": pos, "goods": [], "ore": str(info.get("ore", ""))}   # a soft tool: the blow only cracks it this time
 
 	var rules: Dictionary = _blow_rules(info, pos, pos, held)
-	var roll: Callable = func(_kind, p): return randf() < p   # a town miner has no luck of his own: the plain chance
+	var roll: Callable = func(_kind, p): return randf() < p   # luck-exempt: a town miner has no luck of his own (the plain chance)
 	var goods: Dictionary = {}
 	var taken: int = 0
 	var count_now: int = int(it["count"])

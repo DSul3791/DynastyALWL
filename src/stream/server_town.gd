@@ -220,7 +220,7 @@ func _crew_check(t: Dictionary, now: float) -> void:
 
 # The order's progress fields, as one number (S8 gap 1): a step that changes none of them did nothing. Left out: the step counters and the
 # waits (acc, tries, wait_ms, wait_said, step_s), who holds it, and long lists (their size only: a site list shrinks as sites stand).
-const SIG_SKIP := ["acc", "tries", "wait_ms", "wait_said", "step_s", "workers", "hitched", "last", "chk", "fails", "fails_day"]
+const SIG_SKIP := ["acc", "tries", "wait_ms", "wait_said", "step_s", "workers", "hitched", "last", "chk", "fails", "fails_day", "blow_tool"]
 
 
 func _job_sig(job: Dictionary) -> int:
@@ -3394,6 +3394,8 @@ func _wear(t: Dictionary, job: Dictionary) -> void:
 		if str(tool["class"]) != cls or float(tool["uses"]) <= 0.0:
 			continue
 
+		job["blow_tool"] = str(tool.get("id", ""))   # the tool this step's blow is struck with, even when it breaks on it (as a player's)
+
 		tool["uses"] = float(tool["uses"]) - float(cfg.get("tools", {}).get("uses_a_step", {}).get(str(job["kind"]), 1.0))
 
 		if float(tool["uses"]) <= 0.0:
@@ -5922,7 +5924,9 @@ func _mine_step(t: Dictionary, job: Dictionary) -> bool:
 
 	var mc: Dictionary = cfg.get("mining", {})
 	var pack: Dictionary = job.get("pack", {})
-	var got: Dictionary = items.crew_mine(_seg(job), float(mc.get("reach_m", 30.0)), _hand_tool(_step_hand(job), str(job["kind"])))   # one blow with the miner's own pick, by the player's rules (Dave 23 Dec 2026)
+	var tool_id: String = str(job.get("blow_tool", "")) if job.has("blow_tool") else _hand_tool(_step_hand(job), str(job["kind"]))
+	job.erase("blow_tool")
+	var got: Dictionary = items.crew_mine(_seg(job), float(mc.get("reach_m", 30.0)), tool_id)   # one blow with the miner's own pick, by the player's rules (Dave 23 Dec 2026)
 
 	if got.has("wait"):
 		_ground_wait(t, job)
@@ -5931,7 +5935,7 @@ func _mine_step(t: Dictionary, job: Dictionary) -> bool:
 	job.erase("wait_ms")
 
 	if got.has("no_tool"):
-		return false   # his tool does not break rock (the hands count needs a pick: not met in play)
+		return false   # no tool that breaks rock (a hand counts only with a pick, so this is rare)
 
 	if got.is_empty():
 		if not pack.is_empty():
