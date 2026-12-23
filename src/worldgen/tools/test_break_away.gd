@@ -96,6 +96,18 @@ func _initialize() -> void:
 	a = make()
 	deer = cornered(a, "deer", "defensive", 1.5)
 	check(not deer.has("break_away"), "a deer that may fight does not break away (state %d)" % int(deer["state"]))
+	check(int(deer["state"]) == a.WARN, "cornered, it warns (state %d)" % int(deer["state"]))
+
+	# 5b. The same with a torch bearer on it: cornered, it warns and comes on through the light (Dave 22 Dec 2026).
+	a = make()
+	a.fires = func(): return [Vector3(1.5, 10.0, 0.0)]
+	a.fire_radius = func(_at): return 8.0
+	a._fire_cache = [[Vector3(1.5, 10.0, 0.0), 8.0]]
+	hurt_log = []
+	deer = cornered(a, "deer", "defensive", 1.5)
+	var lit: Array = run_big(a, deer, 6.0)
+	check(int(lit[0]) == a.WARN and lit.has(a.big_game.CHARGE), "a cornered deer that may fight warns and charges a torch bearer (states %s)" % str(lit))
+	check(not deer.has("cornered") or int(deer["state"]) != a.GRAZE, "once calm again it is no longer marked cornered")
 
 	# 6. A torch lit during the wind-up: cornered, the blow still lands.
 	a = make()
@@ -123,7 +135,7 @@ func _initialize() -> void:
 	hurt_log = []
 	deer = cornered(a, "deer", "passive", 1.5)
 	a.damage(a.animals.find_key(deer), 5.0, 1)
-	check(not deer.has("break_away") and not deer.has("attack") and float(deer.get("cool", 0.0)) > 0.0, "hit mid wind-up, it drops the blow and keeps its cool-down (%s)" % str(deer.keys()))
+	check(not deer.has("break_away") and not deer.has("attack") and not deer.has("cornered") and float(deer.get("cool", 0.0)) > 0.0, "hit mid wind-up, it drops the blow, is no longer cornered and keeps its cool-down (%s)" % str(deer.keys()))
 	check(hurt_log.is_empty(), "and no blow lands after it (%d hits)" % hurt_log.size())
 
 	print("test_break_away: ", "PASS" if failures == 0 else "%d FAILURES" % failures)

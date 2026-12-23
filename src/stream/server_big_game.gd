@@ -487,8 +487,8 @@ func _close_attack(a: Dictionary, def: Dictionary, near: Dictionary, d: float) -
 # "keep passive as never starts a fight, but let a cornered ... animal of any temperament strike once and break away (a small hit, then
 # flight)"; a cornered deer strikes with its fore hooves, a kangaroo kicks, a cat claws): with the player within its strike's (or kick's)
 # start_m it winds up and lands one blow of BREAK_SHARE of its damage on a player still in reach (the same dodge as any close blow), then
-# bolts (_step_close) and does not do it again for its cool_s. Never at a player in a fire's or a torch's light (fire keeps everything away,
-# Dave 25 Nov 2026), never through a wall. True when it began one.
+# bolts (_step_close) and does not do it again for its cool_s. Not at a player in a fire's or a torch's light (Dave 25 Nov 2026) unless it
+# is cornered (cornered(): no way out; Dave 22 Dec 2026), never through a wall. True when it began one.
 func break_away(a: Dictionary, at: Vector3) -> bool:
 	var def: Dictionary = host.species_def(a["sp"]).get("defend", {})
 
