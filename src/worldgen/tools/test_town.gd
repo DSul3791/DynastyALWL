@@ -407,6 +407,13 @@ func _test_startup() -> void:
 	check(town._camp_pack_up(t, sleeper, {"pos": bed_at}).has("work") and (t["camp_rolls"] as Dictionary).is_empty() and town._camp_pack_up(t, sleeper, {"pos": bed_at}).is_empty(), "the inn stands: he rolls it up, then goes to the inn")
 	t.erase("inn")
 	town.towns.append(t)
+	sleeper["role"] = "worker"
+	town.staff["su_w1"] = sleeper
+	t["sick"] = {"su_w1": {"kind": "fever", "day": town._day(town._now()), "dose": {}, "last_s": -1.0e9}}
+	var sick_plan: Dictionary = town._plan_of({"id": "su_w1", "pos": bed_at})
+	check(bool(sick_plan.get("sit", false)) and not sick_plan.has("sleep") and not sick_plan.has("away"), "a sick worker in a town with no inn sits awake on his camp bed, never away (healer's rounds) (%s)" % str(sick_plan))
+	t.erase("sick")
+	town.staff.erase("su_w1")
 	var hand: Dictionary = {"id": "w1", "town": "su", "role": "worker"}
 	var first: Dictionary = town.take_order(hand)
 	var again: Dictionary = town.take_order(hand)
@@ -2208,7 +2215,7 @@ func _test_hunt_pits() -> void:
 	check(p.has("goal") and int(t["kit"]["twine"]) == 10, "then to the forest floor by the pit for its leaves (%s)" % str(p))
 
 	for _i in 4:
-		npc["pos"] = (h["leaf_at"]["pos"] as Vector3) if h.has("leaf_at") else npc["pos"]
+		npc["pos"] = (town.hunt._leaf_at[id]["pos"] as Vector3) if town.hunt._leaf_at.has(id) else npc["pos"]
 		town.hunt.plan(t, rec, npc)
 
 	check(int(h.get("leaves", 0)) >= 2000 or h.has("pit_until"), "2000 leaves picked by hand (%s)" % str(h.get("leaves")))
@@ -2385,9 +2392,17 @@ func _test_butcher_make(town, t: Dictionary, rec: Dictionary, npc: Dictionary, f
 	town.butcher.plan(t, rec, npc)
 	check(str(b.get("job", {}).get("recipe", "")) == "cook_jerky" and town._yard_count(t, "raw_meat") == 0 and town._yard_count(t, "sea_salt") == 2 and int(b["job"]["sets"]) == 3,
 		"the salt on the yard: the raw meat is kept for jerky, not roasted: 3 sets of 2 raw meat and 1 salt at the rack (%s)" % str(b.get("job", {})))
-	clock += 99999.0
+	clock += 3.0 * DAY   # stuck past job_most_s and longer than the night just past
 	town.butcher.make_step(t, rec, b, npc)
 	check(not b.has("job") and town._yard_count(t, "raw_meat") == 6 and town._yard_count(t, "sea_salt") == 5, "a job past job_most_s ends; its meat and salt go back to the yard")
+	var clock_was: float = clock   # town audit 22 Dec 2026: a job left at the shift's end is not ended the next morning (the night is longer than job_most_s)
+	b["job"] = {"recipe": "cook_jerky", "work": "drying_rack", "sets": 1, "sea": 0, "filled": 0, "took": {}, "give_up": clock + 14400.0}
+	town.butcher.make_step(t, rec, b, npc)
+	clock += 86400.0
+	town.butcher.make_step(t, rec, b, npc)
+	check(b.has("job") and float(b["job"]["give_up"]) > clock, "a job left overnight goes on the next day with a new give-up time (%s)" % str(b.get("job", {})))
+	b.erase("job")
+	clock = clock_was
 	t["drying_rack"]["state"] = "build"
 	t["smoker"] = {"state": "built", "spot": [20039.5, 5022.0]}
 	town._yard_take(t, "charcoal", 100)
