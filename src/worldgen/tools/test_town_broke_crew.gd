@@ -60,5 +60,27 @@ func _init() -> void:
 	check(not town._broke_crew(w), "the mark is for one day")
 	w["paid_day"] = town._day(clock)
 	check(town._working_today(w) and not town._broke_crew(w), "paid again: a normal day")
+
+	# The town in debt is told: a Notices news line, and "How is Ashby doing?" from Tom while in debt; both change back when wages are paid.
+	town.dialogue = TreeSink.new()
+	town._talk = {"manager": {"roots": [{"node": "post"}], "nodes": {"post": {"text": "Hi.", "choices": [{"text": "Goodbye.", "goto": "bye"}]}, "funds": {"text": "Thin.", "choices": []}, "bye": {"text": "Bye.", "end": true}}}}
+	town._debt_notice(t, true)
+	check(bool(t.get("in_debt", false)) and town.family.news_lines(t).any(func(l): return str(l).contains("cannot pay wages")), "in debt: the board's Notices say so")
+	check(_asks_funds(town.dialogue.trees.get("bk_tom", {})), "Tom offers \"How is Ashby doing?\" while the town is in debt")
+	town._debt_notice(t, true)
+	check(town.family.news_lines(t).filter(func(l): return str(l).contains("cannot pay wages")).size() == 1, "one news line, not one a day")
+	town._debt_notice(t, false)
+	check(not _asks_funds(town.dialogue.trees.get("bk_tom", {})) and town.family.news_lines(t).any(func(l): return str(l).contains("pays its wages again")), "wages paid again: the choice goes, the news says so")
 	print("test_town_broke_crew: %d failures" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+func _asks_funds(tree: Dictionary) -> bool:
+	return (tree.get("nodes", {}).get("post", {}).get("choices", []) as Array).any(func(c): return str(c.get("goto", "")) == "funds")
+
+
+class TreeSink:   # a dialogue server that keeps the trees added
+	var trees: Dictionary = {}
+
+	func add_tree(npc_id: String, tree: Dictionary) -> void:
+		trees[npc_id] = tree

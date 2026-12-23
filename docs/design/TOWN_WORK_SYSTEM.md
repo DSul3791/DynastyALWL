@@ -48,7 +48,8 @@ The manager and the planner work down this list. Each item starts only when the 
 - Items 9, 10 and 11 run at the same time once they start.
 - The town grows (Dave 22 Dec 2026, `growth`): at the wage pay the manager counts the claimable worker and miner orders (not tools, fuel or cart). With `growth.backlog` (3) or more beyond that role's hands on two pay days in a row, a free bed (the inn plan's 25 beds once the inn stands, else the 12 camp beds) and the funds for `growth.hire_days` (5) days of wages, he hires one more of that role. One hire a day. No miner while the miners build. The funds check counts on-output pay as base plus about a day's pieces. Thread picks, open to Dave: growth hires share the beds with the staff rows not yet hired, and get the usual starter tools.
 - Item 10 starts when the funds can pay all 8 staff for 3 days.
-- The town hall blueprint is finished with the hammer by the founder or players, until workers can build.
+- The workers build the town hall from town stock, at its place on the build-order ladder (prio 430). The founder or players may also hit its sites with the hammer.
+- The admin's second Ctrl+Shift+T at Pax's hall site sets the hall (`set_hall`); the yard survey waits for it (review F1; slice S2 lets Pax set it himself).
 
 ## Town centre layouts
 
@@ -520,7 +521,7 @@ The town marker becomes a founding stone. The town founder uses it to see and ad
 
 ## What exists now and build stages
 
-**In NPCs_Useful_Branch now (not yet played):** town marker and hall (Ctrl+Shift+T), all 5 staff hired in one step, wages, Pax picks a storage yard at the 200 m edge toward the highest ground, workers build a road from the hall to the yard and clear and level the yard, haul logs to piles in the yard, Tom sells logs to vendors. Vendors moved to the beach.
+**In NPCs_Useful_Branch now (not yet played):** town marker and hall (Ctrl+Shift+T), staff hired in stages (`hire_after_h`: Pax 1 game hour after Tom, the workers 1 hour after Pax, the miners 1 hour after the yard and Mountain Rd), wages, Pax picks a storage yard at the 200 m edge toward the highest ground, workers build a road from the hall to the yard and clear and level the yard, haul logs to piles in the yard, Tom sells logs to vendors. Vendors moved to the beach.
 
 **Build stages after approval.** Each stage is one PR, tested on Dave's PC before the next.
 
