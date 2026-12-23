@@ -2495,6 +2495,7 @@ func _test_hunt_pits() -> void:
 	fi.piles[2] = int(fi.piles[2]) + 2
 	fi.piles[1] = int(fi.piles[1]) + 1
 	npc["pos"] = town._bench_seat(t, rec)
+	(h["pits"] as Array).append([20500.0, 5000.0, 0, 0.0])   # a second pit with no cover: the knife still comes first (no kit stock, no leaves)
 	var kp: Dictionary = town.hunt._make_pit(t, rec, npc, h, town.cfg["hunt"])
 	check(kp.has("goal") and town.hunt._fetch_for(h) == "knife" and not rec.has("knife"), "a body in his pit, no knife: to the piles by the fire for a stone knife's goods (%s)" % str(kp))
 	npc["pos"] = town._camp_pile_spot(t, "stone")
@@ -2503,6 +2504,26 @@ func _test_hunt_pits() -> void:
 	kp = town.hunt._make_pit(t, rec, npc, h, town.cfg["hunt"])
 	check(kp.is_empty() and str(rec.get("knife", "")) == "stone_knife" and not h.has("fetch") and not h.has("pit_until") and int(h["pit_kits"]) == kits_was,
 		"his stone knife made from 2 stones and 1 stick taken at their piles; no pit kit made")
+	(h["pits"] as Array).pop_back()
+	# A pile run short mid-fetch: all he took goes back, the kit's twine too.
+	t["kit"]["twine"] = 3
+	fi.piles[1] = int(fi.piles[1]) + 2
+	var sticks_was: int = int(fi.piles[1])
+	var line_was: Array = (h["line"] as Array).duplicate(true)
+	var held_was: int = int(h.get("held", 0))
+	h["held"] = 0
+	h["line"][0][2] = 0
+	h["fetch"] = {"for": "snare", "rows": [["stick", 2], ["stone", 5]], "got": [], "kit": 3}
+	t["kit"]["twine"] = 0
+	npc["pos"] = town._camp_pile_spot(t, "stick")
+	town.hunt._make_snares(t, rec, npc, h, town.cfg["hunt"])
+	check(int(fi.piles[1]) == sticks_was - 2, "the sticks taken at their pile")
+	npc["pos"] = town._camp_pile_spot(t, "stone")
+	var sp: Dictionary = town.hunt._make_snares(t, rec, npc, h, town.cfg["hunt"])
+	check(sp.is_empty() and not h.has("fetch") and int(fi.piles[1]) == sticks_was and int(t["kit"]["twine"]) == 3 and not h.has("make_until"),
+		"the stone pile short: the sticks go back on their pile, the 3 twine back to the kit; nothing made")
+	h["line"] = line_was
+	h["held"] = held_was
 
 	rec["knife"] = knife_was
 	h["pit_kits"] = 0

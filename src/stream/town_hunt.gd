@@ -381,7 +381,7 @@ func _make_pit(t: Dictionary, rec: Dictionary, npc: Dictionary, h: Dictionary, h
 	var pits: Array = h.get("pits", [])
 	var want: bool = pits.any(func(p): return int(p[2]) <= 0 and (p as Array).size() < 5) and int(h.get("pit_kits", 0)) <= 0   # not for a spot still to look at
 
-	var knife_only: bool = _fetch_for(h) == "knife" or (not want and not rec.has("knife") and pits.any(func(p): return int(p[2]) > 0))   # a set pit, no knife: a stone knife by hand first
+	var knife_only: bool = _fetch_for(h) == "knife" or (_fetch_for(h) == "" and not rec.has("knife") and pits.any(func(p): return int(p[2]) > 0))   # a set pit, no knife: a stone knife by hand first, the kit later
 	var mine: bool = _fetch_for(h) == "pit" or _fetch_for(h) == "knife"
 
 	if (not want and not knife_only and not h.has("pit_until") and not mine) or (_fetch_for(h) != "" and not mine):
