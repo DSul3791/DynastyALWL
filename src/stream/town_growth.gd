@@ -44,8 +44,41 @@ func buildings(t: Dictionary) -> int:
 	return (t.get("works", []) as Array).filter(func(w): return not skip.has(str(w))).size()
 
 
+# Growth past the hamlet (plan /mnt/project-files/design/TOWN_GROWTH_PAST_HAMLET_PLAN.md, G1): staff and the town's people (NPC families,
+# t.people from F2) live there. Players do not count yet (no player home record).
 func residents(t: Dictionary) -> int:
-	return (t.get("staff", []) as Array).size()   # shortcut: staff only; house families and players who live there later
+	return (t.get("staff", []) as Array).size() + (t.get("people", {}) as Dictionary).size()
+
+
+# The most houses the town builds at its stage: expand.stages[k].houses, else houses.max (old configs).
+func houses_max(t: Dictionary) -> int:
+	var stages: Array = _ec().get("stages", [])
+	var k: int = int(t.get("stage", 0))
+	var base: int = int(town.cfg.get("houses", {}).get("max", 12))
+	return int(stages[k].get("houses", base)) if k < stages.size() else base
+
+
+# The next stage's resident need (0 at the last stage).
+func residents_needed(t: Dictionary) -> int:
+	var stages: Array = _ec().get("stages", [])
+	var k: int = int(t.get("stage", 0)) + 1
+	return int(stages[k].get("residents", 0)) if k < stages.size() else 0
+
+
+# Plan rule 7, the settler hire: True on the pay day when a worker should be hired for room alone. A bed was free on settler_days pay days
+# in a row (this one too), the town is a hamlet or more, and the next stage still needs residents. The caller checks the funds, hires and calls
+# settled(); while the funds are short the wait keeps counting, so the hire comes on the first pay day with funds. No free bed: it starts again.
+func settler_due(t: Dictionary, bed_free: bool) -> bool:
+	if int(t.get("stage", 0)) < 1 or not bed_free or residents(t) >= residents_needed(t):   # from the hamlet on: the early crew grows by its work
+		t.erase("settler_wait")
+		return false
+
+	t["settler_wait"] = int(t.get("settler_wait", 0)) + 1
+	return int(t["settler_wait"]) >= int(_ec().get("settler_days", 2))
+
+
+func settled(t: Dictionary) -> void:
+	t.erase("settler_wait")
 
 
 # What the next stage still lacks ("" = nothing): residents, buildings, works, then Tom's upgrade gate.
@@ -60,7 +93,9 @@ func short_of(t: Dictionary) -> String:
 	var name: String = str(s.get("name", ""))
 
 	if residents(t) < int(s.get("residents", 0)):
-		return "%s needs %d residents (%d)" % [name, int(s["residents"]), residents(t)]
+		var fam: int = (t.get("people", {}) as Dictionary).size()
+		var have: String = "%d" % residents(t) if fam == 0 else "%d: %d staff, %d family" % [residents(t), residents(t) - fam, fam]
+		return "%s needs %d residents (%s)" % [name, int(s["residents"]), have]
 
 	if buildings(t) < int(s.get("buildings", 0)):
 		return "%s needs %d buildings (%d)" % [name, int(s["buildings"]), buildings(t)]
