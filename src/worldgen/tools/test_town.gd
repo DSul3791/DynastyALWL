@@ -2943,6 +2943,21 @@ func _init() -> void:
 	town._wear(town.towns[0], road_cut, float(town.cfg["tools"]["uses_a_station"]["road"]))
 	check(is_equal_approx(float((w["tools"] as Array).filter(func(tool): return str(tool["class"]) == "hoe")[0]["uses"]), hoe_was - 0.25),
 		"a road step wears no hoe; a finished station wears 0.25 of it (%s)" % str(w["tools"]))
+	var hoe_uses: Callable = func(rec: Dictionary) -> float: return float((rec["tools"] as Array).filter(func(tool): return str(tool["class"]) == "hoe")[0]["uses"])
+	town.staff["rw2"] = {"id": "rw2", "town": "town_1", "role": "worker", "name": "Rob", "tools": [{"id": "wooden_hoe", "class": "hoe", "uses": 100.0}, {"id": "wooden_hoe", "class": "hoe", "uses": 100.0}]}
+	var road_items = town.items
+	town.items = FakeItems.new()   # every station done in one step
+	var two_road: Dictionary = {"id": "rt_road", "kind": "road", "workers": ["town_1_npc3", "rw2"], "a": [0.0, 0.0], "b": [10.0, 0.0], "n": 5, "i": 0, "lanes": [0.0]}
+	var w_was: float = hoe_uses.call(w)
+
+	for _n in 2:
+		town._wear(town.towns[0], two_road)
+		town._step_job(town.towns[0], two_road)
+
+	check(int(two_road["i"]) == 2 and is_equal_approx(hoe_uses.call(w), w_was - 0.25) and is_equal_approx(hoe_uses.call(town.staff["rw2"]), 99.75),
+		"two road stations with two workers: each one's hoe wears 0.25, in turn (%s)" % str(town.staff["rw2"]["tools"]))
+	town.items = road_items
+	town.staff.erase("rw2")
 	kitchen.offers = {"axe": [["ithren", "copper_axe", 55, 1800, 42], ["hob", "stone_axe", 14, 900, 11]]}
 	var funds_was: int = int(town.towns[0]["funds_copper"])
 	w["purse"] = 60

@@ -2455,7 +2455,8 @@ func _buy_meals(rec: Dictionary, wage: int) -> void:
 
 # --- Tools (design plan stage 6, "Tool rule") ---
 # A worker always has two of the main tool for the job (tools.main: order kind -> items.json tool_class; hauling needs none). A tool is
-# {"id", "class", "uses"}: uses start at the item's durability, each work step takes tools.uses_a_step[kind] off the first one, and at 0 it
+# {"id", "class", "uses"}: uses start at the item's durability, each work step takes tools.uses_a_step[kind] off the first one (a road
+# or path: tools.uses_a_station a finished station), and at 0 it
 # breaks (the worker goes on with the second), unless he hands it in for mending first (_hand_in). A new hire brings tools.start (thread pick, open to Dave: TOWN_ECONOMY.md "a new worker
 # starts with ... stone tools"). After the wage pay the town buys the missing ones (_check_tools).
 
@@ -3366,9 +3367,10 @@ func _pile_take(t: Dictionary, item: String, n: int) -> int:
 func _wear(t: Dictionary, job: Dictionary, uses: float = -1.0) -> void:   # uses: this wear, else tools.uses_a_step of the job kind
 	var cls: String = _tool_class(str(job["kind"]))
 	var ws: Array = job.get("workers", [])
+	var amount: float = uses if uses >= 0.0 else float(cfg.get("tools", {}).get("uses_a_step", {}).get(str(job["kind"]), 1.0))
 
-	if cls == "" or ws.is_empty():
-		return
+	if cls == "" or ws.is_empty() or amount <= 0.0:
+		return   # no wear this step (a road wears by the station): the turn stays with the same worker
 
 	var rec: Dictionary = staff.get(str(ws[int(job.get("wear_i", 0)) % ws.size()]), {})
 	job["wear_i"] = int(job.get("wear_i", 0)) + 1
@@ -3377,7 +3379,7 @@ func _wear(t: Dictionary, job: Dictionary, uses: float = -1.0) -> void:   # uses
 		if str(tool["class"]) != cls or float(tool["uses"]) <= 0.0:
 			continue
 
-		tool["uses"] = float(tool["uses"]) - (uses if uses >= 0.0 else float(cfg.get("tools", {}).get("uses_a_step", {}).get(str(job["kind"]), 1.0)))
+		tool["uses"] = float(tool["uses"]) - amount
 
 		if float(tool["uses"]) <= 0.0:
 			(rec["tools"] as Array).erase(tool)
